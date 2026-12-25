@@ -1,0 +1,48 @@
+// In the control room (src/control.js): the experiment begins for whoever has come in to watch, wherever they stand to do it; and back in there
+// after it your partner comes in with you and stands where the door can be shut.
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { within, clearOfDoor, makeWatcher, makeInside, makeStepIn, DOORWAY, IN, INSIDE, ROOM } from '../src/control.js';
+import { offer, DOOR } from '../src/door.js';
+import { WINDOW } from '../../labs/wormhole/places.js';
+import { furnish } from '../../labs/wormhole/rooms/control.js';
+import { KIT } from '../../labs/wormhole/place.js';
+import { boxOf } from '../../labs/wormhole/stands.js';
+
+const window = [WINDOW.at[0], WINDOW.at[2]], things = furnish(KIT).filter((p) => ['chair', 'desk', 'labBench', 'labConsole'].includes(p.piece)).map(boxOf), R = 0.28;
+// (can a person stand there: a round body 0.28 m across each way, the room's walls 0.22 m in)
+const free = ([x, z]) => Math.abs(x) < 1.78 - R && z < 9.78 - R && things.every((b) => Math.hypot(Math.max(b[0] - x, 0, x - b[1]), Math.max(b[2] - z, 0, z - b[3])) >= R);
+
+test('wherever in the room a person can stand clear of the door, the experiment begins, standing or walking about', () => {
+  let n = 0; for (let x = -1.7; x <= 1.7; x += 0.1) for (let z = 6.8; z < ROOM.shuts[0]; z += 0.1) { if (!free([x, z])) continue; n++;
+    for (const speed of [0, 1.6]) { const W = makeWatcher(); let t = 0; while (!W.step(1 / 30, { p: [x, z], speed, window }) && t < 20) t += 1 / 30; assert.ok(t < IN.most + 0.1, `at ${x.toFixed(1)}, ${z.toFixed(1)}: ${t}`); } }
+  assert.ok(n > 60, n + ' places');
+});
+test('in the doorway or the hallway it waits; walked out again it stops; it does not flicker on the line', () => {
+  for (const p of [[0, 9.8], [0, 10.4], [0, 12]]) { const W = makeWatcher(); for (let i = 0; i < 300; i++) assert.equal(W.step(1 / 30, { p, speed: 0, window }), false); }
+  const W = makeWatcher(); for (let i = 0; i < 60; i++) W.step(1 / 30, { p: [0, 9.4], speed: 0, window }); assert.ok(W.here); let flips = 0, was = true; for (let i = 0; i < 120; i++) { const h = W.step(1 / 30, { p: [0, 9.46 + 0.08 * Math.sin(i)], speed: 0.1, window }); if (h !== was) flips++; was = h; } assert.equal(flips, 0); assert.equal(W.step(1 / 30, { p: [0, 10], speed: 1, window }), false);
+});
+test('nothing stands in the way from the door to the window: a straight walk in is free, wherever along it one aims', () => {
+  for (const sx of [-0.25, 0, 0.25]) for (const tx of [-0.55, -0.3, 0, 0.3, 0.55]) for (let k = 0; k <= 1; k += 0.02) { const p = [sx + (tx - sx) * k, 9.4 + (7.45 - 9.4) * k]; assert.ok(free(p), `held at ${p.map((v) => v.toFixed(2))}, from ${sx} to ${tx}`); }
+  for (const b of WINDOW.beside) assert.ok(free([b[0], b[2]]), 'beside the window at ' + b); assert.ok(Math.hypot(WINDOW.beside[0][0] - window[0], WINDOW.beside[0][2] - window[1]) > 0.8);
+});
+// (your partner walked to the point the rule gives, stopped by nothing but you)
+const corner = [0.72, 9.42], spots = [corner, ...WINDOW.beside.map((b) => [b[0], b[2]])];
+const by = (a, b, you, off) => { let out = false; for (let k = 0; k <= 1; k += 0.02) { const d = Math.hypot(a[0] + (b[0] - a[0]) * k - you[0], a[1] + (b[1] - a[1]) * k - you[1]); if (d >= off) out = true; else if (out || k > 0.5) return null; } return [b]; };   // (they may leave you if they stand too near already)
+function come(you, from = [0.2, 11], secs = 12, look = 0) { const A = makeInside({ spots, path: by }), me = [...from]; let t = 0, least = 9; for (; t < secs; t += 1 / 30) { const y = typeof you === 'function' ? you(t) : you, g = A.step(1 / 30, { me, you: y, look }), d = Math.hypot(g.to[0] - me[0], g.to[1] - me[1]); if (d > 1e-6) { const k = Math.min(1, g.v / 30 / d); me[0] += (g.to[0] - me[0]) * k; me[1] += (g.to[1] - me[1]) * k; } least = Math.min(least, Math.hypot(me[0] - y[0], me[1] - y[1])); } return { me, A, least }; }
+test('back in there after the flash: they come in with you, keep their distance, and the door can be shut', () => {
+  for (const you of [[0, 7.45], [0, 7.8], [0.1, 8.3], [0, 8.6], [-0.3, 8.5], [0.5, 7.6]]) { const r = come(you); assert.ok(r.A.done, 'they stand, you at ' + you); assert.ok(Math.hypot(r.me[0] - you[0], r.me[1] - you[1]) >= INSIDE.crowds, 'too near you at ' + you);
+    // (you then come to the door, and look at it)
+    const w = come((t) => (t < 6 ? you : [0.05, 8.75]), [0.2, 11], 16); assert.equal(offer({ door: [0, 10], moving: false, open: true, p: [0.05, 8.75], facing: 1, still: true, others: [w.me] }), 'shut', `you from ${you}, they at ${w.me.map((v) => v.toFixed(2))}`); }
+});
+test('you come and stand by them: they make room', () => { const r = come((t) => (t < 4 ? [0.3, 9.0] : [0.3, 7.6]), [0.1, 7.9], 12); assert.ok(r.A.done && Math.hypot(r.me[0] - 0.3, r.me[1] - 7.6) >= INSIDE.crowds, 'still at ' + r.me); });
+test('someone in the doorway is never shut in it; someone beside its frame is not in its way', () => { const at = { door: [0, 10], moving: false, open: true, p: [0, 8.8], facing: 1, still: true }; for (const q of [[0, 9.7], [0.5, 9.6], [-0.4, 10.2]]) assert.equal(offer({ ...at, others: [q] }), null, q.join()); assert.equal(offer({ ...at, others: [corner] }), 'shut'); });
+
+test('stopped anywhere in the doorway, you are walked clear of it and in; a key of yours stops that at once', () => {
+  for (let x = -0.5; x <= 0.5; x += 0.25) for (let z = 9.35; z < 10.75; z += 0.1) { const S = makeStepIn(), W = makeWatcher(), p = [x, z]; let t = 0; for (; t < 8; t += 1 / 30) { const to = S.step(1 / 30, { p, wanted: true }); if (to) { const d = Math.hypot(to[0] - p[0], to[1] - p[1]), k = Math.min(1, 1.25 / 30 / (d || 1)); p[0] += (to[0] - p[0]) * k; p[1] += (to[1] - p[1]) * k; } if (W.step(1 / 30, { p, speed: to ? 1.25 : 0, window })) break; } assert.ok(t < 4.5, `from ${x}, ${z.toFixed(1)}: ${t}`); }
+  const S = makeStepIn(); for (let i = 0; i < 40; i++) S.step(1 / 30, { p: [0, 10.2] }); assert.ok(S.to); assert.equal(S.step(1 / 30, { p: [0, 10.1], moving: true }), null); assert.equal(S.step(1 / 30, { p: [0, 10.1] }), null);
+  for (const p of [[0, 11.4], [2, 10.2]]) { const Q = makeStepIn(); for (let i = 0; i < 200; i++) assert.equal(Q.step(1 / 30, { p }), null); } const N = makeStepIn(); for (let i = 0; i < 200; i++) assert.equal(N.step(1 / 30, { p: [0, 10.2], wanted: false }), null);
+});
+test('a place looked for a little at a time: no picture waits for it, and it is still found', () => {
+  let asked = 0, most = 0, now = 0; const slow = (a, b, you, off) => { let n = 0; return { step: () => { now++; return ++n > 20; }, get way() { asked++; return b === spots[2] && off < 0.5 ? [b] : null; } }; };
+  const A = makeInside({ spots, path: slow }); let g; for (let i = 0; i < 400; i++) { now = 0; g = A.step(1 / 30, { me: [0.6, 11.1], you: [0, 9.35], look: 0 }); most = Math.max(most, now); if (A.way) break; } assert.ok(most <= spots.length * 2 + 1); assert.deepEqual(A.spot, spots[2]); assert.ok(asked >= 3);
+});

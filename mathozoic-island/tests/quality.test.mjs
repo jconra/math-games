@@ -2,7 +2,7 @@
 // change. The patches the game plays are there, and every file is asked for with the number its own lab gives it (tools/tags.mjs).
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'fs';
 import { DIALS, ORDER, TABLES, FAST, HIDDEN, sceneOf, setDials, K } from '../src/quality.js';
-import { DIALS as ISLAND } from '../../labs/dino/dials.js?v=2'; import { DIALS as LAB } from '../../labs/wormhole/dials.js?v=1'; import { DIALS as HOLO } from '../../labs/holo-ui/dials.js?v=2';
+import { DIALS as ISLAND } from '../../labs/dino/dials.js?v=2'; import { DIALS as LAB } from '../../labs/wormhole/dials.js?v=2'; import { DIALS as HOLO } from '../../labs/holo-ui/dials.js?v=2';
 import { SOUNDS, UNDERFOOT } from '../src/sounds.js'; import { PATCH_PRESETS, clipsOf } from '../../labs/dino/audio/patch.js?v=6';
 import { LINES } from '../src/meeting.js'; import { strangers } from '../tools/tags.mjs';
 

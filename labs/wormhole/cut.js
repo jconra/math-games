@@ -28,6 +28,7 @@ import { builtPiece, expand, compact } from '../../pi-nebula/kit/layout.js';
 import { sideOf } from './plan.js?v=5';
 import { daylight, dayUniforms, DAY_GLSL } from './daylight.js?v=2';
 import { cutLamps, lamplight, lampUniforms, batteryGlass, LAMP_GLSL } from './emergency.js?v=4';
+import { chargelight } from './charge.js?v=1';
 import { U as KU } from '../../pi-nebula/kit/materials.js';
 import { MODEL_MATS, cutFace, standing } from './models.js?v=2';
 import { STAND_GLSL, standUniforms, pageLights, plain } from './stand.js?v=1';
@@ -35,7 +36,7 @@ import { STAND_GLSL, standUniforms, pageLights, plain } from './stand.js?v=1';
 export const BALL = { c: { value: new THREE.Vector3(0, 3.5, 0) }, r: { value: 13 }, skin: { value: 1 } };
 export const SHELL = { thin: 0.07, share: 0.24, most: 0.045, least: 0.016, card: 0.009 };       // (card: the wall of a carton inside a cabinet or a crate; a box thinner than `thin` is solid; a shell's wall: a share of its thinnest side, within these)
 // is the power out? (the lab turns the kit's saved light down to a trace of itself when it is: lab.js power)
-const OUT = { get value() { return KU.bakeGain.value < 0.5 ? 1 : 0; } };
+export const OUT = { get value() { return KU.bakeGain.value < 0.5 ? 1 : 0; } };
 const STAMPED = new WeakSet();
 export const CAPPED = new Set(['solid', ...MODEL_MATS]);                          // (the materials whose parts have a middle to show: the rest are screens, lights, stencils and glass)
 // what a part is, where the ball cuts it: 1 a hollow box, 2 a solid box, 3 solid whatever its shape, 4 a pipe, 5 a panel of
@@ -123,7 +124,7 @@ const CALM = 'outgoingLight = min( max( outgoingLight, vec3( 0.0 ) ), vec3( 1.9 
 export function calm(mat, day = false) {
   const was = mat.onBeforeCompile, key = mat.customProgramCacheKey();
   plain(mat);
-  mat.onBeforeCompile = (sh, r) => { was(sh, r); standUniforms(sh); if (day) { daylight(sh); lamplight(sh, OUT); } pageLights(sh, day); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${STAND_GLSL}`).replace('#include <opaque_fragment>', CALM); }; mat.customProgramCacheKey = () => key + '|calm' + (day ? 'd' : ''); return mat;
+  mat.onBeforeCompile = (sh, r) => { was(sh, r); standUniforms(sh); if (day) { daylight(sh); lamplight(sh, OUT); chargelight(sh); } pageLights(sh, day); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${STAND_GLSL}`).replace('#include <opaque_fragment>', CALM); }; mat.customProgramCacheKey = () => key + '|calm' + (day ? 'd' : ''); return mat;
 }
 // (the kit's glowing material: the battery lamps' glass in it is lit when the rest goes dark)
 const GLASSED = new WeakSet();

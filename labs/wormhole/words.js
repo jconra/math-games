@@ -3,7 +3,7 @@
 export const SCREENS = {
   // each of the kit's four screens, by the kit's own name for its place on the sheet
   status: { title: 'WORMHOLE FIELD', bars: [['POWER', 0.84], ['FIELD', 0.92], ['COOLANT', 0.71], ['COILS', 0.55]] },
-  terminal: { lines: ['> CAPACITOR BANK ..... CHARGED', '> FIELD STRENGTH ..... 11 T', '> COIL TEMPERATURE ... 4 K', '> COOLANT PUMPS ...... OK', '> MACHINE ROOM ....... CLEAR', '> CONTROL ROOM ....... READY', '> COUNTDOWN .......... HOLD', '> _'] },
+  terminal: { lines: ['> CAPACITOR BANK ..... CHARGED', '> FIELD STRENGTH ..... 11 T', '> COIL TEMPERATURE ... 4 K', '> COOLANT PUMPS ...... OK', '> MACHINE ROOM ....... CLEAR', '> CONTROL ROOM ....... READY', '> COUNTDOWN .......... HOLD', '> _'], waits: 'HOLD', field: '11 T' },
   radar: { title: 'FIELD MAP', side: ['UPPER COIL', 'GAP', 'LOWER COIL'] },
   math: { title: 'COUNTDOWN', clock: '00:10:00', foot: 'TEST 41' },
 };

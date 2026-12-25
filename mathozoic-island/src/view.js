@@ -1,28 +1,41 @@
-// HOW YOU SEE: from behind your shoulder (pi-nebula/src/chase.js, moved a little to the right of you where there is room, so you are not in
-// the way of what you walk toward), or through your own eyes. V changes it at any time, indoors and out; the change is a short glide.
+// HOW YOU SEE: from behind your shoulder (pi-nebula/src/chase.js turns it and follows you; how far behind is this game's own, behind.js: it
+// never jumps), or through your own eyes. V changes it at any time, indoors and out; the change is a short glide.
 import * as THREE from 'three';
 import { makeChase, CAM } from '../../pi-nebula/src/chase.js';
-// eye: over the feet, metres; side: to the right of you; tilt, turn: radians a dragged point; glide: seconds
-export const VIEW = { eye: 1.62, side: 0.4, turn: 0.0044, tilt: 0.0038, up: 1.35, down: -1.35, glide: 0.35, hide: 0.62 };
+import { pastThings, pastWalls, pastGround, makeEase } from './behind.js?v=1';
+// eye: over the feet, metres; side: to the right of you (or to the left, where there is no room), near and far: the closer behind you it has to
+// stand, as in a small room, the further to the side and the higher, so that you are never in the way of your own view; close: how near and far
+// that is; gone: you are drawn whole down to the first of these distances and not at all at the second; tilt, turn: radians a dragged point;
+// glide: seconds
+export const VIEW = { eye: 1.62, side: [0.58, 0.4], lift: [0.16, 0], close: [0.5, 1.7], turn: 0.0044, tilt: 0.0038, up: 1.35, down: -1.35, glide: 0.35, gone: [0.62, 0.4] };
+const mix = (a, b, k) => a + (b - a) * k, clamp = (v) => Math.max(0, Math.min(1, v));
 
 export function makeView({ camera, ways }) {
-  const chase = makeChase(camera, ways), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), eye = new THREE.Vector3(), p1 = new THREE.Vector3(), to = new THREE.Vector3(), right = new THREE.Vector3(), head = new THREE.Vector3(), m = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
-  const V = { chase, own: false, k: 0, pitch: 0, side: 0, get yaw() { return chase.yaw; }, set yaw(v) { chase.yaw = v; }, bodyShown: true, eye };
-  V.snap = (feet, heading) => { chase.snap(feet, heading); chase.yaw = heading; V.pitch = 0; V.k = V.own ? 1 : 0; V.side = 0; };
+  // (it follows and turns as the station's does, and thinks there are no walls; only put down somewhere new it looks for a clear side)
+  let looking = false; const none = { reach: (a, b, l) => (looking ? ways.reach(a, b, l) : l), solidAt: (x, y, z) => looking && ways.solidAt(x, y, z) };
+  const chase = makeChase(camera, none), ease = makeEase(CAM.dist), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), eye = new THREE.Vector3(), p1 = new THREE.Vector3(), to = new THREE.Vector3(), right = new THREE.Vector3(), head = new THREE.Vector3(), back = new THREE.Vector3(), m = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), around = [];
+  const V = { chase, own: false, k: 0, pitch: 0, side: 0, hand: 1, near: CAM.dist, body: 1, get yaw() { return chase.yaw; }, set yaw(v) { chase.yaw = v; }, get back() { return ease.at; }, get bodyShown() { return V.body > 0; }, eye };
+  let fresh = true;
+  V.snap = (feet, heading) => { looking = true; chase.snap(feet, heading); looking = false; chase.yaw = heading; V.pitch = 0; V.k = V.own ? 1 : 0; V.side = 0; fresh = true; };
   V.turnTo = (own) => { if (own === V.own) return; V.own = own; if (own) V.pitch = 0; else { chase.pitch = CAM.pitch; } };
-  // feet: where you stand; y: the height you are drawn at (steps eased); look: { dx, dy } dragged; zoom: the wheel
-  V.update = (dt, { feet, y, heading, speed, look, zoom }) => {
+  // feet: where you stand; y: the height you are drawn at (steps eased); look: { dx, dy } dragged; zoom: the wheel; people: the others, whom the
+  // view does not stand inside; limit(head, dir, want): one more thing it stays before (a door about to shut), or null
+  V.update = (dt, { feet, y, heading, speed, look, zoom, people = [], limit = null }) => {
     if (V.own) { V.pitch = Math.max(VIEW.down, Math.min(VIEW.up, V.pitch - look.dy * VIEW.tilt)); }
     // (through your own eyes the camera behind goes on following out of sight, turned as you turn, so changing back is no jump)
     chase.update(dt, { feet, heading: V.own ? chase.yaw : heading, speed: V.own ? 0 : speed, look: V.own ? { dx: look.dx * VIEW.turn / CAM.turn, dy: 0 } : look, zoom: V.own ? 0 : zoom });
-    // the shoulder: moved to the right as far as there is room for it, at once in, slowly out again
-    p1.copy(camera.position); q1.copy(camera.quaternion); right.set(1, 0, 0).applyQuaternion(q1).setY(0).normalize(); head.set(feet.x, y + chase.eye, feet.z);
-    const want = VIEW.side * Math.min(1, Math.max(0, (chase.near - 0.7) / 1.1)); let room = 0;
-    if (want > 0.01) { to.copy(p1).addScaledVector(right, want + 0.2).sub(head); const l = to.length(); to.divideScalar(l); room = ways.reach(head, to, l) >= l - 1e-3 ? ways.reach(p1, right, want + 0.24) - 0.24 : 0; }
-    room = Math.max(0, Math.min(want, room)); V.side = room < V.side ? Math.max(room, V.side - 4 * dt) : V.side + (room - V.side) * (1 - Math.exp(-3 * dt)); p1.addScaledVector(right, V.side);
+    // how far behind: from the head it follows, along the way it looks, past what stands there
+    const want = CAM.dist * chase.zoom; back.set(0, 0, 1).applyQuaternion(camera.quaternion); q1.copy(camera.quaternion); head.copy(camera.position).addScaledVector(back, -chase.near);
+    around.length = 0; for (const s of ways.behind?.(head.x, head.z) || []) around.push(s); for (const p of people) around.push({ x: p.x, z: p.z, r: 0.25, thin: true, top: p.y + 1.75 });
+    let room = Math.min(pastWalls(ways.wallsOnly || ways.reach, head, back, want, ways.solidAt), pastThings(around, head, back, want)); if (ways.ground) room = Math.min(room, pastGround(ways.ground, head, back, want)); if (limit) room = Math.max(0.2, Math.min(room, limit(head, back, want)));
+    if (fresh) { fresh = false; ease.set(room); } const r = ease.step(dt, room), c = clamp((r - VIEW.close[0]) / (VIEW.close[1] - VIEW.close[0]));
+    // the shoulder: moved to the right as far as there is room for it, or to the left where there is more there
+    p1.copy(head).addScaledVector(back, r); p1.y += mix(...VIEW.lift, c); right.set(1, 0, 0).applyQuaternion(q1).setY(0).normalize(); const side = mix(...VIEW.side, c), free = (s) => { to.copy(p1).addScaledVector(right, s * (side + 0.2)).sub(head); const l = to.length(); to.divideScalar(l); if (ways.reach(head, to, l) < l - 1e-3) return 0; back.copy(right).multiplyScalar(s); return Math.max(0, Math.min(side, ways.reach(p1, back, side + 0.24) - 0.24)); };
+    let a = free(V.hand); if (a < side * 0.6) { const b = free(-V.hand); if (b > a + 0.15) { V.hand = -V.hand; a = b; } } else if (V.hand < 0 && free(1) > side * 0.95) { V.hand = 1; a = side; }
+    a *= V.hand; const d = a - V.side; V.side += Math.sign(d) * Math.min(Math.abs(d), (Math.abs(a) < Math.abs(V.side) ? 4 : 1.8) * dt, Math.abs(d) * (1 - Math.exp(-(Math.abs(a) < Math.abs(V.side) ? 14 : 4) * dt))); p1.addScaledVector(right, V.side);
     eye.set(feet.x, y + VIEW.eye, feet.z); V.k = Math.max(0, Math.min(1, V.k + (V.own ? 1 : -1) * dt / VIEW.glide)); const k = V.k * V.k * (3 - 2 * V.k);
     to.set(Math.sin(chase.yaw) * Math.cos(V.pitch), Math.sin(V.pitch), Math.cos(chase.yaw) * Math.cos(V.pitch)).add(eye); q0.setFromRotationMatrix(m.lookAt(eye, to, UP));
-    camera.position.lerpVectors(p1, eye, k); camera.quaternion.slerpQuaternions(q1, q0, k); V.near = camera.position.distanceTo(head); V.bodyShown = V.near > VIEW.hide;
+    head.set(feet.x, y + chase.eye, feet.z); camera.position.lerpVectors(p1, eye, k); camera.quaternion.slerpQuaternions(q1, q0, k); V.near = camera.position.distanceTo(head); V.body = clamp((V.near - VIEW.gone[1]) / (VIEW.gone[0] - VIEW.gone[1]));
   };
   // the way you look, level: [x, z]
   V.ahead = () => [Math.sin(chase.yaw), Math.cos(chase.yaw)];
