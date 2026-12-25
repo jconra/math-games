@@ -9,8 +9,8 @@ import * as THREE from 'three';
 import { Panel, makeCone } from './holo.js?v=3';
 import { drawFrame, glow, INK } from './frame.js?v=1';
 import { write } from './type.js?v=2';
-import { hungerWord, pace } from './logic.js?v=4';
-import { faceYaw } from './inventory.js?v=4';
+import { hungerWord, pace } from './logic.js?v=5';
+import { faceYaw } from './inventory.js?v=5';
 import { pxAt } from './prompt.js?v=2';
 
 export function makeHungry(parent) {

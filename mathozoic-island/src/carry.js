@@ -16,9 +16,9 @@
 import * as THREE from 'three';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { STAND } from '../../pi-nebula/src/player.js';
-import { store, add, count, fits, toolsIn, pace, ITEMS } from '../../labs/holo-ui/logic.js?v=4';
-import { makeInventory, ownWrist } from '../../labs/holo-ui/inventory.js?v=4';
-import { makeBeam, fitHud, film } from '../../labs/holo-ui/beam.js?v=4';
+import { store, add, count, fits, toolsIn, pace, ITEMS } from '../../labs/holo-ui/logic.js?v=5';
+import { makeInventory, ownWrist } from '../../labs/holo-ui/inventory.js?v=5';
+import { makeBeam, fitHud, film } from '../../labs/holo-ui/beam.js?v=5';
 import { makeHungry } from '../../labs/holo-ui/hungry.js?v=1';
 import { figureOf, toolMesh } from '../../labs/holo-ui/figure.js?v=1';
 import { solidMaterial } from '../../labs/holo-ui/items.js?v=3';
