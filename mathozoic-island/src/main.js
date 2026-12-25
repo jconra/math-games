@@ -155,10 +155,12 @@ function under(P) {
   const inside = lab.indoors(P.pos) || (!lab.S.after); if (inside) return surfaceOf({ inside: true }); const x = P.pos.x, z = P.pos.z, h = isle.heightAt(x, z), r = Math.hypot(x - LANDED.x, z - LANDED.z), up = Math.hypot(isle.heightAt(x + 0.5, z) - h, isle.heightAt(x, z + 0.5) - h) * 2;
   return surfaceOf({ inside: r < 12.3, depth: isle.waterDepthAt(x, z), sand: h < (isle.L.sea ?? 0) + 1.4, bare: r < 14.2 || up > 0.7 });
 }
+let stoodIn = 0; const IN_ROOM = 3;
 function step(dt, ext = null) {
   clock += dt; ways.newFrame();
   if (input.tap('KeyV')) eyes(); if (input.tap('KeyE') || input.tap('Enter')) use(); const look = ext?.look || input.takeLook(), zoom = input.takeZoom(), move = ext?.move || input.move, run = ext?.run ?? input.run;
-  const both = arrive.done && Math.hypot(me.pos.x - places.window.at.x, me.pos.z - places.window.at.z) < 1.35 && inRoom(me.pos);
+  stoodIn = inRoom(me.pos) ? stoodIn + dt : 0;        // (at the window, or this long in the control room: a chair in the way must never hold the experiment up for ever)
+  const both = arrive.done && inRoom(me.pos) && (Math.hypot(me.pos.x - places.window.at.x, me.pos.z - places.window.at.z) < 1.35 || stoodIn > IN_ROOM);
   if (!held) for (const e of opening.update(dt, { heard: sounds.heard || HOLD, both, youIn: inRoom(me.pos), ready: isleReady, since: lab.S.after ? lab.experiment.since : null, door: door.at })) { log.push({ t: +clock.toFixed(2), e }); DO[e](); }
   // you
   others.length = 0; others.push(partner); partner.walking = partner.speed > 0.2; for (const s of people.seated) others.push(s.body ||= { pos: s.at.clone().setY(me.pos.y), walking: false });
