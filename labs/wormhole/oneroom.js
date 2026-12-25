@@ -24,8 +24,8 @@ function mirror({ w, h, rgbe }) {
 }
 // (the same dressing as lab.js gives a room before the experiment: its lit materials calm, its glowing ones held)
 export function makeOneRoom({ saved, exposure = EXPOSURE }) {
-  const group = new THREE.Group(), set = makeMaterials(), env = saved.env && mirror(saved.env); group.name = 'one room'; for (const n of ['solid', 'floor', 'decal']) { const m = calm(set[n], true); m.envMap = env; m.envMapIntensity = m.userData.gain = 1.25; } for (const n of ['glow', 'screen', 'glass']) held(set[n]);
-  for (const [k, M] of Object.entries(saved.meshes)) { const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(M.index, 1)); for (const [name, A] of Object.entries(M.at)) g.setAttribute(name, new THREE.BufferAttribute(A.array, A.s, A.norm)); const m = new THREE.Mesh(g, set[k]); m.name = k; m.frustumCulled = false; group.add(m); }
+  const group = new THREE.Group(), set = makeMaterials(), env = saved.env && mirror(saved.env), own = []; group.name = 'one room'; for (const n of ['solid', 'floor', 'decal']) { const m = calm(set[n], true); m.envMap = env; m.envMapIntensity = m.userData.gain = 1.25; } for (const n of ['glow', 'screen', 'glass']) held(set[n]);
+  for (const [k, M] of Object.entries(saved.meshes)) { const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(M.index, 1)); for (const [name, A] of Object.entries(M.at)) g.setAttribute(name, new THREE.BufferAttribute(A.array, A.s, A.norm)); const m = new THREE.Mesh(g, set[k]); m.name = k; m.frustumCulled = false; group.add(m); own.push(g); }
   let lamps = 1; const sky = new THREE.Color(), low = new THREE.Color(), toPlan = new THREE.Matrix4(), toWorld = new THREE.Matrix4();
   const R = {
     group, set, env,
@@ -37,7 +37,8 @@ export function makeOneRoom({ saved, exposure = EXPOSURE }) {
       KU.aoDirect.value = 0.6; STAND.uGain.value = EXPOSURE / exposure; STAND.uPage.value = exposure / EXPOSURE; STAND.uSunIn.value = DAY.on.value = LIT.value.x = 0; sh.autoUpdate = sh.needsUpdate = false; renderer.toneMappingExposure = exposure; R.lamps(lamps); renderer.setRenderTarget(null); fn();
       [KU.bakeGain.value, KU.aoDirect.value, STAND.uGain.value, STAND.uPage.value, STAND.uSunIn.value, DAY.on.value, LIT.value.x, sh.autoUpdate, sh.needsUpdate, renderer.toneMappingExposure] = was; STAND.uFillSky.value.copy(sky); STAND.uFillLow.value.copy(low); STAND.uToPlan.value.copy(toPlan); STAND.uToWorld.value.copy(toWorld);
     },
-    dispose() { group.removeFromParent(); for (const m of group.children) m.geometry.dispose(); env?.dispose(); },
+    // (only what is its own: a page may have hung things of its own on the group)
+    dispose() { group.removeFromParent(); for (const g of own) g.dispose(); env?.dispose(); },
   };
   return R;
 }
