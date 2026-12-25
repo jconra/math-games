@@ -8,6 +8,7 @@
 //   footOf(stone, L)       what a walker meets: { x, z, r, heading, half, height, top, low }
 //   breakUp(mesh, o)       a stone's mesh cut into pieces;   Tumble  how they fall and come to rest
 import { CLEAR_PLANT } from '../ecosystem-rt/physics.js?v=34';
+import { drain } from './steps.js?v=1';
 export const SHAPES = 8, LEVELS = 4, SPAN = 0.42;          // (SPAN: half a boulder's width as the animals' land takes it, a share of its size: labs/ecosystem-rt)
 const fract = (v) => v - Math.floor(v), mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -130,15 +131,17 @@ function face(put, poly, n, seed) {
 // breakUp(mesh, { pieces, seed, foot }): the part of a stone above its ground (foot: { n, d }, a plane a little under the ground: what lies past it is left
 // out) in about so many pieces, each the part of it nearest to one of as many points strewn through it, their middles moved to nought:
 // [{ mesh, at: its middle, r: how far its furthest corner is, vol }]
-export function breakUp(m, { pieces = 6, seed = 1, foot = null } = {}) {
+// (breakSteps: the same a little at a time, steps.js)
+export const breakUp = (m, o) => drain(breakSteps(m, o));
+export function* breakSteps(m, { pieces = 6, seed = 1, foot = null } = {}) {
   const R = lucky(seed * 7919 + 13), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < m.p.length; i += 3) { if (foot && m.p[i] * foot.n[0] + m.p[i + 1] * foot.n[1] + m.p[i + 2] * foot.n[2] > foot.d) continue; for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], m.p[i + c]); hi[c] = Math.max(hi[c], m.p[i + c]); } }
   // (the points: well inside it and well apart, the best of many throws)
   const inside = (q) => { let far = 0; for (let i = 0; i < 3; i++) far += ((q[i] - (lo[i] + hi[i]) / 2) / ((hi[i] - lo[i]) / 2)) ** 2; return far < 0.75; }, pts = [];
   for (let k = 0; k < pieces; k++) { let best = null, far = -1; for (let t = 0; t < 30; t++) { const q = [0, 1, 2].map((i) => mix(lo[i], hi[i], R())); if (!inside(q)) continue; let d = pts.length ? 1e9 : 1; for (const p of pts) d = Math.min(d, Math.hypot(p[0] - q[0], (p[1] - q[1]) * 1.3, p[2] - q[2])); d *= 0.7 + 0.3 * R(); if (d > far) { far = d; best = q; } } if (best) pts.push(best); }
   const N = pts.length, planes = new Map(), out = [], bottom = foot && { n: foot.n, d: foot.d, ring: section(m, foot.n, foot.d), id: 999 };
-  for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) { const n = unit([0, 1, 2].map((i) => pts[b][i] - pts[a][i])), d = dot(n, [0, 1, 2].map((i) => (pts[a][i] + pts[b][i]) / 2)); planes.set(a * N + b, { n, d, ring: section(m, n, d), id: a * N + b }); }
+  for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) { if (b % 3 === 0) yield; const n = unit([0, 1, 2].map((i) => pts[b][i] - pts[a][i])), d = dot(n, [0, 1, 2].map((i) => (pts[a][i] + pts[b][i]) / 2)); planes.set(a * N + b, { n, d, ring: section(m, n, d), id: a * N + b }); }
   for (let a = 0; a < N; a++) {
-    const mine = bottom ? [bottom] : []; for (let b = 0; b < N; b++) if (b !== a) { const q = planes.get(Math.min(a, b) * N + Math.max(a, b)); mine.push(a < b ? q : { ...q, n: q.n.map((x) => -x), d: -q.d }); }
+    yield; const mine = bottom ? [bottom] : []; for (let b = 0; b < N; b++) if (b !== a) { const q = planes.get(Math.min(a, b) * N + Math.max(a, b)); mine.push(a < b ? q : { ...q, n: q.n.map((x) => -x), d: -q.d }); }
     let q = m; for (const w of mine) { q = slice(q, w.n, w.d); if (!q.p.length) break; } const P = Array.from(q.p), S = Array.from(q.n), skin = P.length / 3;
     for (const w of mine) { let poly = w.ring; for (const o of mine) if (o !== w && poly.length) poly = within(poly, o.n, o.d); if (poly.length > 2) face((v, n) => { P.push(v[0], v[1], v[2]); S.push(n[0], n[1], n[2]); }, poly, w.n, w.id); }
     // (its middle and how much of it there is, by the corners it is made of)

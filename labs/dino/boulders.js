@@ -6,7 +6,7 @@
 //   const B = makeBoulders({ L, land, group, flora, store, heightAt, bits })
 //   B.update(dt, camera);  B.near(x, z, r) -> { boulders, pieces };  B.split(n) -> the handle or null;  B.clear(n, secs);  B.setSeen({ px, fine });  B.seat(ground)
 import * as THREE from 'three';
-import { shapes, shapeSteps, SHAPES, LEVELS, stoneSteps, footOf, breakUp, Tumble } from './rock.js?v=1';
+import { shapes, shapeSteps, SHAPES, LEVELS, stoneSteps, footOf, breakSteps, Tumble } from './rock.js?v=1';
 import { rockId } from './gather.js?v=1';
 import { colours, SHADE_GLSL } from '../erosion/rocklook.js?v=1';
 import { noiseOf, GROUND_STEPS } from './land.js?v=7';
@@ -15,7 +15,7 @@ import { drain } from './steps.js?v=1';
 
 const LEVEL_PX = [0, 32, 100, 330], BAND = 1.5;          // (a stone this many pixels long is drawn at each fineness; it slides to the coarser between that and BAND times it)
 const RISE = 1.7;          // (up out of the ground from the dial's pixels to RISE times them)
-const EASE_DIAL = 1.2, TAKE = 1.8, MOST = 14;          // (seconds: a dial's turn, the pieces taken away; the most pieces a stone breaks into)
+const EASE_DIAL = 1.2, TAKE = 1.8, MOST = 14, CRACK = 5;          // (seconds: a dial's turn, the pieces taken away; the most pieces a stone breaks into; milliseconds of a frame for working out how it breaks)
 export const piecesOf = (size) => Math.min(12, Math.round(4.5 + size * 0.55));
 const lin = (h, k = 1) => new THREE.Vector3(...[1, 3, 5].map((o) => Math.pow(parseInt(h.slice(o, o + 2), 16) / 255, 2.2) * k)), glsl = (v) => `vec3(${v.toArray().map((x) => x.toFixed(4)).join(', ')})`;
 const PALE = colours('dino'), HARD = lin(PALE.hard), SOFT = lin(PALE.soft), FRESH = lin('#a39d8c'), MOSS = lin('#3c4722'), EARTH = lin('#4a4130'), LICHEN = lin('#8e8f78');
@@ -102,7 +102,7 @@ export function* boulderSteps({ L, land, group, flora, store, heightAt, bits = (
   const N = list.length, X = new Float32Array(N * 4), at = new Int8Array(N).fill(-1), I = new Float32Array(N * 4), G = new Float32Array(N * 3), seats = new Float32Array(N * 4), base = new Float32Array(N), per = S.map(() => []);
   list.forEach((s, i) => { byN.set(s.n, i); per[s.shape].push(i); const u = noise(s.x, s.z, s.ground[0]), h = s.ground[0] - L.sea, k = L.cellAt(s.x, s.z), e = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }; X.set([s.M[12], s.M[13], s.M[14], s.size], i * 4); I.set([s.size, s.deep, s.seed, u], i * 4); G.set(s.ground, i * 3); base[i] = s.M[13];
     seats[i * 4 + 3] = e(1.5, 9, h) * (1 - 0.75 * e(70, 230, h)) * (0.55 + 0.45 * ((s.seed * 71.3) % 1)) * (k >= 0 && L.kind[k] === 1 ? 0.2 : 1); });
-  const gone = (i) => store.isSplit(list[i].n);
+  const cutting = new Map(), gone = (i) => store.isSplit(list[i].n) && !cutting.has(list[i].n);
   // (each on the ground as this quality draws it, and how much lower that is drawn further off: as the plants, plants.js)
   function seat(t) { const Y = (GROUND_STEPS[t] || GROUND_STEPS.normal).map((s) => drawnHeight(L, s[1])); for (let i = 0; i < N; i++) { const s = list[i]; let was = Y[0](s.x, s.z); s.M[13] = X[i * 4 + 1] = base[i] + (was - s.ground[0]) * 0.8; for (let q = 0; q < 3; q++) { const y = q + 1 < Y.length ? Y[q + 1](s.x, s.z) : was; seats[i * 4 + q] = y - was; was = y; } } dirty.fill(1); }
   const dirty = new Uint8Array(SHAPES * LEVELS).fill(1), meshes = [], holder = new THREE.Group(); holder.name = 'boulders'; group.add(holder); let on = true;
@@ -126,7 +126,7 @@ export function* boulderSteps({ L, land, group, flora, store, heightAt, bits = (
     for (const [u, k] of [[U.rockFrom, 'px'], [U.rockFine, 'fine']]) if (u.value !== want[k]) { const t = Math.min(1, dt / EASE_DIAL * 2.5); u.value += (want[k] - u.value) * t; if (Math.abs(u.value - want[k]) < 0.01) u.value = want[k]; }
     for (let i = 0; i < N; i++) { const l = gone(i) ? -1 : levelOf(pxOf(i, e, f)); if (l !== at[i]) { const q = list[i].shape * LEVELS; if (at[i] >= 0) dirty[q + at[i]] = 1; if (l >= 0) dirty[q + l] = 1; at[i] = l; } }
     let drawn = 0, tris = 0; for (let k = 0; k < meshes.length; k++) { if (dirty[k]) { fill(Math.floor(k / LEVELS), k % LEVELS); dirty[k] = 0; } drawn += meshes[k].count; tris += meshes[k].count * meshes[k].geometry.index.count / 3; } stats.drawn = drawn; stats.tris = tris;
-    for (const b of [...broken.values()]) stepBreak(b, dt);
+    for (const b of [...cutting.values()]) crack(b, CRACK); for (const b of [...broken.values()]) stepBreak(b, dt);
   }
   const V2 = new THREE.Vector2(), fpxOf = (camera) => flora.renderer.getDrawingBufferSize(V2).y / (2 * Math.tan((camera.isPerspectiveCamera ? camera.fov : 50) * Math.PI / 360));
   // ---- one splits ----
@@ -138,24 +138,29 @@ export function* boulderSteps({ L, land, group, flora, store, heightAt, bits = (
     r = { used: false, own, mesh: new THREE.Mesh(g, lit(own, true)) }; r.mesh.customDepthMaterial = shade(own, true); r.mesh.frustumCulled = false; r.mesh.castShadow = r.mesh.receiveShadow = true; r.mesh.visible = false; r.mesh.name = 'broken boulder'; holder.add(r.mesh); pool.push(r); return r;
   }
   // (the stone as it is drawn now, in metres from its middle, the world's way round)
-  function meshNow(i) {
+  function* meshNow(i) {
     const s = list[i], l = Math.max(1, at[i]), W = S[s.shape].levels[l], band = LEVEL_PX[l] * U.rockFine.value, t = Math.max(0, Math.min(1, (pxOf(i, U.rockEye.value, U.rockFpx.value) - band) / (band * (BAND - 1)))), k = 1 - t * t * (3 - 2 * t), M = s.M, n = W.idx.length, p = new Float32Array(n * 3), nr = new Float32Array(n * 3), len = [0, 4, 8].map((o) => M[o] ** 2 + M[o + 1] ** 2 + M[o + 2] ** 2);
-    for (let v = 0; v < n; v++) { const o = W.idx[v] * 3, q = [0, 1, 2].map((c) => W.pos[o + c] + (W.cpos[o + c] - W.pos[o + c]) * k), e = [0, 1, 2].map((c) => (W.nor[o + c] + (W.cnor[o + c] - W.nor[o + c]) * k) / len[c]); let h = 0; for (let c = 0; c < 3; c++) { p[v * 3 + c] = M[c] * q[0] + M[4 + c] * q[1] + M[8 + c] * q[2]; nr[v * 3 + c] = M[c] * e[0] + M[4 + c] * e[1] + M[8 + c] * e[2]; h += nr[v * 3 + c] ** 2; } h = Math.sqrt(h) || 1; for (let c = 0; c < 3; c++) nr[v * 3 + c] /= h; }
+    for (let v = 0; v < n; v++) { if (v % 1500 === 1499) yield; const o = W.idx[v] * 3, q = [0, 1, 2].map((c) => W.pos[o + c] + (W.cpos[o + c] - W.pos[o + c]) * k), e = [0, 1, 2].map((c) => (W.nor[o + c] + (W.cnor[o + c] - W.nor[o + c]) * k) / len[c]); let h = 0; for (let c = 0; c < 3; c++) { p[v * 3 + c] = M[c] * q[0] + M[4 + c] * q[1] + M[8 + c] * q[2]; nr[v * 3 + c] = M[c] * e[0] + M[4 + c] * e[1] + M[8 + c] * e[2]; h += nr[v * 3 + c] ** 2; } h = Math.sqrt(h) || 1; for (let c = 0; c < 3; c++) nr[v * 3 + c] /= h; }
     return { p, n: nr };
   }
+  // (worked out a few milliseconds a frame, `cutting`: the stone stands as it was for those few frames; in what is saved it is split from the call on)
   function split(n) {
-    const i = byN.get(n); if (i === undefined || gone(i)) return null; const s = list[i], y = s.M[13], [gy, gx, gz] = s.ground, l = Math.hypot(gx, 1, gz), sink = Math.max(0.05, Math.min(0.5, 0.05 * s.size)), under = Math.max(heightAt(s.x, s.z), gy) - y;
-    const P = breakUp(meshNow(i), { pieces: piecesOf(s.size), seed: n + 1, foot: { n: [gx / l, -1 / l, gz / l], d: (sink - under) / l } }).slice(0, MOST); if (!P.length) return null;
+    const i = byN.get(n); if (i === undefined || store.isSplit(n)) return null; const s = list[i], h = { id: rockId(n), x: s.x, z: s.z, size: s.size, height: s.top - s.ground[0], state: 'breaking', pieces: null }, b = { n, i, s, h, T: null, going: -1, goes: TAKE, t: 0, puffed: false };
+    h.down = new Promise((go) => { b.onDown = go; }); h.gone = new Promise((go) => { b.onGone = go; }); b.steps = breaking(b); store.split(n); cutting.set(n, b); return h;
+  }
+  const crack = (b, ms) => { const t0 = performance.now(); while (!b.steps.next().done) if (performance.now() - t0 > ms) return; cutting.delete(b.n); broken.set(b.n, b); place(b); dust(b, 1); };
+  function* breaking(b) {
+    const { n, i, s } = b, y = s.M[13], [gy, gx, gz] = s.ground, l = Math.hypot(gx, 1, gz), sink = Math.max(0.05, Math.min(0.5, 0.05 * s.size)), under = Math.max(heightAt(s.x, s.z), gy) - y, whole = yield* meshNow(i); yield;
+    const P = (yield* breakSteps(whole, { pieces: piecesOf(s.size), seed: n + 1, foot: { n: [gx / l, -1 / l, gz / l], d: (sink - under) / l } })).slice(0, MOST); yield;
     // (the ground round it, read once: a square lattice the pieces fall on)
     const R = s.size * 2.2 + 1, K = 28, H = new Float32Array((K + 1) ** 2); for (let b = 0; b <= K; b++) for (let a = 0; a <= K; a++) H[b * (K + 1) + a] = heightAt(s.x + (a / K * 2 - 1) * R, s.z + (b / K * 2 - 1) * R) - y;
     const floor = (x, z) => { const u = Math.max(0, Math.min(K - 1e-3, (x / R + 1) / 2 * K)), v = Math.max(0, Math.min(K - 1e-3, (z / R + 1) / 2 * K)), a = Math.floor(u), b = Math.floor(v), f = u - a, g = v - b, o = b * (K + 1) + a; return (H[o] * (1 - f) + H[o + 1] * f) * (1 - g) + (H[o + K + 1] * (1 - f) + H[o + K + 2] * f) * g; };
-    const r = rig(), T1 = new Tumble(P, { ground: floor, size: s.size, seed: n + 3 }), g = new THREE.BufferGeometry(); let V = 0; for (const p of P) V += p.mesh.p.length / 3; const pos = new Float32Array(V * 3), nor = new Float32Array(V * 3), c = new Float32Array(V * 2); let o = 0;
+    yield; const r = rig(), T1 = new Tumble(P, { ground: floor, size: s.size, seed: n + 3 }), g = new THREE.BufferGeometry(); yield; let V = 0; for (const p of P) V += p.mesh.p.length / 3; const pos = new Float32Array(V * 3), nor = new Float32Array(V * 3), c = new Float32Array(V * 2); let o = 0;
     P.forEach((p, k) => { pos.set(p.mesh.p, o * 3); nor.set(p.mesh.n, o * 3); for (let v = 0; v < p.mesh.cut.length; v++) { c[(o + v) * 2] = p.mesh.cut[v]; c[(o + v) * 2 + 1] = k; } o += p.mesh.cut.length; r.own.rockAt.value[k].set(...p.at); });
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('rockC', new THREE.BufferAttribute(c, 2)); r.mesh.geometry.dispose(); r.mesh.geometry = g; r.used = true;
     const M = s.M, len = [0, 4, 8].map((q) => Math.hypot(M[q], M[q + 1], M[q + 2])); r.own.rockTurn.value.set(M[0] / len[0], M[1] / len[0], M[2] / len[0], M[4] / len[1], M[5] / len[1], M[6] / len[1], M[8] / len[2], M[9] / len[2], M[10] / len[2]);
     r.own.rockOI.value.fromArray(I, i * 4); r.own.rockOS.value.fromArray(seats, i * 4); r.own.rockOG.value.fromArray(G, i * 3); r.own.rockOY.value = base[i]; r.own.rockGone.value = 0;
-    const b = { n, i, s, T: T1, r, going: -1, goes: TAKE, t: 0, y, puffed: false }, h = b.h = { id: rockId(n), x: s.x, z: s.z, size: s.size, height: s.top - gy, state: 'breaking', pieces: null }; h.down = new Promise((go) => { b.onDown = go; }); h.gone = new Promise((go) => { b.onGone = go; });
-    store.split(n); broken.set(n, b); place(b); dust(b, 1); return h;
+    b.T = T1; b.r = r; b.y = y;
   }
   const grey = (i) => { const k = 0.55 + 0.4 * I[i * 4 + 3]; return [0.62 * k + 0.1, 0.6 * k + 0.1, 0.55 * k + 0.08]; };
   function dust(b, k) { const B = bits(); if (!B) return; const s = b.s, r = s.size * 0.34; B.puff({ at: [s.x, s.ground[0] + (k === 1 ? s.size * 0.12 : 0.05), s.z], r, n: Math.round((k === 1 ? 26 : 16) * Math.min(2, 0.6 + s.size / 6)), colour: grey(b.i), chips: k === 1 ? Math.round(30 * Math.min(2, 0.6 + s.size / 6)) : 0, chip: grey(b.i).map((v) => v * 1.25), ground: s.ground[0], push: Math.min(2.2, 0.8 + s.size * 0.12) }); }
@@ -166,7 +171,7 @@ export function* boulderSteps({ L, land, group, flora, store, heightAt, bits = (
     b.t += dt; b.T.step(dt); if (!b.puffed && b.t > 0.4) { b.puffed = true; dust(b, 2); } if (b.T.state === 'down' && b.h.state === 'breaking') { b.h.state = 'down'; b.h.pieces = lying(b); b.onDown(b.h.pieces); }
     if (b.going >= 0) { b.going += dt / b.goes; b.sink = 0.35 * b.going * b.going; if (b.going >= 1) { b.h.state = 'gone'; b.onDown(b.h.pieces ||= lying(b)); b.onGone(b.h); b.r.used = false; b.r.mesh.visible = false; broken.delete(b.n); return; } } place(b);
   }
-  function clear(n, secs = TAKE) { const b = broken.get(n); if (!b) return null; if (b.going < 0) { b.going = 0; b.goes = Math.max(0.1, secs); b.h.pieces ||= lying(b); b.h.state = 'going'; } return b.h.gone; }
+  function clear(n, secs = TAKE) { if (cutting.has(n)) crack(cutting.get(n), 1e9); const b = broken.get(n); if (!b) return null; if (b.going < 0) { b.going = 0; b.goes = Math.max(0.1, secs); b.h.pieces ||= lying(b); b.h.state = 'going'; } return b.h.gone; }
   // ---- what is near ----
   function near(x, z, r) {
     const boulders = [], pieces = []; for (let i = 0; i < N; i++) { const dx = X[i * 4] - x, dz = X[i * 4 + 2] - z, far = r + X[i * 4 + 3] * 0.6; if (dx * dx + dz * dz > far * far || gone(i)) continue; const f = footOf(list[i], L); if (Math.hypot(f.x - x, f.z - z) < r + f.r + f.half) boulders.push({ id: rockId(list[i].n), ...f, size: list[i].size }); }
