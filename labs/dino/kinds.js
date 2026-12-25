@@ -22,6 +22,7 @@ import { morphBand } from './land.js?v=7';
 import { STATIONS } from './fall.js?v=1';
 import * as THREE from 'three';
 import { SIGHTS } from './sight.js?v=1';
+import { hugFoot } from './cut.js?v=2';
 
 // (a palm's dead fronds a dull dark brown: the library's are a bright orange-brown, and there are thousands here)
 const palmLeaves = RECIPE.palm.foliage.map((f) => (f.on === 'dead' ? { ...f, leaf: { a: '#3a3022', b: '#6a5a40', c: '#352b1e' } } : f));
@@ -189,7 +190,8 @@ export class IslandFlora extends Flora {
   _grown(id, opts) {
     const r = this.recipeOf(id); if (r.bareOf) return this.berriesOf(this.geometry(r.bareOf, opts), false);
     const g = super.geometry(id, opts); if (r.berries) return this._bunches(g, r.berries, Math.max(0, ['potato', 'normal', 'gaming'].indexOf(opts.quality))); if (!r.wears) return g;
-    const seed = opts.seed ?? 1; return this._join(g, super.geometry(r.wears, { quality: opts.quality, seed, vary: 0, support: treeSupport(woodOf(r, { seed }), { limbs: false }) }));
+    const seed = opts.seed ?? 1, support = treeSupport(woodOf(r, { seed }), { limbs: false }), v = super.geometry(r.wears, { quality: opts.quality, seed, vary: 0, support }), A = g.attributes, B = v.attributes;
+    hugFoot({ position: A.position.array, wind: A.aWind.array, index: g.index.array }, { position: B.position.array, card: B.aCard.array, wind: B.aWind.array }, support); return this._join(g, v);
   }
   // BERRIES HUNG ON A BUSH: bunches of round ones on the outside of its leaves, well spread (each hangs by one of its outer leaf cards, and rides the wind with
   // it, let out to where the leaves end that way, or the leaves before it would hide it), all of them last in its list of triangles (userData.berriesFrom). A berry's corners know its middle (aCard), so it can grow where it hangs

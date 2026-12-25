@@ -24,6 +24,27 @@ function middle(line) {
 }
 // (the bark's triangles meet corner on corner, but the same corner worked out from two of them can differ by a hair: one is taken for both, or the line round is broken there)
 export const HAIR = 4e-4, oneOf = (list) => (p) => { for (const q of list) if (Math.abs(q[0] - p[0]) < HAIR && Math.abs(q[1] - p[1]) < HAIR) return q; list.push(p); return p; };
+// A CLIMBER'S FOOT LAID TO THE BARK: the library's support for one is, at a tree's foot, a plain cone as wide as the roots reach furthest (support.js treeSupport, its last
+// part), so an ivy's lowest stems stood up to half a metre off the trunk like props, and stood there still when the tree was cut. What is under the cone's top is moved in, level, by as much as the
+// cone is wider there than the bark that way, a little higher up (a stem goes straight from the ground to a man's waist: laid to the roots' own bulge below, it stood off the trunk above it). tree, vine: { position, wind, index } and { position, card, wind }, the library's grown arrays (grow.js); support: the vine's; its own places are changed
+export function hugFoot(tree, vine, support) {
+  const { a, b, r, r1 } = support.parts[support.parts.length - 1]; if (a[1] > 0.1 || r < r1) return vine;          // (a tree without a flare has no such cone)
+  const P = tree.position, W = tree.wind, I = tree.index, top = b[1], low = Math.min(a[1], 0), ROWS = 12, WAYS = 48, R = [], TAU = Math.PI * 2;
+  const mid = (y) => { const t = Math.max(0, Math.min(1, (y - a[1]) / (b[1] - a[1]))); return [a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t, r + (r1 - r) * t]; };
+  for (let j = 0; j <= ROWS; j++) {
+    const y = low + (top - low) * j / ROWS + 1.7e-5, [cx, cz, wide] = mid(y), row = new Float32Array(WAYS);
+    for (let f = 0; f < I.length; f += 3) {
+      const t = [I[f], I[f + 1], I[f + 2]], up = t.map((i) => P[i * 3 + 1] >= y); if (W[t[0] * 4 + 3] <= 200 || (up[0] === up[1] && up[1] === up[2])) continue; const q = [];
+      for (let e = 0; e < 3; e++) if (up[e] !== up[(e + 1) % 3]) { const m = t[e], n = t[(e + 1) % 3], k = (y - P[m * 3 + 1]) / (P[n * 3 + 1] - P[m * 3 + 1]); q.push([P[m * 3] + (P[n * 3] - P[m * 3]) * k - cx, P[m * 3 + 2] + (P[n * 3 + 2] - P[m * 3 + 2]) * k - cz]); }
+      for (let k = 0; k <= 8; k++) { const x = q[0][0] + (q[1][0] - q[0][0]) * k / 8, z = q[0][1] + (q[1][1] - q[0][1]) * k / 8, w = (Math.round((Math.atan2(z, x) / TAU + 1) * WAYS)) % WAYS, d = Math.hypot(x, z); if (d < wide * 1.05) row[w] = Math.max(row[w], d); }          // (not a limb hanging by)
+    }
+    R.push(row.map((v, k) => Math.max(v, row[(k + 1) % WAYS], row[(k + WAYS - 1) % WAYS])));
+  }
+  const bark = (y, x, z) => { const j = Math.max(0, Math.min(ROWS, (y - low) / (top - low) * ROWS)), w = (Math.atan2(z, x) / TAU + 1) * WAYS, j0 = Math.min(ROWS - 1, Math.floor(j)), w0 = Math.floor(w), u = j - j0, v = w - w0, at = (J, k) => R[J][k % WAYS]; return (at(j0, w0) * (1 - v) + at(j0, w0 + 1) * v) * (1 - u) + (at(j0 + 1, w0) * (1 - v) + at(j0 + 1, w0 + 1) * v) * u; };
+  const in_ = (x, y, z) => { if (y >= top) return [0, 0]; const [cx, cz, wide] = mid(y), dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz), B = bark(Math.min(top, y + 0.65 * top), dx, dz), by = B > 0 && d > 1e-6 ? Math.max(0, Math.min(wide - B, d - B)) : 0; return [-dx / d * by || 0, -dz / d * by || 0]; };
+  const V = vine.position, C = vine.card; for (let i = 0; i < V.length / 3; i++) { const o = i * 3, leaf = vine.wind[i * 4 + 3] < 64, [x, z] = leaf ? in_(C[o], C[o + 1], C[o + 2]) : in_(V[o], V[o + 1], V[o + 2]); V[o] += x; V[o + 2] += z; C[o] += x; C[o + 2] += z; }          // (a leaf goes whole, by its middle; a stem's corner is its own middle)
+  return vine;
+}
 export function cutPlant({ index, at }, y) {
   const names = Object.keys(at), pos = at.position.array, wind = at.aWind.array, sides = [{ idx: [], v: [], map: new Map() }, { idx: [], v: [], map: new Map() }], segs = [];
   // (a corner of a piece: one of the plant's own, or a place on an edge of it: [corner, corner, how far along])

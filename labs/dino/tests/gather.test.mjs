@@ -9,7 +9,7 @@ import { DAYS, WOOD, STEPS, SHOOT, VERSION, givesWood, treeId, numberOf, growthA
 import { planFall, STATIONS } from '../fall.js?v=1';
 import { cutPlant, CUT } from '../cut.js?v=1';
 import { makeNotch } from '../notch.js?v=1';
-import { plantOf, furthest, WOODY } from './bark.mjs';
+import { plantOf, furthest, outline, past, WOODY } from './bark.mjs';
 import { step, things, STUMP } from '../walk.js?v=2';
 import { makeSight, inTheWay, SIGHTS } from '../sight.js?v=1';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url)));
@@ -90,6 +90,13 @@ test('the notch is a bite into the trunk: nothing of it past the bark, deeper wi
       }
       const n = N.set(0, 0); assert.deepEqual(sorted(N.index, n), sorted(A.index, A.index.length));
     }
+  }
+});
+test('ivy goes up a trunk along its bark, from the ground: its stems do not stand off the foot like props', () => {
+  for (const q of ['potato', 'normal', 'gaming']) {
+    const T = plantOf('ivy', q), P = T.at.position.array, W = T.at.aWind.array, [r] = WOODY.ivy, n = growPlant(r, { seed: 3 + KINDS.indexOf('tallIvy'), quality: q, vary: 0 }).position.length / 3, tree = { index: T.index.filter((v, i) => T.index[i - i % 3] < n), at: T.at }, at = new Map(), off = [];
+    for (let i = n; i < P.length / 3; i++) { const y = P[i * 3 + 1]; if (W[i * 4 + 3] <= 200 || y < 0.02 || y > 1.5) continue; const k = Math.round(y * 50); if (!at.has(k)) at.set(k, outline(tree, k / 50 + 1.7e-5)); off.push(past(at.get(k), P[i * 3], P[i * 3 + 2])); }
+    off.sort((a, b) => a - b); const most = off[Math.floor(off.length * 0.95)]; assert.ok(off.length > 8 && most < 0.12, `${q}: ${off.length} corners of stems, all but one in twenty within ${most.toFixed(2)} m of the bark`);
   }
 });
 test('the shader lines a gathered plant changes are still the library\'s', () => {
