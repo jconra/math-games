@@ -1,7 +1,7 @@
 // The rules of gathering (src/reach.js, rules.js): what the one sign is for, what each thing gives, which way a tree is sent, where your partner stands; and what the save
 // keeps of it (src/save.js, labs/dino/gather.js).
 import test from 'node:test'; import { readFileSync } from 'node:fs'; import assert from 'node:assert/strict';
-import { inFront, sideOf, woodOf, stonesOf, berriesOf, swingsBy, fallWay, inLane, watchFrom, offBoots, SEE } from '../src/reach.js';
+import { inFront, sideOf, woodOf, stonesOf, berriesOf, swingsBy, tooThick, fallWay, inLane, watchFrom, offBoots, SEE } from '../src/reach.js';
 import { RULES } from '../src/rules.js'; import { tidy } from '../src/save.js';
 import { store, fits, add, count } from '../../labs/holo-ui/logic.js?v=5'; import { makeStore } from '../../labs/dino/gather.js?v=1';
 import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js';
@@ -24,6 +24,10 @@ test('between two things nearly as near it does not flicker: the one that has th
 test('what a thing gives is by its own size: a thin tree 2, the thickest 8; a bush a handful or two; a boulder by its pieces', () => {
   assert.equal(woodOf(0.1), 2); assert.equal(woodOf(1.2), 8); let last = 0; for (let r = 0.1; r < 1.3; r += 0.05) { const n = woodOf(r); assert.ok(n >= last && Number.isInteger(n)); last = n; }
   assert.equal(berriesOf(1.1), 8); assert.equal(berriesOf(1.7), 16); assert.equal(stonesOf(6), 6); assert.equal(stonesOf(0), 1); for (const k of ['tree', 'stone']) assert.ok(swingsBy(k, 0) >= 2 && swingsBy(k, 99) <= 6);
+});
+test('a stone axe cuts only thin trees; a better one cuts any; and a boulder or a bush is never too thick', () => {
+  const most = RULES.cuts.axe; assert.ok(most > 0.15 && most < 1, 'thin ones yes, the great ones no'); assert.equal(tooThick(tree(0, 1, most), 'axe'), false); assert.equal(tooThick(tree(0, 1, most + 0.01), 'axe'), true); assert.equal(tooThick(tree(0, 1, 1.2), 'ironaxe'), false);
+  assert.equal(tooThick({ kind: 'stone', r: 3 }, 'axe'), false); assert.equal(tooThick({ kind: 'berries', r: 3 }, 'axe'), false); assert.equal(tooThick(tree(0, 1, 1.2), null), false, 'no axe is what is said then');
 });
 test('the answer changes nothing of what a tree gives: right at once, after a mistake, or with the math off', () => {
   const p = fix({ id: 'x', name: 'x' }), q = deal(p, 'tree', { rand: seed(5) }), wrong = q.answers.findIndex((v) => v !== q.right), right = q.answers.indexOf(q.right); const a = woodOf(0.42); assert.equal(answer(p, q, wrong, { ms: 900, now: 1 }).right, false); assert.equal(answer(p, q, right, { ms: 900, helped: true, now: 2 }).right, true); assert.equal(woodOf(0.42), a);

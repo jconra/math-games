@@ -75,8 +75,8 @@ export class Grip {
     const on = this.want && this.want === this.id; if (!this.job || on || !this.id || !this.job.t) { this.g = clamp(this.g + (on ? dt : -dt) / 0.3); if (this.g <= 0 && this.id !== this.want) this.id = this.want; }
     const J = this.job; let hit = 0; if (J) {
       const P = J.plan, last = P[P.length - 1], s = P[Math.min(J.n, P.length - 1)], done = J.n >= P.length, falling = J.t >= s.down && J.t < s.bite;
-      // (let go: a blow already coming down lands; one being drawn slows and is eased back; the last is pulled free first)
-      const out = done ? J.t > last.bite + 0.42 : !J.go && !falling && !(J.n && J.t < P[J.n].from + 0.2); J.out = J.out || out; J.rate = damp(J.rate, J.out ? 0 : 1, 14, dt);
+      // (let go: a blow already coming down lands; one being drawn slows and is eased back; the last is pulled free first, and sooner when let go)
+      const out = done ? J.t > last.bite + (J.go ? 0.42 : 0.16) : !J.go && !falling && !(J.n && J.t < P[J.n].from + 0.2); J.out = J.out || out; J.rate = damp(J.rate, J.out ? 0 : 1, 14, dt);
       if (this.g >= 1 || J.t > 0) J.t += dt * J.rate; J.k = clamp((J.k || 0) + (J.out ? -dt / 0.62 : J.t > 0 ? dt / 0.5 : 0)); this.w = ease(J.k); this.left = J.out ? ease(J.k * 1.5 - 0.5) : ease(J.k * 1.15);
       while (J.n < P.length && J.t >= P[J.n].bite) { J.n++; hit++; } if (J.out && J.k <= 0) { this.job = null; this.w = this.left = 0; }
     }

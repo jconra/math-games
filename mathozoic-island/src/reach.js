@@ -4,6 +4,7 @@
 //                                               there was a moment ago is kept until another is clearly nearer, so the sign never flickers between two
 //        things: [{ kind, id, x, z, r, heading, half }]  (r: half its width, as labs/dino/walk.js has its shapes); shapes: what stands in the way
 //   woodOf(r), stonesOf(pieces), berriesOf(height)   what a tree, a boulder, a bush gives, by its own size and never by the answer
+//   tooThick(tree, axe)                         is that trunk too thick for this axe (its id in labs/holo-ui/logic.js ITEMS)
 //   swingsBy(kind, size)                        how many swings with the math off (with it on the question's own count: labs/holo-ui/logic.js swingsFor)
 //   fallWay({ ... })                            the way a tree is sent over: away from you, never on anyone, clear of the lab, the animals and other trunks if it can
 //   watchFrom({ ... })                          where your partner stands to watch: out of its way, out of your view of it, near where they are now
@@ -16,6 +17,8 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), share = (v, [a],
 export const woodOf = (r, R = RULES.wood) => between(r, R.thin, R.thick);
 export const stonesOf = (pieces, R = RULES.stone) => Math.max(1, Math.round(pieces * R.each));
 export const berriesOf = (height, R = RULES.berries) => between(height, R.small, R.big);
+// a tree too thick for the best axe you carry (rules.js cuts); with no axe at all that is what stands in the way, not the tree
+export const tooThick = (t, axe) => t.kind === 'tree' && !!axe && t.r > (RULES.cuts[axe] ?? Infinity);
 export const swingsBy = (kind, size, R = RULES.swings) => between(size, R[kind].small, R[kind].big);
 
 // reach: metres from the middle of you to its side; turn: how far round from where you look (radians) its nearer side may be; keep: how much nearer another must be to take
