@@ -266,10 +266,11 @@ export function makeFencework({ L, land, group, flora, fine = 1, full = 26, grou
   // (one piece laid out: its own things by its own moment, a post it shares by the first of the two)
   function lay(p, q) {
     const r = recs.get(p), run = p.run, n = run.pieces.length, side = (k) => { const o = run.closed ? run.pieces[(k + n) % n] : run.pieces[k]; return o && o !== p ? recs.get(o) : null; }, a = side(p.n - 1), b = side(p.n + 1); Y.clear(); Y.mid = [(p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2]; Y.born = r.born;
-    // (who draws a post that two pieces share: the one after it, unless that one is not there or is going; a gate draws both of its own, for they are stouter)
-    const alive = (o) => o && o.born > 0, g = (o) => o && o.p.gate; let at0 = r.born, at1 = null; if (p.gate) at1 = r.born; else { if (alive(a) && g(a)) at0 = null; if (!alive(b)) at1 = r.born; else if (g(b)) at1 = null; }
-    if (r.born > 0) { if (at0 !== null && alive(a) && !g(a)) at0 = Math.min(at0, a.born); } else { if (alive(a)) at0 = null; if (alive(b)) at1 = null; }
-    if (p.gate && r.born > 0) { if (alive(a) && g(a)) at0 = null; }
+    // (who draws a post that two pieces share: the one after it, unless that one is not there or is going. A gate draws both of its own, for they are stouter: each comes down round the slim
+    //  one that stood there, which its neighbour lets go of only then, and goes from round it again, so that no post changes its size before the eye)
+    const alive = (o) => o && o.born > 0, g = (o) => alive(o) && o.p.gate; let at0 = r.born, at1 = r.born;
+    if (p.gate) { if (g(a)) at0 = null; if (r.born < 0 && g(b)) at1 = null; }
+    else { if (g(a) ? a.set : r.born < 0 && alive(a)) at0 = null; else if (alive(a) && !g(a)) at0 = Math.min(at0, a.born); if (g(b) ? b.set : alive(b)) at1 = null; }
     const near4 = new Map(), G = (x, z) => { const k = Math.round(x * 8) * 100003 + Math.round(z * 8); let h = near4.get(k); if (h === undefined) near4.set(k, h = Yg[0](Math.round(x * 8) / 8, Math.round(z * 8) / 8)); return h; }, B = { Y, q, g: G, piece: p, own: [at0, at1], born: r.born, turn: r.turn };
     if (p.gate) gate(B); else LOOK[run.look](B);
     for (let i = 0; i < Y.n; i++) { const x = Y.P[i * 3], z = Y.P[i * 3 + 2]; if (!i || i % 5 === 0) { let was = Yg[0](x, z); for (let k = 0; k < 3; k++) { const h = k + 1 < Yg.length ? Yg[k + 1](x, z) : was; seatNow[k] = h - was; was = h; } } Y.S.set(seatNow, i * 3); }
@@ -279,7 +280,7 @@ export function makeFencework({ L, land, group, flora, fine = 1, full = 26, grou
   function draw(p) { far.put(p, lay(p, PLAIN)); if (near.used.has(p)) near.put(p, lay(p, FINE[fine])); }
   const W = {
     holder, U, get busy() { return moving.size > 0; }, get size() { return recs.size; }, get clock() { return clock; }, recs,
-    stand(p, { secs = UP_SECS } = {}) { const was = recs.get(p); if (was && was.born > 0) return; recs.set(p, { p, born: secs > 0 ? clock : 0.001, turn: turnOf(p), v: 0, done: 0 }); if (secs > 0) moving.add(p); draw(p); for (const o of beside(p)) draw(o); },
+    stand(p, { secs = UP_SECS } = {}) { const was = recs.get(p); if (was && was.born > 0) return; recs.set(p, { p, born: secs > 0 ? clock : 0.001, turn: turnOf(p), v: 0, done: 0, set: !(secs > 0) }); if (secs > 0) moving.add(p); draw(p); for (const o of beside(p)) draw(o); },
     fall(p) { const r = recs.get(p); if (!r || r.born < 0) return; r.born = -clock; r.done = clock + DOWN_SECS; moving.add(p); draw(p); for (const o of beside(p)) draw(o); },
     swing(p) { if (recs.has(p)) moving.add(p); }, turn: (p) => { const r = recs.get(p); return r ? r.turn : turnOf(p); },
     // (`most`: no more than so many pieces laid in full now, for a page still loading; -> how many are waiting)
@@ -287,6 +288,7 @@ export function makeFencework({ L, land, group, flora, fine = 1, full = 26, grou
       clock += Math.max(0, Math.min(0.1, dt)); U.fClock.value = clock; U.fEye.value.copy(eye); if (!recs.size) return 0;
       for (const p of [...moving]) {
         const r = recs.get(p); if (!r) { moving.delete(p); continue; } if (r.born < 0) { if (clock > r.done) { moving.delete(p); recs.delete(p); far.drop(p); near.drop(p); } continue; }
+        if (!r.set && clock - r.born > 0.4) { r.set = true; if (p.gate) for (const o of beside(p)) draw(o); }
         // (the leaf: it gathers way, and slows as it comes to its stop)
         const want = turnOf(p), d = want - r.turn; if (Math.abs(d) > 1e-4) { const most = GATE.wide / GATE.secs * 1.7, go = Math.min(most, Math.sqrt(Math.abs(d)) * 2.6 + 0.12); r.v += (Math.sign(d) * go - r.v) * Math.min(1, dt * 7); const m = r.v * Math.min(0.1, dt); r.turn = Math.abs(m) >= Math.abs(d) ? want : r.turn + m; if (r.turn === want) r.v = 0; draw(p); continue; }
         if (clock - r.born > UP_SECS + 0.4) moving.delete(p);
