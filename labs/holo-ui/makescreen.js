@@ -15,14 +15,14 @@ import { there, units } from './recipes.js?v=1';
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (k) => k * k * (3 - 2 * k), cap = (t) => t[0].toUpperCase() + t.slice(1);
 export const TAB = ['tab:make', 'Make'], STEP = 0.42, FLIGHT = 0.6, FILL = 0.55;
 export function makeScreen(X) {
-  const { A } = X, spot = V3(), P = V3(), Q = V3(), Q4 = new THREE.Quaternion(); let own = null, was = [], page = false, bench = false, big = null, slide = 0, flights = [], go = null, wrap0 = null, bs = 0; const at = {};
+  const { A } = X, spot = V3(), P = V3(), Q = V3(); let own = null, was = [], page = false, bench = false, big = null, slide = 0, flights = [], go = null; const at = {};
   // ── hung on the inventory ── (once it is there)
   function hang() {
     own = A.own; was = own.panels.map((p) => p.drawIt); own.panels.forEach((p, i) => { p.drawIt = (g, C) => (page ? [body, mid, side][i](g, C) : was[i](g, C)); });
     const click0 = own.click; own.click = (r) => { if (r.tab === 'make') { W.turn(true); return; } if (r.tab === 'inv') { W.turn(false); return; } if (page && r.make) { press(r.make); return; } if (page && r.go) { X.start(); return; } if (page && !r.tab) return; click0(r); };
-    const show0 = own.show; own.show = (v) => { if (!v) { if (page && X.busy) X.cancel(); if (bench) unbench(); up = false; } else if (page !== want) turn(want); show0(v); want = false; }; own.show0 = show0;
+    const show0 = own.show; own.show = (v) => { if (!v) { if (page && X.busy) X.cancel(); if (bench && !shutting) unbench(); up = false; } else { if (bench && !X.busy) unbench(); if (page !== want) turn(want); } show0(v); want = false; }; own.show0 = show0;
   }
-  let up = false, want = false; const tall = () => A.tall, dirty = () => own && own.dirty();
+  let up = false, want = false, shutting = false; const tall = () => A.tall, dirty = () => own && own.dirty();
   function turn(v) { page = v; if (v) { if (!X.chosen) X.choose(X.list.find((id) => X.can(id)) || X.list[0]); up = true; } else { up = false; } dirty(); }
   // (a thing pressed: made, if everything is there; else shown large, with what is missing)
   function press(id) { const same = X.chosen === id; X.choose(id); if (X.can(id)) X.start(); else if (same) nudge(); }
@@ -81,17 +81,17 @@ export function makeScreen(X) {
       return out;
     },
     // the screen closes, and the thing goes from it to the hand
-    finish(id) { const g = big; big = null; for (const f of flights) if (f && !f.in) f.v.group.removeFromParent(); for (const f of flights) f && f.v.dispose(); flights = []; if (g) { A.front.attach(g.asm.group); go = { id, asm: g.asm, t: 0, a: g.asm.group.position.clone(), q: g.asm.group.quaternion.clone(), s: g.asm.group.scale.x }; } own.show(false); bench = false; if (tall()) own.panels[1].onShut = () => { own.panels[1].size(424, 640); own.panels[1].onShut = null; }; if (!g) A.people.hold(id); },
+    finish(id) { const g = big; big = null; for (const f of flights) if (f && !f.in) f.v.group.removeFromParent(); for (const f of flights) f && f.v.dispose(); flights = []; if (g) { A.front.attach(g.asm.group); go = { id, asm: g.asm, t: 0, a: g.asm.group.position.clone(), q: g.asm.group.quaternion.clone(), s: g.asm.group.scale.x }; } shutting = true; own.show(false); shutting = false; own.panels[1].onShut = () => { own.panels[1].onShut = null; if (bench) { bench = false; if (tall()) own.panels[1].size(424, 640); dirty(); } }; if (!g) A.people.hold(id); },
     update(dt, camera) {
       if (!own) { if (A.own) hang(); return; }
       if (go) { go.t += dt / 0.5; const k = ease(clamp(go.t)), w = A.people.you.c.bones.WristR; if (go.t > 0.62 && !go.held) { go.held = true; A.people.hold(go.id); } w.getWorldPosition(P); go.asm.group.position.lerpVectors(go.a, P, k); go.asm.group.position.y += Math.sin(k * Math.PI) * 0.06; const s = go.s * (1 - k) + 0.35 * k; go.asm.size = s; go.asm.update(dt, clamp((1.25 - go.t) / 0.4)); if (go.t >= 1.25) { go.asm.group.removeFromParent(); go.asm.dispose(); go = null; } }
       if (page && own.open && !go) show(); if (!own.root.visible || !page) { if (big && !own.root.visible) { hide(); page = false; bench = false; slide = 0; } spot.copy(A.camera.position); if (big && !page) { big.alpha = 0; big.asm.group.visible = false; } return; }
-      const [, m, s] = own.panels; slide += ((bench && !tall() ? 1 : 0) - slide) * (1 - Math.exp(-dt * 7)); m.group.position.x = -196 * slide; bs += ((bench && tall() ? 1 : 0) - bs) * (1 - Math.exp(-dt * 30)); m.group.position.y = tall() && bench ? -189 : 0;
+      const [, m, s] = own.panels; slide += ((bench && !tall() ? 1 : 0) - slide) * (1 - Math.exp(-dt * 7)); m.group.position.x = -196 * slide; m.group.position.y = tall() && bench ? -189 : 0;
       if (big && big.id !== X.chosen) hide(); if (big) {
         const C = bench || tall() ? m : s, L = bench ? lies.bench : lies.page; if (L) { C.spot(L[0], L[1], L[2] * 0.3, P); P.applyEuler(C.group.rotation).add(C.group.position); big.asm.have = there(A.inv, X.recipe().of).map((h, i) => h || (X.job && i < X.job.took.length)); if (bench) big.asm.have.fill(true); const sz = L[2] / big.tall * (big.tall < 0.8 ? 0.8 : 1), f = big.fresh ? 1 : 1 - Math.exp(-dt * 9); big.fresh = false; big.goal = sz; big.size += (sz - big.size) * f; if (big.size > sz * 3) big.size = sz; big.turn += dt * 0.7; const G = big.asm.group; G.rotation.set(0.1, Math.sin(big.turn) * 0.6, big.id === 'handaxe' ? 0 : -0.5); Q.copy(big.mid).multiplyScalar(-big.size).applyEuler(G.rotation).add(P); big.at.lerp(P, f); if (f === 1) big.at.copy(P); G.position.copy(big.at).add(Q.sub(P)); big.asm.size = big.size; big.alpha = clamp(big.alpha + (own.open && C.open > 0.4 ? dt / 0.3 : -dt / 0.2)); big.asm.dim = 1.35; big.asm.update(dt, big.alpha); }
       }
       // (what the card and the ring hang at: the middle panel's right edge)
-      m.group.updateWorldMatrix(true, false); m.group.localToWorld(m.spot(m.w - 6, m.h * 0.5, 0, spot)); void camera; void Q4; void wrap0;
+      m.group.updateWorldMatrix(true, false); m.group.localToWorld(m.spot(m.w - 6, m.h * 0.5, 0, spot));
     } };
   return W;
 }

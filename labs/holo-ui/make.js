@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { SETS, lack, canMake, units, takeOut, giveBack, some, ONE } from './recipes.js?v=1';
 import { add, count, bestTool, store } from './logic.js?v=6';
-import './things.js?v=1';
+import { matched } from './things.js?v=1';
 import './makepics.js?v=1';
 import { make, recipe as pair, STEPS, LADDER } from './making.js?v=1';
 import { makeLoose, LIE } from './ground.js?v=1';
@@ -22,7 +22,7 @@ import { heightAt } from './stage.js?v=4';
 import { makeScreen } from './makescreen.js?v=1';
 import { makeGround } from './makeground.js?v=1';
 import { makeAir } from './makeair.js?v=1';
-import { Panel } from './holo.js?v=3';
+import { Panel, keepIn } from './holo.js?v=3';
 import { drawFrame, drawSlot, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=2';
 import { pxAt } from './prompt.js?v=2';
@@ -32,8 +32,16 @@ export const WAYS = { A: 'On the screen', B: 'With your hands', C: 'Out of the a
 // what is missing, in the fewest words: "1 more vine", "1 more stick, 2 more vines"
 export const lackWords = (s, R) => lack(s, R).filter((q) => q.more).map((q) => `${q.more} more ${some(q.more, q.id).replace(/^\d+ /, '')}`).join(', ');
 
+// how high over a thing at your feet its sign hangs, so that it is whole on the screen however near you stand: metres
+const LW = new THREE.Vector3(), LQ = new THREE.Quaternion();
+function lowest(camera, x, y, z, up, H) {
+  LQ.copy(camera.quaternion).invert(); const t = Math.tan(camera.fov * Math.PI / 360);
+  for (let i = 0; i < 3; i++) { LW.set(x, y + up, z).sub(camera.position).applyQuaternion(LQ); if (LW.z > -0.3) return up; const most = -LW.z * t, under = -most + 36 * 2 * most / H - LW.y; if (under <= 0) return up; LW.set(0, 1, 0).applyQuaternion(LQ); up += under / Math.max(0.3, LW.y); }
+  return up;
+}
 export function makeMaking(A, page) {
-  const hands = makeHands(A), loose = makeLoose(A), sign = makePrompt(A.front), here = new THREE.Vector3(); const lean = new THREE.Vector3(), fwd = new THREE.Vector3(), rt = new THREE.Vector3(); let leanK = 0, at4 = [0, 0.72, -0.08, -0.33], on = false, way = 'A', set = 'C', step = 1, chosen = null, job = null, asking = false, last = null, near = null, held = false;
+  matched();
+  const hands = makeHands(A), loose = makeLoose(A), sign = makePrompt(A.front); const lean = new THREE.Vector3(), fwd = new THREE.Vector3(), rt = new THREE.Vector3(); let leanK = 0, at4 = [0, 0.72, -0.08, -0.33], on = false, way = 'A', set = 'C', step = 1, chosen = null, job = null, asking = false, last = null, near = null, held = false, direct = false, eyes = null;
   const list = () => Object.keys(SETS[set].of), recipe = (id = chosen) => ({ id, of: SETS[set].of[id] });
   const X = { A, page, hands, loose, get list() { return list(); }, get chosen() { return chosen; }, get job() { return job; }, get asking() { return asking; }, recipe, get set() { return set; }, get way() { return way; }, get busy() { return !!job || asking; },
     can: (id = chosen) => !!id && canMake(A.inv, recipe(id).of), lack: (id = chosen) => lackWords(A.inv, recipe(id).of), start, cancel, close,
@@ -44,11 +52,11 @@ export function makeMaking(A, page) {
 
   // THE FEW THINGS THAT CAN BE MADE, over the work (ways B and C): a wire of each, its number beside it (1, 2, 3)
   const choices = (() => {
-    const S = 66, G = 26, V = new THREE.Vector3(), R = new THREE.Vector3(), panel = new Panel({ w: 200, h: 100, depth: false, order: 48, draw(g, P) {
-      const L = list(), out = []; L.forEach((id, i) => { const x = 20 + i * (S + G), hot = P.hit('choose:' + id, x - 14, 0, S + 18, P.h, { choose: id }), onIt = id === chosen; if (!A.touch) write(g, String(i + 1), x - 7, 40, 12, { align: 'right', colour: onIt ? INK.hot : INK.soft }); drawSlot(g, x, 4, S, hot ? 'hot' : onIt ? 'on' : 'full'); out.push({ key: id, id, x: x + S / 2, y: 4 + S * 0.48, size: S * 0.86, hot: hot, dim: !X.can(id) }); write(g, nameOf(id)[0].toUpperCase() + nameOf(id).slice(1), x + S / 2, 88, 10, { align: 'center', colour: onIt ? INK.hot : INK.soft }); }); P.items(out);
+    const S = 62, G = 30, V = new THREE.Vector3(), R = new THREE.Vector3(), panel = new Panel({ w: 200, h: 104, depth: false, order: 48, draw(g, P) {
+      const L = list(), out = []; drawFrame(g, 0, 0, P.w, P.h, { cut: [12, 6, 12, 6], steps: { top: [[14, 70, 5]] }, lit: ['top0'], inner: 0, grid: 0, film: 0.62, line: 1.1 }); L.forEach((id, i) => { const x = 28 + i * (S + G), hot = P.hit('choose:' + id, x - 16, 0, S + 22, P.h, { choose: id }), onIt = id === chosen; if (!A.touch) write(g, String(i + 1), x - 7, 46, 12, { align: 'right', colour: onIt ? INK.hot : INK.soft }); drawSlot(g, x, 12, S, hot ? 'hot' : onIt ? 'on' : 'full'); out.push({ key: id, id, x: x + S / 2, y: 12 + S * 0.48, size: S * 0.86, hot: hot, dim: !X.can(id) }); write(g, nameOf(id)[0].toUpperCase() + nameOf(id).slice(1), x + S / 2, 93, 10, { align: 'center', colour: onIt ? INK.hot : INK.soft }); }); P.items(out);
     } }); panel.speed = 6; A.front.add(panel.group);
-    return { panel, size() { const w = 20 + list().length * (S + G) - G + 8; if (Math.abs(w - panel.w) > 0.5) panel.size(w, 100); panel.dirty = true; },
-      hang(camera, at, up) { V.set(at.x, at.y + up, at.z); const s = pxAt(camera, V, A.H) * (A.tall ? 0.95 : 1.05); panel.group.position.copy(V).addScaledVector(R.set(0, 1, 0).applyQuaternion(camera.quaternion), 60 * s); panel.group.quaternion.copy(camera.quaternion); panel.group.scale.setScalar(s); } };
+    return { panel, size() { const w = 28 + list().length * (S + G) - G + 14; if (Math.abs(w - panel.w) > 0.5) panel.size(w, 104); panel.dirty = true; },
+      hang(camera, at, up, aside = 0) { V.set(at.x, at.y + up, at.z); const s = pxAt(camera, V, A.H) * (A.tall ? 0.95 : 1.05); panel.group.position.copy(V).addScaledVector(R.set(0, 1, 0).applyQuaternion(camera.quaternion), 60 * s).addScaledVector(R.set(1, 0, 0).applyQuaternion(camera.quaternion), (aside + panel.w / 2) * s); keepIn(panel, camera, s); panel.group.quaternion.copy(camera.quaternion); panel.group.scale.setScalar(s); } };
   })();
   // (for a thumb: what C does, over "Carrying"; way A has its page beside what is carried)
   const button = new Panel({ s: 1, w: 104, h: 40, depth: false, order: 57, items: false, draw: (g, P) => { const hot = P.hit('make', 0, 0, P.w, P.h, { make: true }); drawFrame(g, 0, 0, P.w, P.h, { cut: [12, 0, 12, 0], inner: 0, grid: 0, film: hot ? 0.8 : 0.5, line: 1.2 }); write(g, ways[way].up ? 'Put away' : 'Make', P.w / 2, 26, 13, { align: 'center', colour: INK.hot }); } }); A.hud.add(button.group);
@@ -65,8 +73,9 @@ export function makeMaking(A, page) {
   function cancel() { if (asking) A.ask.shut(); if (!job) return; const j = job; job = null; A.ask.ringOff(); giveBack(A.inv, j.took); A.changed(); ways[way].undo?.(); }
   function finish() { const id = job.id, own = job; job = null; if (!own.auto) A.ask.ringOff(); add(A.inv, id, 1); ways[way].finish(id); A.changed(); }
   function close() { cancel(); ways[way].shut(); }
-  function openIt(id = null) { if (!on || job || asking) return; const W = ways[way]; if (W.up) { close(); return; } chosen = id || first(); choices.size(); W.open(); }
+  function openIt(id = null) { if (!on || job || asking) return; const W = ways[way]; direct = false; if (W.up) { close(); return; } chosen = id || first(); choices.size(); W.open(); }
 
+  const low = (p, up) => (eyes ? lowest(eyes, p.x, heightAt(p.x, p.z), p.z, up, A.H) : up);
   const K = {
     loose, hands, ways, X, get on() { return on; }, get way() { return way; }, set way(v) { if (v === way) return; close(); way = v; ways.A.redo(); }, get set() { return set; }, set set(v) { if (v === set) return; close(); set = v; chosen = null; last = null; ways.A.redo(); }, get step() { return step; }, set step(v) { step = v; last = null; }, get chosen() { return chosen; }, get job() { return job; }, get asking() { return asking; }, sign, choices,
     get busy() { return on && (hands.busy || !!ways[way].still); }, open: openIt, close, start, begin(id) { if (!ways[way].up) openIt(id); else X.choose(id); return start(); },
@@ -75,10 +84,10 @@ export function makeMaking(A, page) {
     empty() { close(); for (const p of loose.list) if (p.state !== 'going') { p.state = 'lying'; } }, give(id = null, less = null) { const R = SETS[set].of[id || SETS[set].first]; for (const [k, n] of R) for (let i = count(A.inv, k); i < n - (k === less ? 1 : 0); i++) add(A.inv, k, 1); A.changed(); },
     // ── what the page asks ── the thing before you: a loose one; a tree there is no axe for (way C)
     aim(best) {
-      near = null; if (!on) return best; const y = A.people.you, p = hands.busy || ways[way].up ? null : loose.near(y.x, y.z, y.yaw); if (p && (!best || best.kind === 'pile' || Math.hypot(p.x - y.x, p.z - y.z) < Math.hypot(best.t.x - y.x, best.t.z - y.z))) return { kind: 'pile', loose: true, word: 'Take the ' + p.id, t: p, at: { x: p.x, y: heightAt(p.x, p.z), z: p.z }, up: loose.show === 'wire' ? 0.62 : 0.3 };
+      near = null; if (!on) return best; if (hands.busy || ways[way].up) return null; const y = A.people.you, p = loose.near(y.x, y.z, y.yaw); if (p && (!best || best.kind === 'pile' || Math.hypot(p.x - y.x, p.z - y.z) < Math.hypot(best.t.x - y.x, best.t.z - y.z))) return { kind: 'pile', loose: true, word: 'Take the ' + p.id, t: p, at: { x: p.x, y: heightAt(p.x, p.z), z: p.z }, up: low(p, loose.show === 'wire' ? 0.62 : 0.3) };
       if (way === 'C' && best && best.kind === 'tree' && !bestTool(A.inv, 'axe')) { near = best; return null; } return best;
     },
-    use(target) { if (!on || (A.own.open && way !== 'A') || (A.chop.cardOpen && !asking) || A.chop.busy) return false; if (target && target.loose) { K.pick(target.t); return true; } if (ways[way].up) { if (A.math) start(); return true; } if (near) { openIt(list().find((id) => /axe$/.test(id) && id !== 'handaxe')); return true; } return false; },
+    use(target) { if (!on || (A.own.open && way !== 'A') || (A.chop.cardOpen && !asking) || A.chop.busy) return false; if (target && target.loose) { K.pick(target.t); return true; } if (ways[way].up) { if (A.math) start(); return true; } if (near) { openIt(list().find((id) => /axe$/.test(id) && id !== 'handaxe')); direct = true; return true; } return false; },
     // a loose thing taken: straight up the beam, or gone to and picked up with the left hand
     pick(p) {
       if (p.state !== 'lying' || hands.busy) return; if (loose.take === 'light' || page.first()) { loose.lift(p); return; } const y = A.people.you, d = Math.hypot(p.x - y.x, p.z - y.z) || 1, [a, b] = [(p.x - y.x) / d, (p.z - y.z) / d], S = y.grip.size;
@@ -95,6 +104,7 @@ export function makeMaking(A, page) {
     before(dt) { A.camera.position.sub(lean); lean.set(0, 0, 0); if (!on && !hands.busy) return; hands.before(dt); }, after(dt) { if (!on && !hands.busy && !hands.group.children.length) return; hands.after(dt); },
     // (after walk.js has put the camera where it goes, before anything is hung before it)
     look(dt, camera) {
+      eyes = camera;
       // (kneeling, the eyes behind them come down and nearer with them: walk.js's own camera, moved a little after it has gone where it goes)
       const L = on && ways[way].lean, to = L && ways[way].up && page.mode() === 'walk' && !page.first() && hands.kind === 'kneel' ? 1 : 0; leanK += (to - leanK) * (1 - Math.exp(-dt * 3.6)); if (leanK < 0.002 && !to) leanK = 0; if (leanK && page.mode() === 'walk') { for (let i = 0; i < 4; i++) at4[i] += ((asking ? ways.B.leanAsk : ways.B.lean)[i] - at4[i]) * (1 - Math.exp(-dt * 4)); const l = at4; fwd.set(0, 0, -1).applyQuaternion(camera.quaternion); fwd.y = 0; fwd.normalize(); rt.set(1, 0, 0).applyQuaternion(camera.quaternion); lean.copy(fwd).multiplyScalar(l[1] * leanK).addScaledVector(rt, l[0] * leanK); lean.y = l[2] * leanK; camera.position.add(lean); camera.rotation.x += l[3] * leanK; }
     },
@@ -103,20 +113,22 @@ export function makeMaking(A, page) {
       loose.update(dt, camera); if (!on) { if (sign.panel.group.visible) { sign.panel.show(false); sign.panel.update(dt); } return; } held = press; const W = ways[way];
       // (walking off puts it away)
       if (W.up && W.walksOff !== false && page.mode() === 'walk' && (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => page.keys.has(k)) || Math.hypot(A.walk.stick.x, A.walk.stick.y) > 0.25) && !(job && job.auto)) close();
+      // (asked for at the tree: what is to be made is said already, and it is not asked twice)
+      if (direct && W.up && W.ready) { direct = false; if (A.math) start(); }
       if (!A.math && held && !job && !asking && W.up && W.ready && X.can() && !K.spent) start(); if (!held) K.spent = false;
       if (job) { const g = job.auto || held; if (g) { job.t += dt; job.idle = 0; } else job.idle += dt; const now = W.run(Math.min(job.t, W.secs), g ? dt : 0); for (const i of now) { const id = job.units[i]; if (takeOut(A.inv, id)) job.took.push(id); } if (now.length) A.changed(); ring(); if (job.t >= W.secs) { K.spent = true; finish(); } else if (!job.auto && job.idle > 0.9 && job.t < 0.5) cancel(); }
       for (const k in ways) ways[k].update(dt, camera);
       // the sign: at the work, or at a tree there is no axe for
       const show = W.sign && W.up && W.ready && !job && !asking; if (show) { const ok = X.can(); sign.set(A.touch ? 'Tap' : 'E', ok ? X.verb() : X.lack(), !ok); sign.hang(camera, W.spot, W.sign.up, A.H, W.sign.aside); } else if (near && !W.up && !job) { sign.set(A.touch ? 'Tap' : 'E', 'Make an axe', false); sign.hang(camera, near.at, near.up, A.H, 16); } sign.panel.show(show || (!!near && !W.up && !job)); sign.panel.update(dt);
-      choices.panel.show(!!W.choices && W.up && W.ready && !job && !asking && list().length > 1); if (choices.panel.group.visible && W.choices) choices.hang(camera, W.spot, W.choices.up); choices.panel.update(dt);
+      choices.panel.show(!!W.choices && W.up && W.ready && !job && !asking && list().length > 1); if (choices.panel.group.visible && W.choices) choices.hang(camera, W.spot, W.choices.up, W.choices.aside); choices.panel.update(dt);
     },
     // ── the lab's window ──
-    window({ el, chips, slider, buttons, note, add, push }) {
+    window({ el, chips, slider, buttons, note, add }) {
       add(chips('Making', 'On: you start with nothing, stones, sticks and vines lie on the ground, and C makes things. Off: the lab as it was.', [[true, 'On'], [false, 'Off']], () => on, (v) => { K.switch(v); page.reset(); }));
       add(el('div', 'cw-h', 'On the ground'), chips('How it shows', 'How a loose thing says that it can be taken.', [['sign', 'A sign only', 'The small sign once you stand by it, as at a tree.'], ['glint', 'A glint', 'A band of light runs over it now and then.'], ['wire', 'Its wire', 'Its wireframe rises off it as you come near.']], () => loose.show, (v) => { loose.show = v; }), chips('Taken', 'With E, or a click on it.', [['hand', 'You bend down', 'You bend down and touch it, and it goes up the beam.'], ['light', 'As you walk', 'It goes up the beam from where it lies.']], () => loose.take, (v) => { loose.take = v; }));
       add(el('div', 'cw-h', 'The first axe'), chips('Made of', 'What you must find first.', Object.entries(SETS).map(([k, S]) => [k, S.name, S.line]), () => set, (v) => { K.set = v; }), buttons(['Give me the parts', 'The parts of the first tool, put into what you carry.', () => K.give()], ['All but one', 'The same with one part missing.', () => { A.inv = store(100, 12, []); const R = SETS[set].of[SETS[set].first], id = R[R.length - 1][0]; K.give(null, id); A.changed(); }]));
-      add(el('div', 'cw-h', 'Making it'), chips('Where', 'C opens it.', Object.entries(WAYS), () => way, (v) => { K.way = v; }), buttons(['Open it', 'The same as C.', () => openIt()]), slider('Question', 'The draft questions, step 1 (counting the parts) to ' + STEPS + '. Asked with math on.', 1, STEPS, () => step, (v) => { K.step = v; words.textContent = `${LADDER[v - 1].title}, about grade ${Math.floor(LADDER[v - 1].grade / 10) || 'K'}.`; })); const words = note(`${LADDER[step - 1].title}.`); add(words); void push;
+      add(el('div', 'cw-h', 'Making it'), chips('Where', 'C opens it.', Object.entries(WAYS), () => way, (v) => { K.way = v; }), buttons(['Open it', 'The same as C.', () => openIt()]), slider('Question', 'The draft questions, step 1 (counting the parts) to ' + STEPS + '. Asked with math on.', 1, STEPS, () => step, (v) => { K.step = v; words.textContent = `${LADDER[v - 1].title}, about grade ${Math.floor(LADDER[v - 1].grade / 10) || 'K'}.`; })); const words = note(`${LADDER[step - 1].title}.`); add(words);
     },
   };
-  A.making = K; void here; return K;
+  A.making = K; return K;
 }
