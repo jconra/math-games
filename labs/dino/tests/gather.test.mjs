@@ -8,6 +8,8 @@ import { plantJungle, drawnHeight, KINDS, TREES } from '../jungle.js?v=4';
 import { DAYS, WOOD, STEPS, SHOOT, VERSION, givesWood, treeId, numberOf, growthAt, stepOf, stepGrowth, stumpDown, ripeAt, makeStore, waterHere } from '../gather.js?v=1';
 import { planFall, STATIONS } from '../fall.js?v=1';
 import { cutPlant, CUT } from '../cut.js?v=1';
+import { makeNotch } from '../notch.js?v=1';
+import { plantOf, furthest, WOODY } from './bark.mjs';
 import { step, things, STUMP } from '../walk.js?v=2';
 import { makeSight, inTheWay, SIGHTS } from '../sight.js?v=1';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url)));
@@ -65,6 +67,29 @@ test('the stump and the tree that falls are the standing tree, cut in two and no
     assert.ok(C.face.r > 0.1 && C.face.r < 2.2, r.id + ' ' + C.face.r); for (const [S, up] of [[C.below, 1], [C.above, -1]]) { let n = 0; for (let i = 0; i < X(S).length / 3; i++) if (S.at.aWind.array[i * 4 + 3] === CUT) { n++; assert.equal(Math.sign(S.at.normal.array[i * 3 + 1]), up); } assert.ok(n >= 4, r.id + ': a face of ' + n + ' corners'); }
   }
   for (const r of [RECIPE.palm, RECIPE.roundCrown]) assert.ok(!plant(r).at.aWind.array.some((v, i) => i % 4 === 3 && v === CUT), 'no part of a plant has the cut face\'s own number');
+});
+const cutFaces = (index, at, n = index.length) => { const out = []; for (let f = 0; f < n; f += 3) if ([0, 1, 2].every((e) => at.aWind.array[index[f + e] * 4 + 3] === CUT)) out.push([index[f], index[f + 1], index[f + 2]]); return out; };
+test('the cut face is the trunk\'s own outline: nowhere past the bark, on a ribbed trunk too, and the trunk\'s end the same as the stump\'s top', () => {
+  for (const k in WOODY) for (const q of ['potato', 'normal']) {
+    const P = plantOf(k, q), C = cutPlant(P, WOODY[k][1]), wide = [C.below, C.above].map((S) => { const X = S.at.position.array, F = cutFaces(S.index, S.at), far = furthest(P, X, F); assert.ok(F.length > 5 && far < 1e-3, k + ' ' + q + ': the face is ' + (far * 100).toFixed(2) + ' cm past the bark'); return F.reduce((s, [a, b, c]) => s + Math.abs((X[b * 3] - X[a * 3]) * (X[c * 3 + 2] - X[a * 3 + 2]) - (X[c * 3] - X[a * 3]) * (X[b * 3 + 2] - X[a * 3 + 2])) / 2, 0); });
+    let own = 0; C.face.ring.forEach((p, i) => { const o = C.face.ring[(i + 1) % C.face.ring.length]; own += (p[0] * o[1] - o[0] * p[1]) / 2; }); for (const w of wide) assert.ok(Math.abs(w - own) < own * 1e-4, k + ': all of it closed, and nothing twice');
+  }
+});
+test('the notch is a bite into the trunk: nothing of it past the bark, deeper with each cut, its floor the stump\'s own top; cut to nothing it is the tree as it was', () => {
+  for (const k in WOODY) for (const q of ['potato', 'normal']) {
+    const up = WOODY[k][1], P = plantOf(k, q), C = cutPlant(P, up), A = C.above, sorted = (I, n) => { const o = []; for (let f = 0; f < n; f += 3) o.push([I[f], I[f + 1], I[f + 2]].join()); return o.sort(); };
+    for (const b of [0, 1.1, 2.3, 3.6, 5]) {
+      const N = makeNotch(A, { face: C.face, up, way: [Math.sin(b), Math.cos(b)], top: 0.36 }); assert.ok(N.front > C.face.r * 0.6); let was = 1e9, open = 0;
+      for (const d of [0.25, 0.6, 1]) {
+        const depth = N.front * d, tall = Math.min(0.32, depth * 0.8), n = N.set(depth, tall), X = N.at.position.array, at = N.at; assert.ok(n % 3 === 0 && n < N.index.length && N.corners * 3 < X.length); for (let i = 0; i < n; i++) assert.ok(N.index[i] < N.corners);
+        const slope = cutFaces(N.index, at, n).filter((t) => Math.max(...t.map((i) => X[i * 3 + 1])) > up + 1e-6), far = furthest(P, X, slope); assert.ok(slope.length > 2 && far < 0.01, k + ' ' + q + ': the notch is ' + (far * 100).toFixed(2) + ' cm past the bark');
+        // (all of its own size, no taller, looking down and out; the bark there gone, and no more bark than there was)
+        for (const t of slope) for (const i of t) { assert.ok(X[i * 3 + 1] < up + tall * 1.5); assert.ok(at.normal.array[i * 3 + 1] < 0); } const left = area({ index: N.index.subarray(0, n), at }); assert.ok(left < was - 1e-4); was = left;
+        const F = N.floor(); let s = 0; for (let i = 0; i < F.length; i += 9) s += Math.abs((F[i + 3] - F[i]) * (F[i + 7] - F[i + 1]) - (F[i + 6] - F[i]) * (F[i + 4] - F[i + 1])) / 2; assert.ok(s > open, 'more of its floor open'); open = s;
+      }
+      const n = N.set(0, 0); assert.deepEqual(sorted(N.index, n), sorted(A.index, A.index.length));
+    }
+  }
 });
 test('the shader lines a gathered plant changes are still the library\'s', () => {
   const read = (f) => fs.readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8'), lib = read('../../flora/lib/flora.js') + read('../../flora/lib/moss.js');
