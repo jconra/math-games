@@ -1,15 +1,14 @@
 // THE THINGS: each a small solid model made in code (no pictures of things anywhere). At rest it is a blue wireframe turning
 // slowly in its slot; under the pointer it gains its real texture (the game's maker: "wireframe that get a flash of texture
 // or something as a wave over them or maybe they spin around when you hover over").
-//   setLook('A' | 'B' | 'C'):  A  a wave of texture sweeps over it once and it settles textured
-//                              B  it spins round once and comes to rest textured
-//                              C  both: the wave passes over it as it spins
+//   Under the pointer it spins round once while a wave of texture passes over it, and comes to rest textured (his pick
+//   of the three looks tried, 2026-12-24).
 //   const v = new ItemView('axe')   v.group, v.size (its width in the group's units), v.hot, v.update(dt, alpha)
 //   modelOf(id) -> its geometry, about 1 across (position, normal, uv, aCell which picture, aBary its lines); atlas() the
 //   one sheet of pictures they all wear; solidMaterial() the same for a lit thing lying in the world.
 // Only the lines a person would draw are in the wireframe: a flat face's cut into two triangles leaves its middle line out.
 import * as THREE from 'three';
-import { on } from './dials.js?v=1';
+import { on } from './dials.js?v=2';
 import { TOOLS } from './swing.js?v=1';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
@@ -162,27 +161,26 @@ export function solidMaterial() {
 }
 
 // ── the look ──
-let LOOK = 'A', TURN = 1; on('turning', (v) => { TURN = v; });
-export const setLook = (k) => { LOOK = k; }; export const lookNow = () => LOOK;
+let TURN = 1; on('turning', (v) => { TURN = v; });
 const VS = `attribute float aCell; attribute vec3 aBary; varying vec3 vB, vN, vE; varying vec2 vU; varying float vC, vS;
 void main() { vB = aBary; vU = uv; vC = aCell; vS = dot( position, normalize( vec3( 0.42, 1.0, 0.18 ) ) ) + 0.5; vN = normalMatrix * normal; vec4 e = modelViewMatrix * vec4( position, 1.0 ); vE = -e.xyz; gl_Position = projectionMatrix * e; }`;
-const HEAD = `varying vec3 vB, vN, vE; varying vec2 vU; varying float vC, vS; uniform float uFront, uFade, uAlpha, uPx; uniform sampler2D uSheet;`;
+const HEAD = `varying vec3 vB, vN, vE; varying vec2 vU; varying float vC, vS; uniform float uFront, uAlpha, uPx; uniform sampler2D uSheet;`;
 const SOLID = `${HEAD} ${CELL_UV}
 void main() {
-  if ( vS > uFront * 1.08 - 0.04 || uFade * uAlpha < 0.01 ) discard;
+  if ( vS > uFront * 1.08 - 0.04 || uAlpha < 0.01 ) discard;
   vec3 n = normalize( vN ), e = normalize( vE ); if ( ! gl_FrontFacing ) n = -n;
   vec3 t = textureGrad( uSheet, cellUv( vU, vC ), dFdx( vU ) * 0.24, dFdy( vU ) * 0.24 ).rgb;
   vec3 l = normalize( vec3( -0.45, 0.75, 0.62 ) ); float d = max( dot( n, l ), 0.0 ), s = pow( max( dot( n, normalize( l + e ) ), 0.0 ), 38.0 );
   float shine = abs( vC - 7.0 ) < 0.5 ? 0.6 : abs( vC - 5.0 ) < 0.5 ? 0.6 : abs( vC - 4.0 ) < 0.5 ? 0.32 : 0.07, rim = pow( 1.0 - abs( dot( n, e ) ), 3.0 );
   vec3 c = t * ( 0.42 + 0.95 * d + 0.12 * n.y ) + s * shine + vec3( 0.25, 0.62, 1.0 ) * rim * 0.42;
-  gl_FragColor = vec4( c, 1.0 ) * uFade * uAlpha;
+  gl_FragColor = vec4( c, 1.0 ) * uAlpha;
 }`;
 // (a line's width by how fast the corner's number changes across the screen, so it is as thin near as far)
 const WIRE = `${HEAD} uniform float uDim;
 void main() {
   vec3 w = vB / max( fwidth( vB ), vec3( 1e-5 ) ); float q = min( min( w.x, w.y ), w.z ), big = 1.0 / max( max( max( fwidth( vB.x ), fwidth( vB.y ) ), fwidth( vB.z ) ), 1e-5 ), few = smoothstep( 0.0, 11.0 * uPx, big ), line = ( 1.0 - smoothstep( uPx * 0.32, uPx * 0.32 + 0.95, q ) ) * mix( 0.3, 1.0, few ), soft = exp( -q * 0.6 / uPx ) * few;
   vec3 n = normalize( vN ), e = normalize( vE ); float rim = pow( 1.0 - abs( dot( n, e ) ), 2.0 ), near = gl_FrontFacing ? 1.0 : 0.2;
-  float front = uFront * 1.08 - 0.04, done = max( uFade < 0.999 ? uFade : 1.0, 0.0 ) * step( vS, front ), band = uFront > 0.001 && uFront < 0.999 ? exp( -pow( ( vS - front ) * 13.0, 2.0 ) ) : 0.0;
+  float front = uFront * 1.08 - 0.04, done = step( vS, front ), band = uFront > 0.001 && uFront < 0.999 ? exp( -pow( ( vS - front ) * 13.0, 2.0 ) ) : 0.0;
   float k = ( line * 0.92 + soft * 0.12 ) * near + rim * 0.2 * near + 0.03; k *= mix( 1.0, line * 0.16, done );
   vec3 c = mix( vec3( 0.2, 0.62, 1.0 ), vec3( 0.6, 0.88, 1.0 ), line * near * 0.7 ) * k + vec3( 0.75, 0.95, 1.0 ) * band * ( 0.75 + line );
   gl_FragColor = vec4( c, clamp( k * 0.3 + band * 0.4, 0.0, 0.7 ) ) * uAlpha * uDim;
@@ -192,25 +190,25 @@ export const PX = { value: 1.1 };
 const SWAY = new Set(['spear', 'axe', 'ironaxe', 'hide']);
 const ease = (t) => t * t * (3 - 2 * t);
 export class ItemView {
-  constructor(id, { order = 22, depth = true, look = null } = {}) {
-    this.id = id; this.group = new THREE.Group(); this.spin = new THREE.Group(); this.group.add(this.spin); this.look = look; const g = modelOf(id);
-    this.u = { uFront: { value: 0 }, uFade: { value: 1 }, uAlpha: { value: 1 }, uDim: { value: 1 }, uPx: PX, uSheet: { value: atlas() } };
+  constructor(id, { order = 22, depth = true } = {}) {
+    this.id = id; this.group = new THREE.Group(); this.spin = new THREE.Group(); this.group.add(this.spin); const g = modelOf(id);
+    this.u = { uFront: { value: 0 }, uAlpha: { value: 1 }, uDim: { value: 1 }, uPx: PX, uSheet: { value: atlas() } };
     this.solid = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: VS, fragmentShader: SOLID, ...PRE, depthWrite: true, depthTest: true })); this.wire = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: VS, fragmentShader: WIRE, ...PRE, depthWrite: false, depthTest: true }));
     this.solid.renderOrder = order; this.wire.renderOrder = order + 1; this.solid.frustumCulled = this.wire.frustumCulled = false; this.spin.add(this.solid, this.wire);
     this.k = 0; this.turn = (id.length * 1.7) % 6; this.hot = false; this.size = 1; this.goalSize = null; this.goal = null; this.lively = 0; this.dim = 1; this.was = false; this.whirl = 0;
   }
   // k: how far the change has got (0 wire, 1 textured); the wave and the spin both read it
   update(dt, alpha = 1) {
-    const look = this.look || LOOK, up = this.hot, T = look === 'A' ? 0.62 : 0.8;
-    if (up && !this.was) this.whirl = look === 'A' ? 0 : 1; this.was = up;
-    this.k = up ? Math.min(1, this.k + dt / T) : Math.max(0, this.k - dt / 0.38);
+    const up = this.hot;
+    if (up && !this.was) this.whirl = 1; this.was = up;
+    this.k = up ? Math.min(1, this.k + dt / 0.8) : Math.max(0, this.k - dt / 0.38);
     const e = ease(this.k);
-    // the slow turn at rest stops while it is looked at (A keeps on, gently); the one spin eases out to rest where it began
-    if (TURN || this.hot || this.lively) this.turn += dt * (this.lively || (up && look !== 'A' ? 0 : 0.55));
+    // the slow turn at rest stops while it is looked at; the one spin eases out to rest where it began
+    if (TURN || this.hot || this.lively) this.turn += dt * (this.lively || (up ? 0 : 0.55));
     let whirl = 0; if (this.whirl) { if (up) whirl = (1 - Math.pow(1 - this.k, 2.4)) * TAU; else if (this.k <= 0) this.whirl = 0; }
     // (a flat or a thin thing sways instead of turning, or half the time it would be seen edge-on)
     this.spin.rotation.set(0.16, (SWAY.has(this.id) ? Math.sin(this.turn) * 0.75 : this.turn) + whirl, 0);
-    this.u.uFront.value = look === 'B' ? (this.k > 0 ? 1 : 0) : look === 'C' ? ease(Math.min(1, Math.max(0, (this.k - 0.12) / 0.88))) : e; this.u.uFade.value = look === 'B' ? ease(Math.min(1, Math.max(0, (this.k - 0.25) / 0.6))) : 1;
+    this.u.uFront.value = ease(Math.min(1, Math.max(0, (this.k - 0.12) / 0.88)));
     if (this.goal) { const f = 1 - Math.exp(-dt * 11); this.group.position.lerp(this.goal, f); } if (this.goalSize != null) this.size += (this.goalSize - this.size) * (1 - Math.exp(-dt * 11));
     const s = this.size * (0.86 + 0.14 * alpha) * (1 + 0.1 * e); this.group.scale.setScalar(Math.max(1e-4, s)); this.group.visible = alpha > 0.01; this.u.uAlpha.value = alpha; this.u.uDim.value = this.dim;
     this.solid.visible = this.k > 0;

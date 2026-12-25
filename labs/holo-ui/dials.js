@@ -20,7 +20,7 @@ export const DIALS = Object.fromEntries([
   dial('flicker', 'Flicker', 'The hologram\'s small shivers and its slow drift in the air.', [['none', 0], ['slight', 0.5], ['full', 1]], [0, 1, 2]),
   dial('rays', 'Emitter light', 'The light between the emitter and the hologram.', [['plain', [0, 0]], ['rays', [1, 0]], ['rays and dust', [1, 90]]], [0, 1, 2]),
   dial('turning', 'Turning things', 'The things in the slots turn: only the one under the pointer, or all of them.', [['pointer only', 0], ['all', 1]], [0, 1, 1]),
-  dial('beam', 'Beam sparks', 'How many sparks fly in the beam as a thing goes into storage.', [['40', 40], ['200', 200], ['600', 600], ['1200', 1200]], [0, 2, 3]),
+  dial('beam', 'Beam sparks', 'How many sparks fly in the beam as a thing goes into storage.', [['12', 12], ['60', 60], ['180', 180], ['360', 360]], [0, 2, 3]),
   dial('grid', 'Planning grid', 'The blue grid on the ground: plain lines, or lines that glow and spread out from the pointer.', [['lines', 0], ['lines and glow', 1]], [0, 1, 1]),
   dial('relief', 'Map relief', 'How finely the map shows the shape of the land.', [['rough', 28], ['fine', 56], ['finest', 96]], [0, 1, 2]),
   dial('plants', 'Plants', 'How many ferns and grass tufts stand about (the stage, not the screens).', [['few', 0.25], ['some', 0.6], ['all', 1]], [0, 1, 2]),

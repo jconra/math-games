@@ -18,15 +18,15 @@ Open `labs/holo-ui/`. Orbit is the first view; **Walk** (top left) is the game's
 | V | behind you, or your own eyes | Game window |
 | 1 to 4, H | answer, Help | tap |
 
-`?view=walk|crate|tree|fire|plan  ?math=0  ?you=woman  ?icons=A|B|C  ?beam=A|B  ?q=potato|normal|gaming` set how it opens
+`?view=walk|crate|tree|fire|plan  ?math=0  ?you=woman  ?q=potato|normal|gaming` set how it opens
 (`?you=woman`: the woman is the player, the man her partner). `?studio`
-hides the lab's own windows and `?board` shows the ten things in the three looks alone (both for pictures).
+hides the lab's own windows and `?board` shows the ten things alone (both for pictures).
 
 ## What is where
 
 - `frame.js` the one border every panel uses (`drawFrame`: cuts and steps, all level, upright or 45 degrees), slots, buttons, tabs
 - `type.js` the letters; `holo.js` a panel of light (`Panel`), the light from its emitter (`makeCone`), scan lines, flicker
-- `items.js` the ten things in code, wire and textured, and their looks A, B, C; `board.js` the three side by side
+- `items.js` the ten things in code, wire and textured (under the pointer each spins as a wave of texture crosses it); `board.js` all ten side by side
 - `inventory.js` the crate and what you carry; `chop.js` the prompt, the card, the ring, the fall; `beam.js` the storage bar and beam
 - `marks.js` the partner's marker and the hunger sign; `map.js` both maps; `plan.js` the fence and the blue grid
 - `logic.js` the sums, with no drawing in them (tested); `dials.js` every costly effect

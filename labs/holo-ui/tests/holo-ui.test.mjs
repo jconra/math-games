@@ -79,5 +79,5 @@ test('every thing has a weight, a name and a place along the bar', () => {
 });
 test('the dials: { name, steps, set }, the lowest step for potato, and whoever listens is told', () => {
   for (const [k, d] of Object.entries(DIALS)) { assert.equal(d.name, k); assert.ok(d.steps.length > 1); assert.equal(d.tiers.length, TIERS.length); assert.equal(d.tiers[0], 0); assert.ok(d.about && d.label); assert.ok(FIRST.includes(k)); }
-  let got = null; on('beam', (v) => { got = v; }); setTier('potato'); assert.equal(got, 40); setTier('gaming'); assert.equal(got, 1200); DIALS.beam.set(99); assert.equal(DIALS.beam.step, 3);
+  let got = null; on('beam', (v) => { got = v; }); setTier('potato'); assert.equal(got, 12); setTier('gaming'); assert.equal(got, 360); DIALS.beam.set(99); assert.equal(DIALS.beam.step, 3);
 });
