@@ -78,6 +78,7 @@ more things than that, one light is several), `done()` all of it is in.
 - `carry.fresh()` the fresh water within reach, `{ x, z, level }`, or null: put a "Drink" sign there; `carry.drink()` drinks (as much as fits;
   gives how much that was). Both ask `carry.waterAt(x, z, reach)`, which `main.js` sets to the island's `isle.waterAt` when it has one
 - `carry.hold('axe')`, `carry.hand`, `carry.grip` (the lab's `Grip`: `chop()` is the two-handed swing; it is stepped here already)
+- `carry.numbers = false` while a question is up, so that 1 to 4 are its answers and not your tools; `true` again after
 - `carry.vital` `{ health, drink, food }`, `carry.inv` the store, `carry.open` the inventory is up (hide other signs), `carry.word(text)` a small
   word of light in the corner
 

@@ -13,7 +13,8 @@ export const RULES = {
   aDay: { food: 75, drink: 100 },
   // STAND-IN: what one of each gives when eaten or drunk (the lab's), and a drink at a river or a lake: as much as you can hold
   gives: { berries: 5, skin: 25 }, fresh: 100,
-  // STAND-IN: where "Hungry" shows while there is no camp: over the control room's door, on the outside, and from how far off (metres)
+  // STAND-IN: where "Hungry" shows while there is no camp: over the control room's 'door', on the outside (or
+  // over your 'partner'), and from how far off (metres)
   hungry: { over: 'door', from: 30 },
   // STAND-IN: when the game saves: this long after something changed, this often while you walk about, and how often it says so (seconds; the first
   // time it always does)

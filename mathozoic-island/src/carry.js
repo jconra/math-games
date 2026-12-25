@@ -11,6 +11,7 @@
 //   carry.fresh(), carry.drink()    the water to drink from where you stand, { x, z, level } or null (put the sign there); and a drink of it. They
 //                                   ask carry.waterAt(x, z, reach) -> { fresh, x, z, level } or null, which the island hands in
 //   carry.hold(id | null)           a tool in your hand, or none; carry.grip is the lab's Grip (its chop() is the two-handed swing)
+//   carry.numbers = false           the keys 1 to 5 are somebody else's for now (a question's answers)
 //   carry.word(text)                a word of light, small, in the corner
 import * as THREE from 'three';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
@@ -70,7 +71,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
     if (k < n) beam.flash('Full', { end: true }); return { took: k, left: n - k };
   }
   const C = {
-    inv, vital, needs, own, beam, grip, tools, ground, hungry, over, A, front, hud, hudCam, S, take, hold, waterAt: null,
+    inv, vital, needs, own, beam, grip, tools, ground, hungry, over, A, front, hud, hudCam, S, take, hold, waterAt: null, numbers: true,
     fits: (id, n) => fits(inv, id, n, beam.onWay), get hand() { return S.hand; }, get open() { return own.open; }, get slow() { return pace(vital.food); },
     fresh(reach = 1.6) { const w = C.waterAt?.(me.pos.x, me.pos.z, reach); return w && w.fresh ? w : null; },
     drink() { if (!C.fresh()) return 0; const got = needs.drink(rules.fresh); if (got > 0) { C.word('Drink ' + Math.round(vital.drink)); changed(); } return got; },
@@ -84,13 +85,14 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
     // the keys, before you are walked: on, once you may (after the experiment)
     before(dt, on) {
       S.on = on; const flip = input.tap('KeyI') | input.tap('Tab'), esc = input.tap('Escape'); if (!on) { if (own.open) own.show(false); } else if (own.open && (flip || esc)) own.show(false); else if (flip) own.show(true);
-      for (let i = 1; i <= 5; i++) if ((input.tap('Digit' + i) | input.tap('Numpad' + i)) && on) { const id = A.row()[i - 1]; if (id) A.pick(id); }
+      for (let i = 1; C.numbers && i <= 5; i++) if ((input.tap('Digit' + i) | input.tap('Numpad' + i)) && on) { const id = A.row()[i - 1]; if (id) A.pick(id); }
       grip.before(dt);
     },
     push: (move) => slowed(move, C.slow), gait: (run) => gait(run, C.slow, me.speed, me.c.stride.Run),
-    // after you are walked and the camera is placed. hour: the island's, or null while its clock is not yet yours
-    update(dt, { hour = null, sign = true } = {}) {
+    // after you are walked and the camera is placed. hour: the island's, or null while its clock is not yet yours; mate: where your partner stands
+    update(dt, { hour = null, sign = true, mate = null } = {}) {
       A.t += dt; grip.after(dt, me.speed); if (hour != null) needs.at(hour);
+      if (rules.hungry.over === 'partner' && mate) { over.set(mate.x, mate.y + 1.95, mate.z); lintel.set(mate.x, mate.y + 1.8, mate.z); }
       const far = Math.hypot(over.x - me.pos.x, over.z - me.pos.z); hungry.place(camera, A.H, { at: over, lift: 0.12, bob: 0.012 * Math.sin(A.t * 0.9) }); hungry.update(dt, { food: vital.food, on: sign && far < rules.hungry.from && !own.open, at: lintel });
       own.update(dt, camera); beam.update(dt, camera); ground.update(me, beam.busy); if (sayFor > 0 && (sayFor -= dt) <= 0) word.show(false); word.update(dt); mouse();
     },
