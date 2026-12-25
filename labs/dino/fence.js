@@ -1,0 +1,101 @@
+// A WOOD FENCE ON THE ISLAND, the plain sums (Mathozoic Island, slice 3): which pieces a line of points makes, whether each can stand where it is, which
+// are built, which gates are open, and all of it saved. No page, no three.js (tests/fence.test.mjs). What draws it: fencework.js. What keeps the
+// simulation's animals out: labs/ecosystem-rt/fence.js. A page asks through island.js: isle.fence.
+//
+//   A RUN      { points: [[x, z], ...], closed, gates: [piece number, ...], look }: the very points the plan in light is drawn from
+//              (labs/holo-ui/plan.js), and its posts stand where that light's do, for both ask the same sums (labs/holo-ui/logic.js sides, postsAlong)
+//   A PIECE    what stands from one post to the next, with the posts at its two ends: { n, id: 'f1.12', a: [x, z], b: [x, z], gate, built, open }.
+//              n counts along the run from its first point. A post between two pieces is there as soon as either of them is
+//   LOOKS      what a run is made of. Everything else here only reads a look's tier and its two sizes, so a stone wall is one more line
+//
+//   piecesOf(run)            { posts, pieces } of a run                        canStand(piece, ground)   { ok, why, ids }
+//   makeFences({ saved })    the store: lay, forget, build, takeDown, swing, runs, piece, solids, saved
+import { sides, postsAlong, long } from '../holo-ui/logic.js?v=5';
+
+// THE STAND-INS of this slice that are the game's maker's to settle, each in this one place:
+//   LOOK: which wood fence a run is made of when nobody says. tall: how high each stands, metres (rails: the plan in light's own posts)
+export const LOOK = 'rails';
+export const LOOKS = {
+  rails: { tier: 'wood', name: 'Posts and three rails', tall: 1.25, half: 0.12 },
+  palisade: { tier: 'wood', name: 'Pointed logs', tall: 2.3, half: 0.13 },
+  wattle: { tier: 'wood', name: 'Woven branches', tall: 1.5, half: 0.09 },
+};
+//   GATE: a gate is one piece wide (2 m at most, from post to post), and how far its leaf swings, radians
+export const GATE = { post: 0.13, leaf: 0.05, wide: 1.62, secs: 1.1 };
+//   GROUND: where a piece cannot stand: water over the knee; ground that rises more than this for each metre along (a cliff: steeper than a person
+//   climbs, mathozoic-island/src/stops.js OUT.steep); and how far clear of a trunk or a boulder its middle line must be, on top of its own half thickness
+export const GROUND = { knee: 0.5, steep: 1.15, clear: 0.05 };
+
+const same = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.05;
+export function piecesOf({ points = [], closed = false, gates = [] } = {}) {
+  const posts = [], pieces = [], G = new Set(gates);
+  for (const side of sides(points, closed)) { if (long(side) < 0.05) continue; const P = postsAlong(side); if (!posts.length) posts.push(P[0]); for (let i = 1; i < P.length; i++) { const n = pieces.length, a = posts.length - 1; posts.push(P[i]); pieces.push({ n, pa: a, pb: a + 1, gate: G.has(n) }); } }
+  if (closed && points.length > 2 && pieces.length > 2 && same(posts[posts.length - 1], posts[0])) { posts.pop(); pieces[pieces.length - 1].pb = 0; }
+  for (const p of pieces) { p.a = posts[p.pa]; p.b = posts[p.pb]; } return { posts, pieces };
+}
+
+// how near the line a-b comes to (x, z)
+export function offLine(a, b, x, z) { const ex = b[0] - a[0], ez = b[1] - a[1], l = ex * ex + ez * ez, t = l > 1e-9 ? Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / l)) : 0; return Math.hypot(x - a[0] - ex * t, z - a[1] - ez * t); }
+// CAN IT STAND THERE? land: { heightAt(x, z), depthAt(x, z), around(x, z, r) -> { trunks, boulders, stumps } (lists of { id, x, z, r }), lab: { x, z, r } or null, half: how
+// far the land goes from its middle }. -> { ok, why: ['water', 'cliff', 'tree', 'boulder', 'lab', 'edge'] (those that hold), ids: what stands in the way, as isle.near gives it,
+// stumps: the ids of those it would stand over, which stop it from nothing }
+export function canStand({ a, b }, land, look = LOOK) {
+  const why = [], ids = [], stumps = [], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(l / 0.5)), half = (LOOKS[look] || LOOKS[LOOK]).half + GROUND.clear, at = (i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n], add = (w) => { if (!why.includes(w)) why.push(w); };
+  let was = null; for (let i = 0; i <= n; i++) {
+    const [x, z] = at(i); if (Math.max(Math.abs(x), Math.abs(z)) > land.half) return { ok: false, why: ['edge'], ids: [], stumps };
+    if (land.depthAt(x, z) > GROUND.knee) add('water'); const h = land.heightAt(x, z);
+    if (was !== null && Math.abs(h - was) > GROUND.steep * l / n) add('cliff'); was = h;
+  }
+  const { trunks = [], boulders = [], stumps: S = [] } = land.around((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, l / 2 + 1), off = (t) => offLine(a, b, t.x, t.z) < t.r + half;
+  for (const [w, list] of [['tree', trunks], ['boulder', boulders]]) for (const t of list) if (off(t)) { add(w); if (t.id != null && !ids.includes(t.id)) ids.push(t.id); }
+  for (const t of S) if (off(t)) stumps.push(t.id); if (land.lab && offLine(a, b, land.lab.x, land.lab.z) < land.lab.r + half) add('lab');
+  return { ok: !why.length, why, ids, stumps };
+}
+
+// ---- the store ----
+const sound = (r) => r && Array.isArray(r.points) && r.points.length >= 2 && r.points.length <= 400 && r.points.every((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) < 1e5 && Math.abs(p[1]) < 1e5);
+// (which of n pieces, as [from, how many, from, how many, ...])
+const spans = (L) => { const out = []; for (const n of [...L].sort((a, b) => a - b)) { const k = out.length; if (k && out[k - 2] + out[k - 1] === n) out[k - 1]++; else out.push(n, 1); } return out; };
+export function makeFences({ saved = null } = {}) {
+  const runs = new Map(), byId = new Map(); let next = 1;
+  function lay({ points, closed = false, gates = [], look = LOOK }, no = next) {
+    if (!sound({ points })) return null; if (!LOOKS[look]) look = LOOK; const P = points.map((p) => [p[0], p[1]]), { posts, pieces } = piecesOf({ points: P, closed: !!closed, gates }); if (!pieces.length) return null;
+    const run = { id: 'f' + no, no, points: P, closed: !!closed, look, posts, pieces }; next = Math.max(next, no + 1); runs.set(run.id, run);
+    for (const p of pieces) { p.id = run.id + '.' + p.n; p.run = run; p.built = false; p.open = 0; byId.set(p.id, p); } return run;
+  }
+  const S = {
+    runs, piece: (id) => byId.get(id) || null, lay,
+    // (a run nothing of which stands any more, or yet)
+    forget(id) { const r = runs.get(id); if (!r || r.pieces.some((p) => p.built)) return false; for (const p of r.pieces) byId.delete(p.id); runs.delete(id); return true; },
+    build: (ids) => ids.map(S.piece).filter((p) => p && !p.built && (p.built = true)),
+    takeDown: (ids) => ids.map(S.piece).filter((p) => p && p.built && !(p.built = false)).map((p) => { p.open = 0; return p; }),
+    // (open: 0 shut, 1 swung to the one side, -1 to the other: +1 is to the right of someone who looks along the run from its first point)
+    swing(id, open) { const p = S.piece(id); open = Math.sign(open) || 0; if (!p || !p.gate || !p.built || p.open === open) return null; p.open = open; return p; },
+    // a run saved: its points, its look, its gates, what of it is built, which gates stand open and to which side. (Plain data; a hundred metres is about 100 letters)
+    saved: () => [...runs.values()].map((r) => ({ n: r.no, p: r.points.flat(), c: r.closed ? 1 : 0, k: r.look, g: r.pieces.filter((p) => p.gate).map((p) => p.n), b: spans(r.pieces.filter((p) => p.built).map((p) => p.n)), o: r.pieces.filter((p) => p.open).flatMap((p) => [p.n, p.open]) })),
+  };
+  // (what was saved, whatever it is: a save from before there were fences has nothing, and what makes no sense is left out)
+  if (Array.isArray(saved)) for (const s of saved) {
+    if (!s || !Number.isInteger(s.n) || s.n < 1 || runs.has('f' + s.n) || !Array.isArray(s.p)) continue; const pts = []; for (let i = 0; i + 1 < s.p.length; i += 2) pts.push([s.p[i], s.p[i + 1]]);
+    const r = lay({ points: pts, closed: !!s.c, gates: Array.isArray(s.g) ? s.g : [], look: s.k }, s.n); if (!r) continue;
+    if (Array.isArray(s.b)) for (let i = 0; i + 1 < s.b.length; i += 2) for (let n = s.b[i]; n < Math.min(s.b[i] + s.b[i + 1], r.pieces.length); n++) if (r.pieces[n]) r.pieces[n].built = true;
+    if (Array.isArray(s.o)) for (let i = 0; i + 1 < s.o.length; i += 2) { const p = r.pieces[s.o[i]]; if (p && p.gate && p.built) p.open = Math.sign(s.o[i + 1]) || 0; }
+  }
+  return S;
+}
+
+// ---- what of a built piece is solid ----
+// a gate's leaf hangs on its first post (a) and shuts on its second: where its free end is when it has swung `turn` radians (to the one side, or under 0 the other)
+export function leafEnd({ a, b }, turn) { const dx = b[0] - a[0], dz = b[1] - a[1], c = Math.cos(turn), s = Math.sin(turn); return [a[0] + dx * c - dz * s, a[1] + dx * s + dz * c]; }
+export const turnOf = (p) => p.open * GATE.wide;
+// for the simulation (labs/ecosystem-rt/fence.js): [id, ax, az, bx, bz, half thickness, an open gate's way through]
+export function solids(p, turn = turnOf(p)) {
+  const [ax, az] = p.a, [bx, bz] = p.b, h = LOOKS[p.run.look].half; if (!p.gate || !p.open) return [[p.id, ax, az, bx, bz, p.gate ? Math.max(h, GATE.post) : h, false]];
+  const [ex, ez] = leafEnd(p, turn); return [[p.id + 'a', ax, az, ax, az, GATE.post, false], [p.id + 'b', bx, bz, bx, bz, GATE.post, false], [p.id + 'l', ax, az, ex, ez, GATE.leaf, false], [p.id, ax, az, bx, bz, 0, true]];
+}
+// for someone on foot (walk.js things): rounded bars, with the height of their tops. top(x, z): the ground's height
+export function bars(p, ground, turn = turnOf(p)) {
+  const tall = LOOKS[p.run.look].tall, bar = (a, b, r, more) => { const dx = b[0] - a[0], dz = b[1] - a[1], half = Math.hypot(dx, dz) / 2; return { id: p.id, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, r, heading: Math.atan2(dx, dz), half, top: Math.max(ground(a[0], a[1]), ground(b[0], b[1])) + tall, ...more }; };
+  if (!p.gate) return [bar(p.a, p.b, LOOKS[p.run.look].half)]; const g = { gate: true, open: p.open !== 0 }; if (!turn) return [bar(p.a, p.b, GATE.post, g)];
+  return [bar(p.a, p.a, GATE.post, g), bar(p.b, p.b, GATE.post, g), bar(p.a, leafEnd(p, turn), GATE.leaf, g)];
+}

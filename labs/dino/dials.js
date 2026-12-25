@@ -32,7 +32,13 @@ export const DIALS = Object.fromEntries([
   dial('water', 'Sea, rivers and lakes', 'The ripples, the hills mirrored in the water, spray and rings.', [['plain', Q[0]], ['mirrors the hills', Q[1]], ['finest', Q[2]]], [0, 1, 2]),
   dial('clouds', 'Clouds', 'Clouds in the sky (worked out dot by dot).', [['none', 0], ['clouds', 1]], [1, 1, 1]),
 ].map((d) => [d.name, d]));
+// WHAT A PAGE BUILDS ON THE ISLAND has dials of its own (slice 3: a fence, fencework.js), turned with the others by setTier. They stand apart because they are nothing till something is
+// built: a page that builds hands them to its governor beside DIALS
+export const BUILT = Object.fromEntries([
+  dial('fenceFine', 'Fences, how fine', 'A fence near the eye: how round its logs are, its rope, its bark in relief.', [['plain', 0], ['fine', 1], ['finest', 2]], [0, 1, 2]),
+  dial('fenceFull', 'Fences in full', 'From how far off a fence is drawn in full; further off it is the same fence in fewer corners.', [['near', 12], ['further', 26], ['far', 45]], [0, 1, 2]),
+].map((d) => [d.name, d]));
 export const ORDER = ['bark', 'soil', 'animals', 'water', 'boulders', 'grass', 'undergrowth', 'plants', 'shadows', 'reach', 'clouds', 'ground', 'sharpness'];
-export function on(name, fn) { (heard[name] ||= []).push(fn); fn(DIALS[name].value, DIALS[name].step); return () => { heard[name] = heard[name].filter((f) => f !== fn); }; }
+export function on(name, fn) { const d = DIALS[name] || BUILT[name]; (heard[name] ||= []).push(fn); fn(d.value, d.step); return () => { heard[name] = heard[name].filter((f) => f !== fn); }; }
 export const TIERS = Q;
-export function setTier(tier, { keep = [] } = {}) { const i = Math.max(0, TIERS.indexOf(tier)); for (const d of Object.values(DIALS)) if (!keep.includes(d.name)) d.set(d.tiers[i]); }
+export function setTier(tier, { keep = [] } = {}) { const i = Math.max(0, TIERS.indexOf(tier)); for (const d of [...Object.values(DIALS), ...Object.values(BUILT)]) if (!keep.includes(d.name)) d.set(d.tiers[i]); }

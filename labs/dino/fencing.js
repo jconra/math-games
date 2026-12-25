@@ -1,0 +1,55 @@
+// THE ISLAND'S FENCES, as a page asks for them (Mathozoic Island, slice 3): isle.fence. The plain sums are fence.js's, the drawing fencework.js's (asked for
+// only when a fence first is), and the simulation is told in its own words (labs/ecosystem-rt/fence.js). Points are [x, z] in the land's metres.
+//
+//   plan({ points, closed, gates, look })   what that line would make, nothing kept: { posts: [[x, y, z], ...], pieces: [...] }, each piece as below
+//   lay(the same) -> a run's id ('f1')      the run is known from now on and nothing of it stands: nothing is drawn (the plan in light is the page's)
+//   run(id)      { id, points, closed, look, posts, pieces: [{ id: 'f1.12', n, a, b (its two posts' feet, [x, y, z]), gate, built, open, ok, why, ids, stumps }] }
+//                ok: can it stand there; why not: 'water', 'cliff', 'tree', 'boulder', 'lab', 'edge'; ids: the trees and boulders in the way, as isle.near() names
+//                them, for a page to mark and to have felled or split; stumps: those a piece would stand over (they stop nothing)
+//   runs()       the ids of the runs laid                          forget(id)       a run of which nothing stands is let go
+//   build(ids)   those pieces go up: drawn, solid, saved           takeDown(ids)    those come down.   Both give back the ids that did
+//   open(id, from)  a gate's leaf swings away from who stands at from ([x, z]; left out: to the right of the run)       shut(id)
+//   looks, look  what a fence can be made of, and the one it is when nobody says (fence.js LOOK)
+// It builds what it is told: whether a piece that cannot stand may be asked for is the page's own rule.
+import { LOOK, LOOKS, piecesOf, canStand, makeFences, solids, bars, turnOf } from './fence.js?v=1';
+import { BUILT, on as onDial } from './dials.js?v=2';
+
+export function makeFencing({ L, saved = null, clearing = null, near, heightAt, waterDepthAt, post, draw, onTrouble = () => {} }) {
+  const F = makeFences({ saved }), told = new Map(), offs = []; let W = null, coming = null, running = false, built = [];
+  // what is in the way of a piece: what stands there now; a tree lying felled counts as a row of rounds along it. A stump, and the young tree that grows
+  // out of it, can be taken away by nobody: told apart, and in the way of nothing
+  const around = (x, z, r) => { const n = near(x, z, r), along = (f) => { const out = [], m = Math.max(1, Math.ceil(f.half / 0.25)); for (let i = -m; i <= m; i++) out.push({ id: f.id, r: f.r, x: f.x + Math.sin(f.heading) * f.half * i / m, z: f.z + Math.cos(f.heading) * f.half * i / m }); return out; };
+    return { trunks: [...n.trunks.filter((t) => !t.young), ...n.fallen.flatMap(along)], boulders: [...n.boulders, ...n.pieces.map((p) => ({ ...p, id: p.of || p.id }))], stumps: n.stumps }; };
+  const land = { heightAt, depthAt: waterDepthAt, lab: clearing && { x: clearing.x, z: clearing.z, r: clearing.r }, half: L.world / 2 - 2, around };
+  const up = ([x, z]) => [x, heightAt(x, z), z], told1 = (p, look) => ({ id: p.id || null, n: p.n, a: up(p.a), b: up(p.b), gate: p.gate, built: !!p.built, open: !!p.open, ...canStand(p, land, look) });
+  function refresh() { built = []; for (const r of F.runs.values()) for (const p of r.pieces) if (p.built) built.push(p); }
+  // THE RUN IS TOLD what changed since it was last told: only once it has begun; what stands as it begins goes with its settings (S.world.fence)
+  function tell() {
+    if (!running) return; const now = new Map(built.flatMap((p) => solids(p)).map((s) => [s[0], s])), put = [], take = []; for (const [id, s] of now) { const was = told.get(id); if (!was || was.some((v, i) => v !== s[i])) { put.push(s); if (was) take.push(id); told.set(id, s); } }
+    for (const id of [...told.keys()]) if (!now.has(id)) { take.push(id); told.delete(id); } if (put.length || take.length) post({ type: 'fence', put, take });
+  }
+  // THE DRAWING, made when the first run is laid, so its shaders are ready before the first piece stands
+  const begin = () => (coming ||= (async () => { const w = await draw(); for (const p of built) w.stand(p, { secs: 0 }); W = w; offs.push(onDial('fenceFine', (v, s) => W.setFine(s)), onDial('fenceFull', (v) => W.setFull(v))); return W; })().catch((e) => { onTrouble('The fence could not be drawn: ' + (e.message || e)); }));
+  refresh(); if (built.length) for (const p of built) for (const s of solids(p)) told.set(s[0], s);
+  const api = {
+    looks: LOOKS, look: LOOK,
+    plan(run) { const { posts, pieces } = piecesOf(run); return { posts: posts.map(up), pieces: pieces.map((p) => told1(p, run.look)) }; },
+    lay(run) { const r = F.lay(run); if (!r) return null; begin(); return r.id; },
+    run(id) { const r = F.runs.get(id); return r ? { id, points: r.points.map((p) => [...p]), closed: r.closed, look: r.look, posts: r.posts.map(up), pieces: r.pieces.map((p) => told1(p, r.look)) } : null; },
+    runs: () => [...F.runs.keys()], forget: (id) => F.forget(id),
+    build(ids, { secs } = {}) { const now = F.build([].concat(ids)); if (!now.length) return []; refresh(); tell(); if (W) for (const p of now) W.stand(p, secs === undefined ? {} : { secs }); else begin(); return now.map((p) => p.id); },
+    takeDown(ids) { const now = F.takeDown([].concat(ids)); if (!now.length) return []; refresh(); tell(); if (W) for (const p of now) W.fall(p); return now.map((p) => p.id); },
+    open(id, from = null) { const p = F.piece(id); if (!p) return false; const side = from ? (p.b[0] - p.a[0]) * (from[1] - p.a[1]) - (p.b[1] - p.a[1]) * (from[0] - p.a[0]) : -1; return swing(id, side > 0 ? -1 : 1); },
+    shut: (id) => swing(id, 0),
+  };
+  function swing(id, to) { const p = F.swing(id, to); if (!p) return false; tell(); if (W) W.swing(p); return true; }
+  return {
+    api, begin, ready: () => coming, get drawing() { return W; }, get any() { return built.length > 0; },
+    // (what someone on foot meets: walk.js things; a leaf is where it is drawn, part of the way round as it swings)
+    near(x, z, r) { const out = []; for (const p of built) if (Math.abs(p.a[0] - x) < r + 2.5 && Math.abs(p.a[1] - z) < r + 2.5) out.push(...bars(p, heightAt, W ? W.turn(p) : turnOf(p))); return out; },
+    // (as a run begins: what stands, for its settings; told of the rest from the moment its world is there)
+    starts() { running = false; told.clear(); const all = built.flatMap((p) => solids(p)); for (const s of all) told.set(s[0], s); return all.length ? all : null; }, began() { running = true; tell(); },
+    update(dt, eye) { if (W) W.update(dt, eye); }, seat(t) { if (W) W.seat(t); }, setTier(t) { if (W) W.setTier(t); },
+    saved: () => (F.runs.size ? { fences: F.saved() } : {}), dispose() { for (const off of offs) off(); if (W) W.dispose(); },
+  };
+}
