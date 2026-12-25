@@ -24,7 +24,7 @@ import { inside, BODY } from '../../labs/dino/walk.js?v=2';
 import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js';
 import { RULES } from './rules.js?v=2';
 import { GOES } from './carry.js?v=3';
-import { turnTo } from './people.js?v=2';
+import { turnTo } from './people.js?v=3';
 import { heardTree, heardStone } from './sounds.js?v=3';
 import { inFront, woodOf, stonesOf, berriesOf, swingsBy, fallWay, watchFrom, offBoots, wrap } from './reach.js?v=1';
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=2';
