@@ -4,13 +4,13 @@
 import * as THREE from 'three';
 import { Panel, makeCone } from './holo.js?v=3';
 import { drawFrame, glow, INK } from './frame.js?v=1';
-import { write } from './type.js?v=1';
-import { hungerWord, pace } from './logic.js?v=3';
-import { faceYaw } from './inventory.js?v=3';
-import { PARTNER } from './people.js?v=3';
-import { heightAt, SPOT } from './stage.js?v=3';
-import { pxAt } from './prompt.js?v=1';
-import { makeOver, FAR } from './over.js?v=1';
+import { write } from './type.js?v=2';
+import { hungerWord, pace } from './logic.js?v=4';
+import { faceYaw } from './inventory.js?v=4';
+import { PARTNER } from './people.js?v=4';
+import { heightAt, SPOT } from './stage.js?v=4';
+import { pxAt } from './prompt.js?v=2';
+import { makeOver, FAR } from './over.js?v=2';
 
 export { FAR };
 

@@ -2,8 +2,8 @@
 // (labs/holo-ui/prompt.js, over.js: the very drawing its chopping and its marker use).
 import * as THREE from 'three';
 import { HU } from '../../labs/holo-ui/holo.js?v=3';
-import { makePrompt } from '../../labs/holo-ui/prompt.js?v=1';
-import { makeOver } from '../../labs/holo-ui/over.js?v=1';
+import { makePrompt } from '../../labs/holo-ui/prompt.js?v=2';
+import { makeOver } from '../../labs/holo-ui/over.js?v=2';
 
 export function makeSigns({ scene, name }) {
   const group = new THREE.Group(); group.name = 'signs'; scene.add(group); const prompt = makePrompt(group), over = makeOver(group, name, { whole: true }), ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), at = new THREE.Vector3(); let t = 0;

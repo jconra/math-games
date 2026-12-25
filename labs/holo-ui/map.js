@@ -3,10 +3,10 @@
 import * as THREE from 'three';
 import { Panel, HU, LIGHT } from './holo.js?v=3';
 import { drawFrame, glow, INK } from './frame.js?v=1';
-import { write, widthOf } from './type.js?v=1';
+import { write, widthOf } from './type.js?v=2';
 import { on } from './dials.js?v=2';
-import { heightAt, REACH, SPOT } from './stage.js?v=3';
-import { PARTNER } from './people.js?v=3';
+import { heightAt, REACH, SPOT } from './stage.js?v=4';
+import { PARTNER } from './people.js?v=4';
 
 const VIEW = 30;                           // metres each way on the large map
 const LV = `varying vec3 vP; varying vec3 vN; uniform float uLift; void main() { vP = position; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4( position.x, position.y * uLift, position.z, 1.0 ); }`;

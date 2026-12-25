@@ -5,8 +5,8 @@
 import * as THREE from 'three';
 import { Panel, makeCone } from './holo.js?v=3';
 import { drawFrame, drawSlot, drawButton, drawTab, glow, INK } from './frame.js?v=1';
-import { write, wrap, widthOf } from './type.js?v=1';
-import { ITEMS, weight, segments, move, take, count } from './logic.js?v=3';
+import { write, wrap, widthOf } from './type.js?v=2';
+import { ITEMS, weight, segments, move, take, count } from './logic.js?v=4';
 import { ItemView } from './items.js?v=3';
 
 // one blue family: each kind of thing its own shade along the storage bar

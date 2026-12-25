@@ -3,10 +3,10 @@
 // away from its tip to its stump, and the same wood goes into storage. And the stand-in boulder and bush (stage.js), which give
 // their stone and berries the same two ways. Which question: questions.js.
 import * as THREE from 'three';
-import { chopsFor, swingsFor, woodFrom, bestTool, room } from './logic.js?v=3';
+import { chopsFor, swingsFor, woodFrom, bestTool, room } from './logic.js?v=4';
 import { logModel, modelOf, solidMaterial } from './items.js?v=3';
-import { heightAt } from './stage.js?v=3';
-import { makePrompt } from './prompt.js?v=1';
+import { heightAt } from './stage.js?v=4';
+import { makePrompt } from './prompt.js?v=2';
 import { makeAsk } from './ask.js?v=1';
 
 export function makeChop(A) {

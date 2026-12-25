@@ -1,8 +1,8 @@
 // THE ICON BOARD: all ten things side by side, each a wireframe at rest. Point at one and it answers as it does in a slot.
 import { Panel } from './holo.js?v=3';
 import { drawFrame, drawSlot, INK } from './frame.js?v=1';
-import { write } from './type.js?v=1';
-import { TEN, ITEMS } from './logic.js?v=3';
+import { write } from './type.js?v=2';
+import { TEN, ITEMS } from './logic.js?v=4';
 
 export function makeBoard({ depth = false, order = 60 } = {}) {
   const S = 84, GAP = 6, P = new Panel({ w: 10, h: 10, draw, depth, order }); let held = null;                                  // (held: the thing lit without a pointer, or '*' for all ten, for pictures)

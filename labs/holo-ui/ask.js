@@ -20,8 +20,8 @@
 import * as THREE from 'three';
 import { Panel, keepIn } from './holo.js?v=3';
 import { drawFrame, drawButton, outline, glow, INK } from './frame.js?v=1';
-import { write, widthOf } from './type.js?v=1';
-import { pxAt } from './prompt.js?v=1';
+import { write, widthOf } from './type.js?v=2';
+import { pxAt } from './prompt.js?v=2';
 import { drawPic, heightOf, isWide, beside, flow } from './askpics.js?v=1';
 
 const W0 = 372, PAD = 24, SIDE = 336, STUCK = 25, YES = 0.55;

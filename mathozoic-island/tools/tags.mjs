@@ -1,13 +1,13 @@
 // VERSION TAGS: every file of the game is asked for with a number (guide.js?v=5), so that a browser never shows an old copy of a changed
 // file. This sets them all at once: a file changed since a commit goes one past the number it had there, and so does every file that asks
-// for it, up to index.html's main.js; a new file is 1. Run it once, after everything is merged:
+// for it, up to index.html's main.js; a new file is 1. A file here that asks for a lab's file has changed when that lab's number moves. Run it once, after everything is merged:
 //   node mathozoic-island/tools/tags.mjs [the commit now live, origin/main if none is given] [--check: only say what is wrong]
 // THE LABS' FILES keep the numbers their own labs give them, and must be asked for with those very numbers, or the page would hold two copies
 // of one file (two sets of dials, two sound engines). This never changes one; it says which no longer match, and --check then fails:
 // change it here by hand (strangers(), which the tests run too). pi-nebula/ and shared/ carry no numbers. A copy of the Wormhole Lab's.
 import { execFileSync } from 'child_process'; import { readFileSync, readdirSync, writeFileSync } from 'fs'; import { fileURLToPath } from 'url'; import path from 'path';
 const GAME = fileURLToPath(new URL('../', import.meta.url)), ROOT = path.join(GAME, '..'), TOP = 'mathozoic-island/';
-const TAG = /(['"(])((?:\.{1,2}\/)*[\w./-]+\.(?:js|css|glb|bake|jpg))\?v=(\d+)/g, PLAIN = /(?:from|import)\s*\(?\s*['"]((?:\.{1,2}\/)[\w./-]+\.js)['"]/g, isText = (f) => /\.(js|css|html)$/.test(f), bare = (s) => s.replace(TAG, '$1$2');
+const TAG = /(['"(])((?:\.{1,2}\/)*[\w./-]+\.(?:js|css|glb|bake|jpg))\?v=(\d+)/g, PLAIN = /(?:from|import)\s*\(?\s*['"]((?:\.{1,2}\/)[\w./-]+\.js)['"]/g, isText = (f) => /\.(js|css|html)$/.test(f), bare = (s, f) => s.replace(TAG, (all, q, m) => (target(f, m).startsWith('../') ? all : q + m));   // (a lab's number stays in: when it moves, the file asking for it has changed)
 const filesOf = (dir) => readdirSync(dir, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => /\.(js|css|html|glb|bake|jpg)$/.test(f) && !/^(tests|tools)\//.test(f));
 const target = (from, m) => path.posix.normalize(path.posix.join(path.posix.dirname(from), m));
 // the labs' files the game asks for: every one whose number is not the one its own lab asks for it with -> [words, ...]
@@ -29,7 +29,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   for (const f of now) {
     const b = readFileSync(GAME + f), was = old(f); if (isText(f)) { text[f] = b.toString(); asks[f] = [...text[f].matchAll(TAG)].map(([, , m]) => target(f, m)); }
     if (was && isText(f)) for (const [, , m, v] of was.toString().matchAll(TAG)) had[target(f, m)] = +v;
-    if (!was || (isText(f) ? bare(was.toString()) !== bare(text[f]) : !was.equals(b))) changed.add(f);
+    if (!was || (isText(f) ? bare(was.toString(), f) !== bare(text[f], f) : !was.equals(b))) changed.add(f);
   }
   for (let more = true; more;) { more = false; for (const f in asks) if (!changed.has(f) && asks[f].some((m) => changed.has(m))) { changed.add(f); more = true; } }
   let n = 0; for (const f in text) {

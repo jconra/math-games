@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { Panel, keepIn } from './holo.js?v=3';
 import { drawFrame, outline, glow, INK } from './frame.js?v=1';
-import { write, widthOf } from './type.js?v=1';
+import { write, widthOf } from './type.js?v=2';
 
 // (metres to a pixel of the screen, at a point)
 export const pxAt = (camera, p, H) => 2 * camera.position.distanceTo(p) * Math.tan(camera.fov * Math.PI / 360) / H;

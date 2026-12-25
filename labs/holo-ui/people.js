@@ -7,7 +7,7 @@ import { loadCrew, makeCrew } from '../../pi-nebula/kit/crew.js';
 import { addMoves } from '../../pi-nebula/src/moves.js';
 import { solidMaterial, toolModel, PX } from './items.js?v=3';
 import { HU, LIGHT } from './holo.js?v=3';
-import { heightAt, SPOT } from './stage.js?v=3';
+import { heightAt, SPOT } from './stage.js?v=4';
 import { Grip } from './grip.js?v=1';
 import { besideOf } from './swing.js?v=1';
 

@@ -5,7 +5,7 @@
 //   heightOf(pic)                    how high a box it wants in Help      isWide(pic)   a strip under the words, or a square beside them
 // A picture of Help's last step (pic.last) never says the answer: a ? stands where it goes.
 import { glow, outline, INK } from './frame.js?v=1';
-import { write, wrap, widthOf } from './type.js?v=1';
+import { write, wrap, widthOf } from './type.js?v=2';
 import { workOf } from '../../mathwood-valley/src/math/longwork.js';
 
 const HOT = '#ffffff', LIT = 'rgba(150, 222, 255, 0.9)', FAINT = 'rgba(60, 140, 205, 0.2)', DEEP = 'rgba(16, 66, 112, 0.92)';
