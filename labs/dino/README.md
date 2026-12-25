@@ -61,7 +61,7 @@ renderer.render(scene, camera);
 `firstSight: { heading, out }` (with a `clearing`). When the door opens, dinosaurs are there. `firstsight.js` goes over the ground before the door and picks spots a grown one can be seen on, past the ground, trunks, bushes and boulders as they stand at this quality: the first whole and nearly straight ahead, so a phone held upright has it too, the rest about it. The simulation then sets its own family of that kind down on them as the run starts (`labs/ecosystem-rt/firstherd.js`, `settings.world.first`): the very animals it would have had, no more and no fewer, no dice drawn. From then on nothing holds them: they feed, and wander off when they like, as a rule after about ten minutes or more.
 
 - **Which kind and how near** is one value, `FIRST` in `firstsight.js`: a stand-in until the game's maker has chosen. `SIGHT` beside it has the rest of the rule.
-- The run waits for the plants (it needs to know where they are), so it begins some seconds later in the loading than without. It is not what the loading waits for.
+- The run begins only when the plants are in (the rule has to know where they stand), and the herd's bodies are made while the page still waits, so the island's first frame is no longer than without them.
 - Animals are not in `isle.saved()`. The same `firstSight` on the next load begins the same run, and it is run on to the hour asked for, so on the first day the herd is where it would have wandered to by then.
 - `isle.herd`: `{ kind, spots: [[x, z, h], ...], seen }`, or null. Nothing found to stand on: no spots, and the run begins as it always has.
 

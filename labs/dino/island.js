@@ -533,6 +533,16 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // the near and far a camera wants for the island with its eye there (near: a fiftieth of its height over the ground, a tenth of a metre at least)
   const nearFor = (eye) => Math.max(0.1, Math.min(40, Math.max(1, eye.y - ground(eye.x, eye.z)) * 0.02));
 
+  // (a herd asked for: its bodies are made here, one at a time, and then drawn once with everything else, so the island's first frame has no more to make than
+  // it had without them)
+  async function herdAhead() {
+    while (until !== null || !st.buf) await nextFrame(); const b = st.buf, k = SPECIES.findIndex((q) => q.id === herd.kind), sp = SPECIES[k], from = (eye || camera).position;
+    for (let i = 0, o = 0; i < st.n; i++, o += STRIDE) {
+      if (b[o + 6] !== k) continue; const [x, z] = at(b, o, simNow()); if (Math.hypot(x - from.x, z - from.z) > 120) continue; const kind = b[o + 24] | 0, share = b[o + 5] / ((adultLen[sp.id] && adultLen[sp.id][kind]) || b[o + 5]), form = sp.forms ? (sp.forms[kind] || sp.forms[0])[0] : '', model = modelFor(sp.id, (b[o + 20] & 1) ? share : 1, form), M = model && models.get(model); if (!M) continue;
+      const B = new Body(M, drawScale(sp.id, form, model, share, meas)); await breathe(); for (const clip of ['LookAround', 'Idle', 'Eat']) { B.pose({ a: { clip, t: 0, w: 1 } }); await breathe(); }
+      B.o.visible = false; group.add(B.o); bodies.set(b[o + 17], { body: B, model, yaw: wrap(Math.PI / 2 - b[o + 4]), posed: -99 });
+    }
+  }
   // THE FIRST LOOK: the ground and the plants round where the eye will be (`eye`), and every picture and program handed to
   // the graphics card, a piece at a time, so the first frame of the island is a frame like any other
   async function firstLook() {
@@ -570,7 +580,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   }
   const loaded = (async () => {
     if (gentle) {
-      say('plants', 'Growing the plants…'); readyPlants(await work(makePlantSteps(), 480, 'Growing the plants…')); await Promise.all([bringAnimals(), asked && findHerd(), (async () => { await work(felled.ahead()); await work(berries.ahead()); if (gather) boulders = await work(makeBoulderSteps()); })()]); await felled.ready(); await firstLook();
+      say('plants', 'Growing the plants…'); readyPlants(await work(makePlantSteps(), 480, 'Growing the plants…')); await Promise.all([bringAnimals(), asked && findHerd(), (async () => { await work(felled.ahead()); await work(berries.ahead()); if (gather) boulders = await work(makeBoulderSteps()); })()]); await felled.ready(); if (asked && start) await herdAhead(); await firstLook();
       while (until !== null || !st.buf) await nextFrame(); onProgress(1, 'Ready');
     } else await Promise.all([bringAnimals().catch((e) => { throw new Error('The models could not be loaded: ' + (e.message || e)); }), new Promise((go, no) => setTimeout(() => { try { readyPlants(drain(makePlantSteps())); const herdIn = asked && findHerd(); if (gather) boulders = drain(makeBoulderSteps()); if (herdIn) herdIn.then(go, no); else go(); } catch (e) { no(new Error('The plants could not be made: ' + (e.message || e))); } }, 50))]);
     if (asked && start) while (until !== null || !st.buf) await nextFrame();          // (begun late: it is waited for, or its animals would appear out of nothing)
