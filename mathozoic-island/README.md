@@ -71,9 +71,15 @@ else on the same renderer behind the slides (`STAGE.frame`: what it draws meanwh
 rooms are made and pictures come quickly. The last slide says how far that is and can't be left before it: so going on never drops into a wait. Then
 the view goes from the seat to behind you, the slide on the screen gives way to the countdown, the lamps come up, and the talk begins.
 
+Measured on the desk this was written at (2026-12-25, middle of five starts): the first slide 0.7 s after the page is asked for, 0.9 s with nothing
+stored, 3.0 s with a processor four times slower on a phone's line; everything made at 20, 21 and 108 s. Behind the slides three pieces of work hold the
+picture for more than a second: the flora library's bark (about 2.7 s in), the plants laid out while the first people are made (11.5 s) and the shadows' programs (19.8 s).
+
 - **Who you are is chosen on the second slide**, and nothing waits for it but what you carry: the man and the woman are both made whichever of them you
   are, and which one is you is asked last (`people.js`, `you` as a call; `STAGE.who`). From then on it is fixed (`STAGE.fix`).
 - `?you=` and `?math=0` are where the two choices start from
+- **The number on the last slide** is a guess between two steps (`deck.js` `far`), at the pace this machine has shown so far; the steps' shares of the whole
+  are `SHARE` there
 - **A saved game, `?at=`, `?quick` and `?hold` have no slides**: `main.js` at once, behind the turning rings. When the island and the rooms are ready and
   the pictures come quickly the wait lifts (`behindTheWait`), on a slow machine 20 seconds after the rooms are ready all the same
 
