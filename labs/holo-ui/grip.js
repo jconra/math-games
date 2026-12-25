@@ -14,7 +14,7 @@
 // the handle on the way.
 import * as THREE from 'three';
 import { twoBone } from '../../pi-nebula/src/onbed.js';
-import { TOOLS, FEET, CUT, plan, poseAt, progress, standFor, handleAt, wrapFinger, ease } from './swing.js?v=2';
+import { TOOLS, FEET, CUT, plan, poseAt, progress, standFor, handleAt, wrapFinger, ease } from './swing.js?v=1';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q4 = () => new THREE.Quaternion(), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), arr = (v) => [v.x, v.y, v.z], damp = (a, b, k, dt) => b + (a - b) * Math.exp(-k * dt);
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), SIDES = [['L', 1], ['R', -1]], FINGER = ['Index', 'Middle', 'Ring', 'Pinky'];

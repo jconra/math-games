@@ -5,11 +5,11 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadCrew, makeCrew } from '../../pi-nebula/kit/crew.js';
 import { addMoves } from '../../pi-nebula/src/moves.js';
-import { solidMaterial, toolModel, PX } from './items.js?v=3';
-import { HU, LIGHT } from './holo.js?v=3';
-import { heightAt, SPOT } from './stage.js?v=3';
-import { Grip } from './grip.js?v=2';
-import { besideOf } from './swing.js?v=2';
+import { solidMaterial, toolModel, PX } from './items.js?v=2';
+import { HU, LIGHT } from './holo.js?v=2';
+import { heightAt, SPOT } from './stage.js?v=2';
+import { Grip } from './grip.js?v=1';
+import { besideOf } from './swing.js?v=1';
 
 // (?you=woman: the woman is you and the man the partner, to try everything on the other skeleton)
 const MAN = { suit: 'fieldResearcherMan', head: 't2', hair: 'crop', colours: { job: 'explorer' } }, WOMAN = { suit: 'fieldResearcherWoman', head: 't3', hair: 'ponytail', colours: { job: 'explorer' } }, swap = new URLSearchParams(location.search).get('you') === 'woman', WHO = swap ? { you: WOMAN, partner: MAN } : { you: MAN, partner: WOMAN };

@@ -10,7 +10,7 @@
 //   const C = makeCone()   C.set(from, panel) each frame: the light from an emitter (a point in the world) to the panel
 import * as THREE from 'three';
 import { on } from './dials.js?v=1';
-import { ItemView } from './items.js?v=3';
+import { ItemView } from './items.js?v=2';
 
 // what every hologram shares: the clock, and the dials' numbers
 export const HU = { uTime: { value: 0 }, uScan: { value: new THREE.Vector2(1, 1) }, uFlick: { value: 0.5 }, uDay: { value: 1 }, uRays: { value: 1 } };

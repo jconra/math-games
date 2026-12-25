@@ -2,13 +2,13 @@
 // tree (math on), or a ring that fills while the key is held (math off); then the same tree falls, a beam takes it away from
 // its tip to its stump, and the same wood goes into storage.
 import * as THREE from 'three';
-import { Panel, keepIn } from './holo.js?v=3';
+import { Panel, keepIn } from './holo.js?v=2';
 import { drawFrame, drawButton, outline, glow, INK } from './frame.js?v=1';
 import { write, wrap, widthOf } from './type.js?v=1';
-import { question, help, chopsFor, swingsFor, woodFrom, bestTool, room } from './logic.js?v=3';
-import { fit } from './inventory.js?v=3';
-import { logModel, modelOf, solidMaterial } from './items.js?v=3';
-import { heightAt } from './stage.js?v=3';
+import { question, help, chopsFor, swingsFor, woodFrom, bestTool, room } from './logic.js?v=2';
+import { fit } from './inventory.js?v=2';
+import { logModel, modelOf, solidMaterial } from './items.js?v=2';
+import { heightAt } from './stage.js?v=2';
 
 const pxAt = (camera, p, H) => 2 * camera.position.distanceTo(p) * Math.tan(camera.fov * Math.PI / 360) / H;
 
