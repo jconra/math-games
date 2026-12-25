@@ -15,6 +15,11 @@ test('the notch the game cuts is into the trunk at every blow: no part of it pas
     const r = barkAt(T.C, S, b, middleOf(T.C, S)[1]), [depth, tall] = T.cuts.at(-1); assert.ok(depth > r * 0.95 && depth < r * 2.2, k + ': ' + depth.toFixed(2) + ' deep, the bark at ' + r.toFixed(2)); assert.ok(tall < 0.33 && tall > 0.12);
   }
 });
+test('the axe meets the trunk\'s own bark, all round it and at the very height of the cut: not a vine that hangs by it, nor a corner of bark that lies another way', () => {
+  for (const k in WOODY) { const T = treeOf(k, 'potato'), O = T.C.face.ring, m = T.C.face; for (let b = 0; b < 6.28; b += 0.11) {
+    const a = b - S.turn, x = Math.sin(a), z = Math.cos(a); let own = 0; O.forEach((p, i) => { const q = O[(i + 1) % O.length], u = [p[0] - m.x, p[1] - m.z], v = [q[0] - m.x, q[1] - m.z], c = u[0] * z - u[1] * x, d = v[0] * z - v[1] * x; if ((c <= 0) !== (d <= 0)) own = Math.max(own, (u[0] + (v[0] - u[0]) * c / (c - d)) * x + (u[1] + (v[1] - u[1]) * c / (c - d)) * z); });
+    const r = barkAt(T.C, S, b, S.y + T.C.up * S.size) / S.size; assert.ok(Math.abs(r - own) < 0.005, k + ' on ' + b.toFixed(1) + ': ' + r.toFixed(3) + ', the trunk ' + own.toFixed(3)); } }
+});
 test('deeper with each blow, the last one\'s all at once; put away unpaid it heals and is closed; gone over with its tree it is left alone', () => {
   let was = 0; for (let k = 0.05; k <= 1; k += 0.05) { const { depth, tall } = notchAt(k, 0.4, 0.38); assert.ok(depth > was && tall < depth); was = depth; } assert.equal(notchAt(0, 0.4, 0.38).depth, 0);
   const T = treeOf('palm', 'potato'), N = makeBite(null, { C: T.C, s: S, b: 1 }); assert.deepEqual(N.at, middleOf(T.C, S)); N.update(1 / 60); assert.equal(T.cuts.length, 0); N.to(0.5); for (let i = 0; i < 30; i++) N.update(1 / 60); assert.equal(N.now, 0.5); const n = T.cuts.length; N.update(1 / 60); assert.equal(T.cuts.length, n, 'nothing cut anew while nothing changes');

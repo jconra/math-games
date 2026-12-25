@@ -8,11 +8,14 @@
 //   const N = makeBite(scene, { C, s, b })     N.to(k) how far the work is, 0 to 1; N.update(dt); N.fall(M), N.gone(k) the tree goes over, and is taken away (the island moves
 //                                              the notch with it, so there is nothing to do); N.done: healed or let go; N.dispose()
 const BAND = 0.42, kept = new WeakMap();          // (metres of trunk read either side of the cut, at the usual size)
+// (the trunk's own bark only: what hangs on together with the outline of its cut. A vine up it or hanging round it is bark of its own, and no axe is swung at that)
 function skinOf(C) {
   let T = kept.get(C); if (T) return T; const out = [];
   for (const g of [C.above, C.stump.g]) {
     const P = g.attributes.position.array, W = g.attributes.aWind.array, I = g.index.array;
-    for (let f = 0; f < I.length; f += 3) { const a = I[f], b = I[f + 1], c = I[f + 2]; if (W[a * 4 + 3] <= 200) continue; const y0 = P[a * 3 + 1], y1 = P[b * 3 + 1], y2 = P[c * 3 + 1]; if (Math.min(y0, y1, y2) > C.up + BAND || Math.max(y0, y1, y2) < C.up - BAND) continue; for (const v of [a, b, c]) out.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); }
+    const root = new Int32Array(P.length / 3).map((v, i) => i), of = (i) => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; }, own = new Set(); for (let f = 0; f < I.length; f += 3) if (W[I[f] * 4 + 3] > 200) { root[of(I[f + 1])] = of(I[f]); root[of(I[f + 2])] = of(I[f]); }
+    for (let i = 0; i < root.length; i++) if (W[i * 4 + 3] > 200 && Math.abs(P[i * 3 + 1] - C.up) < 1e-5 && !own.has(of(i)) && C.face.ring.some((p) => Math.abs(p[0] - P[i * 3]) < 1e-3 && Math.abs(p[1] - P[i * 3 + 2]) < 1e-3)) own.add(of(i));
+    for (let f = 0; f < I.length; f += 3) { const a = I[f], b = I[f + 1], c = I[f + 2]; if (W[a * 4 + 3] <= 200 || !own.has(of(a))) continue; const y0 = P[a * 3 + 1], y1 = P[b * 3 + 1], y2 = P[c * 3 + 1]; if (Math.min(y0, y1, y2) > C.up + BAND || Math.max(y0, y1, y2) < C.up - BAND) continue; for (const v of [a, b, c]) out.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); }
   }
   kept.set(C, T = Float32Array.from(out)); return T;
 }
@@ -20,7 +23,7 @@ function skinOf(C) {
 function outward(T, x, z, y, dx, dz, most) {
   let far = 0; for (let t = 0; t < T.length; t += 9) {
     let px = 0, pz = 0, qx = 0, qz = 0, n = 0; for (let e = 0; e < 3; e++) { const i = t + e * 3, j = t + ((e + 1) % 3) * 3, a = T[i + 1] - y, b = T[j + 1] - y; if ((a <= 0) === (b <= 0)) continue; const k = a / (a - b), u = T[i] + (T[j] - T[i]) * k - x, v = T[i + 2] + (T[j + 2] - T[i + 2]) * k - z; if (n++) { qx = u; qz = v; } else { px = u; pz = v; } }
-    if (n < 2) continue; const c0 = px * dz - pz * dx, c1 = qx * dz - qz * dx; if ((c0 <= 0) === (c1 <= 0) && c0 !== c1) continue; const k = c0 === c1 ? 0 : c0 / (c0 - c1), on = (px + (qx - px) * k) * dx + (pz + (qz - pz) * k) * dz; if (on > far && on < most) far = on;
+    if (n < 2) continue; const c0 = px * dz - pz * dx, c1 = qx * dz - qz * dx; if ((c0 <= 0) === (c1 <= 0)) continue; const k = c0 / (c0 - c1), on = (px + (qx - px) * k) * dx + (pz + (qz - pz) * k) * dz; if (on > far && on < most) far = on;
   }
   return far;
 }
