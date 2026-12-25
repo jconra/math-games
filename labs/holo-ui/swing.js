@@ -47,6 +47,14 @@ export function plan(n, seed = 1) {
   for (let i = 0; i < n; i++) { const v = 0.93 + 0.14 * R(), back = (i ? PACE.back : PACE.first) * v, down = PACE.down * (0.95 + 0.1 * R()), from = t, top = from + back, fall = top + PACE.hang * (0.6 + 0.9 * R()), bite = fall + down; out.push({ from, top, down: fall, bite, high: ((i % 2 ? 1 : -1) * (0.35 + 0.65 * R())) * 0.02, wide: (R() - 0.5) * 0.09, first: !i }); t = bite + PACE.stuck; }
   return out;
 }
+// WHERE TO STAND SO THAT THE BLOW IS SEEN: the bearing from the trunk, given the bearing the view is from (`sight`) and theirs now
+// (`from`). The axe comes round from their right, so the view should have them on its left, their right side to it: BESIDE is
+// how far round from the view (radians), the nearest of it to where they are, so it is a sidestep. Then, one after another,
+// what to try when a place is taken (`free(bearing)` says no); the last is where they are
+export const BESIDE = [1.2, 1.65], turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+export function besideOf(sight, from, free = () => true) {
+  const now = clamp(turn(sight - from), ...BESIDE); for (const k of [now, 1.4, 1.2, 1.65, 1.0, 1.9, 0.8, 2.2, -1.4, -1.0, -1.9]) if (free(sight - k)) return sight - k; return from;
+}
 export const secondsFor = (P) => P[P.length - 1].bite;
 export function progress(P, t) { let n = 0; while (n < P.length && t >= P[n].bite - 1e-9) n++; const s = P[n]; return { n, into: s ? clamp((t - s.from) / (s.bite - s.from)) * 0.999 : 0 }; }
 

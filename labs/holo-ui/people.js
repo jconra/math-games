@@ -5,10 +5,11 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadCrew, makeCrew } from '../../pi-nebula/kit/crew.js';
 import { addMoves } from '../../pi-nebula/src/moves.js';
-import { solidMaterial, toolModel, PX } from './items.js?v=2';
-import { HU, LIGHT } from './holo.js?v=2';
-import { heightAt, SPOT } from './stage.js?v=2';
-import { Grip } from './grip.js?v=1';
+import { solidMaterial, toolModel, PX } from './items.js?v=3';
+import { HU, LIGHT } from './holo.js?v=3';
+import { heightAt, SPOT } from './stage.js?v=3';
+import { Grip } from './grip.js?v=2';
+import { besideOf } from './swing.js?v=2';
 
 // (?you=woman: the woman is you and the man the partner, to try everything on the other skeleton)
 const MAN = { suit: 'fieldResearcherMan', head: 't2', hair: 'crop', colours: { job: 'explorer' } }, WOMAN = { suit: 'fieldResearcherWoman', head: 't3', hair: 'ponytail', colours: { job: 'explorer' } }, swap = new URLSearchParams(location.search).get('you') === 'woman', WHO = swap ? { you: WOMAN, partner: MAN } : { you: MAN, partner: WOMAN };
@@ -44,8 +45,9 @@ export async function makePeople(scene) {
     else { partner.yaw = turnTo(partner.yaw, Math.atan2(at[0] - partner.x, at[1] - partner.z), 1 - Math.exp(-dt * 4)); partner.stand(0.35); partner.doing = name; left -= dt; if (left < 0) { job = (job + 1) % jobs.length; } }
   };
   return { you, partner, hold, get inHand() { return you.grip.want; }, get hits() { return hits; }, edge: (v) => you.grip.edge(v), wrist: (v = new THREE.Vector3()) => B.WristL.getWorldPosition(v), figure: () => figureOf(a),
-    // where to stand to fell a tree: [x, z], and a point to face
-    spot(t) { const [x, z, yaw] = you.grip.spot(you, trunkOf(t)); return [x, z, [x + Math.sin(yaw), z + Math.cos(yaw)]]; }, chop: (t, n, seed) => you.grip.chop(trunkOf(t), n, seed),
+    // where to stand to fell a tree: [x, z], a point to face, the bearing from the trunk. sight: the bearing it is watched from
+    // (they stand beside the trunk to it), or null (seen through their own eyes: on the side they came from)
+    spot(t, sight = null, free) { const T = trunkOf(t), G = you.grip, own = Math.atan2(you.x - T.x, you.z - T.z), b = sight == null ? own : besideOf(sight, own, (k) => !free || free(...G.spot(k, T))), [x, z, yaw] = G.spot(b, T); return [x, z, [x + Math.sin(yaw), z + Math.cos(yaw)], b]; }, chop: (t, n, seed, bearing) => you.grip.chop(trunkOf(t), n, seed, bearing),
     update(dt, idle) { if (!idle) errand(dt); hits = you.step(dt); partner.step(idle ? 0 : dt); } };
 }
 // (a tree's trunk where it is cut, metres)

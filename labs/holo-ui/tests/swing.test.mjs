@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { TOOLS, CUT, DEPTH, PACE, plan, progress, secondsFor, standFor, poseAt, onAxe, handleAt, wrapFinger } from '../swing.js';
-import { chopsFor, question } from '../logic.js';
+import { TOOLS, CUT, DEPTH, PACE, plan, progress, secondsFor, standFor, poseAt, onAxe, handleAt, wrapFinger, besideOf, BESIDE } from '../swing.js';
+import { swingsFor, question } from '../logic.js';
 
 const AXES = ['axe', 'ironaxe'], TRUNKS = [0.05, 0.076, 0.145], REACH = [1, 0.93], len = (v) => Math.hypot(...v), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const edgeOf = (T, a) => onAxe(T, a, [T.edge[0] * T.k, T.edge[1] * T.k]);
@@ -29,10 +29,15 @@ test('both hands are on the handle at every moment, and the upper one slides, ne
 test('the times are in order, and no two swings the same', () => {
   for (let seed = 1; seed < 30; seed++) { const P = plan(6, seed); let t = -1; for (const s of P) { for (const v of [s.from, s.top, s.down, s.bite]) { assert.ok(v > t); t = v; } } assert.equal(new Set(P.map((s) => (s.bite - s.from).toFixed(4) + s.high.toFixed(4))).size, 6); }
 });
-test('as many blows as the question says, the last one ending the job, in about four and a half seconds for the usual tree', () => {
-  for (const r of [2, 3]) { const n = question(r).right, P = plan(n, r); assert.equal(chopsFor(r), P.length); assert.equal(progress(P, secondsFor(P)).n, n); assert.equal(progress(P, secondsFor(P) - 0.01).n, n - 1); for (const [i, s] of P.entries()) { assert.equal(progress(P, s.bite - 0.001).n, i); assert.equal(progress(P, s.bite).n, i + 1); } }
-  for (let seed = 1; seed < 30; seed++) { const s = secondsFor(plan(chopsFor(2), seed)); assert.ok(s > 4.1 && s < 5, 'the usual tree takes ' + s); }
-  assert.match(readFileSync(new URL('../chop.js', import.meta.url), 'utf8'), /chopsFor\(/, 'the job asks the same rule as the question');
+test('a third as many blows as the question counts chops, the last one ending the job, in about four and a half seconds for the usual tree', () => {
+  for (const r of [2, 3]) { const n = question(r).right / 3, P = plan(swingsFor(r), r); assert.equal(P.length, n); assert.equal(progress(P, secondsFor(P)).n, n); assert.equal(progress(P, secondsFor(P) - 0.01).n, n - 1); for (const [i, s] of P.entries()) { assert.equal(progress(P, s.bite - 0.001).n, i); assert.equal(progress(P, s.bite).n, i + 1); } }
+  for (let seed = 1; seed < 30; seed++) { const s = secondsFor(plan(swingsFor(2), seed)); assert.ok(s > 4.1 && s < 5, 'the usual tree takes ' + s); }
+  const job = readFileSync(new URL('../chop.js', import.meta.url), 'utf8'); assert.equal(job.split('swings = swingsFor(t.radius)').length, 2); assert.ok(!/A\.people\.chop\([^)]*chops/.test(job), 'the job swings by the question\'s count');
+});
+test('they stand beside the trunk as the view sees it, their right side to the view, by the shortest way; round to another side if it is taken', () => {
+  const off = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+  for (let v = -3; v < 3.2; v += 0.4) for (let f = -3; f < 3.2; f += 0.3) { const b = besideOf(v, f), k = off(v, b); assert.ok(k > BESIDE[0] - 1e-9 && k < BESIDE[1] + 1e-9, 'seen from ' + k); if (off(v, f) > BESIDE[0] && off(v, f) < BESIDE[1]) assert.ok(Math.abs(off(b, f)) < 1e-9, 'moved for nothing'); }
+  const taken = besideOf(0, 0, (b) => off(0, b) < 0.9); assert.ok(off(0, taken) < 0.9 && off(0, taken) > 0.5); assert.equal(besideOf(0, 0.3, () => false), 0.3);
 });
 test('a finger closed round a handle: every joint bends inward, and no bone goes through it', () => {
   for (const R of [0.021, 0.025, 0.03]) { const L = [0.045, 0.028, 0.024], c = [0.012, R + 0.012], r = R + 0.006, a = wrapFinger(L, c, r); let y = 0, d = 0, was = 0; a.forEach((v, i) => { assert.ok(v >= was, 'joint ' + i + ' bends back'); was = v; for (let k = 0; k <= 1; k += 0.1) { const q = Math.hypot(y + Math.cos(v) * L[i] * k - c[0], d + Math.sin(v) * L[i] * k - c[1]); assert.ok(q > R - 0.004, 'bone ' + i + ' is ' + q + ' from the middle'); } y += Math.cos(v) * L[i]; d += Math.sin(v) * L[i]; }); assert.ok(a[2] > 1.75, 'not closed: ' + a); }

@@ -2,8 +2,8 @@
 // clicked; the camera behind their shoulder or at their eyes; the view from above for planning. Drag to look round (the
 // pointer is never locked: it is needed for the holograms).
 import * as THREE from 'three';
-import { heightAt, SPOT } from './stage.js?v=2';
-import { pace } from './logic.js?v=2';
+import { heightAt, SPOT } from './stage.js?v=3';
+import { pace } from './logic.js?v=3';
 
 const WALK = 1.75, RUN = 4.0, EDGE = 24, clamp = THREE.MathUtils.clamp, turnTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 export function makeWalk(A) {
@@ -16,6 +16,8 @@ export function makeWalk(A) {
     // (turn the view so that a point stands `at` across the screen, -1 .. 1: once, unless the hand turns it first)
     aimAt(x, z, at) { aim = { x, z, at, t: 0 }; course = yaw; },
     look(dx, dy, k = 0.0042) { aim = null; course = null; yaw -= dx * k; pitch = clamp(pitch - dy * k, -1.25, 0.9); },
+    // is there room to stand here?
+    free: (x, z) => Math.hypot(x, z) < EDGE && solid().every(([a, b, r]) => Math.hypot(x - a, z - b) > r),
     // walk there by yourself, turn to `face`, then do `then`
     goTo(x, z, face, then) { going = { x, z, face, then, t: 0 }; }, stop() { going = null; },
     zoom(k) { plan.want = clamp(plan.want * k, 8, 34); }, slide(dx, dy, H) { const m = 2 * plan.d * Math.tan(camera.fov * Math.PI / 360) / H; plan.x = clamp(plan.x - dx * m, -14, 14); plan.z = clamp(plan.z - dy * m * 1.05, -14, 14); },

@@ -14,7 +14,7 @@
 // the handle on the way.
 import * as THREE from 'three';
 import { twoBone } from '../../pi-nebula/src/onbed.js';
-import { TOOLS, FEET, CUT, plan, poseAt, progress, standFor, handleAt, wrapFinger, ease } from './swing.js?v=1';
+import { TOOLS, FEET, CUT, plan, poseAt, progress, standFor, handleAt, wrapFinger, ease } from './swing.js?v=2';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q4 = () => new THREE.Quaternion(), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), arr = (v) => [v.x, v.y, v.z], damp = (a, b, k, dt) => b + (a - b) * Math.exp(-k * dt);
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), SIDES = [['L', 1], ['R', -1]], FINGER = ['Index', 'Middle', 'Ring', 'Pinky'];
@@ -58,15 +58,15 @@ export class Grip {
   hold(id, make) { this.want = id; if (id && !this.meshes[id]) { const m = this.meshes[id] = make(id); m.visible = false; this.tools.add(m); } }
 
   // ── the job: its clock ──
-  chop(tree, n, seed = 1) {
-    const T = TOOLS[this.want || this.id] || TOOLS.axe, r = this.c.root, [sx, sz] = standFor(tree.radius, this.span), S = { tool: T, size: this.size, reach: this.span, y: 0 }, dx = r.position.x - tree.x, dz = r.position.z - tree.z, d = Math.hypot(dx, dz) || 1, far = Math.hypot(sx, sz);
-    // (from the side of the tree they are on; turned so that the trunk is ahead and to their left)
-    const x = tree.x + dx / d * far, z = tree.z + dz / d * far, yaw = Math.atan2(-dx, -dz) - Math.atan2(sx, sz); S.y = tree.y + CUT - this.ground(x, z);
+  chop(tree, n, seed = 1, bearing = null) {
+    const T = TOOLS[this.want || this.id] || TOOLS.axe, r = this.c.root.position, S = { tool: T, size: this.size, reach: this.span, y: 0 }, [x, z, yaw] = this.spot(bearing ?? Math.atan2(r.x - tree.x, r.z - tree.z), tree);
+    S.y = tree.y + CUT - this.ground(x, z);
     const c = Math.cos(yaw), s = Math.sin(yaw), feet = FEET.map((f) => { const fx = x + (f.at[0] * c + f.at[1] * s) * this.size, fz = z + (-f.at[0] * s + f.at[1] * c) * this.size; return { p: new THREE.Vector3(fx, this.ground(fx, fz) + this.sole, fz), toe: f.toe }; });
     this.job = { tree, plan: plan(n, seed), S, t: 0, rate: 1, go: true, n: 0, stand: [x, z, yaw], from: null, feet }; return this.job;
   }
-  // (where they come to stand for a tree: [x, z, the way they face])
-  spot(from, tree) { const [sx, sz] = standFor(tree.radius, this.span), dx = from.x - tree.x, dz = from.z - tree.z, d = Math.hypot(dx, dz) || 1, far = Math.hypot(sx, sz); return [tree.x + dx / d * far, tree.z + dz / d * far, Math.atan2(-dx, -dz) - Math.atan2(sx, sz)]; }
+  // (where they come to stand for a tree, on this bearing from it (0 is +z, a quarter turn is +x): [x, z, the way they face],
+  // turned so that the trunk is ahead and to their left)
+  spot(bearing, tree) { const [sx, sz] = standFor(tree.radius, this.span), far = Math.hypot(sx, sz); return [tree.x + Math.sin(bearing) * far, tree.z + Math.cos(bearing) * far, bearing + Math.PI - Math.atan2(sx, sz)]; }
   stop() { if (this.job) this.job.go = false; }
   get into() { const J = this.job; return J && J.go ? progress(J.plan, J.t).into : 0; }
   before(dt) {

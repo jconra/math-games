@@ -45,7 +45,9 @@ puts a tool in the right hand (or takes it away) over a moment; the fingers clos
 the arm still swings with the walk. `chop(tree, n, seed)` fells a tree in n blows: the axe follows `swing.js`, the hands follow
 the axe, and `before(dt)` says how many blows have just landed, so the chips and the ring's tick come with the edge. `stop()`
 lets a blow already coming down land, or eases a draw-back away. A new tool is a row in `TOOLS` (swing.js): its size, its
-handle's middle line and thickness, its edge, and where the hands go. One chop is one inch of trunk (`CHOPS_AN_INCH`, logic.js).
+handle's middle line and thickness, its edge, and where the hands go. The question counts 3 chops for every
+inch of trunk (`CHOPS_AN_INCH`, logic.js); one swing seen does 3 of them (`CHOPS_A_SWING`, a stand-in pairing). `besideOf`
+(swing.js) picks the side of the trunk to stand on, so that the view the job starts in sees the edge meet the wood.
 
 ## The dials, and how a governor would turn them
 

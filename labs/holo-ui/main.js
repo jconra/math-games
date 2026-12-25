@@ -14,21 +14,21 @@ import { makeMenus } from './windows.js?v=2';
 import { makeCamera } from './orbit.js?v=1';
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
 import { DIALS, setTier, on } from './dials.js?v=1';
-import { HU, Panel } from './holo.js?v=2';
+import { HU, Panel } from './holo.js?v=3';
 import { drawFrame, glow, INK } from './frame.js?v=1';
 import { write } from './type.js?v=1';
-import { setLook, lookNow } from './items.js?v=2';
-import { makeBoard, LOOKS } from './board.js?v=2';
-import { makeStage, heightAt, SPOT } from './stage.js?v=2';
-import { makePeople, PARTNER } from './people.js?v=2';
-import { makeWalk } from './walk.js?v=2';
-import { makeCrate, makeInventory, toolRow } from './inventory.js?v=2';
-import { makeChop, makePiles } from './chop.js?v=2';
-import { makeBeam, setBeam, beamNow } from './beam.js?v=2';
-import { makeMarks } from './marks.js?v=2';
-import { makeMap } from './map.js?v=2';
-import { makePlan } from './plan.js?v=2';
-import { store, count, weight, hungerWord } from './logic.js?v=2';
+import { setLook, lookNow } from './items.js?v=3';
+import { makeBoard, LOOKS } from './board.js?v=3';
+import { makeStage, heightAt, SPOT } from './stage.js?v=3';
+import { makePeople, PARTNER } from './people.js?v=3';
+import { makeWalk } from './walk.js?v=3';
+import { makeCrate, makeInventory, toolRow } from './inventory.js?v=3';
+import { makeChop, makePiles } from './chop.js?v=3';
+import { makeBeam, setBeam, beamNow } from './beam.js?v=3';
+import { makeMarks } from './marks.js?v=3';
+import { makeMap } from './map.js?v=3';
+import { makePlan } from './plan.js?v=3';
+import { store, count, weight, hungerWord } from './logic.js?v=3';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const coarse = matchMedia('(pointer: coarse)').matches, board0 = Q.has('board'), studio = Q.has('studio') || board0; if (studio) document.body.classList.add('studio');
@@ -55,7 +55,10 @@ A.changed = () => { crate.P.dirty = true; own.dirty(); row.dirty = true; plan.pa
 A.drop = (id, n, at) => { const y = A.people.you; const [x, z] = at || [y.x + Math.sin(y.yaw) * 0.95, y.z + Math.cos(y.yaw) * 0.95]; piles.put(id, n, x, z); };
 A.wristAt = (v) => (mode === 'walk' && walk.first ? v.set(-0.28, -0.42, -0.6).applyQuaternion(camera.quaternion).add(camera.position) : A.people.wrist(v));
 A.go = (where) => { if (where === 'map') { own.show(false); map.show(true); } else if (where === 'plan') { own.show(false); map.show(false); setMode('plan'); } else if (where === 'walk') setMode(before === 'plan' ? 'walk' : before); };
-A.standAt = (t) => walk.goTo(...A.people.spot(t));
+// (where a tree is watched from, as a bearing from it: behind the shoulder the view goes with the person, so it is the way it
+// looks; in orbit it is where the camera is; through their own eyes, null)
+A.sight = (t) => (A.eyes() ? null : mode === 'walk' ? walk.yaw : Math.atan2(camera.position.x - t.x, camera.position.z - t.z));
+A.standAt = (t) => { const at = A.people.spot(t, A.sight(t), walk.free); walk.goTo(at[0], at[1], at[2]); return at; };
 
 let crate, own, chop, beam, piles, marks, map, plan, walk, row, stick, knob, bag, before = 'orbit';
 if (!board0) {
