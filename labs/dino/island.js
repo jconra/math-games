@@ -19,7 +19,7 @@ import { capsuleOf, CLEAR_PLANT } from '../ecosystem-rt/physics.js?v=34';
 import { tableWith } from '../ecosystem-rt/costs.js?v=34';
 import { loadLand } from '../ecosystem-rt/island.js?v=34';
 import { makeDrawClock, makeTracks } from '../ecosystem-rt/drawclock.js?v=34';
-import { installAir, setAir, airOn, noLift } from './air.js?v=1';
+import { installAir, setAir, airOn, noLift } from './air.js?v=2';
 import { makeCloudSky } from './cloudSky.js?v=1';
 import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } from './daylight.js?v=1';
 import { groundSteps, groundAt, seabedAt } from './terrain.js?v=11';
@@ -38,6 +38,7 @@ import { drain, gently, nextFrame } from './steps.js?v=1';
 import * as dials from './dials.js?v=1';
 
 export { inClearing, levelFor, LANDING } from './clearing.js?v=1';
+export { airOn };   // (for a page's own pass that lays an off-screen picture on the screen: README)
 export const LAND = 'dino-island-seed7', FAR = 40000;
 export const prepare = (T = THREE) => installAir(T);
 // A SCENE MADE READY for the island: its haze and its two lights put in, both out (0) until the island's first frame. A page that shows

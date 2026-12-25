@@ -49,6 +49,17 @@ test('it is written into three.js\'s own fog and tone lines once, and every mate
   const c = { r: 0.4, g: 0.5, b: 0.6 }; setAir({ DL: { horizon: c, toward: c, sun: c, glow: 0.5 }, SUN: { x: 0, y: 1, z: 0 }, sea: 3, under: true });
   assert.equal(AIR.all[2], 0, 'under the sea the old fog runs'); assert.equal(AIR.all[3], 3); assert.deepEqual([...AIR.all.slice(4)].map((v) => +v.toFixed(4)), [0.4, 0.5, 0.6, 0.4, 0.5, 0.6, 0.2, 0.25, 0.3, 0, 1, 0]);
 });
+test('where there is no tone curve (an off-screen picture, a material not tone mapped) airDry, declared with the curve, is not used', () => {
+  // (test 4 has put it in; a small preprocessor: the lines left standing with only these words defined)
+  const src = readFileSync(fileURLToPath(new URL('../air.js', import.meta.url)), 'utf8'), T = { ShaderChunk: {}, UniformsLib: { fog: {} }, ShaderLib: {} };
+  T.ShaderChunk = { tonemapping_pars_fragment: 'uniform float toneMappingExposure;\ncolor = ACESInputMat * color;\n\tcolor = RRTAndODTFit( color );\n\tcolor = ACESOutputMat * color;\n\treturn saturate( color );', tonemapping_fragment: '' };
+  new Function(src.replace(/^export /gm, '') + '\nreturn installAir;')()(T);
+  const left = (text, words) => { const on = [], out = []; for (const l of text.split('\n')) { const t = l.trim(), is = (e) => (/!\s*defined/.test(e) ? !words.includes(e.match(/\( (\w+) \)/)[1]) : words.includes((e.match(/\( (\w+) \)/) || e.match(/(\w+)$/))[1]));
+    if (/^#if(def)? /.test(t)) { const v = is(t.replace(/^#if(def)? /, '')); on.push([v, v]); } else if (/^#elif/.test(t)) { const k = on.at(-1); k[0] = !k[1] && is(t); k[1] ||= k[0]; } else if (/^#else/.test(t)) { const k = on.at(-1); k[0] = !k[1]; } else if (/^#endif/.test(t)) on.pop(); else if (on.every((k) => k[0])) out.push(l.replace(/\/\/.*/, '')); } assert.equal(on.length, 0); return out.join('\n'); };
+  const both = T.ShaderChunk.tonemapping_fragment + '\n' + T.ShaderChunk.fog_fragment;
+  for (const w of [['USE_FOG'], ['USE_FOG', 'AIR_NOLIFT'], ['AIR_NOLIFT']]) { assert.ok(!left(both, w).includes('airDry'), w + ': ' + left(both, w)); assert.ok(left(both, [...w, 'TONE_MAPPING']).includes('airDry'), w + ' with a curve'); }
+  assert.ok(!left(both, ['USE_FOG', 'TONE_MAPPING']).includes('0.25'), 'on the screen nothing more is asked');
+});
 test('the rock is a paler grey limestone: light, hardly any colour, its beds still told apart', () => {
   const C = looks();
   for (const k of ['hard', 'soft', 'cap']) { const c = C[k]; assert.ok(light(c) > 0.15 && light(c) < 0.5, k + ' ' + light(c)); assert.ok(Math.max(...c) / Math.min(...c) < 1.35, k + ' is grey: ' + LOOK[k]); }
