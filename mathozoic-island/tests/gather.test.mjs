@@ -1,0 +1,45 @@
+// The rules of gathering (src/reach.js, rules.js): what the one sign is for, what each thing gives, which way a tree is sent, where your partner stands; and what the save
+// keeps of it (src/save.js, labs/dino/gather.js).
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { inFront, sideOf, woodOf, stonesOf, berriesOf, swingsBy, fallWay, inLane, watchFrom, SEE } from '../src/reach.js';
+import { RULES } from '../src/rules.js'; import { tidy } from '../src/save.js';
+import { store, fits, add, count } from '../../labs/holo-ui/logic.js?v=5'; import { makeStore } from '../../labs/dino/gather.js?v=1';
+import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js';
+const me = { x: 0, z: 0 }, tree = (x, z, r = 0.3, id = 't1') => ({ kind: 'tree', id, x, z, r, height: 15 }), seed = (n) => () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+
+test('the sign is for what is in reach and in view, and for one thing only', () => {
+  const near = tree(0, 1.5), far = tree(0, 4, 0.3, 't2'), behind = tree(0, -1.2, 0.3, 't3'); assert.equal(inFront({ me, yaw: 0, things: [far, near, behind] }), near); assert.equal(inFront({ me, yaw: Math.PI, things: [far, near, behind] }), behind);
+  assert.equal(inFront({ me, yaw: 0, things: [far, behind] }), null); assert.equal(inFront({ me, yaw: 0, things: [] }), null); near2(sideOf(near, 0, 0)[0], 1.2);
+});
+const near2 = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) <= e, a + ' is not ' + b);
+test('not a thing on the far side of another: a trunk in the way hides it', () => {
+  const bush = { kind: 'berries', id: 'b1', x: 0, z: 2, r: 0.7 }, trunk = { x: 0, z: 0.8, r: 0.25 }; assert.equal(inFront({ me, yaw: 0, things: [bush] }), bush); assert.equal(inFront({ me, yaw: 0, things: [bush], shapes: [trunk] }), null);
+  assert.equal(inFront({ me, yaw: 0, things: [bush], shapes: [{ x: 0, z: 2, r: 0.7 }] }), bush, 'its own shape is not in its way');
+});
+test('between two things nearly as near it does not flicker: the one that has the sign keeps it till the other is clearly nearer', () => {
+  const a = tree(-0.6, 1.3, 0.3, 'a'), b = tree(0.6, 1.3, 0.3, 'b'); let was = null, changes = 0; for (let i = 0; i < 200; i++) { const t = inFront({ me: { x: 0.02 * Math.sin(i), z: 0 }, yaw: 0.03 * Math.sin(i * 1.7), things: [a, b], was }); if (was && t.id !== was.id) changes++; was = t; } assert.equal(changes, 0);
+  let x = -0.6; was = inFront({ me: { x, z: 0 }, yaw: 0, things: [a, b] }); assert.equal(was, a); for (; x < 0.6; x += 0.02) was = inFront({ me: { x, z: 0 }, yaw: 0, things: [a, b], was }); assert.equal(was, b);
+  const edge = tree(0, SEE.reach + 0.3 + 0.1); assert.equal(inFront({ me, yaw: 0, things: [edge] }), null); assert.equal(inFront({ me, yaw: 0, things: [edge], was: edge }), edge);
+});
+test('what a thing gives is by its own size: a thin tree 2, the thickest 8; a bush a handful or two; a boulder by its pieces', () => {
+  assert.equal(woodOf(0.1), 2); assert.equal(woodOf(1.2), 8); let last = 0; for (let r = 0.1; r < 1.3; r += 0.05) { const n = woodOf(r); assert.ok(n >= last && Number.isInteger(n)); last = n; }
+  assert.equal(berriesOf(1.1), 8); assert.equal(berriesOf(1.7), 16); assert.equal(stonesOf(6), 6); assert.equal(stonesOf(0), 1); for (const k of ['tree', 'stone']) assert.ok(swingsBy(k, 0) >= 2 && swingsBy(k, 99) <= 6);
+});
+test('the answer changes nothing of what a tree gives: right at once, after a mistake, or with the math off', () => {
+  const p = fix({ id: 'x', name: 'x' }), q = deal(p, 'tree', { rand: seed(5) }), wrong = q.answers.findIndex((v) => v !== q.right), right = q.answers.indexOf(q.right); const a = woodOf(0.42); assert.equal(answer(p, q, wrong, { ms: 900, now: 1 }).right, false); assert.equal(answer(p, q, right, { ms: 900, helped: true, now: 2 }).right, true); assert.equal(woodOf(0.42), a);
+});
+test('a full pack takes what fits and leaves the rest', () => { const s = store(RULES.carry.pounds, RULES.carry.slots, [['axe', 1], ['stone', 23]]); const k = fits(s, 'wood', 8); assert.ok(k >= 0 && k < 8); add(s, 'wood', k); assert.equal(count(s, 'wood'), k); assert.equal(fits(s, 'wood', 1), 0); });
+
+test('a tree is never sent down on you, your partner, or the lab, and away from you when nothing is in the way', () => {
+  const t = { x: 0, z: 0, height: 18, r: 0.4 }, crown = { r: 3, from: 11 }, you = [0, -1.4]; const w = fallWay({ tree: t, crown, you, look: 0 }); assert.ok(w.safe); assert.ok(w.way[1] > 0.5, 'away from you'); assert.ok(Math.abs(w.off) > 0.4, 'and a little aside of the view');
+  const R = seed(77); for (let i = 0; i < 400; i++) { const a = R() * 6.283, d = 1.6 + R() * 12, p = { x: Math.sin(a) * d, z: Math.cos(a) * d }, v = R() * 6.283, y = [Math.sin(v) * 1.4, Math.cos(v) * 1.4], f = fallWay({ tree: t, crown, you: y, look: R() * 6, people: [p] }); if (!f.safe) { assert.fail('no way down past ' + JSON.stringify(p)); } assert.ok(inLane({ tree: t, crown, way: f.way, ...p, r: 0.5 }) <= 0); assert.ok(inLane({ tree: t, crown, way: f.way, x: y[0], z: y[1], r: 0.5 }) <= 0); }
+  const lab = { x: 0, z: 24, r: 13 }, g = fallWay({ tree: t, crown, you, look: 0, lab }); assert.ok(inLane({ tree: t, crown, way: g.way, ...lab }) <= 0, 'the lab stood straight ahead');
+});
+test('your partner stands clear of its way, of you and of your view of it', () => {
+  const t = { x: 0, z: 0, height: 18, r: 0.4 }, crown = { r: 3, from: 11 }, you = [0.6, -1.3], eye = [0, -5]; for (const now of [{ x: 0, z: -2.6 }, { x: 0.4, z: 3 }, { x: -1, z: -3 }, { x: 5, z: 5 }]) { const way = fallWay({ tree: t, crown, you, look: 0 }).way, p = watchFrom({ now, tree: t, crown, way, you, eye }); assert.ok(p); assert.ok(inLane({ tree: t, crown, way, x: p[0], z: p[1], r: 0.8 }) <= 0); assert.ok(Math.hypot(p[0] - you[0], p[1] - you[1]) > 1.2); assert.ok(!(p[1] < -1 && Math.abs(p[0]) < 0.5), 'in the view'); }
+});
+test('the island comes back as it was left: stumps, picked bushes, split boulders; and what was not yet taken lies there', () => {
+  const S = makeStore({ land: 'L' }); S.fell(3457); S.pick(12); S.split(99); S.tick(0.25); const lying = [{ id: 'wood', n: 5, x: 1, z: 2, turn: 0 }];
+  const kept = JSON.parse(JSON.stringify(tidy({ inv: [['axe', 1], ['wood', 3]], hand: 'axe', at: { x: 1, y: 2, z: 3, heading: 0 }, math: false, lying, world: S.saved() }, RULES))); assert.equal(kept.math, false); assert.deepEqual(kept.lying, lying);
+  const B = makeStore({ land: 'L', saved: kept.world }); assert.equal(B.refused, ''); near2(B.age(3457), 0.25, 1e-3); assert.ok(!B.laden(12)); assert.ok(B.isSplit(99)); assert.equal(B.age(3458), -1);
+});

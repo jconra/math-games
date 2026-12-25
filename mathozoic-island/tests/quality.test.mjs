@@ -16,9 +16,10 @@ test('only the animals may change while you play; the scenery at two moments, bo
   assert.equal(sceneOf({ white: 1 }), 'white'); assert.equal(sceneOf({ white: 0.99 }), 'play'); assert.equal(sceneOf({}), 'play'); const shut = { after: true, inControl: true, door: 0 }; assert.equal(sceneOf(shut), 'shut');
   for (const o of [{ after: false }, { inControl: false }, { door: 0.01 }, { eyeIn: false }]) assert.equal(sceneOf({ ...shut, ...o }), 'play', JSON.stringify(o));
 });
-test('every sound the game plays is in the dinosaur project\'s copy of the Sound Lab, and every recording it needs is there', () => {
-  const names = [...Object.values(SOUNDS).flatMap((S) => (typeof S.patch === 'function' ? ['MAN', 'WOMAN'].map(S.patch) : [S.patch])), ...Object.values(UNDERFOOT)]; assert.equal(new Set(names).size, 19);
-  for (const n of names) assert.ok(PATCH_PRESETS[n], n); assert.ok(clipsOf(PATCH_PRESETS['DINO — WOMAN LETS GO']).length); assert.equal(LINES(3), 'DINO — TALK 3');
+test('every sound the game plays is in the dinosaur project\'s copy of the Sound Lab (the gathering\'s, once it is made), and every recording it needs is there', () => {
+  const names = [...Object.values(SOUNDS).flatMap((S) => (typeof S.patch === 'function' ? ['MAN', 'WOMAN'].map(S.patch) : [S.patch])), ...Object.values(UNDERFOOT)]; assert.equal(new Set(names).size, 40);
+  // (those of the gathering are made in a round of their own: till they are in this copy the game passes them over, sounds.js `later`)
+  const later = new Set(Object.values(SOUNDS).filter((S) => S.later).map((S) => S.patch)); assert.equal(later.size, 21); for (const n of names) assert.ok(PATCH_PRESETS[n] || later.has(n), n); for (const n of later) assert.match(n, /^DINO — [A-Z ]+$/); assert.ok(clipsOf(PATCH_PRESETS['DINO — WOMAN LETS GO']).length); assert.equal(LINES(3), 'DINO — TALK 3');
 });
 test('every lab\'s file is asked for with its own lab\'s number, and every file of the game with one', () => { assert.deepEqual(strangers(), []); });
 test('no browser speech, no second player of sounds, and nobody named', () => {

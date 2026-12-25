@@ -9,9 +9,9 @@ export function makeSigns({ scene, name }) {
   const group = new THREE.Group(); group.name = 'signs'; scene.add(group); const prompt = makePrompt(group), over = makeOver(group, name, { whole: true }), ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), at = new THREE.Vector3(); let t = 0;
   return {
     group, prompt, over,
-    // each frame. H: the picture's height in points; use: { at, up, key, text } or null; partner: { at, doing, on, words (its name can be seen from here) }
+    // each frame. H: the picture's height in points; use: { at, up, key, text, dull (nothing to do just now), aside (pixels to its right) } or null; partner: { at, doing, on, words (its name can be seen from here) }
     update(dt, camera, H, { use = null, partner = null } = {}) {
-      t += dt; HU.uTime.value += dt; if (use) { prompt.set(use.key, use.text); prompt.hang(camera, use.at, use.up || 0, H); } prompt.panel.show(!!use); prompt.panel.update(dt);
+      t += dt; HU.uTime.value += dt; if (use) { prompt.set(use.key, use.text, !!use.dull); prompt.hang(camera, use.at, use.up || 0, H, use.aside || 0); } prompt.panel.show(!!use); prompt.panel.update(dt);
       if (partner) { at.copy(partner.at); over.update(dt, camera, H, { at, doing: partner.doing || '', on: partner.on, words: partner.words, bob: 0.004 * Math.sin(t * 2) }); }
     },
     // is a point of the screen (points from its corner) on the sign?

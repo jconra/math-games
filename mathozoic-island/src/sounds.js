@@ -12,11 +12,19 @@ export const PATCH_FILE = '../../labs/dino/audio/patch.js?v=5';
 // near: heard whole within so many metres, then softer as near / distance to the power `off`; far: nothing past it; g: how loud (an animal's
 // call beside you is 1); echo: how much of the room's or the open air's echo it keeps
 const voice = { g: 1, near: 4, far: 40, off: 1, echo: 0.35 }; const FOOT = { g: 0.56, near: 3, far: 14, off: 1, echo: 0.25 }, pushed = { g: 1, near: 2, far: 25, off: 1.3, echo: 0.35 };
+const work = { g: 0.85, near: 4, far: 45, off: 1, echo: 0.35, later: true }, light = { g: 0.5, echo: 0, later: true };
 export const SOUNDS = {
   'lets go': { patch: (w) => `DINO — ${w} LETS GO`, ...voice }, 'what was that': { patch: (w) => `DINO — ${w} WHAT WAS THAT`, ...voice }, 'look at that': { patch: (w) => `DINO — ${w} LOOK AT THAT`, ...voice },
   slides: { patch: 'DINO — DOOR SLIDES', g: 0.7, near: 2, far: 20, off: 1.3, echo: 0.3 },
   pushed: { patch: 'DINO — DOOR PUSHED OPEN', ...pushed }, pulled: { patch: 'DINO — DOOR PULLED SHUT', ...pushed },
   charge: { patch: 'DINO — EXPERIMENT CHARGE', g: 1, echo: 0.3 }, flash: { patch: 'DINO — EXPERIMENT FLASH', g: 1, echo: 0 }, fails: { patch: 'DINO — EXPERIMENT POWER FAILS', g: 1, echo: 0.3 },
+  // gathering (gather.js), what is thrown in light, and the pack (carry.js). A name the Sound Lab has not got yet is passed over in silence (`later`)
+  chop: { patch: 'DINO — CHOP WOOD', ...work }, cracks: { patch: 'DINO — TREE CRACKS', g: 0.9, near: 8, far: 90, off: 1, echo: 0.4, later: true }, lands: { patch: 'DINO — TREE LANDS', g: 1, near: 10, far: 130, off: 1, echo: 0.5, later: true },
+  strike: { patch: 'DINO — STRIKE STONE', ...work }, splits: { patch: 'DINO — STONE SPLITS', g: 0.9, near: 6, far: 80, off: 1, echo: 0.4, later: true }, picked: { patch: 'DINO — BERRIES PICKED', g: 0.6, near: 3, far: 14, off: 1, echo: 0.15, later: true },
+  drink: { patch: 'DINO — DRINK', g: 0.6, near: 3, far: 14, off: 1, echo: 0.15, later: true }, eat: { patch: 'DINO — EAT', ...light },
+  'card opens': { patch: 'DINO — CARD OPENS', ...light }, 'card shuts': { patch: 'DINO — CARD SHUTS', ...light }, right: { patch: 'DINO — ANSWER RIGHT', ...light }, wrong: { patch: 'DINO — ANSWER WRONG', ...light }, 'help opens': { patch: 'DINO — HELP OPENS', ...light },
+  'ring fills': { patch: 'DINO — RING FILLS', ...light }, 'ring full': { patch: 'DINO — RING FULL', ...light }, lifts: { patch: 'DINO — BEAM LIFTS', g: 0.5, near: 4, far: 30, off: 1, echo: 0.1, later: true }, 'beam lands': { patch: 'DINO — BEAM LANDS', ...light }, full: { patch: 'DINO — PACK FULL', ...light },
+  'inventory opens': { patch: 'DINO — INVENTORY OPENS', ...light }, 'inventory shuts': { patch: 'DINO — INVENTORY SHUTS', ...light }, 'to hand': { patch: 'DINO — TOOL TO HAND', g: 0.5, near: 3, far: 14, off: 1, echo: 0.15, later: true },
   day: { patch: 'DINO — AIR DAY', g: 1, echo: 0 }, night: { patch: 'DINO — AIR NIGHT', g: 1, echo: 0 },
 };
 // what is underfoot (feet.js surfaceOf) -> the step's patch
@@ -40,10 +48,10 @@ export function makeSounds({ you = 'man', log = false } = {}) {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ctx = new AC(); ctx.resume?.().catch(() => {});
     master = ctx.createGain(); master.gain.value = VOLUME * VOLUME; master.connect(ctx.destination); const room = ctx.createConvolver(); room.buffer = E.makeImpulse(ctx, 1.6, 3.2); room.connect(master); echoIn = ctx.createGain(); echoIn.connect(room);
     // (the recorded lines had now, and each sound that takes a moment to make the first times made and let go unheard, one a frame)
-    const names = [...Object.values(SOUNDS).map(nameOf), ...Object.values(UNDERFOOT)].filter((n) => { if (has(n)) return true; console.error('sounds: no Sound Lab patch ' + n); return false; });
+    const later = new Set(Object.values(SOUNDS).filter((q) => q.later).map(nameOf)), names = [...Object.values(SOUNDS).map(nameOf), ...Object.values(UNDERFOOT)].filter((n) => { if (has(n)) return true; if (!later.has(n)) console.error('sounds: no Sound Lab patch ' + n); return false; });
     ready = true; for (const n of names) E.loadPatchClips(ctx, E.PATCH_PRESETS[n]);
     const mute = ctx.createGain(); mute.gain.value = 0; mute.connect(master);
-    for (const n of ['DINO — STEP FLOOR', 'DINO — DOOR SLIDES', 'DINO — EXPERIMENT CHARGE', 'DINO — DOOR PUSHED OPEN', 'DINO — DOOR PULLED SHUT', 'DINO — AIR DAY', 'DINO — AIR NIGHT', 'DINO — EXPERIMENT FLASH', 'DINO — EXPERIMENT POWER FAILS']) for (let i = 0; i < 4; i++) { await new Promise((go) => setTimeout(go, 60)); if (has(n)) E.playPatch(ctx, null, mute, null, E.PATCH_PRESETS[n], null, {})?.stop?.(0.01); }
+    for (const n of ['DINO — STEP FLOOR', 'DINO — DOOR SLIDES', 'DINO — EXPERIMENT CHARGE', 'DINO — DOOR PUSHED OPEN', 'DINO — DOOR PULLED SHUT', 'DINO — AIR DAY', 'DINO — AIR NIGHT', 'DINO — EXPERIMENT FLASH', 'DINO — EXPERIMENT POWER FAILS', ...later]) for (let i = 0; i < 4; i++) { await new Promise((go) => setTimeout(go, 60)); if (has(n)) E.playPatch(ctx, null, mute, null, E.PATCH_PRESETS[n], null, {})?.stop?.(0.01); }
   }
   if (typeof addEventListener === 'function') for (const ev of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(ev, wake, { capture: true, passive: true });
   const place = (v, first) => {
@@ -53,7 +61,7 @@ export function makeSounds({ you = 'man', log = false } = {}) {
   };
   // one sound: its patch, where it is (null: all round), how much louder or softer (k), its knobs (values: { tone })
   function start(S, patch, { at = null, k = 1, values = null, held = false } = {}) {
-    if (!has(patch)) { if (E && !missing.has(patch)) { missing.add(patch); console.error('sounds: no Sound Lab patch ' + patch); } return null; }
+    if (!has(patch)) { if (E && !S.later && !missing.has(patch)) { missing.add(patch); console.error('sounds: no Sound Lab patch ' + patch); } return null; }
     said.push({ t: performance.now() / 1000, patch, d: at ? Math.hypot(at.x - ears.x, at.y - ears.y, at.z - ears.z) : null, k }); if (said.length > 400) said.shift(); if (log) console.log('sound', patch);
     if (!ready || ctx.state !== 'running') return null;
     let P = E.PATCH_PRESETS[patch]; if (values) P = { ...P, nodes: P.nodes.map((n) => (values[n.id] != null ? { ...n, value: values[n.id] } : n)) };

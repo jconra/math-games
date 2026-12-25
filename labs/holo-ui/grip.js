@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { twoBone } from '../../pi-nebula/src/onbed.js';
 import { TOOLS, FEET, CUT, plan, poseAt, progress, standFor, handleAt, wrapFinger, ease } from './swing.js?v=1';
 
+const LOW = 0.57;                                  // (metres over the ground: the arms reach a notch this high with the hips where swing.js has them)
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q4 = () => new THREE.Quaternion(), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), arr = (v) => [v.x, v.y, v.z], damp = (a, b, k, dt) => b + (a - b) * Math.exp(-k * dt);
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), SIDES = [['L', 1], ['R', -1]], FINGER = ['Index', 'Middle', 'Ring', 'Pinky'];
 // THE HAND (metres): the flesh between the knuckles' line and the handle, a finger's own flesh, a thumb's; how far the
@@ -92,6 +93,8 @@ export class Grip {
     const foot0 = SIDES.map(([s]) => { const L = B['LowerLeg' + s]; return L.getWorldPosition(V3()).addScaledVector(V3().setFromMatrixColumn(L.matrixWorld, 1).normalize(), this.leg.b); }), footQ = SIDES.map(([s]) => B['Foot' + s].getWorldQuaternion(Q4()));
     // (the hips: moved, and turned about the middle between the two hip joints)
     const mid = B.UpperLegL.getWorldPosition(V3()).add(B.UpperLegR.getWorldPosition(V3())).multiplyScalar(0.5), b = B.Body, p = b.getWorldPosition(V3()).sub(mid).applyAxisAngle(Y, D.hip * k).add(mid), h = this.size; p.addScaledVector(left, D.hips[0] * k * h).addScaledVector(Y, D.hips[1] * k * h).addScaledVector(ahead, D.hips[2] * k * h);
+    // (a notch lower than the arms go to, a small tree's or one on lower ground: the knees bend for it as the blow comes down)
+    p.y -= clamp(LOW - J.S.y, 0, 0.32) * 1.12 * clamp((D.lean - 0.05) / 0.41) * k;
     about(b, Y, D.hip * k); b.position.copy(b.parent.worldToLocal(p)); b.updateWorldMatrix(false, true);
     // (the lean from the hips, the turn shared up the back)
     const lx = left.clone().applyAxisAngle(Y, D.hip * k), lz = ahead.clone().applyAxisAngle(Y, D.hip * k), lean = D.lean * (1 + 3 * (1 - this.span)), back = (n, part, turn) => { about(B[n], lx, lean * k * part); about(B[n], lz, -D.side * k * part); about(B[n], Y, D.back * k * turn); };
