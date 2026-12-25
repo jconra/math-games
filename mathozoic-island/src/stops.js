@@ -7,7 +7,7 @@
 import { step, things, inside, BODY } from '../../labs/dino/walk.js?v=2';
 // head: heights over the feet a head is felt at, and its half width; aside: how far to the side a way round something small is looked for, nearest first; apart: middles, metres, that two people keep between them (squeeze: pushed at for `pushed` seconds);
 // waist: metres of water that stop you; slow: how much of your pace is left at that depth; steep: metres up for each metre along
-export const OUT = { waist: 1.0, slow: 0.45, steep: 1.15, bank: 2, stride: 0.3, round: 4, tall: 0.45, apart: 0.84, squeeze: 0.5, pushed: 1.4, aside: [0.12, 0.24, 0.36, 0.48, 0.6, 0.72], head: [1.56, 1.7], brow: 0.16 };
+export const OUT = { waist: 1.0, slow: 0.45, steep: 1.15, bank: 2, stride: 0.3, brush: 0.05, round: 4, tall: 0.45, apart: 0.84, squeeze: 0.5, pushed: 1.4, aside: [0.12, 0.24, 0.36, 0.48, 0.6, 0.72], head: [1.56, 1.7], brow: 0.16 };
 export const paceIn = (depth) => 1 - (1 - OUT.slow) * Math.max(0, Math.min(1, (depth - 0.08) / (OUT.waist - 0.08)));
 // may a step end here? from, to: [x, z]; both read off the land
 export function mayStand(land, x0, z0, x, z) {
@@ -53,8 +53,9 @@ export function makeWays({ walls, land }) {
   const roundIt = (pos, x0, y0, z0, dx, dz, r, doorsOpen) => {
     const l = Math.hypot(dx, dz); if (l < 0.004 || Math.hypot(pos.x - x0, pos.z - z0) > l * 0.35) return; const ux = dx / l, uz = dz / l;
     for (const off of OUT.aside) for (const s of [1, -1]) {
-      const ax = x0 - uz * s * off, az = z0 + ux * s * off; if (!walls.free(ax, y0, az, r, doorsOpen) || !walls.free((x0 + ax) / 2, y0, (z0 + az) / 2, r, doorsOpen) || !walls.free(ax + ux * 0.3, y0, az + uz * 0.3, r, doorsOpen) || !walls.free(ax + ux * 0.62, y0, az + uz * 0.62, r, doorsOpen)) continue;
-      pos.set(x0, y0, z0); walls.move(pos, -uz * s * l * 0.8, ux * s * l * 0.8, r, doorsOpen); return;
+      const ax = x0 - uz * s * off, az = z0 + ux * s * off; if (![[0, 0.5], [0, 1], [0.3, 1], [0.62, 1]].every(([on, k]) => head(x0 + ux * on - uz * s * off * k, y0, z0 + uz * on + ux * s * off * k)) && head(x0, y0, z0)) continue;
+      if (!walls.free(ax, y0, az, r, doorsOpen) || !walls.free((x0 + ax) / 2, y0, (z0 + az) / 2, r, doorsOpen) || !walls.free(ax + ux * 0.3, y0, az + uz * 0.3, r, doorsOpen) || !walls.free(ax + ux * 0.62, y0, az + uz * 0.62, r, doorsOpen)) continue;
+      pos.set(x0, y0, z0); walls.move(pos, -uz * s * l * 0.8, ux * s * l * 0.8, r, doorsOpen); ducks(pos, x0, y0, z0, -uz * s * l * 0.8, ux * s * l * 0.8, r, doorsOpen); return;
     }
   };
   W.apart = () => (squeeze ? OUT.squeeze : OUT.apart);
@@ -81,7 +82,7 @@ export function makeWays({ walls, land }) {
   W.behind = (x, z) => { const L = land(); return L ? near(L, x, z).sight : []; };
   W.ground = (x, z) => { const L = land(); return L ? L.heightAt(x, z) : -Infinity; };
   W.reach = (from, dir, len) => { let t = walls.reach(from, dir, len); const L = land(); if (!L) return t; for (const s of near(L, from.x, from.z).sight) t = Math.min(t, lineTo(s, from, dir, t)); return t; };
-  // could someone walk straight from a to b? felt every 30 cm at the height of the floor there. y: how high the feet are at a (left out: on
+  // could someone walk straight from a to b? (brushing past is walking: who goes round a trunk by hand touches it, and whoever comes after goes the same way.) felt every 30 cm at the height of the floor there. y: how high the feet are at a (left out: on
   // the ground; inside the lab it must be given, for the highest floor there is the roof)
   W.clear = (ax, az, bx, bz, y = null) => {
     const L = land(), l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(l / 0.3)); if (l > 14) return false;
@@ -89,7 +90,7 @@ export function makeWays({ walls, land }) {
     for (let i = 1; i <= n; i++) {
       const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, g = walls.floorAt(x, z, (f ?? 0) + 0.7, 1.6);
       if (g == null || !walls.free(x, g, z)) return false; f = g;
-      if (L) { if (L.waterDepthAt(x, z) > OUT.waist * 0.8 || !mayStand(outsideOf(L, walls, g), px, pz, x, z)) return false; if (shapes.some((s) => inside(s, x, z, BODY)[0] > 0)) return false; }
+      if (L) { if (L.waterDepthAt(x, z) > OUT.waist * 0.8 || !mayStand(outsideOf(L, walls, g), px, pz, x, z)) return false; if (shapes.some((s) => inside(s, x, z, BODY)[0] > OUT.brush)) return false; }
       px = x; pz = z;
     }
     return true;
