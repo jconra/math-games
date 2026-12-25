@@ -15,8 +15,9 @@ export const FOLLOW = { go: 3.3, stop: 2.1, beside: 1.9, behind: -0.3, slim: [1.
 // FAR BEHIND: further off than this for so long, they are put back on your own tracks, so far behind you, where you do not see it
 export const FAR = { off: 24, secs: 2.5, back: [11, 26] };
 // IN THE WAY of what you see: from the eye, nearer than `near` and within `wide` radians of the way it looks, or nearer than `far` and in the middle
-// of it; or between you and what you look at. aside: where else, radians round you from the way you look, and how far off
-export const SIGHT = { near: 1.75, wide: 0.8, far: 3.0, mid: 0.24, you: [0.42, 2.6], aside: [1.15, 1.5, 0.95, 1.9, 2.3], off: [1.7, 2.1, 1.35], after: 0.9 };
+// of it; or between you and what you look at; or `close` to you, wherever you look (from there any way that comes no nearer will do,
+// and if there is no place beside you any place `clear` of you). aside: where else, radians round you from the way you look, and how far off
+export const SIGHT = { near: 1.75, wide: 0.8, far: 3.0, mid: 0.24, you: [0.42, 2.6], aside: [1.15, 1.5, 0.95, 1.9, 2.3], off: [1.7, 2.1, 1.35], after: 0.9, close: 0.9, clear: [1.4, 1.15] };
 const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export function inTheWay({ eye, yaw }, you, x, z, more = 1) {
   const de = Math.hypot(x - eye[0], z - eye[1]), ae = Math.abs(turn(Math.atan2(x - eye[0], z - eye[1]) - yaw)), dy = Math.hypot(x - you.x, z - you.z), ay = Math.abs(turn(Math.atan2(x - you.x, z - you.z) - yaw));
@@ -35,8 +36,10 @@ export function makeFollow({ side = 1 } = {}) {
     const d = Math.hypot(you.x - me.x, you.z - me.z), seen = clear(me.x, me.z, you.x, you.z);
     // (you stand, and they are in the way of what you see: to a place beside you, the nearest that is not)
     F.stood = you.speed < 0.3 ? F.stood + dt : 0; if (F.stood === 0) F.aside = null;
-    if (sight && F.stood > SIGHT.after && !F.aside && d < 4 && inTheWay(sight, you, me.x, me.z)) {
-      let best = Infinity; for (const a of SIGHT.aside) for (const s of [1, -1]) for (const r of SIGHT.off) { const x = you.x + Math.sin(sight.yaw + a * s) * r, z = you.z + Math.cos(sight.yaw + a * s) * r, l = Math.hypot(x - me.x, z - me.z); if (l < best && !inTheWay(sight, you, x, z, 1.15) && clear(me.x, me.z, x, z) && past(me, [x, z], you) > 0.85) { best = l; F.aside = [x, z]; } }
+    if (sight && F.stood > SIGHT.after && !F.aside && d < 4 && (d < SIGHT.close || inTheWay(sight, you, me.x, me.z))) {
+      let best = Infinity; for (const a of SIGHT.aside) for (const s of [1, -1]) for (const r of SIGHT.off) { const x = you.x + Math.sin(sight.yaw + a * s) * r, z = you.z + Math.cos(sight.yaw + a * s) * r, l = Math.hypot(x - me.x, z - me.z); if (l < best && !inTheWay(sight, you, x, z, 1.15) && clear(me.x, me.z, x, z) && past(me, [x, z], you) > Math.min(0.85, d - 0.02)) { best = l; F.aside = [x, z]; } }
+      // (nowhere beside you, on a steep bank or in a gap, and right up against you: anywhere at all that is further off, the nearest first)
+      if (!F.aside && d < SIGHT.close) for (const r of SIGHT.clear) for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, x = you.x + Math.sin(a) * r, z = you.z + Math.cos(a) * r, l = Math.hypot(x - me.x, z - me.z); if (l < best && past(me, [x, z], you) > d - 0.02 && clear(me.x, me.z, x, z)) { best = l; F.aside = [x, z]; } }
       if (!F.aside) F.stood = 0;                         // (nowhere just now: looked for again in a while)
     }
     if (F.aside) { const l = Math.hypot(F.aside[0] - me.x, F.aside[1] - me.z); if (l < 0.15) { F.aside = null; F.stood = 0; F.v = 0; F.going = false; return null; } F.v += Math.max(-7 * dt, Math.min(4 * dt, Math.min(1.35, 0.35 + l * 1.4) - F.v)); return { x: F.aside[0], z: F.aside[1], v: F.v }; }
