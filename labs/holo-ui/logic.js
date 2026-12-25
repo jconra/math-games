@@ -67,20 +67,13 @@ export function bestTool(s, tool) {
 // ── a tree ──
 export const CHOPS_AN_INCH = 3;
 export const chopsFor = (radius) => CHOPS_AN_INCH * 2 * radius;
-// (one swing seen does this many chops' worth, so a tree is a few heavy swings: the game's maker's choice, 2026-12-24)
-export const CHOPS_A_SWING = 3, swingsFor = (radius) => chopsFor(radius) / CHOPS_A_SWING;
+// (one swing seen does this many chops' worth, so a tree is a few heavy swings: the game's maker's choice, 2026-12-24. The
+// question on the card is asked at the player's own level, so it may count 3 chops or 300: fewer than 6 are a swing each, so
+// that a small child sees the number they found; more are 3 to a swing, and never more than 6 swings, each then worth more)
+export const CHOPS_A_SWING = 3, swingsFor = (chops) => (chops < 6 ? Math.max(2, chops) : Math.min(6, Math.round(chops / CHOPS_A_SWING)));
 // What a tree gives: one log for every inch across. It does not ask whether math is on: two ways to play, one yield
 export const woodFrom = (tree) => 2 * tree.radius;
-// the question on the card, in his own words, with four answers in an order that depends on the tree alone
-export function question(radius, seed = radius) {
-  const right = chopsFor(radius), all = [...new Set([right, 3 * radius, 2 * radius + 3, right - 3, right + 3, right + 6])].slice(0, 4), out = [];
-  let r = Math.floor(seed * 7919) + 13; while (all.length) { r = (r * 1103515245 + 12345) % 2147483648; out.push(all.splice(r % all.length, 1)[0]); }
-  return { lines: ['It takes 3 chops for every inch of diameter. The tree\'s radius is ' + radius + ' inches.', 'How many chops does it take?'], answers: out, right };
-}
-export const help = (radius) => [
-  'The radius goes from the middle to the edge: ' + radius + ' inches.',
-  'The diameter goes all the way across: ' + radius + ' + ' + radius + ' = ' + 2 * radius + ' inches.',
-  'Each inch takes 3 chops: 3 × ' + 2 * radius + ' = ?'];
+// (the question on its card, its answers and its Help: mathwood-valley/src/math/gathering.js)
 
 // ── hunger ── (food 0 to 100: hungry under 40; under 25 the walk slows, down to half pace at nothing)
 export const HUNGRY = 40, VERY = 25;

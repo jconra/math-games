@@ -12,6 +12,8 @@ import { outline } from './frame.js?v=1';
 
 export const SPOT = { crate: [-2.2, -0.6], fire: [3.7, 0.6], pile: [-0.7, -4.6], stump: [-5.2, 1.2], start: [-0.4, 4.4] };
 export const TREES = [{ radius: 2, x: 1.3, z: -2.5, seed: 7 }, { radius: 3, x: 4.6, z: -5.6, seed: 12 }, { radius: 2, x: -5.3, z: -3.6, seed: 21 }];
+// two stand-ins to hang the other gathering questions on (the real ones are the island's own): a boulder and a berry bush
+export const THINGS = [{ kind: 'stone', x: -5.0, z: -1.0, wide: 0.62, high: 0.8, gives: 6, word: 'Split' }, { kind: 'berries', x: -3.0, z: -3.3, wide: 0.55, high: 1.0, gives: 24, word: 'Pick' }];
 export const SUN = new THREE.Vector3(0.55, 0.72, 0.5).normalize();
 const INCH = 0.0254;
 // (the notch the axe makes: the bark gone and pale wood showing, a wedge on the side it is cut from, taller with every blow;
@@ -63,9 +65,9 @@ float lines( vec2 p, float s, float w ) { vec2 q = p / s, f = fwidth( q ), d = a
 
   // ── the plants ──
   const BACK = [['banyan', 7, 15, 34, 0.75], ['roundCrown', 12, 14, 38, 0.72], ['eucalyptus', 9, 17, 40, 0.8], ['palm', 9, 10, 26, 0.85]], NEAR = [['treeFern', 9, 7.5, 20, 1], ['banana', 7, 8, 18, 1], ['elephantEar', 10, 6, 16, 1], ['groundFern', 46, 3.5, 17, 1.25], ['tuftTall', 150, 2.2, 20, 0.8], ['tuftShort', 260, 1.6, 15, 1.1]];
-  const flora = new Flora({ renderer, plants: ['aspen', ...BACK.map((b) => b[0]), ...NEAR.map((b) => b[0])], scale: tier === 'gaming' ? 1 : 0.5, barkDepth: tier === 'potato' ? 1 : 2 });
+  const flora = new Flora({ renderer, plants: ['aspen', 'blueberry', ...BACK.map((b) => b[0]), ...NEAR.map((b) => b[0])], scale: tier === 'gaming' ? 1 : 0.5, barkDepth: tier === 'potato' ? 1 : 2 });
   flora.setSun(SUN); flora.setWind(1, 0.4, 0.5);
-  const R = (() => { let a = 91; return () => { a = (a * 16807) % 2147483647; return a / 2147483647; }; })(), kept = [...Object.values(SPOT).map((s) => [...s, 1.7]), ...TREES.map((t) => [t.x, t.z, 0.5]), [0.5, 1.5, 2.2], [-1, 2.4, 1.6], [6.4, -1.6, 0.9]], taken = [];
+  const R = (() => { let a = 91; return () => { a = (a * 16807) % 2147483647; return a / 2147483647; }; })(), kept = [...Object.values(SPOT).map((s) => [...s, 1.7]), ...TREES.map((t) => [t.x, t.z, 0.5]), ...THINGS.map((t) => [t.x, t.z, t.wide + 0.3]), [0.5, 1.5, 2.2], [-1, 2.4, 1.6], [6.4, -1.6, 0.9]], taken = [];
   const big = [];
   const put = (list, solid) => list.map(([id, n, r0, r1, size]) => {
     const f = flora.field(id, n, { quality: tier === 'potato' ? 'potato' : 'normal', seed: 5, growth: 1 }), at = [];
@@ -96,6 +98,14 @@ float lines( vec2 p, float s, float w ) { vec2 q = p / s, f = fwidth( q ), d = a
       stand() { this.state = 'up'; this.notch(0); hinge.quaternion.identity(); hinge.visible = true; stump.visible = false; if (shade) shade.visible = true; U.uFoot.value = -1; U.uPlane.value.set(0, 0, 0, 1e6); this.shake = 0; } };
   });
 
+  // ── the boulder and the bush ── (take(u): how much of it has gone, 0 to 1; stand(): back as it was)
+  const things = THINGS.map((T, i) => {
+    const y = heightAt(T.x, T.z), g = new THREE.Group(); g.position.set(T.x, y, T.z); group.add(g); let take; const stone = T.kind === 'stone';
+    if (stone) { const lumps = [[0, 0.27, 0, 1.28, 0.4], [0.52, 0.1, 0.3, 0.42, 2.1], [-0.55, 0.08, 0.22, 0.34, 4.0]].map(([x, h, z, s, a]) => { const q = new THREE.Mesh(modelOf('stone'), wood); q.position.set(x, h, z); q.rotation.set(a * 0.3, a, 0); q.scale.setScalar(s); q.castShadow = q.receiveShadow = true; g.add(q); return [q, s]; }); take = (u) => lumps.forEach(([q, s], j) => { const k = Math.max(0, Math.min(1, u * 1.6 - (2 - j) * 0.3)); q.scale.setScalar(s * Math.sqrt(1 - k) || 1e-4); q.visible = k < 1; }); }
+    else { const plant = flora.plant('blueberry', { quality: tier === 'potato' ? 'potato' : 'normal', seed: 4, growth: 1 }), s = T.high / plant.userData.plant.height; plant.scale.setScalar(s); g.add(plant); const N = 46, dots = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.021, 1), new THREE.MeshStandardMaterial({ color: 0x3a4a9c, roughness: 0.45 }), N), m = new THREE.Matrix4(); for (let k = 0; k < N; k++) { const a = k * 2.39996, up = 0.28 + 0.62 * ((k * 0.618) % 1), r = T.wide * (0.5 + 0.24 * hash(k, 2)) * Math.sqrt(Math.max(0.1, 1 - Math.pow((up - 0.62) * 2.2, 2))); dots.setMatrixAt(k, m.makeTranslation(Math.cos(a) * r, up * T.high, Math.sin(a) * r)); } dots.castShadow = true; g.add(dots); take = (u) => { dots.count = Math.round(N * (1 - u)); }; }
+    return { ...T, i, y, at: new THREE.Vector3(T.x, y, T.z), group: g, state: 'up', shake: 0, bits: stone ? [0x8d8f91, 0xa9abad, 0x6d6f70] : [0x6f8f45, 0x86a552, 0x3a4a9c], take(u) { take(u); if (u >= 1) this.state = 'down'; }, stand() { this.state = 'up'; this.shake = 0; take(0); g.rotation.set(0, 0, 0); }, update(dt) { if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 2.5); g.rotation.z = Math.sin(this.shake * 30) * 0.03 * this.shake; } } };
+  });
+
   // ── the crate: the lab's own, its corners cut at 45 degrees as the holograms' are, tied round with island rope ──
   const crate = new THREE.Group(); const white = new THREE.MeshStandardMaterial({ color: 0xc9cfd3, roughness: 0.5, metalness: 0.15 }), dark = new THREE.MeshStandardMaterial({ color: 0x23292e, roughness: 0.6, metalness: 0.35 }), blue = new THREE.MeshStandardMaterial({ color: 0x0a2a44, emissive: 0x3fb2ff, emissiveIntensity: 1.5, roughness: 0.3 });
   const slab = (w, h, d, cut, m, x = 0, y = 0, z = 0) => { const s = new THREE.Shape(outline(-w / 2, -h / 2, w, h, { cut }).map((q) => new THREE.Vector2(q[0], q[1]))), g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 1, steps: 1 }).translate(0, 0, -d / 2), q = new THREE.Mesh(g, m); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; crate.add(q); return q; };
@@ -112,6 +122,6 @@ float lines( vec2 p, float s, float w ) { vec2 q = p / s, f = fwidth( q ), d = a
   const fy = heightAt(...SPOT.fire), fire = makeFire({ width: 0.72, logs: 6, lay: 'tent', flames: 1, sparks: 0.7, quality: tier, ground: (x, z) => heightAt(SPOT.fire[0] + x, SPOT.fire[1] + z) - fy }); FIRE_U.uBright.value = 1.7; fire.group.position.set(SPOT.fire[0], fy, SPOT.fire[1]); group.add(fire.group);
   for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283, q = new THREE.Mesh(modelOf('stone'), wood), s = 0.27 + 0.07 * hash(i, 3); q.scale.setScalar(s); q.position.set(SPOT.fire[0] + Math.cos(a) * 0.66, fy + 0.07, SPOT.fire[1] + Math.sin(a) * 0.66); q.rotation.set(i, i * 2.3, i * 0.7); q.castShadow = q.receiveShadow = true; group.add(q); }
   const seat = new THREE.Mesh(logModel(0.5, 0.24, 61), wood); seat.position.set(SPOT.stump[0], heightAt(...SPOT.stump) + 0.2, SPOT.stump[1]); seat.castShadow = seat.receiveShadow = true; group.add(seat);
-  return { group, sky, sun, hemi, ground, grid: G, flora, trees, big, crate, lens, emitter, fire, wood,
+  return { group, sky, sun, hemi, ground, grid: G, flora, trees, things, big, crate, lens, emitter, fire, wood,
     update(t, dt, camera) { G.uTime.value = t; flora.update(t); sky.update(camera, dt); fire.update(camera); } };
 }

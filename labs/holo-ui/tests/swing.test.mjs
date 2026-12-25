@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TOOLS, CUT, DEPTH, PACE, plan, progress, secondsFor, standFor, poseAt, onAxe, handleAt, wrapFinger, besideOf, BESIDE } from '../swing.js';
-import { swingsFor, question } from '../logic.js';
+import { swingsFor, chopsFor } from '../logic.js';
 
 const AXES = ['axe', 'ironaxe'], TRUNKS = [0.05, 0.076, 0.145], REACH = [1, 0.93], len = (v) => Math.hypot(...v), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const edgeOf = (T, a) => onAxe(T, a, [T.edge[0] * T.k, T.edge[1] * T.k]);
@@ -30,9 +30,9 @@ test('the times are in order, and no two swings the same', () => {
   for (let seed = 1; seed < 30; seed++) { const P = plan(6, seed); let t = -1; for (const s of P) { for (const v of [s.from, s.top, s.down, s.bite]) { assert.ok(v > t); t = v; } } assert.equal(new Set(P.map((s) => (s.bite - s.from).toFixed(4) + s.high.toFixed(4))).size, 6); }
 });
 test('a third as many blows as the question counts chops, the last one ending the job, in about four and a half seconds for the usual tree', () => {
-  for (const r of [2, 3]) { const n = question(r).right / 3, P = plan(swingsFor(r), r); assert.equal(P.length, n); assert.equal(progress(P, secondsFor(P)).n, n); assert.equal(progress(P, secondsFor(P) - 0.01).n, n - 1); for (const [i, s] of P.entries()) { assert.equal(progress(P, s.bite - 0.001).n, i); assert.equal(progress(P, s.bite).n, i + 1); } }
-  for (let seed = 1; seed < 30; seed++) { const s = secondsFor(plan(swingsFor(2), seed)); assert.ok(s > 4.1 && s < 5, 'the usual tree takes ' + s); }
-  const job = readFileSync(new URL('../chop.js', import.meta.url), 'utf8'); assert.equal(job.split('swings = swingsFor(t.radius)').length, 2); assert.ok(!/A\.people\.chop\([^)]*chops/.test(job), 'the job swings by the question\'s count');
+  for (const r of [2, 3]) { const n = chopsFor(r) / 3, P = plan(swingsFor(chopsFor(r)), r); assert.equal(P.length, n); assert.equal(progress(P, secondsFor(P)).n, n); assert.equal(progress(P, secondsFor(P) - 0.01).n, n - 1); for (const [i, s] of P.entries()) { assert.equal(progress(P, s.bite - 0.001).n, i); assert.equal(progress(P, s.bite).n, i + 1); } }
+  for (let seed = 1; seed < 30; seed++) { const s = secondsFor(plan(swingsFor(chopsFor(2)), seed)); assert.ok(s > 4.1 && s < 5, 'the usual tree takes ' + s); }
+  const job = readFileSync(new URL('../chop.js', import.meta.url), 'utf8'); assert.equal(job.split('swings = swingsFor(chops || chopsFor(t.radius))').length, 2); assert.ok(!/A\.people\.chop\([^)]*chops/.test(job), 'the job swings by the question\'s count');
 });
 test('they stand beside the trunk as the view sees it, their right side to the view, by the shortest way; round to another side if it is taken', () => {
   const off = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
