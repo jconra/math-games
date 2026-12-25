@@ -20,8 +20,8 @@ test('your partner can tell the way out of the door is clear, under the roof and
   const roofed = { ...walls, floorAt: (x, z, top, drop) => (z < 0 && top > 3 ? 3 : 0), free: (x, y, z) => y > 2 || !(Math.abs(z) < 0.3 && Math.abs(x) > 0.5) }, W = makeWays({ walls: roofed, land: () => ({ ...land, near: () => ({ trunks: [], animals: [], boulders: [] }) }) });
   assert.equal(W.clear(0, -1, 0, 3, 0), true, 'straight out'); assert.equal(W.clear(0.9, -1, 0.9, 3, 0), false, 'the wall beside the doorway'); assert.equal(W.clear(0, 3, 0, -1, 0), true, 'and in again'); assert.equal(W.clear(0, 3, 4, 3), true, 'on the ground, no height given');
 });
-test('a trunk and an animal stop a walker; a boulder, which nothing draws, does not', () => {
-  const t = go(0, 0, 0, 0.05); assert.ok(Math.hypot(t.x, t.z - 5) >= 0.69, 'into the trunk'); const a = go(6, 0, 0, 0.05); assert.ok(a.z <= 5 - 0.6 - 0.3 + 0.02 || Math.abs(a.x - 6) > 1.5, 'into the animal at ' + a.x + ', ' + a.z); const b = go(-6, 0, 0, 0.05); assert.ok(b.z > 14);
+test('a trunk, an animal and a boulder stop a walker', () => {
+  const t = go(0, 0, 0, 0.05); assert.ok(Math.hypot(t.x, t.z - 5) >= 0.69, 'into the trunk'); const a = go(6, 0, 0, 0.05); assert.ok(a.z <= 5 - 0.6 - 0.3 + 0.02 || Math.abs(a.x - 6) > 1.5, 'into the animal at ' + a.x + ', ' + a.z); const b = go(-6, 0, 0, 0.05); assert.ok(Math.hypot(b.x + 6, b.z - 5) >= 1.29 && b.z < 5, 'into the boulder at ' + b.x + ', ' + b.z);
 });
 test('the shallows are waded, slower the deeper; water past the waist stops you, and you can always walk back out', () => {
   const p = go(19, 0, 0.05, 0, 900); assert.ok(land.waterDepthAt(p.x) > OUT.waist * 0.8 && land.waterDepthAt(p.x) <= OUT.waist + 1e-6, 'stopped at a depth of ' + land.waterDepthAt(p.x)); assert.equal(paceIn(0), 1); assert.ok(paceIn(0.5) < 0.9); assert.ok(Math.abs(paceIn(OUT.waist) - OUT.slow) < 1e-9);

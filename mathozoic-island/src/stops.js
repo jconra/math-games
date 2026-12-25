@@ -1,10 +1,10 @@
 // WHAT STOPS A WALKER, indoors and out: the lab's walls, doors and furniture (pi-nebula/src/walls.js, as the station's), the trunks and
-// the animals (labs/dino/walk.js), water deeper than the waist and ground too steep. The land file's boulders do not: nothing draws
-// them yet, and nobody is stopped by what cannot be seen. Plain arithmetic, no page (tests/stops.test.mjs).
+// the animals, the boulders and their pieces, trees lying felled and stumps (labs/dino/walk.js: a stump lets you round it), water deeper
+// than the waist and ground too steep. Plain arithmetic, no page (tests/stops.test.mjs).
 //   const W = makeWays({ walls, land })   land(): the island, or null while the lab is still in its yard: { near(x, z, r), waterDepthAt, heightAt }
 //   W: the walls as they are, but W.move(pos, dx, dz, r) meets the things outside too, and W.reach(from, dir, len) (a camera's line)
 //   stops at a trunk and at an animal; W.wading(x, z): how deep the water stands (m); W.clear(ax, az, bx, bz): could someone walk straight there
-import { step, things, inside, BODY } from '../../labs/dino/walk.js?v=1';
+import { step, things, inside, BODY } from '../../labs/dino/walk.js?v=2';
 // waist: metres of water that stop you; slow: how much of your pace is left at that depth; steep: metres up for each metre along
 export const OUT = { waist: 1.0, slow: 0.45, steep: 1.15, round: 4, tall: 0.45 };
 export const paceIn = (depth) => 1 - (1 - OUT.slow) * Math.max(0, Math.min(1, (depth - 0.08) / (OUT.waist - 0.08)));
