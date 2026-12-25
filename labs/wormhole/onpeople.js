@@ -9,10 +9,10 @@
 // It gives them the red battery lamps (emergency.js), the day coming in at an open door (daylight.js) and the charging machine (charge.js), each
 // where they stand, on the side it comes from, and in the dark the rooms' own faint soft light (stand.js uFillSky; ROOMS). No light is added to the page and no material is made again when any of it changes.
 import * as THREE from 'three';
-import { OUT } from './cut.js?v=10';
+import { OUT } from './cut.js?v=11';
 import { DAY_GLSL, dayUniforms } from './daylight.js?v=2';
 import { LAMP_GLSL, lampUniforms } from './emergency.js?v=4';
-import { CHARGE_GLSL, chargeUniforms } from './charge.js?v=1';
+import { CHARGE_GLSL, chargeUniforms } from './charge.js?v=2';
 
 // what comes back to them off the walls. x: the lamps' red, from the side away from them too; y: the rooms' soft light. The walls and the desks have
 // that light painted on them and mirror the room besides, and people have neither: without y a coat by a white desk is a black shape. Set by
