@@ -87,7 +87,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
   let veil = 1;          // (what goes up the beam while the pack is open goes on, but the bar over it is put by: it lay over the names on the panels, which say the same)
   let shownKey = false, heavy = false; const TELLS = 5.5;
   function hint(isFull = false) {
-    shownKey = true; if (own.open) return; key = (input.touch ? 'Tap the bag to ' : 'Press I to ') + (isFull ? 'drop something' : 'open what you carry'); keyFor = TELLS; const w = Math.ceil(widthOf(key, 17)) + 64; if (w !== keyW) { keyW = w; tell.size(w, 34); } tell.dirty = true; tell.show(true);
+    shownKey = true; if (own.open) return; key = (input.touch ? 'Tap the bag to ' : 'Press I to ') + (isFull ? 'drop something' : 'open what you carry'); keyFor = TELLS; const w = Math.ceil(widthOf(key, 17)) + 64; if (w !== keyW) { keyW = w; tell.size(w, 34); stand(); } tell.dirty = true; tell.show(true);
     if (input.touch && typeof document !== 'undefined') document.getElementById('bag')?.animate?.([{ boxShadow: '0 0 0 0 rgba(150, 220, 255, 0.95)' }, { boxShadow: '0 0 0 18px rgba(150, 220, 255, 0)' }], { duration: 1100, iterations: Math.round(TELLS / 1.1) });
   }
   // (the heaviest thing in the pack, tools left out: what there is to put down first)
@@ -95,7 +95,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
   // (the corner word stands a row above the page's own strip of help, `.mi-help` in game.css, which takes the middle of the bottom row)
   const WORD_UP = 76;
   // (its left end is always at the same place: clear of the small round map, if that has this corner: map.js `beside`, how far in it starts and how high at the least)
-  const stand = () => { const [x, y] = C.map?.beside || [0, 0]; word.group.position.set(-A.W / 2 + 20 + x + wordW / 2, -A.H / 2 + Math.max(WORD_UP, y), 0); tell.group.position.set(0, beam.bar.group.position.y - 98, 0); };
+  const stand = () => { const [x, y] = C.map?.beside || [0, 0]; word.group.position.set(-A.W / 2 + 20 + x + wordW / 2, -A.H / 2 + Math.max(WORD_UP, y), 0); tell.group.position.set(0, beam.bar.group.position.y - 98, 0); tell.group.scale.setScalar(Math.min(1, (A.W - 12) / keyW)); };          // (on a phone held upright it is written a little smaller, so that all of it is in the picture)
   const C = {
     inv, vital, needs, own, beam, grip, tools, ground, hungry, over, A, front, hud, hudCam, S, take, hold, full, room() { if (S.on && !own.open) { heavy = true; own.show(true); } }, waterAt: null, map: null, numbers: true, hush: false, hits: 0, seen: false,
     fits: (id, n) => fits(inv, id, n, beam.onWay), get hand() { return S.hand; }, get open() { return own.open || !!C.map?.open; }, get slow() { return paceOf(vital); },
