@@ -20,7 +20,9 @@ import { leanOf, reach, bound, onGround, own, follow, clamp, smooth, DEG, MOST }
 
 // how much of the slope a body takes on, along and across: on four legs, on two, lying down; and how much of it a two-legged animal's back keeps
 // (`ends`: leanOf's) and the most it leans lying down
-export const LEAN = { four: { along: 1, across: 0.85, ends: 1 }, two: { along: 0.85, across: 0.5, ends: 0.3 }, lying: { along: 1, across: 1, ends: 0.3 } };
+export const LEAN = { four: { along: 1, across: 0.85, ends: 1 }, two: { along: 0.85, across: 0.5, ends: 0.3 }, lying: { along: 1, across: 1, ends: 0.6 } };
+// (lying down, the ground is looked at as far out as the body lies, as shares of its length: not where its feet would be)
+export const LIE = { along: 0.2, across: 0.12 };
 export const LAID = { along: 32 * DEG, across: 30 * DEG };
 export const BACK = 0.45;
 // the pace the lean follows the ground at (seconds; a longer animal slower); the head's and tail's bend, up quickly, back down gently; and how
@@ -134,7 +136,7 @@ export function makeStance({ L, bed }) {
   function lean(R, B, a, yaw, dt, lying, down) {
     const F = R.F, s = B.s, pace = (PACE.lean + PACE.perMetre * F.len * s) * (0.8 + 0.4 * own(a.id)), T = R.first ? Infinity : dt, S = Math.sin(yaw), C = Math.cos(yaw);
     // (the ground where it will be by the time its lean has followed; `mid`, the middle of its feet)
-    const on = a.v > 0.15 && T !== Infinity ? a.v * pace : 0, x0 = a.x + S * on, z0 = a.z + C * on, hip = F.hip * s, m = F.mid * s, d = F.half * s, w = F.w * s, x = x0 + S * m, z = z0 + C * m;
+    const on = a.v > 0.15 && T !== Infinity ? a.v * pace : 0, x0 = a.x + S * on, z0 = a.z + C * on, hip = F.hip * s, m = F.mid * s, d = (F.half + (LIE.along * F.len - F.half) * lying) * s, w = (F.w + (LIE.across * F.len - F.w) * lying) * s, x = x0 + S * m, z = z0 + C * m;
     const o = bed(x0, z0, hip), g = bed(x, z, hip), legs = F.four ? LEAN.four : LEAN.two; for (const q in sh) sh[q] = legs[q] + (LEAN.lying[q] - legs[q]) * lying; sh.along += (1 - sh.along) * R.bow; for (const q in mo) mo[q] = MOST[q] + (LAID[q] - MOST[q]) * lying;
     if (F.four) {
       const fl = bed(x + S * d + C * w, z + C * d - S * w, hip) - g, fr = bed(x + S * d - C * w, z + C * d + S * w, hip) - g, hl = bed(x - S * d + C * w, z - C * d - S * w, hip) - g, hr = bed(x - S * d - C * w, z - C * d + S * w, hip) - g;
