@@ -80,7 +80,7 @@ export function makeAsk(parent) {
   // ── answering ──
   const answer = (i) => { if (!J || !J.q || !card.want || won >= 0 || wrong.has(i) || J.q.answers[i] == null) return false; const right = J.q.answers[i] === J.q.right; picks++; J.pick?.(i, { right, ms: Math.round(age * 1000), helped }); if (right) { won = i; wonT = YES; } else { wrong.add(i); last = i; } card.dirty = true; return true; };
   const stepTo = (i, by = false) => { help.i = i; help.k = 1; help.t = 0; help.top = Math.max(help.top, i); if (by) help.own = true; card.dirty = true; };
-  const toggle = (on = !help) => { if (!J || !J.q || !card.want || won >= 0 || !!help === on) return; help = on ? { i: 0, k: 1, t: 0, top: 0, own: false } : null; if (on) helped = true; relay(); card.open = Math.min(card.open, 0.82); };       // (it climbs its last fifth again)
+  const toggle = (on = !help) => { if (!J || !J.q || !card.want || won >= 0 || !!help === on) return; help = on ? { i: 0, k: 1, t: 0, top: 0, own: false } : null; if (on) helped = true; const h = card.h; relay(); card.open = Math.min(card.open, 0.82, 1 - Math.pow(Math.max(0, 1 - h / card.h), 1 / 2.2)); };       // (it climbs from the height it had to its new one)
   const hurry = () => { const s = J.q.help[help.i]; if (help.k < s.parts) { help.k = s.parts; help.t = 0; card.dirty = true; } else if (help.i < J.q.help.length - 1) stepTo(help.i + 1); };
   function shut() { if (card.want) { card.show(false); help = null; if (won < 0) { const j = J; J = null; j?.left?.(); } } else if (ring.want && !F.own) { ring.show(false); const j = J; J = null; j?.left?.(); } }
   const back = () => { if (help) toggle(false); else shut(); };
