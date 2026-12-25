@@ -2,7 +2,7 @@
 // never jumps), or through your own eyes. V changes it at any time, indoors and out; the change is a short glide.
 import * as THREE from 'three';
 import { makeChase, CAM } from '../../pi-nebula/src/chase.js';
-import { pastThings, pastWalls, makeEase } from './behind.js?v=1';
+import { pastThings, pastWalls, pastGround, makeEase } from './behind.js?v=1';
 // eye: over the feet, metres; side: to the right of you (or to the left, where there is no room), near and far: the closer behind you it has to
 // stand, as in a small room, the further to the side and the higher, so that you are never in the way of your own view; close: how near and far
 // that is; gone: you are drawn whole down to the first of these distances and not at all at the second; tilt, turn: radians a dragged point;
@@ -26,8 +26,8 @@ export function makeView({ camera, ways }) {
     chase.update(dt, { feet, heading: V.own ? chase.yaw : heading, speed: V.own ? 0 : speed, look: V.own ? { dx: look.dx * VIEW.turn / CAM.turn, dy: 0 } : look, zoom: V.own ? 0 : zoom });
     // how far behind: from the head it follows, along the way it looks, past what stands there
     const want = CAM.dist * chase.zoom; back.set(0, 0, 1).applyQuaternion(camera.quaternion); q1.copy(camera.quaternion); head.copy(camera.position).addScaledVector(back, -chase.near);
-    around.length = 0; for (const s of ways.near?.(head.x, head.z) || []) around.push(s); for (const p of people) around.push({ x: p.x, z: p.z, r: 0.25, thin: true, top: p.y + 1.75 });
-    let room = Math.min(pastWalls(ways.wallsOnly || ways.reach, head, back, want, ways.solidAt), pastThings(around, head, back, want)); if (limit) room = Math.max(0.2, Math.min(room, limit(head, back, want)));
+    around.length = 0; for (const s of ways.behind?.(head.x, head.z) || []) around.push(s); for (const p of people) around.push({ x: p.x, z: p.z, r: 0.25, thin: true, top: p.y + 1.75 });
+    let room = Math.min(pastWalls(ways.wallsOnly || ways.reach, head, back, want, ways.solidAt), pastThings(around, head, back, want)); if (ways.ground) room = Math.min(room, pastGround(ways.ground, head, back, want)); if (limit) room = Math.max(0.2, Math.min(room, limit(head, back, want)));
     if (fresh) { fresh = false; ease.set(room); } const r = ease.step(dt, room), c = clamp((r - VIEW.close[0]) / (VIEW.close[1] - VIEW.close[0]));
     // the shoulder: moved to the right as far as there is room for it, or to the left where there is more there
     p1.copy(head).addScaledVector(back, r); p1.y += mix(...VIEW.lift, c); right.set(1, 0, 0).applyQuaternion(q1).setY(0).normalize(); const side = mix(...VIEW.side, c), free = (s) => { to.copy(p1).addScaledVector(right, s * (side + 0.2)).sub(head); const l = to.length(); to.divideScalar(l); if (ways.reach(head, to, l) < l - 1e-3) return 0; back.copy(right).multiplyScalar(s); return Math.max(0, Math.min(side, ways.reach(p1, back, side + 0.24) - 0.24)); };

@@ -19,12 +19,13 @@
 //     own distance from the eye), laid out beyond where it is drawn, so no patch of tufts comes on at once; the tufts are
 //     let go only when every one is sunk.
 import * as THREE from 'three';
-import { IslandFlora, VARIED } from './kinds.js?v=3';
-import { islandRecipes, ISLAND_LEAVES } from './leaves.js?v=2';
-import { KINDS, TREES, TRUNK_SHARE, jungleSteps, floorSpots, drawnHeight } from './jungle.js?v=3';
+import { IslandFlora, VARIED } from './kinds.js?v=4';
+import { islandRecipes, ISLAND_LEAVES } from './leaves.js?v=3';
+import { KINDS, TREES, TRUNK_SHARE, jungleSteps, floorSpots, drawnHeight } from './jungle.js?v=4';
 import { drain } from './steps.js?v=1';
 import { grassSpots, GROUND_STEPS } from './land.js?v=7';
 import { broadSlopes } from './hills.js?v=1';
+import { treeId, givesWood } from './gather.js?v=1';
 import { PX, GRASS_RISE, GRASS_LAY, treeReach, relayTrees, relayGrass, grassNear } from './reach.js?v=2';
 
 // for each quality: the form drawn near (whole), the picture's size beyond it (far: the library's FAR, which also says
@@ -59,32 +60,41 @@ export function* librarySteps(L, renderer, { tier = 'normal', clear = false, for
   }
   return { flora, hold };
 }
-const standOf = (k, q) => ({ quality: q.whole, far: SMALL_FAR[k] || q.far, seed: 3 + KINDS.indexOf(k) }), tuftOf = (id, tier) => (tier === 'gaming' && TUFTS.includes(id) ? 'normal' : 'potato');
-// (plantSteps: the same work a piece at a time, steps.js. clear: leaves thin out in front of the eye when setClear says (kinds.js))
+const SAME = { berryBare: 'berry' }, standOf = (k, q) => ({ quality: q.whole, far: SMALL_FAR[k] || q.far, seed: 3 + KINDS.indexOf(SAME[k] || k) }), tuftOf = (id, tier) => (tier === 'gaming' && TUFTS.includes(id) ? 'normal' : 'potato');
+// (plantSteps: the same work a piece at a time, steps.js. clear: leaves make way before the eye when setClear says (kinds.js))
 export const makePlants = (L, scene, renderer, how) => drain(plantSteps(L, scene, renderer, how));
-export function* plantSteps(L, scene, renderer, { tier = 'normal', clear = false, form = tier, lawn: lawn0 = tier, bark = BARK_DEPTH[tier] || 2, ground = tier, more = tier === 'potato' ? 0 : 1, seen: seen0 = 1, lib = null } = {}) {
-  const kinds = KINDS, made = lib || (yield* librarySteps(L, renderer, { tier, clear, form, lawn: lawn0, bark }, false)), flora = made.flora;
+export function* plantSteps(L, scene, renderer, { tier = 'normal', clear = false, form = tier, lawn: lawn0 = tier, bark = BARK_DEPTH[tier] || 2, ground = tier, more = tier === 'potato' ? 0 : 1, seen: seen0 = 1, lib = null, gather = true } = {}) {
+  const kinds = gather ? KINDS : KINDS.filter((k) => !k.startsWith('berry')), made = lib || (yield* librarySteps(L, renderer, { tier, clear, form, lawn: lawn0, bark }, false)), flora = made.flora;
   let q = FORM[form] || FORM.normal, lawn = LAWN[lawn0] || LAWN.normal, lawnTo = lawn, up = 1, seen = seen0;          // (up: how far the grass is grown while it changes over, 1 all; seen: PX times this)
   // every copy on the island by kind: x, y, z, height; and the squares each lies in (jungle.js says which plant stands
   // where, on the ground as this quality draws it: planted again when the quality changes)
   const all = {}, heights = {}, half = L.world / 2, G = Math.ceil(L.world / CELL);
   for (const k of kinds) heights[k] = flora.recipeOf(k).height;
   let P = null, yAt = null;
+  // (slice 2: the land file's trees that are down, by their numbers there: not drawn here, neither whole nor as a picture (felled.js draws
+  // what is in their place); a.off marks them among a kind's copies, and `spots` says which copy each of the land's trees is)
+  const down = new Set(), spots = new Int32Array((L.trees ? L.trees.length : 0) / 6).fill(-1), COPY = 1 << 22, bare = new Set(), bushes = new Map(); let laidOut = 0; const onBuilt = [];
   // (ground: the quality whose ground is drawn (land.js GROUND_STEPS); more: whether anything grows between the land's own trees.
   // `turn`, handed a kind that is planted anew, says when to go over to it: at once, or one kind a frame (replant))
   let now = { ground, more };
   function* planting({ ground, more }, turn = null) {
-    const steps = GROUND_STEPS[ground] || GROUND_STEPS.normal, step = steps[0][1], Y = steps.map((s) => drawnHeight(L, s[1])), P2 = yield* jungleSteps(L, { step, more }), fresh = {};
+    const steps = GROUND_STEPS[ground] || GROUND_STEPS.normal, step = steps[0][1], Y = steps.map((s) => drawnHeight(L, s[1])), P2 = yield* jungleSteps(L, { step, more, gather }), fresh = {};
     for (const k of kinds) {
       const xyz = P2[k], a = fresh[k] = { xyz, cells: new Map(), tallest: 0 };
       for (let i = 0; i < xyz.length / 4; i++) { a.tallest = Math.max(a.tallest, xyz[i * 4 + 3]); const c = Math.floor((xyz[i * 4 + 2] + half) / CELL) * G + Math.floor((xyz[i * 4] + half) / CELL); if (!a.cells.has(c)) a.cells.set(c, []); a.cells.get(c).push(i); }
       // (how much lower the drawn ground under each is at each coarser step: kinds.js `seats`)
       const S = a.seat = new Float32Array(xyz.length / 4 * 3);
       for (let i = 0; i < xyz.length / 4; i++) for (let s = 0, was = Y[0](xyz[i * 4], xyz[i * 4 + 2]); s < Y.length - 1; s++) { const y = Y[s + 1](xyz[i * 4], xyz[i * 4 + 2]); S[i * 3 + s] = y - was; was = y; }
+      a.from = P2.from[k]; a.off = new Uint8Array(xyz.length / 4);
       a.dense = Math.max(1, ...[...a.cells.values()].map((l) => l.length)); yield;
     }
     flora.setSeats(steps); P = P2; yAt = Y[0]; now = { ground, more };
-    for (const k of kinds) { all[k] = fresh[k]; if (turn) { turn(k); yield; } }
+    for (let j = 0; j < kinds.length; j++) {
+      const k = kinds[j], a = fresh[k]; if (all[k] && !k.startsWith('berry')) for (const t of all[k].from) if (t >= 0) spots[t] = -1;
+      if (k === 'berry' || k === 'berryBare') { if (k === 'berry') bushes.clear(); for (let i = 0; i < a.from.length; i++) { if (k === 'berry') bushes.set(a.from[i], i); if (bare.has(a.from[i]) === (k === 'berry')) a.off[i] = 1; } }
+      else for (let i = 0; i < a.from.length; i++) if (a.from[i] >= 0) { spots[a.from[i]] = j * COPY + i; if (down.has(a.from[i])) a.off[i] = 1; }
+      all[k] = a; laidOut++; if (turn) { turn(k); yield; }
+    }
   }
   const plant = (t) => drain(planting({ ground: t, more: t === 'potato' ? 0 : 1 }));
   yield* planting(now);
@@ -99,10 +109,11 @@ export function* plantSteps(L, scene, renderer, { tier = 'normal', clear = false
     const s = flora.stand(k, cap, { ...standOf(k, q), gone: 1e9, shadow: false, rise: { px: PX.map((v) => v * seen) } }); s.stride = 2.5;
     const far = s.pictureField(Math.max(1, n));
     for (let i = 0; i < n; i++) { const x = a.xyz[i * 4], y = a.xyz[i * 4 + 1], z = a.xyz[i * 4 + 2]; far.place(i, x, y, z, turnOf(x, z), a.xyz[i * 4 + 3] / heights[k], tintOf(x, z)); seat(far.instanceMatrix.array, i, a.seat, i); }
+    for (let i = 0; i < n; i++) if (a.off[i]) far.hold(i, true);
     far.count = n; far.placed(); far.visible = on;
     if (old) { scene.remove(old.s.group, old.far); old.s.dispose(); old.far.disposeField(); }
-    s.group.visible = on; scene.add(s.group, far);
-    const r = { s, far, cap, q, held: [], at: null, reach: 0 }; K.set(k, r); return r;
+    s.group.visible = on; scene.add(s.group, far); if (k.startsWith('berry')) for (const o of [s.group, far]) o.traverse((q) => { q.userData.look = 'berry'; });          // (island.js firstLook)
+    const r = { s, far, cap, q, held: [], at: null, reach: 0 }; K.set(k, r); for (const fn of onBuilt) fn(k); return r;
   }
   let on = true, grassOn = true;
   // lay out a kind's copies within reach of (x, z) on its stand, and hold them back from its far field
@@ -111,7 +122,7 @@ export function* plantSteps(L, scene, renderer, { tier = 'normal', clear = false
     const c0 = Math.floor((x - reach + half) / CELL), c1 = Math.floor((x + reach + half) / CELL), d0 = Math.floor((z - reach + half) / CELL), d1 = Math.floor((z + reach + half) / CELL), r2 = reach * reach;
     for (let j = Math.max(0, d0); j <= Math.min(G - 1, d1); j++) for (let i = Math.max(0, c0); i <= Math.min(G - 1, c1); i++) {
       const list = a.cells.get(j * G + i); if (!list) continue;
-      for (const t of list) { const dx = P[t * 4] - x, dz = P[t * 4 + 2] - z; if (dx * dx + dz * dz <= r2) near.push(t); }
+      for (const t of list) { const dx = P[t * 4] - x, dz = P[t * 4 + 2] - z; if (dx * dx + dz * dz <= r2 && !a.off[t]) near.push(t); }
     }
     // (a stand made again costs a frame its whole island of pictures, so it is made big enough for the densest squares
     // round the eye at this reach at once, never a few copies more each time)
@@ -120,10 +131,40 @@ export function* plantSteps(L, scene, renderer, { tier = 'normal', clear = false
     const s = r.s; s.count = near.length;
     near.forEach((t, i) => { const px = P[t * 4], pz = P[t * 4 + 2]; s.place(i, px, P[t * 4 + 1], pz, turnOf(px, pz), P[t * 4 + 3] / heights[k], tintOf(px, pz)); seat(s.M, i, a.seat, t); });
     s.placed();
-    for (const t of r.held) r.far.hold(t, false);
+    for (const t of r.held) r.far.hold(t, !!a.off[t]);
     for (const t of near) r.far.hold(t, true);
     r.far.held(); r.held = near; r.at = [x, z]; r.reach = reach;
   }
+  // ONE OF THE LAND'S TREES (its number there): where and how big it is drawn, or null (none stands at that number at this quality)
+  function spot(n) { const c = spots[n] ?? -1; return c < 0 ? null : spotAt(kinds[Math.floor(c / COPY)], c % COPY, n); }
+  function spotAt(k, i, n) {
+    const a = all[k], X = a.xyz; if (a.from[i] !== n) return null;
+    const x = X[i * 4], z = X[i * 4 + 2], h = X[i * 4 + 3]; return { n, kind: k, i, x, y: X[i * 4 + 1], z, height: h, size: h / heights[k], turn: turnOf(x, z), tint: tintOf(x, z), seat: [a.seat[i * 3], a.seat[i * 3 + 1], a.seat[i * 3 + 2]] };
+  }
+  // it is taken out of the forest, or put back (on: down): one copy off its kind's stand and one mark on its far pictures, nothing laid out again
+  function setDown(n, on) {
+    if (on ? down.has(n) : !down.has(n)) return; if (on) down.add(n); else down.delete(n);
+    const s = spot(n); if (s) hide(s, on);
+  }
+  function hide(s, on) {
+    const k = s.kind, r = K.get(k), a = all[k], i = s.i; a.off[i] = on ? 1 : 0;
+    if (!r) return; const at = r.held.indexOf(i), S = r.s;
+    if (on && at >= 0) { const last = r.held.length - 1; if (at !== last) { S.M.copyWithin(at * 16, last * 16, last * 16 + 16); S.V.copyWithin(at * 3, last * 3, last * 3 + 3); S.P.copyWithin(at * 4, last * 4, last * 4 + 4); r.held[at] = r.held[last]; } r.held.pop(); S.count = last; S.placed(); }
+    else if (!on && at < 0 && r.at && Math.hypot(s.x - r.at[0], s.z - r.at[1]) <= r.reach) {
+      if (S.count < r.cap) { const j = S.count++; S.place(j, s.x, s.y, s.z, s.turn, s.size, s.tint); seat(S.M, j, a.seat, i); r.held.push(i); S.placed(); } else r.at = null;
+    }
+    r.far.hold(i, on || r.held.includes(i)); r.far.held();
+  }
+  // A BERRY BUSH (its number: jungle.js BERRY): where it stands; and its berries gone or back (the bush and the very same bush without them stand on
+  // the same spot, one of the two drawn), in the same frame
+  const bushSpot = (n) => (bushes.has(n) ? spotAt('berry', bushes.get(n), n) : null);
+  function setBare(n, on) { if (bare.has(n) === on) return; if (on) bare.add(n); else bare.delete(n); const s = bushSpot(n); if (!s) return; hide(s, on); const b = spotAt('berryBare', s.i, n); if (b) hide(b, !on); }
+  function bushesNear(x, z, reach) {
+    const a = all.berry; if (!a) return []; const X = a.xyz, out = [], c0 = Math.max(0, Math.floor((x - reach + half) / CELL)), c1 = Math.min(G - 1, Math.floor((x + reach + half) / CELL)), d0 = Math.max(0, Math.floor((z - reach + half) / CELL)), d1 = Math.min(G - 1, Math.floor((z + reach + half) / CELL));
+    for (let j = d0; j <= d1; j++) for (let i = c0; i <= c1; i++) for (const t of a.cells.get(j * G + i) || []) if (Math.hypot(X[t * 4] - x, X[t * 4 + 2] - z) < reach + X[t * 4 + 3] * 0.45) out.push({ n: a.from[t], x: X[t * 4], y: X[t * 4 + 1], z: X[t * 4 + 2], height: X[t * 4 + 3], r: X[t * 4 + 3] * 0.45 }); return out;
+  }
+  // (how far a tree is over from whole to its picture, 0..1, as the stand has it: flora.js Stand.update)
+  function asPicture(s, camera) { const S = K.get(s.kind).s, e = camera.position, d = Math.hypot(s.x - e.x, s.y - e.y, s.z - e.z) / (S.H * s.size), s1 = S.stepsFor(camera)[0]; return Math.min(1, Math.max(0, (d - s1 * 0.86) / (0.28 * s1))); }
   // the grass and the forest floor's low plants: one field a kind, each tuft risen by its own distance from the eye
   let fields = [], fieldCap = 0;
   function makeFields(cap) {
@@ -182,11 +223,11 @@ export function* plantSteps(L, scene, renderer, { tier = 'normal', clear = false
   }
   // (the plants round an eye laid out ahead, a kind at a time: steps.js)
   function* lay(camera) { const e = camera.position; for (const k of kinds) { const r = K.get(k), reach = treeReach(r.s.stepsFor(camera)[0], all[k].tallest); if (relayTrees(r.at, r.reach, e.x, e.z, reach)) { layKind(k, r, e.x, e.z, reach); K.get(k).s.update(camera); yield; } } if (grassOn && lawn.grass > 0 && relayGrass(gAt, lawn.grass, e.x, e.z)) { layGrass(e.x, e.z); yield; } }
-  // THE TRUNKS near a point, as circles a walker does not go through: { x, z, r, kind, height } of every plant drawn with a trunk or a clump of
-  // stems (jungle.js TRUNK_SHARE) whose own circle comes within `reach` of it
+  // THE TRUNKS near a point, as circles a walker does not go through: { id, x, z, r, kind, height, wood } of every plant drawn with a trunk or a clump of
+  // stems (jungle.js TRUNK_SHARE) whose own circle comes within `reach` of it. id: the same on every load (gather.js); wood: it can be felled
   function trunksNear(x, z, reach, out = []) {
     const R = reach + 3, c0 = Math.max(0, Math.floor((x - R + half) / CELL)), c1 = Math.min(G - 1, Math.floor((x + R + half) / CELL)), d0 = Math.max(0, Math.floor((z - R + half) / CELL)), d1 = Math.min(G - 1, Math.floor((z + R + half) / CELL));
-    for (const k of TREES) { const a = all[k], X = a.xyz; for (let j = d0; j <= d1; j++) for (let i = c0; i <= c1; i++) for (const t of a.cells.get(j * G + i) || []) { const px = X[t * 4], pz = X[t * 4 + 2], h = X[t * 4 + 3], r = h * TRUNK_SHARE[k]; if (Math.hypot(px - x, pz - z) < reach + r) out.push({ x: px, z: pz, r, kind: k, height: h }); } }
+    for (const k of TREES) { const a = all[k], X = a.xyz; for (let j = d0; j <= d1; j++) for (let i = c0; i <= c1; i++) for (const t of a.cells.get(j * G + i) || []) { if (a.off[t]) continue; const px = X[t * 4], pz = X[t * 4 + 2], h = X[t * 4 + 3], r = h * TRUNK_SHARE[k]; if (Math.hypot(px - x, pz - z) < reach + r) out.push({ id: treeId(a.from[t]), x: px, z: pz, r, kind: k, height: h, wood: givesWood(k) && a.from[t] >= 0 }); } }
     return out;
   }
   // THE DIALS' OWN TURNS, each gone through without a jump: the plants' form one kind a frame; the grass sunk and grown again;
@@ -195,7 +236,7 @@ export function* plantSteps(L, scene, renderer, { tier = 'normal', clear = false
   const setForm = (f) => { q = f; easy = true; }, setLawn = (g) => { lawnTo = g; }, setSeen = (v) => { seenTo = v; };
   const replant = (to) => { if (to.ground === now.ground && to.more === now.more && !job) return; job = planting(to, (k) => { const r = K.get(k); r.held = []; build(k, r.cap); }); };
   return {
-    flora, update, lay, trunksNear, setForm, setLawn, setSeen, replant, get busy() { return !!job || seen !== seenTo || up < 1 || lawn !== lawnTo; }, stats, kinds: K, get planted() { return P; },
+    flora, update, lay, trunksNear, spot, setDown, bushSpot, setBare, bushesNear, asPicture, onBuilt, heights, form: (k) => standOf(k, K.has(k) ? K.get(k).q : q), get laidOut() { return laidOut; }, get seen() { return seen; }, get shown() { return on; }, setForm, setLawn, setSeen, replant, get busy() { return !!job || seen !== seenTo || up < 1 || lawn !== lawnTo; }, stats, kinds: K, get planted() { return P; },
     setOn(v) { on = v; for (const r of K.values()) { r.s.group.visible = v; r.far.visible = v; } },
     setGrass(v) { grassOn = v; if (!v) dropGrass(); },
     setTier(t) { job = null; easy = false; q = FORM[t] || FORM.normal; lawn = lawnTo = LAWN[t] || LAWN.normal; up = 1; plant(t); for (const r of K.values()) { r.held = []; r.at = null; } dropGrass(); riseGrass(); flora.setBarkDepth(BARK_DEPTH[t] || 2); },

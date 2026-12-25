@@ -1,12 +1,14 @@
 // THE ISLAND ON ITS OWN (Mathozoic Island, slice 1): island.js in a bare page, as a game would have it: the page's own renderer, scene, camera
 // and sun, a clearing cut where the lab lands, and a walk along the ground at eye height that stops at trunks and animals.
 //   arrows or WASD: walk and turn; Shift: run; drag: look about; V: from behind a plain figure, or from its eyes
+//   E, or a tap on the picture: gather what stands in front of him (slice 2), then what is left of it is taken away; T, or its button: the
+//   island's days go by fast, to see it come back; K: kept and loaded again (the browser's own storage), as a game would keep it
 //   ?q=potato|normal|gaming  ?hour=8  ?place=0|1|2 (clearing.js LANDING)  ?clearing=0 none  ?behind=1  ?ring=1 the clearing's edge drawn
 //   ?quick=1 loads all at once  ?worker=0 and window.TRY for the rigs
 import * as THREE from 'three';
-import { makeIsland, prepare, setScene, LANDING } from './island.js?v=2';
+import { makeIsland, prepare, setScene, LANDING } from './island.js?v=3';
 import { chooseTier } from './quality.js?v=1';
-import { things, step } from './walk.js?v=1';
+import { things, step, inside as into } from './walk.js?v=2';
 const Q = new URLSearchParams(location.search), canvas = document.getElementById('c'), line = document.getElementById('line'), EYE = 1.65, R = 12.5;
 // what a page does before anything is drawn: the haze into three.js, and the scene's haze and lights
 prepare(THREE);
@@ -22,8 +24,8 @@ let isle = null, inside = false, last = performance.now(), share = 0; const load
 
 // ---- the walker: his place on the ground, the way he looks ----
 const C = Q.get('clearing') === '0' ? null : { ...LANDING[+(Q.get('place') || 0)], r: R }, at = C ? { x: C.x, z: C.z + R + 6 } : { x: LANDING[0].x, z: LANDING[0].z }, me = { ...at, y: 0, yaw: 0, pitch: 0, behind: Q.get('behind') === '1' };
-const keys = new Set(); addEventListener('keydown', (e) => { keys.add(e.code); if (e.code === 'KeyV') me.behind = !me.behind; if (e.code.startsWith('Arrow')) e.preventDefault(); }); addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
-let drag = null; canvas.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); }); canvas.addEventListener('pointerup', () => { drag = null; }); canvas.addEventListener('pointermove', (e) => { if (!drag) return; me.yaw += (drag[0] - e.clientX) * 0.004; me.pitch = Math.max(-1.3, Math.min(1.3, me.pitch + (drag[1] - e.clientY) * 0.004)); drag = [e.clientX, e.clientY]; });
+const keys = new Set(); addEventListener('keydown', (e) => { if (inside && !e.repeat && e.code === 'KeyE') use(); if (inside && !e.repeat && e.code === 'KeyT') fast(); if (inside && !e.repeat && e.code === 'KeyK') keep(); keys.add(e.code); if (e.code === 'KeyV') me.behind = !me.behind; if (e.code.startsWith('Arrow')) e.preventDefault(); }); addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+let drag = null, went = 0; canvas.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; went = 0; canvas.setPointerCapture(e.pointerId); }); canvas.addEventListener('pointerup', () => { if (drag && went < 8 && inside) use(); drag = null; }); canvas.addEventListener('pointermove', (e) => { if (!drag) return; went += Math.abs(drag[0] - e.clientX) + Math.abs(drag[1] - e.clientY); me.yaw += (drag[0] - e.clientX) * 0.004; me.pitch = Math.max(-1.3, Math.min(1.3, me.pitch + (drag[1] - e.clientY) * 0.004)); drag = [e.clientX, e.clientY]; });
 const figure = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 1.2, 6, 16), new THREE.MeshStandardMaterial({ color: 0x8a5a3a })); figure.castShadow = figure.receiveShadow = true; figure.visible = false; scene.add(figure);
 function walk(dt) {
   const on = (...k) => (k.some((c) => keys.has(c)) ? 1 : 0), v = on('ShiftLeft', 'ShiftRight') ? 5 : 1.6; me.yaw += (on('ArrowLeft') - on('ArrowRight')) * 1.6 * dt;
@@ -38,6 +40,26 @@ function look() {
   if (!me.behind) { camera.position.set(...eye); return true; }
   const c = Math.cos(me.pitch), x = me.x + Math.sin(me.yaw) * 4 * c, z = me.z + Math.cos(me.yaw) * 4 * c; camera.position.set(x, Math.max(isle.heightAt(x, z) + 0.4, eye[1] + 0.5 - Math.sin(me.pitch) * 4), z); return [me.x, me.y + 1.1, me.z];
 }
+// ---- gathering (slice 2): what stands in front of him, and what is done with it: README.md, "What can be gathered" ----
+const hand = { last: null, said: '' }, SPEEDS = [1, 60, 600];
+const ahead = (s) => { const [m, ux, uz] = into({ r: 0, ...s }, me.x, me.z, 0); return { off: -m, way: [-ux, -uz], turn: Math.acos(Math.max(-1, Math.min(1, ux * Math.sin(me.yaw) + uz * Math.cos(me.yaw)))) }; };
+function front() {
+  const n = isle.near(me.x, me.z, 4); let best = null; const look = (what, list) => { for (const s of list) { const a = ahead(s); if (a.off > 2.6 || a.turn > 0.7) continue; const w = a.off + a.turn * 2; if (!best || w < best.w) best = { what, s, w, ...a }; } };
+  look('tree', n.trunks.filter((t) => t.wood)); look('bush', n.bushes.filter((b) => b.berries)); look('boulder', n.boulders); if (best) return best;
+  const w = isle.waterAt(me.x - Math.sin(me.yaw), me.z - Math.cos(me.yaw), 1.2); return w && { what: 'water', s: w };
+}
+const LEFT = () => (hand.last && hand.last.state === 'down' ? hand.last : null);
+function prompt() { if (LEFT()) return hand.last.what === 'boulder' ? 'take the pieces away' : 'take the tree away'; const f = front(); return !f ? '' : f.what === 'water' ? 'taste the water' : f.what === 'bush' ? 'pick the berries' : f.what === 'boulder' ? 'split the boulder' : 'fell the ' + (f.s.kind.startsWith('palm') ? 'palm' : 'tree'); }
+function use() {
+  if (LEFT()) { isle.clearFallen(hand.last.id); return hand.last; } const f = front(); if (!f) return null;
+  if (f.what === 'water') { hand.said = f.s.fresh ? 'Fresh water: a ' + f.s.kind : 'Salt water: the sea'; hand.until = performance.now() + 4000; return f.s; }
+  if (f.what === 'bush') return isle.pick(f.s.id); if (f.what === 'boulder') { const b = isle.split(f.s.id); if (b) { b.what = 'boulder'; hand.last = b; } return b; }
+  const h = isle.fell(f.s.id, f.way); if (h) { h.what = 'tree'; hand.last = h; } return h;
+}
+function fast(v) { const i = SPEEDS.indexOf(isle.speed); isle.setSpeed(v ?? SPEEDS[(i + 1) % SPEEDS.length]); }
+const KEPT = 'mathozoic-try-island'; function keep() { localStorage.setItem(KEPT, JSON.stringify(isle.saved())); location.reload(); }
+const bar = document.getElementById('bar'), doB = document.createElement('button'), fastB = document.createElement('button'), keepB = document.createElement('button'); bar.append(doB, fastB, keepB); doB.onclick = () => use(); fastB.onclick = () => fast(); keepB.textContent = 'Keep it and load again'; keepB.onclick = keep;
+function buttons() { const w = prompt(); doB.hidden = !w; doB.textContent = w ? w[0].toUpperCase() + w.slice(1) : ''; fastB.textContent = isle.speed === 1 ? 'Let the days go by' : 'The days go by ' + isle.speed + ' times as fast'; bar.hidden = false; }
 // ---- each frame: what a page does with the island (README.md) ----
 function draw(dt) {
   walk(dt); const him = look();
@@ -47,15 +69,17 @@ function draw(dt) {
 let running = true, said = 0;
 function loop(now) {
   requestAnimationFrame(loop); const gap = now - last; last = now; if (!running) return; if (inside && first.length < 90) first.push(+gap.toFixed(1));
-  if (inside) { draw(Math.min(0.1, gap / 1000)); if (now - said > 500) { said = now; const h = isle.hour, n = isle.near(me.x, me.z, 60).animals.sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]; line.textContent = String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor(h % 1 * 60)).padStart(2, '0') + (n ? ' · nearest animal: ' + n.name + ', ' + Math.round(Math.hypot(n.x - me.x, n.z - me.z)) + ' m, ' + n.doing : '') + ' · arrows or WASD walk, Shift runs, drag looks, V from behind'; } return; }
+  if (inside) { draw(Math.min(0.1, gap / 1000)); if (now - said > 250) { said = now; buttons(); const h = isle.hour, n = isle.near(me.x, me.z, 60).animals.sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]; line.textContent = (hand.said && now < hand.until ? hand.said + ' · ' : '') + String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor(h % 1 * 60)).padStart(2, '0') + (n ? ' · nearest animal: ' + n.name + ', ' + Math.round(Math.hypot(n.x - me.x, n.z - me.z)) + ' m, ' + n.doing : '') + ' · arrows or WASD walk, Shift runs, drag looks, V from behind'; } return; }
   loading.push([+gap.toFixed(1), line.textContent]); wait.rotation.set(now / 900, now / 700, 0); camera.position.set(0, -499.4, 3); camera.rotation.set(-0.2, 0, 0, 'YXZ'); renderer.toneMappingExposure = 1; renderer.render(scene, camera);
 }
 requestAnimationFrame(loop);
 
 // ---- the island, made beside the turning box ----
 const eyeCam = new THREE.PerspectiveCamera(60, camera.aspect, 0.1, 40000); eyeCam.position.set(at.x, (C ? C.y : 30) + EYE, at.z);
-isle = await makeIsland({ renderer, scene, camera, eye: eyeCam, tier, ...lights, clearing: C, hour: +(Q.get('hour') || 8), person: true, gentle: Q.get('quick') !== '1', worker: Q.get('worker') !== '0', onProgress: (f, words) => { share = f; line.textContent = words + ' ' + Math.round(f * 100) + ' %'; }, onTrouble: (t) => window.__oops(t) });
+let savedNow = null; try { if (Q.get('fresh') !== '1') savedNow = JSON.parse(localStorage.getItem(KEPT) || 'null'); } catch (e) { /* (no storage here: a fresh island) */ }
+if (window.__saved) savedNow = window.__saved;
+isle = await makeIsland({ renderer, scene, camera, eye: eyeCam, tier, ...lights, clearing: C, saved: savedNow, hour: +(Q.get('hour') || 8), person: true, gentle: Q.get('quick') !== '1', worker: Q.get('worker') !== '0', onProgress: (f, words) => { share = f; line.textContent = words + ' ' + Math.round(f * 100) + ' %'; }, onTrouble: (t) => window.__oops(t) });
 isle.dials.on('sharpness', (v) => { sharp = v; fit(); });
 await isle.loaded; me.y = isle.heightAt(me.x, me.z); scene.remove(wait); lamp.intensity = 0; inside = true;
 if (C && Q.get('ring') === '1') { const p = []; for (let i = 0; i <= 256; i++) { const a = i / 256 * 2 * Math.PI, x = C.x + Math.cos(a) * R, z = C.z + Math.sin(a) * R; p.push(new THREE.Vector3(x, isle.heightAt(x, z) + 0.06, z)); } const ring = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 512, 0.05, 6), new THREE.MeshBasicMaterial({ color: 0xffe27a })); scene.add(ring); }
-window.TRY = { isle, me, C, scene, camera, renderer, loading, first, keys, draw, run(on) { running = on; }, get inside() { return inside; } };
+window.TRY = { isle, me, front, use, fast, hand, prompt, C, scene, camera, renderer, loading, first, keys, draw, run(on) { running = on; }, get inside() { return inside; } };

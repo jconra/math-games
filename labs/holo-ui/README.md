@@ -28,10 +28,12 @@ hides the lab's own windows and `?board` shows the ten things alone (both for pi
 - `frame.js` the one border every panel uses (`drawFrame`: cuts and steps, all level, upright or 45 degrees), slots, buttons, tabs
 - `type.js` the letters; `holo.js` a panel of light (`Panel`), the light from its emitter (`makeCone`), scan lines, flicker
 - `items.js` the ten things in code, wire and textured (under the pointer each spins as a wave of texture crosses it); `board.js` all ten side by side
-- `inventory.js` the crate and what you carry; `chop.js` the prompt, chopping, the fall; `beam.js` the storage bar and beam
+- `inventory.js` the crate and what you carry; `chop.js` the prompt, chopping, the fall; `beam.js` the storage bar and beam (whole logs and
+  stones of light; berries as round beads, one each)
+- `figure.js` a person drawn as lines, and a tool's mesh; `hungry.js` the hunger sign: both without anything of this page, so a game can ask for them
 - `ask.js` the question on its card at any thing, its Help, and the ring for math off; `askpics.js` its pictures; `questions.js`
   the lab's own Questions window. What is asked, the answers and the Help's steps: `mathwood-valley/src/math/gathering.js`
-- `marks.js` the partner's marker and the hunger sign; `map.js` both maps; `plan.js` the fence and the blue grid
+- `marks.js` the partner's marker, and where the hunger sign hangs here; `map.js` both maps; `plan.js` the fence and the blue grid
 - `logic.js` the sums, with no drawing in them (tested); `dials.js` every costly effect
 - `swing.js` the axe's swing as sums (tested): where the axe, the hands along it and the body are at every moment, when each
   blow lands; `grip.js` lays a person on it: a tool in a closed hand, both hands on the axe, the feet planted
@@ -40,6 +42,16 @@ hides the lab's own windows and `?board` shows the ten things alone (both for pi
 
 `node --test labs/holo-ui/tests/*.test.mjs`. After changing files: `node labs/holo-ui/tools/tags.mjs <the commit now live>` sets
 the `?v=` numbers.
+
+## For the game: what you carry
+
+`inventory.js` `makeInventory(A)`, `beam.js` `makeBeam(A)`, `hungry.js` `makeHungry(parent)`, `figure.js` and `grip.js` serve this lab and
+Mathozoic Island alike. Each takes what the page hands it (its scenes, its camera, a store, the three numbers: said at the head of each file) and
+asks for nothing of this page's. `mathozoic-island/src/carry.js` is the example of a game doing so, and where a game's own calls are.
+
+- A page's own tabs, how much a berry gives and how much of the view it fills: `A.tabs`, `A.gives`, `A.share`, left out here
+- `beam.warm(true)`, a picture, `beam.warm(false)`: everything drawn once behind a loading notice
+- `fits(store, id, n, onWay)` (logic.js) with `beam.onWay`: what goes in, counting what is still in the air
 
 ## For the game: a question at a tree, a boulder, a bush
 

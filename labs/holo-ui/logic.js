@@ -37,6 +37,12 @@ export function add(s, id, n) {
   if (at) at.n += k; else s.slots[s.slots.indexOf(null)] = { id, n: k };
   return k;
 }
+// how many of n more would fit once everything on its way in has landed (coming: [{ id, n }, ...]): what is promised a place is never lost to
+// a second thing picked up before it is in
+export function fits(s, id, n, coming = []) {
+  const s2 = { limit: s.limit, slots: s.slots.map((q) => q && { ...q }) }; for (const c of coming) add(s2, c.id, c.n);
+  return Math.min(Math.max(0, n), room(s2, id));
+}
 export function take(s, i, n = Infinity) {
   const q = s.slots[i]; if (!q) return null;
   const k = Math.min(n, q.n); q.n -= k; if (!q.n) s.slots[i] = null;
@@ -63,6 +69,10 @@ export function bestTool(s, tool) {
   for (const q of s.slots) if (q && ITEMS[q.id].tool === tool && (!best || ITEMS[q.id].tier > ITEMS[best].tier)) best = q.id;
   return best;
 }
+
+// the tools behind the number keys, in the same order whatever slot each is in: five places, the empty ones null
+export const HANDY = ['spear', 'axe', 'ironaxe'];
+export const toolsIn = (s) => { const have = HANDY.filter((id) => count(s, id)); return Array.from({ length: 5 }, (_, i) => have[i] || null); };
 
 // ── a tree ──
 export const CHOPS_AN_INCH = 3;

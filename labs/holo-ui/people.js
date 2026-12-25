@@ -1,12 +1,10 @@
 // YOU AND YOUR PARTNER: two of Pi Nebula's crew (kit/crew.js) in its field researchers' clothes, stand-ins until the game's
 // own people are chosen. A tool picked goes into the closed hand (grip.js); the partner goes about the clearing on small errands,
-// which the marker over them names. And the wireframe figure for the inventory: this same person, drawn as lines.
+// which the marker over them names. The wireframe figure for the inventory, this same person drawn as lines: figure.js.
 import * as THREE from 'three';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadCrew, makeCrew } from '../../pi-nebula/kit/crew.js';
 import { addMoves } from '../../pi-nebula/src/moves.js';
-import { solidMaterial, toolModel, PX } from './items.js?v=3';
-import { HU, LIGHT } from './holo.js?v=3';
+import { figureOf, toolMesh } from './figure.js?v=1';
 import { heightAt, SPOT } from './stage.js?v=4';
 import { Grip } from './grip.js?v=1';
 import { besideOf } from './swing.js?v=1';
@@ -36,7 +34,7 @@ export async function makePeople(scene) {
   const lib = await loadCrew(); const [a, b] = await Promise.all([makeCrew(lib, WHO.you, { far: true }), makeCrew(lib, WHO.partner)]), tools = new THREE.Group(); scene.add(tools);
   const you = new Body(a, 0, tools), partner = new Body(b, 1, tools); scene.add(you.root, partner.root); [you.x, you.z] = SPOT.start; you.yaw = Math.PI; const B = a.bones; let hits = 0;
   // ── the tool in the hand: grip.js closes the hand on it ──
-  const mesh = (id) => { const m = new THREE.Mesh(toolModel(id), solidMaterial()); m.castShadow = true; m.frustumCulled = false; return m; }, hold = (id) => you.grip.hold(id, mesh);
+  const hold = (id) => you.grip.hold(id, (k) => toolMesh(k));
   // ── the partner's errands ──
   const jobs = [['Warming by the fire', SPOT.fire[0] + 1.35, SPOT.fire[1] - 0.95, 9, SPOT.fire], ['Looking for berries', 7.0, -2.6, 8, [9, -5]], ['Sorting logs', SPOT.pile[0] + 1.2, SPOT.pile[1] - 0.5, 8, SPOT.pile], ['Keeping watch', 0.6, -7.6, 8, [2, -20]]]; let job = 0, left = 9; [partner.x, partner.z] = jobs[0].slice(1, 3); partner.doing = jobs[0][0]; partner.yaw = -1.9;
   const errand = (dt) => {
@@ -52,22 +50,3 @@ export async function makePeople(scene) {
 }
 // (a tree's trunk where it is cut, metres)
 const trunkOf = (t) => ({ x: t.x + t.mid[0], z: t.z + t.mid[1], y: t.y, radius: t.girth });
-
-// ── THE FIGURE: the person's own body as they stand, taken once, its far triangles for the lines, shown as a wireframe ──
-const FV = `attribute vec3 aBary; varying vec3 vB, vN, vE; varying float vY; void main() { vB = aBary; vN = normalMatrix * normal; vec4 e = modelViewMatrix * vec4( position, 1.0 ); vE = -e.xyz; vY = position.y; gl_Position = projectionMatrix * e; }`;
-const FF = `varying vec3 vB, vN, vE; varying float vY; uniform float uPx, uAlpha, uTime, uOpen; uniform vec2 uScan;
-void main() {
-  vec3 w = vB / max( fwidth( vB ), vec3( 1e-5 ) ); float q = min( min( w.x, w.y ), w.z ), big = 1.0 / max( max( max( fwidth( vB.x ), fwidth( vB.y ) ), fwidth( vB.z ) ), 1e-5 ), few = smoothstep( 1.0, 9.0, big ), line = ( 1.0 - smoothstep( uPx * 0.25, uPx * 0.25 + 0.95, q ) ) * mix( 0.14, 0.62, few );
-  float rim = pow( 1.0 - abs( dot( normalize( vN ), normalize( vE ) ) ), 2.2 ), sweep = exp( -pow( ( vY - fract( uTime * 0.16 ) * 2.3 + 0.2 ) * 9.0, 2.0 ) ) * uScan.y;
-  if ( vY > uOpen * 2.0 ) discard;
-  float k = 0.05 + line * 0.75 + rim * 0.75 + sweep * ( 0.12 + line * 0.7 ); gl_FragColor = vec4( mix( vec3( 0.16, 0.55, 1.0 ), vec3( 0.7, 0.92, 1.0 ), clamp( rim + line * 0.4, 0.0, 1.0 ) ) * k, 0.18 + k * 0.3 ) * uAlpha;
-}`;
-function figureOf(c) {
-  c.setFar(true); c.root.updateMatrixWorld(true); const inv = c.root.matrixWorld.clone().invert(), pos = [], v = new THREE.Vector3();
-  c.root.traverse((o) => { if (!o.isMesh || !o.visible) return; const g = o.geometry, ix = g.index, n = ix ? ix.count : g.attributes.position.count, m = inv.clone().multiply(o.matrixWorld), start = g.drawRange.start, end = Math.min(n, start + g.drawRange.count), at = g.attributes.position;
-    const all = new Float32Array(at.count * 3); for (let i = 0; i < at.count; i++) { v.fromBufferAttribute(at, i); if (o.isSkinnedMesh) o.applyBoneTransform(i, v); v.applyMatrix4(m); v.toArray(all, i * 3); }
-    for (let i = start; i < end; i++) { const k = (ix ? ix.getX(i) : i) * 3; pos.push(all[k], all[k + 1], all[k + 2]); } });
-  c.setFar(false); let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g = mergeVertices(g, 0.0015); g.computeVertexNormals(); g = g.toNonIndexed(); const n = g.attributes.position.count, b = new Float32Array(n * 3); for (let i = 0; i < n; i++) b[i * 3 + i % 3] = 1; g.setAttribute('aBary', new THREE.BufferAttribute(b, 3));
-  const u = { uAlpha: { value: 1 }, uOpen: { value: 1 }, uPx: PX, uTime: HU.uTime, uScan: HU.uScan }, group = new THREE.Group(), first = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true })), body = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, vertexShader: FV, fragmentShader: FF, ...LIGHT, depthFunc: THREE.LessEqualDepth }));
-  first.renderOrder = 1; body.renderOrder = 2; first.frustumCulled = body.frustumCulled = false; group.add(first, body); group.userData = { u, first, body, triangles: n / 3 }; return group;
-}

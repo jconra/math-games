@@ -1,10 +1,10 @@
 // WHAT STOPS A WALKER, indoors and out: the lab's walls, doors and furniture (pi-nebula/src/walls.js, as the station's), the trunks and
-// the animals (labs/dino/walk.js), water deeper than the waist and ground too steep. The land file's boulders do not: nothing draws
-// them yet, and nobody is stopped by what cannot be seen. Plain arithmetic, no page (tests/stops.test.mjs).
+// the animals, the boulders and their pieces, trees lying felled and stumps (labs/dino/walk.js: a stump lets you round it), water deeper
+// than the waist and ground too steep. Plain arithmetic, no page (tests/stops.test.mjs).
 //   const W = makeWays({ walls, land })   land(): the island, or null while the lab is still in its yard: { near(x, z, r), waterDepthAt, heightAt }
 //   W: the walls as they are, but W.move(pos, dx, dz, r) meets the things outside too, and W.reach(from, dir, len) (a camera's line)
-//   stops at a trunk and at an animal; W.wading(x, z): how deep the water stands (m); W.clear(ax, az, bx, bz): could someone walk straight there
-import { step, things, inside, BODY } from '../../labs/dino/walk.js?v=1';
+//   stops at an animal and at a boulder; W.behind(x, z): the shapes of those; W.ground(x, z): the land's height; W.wading(x, z): how deep the water stands (m); W.clear(ax, az, bx, bz): could someone walk straight there
+import { step, things, inside, BODY } from '../../labs/dino/walk.js?v=2';
 // head: heights over the feet a head is felt at, and its half width; aside: how far to the side a way round something small is looked for, nearest first; apart: middles, metres, that two people keep between them (squeeze: pushed at for `pushed` seconds);
 // waist: metres of water that stop you; slow: how much of your pace is left at that depth; steep: metres up for each metre along
 export const OUT = { waist: 1.0, slow: 0.45, steep: 1.15, round: 4, tall: 0.45, apart: 0.84, squeeze: 0.5, pushed: 1.4, aside: [0.12, 0.24, 0.36, 0.48, 0.6, 0.72], head: [1.56, 1.7], brow: 0.16 };
@@ -24,7 +24,7 @@ export function lineTo(s, from, dir, len) {
 }
 export function makeWays({ walls, land }) {
   // (what is near, asked once a frame for each place it is asked of)
-  let kept = []; const near = (L, x, z) => { for (const k of kept) if (Math.hypot(k.x - x, k.z - z) < 1.5) return k; const n = L.near(x, z, OUT.round + 3), s = things(n); n.animals.filter((a) => a.air < 2).forEach((a, i) => { s[n.trunks.length + i].top = a.y + Math.max(0.3, a.long * OUT.tall); }); const k = { x, z, shapes: s }; kept.push(k); return k; };
+  let kept = []; const near = (L, x, z) => { for (const k of kept) if (Math.hypot(k.x - x, k.z - z) < 1.5) return k; const n = L.near(x, z, OUT.round + 3), s = things(n); n.animals.filter((a) => a.air < 2).forEach((a, i) => { s[n.trunks.length + i].top = a.y + Math.max(0.3, a.long * OUT.tall); }); const k = { x, z, shapes: s, sight: s.slice(n.trunks.length).filter((q) => !q.low) }; kept.push(k); return k; };
   const W = Object.create(walls);
   // THE HEAD: the walls are felt up to a person's shoulders (pi-nebula/src/walls.js BODY.heights); a bar at the height of the eyes stops them too
   const head = (x, y, z) => { for (const h of OUT.head) { if (walls.solidAt(x, y + h, z)) return false; for (let i = 0; i < 6; i++) if (walls.solidAt(x + Math.cos(i * 1.047) * OUT.brow, y + h, z + Math.sin(i * 1.047) * OUT.brow)) return false; } return true; };
@@ -74,7 +74,10 @@ export function makeWays({ walls, land }) {
   const outsideOf = (L, w, y) => ({ waterDepthAt: L.waterDepthAt, heightAt: (x, z) => w.floorAt(x, z, y + 0.6, 1.6) ?? L.heightAt(x, z) });
   // (walls and doors by themselves: the view weighs trunks and people its own way, behind.js)
   W.wallsOnly = (from, dir, len) => walls.reach(from, dir, len);
-  W.reach = (from, dir, len) => { let t = walls.reach(from, dir, len); const L = land(); if (!L) return t; for (const s of near(L, from.x, from.z).shapes) t = Math.min(t, lineTo(s, from, dir, t)); return t; };
+  // (never a trunk: the island takes one that stands between you and the view away whole, labs/dino/sight.js; and over a stump one sees)
+  W.behind = (x, z) => { const L = land(); return L ? near(L, x, z).sight : []; };
+  W.ground = (x, z) => { const L = land(); return L ? L.heightAt(x, z) : -Infinity; };
+  W.reach = (from, dir, len) => { let t = walls.reach(from, dir, len); const L = land(); if (!L) return t; for (const s of near(L, from.x, from.z).sight) t = Math.min(t, lineTo(s, from, dir, t)); return t; };
   // could someone walk straight from a to b? felt every 30 cm at the height of the floor there. y: how high the feet are at a (left out: on
   // the ground; inside the lab it must be given, for the highest floor there is the roof)
   W.clear = (ax, az, bx, bz, y = null) => {
@@ -90,3 +93,6 @@ export function makeWays({ walls, land }) {
   };
   return W;
 }
+// the nearest spot to (x, z) where someone can stand (a saved game: an animal may have come to stand where you were): ok(x, z) says; or null
+export function spotNear(x, z, ok, far = 8) { if (ok(x, z)) return [x, z]; for (let r = 0.4; r <= far; r += 0.4) for (let k = 0, n = Math.ceil(r * 8); k < n; k++) { const a = k / n * Math.PI * 2, p = [x + Math.sin(a) * r, z + Math.cos(a) * r]; if (ok(...p)) return p; } return null; }
+export const roomFor = (W, land, y = null) => (x, z) => { const f = y ?? land.heightAt(x, z); return land.waterDepthAt(x, z) < OUT.waist * 0.9 && !W.near(x, z).some((s) => inside(s, x, z, BODY + 0.05)[0] > 0) && W.free(x, W.floorAt(x, z, f + 0.6, 1.6) ?? f, z); };

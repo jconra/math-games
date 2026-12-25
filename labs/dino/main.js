@@ -27,7 +27,7 @@ import { nameOf } from '../ecosystem-rt/story.js?v=34';
 import { HAZE, SHADE } from './air.js?v=2';
 import { makeCamera } from './orbit.js?v=1';
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
-import { makeIsland, prepare } from './island.js?v=2';
+import { makeIsland, prepare } from './island.js?v=3';
 import { Body, makeMarks } from './bodies.js?v=17';
 import { BUDGET } from './lod.js?v=1';
 import { KIND_COLOUR } from './models.js?v=3';
@@ -96,7 +96,7 @@ const M3 = makeMarks(), marks = {
 };
 
 // ---- the island (island.js), all at once as this page has always had it; ?worker=0: its run on this page, for films a frame at a time ----
-const isle = await makeIsland({ renderer, scene, camera, tier, settings: S, worker: Q.get('worker') !== '0', textured: Q.get('ground') !== '0', view: VIEW, marks, start: false,
+const isle = await makeIsland({ renderer, scene, camera, tier, settings: S, worker: Q.get('worker') !== '0', textured: Q.get('ground') !== '0', view: VIEW, marks, start: false, gather: Q.get('gather') === '1',          // (the berry bushes and the boulders of slice 2: left out here unless the address says ?gather=1)
   onProgress: (_, words) => say(words), onTrouble: (t) => window.__oops(t), onMessage: (m) => heard(m) });
 const { L, land, ground, seabed, sound, sun, st, post, simNow, at, drawn, counts, young, nowDoing } = isle;
 if (Q.get('speed')) isle.setSpeed(+Q.get('speed'));
