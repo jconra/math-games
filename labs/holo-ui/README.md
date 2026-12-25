@@ -79,7 +79,6 @@ the head of the file); the lab's own is `onMap()` in `main.js`, the game's is `m
   `M.read(near, far)` when they are ready (`{ n, cell, data }`, a place of water with `WET` added). The graphics card reads a grid by the same sum as
   `maplogic.js` `landAt`; the net it is drawn on is held to the land's own places, so nothing slides as you walk
 - `M.warm(true, camera)`, a picture, `M.warm(false)`: everything drawn once behind a loading notice
-- The N on this lab's small map goes round the wrong way, as it always has (`north` in `onMap()`): left out, as in the game, it is where north is
 
 ## For the game: a question at a tree, a boulder, a bush
 

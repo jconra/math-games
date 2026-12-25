@@ -97,7 +97,8 @@ export function makeHands(A) {
   }
   // where the thing being made is: on the ground, at the work, held up to be taken (its frame's origin and turn)
   function toolAt(t) {
-    const L = W.line, T = W.T, up = W.stick ? seg(t, L.shut, L.up) : 1, turn = seg(t, L.turn, L.turn + 0.45), h = [AT.h, AT.up.h], e = [AT.e, AT.up.e], q = basis(way(e[0]), way(h[0])).slerp(basis(way(e[1]), way(h[1])), turn), J = at(AT.joint).lerp(at(AT.up.joint), turn).add(way([0, -0.17, 0.05]).multiplyScalar(P ? P.r * up : 0)), y = W.stick ? (W.id === 'spear' ? 0.43 : 0.33) : -0.05; J.y += W.rise || 0;
+    const L = W.line, T = W.T, up = W.stick ? seg(t, L.shut, L.up) : 1, turn = seg(t, L.turn, L.turn + 0.45), h = [AT.h, AT.up.h], e = [AT.e, AT.up.e], q = basis(way(e[0]), way(h[0])).slerp(basis(way(e[1]), way(h[1])), turn), J = at(AT.joint).lerp(at(AT.up.joint), turn).add(way([0, -0.17, 0.05]).multiplyScalar(P ? P.r * up : 0)), y = W.stick ? (W.id === 'spear' ? mix(0.43, T.carry + 0.06, turn) : 0.33) : -0.05;   // (a spear is long: it goes up through the hands till the place it is carried by is before them)
+    J.y += W.rise || 0;
     const p = J.clone().sub(V3(0, y * T.k, 0).applyQuaternion(q));
     if (W.stick && up < 1) { const s = W.parts.find((o) => o.id === 'stick'), p0 = s.home.clone().sub(V3(0, W.low * T.k, 0).applyQuaternion(s.q)); p.lerp(p0, 1 - up); q.copy(s.q.clone().slerp(q, up)); p.y += Math.sin(up * Math.PI) * 0.03; } W.head.p.copy(p); W.head.q.copy(q); return W.head;
   }
@@ -113,7 +114,7 @@ export function makeHands(A) {
     for (const p of w.parts) if (p.id === 'stick') { const m = p.real.mesh, side = p.n ? way([0, 0, 0.08 * S]).multiplyScalar(1 - seg(t, L.shut, L.up)) : V3(); m.position.copy(tool.p).add(side); m.quaternion.copy(tool.q); m.scale.setScalar(1); }
     // THE LEFT HAND: on the stick (or round the stone that is being struck)
     const Lh = H.L; Lh.share = seg(t, 0.02, L.grab) * (1 - seg(t, L.end - 0.12, L.end + 0.05)); Lh.fist = mix(0.25, 1, seg(t, L.grab - 0.06, L.shut)) * (1 - 0.8 * seg(t, L.end - 0.14, L.end));
-    if (w.stick) { Lh.p.copy(onTool(w.low + (w.id === 'spear' ? 0 : 0.2) * seg(t, L.turn - 0.1, L.turn + 0.4))); Lh.q.copy(tool.q); Lh.rad = T.thick(w.low) * T.k; }
+    if (w.stick) { Lh.p.copy(onTool(w.low + 0.2 * seg(t, L.turn - 0.1, L.turn + 0.4))); Lh.q.copy(tool.q); Lh.rad = T.thick(w.low) * T.k; }
     else { const u = seg(t, L.shut, L.up); Lh.rad = 0.045; const g = a.home.clone(); a.lies ||= at([0.13, 0.06, 0.52], true); g.copy(a.lies); Lh.p.copy(g).lerp(onTool(-0.14, 0), u); Lh.q.copy(basis(fwd, way([-1, 0.1, 0.1]))).slerp(tool.q, u); }
     // THE RIGHT HAND
     const Rh = H.R; Rh.share = seg(t, 0.02, L.grab); let p = V3(), q = Q4(), f = mix(0.25, 1, seg(t, L.grab - 0.06, L.shut)), rad = 0.042;
