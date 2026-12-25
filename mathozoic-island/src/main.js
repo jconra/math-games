@@ -130,7 +130,7 @@ function use() { if (!offered && lying) { carry.ground.lift(lying); return; } if
 function atDoor(dt, move) {
   const to = lab.heading(planOf(me.pos)[1] > 10 ? Math.PI : 0), off = Math.abs(Math.atan2(Math.sin(to - me.heading), Math.cos(to - me.heading))); if (move.mag > 0.3) hands.let(); const h = hands.step(dt, { p: planOf(me.pos), at: door.at, off });
   if (h.touch) { if (door.open && between()) hands.let(); else moveDoor(); }
-  if (hands.on && !(move.mag > 0.3 && door.moving)) people.walk(dt, me, h.to ? flat(P3([h.to[0], 0, h.to[1]])) : null, h.v, { face: to }); else { people.turnOff(me); me.update(dt, { move, run: false, yaw: view.yaw, others, ...people.legs(me) }); people.pace(me); }
+  if (hands.on && !(move.mag > 0.3 && door.moving)) people.walk(dt, me, h.to ? flat(P3([h.to[0], 0, h.to[1]])) : null, h.v, { face: to }); else { people.turnOff(me); me.update(dt, { move, run: false, yaw: view.yaw, others }); people.pace(me); }
   if (h.hands) { const f = [Math.sin(to), 0, Math.cos(to)]; HOLDS.hands = h.hands.map(([x, y, z]) => { const q = P3([x, 0, z]); return [q.x, me.drawnY + y, q.z]; }); HOLDS.palms[0] = HOLDS.palms[1] = f; HOLDS.share[0] = HOLDS.share[1] = h.share; setHold(me.moves, HOLDS); me.held = true; } else if (me.held) { me.held = false; me.moves.hold = null; }
 }
 // (is anyone in the doorway, or your partner on the other side of it? Then it is not shut)
@@ -226,7 +226,7 @@ function step(dt, ext = null) {
   // (stopped in the control room's doorway: the last two steps in are taken for you, control.js)
   const goIn = stepIn.step(dt, { p: planOf(me.pos), moving: move.mag > 0.08, wanted: opening.step === 'follow' && arrive.done && !here });
   carry.before(dt, lab.S.after && opening.after('door') && !held);
-  if (hands.on) atDoor(dt, move); else if (goIn) people.walk(dt, me, flat(P3([goIn[0], 0, goIn[1]])), 1.25, { others }); else { if (me.held) { me.held = false; me.moves.hold = null; } if (me.turning?.on) { if (move.mag > 0.08) people.turnOff(me); else people.turnOn(dt, me, me.heading); } me.update(dt, { move: carry.push(move), run, yaw: view.yaw, others, ...people.legs(me), ...carry.gait(run) }); people.pace(me); } walked += me.speed * dt; people.heed(me, null);
+  if (hands.on) atDoor(dt, move); else if (goIn) people.walk(dt, me, flat(P3([goIn[0], 0, goIn[1]])), 1.25, { others }); else { if (me.held) { me.held = false; me.moves.hold = null; } if (me.turning?.on) { if (move.mag > 0.08) people.turnOff(me); else people.turnOn(dt, me, me.heading); } me.update(dt, { move: carry.push(move), run, yaw: view.yaw, others, ...carry.gait(run) }); people.pace(me); } walked += me.speed * dt; people.heed(me, null);
   if (opening.step === 'talk') { talk(dt); } else if (people.seated.length) talk(dt);
   partnerStep(dt);
   // (someone standing outdoors is kept on the ground as it is drawn just now: it is drawn finer near you and coarser far off)
@@ -256,6 +256,16 @@ const blind = new THREE.PerspectiveCamera(1, 1, 0.01, 0.02), dot = new THREE.Web
 // (the governor's "shadows off": the island casts none, but the lab still keeps the sun out of its rooms, so its own plain shapes and the people
 // are drawn into the sun's picture by themselves, a few hundred triangles; and no material has to be made again)
 function shadeOnly() { const g = isle.group.visible; isle.group.visible = false; blind.position.copy(camera.position).setY(camera.position.y + 5000); renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(dot); renderer.render(scene, blind); renderer.setRenderTarget(null); isle.group.visible = g; }
+// the programs that draw the island's shadows, made while the wait still hides everything: one stand-in, too small to see, for each kind of thing that
+// casts one. three.js makes them only when they are first needed; and every other program, made ahead or not, is waited for at its first use: asked for
+// its uniforms, each is waited for here. Together they were most of the one long frame under the flash
+let allMade = false;
+function makeAll() {
+  allMade = true; const kinds = new Map(), own = new THREE.Group(), casts = sun.castShadow; own.scale.setScalar(1e-4); own.position.copy(sun.target.position);
+  scene.traverse((o) => { if (!o.isMesh || o.isSkinnedMesh || !o.castShadow) return; const m = [].concat(o.material)[0], d = o.customDepthMaterial, k = [d ? d.customProgramCacheKey() : 'plain', !!o.isInstancedMesh, !!o.instanceColor, m.side, m.shadowSide].join(); if (!kinds.has(k)) kinds.set(k, [o, m, d]); });
+  for (const [o, m, d] of kinds.values()) { const b = new THREE.MeshBasicMaterial({ side: m.side }); b.shadowSide = m.shadowSide; const q = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, b, 1) : new THREE.Mesh(o.geometry, b); if (o.instanceColor) q.setColorAt(0, new THREE.Color()); if (d) q.customDepthMaterial = d; q.castShadow = true; q.frustumCulled = false; own.add(q); }
+  scene.add(own); sun.castShadow = true; shadeOnly(); sun.castShadow = casts; scene.remove(own); for (const q of own.children) { q.material.dispose(); q.dispose?.(); } renderer.shadowMap.needsUpdate = true; for (const q of renderer.info.programs) q.getUniforms();
+}
 const persons = { t: 0 };
 function light(dt, cam) {
   if (!lab.S.after) {
@@ -319,7 +329,7 @@ const WAITS = 20000; let coverTo = 0;                   // (on a slow machine no
 const uncover = () => { covered = false; mark('shown'); $('wait').classList.add('gone'); setTimeout(() => { $('wait').hidden = true; $('wait').style.display = 'none'; }, 900); };
 // (each picture waited on to its end: the graphics card's work on the first ones, half a second of it, would else come due once the wait is gone)
 const GL = renderer.getContext(), dot1 = new Uint8Array(4);
-function behindTheWait(now, gap) { if (!isleReady && !trouble && now - coverFrom < WAITS) return; step(0); draw(0); GL.readPixels(0, 0, 1, 1, GL.RGBA, GL.UNSIGNED_BYTE, dot1); quick = gap < 34 ? quick + gap : 0; if (quick > 150 || trouble || (coverTo ||= now) + 1500 < now) uncover(); }
+function behindTheWait(now, gap) { if (!isleReady && !trouble && now - coverFrom < WAITS) return; if (isleReady && !allMade) makeAll(); step(0); draw(0); GL.readPixels(0, 0, 1, 1, GL.RGBA, GL.UNSIGNED_BYTE, dot1); quick = gap < 34 ? quick + gap : 0; if (quick > 150 || trouble || (coverTo ||= now) + 1500 < now) uncover(); }
 step(0); draw(0); mark('first'); coverFrom = performance.now(); if (HOLD || from) uncover();
 window.__game = { carry, SAVE, saver, plain, tryOne, THREE, renderer, scene, camera, get isle() { return isle; }, lab, walls, ways, people, me, partner, view, signs, sounds, opening, meeting, guide, way, arrive, after, comes, inside, hands, door, input, places, G, DIALS, feet, frames, holdLog, log, step, draw, state, LANDED, planOf, use, eyes, run(on) { running = on; last = performance.now(); }, get isleReady() { return isleReady; }, get ready() { return !covered; } };
 requestAnimationFrame(loop);
