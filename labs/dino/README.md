@@ -31,7 +31,7 @@ await isle.loaded;                                    // the plants and the anim
 | `onTrouble(text)` | something could not be loaded, or the simulation stopped |
 | `view`, `marks`, `onMessage`, `textured`, `start` | the lab's own: its switches, highlight and charts |
 
-**How the loading goes.** `makeIsland` gives the island back when the long pieces are done; `isle.loaded` goes on in small ones. WORST_FRAMES
+**How the loading goes.** `makeIsland` gives the island back when the long pieces are done; `isle.loaded` goes on in small ones. Measured on a desktop with a simple page drawing meanwhile (normal, three runs): 12 to 13 s in all and about 600 frames, of which 16 to 18 took longer than 50 ms. One is much the longest: 1.1 to 1.2 s near the start, while the plant library paints its leaves in one go (potato and gaming, one run each: 1.3 and 1.4 s). That piece is inside `labs/flora` and cannot be cut from here, so have nothing moving on the screen when `onProgress` says "Painting the leaves" at 3 to 5 %. The next longest is 0.2 to 0.27 s (0.3 to 0.4 s at potato and gaming), the rest below that. After `ready` the second island frame takes about 0.1 s, and then they are steady.
 
 ## Each frame
 
@@ -65,7 +65,7 @@ renderer.render(scene, camera);
 
 ## The dials
 
-`isle.dials` (`dials.js`), the same shape as the holograms' (`labs/holo-ui/dials.js`): `DIALS[name]` is `{ name, label, about, steps, step, value, set(step) }`, the lowest step first; `on(name, fn)` listens; `ORDER` is what to give up first; `setTier(tier)` sets one step for each. The island works at step 0 of all of them. The first time a dial is turned to a step the page has not drawn yet, that one frame can be long (on a desktop 0.05 to 0.45 s: shadows off, the finest plants, bark and soil are the longest); after that it is not. No turn makes a plant pop: grass sinks and grows again, far plants sink, trees change over a kind a frame.
+`isle.dials` (`dials.js`), the same shape as the holograms' (`labs/holo-ui/dials.js`): `DIALS[name]` is `{ name, label, about, steps, step, value, set(step) }`, the lowest step first; `on(name, fn)` listens; `ORDER` is what to give up first, what is missed least at its head: a judgement of looks, not a measured order of cost (on the desktop it was tried on, no single dial moved a frame by more than about 1 ms); `setTier(tier)` sets one step for each. The island works at step 0 of all of them. The first time a dial is turned to a step the page has not drawn yet, that one frame can be long (on a desktop 0.05 to 0.45 s: shadows off, the finest plants, bark and soil are the longest); after that it is not. No turn makes a plant pop: grass sinks and grows again, far plants sink, trees change over a kind a frame.
 
 | dial | steps | potato, normal, gaming |
 |---|---|---|
