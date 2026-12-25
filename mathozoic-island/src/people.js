@@ -77,18 +77,25 @@ export async function makePeople({ lib, scene, walls, places, you = 'man', other
   // put there by Pi Nebula's own leg sums (moves.js M.bed, `crouch`: worn over the standing clip, the hips where that has them)
   const bone = (P, n) => { P.bones ||= {}; if (P.bones.of !== P.c) { P.bones = { of: P.c }; P.c.root.traverse((o) => { if (o.isBone) P.bones[o.name] = o; }); } return P.bones[n]; }, tA = new THREE.Vector3(), tB = new THREE.Vector3();
   const ankle = (P, s) => { const L = bone(P, 'LowerLeg' + s); L.updateWorldMatrix(true, false); return tA.setFromMatrixPosition(L.matrixWorld).addScaledVector(tB.setFromMatrixColumn(L.matrixWorld, 1).normalize(), P.moves.body.b); };
+  // Standing at ease they have their weight on one leg (moves.js THE STANCE, its share M.standNow): that goes first, in `settle` seconds, for it is
+  // not worn with M.bed and would be gone between two pictures, a shoe with it; and it comes back by itself when the turn is done. Called away in
+  // the middle of a turn, the shoes are let go in `letGo` seconds as they walk off
+  const EASE = { settle: 0.2, letGo: 0.25 }, soft = (u) => u * u * (3 - 2 * u), stance = (M, share, dt) => { M.standNow = 1 + (share - 1) * Math.exp(5 * dt); };      // (moves.js eases it toward 1 once more before it is drawn: allowed for)
   function turnOn(dt, P, to) {
-    const T = P.turning ||= Object.assign(makeTurn(), { on: false, k: 0, ys: [0, 0] });
-    if (!T.on) {
-      const h = P.heading, c = Math.cos(h), s = Math.sin(h), own = ['L', 'R'].map((q, i) => { const a = ankle(P, q), x = a.x - P.pos.x, z = a.z - P.pos.z; T.ys[i] = a.y - P.drawnY; return [x * c - z * s, x * s + z * c]; }); T.start(h, own); T.on = true; T.k = 0; let n = 0;
+    const T = P.turning ||= Object.assign(makeTurn(), { on: false, set: false, k: 0, off: 0, ys: [0, 0] });
+    if (!T.on) { T.on = true; T.set = false; T.stood = P.moves.standNow; T.pre = T.stood > 0.02 ? 1 : 0; }
+    if (!T.set) {
+      if (T.pre > 0) { T.pre = Math.max(0, T.pre - dt / EASE.settle); stance(P.moves, T.stood * soft(T.pre), dt); return; }
+      const h = P.heading, c = Math.cos(h), s = Math.sin(h), own = ['L', 'R'].map((q, i) => { const a = ankle(P, q), x = a.x - P.pos.x, z = a.z - P.pos.z; T.ys[i] = a.y - P.drawnY; return [x * c - z * s, x * s + z * c]; }); T.start(h, own); T.set = true; T.k = 1; T.off = 0;
       T.bed ||= { crouch: true, hipsStay: true, k: 1, footK: 0, legs: 0, lean: 0, roll: 0, out: 0.12, feet: [new THREE.Vector3(), new THREE.Vector3()], pole: new THREE.Vector3(), toes: [new THREE.Vector3(), new THREE.Vector3()], n: 0, get ahead() { return this.toes[this.n++ & 1]; } };      // (ahead: asked for once a leg, the left first)
     }
-    const r = T.step(dt, to), D = T.bed, h = T.from, c = Math.cos(h), s = Math.sin(h); P.heading = r.heading; T.k = r.busy ? Math.min(1, T.k + dt / 0.1) : Math.max(0, T.k - dt / 0.2); D.footK = D.legs = T.k; D.n = 0; D.pole.set(Math.sin(P.heading), 0, Math.cos(P.heading));
+    const r = T.step(dt, to), D = T.bed, h = T.from, c = Math.cos(h), s = Math.sin(h); P.heading = r.heading; T.k = r.busy ? 1 : Math.max(0, T.k - dt / 0.2); D.footK = D.legs = T.k; D.n = 0; D.pole.set(Math.sin(P.heading), 0, Math.cos(P.heading));
     r.feet.forEach((f, i) => { D.feet[i].set(P.pos.x + f.x * c + f.z * s, P.drawnY + T.ys[i] + f.up, P.pos.z - f.x * s + f.z * c); D.toes[i].set(Math.sin(f.heading), 0, Math.cos(f.heading)); if (T.was?.[i] > 0 && f.up === 0) P.landed = true; }); T.was = r.feet.map((f) => f.up); P.moves.bed = D; if (!r.busy && T.k === 0) turnOff(P);
   }
-  const turnOff = (P) => { const T = P.turning; if (T && T.on) { T.on = false; T.stop(); T.was = null; P.moves.bed = null; } };
+  const turnOff = (P) => { const T = P.turning; if (!T || !T.on) return; T.on = false; T.stop(); T.was = null; if (T.set && T.k > 0) T.off = 1; else if (T.set) { P.moves.bed = null; P.moves.standNow = 0; } T.set = false; };
+  const letGo = (dt, P) => { const T = P.turning; if (!T || T.on || !(T.off > 0)) return; const D = T.bed; T.off = Math.max(0, T.off - dt / EASE.letGo); D.footK = D.legs = T.k * soft(T.off); D.n = 0; D.pole.set(Math.sin(P.heading), 0, Math.cos(P.heading)); if (T.off === 0) { P.moves.bed = null; P.moves.standNow = 0; } };
   const People = {
-    legs, turnOn, turnOff,
+    legs, turnOn, turnOff, letGo,
     lib, me, partner, seated, name: W.name, all: [me.c, partner.c, ...seated.map((s) => s.c)], heed, headOf,
     // your partner walked toward a point at v m/s (0: they stand, turned toward `face` if given), as player.js walks anyone
     walk(dt, P, to, v, { face = null, others: who = [] } = {}) {
@@ -97,7 +104,7 @@ export async function makePeople({ lib, scene, walls, places, you = 'man', other
         // (from standing, with where they are going well to one side of them or behind: round with a step or two first, unless they are in a hurry)
         if (P.speed < 0.25 && v < 2.2 && (off > 0.8 || (P.turning?.on && off > 0.45))) turnTo_ = yaw; else { run = v > MOVE.walk; move = { x: 0, y: 1, mag: Math.max(0.085, Math.min(1, v / (run ? MOVE.run : MOVE.walk) / 1.25)) }; } } }
       else if (face != null && P.speed < 0.2) turnTo_ = face;
-      if (turnTo_ != null && (P.turning?.on || Math.abs(wrap(turnTo_ - P.heading)) > 0.12)) turnOn(dt, P, turnTo_); else if (P.turning?.on) { if (move) turnOff(P); else turnOn(dt, P, P.heading); }
+      if (turnTo_ != null && (P.turning?.on || Math.abs(wrap(turnTo_ - P.heading)) > 0.12)) turnOn(dt, P, turnTo_); else if (P.turning?.on) { if (move) turnOff(P); else turnOn(dt, P, P.heading); } letGo(dt, P);
       // (behind you, they run a little faster than you can, or they would never come up with you: MOVE.run is player.js's own top speed, set for
       // this one step and put back)
       const top = MOVE.run; if (run && v > top) MOVE.run = Math.min(v, SPRINT); P.update(dt, { move, run, yaw, others: who, ...legs(P) }); MOVE.run = top; pace(P);

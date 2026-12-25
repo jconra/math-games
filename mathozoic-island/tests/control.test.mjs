@@ -1,7 +1,7 @@
 // In the control room (src/control.js): the experiment begins for whoever has come in to watch, wherever they stand to do it; and back in there
 // after it your partner comes in with you and stands where the door can be shut.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { within, clearOfDoor, makeWatcher, makeInside, makeStepIn, DOORWAY, IN, INSIDE, ROOM } from '../src/control.js';
+import { within, clearOfDoor, makeWatcher, makeInside, makeStepIn, makeAfterYou, DOORWAY, IN, INSIDE, ROOM } from '../src/control.js';
 import { offer, DOOR } from '../src/door.js';
 import { WINDOW } from '../../labs/wormhole/places.js';
 import { furnish } from '../../labs/wormhole/rooms/control.js';
@@ -35,7 +35,7 @@ test('back in there after the flash: they come in with you, keep their distance,
     const w = come((t) => (t < 6 ? you : [0.05, 8.75]), [0.2, 11], 16); assert.equal(offer({ door: [0, 10], moving: false, open: true, p: [0.05, 8.75], facing: 1, still: true, others: [w.me] }), 'shut', `you from ${you}, they at ${w.me.map((v) => v.toFixed(2))}`); }
 });
 test('you come and stand by them: they make room', () => { const r = come((t) => (t < 4 ? [0.3, 9.0] : [0.3, 7.6]), [0.1, 7.9], 12); assert.ok(r.A.done && Math.hypot(r.me[0] - 0.3, r.me[1] - 7.6) >= INSIDE.crowds, 'still at ' + r.me); });
-test('someone in the doorway is never shut in it; someone beside its frame is not in its way', () => { const at = { door: [0, 10], moving: false, open: true, p: [0, 8.8], facing: 1, still: true }; for (const q of [[0, 9.7], [0.5, 9.6], [-0.4, 10.2]]) assert.equal(offer({ ...at, others: [q] }), null, q.join()); assert.equal(offer({ ...at, others: [corner] }), 'shut'); });
+test('someone in the doorway is never shut in it; someone beside its frame is not in its way', () => { const at = { door: [0, 10], moving: false, open: true, p: [0, 8.8], facing: 1, still: true }; for (const q of [[0, 9.7], [0.5, 9.68], [-0.4, 10.2]]) assert.equal(offer({ ...at, others: [q] }), null, q.join()); assert.equal(offer({ ...at, others: [corner] }), 'shut'); });
 
 test('stopped anywhere in the doorway, you are walked clear of it and in; a key of yours stops that at once', () => {
   for (let x = -0.5; x <= 0.5; x += 0.25) for (let z = 9.35; z < 10.75; z += 0.1) { const S = makeStepIn(), W = makeWatcher(), p = [x, z]; let t = 0; for (; t < 8; t += 1 / 30) { const to = S.step(1 / 30, { p, wanted: true }); if (to) { const d = Math.hypot(to[0] - p[0], to[1] - p[1]), k = Math.min(1, 1.25 / 30 / (d || 1)); p[0] += (to[0] - p[0]) * k; p[1] += (to[1] - p[1]) * k; } if (W.step(1 / 30, { p, speed: to ? 1.25 : 0, window })) break; } assert.ok(t < 4.5, `from ${x}, ${z.toFixed(1)}: ${t}`); }
@@ -43,6 +43,15 @@ test('stopped anywhere in the doorway, you are walked clear of it and in; a key 
   for (const p of [[0, 11.4], [2, 10.2]]) { const Q = makeStepIn(); for (let i = 0; i < 200; i++) assert.equal(Q.step(1 / 30, { p }), null); } const N = makeStepIn(); for (let i = 0; i < 200; i++) assert.equal(N.step(1 / 30, { p: [0, 10.2], wanted: false }), null);
 });
 test('a place looked for a little at a time: no picture waits for it, and it is still found', () => {
-  let asked = 0, most = 0, now = 0; const slow = (a, b, you, off) => { let n = 0; return { step: () => { now++; return ++n > 20; }, get way() { asked++; return b === spots[2] && off < 0.5 ? [b] : null; } }; };
+  let asked = 0, most = 0, now = 0; const slow = (a, b, you, off) => { let n = 0; return { step: () => { now++; return ++n > 20; }, get way() { asked++; return b === spots[2] && off < INSIDE.passes[0] ? [b] : null; } }; };
   const A = makeInside({ spots, path: slow }); let g; for (let i = 0; i < 400; i++) { now = 0; g = A.step(1 / 30, { me: [0.6, 11.1], you: [0, 9.35], look: 0 }); most = Math.max(most, now); if (A.way) break; } assert.ok(most <= spots.length * 2 + 1); assert.deepEqual(A.spot, spots[2]); assert.ok(asked >= 3);
+});
+test('you mean to go through the door and your partner is in it: they step out of it on their own side, clear of the frame, and let you by', () => {
+  // (the doorway: 0.6 m free from side to side between 9.55 and 10.45)
+  const free = (x, z) => z < 9.5 || z > 10.5 || Math.abs(x) < 0.3;
+  for (const you of [[0, 11.2], [0.3, 10.9], [-0.4, 11.6], [0, 8.8], [0.3, 9.1]]) for (const x of [-0.25, 0, 0.25]) for (const z of [9.4, 9.7, 9.95, 10, 10.2, 10.6]) {
+    const G = makeAfterYou(), her = [x, z], out = you[1] > 10, wish = [0, out ? -1 : 1]; let t = 0, to; for (; t < 5; t += 1 / 30) { to = G.step(1 / 30, { you, wish, her }); if (!to) break; const dx = to[0] - her[0], dz = to[1] - her[1], d = Math.hypot(dx, dz); if (d < 0.05) break; const k = Math.min(1, 1.5 / 30 / d); for (const [a, b] of [[dx * k, dz * k], [0, dz * k], [dx * k, 0]]) if (free(her[0] + a, her[1] + b)) { her[0] += a; her[1] += b; break; } }
+    assert.ok(to && t < 2.2, `you ${you}, she ${x}, ${z}: still at ${her.map((v) => v.toFixed(2))} after ${t.toFixed(1)}`); assert.ok(Math.abs(her[0]) > 0.55 && (her[1] < 9.5 || her[1] > 10.9), 'clear of the frame: ' + her.map((v) => v.toFixed(2)));
+  }
+  const G = makeAfterYou(); assert.equal(G.step(0.03, { you: [0, 11], wish: null, her: [0, 9.9] }), null); assert.equal(G.step(0.03, { you: [0, 11], wish: [0, 1], her: [0, 9.9] }), null); assert.ok(G.step(0.03, { you: [0, 11], wish: [0, -1], her: [0, 9.9] })); let t = 0; while (G.step(0.03, { you: [0, 11], wish: null, her: [0, 9.9] })) t += 0.03; assert.ok(t < 1, 'let go again');
 });

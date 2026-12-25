@@ -28,3 +28,10 @@ test('up a bank, slid back and up again: that is being held too', () => {
   // (and someone simply following a winding way is not)
   const G = makeFollow({}), D = makeComes({ follow: G, clear: () => true }), q = { x: 0, z: -2 }; for (let t = 0; t < 60; t += 1 / 30) { const you = { x: Math.sin(t / 3) * 6, z: t * 0.8, heading: Math.atan2(Math.cos(t / 3) * 2, 0.8), speed: Math.hypot(Math.cos(t / 3) * 2, 0.8) }, g = D.step(1 / 30, { you, me: q }); if (g && !g.leap) { const d = Math.hypot(g.x - q.x, g.z - q.z), k = d > 1e-6 ? Math.min(d, g.v / 30) / d : 0; q.x += (g.x - q.x) * k; q.z += (g.z - q.z) * k; } } assert.equal(D.ways, 0);
 });
+test('left half a metre from you, on whichever side, they step clear once you stand still, and never nearer on the way', () => {
+  for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, F = makeFollow({}), me = { x: Math.sin(a) * 0.5, z: Math.cos(a) * 0.5 }, you = { x: 0, z: 0, heading: 0, speed: 0 }, sight = { eye: [0.4, -2.5], yaw: 0 }; let least = 9; for (let i = 0; i < 30 * 6; i++) { const f = F.step(1 / 30, { you, me, sight }); if (f) { const d = Math.hypot(f.x - me.x, f.z - me.z), s = d > 1e-6 ? Math.min(d, f.v / 30) / d : 0; me.x += (f.x - me.x) * s; me.z += (f.z - me.z) * s; } least = Math.min(least, Math.hypot(me.x, me.z)); } assert.ok(least > 0.47, `${k}: ${least}`); assert.ok(Math.hypot(me.x, me.z) > 1.2, `${k} stands at ${Math.hypot(me.x, me.z)}`); }
+});
+test('right up against you where no place beside you can be walked to, they still find one further off', () => {
+  // (only a strip half a metre wide, along the way you look, can be walked: a gap between boulders)
+  const clear = (ax, az, bx, bz) => Math.abs(bx) < 0.25, F = makeFollow({}), me = { x: 0, z: 0.6 }, you = { x: 0, z: 0, heading: 0, speed: 0 }, sight = { eye: [0, -2.5], yaw: 0 }; for (let i = 0; i < 30 * 5; i++) { const f = F.step(1 / 30, { you, me, sight, clear }); if (f) { const d = Math.hypot(f.x - me.x, f.z - me.z), s = d > 1e-6 ? Math.min(d, f.v / 30) / d : 0; me.x += (f.x - me.x) * s; me.z += (f.z - me.z) * s; } } assert.ok(me.z > 0.9, 'stands at ' + me.z);
+});
