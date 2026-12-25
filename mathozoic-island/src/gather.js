@@ -27,7 +27,7 @@ import { GOES } from './carry.js?v=3';
 import { turnTo } from './people.js?v=2';
 import { heardTree, heardStone } from './sounds.js?v=3';
 import { inFront, woodOf, stonesOf, berriesOf, swingsBy, fallWay, watchFrom, offBoots, wrap } from './reach.js?v=1';
-import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=1';
+import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=2';
 import { makeBend } from './bend.js?v=1';
 import { makeArms } from './arms.js?v=1';
 
