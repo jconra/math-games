@@ -4,11 +4,11 @@ import { loadLand } from '../../ecosystem-rt/island.js?v=34';
 import { clearingPosts, CLEAR_WALK, CLEAR_PLANT } from '../../ecosystem-rt/physics.js?v=34';
 import { makeSim } from '../../ecosystem-rt/sim.js?v=34';
 import { inClearing, clearedAt, landingPlaces, LANDING, UNDER, LIP, EASE, PLANT } from '../clearing.js?v=1';
-import { plantJungle, drawnHeight, TREES, TRUNK_SHARE } from '../jungle.js?v=3';
+import { plantJungle, drawnHeight, TREES, TRUNK_SHARE } from '../jungle.js?v=4';
 import { chunkArrays, heightIn, forestCount, looks, grassSpots, CHUNK } from '../land.js?v=7';
 import { drain, gently } from '../steps.js?v=1';
 import { DIALS, ORDER, TIERS, setTier, on } from '../dials.js?v=1';
-import { step, inside, things } from '../walk.js?v=1';
+import { step, inside, things } from '../walk.js?v=2';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url)));
 const R = 12.5, C = { ...LANDING[0], r: R }, K = inClearing(L, C);
 

@@ -1,0 +1,112 @@
+// what can be gathered on the island and how it comes back (slice 2): gather.js the rules, fall.js the fall, cut.js the cut, walk.js round a stump
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url';
+import { loadLand } from '../../ecosystem-rt/island.js?v=34';
+import { growPlant, sizeShare, woodOf } from '../../flora/lib/grow.js?v=50';
+import { RECIPE } from '../../flora/lib/recipes.js?v=49';
+import { inClearing, LANDING } from '../clearing.js?v=1';
+import { plantJungle, drawnHeight, KINDS, TREES } from '../jungle.js?v=4';
+import { DAYS, WOOD, STEPS, SHOOT, VERSION, givesWood, treeId, numberOf, growthAt, stepOf, stepGrowth, stumpDown, makeStore, waterHere } from '../gather.js?v=1';
+import { planFall, STATIONS } from '../fall.js?v=1';
+import { cutPlant, CUT } from '../cut.js?v=1';
+import { step, things, STUMP } from '../walk.js?v=2';
+const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url)));
+const A = plantJungle(L, { step: 1, more: 1 });
+// (every plant with a number: number -> kind, x, z, height)
+const numbered = (P) => { const m = new Map(); for (const k of KINDS) P.from[k].forEach((n, i) => { if (n === -1) return; assert.ok(!m.has(n), 'one plant a number: ' + n); m.set(n, [k, P[k][i * 4], P[k][i * 4 + 2], P[k][i * 4 + 3]]); }); return m; };
+const NA = numbered(A);
+
+test('a tree has the same id on every load, at every quality and with a clearing cut', () => {
+  const again = numbered(plantJungle(L, { step: 1, more: 1 })); assert.equal(again.size, NA.size); for (const [n, v] of NA) assert.deepEqual(again.get(n), v);
+  const C = { ...LANDING[0], r: 12.5 };
+  for (const [name, P] of [['Potato', plantJungle(L, { step: 2, more: 0 })], ['a clearing', plantJungle(inClearing(L, C), { step: 1, more: 1 })]]) {
+    const N = numbered(P); let trees = 0, gone = 0; for (const [n, v] of NA) { if (n < 0 || !WOOD.includes(v[0])) continue; trees++; const w = N.get(n); if (!w) { gone++; continue; } assert.deepEqual(w, v, name + ': tree ' + n); }
+    assert.ok(trees > 15000); assert.ok(gone < 25, name + ': ' + gone + ' trees not there');
+  }
+});
+test('an id is the land file\'s own number, and reads back as it', () => {
+  assert.equal(treeId(3624), 't3624'); assert.equal(numberOf('t3624'), 3624); assert.equal(treeId(-1), null); assert.equal(treeId(-2), 'u0');
+  for (const bad of ['u0', 't', 't-1', 't1.5', 'tx', '', null, 7, 'b12']) assert.equal(numberOf(bad), -1, String(bad)); assert.equal(numberOf('b12', 'b'), 12);
+  for (const [n, [k, x, z]] of NA) if (n >= 0) { assert.equal(Math.fround(L.trees[n * 6]), x, k); assert.equal(Math.fround(L.trees[n * 6 + 1]), z); }
+});
+test('what gives wood: every tree with one trunk of wood; no clump, fern or stalk', () => {
+  for (const k of ['fig', 'crown', 'tall', 'tallDark', 'tallIvy', 'palm', 'palmTall']) assert.ok(givesWood(k), k);
+  for (const k of ['treeFern', 'banana', 'bamboo', 'horsetail', 'figBush', 'cycad', 'groundFern', 'elephantEar', 'longGrass', undefined]) assert.ok(!givesWood(k), String(k));
+  for (const k of WOOD) { assert.ok(TREES.includes(k)); assert.ok(A.from[k].every((n) => n >= 0), k + ': each has a number'); }
+});
+test('it grows by the clock: nothing at first, then never smaller, and a tree again when it is due', () => {
+  assert.equal(growthAt(0), 0); assert.equal(growthAt(DAYS.stump - 1e-6), 0); assert.equal(growthAt(DAYS.stump), SHOOT); assert.equal(growthAt(DAYS.grown), 1); assert.equal(growthAt(DAYS.grown * 9), 1);
+  let was = -1; for (let a = 0; a <= DAYS.grown; a += 0.01) { const g = growthAt(a); assert.ok(g >= was); was = g; const i = stepOf(g); if (g > 0) assert.ok(g >= STEPS[i] - 1e-9 && g <= STEPS[i + 1] + 1e-9); }
+  // (its height goes up without a step, and a step's own plant is never drawn much bigger or smaller than it was grown)
+  for (const r of [RECIPE.roundCrown, RECIPE.banyan, RECIPE.palm]) { let h = sizeShare(r, SHOOT); for (let g = SHOOT; g <= 1; g += 0.002) { const s = sizeShare(r, g); assert.ok(s >= h && s - h < 0.01, r.id); h = s; const k = s / sizeShare(r, stepGrowth(stepOf(g))); assert.ok(k > 0.55 && k < 1.5, r.id + ' ' + g.toFixed(2) + ': ' + k.toFixed(2)); } }
+  // (the shoot starts inside the stump, and the stump is gone long before the tree is grown)
+  assert.equal(stumpDown(growthAt(DAYS.stump)), 0); assert.equal(stumpDown(growthAt(DAYS.grown / 2)) > 0.9, true);
+});
+test('what is down is kept: out and back in, the same trees at the same ages, by the island\'s clock alone', () => {
+  const S = makeStore({ land: 'x' }); S.fell(12); S.tick(2.5); S.fell(900); S.tick(1.25); S.tick(-5); S.tick(NaN); assert.equal(S.age(12), 3.75); assert.equal(S.age(900), 1.25); assert.equal(S.age(5), -1);
+  const text = JSON.stringify(S.saved()), B = makeStore({ land: 'x', saved: JSON.parse(text) }); assert.equal(B.refused, ''); assert.equal(JSON.stringify(B.saved()), text);
+  B.tick(1); assert.ok(Math.abs(B.age(12) - 4.75) < 1e-9 && Math.abs(B.age(900) - 2.25) < 1e-9); B.tick(DAYS.grown - 4.7); assert.deepEqual(B.saved().trees, [900, 5.5].map((v, i) => (i ? Math.round((DAYS.grown - 4.7 + 2.25) * 1000) / 1000 : v)), 'a grown one is not kept');
+});
+test('what is not this island\'s, or is broken, is left out', () => {
+  const good = { v: VERSION, land: 'x', trees: [3, 1] }; assert.equal(makeStore({ land: 'x', saved: good }).trees.size, 1);
+  assert.match(makeStore({ land: 'y', saved: good }).refused, /land/); assert.match(makeStore({ land: 'x', saved: { ...good, v: 99 } }).refused, /version/);
+  assert.equal(makeStore({ land: 'x', saved: { ...good, trees: [3, -1, 4, 'x', 2.5, 1, -7, 1, 5, 99, 6] } }).trees.size, 0); assert.equal(makeStore({ land: 'x', saved: { ...good, trees: 'no' } }).trees.size, 0); assert.equal(makeStore({ land: 'x' }).refused, '');
+});
+test('a whole island of chopping is small to keep', () => { const S = makeStore({ land: 'dino-island-seed7' }); let k = 0; for (const n of NA.keys()) if (n >= 0 && k++ < 2000) { S.fell(n); S.tick(0.0037); } const l = JSON.stringify(S.saved()).length; assert.ok(l < 2000 * 16, l + ' letters'); });
+
+// ---- the cut ----
+const plant = (r, seed = 3) => { const p = growPlant(r, { seed, quality: 'potato', vary: 0 }); return { index: p.index, at: { position: { array: p.position, size: 3 }, normal: { array: p.normal, size: 3 }, uv: { array: p.uv, size: 2 }, aWind: { array: p.wind, size: 4 }, aCard: { array: p.card, size: 3 }, aFace: { array: p.face, size: 3 }, aColA: { array: p.colA, size: 4 }, aColC: { array: p.colC, size: 4 } } }; };
+const area = (P) => { let s = 0; const X = P.at.position.array, w = P.at.aWind.array; for (let f = 0; f < P.index.length; f += 3) { const [a, b, c] = [P.index[f], P.index[f + 1], P.index[f + 2]]; if (w[a * 4 + 3] === CUT) continue; const u = [0, 1, 2].map((i) => X[b * 3 + i] - X[a * 3 + i]), v = [0, 1, 2].map((i) => X[c * 3 + i] - X[a * 3 + i]); s += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2; } return s; };
+test('the stump and the tree that falls are the standing tree, cut in two and nothing lost', () => {
+  for (const r of [RECIPE.roundCrown, RECIPE.palm, RECIPE.banyan]) {
+    const P = plant(r), C = cutPlant(P, 0.5), was = area(P), X = (S) => S.at.position.array; assert.ok(Math.abs(area(C.below) + area(C.above) - was) < was * 1e-4, r.id);
+    for (let i = 1; i < X(C.below).length; i += 3) assert.ok(X(C.below)[i] <= 0.5 + 1e-5); for (let i = 1; i < X(C.above).length; i += 3) assert.ok(X(C.above)[i] >= 0.5 - 1e-5);
+    // (each has its cut face, as wide as the trunk is there, looking out of the wood)
+    assert.ok(C.face.r > 0.1 && C.face.r < 2.2, r.id + ' ' + C.face.r); for (const [S, up] of [[C.below, 1], [C.above, -1]]) { let n = 0; for (let i = 0; i < X(S).length / 3; i++) if (S.at.aWind.array[i * 4 + 3] === CUT) { n++; assert.equal(Math.sign(S.at.normal.array[i * 3 + 1]), up); } assert.ok(n >= 4, r.id + ': a face of ' + n + ' corners'); }
+  }
+  for (const r of [RECIPE.palm, RECIPE.roundCrown]) assert.ok(!plant(r).at.aWind.array.some((v, i) => i % 4 === 3 && v === CUT), 'no part of a plant has the cut face\'s own number');
+});
+test('the shader lines a gathered plant changes are still the library\'s', () => {
+  const read = (f) => fs.readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8'), lib = read('../../flora/lib/flora.js') + read('../../flora/lib/moss.js');
+  for (const [line, n] of [['vH.x = (wp.y - base.y) / sc;', 1], ['if (uWind.z > 0.0) wp.xyz += floraSway(', 1], ['vW = wp.xyz; vN =', 1], ['float a = t.a;', 1], ['bN.y', 2]]) assert.equal(lib.split(line).length - 1, n, line);
+  const F = lib.slice(lib.indexOf('const FRAG = '), lib.indexOf('const SHADOW_VERT')); assert.equal(F.split('mix(vec3(1.0), vec3(1.12, 1.0, 0.82), vary.z);').length - 1, 1);
+});
+
+// ---- the fall ----
+const trunkOf = (r, seed = 3) => { const w = woodOf(r, { seed }).filter((a) => a.level === 0)[0]; return w.pts.map((p, i) => [...p, w.rad[i]]).filter((p) => p[1] > 0.5); };
+const falling = (r, ground, way = [1, 0]) => planFall({ trunk: trunkOf(r), cut: [0, 0.5, 0, 0.4], way, ground, height: r.height, crown: { r: r.id === 'palm' ? 3 : 6, from: trunkOf(r).at(-1)[1] * 0.75, lift: r.id === 'palm' ? 0.02 : 0.1 } });
+test('a felled tree lands along the ground it falls on: flat, up a rise, down one, whichever way it is sent', () => {
+  for (const r of [RECIPE.roundCrown, RECIPE.palm]) for (const [name, slope, lo, hi] of [['flat', 0, 75, 112], ['up', 0.35, 55, 96], ['down', -0.35, 92, 132]]) for (const a of [0, 1, 2.5, 4]) {
+    const d = [Math.sin(a) * 3, Math.cos(a) * 3], u = d.map((v) => v / 3), F = falling(r, (x, z) => (x * u[0] + z * u[1]) * slope, d); let t = 0, was = -1, hit = 0;
+    while (F.step(1 / 60) !== 'down') { t += 1 / 60; if (!F.hit) { assert.ok(F.angle >= was, 'only ever further over'); was = F.angle; } else if (!hit) hit = t; assert.ok(t < 8, name); }
+    const l = F.lies(), deg = F.angle * 180 / Math.PI, go = [l.to[0] - l.from[0], l.to[2] - l.from[2]], on = (go[0] * u[0] + go[1] * u[1]) / Math.hypot(...go);
+    assert.ok(deg > lo && deg < hi, r.id + ' ' + name + ': ' + deg.toFixed(0) + ' degrees'); assert.ok(on > 0.85, 'the way it was sent: ' + on.toFixed(2)); assert.ok(hit > 1.8 && hit < 4.2, name + ': strikes after ' + hit.toFixed(1) + ' s'); assert.ok(t - hit < 1.2);
+    // (no part of the trunk in the ground, and it is on it: some place touches)
+    let low = Infinity; for (const p of trunkOf(r)) { const q = F.at(p), g = (q[0] * u[0] + q[2] * u[1]) * slope; low = Math.min(low, q[1] - p[3] - g); } assert.ok(low > -0.2 && low < 0.35, r.id + ' ' + name + ': ' + low.toFixed(2) + ' m off the ground');
+    const M = F.matrix(), top = trunkOf(r).at(-1), at = [0, 1, 2].map((i) => M[i] * top[0] + M[4 + i] * top[1] + M[8 + i] * top[2] + M[12 + i]); for (let i = 0; i < 3; i++) assert.ok(Math.abs(at[i] - l.to[i]) < 1e-3, 'the matrix draws it where it says it lies');
+  }
+  assert.equal(falling(RECIPE.palm, () => 0).high.length, STATIONS * 2);
+});
+test('the same fall whatever the frame rate', () => { const at = (fps) => { const F = falling(RECIPE.roundCrown, () => 0); for (let i = 0; i < 2.5 * fps; i++) F.step(1 / fps); return F.angle; }; assert.ok(Math.abs(at(60) - at(30)) < 0.01 && Math.abs(at(60) - at(144)) < 0.03); });
+
+// ---- round a stump ----
+test('a stump never stops a walker dead: walked straight at, he goes round it and on; a trunk does stop him', () => {
+  const go = (s, x0) => { let x = x0, z = 5; for (let i = 0; i < 400; i++) [x, z] = step(x, z, 0, -1.6 / 60, s); return [x, z]; }, stump = things({ stumps: [{ id: 't1', x: 0, z: 0, r: 0.7, height: 0.5, top: 0.5, low: true }] });
+  for (const x0 of [0, 0.05, -0.2, 0.4]) { const [x, z] = go(stump, x0); assert.ok(z < -3.5, 'past it: ' + z.toFixed(1)); assert.ok(Math.abs(x) < 1.1); } const [, z] = go([{ x: 0, z: 0, r: 0.42 }], 0); assert.ok(z > 0.5);
+  assert.ok(Math.abs(stump[0].r - 0.7 * STUMP) < 1e-9);
+});
+test('what can be gathered comes after the trunks and the animals among the things in a walker\'s way', () => {
+  const n = { trunks: [{ id: 't1', x: 1, z: 1, r: 0.3 }], animals: [{ x: 5, z: 5, wide: 1, half: 1, heading: 0, air: 0 }], boulders: [{ id: 'r1', x: 9, z: 9, r: 1, top: 2 }], fallen: [{ x: 3, z: 3, r: 0.3, heading: 1, half: 6, top: 1 }], stumps: [{ x: 2, z: 2, r: 0.5, top: 0.5 }] }, s = things(n);
+  assert.equal(s.length, 5); assert.equal(s[0], n.trunks[0]); assert.equal(s[n.trunks.length].half, 1); assert.deepEqual(s.map((q) => q.x), [1, 5, 9, 3, 2]);
+});
+
+// ---- fresh water ----
+// (the water's level at a point as island.js waterOver works it out)
+const over = (x, z) => { const n = L.n, fx = (x + L.world / 2) / L.cell - 0.5, fz = (z + L.world / 2) / L.cell - 0.5, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j; let s = 0, k = 0; for (const [c, w] of [[j * n + i, (1 - u) * (1 - v)], [j * n + i + 1, u * (1 - v)], [j * n + n + i, (1 - u) * v], [j * n + n + i + 1, u * v]]) if (L.water[c] === L.water[c]) { s += w; k += w * L.water[c]; } return Math.max(L.sea, s > 1e-6 ? k / s : -1e9); };
+test('rivers and lakes are fresh, the sea is not, dry ground is neither, all over the island', () => {
+  const y = drawnHeight(L, 1), n = { river: 0, lake: 0, sea: 0, dry: 0, bank: 0, wrong: 0 };
+  for (let c = 0; c < L.n * L.n; c += 7) {
+    const i = c % L.n, j = (c / L.n) | 0; if (i < 2 || j < 2 || i > L.n - 3 || j > L.n - 3) continue; const x = (i + 0.5) * L.cell - L.world / 2, z = (j + 0.5) * L.cell - L.world / 2, k = L.kind[c], w = waterHere(L, over(x, z), y(x, z), x, z);
+    if (k === 0) { if (w) { n.sea++; if (w.fresh && w.level <= L.sea + 0.3) n.wrong++; } } else if (k === 5 || k === 6) { if (w) { n[w.kind]++; if (!w.fresh) n.wrong++; } } else if (!w) n.dry++; else { n.bank++; const near = (is) => { let m = 1e9; for (let b = -14; b <= 14; b++) for (let a = -14; a <= 14; a++) if (is(L.kind[(j + b) * L.n + i + a])) m = Math.min(m, a * a + b * b); return m; }; if (i > 15 && j > 15 && i < L.n - 15 && j < L.n - 15 && w.level <= L.sea + 0.3) { const f = near((q) => q > 4), s = near((q) => q === 0); if (f !== s && w.fresh !== f < s) n.wrong++; } }
+  }
+  assert.ok(n.river > 100 && n.lake > 50 && n.sea > 10000 && n.dry > 10000, JSON.stringify(n)); assert.equal(n.wrong, 0, JSON.stringify(n));
+});

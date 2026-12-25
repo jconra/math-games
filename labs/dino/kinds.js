@@ -15,7 +15,9 @@ import { Flora } from '../flora/lib/flora.js?v=55';
 import { RECIPE } from '../flora/lib/recipes.js?v=49';          // (the same tag flora.js imports it by: one copy)
 import { woodOf } from '../flora/lib/grow.js?v=50';
 import { treeSupport } from '../flora/lib/support.js?v=46';
+import { mossAmounts } from '../flora/lib/moss.js?v=3';
 import { morphBand } from './land.js?v=7';
+import { STATIONS } from './fall.js?v=1';
 import * as THREE from 'three';
 
 // (a palm's dead fronds a dull dark brown: the library's are a bright orange-brown, and there are thousands here)
@@ -68,6 +70,45 @@ uniform vec4 uClear;
 void floraClear() { if (uClear.w <= 0.0) return; vec3 to = uClear.xyz; float t = clamp(dot(vAirWay, to) / max(dot(to, to), 1e-6), 0.0, 1.0), d = distance(vAirWay, to * t);
   if (d < uClear.w && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(0.55, 1.0, d / uClear.w)) discard; }
 `;
+// A PLANT THAT IS GATHERED (slice 2, felled.js): the kind's own shader, bark, moss and light with a few lines more, so a tree that falls, its
+// stump and the young one in its place look exactly as the tree that stood there. Those lines:
+//   - the plant's own height and its own way up are kept for its moss, so none grows on the trunk's side as it tips over;
+//   - uFell: how much of the wind it takes (a tree lying down is not blown sideways), and whether the ground holds it up: `uFellG`, the ground's
+//     height and its lean across at fall.js STATIONS places along the way it fell from uFellAt; whatever of the crown would be in the ground
+//     lies pressed on it instead, spread to the sides, the wood less than the leaves;
+//   - uFellLag: the limbs trail behind as it falls and swing on when it strikes (each corner by the wind's own weight on it);
+//   - the cut face (cut.js CUT): sawn wood, its rings, its darker middle and its bark, greying with age. The age is a copy's own, 1 and over in
+//     its matrix's last number (0 fresh .. 1 weathered)
+const GATHER_VERT = `
+uniform vec4 uFell, uFellAt; uniform vec3 uFellLag; uniform vec2 uFellG[${STATIONS}]; varying vec4 vFell; varying vec2 vFellQ; float fellDrop = 0.0;
+vec3 floraFell(vec3 p, float lean) {
+  p += uFellLag * lean; if (uFell.y <= 0.0) return p;
+  vec2 d = uFellAt.zw, e = vec2(-d.y, d.x), o = p.xz - uFellAt.xy; float s = dot(o, d), c = dot(o, e), f = clamp((s - uFell.w) / uFell.z, 0.0, ${(STATIONS - 1).toFixed(1)} - 0.001), i0 = floor(f);
+  vec2 g = vec2(0.0); for (int i = 0; i < ${STATIONS - 1}; i++) if (float(i) == i0) g = mix(uFellG[i], uFellG[i + 1], f - i0);
+  float y = p.y - fellDrop - g.x - c * g.y, soft = aWind.w > 0.9 ? 0.1 : 0.55; if (y >= soft) return p;
+  float up = soft * exp((y - soft) / soft) - y; up *= uFell.y; p.y += up; p.xz += e * (c / (abs(c) + 0.6) * min(up * 0.3, 1.8)); return p;
+}
+`, GATHER_FRAG = `
+uniform float uFellPalm; varying vec4 vFell; varying vec2 vFellQ;
+float fellH(vec2 p) { p = mod(p, 512.0); vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float fellN(vec2 p) { vec2 i = floor(p), f = p - i; f *= f * (3.0 - 2.0 * f); return mix(mix(fellH(i), fellH(i + vec2(1.0, 0.0)), f.x), mix(fellH(i + vec2(0.0, 1.0)), fellH(i + 1.0), f.x), f.y); }
+vec3 fellHex(float r, float g, float b) { return pow(vec3(r, g, b) / 255.0, vec3(2.2)); }
+vec3 fellWood(vec2 q, float age, vec3 barkC) {
+  float r = length(q), big = fellN(q * 2.3 + 40.0), wob = r + 0.09 * (big - 0.5) + 0.03 * (fellN(q * 7.0 + 9.0) - 0.5), px = max(length(vec2(dFdx(r), dFdy(r))), 1e-4);
+  vec3 pale = fellHex(184.0, 150.0, 106.0), heart = fellHex(122.0, 90.0, 66.0), c = mix(heart, pale, smoothstep(0.3, 0.62, wob));
+  if (uFellPalm > 0.5) {          // (a palm has no rings: dark bundles of fibre all through it, closest at its edge)
+    vec2 g = q * 15.0, i = floor(g); float d = length(fract(g) - 0.5 - 0.3 * (vec2(fellH(i), fellH(i + 7.0)) - 0.5)); c = mix(pale * 0.86, heart * 0.42, (1.0 - smoothstep(0.16, 0.3, d)) * mix(0.35, 0.95, smoothstep(0.2, 0.95, r)) * (1.0 - smoothstep(0.02, 0.06, px)));
+  } else {
+    float k = wob * 15.0, w = px * 15.0, ring = smoothstep(0.45, 0.95, fract(k)) * smoothstep(1.0, 0.95, fract(k)); c *= 1.0 - 0.38 * ring * (1.0 - smoothstep(0.2, 0.6, w));
+    float a = atan(q.y, q.x), sp = abs(fract(a / 6.2832 * 5.0 + 0.35 * big) - 0.5) * r; c *= 1.0 - 0.55 * (1.0 - smoothstep(0.004, 0.004 + 0.012 + px, sp)) * smoothstep(0.95, 0.3, r) * step(0.08, r);          // (a few splits from the middle)
+  }
+  c *= 0.86 + 0.28 * fellN(vec2(dot(q, vec2(0.8, 0.6)) * 34.0, dot(q, vec2(-0.6, 0.8)) * 3.0));          // (the saw's or the axe's marks, all one way)
+  c = mix(c, mix(fellHex(112.0, 101.0, 86.0), fellHex(70.0, 66.0, 48.0), big) * (0.75 + 0.4 * fellN(q * 11.0)), 0.85 * age); c = mix(c, fellHex(66.0, 84.0, 38.0), smoothstep(0.55, 0.8, fellN(q * 4.0 + 3.0) + 0.45 * age - 0.25) * age * 0.8);
+  return mix(c, barkC, smoothstep(0.9, 0.94, r + 0.05 * (big - 0.5)));
+}
+`;
+export const STILL = Array.from({ length: STATIONS }, () => new THREE.Vector2());
+const one = (s, a, b, n = 1) => { if (s.split(a).length !== n + 1) throw new Error('kinds.js: the library draws its plants another way now (a gathered one: ' + a + ')'); return s.split(a).join(b); };
 export class IslandFlora extends Flora {
   // (asked for before any plant is made, else the lines are not there: { clear: true })
   constructor({ clear = false, ...how } = {}) { super(how); this._clear = clear ? { value: new THREE.Vector4(0, 0, 0, 0) } : null; }
@@ -94,11 +135,35 @@ export class IslandFlora extends Flora {
     const o = kept.get(key), g = new THREE.BufferGeometry(); for (const [k, a, n, norm] of o.at) g.setAttribute(k, new THREE.BufferAttribute(a, n, norm)); g.setIndex(new THREE.BufferAttribute(o.index, 1));
     g.userData = { ...o.data }; g.boundingSphere = o.sphere.clone(); g.boundingBox = o.box.clone(); return g;
   }
+  // (a plant grown somewhere else, growworker.js: `grown`, and what it wears, `worn`: made into a shape here as any other)
+  grow(id, opts = {}) { return opts.grown || super.grow(id, opts); }
+  fromGrown(id, { grown, worn, growth }) { const g = super.geometry(id, { grown, growth }), r = this.recipeOf(id); return worn ? this._join(g, super.geometry(r.wears, { grown: worn, growth })) : g; }
   _grown(id, opts) {
     const g = super.geometry(id, opts), r = this.recipeOf(id); if (!r.wears) return g;
-    const seed = opts.seed ?? 1, v = super.geometry(r.wears, { quality: opts.quality, seed, vary: 0, support: treeSupport(woodOf(r, { seed }), { limbs: false }) }), n = g.attributes.position.count, m = v.attributes.position.count;
+    const seed = opts.seed ?? 1; return this._join(g, super.geometry(r.wears, { quality: opts.quality, seed, vary: 0, support: treeSupport(woodOf(r, { seed }), { limbs: false }) }));
+  }
+  _join(g, v) {
+    const n = g.attributes.position.count, m = v.attributes.position.count;
     for (const k of Object.keys(g.attributes)) { const a = g.attributes[k], b = v.attributes[k], o = new a.array.constructor(a.array.length + b.array.length); o.set(a.array); o.set(b.array, a.array.length); g.setAttribute(k, new THREE.BufferAttribute(o, a.itemSize, a.normalized)); }
     const ia = g.index.array, ib = v.index.array, idx = new (n + m > 65535 ? Uint32Array : Uint16Array)(ia.length + ib.length); idx.set(ia); for (let i = 0; i < ib.length; i++) idx[ia.length + i] = ib[i] + n;
     g.setIndex(new THREE.BufferAttribute(idx, 1)); g.userData.plant.triangles += v.userData.plant.triangles; g.userData.plant.vertices += m; v.dispose(); return g;
   }
+  // the material of a kind's gathered copies (GATHER_VERT above): one a kind, its numbers set by each mesh as it is drawn (felled.js)
+  gatherMaterial(k) {
+    const kept = (this._gather ||= new Map()); if (kept.has(k)) return kept.get(k);
+    const base = this.materialOf({ userData: { recipe: this.recipeOf(k), growth: 1 } }); let v = base.vertexShader, f = base.fragmentShader;
+    v = one(v, SEAT_AT + ' floraSeat(m);', SEAT_AT + ' float fellAge = m[3].w - 1.0; m[3].w = 1.0; fellDrop = m[3].y; floraSeat(m); fellDrop = m[3].y - fellDrop;');
+    v = one(v, 'vH.x = (wp.y - base.y) / sc;', 'vH.x = position.y; vFell = vec4(fellAge, normal.y, step(0.58, aWind.w) * step(aWind.w, 0.68), 0.0); vFellQ = uv;');
+    v = one(v, 'if (uWind.z > 0.0) wp.xyz += floraSway(', 'if (uWind.z > 0.0) wp.xyz += uFell.x * floraSway(');
+    v = one(v, 'vW = wp.xyz; vN =', 'wp.xyz = floraFell(wp.xyz, aBendA.w * sc); vW = wp.xyz; vN =');
+    v = one(v, 'void main() {', GATHER_VERT + 'void main() {');
+    f = one(f, 'float a = t.a;', 'float a = vFell.z > 0.5 ? 1.0 : t.a;'); if (f.includes('bN.y')) f = one(f, 'bN.y', 'vFell.y', 2);
+    f = one(f, 'mix(vec3(1.0), vec3(1.12, 1.0, 0.82), vary.z);', 'mix(vec3(1.0), vec3(1.12, 1.0, 0.82), vary.z); if (vFell.z > 0.5) alb = fellWood(vFellQ, clamp(vFell.x, 0.0, 1.0), mix(vA, vB, 0.4) * 0.8);');
+    const m = new THREE.ShaderMaterial({ uniforms: { ...base.uniforms, ...(base.uniforms.uMossK ? { uMossK: { value: base.uniforms.uMossK.value.clone() } } : {}), uFell: { value: new THREE.Vector4(1, 0, 1, 0) }, uFellAt: { value: new THREE.Vector4(0, 0, 1, 0) }, uFellLag: { value: new THREE.Vector3() }, uFellG: { value: STILL }, uFellPalm: { value: k.startsWith('palm') ? 1 : 0 } },
+      vertexShader: v, fragmentShader: GATHER_FRAG + f, side: THREE.DoubleSide, fog: true, defines: { ...base.defines } });
+    m.alphaToCoverage = base.alphaToCoverage; m.extensions = { derivatives: true }; m.userData.gather = base; kept.set(k, m); return m;
+  }
+  // how mossy a kind is at a growth (young trees have less)
+  mossOf(k, growth) { const [A, l, reach] = mossAmounts(this.recipeOf(k), this.mossSet, growth); return [A, l, reach, 0]; }
+  setBarkDepth(n) { super.setBarkDepth(n); if (this._gather) for (const m of this._gather.values()) { m.defines = { ...m.userData.gather.defines }; m.needsUpdate = true; } }
 }
