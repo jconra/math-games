@@ -42,7 +42,7 @@ vec2 chargeOn( vec3 p, vec3 n, vec3 v ) {
   vec3 to = vec3( ${GAP.map(f3).join(', ')} ) - p; float d2 = dot( to, to ), s = 1.0, soft = 0.12; to /= sqrt( d2 ) + 1e-4;
   if ( p.z > ${f3(wz)} ) { float t = ( p.z - ${f3(wz)} ) / p.z, a = p.x * ( 1.0 - t ), b = mix( p.y, ${f3(GAP[1])}, t ); s = smoothstep( ${f3(wx0 + 0.24)}, ${f3(wx0 + 0.4)}, a ) * ( 1.0 - smoothstep( ${f3(wx1 - 0.4)}, ${f3(wx1 - 0.24)}, a ) ) * smoothstep( ${f3(wy0 + 0.04)}, ${f3(wy0 + 0.16)}, b ) * ( 1.0 - smoothstep( ${f3(wy1 - 0.16)}, ${f3(wy1 - 0.04)}, b ) ); soft = 0.05; e.x = uCharge.x * 0.16 * ( 1.0 - 0.18 * ( p.z - ${f3(wz)} ) ); }
   else { float h = abs( p.y - ${f3(GAP[1])} ); s = 1.0 - smoothstep( 1.1, 1.5, h ) * ( 1.0 - smoothstep( 0.75, 1.15, length( p.xz ) / ( h + 0.01 ) ) ); e.x = uCharge.x * 0.22; }
-  float k = uCharge.x * ${f3(POWER)} * s / ( d2 + 3.0 ); e.x += k * ( soft + ( 1.0 - soft ) * max( 0.0, dot( n, to ) ) ); if ( uCharge.y > 1.5 ) e.y = k * pow( max( 0.0, dot( n, normalize( to + v ) ) ), 22.0 );
+  float k = uCharge.x * ${f3(POWER)} * s / ( d2 + 3.0 ); e.x += k * ( soft + ( 1.0 - soft ) * max( 0.0, dot( n, to ) ) ); if ( uCharge.y > 1.5 ) { vec3 hv = to + v; e.y = k * pow( max( 0.0, dot( n, hv ) / max( length( hv ), 1e-3 ) ), 22.0 ); }
   return e;
 }`;
 // x: how much light it gives just now; y: its dial's step (0: it glows and lights nothing, 1: it lights what is near, 2: and glints on it); z: seconds, for the hum
@@ -59,6 +59,8 @@ export function chargelight(sh) {
 // steady: seconds since something moved are not counted: it moves by the lab's own clock (lab.clock)
 export function makeCharge({ THREE, held, face, screens = () => {} }) {
   const V = THREE.Vector3, P = [], N = [], C = [], A = [], I = [], BLUE = [0.5, 1.5, 3.4], WHITE = [2.6, 3.2, 4.2], AMBER = [3.2, 1.3, 0.12];
+  // (a power of anything below nothing is no number at all, and one such pixel, at a coil's edge, blackened the whole picture where the lab's own
+  // page spreads the bright parts: so every one of them is held at nothing first)
   // kinds: 0 glows all over; 1 a skin, bright at its rim; 2 the bead, swelling about the gap; 3 an arc, shaking; 4 a pulse running along
   const add = (g, colour, at, kind, phase = () => 0) => { const p = g.attributes.position, n = g.attributes.normal, o = P.length / 3; for (let i = 0; i < p.count; i++) { P.push(p.getX(i), p.getY(i), p.getZ(i)); N.push(n.getX(i), n.getY(i), n.getZ(i)); C.push(...colour); A.push(at, kind, phase(p.getX(i), p.getY(i), p.getZ(i))); } const x = g.index; for (let i = 0; i < (x ? x.count : p.count); i++) I.push(o + (x ? x.getX(i) : i)); g.dispose(); };
   const ring = (r, tube, y, seg = 56, sides = 6) => new THREE.TorusGeometry(r, tube, sides, seg).rotateX(Math.PI / 2).translate(0, y, 0);
@@ -81,10 +83,10 @@ export function makeCharge({ THREE, held, face, screens = () => {} }) {
   if ( vKind > 0.5 && vKind < 1.5 ) vOn *= 0.8 + 0.2 * sin( uT * 11.0 + aCharge.z );
   if ( vKind > 1.5 && vKind < 2.5 ) { float g = 0.5 + 1.5 * uDone * uDone + 0.05 * sin( uT * 31.0 ) * uDone; transformed = vec3( 0.0, ${f3(GAP[1])}, 0.0 ) + ( transformed - vec3( 0.0, ${f3(GAP[1])}, 0.0 ) ) * g; vOn = on * ( 0.35 + 0.9 * uDone ); }
   if ( vKind > 2.5 && vKind < 3.5 ) { float y = transformed.y - ${f3(GAP[1])}, w = on * 0.12 * ( 1.0 - y * y / 0.52 ); transformed.x += w * ( sin( y * 9.0 + uT * 27.0 + aCharge.z ) + 0.6 * sin( y * 23.0 - uT * 41.0 + aCharge.z * 3.0 ) ); transformed.z += w * ( sin( y * 11.0 - uT * 33.0 + aCharge.z * 2.0 ) + 0.5 * sin( y * 19.0 + uT * 37.0 ) ); vOn = on * ( 0.7 + 0.5 * sin( uT * 53.0 + aCharge.z * 5.0 ) ); }
-  if ( vKind > 3.5 ) vOn = on * ( 0.12 + 1.1 * pow( 0.5 + 0.5 * sin( uT * ( 9.0 + 9.0 * uDone ) + aCharge.z ), 5.0 ) ) * ( 0.5 + 0.5 * uDone );
+  if ( vKind > 3.5 ) vOn = on * ( 0.12 + 1.1 * pow( max( 0.0, 0.5 + 0.5 * sin( uT * ( 9.0 + 9.0 * uDone ) + aCharge.z ) ), 5.0 ) ) * ( 0.5 + 0.5 * uDone );
   vRim = abs( normalize( normalMatrix * normal ).z );`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOn; varying float vRim; varying float vKind;')
-        .replace('#include <color_fragment>', '#include <color_fragment>\n  { float k = vOn; if ( vKind > 0.5 && vKind < 1.5 ) k *= 0.1 + 0.55 * pow( 1.0 - vRim, 1.6 ); else if ( vKind > 1.5 && vKind < 2.5 ) k *= vRim * vRim * vRim; if ( k < 0.002 ) discard; diffuseColor.rgb *= k; }');
+        .replace('#include <color_fragment>', '#include <color_fragment>\n  { float k = vOn; if ( vKind > 0.5 && vKind < 1.5 ) k *= 0.1 + 0.55 * pow( max( 0.0, 1.0 - vRim ), 1.6 ); else if ( vKind > 1.5 && vKind < 2.5 ) k *= vRim * vRim * vRim; if ( k < 0.002 ) discard; diffuseColor.rgb *= k; }');
     }, customProgramCacheKey: () => 'charge' }));
   const glow = new THREE.Mesh(geo, mat); glow.name = 'charge'; glow.visible = false; glow.frustumCulled = false; glow.renderOrder = 5;
   // the clock: every stroke of every place, lit or not (rooms/control.js clockFace)
