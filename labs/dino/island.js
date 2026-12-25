@@ -572,7 +572,8 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     if (gentle) {
       say('plants', 'Growing the plants…'); readyPlants(await work(makePlantSteps(), 480, 'Growing the plants…')); await Promise.all([bringAnimals(), asked && findHerd(), (async () => { await work(felled.ahead()); await work(berries.ahead()); if (gather) boulders = await work(makeBoulderSteps()); })()]); await felled.ready(); await firstLook();
       while (until !== null || !st.buf) await nextFrame(); onProgress(1, 'Ready');
-    } else await Promise.all([bringAnimals().catch((e) => { throw new Error('The models could not be loaded: ' + (e.message || e)); }), new Promise((go, no) => setTimeout(() => { try { readyPlants(drain(makePlantSteps())); if (asked) findHerd().catch(no); if (gather) boulders = drain(makeBoulderSteps()); go(); } catch (e) { no(new Error('The plants could not be made: ' + (e.message || e))); } }, 50))]);
+    } else await Promise.all([bringAnimals().catch((e) => { throw new Error('The models could not be loaded: ' + (e.message || e)); }), new Promise((go, no) => setTimeout(() => { try { readyPlants(drain(makePlantSteps())); const herdIn = asked && findHerd(); if (gather) boulders = drain(makeBoulderSteps()); if (herdIn) herdIn.then(go, no); else go(); } catch (e) { no(new Error('The plants could not be made: ' + (e.message || e))); } }, 50))]);
+    if (asked && start) while (until !== null || !st.buf) await nextFrame();          // (begun late: it is waited for, or its animals would appear out of nothing)
     return isle;
   })();
   loaded.catch((e) => onTrouble(e.message || String(e)));
@@ -591,6 +592,6 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     skip(secs) { if (engineHere) { const sim = engineHere.sim; sim.runTo(sim.tick + Math.round(secs / TICK)); if (filmT != null) filmT = sim.tick; post({ type: 'pause', on: st.paused || filmT != null }); } },
     dispose() { for (const off of offs) off(); },
   };
-  if (start && !asked) run();
+  if (start && !asked) run(); else if (start && worker && hour != null) post({ type: 'land' });          // (the run has to wait for the plants: its worker reads the land meanwhile)
   return isle;
 }
