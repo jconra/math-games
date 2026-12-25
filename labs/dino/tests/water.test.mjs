@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { throughWater, depthMap, depthOf, topMap, freshAttributes, shoreGround, joinStreams, sinkBanks, rockiness, rippleTile, SEA_WATER, FRESH_WATER, BED, SHORE, SLOPE, SLOPE2 } from '../waterland.js';
-import { looks, forestCount, groundMaps, chunkArrays, waterArrays, CHUNK } from '../land.js?v=6';
+import { looks, forestCount, groundMaps, chunkArrays, waterArrays, CHUNK } from '../land.js?v=7';
 import { loadLand } from '../../ecosystem-rt/island.js';
 const lands = fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url));
 const read = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');

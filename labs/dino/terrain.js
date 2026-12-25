@@ -3,14 +3,14 @@
 // with the Erosion Lab's colours lit by the sun. The sea is one wide plane at the land file's sea level; rivers and
 // lakes one surface at their own water level.
 import * as THREE from 'three';
-import { CHUNK, chunkArrays, waterArrays, forestCount, looks, groundMaps, morphArrays, morphBand, heightIn, lookIn, GROUND_STEPS } from './land.js?v=6';
+import { CHUNK, chunkArrays, waterArrays, forestCount, looks, groundMaps, morphArrays, morphBand, heightIn, lookIn, GROUND_STEPS } from './land.js?v=7';
 import { EASE } from './clearing.js?v=1';
 import { drain } from './steps.js?v=1';
-import { topSteps, depthSteps, rippleSteps } from './waterland.js?v=2';
+import { topSteps, depthSteps, rippleSteps } from './waterland.js?v=3';
 import { SHADE_GLSL, ROCK } from '../erosion/rocklook.js?v=1';
-import { makeGroundLook } from './groundTex.js?v=7';
-import { makeWater } from './water.js?v=3';
-import { shoreGround, joinStreams, sinkBanks } from './waterland.js?v=2';
+import { makeGroundLook } from './groundTex.js?v=8';
+import { makeWater } from './water.js?v=4';
+import { shoreGround, joinStreams, sinkBanks } from './waterland.js?v=3';
 
 // (DINO SEA 1: the sea's floor and its swimmers take the water's colour by their own depth, in their own shaders (water.js), and the
 // surface is one sheet over them. Pieces of sea floor deeper than HIDE_UNDER are drawn only when the camera is under the water; from
@@ -51,14 +51,14 @@ function morphLook(m, rockK, { hole = null, seat = null } = {}) {
 // (DINO GROUND 1: `renderer` given and `textured` on, the ground wears groundTex.js's texture; `?ground=0` leaves it plain)
 // (groundSteps: the same work a piece at a time, steps.js. L with a clearing in it (clearing.js inClearing): the ground is drawn cleared)
 export const makeGround = (L, scene, how) => drain(groundSteps(L, scene, how));
-export function* groundSteps(L, scene, { tier = 'normal', soil = tier, sea: waterTier = tier, shadows = true, renderer = null, textured = true, sky = {}, apart = false } = {}) {
+export function* groundSteps(L, scene, { tier = 'normal', soil = tier, sea: waterTier = tier, shadows = true, renderer = null, textured = true, sky = {}, apart = false, breathe = null } = {}) {
   const C = looks(), forest = forestCount(L), per = Math.ceil(L.n / CHUNK), pieces = [];
   const CL = L.clearing || null, HOLE = CL ? CL.r + EASE + 0.5 : 0;
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   // (`apart`: the water's three pictures made a piece at a time)
   const made = apart ? { top: yield* topSteps(L, forest), bed: yield* depthSteps(L), ripples: yield* rippleSteps(256) } : null;
   const water = makeWater({ L, sky, forest, tier: waterTier, made }); yield;
-  const look = renderer && textured ? makeGroundLook({ renderer, tier: soil, sea: L.sea, water }) : null, maps = look ? groundMaps(L, forest) : undefined;
+  const look = renderer && textured ? makeGroundLook({ renderer, tier: soil, sea: L.sea, water, ...(breathe ? { breathe } : {}) }) : null, maps = look ? groundMaps(L, forest) : undefined;
   if (look) look.dress(mat);
   // (the rock's tone and variance now: main.js's two dials, setRock below)
   const rock = { ...ROCK }, rockK = { value: new THREE.Vector2(rock.tone, rock.vary) };

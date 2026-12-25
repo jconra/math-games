@@ -10,29 +10,29 @@
 // THE PAGE OWNS the renderer (its size, sharpness, tone curve and exposure), the camera and the one sun (its own can be handed in);
 // this piece never sets any of the renderer's settings.
 import * as THREE from 'three';
-import { settingsWith } from '../ecosystem-rt/settings.js?v=33';
-import { STRIDE, DOING, formLen, formAdult } from '../ecosystem-rt/animals.js?v=33';
-import { formName } from '../ecosystem-rt/real.js?v=33';
-import { TPD, TICK, setClock, timeOfDay } from '../ecosystem-rt/world.js?v=33';
-import { SPECIES } from '../ecosystem-rt/species.js?v=33';
-import { capsuleOf } from '../ecosystem-rt/physics.js?v=33';
-import { tableWith } from '../ecosystem-rt/costs.js?v=33';
-import { loadLand } from '../ecosystem-rt/island.js?v=33';
-import { makeDrawClock, makeTracks } from '../ecosystem-rt/drawclock.js?v=33';
+import { settingsWith } from '../ecosystem-rt/settings.js?v=34';
+import { STRIDE, DOING, formLen, formAdult } from '../ecosystem-rt/animals.js?v=34';
+import { formName } from '../ecosystem-rt/real.js?v=34';
+import { TPD, TICK, setClock, timeOfDay } from '../ecosystem-rt/world.js?v=34';
+import { SPECIES } from '../ecosystem-rt/species.js?v=34';
+import { capsuleOf, CLEAR_PLANT } from '../ecosystem-rt/physics.js?v=34';
+import { tableWith } from '../ecosystem-rt/costs.js?v=34';
+import { loadLand } from '../ecosystem-rt/island.js?v=34';
+import { makeDrawClock, makeTracks } from '../ecosystem-rt/drawclock.js?v=34';
 import { installAir, setAir, airOn, noLift } from './air.js?v=1';
 import { makeCloudSky } from './cloudSky.js?v=1';
 import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } from './daylight.js?v=1';
-import { groundSteps, groundAt, seabedAt } from './terrain.js?v=10';
-import { plantSteps, FORM, LAWN } from './plants.js?v=45';
-import { loadModels, Body, flatSteps, makeDots, standInGeometry } from './bodies.js?v=16';
+import { groundSteps, groundAt, seabedAt } from './terrain.js?v=11';
+import { plantSteps, librarySteps, FORM, LAWN } from './plants.js?v=46';
+import { loadModels, Body, flatSteps, makeDots, standInGeometry } from './bodies.js?v=17';
 import { makeCrowd } from './driver.js?v=6';
-import { turnStep, mostTurn, wrap } from './turn.js?v=7';
+import { turnStep, mostTurn, wrap } from './turn.js?v=8';
 import { makeLieLow } from './lielow.js?v=1';
 import { pickTiers, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
 import { modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=3';
 import { makeSeaLook } from './sea.js?v=3';
 import { makeDinoSound, SEA_BREATH } from './sound.js?v=4';
-import { measureTop, topNow, topPlace, makeBreaches } from './breath.js?v=2';
+import { topSteps, topNow, topPlace, makeBreaches } from './breath.js?v=3';
 import { inClearing } from './clearing.js?v=1';
 import { drain, gently, nextFrame } from './steps.js?v=1';
 import * as dials from './dials.js?v=1';
@@ -64,7 +64,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   let quiet = true; const D = dials.DIALS; if (tier) dials.setTier(tier); const tier0 = tier || dials.TIERS[D.plants.step];
   const VIEW = view; for (const [k, v] of Object.entries({ shadows: true, markers: false, dots: false, steps: false, plants: true, grass: true })) if (VIEW[k] === undefined) VIEW[k] = v;
   // (the pieces of the loading, each with its share of the time it takes; the longest first measured on a desktop: README.md)
-  const SHARES = [['land', 4], ['ground', 12], ['plants', 38], ['animals', 30], ['round the eye', 8], ['first look', 8]]; let done = 0, part = 0;
+  const SHARES = [['land', 3], ['leaves', 30], ['ground', 17], ['plants', 15], ['animals', 20], ['round the eye', 5], ['first look', 10]]; let done = 0, part = 0;
   const say = (k, words) => { part = SHARES.findIndex((s) => s[0] === k); done = SHARES.slice(0, part).reduce((t, s) => t + s[1], 0) / 100; onProgress(done, words); }, along = (f, words) => onProgress(done + Math.min(1, f) * SHARES[part][1] / 100, words);
   let t0 = performance.now(); const breathe = async () => { if (performance.now() - t0 >= ms) { await nextFrame(); t0 = performance.now(); } };
   const work = (steps, most = 0, words = '') => { if (!gentle) return drain(steps); let n = 0; return gently(steps, { ms, onStep: () => { if (most) along(++n / most, words); } }); };
@@ -78,33 +78,32 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   say('land', 'Reading the island…');
   const L = inClearing(await loadLand(LAND), clearing); if (gentle) await nextFrame();
   const ground = groundAt(L);
+  // (the long pieces that cannot be cut any smaller come first, before this function gives the island back: the plant library painting its
+  // leaves and bark, each kind grown once and its far picture taken)
+  const how = () => ({ tier: tier0, clear: person, form: D.plants.value, lawn: D.grass.value, bark: D.bark.value, ground: D.ground.value, more: D.undergrowth.value, seen: D.reach.value });
+  let lib = null; if (gentle) { say('leaves', 'Painting the leaves…'); lib = await work(librarySteps(L, renderer, how()), 60, 'Painting the leaves…'); }
   say('ground', 'Shaping the ground…');
-  const land = await work(groundSteps(L, group, { tier: D.ground.value, soil: D.soil.value, sea: D.water.value, shadows: renderer.shadowMap.enabled, renderer, textured, sky: sky.uniforms, apart: gentle }), 60, 'Shaping the ground…');
+  const land = await work(groundSteps(L, group, { tier: D.ground.value, soil: D.soil.value, sea: D.water.value, shadows: renderer.shadowMap.enabled, renderer, textured, sky: sky.uniforms, apart: gentle, breathe: gentle ? breathe : null }), 60, 'Shaping the ground…'); if (gentle && land.look) await land.look.ready;
   for (const m of [land.sea, land.abyss, land.fresh]) noLift(m.material);
 
   // ---- the run: the Real-time lab's engine in its own worker (worker: false: on this page, for films a frame at a time) ----
   let S = settings || settingsWith({}); if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r };
   let post, engineHere = null;
   if (!worker) {
-    const { makeEngine } = await import('../ecosystem-rt/engine.js?v=33');
+    const { makeEngine } = await import('../ecosystem-rt/engine.js?v=34');
     const E = makeEngine((m) => onMsg(m), { budget: 8 }); post = (m) => E.handle(m); engineHere = E;
   } else {
-    const w = new Worker(new URL('../ecosystem-rt/worker.js?v=33', import.meta.url), { type: 'module' });
+    const w = hour == null ? new Worker(new URL('../ecosystem-rt/worker.js?v=34', import.meta.url), { type: 'module' }) : new Worker(new URL('./runworker.js?v=1', import.meta.url), { type: 'module' });
     w.onmessage = (e) => onMsg(e.data); w.onerror = (e) => onTrouble('The simulation stopped: ' + (e.message || 'could not start'));
     post = (m) => w.postMessage(m);
   }
   const st = { tick: 0, speed: 1, paused: false, n: 0, buf: null, at: 0, tps: 2, dead: null, groups: [], big: [] };
   let T = tableWith(), filmT = null;
   const adultLen = {}, adultKg = {};
-  // (the hour to begin at: the run is run on from its own sunrise, fast, and then stands still until the first frame is drawn)
-  let until = null, fast = 0, waiting = false;
+  // (the hour to begin at: the run is run on from its own sunrise at once, and then stands still until the first frame is drawn)
+  let until = null, waiting = false, wantPaused = false;
   const hourAt = (t) => (6 + timeOfDay(t) * 24) % 24, startTick = hour == null ? 0 : Math.round(((hour - 6 + 48) % 24) / 24 * TPD);
-  const pace = (v) => { if (v !== fast) { fast = v; post({ type: 'speed', v }); } };
-  function arriving(tick) {
-    if (until === null) return; const left = until - tick;
-    if (left > 0) { if (engineHere) { until = null; engineHere.sim.runTo(startTick); post({ type: 'speed', v: st.want }); post({ type: 'pause', on: waiting = true }); } else pace(left > 150 ? 600 : 60); return; }
-    until = null; fast = 0; post({ type: 'speed', v: st.want }); post({ type: 'pause', on: waiting = true });
-  }
+  function arriving(tick) { if (until !== null && tick >= until) { until = null; clock.reset(); } }
   st.want = 1;
   function onMsg(m) {
     if (m.type === 'world') {
@@ -127,9 +126,9 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
       // (DINO SOUND 4: the run's own `breaths` are no longer heard: the breath is made from the picture, on the frame the drawn body
       // breaks the surface (breath.js, in frame below); the run's moment came up to a second after what was drawn, once a coming up)
       st.tick = m.tick; st.speed = m.speed; st.paused = m.paused; st.n = m.n; st.buf = m.buf; st.dead = m.dead; st.seaDead = m.seaDead || null; st.beach = m.beach || null; st.tps = m.tps; st.at = performance.now();
+      arriving(m.tick);
       // (DINO SOUND 2: the drawing clock hears of each frame, and the animals' stretches are kept a few frames back)
       const tNow = simNow(), cr = clock.frame(m, st.at); tracks.take(m.buf, m.n, m.tick, tNow); if (cr === 'start' || cr === 'jump') tracks.forget();
-      arriving(m.tick);
     }
     onMessage(m);
   }
@@ -141,7 +140,8 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // (where the animal at `o` is drawn at time t; tracks.v its speed then and tracks.h its heading, read right after)
   const at = (b, o, t) => { const p = tracks.at(b, o, t); return [p[0] - L.world / 2, p[1] - L.world / 2]; };
   // (a run from its beginning: at the hour asked for, if one was; `s`: other settings, for another run)
-  function run(s = S) { S = s; if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; if (hour != null) until = startTick; fast = 0; waiting = false; post({ type: 'start', settings: S }); post({ type: 'speed', v: st.want }); post({ type: 'pause', on: st.paused }); }
+  function run(s = S) { S = s; if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; waiting = hour != null; until = waiting ? startTick : null; post({ type: 'start', settings: S }); post({ type: 'speed', v: st.want }); post({ type: 'pause', on: waiting || wantPaused }); if (!waiting) return;
+    if (engineHere) { engineHere.sim.runTo(startTick); post({ type: 'pause', on: true }); } else post({ type: 'to', tick: startTick }); }
 
   // ---- the sound (sound.js): every land animal's call and warning, from where it is called, louder the nearer the camera ----
   const sound = makeDinoSound({ kinds: SPECIES.map((sp) => sp.id) });
@@ -197,10 +197,10 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     const F = await work(flatSteps(renderer, M)); group.add(F.mesh); flats = F; models = M;
     for (const name of SWIMMERS) { const S = M.get(name); if (S) S.scene.traverse((o) => { if (o.isMesh) seaLook.patch(o.material); }); }
     // (DINO SOUND 4: each breathing swimmer's Surface clip measured once, as it is drawn: how high its body's top is at each moment)
-    for (const name of SWIMMERS) { const S = M.get(name); if (S && S.clips.Surface) { const bd = new Body(S, 1); surfTops[name] = measureTop(bd, S.clips.Surface); bd.dispose(); if (gentle) await breathe(); } }
+    for (const name of SWIMMERS) { const S = M.get(name); if (S && S.clips.Surface) { const bd = new Body(S, 1); surfTops[name] = await work(topSteps(bd, S.clips.Surface)); bd.dispose(); } }
   };
   const readyPlants = (p) => { p.setOn(VIEW.plants); p.setGrass(VIEW.grass); plants = p; };
-  const makePlantSteps = () => plantSteps(L, group, renderer, { tier: tier0, clear: person, form: D.plants.value, lawn: D.grass.value, bark: D.bark.value, ground: D.ground.value, more: D.undergrowth.value, seen: D.reach.value });
+  const makePlantSteps = () => plantSteps(L, group, renderer, { ...how(), lib });
 
   // ---- the light: the sun by the run's own hour (daylight.js), the sky dome by it ----
   const DL = newDaylight(), sunWay = new THREE.Vector3(), SUN = new THREE.Vector3(), MOON = new THREE.Vector3(), lightK = new THREE.Color();
@@ -282,7 +282,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // one the camera follows (his chest): leaves between the eye and him thin out; true: the eye is his own. (Made with `person`)
   // The camera is the page's, placed already (and not inside another moving thing: its position is the eye's in the world)
   function frame(dt, { now = performance.now(), shade = null, person: him = null } = {}) {
-    if (!frameNo++ && gentle) group.visible = true; if (waiting) { waiting = false; post({ type: 'pause', on: st.paused }); }
+    if (!frameNo++ && gentle) group.visible = true; if (waiting) { waiting = false; post({ type: 'pause', on: wantPaused }); }
     const t = simNow(), b = st.buf, n = b ? st.n : 0;
     // (DINO SOUND 4: the run's seconds this frame covers, for the drawn turn: none paused, all of a skip or a new run)
     const runDt = lastT === null || t < lastT ? Infinity : (t - lastT) * TICK; lastT = t;
@@ -455,7 +455,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // (a quality chosen by hand, the lab's: every dial at its step and everything made again at once. Its shadows are the page's start's)
   function setTier(t) { quiet = true; dials.setTier(t, { keep: ['shadows'] }); quiet = false; land.setTier(t); if (plants) plants.setTier(t); }
 
-  // WHAT IS NEAR A POINT, within r metres of it: `animals`, each as it was last drawn, and `trunks`, the trees and clumps of stems drawn there,
+  // WHAT IS NEAR A POINT, within r metres of it: `animals`, each as it was last drawn, `boulders` (below), and `trunks`, the trees and clumps of stems drawn there,
   // as circles (plants.js trunksNear). An animal: its id; kind (the simulation's: 'raptor') and name ('Deinonychus'); x, y, z its middle on the
   // ground; heading, its turn as a three.js rotation.y (it faces sin(heading), cos(heading) in x, z); long, nose to tail; wide, its body;
   // half: its body is as a capsule, half this far each way along its heading and half `wide` round (tail and neck are left out); doing, in
@@ -466,7 +466,10 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
       if (Math.hypot(a.x - x, a.z - z) > r + a.len / 2) continue; const [half, br] = capsuleOf(a.len, a.sp.shape.body), rec = bodies.get(a.id), yaw = rec && rec.yaw != null ? rec.yaw : Math.PI / 2 - a.h;
       animals.push({ id: a.id, kind: a.sp.id, name: a.form ? formName(a.form) : a.sp.name, x: a.x, y: a.y, z: a.z, heading: yaw, long: a.len, wide: 2 * br, half, doing: DOING[a.state], speed: a.v, young: a.young, swims: !!a.swim, air: a.fly ? Math.max(0, a.y - ground(a.x, a.z)) : 0 });
     }
-    return { animals, trunks: plants ? plants.trunksNear(x, z, r) : [] };
+    // (the land file's boulders: { x, z, r, height }. The animals go round them, but no page draws them yet, so a walker is not stopped by one he
+    // cannot see: walk.js things() leaves them out)
+    const boulders = [], B = L.boulders; for (let i = 0; i < B.length; i += 5) { const br = B[i + 3] * 0.42; if (Math.hypot(B[i] - x, B[i + 1] - z) < r + br && !(L.clearing && Math.hypot(B[i] - L.clearing.x, B[i + 1] - L.clearing.z) < L.clearing.r + CLEAR_PLANT + br)) boulders.push({ x: B[i], z: B[i + 1], r: br, height: B[i + 3] }); }
+    return { animals, trunks: plants ? plants.trunksNear(x, z, r) : [], boulders };
   }
   // the near and far a camera wants for the island with its eye there (near: a fiftieth of its height over the ground, a tenth of a metre at least)
   const nearFor = (eye) => Math.max(0.1, Math.min(40, Math.max(1, eye.y - ground(eye.x, eye.z)) * 0.02));
@@ -512,7 +515,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const isle = {
     group, scene, sun, hemi, L, loaded, frame, near, nearFor, far: FAR, heightAt, waterDepthAt, ground, seabed, waterOver, clearing: L.clearing || null, dials, setTier,
     get exposure() { return DL.exposure; }, get hour() { return hourAt(simNow()); }, get daylight() { return DL; }, show(on) { group.visible = on; },
-    get paused() { return st.paused; }, pause(on) { st.paused = on; if (!waiting) post({ type: 'pause', on }); }, get speed() { return st.want; }, setSpeed(v) { st.want = v; st.speed = v; post({ type: 'speed', v }); },
+    get paused() { return st.paused; }, pause(on) { wantPaused = st.paused = on; if (!waiting) post({ type: 'pause', on }); }, get speed() { return st.want; }, setSpeed(v) { st.want = v; st.speed = v; post({ type: 'speed', v }); },
     sound, get ready() { return !!(models && flats && plants && st.buf && until === null); },
     // (for the lab's page and the rigs)
     run, post, st, land, sky, seaLook, crowd, bodies, tierOf, drawn, counts, young, nowDoing, swimmers, simNow, at, adultLen, get plants() { return plants; }, get models() { return models; }, get flats() { return flats; }, get settings() { return S; }, get stats() { return stats; }, get landTris() { return landTris; }, get plantStats() { return pStats; }, get engine() { return engineHere; }, get pose() { return lastPose; }, set fixedHour(v) { fixedHour = v; },

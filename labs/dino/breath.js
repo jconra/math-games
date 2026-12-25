@@ -26,6 +26,7 @@
 //   each frame: B.step(id, top)                -> true on the frame top goes from at or under 0 to over it (top: metres over
 //                                                 the sea's surface, or null when not in its Surface clip: then it forgets)
 //   B.forget(id)
+import { drain } from './steps.js?v=1';
 export const SURFACE = 'Surface';
 export const LEAST_W = 0.5;   // (the Surface clip at least this much of the pose: in its fade-in the clip before still rules)
 
@@ -43,12 +44,14 @@ export function topOf(body, every = 1, at = {}) {
   return m;
 }
 // a body's Surface clip, measured: its top at each 1/fps s
-export function measureTop(body, clip, { fps = 30, most = 1500 } = {}) {
+// (topSteps: the same a moment of the clip at a time, steps.js)
+export const measureTop = (body, clip, how) => drain(topSteps(body, clip, how));
+export function* topSteps(body, clip, { fps = 30, most = 1500 } = {}) {
   const dur = clip.duration, n = Math.max(2, Math.round(dur * fps) + 1), top = new Float32Array(n), x = new Float32Array(n), z = new Float32Array(n), at = {};
   let pts = 0; for (const m of body.meshes) if (m.isSkinnedMesh) pts += m.geometry.attributes.position.count;
   const every = Math.max(1, Math.ceil(pts / most));
   const s0 = body.o.scale.x; body.o.scale.setScalar(1); body.o.position.set(0, 0, 0); body.o.rotation.set(0, 0, 0);
-  for (let i = 0; i < n; i++) { body.pose({ a: { clip: clip.name, t: Math.min(dur, i / fps), w: 1 } }); top[i] = topOf(body, every, at); x[i] = at.x; z[i] = at.z; }
+  for (let i = 0; i < n; i++) { body.pose({ a: { clip: clip.name, t: Math.min(dur, i / fps), w: 1 } }); top[i] = topOf(body, every, at); x[i] = at.x; z[i] = at.z; yield; }
   body.o.scale.setScalar(s0);
   return { dt: 1 / fps, dur, top, x, z };
 }

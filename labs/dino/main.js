@@ -14,24 +14,24 @@
 //   the windows: the labs' movable windows (windows.js, as the Real-time lab has them): Clock, Animal, Highlight,
 //     Numbers, View, Run
 import * as THREE from 'three';
-import { makeMenus } from '../ecosystem-rt/windows.js?v=33';
-import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=33';
-import { makeChart, PLANT_INK, styleFor } from '../ecosystem-rt/charts.js?v=33';
-import { settingsWith, CONTROLS, getPath, setPath } from '../ecosystem-rt/settings.js?v=33';
-import { STRIDE, DOING, formCounts, formLine } from '../ecosystem-rt/animals.js?v=33';
-import { formName } from '../ecosystem-rt/real.js?v=33';
-import { TPD, DPY, TPY, TICK, timeOfDay } from '../ecosystem-rt/world.js?v=33';
-import { SPECIES } from '../ecosystem-rt/species.js?v=33';
-import { LINK } from '../ecosystem-rt/herds.js?v=33';
-import { nameOf } from '../ecosystem-rt/story.js?v=33';
+import { makeMenus } from '../ecosystem-rt/windows.js?v=34';
+import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=34';
+import { makeChart, PLANT_INK, styleFor } from '../ecosystem-rt/charts.js?v=34';
+import { settingsWith, CONTROLS, getPath, setPath } from '../ecosystem-rt/settings.js?v=34';
+import { STRIDE, DOING, formCounts, formLine } from '../ecosystem-rt/animals.js?v=34';
+import { formName } from '../ecosystem-rt/real.js?v=34';
+import { TPD, DPY, TPY, TICK, timeOfDay } from '../ecosystem-rt/world.js?v=34';
+import { SPECIES } from '../ecosystem-rt/species.js?v=34';
+import { LINK } from '../ecosystem-rt/herds.js?v=34';
+import { nameOf } from '../ecosystem-rt/story.js?v=34';
 import { HAZE, SHADE } from './air.js?v=1';
 import { makeCamera } from './orbit.js?v=1';
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
 import { makeIsland, prepare } from './island.js?v=1';
-import { Body, makeMarks } from './bodies.js?v=16';
+import { Body, makeMarks } from './bodies.js?v=17';
 import { BUDGET } from './lod.js?v=1';
 import { KIND_COLOUR } from './models.js?v=3';
-import { showCard, groupWord } from './card.js?v=23';
+import { showCard, groupWord } from './card.js?v=24';
 import { LIMITS as SOUND_LIMITS } from './sound.js?v=4';
 
 const Q = new URLSearchParams(location.search);

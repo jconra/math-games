@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { wrap, turnStep, mostTurn, TURN_FLEE } from '../turn.js';
-import { turnRate, tableWith } from '../../ecosystem-rt/costs.js?v=33';
+import { turnRate, tableWith } from '../../ecosystem-rt/costs.js?v=34';
 
 const T = tableWith(), F = 1 / 30;
 const spun = (path) => { let s = 0; for (let i = 1; i < path.length; i++) s += Math.abs(wrap(path[i] - path[i - 1])); return s; };

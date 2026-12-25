@@ -3,21 +3,21 @@
 // background worker (worker.js), so drawing never waits on it; the page can also run it itself (?worker=0).
 //   the page sends: start {settings}, speed {v}, pause {on}, set {path, value}, ...
 //   it answers:     world, frame, land, hist
-import { makeSim } from './sim.js?v=33';
-import { CELL } from './world.js?v=33';
-import { setPath } from './settings.js?v=33';
-import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=33';
-import { SPECIES, genesOf } from './species.js?v=33';
-import { addHerds, fitGenes, failOf, STALK, CHASE, formShares, formAdult, runK } from './animals.js?v=33';
-import { topSpeed } from './costs.js?v=33';
-import { die, REMOVED, HOLD_AT, wake, heldBody } from './behaviour.js?v=33';
+import { makeSim } from './sim.js?v=34';
+import { CELL } from './world.js?v=34';
+import { setPath } from './settings.js?v=34';
+import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=34';
+import { SPECIES, genesOf } from './species.js?v=34';
+import { addHerds, fitGenes, failOf, STALK, CHASE, formShares, formAdult, runK } from './animals.js?v=34';
+import { topSpeed } from './costs.js?v=34';
+import { die, REMOVED, HOLD_AT, wake, heldBody } from './behaviour.js?v=34';
 // (round twenty-four: the leading female of a's pack, if it has one: her id)
 const packLeadId = (a) => { const gd = a.ground !== null ? a.ground : a.grp; const L = gd !== null ? gd.lead : null; return L !== undefined && L !== null && L.alive && L.grp === gd ? L.id : 0; };
-import { G } from './traits.js?v=33';
-import { sicken } from './health.js?v=33';
-import { groupsNow } from './herds.js?v=33';
-import { loadLand } from './island.js?v=33';
-import { seaDie, seaCard, findAny, addFamily } from './sea.js?v=33';
+import { G } from './traits.js?v=34';
+import { sicken } from './health.js?v=34';
+import { groupsNow } from './herds.js?v=34';
+import { loadLand } from './island.js?v=34';
+import { seaDie, seaCard, findAny, addFamily } from './sea.js?v=34';
 // (round fourteen: the species inside its kind an animal is, by name, for a kind that has several; '' for a kind of one)
 const formOf = (a) => { const F = SPECIES[a.k].forms; return F && F.length > 1 ? (F[a.form | 0] || F[0])[0] : ''; };
 

@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import { topAt, topNow, makeBreaches, SURFACE, LEAST_W } from '../breath.js';
 import { makeCrowd, ST } from '../driver.js';
 import { chooseMoments, carryOf, LIMITS, HEAR, WHY_BREATH, WHY_HURT, SEA_BREATH, PATCHES } from '../sound.js';
-import { SPECIES } from '../../ecosystem-rt/species.js?v=33';
+import { SPECIES } from '../../ecosystem-rt/species.js?v=34';
 import * as E from '../audio/patch.js';
 
 // (a Surface clip shaped as the mosasaur's was measured on the page (rigs/dino-sound-4/film/breath_ds3/swim.json): under the water

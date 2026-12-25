@@ -15,10 +15,10 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled =
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.1, 40000), lights = setScene(scene, { shadows: renderer.shadowMap.enabled, size: tier === 'gaming' ? 2048 : 1024 });
 let sharp = 1; const fit = () => { renderer.setPixelRatio(Math.min(devicePixelRatio || 1, sharp)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }; addEventListener('resize', fit); fit();
 
-// ---- a plain box turning, on the screen while the island loads (its worst frames are the loading's: TRY.loading) ----
+// ---- a plain box turning, on the screen while the island loads (its worst frames are the loading's: TRY.loading; TRY.first: the island's own first) ----
 const wait = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x8fb3a0 })), lamp = new THREE.PointLight(0xffffff, 12); scene.add(wait, lamp);
 wait.position.set(0, -500, 0); lamp.position.set(2, -498, 3);
-let isle = null, inside = false, last = performance.now(), share = 0; const loading = [];
+let isle = null, inside = false, last = performance.now(), share = 0; const loading = [], first = [];
 
 // ---- the walker: his place on the ground, the way he looks ----
 const C = Q.get('clearing') === '0' ? null : { ...LANDING[+(Q.get('place') || 0)], r: R }, at = C ? { x: C.x, z: C.z + R + 6 } : { x: LANDING[0].x, z: LANDING[0].z }, me = { ...at, y: 0, yaw: 0, pitch: 0, behind: Q.get('behind') === '1' };
@@ -46,7 +46,7 @@ function draw(dt) {
 }
 let running = true, said = 0;
 function loop(now) {
-  requestAnimationFrame(loop); const gap = now - last; last = now; if (!running) return;
+  requestAnimationFrame(loop); const gap = now - last; last = now; if (!running) return; if (inside && first.length < 90) first.push(+gap.toFixed(1));
   if (inside) { draw(Math.min(0.1, gap / 1000)); if (now - said > 500) { said = now; const h = isle.hour, n = isle.near(me.x, me.z, 60).animals.sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]; line.textContent = String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor(h % 1 * 60)).padStart(2, '0') + (n ? ' · nearest animal: ' + n.name + ', ' + Math.round(Math.hypot(n.x - me.x, n.z - me.z)) + ' m, ' + n.doing : '') + ' · arrows or WASD walk, Shift runs, drag looks, V from behind'; } return; }
   loading.push([+gap.toFixed(1), line.textContent]); wait.rotation.set(now / 900, now / 700, 0); camera.position.set(0, -499.4, 3); camera.rotation.set(-0.2, 0, 0, 'YXZ'); renderer.toneMappingExposure = 1; renderer.render(scene, camera);
 }
@@ -58,4 +58,4 @@ isle = await makeIsland({ renderer, scene, camera, eye: eyeCam, tier, ...lights,
 isle.dials.on('sharpness', (v) => { sharp = v; fit(); });
 await isle.loaded; me.y = isle.heightAt(me.x, me.z); scene.remove(wait); lamp.intensity = 0; inside = true;
 if (C && Q.get('ring') === '1') { const p = []; for (let i = 0; i <= 256; i++) { const a = i / 256 * 2 * Math.PI, x = C.x + Math.cos(a) * R, z = C.z + Math.sin(a) * R; p.push(new THREE.Vector3(x, isle.heightAt(x, z) + 0.06, z)); } const ring = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 512, 0.05, 6), new THREE.MeshBasicMaterial({ color: 0xffe27a })); scene.add(ring); }
-window.TRY = { isle, me, C, scene, camera, renderer, loading, keys, draw, run(on) { running = on; }, get inside() { return inside; } };
+window.TRY = { isle, me, C, scene, camera, renderer, loading, first, keys, draw, run(on) { running = on; }, get inside() { return inside; } };

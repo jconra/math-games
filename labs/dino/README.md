@@ -1,0 +1,84 @@
+# The dinosaur island as one piece
+
+`island.js` is the whole island: its ground, sea, rivers, plants, animals (the Real-time Ecosystem Lab's simulation in a worker), sky, daylight, night and sounds. Any page can load it into its own three.js scene and look at it with its own camera. The Dino Lab (`index.html`, `main.js`) is one such page, `try.html` a bare one, and both draw the same piece: a change here is in every page that uses it.
+
+## Loading it
+
+```js
+import * as THREE from 'three';                       // 0.158, as the import map in try.html
+import { makeIsland, prepare, setScene, LANDING } from '<labs/dino>/island.js?v=1';
+
+prepare(THREE);                                       // first of all, before anything is drawn (see "The haze")
+const { sun, hemi } = setScene(scene);                // at the start too: the haze and the two lights, both out until the island is shown
+const isle = await makeIsland({ renderer, scene, camera, sun, hemi, tier: 'normal', gentle: true, hour: 8, person: true,
+  eye, clearing: { ...LANDING[0], r: 12.5 }, onProgress: (share, words) => {} });
+await isle.loaded;                                    // the plants and the animals are in, and everything is on the graphics card
+```
+
+| `makeIsland({ ... })` | |
+|---|---|
+| `renderer, scene, camera` | the page's own. The piece adds one group (`isle.group`) to the scene |
+| `sun, hemi` | the lights from `setScene` (made for you if left out) |
+| `tier` | `potato`, `normal` or `gaming`: a step for every dial. Left out: the dials as they stand |
+| `gentle`, `ms` | made a piece at a time, `ms` (5) milliseconds of work a frame. False: all at once |
+| `onProgress(share, words)` | how far it is, 0 to 1, and what it is doing |
+| `eye` | a camera standing where the island is first seen from: the ground and plants round it are laid out ahead. Left out: `camera` as it stands at the end of the loading |
+| `hour` | the hour of the island's day to arrive at, 0 to 24. The day stands still there until the first `frame()`. Left out: sunrise, 6 |
+| `clearing` | `{ x, z, y, r }`, see below |
+| `person` | true: leaves can thin out before the eye (see `frame`). Must be asked for here |
+| `settings` | the simulation's (`settingsWith({ seed })` from `labs/ecosystem-rt/settings.js`) |
+| `worker` | false runs the simulation on the page itself, for films |
+| `onTrouble(text)` | something could not be loaded, or the simulation stopped |
+| `view`, `marks`, `onMessage`, `textured`, `start` | the lab's own: its switches, highlight and charts |
+
+**How the loading goes.** `makeIsland` gives the island back when the long pieces are done; `isle.loaded` goes on in small ones. WORST_FRAMES
+
+## Each frame
+
+```js
+camera.near = isle.nearFor(camera.position); camera.far = isle.far; camera.updateProjectionMatrix();
+isle.frame(dt, { person: him });                      // dt in seconds; him: see below
+renderer.toneMappingExposure = isle.exposure;
+renderer.render(scene, camera);
+```
+
+- `isle.frame(dt, { person, shade })` draws nothing itself: it puts the animals, plants, ground, light, sky and sounds where they belong for the camera as it stands. `person: true` when the eye is the player's own, `person: [x, y, z]` (his chest) when the camera follows him: leaves within 0.9 m of the eye, or of the line from the eye to him, thin out. Trunks do too; a camera should still keep out of the ground (`heightAt`). `shade` is the lab's own place for the shadows
+- `isle.heightAt(x, z)` the drawn ground's height, the clearing in it; `isle.waterDepthAt(x, z)` how deep water stands over it, 0 on dry ground. y is up, metres, the island's middle at 0, 0
+- `isle.near(x, z, r)` gives `{ animals, trunks, boulders }` within r metres. An animal: `id, kind, name, x, y, z, heading` (as `rotation.y`), `long`, `wide`, `half` (its body is a capsule: half this far each way along its heading, half `wide` round), `doing` (words), `speed`, `young`, `swims`, `air` (metres off the ground). A trunk: `x, z, r, kind, height`. A boulder: `x, z, r, height`; the animals go round the land file's boulders, but nothing draws them yet, so `walk.js` lets a person through
+- `walk.js`: `step(x, z, dx, dz, things(isle.near(x, z, 4)))` is a step that slides along trunks and animals and never ends inside one
+- `isle.hour`, `isle.exposure`, `isle.daylight`; `isle.pause(on)`; `isle.setSpeed(1)`; `isle.sound.setOn(v)`, `.setVolume(v)`; `isle.show(on)` the whole island in or out of sight; `isle.setTier(t)` a quality at once, by hand (the lab's buttons: it makes much again in one go)
+- The animals do not notice a person: they neither flee from him nor hunt him, and may walk up to him
+
+## The clearing
+
+`clearing: { x, z, y, r }`. No plant stands within r + 1.5 m. The ground is drawn at y at distance r (the drawn edge is within 0.1 mm of it), 0.35 m lower inside r - 0.5, and back at the land's own height at r + 4. No animal walks inside r + 1: the simulation itself has it as ground nobody enters. The land file is not changed, and with no clearing asked for everything is as it was. It is set for the whole of a run. `LANDING` holds three places found by rule (`clearing.js` `landingPlaces`), best first.
+
+## What the page must do, because one page has one renderer, one sun and one camera
+
+- **The renderer** is the page's: this piece sets nothing on it. It should have `toneMapping = ACESFilmicToneMapping`, `shadowMap.enabled = true` (unless there are to be no shadows at all), `shadowMap.type = PCFSoftShadowMap`. `isle.exposure` is the exposure for the hour: set it each frame outdoors; indoors use your own
+- **The sun** is one directional light, from the sun by day and the moon by night, 600 m off. `frame()` sets its colour, strength, place and shadow box: 60 m each way round the ground under the eye, moved by whole dots of the shadow picture so still shadows do not crawl. A building in the clearing is wholly in it while the eye is within 60 m less its half width of its middle (about 47 m for the lab). Meshes of the page that cast and receive need only `castShadow` and `receiveShadow`. Outdoors the shadow picture must be drawn every frame: `renderer.shadowMap.autoUpdate = true`. The trees cast none, as in the lab: only the animals and the page's own things do. Any other light in the scene lights the island's ground and animals too: put it out by strength 0, not by taking it from the scene (that makes every material again)
+- **The haze.** `prepare(THREE)` rewrites three.js's own fog and tone lines for every material in the page. Call it before the first thing is drawn or compiled; materials made before it, but not yet drawn, are right. One drawn before it has no haze ever after (checked with the station's kit materials). Until the island's first `frame()` the haze and the lifted shade are nothing, and rooms come out dot for dot as without it. After it, they stay as last set while you are indoors: at room distances the haze is nothing, and the dark end is a little lighter
+- **The scene.** `scene.fog` must be there from the start (`setScene`). Under the sea the island sets `scene.background`, and clears it above, so keep it null outdoors
+- **Near and far.** The sky is at 30,000 m: far is `isle.far`, 40,000. `isle.nearFor(eye)` is 0.1 m for an eye under 5 m over the ground, and a fiftieth of its height above that. NEAR_CHECK
+- **Sharpness** is the page's: listen for the `sharpness` dial, `isle.dials.on('sharpness', (v) => renderer.setPixelRatio(Math.min(devicePixelRatio, v)))`
+- **Sound** plays from the first touch or key on
+
+## The dials
+
+`isle.dials` (`dials.js`), the same shape as the holograms' (`labs/holo-ui/dials.js`): `DIALS[name]` is `{ name, label, about, steps, step, value, set(step) }`, the lowest step first; `on(name, fn)` listens; `ORDER` is what to give up first; `setTier(tier)` sets one step for each. The island works at step 0 of all of them. No turn makes a plant pop: grass sinks and grows again, far plants sink, trees change over a kind a frame.
+
+| dial | steps | potato, normal, gaming |
+|---|---|---|
+DIAL_TABLE
+
+## The night
+
+NIGHT
+
+## The try page
+
+`try.html`: the island in a bare scene with a clearing at `LANDING[0]`, seen at eye height. Arrow keys or WASD walk, Shift runs, dragging looks about, V goes behind a plain figure. He stops at trunks, animals, deep water and steep ground. A turning box stands on the screen while the island loads. `?q=potato|normal|gaming`, `?hour=8`, `?place=0|1|2`, `?ring=1` the clearing's edge drawn, `?clearing=0` none, `?behind=1`, `?quick=1` loads all at once.
+
+## The files
+
+`island.js` the piece; `clearing.js` the clearing and the landing places; `dials.js`; `steps.js` long work a piece at a time; `walk.js`; `runworker.js` the simulation's worker when an hour is asked for; `terrain.js`, `land.js`, `groundTex.js` the ground; `water.js`, `waterland.js`, `sea.js` the water; `plants.js`, `jungle.js`, `kinds.js` the plants; `bodies.js`, `driver.js`, `lod.js`, `models.js` the animals; `daylight.js`, `cloudSky.js`, `air.js` the light; `sound.js`, `breath.js` the sounds. Tests: `node --test labs/dino/tests/*.test.mjs`.

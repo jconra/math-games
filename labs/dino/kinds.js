@@ -15,7 +15,7 @@ import { Flora } from '../flora/lib/flora.js?v=55';
 import { RECIPE } from '../flora/lib/recipes.js?v=49';          // (the same tag flora.js imports it by: one copy)
 import { woodOf } from '../flora/lib/grow.js?v=50';
 import { treeSupport } from '../flora/lib/support.js?v=46';
-import { morphBand } from './land.js?v=6';
+import { morphBand } from './land.js?v=7';
 import * as THREE from 'three';
 
 // (a palm's dead fronds a dull dark brown: the library's are a bright orange-brown, and there are thousands here)
@@ -86,7 +86,15 @@ export class IslandFlora extends Flora {
   }
   materialOf(g) { return this._seated(super.materialOf(g)); }
   _picture(...a) { const p = super._picture(...a); this._seated(p.material); return p; }
+  // (each plant grown once: its corners are kept, and a stand made again, for more copies, gets them back in a new shape of its own)
   geometry(id, opts = {}) {
+    if (opts.support || typeof id !== 'string') return this._grown(id, opts);
+    const key = id + '|' + Object.keys(opts).filter((k) => opts[k] !== undefined && !(k === 'vary' && !opts[k])).sort().map((k) => k + '=' + opts[k]).join(','), kept = (this._kept ||= new Map());
+    if (!kept.has(key)) { const g = this._grown(id, opts); kept.set(key, { index: g.index.array, at: Object.entries(g.attributes).map(([k, a]) => [k, a.array, a.itemSize, a.normalized]), data: g.userData, sphere: g.boundingSphere, box: g.boundingBox }); g.dispose(); }
+    const o = kept.get(key), g = new THREE.BufferGeometry(); for (const [k, a, n, norm] of o.at) g.setAttribute(k, new THREE.BufferAttribute(a, n, norm)); g.setIndex(new THREE.BufferAttribute(o.index, 1));
+    g.userData = { ...o.data }; g.boundingSphere = o.sphere.clone(); g.boundingBox = o.box.clone(); return g;
+  }
+  _grown(id, opts) {
     const g = super.geometry(id, opts), r = this.recipeOf(id); if (!r.wears) return g;
     const seed = opts.seed ?? 1, v = super.geometry(r.wears, { quality: opts.quality, seed, vary: 0, support: treeSupport(woodOf(r, { seed }), { limbs: false }) }), n = g.attributes.position.count, m = v.attributes.position.count;
     for (const k of Object.keys(g.attributes)) { const a = g.attributes[k], b = v.attributes[k], o = new a.array.constructor(a.array.length + b.array.length); o.set(a.array); o.set(b.array, a.array.length); g.setAttribute(k, new THREE.BufferAttribute(o, a.itemSize, a.normalized)); }

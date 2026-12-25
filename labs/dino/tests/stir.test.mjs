@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { makeStirs, MOST, BIG, FAR, LOUD, WIDER, loudness, bigness, ringOf, speedOf, STIR_GLSL } from '../stir.js?v=2';
-import { makeBreaches, topPlace } from '../breath.js?v=2';
+import { makeBreaches, topPlace } from '../breath.js?v=3';
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8'), DT = 1 / 60;
 // (an animal as the page plays it: its top over the water by the breath's own watcher, the page's own lines)
 const run = (tops, len = 12) => { const S = makeStirs('normal'), B = makeBreaches(), rings = [], outs = []; tops.forEach((top, f) => { const n = S.list.length, had = new Set(S.list), up = B.step(1, top); if (up) outs.push(f); if (top !== null && top > 0) { if (up) S.up(1, 0, 0, len, 30); else S.at(1, 0, 0, len, 30); } for (const s of S.list) if (!had.has(s)) rings.push([f, s.amp, s.white]); S.step(DT); }); return { S, rings, outs }; };

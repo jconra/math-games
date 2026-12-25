@@ -14,7 +14,7 @@
 //   rippleTile(N)      the ripples, one small picture that repeats: slopes, height, and the slopes squared (so far off, where a
 //                      pixel holds many ripples, the shader still knows how rough they are)
 import { drain } from './steps.js?v=1';
-import { cellColour, looks, rockTone, noiseOf } from './land.js?v=6';
+import { cellColour, looks, rockTone, noiseOf } from './land.js?v=7';
 
 // THE SEA'S WATER: how much of the red, green and blue it takes a metre; the blue it gives back when deep (a share of the
 // light on it, linear); how much longer than the depth the light's way is, down and back; past `gone` metres (from, to)
