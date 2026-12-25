@@ -10,7 +10,7 @@ import { RULES } from './rules.js?v=2';
 import { landSteps, marked, makeMarks } from './mapland.js?v=1';
 
 const LOOK = 0.35, STRAY = 3, SPARE = 9, PIECE = 3;      // (seconds between two looks at what stands near, or so many metres walked; how much further than the edge is looked; thousandths of a second a frame for reading the land)
-const CORNER = { w: 84, up: 74 }, STRIP = 640;       // (half the small map's drawing and a little, points; how wide the page's own strip of help can be, low in the middle: in a window where it would reach the map, the map stands over it)
+const CORNER = { w: 84, up: 74 }, STRIP = 640;       // (half the small map's drawing and a little, points; how wide the page's own strip of help can be, low in the middle: in a window where it would reach the map, the map stands over it; up to 600 wide the strip is at the top: game.css .mi-help)
 export function makeIslandMap({ carry, input, canvas, renderer, view, me, partner, name, isle, out, asking = () => false, place, play = () => {}, rules = RULES.map }) {
   const A = carry.A, whole = rules.large === 'island', sees = whole ? 1800 : rules.large, marks = makeMarks(), you = { get x() { return me.pos.x; }, get z() { return me.pos.z; }, get yaw() { return me.heading; } }, mate = partner.pos, mid = whole ? { x: 0, z: 0 } : you, far = [sees, sees];
   const M = makeMap(A, { land: { round: place }, you, partner: mate, marks: marks.list, most: 700, largeMarks: [{ x: place.x, z: place.z, kind: 6 }],
@@ -31,7 +31,7 @@ export function makeIslandMap({ carry, input, canvas, renderer, view, me, partne
   // ── its places on the screen ── (with keys: the lab's own corner, lower left. By touch the thumb that walks is there: at the right, over the two round buttons)
   // (beside: for the small word that has the lower left corner else, carry.js: how far in it starts, and how high it stands at the least: right of the map, or in a narrow window over it)
   function size(W = A.W, H = A.H) {
-    touch = input.touch; const small = touch || W < 700, k = small ? 0.82 : 1, low = H < 520, side = touch ? rules.corner.touch : rules.corner.keys, x = side === 'left' ? -W / 2 + CORNER.w * k + 18 : W / 2 - CORNER.w * k - 10, foot = touch && side === 'right' ? 142 : W < STRIP + 2 * (CORNER.w * 2 * k + 18) ? 58 : 14;
+    touch = input.touch; const small = touch || W < 700, k = small ? 0.82 : 1, low = H < 520, side = touch ? rules.corner.touch : rules.corner.keys, x = side === 'left' ? -W / 2 + CORNER.w * k + 18 : W / 2 - CORNER.w * k - 10, foot = touch && side === 'right' ? 142 : W > 600 && W < STRIP + 2 * (CORNER.w * 2 * k + 18) ? 58 : 14;
     C.beside = side !== 'left' ? [0, 0] : W < 700 ? [0, foot + CORNER.up * 2 * k + 22] : [CORNER.w * 2 * k + 14, 0]; M.layout(W, H, [x, -H / 2 + CORNER.up * k + foot], { k, ...(low ? { size: [Math.min(1000, W - 56), H - 40], at: 0 } : null), across: (w, h) => Math.min(w * 0.94, h * 1.1) });
   }
   // (the page's round buttons are put by while the large one is up: they lie on it, and do nothing then)
