@@ -234,12 +234,12 @@ function dress(m, U, { depth = false, tier = () => 1 } = {}) {
 
 // ---- one mesh with a place for each piece ----
 class Pool {
-  constructor(name, material, [verts, index], group) { this.v = verts; this.k = index; this.room = 0; this.free = []; this.top = 0; this.material = material; this.name = name; this.group = group; this.mesh = null; this.used = new Map(); this.dirty = null; }
+  constructor(name, material, [verts, index], group) { this.v = verts; this.k = index; this.room = 0; this.free = []; this.top = 0; this.material = material; this.name = name; this.group = group; this.mesh = null; this.used = new Map(); this.dirty = this.owed = null; }
   grow() {
     const room = Math.max(16, this.room * 2), g = new THREE.BufferGeometry(), old = this.mesh, make = (k, A, n, norm) => { const a = new A(room * this.v * n); if (old) a.set(old.geometry.attributes[k].array); const at = new THREE.BufferAttribute(a, n, norm); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, at); };
     make('position', Float32Array, 3); make('normal', Int8Array, 4, true); make('fUv', Float32Array, 4); make('fKind', Uint8Array, 4); make('fA', Uint8Array, 4, true); make('fB', Uint8Array, 4, true); make('fPiece', Float32Array, 4); make('fSeat', Float32Array, 3);
     const I = new Uint32Array(room * this.k); if (old) I.set(old.geometry.index.array); const ix = new THREE.BufferAttribute(I, 1); ix.setUsage(THREE.DynamicDrawUsage); g.setIndex(ix); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
-    const m = this.mesh = new THREE.Mesh(g, this.material); m.name = this.name; m.frustumCulled = false; m.matrixAutoUpdate = false; if (this.set) this.set(m); if (old) { m.visible = old.visible; this.group.remove(old); old.geometry.dispose(); } this.group.add(m); for (let s = room - 1; s >= this.room; s--) this.free.push(s); this.room = room; this.dirty = null; this.span();
+    const m = this.mesh = new THREE.Mesh(g, this.material); m.name = this.name; m.frustumCulled = false; m.matrixAutoUpdate = false; m.onAfterRender = () => { this.owed = null; }; this.owed = null; if (this.set) this.set(m); if (old) { m.visible = old.visible; this.group.remove(old); old.geometry.dispose(); } this.group.add(m); for (let s = room - 1; s >= this.room; s--) this.free.push(s); this.room = room; this.dirty = null; this.span();
   }
   span() { this.mesh.geometry.setDrawRange(0, this.top * this.k); }
   put(piece, Y) {
@@ -250,9 +250,9 @@ class Pool {
   }
   drop(piece) { const s = this.used.get(piece); if (s === undefined) return; this.used.delete(piece); this.free.push(s); this.mesh.geometry.index.array.fill(0, s * this.k, (s + 1) * this.k); this.mark(s); if (s === this.top - 1) { const L = new Set(this.used.values()); while (this.top > 0 && !L.has(this.top - 1)) this.top--; this.free.sort((a, b) => b - a); this.span(); } }
   mark(s) { const d = this.dirty; this.dirty = d ? [Math.min(d[0], s), Math.max(d[1], s)] : [s, s]; }
-  // (only what changed goes to the graphics card)
-  send() { if (!this.dirty || !this.mesh) return; const [a, b] = this.dirty, G = this.mesh.geometry, go = (at, n) => { at.updateRange.offset = a * n; at.updateRange.count = (b - a + 1) * n; at.needsUpdate = true; }; for (const k in G.attributes) go(G.attributes[k], this.v * G.attributes[k].itemSize); go(G.index, this.k); this.dirty = null; }
-  empty() { if (this.mesh) { this.group.remove(this.mesh); this.mesh.geometry.dispose(); } this.mesh = null; this.room = this.top = 0; this.free = []; this.used.clear(); this.dirty = null; }
+  // (only what changed goes to the graphics card: all of it since this mesh was last in a picture, for an island may be stepped many times with nobody looking at it)
+  send() { if (!this.dirty || !this.mesh) return; const w = this.owed, d = this.dirty, [a, b] = this.owed = w ? [Math.min(w[0], d[0]), Math.max(w[1], d[1])] : d, G = this.mesh.geometry, go = (at, n) => { at.updateRange.offset = a * n; at.updateRange.count = (b - a + 1) * n; at.needsUpdate = true; }; for (const k in G.attributes) go(G.attributes[k], this.v * G.attributes[k].itemSize); go(G.index, this.k); this.dirty = null; }
+  empty() { if (this.mesh) { this.group.remove(this.mesh); this.mesh.geometry.dispose(); } this.mesh = null; this.room = this.top = 0; this.free = []; this.used.clear(); this.dirty = this.owed = null; }
   get tris() { return this.used.size; }
 }
 
