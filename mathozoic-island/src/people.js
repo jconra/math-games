@@ -13,14 +13,14 @@ const MAN = { suit: 'fieldResearcherMan', head: 't2', hair: 'crop', colours: { j
 // (stand-in names, for the marker over your partner: the Hologram UI Lab's)
 export const WHO = { man: { you: MAN, partner: WOMAN, name: 'Mara' }, woman: { you: WOMAN, partner: MAN, name: 'Sam' } };
 // the five at the table, by the chairs they sit on (labs/wormhole/places.js SEATS), and what their hands do: 'lap' (as the
-// clip has them), 'knees', 'table' (resting on its edge) or 'keys' (the laptop there). The two chairs nearest the door are left empty: they lie inside the ball and come through to the
+// clip has them), 'knees', or 'one' (one hand on the table's edge, the other on a knee: with both there the arms are held out straight, for the chairs stand well back). The two chairs nearest the door are left empty: they lie inside the ball and come through to the
 // island; the last on the window side is yours, and you stand
 export const SITTERS = [
   { id: 's1', seat: 5, hands: 'lap', recipe: { suit: 'researcherMan', head: 't4', hair: 'q_short', colours: { job: 'explorer', hair: '#8d8a86' } } },
-  { id: 's2', seat: 3, hands: 'table', recipe: { suit: 'researcherWoman', head: 't9', hair: 'q_bob', colours: { job: 'explorer', hair: '#6b4127' } } },
+  { id: 's2', seat: 3, hands: 'one', recipe: { suit: 'researcherWoman', head: 't9', hair: 'q_bob', colours: { job: 'explorer', hair: '#6b4127' } } },
   { id: 's3', seat: 2, hands: 'lap', recipe: { suit: 'researcherMan', head: 't8', hair: 'sidepart', colours: { job: 'explorer', hair: '#2e1f15' } } },
   { id: 's4', seat: 1, hands: 'knees', recipe: { suit: 'researcherWoman', head: 't5', hair: 'shortFull', colours: { job: 'explorer', hair: '#a9a49c' } } },
-  { id: 's5', seat: 6, hands: 'keys', recipe: { suit: 'researcherWoman', head: 't7', hair: 'braidcrown', colours: { job: 'explorer', hair: '#17110d' } } },
+  { id: 's5', seat: 6, hands: 'knees', recipe: { suit: 'researcherWoman', head: 't7', hair: 'braidcrown', colours: { job: 'explorer', hair: '#17110d' } } },
 ];
 export const HEAD = 1.5, SAT = 0.7;                  // (how high eyes are over the feet, and over a chair's seat)
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -37,7 +37,7 @@ function sitter(c, def, seat, nr, floor, walls) {
   // little differently)
   if (c.body === 'f') { const g = (a, b) => new THREE.Vector3(S.at.x + f[0] * a + f[1] * b, floor + 0.085, S.at.z + f[1] * a - f[0] * b), k = [0.4, 0.46, 0.34][nr % 3]; M.bed = { crouch: true, hipsStay: true, k: 1, footK: 1, legs: 1, lean: 0, roll: 0, out: 0.12, feet: [g(k, 0.1), g(k - 0.07 + (nr % 2) * 0.12, -0.1)], pole: new THREE.Vector3(f[0], 0.55, f[1]), ahead: new THREE.Vector3(f[0], 0, f[1]) }; }
   // (the hands: on the table, just past its edge in front of them; up to say they are ready)
-  let t = Math.random() * 5, want = null, late = 0; const H = {}, edge = /lap|knees/.test(def.hands) ? null : surfaceAhead((x, z, top, drop) => walls.floorAt(x, z, top, drop), [S.at.x, floor, S.at.z], S.heading, { from: 0.2, to: 0.9, lo: 0.6, hi: 0.95 }), rest = edge && { at: [S.at.x + f[0] * edge.d, edge.y + 0.02, S.at.z + f[1] * edge.d], heading: S.heading, apart: def.hands === 'keys' ? 0.3 : 0.24 }, knees = def.hands === 'knees' && { hands: [0.11, -0.13].map((b, i) => [S.at.x + f[0] * (0.27 + i * 0.05) + f[1] * b, S.at.y + 0.17, S.at.z + f[1] * (0.27 + i * 0.05) - f[0] * b]), fingers: [[f[0], 0, f[1]], [f[0], 0, f[1]]] };
+  let t = Math.random() * 5, want = null, late = 0; const H = {}, edge = def.hands !== 'one' ? null : surfaceAhead((x, z, top, drop) => walls.floorAt(x, z, top, drop), [S.at.x, floor, S.at.z], S.heading, { from: 0.2, to: 0.9, lo: 0.6, hi: 0.95 }), rest = edge && { at: [S.at.x + f[0] * edge.d, edge.y + 0.02, S.at.z + f[1] * edge.d], heading: S.heading, apart: 0.24 }, knees = def.hands !== 'lap' && { hands: [0.11, -0.13].map((b, i) => [S.at.x + f[0] * (0.27 + (i ^ (nr & 1)) * 0.05) + f[1] * b, S.at.y + 0.17, S.at.z + f[1] * (0.27 + (i ^ (nr & 1)) * 0.05) - f[0] * b]), fingers: [[f[0], 0, f[1]], [f[0], 0, f[1]]] };
   const look = new THREE.Vector3().copy(S.head).add(new THREE.Vector3(f[0] * 3, -0.2, f[1] * 3)), aim = look.clone();
   S.step = (dt, { look: at, do: doing }) => {
     t += dt; if (at) aim.copy(at); look.lerp(aim, 1 - Math.exp(-dt * 7)); M.look = look; c.lookAt?.(look);
@@ -47,10 +47,11 @@ function sitter(c, def, seat, nr, floor, walls) {
     M.talk = doing === 'speak' ? 'speak' : doing ? 'listen' : null; M.sitting = doing !== 'speak';
     // (ready: a hand up from the lap, open, for most of a second)
     const up = doing === 'ready' && late < 0.75 ? 1 : 0; S.up += (up - S.up) * (1 - Math.exp(-dt * 9));
-    M.bow = rest && doing !== 'speak' && !up ? 0.42 : 0;                // (leaning in over the table, so the arms are bent)
-    if (S.up > 0.02) { const h = handUp(S, f, S.up); setHold(M, h); } else if (knees && doing !== 'speak') setHold(M, knees); else if (rest && doing !== 'speak') { const h = handsAt(def.hands === 'keys' ? 'desk' : 'panel', rest, t, seed, H); setHold(M, h); } else (M.hold = null);
+    M.bow = rest && doing !== 'speak' && !up ? 0.3 : 0;                 // (leaning in over the table)
+    if (S.up > 0.02) { const h = handUp(S, f, S.up); setHold(M, h); } else if (knees && doing !== 'speak') { if (rest) { const h = handsAt('panel', rest, t, seed, H); ONE.hands[1] = h.hands[1]; ONE.hands[0] = knees.hands[0]; } setHold(M, rest ? ONE : knees); } else (M.hold = null);
     c.update(dt);
   };
+  const ONE = { hands: [null, null], fingers: [[f[0], 0, f[1]], [f[0], 0, f[1]]] };
   const O = { hands: [null, null], lean: 0, share: [0, 1], palms: [null, null], fingers: [null, [0, 1, 0]] }, side = nr % 2 ? 1 : 0;
   function handUp(s, g, k) { const r = [-g[1], g[0]], sg = side ? 1 : -1, p = [s.at.x + r[0] * 0.27 * sg + g[0] * 0.3, s.at.y + 0.42 + 0.34 * k, s.at.z + r[1] * 0.27 * sg + g[1] * 0.3]; O.hands = side ? [null, p] : [p, null]; O.share = side ? [0, k] : [k, 0]; O.palms = side ? [null, [g[0], 0.15, g[1]]] : [[g[0], 0.15, g[1]], null]; O.fingers = side ? [null, [0, 1, 0]] : [[0, 1, 0], null]; return O; }
   return S;

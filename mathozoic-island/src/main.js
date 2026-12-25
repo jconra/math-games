@@ -77,7 +77,7 @@ TABLES.follow(G);
 // ── 3. where everyone is ──
 const v0 = new THREE.Vector3(), P3 = (p) => lab.at(p), planOf = (p) => { const q = lab.toPlan(p); return [q.x, q.z]; }, flat = (p) => [p.x, p.z];
 // (you by your chair, across the table from most of them; your partner at its head, by the whiteboard)
-const NEARER = 0.72, HEADOF = [1.75, 0, -11.4], ROUND = Math.PI + 0.5; me.place(P3([2.65, 0, -14.55]), lab.heading(-0.95)); partner.place(P3(HEADOF), lab.heading(ROUND)); view.snap(me.pos, lab.heading(upright() ? -0.62 : -0.98)); view.chase.zoom = NEARER;
+const NEARER = 0.72, HEADOF = [1.75, 0, -11.4], ROUND = Math.PI + 0.5; me.place(P3([2.65, 0, -14.55]), lab.heading(-0.95)); partner.place(P3(HEADOF), lab.heading(ROUND)); view.snap(me.pos, lab.heading(upright() ? -0.62 : -0.98)); view.chase.zoom = upright() ? 1 : NEARER;
 const way = makeWay(roundOff([flat(partner.pos), ...places.way.slice(2, -1).map(flat), flat(P3([0, 0, 9]))], 0.9)), guide = makeGuide(way, { on: true, doors: lab.built.doors.map((d) => flat(P3([d.at[0], 0, d.at[1]]))).filter(([x, z]) => { const n = way.at(way.along(x, z)); return Math.hypot(n[0] - x, n[1] - z) < 0.5; }).map(([x, z]) => way.along(x, z)) }), after = makeFollow({ side: 1 }), byDoor = P3([0.95, 0, 9.05]);
 const arrive = makeArrive({ spots: [...places.window.beside.map(flat), flat(P3([0.05, 0, 8.35])), flat(P3([0.1, 0, 9.1]))], path: (a, b) => { const y = places.window.at.y, w = walls.path(v0.set(a[0], y, a[1]).clone(), v0.set(b[0], y, b[1]).clone()); return w && !w.short ? w.map(flat) : null; } });
 const roomLight = lab.sets.rooms.solid.envMap, shades = new Map(people.all.map((c) => [c, makeShade(c)])); for (const c of people.all) shine(c, roomLight);
@@ -118,7 +118,7 @@ const sees = (x, z) => { headP.set(me.pos.x, me.pos.y + 1.55, me.pos.z); ray.set
 const whoAt = (id) => { if (id === 'you') return people.headOf(me, lookAt.you ||= new THREE.Vector3()); if (id === 'partner') return people.headOf(partner, lookAt.partner ||= new THREE.Vector3()); return people.seated.find((s) => s.id === id)?.head || null; };
 // (can a point be seen by the camera, past the walls?)
 const inSight = (p) => { ray.copy(p).sub(camera.position); const l = ray.length(); return l < 0.5 || walls.reach(camera.position, ray.divideScalar(l), l) > l - 0.25; };
-let nearer = true, lastBeat = null, nowBeat = null, saidLine = -1;
+let nearer = true, marked = false, stood4 = 0, turned = null, lastBeat = null, nowBeat = null, saidLine = -1;
 function talk(dt) {
   const now = going ? null : meeting.at(opening.t); if (now && nowBeat && now.i !== nowBeat.i) lastBeat = nowBeat.beat; if (now) nowBeat = now;
   if (now && now.i !== saidLine) { saidLine = now.i; if (now.beat.line) sounds.line(now.beat.line, whoAt(now.beat.who)); }
@@ -139,8 +139,10 @@ function partnerStep(dt) {
   if (st === 'dark') { people.walk(dt, partner, null, 0, { face: opening.t > 0.9 ? face(partner, me.pos) : null, others }); people.heed(partner, opening.said || opening.t > 1.4 ? whoAt('you') : v1.copy(places.window.look)); return; }
   const doorway = Math.abs(planOf(partner.pos)[1] - 10) < 1.2 || Math.abs(planOf(me.pos)[1] - 10) < 1.2;
   if (st === 'door' || (st === 'out' && opening.t < 1.6)) { const d = Math.hypot(byDoor.x - partner.pos.x, byDoor.z - partner.pos.z); people.walk(dt, partner, d > 0.12 ? flat(byDoor) : null, d > 0.12 ? Math.min(1.4, 0.35 + d * 1.6) : 0, { face: st === 'out' ? lab.heading(0) : face(partner, doorAt), others }); people.heed(partner, st === 'out' ? v1.copy(doorAt).addScaledVector(towards, 9).setY(doorAt.y + 2.2) : clock % 6 < 2.2 ? whoAt('you') : v1.copy(doorAt).setY(doorAt.y + 1.3)); return; }
-  const f = after.step(dt, { you: { x: me.pos.x, z: me.pos.z, heading: me.speed > 0.3 ? me.heading : view.yaw, speed: me.speed }, me: partner.pos, clear: (ax, az, bx, bz) => ways.clear(ax, az, bx, bz) });
-  people.walk(dt, partner, f ? [f.x, f.z] : null, f ? f.v : 0, { others }); idleLook(dt, !!f, doorway);
+  const f = after.step(dt, { you: { x: me.pos.x, z: me.pos.z, heading: me.speed > 0.3 ? me.heading : view.yaw, speed: me.speed }, me: partner.pos, clear: (ax, az, bx, bz) => ways.clear(ax, az, bx, bz, Math.hypot(ax - me.pos.x, az - me.pos.z) < Math.hypot(ax - partner.pos.x, az - partner.pos.z) ? me.pos.y : partner.pos.y) });
+  // (stood a moment, they turn once to about where you are looking, if they stopped facing well away from it)
+  if (f || partner.speed > 0.15) { stood4 = 0; turned = null; } else if ((stood4 += dt) > 0.7 && turned == null) { const to = view.yaw + 0.3 * after.side, d = Math.atan2(Math.sin(to - partner.heading), Math.cos(to - partner.heading)); turned = Math.abs(d) > 0.6 ? to : partner.heading; }
+  people.walk(dt, partner, f ? [f.x, f.z] : null, f ? f.v : 0, { face: turned, others }); idleLook(dt, !!f, doorway);
 }
 // (standing about outdoors: a look at you, at the nearest animal, away over the land, each for a while of its own length)
 const idle = { t: 0, at: new THREE.Vector3(), kind: '' };
@@ -164,6 +166,8 @@ function step(dt, ext = null) {
   me.update(dt, { move, run, yaw: view.yaw, others }); people.pace(me); walked += me.speed * dt; people.heed(me, null);
   if (opening.step === 'talk') { talk(dt); } else if (people.seated.length) talk(dt);
   partnerStep(dt);
+  // (someone standing outdoors is kept on the ground as it is drawn just now: it is drawn finer near you and coarser far off)
+  if (lab.S.after) for (const P of [me, partner]) if (Math.hypot(P.pos.x - LANDED.x, P.pos.z - LANDED.z) > 13.5) { const y = isle.heightAt(P.pos.x, P.pos.z); if (P.speed < 0.05 || Math.abs(y - P.pos.y) > 0.7) P.pos.y = y; }
   // the door by hand
   if (leaf && lab.S.after) { leaf.speed = 1e3; leaf.hold = door.step(dt); }
   view.update(dt, { feet: me.pos, y: me.drawnY, heading: me.heading, speed: me.speed, look, zoom }); ghost(me.c, !view.bodyShown);
@@ -172,8 +176,8 @@ function step(dt, ext = null) {
   $('flash').style.display = white ? 'block' : 'none'; $('flash').style.opacity = white;
   // the sign at the door, the marker, the ears
   const p = planOf(me.pos), [ax, az] = view.ahead(), dx = doorAt.x - me.pos.x, dz = doorAt.z - me.pos.z, dl = Math.hypot(dx, dz) || 1; offered = opening.after('door') && lab.S.after ? offer({ door: [0, 10], moving: door.moving, open: door.open, p, facing: (ax * dx + az * dz) / dl, just: door.where(p, [0, 10]), still: me.speed < 0.25, others: [planOf(partner.pos)] }) : null;
-  doorSign.copy(doorAt).setY(doorAt.y + 1.25); camera.updateMatrixWorld(); const apart = Math.hypot(partner.pos.x - me.pos.x, partner.pos.z - me.pos.z);
-  signs.update(dt, camera, H, { use: offered && { at: doorSign, up: 0, key: input.touch ? 'Tap' : 'E', text: offered === 'open' ? 'Open the door' : 'Shut the door' }, partner: { at: v2.set(partner.pos.x, partner.drawnY + 2.0, partner.pos.z), doing: '', on: opening.after('follow') && opening.step !== 'flash' && white === 0 && !held && apart > 1.2, words: inSight(v2) } });
+  doorSign.copy(doorAt).setY(doorAt.y + 1.25); camera.updateMatrixWorld(); const apart = Math.hypot(partner.pos.x - me.pos.x, partner.pos.z - me.pos.z); marked = apart > (marked ? 2.6 : 3.6);      // (over them so you can find them: not while they walk beside you)
+  signs.update(dt, camera, H, { use: offered && { at: doorSign, up: 0, key: input.touch ? 'Tap' : 'E', text: offered === 'open' ? 'Open the door' : 'Shut the door' }, partner: { at: v2.set(partner.pos.x, partner.drawnY + 2.0, partner.pos.z), doing: '', on: opening.after('follow') && opening.step !== 'flash' && white === 0 && !held && marked, words: inSight(v2) } });
   sounds.update(camera); feet.update([{ id: 'you', c: me.c, at: me.pos, surface: () => under(me) }, { id: 'partner', c: partner.c, at: partner.pos, surface: () => under(partner) }]);
   if (pushed) { airIn = Math.min(1, airIn + dt / 1.5); const inside = lab.indoors(camera.position), much = throughDoor(inside, door.at); sounds.air(airIn * (inside ? Math.min(1, door.at * 1.1) * (0.35 + 0.65 * clamp((p[1] - 6) / 4, 0, 1)) : 1), sunUp); if (sounds.heard) quietly(much); }
   if (going && nearer && !zoom) { view.chase.zoom += (1 - view.chase.zoom) * (1 - Math.exp(-dt * 0.9)); if (view.chase.zoom > 0.99) nearer = false; } if (zoom) nearer = false;      // (closer behind you while they talk; back to its usual place as you set off)

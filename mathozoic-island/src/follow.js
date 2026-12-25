@@ -3,9 +3,10 @@
 // (tests/follow.test.mjs): it says where to walk to and how fast; main.js walks them there as it walks you, stopped by the same things.
 //   const F = makeFollow({ side })     side: +1 or -1, which side of you they like
 //   F.step(dt, { you: { x, z, heading, speed }, me: { x, z }, clear(ax, az, bx, bz) }) -> null (stand) or { x, z, v } to walk toward
-// go: metres from you at which they set off, stop: at which they stand; beside, behind: their place by you as you walk; room: they
+// go: metres from you at which they set off, stop: at which they stand; beside, behind: their place by you as you walk (level with you, a
+// little ahead for they always trail it a little: behind you they would be at the camera's elbow, at the picture's edge); room: they
 // never come nearer than this; crumb: metres between your tracks kept; run: past this far off they run
-export const FOLLOW = { go: 3.3, stop: 2.1, beside: 1.5, behind: 1.3, room: 1.0, crumb: 0.35, crumbs: 400, run: 7, walk: 1.45, most: 4.7 };
+export const FOLLOW = { go: 3.3, stop: 2.1, beside: 1.9, behind: -0.3, room: 1.0, crumb: 0.35, crumbs: 400, run: 7, walk: 1.45, most: 4.7 };
 export function makeFollow({ side = 1 } = {}) {
   const F = { going: false, tracks: [], side, v: 0, lost: 0 };
   F.forget = () => { F.tracks.length = 0; F.going = false; F.v = 0; };

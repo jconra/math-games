@@ -44,10 +44,11 @@ export function makeWays({ walls, land }) {
   // (indoors the lab's floor is what is stood on, not the land under it)
   const outsideOf = (L, w, y) => ({ waterDepthAt: L.waterDepthAt, heightAt: (x, z) => w.floorAt(x, z, y + 0.6, 1.6) ?? L.heightAt(x, z) });
   W.reach = (from, dir, len) => { let t = walls.reach(from, dir, len); const L = land(); if (!L) return t; for (const s of near(L, from.x, from.z).shapes) t = Math.min(t, lineTo(s, from, dir, t)); return t; };
-  // could someone walk straight from a to b? felt every 30 cm at the height of the floor there
+  // could someone walk straight from a to b? felt every 30 cm at the height of the floor there. y: how high the feet are at a (left out: on
+  // the ground; inside the lab it must be given, for the highest floor there is the roof)
   W.clear = (ax, az, bx, bz, y = null) => {
     const L = land(), l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(l / 0.3)); if (l > 14) return false;
-    let f = y ?? walls.floorAt(ax, az, Infinity, Infinity), px = ax, pz = az; const shapes = L ? near(L, ax, az).shapes : [];
+    let f = y ?? (L ? L.heightAt(ax, az) : walls.floorAt(ax, az, Infinity, Infinity)), px = ax, pz = az; const shapes = L ? near(L, ax, az).shapes : [];
     for (let i = 1; i <= n; i++) {
       const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, g = walls.floorAt(x, z, (f ?? 0) + 0.7, 1.6);
       if (g == null || !walls.free(x, g, z)) return false; f = g;

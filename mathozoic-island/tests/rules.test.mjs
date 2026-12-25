@@ -15,6 +15,11 @@ const v = (x, z) => ({ x, y: land.heightAt(x, z), z, set(a, b, c) { this.x = a; 
 const walls = { move(p, dx, dz) { p.x += dx; p.z += dz; p.y = land.heightAt(p.x, p.z); return Math.hypot(dx, dz); }, floorAt: (x, z) => land.heightAt(x, z), free: () => true, reach: (f, d, l) => l, solidAt: () => false };
 const ways = makeWays({ walls, land: () => land }), go = (x, z, dx, dz, n = 300) => { const p = v(x, z); for (let i = 0; i < n; i++) { ways.newFrame(); ways.move(p, dx, dz, 0.28); } return p; };
 
+// (a room with a roof over it, its doorway at z = 0, 1 m wide: asked with no height, its highest floor is the roof)
+test('your partner can tell the way out of the door is clear, under the roof and out onto the ground', () => {
+  const roofed = { ...walls, floorAt: (x, z, top, drop) => (z < 0 && top > 3 ? 3 : 0), free: (x, y, z) => y > 2 || !(Math.abs(z) < 0.3 && Math.abs(x) > 0.5) }, W = makeWays({ walls: roofed, land: () => ({ ...land, near: () => ({ trunks: [], animals: [], boulders: [] }) }) });
+  assert.equal(W.clear(0, -1, 0, 3, 0), true, 'straight out'); assert.equal(W.clear(0.9, -1, 0.9, 3, 0), false, 'the wall beside the doorway'); assert.equal(W.clear(0, 3, 0, -1, 0), true, 'and in again'); assert.equal(W.clear(0, 3, 4, 3), true, 'on the ground, no height given');
+});
 test('a trunk and an animal stop a walker; a boulder, which nothing draws, does not', () => {
   const t = go(0, 0, 0, 0.05); assert.ok(Math.hypot(t.x, t.z - 5) >= 0.69, 'into the trunk'); const a = go(6, 0, 0, 0.05); assert.ok(a.z <= 5 - 0.6 - 0.3 + 0.02 || Math.abs(a.x - 6) > 1.5, 'into the animal at ' + a.x + ', ' + a.z); const b = go(-6, 0, 0, 0.05); assert.ok(b.z > 14);
 });
