@@ -8,6 +8,7 @@ import { makePlayer, shine, MOVE, STAND } from '../../pi-nebula/src/player.js';
 import { addMoves, setHold } from '../../pi-nebula/src/moves.js';
 import { handsAt, surfaceAhead } from '../../pi-nebula/src/atwork.js';
 import { offStep } from './follow.js?v=1';
+import { makeTurn, gait } from './steps.js?v=1';
 
 const MAN = { suit: 'fieldResearcherMan', head: 't2', hair: 'crop', colours: { job: 'explorer' } }, WOMAN = { suit: 'fieldResearcherWoman', head: 't3', hair: 'ponytail', colours: { job: 'explorer' } };
 // (stand-in names, for the marker over your partner: the Hologram UI Lab's)
@@ -68,20 +69,41 @@ export async function makePeople({ lib, scene, walls, places, you = 'man', other
   // the stance's own small life, and where someone looks: `at` a point, or null (ahead)
   const heed = (P, at, talk = null) => { const M = P.moves; if (at) { (P.sees ||= at.clone()).lerp(at, 0.2); M.look = P.sees; } else { M.look = null; P.sees = null; } P.c.lookAt?.(at ? P.sees : null); M.talk = talk; };
   const phase = (P) => { const p = P.c.person; return p.cur && /^(Walk|Run)$/.test(p.curName) ? (p.cur.time / p.cur.getClip().duration % 1 + 1) % 1 : null; };
+  // the legs' own way of going at the speed they really have (steps.js gait): a clip and how fast, for makePlayer's update
+  const legs = (P) => { if (!(P.speed > 0.15)) { P.gait = 'Walk'; return LEGS; } P.gait = gait(P.speed, P.gait); GO.clip = P.gait; GO.clipSpeed = Math.max(0.5, Math.min(2.2, P.speed / P.c.stride[P.gait])); return GO; }, LEGS = { clip: null, clipSpeed: 1 }, GO = { clip: 'Walk', clipSpeed: 1 };
+  // SOMEONE STANDING TURNS WITH THEIR FEET (steps.js makeTurn): each shoe stands where it is till it is its turn to be lifted round. The shoes are
+  // put there by Pi Nebula's own leg sums (moves.js M.bed, `crouch`: worn over the standing clip, the hips where that has them)
+  const bone = (P, n) => { P.bones ||= {}; if (P.bones.of !== P.c) { P.bones = { of: P.c }; P.c.root.traverse((o) => { if (o.isBone) P.bones[o.name] = o; }); } return P.bones[n]; }, tA = new THREE.Vector3(), tB = new THREE.Vector3();
+  const ankle = (P, s) => { const L = bone(P, 'LowerLeg' + s); L.updateWorldMatrix(true, false); return tA.setFromMatrixPosition(L.matrixWorld).addScaledVector(tB.setFromMatrixColumn(L.matrixWorld, 1).normalize(), P.moves.body.b); };
+  function turnOn(dt, P, to) {
+    const T = P.turning ||= Object.assign(makeTurn(), { on: false, k: 0, ys: [0, 0] });
+    if (!T.on) {
+      const h = P.heading, c = Math.cos(h), s = Math.sin(h), own = ['L', 'R'].map((q, i) => { const a = ankle(P, q), x = a.x - P.pos.x, z = a.z - P.pos.z; T.ys[i] = a.y - P.drawnY; return [x * c - z * s, x * s + z * c]; }); T.start(h, own); T.on = true; T.k = 0; let n = 0;
+      T.bed ||= { crouch: true, hipsStay: true, k: 1, footK: 0, legs: 0, lean: 0, roll: 0, out: 0.12, feet: [new THREE.Vector3(), new THREE.Vector3()], pole: new THREE.Vector3(), toes: [new THREE.Vector3(), new THREE.Vector3()], n: 0, get ahead() { return this.toes[this.n++ & 1]; } };      // (ahead: asked for once a leg, the left first)
+    }
+    const r = T.step(dt, to), D = T.bed, h = T.from, c = Math.cos(h), s = Math.sin(h); P.heading = r.heading; T.k = r.busy ? Math.min(1, T.k + dt / 0.1) : Math.max(0, T.k - dt / 0.2); D.footK = D.legs = T.k; D.n = 0; D.pole.set(Math.sin(P.heading), 0, Math.cos(P.heading));
+    r.feet.forEach((f, i) => { D.feet[i].set(P.pos.x + f.x * c + f.z * s, P.drawnY + T.ys[i] + f.up, P.pos.z - f.x * s + f.z * c); D.toes[i].set(Math.sin(f.heading), 0, Math.cos(f.heading)); if (T.was?.[i] > 0 && f.up === 0) P.landed = true; }); T.was = r.feet.map((f) => f.up); P.moves.bed = D; if (!r.busy && T.k === 0) turnOff(P);
+  }
+  const turnOff = (P) => { const T = P.turning; if (T && T.on) { T.on = false; T.stop(); T.was = null; P.moves.bed = null; } };
   const People = {
+    legs, turnOn, turnOff,
     lib, me, partner, seated, name: W.name, all: [me.c, partner.c, ...seated.map((s) => s.c)], heed, headOf,
     // your partner walked toward a point at v m/s (0: they stand, turned toward `face` if given), as player.js walks anyone
     walk(dt, P, to, v, { face = null, others: who = [] } = {}) {
-      let move = null, run = false, yaw = P.heading;
-      if (to && v > 0.05) { const dx = to[0] - P.pos.x, dz = to[1] - P.pos.z; if (Math.hypot(dx, dz) > 0.03) { yaw = Math.atan2(dx, dz); run = v > MOVE.walk; move = { x: 0, y: 1, mag: Math.max(0.085, Math.min(1, v / (run ? MOVE.run : MOVE.walk) / 1.25)) }; } }
-      else if (face != null && P.speed < 0.2) { const d = wrap(face - P.heading); if (Math.abs(d) > 0.02) P.heading = turnTo(P.heading, face, Math.min(3.2, 0.6 + Math.abs(d) * 2.6) * dt); }
-      P.update(dt, { move, run, yaw, others: who }); pace(P);
+      let move = null, run = false, yaw = P.heading, turnTo_ = null;
+      if (to && v > 0.05) { const dx = to[0] - P.pos.x, dz = to[1] - P.pos.z; if (Math.hypot(dx, dz) > 0.03) { yaw = Math.atan2(dx, dz); const off = Math.abs(wrap(yaw - P.heading));
+        // (from standing, with where they are going well to one side of them or behind: round with a step or two first, unless they are in a hurry)
+        if (P.speed < 0.25 && v < 2.2 && (off > 0.8 || (P.turning?.on && off > 0.45))) turnTo_ = yaw; else { run = v > MOVE.walk; move = { x: 0, y: 1, mag: Math.max(0.085, Math.min(1, v / (run ? MOVE.run : MOVE.walk) / 1.25)) }; } } }
+      else if (face != null && P.speed < 0.2) turnTo_ = face;
+      if (turnTo_ != null && (P.turning?.on || Math.abs(wrap(turnTo_ - P.heading)) > 0.12)) turnOn(dt, P, turnTo_); else if (P.turning?.on) { if (move) turnOff(P); else turnOn(dt, P, P.heading); }
+      P.update(dt, { move, run, yaw, others: who, ...legs(P) }); pace(P);
       // (never in step with you: follow.js offStep)
-      const a = phase(me), b = phase(P), near = Math.hypot(me.pos.x - P.pos.x, me.pos.z - P.pos.z) < 12; if (a != null && b != null && near && P.c.person.curName === me.c.person.curName) P.c.person.cur.timeScale *= offStep(a, b);
+      if (P === me) return; const a = phase(me), b = phase(P), near = Math.hypot(me.pos.x - P.pos.x, me.pos.z - P.pos.z) < 12; if (a != null && b != null && near && P.c.person.curName === me.c.person.curName) P.c.person.cur.timeScale *= offStep(a, b);
     },
     pace, wear(P, env) { shine(P.c, env); },
     // hands on what is in front of them (a console's top), or let go: kind null
-    hold(P, kind, t, seed = 2.1, more = null) { if (!kind) { P.holds = null; P.moves.hold = null; P.moves.bow = 0; return; } if (!P.holds || P.holds.kind !== kind) { const s = surfaceAhead((x, z, top, drop) => walls.floorAt(x, z, top, drop), [P.pos.x, P.pos.y, P.pos.z], P.heading, { from: 0.15, to: 0.9, lo: 0.6, hi: 1.15 }); P.holds = { kind, S: s && { at: [P.pos.x + Math.sin(P.heading) * s.d, s.y, P.pos.z + Math.cos(P.heading) * s.d], heading: P.heading, ...(more || {}) }, out: {} }; } if (!P.holds.S) return; const h = handsAt(kind, P.holds.S, t, seed, P.holds.out); setHold(P.moves, h); P.moves.bow = h.lean * 0.6; },
+    // (press: their right hand reaches in over it to a control and is down on it at 1)
+    hold(P, kind, t, seed = 2.1, more = null, press = 0) { if (!kind) { P.holds = null; P.moves.hold = null; P.moves.bow = 0; return; } if (!P.holds || P.holds.kind !== kind) { const s = surfaceAhead((x, z, top, drop) => walls.floorAt(x, z, top, drop), [P.pos.x, P.pos.y, P.pos.z], P.heading, { from: 0.15, to: 0.9, lo: 0.6, hi: 1.15 }); P.holds = { kind, S: s && { at: [P.pos.x + Math.sin(P.heading) * s.d, s.y, P.pos.z + Math.cos(P.heading) * s.d], heading: P.heading, ...(more || {}) }, out: {} }; } if (!P.holds.S) return; const h = handsAt(kind, P.holds.S, t, seed, P.holds.out); if (press > 0) { const q = h.hands[1], S = P.holds.S, w = Math.min(1, press * 4), a = [S.at[0] + Math.sin(S.heading) * (0.06 + 0.2 * press) - Math.cos(S.heading) * 0.1, S.at[1] + 0.03 + 0.09 * Math.sin(Math.PI * Math.min(1, press * 1.02)), S.at[2] + Math.cos(S.heading) * (0.06 + 0.2 * press) + Math.sin(S.heading) * 0.1]; for (let i = 0; i < 3; i++) q[i] += (a[i] - q[i]) * w; } setHold(P.moves, h); P.moves.bow = h.lean * 0.6; },
     leave() { for (const s of seated.splice(0)) { scene.remove(s.c.root); s.c.dispose(); } People.all.length = 2; },
   };
   return People;

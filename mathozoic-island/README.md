@@ -24,10 +24,18 @@ need no page, each with its tests:
 - `opening.js` the opening's steps and what each waits for (`STEPS`, `TIMES`)
 - `meeting.js` who speaks when round the table, whom everyone looks at. **A line recorded later is dropped in by its name:** when the Sound
   Lab's `dino` project has a patch `DINO — TALK 1` to `DINO — TALK 11`, it plays from that person and its beat lasts as long as it does
-- `guide.js` your partner showing the way, `follow.js` your partner coming with you
-- `stops.js` what stops a walker and the camera outdoors: trunks, animals, water past the waist, ground too steep. (Not boulders: nothing
+- `guide.js` your partner showing the way, `follow.js` your partner coming with you (and standing where they are not in the middle of what
+  you see: `inTheWay`), `comes.js` so that they are never left behind (held up, they look for another way with `round.js`; far behind and
+  unseen, they go on from your own tracks)
+- `control.js` the control room round the test: when you are "in to watch" (anywhere in the room), what your partner does while it charges
+  (`through`), and how they come in with you afterwards so that the door can be shut. The charge itself is the lab's: `labs/wormhole/charge.js`
+- `behind.js` how far behind you the view may stand: in and out like something with weight, never at once
+- `steps.js` turning on the spot with steps, and walk or jog by the speed; `slope.js` feet on sloping ground; `hand.js` your hands to the door
+- `stops.js` what stops a walker and the camera outdoors: trunks, animals, water past the waist, ground too steep; and the arm's length
+  you and your partner keep between you (`bodies`). (Not boulders: nothing
   draws them yet)
-- `door.js` the door by hand and when its sign is shown, `light.js` people in the dark, `feet.js` whose foot lands on what
+- `door.js` the door by hand and when its sign is shown, `light.js` people in the light of the room
+  they stand in (the lab hands it: `lab.lit`), `feet.js` whose foot lands on what
 - `quality.js` the governor's tables: every dial of the three labs. The animals may change while you play; the scenery only under the
   flash's white, and while you stand in the control room with its door shut
 - `place.js` **where the lab lands and which way its door looks: `PLACE`, one number**
@@ -35,8 +43,10 @@ need no page, each with its tests:
 
 ## How it starts, and why there is no second loading screen
 
-The long frame of the island ("Painting the leaves") and its land come first, then the lab on that land and the people, behind a few quiet
-words; then the conference room. The plants and the animals come in while the talk goes on, a few milliseconds a frame. If they are not
+The island and the rooms are made at the same time behind three turning rings (moved by the page, so they turn through the longest frame) and
+a few quiet words that say what is being made. When both are ready and the conference room's pictures come quickly, the wait lifts
+(`behindTheWait`), so no long frame falls in the talk. On a slow machine it lifts 20 seconds after the rooms are ready all the same, and the
+rest of the island comes in while the talk goes on, a few milliseconds a frame. If they are not
 in when you are both at the window, that moment waits: your partner stands at the console, nothing is frozen. Under the flash's white the
 lab is changed and the island drawn a few times from its door, until its frames are steady; only then does the white go.
 

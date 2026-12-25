@@ -48,9 +48,9 @@ export function makeGuide(way, { on = false, doors = [] } = {}) {
 // THE LAST FEW STEPS, to a place beside you at the window: the first of `spots` you are not standing in, by a way the walls give (path(from, to)
 // -> [[x, z], ...] or null); held up a while (you in the way), another is tried, and after a few tries they stay where they are. Never walked
 // through anyone, never stuck pushing at someone.
-//   makeArrive({ spots, path })   .step(dt, { me, you }) -> { to, v, done }
+//   makeArrive({ spots, path, there })   .step(dt, { me, you }) -> { to, v, done }      (there(p): may they stay at p? Not in the doorway: they go on trying)
 export const ARRIVE = { yours: 0.55, stuck: 1.1, tries: 4, speed: 1.3 };
-export function makeArrive({ spots, path }) {
+export function makeArrive({ spots, path, there = () => true }) {
   const A = { done: false, tries: 0, way: null, i: 0, best: Infinity, held: 0, next: 0 };
   const choose = (me, you) => {
     for (let k = 0; k < spots.length; k++) { const s = spots[(A.next + k) % spots.length]; if (Math.hypot(s[0] - you[0], s[1] - you[1]) < ARRIVE.yours) continue; const w = path(me, s); if (!w || !w.length) continue; A.next = (A.next + k + 1) % spots.length; A.way = w; A.i = 0; A.best = Infinity; A.held = 0; return true; }
@@ -58,7 +58,7 @@ export function makeArrive({ spots, path }) {
   };
   A.step = (dt, { me, you }) => {
     const stay = { to: me, v: 0, done: true }; if (A.done) return stay;
-    if (!A.way || A.held > ARRIVE.stuck) { if (A.tries++ >= ARRIVE.tries || !choose(me, you)) { A.done = true; return stay; } }
+    if (!A.way || A.held > ARRIVE.stuck) { if (A.tries++ >= ARRIVE.tries || !choose(me, you)) { A.way = null; A.held = 0; if (there(me)) { A.done = true; return stay; } A.tries = 0; return { to: me, v: 0, done: false }; } }
     const W = A.way; while (A.i < W.length - 1 && Math.hypot(W[A.i][0] - me[0], W[A.i][1] - me[1]) < 0.28) { A.i++; A.best = Infinity; }
     const p = W[A.i], d = Math.hypot(p[0] - me[0], p[1] - me[1]); let left = d; for (let i = A.i + 1; i < W.length; i++) left += len(W[i - 1], W[i]);
     if (A.i === W.length - 1 && d < 0.1) { A.done = true; return stay; } if (d < A.best - 0.03) { A.best = d; A.held = 0; } else A.held += dt;

@@ -1,6 +1,7 @@
 // THE CONTROL ROOM'S DOOR BY HAND, once the power is out: pushed open and pulled shut, moving as its sounds have it (Sound Lab: DINO — DOOR
 // PUSHED OPEN, DOOR PULLED SHUT): it sticks, gives, slides and slows to its stop. Plain numbers, no page (tests/door.test.mjs).
-export const DOOR = { open: 1.5, shut: 1.25, sticks: 0.35, stuck: 0.05, slows: 1.3, near: 1.75, room: 0.65, away: 2.3 };
+export const DOOR = { open: 1.5, shut: 1.25, sticks: 0.35, stuck: 0.05, slows: 1.3, near: 1.75, room: 0.65, others: [0.42, 0.9], away: 2.3 };
+// (others: in the doorway, along the way through it and across: someone beside its frame is not in its way)
 // how far open (0 to 1) it is t seconds after it is pushed, and after it is pulled
 export function openAt(t) {
   const D = DOOR; if (t <= 0) return 0; if (t >= D.open) return 1; if (t < D.sticks) return D.stuck * (t / D.sticks) ** 2;
@@ -22,6 +23,6 @@ export function offer({ door, moving, open, p, facing, still, just = false, othe
   if (moving || just) return null; const dx = p[0] - door[0], dz = p[1] - door[1], d = Math.hypot(dx, dz); if (d > DOOR.near || facing < 0.45) return null;
   if (!open) return 'open';
   // (never shut on anyone, nor with your partner on the other side of it; and not offered to someone just walking through)
-  if (!still || Math.abs(dz) < DOOR.room || others.some((q) => (Math.abs(q[1] - door[1]) < DOOR.room && Math.abs(q[0] - door[0]) < 1.6) || Math.sign(q[1] - door[1]) !== Math.sign(dz))) return null;
+  if (!still || Math.abs(dz) < DOOR.room || others.some((q) => (Math.abs(q[1] - door[1]) < DOOR.others[0] && Math.abs(q[0] - door[0]) < DOOR.others[1]) || Math.sign(q[1] - door[1]) !== Math.sign(dz))) return null;
   return 'shut';
 }

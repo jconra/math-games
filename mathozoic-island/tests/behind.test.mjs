@@ -1,0 +1,16 @@
+// How far behind you the view stands (src/behind.js): a thin trunk between moves nothing, a broad one or a wall brings it in with no jump.
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { pastThings, pastWalls, makeEase, BACK } from '../src/behind.js';
+const back = { x: 0, y: 0, z: 1 }, head = (x) => ({ x, y: 1.5, z: 0 }), W = 2.6;
+// (walking sideways past what stands behind you: the most the view moves in one picture, and the nearest it comes)
+function by(shapes, v, { reach = null } = {}) { const E = makeEase(W); let most = 0, least = W, was = W; for (let x = -4; x < 4; x += v / 60) { const h = head(x), to = Math.min(pastThings(shapes, h, back, W), reach ? pastWalls(reach, h, back, W) : W), r = E.step(1 / 60, to); most = Math.max(most, Math.abs(r - was)); least = Math.min(least, r); was = r; } return { most, least }; }
+test('a thin trunk passing between you and the view moves nothing', () => { for (const z of [0.6, 1, 1.5]) for (const v of [1.6, 4.7]) assert.ok(by([{ x: 0, z, r: 0.18 }], v).least > W - 0.02, `${z} ${v}: ${by([{ x: 0, z, r: 0.18 }], v).least}`); });
+test('a broad trunk brings it in before itself, and never by more than a hand\'s length a picture, walking or running', () => { for (const z of [1.2, 1.6, 2]) for (const v of [1.6, 4.7]) { const r = by([{ x: 0, z, r: 0.5 }], v); assert.ok(r.most < 0.2, `${z} ${v}: ${r.most}`); assert.ok(r.least < z, `${z} ${v}: only in to ${r.least}`); } });
+test('the view never stands inside a trunk, nor in a person', () => { for (const s of [{ x: 0, z: 2.6, r: 0.18 }, { x: 0.05, z: 2.5, r: 0.25, thin: true, top: 1.75 }, { x: 0, z: 2.7, r: 0.6 }]) { const r = pastThings([s], head(0), back, W); assert.ok(r < s.z - s.r - 0.2, JSON.stringify(s) + r); } assert.equal(pastThings([{ x: 0, z: -1.5, r: 0.6 }], head(0), back, W), W, 'one in front of you is nothing to it'); });
+test('an animal lower than the line is looked over', () => { assert.equal(pastThings([{ x: 0, z: 1.4, r: 0.5, heading: 1.57, half: 1, top: 0.7 }], head(0), back, W), W); assert.ok(pastThings([{ x: 0, z: 1.4, r: 0.5, heading: 1.57, half: 1, top: 3 }], head(0), back, W) < 0.7); });
+test('walls: past a corner and turned about in a small room, in and out with no jump', () => {
+  // (a wall across the way behind at z = 1, from x = 0 on)
+  const corner = (o, d, l) => { if (d.z <= 0.05) return l; const t = (1 - o.z) / d.z; return t > 0 && t < l && o.x + d.x * t > 0 ? t : l; };
+  for (const v of [1.6, 4.7]) { const r = by([], v, { reach: corner }); assert.ok(r.most < 0.2, `${v}: ${r.most}`); assert.ok(r.least < 0.8); }
+  const room = (o, d, l) => { let t = l; for (const [p, q] of [[o.x, d.x], [o.z, d.z]]) for (const s of [-1.78, 1.78]) { const k = (s - p) / q; if (k > 0) t = Math.min(t, k); } return t; }, E = makeEase(1.5); let was = null, most = 0; for (let a = 0; a < 6.28; a += 2.5 / 60) { const d = { x: Math.sin(a) * 0.97, y: 0.25, z: Math.cos(a) * 0.97 }, r = E.step(1 / 60, pastWalls(room, { x: 0.4, y: 1.5, z: 0.6 }, d, W)); if (was != null && a > 0.5) most = Math.max(most, Math.abs(r - was)); was = r; } assert.ok(most < 0.1, 'turning: ' + most);
+});
