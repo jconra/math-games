@@ -37,7 +37,7 @@
 //   G.scene = () => 'title' | 'play' | 'paused' | 'cabin' | 'away'   set by the game (src/main.js): where the curtains are
 //   window.MVGOV          the governor, for rigs and the console
 import { governorFor } from '../../shared/governor.js';
-import { MEMORY, savedTier } from './quality.js';
+import { recall, remember, saveTier, savedTier } from './quality.js';
 
 // ── THE DIALS ────────────────────────────────────────────────────────────────────────────────────────────────────
 // lane: 'people' (live, out of sight) or 'scenery' (at a curtain); live: 'live', or 'hook' (the system that owns it
@@ -147,7 +147,10 @@ export const LADDERS = {
 
 // ── MATHWOOD'S GOVERNOR ──────────────────────────────────────────────────────────────────────────────────────────
 const K = governorFor({
-  memory: MEMORY, dials: DIALS, ladders: LADDERS, reload: RELOAD,
+  // (world/quality.js: where the rungs and a chosen tier are kept; its own functions by name, so a browser still holding an
+  // old copy of that file goes on working with this one)
+  memory: { lanes: { slow: 'scenery', fast: 'people' }, recall, remember, saveTier },
+  dials: DIALS, ladders: LADDERS, reload: RELOAD,
   // THE CURTAINS (src/main.js says the first four): on the title the scenery walks by the frame rate itself, the town's
   // backdrop being the valley without its people
   curtains: { title: { steps: true }, paused: {}, cabin: {}, away: {}, mist: {} },

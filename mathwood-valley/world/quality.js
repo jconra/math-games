@@ -7,5 +7,5 @@
 import { memoryFor } from '../../shared/quality.js';
 export { TIERS, gpuName, detectTier, watchFrames, probeGpu } from '../../shared/quality.js';
 
-export const MEMORY = memoryFor({ rungs: 'mathwood.governor', choice: 'jconra.quality', lanes: { slow: 'scenery', fast: 'people' } });
-export const { chooseTier, saveTier, savedTier, recall, remember, loadBand, wantAntialias } = MEMORY;
+export const { chooseTier, saveTier, savedTier, recall, remember, loadBand, wantAntialias }
+  = memoryFor({ rungs: 'mathwood.governor', choice: 'jconra.quality', lanes: { slow: 'scenery', fast: 'people' } });

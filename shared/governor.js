@@ -103,7 +103,7 @@ const pct = (arr, q) => { if (!arr.length) return null; const a = arr.slice().so
 
 // ── A GAME'S GOVERNOR, FROM ITS TABLES ───────────────────────────────────────────────────────────────────────────
 //   memory     memoryFor({ rungs, choice, lanes: { slow, fast } }) (shared/quality.js): where this game keeps its rungs, and
-//              the names of its two lanes
+//              the names of its two lanes (read here: lanes, recall, remember, saveTier)
 //   dials      { name: { label, lane, live, about, levels: [{ name, v }, ...] } }, the lowest level first
 //   ladders    { [slow]: [...], [fast]: [...] }: steps ['dial', level], and the marks '|normal' and '|gaming' where those
 //              tiers start
@@ -161,7 +161,7 @@ const TAKEN = ['any', 'wanted', 'goal', 'top', 'auto', 'pinned', 'loadBand', 'gp
   'want', 'nextBand', 'holds', 'start', 'band', 'wantBand', 'mobile', 'fps', 'hz', 'gpuMs', 'timer', 'hitches', 'add', 'takeAway', 'signal', 'dials', 'last', 'log', 'ceilings', 'remembered', 'memory', 'kind', 'lane', 'why', 'moved', 'at', 'v', 'hold'];
 function checkTables({ memory, dials, ladders, curtains, waits, heardFirst }) {
   const no = (what) => { throw new Error('governor: ' + what); };
-  if (!memory || !memory.lanes) no('no memory: memoryFor({ rungs, choice, lanes }) from shared/quality.js');
+  if (!memory || !memory.lanes || !memory.recall || !memory.remember || !memory.saveTier) no('no memory: memoryFor({ rungs, choice, lanes }) from shared/quality.js');
   const { slow, fast } = memory.lanes;
   for (const l of [slow, fast]) { if (TAKEN.includes(l)) no(`a lane can't be called '${l}': the governor uses that name itself`); if (!ladders || !Array.isArray(ladders[l])) no(`no ladder for the lane '${l}'`); }
   for (const [k, d] of Object.entries(dials)) {
