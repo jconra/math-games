@@ -17,7 +17,7 @@
 // here has a saw. The bark is the Flora Library's strips (labs/flora/lib/paint.js), as the island's trees wear them; the cut ends' rings follow kinds.js fellWood; the
 // rope's twist is Mathwood's (labs/buildings/parts.js ropeTexture), worked out in the shader.
 import * as THREE from 'three';
-import { LOOKS, GATE, turnOf } from './fence.js?v=1';
+import { LOOKS, GATE, turnOf, railsFor } from './fence.js?v=1';
 import { GROUND_STEPS, morphBand } from './land.js?v=7';
 import { drawnHeight } from './jungle.js?v=4';
 import { barkIndex } from '../flora/lib/cells.js?v=50';
@@ -29,7 +29,6 @@ const FINE = [
   { sides: 11, rings: 4, rope: 16, across: 3, ends: true, rods: 20 },
 ], PLAIN = { sides: 5, rings: 1, rope: 0, across: 0, ends: false, rods: 0 };
 const DEEP = 0.55, FAR_CAP = [340, 780], NEAR_CAP = [[1000, 3900], [1480, 5700], [2100, 8400]], AHEAD = 3, A_FRAME = 2, DROP = 0.32, UP_SECS = 1.35, DOWN_SECS = 0.7;
-const RAILS = [0.35, 0.75, 1.12];          // (as the plan in light has them: labs/holo-ui/plan.js)
 // the woods: the island's own trunks (kinds.js WOOD), young ones, their bark a little lighter: [strip, dark, light, how many times the strip goes round: a thin log's plates are small]
 const WOODS = [['smooth', '#3a332a', '#7f735f', 1], ['smooth', '#3d392f', '#8b8069', 1], ['plates', '#2b221a', '#6b5743', 2], ['smooth', '#2f2920', '#695c49', 1], ['plates', '#33291e', '#7c6850', 2]].map(([s, a, b, m]) => [barkIndex(s), hex(a), hex(b), m]);
 const PALE = [hex('#7a5a42'), hex('#b8966a')], RODS = [['#463a29', '#83704f'], ['#3b3425', '#71674a'], ['#4d3e2c', '#8f785a'], ['#37321f', '#66643f'], ['#443a30', '#867864']].map(([a, b]) => [barkIndex('smooth'), hex(a), hex(b), 1]), ROPE = [hex('#54452f'), hex('#a68f66')];
@@ -107,7 +106,7 @@ const LOOK = {
   rails(B) {
     const { Y, q, piece: p } = B, { l, t, n } = frameOf(p), R = 0.082, run = p.run, last = run.closed && run.pieces.length % 2 === 1 && p.n === run.pieces.length - 1, side = p.n % 2 ? -1 : 1, N = n.map((v) => v * side), foot = footOf(B), ga = B.g(...p.a), gb = B.g(...p.b);
     own(B, (at, s) => post(B, at, s, R * (0.93 + 0.16 * hash(s, 1)), LOOKS.rails.tall + 0.1 * (hash(s, 2) - 0.25)));
-    RAILS.forEach((h, i) => {
+    railsFor(LOOKS.rails.tall).forEach((h, i) => {
       const s = seedOf(p, i * 13), r = 0.047 + 0.013 * hash(s, 41), flip = (p.n + i) % 2, y = h + (hash(s, 42) - 0.5) * 0.05 + (last ? (i === 2 ? -0.13 : 0.13) : 0), e0 = 0.13 + 0.17 * hash(s, 43), e1 = 0.13 + 0.17 * hash(s, 44), up = (gb - ga) / l, off = R + r - 0.008, at = (d) => [p.a[0] + t[0] * d + N[0] * off, ga + up * d + y, p.a[1] + t[2] * d + N[2] * off];
       Y.wait = 0.3 + i * 0.14; Y.wear(woodFor(s), lightOf(s)); Y.log(at(-e0), at(l + e1), flip ? r * 1.12 : r * 0.86, flip ? r * 0.86 : r * 1.12, q, s, { ends: [q.ends, q.ends], foot, bow: 0.015 });
       for (const [P, g, k] of [[p.a, ga, 0], [p.b, gb, 1]]) Y.lash([P[0], g + y, P[1]], t, N, R, r, q, foot, 0.72 + i * 0.1 + k * 0.05);
@@ -158,7 +157,7 @@ function gate(B) {
     for (const [i, y] of [[0, 0.5], [1, 1.6]]) { bar(at(from - 0.02, y, r + 0.045), at(to + 0.02, y, r + 0.045), 0.045, 40 + i, 0.7); for (let k = 0; k < m; k += 2) Y.band(at(from + r + k * 2 * r, y), t, n, r, 0.045, k % 4 ? 1 : -1, q, foot, 0.9 + 0.03 * k, 0.018); }
     bar(at(from + 0.05, 0.56, r + 0.12), at(to - 0.05, 1.54, r + 0.12), 0.04, 44, 0.8);
   } else {
-    const r = 0.042, hi = tall - 0.04, rails = look === 'rails' ? RAILS : [0.2, hi - 0.1]; bar(at(from + r, clear), at(from + r, hi + 0.05), r * 1.1, 0, 0.25); bar(at(to - r, clear), at(to - r, hi + 0.05), r * 1.1, 1, 0.3);
+    const r = 0.042, hi = tall - 0.04, rails = look === 'rails' ? railsFor(tall) : [0.2, hi - 0.1]; bar(at(from + r, clear), at(from + r, hi + 0.05), r * 1.1, 0, 0.25); bar(at(to - r, clear), at(to - r, hi + 0.05), r * 1.1, 1, 0.3);
     rails.forEach((y, i) => { bar(at(from - 0.02, y, r * 1.8), at(to + 0.02, y, r * 1.8), r * 0.95, 10 + i, 0.42 + i * 0.1); for (const d of [from + r, to - r]) Y.lash(at(d, y), t, n, r, r * 0.95, q, foot, 0.8 + i * 0.1); });
     if (look === 'rails') bar(at(from + 0.06, rails[0] + 0.03, -r * 1.7), at(to - 0.06, rails[2] - 0.03, -r * 1.7), r * 0.85, 20, 0.7); else { for (const k of [1, 2]) bar(at(from + long * k / 3, clear + 0.04), at(from + long * k / 3, hi), 0.024, 30 + k, 0.4); weave(B, 3, hi - 0.03, clear + 0.06, (j, off) => { const e = Math.max(0.04, Math.min(2.96, j)), x = at(from + long * e / 3, 0, off); return x; }, n, 0.45, 0); }
   }

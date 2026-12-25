@@ -3,11 +3,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fence, postsAlong, sides } from '../../holo-ui/logic.js?v=6';
-import { LOOK, LOOKS, GATE, GROUND, piecesOf, canStand, makeFences, solids, bars, leafEnd, turnOf } from '../fence.js?v=1';
+import { LOOK, LOOKS, LIGHT, railsFor, GATE, GROUND, piecesOf, canStand, makeFences, solids, bars, leafEnd, turnOf } from '../fence.js?v=1';
 import { makeFencing } from '../fencing.js?v=1';
 import { things, step, BODY } from '../walk.js?v=2';
 import { makeStore } from '../gather.js?v=2';
 import { BUILT, DIALS, setTier } from '../dials.js?v=2';
+import { readFileSync } from 'node:fs';
 
 const RING = [[0, 0], [11, 0], [13.4, 9], [2, 12.2]], LINE = [[0, 0], [7, 0], [7, 5.5]];
 const flat = (o = {}) => ({ heightAt: () => 5, depthAt: () => 0, around: () => ({}), lab: null, half: 2000, ...o });
@@ -84,4 +85,9 @@ test('a saved fence is laid a piece at a time as its island loads, and what was 
   const F = makeFencing({ L: { world: 4000 }, saved, near: () => ({ trunks: [], fallen: [], boulders: [], pieces: [], stumps: [] }), heightAt: () => 5, waterDepthAt: () => 0, post() {}, draw: async () => W, onTrouble: (t) => assert.fail(t) });
   await F.begin({ eye: {}, breathe: async () => { log.push('.'); if (log.filter((q) => q === '.').length === 3) { assert.equal(F.drawing, null); F.api.takeDown(['f1.0']); F.api.build(['f1.9']); } } });
   assert.deepEqual([...stands].sort(), ['f1.1', 'f1.2', 'f1.3', 'f1.4', 'f1.5', 'f1.6', 'f1.7', 'f1.8', 'f1.9'].sort()); assert.ok(!/pp|nn/.test(log.join('').slice(0, 24)), 'a breath after each: ' + log.join('')); assert.equal(near, 0);
+});
+
+test('the rails are where the plan in light has them, and follow the fence\'s height', () => {
+  const m = readFileSync(new URL('../../holo-ui/plan.js', import.meta.url), 'utf8').match(/const UP = ([\d.]+), RAILS = (\[[^\]]+\])/); assert.ok(m, 'plan.js says it another way now'); assert.deepEqual([+m[1], JSON.parse(m[2])], [LIGHT.tall, LIGHT.rails]);
+  assert.deepEqual(railsFor(LIGHT.tall), LIGHT.rails); for (const t of [1, 2]) { const r = railsFor(t); assert.ok(r[2] < t && r[2] > t * 0.85 && r[0] < r[1] && r[1] < r[2], String(r)); }
 });
