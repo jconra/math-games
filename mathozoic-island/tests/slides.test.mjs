@@ -1,0 +1,48 @@
+// The slides' order and rules (src/deck.js, src/slides.js), what the last one waits for, and how little is asked for before the first picture.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { makeDeck, SHARE } from '../src/deck.js';
+import { SLIDES } from '../src/slides.js';
+import { STAGE } from '../src/stage.js';
+import { first, fresh } from '../tools/first.mjs';
+const had = { you: 'man', math: true }, deck = (o = {}) => makeDeck({ slides: SLIDES, had, ...o });
+
+test('few slides: the title first, who you are before anyone has to be made, and the one that waits last', () => {
+  assert.ok(SLIDES.length <= 6); assert.equal(SLIDES[0].id, 'title'); assert.equal(SLIDES[1].sets, 'you'); assert.ok(SLIDES.at(-1).waits); assert.equal(SLIDES.filter((s) => s.waits).length, 1);
+  assert.deepEqual(SLIDES.filter((s) => s.sets).map((s) => [s.sets, s.choices.map((c) => c.value)]), [['you', ['man', 'woman']], ['math', [true, false]]]);
+});
+test('no slide has a single button to press, and none says what goes wrong', () => {
+  for (const s of SLIDES) if (s.choices) assert.ok(s.choices.length > 1, s.id); assert.ok(!/fail|dino|jungle|island|dark|wrong/i.test(JSON.stringify(SLIDES)));
+});
+test('every press does something: on, back, a choice taken goes on by itself', () => {
+  const D = deck(); assert.equal(D.back(), false); assert.equal(D.next(), true); assert.equal(D.slide.id, 'you'); assert.equal(D.lit, 0); assert.equal(D.pick(1), true); assert.equal(D.chosen.you, 'woman'); assert.equal(D.slide.id, 'plan');
+  D.back(); assert.equal(D.lit, 1); assert.ok(D.point(0)); assert.equal(D.point(0), false); D.next(); D.next(); assert.equal(D.slide.id, 'math'); D.pick(1); assert.equal(D.chosen.math, false); assert.ok(D.last);
+});
+test('the last slide is not left before everything is made, and then on one press', () => {
+  const D = deck(); while (!D.last) D.next(); assert.equal(D.next(), false); assert.ok(!D.left); D.mark('warm'); assert.equal(D.next(), false); D.done(); assert.equal(D.share, 1); assert.equal(D.next(), 'left'); assert.ok(D.left); assert.equal(D.next(), false); assert.equal(D.back(), false);
+});
+test('how far it is only ever goes up, and is not all of it until all is made', () => {
+  const D = deck(); let was = 0; for (const k of Object.keys(SHARE)) { D.mark(k); assert.ok(D.share >= was, k); was = D.share; } D.mark('land'); assert.equal(D.share, was); assert.ok(was < 1); D.mark('nothing of the kind'); assert.equal(D.share, was);
+});
+test('who you are is told as that slide is passed, and stays once they are being made', () => {
+  const said = [], D = deck({ onPass: (s, d) => s.sets === 'you' && said.push(d.chosen.you) }); D.next(); assert.deepEqual(said, []); D.pick(1); assert.deepEqual(said, ['woman']); D.back(); D.fix('you'); assert.equal(D.point(0), false); assert.equal(D.chosen.you, 'woman'); assert.equal(D.next(), true);
+});
+test('without the slides the stage does nothing at all', () => {
+  assert.equal(STAGE.on, false); assert.equal(STAGE.renderer, null); assert.equal(STAGE.glide(0.1, {}), false); assert.equal(STAGE.math(), null); STAGE.mark('lab'); STAGE.ready(() => assert.fail()); STAGE.fix();
+});
+test('the first picture needs little: none of the island, of the rest of the lab, of the people, and not the kit\'s catalogue', () => {
+  const F = first(); for (const f of F.files) assert.ok(!/ecosystem-rt|catalog\.js|\/crew|labs\/wormhole\/lab\.js|labs\/dino\/island\.js|src\/main\.js/.test(f), f);
+  assert.ok(F.files.length <= 60, F.files.length + ' files'); assert.ok(F.bytes < 700e3, Math.round(F.bytes / 1000) + ' KB of code');
+  const start = readFileSync(new URL('../src/start.js', import.meta.url), 'utf8'); assert.ok(start.indexOf("took('shown')") < start.lastIndexOf("import('./main.js")); assert.match(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), /src="src\/start\.js\?v=\d+"/);
+});
+test('index.html names every file the first picture needs, with its number (node mathozoic-island/tools/tags.mjs writes it there)', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'); assert.equal(fresh(html), html); assert.ok(html.indexOf('importmap') < html.indexOf('modulepreload'), 'a browser takes no import map once a script has been asked for');
+});
+
+test('the number on the last slide goes on between one step and the next, at this machine\'s own pace, and never says a step is done before it is', () => {
+  const D = deck(), all = [...new Set(Object.values(SHARE))].sort((a, b) => a - b); assert.equal(D.far(3), 0); let t = 1, was = 0;
+  for (const [k, v] of Object.entries(SHARE)) { D.mark(k, t); assert.ok(D.far(t) >= was); assert.equal(+D.far(t).toFixed(6), v); const next = all.find((x) => x > v) ?? 1; for (let i = 0; i < 400; i++) { const f = D.far(t + i / 10); assert.ok(f >= was && f < next, k); was = f; } t += 2; }
+  // (twice as slow a machine: half as fast)
+  const a = deck(), b = deck(); a.mark('land', 6); b.mark('land', 12); assert.ok(a.far(6.5) - 0.3 > 1.9 * (b.far(12.5) - 0.3)); D.done(); assert.equal(D.far(1), 1);
+});

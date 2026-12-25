@@ -8,29 +8,32 @@
 // (SHADE, below), since the rooms themselves come and go with what can be seen.
 import * as THREE from 'three';
 // (the kit's modules carry no ?v=: they import each other without one, and a second spelling would load a second kit)
-import { buildRoom, updateDoors, setDoors } from '../../pi-nebula/kit/layout.js';
-import { makeMaterials, U as KU } from '../../pi-nebula/kit/materials.js';
+import { buildRoom, buildRoomSoon, updateDoors, setDoors } from '../../pi-nebula/kit/layout.js';
+import { makeMaterials, kitTextures, U as KU } from '../../pi-nebula/kit/materials.js';
+import { SCREEN_RECT } from '../../pi-nebula/kit/tex.js';
 import './lean.js?v=1';
 import { smoothLetters, paintScreens } from './signs.js?v=6';
-import { labLit } from './onpeople.js?v=2';
-import { makeCharge, LIT } from './charge.js?v=2';
+import { labLit } from './onpeople.js?v=3';
+import { makeCharge, LIT } from './charge.js?v=3';
 import { clockFace } from './rooms/control.js?v=4';
-import { contentsOf } from './parts.js?v=10';
+import { contentsOf } from './parts.js?v=11';
 import { loadModels, modelMaterials, glowing, MODEL_MATS } from './models.js?v=2';
 import { PLAN, radiusAt, whole } from './plan.js?v=5';
-import { building, TANK, TANKS, waterLeft } from './building.js?v=10';
+import { building, TANK, TANKS, waterLeft } from './building.js?v=11';
 import { lightOf, loadLight } from './light.js?v=4';
-import { makeCutter, cutMaterial, calm, stampPieces, BALL, CAPPED } from './cut.js?v=11';
+import { makeCutter, cutMaterial, calm, stampPieces, BALL, CAPPED } from './cut.js?v=12';
 import { DAY } from './daylight.js?v=2';
 import { LIGHT } from './emergency.js?v=4';
 import { seen, lightsOn, roomAt } from './see.js?v=4';
-import { makeWorld, SUN, YARD } from './world.js?v=11';
+import { makeWorld, SUN, YARD } from './world.js?v=12';
 import { STAND, STAND_GLSL, EXPOSURE, standAt, standUniforms, held } from './stand.js?v=1';
-import { makeFooting } from './footing.js?v=3';
+import { makeFooting } from './footing.js?v=4';
 import { walkShapes } from './walk.js?v=1';
 import { makeExperiment } from './experiment.js?v=1';
-import { SEATS, WAY, WINDOW, DOOR, wayOut } from './places.js?v=2';
-import { on, setTier } from './dials.js?v=2';
+import { makeProjector } from './projector.js?v=1';
+import { LOW, glassAt } from './oneroom.js?v=1';
+import { SEATS, WAY, WINDOW, DOOR, wayOut } from './places.js?v=3';
+import { on, setTier } from './dials.js?v=3';
 
 export { EXPOSURE };
 const OUTSIDE = new Set(['skin', 'front', 'roof', 'under', 'top']), KINDS = ['machine', 'rooms', 'out'], FAR = new THREE.Vector3(0, -9999, 0);
@@ -38,8 +41,10 @@ export const lid = (id) => id === 'roof' || id === 'top' || id.startsWith('ceil:
 // how bright the day is, 0 to 1, by how high the sun stands (its way's height, y): full from 35 degrees up, a third as it sets, a trace at night
 export function dayLevel(y) { const e = Math.asin(Math.max(-1, Math.min(1, y))) * 180 / Math.PI, P = [[-10, 0.03], [0, 0.32], [12, 0.8], [35, 1]]; if (e <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (e <= P[i][0]) return P[i - 1][1] + (P[i][1] - P[i - 1][1]) * (e - P[i - 1][0]) / (P[i][0] - P[i - 1][0]); return 1; }
 
+// turn: a call that gives a promise (the next frame, say): the rooms are then built some 12 ms at a time with a turn between, for a page that shows or
+// answers something meanwhile (lab.warmSoon does the same for the first drawing). Left out: all at once, as ever
 // state: what is on show, the page's own to change (then show()): { after, ball, roof, lights, lift }. baking: the lab's own page only (README.md, the saved light)
-export async function makeLab({ renderer, scene, tier = null, sun = null, at = null, ground = null, around = () => {}, state = {}, baking = [], bakeOpts = null, walk = !!sun }) {
+export async function makeLab({ renderer, scene, tier = null, sun = null, at = null, ground = null, around = () => {}, state = {}, baking = [], bakeOpts = null, walk = !!sun, turn = null }) {
   const hosted = !!sun, S = Object.assign(state, { after: false, roof: true, lights: false, lift: false, ball: { ...PLAN.sphere }, ...state }); if (tier) setTier(tier);
   const root = new THREE.Group(); root.name = 'lab'; scene.add(root);
   const world = makeWorld({ hosted }); root.add(world.group); const SUNLIGHT = world.sun.intensity;
@@ -59,7 +64,7 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
   const plan = building(); stampPieces(plan.rooms);
   const saved = await loadLight(baking), bake = { ...(tier === 'potato' ? { voxel: 0.1, rays: 16, shadows: true } : { voxel: 0.08, rays: 28, shadows: true }), ...bakeOpts };
   await new Promise((go) => setTimeout(go, 0));
-  const built = buildRoom({ name: plan.name, grid: plan.grid, rooms: plan.rooms }, SETS.rooms, { bake, saved, compact: !baking.length, zoneMats: (id) => SETS[setOf(id)] }); root.add(built.group);
+  const how = { bake, saved, compact: !baking.length, zoneMats: (id) => SETS[setOf(id)] }, rooms_ = { name: plan.name, grid: plan.grid, rooms: plan.rooms }, built = turn ? await buildRoomSoon(rooms_, SETS.rooms, how, turn) : buildRoom(rooms_, SETS.rooms, how); root.add(built.group);
   if (baking.length) await shadeAll();
   { const old = built.zones.filter((z) => z.bakedFrom === 'live' && !baking.includes(lightOf(z.id))).map((z) => z.id); if (old.length) console.warn(`wormhole lab: the saved light no longer fits ${old.join(', ')}; remake it: node labs/wormhole/tools/remake.mjs light`); }
   if (built.stats.problems.length) console.warn('wormhole lab: ' + built.stats.problems.join('; '));
@@ -106,13 +111,15 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
   const sky = { level: 1, tint: new THREE.Color(1, 1, 1), way: new THREE.Vector3(0, 1, 0), lean: 0 }; let powered = true;
   // the machine as it charges, and the countdown clock (charge.js)
   const charge = makeCharge({ THREE, held, face: clockFace, screens: (clock, hold, done) => paintScreens({ clock, held: hold, done }, false) }); root.add(...charge.group); on('labCharge', (v) => { LIT.value.y = v; });
+  // the conference room's projector (projector.js): the countdown, till a page gives it something else to show; and the rooms' lamps turned low for it, 1 to LOW
+  const projector = makeProjector(), COUNT = { rect: SCREEN_RECT.math }; let low = 1; projector.show(kitTextures().screen.map, COUNT); root.add(projector.group); on('labProjector', (v) => projector.fine(v));
   // on, or failed (after the experiment the only light is the day coming in at the cut sides, and at an open door)
   function power(on) { powered = on; const all = [...Object.values(SETS), ...Object.values(CUTS)];
     for (const set of all) { glowing(set, on); for (const [k, m] of Object.entries(set)) if (k.startsWith('glow') || k.startsWith('screen')) m.color.setScalar(on ? 1 : k.startsWith('glow') ? 0.006 : 0.03); }
-    lightIn();
+    for (const k of ['rooms']) SETS[k].glow.color.setScalar(on ? glassAt(low) : 0.006); projector.power(on); lightIn();
   }
   function lightIn() {
-    const on = powered, day = S.after ? sky.level : 1, k = on ? charge.light : day, F = YARD.fill, I = on ? F.on : F.out, room = on ? k : 0.16 * k, t = S.after ? sky.tint : WHITE;
+    const on = powered, day = S.after ? sky.level : 1, k = on ? Math.max(0.52, charge.light * low) : day, F = YARD.fill, I = on ? F.on : F.out, room = on ? k : 0.16 * k, t = S.after ? sky.tint : WHITE;
     KU.bakeGain.value = on ? k : 0.035 * k; world.fill.intensity = I; STAND.uFillSky.value.setHex(F.sky).multiplyScalar(I * k); STAND.uFillLow.value.setHex(F.low).multiplyScalar(I * k); if (!on) { STAND.uFillSky.value.multiply(t); STAND.uFillLow.value.multiply(t); }
     DAY.light.value.set(0.96 * t.r, 0.98 * t.g, t.b).multiplyScalar(day); DAY.lean.value.set(sky.way.x, 0, sky.way.z, S.after ? sky.lean : 0);
     const env = (m, out) => { if (m.userData.gain != null) m.envMapIntensity = m.userData.gain * (out ? day : room); };
@@ -145,7 +152,7 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
   // THE LAB'S OWN SUN (its own page): its shadow map knows the whole building, whichever rooms are drawn, and is drawn only when something moved
   const PM = new THREE.Matrix4(), blind = new THREE.PerspectiveCamera(1, 1, 0.1, 0.2), dot = new THREE.WebGLRenderTarget(1, 1); blind.position.set(0, -900, 0); blind.rotation.x = -Math.PI / 2; blind.updateMatrixWorld();
   const doorOf = new Map(built.doors.map((D) => [D.at.join(), D])), shutDoor = (P) => !!P.door && doorOf.get(P.door.join()).t < 0.01;
-  function drawAll() { for (const z of built.zones) z.group.visible = z.id !== 'under' || S.lift; cutter.group.visible = true; charge.glow.visible = charge.clock.visible = powered; }
+  function drawAll() { for (const z of built.zones) z.group.visible = z.id !== 'under' || S.lift; cutter.group.visible = true; charge.glow.visible = charge.clock.visible = projector.group.visible = powered; }
   function shadows() { drawAll(); if (!hosted) { world.sun.shadow.needsUpdate = renderer.shadowMap.needsUpdate = true; } renderer.setRenderTarget(dot); renderer.render(scene, blind); renderer.setRenderTarget(null); shadowsDue = false; }
   // THE PAGE'S SUN (hosted): it draws its shadow map when it likes, every frame if it likes. SHADE: the lab's real shapes (walk.js), whole and
   // cut, two meshes the shadow map sees and the picture does not (they draw no corner of themselves there)
@@ -163,7 +170,7 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
     eyeP.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(STAND.uToPlan.value); PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(root.matrixWorld);
     drawn = seen({ eye: eyeP, pm: PM.elements, ball: S.after ? S.ball : null, roof: S.roof && !all, shut: shutDoor });
     const R = drawn.rooms; for (const z of built.zones) { const [kind, id] = z.id.split(':'); z.group.visible = kind === 'under' ? S.lift : kind === 'top' && !onRoof ? false : OUTSIDE.has(kind) ? drawn.out && (kind === 'front' || !drawn.yard) : kind === 'door' ? R.has(id) || R.has('hall') : R.has(id || kind); }
-    charge.show({ machine: R.has('machine') && !S.after, control: R.has('control'), power: powered });
+    charge.show({ machine: R.has('machine') && !S.after, control: R.has('control'), power: powered }); projector.group.visible = powered && R.has('conf');
     cutter.group.visible = drawn.out; for (const q of pools) q.m.visible = q.open && drawn.out;
     // (where no opening shows the outside, there is none: no sky, no ground, no sun, so not one dot of it gets in at a seam)
     if (hosted) { world.sky.mesh.visible = world.ground.visible = drawn.out && !S.after; footing.group.visible = world.bit.visible = drawn.out && S.after && !S.lift; }
@@ -228,7 +235,9 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
     update(dt, { eye, people = [] }) { lab.clock(dt, eye); experiment.step(dt); moveDoors(people.map((p, i) => (feet[i] ||= new THREE.Vector3()).copy(p).applyMatrix4(STAND.uToPlan.value)), dt); return experiment.white; },
     // the machine charges: seconds still to the flash (5 and less: it climbs; a little more: the clock is run down to them), or null: held. Told each frame
     charge(toFlash = null) { charge.set(S.after ? null : toFlash); }, get charged() { return charge.done; }, get reading() { return charge.reading; }, get lamps() { return charge.light; },
-    clock(dt, eye) { KU.time.value += dt; if (charge.step(dt, KU.time.value)) lightIn(); if (hosted && S.after) return; eye0.position.copy(eye).applyMatrix4(STAND.uToPlan.value); world.sky.update(eye0, dt); },      // (the kit's screens, the clouds, the dome round the eye)
+    // what the conference room's projector shows: a texture, over the last in so many seconds, or null: the countdown again. dim(k): the rooms' lamps, 1 to LOW
+    projector, slide(texture = null, secs = 0.6) { projector.show(texture || kitTextures().screen.map, texture ? { secs } : { ...COUNT, secs }); }, get low() { return low; }, dim(k) { k = Math.max(LOW, Math.min(1, k)); if (k === low) return; low = k; if (powered) SETS.rooms.glow.color.setScalar(glassAt(low)); lightIn(); },
+    clock(dt, eye) { KU.time.value += dt; projector.step(dt); if (charge.step(dt, KU.time.value)) lightIn(); if (hosted && S.after) return; eye0.position.copy(eye).applyMatrix4(STAND.uToPlan.value); world.sky.update(eye0, dt); },      // (the kit's screens, the clouds, the dome round the eye)
     // the page's exposure (every time it changes)
     exposure(e) { STAND.uGain.value = EXPOSURE / e; STAND.uPage.value = e / EXPOSURE; },
     // the page's hour: sun: the way to the sun (a unit vector, the world's); level: how bright the day is, 0 to 1 (left out: by the sun's height); colour: of its light
@@ -251,6 +260,19 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
       const off = [], was = S.after; root.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; off.push(o); } });
       for (const a of [!was, was]) { S.after = a; show(); around(a); if (hosted) drawAll(); else shadows(); STAND.uSunIn.value = 1; draw(); } for (const o of off) o.frustumCulled = true; shadowsDue = true;
     },
+    // (the same with a turn between: a few things of the page's whole scene more in each picture, so that none takes long. Nothing else may be drawn from
+    // this lab meanwhile but what puts its own state back: oneroom.js)
+    async warmSoon(draw, turn, most = 10) {
+      const was = S.after;
+      for (const a of [!was, was]) {
+        S.after = a; show(); around(a); if (hosted) drawAll(); else shadows(); STAND.uSunIn.value = 1;
+        // (kept out by their layers, not by `visible`, which would take whatever hangs on them along)
+        await renderer.compileAsync(scene, new THREE.PerspectiveCamera()); await turn(); const all = []; scene.traverseVisible((o) => { if (o.isMesh || o.isPoints || o.isLine) all.push([o, o.layers.mask, o.frustumCulled]); }); for (const [o] of all) { o.layers.mask = 0; o.frustumCulled = false; }
+        let t0 = performance.now(); for (let i = 0; i < all.length; i += 3) { const some = all.slice(i, i + 3); for (const [o, mask] of some) o.layers.mask = mask; draw(); for (const [o] of some) o.layers.mask = 0; if (performance.now() - t0 > most) { await turn(); t0 = performance.now(); } }
+        for (const [o, mask, culled] of all) { o.layers.mask = mask; o.frustumCulled = culled; }
+      }
+      draw(); shadowsDue = true;
+    },
   };
   const feet = [];
   on('labMirror', (v) => { mirror = v; if (ready) { probes(); show(); } });
@@ -261,6 +283,13 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
   on('labShade', (v) => { casts = v; for (const g of shades) for (const m of g.children) m.castShadow = casts > (m.userData.fine ? 1 : 0); });
   stand(at || {});
   if (walk) { shapes.before = await walkShapes({ built, cutter }); shapes.after = await walkShapes({ built, cutter, ball: S.ball }); if (hosted) shades.push(shadeOf(shapes.before), shadeOf(shapes.after)); }
+  // (the programs those pictures are drawn with, without their light from all round and with it: asked for first, and waited for with a turn between, where
+  // the first use of each would hold everything up till it is there)
+  if (turn) {
+    const own = new THREE.Scene(), eye = new THREE.PerspectiveCamera(), day = [world.sky.mesh, world.sun], rt = new THREE.WebGLCubeRenderTarget(mirror, { type: THREE.HalfFloatType }); renderer.setRenderTarget(rt); renderer.clear(); renderer.setRenderTarget(null); const t = pmrem.fromCubemap(rt.texture).texture, mats = [...Object.values(SETS), ...Object.values(CUTS)].flatMap((M) => Object.values(M)).filter((m) => m && 'envMapIntensity' in m);
+    for (const env of [null, t]) { for (const m of new Set(mats)) { m.envMap = env; m.needsUpdate = true; } own.add(root); show(null, true); drawAll(); for (const o of day) o.visible = false; renderer.setRenderTarget(rt); const done = renderer.compileAsync(own, eye); renderer.setRenderTarget(null); for (const o of day) o.visible = true; scene.add(root); await done; await turn(); }
+    for (const m of new Set(mats)) { m.envMap = null; m.needsUpdate = true; } rt.dispose(); t.dispose();
+  }
   probes(); show(); ready = true;
   return lab;
 }

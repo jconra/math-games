@@ -1,10 +1,12 @@
 // The machine charging (charge.js): what it does in its five seconds, and where its light comes (node --test labs/wormhole/tests/*.test.mjs)
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { CHARGE, WHEN, COILS, LAMPS, doneAt, readAt, lightAt, comesTo } from '../charge.js';
+import { CHARGE, WHEN, COILS, LAMPS, doneAt, readAt, lightAt, comesTo, COUNT, saidAt } from '../charge.js';
 import { WINDOW } from '../places.js'; import { SCREENS } from '../words.js'; import { DIALS } from '../dials.js';
 
-test('held, the clock says what it always said; let go, it runs down to the last five seconds and counts each of them, to nought at the flash', () => {
-  assert.equal(readAt(null), '00:10:00'); assert.deepEqual([5, 4.9, 4, 3.5, 2.01, 1, 0.5, 0].map((t) => readAt(t)), ['00:00:05', '00:00:05', '00:00:04', '00:00:04', '00:00:03', '00:00:01', '00:00:01', '00:00:00']);
+test('held, the clock says what it always said; let go, it runs down to the last five seconds and counts each of them, the last three as they are said, to nought at the flash', () => {
+  assert.equal(readAt(null), '00:10:00'); assert.deepEqual([5, 4.9, 4, 3.5, 3.1, 2.01, 1.7, 1, 0.5, 0.3, 0].map((t) => +readAt(t).slice(-2)), [5, 5, 4, 4, 3, 3, 2, 2, 2, 1, 0]);
+  // (the last three as they are said: COUNT)
+  for (const n of [3, 2, 1]) assert.ok(Math.abs(saidAt(n) - (COUNT.secs - COUNT.at[n])) < 1e-9); assert.ok(COUNT.secs < CHARGE.secs);
   let was = 601; for (let t = 6.6; t > 5; t -= 1 / 60) { const [h, m, s] = readAt(t, 6.6).split(':').map(Number), n = h * 3600 + m * 60 + s; assert.ok(n <= was && n >= 5, readAt(t, 6.6)); was = n; } assert.ok(was < 9);
   // (let go with little time left it still begins from where it was held)
   assert.ok(readAt(5.9, 5.9) === '00:10:00');

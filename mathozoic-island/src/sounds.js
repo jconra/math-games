@@ -11,12 +11,14 @@
 export const PATCH_FILE = '../../labs/dino/audio/patch.js?v=7';
 // near: heard whole within so many metres, then softer as near / distance to the power `off`; far: nothing past it; g: how loud (an animal's
 // call beside you is 1); echo: how much of the room's or the open air's echo it keeps
-const voice = { g: 1, near: 4, far: 40, off: 1, echo: 0.35 }; const FOOT = { g: 0.56, near: 3, far: 14, off: 1, echo: 0.25 }, pushed = { g: 1, near: 2, far: 25, off: 1.3, echo: 0.35 };
+const spoken = { g: 1, near: 4, far: 40, off: 1, echo: 0.35, later: true, voice: true }; const FOOT = { g: 0.56, near: 3, far: 14, off: 1, echo: 0.25 }, pushed = { g: 1, near: 2, far: 25, off: 1.3, echo: 0.35 };
 // what is done by hand (heard where it is done, with a step's own echo) and what is thrown in light (all round, no echo): the levels are in the patches, so g is 1.
 // tone: a knob turned afresh every play, or two swings in twelve are the same sound; size: handed by who plays it (heardTree, heardStone)
 const hand = (near, far) => ({ g: 1, near, far, off: 1, echo: FOOT.echo, tone: true, later: true }), light = { g: 1, echo: 0, later: true };
 export const SOUNDS = {
-  'lets go': { patch: (w) => `DINO — ${w} LETS GO`, ...voice }, 'what was that': { patch: (w) => `DINO — ${w} WHAT WAS THAT`, ...voice }, 'look at that': { patch: (w) => `DINO — ${w} LOOK AT THAT`, ...voice },
+  // what is said in the opening (meeting.js, opening.js): the head researcher and the scientist at the table, the head researcher over the control room's speaker, and your partner
+  'everyone ready': { patch: 'DINO — LEAD IS EVERYONE READY', ...spoken }, capacitors: { patch: 'DINO — SCIENTIST CAPACITORS', ...spoken }, cooling: { patch: 'DINO — SCIENTIST COOLING', ...spoken }, 'were ready': { patch: (w) => `DINO — ${w} WERE READY`, ...spoken },
+  'opening in': { patch: 'DINO — LEAD OPENING IN', ...spoken }, 'power is out': { patch: (w) => `DINO — ${w} POWER IS OUT`, ...spoken }, 'where are we': { patch: (w) => `DINO — ${w} WHERE ARE WE`, ...spoken },
   slides: { patch: 'DINO — DOOR SLIDES', g: 0.7, near: 2, far: 20, off: 1.3, echo: 0.3 },
   pushed: { patch: 'DINO — DOOR PUSHED OPEN', ...pushed }, pulled: { patch: 'DINO — DOOR PULLED SHUT', ...pushed },
   charge: { patch: 'DINO — EXPERIMENT CHARGE', g: 1, echo: 0.3 }, flash: { patch: 'DINO — EXPERIMENT FLASH', g: 1, echo: 0 }, fails: { patch: 'DINO — EXPERIMENT POWER FAILS', g: 1, echo: 0.3 },
@@ -51,10 +53,10 @@ export function makeSounds({ you = 'man', log = false } = {}) {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ctx = new AC(); ctx.resume?.().catch(() => {});
     master = ctx.createGain(); master.gain.value = VOLUME * VOLUME; master.connect(ctx.destination); const room = ctx.createConvolver(); room.buffer = E.makeImpulse(ctx, 1.6, 3.2); room.connect(master); echoIn = ctx.createGain(); echoIn.connect(room);
     // (the recorded lines had now, and each sound that takes a moment to make the first times made and let go unheard, one a frame)
-    const later = new Set(Object.values(SOUNDS).filter((q) => q.later).map(nameOf)), names = [...Object.values(SOUNDS).map(nameOf), ...Object.values(UNDERFOOT)].filter((n) => { if (has(n)) return true; if (!later.has(n)) console.error('sounds: no Sound Lab patch ' + n); return false; });
+    const later = new Set(Object.values(SOUNDS).filter((q) => q.later).map(nameOf)), lines = new Set(Object.values(SOUNDS).filter((q) => q.voice).map(nameOf)), names = [...Object.values(SOUNDS).map(nameOf), ...Object.values(UNDERFOOT)].filter((n) => { if (has(n)) return true; if (!later.has(n)) console.error('sounds: no Sound Lab patch ' + n); return false; });
     ready = true; for (const n of names) E.loadPatchClips(ctx, E.PATCH_PRESETS[n]);
     const mute = ctx.createGain(); mute.gain.value = 0; mute.connect(master);
-    for (const n of ['DINO — STEP FLOOR', 'DINO — DOOR SLIDES', 'DINO — EXPERIMENT CHARGE', 'DINO — DOOR PUSHED OPEN', 'DINO — DOOR PULLED SHUT', 'DINO — AIR DAY', 'DINO — AIR NIGHT', 'DINO — EXPERIMENT FLASH', 'DINO — EXPERIMENT POWER FAILS', ...later]) for (let i = 0; i < 4; i++) { await new Promise((go) => setTimeout(go, 60)); if (has(n)) E.playPatch(ctx, null, mute, null, E.PATCH_PRESETS[n], null, {})?.stop?.(0.01); }
+    for (const n of ['DINO — STEP FLOOR', 'DINO — DOOR SLIDES', 'DINO — EXPERIMENT CHARGE', 'DINO — DOOR PUSHED OPEN', 'DINO — DOOR PULLED SHUT', 'DINO — AIR DAY', 'DINO — AIR NIGHT', 'DINO — EXPERIMENT FLASH', 'DINO — EXPERIMENT POWER FAILS', ...[...later].filter((n) => !lines.has(n))]) for (let i = 0; i < 4; i++) { await new Promise((go) => setTimeout(go, 60)); if (has(n)) E.playPatch(ctx, null, mute, null, E.PATCH_PRESETS[n], null, {})?.stop?.(0.01); }
   }
   if (typeof addEventListener === 'function') for (const ev of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(ev, wake, { capture: true, passive: true });
   const place = (v, first) => {
@@ -77,9 +79,9 @@ export function makeSounds({ you = 'man', log = false } = {}) {
   const S = {
     get heard() { return ready && !!ctx && ctx.state === 'running'; }, get partner() { return partner; },
     play: (name, o = {}) => start(SOUNDS[name], nameOf(SOUNDS[name]), o),
-    // (a line recorded later, by its patch's own name: null while there is none)
-    lineSecs: (patch) => { if (!has(patch)) return null; const f = E.clipsOf(E.PATCH_PRESETS[patch])[0], b = f && E.clipBuffer(f); return b ? b.duration : E.PATCH_PRESETS[patch].dur || 2; },
-    line: (patch, at) => (has(patch) ? start(voice, patch, { at }) : null),
+    // (a line spoken, by its short name: how long it is, null while this page's copy has not got it; and are these all here to be played this moment)
+    secs: (name) => { const patch = nameOf(SOUNDS[name]); if (!has(patch)) return null; const f = E.clipsOf(E.PATCH_PRESETS[patch])[0], b = f && E.clipBuffer(f); return b ? b.duration : E.PATCH_PRESETS[patch].dur || 2; },
+    here: (names) => S.heard && names.every((n) => { const patch = nameOf(SOUNDS[n]); return !has(patch) || E.clipsOf(E.PATCH_PRESETS[patch]).every((f) => E.clipBuffer(f)); }),
     engine,
     charge(on) { if (on) { if (!charging) charging = start(SOUNDS.charge, nameOf(SOUNDS.charge)) || { h: null }; } else if (charging) { charging.h?.stop?.(on === false ? 0.25 : 0.005); charging = null; } },
     cut() { if (charging) { charging.h?.stop?.(0.005); charging = null; } },

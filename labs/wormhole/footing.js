@@ -7,8 +7,8 @@
 //   the torn band   the land pressed flat and torn, three metres out: a skin over the page's own ground, see-through outward
 // The colours are world.js's own. Lit by the page's lights, as the page's ground is.
 import * as THREE from 'three';
-import { NOISE, LIP } from './world.js?v=11';
-import { on } from './dials.js?v=2';
+import { NOISE, LIP } from './world.js?v=12';
+import { on } from './dials.js?v=3';
 
 // (world.js's noise, in JavaScript, for the shapes)
 const fr = (v) => v - Math.floor(v), mix = (a, b, k) => a + (b - a) * k, step3 = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

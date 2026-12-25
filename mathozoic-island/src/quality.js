@@ -9,7 +9,7 @@
 import { memoryFor } from '../../shared/quality.js';
 import { governorFor, dialsFrom } from '../../shared/governor.js';
 import { DIALS as ISLAND } from '../../labs/dino/dials.js?v=2';
-import { DIALS as LAB } from '../../labs/wormhole/dials.js?v=2';
+import { DIALS as LAB } from '../../labs/wormhole/dials.js?v=3';
 import { DIALS as HOLO } from '../../labs/holo-ui/dials.js?v=2';
 
 export const MEMORY = memoryFor({ rungs: 'mathozoic.governor', choice: 'mathozoic.quality', lanes: { slow: 'scenery', fast: 'animals' } });
@@ -27,13 +27,13 @@ export const DIALS = {
   animals: as(ISLAND.animals, { tiers: [0, 2, 3] }),      // (the one lane that may turn as you play: all the room there is)
   // the lab's (labs/wormhole/dials.js; its labYard is only for a page that hands it no sun)
   labShade: as(LAB.labShade, { from: 1 }),                // (off would let no sun in at the door)
-  labMirror: as(LAB.labMirror), labCharge: as(LAB.labCharge, { from: 1 }),      // (the charge always lights the room: it is what there is to see)
+  labProjector: as(LAB.labProjector), labMirror: as(LAB.labMirror), labCharge: as(LAB.labCharge, { from: 1 }),      // (the charge always lights the room: it is what there is to see)
    labLamps: as(LAB.labLamps, { tiers: [0, 1, 1] }), labInsides: as(LAB.labInsides, { tiers: [0, 1, 1] }), labRoof: as(LAB.labRoof, { tiers: [0, 1, 1] }), labEdge: as(LAB.labEdge),
   // the holograms' (labs/holo-ui/dials.js; its plants, shadows and sharpness are its own little stage's)
   beam: as(HOLO.beam), rays: as(HOLO.rays), turning: as(HOLO.turning), relief: as(HOLO.relief), flicker: as(HOLO.flicker), scan: as(HOLO.scan), grid: as(HOLO.grid), writing: as(HOLO.writing),
 };
 // what to give up first: what is missed least at its head
-export const ORDER = ['beam', 'turning', 'relief', 'grid', 'rays', 'bark', 'soil', 'labRoof', 'labInsides', 'labMirror', 'labCharge', 'water', 'boulders', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'sharpness'];
+export const ORDER = ['beam', 'turning', 'relief', 'grid', 'rays', 'bark', 'soil', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'sharpness'];
 export const FAST = ['animals'];
 
 // WHEN THE SCENERY MAY CHANGE. now: { white (0 to 1), after (the experiment is over), inControl (you are in the control room), door (0 shut

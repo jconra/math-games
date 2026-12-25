@@ -5,7 +5,7 @@
 // THE LABS' FILES keep the numbers their own labs give them, and must be asked for with those very numbers, or the page would hold two copies
 // of one file (two sets of dials, two sound engines). This never changes one; it says which no longer match, and --check then fails:
 // change it here by hand (strangers(), which the tests run too). pi-nebula/ and shared/ carry no numbers. A copy of the Wormhole Lab's.
-import { execFileSync } from 'child_process'; import { readFileSync, readdirSync, writeFileSync } from 'fs'; import { fileURLToPath } from 'url'; import path from 'path';
+import { execFileSync } from 'child_process'; import { readFileSync, readdirSync, writeFileSync } from 'fs'; import { fileURLToPath } from 'url'; import path from 'path'; import { fresh } from './first.mjs';
 const GAME = fileURLToPath(new URL('../', import.meta.url)), ROOT = path.join(GAME, '..'), TOP = 'mathozoic-island/';
 const TAG = /(['"(])((?:\.{1,2}\/)*[\w./-]+\.(?:js|css|glb|bake|jpg))\?v=(\d+)/g, PLAIN = /(?:from|import)\s*\(?\s*['"]((?:\.{1,2}\/)[\w./-]+\.js)['"]/g, isText = (f) => /\.(js|css|html)$/.test(f), bare = (s, f) => s.replace(TAG, (all, q, m) => (target(f, m).startsWith('../') ? all : q + m));   // (a lab's number stays in: when it moves, the file asking for it has changed)
 const filesOf = (dir) => readdirSync(dir, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => /\.(js|css|html|glb|bake|jpg)$/.test(f) && !/^(tests|tools)\//.test(f));
@@ -36,6 +36,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const s = text[f].replace(TAG, (all, q, m, v) => { const t = target(f, m); if (t.startsWith('../')) return all; if (!now.includes(t)) throw new Error(f + ' asks for ' + m + ', which is not there'); const want = had[t] == null ? 1 : had[t] + (changed.has(t) ? 1 : 0); if (+v !== want) { n++; console.log(`${f}: ${m} ${v} -> ${want}`); } return `${q}${m}?v=${want}`; });
     if (!check && s !== text[f]) writeFileSync(GAME + f, s);
   }
+  // (the files the first picture needs, named in index.html with their numbers: first.mjs)
+  { const was = readFileSync(GAME + 'index.html', 'utf8'), want = fresh(was); if (want !== was) { n++; console.log('index.html: its list of first files'); if (!check) writeFileSync(GAME + 'index.html', want); } }
   const odd = strangers(); for (const w of odd) console.log(w);
   console.log(n ? `${n} tags ${check ? 'to change' : 'changed'} (against ${ref})` : `every tag of the game's own is right (against ${ref})`); console.log(odd.length ? `${odd.length} of the labs' files are asked for with a number that is not theirs` : 'every lab\'s file is asked for with its own lab\'s number'); if ((check && n) || odd.length) process.exitCode = 1;
 }
