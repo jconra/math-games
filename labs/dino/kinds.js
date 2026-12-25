@@ -88,7 +88,7 @@ void floraSeat(inout mat4 m) { vec3 d = vec3(m[0].w, m[1].w, m[2].w); m[0].w = 0
 // second (setGone, sight.js; uGone: where it stands, how much of it is away), and a limb is cut away close to the eye and to that line only.
 // uClear: the way from the eye to him (metres, in the world), and how near the eye is near; the room narrows to CLEAR_HIM round him, so what
 // grows beside him stays. (vAirWay: the way from the eye to this point, air.js's own)
-const CLEAR_HIM = 0.6;
+const CLEAR_HIM = 0.6, BERRY = 250;
 const CLEAR_OFF = `
 uniform vec4 uClear;
 // (how far off the way from the eye to him a point is, as a share of the room there: under 1 is too near)
@@ -102,6 +102,8 @@ float floraOffWood(vec3 way) { vec3 to = uClear.xyz; float t = clamp(dot(way, to
 const UV_AT = 'vec4 mvPosition = viewMatrix * wp;', UV_IN = 'varying vec2 vUv;', LEAF_AT = 'vW = wp.xyz; vN = normalize(mat3(m) * normal);', LEAF_GLSL = `
   #if !defined(FLORA_BAKE) && !defined(FLORA_BAKE_ALL)
   if (uClear.w > 0.0 && aWind.w < 0.56 && distance(base.xz, cameraPosition.xz) < 14.0) { vec3 mid = (m * vec4(aCard, 1.0)).xyz; if (uWind.z > 0.0) mid += floraSway(mid, base, mat3(m), sc, aBendA, aBendB, aWind, aCard, aFace, normal, uTime); vec3 out_ = wp.xyz - mid; vLeafQ = max(0.002, smoothstep(0.42, 1.0, floraOff(mid - cameraPosition) - 0.5 * length(out_) / uClear.w)); wp.xyz = mid + out_ * vLeafQ; }
+  // (a berry goes with the leaves it hangs among, each to its own middle, or it would hang there by itself: its mark is BERRY / 255)
+  if (uClear.w > 0.0 && aWind.w > 0.97 && aWind.w < 0.99 && distance(base.xz, cameraPosition.xz) < 14.0) { vec3 mid = (m * vec4(aCard, 1.0)).xyz; if (uWind.z > 0.0) mid += floraSway(mid, base, mat3(m), sc, aBendA, aBendB, aWind, aCard, aFace, normal, uTime); wp.xyz = mid + (wp.xyz - mid) * smoothstep(0.8, 1.5, floraOff(mid - cameraPosition)); }
   if (uClear.w > 0.0 && aWind.w > 0.9) for (int i = 0; i < ${SIGHTS}; i++) if (uGone[i].z > 0.0 && distance(base.xz, uGone[i].xy) < 0.05) vGone = uGone[i].z;
   #endif
   `;
@@ -201,7 +203,7 @@ export class IslandFlora extends Flora {
       for (const p of put) {
         const s = r * (0.85 + 0.3 * rnd()), o = n0 + add.position.length / 3, tone = 0.8 + 0.3 * rnd(), mid = [c[0] + p[0], c[1] + p[1], c[2] + p[2]];
         for (const v of B.v) { add.position.push(mid[0] + v[0] * s, mid[1] + v[1] * s, mid[2] + v[2] * s); add.normal.push(...v.map((x) => (at.normal.normalized ? Math.round(x * 127) : x))); add.uv.push(skin + v[0] * 0.02, 0.31 + v[2] * 0.02); add.aCard.push(...mid); add.aFace.push(0, 0, 0);
-          add.aColA.push(...A0.map((x) => x * tone), 235); add.aColB.push(...B0.map((x) => x * tone), 90); add.aColC.push(...B0, 0); add.aWind.push(0, w[i * 4 + 1], w[i * 4 + 2], 255); for (const k of ['aBendA', 'aBendB']) if (at[k]) for (let e = 0; e < at[k].itemSize; e++) add[k].push(at[k].array[i * at[k].itemSize + e]); }
+          add.aColA.push(...A0.map((x) => x * tone), 235); add.aColB.push(...B0.map((x) => x * tone), 90); add.aColC.push(...B0, 0); add.aWind.push(0, w[i * 4 + 1], w[i * 4 + 2], BERRY); for (const k of ['aBendA', 'aBendB']) if (at[k]) for (let e = 0; e < at[k].itemSize; e++) add[k].push(at[k].array[i * at[k].itemSize + e]); }
         for (const f of B.f) keep.push(o + f);
       }
     }
