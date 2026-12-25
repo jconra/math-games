@@ -3,7 +3,7 @@
 // toward +x. lab.js hands the same places out where the lab stands (lab.place, lab.heading).
 import { PLAN, kept, radiusAt } from './plan.js?v=5';
 import { KIT } from './place.js?v=1';
-import { furnish } from './rooms/conf.js?v=3';
+import { furnish } from './rooms/conf.js?v=4';
 
 const Q = Math.PI / 2, tidy = (v) => +v.toFixed(4), wrap = (a) => tidy(Math.atan2(Math.sin(a), Math.cos(a)));
 // (a thing's own place and turn, its nudge and the few degrees in its variant's name counted)

@@ -17,13 +17,13 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { packBake } from '../../pi-nebula/kit/bakefile.js';
-import { makeLab, lid, EXPOSURE } from './lab.js?v=3';
+import { makeLab, lid, EXPOSURE } from './lab.js?v=4';
 import { MODEL_MATS } from './models.js?v=2';
 import { PLAN, FLASH, walkAt, walkTimes, flashAt, radiusAt, floorShare, whole } from './plan.js?v=5';
-import { ROOMS } from './rooms/index.js?v=7';
+import { ROOMS } from './rooms/index.js?v=8';
 import { LIGHTS, lightOf } from './light.js?v=4';
-import { setTier } from './dials.js?v=2';
-import { CHARGE } from './charge.js?v=2';
+import { setTier } from './dials.js?v=3';
+import { CHARGE } from './charge.js?v=3';
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
 import { makeMenus } from './windows.js?v=2';
 import { makeCamera } from './orbit.js?v=1';
@@ -240,7 +240,9 @@ sync(); draw(); $('loading').remove(); requestAnimationFrame(frame);
 // (the pictures' and tests' hook)
 window.__wh = { S, lab, cam, camera, renderer, scene, world, built, plan, cutter, look: () => lab.look(camera, Q.has('all')), get drawn() { return lab.drawn; }, shadowsDue: () => lab.shadowsDue(), THREE, show, setView, setWhen, startWalk, lookFrom, walkTimes, sync, numbers, setDoors: (t) => lab.setDoors(t),
   get walk() { return walk; }, set walk(w) { walk = w; }, get afoot() { return afoot; }, get white() { return white; }, goOn, step, draw, fov: (f) => { baseFov = f; }, tier: (t) => { tier = t; setTier(t); show(); setup(); }, get tierNow() { return tier; }, why: pick.why, info: () => ({ calls: sceneCalls, tris: sceneTris, ...cutter.stats, bake: [built.stats.bake], problems: built.stats.problems }),
-  bake: async (file) => { const b = await packBake(built.zones.filter((z) => lightOf(z.id) === file).map((z) => ({ id: z.id, meshes: Object.fromEntries(['solid', 'floor', 'decal', ...MODEL_MATS].filter((k) => z.merged[k]).map((k) => [k, z.merged[k]])) })), { lab: 'wormhole', room: file }); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); }, ready: true };
+  bake: async (file) => { const b = await packBake(built.zones.filter((z) => lightOf(z.id) === file).map((z) => ({ id: z.id, meshes: Object.fromEntries(['solid', 'floor', 'decal', ...MODEL_MATS].filter((k) => z.merged[k]).map((k) => [k, z.merged[k]])) })), { lab: 'wormhole', room: file }); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); },
+  // (the conference room as seen from one seat, for a start that shows it before the lab is made: oneroom.js)
+  room: async () => { const [P, R] = await Promise.all([import('./packroom.js?v=1'), import('./roomfile.js?v=1')]), { eye, at } = R.SEAT, l = Math.hypot(...eye.map((v, i) => at[i] - v)), b = await P.packRoom({ THREE, renderer, built, env: lab.sets.rooms.solid.envMap, zones: R.ZONES, eye, look: eye.map((v, i) => (at[i] - v) / l), info: { room: 'conf' } }); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); }, ready: true };
 // ---- hover tips: every control's description shows as soon as the pointer rests on it (the browser's own tooltip only
 // appears after holding still for a second or two, so it went unseen); on a touch screen, tapping a control's name shows it
 {

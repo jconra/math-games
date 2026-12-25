@@ -1,44 +1,36 @@
-// THE TALK ROUND THE TABLE before the experiment: who speaks when, to whom, and then everyone says they are ready. Nobody's words have
-// been recorded yet (a question to the game's maker is open), so it must read with no voices: whoever speaks moves their hands and is
-// looked at, the others turn to them each in their own time and nod; at the end your partner looks round the table and each in turn
-// raises a hand and nods. No words are written on the screen.
-// A LINE RECORDED LATER IS DROPPED IN BY NAME: each beat has a `line`; when the Sound Lab's dino project has a patch of that name
-// (`DINO — TALK 1` and so on), it is played from that person as the beat begins, and the beat lasts as long as the line does.
-//   makeMeeting({ lineSecs(name) -> seconds or null })  .secs: how long it all is; .at(t) -> { i, beat, into } or null at the end
+// THE TALK ROUND THE TABLE before the experiment: four short lines, no more, because the slides have said the rest (slides.js). The game's maker: "I
+// dont think we need a lot of dialog if the information is mostly on the projector screen." The lines are the recorded script's, in its order and by the people it
+// names; no words are written on the screen. Whoever speaks moves their hands and is looked at, the others turn to them each in their own time and nod.
+// EACH LINE IS A SOUND BY ITS SHORT NAME (sounds.js; the Sound Lab's dino project): played from the speaker's mouth on the frame their turn begins, and the
+// turn lasts as long as the line and a breath. A page whose copy has not got a line gives its turn the length it was recorded at, and is silent.
+//   makeMeeting({ lineSecs(name) -> seconds or null })  .secs: how long it all is; .at(t) -> { i, beat, into } or null before it, and at the end
 //   turnsTo(id, at) -> whom that person looks at just now, and what they do: { look, do: 'speak' | 'listen' | 'ready' }
-export const LINES = (n) => `DINO — TALK ${n}`;
 export const SEATED = ['s1', 's2', 's3', 's4', 's5'];
-// (who speaks, to whom ('all': round the table), for how long, seconds; ready: a hand up and a nod)
+// (who speaks, to whom ('all': round the table), for how long, seconds; ready: a hand up and a nod, for a talk that wants it. The game's maker chose the
+// voices: "B: George leads, Bella reports". So s1, the oldest at the table, a man, is the head researcher, and s2, a younger woman, has the machine in hand)
 export const TALK = [
-  { who: 'partner', to: 'all', secs: 4.4, line: LINES(1) },
-  { who: 's2', to: 'partner', secs: 2.8, line: LINES(2) },
-  { who: 'partner', to: 's2', secs: 2.2, line: LINES(3) },
-  { who: 's4', to: 's1', secs: 2.6, line: LINES(4) },
-  { who: 's1', to: 's4', secs: 2.0, line: LINES(5) },
-  { who: 'partner', to: 'all', secs: 1.9, line: LINES(6) },
-  { who: 's1', to: 'partner', secs: 0.9, line: LINES(7), ready: true },
-  { who: 's4', to: 'partner', secs: 0.8, line: LINES(8), ready: true },
-  { who: 's2', to: 'partner', secs: 1.0, line: LINES(9), ready: true },
-  { who: 's5', to: 'partner', secs: 0.8, line: LINES(10), ready: true },
-  { who: 's3', to: 'partner', secs: 1.0, line: LINES(11), ready: true },
-  { who: 'partner', to: 'you', secs: 0.9, line: null },
+  { who: 's1', to: 'all', secs: 0.96, line: 'everyone ready', says: 'Is everyone ready?' },
+  { who: 's2', to: 's1', secs: 1.53, line: 'capacitors', says: 'Capacitors are charged.' },
+  { who: 's2', to: 's1', secs: 1.26, line: 'cooling', says: 'Cooling is holding.' },
+  { who: 'partner', to: 'you', secs: 1.9, line: 'were ready', says: "We're ready. Let's go." },
 ];
-export const GAP = 0.35;                                    // (between one speaker and the next, after a recorded line)
+// seconds: LEAD before the first of them (you are still rising from your seat); GAP between one line and the next; LAST after the last, before you set off
+export const LEAD = 1.3, GAP = 0.9, LAST = 0.15;
 export function makeMeeting({ talk = TALK, lineSecs = () => null } = {}) {
-  let t = 0; const beats = talk.map((b, i) => { const L = b.line ? lineSecs(b.line) : null, secs = L ? L + GAP : b.secs, q = { ...b, i, from: t, secs, recorded: !!L }; t += secs; return q; });
+  let t = LEAD; const beats = talk.map((b, i) => { const L = b.line ? lineSecs(b.line) : null, said = L || b.secs, secs = said + (i < talk.length - 1 ? GAP : LAST), q = { ...b, i, from: t, said, secs, recorded: !!L }; t += secs; return q; });
   return { beats, secs: t, at(time) { for (const b of beats) if (time >= b.from && time < b.from + b.secs) return { i: b.i, beat: b, into: time - b.from }; return null; } };
 }
 // each person's own small lateness in turning to a new speaker, so no two heads turn together (seconds)
 export const LATE = { partner: 0.18, s1: 0.42, s2: 0.2, s3: 0.66, s4: 0.3, s5: 0.52 };
 // what one person does at this moment of the talk: `now` as makeMeeting.at gives it, `last` the beat before
 export function turnsTo(id, now, last = null) {
-  if (!now) return { look: 'partner', do: null };
+  if (!now) return { look: id === 'partner' ? 'you' : 'partner', do: null };
   const { beat, into } = now;
   if (beat.who === id) {
     if (beat.ready) return { look: beat.to, do: 'ready' };
     // (to all: round the table, a while on each)
-    if (beat.to === 'all') return { look: SEATED[(beat.i * 2 + Math.floor(into / 1.15)) % SEATED.length], do: 'speak' };
-    return { look: beat.to, do: 'speak' };
+    if (beat.to === 'all') { const round = [...SEATED, 'partner', 'you'].filter((q) => q !== id); return { look: round[(now.i * 2 + 1 + 2 * Math.floor(into / 0.8)) % round.length], do: into < beat.said ? 'speak' : null }; }
+    return { look: beat.to, do: into < beat.said ? 'speak' : null };
   }
   const late = LATE[id] ?? 0.4, before = into < late && last ? last : beat;
   if (beat.who === 'partner' && beat.to === 'you' && id !== 'partner') return { look: into < late ? 'partner' : 'you', do: null };

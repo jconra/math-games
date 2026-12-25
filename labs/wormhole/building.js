@@ -7,8 +7,8 @@
 // seen from indoors too, through the glass); what is under the floor ('under').
 import { PLAN, roomOf, sideOf } from './plan.js?v=5';
 import { P, KIT, GRID } from './place.js?v=1';
-import { ROOMS } from './rooms/index.js?v=7';
-import { clashes, hiddenLights, BURIED } from './stands.js?v=7';
+import { ROOMS } from './rooms/index.js?v=8';
+import { clashes, hiddenLights, BURIED } from './stands.js?v=8';
 import { fit, underHead } from './ceilings.js?v=1';
 const panesOn = (id, ax, at) => [...PLAN.windows.filter((w) => id === 'hall' || w.room === id), ...PLAN.fronts.filter((w) => w.a === id || w.b === id)].filter((w) => w.ax === ax && w.at === at).map((w) => [w.from, w.to]);
 

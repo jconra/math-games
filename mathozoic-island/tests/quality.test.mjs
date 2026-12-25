@@ -4,7 +4,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 import { DIALS, ORDER, TABLES, FAST, HIDDEN, sceneOf, setDials, K } from '../src/quality.js';
 import { DIALS as ISLAND } from '../../labs/dino/dials.js?v=2'; import { DIALS as LAB } from '../../labs/wormhole/dials.js?v=2'; import { DIALS as HOLO } from '../../labs/holo-ui/dials.js?v=2';
 import { SOUNDS, UNDERFOOT, heardTree, heardStone } from '../src/sounds.js'; import { PATCH_PRESETS, clipsOf } from '../../labs/dino/audio/patch.js?v=7';
-import { LINES } from '../src/meeting.js'; import { strangers } from '../tools/tags.mjs';
+import { strangers } from '../tools/tags.mjs';
 
 test('every dial of the island and of the lab is the governor\'s, but the lab\'s own yard\'s; and those of the holograms the game shows', () => {
   for (const k in ISLAND) assert.ok(DIALS[k], k); for (const k in LAB) assert.ok(k === 'labYard' || DIALS[k], k); for (const k of ['beam', 'rays', 'turning', 'relief', 'flicker', 'scan', 'grid', 'writing']) assert.ok(HOLO[k] && DIALS[k], k); assert.deepEqual([...ORDER].sort(), Object.keys(DIALS).sort());
@@ -17,11 +17,14 @@ test('only the animals may change while you play; the scenery at two moments, bo
   for (const o of [{ after: false }, { inControl: false }, { door: 0.01 }, { eyeIn: false }]) assert.equal(sceneOf({ ...shut, ...o }), 'play', JSON.stringify(o));
 });
 test('every sound the game plays is in the dinosaur project\'s copy of the Sound Lab (the gathering\'s, once it is made), and every recording it needs is there', () => {
-  const names = [...Object.values(SOUNDS).flatMap((S) => (typeof S.patch === 'function' ? ['MAN', 'WOMAN'].map(S.patch) : [S.patch])), ...Object.values(UNDERFOOT)]; assert.equal(new Set(names).size, 40);
+  const names = [...Object.values(SOUNDS).flatMap((S) => (typeof S.patch === 'function' ? ['MAN', 'WOMAN'].map(S.patch) : [S.patch])), ...Object.values(UNDERFOOT)]; assert.equal(new Set(names).size, 44);
   // the gathering's and the light's: every one of them is there, and a knob the Sound Lab made is one the game turns
-  const later = new Set(Object.values(SOUNDS).filter((S) => S.later).map((S) => S.patch)); assert.equal(later.size, 21); for (const n of names) assert.ok(PATCH_PRESETS[n], n);
-  for (const S of Object.values(SOUNDS)) if (S.later) { const knob = (id) => PATCH_PRESETS[S.patch].nodes.some((q) => q.id === id); assert.equal(!!S.tone, knob('tone'), S.patch); assert.equal(S.g, 1, S.patch); }
-  assert.deepEqual([heardTree(5), heardTree(16), heardTree(40)], [0, 0.5, 1]); assert.ok(Math.abs(heardStone(2.5) - 0.3) < 1e-9 && Math.abs(heardStone(5) - 0.6) < 1e-9); assert.ok(clipsOf(PATCH_PRESETS['DINO — WOMAN LETS GO']).length); assert.equal(LINES(3), 'DINO — TALK 3');
+  const later = new Set(Object.values(SOUNDS).filter((S) => S.later && !S.voice).map((S) => S.patch)); assert.equal(later.size, 21);
+  // (the ten lines of the opening: all of them, or none while the copy is older than they are)
+  const lines = Object.values(SOUNDS).filter((S) => S.voice).flatMap((S) => (typeof S.patch === 'function' ? ['MAN', 'WOMAN'].map(S.patch) : [S.patch])), got = lines.filter((n) => PATCH_PRESETS[n]); assert.equal(lines.length, 10); assert.ok(got.length === 0 || got.length === 10, got.join());
+  for (const n of names) assert.ok(PATCH_PRESETS[n] || (!got.length && lines.includes(n)), n); for (const n of got) assert.ok(clipsOf(PATCH_PRESETS[n]).length, n);
+  for (const S of Object.values(SOUNDS)) if (S.later && !S.voice) { const knob = (id) => PATCH_PRESETS[S.patch].nodes.some((q) => q.id === id); assert.equal(!!S.tone, knob('tone'), S.patch); assert.equal(S.g, 1, S.patch); }
+  assert.deepEqual([heardTree(5), heardTree(16), heardTree(40)], [0, 0.5, 1]); assert.ok(Math.abs(heardStone(2.5) - 0.3) < 1e-9 && Math.abs(heardStone(5) - 0.6) < 1e-9);
 });
 test('every lab\'s file is asked for with its own lab\'s number, and every file of the game with one', () => { assert.deepEqual(strangers(), []); });
 test('no browser speech, no second player of sounds, and nobody named', () => {

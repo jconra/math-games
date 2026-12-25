@@ -58,7 +58,7 @@ test('people take the page\'s light outdoors, and in the dark room the room\'s o
   for (const door of [0, 0.5, 1]) { let was = partOf({ inside: true, door, d: -1 }); for (let d = -1; d < 4; d += 0.05) { const p = partOf({ inside: true, door, d }); assert.ok(p.share <= was.share + 1e-9 && was.share - p.share < 0.12 && p.dark >= was.dark - 1e-9 && p.dark - was.dark < 0.12, `${door} ${d}`); was = p; } }
 });
 test('what is heard: whole up close, nothing past its reach, the day\'s air going over into the night\'s with the sun', () => {
-  const S = SOUNDS['lets go']; assert.equal(loudAt(S, 2), 1); assert.ok(loudAt(S, 8) < 0.55 && loudAt(S, 8) > 0.4); assert.equal(loudAt(S, 41), 0); assert.equal(airOf(30).night, 0); assert.equal(airOf(30).day, 1); assert.ok(airOf(-7).day < 1e-9 && airOf(-7).night > 0.999); const m = airOf(0); assert.ok(Math.abs(m.day - m.night) < 1e-9);
+  const S = SOUNDS['were ready']; assert.equal(loudAt(S, 2), 1); assert.ok(loudAt(S, 8) < 0.55 && loudAt(S, 8) > 0.4); assert.equal(loudAt(S, 41), 0); assert.equal(airOf(30).night, 0); assert.equal(airOf(30).day, 1); assert.ok(airOf(-7).day < 1e-9 && airOf(-7).night > 0.999); const m = airOf(0); assert.ok(Math.abs(m.day - m.night) < 1e-9);
   assert.ok(throughDoor(true, 0) < 0.3); assert.equal(throughDoor(false, 0), 1); assert.equal(throughDoor(true, 1), 1);
   for (const [k, w] of [['metal', { inside: true }], ['splash', { inside: false, depth: 0.3 }], ['sand', { sand: true }], ['dirt', { bare: true }], ['grass', {}]]) { assert.equal(surfaceOf(w), k); assert.ok(UNDERFOOT[k]); }
 });
