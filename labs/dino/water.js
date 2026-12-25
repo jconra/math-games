@@ -33,7 +33,7 @@ import * as THREE from 'three';
 import { SKY_GLSL } from './cloudSky.js?v=1';
 import { makeStirs, MOST, STIR_GLSL } from './stir.js?v=2';
 import { makeSpray } from './spray.js?v=2';
-import { depthMap, topMap, freshAttributes, rippleTile, SEA_WATER, FRESH_WATER, BED, NEAR_LO, NEAR_HI, DEEPEST, SHORE, SLOPE, SLOPE2 } from './waterland.js?v=2';
+import { depthMap, topMap, freshAttributes, rippleTile, SEA_WATER, FRESH_WATER, BED, NEAR_LO, NEAR_HI, DEEPEST, SHORE, SLOPE, SLOPE2 } from './waterland.js?v=3';
 
 const TIER_NO = { potato: 0, normal: 1, gaming: 2 }, TIERS = ['potato', 'normal', 'gaming'], MIRROR = [128, 256, 512];
 const f = (v) => { const s = String(+(+v).toFixed(6)); return /[.e]/.test(s) ? s : s + '.0'; }, v3 = (a) => 'vec3(' + a.map(f).join(', ') + ')';
@@ -274,15 +274,16 @@ void main() {
   #include <fog_fragment>
 }`;
 
-export function makeWater({ L, sky, forest, tier = 'normal' }) {
+// (made: its three pictures if they are made already, a piece at a time: { top, bed, ripples }, waterland.js's topMap, depthMap and rippleTile)
+export function makeWater({ L, sky, forest, tier = 'normal', made = null }) {
   let t = TIER_NO[tier] ?? 1, webgl2 = true; const mats = [];
   const stirs = makeStirs(TIERS[t]), stirA = () => Array.from({ length: MOST[TIERS[t]] }, () => new THREE.Vector4()), spray = makeSpray(TIERS[t]);
   const A = new Float32Array(MOST.gaming * 4), B = new Float32Array(MOST.gaming * 4);
   const tex = (data, n, wrap, aniso = 1) => { const x = new THREE.DataTexture(data, n, n, THREE.RGBAFormat, THREE.UnsignedByteType); x.wrapS = x.wrapT = wrap ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; x.magFilter = THREE.LinearFilter; x.minFilter = THREE.LinearMipmapLinearFilter; x.generateMipmaps = true; x.anisotropy = aniso; x.colorSpace = THREE.NoColorSpace; x.needsUpdate = true; return x; };
-  const T = topMap(L, forest), bed = tex(depthMap(L), L.n, false); bed.minFilter = THREE.LinearFilter; bed.generateMipmaps = false;
+  const T = made ? made.top : topMap(L, forest), bed = tex(made ? made.bed : depthMap(L), L.n, false); bed.minFilter = THREE.LinearFilter; bed.generateMipmaps = false;
   const U = {
     wLight: { value: new THREE.Color(1, 1, 1) }, wSeaY: { value: L.sea }, wUnder: { value: 0 }, wHalf: { value: L.world / 2 }, wTime: { value: 0 },
-    wRip: { value: tex(rippleTile(256), 256, true, 8) }, wBed: { value: bed }, wTop: { value: tex(T.data, T.size, false) }, wTopMost: { value: T.most },
+    wRip: { value: tex(made ? made.ripples : rippleTile(256), 256, true, 8) }, wBed: { value: bed }, wTop: { value: tex(T.data, T.size, false) }, wTopMost: { value: T.most },
     wSky: { value: null }, wSkySize: { value: 256 }, wDir: { value: new THREE.Vector3(0, 1, 0) }, wSun: { value: new THREE.Color(1, 1, 1) }, wLand: { value: new THREE.Color(1, 1, 1) },
     wStirs: { value: 0 }, wStirA: { value: stirA() }, wStirB: { value: stirA() },
   };

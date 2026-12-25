@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import { topAt, topNow, makeBreaches, SURFACE, LEAST_W } from '../breath.js';
 import { makeCrowd, ST } from '../driver.js';
 import { chooseMoments, carryOf, LIMITS, HEAR, WHY_BREATH, WHY_HURT, SEA_BREATH, PATCHES } from '../sound.js';
-import { SPECIES } from '../../ecosystem-rt/species.js?v=33';
+import { SPECIES } from '../../ecosystem-rt/species.js?v=34';
 import * as E from '../audio/patch.js';
 
 // (a Surface clip shaped as the mosasaur's was measured on the page (rigs/dino-sound-4/film/breath_ds3/swim.json): under the water
@@ -114,7 +114,7 @@ test('the breath\'s patch plays one breath: the first of the take\'s two parts, 
 });
 
 test('the page hears the breath from the picture, not from the run\'s moment, and films it from its first frame', () => {
-  const src = fs.readFileSync(new URL('../main.js', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../island.js', import.meta.url), 'utf8');
   assert.ok(!/sound\.moments\(m\.breaths/.test(src), 'the run\'s breaths still go to the sound');
   assert.ok(src.includes('curve = surfTops[a.model], p = pose.get(a.id), top = topNow(curve, p, a.y, a.scale, L.sea), up = breaches.step(a.id, top)'));
   assert.ok(src.includes('if (up) (br || (br = [])).push('));

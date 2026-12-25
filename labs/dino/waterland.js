@@ -13,7 +13,8 @@
 //                      spread up over the first metres of every cliff, a beige band all round an island that has three beaches
 //   rippleTile(N)      the ripples, one small picture that repeats: slopes, height, and the slopes squared (so far off, where a
 //                      pixel holds many ripples, the shader still knows how rough they are)
-import { cellColour, looks, rockTone, noiseOf } from './land.js?v=6';
+import { drain } from './steps.js?v=1';
+import { cellColour, looks, rockTone, noiseOf } from './land.js?v=7';
 
 // THE SEA'S WATER: how much of the red, green and blue it takes a metre; the blue it gives back when deep (a share of the
 // light on it, linear); how much longer than the depth the light's way is, down and back; past `gone` metres (from, to)
@@ -44,14 +45,16 @@ export function rockiness(L, k) { const K = L.kind[k]; return K === 1 ? 0 : K ==
 // from SHORE at the water's edge up to 1 OPEN metres off it, and down to 0 INLAND metres in on the land (so a lake a hand over the sea
 // has none of the sea's foam)
 export const NEAR_LO = -6, NEAR_HI = 4, DEEPEST = 60, OPEN = 900, INLAND = 45, SHORE = 0.25;
-export function depthMap(L) {
-  const n = L.n, out = new Uint8Array(n * n * 4), off = distances(n, (k) => L.kind[k] !== 0), on = distances(n, (k) => L.kind[k] === 0 && L.height[k] < L.sea);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+// (depthSteps, topSteps, rippleSteps: the same a piece at a time, steps.js)
+export const depthMap = (L) => drain(depthSteps(L));
+export function* depthSteps(L) {
+  const n = L.n, out = new Uint8Array(n * n * 4), off = distances(n, (k) => L.kind[k] !== 0); yield; const on = distances(n, (k) => L.kind[k] === 0 && L.height[k] < L.sea); yield;
+  for (let j = 0; j < n; j++) { if (j % 64 === 63) yield; for (let i = 0; i < n; i++) {
     const k = j * n + i, h = L.height[k] - L.sea; let r = 0, m = 0;
     if (h > -30 && h < 30) { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const p = i + a, q = j + b; if (p < 0 || q < 0 || p >= n || q >= n) continue; r += rockiness(L, q * n + p); m++; } r /= m; } else r = 1;
     out[k * 4] = Math.round(255 * clamp((h - NEAR_LO) / (NEAR_HI - NEAR_LO))); out[k * 4 + 1] = Math.round(255 * Math.sqrt(clamp(-h / DEEPEST)));
     out[k * 4 + 2] = Math.round(255 * r); out[k * 4 + 3] = Math.round(255 * (off[k] > 0 ? SHORE + (1 - SHORE) * clamp(off[k] * L.cell / OPEN) : SHORE * (1 - clamp(on[k] * L.cell / INLAND))));
-  }
+  } }
   return out;
 }
 // (the depth the shader reads back out of a pixel of it, the same sum: tests)
@@ -60,17 +63,19 @@ export const depthOf = (r, g) => { const near = NEAR_LO + (NEAR_HI - NEAR_LO) * 
 // what stands on the island: alpha the height of the ground or of the trees on it (the root of its share of `most`), the
 // colours the ground's own, or a crown's as a wood shows from the side (its lit leaves and the dark between them)
 export const CROWN = { palm: [0.1, 0.125, 0.045], other: [0.062, 0.088, 0.045] };
-export function topMap(L, forest, size = 512, C = looks(), rock = undefined) {
+export const topMap = (...a) => drain(topSteps(...a));
+export function* topSteps(L, forest, size = 512, C = looks(), rock = undefined) {
   const noise = noiseOf(L);
   const n = L.n, f = n / size, out = new Uint8Array(size * size * 4), top = new Float32Array(size * size), col = new Float32Array(size * size * 3), c = [0, 0, 0];
-  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+  for (let j = 0; j < size; j++) { if (j % 32 === 31) yield; for (let i = 0; i < size; i++) {
     let h = L.sea; for (let b = 0; b < f; b++) for (let a = 0; a < f; a++) { const k = (j * f + b) * n + i * f + a; h = Math.max(h, L.height[k], isFinite(L.water[k]) ? L.water[k] : h); }
     const q = j * size + i; top[q] = h; const k = (j * f + (f >> 1)) * n + i * f + (f >> 1), share = cellColour(L, k, C, forest, c, 0);
     if (share > 0) { const t = rockTone(share, noise((i * f + (f >> 1) + 0.5) * L.cell - L.world / 2, (j * f + (f >> 1) + 0.5) * L.cell - L.world / 2, L.height[k]), rock); for (let s = 0; s < 3; s++) c[s] *= t[s]; }
     col.set(c, q * 3);
-  }
+  } }
   const T = L.trees, kinds = L.header.treeKinds, cell = L.world / size, half = L.world / 2;
   if (T) for (let t = 0; t < T.length; t += 6) {
+    if (t % 60000 === 0) yield;
     const H = T[t + 3]; if (H < 2.5) continue;
     const r = Math.max(1.5, H * 0.36), x = (T[t] + half) / cell - 0.5, z = (T[t + 1] + half) / cell - 0.5, R = r / cell, C1 = kinds[T[t + 5]] === 'palm' ? CROWN.palm : CROWN.other;
     for (let j = Math.max(0, Math.round(z - R)); j <= Math.min(size - 1, Math.round(z + R)); j++) for (let i = Math.max(0, Math.round(x - R)); i <= Math.min(size - 1, Math.round(x + R)); i++) {
@@ -166,7 +171,8 @@ export function shoreGround(L, a, C) {
 // the long ones going roughly one way (the wind's), the short ones every way. red, green: the slope across and along (0.5 none, SLOPE at the
 // ends, in units of the tile's own usual slope); blue: the height, 0..1; alpha: the slope squared, up to SLOPE2
 export const SLOPE = 3.6, SLOPE2 = 9;
-export function rippleTile(N = 256, seed = 5) {
+export const rippleTile = (N, seed) => drain(rippleSteps(N, seed));
+export function* rippleSteps(N = 256, seed = 5) {
   let s = seed; const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
   const waves = []; for (let w = 0; w < 64; w++) {
     const u = Math.pow(rnd(), 0.85), k = 3 * Math.pow(12, u), a = 0.45 + (rnd() + rnd() + rnd() - 1.5) * (1.3 + 2.4 * u), kx = Math.round(k * Math.cos(a)), kz = Math.round(k * Math.sin(a)); if (!kx && !kz) continue;
@@ -175,7 +181,7 @@ export function rippleTile(N = 256, seed = 5) {
   const sx = new Float32Array(N * N), sz = new Float32Array(N * N), h = new Float32Array(N * N), q = 2 * Math.PI / N;
   const CREST = new Float32Array(1025); for (let i = 0; i <= 1024; i++) CREST[i] = Math.exp(1.4 * (i / 512 - 2));   // (e to the sine: narrow crests)
   const S = new Float32Array(N), C = new Float32Array(N); for (let i = 0; i < N; i++) { S[i] = Math.sin(i * q); C[i] = Math.cos(i * q); }
-  for (const [kx, kz, amp, ph] of waves) { const sp = Math.sin(ph), cp = Math.cos(ph); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const m = (((kx * x + kz * y) % N) + N) % N, i = y * N + x, si = S[m] * cp + C[m] * sp, e = CREST[Math.round((si + 1) * 512)], co = (C[m] * cp - S[m] * sp) * 1.4 * e; h[i] += amp * (e - 0.47); sx[i] += amp * kx * co; sz[i] += amp * kz * co; } }
+  for (const [kx, kz, amp, ph] of waves) { yield; const sp = Math.sin(ph), cp = Math.cos(ph); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const m = (((kx * x + kz * y) % N) + N) % N, i = y * N + x, si = S[m] * cp + C[m] * sp, e = CREST[Math.round((si + 1) * 512)], co = (C[m] * cp - S[m] * sp) * 1.4 * e; h[i] += amp * (e - 0.47); sx[i] += amp * kx * co; sz[i] += amp * kz * co; } }
   let v = 0, hv = 0; for (let i = 0; i < N * N; i++) { v += sx[i] * sx[i] + sz[i] * sz[i]; hv += h[i] * h[i]; } v = Math.sqrt(v / (N * N)); hv = Math.sqrt(hv / (N * N));
   const out = new Uint8Array(N * N * 4);
   for (let i = 0; i < N * N; i++) { const a = sx[i] / v, b = sz[i] / v; out[i * 4] = Math.round(255 * clamp(0.5 + a / SLOPE / 2)); out[i * 4 + 1] = Math.round(255 * clamp(0.5 + b / SLOPE / 2)); out[i * 4 + 2] = Math.round(255 * clamp(0.5 + h[i] / hv / 6)); out[i * 4 + 3] = Math.round(255 * clamp((a * a + b * b) / SLOPE2)); }

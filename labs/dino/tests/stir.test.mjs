@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { makeStirs, MOST, BIG, FAR, LOUD, WIDER, loudness, bigness, ringOf, speedOf, STIR_GLSL } from '../stir.js?v=2';
-import { makeBreaches, topPlace } from '../breath.js?v=2';
+import { makeBreaches, topPlace } from '../breath.js?v=3';
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8'), DT = 1 / 60;
 // (an animal as the page plays it: its top over the water by the breath's own watcher, the page's own lines)
 const run = (tops, len = 12) => { const S = makeStirs('normal'), B = makeBreaches(), rings = [], outs = []; tops.forEach((top, f) => { const n = S.list.length, had = new Set(S.list), up = B.step(1, top); if (up) outs.push(f); if (top !== null && top > 0) { if (up) S.up(1, 0, 0, len, 30); else S.at(1, 0, 0, len, 30); } for (const s of S.list) if (!had.has(s)) rings.push([f, s.amp, s.white]); S.step(DT); }); return { S, rings, outs }; };
@@ -13,7 +13,7 @@ test('a ring on the very frame the body is out, from the breath\'s own moment an
   const { rings, outs } = run([-1, -0.5, -0.1, 0.05, 0.4, 0.6, 0.3, -0.2, -0.4]);
   assert.deepEqual(outs, [3]); assert.deepEqual(rings.map((r) => r[0]), [3]);
   // (the page: one watcher's answer starts the breath's sound and the ring, in the same frame, and the rings are stepped before it is drawn)
-  const s = read('../main.js'); assert.equal((s.match(/breaches\.step\(/g) || []).length, 1); assert.equal((s.match(/stirUp\(/g) || []).length, 1);
+  const s = read('../island.js'); assert.equal((s.match(/breaches\.step\(/g) || []).length, 1); assert.equal((s.match(/stirUp\(/g) || []).length, 1);
   const a = s.indexOf('up = breaches.step('), b = s.indexOf('if (up) (br || (br = [])).push('), c = s.indexOf('if (up) land.water.stirUp('), d = s.indexOf('land.water.stirStep(simDt)'), e = s.indexOf('seaLook.update(eye'); assert.ok(a > 0 && a < b && b < c && c < d && d < e);
   // (and no animal is posed before the clips\' list is there: one so met never played Surface at all)
   assert.ok(s.includes('!clipInfo ? [] : items.filter((a) => a.model)'));

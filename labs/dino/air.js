@@ -99,6 +99,10 @@ export function installAir(THREE) {
       airC = toneMapping(airC);
     #endif
     airC = linearToOutputTexel(vec4(airC, 1.0)).rgb;
+    #if ! defined( TONE_MAPPING )
+      // (drawn into an off-screen picture, which holds the light itself and not the screen's numbers: mixed as it is)
+      if (linearToOutputTexel(vec4(0.25)).r < 0.3) gl_FragColor.rgb = mix(gl_FragColor.rgb, airC, max(airF, 0.0)); else
+    #endif
     gl_FragColor.rgb = sqrt(mix(gl_FragColor.rgb * gl_FragColor.rgb, airC * airC, max(airF, 0.0)));
     }
   }
@@ -110,7 +114,9 @@ export function installAir(THREE) {
     .replace(was, 'float airV = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ) * airShade.y; vec3 airUp = color * ( airDry * airShade.x * exp( - airV * airV ) );\n\t' + was.replace('saturate( color )', 'saturate( color + airUp )'));
   // (nothing under the sea's surface is lifted: the sea floor goes over to the deep's own dark blue, and lifted it stood out
   // against it with an edge)
-  C.tonemapping_fragment = '#ifdef AIR_NOLIFT\n  airDry = 0.0;\n#elif defined( USE_FOG )\n  airDry = smoothstep(airK.w - 2.0, airK.w, cameraPosition.y + vAirWay.y);\n#endif\n' + C.tonemapping_fragment;
+  // (only where there is a tone curve: three.js leaves it, and airDry with it, out of a material with toneMapped false and of
+  // everything drawn into an off-screen picture)
+  C.tonemapping_fragment = '#if defined( TONE_MAPPING )\n#ifdef AIR_NOLIFT\n  airDry = 0.0;\n#elif defined( USE_FOG )\n  airDry = smoothstep(airK.w - 2.0, airK.w, cameraPosition.y + vAirWay.y);\n#endif\n#endif\n' + C.tonemapping_fragment;
 }
 // each frame, with the day's light
 export function setAir({ DL, SUN, eyeY = 0, sea = 0, under = false }) {

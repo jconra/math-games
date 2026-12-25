@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { wrap, turnStep, mostTurn, TURN_FLEE } from '../turn.js';
-import { turnRate, tableWith } from '../../ecosystem-rt/costs.js?v=33';
+import { turnRate, tableWith } from '../../ecosystem-rt/costs.js?v=34';
 
 const T = tableWith(), F = 1 / 30;
 const spun = (path) => { let s = 0; for (let i = 1; i < path.length; i++) s += Math.abs(wrap(path[i] - path[i - 1])); return s; };
@@ -63,7 +63,7 @@ test('how fast each turns is the run\'s own turning rate, at its quickest (fleei
 });
 
 test('the page draws every land animal\'s turn with turnStep, and the old wrap is gone', () => {
-  const src = fs.readFileSync(new URL('../main.js', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../island.js', import.meta.url), 'utf8');
   assert.ok(/turnStep\(yaw0, want, dt, runDt, mostTurn\(a\.kg, T\)\)/.test(src));
-  assert.ok(!/% \(Math\.PI \* 2\)\) - Math\.PI/.test(src), 'the old wrap is still in main.js');
+  assert.ok(!/% \(Math\.PI \* 2\)\) - Math\.PI/.test(src), 'the old wrap is still in island.js');
 });
