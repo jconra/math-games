@@ -18,7 +18,7 @@
 //   G.fell(n, way) -> the fall's handle or null; G.clear(n); G.update(dt, camera, frustum); G.near(x, z, r, out); G.ready() (all the young ones wanted grown)
 import * as THREE from 'three';
 import { DAYS, WOOD, STEPS, treeId, givesWood, growthAt, stepOf, stepGrowth, stumpDown, stumpGrey } from './gather.js?v=2';
-import { cutPlant } from './cut.js?v=2';
+import { cutPlant, HIGHER, stepsUp } from './cut.js?v=2';
 import { makeNotch } from './notch.js?v=1';
 import { planFall } from './fall.js?v=1';
 import { STILL } from './kinds.js?v=5';
@@ -26,8 +26,8 @@ import { TRUNK_SHARE } from './jungle.js?v=4';
 import { sizeShare, woodOf } from '../flora/lib/grow.js?v=50';
 import { makeBits } from './bits.js?v=1';
 
-const HIGHER = 0.4, OVER = 0.12, CUT_UP = { fig: 0.85 }, cutAt = (k, hi = 0) => (CUT_UP[k] || 0.5) + hi * HIGHER;          // (metres up a tree of its kind's usual size: where it is cut through, a small tree lower; a fig over its spreading roots)
-// (on a steep bank a tree's foot is set deep, down to the ground on its low side: cut there, the whole of the stump lay under the ground. So it is cut so many steps higher that its stump shows OVER metres on its high side)
+const CUT_UP = { fig: 0.85 }, cutAt = (k, hi = 0) => (CUT_UP[k] || 0.5) + hi * HIGHER;          // (metres up a tree of its kind's usual size: where it is cut through, a small tree lower; a fig over its spreading roots)
+// (hi: steps higher, for one on a steep bank: cut.js stepsUp)
 const FADE = 0.4, TAKE = 1.8, TURN_OVER = 2.6;          // (seconds: a far picture to the tree that falls; a fallen tree taken away; a young tree to its next step)
 const PICTURE = [16, 21];          // (pixels tall on the screen: a young tree is its kind's far picture under the first, itself over the second)
 const STUMP_PX = [1, 2.5];          // (a stump sinks away where it would stand this few pixels)
@@ -108,7 +108,7 @@ export function makeFelled({ L, plants, group, renderer, store, heightAt, onTrou
     const V = [0, 0, 0]; plants.kinds.get(f.kind).s.lookOf(V, 0, f.tint); const was = s; s = { ...f, laid: plants.laidOut, hi: was && was.x === f.x && was.z === f.z && was.size === f.size && was.y === f.y ? was.hi : hiOf(f), look: V, step: was ? was.step : -1, from: -1, mix: 1, grow: was ? was.grow : 0 }; spots.set(n, s); return s;
   }
   // (how many steps higher than on level ground it is cut)
-  function hiOf(f) { if (!givesWood(f.kind) || !(f.size > 0)) return 0; const r = trunkOf(f.kind).rad[0] * 1.2 * f.size; let top = -Infinity; for (let a = 0; a < 8; a++) top = Math.max(top, heightAt(f.x + Math.sin(a * Math.PI / 4) * r, f.z + Math.cos(a * Math.PI / 4) * r)); return Math.max(0, Math.min(8, Math.ceil(((top + OVER - f.y) / f.size - cutAt(f.kind)) / HIGHER))); }
+  function hiOf(f) { if (!givesWood(f.kind) || !(f.size > 0)) return 0; const r = trunkOf(f.kind).rad[0] * 1.2 * f.size; let top = -Infinity; for (let a = 0; a < 8; a++) top = Math.max(top, heightAt(f.x + Math.sin(a * Math.PI / 4) * r, f.z + Math.cos(a * Math.PI / 4) * r)); return stepsUp(top - f.y, f.size, cutAt(f.kind)); }
   const upOf = (s) => cutAt(s.kind, s.hi) * s.size;
   const placed = (s, size, drop = 0) => M4.compose(P3.set(s.x, s.y - drop, s.z), Q.setFromAxisAngle(UP, s.turn), S3.setScalar(size)).elements;
   // ---- a tree an axe is at ----

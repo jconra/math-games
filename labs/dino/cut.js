@@ -85,3 +85,7 @@ export function cutPlant({ index, at }, y) {
   };
   return { below: build(sides[0], true), above: build(sides[1], false), face };
 }
+// ON A STEEP BANK a tree's foot is set deep, down to the ground on its low side; cut there, the whole of its stump lay under the ground. So it is cut so many steps of HIGHER higher that the stump
+// shows OVER metres where the ground beside it is highest. over: that ground above its foot, metres; size: against its kind's usual size; usual: where its kind is cut, at that size
+export const HIGHER = 0.4, OVER = 0.12, STEPS = 8;
+export const stepsUp = (over, size, usual) => Math.max(0, Math.min(STEPS, Math.ceil(((over + OVER) / size - usual) / HIGHER - 1e-9)));

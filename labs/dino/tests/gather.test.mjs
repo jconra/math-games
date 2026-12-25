@@ -7,7 +7,7 @@ import { inClearing, LANDING } from '../clearing.js?v=1';
 import { plantJungle, drawnHeight, KINDS, TREES } from '../jungle.js?v=4';
 import { DAYS, WOOD, STEPS, SHOOT, VERSION, givesWood, treeId, numberOf, growthAt, stepOf, stepGrowth, stumpDown, ripeAt, makeStore, waterHere } from '../gather.js?v=1';
 import { planFall, STATIONS } from '../fall.js?v=1';
-import { cutPlant, CUT } from '../cut.js?v=1';
+import { stepsUp, HIGHER, OVER, cutPlant, CUT } from '../cut.js?v=1';
 import { makeNotch } from '../notch.js?v=1';
 import { plantOf, furthest, outline, past, WOODY } from './bark.mjs';
 import { step, things, STUMP } from '../walk.js?v=2';
@@ -185,4 +185,7 @@ test('a trunk between the eye and him goes away whole in a moment; the one he ch
   // (the edge does not flicker: gone, it comes back only a little further out than where it went; his own eyes: nothing goes)
   S.update(0.3, [at(0.55, 2)], eye, him); assert.equal(S.gone[0][2], 1); assert.ok(inTheWay(at(0.7, 2), 0, 0, 0, 4, true)); S.update(1, [T], eye, null); assert.ok(S.gone.every((g) => g[2] === 0));
   const many = Array.from({ length: 7 }, (_, i) => at(0, 0.4 + i * 0.4, 0.05)); S.update(1, many, eye, him); assert.equal(S.gone.filter((g) => g[2] > 0).length, SIGHTS);
+});
+test('a tree on a bank is cut higher, so that its stump stands over the ground; on level ground, or a gentle slope, where it always was', () => {
+  for (const size of [0.6, 1, 1.4]) { assert.equal(stepsUp(0, size, 0.5), 0); assert.equal(stepsUp(0.15, size, 0.5), 0); for (let over = 0; over < 2.2; over += 0.1) { const k = stepsUp(over, size, 0.5), up = (0.5 + k * HIGHER) * size; assert.ok(up >= over + OVER - 1e-9, over + ' m of bank, cut at ' + up); if (k) assert.ok(up - HIGHER * size < over + OVER, 'no higher than it must'); } }
 });
