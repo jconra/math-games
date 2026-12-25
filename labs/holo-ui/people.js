@@ -6,7 +6,7 @@ import { loadCrew, makeCrew } from '../../pi-nebula/kit/crew.js';
 import { addMoves } from '../../pi-nebula/src/moves.js';
 import { figureOf, toolMesh } from './figure.js?v=1';
 import { heightAt, SPOT } from './stage.js?v=4';
-import { Grip } from './grip.js?v=1';
+import { Grip } from './grip.js?v=2';
 import { besideOf } from './swing.js?v=1';
 
 // (?you=woman: the woman is you and the man the partner, to try everything on the other skeleton)

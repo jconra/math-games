@@ -20,14 +20,14 @@ import { drawFrame, glow, INK } from './frame.js?v=1';
 import { write } from './type.js?v=2';
 import { makeBoard } from './board.js?v=5';
 import { makeStage, heightAt, SPOT } from './stage.js?v=4';
-import { makePeople, PARTNER } from './people.js?v=5';
+import { makePeople, PARTNER } from './people.js?v=6';
 import { makeWalk } from './walk.js?v=5';
 import { makeCrate, makeInventory, toolRow, ownWrist } from './inventory.js?v=5';
 import { makeChop, makePiles } from './chop.js?v=6';
 import { makeAsks } from './questions.js?v=1';
 import { makeBeam, fitHud } from './beam.js?v=5';
-import { makeMarks } from './marks.js?v=6';
-import { makeMap } from './map.js?v=5';
+import { makeMarks } from './marks.js?v=7';
+import { makeMap } from './map.js?v=6';
 import { makePlan } from './plan.js?v=5';
 import { store, count, weight, hungerWord, bestTool, toolsIn } from './logic.js?v=5';
 
