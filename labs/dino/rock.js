@@ -42,20 +42,20 @@ function surface(s) {
   P = P.map((p, i) => { const d = unit(p), a = slab ? 0.03 : 0.045, w = 1 + a * noise3(p[0] * 2.3, p[1] * 2.3, p[2] * 2.3, s) + 0.02 * noise3(p[0] * 5.1, p[1] * 5.1, p[2] * 5.1, s + 40) + 0.011 * noise3(p[0] * 11, p[1] * 11, p[2] * 11, s + 80), bed = slab ? 0.045 * ease(0.1, 0.5, noise3(0.4, p[1] * 5.5 + 0.35 * noise3(p[0], 0, p[2], s + 7), 0.7, s + 20)) * (1 - d[1] * d[1]) : 0; return [p[0] * w * (1 - bed), p[1] * w, p[2] * w * (1 - bed)]; });
   let far = 0; for (const p of P) far = Math.max(far, Math.hypot(...p)); return P.map((p) => p.map((x) => x / far));
 }
-let made = null;
-export function shapes() {
-  return made ||= Array.from({ length: SHAPES }, (_, s) => {
-    const P = surface(s), levels = []; let was = null;
-    for (const { n, f } of BALL.levels) {
-      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), cpos = new Float32Array(n * 3), cnor = new Float32Array(n * 3), idx = new Uint16Array(f.length * 3); for (let i = 0; i < n; i++) pos.set(P[i], i * 3);
-      f.forEach(([a, b, c], t) => { idx.set([a, b, c], t * 3); const u = [0, 1, 2].map((k) => P[b][k] - P[a][k]), w = [0, 1, 2].map((k) => P[c][k] - P[a][k]), q = cross(u, w); for (const i of [a, b, c]) for (let k = 0; k < 3; k++) nor[i * 3 + k] += q[k]; });
-      for (let i = 0; i < n; i++) nor.set(unit([nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]]), i * 3);
-      // (what the coarser one shows here: its own corner, or the middle of the two this one lies between; the coarsest is its own)
-      const old = was ? was.n : n, M = was || { pos, nor }; for (let i = 0; i < n; i++) { const [a, b] = i < old ? [i, i] : BALL.from[i]; for (const [to, src] of [[cpos, M.pos], [cnor, M.nor]]) { const q = [0, 1, 2].map((k) => (src[a * 3 + k] + src[b * 3 + k]) / 2); to.set(to === cnor ? unit(q) : q, i * 3); } }
-      levels.push(was = { n, pos, nor, cpos, cnor, idx });
-    }
-    let lo = 9, hi = -9; for (const p of P) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); } return { slab: s % 2 === 0, levels, lo, hi };
-  });
+const made = [];
+export const shapes = () => { for (let s = made.length; s < SHAPES; s++) made.push(shape(s)); return made; };
+export function* shapeSteps() { while (made.length < SHAPES) { made.push(shape(made.length)); yield; } }          // (one at a time: steps.js)
+function shape(s) {
+  const P = surface(s), levels = []; let was = null;
+  for (const { n, f } of BALL.levels) {
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), cpos = new Float32Array(n * 3), cnor = new Float32Array(n * 3), idx = new Uint16Array(f.length * 3); for (let i = 0; i < n; i++) pos.set(P[i], i * 3);
+    f.forEach(([a, b, c], t) => { idx.set([a, b, c], t * 3); const u = [0, 1, 2].map((k) => P[b][k] - P[a][k]), w = [0, 1, 2].map((k) => P[c][k] - P[a][k]), q = cross(u, w); for (const i of [a, b, c]) for (let k = 0; k < 3; k++) nor[i * 3 + k] += q[k]; });
+    for (let i = 0; i < n; i++) nor.set(unit([nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]]), i * 3);
+    // (what the coarser one shows here: its own corner, or the middle of the two this one lies between; the coarsest is its own)
+    const old = was ? was.n : n, M = was || { pos, nor }; for (let i = 0; i < n; i++) { const [a, b] = i < old ? [i, i] : BALL.from[i]; for (const [to, src] of [[cpos, M.pos], [cnor, M.nor]]) { const q = [0, 1, 2].map((k) => (src[a * 3 + k] + src[b * 3 + k]) / 2); to.set(to === cnor ? unit(q) : q, i * 3); } }
+    levels.push(was = { n, pos, nor, cpos, cnor, idx });
+  }
+  let lo = 9, hi = -9; for (const p of P) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); } return { slab: s % 2 === 0, levels, lo, hi };
 }
 // ---- where each sits ----
 // A STONE: n its number in the land file; shape; size (metres, the land file's); M its place, turn and scale (16 numbers, by columns, as three.js's);
@@ -159,7 +159,7 @@ export class Tumble {
     this.ground = ground; this.size = size; this.t = 0; this.left = 0; this.state = 'falling'; this.still = 0;
     this.pieces = pieces.map((p) => {
       // (thrown a little outward, the upper ones more, and turning over outward as they go)
-      const out = [p.at[0] - c[0], 0, p.at[2] - c[2]], l = Math.hypot(out[0], out[2]) || 1, high = clamp((p.at[1] - c[1]) / (size * 0.3), -0.5, 1.2), v = Math.sqrt(Math.min(8, size)) * (1.05 + 0.3 * high + 0.4 * R()) * Math.min(1, l / (size * 0.08)), ux = out[0] / l, uz = out[2] / l, w = (0.75 + 0.5 * R()) * v / Math.max(0.2, p.r);
+      const out = [p.at[0] - c[0], 0, p.at[2] - c[2]], l = Math.hypot(out[0], out[2]) || 1, high = clamp((p.at[1] - c[1]) / (size * 0.3), -0.5, 1.2), v = Math.sqrt(Math.min(8, size)) * (1.3 + 0.35 * high + 0.45 * R()) * Math.min(1, l / (size * 0.08)), ux = out[0] / l, uz = out[2] / l, w = (0.75 + 0.5 * R()) * v / Math.max(0.2, p.r);
       const P = p.mesh.p, planes = DIRS.map((d) => { let h = -1e9; for (let i = 0; i < P.length; i += 3) h = Math.max(h, P[i] * d[0] + P[i + 1] * d[1] + P[i + 2] * d[2]); return h; }), corners = new Map(); for (const d of DIRS) { let h = -1e9, o = 0; for (let i = 0; i < P.length; i += 3) { const e = P[i] * d[0] + P[i + 1] * d[1] + P[i + 2] * d[2]; if (e > h) { h = e; o = i; } } corners.set(o, [P[o], P[o + 1], P[o + 2]]); }
       const b = { at: [...p.at], q: [0, 0, 0, 1], v: [ux * v, 0.3 * v * Math.max(0.2, high), uz * v], w: [uz * w, 0.4 * (R() - 0.5) * w, -ux * w], r: p.r, vol: p.vol, m: p.vol, planes, corners: [...corners.values()], inv: 0, was: null, slack: 0 };
       b.inv = 1 / (b.m * 0.32 * p.r * p.r); for (const q of b.corners) b.slack = Math.max(b.slack, ground(b.at[0] + q[0], b.at[2] + q[2]) - (b.at[1] + q[1])); return b;          // (slack: how deep in the ground it starts; it is let up out of it as it goes)

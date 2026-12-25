@@ -6,7 +6,7 @@
 //   const B = makeBoulders({ L, land, group, flora, store, heightAt, bits })
 //   B.update(dt, camera);  B.near(x, z, r) -> { boulders, pieces };  B.split(n) -> the handle or null;  B.clear(n, secs);  B.setSeen({ px, fine });  B.seat(ground)
 import * as THREE from 'three';
-import { shapes, SHAPES, LEVELS, stoneSteps, footOf, breakUp, Tumble } from './rock.js?v=1';
+import { shapes, shapeSteps, SHAPES, LEVELS, stoneSteps, footOf, breakUp, Tumble } from './rock.js?v=1';
 import { rockId } from './gather.js?v=1';
 import { colours, SHADE_GLSL } from '../erosion/rocklook.js?v=1';
 import { noiseOf, GROUND_STEPS } from './land.js?v=7';
@@ -18,7 +18,7 @@ const RISE = 1.7;          // (up out of the ground from the dial's pixels to RI
 const EASE_DIAL = 1.2, TAKE = 1.8, MOST = 14;          // (seconds: a dial's turn, the pieces taken away; the most pieces a stone breaks into)
 export const piecesOf = (size) => Math.min(12, Math.round(4.5 + size * 0.55));
 const lin = (h, k = 1) => new THREE.Vector3(...[1, 3, 5].map((o) => Math.pow(parseInt(h.slice(o, o + 2), 16) / 255, 2.2) * k)), glsl = (v) => `vec3(${v.toArray().map((x) => x.toFixed(4)).join(', ')})`;
-const PALE = colours('dino'), HARD = lin(PALE.hard), SOFT = lin(PALE.soft), FRESH = lin('#cdc8b8'), MOSS = lin('#3c4722'), EARTH = lin('#4a4130'), LICHEN = lin('#8e8f78');
+const PALE = colours('dino'), HARD = lin(PALE.hard), SOFT = lin(PALE.soft), FRESH = lin('#a39d8c'), MOSS = lin('#3c4722'), EARTH = lin('#4a4130'), LICHEN = lin('#8e8f78');
 
 const VERT = `
 #ifdef ROCK_PIECES
@@ -68,14 +68,14 @@ if (rockGone > 0.0 && rockDots(gl_FragCoord.xy) < rockGone) discard;
   float side = smoothstep(0.3, 0.7, an.z / (an.x + an.z + 1e-4)), top = smoothstep(0.55, 0.85, an.y); vec2 sz = vec2(7.0, 4.4);
   vec4 tC = mix(texture2D(tStrata, p.zy / sz), texture2D(tStrata, p.xy / sz + vec2(0.5, 0.0)), side), tT = texture2D(tDirt, p.xz / 2.3), nA = texture2D(tNoise, (p.xz + p.y * vec2(0.7, -0.4)) / 23.0), nB = texture2D(tNoise, (p.zx + p.y * vec2(-0.6, 0.8)) / 5.3);
   float gC = dot(tC.rgb, vec3(1.0)), gT = mix(1.0, dot(tT.rgb, vec3(1.0)), 0.55), grain = mix(gC, gT, top);
-  vec3 col = vec3(1.05, 1.0, 0.93) * mix(${glsl(SOFT)}, ${glsl(HARD)}, clamp(0.55 + 1.6 * (nA.r - 0.5) + 0.5 * (nB.g - 0.5), 0.0, 1.0)) * vRT * mix(1.0, grain, 0.35 + 0.55 * near1) * (0.84 + 0.32 * nB.r);
+  vec3 col = vec3(0.74, 0.715, 0.665) * mix(${glsl(SOFT)}, ${glsl(HARD)}, clamp(0.55 + 1.6 * (nA.r - 0.5) + 0.5 * (nB.g - 0.5), 0.0, 1.0)) * vRT * mix(1.0, grain, 0.35 + 0.55 * near1) * (0.84 + 0.32 * nB.r);
   // (lichen in patches, dark where the rain runs down it)
   col = mix(col, ${glsl(LICHEN)} * (0.7 + 0.6 * nB.b) * mix(vec3(1.0), vRT, 0.6), 0.5 * smoothstep(0.56, 0.66, nB.b * 0.6 + nA.g * 0.4) * (1.0 - cut)); col *= 1.0 - 0.3 * (1.0 - top) * smoothstep(0.52, 0.7, texture2D(tNoise, vec2((p.x + p.z) / 2.6, p.y / 31.0)).b) * (1.0 - cut);
   float moss = smoothstep(0.50, 0.66, 0.42 * vRW.w + 0.30 * nB.r + 0.30 * nA.b + 0.12 * (1.0 - gC) - 0.4 * (1.0 - vRI.y)) * vRI.y * (1.0 - cut);
   col = mix(col, ${glsl(MOSS)} * (0.55 + 0.9 * nB.g) * (0.6 + 0.4 * gT), 0.9 * moss);
   float foot = 1.0 - smoothstep(0.03, 0.18 + 0.4 * nB.r, vRI.z); col = mix(col, ${glsl(EARTH)} * gT, 0.62 * foot * (1.0 - cut)); col *= mix(0.5, 1.0, smoothstep(-0.05, 0.32, vRI.z + 1.0 * cut));
-  col = mix(col, ${glsl(FRESH)} * mix(vec3(1.0), vRT, 0.75) * (0.62 + 0.38 * gC) * (0.86 + 0.28 * nB.g), cut);
-  diffuseColor.rgb = col; rockRelief = (mix(tC.a, tT.a * 0.5, top) * 0.075 + nB.r * 0.05) * (1.0 - smoothstep(18.0, 70.0, far)) * (1.0 - 0.6 * moss);
+  col = mix(col, ${glsl(FRESH)} * mix(vec3(1.0), vRT, 0.75) * mix(1.0, texture2D(tDirt, (p.xy + p.zz * vec2(0.6, 0.8)) / 1.4).g * 3.0, 0.5) * (0.72 + 0.28 * gC) * (0.7 + 0.6 * nB.g), cut);
+  diffuseColor.rgb = col; rockRelief = (mix(tC.a, tT.a, top) * 0.02 + nB.r * 0.05) * (1.0 - smoothstep(6.0, 26.0, far)) * (1.0 - 0.6 * moss);
 }
 `;
 const one = (s, a, b) => { if (s.split(a).length !== 2) throw new Error('boulders.js: three.js writes its shader another way now (' + a + ')'); return s.replace(a, b); };
@@ -93,7 +93,7 @@ function dress(m, U, { pieces = false, depth = false, tier = () => 1 } = {}) {
 
 export const makeBoulders = (o) => drain(boulderSteps(o));
 export function* boulderSteps({ L, land, group, flora, store, heightAt, bits = () => null, seen = { px: 6, fine: 1 }, tier = 'normal', ground = 'normal' }) {
-  const S = shapes(); yield; const list = yield* stoneSteps(L), noise = noiseOf(L), byN = new Map(); let T = tier === 'potato' ? 0 : 1; yield;
+  yield* shapeSteps(); const S = shapes(), list = yield* stoneSteps(L), noise = noiseOf(L), byN = new Map(); let T = tier === 'potato' ? 0 : 1; yield;
   const look = land.look ? land.look.uniforms : null, blank = () => { const t = new THREE.DataTexture(new Uint8Array([85, 85, 85, 128]), 1, 1); t.needsUpdate = true; return { value: t }; }, tex = look || { tStrata: blank(), tNoise: blank(), tDirt: blank() };
   const U = { rockEye: { value: new THREE.Vector3() }, rockFpx: { value: 600 }, rockFrom: { value: seen.px }, rockFine: { value: seen.fine }, rockSeat: flora && flora._seats ? flora._seats : { value: [0, 1, 2].map(() => new THREE.Vector2(1e8, 1e9)) }, rockK: { value: new THREE.Vector2(1, 0.5) }, tStrata: tex.tStrata, tNoise: tex.tNoise, tDirt: tex.tDirt, rockGone: { value: 0 } };
   const lit = (own, pieces) => { const m = dress(new THREE.MeshLambertMaterial(), { ...U, ...own }, { pieces, tier: () => T }); land.water.seen(m); return m; }, shade = (own, pieces) => dress(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), { ...U, ...own }, { pieces, depth: true });

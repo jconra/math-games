@@ -46,7 +46,7 @@ export function makeBits({ flora }) {
   // kind: 0 a leaf, 1 dust, 2 a chip of stone or wood
   const add = (x, y, z, wait, vx, vy, vz, size, c, kind, ground) => { const i = next; next = (next + 1) % N; from.array.set([x, y, z, now + wait], i * 4); thrown.array.set([vx, vy, vz, size], i * 4); look.array.set([c[0], c[1], c[2], kind], i * 4); low.array[i] = ground; };
   const sent = () => { for (const a of [from, thrown, look, low]) a.needsUpdate = true; last = now; points.visible = true; };
-  const SOIL = [0.40, 0.34, 0.26];
+  const SOIL = [0.40, 0.34, 0.26], shaded = (c, a, b) => { const k = mix(a, b, rnd()); return c.map((v2) => v2 * k); };          // (lighter or darker, never another colour)
   return {
     points, get busy() { return points.visible; },
     // a tree's trunk and crown striking: F its fall (fall.js), crown its half width, from how high up it starts, leaf its leaves' colours
@@ -58,8 +58,8 @@ export function makeBits({ flora }) {
     },
     // dust round a place, and chips flying from it
     puff({ at, r = 0.5, n = 16, colour = SOIL, chips = 0, chip = colour, ground = at[1], push = 1 }) {
-      for (let i = 0; i < n; i++) { const t = rnd() * 6.283, q = r * (0.4 + 0.6 * rnd()); add(at[0] + Math.cos(t) * q, at[1] + rnd() * r * 0.6, at[2] + Math.sin(t) * q, rnd() * 0.1, Math.cos(t) * mix(0.5, 2.2, rnd()) * push, mix(0.2, 1.4, rnd()) * push, Math.sin(t) * mix(0.5, 2.2, rnd()) * push, mix(0.3, 0.8, rnd()) * Math.min(2, 0.5 + r * 0.6), colour.map((v2) => v2 * mix(0.85, 1.1, rnd())), 1, ground); }
-      for (let i = 0; i < chips; i++) { const t = rnd() * 6.283, q = r * rnd(); add(at[0] + Math.cos(t) * q, at[1] + rnd() * r, at[2] + Math.sin(t) * q, rnd() * 0.05, Math.cos(t) * mix(1, 4.5, rnd()) * push, mix(1.5, 5.5, rnd()) * push, Math.sin(t) * mix(1, 4.5, rnd()) * push, mix(0.02, 0.07, rnd()), chip.map((v2) => v2 * mix(0.7, 1.15, rnd())), 2, ground); }
+      for (let i = 0; i < n; i++) { const t = rnd() * 6.283, q = r * (0.4 + 0.6 * rnd()); add(at[0] + Math.cos(t) * q, at[1] + rnd() * r * 0.6, at[2] + Math.sin(t) * q, rnd() * 0.1, Math.cos(t) * mix(0.5, 2.2, rnd()) * push, mix(0.2, 1.4, rnd()) * push, Math.sin(t) * mix(0.5, 2.2, rnd()) * push, mix(0.3, 0.8, rnd()) * Math.min(2, 0.5 + r * 0.6), shaded(colour, 0.85, 1.1), 1, ground); }
+      for (let i = 0; i < chips; i++) { const t = rnd() * 6.283, q = r * rnd(); add(at[0] + Math.cos(t) * q, at[1] + rnd() * r, at[2] + Math.sin(t) * q, rnd() * 0.05, Math.cos(t) * mix(1, 4.5, rnd()) * push, mix(1.5, 5.5, rnd()) * push, Math.sin(t) * mix(1, 4.5, rnd()) * push, mix(0.02, 0.07, rnd()), shaded(chip, 0.7, 1.15), 2, ground); }
       sent();
     },
     step(dt) { now += dt; U.bNow.value = now; if (points.visible && now - last > LIVE + 0.5) { points.visible = false; if (now > 3000) { now = 0; last = -99; from.array.fill(-99); from.needsUpdate = true; } } },
