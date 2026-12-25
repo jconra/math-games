@@ -77,8 +77,8 @@ export function roundTo(t, now, spot, eye = null) {
 // now: { x, z } where they stand; tree, crown, way: as above; you: [x, z]; eye: [x, z] the camera; ok(x, z): can someone stand there
 export function watchFrom({ now, tree, crown, way, you, eye = null, ok = () => true }) {
   const clear = (x, z) => inLane({ tree, crown, way, x, z, r: 0.9 }) <= 0 && Math.hypot(x - you[0], z - you[1]) > 1.2 && Math.hypot(x - tree.x, z - tree.z) > tree.r + 1.5 && !(eye && hides(x, z)) && ok(x, z);
-  // (between the eye and the tree, or just beside that line, where the question hangs)
-  const hides = (x, z) => { const tx = tree.x - eye[0], tz = tree.z - eye[1], px = x - eye[0], pz = z - eye[1], d = Math.hypot(tx, tz), p = Math.hypot(px, pz); return p < d + 1 && Math.abs(wrap(Math.atan2(px, pz) - Math.atan2(tx, tz))) < 0.6; };
+  // (between the eye and the tree, or just beside that line, where the question hangs; and close to the eye anywhere in the picture: a back there fills a corner of it)
+  const hides = (x, z) => { const tx = tree.x - eye[0], tz = tree.z - eye[1], px = x - eye[0], pz = z - eye[1], d = Math.hypot(tx, tz), p = Math.hypot(px, pz); return p < d + 1 && Math.abs(wrap(Math.atan2(px, pz) - Math.atan2(tx, tz))) < 0.6 + 0.4 * Math.max(0, Math.min(1, 3.4 - p)); };
   if (clear(now.x, now.z) && Math.hypot(now.x - tree.x, now.z - tree.z) < 7) return [now.x, now.z]; const b0 = Math.atan2(you[0] - tree.x, you[1] - tree.z); let best = null, least = Infinity;
   for (const d of [2.6, 3.4, 4.4]) for (let k = 0; k < 24; k++) { const a = b0 + k / 24 * 6.2832, x = tree.x + Math.sin(a) * d, z = tree.z + Math.cos(a) * d; if (!clear(x, z)) continue; const far = Math.hypot(x - now.x, z - now.z) + 0.3 * d; if (far < least) { least = far; best = [x, z]; } }
   return best;
