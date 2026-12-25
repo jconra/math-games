@@ -2,7 +2,7 @@
 // player's does in a game (the calls a game makes are the ones in next() and answered(): README, "For the game"); or, for
 // looking, any step of any ladder, which counts for nobody.
 //   const S = makeAsks(A)     S.next(kind) -> the question     S.answered(q, i, { ms, helped })     S.window(...) (main.js openWin)
-import { PLACE_OF, TITLES, deal, make, answer, fix } from '../../mathwood-valley/src/math/gathering.js';
+import { PLACE_OF, TITLES, deal, make, answer, fix } from '../../mathwood-valley/src/math/gathering.js?v=2';
 import { stateOf } from '../../mathwood-valley/src/levels/model.js';
 
 export const KIDS = { easy: ['Small', 'A new player who starts on Easy: the questions begin near the bottom.'], medium: ['Middle', 'A new player who starts on Medium.'], hard: ['Big', 'A new player who starts on Hard: the questions begin higher up.'] };

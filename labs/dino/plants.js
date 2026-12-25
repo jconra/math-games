@@ -25,7 +25,7 @@ import { KINDS, TREES, TRUNK_SHARE, jungleSteps, floorSpots, drawnHeight } from 
 import { drain } from './steps.js?v=1';
 import { grassSpots, GROUND_STEPS } from './land.js?v=7';
 import { broadSlopes } from './hills.js?v=1';
-import { treeId, givesWood } from './gather.js?v=1';
+import { treeId, givesWood } from './gather.js?v=2';
 import { PX, GRASS_RISE, GRASS_LAY, treeReach, relayTrees, relayGrass, grassNear } from './reach.js?v=2';
 
 // for each quality: the form drawn near (whole), the picture's size beyond it (far: the library's FAR, which also says

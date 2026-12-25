@@ -45,9 +45,10 @@ test('it grows by the clock: nothing at first, then never smaller, and a tree ag
   assert.equal(stumpDown(growthAt(DAYS.stump)), 0); assert.equal(stumpDown(growthAt(DAYS.grown / 2)) > 0.9, true);
 });
 test('what is down is kept: out and back in, the same trees at the same ages, by the island\'s clock alone', () => {
-  const S = makeStore({ land: 'x' }); S.fell(12); S.tick(2.5); S.fell(900); S.tick(1.25); S.tick(-5); S.tick(NaN); assert.equal(S.age(12), 3.75); assert.equal(S.age(900), 1.25); assert.equal(S.age(5), -1);
+  // (in shares of the time a tree takes to grow, so that the test holds whatever that time is)
+  const g = DAYS.grown, about = (a, b) => Math.abs(a - b) < 1e-9, S = makeStore({ land: 'x' }); S.fell(12); S.tick(0.3 * g); S.fell(900); S.tick(0.15 * g); S.tick(-5); S.tick(NaN); assert.ok(about(S.age(12), 0.45 * g)); assert.ok(about(S.age(900), 0.15 * g)); assert.equal(S.age(5), -1);
   const text = JSON.stringify(S.saved()), B = makeStore({ land: 'x', saved: JSON.parse(text) }); assert.equal(B.refused, ''); assert.equal(JSON.stringify(B.saved()), text);
-  B.tick(1); assert.ok(Math.abs(B.age(12) - 4.75) < 1e-9 && Math.abs(B.age(900) - 2.25) < 1e-9); B.tick(DAYS.grown - 4.7); assert.deepEqual(B.saved().trees, [900, 5.5].map((v, i) => (i ? Math.round((DAYS.grown - 4.7 + 2.25) * 1000) / 1000 : v)), 'a grown one is not kept');
+  B.tick(0.1 * g); assert.ok(about(B.age(12), 0.55 * g) && about(B.age(900), 0.25 * g)); B.tick(0.46 * g); assert.deepEqual(B.saved().trees, [900, Math.round(0.71 * g * 1000) / 1000], 'a grown one is not kept');
 });
 test('what is not this island\'s, or is broken, is left out', () => {
   const good = { v: VERSION, land: 'x', trees: [3, 1] }; assert.equal(makeStore({ land: 'x', saved: good }).trees.size, 1);

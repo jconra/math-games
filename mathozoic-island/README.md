@@ -35,7 +35,7 @@ need no page, each with its tests:
 - `guide.js` your partner showing the way, `follow.js` your partner coming with you (and standing where they are not in the middle of what
   you see: `inTheWay`), `comes.js` so that they are never left behind (held up, they look for another way with `round.js`; far behind and
   unseen, they go on from your own tracks)
-- `control.js` the control room round the test: when you are "in to watch" (anywhere in the room), what your partner does while it charges
+- `control.js` the control room and its door (after you: your partner steps out of a doorway you mean to go through) round the test: when you are "in to watch" (anywhere in the room), what your partner does while it charges
   (`through`), and how they come in with you afterwards so that the door can be shut. The charge itself is the lab's: `labs/wormhole/charge.js`
 - `behind.js` how far behind you the view may stand: in and out like something with weight, never at once
 - `steps.js` turning on the spot with steps, and walk or jog by the speed; `slope.js` feet on sloping ground; `hand.js` your hands to the door
@@ -51,7 +51,7 @@ need no page, each with its tests:
 - `gather.js` gathering: the sign, the card or the ring, the walk to where you work, the blows, the fall, the taking, your partner standing clear.
   `reach.js` its rules as plain sums (what is in front of you, what a thing gives, which way a tree goes over), `bite.js` how deep
   the notch in the trunk is at each blow (the island cuts it), `bend.js` the stoop to water and bush, `arms.js` your own hands seen through your own eyes
-- `needs.js` food and water by the island's clock, and a hungry walk
+- `needs.js` food and water by the island's clock, and a hungry or thirsty walk (slower under 25 of either; the word, "Hungry" or "Thirsty", stands beside its number with what you carry)
 - `save.js` the save: its shape, the tidy-up of an older or a damaged one, and when it saves
 - `rules.js` **every number nobody has decided yet**, each a named stand-in: how much you can carry, what you step out with, how fast food and
   water go and what gives them back, where "Hungry" shows, how often it saves, what a tree, a boulder and a bush give, how many swings with the

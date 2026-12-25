@@ -17,7 +17,7 @@ import { shine } from '../../pi-nebula/src/player.js';
 import { loadCrew } from '../../pi-nebula/kit/crew.js';
 import { makeInput } from '../../shared/input.js';
 import { runRestored } from '../../shared/gfxrestore.js';
-import { makeIsland, prepare, setScene } from '../../labs/dino/island.js?v=6';
+import { makeIsland, prepare, setScene } from '../../labs/dino/island.js?v=7';
 import { sunDirection, elevationOf } from '../../labs/dino/daylight.js?v=1';
 import { on as onIsland } from '../../labs/dino/dials.js?v=2';
 import { makeLab, EXPOSURE } from '../../labs/wormhole/lab.js?v=3';
@@ -26,24 +26,24 @@ import { MEMORY, DIALS, TABLES, K, setDials, sceneOf } from './quality.js?v=3';
 import { makeOpening, TIMES } from './opening.js?v=1';
 import { makeMeeting, turnsTo, LATE } from './meeting.js?v=1';
 import { roundOff, makeWay, makeGuide, makeArrive } from './guide.js?v=2';
-import { makeFollow } from './follow.js?v=2';
+import { makeFollow } from './follow.js?v=3';
 import { makeComes } from './comes.js?v=1';
-import { within, clearOfDoor, makeWatcher, makeStepIn, makeInside, through } from './control.js?v=1';
-import { OUT, makeWays, spotNear, roomFor } from './stops.js?v=4';
-import { makeDoor, offer, DOOR } from './door.js?v=2';
+import { within, clearOfDoor, makeWatcher, makeStepIn, makeInside, makeAfterYou, through } from './control.js?v=2';
+import { OUT, makeWays, spotNear, roomFor } from './stops.js?v=5';
+import { makeDoor, offer, DOOR } from './door.js?v=3';
 import { makeHands } from './hand.js?v=1';
 import { makeSlope } from './slope.js?v=1';
 import { setHold } from '../../pi-nebula/src/moves.js';
-import { makePeople, turnTo, WHO } from './people.js?v=2';
+import { makePeople, turnTo, WHO } from './people.js?v=3';
 import { makeView } from './view.js?v=2';
 import { makeSigns } from './signs.js?v=3';
 import { makeSounds, throughDoor } from './sounds.js?v=3';
 import { makeFeet, surfaceOf } from './feet.js?v=2';
 import { partOf, makeShade, ghost } from './light.js?v=2';
-import { makeCarry, nameOf } from './carry.js?v=3';
-import { RULES } from './rules.js?v=2';
-import { openSave, makeSaver } from './save.js?v=1';
-import { makeGather } from './gather.js?v=2';
+import { makeCarry, nameOf } from './carry.js?v=4';
+import { RULES } from './rules.js?v=3';
+import { openSave, makeSaver } from './save.js?v=2';
+import { makeGather } from './gather.js?v=4';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), canvas = $('c'), HOLD = Q.has('hold'), clamp = THREE.MathUtils.clamp;
 const LANDED = landing(Q.has('place') ? +Q.get('place') : undefined), TRY = Q.has('at') && !Q.has('save'), SAVE = openSave({ rules: RULES, fresh: Q.has('new') || Q.has('at'), you: Q.get('you') }), BACK = SAVE.island, YOU = SAVE.you === 'woman' ? 'woman' : 'man', words = (t) => { t = t.replace(/…$/, ''); if ($('waitwords').textContent !== t) $('waitwords').textContent = t; };
@@ -133,7 +133,7 @@ function use() { if (!offered && !hands.on && gather.use()) return; if (offered 
 function atDoor(dt, move) {
   const to = lab.heading(planOf(me.pos)[1] > 10 ? Math.PI : 0), off = Math.abs(Math.atan2(Math.sin(to - me.heading), Math.cos(to - me.heading))); if (move.mag > 0.3) hands.let(); const h = hands.step(dt, { p: planOf(me.pos), at: door.at, off });
   if (h.touch) { if (door.open && between()) hands.let(); else moveDoor(); }
-  if (hands.on && !(move.mag > 0.3 && door.moving)) people.walk(dt, me, h.to ? flat(P3([h.to[0], 0, h.to[1]])) : null, h.v, { face: to }); else { people.turnOff(me); me.update(dt, { move, run: false, yaw: view.yaw, others }); people.pace(me); }
+  if (hands.on && !(move.mag > 0.3 && door.moving)) people.walk(dt, me, h.to ? flat(P3([h.to[0], 0, h.to[1]])) : null, h.v, { face: to }); else { people.turnOff(me); people.letGo(dt, me); me.update(dt, { move, run: false, yaw: view.yaw, others }); people.pace(me); }
   if (h.hands) { const f = [Math.sin(to), 0, Math.cos(to)]; HOLDS.hands = h.hands.map(([x, y, z]) => { const q = P3([x, 0, z]); return [q.x, me.drawnY + y, q.z]; }); HOLDS.palms[0] = HOLDS.palms[1] = f; HOLDS.share[0] = HOLDS.share[1] = h.share; setHold(me.moves, HOLDS); me.held = true; } else if (me.held) { me.held = false; me.moves.hold = null; }
 }
 // (is anyone in the doorway, or your partner on the other side of it? Then it is not shut)
@@ -169,6 +169,7 @@ function talk(dt) {
   for (const s of people.seated) { const d = going ? { look: sees(partner.pos.x, partner.pos.z) || clock % 7 < 4 ? 'partner' : 'you', do: null } : turnsTo(s.id, now, lastBeat); s.step(dt, { look: whoAt(d.look), do: d.do }); }
   return now;
 }
+const afterYou = makeAfterYou(); let wish = null;
 function partnerStep(dt) {
   const st = opening.step; others.length = 0;                             // (you and they keep an arm's length apart by themselves: stops.js W.bodies)
   if (st === 'talk') { const now = nowBeat, d = turnsTo('partner', now, lastBeat), p = whoAt(d.look); people.walk(dt, partner, null, 0, { face: d.look === 'you' ? face(partner, me.pos) : lab.heading(ROUND), others }); people.heed(partner, p, d.do === 'speak' ? 'speak' : d.do ? 'listen' : null); return; }
@@ -183,8 +184,11 @@ function partnerStep(dt) {
   people.hold(partner, null);
   if (st === 'dark') { people.walk(dt, partner, null, 0, { face: opening.t > 0.9 ? face(partner, me.pos) : null, others }); people.heed(partner, opening.said || opening.t > 1.4 ? whoAt('you') : v1.copy(places.window.look)); return; }
   // (you, back in the control room: your partner comes in with you and stands clear of the door, so that it can be shut)
-  const pp = planOf(partner.pos); if (st === 'out' && inRoom(me.pos) && Math.abs(pp[0]) < 3 && pp[1] < 12.2) {
-    after.track(me.pos); const g = inside.step(dt, { me: flat(partner.pos), you: flat(me.pos), look: view.yaw }); people.walk(dt, partner, g.v ? g.to : null, g.v, { face: g.done ? face(partner, me.pos) : null, others }); idleLook(dt, g.v > 0); return;
+  const pp = planOf(partner.pos), mp = planOf(me.pos), byIt = ([x, z]) => Math.abs(x) < 1.2 && Math.abs(z - 10) < 1.4, inTheirWay = ([x, z]) => Math.abs(x) < 0.55 && z > 8.8, aside = st === 'out' ? afterYou.step(dt, { you: mp, wish, her: pp }) : null;
+  ways.tight = (st === 'out' || st === 'door') && ((inRoom(me.pos) && Math.abs(pp[0]) < 3 && pp[1] < 12.2) || (byIt(mp) && byIt(pp)));
+  if (aside) { after.track(me.pos); inside.forget(); const d = Math.hypot(aside[0] - pp[0], aside[1] - pp[1]); people.walk(dt, partner, d > 0.05 ? flat(P3([aside[0], 0, aside[1]])) : null, d > 0.05 ? 1.5 : 0, { face: d > 0.05 ? null : face(partner, me.pos), others }); idleLook(dt, d > 0.05); return; }
+  if (st === 'out' && inRoom(me.pos) && Math.abs(pp[0]) < 3 && pp[1] < 12.2) {
+    after.track(me.pos); const g = inside.step(dt, { me: flat(partner.pos), you: flat(me.pos), look: view.yaw, tight: pp[1] > 9.5 && inTheirWay(mp) }); people.walk(dt, partner, g.v ? g.to : null, g.v, { face: g.done ? face(partner, me.pos) : null, others }); idleLook(dt, g.v > 0); return;
   }
   inside.forget();
   const doorway = Math.abs(planOf(partner.pos)[1] - 10) < 1.2 || Math.abs(planOf(me.pos)[1] - 10) < 1.2;
@@ -221,6 +225,8 @@ let kept = false; const insideOnly = (head, dir, want) => { const z = planOf(hea
 function step(dt, ext = null) {
   clock += dt; ways.newFrame(); ways.tick(dt); slope.off();
   if (input.tap('KeyV')) eyes(); if (input.tap('KeyE') || input.tap('Enter')) use(); const look = ext?.look || input.takeLook(), zoom = input.takeZoom(), move = ext?.move || input.move, run = ext?.run ?? input.run;
+  // (the way you push to go, in the plan: for whoever is in the doorway before you)
+  { const a = view.yaw, s = Math.sin(a), c = Math.cos(a), p0 = planOf(me.pos); wish = move.mag > 0.3 && !hands.on ? planOf(v0.set(me.pos.x + s * move.y - c * move.x, me.pos.y, me.pos.z + c * move.y + s * move.x)).map((v, i) => (v - p0[i]) / Math.max(1e-6, Math.hypot(move.x, move.y))) : null; }
   const here = watcher.step(dt, { p: planOf(me.pos), speed: me.speed, window: WINDOW_AT }), both = arrive.done && here;      // (come in to watch, wherever you stand to do it: control.js)
   if (!held) for (const e of opening.update(dt, { heard: sounds.heard || HOLD, both, youIn: here, ready: isleReady, since: lab.S.after ? lab.experiment.since : null, door: door.at })) { log.push({ t: +clock.toFixed(2), e }); DO[e](); }
   watch(dt);
@@ -231,7 +237,7 @@ function step(dt, ext = null) {
   // (stopped in the control room's doorway: the last two steps in are taken for you, control.js)
   const goIn = stepIn.step(dt, { p: planOf(me.pos), moving: move.mag > 0.08, wanted: opening.step === 'follow' && arrive.done && !here });
   carry.before(dt, lab.S.after && opening.after('door') && !held);
-  if (hands.on) atDoor(dt, move); else if (goIn) people.walk(dt, me, flat(P3([goIn[0], 0, goIn[1]])), 1.25, { others }); else { if (me.held) { me.held = false; me.moves.hold = null; } if (go.face != null) people.walk(dt, me, null, 0, { face: go.face, others }); else { if (me.turning?.on) { if (go.move.mag > 0.08) people.turnOff(me); else people.turnOn(dt, me, me.heading); } me.update(dt, { move: carry.push(go.move), run: go.run, yaw: go.yaw, others, ...carry.gait(go.run), ...(go.clip ? { clip: go.clip, clipSpeed: go.clipSpeed } : null) }); people.pace(me); } } walked += me.speed * dt; people.heed(me, null);
+  if (hands.on) atDoor(dt, move); else if (goIn) people.walk(dt, me, flat(P3([goIn[0], 0, goIn[1]])), 1.25, { others }); else { if (me.held) { me.held = false; me.moves.hold = null; } if (go.face != null) people.walk(dt, me, null, 0, { face: go.face, others }); else { if (me.turning?.on) { if (go.move.mag > 0.08) people.turnOff(me); else people.turnOn(dt, me, me.heading); } people.letGo(dt, me); me.update(dt, { move: carry.push(go.move), run: go.run, yaw: go.yaw, others, ...carry.gait(go.run), ...(go.clip ? { clip: go.clip, clipSpeed: go.clipSpeed } : null) }); people.pace(me); } } walked += me.speed * dt; people.heed(me, null);
   if (opening.step === 'talk') { talk(dt); } else if (people.seated.length) talk(dt);
   partnerStep(dt);
   // (someone standing outdoors is kept on the ground as it is drawn just now: it is drawn finer near you and coarser far off)
