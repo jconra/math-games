@@ -48,13 +48,15 @@ class Batch {
 // (a mesh let go without its shape's corners, which others are drawn from)
 function letGo(m) { const g = m.geometry; for (const k of Object.keys(g.attributes)) if (k !== 'aVary') g.deleteAttribute(k); g.index = null; g.dispose(); m.dispose(); }
 
+const wornOf = ({ id, leaf }) => ({ id, leaf });
+export { Batch };
 export function makeFelled({ L, plants, group, renderer, store, heightAt, onTrouble = () => {} }) {
   const flora = plants.flora, M4 = new THREE.Matrix4(), N4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), P3 = new THREE.Vector3(), S3 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), ball = new THREE.Sphere();
   const still = () => { flora.uniforms.uRise.value.set(0, 0, 0, 1); }, G = { group, flora, on: true, set, still, camera: null }, bits = makeBits({ flora }); group.add(bits.points);
   // ---- the numbers a mesh is drawn with, set as it is drawn (its kind's material is shared) ----
   function set(b) {
     const m = flora.gatherMaterial(b.kind), U = m.uniforms, f = b.fell; flora.uniforms.uTint.value.setRGB(1, 1, 1); flora.uniforms.uRise.value.fromArray(b.rise);
-    if (f) { U.uFell.value.set(f.wind, f.ground, f.F.step1, f.F.s0); U.uFellAt.value.set(f.F.foot[0], f.F.foot[2], f.F.dx, f.F.dz); U.uFellLag.value.fromArray(f.lag); U.uFellG.value = f.high; } else { U.uFell.value.set(1, 0, 1, 0); U.uFellLag.value.set(0, 0, 0); U.uFellG.value = STILL; }
+    if (f) { U.uFell.value.set(f.wind, f.ground, f.F.step1, f.F.s0); U.uFellAt.value.set(f.F.foot[0], f.F.foot[2], f.F.dx, f.F.dz); U.uFellLag.value.fromArray(f.lag); U.uFellG.value = f.high; } else { U.uFell.value.set(1, 0, 1, 0); U.uFellLag.value.set(0, 0, 0); U.uFellG.value = STILL; } U.uFellRipe.value = b.ripe ? 1 : 0;
     if (U.uMossK && m.userData.gather.uniforms.uMossK) { if (b.moss != null) U.uMossK.value.fromArray(flora.mossOf(b.kind, b.moss)); else U.uMossK.value.copy(m.userData.gather.uniforms.uMossK.value); }
     m.uniformsNeedUpdate = true;
   }
@@ -78,7 +80,7 @@ export function makeFelled({ L, plants, group, renderer, store, heightAt, onTrou
     const { quality, seed } = plants.form(k), key = k + '|' + i; let rec = steps.get(key); if (rec && rec.quality === quality) return rec.batch;
     if (!rec) steps.set(key, rec = { batch: null, growth: stepGrowth(i) }); rec.quality = quality;
     if (!worker) { worker = new Worker(new URL('./growworker.js?v=1', import.meta.url), { type: 'module' }); worker.onmessage = (e) => grownNow(e.data); worker.onerror = (e) => onTrouble('A young tree could not be grown: ' + (e.message || 'its worker did not start')); }
-    const id = rec.id = nextJob++, r = flora.recipeOf(k); jobs.set(id, { k, rec }); worker.postMessage({ id, recipe: r, worn: r.wears ? flora.recipeOf(r.wears) : null, seed, quality, growth: rec.growth, uv: flora.layout.uv }); return rec.batch;
+    const id = rec.id = nextJob++, r = flora.recipeOf(k); jobs.set(id, { k, rec }); worker.postMessage({ id, recipe: r, worn: r.wears ? wornOf(flora.recipeOf(r.wears)) : null, seed, quality, growth: rec.growth, uv: flora.layout.uv }); return rec.batch;
   }
   function grownNow(m) {
     const j = jobs.get(m.id); jobs.delete(m.id);
@@ -141,7 +143,7 @@ export function makeFelled({ L, plants, group, renderer, store, heightAt, onTrou
       // the stump (while a far tree's picture is handing over, that much of it)
       const C = cutOf(s.kind), sunk = stumpDown(g), hand = f && f.going < 0 ? f.far * Math.max(0, 1 - f.t / FADE) : 0; C.stump.rise = [fpx / STUMP_PX[1], fpx / STUMP_PX[0], 1, C.up];
       if (sunk < 1) add(C.stump, placed(s, s.size, sunk * (C.up * 1.15 + C.face.r * 0.3) * s.size), s, hand, stumpGrey(age)); if (hand > 0) { pic(s, 1, -(1 - hand)); busyMix = true; }
-      if (g <= 0) continue;
+      if (g <= 0) continue; if (f && f.going < 0) clear(n);          // (a fallen tree nobody took is gone when the shoot comes up)
       // the young tree: its height now, and the step it is drawn at
       const share = sizeShare(r, g), tall = share * s.height, px = tall * fpx / Math.max(1, d), asPic = Math.min(1, Math.max(0, (PICTURE[1] - px) / (PICTURE[1] - PICTURE[0])));
       ball.center.set(s.x, s.y + tall / 2, s.z); ball.radius = tall * 0.8 + 1; const seen = px > PICTURE[1] && frustum.intersectsSphere(ball), last = STEPS.length - 2;
@@ -187,5 +189,5 @@ export function makeFelled({ L, plants, group, renderer, store, heightAt, onTrou
     const none = { seat: [0, 0, 0], look: [0, 0, 0] }, O = new Float32Array(16); O[15] = 1;
     for (const k of WOOD) { const C = cutOf(k); trunkOf(k); yield; if (!C.fallers.length) C.fallers.push(new Batch(G, k, C.above, { height: C.height })); for (const b of [C.stump, C.fallers[0]]) { b.begin(); b.add(O, none); b.end(); b.mesh.visible = false; } yield; }
   }
-  return { fell, clear, update, near, ready, wants, ahead, falls, store, bits, spotOf, cutOf, steps, get waiting() { return jobs.size; }, get batches() { return used; } };
+  return { G, fell, clear, update, near, ready, wants, ahead, falls, store, bits, spotOf, cutOf, steps, get waiting() { return jobs.size; }, get batches() { return used; } };
 }

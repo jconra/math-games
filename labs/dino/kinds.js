@@ -9,11 +9,13 @@
 //   palmTall   the library's coconut palm, straighter, taller, slimmer
 //   figBush    the library's many-stemmed bush (its hazel's shape) in the fig's leaves
 //   longGrass  the library's tall dark grass, a clump about a metre high
+//   berry      the bush with berries (BERRY_LOOKS below); berryBare the very same bush with none: its berries left out, not a leaf moved
 //   palm       the library's, its dead fronds a duller brown
 //   treeFern, banana, bamboo, cycad, horsetail, groundFern, elephantEar: the library's as they are
 import { Flora } from '../flora/lib/flora.js?v=55';
 import { RECIPE } from '../flora/lib/recipes.js?v=49';          // (the same tag flora.js imports it by: one copy)
 import { woodOf } from '../flora/lib/grow.js?v=50';
+import { barkIndex } from '../flora/lib/cells.js?v=50';
 import { treeSupport } from '../flora/lib/support.js?v=46';
 import { mossAmounts } from '../flora/lib/moss.js?v=3';
 import { morphBand } from './land.js?v=7';
@@ -33,6 +35,22 @@ const crownTree = (id, wood) => ({ ...RECIPE.roundCrown, id, label: 'Jungle tree
 // upright. A wide flat one, an open one of a few big limbs, an umbrella: none a ball on a pole)
 const tallTree = (id, wood, cells, { n = 13, r = 6.0, lean = 0.06, len = 17.5, girth = 0.36, high = 2.4, from = 0.72, el = [-0.05, 0.35] } = {}, more = {}) => ({ ...RECIPE.roundCrown, id, label: 'Tall jungle tree', height: 20, wood, foliage: plain(cells), crown: { c: [0, len - 0.4, 0], r: [r, high, r], outer: 0.45 },
   axes: RECIPE.roundCrown.axes.filter((a, i) => i !== 1).map((a) => (a.tag === 'trunk' ? { ...a, len, r0: girth, r1: 0.1, flare: 2.4, flareH: 1.6, lean: [lean * 0.4, lean], wander: 0.08 } : a.tag === 'limb' ? { ...a, n, t: [from, 0.98], el, len: [r * 0.6, r * 1.02], r0: 0.12 } : { ...a, n: 3 })), ...more });
+// THE BERRY BUSH (slice 2; where they stand: jungle.js BERRY). Three were tried, each one of the library's own shrubs in the island's leaf colours
+// (leaves.js) with berries hung on it: 1 the island's fig bush, red berries; 2 the library's blueberry; 3 its elderberry, dark purple berries. The first is
+// the island's; ?berries=2 or 3 in the address shows another, to compare. (The library draws fruit as small flat pictures, made for apples on a tree some
+// way off: on a bush at a walker's knees they read as flowers. So these are round, in hanging bunches: _bunches below.) `berries`: { a, b: a berry's dark and
+// light side, r: half its width in metres on a bush as tall as the recipe's own, n: bunches at each fineness, of: berries in one }
+const BERRY_LOOKS = {
+  1: { ...RECIPE.hazel, id: 'berry', label: 'Berry bush', wood: { bark: 'smooth', a: '#3a352c', b: '#77705f' }, foliage: RECIPE.hazel.foliage.map((f) => ({ ...f, cells: ['fig', 'bush', 'fig'] })), flowers: null, berries: { a: '#7c0a10', b: '#e0301f', r: 0.075, n: [15, 19, 24], of: [4, 5, 7] } },
+  2: { ...RECIPE.blueberry, id: 'berry', label: 'Berry bush', leaf: { ...RECIPE.blueberry.leaf, autumn: null }, flowers: null, berries: { a: '#1f2c66', b: '#6c86d8', r: 0.026, n: [15, 19, 24], of: [4, 5, 7] } },
+  3: { ...RECIPE.elderberry, id: 'berry', label: 'Berry bush', leaf: { ...RECIPE.elderberry.leaf, autumn: null }, flowers: null, berries: { a: '#2c0a34', b: '#8a3596', r: 0.058, n: [14, 18, 24], of: [6, 8, 11] } },
+};
+// a berry: a ball of 20 faces (12 corners); the cheapest, 8 faces
+const BALL = (() => { const t = (1 + Math.sqrt(5)) / 2, u = (p) => { const l = Math.hypot(...p); return p.map((v) => v / l); };
+  return { fine: { v: [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(u), f: [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1] },
+    plain: { v: [[0, 1, 0], [1, 0, 0], [0, 0, 1], [-1, 0, 0], [0, 0, -1], [0, -1, 0]], f: [0, 2, 1, 0, 3, 2, 0, 4, 3, 0, 1, 4, 5, 1, 2, 5, 2, 3, 5, 3, 4, 5, 4, 1] } }; })();
+const hex = (h) => [1, 3, 5].map((o) => parseInt(h.slice(o, o + 2), 16));
+const BERRY_Q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('berries') : null, BERRY_LOOK = BERRY_LOOKS[BERRY_Q] ? BERRY_Q : 1;
 export const VARIED = {
   fig: { ...RECIPE.banyan, id: 'fig', label: 'Spreading fig', wood: WOOD.ash,
     axes: RECIPE.banyan.axes.filter((a) => a.tag !== 'pillar').map((a) => (a.tag === 'trunk' ? { ...a, len: 5.4, r0: 0.8, r1: 0.62, flare: 1.9, flareH: 2.0, wander: 0.12 } : a.tag === 'limb' && a.keep && a.n === 7 ? { ...a, n: 5, even: false, el: [0.4, 0.95], len: [8, 12.5], rOf: 0.42, strength: 0.05, wander: 0.55 } : a.tag === 'aroot' ? { ...a, n: 2, len: [1.6, 4.5] } : a)),
@@ -45,6 +63,7 @@ export const VARIED = {
   palmTall: { ...RECIPE.palm, id: 'palmTall', label: 'Tall palm', height: 12.5, axes: RECIPE.palm.axes.map((a) => (a.tag === 'trunk' ? { ...a, len: 10.8, r0: 0.2, r1: 0.12, lean: [0.05, 0.16] } : a.tag === 'dead' ? { ...a, n: 3 } : a.tag === 'frond' ? { ...a, n: 26, len: [3.2, 4.8] } : a)), foliage: palmLeaves },
   palm: { ...RECIPE.palm, foliage: palmLeaves },
   figBush: { ...RECIPE.hazel, id: 'figBush', label: 'Fig bush', wood: { bark: 'smooth', a: '#3a352c', b: '#77705f' }, foliage: RECIPE.hazel.foliage.map((f) => ({ ...f, cells: ['fig', 'bush', 'fig'] })) },
+  berry: BERRY_LOOKS[BERRY_LOOK], berryBare: { ...BERRY_LOOKS[BERRY_LOOK], bareOf: 'berry' },
   longGrass: { ...RECIPE.grassWall, id: 'longGrass', label: 'Long grass', height: 1.0, foliage: [{ ...RECIPE.grassWall.foliage[0], n: 4, w: [1.0, 1.3], h: [0.85, 1.1], lean: [0.08, 0.24] }] },
 };
 
@@ -78,9 +97,10 @@ void floraClear() { if (uClear.w <= 0.0) return; vec3 to = uClear.xyz; float t =
 //     lies pressed on it instead, spread to the sides, the wood less than the leaves;
 //   - uFellLag: the limbs trail behind as it falls and swing on when it strikes (each corner by the wind's own weight on it);
 //   - the cut face (cut.js CUT): sawn wood, its rings, its darker middle and its bark, greying with age. The age is a copy's own, 1 and over in
-//     its matrix's last number (0 fresh .. 1 weathered)
+//     its matrix's last number (0 fresh .. 1 weathered);
+//   - uFellRipe: berries on their own (berriesOf), as big and as ripe as that same number says, each growing where it hangs
 const GATHER_VERT = `
-uniform vec4 uFell, uFellAt; uniform vec3 uFellLag; uniform vec2 uFellG[${STATIONS}]; varying vec4 vFell; varying vec2 vFellQ; float fellDrop = 0.0;
+uniform vec4 uFell, uFellAt; uniform float uFellRipe; uniform vec3 uFellLag; uniform vec2 uFellG[${STATIONS}]; varying vec4 vFell; varying vec2 vFellQ; float fellDrop = 0.0;
 vec3 floraFell(vec3 p, float lean) {
   p += uFellLag * lean; if (uFell.y <= 0.0) return p;
   vec2 d = uFellAt.zw, e = vec2(-d.y, d.x), o = p.xz - uFellAt.xy; float s = dot(o, d), c = dot(o, e), f = clamp((s - uFell.w) / uFell.z, 0.0, ${(STATIONS - 1).toFixed(1)} - 0.001), i0 = floor(f);
@@ -89,7 +109,7 @@ vec3 floraFell(vec3 p, float lean) {
   float up = soft * exp((y - soft) / soft) - y; up *= uFell.y; p.y += up; p.xz += e * (c / (abs(c) + 0.6) * min(up * 0.3, 1.8)); return p;
 }
 `, GATHER_FRAG = `
-uniform float uFellPalm; varying vec4 vFell; varying vec2 vFellQ;
+uniform float uFellPalm, uFellRipe; varying vec4 vFell; varying vec2 vFellQ;
 float fellH(vec2 p) { p = mod(p, 512.0); vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float fellN(vec2 p) { vec2 i = floor(p), f = p - i; f *= f * (3.0 - 2.0 * f); return mix(mix(fellH(i), fellH(i + vec2(1.0, 0.0)), f.x), mix(fellH(i + vec2(0.0, 1.0)), fellH(i + 1.0), f.x), f.y); }
 vec3 fellHex(float r, float g, float b) { return pow(vec3(r, g, b) / 255.0, vec3(2.2)); }
@@ -139,9 +159,33 @@ export class IslandFlora extends Flora {
   grow(id, opts = {}) { return opts.grown || super.grow(id, opts); }
   fromGrown(id, { grown, worn, growth }) { const g = super.geometry(id, { grown, growth }), r = this.recipeOf(id); return worn ? this._join(g, super.geometry(r.wears, { grown: worn, growth })) : g; }
   _grown(id, opts) {
-    const g = super.geometry(id, opts), r = this.recipeOf(id); if (!r.wears) return g;
+    const r = this.recipeOf(id); if (r.bareOf) return this.berriesOf(this.geometry(r.bareOf, opts), false);
+    const g = super.geometry(id, opts); if (r.berries) return this._bunches(g, r.berries, Math.max(0, ['potato', 'normal', 'gaming'].indexOf(opts.quality))); if (!r.wears) return g;
     const seed = opts.seed ?? 1; return this._join(g, super.geometry(r.wears, { quality: opts.quality, seed, vary: 0, support: treeSupport(woodOf(r, { seed }), { limbs: false }) }));
   }
+  // BERRIES HUNG ON A BUSH: bunches of round ones on the outside of its leaves, well spread (each hangs by one of its outer leaf cards, and rides the wind with
+  // it), all of them last in its list of triangles (userData.berriesFrom). A berry's corners know its middle (aCard), so it can grow where it hangs
+  _bunches(g, { a, b, r, n, of }, q) {
+    const at = g.attributes, idx = g.index.array, w = at.aWind.array, C = at.aCard.array, B = BALL[q ? 'fine' : 'plain'], n0 = at.position.count, K = g.userData.plant.crown, tall = g.userData.plant.height, most = of[q], cards = [], seen = new Set();
+    for (let i = 0; i < n0; i++) { if (w[i * 4 + 3] >= 64) continue; const c = [C[i * 3], C[i * 3 + 1], C[i * 3 + 2]], k = c.map((v) => v.toFixed(3)).join(); if (seen.has(k)) continue; seen.add(k); const e = c.map((v, j) => (v - K.c[j]) / K.r[j]); if (c[1] > 0.22 * tall && e[1] < 0.75) cards.push([i, c, Math.hypot(...e)]); }
+    // (the outermost first, then each the furthest from those there are, the outer ones favoured)
+    let seed = 7; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }, list = []; let top = 0; for (const c of cards) top = Math.max(top, c[2]);
+    while (list.length < Math.min(n[q], cards.length)) { let best = null, far = -1; for (const c of cards) { let d = tall; for (const o of list) d = Math.min(d, Math.hypot(c[1][0] - o[1][0], c[1][1] - o[1][1], c[1][2] - o[1][2])); const v = d * (c[2] / top) ** 2; if (v > far) { far = v; best = c; } } if (!(far > 0)) break; list.push(best); }
+    const add = {}, skin = barkIndex('flesh') * 16 + 8, A0 = hex(a), B0 = hex(b), keep = Array.from(idx), from = keep.length; for (const k in at) add[k] = [];
+    for (const [i, c0] of list) {
+      const c = c0.map((v, j) => K.c[j] + (v - K.c[j]) * 1.05), m = Math.max(2, most - Math.floor(rnd() * 2)), put = []; for (let j = 0; j < m; j++) for (let t = 0; t < 14; t++) { const p = [(rnd() - 0.5) * 3.4 * r, -rnd() * 1.3 * r * Math.sqrt(m) - r, (rnd() - 0.5) * 3.4 * r]; if (put.every((q2) => Math.hypot(q2[0] - p[0], q2[1] - p[1], q2[2] - p[2]) > 1.7 * r)) { put.push(p); break; } }
+      for (const p of put) {
+        const s = r * (0.85 + 0.3 * rnd()), o = n0 + add.position.length / 3, tone = 0.8 + 0.3 * rnd(), mid = [c[0] + p[0], c[1] + p[1], c[2] + p[2]];
+        for (const v of B.v) { add.position.push(mid[0] + v[0] * s, mid[1] + v[1] * s, mid[2] + v[2] * s); add.normal.push(...v.map((x) => (at.normal.normalized ? Math.round(x * 127) : x))); add.uv.push(skin + v[0] * 0.02, 0.31 + v[2] * 0.02); add.aCard.push(...mid); add.aFace.push(0, 0, 0);
+          add.aColA.push(...A0.map((x) => x * tone), 235); add.aColB.push(...B0.map((x) => x * tone), 90); add.aColC.push(...B0, 0); add.aWind.push(0, w[i * 4 + 1], w[i * 4 + 2], 255); for (const k of ['aBendA', 'aBendB']) if (at[k]) for (let e = 0; e < at[k].itemSize; e++) add[k].push(at[k].array[i * at[k].itemSize + e]); }
+        for (const f of B.f) keep.push(o + f);
+      }
+    }
+    for (const k in at) { const z = at[k], m = add[k].length; if (m !== add.position.length / 3 * z.itemSize) throw new Error('kinds.js: a plant has a list the berries do not know: ' + k); const o = new z.array.constructor(z.array.length + m); o.set(z.array); o.set(add[k], z.array.length); g.setAttribute(k, new THREE.BufferAttribute(o, z.itemSize, z.normalized)); }
+    g.setIndex(new THREE.BufferAttribute(new (n0 + add.position.length / 3 > 65535 ? Uint32Array : Uint16Array)(keep), 1)); g.userData.berriesFrom = from; g.userData.plant = { ...g.userData.plant, triangles: keep.length / 3, vertices: g.attributes.position.count, bunches: list.length }; return g;
+  }
+  // a bush's berries alone (only), or the bush without them: the same corners, other triangles
+  berriesOf(g, only = true) { const i = g.index.array, f = g.userData.berriesFrom, o = only ? i.slice(f) : i.slice(0, f); g.setIndex(new THREE.BufferAttribute(o, 1)); g.userData.plant = { ...g.userData.plant, triangles: o.length / 3 }; return g; }
   _join(g, v) {
     const n = g.attributes.position.count, m = v.attributes.position.count;
     for (const k of Object.keys(g.attributes)) { const a = g.attributes[k], b = v.attributes[k], o = new a.array.constructor(a.array.length + b.array.length); o.set(a.array); o.set(b.array, a.array.length); g.setAttribute(k, new THREE.BufferAttribute(o, a.itemSize, a.normalized)); }
@@ -153,13 +197,14 @@ export class IslandFlora extends Flora {
     const kept = (this._gather ||= new Map()); if (kept.has(k)) return kept.get(k);
     const base = this.materialOf({ userData: { recipe: this.recipeOf(k), growth: 1 } }); let v = base.vertexShader, f = base.fragmentShader;
     v = one(v, SEAT_AT + ' floraSeat(m);', SEAT_AT + ' float fellAge = m[3].w - 1.0; m[3].w = 1.0; fellDrop = m[3].y; floraSeat(m); fellDrop = m[3].y - fellDrop;');
+    v = one(v, 'vec4 wp = m * vec4(position, 1.0);', 'vec4 wp = m * vec4(uFellRipe > 0.5 ? mix(aCard, position, 0.12 + 0.88 * fellAge) : position, 1.0);');
     v = one(v, 'vH.x = (wp.y - base.y) / sc;', 'vH.x = position.y; vFell = vec4(fellAge, normal.y, step(0.58, aWind.w) * step(aWind.w, 0.68), 0.0); vFellQ = uv;');
     v = one(v, 'if (uWind.z > 0.0) wp.xyz += floraSway(', 'if (uWind.z > 0.0) wp.xyz += uFell.x * floraSway(');
     v = one(v, 'vW = wp.xyz; vN =', 'wp.xyz = floraFell(wp.xyz, aBendA.w * sc); vW = wp.xyz; vN =');
     v = one(v, 'void main() {', GATHER_VERT + 'void main() {');
     f = one(f, 'float a = t.a;', 'float a = vFell.z > 0.5 ? 1.0 : t.a;'); if (f.includes('bN.y')) f = one(f, 'bN.y', 'vFell.y', 2);
-    f = one(f, 'mix(vec3(1.0), vec3(1.12, 1.0, 0.82), vary.z);', 'mix(vec3(1.0), vec3(1.12, 1.0, 0.82), vary.z); if (vFell.z > 0.5) alb = fellWood(vFellQ, clamp(vFell.x, 0.0, 1.0), mix(vA, vB, 0.4) * 0.8);');
-    const m = new THREE.ShaderMaterial({ uniforms: { ...base.uniforms, ...(base.uniforms.uMossK ? { uMossK: { value: base.uniforms.uMossK.value.clone() } } : {}), uFell: { value: new THREE.Vector4(1, 0, 1, 0) }, uFellAt: { value: new THREE.Vector4(0, 0, 1, 0) }, uFellLag: { value: new THREE.Vector3() }, uFellG: { value: STILL }, uFellPalm: { value: k.startsWith('palm') ? 1 : 0 } },
+    f = one(f, 'mix(vec3(1.0), vec3(1.12, 1.0, 0.82), vary.z);', 'mix(vec3(1.0), vec3(1.12, 1.0, 0.82), vary.z); if (uFellRipe > 0.5) alb = mix(vec3(0.17, 0.26, 0.05), alb, smoothstep(0.55, 0.97, vFell.x)); if (vFell.z > 0.5) alb = fellWood(vFellQ, clamp(vFell.x, 0.0, 1.0), mix(vA, vB, 0.4) * 0.8);');
+    const m = new THREE.ShaderMaterial({ uniforms: { ...base.uniforms, ...(base.uniforms.uMossK ? { uMossK: { value: base.uniforms.uMossK.value.clone() } } : {}), uFell: { value: new THREE.Vector4(1, 0, 1, 0) }, uFellAt: { value: new THREE.Vector4(0, 0, 1, 0) }, uFellLag: { value: new THREE.Vector3() }, uFellG: { value: STILL }, uFellPalm: { value: k.startsWith('palm') ? 1 : 0 }, uFellRipe: { value: 0 } },
       vertexShader: v, fragmentShader: GATHER_FRAG + f, side: THREE.DoubleSide, fog: true, defines: { ...base.defines } });
     m.alphaToCoverage = base.alphaToCoverage; m.extensions = { derivatives: true }; m.userData.gather = base; kept.set(k, m); return m;
   }

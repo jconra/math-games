@@ -7,9 +7,9 @@
 // knee high and he can see over it, so it must not feel like a wall nobody can see: it is less wide to his feet than it is drawn (STUMP), and
 // `low`: one who walks right at it is never stopped dead, he is let round it (step below).
 export const BODY = 0.3, STUMP = 0.6;
-export function things({ trunks = [], animals = [], boulders = [], fallen = [], stumps = [] }) {
+export function things({ trunks = [], animals = [], boulders = [], pieces = [], fallen = [], stumps = [] }) {
   return [...trunks, ...animals.filter((a) => a.air < 2).map((a) => ({ x: a.x, z: a.z, r: a.wide / 2, heading: a.heading, half: a.half })),
-    ...boulders.filter((b) => b.id), ...fallen.map((f) => ({ x: f.x, z: f.z, r: f.r, heading: f.heading, half: f.half, top: f.top })), ...stumps.map((s) => ({ x: s.x, z: s.z, r: s.r * STUMP, top: s.top, low: true }))];
+    ...boulders, ...pieces, ...fallen.map((f) => ({ x: f.x, z: f.z, r: f.r, heading: f.heading, half: f.half, top: f.top })), ...stumps.map((s) => ({ x: s.x, z: s.z, r: s.r * STUMP, top: s.top, low: true }))];
 }
 // (how far (x, z) is inside a shape grown by r, and which way out: [metres, x, z])
 export function inside(s, x, z, r) {

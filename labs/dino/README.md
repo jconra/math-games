@@ -6,7 +6,7 @@
 
 ```js
 import * as THREE from 'three';                       // 0.158, as the import map in try.html
-import { makeIsland, prepare, setScene, LANDING } from '<labs/dino>/island.js?v=2';
+import { makeIsland, prepare, setScene, LANDING } from '<labs/dino>/island.js?v=3';
 
 prepare(THREE);                                       // first of all, before anything is drawn (see "The haze")
 const { sun, hemi } = setScene(scene);                // at the start too: the haze and the two lights, both out until the island is shown
@@ -25,6 +25,7 @@ await isle.loaded;                                    // the plants and the anim
 | `eye` | a camera standing where the island is first seen from: the ground and plants round it are laid out ahead. Left out: `camera` as it stands at the end of the loading |
 | `hour` | the hour of the island's day to arrive at, 0 to 24. The day stands still there until the first `frame()`. Left out: sunrise, 6 |
 | `clearing` | `{ x, z, y, r }`, see below |
+| `saved` | what `isle.saved()` gave the last time: the same stumps, young trees at their ages, picked bushes and split boulders. Left out, or from another land: an island where nothing has been touched |
 | `person` | true: leaves can thin out before the eye (see `frame`). Must be asked for here |
 | `settings` | the simulation's (`settingsWith({ seed })` from `labs/ecosystem-rt/settings.js`) |
 | `worker` | false runs the simulation on the page itself, for films |
@@ -44,8 +45,8 @@ renderer.render(scene, camera);
 
 - `isle.frame(dt, { person, shade })` draws nothing itself: it puts the animals, plants, ground, light, sky and sounds where they belong for the camera as it stands. `person: true` when the eye is the player's own, `person: [x, y, z]` (his chest) when the camera follows him: plants within 1.6 m of the eye, or of the line from the eye to him, thin out by a fine dither, and are gone within 0.9 m; a camera should still keep out of the ground (`heightAt`). `shade` is the lab's own place for the shadows
 - `isle.heightAt(x, z)` the drawn ground's height, the clearing in it; `isle.waterDepthAt(x, z)` how deep water stands over it, 0 on dry ground. y is up, metres, the island's middle at 0, 0
-- `isle.near(x, z, r)` gives `{ animals, trunks, boulders }` within r metres. An animal: `id, kind, name, x, y, z, heading` (as `rotation.y`), `long`, `wide`, `half` (its body is a capsule: half this far each way along its heading, half `wide` round), `doing` (words), `speed`, `young`, `swims`, `air` (metres off the ground). A trunk: `x, z, r, kind, height`. A boulder: `x, z, r, height`; the animals go round the land file's boulders, but nothing draws them yet, so `walk.js` lets a person through
-- `walk.js`: `step(x, z, dx, dz, things(isle.near(x, z, 4)))` is a step that slides along trunks and animals and never ends inside one
+- `isle.near(x, z, r)` gives `{ animals, trunks, boulders, pieces, stumps, fallen, bushes }` within r metres. An animal: `id, kind, name, x, y, z, heading` (as `rotation.y`), `long`, `wide`, `half` (its body is a capsule: half this far each way along its heading, half `wide` round), `doing` (words), `speed`, `young`, `swims`, `air` (metres off the ground). A trunk: `id, x, z, r, kind, height, wood` (a young one also `young: true` and `grown`, 0 to 1). The rest: "What can be gathered", below
+- `walk.js`: `step(x, z, dx, dz, things(isle.near(x, z, 4)))` is a step that slides along trunks, animals, boulders and what lies on the ground, and never ends inside one. A stump and a stone lower than 0.45 m never stop him dead: he is let round them
 - `isle.hour`, `isle.exposure`, `isle.daylight`; `isle.pause(on)`; `isle.setSpeed(1)`; `isle.sound.setOn(v)`, `.setVolume(v)`; `isle.show(on)` the whole island in or out of sight; `isle.setTier(t)` a quality at once, by hand (the lab's buttons: it makes much again in one go)
 - The animals do not notice a person: they neither flee from him nor hunt him, and may walk up to him
 
@@ -56,7 +57,7 @@ renderer.render(scene, camera);
 ## What the page must do, because one page has one renderer, one sun and one camera
 
 - **The renderer** is the page's: this piece sets nothing on it. It should have `toneMapping = ACESFilmicToneMapping`, `shadowMap.enabled = true` (unless there are to be no shadows at all), `shadowMap.type = PCFSoftShadowMap`. `isle.exposure` is the exposure for the hour: set it each frame outdoors; indoors use your own
-- **The sun** is one directional light, from the sun by day and the moon by night, 600 m off. `frame()` sets its colour, strength, place and shadow box: 60 m each way round the ground under the eye, moved by whole dots of the shadow picture so still shadows do not crawl. A building in the clearing is wholly in it while the eye is within 60 m less its half width of its middle (about 47 m for the lab). Meshes of the page that cast and receive need only `castShadow` and `receiveShadow`. Outdoors the shadow picture must be drawn every frame: `renderer.shadowMap.autoUpdate = true`. The trees cast none, as in the lab: only the animals and the page's own things do. Any other light in the scene lights the island's ground and animals too: put it out by strength 0, not by taking it from the scene (that makes every material again)
+- **The sun** is one directional light, from the sun by day and the moon by night, 600 m off. `frame()` sets its colour, strength, place and shadow box: 60 m each way round the ground under the eye, moved by whole dots of the shadow picture so still shadows do not crawl. A building in the clearing is wholly in it while the eye is within 60 m less its half width of its middle (about 47 m for the lab). Meshes of the page that cast and receive need only `castShadow` and `receiveShadow`. Outdoors the shadow picture must be drawn every frame: `renderer.shadowMap.autoUpdate = true`. The trees cast none, as in the lab: only the animals, the boulders and the page's own things do. Any other light in the scene lights the island's ground and animals too: put it out by strength 0, not by taking it from the scene (that makes every material again)
 - **The haze.** `prepare(THREE)` rewrites three.js's own fog and tone lines for every material in the page. Call it before the first thing is drawn or compiled; materials made before it, but not yet drawn, are right. One drawn before it has no haze ever after (checked with the station's kit materials). Until the island's first `frame()` the haze and the lifted shade are nothing, and rooms come out dot for dot as without it. After it, they stay as last set while you are indoors: at room distances the haze is nothing, and the dark end is a little lighter
 - **Drawing the scene into an off-screen picture** (bloom, a mirror, a room's picture of itself): `prepare` first, as always, and no guard is needed in any material. three.js gives such a picture no tone curve: it holds the light itself, haze laid in. So the picture must hold light over 1 (`type: HalfFloatType`), want smooth edges of its own (`samples: 4`), and the page's last pass must do the tone curve, with `renderer.toneMapping` and `isle.exposure` as they are. Give that pass's uniforms to `airOn(uniforms)` (`island.js` exports it) or the dark end is not lifted and the woods come out darker. Done so, the picture comes out as the straight one near by (one dot in a hundred differs by more than 8 of 255). Land some kilometres off is a little lighter, for its haze is laid in before the curve and not after. With the eye under the sea the blue is plainly brighter, for the sea sets it in the screen's own numbers: draw straight to the screen there
 - **The scene.** `scene.fog` must be there from the start (`setScene`). Under the sea the island sets `scene.background`, and clears it above, so keep it null outdoors
@@ -75,6 +76,7 @@ renderer.render(scene, camera);
 | `reach` how far plants show | near, further, all | all, all, all |
 | `plants` plants, how fine | simple, fine, finest | simple, fine, finest |
 | `undergrowth` plants between the trees | a few, all | a few, all, all |
+| `boulders` boulders | near, further, far, furthest | further, far, furthest |
 | `grass` grass | none, near, far and thick | none, near, far and thick |
 | `bark` bark | plain, lit, deep | plain, lit, deep |
 | `animals` animals drawn in full | a handful, few, some, many | few, some, many |
@@ -82,6 +84,44 @@ renderer.render(scene, camera);
 | `soil` ground close up | plain, fine, deep | plain, fine, deep |
 | `water` sea, rivers and lakes | plain, mirrors the hills, finest | plain, mirrors the hills, finest |
 | `clouds` clouds | none, clouds | clouds, clouds, clouds |
+
+## What can be gathered
+
+Nothing here knows about questions or carrying: a call does the thing on the island and says when it is done. `near()` names what stands there. An `id` is the thing's number in the land file (a bush's: its square's), so it is the same on every load, at every quality and with any clearing.
+
+| | |
+|---|---|
+| `isle.fell(id, [dx, dz])` | fells a tree (one with `wood: true`) that way, any length. `null`: no such tree standing, or it gives no wood |
+| `isle.split(id)` | splits a boulder. `null`: no such boulder |
+| `isle.pick(id)` | picks a berry bush bare. `null`: no such bush, or it carries none now. Else `{ id, x, y, z, height }` |
+| `isle.clearFallen(id, secs)` | takes away the tree that lies there, or the pieces of the stone: it thins out as it settles into the ground, over `secs` (1.8). A promise, done when it is gone. `null`: nothing lies there |
+| `isle.waterAt(x, z, reach)` | the water at a point, or the nearest within `reach` metres (0): `{ fresh, kind, depth, level, x, z }`, `kind` `'river'`, `'lake'` or `'sea'`. `null`: dry |
+| `isle.saved()` | small plain data for `makeIsland({ saved })`: `{ v, land, trees, bushes, rocks }`, about 14 letters a tree |
+
+```js
+// a tree
+const t = isle.near(x, z, 3).trunks.find((q) => q.wood), h = isle.fell(t.id, [t.x - x, t.z - z]);
+await h.hit;                               // it strikes the ground
+const lies = await h.down;                 // it lies still: { from, to, r0, r1, long }: the middle of its butt and of its top as [x, y, z], their half widths
+await isle.clearFallen(h.id);              // taken away; the stump stays
+// a boulder
+const s = isle.split(isle.near(x, z, 3).boulders[0].id), pieces = await s.down;   // [{ x, y, z, r, top, height }], each where it lies
+await isle.clearFallen(s.id);
+// berries
+const b = isle.near(x, z, 3).bushes.find((q) => q.berries); if (b) isle.pick(b.id);
+// water: is there fresh water within a step of him?
+const w = isle.waterAt(x, z, 1.5); if (w && w.fresh) fill();
+// kept for the next time
+localStorage.setItem('island', JSON.stringify(isle.saved()));
+```
+
+- **What gives wood**: the fig, the three tall trees, the crowned one and both palms (`gather.js` `WOOD`), grown. Bamboo, bananas, tree ferns, cycads and horsetails stand in the way and cannot be felled; nor can a young tree
+- **`near().stumps`**: `id` (the tree's), `kind, x, z, r, height, top`. **`fallen`**: a tree lying felled: `id, kind, x, z, r, heading, half, from, to, top`. **`bushes`**: `id, x, y, z, height, r, berries` (true: ripe ones now); a person walks through a bush. **`boulders`**: `id, x, z, r, heading, half` (as an animal's: a capsule along its longer side), `height` over the ground, `top` in the world, `size` (its length), `low`. **`pieces`**: of a stone just split: `id` (the stone's), `x, z, r, top, height, low`
+- **The handles** also carry `id`, `state` and `gone` (a promise); a tree's `kind, height, x, z, way, lies`, a stone's `x, z, size, height, pieces`. `state`: `falling`, `landing`, `down`, `going`, `gone`; a stone's begins with `breaking`
+- **How long things take** is in one place, `gather.js` `DAYS`, in days of the island (30 minutes of play each): a stump stands half a day before a shoot shows; a tree is grown again 8 days after it was felled; berries are back after 1. They are stand-ins. A split boulder is gone for good
+- **The clock** is the island's own, and stands still while it is paused; what is saved is how long ago each thing was done. A tree that is felled and never taken away goes when its shoot comes up
+- **Where the bushes are**: `jungle.js` `BERRY`: in the lowland woods one thicket to about 34 m, and five round each of the landing places 24 to 75 m off, on ground that can be walked. Never in a clearing
+- **The boulders** are the land file's, where they were always (the animals have gone round them all along; after one is split they still go round where it stood). `?berries=2` or `3` in the address shows the two other bushes that were tried
 
 ## The night
 
@@ -91,6 +131,8 @@ The sun sets about 18:00 and rises about 6:00. At midnight the moon lights the i
 
 `try.html`: the island in a bare scene with a clearing at `LANDING[0]`, seen at eye height. Arrow keys or WASD walk, Shift runs, dragging looks about, V goes behind a plain figure. He stops at trunks, animals, deep water and steep ground. A turning box stands on the screen while the island loads. `?q=potato|normal|gaming`, `?hour=8`, `?place=0|1|2`, `?ring=1` the clearing's edge drawn, `?clearing=0` none, `?behind=1`, `?quick=1` loads all at once.
 
+What stands in front of him is named on the screen: **E**, or a tap on the picture, fells the tree, splits the boulder, picks the bush or tastes the water, and then takes away what lies there. **T**, or its button, makes the island's days go by 60 and 600 times as fast, to see things come back. **K** keeps the island in the browser and loads it again as it was; `?fresh=1` forgets it.
+
 ## The files
 
-`island.js` the piece; `clearing.js` the clearing and the landing places; `dials.js`; `steps.js` long work a piece at a time; `walk.js`; `runworker.js` the simulation's worker when an hour is asked for; `terrain.js`, `land.js`, `groundTex.js` the ground; `water.js`, `waterland.js`, `sea.js` the water; `plants.js`, `jungle.js`, `kinds.js` the plants; `bodies.js`, `driver.js`, `lod.js`, `models.js` the animals; `daylight.js`, `cloudSky.js`, `air.js` the light; `sound.js`, `breath.js` the sounds. Tests: `node --test labs/dino/tests/*.test.mjs`.
+`island.js` the piece; `clearing.js` the clearing and the landing places; `dials.js`; `steps.js` long work a piece at a time; `walk.js`; `runworker.js` the simulation's worker when an hour is asked for; `terrain.js`, `land.js`, `groundTex.js` the ground; `water.js`, `waterland.js`, `sea.js` the water; `plants.js`, `jungle.js`, `kinds.js` the plants; `gather.js` what can be gathered and how it comes back (the rules), `felled.js`, `fall.js`, `cut.js`, `growworker.js`, `bits.js` the felled tree, its stump and the young one, `berries.js` the berries growing back, `boulders.js`, `rock.js` the boulders; `bodies.js`, `driver.js`, `lod.js`, `models.js` the animals; `daylight.js`, `cloudSky.js`, `air.js` the light; `sound.js`, `breath.js` the sounds. Tests: `node --test labs/dino/tests/*.test.mjs`.

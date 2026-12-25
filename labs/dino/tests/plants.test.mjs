@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { KINDS, TREES, WALK, TREE_TO, LOW, DROWNED, plantJungle, drawnHeight, floorSpots, placeOf } from '../jungle.js';
+import { inStone } from '../rock.js';
 import { loadLand } from '../../ecosystem-rt/island.js';
 
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url)));
@@ -18,14 +19,15 @@ const each = (Q, f) => { for (const k of KINDS) for (let i = 0; i < Q[k].length;
 test('the land file is not written; every trunk an animal walks round is drawn at its own spot, the big ones as trees or cycads', () => {
   assert.deepEqual(L.trees, before);
   const drawn = new Map(); each(P, (k, x, y, z) => drawn.set(key(x, z), k));
-  let trunks = 0, big = 0; const wrong = [];
+  let trunks = 0, big = 0, inside = 0; const wrong = [];
   for (let t = 0; t < before.length; t += 6) {
     const [x, z, , h, r] = before.subarray(t, t + 5), k = L.cellAt(x, z); if (k < 0 || r < 0.02 || L.slope[k] > WALK || at(x, z).slope > WALK) continue;
     if (L.kind[k] === 6 && L.water[k] - at(x, z).y > DROWNED) continue;   // (out in a lake, where no animal walks: the next test)
+    if (inStone(L, x, z)) { inside++; continue; }   // (inside a boulder, which the animals go round whole: slice 2 draws the boulders, and no tree stands in one)
     trunks++; const d = drawn.get(key(x, z)); if (!d) wrong.push([x, z, 'none']);
     if (r >= 0.12) { big++; if (!TREES.includes(d) && d !== 'cycad') wrong.push([x, z, d]); }
   }
-  assert.ok(trunks > 15000 && big > 5000, `${trunks} trunks, ${big} big`); assert.deepEqual(wrong.slice(0, 5), []);
+  assert.ok(trunks > 15000 && big > 5000 && inside < 600, `${trunks} trunks, ${big} big, ${inside} inside boulders`); assert.deepEqual(wrong.slice(0, 5), []);
 });
 
 test('DINO VIEW 4: no plant stands in a lake, nor a shrub in a river', () => {

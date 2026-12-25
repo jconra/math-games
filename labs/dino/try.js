@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { makeIsland, prepare, setScene, LANDING } from './island.js?v=3';
 import { chooseTier } from './quality.js?v=1';
-import { things, step } from './walk.js?v=2';
+import { things, step, inside as into } from './walk.js?v=2';
 const Q = new URLSearchParams(location.search), canvas = document.getElementById('c'), line = document.getElementById('line'), EYE = 1.65, R = 12.5;
 // what a page does before anything is drawn: the haze into three.js, and the scene's haze and lights
 prepare(THREE);
@@ -42,15 +42,18 @@ function look() {
 }
 // ---- gathering (slice 2): what stands in front of him, and what is done with it: README.md, "What can be gathered" ----
 const hand = { last: null, said: '' }, SPEEDS = [1, 60, 600];
-const ahead = (s) => { const dx = s.x - me.x, dz = s.z - me.z, d = Math.hypot(dx, dz) || 1e-6; return { off: d - (s.r || 0), way: [dx / d, dz / d], turn: Math.acos(Math.max(-1, Math.min(1, (-dx * Math.sin(me.yaw) - dz * Math.cos(me.yaw)) / d))) }; };
+const ahead = (s) => { const [m, ux, uz] = into({ r: 0, ...s }, me.x, me.z, 0); return { off: -m, way: [-ux, -uz], turn: Math.acos(Math.max(-1, Math.min(1, ux * Math.sin(me.yaw) + uz * Math.cos(me.yaw)))) }; };
 function front() {
   const n = isle.near(me.x, me.z, 4); let best = null; const look = (what, list) => { for (const s of list) { const a = ahead(s); if (a.off > 2.6 || a.turn > 0.7) continue; const w = a.off + a.turn * 2; if (!best || w < best.w) best = { what, s, w, ...a }; } };
-  look('tree', n.trunks.filter((t) => t.wood)); return best;
+  look('tree', n.trunks.filter((t) => t.wood)); look('bush', n.bushes.filter((b) => b.berries)); look('boulder', n.boulders); if (best) return best;
+  const w = isle.waterAt(me.x - Math.sin(me.yaw), me.z - Math.cos(me.yaw), 1.2); return w && { what: 'water', s: w };
 }
 const LEFT = () => (hand.last && hand.last.state === 'down' ? hand.last : null);
-function prompt() { if (LEFT()) return hand.last.what === 'boulder' ? 'take the pieces away' : 'take the tree away'; const f = front(); return !f ? '' : 'fell the ' + (f.s.kind.startsWith('palm') ? 'palm' : 'tree'); }
+function prompt() { if (LEFT()) return hand.last.what === 'boulder' ? 'take the pieces away' : 'take the tree away'; const f = front(); return !f ? '' : f.what === 'water' ? 'taste the water' : f.what === 'bush' ? 'pick the berries' : f.what === 'boulder' ? 'split the boulder' : 'fell the ' + (f.s.kind.startsWith('palm') ? 'palm' : 'tree'); }
 function use() {
   if (LEFT()) { isle.clearFallen(hand.last.id); return hand.last; } const f = front(); if (!f) return null;
+  if (f.what === 'water') { hand.said = f.s.fresh ? 'Fresh water: a ' + f.s.kind : 'Salt water: the sea'; hand.until = performance.now() + 4000; return f.s; }
+  if (f.what === 'bush') return isle.pick(f.s.id); if (f.what === 'boulder') { const b = isle.split(f.s.id); if (b) { b.what = 'boulder'; hand.last = b; } return b; }
   const h = isle.fell(f.s.id, f.way); if (h) { h.what = 'tree'; hand.last = h; } return h;
 }
 function fast(v) { const i = SPEEDS.indexOf(isle.speed); isle.setSpeed(v ?? SPEEDS[(i + 1) % SPEEDS.length]); }
@@ -66,7 +69,7 @@ function draw(dt) {
 let running = true, said = 0;
 function loop(now) {
   requestAnimationFrame(loop); const gap = now - last; last = now; if (!running) return; if (inside && first.length < 90) first.push(+gap.toFixed(1));
-  if (inside) { draw(Math.min(0.1, gap / 1000)); if (now - said > 250) { said = now; buttons(); const h = isle.hour, n = isle.near(me.x, me.z, 60).animals.sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]; line.textContent = String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor(h % 1 * 60)).padStart(2, '0') + (n ? ' · nearest animal: ' + n.name + ', ' + Math.round(Math.hypot(n.x - me.x, n.z - me.z)) + ' m, ' + n.doing : '') + ' · arrows or WASD walk, Shift runs, drag looks, V from behind'; } return; }
+  if (inside) { draw(Math.min(0.1, gap / 1000)); if (now - said > 250) { said = now; buttons(); const h = isle.hour, n = isle.near(me.x, me.z, 60).animals.sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]; line.textContent = (hand.said && now < hand.until ? hand.said + ' · ' : '') + String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor(h % 1 * 60)).padStart(2, '0') + (n ? ' · nearest animal: ' + n.name + ', ' + Math.round(Math.hypot(n.x - me.x, n.z - me.z)) + ' m, ' + n.doing : '') + ' · arrows or WASD walk, Shift runs, drag looks, V from behind'; } return; }
   loading.push([+gap.toFixed(1), line.textContent]); wait.rotation.set(now / 900, now / 700, 0); camera.position.set(0, -499.4, 3); camera.rotation.set(-0.2, 0, 0, 'YXZ'); renderer.toneMappingExposure = 1; renderer.render(scene, camera);
 }
 requestAnimationFrame(loop);

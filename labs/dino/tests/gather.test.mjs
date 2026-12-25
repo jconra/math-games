@@ -5,14 +5,14 @@ import { growPlant, sizeShare, woodOf } from '../../flora/lib/grow.js?v=50';
 import { RECIPE } from '../../flora/lib/recipes.js?v=49';
 import { inClearing, LANDING } from '../clearing.js?v=1';
 import { plantJungle, drawnHeight, KINDS, TREES } from '../jungle.js?v=4';
-import { DAYS, WOOD, STEPS, SHOOT, VERSION, givesWood, treeId, numberOf, growthAt, stepOf, stepGrowth, stumpDown, makeStore, waterHere } from '../gather.js?v=1';
+import { DAYS, WOOD, STEPS, SHOOT, VERSION, givesWood, treeId, numberOf, growthAt, stepOf, stepGrowth, stumpDown, ripeAt, makeStore, waterHere } from '../gather.js?v=1';
 import { planFall, STATIONS } from '../fall.js?v=1';
 import { cutPlant, CUT } from '../cut.js?v=1';
 import { step, things, STUMP } from '../walk.js?v=2';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url)));
 const A = plantJungle(L, { step: 1, more: 1 });
 // (every plant with a number: number -> kind, x, z, height)
-const numbered = (P) => { const m = new Map(); for (const k of KINDS) P.from[k].forEach((n, i) => { if (n === -1) return; assert.ok(!m.has(n), 'one plant a number: ' + n); m.set(n, [k, P[k][i * 4], P[k][i * 4 + 2], P[k][i * 4 + 3]]); }); return m; };
+const numbered = (P) => { const m = new Map(); for (const k of KINDS) if (!k.startsWith('berry')) P.from[k].forEach((n, i) => { if (n === -1) return; assert.ok(!m.has(n), 'one plant a number: ' + n); m.set(n, [k, P[k][i * 4], P[k][i * 4 + 2], P[k][i * 4 + 3]]); }); return m; };
 const NA = numbered(A);
 
 test('a tree has the same id on every load, at every quality and with a clearing cut', () => {
@@ -109,4 +109,28 @@ test('rivers and lakes are fresh, the sea is not, dry ground is neither, all ove
     if (k === 0) { if (w) { n.sea++; if (w.fresh && w.level <= L.sea + 0.3) n.wrong++; } } else if (k === 5 || k === 6) { if (w) { n[w.kind]++; if (!w.fresh) n.wrong++; } } else if (!w) n.dry++; else { n.bank++; const near = (is) => { let m = 1e9; for (let b = -14; b <= 14; b++) for (let a = -14; a <= 14; a++) if (is(L.kind[(j + b) * L.n + i + a])) m = Math.min(m, a * a + b * b); return m; }; if (i > 15 && j > 15 && i < L.n - 15 && j < L.n - 15 && w.level <= L.sea + 0.3) { const f = near((q) => q > 4), s = near((q) => q === 0); if (f !== s && w.fresh !== f < s) n.wrong++; } }
   }
   assert.ok(n.river > 100 && n.lake > 50 && n.sea > 10000 && n.dry > 10000, JSON.stringify(n)); assert.equal(n.wrong, 0, JSON.stringify(n));
+});
+
+// ---- the berry bushes ----
+const bush = (P) => { const m = new Map(); P.from.berry.forEach((n, i) => m.set(n, [P.berry[i * 4], P.berry[i * 4 + 2], P.berry[i * 4 + 3]])); return m; }, BA = bush(A);
+test('the berry bushes: the same ones on every load and at every quality; never in a clearing; each id once', () => {
+  assert.equal(BA.size, A.berry.length / 4, 'each number once'); const same = (a, b, what) => assert.ok(String([...a]) === String([...b]), what); same(A.from.berry, A.from.berryBare, 'the same numbers'); same(A.berry, A.berryBare, 'with and without its berries on the same spot');
+  same(bush(plantJungle(L, { step: 1, more: 1 })), BA, 'again'); same(bush(plantJungle(L, { step: 2, more: 0 })), BA, 'Potato has them all');
+  for (const p of LANDING) { const C = { ...p, r: 12.5 }, B = bush(plantJungle(inClearing(L, C), { step: 1, more: 1 })); for (const [n, v] of B) { assert.deepEqual(v, BA.get(n)); assert.ok(Math.hypot(v[0] - C.x, v[1] - C.z) > C.r + 1.4, 'none in the clearing'); } assert.ok(BA.size - B.size < 6); }
+});
+test('berries are within a minute\'s walk of each landing place, and all over the lowland woods', () => {
+  const all = [...BA.values()], minute = 60 * 1.6; for (const p of LANDING) { const n = all.filter(([x, z]) => Math.hypot(x - p.x, z - p.z) < minute * 0.85).length; assert.ok(n >= 5, p.x + ': ' + n); }
+  // (of the lowland woods, sampled where the land's trees stand: how many places have a bush within 60 m)
+  let near = 0, woods = 0; const T = L.trees; for (let t = 0; t < T.length; t += 6 * 17) { const k = L.cellAt(T[t], T[t + 1]); if (T[t + 4] < 0.08 || k < 0 || L.height[k] > 80 || L.slope[k] > 20) continue; woods++; if (all.some(([x, z]) => Math.hypot(x - T[t], z - T[t + 1]) < 60)) near++; } assert.ok(woods > 100); assert.ok(near / woods > 0.9, near + ' of ' + woods);
+  // (a person can stand beside each: on soil, on ground he walks, dry, no trunk in it)
+  for (const [x, z] of all) { const k = L.cellAt(x, z); assert.equal(L.kind[k], 2); assert.ok(L.slope[k] <= 32); }
+});
+test('a bush picked is bare at once, its berries come back by the clock, and that is kept', () => {
+  const S = makeStore({ land: 'x' }); assert.ok(S.laden(5)); S.pick(5); assert.ok(!S.laden(5)); assert.equal(ripeAt(S.picked(5)), 0); S.tick(DAYS.berries * 0.6); assert.ok(ripeAt(S.picked(5)) > 0.1 && !S.laden(5));
+  const B = makeStore({ land: 'x', saved: JSON.parse(JSON.stringify(S.saved())) }); assert.ok(!B.laden(5)); assert.ok(Math.abs(B.picked(5) - S.picked(5)) < 1e-3); B.tick(DAYS.berries * 0.41); assert.ok(B.laden(5)); assert.equal(ripeAt(B.picked(5)), 1); assert.deepEqual(B.saved().bushes, []); assert.ok(S.laden(6));
+  let was = 0; for (let a = 0; a <= DAYS.berries; a += 0.01) { assert.ok(ripeAt(a) >= was); was = ripeAt(a); }
+});
+test('what the worker is handed to grow a young tree can be handed to it', () => {
+  // (the island's kinds that give wood are plain changes of these three (kinds.js); the ivy one of them wears has a function in its recipe, so it goes by its name)
+  for (const k of ['banyan', 'roundCrown', 'palm']) structuredClone(RECIPE[k]); assert.throws(() => structuredClone(RECIPE.ivyClimbing)); structuredClone({ id: RECIPE.ivyClimbing.id, leaf: RECIPE.ivyClimbing.leaf });
 });

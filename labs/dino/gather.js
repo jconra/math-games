@@ -7,7 +7,9 @@
 // THE ONE PLACE FOR HOW LONG THINGS TAKE, in days of the island (one is 30 minutes of play). Stand-ins, to be changed here:
 //   stump   how long a stump stands before anything shows
 //   grown   a tree felled is a tree again, as big as the old one and giving wood, this long after it went down
-export const DAYS = { stump: 0.5, grown: 8 };
+//   berries a bush picked bare is full of ripe berries again this long after
+// (a boulder that is split is gone for good)
+export const DAYS = { stump: 0.5, grown: 8, berries: 1 };
 
 // WHICH TREES GIVE WOOD: those with one trunk of real wood. A clump of bamboo, a banana, a tree fern and a horsetail are stems and leaves:
 // they stand in a walker's way and cannot be felled.
@@ -16,6 +18,8 @@ export const givesWood = (kind) => WOOD.includes(kind);
 
 // NAMES THAT NEVER CHANGE: a tree's is its number in the land file, 't' and a number, so it is the same on every load, at every quality and
 // whatever clearing is cut. (jungle.js numbers a tree fern that is not the land file's own under -1: 'u' and a number.)
+export const bushId = (n) => 'b' + n;          // (a berry bush's number: jungle.js BERRY)
+export const rockId = (n) => 'r' + n;          // (a boulder's: its number in the land file)
 export const treeId = (n) => (n >= 0 ? 't' + n : n < -1 ? 'u' + (-2 - n) : null);
 export const numberOf = (id, letter = 't') => (typeof id === 'string' && id[0] === letter && /^\d+$/.test(id.slice(1)) ? +id.slice(1) : -1);
 
@@ -33,25 +37,31 @@ export const stepGrowth = (i) => (STEPS[i] + STEPS[i + 1]) / 2;
 const ease = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const stumpDown = (g) => ease(0.16, 0.45, g), stumpGrey = (age) => 1 - Math.exp(-age / 1.2);
 
+// HOW BIG AND RIPE A PICKED BUSH'S NEW BERRIES ARE, `age` days after: none for a while, then green and small, swelling, red at the last
+export const ripeAt = (age) => ease(0.3 * DAYS.berries, DAYS.berries, age);
+
 // WHAT IS DOWN, SINCE WHEN. Its clock counts the island's own days while the island runs (tick), from 0 at each load, and what is kept for the
 // next load is how long ago each thing was, so nothing hangs on what the clock said.
 //   const S = makeStore({ land, saved })   S.tick(days)   S.fell(n)   S.age(n) (days, or -1: standing)   S.saved()
+//   S.pick(n) a bush picked   S.picked(n) (days since, or -1)   S.laden(n) does it carry ripe berries   S.split(n) a boulder split   S.isSplit(n)
 // `saved` from another land, or that is not this piece's, is left out (S.refused says why)
 export const VERSION = 1;
 export function makeStore({ land, saved = null } = {}) {
   let now = 0, refused = '';
-  const trees = new Map();
+  const trees = new Map(), bushes = new Map(), rocks = new Set();
   const take = (list, map, most) => { if (Array.isArray(list)) for (let i = 0; i + 1 < list.length; i += 2) if (Number.isInteger(list[i]) && list[i] >= 0 && isFinite(list[i + 1]) && list[i + 1] >= 0 && list[i + 1] < most) map.set(list[i], -list[i + 1]); };
   if (saved) {
     if (saved.v !== VERSION) refused = 'another version'; else if (saved.land !== land) refused = 'another land';
-    else take(saved.trees, trees, DAYS.grown);
+    else { take(saved.trees, trees, DAYS.grown); take(saved.bushes, bushes, DAYS.berries); if (Array.isArray(saved.rocks)) for (const n of saved.rocks) if (Number.isInteger(n) && n >= 0) rocks.add(n); }
   }
   const ages = (map, most) => { const out = []; for (const [n, since] of map) if (now - since < most) out.push(n, Math.round((now - since) * 1000) / 1000); return out; };
   return {
     trees, refused, get now() { return now; }, tick(d) { if (d > 0 && isFinite(d)) now += d; },
     fell(n) { trees.set(n, now); }, age: (n) => (trees.has(n) ? now - trees.get(n) : -1), grown(n) { trees.delete(n); },
-    // (plain data, about 14 letters a tree: [number, days ago, number, days ago, ...])
-    saved: () => ({ v: VERSION, land, trees: ages(trees, DAYS.grown) }),
+    bushes, pick(n) { bushes.set(n, now); }, picked: (n) => (bushes.has(n) ? now - bushes.get(n) : -1), laden: (n) => !(bushes.has(n) && now - bushes.get(n) < DAYS.berries), ripe(n) { bushes.delete(n); },
+    rocks, split(n) { rocks.add(n); }, isSplit: (n) => rocks.has(n),
+    // (plain data, about 14 letters a tree: [number, days ago, number, days ago, ...]; the boulders split: [number, ...])
+    saved: () => ({ v: VERSION, land, trees: ages(trees, DAYS.grown), bushes: ages(bushes, DAYS.berries), rocks: [...rocks] }),
   };
 }
 
