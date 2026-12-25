@@ -24,6 +24,26 @@ export function makeStepIn() {
   };
   return S;
 }
+// AFTER YOU: you mean to go through the door and your partner is in it (they follow you out, and you have turned round): they step out of it on their
+// own side, and stand clear till you are through or want it no more.
+//   makeAfterYou() .step(dt, { you, wish, her }) -> null, or [x, z] to go to (their own place: stand).  wish: the way you push to go, [x, z], or null
+export const AFTER = { ahead: 2.2, wide: 1.2, frame: 0.62, deep: 0.75, side: [0.68, 1.25], stand: [9.38, 11.2], line: [9.42, 10.7], in: 0.2, keeps: 0.8, most: 5 };
+export function makeAfterYou() {
+  const G = { on: false, z: 0, x: 0, t: 0, idle: 0 };
+  G.step = (dt, { you, wish, her }) => {
+    const A = AFTER, out = you[1] > 10, toward = wish && (out ? wish[1] < -0.4 : wish[1] > 0.4) && Math.abs(you[0]) < A.wide && Math.abs(you[1] - 10) < A.ahead;
+    if (!G.on) {
+      if (!toward || Math.abs(her[0]) > A.frame || Math.abs(her[1] - 10) > A.deep) return null;
+      // (which side of the door they step to: the one they stand on, when they are in its very middle the one you come from the other side of; and to whichever hand is further from you)
+      G.on = true; G.t = G.idle = 0; G.z = Math.abs(her[1] - 10) < 0.12 ? (out ? 0 : 1) : her[1] > 10 ? 1 : 0; G.x = Math.sign(Math.abs(her[0] - you[0]) > 0.1 ? her[0] - you[0] : her[0] || 1) * A.side[G.z];
+    }
+    G.t += dt; G.idle = toward ? 0 : G.idle + dt; if (G.idle > A.keeps || G.t > A.most) { G.on = false; return null; }
+    // (first straight out of the frame, then aside)
+    const clear = G.z ? her[1] > A.line[1] - 0.05 : her[1] < A.line[0] + 0.05, to = clear ? [G.x, A.stand[G.z]] : [Math.max(-A.in, Math.min(A.in, her[0])), A.line[G.z] + (G.z ? 0.08 : -0.08)]; return Math.hypot(to[0] - her[0], to[1] - her[1]) < 0.1 ? [...her] : to;
+  };
+  G.forget = () => { G.on = false; };
+  return G;
+}
 // THE TEST, WATCHED: how your partner stands through it, by the seconds still to the flash (null: held): what they look at ('you', 'clock' or
 // 'machine'), and how far their hand is out to the control they press (0 to 1): it is down on it as the charge begins
 export const TEST = { settle: 1.8, looks: [[5.75, 'you'], [5.05, 'hand'], [3.7, 'clock'], [2.5, 'machine'], [1.75, 'you'], [-9, 'machine']], out: [5.7, 5.05], back: [4.75, 4.15] };

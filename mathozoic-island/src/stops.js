@@ -36,7 +36,7 @@ export function makeWays({ walls, land }) {
   // PEOPLE KEEP THEIR DISTANCE: `bodies`, the places of those who do (you and your partner): no step of one brings their middles nearer than an arm's
   // length, on the level or on a bank: they go round each other, or stand. Someone pushed at for a while without giving way is squeezed past, so
   // that nobody can shut another in. W.tight: they are in the small room with its one door, where you may be standing right in their way: held up by
-  // you there, your partner squeezes past you too
+  // you there, your partner squeezes past you too, and you past them sooner
   W.tight = false; let sec = 0; const mate = { held: 0, by: false, idle: 0 };
   W.bodies = []; let pushed = 0, squeeze = false, idle = 0, side = 0, turned = 0; W.tick = (dt) => { sec = dt; mate.idle += dt; if (mate.idle > 0.4) mate.held = 0; if (mate.by && (!W.tight || mate.idle > 0.5 || (W.bodies.length > 1 && Math.hypot(W.bodies[0].x - W.bodies[1].x, W.bodies[0].z - W.bodies[1].z) >= OUT.apart + 0.05))) mate.by = false; idle += dt; if (idle > 0.4) { pushed = 0; side = 0; turned = 0; } if (squeeze && (idle > 0.5 || (W.bodies.length > 1 && Math.hypot(W.bodies[0].x - W.bodies[1].x, W.bodies[0].z - W.bodies[1].z) >= OUT.apart + 0.2))) squeeze = false; };
   const kindly = (pos, x0, y0, z0, r, doorsOpen) => {
@@ -47,7 +47,7 @@ export function makeWays({ walls, land }) {
       const go = Math.hypot(pos.x - x0, pos.z - z0), R = Math.min(least, d0), a0 = Math.atan2(x0 - o.x, z0 - o.z), da = Math.atan2(Math.sin(Math.atan2(pos.x - o.x, pos.z - o.z) - a0), Math.cos(Math.atan2(pos.x - o.x, pos.z - o.z) - a0)), s = (you && side) || Math.sign(da) || 1, a = a0 + s * go * 0.8 / R, x = o.x + Math.sin(a) * R, z = o.z + Math.cos(a) * R, f = fits(x, z);
       if (f != null) pos.set(x, f, z); else pos.set(x0, y0, z0);
       // (you: one side, then the other; let by at last if neither can be gone and you go on pushing)
-      if (you) { idle = 0; side = s; pushed += sec; if (f == null) { side = -s; if (++turned > 2 && pushed > OUT.pushed) squeeze = true; } }
+      if (you) { idle = 0; side = s; pushed += sec; if (f == null) { side = -s; if (++turned > 2 && pushed > (W.tight ? OUT.lets : OUT.pushed)) squeeze = true; } }
       else if (W.tight) { mate.idle = 0; if (Math.hypot(pos.x - x0, pos.z - z0) < go * 0.3) mate.held += sec; if (mate.held > OUT.lets) mate.by = true; }
     }
   };
@@ -67,11 +67,13 @@ export function makeWays({ walls, land }) {
   W.move = (pos, dx, dz, r, doorsOpen) => {
     const L = land(), x0 = pos.x, z0 = pos.z, y0 = pos.y; if (!L) { walls.move(pos, dx, dz, r, doorsOpen); ducks(pos, x0, y0, z0, dx, dz, r, doorsOpen); roundIt(pos, x0, y0, z0, dx, dz, r, doorsOpen); const got = Math.hypot(pos.x - x0, pos.z - z0); kindly(pos, x0, y0, z0, r, doorsOpen); return Math.min(got, Math.hypot(pos.x - x0, pos.z - z0)); }
     const k = paceIn(L.waterDepthAt(x0, z0)); dx *= k; dz *= k;
-    const [x, z] = step(x0, z0, dx, dz, near(L, x0, z0).shapes);
+    const [x, z] = step(x0, z0, dx, dz, near(L, x0, z0).shapes), fl = walls.floorAt(x0, z0, y0 + 0.5, 1.3), onFloor = fl != null && Math.abs(fl - y0) < 0.15;
     // (the whole step; if water or a slope stops it, its two halves one at a time, so a walker slides along a bank)
     for (const [ax, az] of [[x - x0, z - z0], [x - x0, 0], [0, z - z0]]) {
       if (Math.abs(ax) + Math.abs(az) < 1e-7) continue;
-      const got = walls.move(pos, ax, az, r, doorsOpen); ducks(pos, x0, y0, z0, ax, az, r, doorsOpen);
+      let got = walls.move(pos, ax, az, r, doorsOpen); ducks(pos, x0, y0, z0, ax, az, r, doorsOpen);
+      // (on the lab's own floor, walking on: round a chair, or off the jamb and in at a door, as before there was a land outside)
+      if (onFloor && ax === x - x0 && az === z - z0) { roundIt(pos, x0, y0, z0, ax, az, r, doorsOpen); got = Math.max(got, Math.hypot(pos.x - x0, pos.z - z0)); }
       if (mayStand(outsideOf(L, walls, y0), x0, z0, pos.x, pos.z)) { kindly(pos, x0, y0, z0, r, doorsOpen); return Math.min(got, Math.hypot(pos.x - x0, pos.z - z0)); }
       pos.set(x0, y0, z0);
     }

@@ -28,7 +28,7 @@ import { makeMeeting, turnsTo, LATE } from './meeting.js?v=1';
 import { roundOff, makeWay, makeGuide, makeArrive } from './guide.js?v=1';
 import { makeFollow } from './follow.js?v=1';
 import { makeComes } from './comes.js?v=1';
-import { within, clearOfDoor, makeWatcher, makeStepIn, makeInside, through } from './control.js?v=1';
+import { within, clearOfDoor, makeWatcher, makeStepIn, makeInside, makeAfterYou, through } from './control.js?v=1';
 import { OUT, makeWays, spotNear, roomFor } from './stops.js?v=3';
 import { makeDoor, offer, DOOR } from './door.js?v=1';
 import { makeHands } from './hand.js?v=1';
@@ -166,6 +166,7 @@ function talk(dt) {
   for (const s of people.seated) { const d = going ? { look: sees(partner.pos.x, partner.pos.z) || clock % 7 < 4 ? 'partner' : 'you', do: null } : turnsTo(s.id, now, lastBeat); s.step(dt, { look: whoAt(d.look), do: d.do }); }
   return now;
 }
+const afterYou = makeAfterYou(); let wish = null;
 function partnerStep(dt) {
   const st = opening.step; others.length = 0;                             // (you and they keep an arm's length apart by themselves: stops.js W.bodies)
   if (st === 'talk') { const now = nowBeat, d = turnsTo('partner', now, lastBeat), p = whoAt(d.look); people.walk(dt, partner, null, 0, { face: d.look === 'you' ? face(partner, me.pos) : lab.heading(ROUND), others }); people.heed(partner, p, d.do === 'speak' ? 'speak' : d.do ? 'listen' : null); return; }
@@ -180,8 +181,11 @@ function partnerStep(dt) {
   people.hold(partner, null);
   if (st === 'dark') { people.walk(dt, partner, null, 0, { face: opening.t > 0.9 ? face(partner, me.pos) : null, others }); people.heed(partner, opening.said || opening.t > 1.4 ? whoAt('you') : v1.copy(places.window.look)); return; }
   // (you, back in the control room: your partner comes in with you and stands clear of the door, so that it can be shut)
-  const pp = planOf(partner.pos), inTheirWay = ([x, z]) => Math.abs(x) < 0.55 && z > 8.8; ways.tight = (st === 'out' || st === 'door') && inRoom(me.pos) && Math.abs(pp[0]) < 3 && pp[1] < 12.2; if (st === 'out' && inRoom(me.pos) && Math.abs(pp[0]) < 3 && pp[1] < 12.2) {
-    after.track(me.pos); const g = inside.step(dt, { me: flat(partner.pos), you: flat(me.pos), look: view.yaw, tight: pp[1] > 9.5 && inTheirWay(planOf(me.pos)) }); people.walk(dt, partner, g.v ? g.to : null, g.v, { face: g.done ? face(partner, me.pos) : null, others }); idleLook(dt, g.v > 0); return;
+  const pp = planOf(partner.pos), mp = planOf(me.pos), byIt = ([x, z]) => Math.abs(x) < 1.2 && Math.abs(z - 10) < 1.4, inTheirWay = ([x, z]) => Math.abs(x) < 0.55 && z > 8.8, aside = st === 'out' ? afterYou.step(dt, { you: mp, wish, her: pp }) : null;
+  ways.tight = (st === 'out' || st === 'door') && ((inRoom(me.pos) && Math.abs(pp[0]) < 3 && pp[1] < 12.2) || (byIt(mp) && byIt(pp)));
+  if (aside) { after.track(me.pos); inside.forget(); const d = Math.hypot(aside[0] - pp[0], aside[1] - pp[1]); people.walk(dt, partner, d > 0.05 ? flat(P3([aside[0], 0, aside[1]])) : null, d > 0.05 ? 1.5 : 0, { face: d > 0.05 ? null : face(partner, me.pos), others }); idleLook(dt, d > 0.05); return; }
+  if (st === 'out' && inRoom(me.pos) && Math.abs(pp[0]) < 3 && pp[1] < 12.2) {
+    after.track(me.pos); const g = inside.step(dt, { me: flat(partner.pos), you: flat(me.pos), look: view.yaw, tight: pp[1] > 9.5 && inTheirWay(mp) }); people.walk(dt, partner, g.v ? g.to : null, g.v, { face: g.done ? face(partner, me.pos) : null, others }); idleLook(dt, g.v > 0); return;
   }
   inside.forget();
   const doorway = Math.abs(planOf(partner.pos)[1] - 10) < 1.2 || Math.abs(planOf(me.pos)[1] - 10) < 1.2;
@@ -217,6 +221,8 @@ let kept = false; const insideOnly = (head, dir, want) => { const z = planOf(hea
 function step(dt, ext = null) {
   clock += dt; ways.newFrame(); ways.tick(dt); slope.off();
   if (input.tap('KeyV')) eyes(); if (input.tap('KeyE') || input.tap('Enter')) use(); const look = ext?.look || input.takeLook(), zoom = input.takeZoom(), move = ext?.move || input.move, run = ext?.run ?? input.run;
+  // (the way you push to go, in the plan: for whoever is in the doorway before you)
+  { const a = view.yaw, s = Math.sin(a), c = Math.cos(a), p0 = planOf(me.pos); wish = move.mag > 0.3 && !hands.on ? planOf(v0.set(me.pos.x + s * move.y - c * move.x, me.pos.y, me.pos.z + c * move.y + s * move.x)).map((v, i) => (v - p0[i]) / Math.max(1e-6, Math.hypot(move.x, move.y))) : null; }
   const here = watcher.step(dt, { p: planOf(me.pos), speed: me.speed, window: WINDOW_AT }), both = arrive.done && here;      // (come in to watch, wherever you stand to do it: control.js)
   if (!held) for (const e of opening.update(dt, { heard: sounds.heard || HOLD, both, youIn: here, ready: isleReady, since: lab.S.after ? lab.experiment.since : null, door: door.at })) { log.push({ t: +clock.toFixed(2), e }); DO[e](); }
   watch(dt);

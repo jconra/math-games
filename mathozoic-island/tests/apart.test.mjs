@@ -24,3 +24,8 @@ test('you stand right before a doorway, your partner in it: in the small room th
     if (tight) { assert.ok(i === way.length && t < 5, `x ${x}, dt ${dt}: she is at ${her.x.toFixed(2)}, ${her.z.toFixed(2)} after ${t.toFixed(1)} s`); assert.ok(least >= OUT.slips - 1e-6, 'nearest ' + least); } else assert.ok(least > OUT.apart - 0.01, 'nearest ' + least);
   }
 });
+test('a little beside the middle of an open door, walking straight on: off the jamb and through, with the land outside there too', () => {
+  const free = (x, y, z) => Math.abs(z - 3) > 0.45 || Math.abs(x) < 0.22, land = { heightAt: () => 0, waterDepthAt: () => 0, near: () => ({ trunks: [], animals: [], boulders: [] }) }, walls = { ...room(), free, move(p, dx, dz) { for (const [a, b] of [[dx, dz], [dx, 0], [0, dz]]) if (free(p.x + a, 0, p.z + b)) { p.x += a; p.z += b; return Math.hypot(a, b); } return 0; } };
+  for (const L of [null, land]) for (const x of [0.25, 0.35, -0.5]) { const W = makeWays({ walls, land: () => L }), p = walk(W, v(x, 1.5), 0, 0.04, 100); assert.ok(p.z > 3.6, `${L ? 'land' : 'yard'}, from ${x}: stopped at ${p.x.toFixed(2)}, ${p.z.toFixed(2)}`); }
+  const W = makeWays({ walls, land: () => land }), p = walk(W, v(2, 1.5), 0, 0.04, 100); assert.ok(p.z < 2.6 && Math.abs(p.x - 2) < 1e-9, 'a wall is a wall');
+});
