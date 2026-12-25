@@ -25,7 +25,7 @@ import { Grip } from '../../labs/holo-ui/grip.js?v=1';
 import { Panel } from '../../labs/holo-ui/holo.js?v=3';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=2';
 import { RULES } from './rules.js?v=1';
-import { makeNeeds, slowed } from './needs.js?v=1';
+import { makeNeeds, slowed, gait } from './needs.js?v=1';
 import { makeGround } from './ground.js?v=1';
 import { makeShade } from './light.js?v=1';
 
@@ -60,8 +60,8 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
     pick: (id) => { hold(id && id === S.hand ? null : id); changed(); }, drop: (id, n) => { const [x, z] = [Math.sin(me.heading), Math.cos(me.heading)]; ground.put(id, n, me.pos.x + x * 0.95, me.pos.z + z * 0.95); changed(); } };
   const own = makeInventory(A), beam = makeBeam(A), needs = makeNeeds({ vital, aDay: rules.aDay, day, on: () => own.dirty() }), hungry = makeHungry(scene), over = new THREE.Vector3();
   const ground = makeGround({ scene, heightAt, take: (id, n, from, more) => take(id, n, from, more), changed: () => changed() });
-  // (out at the edge of what the ball left, clear of the wall and what hangs from the ceiling there; its light comes from over the door)
-  const out = (m, up) => new THREE.Vector3(Math.sin(facing), 0, Math.cos(facing)).multiplyScalar(m).add(doorAt).setY(doorAt.y + up); over.copy(out(2.9, 2.2)); const lintel = out(0.3, 2.1);
+  // (out in front of what the ball left, clear of the wall, what hangs from the ceiling there and the roof's edge; its light comes from over the door)
+  const out = (m, up) => new THREE.Vector3(Math.sin(facing), 0, Math.cos(facing)).multiplyScalar(m).add(doorAt).setY(doorAt.y + up); over.copy(out(4, 1.95)); const lintel = out(0.3, 2.1);
   // a word of light in the corner
   let say = '', sayFor = 0; const word = new Panel({ s: 1, w: 260, h: 30, depth: false, order: 74, draw: (g) => { const w = widthOf(say, 14); film(g, 16 + w / 2, 17, w, 26, A.film); write(g, say, 16, 22, 14, { colour: '#ffffff' }); } }); word.speed = 6; hud.add(word.group);
 
@@ -87,7 +87,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
       for (let i = 1; i <= 5; i++) if ((input.tap('Digit' + i) | input.tap('Numpad' + i)) && on) { const id = A.row()[i - 1]; if (id) A.pick(id); }
       grip.before(dt);
     },
-    push: (move) => slowed(move, C.slow),
+    push: (move) => slowed(move, C.slow), gait: (run) => gait(run, C.slow, me.speed, me.c.stride.Run),
     // after you are walked and the camera is placed. hour: the island's, or null while its clock is not yet yours
     update(dt, { hour = null, sign = true } = {}) {
       A.t += dt; grip.after(dt, me.speed); if (hour != null) needs.at(hour);

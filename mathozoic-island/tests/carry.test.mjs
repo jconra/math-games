@@ -1,7 +1,7 @@
 // What fits, food and water by the island's clock, a hungry walk, and the numbers nobody has decided (src/rules.js, src/needs.js, labs/holo-ui/logic.js).
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
 import { RULES } from '../src/rules.js';
-import { gone, makeNeeds, slowed } from '../src/needs.js';
+import { gone, makeNeeds, slowed, gait } from '../src/needs.js';
 import { store, add, fits, count, weight, pace, ITEMS, toolsIn } from '../../labs/holo-ui/logic.js';
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, a + ' is not ' + b), SRC = new URL('../src/', import.meta.url);
@@ -38,6 +38,9 @@ test('a drink fills up as much as fits, and says how much that was', () => {
 test('hunger slows a push by the lab\'s pace, on the keys and on the stick, and still lets you move', () => {
   const keys = { x: 0, y: 1, mag: 1 }, as = (m) => Math.min(1, m.mag * 1.25); assert.equal(slowed(keys, pace(100)), keys); near(as(slowed(keys, pace(0))), 0.5); near(as(slowed(keys, pace(12.5))), pace(12.5));
   const soft = { x: 0, y: 1, mag: 0.4 }; near(as(slowed(soft, 0.5)), 0.25); assert.ok(slowed({ x: 0, y: 1, mag: 0.09 }, 0.5).mag >= 0.08); assert.equal(slowed({ x: 0, y: 0, mag: 0 }, 0.5).mag, 0);
+});
+test('a hungry run stays a run, its steps as long as the ground covered; fed, or walking, the walker\'s own choice', () => {
+  assert.deepEqual(gait(true, 0.5, 2.3, 2.6), { clip: 'Run', clipSpeed: 2.3 / 2.6 }); assert.equal(gait(true, 1, 4.6, 2.6), null); assert.equal(gait(false, 0.5, 0.8, 2.6), null); assert.equal(gait(true, 0.5, 0.4, 2.6), null, 'setting off');
 });
 test('the number keys: the same tool on the same key whichever slot it is in', () => {
   assert.deepEqual(toolsIn(store(100, 12, [['wood', 1], ['axe', 1]])), ['axe', null, null, null, null]); assert.deepEqual(toolsIn(store(100, 12, [['axe', 1], ['spear', 1]])), ['spear', 'axe', null, null, null]);

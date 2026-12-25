@@ -182,7 +182,7 @@ function step(dt, ext = null) {
   // you
   tryTake(); others.length = 0; others.push(partner); partner.walking = partner.speed > 0.2; for (const s of people.seated) others.push(s.body ||= { pos: s.at.clone().setY(me.pos.y), walking: false });
   if (view.own && !(move.mag > 0.08)) me.heading = turnTo(me.heading, view.yaw, 7 * dt);
-  carry.before(dt, lab.S.after && opening.after('door') && !held); me.update(dt, { move: carry.push(move), run, yaw: view.yaw, others }); people.pace(me); walked += me.speed * dt; people.heed(me, null);
+  carry.before(dt, lab.S.after && opening.after('door') && !held); me.update(dt, { move: carry.push(move), run, yaw: view.yaw, others, ...carry.gait(run) }); people.pace(me); walked += me.speed * dt; people.heed(me, null);
   if (opening.step === 'talk') { talk(dt); } else if (people.seated.length) talk(dt);
   partnerStep(dt);
   // (someone standing outdoors is kept on the ground as it is drawn just now: it is drawn finer near you and coarser far off)
@@ -256,7 +256,7 @@ async function goOn() {
     if (p) { me.place(v0.set(p[0], y(...p), p[1]).clone(), HERE.heading); const s = [p[0] - Math.cos(HERE.yaw) * 1.2, p[1] + Math.sin(HERE.yaw) * 1.2], q = spotNear(...s, (x, z) => Math.hypot(x - p[0], z - p[1]) > 0.9 && ok(x, z)); if (q) partner.place(v0.set(q[0], y(...q), q[1]).clone(), HERE.yaw + 0.3); }
     view.own = HERE.own; view.snap(me.pos, HERE.yaw);
   }
-  for (let i = 0; i < 12; i++) { step(0.01); draw(0.01); await new Promise((r) => requestAnimationFrame(r)); }
+  for (let i = 0; i < 12; i++) { step(0.04); draw(0.04); await new Promise((r) => requestAnimationFrame(r)); }
 }
 // (?take=: what the gathering round will do, without the gathering: from the ground a little in front of you, one kind after another)
 function tryTake() { if (Q.has('take') && opening.step === 'out' && !held && opening.t > 10) { const all = listOf('take'); Q.delete('take'); let k = 0; for (const [id, n] of all) tryOne(id, n, k++); } }

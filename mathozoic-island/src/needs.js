@@ -19,3 +19,6 @@ export function makeNeeds({ vital, aDay, day = 1, on = () => {} }) {
 // a push on the keys or the stick, made weaker by how hungry you are: slow is the lab's pace(food), 1 to 0.5. (player.js reads a push as
 // min(1, 1.25 of it), so that is what is slowed; a push too small to move anyone stays one, and one that moved you still does)
 export const slowed = (move, slow) => (slow >= 1 || move.mag < 0.08 ? move : { x: move.x, y: move.y, mag: Math.max(0.08, slow * Math.min(1, move.mag * 1.25) / 1.25) });
+// a hungry run at its slowest is slower than the walking clip is made for, so its feet would slide: the running clip is kept, at the pace of the
+// ground. Gives what player.js update takes besides, or nothing. stride: metres a second of the running clip as it was made
+export const gait = (run, slow, speed, stride) => (run && slow < 1 && speed > 1.75 ? { clip: 'Run', clipSpeed: speed / stride } : null);
