@@ -135,6 +135,25 @@ localStorage.setItem('island', JSON.stringify(isle.saved()));
 - **Where the bushes are**: `jungle.js` `BERRY`: in the lowland woods one thicket to about 34 m, and five round each of the landing places 24 to 75 m off, on ground that can be walked. Never in a clearing
 - **The boulders** are the land file's, where they were always (the animals have gone round them all along; after one is split they still go round where it stood). `?berries=2` or `3` in the address shows the two other bushes that were tried
 
+## Fences
+
+A wood fence, put up a piece at a time along a line of points. The posts stand exactly where the plan in light draws them (`labs/holo-ui/logic.js` `postsAlong`, the one sum). Until a piece is built nothing of it is drawn, and until a line is laid none of the code that draws fences is loaded.
+
+```js
+const id = isle.fence.lay({ points: [[x, z], ...], closed: true, gates: [4], look: 'rails' });   // the line is known; nothing stands
+isle.fence.build(ids);  isle.fence.takeDown(ids);          // pieces go up and come down, any of them, in any order
+isle.fence.open(pieceId, [me.x, me.z]);  isle.fence.shut(pieceId);     // a gate; it opens away from who stands there
+```
+
+- **`plan(run)`**: what a line would make, nothing kept: `{ posts, pieces }`. **`run(id)`**: a laid one with its pieces, **`runs()`** the ids, **`forget(id)`** lets one go of which nothing stands
+- **A piece**: `id` (`'f1.12'`), `n` along the line, `a` and `b` (the feet of its two posts, `[x, y, z]`), `gate`, `built`, `open`, and `ok`, `why`, `ids`: whether it can stand there; what is against it (`'water'` over the knee, `'cliff'`, `'tree'`, `'boulder'`, `'lab'`, `'edge'`); and the trees and boulders in its way, named as `near()` names them, for the game to have cleared with `fell` and `split`. `build` builds what it is told: whether a piece that is not `ok` may be asked for is the game's rule
+- **What stands in the way of a person**: `near(x, z, r).fences`; hand it on, `things({ ...near, fences })` in `walk.js`. An open gate is its two posts and its leaf, where the leaf is drawn
+- **The animals** are kept out by the simulation itself (`labs/ecosystem-rt/fence.js`): they walk along it, their way-finding goes round it and through what is open. `STOPS` there says whom a wood fence stops: everybody on foot. Fliers go over
+- **An animal inside a ring as it closes** stays inside, and lives as long as there is water and food in there. An open gate lets out who fits through it: small animals and the middling ones; the big ones need two pieces out
+- **Saved** with everything else by `isle.saved()`; a save from before there were fences opens as ever, and one without a fence says nothing of fences
+- **Stand-ins**, each in one place: which look when nobody says, and how high each is (`fence.js` `LOOK`, `LOOKS`); a gate's width (`GATE`); where a piece cannot stand (`GROUND`); whom it stops (`STOPS`)
+- **Its two dials** are `BUILT` in `dials.js`: `fenceFine` (how much rope, bark and roundness close by) and `fenceFull` (how far off a fence is drawn so). They stand apart from `DIALS` because every entry there must be in the game's own table: a game that builds fences hands these two to its governor as well
+
 ## The night
 
 The sun sets about 18:00 and rises about 6:00. At midnight the moon lights the island in a dim blue: the sky is dark blue with stars, and trunks, bushes and the way between them are plain to see for some tens of metres. A lamp would show, and nobody needs one to walk.
@@ -145,6 +164,8 @@ The sun sets about 18:00 and rises about 6:00. At midnight the moon lights the i
 
 What stands in front of him is named on the screen: **E**, or a tap on the picture, fells the tree, splits the boulder, picks the bush or tastes the water, and then takes away what lies there. **T**, or its button, makes the island's days go by 60 and 600 times as fast, to see things come back. **K** keeps the island in the browser and loads it again as it was; `?fresh=1` forgets it.
 
+The small menu at the top right has **Walk**, **Orbit** and **Fly** (the camera) and three windows. **Fence**: set corners by clicking the ground, or take a ring round the clearing; choose which pieces are gates and what it is made of; clear the way; build it one piece, one after another or all at once; take it down; open and shut its gates (**G** does the nearest one). The line is green where a piece can stand and red where not. **Go to**: the nearest herd, the fence, the clearing. **View**: the quality, how fast the days go by, and the fence's two dials.
+
 ## The files
 
-`island.js` the piece; `clearing.js` the clearing and the landing places; `firstsight.js` where a herd can be seen from a door; `dials.js`; `steps.js` long work a piece at a time; `walk.js`; `runworker.js` the simulation's worker when an hour is asked for; `terrain.js`, `land.js`, `groundTex.js` the ground; `water.js`, `waterland.js`, `sea.js` the water; `plants.js`, `jungle.js`, `kinds.js` the plants; `gather.js` what can be gathered and how it comes back (the rules), `felled.js`, `fall.js`, `cut.js`, `notch.js`, `growworker.js`, `bits.js` the felled tree, its stump and the young one, `berries.js` the berries growing back, `boulders.js`, `rock.js` the boulders; `sight.js` which trees stand between the camera and him; `bodies.js`, `driver.js`, `lod.js`, `models.js` the animals; `daylight.js`, `cloudSky.js`, `air.js` the light; `sound.js`, `breath.js` the sounds. Tests: `node --test labs/dino/tests/*.test.mjs`.
+`island.js` the piece; `clearing.js` the clearing and the landing places; `firstsight.js` where a herd can be seen from a door; `dials.js`; `steps.js` long work a piece at a time; `walk.js`; `runworker.js` the simulation's worker when an hour is asked for; `terrain.js`, `land.js`, `groundTex.js` the ground; `water.js`, `waterland.js`, `sea.js` the water; `plants.js`, `jungle.js`, `kinds.js` the plants; `fence.js` a fence's pieces, where they can stand and what is saved (plain sums), `fencing.js` `isle.fence`, `fencework.js` what a fence looks like; `tryfence.js` the try page's windows; `gather.js` what can be gathered and how it comes back (the rules), `felled.js`, `fall.js`, `cut.js`, `notch.js`, `growworker.js`, `bits.js` the felled tree, its stump and the young one, `berries.js` the berries growing back, `boulders.js`, `rock.js` the boulders; `sight.js` which trees stand between the camera and him; `bodies.js`, `driver.js`, `lod.js`, `models.js` the animals; `daylight.js`, `cloudSky.js`, `air.js` the light; `sound.js`, `breath.js` the sounds. Tests: `node --test labs/dino/tests/*.test.mjs`.
