@@ -26,6 +26,7 @@ await isle.loaded;                                    // the plants and the anim
 | `hour` | the hour of the island's day to arrive at, 0 to 24. The day stands still there until the first `frame()`. Left out: sunrise, 6 |
 | `clearing` | `{ x, z, y, r }`, see below |
 | `saved` | what `isle.saved()` gave the last time: the same stumps, young trees at their ages, picked bushes and split boulders. Left out, or from another land: an island where nothing has been touched |
+| `gather` | `false`: no berry bushes and no boulders drawn (`near()` then hands out neither), and the plants stand as they did before slice 2. The Dino Lab's own page has it so, and shows them with `?gather=1` |
 | `person` | true: leaves can thin out before the eye (see `frame`). Must be asked for here |
 | `settings` | the simulation's (`settingsWith({ seed })` from `labs/ecosystem-rt/settings.js`) |
 | `worker` | false runs the simulation on the page itself, for films |

@@ -118,6 +118,11 @@ test('the berry bushes: the same ones on every load and at every quality; never 
   same(bush(plantJungle(L, { step: 1, more: 1 })), BA, 'again'); same(bush(plantJungle(L, { step: 2, more: 0 })), BA, 'Potato has them all');
   for (const p of LANDING) { const C = { ...p, r: 12.5 }, B = bush(plantJungle(inClearing(L, C), { step: 1, more: 1 })); for (const [n, v] of B) { assert.deepEqual(v, BA.get(n)); assert.ok(Math.hypot(v[0] - C.x, v[1] - C.z) > C.r + 1.4, 'none in the clearing'); } assert.ok(BA.size - B.size < 6); }
 });
+test('gather: false: no berry bushes, and every plant of the island with them stands in the island without (it leaves out only what a bush or a stone stands on)', () => {
+  const N = plantJungle(L, { step: 1, more: 1, gather: false }); assert.equal(N.berry.length + N.berryBare.length, 0); let all = 0, now = 0;
+  for (const k of KINDS) { if (k.startsWith('berry')) continue; const has = new Set(); for (let i = 0; i < N[k].length; i += 4) has.add(N[k][i] + ',' + N[k][i + 2]); all += has.size; for (let i = 0; i < A[k].length; i += 4) { now++; if (!has.has(A[k][i] + ',' + A[k][i + 2])) assert.fail(k + ' at ' + A[k][i] + ', ' + A[k][i + 2]); } }
+  assert.ok(now < all && now > all * 0.98, now + ' of ' + all);
+});
 test('berries are within a minute\'s walk of each landing place, and all over the lowland woods', () => {
   const all = [...BA.values()], minute = 60 * 1.6; for (const p of LANDING) { const n = all.filter(([x, z]) => Math.hypot(x - p.x, z - p.z) < minute * 0.85).length; assert.ok(n >= 5, p.x + ': ' + n); }
   // (of the lowland woods, sampled where the land's trees stand: how many places have a bush within 60 m)
