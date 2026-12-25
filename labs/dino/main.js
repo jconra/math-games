@@ -27,12 +27,12 @@ import { nameOf } from '../ecosystem-rt/story.js?v=34';
 import { HAZE, SHADE } from './air.js?v=2';
 import { makeCamera } from './orbit.js?v=1';
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
-import { makeIsland, prepare } from './island.js?v=3';
+import { makeIsland, prepare } from './island.js?v=4';
 import { Body, makeMarks } from './bodies.js?v=17';
 import { BUDGET } from './lod.js?v=1';
 import { KIND_COLOUR } from './models.js?v=3';
 import { showCard, groupWord } from './card.js?v=24';
-import { LIMITS as SOUND_LIMITS } from './sound.js?v=5';
+import { LIMITS as SOUND_LIMITS } from './sound.js?v=6';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;

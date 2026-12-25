@@ -64,7 +64,7 @@
 //   bitten every second or two, and without it a bitten duck-bill cried every 2 s, the herd rule's pace).
 //   S.moments(list, 'hurt' | 'breath', { speed, jumped, now, place })   for each frame message's hurts and breaths
 //   S.setReach(callReach)   the run's "A call carries" (m, for a 1-tonne animal), from the world message's table
-export const PATCH_FILE = './audio/patch.js?v=5';
+export const PATCH_FILE = './audio/patch.js?v=6';
 export const CALL_STRIDE = 6;
 // the groups (the game's maker, 2026-12-17: "only a few types for each group"; the groups: SM/rigs/dino-voices/sounds.json),
 // each kind's id (species.js) and the patch of its call and its warning
