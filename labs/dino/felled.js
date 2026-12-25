@@ -126,7 +126,7 @@ export function makeFelled({ L, plants, group, renderer, store, heightAt, onTrou
       if (O.falling || opened.get(O.n) !== O) return; depth = Math.max(0, depth); if (depth === O.depth && tall === O.tall) return; O.depth = depth; O.tall = tall; if (!(depth > 0)) { stand(false); return; }
       const n = O.used = N.set(depth / O.s.size, Math.min(tall, DEEP_TALL) / O.s.size), part = (A, from, to) => { A.updateRange.offset = from; A.updateRange.count = to - from; A.needsUpdate = true; };
       for (const q in g.attributes) { const A = g.attributes[q]; part(A, N.from * A.itemSize, N.corners * A.itemSize); } part(g.index, N.fixed, n); if (O.b) O.b.mesh.geometry.setDrawRange(0, n); if (!O.away) stand(true);
-      const T = N.floor(), P = new Float32Array(T.length), K = new Float32Array(T.length / 3 * 4); for (let i = 0; i < T.length / 3; i++) { P[i * 3] = T[i * 3]; P[i * 3 + 1] = C.up + 0.002; P[i * 3 + 2] = T[i * 3 + 1]; K.set([1, 1, 1, 0.3 + 0.55 * Math.pow(1 - T[i * 3 + 2], 0.8)], i * 4); }
+      const T = N.floor(), P = new Float32Array(T.length), K = new Float32Array(T.length / 3 * 4); for (let i = 0; i < T.length / 3; i++) { P[i * 3] = T[i * 3]; P[i * 3 + 1] = C.up + 0.002; P[i * 3 + 2] = T[i * 3 + 1]; K.set([1, 1, 1, 0.1 + 0.68 * Math.pow(1 - T[i * 3 + 2], 1.1)], i * 4); }
       shade.geometry.dispose(); shade.geometry = new THREE.BufferGeometry(); shade.geometry.setAttribute('position', new THREE.BufferAttribute(P, 3)); shade.geometry.setAttribute('color', new THREE.BufferAttribute(K, 4));
     }
     function dimmed(k) { shade.material.opacity = k; shade.visible = k > 0.01 && G.on && O.out; }

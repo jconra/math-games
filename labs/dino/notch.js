@@ -10,7 +10,7 @@
 //   N.floor()         the floor that lies open, as [x, z, k] three a triangle: k 0 at the notch's back .. 1 at the bark
 import { CUT, HAIR, oneOf } from './cut.js?v=1';
 
-const mix = (a, b, t) => a + (b - a) * t;
+const OUT = [0, 0.5, 0.84, 1], mix = (a, b, t) => a + (b - a) * t;
 // The lines below are [w0, v0, w1, v1], w across and v out, each run along with the wood on its right hand.
 // (bark whose two edges do not quite meet, cut.js roundOf: the line's two loose ends joined straight across)
 function closed(segs) {
@@ -42,8 +42,8 @@ export function makeNotch({ index, at }, { face, up, way, top }) {
   const own = new Set(); for (let i = mid + 1; i < n0; i++) { const k = key(i); if (root.has(k)) own.add(find(k)); }
   for (const t of low) { const w = W0[t[0] * 4 + 3]; if (w === CUT) floor.push(t); else if (w > 200 && own.has(find(key(t[0])))) trunk.push(t); else loose.push(t); }
   // (room for the most corners a cut can want: two new ones a triangle of the trunk's, and its roof's)
-  const room = (trunk.length + floor.length) * 4 + trunk.length * 40 + 64, N = { at: {}, index: null, fixed: 0, from: n0, corners: n0, front, depth: 0, tall: 0 }; for (const k of names) { const { array, size } = at[k], A = new array.constructor((n0 + room) * size); A.set(array.subarray(0, n0 * size)); N.at[k] = { array: A, size }; }
-  const fixed = still.length * 3, all = new (n0 + room > 65535 ? Uint32Array : Uint16Array)(fixed + (loose.length + trunk.length * 8 + floor.length * 2) * 3 + trunk.length * 60); still.forEach((t, i) => all.set(t, i * 3)); N.index = all; N.fixed = fixed;
+  const room = (trunk.length + floor.length) * 4 + trunk.length * 60 + 256, N = { at: {}, index: null, fixed: 0, from: n0, corners: n0, front, depth: 0, tall: 0 }; for (const k of names) { const { array, size } = at[k], A = new array.constructor((n0 + room) * size); A.set(array.subarray(0, n0 * size)); N.at[k] = { array: A, size }; }
+  const fixed = still.length * 3, all = new (n0 + room > 65535 ? Uint32Array : Uint16Array)(fixed + (loose.length + trunk.length * 8 + floor.length * 2) * 3 + trunk.length * 150 + 2400); still.forEach((t, i) => all.set(t, i * 3)); N.index = all; N.fixed = fixed;
   const P = N.at.position.array, whole = (k) => !(at[k].array instanceof Float32Array);
   // how far the bark is from the middle at the cut on the way (x, z) from it
   const rim = (x, z) => { const l = Math.hypot(x, z) || 1, ux = x / l, uz = z / l; let far = 0; for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length], ax = p[0] - face.x, az = p[1] - face.z, bx = q[0] - face.x, bz = q[1] - face.z, c0 = ax * uz - az * ux, c1 = bx * uz - bz * ux; if ((c0 <= 0) === (c1 <= 0)) continue; const k = c0 / (c0 - c1); far = Math.max(far, mix(ax, bx, k) * ux + mix(az, bz, k) * uz); } return far || face.r; };
@@ -64,10 +64,14 @@ export function makeNotch({ index, at }, { face, up, way, top }) {
     // the slope: the wood between the bark and the notch's back
     const corner = (w, v, bark) => {
       const i = n++, o = v + back, x = dx * o + dz * w, z = dz * o - dx * w, l = Math.hypot(x, z), far = bark ? 1 : Math.min(1, l / rim(x, z)), q = far / (l || 1);
-      for (const k of names) { const { array: A, size: s } = N.at[k]; for (let c = 0; c < s; c++) A[i * s + c] = A[mid * s + c]; const j = i * s; if (k === 'position') { A[j] = face.x + x; A[j + 1] = up + rise * v; A[j + 2] = face.z + z; } else if (k === 'normal') { const f = whole(k) ? 127 : 1; A[j] = dx * rise / len * f; A[j + 1] = -f / len; A[j + 2] = dz * rise / len * f; } else if (k === 'uv') { A[j] = x * q; A[j + 1] = z * q; } else if (k === 'aColC') A[j] = Math.round(far * 255); else if (k === 'aColA') A[j + 3] = Math.round(mix(70, 235, Math.sqrt(Math.min(1, v / depth)))); }
+      for (const k of names) { const { array: A, size: s } = N.at[k]; for (let c = 0; c < s; c++) A[i * s + c] = A[mid * s + c]; const j = i * s; if (k === 'position') { A[j] = face.x + x; A[j + 1] = up + rise * v; A[j + 2] = face.z + z; } else if (k === 'normal') { const f = whole(k) ? 127 : 1; A[j] = dx * rise / len * f; A[j + 1] = -f / len; A[j + 2] = dz * rise / len * f; } else if (k === 'uv') { A[j] = x * q; A[j + 1] = z * q; } else if (k === 'aColC') A[j] = Math.round(far * 255); else if (k === 'aColA') A[j + 3] = Math.round(mix(80, 255, Math.sqrt(Math.min(1, v / depth)))); }
       return i;
     };
-    strips(closed(segs), (w0, w1, a0, a1, b0, b1, bark) => { const A = corner(w0, a0, bark), B = corner(w1, a1, bark), C = corner(w1, b1, true), D = corner(w0, b0, true); put(A, C, B); put(A, D, C); });
+    // (in small pieces, closest at the bark, or its rim of bark and its rings, which run from corner to corner, went astray on a trunk of few sides)
+    strips(closed(segs), (w0, w1, a0, a1, b0, b1, bark) => {
+      const n = Math.min(6, Math.ceil((w1 - w0) / (face.r * 0.25))); let was = null;
+      for (let i = 0; i <= n; i++) { const w = mix(w0, w1, i / n), a = mix(a0, a1, i / n), b = mix(b0, b1, i / n), row = OUT.map((k) => corner(w, mix(a, b, k), k === 1 || (k === 0 && bark))); if (was) for (let j = 1; j < row.length; j++) { put(was[j - 1], row[j], row[j - 1]); put(was[j - 1], was[j], row[j]); } was = row; }
+    });
     // (what else grew there: a leaf whose middle is where the notch is, or before it as far as the axe reaches, is gone with the bark it grew on)
     for (const t of loose) { const x = (P[t[0] * 3] + P[t[1] * 3] + P[t[2] * 3]) / 3, y = (P[t[0] * 3 + 1] + P[t[1] * 3 + 1] + P[t[2] * 3 + 1]) / 3, z = (P[t[0] * 3 + 2] + P[t[1] * 3 + 2] + P[t[2] * 3 + 2]) / 3, o = out(x, z) - back; if (o > 0 && o < depth + 0.3 && y < up + Math.min(tall, rise * o) + 0.03 && Math.abs(across(x, z)) < face.r * 1.6) continue; put(...t); }
     N.corners = n; return m;
