@@ -349,7 +349,7 @@ function loop(now) {
 const WAITS = 20000; let coverTo = 0, told = false;                   // (on a slow machine no longer than so for the island, once the rooms are ready)
 // (the slides left, stage.js: the questions as they were chosen there; the lab's own projector goes on from the last slide to the countdown, and the
 // rooms' lamps, low till now, come up as you rise from your seat: draw)
-function fromTheSlides() { gather.math = STAGE.math(); lab.slide(STAGE.picture.texture(), 0); lab.projector.uniforms.uTime.value = STAGE.picture.uniforms.uTime.value; lab.slide(null, 1.6); lab.dim(0); const M = STAGE.picture.machine; lab.root.add(M.group); M.show(false); }
+function fromTheSlides() { gather.math = STAGE.math(); lab.slide(STAGE.picture.texture(), 0); lab.projector.uniforms.uTime.value = STAGE.picture.uniforms.uTime.value; lab.slide(null, 0.5); lab.dim(0); const M = STAGE.picture.machine; lab.root.add(M.group); M.show(false); }
 const uncover = () => { covered = false; mark('shown'); input.enabled = true; if (STAGE.on) fromTheSlides(); $('wait').classList.add('gone'); setTimeout(() => { $('wait').hidden = true; $('wait').style.display = 'none'; }, 900); };
 // (each picture waited on to its end: the graphics card's work on the first ones, half a second of it, would else come due once the wait is gone)
 const GL = renderer.getContext(), dot1 = new Uint8Array(4);
