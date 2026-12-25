@@ -104,5 +104,7 @@ const t1 = performance.now(); lab.warm(() => { light(); renderer.render(scene, c
 if (Q.has('after')) { lab.experiment.reset(true); lab.setAfter(true); P.place(places.window.at.clone(), places.window.heading); chase.snap(P.pos, P.heading); }
 if (behind) $('eyes').textContent = 'Through their eyes';
 window.__try = { THREE, lab, walls, P, chase, camera, renderer, scene, sun, hemi, land, landAt, places, input, step, draw, light, AT, R, loadMs, warmMs, set hour(h) { hour = h; running = false; }, get hour() { return hour; }, set behind(b) { if (b !== behind) eyes(); }, set pitch(p) { pitch = p; }, act, ready: true };
-let last = performance.now(); function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; step(dt); draw(); requestAnimationFrame(loop); }
+// (a frame's own time can be earlier than the clock read just before it, after a long load: never a step back in time, which the walking
+// would take as a great shove)
+let last = performance.now(); function loop(now) { const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); window.__try.first ??= now - last; last = now; step(dt); draw(); requestAnimationFrame(loop); }
 step(0); draw(); if (!Q.has('hold')) requestAnimationFrame(loop);
