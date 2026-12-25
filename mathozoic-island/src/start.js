@@ -73,12 +73,12 @@ async function slides() {
   // (the camera goes from the seat to where the game has it, a little up on the way, so it passes over the table and the chairs and not through them)
   const glideFor = 1.9, was = { p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 50 }; let gone = 0;
   STAGE.glide = (dt, cam) => { if (gone >= glideFor) return false; gone += dt; const t = Math.min(1, gone / glideFor), k = t * t * t * (t * (t * 6 - 15) + 10), fov = cam.fov; cam.position.lerpVectors(was.p, v.copy(cam.position), k); cam.position.y += Math.sin(Math.PI * k) * 0.35; cam.quaternion.slerpQuaternions(was.q, cam.quaternion.clone(), k); cam.fov = was.fov + (fov - was.fov) * k; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); cam.fov = fov; return true; };
-  function leave() { over = true; was.p.copy(camera.position); was.q.copy(camera.quaternion); was.fov = camera.fov; const go = queue.splice(0); begin(); for (const fn of go) requestAnimationFrame(fn); setTimeout(() => { room.dispose(); beam.dispose(); machine.dispose(); }, 4000); }
+  function leave() { over = true; document.body.classList.remove('slides'); was.p.copy(camera.position); was.q.copy(camera.quaternion); was.fov = camera.fov; const go = queue.splice(0); begin(); for (const fn of go) requestAnimationFrame(fn); setTimeout(() => { room.dispose(); beam.dispose(); machine.dispose(); }, 4000); }
   Object.assign(T, { deck, STAGE, next: () => on(), back: () => deck.back(), pick: (k) => { const r = deck.pick(k); if (r === 'left') went(); return r; }, done: false,
     // (for rigs: where on the page the middle of a choice is, or of 'back': a real click or tap goes there)
     where(k) { const a = areas.find((q) => q.k === k); if (!a) return null; v.set(PICTURE.x[0] + (a.x + a.w / 2) * (PICTURE.x[1] - PICTURE.x[0]), PICTURE.y[1] - (a.y + a.h / 2) * (PICTURE.y[1] - PICTURE.y[0]), PICTURE.z).applyMatrix4(plan).project(camera); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; },
     scene, camera, renderer, room, beam, draw });
 
   // ── the first picture ──
-  fit(); paint(true); draw(); took('drawn'); $('wait').classList.add('gone', 'at-once'); setTimeout(() => { $('wait').style.display = 'none'; }, 300); requestAnimationFrame((t) => { took('shown'); loop(t); setTimeout(() => import('./main.js?v=13').catch((e) => window.__oops?.(e.stack || e.message || e)), 0); });
+  fit(); paint(true); draw(); took('drawn'); document.body.classList.add('slides'); $('wait').classList.add('gone', 'at-once'); setTimeout(() => { $('wait').style.display = 'none'; }, 300); requestAnimationFrame((t) => { took('shown'); loop(t); setTimeout(() => import('./main.js?v=13').catch((e) => window.__oops?.(e.stack || e.message || e)), 0); });
 }
