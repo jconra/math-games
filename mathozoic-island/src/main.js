@@ -36,12 +36,12 @@ import { makeSlope } from './slope.js?v=1';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { makePeople, turnTo, WHO } from './people.js?v=2';
 import { makeView } from './view.js?v=2';
-import { makeSigns } from './signs.js?v=2';
-import { makeSounds, throughDoor } from './sounds.js?v=2';
+import { makeSigns } from './signs.js?v=3';
+import { makeSounds, throughDoor } from './sounds.js?v=3';
 import { makeFeet, surfaceOf } from './feet.js?v=2';
 import { partOf, makeShade, ghost } from './light.js?v=2';
-import { makeCarry, nameOf } from './carry.js?v=2';
-import { RULES } from './rules.js?v=1';
+import { makeCarry, nameOf } from './carry.js?v=3';
+import { RULES } from './rules.js?v=2';
 import { openSave, makeSaver } from './save.js?v=1';
 import { makeGather } from './gather.js?v=1';
 
