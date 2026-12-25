@@ -188,4 +188,4 @@ in the opening, and folds away while what you carry, a question's card or the la
 
 ## Not made yet
 
-A start menu, crafting, building, animals that notice people.
+A start menu, crafting, building, animals that do more about people than look up at them.

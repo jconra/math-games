@@ -295,6 +295,7 @@ function light(dt, cam) {
     const w = v1.set(0.4, 0.8, 0.3); sun.target.position.copy(cam.position); sun.position.copy(cam.position).addScaledVector(w.normalize(), 200); lab.exposure(EXPOSURE); lab.dress(hemi); renderer.toneMappingExposure = EXPOSURE; return;
   }
   camera.near = isle.nearFor(cam.position); camera.far = isle.far; camera.updateProjectionMatrix();
+  isle.people([me, partner].map((P) => { const [px, pz] = planOf(P.pos); return !lab.indoors(P.pos) || (door.at > 0.5 && Math.abs(px) < 2.2 && pz > 5.8) ? P.pos : null; }));   // (who an animal could see: outside, or in the open doorway)
   isle.frame(dt, { person: view.own ? true : [me.pos.x, me.pos.y + 1.1, me.pos.z] }); sun.castShadow = true;
   const e = isle.exposure; renderer.toneMappingExposure = e; lab.exposure(e); sunDirection(isle.hour, { lat: 16, season: 0.3, turn: 35 }, SUN); sunUp = elevationOf(SUN); dayLevel = clamp((sunUp + 6) / 26, 0, 1); lab.day({ sun: SUN, colour: isle.daylight.hemiSky });
 }

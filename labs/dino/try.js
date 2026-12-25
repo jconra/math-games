@@ -66,7 +66,7 @@ function buttons() { const w = prompt(); doB.hidden = !w; doB.textContent = w ? 
 function draw(dt) {
   const free = lab && lab.frame(dt); if (!free) walk(dt); const him = free ? null : look(); if (free) { figure.visible = true; figure.position.set(me.x, me.y + 0.85, me.z); }
   camera.near = isle.nearFor(camera.position); camera.far = isle.far; camera.updateProjectionMatrix();
-  isle.frame(dt, { person: him }); renderer.toneMappingExposure = isle.exposure; renderer.render(scene, camera);
+  isle.people([me]); isle.frame(dt, { person: him }); renderer.toneMappingExposure = isle.exposure; renderer.render(scene, camera);
 }
 let running = true, said = 0;
 function loop(now) {

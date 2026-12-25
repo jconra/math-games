@@ -24,6 +24,7 @@ export const DIALS = {
   reach: as(ISLAND.reach, { from: 1, tiers: [0, 1, 1] }),   // (potato: plants a little less far off; never the bare far woods)
   clouds: as(ISLAND.clouds, { tiers: [0, 1, 1] }),
   boulders: as(ISLAND.boulders, { from: 1 }),             // (never shown from less far off than on the Dino Lab's own lowest quality)
+  looks: as(ISLAND.looks, { from: 1 }),                   // (never quite off: it costs next to nothing)
   animals: as(ISLAND.animals, { tiers: [0, 2, 3] }),      // (the one lane that may turn as you play: all the room there is)
   // the lab's (labs/wormhole/dials.js; its labYard is only for a page that hands it no sun)
   labShade: as(LAB.labShade, { from: 1 }),                // (off would let no sun in at the door)
@@ -33,7 +34,7 @@ export const DIALS = {
   beam: as(HOLO.beam), rays: as(HOLO.rays), turning: as(HOLO.turning), relief: as(HOLO.relief), flicker: as(HOLO.flicker), scan: as(HOLO.scan), grid: as(HOLO.grid), writing: as(HOLO.writing),
 };
 // what to give up first: what is missed least at its head
-export const ORDER = ['beam', 'turning', 'relief', 'grid', 'rays', 'bark', 'soil', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'sharpness'];
+export const ORDER = ['beam', 'turning', 'relief', 'grid', 'rays', 'bark', 'soil', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
 export const FAST = ['animals'];
 
 // WHEN THE SCENERY MAY CHANGE. now: { white (0 to 1), after (the experiment is over), inControl (you are in the control room), door (0 shut

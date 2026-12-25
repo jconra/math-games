@@ -50,7 +50,18 @@ renderer.render(scene, camera);
 - `isle.near(x, z, r)` gives `{ animals, trunks, boulders, pieces, stumps, fallen, bushes, fences }` within r metres (an animal as soon as half its length reaches so far). An animal: `id, kind, name, x, y, z, heading` (as `rotation.y`), `long`, `wide`, `half` (its body is a capsule: half this far each way along its heading, half `wide` round), `doing` (words), `speed`, `young`, `swims`, `air` (metres off the ground). A trunk: `id, x, z, r, kind, height, wood` (a young one also `young: true` and `grown`, 0 to 1). The rest: "What can be gathered", below
 - `walk.js`: `step(x, z, dx, dz, things(isle.near(x, z, 4)))` is a step that slides along trunks, animals, boulders and what lies on the ground, and never ends inside one. A stump and a stone lower than 0.45 m never stop him dead: he is let round them
 - `isle.hour`, `isle.exposure`, `isle.daylight`; `isle.pause(on)`; `isle.setSpeed(1)`; `isle.sound.setOn(v)`, `.setVolume(v)`; `isle.show(on)` the whole island in or out of sight; `isle.setTier(t)` a quality at once, by hand (the lab's buttons: it makes much again in one go)
-- The animals do not notice a person: they neither flee from him nor hunt him, and may walk up to him
+- `isle.people([{ x, y, z }, ...])` before `frame`: where each person's feet are, each always at his own place in the list, `null` for one who is not out there. See "They notice you". Never called: the animals take no notice of anyone
+- The animals neither flee from a person nor hunt him, and may walk up to him
+
+## They notice you
+
+A plant eater that is feeding, drinking or standing notices a person who comes near: it stops chewing, lifts its head, turns head and neck to his face and follows it a few seconds, then goes on with what it was at. It looks up again now and then while he stays, less each time.
+
+- **Only drawn.** The simulation is not told, and no dice are thrown for it: a run is the same run, animal for animal, with a person there or not. What the simulation has the animal do always comes first: a walk, a fright or lying down ends the look, a sleeping animal sleeps on. It never moves off because of a person and never turns its body round to him
+- **`notice.js`** says who looks, when and for how long (plain JavaScript, no three.js). The urge to look grows by how near he is, how fast he comes, how long the animal is and how watchful this one is, all of it gradual; the first over the line lifts its head, and two never lift theirs together. All its numbers are in `LOOK`: stand-ins until the game's maker has chosen
+- **`keepclear.js`** turns the neck: `hold(..., look)` shares the turn over the head and every neck joint (`TURN`: how much each may take, how far in all, how fast), after the clip and before the neck is held clear of the ground. A person further round than the neck goes is looked at as far as it goes, and one right behind is not looked round at
+- The dial `looks`: at 0 nothing here runs. With nobody within reach it costs a few sums an animal
+- Meat eaters, swimmers, fliers and the small mammal take no notice
 
 ## The clearing
 
@@ -100,6 +111,7 @@ renderer.render(scene, camera);
 | `soil` ground close up | plain, fine, deep | plain, fine, deep |
 | `water` sea, rivers and lakes | plain, mirrors the hills, finest | plain, mirrors the hills, finest |
 | `clouds` clouds | none, clouds | clouds, clouds, clouds |
+| `looks` animals that look up at you | off, a few at once, all | a few at once, all, all |
 
 ## What can be gathered
 
@@ -173,4 +185,4 @@ The small menu at the top right has **Walk**, **Orbit** and **Fly** (the camera)
 
 ## The files
 
-`island.js` the piece; `clearing.js` the clearing and the landing places, `landing.js` how those were found (no page loads it); `firstsight.js` where a herd can be seen from a door; `dials.js`; `steps.js` long work a piece at a time; `walk.js`; `runworker.js` the simulation's worker when an hour is asked for; `terrain.js`, `land.js`, `groundTex.js` the ground; `water.js`, `waterland.js`, `sea.js` the water; `plants.js`, `jungle.js`, `kinds.js` the plants; `fence.js` a fence's pieces, where they can stand and what is saved (plain sums), `fencing.js` `isle.fence`, `fencework.js` what a fence looks like; `tryfence.js` the try page's windows; `gather.js` what can be gathered and how it comes back (the rules), `felled.js`, `fall.js`, `cut.js`, `notch.js`, `growworker.js`, `bits.js` the felled tree, its stump and the young one, `berries.js` the berries growing back, `boulders.js`, `rock.js` the boulders; `sight.js` which trees stand between the camera and him; `bodies.js`, `driver.js`, `lod.js`, `models.js` the animals; `daylight.js`, `cloudSky.js`, `air.js` the light; `sound.js`, `breath.js` the sounds. Tests: `node --test labs/dino/tests/*.test.mjs`.
+`island.js` the piece; `clearing.js` the clearing and the landing places, `landing.js` how those were found (no page loads it); `firstsight.js` where a herd can be seen from a door; `notice.js` which plant eater looks up at a person, and when; `dials.js`; `steps.js` long work a piece at a time; `walk.js`; `runworker.js` the simulation's worker when an hour is asked for; `terrain.js`, `land.js`, `groundTex.js` the ground; `water.js`, `waterland.js`, `sea.js` the water; `plants.js`, `jungle.js`, `kinds.js` the plants; `fence.js` a fence's pieces, where they can stand and what is saved (plain sums), `fencing.js` `isle.fence`, `fencework.js` what a fence looks like; `tryfence.js` the try page's windows; `gather.js` what can be gathered and how it comes back (the rules), `felled.js`, `fall.js`, `cut.js`, `notch.js`, `growworker.js`, `bits.js` the felled tree, its stump and the young one, `berries.js` the berries growing back, `boulders.js`, `rock.js` the boulders; `sight.js` which trees stand between the camera and him; `bodies.js`, `driver.js`, `lod.js`, `models.js` the animals; `daylight.js`, `cloudSky.js`, `air.js` the light; `sound.js`, `breath.js` the sounds. Tests: `node --test labs/dino/tests/*.test.mjs`.
