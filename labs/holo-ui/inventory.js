@@ -120,7 +120,13 @@ export function makeInventory(A) {
     const S = T ? 50 : 66, sx = rx - S, sy = y + (T ? 104 : 208), id = A.people.inHand; drawSlot(g, sx, sy, S, id ? 'on' : 'empty'); write(g, 'In hand', rx, sy - 8, T ? 8 : 9, { align: 'right', colour: INK.soft }); if (id) { list.push({ key: 'hand', id, x: sx + S / 2, y: sy + S * 0.47, size: S * 0.86, hot: true }); write(g, ITEMS[id].name, rx, sy + S + (T ? 15 : 18), T ? 9 : 10.5, { align: 'right', colour: INK.text }); } else write(g, 'Nothing', rx, sy + S + 16, T ? 9 : 10.5, { align: 'right', colour: INK.soft });
     if (!T) vitalsDown(g, x + 20, y + h - 40, w - 40); return list;
   }
-  const vitalsDown = (g, x, y, w) => { named(A.vital).forEach(([n, v], i) => { const px = x + i * w / 3; write(g, String(Math.round(v)), px, y + 8, 16, { colour: v < 40 ? '#ffffff' : INK.hot, weight: v < 40 ? 1.5 : 1 }); write(g, n, px, y + 25, 9, { colour: INK.soft }); }); };
+  // (each a third of the width, as ever, while every word fits its third. A low word, "Very thirsty", is wider than a third: then each
+  // takes the room its own word needs, and if all three still do not fit side by side the words are written a little smaller)
+  const vitalsDown = (g, x, y, w) => {
+    const L = named(A.vital), third = w / 3, gap = 10, wide = (s) => L.map(([n, v]) => Math.max(widthOf(n, s), widthOf(String(Math.round(v)), 16))); let s = 9, W = wide(s), at = [0, third, 2 * third];
+    if (W.some((q) => q > third - 6)) { let sum = W[0] + W[1] + W[2]; if (sum + 2 * gap > w) { s = Math.max(7, s * (w - 2 * gap) / sum); W = wide(s); sum = W[0] + W[1] + W[2]; } const free = Math.max(0, w - sum - 2 * gap) / 2; at = [0, W[0] + gap + free, W[0] + W[1] + 2 * (gap + free)]; }
+    L.forEach(([n, v], i) => { const px = x + at[i], low = v < 40; write(g, String(Math.round(v)), px, y + 8, 16, { colour: low ? '#ffffff' : INK.hot, weight: low ? 1.5 : 1 }); write(g, n, px, y + 25, s, { colour: low ? INK.hot : INK.soft }); });
+  };
   const TABS = A.tabs || [['tab:inv', 'Carrying'], ['tab:map', 'Map'], ['tab:plan', 'Plan']];
   const tabs = (g, P, x, y) => { let at = x; TABS.forEach(([id, t], i) => { const w = widthOf(t, 12) + 46, hot = TABS.length > 1 && P.hit(id, at, y - 24, w - 12, 26, { tab: id.slice(4) }); drawTab(g, at, y - 24, w, 24, !i); write(g, t, at + 14, y - 7, 12, { colour: !i || hot ? INK.hot : INK.soft }); at += w - 14; }); };
   function grid(g, P, list, x, y, w, cols, S) { slots(g, P, list, 'inv', A.inv, x, y, cols, S, 5, { chosen }); }
