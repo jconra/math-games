@@ -540,11 +540,11 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     // (each program made ahead, one thing at a time, in the light it will be drawn in; then each thing drawn once, on one dot of the screen, so
     // its shape is on the graphics card. The page's own things are left out of it, by a layer nothing else uses, and the renderer is
     // handed back as it was before anything else can draw)
-    const all = [], waits = [], LAYER = 31; group.traverse((o) => { if (o.material) all.push(o); }); const made = new Set();
+    const all = [], waits = [], LAYER = 31; group.traverse((o) => { if (o.material) all.push(o); }); const made = new Set(), handed = new Set();
     const bare = (o, fn) => { const v = o.visible, kids = o.children; o.visible = true; o.children = []; try { fn(); } finally { o.children = kids; o.visible = v; } };
     const mods = [...models.values()].map((M) => M.scene); for (const m of mods) m.traverse((o) => { if (o.isMesh) all.push(o); });
     for (const o of all) { const p = o.material.userData.program || o.material; if (made.has(p)) continue; made.add(p);          // (program: those that say they share one)
-      bare(o, () => waits.push(renderer.compileAsync(o, camera, scene))); await breathe(); }
+      bare(o, () => waits.push(renderer.compileAsync(o, camera, scene))); const g = renderer.properties.get(o.material).currentProgram; if (g && !handed.has(g)) { handed.add(g); if (handed.size % 3 === 0) await nextFrame(); } await breathe(); }          // (three new ones a frame: handed over many at once they hold up the browser itself)
     await Promise.all(waits); along(0.6, 'A first look…'); t0 = performance.now();
     const dot1 = new Uint8Array(4), draw = (list, holder) => {
       const lights = [], vis = [], sz = new THREE.Vector4(), tst = renderer.getScissorTest(), au = renderer.shadowMap.autoUpdate, nu = renderer.shadowMap.needsUpdate, cl = camera.layers.mask, cull = list.map((o) => o.frustumCulled); renderer.getScissor(sz);
