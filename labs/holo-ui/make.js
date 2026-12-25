@@ -34,9 +34,10 @@ export const lackWords = (s, R) => lack(s, R).filter((q) => q.more).map((q) => `
 
 // how high over a thing at your feet its sign hangs, so that it is whole on the screen however near you stand: metres
 const LW = new THREE.Vector3(), LQ = new THREE.Quaternion();
-function lowest(camera, x, y, z, up, H) {
+// (corner: what stands in the lower left corner of the screen, the small map: [how far it reaches in, how far up], pixels; null: nothing there)
+function lowest(camera, x, y, z, up, H, corner = null) {
   LQ.copy(camera.quaternion).invert(); const t = Math.tan(camera.fov * Math.PI / 360);
-  for (let i = 0; i < 3; i++) { LW.set(x, y + up, z).sub(camera.position).applyQuaternion(LQ); if (LW.z > -0.3) return up; const most = -LW.z * t, under = -most + 36 * 2 * most / H - LW.y; if (under <= 0) return up; LW.set(0, 1, 0).applyQuaternion(LQ); up += under / Math.max(0.3, LW.y); }
+  for (let i = 0; i < 3; i++) { LW.set(x, y + up, z).sub(camera.position).applyQuaternion(LQ); if (LW.z > -0.3) return up; const most = -LW.z * t, px = 2 * most / H, off = corner ? Math.max(0, Math.min(1, (corner[0] + 60 - (LW.x / px + corner[2] / 2)) / 60)) : 0, under = -most + (36 + (corner ? corner[1] : 0) * off) * px - LW.y; if (under <= 0) return up; LW.set(0, 1, 0).applyQuaternion(LQ); up += under / Math.max(0.3, LW.y); }
   return up;
 }
 export function makeMaking(A, page) {
@@ -75,7 +76,7 @@ export function makeMaking(A, page) {
   function close() { cancel(); ways[way].shut(); }
   function openIt(id = null) { if (!on || job || asking) return; const W = ways[way]; direct = false; if (W.up) { close(); return; } chosen = id || first(); choices.size(); W.open(); }
 
-  const low = (p, up) => (eyes ? lowest(eyes, p.x, heightAt(p.x, p.z), p.z, up, A.H) : up);
+  const low = (p, up) => (eyes ? lowest(eyes, p.x, heightAt(p.x, p.z), p.z, up, A.H, A.on.mini && !A.tall ? [190, 130, A.W] : null) : up);
   const K = {
     loose, hands, ways, X, get on() { return on; }, get way() { return way; }, set way(v) { if (v === way) return; close(); way = v; ways.A.redo(); }, get set() { return set; }, set set(v) { if (v === set) return; close(); set = v; chosen = null; last = null; ways.A.redo(); }, get step() { return step; }, set step(v) { step = v; last = null; }, get chosen() { return chosen; }, get job() { return job; }, get asking() { return asking; }, sign, choices,
     get busy() { return on && (hands.busy || !!ways[way].still); }, open: openIt, close, start, begin(id) { if (!ways[way].up) openIt(id); else X.choose(id); return start(); },
@@ -109,7 +110,7 @@ export function makeMaking(A, page) {
       const L = on && ways[way].lean, to = L && ways[way].up && page.mode() === 'walk' && !page.first() && hands.kind === 'kneel' ? 1 : 0; leanK += (to - leanK) * (1 - Math.exp(-dt * 3.6)); if (leanK < 0.002 && !to) leanK = 0; if (leanK && page.mode() === 'walk') { for (let i = 0; i < 4; i++) at4[i] += ((asking ? ways.B.leanAsk : ways.B.lean)[i] - at4[i]) * (1 - Math.exp(-dt * 4)); const l = at4; fwd.set(0, 0, -1).applyQuaternion(camera.quaternion); fwd.y = 0; fwd.normalize(); rt.set(1, 0, 0).applyQuaternion(camera.quaternion); lean.copy(fwd).multiplyScalar(l[1] * leanK).addScaledVector(rt, l[0] * leanK); lean.y = l[2] * leanK; camera.position.add(lean); camera.rotation.x += l[3] * leanK; }
     },
     update(dt, camera, press) {
-      { const show = on && way !== 'A' && A.touch && page.mode() === 'walk' && !A.own.open && !page.mapOpen() && !A.ask.isOpen && !job, s = ways[way].up; if (s !== button.was) { button.was = s; button.dirty = true; } button.show(show); button.group.position.set(A.W / 2 - 66, -A.H / 2 + 78 + (page.bare ? 0 : 26), 0); button.update(dt); }
+      { const show = on && way !== 'A' && A.touch && page.mode() === 'walk' && !A.own.open && !page.mapOpen() && !A.ask.isOpen && !job, s = ways[way].up; if (s !== button.was) { button.was = s; button.dirty = true; } button.show(show); button.group.position.set(A.W / 2 - (A.tall ? 174 : 66), -A.H / 2 + (A.tall ? 30 : 78) + (page.bare ? 0 : 26), 0); button.update(dt); }
       loose.update(dt, camera); if (!on) { if (sign.panel.group.visible) { sign.panel.show(false); sign.panel.update(dt); } return; } held = press; const W = ways[way];
       // (walking off puts it away)
       if (W.up && W.walksOff !== false && page.mode() === 'walk' && (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => page.keys.has(k)) || Math.hypot(A.walk.stick.x, A.walk.stick.y) > 0.25) && !(job && job.auto)) close();
@@ -117,10 +118,10 @@ export function makeMaking(A, page) {
       if (direct && W.up && W.ready) { direct = false; if (A.math) start(); }
       if (!A.math && held && !job && !asking && W.up && W.ready && X.can() && !K.spent) start(); if (!held) K.spent = false;
       if (job) { const g = job.auto || held; if (g) { job.t += dt; job.idle = 0; } else job.idle += dt; const now = W.run(Math.min(job.t, W.secs), g ? dt : 0); for (const i of now) { const id = job.units[i]; if (takeOut(A.inv, id)) job.took.push(id); } if (now.length) A.changed(); ring(); if (job.t >= W.secs) { K.spent = true; finish(); } else if (!job.auto && job.idle > 0.9 && job.t < 0.5) cancel(); }
-      for (const k in ways) ways[k].update(dt, camera);
+      for (const k in ways) ways[k].update(dt, camera); const over = A.tall ? 0.45 : 0;      // (a tall screen has no room beside the wire: over it)
       // the sign: at the work, or at a tree there is no axe for
-      const show = W.sign && W.up && W.ready && !job && !asking; if (show) { const ok = X.can(); sign.set(A.touch ? 'Tap' : 'E', ok ? X.verb() : X.lack(), !ok); sign.hang(camera, W.spot, W.sign.up, A.H, W.sign.aside); } else if (near && !W.up && !job) { sign.set(A.touch ? 'Tap' : 'E', 'Make an axe', false); sign.hang(camera, near.at, near.up, A.H, 16); } sign.panel.show(show || (!!near && !W.up && !job)); sign.panel.update(dt);
-      choices.panel.show(!!W.choices && W.up && W.ready && !job && !asking && list().length > 1); if (choices.panel.group.visible && W.choices) choices.hang(camera, W.spot, W.choices.up, W.choices.aside); choices.panel.update(dt);
+      const show = W.sign && W.up && W.ready && !job && !asking; if (show) { const ok = X.can(); sign.set(A.touch ? 'Tap' : 'E', ok ? X.verb() : X.lack(), !ok); sign.hang(camera, W.spot, W.sign.up + over, A.H, A.tall ? 0 : W.sign.aside); } else if (near && !W.up && !job) { sign.set(A.touch ? 'Tap' : 'E', 'Make an axe', false); sign.hang(camera, near.at, near.up, A.H, 16); } sign.panel.show(show || (!!near && !W.up && !job)); sign.panel.update(dt);
+      choices.panel.show(!!W.choices && W.up && W.ready && !job && !asking && list().length > 1); if (choices.panel.group.visible && W.choices) choices.hang(camera, W.spot, W.choices.up + over, A.tall ? 0 : W.choices.aside); choices.panel.update(dt);
     },
     // ── the lab's window ──
     window({ el, chips, slider, buttons, note, add }) {

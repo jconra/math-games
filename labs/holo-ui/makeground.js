@@ -4,13 +4,15 @@
 //   (a fabricator: the same wire over the same parts, on its own bed, its arms in place of the hands)
 import * as THREE from 'three';
 export function makeGround(X) {
-  const { A, page, hands } = X, spot = new THREE.Vector3(); let up = false;
-  // (turned so that the work is seen from the side of whoever watches: a third of a turn from their back)
-  const turned = () => { const y = A.people.you, back = page.mode() === 'walk' ? A.walk.yaw : Math.atan2(A.camera.position.x - y.x, A.camera.position.z - y.z); return back - Math.PI - 1.15; };
-  return { get up() { return up; }, get ready() { return hands.kind === 'kneel' && hands.ready && hands.W.mode === 'lay'; }, get secs() { return hands.secs; }, spot, card: { up: 0.14, wide: 0.3 }, ring: { up: 0.36, wide: 0.2 }, sign: { up: 0.14, aside: 105 }, choices: { up: 0.24, aside: 105 }, lean: [0.02, 0.72, -0.08, -0.33], leanAsk: [-0.5, 0.5, -0.12, -0.27],
-    open() { if (hands.busy) return; up = true; A.people.hold(null); const y = A.people.you, a = turned(); A.walk.goTo(y.x, y.z, [y.x + Math.sin(a), y.z + Math.cos(a)], () => { if (up && !hands.busy) { A.walk.stop(); hands.kneel(X.recipe().of ? { id: X.chosen, recipe: X.recipe().of } : null); } }); },
+  const { A, page, hands } = X, spot = new THREE.Vector3(); let up = false, eyes = false;
+  // (turned so that the work is seen from the side of whoever watches: a little toward them: `side`, radians from straight away)
+  const turned = () => { const y = A.people.you, back = page.mode() === 'walk' ? A.walk.yaw : Math.atan2(A.camera.position.x - y.x, A.camera.position.z - y.z); return back - Math.PI - way.side; };
+  const way = { side: 1.85, get up() { return up; }, get ready() { return hands.kind === 'kneel' && hands.ready && hands.W.mode === 'lay'; }, get secs() { return hands.secs; }, spot, card: { up: 0.14, wide: 0.42 }, ring: { up: 0.36, wide: 0.34 }, sign: { up: 0.14, aside: 168 }, choices: { up: 0.24, aside: 168 }, lean: [0.1, 0.66, -0.06, -0.4], leanAsk: [-0.35, 0.4, -0.08, -0.38],
+    open() { if (hands.busy) return; up = true; if (page.mode() === 'walk' && page.first()) { eyes = true; A.walk.first = false; A.people.you.root.visible = true; } A.people.hold(null); const y = A.people.you, a = turned(); A.walk.goTo(y.x, y.z, [y.x + Math.sin(a), y.z + Math.cos(a)], () => { if (up && !hands.busy) { A.walk.stop(); hands.kneel(X.recipe().of ? { id: X.chosen, recipe: X.recipe().of } : null); } }); },
     shut() { if (!up) return; up = false; if (hands.kind === 'kneel' && hands.W && hands.W.mode !== 'given') hands.rise(); },
     chose() { if (hands.kind === 'kneel' && hands.W) hands.change({ id: X.chosen, recipe: X.recipe().of }); },
     undo() { if (hands.W && hands.W.t < 0.6) hands.unwork(); }, run: (t) => hands.work(t), finish() { up = false; hands.take(); },
-    update() { if (hands.kind === 'kneel' && hands.W) hands.joint(spot); } };
+    // (in your own eyes the hands could not be seen at work: the view stands behind you while you kneel, and goes back into your eyes after)
+    update() { if (eyes && !up && !hands.busy) { eyes = false; if (page.mode() === 'walk') { A.walk.first = true; A.people.you.root.visible = false; } } if (hands.kind === 'kneel' && hands.W) hands.joint(spot); } };
+  return way;
 }

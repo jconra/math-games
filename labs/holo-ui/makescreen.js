@@ -85,6 +85,7 @@ export function makeScreen(X) {
     update(dt, camera) {
       if (!own) { if (A.own) hang(); return; }
       if (go) { go.t += dt / 0.5; const k = ease(clamp(go.t)), w = A.people.you.c.bones.WristR; if (go.t > 0.62 && !go.held) { go.held = true; A.people.hold(go.id); } w.getWorldPosition(P); go.asm.group.position.lerpVectors(go.a, P, k); go.asm.group.position.y += Math.sin(k * Math.PI) * 0.06; const s = go.s * (1 - k) + 0.35 * k; go.asm.size = s; go.asm.update(dt, clamp((1.25 - go.t) / 0.4)); if (go.t >= 1.25) { go.asm.group.removeFromParent(); go.asm.dispose(); go = null; } }
+      if (page && tall()) for (const f of own.panels[1].group.children) if (f.userData.first) f.visible = false;      // (your own figure stands on this panel on a phone: not on this page of it)
       if (page && own.open && !go) show(); if (!own.root.visible || !page) { if (big && !own.root.visible) { hide(); page = false; bench = false; slide = 0; } spot.copy(A.camera.position); if (big && !page) { big.alpha = 0; big.asm.group.visible = false; } return; }
       const [, m, s] = own.panels; slide += ((bench && !tall() ? 1 : 0) - slide) * (1 - Math.exp(-dt * 7)); m.group.position.x = -196 * slide; m.group.position.y = tall() && bench ? -189 : 0;
       if (big && big.id !== X.chosen) hide(); if (big) {
