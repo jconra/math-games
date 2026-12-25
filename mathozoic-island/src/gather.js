@@ -72,11 +72,11 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   }
   const side = (t) => { const [m, ox, oz] = inside(t, me.pos.x, me.pos.z, 0); return m > 0 ? [me.pos.x, me.pos.z] : [me.pos.x + ox * m, me.pos.z + oz * m]; };
 
-  const tooHigh = (t) => { const I = L(), s = I.felled.spotOf(numberOf(t.id)); return s ? middleOf(I.felled.cutOf(s.kind), s)[1] - floor(t.x, t.z) - BLOW.high : 0; };
+  const tooHigh = (t) => { const I = L(), s = I.felled.spotOf(numberOf(t.id)); return s ? s.y + I.felled.upOf(s) - floor(t.x, t.z) - BLOW.high : 0; };
 
   // ── where to stand, and where the blow goes ── the thing's own surface at the height of the blow, on the side the axe comes to, from a bearing b
   function aimAt(t, b) {
-    const I = L(); let T, y, reach; if (t.kind === 'tree') { const s = I.felled.spotOf(numberOf(t.id)), C = I.felled.cutOf(s.kind), m = middleOf(C, s); y = m[1]; T = { x: m[0], z: m[2], y, radius: C.face.r * s.size }; reach = (c, h) => barkAt(C, s, c, h); T.s = s; T.C = C; }
+    const I = L(); let T, y, reach; if (t.kind === 'tree') { const s = I.felled.spotOf(numberOf(t.id)), C = I.felled.cutOf(s.kind, s.hi), m = middleOf(C, s); y = m[1]; T = { x: m[0], z: m[2], y, radius: C.face.r * s.size }; reach = (c, h) => barkAt(C, s, c, h); T.s = s; T.C = C; }
     else { const s = boulder(t.id), g = floor(s.x, s.z); y = g + clamp(t.high * 0.6, 0.3, 0.75); T = { x: s.x, z: s.z, y, radius: t.r }; reach = (c, h) => stoneAt(stones, s, c, h); }
     let spot = null; for (let i = 0; i < 3; i++) { spot = grip.spot(b, T); T.side = contact(spot[2]); const g = floor(spot[0], spot[1]); T.high = clamp(y, g + BLOW.low, g + BLOW.high); T.radius = Math.max(0.05, reach(T.side, T.high)); }
     // (grip.js has the blow CUT over the foot it is given)
@@ -203,7 +203,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   function open() {
     const I = L(); if (!I || !I.felled) return; for (const [id, p] of paid) {
       if (!(p.done > 0) || p.side == null || id[0] !== 't' || (J && J.t.id === id) || bites.some((b) => b.id === id)) continue; const s = I.felled.spotOf(numberOf(id)); if (!s || Math.hypot(s.x - me.pos.x, s.z - me.pos.z) > 45) continue;
-      const N = makeBite(scene, { C: I.felled.cutOf(s.kind), s, b: p.side }); if (N.done) { paid.delete(id); continue; } N.id = id; N.at0(p.done / (p.swings || swingsBy('tree', s.height * TRUNK_SHARE[s.kind]))); bites.push(N); return;
+      const N = makeBite(scene, { C: I.felled.cutOf(s.kind, s.hi), s, b: p.side }); if (N.done) { paid.delete(id); continue; } N.id = id; N.at0(p.done / (p.swings || swingsBy('tree', s.height * TRUNK_SHARE[s.kind]))); bites.push(N); return;
     }
   }
   function work(dt) {
