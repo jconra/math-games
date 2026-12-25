@@ -88,6 +88,11 @@ test('a player saved by shared/players.js keeps their levels, and an older one w
   const box = {}; globalThis.localStorage = { getItem: (k) => box[k] ?? null, setItem: (k, v) => { box[k] = v; }, removeItem: (k) => { delete box[k]; } };
   const store = makeStore({ key: 'test.gathering', version: 1, fix }); let all1 = store.load(); const made = store.make ? store.make('Ada', { start: 'easy' }) : null; const p = made && made.player ? made.player : made || fix({ name: 'Ada' }); const q = deal(p, 'stone', { seed: 2 }); answer(p, q, q.answers.indexOf(q.right)); const again = fix(JSON.parse(JSON.stringify(p))); assert.equal(stateOf(again, 'island-stone').id, stateOf(p, 'island-stone').id); assert.equal(stateOf(again, 'island-stone').h.length, 1); assert.ok(fix({ name: 'old' }).skill); delete globalThis.localStorage; assert.ok(all1 !== undefined);
 });
+test('the lab\'s pretend child climbs its ladder where it can be seen: the step shown is the step asked', async () => {
+  const { makeAsks } = await import('../questions.js'); const S = makeAsks({}); S.fresh('easy'); assert.equal(S.where('stone').step, 0);
+  for (let i = 0; i < 4; i++) S.pretend('stone', true); const a = S.where('stone'); assert.ok(a.step >= 1 && a.of === 13); assert.equal(S.next('stone').step, S.where('stone').step);
+  for (let i = 0; i < 60; i++) S.pretend('stone', true); const b = S.where('stone'); assert.ok(b.step > a.step, 'right answers climb'); for (let i = 0; i < 30; i++) S.pretend('stone', false); assert.ok(S.where('stone').step < b.step, 'wrong ones come down'); assert.equal(S.where('tree').step, 0);
+});
 test('the numbers come from the level and the seed alone: the same seed, the same question', () => { const a = deal(kid('medium'), 'berries', { seed: 9 }), b = deal(kid('medium'), 'berries', { seed: 9 }); assert.equal(a.text, b.text); assert.deepEqual(a.answers, b.answers); });
 
 // ── the pictures ── (drawn on a sheet that only notes where the pen goes)

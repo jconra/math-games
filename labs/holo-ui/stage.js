@@ -13,7 +13,7 @@ import { outline } from './frame.js?v=1';
 export const SPOT = { crate: [-2.2, -0.6], fire: [3.7, 0.6], pile: [-0.7, -4.6], stump: [-5.2, 1.2], start: [-0.4, 4.4] };
 export const TREES = [{ radius: 2, x: 1.3, z: -2.5, seed: 7 }, { radius: 3, x: 4.6, z: -5.6, seed: 12 }, { radius: 2, x: -5.3, z: -3.6, seed: 21 }];
 // two stand-ins to hang the other gathering questions on (the real ones are the island's own): a boulder and a berry bush
-export const THINGS = [{ kind: 'stone', x: 3.4, z: -2.5, wide: 0.62, high: 0.8, gives: 6, word: 'Split' }, { kind: 'berries', x: -3.0, z: -3.3, wide: 0.55, high: 1.0, gives: 24, word: 'Pick' }];
+export const THINGS = [{ kind: 'stone', x: -5.0, z: -1.0, wide: 0.62, high: 0.8, gives: 6, word: 'Split' }, { kind: 'berries', x: -3.0, z: -3.3, wide: 0.55, high: 1.0, gives: 24, word: 'Pick' }];
 export const SUN = new THREE.Vector3(0.55, 0.72, 0.5).normalize();
 const INCH = 0.0254;
 // (the notch the axe makes: the bark gone and pale wood showing, a wedge on the side it is cut from, taller with every blow;
