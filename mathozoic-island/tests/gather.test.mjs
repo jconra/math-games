@@ -1,6 +1,6 @@
 // The rules of gathering (src/reach.js, rules.js): what the one sign is for, what each thing gives, which way a tree is sent, where your partner stands; and what the save
 // keeps of it (src/save.js, labs/dino/gather.js).
-import test from 'node:test'; import assert from 'node:assert/strict';
+import test from 'node:test'; import { readFileSync } from 'node:fs'; import assert from 'node:assert/strict';
 import { inFront, sideOf, woodOf, stonesOf, berriesOf, swingsBy, fallWay, inLane, watchFrom, offBoots, SEE } from '../src/reach.js';
 import { RULES } from '../src/rules.js'; import { tidy } from '../src/save.js';
 import { store, fits, add, count } from '../../labs/holo-ui/logic.js?v=5'; import { makeStore } from '../../labs/dino/gather.js?v=1';
@@ -48,4 +48,10 @@ test('a rolling piece of stone stops at your boots, and only then', () => {
   const far = piece(0, 1); assert.equal(offBoots(far, [2, 0]), false); assert.deepEqual([far.at[0], far.v[0]], [0, 1]);
   const on = piece(1.8, 1.5); assert.equal(offBoots(on, [2, 0]), true); assert.ok(on.at[0] + 0.3 <= 2 - 0.36 + 1e-9); assert.ok(Math.abs(on.v[0]) < 1e-9);
   const going = piece(1.8, -1.5); offBoots(going, [2, 0]); assert.equal(going.v[0], -1.5);
+});
+test('an arm cut from a coat is closed where it was cut, and only there', () => {
+  const src = readFileSync(new URL('../src/arms.js', import.meta.url), 'utf8'), a = src.indexOf('export function capsOf'), b = src.indexOf('export function makeArms'), capsOf = new Function(src.slice(a, b).replace('export ', '') + '; return capsOf;')();
+  // a tube of four rings of eight corners, open at both ends; the arm is the first two bands
+  const all = [], N = 8; for (let r = 0; r < 3; r++) for (let i = 0; i < N; i++) { const p = r * N + i, q = r * N + (i + 1) % N; all.push(p, q, p + N, q, q + N, p + N); } const own = all.slice(0, 2 * N * 6), caps = capsOf(all, own, (i) => i);
+  assert.equal(caps.length, (N - 2) * 3); assert.ok(caps.every((i) => i >= 16 && i < 24)); assert.equal(capsOf(all, all, (i) => i).length, 0);
 });

@@ -127,6 +127,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   // ── before you are walked ──
   const CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad4', 'KeyH', 'Escape'], NONE = { x: 0, y: 0, mag: 0 }; let wasHelp = false;
   function before(dt, { move, run, yaw, on = true }) {
+    aside(ask.isOpen);
     held = input.held('KeyE') || input.held('Enter') || finger != null; if (ask.isOpen) for (const c of CODES) if (input.tap(c)) ask.press(c); carry.numbers = !ask.isOpen; if (ask.helping !== wasHelp) { wasHelp = ask.helping; if (wasHelp && J) play('help opens'); }
     if (!on || carry.open) letGo(); const push = move.mag > 0.08, out = { move, run, yaw, clip: null, clipSpeed: 1 };
     if (bend.on) { const said = bend.update(dt); if (said) bent(said); if (bend.on) { if (push) { bend.stop(); if (J) letGo(); } me.heading = J?.to ? turnTo(me.heading, J.to[2], 5 * dt) : me.heading; return { ...out, move: NONE, run: false, clip: STAND }; } }
@@ -141,6 +142,8 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     if (J.state === 'ask' || J.state === 'come') { const s = steer(dt); if (J.lost) { letGo(); return out; } if (J.state === 'come' && J.there) start(); return { ...out, ...s }; }
     return { ...out, move: NONE, run: false };
   }
+  // (on a phone on its side the round buttons lie where the card's Help is: they are put by while it is up, or a thumb on Help would change the view)
+  let put = false; const aside = (on) => { if (on === put) return; put = on; for (const id of ['eyes', 'bag']) { const b = document.getElementById(id); if (b) b.style.visibility = on ? 'hidden' : ''; } };
   // stood where you work: the axe up, or the hand down
   function start() {
     const t = J.t, go = J.auto || held; if (!go) { letGo(); return; } J.state = 'work'; if (t.kind === 'water') { bend.start('drink', { x: me.pos.x + Math.sin(J.to[2]) * 0.42, y: Math.max(t.level, floor(me.pos.x, me.pos.z) - 0.4), z: me.pos.z + Math.cos(J.to[2]) * 0.42 }, { times: 2 }); return; }
@@ -164,8 +167,11 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     // the sign
     if ((looked -= dt) <= 0) { looked = LOOK; things.list = J ? [] : here(); } const free = !J && !carry.open && !bend.on && !grip.busy && !wayOut && me.speed < 1.9; near = free ? inFront({ me: me.pos, yaw: view.yaw, things: things.list, shapes: ways.near(me.pos.x, me.pos.z), was: near }) : null; G.sign = signOf(near);
     carry.seen = view.own && !view.bodyShown && (grip.busy || bend.on); arms.show(carry.seen); ask.update(dt, camera, { W, H, held: false, touch: input.touch, top: tall ? 64 : 0, tall }); mouse();
-    // (through your own eyes: the head goes to the work, unless you look elsewhere yourself)
-    if (view.own && J && J.T && (J.state === 'work' || J.there) && performance.now() - input.lookedAt > 700) { const dx = J.T.x + Math.sin(J.T.side) * J.T.radius - me.pos.x, dz = J.T.z + Math.cos(J.T.side) * J.T.radius - me.pos.z, k = 1 - Math.exp(-dt * 3.5); view.yaw += wrap(Math.atan2(dx, dz) - view.yaw) * k; view.pitch += (-Math.atan2(me.pos.y + 1.62 - J.T.high, Math.hypot(dx, dz)) * 0.72 - view.pitch) * k; }
+    // (through your own eyes, unless you look elsewhere yourself: the head goes up to the question, down to the work, and after the tree as it goes over)
+    if (view.own && performance.now() - input.lookedAt > 700) {
+      let p = null, much = 0.72; if (wayOut && wayOut.h.state === 'falling') { const t = wayOut.t, o = falling(wayOut); p = [t.x + o[0], floor(t.x, t.z) + 1.5 + o[1], t.z + o[2]]; much = 0.6; } else if (J && J.T && J.state === 'work') p = [J.T.x + Math.sin(J.T.side) * J.T.radius, J.T.high, J.T.z + Math.cos(J.T.side) * J.T.radius]; else if (J && J.state === 'ask' && J.there) p = [J.t.x, me.pos.y + 1.45, J.t.z];
+      if (p) { const dx = p[0] - me.pos.x, dz = p[2] - me.pos.z, k = 1 - Math.exp(-dt * 3.5), up = clamp(Math.atan2(p[1] - me.pos.y - 1.62, Math.hypot(dx, dz)) * much, -1.1, 0.7); view.yaw += wrap(Math.atan2(dx, dz) - view.yaw) * k * (wayOut ? 0.6 : 1); view.pitch += (up - view.pitch) * k; }
+    }
   }
   function work(dt) {
     const t = J.t, T = J.T, go = (J.auto || held) && !J.quit; if (carry.hits) { J.done = Math.min(J.swings, J.done + carry.hits); J.into = 0; J.idle = DRAIN; blow(); }
