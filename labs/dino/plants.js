@@ -112,7 +112,7 @@ export function* plantSteps(L, scene, renderer, { tier = 'normal', clear = false
     for (let i = 0; i < n; i++) if (a.off[i]) far.hold(i, true);
     far.count = n; far.placed(); far.visible = on;
     if (old) { scene.remove(old.s.group, old.far); old.s.dispose(); old.far.disposeField(); }
-    s.group.visible = on; scene.add(s.group, far);
+    s.group.visible = on; scene.add(s.group, far); if (k.startsWith('berry')) for (const o of [s.group, far]) o.traverse((q) => { q.userData.look = 'berry'; });          // (island.js firstLook)
     const r = { s, far, cap, q, held: [], at: null, reach: 0 }; K.set(k, r); for (const fn of onBuilt) fn(k); return r;
   }
   let on = true, grassOn = true;

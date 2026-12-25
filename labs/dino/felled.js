@@ -187,7 +187,7 @@ export function makeFelled({ L, plants, group, renderer, store, heightAt, onTrou
   // a kind's shapes made ahead, and one copy of each program for the first look to make ready (steps.js; hidden: no copy is drawn until one is felled)
   function* ahead() {
     const none = { seat: [0, 0, 0], look: [0, 0, 0] }, O = new Float32Array(16); O[15] = 1;
-    for (const k of WOOD) { const C = cutOf(k); trunkOf(k); yield; if (!C.fallers.length) C.fallers.push(new Batch(G, k, C.above, { height: C.height })); for (const b of [C.stump, C.fallers[0]]) { b.begin(); b.add(O, none); b.end(); b.mesh.visible = false; b.mesh.userData.look = 'felled ' + k; } yield; }
+    for (const k of WOOD) { const C = cutOf(k); trunkOf(k); yield; if (!C.fallers.length) C.fallers.push(new Batch(G, k, C.above, { height: C.height })); for (const b of [C.stump, C.fallers[0]]) { b.begin(); b.add(O, none); b.end(); b.mesh.visible = false; b.mesh.userData.look = 'felled ' + (WOOD.indexOf(k) % 3); } yield; }
   }
   return { G, fell, clear, update, near, ready, wants, ahead, falls, store, bits, spotOf, cutOf, steps, get waiting() { return jobs.size; }, get batches() { return used; } };
 }

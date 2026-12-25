@@ -41,9 +41,9 @@ const tallTree = (id, wood, cells, { n = 13, r = 6.0, lean = 0.06, len = 17.5, g
 // way off: on a bush at a walker's knees they read as flowers. So these are round, in hanging bunches: _bunches below.) `berries`: { a, b: a berry's dark and
 // light side, r: half its width in metres on a bush as tall as the recipe's own, n: bunches at each fineness, of: berries in one }
 const BERRY_LOOKS = {
-  1: { ...RECIPE.hazel, id: 'berry', label: 'Berry bush', wood: { bark: 'smooth', a: '#3a352c', b: '#77705f' }, foliage: RECIPE.hazel.foliage.map((f) => ({ ...f, cells: ['fig', 'bush', 'fig'] })), flowers: null, berries: { a: '#7c0a10', b: '#e0301f', r: 0.075, n: [15, 23, 30], of: [4, 5, 7] } },
-  2: { ...RECIPE.blueberry, id: 'berry', label: 'Berry bush', leaf: { ...RECIPE.blueberry.leaf, autumn: null }, flowers: null, berries: { a: '#1f2c66', b: '#6c86d8', r: 0.026, n: [15, 23, 30], of: [4, 5, 7] } },
-  3: { ...RECIPE.elderberry, id: 'berry', label: 'Berry bush', leaf: { ...RECIPE.elderberry.leaf, autumn: null }, flowers: null, berries: { a: '#2c0a34', b: '#8a3596', r: 0.058, n: [14, 21, 28], of: [6, 8, 11] } },
+  1: { ...RECIPE.hazel, id: 'berry', label: 'Berry bush', wood: { bark: 'smooth', a: '#3a352c', b: '#77705f' }, foliage: RECIPE.hazel.foliage.map((f) => ({ ...f, cells: ['fig', 'bush', 'fig'] })), flowers: null, berries: { a: '#7c0a10', b: '#e0301f', r: 0.075, n: [24, 28, 34], of: [4, 5, 7] } },
+  2: { ...RECIPE.blueberry, id: 'berry', label: 'Berry bush', leaf: { ...RECIPE.blueberry.leaf, autumn: null }, flowers: null, berries: { a: '#1f2c66', b: '#6c86d8', r: 0.026, n: [24, 28, 34], of: [4, 5, 7] } },
+  3: { ...RECIPE.elderberry, id: 'berry', label: 'Berry bush', leaf: { ...RECIPE.elderberry.leaf, autumn: null }, flowers: null, berries: { a: '#2c0a34', b: '#8a3596', r: 0.058, n: [20, 24, 30], of: [6, 8, 11] } },
 };
 // a berry: a ball of 20 faces (12 corners); the cheapest, 8 faces
 const BALL = (() => { const t = (1 + Math.sqrt(5)) / 2, u = (p) => { const l = Math.hypot(...p); return p.map((v) => v / l); };
@@ -81,13 +81,24 @@ void floraSeat(inout mat4 m) { vec3 d = vec3(m[0].w, m[1].w, m[2].w); m[0].w = 0
   m[3].y += d.x * smoothstep(uSeat[0].x, uSeat[0].y, far) + d.y * smoothstep(uSeat[1].x, uSeat[1].y, far) + d.z * smoothstep(uSeat[2].x, uSeat[2].y, far); }
 `;
 // NO PLANT STANDS IN THE EYE (Mathozoic Island, slice 1; only when a page asks, setClear): a person walks through the ferns and a camera
-// follows him through the bushes, so whatever leaf or branch comes within a hand's reach of the eye, or of the line from the eye to the
-// one it follows, thins out by a fine dither. uClear: the way from the eye to him (metres, in the world), and how near is near
-// (vAirWay: the way from the eye to this point, air.js's own)
-const CLEAR_GLSL = `
+// follows him through the bushes, so whatever comes too near the eye, or stands between it and the one it follows, makes way: a LEAF draws in
+// smaller and smaller to its own middle, or to the stalk it hangs on, till it is gone (so there is no net of dots over the picture, as there was
+// when leaves were thinned dot by dot); only wood, which has nowhere to draw in to, is cut away, much nearer, with a narrow grainy edge.
+// uClear: the way from the eye to him (metres, in the world), and how near the eye is near; the room narrows to CLEAR_HIM round him, so what
+// grows beside him stays. (vAirWay: the way from the eye to this point, air.js's own)
+const CLEAR_HIM = 0.6;
+const CLEAR_OFF = `
 uniform vec4 uClear;
-void floraClear() { if (uClear.w <= 0.0) return; vec3 to = uClear.xyz; float t = clamp(dot(vAirWay, to) / max(dot(to, to), 1e-6), 0.0, 1.0), d = distance(vAirWay, to * t);
-  if (d < uClear.w && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(0.55, 1.0, d / uClear.w)) discard; }
+// (how far off the way from the eye to him a point is, as a share of the room there: under 1 is too near)
+float floraOff(vec3 way) { vec3 to = uClear.xyz; float t = clamp(dot(way, to) / max(dot(to, to), 1e-6), 0.0, 1.0); return distance(way, to * t) / mix(uClear.w, min(uClear.w, ${CLEAR_HIM.toFixed(2)}), t); }
+`;
+const LEAF_AT = 'vW = wp.xyz; vN = normalize(mat3(m) * normal);', LEAF_GLSL = `
+  #if !defined(FLORA_BAKE) && !defined(FLORA_BAKE_ALL)
+  if (uClear.w > 0.0 && aWind.w < 0.56 && distance(base.xz, cameraPosition.xz) < 14.0) { vec3 mid = (m * vec4(aCard, 1.0)).xyz; wp.xyz = mid + (wp.xyz - mid) * smoothstep(0.42, 1.0, min(floraOff(mid - cameraPosition), floraOff(wp.xyz - cameraPosition))); }
+  #endif
+  `;
+const CLEAR_GLSL = CLEAR_OFF + `
+void floraClear() { if (uClear.w <= 0.0) return; float d = floraOff(vAirWay); if (d < 0.5 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) > smoothstep(0.36, 0.5, d)) discard; }
 `;
 // A PLANT THAT IS GATHERED (slice 2, felled.js): the kind's own shader, bark, moss and light with a few lines more, so a tree that falls, its
 // stump and the young one in its place look exactly as the tree that stood there. Those lines:
@@ -142,6 +153,7 @@ export class IslandFlora extends Flora {
     if (this._clear) {
       if (m.fragmentShader.split('void main() {').length !== 2 || !m.fragmentShader.includes('#include <fog_pars_fragment>')) throw new Error('kinds.js: the library draws its plants another way now (a clear view, CLEAR_GLSL)');
       m.fragmentShader = m.fragmentShader.replace('void main() {', CLEAR_GLSL + 'void main() { floraClear();'); m.uniforms.uClear = this._clear;
+      if (m.vertexShader.includes('attribute vec3 aCard')) { if (m.vertexShader.split(LEAF_AT).length !== 2) throw new Error('kinds.js: the library puts its leaves another way now (' + LEAF_AT + ')'); m.vertexShader = m.vertexShader.replace(LEAF_AT, LEAF_GLSL + LEAF_AT).replace('void main() {', CLEAR_OFF + 'void main() {'); }
     }
     m.uniforms.uSeat = this._seats; m.userData.seated = true; m.needsUpdate = true; return m;
   }

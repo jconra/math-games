@@ -164,11 +164,11 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // and where it is deep, floating with about 0.7 of its hip height under the surface. The surface is read smoothly between the land's
   // squares, and a little way up the bank, so a body does not hop as it steps in or out.)
   //   waterOver(x, z): the water's level at a point (from the squares round it that hold water), or -1e9 on dry ground
-  const FLOAT = 0.7;
+  const FLOAT = 0.7; let wetShare = 0;          // (wetShare: how much of the land's squares round the point asked last holds water, 0..1)
   function waterOver(x, z) {
     const n = L.n, fx = Math.max(0, Math.min(n - 1.001, (x + L.world / 2) / L.cell - 0.5)), fz = Math.max(0, Math.min(n - 1.001, (z + L.world / 2) / L.cell - 0.5)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, c = j * n + i, W = L.water;
     let s = 0, k = 0, w = W[c]; if (w === w) { const q = (1 - u) * (1 - v); s += q; k += q * w; } w = W[c + 1]; if (w === w) { const q = u * (1 - v); s += q; k += q * w; } w = W[c + n]; if (w === w) { const q = (1 - u) * v; s += q; k += q * w; } w = W[c + n + 1]; if (w === w) { const q = u * v; s += q; k += q * w; }
-    return Math.max(L.sea, s > 1e-6 ? k / s : -1e9);
+    wetShare = s; return Math.max(L.sea, s > 1e-6 ? k / s : -1e9);
   }
   const standAt = (x, z, hip) => Math.max(L.heightAt(x, z), waterOver(x, z) - FLOAT * hip);
   // (an animal that rests where the water is deeper than its body is thick lying down stays on its feet: lying, it would be right under)
@@ -294,23 +294,31 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   }
 
   // ---- each frame ----
-  const CLEAR_NEAR = 1.6;          // (metres: how near the eye, or the line to the one it follows, a leaf thins out)
+  const CLEAR_NEAR = 1.6, CLEAR_OWN = 1.1;          // (metres: how near the eye a leaf draws in, with the one it follows before it, and with his own eyes: kinds.js)
+  // THE CAMERA THAT FOLLOWS HIM KEEPS OUT OF THE WATER: tipped up behind a man who wades, it sinks to his waist and so under the lake, which is drawn from
+  // above only: the lake was gone and he stood on its bed. So it is held OVER metres over the surface, let go smoothly where the water ends. (The lab's own
+  // camera, which follows nobody, may go under the sea: sea.js)
+  const OVER = 0.3, SHEET = 0.15;
+  function overWater(p) {
+    const w = waterOver(p.x, p.z), wet = w > L.sea ? wetShare / 0.4 : (L.sea - land.heightAt(p.x, p.z)) / 0.25, k = Math.max(0, Math.min(1, wet)), need = w + SHEET + OVER - p.y; if (k > 0 && need > 0) p.y += need * k * k * (3 - 2 * k);
+  }
   const frustum = new THREE.Frustum(), projM = new THREE.Matrix4(), sphere = new THREE.Sphere();
   let lastT = null, frameNo = 0, items = [], lastPose = null, stats = { full: 0, mid: 0, flat: 0, dot: 0, off: 0 }, pStats = null, landTris = 0;
   const STEP_TINT = [null, new THREE.Color(0.6, 0.8, 1.6), new THREE.Color(1.6, 1.0, 0.5)];
   // dt: seconds since the last. now: the wall clock (ms). shade: the lab's own place for the shadows (applyLight). person: [x, y, z], the
-  // one the camera follows (his chest): leaves between the eye and him thin out; true: the eye is his own. (Made with `person`)
+  // one the camera follows (his chest): leaves between the eye and him draw in, and the camera is held over the water he wades in; true: the eye is his own. (Made with `person`)
   // The camera is the page's, placed already (and not inside another moving thing: its position is the eye's in the world)
   function frame(dt, { now = performance.now(), shade = null, person: him = null } = {}) {
     if (!frameNo++ && gentle) group.visible = true; if (waiting && until === null) { waiting = false; post({ type: 'pause', on: wantPaused }); }
     const t = simNow(), b = st.buf, n = b ? st.n : 0;
     // (DINO SOUND 4: the run's seconds this frame covers, for the drawn turn: none paused, all of a skip or a new run)
     const runDt = lastT === null || t < lastT ? Infinity : (t - lastT) * TICK; lastT = t; islandDays(t);
+    if (person && Array.isArray(him)) overWater(camera.position);
     camera.updateMatrixWorld();
     // (the sound's ears: the camera, and which way is right on the screen)
     earRight.setFromMatrixColumn(camera.matrixWorld, 0); sound.update(camera.position, earRight, soundNow());
     const eye = camera.position;
-    if (plants && person) { const near = him ? CLEAR_NEAR : 0; if (Array.isArray(him)) plants.flora.setClear(him[0] - eye.x, him[1] - eye.y, him[2] - eye.z, near); else plants.flora.setClear(0, 0, 0, near); }
+    if (plants && person) { if (Array.isArray(him)) plants.flora.setClear(him[0] - eye.x, him[1] - eye.y, him[2] - eye.z, CLEAR_NEAR); else plants.flora.setClear(0, 0, 0, him ? CLEAR_OWN : 0); }
     projM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(projM);
     // the animals: where, how big, which model, in view or not
     drawn.length = 0; for (const k in counts) { counts[k] = 0; young[k] = 0; } nowDoing.clear();
@@ -531,7 +539,8 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     const all = [], waits = [], LAYER = 31; group.traverse((o) => { if (o.material) all.push(o); }); const made = new Set();
     const bare = (o, fn) => { const v = o.visible, kids = o.children; o.visible = true; o.children = []; try { fn(); } finally { o.children = kids; o.visible = v; } };
     const mods = [...models.values()].map((M) => M.scene); for (const m of mods) m.traverse((o) => { if (o.isMesh) all.push(o); });
-    for (const o of all) { if (made.has(o.material)) continue; made.add(o.material); bare(o, () => waits.push(renderer.compileAsync(o, camera, scene))); await breathe(); }
+    for (const o of all) { const p = o.material.userData.program || o.material; if (made.has(p)) continue; made.add(p);          // (program: those that say they share one)
+      bare(o, () => waits.push(renderer.compileAsync(o, camera, scene))); await breathe(); }
     await Promise.all(waits); along(0.6, 'A first look…'); t0 = performance.now();
     const dot1 = new Uint8Array(4), draw = (list, holder) => {
       const lights = [], vis = [], sz = new THREE.Vector4(), tst = renderer.getScissorTest(), au = renderer.shadowMap.autoUpdate, nu = renderer.shadowMap.needsUpdate, cl = camera.layers.mask, cull = list.map((o) => o.frustumCulled); renderer.getScissor(sz);
