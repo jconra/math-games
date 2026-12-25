@@ -95,6 +95,8 @@ test('the notch is a bite into the trunk: nothing of it past the bark, deeper wi
 test('the shader lines a gathered plant changes are still the library\'s', () => {
   const read = (f) => fs.readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8'), lib = read('../../flora/lib/flora.js') + read('../../flora/lib/moss.js');
   for (const [line, n] of [['vH.x = (wp.y - base.y) / sc;', 1], ['if (uWind.z > 0.0) wp.xyz += floraSway(', 1], ['vW = wp.xyz; vN =', 1], ['float a = t.a;', 1], ['bN.y', 2]]) assert.equal(lib.split(line).length - 1, n, line);
+  // (and a plant asked for without a shade is the one the stands ask for, shade 0: the library colours it by its seed, and grown ahead so, a new game's trees were another colour than the same game's opened again)
+  assert.ok(/const p = this\.grow\(id, opts\)/.test(lib) && /opts\.vary \?\? 0/.test(lib)); assert.ok(read('../kinds.js').includes('opts = { ...opts, vary: opts.vary ?? 0 };'));
   const F = lib.slice(lib.indexOf('const FRAG = '), lib.indexOf('const SHADOW_VERT')); assert.equal(F.split('mix(vec3(1.0), vec3(1.12, 1.0, 0.82), vary.z);').length - 1, 1);
 });
 

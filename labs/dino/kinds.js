@@ -175,6 +175,9 @@ export class IslandFlora extends Flora {
   // (each plant grown once: its corners are kept, and a stand made again, for more copies, gets them back in a new shape of its own)
   geometry(id, opts = {}) {
     if (opts.support || typeof id !== 'string') return this._grown(id, opts);
+    // (no shade asked for is NO shade of its own, 0: each copy takes its shade from its tint, as the stands and fields ask. Left out, the library would colour the plant by its
+    // seed; grown ahead that way (plants.js librarySteps) it was the one every stand was then handed: grey trunks in a new game, brown ones in the same game opened again)
+    opts = { ...opts, vary: opts.vary ?? 0 };
     const key = id + '|' + Object.keys(opts).filter((k) => opts[k] !== undefined && !(k === 'vary' && !opts[k])).sort().map((k) => k + '=' + opts[k]).join(','), kept = (this._kept ||= new Map());
     if (!kept.has(key)) { const g = this._grown(id, opts); kept.set(key, { index: g.index.array, at: Object.entries(g.attributes).map(([k, a]) => [k, a.array, a.itemSize, a.normalized]), data: g.userData, sphere: g.boundingSphere, box: g.boundingBox }); g.dispose(); }
     const o = kept.get(key), g = new THREE.BufferGeometry(); for (const [k, a, n, norm] of o.at) g.setAttribute(k, new THREE.BufferAttribute(a, n, norm)); g.setIndex(new THREE.BufferAttribute(o.index, 1));
