@@ -1,0 +1,16 @@
+/* MATHOZOIC ISLAND: the page round the picture. Almost nothing: the white of the experiment, the quiet words while the rooms are made ready,
+   the few keys at the start, and on a phone the one button a key does elsewhere */
+html, body { margin: 0; height: 100%; background: #05080a; overflow: hidden; overscroll-behavior: none; }
+#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; user-select: none; -webkit-user-select: none; }
+.mi-flash { position: fixed; inset: 0; z-index: 1; display: none; background: #fff; opacity: 0; pointer-events: none; }
+.mi-wait { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: #05080a; color: #8fb2c4; font: 15px/1.4 system-ui, sans-serif; letter-spacing: .02em; transition: opacity .7s; }
+.mi-wait.gone { opacity: 0; pointer-events: none; }
+.mi-help { position: fixed; z-index: 2; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: min(640px, calc(100vw - 32px)); box-sizing: border-box; padding: 7px 14px; border-radius: 6px; background: rgba(6, 22, 40, .62); color: #d9f1ff; font: 14px/1.45 system-ui, sans-serif; text-align: center; opacity: 0; transition: opacity .6s; pointer-events: none; }
+.mi-help.on { opacity: 1; }
+.mi-help b { font-weight: 600; color: #fff; }
+@media (max-width: 600px) { .mi-help { bottom: auto; top: calc(14px + env(safe-area-inset-top)); } }   /* (clear of the thumbs and the button) */
+.mi-eyes { position: fixed; z-index: 2; right: calc(14px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); width: 54px; height: 54px; border-radius: 50%; border: 1px solid rgba(150, 220, 255, .55); background: rgba(8, 34, 62, .5); color: #d9f1ff; display: grid; place-items: center; padding: 0; cursor: pointer; }
+.mi-eyes[hidden] { display: none; }
+.mi-eyes:focus-visible { outline: 2px solid #bfe9ff; outline-offset: 2px; }
+.mi-perf { position: fixed; z-index: 9; left: 8px; top: 8px; margin: 0; padding: 6px 8px; border-radius: 6px; background: rgba(0, 0, 0, .72); color: #cfe; font: 11px/1.35 ui-monospace, monospace; white-space: pre; pointer-events: none; }
+#oops { position: fixed; left: 8px; right: 8px; top: 48px; z-index: 99; max-height: 50vh; overflow: auto; margin: 0; padding: 8px 10px; border-radius: 8px; background: #3b0d0d; color: #ffd6d6; font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; }

@@ -1,0 +1,55 @@
+// What stops a walker (src/stops.js), the door by hand (src/door.js), people in the dark (src/light.js), what is heard (src/sounds.js), where the lab lands.
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { makeWays, mayStand, paceIn, lineTo, OUT } from '../src/stops.js';
+import { openAt, shutAt, makeDoor, offer, DOOR } from '../src/door.js';
+import { partOf } from '../src/light.js';
+import { loudAt, airOf, throughDoor, SOUNDS, UNDERFOOT } from '../src/sounds.js';
+import { surfaceOf } from '../src/feet.js';
+import { landing } from '../src/place.js';
+import { LANDING } from '../../labs/dino/clearing.js';
+import { DOOR as PLANDOOR } from '../../labs/wormhole/places.js';
+
+// (a flat land with one trunk, one animal, one boulder and a pond that deepens to the east of x = 20)
+const land = { heightAt: (x, z) => (x > 20 ? -(x - 20) * 0.3 : 0), waterDepthAt: (x) => Math.max(0, (x - 20) * 0.3), near: (x, z, r) => ({ trunks: [{ x: 0, z: 5, r: 0.4 }].filter((t) => Math.hypot(t.x - x, t.z - z) < r + t.r), animals: [{ id: 1, x: 6, y: 0, z: 5, heading: Math.PI / 2, half: 1, wide: 1.2, long: 3, air: 0 }].filter((t) => Math.hypot(t.x - x, t.z - z) < r + 2), boulders: [{ x: -6, z: 5, r: 1 }] }) };
+const v = (x, z) => ({ x, y: land.heightAt(x, z), z, set(a, b, c) { this.x = a; this.y = b; this.z = c; return this; }, copy(p) { return this.set(p.x, p.y, p.z); } });
+const walls = { move(p, dx, dz) { p.x += dx; p.z += dz; p.y = land.heightAt(p.x, p.z); return Math.hypot(dx, dz); }, floorAt: (x, z) => land.heightAt(x, z), free: () => true, reach: (f, d, l) => l, solidAt: () => false };
+const ways = makeWays({ walls, land: () => land }), go = (x, z, dx, dz, n = 300) => { const p = v(x, z); for (let i = 0; i < n; i++) { ways.newFrame(); ways.move(p, dx, dz, 0.28); } return p; };
+
+// (a room with a roof over it, its doorway at z = 0, 1 m wide: asked with no height, its highest floor is the roof)
+test('your partner can tell the way out of the door is clear, under the roof and out onto the ground', () => {
+  const roofed = { ...walls, floorAt: (x, z, top, drop) => (z < 0 && top > 3 ? 3 : 0), free: (x, y, z) => y > 2 || !(Math.abs(z) < 0.3 && Math.abs(x) > 0.5) }, W = makeWays({ walls: roofed, land: () => ({ ...land, near: () => ({ trunks: [], animals: [], boulders: [] }) }) });
+  assert.equal(W.clear(0, -1, 0, 3, 0), true, 'straight out'); assert.equal(W.clear(0.9, -1, 0.9, 3, 0), false, 'the wall beside the doorway'); assert.equal(W.clear(0, 3, 0, -1, 0), true, 'and in again'); assert.equal(W.clear(0, 3, 4, 3), true, 'on the ground, no height given');
+});
+test('a trunk and an animal stop a walker; a boulder, which nothing draws, does not', () => {
+  const t = go(0, 0, 0, 0.05); assert.ok(Math.hypot(t.x, t.z - 5) >= 0.69, 'into the trunk'); const a = go(6, 0, 0, 0.05); assert.ok(a.z <= 5 - 0.6 - 0.3 + 0.02 || Math.abs(a.x - 6) > 1.5, 'into the animal at ' + a.x + ', ' + a.z); const b = go(-6, 0, 0, 0.05); assert.ok(b.z > 14);
+});
+test('the shallows are waded, slower the deeper; water past the waist stops you, and you can always walk back out', () => {
+  const p = go(19, 0, 0.05, 0, 900); assert.ok(land.waterDepthAt(p.x) > OUT.waist * 0.8 && land.waterDepthAt(p.x) <= OUT.waist + 1e-6, 'stopped at a depth of ' + land.waterDepthAt(p.x)); assert.equal(paceIn(0), 1); assert.ok(paceIn(0.5) < 0.9); assert.ok(Math.abs(paceIn(OUT.waist) - OUT.slow) < 1e-9);
+  assert.ok(go(30, 0, -0.05, 0, 900).x < 21, 'someone set down too deep comes out'); assert.ok(!mayStand(land, 24, 0, 24.1, 0)); assert.ok(mayStand(land, 24.1, 0, 24, 0));
+});
+test('ground too steep stops you; a slope that can be walked does not', () => { const hill = (k) => ({ heightAt: (x) => Math.max(0, x) * k, waterDepthAt: () => 0 }); assert.ok(mayStand(hill(0.9), 1, 0, 1.05, 0)); assert.ok(!mayStand(hill(1.6), 1, 0, 1.05, 0)); assert.ok(mayStand(hill(1.6), 1.05, 0, 1, 0)); });
+test('the camera\'s line stops at a trunk and at an animal, and goes over a low one', () => {
+  assert.ok(Math.abs(ways.reach({ x: 0, y: 1.5, z: 3 }, { x: 0, y: 0, z: 1 }, 5) - 1.45) < 0.15); const s = { x: 0, z: 3, r: 0.5, top: 1 }; assert.equal(lineTo(s, { x: 0, y: 1.6, z: 0 }, { x: 0, y: 0, z: 1 }, 6), 6); assert.ok(lineTo(s, { x: 0, y: 0.6, z: 0 }, { x: 0, y: 0, z: 1 }, 6) < 2.5);
+});
+test('indoors, while the lab is still in its yard, only the lab\'s own walls count', () => { const W = makeWays({ walls, land: () => null }), p = v(0, 0); for (let i = 0; i < 200; i++) W.move(p, 0, 0.05, 0.28); assert.ok(p.z > 9.9); assert.equal(W.wading(30, 0), 0); });
+
+test('the door by hand: it sticks, slides and slows as its sound has it, and shuts in its own time', () => {
+  assert.equal(openAt(0), 0); assert.equal(openAt(DOOR.open), 1); assert.ok(openAt(0.3) < 0.05 && openAt(0.05) > 0, 'it begins to move with the sound'); let last = -1; for (let t = 0; t <= 1.6; t += 0.01) { assert.ok(openAt(t) >= last - 1e-9); assert.ok(openAt(t) - Math.max(0, last) < 0.03); last = openAt(t); } assert.ok(openAt(1.45) > 0.98); assert.equal(shutAt(0), 1); assert.equal(shutAt(DOOR.shut), 0);
+  const D = makeDoor(); assert.equal(D.step(1), 0, 'never by itself'); D.use(); assert.ok(!D.use(), 'not turned back while it moves'); for (let i = 0; i < 60; i++) D.step(1 / 30); assert.equal(D.at, 1); assert.ok(!D.moving); D.use(); for (let i = 0; i < 60; i++) D.step(1 / 30); assert.equal(D.at, 0);
+});
+test('the sign: near the door and looking at it, from both sides; it is never shut on anyone or between you two', () => {
+  const at = { door: [PLANDOOR.at[0], PLANDOOR.at[2]], moving: false, open: false, p: [0, 9], facing: 0.9, still: true, others: [[0.95, 9.05]] };
+  assert.equal(offer(at), 'open'); assert.equal(offer({ ...at, p: [0, 11.2], others: [[0, 12]] }), 'open'); assert.equal(offer({ ...at, p: [0, 7] }), null); assert.equal(offer({ ...at, facing: -0.5 }), null); assert.equal(offer({ ...at, moving: true }), null);
+  // (having just opened it, you are not asked to shut it until you have stepped away or gone through)
+  { const D = makeDoor(), d = [0, 10]; D.use(); D.where([0, 8.7], d); for (let i = 0; i < 60; i++) D.step(1 / 30); assert.equal(D.moving, false); assert.equal(D.where([0, 8.7], d), true); assert.equal(offer({ ...at, open: true, just: true }), null); assert.equal(D.where([0, 11], d), false, 'gone through'); D.use(); D.where([0, 11], d); for (let i = 0; i < 60; i++) D.step(1 / 30); assert.equal(D.where([0, 11.2], d), true); assert.equal(D.where([0, 13], d), false, 'stepped away'); }
+  assert.equal(offer({ ...at, open: true }), 'shut'); assert.equal(offer({ ...at, open: true, others: [[0, 10.1]] }), null); assert.equal(offer({ ...at, open: true, others: [[0, 13]] }), null); assert.equal(offer({ ...at, open: true, p: [0, 9.8] }), null); assert.equal(offer({ ...at, open: true, still: false }), null);
+});
+test('people are dark and red in the room once the power has failed, lit by the open door, and as ever outdoors', () => {
+  assert.deepEqual(partOf({ inside: true, power: true }), [1, 1, 1]); assert.deepEqual(partOf({ inside: false }), [1, 1, 1]); const shut = partOf({ inside: true, door: 0, d: 1 }), open = partOf({ inside: true, door: 1, d: 1, day: 1 }), night = partOf({ inside: true, door: 1, d: 1, day: 0 }); assert.ok(shut[0] > shut[1] * 2 && shut[0] < 0.3); assert.ok(open[1] > shut[1] * 3); assert.ok(night[1] < open[1]);
+});
+test('what is heard: whole up close, nothing past its reach, the day\'s air going over into the night\'s with the sun', () => {
+  const S = SOUNDS['lets go']; assert.equal(loudAt(S, 2), 1); assert.ok(loudAt(S, 8) < 0.55 && loudAt(S, 8) > 0.4); assert.equal(loudAt(S, 41), 0); assert.equal(airOf(30).night, 0); assert.equal(airOf(30).day, 1); assert.ok(airOf(-7).day < 1e-9 && airOf(-7).night > 0.999); const m = airOf(0); assert.ok(Math.abs(m.day - m.night) < 1e-9);
+  assert.ok(throughDoor(true, 0) < 0.3); assert.equal(throughDoor(false, 0), 1); assert.equal(throughDoor(true, 1), 1);
+  for (const [k, w] of [['metal', { inside: true }], ['splash', { inside: false, depth: 0.3 }], ['sand', { sand: true }], ['dirt', { bare: true }], ['grass', {}]]) { assert.equal(surfaceOf(w), k); assert.ok(UNDERFOOT[k]); }
+});
+test('the place where the lab lands is one value, and each of the three can be asked for', () => { for (let i = 0; i < 3; i++) { const L = landing(i); assert.equal(L.x, LANDING[i].x); assert.ok(Number.isFinite(L.heading)); } assert.equal(landing(9).n, landing().n); });

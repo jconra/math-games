@@ -4,28 +4,23 @@
 import * as THREE from 'three';
 import { Panel, keepIn } from './holo.js?v=3';
 import { drawFrame, drawButton, outline, glow, INK } from './frame.js?v=1';
-import { write, wrap, widthOf } from './type.js?v=1';
+import { write, wrap } from './type.js?v=1';
 import { question, help, chopsFor, swingsFor, woodFrom, bestTool, room } from './logic.js?v=3';
 import { fit } from './inventory.js?v=3';
 import { logModel, modelOf, solidMaterial } from './items.js?v=3';
 import { heightAt } from './stage.js?v=3';
-
-const pxAt = (camera, p, H) => 2 * camera.position.distanceTo(p) * Math.tan(camera.fov * Math.PI / 360) / H;
+import { makePrompt, pxAt } from './prompt.js?v=1';
 
 export function makeChop(A) {
-  // ── the prompt ── (its size on the screen is always the same; the thing it belongs to is where it hangs)
-  let label = 'Chop', key = 'E', kw = 40, off = false, wide = 100; const V = new THREE.Vector3(), R = new THREE.Vector3(), D = new THREE.Vector3();
-  const prompt = new Panel({ w: 150, h: 40, depth: false, order: 50, draw: (g, P) => {
-    const hot = P.hit('go', 0, -4, P.w, P.h + 8, { go: true }); drawFrame(g, kw - 10, 3, P.w - kw + 10, 34, { cut: [0, 10, 0, 10], inner: 0, grid: 0, film: hot ? 0.8 : 0.58, line: hot ? 1.8 : 1.2 }); g.beginPath(); outline(0, 0, kw, 40, { cut: [11, 0, 11, 0] }).forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); g.fillStyle = hot ? 'rgba(110, 200, 255, 0.75)' : 'rgba(28, 104, 168, 0.8)'; g.fill(); glow(g, 1.6, '#bfe9ff', 1);
-    write(g, key, kw / 2, 28, key.length > 1 ? 13 : 17, { align: 'center', colour: '#ffffff', weight: 1.25 }); write(g, label, kw + 12, 26, 14, { colour: off ? INK.soft : INK.hot }); } }); A.front.add(prompt.group); prompt.speed = 7;
-  function setPrompt(k, text, dull) { if (k === key && text === label && dull === off) return; key = k; label = text; off = dull; kw = k.length > 1 ? widthOf(k, 13) + 24 : 40; const w = kw + 12 + widthOf(text, 14) + 18; if (Math.abs(w - wide) > 0.5) { wide = w; prompt.size(w, 40); } prompt.dirty = true; }
+  // ── the prompt ── (prompt.js; the thing it belongs to is where it hangs)
+  const sign = makePrompt(A.front), prompt = sign.panel; const V = new THREE.Vector3(), R = new THREE.Vector3(), D = new THREE.Vector3();
 
   // ── the ring ── with math on a tick for every chop the question counts, a swing's worth of them lit at each bite and the
   // number with them; with math off a tick for every swing
   let part = 0, swings = 4, chops = 12, ringT = 0; const ring = new Panel({ w: 120, h: 120, depth: false, order: 51, draw: (g) => {
     const n = A.math ? chops : swings, done = Math.floor(part * swings + 1e-6) * n / swings; g.beginPath(); g.arc(60, 60, 50, 0, 7); g.fillStyle = 'rgba(5, 26, 52, 0.5)'; g.fill(); g.beginPath(); g.arc(60, 60, 38, 0, 7); g.save(); g.globalAlpha = 0.45; glow(g, 0.9, INK.line, 0.4); g.restore();
     for (let i = 0; i < n; i++) { const a = i / n * 6.2832 - 1.5708, b = (i + 1) / n * 6.2832 - 1.5708, m = 0.055, k = 3.5; g.beginPath(); g.moveTo(60 + Math.cos(a + m) * 43, 60 + Math.sin(a + m) * 43); g.arc(60, 60, 50, a + m + 0.03, b - m); g.lineTo(60 + Math.cos(b - m - k * 0.012) * 43, 60 + Math.sin(b - m - k * 0.012) * 43); g.arc(60, 60, 43, b - m - k * 0.012, a + m, true); g.closePath(); const on = i < done; g.fillStyle = on ? 'rgba(150, 222, 255, 0.92)' : 'rgba(30, 100, 160, 0.35)'; g.fill(); if (on) glow(g, 0.8, '#bfe9ff', 1); }
-    g.beginPath(); g.arc(60, 60, 55, -1.5708, -1.5708 + Math.min(0.9999, part) * 6.2832); glow(g, 1.8, '#e6f7ff', 1); if (A.math) { write(g, String(done), 60, 67, 20, { align: 'center', colour: '#ffffff', weight: 1.1 }); write(g, 'chops', 60, 82, 7.5, { align: 'center', colour: INK.soft }); } else write(g, key === 'Tap' ? '' : 'E', 60, 69, 24, { align: 'center', colour: '#ffffff', weight: 1.2 }); } }); A.front.add(ring.group); ring.speed = 6;
+    g.beginPath(); g.arc(60, 60, 55, -1.5708, -1.5708 + Math.min(0.9999, part) * 6.2832); glow(g, 1.8, '#e6f7ff', 1); if (A.math) { write(g, String(done), 60, 67, 20, { align: 'center', colour: '#ffffff', weight: 1.1 }); write(g, 'chops', 60, 82, 7.5, { align: 'center', colour: INK.soft }); } else write(g, sign.key === 'Tap' ? '' : 'E', 60, 69, 24, { align: 'center', colour: '#ffffff', weight: 1.2 }); } }); A.front.add(ring.group); ring.speed = 6;
 
   // ── the card ──
   let Qn = null, tree = null, helping = false, wrong = new Set(), won = -1, wonT = 0;
@@ -87,9 +82,9 @@ export function makeChop(A) {
     help() { if (card.want) { helping = !helping; card.dirty = true; } },
     // what the prompt says and where it hangs this frame, or null
     update(dt, camera, target, held, H, tall) {
-      if (target && !card.want && !busy) { const touch = A.touch, t = target; let text = t.word, dull = false; if (t.kind === 'tree' && !bestTool(A.inv, 'axe')) { text = 'No axe'; dull = true; } setPrompt(touch ? 'Tap' : 'E', t.kind === 'tree' && !A.math && !dull ? 'Hold to chop' : text, dull); prompt.show(true); }
+      if (target && !card.want && !busy) { const touch = A.touch, t = target; let text = t.word, dull = false; if (t.kind === 'tree' && !bestTool(A.inv, 'axe')) { text = 'No axe'; dull = true; } sign.set(touch ? 'Tap' : 'E', t.kind === 'tree' && !A.math && !dull ? 'Hold to chop' : text, dull); prompt.show(true); }
       else prompt.show(false);
-      if (target) { const p = target.at; V.set(p.x, p.y + target.up, p.z); const s = pxAt(camera, V, H) * 1.05; R.set(1, 0, 0).applyQuaternion(camera.quaternion); prompt.group.position.copy(V).addScaledVector(R, (prompt.w / 2 + (target.kind === 'tree' ? 16 : 0)) * s); keepIn(prompt, camera, s); prompt.group.quaternion.copy(camera.quaternion); prompt.group.scale.setScalar(s); }
+      if (target) sign.hang(camera, target.at, target.up, H, target.kind === 'tree' ? 16 : 0);
       // the card on the tree's right, facing you: they stand on its left (people.js spot); on an upright screen above them both
       if (tree && card.group.visible) { V.set(tree.x, tree.y + 1.45, tree.z); const d = Math.max(0.9, camera.position.distanceTo(V)), s = tall ? fit(camera, d, card.w + 12, card.h, 0.94, 0.5) : Math.min(pxAt(camera, V, H) * 1.18, fit(camera, d, card.w, card.h, 0.42, 0.62)); R.set(1, 0, 0).applyQuaternion(camera.quaternion); D.set(0, 1, 0).applyQuaternion(camera.quaternion);
         if (tall) { camera.getWorldDirection(card.group.position).multiplyScalar(d).add(camera.position).addScaledVector(D, 0.25 * d); } else card.group.position.copy(V).addScaledVector(R, (card.w / 2 + 34) * s).addScaledVector(D, 0.008 * A.drift * Math.sin(A.t)); card.group.quaternion.copy(camera.quaternion); if (!tall) card.group.rotateY(-0.16); card.group.scale.setScalar(s); }
