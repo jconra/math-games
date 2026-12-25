@@ -5,9 +5,9 @@
 //   W: the walls as they are, but W.move(pos, dx, dz, r) meets the things outside too, and W.reach(from, dir, len) (a camera's line)
 //   stops at an animal and at a boulder; W.behind(x, z): the shapes of those; W.ground(x, z): the land's height; W.wading(x, z): how deep the water stands (m); W.clear(ax, az, bx, bz): could someone walk straight there
 import { step, things, inside, BODY } from '../../labs/dino/walk.js?v=2';
-// head: heights over the feet a head is felt at, and its half width; aside: how far to the side a way round something small is looked for, nearest first; apart: middles, metres, that two people keep between them (squeeze: pushed at for `pushed` seconds);
+// head: heights over the feet a head is felt at, and its half width; aside: how far to the side a way round something small is looked for, nearest first; apart: middles, metres, that two people keep between them (squeeze: pushed at for `pushed` seconds; your partner past you in a doorway: `slips`, after `lets`);
 // waist: metres of water that stop you; slow: how much of your pace is left at that depth; steep: metres up for each metre along
-export const OUT = { waist: 1.0, slow: 0.45, steep: 1.15, bank: 2, stride: 0.3, brush: 0.05, round: 4, tall: 0.45, apart: 0.84, squeeze: 0.5, pushed: 1.4, aside: [0.12, 0.24, 0.36, 0.48, 0.6, 0.72], head: [1.56, 1.7], brow: 0.16 };
+export const OUT = { waist: 1.0, slow: 0.45, steep: 1.15, bank: 2, stride: 0.3, brush: 0.05, round: 4, tall: 0.45, apart: 0.84, squeeze: 0.5, pushed: 1.4, lets: 0.4, slips: 0.34, aside: [0.12, 0.24, 0.36, 0.48, 0.6, 0.72], head: [1.56, 1.7], brow: 0.16 };
 export const paceIn = (depth) => 1 - (1 - OUT.slow) * Math.max(0, Math.min(1, (depth - 0.08) / (OUT.waist - 0.08)));
 // may a step end here? from, to: [x, z]; both read off the land
 export function mayStand(land, x0, z0, x, z) {
@@ -35,17 +35,20 @@ export function makeWays({ walls, land }) {
   W.newFrame = () => { kept = []; };
   // PEOPLE KEEP THEIR DISTANCE: `bodies`, the places of those who do (you and your partner): no step of one brings their middles nearer than an arm's
   // length, on the level or on a bank: they go round each other, or stand. Someone pushed at for a while without giving way is squeezed past, so
-  // that nobody can shut another in
-  W.bodies = []; let pushed = 0, squeeze = false, idle = 0, side = 0, turned = 0; W.tick = (dt) => { idle += dt; if (idle > 0.4) { pushed = 0; side = 0; turned = 0; } if (squeeze && (idle > 0.5 || (W.bodies.length > 1 && Math.hypot(W.bodies[0].x - W.bodies[1].x, W.bodies[0].z - W.bodies[1].z) >= OUT.apart + 0.2))) squeeze = false; };
+  // that nobody can shut another in. W.tight: they are in the small room with its one door, where you may be standing right in their way: held up by
+  // you there, your partner squeezes past you too
+  W.tight = false; let sec = 0; const mate = { held: 0, by: false, idle: 0 };
+  W.bodies = []; let pushed = 0, squeeze = false, idle = 0, side = 0, turned = 0; W.tick = (dt) => { sec = dt; mate.idle += dt; if (mate.idle > 0.4) mate.held = 0; if (mate.by && (!W.tight || mate.idle > 0.5 || (W.bodies.length > 1 && Math.hypot(W.bodies[0].x - W.bodies[1].x, W.bodies[0].z - W.bodies[1].z) >= OUT.apart + 0.05))) mate.by = false; idle += dt; if (idle > 0.4) { pushed = 0; side = 0; turned = 0; } if (squeeze && (idle > 0.5 || (W.bodies.length > 1 && Math.hypot(W.bodies[0].x - W.bodies[1].x, W.bodies[0].z - W.bodies[1].z) >= OUT.apart + 0.2))) squeeze = false; };
   const kindly = (pos, x0, y0, z0, r, doorsOpen) => {
     const fits = (x, z) => { const L = land(), f = walls.floorAt(x, z, y0 + 0.5, 1.3); return f != null && walls.free(x, f, z, r, doorsOpen) && (!L || (mayStand(outsideOf(L, walls, y0), x0, z0, x, z) && !near(L, x, z).shapes.some((s) => inside(s, x, z, BODY)[0] > 0.02))) ? f : null; };
     for (const o of W.bodies) {
-      if (o === pos || Math.abs(o.y - pos.y) > 1.7 || !W.bodies.includes(pos)) continue; const you = pos === W.bodies[0], least = squeeze && you ? OUT.squeeze : OUT.apart, d1 = Math.hypot(pos.x - o.x, pos.z - o.z), d0 = Math.hypot(x0 - o.x, z0 - o.z); if (d1 >= least || d1 >= d0 - 1e-6) continue;
+      if (o === pos || Math.abs(o.y - pos.y) > 1.7 || !W.bodies.includes(pos)) continue; const you = pos === W.bodies[0], least = you ? (squeeze ? OUT.squeeze : OUT.apart) : mate.by ? OUT.slips : OUT.apart, d1 = Math.hypot(pos.x - o.x, pos.z - o.z), d0 = Math.hypot(x0 - o.x, z0 - o.z); if (d1 >= least || d1 >= d0 - 1e-6) continue;
       // (round them: along the circle that far about them, the way the step already leans; someone walking straight at them, to a side of their own)
       const go = Math.hypot(pos.x - x0, pos.z - z0), R = Math.min(least, d0), a0 = Math.atan2(x0 - o.x, z0 - o.z), da = Math.atan2(Math.sin(Math.atan2(pos.x - o.x, pos.z - o.z) - a0), Math.cos(Math.atan2(pos.x - o.x, pos.z - o.z) - a0)), s = (you && side) || Math.sign(da) || 1, a = a0 + s * go * 0.8 / R, x = o.x + Math.sin(a) * R, z = o.z + Math.cos(a) * R, f = fits(x, z);
       if (f != null) pos.set(x, f, z); else pos.set(x0, y0, z0);
       // (you: one side, then the other; let by at last if neither can be gone and you go on pushing)
-      if (you) { idle = 0; side = s; pushed += 1 / 30; if (f == null) { side = -s; if (++turned > 2 && pushed > OUT.pushed) squeeze = true; } }
+      if (you) { idle = 0; side = s; pushed += sec; if (f == null) { side = -s; if (++turned > 2 && pushed > OUT.pushed) squeeze = true; } }
+      else if (W.tight) { mate.idle = 0; if (Math.hypot(pos.x - x0, pos.z - z0) < go * 0.3) mate.held += sec; if (mate.held > OUT.lets) mate.by = true; }
     }
   };
   // HELD BY SOMETHING SMALL (a chair, a corner of a table): someone walking straight at it is let round its nearer side, as anyone would step round

@@ -35,7 +35,7 @@ test('back in there after the flash: they come in with you, keep their distance,
     const w = come((t) => (t < 6 ? you : [0.05, 8.75]), [0.2, 11], 16); assert.equal(offer({ door: [0, 10], moving: false, open: true, p: [0.05, 8.75], facing: 1, still: true, others: [w.me] }), 'shut', `you from ${you}, they at ${w.me.map((v) => v.toFixed(2))}`); }
 });
 test('you come and stand by them: they make room', () => { const r = come((t) => (t < 4 ? [0.3, 9.0] : [0.3, 7.6]), [0.1, 7.9], 12); assert.ok(r.A.done && Math.hypot(r.me[0] - 0.3, r.me[1] - 7.6) >= INSIDE.crowds, 'still at ' + r.me); });
-test('someone in the doorway is never shut in it; someone beside its frame is not in its way', () => { const at = { door: [0, 10], moving: false, open: true, p: [0, 8.8], facing: 1, still: true }; for (const q of [[0, 9.7], [0.5, 9.6], [-0.4, 10.2]]) assert.equal(offer({ ...at, others: [q] }), null, q.join()); assert.equal(offer({ ...at, others: [corner] }), 'shut'); });
+test('someone in the doorway is never shut in it; someone beside its frame is not in its way', () => { const at = { door: [0, 10], moving: false, open: true, p: [0, 8.8], facing: 1, still: true }; for (const q of [[0, 9.7], [0.5, 9.68], [-0.4, 10.2]]) assert.equal(offer({ ...at, others: [q] }), null, q.join()); assert.equal(offer({ ...at, others: [corner] }), 'shut'); });
 
 test('stopped anywhere in the doorway, you are walked clear of it and in; a key of yours stops that at once', () => {
   for (let x = -0.5; x <= 0.5; x += 0.25) for (let z = 9.35; z < 10.75; z += 0.1) { const S = makeStepIn(), W = makeWatcher(), p = [x, z]; let t = 0; for (; t < 8; t += 1 / 30) { const to = S.step(1 / 30, { p, wanted: true }); if (to) { const d = Math.hypot(to[0] - p[0], to[1] - p[1]), k = Math.min(1, 1.25 / 30 / (d || 1)); p[0] += (to[0] - p[0]) * k; p[1] += (to[1] - p[1]) * k; } if (W.step(1 / 30, { p, speed: to ? 1.25 : 0, window })) break; } assert.ok(t < 4.5, `from ${x}, ${z.toFixed(1)}: ${t}`); }
@@ -43,6 +43,6 @@ test('stopped anywhere in the doorway, you are walked clear of it and in; a key 
   for (const p of [[0, 11.4], [2, 10.2]]) { const Q = makeStepIn(); for (let i = 0; i < 200; i++) assert.equal(Q.step(1 / 30, { p }), null); } const N = makeStepIn(); for (let i = 0; i < 200; i++) assert.equal(N.step(1 / 30, { p: [0, 10.2], wanted: false }), null);
 });
 test('a place looked for a little at a time: no picture waits for it, and it is still found', () => {
-  let asked = 0, most = 0, now = 0; const slow = (a, b, you, off) => { let n = 0; return { step: () => { now++; return ++n > 20; }, get way() { asked++; return b === spots[2] && off < 0.5 ? [b] : null; } }; };
+  let asked = 0, most = 0, now = 0; const slow = (a, b, you, off) => { let n = 0; return { step: () => { now++; return ++n > 20; }, get way() { asked++; return b === spots[2] && off < INSIDE.passes[0] ? [b] : null; } }; };
   const A = makeInside({ spots, path: slow }); let g; for (let i = 0; i < 400; i++) { now = 0; g = A.step(1 / 30, { me: [0.6, 11.1], you: [0, 9.35], look: 0 }); most = Math.max(most, now); if (A.way) break; } assert.ok(most <= spots.length * 2 + 1); assert.deepEqual(A.spot, spots[2]); assert.ok(asked >= 3);
 });

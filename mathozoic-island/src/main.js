@@ -180,8 +180,8 @@ function partnerStep(dt) {
   people.hold(partner, null);
   if (st === 'dark') { people.walk(dt, partner, null, 0, { face: opening.t > 0.9 ? face(partner, me.pos) : null, others }); people.heed(partner, opening.said || opening.t > 1.4 ? whoAt('you') : v1.copy(places.window.look)); return; }
   // (you, back in the control room: your partner comes in with you and stands clear of the door, so that it can be shut)
-  const pp = planOf(partner.pos); if (st === 'out' && inRoom(me.pos) && Math.abs(pp[0]) < 3 && pp[1] < 12.2) {
-    after.track(me.pos); const g = inside.step(dt, { me: flat(partner.pos), you: flat(me.pos), look: view.yaw }); people.walk(dt, partner, g.v ? g.to : null, g.v, { face: g.done ? face(partner, me.pos) : null, others }); idleLook(dt, g.v > 0); return;
+  const pp = planOf(partner.pos), inTheirWay = ([x, z]) => Math.abs(x) < 0.55 && z > 8.8; ways.tight = (st === 'out' || st === 'door') && inRoom(me.pos) && Math.abs(pp[0]) < 3 && pp[1] < 12.2; if (st === 'out' && inRoom(me.pos) && Math.abs(pp[0]) < 3 && pp[1] < 12.2) {
+    after.track(me.pos); const g = inside.step(dt, { me: flat(partner.pos), you: flat(me.pos), look: view.yaw, tight: pp[1] > 9.5 && inTheirWay(planOf(me.pos)) }); people.walk(dt, partner, g.v ? g.to : null, g.v, { face: g.done ? face(partner, me.pos) : null, others }); idleLook(dt, g.v > 0); return;
   }
   inside.forget();
   const doorway = Math.abs(planOf(partner.pos)[1] - 10) < 1.2 || Math.abs(planOf(me.pos)[1] - 10) < 1.2;
