@@ -7,7 +7,7 @@
 //   dark: 1 in a room of the lab after the experiment: the tone curve's lift of dark tones (../dino/air.js) let go, as in the rooms
 //   gone: 0 there, 1 not there at all; between, dissolved dot by dot (a page's camera coming close behind them)
 // It gives them the red battery lamps (emergency.js), the day coming in at an open door (daylight.js) and the charging machine (charge.js), each
-// where they stand, on the side it comes from. No light is added to the page and no material is made again when any of it changes.
+// where they stand, on the side it comes from, and in the dark the rooms' own faint soft light (stand.js uFillSky). No light is added to the page and no material is made again when any of it changes.
 import * as THREE from 'three';
 import { OUT } from './cut.js?v=9';
 import { DAY_GLSL, dayUniforms } from './daylight.js?v=2';
@@ -15,7 +15,7 @@ import { LAMP_GLSL, lampUniforms } from './emergency.js?v=4';
 import { CHARGE_GLSL, chargeUniforms } from './charge.js?v=1';
 
 // (what comes back to them off the walls: a little of the lamps' red from every side; the room round them is no black hole)
-const ROUND = 0.9;
+const ROUND = 0.6;
 export function labLit(mat, { share, dark, gone }) {
   const was = mat.onBeforeCompile, key = mat.customProgramCacheKey();
   mat.onBeforeCompile = (sh, r) => {
@@ -25,7 +25,7 @@ export function labLit(mat, { share, dark, gone }) {
       .replace('void main() {', 'void main() {\n  if ( uLabGone > 0.0 && fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( 0.06711056, 0.00583715 ) ) ) ) < uLabGone ) discard;')
       .replace('#include <opaque_fragment>', `outgoingLight *= uLabShare;
 { vec3 labN = planDir( inverseTransformDirection( normal, viewMatrix ) ), labV = normalize( cutEye - vLabAt ), labE; vec2 labL = lampsOn( vLabAt, labN, labV ), labC = chargeOn( vLabAt, labN, labV ); labL.x += ${ROUND.toFixed(2)} * lampsOn( vLabAt, - labN, labV ).x;
-  labE = LAMPRED * labL.x + CHARGEBLUE * labC.x; if ( uLabDark > 0.0 ) labE += uLabDark * dayAt( vLabAt, labN ) * DAYLIGHT;
+  labE = LAMPRED * labL.x + CHARGEBLUE * labC.x; if ( uLabDark > 0.0 ) labE += uLabDark * ( dayAt( vLabAt, labN ) * DAYLIGHT + mix( uFillLow, uFillSky, 0.5 * labN.y + 0.5 ) );
   outgoingLight += ( labE * BRDF_Lambert( diffuseColor.rgb ) + ( LAMPRED * labL.y + CHARGEBLUE * labC.y ) * 0.02 ) * uGain; }
 #include <opaque_fragment>`);
     const t = THREE.ShaderChunk.tonemapping_fragment; if (t.includes('airDry')) sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>', t.replace('gl_FragColor.rgb = toneMapping', 'airDry *= 1.0 - uLabDark; gl_FragColor.rgb = toneMapping'));

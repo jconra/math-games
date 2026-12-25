@@ -283,7 +283,9 @@ function loop(now) {
 // THE WAIT stays up till the pictures come quickly: the rooms are drawn behind it, and the island's first look, whose long frames would hitch the talk
 const WAITS = 20000; let coverTo = 0;                   // (on a slow machine no longer than so for the island, once the rooms are ready)
 const uncover = () => { covered = false; mark('shown'); $('wait').classList.add('gone'); setTimeout(() => { $('wait').hidden = true; $('wait').style.display = 'none'; }, 900); };
-function behindTheWait(now, gap) { if (!isleReady && !trouble && now - coverFrom < WAITS) return; step(0); draw(0); quick = gap < 34 ? quick + gap : 0; if (quick > 150 || trouble || (coverTo ||= now) + 1500 < now) uncover(); }
+// (each picture waited on to its end: the graphics card's work on the first ones, half a second of it, would else come due once the wait is gone)
+const GL = renderer.getContext(), dot1 = new Uint8Array(4);
+function behindTheWait(now, gap) { if (!isleReady && !trouble && now - coverFrom < WAITS) return; step(0); draw(0); GL.readPixels(0, 0, 1, 1, GL.RGBA, GL.UNSIGNED_BYTE, dot1); quick = gap < 34 ? quick + gap : 0; if (quick > 150 || trouble || (coverTo ||= now) + 1500 < now) uncover(); }
 step(0); draw(0); mark('first'); coverFrom = performance.now(); if (HOLD || from) uncover();
 window.__game = { THREE, renderer, scene, camera, get isle() { return isle; }, lab, walls, ways, people, me, partner, view, signs, sounds, opening, meeting, guide, way, arrive, after, comes, inside, hands, door, input, places, G, DIALS, feet, frames, holdLog, log, step, draw, state, LANDED, planOf, use, eyes, run(on) { running = on; last = performance.now(); }, get isleReady() { return isleReady; }, get ready() { return !covered; } };
 requestAnimationFrame(loop);
