@@ -7,7 +7,7 @@
 //   the Fence window lays a line by clicks and builds it (tryfence.js); G: the gate before him; Walk, Orbit and Fly at the foot of the menu
 //   ?quick=1 loads all at once  ?worker=0 and window.TRY for the rigs
 import * as THREE from 'three';
-import { makeIsland, prepare, setScene, LANDING } from './island.js?v=7';
+import { makeIsland, prepare, setScene, LANDING } from './island.js?v=8';
 import { chooseTier } from './quality.js?v=1';
 import { things, step, inside as into } from './walk.js?v=2';
 import { makeFenceLab } from './tryfence.js?v=1';          // (slice 3: a fence laid, built and walked round; its windows and its camera)
