@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Mathozoic Island</title>
+<meta name="description" content="A meeting, an experiment, and an island of living dinosaurs outside the door. The first slice of the game: the opening walk, then the island for a day and a night.">
+<link rel="icon" href="../favicon.ico">
+<link rel="stylesheet" href="game.css?v=1">
+<script>
+// the on-screen error box comes first, so a crash shows on screen instead of a blank page (a phone has no console)
+(() => {
+  const show = window.__oops = (msg) => { let b = document.getElementById('oops'); if (!b) { b = document.createElement('pre'); b.id = 'oops'; (document.body || document.documentElement).append(b); } b.textContent += msg + '\n'; };
+  addEventListener('error', (e) => show('Error: ' + (e.message || e.error) + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')));
+  addEventListener('unhandledrejection', (e) => show('Error: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
+})();
+</script>
+<script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.158.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.158.0/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="c" aria-label="The game, in 3D"></canvas>
+<div class="mi-flash" id="flash"></div>
+<div class="mi-help" id="help" role="status"></div>
+<button class="mi-eyes" id="eyes" hidden aria-label="Through your own eyes, or from behind"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12C5 7.6 8.3 5.5 12 5.5s7 2.1 9.5 6.5c-2.5 4.4-5.8 6.5-9.5 6.5S5 16.4 2.5 12z"/><circle cx="12" cy="12" r="3.1"/></svg></button>
+<div class="mi-wait" id="wait"><span id="waitwords">Opening the lab</span></div>
+<script type="module" src="src/main.js?v=1"></script>
+</body>
+</html>

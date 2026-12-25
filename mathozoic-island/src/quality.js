@@ -1,0 +1,48 @@
+// THE GOVERNOR'S TABLES FOR THIS GAME (shared/governor.js, shared/GOVERNOR.md): every costly thing of the three labs the game stands on
+// hangs on one dial of one table, so what this machine can't carry is given up and comes back when there is room. The game's
+// maker: "Any settings that are expensive should be able to be sacrificed, like shadows, if needed."
+//   animals   the lane that may change while you play: how many animals are the full moving model (they change over far off, or as they
+//             are out of view: labs/dino/bodies.js)
+//   scenery   everything else: only at a moment that hides it. Two here: the white of the experiment's flash, and standing in the
+//             control room with its door shut (HIDDEN, below)
+// A number in the address (?q=potato|normal|gaming) pins a tier, as in the labs.
+import { memoryFor } from '../../shared/quality.js';
+import { governorFor, dialsFrom } from '../../shared/governor.js';
+import { DIALS as ISLAND } from '../../labs/dino/dials.js?v=1';
+import { DIALS as LAB } from '../../labs/wormhole/dials.js?v=1';
+import { DIALS as HOLO } from '../../labs/holo-ui/dials.js?v=2';
+
+export const MEMORY = memoryFor({ rungs: 'mathozoic.governor', choice: 'mathozoic.quality', lanes: { slow: 'scenery', fast: 'animals' } });
+
+// A LAB'S DIAL AS THIS GAME TURNS IT. The governor's potato is every dial at its lowest step, so a dial whose lab has it higher than
+// that on potato is either cut from below (from: the lab's step that is this game's lowest) or let go lower (its tiers given)
+const as = (d, { from = 0, tiers = d.tiers.map((t) => Math.max(0, t - from)) } = {}) => ({ name: d.name, label: d.label, about: d.about, steps: d.steps.slice(from), values: d.values.slice(from), tiers, get step() { return d.step - from; }, get value() { return d.value; }, set: (s) => d.set(s + from) });
+export const DIALS = {
+  // the island's own (labs/dino/dials.js)
+  sharpness: as(ISLAND.sharpness, { from: 1 }),           // (never blurrier than the screen's own dots at 1x)
+  shadows: as(ISLAND.shadows), plants: as(ISLAND.plants), grass: as(ISLAND.grass), bark: as(ISLAND.bark), ground: as(ISLAND.ground), soil: as(ISLAND.soil), water: as(ISLAND.water), undergrowth: as(ISLAND.undergrowth),
+  reach: as(ISLAND.reach, { from: 1, tiers: [0, 1, 1] }),   // (potato: plants a little less far off; never the bare far woods)
+  clouds: as(ISLAND.clouds, { tiers: [0, 1, 1] }),
+  animals: as(ISLAND.animals, { tiers: [0, 2, 3] }),      // (the one lane that may turn as you play: all the room there is)
+  // the lab's (labs/wormhole/dials.js; its labYard is only for a page that hands it no sun)
+  labShade: as(LAB.labShade, { from: 1 }),                // (off would let no sun in at the door)
+  labMirror: as(LAB.labMirror), labLamps: as(LAB.labLamps, { tiers: [0, 1, 1] }), labInsides: as(LAB.labInsides, { tiers: [0, 1, 1] }), labRoof: as(LAB.labRoof, { tiers: [0, 1, 1] }), labEdge: as(LAB.labEdge),
+  // the holograms' (labs/holo-ui/dials.js; its plants, shadows and sharpness are its own little stage's)
+  beam: as(HOLO.beam), rays: as(HOLO.rays), turning: as(HOLO.turning), relief: as(HOLO.relief), flicker: as(HOLO.flicker), scan: as(HOLO.scan), grid: as(HOLO.grid), writing: as(HOLO.writing),
+};
+// what to give up first: what is missed least at its head
+export const ORDER = ['beam', 'turning', 'relief', 'grid', 'rays', 'bark', 'soil', 'labRoof', 'labInsides', 'labMirror', 'water', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'sharpness'];
+export const FAST = ['animals'];
+
+// WHEN THE SCENERY MAY CHANGE. now: { white (0 to 1), after (the experiment is over), inControl (you are in the control room), door (0 shut
+// .. 1 open), eyeIn (the camera is in that room too) }. The picture is all white, or nothing of the outside can be seen
+export const HIDDEN = { white: {}, shut: {} };
+export function sceneOf({ white = 0, after = false, inControl = false, door = 0, eyeIn = true }) {
+  if (white >= 1) return 'white';
+  if (after && inControl && eyeIn && door <= 0) return 'shut';
+  return 'play';
+}
+export const TABLES = dialsFrom({ dials: DIALS, order: ORDER, lanes: { scenery: ORDER.filter((k) => !FAST.includes(k)), animals: FAST } });
+export const K = governorFor({ memory: MEMORY, dials: TABLES.dials, ladders: TABLES.ladders, curtains: HIDDEN, heardFirst: 'animals', handle: 'ISLANDGOV', overlay: { className: 'mi-perf', short: {} } });
+// (every dial put at a tier's step before anything is made, so that the labs build what will be shown)
+export function setDials(tier) { const i = Math.max(0, ['potato', 'normal', 'gaming'].indexOf(tier)); for (const d of Object.values(DIALS)) d.set(d.tiers[i]); }

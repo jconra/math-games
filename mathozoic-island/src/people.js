@@ -1,0 +1,87 @@
+// THE PEOPLE: you, your partner and the scientists round the table, all of Pi Nebula's crew kit (kit/crew.js) in its researchers' clothes,
+// stand-ins till the game's own people are chosen. You and your partner are both walked by Pi Nebula's own walking (src/player.js), so what
+// stops one stops the other; the scientists sit where they are. The small moves (the head turning, the hands of someone talking, the
+// weight over from leg to leg) are the station people's (src/moves.js), each person at a pace and from a moment of their own.
+import * as THREE from 'three';
+import { makeCrew } from '../../pi-nebula/kit/crew.js';
+import { makePlayer, shine, MOVE, STAND } from '../../pi-nebula/src/player.js';
+import { addMoves, setHold } from '../../pi-nebula/src/moves.js';
+import { handsAt, surfaceAhead } from '../../pi-nebula/src/atwork.js';
+import { offStep } from './follow.js?v=1';
+
+const MAN = { suit: 'fieldResearcherMan', head: 't2', hair: 'crop', colours: { job: 'explorer' } }, WOMAN = { suit: 'fieldResearcherWoman', head: 't3', hair: 'ponytail', colours: { job: 'explorer' } };
+// (stand-in names, for the marker over your partner: the Hologram UI Lab's)
+export const WHO = { man: { you: MAN, partner: WOMAN, name: 'Mara' }, woman: { you: WOMAN, partner: MAN, name: 'Sam' } };
+// the five at the table, by the chairs they sit on (labs/wormhole/places.js SEATS), and what their hands do: 'lap' (as the
+// clip has them), 'knees', 'table' (resting on its edge) or 'keys' (the laptop there). The two chairs nearest the door are left empty: they lie inside the ball and come through to the
+// island; the last on the window side is yours, and you stand
+export const SITTERS = [
+  { id: 's1', seat: 5, hands: 'lap', recipe: { suit: 'researcherMan', head: 't4', hair: 'q_short', colours: { job: 'explorer', hair: '#8d8a86' } } },
+  { id: 's2', seat: 3, hands: 'table', recipe: { suit: 'researcherWoman', head: 't9', hair: 'q_bob', colours: { job: 'explorer', hair: '#6b4127' } } },
+  { id: 's3', seat: 2, hands: 'lap', recipe: { suit: 'researcherMan', head: 't8', hair: 'sidepart', colours: { job: 'explorer', hair: '#2e1f15' } } },
+  { id: 's4', seat: 1, hands: 'knees', recipe: { suit: 'researcherWoman', head: 't5', hair: 'shortFull', colours: { job: 'explorer', hair: '#a9a49c' } } },
+  { id: 's5', seat: 6, hands: 'keys', recipe: { suit: 'researcherWoman', head: 't7', hair: 'braidcrown', colours: { job: 'explorer', hair: '#17110d' } } },
+];
+export const HEAD = 1.5, SAT = 0.7;                  // (how high eyes are over the feet, and over a chair's seat)
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+export const turnTo = (a, b, most) => { const d = wrap(b - a); return wrap(a + Math.sign(d) * Math.min(Math.abs(d), most)); };
+const dress = (c) => c.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
+
+// SOMEONE AT THE TABLE. does({ look: a point, do: 'speak' | 'listen' | 'ready' | null }) each frame
+function sitter(c, def, seat, nr, floor, walls) {
+  const S = { id: def.id, c, moves: addMoves(c), at: seat.at.clone(), heading: seat.heading, head: new THREE.Vector3(), up: 0, lean: 0 }, M = S.moves, f = [Math.sin(S.heading), Math.cos(S.heading)], seed = nr * 7.3 + 1;
+  c.root.position.copy(S.at).setY(floor); c.root.rotation.set(0, S.heading, 0); S.head.copy(S.at).setY(S.at.y + SAT); dress(c);
+  // (its own pace, and begun at a moment of its own)
+  c.play('Sit_Listen', { fade: 0, speed: 0.82 + nr * 0.085 }); const a = c.person.cur; if (a) a.time = a.getClip().duration * ((nr * 0.37 + Math.random() * 0.2) % 1); c.update(0); M.sitting = true;
+  // (the women's sitting clip holds the legs out straight, as on a low bench: here their feet are put on the floor, the knees bent, each a
+  // little differently)
+  if (c.body === 'f') { const g = (a, b) => new THREE.Vector3(S.at.x + f[0] * a + f[1] * b, floor + 0.085, S.at.z + f[1] * a - f[0] * b), k = [0.4, 0.46, 0.34][nr % 3]; M.bed = { crouch: true, hipsStay: true, k: 1, footK: 1, legs: 1, lean: 0, roll: 0, out: 0.12, feet: [g(k, 0.1), g(k - 0.07 + (nr % 2) * 0.12, -0.1)], pole: new THREE.Vector3(f[0], 0.55, f[1]), ahead: new THREE.Vector3(f[0], 0, f[1]) }; }
+  // (the hands: on the table, just past its edge in front of them; up to say they are ready)
+  let t = Math.random() * 5, want = null, late = 0; const H = {}, edge = /lap|knees/.test(def.hands) ? null : surfaceAhead((x, z, top, drop) => walls.floorAt(x, z, top, drop), [S.at.x, floor, S.at.z], S.heading, { from: 0.2, to: 0.9, lo: 0.6, hi: 0.95 }), rest = edge && { at: [S.at.x + f[0] * edge.d, edge.y + 0.02, S.at.z + f[1] * edge.d], heading: S.heading, apart: def.hands === 'keys' ? 0.3 : 0.24 }, knees = def.hands === 'knees' && { hands: [0.11, -0.13].map((b, i) => [S.at.x + f[0] * (0.27 + i * 0.05) + f[1] * b, S.at.y + 0.17, S.at.z + f[1] * (0.27 + i * 0.05) - f[0] * b]), fingers: [[f[0], 0, f[1]], [f[0], 0, f[1]]] };
+  const look = new THREE.Vector3().copy(S.head).add(new THREE.Vector3(f[0] * 3, -0.2, f[1] * 3)), aim = look.clone();
+  S.step = (dt, { look: at, do: doing }) => {
+    t += dt; if (at) aim.copy(at); look.lerp(aim, 1 - Math.exp(-dt * 7)); M.look = look; c.lookAt?.(look);
+    if (doing !== want) { want = doing; late = 0; }
+    late += dt;
+    // (a speaker's own hands move: moves.js gives a sitter's arms to a talk only while they are not marked as sitting; the lean stays small)
+    M.talk = doing === 'speak' ? 'speak' : doing ? 'listen' : null; M.sitting = doing !== 'speak';
+    // (ready: a hand up from the lap, open, for most of a second)
+    const up = doing === 'ready' && late < 0.75 ? 1 : 0; S.up += (up - S.up) * (1 - Math.exp(-dt * 9));
+    M.bow = rest && doing !== 'speak' && !up ? 0.42 : 0;                // (leaning in over the table, so the arms are bent)
+    if (S.up > 0.02) { const h = handUp(S, f, S.up); setHold(M, h); } else if (knees && doing !== 'speak') setHold(M, knees); else if (rest && doing !== 'speak') { const h = handsAt(def.hands === 'keys' ? 'desk' : 'panel', rest, t, seed, H); setHold(M, h); } else (M.hold = null);
+    c.update(dt);
+  };
+  const O = { hands: [null, null], lean: 0, share: [0, 1], palms: [null, null], fingers: [null, [0, 1, 0]] }, side = nr % 2 ? 1 : 0;
+  function handUp(s, g, k) { const r = [-g[1], g[0]], sg = side ? 1 : -1, p = [s.at.x + r[0] * 0.27 * sg + g[0] * 0.3, s.at.y + 0.42 + 0.34 * k, s.at.z + r[1] * 0.27 * sg + g[1] * 0.3]; O.hands = side ? [null, p] : [p, null]; O.share = side ? [0, k] : [k, 0]; O.palms = side ? [null, [g[0], 0.15, g[1]]] : [[g[0], 0.15, g[1]], null]; O.fingers = side ? [null, [0, 1, 0]] : [[0, 1, 0], null]; return O; }
+  return S;
+}
+
+export async function makePeople({ lib, scene, walls, places, you = 'man', others = true }) {
+  const W = WHO[you] || WHO.man;
+  const [me, partner, ...sat] = await Promise.all([makePlayer({ lib, recipe: W.you, walls, scene }), makePlayer({ lib, recipe: W.partner, walls, scene }), ...(others ? SITTERS.map((s) => makeCrew(lib, s.recipe)) : [])]);
+  dress(me.c); dress(partner.c); const seated = sat.map((c, i) => { scene.add(c.root); return sitter(c, SITTERS[i], places.seats[SITTERS[i].seat], i, places.way[0].y, walls); });
+  // (nobody breathes as another does: each one's standing clip at its own pace and from its own moment)
+  for (const [P, k] of [[me, 1.06], [partner, 0.91]]) { P.ownPace = k; P.shift = Math.random(); }
+  const pace = (P) => { const p = P.c.person; if (p.curName === STAND && p.cur) { if (P.shift != null) { p.cur.time = p.cur.getClip().duration * P.shift; P.shift = null; } p.cur.timeScale = P.ownPace; } else P.shift ??= Math.random(); };
+  const headOf = (P, out) => out.set(P.pos.x, P.drawnY + HEAD, P.pos.z);
+  // the stance's own small life, and where someone looks: `at` a point, or null (ahead)
+  const heed = (P, at, talk = null) => { const M = P.moves; if (at) { (P.sees ||= at.clone()).lerp(at, 0.2); M.look = P.sees; } else { M.look = null; P.sees = null; } P.c.lookAt?.(at ? P.sees : null); M.talk = talk; };
+  const phase = (P) => { const p = P.c.person; return p.cur && /^(Walk|Run)$/.test(p.curName) ? (p.cur.time / p.cur.getClip().duration % 1 + 1) % 1 : null; };
+  const People = {
+    lib, me, partner, seated, name: W.name, all: [me.c, partner.c, ...seated.map((s) => s.c)], heed, headOf,
+    // your partner walked toward a point at v m/s (0: they stand, turned toward `face` if given), as player.js walks anyone
+    walk(dt, P, to, v, { face = null, others: who = [] } = {}) {
+      let move = null, run = false, yaw = P.heading;
+      if (to && v > 0.05) { const dx = to[0] - P.pos.x, dz = to[1] - P.pos.z; if (Math.hypot(dx, dz) > 0.03) { yaw = Math.atan2(dx, dz); run = v > MOVE.walk; move = { x: 0, y: 1, mag: Math.max(0.085, Math.min(1, v / (run ? MOVE.run : MOVE.walk) / 1.25)) }; } }
+      else if (face != null && P.speed < 0.2) { const d = wrap(face - P.heading); if (Math.abs(d) > 0.02) P.heading = turnTo(P.heading, face, Math.min(3.2, 0.6 + Math.abs(d) * 2.6) * dt); }
+      P.update(dt, { move, run, yaw, others: who }); pace(P);
+      // (never in step with you: follow.js offStep)
+      const a = phase(me), b = phase(P), near = Math.hypot(me.pos.x - P.pos.x, me.pos.z - P.pos.z) < 12; if (a != null && b != null && near && P.c.person.curName === me.c.person.curName) P.c.person.cur.timeScale *= offStep(a, b);
+    },
+    pace, wear(P, env) { shine(P.c, env); },
+    // hands on what is in front of them (a console's top), or let go: kind null
+    hold(P, kind, t, seed = 2.1, more = null) { if (!kind) { P.holds = null; P.moves.hold = null; P.moves.bow = 0; return; } if (!P.holds || P.holds.kind !== kind) { const s = surfaceAhead((x, z, top, drop) => walls.floorAt(x, z, top, drop), [P.pos.x, P.pos.y, P.pos.z], P.heading, { from: 0.15, to: 0.9, lo: 0.6, hi: 1.15 }); P.holds = { kind, S: s && { at: [P.pos.x + Math.sin(P.heading) * s.d, s.y, P.pos.z + Math.cos(P.heading) * s.d], heading: P.heading, ...(more || {}) }, out: {} }; } if (!P.holds.S) return; const h = handsAt(kind, P.holds.S, t, seed, P.holds.out); setHold(P.moves, h); P.moves.bow = h.lean * 0.6; },
+    leave() { for (const s of seated.splice(0)) { scene.remove(s.c.root); s.c.dispose(); } People.all.length = 2; },
+  };
+  return People;
+}

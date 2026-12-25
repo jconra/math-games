@@ -1,0 +1,80 @@
+// WHAT IS HEARD, but for the animals (their calls come with the island: labs/dino/sound.js). Every sound is a Sound Lab patch played by the
+// dinosaur project's one copy of the engine (labs/dino/audio/patch.js, asked for with the very number labs/dino/sound.js asks with, or
+// the page would hold two engines); nothing is wired here. The levels and distances are the Sound Lab's own table for the game.
+//   const S = makeSounds({ you: 'man' })      wakes at the first touch or key (a browser plays nothing before one)
+//   S.play(name, { at, ... })                 a patch by its short name (SOUNDS), from a place in the world, or all round (no `at`)
+//   S.charge(on)                              the machine charging: started, or cut off
+//   S.air(open, elevation)                    the island's own air: how much of it comes in (0 to 1), and how high the sun is (degrees)
+//   S.update(camera)                          each frame: the ears
+//   S.step(surface, { at, k, values })        one foot landing (feet.js)
+//   S.heard                                   can anything be heard yet;  S.state() for the rigs: what was played, when
+export const PATCH_FILE = '../../labs/dino/audio/patch.js?v=5';
+// near: heard whole within so many metres, then softer as near / distance to the power `off`; far: nothing past it; g: how loud (an animal's
+// call beside you is 1); echo: how much of the room's or the open air's echo it keeps
+const voice = { g: 1, near: 4, far: 40, off: 1, echo: 0.35 }; const FOOT = { g: 0.56, near: 3, far: 14, off: 1, echo: 0.25 }, pushed = { g: 1, near: 2, far: 25, off: 1.3, echo: 0.35 };
+export const SOUNDS = {
+  'lets go': { patch: (w) => `DINO — ${w} LETS GO`, ...voice }, 'what was that': { patch: (w) => `DINO — ${w} WHAT WAS THAT`, ...voice }, 'look at that': { patch: (w) => `DINO — ${w} LOOK AT THAT`, ...voice },
+  slides: { patch: 'DINO — DOOR SLIDES', g: 0.7, near: 2, far: 20, off: 1.3, echo: 0.3 },
+  pushed: { patch: 'DINO — DOOR PUSHED OPEN', ...pushed }, pulled: { patch: 'DINO — DOOR PULLED SHUT', ...pushed },
+  charge: { patch: 'DINO — EXPERIMENT CHARGE', g: 1, echo: 0.3 }, flash: { patch: 'DINO — EXPERIMENT FLASH', g: 1, echo: 0 }, fails: { patch: 'DINO — EXPERIMENT POWER FAILS', g: 1, echo: 0.3 },
+  day: { patch: 'DINO — AIR DAY', g: 1, echo: 0 }, night: { patch: 'DINO — AIR NIGHT', g: 1, echo: 0 },
+};
+// what is underfoot (feet.js surfaceOf) -> the step's patch
+export const UNDERFOOT = { metal: 'DINO — STEP FLOOR', dirt: 'DINO — STEP EARTH', grass: 'DINO — STEP GRASS', sand: 'DINO — STEP SAND', splash: 'DINO — STEP WADING' };
+// how loud a thing is, d metres off
+export const loudAt = (S, d) => (S.far == null ? S.g : d >= S.far ? 0 : S.g * Math.min(1, (S.near / Math.max(d, 1e-3)) ** S.off) * Math.min(1, (S.far - d) / (S.far * 0.25)));
+// THE AIR BY THE SUN'S HEIGHT e (degrees), not by the clock: all day's from 6 up, half and half as it sets, all night's from 6 below
+export function airOf(e) { const k = Math.max(0, Math.min(1, (6 - e) / 12)); return { day: Math.cos(k * Math.PI / 2), night: k <= 0 ? 0 : Math.sin(k * Math.PI / 2) }; }
+// THE ANIMALS THROUGH A WALL: how much of their calls you hear, by where you are and how far the door is open
+export const throughDoor = (inside, door) => (inside ? 0.22 + 0.78 * Math.min(1, door * 1.4) : 1);
+
+const VOLUME = 0.8;
+export function makeSounds({ you = 'man', log = false } = {}) {
+  const partner = you === 'man' ? 'WOMAN' : 'MAN', nameOf = (S) => (typeof S.patch === 'function' ? S.patch(partner) : S.patch);
+  let E = null, ctx = null, master = null, echoIn = null, ready = false, waking = false; const live = new Set(), said = [], ears = { x: 0, y: 0, z: 0, rx: 1, ry: 0, rz: 0 }, missing = new Set();
+  // (the engine's own code is fetched as the page loads; its context only at the first touch)
+  const engine = import(PATCH_FILE).then((m) => { E = m; return m; }, (e) => { console.error('sounds: the engine did not load', e); return null; });
+  const has = (name) => !!(E && E.PATCH_PRESETS[name]);
+  async function wake() {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return; } if (waking) return; waking = true; await engine; if (!E) return;
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ctx = new AC(); ctx.resume?.().catch(() => {});
+    master = ctx.createGain(); master.gain.value = VOLUME * VOLUME; master.connect(ctx.destination); const room = ctx.createConvolver(); room.buffer = E.makeImpulse(ctx, 1.6, 3.2); room.connect(master); echoIn = ctx.createGain(); echoIn.connect(room);
+    // (the recorded lines had now, and each sound that takes a moment to make the first times made and let go unheard, one a frame)
+    const names = [...Object.values(SOUNDS).map(nameOf), ...Object.values(UNDERFOOT)].filter((n) => { if (has(n)) return true; console.error('sounds: no Sound Lab patch ' + n); return false; });
+    ready = true; for (const n of names) E.loadPatchClips(ctx, E.PATCH_PRESETS[n]);
+    const mute = ctx.createGain(); mute.gain.value = 0; mute.connect(master);
+    for (const n of ['DINO — STEP FLOOR', 'DINO — DOOR SLIDES', 'DINO — EXPERIMENT CHARGE', 'DINO — DOOR PUSHED OPEN', 'DINO — DOOR PULLED SHUT', 'DINO — AIR DAY', 'DINO — AIR NIGHT', 'DINO — EXPERIMENT FLASH', 'DINO — EXPERIMENT POWER FAILS']) for (let i = 0; i < 4; i++) { await new Promise((go) => setTimeout(go, 60)); if (has(n)) E.playPatch(ctx, null, mute, null, E.PATCH_PRESETS[n], null, {})?.stop?.(0.01); }
+  }
+  if (typeof addEventListener === 'function') for (const ev of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(ev, wake, { capture: true, passive: true });
+  const place = (v, first) => {
+    const { S, at } = v, d = at ? Math.hypot(at.x - ears.x, at.y - ears.y, at.z - ears.z) : 0, g = v.k * (at ? loudAt(S, d) : S.g), side = at && d > 0.3 ? Math.max(-1, Math.min(1, ((at.x - ears.x) * ears.rx + (at.y - ears.y) * ears.ry + (at.z - ears.z) * ears.rz) / d)) * Math.min(1, d / 1.5) : 0;
+    const t = ctx.currentTime; if (first) { v.g.gain.value = g; if (v.e) v.e.gain.value = Math.sqrt(g) * S.echo; if (v.p) v.p.pan.value = side * 0.8; } else { v.g.gain.setTargetAtTime(g, t, 0.05); if (v.e) v.e.gain.setTargetAtTime(Math.sqrt(g) * S.echo, t, 0.05); if (v.p) v.p.pan.setTargetAtTime(side * 0.8, t, 0.05); }
+    v.gain = g;
+  };
+  // one sound: its patch, where it is (null: all round), how much louder or softer (k), its knobs (values: { tone })
+  function start(S, patch, { at = null, k = 1, values = null, held = false } = {}) {
+    if (!has(patch)) { if (E && !missing.has(patch)) { missing.add(patch); console.error('sounds: no Sound Lab patch ' + patch); } return null; }
+    said.push({ t: performance.now() / 1000, patch, d: at ? Math.hypot(at.x - ears.x, at.y - ears.y, at.z - ears.z) : null, k }); if (said.length > 400) said.shift(); if (log) console.log('sound', patch);
+    if (!ready || ctx.state !== 'running') return null;
+    let P = E.PATCH_PRESETS[patch]; if (values) P = { ...P, nodes: P.nodes.map((n) => (values[n.id] != null ? { ...n, value: values[n.id] } : n)) };
+    const g = ctx.createGain(), p = at && ctx.createStereoPanner ? ctx.createStereoPanner() : null, e = S.echo ? ctx.createGain() : null; if (p) { g.connect(p); p.connect(master); } else g.connect(master); if (e) e.connect(echoIn);
+    const v = { S, at, k, g, p, e, held }; place(v, true); live.add(v);
+    v.h = E.playPatch(ctx, null, g, e, P, () => { live.delete(v); setTimeout(() => { for (const n of [g, p, e]) if (n) try { n.disconnect(); } catch (_) { /* gone */ } }, 1800); }, {}); return v;
+  }
+  let charging = null; const air = { day: null, night: null };
+  const S = {
+    get heard() { return ready && !!ctx && ctx.state === 'running'; }, get partner() { return partner; },
+    play: (name, o = {}) => start(SOUNDS[name], nameOf(SOUNDS[name]), o),
+    // (a line recorded later, by its patch's own name: null while there is none)
+    lineSecs: (patch) => { if (!has(patch)) return null; const f = E.clipsOf(E.PATCH_PRESETS[patch])[0], b = f && E.clipBuffer(f); return b ? b.duration : E.PATCH_PRESETS[patch].dur || 2; },
+    line: (patch, at) => (has(patch) ? start(voice, patch, { at }) : null),
+    engine,
+    charge(on) { if (on) { if (!charging) charging = start(SOUNDS.charge, nameOf(SOUNDS.charge)) || { h: null }; } else if (charging) { charging.h?.stop?.(on === false ? 0.25 : 0.005); charging = null; } },
+    cut() { if (charging) { charging.h?.stop?.(0.005); charging = null; } },
+    air(open, e) { if (!S.heard) return; const want = airOf(e); for (const k of ['day', 'night']) { const g = want[k] * open; if (g > 0.001 && !air[k]) air[k] = start(SOUNDS[k], nameOf(SOUNDS[k]), { k: 0, held: true }); const v = air[k]; if (!v) continue; v.k = g; if (g <= 0.001) { v.h?.stop?.(0.4); air[k] = null; } } },
+    update(camera) { const m = camera.matrixWorld.elements; Object.assign(ears, { x: m[12], y: m[13], z: m[14], rx: m[0], ry: m[1], rz: m[2] }); if (S.heard) for (const v of live) place(v, false); },
+    step: (surface, { at, k, values }) => start(FOOT, UNDERFOOT[surface] || UNDERFOOT.dirt, { at, k, values }),
+    state: () => ({ heard: S.heard, ctx: ctx && ctx.state, live: live.size, said: said.slice(), air: { day: air.day && air.day.gain, night: air.night && air.night.gain } }),
+  };
+  return S;
+}
