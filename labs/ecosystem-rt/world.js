@@ -13,7 +13,7 @@
 // year's are settings of a run (setClock, from sim.js); every module reads them through these live bindings.
 // Nothing here knows about animals: they read and eat the amounts.
 import { hash2 } from './rng.js?v=33';
-import { makeObstacles, blocks, findFine, waysOf, leastTo, nearestTo, octileOf, piecesOf, alongPieces } from './physics.js?v=33';
+import { makeObstacles, CLEAR_WALK, blocks, findFine, waysOf, leastTo, nearestTo, octileOf, piecesOf, alongPieces } from './physics.js?v=33';
 import { makeWade } from './wade.js?v=33';
 
 export const TICK = 0.5;                            // seconds in a tick: the seen clock's smallest step
@@ -65,7 +65,7 @@ export function heatAt(tick, seasons = 1) {
 // (canWalk): not the sea, not a lake, not ground too steep for its weight; slopes slow it and cost it (slopeAt).
 export const SEA_BLUE = [34, 70, 112];
 export function makeWorld(seed, S, land = null, T = null) {
-  const isl = land ? sampleIsland(land, T) : null;
+  const isl = land ? sampleIsland(land, T, S.clearing || null) : null;
   const W = isl ? isl.W : S.w, H = isl ? isl.H : S.h, N = W * H;
   // (THE SCALE, round six: the same land feeds this share of the animals. Its plants hold less and grow back slower, each by
   // the square root of the scale (at a quarter: half as much in a grown patch, regrowing at half the speed), and a run
@@ -178,7 +178,8 @@ export function makeWorld(seed, S, land = null, T = null) {
     // (round thirteen, the game's maker's "Spinosaurus wades into the shallow sea to fish": a wader (a.wade, its belly's height, set only
     // when "The fisher and the flyers fish the sea" is on) may stand in the sea no deeper than that, while it goes to or fishes at its spot
     // in the shallows (a.seaSpot), and otherwise only toward shallower water, to come out)
-    canWalk(x, y, a) { if (x < 2 || y < 2 || x > world.width - 2 || y > world.height - 2) return false; if (a.flies) return true; if (!isl) return type[world.cellAt(x, y)] !== DEEP;
+    // (a clearing, physics.js: a flier goes round it too, as it asks no trunk or boulder on its way)
+    canWalk(x, y, a) { if (x < 2 || y < 2 || x > world.width - 2 || y > world.height - 2) return false; if (a.flies) return !(isl !== null && isl.clearing !== null && inClearing(isl.clearing, x, y)); if (!isl) return type[world.cellAt(x, y)] !== DEEP;
       if (isl.canWalk(x, y, a.m)) return !(a.inW > 0) || isl.wade().depth(a.x, a.y) <= 0 || isl.wade().depth(x, y) > 0 || isl.shoreOk(x, y, a.m);   // (round twenty-seven: out of the water, only onto joined ground)
       // (round twenty-seven, "Young fishers": in the water to be safe, or after one there: no deeper than `inW`, see wade.js)
       if (a.inW > 0) { const d = isl.wade().depth(x, y); return d > 0 && d <= a.inW; }
@@ -191,7 +192,7 @@ export function makeWorld(seed, S, land = null, T = null) {
     drinkD: (x, y, kg) => isl ? isl.drinkD(x, y, kg) : 0, waterFrom: (x, y, kg) => isl ? isl.waterFrom(x, y, kg) : null, waterRoute: (x, y, kg, open = false) => isl ? isl.waterRoute(x, y, kg, open) : null,
     findPath: (x0, y0, x1, y1, kg, open = false) => isl ? isl.findPath(x0, y0, x1, y1, kg, open) : null,
     // (round two: is the straight way open for a body of `kg`, trees and boulders too; the island's trees and boulders, filed)
-    clearLine: (x0, y0, x1, y1, kg, exact = false) => isl ? isl.clearLine(x0, y0, x1, y1, kg, exact) : true, obstacles: isl ? isl.obstacles : null,
+    clearLine: (x0, y0, x1, y1, kg, exact = false) => isl ? isl.clearLine(x0, y0, x1, y1, kg, exact) : true, obstacles: isl ? isl.obstacles : null, clearing: isl ? isl.clearing : null,
     onMain: (x, y, kg) => isl ? isl.onMain(x, y, kg) : true,
     // (round three: a spot in the 20 m cell c that a body of `kg` at x, y can walk to, or null; on the lab's own land the middle)
     stretchAt: (x, y, kg) => isl ? isl.stretchAt(x, y, kg) : 0,
@@ -266,7 +267,8 @@ export function makeWorld(seed, S, land = null, T = null) {
 }
 
 // (the island on the lab's 20 m cells: each sampled from the land file's fine cells under it)
-function sampleIsland(L, TT) {
+const inClearing = (c, x, y) => (x - c.x) * (x - c.x) + (y - c.y) * (y - c.y) < c.r * c.r;
+function sampleIsland(L, TT, clearing = null) {
   const fc = L.cell, fn = L.n, W = Math.ceil(L.world / CELL), H = W, N = W * H, half = L.world / 2;
   const type = new Uint8Array(N), nod = new Uint8Array(N), soilQ = new Float32Array(N), soil = new Float32Array(N * 2), forest = new Float32Array(N), hgt = new Float32Array(N), shade = new Float32Array(N);
   const K = L.kind, S = L.slope;
@@ -356,7 +358,7 @@ function sampleIsland(L, TT) {
   // findFine). A cell is closed to a size of body where it cannot stand (the sea, a lake, ground too steep) and where a trunk it
   // cannot walk through, or a boulder, comes nearer the cell's middle than the body's half width: a big body's way goes between
   // the trunks where there is room for it, a small one's almost anywhere. Round one: cells of two fine cells, no trees)
-  const O = TT && TT.trees > 0 ? makeObstacles(L) : null, masks = new Map();
+  const O = TT && TT.trees > 0 ? makeObstacles(L, clearing) : null, masks = new Map();
   const CLS = [{ lim: 42, kg: 5, r: 0.3 }, { lim: 38, kg: 100, r: 0.55 }, { lim: 35, kg: 1000, r: 1.25 }];
   const maskFor = (cls) => { let m = masks.get(cls); if (m) return m; const C = CLS[cls], N = fn * fn; m = new Uint8Array(N);
     for (let f = 0; f < N; f++) m[f] = K[f] !== 0 && K[f] !== 6 && S[f] <= C.lim ? 1 : 0;
@@ -487,5 +489,5 @@ function sampleIsland(L, TT) {
       const px = (i + 0.5) * fc, py = (j + 0.5) * fc, d = (px - cx) * (px - cx) + (py - cy) * (py - cy); if (d < bd) { bd = d; best = [px, py]; } }
     return best; };
   let WD = null; const wade = () => WD || (WD = makeWade(L, maskFor));
-  return { W, H, type, nod, soilQ, soil, forest, shade, slopeAt, canWalk, seaDepth, wade, drinkD, waterFrom, waterRoute, findPath, onMain, shoreOk, stretchAt, nearOpen, landAt, reachIn: (c20, x, y, kg) => reachIn(c20, x, y, kg, W), fishEdge, clearLine, obstacles: O, info };
+  return { clearing: clearing ? { x: clearing.x + half, y: clearing.z + half, r: clearing.r + CLEAR_WALK } : null, W, H, type, nod, soilQ, soil, forest, shade, slopeAt, canWalk, seaDepth, wade, drinkD, waterFrom, waterRoute, findPath, onMain, shoreOk, stretchAt, nearOpen, landAt, reachIn: (c20, x, y, kg) => reachIn(c20, x, y, kg, W), fishEdge, clearLine, obstacles: O, info };
 }

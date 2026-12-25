@@ -13,7 +13,7 @@ test('a ring on the very frame the body is out, from the breath\'s own moment an
   const { rings, outs } = run([-1, -0.5, -0.1, 0.05, 0.4, 0.6, 0.3, -0.2, -0.4]);
   assert.deepEqual(outs, [3]); assert.deepEqual(rings.map((r) => r[0]), [3]);
   // (the page: one watcher's answer starts the breath's sound and the ring, in the same frame, and the rings are stepped before it is drawn)
-  const s = read('../main.js'); assert.equal((s.match(/breaches\.step\(/g) || []).length, 1); assert.equal((s.match(/stirUp\(/g) || []).length, 1);
+  const s = read('../island.js'); assert.equal((s.match(/breaches\.step\(/g) || []).length, 1); assert.equal((s.match(/stirUp\(/g) || []).length, 1);
   const a = s.indexOf('up = breaches.step('), b = s.indexOf('if (up) (br || (br = [])).push('), c = s.indexOf('if (up) land.water.stirUp('), d = s.indexOf('land.water.stirStep(simDt)'), e = s.indexOf('seaLook.update(eye'); assert.ok(a > 0 && a < b && b < c && c < d && d < e);
   // (and no animal is posed before the clips\' list is there: one so met never played Surface at all)
   assert.ok(s.includes('!clipInfo ? [] : items.filter((a) => a.model)'));

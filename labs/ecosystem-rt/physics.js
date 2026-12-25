@@ -52,12 +52,28 @@ export function overlapCircle(ax, ay, ah, as, ar, cx, cy, cr) {
 // (the land file's trees [x, z, y, height, trunk radius, kind] and boulders [x, z, y, size across, shape] as fixed circles on the
 // lab's map (metres from its corner), filed in squares of OB metres; a boulder's circle is a little inside its size across)
 export const OB = 8;
-export function makeObstacles(L) {
-  const half = L.world / 2, T = L.trees, B = L.boulders, nt = T.length / 6, nb = B.length / 5, n = nt + nb;
+// A CLEARING (Mathozoic Island, slice 1): a round of the land, { x, z, r } in the land's own metres from its middle, that no animal
+// walks into, because something stands there (the game's cut laboratory). It is kept the way every trunk and boulder is: as fixed
+// circles, of the boulder's kind, so tall that nothing steps over them (a boulder is never squeezed past, as a trunk is). Many
+// small circles and not one great one, because the squares a body looks through for what is in its way reach only 10 m past it:
+// a ring of them with its outer edge at r + CLEAR_WALK, and the inside filled, so the path finder closes that ground too.
+// The land's own trunks and boulders within r + CLEAR_PLANT are gone (the page draws no plant there). With no clearing asked for
+// nothing here is any different.
+export const CLEAR_WALK = 1, CLEAR_PLANT = 1.5, POST_R = 1, POST_TALL = 1000;
+export function clearingPosts({ r }) {
+  const out = [], R = r + CLEAR_WALK - POST_R; if (R <= 0) return [[0, 0]];
+  // (the outer ring half a post apart, so its edge is never more than 4 cm inside the round; the rings within it further apart)
+  for (let q = R, gap = POST_R * 0.5; q > 0; q -= POST_R * 1.4, gap = POST_R * 1.2) { const n = Math.max(3, Math.ceil(2 * Math.PI * q / gap)); for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI; out.push([Math.cos(a) * q, Math.sin(a) * q]); } }
+  out.push([0, 0]); return out;
+}
+export function makeObstacles(L, clearing = null) {
+  const posts = clearing ? clearingPosts(clearing) : [], gone = (px, pz, pr) => clearing !== null && Math.hypot(px - clearing.x, pz - clearing.z) < clearing.r + CLEAR_PLANT + pr;
+  const half = L.world / 2, T = L.trees, B = L.boulders, nt = T.length / 6, nb = B.length / 5, n = nt + nb + posts.length;
   const x = new Float32Array(n), y = new Float32Array(n), r = new Float32Array(n), kind = new Uint8Array(n), tall = new Float32Array(n);
   let k = 0;
-  for (let i = 0; i < nt; i++) { if (T[i * 6 + 4] < 0.02) continue; x[k] = T[i * 6] + half; y[k] = T[i * 6 + 1] + half; r[k] = T[i * 6 + 4]; tall[k] = T[i * 6 + 3]; kind[k] = 0; k++; }
-  for (let i = 0; i < nb; i++) { x[k] = B[i * 5] + half; y[k] = B[i * 5 + 1] + half; r[k] = B[i * 5 + 3] * 0.42; tall[k] = B[i * 5 + 3]; kind[k] = 1; k++; }
+  for (let i = 0; i < nt; i++) { if (T[i * 6 + 4] < 0.02 || gone(T[i * 6], T[i * 6 + 1], 0)) continue; x[k] = T[i * 6] + half; y[k] = T[i * 6 + 1] + half; r[k] = T[i * 6 + 4]; tall[k] = T[i * 6 + 3]; kind[k] = 0; k++; }
+  for (let i = 0; i < nb; i++) { if (gone(B[i * 5], B[i * 5 + 1], B[i * 5 + 3] * 0.42)) continue; x[k] = B[i * 5] + half; y[k] = B[i * 5 + 1] + half; r[k] = B[i * 5 + 3] * 0.42; tall[k] = B[i * 5 + 3]; kind[k] = 1; k++; }
+  for (const [px, pz] of posts) { x[k] = clearing.x + px + half; y[k] = clearing.z + pz + half; r[k] = POST_R; tall[k] = POST_TALL; kind[k] = 1; k++; }
   const gw = Math.ceil(L.world / OB), cnt = new Int32Array(gw * gw + 1);
   const at = (i) => Math.max(0, Math.min(gw - 1, (y[i] / OB) | 0)) * gw + Math.max(0, Math.min(gw - 1, (x[i] / OB) | 0));
   for (let i = 0; i < k; i++) cnt[at(i) + 1]++;

@@ -138,6 +138,8 @@ export function makeSim(over, { land = null } = {}) {
   };
   makeGrid(sim); rates(sim);
   populate(sim);
+  // (a clearing (physics.js makeObstacles): any that starts in it is set down at its edge, facing out: a young one laid at its mother's side, a flier)
+  if (sim.world.clearing) { const w = sim.world, c = w.clearing; for (const a of sim.animals) { const dx = a.x - c.x, dy = a.y - c.y, d = Math.hypot(dx, dy) || 1, R = c.r + a.bodyS + a.bodyR + 0.1; if (d >= R) continue; const h = Math.atan2(dy, dx); a.x = a.x0 = c.x + Math.cos(h) * R; a.y = a.y0 = c.y + Math.sin(h) * R; a.h = h; a.homeX = a.x; a.homeY = a.y; a.cell = w.cellAt(a.x, a.y); a.bank = w.bank[a.cell]; } }
   sim.breeding = placeBreeding(sim);   // (round six: each kind's breeding grounds, chosen from the land; used only with the switch on)
   // (round twelve, THE SEA: its four kinds after every land kind, with the sea's own dice (sea.js), so the land's run is as without it)
   sim.sea = makeSea(sim, S.world.land !== 'lab' ? land : null);

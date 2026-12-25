@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from './meshopt_decoder.module.js';
+import { drain } from './steps.js?v=1';
 
 // ---- the models ----
 // A model re-made since it was first served carries a version on its address, so a returning visitor's browser fetches
@@ -25,11 +26,13 @@ export const MODEL_VERSION = { Archelon: 2, Ankylosaurus: 4, Gallimimus: 9, Gall
   LongNeckBaby: 3, StegosaurusBaby: 2, AnkylosaurusBaby: 2,
   Allosaurus: 2 };
 export const modelVersion = (name) => (MODEL_VERSION[name] ? '?v=' + MODEL_VERSION[name] : '');
-export async function loadModels(names, base, { lambert = false, onEach = () => {} } = {}) {
+// (`breathe`: handed a function that waits for the next frame when this one has had enough (island.js), the models are fetched together and
+// made one after another with room for frames between, else all at once)
+export async function loadModels(names, base, { lambert = false, onEach = () => {}, breathe = null } = {}) {
   // (round eleven: the Models Lab's small copies are meshopt-packed; three r0.158's own decoder, copied beside the page)
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), out = new Map();
-  await Promise.all(names.map(async (name) => {
-    const g = await loader.loadAsync(base + name + '.glb' + modelVersion(name)), m = g.scene; let tris = 0;
+  const make = async (name, file = null) => {
+    const g = await (file ? file.then((b) => loader.parseAsync(b, base)) : loader.loadAsync(base + name + '.glb' + modelVersion(name))), m = g.scene; let tris = 0;
     m.traverse((o) => {
       if (!o.isMesh) return;
       o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false;
@@ -41,7 +44,10 @@ export async function loadModels(names, base, { lambert = false, onEach = () => 
     const box = new THREE.Box3().setFromObject(m), sz = box.getSize(new THREE.Vector3());
     out.set(name, { name, scene: m, clips: Object.fromEntries(g.animations.map((a) => [a.name, a])), len: Math.max(sz.x, sz.z), height: sz.y, box, tris });
     onEach(name);
-  }));
+  };
+  if (!breathe) { await Promise.all(names.map((n) => make(n))); return out; }
+  const files = names.map((n) => fetch(base + n + '.glb' + modelVersion(n)).then((r) => { if (!r.ok) throw new Error(n + ': ' + r.status); return r.arrayBuffer(); })); for (const f of files) f.catch(() => {});
+  for (let i = 0; i < names.length; i++) { await make(names[i], files[i]); await breathe(); }
   return out;
 }
 
@@ -100,14 +106,19 @@ void main() {
   #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
-export function makeFlats(renderer, models, { cell = 64, cap = 600 } = {}) {
+// (flatSteps: the same a model at a time, steps.js; the renderer is handed back as it was between models)
+export const makeFlats = (renderer, models, how) => drain(flatSteps(renderer, models, how));
+export function* flatSteps(renderer, models, { cell = 64, cap = 600 } = {}) {
   const names = [...models.keys()], rows = names.length, W = cell * 8, H = cell * rows;
   const rt = new THREE.WebGLRenderTarget(W, H, { generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   const scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight(0xdde8ff, 0x4a3f30, 1.3)); const key = new THREE.DirectionalLight(0xfff2dc, 2.2); key.position.set(0.4, 1, 0.3); scene.add(key);
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 100), info = new Map();
-  const oldT = renderer.getRenderTarget(), oldC = renderer.getClearColor(new THREE.Color()), oldA = renderer.getClearAlpha(), oldTM = renderer.toneMapping;
-  renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear();
-  names.forEach((name, row) => {
+  let oldT, oldA, oldTM; const oldC = new THREE.Color();
+  const mine = () => { oldT = renderer.getRenderTarget(); renderer.getClearColor(oldC); oldA = renderer.getClearAlpha(); oldTM = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); };
+  const back = () => { renderer.setRenderTarget(oldT); renderer.setClearColor(oldC, oldA); renderer.toneMapping = oldTM; };
+  mine(); renderer.clear(); back();
+  for (let row = 0; row < names.length; row++) {
+    const name = names[row]; yield; mine();
     const M = models.get(name), body = new Body(M, 1); body.pose({ a: { clip: 'Idle', t: 0.3, w: 1 } }); scene.add(body.o); body.o.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(body.o), c = box.getCenter(new THREE.Vector3()), R = Math.max(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z) * 0.56;
     cam.left = -R; cam.right = R; cam.top = R; cam.bottom = -R; cam.near = 0.01; cam.far = R * 8; cam.updateProjectionMatrix();
@@ -117,8 +128,8 @@ export function makeFlats(renderer, models, { cell = 64, cap = 600 } = {}) {
     }
     rt.scissorTest = false; scene.remove(body.o); body.dispose();
     info.set(name, { row, R: R / M.len, cy: c.y / M.len });   // (the picture's half-size and middle's height, as shares of the model's length)
-  });
-  renderer.setRenderTarget(oldT); renderer.setClearColor(oldC, oldA); renderer.toneMapping = oldTM;
+    back();
+  }
   const mat = new THREE.ShaderMaterial({ vertexShader: FLAT_VS, fragmentShader: FLAT_FS, fog: true, uniforms: { uMap: { value: rt.texture }, uRows: { value: rows }, uLight: { value: new THREE.Color(1, 1, 1) }, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) } });
   const geo = new THREE.PlaneGeometry(2, 2), aInfo = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); geo.setAttribute('aInfo', aInfo);
   const mesh = new THREE.InstancedMesh(geo, mat, cap); mesh.count = 0; mesh.frustumCulled = false;

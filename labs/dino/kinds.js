@@ -59,13 +59,29 @@ uniform vec2 uSeat[3];
 void floraSeat(inout mat4 m) { vec3 d = vec3(m[0].w, m[1].w, m[2].w); m[0].w = 0.0; m[1].w = 0.0; m[2].w = 0.0; float far = distance(m[3].xz, cameraPosition.xz);
   m[3].y += d.x * smoothstep(uSeat[0].x, uSeat[0].y, far) + d.y * smoothstep(uSeat[1].x, uSeat[1].y, far) + d.z * smoothstep(uSeat[2].x, uSeat[2].y, far); }
 `;
+// NO PLANT STANDS IN THE EYE (Mathozoic Island, slice 1; only when a page asks, setClear): a person walks through the ferns and a camera
+// follows him through the bushes, so whatever leaf or branch comes within a hand's reach of the eye, or of the line from the eye to the
+// one it follows, thins out by a fine dither. uClear: the way from the eye to him (metres, in the world), and how near is near
+// (vAirWay: the way from the eye to this point, air.js's own)
+const CLEAR_GLSL = `
+uniform vec4 uClear;
+void floraClear() { if (uClear.w <= 0.0) return; vec3 to = uClear.xyz; float t = clamp(dot(vAirWay, to) / max(dot(to, to), 1e-6), 0.0, 1.0), d = distance(vAirWay, to * t);
+  if (d < uClear.w && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(0.35, 1.0, d / uClear.w)) discard; }
+`;
 export class IslandFlora extends Flora {
+  // (asked for before any plant is made, else the lines are not there: { clear: true })
+  constructor({ clear = false, ...how } = {}) { super(how); this._clear = clear ? { value: new THREE.Vector4(0, 0, 0, 0) } : null; }
+  setClear(x, y, z, near) { if (this._clear) this._clear.value.set(x, y, z, near); }
   // the bands (metres from the eye) for a quality's ground steps: [[to, step], ...]
   setSeats(steps) { const U = this._seats || (this._seats = { value: [0, 1, 2].map(() => new THREE.Vector2(1e8, 1e9)) }); U.value.forEach((v, i) => { const b = steps[i] ? morphBand(steps, steps[i][1], 205, 177) : null; v.set(...(b || [1e8, 1e9])); }); }
   _seated(m) {
     if (m.userData.seated) return m; if (!this._seats) this.setSeats([]);
     if (m.vertexShader.split(SEAT_AT).length !== 2) throw new Error('kinds.js: the library places its copies another way now (' + SEAT_AT + ')');
     m.vertexShader = m.vertexShader.replace(SEAT_AT, SEAT_AT + ' floraSeat(m);').replace(/void main\(\) \{/, SEAT_GLSL + 'void main() {');
+    if (this._clear) {
+      if (m.fragmentShader.split('void main() {').length !== 2 || !m.fragmentShader.includes('#include <fog_pars_fragment>')) throw new Error('kinds.js: the library draws its plants another way now (a clear view, CLEAR_GLSL)');
+      m.fragmentShader = m.fragmentShader.replace('void main() {', CLEAR_GLSL + 'void main() { floraClear();'); m.uniforms.uClear = this._clear;
+    }
     m.uniforms.uSeat = this._seats; m.userData.seated = true; m.needsUpdate = true; return m;
   }
   materialOf(g) { return this._seated(super.materialOf(g)); }

@@ -1,0 +1,37 @@
+// THE ISLAND'S DIALS: every costly thing the island draws hangs on one, so a frame-rate governor can turn it down for the best speed
+// and up again when there is time to spare (the game's maker: "every system that we work on has a hook that the governor can use to
+// set it for the best framerate ... Any settings that are expensive should be able to be sacrificed, like shadows, if needed"). The
+// same shape as the holograms' (labs/holo-ui/dials.js): each is { name, steps, set(step) }, its lowest step first; at step 0 of every
+// dial the island still works and still reads. The lab's qualities (potato, normal, gaming) are only a step for each, and mean what
+// they always have.
+//   on(name, fn)      fn(value, step) now and whenever the dial turns (the system that owns the thing listens: island.js; the
+//                     sharpness is the page's own to set, its renderer's); gives back a function that stops listening
+//   DIALS[name].set(step), .step, .value;   setTier('normal', { keep: ['shadows'] });   ORDER: what to give up first
+// No turn makes a plant pop: grass sinks and grows again, far plants sink into the ground, the trees change over a kind a frame.
+import { BUDGET } from './lod.js?v=1';
+const heard = {};
+const dial = (name, label, about, steps, tiers) => {
+  const d = { name, label, about, steps: steps.map((s) => s[0]), values: steps.map((s) => s[1]), tiers, step: tiers[1],
+    get value() { return d.values[d.step]; },
+    set(step) { step = Math.max(0, Math.min(d.steps.length - 1, Math.round(step))); if (step === d.step) return; d.step = step; for (const fn of [...(heard[name] || [])]) fn(d.value, step); } };
+  return d;
+};
+const Q = ['potato', 'normal', 'gaming'];
+export const DIALS = Object.fromEntries([
+  dial('sharpness', 'Resolution', 'How many dots are drawn for each dot of the screen (never more than the screen has).', [['0.75x', 0.75], ['1x', 1], ['1.5x', 1.5], ['2x', 2]], [1, 2, 3]),
+  dial('shadows', 'Shadows', 'The sun\'s and the moon\'s shadows: how fine the shadow picture is.', [['off', 0], ['soft', 1024], ['sharp', 2048]], [0, 1, 2]),
+  dial('reach', 'How far plants show', 'A plant sinks into the ground where it would stand this few pixels tall on the screen: many pixels, and the far woods are bare.', [['near', 5], ['further', 2.2], ['all', 1]], [2, 2, 2]),
+  dial('plants', 'Plants, how fine', 'The plants near the eye and the pictures they change to further off: how fine, and so how far off they stay whole.', [['simple', Q[0]], ['fine', Q[1]], ['finest', Q[2]]], [0, 1, 2]),
+  dial('undergrowth', 'Plants between the trees', 'The ferns, bushes and long grass that grow between the land\'s own trees.', [['a few', 0], ['all', 1]], [0, 1, 1]),
+  dial('grass', 'Grass', 'Grass and small plants round the eye: how far out and how thick.', [['none', Q[0]], ['near', Q[1]], ['far and thick', Q[2]]], [0, 1, 2]),
+  dial('bark', 'Bark', 'The trunks\' bark: its furrows shaded, lit, or shading one another.', [['plain', 1], ['lit', 2], ['deep', 3]], [0, 1, 2]),
+  dial('animals', 'Animals drawn in full', 'How many animals are the full moving model; the rest move a few times a second, then are flat pictures.', [['a handful', { ...BUDGET.potato, full: 4, mid: 6 }], ['few', BUDGET.potato], ['some', BUDGET.normal], ['many', BUDGET.gaming]], [1, 2, 3]),
+  dial('ground', 'Shape of the ground', 'How finely the ground is shaped, and how far off.', [['rough', Q[0]], ['fine', Q[1]], ['fine, further', Q[2]]], [0, 1, 2]),
+  dial('soil', 'Ground close up', 'The soil, stones, litter and sand painted on the ground.', [['plain', Q[0]], ['fine', Q[1]], ['deep', Q[2]]], [0, 1, 2]),
+  dial('water', 'Sea, rivers and lakes', 'The ripples, the hills mirrored in the water, spray and rings.', [['plain', Q[0]], ['mirrors the hills', Q[1]], ['finest', Q[2]]], [0, 1, 2]),
+  dial('clouds', 'Clouds', 'Clouds in the sky (worked out dot by dot).', [['none', 0], ['clouds', 1]], [1, 1, 1]),
+].map((d) => [d.name, d]));
+export const ORDER = ['bark', 'soil', 'animals', 'water', 'grass', 'undergrowth', 'plants', 'shadows', 'reach', 'clouds', 'ground', 'sharpness'];
+export function on(name, fn) { (heard[name] ||= []).push(fn); fn(DIALS[name].value, DIALS[name].step); return () => { heard[name] = heard[name].filter((f) => f !== fn); }; }
+export const TIERS = Q;
+export function setTier(tier, { keep = [] } = {}) { const i = Math.max(0, TIERS.indexOf(tier)); for (const d of Object.values(DIALS)) if (!keep.includes(d.name)) d.set(d.tiers[i]); }

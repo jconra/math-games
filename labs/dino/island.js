@@ -1,0 +1,528 @@
+// THE ISLAND AS ONE PIECE (Mathozoic Island, slice 1): the dinosaur island, its animals, plants, weather of light and its sounds, loaded
+// into any page's own three.js scene under the page's own camera. The Dino Lab's page (main.js) and the game draw the very same piece, so
+// a fix in one is in the other; the lab keeps what is only the lab's (its windows, charts and cards, the highlight, its orbit camera).
+// The calls, the dials and what a page must do itself: README.md. In short:
+//   prepare(THREE)                      once, before anything at all is drawn (air.js installAir: the haze is in every material)
+//   const isle = await makeIsland({ renderer, scene, camera, tier, gentle, onProgress, hour, clearing, ... })
+//   await isle.loaded                   the animals and the plants are in
+//   each frame: camera.near = isle.nearFor(eye); isle.frame(dt); renderer.toneMappingExposure = isle.exposure; renderer.render(...)
+//   isle.heightAt(x, z), isle.waterDepthAt(x, z), isle.near(x, z, r), isle.hour, isle.dials
+// THE PAGE OWNS the renderer (its size, sharpness, tone curve and exposure), the camera and the one sun (its own can be handed in);
+// this piece never sets any of the renderer's settings.
+import * as THREE from 'three';
+import { settingsWith } from '../ecosystem-rt/settings.js?v=33';
+import { STRIDE, DOING, formLen, formAdult } from '../ecosystem-rt/animals.js?v=33';
+import { formName } from '../ecosystem-rt/real.js?v=33';
+import { TPD, TICK, setClock, timeOfDay } from '../ecosystem-rt/world.js?v=33';
+import { SPECIES } from '../ecosystem-rt/species.js?v=33';
+import { capsuleOf } from '../ecosystem-rt/physics.js?v=33';
+import { tableWith } from '../ecosystem-rt/costs.js?v=33';
+import { loadLand } from '../ecosystem-rt/island.js?v=33';
+import { makeDrawClock, makeTracks } from '../ecosystem-rt/drawclock.js?v=33';
+import { installAir, setAir, airOn, noLift } from './air.js?v=1';
+import { makeCloudSky } from './cloudSky.js?v=1';
+import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } from './daylight.js?v=1';
+import { groundSteps, groundAt, seabedAt } from './terrain.js?v=10';
+import { plantSteps, FORM, LAWN } from './plants.js?v=45';
+import { loadModels, Body, flatSteps, makeDots, standInGeometry } from './bodies.js?v=16';
+import { makeCrowd } from './driver.js?v=6';
+import { turnStep, mostTurn, wrap } from './turn.js?v=7';
+import { makeLieLow } from './lielow.js?v=1';
+import { pickTiers, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
+import { modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=3';
+import { makeSeaLook } from './sea.js?v=3';
+import { makeDinoSound, SEA_BREATH } from './sound.js?v=4';
+import { measureTop, topNow, topPlace, makeBreaches } from './breath.js?v=2';
+import { inClearing } from './clearing.js?v=1';
+import { drain, gently, nextFrame } from './steps.js?v=1';
+import * as dials from './dials.js?v=1';
+
+export { inClearing, levelFor, LANDING } from './clearing.js?v=1';
+export const LAND = 'dino-island-seed7', FAR = 40000;
+export const prepare = (T = THREE) => installAir(T);
+// A SCENE MADE READY for the island: its haze and its two lights put in, both out (0) until the island's first frame. A page that shows
+// something else first (rooms) calls this as it starts: how many lights a scene has, and whether it has haze, is built into every
+// material as it is first drawn, so adding them later would have every room made again. Gives { sun, hemi }, to hand to makeIsland
+export function setScene(scene, { shadows = true, size = 1024 } = {}) {
+  if (!scene.fog) scene.fog = new THREE.Fog(0xa9c8e4, 1500, 9000);
+  const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x6b5a44, 0), sun = new THREE.DirectionalLight(0xfff1dc, 0);
+  sun.castShadow = shadows; sun.shadow.mapSize.set(size, size); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
+  scene.add(hemi, sun, sun.target); return { sun, hemi };
+}
+
+// renderer, scene, camera: the page's. tier: potato, normal or gaming, a step for every dial (left out: the dials as they stand).
+// eye: a camera standing where the island is first looked at from (else `camera` as it stands then): the plants and ground there are laid ahead.
+// sun, hemi: the page's own lights (setScene), else made here and added to its scene. settings: the run's (labs/ecosystem-rt/settings.js), with
+// its seed. clearing: { x, z, y, r } (clearing.js). hour: the hour of the island's day to begin at, 0 to 24 (else the run's own start,
+// sunrise at 6); the clock then stands until the first frame(). person: leaves in front of the eye thin out (frame's `person`).
+// gentle: made in pieces of `ms` milliseconds with a frame let through between; onProgress(share 0..1, words). worker: false runs the
+// animals on the page itself (films). textured: the ground's painted look. view: { shadows, markers, dots, steps, plants, grass }, read
+// every frame (the lab's View window). marks: the lab's highlight. onMessage(m): each message of the run, after this piece has it.
+export async function makeIsland({ renderer, scene, camera, tier = null, sun = null, hemi = null, settings = null, clearing = null, hour = null, eye = null, person = false,
+  gentle = false, ms = 5, onProgress = () => {}, onMessage = () => {}, onTrouble = (t) => console.error(t), worker = true, start = true, textured = true, view = {}, marks = null } = {}) {
+  prepare(THREE);
+  let quiet = true; const D = dials.DIALS; if (tier) dials.setTier(tier); const tier0 = tier || dials.TIERS[D.plants.step];
+  const VIEW = view; for (const [k, v] of Object.entries({ shadows: true, markers: false, dots: false, steps: false, plants: true, grass: true })) if (VIEW[k] === undefined) VIEW[k] = v;
+  // (the pieces of the loading, each with its share of the time it takes; the longest first measured on a desktop: README.md)
+  const SHARES = [['land', 4], ['ground', 12], ['plants', 38], ['animals', 30], ['round the eye', 8], ['first look', 8]]; let done = 0, part = 0;
+  const say = (k, words) => { part = SHARES.findIndex((s) => s[0] === k); done = SHARES.slice(0, part).reduce((t, s) => t + s[1], 0) / 100; onProgress(done, words); }, along = (f, words) => onProgress(done + Math.min(1, f) * SHARES[part][1] / 100, words);
+  let t0 = performance.now(); const breathe = async () => { if (performance.now() - t0 >= ms) { await nextFrame(); t0 = performance.now(); } };
+  const work = (steps, most = 0, words = '') => { if (!gentle) return drain(steps); let n = 0; return gently(steps, { ms, onStep: () => { if (most) along(++n / most, words); } }); };
+
+  const group = new THREE.Group(); group.name = 'island'; scene.add(group);
+  if (!sun || !hemi) ({ sun, hemi } = setScene(scene, { shadows: renderer.shadowMap.enabled && D.shadows.value > 0, size: D.shadows.value || 1024 })); else if (!scene.fog) scene.fog = new THREE.Fog(0xa9c8e4, 1500, 9000);
+  group.visible = !gentle;   // (made gently, it is not seen till its first frame)
+  const sky = makeCloudSky({ radius: 30000 }); group.add(sky.mesh); airOn(sky.uniforms); sky.uniforms.cloudHeight.value = 2200; sky.uniforms.cloudScale.value = 1400;
+
+  // ---- the island ----
+  say('land', 'Reading the island…');
+  const L = inClearing(await loadLand(LAND), clearing); if (gentle) await nextFrame();
+  const ground = groundAt(L);
+  say('ground', 'Shaping the ground…');
+  const land = await work(groundSteps(L, group, { tier: D.ground.value, soil: D.soil.value, sea: D.water.value, shadows: renderer.shadowMap.enabled, renderer, textured, sky: sky.uniforms, apart: gentle }), 60, 'Shaping the ground…');
+  for (const m of [land.sea, land.abyss, land.fresh]) noLift(m.material);
+
+  // ---- the run: the Real-time lab's engine in its own worker (worker: false: on this page, for films a frame at a time) ----
+  let S = settings || settingsWith({}); if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r };
+  let post, engineHere = null;
+  if (!worker) {
+    const { makeEngine } = await import('../ecosystem-rt/engine.js?v=33');
+    const E = makeEngine((m) => onMsg(m), { budget: 8 }); post = (m) => E.handle(m); engineHere = E;
+  } else {
+    const w = new Worker(new URL('../ecosystem-rt/worker.js?v=33', import.meta.url), { type: 'module' });
+    w.onmessage = (e) => onMsg(e.data); w.onerror = (e) => onTrouble('The simulation stopped: ' + (e.message || 'could not start'));
+    post = (m) => w.postMessage(m);
+  }
+  const st = { tick: 0, speed: 1, paused: false, n: 0, buf: null, at: 0, tps: 2, dead: null, groups: [], big: [] };
+  let T = tableWith(), filmT = null;
+  const adultLen = {}, adultKg = {};
+  // (the hour to begin at: the run is run on from its own sunrise, fast, and then stands still until the first frame is drawn)
+  let until = null, fast = 0, waiting = false;
+  const hourAt = (t) => (6 + timeOfDay(t) * 24) % 24, startTick = hour == null ? 0 : Math.round(((hour - 6 + 48) % 24) / 24 * TPD);
+  const pace = (v) => { if (v !== fast) { fast = v; post({ type: 'speed', v }); } };
+  function arriving(tick) {
+    if (until === null) return; const left = until - tick;
+    if (left > 0) { if (engineHere) { until = null; engineHere.sim.runTo(startTick); post({ type: 'speed', v: st.want }); post({ type: 'pause', on: waiting = true }); } else pace(left > 150 ? 600 : 60); return; }
+    until = null; fast = 0; post({ type: 'speed', v: st.want }); post({ type: 'pause', on: waiting = true });
+  }
+  st.want = 1;
+  function onMsg(m) {
+    if (m.type === 'world') {
+      if (m.clock) setClock(m.clock.daySecs / 60, m.clock.dpy);
+      S = m.settings; T = m.table;
+      // (round eleven: each kind's grown length the engine's own, from the real sizes: animals.js kindLen)
+      // (round sixteen: each species' own, with "Each species lives by its own weight and speed": animals.js formLen, its species' real length)
+      for (const sp of SPECIES) adultLen[sp.id] = (sp.forms || [0]).map((_, f) => formLen(sp, f, formAdult(sp, f, T), T));
+      for (const sp of SPECIES) adultKg[sp.id] = (sp.forms || [0]).map((_, f) => formAdult(sp, f, T));   // (DINO SOUND 4: for how fast each can turn)
+      // (DINO SOUND 2: each species' grown weight, so the sound pitches a call by its caller's weight against its group's middle)
+      sound.setSizes(Object.fromEntries(SPECIES.map((sp) => [sp.id, (sp.forms || [0]).map((_, f) => formAdult(sp, f, T))])));
+      sound.setReach(T.callReach);   // (DINO SOUND 3: a hurt cry carries as far as the animal's call)
+    } else if (m.type === 'groups') { st.big = m.big; st.groups = m.groups;
+    } else if (m.type === 'frame') {
+      const tick0 = st.tick;
+      // (DINO SOUND 1: the calls made since the last frame, for the lab's sound: sound.js decides which are heard)
+      if (m.calls && m.calls.length) sound.heard(m.calls, { speed: filmT != null ? 1 : m.speed, jumped: (m.tick - tick0) * TICK, now: soundNow(), place: spotOf });
+      // (DINO SOUND 3: an animal struck that lived cries; a sea animal come up for air breathes, heard from the water's surface)
+      if (m.hurts && m.hurts.length) sound.moments(m.hurts, 'hurt', { speed: filmT != null ? 1 : m.speed, jumped: (m.tick - tick0) * TICK, now: soundNow(), place: spotOf });
+      // (DINO SOUND 4: the run's own `breaths` are no longer heard: the breath is made from the picture, on the frame the drawn body
+      // breaks the surface (breath.js, in frame below); the run's moment came up to a second after what was drawn, once a coming up)
+      st.tick = m.tick; st.speed = m.speed; st.paused = m.paused; st.n = m.n; st.buf = m.buf; st.dead = m.dead; st.seaDead = m.seaDead || null; st.beach = m.beach || null; st.tps = m.tps; st.at = performance.now();
+      // (DINO SOUND 2: the drawing clock hears of each frame, and the animals' stretches are kept a few frames back)
+      const tNow = simNow(), cr = clock.frame(m, st.at); tracks.take(m.buf, m.n, m.tick, tNow); if (cr === 'start' || cr === 'jump') tracks.forget();
+      arriving(m.tick);
+    }
+    onMessage(m);
+  }
+  // (the run's time the animals are drawn at: the drawing clock (ecosystem-rt/drawclock.js, DINO SOUND 2), a little behind the
+  // newest tick so every animal glides along the stretch it is walking; in a film, the film's own time less FILM_LAG ticks, the run
+  // stepped up to the film's time)
+  const clock = makeDrawClock(), tracks = makeTracks({ stride: STRIDE, tick: TICK }), FILM_LAG = 1;
+  const simNow = () => (filmT != null ? filmT - FILM_LAG : clock.now(performance.now()));
+  // (where the animal at `o` is drawn at time t; tracks.v its speed then and tracks.h its heading, read right after)
+  const at = (b, o, t) => { const p = tracks.at(b, o, t); return [p[0] - L.world / 2, p[1] - L.world / 2]; };
+  // (a run from its beginning: at the hour asked for, if one was; `s`: other settings, for another run)
+  function run(s = S) { S = s; if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; if (hour != null) until = startTick; fast = 0; waiting = false; post({ type: 'start', settings: S }); post({ type: 'speed', v: st.want }); post({ type: 'pause', on: st.paused }); }
+
+  // ---- the sound (sound.js): every land animal's call and warning, from where it is called, louder the nearer the camera ----
+  const sound = makeDinoSound({ kinds: SPECIES.map((sp) => sp.id) });
+  // (a film's sound is on the film's drawn time, so a call is heard as it is seen)
+  const soundNow = () => (filmT != null ? (filmT - FILM_LAG) * TICK : performance.now() / 1000);
+  const spotOf = (x, y) => { const X = x - L.world / 2, Z = y - L.world / 2; return { x: X, y: ground(X, Z) + 2, z: Z }; };
+  const seaSpotOf = (x, y) => ({ x: x - L.world / 2, y: L.sea + 0.5, z: y - L.world / 2 });
+  const earRight = new THREE.Vector3();
+
+  // (round twelve: the camera may go under the sea's surface (View, "Under the sea"): its floor there is the sea floor)
+  const seabed = seabedAt(L);
+  // (ECOSYSTEM RT28: an animal in a lake, a river or the sea is drawn in the water, not on it: its feet on the bed where that is shallow,
+  // and where it is deep, floating with about 0.7 of its hip height under the surface. The surface is read smoothly between the land's
+  // squares, and a little way up the bank, so a body does not hop as it steps in or out.)
+  //   waterOver(x, z): the water's level at a point (from the squares round it that hold water), or -1e9 on dry ground
+  const FLOAT = 0.7;
+  function waterOver(x, z) {
+    const n = L.n, fx = Math.max(0, Math.min(n - 1.001, (x + L.world / 2) / L.cell - 0.5)), fz = Math.max(0, Math.min(n - 1.001, (z + L.world / 2) / L.cell - 0.5)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, c = j * n + i, W = L.water;
+    let s = 0, k = 0, w = W[c]; if (w === w) { const q = (1 - u) * (1 - v); s += q; k += q * w; } w = W[c + 1]; if (w === w) { const q = u * (1 - v); s += q; k += q * w; } w = W[c + n]; if (w === w) { const q = (1 - u) * v; s += q; k += q * w; } w = W[c + n + 1]; if (w === w) { const q = u * v; s += q; k += q * w; }
+    return Math.max(L.sea, s > 1e-6 ? k / s : -1e9);
+  }
+  const standAt = (x, z, hip) => Math.max(L.heightAt(x, z), waterOver(x, z) - FLOAT * hip);
+  // (an animal that rests where the water is deeper than its body is thick lying down stays on its feet: lying, it would be right under)
+  // (ECOSYSTEM RT29: one lying low from a hunter is drawn lying down, as one that rests, with its head up: lielow.js)
+  const LYING = 0.35, RESTING = 5, STANDING = 0, LOW_MARK = 2048;
+  const poseOf = (state, marks, deep) => (state !== RESTING && !(marks & LOW_MARK) ? state : deep() ? STANDING : RESTING);
+  // THE GROUND UNDER A POINT, for whoever walks on it: the drawn ground's own height (terrain.js heightAt: the clearing in it), and how deep
+  // the water stands over it there (0 on dry ground; the sea, a river, a lake)
+  const heightAt = (x, z) => land.heightAt(x, z), waterDepthAt = (x, z) => Math.max(0, waterOver(x, z) - land.heightAt(x, z));
+
+  // ---- the animals ----
+  const BASE = new URL('./models/', import.meta.url).href;
+  let models = null, flats = null, clipInfo = null, plants = null;
+  const clipsOf = (m) => (clipInfo && clipInfo[m] ? clipInfo[m].clips : { Idle: [4] }), crowd = makeCrowd({ info: clipsOf }), lieLow = makeLieLow({ info: clipsOf });
+  const dots = makeDots(); group.add(dots.mesh); if (marks) group.add(...marks.meshes);
+  const standIns = new THREE.InstancedMesh(standInGeometry(), new THREE.MeshLambertMaterial({ color: 0xffffff }), 400); standIns.count = 0; standIns.frustumCulled = false; standIns.castShadow = true; group.add(standIns);
+  const bodies = new Map();   // id -> { body, model, used, yaw }
+  const tierOf = new Map(), drawn = [], counts = {}, young = {}, nowDoing = new Map();
+  const corpses = [];
+  // (round twelve, the sea's animals: how the water looks (sea.js), and each swimmer's drawn place and turn (swimAlong, below))
+  const seaLook = makeSeaLook({ scene, sky: sky.mesh, land, sea: L.sea, tier: tier0 });
+  const swimmers = new Map();
+  // (DINO SOUND 4: the breath on the picture: each model's Surface clip measured (breath.js), and who is above the water now)
+  const surfTops = {}, breaches = makeBreaches(), BREATHERS = new Set(SEA_BREATH.kinds);
+  // (a model's own measures, as the Models Lab measured them: clips.json m)
+  const meas = (name) => (clipInfo && clipInfo[name] ? clipInfo[name].m : null);
+  const bringAnimals = async () => {
+    if (gentle) say('animals', 'Bringing in the dinosaurs…');
+    clipInfo = await (await fetch(BASE + 'clips.json')).json();
+    const names = allModelNames();
+    let got = 0;
+    const M = await loadModels(names, BASE, { lambert: tier0 !== 'gaming', breathe: gentle ? breathe : null, onEach: () => { got++; const w = 'Bringing in the dinosaurs… ' + got + ' of ' + names.length; if (gentle) along(got / names.length * 0.8, w); else onProgress(got / names.length, w); } });
+    const F = await work(flatSteps(renderer, M)); group.add(F.mesh); flats = F; models = M;
+    for (const name of SWIMMERS) { const S = M.get(name); if (S) S.scene.traverse((o) => { if (o.isMesh) seaLook.patch(o.material); }); }
+    // (DINO SOUND 4: each breathing swimmer's Surface clip measured once, as it is drawn: how high its body's top is at each moment)
+    for (const name of SWIMMERS) { const S = M.get(name); if (S && S.clips.Surface) { const bd = new Body(S, 1); surfTops[name] = measureTop(bd, S.clips.Surface); bd.dispose(); if (gentle) await breathe(); } }
+  };
+  const readyPlants = (p) => { p.setOn(VIEW.plants); p.setGrass(VIEW.grass); plants = p; };
+  const makePlantSteps = () => plantSteps(L, group, renderer, { tier: tier0, clear: person, form: D.plants.value, lawn: D.grass.value, bark: D.bark.value, ground: D.ground.value, more: D.undergrowth.value, seen: D.reach.value });
+
+  // ---- the light: the sun by the run's own hour (daylight.js), the sky dome by it ----
+  const DL = newDaylight(), sunWay = new THREE.Vector3(), SUN = new THREE.Vector3(), MOON = new THREE.Vector3(), lightK = new THREE.Color();
+  // (the sky's light on the plants: DINO VIEW 3 took it from 0.4, so more of it reaches in under the crowns, where it is the only light)
+  const PLANT_SKY = 0.46;
+  const NOON = new THREE.Color(0xfff1dc).multiplyScalar(2.4);
+  let fixedHour = null;          // (the lab's "Always mid-morning": an hour the light stays at, whatever the run's)
+  // (shade: { at: [x, y, z], wide }, the middle of the sun's shadow picture and half its width)
+  function applyLight(t, { at: tgt, wide: d }) {
+    sunDirection(fixedHour ?? hourAt(t), { lat: 16, season: 0.3, turn: 35 }, SUN); const e = elevationOf(SUN); daylightAt(e, DL); moonDirection(SUN, MOON);
+    const bySun = e > -3, L0 = bySun ? SUN : MOON;
+    sun.color.copy(bySun ? DL.sun : new THREE.Color(0x9fb2e0)); sun.intensity = bySun ? DL.sunI : DL.moonI; hemi.color.copy(DL.hemiSky); hemi.groundColor.copy(DL.hemiGround); hemi.intensity = DL.hemiI;
+    const su = sky.uniforms; su.skyHorizon.value.copy(DL.horizon); su.skyToward.value.copy(DL.toward); su.skyZenith.value.copy(DL.zenith); su.cloudLit.value.copy(DL.cloud); su.cloudLitAway.value.copy(DL.cloudAway);
+    su.sunDirSky.value.copy(SUN); su.glowCol.value.copy(DL.sun).multiplyScalar(DL.glow); su.sunDisc.value.copy(DL.sun).multiplyScalar(e > -1.5 ? 8 * Math.min(1, (e + 1.5) / 2) : 0); su.starAmt.value = DL.stars; su.moonDir.value.copy(MOON); su.moonAmt.value = Math.min(1, DL.moonI / 0.4);
+    scene.fog.color.copy(DL.horizon);
+    sun.target.position.set(tgt[0], tgt[1], tgt[2]); sun.target.updateMatrixWorld(); sun.position.set(tgt[0] + L0.x * 600, tgt[1] + L0.y * 600, tgt[2] + L0.z * 600);
+    const sc = sun.shadow.camera; if (sc.right !== d) { sc.left = -d; sc.right = d; sc.top = d; sc.bottom = -d; sc.near = 1; sc.far = 1400; sc.updateProjectionMatrix(); }
+    // (the far pictures and the plants lit to match)
+    lightK.copy(sun.color).multiplyScalar(sun.intensity * Math.max(0, L0.y) * 0.45).add(new THREE.Color().copy(hemi.color).multiplyScalar(hemi.intensity * 0.75));
+    if (flats) flats.setLight(new THREE.Color(Math.min(1.2, lightK.r / 1.6), Math.min(1.2, lightK.g / 1.6), Math.min(1.2, lightK.b / 1.6)));
+    if (plants) { plants.flora.setSun(L0, new THREE.Color().copy(sun.color).multiplyScalar(sun.intensity / 2.4)); plants.flora.setSky(new THREE.Color().copy(hemi.color).multiplyScalar(hemi.intensity * PLANT_SKY), new THREE.Color().copy(hemi.groundColor).multiplyScalar(hemi.intensity * PLANT_SKY)); }
+  }
+
+  // (for a page that says nothing of the shadows: SHADE_WIDE metres each way round the eye, moved by whole dots of the shadow picture, so a
+  // still shadow does not crawl as the eye walks: a building in the clearing is in it whole while the eye is within SHADE_WIDE less its
+  // own half width)
+  const SHADE_WIDE = 60, sX = new THREE.Vector3(), sY = new THREE.Vector3(), sV = new THREE.Vector3(), upY = new THREE.Vector3(0, 1, 0);
+  function shadeRound(eye) {
+    const way = SUN.y > Math.sin(-3 * Math.PI / 180) ? SUN : MOON, dot = 2 * SHADE_WIDE / sun.shadow.mapSize.x; sX.crossVectors(upY, way).normalize(); sY.crossVectors(way, sX); sV.set(eye.x, ground(eye.x, eye.z), eye.z);
+    const a = sV.dot(sX), b = sV.dot(sY); sV.addScaledVector(sX, Math.round(a / dot) * dot - a).addScaledVector(sY, Math.round(b / dot) * dot - b); return { at: [sV.x, sV.y, sV.z], wide: SHADE_WIDE };
+  }
+
+  // ---- a swimmer's drawn place (round twelve) ----
+  // The engine moves a swimmer in straight steps of a few seconds, turning between them no faster than its body can. Drawn
+  // along those straight lines it would pivot at each step's end, so it is drawn as a boat is steered: it heads for where the
+  // engine will have it a second and a half on, turning no faster than its kind turns, and goes at the engine's speed plus a
+  // pull that closes any gap along its way (so it never slides sideways and never falls behind). Far behind (the clock at 600x,
+  // or just come into view), it is put where the engine has it. Its depth: the engine's, eased; a reptile breathing at the
+  // top is drawn where its Surface clip lifts its snout just out of the water; its body tips up or down as it climbs or dives.
+  const SEA_TURN = { mosasaur: 25, plesio: 40, turtle: 35, shark: 45 };   // (degrees a second: species.js swim.turn)
+  const wrapA = wrap;   // (DINO SOUND 4: turn.js; the old ((x + 3 pi) % 2 pi) - pi went the long way round below -3 pi)
+  function swimAlong(a, b, o, t, marks20) {
+    const info = clipInfo && clipInfo[a.model], m = info ? info.m : null, sw = info ? info.swim : null, s = a.scale;
+    let f = t - b[o + 22], e = b[o + 23] - b[o + 22]; if (f < 0) f = 0; if (f > e) f = e; f *= TICK;
+    const zE = Math.max(0, b[o + 25] + b[o + 26] * f), vE = a.v, yawE = Math.PI / 2 - b[o + 4];
+    let F = swimmers.get(a.id);
+    if (!F || Math.hypot(F.x - a.x, F.z - a.z) > Math.max(25, 4 * a.len) || t - F.t > 40) F = { x: a.x, z: a.z, yaw: yawE, d: zE, t, turn: 0, v: vE, pitch: 0, roll: 0 };
+    else {
+      const sdt = Math.max(0, (t - F.t) * TICK); F.t = t;
+      if (sdt > 0) {
+        const [tx, tz] = at(b, o, t + 1.5 / TICK), dx = tx - F.x, dz = tz - F.z, dist = Math.hypot(dx, dz);
+        const want = dist > 0.25 + 0.04 * a.len ? Math.atan2(dx, dz) : yawE, rate = (SEA_TURN[a.sp.id] || 30) * Math.PI / 180 * 1.8;
+        const turn = Math.max(-rate * sdt, Math.min(rate * sdt, wrapA(want - F.yaw)));
+        F.yaw = wrapA(F.yaw + turn); F.turn += (turn / sdt - F.turn) * Math.min(1, sdt * 3);
+        const along = dx * Math.sin(F.yaw) + dz * Math.cos(F.yaw), spd = Math.max(0, vE + (along - vE * 1.5) * 0.8);
+        F.v += (spd - F.v) * Math.min(1, sdt * 4);
+        F.x += Math.sin(F.yaw) * F.v * sdt; F.z += Math.cos(F.yaw) * F.v * sdt;
+        F.d += (zE - F.d) * Math.min(1, sdt * 1.5);
+        const climb = Math.atan2(b[o + 26], Math.max(0.3, vE)); F.pitch += (Math.max(-0.45, Math.min(0.45, climb)) - F.pitch) * Math.min(1, sdt * 2);
+      }
+    }
+    swimmers.set(a.id, F);
+    // (how deep it is drawn: a reptile at the top for air (breathing, or resting there) where its Surface clip starts; any other
+    // never shallower than that, nor through the sea floor)
+    const tall = (m ? m.tall : 0.4) * s, top = sw && sw.water ? sw.water * s - tall / 2 : tall / 2 + 0.2;
+    const surf = !!(sw && sw.water && info.clips.Surface) && (a.state === 23 || a.state === 5) && zE < 1.6;
+    const depth = Math.max(F.d, top), floor = seabed(F.x, F.z);
+    a.x = F.x; a.z = F.z; a.v = F.v;
+    a.y = Math.max(floor + 0.2, L.sea - depth - tall / 2);
+    a.swim = { yaw: F.yaw, turn: F.turn, pitch: surf ? 0 : F.pitch, roll: Math.max(-0.35, Math.min(0.35, -F.turn * 0.6)), surf, dive: !surf && F.pitch > 0.3 && b[o + 26] > 0.3, hit: !!(marks20 & 32), bite: !!(marks20 & 64), sink: sw ? (sw.sink || 0) * s : 0 };
+  }
+
+  // ---- each frame ----
+  const CLEAR_NEAR = 0.9;          // (metres: how near the eye, or the line to the one it follows, a leaf thins out)
+  const frustum = new THREE.Frustum(), projM = new THREE.Matrix4(), sphere = new THREE.Sphere();
+  let lastT = null, frameNo = 0, items = [], lastPose = null, stats = { full: 0, mid: 0, flat: 0, dot: 0, off: 0 }, pStats = null, landTris = 0;
+  const STEP_TINT = [null, new THREE.Color(0.6, 0.8, 1.6), new THREE.Color(1.6, 1.0, 0.5)];
+  // dt: seconds since the last. now: the wall clock (ms). shade: the lab's own place for the shadows (applyLight). person: [x, y, z], the
+  // one the camera follows (his chest): leaves between the eye and him thin out; true: the eye is his own. (Made with `person`)
+  // The camera is the page's, placed already (and not inside another moving thing: its position is the eye's in the world)
+  function frame(dt, { now = performance.now(), shade = null, person: him = null } = {}) {
+    if (!frameNo++ && gentle) group.visible = true; if (waiting) { waiting = false; post({ type: 'pause', on: st.paused }); }
+    const t = simNow(), b = st.buf, n = b ? st.n : 0;
+    // (DINO SOUND 4: the run's seconds this frame covers, for the drawn turn: none paused, all of a skip or a new run)
+    const runDt = lastT === null || t < lastT ? Infinity : (t - lastT) * TICK; lastT = t;
+    camera.updateMatrixWorld();
+    // (the sound's ears: the camera, and which way is right on the screen)
+    earRight.setFromMatrixColumn(camera.matrixWorld, 0); sound.update(camera.position, earRight, soundNow());
+    const eye = camera.position;
+    if (plants && person) { const near = him ? CLEAR_NEAR : 0; if (Array.isArray(him)) plants.flora.setClear(him[0] - eye.x, him[1] - eye.y, him[2] - eye.z, near); else plants.flora.setClear(0, 0, 0, near); }
+    projM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(projM);
+    // the animals: where, how big, which model, in view or not
+    drawn.length = 0; for (const k in counts) { counts[k] = 0; young[k] = 0; } nowDoing.clear();
+    const list = []; items = [];
+    for (let i = 0, o = 0; i < n; i++, o += STRIDE) {
+      const k = b[o + 6], sp = SPECIES[k], id = b[o + 17], len = b[o + 5], state = b[o + 16], marks20 = b[o + 20];
+      const [x, z] = at(b, o, t), v = tracks.v, hd = tracks.h, y = ground(x, z);   // (DINO SOUND 2: the speed and heading of the stretch it is drawn on)
+      counts[sp.id] = (counts[sp.id] || 0) + 1; if (marks20 & 1) young[sp.id] = (young[sp.id] || 0) + 1; nowDoing.set(state, (nowDoing.get(state) || 0) + 1);
+      // (round eleven: which species of its kind it is (the engine's slot 24), drawn as itself at its real size times its share of
+      // its kind's grown length: models.js drawScale)
+      const share = len / ((adultLen[sp.id] && adultLen[sp.id][b[o + 24] | 0]) || len), form = sp.forms ? (sp.forms[b[o + 24] | 0] || sp.forms[0])[0] : '', model = modelFor(sp.id, (marks20 & 1) ? share : 1, form);
+      const scale = model ? drawScale(sp.id, form, model, share, meas) : 0, fly = !!model && FLYERS.has(model);
+      // (round thirteen: a turtle on the sand, or her hatchling running down it, is drawn on the ground like a land animal (its Crawl and
+      // Dig clips); a land animal standing in the sea, the fisher wading, on the sea floor under the water)
+      const shore = (marks20 >> 7) & 7;
+      const kg = ((adultKg[sp.id] && adultKg[sp.id][b[o + 24] | 0]) || 1000) * Math.min(1, share) ** 3;   // (DINO SOUND 4: its weight, near enough, for how fast it can turn)
+      // (ECOSYSTEM RT28: any other land animal in the water stands on its bed or floats low in it (standAt); one that flies stays at the surface)
+      const mm = model ? meas(model) : null, hip = mm && mm.hip ? mm.hip * scale : len * 0.25, feet = marks20 & 1024 ? L.heightAt(x, z) : fly || shore || SWIMMERS.has(model) ? y : standAt(x, z, hip);
+      const it = { i, o, id, k, sp, len, kg, state, x, y: feet, top: Math.max(feet, y), z, v, model, form, scale, fly, h: hd, hurt: !!(marks20 & 2), shore, low: !!(marks20 & LOW_MARK), young: !!(marks20 & 1), pose: fly || shore || SWIMMERS.has(model) ? state : poseOf(state, marks20, () => waterOver(x, z) - feet > LYING * hip) };
+      if (model && SWIMMERS.has(model) && !shore) swimAlong(it, b, o, t, marks20);
+      sphere.center.set(it.x, it.y + len * 0.2, it.z); sphere.radius = len * 0.7;
+      const d = eye.distanceTo(sphere.center), seen = frustum.intersectsSphere(sphere);
+      items.push(it);
+      list.push({ size: len * 0.6, d, seen });
+      drawn.push({ id, x: it.x, y: it.y, z: it.z, len });
+    }
+    const prev = items.map((a) => tierOf.get(a.id));
+    const tiers = pickTiers(list, { fovY: camera.fov * Math.PI / 180, h: renderer.domElement.height, budget: D.animals.value, prev: prev.some((p) => p !== undefined) ? prev.map((p) => (p === undefined ? DOT : p)) : null });
+    // (the driver: every animal, in view or not, so its clip keeps its own time and comes back in its own place)
+    const simDt = filmT != null ? dt : st.paused ? 0 : dt * Math.min(4, Math.max(1, st.speed || 4));
+    // (DINO VIEW 4: none till the clips' list is in: an animal first met before it kept a made-up one, Idle alone, for good, and a sea
+    // animal so met never played Surface: it came up for air with no breath heard and no ring)
+    if (clipInfo) for (const a of items) if (a.model && !a.fly && !a.swim && !a.shore) lieLow.goes(a.id, a.low && a.pose === RESTING, a.v, crowd.drivers.get(a.id));
+    const pose = crowd.step(simDt, !clipInfo ? [] : items.filter((a) => a.model).map((a) => (a.shore ? { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, shore: a.shore } : a.swim ? { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, swim: true, turn: a.swim.turn, surf: a.swim.surf, dive: a.swim.dive, hit: a.swim.hit, bite: a.swim.bite }
+      : { id: a.id, kind: a.sp.id, model: a.model, state: a.pose, v: a.v, x: a.x, z: a.z, s: a.scale, hurt: a.hurt, fly: a.fly })));
+    // (one lying low is down on its belly and awake, where the driver has it asleep)
+    for (const a of items) if (a.model && !a.fly && !a.swim && !a.shore) { const p = pose.get(a.id); if (p) pose.set(a.id, lieLow.step(a.id, a.low && a.pose === RESTING, a.model, p, simDt)); }
+    if (frameNo % 600 === 0) lieLow.keep(new Set(items.map((a) => a.id)));
+    // (a flyer's height in the air from the driver, and the circle it skims as it fishes)
+    items.forEach((a, j) => { if (!a.fly) return; const p = pose.get(a.id); if (!p) return; if (p.ox || p.oz) { a.x += p.ox; a.z += p.oz; drawn[j].x = a.x; drawn[j].z = a.z; a.y = ground(a.x, a.z); } if (p.hd != null) a.h = p.hd; if (p.alt) a.y += p.alt; drawn[j].y = a.y; });
+    lastPose = pose;
+    // (DINO SOUND 4: a breath on the frame a breathing swimmer's drawn body goes from under the water to above it, each time it
+    // does; heard from where it breaks the surface, at 1x and 10x only, as the other moments)
+    let br = null;
+    // (DINO VIEW 4: and on that same frame, from that same moment, the water is stirred where the body breaks it: rings, white water round
+    // a big one (stir.js); a faint ring now and then while it stays up. Not at the fast speeds, nor over a jump, as the sounds)
+    const calm = runDt > 4 || (filmT == null && st.speed > 10);
+    for (const a of items) {
+      if (!a.swim || !BREATHERS.has(a.sp.id)) continue;
+      const curve = surfTops[a.model], p = pose.get(a.id), top = topNow(curve, p, a.y, a.scale, L.sea), up = breaches.step(a.id, top);
+      if (up) (br || (br = [])).push(a.x + L.world / 2, a.z + L.world / 2, a.k, a.kg, a.id);
+      if (calm || top === null || top <= 0) continue;
+      const [x, z] = topPlace(curve, p, a.x, a.z, a.swim.yaw, a.scale), far = Math.hypot(eye.x - x, eye.y - L.sea, eye.z - z);
+      if (up) land.water.stirUp(a.id, x, z, a.len, far); else land.water.stirs.at(a.id, x, z, a.len, far);
+    }
+    if (calm) { land.water.stirs.clear(); land.water.spray.clear(); }
+    land.water.stirStep(simDt);
+    if (br) sound.moments(Float32Array.from(br), 'breath', { speed: filmT != null ? 1 : st.paused ? 0 : st.speed, jumped: runDt === Infinity ? 1e9 : runDt, now: soundNow(), place: seaSpotOf });
+    if (sound.filming) sound.filmFrame(soundNow());
+    // (the lab's highlight)
+    const anyHL = marks ? marks.begin(now) : false;
+    stats = { full: 0, mid: 0, flat: 0, dot: 0, off: 0 };
+    dots.begin(); if (flats) flats.begin(); let si = 0; const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), yAxis = new THREE.Vector3(0, 1, 0), sc3 = new THREE.Vector3(), p3 = new THREE.Vector3();
+    const every = D.animals.value.every, high = renderer.domElement.height / renderer.getPixelRatio(), pxAt = (d) => 2 * d * Math.tan(camera.fov * Math.PI / 360) / high;
+    items.forEach((a, idx) => {
+      let tr = tiers[idx]; tierOf.set(a.id, tr);
+      const M = models && a.model ? models.get(a.model) : null;
+      if (!M && (tr === FULL || tr === MID || tr === FLAT)) tr = a.model ? DOT : tr;   // (models still loading: dots)
+      const want = Math.PI / 2 - a.h, hl = marks ? marks.colourOf(a) : null;
+      let rec = bodies.get(a.id);
+      // (the turn: smoothly toward the way it is heading, the short way round, never faster than it can turn: turn.js)
+      const yaw0 = rec ? rec.yaw : want, yaw = a.swim ? a.swim.yaw : rec ? turnStep(yaw0, want, dt, runDt, mostTurn(a.kg, T)) : wrap(want);
+      if (!a.model && tr !== OFF && tr !== DOT) {
+        // (a kind with no model of his yet: a plain stand-in at its size)
+        m4.compose(p3.set(a.x, a.y, a.z), q4.setFromAxisAngle(yAxis, yaw), sc3.setScalar(a.len)); standIns.setMatrixAt(si, m4); standIns.setColorAt(si, new THREE.Color(KIND_COLOUR[a.sp.id] || '#ccc')); si++;
+        if (!rec) bodies.set(a.id, rec = { body: null, yaw }); rec.yaw = yaw; stats.flat++;
+      } else if (tr === FULL || tr === MID) {
+        if (!rec || !rec.body || rec.model !== a.model) { if (rec && rec.body) { group.remove(rec.body.o); rec.body.dispose(); } rec = { body: new Body(M, a.scale), model: a.model, yaw }; bodies.set(a.id, rec); group.add(rec.body.o); rec.posed = -99; }
+        const B = rec.body; rec.used = now; rec.yaw = yaw; B.o.visible = true; if (a.swim) { rec.swim = true; rec.sink = a.swim.sink; }
+        B.o.position.set(a.x, a.y, a.z); if (a.swim) { B.o.rotation.order = 'YXZ'; B.o.rotation.set(a.swim.pitch, yaw, a.swim.roll); } else B.o.rotation.set(0, yaw, 0); const sc = a.scale; if (B.s !== sc) { B.s = sc; B.o.scale.setScalar(sc); }
+        const p = pose.get(a.id);
+        if (p && (tr === FULL || (frameNo + a.id) % every === 0 || frameNo - rec.posed > every)) { B.pose(p); rec.posed = frameNo; }
+        B.castShadow(tr === FULL && VIEW.shadows);
+        if (VIEW.steps) tintBody(rec, tr); else if (rec.tinted) tintBody(rec, FULL);
+        tr === FULL ? stats.full++ : stats.mid++;
+      } else {
+        if (rec && rec.body) rec.body.o.visible = false;
+        if (rec) rec.yaw = yaw; else bodies.set(a.id, { body: null, yaw });
+        // (with no dots (a game): an animal too far off for even its flat picture is that picture still, a speck in its own colours)
+        if ((tr === FLAT || (tr === DOT && !VIEW.dots && M)) && flats) { flats.add(a.model, a.x, a.y, a.z, a.scale * M.len, yaw, VIEW.steps ? 1.7 : 1); stats.flat++; }
+        else if (tr === DOT && VIEW.dots) { const r = VIEW.markers ? dotRadius(a.len, list[idx].d, camera.fov * Math.PI / 180, high, hl ? 9 : 5) : a.len * 0.35; dots.add(a.x, a.swim || a.fly ? a.y : a.top, a.z, r, hl || KIND_COLOUR[a.sp.id] || '#fff', anyHL && !hl ? 0.35 : 1); stats.dot++; }
+        else stats.off++;
+      }
+      // (ECOSYSTEM RT28: marks and dots stay on the water's surface over an animal standing in it, where they are seen)
+      if (marks && tr !== OFF) marks.drawn(a, a.swim || a.fly ? a.y : a.top, pxAt(list[idx].d), hl);
+    });
+    standIns.count = si; standIns.instanceMatrix.needsUpdate = true; if (standIns.instanceColor) standIns.instanceColor.needsUpdate = true;
+    // (bodies not drawn for a while are let go; an animal gone near a carcass lies there dead)
+    const alive = new Set(items.map((a) => a.id));
+    for (const [id, rec] of bodies) {
+      if (alive.has(id)) continue;
+      if (rec.body && rec.body.o.visible && rec.swim && st.seaDead) { const p = rec.body.o.position; let near = -1; for (let c = 0; c < st.seaDead.length; c += 7) if (Math.hypot(st.seaDead[c] - L.world / 2 - p.x, st.seaDead[c + 1] - L.world / 2 - p.z) < 10) near = c; if (near >= 0) { corpses.push({ rec, from: t, at: [p.x, p.z], sea: true, y0: p.y, floor: seabed(p.x, p.z) + (rec.sink || 0) }); bodies.delete(id); swimmers.delete(id); continue; } }
+      if (rec.body && rec.body.o.visible && st.dead) { let near = false; const p = rec.body.o.position; for (let c = 0; c < st.dead.length; c += 4) if (Math.hypot(st.dead[c] - L.world / 2 - p.x, st.dead[c + 1] - L.world / 2 - p.z) < 6) near = true; if (near) { corpses.push({ rec, from: t, at: [p.x, p.z] }); bodies.delete(id); continue; } }
+      if (rec.body) { group.remove(rec.body.o); rec.body.dispose(); } bodies.delete(id); swimmers.delete(id); breaches.forget(id); land.water.stirs.forget(id);
+    }
+    for (const [id, rec] of bodies) if (rec.body && !rec.body.o.visible && now - (rec.used || 0) > 8000) { group.remove(rec.body.o); rec.body.dispose(); rec.body = null; }
+    for (let i = corpses.length - 1; i >= 0; i--) {
+      const c = corpses[i], die = c.sea || !c.rec.body.M.clips.Death ? 'Die' : 'Death', dur = c.rec.body.M.clips[die] ? c.rec.body.M.clips[die].duration : 2; let near = false;
+      if (c.sea) { if (st.seaDead) for (let k = 0; k < st.seaDead.length; k += 7) if (st.seaDead[k + 4] > 0 && Math.hypot(st.seaDead[k] - L.world / 2 - c.at[0], st.seaDead[k + 1] - L.world / 2 - c.at[1]) < 10) near = true; }
+      else if (st.dead) for (let k = 0; k < st.dead.length; k += 4) if (st.dead[k + 2] > 0 && Math.hypot(st.dead[k] - L.world / 2 - c.at[0], st.dead[k + 1] - L.world / 2 - c.at[1]) < 6) near = true;
+      if (!near || corpses.length > 30) { group.remove(c.rec.body.o); c.rec.body.dispose(); corpses.splice(i, 1); continue; }
+      // (a swimmer's body: its Die clip (it rolls over and sinks a little), then down at a slow drift to the sea floor)
+      if (c.sea) c.rec.body.o.position.y = Math.max(Math.min(c.y0, c.floor), c.y0 - 0.3 * Math.max(0, (t - c.from) * TICK - dur));
+      c.rec.body.pose({ a: { clip: die, t: Math.min(dur - 0.01, (t - c.from) * TICK), w: 1 } });
+    }
+    dots.end(); if (marks) marks.end(); if (flats) flats.end();
+    drawNests();
+    // the light, the sky, the ground, the plants
+    applyLight(t, shade || shadeRound(eye)); sky.update(camera, dt);
+    seaLook.update(eye, Math.min(1, (lightK.r + lightK.g + lightK.b) / 3 / 1.4), scene.fog, { renderer, dt, dir: sunWay.copy(sun.position).sub(sun.target.position).normalize(), sun, hemi });
+    setAir({ DL, SUN, eyeY: camera.position.y, sea: L.sea, under: seaLook.under });
+    landTris = land.update(eye);
+    if (plants) pStats = plants.update(camera, now / 1000, ground);
+  }
+  // ---- the turtles' nests on the beach (round thirteen) ----
+  // A low mound of dug sand where she laid, darker than the beach round it; one an egg eater has just dug into shows its eggs in the
+  // open pit. The engine's list: [x, y, eggs left, dug into in the last half minute]
+  const NEST_R = 1.4, NEST_MOST = 60, EGG_SHOW = 10;
+  const nestMounds = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xb59a70 }), NEST_MOST);
+  const nestEggs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 10, 8), new THREE.MeshLambertMaterial({ color: 0xf1ead8 }), NEST_MOST * EGG_SHOW);
+  nestMounds.count = 0; nestEggs.count = 0; nestMounds.frustumCulled = false; nestEggs.frustumCulled = false; nestMounds.receiveShadow = true; group.add(nestMounds, nestEggs);
+  function drawNests() {
+    const N = st.beach, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3(); let n = 0, e = 0;
+    if (N) for (let o = 0; o < N.length && n < NEST_MOST; o += 4) {
+      const x = N[o] - L.world / 2, z = N[o + 1] - L.world / 2, y = ground(x, z), open = N[o + 3] > 0;
+      // (open: the mound dug down into a pit ringed with thrown sand, the eggs showing in it)
+      m4.compose(p3.set(x, y - (open ? 0.12 : 0.02), z), q.identity(), s3.set(NEST_R, open ? 0.12 : 0.34, NEST_R)); nestMounds.setMatrixAt(n++, m4);
+      if (open) { const k = Math.min(EGG_SHOW, N[o + 2]); for (let j = 0; j < k; j++) { const a = j * 2.4 + o, r = 0.12 + 0.05 * j; m4.compose(p3.set(x + Math.cos(a) * r, y + 0.04, z + Math.sin(a) * r), q.identity(), s3.set(1, 1.25, 1)); nestEggs.setMatrixAt(e++, m4); } }
+    }
+    nestMounds.count = n; nestEggs.count = e; nestMounds.instanceMatrix.needsUpdate = true; nestEggs.instanceMatrix.needsUpdate = true;
+  }
+  function tintBody(rec, tr) {
+    // (Show the steps in colour: a mid rig blue; the materials are shared between copies of a model, so a tinted copy gets its own)
+    if (!rec.own) { rec.own = true; rec.body.meshes.forEach((m) => { m.material = m.material.clone(); }); }
+    rec.tinted = tr !== FULL; rec.body.meshes.forEach((m) => { m.material.color.set(tr === MID ? STEP_TINT[1] : 0xffffff); });
+  }
+
+  // ---- the dials (dials.js): each thing's own turn, with no jump ----
+  const offs = [
+    dials.on('shadows', (v) => { if (quiet) return; sun.castShadow = v > 0 && VIEW.shadows && renderer.shadowMap.enabled; if (v > 0 && sun.shadow.mapSize.x !== v) { sun.shadow.mapSize.set(v, v); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }),
+    dials.on('plants', (v) => { if (!quiet && plants) plants.setForm(FORM[v]); }),
+    dials.on('grass', (v) => { if (!quiet && plants) plants.setLawn(LAWN[v]); }),
+    dials.on('bark', (v) => { if (!quiet && plants) plants.flora.setBarkDepth(v); }),
+    dials.on('reach', (v) => { if (!quiet && plants) plants.setSeen(v); }),
+    dials.on('undergrowth', (v) => { if (!quiet && plants) plants.replant({ ground: D.ground.value, more: v }); }),
+    dials.on('ground', (v) => { if (quiet) return; land.setSteps(v); if (plants) plants.replant({ ground: v, more: D.undergrowth.value }); }),
+    dials.on('soil', (v) => { if (!quiet && land.look) land.look.setTier(v); }),
+    dials.on('water', (v) => { if (!quiet) land.water.setTier(v); }),
+    dials.on('clouds', (v) => { sky.uniforms.cloudOn.value = v; }),
+  ];
+  quiet = false;
+  // (a quality chosen by hand, the lab's: every dial at its step and everything made again at once. Its shadows are the page's start's)
+  function setTier(t) { quiet = true; dials.setTier(t, { keep: ['shadows'] }); quiet = false; land.setTier(t); if (plants) plants.setTier(t); }
+
+  // WHAT IS NEAR A POINT, within r metres of it: `animals`, each as it was last drawn, and `trunks`, the trees and clumps of stems drawn there,
+  // as circles (plants.js trunksNear). An animal: its id; kind (the simulation's: 'raptor') and name ('Deinonychus'); x, y, z its middle on the
+  // ground; heading, its turn as a three.js rotation.y (it faces sin(heading), cos(heading) in x, z); long, nose to tail; wide, its body;
+  // half: its body is as a capsule, half this far each way along its heading and half `wide` round (tail and neck are left out); doing, in
+  // words; speed in m/s; young, swims, air (metres off the ground, a flyer's)
+  function near(x, z, r) {
+    const animals = [];
+    for (const a of items) {
+      if (Math.hypot(a.x - x, a.z - z) > r + a.len / 2) continue; const [half, br] = capsuleOf(a.len, a.sp.shape.body), rec = bodies.get(a.id), yaw = rec && rec.yaw != null ? rec.yaw : Math.PI / 2 - a.h;
+      animals.push({ id: a.id, kind: a.sp.id, name: a.form ? formName(a.form) : a.sp.name, x: a.x, y: a.y, z: a.z, heading: yaw, long: a.len, wide: 2 * br, half, doing: DOING[a.state], speed: a.v, young: a.young, swims: !!a.swim, air: a.fly ? Math.max(0, a.y - ground(a.x, a.z)) : 0 });
+    }
+    return { animals, trunks: plants ? plants.trunksNear(x, z, r) : [] };
+  }
+  // the near and far a camera wants for the island with its eye there (near: a fiftieth of its height over the ground, a tenth of a metre at least)
+  const nearFor = (eye) => Math.max(0.1, Math.min(40, Math.max(1, eye.y - ground(eye.x, eye.z)) * 0.02));
+
+  // THE FIRST LOOK: the ground and the plants round where the eye will be (`eye`), and every picture and program handed to
+  // the graphics card, a piece at a time, so the first frame of the island is a frame like any other
+  async function firstLook() {
+    say('round the eye', 'Laying out the plants…'); const from = eye || camera; from.updateMatrixWorld(); await gently(land.lay(from.position), { ms }); along(0.4, 'Laying out the plants…'); await gently(plants.lay(from), { ms });
+    say('first look', 'A first look…'); const seen = new Set();
+    const hand = async (t) => { if (t && t.isTexture && !t.isRenderTargetTexture && !seen.has(t)) { seen.add(t); if (t.image) renderer.initTexture(t); await breathe(); } };
+    if (land.look) { await land.look.ready; for (const k in land.look.uniforms) await hand(land.look.uniforms[k].value); } for (const k in land.water.uniforms) await hand(land.water.uniforms[k].value); for (const k in plants.flora.uniforms) await hand(plants.flora.uniforms[k].value);
+    for (const M of models.values()) { const mats = []; M.scene.traverse((o) => { if (o.isMesh) mats.push(o.material); }); for (const m of mats) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) await hand(m[k]); }
+    along(0.4, 'A first look…');
+    // (each program made ahead, one thing at a time, in the light it will be drawn in; then each thing drawn once, on one dot of the screen, so
+    // its shape is on the graphics card. The page's own things are left out of it, by a layer nothing else uses, and the renderer is
+    // handed back as it was before anything else can draw)
+    const all = [], waits = [], LAYER = 31; group.traverse((o) => { if (o.material) all.push(o); }); const made = new Set();
+    const bare = (o, fn) => { const v = o.visible, kids = o.children; o.visible = true; o.children = []; try { fn(); } finally { o.children = kids; o.visible = v; } };
+    const mods = [...models.values()].map((M) => M.scene); for (const m of mods) m.traverse((o) => { if (o.isMesh) all.push(o); });
+    for (const o of all) { if (made.has(o.material)) continue; made.add(o.material); bare(o, () => waits.push(renderer.compileAsync(o, camera, scene))); await breathe(); }
+    await Promise.all(waits); along(0.6, 'A first look…'); t0 = performance.now();
+    const draw = (list, holder) => {
+      const lights = [], vis = [], sz = new THREE.Vector4(), tst = renderer.getScissorTest(), au = renderer.shadowMap.autoUpdate, nu = renderer.shadowMap.needsUpdate, cl = camera.layers.mask, cull = list.map((o) => o.frustumCulled); renderer.getScissor(sz);
+      scene.traverse((o) => { if (o.isLight) { lights.push(o); o.layers.enable(LAYER); } }); for (const o of list) { o.layers.enable(LAYER); o.frustumCulled = false; for (let p = o; p; p = p.parent) if (!p.visible) { vis.push(p); p.visible = true; } }
+      if (holder) group.add(holder); camera.layers.set(LAYER); renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false; renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1);
+      try { renderer.render(scene, camera); } finally {
+        renderer.setScissor(sz); renderer.setScissorTest(tst); renderer.shadowMap.autoUpdate = au; renderer.shadowMap.needsUpdate = nu; camera.layers.mask = cl; if (holder) group.remove(holder);
+        for (const o of lights) o.layers.disable(LAYER); list.forEach((o, i) => { o.layers.disable(LAYER); o.frustumCulled = cull[i]; }); for (const p of vis) p.visible = false;
+      }
+    };
+    const inGroup = []; group.traverse((o) => { if (o.material && !(o.isInstancedMesh && !o.count)) inGroup.push(o); }); let k = 0;
+    for (const o of inGroup) { draw([o]); along(0.6 + 0.3 * ++k / inGroup.length, 'A first look…'); await breathe(); } for (const m of mods) { const list = []; m.traverse((o) => { if (o.isMesh) list.push(o); }); draw(list, m); await breathe(); }
+  }
+  const loaded = (async () => {
+    if (gentle) {
+      say('plants', 'Growing the plants…'); readyPlants(await work(makePlantSteps(), 480, 'Growing the plants…')); await bringAnimals(); await firstLook();
+      while (until !== null || !st.buf) await nextFrame(); onProgress(1, 'Ready');
+    } else await Promise.all([bringAnimals().catch((e) => { throw new Error('The models could not be loaded: ' + (e.message || e)); }), new Promise((go, no) => setTimeout(() => { try { readyPlants(drain(makePlantSteps())); go(); } catch (e) { no(new Error('The plants could not be made: ' + (e.message || e))); } }, 50))]);
+    return isle;
+  })();
+  loaded.catch((e) => onTrouble(e.message || String(e)));
+
+  const isle = {
+    group, scene, sun, hemi, L, loaded, frame, near, nearFor, far: FAR, heightAt, waterDepthAt, ground, seabed, waterOver, clearing: L.clearing || null, dials, setTier,
+    get exposure() { return DL.exposure; }, get hour() { return hourAt(simNow()); }, get daylight() { return DL; }, show(on) { group.visible = on; },
+    get paused() { return st.paused; }, pause(on) { st.paused = on; if (!waiting) post({ type: 'pause', on }); }, get speed() { return st.want; }, setSpeed(v) { st.want = v; st.speed = v; post({ type: 'speed', v }); },
+    sound, get ready() { return !!(models && flats && plants && st.buf && until === null); },
+    // (for the lab's page and the rigs)
+    run, post, st, land, sky, seaLook, crowd, bodies, tierOf, drawn, counts, young, nowDoing, swimmers, simNow, at, adultLen, get plants() { return plants; }, get models() { return models; }, get flats() { return flats; }, get settings() { return S; }, get stats() { return stats; }, get landTris() { return landTris; }, get plantStats() { return pStats; }, get engine() { return engineHere; }, get pose() { return lastPose; }, set fixedHour(v) { fixedHour = v; },
+    // (films: the run and the drawing stepped together. film(on); before each frame filmStep(dt); skip(secs) of the run)
+    get filming() { return filmT != null; },
+    film(on) { if (on) { filmT = simNow() + FILM_LAG; post({ type: 'pause', on: true }); } else filmT = null; },
+    filmStep(dt) { if (filmT == null) return; filmT += dt / TICK; if (engineHere) { const sim = engineHere.sim; if (sim.tick < Math.floor(filmT)) { sim.runTo(Math.floor(filmT)); post({ type: 'pause', on: true }); } } },
+    skip(secs) { if (engineHere) { const sim = engineHere.sim; sim.runTo(sim.tick + Math.round(secs / TICK)); if (filmT != null) filmT = sim.tick; post({ type: 'pause', on: st.paused || filmT != null }); } },
+    dispose() { for (const off of offs) off(); },
+  };
+  if (start) run();
+  return isle;
+}

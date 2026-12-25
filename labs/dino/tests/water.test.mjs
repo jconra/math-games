@@ -85,7 +85,7 @@ test('the surface itself stays flat: the ripples only tilt the light, so a breat
   const s = read('../water.js'), v = s.slice(s.indexOf('const VERT'), s.indexOf('const FRAG'));
   assert.ok(v.includes('vec4(position, 1.0)') && !/wTime|wRip/.test(v), 'nothing moves the sheet\'s corners');
   assert.ok(/sp\[v \* 3 \+ 1\] = L\.sea;/.test(read('../terrain.js')), 'the sheet lies at the sea\'s level');
-  assert.ok(read('../main.js').includes("top = topNow(curve, p, a.y, a.scale, L.sea)"), 'and the breath is measured against that same level');
+  assert.ok(read('../island.js').includes("top = topNow(curve, p, a.y, a.scale, L.sea)"), 'and the breath is measured against that same level');
 });
 
 test('no module loads twice: each of the lab\'s files is asked for by one tag only', () => {

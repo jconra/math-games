@@ -173,6 +173,26 @@ export function chunkArrays(L, ci, cj, step, C, forest = null, skirt = true, map
     flat: Math.hypot((i1 - i0) * cell, (j1 - j0) * cell) / 2, is, js, ni, nj, grid, ring: skirt ? ringOf(ni, nj) : null, drop: Math.max(2, step * cell * 0.9) };
 }
 const ringOf = (ni, nj) => { const ring = []; for (let a = 0; a < ni; a++) ring.push(a); for (let b = 1; b < nj; b++) ring.push(b * ni + ni - 1); for (let a = ni - 2; a >= 0; a--) ring.push((nj - 1) * ni + a); for (let b = nj - 2; b >= 1; b--) ring.push(b * ni); return ring; };
+// THE DRAWN GROUND'S HEIGHT at a spot in a piece made already (its corners' cells `is` and `js`, its corners and triangles as they
+// are drawn: the streams' turned squares and the shores' sunk corners too): NaN where the piece has none
+export function heightIn(p, L, x, z) {
+  const half = L.world / 2, fx = (x + half) / L.cell - 0.5, fz = (z + half) / L.cell - 0.5, { is, js, pos, index } = p, ni = is.length, nj = js.length;
+  if (!(fx >= is[0] && fx <= is[ni - 1] && fz >= js[0] && fz <= js[nj - 1])) return NaN;
+  const st = is.length > 1 ? is[1] - is[0] : 1, a = Math.min(ni - 2, Math.floor((fx - is[0]) / st)), b = Math.min(nj - 2, Math.floor((fz - js[0]) / st)), o = 6 * (b * (ni - 1) + a);
+  let best = NaN, least = -Infinity;
+  for (let t = 0; t < 2; t++) {
+    const A = index[o + t * 3] * 3, B = index[o + t * 3 + 1] * 3, C = index[o + t * 3 + 2] * 3, x1 = pos[A], z1 = pos[A + 2], d = (pos[B] - x1) * (pos[C + 2] - z1) - (pos[C] - x1) * (pos[B + 2] - z1);
+    const u = ((x - x1) * (pos[C + 2] - z1) - (pos[C] - x1) * (z - z1)) / d, v = ((pos[B] - x1) * (z - z1) - (x - x1) * (pos[B + 2] - z1)) / d, w = Math.min(u, v, 1 - u - v);
+    if (w > least) { least = w; best = pos[A + 1] * (1 - u - v) + pos[B + 1] * u + pos[C + 1] * v; }
+  }
+  return best;
+}
+// everything a piece shows at a spot (chunkArrays' own arrays): its height, normal, colour, rock's tone and ground kinds, read off the
+// triangle it lies in, for a finer piece laid into it (terrain.js, a clearing's round)
+export function lookIn(a, L, x, z) {
+  const f = { ni: 1, nj: 1, is: [0], js: [0] }, half = L.world / 2, fx = Math.max(a.is[0], Math.min(a.is[a.ni - 1], (x + half) / L.cell - 0.5)), fz = Math.max(a.js[0], Math.min(a.js[a.nj - 1], (z + half) / L.cell - 0.5));
+  f.is = [fx]; f.js = [fz]; f.pos = new Float32Array(3); f.mix = a.mix; f.ring = null; return morphArrays(f, a);
+}
 // the ground's steps by distance (m from the eye to a piece's nearest point), for each quality (terrain.js)
 export const GROUND_STEPS = { potato: [[220, 2], [700, 4], [1e9, 8]], normal: [[260, 1], [700, 2], [1600, 4], [1e9, 8]], gaming: [[420, 1], [1000, 2], [2200, 4], [1e9, 8]] };
 // GROUND THAT NEVER CHANGES IN A BLOCK (DINO VIEW 1): a piece of ground made at one step is drawn, further off, as the next
@@ -255,10 +275,10 @@ export function treesNear(L, x, z, r, out = {}) {
 // grass tufts on soil within r of (x, z), one tried every `every` metres (jittered, steady for a place: the same tufts
 // come back when the camera returns), none on sand, rock, cliff, water or the steep: [x, y, z, turn, size, kind] ...
 export function grassSpots(L, x, z, r, every = 1.6, kinds = 3) {
-  const out = [], i0 = Math.floor((x - r) / every), i1 = Math.ceil((x + r) / every), j0 = Math.floor((z - r) / every), j1 = Math.ceil((z + r) / every), r2 = r * r;
+  const C = L.clearing || null, out = [], i0 = Math.floor((x - r) / every), i1 = Math.ceil((x + r) / every), j0 = Math.floor((z - r) / every), j1 = Math.ceil((z + r) / every), r2 = r * r;
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const h1 = hash2(i, j), h2 = hash2(i + 71, j - 13), px = (i + h1) * every, pz = (j + h2) * every, dx = px - x, dz = pz - z;
-    if (dx * dx + dz * dz > r2) continue;
+    if (dx * dx + dz * dz > r2 || (C && !C.plantAt(px, pz))) continue;
     const k = L.cellAt(px, pz); if (k < 0 || L.kind[k] !== 2 || L.slope[k] > 32) continue;
     // (thick on the wet green floors, thinner up the dry slopes, in patches)
     const dr = L.drink ? L.drink[k] : 0, wet = dr === 65535 ? 0.2 : Math.max(0.25, 1 - dr / 400), patch = vnoise(px / 9, pz / 9);

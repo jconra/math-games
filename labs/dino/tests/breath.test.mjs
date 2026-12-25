@@ -114,7 +114,7 @@ test('the breath\'s patch plays one breath: the first of the take\'s two parts, 
 });
 
 test('the page hears the breath from the picture, not from the run\'s moment, and films it from its first frame', () => {
-  const src = fs.readFileSync(new URL('../main.js', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../island.js', import.meta.url), 'utf8');
   assert.ok(!/sound\.moments\(m\.breaths/.test(src), 'the run\'s breaths still go to the sound');
   assert.ok(src.includes('curve = surfTops[a.model], p = pose.get(a.id), top = topNow(curve, p, a.y, a.scale, L.sea), up = breaches.step(a.id, top)'));
   assert.ok(src.includes('if (up) (br || (br = [])).push('));
