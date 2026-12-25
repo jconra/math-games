@@ -1,0 +1,125 @@
+// WHAT YOU CARRY, IN THE GAME: your store, the inventory of light from the emitter on your wrist, the tool in your hand, the storage bar and the
+// beam into it, and "Hungry" over the door. All of it is the Hologram UI Lab's own (labs/holo-ui/: logic.js, inventory.js, beam.js, hungry.js,
+// figure.js, grip.js); this file hands those parts this page's scene, camera and people, and has the few calls the rest of the game uses:
+//   carry.take(id, n, from, more)   n of a thing (logic.js ITEMS) picked up in the world: up the beam and in. Gives { took, left }: only what
+//                                   fits goes, and the bar says "Full" for the rest, which is yours to leave lying
+//      from: [point, ...]             one place, or several (the pieces of a rock, the bunches on a bush): each lifts from its own, in turn
+//      from: { along: [a, b] }        end to end, b last (a felled trunk). A point is { x, y, z } or [x, y, z]
+//      more: { spread, secs, onRun(u), onLift(k, n), done() }   how wide each place is, metres [x, y, z]; how long the taking lasts; how far it is,
+//                                     0 to 1; the k-th of its n lights has just lifted (hide that piece); all of it is in
+//   carry.fits(id, n)               how many of n would go in, counting what is still in the air
+//   carry.fresh(), carry.drink()    the water to drink from where you stand, { x, z, level } or null (put the sign there); and a drink of it. They
+//                                   ask carry.waterAt(x, z, reach) -> { fresh, x, z, level } or null, which the island hands in
+//   carry.hold(id | null)           a tool in your hand, or none; carry.grip is the lab's Grip (its chop() is the two-handed swing)
+//   carry.numbers = false           the keys 1 to 5 are somebody else's for now (a question's answers)
+//   carry.word(text)                a word of light, small, in the corner
+import * as THREE from 'three';
+import { makeCrew } from '../../pi-nebula/kit/crew.js';
+import { STAND } from '../../pi-nebula/src/player.js';
+import { store, add, count, fits, toolsIn, pace, ITEMS } from '../../labs/holo-ui/logic.js?v=4';
+import { makeInventory, ownWrist } from '../../labs/holo-ui/inventory.js?v=4';
+import { makeBeam, fitHud, film } from '../../labs/holo-ui/beam.js?v=4';
+import { makeHungry } from '../../labs/holo-ui/hungry.js?v=1';
+import { figureOf, toolMesh } from '../../labs/holo-ui/figure.js?v=1';
+import { solidMaterial } from '../../labs/holo-ui/items.js?v=3';
+import { Grip } from '../../labs/holo-ui/grip.js?v=1';
+import { Panel } from '../../labs/holo-ui/holo.js?v=3';
+import { write, widthOf } from '../../labs/holo-ui/type.js?v=2';
+import { RULES } from './rules.js?v=1';
+import { makeNeeds, slowed, gait } from './needs.js?v=1';
+import { makeGround } from './ground.js?v=1';
+import { makeShade } from './light.js?v=1';
+
+// how each kind goes up: metres round each place it lifts from, how long n of them take, and how big its lights are
+export const GOES = {
+  wood: { spread: [0.24, 0.16, 0.24], secs: (n) => 0.35 + 0.42 * n, size: 0.62 }, stone: { spread: [0.3, 0.2, 0.3], secs: (n) => 0.4 + 0.3 * n, size: 0.4 },
+  berries: { spread: [0.6, 0.45, 0.6], secs: (n) => 0.9 + 0.045 * n }, other: { spread: [0.3, 0.2, 0.3], secs: (n) => 0.4 + 0.25 * n, size: 0.4 },
+};
+const MOST = 4.5;                                   // (no taking lasts longer, seconds)
+const point = (p) => (Array.isArray(p) ? new THREE.Vector3(...p) : new THREE.Vector3(p.x, p.y, p.z));
+// where the light comes from, u of the way through: along a line, or at each place in turn (crossing to the next in the last quarter of its time)
+export function placesOf(from) {
+  if (from.along) { const [a, b] = from.along.map(point); return (u, v) => v.lerpVectors(a, b, u); }
+  const P = from.map(point), n = P.length; return (u, v) => { const q = Math.min(n - 1e-6, Math.max(0, u) * n), i = Math.floor(q), f = Math.max(0, (q - i - 0.75) * 4); v.copy(P[i]); if (f && P[i + 1]) v.lerp(P[i + 1], f); return v; };
+}
+
+export async function makeCarry({ scene, camera, lib, recipe, me, view, input, canvas, heightAt, doorAt, facing, had = null, vital: numbers = null, day = 1, rules = RULES, changed = () => {} }) {
+  const front = new THREE.Scene(), hud = new THREE.Scene(), hudCam = new THREE.PerspectiveCamera(30, 1, 50, 6000), S = { on: false, hand: null };
+  const inv = store(rules.carry.pounds, rules.carry.slots, had || rules.start), vital = { ...rules.numbers, ...(numbers || {}) }, told = () => { own.dirty(); if (S.hand && !count(inv, S.hand)) hold(null); changed(); };
+  // the person drawn as lines, and their hands as they are built, from another of the same person who is never seen: you have long been standing
+  // by now, and grip.js measures a hand as it is made
+  const bare = await makeCrew(lib, recipe, { far: true }), kept = [], tools = new THREE.Group(); tools.name = 'tools'; scene.add(tools);
+  for (const [k, b] of Object.entries(me.c.bones)) { const from = bare.bones[k]; if (!b || !from) continue; kept.push([b, b.position.clone(), b.quaternion.clone()]); b.position.copy(from.position); b.quaternion.copy(from.quaternion); }
+  const grip = new Grip(me.c, { ground: heightAt, tools }); for (const [b, p, q] of kept) { b.position.copy(p); b.quaternion.copy(q); } me.c.root.updateMatrixWorld(true);
+  bare.play(STAND, { fade: 0 }); bare.update(0.4); const figure = figureOf(bare); bare.dispose();
+  // (the tool's own copy of the lab's one material: it is darkened indoors as you are, and not drawn while you look through your own eyes)
+  const sheet = solidMaterial(), metal = sheet.clone(); metal.onBeforeCompile = sheet.onBeforeCompile; const shade = makeShade({ root: { traverse: (f) => f({ isMesh: true, material: metal }) } });
+  function hold(id) { if (id && !count(inv, id)) return; S.hand = id; grip.hold(id, (k) => toolMesh(k, metal)); own.dirty(); }
+
+  const A = { scene, front, hud, camera, hudCam, W: 1, H: 1, t: 0, drift: 1, inv, vital, on: { bar: true }, film: 0.5, tabs: [['tab:inv', 'Carrying']], gives: rules.gives, share: null, row: () => toolsIn(inv), go() {}, changed: () => told(),
+    people: { get inHand() { return S.hand; }, figure: () => figure }, wristAt: (v) => (view.k > 0.5 ? ownWrist(camera, v) : me.c.bones.WristL.getWorldPosition(v)),
+    pick: (id) => { hold(id && id === S.hand ? null : id); changed(); }, drop: (id, n) => { const [x, z] = [Math.sin(me.heading), Math.cos(me.heading)]; ground.put(id, n, me.pos.x + x * 0.95, me.pos.z + z * 0.95); changed(); } };
+  const own = makeInventory(A), beam = makeBeam(A), needs = makeNeeds({ vital, aDay: rules.aDay, day, on: () => own.dirty() }), hungry = makeHungry(scene), over = new THREE.Vector3();
+  const ground = makeGround({ scene, heightAt, take: (id, n, from, more) => take(id, n, from, more), changed: () => changed() });
+  // (out in front of what the ball left, clear of the wall, what hangs from the ceiling there and the roof's edge; its light comes from over the door)
+  const out = (m, up) => new THREE.Vector3(Math.sin(facing), 0, Math.cos(facing)).multiplyScalar(m).add(doorAt).setY(doorAt.y + up); over.copy(out(4, 1.95)); const lintel = out(0.3, 2.1);
+  // a word of light in the corner
+  let say = '', sayFor = 0; const word = new Panel({ s: 1, w: 260, h: 30, depth: false, order: 74, draw: (g) => { const w = widthOf(say, 14); film(g, 16 + w / 2, 17, w, 26, A.film); write(g, say, 16, 22, 14, { colour: '#ffffff' }); } }); word.speed = 6; hud.add(word.group);
+
+  function take(id, n, from, more = {}) {
+    const g = GOES[id] || GOES.other, k = fits(inv, id, n, beam.onWay); if (k > 0) beam.send({ id, n: k, from: placesOf(from), spread: more.spread || g.spread, secs: more.secs ?? Math.min(MOST, g.secs(k)), size: g.size, onRun: more.onRun, onLift: more.onLift, done: more.done });
+    if (k < n) beam.flash('Full', { end: true }); return { took: k, left: n - k };
+  }
+  const C = {
+    inv, vital, needs, own, beam, grip, tools, ground, hungry, over, A, front, hud, hudCam, S, take, hold, waterAt: null, numbers: true,
+    fits: (id, n) => fits(inv, id, n, beam.onWay), get hand() { return S.hand; }, get open() { return own.open; }, get slow() { return pace(vital.food); },
+    fresh(reach = 1.6) { const w = C.waterAt?.(me.pos.x, me.pos.z, reach); return w && w.fresh ? w : null; },
+    drink() { if (!C.fresh()) return 0; const got = needs.drink(rules.fresh); if (got > 0) { C.word('Drink ' + Math.round(vital.drink)); changed(); } return got; },
+    word(text) { say = text; sayFor = 1.8; word.dirty = true; word.show(true); },
+    // (straight into the pack, nothing shown: ?give=)
+    give(id, n) { const k = add(inv, id, fits(inv, id, n, beam.onWay)); told(); return k; },
+    show(on) { if (on && !S.on) return; own.show(on); },
+    // what is in the pack for the save: what is on its way in is counted as in
+    pack() { const p = inv.slots.map((q) => q && [q.id, q.n]); for (const w of beam.onWay) { const q = p.find((s) => s && s[0] === w.id); if (q) q[1] += w.n; else { const i = p.indexOf(null); if (i >= 0) p[i] = [w.id, w.n]; } } return p.filter(Boolean); },
+    size(W, H) { A.W = W; A.H = H; A.hudFar = fitHud(hudCam, W, H); own.layout(W < 700 && H > W); beam.layout(W, 6); word.group.position.set(-W / 2 + 150, -H / 2 + 34, 0); own.dirty(); },
+    // the keys, before you are walked: on, once you may (after the experiment)
+    before(dt, on) {
+      S.on = on; const flip = input.tap('KeyI') | input.tap('Tab'), esc = input.tap('Escape'); if (!on) { if (own.open) own.show(false); } else if (own.open && (flip || esc)) own.show(false); else if (flip) own.show(true);
+      for (let i = 1; C.numbers && i <= 5; i++) if ((input.tap('Digit' + i) | input.tap('Numpad' + i)) && on) { const id = A.row()[i - 1]; if (id) A.pick(id); }
+      grip.before(dt);
+    },
+    push: (move) => slowed(move, C.slow), gait: (run) => gait(run, C.slow, me.speed, me.c.stride.Run),
+    // after you are walked and the camera is placed. hour: the island's, or null while its clock is not yet yours; mate: where your partner stands
+    update(dt, { hour = null, sign = true, mate = null } = {}) {
+      A.t += dt; grip.after(dt, me.speed); if (hour != null) needs.at(hour);
+      if (rules.hungry.over === 'partner' && mate) { over.set(mate.x, mate.y + 1.95, mate.z); lintel.set(mate.x, mate.y + 1.8, mate.z); }
+      const far = Math.hypot(over.x - me.pos.x, over.z - me.pos.z); hungry.place(camera, A.H, { at: over, lift: 0.12, bob: 0.012 * Math.sin(A.t * 0.9) }); hungry.update(dt, { food: vital.food, on: sign && far < rules.hungry.from && !own.open, at: lintel });
+      own.update(dt, camera); beam.update(dt, camera); ground.update(me, beam.busy); if (sayFor > 0 && (sayFor -= dt) <= 0) word.show(false); word.update(dt); mouse();
+    },
+    // the light on what you hold and on what lies about: part, env as light.js partOf gives them for you
+    light(part, o) { shade.set(part, o); const off = !view.bodyShown; if (metal.colorWrite === off) { metal.colorWrite = !off; metal.depthWrite = !off; } },
+    // over the world, after it is drawn, and only when there is something of it to see
+    draw(renderer) {
+      const a = own.root.visible, b = beam.bar.group.visible || beam.say.group.visible || word.group.visible; if (!a && !b) return; const auto = renderer.autoClear; renderer.autoClear = false;
+      if (a) { renderer.clearDepth(); renderer.render(front, camera); } if (b) { renderer.clearDepth(); renderer.render(hud, hudCam); } renderer.autoClear = auto;
+    },
+    // a press at a point of the canvas: true if it was the inventory's (or folded it away)
+    pressed(x, y, touch) { if (!own.open) return false; const h = find(x, y, touch ? 6 : 0); if (h && h.r) own.click(h.r); else if (!h) own.show(false); return true; },
+    // everything drawn once where nobody sees it (behind the loading notice), so that nothing is made ready the first time you look: world(): the
+    // page's own picture, drawn
+    warm(renderer, world) {
+      const scrap = toolMesh('axe', metal), H = hungry.panel; scrap.position.copy(over); tools.add(scrap); own.show(true); for (const p of own.panels) p.open = p.want; own.update(0.016, camera); beam.warm(true); C.word('Saved'); word.open = 1; word.update(0);
+      hungry.update(0, { food: 20, on: true, at: lintel }); H.open = 1; hungry.place(camera, A.H, { at: over }); hungry.update(0, { food: 20, on: true, at: lintel }); world(); C.draw(renderer);
+      tools.remove(scrap); beam.warm(false); own.show(false); for (const p of own.panels) { p.open = 0; p.group.visible = false; } own.update(0, camera); sayFor = 0; for (const p of [word, H]) { p.show(false); p.open = 0; p.group.visible = false; } hungry.update(0, { food: 100, on: false, at: lintel });
+    },
+  };
+  // where a point of the canvas meets the inventory: { P, r (a place that answers, or null) }, or null
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let hot = null, last = null;
+  function find(x, y, pad = 0) { ndc.set(x / A.W * 2 - 1, 1 - y / A.H * 2); ray.setFromCamera(ndc, camera); let on = null; for (const P of own.panels) { const m = P.meet(ray); if (!m) continue; const r = P.at(m.x, m.y, pad); if (r) return { P, r }; if (m.x > 0 && m.y > 0 && m.x < P.w && m.y < P.h) on = { P, r: null }; } return on; }
+  canvas.addEventListener('pointermove', (e) => { last = e.pointerType === 'touch' ? null : e; }); canvas.addEventListener('pointerleave', () => { last = null; });
+  // (each frame, not only as the pointer moves: the sheet moves under a still pointer too)
+  function mouse() { if (!own.open && !hot) return; const b = canvas.getBoundingClientRect(), h = own.open && last && !last.buttons ? find(last.clientX - b.left, last.clientY - b.top) : null; if (hot && (!h || h.P !== hot)) hot.setHot(null); hot = h ? h.P : null; if (hot) hot.setHot(h.r ? h.r.id : null); canvas.style.cursor = h && h.r ? 'pointer' : ''; }
+  addEventListener('keydown', (e) => { if (e.code === 'Tab' && S.on) e.preventDefault(); });      // (or the browser takes it to go from button to button)
+  C.find = find; if (!count(inv, S.hand)) S.hand = null; return C;
+}
+export const nameOf = (id) => ITEMS[id]?.name;

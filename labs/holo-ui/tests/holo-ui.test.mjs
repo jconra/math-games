@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ITEMS, ORDER, TEN, store, count, weight, room, add, take, move, segments, bestTool, chopsFor, swingsFor, woodFrom, pace, hungerWord, snap, fence, postsAlong, BAY, long } from '../logic.js';
+import { ITEMS, ORDER, TEN, HANDY, store, count, weight, room, fits, toolsIn, add, take, move, segments, bestTool, chopsFor, swingsFor, woodFrom, pace, hungerWord, snap, fence, postsAlong, BAY, long } from '../logic.js';
 import { outline } from '../frame.js';
 import { has } from '../type.js';
 import { DIALS, ORDER as FIRST, TIERS, setTier, on } from '../dials.js';
@@ -20,6 +20,16 @@ test('nothing goes in past the limit, and what does not fit is left where it was
   const you = store(20, 12, [['wood', 3]]), crate = store(400, 12, [['ore', 6], ['fibre', 40]]);
   assert.equal(room(you, 'ore'), 0); assert.deepEqual(move(crate, you, 0), { id: 'ore', n: 0, left: 6 });
   assert.deepEqual(move(crate, you, 1), { id: 'fibre', n: 20, left: 20 }); near(weight(you), 20); assert.equal(count(crate, 'fibre'), 20);
+});
+test('what is in the air is counted before more is promised, and asking changes nothing', () => {
+  const s = store(100, 12, [['wood', 17]]), was = JSON.stringify(s); assert.equal(fits(s, 'wood', 9), 3); assert.equal(fits(s, 'wood', 9, [{ id: 'wood', n: 2 }]), 1); assert.equal(fits(s, 'berries', 500, [{ id: 'wood', n: 2 }, { id: 'stone', n: 1 }]), 10); assert.equal(fits(s, 'wood', 0), 0); assert.equal(JSON.stringify(s), was);
+});
+test('the number keys: every tool there is has a place in their one order', () => {
+  assert.deepEqual([...HANDY].sort(), ORDER.filter((id) => ITEMS[id].tool).sort()); assert.deepEqual(toolsIn(store(100, 12, [['ironaxe', 1], ['wood', 2], ['spear', 1]])), ['spear', 'ironaxe', null, null, null]);
+});
+test('what a game asks for brings nothing of this page with it: no clearing, no people, no windows', () => {
+  const seen = new Set(), go = (f) => { if (seen.has(f)) return; seen.add(f); for (const m of readFileSync(new URL('../' + f, import.meta.url), 'utf8').matchAll(/from '\.\/([\w-]+\.js)/g)) go(m[1]); }; for (const f of ['inventory.js', 'beam.js', 'hungry.js', 'figure.js', 'grip.js', 'prompt.js', 'over.js']) go(f);
+  for (const f of ['stage.js', 'people.js', 'walk.js', 'chop.js', 'marks.js', 'main.js', 'windows.js', 'map.js']) assert.ok(!seen.has(f), f + ' comes with them');
 });
 test('a full set of slots takes more of what it has, and nothing new', () => {
   const s = store(100, 2, [['wood', 1], ['rope', 1]]); assert.equal(add(s, 'stone', 1), 0); assert.equal(add(s, 'rope', 2), 2);

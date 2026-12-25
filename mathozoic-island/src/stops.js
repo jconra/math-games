@@ -59,3 +59,6 @@ export function makeWays({ walls, land }) {
   };
   return W;
 }
+// the nearest spot to (x, z) where someone can stand (a saved game: an animal may have come to stand where you were): ok(x, z) says; or null
+export function spotNear(x, z, ok, far = 8) { if (ok(x, z)) return [x, z]; for (let r = 0.4; r <= far; r += 0.4) for (let k = 0, n = Math.ceil(r * 8); k < n; k++) { const a = k / n * Math.PI * 2, p = [x + Math.sin(a) * r, z + Math.cos(a) * r]; if (ok(...p)) return p; } return null; }
+export const roomFor = (W, land, y = null) => (x, z) => { const f = y ?? land.heightAt(x, z); return land.waterDepthAt(x, z) < OUT.waist * 0.9 && !W.near(x, z).some((s) => inside(s, x, z, BODY + 0.05)[0] > 0) && W.free(x, W.floorAt(x, z, f + 0.6, 1.6) ?? f, z); };

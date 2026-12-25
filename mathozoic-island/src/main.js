@@ -5,8 +5,12 @@
 // owns: the one renderer, the camera, the one sun, and the order of things. The rules are in the files beside it, each without a page:
 //   opening.js the steps and what each waits for   meeting.js the talk   guide.js, follow.js your partner   stops.js what stops a walker
 //   door.js the door by hand   quality.js the governor's tables   light.js people in the dark   place.js where the lab lands
+//   carry.js what you carry and the calls to pick things up   needs.js food and water   ground.js what you put down   save.js the save   rules.js
+//   every number nobody has decided yet
 // In the address: ?you=woman, ?q=potato|normal|gaming, ?place=0|1|2; for the rigs: ?hold (no loop: __game.step(dt), .draw()), ?worker=0,
-// ?at=follow|window|dark|out (the opening taken up there), ?hour=, ?quick (no talk), ?mute=1
+// ?at=follow|window|dark|out (the opening taken up there; nothing is saved unless ?save=1 is there too), ?hour=, ?quick (no talk), ?mute=1
+// ?new begins again from the conference table; ?give=wood:4,berries:20 what you carry besides; ?take=wood:4,stone:3 those come up the beam from in
+// front of you once you are out; ?food=20, ?drink=30, ?math=0
 import * as THREE from 'three';
 import { makeWalls } from '../../pi-nebula/src/walls.js';
 import { shine } from '../../pi-nebula/src/player.js';
@@ -23,17 +27,20 @@ import { makeOpening } from './opening.js?v=1';
 import { makeMeeting, turnsTo, LATE } from './meeting.js?v=1';
 import { roundOff, makeWay, makeGuide, makeArrive } from './guide.js?v=1';
 import { makeFollow } from './follow.js?v=1';
-import { makeWays } from './stops.js?v=1';
+import { makeWays, spotNear, roomFor } from './stops.js?v=1';
 import { makeDoor, offer } from './door.js?v=1';
-import { makePeople, turnTo } from './people.js?v=1';
+import { makePeople, turnTo, WHO } from './people.js?v=1';
 import { makeView } from './view.js?v=1';
 import { makeSigns } from './signs.js?v=2';
 import { makeSounds, throughDoor } from './sounds.js?v=1';
 import { makeFeet, surfaceOf } from './feet.js?v=1';
 import { partOf, makeShade, ghost } from './light.js?v=1';
+import { makeCarry, nameOf } from './carry.js?v=1';
+import { RULES } from './rules.js?v=1';
+import { openSave, makeSaver } from './save.js?v=1';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), canvas = $('c'), HOLD = Q.has('hold'), clamp = THREE.MathUtils.clamp;
-const LANDED = landing(Q.has('place') ? +Q.get('place') : undefined), YOU = Q.get('you') === 'woman' ? 'woman' : 'man', words = (t) => { $('waitwords').textContent = t; };
+const LANDED = landing(Q.has('place') ? +Q.get('place') : undefined), TRY = Q.has('at') && !Q.has('save'), SAVE = openSave({ rules: RULES, fresh: Q.has('new') || Q.has('at'), you: Q.get('you') }), BACK = SAVE.island, YOU = SAVE.you === 'woman' ? 'woman' : 'man', words = (t) => { $('waitwords').textContent = t; };
 
 // ── 1. the page's own: the renderer, the scene, the one sun. The haze is put in before any material is made; whether there is a shadow map
 // is built into every material, so there always is one (how much is drawn into it is the governor's: shadeOnly, below) ──
@@ -45,9 +52,9 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(66, 1, 0.1
 const quality = MEMORY.chooseTier(renderer), G = K.makeGovernor({ renderer, quality }); setDials(quality.tier);
 sun.shadow.mapSize.setScalar(DIALS.shadows.value || 1024);
 { const most = DIALS.sharpness.values.findIndex((x) => x >= devicePixelRatio); if (most >= 0) G.limit('sharpness', most, 'this screen has no more pixels'); }
-let W = 1, H = 1, fit = true; const upright = () => W < H;
+let W = 1, H = 1, fit = true, carry = null, saver = null; const upright = () => W < H;
 addEventListener('resize', () => { fit = true; }); onIsland('sharpness', () => { fit = true; });
-function fitted() { if (!fit) return; fit = false; W = innerWidth; H = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, DIALS.sharpness.value)); renderer.setSize(W, H, false); camera.aspect = W / H; camera.fov = upright() ? 80 : 66; camera.updateProjectionMatrix(); }
+function fitted() { if (!fit) return; fit = false; W = innerWidth; H = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, DIALS.sharpness.value)); renderer.setSize(W, H, false); camera.aspect = W / H; camera.fov = upright() ? 80 : 66; camera.updateProjectionMatrix(); carry?.size(W, H); }
 fitted();
 
 // ── 2. what is made. Before the first picture: the island's leaves (one long frame) and its land, the lab, which stands on that land, and
@@ -56,11 +63,12 @@ const T0 = performance.now(), took = {}, mark = (k) => { took[k] = Math.round(pe
 const sounds = makeSounds({ you: YOU }), input = makeInput(canvas, { camera, stick: { ring: 'rgba(150,220,255,.6)', back: 'rgba(8,34,62,.3)', knob: 'rgba(150,220,255,.55)' } });
 let isle = null, isleReady = false, pushed = false, trouble = null;
 const eye0 = new THREE.PerspectiveCamera(66, camera.aspect, 0.1, 40000), towards = new THREE.Vector3(Math.sin(LANDED.heading), 0, Math.cos(LANDED.heading)); eye0.position.set(LANDED.x, LANDED.y + 1.6, LANDED.z).addScaledVector(towards, 10); eye0.lookAt(eye0.position.clone().add(towards));
+const HERE = BACK && BACK.place === LANDED.n ? BACK.at : null; if (HERE) { towards.set(Math.sin(HERE.yaw), 0, Math.cos(HERE.yaw)); eye0.position.set(HERE.x, HERE.y + 1.6, HERE.z); eye0.lookAt(eye0.position.clone().add(towards)); towards.set(Math.sin(LANDED.heading), 0, Math.cos(LANDED.heading)); }      // (a saved game: the land is made ready where you are)
 const oops = (t) => { trouble = t; window.__oops?.(t); };
 // (all three at once: while one waits for a file, another is made)
 words('Opening the lab');
 let labHere, painted; const leaves = new Promise((go) => { painted = go; }), lab_ = new Promise((go) => { labHere = go; });
-const crewComing = loadCrew(), islandComing = makeIsland({ renderer, scene, camera, eye: eye0, sun, hemi, clearing: { x: LANDED.x, z: LANDED.z, y: LANDED.y, r: 12.5 }, hour: Q.has('hour') ? +Q.get('hour') : 8, person: true, gentle: true, worker: Q.get('worker') !== '0', onTrouble: oops, onProgress: (f, w) => { if (/^Shaping/.test(w)) painted(); took.share = f; took.words = w; took['say ' + w.replace(/[\d…].*$/, '').trim()] ??= Math.round(performance.now() - T0); } });
+const crewComing = loadCrew(), islandComing = makeIsland({ renderer, scene, camera, eye: eye0, sun, hemi, clearing: { x: LANDED.x, z: LANDED.z, y: LANDED.y, r: 12.5 }, hour: Q.has('hour') ? +Q.get('hour') : BACK ? BACK.hour : 8, person: true, gentle: !BACK, saved: HERE && BACK.world || undefined, worker: Q.get('worker') !== '0', onTrouble: oops, onProgress: (f, w) => { if (/^Shaping/.test(w)) painted(); took.share = f; took.words = w; took['say ' + w.replace(/[\d…].*$/, '').trim()] ??= Math.round(performance.now() - T0); } });
 islandComing.then(async (i) => {
   isle = i; isle.group.visible = false; mark('land'); const l = await lab_; for (const m of [].concat(isle.land.material || [])) l.openGround(m); l.stand(l.where); mark('stood');   // (the lab's edge laid on the real land)
   await isle.loaded; if (!pushed) isle.pause(true); isleReady = true; mark('island');
@@ -70,9 +78,14 @@ const lab = await makeLab({ renderer, scene, sun, at: { x: LANDED.x, y: LANDED.y
 const programs = renderer.compileAsync(scene, camera), crew = await crewComing; mark('crew');
 const walls = makeWalls({ zones: [], doors: [] }, { ground: lab.groundAt }); lab.join(walls);
 const ways = makeWays({ walls, land: () => (lab.S.after ? isle : null) }), places = lab.places();
-const people = await makePeople({ lib: crew, scene, walls: ways, places, you: YOU }), { me, partner } = people; mark('people');
+const people = await makePeople({ lib: crew, scene, walls: ways, places, you: YOU, others: !BACK }), { me, partner } = people; mark('people');
 const signs = makeSigns({ scene, name: people.name }), view = makeView({ camera, ways }), door = makeDoor(), leaf = lab.built.doors.find((d) => Math.hypot(d.at[0] - 0, d.at[1] - 10) < 0.6) || null;
 TABLES.follow(G);
+// (the floor where there is one, else the land: for what is put down, and a foot planted for the axe)
+const floorOf = (x, z) => { const land = isle ? isle.heightAt(x, z) : LANDED.y; return Math.hypot(x - LANDED.x, z - LANDED.z) < 13.5 ? walls.floorAt(x, z, LANDED.y + 0.6, 1.6) ?? land : land; };
+carry = await makeCarry({ scene, camera, lib: crew, recipe: WHO[YOU].you, me, view, input, canvas, heightAt: floorOf, doorAt: places.door.at, facing: LANDED.heading, had: BACK?.inv, vital: { ...(BACK?.vital || {}), ...Object.fromEntries(['food', 'drink', 'health'].filter((k) => Q.has(k)).map((k) => [k, clamp(+Q.get(k) || 0, 0, 100)])) }, day: BACK?.day, changed: () => saver?.touch() }); carry.waterAt = (x, z, reach) => isle?.waterAt?.(x, z, reach) || null; carry.size(W, H); mark('carry');
+const listOf = (k) => (Q.get(k) || '').split(',').filter(Boolean).map((t) => t.split(':')).map(([id, n]) => [id, Math.max(1, Math.round(+n || 1))]).filter(([id]) => nameOf(id));
+for (const [id, n] of listOf('give')) carry.give(id, n);
 
 // ── 3. where everyone is ──
 const v0 = new THREE.Vector3(), P3 = (p) => lab.at(p), planOf = (p) => { const q = lab.toPlan(p); return [q.x, q.z]; }, flat = (p) => [p.x, p.z];
@@ -99,16 +112,20 @@ function landed() {                                    // (the moment itself, un
 let quietAt = -1; function quietly(v) { v = Math.round(v * 20) / 20 * 0.8; if (v === quietAt) return; quietAt = v; let was = null; try { was = localStorage.getItem('dinolab.sound'); } catch (e) { /* no storage */ } isle.sound.on = true; isle.sound.setVolume(v); try { if (was == null) localStorage.removeItem('dinolab.sound'); else localStorage.setItem('dinolab.sound', was); } catch (e) { /* no storage */ } }
 
 // ── 5. what you can do ──
-let offered = null; const doorAt = places.door.at.clone(), doorSign = new THREE.Vector3();
+let offered = null, lying = null; const doorAt = places.door.at.clone(), doorSign = new THREE.Vector3();
 function use() {
+  if (!offered && lying) { carry.ground.lift(lying); return; }
   if (!offered || !door.use()) return; if (!pushed) { pushed = true; isle.pause(document.hidden); } sounds.play(door.open ? 'pushed' : 'pulled', { at: at3.door.copy(doorAt).setY(doorAt.y + 1.1) }); lab.openDoor('control', door.open);
 }
 const eyes = () => view.turnTo(!view.own);
-$('eyes').onclick = () => input.press('KeyV');
-input.onPick((p) => { const r = canvas.getBoundingClientRect(); if (signs.hit(camera, p.x - r.left, p.y - r.top, W, H, p.touch ? 26 : 6)) input.press('KeyE'); });
-document.addEventListener('visibilitychange', () => { if (pushed) isle.pause(document.hidden); });
+$('eyes').onclick = () => input.press('KeyV'); $('bag').onclick = () => input.press('KeyI');
+input.onPick((p) => { const r = canvas.getBoundingClientRect(); if (carry.pressed(p.x - r.left, p.y - r.top, p.touch)) return; if (signs.hit(camera, p.x - r.left, p.y - r.top, W, H, p.touch ? 26 : 6)) input.press('KeyE'); });
+document.addEventListener('visibilitychange', () => { if (pushed) isle.pause(document.hidden); if (document.hidden) saver?.now(); }); addEventListener('pagehide', () => saver.now());
+// THE SAVE (save.js): by itself, from the moment you are out. After ?new the word goes out of the address, or the page opened again would begin again
+const plain = () => ({ ...(BACK || {}), inv: carry.pack(), hand: carry.hand, vital: { ...carry.vital }, at: { x: me.pos.x, y: me.pos.y, z: me.pos.z, heading: me.heading, yaw: view.yaw, own: view.own }, place: LANDED.n, day: carry.needs.day, hour: isle.hour, math: Q.has('math') ? Q.get('math') !== '0' : BACK ? BACK.math : true, door: door.open, lying: carry.ground.plain(), world: isle.saved ? isle.saved() : (HERE && BACK.world) || null });
+saver = makeSaver({ times: RULES.save, say: (kept) => carry.word(kept ? 'Saved' : 'This browser does not save'), save: () => { const kept = SAVE.write(plain()); if (kept && Q.has('new')) { const u = new URL(location.href); u.searchParams.delete('new'); history.replaceState(null, '', u); Q.delete('new'); } return kept; } });
 // (the keys, said quietly till you have walked a little; nothing is said of them again)
-let walked = 0; function help() { const on = walked < 4 && clock > 1.5 && !Q.has('mute'); $('help').classList.toggle('on', on); if (on && !$('help').textContent) $('help').innerHTML = input.touch ? 'Left thumb walks, right thumb looks round' : '<b>W A S D</b> or arrows walk, <b>Shift</b> runs, drag to look round, <b>V</b> changes the view'; $('eyes').hidden = !input.touch; }
+let walked = 0; function help() { const on = walked < 4 && clock > 1.5 && !Q.has('mute'); $('help').classList.toggle('on', on); if (on && !$('help').textContent) $('help').innerHTML = input.touch ? 'Left thumb walks, right thumb looks round' : '<b>W A S D</b> or arrows walk, <b>Shift</b> runs, drag to look round, <b>V</b> changes the view'; $('eyes').hidden = !input.touch; $('bag').hidden = !(input.touch && carry.S.on); }
 
 // ── 6. a frame ──
 const SUN = new THREE.Vector3(0, 1, 0), eyeP = new THREE.Vector3(), headP = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), ray = new THREE.Vector3(), lookAt = {}, face = (P, p) => Math.atan2(p.x - P.pos.x, p.z - P.pos.z), others = []; let white = 0, sunUp = 40, dayLevel = 1;
@@ -163,9 +180,9 @@ function step(dt, ext = null) {
   const both = arrive.done && inRoom(me.pos) && (Math.hypot(me.pos.x - places.window.at.x, me.pos.z - places.window.at.z) < 1.35 || stoodIn > IN_ROOM);
   if (!held) for (const e of opening.update(dt, { heard: sounds.heard || HOLD, both, youIn: inRoom(me.pos), ready: isleReady, since: lab.S.after ? lab.experiment.since : null, door: door.at })) { log.push({ t: +clock.toFixed(2), e }); DO[e](); }
   // you
-  others.length = 0; others.push(partner); partner.walking = partner.speed > 0.2; for (const s of people.seated) others.push(s.body ||= { pos: s.at.clone().setY(me.pos.y), walking: false });
+  tryTake(); others.length = 0; others.push(partner); partner.walking = partner.speed > 0.2; for (const s of people.seated) others.push(s.body ||= { pos: s.at.clone().setY(me.pos.y), walking: false });
   if (view.own && !(move.mag > 0.08)) me.heading = turnTo(me.heading, view.yaw, 7 * dt);
-  me.update(dt, { move, run, yaw: view.yaw, others }); people.pace(me); walked += me.speed * dt; people.heed(me, null);
+  carry.before(dt, lab.S.after && opening.after('door') && !held); me.update(dt, { move: carry.push(move), run, yaw: view.yaw, others, ...carry.gait(run) }); people.pace(me); walked += me.speed * dt; people.heed(me, null);
   if (opening.step === 'talk') { talk(dt); } else if (people.seated.length) talk(dt);
   partnerStep(dt);
   // (someone standing outdoors is kept on the ground as it is drawn just now: it is drawn finer near you and coarser far off)
@@ -177,9 +194,11 @@ function step(dt, ext = null) {
   const was = lab.S.after, w = held ? 0 : dt; white = lab.update(w, { eye: camera.position, people: going ? [me.pos, partner.pos] : [me.pos] }); if (!was && lab.S.after) landed(); if (white > 0 && !lab.S.after && !DO.flashed) { DO.flashed = true; sounds.cut(); sounds.play('flash'); }
   $('flash').style.display = white ? 'block' : 'none'; $('flash').style.opacity = white;
   // the sign at the door, the marker, the ears
-  const p = planOf(me.pos), [ax, az] = view.ahead(), dx = doorAt.x - me.pos.x, dz = doorAt.z - me.pos.z, dl = Math.hypot(dx, dz) || 1; offered = opening.after('door') && lab.S.after ? offer({ door: [0, 10], moving: door.moving, open: door.open, p, facing: (ax * dx + az * dz) / dl, just: door.where(p, [0, 10]), still: me.speed < 0.25, others: [planOf(partner.pos)] }) : null;
+  const p = planOf(me.pos), [ax, az] = view.ahead(), dx = doorAt.x - me.pos.x, dz = doorAt.z - me.pos.z, dl = Math.hypot(dx, dz) || 1; offered = opening.after('door') && lab.S.after && !carry.open ? offer({ door: [0, 10], moving: door.moving, open: door.open, p, facing: (ax * dx + az * dz) / dl, just: door.where(p, [0, 10]), still: me.speed < 0.25, others: [planOf(partner.pos)] }) : null;
   doorSign.copy(doorAt).setY(doorAt.y + 1.25); camera.updateMatrixWorld(); const apart = Math.hypot(partner.pos.x - me.pos.x, partner.pos.z - me.pos.z); marked = apart > (marked ? 2.6 : 3.6);      // (over them so you can find them: not while they walk beside you)
-  signs.update(dt, camera, H, { use: offered && { at: doorSign, up: 0, key: input.touch ? 'Tap' : 'E', text: offered === 'open' ? 'Open the door' : 'Shut the door' }, partner: { at: v2.set(partner.pos.x, partner.drawnY + 2.0, partner.pos.z), doing: '', on: opening.after('follow') && opening.step !== 'flash' && white === 0 && !held && marked, words: inSight(v2) } });
+  carry.update(dt, { hour: pushed && isle ? isle.hour : null, mate: partner.pos }); lying = !offered && !carry.open && !carry.beam.busy && me.speed < 1.8 ? carry.ground.near(me.pos.x, me.pos.z) : null; if (lying) v0.set(lying.x, lying.y + 0.55, lying.z);
+  if (!saver.on && !TRY && opening.step === 'out' && !held) saver.start(!!BACK); saver.tick(dt, me.speed > 0.1);
+  signs.update(dt, camera, H, { use: offered ? { at: doorSign, up: 0, key: input.touch ? 'Tap' : 'E', text: offered === 'open' ? 'Open the door' : 'Shut the door' } : lying && { at: v0, up: 0, key: input.touch ? 'Tap' : 'E', text: 'Pick up the ' + nameOf(lying.id).toLowerCase() }, partner: { at: v2.set(partner.pos.x, partner.drawnY + 2.0, partner.pos.z), doing: '', on: opening.after('follow') && opening.step !== 'flash' && white === 0 && !held && marked && !carry.open && !(carry.hungry.panel.want && Math.hypot(partner.pos.x - carry.over.x, partner.pos.z - carry.over.z) < 5), words: inSight(v2) } });
   sounds.update(camera); feet.update([{ id: 'you', c: me.c, at: me.pos, surface: () => under(me) }, { id: 'partner', c: partner.c, at: partner.pos, surface: () => under(partner) }]);
   if (pushed) { airIn = Math.min(1, airIn + dt / 1.5); const inside = lab.indoors(camera.position), much = throughDoor(inside, door.at); sounds.air(airIn * (inside ? Math.min(1, door.at * 1.1) * (0.35 + 0.65 * clamp((p[1] - 6) / 4, 0, 1)) : 1), sunUp); if (sounds.heard) quietly(much); }
   if (going && nearer && !zoom) { view.chase.zoom += (1 - view.chase.zoom) * (1 - Math.exp(-dt * 0.9)); if (view.chase.zoom > 0.99) nearer = false; } if (zoom) nearer = false;      // (closer behind you while they talk; back to its usual place as you set off)
@@ -201,9 +220,9 @@ function light(dt, cam) {
   const e = isle.exposure; renderer.toneMappingExposure = e; lab.exposure(e); sunDirection(isle.hour, { lat: 16, season: 0.3, turn: 35 }, SUN); sunUp = elevationOf(SUN); dayLevel = clamp((sunUp + 6) / 26, 0, 1); lab.day({ sun: SUN, colour: isle.daylight.hemiSky });
 }
 function peopleLight(dt) {
-  persons.t += dt; for (const P of [me, partner]) { const inside = lab.indoors(P.pos), pz = planOf(P.pos)[1], part = partOf({ inside, door: door.at, d: 10 - pz, day: dayLevel, power: !lab.S.after }); shades.get(P.c).set(part, { env: !lab.S.after ? 3 : inside ? 0.35 : 0.25 + 0.55 * dayLevel, dt, secs: lab.S.after && white > 0 ? 0 : 0.35 }); }
+  persons.t += dt; for (const P of [me, partner]) { const inside = lab.indoors(P.pos), pz = planOf(P.pos)[1], part = partOf({ inside, door: door.at, d: 10 - pz, day: dayLevel, power: !lab.S.after }), o = { env: !lab.S.after ? 3 : inside ? 0.35 : 0.25 + 0.55 * dayLevel, dt, secs: lab.S.after && white > 0 ? 0 : 0.35 }; shades.get(P.c).set(part, o); if (P === me) carry.light(part, o); }
 }
-function render() { fitted(); renderer.shadowMap.autoUpdate = !lab.S.after || DIALS.shadows.value > 0; if (!renderer.shadowMap.autoUpdate) shadeOnly(); renderer.render(scene, camera); }
+function render() { fitted(); renderer.shadowMap.autoUpdate = !lab.S.after || DIALS.shadows.value > 0; if (!renderer.shadowMap.autoUpdate) shadeOnly(); renderer.render(scene, camera); if (!held) carry.draw(renderer); }
 const world = { render }; G.attach(world);
 G.scene = () => sceneOf({ white: held ? 1 : white >= 1 ? 1 : 0, after: lab.S.after, inControl: inRoom(me.pos), door: door.at, eyeIn: inRoom(camera.position) });
 let outNow = false;
@@ -219,15 +238,30 @@ function drawHeld(dt) {
 }
 
 // ── 8. everything drawn once behind the notice, then begin ──
-words('Turning on the lights'); await programs; mark('programs'); await leaves; step(0); lab.warm(() => { light(0, camera); isle?.show(false); renderer.render(scene, camera); }); mark('warm');
-const from = Q.get('at'); if (from) await takeUpAt(from);
+words('Turning on the lights'); await programs; mark('programs'); await leaves; step(0); lab.warm(() => { light(0, camera); isle?.show(false); renderer.render(scene, camera); }); carry.warm(renderer, () => renderer.render(scene, camera)); mark('warm');
+const from = Q.get('at'); if (from) await takeUpAt(from); else if (BACK) await goOn();
 async function takeUpAt(where) {
   going = true; const put = (P, p, h) => P.place(p.clone(), h); while (people.seated.length && where !== 'follow') people.leave(); if (where === 'follow') { opening.jump('follow'); return; }
   put(me, places.window.at, places.window.heading); put(partner, places.window.beside[0], places.window.heading); guide.done = arrive.done = true; view.snap(me.pos, me.heading); if (where === 'window') { opening.jump('window'); return; }
   await islandComing; await isle.loaded; DO.flashed = true; lab.experiment.reset(true); lab.setAfter(true); landed(); for (let i = 0; i < 9; i++) { drawHeld(0.016); await new Promise((r) => requestAnimationFrame(r)); } held = 0; opening.jump(where === 'dark' ? 'dark' : 'door');
   if (where === 'out') { pushed = true; isle.pause(false); door.open = true; door.at = 1; airIn = 1; lab.openDoor('control', true); opening.jump('out'); opening.t = 9; put(me, P3([0, 0, 9.2]), lab.heading(0)); put(partner, byDoor, lab.heading(0)); view.snap(me.pos, me.heading); }
 }
-const frames = [], state = () => ({ step: opening.step, t: opening.t, clock, door: door.at, white, held, after: lab.S.after, out: outNow, hour: isle ? isle.hour : null, ready: isleReady, me: planOf(me.pos).map((v) => +v.toFixed(2)), partner: planOf(partner.pos).map((v) => +v.toFixed(2)), offered, own: view.own, scene: G.scene(), took, trouble, log, waits: guide.waits });
+// A SAVED GAME: on the island where you were, at that hour, the lab long since cut and dark, your partner beside you. The notice stays up while the
+// island is drawn from there a few times over
+async function goOn() {
+  words('Back to the island'); await takeUpAt('out'); door.open = BACK.door; door.at = door.open ? 1 : 0; lab.openDoor('control', door.open); walked = 9; nearer = false; view.chase.zoom = 1;
+  for (const q of BACK.lying) if (HERE) carry.ground.put(q.id, q.n, q.x, q.z, q.turn); if (BACK.hand) carry.hold(BACK.hand);
+  if (HERE) {
+    ways.newFrame(); const inside = Math.hypot(HERE.x - LANDED.x, HERE.z - LANDED.z) < 13.5, y = (x, z) => (inside ? walls.floorAt(x, z, HERE.y + 0.6, 1.6) : null) ?? isle.heightAt(x, z), ok = roomFor(ways, isle, inside ? HERE.y : null), p = spotNear(HERE.x, HERE.z, ok);
+    if (p) { me.place(v0.set(p[0], y(...p), p[1]).clone(), HERE.heading); const s = [p[0] - Math.cos(HERE.yaw) * 1.2, p[1] + Math.sin(HERE.yaw) * 1.2], q = spotNear(...s, (x, z) => Math.hypot(x - p[0], z - p[1]) > 0.9 && ok(x, z)); if (q) partner.place(v0.set(q[0], y(...q), q[1]).clone(), HERE.yaw + 0.3); }
+    view.own = HERE.own; view.snap(me.pos, HERE.yaw);
+  }
+  for (let i = 0; i < 12; i++) { step(0.04); draw(0.04); await new Promise((r) => requestAnimationFrame(r)); }
+}
+// (?take=: what the gathering round will do, without the gathering: from the ground a little in front of you, one kind after another)
+function tryTake() { if (Q.has('take') && opening.step === 'out' && !held && opening.t > 10) { const all = listOf('take'); Q.delete('take'); let k = 0; for (const [id, n] of all) tryOne(id, n, k++); } }
+function tryOne(id, n, k = 0) { const [fx, fz] = view.ahead(), at = (a, b, up) => { const x = me.pos.x + fx * a - fz * b, z = me.pos.z + fz * a + fx * b; return [x, floorOf(x, z) + up, z]; }; return carry.take(id, n, id === 'wood' ? { along: [at(3.4, -2.2 + k, 0.2), at(3.8, 2.4 + k, 0.2)] } : id === 'berries' ? [at(2.8, 0.5 + k, 0.8), at(2.9, 0.9 + k, 1.0), at(2.6, 0.8 + k, 0.6)] : Array.from({ length: Math.min(6, n) }, (_, i) => at(2.8 + (i % 2) * 0.5, -0.6 + i * 0.35 + k, 0.15))); }
+const frames = [], state = () => ({ step: opening.step, t: opening.t, clock, door: door.at, white, held, after: lab.S.after, out: outNow, hour: isle ? isle.hour : null, ready: isleReady, me: planOf(me.pos).map((v) => +v.toFixed(2)), partner: planOf(partner.pos).map((v) => +v.toFixed(2)), offered, own: view.own, carrying: carry.pack(), hand: carry.hand, vital: { ...carry.vital }, day: carry.needs.day, scene: G.scene(), took, trouble, log, waits: guide.waits });
 canvas.addEventListener('webglcontextlost', (e) => e.preventDefault()); canvas.addEventListener('webglcontextrestored', () => setTimeout(runRestored, 0));
 let last = 0, running = !HOLD;
 function loop(now) {
@@ -235,5 +269,5 @@ function loop(now) {
   const t0 = performance.now(); step(dt); draw(dt); G.work(t0);
 }
 step(0); draw(0); mark('first'); $('wait').classList.add('gone'); setTimeout(() => { $('wait').hidden = true; $('wait').style.display = 'none'; }, 900);
-window.__game = { THREE, renderer, scene, camera, get isle() { return isle; }, lab, walls, ways, people, me, partner, view, signs, sounds, opening, meeting, guide, way, arrive, after, door, input, places, G, DIALS, feet, frames, holdLog, log, step, draw, state, LANDED, planOf, use, eyes, run(on) { running = on; last = performance.now(); }, get isleReady() { return isleReady; }, ready: true };
+window.__game = { carry, SAVE, saver, plain, tryOne, THREE, renderer, scene, camera, get isle() { return isle; }, lab, walls, ways, people, me, partner, view, signs, sounds, opening, meeting, guide, way, arrive, after, door, input, places, G, DIALS, feet, frames, holdLog, log, step, draw, state, LANDED, planOf, use, eyes, run(on) { running = on; last = performance.now(); }, get isleReady() { return isleReady; }, ready: true };
 requestAnimationFrame(loop);
