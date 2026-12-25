@@ -1,7 +1,13 @@
 // WHAT YOU CARRY, as light: the crate's hologram (your slots on one side, the crate's on the other) and your own from the
 // emitter on your wrist (your figure with what you wear and hold, your slots, the thing you chose shown large, the tools).
 // The layout follows the picture he liked; the words, the things in it and the lines are the lab's own. Upright screens get
-// the same parts stacked in one panel.
+// the same parts stacked in one panel. The crate is this lab's; your own serves this lab and the game (mathozoic-island/). What both take is
+// `A`, what the page hands its parts; your own reads of it:
+//   front (a scene drawn over the world), camera, H, t, drift, inv (logic.js store), vital { health, drink, food }
+//   people.inHand (a tool's id or null), people.figure() (figure.js), wristAt(v) (where the light rises from), row() (the ids behind the keys 1 to 5)
+//   pick(id) (a tool taken in hand or put away), changed() (what is carried has changed), drop(id, n), go(tab) (a tab pressed)
+//   and, where a page has its own: tabs ([[id, word], ...]; one alone is only a title), gives ({ id: how much one feeds or waters you }),
+//   share ([wide, high], how much of the view it may fill)
 import * as THREE from 'three';
 import { Panel, makeCone } from './holo.js?v=3';
 import { drawFrame, drawSlot, drawButton, drawTab, glow, INK } from './frame.js?v=1';
@@ -113,8 +119,8 @@ export function makeInventory(A) {
     if (!T) vitalsDown(g, x + 20, y + h - 40, w - 40); return list;
   }
   const vitalsDown = (g, x, y, w) => { [['Health', A.vital.health], ['Drink', A.vital.drink], ['Food', A.vital.food]].forEach(([n, v], i) => { const px = x + i * w / 3; write(g, String(Math.round(v)), px, y + 8, 16, { colour: v < 40 ? '#ffffff' : INK.hot, weight: v < 40 ? 1.5 : 1 }); write(g, n, px, y + 25, 9, { colour: INK.soft }); }); };
-  const TABS = [['tab:inv', 'Carrying'], ['tab:map', 'Map'], ['tab:plan', 'Plan']];
-  const tabs = (g, P, x, y) => { let at = x; TABS.forEach(([id, t], i) => { const w = widthOf(t, 12) + 46, hot = P.hit(id, at, y - 24, w - 12, 26, { tab: id.slice(4) }); drawTab(g, at, y - 24, w, 24, !i); write(g, t, at + 14, y - 7, 12, { colour: !i || hot ? INK.hot : INK.soft }); at += w - 14; }); };
+  const TABS = A.tabs || [['tab:inv', 'Carrying'], ['tab:map', 'Map'], ['tab:plan', 'Plan']];
+  const tabs = (g, P, x, y) => { let at = x; TABS.forEach(([id, t], i) => { const w = widthOf(t, 12) + 46, hot = TABS.length > 1 && P.hit(id, at, y - 24, w - 12, 26, { tab: id.slice(4) }); drawTab(g, at, y - 24, w, 24, !i); write(g, t, at + 14, y - 7, 12, { colour: !i || hot ? INK.hot : INK.soft }); at += w - 14; }); };
   function grid(g, P, list, x, y, w, cols, S) { slots(g, P, list, 'inv', A.inv, x, y, cols, S, 5, { chosen }); }
   function row(g, P, list, x, y, S) { write(g, 'Tools', x, y - 8, 10, { colour: INK.soft }); toolRow(g, P, list, x + (tall ? 0 : 0), y, S, A); }
   function middle(g, P) {
@@ -138,7 +144,7 @@ export function makeInventory(A) {
   function click(r) {
     if (r.tab) { A.go(r.tab); return; } if (r.key === 'inv') { chosen = r.slot; pickOne(); dirty(); return; } if (r.tool) { A.pick(r.tool); dirty(); return; }
     const q = A.inv.slots[chosen]; if (!q) return; const I = ITEMS[q.id];
-    if (r.act === 'use') { if (I.use === 'hold') A.pick(q.id); else if (I.use === 'food') { const n = Math.min(q.n, Math.max(1, Math.ceil((100 - A.vital.food) / I.gives)), 5); take(A.inv, chosen, n); A.vital.food = Math.min(100, A.vital.food + n * I.gives); } else if (I.use === 'drink') A.vital.drink = Math.min(100, A.vital.drink + I.gives); }
+    if (r.act === 'use') { if (I.use === 'hold') A.pick(q.id); else { const gives = A.gives?.[q.id] ?? I.gives; if (I.use === 'food') { const n = Math.min(q.n, Math.max(1, Math.ceil((100 - A.vital.food) / gives)), 5); take(A.inv, chosen, n); A.vital.food = Math.min(100, A.vital.food + n * gives); } else if (I.use === 'drink') A.vital.drink = Math.min(100, A.vital.drink + gives); } }
     if (r.act === 'drop') { const t = take(A.inv, chosen); if (count(A.inv, t.id) === 0 && A.people.inHand === t.id) A.pick(null); A.drop(t.id, t.n); pickOne(); } A.changed(); dirty();
   }
   const F = new THREE.Vector3(), Q = new THREE.Quaternion(), W = new THREE.Vector3(); let fresh = true;
@@ -147,11 +153,13 @@ export function makeInventory(A) {
     update(dt, camera) {
       if (!root.visible) return; if (!mid.group.visible && mid.want === 0) { root.visible = false; cones[0].set(W, mid); return; }
       // (held up before the eyes, following a little late, as a thing in the air does)
-      const D = 1.15, w = tall ? mid.w + 20 : 250 + 372 + 262 + 40, s = fit(camera, D, w, tall ? mid.h + 40 : 480, tall ? 0.93 : 0.8, tall ? 0.8 : 0.74); camera.getWorldDirection(F); W.copy(camera.position).addScaledVector(F, D); W.y += 0.006 * A.drift * Math.sin(A.t * 1.3) - (tall ? 0.0 : 0.012); const k = fresh ? 1 : 1 - Math.exp(-dt * 13); root.position.lerp(W, k); Q.copy(camera.quaternion); root.quaternion.slerp(Q, k); root.scale.setScalar(s); fresh = false;
+      const D = 1.15, w = tall ? mid.w + 20 : 250 + 372 + 262 + 40, s = fit(camera, D, w, tall ? mid.h + 40 : 480, ...(A.share || (tall ? [0.93, 0.8] : [0.8, 0.74]))); camera.getWorldDirection(F); W.copy(camera.position).addScaledVector(F, D); W.y += 0.006 * A.drift * Math.sin(A.t * 1.3) - (tall ? 0.0 : 0.012); const k = fresh ? 1 : 1 - Math.exp(-dt * 13); root.position.lerp(W, k); Q.copy(camera.quaternion); root.quaternion.slerp(Q, k); root.scale.setScalar(s); fresh = false;
       for (const p of [body, mid, side]) p.group.scale.setScalar(1); if (!tall) { const a = 0.36; body.group.rotation.y = a; body.group.position.set(-(372 / 2 + 14 + Math.cos(a) * 125), 0, Math.sin(a) * 125); side.group.rotation.y = -a; side.group.position.set(372 / 2 + 14 + Math.cos(a) * 131, 0, Math.sin(a) * 131); }
       if (figure) { figure.rotation.y = 0.35 * Math.sin(A.t * 0.5); const P = tall ? mid : body; figure.userData.u.uOpen.value = P.open; figure.visible = P.open > 0.3; }
       for (const p of [body, mid, side]) p.update(dt); root.updateMatrixWorld(true); cones[0].set(A.wristAt(F), mid, 0.012);
     } };
 }
+// (through your own eyes there is no wrist to be seen: the light comes from low on the left, where it would be)
+export const ownWrist = (camera, v) => v.set(-0.28, -0.42, -0.6).applyQuaternion(camera.quaternion).add(camera.position);
 // the row of tools, 1 to 5, the numbers over the slots
 export function toolRow(g, P, list, x, y, S, A) { A.row().forEach((id, i) => { const sx = x + i * (S + 6), hot = id && P.hit('tool:' + i, sx, y, S, S, { tool: id }), on = id && A.people.inHand === id; drawSlot(g, sx, y, S, !id ? 'empty' : hot ? 'hot' : on ? 'on' : 'full'); write(g, String(i + 1), sx + S - 4, y - 6, 9, { align: 'right', colour: on ? INK.hot : INK.soft }); if (id) list.push({ key: 'tool' + i, id, x: sx + S / 2, y: y + S * 0.47, size: S * 0.84, hot: hot || on }); }); }

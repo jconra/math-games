@@ -22,14 +22,14 @@ import { makeBoard } from './board.js?v=4';
 import { makeStage, heightAt, SPOT } from './stage.js?v=4';
 import { makePeople, PARTNER } from './people.js?v=4';
 import { makeWalk } from './walk.js?v=4';
-import { makeCrate, makeInventory, toolRow } from './inventory.js?v=4';
+import { makeCrate, makeInventory, toolRow, ownWrist } from './inventory.js?v=4';
 import { makeChop, makePiles } from './chop.js?v=5';
 import { makeAsks } from './questions.js?v=1';
-import { makeBeam } from './beam.js?v=4';
+import { makeBeam, fitHud } from './beam.js?v=4';
 import { makeMarks } from './marks.js?v=5';
 import { makeMap } from './map.js?v=4';
 import { makePlan } from './plan.js?v=4';
-import { store, count, weight, hungerWord, bestTool } from './logic.js?v=4';
+import { store, count, weight, hungerWord, bestTool, toolsIn } from './logic.js?v=4';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const coarse = matchMedia('(pointer: coarse)').matches, board0 = Q.has('board'), studio = Q.has('studio') || board0; if (studio) document.body.classList.add('studio');
@@ -50,11 +50,11 @@ if (!board0) A.people = await makePeople(scene);
 const board = makeBoard({ depth: false, order: 90 }); hud.add(board.P.group);
 if (board0) { board.P.show(true); }
 
-A.row = () => { const have = ['spear', 'axe', 'ironaxe'].filter((id) => count(A.inv, id)); return Array.from({ length: 5 }, (_, i) => have[i] || null); };
+A.row = () => toolsIn(A.inv);
 A.pick = (id, quiet) => { if (id && A.people.inHand === id && !quiet) id = null; if (A.people.inHand !== id) A.people.hold(id); row.dirty = true; own.dirty(); };
 A.changed = () => { crate.P.dirty = true; own.dirty(); row.dirty = true; plan.panel.dirty = true; if (A.people.inHand && !count(A.inv, A.people.inHand)) A.people.hold(null); };
 A.drop = (id, n, at) => { const y = A.people.you; const [x, z] = at || [y.x + Math.sin(y.yaw) * 0.95, y.z + Math.cos(y.yaw) * 0.95]; piles.put(id, n, x, z); };
-A.wristAt = (v) => (mode === 'walk' && walk.first ? v.set(-0.28, -0.42, -0.6).applyQuaternion(camera.quaternion).add(camera.position) : A.people.wrist(v));
+A.wristAt = (v) => (mode === 'walk' && walk.first ? ownWrist(camera, v) : A.people.wrist(v));
 A.go = (where) => { if (where === 'map') { own.show(false); map.show(true); } else if (where === 'plan') { own.show(false); map.show(false); setMode('plan'); } else if (where === 'walk') setMode(before === 'plan' ? 'walk' : before); };
 // (where a tree is watched from, as a bearing from it: behind the shoulder the view goes with the person, so it is the way it
 // looks; in orbit it is where the camera is; through their own eyes, null)
@@ -172,7 +172,7 @@ canvas.addEventListener('dblclick', (e) => { if (mode !== 'orbit' || find(e.clie
 
 // ── the size of the window ──
 function resize() {
-  const W = A.W = innerWidth, H = A.H = innerHeight, tall = A.tall = W < 700; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, DIALS.sharpness.value)); renderer.setSize(W, H, false); camera.aspect = W / H; camera.fov = W < H ? 62 : 50; camera.updateProjectionMatrix(); const half = board0 ? 0.06 : Math.min(0.268, 0.364 * H / W), d = A.hudFar = H / 2 / half; hudCam.fov = 2 * Math.atan(half) * 180 / Math.PI; hudCam.position.z = d; hudCam.near = d * 0.1; hudCam.far = d * 3; hudCam.aspect = W / H; hudCam.updateProjectionMatrix();
+  const W = A.W = innerWidth, H = A.H = innerHeight, tall = A.tall = W < 700; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, DIALS.sharpness.value)); renderer.setSize(W, H, false); camera.aspect = W / H; camera.fov = W < H ? 62 : 50; camera.updateProjectionMatrix(); A.hudFar = fitHud(hudCam, W, H, board0 ? 0.06 : undefined);
   const b = board.P; b.group.scale.setScalar(Math.min((W - 40) / b.w, (H - (board0 ? 60 : 150)) / b.h, 1.6)); if (board0) return; b.group.position.y = W < 900 ? 0 : Math.min(0, b.h * b.group.scale.y / 2 + 56 - H / 2); const top = studio ? 0 : $('top').getBoundingClientRect().bottom, foot = studio ? 0 : 26; A.top = tall && !studio ? top + 50 : top;
   crate.layout(tall); own.layout(tall); beam.layout(W, A.top); const k = tall ? 0.82 : 1; map.layout(W, H, tall ? [W / 2 - 84 * k - 10, -H / 2 + 76 * k + 62 + foot] : [-W / 2 + 84 + 18, -H / 2 + 74 + 14 + foot]); plan.layout(W, H, tall ? 0 : 44); row.group.position.set(0, -H / 2 + 46 + 14 + foot, 0); row.group.scale.setScalar(Math.min(1, (W - 30) / row.w)); stick.group.position.set(-W / 2 + 84, -H / 2 + 92 + foot, 0); bag.group.position.set(W / 2 - 66, -H / 2 + 30 + foot, 0);
 }

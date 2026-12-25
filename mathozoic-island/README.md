@@ -5,6 +5,8 @@ person, through a day and a night. Not linked from anywhere yet. Open `mathozoic
 
 WASD or the arrows walk, Shift runs, drag looks round, V changes between behind your shoulder and your own eyes, E (or a click on the
 sign) opens and shuts the door. On a phone: a stick under the left thumb, look with the right, a tap on the sign, a round button for V.
+Once the lab has landed: I or Tab (on a phone the round button with the bag) raises what you carry and folds it away, Esc or a click beside
+it folds it too, 1 to 5 take a tool in your hand and put it away. You can walk with it up.
 
 There is no build step and nothing is copied: the game is three labs in one scene, imported from where they stand.
 
@@ -13,6 +15,8 @@ There is no build step and nothing is copied: the game is three labs in one scen
 | `labs/wormhole/lab.js` | the rooms, the experiment, what the ball left, the doors, its walls to walk among |
 | `labs/dino/island.js` | the land, the plants, the animals, the day and the night, the animals' calls |
 | `labs/holo-ui/prompt.js`, `over.js` | the sign at the door, the marker over your partner |
+| `labs/holo-ui/logic.js`, `inventory.js`, `figure.js`, `beam.js`, `hungry.js`, `grip.js` | things and weights, the inventory, you as lines, the storage bar and its beam, "Hungry", a tool in a closed hand |
+| `shared/players.js` | the save |
 | `pi-nebula/kit/crew.js`, `src/player.js`, `chase.js`, `walls.js`, `moves.js` | the people, their walking, the camera behind you |
 | `shared/governor.js`, `quality.js`, `input.js` | what this machine can carry; keys, mouse and touch |
 
@@ -31,6 +35,11 @@ need no page, each with its tests:
 - `quality.js` the governor's tables: every dial of the three labs. The animals may change while you play; the scenery only under the
   flash's white, and while you stand in the control room with its door shut
 - `place.js` **where the lab lands and which way its door looks: `PLACE`, one number**
+- `carry.js` what you carry: the inventory, the tool in your hand, the bar and the beam, and the calls below; `ground.js` what you put down
+- `needs.js` food and water by the island's clock, and a hungry walk
+- `save.js` the save: its shape, the tidy-up of an older or a damaged one, and when it saves
+- `rules.js` **every number nobody has decided yet**, each a named stand-in: how much you can carry, what you step out with, how fast food and
+  water go and what gives them back, where "Hungry" shows, how often it saves
 - `sounds.js` which Sound Lab patch is heard when, how loud and how far; `people.js`, `view.js`, `signs.js` the page's pieces
 
 ## How it starts, and why there is no second loading screen
@@ -43,11 +52,55 @@ lab is changed and the island drawn a few times from its door, until its frames 
 There is always a shadow picture (whether there is one is built into every material). The governor's "shadows off" keeps the island out of
 it: only the lab's own plain shapes and the people are drawn in, or the sun would shine through the lab's walls.
 
+## What you carry: the calls
+
+`__game.carry` in the console, `carry` in `main.js` (`makeCarry`). Things are the Hologram UI Lab's, by its names (`labs/holo-ui/logic.js`
+`ITEMS`): wood, stone, fibre, berries, spear, axe, ironaxe, skin, hide, rope, ore.
+
+**Something picked up**, wherever it comes from. It goes to the bar as light, its weight counts in, "+4 wood" as it ends. Only what fits
+goes; the bar says "Full" for the rest, which is the caller's to leave lying. What is still in the air is counted, so two takes close
+together are never promised the same room. It takes 0.7 to 4.5 s; a second take waits for the first.
+
+```js
+// a felled trunk, end to end (the light runs along it, b last)
+const { took, left } = carry.take('wood', 4, { along: [butt, tip] }, { onRun: (u) => trunk.eatenTo(u) });
+// the pieces of a rock: each light lifts from its own place, in turn; hide that piece as it does
+carry.take('stone', 3, pieces.map((p) => p.at), { onLift: (k) => pieces[k].hide() });
+// a bush: many small round lights
+carry.take('berries', 24, [{ x, y, z }], { spread: [1, 0.6, 1], done: () => bush.bare() });
+```
+
+A place is `{ x, y, z }` or `[x, y, z]`, in the world. `spread` is how wide each place is (metres), `secs` how long it lasts,
+`onRun(u)` how far through it is (0 to 1), `onLift(k, n)` the k-th of its n lights has just left (n is at most 12, for berries 60: with
+more things than that, one light is several), `done()` all of it is in.
+
+- `carry.fits(id, n)` how many of n would go in, for a sign that says so before
+- `carry.fresh()` the fresh water within reach, `{ x, z, level }`, or null: put a "Drink" sign there; `carry.drink()` drinks (as much as fits;
+  gives how much that was). Both ask `carry.waterAt(x, z, reach)`, which `main.js` sets to the island's `isle.waterAt` when it has one
+- `carry.hold('axe')`, `carry.hand`, `carry.grip` (the lab's `Grip`: `chop()` is the two-handed swing; it is stepped here already)
+- `carry.vital` `{ health, drink, food }`, `carry.inv` the store, `carry.open` the inventory is up (hide other signs), `carry.word(text)` a small
+  word of light in the corner
+
+## The save
+
+By itself: 2 s after something changes, now and then as you walk, and as the page is left; from the moment you are out of the opening. One
+player, in this browser, under the key `mathozoic.players` (`shared/players.js`). Opened again you are where you were, at that hour, with your
+partner beside you. `?new` begins again from the conference table (the first save after it writes over the old island; how a child does at
+the math is kept). A save that can't be read is put by under `mathozoic.players.broken` and a new game begins.
+
+The player's own fields: `levels`, `skill`, `start` are **the math's**, kept and never read here
+(`mathwood-valley/src/math/gathering.js` fills and uses them: take the player from `SAVE.player`, change it, and call `saver.touch()`).
+`player.island` is this game's: `{ v, inv, hand, vital, at, place, day, hour, math, door, lying, world }`, each said in `save.js`.
+**`world` is the island's own**: `isle.saved()` is asked for it at each save, if there is such a call, and it is handed back as it was with
+`makeIsland({ saved })`.
+
 ## In the address
 
 `?you=woman` the woman is you, `?q=potato|normal|gaming` pins a tier, `?gov ?govlog ?perf ?auto` the governor's (`shared/GOVERNOR.md`),
 `?place=0|1|2` another landing place. For the rigs: `?hold` (no loop: `__game.step(dt)`, `__game.draw()`), `?worker=0` (the animals on the
-page itself, for films), `?at=follow|window|dark|door|out`, `?hour=`, `?quick` (no talk).
+page itself, for films), `?at=follow|window|dark|door|out` (nothing is saved, unless `?save=1` is there too), `?hour=`, `?quick` (no talk).
+`?new` begins again. For trying: `?give=wood:4,berries:20` you have those besides; `?take=wood:4,stone:3,berries:24` those come up the beam from
+the ground in front of you once you are out; `?food=20`, `?drink=30`; `?math=0` (kept in the save, for the gathering round).
 
 ## After merging
 
@@ -56,4 +109,4 @@ page itself, for films), `?at=follow|window|dark|door|out`, `?hour=`, `?quick` (
 
 ## Not in this slice
 
-A start menu, saving, inventory, gathering, maps, hunger, crafting, building, animals that notice people.
+A start menu, gathering, maps, crafting, building, animals that notice people.
