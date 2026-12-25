@@ -34,8 +34,8 @@ test('after the experiment a person finds the way: a working lamp near, in the s
   let n = 0; for (let x = -14; x <= 14; x += 0.5) for (const z of [-8, 11]) if (kept(S, x, 0, z) && kept(S, x, 2.5, z)) { n++; assert.ok(near(x, z) < 6, `hallway ${x},${z}: ${near(x, z)}`); } assert.ok(n > 50, '' + n);
 });
 test('with the power on they do not glow, and it is only the kit\'s dimmed light that turns them on', () => {
-  const e = src('emergency.js'), c = src('cut.js'); assert.match(e, /if \( uOut < 0\.5 \) return e;/); assert.match(e, /lampOn = uOut;/); assert.match(c, /const OUT = \{ get value\(\) \{ return KU\.bakeGain\.value < 0\.5 \? 1 : 0; \} \};/);
+  const e = src('emergency.js'), c = src('cut.js'); assert.match(e, /if \( uOut \* uLampLit < 0\.5 \) return e;/); assert.match(e, /lampOn = uOut;/); assert.match(c, /const OUT = \{ get value\(\) \{ return KU\.bakeGain\.value < 0\.5 \? 1 : 0; \} \};/);
   // (the page turns it that far down, and no further than that is off)
-  const [, on, off] = src('main.js').match(/KU\.bakeGain\.value = on \? ([\d.]+) : ([\d.]+);/); assert.ok(+on >= 0.5 && +off < 0.5);
+  const [, on, off] = src('lab.js').match(/KU\.bakeGain\.value = on \? ([\d.]+) : ([\d.]+) \* k;/); assert.ok(+on >= 0.5 && +off < 0.5);
   assert.match(src('README.md'), /emergency\.js/);
 });

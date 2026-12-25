@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>The lab as one piece: a try page</title>
+<meta name="description" content="Not a game and not linked: the Wormhole Lab put down in another page's world, turned, on uneven ground, and walked (README.md: The lab as one piece).">
+<link rel="icon" href="../../favicon.ico">
+<link rel="stylesheet" href="wormhole.css?v=3">
+<style>
+.try-says { position: fixed; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); max-width: min(560px, calc(100vw - 24px)); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; z-index: 2; font: 14px system-ui, sans-serif; color: #e8f1f5; }
+.try-says span { background: rgba(10, 20, 26, .82); padding: 6px 10px; border-radius: 8px; }
+.try-says button { font: 600 14px system-ui, sans-serif; color: #06222c; background: #8ecff0; border: 0; border-radius: 16px; padding: 8px 14px; cursor: pointer; }
+</style>
+<script>
+(() => {
+  const show = (msg) => { let b = document.getElementById('oops'); if (!b) { b = document.createElement('pre'); b.id = 'oops'; (document.body || document.documentElement).append(b); } b.textContent += msg + '\n'; };
+  addEventListener('error', (e) => show('Error: ' + (e.message || e.error) + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')));
+  addEventListener('unhandledrejection', (e) => show('Error: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
+})();
+</script>
+<script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.158.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.158.0/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="c" aria-label="The lab standing in another world, walked through"></canvas>
+<div class="sl-flash" id="flash"></div>
+<div class="try-says"><span id="says" role="status">Building the lab</span><button id="act" hidden></button><button id="eyes" title="Through the person's eyes, or from behind (V)">From behind</button><button id="hour" title="Three hours on (H)">Later</button></div>
+<script type="module" src="try.js?v=1"></script>
+</body>
+</html>
