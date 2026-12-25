@@ -6,7 +6,7 @@
 //   ?q=potato|normal|gaming  ?hour=8  ?place=0|1|2 (clearing.js LANDING)  ?clearing=0 none  ?behind=1  ?ring=1 the clearing's edge drawn
 //   ?quick=1 loads all at once  ?worker=0 and window.TRY for the rigs
 import * as THREE from 'three';
-import { makeIsland, prepare, setScene, LANDING } from './island.js?v=7';
+import { makeIsland, prepare, setScene, LANDING } from './island.js?v=8';
 import { chooseTier } from './quality.js?v=1';
 import { things, step, inside as into } from './walk.js?v=2';
 const Q = new URLSearchParams(location.search), canvas = document.getElementById('c'), line = document.getElementById('line'), EYE = 1.65, R = 12.5;

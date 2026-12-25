@@ -10,9 +10,9 @@ import { openSave } from './save.js?v=2';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), T = window.__start = { took: {}, frames: [] }, took = (k) => { T.took[k] ??= Math.round(performance.now()); };
 const SAVE = openSave({ rules: RULES, fresh: Q.has('new'), you: Q.get('you') });
-took('begun'); if (SAVE.island || Q.has('at') || Q.has('quick') || Q.has('hold')) { rings(); import('./main.js?v=12'); } else slides().catch((e) => {
+took('begun'); if (SAVE.island || Q.has('at') || Q.has('quick') || Q.has('hold')) { rings(); import('./main.js?v=13'); } else slides().catch((e) => {
   // (no slides after all: a file did not come, say. The game is made as it is without them, behind the rings; the console says why)
-  console.error(e); if (STAGE.on) return window.__oops?.(e.stack || e.message || e); rings(); import('./main.js?v=12');
+  console.error(e); if (STAGE.on) return window.__oops?.(e.stack || e.message || e); rings(); import('./main.js?v=13');
 });
 function rings() { $('wait').classList.remove('later'); }
 
@@ -80,5 +80,5 @@ async function slides() {
     scene, camera, renderer, room, beam, draw });
 
   // ── the first picture ──
-  fit(); paint(true); draw(); took('drawn'); $('wait').classList.add('gone', 'at-once'); setTimeout(() => { $('wait').style.display = 'none'; }, 300); requestAnimationFrame((t) => { took('shown'); loop(t); setTimeout(() => import('./main.js?v=12').catch((e) => window.__oops?.(e.stack || e.message || e)), 0); });
+  fit(); paint(true); draw(); took('drawn'); $('wait').classList.add('gone', 'at-once'); setTimeout(() => { $('wait').style.display = 'none'; }, 300); requestAnimationFrame((t) => { took('shown'); loop(t); setTimeout(() => import('./main.js?v=13').catch((e) => window.__oops?.(e.stack || e.message || e)), 0); });
 }
