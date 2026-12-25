@@ -11,7 +11,7 @@ import { makePlayer } from '../../pi-nebula/src/player.js';
 import { makeChase } from '../../pi-nebula/src/chase.js';
 import { makeCloudSky } from '../../pi-nebula/src/planet/cloudSky.js';
 import { makeInput } from '../../shared/input.js';
-import { installAir, setAir } from '../dino/air.js?v=1';
+import { installAir, setAir } from '../dino/air.js?v=2';
 import { sunDirection, moonDirection, elevationOf, daylightAt, newDaylight } from '../dino/daylight.js?v=1';
 import { makeLab, EXPOSURE } from './lab.js?v=1';
 import { PLAN, radiusAt } from './plan.js?v=5';
