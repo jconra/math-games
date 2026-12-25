@@ -65,7 +65,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
 
   const A = { scene, front, hud, camera, hudCam, W: 1, H: 1, t: 0, drift: 1, inv, vital, on: { bar: true }, film: 0.5, tabs: [['tab:inv', 'Carrying']], gives: rules.gives, share: null, row: () => toolsIn(inv), go() {}, changed: () => told(),
     people: { get inHand() { return S.hand; }, figure: () => figure }, wristAt: (v) => (view.k > 0.5 ? ownWrist(camera, v) : me.c.bones.WristL.getWorldPosition(v)),
-    pick: (id) => { hold(id && id === S.hand ? null : id); if (S.hand) play('to hand', me.c.bones.WristR.getWorldPosition(new THREE.Vector3())); changed(); }, drop: (id, n) => { const [x, z] = [Math.sin(me.heading), Math.cos(me.heading)]; ground.put(id, n, me.pos.x + x * 0.95, me.pos.z + z * 0.95); changed(); } };
+    pick: (id) => { hold(id && id === S.hand ? null : id); if (S.hand) play('to hand', me.c.bones.WristR.getWorldPosition(new THREE.Vector3())); changed(); }, drop: (id, n) => { const [x, z] = [Math.sin(me.heading), Math.cos(me.heading)]; ground.put(id, n, me.pos.x + x * 0.95, me.pos.z + z * 0.95).fresh = true; changed(); } };
   const own = makeInventory(A), beam = makeBeam(A), needs = makeNeeds({ vital, aDay: rules.aDay, day, on: () => own.dirty() }), hungry = makeHungry(scene), over = new THREE.Vector3();
   const ground = makeGround({ scene, heightAt, take: (id, n, from, more) => take(id, n, from, more), changed: () => changed() });
   // (out in front of what the ball left, clear of the wall, what hangs from the ceiling there and the roof's edge; its light comes from over the door)

@@ -59,7 +59,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     if (100 - carry.vital.drink >= RULES.thirsty) { const w = carry.fresh(1.3); if (w) out.push({ kind: 'water', id: 'water', x: w.x, z: w.z, y: w.level, level: w.level, r: 0.15, reach: 1.3, last: 0.4 }); }
     // (what is felled and split and not yet taken, and what you put down)
     for (const f of felled) if (f.n > 0 && f.places) { if (f.lies) { const { from: a, to: b, r0, r1 } = f.lies; out.push({ kind: 'left', id: f.id, f, x: (a[0] + b[0]) / 2, z: (a[2] + b[2]) / 2, r: (r0 + r1) / 2, heading: Math.atan2(b[0] - a[0], b[2] - a[2]), half: Math.hypot(b[0] - a[0], b[2] - a[2]) / 2 }); } else for (const q of f.places) out.push({ kind: 'left', id: f.id, f, x: q.x, z: q.z, r: q.r }); }
-    for (const q of carry.ground.list) if (!q.going && Math.hypot(q.x - p.x, q.z - p.z) < 3) out.push({ kind: 'heap', id: 'heap' + q.x + q.z, p: q, x: q.x, z: q.z, r: 0.25 });
+    for (const q of carry.ground.list) if (!q.going && Math.hypot(q.x - p.x, q.z - p.z) < 3) out.push({ kind: 'heap', id: 'heap' + q.x + q.z, p: q, x: q.x, z: q.z, r: 0.25, last: q.fresh ? 3 : 0 });          // (what you put down to have room for this tree is not the next thing you pick up)
     return out;
   }
   const things = { list: [] }; const what = { tree: 'wood', stone: 'stone', berries: 'berries' }, full = (id) => carry.fits(id, 1) === 0;

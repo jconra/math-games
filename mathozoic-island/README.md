@@ -103,7 +103,8 @@ let go and the blows done stay done.
 - **Walk off and it is let go of**, at any moment before the last blow, and you can walk while the tree is still falling. A tree begun keeps its cut and its count, on another day too (`begun` in the save). A question put away is the same one when you come back; one answered is
   not asked again for that thing
 - **A full pack**: what fits goes up, the rest lies where it fell with a sign over it. "Full" shows before you begin if nothing would fit
-- **The first time something is in your pack**, and whenever it is full, a line says which key opens it; opened when full, the heaviest thing is chosen already
+- **The first time something is in your pack**, and whenever it is full, a line says which key opens it; opened when full, the heaviest thing is chosen already. What you have just put
+  down comes last among the things at hand until you step away from it, so the tree you made room for is still the one E chops
 - **The card hangs beside you and the thing**, over neither; the line, the bar and the help line keep off it, and off each other
 - **What you have put down** is seen among the ferns: the leaves between it and your eyes make way (`setLies`, the island's)
 - **Where the blow goes** is where the island cuts that tree, 0.4 to 1.2 metres over your feet. A tree cut higher than that (2 of 230 round the

@@ -25,7 +25,8 @@ export function makeGround({ scene, heightAt, take, changed = () => {} }) {
       p.going = true; const { took } = take(p.id, p.n, { along: [[p.x, p.y + h + 0.2, p.z], [p.x, p.y + 0.08, p.z]] }, { spread: p.id === 'wood' ? [0.7, 0.3, 0.7] : [0.4, 0.2, 0.4], ...all }); p.n -= took; if (!took) p.going = false; else changed(); return took;
     },
     // (the land is drawn finer near you than far off: a heap near you is kept on it as it is drawn)
-    update(me) { for (const p of list) if (Math.abs(p.x - me.pos.x) + Math.abs(p.z - me.pos.z) < 40) { const y = heightAt(p.x, p.z); if (Math.abs(y - p.y) > 0.01) { p.y = y; p.group.position.y = y; } } },
+    // (fresh: put down this moment, and you have not stepped away from it yet. Whatever else stands there comes before it: gather.js)
+    update(me) { for (const p of list) if (p.fresh && Math.hypot(p.x - me.pos.x, p.z - me.pos.z) > 2.2) p.fresh = false; for (const p of list) if (Math.abs(p.x - me.pos.x) + Math.abs(p.z - me.pos.z) < 40) { const y = heightAt(p.x, p.z); if (Math.abs(y - p.y) > 0.01) { p.y = y; p.group.position.y = y; } } },
     plain: () => list.filter((p) => p.n > 0).map((p) => ({ id: p.id, n: p.n, x: +p.x.toFixed(2), z: +p.z.toFixed(2), turn: +p.turn.toFixed(2) })),
   };
   return G;

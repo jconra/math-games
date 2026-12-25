@@ -19,6 +19,8 @@ test('not a thing on the far side of another: a trunk in the way hides it', () =
 test('between two things nearly as near it does not flicker: the one that has the sign keeps it till the other is clearly nearer', () => {
   const a = tree(-0.6, 1.3, 0.3, 'a'), b = tree(0.6, 1.3, 0.3, 'b'); let was = null, changes = 0; for (let i = 0; i < 200; i++) { const t = inFront({ me: { x: 0.02 * Math.sin(i), z: 0 }, yaw: 0.03 * Math.sin(i * 1.7), things: [a, b], was }); if (was && t.id !== was.id) changes++; was = t; } assert.equal(changes, 0);
   let x = -0.6; was = inFront({ me: { x, z: 0 }, yaw: 0, things: [a, b] }); assert.equal(was, a); for (; x < 0.6; x += 0.02) was = inFront({ me: { x, z: 0 }, yaw: 0, things: [a, b], was }); assert.equal(was, b);
+  // (what was put down this moment comes after whatever else is here; alone it is picked up at once)
+  { const t = tree(0, 1.5), heap = { kind: 'heap', id: 'h', x: 0.1, z: 0.9, r: 0.25 }; assert.equal(inFront({ me, yaw: 0, things: [t, heap] }), heap); const fresh = { ...heap, last: 3 }; assert.equal(inFront({ me, yaw: 0, things: [t, fresh] }), t); assert.equal(inFront({ me, yaw: 0, things: [fresh] }), fresh); }
   const edge = tree(0, SEE.reach + 0.3 + 0.1); assert.equal(inFront({ me, yaw: 0, things: [edge] }), null); assert.equal(inFront({ me, yaw: 0, things: [edge], was: edge }), edge);
 });
 test('what a thing gives is by its own size: a thin tree 2, the thickest 8; a bush a handful or two; a boulder by its pieces', () => {
