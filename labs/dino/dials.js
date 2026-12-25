@@ -26,7 +26,7 @@ export const DIALS = Object.fromEntries([
   dial('grass', 'Grass', 'Grass and small plants round the eye: how far out and how thick.', [['none', Q[0]], ['near', Q[1]], ['far and thick', Q[2]]], [0, 1, 2]),
   dial('bark', 'Bark', 'The trunks\' bark: its furrows shaded, lit, or shading one another.', [['plain', 1], ['lit', 2], ['deep', 3]], [0, 1, 2]),
   dial('animals', 'Animals drawn in full', 'How many animals are the full moving model; the rest move a few times a second, then are flat pictures.', [['a handful', { ...BUDGET.potato, full: 4, mid: 6 }], ['few', BUDGET.potato], ['some', BUDGET.normal], ['many', BUDGET.gaming]], [1, 2, 3]),
-  dial('ground', 'Shape of the ground', 'How finely the ground is shaped, and how far off.', [['rough', Q[0]], ['fine', Q[1]], ['fine, further', Q[2]]], [0, 1, 2]),
+  dial('ground', 'Shape of the ground', 'How finely the ground is shaped, and how far off.', [['rough', Q[0]], ['fine', Q[1]], ['fine and further', Q[2]]], [0, 1, 2]),
   dial('soil', 'Ground close up', 'The soil, stones, litter and sand painted on the ground.', [['plain', Q[0]], ['fine', Q[1]], ['deep', Q[2]]], [0, 1, 2]),
   dial('water', 'Sea, rivers and lakes', 'The ripples, the hills mirrored in the water, spray and rings.', [['plain', Q[0]], ['mirrors the hills', Q[1]], ['finest', Q[2]]], [0, 1, 2]),
   dial('clouds', 'Clouds', 'Clouds in the sky (worked out dot by dot).', [['none', 0], ['clouds', 1]], [1, 1, 1]),

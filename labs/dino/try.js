@@ -36,7 +36,7 @@ function walk(dt) {
 function look() {
   const eye = [me.x, me.y + EYE, me.z]; camera.rotation.set(me.pitch, me.yaw, 0, 'YXZ'); figure.visible = me.behind; figure.position.set(me.x, me.y + 0.85, me.z);
   if (!me.behind) { camera.position.set(...eye); return true; }
-  const c = Math.cos(me.pitch), x = me.x + Math.sin(me.yaw) * 4 * c, z = me.z + Math.cos(me.yaw) * 4 * c; camera.position.set(x, Math.max(isle.heightAt(x, z) + 0.4, eye[1] + 0.5 - Math.sin(me.pitch) * 4), z); return eye;
+  const c = Math.cos(me.pitch), x = me.x + Math.sin(me.yaw) * 4 * c, z = me.z + Math.cos(me.yaw) * 4 * c; camera.position.set(x, Math.max(isle.heightAt(x, z) + 0.4, eye[1] + 0.5 - Math.sin(me.pitch) * 4), z); return [me.x, me.y + 1.1, me.z];
 }
 // ---- each frame: what a page does with the island (README.md) ----
 function draw(dt) {

@@ -66,7 +66,7 @@ void floraSeat(inout mat4 m) { vec3 d = vec3(m[0].w, m[1].w, m[2].w); m[0].w = 0
 const CLEAR_GLSL = `
 uniform vec4 uClear;
 void floraClear() { if (uClear.w <= 0.0) return; vec3 to = uClear.xyz; float t = clamp(dot(vAirWay, to) / max(dot(to, to), 1e-6), 0.0, 1.0), d = distance(vAirWay, to * t);
-  if (d < uClear.w && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(0.35, 1.0, d / uClear.w)) discard; }
+  if (d < uClear.w && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(0.55, 1.0, d / uClear.w)) discard; }
 `;
 export class IslandFlora extends Flora {
   // (asked for before any plant is made, else the lines are not there: { clear: true })

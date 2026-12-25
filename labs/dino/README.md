@@ -42,7 +42,7 @@ renderer.toneMappingExposure = isle.exposure;
 renderer.render(scene, camera);
 ```
 
-- `isle.frame(dt, { person, shade })` draws nothing itself: it puts the animals, plants, ground, light, sky and sounds where they belong for the camera as it stands. `person: true` when the eye is the player's own, `person: [x, y, z]` (his chest) when the camera follows him: leaves within 0.9 m of the eye, or of the line from the eye to him, thin out. Trunks do too; a camera should still keep out of the ground (`heightAt`). `shade` is the lab's own place for the shadows
+- `isle.frame(dt, { person, shade })` draws nothing itself: it puts the animals, plants, ground, light, sky and sounds where they belong for the camera as it stands. `person: true` when the eye is the player's own, `person: [x, y, z]` (his chest) when the camera follows him: plants within 1.6 m of the eye, or of the line from the eye to him, thin out by a fine dither, and are gone within 0.9 m; a camera should still keep out of the ground (`heightAt`). `shade` is the lab's own place for the shadows
 - `isle.heightAt(x, z)` the drawn ground's height, the clearing in it; `isle.waterDepthAt(x, z)` how deep water stands over it, 0 on dry ground. y is up, metres, the island's middle at 0, 0
 - `isle.near(x, z, r)` gives `{ animals, trunks, boulders }` within r metres. An animal: `id, kind, name, x, y, z, heading` (as `rotation.y`), `long`, `wide`, `half` (its body is a capsule: half this far each way along its heading, half `wide` round), `doing` (words), `speed`, `young`, `swims`, `air` (metres off the ground). A trunk: `x, z, r, kind, height`. A boulder: `x, z, r, height`; the animals go round the land file's boulders, but nothing draws them yet, so `walk.js` lets a person through
 - `walk.js`: `step(x, z, dx, dz, things(isle.near(x, z, 4)))` is a step that slides along trunks and animals and never ends inside one
@@ -59,21 +59,32 @@ renderer.render(scene, camera);
 - **The sun** is one directional light, from the sun by day and the moon by night, 600 m off. `frame()` sets its colour, strength, place and shadow box: 60 m each way round the ground under the eye, moved by whole dots of the shadow picture so still shadows do not crawl. A building in the clearing is wholly in it while the eye is within 60 m less its half width of its middle (about 47 m for the lab). Meshes of the page that cast and receive need only `castShadow` and `receiveShadow`. Outdoors the shadow picture must be drawn every frame: `renderer.shadowMap.autoUpdate = true`. The trees cast none, as in the lab: only the animals and the page's own things do. Any other light in the scene lights the island's ground and animals too: put it out by strength 0, not by taking it from the scene (that makes every material again)
 - **The haze.** `prepare(THREE)` rewrites three.js's own fog and tone lines for every material in the page. Call it before the first thing is drawn or compiled; materials made before it, but not yet drawn, are right. One drawn before it has no haze ever after (checked with the station's kit materials). Until the island's first `frame()` the haze and the lifted shade are nothing, and rooms come out dot for dot as without it. After it, they stay as last set while you are indoors: at room distances the haze is nothing, and the dark end is a little lighter
 - **The scene.** `scene.fog` must be there from the start (`setScene`). Under the sea the island sets `scene.background`, and clears it above, so keep it null outdoors
-- **Near and far.** The sky is at 30,000 m: far is `isle.far`, 40,000. `isle.nearFor(eye)` is 0.1 m for an eye under 5 m over the ground, and a fiftieth of its height above that. NEAR_CHECK
+- **Near and far.** The sky is at 30,000 m: far is `isle.far`, 40,000. `isle.nearFor(eye)` is 0.1 m for an eye under 5 m over the ground, and a fiftieth of its height above that. A near of 0.1 is fine for the island outdoors: nothing flickers in patches, neither ground, sea nor far plants. Against a near of 10 m, one dot of the screen in 900 to 3,000 comes out otherwise, single dots at the edges of plants some hundreds of metres off and more; with 0.05 about twice as many. Use 0.05 only inside the rooms, and `nearFor` once outdoors
 - **Sharpness** is the page's: listen for the `sharpness` dial, `isle.dials.on('sharpness', (v) => renderer.setPixelRatio(Math.min(devicePixelRatio, v)))`
 - **Sound** plays from the first touch or key on
 
 ## The dials
 
-`isle.dials` (`dials.js`), the same shape as the holograms' (`labs/holo-ui/dials.js`): `DIALS[name]` is `{ name, label, about, steps, step, value, set(step) }`, the lowest step first; `on(name, fn)` listens; `ORDER` is what to give up first; `setTier(tier)` sets one step for each. The island works at step 0 of all of them. No turn makes a plant pop: grass sinks and grows again, far plants sink, trees change over a kind a frame.
+`isle.dials` (`dials.js`), the same shape as the holograms' (`labs/holo-ui/dials.js`): `DIALS[name]` is `{ name, label, about, steps, step, value, set(step) }`, the lowest step first; `on(name, fn)` listens; `ORDER` is what to give up first; `setTier(tier)` sets one step for each. The island works at step 0 of all of them. The first time a dial is turned to a step the page has not drawn yet, that one frame can be long (on a desktop 0.05 to 0.45 s: shadows off, the finest plants, bark and soil are the longest); after that it is not. No turn makes a plant pop: grass sinks and grows again, far plants sink, trees change over a kind a frame.
 
 | dial | steps | potato, normal, gaming |
 |---|---|---|
-DIAL_TABLE
+| `sharpness` resolution | 0.75x, 1x, 1.5x, 2x | 1x, 1.5x, 2x |
+| `shadows` shadows | off, soft, sharp | off, soft, sharp |
+| `reach` how far plants show | near, further, all | all, all, all |
+| `plants` plants, how fine | simple, fine, finest | simple, fine, finest |
+| `undergrowth` plants between the trees | a few, all | a few, all, all |
+| `grass` grass | none, near, far and thick | none, near, far and thick |
+| `bark` bark | plain, lit, deep | plain, lit, deep |
+| `animals` animals drawn in full | a handful, few, some, many | few, some, many |
+| `ground` shape of the ground | rough, fine, fine and further | rough, fine, fine and further |
+| `soil` ground close up | plain, fine, deep | plain, fine, deep |
+| `water` sea, rivers and lakes | plain, mirrors the hills, finest | plain, mirrors the hills, finest |
+| `clouds` clouds | none, clouds | clouds, clouds, clouds |
 
 ## The night
 
-NIGHT
+The sun sets about 18:00 and rises about 6:00. At midnight the moon lights the island in a dim blue: the sky is dark blue with stars, and trunks, bushes and the way between them are plain to see for some tens of metres. A lamp would show, and nobody needs one to walk.
 
 ## The try page
 

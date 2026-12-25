@@ -109,6 +109,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     if (m.type === 'world') {
       if (m.clock) setClock(m.clock.daySecs / 60, m.clock.dpy);
       S = m.settings; T = m.table;
+      if (engineHere && until !== null) setTimeout(() => { engineHere.sim.runTo(startTick); post({ type: 'pause', on: true }); }, 0);
       // (round eleven: each kind's grown length the engine's own, from the real sizes: animals.js kindLen)
       // (round sixteen: each species' own, with "Each species lives by its own weight and speed": animals.js formLen, its species' real length)
       for (const sp of SPECIES) adultLen[sp.id] = (sp.forms || [0]).map((_, f) => formLen(sp, f, formAdult(sp, f, T), T));
@@ -140,8 +141,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // (where the animal at `o` is drawn at time t; tracks.v its speed then and tracks.h its heading, read right after)
   const at = (b, o, t) => { const p = tracks.at(b, o, t); return [p[0] - L.world / 2, p[1] - L.world / 2]; };
   // (a run from its beginning: at the hour asked for, if one was; `s`: other settings, for another run)
-  function run(s = S) { S = s; if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; waiting = hour != null; until = waiting ? startTick : null; post({ type: 'start', settings: S }); post({ type: 'speed', v: st.want }); post({ type: 'pause', on: waiting || wantPaused }); if (!waiting) return;
-    if (engineHere) { engineHere.sim.runTo(startTick); post({ type: 'pause', on: true }); } else post({ type: 'to', tick: startTick }); }
+  function run(s = S) { S = s; if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; waiting = hour != null; until = waiting ? startTick : null; if (waiting && !engineHere) post({ type: 'to', tick: startTick }); post({ type: 'start', settings: S }); post({ type: 'speed', v: st.want }); post({ type: 'pause', on: waiting || wantPaused }); }
 
   // ---- the sound (sound.js): every land animal's call and warning, from where it is called, louder the nearer the camera ----
   const sound = makeDinoSound({ kinds: SPECIES.map((sp) => sp.id) });
@@ -274,7 +274,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   }
 
   // ---- each frame ----
-  const CLEAR_NEAR = 0.9;          // (metres: how near the eye, or the line to the one it follows, a leaf thins out)
+  const CLEAR_NEAR = 1.6;          // (metres: how near the eye, or the line to the one it follows, a leaf thins out)
   const frustum = new THREE.Frustum(), projM = new THREE.Matrix4(), sphere = new THREE.Sphere();
   let lastT = null, frameNo = 0, items = [], lastPose = null, stats = { full: 0, mid: 0, flat: 0, dot: 0, off: 0 }, pStats = null, landTris = 0;
   const STEP_TINT = [null, new THREE.Color(0.6, 0.8, 1.6), new THREE.Color(1.6, 1.0, 0.5)];
@@ -282,7 +282,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // one the camera follows (his chest): leaves between the eye and him thin out; true: the eye is his own. (Made with `person`)
   // The camera is the page's, placed already (and not inside another moving thing: its position is the eye's in the world)
   function frame(dt, { now = performance.now(), shade = null, person: him = null } = {}) {
-    if (!frameNo++ && gentle) group.visible = true; if (waiting) { waiting = false; post({ type: 'pause', on: wantPaused }); }
+    if (!frameNo++ && gentle) group.visible = true; if (waiting && until === null) { waiting = false; post({ type: 'pause', on: wantPaused }); }
     const t = simNow(), b = st.buf, n = b ? st.n : 0;
     // (DINO SOUND 4: the run's seconds this frame covers, for the drawn turn: none paused, all of a skip or a new run)
     const runDt = lastT === null || t < lastT ? Infinity : (t - lastT) * TICK; lastT = t;
@@ -491,11 +491,13 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     const mods = [...models.values()].map((M) => M.scene); for (const m of mods) m.traverse((o) => { if (o.isMesh) all.push(o); });
     for (const o of all) { if (made.has(o.material)) continue; made.add(o.material); bare(o, () => waits.push(renderer.compileAsync(o, camera, scene))); await breathe(); }
     await Promise.all(waits); along(0.6, 'A first look…'); t0 = performance.now();
-    const draw = (list, holder) => {
+    const dot1 = new Uint8Array(4), draw = (list, holder) => {
       const lights = [], vis = [], sz = new THREE.Vector4(), tst = renderer.getScissorTest(), au = renderer.shadowMap.autoUpdate, nu = renderer.shadowMap.needsUpdate, cl = camera.layers.mask, cull = list.map((o) => o.frustumCulled); renderer.getScissor(sz);
       scene.traverse((o) => { if (o.isLight) { lights.push(o); o.layers.enable(LAYER); } }); for (const o of list) { o.layers.enable(LAYER); o.frustumCulled = false; for (let p = o; p; p = p.parent) if (!p.visible) { vis.push(p); p.visible = true; } }
       if (holder) group.add(holder); camera.layers.set(LAYER); renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false; renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1);
-      try { renderer.render(scene, camera); } finally {
+      // (waited on to its end, or the graphics card's work piles up and comes due all in one frame)
+      const gl = renderer.getContext();
+      try { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot1); } finally {
         renderer.setScissor(sz); renderer.setScissorTest(tst); renderer.shadowMap.autoUpdate = au; renderer.shadowMap.needsUpdate = nu; camera.layers.mask = cl; if (holder) group.remove(holder);
         for (const o of lights) o.layers.disable(LAYER); list.forEach((o, i) => { o.layers.disable(LAYER); o.frustumCulled = cull[i]; }); for (const p of vis) p.visible = false;
       }
