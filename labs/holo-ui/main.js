@@ -18,18 +18,18 @@ import { DIALS, setTier, on } from './dials.js?v=2';
 import { HU, Panel } from './holo.js?v=3';
 import { drawFrame, glow, INK } from './frame.js?v=1';
 import { write } from './type.js?v=2';
-import { makeBoard } from './board.js?v=5';
+import { makeBoard } from './board.js?v=6';
 import { makeStage, heightAt, SPOT } from './stage.js?v=4';
 import { makePeople, PARTNER } from './people.js?v=6';
-import { makeWalk } from './walk.js?v=5';
-import { makeCrate, makeInventory, toolRow, ownWrist } from './inventory.js?v=5';
-import { makeChop, makePiles } from './chop.js?v=6';
+import { makeWalk } from './walk.js?v=6';
+import { makeCrate, makeInventory, toolRow, ownWrist } from './inventory.js?v=6';
+import { makeChop, makePiles } from './chop.js?v=7';
 import { makeAsks } from './questions.js?v=1';
-import { makeBeam, fitHud } from './beam.js?v=5';
-import { makeMarks } from './marks.js?v=7';
+import { makeBeam, fitHud } from './beam.js?v=6';
+import { makeMarks } from './marks.js?v=8';
 import { makeMap } from './map.js?v=6';
-import { makePlan } from './plan.js?v=5';
-import { store, count, weight, hungerWord, bestTool, toolsIn } from './logic.js?v=5';
+import { makePlan } from './plan.js?v=6';
+import { store, count, weight, hungerWord, thirstWord, bestTool, toolsIn } from './logic.js?v=6';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const coarse = matchMedia('(pointer: coarse)').matches, board0 = Q.has('board'), studio = Q.has('studio') || board0; if (studio) document.body.classList.add('studio');
@@ -188,7 +188,7 @@ const reset = () => { A.inv = store(100, 12, YOU); A.box = store(400, 12, BOX); 
 function openWin(id, on) {
   if (!on || wins[id]) { sync(); return; } const body = menus.body(id), W = wins[id] = [], add = (...cs) => { const s = el('div', 'cw-sec'); for (const c of cs) { s.append(c.row || c); if (c.sync) W.push(c); } body.append(s); }, note = (t) => el('div', 'cw-note', t);
   if (id === 'screens') { const box = el('div', 'cw-row'); for (const [k, t, tip] of PIECES) { const b = el('button', 'chip', t); b.title = tip; b.onclick = () => { A.on[k] = !A.on[k]; if (k === 'own' && !A.on.own) own.show(false); sync(); }; box.append(b); W.push({ sync: () => { b.classList.toggle('on', A.on[k]); b.setAttribute('aria-pressed', String(A.on[k])); } }); } add(el('div', 'cw-h', 'Shown'), box); add(el('div', 'cw-h', 'Open'), buttons(['What you carry', 'The same as I or Tab.', () => press('KeyI')], ['Map', 'The same as M.', () => press('KeyM')], ['Plan', 'From above, everything stopped (P).', () => press('KeyP')])); add(el('div', 'cw-h', 'Try'), buttons(['All ten things', 'Every thing side by side, each a wireframe at rest: point at one.', () => { A.on.board = !A.on.board; board.P.show(A.on.board); }], ['Send some wood', 'Six logs by the trees, beamed into storage from where they lie (put back first if they are gone).', () => { if (beam.busy) return; const p = piles.list.find((q) => q.id === 'wood') || piles.put('wood', 6, ...SPOT.pile); piles.take(p); }])); }
-  if (id === 'game') { add(chips('Math', 'On: a question on a card beside the tree. Off: hold E while a ring fills. The same tree falls and the same wood comes.', [[true, 'On'], [false, 'Off']], () => A.math, (v) => { chop.shut(); A.math = v; }), slider('Food', 'Below 40 you are hungry: a sign over the fire pit. Below 25 you walk slower.', 0, 100, () => A.vital.food, (v) => { A.vital.food = v; own.dirty(); crate.P.dirty = true; }), slider('Drink', 'Shown with what you carry.', 0, 100, () => A.vital.drink, (v) => { A.vital.drink = v; own.dirty(); crate.P.dirty = true; }), slider('Health', 'Shown with what you carry.', 0, 100, () => A.vital.health, (v) => { A.vital.health = v; own.dirty(); crate.P.dirty = true; })); add(chips('Walking view', 'Behind the shoulder or through your own eyes (V).', [[false, 'Behind'], [true, 'Own eyes']], () => walk.first, (v) => { walk.first = v; A.people.you.root.visible = !(mode === 'walk' && v); })); add(buttons(['Stand the trees up', 'The felled trees stand again, and the boulder and the bush are whole.', again], ['Start over', 'Everything back as it was at the start.', reset])); }
+  if (id === 'game') { add(chips('Math', 'On: a question on a card beside the tree. Off: hold E while a ring fills. The same tree falls and the same wood comes.', [[true, 'On'], [false, 'Off']], () => A.math, (v) => { chop.shut(); A.math = v; }), slider('Food', 'Below 40 you are hungry: the word stands beside the number with what you carry, and a sign shows over the fire pit. Below 25 you walk slower.', 0, 100, () => A.vital.food, (v) => { A.vital.food = v; own.dirty(); crate.P.dirty = true; }), slider('Drink', 'Below 40 you are thirsty: the word stands beside the number with what you carry. Below 25 you walk slower, as when hungry.', 0, 100, () => A.vital.drink, (v) => { A.vital.drink = v; own.dirty(); crate.P.dirty = true; }), slider('Health', 'Shown with what you carry.', 0, 100, () => A.vital.health, (v) => { A.vital.health = v; own.dirty(); crate.P.dirty = true; })); add(chips('Walking view', 'Behind the shoulder or through your own eyes (V).', [[false, 'Behind'], [true, 'Own eyes']], () => walk.first, (v) => { walk.first = v; A.people.you.root.visible = !(mode === 'walk' && v); })); add(buttons(['Stand the trees up', 'The felled trees stand again, and the boulder and the bush are whole.', again], ['Start over', 'Everything back as it was at the start.', reset])); }
   if (id === 'ask') A.asks.window({ el, add, chips, buttons, note, push: (c) => W.push(c), sync });
   if (id === 'dials') { add(chips('Quality', 'Potato for a slow computer, gaming for a fast one. Each is only a setting for every dial below. The plants and bark change when the page is loaded again.', TIERS.map((t) => [t, t[0].toUpperCase() + t.slice(1)]), () => tier, (t) => { tier = t; saveTier(t); setTier(t); resize(); }), note('Each costly effect hangs on a dial that a frame-rate governor can turn.')); add(...Object.values(DIALS).map((d) => chips(d.label, d.about, d.steps.map((s, i) => [i, s]), () => d.step, (i) => { d.set(i); if (d.name === 'sharpness') resize(); }))); }
   if (id === 'keys') { add(...[['W A S D', 'walk (Shift: run)'], ['Drag', 'look round'], ['E', 'use what is before you'], ['I or Tab', 'what you carry'], ['1 to 5', 'take a tool in hand'], ['M', 'the map'], ['P', 'plan, from above'], ['V', 'behind you, or your own eyes'], ['1 to 4, H', 'answer, Help'], ['Esc', 'close Help, then the card']].map(([k, t]) => { const r = el('div', 'cw-keys'); r.append(el('b', '', k), el('span', '', t)); return r; })); add(note('By touch: tap for E, the stick to walk, drag to look, tap a thing to go to it.')); }
@@ -228,7 +228,7 @@ let stopT = 0, shrunk = false;
 function makeRoom() { if (!menus) return; const want = own.open || map.open || chop.cardOpen || mode === 'plan'; if (want && !shrunk && !menus.isSmall()) { menus.minimise(true, false); menus.tidy(); shrunk = true; } else if (!want && shrunk) { shrunk = false; menus.minimise(false, false); menus.tidy(); } }
 renderer.info.autoReset = false;
 function draw() { renderer.info.reset(); renderer.clear(); if (!board0) { renderer.render(scene, camera); renderer.clearDepth(); renderer.render(front, camera); } renderer.clearDepth(); renderer.render(hud, hudCam); }
-function say() { if (studio) return; const w = hungerWord(A.vital.food); status.textContent = `${fps} frames a second` + (mode === 'plan' ? ' · paused' : w ? ' · ' + w.toLowerCase() : ''); }
+function say() { if (studio) return; const w = [hungerWord(A.vital.food), thirstWord(A.vital.drink)].filter(Boolean).join(', '); status.textContent = `${fps} frames a second` + (mode === 'plan' ? ' · paused' : w ? ' · ' + w.toLowerCase() : ''); }
 if (board0) { renderer.setClearColor(0x0b1a28); scene.background = null; }
 let hold = false; function frame(now) { requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now; if (hold) return; step(dt); draw(); frames++; spent += dt; if (spent > 0.5) { fps = Math.round(frames / spent); frames = 0; spent = 0; say(); if (wins.game && menus.isOpen('game')) for (const c of wins.game) if (!c.row?.contains(document.activeElement)) c.sync(); } }
 

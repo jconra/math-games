@@ -51,7 +51,7 @@ need no page, each with its tests:
 - `gather.js` gathering: the sign, the card or the ring, the walk to where you work, the blows, the fall, the taking, your partner standing clear.
   `reach.js` its rules as plain sums (what is in front of you, what a thing gives, which way a tree goes over), `bite.js` how deep
   the notch in the trunk is at each blow (the island cuts it), `bend.js` the stoop to water and bush, `arms.js` your own hands seen through your own eyes
-- `needs.js` food and water by the island's clock, and a hungry walk
+- `needs.js` food and water by the island's clock, and a hungry or thirsty walk (slower under 25 of either; the word, "Hungry" or "Thirsty", stands beside its number with what you carry)
 - `save.js` the save: its shape, the tidy-up of an older or a damaged one, and when it saves
 - `rules.js` **every number nobody has decided yet**, each a named stand-in: how much you can carry, what you step out with, how fast food and
   water go and what gives them back, where "Hungry" shows, how often it saves, what a tree, a boulder and a bush give, how many swings with the

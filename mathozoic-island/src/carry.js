@@ -1,5 +1,5 @@
 // WHAT YOU CARRY, IN THE GAME: your store, the inventory of light from the emitter on your wrist, the tool in your hand, the storage bar and the
-// beam into it, and "Hungry" over the door. All of it is the Hologram UI Lab's own (labs/holo-ui/: logic.js, inventory.js, beam.js, hungry.js,
+// beam into it, and "Hungry" (beside its number with what you carry; over the door only if rules.js hungry.over says so). All of it is the Hologram UI Lab's own (labs/holo-ui/: logic.js, inventory.js, beam.js, hungry.js,
 // figure.js, grip.js); this file hands those parts this page's scene, camera and people, and has the few calls the rest of the game uses:
 //   carry.take(id, n, from, more)   n of a thing (logic.js ITEMS) picked up in the world: up the beam and in. Gives { took, left }: only what
 //                                   fits goes, and the bar says "Full" for the rest, which is yours to leave lying
@@ -18,16 +18,16 @@
 import * as THREE from 'three';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { STAND } from '../../pi-nebula/src/player.js';
-import { store, add, count, fits, toolsIn, pace, ITEMS } from '../../labs/holo-ui/logic.js?v=5';
-import { makeInventory, ownWrist } from '../../labs/holo-ui/inventory.js?v=5';
-import { makeBeam, fitHud, film } from '../../labs/holo-ui/beam.js?v=5';
-import { makeHungry } from '../../labs/holo-ui/hungry.js?v=1';
+import { store, add, count, fits, toolsIn, paceOf, ITEMS } from '../../labs/holo-ui/logic.js?v=6';
+import { makeInventory, ownWrist } from '../../labs/holo-ui/inventory.js?v=6';
+import { makeBeam, fitHud, film } from '../../labs/holo-ui/beam.js?v=6';
+import { makeHungry } from '../../labs/holo-ui/hungry.js?v=2';
 import { figureOf, toolMesh } from '../../labs/holo-ui/figure.js?v=1';
 import { solidMaterial } from '../../labs/holo-ui/items.js?v=3';
 import { Grip } from '../../labs/holo-ui/grip.js?v=2';
 import { Panel } from '../../labs/holo-ui/holo.js?v=3';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=2';
-import { RULES } from './rules.js?v=2';
+import { RULES } from './rules.js?v=3';
 import { makeNeeds, slowed, gait } from './needs.js?v=1';
 import { makeGround } from './ground.js?v=1';
 import { makeShade } from './light.js?v=2';
@@ -76,7 +76,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
   function full() { if (!beam.busy) play('full'); beam.flash('Full', { end: true }); }
   const C = {
     inv, vital, needs, own, beam, grip, tools, ground, hungry, over, A, front, hud, hudCam, S, take, hold, full, waterAt: null, numbers: true, hits: 0, seen: false,
-    fits: (id, n) => fits(inv, id, n, beam.onWay), get hand() { return S.hand; }, get open() { return own.open; }, get slow() { return pace(vital.food); },
+    fits: (id, n) => fits(inv, id, n, beam.onWay), get hand() { return S.hand; }, get open() { return own.open; }, get slow() { return paceOf(vital); },
     fresh(reach = 1.6) { const w = C.waterAt?.(me.pos.x, me.pos.z, reach); return w && w.fresh ? w : null; },
     drink() { if (!C.fresh()) return 0; const got = needs.drink(rules.fresh); if (got > 0) { C.word('Drink ' + Math.round(vital.drink)); changed(); } return got; },
     word(text) { say = text; sayFor = 1.8; word.dirty = true; word.show(true); },
@@ -97,7 +97,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
     update(dt, { hour = null, sign = true, mate = null } = {}) {
       A.t += dt; grip.after(dt, me.speed); if (hour != null) needs.at(hour);
       if (rules.hungry.over === 'partner' && mate) { over.set(mate.x, mate.y + 1.95, mate.z); lintel.set(mate.x, mate.y + 1.8, mate.z); }
-      const far = Math.hypot(over.x - me.pos.x, over.z - me.pos.z); hungry.place(camera, A.H, { at: over, lift: 0.12, bob: 0.012 * Math.sin(A.t * 0.9) }); hungry.update(dt, { food: vital.food, on: sign && far < rules.hungry.from && !own.open, at: lintel });
+      const far = Math.hypot(over.x - me.pos.x, over.z - me.pos.z); hungry.place(camera, A.H, { at: over, lift: 0.12, bob: 0.012 * Math.sin(A.t * 0.9) }); hungry.update(dt, { food: vital.food, on: sign && rules.hungry.over !== 'none' && far < rules.hungry.from && !own.open, at: lintel });
       if (own.open !== wasOpen) { wasOpen = own.open; play(wasOpen ? 'inventory opens' : 'inventory shuts'); } own.update(dt, camera); beam.update(dt, camera); const j = beam.job; if (j && j.said && j !== said) { said = j; play('beam lands'); if (j.then) fullIn = 1.45; } if (fullIn > 0 && (fullIn -= dt) <= 0) play('full'); ground.update(me, beam.busy); if (sayFor > 0 && (sayFor -= dt) <= 0) word.show(false); word.update(dt); mouse();
     },
     // the light on what you hold and on what lies about: part, env as light.js partOf gives them for you
