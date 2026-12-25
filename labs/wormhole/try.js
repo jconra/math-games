@@ -14,7 +14,7 @@ import { makeInput } from '../../shared/input.js';
 import { installAir, setAir } from '../dino/air.js?v=1';
 import { sunDirection, moonDirection, elevationOf, daylightAt, newDaylight } from '../dino/daylight.js?v=1';
 import { makeLab, EXPOSURE } from './lab.js?v=1';
-import { PLAN, radiusAt } from './plan.js?v=4';
+import { PLAN, radiusAt } from './plan.js?v=5';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), num = (k, d) => (Q.has(k) ? +Q.get(k) : d);
 // 1. the haze first, before any material is made

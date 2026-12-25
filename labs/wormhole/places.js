@@ -1,7 +1,7 @@
 // PLACES A GAME NEEDS, as plain numbers from the plan (no three.js): metres, x right, z down the page, y up from the floor. A
 // `heading` is the way a person faces as Pi Nebula's walking has it (pi-nebula/src/player.js): 0 looks toward +z, a quarter turn
 // toward +x. lab.js hands the same places out where the lab stands (lab.place, lab.heading).
-import { PLAN, kept, radiusAt } from './plan.js?v=4';
+import { PLAN, kept, radiusAt } from './plan.js?v=5';
 import { KIT } from './place.js?v=1';
 import { furnish } from './rooms/conf.js?v=3';
 

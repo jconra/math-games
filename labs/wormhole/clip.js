@@ -5,7 +5,7 @@
 //                                          (or a camera look in). The ball's own surface, wherever something solid meets it, in small squares
 // A triangle cut by a ball is that triangle and a flat disc, both without a hollow in them; the disc is taken as a many-sided shape
 // that lies within WITHIN of the true round.
-import { sideOf } from './plan.js?v=4';
+import { sideOf } from './plan.js?v=5';
 
 export const WITHIN = 0.004;
 const DISC = new Map();

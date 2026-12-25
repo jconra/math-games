@@ -2,7 +2,7 @@
 // sheets anew for every page). Import before anything is built: a sign finds its place on the sheet when its piece is made.
 import { kitTextures } from '../../pi-nebula/kit/materials.js';
 import { SCREENS, STENCILS, LETTERS, ROOM_SIGNS, LAB_NAME, TESTS, POSTERS, NOTICES } from './words.js?v=4';
-import { PLAN } from './plan.js?v=4';
+import { PLAN } from './plan.js?v=5';
 
 const F = (px, mono) => `${mono ? '' : 'bold '}${px}px ${mono ? '"DejaVu Sans Mono", monospace' : '"DejaVu Sans", Arial, sans-serif'}`, PALE = '#d8f1ff', BLUE = '#59c3ff', SOFT = '#9fd8ff';
 function panel(g, x, y) {

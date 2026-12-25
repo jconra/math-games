@@ -7,7 +7,7 @@
 //   E.reset(after)                        back to before it, or put straight to after it, with no flash
 // However slow a frame is, the change never shows: the frame it happens on is the moment itself, and the slow frame that follows
 // (a world is being changed) counts as no more than SLOW, so the white is not skipped.
-import { FLASH, whiteAt } from './plan.js?v=4';
+import { FLASH, whiteAt } from './plan.js?v=5';
 
 export const SLOW = 0.05;
 export function makeExperiment({ swap = () => {} } = {}) {

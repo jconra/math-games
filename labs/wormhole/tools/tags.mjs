@@ -3,6 +3,7 @@
 // does every file that asks for it, up to index.html's main.js; a new file is 1. Run it once, after everything is merged:
 //   node labs/wormhole/tools/tags.mjs [the commit now live, origin/main if none is given] [--check: only say what is wrong]
 // (The kit's own files, pi-nebula/, carry no number: they ask for each other without one. light/*.bake needs none: light.js.)
+// (A file of another lab, ../dino/air.js?v=1, keeps the number written: it must be the one that lab's own files ask for it with.)
 import { execFileSync } from 'child_process'; import { readFileSync, readdirSync, writeFileSync } from 'fs'; import { fileURLToPath } from 'url'; import path from 'path';
 const LAB = fileURLToPath(new URL('../', import.meta.url)), TOP = 'labs/wormhole/', check = process.argv.includes('--check'), ref = process.argv.slice(2).find((a) => !a.startsWith('--')) || 'origin/main';
 const git = (...a) => execFileSync('git', ['-C', LAB, ...a], { maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
@@ -19,7 +20,8 @@ for (const f of now) {
 }
 for (let more = true; more;) { more = false; for (const f in asks) if (!changed.has(f) && asks[f].some((m) => changed.has(m))) { changed.add(f); more = true; } }
 let n = 0; for (const f in text) {
-  const s = text[f].replace(TAG, (all, q, m, v) => { const t = target(f, m); if (!now.includes(t)) throw new Error(f + ' asks for ' + m + ', which is not there'); const want = had[t] == null ? 1 : had[t] + (changed.has(t) ? 1 : 0); if (+v !== want) { n++; console.log(`${f}: ${m} ${v} -> ${want}`); } return `${q}${m}?v=${want}`; });
+  const s = text[f].replace(TAG, (all, q, m, v) => { const t = target(f, m); if (t.startsWith('../')) return all;   // (another lab's file: its number is that lab's to set)
+    if (!now.includes(t)) throw new Error(f + ' asks for ' + m + ', which is not there'); const want = had[t] == null ? 1 : had[t] + (changed.has(t) ? 1 : 0); if (+v !== want) { n++; console.log(`${f}: ${m} ${v} -> ${want}`); } return `${q}${m}?v=${want}`; });
   if (!check && s !== text[f]) writeFileSync(LAB + f, s);
 }
 console.log(n ? `${n} tags ${check ? 'to change' : 'changed'} (against ${ref})` : `every tag is right (against ${ref})`); if (check && n) process.exitCode = 1;

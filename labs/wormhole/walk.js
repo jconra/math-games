@@ -6,7 +6,7 @@
 //          work ([{ D, box, id }]), shade, fine: triangles that cast the lab's shadow (lab.js), the big things and the small, stats }
 import * as THREE from 'three';
 import { wallsAhead } from '../../pi-nebula/src/walls.js';
-import { PLAN, sideOf } from './plan.js?v=4';
+import { PLAN, sideOf } from './plan.js?v=5';
 import { MODEL_MATS, cutFace } from './models.js?v=2';
 import { clipPart, faceOf, insideOf } from './clip.js?v=1';
 

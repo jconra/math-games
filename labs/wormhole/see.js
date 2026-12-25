@@ -7,7 +7,7 @@
 //   after it                the cut-open rooms and the outside are always there, the whole rooms only when an open door shows
 // With the roof lifted off, or the eye up in a ceiling, everything is drawn.
 import { roomsSeen, screenRect, cut, SCREEN } from '../../pi-nebula/kit/seethrough.js';
-import { PLAN, ROOF, inFoot, whole } from './plan.js?v=4';
+import { PLAN, ROOF, inFoot, whole } from './plan.js?v=5';
 
 export const ROOMS = [...PLAN.rooms.map((r) => r.id), 'hall'];
 export const PORTALS = [...PLAN.doors.map(([x, z, way, a, b]) => ({ a, b, door: [x, z], box: way === 'h' ? [[x - 0.55, 0, z - 0.25], [x + 0.55, 2.25, z + 0.25]] : [[x - 0.25, 0, z - 0.55], [x + 0.25, 2.25, z + 0.55]] })),
