@@ -21,6 +21,7 @@ import { mossAmounts } from '../flora/lib/moss.js?v=3';
 import { morphBand } from './land.js?v=7';
 import { STATIONS } from './fall.js?v=1';
 import * as THREE from 'three';
+import { SIGHTS } from './sight.js?v=1';
 
 // (a palm's dead fronds a dull dark brown: the library's are a bright orange-brown, and there are thousands here)
 const palmLeaves = RECIPE.palm.foliage.map((f) => (f.on === 'dead' ? { ...f, leaf: { a: '#3a3022', b: '#6a5a40', c: '#352b1e' } } : f));
@@ -83,7 +84,8 @@ void floraSeat(inout mat4 m) { vec3 d = vec3(m[0].w, m[1].w, m[2].w); m[0].w = 0
 // NO PLANT STANDS IN THE EYE (Mathozoic Island, slice 1; only when a page asks, setClear): a person walks through the ferns and a camera
 // follows him through the bushes, so whatever comes too near the eye, or stands between it and the one it follows, makes way: a LEAF draws in
 // smaller and smaller to its own middle, or to the stalk it hangs on, till it is gone (so there is no net of dots over the picture, as there was
-// when leaves were thinned dot by dot); only wood, which has nowhere to draw in to, is cut away, much nearer, with a narrow grainy edge.
+// when leaves were thinned dot by dot). Wood has nowhere to draw in to: a trunk that stands between the two goes away whole, in a quarter of a
+// second (setGone, sight.js; uGone: where it stands, how much of it is away), and a limb is cut away close to the eye and to that line only.
 // uClear: the way from the eye to him (metres, in the world), and how near the eye is near; the room narrows to CLEAR_HIM round him, so what
 // grows beside him stays. (vAirWay: the way from the eye to this point, air.js's own)
 const CLEAR_HIM = 0.6;
@@ -91,14 +93,17 @@ const CLEAR_OFF = `
 uniform vec4 uClear;
 // (how far off the way from the eye to him a point is, as a share of the room there: under 1 is too near)
 float floraOff(vec3 way) { vec3 to = uClear.xyz; float t = clamp(dot(way, to) / max(dot(to, to), 1e-6), 0.0, 1.0); return distance(way, to * t) / mix(uClear.w, min(uClear.w, ${CLEAR_HIM.toFixed(2)}), t); }
+// (and for wood, whose room is 0.45 m by the eye and half that by him; with his own eyes 0.2, so the tree he stands at is whole)
+float floraOffWood(vec3 way) { vec3 to = uClear.xyz; float t = clamp(dot(way, to) / max(dot(to, to), 1e-6), 0.0, 1.0); return distance(way, to * t) / (min(0.45, uClear.w - 0.9) * (1.0 - 0.5 * t)); }
 `;
 const LEAF_AT = 'vW = wp.xyz; vN = normalize(mat3(m) * normal);', LEAF_GLSL = `
   #if !defined(FLORA_BAKE) && !defined(FLORA_BAKE_ALL)
   if (uClear.w > 0.0 && aWind.w < 0.56 && distance(base.xz, cameraPosition.xz) < 14.0) { vec3 mid = (m * vec4(aCard, 1.0)).xyz; wp.xyz = mid + (wp.xyz - mid) * smoothstep(0.42, 1.0, min(floraOff(mid - cameraPosition), floraOff(wp.xyz - cameraPosition))); }
+  if (uClear.w > 0.0 && aWind.w > 0.9) for (int i = 0; i < ${SIGHTS}; i++) if (uGone[i].z > 0.0 && distance(base.xz, uGone[i].xy) < 0.05) vGone = uGone[i].z;
   #endif
   `;
 const CLEAR_GLSL = CLEAR_OFF + `
-void floraClear() { if (uClear.w <= 0.0) return; float d = floraOff(vAirWay); if (d < 0.5 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) > smoothstep(0.36, 0.5, d)) discard; }
+void floraClear() { if (uClear.w <= 0.0) return; float d = floraOffWood(vAirWay), k = min(smoothstep(0.75, 1.0, d), 1.0 - GONE); if (k < 1.0 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) >= k) discard; }
 `;
 // A PLANT THAT IS GATHERED (slice 2, felled.js): the kind's own shader, bark, moss and light with a few lines more, so a tree that falls, its
 // stump and the young one in its place look exactly as the tree that stood there. Those lines:
@@ -142,7 +147,8 @@ export const STILL = Array.from({ length: STATIONS }, () => new THREE.Vector2())
 const one = (s, a, b, n = 1) => { if (s.split(a).length !== n + 1) throw new Error('kinds.js: the library draws its plants another way now (a gathered one: ' + a + ')'); return s.split(a).join(b); };
 export class IslandFlora extends Flora {
   // (asked for before any plant is made, else the lines are not there: { clear: true })
-  constructor({ clear = false, ...how } = {}) { super(how); this._clear = clear ? { value: new THREE.Vector4(0, 0, 0, 0) } : null; }
+  constructor({ clear = false, ...how } = {}) { super(how); this._clear = clear ? { value: new THREE.Vector4(0, 0, 0, 0) } : null; this._gone = { value: Array.from({ length: SIGHTS }, () => new THREE.Vector3()) }; }
+  setGone(list) { for (let i = 0; i < SIGHTS; i++) this._gone.value[i].fromArray(list[i]); }
   setClear(x, y, z, near) { if (this._clear) this._clear.value.set(x, y, z, near); }
   // the bands (metres from the eye) for a quality's ground steps: [[to, step], ...]
   setSeats(steps) { const U = this._seats || (this._seats = { value: [0, 1, 2].map(() => new THREE.Vector2(1e8, 1e9)) }); U.value.forEach((v, i) => { const b = steps[i] ? morphBand(steps, steps[i][1], 205, 177) : null; v.set(...(b || [1e8, 1e9])); }); }
@@ -152,8 +158,9 @@ export class IslandFlora extends Flora {
     m.vertexShader = m.vertexShader.replace(SEAT_AT, SEAT_AT + ' floraSeat(m);').replace(/void main\(\) \{/, SEAT_GLSL + 'void main() {');
     if (this._clear) {
       if (m.fragmentShader.split('void main() {').length !== 2 || !m.fragmentShader.includes('#include <fog_pars_fragment>')) throw new Error('kinds.js: the library draws its plants another way now (a clear view, CLEAR_GLSL)');
-      m.fragmentShader = m.fragmentShader.replace('void main() {', CLEAR_GLSL + 'void main() { floraClear();'); m.uniforms.uClear = this._clear;
-      if (m.vertexShader.includes('attribute vec3 aCard')) { if (m.vertexShader.split(LEAF_AT).length !== 2) throw new Error('kinds.js: the library puts its leaves another way now (' + LEAF_AT + ')'); m.vertexShader = m.vertexShader.replace(LEAF_AT, LEAF_GLSL + LEAF_AT).replace('void main() {', CLEAR_OFF + 'void main() {'); }
+      const stems = m.vertexShader.includes('attribute vec3 aCard');          // (a far picture has none)
+      m.fragmentShader = m.fragmentShader.replace('void main() {', (stems ? 'varying float vGone;\n#define GONE vGone\n' : '#define GONE 0.0\n') + CLEAR_GLSL + 'void main() { floraClear();'); m.uniforms.uClear = this._clear;
+      if (stems) { m.uniforms.uGone = this._gone; if (m.vertexShader.split(LEAF_AT).length !== 2) throw new Error('kinds.js: the library puts its leaves another way now (' + LEAF_AT + ')'); m.vertexShader = m.vertexShader.replace(LEAF_AT, LEAF_GLSL + LEAF_AT).replace('void main() {', CLEAR_OFF + `uniform vec3 uGone[${SIGHTS}]; varying float vGone;\n` + 'void main() { vGone = 0.0;'); }
     }
     m.uniforms.uSeat = this._seats; m.userData.seated = true; m.needsUpdate = true; return m;
   }

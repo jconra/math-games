@@ -27,7 +27,7 @@ await isle.loaded;                                    // the plants and the anim
 | `clearing` | `{ x, z, y, r }`, see below |
 | `saved` | what `isle.saved()` gave the last time: the same stumps, young trees at their ages, picked bushes and split boulders. Left out, or from another land: an island where nothing has been touched |
 | `gather` | `false`: no berry bushes and no boulders drawn (`near()` then hands out neither), and the plants stand as they did before slice 2. The Dino Lab's own page has it so, and shows them with `?gather=1` |
-| `person` | true: leaves can thin out before the eye (see `frame`). Must be asked for here |
+| `person` | true: leaves can make way before the eye (see `frame`). Must be asked for here |
 | `settings` | the simulation's (`settingsWith({ seed })` from `labs/ecosystem-rt/settings.js`) |
 | `worker` | false runs the simulation on the page itself, for films |
 | `onTrouble(text)` | something could not be loaded, or the simulation stopped |
@@ -44,7 +44,7 @@ renderer.toneMappingExposure = isle.exposure;
 renderer.render(scene, camera);
 ```
 
-- `isle.frame(dt, { person, shade })` draws nothing itself: it puts the animals, plants, ground, light, sky and sounds where they belong for the camera as it stands. `person: true` when the eye is the player's own, `person: [x, y, z]` (his chest) when the camera follows him: plants within 1.6 m of the eye, or of the line from the eye to him, thin out by a fine dither, and are gone within 0.9 m; a camera should still keep out of the ground (`heightAt`). `shade` is the lab's own place for the shadows
+- `isle.frame(dt, { person, shade })` draws nothing itself: it puts the animals, plants, ground, light, sky and sounds where they belong for the camera as it stands. `person: true` when the eye is the player's own, `person: [x, y, z]` (his chest) when the camera follows him: a leaf within 1.6 m of the eye (1.1 m with his own eyes), or in the way between the eye and him, draws in to its middle or its stalk till it is gone, and a trunk between the two goes away whole in a quarter of a second (`sight.js`). What stands beside him or beyond him stays, the tree he is chopping too. A camera that follows him is also held 0.3 m over the water he wades in (`frame` moves `camera.position` up; place the camera anew each frame): a lake is drawn from above only. It should still keep out of the ground (`heightAt`). `shade` is the lab's own place for the shadows
 - `isle.heightAt(x, z)` the drawn ground's height, the clearing in it; `isle.waterDepthAt(x, z)` how deep water stands over it, 0 on dry ground. y is up, metres, the island's middle at 0, 0
 - `isle.near(x, z, r)` gives `{ animals, trunks, boulders, pieces, stumps, fallen, bushes }` within r metres. An animal: `id, kind, name, x, y, z, heading` (as `rotation.y`), `long`, `wide`, `half` (its body is a capsule: half this far each way along its heading, half `wide` round), `doing` (words), `speed`, `young`, `swims`, `air` (metres off the ground). A trunk: `id, x, z, r, kind, height, wood` (a young one also `young: true` and `grown`, 0 to 1). The rest: "What can be gathered", below
 - `walk.js`: `step(x, z, dx, dz, things(isle.near(x, z, 4)))` is a step that slides along trunks, animals, boulders and what lies on the ground, and never ends inside one. A stump and a stone lower than 0.45 m never stop him dead: he is let round them

@@ -9,6 +9,7 @@ import { DAYS, WOOD, STEPS, SHOOT, VERSION, givesWood, treeId, numberOf, growthA
 import { planFall, STATIONS } from '../fall.js?v=1';
 import { cutPlant, CUT } from '../cut.js?v=1';
 import { step, things, STUMP } from '../walk.js?v=2';
+import { makeSight, inTheWay, SIGHTS } from '../sight.js?v=1';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url)));
 const A = plantJungle(L, { step: 1, more: 1 });
 // (every plant with a number: number -> kind, x, z, height)
@@ -138,4 +139,15 @@ test('a bush picked is bare at once, its berries come back by the clock, and tha
 test('what the worker is handed to grow a young tree can be handed to it', () => {
   // (the island's kinds that give wood are plain changes of these three (kinds.js); the ivy one of them wears has a function in its recipe, so it goes by its name)
   for (const k of ['banyan', 'roundCrown', 'palm']) structuredClone(RECIPE[k]); assert.throws(() => structuredClone(RECIPE.ivyClimbing)); structuredClone({ id: RECIPE.ivyClimbing.id, leaf: RECIPE.ivyClimbing.leaf });
+});
+
+test('a trunk between the eye and him goes away whole in a moment; the one he chops, one beside him and one behind the eye stay', () => {
+  const eye = { x: 0, z: 0 }, him = [0, 1, 4]; const at = (x, z, r = 0.3) => ({ x, z, r });
+  for (const [t, way] of [[at(0, 2), true], [at(0.5, 2), true], [at(0.7, 2), false], [at(0, 0.1), true], [at(0, -0.5), false], [at(0, 4.7), false], [at(0.7, 4), false], [at(0, 3.6), false], [at(1.2, 2, 1), true]]) assert.equal(inTheWay(t, 0, 0, 0, 4), way, JSON.stringify(t));
+  const S = makeSight(), T = at(0, 2); let n = 0; while (S.update(1 / 60, [T], eye, him)[0][2] < 1) { assert.deepEqual(S.gone[0].slice(0, 2), [0, 2]); assert.ok(++n < 20); } assert.ok(n > 10, 'it takes a moment');
+  // (back again when the way is clear, and never both at once in two places)
+  S.update(1 / 60, [at(0.8, 2)], eye, him); assert.ok(S.gone[0][2] < 1); for (let i = 0; i < 20; i++) S.update(1 / 60, [], eye, him); assert.ok(S.gone.every((g) => g[2] === 0));
+  // (the edge does not flicker: gone, it comes back only a little further out than where it went; his own eyes: nothing goes)
+  S.update(0.3, [at(0.55, 2)], eye, him); assert.equal(S.gone[0][2], 1); assert.ok(inTheWay(at(0.7, 2), 0, 0, 0, 4, true)); S.update(1, [T], eye, null); assert.ok(S.gone.every((g) => g[2] === 0));
+  const many = Array.from({ length: 7 }, (_, i) => at(0, 0.4 + i * 0.4, 0.05)); S.update(1, many, eye, him); assert.equal(S.gone.filter((g) => g[2] > 0).length, SIGHTS);
 });

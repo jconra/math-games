@@ -61,7 +61,7 @@ export function* librarySteps(L, renderer, { tier = 'normal', clear = false, for
   return { flora, hold };
 }
 const SAME = { berryBare: 'berry' }, standOf = (k, q) => ({ quality: q.whole, far: SMALL_FAR[k] || q.far, seed: 3 + KINDS.indexOf(SAME[k] || k) }), tuftOf = (id, tier) => (tier === 'gaming' && TUFTS.includes(id) ? 'normal' : 'potato');
-// (plantSteps: the same work a piece at a time, steps.js. clear: leaves thin out in front of the eye when setClear says (kinds.js))
+// (plantSteps: the same work a piece at a time, steps.js. clear: leaves make way before the eye when setClear says (kinds.js))
 export const makePlants = (L, scene, renderer, how) => drain(plantSteps(L, scene, renderer, how));
 export function* plantSteps(L, scene, renderer, { tier = 'normal', clear = false, form = tier, lawn: lawn0 = tier, bark = BARK_DEPTH[tier] || 2, ground = tier, more = tier === 'potato' ? 0 : 1, seen: seen0 = 1, lib = null, gather = true } = {}) {
   const kinds = gather ? KINDS : KINDS.filter((k) => !k.startsWith('berry')), made = lib || (yield* librarySteps(L, renderer, { tier, clear, form, lawn: lawn0, bark }, false)), flora = made.flora;

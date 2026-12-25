@@ -37,6 +37,7 @@ import { topSteps, topNow, topPlace, makeBreaches } from './breath.js?v=3';
 import { inClearing } from './clearing.js?v=1';
 import { drain, gently, nextFrame } from './steps.js?v=1';
 import { makeStore, numberOf, bushId, waterHere } from './gather.js?v=1';
+import { makeSight } from './sight.js?v=1';
 import { makeFelled } from './felled.js?v=1';
 import { makeBerries } from './berries.js?v=1';
 import { boulderSteps } from './boulders.js?v=1';
@@ -60,7 +61,7 @@ export function setScene(scene, { shadows = true, size = 1024 } = {}) {
 // eye: a camera standing where the island is first looked at from (else `camera` as it stands then): the plants and ground there are laid ahead.
 // sun, hemi: the page's own lights (setScene), else made here and added to its scene. settings: the run's (labs/ecosystem-rt/settings.js), with
 // its seed. clearing: { x, z, y, r } (clearing.js). hour: the hour of the island's day to begin at, 0 to 24 (else the run's own start,
-// sunrise at 6); the clock then stands until the first frame(). person: leaves in front of the eye thin out (frame's `person`).
+// sunrise at 6); the clock then stands until the first frame(). person: leaves in front of the eye make way (frame's `person`).
 // gentle: made in pieces of `ms` milliseconds with a frame let through between; onProgress(share 0..1, words). worker: false runs the
 // animals on the page itself (films). textured: the ground's painted look. view: { shadows, markers, dots, steps, plants, grass }, read
 // every frame (the lab's View window). marks: the lab's highlight. saved: what isle.saved() gave the last time (gather.js). gather: false leaves out
@@ -298,7 +299,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // THE CAMERA THAT FOLLOWS HIM KEEPS OUT OF THE WATER: tipped up behind a man who wades, it sinks to his waist and so under the lake, which is drawn from
   // above only: the lake was gone and he stood on its bed. So it is held OVER metres over the surface, let go smoothly where the water ends. (The lab's own
   // camera, which follows nobody, may go under the sea: sea.js)
-  const OVER = 0.3, SHEET = 0.15;
+  const OVER = 0.3, SHEET = 0.15, sight = makeSight();
   function overWater(p) {
     const w = waterOver(p.x, p.z), wet = w > L.sea ? wetShare / 0.4 : (L.sea - land.heightAt(p.x, p.z)) / 0.25, k = Math.max(0, Math.min(1, wet)), need = w + SHEET + OVER - p.y; if (k > 0 && need > 0) p.y += need * k * k * (3 - 2 * k);
   }
@@ -318,7 +319,10 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     // (the sound's ears: the camera, and which way is right on the screen)
     earRight.setFromMatrixColumn(camera.matrixWorld, 0); sound.update(camera.position, earRight, soundNow());
     const eye = camera.position;
-    if (plants && person) { if (Array.isArray(him)) plants.flora.setClear(him[0] - eye.x, him[1] - eye.y, him[2] - eye.z, CLEAR_NEAR); else plants.flora.setClear(0, 0, 0, him ? CLEAR_OWN : 0); }
+    if (plants && person) { if (Array.isArray(him)) plants.flora.setClear(him[0] - eye.x, him[1] - eye.y, him[2] - eye.z, CLEAR_NEAR); else plants.flora.setClear(0, 0, 0, him ? CLEAR_OWN : 0);
+      // (and the trees that stand between the two)
+      const follows = Array.isArray(him), between = []; if (follows) { const x = (him[0] + eye.x) / 2, z = (him[2] + eye.z) / 2, r = Math.hypot(him[0] - eye.x, him[2] - eye.z) / 2 + 1; plants.trunksNear(x, z, r, between); if (felled) felled.near(x, z, r, between, [], []); }
+      plants.flora.setGone(sight.update(dt, between, eye, follows ? him : null)); }
     projM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(projM);
     // the animals: where, how big, which model, in view or not
     drawn.length = 0; for (const k in counts) { counts[k] = 0; young[k] = 0; } nowDoing.clear();
