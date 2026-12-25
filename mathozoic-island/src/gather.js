@@ -33,6 +33,7 @@ import { makeArms } from './arms.js?v=1';
 
 // how high over the thing's foot the card hangs, metres; the heights over your feet the axe is swung at (grip.js: lower or higher than these the arms do not go)
 export const UP = { tree: 1.45, stone: 1.0, berries: 1.0 }, BLOW = { low: 0.4, high: 1.2 };
+const SIDES = [1.1, 0.8, 0.5, -1.1, -0.8, -0.5];       // (at the water: how far you turn from the way the view looks, the best first)
 const REST = 1.2, WAIT = 4, LOOK = 0.1;              // (seconds: with the key let go, how long till you put the axe down, the blows done still done; the longest walk to where you stand; between two looks at what is near)
 const WORD = { tree: 'Chop', stone: 'Split', berries: 'Pick', water: 'Drink' }, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (k) => k * k * (3 - 2 * k), rnd = (a, b) => a + Math.random() * (b - a);
 const BARK = [0.34, 0.25, 0.16], WOOD = [0.8, 0.62, 0.4], GREY = [0.62, 0.6, 0.55];
@@ -79,7 +80,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     // (grip.js has the blow CUT over the foot it is given)
     T.miss = Math.abs(T.high - y); T.y = T.high - CUT; T.b = b; T.spot = grip.spot(b, T); return T;
   }
-  const room = (x, z, t) => { const I = L(); return !ways.near(x, z).some((s) => !(Math.abs(s.x - t.x) < 0.01 && Math.abs(s.z - t.z) < 0.01) && inside(s, x, z, BODY + 0.02)[0] > 0) && I.waterDepthAt(x, z) < 0.5 && Math.abs(floor(x, z) - floor(t.x, t.z)) < 0.9 + 0.3 * t.r; }, canStand = (x, z, t) => room(x, z, t) && Math.hypot(partner.pos.x - x, partner.pos.z - z) > 0.55;
+  const room = (x, z, t) => { const I = L(); return !ways.near(x, z).some((s) => !(Math.abs(s.x - t.x) < 0.01 && Math.abs(s.z - t.z) < 0.01) && inside(s, x, z, BODY + 0.02)[0] > 0) && I.waterDepthAt(x, z) < 0.5 && Math.abs(floor(x, z) - floor(t.x, t.z)) < 0.9 + 0.3 * t.r; }, canStand = (x, z, t) => room(x, z, t) && Math.hypot(partner.pos.x - x, partner.pos.z - z) > 0.95;
   function standFor_(t) {
     const own = Math.atan2(me.pos.x - t.x, me.pos.z - t.z); if (t.kind === 'berries' || t.kind === 'water') return null;
     const good = (b) => { const T = aimAt(t, b), [x, z] = T.spot; return canStand(x, z, t) && T.miss < 0.12 ? T : null; }; const seen = view.own ? null : view.yaw + Math.PI; let T = null;
@@ -114,7 +115,15 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   const letGo = () => { if (!J) return; if (ask.isOpen) { ask.shut(); return; } const p = paid.get(J.t.id); if (p) p.done = J.done; if (J.bite) J.bite.to(p ? J.done / J.swings : 0); ask.ringOff(); quiet(); if (grip.busy) grip.stop(); if (bend.on) bend.stop(); stay(J.t); J = null; };
 
   // ── walking there ── to a place, round the thing itself; then the last of the way as the axe comes up (the feet are stepped to their places by grip.js)
-  function toWater(t) { const dx = t.x - me.pos.x, dz = t.z - me.pos.z, d = Math.hypot(dx, dz), I = L(); if (d < 0.05) return [me.pos.x, me.pos.z, me.heading]; const yaw = Math.atan2(dx, dz), wet = (x, z, a) => I.waterDepthAt(x + Math.sin(a) * 0.45, z + Math.cos(a) * 0.45) > 0.13, turned = (x, z) => (view.own ? yaw : [1.1, -1.1, 0.8, -0.8, 0.5, -0.5].map((k) => view.yaw + k).find((a) => Math.abs(wrap(a - yaw)) < 1.5 && wet(x, z, a)) ?? yaw); for (let s = 0; s <= d + 1.4; s += 0.08) { const x = me.pos.x + dx / d * s, z = me.pos.z + dz / d * s; if (t.level - floor(x, z) > -0.35 && wet(x, z, yaw)) return [x, z, turned(x, z)]; } return [me.pos.x + dx / d * Math.max(0, d - 0.35), me.pos.z + dz / d * Math.max(0, d - 0.35), yaw]; }
+  function toWater(t) {
+    const dx = t.x - me.pos.x, dz = t.z - me.pos.z, d = Math.hypot(dx, dz), I = L(); if (d < 0.05) return [me.pos.x, me.pos.z, me.heading]; const yaw = Math.atan2(dx, dz), wet = (x, z, a) => I.waterDepthAt(x + Math.sin(a) * 0.45, z + Math.cos(a) * 0.45) > 0.13;
+    // (the first place the hand reaches water from; or on by half a metre at most, the shoes hardly wet, to where you can stand side-on to the view, the left hand, which drinks, toward it)
+    let to = null, first = null, best = 9; for (let s = 0; s <= d + 1.4 && best > 0; s += 0.08) {
+      const x = me.pos.x + dx / d * s, z = me.pos.z + dz / d * s; if (first != null && (view.own || s - first > 0.5 || I.waterDepthAt(x, z) > 0.1)) break; if (t.level - floor(x, z) <= -0.35 || !wet(x, z, yaw)) continue;
+      if (first == null) { first = s; to = [x, z, yaw]; } if (view.own) break; const k = SIDES.findIndex((k) => Math.abs(wrap(view.yaw + k - yaw)) < 1.5 && wet(x, z, view.yaw + k)); if (k >= 0 && k < best) { best = k; to = [x, z, view.yaw + SIDES[k]]; }
+    }
+    return to || [me.pos.x + dx / d * Math.max(0, d - 0.35), me.pos.z + dz / d * Math.max(0, d - 0.35), yaw];
+  }
   function toBush(t) { const own = Math.atan2(me.pos.x - t.x, me.pos.z - t.z), far = t.r * 0.72 + 0.36, at = (b) => [t.x + Math.sin(b) * far, t.z + Math.cos(b) * far, b + Math.PI], ok = (b) => { const p = at(b); return canStand(p[0], p[1], t); }; if (!view.own) { const b = besideOf(view.yaw + Math.PI, own, ok); if (ok(b)) return at(b); } for (const k of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 2, -2, 3]) if (ok(own + k)) return at(own + k); return at(own); }
   function steer(dt) {
     const [x, z, yaw] = J.to, dx = x - me.pos.x, dz = z - me.pos.z, d = Math.hypot(dx, dz), t = J.t; J.time += dt; J.there = false;

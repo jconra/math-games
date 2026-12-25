@@ -189,7 +189,7 @@ function partnerStep(dt) {
   inside.forget();
   const doorway = Math.abs(planOf(partner.pos)[1] - 10) < 1.2 || Math.abs(planOf(me.pos)[1] - 10) < 1.2;
   if (st === 'door' || (st === 'out' && opening.t < 1.6)) { const g = toDoor.step(dt, { me: flat(partner.pos), you: flat(me.pos), look: view.yaw }); people.walk(dt, partner, g.v ? g.to : null, g.v, { face: st === 'out' ? lab.heading(0) : face(partner, doorAt), others }); people.heed(partner, st === 'out' ? v1.copy(doorAt).addScaledVector(towards, 9).setY(doorAt.y + 2.2) : clock % 6 < 2.2 ? whoAt('you') : v1.copy(doorAt).setY(doorAt.y + 1.3)); return; }
-  { const g = gather.mate(dt); if (g) { stood4 = 0; turned = null; after.track(me.pos); people.walk(dt, partner, g.to, g.v, { face: g.face, others }); people.heed(partner, g.look); return; } }
+  { const g = gather.mate(dt); if (g) { stood4 = 0; turned = null; comes.forget(); after.track(me.pos); people.walk(dt, partner, g.to, g.v, { face: g.face, others }); people.heed(partner, g.look); return; } }
   const g = comes.step(dt, { you: { x: me.pos.x, z: me.pos.z, heading: me.speed > 0.3 ? me.heading : view.yaw, speed: me.speed }, me: partner.pos, slim: upright(), sight: { eye: flat(camera.position), yaw: view.yaw }, inView, turning: !!partner.turning?.on });
   // (left far behind, and out of sight: on again from your own tracks, comes.js)
   if (g && g.leap) { const [x, z] = g.leap; partner.place(new THREE.Vector3(x, walls.floorAt(x, z, me.pos.y + 6, 12) ?? isle.heightAt(x, z), z), face({ pos: { x, z } }, me.pos)); return; } const f = g;
