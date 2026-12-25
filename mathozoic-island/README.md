@@ -30,8 +30,11 @@ There is no build step and nothing is copied: the game is three labs in one scen
 need no page, each with its tests:
 
 - `opening.js` the opening's steps and what each waits for (`STEPS`, `TIMES`)
-- `meeting.js` who speaks when round the table, whom everyone looks at. **A line recorded later is dropped in by its name:** when the Sound
-  Lab's `dino` project has a patch `DINO — TALK 1` to `DINO — TALK 11`, it plays from that person and its beat lasts as long as it does
+- `meeting.js` who speaks when round the table, whom everyone looks at: four lines, each a sound by its short name in `sounds.js`, played from the
+  speaker's mouth as their turn begins; the turn lasts as long as the line and a breath. The number each clock shows in the last seconds goes by the
+  spoken "three, two, one" (`COUNT` in `labs/wormhole/charge.js`: the word's moments in that recording; a new recording needs its own)
+- `start.js` the page's first script, `stage.js` what it hands to `main.js`; `slides.js` **every slide and every word on them, a plain list**;
+  `deck.js` their rules (what is chosen, when the last may be left), `slidepaint.js` how they look, `machine.js` the machine in light beside them
 - `guide.js` your partner showing the way, `follow.js` your partner coming with you (and standing where they are not in the middle of what
   you see: `inTheWay`), `comes.js` so that they are never left behind (held up, they look for another way with `round.js`; far behind and
   unseen, they go on from your own tracks)
@@ -58,14 +61,23 @@ need no page, each with its tests:
   math off, what splits a boulder, whether the island waits while a question is up
 - `sounds.js` which Sound Lab patch is heard when, how loud and how far; `people.js`, `view.js`, `signs.js` the page's pieces
 
-## How it starts, and why there is no second loading screen
+## How it starts
 
-The island and the rooms are made at the same time behind three turning rings (moved by the page, so they turn through the longest frame) and
-a few quiet words that say what is being made. When both are ready and the conference room's pictures come quickly, the wait lifts
-(`behindTheWait`), so no long frame falls in the talk. On a slow machine it lifts 20 seconds after the rooms are ready all the same, and the
-rest of the island comes in while the talk goes on, a few milliseconds a frame. If they are not
-in when you are both at the window, that moment waits: your partner stands at the console, nothing is frozen. Under the flash's white the
-lab is changed and the island drawn a few times from its door, until its frames are steady; only then does the white go.
+**A new game** shows the conference room from your seat, the first slide on its screen, before anything else is asked for (`start.js`). It asks for as
+little as it can: three.js, one room saved ready (`labs/wormhole/oneroom.js`), its projector and the slides; `node mathozoic-island/tools/first.mjs`
+lists the files and a test holds the list down. `index.html` names them all so that the browser asks for them at once; `tools/tags.mjs` keeps that list.
+The turning rings show only if the room takes longer than a second. Only when the room is on the screen is `main.js` asked for. It makes everything
+else on the same renderer behind the slides (`STAGE.frame`: what it draws meanwhile is never seen), and calls `STAGE.ready` when the island and the
+rooms are made and pictures come quickly. The last slide says how far that is and can't be left before it: so going on never drops into a wait. Then
+the view goes from the seat to behind you, the slide on the screen gives way to the countdown, the lamps come up, and the talk begins.
+
+- **Who you are is chosen on the second slide**, before anyone is made: `main.js` waits for it there (`STAGE.who`). Once they are being made it is fixed
+- `?you=` and `?math=0` are where the two choices start from
+- **A saved game, `?at=`, `?quick` and `?hold` have no slides**: `main.js` at once, behind the turning rings. When the island and the rooms are ready and
+  the pictures come quickly the wait lifts (`behindTheWait`), on a slow machine 20 seconds after the rooms are ready all the same
+
+If the island is not in when you are both at the window, that moment waits: your partner stands at the console, nothing is frozen. Under the
+flash's white the lab is changed and the island drawn a few times from its door, until its frames are steady; only then does the white go.
 
 There is always a shadow picture (whether there is one is built into every material). The governor's "shadows off" keeps the island out of
 it: only the lab's own plain shapes and the people are drawn in, or the sun would shine through the lab's walls.
@@ -140,7 +152,8 @@ The player's own fields: `levels`, `skill`, `start` are **the math's**, kept and
 
 `?you=woman` the woman is you, `?q=potato|normal|gaming` pins a tier, `?gov ?govlog ?perf ?auto` the governor's (`shared/GOVERNOR.md`),
 `?place=0|1|2` another landing place. For the rigs: `?hold` (no loop: `__game.step(dt)`, `__game.draw()`), `?worker=0` (the animals on the
-page itself, for films), `?at=follow|window|dark|door|out` (nothing is saved, unless `?save=1` is there too), `?hour=`, `?quick` (no talk).
+page itself, for films), `?at=follow|window|dark|door|out` (nothing is saved, unless `?save=1` is there too), `?hour=`, `?quick` (no slides, and no talk).
+`?look=B|C` the slides in another look. `window.__start` in the console: `next()`, `back()`, `pick(k)`, `done`, `took` (when each step came, ms).
 `?new` begins again. For trying: `?give=wood:4,berries:20` you have those besides; `?take=wood:4,stone:3,berries:24` those come up the beam from
 the ground in front of you once you are out; `?food=20`, `?drink=30`; `?math=0` a ring to hold in place of the questions (kept in the save).
 
