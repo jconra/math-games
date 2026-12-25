@@ -42,7 +42,7 @@ test('how far a point has to move: nothing on flat ground, whatever its height; 
   near(need(0, -0.5, 0.2, 1), 0.5, 1e-9, 'a mouth on the ground, the ground half a metre up'); near(need(0, 0.5, 0.2, 1), -0.5, 1e-9, 'and half a metre down'); assert.equal(need(0, 0.5, 0.2, 0) + 0, 0);
   assert.equal(need(3, 1, 0.2, 0), 0, 'a head far over the rise is left alone'); near(need(3, -0.4, 0.2, 0), 0.6, 1e-9, 'one that would be in it comes up to just over it');
   // (begun before it touches, and smooth: no step as a rise comes up under it)
-  assert.ok(need(3, 0.15, 0.2, 0) > 0.01); let was = 0; for (let h = 3; h > -2; h -= 0.01) { const r = need(3, h, 0.2, 0); assert.ok(r >= was - 1e-12 && r - was < 0.0101); assert.ok(h + r >= -1e-9, 'clear of the ground at ' + h); was = r; }
+  assert.ok(need(3, 0.25, 0.2, 0) > 0.01); let was = 0; for (let h = 3; h > -2; h -= 0.01) { const r = need(3, h, 0.2, 0); assert.ok(r >= was - 1e-12 && r - was < 0.0101); assert.ok(h + r >= -1e-9, 'clear of the ground at ' + h); was = r; }
   assert.equal(onGround(0, 0.2), 1); assert.equal(onGround(1, 0.2), 0);
 });
 
@@ -55,6 +55,8 @@ test('a neck over flat ground is not bent, high, low, or with its mouth on the g
 test('a rise ahead lifts it: every point clear of the ground, no further than it has to, and more the higher the rise', () => {
   let was = 0; for (const s of [0.1, 0.2, 0.3, 0.45, 0.6]) { const C = chain(0.5), g = (u) => s * u, phi = ask(C, g), P = bent(C, phi), clear = Math.min(...P.map(([u, y]) => y - g(u))); assert.ok(phi >= was, 'rise ' + s); was = phi; assert.ok(clear > -1e-3, 'rise ' + s + ' clear by ' + clear); if (phi > 0.01) assert.ok(clear < 0.2, 'no higher than it needs: ' + clear); }
   assert.ok(was > 15 * DEG && was < 60 * DEG);
+  // (found in one go, from no bend at all)
+  const C = chain(0.5), g = (u) => 0.5 * u, one = reach(5, C.ju, C.jy, W, 6, C.pu, C.py, C.pj, C.py, g, 0.15, 0, 60 * DEG, 30 * DEG, LONG, 0); near(one, ask(C, g), 0.5 * DEG, 'in one go');
 });
 test('a mouth that eats goes to the real ground, uphill and down', () => { for (const s of [-0.25, -0.12, 0.1, 0.25]) { const C = chain(1, 0.95), g = (u) => s * u, P = bent(C, ask(C, g, 1)), clear = Math.min(...P.map(([u, y]) => y - g(u))); near(clear, 0, 0.02, 'slope ' + s); } });
 test('the bend is shared: no joint takes more than its share, the head half as much, and a small change of the ground is a small change of the bend', () => {
