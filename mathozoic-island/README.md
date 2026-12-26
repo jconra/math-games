@@ -234,4 +234,4 @@ in the opening, and folds away while what you carry, a question's card or the la
 
 ## Not made yet
 
-A start menu, crafting, building, animals that do more about people than look up at them.
+A start menu, crafting, anything built but a wood fence, sounds for planning and building (their names are in `sounds.js`; the Sound Lab has not got them yet), animals that do more about people than look up at them.
