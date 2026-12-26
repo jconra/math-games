@@ -10,9 +10,9 @@ import { openSave } from './save.js?v=4';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), T = window.__start = { took: {}, frames: [] }, took = (k) => { T.took[k] ??= Math.round(performance.now()); };
 const SAVE = openSave({ rules: RULES, fresh: Q.has('new'), you: Q.get('you') });
-took('begun'); if (SAVE.island || Q.has('at') || Q.has('quick') || Q.has('hold')) { rings(); import('./main.js?v=20'); } else slides().catch((e) => {
+took('begun'); if (SAVE.island || Q.has('at') || Q.has('quick') || Q.has('hold')) { rings(); import('./main.js?v=21'); } else slides().catch((e) => {
   // (no slides after all: a file did not come, say. The game is made as it is without them, behind the rings; the console says why)
-  console.error(e); if (STAGE.on) return window.__oops?.(e.stack || e.message || e); rings(); import('./main.js?v=20');
+  console.error(e); if (STAGE.on) return window.__oops?.(e.stack || e.message || e); rings(); import('./main.js?v=21');
 });
 function rings() { $('wait').classList.remove('later'); }
 
@@ -89,6 +89,6 @@ async function slides() {
   async function more() {
     pictures.first(); openRoom(fetch(WHOLE)).then((all) => STAGE.frame(() => { if (over) return; room.whole(all); G.whole = true; took('whole'); })).catch((e) => console.warn('Mathozoic Island: the rest of the room did not come', e));
     try { const { makeTable } = await import('./table.js?v=2'); if (!over) { const N = G.table = STAGE.table = makeTable({ renderer, scene, camera, env: room.env, lab: { matrix: plan, heading: at.heading, y: at.y }, looks: P.look, first: () => P.id, turn: () => new Promise((go) => STAGE.frame(() => setTimeout(go, 0))), onHere: (id) => took('here ' + id) }); await N.all; took('everyone'); } } catch (e) { console.error(e); G.table = STAGE.table = null; }
-    import('./main.js?v=20').catch((e) => window.__oops?.(e.stack || e.message || e));
+    import('./main.js?v=21').catch((e) => window.__oops?.(e.stack || e.message || e));
   }
 }

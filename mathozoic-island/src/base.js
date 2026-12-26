@@ -15,7 +15,7 @@ import { levelHere } from '../../mathwood-valley/src/levels/model.js';
 import { RULES } from './rules.js?v=7';
 import { makePlans } from './plans.js?v=1';
 import { makeAbove } from './above.js?v=3';
-import { makeBuild } from './build.js?v=2';
+import { makeBuild } from './build.js?v=3';
 import { hides } from './fencesum.js?v=2';
 import { tooThick } from './reach.js?v=7';
 import { ghost } from './light.js?v=3';
