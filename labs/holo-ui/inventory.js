@@ -6,14 +6,15 @@
 //   front (a scene drawn over the world), camera, H, t, drift, inv (logic.js store), vital { health, drink, food }
 //   people.inHand (a tool's id or null), people.figure() (figure.js), wristAt(v) (where the light rises from), row() (the ids behind the keys 1 to 5)
 //   pick(id) (a tool taken in hand or put away), changed() (what is carried has changed), drop(id, n), go(tab) (a tab pressed)
+//   touch (a thumb presses it: Use and Drop are drawn thumb high)
 //   and, where a page has its own: tabs ([[id, word], ...]; one alone is only a title), gives ({ id: how much one feeds or waters you }),
 //   share ([wide, high], how much of the view it may fill)
 import * as THREE from 'three';
-import { Panel, makeCone } from './holo.js?v=3';
+import { Panel, makeCone } from './holo.js?v=4';
 import { drawFrame, drawSlot, drawButton, drawTab, glow, INK } from './frame.js?v=1';
 import { write, wrap, widthOf } from './type.js?v=2';
-import { ITEMS, weight, segments, move, take, count, hungerWord, thirstWord } from './logic.js?v=6';
-import { ItemView } from './items.js?v=3';
+import { ITEMS, weight, segments, move, take, count, hungerWord, thirstWord } from './logic.js?v=7';
+import { ItemView } from './items.js?v=4';
 
 // one blue family: each kind of thing its own shade along the storage bar
 export const SHADE = { wood: '#8adcff', stone: '#3f86de', ore: '#2b5bc2', hide: '#58bce8', rope: '#b4ecff', fibre: '#2d74c4', berries: '#77a9ff', skin: '#46cdea', spear: '#2c97d4', axe: '#93bdf6', ironaxe: '#5f8be6' };
@@ -46,7 +47,7 @@ function slots(g, P, list, key, s, x, y, cols, S, gap, o = {}) {
   });
 }
 function heft(g, x, y, w, s, label) {
-  const lb = weight(s), t = lbs(lb), a = write(g, t, x, y, 17, { colour: INK.hot, weight: 1.05 }); write(g, 'of ' + s.limit + ' lb', x + a + 9, y, 11, { colour: INK.soft }); if (label) write(g, label, x + w, y, 11, { align: 'right', colour: INK.dim });
+  const lb = weight(s), t = String(Math.round(lb)) /* (whole pounds, as on the bar at the top: beam.js) */, a = write(g, t, x, y, 17, { colour: INK.hot, weight: 1.05 }); write(g, 'of ' + s.limit + ' lb', x + a + 9, y, 11, { colour: INK.soft }); if (label) write(g, label, x + w, y, 11, { align: 'right', colour: INK.dim });
   drawStore(g, x, y + 9, w, 9, s, { ticks: false });
 }
 // health, drink and food: the number large, its share as a thin run of ticks under it; when food or drink is low the word says so in place of its name
@@ -141,8 +142,8 @@ export function makeInventory(A) {
     // the ring of light it turns over
     g.save(); for (const [r, a, lw] of [[1, 1, 2], [0.86, 0.45, 0.8], [0.62, 0.7, 1.2], [1.2, 0.25, 0.8]]) { g.globalAlpha = a; g.beginPath(); g.ellipse(cx, cy + R * 0.86, R * r, R * r * 0.24, 0, 0, 7); glow(g, lw, INK.line, 1.1); } g.globalAlpha = 1; const G = g.createLinearGradient(0, cy + R * 0.9, 0, cy - R * 0.6); G.addColorStop(0, 'rgba(80, 180, 250, 0.32)'); G.addColorStop(1, 'rgba(80, 180, 250, 0)'); g.fillStyle = G; g.beginPath(); g.moveTo(cx - R, cy + R * 0.86); g.lineTo(cx - R * 0.8, cy - R * 0.6); g.lineTo(cx + R * 0.8, cy - R * 0.6); g.lineTo(cx + R, cy + R * 0.86); g.ellipse(cx, cy + R * 0.86, R, R * 0.24, 0, 0, Math.PI); g.fill(); g.restore();
     list.push({ key: 'big', id: q.id, x: cx, y: cy, z: R * 0.4, size: R * 1.75, hot: true, lively: 0.6 }); wrap(I.does, T ? 10 : 11.5, T ? w - 126 : w - 40).forEach((t, i) => write(g, t, tx, y + (T ? 64 + i * 16 : 288 + i * 19), T ? 10 : 11.5, { colour: INK.text }));
-    const bx = T ? x + 14 : tx, bw = T ? (w - 40) / 2 : (w - 50) / 2, by = T ? y + 152 : y + h - 56, can = I.use, word = I.use === 'hold' ? 'Hold' : I.word || 'Use', held = I.use === 'hold' && A.people.inHand === q.id;
-    const u = can && !held && P.hit('use', bx, by, bw, 34, { act: 'use' }), d = P.hit('drop', bx + bw + 10, by, bw, 34, { act: 'drop' }); drawButton(g, bx, by, bw, 34, !can || held ? 'off' : u ? 'hot' : ''); write(g, held ? 'In hand' : word, bx + bw / 2, by + 23, 12, { align: 'center', colour: !can || held ? INK.dim : INK.hot }); drawButton(g, bx + bw + 10, by, bw, 34, d ? 'hot' : ''); write(g, 'Drop', bx + bw * 1.5 + 10, by + 23, 12, { align: 'center', colour: INK.hot }); return list;
+    const bx = T ? x + 14 : tx, bw = T ? (w - 40) / 2 : (w - 50) / 2, bh = A.touch ? (T ? 48 : 52) : 34, by = T ? y + 152 - (bh > 34 ? 4 : 0) : y + h - 22 - bh, can = I.use && !(I.use === 'food' && A.vital.food >= 99.5), word = I.use === 'hold' ? 'Hold' : I.word || 'Use', held = I.use === 'hold' && A.people.inHand === q.id;
+    const u = can && !held && P.hit('use', bx, by, bw, bh, { act: 'use' }), d = P.hit('drop', bx + bw + 10, by, bw, bh, { act: 'drop' }); drawButton(g, bx, by, bw, bh, !can || held ? 'off' : u ? 'hot' : ''); write(g, held ? 'In hand' : word, bx + bw / 2, by + bh / 2 + 6, 12, { align: 'center', colour: !can || held ? INK.dim : INK.hot }); drawButton(g, bx + bw + 10, by, bw, bh, d ? 'hot' : ''); write(g, 'Drop', bx + bw * 1.5 + 10, by + bh / 2 + 6, 12, { align: 'center', colour: INK.hot }); return list;
   }
   function all(g, P) {
     const w = P.w, list = []; drawFrame(g, 0, 0, w, P.h, { cut: [0, 16, 16, 16], steps: { right: [[80, 190, 5]], bottom: [[120, -120, 6]], left: [[260, 360, 5]] }, lit: ['right0', 'bottom0'] }); tabs(g, P, 0, 0);
@@ -152,7 +153,7 @@ export function makeInventory(A) {
   function click(r) {
     if (r.tab) { A.go(r.tab); return; } if (r.key === 'inv') { chosen = r.slot; pickOne(); dirty(); return; } if (r.tool) { A.pick(r.tool); dirty(); return; }
     const q = A.inv.slots[chosen]; if (!q) return; const I = ITEMS[q.id];
-    if (r.act === 'use') { if (I.use === 'hold') A.pick(q.id); else { const gives = A.gives?.[q.id] ?? I.gives; if (I.use === 'food') { const n = Math.min(q.n, Math.max(1, Math.ceil((100 - A.vital.food) / gives)), 5); take(A.inv, chosen, n); A.vital.food = Math.min(100, A.vital.food + n * gives); } else if (I.use === 'drink') A.vital.drink = Math.min(100, A.vital.drink + gives); } }
+    if (r.act === 'use') { if (I.use === 'hold') A.pick(q.id); else { const gives = A.gives?.[q.id] ?? I.gives; if (I.use === 'food') { const n = Math.min(q.n, Math.ceil((99.5 - A.vital.food) / gives), 5); if (!(n > 0)) return; take(A.inv, chosen, n); A.vital.food = Math.min(100, A.vital.food + n * gives); } else if (I.use === 'drink') A.vital.drink = Math.min(100, A.vital.drink + gives); } }
     if (r.act === 'drop') { const t = take(A.inv, chosen); if (count(A.inv, t.id) === 0 && A.people.inHand === t.id) A.pick(null); A.drop(t.id, t.n); pickOne(); } A.changed(); dirty();
   }
   const F = new THREE.Vector3(), Q = new THREE.Quaternion(), W = new THREE.Vector3(); let fresh = true;

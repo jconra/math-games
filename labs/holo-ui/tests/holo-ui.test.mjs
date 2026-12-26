@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ITEMS, ORDER, TEN, HANDY, store, count, weight, room, fits, toolsIn, add, take, move, segments, bestTool, chopsFor, swingsFor, woodFrom, pace, paceOf, hungerWord, thirstWord, snap, fence, postsAlong, BAY, long } from '../logic.js';
+import { ITEMS, ORDER, TEN, HANDY, store, count, weight, room, fits, toolsIn, add, take, move, segments, bestTool, chopsFor, swingsFor, hangBeside, woodFrom, pace, paceOf, hungerWord, thirstWord, snap, fence, postsAlong, BAY, long } from '../logic.js';
 import { outline } from '../frame.js';
 import { has } from '../type.js';
 import { DIALS, ORDER as FIRST, TIERS, setTier, on } from '../dials.js';
@@ -49,7 +49,7 @@ test('the best axe is taken, whichever slot it is in', () => {
   assert.equal(bestTool(store(100, 5, [['axe', 1], ['ironaxe', 1]]), 'axe'), 'ironaxe'); assert.equal(bestTool(store(100, 5, [['ironaxe', 1], ['axe', 1]]), 'axe'), 'ironaxe'); assert.equal(bestTool(store(100, 5, [['spear', 1]]), 'axe'), null);
 });
 test('a tree falls in a few heavy swings, whatever its question counts: 12 chops are 4 of 3, and never fewer than 2 or more than 6', () => {
-  assert.equal(chopsFor(2), 12); assert.equal(swingsFor(12), 4); assert.equal(swingsFor(18), 6); assert.equal(swingsFor(3), 3); assert.equal(swingsFor(6), 2);
+  assert.equal(chopsFor(2), 12); assert.equal(swingsFor(12), 4); assert.equal(swingsFor(18), 6); assert.equal(swingsFor(3), 2); assert.equal(swingsFor(6), 2); let few = 0; for (let n = 1; n <= 400; n++) { assert.ok(swingsFor(n) >= few, 'more chops, never fewer blows: ' + n); few = swingsFor(n); }
   for (let n = 1; n <= 400; n++) { const k = swingsFor(n); assert.ok(Number.isInteger(k) && k >= 2 && k <= 6, n + ' chops in ' + k); }
 });
 test('the same wood with math on and off: the yield asks only for the tree', () => {
@@ -88,4 +88,9 @@ test('every thing has a weight, a name and a place along the bar', () => {
 test('the dials: { name, steps, set }, the lowest step for potato, and whoever listens is told', () => {
   for (const [k, d] of Object.entries(DIALS)) { assert.equal(d.name, k); assert.ok(d.steps.length > 1); assert.equal(d.tiers.length, TIERS.length); assert.equal(d.tiers[0], 0); assert.ok(d.about && d.label); assert.ok(FIRST.includes(k)); }
   let got = null; on('beam', (v) => { got = v; }); setTier('potato'); assert.equal(got, 12); setTier('gaming'); assert.equal(got, 360); DIALS.beam.set(99); assert.equal(DIALS.beam.step, 3);
+});
+test('a card hangs beside the thing and whoever works at it, over neither: right, or left where only there is room; smaller where there is room at neither', () => {
+  const Q = hangBeside(-0.5, 0.3, 1, 0.1, 2); assert.ok(Q.side === 1 && Q.fit === 1 && Math.abs(Q.at - 0.9) < 1e-9); const L = hangBeside(0, 1.4, 1, 0.1, 2); assert.equal(L.side, -1); assert.ok(Math.abs(L.at + 0.6) < 1e-9 && L.fit === 1);
+  const S = hangBeside(-0.7, 0.7, 1, 0.1, 1.7); assert.equal(S.side, 1); assert.ok(Math.abs(S.fit - 0.9) < 1e-9 && Math.abs(S.at + S.fit / 2 - 1.7) < 1e-9, 'its far side just in the picture'); assert.equal(hangBeside(-1, 1, 1, 0.1, 1.2).fit, 0.8, 'never too small to read');
+  assert.equal(hangBeside(0, 1.4, 1, 0.1, 2, 1).side, 1, 'settled as it opens, it keeps to its side');
 });

@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 import { makeCrowd, ST } from '../driver.js?v=6';
 import { makeNotice, eatsPlants, pull, reachOf, careOf, LOOK } from '../notice.js?v=1';
 import { DIALS } from '../dials.js?v=3';
-import { SPECIES } from '../../ecosystem-rt/species.js?v=35';
+import { SPECIES } from '../../ecosystem-rt/species.js?v=36';
 const clips = JSON.parse(readFileSync(new URL('../models/clips.json', import.meta.url))), info = (m) => clips[m].clips, DT = 1 / 30;
 const horned = (id, x, z, o = {}) => ({ id, model: 'Triceratops', kind: 'horned', len: 8, scale: 8, x, z, v: 0, pose: ST.GRAZE, plants: true, young: false, ...o });
 // a run of it: animals, people(t) -> [{x,z}|null], seconds; told(t, animals): what the simulation has them do. Gives each look { id, from, to, d } and every frame's poses
@@ -60,7 +60,7 @@ test('no more look at once than the dial says, and all is as it was when it is t
   assert.deepEqual(DIALS.looks.values, [0, 3, 99]); const { notice, crowd, looks } = play({ animals: herd(16), people: walkTo(30, 3, 3), secs: 12 }); assert.ok(looks.some((l) => l.to === null)); notice.clear(); for (const d of crowd.drivers.values()) assert.ok(d.cur.end < 1e8);
 });
 test('the simulation is not told: the same animals, step for step, with people walking among them or not', async () => {
-  const { loadLand } = await import('../../ecosystem-rt/island.js?v=34'), { makeSim } = await import('../../ecosystem-rt/sim.js?v=36'), { STRIDE } = await import('../../ecosystem-rt/animals.js?v=35'), L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url)));
+  const { loadLand } = await import('../../ecosystem-rt/island.js?v=34'), { makeSim } = await import('../../ecosystem-rt/sim.js?v=37'), { STRIDE } = await import('../../ecosystem-rt/animals.js?v=36'), L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url)));
   const run = (there) => { const sim = makeSim({ seed: 1 }, { land: L }), crowd = makeCrowd({ info: () => info('Triceratops') }), notice = makeNotice(); let looked = 0; sim.runTo(200); for (let k = 0; k < 400; k++) { sim.runTo(200 + k); const b = sim.pack(), list = sim.animals.map((a, i) => ({ id: b[i * STRIDE + 17], model: 'Triceratops', kind: 'k' + a.k, len: b[i * STRIDE + 5], x: b[i * STRIDE], z: b[i * STRIDE + 1], v: 0, scale: 8, pose: 2, plants: eatsPlants(SPECIES[a.k]) }));
     if (there) { const q = list.find((a) => a.plants); notice.people([{ x: q.x + 4, y: 0, z: q.z }], 0.25); notice.before(0.25, list, crowd.drivers); } const P = crowd.step(0.25, list.map((a) => ({ ...a, state: a.pose, s: 8 }))); if (there) { notice.after(P, 0.25); looked += list.filter((a) => notice.of(a.id)).length; } } return { looked, b: Array.from(sim.pack()) }; };
   const a = run(false), b = run(true); assert.ok(b.looked > 0, 'nobody looked: nothing was tried'); assert.deepEqual(a.b, b.b);

@@ -7,7 +7,7 @@ import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { makePlayer, shine, MOVE, STAND } from '../../pi-nebula/src/player.js';
 import { addMoves, setHold } from '../../pi-nebula/src/moves.js';
 import { handsAt, surfaceAhead } from '../../pi-nebula/src/atwork.js';
-import { offStep } from './follow.js?v=3';
+import { offStep } from './follow.js?v=4';
 import { makeTurn, gait } from './steps.js?v=1';
 
 const MAN = { suit: 'fieldResearcherMan', head: 't2', hair: 'crop', colours: { job: 'explorer' } }, WOMAN = { suit: 'fieldResearcherWoman', head: 't3', hair: 'ponytail', colours: { job: 'explorer' } };

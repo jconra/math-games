@@ -26,7 +26,7 @@
 //   how wide that arc is in degrees: the three-horn's frill and horns (the dome-head's dome is in the cost table)
 import { NT, NG, G } from './traits.js?v=34';
 import { sizeFor, tableWith } from './costs.js?v=35';
-import { weightOf } from './real.js?v=34';
+import { weightOf } from './real.js?v=35';
 
 // what each weapon does when it lands (shares of the hits that leave each injury), and whether it can be lost for good
 // (horns, spikes and claws never regrow; teeth do: dinosaurs replaced their teeth all their lives)

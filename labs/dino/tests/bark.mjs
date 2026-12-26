@@ -4,12 +4,13 @@ import { growPlant, woodOf } from '../../flora/lib/grow.js?v=50';
 import { treeSupport, onSupport } from '../../flora/lib/support.js?v=46';
 import { RECIPE } from '../../flora/lib/recipes.js?v=49';
 import { KINDS } from '../jungle.js?v=4';
+import { hugFoot } from '../cut.js?v=2';
 // (kinds.js, which has the island's kinds, needs three.js: the fig's stems as they are there; the palm and the crowned tree have the library's own)
 const FIG = { ...RECIPE.banyan, id: 'fig',
   axes: RECIPE.banyan.axes.filter((a) => a.tag !== 'pillar').map((a) => (a.tag === 'trunk' ? { ...a, len: 5.4, r0: 0.8, r1: 0.62, flare: 1.9, flareH: 2.0, wander: 0.12 } : a.tag === 'limb' && a.keep && a.n === 7 ? { ...a, n: 5, even: false, el: [0.4, 0.95], len: [8, 12.5], rOf: 0.42, strength: 0.05, wander: 0.55 } : a.tag === 'aroot' ? { ...a, n: 2, len: [1.6, 4.5] } : a)) };
 export const WOODY = { fig: [FIG, 0.85], crown: [RECIPE.roundCrown, 0.5], palm: [RECIPE.palm, 0.5], ivy: [RECIPE.beech, 0.5, 'ivyClimbing'] };          // (the last with ivy up its trunk and hanging by it, as the island's tallIvy: kinds.js joins the two)
 export function plantOf(k, quality = 'potato') {
-  const [r, , wears] = WOODY[k], seed = 3 + KINDS.indexOf(k === 'ivy' ? 'tallIvy' : k), p = growPlant(r, { seed, quality, vary: 0 }), v = wears && growPlant(onSupport(RECIPE[wears], treeSupport(woodOf(r, { seed }), { limbs: false })), { seed, quality, vary: 0, support: treeSupport(woodOf(r, { seed }), { limbs: false }) }), at = {};
+  const [r, , wears] = WOODY[k], seed = 3 + KINDS.indexOf(k === 'ivy' ? 'tallIvy' : k), p = growPlant(r, { seed, quality, vary: 0 }), support = wears && treeSupport(woodOf(r, { seed }), { limbs: false }), v = wears && hugFoot(p, growPlant(onSupport(RECIPE[wears], support), { seed, quality, vary: 0, support }), support), at = {};
   const both = (a, b) => { const o = new a.constructor(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
   for (const [n, f, size] of [['position', 'position', 3], ['normal', 'normal', 3], ['uv', 'uv', 2], ['aWind', 'wind', 4], ['aCard', 'card', 3], ['aFace', 'face', 3], ['aColA', 'colA', 4], ['aColC', 'colC', 4]]) at[n] = { array: v ? both(p[f], v[f]) : p[f], size };
   return { index: v ? Uint32Array.from([...p.index, ...Array.from(v.index, (i) => i + p.position.length / 3)]) : p.index, at };

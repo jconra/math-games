@@ -7,7 +7,7 @@ import { Flora } from '../flora/lib/flora.js?v=55';
 import { makeFire, FIRE_U } from '../../shared/fire/fire.js?v=1';
 import { on } from './dials.js?v=2';
 import { CUT } from './swing.js?v=1';
-import { solidMaterial, logModel, modelOf } from './items.js?v=3';
+import { solidMaterial, logModel, modelOf } from './items.js?v=4';
 import { outline } from './frame.js?v=1';
 
 export const SPOT = { crate: [-2.2, -0.6], fire: [3.7, 0.6], pile: [-0.7, -4.6], stump: [-5.2, 1.2], start: [-0.4, 4.4] };

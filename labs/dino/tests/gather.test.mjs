@@ -7,9 +7,9 @@ import { inClearing, LANDING } from '../clearing.js?v=1';
 import { plantJungle, drawnHeight, KINDS, TREES } from '../jungle.js?v=5';
 import { DAYS, WOOD, STEPS, SHOOT, VERSION, givesWood, treeId, numberOf, growthAt, stepOf, stepGrowth, stumpDown, ripeAt, makeStore, waterHere } from '../gather.js?v=2';
 import { planFall, STATIONS } from '../fall.js?v=1';
-import { cutPlant, CUT } from '../cut.js?v=2';
-import { makeNotch } from '../notch.js?v=1';
-import { plantOf, furthest, WOODY } from './bark.mjs';
+import { stepsUp, HIGHER, OVER, cutPlant, CUT } from '../cut.js?v=3';
+import { makeNotch } from '../notch.js?v=2';
+import { plantOf, furthest, outline, past, WOODY } from './bark.mjs';
 import { step, things, STUMP } from '../walk.js?v=3';
 import { makeSight, inTheWay, SIGHTS } from '../sight.js?v=1';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url)));
@@ -92,9 +92,18 @@ test('the notch is a bite into the trunk: nothing of it past the bark, deeper wi
     }
   }
 });
+test('ivy goes up a trunk along its bark, from the ground: its stems do not stand off the foot like props', () => {
+  for (const q of ['potato', 'normal', 'gaming']) {
+    const T = plantOf('ivy', q), P = T.at.position.array, W = T.at.aWind.array, [r] = WOODY.ivy, n = growPlant(r, { seed: 3 + KINDS.indexOf('tallIvy'), quality: q, vary: 0 }).position.length / 3, tree = { index: T.index.filter((v, i) => T.index[i - i % 3] < n), at: T.at }, at = new Map(), off = [];
+    for (let i = n; i < P.length / 3; i++) { const y = P[i * 3 + 1]; if (W[i * 4 + 3] <= 200 || y < 0.02 || y > 1.5) continue; const k = Math.round(y * 50); if (!at.has(k)) at.set(k, outline(tree, k / 50 + 1.7e-5)); off.push(past(at.get(k), P[i * 3], P[i * 3 + 2])); }
+    off.sort((a, b) => a - b); const most = off[Math.floor(off.length * 0.95)]; assert.ok(off.length > 8 && most < 0.12, `${q}: ${off.length} corners of stems, all but one in twenty within ${most.toFixed(2)} m of the bark`);
+  }
+});
 test('the shader lines a gathered plant changes are still the library\'s', () => {
   const read = (f) => fs.readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8'), lib = read('../../flora/lib/flora.js') + read('../../flora/lib/moss.js');
   for (const [line, n] of [['vH.x = (wp.y - base.y) / sc;', 1], ['if (uWind.z > 0.0) wp.xyz += floraSway(', 1], ['vW = wp.xyz; vN =', 1], ['float a = t.a;', 1], ['bN.y', 2]]) assert.equal(lib.split(line).length - 1, n, line);
+  // (and a plant asked for without a shade is the one the stands ask for, shade 0: the library colours it by its seed, and grown ahead so, a new game's trees were another colour than the same game's opened again)
+  assert.ok(/const p = this\.grow\(id, opts\)/.test(lib) && /opts\.vary \?\? 0/.test(lib)); assert.ok(read('../kinds.js').includes('opts = { ...opts, vary: opts.vary ?? 0 };'));
   const F = lib.slice(lib.indexOf('const FRAG = '), lib.indexOf('const SHADOW_VERT')); assert.equal(F.split('mix(vec3(1.0), vec3(1.12, 1.0, 0.82), vary.z);').length - 1, 1);
 });
 
@@ -177,4 +186,7 @@ test('a trunk between the eye and him goes away whole in a moment; the one he ch
   // (the edge does not flicker: gone, it comes back only a little further out than where it went; his own eyes: nothing goes)
   S.update(0.3, [at(0.55, 2)], eye, him); assert.equal(S.gone[0][2], 1); assert.ok(inTheWay(at(0.7, 2), 0, 0, 0, 4, true)); S.update(1, [T], eye, null); assert.ok(S.gone.every((g) => g[2] === 0));
   const many = Array.from({ length: 7 }, (_, i) => at(0, 0.4 + i * 0.4, 0.05)); S.update(1, many, eye, him); assert.equal(S.gone.filter((g) => g[2] > 0).length, SIGHTS);
+});
+test('a tree on a bank is cut higher, so that its stump stands over the ground; on level ground, or a gentle slope, where it always was', () => {
+  for (const size of [0.6, 1, 1.4]) { assert.equal(stepsUp(0, size, 0.5), 0); assert.equal(stepsUp(0.15, size, 0.5), 0); for (let over = 0; over < 2.2; over += 0.1) { const k = stepsUp(over, size, 0.5), up = (0.5 + k * HIGHER) * size; assert.ok(up >= over + OVER - 1e-9, over + ' m of bank, cut at ' + up); if (k) assert.ok(up - HIGHER * size < over + OVER, 'no higher than it must'); } }
 });

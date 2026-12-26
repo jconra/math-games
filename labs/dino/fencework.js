@@ -17,7 +17,7 @@
 // here has a saw. The bark is the Flora Library's strips (labs/flora/lib/paint.js), as the island's trees wear them; the cut ends' rings follow kinds.js fellWood; the
 // rope's twist is Mathwood's (labs/buildings/parts.js ropeTexture), worked out in the shader.
 import * as THREE from 'three';
-import { LOOKS, GATE, turnOf, railsFor } from './fence.js?v=1';
+import { LOOKS, GATE, turnOf, railsFor } from './fence.js?v=2';
 import { GROUND_STEPS, morphBand } from './land.js?v=7';
 import { drawnHeight } from './jungle.js?v=5';
 import { barkIndex } from '../flora/lib/cells.js?v=50';
