@@ -26,7 +26,7 @@ const basis = (e, h) => { const y = h.clone().normalize(), x = e.clone().addScal
 // (right down to the ground: deeper than to a pet)
 REACH.ground ||= { lean: [0, 1.22], drop: [0, 0.62], dropCost: 0.75, roll: [0, 0.12], rollCost: 3 };
 // KNEELING: the hips and the lean at the work and right down at the ground, where each foot goes (left ahead, right behind on its toes)
-export const KNEEL = { down: 0.8, up: 0.75, hips: [[0, 0.5, 0.02], [0, 0.31, -0.01]], lean: [0.34, 1.3], curl: [0.2, 0.42], feet: [[0.155, 0, 0.3], [-0.11, 0.075, -0.4]], toes: 0.95 };
+export const KNEEL = { down: 0.8, up: 0.75, hips: [[0, 0.5, 0.02], [0, 0.31, -0.01]], lean: [0.34, 1.18], curl: [0.2, 0.42], feet: [[0.155, 0, 0.3], [-0.11, 0.075, -0.4]], toes: 0.95 };
 // where each part lies before them, by what it is; and the work: the head's joint, the way the handle goes and the way the blade faces, at the work,
 // on the ground, held up to be taken, and held out of the way beside the left knee (`by`) while the body bends down for the vines
 export const LIES = { stone: [[-0.27, 0.065, 0.36], [-0.05, 0.065, 0.42]], stick: [[-0.02, 0.035, 0.49], [-0.02, 0.035, 0.57]], vine: [[-0.44, 0.05, 0.26], [-0.52, 0.05, -0.04], [-0.54, 0.05, 0.5]], handaxe: [[-0.27, 0.05, 0.36]] };
