@@ -22,7 +22,7 @@ import { sunDirection, elevationOf } from '../../labs/dino/daylight.js?v=1';
 import { on as onIsland } from '../../labs/dino/dials.js?v=4';
 import { makeLab, EXPOSURE } from '../../labs/wormhole/lab.js?v=4'; import { COUNT } from '../../labs/wormhole/charge.js?v=3';
 import { landing } from './place.js?v=2';
-import { MEMORY, DIALS, TABLES, K, setDials, sceneOf } from './quality.js?v=6';
+import { MEMORY, DIALS, TABLES, K, setDials, sceneOf } from './quality.js?v=7';
 import { makeOpening, TIMES } from './opening.js?v=2';
 import { makeMeeting, turnsTo, LATE, TALK, LEAD } from './meeting.js?v=2';
 import { roundOff, makeWay, makeGuide, makeArrive } from './guide.js?v=2';
@@ -37,13 +37,13 @@ import { setHold } from '../../pi-nebula/src/moves.js';
 import { makePeople, turnTo, WHO } from './people.js?v=5';
 import { makeView } from './view.js?v=3';
 import { makeSigns } from './signs.js?v=4';
-import { makeSounds, throughDoor } from './sounds.js?v=5';
+import { makeSounds, throughDoor } from './sounds.js?v=6';
 import { makeFeet, surfaceOf } from './feet.js?v=2';
 import { partOf, makeShade, ghost } from './light.js?v=2';
-import { makeCarry, nameOf } from './carry.js?v=6';
-import { RULES } from './rules.js?v=5';
+import { makeCarry, nameOf } from './carry.js?v=7';
+import { RULES } from './rules.js?v=6';
 import { openSave, makeSaver } from './save.js?v=3';
-import { makeGather } from './gather.js?v=9';
+import { makeGather } from './gather.js?v=10';
 import { STAGE, MELT } from './stage.js?v=1';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), canvas = $('c'), HOLD = Q.has('hold'), clamp = THREE.MathUtils.clamp;
@@ -101,7 +101,7 @@ for (const [id, n] of listOf('give')) carry.give(id, n);
 // (walk up to a tree, a boulder, a bush, fresh water: gather.js)
 const gather = makeGather({ scene, camera, canvas, input, me, partner, view, ways, carry, sounds, isle: () => (lab.S.after ? isle : null), centre: [LANDED.x, LANDED.y, LANDED.z, 13], player: SAVE.player, floor: floorOf, math: Q.has('math') ? Q.get('math') !== '0' : BACK ? BACK.math : true, begun: BACK?.begun, saved: () => saver?.touch() }); gather.signPanel = signs.prompt.panel;
 // THE MAP (map.js): the small round one in a corner from the moment you are out, the large one on M. It stands on carry's own screen of light, and is stepped and drawn there
-import { makeIslandMap } from './map.js?v=3';
+import { makeIslandMap } from './map.js?v=4';
 carry.map = makeIslandMap({ carry, input, canvas, renderer, view, me, partner, name: people.name, isle: () => isle, out: () => opening.step === 'out', asking: () => gather.ask.isOpen, place: { x: LANDED.x, z: LANDED.z, r: 12.3 }, play: (n) => sounds.play(n) });
 
 // ── 3. where everyone is ──
@@ -236,7 +236,16 @@ function watch(dt) {
   const on = toFlash != null && watcher.here && clearOfDoor(planOf(partner.pos), true); shutting = on ? shutting + dt : 0; if (lab.S.after) return; const was = kept; kept = shutting > 0.3; const at = lab.keepShut('control', kept); if (kept && !was && at > 0.05) sounds.play('slides', { at: at3.door.copy(doorAt).setY(doorAt.y + 1.1) });
 }
 let kept = false; const insideOnly = (head, dir, want) => { const z = planOf(head)[1], dz = lab.toPlan(v0.copy(head).add(dir)).z - z; return dz > 0.05 ? Math.min(want, Math.max(0, (SHUT_AT - z) / dz)) : want; };
+// PLANNING AND BUILDING (base.js: P, the view from above, the fence that goes up): asked for once the door has been pushed open and never before. While it is up nothing else is
+// stepped, so everything stands still. ?plan= hands it lines to begin with (README), ?above= another way for the jungle to look from above
+let base = null, wanted = false; function planning(dt) {
+  if (!wanted && pushed && isleReady && !held && opening.step === 'out') { wanted = true; import('./base.js?v=1').then((m) => m.makeBase({ scene, camera, renderer, canvas, input, carry, gather, signs, sounds, view, ways, me, partner, name: people.name, isle, player: SAVE.player, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] },
+    may: () => opening.step === 'out' && !held && !hands.on && !door.moving, indoors: (p) => lab.indoors(p), saved: () => saver.touch(), had: HERE ? BACK.plan : null, given: Q.get('plan'), look: Q.get('above') })).then((b) => {
+    const drawn = carry.draw, keeps = SAVE.write; carry.draw = (r) => { drawn(r); b.draw(r); }; SAVE.write = (s) => keeps({ ...s, plan: b.plain() }); base = b; (function told() { if (window.__game) window.__game.base = b; else setTimeout(told, 30); })(); }).catch((e) => { console.error(e); oops('The planning could not be opened: ' + (e.message || e)); }); }
+  return base ? base.step(dt) : false;
+}
 function step(dt, ext = null) {
+  if (planning(dt)) return;
   clock += dt; ways.newFrame(); ways.tick(dt); slope.off();
   if (input.tap('KeyV')) eyes(); if (input.tap('KeyE') || input.tap('Enter')) use(); const look = ext?.look || input.takeLook(), zoom = input.takeZoom(), move = ext?.move || input.move, run = ext?.run ?? input.run;
   // (the way you push to go, in the plan: for whoever is in the doorway before you)

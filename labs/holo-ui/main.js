@@ -29,7 +29,7 @@ import { makeAsks } from './questions.js?v=1';
 import { makeBeam, fitHud } from './beam.js?v=7';
 import { makeMarks } from './marks.js?v=9';
 import { makeMap } from './map.js?v=8';
-import { makePlan } from './plan.js?v=7';
+import { makePlan } from './plan.js?v=8';
 import { makeMaking } from './make.js?v=1';
 import { makeKitBoard } from './kitboard.js?v=1';
 import { store, count, weight, hungerWord, thirstWord, bestTool, toolsIn } from './logic.js?v=7';
@@ -80,7 +80,7 @@ if (!board0) {
   stick = new Panel({ s: 1, w: 124, h: 124, depth: false, order: 57, items: false, draw: (g) => { g.beginPath(); g.arc(62, 62, 56, 0, 7); g.fillStyle = 'rgba(5, 26, 52, 0.32)'; g.fill(); glow(g, 1.2, INK.line, 0.7); g.beginPath(); g.arc(62, 62, 34, 0, 7); g.save(); g.globalAlpha = 0.4; glow(g, 0.8, INK.dim, 0.3); g.restore(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; g.beginPath(); g.arc(62, 62, 60, a - 0.22, a + 0.22); glow(g, 2.2, '#8ad6ff', 0.8); } } }); hud.add(stick.group);
   knob = new Panel({ s: 1, w: 52, h: 52, depth: false, order: 58, items: false, draw: (g) => { g.beginPath(); g.arc(26, 26, 20, 0, 7); g.fillStyle = 'rgba(110, 200, 255, 0.45)'; g.fill(); glow(g, 1.5, '#cfeeff', 1); } }); hud.add(knob.group);
   bag = new Panel({ s: 1, w: 104, h: 40, depth: false, order: 57, items: false, draw: (g, P) => { const hot = P.hit('bag', 0, 0, P.w, P.h, { bag: true }); drawFrame(g, 0, 0, P.w, P.h, { cut: [12, 0, 12, 0], inner: 0, grid: 0, film: hot ? 0.8 : 0.5, line: 1.2 }); write(g, 'Carrying', P.w / 2, 26, 13, { align: 'center', colour: INK.hot }); } }); hud.add(bag.group);
-  beam = A.beam = makeBeam(A); piles = A.piles = makePiles(A); A.asks = makeAsks(A); chop = A.chop = makeChop(A); crate = makeCrate(A); own = A.own = makeInventory(A); marks = makeMarks(A); map = makeMap(A, onMap()); plan = makePlan(A); walk = A.walk = makeWalk(A); making = makeMaking(A, { mode: () => mode, first: () => walk.first, keys, reset: () => reset(), mapOpen: () => map.open, bare: studio });
+  beam = A.beam = makeBeam(A); piles = A.piles = makePiles(A); A.asks = makeAsks(A); chop = A.chop = makeChop(A); crate = makeCrate(A); own = A.own = makeInventory(A); marks = makeMarks(A); map = makeMap(A, onMap()); plan = makePlan(A, { heightAt, grid: A.stage.grid, have: (id) => count(A.inv, id) + count(A.box, id) }); walk = A.walk = makeWalk(A); making = makeMaking(A, { mode: () => mode, first: () => walk.first, keys, reset: () => reset(), mapOpen: () => map.open, bare: studio });
   piles.put('wood', 6, ...SPOT.pile);
 }
 

@@ -9,6 +9,8 @@
 //   G.update(dt, { H, W })                 after carry.update and the camera: blows, falls, what lies ready, the sign (G.sign: signs.js `use`, or null)
 //   G.mate(dt)     your partner while a tree is cut: { to, v, face, look }, or null: their own business
 //   G.busy         you are at it: the page leaves your heading and the camera's swing alone         G.draw(renderer), G.warm(renderer)
+//   G.more         others who have something here to use, and who work at it by themselves (build.js: a planned fence, a gate): asked for what is here, its sign, the key, how you are walked and where
+//                  your partner is. Their things have `use`. They share the one sign, the card and the ring
 //   G.lying()      what is felled and not yet taken, as heaps for the save: the island does not keep a tree that lies (only its stump), so it is there as logs when the page is
 //                  opened again
 // ONE JOB AT A TIME (J): 'ask' the card is up, 'come' on the way to where you stand for it, 'work' the swings or the hand in the leaves. Walking off lets go of it at any moment
@@ -23,11 +25,11 @@ import { shapes as stones } from '../../labs/dino/rock.js?v=2';
 import { inside, BODY } from '../../labs/dino/walk.js?v=3';
 import { TRUNK_SHARE } from '../../labs/dino/jungle.js?v=6';
 import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js?v=2';
-import { RULES } from './rules.js?v=5';
-import { GOES } from './carry.js?v=6';
+import { RULES } from './rules.js?v=6';
+import { GOES } from './carry.js?v=7';
 import { turnTo } from './people.js?v=5';
-import { heardTree, heardStone } from './sounds.js?v=5';
-import { inFront, woodOf, stonesOf, berriesOf, swingsBy, tooThick, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=5';
+import { heardTree, heardStone } from './sounds.js?v=6';
+import { inFront, woodOf, stonesOf, berriesOf, swingsBy, tooThick, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=6';
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=3';
 import { standAt, contact } from './stand.js?v=1';
 import { makeBend } from './bend.js?v=1';
@@ -60,16 +62,19 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     // (what is felled and split and not yet taken, and what you put down)
     for (const f of felled) if (f.n > 0 && f.places) { if (f.lies) { const { from: a, to: b, r0, r1 } = f.lies; out.push({ kind: 'left', id: f.id, f, x: (a[0] + b[0]) / 2, z: (a[2] + b[2]) / 2, r: (r0 + r1) / 2, heading: Math.atan2(b[0] - a[0], b[2] - a[2]), half: Math.hypot(b[0] - a[0], b[2] - a[2]) / 2 }); } else for (const q of f.places) out.push({ kind: 'left', id: f.id, f, x: q.x, z: q.z, r: q.r }); }
     for (const q of carry.ground.list) if (!q.going && Math.hypot(q.x - p.x, q.z - p.z) < 3) out.push({ kind: 'heap', id: 'heap' + q.x + q.z, p: q, x: q.x, z: q.z, r: 0.25, last: q.fresh ? 3 : 0 });          // (what you put down to have room for this tree is not the next thing you pick up)
+    for (const m of G.more) m.here(p, out);
     return out;
   }
   const things = { list: [] }; const what = { tree: 'wood', stone: 'stone', berries: 'berries' }, full = (id) => carry.fits(id, 1) === 0;
   function signOf(t) {
     if (!t) return null; const touch = input.touch, S = { key: key(), text: '', dull: false, up: 0, aside: 12, at: null };
+    if (t.use) return by(t).sign(t, S);
     if (t.kind === 'left' || t.kind === 'heap') { const id = t.kind === 'left' ? t.f.id2 : t.p.id; S.text = full(id) ? FULL : 'Pick up the ' + id.replace('ironaxe', 'iron axe').replace('axe', t.p?.id === 'axe' ? 'stone axe' : 'axe'); const s = side(t); S.at = E.set(s[0], floor(s[0], s[1]) + 0.55, s[1]).clone(); return S; }
     if (t.kind === 'water') { S.text = WORD.water; S.at = E.set(t.x, t.level + 0.5, t.z).clone(); return S; }
     const axe = bestTool(carry.inv, RULES.splits); S.text = WORD[t.kind]; if (tooThick(t, axe)) { S.text = BETTER; S.dull = true; } else if (full(what[t.kind])) { S.text = FULL; } else if (t.kind !== 'berries' && !axe) { S.text = 'No axe'; S.dull = true; } else if (!G.math) { if (touch) S.key = 'Hold'; else S.text = 'Hold to ' + S.text.toLowerCase(); }
     const s = side(t), y = floor(t.x, t.z), up = t.kind === 'tree' ? 1.35 : t.kind === 'stone' ? clamp(t.high + 0.15, 0.7, 1.5) : clamp(t.height * 0.75, 0.8, 1.3); S.at = t.kind === 'tree' ? E.set(t.x, y + up, t.z).clone() : E.set((s[0] + t.x) / 2, y + up, (s[1] + t.z) / 2).clone(); S.aside = 16; return S;
   }
+  const by = (t) => G.more.find((m) => m.use && t.use) || null, others = () => G.more.some((m) => m.busy);
   const side = (t) => { const [m, ox, oz] = inside(t, me.pos.x, me.pos.z, 0); return m > 0 ? [me.pos.x, me.pos.z] : [me.pos.x + ox * m, me.pos.z + oz * m]; };
 
   const tooHigh = (t) => { const I = L(), s = I.felled.spotOf(numberOf(t.id)); return s ? s.y + I.felled.upOf(s) - floor(t.x, t.z) - BLOW.high : 0; };
@@ -99,6 +104,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   // ── the job ──
   function begin(t) {
     if (J || grip.busy || bend.on) return true; const id = what[t.kind];
+    if (t.use) { by(t).use(t); return true; }
     if (t.kind === 'heap') { if (full(t.p.id)) carry.room(); else carry.ground.lift(t.p); return true; }
     if (t.kind === 'left') { if (full(t.f.id2)) carry.room(); else gain(t.f); return true; }
     if (t.kind === 'water') { J = { t, state: 'come', auto: true, time: 0 }; J.to = toWater(t); return true; }
@@ -162,6 +168,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
       if (!g.out && J && J.from) { const k = ease(clamp(grip.w)); me.pos.x = J.from[0] + (g.stand[0] - J.from[0]) * k; me.pos.z = J.from[1] + (g.stand[1] - J.from[1]) * k; me.heading = wrap(J.from[2] + wrap(g.stand[2] - J.from[2]) * k); }
       return { ...out, move: NONE, run: false, clip: STAND };
     }
+    for (const m of G.more) { const o = m.before(dt, out, push); if (o) return o; }
     if (J && J.quit) letGo(); if (wayOut) { if (wayOut.h.state === 'falling' && !push) return { ...out, move: NONE, run: false, clip: STAND }; wayOut = null; }
     if (!J) return out; if (push) { letGo(); return out; }
     if (J.state === 'ask' || J.state === 'come') { const s = steer(dt); if (J.lost) { letGo(); return out; } if (J.state === 'come' && J.there) start(); return { ...out, ...s }; }
@@ -192,7 +199,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     if (looked <= dt) open();
     lying(dt);
     // the sign
-    if ((looked -= dt) <= 0) { looked = LOOK; things.list = J ? [] : here(); } const free = !J && !carry.open && !bend.on && !grip.busy && !wayOut && me.speed < 1.9; near = free ? inFront({ me: me.pos, yaw: view.yaw, things: things.list, shapes: ways.near(me.pos.x, me.pos.z), was: near }) : null; G.sign = signOf(near);
+    if ((looked -= dt) <= 0) { looked = LOOK; things.list = J || others() ? [] : here(); } const free = !J && !others() && !carry.open && !bend.on && !grip.busy && !wayOut && me.speed < 1.9; near = free ? inFront({ me: me.pos, yaw: view.yaw, things: things.list, shapes: ways.near(me.pos.x, me.pos.z), was: near }) : null; G.sign = signOf(near);
     view.over = grip.busy; carry.seen = view.own && !view.bodyShown && (grip.busy || bend.on); arms.show(carry.seen); ask.update(dt, camera, { W, H, held: false, touch: input.touch, top: tall ? 64 : 0, tall }); mouse();
     // (through your own eyes, unless you look elsewhere yourself: the head goes up to the question, down to the work, and after the tree as it goes over)
     if (view.own && performance.now() - input.lookedAt > 700) {
@@ -254,6 +261,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   // ── your partner ── clear of what you are at and out of your view of it, to watch; and there till you walk on, or till it is long over
   let watch = null, watched = 0, spot = null, spotFor = null, round = 0, from = null; const stay = (t) => { watch = { t }; watched = 0; from = [me.pos.x, me.pos.z]; };
   function mate(dt) {
+    if (!J && !watch) for (const m of G.more) { const g = m.mate(dt); if (g) return g; }
     if (!J && watch) { watched += dt; const fell = watch.h, over = fell ? watched > 9 || (fell.state !== 'falling' && watched > 1.2 && watch.landed && (watch.since = (watch.since || 0) + dt) > 1.2) : watched > 6 || Math.hypot(me.pos.x - from[0], me.pos.z - from[1]) > 0.8; if (over && !fell) watch = null; else if (over) stay(watch.t); }
     const t = J ? J.t : watch ? watch.t : null; if (!t) { spot = spotFor = null; return null; }
     if (spotFor !== t.id) { spotFor = t.id; const tree = t.kind === 'tree', I = L(), to = J && J.to || [me.pos.x, me.pos.z], eye = view.own ? null : [camera.position.x + to[0] - me.pos.x, camera.position.z + to[1] - me.pos.z];          // (the view as it will be, once you stand there)
@@ -270,17 +278,17 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   const on = (P, x, y, pad) => { const m = P.meet(aim(x, y)); return m && m.x > -pad && m.y > -pad && m.x < P.w + pad && m.y < P.h + pad ? m : null; }; let last = null, hot = false;
   function pressed(x, y, touch) { if (!ask.isOpen) return false; const m = on(ask.card, x, y, 0); if (!m) return false; const r = ask.card.at(m.x, m.y, touch ? 6 : 0); if (r) ask.click(r); return true; }
   // (before input.js sees it: a thumb on the ring is not the thumb that walks)
-  canvas.addEventListener('pointerdown', (e) => { if (G.math || finger != null || carry.open) return; const b = canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, pad = e.pointerType === 'touch' ? 26 : 6; if (!((G.sign && !G.sign.dull && near && what[near.kind] && G.signPanel && on(G.signPanel, x, y, pad)) || (J && ask.ring.group.visible && on(ask.ring, x, y, pad)))) return; e.stopImmediatePropagation(); e.preventDefault(); if (e.pointerType === 'touch') input.touch = true; finger = e.pointerId; try { canvas.setPointerCapture(finger); } catch (_) { /* gone already */ } if (!J && near) G.use(); }, true);
+  canvas.addEventListener('pointerdown', (e) => { if (G.math || finger != null || carry.open) return; const b = canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, pad = e.pointerType === 'touch' ? 26 : 6; if (!((G.sign && !G.sign.dull && near && (what[near.kind] || near.hold) && G.signPanel && on(G.signPanel, x, y, pad)) || ((J || others()) && ask.ring.group.visible && on(ask.ring, x, y, pad)))) return; e.stopImmediatePropagation(); e.preventDefault(); if (e.pointerType === 'touch') input.touch = true; finger = e.pointerId; try { canvas.setPointerCapture(finger); } catch (_) { /* gone already */ } if (!J && near) G.use(); }, true);
   for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(k, (e) => { if (e.pointerId === finger) finger = null; }, true); canvas.addEventListener('pointermove', (e) => { last = e.pointerType === 'touch' ? null : e; }); canvas.addEventListener('pointerleave', () => { last = null; });
   function mouse() { if (!ask.isOpen && !hot) return; const b = canvas.getBoundingClientRect(), m = ask.isOpen && last && !last.buttons ? on(ask.card, last.clientX - b.left, last.clientY - b.top, 0) : null, r = m && ask.card.at(m.x, m.y); ask.card.setHot(r ? r.id : null); hot = !!r; canvas.style.cursor = hot ? 'pointer' : ''; }
 
   // (for the save: every tree and stone begun, and how far: { id, swings, chops, done, b, side }; the one you are at as it is this moment)
   const kept = () => [...paid].map(([id, p]) => ({ id, ...p, done: J && J.t.id === id ? J.done : p.done })).filter((q) => q.chops || q.swings || q.done > 0);
   const G = {
-    math, ask, bend, front, begun: kept, sign: null, signPanel: null, felled, bites, before, update, mate, pressed, get job() { return J; }, get near() { return near; }, get things() { return things.list; },
-    get busy() { return !!J || grip.busy || bend.on || !!wayOut; }, get working() { return grip.busy; },
+    math, ask, bend, front, begun: kept, sign: null, signPanel: null, felled, bites, before, update, mate, pressed, more: [], get held() { return held; }, get job() { return J; }, get near() { return near; }, get things() { return things.list; },
+    get busy() { return !!J || grip.busy || bend.on || !!wayOut || others(); }, get working() { return grip.busy; },
     // (1: your legs are laid on sloping ground by slope.js; 0: the axe's swing or the crouch has the feet on it already)
-    get flat() { return 1 - Math.max(grip.w || 0, bend.k); }, stands: standFor_, use() { if (ask.isOpen || J || bend.on || wayOut) return true; return near ? begin(near) : false; }, letGo,
+    get flat() { return 1 - Math.max(grip.w || 0, bend.k); }, stands: standFor_, use() { if (ask.isOpen || J || bend.on || wayOut || others()) return true; return near ? begin(near) : false; }, letGo,
     lying: () => felled.filter((f) => f.n > 0).map((f) => { const p = f.lies ? f.lies.from : f.places ? [f.places[0].x, 0, f.places[0].z] : [f.t.x + 0.9, 0, f.t.z]; return { id: f.id2, n: f.n, x: +p[0].toFixed(2), z: +p[2].toFixed(2), turn: 0 }; }),
     draw(renderer) { if (!ask.card.group.visible && !ask.ring.group.visible) return; const auto = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth(); renderer.render(front, camera); renderer.autoClear = auto; },
     // everything drawn once behind the notice
