@@ -22,12 +22,26 @@ export function figureOf(lines) {
 }
 const nothing = (m) => { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); };
 
-export function makePicking({ scene, isle, carry, sounds, view, me, input, saved = () => {} }) {
+export function makePicking({ scene, camera, ways, lab, isle, carry, sounds, view, me, partner, input, saved = () => {} }) {
   const going = [], stood = new Map(), V = new THREE.Vector3(); let looked = 0; isle.loose.glint = CHOSEN.lies === 'B';
   // it leaves the ground (it is in the save as taken from this call on, and in the pack as on its way in), its wire standing where it lay until the beam comes for it
   function go(t) {
     const got = isle.take(t.id, { secs: SECS }); if (!got) return false; const at = new THREE.Vector3(...got.at), T = { m: figureOf(got.lines), at, t: 0, up: false, f: null, from: 1 }; T.m.position.copy(at); scene.add(T.m); going.push(T); const w = stood.get(t.id); if (w) { nothing(w.m); stood.delete(t.id); }
     sounds.play('taken', { at }); carry.take(got.kind, 1, [[at.x, at.y + 0.02, at.z], [at.x, at.y + 0.02, at.z]], { spread: [0.16, 0.05, 0.16], secs: 0.35, onLift: () => { T.up = true; } }); saved(); return true;
+  }
+  // THE SPARK over a loose thing is drawn over the leaves, so that it is found; through the lab's walls, a trunk, a boulder or a person it is not to be seen. One with any of them
+  // between it and the eye is sent far below
+  // (labs/dino/loosework.js has a spark's place in `sAt`, and writes it anew whenever what is drawn changes; so this is looked at every frame, a sixth of them felt for anew)
+  const walled = new Map(), solid = []; let sparks = null, beat = 0;
+  // (a thing that stands: does the line to the eye go through it, lower than its top)
+  const stands = (x, y, z) => { const e = camera.position, dx = x - e.x, dz = z - e.z, l2 = dx * dx + dz * dz || 1; for (const s of solid) { const k = clamp(((s.x - e.x) * dx + (s.z - e.z) * dz) / l2); if (k > 0.02 && k < 0.97 && Math.hypot(e.x + dx * k - s.x, e.z + dz * k - s.z) < s.r && e.y + (y - e.y) * k < s.top) return true; } return false; };
+  const wall = (x, y, z) => { if (stands(x, y, z)) return true; const e = camera.position, dx = x - e.x, dy = y - e.y, dz = z - e.z, l = Math.hypot(dx, dy, dz) || 1, n = Math.ceil(l / 0.3); for (let i = 1; i < n; i++) { const q = i / n, a = e.x + dx * q, b = e.z + dz * q; if (Math.hypot(a - lab.x, b - lab.z) < lab.r && ways.solidAt(a, e.y + dy * q, b)) return true; } return false; };
+  function behindWalls() {
+    beat++; if (!sparks) { if (beat % 30 === 1) sparks = scene.getObjectByName('loose sparks') || null; if (!sparks) return; } if (!sparks.visible) return; if (walled.size > 400) walled.clear();
+    if (beat % 6 === 1) { const e = camera.position, N = isle.near(e.x, e.z, 13); solid.length = 0; for (const t of N.trunks) solid.push({ x: t.x, z: t.z, r: t.r * 0.9, top: t.y != null ? t.y + 30 : 1e9 }); for (const b of N.boulders || []) solid.push({ x: b.x, z: b.z, r: b.r * 0.85, top: (b.y ?? isle.heightAt(b.x, b.z)) + (b.high || b.r) }); if (!view.own) solid.push({ x: me.pos.x, z: me.pos.z, r: 0.26, top: me.pos.y + 1.7 }); solid.push({ x: partner.pos.x, z: partner.pos.z, r: 0.26, top: partner.pos.y + 1.7 }); }
+    const at = sparks.geometry.attributes.sAt, A = at.array; let moved = false;
+    for (let i = 0; i < sparks.geometry.instanceCount; i++) { const o = i * 4, x = A[o], z = A[o + 2], y = A[o + 1] < -500 ? A[o + 1] + 1000 : A[o + 1], key = x * 8192 + z; let w = walled.get(key); if (w === undefined || (i + beat) % 6 === 0) walled.set(key, (w = wall(x, y + 0.2, z))); if (w !== A[o + 1] < -500) { A[o + 1] = w ? y - 1000 : y; moved = true; } }
+    if (moved) at.needsUpdate = true;
   }
   const L = {
     going, bend: null, busy: false, go,
@@ -48,7 +62,7 @@ export function makePicking({ scene, isle, carry, sounds, view, me, input, saved
         else if (T.over) { nothing(T.m); going.splice(i, 1); continue; } else { const w = ease(Math.min(1, T.t / 0.7)); T.m.position.y = T.at.y + 0.1 * w * (T.up ? 0 : 1) + 0.008 * Math.sin(HU.uTime.value * 2.2); }
         u.uK.value = k;
       }
-      if (CHOSEN.lies === 'C') wires(dt);
+      if (CHOSEN.lies === 'C') wires(dt); if (CHOSEN.lies === 'B') behindWalls();
     },
   };
   // the third way to show it: as you come near, its wire rises off it and turns there

@@ -78,9 +78,9 @@ export const RULES = {
     // STAND-IN: what is asked when you make something: 'A' the Hologram UI Lab's draft ladder (labs/holo-ui/making.js), at the step the child is on at the trees. makesum.js is
     // the one place that asks it
     asks: 'A',
-    // STAND-IN: what a tree or a boulder says while you carry no axe (?tells=): 'A' "Needs an axe" and no more; 'B' what the axe still wants as well; 'C' "Needs an axe" and over
+    // STAND-IN: what a tree or a boulder says while you carry no axe (?tells=): 'A' that it needs an axe, and what the axe still wants; 'B' "Needs an axe" and no more; 'C' "Needs an axe" and over
     // it the axe's own wire, the parts you have bright and the others faint
-    tells: 'B',
+    tells: 'A',
     // what can be made: only what has a use. (The lab has a spear too: 'spear' here puts it on the list)
     things: ['handaxe', 'axe'],
     // STAND-IN: the thickest trunk the sharp stone of set A goes through, as `cuts` says it for an axe; null: none, and it splits nothing either

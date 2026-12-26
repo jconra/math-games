@@ -40,14 +40,18 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
     people: { value: { you, hold: (id) => carry.hold(id), wrist: (v) => me.c.bones.WristL.getWorldPosition(v), get inHand() { return carry.hand; } } },
     // (facing: where the eyes behind you are, seen from you: three.js's own way of turning a camera)
     walk: { value: { stick: { x: 0, y: 0 }, get yaw() { return view.yaw + Math.PI; }, get first() { return view.own; }, goTo(x, z, at, then) { goal = { x, z, yaw: Math.atan2(at[0] - x, at[1] - z), then, t: 0, still: 0, from: [me.pos.x, me.pos.z, 0] }; }, stop() { goal = null; } } },
-    chop: { value: { get cardOpen() { return ask.isOpen && !K?.asking; }, get busy() { return !!gather.job; }, chips: { burst(v, _, n) { isle.felled?.bits.puff({ at: [v.x, v.y, v.z], r: 0.04, n: 1, colour: [0.62, 0.6, 0.55], chips: n, chip: [0.6, 0.6, 0.58], ground: floor(v.x, v.z), push: 0.3 }); } } } }, making: { value: null, writable: true },
+    chop: { value: { get cardOpen() { return ask.isOpen && !K?.asking; }, get busy() { return !!gather.job; }, chips: { burst(v, _, n) { isle.felled?.bits.puff({ at: [v.x, v.y, v.z], r: 0.04, n: 1, colour: [0.62, 0.6, 0.55], chips: n, chip: [0.6, 0.6, 0.58], ground: floor(v.x, v.z), push: 0.3 }); small(); } } } }, making: { value: null, writable: true },
   });
   const still = (on) => { if (RULES.pauses) isle.pause(on || document.hidden); };
+  // (bits.js throws chips of a size for a boulder: these come off a stone in the hand, a third of it)
+  function small() { const g = isle.felled?.bits.points.geometry.attributes, now = isle.felled?.bits.points.material.uniforms.bNow.value; if (!g) return; for (let i = 0; i < g.aFrom.count; i++) if (g.aFrom.getW(i) >= now && g.aLook.getW(i) === 2) g.aThrow.setW(i, g.aThrow.getW(i) * 0.35); g.aThrow.needsUpdate = true; }
   const page = {
     heightAt: floor, mode: () => 'walk', first: () => view.own, walks: () => pushT > 0 && !goal, mapOpen: () => !!carry.map?.open, bare: false, button: false, reset() {}, room: (id) => goesIn(pack, id), stand: (side) => stand(side), eyes(own) { if (view.own !== own) view.turnTo(own); }, sign(S) { sign = S; }, heard: (what, at) => play(what, at),
     asks: { q: (set, id) => { play('card opens'); still(true); return sum.q(set, id); }, paid: (id) => sum.paid(id), done(id) { still(false); play('card shuts'); sum.done(id); }, left() { still(false); play('card shuts'); }, made: (id) => { sum.made(id); left = false; }, on: { pick: (i, how) => { play(how.right ? 'right' : 'wrong'); } } },
   };
   const K = A.making = makeMaking(A, page); K.set = CHOSEN.set; K.way = way; K.switch(true);
+  // (the game's eyes have whoever you are in the middle of the picture, the lab's further left: with the question up they go to the right, so that its card stands beside the wire and not on it)
+  K.ways.B.leanAsk = [0.45, 0.4, -0.08, -0.38];
   // ("Make", beside "Carrying", in every way of making: way A's own page, or the pack put away and down to it. By touch it is the way in)
   if (way !== 'A') { carry.A.tabs.splice(1, 0, TAB); const click = carry.own.click; carry.own.click = (r) => { if (r.tab === 'make') { carry.show(false); soon = 0.5; return; } click(r); }; }
 
@@ -85,12 +89,12 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
 
   // ── a tree or a boulder while you carry no axe ──
   gather.bare = {
-    sign(t, S) { const n = next(pack), made = n.make && goesIn(pack, n.make); if (n.make) { S.text = made ? 'Make ' + AN(nameOf(n.make)) : FULL; S.dull = false; S.key = input.touch ? 'Tap' : 'E'; } else { S.dull = true; S.key = input.touch ? 'Tap' : 'E'; S.text = CHOSEN.tells === 'B' ? 'Needs an axe: ' + wants(pack) : 'Needs an axe'; } },
+    sign(t, S) { const n = next(pack), made = n.make && goesIn(pack, n.make); if (n.make) { S.text = made ? 'Make ' + AN(nameOf(n.make)) : FULL; S.dull = false; S.key = input.touch ? 'Tap' : 'E'; } else { S.dull = true; S.key = input.touch ? 'Tap' : 'E'; S.text = CHOSEN.tells === 'A' ? 'Needs an axe: ' + wants(pack) : 'Needs an axe'; } },
     use(t) { const n = next(pack); if (!n.make) return; if (!goesIn(pack, n.make)) { carry.room(); return; } start(n.make); },
   };
 
   // ── picking up ──
-  const L = makePicking({ scene, isle, carry, sounds, view, me, input, saved });
+  const L = makePicking({ scene, camera, ways, lab, isle, carry, sounds, view, me, partner, input, saved });
   L.bend = (t, touched) => {
     if (!idle() || gather.busy) return false; const S = you.grip.size, d = Math.hypot(t.x - me.pos.x, t.z - me.pos.z) || 1, l = 0.14 * S, f = 0.44 * S, yaw = Math.atan2(t.x - me.pos.x, t.z - me.pos.z) - Math.atan2(l, f), x = t.x - Math.cos(yaw) * l - Math.sin(yaw) * f, z = t.z + Math.sin(yaw) * l - Math.cos(yaw) * f; if (d < 0.02 || !ways.clear(me.pos.x, me.pos.z, x, z, me.pos.y)) return false;
     A.walk.goTo(x, z, [x + Math.sin(yaw), z + Math.cos(yaw)], () => { goal = null; K.hands.stoop({ x: t.x, y: t.y + t.high * 0.4, z: t.z }, touched); }); return true;
@@ -133,7 +137,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
 
   // ── the keys, before anything else has them ──
   function keys() {
-    if (input.tap(R.key)) { if (K.up || goal) { if (K.up || goal) shut(); } else if (may() && !carry.map?.open && (way === 'A' || !carry.open)) start(); }
+    if (input.tap(R.key)) { if (K.up || goal) shut(); else if (may() && !carry.map?.open && (way === 'A' || !carry.open)) start(); }
     if (!K.up) return; const go = input.tap('KeyE') | input.tap('Enter'); if (go && !K.asking && !K.job && gather.math) K.start(); if (way !== 'A') input.tap('KeyV');          // (down on one knee the view stands behind you: V waits till you are up)
     if (K.asking) return; if (way !== 'A' && !carry.open && input.tap('Escape')) { shut(); return; } if (K.job && way === 'A' && input.tap('Escape')) { shut(); return; } if (K.X.list.length > 1) for (let i = 1; i <= K.X.list.length; i++) if (input.tap('Digit' + i) | input.tap('Numpad' + i)) K.press('Digit' + i);
   }
@@ -178,7 +182,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   // the third way of telling what an axe takes: its wire over the sign, what you have of it bright
   let holo = null, holoK = 0; function hologram(dt) {
     if (CHOSEN.tells !== 'C') return; const n = gather.near, on = !!n && (n.kind === 'tree' || n.kind === 'stone') && !count(pack, 'axe') && !next(pack).make && idle(); holoK = clamp(holoK + (on ? dt / 0.4 : -dt / 0.3)); if (!holoK) { if (holo) { holo.group.removeFromParent(); holo.dispose(); holo = null; } return; }
-    const of = SETS[CHOSEN.set].of.axe; if (!holo) { holo = new Assembly('axe', { order: 34, n: units(of).length }); scene.add(holo.group); } holo.have = there(pack, of); holo.size = 0.5 * ease(holoK); holo.dim = 1.5; if (gather.sign) holo.group.position.copy(gather.sign.at).add(V.set(0, 0.42, 0)); holo.group.rotation.set(0, Math.atan2(camera.position.x - holo.group.position.x, camera.position.z - holo.group.position.z) + 0.4 * Math.sin(carry.A.t * 0.8), -0.3, 'YXZ'); holo.update(dt, ease(holoK));
+    const of = SETS[CHOSEN.set].of.axe; if (!holo) { holo = new Assembly('axe', { order: 34, n: units(of).length, depth: false }); scene.add(holo.group); } holo.have = there(pack, of); holo.size = 0.85 * ease(holoK); holo.dim = 2.8; if (gather.sign) holo.group.position.copy(gather.sign.at).add(V.set(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(0.5)).setY(gather.sign.at.y + 0.5); holo.group.rotation.set(0, Math.atan2(camera.position.x - holo.group.position.x, camera.position.z - holo.group.position.z) + 0.4 * Math.sin(carry.A.t * 0.8), -0.3, 'YXZ'); holo.update(dt, ease(holoK));
   }
   // MADE READY a little at a time, while you are still by the door: every shape the work needs, and the programs that draw it, so that nothing stops the picture when you first kneel
   const later = () => new Promise((go) => setTimeout(go, 60)); async function ready() {
