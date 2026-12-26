@@ -116,9 +116,9 @@ export const apartOf = (m, f) => (f.kind === 'hand' ? 0 : f.kind === 'trough' ? 
 // (which way round the food there is ground for it to stand on: by the lab, a cliff or deep water not every side is; radians from the side it comes from, null: none)
 const ROUND = [0, 0.4, -0.4, 0.7, -0.7, 1.2, -1.2, 1.8, -1.8, 2.5, -2.5, Math.PI];
 function sideOf(sim, a, m, f, ang) { for (const t of ROUND) { if (f.kind === 'hand' && Math.abs(t) > 0.7) break; const x = f.x + Math.cos(ang + t) * m.out, y = f.y + Math.sin(ang + t) * m.out; if (sim.world.canWalk(x, y, a) && labAt(sim, a, x, y) <= 0) return t; } return null; }
-// (the lab's own ground, which no animal walks on, physics.js clearingPosts: how far inside its edge a body's middle would be there; and the nearest place at that edge, on the animal's side)
+// (the lab's own ground, which no animal walks on, physics.js clearingPosts: how far inside its edge a body's middle would be there; and the place at that edge nearest to x, y: round it, if that is on the other side; for the lab's very middle, on the animal's own side)
 const labAt = (sim, a, x, y) => { const c = sim.world.clearing; return c ? c.r + a.bodyS + a.bodyR + 0.2 - Math.hypot(x - c.x, y - c.y) : -1; };
-function outside(sim, a, x, y) { if (labAt(sim, a, x, y) <= 0) return [x, y]; const c = sim.world.clearing, w = Math.atan2(a.y - c.y, a.x - c.x), R = c.r + a.bodyS + a.bodyR + 0.6; return [c.x + Math.cos(w) * R, c.y + Math.sin(w) * R]; }
+function outside(sim, a, x, y) { if (labAt(sim, a, x, y) <= 0) return [x, y]; const c = sim.world.clearing, far = Math.hypot(x - c.x, y - c.y) > c.r * 0.35, w = far ? Math.atan2(y - c.y, x - c.x) : Math.atan2(a.y - c.y, a.x - c.x), R = c.r + a.bodyS + a.bodyR + 0.6; return [c.x + Math.cos(w) * R, c.y + Math.sin(w) * R]; }
 function feeding(sim, a, m, f, near) {
   const T = TAME, tick = sim.tick, due = m.until && tick >= m.until;
   if (f) {
