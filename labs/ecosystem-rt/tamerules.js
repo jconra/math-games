@@ -1,0 +1,29 @@
+// THE NUMBERS OF FEEDING A PLANT EATER UNTIL IT TRUSTS YOU (tame.js has the rules, and the page reads these too: labs/dino/taming.js). Plain data.
+// ---- THE STAND-INS, every number of this file, and their one place: the game's maker has settled none of them yet ----
+export const TAME = {
+  // what it notices, metres: food in a hand, a heap on the ground, a trough
+  see: { hand: 30, heap: 30, trough: 70 },
+  // one feeding: so many berries, each so many kg; it wants none with its reserves above `full` (where a grazing one stops by itself)
+  mouthful: 6, berry: 0.045, full: 0.985,
+  // HOW LONG IT TAKES. sitting: so many feedings, one after another. days: one feeding a day counts, on so many days. size: more feedings the heavier it is
+  way: 'sitting', ways: { sitting: { feeds: 5 }, days: { days: 3 }, size: { kg: 100, feeds: 2, power: 0.35, most: 12 } },
+  // someone who runs at it (faster than `fast` m/s, within `near` metres) while it is thinking about food startles it: so much trust gone, `off` metres away, not again for `again` seconds.
+  // hurt by a hunter with someone it was beginning to trust within `by` metres: so much gone. Trust does not fade by itself (`fade`, a day of the island's); a tame one stays tame
+  scare: { fast: 2.6, near: 13, lose: 0.1, off: 9, again: 6 }, hurt: { by: 40, lose: 0.25 }, fade: 0,
+  // food put down: it comes only while people are at least so far from the food, metres, with no trust and with all of it (a trough: `trough`)
+  apart: { least: 12, tame: 1.5, trough: 6 },
+  // seconds: the first look before it comes, a stop on the way, its mouth at the food, chewing, how long it waits for more
+  look: [1.2, 3], stop: [1.5, 3.5], eat: 3, chew: [4, 6], ask: [9, 15],
+  // the stops on its way, as shares of the way still to go, by its trust: none any more above `bold`
+  stops: [0.55, 0.25], bold: 0.8, pace: [0.75, 1],
+  // a trough: feedings at one visit, and seconds till it comes again
+  visit: 3, again: [60, 120],
+  // MOUTH: how far its mouth is from its middle as it feeds, as a share of its length
+  mouth: 0.45,
+  // following: it sets off when you are `start` m past where it would stand, and stands its half length + `near` from you; the hardest it goes (1: a walk, 2: flat out)
+  follow: { near: 2.4, start: 2.5, hard: 1.9, wakes: 14 },
+  // about the lab, or where it was told to stay: free within r metres; about the lab it comes over when someone comes within `greet`, and looks `long` seconds
+  home: { r: 26, greet: 20, long: [5, 9] }, stay: { r: 7 },
+  // its own needs come first: it goes off to drink, or to graze, below the first, until the second (shares)
+  thirst: [0.4, 0.95], hunger: [0.35, 0.5],
+};

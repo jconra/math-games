@@ -50,6 +50,8 @@ export const CYCLES = {
   // (round eleven, a flyer on the ground: perched, looking about; in the air: mostly gliding, a few beats now and then)
   perch: { Perch: [3, 1, 2], Idle: [2, 1, 2] },
   air: { Glide: [3, 1, 2], Fly: [1.2, 3, 8] },
+  // (Mathozoic Island, slice 5: one that stands before someone's hand, or eats what they put down: taming.js. Its page names these itself, `mood` in the list)
+  hand: { Idle: [1, 2, 5] }, heap: { Eat: [1, 3, 6] },
   // (round twelve: a swimmer at the top for air plays Surface (stepSwim); a land animal is never in this state)
   breathe: { Idle: [1, 1, 2] },
 };
@@ -193,7 +195,7 @@ export function makeCrowd({ info, near = NEAR, gap = GAP } = {}) {
   }
   function stepOne(d, a, dt, nb) {
     d.seen = frame;
-    const mood = MOOD[a.state] || 'idle', moving = a.v >= STILL;
+    const mood = a.mood || MOOD[a.state] || 'idle', moving = a.v >= STILL;
     // (a change of mood or of travelling clip waits for the animal's own short pause: a herd never turns as one)
     const target = (moving ? 'm:' : 's:') + mood;
     if (target !== d.want) {
