@@ -18,6 +18,12 @@ test('four different answers, one right, and every wrong one with its why; the n
     assert.ok(q.help.length && q.help.every((h) => h.say && h.sum && h.pic && h.parts > 0), what); assert.ok(q.help[q.help.length - 1].last, what); assert.ok(!q.help[q.help.length - 1].sum.includes('= ' + q.right), what + ' gives it away'); assert.ok(q.lines.length === 2 && q.lines.every((l) => l.length < 90), what);
   }
 });
+// (a wrong answer is told what it truly is: on a side of 10 m the answer 10 is the metres, and "a post every metre" would be 11)
+test('what a wrong answer is told is true of it: the length itself is the metres, and only one more than it is a post every metre', () => {
+  let metres = 0; for (const R of [ring, line, bent]) for (let i = 0; i < 40; i++) { const q = ask(R, { kind: 'length', n: i % R.pieces.length, rand: () => (i * 0.37 + 0.11) % 1 }); if (q.id !== 'length') continue; const L = +q.lines[0].match(/(\d+) m long/)[1];
+    q.answers.forEach((a, k) => { const why = q.whys[k]; if (why && /a post every metre/.test(why)) assert.equal(a, L + 1, `${a} of ${L} m: ${why}`); if (why && a === L) { assert.match(why, /metres/, `${a} of ${L} m: ${why}`); metres++; } }); }
+  assert.ok(metres > 0);
+});
 test('Help\'s sums are true', () => { const f = { '+': (a, b) => a + b, '÷': (a, b) => a / b }; for (const R of [ring, line, bent, hand]) for (const k of KINDS) { if (k === 'length' && R === hand) continue; if (k === 'all' && (R === line || R === bent)) continue; if (k === 'two' && R === line) continue; const q = ask(R, { kind: k }); for (const h of q.help) { const m = /^(\d+) ([+÷]) (\d+) = (\d+|\?)/.exec(h.sum); if (!m) continue; assert.equal(f[m[2]](+m[1], +m[3]), m[4] === '?' ? q.right : +m[4], `${k}: ${h.sum}`); } } });
 test('the panel keeps back the number that is asked, till it is answered', () => {
   assert.deepEqual([...hides([ring], 20)], ['length']); assert.deepEqual([...hides([ring], 58)], ['logs']); assert.deepEqual([...hides([ring], 10)], []); assert.deepEqual([...hides([bent], 10)], ['length']); assert.deepEqual([...hides([line], 0)], ['posts']); assert.deepEqual([...hides([Object.assign(runOf([[0, 0], [12, 0], [12, 8], [0, 8]], true), { paid: true })], 58)], []);

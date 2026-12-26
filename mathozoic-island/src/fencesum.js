@@ -47,7 +47,7 @@ const MAKE = {
   },
   length(S, at) {
     const ok = (q) => q && FITS.length([q]), s = ok(S[at]) ? S[at] : S.find(ok), L = Math.round(s.long), n = L / 2 + 1, pic = { type: 'fence', posts: n, long: L }; return { lines: [`This side is ${L} m long, with a post every 2 m:`, 'how many posts?'], right: n, unit: 'posts', pic,
-      slips: [[n - 1, 'Those are the gaps. There is a post at both ends.'], [L, 'That is a post every metre.'], [n + 1, 'That is one too many.'], [L + 1, 'That is a post every metre.'], [n - 2, 'Two were missed.'], [2 * L, 'Share the length out, 2 m to a gap.']],
+      slips: [[n - 1, 'Those are the gaps. There is a post at both ends.'], [L, 'Those are the metres. A post comes every 2 m.'], [n + 1, 'That is one too many.'], [L + 1, 'That is a post every metre.'], [n - 2, 'Two were missed.'], [2 * L, 'Share the length out, 2 m to a gap.']],
       help: [{ say: 'A gap every 2 m. How many gaps?', sum: `${L} ÷ 2 = ${n - 1} gaps`, last: false, pic: { type: 'fence', posts: n, long: L, gaps: true, high: 84 }, parts: n - 1 }, { say: 'A post at the start, and one after every gap.', sum: `${n - 1} + 1 = ?`, last: true, pic: { type: 'fence', posts: n, last: true, high: 84 }, parts: n }] };
   },
   logs(S, at, R) {
