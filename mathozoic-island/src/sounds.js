@@ -28,6 +28,9 @@ export const SOUNDS = {
   'card opens': { patch: 'DINO — CARD OPENS', ...light }, 'card shuts': { patch: 'DINO — CARD SHUTS', ...light }, right: { patch: 'DINO — ANSWER RIGHT', ...light }, wrong: { patch: 'DINO — ANSWER WRONG', ...light }, 'help opens': { patch: 'DINO — HELP OPENS', ...light },
   'ring fills': { patch: 'DINO — RING FILLS', ...light }, 'ring full': { patch: 'DINO — RING FULL', ...light }, lifts: { patch: 'DINO — BEAM LIFTS', ...light, tone: true }, 'beam lands': { patch: 'DINO — BEAM LANDS', ...light }, full: { patch: 'DINO — PACK FULL', ...light },
   'inventory opens': { patch: 'DINO — INVENTORY OPENS', ...light }, 'inventory shuts': { patch: 'DINO — INVENTORY SHUTS', ...light },
+  // planning and building a fence (base.js, build.js, through.js). A name the Sound Lab has not got yet is passed over (`later`)
+  'plan opens': { patch: 'DINO — PLAN OPENS', ...light }, 'plan shuts': { patch: 'DINO — PLAN SHUTS', ...light }, 'post marked': { patch: 'DINO — POST MARKED', ...light }, 'ring closes': { patch: 'DINO — RING CLOSES', ...light },
+  'post set': { patch: 'DINO — POST SET', ...hand(4, 90) }, 'rail laid': { patch: 'DINO — RAIL LAID', ...hand(3, 60) }, 'piece down': { patch: 'DINO — PIECE DOWN', ...hand(4, 90) }, 'gate opens': { patch: 'DINO — GATE OPENS', ...hand(2, 30) }, 'gate shuts': { patch: 'DINO — GATE SHUTS', ...hand(2, 30) },
   day: { patch: 'DINO — AIR DAY', g: 1, echo: 0 }, night: { patch: 'DINO — AIR NIGHT', g: 1, echo: 0 },
 };
 // how big a thing sounds, 0 to 1: a tree by its height (a thin palm 0, 16 m a half, 30 m and over 1), a boulder by its width (a metre 0.1, five 0.6)

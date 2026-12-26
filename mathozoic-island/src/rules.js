@@ -45,4 +45,22 @@ export const RULES = {
   // STAND-IN: the map (map.js). small: how far from you the small round one sees, metres; large: what the large one shows: the whole 'island', or the land so many metres
   // round you; animals: are the animals near you marked on the small one; corner: where the small one is, with keys and by touch ('left' or 'right', low down)
   map: { small: 45, large: 'island', animals: false, corner: { keys: 'left', touch: 'right' } },
+  // PLANNING AND BUILDING A FENCE (base.js, above.js, build.js, fencesum.js): all of it stands in this one entry
+  plan: {
+    // STAND-IN: how the jungle looks from above while you plan: 'sunk' (the tall trees sink away, their trunks and crowns left as lines of light), 'light' (the whole island
+    // dimmed, and all that matters drawn in light), or 'plain' (nothing done)
+    look: 'sunk',
+    // STAND-IN: how a fence gets built: you bring wood to the line, and the pieces go up one after another from where you stand, as far as it goes. reach: metres from the line;
+    // hold: seconds the key is held with the math off; secs: a piece every so many seconds
+    reach: 2.4, hold: 1.4, secs: 0.95,
+    // STAND-IN: what a wood fence takes: logs only (a log makes 2 posts or 3 rails, the Hologram UI Lab's sum: plans.js); its rope is left out, for there is no way to make rope yet
+    rope: false,
+    // STAND-IN: what the question at a fence asks, by how far the child has got (the school guide's scale of their step at the trees: 0 kindergarten, 10 first grade, 20 second): the
+    // posts of one side counted, two sides added, all the sides added, posts from a length at one every 2 m, logs from posts and rails (fencesum.js)
+    ladder: [[0, 'posts'], [8, 'two'], [18, 'all'], [23, 'length'], [36, 'logs']],
+    // STAND-IN: how much of its wood a side gives back when it is taken down: all of it
+    back: 1,
+    // (and three more that are no number, each where it is done: your partner stands clear and watches while you build (build.js mate); a gate stays as you leave it, and your partner
+    // lets themselves through (through.js); a piece that cannot stand where it is planned is not built, and says why (plans.js build))
+  },
 };
