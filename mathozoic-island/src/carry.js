@@ -35,6 +35,8 @@ import { RULES } from './rules.js?v=7';
 import { makeNeeds, slowed, gait } from './needs.js?v=1';
 import { makeGround } from './ground.js?v=2';
 import { makeShade } from './light.js?v=3';
+// (picking up and making: the sticks and vines are things of the pack, and the axe looks as it is made, from before the pack is opened: parts.js, made.js)
+import './made.js?v=1';
 
 // how each kind goes up: metres round each place it lifts from, how long n of them take, and how big its lights are
 export const GOES = {
@@ -103,6 +105,8 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
     drink() { if (!C.fresh()) return 0; const got = needs.drink(rules.fresh); if (got > 0) { C.word('Drink ' + Math.round(vital.drink)); changed(); } return got; },
     // (the word's sheet grows to a longer line, its left end where it was)
     word(text, secs = 1.8) { say = text; sayFor = secs; const w = Math.max(260, Math.ceil(widthOf(text, 14)) + 34); if (w !== wordW) { wordW = w; word.size(w, 30); stand(); } word.dirty = true; word.show(true); },
+    // (the line under the bar said for something else that wants a key: craft.js, once all the parts of an axe are in the pack)
+    tell(text) { key = text; keyFor = 5.5; const w = Math.ceil(widthOf(key, 17)) + 64; if (w !== keyW) { keyW = w; tell.size(w, 34); stand(); } tell.dirty = true; tell.show(true); },
     // (straight into the pack, nothing shown: ?give=)
     give(id, n) { const k = add(inv, id, fits(inv, id, n, beam.onWay)); told(); return k; },
     show(on) { if (on && !S.on) return; own.show(on); },
