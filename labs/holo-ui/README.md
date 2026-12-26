@@ -18,10 +18,13 @@ stand-in boulder or a stand-in bush and asks any step of its ladder, or lets a p
 | M, P | the map, planning from above | the tabs on what you carry |
 | V | behind you, or your own eyes | Game window |
 | 1 to 4, H | answer, Help | tap |
+| C | make a thing (the Making window switches this on) | Make, or the Make tab |
 
 `?view=walk|crate|tree|fire|plan  ?math=0  ?you=woman  ?q=potato|normal|gaming` set how it opens
 (`?you=woman`: the woman is the player, the man her partner). `?studio`
 hides the lab's own windows and `?board` shows the ten things alone (both for pictures).
+`?make=A|B|C  ?set=A|B|C  ?show=A|B|C  ?take=A|B  ?step=1..12  ?parts` open it with making on (below); `?board=make` shows the first tools
+and their parts alone.
 
 ## What is where
 
@@ -43,6 +46,20 @@ hides the lab's own windows and `?board` shows the ten things alone (both for pi
 `node --test labs/holo-ui/tests/*.test.mjs`. After changing files: `node labs/holo-ui/tools/tags.mjs <the commit now live>` sets
 the `?v=` numbers.
 
+## Making a thing yourself: choices, not yet decided
+
+The **Making** window (off as the lab opens; `make.js` is the way in) tries out how the first axe comes to be. Nothing of it is in any game.
+
+- What lies on the ground (`ground.js`, places in `spots.js`): stones, sticks and vines. It shows with the sign only, with a glint of light running
+  over it, or with its wire rising off it; it is taken by bending down to it, or straight up the beam as you walk.
+- What the first axe is made of (`recipes.js`, models in `things.js`): two stones for a sharp stone in the fist, then a handle; a stone and a
+  stick; or a stone, a stick and two vines. Each part of a made thing is a model of its own (`Assembly`), a wire until it is there.
+- Where it is made: on a page beside what you carry (`makescreen.js`), with your hands, kneeling (`makeground.js`, `makehands.js`), or out of the
+  air with the beam run backwards (`makeair.js`). Math on asks on the trees' card, math off fills while E is held.
+- What is asked: `making.js`, a draft ladder of twelve steps in the form of `gathering.js`, its pictures in `makepics.js`. No game asks it.
+
+A part leaves the pack as it goes in, and all of them come back if it is put away half made.
+
 ## For the game: what you carry
 
 `inventory.js` `makeInventory(A)`, `beam.js` `makeBeam(A)`, `hungry.js` `makeHungry(parent)`, `figure.js` and `grip.js` serve this lab and
@@ -62,7 +79,6 @@ the head of the file); the lab's own is `onMap()` in `main.js`, the game's is `m
   `M.read(near, far)` when they are ready (`{ n, cell, data }`, a place of water with `WET` added). The graphics card reads a grid by the same sum as
   `maplogic.js` `landAt`; the net it is drawn on is held to the land's own places, so nothing slides as you walk
 - `M.warm(true, camera)`, a picture, `M.warm(false)`: everything drawn once behind a loading notice
-- The N on this lab's small map goes round the wrong way, as it always has (`north` in `onMap()`): left out, as in the game, it is where north is
 
 ## For the game: a question at a tree, a boulder, a bush
 
