@@ -46,7 +46,7 @@ test('the number keys: the same tool on the same key whichever slot it is in', (
   assert.deepEqual(toolsIn(store(100, 12, [['wood', 1], ['axe', 1]])), ['axe', null, null, null, null]); assert.deepEqual(toolsIn(store(100, 12, [['axe', 1], ['spear', 1]])), ['spear', 'axe', null, null, null]);
 });
 test('every number nobody has decided is in the one file, marked so, and nowhere else', () => {
-  const rules = readFileSync(new URL('rules.js', SRC), 'utf8'), body = rules.slice(rules.indexOf('export const RULES')); assert.deepEqual(Object.keys(RULES), ['carry', 'start', 'numbers', 'aDay', 'gives', 'fresh', 'hungry', 'save', 'wood', 'cuts', 'stone', 'berries', 'splits', 'swings', 'pauses', 'thirsty', 'map', 'who']);
-  assert.equal(body.split('STAND-IN').length - 1, 18); assert.ok(['none', 'door', 'partner'].includes(RULES.hungry.over)); for (const id of [...RULES.start.map((q) => q[0]), ...Object.keys(RULES.gives)]) assert.ok(ITEMS[id], id);
+  const rules = readFileSync(new URL('rules.js', SRC), 'utf8'), body = rules.slice(rules.indexOf('export const RULES')); assert.deepEqual(Object.keys(RULES), ['carry', 'start', 'numbers', 'aDay', 'gives', 'fresh', 'hungry', 'save', 'wood', 'cuts', 'stone', 'berries', 'splits', 'swings', 'pauses', 'thirsty', 'map', 'plan', 'who']);
+  assert.equal(body.split('STAND-IN').length - 1, 23); assert.ok(['none', 'door', 'partner'].includes(RULES.hungry.over)); for (const id of [...RULES.start.map((q) => q[0]), ...Object.keys(RULES.gives)]) assert.ok(ITEMS[id], id);
   for (const f of readdirSync(SRC).filter((n) => n !== 'rules.js')) { const t = readFileSync(new URL(f, SRC), 'utf8'); assert.ok(!/STAND-IN/.test(t), f + ' has a stand-in of its own'); if (/^(carry|needs|ground|save|gather|reach)\.js$/.test(f)) assert.ok(!/\b(store\(100|aDay: \{|pounds: \d|gives: \{)/.test(t.replace(/^\s*\/\/.*$/gm, '')), f); }
 });

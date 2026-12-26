@@ -8,7 +8,7 @@
 // A number in the address (?q=potato|normal|gaming) pins a tier, as in the labs.
 import { memoryFor } from '../../shared/quality.js';
 import { governorFor, dialsFrom } from '../../shared/governor.js';
-import { DIALS as ISLAND } from '../../labs/dino/dials.js?v=4';
+import { DIALS as ISLAND, BUILT } from '../../labs/dino/dials.js?v=4';
 import { DIALS as LAB } from '../../labs/wormhole/dials.js?v=3';
 import { DIALS as HOLO } from '../../labs/holo-ui/dials.js?v=2';
 
@@ -17,6 +17,8 @@ export const MEMORY = memoryFor({ rungs: 'mathozoic.governor', choice: 'mathozoi
 // A LAB'S DIAL AS THIS GAME TURNS IT. The governor's potato is every dial at its lowest step, so a dial whose lab has it higher than
 // that on potato is either cut from below (from: the lab's step that is this game's lowest) or let go lower (its tiers given)
 const as = (d, { from = 0, tiers = d.tiers.map((t) => Math.max(0, t - from)) } = {}) => ({ name: d.name, label: d.label, about: d.about, steps: d.steps.slice(from), values: d.values.slice(from), tiers, get step() { return d.step - from; }, get value() { return d.value; }, set: (s) => d.set(s + from) });
+// (the planning view's own: from how far off the middle of the picture the sunk trees are left as light)
+export const PLANNED = { name: 'planMarks', label: 'Trees in light while you plan', about: 'The trees that make way while you plan a fence from above: how far out each is left standing as lines of light.', steps: ['near', 'all'], values: [36, 72], tiers: [0, 1, 1], step: 1, get value() { return PLANNED.values[PLANNED.step]; }, set(s) { PLANNED.step = Math.max(0, Math.min(1, Math.round(s))); } };
 // (the start menu's own, table.js: how near someone at the table must be, metres, to be drawn with all their triangles, not with the crew kit's far copies)
 const AT_TABLE = { name: 'atTable', label: 'People at the table', about: 'How finely the people round the conference table are drawn when they are further off', steps: ['plain further off', 'whole'], values: [1.9, Infinity], tiers: [0, 1, 1], step: 1, get value() { return AT_TABLE.values[AT_TABLE.step]; }, set(s) { AT_TABLE.step = Math.max(0, Math.min(1, s)); } };
 export const DIALS = {
@@ -35,9 +37,11 @@ export const DIALS = {
    labLamps: as(LAB.labLamps, { tiers: [0, 1, 1] }), labInsides: as(LAB.labInsides, { tiers: [0, 1, 1] }), labRoof: as(LAB.labRoof, { tiers: [0, 1, 1] }), labEdge: as(LAB.labEdge),
   // the holograms' (labs/holo-ui/dials.js; its plants, shadows and sharpness are its own little stage's)
   beam: as(HOLO.beam), rays: as(HOLO.rays), turning: as(HOLO.turning), relief: as(HOLO.relief), flicker: as(HOLO.flicker), scan: as(HOLO.scan), grid: as(HOLO.grid), writing: as(HOLO.writing),
+  // what is planned and built: the fences' own two (labs/dino/dials.js BUILT), and the view from above
+  fenceFine: as(BUILT.fenceFine), fenceFull: as(BUILT.fenceFull), planMarks: as(PLANNED),
 };
 // what to give up first: what is missed least at its head
-export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'rays', 'bark', 'soil', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
+export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'rays', 'fenceFine', 'bark', 'soil', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
 export const FAST = ['animals'];
 
 // WHEN THE SCENERY MAY CHANGE. now: { white (0 to 1), after (the experiment is over), inControl (you are in the control room), door (0 shut
