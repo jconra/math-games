@@ -2,7 +2,7 @@
 // What is kept is what a camera standing at `eye` (or within `sway` metres of it) and looking down `look` can see at all: no back of anything, nothing
 // behind it. Every zone's parts of one material are laid together, so the room is one draw a material. Each number is kept as finely as it is seen
 // (places to a tenth of a millimetre or so, the light in the very steps light/*.bake keeps it in), and the lot is packed.
-import { MAGIC, LIGHTLOG } from './roomfile.js?v=1';
+import { MAGIC, LIGHTLOG } from './roomfile.js?v=2';
 import { signature } from '../../pi-nebula/kit/bakefile.js';
 
 const LISTS = ['solid', 'floor', 'decal', 'screen', 'glow', 'glass'];

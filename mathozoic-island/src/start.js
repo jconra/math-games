@@ -4,22 +4,22 @@
 // its projector, and the slides. Once that picture is up: the rest of the room, the people round the table (table.js), and then the game. Keep it so: tools/first.mjs counts what is asked for before the first picture, and a test holds it down.
 // A saved game, ?at=, ?quick and ?hold have no slides: main.js is asked for at once, and starts behind the turning rings as it always has.
 //   window.__start, for the rigs: { took, deck, P (pick.js), G (picking.js), table, next(), back(), pick(k), where(k), done, frames }
-import { STAGE, MELT } from './stage.js?v=1';
-import { RULES } from './rules.js?v=6';
-import { openSave } from './save.js?v=3';
+import { STAGE, MELT } from './stage.js?v=2';
+import { RULES } from './rules.js?v=7';
+import { openSave } from './save.js?v=4';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), T = window.__start = { took: {}, frames: [] }, took = (k) => { T.took[k] ??= Math.round(performance.now()); };
 const SAVE = openSave({ rules: RULES, fresh: Q.has('new'), you: Q.get('you') });
-took('begun'); if (SAVE.island || Q.has('at') || Q.has('quick') || Q.has('hold')) { rings(); import('./main.js?v=18'); } else slides().catch((e) => {
+took('begun'); if (SAVE.island || Q.has('at') || Q.has('quick') || Q.has('hold')) { rings(); import('./main.js?v=19'); } else slides().catch((e) => {
   // (no slides after all: a file did not come, say. The game is made as it is without them, behind the rings; the console says why)
-  console.error(e); if (STAGE.on) return window.__oops?.(e.stack || e.message || e); rings(); import('./main.js?v=18');
+  console.error(e); if (STAGE.on) return window.__oops?.(e.stack || e.message || e); rings(); import('./main.js?v=19');
 });
 function rings() { $('wait').classList.remove('later'); }
 
 async function slides() {
   // (all of it at once: none of these waits for another to be read, nor the saved room for the file that opens it)
   const coming = fetch(new URL('../../labs/wormhole/light/conf.room', import.meta.url)); coming.catch(() => {});
-  const [THREE, { installAir }, { makeOneRoom, openRoom, SEAT, WHOLE }, { makeProjector, PICTURE }, { EXPOSURE }, { landing }, { MEMORY, DIALS, setDials }, { SLIDES }, { makeDeck }, { makePainter, SHEET }, { makeMachine }, { YARD }, { makePick }, { makePicking, GOES }, { makePictures }, saved] = await Promise.all([import('three'), import('../../labs/dino/air.js?v=2'), import('../../labs/wormhole/oneroom.js?v=1'), import('../../labs/wormhole/projector.js?v=1'), import('../../labs/wormhole/stand.js?v=1'), import('./place.js?v=2'), import('./quality.js?v=7'), import('./slides.js?v=1'), import('./deck.js?v=1'), import('./slidepaint.js?v=1'), import('./machine.js?v=1'), import('../../labs/wormhole/calm.js?v=1'), import('./pick.js?v=1'), import('./picking.js?v=1'), import('./pictures.js?v=1'), import('../../labs/wormhole/oneroom.js?v=1').then((m) => m.openRoom(coming))]); took('files');
+  const [THREE, { installAir }, { makeOneRoom, openRoom, SEAT, WHOLE }, { makeProjector, PICTURE }, { EXPOSURE }, { landing }, { MEMORY, DIALS, setDials }, { SLIDES }, { makeDeck }, { makePainter, SHEET }, { makeMachine }, { YARD }, { makePick }, { makePicking, GOES }, { makePictures }, saved] = await Promise.all([import('three'), import('../../labs/dino/air.js?v=2'), import('../../labs/wormhole/oneroom.js?v=2'), import('../../labs/wormhole/projector.js?v=1'), import('../../labs/wormhole/stand.js?v=1'), import('./place.js?v=2'), import('./quality.js?v=8'), import('./slides.js?v=2'), import('./deck.js?v=2'), import('./slidepaint.js?v=2'), import('./machine.js?v=1'), import('../../labs/wormhole/calm.js?v=2'), import('./pick.js?v=1'), import('./picking.js?v=1'), import('./pictures.js?v=1'), import('../../labs/wormhole/oneroom.js?v=2').then((m) => m.openRoom(coming))]); took('files');
   // the page's one renderer, as main.js would make it, and its haze, before any material
   installAir(THREE); const canvas = $('c'), renderer = new THREE.WebGLRenderer({ canvas, antialias: MEMORY.wantAntialias(), powerPreference: 'high-performance', preserveDrawingBuffer: navigator.webdriver === true }); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = EXPOSURE; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; setDials(MEMORY.chooseTier(renderer).tier);
   // the room, standing where the lab will; the same kinds of lamps in its scene as in the game's (island.js setScene), so that the programs made for it serve there too
@@ -89,6 +89,6 @@ async function slides() {
   async function more() {
     pictures.first(); openRoom(fetch(WHOLE)).then((all) => STAGE.frame(() => { if (over) return; room.whole(all); G.whole = true; took('whole'); })).catch((e) => console.warn('Mathozoic Island: the rest of the room did not come', e));
     try { const { makeTable } = await import('./table.js?v=1'); if (!over) { const N = G.table = STAGE.table = makeTable({ renderer, scene, camera, env: room.env, lab: { matrix: plan, heading: at.heading, y: at.y }, looks: P.look, first: () => P.id, turn: () => new Promise((go) => STAGE.frame(() => setTimeout(go, 0))), onHere: (id) => took('here ' + id) }); await N.all; took('everyone'); } } catch (e) { console.error(e); G.table = STAGE.table = null; }
-    import('./main.js?v=18').catch((e) => window.__oops?.(e.stack || e.message || e));
+    import('./main.js?v=19').catch((e) => window.__oops?.(e.stack || e.message || e));
   }
 }
