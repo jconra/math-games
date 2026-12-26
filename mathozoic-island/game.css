@@ -27,7 +27,7 @@ html, body { margin: 0; height: 100%; background: #05080a; overflow: hidden; ove
 .slides .mi-eyes, .slides .mi-help { display: none; }
 .mi-eyes:focus-visible { outline: 2px solid #bfe9ff; outline-offset: 2px; }
 /* the slides that ask who you are (start.js): on to the next person, at the window's own edges; and the field that takes a typed name, never seen: its letters are on the screen */
-.mi-side { position: fixed; z-index: 4; top: 50%; width: 64px; height: 132px; margin: -66px 0 0; padding: 0; border: 0; background: none; color: #9fdcff; opacity: .72; cursor: pointer; display: grid; place-items: center; touch-action: manipulation; filter: drop-shadow(0 0 6px rgba(60, 170, 255, .55)); }
+.mi-side { position: fixed; z-index: 4; top: 50%; width: 64px; height: 132px; margin: -66px 0 0; padding: 0; border: 0; background: none; color: #9fdcff; opacity: .72; cursor: pointer; display: grid; place-items: center; touch-action: manipulation; -webkit-tap-highlight-color: transparent; filter: drop-shadow(0 0 6px rgba(60, 170, 255, .55)); }
 .mi-side[hidden] { display: none; }
 .mi-side.left { left: max(4px, env(safe-area-inset-left)); }
 .mi-side.right { right: max(4px, env(safe-area-inset-right)); }
