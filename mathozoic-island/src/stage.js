@@ -4,6 +4,7 @@
 //   on           the slides are up: the picture is the start's
 //   renderer     the page's one renderer, made already (null: make it)
 //   frame(fn)    fn on the next frame, before the start draws its own picture: whatever main.js draws meanwhile is never seen
+//   pace         how many milliseconds of a frame the making may take: few while the view is on its way to someone, so that it goes smoothly
 //   table        the people round the table (table.js), made already; null: there are none yet, and main.js makes them itself
 //   chosen()     a promise: the two of you, { me, partner } as cast.js tidyTwo gives them, once the player has gone past both slides that ask; from then on it can't be changed
 //   math()       are there to be questions (null: nobody has said)
@@ -14,4 +15,4 @@
 //                hologram of the machine, to be let go
 // (seconds one slide takes to melt into the next, by the clock and not by the picture: two slides' words over each other can't be read)
 export const MELT = 0.25;
-export const STAGE = { on: false, renderer: null, frame: (fn) => requestAnimationFrame(fn), table: null, chosen: async () => null, math: () => null, mark() {}, ready() {}, glide: () => false, picture: null };
+export const STAGE = { on: false, renderer: null, frame: (fn) => requestAnimationFrame(fn), pace: 24, table: null, chosen: async () => null, math: () => null, mark() {}, ready() {}, glide: () => false, picture: null };
