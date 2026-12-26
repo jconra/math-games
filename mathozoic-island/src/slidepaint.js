@@ -2,8 +2,10 @@
 // letters: on a phone held upright the whole picture is as wide as a thumb is long. Nothing on it moves, so it is painted once a slide, and again
 // when a choice is lit or the last slide's number changes. LOOKS: ways it could look, side by side for the game's maker (?look=B)
 //   const P = makePainter({ make: (w, h) => canvas })   P.paint(canvas, slide, state) -> the places that can be pressed: [{ k: 0 | 1 | 'back' | 'on', x, y, w, h }], shares of the sheet from its top left
-//   state: { chosen, lit, fixed, share, ready, nr, of, touch, look }
-import { HINTS } from './slides.js?v=1';
+//   (on the slides that ask who you are the places are pickpaint.js's own)
+//   state: { chosen, lit, fixed, share, ready, nr, of, back, touch, look, pick }
+import { HINTS } from './slides.js?v=2';
+import { paintPick } from './pickpaint.js?v=1';
 export const SHEET = [1600, 800];
 const [W, H] = SHEET, FONT = '"Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif', TAU = Math.PI * 2;
 export const LOOKS = {
@@ -31,7 +33,8 @@ export function makePainter({ make }) {
     const left = 96, big = S.waits && st.ready ? S.then : S.big, lines = S.waits && st.ready ? S.thenLines : S.lines || [];
     // (one size for all that stand side by side: the largest at which the longest still fits)
     const fits = (list, px, wide, bold = false) => { g.font = `${L.thin ? 300 : bold ? 600 : 400} ${px}px ${FONT}`; const m = Math.max(...list.map((s) => g.measureText(s).width)); return m > wide ? px * wide / m : px; };
-    if (S.choices) {
+    if (S.picks) paintPick({ g, L, LOOKS, text, fits, area, W, H, FONT }, S, st);
+    else if (S.choices) {
       text(big, left, 176, 112, { bold: true, wide: W - 2 * left }); const n = S.choices.length, gap = 44, w = (W - 2 * left - gap * (n - 1)) / n, y = 250, h = 420;
       const sw = Math.min(210, w * 0.32), room = w - sw - 116, bigs = fits(S.choices.map((c) => c.big), 128, room, true), smalls = fits(S.choices.map((c) => c.small), 58, room);
       S.choices.forEach((c, i) => {
@@ -49,8 +52,8 @@ export function makePainter({ make }) {
     }
     // (the foot: what goes on, which slide this is, back)
     const fy = H - 52, small = st.touch ? 54 : 40; text(`${st.nr} / ${st.of}`, W - left, fy, small, { c: L.foot || L.soft, align: 'right' });
-    if (!(S.waits && !st.ready)) text(S.choices ? (st.touch ? HINTS.chooseTouch : HINTS.choose) : st.touch ? HINTS.touch : HINTS.keys, W / 2, fy, small, { c: L.soft, align: 'center' });
-    if (st.nr > 1) { arrow(g, left + 22, fy - 14, -1, L.soft); area('back', 0, H - 130, 240, 130); }
+    if (!(S.waits && !st.ready) && !S.picks) text(S.choices ? (st.touch ? HINTS.chooseTouch : HINTS.choose) : st.touch ? HINTS.touch : HINTS.keys, W / 2, fy, small, { c: L.soft, align: 'center' });
+    if (st.back ?? st.nr > 1) { arrow(g, left + 22, fy - 14, -1, L.soft); area('back', 0, H - 130, 240, 130); }
     return areas;
   }
   return { paint };
@@ -58,14 +61,10 @@ export function makePainter({ make }) {
 const arrow = (g, x, y, way, c) => { g.strokeStyle = c; g.lineWidth = 7; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - way * 11, y - 20); g.lineTo(x + way * 11, y); g.lineTo(x - way * 11, y + 20); g.stroke(); };
 // the small pictures on the choices, about `h` high round (x, y)
 function sign(g, kind, x, y, h, c) {
+  if (!kind) return;
   g.save(); g.translate(x, y); g.scale(h / 300, h / 300); g.strokeStyle = g.fillStyle = c; g.lineWidth = 9; g.lineCap = g.lineJoin = 'round';
-  if (kind === 'man' || kind === 'woman') {
-    g.beginPath(); g.ellipse(0, -62, 46, 56, 0, 0, TAU); g.stroke(); g.beginPath();
-    if (kind === 'man') { g.moveTo(-46, -76); g.quadraticCurveTo(-52, -132, 0, -134); g.quadraticCurveTo(54, -132, 46, -76); g.quadraticCurveTo(20, -104, -46, -76); g.fill(); } else { g.moveTo(-46, -52); g.quadraticCurveTo(-64, -138, 4, -136); g.quadraticCurveTo(66, -130, 48, -52); g.quadraticCurveTo(34, -100, -6, -104); g.quadraticCurveTo(-38, -92, -46, -52); g.fill(); g.beginPath(); g.moveTo(40, -112); g.quadraticCurveTo(98, -84, 74, 16); g.lineWidth = 20; g.stroke(); g.lineWidth = 9; }
-    g.beginPath(); g.moveTo(-98, 136); g.quadraticCurveTo(-96, 34, -24, 20); g.lineTo(0, 52); g.lineTo(24, 20); g.quadraticCurveTo(96, 34, 98, 136); g.stroke(); g.beginPath(); g.moveTo(0, 52); g.lineTo(0, 136); g.stroke();
-  } else {                                                 // ('sums'; 'none': the same, struck through)
-    if (kind === 'none') g.globalAlpha *= 0.5; for (const [a, b, s] of [[-52, -52, '+'], [52, -52, '−'], [-52, 58, '×'], [52, 58, '÷']]) { g.font = `600 130px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, a, b); }
-    if (kind === 'none') { g.globalAlpha *= 2; g.lineWidth = 14; g.beginPath(); g.moveTo(-104, 108); g.lineTo(104, -104); g.stroke(); }
-  }
+  // ('sums'; 'none': the same, struck through)
+  if (kind === 'none') g.globalAlpha *= 0.5; for (const [a, b, s] of [[-52, -52, '+'], [52, -52, '−'], [-52, 58, '×'], [52, 58, '÷']]) { g.font = `600 130px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, a, b); }
+  if (kind === 'none') { g.globalAlpha *= 2; g.lineWidth = 14; g.beginPath(); g.moveTo(-104, 108); g.lineTo(104, -104); g.stroke(); }
   g.restore();
 }

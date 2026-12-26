@@ -13,7 +13,7 @@ import { makeMaterials, kitTextures, U as KU } from '../../pi-nebula/kit/materia
 import { SCREEN_RECT } from '../../pi-nebula/kit/tex.js';
 import './lean.js?v=1';
 import { smoothLetters, paintScreens } from './signs.js?v=6';
-import { labLit } from './onpeople.js?v=3';
+import { labLit } from './onpeople.js?v=4';
 import { makeCharge, LIT } from './charge.js?v=3';
 import { clockFace } from './rooms/control.js?v=4';
 import { contentsOf } from './parts.js?v=11';
@@ -21,17 +21,17 @@ import { loadModels, modelMaterials, glowing, MODEL_MATS } from './models.js?v=2
 import { PLAN, radiusAt, whole } from './plan.js?v=5';
 import { building, TANK, TANKS, waterLeft } from './building.js?v=11';
 import { lightOf, loadLight } from './light.js?v=4';
-import { makeCutter, cutMaterial, calm, stampPieces, BALL, CAPPED } from './cut.js?v=12';
+import { makeCutter, cutMaterial, calm, stampPieces, BALL, CAPPED } from './cut.js?v=13';
 import { DAY } from './daylight.js?v=2';
 import { LIGHT } from './emergency.js?v=4';
 import { seen, lightsOn, roomAt } from './see.js?v=4';
-import { makeWorld, SUN, YARD } from './world.js?v=12';
+import { makeWorld, SUN, YARD } from './world.js?v=13';
 import { STAND, STAND_GLSL, EXPOSURE, standAt, standUniforms, held } from './stand.js?v=1';
-import { makeFooting } from './footing.js?v=4';
+import { makeFooting } from './footing.js?v=5';
 import { walkShapes } from './walk.js?v=1';
 import { makeExperiment } from './experiment.js?v=1';
 import { makeProjector } from './projector.js?v=1';
-import { LOW, glassAt } from './oneroom.js?v=1';
+import { LOW, glassAt } from './oneroom.js?v=2';
 import { SEATS, WAY, WINDOW, DOOR, wayOut } from './places.js?v=3';
 import { on, setTier } from './dials.js?v=3';
 

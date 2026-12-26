@@ -2,7 +2,7 @@
 //   node labs/wormhole/tools/remake.mjs              everything: where the maker's models are solid, every room's light; then check
 //   node labs/wormhole/tools/remake.mjs fab conf     only those rooms' light (a room helper, while working); then check
 //   node labs/wormhole/tools/remake.mjs light        every room's light      ... solid   only where the models are solid
-//   node labs/wormhole/tools/remake.mjs room         the conference room as one seat sees it (light/conf.room: made with the conf room's light too)
+//   node labs/wormhole/tools/remake.mjs room         the conference room as one seat sees it, and whole (light/conf.room, conf-whole.room: made with the conf room's light too)
 //   node labs/wormhole/tools/remake.mjs check        change nothing: does the light fit, are the sizes true, what does each room weigh
 //   node labs/wormhole/tools/remake.mjs sizes        the same, and every thing's triangles and measured size, to copy into a part's `sizes`
 // The light is worked out by the page itself in a headless Chrome (Playwright and the graphics card's settings from the folder PW,
@@ -37,7 +37,7 @@ try {
     for (const id of rooms) { const b = Buffer.from(await p.evaluate((f) => window.__wh.bake(f), id), 'base64'); writeFileSync(`${LAB}/light/${id}.bake`, b); console.log(`  light/${id}.bake ${Math.round(b.length / 1024)} KB`); } await p.close(); console.log(`  in ${Math.round((Date.now() - t0) / 1000)} s`);
   }
   // (the conference room as seen from one seat: ../oneroom.js. Made from the page as anybody opens it, with the light just saved)
-  if (rooms.includes('conf') || what.includes('room')) { const { p } = await open(''), b = Buffer.from(await p.evaluate(() => window.__wh.room()), 'base64'); writeFileSync(`${LAB}/light/conf.room`, b); console.log(`  light/conf.room ${Math.round(b.length / 1024)} KB`); await p.close(); }
+  if (rooms.includes('conf') || what.includes('room')) { const { p } = await open(''); for (const [f, whole] of [['conf.room', false], ['conf-whole.room', true]]) { const b = Buffer.from(await p.evaluate((w) => window.__wh.room(w), whole), 'base64'); writeFileSync(`${LAB}/light/${f}`, b); console.log(`  light/${f} ${Math.round(b.length / 1024)} KB`); } await p.close(); }
   // the check: the page opened as anybody opens it
   const { p, said } = await open(''), D = await p.evaluate(async () => {
     const L = await import('/pi-nebula/kit/layout.js'), W = window.__wh, B = new W.THREE.Box3(), rooms = [], sizes = {};

@@ -8,7 +8,7 @@
 import { sides, long, postsAlong } from '../../labs/holo-ui/logic.js?v=7';
 import { workOf } from '../../mathwood-valley/src/math/longwork.js';
 import { used, MAKES } from './plans.js?v=1';
-import { RULES } from './rules.js?v=6';
+import { RULES } from './rules.js?v=7';
 
 const range = (n) => Array.from({ length: n }, (_, i) => i), whole = (v) => Math.abs(v - Math.round(v)) < 0.011, add = (L) => L.reduce((a, b) => a + b, 0), COUNT = 'Count them again.';
 // its sides, each with its length, its posts, and which pieces it has

@@ -19,7 +19,10 @@ export const MEMORY = memoryFor({ rungs: 'mathozoic.governor', choice: 'mathozoi
 const as = (d, { from = 0, tiers = d.tiers.map((t) => Math.max(0, t - from)) } = {}) => ({ name: d.name, label: d.label, about: d.about, steps: d.steps.slice(from), values: d.values.slice(from), tiers, get step() { return d.step - from; }, get value() { return d.value; }, set: (s) => d.set(s + from) });
 // (the planning view's own: from how far off the middle of the picture the sunk trees are left as light)
 export const PLANNED = { name: 'planMarks', label: 'Trees in light while you plan', about: 'The trees that make way while you plan a fence from above: how far out each is left standing as lines of light.', steps: ['near', 'all'], values: [36, 72], tiers: [0, 1, 1], step: 1, get value() { return PLANNED.values[PLANNED.step]; }, set(s) { PLANNED.step = Math.max(0, Math.min(1, Math.round(s))); } };
+// (the start menu's own, table.js: how near someone at the table must be, metres, to be drawn with all their triangles, not with the crew kit's far copies)
+const AT_TABLE = { name: 'atTable', label: 'People at the table', about: 'How finely the people round the conference table are drawn when they are further off', steps: ['plain further off', 'whole'], values: [1.9, Infinity], tiers: [0, 1, 1], step: 1, get value() { return AT_TABLE.values[AT_TABLE.step]; }, set(s) { AT_TABLE.step = Math.max(0, Math.min(1, s)); } };
 export const DIALS = {
+  atTable: as(AT_TABLE),
   // the island's own (labs/dino/dials.js)
   sharpness: as(ISLAND.sharpness, { from: 1 }),           // (never blurrier than the screen's own dots at 1x)
   shadows: as(ISLAND.shadows), plants: as(ISLAND.plants), grass: as(ISLAND.grass), bark: as(ISLAND.bark), ground: as(ISLAND.ground), soil: as(ISLAND.soil), water: as(ISLAND.water), undergrowth: as(ISLAND.undergrowth),
@@ -38,7 +41,7 @@ export const DIALS = {
   fenceFine: as(BUILT.fenceFine), fenceFull: as(BUILT.fenceFull), planMarks: as(PLANNED),
 };
 // what to give up first: what is missed least at its head
-export const ORDER = ['beam', 'turning', 'relief', 'grid', 'planMarks', 'rays', 'fenceFine', 'bark', 'soil', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
+export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'rays', 'fenceFine', 'bark', 'soil', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
 export const FAST = ['animals'];
 
 // WHEN THE SCENERY MAY CHANGE. now: { white (0 to 1), after (the experiment is over), inControl (you are in the control room), door (0 shut

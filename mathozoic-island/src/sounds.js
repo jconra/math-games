@@ -8,7 +8,7 @@
 //   S.update(camera)                          each frame: the ears
 //   S.step(surface, { at, k, values })        one foot landing (feet.js)
 //   S.heard                                   can anything be heard yet;  S.state() for the rigs: what was played, when
-export const PATCH_FILE = '../../labs/dino/audio/patch.js?v=7';
+export const PATCH_FILE = '../../labs/dino/audio/patch.js?v=8';
 // near: heard whole within so many metres, then softer as near / distance to the power `off`; far: nothing past it; g: how loud (an animal's
 // call beside you is 1); echo: how much of the room's or the open air's echo it keeps
 const spoken = { g: 1, near: 4, far: 40, off: 1, echo: 0.35, later: true, voice: true }; const FOOT = { g: 0.56, near: 3, far: 14, off: 1, echo: 0.25 }, pushed = { g: 1, near: 2, far: 25, off: 1.3, echo: 0.35 };
@@ -28,9 +28,9 @@ export const SOUNDS = {
   'card opens': { patch: 'DINO — CARD OPENS', ...light }, 'card shuts': { patch: 'DINO — CARD SHUTS', ...light }, right: { patch: 'DINO — ANSWER RIGHT', ...light }, wrong: { patch: 'DINO — ANSWER WRONG', ...light }, 'help opens': { patch: 'DINO — HELP OPENS', ...light },
   'ring fills': { patch: 'DINO — RING FILLS', ...light }, 'ring full': { patch: 'DINO — RING FULL', ...light }, lifts: { patch: 'DINO — BEAM LIFTS', ...light, tone: true }, 'beam lands': { patch: 'DINO — BEAM LANDS', ...light }, full: { patch: 'DINO — PACK FULL', ...light },
   'inventory opens': { patch: 'DINO — INVENTORY OPENS', ...light }, 'inventory shuts': { patch: 'DINO — INVENTORY SHUTS', ...light },
-  // planning and building a fence (base.js, build.js, through.js). A name the Sound Lab has not got yet is passed over (`later`)
-  'plan opens': { patch: 'DINO — PLAN OPENS', ...light }, 'plan shuts': { patch: 'DINO — PLAN SHUTS', ...light }, 'post marked': { patch: 'DINO — POST MARKED', ...light }, 'ring closes': { patch: 'DINO — RING CLOSES', ...light },
-  'post set': { patch: 'DINO — POST SET', ...hand(4, 90) }, 'rail laid': { patch: 'DINO — RAIL LAID', ...hand(3, 60) }, 'piece down': { patch: 'DINO — PIECE DOWN', ...hand(4, 90) }, 'gate opens': { patch: 'DINO — GATE OPENS', ...hand(2, 30) }, 'gate shuts': { patch: 'DINO — GATE SHUTS', ...hand(2, 30) },
+  // planning and building a fence (base.js, build.js, through.js). A piece is taken down from the plan's view, some 40 m up, so it carries further than what is done by hand
+  'plan opens': { patch: 'DINO — PLAN OPENS', ...light }, 'plan shuts': { patch: 'DINO — PLAN SHUTS', ...light }, 'post marked': { patch: 'DINO — POST MARKED', ...light, tone: true }, 'ring closes': { patch: 'DINO — RING CLOSES', ...light },
+  'post set': { patch: 'DINO — POST SET', ...hand(4, 90) }, 'rail laid': { patch: 'DINO — RAIL LAID', ...hand(4, 70) }, 'piece down': { patch: 'DINO — PIECE DOWN', ...hand(20, 160) }, 'gate opens': { patch: 'DINO — GATE OPENS', ...hand(4, 60) }, 'gate shuts': { patch: 'DINO — GATE SHUTS', ...hand(4, 60) },
   day: { patch: 'DINO — AIR DAY', g: 1, echo: 0 }, night: { patch: 'DINO — AIR NIGHT', g: 1, echo: 0 },
 };
 // how big a thing sounds, 0 to 1: a tree by its height (a thin palm 0, 16 m a half, 30 m and over 1), a boulder by its width (a metre 0.1, five 0.6)

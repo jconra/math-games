@@ -1,6 +1,6 @@
 // Two people keep an arm's length (src/stops.js W.bodies), and a chair in the way is stepped round, not stood at.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { makeWays, OUT } from '../src/stops.js';
+import { makeWays, OUT } from '../src/stops.js'; import { makeGuide, makeWay, roundOff } from '../src/guide.js';
 const v = (x, z, y = 0) => ({ x, y, z, set(a, b, c) { this.x = a; this.y = b; this.z = c; return this; } });
 // (indoors: a floor, a wall along z = 6, a chair 0.7 m square at (0, 3))
 const room = (r = 0.28) => { const free = (x, y, z) => z < 6 - r && !(Math.abs(x) < 0.35 + r && Math.abs(z - 3) < 0.35 + r); return { free, floorAt: () => 0, reach: (f, d, l) => l, solidAt: () => false, move(p, dx, dz) { for (const [a, b] of [[dx, dz], [dx, 0], [0, dz]]) if (free(p.x + a, 0, p.z + b)) { p.x += a; p.z += b; return Math.hypot(a, b); } return 0; } }; };
@@ -28,4 +28,13 @@ test('a little beside the middle of an open door, walking straight on: off the j
   const free = (x, y, z) => Math.abs(z - 3) > 0.45 || Math.abs(x) < 0.22, land = { heightAt: () => 0, waterDepthAt: () => 0, near: () => ({ trunks: [], animals: [], boulders: [] }) }, walls = { ...room(), free, move(p, dx, dz) { for (const [a, b] of [[dx, dz], [dx, 0], [0, dz]]) if (free(p.x + a, 0, p.z + b)) { p.x += a; p.z += b; return Math.hypot(a, b); } return 0; } };
   for (const L of [null, land]) for (const x of [0.25, 0.35, -0.5]) { const W = makeWays({ walls, land: () => L }), p = walk(W, v(x, 1.5), 0, 0.04, 100); assert.ok(p.z > 3.6, `${L ? 'land' : 'yard'}, from ${x}: stopped at ${p.x.toFixed(2)}, ${p.z.toFixed(2)}`); }
   const W = makeWays({ walls, land: () => land }), p = walk(W, v(2, 1.5), 0, 0.04, 100); assert.ok(p.z < 2.6 && Math.abs(p.x - 2) < 1e-9, 'a wall is a wall');
+});
+test('you stand still in a hallway, at its bend or anywhere along it, your partner coming up behind to show the way: they go round you, and past you at last where there is no room to', () => {
+  // (a hallway 2.4 m wide along x and a bend to the left at x = 6, a doorway across it at z = 5, 1.22 m wide as the lab's; the walk along its middle)
+  const free = (x, y, z, r = 0.28) => (x > -3 && x < 7.2 - r && Math.abs(z) < 1.2 - r) || (z > -1.2 + r && z < 12 && Math.abs(x - 6) < (Math.abs(z - 5) < 0.15 + r ? 0.61 : 1.2) - r), way = makeWay(roundOff([[-2, 0], [6, 0], [6, 11]], 0.9)), places = []; for (let d = 2.2; d < way.long - 2.5; d += 0.4) for (const off of [-0.5, -0.25, 0, 0.25, 0.5]) places.push([d, off]);
+  const run = (leads, dt) => places.filter(([d, off]) => {
+    const a = way.at(d - 0.1), c = way.at(d + 0.1), l = Math.hypot(c[0] - a[0], c[1] - a[1]), n = way.at(d), you = v(n[0] - (c[1] - a[1]) / l * off, n[1] + (c[0] - a[0]) / l * off); if (!free(you.x, 0, you.z)) return false; const s = way.at(d - 1.7), her = v(s[0], s[1]);
+    const W = makeWays({ walls: { ...room(), free, floorAt: () => 0, move(p, dx, dz) { for (const [e, f] of [[dx, dz], [dx, 0], [0, dz]]) if (free(p.x + e, 0, p.z + f)) { p.x += e; p.z += f; return Math.hypot(e, f); } return 0; } }, land: () => null }), G = makeGuide(way, { on: true }); W.bodies = [you, her]; W.leads = leads; let least = 9;
+    for (let t = 0; t < 11; t += dt) { W.newFrame(); W.tick(dt); const g = G.step(dt, { me: [her.x, her.z], you: [you.x, you.z] }), q = Math.hypot(g.to[0] - her.x, g.to[1] - her.z) || 1; if (g.v) W.move(her, (g.to[0] - her.x) / q * g.v * dt, (g.to[1] - her.z) / q * g.v * dt, 0.28); least = Math.min(least, Math.hypot(you.x - her.x, you.z - her.z)); if (way.along(her.x, her.z) > d + 0.9) { assert.ok(least >= OUT.thin - 1e-6, 'nearest ' + least); return false; } } return true; });
+  for (const dt of [1 / 30, 1 / 60, 1 / 144]) assert.deepEqual(run(true, dt).map(String), [], "stuck behind you"); assert.ok(run(false, 1 / 60).length > 3, 'as it was, they stood there');
 });

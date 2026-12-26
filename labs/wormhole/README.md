@@ -144,7 +144,8 @@ const R = makeOneRoom({ saved: await openRoom() }); scene.add(R.group);   // it 
 R.within(renderer, () => renderer.render(scene, camera));                 // what the lab's materials share is set for it, and put back
 ```
 
-Look from that seat only: what can't be seen from there is not in it. When `makeLab` is done, draw that instead, from the same place, and
+Look from that seat only: what can't be seen from there is not in it. A view that will leave the seat asks for the same room whole, once the first
+picture is up: `R.whole(await openRoom(WHOLE))` (`light/conf-whole.room`, written by the same command). When `makeLab` is done, draw that instead, from the same place, and
 `R.dispose()`. `packroom.js` says what is kept and how finely, `roomfile.js` reads it (no three.js). It is made with the room's light
 (`remake.mjs conf`, or `remake.mjs room` alone), and `tests/oneroom.test.mjs` says when it is older than the room. The game's start: `mathozoic-island/src/start.js`.
 
@@ -168,7 +169,7 @@ made together; only its neighbours' last few corners by the door, and under its 
 shape it was made for. If a room has changed since, the page works that room out as it loads, slower and coarser, and says so in
 the console.
 
-**One room ready to be shown**, `light/conf.room`: written with the conference room's light, or alone by `remake.mjs room` ("One room first", above).
+**One room ready to be shown**, `light/conf.room`, and whole, `light/conf-whole.room`: written with the conference room's light, or alone by `remake.mjs room` ("One room first", above).
 
 **Where the maker's models are solid**, `models/solid.bake` (207 KB). `node labs/wormhole/tools/remake.mjs solid`, a minute and a
 half on six cores. It reads the files the models came in, which are not in this repo (`~/pw/space-math/tripo/`, or `MODELS=`), and

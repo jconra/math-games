@@ -8,7 +8,7 @@
 //   the Loose things window: how thick the stones, sticks and vines on the ground lie, the glint on them, what is within reach (tryloose.js); E takes the one before him. ?loose=0 none, ?glint=1
 //   ?quick=1 loads all at once  ?worker=0 and window.TRY for the rigs
 import * as THREE from 'three';
-import { makeIsland, prepare, setScene, LANDING } from './island.js?v=11';
+import { makeIsland, prepare, setScene, LANDING } from './island.js?v=12';
 import { chooseTier } from './quality.js?v=1';
 import { things, step, inside as into } from './walk.js?v=3';
 import { makeFenceLab } from './tryfence.js?v=3';          // (slice 3: a fence laid, built and walked round; its windows and its camera)

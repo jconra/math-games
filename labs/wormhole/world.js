@@ -7,12 +7,12 @@
 // dressed as this one (YARD); after it, the ball's edge on the game's real ground is footing.js.
 import * as THREE from 'three';
 import { makeCloudSky } from '../../pi-nebula/src/planet/cloudSky.js';
-import { BALL } from './cut.js?v=12';
-import { YARD } from './calm.js?v=1';
+import { BALL } from './cut.js?v=13';
+import { YARD } from './calm.js?v=2';
 import { STAND, STAND_GLSL } from './stand.js?v=1';
 import { FOOT } from './plan.js?v=5';
 
-export const SUN = new THREE.Vector3(0.5, 0.82, 0.58).normalize();
+export const SUN = new THREE.Vector3(...YARD.sun.way).normalize();
 export const NOISE = `float h2( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1030 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); }
 float n2( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( h2( i ), h2( i + vec2( 1, 0 ) ), f.x ), mix( h2( i + vec2( 0, 1 ) ), h2( i + vec2( 1, 1 ) ), f.x ), f.y ); }
 float f2( vec2 p ) { return n2( p ) * 0.5 + n2( p * 2.1 + 7.3 ) * 0.27 + n2( p * 4.3 + 1.7 ) * 0.15 + n2( p * 8.9 ) * 0.08; }`;

@@ -17,6 +17,7 @@
 //           makeIsland({ saved }). This file keeps it and knows nothing of what is in it
 import { makeStore } from '../../shared/players.js';
 import { ITEMS } from '../../labs/holo-ui/logic.js?v=7';
+import { CAST, tidyTwo } from './cast.js?v=1';
 
 export const KEY = 'mathozoic.players', FORM = 1;
 const num = (v, d, a = -Infinity, b = Infinity) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d), whole = (v, d, a, b) => Math.round(num(v, d, a, b)), obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -41,9 +42,10 @@ export function openSave({ rules, fresh = false, you = null, key = KEY } = {}) {
   player ||= { id: 'here', name: 'Player', look: {} };      // (there is always one to play with, kept or not)
   const island = fresh ? null : player.island || null;
   const B = { store, island, get player() { return player; }, get works() { try { return !!store && store.works(); } catch (e) { return false; } },
-    // which of the two people you are: asked for in the address, or as it was saved
-    you: you || (island && player.look?.you === 'woman' ? 'woman' : 'man'),
-    write(next) { try { if (!store) return false; player.look = { ...(obj(player.look) ? player.look : {}), you: B.you }; player.island = { ...next, v: Math.max(FORM, next.v || 0) }; player.last = Date.now(); return !!store.save(player); } catch (e) { console.warn('Mathozoic Island: not saved', e); return false; } } };
+    // WHO YOU ARE AND WHO IS WITH YOU, their names, titles and looks (cast.js tidyTwo): as saved, in player.look { you, me, partner }; a save of before there was a choice has
+    // only `you`, 'man' or 'woman'; ?you= asks for one of those two bodies. B.you: which of them you are
+    who: tidyTwo(island ? player.look : null, you || (island && !obj(player.look?.me) ? (player.look?.you === 'woman' ? 'woman' : 'man') : null), rules.who), get you() { return CAST[B.who.me.id].body; },
+    write(next) { try { if (!store) return false; player.look = { ...(obj(player.look) ? player.look : {}), you: B.you, me: { ...B.who.me }, partner: { ...B.who.partner } }; player.island = { ...next, v: Math.max(FORM, next.v || 0) }; player.last = Date.now(); return !!store.save(player); } catch (e) { console.warn('Mathozoic Island: not saved', e); return false; } } };
   return B;
 }
 
