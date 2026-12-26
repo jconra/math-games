@@ -18,9 +18,9 @@ import { TAME } from '../ecosystem-rt/tamerules.js?v=1';
 import { eatsPlants } from './notice.js?v=1';
 import { hash01, MOOD } from './driver.js?v=6';
 
-// what is drawn, and how: seconds its head takes to a hand (and per metre of its length), how high the food lies over the ground, a berry's size;
+// what is drawn, and how: seconds its head takes to a hand (and per metre of its length; `low` times that to the ground), how high the food lies over the ground, a berry's size;
 // room: metres its mouth keeps to the side of whoever it stands before while it is not eating, when it is nearer to them than `over`;  level: it looks at a face as if it were at least so far from its head;  mark: the mark of light hangs so high over its feet, a share of its length and metres;  beside: it keeps its head up with someone so near before it, metres past half its length
-export const DRAW = { reach: 0.75, perMetre: 0.055, back: 0.9, heap: 0.07, rim: 0.42, berry: 0.028, face: 1.55, up: 0.7, bend: 0.99, room: 0.8, over: 1.7, level: 7, mark: [0.42, 0.4], beside: 2.5 };
+export const DRAW = { reach: 0.75, perMetre: 0.055, back: 0.9, low: 1.4, heap: 0.07, rim: 0.42, berry: 0.028, face: 1.55, up: 0.7, bend: 0.99, room: 0.8, over: 1.7, level: 7, mark: [0.42, 0.4], beside: 2.5 };
 export const DOES = { look: 'looking at what you hold', come: 'coming to you', stop: 'stopped, watching you', eat: 'eating', chew: 'chewing', ask: 'waiting for more', startled: 'startled', waits: 'waiting for you to step back', follow: 'coming along', home: 'going back to the lab', greet: 'come to meet you', stay: 'going back to its place' };
 const clamp = (x) => Math.max(0, Math.min(1, x)), smooth = (x) => { const t = clamp(x); return t * t * (3 - 2 * t); };
 
@@ -81,7 +81,7 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
       while (k.q.length && k.q[0].at <= t) { const p = k.q.shift(); k.ph = p.ph; k.at = p.at; k.until = p.until; k.food = p.food || k.food; k.ct = p.ph === 'chew' ? 0 : k.ct; }
       const still = a.v < 0.15, eats = k.ph === 'eat' && still, len = a.len; k.t = t; const spot = k.food && spotOf(k.food); if (spot) k.spot = spot;
       // (the head goes down or out to the food in its own time, and comes up again a little slower; it chews with its head up)
-      const secs = (DRAW.reach + DRAW.perMetre * len) * (0.9 + 0.2 * hash01(a.id, 77, 1)); k.u = clamp(k.u + (eats && spot ? dt / secs : -dt / (secs * DRAW.back)));
+      if (eats && spot) k.low = spot.kind === 'heap' ? DRAW.low : 1; const secs = (DRAW.reach + DRAW.perMetre * len) * (k.low || 1) * (0.9 + 0.2 * hash01(a.id, 77, 1)); k.u = clamp(k.u + (eats && spot ? dt / secs : -dt / (secs * DRAW.back)));
       const nibbles = eats && k.u > 0.97, chews = k.ph === 'chew' && k.u < 0.6; k.chew += ((nibbles ? 0.55 : chews ? 1 : 0) - k.chew) * Math.min(1, dt * 4); if (k.chew > 0.01) k.ct += dt; else k.ct = 0; k.nib = nibbles ? k.ct : 0;
       // (standing, it looks at your face, and levelly: at a thing so near and low its head would sink and its horns point at you)
       const face = nearestTo(a.x, a.z), looks = still && k.ph && !['eat', 'chew', 'home', 'stay'].includes(k.ph), fd = face ? Math.max(0.1, Math.hypot(face.x - a.x, face.z - a.z)) : 0, fk = Math.max(1, (len * 0.5 + DRAW.level) / (fd || 1)), at = looks && face ? { x: a.x + (face.x - a.x) * fk, y: face.y + DRAW.face, z: a.z + (face.z - a.z) * fk } : null;
