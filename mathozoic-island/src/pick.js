@@ -29,8 +29,8 @@ export function makePick({ rules, had }) {
       if (what === 'head') L.tone = toneOf(L); L[what] = all[(i + d + all.length) % all.length]; tell(); return true; },
     set(what, to) { if (!(what === 'head' ? P.heads() : P.hairs()).includes(to) || looks[P.id][what] === to) return false; if (what === 'head') looks[P.id].tone = toneOf(looks[P.id]); looks[P.id][what] = to; tell(); return true; },
     tone(k) { if (!rules.tones[k] || looks[P.id].tone === k) return false; looks[P.id].tone = k; tell(); return true; },
-    // (the names ready to tap: those of this body that the other of you has not got)
-    names: () => { const other = looks[P.who[P.turn === 'me' ? 'partner' : 'me']].name; return rules.ready[CAST[P.id].body].filter((n) => n !== other || n === looks[P.id].name).slice(0, 6); },
+    // (the names ready to tap: those of this body that nobody else at the table has)
+    names: () => { const no = new Set(rules.pick.filter((q) => q !== P.id).map((q) => looks[q].name)); return rules.ready[CAST[P.id].body].filter((n) => !no.has(n)).slice(0, 6); },
     openNames() { P.naming = true; tell(); }, name(text) { const n = cleanName(text); looks[P.id].name = n || rules.names[P.id]; P.naming = false; tell(); return n; },
     two: () => ({ me: { id: P.who.me, ...looks[P.who.me] }, partner: { id: P.who.partner, ...looks[P.who.partner] } }),
   };

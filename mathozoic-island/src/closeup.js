@@ -27,7 +27,7 @@ const memo = new Map();
 export function viewOf({ who, others = [], aspect = 16 / 9 }) {
   const key = JSON.stringify([who.head, who.faces, +aspect.toFixed(2), others.map((o) => o.head)]); if (memo.has(key)) return memo.get(key);
   const L = LOOKS_BEST, upright = aspect < 1, H = who.head, corners = [[PX[0], PY[0], PZ], [PX[1], PY[0], PZ], [PX[0], PY[1], PZ], [PX[1], PY[1], PZ]]; let best = null;
-  const see = [[(PX[0] + PX[1]) / 2, (PY[0] + PY[1]) / 2, PZ], ...corners, [PX[0], (PY[0] + PY[1]) / 2, PZ], [PX[1], (PY[0] + PY[1]) / 2, PZ], [(PX[0] + PX[1]) / 2, PY[0], PZ]];
+  const see = []; for (let i = 0; i <= 6; i++) for (let j = 0; j <= 4; j++) see.push([PX[0] + (PX[1] - PX[0]) * i / 6, PY[0] + (PY[1] - PY[0]) * j / 4, PZ]);      // (closer together than a head is wide)
   // (every place an eye could be, by how good the picture from there is; then, from the best down, the first with nobody in the way of it. On a screen held upright the
   // eye may be where someone else's is: they are not drawn then, table.js COMES.gone)
   const all = []; for (let x = L.room.x[0]; x <= L.room.x[1]; x += 0.2) for (let z = Math.max(H[2] + 0.35, L.room.z[0]); z <= L.room.z[1]; z += 0.2) for (const y of upright ? [1.45, 1.6, 1.75, 1.9] : [1.12, 1.25, 1.4, 1.55]) {

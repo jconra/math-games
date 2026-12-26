@@ -17,7 +17,10 @@ export const MEMORY = memoryFor({ rungs: 'mathozoic.governor', choice: 'mathozoi
 // A LAB'S DIAL AS THIS GAME TURNS IT. The governor's potato is every dial at its lowest step, so a dial whose lab has it higher than
 // that on potato is either cut from below (from: the lab's step that is this game's lowest) or let go lower (its tiers given)
 const as = (d, { from = 0, tiers = d.tiers.map((t) => Math.max(0, t - from)) } = {}) => ({ name: d.name, label: d.label, about: d.about, steps: d.steps.slice(from), values: d.values.slice(from), tiers, get step() { return d.step - from; }, get value() { return d.value; }, set: (s) => d.set(s + from) });
+// (the start menu's own, table.js: how near someone at the table must be, metres, to be drawn with all their triangles, not with the crew kit's far copies)
+const AT_TABLE = { name: 'atTable', label: 'People at the table', about: 'How finely the people round the conference table are drawn when they are further off', steps: ['plain further off', 'whole'], values: [1.9, Infinity], tiers: [0, 1, 1], step: 1, get value() { return AT_TABLE.values[AT_TABLE.step]; }, set(s) { AT_TABLE.step = Math.max(0, Math.min(1, s)); } };
 export const DIALS = {
+  atTable: as(AT_TABLE),
   // the island's own (labs/dino/dials.js)
   sharpness: as(ISLAND.sharpness, { from: 1 }),           // (never blurrier than the screen's own dots at 1x)
   shadows: as(ISLAND.shadows), plants: as(ISLAND.plants), grass: as(ISLAND.grass), bark: as(ISLAND.bark), ground: as(ISLAND.ground), soil: as(ISLAND.soil), water: as(ISLAND.water), undergrowth: as(ISLAND.undergrowth),
@@ -33,7 +36,7 @@ export const DIALS = {
   beam: as(HOLO.beam), rays: as(HOLO.rays), turning: as(HOLO.turning), relief: as(HOLO.relief), flicker: as(HOLO.flicker), scan: as(HOLO.scan), grid: as(HOLO.grid), writing: as(HOLO.writing),
 };
 // what to give up first: what is missed least at its head
-export const ORDER = ['beam', 'turning', 'relief', 'grid', 'rays', 'bark', 'soil', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'sharpness'];
+export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'rays', 'bark', 'soil', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'sharpness'];
 export const FAST = ['animals'];
 
 // WHEN THE SCENERY MAY CHANGE. now: { white (0 to 1), after (the experiment is over), inControl (you are in the control room), door (0 shut

@@ -21,4 +21,4 @@ export function calm(mat, day = false) {
 }
 
 // the yard's own light: the sun, the soft light of the sky and the ground (world.js, lab.js)
-export const YARD = { sun: { colour: 0xfff0da, strength: 3.6 }, fill: { sky: 0xdde2e8, low: 0x5d6065, on: 0.75, out: 0.6 } };
+export const YARD = { sun: { colour: 0xfff0da, strength: 3.6, way: [0.5, 0.82, 0.58] }, fill: { sky: 0xdde2e8, low: 0x5d6065, on: 0.75, out: 0.6 } };

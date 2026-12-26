@@ -1,0 +1,63 @@
+// Who you are and who is with you: who can be picked and changed into what, the names, what is kept (src/cast.js, pick.js, save.js), the pictures made beforehand, and the
+// places the view goes to and the ways up from the table (src/closeup.js, chairs.js), all against the room as it stands (labs/wormhole/places.js).
+import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync } from 'node:fs';
+import { RULES } from '../src/rules.js'; import { CAST, EVERYONE, faceOf, FIRST, OWN, recipeOf, tidyTwo, tidyLook, cleanName, offered, toneOf } from '../src/cast.js'; import { makePick } from '../src/pick.js';
+import { viewOf, viewOfAll, wayTo, fromSeat, screenFrom, turnOf, clearOf, LOOKS_BEST } from '../src/closeup.js'; import { PICTURE } from '../src/screen.js'; import { GETS_UP, TABLE, UP, wayFrom } from '../src/chairs.js';
+import { SEATS } from '../../labs/wormhole/places.js'; import { SEAT } from '../../labs/wormhole/roomfile.js'; import { openSave, KEY } from '../src/save.js'; import { madeOf } from '../tools/portraits.mjs';
+const R = RULES.who, had = () => tidyTwo(null), pick = (h = had()) => makePick({ rules: R, had: h });
+
+test('everyone at the table has a name, a title and a chair of their own; the two nearest the door stay empty', () => {
+  assert.equal(EVERYONE.length, 7); const seats = EVERYONE.map((id) => CAST[id].seat).filter((s) => s != null); assert.equal(new Set(seats).size, seats.length); assert.ok(!seats.includes(0) && !seats.includes(4)); for (const id of EVERYONE) { assert.ok(R.titles[id], id); assert.ok(R.rank.includes(R.titles[id])); }
+  for (const id of R.pick) { const C = CAST[id]; assert.ok(R.names[id]); assert.ok(C.seat in GETS_UP, id + ' could not get up'); assert.ok(R.heads[C.body].includes(C.head) && R.hairs[C.body].includes(C.hair), id + ' as they are is one of the choices'); } for (const id of ['s1', 's2']) assert.ok(!R.pick.includes(id), 'they speak in the test');
+  const heads = EVERYONE.map((id) => CAST[id].head); assert.equal(new Set(heads).size, 7, 'no two the same face'); for (const h of [...R.heads.man, ...R.heads.woman]) assert.ok(R.tones[OWN[h]], h);
+});
+test('one press takes them as they are: Sam with Mara, as before there was a choice', () => {
+  const T = pick().two(); assert.equal(T.me.id, 'sam'); assert.equal(T.partner.id, 'mara'); assert.deepEqual(recipeOf('sam', T.me), { suit: 'fieldResearcherMan', head: 't2', hair: 'crop', colours: { job: 'explorer' } }); assert.equal(T.me.name, 'Sam'); assert.equal(T.partner.title, 'Captain');
+});
+test('the arrows go round everyone who can be picked and back to the first; your partner is never you', () => {
+  const P = pick(), seen = []; for (let i = 0; i < R.pick.length; i++) { P.step(1); assert.ok(P.near); seen.push(P.id); } assert.deepEqual(new Set(seen), new Set(R.pick)); assert.equal(P.id, 'sam'); P.step(-1); assert.equal(P.id, R.pick.at(-1)); assert.equal(P.go('s1'), false); assert.equal(P.go('s2'), false);
+  for (const me of R.pick) { const Q = pick(); Q.go(me); Q.begin('partner'); assert.ok(!Q.list().includes(me)); assert.notEqual(Q.id, me); assert.equal(Q.id, offered(me)); assert.equal(Q.go(me), false); for (let i = 0; i < 9; i++) { Q.step(1); assert.notEqual(Q.id, me); } }
+});
+test('a partner you have picked yourself stays when you go back and change who you are, unless it is now you', () => {
+  const P = pick(); P.begin('partner'); P.go('s4'); P.begin('me'); P.go('s3'); assert.equal(P.who.partner, 's4'); P.go('s4'); assert.equal(P.who.partner, 'sam'); const Q = pick(); Q.go('mara'); assert.equal(Q.who.partner, 'sam'); Q.go('s3'); assert.equal(Q.who.partner, 'mara');
+});
+test('skin, face and hair go round all there are, and back; another face keeps the skin; nobody wears the face of someone else there', () => {
+  for (const id of R.pick) { const P = pick(); P.go(id); const was = { ...P.look() }; for (const what of ['hair', 'tone']) { const seen = new Set(), n = what === 'tone' ? R.tones.length : P.hairs().length; for (let i = 0; i < n; i++) { P.change(what, 1); seen.add(P.look()[what]); } assert.equal(seen.size, n); }
+    assert.equal(P.look().hair, was.hair); const t = toneOf(P.look()), others = new Set(EVERYONE.filter((q) => q !== id).map((q) => CAST[q].head)); assert.ok(P.heads().length >= 3, id + ' has ' + P.heads().length); for (let i = 0; i < P.heads().length; i++) { P.change('head', 1); assert.ok(!others.has(P.look().head)); assert.equal(toneOf(P.look()), t); } assert.equal(P.look().head, was.head); }
+  const P = pick(), v = P.version; assert.equal(P.tone(1), true); assert.equal(P.tone(1), false); assert.equal(P.tone(99), false); assert.equal(P.set('hair', 'none of it'), false); assert.ok(P.version > v);
+});
+test('names: ready ones, never your partner\'s; a typed one cleaned, not too long; nothing typed is the one they had', () => {
+  const P = pick(); assert.ok(P.names().length === 6 && !P.names().includes('Mara')); P.openNames(); assert.equal(P.page, 'names'); P.name('  Ziggy   the  first of many '); assert.equal(P.look().name, 'Ziggy the fi'); assert.equal(P.page, 'all'); P.name('<b>'); assert.equal(P.look().name, 'b'); P.name(' .. '); assert.equal(P.look().name, 'Sam');
+  for (const [a, b] of [["O\u2019Neil", "O'Neil"], ['Anne-Marie', 'Anne-Marie'], ['\u017bo\u00eb', '\u017bo\u00eb'], ['\u5c0f\u660e', '\u5c0f\u660e'], ['\u{1F600}', null], ['', null], [null, null], ['x'.repeat(40), 'x'.repeat(12)]]) assert.equal(cleanName(a), b);
+  for (const b of ['man', 'woman']) for (const n of R.ready[b]) assert.equal(cleanName(n), n);
+});
+const shelf = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; }, isle = { at: { x: 1, y: 2, z: 3 }, hour: 9 };
+test('the save keeps who you both are, your names, titles and looks', () => {
+  globalThis.localStorage = shelf(); const A = openSave({ rules: RULES }), P = pick(A.who); P.go('s4'); P.change('hair', 1); P.tone(6); P.name('Dot'); P.begin('partner'); P.go('s3'); P.change('head', 1); A.who = P.two(); assert.equal(A.you, 'woman'); assert.ok(A.write(isle));
+  const B = openSave({ rules: RULES }); assert.deepEqual(B.who, P.two()); assert.equal(B.you, 'woman'); assert.equal(B.who.me.name, 'Dot'); assert.equal(B.who.me.title, 'Head researcher'); assert.equal(B.who.partner.id, 's3');
+  // (?you= asks for a body: kept if it is theirs already)
+  assert.equal(openSave({ rules: RULES, you: 'woman' }).who.me.id, 's4'); const C = openSave({ rules: RULES, you: 'man' }).who; assert.equal(C.me.id, 'sam'); assert.equal(C.partner.id, 'mara'); const N = openSave({ rules: RULES, fresh: true }).who; assert.equal(N.me.id, 'sam');
+});
+test('a save of before there was a choice opens as the two there were; nonsense in one is put right', () => {
+  for (const [you, me, partner] of [['man', 'sam', 'mara'], ['woman', 'mara', 'sam']]) { const m = globalThis.localStorage = shelf(), A = openSave({ rules: RULES, you }); A.write(isle); const raw = JSON.parse(m.getItem(KEY)); for (const r of raw.riders) { assert.equal(r.look.you, you); r.look = { you }; } m.setItem(KEY, JSON.stringify(raw)); const T = openSave({ rules: RULES }).who; assert.equal(T.me.id, me); assert.equal(T.partner.id, partner); }
+  const T = tidyTwo({ me: { id: 's1', name: 'x' }, partner: { id: 'nobody' } }); assert.equal(T.me.id, 'sam'); assert.equal(T.partner.id, 'mara'); const U = tidyTwo({ me: { id: 's5', name: 7, head: 't2', hair: 'mohawk', tone: 44 }, partner: { id: 's5' } }); assert.deepEqual(U.me, { id: 's5', ...tidyLook('s5', null) }); assert.equal(U.partner.id, 'sam'); assert.equal(FIRST.woman, 'mara');
+});
+test('the pictures made beforehand are of these people as they are now (node mathozoic-island/tools/portraits.mjs)', () => {
+  const at = (f) => new URL('../assets/who/' + f, import.meta.url); assert.deepEqual(JSON.parse(readFileSync(at('who.json'), 'utf8')), JSON.parse(JSON.stringify(madeOf()))); assert.ok(existsSync(at('all.webp'))); for (const id of R.pick) for (const h of R.heads[CAST[id].body]) assert.ok(existsSync(at(`${id}_${h}.webp`)), id + ' with ' + h);
+});
+
+// ── where the view goes ──
+const headAt = (id) => faceOf(id, SEATS), posts = (...no) => [...EVERYONE.filter((id) => !no.includes(id)).map((id) => ({ id, head: headAt(id), faces: 0, low: CAST[id].stand ? 0 : 0.4 })), ...SEATS.map((s, i) => [s, i]).filter(([, i]) => !EVERYONE.some((id) => CAST[id].seat === i)).map(([s]) => ({ chair: true, head: [s.at[0], 1, s.at[2]] }))], who = (id) => ({ head: headAt(id), faces: SEATS[CAST[id].seat].heading }), SHAPES = [21 / 9, 16 / 9, 3 / 2, 4 / 3, 1.05, 3 / 4, 0.46];
+test('the screen\'s place, written down so that the start need not fetch the projector\'s file for it, is the projector\'s own', () => { const t = /PICTURE = (\{[^}]+\})/.exec(readFileSync(new URL('../../labs/wormhole/projector.js', import.meta.url), 'utf8'))[1]; assert.deepEqual(PICTURE, JSON.parse(t.replace(/([xyz]):/g, '"$1":'))); });
+test('each of them can be gone up to, whatever the window\'s shape: their face large, the whole screen beside it or over it, nobody before either', () => {
+  for (const a of SHAPES) for (const id of R.pick) { const V = viewOf({ who: who(id), others: posts(id), aspect: a }), as = `${id} at ${a.toFixed(2)}`; assert.ok(V, as); assert.ok(V.face > (a < 1 ? 0.09 : 0.16), `${as}: a face ${V.face.toFixed(2)} of the height`); assert.ok(V.wide > (a < 1 ? 0.8 : 0.4), `${as}: the screen ${V.wide.toFixed(2)} of the width`); assert.ok(Math.abs(turnOf(who(id), V.eye)) <= LOOKS_BEST.turns + 1e-9);
+    if (a > 1) for (const o of posts(id)) { assert.ok(clearOf(V.eye, [headAt(id)[0], headAt(id)[1] + 0.05, headAt(id)[2]], o) > 0, `${as}: ${o.id || 'a chair'} is in the way`); for (let i = 0; i <= 8; i++) for (let j = 0; j <= 5; j++) assert.ok(clearOf(V.eye, [PICTURE.x[0] + (PICTURE.x[1] - PICTURE.x[0]) * i / 8, PICTURE.y[0] + (PICTURE.y[1] - PICTURE.y[0]) * j / 5, PICTURE.z], o) > 0, `${as}: ${o.id || 'a chair'} is before the screen`); } }
+});
+test('no way from one to the next goes through anyone', () => {
+  const a = 16 / 9, V = Object.fromEntries(R.pick.map((id) => [id, viewOf({ who: who(id), others: posts(id), aspect: a })])), all = viewOfAll({ heads: R.pick.map(headAt), aspect: a }), seat = screenFrom(SEAT.eye, a);
+  const goes = (p, q, no, as) => { const W = wayTo(p.eye, q.eye, posts(...no)); assert.ok(W.near > -0.02, `${as}: ${W.near.toFixed(2)}`); }; goes(seat, all, ['sam'], 'from the seat to everyone'); for (const id of R.pick) { goes(all, V[id], [], 'to ' + id); for (const q of R.pick) if (q !== id) goes(V[id], V[q], [], `${id} to ${q}`); const C = fromSeat({ who: who(id), others: posts(id), aspect: a }); goes(V[id], C, [id], id + ' to their own chair'); }
+});
+test('up from the table: every chair\'s way out keeps off the table, the other chairs and whoever still sits, and your partner\'s goes on to the door', () => {
+  const off = (p, i) => { assert.ok(p[0] < TABLE.x[0] - 0.2 || p[0] > TABLE.x[1] + 0.2 || p[1] < TABLE.z[0] - 0.2 || p[1] > TABLE.z[1] + 0.2, `chair ${i}: at the table, ${p}`); for (const [k, s] of SEATS.entries()) if (k !== i) assert.ok(Math.hypot(p[0] - s.at[0], p[1] - s.at[2]) > 0.5, `chair ${i}: ${p} is ${Math.hypot(p[0] - s.at[0], p[1] - s.at[2]).toFixed(2)} from chair ${k}`); };
+  for (const id of R.pick) { const i = CAST[id].seat, G = GETS_UP[i], s = SEATS[i], a = [s.at[0] + Math.sin(s.heading) * UP.before, s.at[2] + Math.cos(s.heading) * UP.before]; let p = a; for (const q of [...G.out, G.stand, ...wayFrom(i)]) { const from = q === wayFrom(i)[0] ? G.out.at(-1) : p; for (let k = 1; k <= 8; k++) off([from[0] + (q[0] - from[0]) * k / 8, from[1] + (q[1] - from[1]) * k / 8], i); p = q; } assert.equal(Math.sign(G.stand[0]), Math.sign(s.at[0])); }
+});

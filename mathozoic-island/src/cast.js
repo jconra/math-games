@@ -3,7 +3,8 @@
 // are his to say yet: rules.js `who`. How one is picked and changed: pick.js. Who makes their bodies: table.js; who walks them: people.js.
 //   CAST       everyone, by id. body: 'man' | 'woman'; seat: their chair (labs/wormhole/places.js SEATS), or stand: where they stand, { at: [x, z], heading },
 //              the plan's metres; hands: 'lap' (as the clip has them), 'knees', or 'one' (one hand on the table's edge, the other on a knee: with both there the
-//              arms are held out straight, for the chairs stand well back); suit, head, hair, colours: Pi Nebula's crew kit's (kit/crew.js), as they are before anyone changes them
+//              arms are held out straight, for the chairs stand well back); suit, head, hair, colours: Pi Nebula's crew kit's (kit/crew.js), as they are before anyone changes them;
+//              others: the colour of any other hair they are given, as near their own as can be: each of the kit's has a colour of its own, and it is the same person
 //   recipeOf(id, look)     that person as the kit makes them; look: { tone, head, hair }, any of them left out: as they were
 //   tidyLook(id, look, R)  a saved look made into one this build can make
 import { RULES } from './rules.js?v=5';
@@ -11,8 +12,8 @@ import { RULES } from './rules.js?v=5';
 // The chairs: the two nearest the door (0 and 4) lie inside the ball and come through to the island, so they stay empty. The last on the window side is the
 // one the first slide is seen from. The head researcher stands by his screen, for six chairs do not seat seven
 export const CAST = {
-  sam: { body: 'man', seat: 7, hands: 'lap', suit: 'fieldResearcherMan', head: 't2', hair: 'crop', colours: { job: 'explorer' } },
-  mara: { body: 'woman', seat: 6, hands: 'knees', suit: 'fieldResearcherWoman', head: 't3', hair: 'ponytail', colours: { job: 'explorer' } },
+  sam: { body: 'man', seat: 7, hands: 'lap', suit: 'fieldResearcherMan', head: 't2', hair: 'crop', others: '#2a1c14', colours: { job: 'explorer' } },
+  mara: { body: 'woman', seat: 6, hands: 'knees', suit: 'fieldResearcherWoman', head: 't3', hair: 'ponytail', others: '#2a1a13', colours: { job: 'explorer' } },
   s5: { body: 'woman', seat: 5, hands: 'knees', suit: 'researcherWoman', head: 't7', hair: 'braidcrown', colours: { job: 'explorer', hair: '#17110d' } },
   s4: { body: 'woman', seat: 1, hands: 'knees', suit: 'researcherWoman', head: 't5', hair: 'shortFull', colours: { job: 'explorer', hair: '#a9a49c' } },
   s3: { body: 'man', seat: 2, hands: 'lap', suit: 'researcherMan', head: 't8', hair: 'sidepart', colours: { job: 'explorer', hair: '#2e1f15' } },
@@ -20,12 +21,16 @@ export const CAST = {
   s2: { body: 'woman', seat: 3, hands: 'one', suit: 'researcherWoman', head: 't9', hair: 'q_bob', colours: { job: 'explorer', hair: '#6b4127' } },
 };
 export const EVERYONE = Object.keys(CAST);
+// where the middle of someone's face is, metres (measured on the bodies as they sit there: the men are a good hand taller in a chair than the women): over the chair's seat, or over
+// the floor, and before the middle of the chair.  faceOf(id, seats) -> [x, y, z] in the plan (seats: labs/wormhole/places.js SEATS)
+export const FACE = { sits: { man: 0.87, woman: 0.68 }, stands: 1.65, ahead: 0.07 };
+export function faceOf(id, seats) { const C = CAST[id], s = C.stand ? { at: [C.stand.at[0], 0, C.stand.at[1]], heading: C.stand.heading } : seats[C.seat]; return [s.at[0] + Math.sin(s.heading) * FACE.ahead, s.at[1] + (C.stand ? FACE.stands : FACE.sits[C.body]), s.at[2] + Math.cos(s.heading) * FACE.ahead]; }
 // (who a saved game of before there was a choice was, and what ?you= asks for)
 export const FIRST = { man: 'sam', woman: 'mara' };
 export const other = (body) => (body === 'man' ? 'woman' : 'man');
 
 export function recipeOf(id, look = {}, R = RULES.who) {
-  const C = CAST[id], tone = R.tones[look?.tone]; return { suit: C.suit, head: look?.head || C.head, hair: look?.hair || C.hair, colours: { ...C.colours, ...(tone ? { skin: tone } : {}) } };
+  const C = CAST[id], tone = R.tones[look?.tone], other = C.others && look?.hair && look.hair !== C.hair; return { suit: C.suit, head: look?.head || C.head, hair: look?.hair || C.hair, colours: { ...C.colours, ...(other ? { hair: C.others } : {}), ...(tone ? { skin: tone } : {}) } };
 }
 // (a head as made has a skin of its own: the nearest of the tones to it, for the mark on the page, and for another face to be given)
 export const OWN = { t1: 4, t2: 5, t3: 3, t4: 3, t5: 3, t6: 3, t7: 3, t8: 4, t9: 4, t10: 3, t11: 2, crew1: 3, captain: 2 };

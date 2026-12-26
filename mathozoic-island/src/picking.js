@@ -53,14 +53,16 @@ export function makePicking({ P, rules, deck, camera, matrix, seat, next, back, 
       sync(); quiet = 0; usesKeys = true; const k = e.code, D = /^(?:Digit|Numpad)([1-9])$/.exec(k), d = e.shiftKey ? -1 : 1; if (e.repeat) return /^(Arrow|Space|Enter)/.test(k);
       if (P.page === 'names') { if (D) { const n = P.names()[D[1] - 1]; if (n) P.name(n); } else if (/^(Escape|Backspace|Space|Enter|NumpadEnter|KeyN)$/.test(k)) P.out(); else return false; return true; }
       if (/^(Space|Enter|NumpadEnter|PageDown)$/.test(k)) take(); else if (/^(ArrowRight|KeyD)$/.test(k)) P.step(1); else if (/^(ArrowLeft|KeyA)$/.test(k)) P.step(-1); else if (/^(Backspace|PageUp|Escape)$/.test(k)) out();
-      else if (D) { const id = P.list()[D[1] - 1]; if (id) { P.go(id, { up: false }); take(); } } else if (k === 'KeyC') dress('tone', d); else if (k === 'KeyF') dress('head', d); else if (k === 'KeyH') dress('hair', d); else if (k === 'KeyN') { if (!P.near) P.go(P.id); P.openNames(); } else return false; return true;
+      else if (/^(ArrowUp|KeyW)$/.test(k)) { if (!P.near) P.go(P.id); } else if (/^(ArrowDown|KeyS)$/.test(k)) { if (P.near && W >= H) P.out(); }
+      // (the numbers stand by the pictures of everyone: there one press takes that one; close to someone they go to another)
+      else if (D) { const id = P.list()[D[1] - 1]; if (id && P.near) P.go(id); else if (id) G.pick(id); } else if (k === 'KeyC') dress('tone', d); else if (k === 'KeyF') dress('head', d); else if (k === 'KeyH') dress('hair', d); else if (k === 'KeyN') { if (!P.near) P.go(P.id); P.openNames(); } else return false; return true;
     },
     press(k) {
       sync(); quiet = 0; if (k === 'back') out(); else if (k === 'take') take(); else if (k === 'names') P.openNames(); else if (k === 'box') type(); else if (k === 'done') finish(true); else if (k.go) P.go(k.go); else if (k.name) { finish(false); P.name(k.name); } else if ('tone' in k) { if (P.tone(k.tone)) worn(); } else if (k.tab) { tab = k.tab; P.version++; } else if (k.set) { if (P.set(k.set, k.to)) worn(); } else for (const w of ['head', 'hair']) if (k[w]) dress(w, k[w]);
     },
     // (a person in the picture clicked or tapped)
     who(o, d) { const id = T()?.hit(o, d); return id && P.list().includes(id) ? id : null; }, tap(o, d) { quiet = 0; const id = G.who(o, d); if (id && P.page !== 'names') P.go(id); return !!id; },
-    step(d) { quiet = 0; P.step(d); }, thumb(on) { usesKeys = !on; }, close() { finish(false); box?.remove(); box = null; },
+    pick(id) { sync(); if (!P.go(id, { up: false })) return false; take(); return true; }, step(d) { quiet = 0; P.step(d); }, thumb(on) { usesKeys = !on; }, close() { finish(false); box?.remove(); box = null; },
   };
   const sync = () => { if (deck.slide.picks) P.begin(deck.slide.picks); }, out = () => { if (typing != null) return finish(false); if ((P.page === 'one' && W < H && can()) || !P.out()) { back(); sync(); } }, take = () => { if (P.page === 'names') P.out(); next(); sync(); };
   const worn = () => T()?.wear(P.id), dress = (what, d) => { if (!P.near) P.go(P.id); tab = what; P.change(what, d); worn(); };

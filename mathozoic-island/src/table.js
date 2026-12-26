@@ -17,11 +17,12 @@ import { loadCrew, makeCrew } from '../../pi-nebula/kit/crew.js';
 import { shine } from '../../pi-nebula/src/player.js';
 import { SEATS } from '../../labs/wormhole/places.js?v=3';
 import { labLit } from '../../labs/wormhole/onpeople.js?v=3';
-import { CAST, EVERYONE, recipeOf } from './cast.js?v=1';
+import { CAST, EVERYONE, faceOf, recipeOf } from './cast.js?v=1';
 import { settle, tableTop } from './people.js?v=5';
 import { makeShade, ghost } from './light.js?v=2';
-// seconds: come: someone new to the table is seen coming; change: another head or hair over the last; off: the last one going. gone: metres from the eye to a head: whole, and not at all
-export const COMES = { come: 0.7, change: 0.22, off: 0.12, gone: [0.75, 0.5] };
+import { DIALS } from './quality.js?v=5';
+// seconds: come: someone new to the table is seen coming; change: another head or hair over the last; off: the last one going. gone: metres from the eye to a head: whole, and not at all; own: the same for the one whose eyes it has just been, till the view is well away from them
+export const COMES = { come: 0.7, change: 0.22, off: 0.12, gone: [0.75, 0.5], own: [1.5, 1.05] };
 const ss = (t) => t * t * (3 - 2 * t), same = (a, b) => a.head === b.head && a.hair === b.hair;
 export function makeTable({ renderer, scene, camera, lab, env, looks: asked, first, turn, onHere = () => {} }) {
   const looks = (id) => asked(id) || CAST[id];                       // (those nobody can pick: as they are)
@@ -30,7 +31,7 @@ export function makeTable({ renderer, scene, camera, lab, env, looks: asked, fir
   const group = new THREE.Group(), all = new Map(); group.name = 'people at the table'; scene.add(group); let lib = null, given = false, gone = false;
   // (one body: made, given the room's light, its pictures and its programs sent to the graphics card a few at a time, and only then in anyone's sight)
   async function body(id, look, was = null) {
-    const c = await makeCrew(lib, recipeOf(id, look)); await turn(); const S = settle(c, id, EVERYONE.indexOf(id), place, was); shine(c, env); makeShade(c, labLit); c.shade.set({ share: T.lamps, dark: 0 }, { env: 3, secs: 0 }); ghost(c, 0.001); c.root.visible = false; group.add(c.root);
+    const c = await makeCrew(lib, recipeOf(id, look), { far: DIALS.atTable.step === 0 }); await turn(); const S = settle(c, id, EVERYONE.indexOf(id), place, was); shine(c, env); makeShade(c, labLit); c.shade.set({ share: T.lamps, dark: 0 }, { env: 3, secs: 0 }); ghost(c, 0.001); c.root.visible = false; group.add(c.root);
     const maps = new Set(); c.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap']) if (m[k]) maps.add(m[k]); }); for (const t of maps) if (!sent.has(t)) { sent.add(t); renderer.initTexture(t); await turn(); }
     c.root.visible = true; if (renderer.compileAsync) await renderer.compileAsync(c.root, camera, scene); return S;
   }
@@ -48,14 +49,14 @@ export function makeTable({ renderer, scene, camera, lab, env, looks: asked, fir
     step(dt, { eye, at: looksAt, hide = () => false, turn: turns = () => 0 }) {
       if (gone) return; for (const E of all.values()) {
         E.shown = Math.min(1, E.shown + dt / COMES.come); E.hid = Math.max(0, Math.min(1, E.hid + (hide(E.id) ? dt : -dt) / 0.3));
-        const near = Math.max(0, Math.min(1, (eye.distanceTo(E.S.head) - COMES.gone[1]) / (COMES.gone[0] - COMES.gone[1]))), k = ss(E.shown) * Math.min(near, 1 - ss(E.hid)); E.seen = k;
+        if (E.hid > 0) E.mine = true; const [far, close] = COMES[E.mine ? 'own' : 'gone'], near = Math.max(0, Math.min(1, (eye.distanceTo(E.S.head) - close) / (far - close))); if (E.mine && !E.hid && near === 1) E.mine = false; const k = ss(E.shown) * Math.min(near, 1 - ss(E.hid)); E.seen = k;
         // (the new one comes in over the old one, dot by dot; only then the old one goes: nobody is ever seen without hair)
-        const look = looksAt(E.id), a = turns(E.id), one = (S, b) => { S.turnsTo?.(a); S.step(dt, { look, do: null }); S.c.shade.set({ share: T.lamps, dark: 0 }, { env: 3, dt, secs: 0.15 }); S.c.root.visible = b > 0; if (b > 0) ghost(S.c, b); };
+        const look = looksAt(E.id), a = turns(E.id), one = (S, b) => { S.turnsTo?.(a); S.step(dt, { look, do: null }); S.c.shade.set({ share: T.lamps, dark: 0 }, { env: 3, dt, secs: 0.15 }); S.c.root.visible = b > 0; if (b > 0) ghost(S.c, b); const plain = eye.distanceTo(S.head) > DIALS.atTable.value; if (S.c.far !== plain) S.c.setFar(plain); };
         if (E.old) { E.over += dt; one(E.S, k * Math.min(1, E.over / COMES.change)); one(E.old, k * Math.max(0, Math.min(1, 1 - (E.over - COMES.change) / COMES.off))); if (E.over > COMES.change + COMES.off) drop(E); } else one(E.S, k);
       }
     },
     posts(...without) {
-      const out = []; for (const id of EVERYONE) { if (without.includes(id)) continue; const C = CAST[id], S = all.get(id)?.S; out.push({ id, head: S ? v.copy(S.head).applyMatrix4(inv).toArray() : headOf(id), faces: C.stand ? C.stand.heading : SEATS[C.seat].heading, low: C.stand ? 0 : 0.4 }); }
+      const out = []; for (const id of EVERYONE) { if (without.includes(id)) continue; const C = CAST[id], S = all.get(id)?.S; out.push({ id, head: S ? v.copy(S.head).applyMatrix4(inv).toArray() : faceOf(id, SEATS), faces: C.stand ? C.stand.heading : SEATS[C.seat].heading, low: C.stand ? 0 : 0.4 }); }
       for (const [i, s] of SEATS.entries()) if (!EVERYONE.some((id) => CAST[id].seat === i)) out.push({ chair: true, head: [s.at[0], 1, s.at[2]] }); return out;
     },
     hit(o, d) {
@@ -66,12 +67,10 @@ export function makeTable({ renderer, scene, camera, lab, env, looks: asked, fir
     async settled(still = () => true) { await T.all; for (const E of all.values()) while (E.busy || !same(E.worn, looks(E.id))) { if (!E.busy) await dress(E); else await turn(); } if (!still()) return; given = true; for (const E of all.values()) if (E.old) drop(E); },
     take(id) { return all.get(id)?.S || null; }, all: null,
     // (the game moves them from here on)
-    leave() { const to = group.parent; gone = true; to.add(...[...all.values()].map((E) => E.S.c.root)); group.removeFromParent(); },
+    leave() { const to = group.parent; gone = true; for (const E of all.values()) { E.S.c.root.visible = true; to.add(E.S.c.root); } group.removeFromParent(); },
   };
   T.all = (async () => {
     await T.crew; const left = [...EVERYONE]; while (left.length) { const f = first(), id = left.includes(f) ? f : left[0]; left.splice(left.indexOf(id), 1); const L = { ...looks(id) }, S = await body(id, L); all.set(id, { id, S, worn: L, old: null, shown: 0, hid: 0, over: 9, busy: false, seen: 0 }); onHere(id); T.wear(id); await turn(); }
   })();
   return T;
 }
-// (where a head is before there is one: a sitter's, a stander's)
-export const headOf = (id) => { const C = CAST[id]; return C.stand ? [C.stand.at[0], 1.5, C.stand.at[1]] : [SEATS[C.seat].at[0], SEATS[C.seat].at[1] + 0.7, SEATS[C.seat].at[2]]; };
