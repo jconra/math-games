@@ -79,3 +79,4 @@ test('planning shut with a line half drawn: it ends at its last post, one post a
   const P = plans(); draw(P, [[30, 30], [38, 30], [38, 38]]); P.point([44, 44]); P.leave(); assert.equal(P.now, null); assert.equal(P.runs.length, 1); assert.equal(P.runs[0].points.length, 3); assert.equal(P.click([38.2, 38.1]), 'post'); assert.equal(P.now, P.runs[0]); P.click([46, 38]); assert.equal(P.runs[0].points.length, 4);
   P.leave(); P.click([60, 60]); assert.equal(P.runs.length, 2); P.leave(); assert.equal(P.runs.length, 1); assert.ok(passes(P));
 });
+test('the first post clicked twice is one post, and still there', () => { const P = plans(); assert.equal(P.click([30, 30]), 'post'); assert.equal(P.click([30.1, 30.1]), null); assert.equal(P.runs.length, 1); assert.equal(P.click([36, 30]), 'post'); assert.equal(P.runs[0].points.length, 2); });

@@ -78,7 +78,7 @@ export async function makeBase(o) {
   // ── up and down ──
   const buttons = (v) => { for (const id of ['eyes', 'bag']) { const b = document.getElementById(id); if (b) b.style.display = v ? '' : 'none'; } };
   function begin() {
-    want = 0; on = true; touched = false; gather.letGo(); carry.show(false); carry.map?.show(false); input.enabled = false; isle.pause(true); plans.look(); blocked = '-'; tool = hot = null; buttons(false); document.getElementById('help')?.classList.remove('on');
+    want = 0; on = true; touched = false; gather.letGo(); gather.sign = null; carry.show(false); carry.map?.show(false); input.enabled = false; isle.pause(true); plans.look(); blocked = '-'; tool = hot = null; buttons(false); document.getElementById('help')?.classList.remove('on');
     const inside = indoors(camera.position) || indoors(me.pos), d = lab.out, out = inside ? [lab.x + d[0] * 15.5, lab.y + 2.6, lab.z + d[1] * 15.5] : null; fit(true); above.go(true, { yaw: view.yaw, out }); plan.show(true); heard('plan opens');
   }
   function shut() { if (!on) return; on = false; tool = hot = null; plans.leave(); plan.show(false); above.bar([]); for (const T of tags) T.at = null; above.go(false); ptr.clear(); canvas.style.cursor = ''; heard('plan shuts'); saved(); }

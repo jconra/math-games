@@ -66,7 +66,7 @@ export function makePlans({ fence, lab = null, near = () => [0, 0], saved = null
       const R = A.joins; if (R && !R.id && !R.closed && !R.off.size) { const P = R.points; if (same(P[0], A.p)) { P.reverse(); R.gates = []; } if (same(P[P.length - 1], A.p)) { now = R; look(R); return 'post'; } }
       if (runs.length >= REACH.runs) return null; now = one([A.p]); runs.push(now); return 'post';
     }
-    const R = now, P = R.points; if (A.last) { now = null; if (P.length < 2) drop(R); return 'end'; }
+    const R = now, P = R.points; if (A.last) { if (P.length < 2) return null; now = null; return 'end'; }          // (the first post clicked twice is still the first post)
     if (A.first) { R.closed = true; look(R); if (!gates()) { R.closed = false; look(R); return null; } now = null; return 'ring'; }
     if (same(A.p, P[P.length - 1], REACH.least) || P.length >= REACH.corners) return null; P.push(A.p); look(R); if (!A.wall && !A.joins) return 'post';
     const n = R.gates.length; if (!gates()) { P.pop(); look(R); return null; } now = null; return R.gates.length > n || runs.some((q) => q !== R && q.gates.length) ? 'ring' : 'end';
