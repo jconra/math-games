@@ -23,11 +23,13 @@ export function makePicking({ P, rules, deck, camera, matrix, seat, next, back, 
     const S = deck.slide, up = asp < 1, me = P.who.me;
     // (held upright the window has no room for everyone: straight up to the one who is offered)
     if (S.picks) { if (!can()) return cur ? null : seen('seat', () => screenFrom(seat, asp)); if (up && !P.near && here(P.id)) { if (quiet < GOES.quiet) return null; P.go(P.id, { chosen: false }); }
-      if (P.near) return here(P.id) ? seen('near ' + P.id, () => { const who = body(P.id), V = viewOf({ who, others: T().posts(P.id), aspect: asp }); return V ? { ...V, turn: turnOf(who, V.eye) } : viewOfAll({ heads: [who.head], aspect: asp }); }, P.id) : null; return rules.pick.every(here) ? seen('all', () => viewOfAll({ heads: rules.pick.map((id) => T().head(id)), aspect: asp })) : null; }
+      if (P.near) return here(P.id) ? nearTo(P.id, asp) : null; return rules.pick.every(here) ? seen('all', () => viewOfAll({ heads: rules.pick.map((id) => T().head(id)), aspect: asp })) : null; }
     // (the slides after them are watched from your own chair, through your own eyes)
-    if (S.id === 'title' || !can() || !here(me) || (me === 'sam' && cur?.key === 'seat')) return seen('seat', () => screenFrom(seat, asp)); return seen('chair ' + me, () => (CAST[me].seat === 7 ? screenFrom(seat, asp) : fromSeat({ who: body(me), others: T().posts(me), aspect: asp })), null, me);
+    if (S.id === 'title' || !can() || !here(me) || (me === 'sam' && cur?.key === 'seat')) return seen('seat', () => screenFrom(seat, asp)); return chairOf(me, asp);
   }
   let memo = {}; const seen = (key, make, near = null, own = null) => { const k = key + (W / H).toFixed(2); return memo[k] ||= { key, near, own: own || (key === 'seat' ? 'sam' : null), ...make() }; };
+  const nearTo = (id, asp) => seen('near ' + id, () => { const who = body(id), V = viewOf({ who, others: T().posts(id), aspect: asp }); return V ? { ...V, turn: turnOf(who, V.eye) } : viewOfAll({ heads: [who.head], aspect: asp }); }, id);
+  const chairOf = (id, asp) => seen('chair ' + id, () => (CAST[id].seat === 7 ? screenFrom(seat, asp) : fromSeat({ who: body(id), others: T().posts(id), aspect: asp })), null, id);
   const put = (V) => { camera.position.copy(w3.fromArray(V.eye).applyMatrix4(matrix)); E.set(V.pitch, -V.yaw, 0); camera.quaternion.copy(turnBy).multiply(q.setFromEuler(E)); camera.fov = V.fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); };
   const state = (V) => ({ eye: [...V.eye], yaw: V.yaw, pitch: V.pitch, fov: V.fov }), G = {
     table: null, whole: false, get moving() { return !!go; }, get beside() { return !!cur?.near && cur.near === P.id; }, get lamps() { return lamps; }, get at() { return cur?.key; }, get eye() { return now.eye; }, get own() { return cur?.own || null; }, P,
@@ -47,6 +49,8 @@ export function makePicking({ P, rules, deck, camera, matrix, seat, next, back, 
       }
       put(now); const l = GOES.lamps[deck.slide.picks && cur.key !== 'seat' ? 0 : 1]; lamps += Math.sign(l - lamps) * Math.min(Math.abs(l - lamps), dt * 0.5);
       if (T()) { T().lamps = lamps; eyeW.copy(camera.position); T().step(dt, { eye: eyeW, hide: (id) => id === cur.own, at: looksAt, turn: (id) => (cur.near === id && cur.turn) || 0 }); }
+      // (the views of everyone there are worked out before they are asked for, one a picture, while nothing else goes on: some take a few hundredths of a second)
+      if (!go && quiet > 0.4 && can()) for (const id of [...rules.pick, 'chairs']) { const n = Object.keys(memo).length; if (id === 'chairs') rules.pick.find((q) => here(q) && (chairOf(q, w / h), Object.keys(memo).length > n)); else if (here(id)) nearTo(id, w / h); if (Object.keys(memo).length > n) break; }
     },
     state: () => ({ P, beside: G.beside, typing, tab, layout, keys: usesKeys }),
     key(e) {

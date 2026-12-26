@@ -62,7 +62,12 @@ export function makeTable({ renderer, scene, camera, lab, env, looks: asked, fir
     hit(o, d) {
       let best = null; for (const E of all.values()) { if (!(E.seen > 0.3)) continue; const h = v.copy(E.S.head).applyMatrix4(inv).toArray(); for (const [y, r] of [[h[1], 0.2], [h[1] - 0.35, 0.3], [h[1] - 0.6, 0.3]]) { const w = [h[0] - o[0], y - o[1], h[2] - o[2]], t = w[0] * d[0] + w[1] * d[1] + w[2] * d[2]; if (t < 0.2) continue; const m = Math.hypot(w[0] - d[0] * t, w[1] - d[1] * t, w[2] - d[2] * t); if (m < r && (!best || t < best.t)) best = { t, id: E.id }; } } return best?.id || null;
     },
-    lent(to) { const was = group.parent; if (was === to) return () => {}; to.add(group); return () => { if (was) was.add(group); }; },
+    // (the game's own things are drawn ahead a few at a time, all the others kept out by their layers till then, labs/wormhole/lab.js warmSoon: these are seen in the slides' picture all the same,
+    // and in the light of the slides' room, though the game has given them the lab's own by then: each picture keeps the programs it has)
+    lent(to) {
+      const was = group.parent; if (was === to) return () => {}; const kept = [], lit = new Map(); group.traverse((o) => { if (!o.isMesh) return; if (o.layers.mask === 0) { o.layers.mask = 1; kept.push(o); } for (const m of [].concat(o.material)) if (m.envMap && m.envMap !== env && !lit.has(m)) { lit.set(m, m.envMap); m.envMap = env; } });
+      to.add(group); return () => { for (const o of kept) o.layers.mask = 0; for (const [m, e] of lit) m.envMap = e; if (was) was.add(group); };
+    },
     // (before anyone is taken: everyone is there, and wears what was chosen; from here on nobody can be changed)
     async settled(still = () => true) { await T.all; for (const E of all.values()) while (E.busy || !same(E.worn, looks(E.id))) { if (!E.busy) await dress(E); else await turn(); } if (!still()) return; given = true; for (const E of all.values()) if (E.old) drop(E); },
     take(id) { return all.get(id)?.S || null; }, all: null,

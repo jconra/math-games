@@ -52,12 +52,13 @@ export const RULES = {
     pick: ['sam', 'mara', 's5', 's4', 's3'],
     // STAND-IN: their names before anyone changes them ("Mara and Sam can be defaults", the game's maker said), the names ready to be tapped, and the most letters in one
     names: { sam: 'Sam', mara: 'Mara', s3: 'Leo', s4: 'Ruth', s5: 'Nia' }, ready: { man: ['Sam', 'Leo', 'Max', 'Ben', 'Kai', 'Eli', 'Omar'], woman: ['Mara', 'Nia', 'Ruth', 'Zoe', 'Ivy', 'Lena', 'Ada', 'June'] }, longest: 12,
-    // STAND-IN: the titles, his three, by who has which, and their order from the lowest up. Kept with a person and saved; nothing in the game reads the order yet
+    // STAND-IN: the titles, the three the game's maker named, by who has which, and their order from the lowest up. Kept with a person and saved; nothing in the game reads the order yet
     titles: { sam: 'Lab assistant', mara: 'Captain', s3: 'Captain', s4: 'Head researcher', s5: 'Lab assistant', s1: 'Head researcher', s2: 'Lab assistant' }, rank: ['Lab assistant', 'Captain', 'Head researcher'],
-    // STAND-IN: what can be changed about someone. tones: the crew kit's own eight (kit/crew.js SKIN_TONES), none of which comes out white; heads and hairs: the kit's
-    // that fit that body, each one looked at close to. Not the colour of the hair, and not the clothes: he has not asked for them
-    tones: ['#f2d3bd', '#e8bf9f', '#d9a37f', '#c48a62', '#a66d45', '#86522f', '#663b22', '#47291a'],
+    // STAND-IN: what can be changed about someone. tones: the crew kit's own eight (kit/crew.js SKIN_TONES), none of which comes out white, the
+    // darkest two a little lighter than the kit's, whose faces can't be made out in this room; heads and hairs: the kit's that fit that body, each one looked at close to (left out:
+    // q_short and q_bob, which shine like plastic and show a pale patch at the parting). Not the colour of the hair, and not the clothes: not asked for
+    tones: ['#f2d3bd', '#e8bf9f', '#d9a37f', '#c48a62', '#a66d45', '#86522f', '#70432a', '#58351f'],
     heads: { man: ['t2', 't1', 't6', 't10', 't8'], woman: ['t3', 't11', 'captain', 't7', 't5'] },
-    hairs: { man: ['crop', 'q_short', 'sidepart', 'curlyShort', 'shortHairToSide', 'afro', 'coil', 'buzz'], woman: ['ponytail', 'shortFull', 'braidcrown', 'q_bob', 'wavy', 'curlyHead', 'afro', 'q_long'] },
+    hairs: { man: ['crop', 'sidepart', 'curlyShort', 'shortHairToSide', 'afro', 'coil', 'buzz'], woman: ['ponytail', 'shortFull', 'braidcrown', 'wavy', 'curlyHead', 'afro', 'q_long'] },
   },
 };

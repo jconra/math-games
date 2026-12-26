@@ -61,6 +61,7 @@ export function makePainter({ make }) {
 const arrow = (g, x, y, way, c) => { g.strokeStyle = c; g.lineWidth = 7; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - way * 11, y - 20); g.lineTo(x + way * 11, y); g.lineTo(x - way * 11, y + 20); g.stroke(); };
 // the small pictures on the choices, about `h` high round (x, y)
 function sign(g, kind, x, y, h, c) {
+  if (!kind) return;
   g.save(); g.translate(x, y); g.scale(h / 300, h / 300); g.strokeStyle = g.fillStyle = c; g.lineWidth = 9; g.lineCap = g.lineJoin = 'round';
   // ('sums'; 'none': the same, struck through)
   if (kind === 'none') g.globalAlpha *= 0.5; for (const [a, b, s] of [[-52, -52, '+'], [52, -52, '−'], [-52, 58, '×'], [52, 58, '÷']]) { g.font = `600 130px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, a, b); }

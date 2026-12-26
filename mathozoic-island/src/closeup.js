@@ -16,10 +16,14 @@ const { x: PX, y: PY, z: PZ } = PICTURE, clamp = (v, a, b) => Math.max(a, Math.m
 // (chair: an empty chair, no more than its back is high)
 const POST = { r: 0.27, head: 0.15, chair: [0.32, 1.04] };
 export function clearOf(a, b, p) {
-  let least = Infinity; const n = 14; for (let i = 0; i <= n; i++) { const t = i / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, z = a[2] + (b[2] - a[2]) * t, flat = Math.hypot(x - p.head[0], z - p.head[2]), up = p.head[1] - 0.2; if (p.chair) { least = Math.min(least, Math.hypot(Math.max(0, flat - POST.chair[0]), Math.max(0, y - POST.chair[1]))); continue; }
+  // (looked at each hand's breadth of the way, half a metre either side of where the line passes them: nowhere else can it be nearer)
+  const dx = b[0] - a[0], dz = b[2] - a[2], long = Math.hypot(dx, b[1] - a[1], dz) || 1e-6, by = clamp(((p.head[0] - a[0]) * dx + (p.head[2] - a[2]) * dz) / (dx * dx + dz * dz || 1e-9), 0, 1), h = 0.09 / long;
+  const past = Math.hypot(a[0] + dx * by - p.head[0], a[2] + dz * by - p.head[2]); if (past > 0.7) return past - POST.chair[0];       // (well clear of them, whatever the height: the least it can be)
+  let least = Infinity; for (let i = -6; i <= 6; i++) { const t = clamp(by + i * h, 0, 1), x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, z = a[2] + (b[2] - a[2]) * t, flat = Math.hypot(x - p.head[0], z - p.head[2]), up = p.head[1] - 0.2; if (p.chair) { least = Math.min(least, Math.hypot(Math.max(0, flat - POST.chair[0]), Math.max(0, y - POST.chair[1]))); continue; }
     least = Math.min(least, Math.hypot(flat, y - p.head[1]) - POST.head, y < up ? (y > (p.low ?? 0.4) ? flat - POST.r : Infinity) : Math.hypot(Math.max(0, flat - POST.r + 0.1), y - up)); } return least;
 }
-// (nearer the line than a stride of the steps above it could be missed: people are thicker than that)
+// what of the screen's picture has something written on it, all but its very rim: points nearer each other than a head is wide
+export const WRITTEN = []; for (let i = 0; i <= 8; i++) for (let j = 0; j <= 5; j++) WRITTEN.push([PX[0] + (PX[1] - PX[0]) * (0.04 + 0.92 * i / 8), PY[0] + (PY[1] - PY[0]) * (0.05 + 0.9 * j / 5), PZ]);
 const angles = (e, p) => { const dx = p[0] - e[0], dy = p[1] - e[1], dz = p[2] - e[2]; return [Math.atan2(dx, -dz), Math.atan2(dy, Math.hypot(dx, dz))]; };
 // how far someone turns on their seat toward an eye beside them: signed, as `heading` has it
 export const turnOf = (who, e) => { const d = wrap(Math.atan2(e[0] - who.head[0], e[2] - who.head[2]) - who.faces); return Math.sign(d) * clamp(Math.abs(d) - 25 * R, 0, LOOKS_BEST.turns); };
@@ -27,10 +31,10 @@ const memo = new Map();
 export function viewOf({ who, others = [], aspect = 16 / 9 }) {
   const key = JSON.stringify([who.head, who.faces, +aspect.toFixed(2), others.map((o) => o.head)]); if (memo.has(key)) return memo.get(key);
   const L = LOOKS_BEST, upright = aspect < 1, H = who.head, corners = [[PX[0], PY[0], PZ], [PX[1], PY[0], PZ], [PX[0], PY[1], PZ], [PX[1], PY[1], PZ]]; let best = null;
-  const see = []; for (let i = 0; i <= 6; i++) for (let j = 0; j <= 4; j++) see.push([PX[0] + (PX[1] - PX[0]) * i / 6, PY[0] + (PY[1] - PY[0]) * j / 4, PZ]);      // (closer together than a head is wide)
+  const see = WRITTEN;      // (closer together than a head is wide)
   // (every place an eye could be, by how good the picture from there is; then, from the best down, the first with nobody in the way of it. On a screen held upright the
   // eye may be where someone else's is: they are not drawn then, table.js COMES.gone)
-  const all = []; for (let x = L.room.x[0]; x <= L.room.x[1]; x += 0.2) for (let z = Math.max(H[2] + 0.35, L.room.z[0]); z <= L.room.z[1]; z += 0.2) for (const y of upright ? [1.45, 1.6, 1.75, 1.9] : [1.12, 1.25, 1.4, 1.55]) {
+  const all = []; for (let x = L.room.x[0]; x <= L.room.x[1]; x += 0.1) for (let z = Math.max(H[2] + 0.35, L.room.z[0]); z <= L.room.z[1]; z += 0.1) for (const y of upright ? [1.45, 1.6, 1.75, 1.9, 2.05, 2.2] : [1.12, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9]) {
     const e = [x, y, z], d = Math.hypot(H[0] - x, H[1] - y, H[2] - z); if (d < L.near || d > L.far) continue; if (Math.abs(x) < 0.8 && y < 1.1) continue;
     const off = Math.abs(wrap(Math.atan2(x - H[0], z - H[2]) - who.faces)); if (off > L.round[upright ? 1 : 0] || Math.hypot(H[0] - x, H[2] - z) < L.keep + 0.5) continue; const at = others.filter((o) => Math.hypot(o.head[0] - x, o.head[2] - z) < (o.chair ? L.keep : upright ? 0.5 : L.keep)); if (at.length && (!upright || at.some((o) => o.chair))) continue;
     const v = framed(e, H, corners, aspect, upright); if (!v) continue;
@@ -63,8 +67,10 @@ export function screenFrom(eye, aspect) {
 }
 // ...and from someone's own chair: from their eyes, or where they would lean to if a head is in the way of it
 export function fromSeat({ who, others = [], aspect = 16 / 9 }) {
-  const H = who.head, see = [MIDDLE]; for (const x of PX) for (const y of PY) see.push([x, y, PZ]); let best = null;
-  for (let dx = -0.7; dx <= 0.71; dx += 0.1) for (let dz = -0.4; dz <= 0.41; dz += 0.2) for (const dy of [0.02, 0.14, 0.28, 0.42]) { const e = [H[0] + dx, H[1] + dy, H[2] + dz]; if (others.some((o) => Math.hypot(o.head[0] - e[0], o.head[2] - e[2]) < LOOKS_BEST.keep)) continue; const near = Math.min(...others.map((o) => Math.min(...see.map((p) => clearOf(e, p, o))))), off = Math.hypot(dx, dy, dz), score = Math.min(near, 0.06) * 20 - off; if (!best || score > best.score) best = { e, near, score }; }
+  const H = who.head, see = WRITTEN, tries = [];
+  for (let dx = -0.8; dx <= 0.81; dx += 0.1) for (let dz = -0.4; dz <= 0.41; dz += 0.2) for (const dy of [0.02, 0.14, 0.28, 0.42, 0.56, 0.7]) { const e = [H[0] + dx, H[1] + dy, H[2] + dz]; if (!others.some((o) => Math.hypot(o.head[0] - e[0], o.head[2] - e[2]) < LOOKS_BEST.keep)) tries.push({ e, off: Math.hypot(dx, dy, dz) }); }
+  // (the nearest to their own eyes from which nobody is before any of the screen, with a little to spare)
+  const spare = 0.06; let best = null; for (const t of tries.sort((a, b) => a.off - b.off)) { let near = Infinity; for (const o of others) for (const p of see) near = Math.min(near, clearOf(t.e, p, o)); const score = Math.min(near, spare) * 20 - t.off; if (!best || score > best.score) best = { e: t.e, near, score }; if (near >= spare) break; }
   return { ...screenFrom(best.e, aspect), near: best.near };
 }
 // EVERYONE TOGETHER: from over the door's end of the table, the screen in the middle and all of `heads` round it, as large as the window's shape allows

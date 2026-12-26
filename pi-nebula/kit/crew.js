@@ -413,7 +413,7 @@ export async function loadCrew({ dir = CREW_DIR, people = PEOPLE_DIR, smoothHair
   };
   // how far a head reaches along every line from the skull's centre, for the tuck (once a head: THE HEAD'S REACH)
   const fields = new Map();
-  lib.headField = (id) => { if (!fields.has(id)) fields.set(id, lib.part('head', id).then(headField)); return fields.get(id); };
+  lib.headField = (id) => { if (!fields.has(id)) fields.set(id, lib.part('head', id).then(async (g) => { for (const steps = headField(g); ;) { const q = steps.next(); if (q.done) return q.value; await turn(); } })); return fields.get(id); };
   // its triangles in 5 mm cells, for the hug's exact clearance (once a head: THE HUG)
   const triGrids = new Map();
   lib.headTris = (id) => { if (!triGrids.has(id)) triGrids.set(id, lib.part('head', id).then(headTris)); return triGrids.get(id); };
@@ -2479,7 +2479,7 @@ const REACH_MAX = 0.2;          // (metres from the centre: past the chin and th
 const DEG = 180 / Math.PI;
 // (the neck's cut is kept each 2 degrees round the skull's upright axis)
 const binT = (dx, dz) => ((Math.floor((Math.atan2(dx, dz) + Math.PI) / (2 * Math.PI) * RF.nt) % RF.nt) + RF.nt) % RF.nt;
-function headField(g) {
+function* headField(g) {      // (some 60 ms: it stops between its steps, as applyFit does)
   const { ne, na, nt } = RF, R = new Float32Array(ne * na), RA = new Float32Array(ne * na), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   // (the vertices joined where they meet, 0.05 mm apart or less, so the open edges are the head's own, not its texture's
   // seams; an edge is open when one triangle alone has it)
@@ -2496,6 +2496,7 @@ function headField(g) {
       tris.push(P.subarray(i0 * 3, i0 * 3 + 3), P.subarray(i1 * 3, i1 * 3 + 3), P.subarray(i2 * 3, i2 * 3 + 3));
     }
   });
+  yield;
   // (the neck's cut: the highest open edge each way round, below the skull's middle; widened 6 degrees either way)
   const cut = new Float32Array(nt).fill(-Infinity);
   for (const [e, k] of edges) {
@@ -2520,7 +2521,8 @@ function headField(g) {
     if (r > RA[k]) RA[k] = r;
     if (y > cutW[binT(dx, dz)] + 0.004 && r > R[k]) R[k] = r;
   };
-  for (let t = 0; t < tris.length; t += 3) {
+  for (let t = 0, t0 = performance.now(); t < tris.length; t += 3) {
+    if (performance.now() - t0 > 10) { yield; t0 = performance.now(); }
     a.fromArray(tris[t]); b.fromArray(tris[t + 1]); c.fromArray(tris[t + 2]);
     const s = Math.min(64, Math.max(1, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / 0.0008)));
     for (let u = 0; u <= s; u++) for (let v = 0; v <= s - u; v++) {
@@ -2528,7 +2530,7 @@ function headField(g) {
       put(a.x * fw + b.x * fu + c.x * fv, a.y * fw + b.y * fu + c.y * fv, a.z * fw + b.z * fu + c.z * fv);
     }
   }
-  return { D: sphereFilter(RA, 3, true), S: sphereFilter(R, 3, false) };
+  yield; const D = sphereFilter(RA, 3, true); yield; return { D, S: sphereFilter(R, 3, false) };
 }
 // (a field on the sphere filtered within k degrees: k rows either way, then k degrees of arc either way along each row
 // (more columns toward the poles); the farthest (max) or the mean of the cells that have a head (0: none))
@@ -3765,7 +3767,7 @@ export async function makeCrew(lib, recipe, { far = false } = {}) {
   // (FRECKLES: asked for by the recipe, on a head with eyes: their places in the head's own frame)
   const freck = head && recipe.colours && +recipe.colours.freckles > 0 ? frecklesOf(tpl) : null;
   // (EYELIDS THAT CLOSE: a head with real eyes, its lids' turns)
-  const lidsAt = head ? lidsOf(tpl, (lib.entry('head', R.head) || {}).lids) : null, lids = makeLids();
+  const lidsAt = head ? lidsOf(tpl, (lib.entry('head', R.head) || {}).lids) : null, lids = makeLids(); await turn();
   person.root.traverse((o) => {
     if (!o.isSkinnedMesh) return;
     const kind = o.userData.part || 'suit', own = o.material === made ? src[i] : o.material; i++;
