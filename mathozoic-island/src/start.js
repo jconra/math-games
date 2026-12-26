@@ -45,11 +45,10 @@ async function slides() {
   function fit() { if (W === innerWidth && H === innerHeight) return; W = innerWidth; H = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, DIALS.sharpness.value)); renderer.setSize(W, H, false); camera.aspect = W / H; }
 
   // ── a frame ── what main.js has to do comes first (STAGE.frame), then this picture over whatever it drew
-  const queue = [], PACE = [24, 4], WAITS = 4000; let last = 0, over = false, moved = 0; const draw = () => { const back = STAGE.table?.lent(scene); room.within(renderer, () => renderer.render(scene, camera)); back?.(); };
+  const queue = []; let last = 0, over = false; const draw = () => { const back = STAGE.table?.lent(scene); room.within(renderer, () => renderer.render(scene, camera)); back?.(); };
   function loop(now) {
     if (over) return; requestAnimationFrame(loop); const gap = last ? now - last : 16; last = now; T.frames.push([Math.round(now), +gap.toFixed(1), deck.i, beam.mixing ? 1 : 0]); if (T.frames.length > 20000) T.frames.shift();
-    // (while the view is on its way to someone the making waits, or it would go in jerks; but never for longer than this, or a held arrow key would keep the game from ever being made)
-    moved = G.moving ? moved + gap : 0; const rest = moved > 0 && moved < WAITS; STAGE.pace = PACE[rest ? 1 : 0]; if (!rest) for (const fn of queue.splice(0)) try { fn(now); } catch (e) { reportError(e); } if (over) return;
+    for (const fn of queue.splice(0)) try { fn(now); } catch (e) { reportError(e); } if (over) return;
     const dt = Math.min(0.05, gap / 1000), S = deck.slide; fit(); G.view(dt, W, H); room.lamps(G.lamps); paint(); sides.show(!!S.picks && P.page !== 'names'); beam.step(dt, gap / 1000); machine.show(!!S.machine); machine.charge(S.waits ? deck.far(now / 1000) : null); machine.step(dt, gap / 1000); draw(); if (deck.left) leave();
   }
 
