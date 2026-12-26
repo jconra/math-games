@@ -203,7 +203,7 @@ export function makeLoosework({ L, land, group, renderer, loose, store, heightAt
     for (const k of KINDS3) heaps[k].fill(list[k], how[k]); shades.fill(laid.filter((r) => !r.going)); sparks.fill(G ? laid.filter((r) => !r.going && Math.hypot(r.t.x - e.x, r.t.z - e.z) < U.lGlint.value + R * GRASS_STEP + 1) : [], G); at = { x: e.x, z: e.z, y: e.y }; return was;
   }
   const W = {
-    holder, loose, heaps, get at() { return at; }, get reach() { return R; }, get glint() { return G; }, get laid() { return laid; }, get clock() { return clock; },
+    holder, loose, heaps, get at() { return at; }, get reach() { return R; }, get rise() { return U.lRise.value; }, get glint() { return G; }, get laid() { return laid; }, get clock() { return clock; },
     update(dt, camera) {
       const e = camera.position; clock += Math.max(0, Math.min(0.1, dt)); U.lClock.value = clock; U.lEye.value.copy(e); if (!on) return; if (G) sparks.material.uniforms.lPx.value = Math.tan((camera.fov || 50) * Math.PI / 360) * 2 / (renderer.getSize(V2).y || 720);
       for (const [id, r] of going) if (clock > r.going[0] + r.going[1] + 0.05) { going.delete(id); r.done(); at = null; } if (!at || Math.hypot(e.x - at.x, e.y - at.y, e.z - at.z) > R * GRASS_STEP) lay(e);
