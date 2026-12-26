@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { fileURLToPath } from 'node:url';
 import { makeCrowd, ST } from '../driver.js?v=6';
 import { makeNotice, eatsPlants, pull, reachOf, careOf, LOOK } from '../notice.js?v=1';
-import { DIALS } from '../dials.js?v=4';
+import { DIALS } from '../dials.js?v=5';
 import { SPECIES } from '../../ecosystem-rt/species.js?v=36';
 const clips = JSON.parse(readFileSync(new URL('../models/clips.json', import.meta.url))), info = (m) => clips[m].clips, DT = 1 / 30;
 const horned = (id, x, z, o = {}) => ({ id, model: 'Triceratops', kind: 'horned', len: 8, scale: 8, x, z, v: 0, pose: ST.GRAZE, plants: true, young: false, ...o });
