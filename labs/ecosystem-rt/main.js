@@ -50,11 +50,11 @@ let stale = false;   // (a setting that needs a new run has been changed)
 // ---- the engine: in a background worker, or on this page with ?worker=0 ----
 let post, engineHere = null;   // (with ?worker=0 the engine runs on this page, and a rig can read the run itself through ECO.sim)
 if (Q.get('worker') === '0') {
-  const { makeEngine } = await import('./engine.js?v=37');
+  const { makeEngine } = await import('./engine.js?v=38');
   const E = makeEngine((m) => onMsg(m), { budget: 8 });
   post = (m) => E.handle(m); engineHere = E;
 } else {
-  const w = new Worker(new URL('./worker.js?v=37', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./worker.js?v=38', import.meta.url), { type: 'module' });
   w.onmessage = (e) => onMsg(e.data);
   w.onerror = (e) => window.__oops('The simulation stopped: ' + (e.message || 'could not start'));
   post = (m) => w.postMessage(m);

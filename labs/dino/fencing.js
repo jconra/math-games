@@ -12,7 +12,7 @@
 //   looks, look  what a fence can be made of, and the one it is when nobody says (fence.js LOOK)
 // It builds what it is told: whether a piece that cannot stand may be asked for is the page's own rule.
 import { LOOK, LOOKS, piecesOf, canStand, makeFences, solids, bars, turnOf } from './fence.js?v=2';
-import { BUILT, on as onDial } from './dials.js?v=3';
+import { BUILT, on as onDial } from './dials.js?v=4';
 
 export function makeFencing({ L, saved = null, clearing = null, near, heightAt, waterDepthAt, post, draw, onTrouble = () => {} }) {
   const F = makeFences({ saved }), told = new Map(), offs = []; let W = null, coming = null, running = false, built = [];

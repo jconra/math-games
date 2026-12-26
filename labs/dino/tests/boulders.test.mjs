@@ -2,7 +2,7 @@
 // is stopped by what he sees of it; one splits into pieces that make it up and come to rest on the ground; and it stays gone when the island is saved and loaded.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
-import { inClearing, LANDING } from '../clearing.js?v=1';
+import { inClearing, LANDING } from '../clearing.js?v=2';
 import { drain } from '../steps.js?v=1';
 import { shapes, SHAPES, LEVELS, stoneSteps, stoneAt, footOf, breakUp, Tumble, inStone } from '../rock.js?v=2';
 import { makeStore, rockId, numberOf } from '../gather.js?v=2';

@@ -10,7 +10,7 @@ import { shapes, shapeSteps, SHAPES, LEVELS, stoneSteps, footOf, breakSteps, Tum
 import { rockId } from './gather.js?v=2';
 import { colours, SHADE_GLSL } from '../erosion/rocklook.js?v=1';
 import { noiseOf, GROUND_STEPS } from './land.js?v=7';
-import { drawnHeight } from './jungle.js?v=5';
+import { drawnHeight } from './jungle.js?v=6';
 import { drain } from './steps.js?v=1';
 
 const LEVEL_PX = [0, 32, 100, 330], BAND = 1.5;          // (a stone this many pixels long is drawn at each fineness; it slides to the coarser between that and BAND times it)

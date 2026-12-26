@@ -18,7 +18,7 @@ import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=35'
 import { placeBreeding, breedingDay } from './breeding.js?v=36';
 import { makeSea, stepSea } from './sea.js?v=36';
 import { formName } from './real.js?v=35';
-import { setDownHerd } from './firstherd.js?v=3';
+import { setDownHerd, setDownNear } from './firstherd.js?v=4';
 import { startFence } from './fence.js?v=1';
 
 // (the charts' samples: twice a day; the plants regrow five times a day; the scent fades ten times a day: ticks, from the clock)
@@ -143,7 +143,7 @@ export function makeSim(over, { land = null } = {}) {
   // (a clearing (physics.js makeObstacles): any that starts in it is set down at its edge, facing out: a young one laid at its mother's side, a flier)
   if (sim.world.clearing) { const w = sim.world, c = w.clearing; for (const a of sim.animals) { const dx = a.x - c.x, dy = a.y - c.y, d = Math.hypot(dx, dy) || 1, R = c.r + a.bodyS + a.bodyR + 0.1; if (d >= R) continue; const h = Math.atan2(dy, dx); a.x = a.x0 = c.x + Math.cos(h) * R; a.y = a.y0 = c.y + Math.sin(h) * R; a.h = h; a.homeX = a.x; a.homeY = a.y; a.cell = w.cellAt(a.x, a.y); a.bank = w.bank[a.cell]; } }
   // (a page's own beginning: a plant-eating family set down where it asks, firstherd.js; asked for by nobody else)
-  if (S.world.first) setDownHerd(sim, S.world.first);
+  { const first = S.world.first ? setDownHerd(sim, S.world.first) : null; if (S.world.near) setDownNear(sim, S.world.near, first); }
   // (a fence that stands as the run begins, a saved game's: fence.js; asked for by nobody else)
   if (S.world.fence) startFence(sim, S.world.fence);
   sim.breeding = placeBreeding(sim);   // (round six: each kind's breeding grounds, chosen from the land; used only with the switch on)
