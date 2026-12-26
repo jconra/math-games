@@ -21,8 +21,9 @@ import { CAST, EVERYONE, faceOf, recipeOf } from './cast.js?v=1';
 import { settle, tableTop } from './people.js?v=6';
 import { makeShade, ghost } from './light.js?v=3';
 import { DIALS } from './quality.js?v=8';
-// seconds: come: someone new to the table is seen coming; change: another head or hair over the last; off: the last one going. gone: metres from the eye to a head: whole, and not at all; own: the same for the one whose eyes it has just been, till the view is well away from them
-export const COMES = { come: 0.7, change: 0.22, off: 0.12, gone: [0.75, 0.5], own: [1.5, 1.05] };
+import { SEEN, seenFrom } from './closeup.js?v=1';
+// seconds: come: someone new to the table is seen coming; change: another head or hair over the last; off: the last one going. (How near the eye may be to someone who is drawn: closeup.js SEEN)
+export const COMES = { come: 0.7, change: 0.22, off: 0.12 };
 const ss = (t) => t * t * (3 - 2 * t), same = (a, b) => a.head === b.head && a.hair === b.hair;
 export function makeTable({ renderer, scene, camera, lab, env, looks: asked, first, turn, onHere = () => {} }) {
   const looks = (id) => asked(id) || CAST[id];                       // (those nobody can pick: as they are)
@@ -49,7 +50,8 @@ export function makeTable({ renderer, scene, camera, lab, env, looks: asked, fir
     step(dt, { eye, at: looksAt, hide = () => false, turn: turns = () => 0 }) {
       if (gone) return; for (const E of all.values()) {
         E.shown = Math.min(1, E.shown + dt / COMES.come); E.hid = Math.max(0, Math.min(1, E.hid + (hide(E.id) ? dt : -dt) / 0.3));
-        if (E.hid > 0) E.mine = true; const [far, close] = COMES[E.mine ? 'own' : 'gone'], near = Math.max(0, Math.min(1, (eye.distanceTo(E.S.head) - close) / (far - close))); if (E.mine && !E.hid && near === 1) E.mine = false; const k = ss(E.shown) * Math.min(near, 1 - ss(E.hid)); E.seen = k;
+        // (mine: 1 while the view is in their chair, then down to 0 in SEEN.mine seconds, wherever the view has gone: someone it rests near is whole)
+        E.mine = E.hid > 0 ? 1 : Math.max(0, E.mine - dt / SEEN.mine); const near = seenFrom(eye.distanceTo(E.S.head), E.mine), k = ss(E.shown) * Math.min(near, 1 - ss(E.hid)); E.seen = k;
         // (the new one comes in over the old one, dot by dot; only then the old one goes: nobody is ever seen without hair)
         const look = looksAt(E.id), a = turns(E.id), one = (S, b) => { S.turnsTo?.(a); S.step(dt, { look, do: null }); S.c.shade.set({ share: T.lamps, dark: 0 }, { env: 3, dt, secs: 0.15 }); S.c.root.visible = b > 0; if (b > 0) ghost(S.c, b); const plain = eye.distanceTo(S.head) > DIALS.atTable.value; if (S.c.far !== plain) S.c.setFar(plain); };
         if (E.old) { E.over += dt; one(E.S, k * Math.min(1, E.over / COMES.change)); one(E.old, k * Math.max(0, Math.min(1, 1 - (E.over - COMES.change) / COMES.off))); if (E.over > COMES.change + COMES.off) drop(E); } else one(E.S, k);
@@ -75,7 +77,7 @@ export function makeTable({ renderer, scene, camera, lab, env, looks: asked, fir
     leave() { const to = group.parent; gone = true; for (const E of all.values()) { E.S.c.root.visible = true; to.add(E.S.c.root); } group.removeFromParent(); },
   };
   T.all = (async () => {
-    await T.crew; const left = [...EVERYONE]; while (left.length) { const f = first(), id = left.includes(f) ? f : left[0]; left.splice(left.indexOf(id), 1); const L = { ...looks(id) }, S = await body(id, L); all.set(id, { id, S, worn: L, old: null, shown: 0, hid: 0, over: 9, busy: false, seen: 0 }); onHere(id); T.wear(id); await turn(); }
+    await T.crew; const left = [...EVERYONE]; while (left.length) { const f = first(), id = left.includes(f) ? f : left[0]; left.splice(left.indexOf(id), 1); const L = { ...looks(id) }, S = await body(id, L); all.set(id, { id, S, worn: L, old: null, shown: 0, hid: 0, mine: 0, over: 9, busy: false, seen: 0 }); onHere(id); T.wear(id); await turn(); }
   })();
   return T;
 }

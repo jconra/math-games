@@ -2,7 +2,7 @@
 // places the view goes to and the ways up from the table (src/closeup.js, chairs.js), all against the room as it stands (labs/wormhole/places.js).
 import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync } from 'node:fs';
 import { RULES } from '../src/rules.js'; import { CAST, EVERYONE, faceOf, FIRST, OWN, recipeOf, tidyTwo, tidyLook, cleanName, offered, toneOf } from '../src/cast.js'; import { makePick } from '../src/pick.js';
-import { viewOf, viewOfAll, wayTo, fromSeat, screenFrom, turnOf, clearOf, LOOKS_BEST, WRITTEN } from '../src/closeup.js'; import { PICTURE } from '../src/screen.js'; import { GETS_UP, TABLE, UP, wayFrom, narrow } from '../src/chairs.js';
+import { viewOf, viewOfAll, wayTo, fromSeat, screenFrom, turnOf, clearOf, LOOKS_BEST, WRITTEN, SEEN, seenFrom } from '../src/closeup.js'; import { PICTURE } from '../src/screen.js'; import { GETS_UP, TABLE, UP, wayFrom, narrow } from '../src/chairs.js';
 import { SEATS } from '../../labs/wormhole/places.js'; import { SEAT } from '../../labs/wormhole/roomfile.js'; import { openSave, KEY } from '../src/save.js'; import { madeOf } from '../tools/portraits.mjs';
 const R = RULES.who, had = () => tidyTwo(null), pick = (h = had()) => makePick({ rules: R, had: h });
 
@@ -52,6 +52,12 @@ test('the screen\'s place, written down so that the start need not fetch the pro
 test('each of them can be gone up to, whatever the window\'s shape: their face large, the whole screen beside it or over it, nobody before either', () => {
   for (const a of SHAPES) for (const id of R.pick) { const V = viewOf({ who: who(id), others: posts(id), aspect: a }), as = `${id} at ${a.toFixed(2)}`; assert.ok(V, as); assert.ok(V.face > (a < 1 ? 0.09 : a < 1.2 ? 0.12 : 0.16), `${as}: a face ${V.face.toFixed(2)} of the height`); assert.ok(V.wide > (a < 0.6 ? 0.85 : a < 1 ? 0.5 : 0.39), `${as}: the screen ${V.wide.toFixed(2)} of the width`); assert.ok(Math.abs(turnOf(who(id), V.eye)) <= LOOKS_BEST.turns + 1e-9);
     if (a > 1) for (const o of posts(id)) { assert.ok(clearOf(V.eye, [headAt(id)[0], headAt(id)[1] + 0.05, headAt(id)[2]], o) > 0, `${as}: ${o.id || 'a chair'} is in the way`); for (const p of WRITTEN) assert.ok(clearOf(V.eye, p, o) > 0, `${as}: ${o.id || 'a chair'} is before the screen`); } }
+});
+test('whoever the view rests with is drawn whole, the one whose own chair it has just left too (held upright it goes straight from their eyes to them)', () => {
+  for (const a of SHAPES) for (const id of R.pick) { const V = viewOf({ who: who(id), others: posts(id), aspect: a }), H = headAt(id), d = Math.hypot(V.eye[0] - H[0], V.eye[1] - H[1], V.eye[2] - H[2]); assert.equal(seenFrom(d, 0), 1, `${id} at ${a.toFixed(2)}: ${d.toFixed(2)} m off`); }
+  assert.ok(SEEN.gone[0] <= LOOKS_BEST.near);                                                   // (no view of someone is nearer than that)
+  assert.equal(seenFrom(0.3, 1), 0); assert.equal(seenFrom(SEEN.own[1], 1), 0); assert.equal(seenFrom(SEEN.own[0], 1), 1);      // (just out of their own eyes: not until it is well off)
+  assert.ok(seenFrom(1.2, 1) < 1 && seenFrom(1.2, 0.5) > seenFrom(1.2, 1) && seenFrom(1.2, 0) === 1); assert.ok(SEEN.mine > 0.3 && SEEN.mine <= 1.2);     // (it gives way while the view is on its way, not long after it has come to rest)
 });
 test('no way from one to the next goes through anyone', () => {
   const a = 16 / 9, V = Object.fromEntries(R.pick.map((id) => [id, viewOf({ who: who(id), others: posts(id), aspect: a })])), all = viewOfAll({ heads: R.pick.map(headAt), aspect: a }), seat = screenFrom(SEAT.eye, a);
