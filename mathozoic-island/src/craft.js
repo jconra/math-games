@@ -126,7 +126,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
 
   // ── your partner ── off the work and out of your view of it, to watch; there till you are up again
   // (nor nearer the eye than you are, at the picture's edge or behind the card: beyond you, or behind the eye altogether)
-  let spot = null, asked = false; const nearEye = (x, z) => { if (view.own) return false; const s = Math.sin(view.yaw), c = Math.cos(view.yaw), on = (a, b) => (a - camera.position.x) * s + (b - camera.position.z) * c, f = on(x, z); return f > -0.4 && f < on(me.pos.x, me.pos.z) - 0.1 && Math.abs((x - camera.position.x) * c - (z - camera.position.z) * s) < 3.2; };
+  let spot = null, asked = false; const nearEye = (x, z) => { if (view.own) return false; const s = Math.sin(view.yaw), c = Math.cos(view.yaw), on = (a, b) => (a - camera.position.x) * s + (b - camera.position.z) * c, f = on(x, z); return f > -0.4 && f < on(me.pos.x, me.pos.z) + 0.8 && Math.abs((x - camera.position.x) * c - (z - camera.position.z) * s) < 3.2; };
   function mate() {
     if (way === 'A' || !(K.up || working()) || goal || K.hands.kind === 'stoop') { asked = false; return null; } const w = K.spot, x = me.pos.x + Math.sin(me.heading) * 0.4, z = me.pos.z + Math.cos(me.heading) * 0.4;
     if (!asked) { asked = true; spot = watchFrom({ now: partner.pos, tree: { x, z, r: 0.2, height: 0 }, crown: { r: 0, from: 0 }, way: [0, 1], you: [me.pos.x, me.pos.z], eye: view.own ? null : [camera.position.x, camera.position.z], ok: (a, b) => !nearEye(a, b) && (indoors(a, b) ? ways.free(a, me.pos.y, b, 0.3) : room(a, b)) && Math.abs(floor(a, b) - me.pos.y) < 1.4 }); }
