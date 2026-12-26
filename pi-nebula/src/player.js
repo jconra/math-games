@@ -42,13 +42,14 @@ export function shine(c, env) {
   });
 }
 
-export async function makePlayer({ lib, recipe, walls, scene, low = false }) {
-  let c = await makeCrew(lib, recipe);
-  scene.add(c.root);
+// (made: { c, moves }: someone the page has made already (the crew kit's character and its own addMoves), sitting or standing as they are)
+export async function makePlayer({ lib, recipe, walls, scene, low = false, made = null }) {
+  let c = made ? made.c : await makeCrew(lib, recipe);
+  if (!made) scene.add(c.root);
   // (the station people's own small moves, moves.js: standing at rest, THE STANCE, the weight on one leg and over to
   // the other now and then; a hold of the hands, on Cargo's forklift its wheel: src/cargodrive.js)
-  c.play(STAND, { fade: 0 }); c.update(0);
-  const P = { c, pos: new THREE.Vector3(), heading: 0, speed: 0, want: 0, drawnY: 0, clip: STAND, side: 0, sideAim: 0, moves: addMoves(c) };
+  if (!made) { c.play(STAND, { fade: 0 }); c.update(0); }
+  const P = { c, pos: new THREE.Vector3(), heading: 0, speed: 0, want: 0, drawnY: 0, clip: made ? c.person.curName : STAND, side: 0, sideAim: 0, moves: made ? made.moves : addMoves(c) };
   const play = (name, speed = 1) => { if (P.clip !== name) { c.play(name, { fade: 0.25, speed }); P.clip = name; } else c.play(name, { speed }); };
 
   P.place = (feet, heading = 0) => {

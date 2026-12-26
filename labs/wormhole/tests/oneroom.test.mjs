@@ -19,6 +19,10 @@ test('small enough to be there at once, and whole: every corner a real place in 
   }
   const light = R.meshes.solid.at.aBake.array; assert.ok(light.reduce((a, v) => a + v, 0) / light.length > 0.02, 'it is lit'); assert.ok(R.env.rgbe.some((v) => v > 0), 'it has something to mirror');
 });
+test('the same room whole, for a view that leaves the seat: as new as its light, nothing left out that the seat sees, and still small', () => {
+  const p = at('conf-whole.room'), A = unpackRoom(new Uint8Array(gunzipSync(p))); assert.ok(p.length < 420e3, Math.round(p.length / 1000) + ' KB'); assert.equal(A.head.whole, true); assert.deepEqual(A.head.light, R.head.light);
+  for (const [k, M] of Object.entries(R.meshes)) assert.ok(A.meshes[k].index.length >= M.index.length && Object.keys(M.at).every((n) => A.meshes[k].at[n]), k); assert.ok(A.meshes.solid.index.length > 1.3 * R.meshes.solid.index.length);
+});
 test('it is seen from the last chair on the window side, the one that is left for you', () => {
   const s = SEATS[7].at; assert.ok(Math.hypot(s[0] - SEAT.eye[0], s[2] - SEAT.eye[2]) < 0.25 && SEAT.eye[1] - s[1] > 0.6 && SEAT.eye[1] - s[1] < 0.85);
 });

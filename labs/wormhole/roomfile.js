@@ -6,6 +6,8 @@ export const MAGIC = 'WOR1', LIGHTLOG = { most: 24, k: 64, top: Math.log2(1 + 24
 // the seat it is saved from, in the plan: where the eyes of whoever sits there are, and what they look at (the middle of the big screen)
 export const SEAT = { eye: [1.36, 1.22, -16.42], at: [-0.07, 1.86, -19.7] };
 export const ZONES = ['conf', 'ceil:conf'];
+// (the same room with nothing left out, for a page whose view leaves that seat: twice the size, so it is asked for once the first picture is up)
+export const WHOLE = new URL('light/conf-whole.room', import.meta.url);
 const DEC = Float32Array.from({ length: 256 }, (_, u) => (2 ** (u / 255 * LIGHTLOG.top) - 1) / LIGHTLOG.k);
 
 // (from: where it lies, or a fetch of it begun already, by a page that wants it while this file itself is still coming)

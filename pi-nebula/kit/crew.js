@@ -413,7 +413,7 @@ export async function loadCrew({ dir = CREW_DIR, people = PEOPLE_DIR, smoothHair
   };
   // how far a head reaches along every line from the skull's centre, for the tuck (once a head: THE HEAD'S REACH)
   const fields = new Map();
-  lib.headField = (id) => { if (!fields.has(id)) fields.set(id, lib.part('head', id).then(headField)); return fields.get(id); };
+  lib.headField = (id) => { if (!fields.has(id)) fields.set(id, lib.part('head', id).then(async (g) => { for (const steps = headField(g); ;) { const q = steps.next(); if (q.done) return q.value; await turn(); } })); return fields.get(id); };
   // its triangles in 5 mm cells, for the hug's exact clearance (once a head: THE HUG)
   const triGrids = new Map();
   lib.headTris = (id) => { if (!triGrids.has(id)) triGrids.set(id, lib.part('head', id).then(headTris)); return triGrids.get(id); };
@@ -2479,7 +2479,7 @@ const REACH_MAX = 0.2;          // (metres from the centre: past the chin and th
 const DEG = 180 / Math.PI;
 // (the neck's cut is kept each 2 degrees round the skull's upright axis)
 const binT = (dx, dz) => ((Math.floor((Math.atan2(dx, dz) + Math.PI) / (2 * Math.PI) * RF.nt) % RF.nt) + RF.nt) % RF.nt;
-function headField(g) {
+function* headField(g) {      // (some 60 ms: it stops between its steps, as applyFit does)
   const { ne, na, nt } = RF, R = new Float32Array(ne * na), RA = new Float32Array(ne * na), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   // (the vertices joined where they meet, 0.05 mm apart or less, so the open edges are the head's own, not its texture's
   // seams; an edge is open when one triangle alone has it)
@@ -2496,6 +2496,7 @@ function headField(g) {
       tris.push(P.subarray(i0 * 3, i0 * 3 + 3), P.subarray(i1 * 3, i1 * 3 + 3), P.subarray(i2 * 3, i2 * 3 + 3));
     }
   });
+  yield;
   // (the neck's cut: the highest open edge each way round, below the skull's middle; widened 6 degrees either way)
   const cut = new Float32Array(nt).fill(-Infinity);
   for (const [e, k] of edges) {
@@ -2520,7 +2521,8 @@ function headField(g) {
     if (r > RA[k]) RA[k] = r;
     if (y > cutW[binT(dx, dz)] + 0.004 && r > R[k]) R[k] = r;
   };
-  for (let t = 0; t < tris.length; t += 3) {
+  for (let t = 0, t0 = performance.now(); t < tris.length; t += 3) {
+    if (performance.now() - t0 > 10) { yield; t0 = performance.now(); }
     a.fromArray(tris[t]); b.fromArray(tris[t + 1]); c.fromArray(tris[t + 2]);
     const s = Math.min(64, Math.max(1, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / 0.0008)));
     for (let u = 0; u <= s; u++) for (let v = 0; v <= s - u; v++) {
@@ -2528,7 +2530,7 @@ function headField(g) {
       put(a.x * fw + b.x * fu + c.x * fv, a.y * fw + b.y * fu + c.y * fv, a.z * fw + b.z * fu + c.z * fv);
     }
   }
-  return { D: sphereFilter(RA, 3, true), S: sphereFilter(R, 3, false) };
+  yield; const D = sphereFilter(RA, 3, true); yield; return { D, S: sphereFilter(R, 3, false) };
 }
 // (a field on the sphere filtered within k degrees: k rows either way, then k degrees of arc either way along each row
 // (more columns toward the poles); the farthest (max) or the mean of the cells that have a head (0: none))
@@ -2635,7 +2637,9 @@ function underOf(src, M) {
   return (c.under = out);
 }
 const _q = new THREE.Quaternion(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _v = new THREE.Vector3();
-function applyFit(dst, src, M, fit, field, hug) {
+// (A FIT TAKES SOME 50 ms, and a look can be changed while a picture runs: applyFit and the hug it calls stop between their steps (function*,
+// yield), and fitHair gives the page its turn there. Not one number of the fit is any different)
+function* applyFit(dst, src, M, fit, field, hug) {
   const pos = src.attributes.position, n = pos.count, s = fit.scale, o = fit.offset, F = new Float32Array(n * 3);
   // (the points the fit starts from (B0, the head's frame): the part's own; a hair that keeps where it was cut (_cut, the
   // way from each point to where it was cut, in the head's axes, times CUT_K: the hair rig's tripo_hair.py, 2026-11-08)
@@ -2694,8 +2698,8 @@ function applyFit(dst, src, M, fit, field, hug) {
     }
   }
   Object.assign(stats, { hugged: 0, under: 0, cleared: 0, hugHeld: 0, hugMostMm: 0, skirt: null });
-  if (field && !fit.placed) hugFit(F, B0, src, M, fit, field, hug || {}, stats);
-  if (A0) relaxFit(F, A0, B0, src, field, stats);
+  yield; if (field && !fit.placed) yield* hugFit(F, B0, src, M, fit, field, hug || {}, stats);
+  yield; if (A0) relaxFit(F, A0, B0, src, field, stats);
   // (a placement by hand: worn as placed, but a point it leaves a hair's breadth under THIS head's skin (PLACED_UNDER:
   // his point on his head 0.1 mm off it, the parts' packing moving each a few hundredths: the long-neck t10's forehead
   // under the short curly) held just outside it, along the skin's own normal; deeper, his dragged-in edge, left)
@@ -2708,7 +2712,7 @@ function applyFit(dst, src, M, fit, field, hug) {
       F[i * 3] = P[0]; F[i * 3 + 1] = P[1]; F[i * 3 + 2] = P[2]; stats.cleared++;
     }
   }
-  const Mi = M.clone().invert(), P = dst.attributes.position.array;
+  yield; const Mi = M.clone().invert(), P = dst.attributes.position.array;
   for (let i = 0; i < n; i++) _v.fromArray(F, i * 3).applyMatrix4(Mi).toArray(P, i * 3);
   dst.attributes.position.needsUpdate = true;
   // the normals and strands: as made, turned where the tuck and the hug turned the surface
@@ -2899,7 +2903,7 @@ function nearestHead(H, x, y, z) {   // (nearestHead.n: that triangle's outward 
 function signedHead(H, x, y, z) { const d = nearestHead(H, x, y, z); return !nearestHead.found ? HT_CELL : nearestHead.out ? d : -d; }
 // (hug: { cards: card hair }; F: the hair's positions in the head's frame, moved; B0: where they started (the part as
 // made, or as cut), for the clearance as made)
-function hugFit(F, B0, src, M, fit, field, hug, stats) {
+function* hugFit(F, B0, src, M, fit, field, hug, stats) {
   const n = F.length / 3, NC = HC.ne * HC.na, s = fit.scale, gap = fit.hugGap, clear = Math.min(TUCK_CLEAR, gap);
   const under = hug.cards && src.attributes._under ? underOf(src, M) : null, edge = hairlineOf(src, M, hug.cards);
   const r = new Float32Array(n), cell = new Int32Array(n), Sv = new Float32Array(n), Dv = new Float32Array(n), w = new Float32Array(n), lo = new Float32Array(n), deep = new Uint8Array(n);
@@ -2929,7 +2933,7 @@ function hugFit(F, B0, src, M, fit, field, hug, stats) {
       }
     }
   }
-  const over = hugFilter(Rmax, 4, 'max'), skirt = new Uint8Array(n), L = new Float32Array(NC).fill(NaN);
+  yield; const over = hugFilter(Rmax, 4, 'max'), skirt = new Uint8Array(n), L = new Float32Array(NC).fill(NaN);
   for (let i = 0; i < n; i++) {
     const k = cell[i]; if (k < 0) continue;
     skirt[i] = (edge[i] < SKIRT && over[k] > r[i] + SKIRT_COVER) || (edge[i] < SKIRT_FLARE && Sv[i] > 0 && r[i] < Sv[i]) ? 1 : 0;
@@ -2949,7 +2953,7 @@ function hugFit(F, B0, src, M, fit, field, hug, stats) {
       cellDir(k); const S = reach(field.S, u.x, u.y, u.z, 1, true);
       if (S > 0) want[k] = Math.max(0, L[k] - S - gap);
     }
-    hugFill(want, 8); hugFill(L, 8);
+    yield; hugFill(want, 8); yield; hugFill(L, 8); yield;
     const P = hugFilter(want, 1, 'mean');
     for (let i = 0; i < n; i++) {
       const k = cell[i]; if (k < 0 || w[i] <= 0 || !(Sv[i] > 0) || !(Dv[i] > 0)) continue;
@@ -2967,7 +2971,7 @@ function hugFit(F, B0, src, M, fit, field, hug, stats) {
     const d = Math.min(HUG_PUSH, lo[i] - r1[i]); if (!(need[k] >= d)) need[k] = d; any = true;
   }
   if (any) {
-    const N = hugFilter(hugFilter(need, 2, 'max'), 2, 'mean');
+    yield; const N = hugFilter(hugFilter(need, 2, 'max'), 2, 'mean');
     for (let i = 0; i < n; i++) {
       const k = cell[i]; if (k < 0 || !(N[k] > 1e-6)) continue;
       const before = r1[i]; r1[i] += N[k];
@@ -2979,7 +2983,7 @@ function hugFit(F, B0, src, M, fit, field, hug, stats) {
   // THE EXACT CLEARANCE: a point (not the skirt, not under the skin as made) that ends within a few mm of the skin is
   // measured against the head's own triangles, and moved out along its line until it is as far off as the smaller of
   // TUCK_CLEAR (its gap, if less) and its distance as made: the radial reach can't see a bump or an ear beside the line
-  if (hug.tris) {
+  yield; if (hug.tris) {
     const H = hug.tris, at = (i, rr) => { const q = rr / r[i]; return [SKULL[0] + (F[i * 3] - SKULL[0]) * q, SKULL[1] + (F[i * 3 + 1] - SKULL[1]) * q, SKULL[2] + (F[i * 3 + 2] - SKULL[2]) * q]; };
     for (let i = 0; i < n; i++) {
       if (cell[i] < 0 || skirt[i] || !(Sv[i] > 0)) continue;
@@ -3763,7 +3767,7 @@ export async function makeCrew(lib, recipe, { far = false } = {}) {
   // (FRECKLES: asked for by the recipe, on a head with eyes: their places in the head's own frame)
   const freck = head && recipe.colours && +recipe.colours.freckles > 0 ? frecklesOf(tpl) : null;
   // (EYELIDS THAT CLOSE: a head with real eyes, its lids' turns)
-  const lidsAt = head ? lidsOf(tpl, (lib.entry('head', R.head) || {}).lids) : null, lids = makeLids();
+  const lidsAt = head ? lidsOf(tpl, (lib.entry('head', R.head) || {}).lids) : null, lids = makeLids(); await turn();
   person.root.traverse((o) => {
     if (!o.isSkinnedMesh) return;
     const kind = o.userData.part || 'suit', own = o.material === made ? src[i] : o.material; i++;
@@ -4019,7 +4023,7 @@ export async function makeCrew(lib, recipe, { far = false } = {}) {
     for (const [m, g0, M] of hairFit) {
       if (plain) { if (m.geometry !== g0) { disposeOwn(m.geometry); m.geometry = g0; } continue; }
       if (m.geometry === g0) m.geometry = ownGeometry(g0);
-      const s = applyFit(m.geometry, g0, M, f, field, { cards, tris });
+      let s = null; for (const steps = applyFit(m.geometry, g0, M, f, field, { cards, tris }); !s;) { const q = steps.next(); if (q.done) s = q.value; else await turn(); }
       for (const k of Object.keys(stats)) stats[k] = k.endsWith('MostMm') ? Math.max(stats[k], s[k] || 0) : stats[k] + (s[k] || 0);
       skirts.push(s.skirt || null); if (s.dbg) c.fitDbg = s.dbg;
     }

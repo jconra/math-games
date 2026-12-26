@@ -76,13 +76,35 @@ Measured on the desk this was written at (2026-12-25, middle of five starts): th
 stored, 3.0 s with a processor four times slower on a phone's line; everything made at 20, 21 and 108 s. Behind the slides three pieces of work hold the
 picture for more than a second: the flora library's bark (about 2.7 s in), the plants laid out while the first people are made (11.5 s) and the shadows' programs (19.8 s).
 
-- **Who you are is chosen on the second slide**, and nothing waits for it but what you carry: the man and the woman are both made whichever of them you
-  are, and which one is you is asked last (`people.js`, `you` as a call; `STAGE.who`). From then on it is fixed (`STAGE.fix`).
-- `?you=` and `?math=0` are where the two choices start from
+- **Who you are, and who goes with you, is picked round the table** ("Who you are", below), and nothing waits for it but the two of you: `main.js`
+  asks `STAGE.chosen()`, which answers once both slides have been gone past. From then on they can't be gone back to.
+- `?you=man|woman` (who is offered first: Sam or Mara) and `?math=0` are where the choices start from
 - **The number on the last slide** is a guess between two steps (`deck.js` `far`), at the pace this machine has shown so far; the steps' shares of the whole
   are `SHARE` there
 - **A saved game, `?at=`, `?quick` and `?hold` have no slides**: `main.js` at once, behind the turning rings. When the island and the rooms are ready and
   the pictures come quickly the wait lifts (`behindTheWait`), on a slow machine 20 seconds after the rooms are ready all the same
+
+## Who you are
+
+The people round the conference table are who you can be. The slide "Who are you today?" shows everyone; an arrow, or a click on a person or their picture,
+takes the view up to them, the projector's screen beside them with their name, title, skin, face and hair on it. One press takes them as they are. Then your
+partner, the same way. Plain rules without a page, each with its tests (`tests/who.test.mjs`):
+
+- `cast.js` everyone at the table: chair, clothes, head, hair; a saved look made one this build can make. **Who may be picked, the names, the titles and what can be
+  changed are `rules.js` `who`**
+- `pick.js` the picking itself; `pickpaint.js` its page on the screen (`?page=B|C`: laid out in two other ways)
+- `closeup.js` where the view stands for someone, worked out for any window's shape: the whole screen and their face in the picture, nobody before either; and the way there
+- `chairs.js` how each chair is got up from
+
+and with a page: `picking.js` the view, the keys, the mouse, the thumb; `table.js` the people, made right after the first picture, before anything else of the game (all seven
+are there about six seconds after it, and the rest of the game is made some five seconds later than if it went first), and handed to the game as they are; `pictures.js` everyone's photograph, shown until they are there; `rising.js` you, and later your partner,
+up out of the chair.
+
+**The photographs** (`assets/who/`) are made by `node mathozoic-island/tools/portraits.mjs` from the very same people: again whenever `rules.js` `who`, `cast.js` or the crew
+kit has changed (a test says so). One file for each person with each head, asked for when it is first shown.
+
+Keys: left and right to the next person, Space or Enter takes them, 1 to 5 take one of everyone at once; up and down nearer and back; C, F, H, N change skin, face, hair and
+name (Shift: the other way round).
 
 If the island is not in when you are both at the window, that moment waits: your partner stands at the console, nothing is frozen. Under the
 flash's white the lab is changed and the island drawn a few times from its door, until its frames are steady; only then does the white go.

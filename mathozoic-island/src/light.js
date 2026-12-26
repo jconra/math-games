@@ -14,10 +14,12 @@ export function partOf({ inside, cut = 9, door = 0, d = -9, power = false, lamps
   const at = Math.min(hall, DARK.through * Math.min(1, door)); return { share: d <= 0 ? hall + (at - hall) * ss(DARK.from, 0, d) : at * (1 - ss(0, DARK.deep, d)), dark: Math.max(roof, ss(DARK.from, 0.3, d)) };
 }
 // each person's own materials, given the lab's light (lit: the lab's own, lab.lit) and told their share of the page's, eased (`secs`)
+// (once for each: someone made at the slides' table has theirs already, table.js)
 export function makeShade(c, lit = () => {}) {
+  if (c.shade) return c.shade;
   const mats = new Map(), L = { share: { value: 1 }, dark: { value: 0 }, gone: { value: 0 } }; c.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (m && m.color && !mats.has(m)) { mats.set(m, m.userData.baseShine ?? m.envMapIntensity ?? 1); if (m.isMeshStandardMaterial) lit(m, L); } }); c.labLight = L;
   let last = null;
-  return { L, mats, set(part, { env = 1, dt = 1, secs = 0.35 } = {}) { const k = secs > 0 ? 1 - Math.exp(-dt / secs) : 1; L.share.value += (part.share - L.share.value) * k; L.dark.value += (part.dark - L.dark.value) * k; if (env === last) return; last = env; for (const [m, B] of mats) if ('envMapIntensity' in m) m.envMapIntensity = B * env; } };
+  return c.shade = { L, mats, set(part, { env = 1, dt = 1, secs = 0.35 } = {}) { const k = secs > 0 ? 1 - Math.exp(-dt / secs) : 1; L.share.value += (part.share - L.share.value) * k; L.dark.value += (part.dark - L.dark.value) * k; if (env === last) return; last = env; for (const [m, B] of mats) if ('envMapIntensity' in m) m.envMapIntensity = B * env; } };
 }
 // how much of someone is drawn, 0 to 1 (the view coming close behind you, or your own eyes): dissolved, never gone between two pictures. Not
 // drawn at all their shadow still is
