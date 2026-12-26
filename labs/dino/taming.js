@@ -10,7 +10,7 @@
 //   trough({ x, z, heading }) , fill(berries)    a trough there (one), and berries into it;   trough(null): taken away
 //   foods()               what lies about: [{ id, kind, x, z, berries, by }]
 //   of(id), list()        an animal that has been fed, all of them: { id, kind, name, trust, tame, ph, doing, order, need, stuck, wants, food, water, health (each 0 to 100), fed (berries), feedings, needs (feedings in all), x, z, at }
-//   order(id, what, { x, z, r })     a tame one: 'follow' (you), 'stay' (where it is), 'home' (about x, z)
+//   order(id, what, { x, z, r, who })     a tame one: 'follow' (who: the place in isle.people's list of the one it goes with; without it, whoever is nearest), 'stay' (where it is), 'home' (about x, z)
 //   way(k), ways          how long it takes: 'sitting', 'days', 'size'
 //   tell(k), look(id)     how one can tell: 'nothing' but what it does, or 'light': a small mark of light over the one you look at (look(id), each frame)
 //   on(fn)                fn({ what, id, ... }), on the frame it is seen: 'come', 'eat', 'ate' (berries, food, left), 'trust' (trust), 'tame', 'full', 'startled', 'no way', 'lost' (cause)
@@ -51,7 +51,7 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
     trough(at) { wake(); if (trough) { api.takeUp(trough.id); trough = null; } if (!at) return null; trough = { id: 't' + nextId++, kind: 'trough', x: at.x, z: at.z, heading: at.heading || 0, n: at.berries || 0, first: 60 }; foods.set(trough.id, trough); send({ food: foodSent(trough) }); return trough.id; },
     fill(n) { if (!trough) return 0; trough.n += n; send({ food: foodSent(trough) }); return trough.n; },
     foods: () => [...foods.values()].map((f) => { const q = F && F.foods.find((g) => g.id === f.id); return { id: f.id, kind: f.kind, x: f.x, z: f.z, berries: f.n, by: q ? q.by : 0 }; }),
-    order(id, what, o = {}) { const m = mine(id); if (!m || !m.tame) return false; send({ order: { id, what, x: o.x === undefined ? undefined : o.x + half, y: o.z === undefined ? undefined : o.z + half, r: o.r } }); return true; },
+    order(id, what, o = {}) { const m = mine(id); if (!m || !m.tame) return false; send({ order: { id, what, x: o.x === undefined ? undefined : o.x + half, y: o.z === undefined ? undefined : o.z + half, r: o.r, who: o.who } }); return true; },
     way(k) { if (k && TAME.ways[k]) { way = k; wake(); send({ way }); } return way; }, tell(k) { if (k) tell = k; return tell; }, look(id) { looked = id || 0; }, on(fn) { fns.push(fn); return () => fns.splice(fns.indexOf(fn), 1); },
   };
 
@@ -59,7 +59,7 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
   function tellHand(all = false) { if (!hand) return; const p = hand.at(), q = [p.x, p.z, p.wx || 0, p.wz || 0]; if (!all && handSent && Math.hypot(q[0] - handSent[0], q[1] - handSent[1]) < 0.06 && Math.hypot(q[2] - handSent[2], q[3] - handSent[3]) < 0.1) return; handSent = q; const f = { id: 'hand', kind: 'hand', x: p.x, z: p.z, n: hand.n, forId: hand.id, wx: p.wx, wz: p.wz, out: hand.out }, m = foodSent(f); if (!all) delete m.n; send({ food: m }); }
   function tellPeople(list, dt) {
     if (!(dt > 0)) return; for (let i = 0; i < Math.max(list.length, people.length); i++) { const q = list[i]; if (!q) { people[i] = null; continue; } const p = people[i] || (people[i] = { x: q.x, y: q.y, z: q.z, v: 0 }), v = Math.hypot(q.x - p.x, q.z - p.z) / dt; p.v += ((v > 12 ? 0 : v) - p.v) * Math.min(1, dt * 5); p.x = q.x; p.y = q.y; p.z = q.z; }
-    if (!awake || (sinceTold += dt) < 0.2) return; sinceTold = 0; send({ people: people.filter(Boolean).map((p) => [p.x + half, p.z + half, p.v]) }); tellHand();
+    if (!awake || (sinceTold += dt) < 0.2) return; sinceTold = 0; send({ people: Array.from(people, (p) => (p ? [p.x + half, p.z + half, p.v] : null)) }); tellHand();
   }
   // ---- what it says back (island.js onMsg): kept till the drawing has come to that tick ----
   function heardOf(folk, tick) {
