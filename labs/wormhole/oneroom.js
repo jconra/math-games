@@ -5,6 +5,7 @@
 //   const room = await openRoom()                     the saved room (roomfile.js), plain numbers
 //   const R = makeOneRoom({ saved: room, exposure })  -> R.group: hang it where you like (it stands in the plan's own metres)
 //   R.within(renderer, draw)   draw() a picture of it: everything the lab's materials share is set for this room, and put back as it was
+//   R.whole(await openRoom(WHOLE))   the whole of it in place of what that seat sees, before the view leaves the seat: the same room, nothing on the screen changes
 //   R.lamps(k)   how bright the room's own lamps are, 1 to LOW (dimmed for a presentation: never lower: calm.js OUT would take the power for gone)
 import * as THREE from 'three';
 import { makeMaterials, U as KU } from '../../pi-nebula/kit/materials.js';
@@ -12,9 +13,9 @@ import { calm, YARD } from './calm.js?v=1';
 import { STAND, EXPOSURE, standAt, held } from './stand.js?v=1';
 import { DAY } from './daylight.js?v=2';
 import { LIT } from './charge.js?v=3';
-import { openRoom, SEAT } from './roomfile.js?v=1';
+import { openRoom, SEAT, WHOLE } from './roomfile.js?v=1';
 
-export { openRoom, SEAT };
+export { openRoom, SEAT, WHOLE };
 
 // the lamps turned down for the slides: how much of the light they throw is left, and how bright their glass still is
 export const LOW = 0.56, GLASS = 0.3;
@@ -25,10 +26,11 @@ function mirror({ w, h, rgbe }) {
 // (the same dressing as lab.js gives a room before the experiment: its lit materials calm, its glowing ones held)
 export function makeOneRoom({ saved, exposure = EXPOSURE }) {
   const group = new THREE.Group(), set = makeMaterials(), env = saved.env && mirror(saved.env), own = []; group.name = 'one room'; for (const n of ['solid', 'floor', 'decal']) { const m = calm(set[n], true); m.envMap = env; m.envMapIntensity = m.userData.gain = 1.25; } for (const n of ['glow', 'screen', 'glass']) held(set[n]);
-  for (const [k, M] of Object.entries(saved.meshes)) { const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(M.index, 1)); for (const [name, A] of Object.entries(M.at)) g.setAttribute(name, new THREE.BufferAttribute(A.array, A.s, A.norm)); const m = new THREE.Mesh(g, set[k]); m.name = k; m.frustumCulled = false; group.add(m); own.push(g); }
+  const shapes = {}, shape = (M) => { const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(M.index, 1)); for (const [name, A] of Object.entries(M.at)) g.setAttribute(name, new THREE.BufferAttribute(A.array, A.s, A.norm)); own.push(g); return g; };
+  const lay = (meshes) => { for (const [k, M] of Object.entries(meshes)) { const g = shape(M); if (shapes[k]) { const old = shapes[k].geometry; shapes[k].geometry = g; own.splice(own.indexOf(old), 1); old.dispose(); continue; } const m = shapes[k] = new THREE.Mesh(g, set[k]); m.name = k; m.frustumCulled = false; group.add(m); } }; lay(saved.meshes);
   let lamps = 1; const sky = new THREE.Color(), low = new THREE.Color(), toPlan = new THREE.Matrix4(), toWorld = new THREE.Matrix4();
   const R = {
-    group, set, env,
+    group, set, env, whole(room) { lay(room.meshes); },
     lamps(k = 1) { lamps = k; const F = YARD.fill; KU.bakeGain.value = k; STAND.uFillSky.value.setHex(F.sky).multiplyScalar(F.on * k); STAND.uFillLow.value.setHex(F.low).multiplyScalar(F.on * k); for (const n of ['solid', 'floor', 'decal']) set[n].envMapIntensity = set[n].userData.gain * k; set.glow.color.setScalar(glassAt(k)); },
     // (the page's other pictures use the very same numbers, the kit's and stand.js's: this room's are put in for its own picture, and theirs put back)
     within(renderer, fn) {
