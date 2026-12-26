@@ -45,7 +45,7 @@ import { makeBerries } from './berries.js?v=4';
 import { boulderSteps } from './boulders.js?v=3';
 import * as dials from './dials.js?v=3';
 import { makeFencing } from './fencing.js?v=1';
-import { herdSteps } from './firstsight.js?v=1';
+import { herdSteps, nearOf } from './firstsight.js?v=1';
 
 export { inClearing, levelFor, LANDING } from './clearing.js?v=1';
 export { airOn };   // (for a page's own pass that lays an off-screen picture on the screen: README)
@@ -69,7 +69,7 @@ export function setScene(scene, { shadows = true, size = 1024 } = {}) {
 // gentle: made in pieces of `ms` milliseconds with a frame let through between; onProgress(share 0..1, words). worker: false runs the
 // animals on the page itself (films). textured: the ground's painted look. view: { shadows, markers, dots, steps, plants, grass }, read
 // every frame (the lab's View window). marks: the lab's highlight. saved: what isle.saved() gave the last time (gather.js). gather: false leaves out
-// the berry bushes and the drawn boulders (the lab's own page). firstSight: { heading, out }: a door that far out from the clearing's middle, facing that
+// the berry bushes and the drawn boulders (the lab's own page). firstSight: { heading, out, around }: a door that far out from the clearing's middle, facing that
 // way: the run's own family of plant eaters begins in plain sight of it (firstsight.js, which kind and how near: its FIRST). onMessage(m): each message of the run, after this piece has it.
 export async function makeIsland({ renderer, scene, camera, tier = null, sun = null, hemi = null, settings = null, clearing = null, hour = null, eye = null, person = false,
   gentle = false, ms = 5, onProgress = () => {}, onMessage = () => {}, onTrouble = (t) => console.error(t), worker = true, start = true, textured = true, view = {}, marks = null, saved = null, gather = true, firstSight = null } = {}) {
@@ -155,7 +155,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const at = (b, o, t) => { const p = tracks.at(b, o, t); return [p[0] - L.world / 2, p[1] - L.world / 2]; };
   // (a run from its beginning: at the hour asked for, if one was; `s`: other settings, for another run)
   let herd = null;          // (where the run's herd is set down as it begins, if a page asked for a first sight: findHerd)
-  function run(s = S) { S = s; if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; if (herd) S.world.first = { kind: herd.kind, spots: herd.spots }; { const up = fencing.starts(); if (up) S.world.fence = up; else delete S.world.fence; } waiting = hour != null; until = waiting ? startTick : null; if (waiting && !engineHere) post({ type: 'to', tick: startTick }); post({ type: 'start', settings: S }); post({ type: 'speed', v: st.want }); post({ type: 'pause', on: waiting || wantPaused }); }
+  function run(s = S) { S = s; if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; if (herd) S.world.first = { kind: herd.kind, spots: herd.spots }; if (herd && asked.around !== false) S.world.near = nearOf({ ...clearing, heading: asked.heading }, asked.around); else delete S.world.near; { const up = fencing.starts(); if (up) S.world.fence = up; else delete S.world.fence; } waiting = hour != null; until = waiting ? startTick : null; if (waiting && !engineHere) post({ type: 'to', tick: startTick }); post({ type: 'start', settings: S }); post({ type: 'speed', v: st.want }); post({ type: 'pause', on: waiting || wantPaused }); }
 
   // ---- the sound (sound.js): every land animal's call and warning, from where it is called, louder the nearer the camera ----
   const sound = makeDinoSound({ kinds: SPECIES.map((sp) => sp.id) });

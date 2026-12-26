@@ -14,6 +14,7 @@
 // place in both, on every rig). It watches for a few seconds, then goes back to what it was at. Each look makes it care a little less, till it is left alone a while.
 // Anything the simulation has it do, a walk, a fright, lying down, ends the look at once: the driver simply plays that.
 import { MOOD, STILL, CYCLES, GAP, hash01, phaseGap, ownSpeed } from './driver.js?v=6';
+export { eatsPlants } from '../ecosystem-rt/firstherd.js?v=2';
 
 // THE NUMBERS, all stand-ins till the game's maker has seen it, in this one place
 export const LOOK = {
@@ -37,8 +38,7 @@ const BACK = { graze: 'Eat', drink: 'Drink' };
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), smooth = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
 const own = (id, n, salt) => hash01(id, n, 9100 + salt), between = ([a, b], k) => a + (b - a) * k;
 
-// which kinds would look: those that live on plants first of all (species.js), on the land. A meat eater takes no notice of people (yet), nor does the small mammal, which eats insects
-export const eatsPlants = (sp) => !sp.meat && !sp.sea && !sp.flies && Math.max(sp.eats.low || 0, sp.eats.shrub || 0, sp.eats.high || 0) > Math.max(sp.eats.insects || 0, sp.eats.fish || 0, sp.eats.carrion || 0);
+// (which kinds would look, eatsPlants: those that live on plants first of all, on the land. A meat eater takes no notice of people (yet), nor does the small mammal, which eats insects)
 export const reachOf = (len) => Math.min(LOOK.reach.most, LOOK.reach.from + LOOK.reach.perMetre * len);
 export const careOf = (id) => between(LOOK.care, own(id, 0, 1));
 export const liftTime = (len) => Math.min(LOOK.lift.most, LOOK.lift.from + LOOK.lift.perMetre * len);

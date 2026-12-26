@@ -29,3 +29,23 @@ test('from then on they are animals like any other: the same run every time, the
   const k = SPECIES.findIndex((q) => q.id === 'plateback'), fam = s.animals.filter((q) => q.k === k); assert.ok(fam.length >= 3 && fam.every((q) => q.energy > 0.3 * q.eMax)); s.runTo(3600 * 6);
   assert.ok(s.animals.filter((q) => q.k === k).some((q) => spots.every((p) => Math.hypot(q.x - W - p[0], q.y - W - p[1]) > 40)), 'they stand where they were set down for days');
 });
+
+// ---- a few more families near a place (world.near) ----
+import { setDownNear, eatsPlants, NEAR } from '../firstherd.js?v=2'; import { nearOf, AROUND, FIRST } from '../../dino/firstsight.js?v=1';
+const place = (C) => ({ x: C.x, z: C.z, r: 12.5 }), start = (seed, C, near) => makeSim({ seed, world: { clearing: place(C), ...(near ? { near } : {}) } }, { land: L }), PLACES = LANDING.map((C, i) => [i, C]);
+test('a few families near: at every landing place, plant eaters only, each of another kind, not the door\'s, on their own food and water; nobody more or fewer, nobody else moved, no dice', () => {
+  for (const [i, C] of PLACES) { const a = start(1, C), b = start(1, C), G = setDownNear(b, nearOf(C)), ids = new Set(G.filter((g) => !g.stays).flatMap((g) => g.animals.map((q) => q.id))), most = Math.max(...AROUND.map((f) => f.to));
+    assert.ok(G.length >= 2 && G.length <= AROUND.length, `place ${i}: ${G.length} families`); assert.equal(new Set(G.map((g) => g.kind)).size, G.length); assert.equal(a.animals.length, b.animals.length); assert.equal(a.rng.next(), b.rng.next(), 'a die was drawn');
+    assert.deepEqual(a.animals.filter((q) => !ids.has(q.id)).map(line), b.animals.filter((q) => !ids.has(q.id)).map(line));
+    // (the very same animals, only elsewhere)
+    const same = (q) => [q.id, q.k, q.len, q.grow, q.sex, q.born, q.energy].join(); assert.deepEqual(a.animals.map(same), b.animals.map(same));
+    for (const g of G) { const sp = SPECIES.find((s) => s.id === g.kind); assert.ok(eatsPlants(sp) && g.kind !== FIRST.kind); assert.ok(g.d <= most); if (g.stays) continue; assert.ok(g.d >= Math.min(...AROUND.map((f) => f.from))); assert.equal(g.animals.length >= 2, true);
+      for (const q of g.animals) { assert.ok(b.world.canWalk(q.x, q.y, q) && b.world.onMain(q.x, q.y, q.m)); assert.ok(!inObstacle(b.world.obstacles, b.T, q.x, q.y, q.h, q.bodyS, q.bodyR, q.m)); assert.ok(b.world.drinkD(q.x, q.y, q.m) < 900, `${g.kind} ${b.world.drinkD(q.x, q.y, q.m)} m from water`); assert.ok(Math.hypot(q.x - W - C.x, q.y - W - C.z) > 40, 'at the lab\'s wall'); for (const o of b.animals) if (o !== q && ids.has(o.id)) assert.ok(Math.hypot(o.x - q.x, o.y - q.y) > 1); } }
+    for (const g of G) for (const o of G) if (o !== g && !(g.stays && o.stays)) assert.ok(Math.hypot(g.x - o.x, g.z - o.z) > NEAR.apart[0], 'two families in one spot'); }
+});
+test('a family that begins as near by the dice stays where it is, and counts as one of them', () => {
+  let stayed = 0; for (const seed of [1, 2, 3]) for (const [, C] of PLACES) { const b = start(seed, C), was = new Map(b.animals.map((a) => [a.id, line(a)])); for (const g of setDownNear(b, nearOf(C))) if (g.stays) { stayed++; for (const a of g.animals) assert.equal(line(a), was.get(a.id)); } } assert.ok(stayed >= 5, String(stayed));
+});
+test('the same families every time; asked for by a run\'s settings it is the same; asked for nobody, nothing is any different', () => {
+  const C = LANDING[4], a = start(1, C); setDownNear(a, nearOf(C)); assert.deepEqual(a.animals.map(line), start(1, C, nearOf(C)).animals.map(line)); const none = start(1, C); for (const near of [null, nearOf(C, []), { x: 0, z: 0 }]) assert.deepEqual(setDownNear(none, near), []); assert.deepEqual(none.animals.map(line), start(1, C).animals.map(line));
+});

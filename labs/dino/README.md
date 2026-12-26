@@ -26,7 +26,7 @@ await isle.loaded;                                    // the plants and the anim
 | `hour` | the hour of the island's day to arrive at, 0 to 24. The day stands still there until the first `frame()`. Left out: sunrise, 6 |
 | `clearing` | `{ x, z, y, r }`, see below |
 | `saved` | what `isle.saved()` gave the last time: the same stumps, young trees at their ages, picked bushes and split boulders. Left out, or from another land: an island where nothing has been touched |
-| `firstSight` | `{ heading, out }`: a door `out` metres from the clearing's middle, facing `heading`. The run's own family of plant eaters begins in plain sight of it, see below. Left out: the run begins as it always has |
+| `firstSight` | `{ heading, out, around }`: a door `out` metres from the clearing's middle, facing `heading`. The run's own family of plant eaters begins in plain sight of it and a few more families a walk off, see below (`around: false`: only the one at the door). Left out: the run begins as it always has |
 | `gather` | `false`: no berry bushes and no boulders drawn (`near()` then hands out neither), and the plants stand as they did before slice 2. The Dino Lab's own page has it so, and shows them with `?gather=1` |
 | `person` | true: leaves can make way before the eye (see `frame`). Must be asked for here |
 | `settings` | the simulation's (`settingsWith({ seed })` from `labs/ecosystem-rt/settings.js`) |
@@ -80,6 +80,12 @@ A plant eater that is feeding, drinking or standing notices a person who comes n
 - The run begins only when the plants are in (the rule has to know where they stand), and the herd's bodies are made while the page still waits, so the island's first frame is no longer than without them.
 - Animals are not in `isle.saved()`. The same `firstSight` on the next load begins the same run, and it is run on to the hour asked for, so on the first day the herd is where it would have wandered to by then.
 - `isle.herd`: `{ kind, spots: [[x, z, h], ...], seen }`, or null. Nothing found to stand on: no spots, and the run begins as it always has.
+
+**A few more families near** ("a few more plant-eating families begin near the lab"). Beside the herd at the door the run's other families of plant eaters begin nearer too, each a kind of its own, some a minute's walk off, some three, all the way round: `AROUND` in `firstsight.js` (how many, how far, which way round: stand-ins).
+
+- **Which kind goes where** the simulation says (`labs/ecosystem-rt/firstherd.js` `setDownNear`, `settings.world.near`): every piece of ground that way is weighed for each kind, by its own food there, the way to water, room to stand and how near the run's hunters begin; the best is taken first. No dice, no page work: it is done in the worker, in about a tenth of a second
+- A family the dice have put as near as that stays where it is, and counts as one of them. Where nothing fits, there is one family fewer
+- No animal more or fewer, and nothing holds them there: from the first tick they live as every other animal does
 
 ## What the page must do, because one page has one renderer, one sun and one camera
 

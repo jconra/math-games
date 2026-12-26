@@ -3,7 +3,7 @@
 //   arrows or WASD: walk and turn; Shift: run; drag: look about; V: from behind a plain figure, or from its eyes
 //   E, or a tap on the picture: gather what stands in front of him (slice 2), then what is left of it is taken away; T, or its button: the
 //   island's days go by fast, to see it come back; K: kept and loaded again (the browser's own storage), as a game would keep it
-//   ?q=potato|normal|gaming  ?hour=8  ?place=0, 1, 2 ... (clearing.js LANDING): he stands before the lab's door as a game has it, the herd in sight (firstsight.js)  ?clearing=0 none  ?behind=1  ?ring=1 the clearing's edge drawn
+//   ?q=potato|normal|gaming  ?hour=8  ?place=0, 1, 2 ... (clearing.js LANDING): he stands before the lab's door as a game has it, the herd in sight and a few families about (firstsight.js; ?around=0 the herd alone)  ?clearing=0 none  ?behind=1  ?ring=1 the clearing's edge drawn
 //   the Fence window lays a line by clicks and builds it (tryfence.js); G: the gate before him; Walk, Orbit and Fly at the foot of the menu
 //   ?quick=1 loads all at once  ?worker=0 and window.TRY for the rigs
 import * as THREE from 'three';
@@ -80,7 +80,7 @@ requestAnimationFrame(loop);
 const eyeCam = new THREE.PerspectiveCamera(60, camera.aspect, 0.1, 40000); eyeCam.position.set(at.x, (C ? C.y : 30) + EYE, at.z); eyeCam.rotation.set(0, me.yaw, 0, 'YXZ');
 let savedNow = null; try { if (Q.get('fresh') !== '1') savedNow = JSON.parse(localStorage.getItem(KEPT) || 'null'); } catch (e) { /* (no storage here: a fresh island) */ }
 if (window.__saved) savedNow = window.__saved;
-isle = await makeIsland({ renderer, scene, camera, eye: eyeCam, tier, ...lights, clearing: C && { x: C.x, z: C.z, y: C.y, r: C.r }, firstSight: DOOR === null ? null : { heading: DOOR, out: 10 }, saved: savedNow, hour: +(Q.get('hour') || 8), person: true, gentle: Q.get('quick') !== '1', worker: Q.get('worker') !== '0', onProgress: (f, words) => { share = f; line.textContent = words + ' ' + Math.round(f * 100) + ' %'; }, onTrouble: (t) => window.__oops(t) });
+isle = await makeIsland({ renderer, scene, camera, eye: eyeCam, tier, ...lights, clearing: C && { x: C.x, z: C.z, y: C.y, r: C.r }, firstSight: DOOR === null ? null : { heading: DOOR, out: 10, around: Q.get('around') === '0' ? false : undefined }, saved: savedNow, hour: +(Q.get('hour') || 8), person: true, gentle: Q.get('quick') !== '1', worker: Q.get('worker') !== '0', onProgress: (f, words) => { share = f; line.textContent = words + ' ' + Math.round(f * 100) + ' %'; }, onTrouble: (t) => window.__oops(t) });
 isle.dials.on('sharpness', (v) => { sharp = v; fit(); });
 await isle.loaded; me.y = isle.heightAt(me.x, me.z); scene.remove(wait); lamp.intensity = 0; lab = makeFenceLab({ THREE, isle, scene, camera, canvas, C, me, tier }); inside = true;
 if (C && Q.get('ring') === '1') { const p = []; for (let i = 0; i <= 256; i++) { const a = i / 256 * 2 * Math.PI, x = C.x + Math.cos(a) * R, z = C.z + Math.sin(a) * R; p.push(new THREE.Vector3(x, isle.heightAt(x, z) + 0.06, z)); } const ring = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 512, 0.05, 6), new THREE.MeshBasicMaterial({ color: 0xffe27a })); scene.add(ring); }
