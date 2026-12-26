@@ -1,7 +1,7 @@
 // a herd set down where a page asks as a run begins (firstherd.js, world.first): the run's own animals, nothing else moved, no dice drawn
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
-import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=37'; import { SPECIES } from '../species.js?v=36'; import { pack, STRIDE, endTick } from '../animals.js?v=36'; import { inObstacle } from '../physics.js?v=35'; import { TPD } from '../world.js?v=35';
-import { setDownHerd, LOOK } from '../firstherd.js?v=3'; import { LANDING } from '../../dino/clearing.js?v=1';
+import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=38'; import { SPECIES } from '../species.js?v=36'; import { pack, STRIDE, endTick } from '../animals.js?v=36'; import { inObstacle } from '../physics.js?v=35'; import { TPD } from '../world.js?v=35';
+import { setDownHerd, LOOK } from '../firstherd.js?v=4'; import { LANDING } from '../../dino/clearing.js?v=2';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../lands', import.meta.url))), W = L.world / 2, C = { ...LANDING[0], r: 12.5 };
 const spots = [[30, 0], [40, 16], [40, -16], [55, 6], [55, -8], [66, 20], [66, -20], [80, 0], [80, 12]].map(([a, b], i) => [C.x + Math.sin(2.07) * a - Math.cos(2.07) * b, C.z + Math.cos(2.07) * a + Math.sin(2.07) * b, i]);
 const begin = (seed, first) => makeSim({ seed, world: { clearing: { x: C.x, z: C.z, r: C.r }, ...(first ? { first } : {}) } }, { land: L });
@@ -31,7 +31,7 @@ test('from then on they are animals like any other: the same run every time, the
 });
 
 // ---- a few more families near a place (world.near) ----
-import { setDownNear, eatsPlants, NEAR } from '../firstherd.js?v=3'; import { nearOf, AROUND, FIRST } from '../../dino/firstsight.js?v=2';
+import { setDownNear, eatsPlants, NEAR } from '../firstherd.js?v=4'; import { nearOf, AROUND, FIRST } from '../../dino/firstsight.js?v=3';
 const place = (C) => ({ x: C.x, z: C.z, r: 12.5 }), start = (seed, C, near) => makeSim({ seed, world: { clearing: place(C), ...(near ? { near } : {}) } }, { land: L }), PLACES = LANDING.map((C, i) => [i, C]);
 test('a few families near: at every landing place, plant eaters only, each of another kind, not the door\'s, on their own food and water; nobody more or fewer, nobody else moved, no dice', () => {
   for (const [i, C] of PLACES) { const a = start(1, C), b = start(1, C), G = setDownNear(b, nearOf(C)), ids = new Set(G.filter((g) => !g.stays).flatMap((g) => g.animals.map((q) => q.id))), most = Math.max(...AROUND.map((f) => f.to));

@@ -10,7 +10,7 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeSim } from './sim.js?v=37';
+import { makeSim } from './sim.js?v=38';
 import { TPY } from './world.js?v=35';
 import { setPath } from './settings.js?v=36';
 import { SPECIES } from './species.js?v=36';

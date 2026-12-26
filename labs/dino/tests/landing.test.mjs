@@ -1,7 +1,7 @@
 // where the lab may land (landing.js, clearing.js LANDING): the rules find the very places that are kept, each a good one to begin in, its door looking a good way
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs'; import { fileURLToPath } from 'node:url';
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
-import { LANDING, WIDER, PLACE, landingPlaces } from '../clearing.js?v=1';
+import { LANDING, WIDER, PLACE, landingPlaces } from '../clearing.js?v=2';
 import { findLandings, dress, plantsOf, viewFrom, wrongWith, startFacts, missing, onFoot, worth, VIEW, START, R } from '../landing.js?v=1';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url))), DEG = Math.PI / 180, near = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) / DEG;
 

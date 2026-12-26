@@ -4,7 +4,7 @@
 // lakes one surface at their own water level.
 import * as THREE from 'three';
 import { CHUNK, chunkArrays, waterArrays, forestCount, looks, groundMaps, morphArrays, morphBand, heightIn, lookIn, GROUND_STEPS } from './land.js?v=7';
-import { EASE } from './clearing.js?v=1';
+import { EASE } from './clearing.js?v=2';
 import { drain } from './steps.js?v=1';
 import { topSteps, depthSteps, rippleSteps } from './waterland.js?v=3';
 import { SHADE_GLSL, ROCK } from '../erosion/rocklook.js?v=1';

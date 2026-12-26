@@ -3,8 +3,8 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import fs
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
 import { growPlant, sizeShare, woodOf } from '../../flora/lib/grow.js?v=50';
 import { RECIPE } from '../../flora/lib/recipes.js?v=49';
-import { inClearing, LANDING } from '../clearing.js?v=1';
-import { plantJungle, drawnHeight, KINDS, TREES } from '../jungle.js?v=5';
+import { inClearing, LANDING } from '../clearing.js?v=2';
+import { plantJungle, drawnHeight, KINDS, TREES } from '../jungle.js?v=6';
 import { DAYS, WOOD, STEPS, SHOOT, VERSION, givesWood, treeId, numberOf, growthAt, stepOf, stepGrowth, stumpDown, ripeAt, makeStore, waterHere } from '../gather.js?v=2';
 import { planFall, STATIONS } from '../fall.js?v=1';
 import { stepsUp, HIGHER, OVER, cutPlant, CUT } from '../cut.js?v=3';

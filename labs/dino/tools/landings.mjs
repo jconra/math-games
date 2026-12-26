@@ -3,7 +3,7 @@
 import { fileURLToPath } from 'node:url';
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
 import { findLandings, worth, wrongWith } from '../landing.js?v=1';
-import { LANDING } from '../clearing.js?v=1';
+import { LANDING } from '../clearing.js?v=2';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url))), t0 = performance.now(), r = findLandings(L, { first: LANDING[0].heading }), n = (v, k = 0) => v.toFixed(k), deg = (h) => Math.round(h * 180 / Math.PI);
 for (const q of r.kept) console.log(`  { x: ${q.x}, z: ${q.z}, y: ${q.y}, heading: ${q.heading}${q.lacks ? `, lacks: '${q.lacks}'` : ''} },`);
 r.kept.forEach((q, i) => { const v = q.view, f = q.facts; console.log(`\n${i}: door ${deg(q.heading)} deg (${q.way.good} good ways of ${q.way.ways.length}, the rule's own ${deg(q.way.best.heading)}), worth ${n(worth(v), 2)}: hillside ${n(v.hill, 1)} / ${n(v.far, 1)} deg, sky ${n(v.sky, 2)}, open ${n(v.open, 2)}, walkable ${n(v.walk, 2)}, step ${n(v.bank, 2)} m, herd seen ${v.seen.slice(0, 4).map((s) => n(s, 2)).join(' ')} (little undergrowth ${v.seenFew.slice(0, 3).map((s) => n(s, 2)).join(' ')})\n   ground rises ${n(q.rise, 1)} m across, beside the lab ${n(f.bank, 1)} m; ${f.wood} trees that give wood within a minute, no thicker than ${Object.entries(f.trees).map(([t, k]) => t + ' m: ' + k).join(', ')}; boulder ${f.boulder < 1e6 ? n(f.boulder) + ' m' : 'none'}, berry bushes ${f.bushes}, the nearest ${n(f.bush)} m, water ${n(q.drink)} m`); });

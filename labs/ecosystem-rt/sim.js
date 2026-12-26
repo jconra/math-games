@@ -18,7 +18,7 @@ import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=35'
 import { placeBreeding, breedingDay } from './breeding.js?v=36';
 import { makeSea, stepSea } from './sea.js?v=36';
 import { formName } from './real.js?v=35';
-import { setDownHerd, setDownNear } from './firstherd.js?v=3';
+import { setDownHerd, setDownNear } from './firstherd.js?v=4';
 import { startFence } from './fence.js?v=1';
 
 // (the charts' samples: twice a day; the plants regrow five times a day; the scent fades ten times a day: ticks, from the clock)

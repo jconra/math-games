@@ -7,10 +7,10 @@
 //   viewFrom(D, heading)               what is seen from the door that way: { hill, far, sky, open, walk, bank, seen }
 //   doorWay(D)                         the best way round, and its view
 //   startFacts(D)                      what there is near it: { rise, bank, wood, thin, trees: { [no thicker than]: how many }, boulder, bush, bushes, drink }
-import { landingPlaces, LANDING, WIDER, inClearing, PLANT } from './clearing.js?v=1';
-import { plantJungle, drawnHeight, TRUNK_SHARE } from './jungle.js?v=5';
+import { landingPlaces, LANDING, WIDER, inClearing, PLANT } from './clearing.js?v=2';
+import { plantJungle, drawnHeight, TRUNK_SHARE } from './jungle.js?v=6';
 import { WOOD } from './gather.js?v=2';
-import { hiders, lightFrom, herdSpots, SIGHT } from './firstsight.js?v=2';
+import { hiders, lightFrom, herdSpots, SIGHT } from './firstsight.js?v=3';
 
 export const R = 12.5, OUT = 10;          // (the lab's round, and how far out from its middle the control room's door is: metres)
 // THE VIEW FROM THE DOOR. The first place's was chosen by eye out of twelve ways ("half faced a dark hillside"); this is what that eye went by, and it picks

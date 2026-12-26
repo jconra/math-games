@@ -26,7 +26,7 @@
 
 import { drain } from './steps.js?v=1';
 import { inStone } from './rock.js?v=2';
-import { LANDING } from './clearing.js?v=1';
+import { LANDING } from './clearing.js?v=2';
 export const WALK = 42;            // (degrees: the steepest a small animal walks, labs/ecosystem-rt/world.js canWalk)
 export const TREE_FROM = 47, TREE_TO = 54;         // (degrees: trees thin out from the first and none stands on ground steeper than the second; the land file calls 50 a cliff)
 export const DROWNED = 0.35;       // (metres: a plant whose foot is deeper than this under fresh water is not drawn)
