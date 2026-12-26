@@ -118,30 +118,33 @@ function feeding(sim, a, m, f, near) {
   if (f) {
     m.lx = f.x; m.ly = f.y;
     // (where it stands to eat: its mouth's reach from the food, on the side it comes from, no further round a hand than it can be reached from the front)
-    let ang = Math.atan2(a.y - f.y, a.x - f.x); if (f.wx || f.wy) { const w = Math.atan2(f.wy, f.wx), off = wrap(ang - w); ang = w + Math.max(-0.7, Math.min(0.7, off)); } m.sx = f.x + Math.cos(ang) * m.out; m.sy = f.y + Math.sin(ang) * m.out;
+    let ang = Math.atan2(a.y - f.y, a.x - f.x); if (f.wx || f.wy) { const w = Math.atan2(f.wy, f.wx), off = wrap(ang - w), most = m.ph === 'eat' || m.ph === 'chew' || m.ph === 'ask' ? 1.3 : 0.7; ang = w + Math.max(-most, Math.min(most, off)); } m.sx = f.x + Math.cos(ang) * m.out; m.sy = f.y + Math.sin(ang) * m.out;
     // (people too near to food that lies there: it stands and waits for them to step back)
     if (f.kind !== 'hand' && m.ph !== 'chew') { const p = nearest(sim.folk, f.x, f.y), room = apartOf(m, f); if (p && p.d < room * (m.ph === 'eat' ? 0.5 : 1)) { if (m.ph !== 'waits') phase(sim, a, 'waits'); m.lx = p.p[0]; m.ly = p.p[1]; return; } if (m.ph === 'waits') phase(sim, a, 'stop', from(T.stop, a, 2)); }
   }
   const gap = Math.hypot(m.sx - a.x, m.sy - a.y), turned = Math.abs(wrap(Math.atan2(m.ly - a.y, m.lx - a.x) - a.h));
+  // (near enough to eat: its mouth reaches the food. A little too near is near enough: it draws its head in, and does not turn round to back away)
+  const over = f ? m.out - Math.hypot(a.x - f.x, a.y - f.y) : 0, by = gap - Math.abs(over) < 0.1, ready = gap < 0.16 || (by && over > 0 && over < T.close * a.len), stays = gap < 0.35 || ready;
+  if (f && by && over >= T.close * a.len && (m.ph === 'come' || m.ph === 'eat')) { phase(sim, a, 'ask', from(T.ask, a, 9)); return; }
   switch (m.ph) {
     case 'look': case 'stop': if (due && turned < 0.6) phase(sim, a, 'come'); break;
     case 'come': {
-      if (gap < 0.16 || (gap < 1.2 && tick - m.at > secs(20))) { if (turned > 0.2) break; if (f && f.n > 0) phase(sim, a, 'eat', T.eat); else phase(sim, a, 'ask', from(T.ask, a, 3)); break; }
+      if (ready || (gap < 1.2 && tick - m.at > secs(20))) { if (turned > 0.2) break; if (f && f.n > 0) phase(sim, a, 'eat', T.eat); else phase(sim, a, 'ask', from(T.ask, a, 3)); break; }
       if (tick - m.at > secs(90)) { m.rest = tick + secs(30); say(sim, a, 'no way'); end(sim, a); break; }
       // (its stops, by how far it has still to go: fewer the more it trusts)
       const n = m.trust >= T.bold ? 0 : m.trust >= T.bold / 2 ? 1 : 2; if (!m.way0) m.way0 = gap; if (m.stops < n && gap < m.way0 * T.stops[T.stops.length - n + m.stops] && gap > 1.5) { m.stops++; phase(sim, a, 'stop', from(T.stop, a, 4) * (1.2 - m.trust)); }
       break;
     }
     case 'eat': {
-      if (!f || !(f.n > 0)) { phase(sim, a, 'ask', from(T.ask, a, 5)); break; } if (gap > 1.6) { phase(sim, a, 'come'); break; } if (!due) break;
+      if (!f || !(f.n > 0)) { phase(sim, a, 'ask', from(T.ask, a, 5)); break; } if (gap > 1.6 && !ready) { phase(sim, a, 'come'); break; } if (!due) break;
       const n = Math.min(T.mouthful, f.n, wantsOf(a)); if (n < 1) { say(sim, a, 'full'); m.rest = tick + secs(60); end(sim, a); break; }
-      f.n -= n; gain(sim, a, n * berryFood(a), 0); m.ate += n; m.feeds++; m.had++; const day = Math.floor(tick / TPD), by = m.tame ? 0 : gainOf(a, m, day) * Math.min(1, n / T.mouthful); say(sim, a, 'ate', { berries: n, food: f.id, left: f.n }); if (by > 0) move(sim, a, by); m.day = day; phase(sim, a, 'chew', from(T.chew, a, 6)); break;
+      f.n -= n; gain(sim, a, n * berryFood(a), 0); m.ate += n; m.feeds++; m.had++; const day = Math.floor(tick / TPD), won = m.tame ? 0 : gainOf(a, m, day) * Math.min(1, n / T.mouthful); say(sim, a, 'ate', { berries: n, food: f.id, left: f.n }); if (won > 0) move(sim, a, won); m.day = day; phase(sim, a, 'chew', from(T.chew, a, 6)); break;
     }
     case 'chew': if (!due) break;
       if (f && f.kind === 'trough' && m.had >= T.visit) { m.rest = tick + secs(from(T.again, a, 7)); end(sim, a); break; }
       if (wantsOf(a) < 1) { say(sim, a, 'full'); m.rest = tick + secs(60); end(sim, a); break; }
-      if (f && f.n > 0) phase(sim, a, gap < 0.3 ? 'eat' : 'come', gap < 0.3 ? T.eat : 0); else phase(sim, a, 'ask', f ? from(T.ask, a, 8) : 3); break;
-    case 'ask': if (f && f.n > 0) { phase(sim, a, gap < 0.3 ? 'eat' : 'come', gap < 0.3 ? T.eat : 0); break; } if (near && !f) { m.lx = near.p[0]; m.ly = near.p[1]; } if (due) { m.rest = tick + secs(4); end(sim, a); } break;
+      if (f && f.n > 0) phase(sim, a, stays ? 'eat' : 'come', stays ? T.eat : 0); else phase(sim, a, 'ask', f ? from(T.ask, a, 8) : 3); break;
+    case 'ask': if (f && f.n > 0 && !(by && over >= T.close * a.len)) { phase(sim, a, stays ? 'eat' : 'come', stays ? T.eat : 0); break; } if (near && !f) { m.lx = near.p[0]; m.ly = near.p[1]; } if (due) { m.rest = tick + secs(4); end(sim, a); } break;
     case 'startled': if (m.far ? due : gap < 1.5 || due) { m.rest = tick + secs(2); if (m.until && !m.far) { m.far = true; m.sx = a.x; m.sy = a.y; m.until = tick + secs(4); } else { m.far = false; end(sim, a); } } break;
   }
   if (m.ph !== 'come' && m.ph !== 'stop') m.way0 = 0;
@@ -178,7 +181,7 @@ function creep(sim, a, x, y, pace, dt) { const dx = x - a.x, dy = y - a.y, d = M
 function actFolk(sim, a, dt) {
   const m = a.tm, T = TAME;
   switch (m.ph) {
-    case 'come': if (Math.hypot(m.sx - a.x, m.sy - a.y) < 0.16) { stop(a); round(sim, a, m.lx, m.ly, dt); } else creep(sim, a, m.sx, m.sy, paceFor(sim, a, a.walk * (T.pace[0] + (T.pace[1] - T.pace[0]) * m.trust)), dt); break;
+    case 'come': if (Math.hypot(m.sx - a.x, m.sy - a.y) < 0.16 || (Math.hypot(m.lx - a.x, m.ly - a.y) < m.out && Math.hypot(m.sx - a.x, m.sy - a.y) < TAME.close * a.len)) { stop(a); round(sim, a, m.lx, m.ly, dt); } else creep(sim, a, m.sx, m.sy, paceFor(sim, a, a.walk * (T.pace[0] + (T.pace[1] - T.pace[0]) * m.trust)), dt); break;
     case 'startled': if (m.far) { stop(a); round(sim, a, m.lx, m.ly, dt); } else goTo(sim, a, m.sx, m.sy, 1.3, dt); break;
     case 'follow': case 'home': case 'greet': case 'stay': if (m.free) { const d = Math.hypot(m.sx - a.x, m.sy - a.y); creep(sim, a, m.sx, m.sy, paceFor(sim, a, Math.max(0.6 * a.walk, m.v + (d - 1) * 0.3)), dt); break; }   // eslint-disable-line no-fallthrough
     default: stop(a); if (Math.hypot(m.lx - a.x, m.ly - a.y) > 0.3 * a.len) round(sim, a, m.lx, m.ly, dt);

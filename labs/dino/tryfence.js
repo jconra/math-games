@@ -12,7 +12,7 @@ export function makeFenceLab({ THREE, isle, scene, camera, canvas, C, me, tier =
   const F = isle.fence, S = { mode: 'walk', pick: '', points: [], closed: false, gates: new Set(), look: F.look, id: null, queue: [], wait: 0, said: '' };
   { const last = F.runs().at(-1); if (last) { S.id = last; S.look = F.run(last).look; } }
   const menus = makeMenus({ store: 'dinotry.windows.v1', title: 'Try it', top: () => 0, items: [
-    { id: 'fence', label: 'Fence', title: 'Lay a line on the ground and build a wood fence along it' }, { id: 'go', label: 'Go to', title: 'Take the camera to a herd, to the fence, or back to the lab' }, { id: 'view', label: 'View', title: 'The quality, how the fence is drawn, and how fast the days go by' }] });
+    { id: 'fence', label: 'Fence', title: 'Lay a line on the ground and build a wood fence along it' }, { id: 'go', label: 'Go to', title: 'Take the camera to a herd, to the fence, or back to the lab' }, { id: 'view', label: 'View', title: 'The quality, how the fence is drawn, and how fast the days go by' }, { id: 'tame', label: 'Taming', title: 'Feed a plant eater till it trusts you, each way there is to try' }] });
 
   // ---- the parts of a window ----
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };

@@ -46,6 +46,8 @@ import { boulderSteps } from './boulders.js?v=4';
 import * as dials from './dials.js?v=4';
 import { makeFencing } from './fencing.js?v=3';
 import { makeTaming } from './taming.js?v=1';
+import { makeMouth } from './mouthto.js?v=1';
+import { makeTameWork } from './tamework.js?v=1';
 import { herdSteps, nearOf } from './firstsight.js?v=3';
 
 export { inClearing, levelFor, LANDING } from './clearing.js?v=2';
@@ -232,7 +234,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     const { makeFencework } = await import('./fencework.js?v=3'); while (!plants) await nextFrame(); const B = dials.BUILT, w = makeFencework({ L, land, group, flora: plants.flora, fine: B.fenceFine.step, full: B.fenceFull.value, ground: D.ground.value, tier: D.soil.value });
     if (isle.ready) await Promise.all(w.sample().map((m) => renderer.compileAsync(m, camera, scene))); return w; } });
   // (slice 5, a plant eater fed until it trusts you: taming.js. In the same lump; an island from before it has none)
-  const taming = makeTaming({ L, SPECIES, nameOf: (a) => (a.form ? formName(a.form) : a.sp.name), saved: saved && !store.refused ? saved.tame : null, heightAt, post: (m) => post(m), group, stance, bodyOf: (id) => bodies.get(id) || null, say: onTrouble });
+  const taming = makeTaming({ L, SPECIES, nameOf: (a) => (a.form ? formName(a.form) : a.sp.name), saved: saved && !store.refused ? saved.tame : null, heightAt, post: (m) => post(m), bodyOf: (id) => bodies.get(id) || null, mouth: makeMouth(stance), work: makeTameWork({ group, heightAt, say: onTrouble }) });
   // (the run's way to the hour asked for is not time spent here: the first moment it is there is where the counting begins)
   function islandDays(t) { if (hour != null && t < startTick) clockTop = null; else if (clockTop === null || waiting || until !== null || t < clockTop - TPD) clockTop = t; else if (t > clockTop) { store.tick((t - clockTop) / TPD); clockTop = t; } }
   const readyPlants = (p) => { p.setOn(VIEW.plants); p.setGrass(VIEW.grass); plants = p; felled = makeFelled({ L, plants, group, renderer, store, heightAt, onTrouble }); felled.wants(); berries = gather ? makeBerries({ plants, store, G: felled.G }) : { pick: () => null, update() {}, *ahead() {} }; };

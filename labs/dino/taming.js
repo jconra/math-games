@@ -14,19 +14,19 @@
 //   way(k), ways          how long it takes: 'sitting', 'days', 'size'
 //   tell(k), look(id)     how one can tell: 'nothing' but what it does, or 'light': a small mark of light over the one you look at (look(id), each frame)
 //   on(fn)                fn({ what, id, ... }), on the frame it is seen: 'come', 'eat', 'ate' (berries, food, left), 'trust' (trust), 'tame', 'full', 'startled', 'no way', 'lost' (cause)
-import * as THREE from 'three';
 import { TAME } from '../ecosystem-rt/tamerules.js?v=1';
 import { eatsPlants } from './notice.js?v=1';
-import { makeMouth } from './mouthto.js?v=1';
 import { hash01 } from './driver.js?v=6';
 
-// what is drawn, and how: seconds its head takes to a hand (and per metre of its length), how high the food lies over the ground, a berry's size
-export const DRAW = { reach: 0.75, perMetre: 0.055, back: 0.9, heap: 0.07, rim: 0.5, berry: 0.028, face: 1.55, up: 0.7, bend: 0.95 };
+// what is drawn, and how: seconds its head takes to a hand (and per metre of its length), how high the food lies over the ground, a berry's size;
+// room: metres its mouth keeps to the side of whoever it stands before while it is not eating, when it is nearer to them than `over`;  level: it looks at a face as if it were at least so far from its head
+export const DRAW = { reach: 0.75, perMetre: 0.055, back: 0.9, heap: 0.07, rim: 0.42, berry: 0.028, face: 1.55, up: 0.7, bend: 0.99, room: 0.8, over: 1.7, level: 7 };
 export const DOES = { look: 'looking at what you hold', come: 'coming to you', stop: 'stopped, watching you', eat: 'eating', chew: 'chewing', ask: 'waiting for more', startled: 'startled', waits: 'waiting for you to step back', follow: 'coming along', home: 'going back to the lab', greet: 'come to meet you', stay: 'going back to its place' };
 const clamp = (x) => Math.max(0, Math.min(1, x)), smooth = (x) => { const t = clamp(x); return t * t * (3 - 2 * t); };
 
-export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, group, stance, bodyOf, say = () => {} }) {
-  const half = L.world / 2, mouth = makeMouth(stance), told = new Map(), fns = [], K = new Map(), foods = new Map(); let running = false, awake = false, F = null, keep = saved && Array.isArray(saved.list) ? saved.list : [], heard = 0, wait = [], hand = null, handSent = null, tell = 'nothing', looked = 0, sinceTold = 9, way = saved && TAME.ways[saved.way] ? saved.way : TAME.way, trough = null, nextId = 1, now = 0;
+// (mouth: mouthto.js; work: what is drawn, tamework.js; both given, so that this file runs in a test with neither)
+export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, bodyOf, mouth, work = null }) {
+  const half = L.world / 2, fns = [], K = new Map(), foods = new Map(); let running = false, awake = false, F = null, keep = saved && Array.isArray(saved.list) ? saved.list : [], heard = 0, wait = [], hand = null, handSent = null, tell = 'nothing', looked = 0, sinceTold = 9, way = saved && TAME.ways[saved.way] ? saved.way : TAME.way, trough = null, nextId = 1, now = 0;
   const people = [], send = (m) => { if (running) post({ type: 'folk', ...m }); }, wake = () => { if (!awake) { awake = true; if (way !== TAME.way) send({ way }); } };
   const foodSent = (f) => ({ id: f.id, kind: f.kind, x: f.x + half, y: f.z + half, n: f.n, forId: f.forId || 0, wx: f.wx || 0, wy: f.wz || 0, out: f.out || 0 });
   // (what lay about when the game was saved: put back as the run begins)
@@ -83,10 +83,11 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, g
       // (the head goes down or out to the food in its own time, and comes up again a little slower; it chews with its head up)
       const secs = (DRAW.reach + DRAW.perMetre * len) * (0.9 + 0.2 * hash01(a.id, 77, 1)); k.u = clamp(k.u + (eats && spot ? dt / secs : -dt / (secs * DRAW.back)));
       const nibbles = eats && k.u > 0.97, chews = k.ph === 'chew' && k.u < 0.6; k.chew += ((nibbles ? 0.55 : chews ? 1 : 0) - k.chew) * Math.min(1, dt * 4); if (k.chew > 0.01) k.ct += dt; else k.ct = 0; k.nib = nibbles ? k.ct : 0;
-      // (it looks at the hand, or at you)
-      const face = nearestTo(a.x, a.z), looks = still && k.ph && k.ph !== 'chew' && !(k.ph === 'eat' && spot && !spot.hand) && !(k.ph === 'home' || k.ph === 'stay'); const at = looks && (k.ph === 'eat' || k.ph === 'look' || k.ph === 'come') && spot ? spot : looks && face ? { x: face.x, y: face.y + DRAW.face, z: face.z } : null;
+      // (standing, it looks at your face, and levelly: at a thing so near and low its head would sink and its horns point at you)
+      const face = nearestTo(a.x, a.z), looks = still && k.ph && !['eat', 'chew', 'home', 'stay'].includes(k.ph), fd = face ? Math.max(0.1, Math.hypot(face.x - a.x, face.z - a.z)) : 0, fk = Math.max(1, (len * 0.5 + DRAW.level) / (fd || 1)), at = looks && face ? { x: a.x + (face.x - a.x) * fk, y: face.y + DRAW.face, z: a.z + (face.z - a.z) * fk } : null;
       k.up = clamp(k.up + (at ? dt : -dt) / DRAW.up); if (at) k.look = k.look ? mixTo(k.look, at, dt) : { ...at }; else if (k.up <= 0) k.look = null;
-      a.tm = k; if (still && k.ph && k.ph !== 'startled') a.mood = k.ph === 'eat' && spot && !spot.hand ? 'heap' : 'hand';
+      k.face = still && face && fd < len * 0.5 + 3.5 ? face : k.in > 0 ? k.face : null; k.in = clamp((k.in || 0) + (still && face && fd < len * 0.5 + 3.5 ? dt : -dt) / 0.8);
+      a.tm = k; if (k.ph && !['startled', 'home', 'stay'].includes(k.ph)) a.mood = still && k.ph === 'eat' && spot && !spot.hand ? 'heap' : 'hand';          // (walking slowly too: a mind at rest walks slowly with its nose to the ground)
     }
   }
   const mixTo = (p, q, dt) => { const s = 1 - Math.exp(-dt * 6); p.x += (q.x - p.x) * s; p.y += (q.y - p.y) * s; p.z += (q.z - p.z) * s; return p; };
@@ -94,24 +95,19 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, g
   const lookOf = (a) => { const k = a.tm; return k && k.look && k.up > 0 ? { x: k.look.x, y: k.look.y, z: k.look.z, up: smooth(k.up) } : null; };
   // (after the pose is on and the ground is kept clear of)
   function hold(B, a) {
-    const k = a.tm; if (!k) return; const s = k.spot, w = smooth(k.u); if (w <= 0 && k.chew < 0.01) { mouth.to(B, null, 0, null); return; }
-    let at = null; if (s && w > 0) { const n = k.nib ? 1 : 0; at = { x: s.x, y: s.y + (n ? 0.018 * Math.sin(k.ct * 6.1) : 0), z: s.z }; } mouth.to(B, at, w, k.chew > 0.01 ? { t: k.ct, k: k.chew } : null);
+    const k = a.tm; if (!k) return; const s = k.spot, w = smooth(k.u); mouth.to(B, null, 0, null); let at = null, how = w;
+    // (between two mouthfuls it swings its head aside, out of your face, to the side the hand was on, and back to the hand to eat. Drawn straight back its head would fold down, horns first)
+    if (k.face && k.in > 0) { const m = mouth.at(B), f = k.face, dx = a.x - f.x, dz = a.z - f.z, d = Math.hypot(dx, dz) || 1, off = m ? ((m[0] - f.x) * dx + (m[2] - f.z) * dz) / d : 9, sx = -dz / d, sz = dx / d; if (m && off < DRAW.over) { if (!k.side) { const q = s || { x: m[0], z: m[2] }, l = (q.x - f.x) * sx + (q.z - f.z) * sz; k.side = l < 0 ? -1 : 1; } const lat = ((m[0] - f.x) * sx + (m[2] - f.z) * sz) * k.side, go = Math.max(0, DRAW.room - lat) * smooth(k.in) * smooth((DRAW.over - off) / 0.5) * k.side; if (go) { at = { x: m[0] + sx * go, y: m[1] + 0.12 * Math.abs(go), z: m[2] + sz * go }; how = 1; } } } else k.side = 0;
+    if (s && w > 0) { const y = s.y + (k.nib ? 0.018 * Math.sin(k.ct * 6.1) : 0); at = at ? { x: at.x + (s.x - at.x) * w, y: at.y + (y - at.y) * w, z: at.z + (s.z - at.z) * w } : { x: s.x, y, z: s.z }; }
+    if (at || k.chew > 0.01) mouth.to(B, at, how, k.chew > 0.01 ? { t: k.ct, k: k.chew } : null);
   }
 
-  // ---- the berries, the trough, the mark of light ----
-  const MOST = 90, ball = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42 }), MOST); ball.count = 0; ball.frustumCulled = false; ball.castShadow = true; ball.visible = false; group.add(ball); { const c = new THREE.Color(); for (let i = 0; i < MOST; i++) ball.setColorAt(i, c.set('#7c0a10').lerp(new THREE.Color('#e0301f'), 0.35 + 0.6 * hash01(i, 5, 2))); }
-  const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), p3 = new THREE.Vector3(), s3 = new THREE.Vector3();
+  // ---- what lies about, and the mark of light, as they are to be drawn now ----
   // (how many of a food's berries are to be seen: they go one by one while a mouth is at them)
-  const shown = (g, key) => { let n = g.n; for (const k of K.values()) if (k.food === key && k.ph === 'eat' && k.u > 0.97 && k.until > k.at) n -= Math.floor(Math.min(TAME.mouthful, g.n) * clamp((k.t - k.at - 2 * DRAW.reach * 2) / Math.max(1, k.until - k.at - 2 * DRAW.reach * 2))); return Math.max(0, n); };
-  function pile(i, n, x, y, z, wide, lay) { for (let j = 0; j < n && i < MOST; j++, i++) { const r = wide * Math.sqrt((j + 0.4) / Math.max(4, n)), a = j * 2.4 + 0.7, up = Math.max(0, wide - r) * 0.45, [px, pz] = [Math.cos(a) * r, Math.sin(a) * r], g = lay ? heightAt(x + px, z + pz) - heightAt(x, z) : 0; ball.setMatrixAt(i, m4.compose(p3.set(x + px, y + up + g + DRAW.berry * 0.8, z + pz), q4.identity(), s3.setScalar(DRAW.berry * (0.85 + 0.3 * hash01(j, 9, 3))))); } return i; }
-  let box = null, mark = null;
+  const shown = (g, key) => { let n = g.n; for (const k of K.values()) if (k.food === key && k.ph === 'eat' && k.u > 0.97 && k.until > k.at) n -= Math.floor(Math.min(TAME.mouthful, g.n) * clamp((k.t - k.at - 4 * DRAW.reach) / Math.max(1, k.until - k.at - 4 * DRAW.reach))); return Math.max(0, n); };
   function update(dt, camera) {
-    let i = 0; if (hand && hand.n > 0) { const p = hand.at(); i = pile(i, Math.min(9, shown(hand, 'hand')), p.x, p.y - DRAW.berry * 0.6, p.z, 0.05, false); }
-    for (const f of foods.values()) i = f.kind === 'trough' ? pile(i, Math.min(60, shown(f, f.id)), f.x, heightAt(f.x, f.z) + DRAW.rim - 0.12, f.z, 0.2 + 0.004 * Math.min(60, f.n), false) : pile(i, Math.min(24, shown(f, f.id)), f.x, heightAt(f.x, f.z), f.z, 0.07 + 0.012 * Math.min(24, f.first), true);
-    ball.count = i; ball.visible = i > 0; if (i) ball.instanceMatrix.needsUpdate = true;
-    if (trough && !box) import('./trough.js?v=1').then((m) => { if (!box && trough) { box = m.makeTrough(); group.add(box); } }).catch((e) => say('The trough could not be drawn: ' + (e.message || e))); if (box) { box.visible = !!trough; if (trough) { box.position.set(trough.x, heightAt(trough.x, trough.z), trough.z); box.rotation.y = trough.heading; } }
-    const a = tell === 'light' && looked ? items.find((q) => q.id === looked) : null; if (a && !mark) { mark = 'coming'; import('./tamemark.js?v=1').then((m) => { mark = m.makeMark(); group.add(mark.o); }); }
-    if (mark && mark !== 'coming') { const r = a && bodyOf(a.id), B = r && r.body, top = B ? mouth.at(B) : null; mark.step(dt, a && top ? { x: top[0], y: Math.max(top[1], a.y + 1.4) + 0.5 + a.len * 0.09, z: top[2] } : null, a ? (mine(a.id) || { trust: 0 }).trust : 0, camera); }
+    if (!work) return; const list = []; if (hand && hand.n > 0) { const p = hand.at(); list.push({ kind: 'hand', x: p.x, y: p.y, z: p.z, n: shown(hand, 'hand') }); } for (const f of foods.values()) list.push({ kind: f.kind, x: f.x, z: f.z, n: shown(f, f.id), first: f.first });
+    const a = tell === 'light' && looked ? items.find((q) => q.id === looked) : null, r = a && bodyOf(a.id), top = r && r.body ? mouth.at(r.body) : null, m = a && mine(a.id); work.update(dt, camera, list, trough, a && top ? { x: top[0], y: Math.max(top[1], a.y + 1.4) + 0.5 + a.len * 0.09, z: top[2], trust: m ? m.trust : 0 } : null);
   }
 
   return {
@@ -119,6 +115,6 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, g
     starts() { running = false; heard = 0; wait = []; F = null; K.clear(); return keep.length ? keep : null; },
     began() { running = true; if (!awake) return; if (way !== TAME.way) send({ way }); for (const f of foods.values()) send({ food: foodSent(f) }); if (hand) { handSent = null; tellHand(true); } },
     saved: () => (keep.length || foods.size ? { tame: { v: 1, way, list: keep, foods: [...foods.values()].map(({ id, kind, x, z, n, first, forId, heading, out }) => ({ id, kind, x, z, n, first, forId, heading, out })) } } : {}),
-    dispose() { group.remove(ball); ball.geometry.dispose(); ball.material.dispose(); },
+    dispose() { if (work) work.dispose(); },
   };
 }

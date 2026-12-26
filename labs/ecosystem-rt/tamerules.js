@@ -18,8 +18,8 @@ export const TAME = {
   stops: [0.55, 0.25], bold: 0.8, pace: [0.75, 1],
   // a trough: feedings at one visit, and seconds till it comes again
   visit: 3, again: [60, 120],
-  // MOUTH: how far its mouth is from its middle as it feeds, as a share of its length
-  mouth: 0.45,
+  // MOUTH: how far its mouth is from its middle as it feeds, as a share of its length; close: a food that much nearer still can be eaten where it stands, its head drawn in (nearer than that it waits for you to step back)
+  mouth: 0.45, close: 0.12,
   // following: it sets off when you are `start` m past where it would stand, and stands its half length + `near` from you; the hardest it goes (1: a walk, 2: flat out)
   follow: { near: 2.4, start: 2.5, hard: 1.9, wakes: 14 },
   // about the lab, or where it was told to stay: free within r metres; about the lab it comes over when someone comes within `greet`, and looks `long` seconds

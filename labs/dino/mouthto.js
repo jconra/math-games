@@ -19,7 +19,9 @@ export function makeMouth(stance) {
   function of(B) {
     let S = kept.get(B); if (S !== undefined) return S; const R = stance.of(B); if (!R) return null; if (!R.neck.at.length) { kept.set(B, null); return null; }
     R.bones(); const head = R.neck.at[R.neck.at.length - 1], jawAt = R.nodes.findIndex((o) => o.name === 'jaw'), pts = R.neck.pts.filter((p) => p.n === head || p.n === jawAt); let best = null, bs = -Infinity;
-    for (const p of pts) { qa.fromArray(R.q, p.n * 4); v0.set(p.x, p.y, p.z).applyQuaternion(qa); const y = R.p[p.n * 3 + 1] + v0.y, z = R.p[p.n * 3 + 2] + v0.z, s = z - 0.6 * y; if (s > bs) { bs = s; best = p; } }
+    const place = (p) => { qa.fromArray(R.q, p.n * 4); v0.set(p.x, p.y, p.z).applyQuaternion(qa); return [R.p[p.n * 3 + 1] + v0.y, R.p[p.n * 3 + 2] + v0.z]; }, first = (ok) => { best = null; bs = -Infinity; for (const p of pts) { if (!ok(p)) continue; const [y, z] = place(p), s = z - 0.35 * y; if (s > bs) { bs = s; best = p; } } return best; };
+    // (where there is a jaw, no higher than a little over its tip: a horn reaches further forward than any beak)
+    if (first((p) => p.n === jawAt)) { const [jy, jz] = place(best), up = 0.12 * Math.hypot(jy - R.p[head * 3 + 1], jz - R.p[head * 3 + 2]); first((p) => place(p)[0] <= jy + up); } else first(() => true); if (!best) { kept.set(B, null); return null; }
     S = { R, best, jaw: jawAt >= 0 ? R.nodes[jawAt] : null, joints: R.neck.at.map((i) => R.nodes[i]), was: [], on: false, Q: R.neck.at.map(() => new THREE.Quaternion()), G: R.neck.at.map(() => new THREE.Quaternion()), P: R.neck.at.map(() => new THREE.Vector3()), M: new THREE.Vector3(), pos: new THREE.Vector3() };
     S.all = S.jaw ? [...S.joints, S.jaw] : S.joints; S.was = S.all.map(() => new THREE.Quaternion()); const pose = B.pose; B.pose = (o) => { back(S); pose.call(B, o); }; kept.set(B, S); return S;
   }
