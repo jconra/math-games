@@ -63,8 +63,8 @@ export function makeNotice({ takes = (a) => a.plants } = {}) {
   }
   const pullOf = (p, a) => pull(Math.max(0, Math.hypot(a.x - p.x, a.z - p.z) - a.len * 0.25), p.v, a.len);
   function begin(m, a, d, p) {
-    const fast = clamp((p.v - WALK) / (RUN - WALK), 0, 1); let c = d.cur, back = null;
-    if (c.clip === 'Idle') c.end = 1e9; else { back = BACK[d.mood] || null; c = over(m, d, clip(d, 'Idle', own(a.id, m.n, 3) * d.sp.Idle[0], 1e9), liftTime(a.len) * (0.85 + 0.3 * own(a.id, m.n, 2)) * (1 - LOOK.lift.run * fast)); }
+    const fast = clamp((p.v - WALK) / (RUN - WALK), 0, 1); let c = d.cur; const back = BACK[d.mood] || null;   // (one that stood a moment between two bites goes on eating too)
+    if (c.clip === 'Idle') c.end = 1e9; else c = over(m, d, clip(d, 'Idle', own(a.id, m.n, 3) * d.sp.Idle[0], 1e9), liftTime(a.len) * (0.85 + 0.3 * own(a.id, m.n, 2)) * (1 - LOOK.lift.run * fast));
     // (used to people, it looks for less long)
     m.look = { p, d, c, back, left: between(LOOK.hold, own(a.id, m.n, 4)) * (a.young ? LOOK.young : 1) / (1 + 0.3 * m.used) }; m.n++; m.urge = 0; upFree = now + between(LOOK.beat, own(a.id, m.n, 5));
   }
