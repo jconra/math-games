@@ -146,7 +146,8 @@ You step out with nothing. Stones, sticks and vines lie loose on the island (`is
 has been pushed open (`main.js` `crafting`, one block), as the planning is. Every choice nobody has made yet is `rules.js` `make`, and each has a word in the address.
 
 - `loose.js` picking up: the one sign says "Take the stone"; E, a click or a tap, and the thing leaves the ground, its own wire stands there and goes up the beam. You never stop walking and nothing is
-  asked. A stone, a stick or a vine you put down yourself has the same sign and the same looks (`lie.js`). While you have no axe, what lies there comes before the tree or the boulder it lies at
+  asked. A stone, a stick or a vine you put down yourself has the same sign and the same looks (`lie.js`). The glint of light over a loose thing is hidden while a wall,
+  a trunk, a boulder or a person stands before it. While you have no axe, what lies there comes before the tree or the boulder it lies at
 - `parts.js` the plain sums: what an axe still wants ("1 more vine"), what can be made next, whether it will fit. **The axe you make is the game's `axe`**: the lab has a name of its own for the axe
   of each set of parts, and `LOOKS` in this file is the one place where they become one thing; `made.js` gives it the made axe's looks, wherever it is drawn
 - `craft.js` making: the Hologram UI Lab's (`labs/holo-ui/make.js`, its three ways), given this game's person, pack, card, sign, view and island. C begins it anywhere, a tree or a boulder offers it once
@@ -232,7 +233,8 @@ the ground in front of you once you are out; `?food=20`, `?drink=30`; `?math=0` 
 `?plan=-7:11,-8:24,8:24,7:11` a fence is planned already: posts in metres right of the lab's middle and out from it toward the door's side; `,c` at the end closes the ring, `;` begins another line. `?above=sunk|light|plain`
 another way for the jungle to look from above.
 `?make=A|B|C` the first axe made on the screen, with your hands, out of the air; `?made=A|B|C` what it is made of (two stones for a sharp stone and then a handle; a stone and a stick; a stone, a stick and two
-vines); `?lies=A|B|C` how a loose thing shows (its sign, a glint, its wire); `?pick=A|B` you bend down to it, or it goes up as you walk; `?tells=A|B|C` what a tree says while you have no axe. `?give=axe:1` starts you with one.
+vines); `?lies=A|B|C` how a loose thing shows (its sign, a glint, its wire); `?pick=A|B` you bend down to it, or it goes up as you walk; `?tells=A|B|C` what a tree says while you have no axe
+(what an axe still wants; "Needs an axe" and no more; that, with the axe in light over it). `?give=axe:1` starts you with one.
 
 ## After merging
 
