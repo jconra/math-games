@@ -5,12 +5,14 @@
 //   island's days go by fast, to see it come back; K: kept and loaded again (the browser's own storage), as a game would keep it
 //   ?q=potato|normal|gaming  ?hour=8  ?place=0, 1, 2 ... (clearing.js LANDING): he stands before the lab's door as a game has it, the herd in sight and a few families about (firstsight.js; ?around=0 the herd alone)  ?clearing=0 none  ?behind=1  ?ring=1 the clearing's edge drawn
 //   the Fence window lays a line by clicks and builds it (tryfence.js); G: the gate before him; Walk, Orbit and Fly at the foot of the menu
+//   the Loose things window: how thick the stones, sticks and vines on the ground lie, the glint on them, what is within reach (tryloose.js); E takes the one before him. ?loose=0 none, ?glint=1
 //   ?quick=1 loads all at once  ?worker=0 and window.TRY for the rigs
 import * as THREE from 'three';
 import { makeIsland, prepare, setScene, LANDING } from './island.js?v=12';
 import { chooseTier } from './quality.js?v=1';
 import { things, step, inside as into } from './walk.js?v=3';
 import { makeFenceLab } from './tryfence.js?v=3';          // (slice 3: a fence laid, built and walked round; its windows and its camera)
+import { makeLooseLab } from './tryloose.js?v=1';          // (slice 4: the window for what lies loose on the ground)
 const Q = new URLSearchParams(location.search), canvas = document.getElementById('c'), line = document.getElementById('line'), EYE = 1.65, R = 12.5;
 // what a page does before anything is drawn: the haze into three.js, and the scene's haze and lights
 prepare(THREE);
@@ -48,14 +50,15 @@ const ahead = (s) => { const [m, ux, uz] = into({ r: 0, ...s }, me.x, me.z, 0); 
 function front() {
   const n = isle.near(me.x, me.z, 4); let best = null; const look = (what, list) => { for (const s of list) { const a = ahead(s); if (a.off > 2.6 || a.turn > 0.7) continue; const w = a.off + a.turn * 2; if (!best || w < best.w) best = { what, s, w, ...a }; } };
   look('tree', n.trunks.filter((t) => t.wood)); look('bush', n.bushes.filter((b) => b.berries)); look('boulder', n.boulders); if (best) return best;
+  const l = lab.loose && lab.loose.before(); if (l) return { what: 'loose', s: l };
   const w = isle.waterAt(me.x - Math.sin(me.yaw), me.z - Math.cos(me.yaw), 1.2); return w && { what: 'water', s: w };
 }
 const LEFT = () => (hand.last && hand.last.state === 'down' ? hand.last : null);
-function prompt() { if (LEFT()) return hand.last.what === 'boulder' ? 'take the pieces away' : 'take the tree away'; const f = front(); return !f ? '' : f.what === 'water' ? 'taste the water' : f.what === 'bush' ? 'pick the berries' : f.what === 'boulder' ? 'split the boulder' : 'fell the ' + (f.s.kind.startsWith('palm') ? 'palm' : 'tree'); }
+function prompt() { if (LEFT()) return hand.last.what === 'boulder' ? 'take the pieces away' : 'take the tree away'; const f = front(); return !f ? '' : f.what === 'loose' ? 'take the ' + f.s.kind : f.what === 'water' ? 'taste the water' : f.what === 'bush' ? 'pick the berries' : f.what === 'boulder' ? 'split the boulder' : 'fell the ' + (f.s.kind.startsWith('palm') ? 'palm' : 'tree'); }
 function use() {
   if (LEFT()) { isle.clearFallen(hand.last.id); return hand.last; } const f = front(); if (!f) return null;
   if (f.what === 'water') { hand.said = f.s.fresh ? 'Fresh water: a ' + f.s.kind : 'Salt water: the sea'; hand.until = performance.now() + 4000; return f.s; }
-  if (f.what === 'bush') return isle.pick(f.s.id); if (f.what === 'boulder') { const b = isle.split(f.s.id); if (b) { b.what = 'boulder'; hand.last = b; } return b; }
+  if (f.what === 'loose') return lab.loose.take(f.s.id); if (f.what === 'bush') return isle.pick(f.s.id); if (f.what === 'boulder') { const b = isle.split(f.s.id); if (b) { b.what = 'boulder'; hand.last = b; } return b; }
   const h = isle.fell(f.s.id, f.way); if (h) { h.what = 'tree'; hand.last = h; } return h;
 }
 function fast(v) { const i = SPEEDS.indexOf(isle.speed); isle.setSpeed(v ?? SPEEDS[(i + 1) % SPEEDS.length]); }
@@ -64,7 +67,7 @@ const bar = document.getElementById('bar'), doB = document.createElement('button
 function buttons() { const w = prompt(); doB.hidden = !w; doB.textContent = w ? w[0].toUpperCase() + w.slice(1) : ''; fastB.textContent = isle.speed === 1 ? 'Let the days go by' : 'The days go by ' + isle.speed + ' times as fast'; bar.hidden = false; }
 // ---- each frame: what a page does with the island (README.md) ----
 function draw(dt) {
-  const free = lab && lab.frame(dt); if (!free) walk(dt); const him = free ? null : look(); if (free) { figure.visible = true; figure.position.set(me.x, me.y + 0.85, me.z); }
+  const free = lab && lab.frame(dt); if (lab && lab.loose) lab.loose.frame(dt); if (!free) walk(dt); const him = free ? null : look(); if (free) { figure.visible = true; figure.position.set(me.x, me.y + 0.85, me.z); }
   camera.near = isle.nearFor(camera.position); camera.far = isle.far; camera.updateProjectionMatrix();
   isle.people([me]); isle.frame(dt, { person: him }); renderer.toneMappingExposure = isle.exposure; renderer.render(scene, camera);
 }
@@ -80,8 +83,8 @@ requestAnimationFrame(loop);
 const eyeCam = new THREE.PerspectiveCamera(60, camera.aspect, 0.1, 40000); eyeCam.position.set(at.x, (C ? C.y : 30) + EYE, at.z); eyeCam.rotation.set(0, me.yaw, 0, 'YXZ');
 let savedNow = null; try { if (Q.get('fresh') !== '1') savedNow = JSON.parse(localStorage.getItem(KEPT) || 'null'); } catch (e) { /* (no storage here: a fresh island) */ }
 if (window.__saved) savedNow = window.__saved;
-isle = await makeIsland({ renderer, scene, camera, eye: eyeCam, tier, ...lights, clearing: C && { x: C.x, z: C.z, y: C.y, r: C.r }, firstSight: DOOR === null ? null : { heading: DOOR, out: 10, around: Q.get('around') === '0' ? false : undefined }, saved: savedNow, hour: +(Q.get('hour') || 8), person: true, gentle: Q.get('quick') !== '1', worker: Q.get('worker') !== '0', onProgress: (f, words) => { share = f; line.textContent = words + ' ' + Math.round(f * 100) + ' %'; }, onTrouble: (t) => window.__oops(t) });
+isle = await makeIsland({ renderer, scene, camera, eye: eyeCam, tier, ...lights, clearing: C && { x: C.x, z: C.z, y: C.y, r: C.r }, firstSight: DOOR === null ? null : { heading: DOOR, out: 10, around: Q.get('around') === '0' ? false : undefined }, saved: savedNow, hour: +(Q.get('hour') || 8), person: true, loose: Q.get('loose') !== '0' && { glint: Q.get('glint') === '1' }, gentle: Q.get('quick') !== '1', worker: Q.get('worker') !== '0', onProgress: (f, words) => { share = f; line.textContent = words + ' ' + Math.round(f * 100) + ' %'; }, onTrouble: (t) => window.__oops(t) });
 isle.dials.on('sharpness', (v) => { sharp = v; fit(); });
-await isle.loaded; me.y = isle.heightAt(me.x, me.z); scene.remove(wait); lamp.intensity = 0; lab = makeFenceLab({ THREE, isle, scene, camera, canvas, C, me, tier }); inside = true;
+await isle.loaded; me.y = isle.heightAt(me.x, me.z); scene.remove(wait); lamp.intensity = 0; lab = makeFenceLab({ THREE, isle, scene, camera, canvas, C, me, tier }); if (isle.loose) lab.loose = makeLooseLab({ isle, lab, me }); inside = true;
 if (C && Q.get('ring') === '1') { const p = []; for (let i = 0; i <= 256; i++) { const a = i / 256 * 2 * Math.PI, x = C.x + Math.cos(a) * R, z = C.z + Math.sin(a) * R; p.push(new THREE.Vector3(x, isle.heightAt(x, z) + 0.06, z)); } const ring = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 512, 0.05, 6), new THREE.MeshBasicMaterial({ color: 0xffe27a })); scene.add(ring); }
 window.TRY = { THREE, isle, lab, me, front, use, fast, hand, prompt, C, scene, camera, renderer, loading, first, keys, draw, run(on) { running = on; }, get inside() { return inside; } };

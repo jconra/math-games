@@ -12,7 +12,7 @@ export function makeFenceLab({ THREE, isle, scene, camera, canvas, C, me, tier =
   const F = isle.fence, S = { mode: 'walk', pick: '', points: [], closed: false, gates: new Set(), look: F.look, id: null, queue: [], wait: 0, said: '' };
   { const last = F.runs().at(-1); if (last) { S.id = last; S.look = F.run(last).look; } }
   const menus = makeMenus({ store: 'dinotry.windows.v1', title: 'Try it', top: () => 0, items: [
-    { id: 'fence', label: 'Fence', title: 'Lay a line on the ground and build a wood fence along it' }, { id: 'go', label: 'Go to', title: 'Take the camera to a herd, to the fence, or back to the lab' }, { id: 'view', label: 'View', title: 'The quality, how the fence is drawn, and how fast the days go by' }] });
+    { id: 'fence', label: 'Fence', title: 'Lay a line on the ground and build a wood fence along it' }, ...(isle.loose ? [{ id: 'loose', label: 'Loose things', title: 'The stones, sticks and vines that lie on the ground: how thick each lies, the glint, and what is within reach' }] : []), { id: 'go', label: 'Go to', title: 'Take the camera to a herd, to the fence, or back to the lab' }, { id: 'view', label: 'View', title: 'The quality, how the fence is drawn, and how fast the days go by' }] });
 
   // ---- the parts of a window ----
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -69,7 +69,7 @@ export function makeFenceLab({ THREE, isle, scene, camera, canvas, C, me, tier =
   function groundAt(e) { const r = canvas.getBoundingClientRect(); M2.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); RAY.setFromCamera(M2, camera); const o = RAY.ray.origin, d = RAY.ray.direction; let was = 0; for (let t = 0.5; t < 600; t += Math.max(0.25, t * 0.01)) { const x = o.x + d.x * t, z = o.z + d.z * t; if (o.y + d.y * t < isle.heightAt(x, z)) { let a = was, b = t; for (let i = 0; i < 20; i++) { const m = (a + b) / 2; if (o.y + d.y * m < isle.heightAt(o.x + d.x * m, o.z + d.z * m)) b = m; else a = m; } return [o.x + d.x * b, o.z + d.z * b]; } was = t; } return null; }
   let shown = 0; show(); addEventListener('resize', () => menus.fit());
   return {
-    S, menus, O, show, plan, mode, toHerd, toFence, clearWay, dress, left, get orbiting() { return S.mode !== 'walk'; },
+    S, menus, chip, sec, O, show, plan, mode, toHerd, toFence, clearWay, dress, left, get orbiting() { return S.mode !== 'walk'; },
     tap(e) {
       if (S.mode === 'walk') return false; const at = S.pick && groundAt(e); if (!at) return true;
       if (S.pick === 'corner') { S.points.push(at); plan(); } else if (S.pick === 'gate' && pl) { const m = pl.pieces.map((p) => [Math.hypot((p.a[0] + p.b[0]) / 2 - at[0], (p.a[2] + p.b[2]) / 2 - at[1]), p.n]).sort((a, b) => a[0] - b[0])[0]; if (m && m[0] < 3) { if (S.gates.has(m[1])) S.gates.delete(m[1]); else S.gates.add(m[1]); plan(); } } show(); return true;
