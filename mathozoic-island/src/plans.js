@@ -116,7 +116,7 @@ export function makePlans({ fence, lab = null, near = () => [0, 0], saved = null
       if (R.points.length < 2) { const p = R.points[0]; if (!stands.has(key(p))) posts.push([p[0], p[1], shade.plan]); corners.push(p); }
       let k = 0; for (const s of sides(R.points, R.closed)) { if (long(s) < 0.05) continue; const m = postsAlong(s).length - 1, L = R.pieces.slice(k, k + m); k += m; if (!L.some(wanted)) continue; S.push(s); if (L.some(left)) corners.push(...s); }
     }
-    if (ghost) { for (const p of ghost.pieces) show(p, p.ok ? shade.next : shade.barred); S.push(ghost.side); corners.push(cursor.p); } else if (cursor) { posts.push([cursor.p[0], cursor.p[1], shade.next]); corners.push(cursor.p); }
+    if (ghost && cursor) { for (const p of ghost.pieces) show(p, p.ok ? shade.next : shade.barred); S.push(ghost.side); corners.push(cursor.p); } else if (cursor) { posts.push([cursor.p[0], cursor.p[1], shade.next]); corners.push(cursor.p); }
     return { posts, bays, corners, sides: S };
   }
 

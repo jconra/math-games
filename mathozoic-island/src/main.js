@@ -233,7 +233,16 @@ function watch(dt) {
   const on = toFlash != null && watcher.here && clearOfDoor(planOf(partner.pos), true); shutting = on ? shutting + dt : 0; if (lab.S.after) return; const was = kept; kept = shutting > 0.3; const at = lab.keepShut('control', kept); if (kept && !was && at > 0.05) sounds.play('slides', { at: at3.door.copy(doorAt).setY(doorAt.y + 1.1) });
 }
 let kept = false; const insideOnly = (head, dir, want) => { const z = planOf(head)[1], dz = lab.toPlan(v0.copy(head).add(dir)).z - z; return dz > 0.05 ? Math.min(want, Math.max(0, (SHUT_AT - z) / dz)) : want; };
+// PLANNING AND BUILDING (base.js: P, the view from above, the fence that goes up): asked for once the door has been pushed open and never before. While it is up nothing else is
+// stepped, so everything stands still. ?plan= hands it lines to begin with (README), ?look= another way for the jungle to look from above
+let base = null, wanted = false; function planning(dt) {
+  if (!wanted && pushed && isleReady && !held && opening.step === 'out') { wanted = true; import('./base.js?v=1').then((m) => m.makeBase({ scene, camera, renderer, canvas, input, carry, gather, signs, sounds, view, ways, me, partner, name: people.name, isle, player: SAVE.player, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] },
+    may: () => opening.step === 'out' && !held && !hands.on && !door.moving, indoors: (p) => lab.indoors(p), saved: () => saver.touch(), had: HERE ? BACK.plan : null, given: Q.get('plan'), look: Q.get('look') })).then((b) => {
+    const drawn = carry.draw, keeps = SAVE.write; carry.draw = (r) => { drawn(r); b.draw(r); }; SAVE.write = (s) => keeps({ ...s, plan: b.plain() }); base = window.__game.base = b; }).catch((e) => { console.error(e); oops('The planning could not be opened: ' + (e.message || e)); }); }
+  return base ? base.step(dt) : false;
+}
 function step(dt, ext = null) {
+  if (planning(dt)) return;
   clock += dt; ways.newFrame(); ways.tick(dt); slope.off();
   if (input.tap('KeyV')) eyes(); if (input.tap('KeyE') || input.tap('Enter')) use(); const look = ext?.look || input.takeLook(), zoom = input.takeZoom(), move = ext?.move || input.move, run = ext?.run ?? input.run;
   // (the way you push to go, in the plan: for whoever is in the doorway before you)
