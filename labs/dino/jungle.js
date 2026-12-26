@@ -26,7 +26,7 @@
 
 import { drain } from './steps.js?v=1';
 import { inStone } from './rock.js?v=2';
-import { LANDING } from './clearing.js?v=1';
+import { LANDING } from './clearing.js?v=2';
 export const WALK = 42;            // (degrees: the steepest a small animal walks, labs/ecosystem-rt/world.js canWalk)
 export const TREE_FROM = 47, TREE_TO = 54;         // (degrees: trees thin out from the first and none stands on ground steeper than the second; the land file calls 50 a cliff)
 export const DROWNED = 0.35;       // (metres: a plant whose foot is deeper than this under fresh water is not drawn)
@@ -51,7 +51,9 @@ function vnoise(x, y) { const i = Math.floor(x), j = Math.floor(y), u = ease(0, 
 // metres off, with no water and no steep ground on the straight way there, so berries are always within a minute's walk. Each bush's number is its
 // square's or its landing place's, never its place in a list, so it is the same on every load, at every quality and whatever clearing is cut
 export const BERRY = { every: 34, high: 90, steep: 24, apart: 1.7, tall: [1.25, 1.7], close: 5, from: 24, to: 75, tries: 160 };
-export function berrySpots(L, at, near) {
+// (which places have theirs: the first three always; one of the others only when a clearing is cut there, so the island with nothing on it is the one it has always been)
+const berried = (L) => LANDING.map((p, i) => (i < 3 || (L.clearing && Math.hypot(p.x - L.clearing.x, p.z - L.clearing.z) < 1) ? p : null));
+export function berrySpots(L, at, near, round = berried(L)) {
   const B = BERRY, half = L.world / 2, n = L.n, T = L.trees || [], SQ = 8, m = Math.ceil(L.world / B.every), out = [], has = new Map(), key = (x, z) => Math.floor((z + half) / SQ) * 4096 + Math.floor((x + half) / SQ);
   const each = (M, x, z, f) => { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const l = M.get(key(x + a * SQ, z + b * SQ)); if (l) for (const q of l) if (f(q)) return true; } return false; }, trunks = new Map(), add = (M, x, z, q) => { const k = key(x, z); if (!M.has(k)) M.set(k, []); M.get(k).push(q); };
   for (let t = 0; t < T.length; t += 6) if (T[t + 4] >= 0.02 && T[t + 3] > 2.5) add(trunks, T[t], T[t + 1], [T[t], T[t + 1], T[t + 4]]);
@@ -61,7 +63,7 @@ export function berrySpots(L, at, near) {
   const put = (x, z, p, id, a, b) => { add(has, x, z, [x, z]); out.push({ x, z, p, id, h: B.tall[0] + (B.tall[1] - B.tall[0]) * rnd(a, b, 45) }); };
   const thicket = (x, z, p, id, a, b, wild) => { put(x, z, p, id, a, b); const more = Math.floor(rnd(a, b, 41) * 2.6); for (let e = 0; e < more; e++) { const t = 6.283 * rnd(a + e * 7919, b, 42), d = B.apart + 0.9 * rnd(a, b + e * 7919, 43), x2 = x + Math.cos(t) * d, z2 = z + Math.sin(t) * d, q = fit(x2, z2, wild); if (q) put(x2, z2, q, id + 1 + e, a + 1 + e, b + 7); } };
   // (the close ones first, so the woods' own keep off them)
-  LANDING.forEach((P, l) => {
+  round.forEach((P, l) => { if (!P) return;
     const y0 = L.heightAt(P.x, P.z), way = (x, z) => { const d = Math.hypot(x - P.x, z - P.z); let was = y0; for (let s = 4; s <= d; s += 4) { const a = P.x + (x - P.x) * s / d, b = P.z + (z - P.z) * s / d, k = L.cellAt(a, b), h = L.heightAt(a, b); if (k < 0 || L.kind[k] === 0 || L.kind[k] > 4 || (s > 16 && Math.abs(h - was) > 3.2)) return false; was = h; } return true; };
     let got = 0; for (let t = 0; t < B.tries && got < B.close; t++) { const a = 6.283 * (rnd(l, t, 46) + got) / B.close, d = B.from + (B.to - B.from) * rnd(l, t, 47), x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d, p = fit(x, z, false); if (!p || !way(x, z)) continue; thicket(x, z, p, m * m * 4 + (l * 64 + got) * 4, 9001 + l * 64 + got, 17, false); got++; }
   });
@@ -128,10 +130,10 @@ export const ledge = (x, y, z, slope, gully = 0) => { const on = ease(50, 62, sl
 //   step: the ground's finest step at this quality (its heights as drawn); more: how much grows between the land's own
 //   plants (1: Normal and Gaming; Potato less, so it draws no more plants than the land has trees)
 //   from[kind]: which of the land file's trees each one is (its number there, the same on every load and at every quality: gather.js
-//   makes the id of it); gather: whether the island has its berry bushes, and its boulders drawn with nothing growing in them; of what grows between them, a tree fern has a number of its own under -1 and the rest have none (-1)
+//   makes the id of it); round: the places with berries laid close by (some of the landing places); gather: whether the island has its berry bushes, and its boulders drawn with nothing growing in them; of what grows between them, a tree fern has a number of its own under -1 and the rest have none (-1)
 // (jungleSteps: the same work a piece at a time, steps.js)
 export const plantJungle = (L, how) => drain(jungleSteps(L, how));
-export function* jungleSteps(L, { step = 1, more = 1, gather = true } = {}) {
+export function* jungleSteps(L, { step = 1, more = 1, gather = true, round = berried(L) } = {}) {
   const T = L.trees || [], C = L.clearing || null, names = L.header.treeKinds, at = yield* placeSteps(L, step), out = {}, from = {}, half = L.world / 2, n = L.n; let src = -1;
   for (const k of KINDS) { out[k] = []; from[k] = []; }
   const stats = { land: T.length / 6, trunks: 0, trunksKept: 0, steepTrees: 0, steepShrubs: 0, bareSteep: 0, drowned: 0, under: 0, open: 0 };
@@ -199,7 +201,7 @@ export function* jungleSteps(L, { step = 1, more = 1, gather = true } = {}) {
   }
   src = -1;
   // (the bush with its berries and the same bush without them stand on the same spot: plants.js draws one or the other)
-  yield; const berries = gather ? berrySpots(L, at, near) : { list: [], by: () => false }; yield; for (const b of berries.list) for (const k of ['berry', 'berryBare']) { src = b.id; put(k, b.x, b.z, wood[sq(b.x, b.z)] ? b.h : LOW, b.p); } src = -1;
+  yield; const berries = gather ? berrySpots(L, at, near, round) : { list: [], by: () => false }; yield; for (const b of berries.list) for (const k of ['berry', 'berryBare']) { src = b.id; put(k, b.x, b.z, wood[sq(b.x, b.z)] ? b.h : LOW, b.p); } src = -1;
   // BETWEEN THE TREES OF A WOOD: a try every UNDER metres where the land has trees round the spot; and THE OPEN GRASS
   const UNDER = more >= 1 ? 3.8 : 9, OPEN = more >= 1 ? 5 : 11, m1 = Math.ceil(L.world / UNDER), m2 = Math.ceil(L.world / OPEN);
   for (let j = 0; j < m1; j++) { if (j % 16 === 0) yield; for (let i = 0; i < m1; i++) {

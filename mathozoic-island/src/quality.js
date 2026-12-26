@@ -8,7 +8,7 @@
 // A number in the address (?q=potato|normal|gaming) pins a tier, as in the labs.
 import { memoryFor } from '../../shared/quality.js';
 import { governorFor, dialsFrom } from '../../shared/governor.js';
-import { DIALS as ISLAND, BUILT } from '../../labs/dino/dials.js?v=3';
+import { DIALS as ISLAND, BUILT } from '../../labs/dino/dials.js?v=4';
 import { DIALS as LAB } from '../../labs/wormhole/dials.js?v=3';
 import { DIALS as HOLO } from '../../labs/holo-ui/dials.js?v=2';
 
@@ -26,6 +26,7 @@ export const DIALS = {
   reach: as(ISLAND.reach, { from: 1, tiers: [0, 1, 1] }),   // (potato: plants a little less far off; never the bare far woods)
   clouds: as(ISLAND.clouds, { tiers: [0, 1, 1] }),
   boulders: as(ISLAND.boulders, { from: 1 }),             // (never shown from less far off than on the Dino Lab's own lowest quality)
+  looks: as(ISLAND.looks, { from: 1 }),                   // (never quite off: it costs next to nothing)
   animals: as(ISLAND.animals, { tiers: [0, 2, 3] }),      // (the one lane that may turn as you play: all the room there is)
   // the lab's (labs/wormhole/dials.js; its labYard is only for a page that hands it no sun)
   labShade: as(LAB.labShade, { from: 1 }),                // (off would let no sun in at the door)
@@ -37,7 +38,7 @@ export const DIALS = {
   fenceFine: as(BUILT.fenceFine), fenceFull: as(BUILT.fenceFull), planMarks: as(PLANNED),
 };
 // what to give up first: what is missed least at its head
-export const ORDER = ['beam', 'turning', 'relief', 'grid', 'planMarks', 'rays', 'fenceFine', 'bark', 'soil', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'sharpness'];
+export const ORDER = ['beam', 'turning', 'relief', 'grid', 'planMarks', 'rays', 'fenceFine', 'bark', 'soil', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
 export const FAST = ['animals'];
 
 // WHEN THE SCENERY MAY CHANGE. now: { white (0 to 1), after (the experiment is over), inControl (you are in the control room), door (0 shut

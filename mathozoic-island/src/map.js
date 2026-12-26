@@ -7,7 +7,7 @@
 //     isle(): the island, or null while there is none     out(): are you out (or have you been)     asking(): is a question's card up     place: { x, z, r } the lab
 import { makeMap } from '../../labs/holo-ui/map.js?v=8';
 import { RULES } from './rules.js?v=5';
-import { landSteps, marked, makeMarks } from './mapland.js?v=1';
+import { landSteps, marked, makeMarks } from './mapland.js?v=2';
 
 const LOOK = 0.35, STRAY = 3, SPARE = 9, PIECE = 3;      // (seconds between two looks at what stands near, or so many metres walked; how much further than the edge is looked; thousandths of a second a frame for reading the land)
 const CORNER = { w: 84, up: 74 }, STRIP = 640;       // (half the small map's drawing and a little, points; how wide the page's own strip of help can be, low in the middle: in a window where it would reach the map, the map stands over it; up to 600 wide the strip is at the top: game.css .mi-help)

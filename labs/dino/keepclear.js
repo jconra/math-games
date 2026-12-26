@@ -8,6 +8,7 @@
 //                                             triangles run up to a metre from it on steep ground: a body is set on what is drawn);
 //                                             p: the driver's answer, now: the run's time in seconds (so nothing
 //                                             moves while it is paused, and one long out of sight stands right at once when seen again)
+//     stance.hold(B, a, yaw, p, now, look)    look: { x, y, z, up } what it looks at (notice.js), up how far its head has come up, 0 to 1; null: nothing
 //   and for one that lies dead:  stance.dead(B, now, t)   t: how far through its Death clip it is, 0 to 1
 //
 // Three things, in this order, all from about ten lookups of the ground an animal:
@@ -16,6 +17,8 @@
 //      animal's legs lean with the slope and its back only part of the way (BACK), turned at the hips. Lying down, it lies along the slope.
 //   2. THE HEAD AND NECK, and 3. THE TAIL: where the ground there is higher than the ground it stands on, bent up at their own joints,
 //      a share each, just enough to clear it; where it is lower and the clip has the mouth (or the tail) on the ground, let down to it.
+// And before 2, for one that looks at something: ITS NECK AND HEAD TURN TO IT, a share at each joint, and rise a little; its body stays as it is. With nothing
+// to look at any more they come back the same way. Then 2 has the last word: a head that looks round on a slope is still kept out of the hill.
 // The clip is never lost: before the next pose the bones are given back exactly what the clip gave them (three.js writes only the
 // bones whose value has changed since it last wrote them).
 import * as THREE from 'three';
@@ -35,6 +38,9 @@ export const PACE = { lean: 0.2, perMetre: 0.008, up: 0.07, back: 0.22, near: 0.
 export const BEND = { neck: { up: 21 * DEG, down: 11 * DEG, most: 60 * DEG, least: 30 * DEG }, tail: { up: 9 * DEG, down: 6 * DEG, most: 55 * DEG, least: 35 * DEG } };
 export const SETTLE = 0.6;     // how fast a standing animal is set to the ground's new height when the ground is drawn anew under it (metres a second)
 export const HELP = 25 * DEG;   // the most the body turns to help a neck or a tail that cannot bend far enough
+// how far a neck turns to look, radians: at most so much a joint, the head's own twice that, and all together; the same up and down; how much it rises as it
+// looks; and how long it takes to come round (seconds: from + a metre of its length, at most)
+export const TURN = { joint: 16 * DEG, head: 2, most: 100 * DEG, up: 30 * DEG, down: 40 * DEG, rise: 9 * DEG, pace: { from: 0.3, perMetre: 0.028, most: 0.75 }, behind: 25 * DEG };
 export const AIR = 0.14;      // the air kept under a head or a tail held up, as a share of the hips' height (at least 5 cm, at most 45)
 
 const V = new THREE.Vector3(), UP = [0, 1, 0];
@@ -71,7 +77,9 @@ export function measureModel(M) {
   }
   const feel = [...best.values()].map(([, x, y, z, b]) => { const v = new THREE.Vector3(x, y, z).applyMatrix4(S.boneInverses[b]); return [B[b].name, v.x, v.y, v.z]; });
   const chain = (names, extra) => { const pts = feel.filter(([n]) => names.includes(n) || extra.includes(n)); return { names, pts: pts.map(([n, x, y, z]) => ({ bone: n, j: names.includes(n) ? names.indexOf(n) : names.length - 1, x, y, z })) }; };
-  return { ...f, neck: chain(neck, ['jaw', 'crest']), tail: chain(tail, []), hips: legs && !four ? thighs : [] };
+  // (which way its face looks, in its head bone's own frame: as it was made, it looks straight ahead)
+  const face = idx.has('head') ? new THREE.Vector3(0, 0, 1).applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(at[idx.get('head')]).invert()).toArray() : null;
+  return { ...f, neck: chain(neck, ['jaw', 'crest']), tail: chain(tail, []), hips: legs && !four ? thighs : [], face };
 }
 
 // ---- small sums on turns (x, y, z, w) kept in flat arrays ----
@@ -197,14 +205,41 @@ export function makeStance({ L, ground = L.heightAt, bed }) {
     const h = ang / 2, k = Math.sin(h), Q = node.quaternion; t4[0] = ax[0] * k; t4[1] = ax[1] * k; t4[2] = ax[2] * k; t4[3] = Math.cos(h); u4[0] = Q.x; u4[1] = Q.y; u4[2] = Q.z; u4[3] = Q.w;
     const o = ZERO; mul(o, 0, t4, 0, u4, 0); Q.set(o[0], o[1], o[2], o[3]);
   }
+  // LOOKING: the neck's joints turned from the clip's pose so that its face points at a spot. Joint i, and all beyond it, is turned in the rig's frame by g(i): up by
+  // its share of the tilt, then round by its share of the turn; so its own bone takes what is new since the joint before it
+  const g1 = new Float64Array(4), g2 = new Float64Array(4), d4 = new Float64Array(4), h4 = new Float64Array(4), k4 = new Float64Array(4);
+  const roundUp = (o, round, up) => { const cy = Math.cos(round / 2), sy = Math.sin(round / 2), cx = Math.cos(up / 2), sx = -Math.sin(up / 2); o[0] = cy * sx; o[1] = sy * cx; o[2] = -sy * sx; o[3] = cy * cx; };
+  function aim(R, B, look, dt) {
+    const X = R.neck, F = R.F, n = X.at.length, q = R.q, o = B.o, iE = X.at[n - 1]; if (!F.face || iE < 0) return; let A = R.aim; if (!A) { if (!look) return; A = R.aim = { on: { x: 0, v: 0 }, at: { x: 0, v: 0 }, el: { x: 0, v: 0 }, round: 0, up: 0, side: 0, hx: null, hy: 0, hz: 0 }; }
+    const f = turn(q, iE * 4, F.face[0], F.face[1], F.face[2]), r0 = Math.atan2(f[0], f[2]), u0 = Math.asin(clamp(f[1], -1, 1)), pace = Math.min(TURN.pace.most, TURN.pace.from + TURN.pace.perMetre * F.len * B.s) * (0.85 + 0.3 * own(R.a ? R.a.id : 0, 7));
+    if (look) {
+      // (from where its head was a moment ago, turned as it was, in its own frame)
+      if (A.hx === null) { A.hx = R.p[iE * 3]; A.hy = R.p[iE * 3 + 1]; A.hz = R.p[iE * 3 + 2]; }
+      const Q = o.quaternion; t4[0] = -Q.x; t4[1] = -Q.y; t4[2] = -Q.z; t4[3] = Q.w; const v = turn(t4, 0, look.x - o.position.x, look.y - o.position.y, look.z - o.position.z), x = v[0] - A.hx * B.s, y = v[1] - A.hy * B.s, z = v[2] - A.hz * B.s; let a = Math.atan2(x, z);
+      // (someone who goes round behind it is watched over the same shoulder a little longer: its head does not swing from side to side)
+      if (Math.abs(a) > Math.PI - TURN.behind && A.side && Math.sign(a) !== A.side) a = A.side * Math.PI; A.side = Math.sign(a);
+      const T = A.on.x < 1e-3 ? Infinity : dt; follow(A.at, a, T, pace); follow(A.el, Math.atan2(y, Math.hypot(x, z)), T, pace);
+    }
+    follow(A.on, look ? smooth(0.15, 0.85, look.up) : 0, dt, pace); if (!look && A.on.x < 1e-3) { R.aim = null; return; }
+    // (its clip goes on, and may sway its head about: that is taken off as it comes, or it would look away again and again. When it has looked enough, the turn it has then goes out)
+    if (look) { A.round = bound(A.at.x - r0, Math.min(TURN.most, TURN.joint * (n - 1 + TURN.head)), 0.75); A.up = clamp(A.el.x - u0, -TURN.down, TURN.up); } const on = A.on.x, round = on * A.round, up = on * A.up, rise = on * TURN.rise;
+    let s = 0; g1.fill(0); g1[3] = 1; const all = n - 1 + TURN.head;
+    for (let i = 0; i < n; i++) {
+      const head = i === n - 1; s += head ? TURN.head : 1; const u = R.up[X.at[i]], node = R.nodes[X.at[i]], b = node.quaternion;
+      // (the neck rises, evenly; the head alone tips to look up or down)
+      roundUp(g2, round * s / all, head ? up : rise * (i + 1) / Math.max(1, n - 1)); k4[0] = -g1[0]; k4[1] = -g1[1]; k4[2] = -g1[2]; k4[3] = g1[3]; mul(d4, 0, k4, 0, g2, 0); g1.set(g2);
+      h4[0] = b.x; h4[1] = b.y; h4[2] = b.z; h4[3] = b.w; if (u >= 0) { mul(k4, 0, q, u * 4, h4, 0); mul(h4, 0, d4, 0, k4, 0); k4[0] = -q[u * 4]; k4[1] = -q[u * 4 + 1]; k4[2] = -q[u * 4 + 2]; k4[3] = q[u * 4 + 3]; mul(d4, 0, k4, 0, h4, 0); b.set(d4[0], d4[1], d4[2], d4[3]); } else { mul(k4, 0, d4, 0, h4, 0); b.set(k4[0], k4[1], k4[2], k4[3]); }
+    }
+    R.bent = true; R.bones(); A.hx = R.p[iE * 3]; A.hy = R.p[iE * 3 + 1]; A.hz = R.p[iE * 3 + 2];
+  }
   const SIDE = [1, 0, 0];
   function bend(R, X) { if (Math.abs(X.phi) < 1e-4) return; for (let i = 0; i < X.at.length; i++) twist(R, R.nodes[X.at[i]], R.up[X.at[i]], X.ax, X.w[i] * X.phi); R.bent = true; }
 
-  function set(R, B, a, yaw, now, lying, down) {
+  function set(R, B, a, yaw, now, lying, down, look = null) {
     let dt = R.now === null ? Infinity : now - R.now; if (dt < 0 || dt > 1) { dt = Infinity; R.first = true; } R.now = now; R.wait += dt;
     // (the bends go on a pose once: a rig posed every few frames is bent as often)
     const fresh = R.fresh || dt === Infinity; if (fresh) { R.give(); R.bones(); R.bow = follow(R.bowed, onGround(lowest(R, R.neck) * B.s, 3 * airOf(R, B)), R.first ? Infinity : R.wait, PACE.near); }
-    lean(R, B, a, yaw, dt, lying, down); if (!fresh) return;
+    lean(R, B, a, yaw, dt, lying, down); if (!fresh) return; if (look || R.aim) aim(R, B, look, R.first ? Infinity : R.wait);
     limb(R, B, R.neck, yaw, 1, R.wait, top, BEND.neck, a.id, down, 1);
     // (afloat, its tail trails in the water: it does not reach down for the bed)
     limb(R, B, R.tail, yaw, -1, R.wait, ground, BEND.tail, a.id, down, 1 - R.afloat);
@@ -216,10 +251,10 @@ export function makeStance({ L, ground = L.heightAt, bed }) {
   // (the lowest of a neck's or a tail's points in the clip, over a flat ground, in the model's own size)
   function lowest(R, X) { let l = Infinity; for (const f of X.pts) { const y = R.p[f.n * 3 + 1] + turn(R.q, f.n * 4, f.x, f.y, f.z)[1]; if (y < l) l = y; } return l; }
   return {
-    hold(B, a, yaw, p, now) {
+    hold(B, a, yaw, p, now, look = null) {
       const R = rigOf(B); if (!R) return; R.a = a; R.yaw = yaw;
       // (a flyer: as it stands on the ground; in the air, not at all)
-      set(R, B, a, yaw, now, p ? lyingIn(B, p) : 0, a.fly && p ? 1 - smooth(0, 1, p.alt || 0) : 1);
+      set(R, B, a, yaw, now, p ? lyingIn(B, p) : 0, a.fly && p ? 1 - smooth(0, 1, p.alt || 0) : 1, look);
     },
     // (dead: it lies along the slope where it fell, as its Death clip lays it down)
     dead(B, now, t) { const R = rigs.get(B); if (!R || !R.a) return; const still = { id: R.a.id, x: R.a.x, y: R.a.y, z: R.a.z, v: 0 }; set(R, B, still, R.yaw, now, smooth(0.2, 0.9, t), 1); },

@@ -65,11 +65,12 @@ export class Body {
     if (!a) { const clip = this.M.clips[name] || this.M.clips.Idle; a = this.mixer.clipAction(clip); a.setLoop(THREE.LoopRepeat, Infinity); a.play(); a.enabled = false; this.actions.set(name, a); }
     return a;
   }
-  // the driver's pose: clip a at its time and weight, fading out of clip b; every other clip off
+  // the driver's pose: clip a at its time and weight, fading out of clip b (and now and then a third, c: notice.js); every other clip off
   pose(o) {
     const A = this.action(o.a.clip); A.enabled = true; A.time = o.a.t; A.setEffectiveWeight(o.a.w); A.setEffectiveTimeScale(1);
     let B = null; if (o.b && o.b.clip !== o.a.clip) { B = this.action(o.b.clip); B.enabled = true; B.time = o.b.t; B.setEffectiveWeight(o.b.w); B.setEffectiveTimeScale(1); }
-    for (const a of this.actions.values()) if (a !== A && a !== B) a.enabled = false;
+    let C = null; if (o.c && o.c.clip !== o.a.clip && !(B && o.c.clip === o.b.clip)) { C = this.action(o.c.clip); C.enabled = true; C.time = o.c.t; C.setEffectiveWeight(o.c.w); C.setEffectiveTimeScale(1); }
+    for (const a of this.actions.values()) if (a !== A && a !== B && a !== C) a.enabled = false;
     this.mixer.update(0);
   }
   castShadow(on) { if (on === this.shadow) return; this.shadow = on; for (const m of this.meshes) m.castShadow = on; }

@@ -17,6 +17,12 @@ import { drain } from './steps.js?v=1';
 // door, metres (further where nothing nearer can be seen whole). How many: the family as the run has it (3 to 8 of a kind).
 export const FIRST = { kind: 'horned', near: 16 };
 
+// AND A FEW MORE FAMILIES BEGIN NEAR ("a few more plant-eating families begin near the lab"), a stand-in too: how many, how far off, and which way round from the
+// door's way (degrees; at every other place the other way about, so no two are laid out alike). Which kind goes where is by its own food and water: labs/ecosystem-rt/firstherd.js
+// setDownNear, which sets them down in the run. Metres from the lab's middle; an empty list: none, as the dice have them.
+export const AROUND = [{ turn: 65, from: 90, to: 150 }, { turn: -65, from: 150, to: 230 }, { turn: -140, from: 110, to: 190 }, { turn: 140, from: 190, to: 270 }];
+export const nearOf = ({ x, z, heading }, families = AROUND) => { const n = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453, side = n - Math.floor(n) < 0.5 ? 1 : -1; return { x, z, heading, not: FIRST.kind, families: families.map((f) => ({ ...f, turn: f.turn * side })) }; };
+
 // the rest of the rule, metres and degrees
 export const SIGHT = {
   far: 75,          // none is set down further from the door than this

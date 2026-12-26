@@ -1,8 +1,8 @@
 // A built fence in the simulation (fence.js, and what world.js, physics.js and behaviour.js ask of it): the maps the way-finder reads are the same however the pieces came; no animal gets into a
 // ring that was empty when it closed; a gap, or an open gate, lets through those that fit; and with no fence the run is the very same run.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
-import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=37'; import { makeWorld } from '../world.js?v=35'; import { settingsWith } from '../settings.js?v=36'; import { tableWith } from '../costs.js?v=35'; import { SPECIES } from '../species.js?v=36';
-import { changeFence, startFence, crossing, apart2, STOPS } from '../fence.js?v=1'; import { LANDING } from '../../dino/clearing.js?v=1';
+import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=38'; import { makeWorld } from '../world.js?v=35'; import { settingsWith } from '../settings.js?v=36'; import { tableWith } from '../costs.js?v=35'; import { SPECIES } from '../species.js?v=36';
+import { changeFence, startFence, crossing, apart2, STOPS } from '../fence.js?v=1'; import { LANDING } from '../../dino/clearing.js?v=2';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../lands', import.meta.url))), H = L.world / 2, C = LANDING[0], clearing = { x: C.x, z: C.z, r: 12.5 }, KG = [5, 500, 2000];
 const ringOf = (cx, cz, r, k0 = 0) => { const n = Math.ceil(Math.PI * r); return Array.from({ length: n }, (_, i) => { const a = i / n * 2 * Math.PI, b = (i + 1) / n * 2 * Math.PI; return ['f1.' + (k0 + i), cx + Math.cos(a) * r, cz + Math.sin(a) * r, cx + Math.cos(b) * r, cz + Math.sin(b) * r, 0.12, false]; }); };
 const within = (P, x, z) => { let on = false; for (const [, ax, az, bx, bz] of P) if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) on = !on; return on; };

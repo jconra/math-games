@@ -5,7 +5,7 @@ import { openAt, shutAt, makeDoor, offer, DOOR } from '../src/door.js';
 import { partOf } from '../src/light.js';
 import { loudAt, airOf, throughDoor, SOUNDS, UNDERFOOT } from '../src/sounds.js';
 import { surfaceOf } from '../src/feet.js';
-import { landing } from '../src/place.js';
+import { landing, pick, PICKS } from '../src/place.js';
 import { LANDING } from '../../labs/dino/clearing.js';
 import { DOOR as PLANDOOR } from '../../labs/wormhole/places.js';
 
@@ -62,4 +62,12 @@ test('what is heard: whole up close, nothing past its reach, the day\'s air goin
   assert.ok(throughDoor(true, 0) < 0.3); assert.equal(throughDoor(false, 0), 1); assert.equal(throughDoor(true, 1), 1);
   for (const [k, w] of [['metal', { inside: true }], ['splash', { inside: false, depth: 0.3 }], ['sand', { sand: true }], ['dirt', { bare: true }], ['grass', {}]]) { assert.equal(surfaceOf(w), k); assert.ok(UNDERFOOT[k]); }
 });
-test('the place where the lab lands is one value, and each of the three can be asked for', () => { for (let i = 0; i < 3; i++) { const L = landing(i); assert.equal(L.x, LANDING[i].x); assert.ok(Number.isFinite(L.heading)); } assert.equal(landing(9).n, landing().n); });
+test('a new game lands at a place picked at random, the same one for the whole page; a number asks for that one, and one that is not there for the first', () => {
+  LANDING.forEach((p, i) => { const L = landing(i); assert.deepEqual([L.n, L.x, L.y, L.z, L.heading], [i, p.x, p.y, p.z, p.heading]); }); assert.equal(landing(99).n, 0); assert.equal(landing(NaN).n, 0);
+  const L = landing(); assert.ok(PICKS.includes(L.n)); for (let i = 0; i < 20; i++) assert.equal(landing().n, L.n); assert.equal(landing(2).n, 2); assert.equal(landing().n, L.n);
+  // (every place that lacks nothing can come up, each as often as another; one that lacks something never)
+  const got = new Map(); for (let i = 0; i < 700; i++) { const n = pick(() => (i + 0.5) / 700); got.set(n, (got.get(n) || 0) + 1); } assert.deepEqual([...got.keys()].sort((a, b) => a - b), PICKS); for (const n of got.values()) assert.ok(Math.abs(n - 700 / PICKS.length) <= 1); assert.ok(PICKS.includes(pick(() => 0.9999999999999999))); for (const n of PICKS) assert.ok(!LANDING[n].lacks);
+});
+test('a game saved before the places were picked at random opens where it was made: the first three keep their numbers and their places', () => {
+  const was = [[791.015625, 9.765625, 25.33], [-560.546875, -279.296875, 4.7], [400.390625, 947.265625, 339.97]]; was.forEach((p, n) => { const L = landing(n); assert.deepEqual([L.x, L.z, L.y], p); }); assert.equal(landing(0).heading, 2.07);
+});

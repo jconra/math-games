@@ -27,6 +27,7 @@ export const DIALS = Object.fromEntries([
   dial('grass', 'Grass', 'Grass and small plants round the eye: how far out and how thick.', [['none', Q[0]], ['near', Q[1]], ['far and thick', Q[2]]], [0, 1, 2]),
   dial('bark', 'Bark', 'The trunks\' bark: its furrows shaded, lit, or shading one another.', [['plain', 1], ['lit', 2], ['deep', 3]], [0, 1, 2]),
   dial('animals', 'Animals drawn in full', 'How many animals are the full moving model; the rest move a few times a second, then are flat pictures.', [['a handful', { ...BUDGET.potato, full: 4, mid: 6 }], ['few', BUDGET.potato], ['some', BUDGET.normal], ['many', BUDGET.gaming]], [1, 2, 3]),
+  dial('looks', 'Animals that look at you', 'A plant eater that a person comes near lifts its head and watches, then goes on eating (notice.js): how many may be looking at once. Costs next to nothing.', [['off', 0], ['a few at once', 3], ['all', 99]], [1, 2, 2]),
   dial('ground', 'Shape of the ground', 'How finely the ground is shaped, and how far off.', [['rough', Q[0]], ['fine', Q[1]], ['fine and further', Q[2]]], [0, 1, 2]),
   dial('soil', 'Ground close up', 'The soil, stones, litter and sand painted on the ground.', [['plain', Q[0]], ['fine', Q[1]], ['deep', Q[2]]], [0, 1, 2]),
   dial('water', 'Sea, rivers and lakes', 'The ripples, the hills mirrored in the water, spray and rings.', [['plain', Q[0]], ['mirrors the hills', Q[1]], ['finest', Q[2]]], [0, 1, 2]),
@@ -38,7 +39,7 @@ export const BUILT = Object.fromEntries([
   dial('fenceFine', 'Fences, how fine', 'A fence near the eye: how round its logs are, its rope, its bark in relief.', [['plain', 0], ['fine', 1], ['finest', 2]], [0, 1, 2]),
   dial('fenceFull', 'Fences in full', 'From how far off a fence is drawn in full; further off it is the same fence in fewer corners.', [['near', 12], ['further', 26], ['far', 45]], [0, 1, 2]),
 ].map((d) => [d.name, d]));
-export const ORDER = ['bark', 'soil', 'animals', 'water', 'boulders', 'grass', 'undergrowth', 'plants', 'shadows', 'reach', 'clouds', 'ground', 'sharpness'];
+export const ORDER = ['bark', 'soil', 'animals', 'water', 'boulders', 'grass', 'undergrowth', 'plants', 'shadows', 'reach', 'clouds', 'ground', 'looks', 'sharpness'];
 export function on(name, fn) { const d = DIALS[name] || BUILT[name]; (heard[name] ||= []).push(fn); fn(d.value, d.step); return () => { heard[name] = heard[name].filter((f) => f !== fn); }; }
 export const TIERS = Q;
 export function setTier(tier, { keep = [] } = {}) { const i = Math.max(0, TIERS.indexOf(tier)); for (const d of [...Object.values(DIALS), ...Object.values(BUILT)]) if (!keep.includes(d.name)) d.set(d.tiers[i]); }

@@ -12,7 +12,7 @@
 //   V.bar(list)    what is in the way: [{ id, kind: 'tree' | 'boulder', no: true if you cannot clear it }]           V.grid { uGrid, uAt }: labs/holo-ui/plan.js draws its blue grid with them
 import * as THREE from 'three';
 import { HU, LIGHT } from '../../labs/holo-ui/holo.js?v=4';
-import { DIALS } from './quality.js?v=5';
+import { DIALS } from './quality.js?v=6';
 
 export const EYE = { up: 1.7, down: 1.45, pitch: 1.1, tilt: [0.75, 1.5], far: 40, dist: [13, 78], stray: 95, clear: 5, sink: 2.7, least: 62 };     // (seconds up and down; how steeply it looks down, radians, and between what; metres from the ground it looks at, and between what; how far from you it may go; over the ground at the least; the trees sunk so many times its height round it, and at least so far)
 const TALL = ['fig', 'crown', 'tall', 'tallDark', 'tallIvy', 'palm', 'palmTall', 'treeFern', 'banana', 'bamboo', 'horsetail'];                       // (labs/dino/jungle.js: the kinds that stand over your head)

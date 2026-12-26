@@ -7,7 +7,7 @@
 //   door.js the door by hand   quality.js the governor's tables   light.js people in the dark   place.js where the lab lands
 //   carry.js what you carry and the calls to pick things up   needs.js food and water   ground.js what you put down   save.js the save   rules.js
 //   every number nobody has decided yet
-// In the address: ?you=woman, ?q=potato|normal|gaming, ?place=0|1|2; for the rigs: ?hold (no loop: __game.step(dt), .draw()), ?worker=0,
+// In the address: ?you=woman, ?q=potato|normal|gaming, ?place=0, 1, 2 ... (else a new game lands anywhere: place.js); for the rigs: ?hold (no loop: __game.step(dt), .draw()), ?worker=0,
 // ?at=follow|window|dark|out (the opening taken up there; nothing is saved unless ?save=1 is there too), ?hour=, ?quick (no talk), ?mute=1
 // ?new begins again from the conference table; ?give=wood:4,berries:20 what you carry besides; ?take=wood:4,stone:3 those come up the beam from in
 // front of you once you are out; ?food=20, ?drink=30, ?math=0
@@ -17,12 +17,12 @@ import { shine } from '../../pi-nebula/src/player.js';
 import { loadCrew } from '../../pi-nebula/kit/crew.js';
 import { makeInput } from '../../shared/input.js';
 import { runRestored } from '../../shared/gfxrestore.js';
-import { makeIsland, prepare, setScene } from '../../labs/dino/island.js?v=10';
+import { makeIsland, prepare, setScene } from '../../labs/dino/island.js?v=11';
 import { sunDirection, elevationOf } from '../../labs/dino/daylight.js?v=1';
-import { on as onIsland } from '../../labs/dino/dials.js?v=3';
+import { on as onIsland } from '../../labs/dino/dials.js?v=4';
 import { makeLab, EXPOSURE } from '../../labs/wormhole/lab.js?v=4'; import { COUNT } from '../../labs/wormhole/charge.js?v=3';
-import { landing } from './place.js?v=1';
-import { MEMORY, DIALS, TABLES, K, setDials, sceneOf } from './quality.js?v=5';
+import { landing } from './place.js?v=2';
+import { MEMORY, DIALS, TABLES, K, setDials, sceneOf } from './quality.js?v=6';
 import { makeOpening, TIMES } from './opening.js?v=2';
 import { makeMeeting, turnsTo, LATE, TALK, LEAD } from './meeting.js?v=2';
 import { roundOff, makeWay, makeGuide, makeArrive } from './guide.js?v=2';
@@ -43,11 +43,11 @@ import { partOf, makeShade, ghost } from './light.js?v=2';
 import { makeCarry, nameOf } from './carry.js?v=6';
 import { RULES } from './rules.js?v=5';
 import { openSave, makeSaver } from './save.js?v=3';
-import { makeGather } from './gather.js?v=8';
+import { makeGather } from './gather.js?v=9';
 import { STAGE, MELT } from './stage.js?v=1';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), canvas = $('c'), HOLD = Q.has('hold'), clamp = THREE.MathUtils.clamp;
-const LANDED = landing(Q.has('place') ? +Q.get('place') : undefined), TRY = Q.has('at') && !Q.has('save'), SAVE = openSave({ rules: RULES, fresh: Q.has('new') || Q.has('at'), you: Q.get('you') }), BACK = SAVE.island, words = (t) => { t = t.replace(/…$/, ''); if ($('waitwords').textContent !== t) $('waitwords').textContent = t; };
+const TRY = Q.has('at') && !Q.has('save'), SAVE = openSave({ rules: RULES, fresh: Q.has('new') || Q.has('at'), you: Q.get('you') }), BACK = SAVE.island, LANDED = landing(Q.has('place') ? +Q.get('place') : BACK ? BACK.place : Q.has('at') || HOLD ? 0 : null) /* (a new game: anywhere; a rig's: the first) */, words = (t) => { t = t.replace(/…$/, ''); if ($('waitwords').textContent !== t) $('waitwords').textContent = t; };
 let YOU = SAVE.you === 'woman' ? 'woman' : 'man';           // (a new game: chosen on the slides, before anyone is made)
 
 // ── 1. the page's own: the renderer, the scene, the one sun. The haze is put in before any material is made; whether there is a shadow map
@@ -101,7 +101,7 @@ for (const [id, n] of listOf('give')) carry.give(id, n);
 // (walk up to a tree, a boulder, a bush, fresh water: gather.js)
 const gather = makeGather({ scene, camera, canvas, input, me, partner, view, ways, carry, sounds, isle: () => (lab.S.after ? isle : null), centre: [LANDED.x, LANDED.y, LANDED.z, 13], player: SAVE.player, floor: floorOf, math: Q.has('math') ? Q.get('math') !== '0' : BACK ? BACK.math : true, begun: BACK?.begun, saved: () => saver?.touch() }); gather.signPanel = signs.prompt.panel;
 // THE MAP (map.js): the small round one in a corner from the moment you are out, the large one on M. It stands on carry's own screen of light, and is stepped and drawn there
-import { makeIslandMap } from './map.js?v=2';
+import { makeIslandMap } from './map.js?v=3';
 carry.map = makeIslandMap({ carry, input, canvas, renderer, view, me, partner, name: people.name, isle: () => isle, out: () => opening.step === 'out', asking: () => gather.ask.isOpen, place: { x: LANDED.x, z: LANDED.z, r: 12.3 }, play: (n) => sounds.play(n) });
 
 // ── 3. where everyone is ──
@@ -110,10 +110,13 @@ const v0 = new THREE.Vector3(), P3 = (p) => lab.at(p), planOf = (p) => { const q
 const NEARER = 0.72, HEADOF = [1.75, 0, -11.4], ROUND = Math.PI + 0.5; me.place(P3([2.65, 0, -14.55]), lab.heading(-0.95)); partner.place(P3(HEADOF), lab.heading(ROUND)); view.snap(me.pos, lab.heading(upright() ? -0.62 : -0.98)); view.chase.zoom = upright() ? 1 : NEARER;
 const way = makeWay(roundOff([flat(partner.pos), ...places.way.slice(2, -1).map(flat), flat(P3([0, 0, 9]))], 0.9)), guide = makeGuide(way, { on: true, doors: lab.built.doors.map((d) => flat(P3([d.at[0], 0, d.at[1]]))).filter(([x, z]) => { const n = way.at(way.along(x, z)); return Math.hypot(n[0] - x, n[1] - z) < 0.5; }).map(([x, z]) => way.along(x, z)) }), after = makeFollow({ side: 1 }), byDoor = P3([0.72, 0, 9.42]);
 // (a way between two places on the lab's floor)
-const wayTo = (a, b) => { const y = places.window.at.y, w = walls.path(v0.set(a[0], y, a[1]).clone(), v0.set(b[0], y, b[1]).clone()); return w && !w.short ? w.map(flat) : null; };
+// (it is a few steps at the most: where there is none it gives up at once. Looked for all over the lab, finding none stood the page still for over a second)
+const wayTo = (a, b) => { const y = places.window.at.y, w = walls.path(v0.set(a[0], y, a[1]).clone(), v0.set(b[0], y, b[1]).clone(), { most: 60 }); return w && !w.short ? w.map(flat) : null; };
+// (the places by the window are as near the wall as a person fits; with the lab turned some ways the walls' own grid leaves no room there: then a hand's breadth nearer the middle)
+const beside = places.window.beside.map((q) => { const [x, z] = planOf(q); return wayTo(flat(P3([0.05, 0, 8.35])), flat(q)) ? flat(q) : flat(P3([x - 0.1 * Math.sign(x), 0, z + 0.1])); });
 // (the same, worked out a few thousandths of a second at a time: with you in the doorway there may be none, and that takes long to find out)
 const seekTo = (a, b, clearOf, off) => { const y = places.window.at.y, P = walls.plan(new THREE.Vector3(a[0], y, a[1]), new THREE.Vector3(b[0], y, b[1]), { most: 2000, avoid: (x, z) => Math.hypot(x - clearOf[0], z - clearOf[1]) < off }); return { step: (ms) => P.step(ms), get way() { return P.way && !P.way.short ? P.way.map(flat) : null; } }; };
-const arrive = makeArrive({ spots: [...places.window.beside.map(flat), flat(P3([0.05, 0, 8.35])), flat(byDoor)], path: wayTo, there: (p) => clearOfDoor(planOf({ x: p[0], y: 0, z: p[1] })) }), watcher = makeWatcher(), stepIn = makeStepIn(), comes = makeComes({ follow: after, clear: (ax, az, bx, bz) => ways.clear(ax, az, bx, bz, floorOf(ax, az)) }), inside = makeInside({ spots: [flat(byDoor), ...places.window.beside.map(flat)], path: seekTo }), toDoor = makeInside({ spots: [flat(byDoor)], path: seekTo });
+const arrive = makeArrive({ spots: [...beside, flat(P3([0.05, 0, 8.35])), flat(byDoor)], path: wayTo, there: (p) => clearOfDoor(planOf({ x: p[0], y: 0, z: p[1] })) }), watcher = makeWatcher(), stepIn = makeStepIn(), comes = makeComes({ follow: after, clear: (ax, az, bx, bz) => ways.clear(ax, az, bx, bz, floorOf(ax, az)) }), inside = makeInside({ spots: [flat(byDoor), ...beside], path: seekTo }), toDoor = makeInside({ spots: [flat(byDoor)], path: seekTo });
 const roomLight = lab.sets.rooms.solid.envMap, shades = new Map(people.all.map((c) => [c, makeShade(c, lab.lit)])); for (const c of people.all) shine(c, roomLight);
 const meeting = makeMeeting({ lineSecs: (n) => sounds.secs(n) }), opening = makeOpening({ talkSecs: Q.has('quick') ? 1 : meeting.secs, lead: LEAD }), feet = makeFeet({ play: sounds.step });
 
@@ -305,6 +308,7 @@ function light(dt, cam) {
     const w = v1.set(0.4, 0.8, 0.3); sun.target.position.copy(cam.position); sun.position.copy(cam.position).addScaledVector(w.normalize(), 200); lab.exposure(EXPOSURE); lab.dress(hemi); renderer.toneMappingExposure = EXPOSURE; return;
   }
   camera.near = isle.nearFor(cam.position); camera.far = isle.far; camera.updateProjectionMatrix();
+  isle.people([me, partner].map((P) => { const [px, pz] = planOf(P.pos); return !lab.indoors(P.pos) || (door.at > 0.5 && Math.abs(px) < 2.2 && pz > 5.8) ? P.pos : null; }));   // (who an animal could see: outside, or in the open doorway)
   isle.frame(dt, { person: view.own ? true : [me.pos.x, me.pos.y + 1.1, me.pos.z] }); sun.castShadow = true;
   const e = isle.exposure; renderer.toneMappingExposure = e; lab.exposure(e); sunDirection(isle.hour, { lat: 16, season: 0.3, turn: 35 }, SUN); sunUp = elevationOf(SUN); dayLevel = clamp((sunUp + 6) / 26, 0, 1); lab.day({ sun: SUN, colour: isle.daylight.hemiSky });
 }
