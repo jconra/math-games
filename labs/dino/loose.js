@@ -29,7 +29,7 @@ export const THICK = {
 // (the same table so many times as thick)
 export const thicker = (k, t = THICK) => Object.fromEntries(Object.entries(t).map(([kind, row]) => [kind, Object.fromEntries(Object.entries(row).map(([w, v]) => [w, v * (typeof k === 'number' ? k : k[kind] ?? 1)]))]));
 // HOW BIG THEY ARE, metres along the longest side, least to most (a hand is 0.19 long, a fist 0.1 across)
-export const SIZE = { stone: [0.16, 0.28], stick: [0.74, 1.12], vine: [0.62, 0.9] };
+export const SIZE = { stone: [0.14, 0.24], stick: [0.74, 1.12], vine: [0.62, 0.9] };
 export const KINDS3 = ['stone', 'stick', 'vine'], SHAPES = { stone: 8, stick: 6, vine: 4 };          // (how many shapes each has: looseshape.js)
 
 export const WADE = 0.6;          // (metres of water: up to a person's knees and a little; nothing lies deeper)
