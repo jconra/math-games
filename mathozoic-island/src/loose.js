@@ -30,14 +30,14 @@ export function makePicking({ scene, isle, carry, sounds, view, me, input, saved
     sounds.play('taken', { at }); carry.take(got.kind, 1, [[at.x, at.y + 0.02, at.z], [at.x, at.y + 0.02, at.z]], { spread: [0.16, 0.05, 0.16], secs: 0.35, onLift: () => { T.up = true; } }); saved(); return true;
   }
   const L = {
-    going, bend: null, busy: false, use: null, go,
+    going, bend: null, busy: false, go,
     here(p, out) {
       // (what you put down yourself of these three has the same sign)
       out.forEach((t, i) => { if (t.kind === 'heap' && LOOSE.includes(t.p.id)) out[i] = { ...t, kind: 'loose', what: t.p.id, heap: t.p, y: t.p.y, high: 0.2, use: true, by: L }; });
       for (const q of isle.near(p.x, p.z, NEAR).loose || []) { const long = q.kind === 'stick'; out.push({ kind: 'loose', what: q.kind, id: q.id, x: q.x, y: q.y, z: q.z, r: long ? 0.06 : q.size * 0.4, heading: q.turn + Math.PI / 2, half: long ? q.size / 2 - 0.06 : 0, high: q.high || 0.1, reach: 1.55, last: -0.15, use: true, by: L }); }
     },
     sign(t, S) { S.text = carry.fits(t.what, 1) === 0 ? FULL : 'Take the ' + t.what; S.at = new THREE.Vector3(t.x, t.y + t.high + 0.24, t.z); S.aside = 14; return S; },
-    take(t) { if (carry.fits(t.what, 1) === 0) { carry.room(); return; } if (t.heap) { carry.ground.lift(t.heap); return; } if (CHOSEN.pick === 'A' && !view.own && L.bend?.(t, () => go(t))) return; go(t); },
+    use(t) { if (carry.fits(t.what, 1) === 0) { carry.room(); return; } if (t.heap) { carry.ground.lift(t.heap); return; } if (CHOSEN.pick === 'A' && !view.own && L.bend?.(t, () => go(t))) return; go(t); },
     before: () => null, mate: () => null, stop() {},
     update(dt) {
       for (let i = going.length; i--;) {

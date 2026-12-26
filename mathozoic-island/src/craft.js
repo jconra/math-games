@@ -8,21 +8,21 @@
 //   WHERE THERE IS ROOM to kneel: stand(), below. Level enough under you and under the parts, nothing standing there, no water, clear of the lab's walls; else a step or two off
 //   AN ANIMAL big enough to knock you over, coming near, ends the kneeling: the parts are back in the pack (rules.js make.animal)
 import * as THREE from 'three';
-import { makeMaking } from '../../labs/holo-ui/make.js?v=1';
-import { Assembly } from '../../labs/holo-ui/things.js?v=1';
-import { AN, units, there } from '../../labs/holo-ui/recipes.js?v=1';
-import { SETS } from '../../labs/holo-ui/recipes.js?v=1';
+import { makeMaking, AN, nameOf } from '../../labs/holo-ui/make.js?v=1';
+import { Assembly, pieceGeo } from '../../labs/holo-ui/things.js?v=1';
+import { modelOf } from '../../labs/holo-ui/items.js?v=4';
+import { SETS, units, there } from '../../labs/holo-ui/recipes.js?v=1';
 import { count } from '../../labs/holo-ui/logic.js?v=7';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
 import { levelHere } from '../../mathwood-valley/src/levels/model.js';
 import { RULES } from './rules.js?v=7';
-import { CHOSEN, next, wants, goesIn, back } from './parts.js?v=1';
+import { CHOSEN, LOOSE, next, wants, goesIn, back } from './parts.js?v=1';
 import { roomFor } from './stops.js?v=8';
 import { watchFrom } from './reach.js?v=7';
 import { makeSum } from './makesum.js?v=1';
-import { makePicking } from './loose.js?v=1';
-import { nameOf } from './carry.js?v=8';
+import { makePicking, figureOf } from './loose.js?v=1';
+import { lieMaterial } from './lie.js?v=1';
 
 const R = RULES.make, FULL = 'Full: drop something first', TAB = ['tab:make', 'Make'], NONE = { x: 0, y: 0, mag: 0 }, SETTLE = 0.24, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (k) => k * k * (3 - 2 * k);
 // (where the work is, for one of the men's height: left, ahead; labs/holo-ui/makehands.js KNEEL, LIES)
@@ -31,7 +31,7 @@ const FEET = [[0.155, 0.3], [-0.11, -0.4]], PARTS = [[-0.27, 0.36], [-0.02, 0.57
 export async function makeCraft({ scene, camera, renderer, canvas, input, me, partner, view, ways, carry, gather, sounds, isle, player, floor, lab, may, saved = () => {} }) {
   const front = new THREE.Scene(), hud = new THREE.Scene(), ask = gather.ask, way = CHOSEN.way, pack = carry.inv, V = new THREE.Vector3(), play = (name, at) => sounds.play(name, at ? { at: at.clone ? at.clone() : at } : {});
   const grade = () => { try { const id = levelHere(player, 'island-tree'); return PLACE_OF.tree.levels.find((l) => l.id === id)?.grade ?? 0; } catch (_) { return 0; } }, sum = makeSum({ grade });
-  let goal = null, sign = null, held = false, finger = null, pushT = 0, linger = 0, was = null, soon = null, looked = 0, said = '', left = false;
+  let goal = null, sign = null, held = false, finger = null, pushT = 0, linger = 0, was = null, soon = null, looked = 0, said = '', left = false, told = false;
 
   // ── what the lab's making asks of a page ──
   const you = { get x() { return me.pos.x; }, get y() { return me.pos.y; }, get z() { return me.pos.z; }, get yaw() { return me.heading; }, get root() { return me.c.root; }, get c() { return me.c; }, moves: me.moves, grip: carry.grip };
@@ -45,11 +45,13 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   const still = (on) => { if (RULES.pauses) isle.pause(on || document.hidden); };
   const page = {
     heightAt: floor, mode: () => 'walk', first: () => view.own, walks: () => pushT > 0 && !goal, mapOpen: () => !!carry.map?.open, bare: false, button: false, reset() {}, room: (id) => goesIn(pack, id), stand: (side) => stand(side), eyes(own) { if (view.own !== own) view.turnTo(own); }, sign(S) { sign = S; }, heard: (what, at) => play(what, at),
-    asks: { q: (set, id) => { play('card opens'); still(true); return sum.q(set, id); }, paid: (id) => sum.paid(id), done(id) { still(false); play('card shuts'); sum.done(id); }, left() { still(false); play('card shuts'); }, made: (id) => { sum.made(id); left = false; }, on: { who: () => (view.own ? null : me.pos), to: null, pick: (i, how) => { play(how.right ? 'right' : 'wrong'); } } },
+    asks: { q: (set, id) => { play('card opens'); still(true); return sum.q(set, id); }, paid: (id) => sum.paid(id), done(id) { still(false); play('card shuts'); sum.done(id); }, left() { still(false); play('card shuts'); }, made: (id) => { sum.made(id); left = false; }, on: { pick: (i, how) => { play(how.right ? 'right' : 'wrong'); } } },
   };
   const K = A.making = makeMaking(A, page); K.set = CHOSEN.set; K.way = way; K.switch(true);
   // ("Make", beside "Carrying", in every way of making: way A's own page, or the pack put away and down to it. By touch it is the way in)
   if (way !== 'A') { carry.A.tabs.splice(1, 0, TAB); const click = carry.own.click; carry.own.click = (r) => { if (r.tab === 'make') { carry.show(false); soon = 0.5; return; } click(r); }; }
+
+  const hands = K.hands, working = () => hands.busy || !!hands.hand.R.air;          // (the hand on its way to the thing in the air is at work too)
 
   // ── where there is room to kneel ── the nearest place, and the way nearest to the one the work is best seen from (side: makeground.js), or null, and it is said
   const room = roomFor(ways, isle), at = (x, z, yaw, [l, a]) => [x + Math.cos(yaw) * l + Math.sin(yaw) * a, z - Math.sin(yaw) * l + Math.cos(yaw) * a];
@@ -74,10 +76,10 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   function danger() { for (const a of isle.near(me.pos.x, me.pos.z, R.animal.near + 14).animals) if (a.long >= R.animal.long && a.air < 2 && clears({ x: a.x, z: a.z, heading: a.heading, half: a.half, r: a.wide / 2 }, me.pos.x, me.pos.z) < R.animal.near) return a; return null; }
 
   // ── begun and put away ──
-  const idle = () => !K.up && !K.hands.busy && !goal;
+  const idle = () => !K.up && !working() && !goal;
   function start(id = null) {
     if (!idle() || !may() || gather.busy || ask.isOpen) return false; if (way === 'B' && danger()) { carry.word('An animal is near', 2.4); return false; }
-    was = carry.hand; left = true; const n = next(pack); K.at(id && SETS[CHOSEN.set].of[id] ? id : n.make || (count(pack, 'axe') ? null : 'axe')); return true;
+    was = carry.hand; left = true; if (told) { told = false; carry.tell(null); } const n = next(pack); K.at(id && SETS[CHOSEN.set].of[id] ? id : n.make || (count(pack, 'axe') ? null : 'axe')); return true;
   }
   function shut() { goal = null; K.close(); }
 
@@ -103,26 +105,27 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
     return { ...o, move: NONE, run: false, yaw: G.yaw, face: set ? G.yaw : null };
   }
   const more = {
-    get busy() { return !!goal || K.hands.busy || K.up; }, use() {}, here(p, out) {
+    get busy() { return !!goal || working() || K.up; }, use() {}, here(p, out) {
       // (with no axe, what lies there to be taken comes before the tree or the boulder it lies at: the axe is made of it)
       if (!count(pack, 'axe') && !next(pack).make) for (const t of out) if (t.kind === 'tree' || t.kind === 'stone') t.last = 0.45;
     },
     before(dt, o, push) {
-      pushT = push ? pushT + dt : 0; const live = K.up || K.hands.busy || K.hands.airK > 0; if (live) linger = 0.4; if (live || (linger -= dt) > 0) K.before(dt); if (!live && !goal) return null;
+      pushT = push ? pushT + dt : 0; const live = K.up || working() || hands.airK > 0; if (live) linger = 0.4; if (live || (linger -= dt) > 0) K.before(dt); if (!live && !goal) return null;
       carry.numbers = false; if (way !== 'A' && carry.open && K.up) shut(); if (push && K.up && K.job?.auto && pushT > 0.15) shut();
       if (goal) { if (push && pushT > 0.15) { shut(); return o; } return steer(dt, o); }
-      if (way === 'A') return K.asking || K.job || K.hands.busy ? { ...o, move: NONE, run: false } : null;
-      return K.busy || K.up ? { ...o, move: NONE, run: false, clip: STAND } : null;
+      if (way === 'A') return K.asking || K.job || working() ? { ...o, move: NONE, run: false } : null;
+      return K.busy || K.up || working() ? { ...o, move: NONE, run: false, clip: STAND } : null;
     },
     mate: (dt) => mate(dt), stop: shut,
   };
   gather.more.unshift(L); gather.more.push(more);
 
   // ── your partner ── off the work and out of your view of it, to watch; there till you are up again
-  let spot = null, asked = false;
+  // (nor in a corner of the picture, close by the eye)
+  let spot = null, asked = false; const nearEye = (x, z) => { if (view.own) return false; const dx = x - camera.position.x, dz = z - camera.position.z, d = Math.hypot(dx, dz); return d < 3 && Math.abs(wrap(Math.atan2(dx, dz) - view.yaw)) < 1.15; };
   function mate() {
-    if (way === 'A' || !(K.up || K.hands.busy) || goal || K.hands.kind === 'stoop') { asked = false; return null; } const w = K.spot, x = me.pos.x + Math.sin(me.heading) * 0.4, z = me.pos.z + Math.cos(me.heading) * 0.4;
-    if (!asked) { asked = true; spot = watchFrom({ now: partner.pos, tree: { x, z, r: 0.2, height: 0 }, crown: { r: 0, from: 0 }, way: [0, 1], you: [me.pos.x, me.pos.z], eye: view.own ? null : [camera.position.x, camera.position.z], ok: (a, b) => (indoors(a, b) ? ways.free(a, me.pos.y, b, 0.3) : room(a, b)) && Math.abs(floor(a, b) - me.pos.y) < 1.4 }); }
+    if (way === 'A' || !(K.up || working()) || goal || K.hands.kind === 'stoop') { asked = false; return null; } const w = K.spot, x = me.pos.x + Math.sin(me.heading) * 0.4, z = me.pos.z + Math.cos(me.heading) * 0.4;
+    if (!asked) { asked = true; spot = watchFrom({ now: partner.pos, tree: { x, z, r: 0.2, height: 0 }, crown: { r: 0, from: 0 }, way: [0, 1], you: [me.pos.x, me.pos.z], eye: view.own ? null : [camera.position.x, camera.position.z], ok: (a, b) => !nearEye(a, b) && (indoors(a, b) ? ways.free(a, me.pos.y, b, 0.3) : room(a, b)) && Math.abs(floor(a, b) - me.pos.y) < 1.4 }); }
     const face = Math.atan2(x - partner.pos.x, z - partner.pos.z), look = V.copy(w).setY(Math.max(w.y, me.pos.y + 0.4)), d = spot ? Math.hypot(spot[0] - partner.pos.x, spot[1] - partner.pos.z) : 0; if (d < 0.25) return { to: null, v: 0, face, look };
     // (round you and the work, never over it)
     const a = Math.atan2(partner.pos.x - x, partner.pos.z - z), b = Math.atan2(spot[0] - x, spot[1] - z), turn = wrap(b - a), c = a + clamp(turn, -0.5, 0.5), near = Math.max(1.3, Math.hypot(partner.pos.x - x, partner.pos.z - z)), to = Math.abs(turn) < 0.5 ? spot : [x + Math.sin(c) * near, z + Math.cos(c) * near]; return { to, v: Math.min(2, 0.5 + d * 1.2), face, look: d > 1 ? null : look };
@@ -136,7 +139,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   }
 
   // ── after the others' own frames ──
-  const g = carry.grip, after = g.after; g.after = (dt, v) => { after.call(g, dt, v); if (K.up || K.hands.busy || K.hands.airK > 0 || linger > 0) K.after(dt); };
+  const g = carry.grip, after = g.after; g.after = (dt, v) => { after.call(g, dt, v); if (K.up || working() || hands.airK > 0 || linger > 0) K.after(dt); };
   { const own = Object.getOwnPropertyDescriptor(gather, 'flat').get; Object.defineProperty(gather, 'flat', { configurable: true, get: () => Math.min(own.call(gather), K.hands.P ? 1 - ease(K.hands.P.k) : 1) }); }
   // (the eyes behind you come down and nearer with you, but never into the ground, nor where there is no room for them)
   camera.rotation.reorder('YXZ'); const P0 = new THREE.Vector3(), seen = view.update; view.update = (dt, o) => { seen(dt, o); if (way !== 'B') { K.look(dt, camera); return; } P0.copy(camera.position); const p0 = camera.rotation.x; K.look(dt, camera); const k = clamp((view.back - 1.5) / 0.9) * (1 - view.k); if (k < 1) { camera.position.lerpVectors(P0, V.copy(camera.position), k); camera.rotation.x = p0 + (camera.rotation.x - p0) * k; } const y = floor(camera.position.x, camera.position.z) + 0.3; if (camera.position.y < y) camera.position.y = y; };
@@ -147,7 +150,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
     if (left && idle()) { left = false; if (was && !carry.hand && count(pack, was)) carry.hold(was); }
     if ((looked -= dt) <= 0) { looked = 0.25; if (way === 'B' && (K.up || goal) && !K.hands.given && danger()) { shut(); carry.word('An animal is near', 2.4); }
       // (all of it in the pack for the first time: the key that makes something of it, where the pack's own key is told)
-      const n = next(pack).make, all = n && !count(pack, 'axe') && !carry.beam.busy ? n : ''; if (all !== said) { said = all; if (all && idle() && !carry.open) carry.tell(input.touch ? 'Tap the bag, then Make' : 'Press C to make ' + AN(nameOf(all))); } }
+      const n = next(pack).make, all = n && !count(pack, 'axe') && !carry.beam.busy ? n : ''; if (all !== said) { said = all; if (all && idle() && !carry.open) { told = true; carry.tell(input.touch ? 'Tap the bag, then Make' : 'Press C to make ' + AN(nameOf(all))); } } }
     // (the leaves over the work make way for the eyes, as they do over what you put down)
     clearK = clamp(clearK + (K.hands.P && K.hands.P.want ? dt / 0.6 : -dt / 0.5)); const F = isle.plants?.flora; if (clearK > 0 && F?.setLies) { if (K.hands.P) work.set(...((q) => [q[0], me.pos.y + 0.25, q[1]])(at(me.pos.x, me.pos.z, me.heading, [-0.1, 0.25]))); F.setLies(work.x - camera.position.x, work.y - camera.position.y, work.z - camera.position.z, 1.15 * ease(clearK)); }
     hologram(dt);
@@ -177,5 +180,12 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
     if (CHOSEN.tells !== 'C') return; const n = gather.near, on = !!n && (n.kind === 'tree' || n.kind === 'stone') && !count(pack, 'axe') && !next(pack).make && idle(); holoK = clamp(holoK + (on ? dt / 0.4 : -dt / 0.3)); if (!holoK) { if (holo) { holo.group.removeFromParent(); holo.dispose(); holo = null; } return; }
     const of = SETS[CHOSEN.set].of.axe; if (!holo) { holo = new Assembly('axe', { order: 34, n: units(of).length }); scene.add(holo.group); } holo.have = there(pack, of); holo.size = 0.5 * ease(holoK); holo.dim = 1.5; if (gather.sign) holo.group.position.copy(gather.sign.at).add(V.set(0, 0.42, 0)); holo.group.rotation.set(0, Math.atan2(camera.position.x - holo.group.position.x, camera.position.z - holo.group.position.z) + 0.4 * Math.sin(carry.A.t * 0.8), -0.3, 'YXZ'); holo.update(dt, ease(holoK));
   }
-  return { K, L, A, sum, stand, danger, start, open: start, close: shut, keys, get goal() { return goal; }, get up() { return K.up; }, get sign() { return sign; } };
+  // MADE READY a little at a time, while you are still by the door: every shape the work needs, and the programs that draw it, so that nothing stops the picture when you first kneel
+  const later = () => new Promise((go) => setTimeout(go, 60)); async function ready() {
+    const n = { t: 0, worst: 0 }, did = (f) => { const t = performance.now(), r = f(), d = performance.now() - t; n.t += d; n.worst = Math.max(n.worst, d); return r; }, of = SETS[CHOSEN.set].of;
+    for (const id of [...LOOSE, ...Object.keys(of)]) { await later(); did(() => modelOf(id)); } const all = new THREE.Group(); for (const id in of) for (let i = 0; i < units(of[id]).length; i++) { await later(); did(() => pieceGeo(id, i)); }
+    await later(); did(() => { const a = new Assembly('axe', { order: 34, n: units(of.axe).length }); a.have = units(of.axe).map(() => true); a.update(0, 1); a.group.traverse((o) => { o.visible = true; }); all.add(a.group, K.hands.sample(), figureOf(new Float32Array([0, 0, 0, 0, 1, 0])), new THREE.Mesh(modelOf('stone'), lieMaterial())); }); await later();
+    try { await renderer.compileAsync(all, camera, scene); } catch (e) { console.warn('making: not made ready ahead', e); } for (const p of [...renderer.info.programs]) { did(() => p.getUniforms()); } all.traverse((o) => { if (o.isMesh && o.material.isShaderMaterial) o.material.dispose(); }); C.ready = n;
+  }
+  const C = { K, L, A, sum, stand, danger, start, open: start, close: shut, keys, get goal() { return goal; }, get up() { return K.up; }, get sign() { return sign; }, ready: null }; ready(); return C;
 }

@@ -105,8 +105,8 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
     drink() { if (!C.fresh()) return 0; const got = needs.drink(rules.fresh); if (got > 0) { C.word('Drink ' + Math.round(vital.drink)); changed(); } return got; },
     // (the word's sheet grows to a longer line, its left end where it was)
     word(text, secs = 1.8) { say = text; sayFor = secs; const w = Math.max(260, Math.ceil(widthOf(text, 14)) + 34); if (w !== wordW) { wordW = w; word.size(w, 30); stand(); } word.dirty = true; word.show(true); },
-    // (the line under the bar said for something else that wants a key: craft.js, once all the parts of an axe are in the pack)
-    tell(text) { key = text; keyFor = 5.5; const w = Math.ceil(widthOf(key, 17)) + 64; if (w !== keyW) { keyW = w; tell.size(w, 34); stand(); } tell.dirty = true; tell.show(true); },
+    // (the line under the bar said for something else that wants a key: craft.js, once all the parts of an axe are in the pack; null: it has been done)
+    tell(text) { if (!text) { keyFor = 0; tell.show(false); return; } key = text; keyFor = 5.5; const w = Math.ceil(widthOf(key, 17)) + 64; if (w !== keyW) { keyW = w; tell.size(w, 34); stand(); } tell.dirty = true; tell.show(true); },
     // (straight into the pack, nothing shown: ?give=)
     give(id, n) { const k = add(inv, id, fits(inv, id, n, beam.onWay)); told(); return k; },
     show(on) { if (on && !S.on) return; own.show(on); },

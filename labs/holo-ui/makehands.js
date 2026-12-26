@@ -181,6 +181,8 @@ export function makeHands(A, { heightAt, heard = () => {} }) {
 
   const K = {
     hand, group, get kind() { return P ? P.kind : null; }, get busy() { return !!P || !!given; }, get ready() { return !!W && W.out >= 1 && (!P || P.k >= 1); }, get secs() { return W ? W.secs : 0; }, get W() { return W; }, get P() { return P; }, get given() { return given; }, frame, at, get asm() { return W && W.asm; },
+    // (one of each stuff the work is drawn in, for a page that makes its programs ready ahead)
+    sample() { const g = new THREE.Group(); g.add(new THREE.Mesh(modelOf('stone'), cutMaterial()), new THREE.Mesh(modelOf('stone'), GREEN), new THREE.Mesh(modelOf('stone'), solidMaterial())); for (const m of g.children) m.castShadow = m.receiveShadow = true; return g; },
     joint(v) { return W ? v.copy(at(AT.joint)) : v.copy(at([-0.3, 1.3, 0.5])); },
     stoop(to, touch, up) { posture('stoop'); const dx = to.x - frame.x, dz = to.z - frame.z, cs = Math.cos(frame.yaw), sn = Math.sin(frame.yaw); P.at = V3(to.x, to.y + 0.05, to.z); P.to = [dx * cs - dz * sn, P.at.y + 0.075 - frame.y, dx * sn + dz * cs - 0.05]; P.touch = touch; P.up = up; M.look = V3(to.x, to.y, to.z); },
     kneel({ id, recipe }) { posture('kneel'); begin(id, recipe); M.look = at(AT.joint); }, change({ id, recipe }) { clear(); begin(id, recipe); W.out = 0.35; },
