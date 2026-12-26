@@ -3,13 +3,13 @@
 // is never higher than `high` of the picture's half height (close by, an animal is taller than the picture), and lies before the animal (`before` metres nearer than its mouth: horns reach further) and behind whatever stands between. Loaded when it is first wanted. No number, no word.
 import * as THREE from 'three';
 export const MARK = { size: 0.046, least: 0.1, most: 0.9, high: 0.8, before: 1.8, fade: 0.35, fill: 1.4, dim: [0.5, 0.78, 0.9], lit: [1, 0.78, 0.36] };
-const VERT = `varying vec2 vQ; uniform float uS; void main() { vQ = position.xy * 1.35; vec4 p = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); p.xy += position.xy * 1.35 * uS; gl_Position = projectionMatrix * p; }`;
+const VERT = `varying vec2 vQ; uniform float uS; void main() { vQ = position.xy * 1.6; vec4 p = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); p.xy += position.xy * 1.6 * uS; gl_Position = projectionMatrix * p; }`;
 const FRAG = `varying vec2 vQ; uniform float uA, uT, uFull, uPx; uniform vec3 uDim, uLit;
 float oct(vec2 p) { p = abs(p); return max(max(p.x, p.y), (p.x + p.y) * 0.7071); }
 void main() {
   float d = oct(vQ), e = max(uPx, 0.012), ring = smoothstep(0.86 - e, 0.86, d) * (1.0 - smoothstep(1.0 - e, 1.0, d));
   float a = atan(vQ.x, -vQ.y) / 6.28318; a = a < 0.0 ? a + 1.0 : a; float on = 1.0 - smoothstep(uT - 0.004, uT + 0.004, a); on = max(on, uFull);
-  float thin = smoothstep(0.90 - e, 0.90, d) * (1.0 - smoothstep(0.96 - e * 0.5, 0.96 + e * 0.5, d)), core = uFull * (1.0 - smoothstep(0.30 - e, 0.30 + e, oct(vQ * mat2(0.7071, -0.7071, 0.7071, 0.7071)))), glow = exp(-6.0 * abs(d - 0.93)) * on * 0.22 + uFull * exp(-3.2 * d) * 0.25;
+  float thin = smoothstep(0.90 - e, 0.90, d) * (1.0 - smoothstep(0.96 - e * 0.5, 0.96 + e * 0.5, d)), core = uFull * (1.0 - smoothstep(0.30 - e, 0.30 + e, oct(vQ * mat2(0.7071, -0.7071, 0.7071, 0.7071)))), soft = max(uFull, (1.0 - smoothstep(uT - 0.07, uT + 0.03, a)) * smoothstep(0.0, 0.05, a) * step(0.004, uT)), rim = 1.0 - smoothstep(1.08, 1.5, length(vQ)), glow = (exp(-6.0 * abs(d - 0.93)) * soft * 0.2 + uFull * exp(-3.2 * d) * 0.25) * rim;
   vec3 c = uDim * thin * 0.55 * (1.0 - on) + uLit * (ring * on + core * 0.9 + glow); float al = max(max(thin * 0.5 * (1.0 - on), ring * on), max(core * 0.9, glow)); gl_FragColor = vec4(c * uA, al * uA * 0.55);
   if (al * uA < 0.004) discard;
   #include <colorspace_fragment>
