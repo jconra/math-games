@@ -31,13 +31,13 @@ export function makeBuild({ scene, camera, plans, isle, carry, gather, sounds, m
   // ── what is here ──
   function here(p, list) {
     for (const Q of plans.runs) for (const q of Q.pieces) if (q.gate && q.built) { const s = shape(q), d = Math.hypot(s.x - p.x, s.z - p.z); if (d < 4) list.push({ kind: 'gate', id: 'gate' + q.id, ...s, half: Math.max(0, s.half - 0.35), reach: 1.8, last: -0.2, use: true, run: Q, piece: q }); }
-    if (J) return; const n = plans.next([p.x, p.z], R.reach); if (!n) return; const q = n.piece, cost = plans.cost(n.run, q.n), ready = q.ok && wood() >= cost; list.push({ kind: 'fence', id: 'line' + plans.runs.indexOf(n.run), ...shape(q), reach: R.reach, last: ready ? 0.15 : 1.6, use: true, hold: !gather.math && ready, run: n.run, piece: q, cost, ready });
+    if (J) return; const n = plans.next([p.x, p.z], R.reach); if (!n) return; const q = n.piece, cost = plans.cost(n.run, q.n), beast = q.ok && taken(q), ready = q.ok && !beast && wood() >= cost; list.push({ kind: 'fence', beast, id: 'line' + plans.runs.indexOf(n.run), ...shape(q), reach: R.reach, last: ready ? 0.15 : 1.6, use: true, hold: !gather.math && ready, run: n.run, piece: q, cost, ready });
   }
   // (through your own eyes a sign at your own feet would be behind them: it is held an arm's length ahead)
   const ahead = (x, z, y) => { if (!view.own || Math.hypot(x - me.pos.x, z - me.pos.z) > 0.9) return up(x, z, y); return up(me.pos.x + Math.sin(view.yaw) * 1.3, me.pos.z + Math.cos(view.yaw) * 1.3, y); };
   function sign(t, S) {
     const [gap, ux, uz] = sideOf(t, me.pos.x, me.pos.z), d = Math.max(0, gap), x = me.pos.x + ux * d, z = me.pos.z + uz * d; if (t.kind === 'gate') { const now = isleOf(t); S.text = now && now.open ? 'Shut' : 'Open'; S.at = ahead(t.x, t.z, 1.35); return S; }
-    S.at = ahead(x, z, 1.45); if (!t.piece.ok) { S.text = WHY[t.piece.why?.[0]] || 'No fence can stand here'; S.dull = true; } else if (!t.ready) { S.text = `A piece takes ${t.cost} ${t.cost === 1 ? 'log' : 'logs'}`; S.dull = true; } else if (gather.math) S.text = 'Build'; else if (input.touch) { S.key = 'Hold'; S.text = 'Build'; } else S.text = 'Hold to build'; return S;
+    S.at = ahead(x, z, 1.45); if (!t.piece.ok) { S.text = WHY[t.piece.why?.[0]] || 'No fence can stand here'; S.dull = true; } else if (t.beast) { S.text = 'An animal is in the way'; S.dull = true; } else if (!t.ready) { S.text = `A piece takes ${t.cost} ${t.cost === 1 ? 'log' : 'logs'}`; S.dull = true; } else if (gather.math) S.text = 'Build'; else if (input.touch) { S.key = 'Hold'; S.text = 'Build'; } else S.text = 'Hold to build'; return S;
   }
   const isleOf = (t) => isle.fence.run(t.piece.id.split('.')[0])?.pieces.find((q) => q.id === t.piece.id);
   function use(t) {
