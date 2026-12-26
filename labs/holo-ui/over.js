@@ -7,10 +7,10 @@
 //     ('' for the name alone); close: the words whatever the distance; up: metres higher up the screen (to clear another sign);
 //     bob: metres it drifts just now; words: false for the tick alone
 import * as THREE from 'three';
-import { Panel, LIGHT, keepIn } from './holo.js?v=3';
+import { Panel, LIGHT, keepIn } from './holo.js?v=4';
 import { drawFrame, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=2';
-import { pxAt } from './prompt.js?v=2';
+import { pxAt } from './prompt.js?v=3';
 
 export const FAR = 13;                     // metres past which the marker is a tick alone
 export function makeOver(parent, name, { whole = false } = {}) {

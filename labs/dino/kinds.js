@@ -22,7 +22,7 @@ import { morphBand } from './land.js?v=7';
 import { STATIONS } from './fall.js?v=1';
 import * as THREE from 'three';
 import { SIGHTS } from './sight.js?v=1';
-import { hugFoot } from './cut.js?v=2';
+import { hugFoot } from './cut.js?v=3';
 
 // (a palm's dead fronds a dull dark brown: the library's are a bright orange-brown, and there are thousands here)
 const palmLeaves = RECIPE.palm.foliage.map((f) => (f.on === 'dead' ? { ...f, leaf: { a: '#3a3022', b: '#6a5a40', c: '#352b1e' } } : f));

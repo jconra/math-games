@@ -4,7 +4,7 @@
 //                                    already; mark: the kind asked about; pile: how many of each there are; two: a second thing's
 //   { type: 'tally', of, upto, from, skip, last }   its parts in one row, counted one by one (from: counted before; skip: left out)
 //   { type: 'kits', of, rows, mark, find, last }    a row of its parts for each one made, the count beside each
-import { DRAW, SHAPE, FILL } from './askpics.js?v=1';
+import { DRAW, SHAPE, FILL } from './askpics.js?v=2';
 import { glow, outline, INK } from './frame.js?v=1';
 import { write } from './type.js?v=2';
 import { MANY, units } from './recipes.js?v=1';

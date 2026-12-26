@@ -1,7 +1,7 @@
 // Where you stand at a boulder (src/stand.js): clear of all of it, on your feet, the axe's edge at its face, whatever side you come from; at every one of the island's own round the lab.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
 import { standAt, contact, CLEAR } from '../src/stand.js'; import { stoneAt } from '../src/bite.js'; import { standFor, BITE } from '../../labs/holo-ui/swing.js?v=1';
-import { inside, BODY } from '../../labs/dino/walk.js?v=2'; import { shapes, stoneSteps, footOf } from '../../labs/dino/rock.js?v=1'; import { drain } from '../../labs/dino/steps.js?v=1';
+import { inside, BODY } from '../../labs/dino/walk.js?v=3'; import { shapes, stoneSteps, footOf } from '../../labs/dino/rock.js?v=2'; import { drain } from '../../labs/dino/steps.js?v=1';
 import { loadLand } from '../../labs/ecosystem-rt/island.js?v=34'; import { inClearing, LANDING } from '../../labs/dino/clearing.js?v=1'; import { RULES } from '../src/rules.js';
 const flat = () => 0, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // where the edge is at the bite, for one who stands at spot

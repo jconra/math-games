@@ -7,8 +7,8 @@
 import * as THREE from 'three';
 import { drawFrame, drawSlot, drawTab, outline, glow, INK } from './frame.js?v=1';
 import { write, wrap, widthOf } from './type.js?v=2';
-import { ITEMS } from './logic.js?v=6';
-import { ItemView } from './items.js?v=3';
+import { ITEMS } from './logic.js?v=7';
+import { ItemView } from './items.js?v=4';
 import { Assembly } from './things.js?v=1';
 import { there, units } from './recipes.js?v=1';
 

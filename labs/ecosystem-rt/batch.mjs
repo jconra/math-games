@@ -10,14 +10,14 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeSim } from './sim.js?v=36';
+import { makeSim } from './sim.js?v=37';
 import { TPY } from './world.js?v=35';
-import { setPath } from './settings.js?v=35';
-import { SPECIES } from './species.js?v=35';
-import { CAUSES } from './behaviour.js?v=35';
-import { logCsv } from './runlog.js?v=35';
+import { setPath } from './settings.js?v=36';
+import { SPECIES } from './species.js?v=36';
+import { CAUSES } from './behaviour.js?v=36';
+import { logCsv } from './runlog.js?v=36';
 import { loadLand } from './island.js?v=34';
-import { settingsWith } from './settings.js?v=35';
+import { settingsWith } from './settings.js?v=36';
 
 // ---- one run: what is alive at each mark, how wide each species swung, what they died of ----
 // (the real-time lab: `land`, the island's land file read once by each worker (island.js))

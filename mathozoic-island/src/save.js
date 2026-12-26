@@ -16,7 +16,7 @@
 //   world   THE ISLAND'S OWN (the island's round): whatever isle.saved() gives, felled trees, picked bushes and so on, handed back as it was to
 //           makeIsland({ saved }). This file keeps it and knows nothing of what is in it
 import { makeStore } from '../../shared/players.js';
-import { ITEMS } from '../../labs/holo-ui/logic.js?v=6';
+import { ITEMS } from '../../labs/holo-ui/logic.js?v=7';
 
 export const KEY = 'mathozoic.players', FORM = 1;
 const num = (v, d, a = -Infinity, b = Infinity) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d), whole = (v, d, a, b) => Math.round(num(v, d, a, b)), obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);

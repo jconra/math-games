@@ -4,7 +4,7 @@
 //   G.put(id, n, x, z)      onto the heap of its kind if one is near       G.list: [{ id, n, x, z, turn }]
 //   G.near(x, z)            the heap within reach, or null; G.lift(p): it is picked up, as much as fits
 import * as THREE from 'three';
-import { modelOf, logModel, solidMaterial } from '../../labs/holo-ui/items.js?v=3';
+import { modelOf, logModel, solidMaterial } from '../../labs/holo-ui/items.js?v=4';
 
 const SIZE = { stone: 0.34, ore: 0.34, berries: 0.22, fibre: 0.4, spear: 1.6, axe: 0.7, ironaxe: 0.7, skin: 0.42, hide: 0.7, rope: 0.42 }, FLAT = ['spear', 'hide', 'axe', 'ironaxe'], REACH = 1.5;
 export function makeGround({ scene, heightAt, take, changed = () => {} }) {

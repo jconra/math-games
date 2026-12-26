@@ -11,21 +11,21 @@
 //   a way: { open(id), shut(), up, ready, secs, run(t, dt) -> [parts just in], finish(), spot (what the card hangs at), asking(on), panels, press, click, update }
 import * as THREE from 'three';
 import { SETS, lack, canMake, units, takeOut, giveBack, some, ONE } from './recipes.js?v=1';
-import { add, count, bestTool, store } from './logic.js?v=6';
+import { add, count, bestTool, store } from './logic.js?v=7';
 import { matched } from './things.js?v=1';
 import './makepics.js?v=1';
 import { make, recipe as pair, STEPS, LADDER } from './making.js?v=1';
 import { makeLoose, LIE } from './ground.js?v=1';
 import { makeHands } from './makehands.js?v=1';
-import { makePrompt } from './prompt.js?v=2';
-import { heightAt } from './stage.js?v=4';
+import { makePrompt } from './prompt.js?v=3';
+import { heightAt } from './stage.js?v=5';
 import { makeScreen } from './makescreen.js?v=1';
 import { makeGround } from './makeground.js?v=1';
 import { makeAir } from './makeair.js?v=1';
-import { Panel, keepIn } from './holo.js?v=3';
+import { Panel, keepIn } from './holo.js?v=4';
 import { drawFrame, drawSlot, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=2';
-import { pxAt } from './prompt.js?v=2';
+import { pxAt } from './prompt.js?v=3';
 
 export const nameOf = (id) => ONE[id] || id, AN = (w) => (/^[aeiou]/.test(w) ? 'an ' : 'a ') + w;
 export const WAYS = { A: 'On the screen', B: 'With your hands', C: 'Out of the air' };

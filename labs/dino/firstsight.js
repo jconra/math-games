@@ -8,8 +8,8 @@
 //     ground(x, z): the ground's height; door: { x, z, heading, y }: the middle of the doorway, the way it faces, its floor's level
 //     -> { kind, spots: [[x, z, h], ...], seen: [0..1, ...] }: the best first; h: the way it faces, as the simulation has it (0 along +x, a
 //        quarter turn along +z); seen: how much of a grown one there shows from the door
-import { SIZES } from '../dino-models/sizes.js?v=1';
-import { MODELS } from './models.js?v=3';
+import { SIZES } from '../dino-models/sizes.js?v=2';
+import { MODELS } from './models.js?v=4';
 import { drain } from './steps.js?v=1';
 
 // THE STAND-IN, until the game's maker has chosen: WHICH HERD (a kind of plant eater of the run, ecosystem-rt/species.js: 'plateback' Stegosaurus,

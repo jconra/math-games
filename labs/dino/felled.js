@@ -18,10 +18,10 @@
 //   G.fell(n, way) -> the fall's handle or null; G.clear(n); G.update(dt, camera, frustum); G.near(x, z, r, out); G.ready() (all the young ones wanted grown)
 import * as THREE from 'three';
 import { DAYS, WOOD, STEPS, treeId, givesWood, growthAt, stepOf, stepGrowth, stumpDown, stumpGrey } from './gather.js?v=2';
-import { cutPlant, HIGHER, stepsUp } from './cut.js?v=2';
-import { makeNotch } from './notch.js?v=1';
+import { cutPlant, HIGHER, stepsUp } from './cut.js?v=3';
+import { makeNotch } from './notch.js?v=2';
 import { planFall } from './fall.js?v=1';
-import { STILL } from './kinds.js?v=5';
+import { STILL } from './kinds.js?v=6';
 import { TRUNK_SHARE } from './jungle.js?v=5';
 import { sizeShare, woodOf } from '../flora/lib/grow.js?v=50';
 import { makeBits } from './bits.js?v=1';
@@ -86,7 +86,7 @@ export function makeFelled({ L, plants, group, renderer, store, heightAt, onTrou
   function stepBatch(k, i) {
     const { quality, seed } = plants.form(k), key = k + '|' + i; let rec = steps.get(key); if (rec && rec.quality === quality) return rec.batch;
     if (!rec) steps.set(key, rec = { batch: null, growth: stepGrowth(i) }); rec.quality = quality;
-    if (!worker) { worker = new Worker(new URL('./growworker.js?v=1', import.meta.url), { type: 'module' }); worker.onmessage = (e) => grownNow(e.data); worker.onerror = (e) => onTrouble('A young tree could not be grown: ' + (e.message || 'its worker did not start')); }
+    if (!worker) { worker = new Worker(new URL('./growworker.js?v=2', import.meta.url), { type: 'module' }); worker.onmessage = (e) => grownNow(e.data); worker.onerror = (e) => onTrouble('A young tree could not be grown: ' + (e.message || 'its worker did not start')); }
     const id = rec.id = nextJob++, r = flora.recipeOf(k); jobs.set(id, { k, rec }); worker.postMessage({ id, recipe: r, worn: r.wears ? wornOf(flora.recipeOf(r.wears)) : null, seed, quality, growth: rec.growth, uv: flora.layout.uv }); return rec.batch;
   }
   function grownNow(m) {

@@ -9,10 +9,10 @@
 //   const G = makeLoose(A, worker)   G.on(true | false)   G.show, G.take (the two choices)   G.near(x, z) -> the nearest within reach
 //   G.lift(p)   take it    G.update(dt, camera)     G.list: [{ id, x, z, state: 'lying' | 'going' | 'gone' }]
 import * as THREE from 'three';
-import { modelOf, solidMaterial, ItemView } from './items.js?v=3';
-import { LIGHT, HU } from './holo.js?v=3';
-import { heightAt } from './stage.js?v=4';
-import { room } from './logic.js?v=6';
+import { modelOf, solidMaterial, ItemView } from './items.js?v=4';
+import { LIGHT, HU } from './holo.js?v=4';
+import { heightAt } from './stage.js?v=5';
+import { room } from './logic.js?v=7';
 import { LOOSE } from './spots.js?v=1';
 import { on as dial } from './dials.js?v=2';
 

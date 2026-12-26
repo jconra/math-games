@@ -5,7 +5,7 @@
 // drawn as itself at its own real size. Round one's 16 files are his rigs unchanged; round eleven's are the Dino Models
 // Lab's small web copies of the same rigs (meshopt-packed: the decoder beside this page). Clip lengths and speeds, and each
 // model's own measures (box, hips, head, as the Models Lab measured them), are in models/clips.json.
-import { SIZES, scaleFor } from '../dino-models/sizes.js?v=1';
+import { SIZES, scaleFor } from '../dino-models/sizes.js?v=2';
 
 // kind -> species (the engine's form names, labs/ecosystem-rt/species.js) -> { grown, baby }
 // (a species with no baby model of its own uses its kind's: the baby models are hatchlings, much alike at that size)

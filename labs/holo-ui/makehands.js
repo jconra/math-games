@@ -11,11 +11,11 @@
 //   K.joint(v), K.ready, K.busy, K.kind
 // THE PLACES are metres in the person's own way of standing (left, up, ahead), for one of the men's height; the woman's are as much smaller as she is.
 import * as THREE from 'three';
-import { modelOf, solidMaterial, ItemView } from './items.js?v=3';
+import { modelOf, solidMaterial, ItemView } from './items.js?v=4';
 import { TOOLS, handleAt } from './swing.js?v=1';
 import { Assembly, pieceGeo } from './things.js?v=1';
-import { toolMesh } from './figure.js?v=1';
-import { heightAt } from './stage.js?v=4';
+import { toolMesh } from './figure.js?v=2';
+import { heightAt } from './stage.js?v=5';
 import { units, there } from './recipes.js?v=1';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { planPose, REACH } from '../../pi-nebula/src/pets/petpose.js';

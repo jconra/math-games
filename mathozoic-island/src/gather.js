@@ -15,20 +15,20 @@
 // before the last blow. A question answered stays answered for that thing (`paid`), and one put away unanswered is the same when you come back (`dealt`).
 import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
-import { bestTool, swingsFor } from '../../labs/holo-ui/logic.js?v=6';
-import { makeAsk } from '../../labs/holo-ui/ask.js?v=1';
+import { bestTool, swingsFor } from '../../labs/holo-ui/logic.js?v=7';
+import { makeAsk } from '../../labs/holo-ui/ask.js?v=2';
 import { besideOf, CUT } from '../../labs/holo-ui/swing.js?v=1';
 import { piecesOf } from '../../labs/dino/boulders.js?v=3';
 import { shapes as stones } from '../../labs/dino/rock.js?v=2';
 import { inside, BODY } from '../../labs/dino/walk.js?v=3';
 import { TRUNK_SHARE } from '../../labs/dino/jungle.js?v=5';
 import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js?v=2';
-import { RULES } from './rules.js?v=4';
-import { GOES } from './carry.js?v=5';
-import { turnTo } from './people.js?v=4';
+import { RULES } from './rules.js?v=5';
+import { GOES } from './carry.js?v=6';
+import { turnTo } from './people.js?v=5';
 import { heardTree, heardStone } from './sounds.js?v=5';
-import { inFront, woodOf, stonesOf, berriesOf, swingsBy, tooThick, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=4';
-import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=2';
+import { inFront, woodOf, stonesOf, berriesOf, swingsBy, tooThick, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=5';
+import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=3';
 import { standAt, contact } from './stand.js?v=1';
 import { makeBend } from './bend.js?v=1';
 import { makeArms } from './arms.js?v=1';

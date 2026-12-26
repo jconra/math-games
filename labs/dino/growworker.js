@@ -6,7 +6,7 @@
 import { growPlant, woodOf } from '../flora/lib/grow.js?v=50';
 import { treeSupport, onSupport } from '../flora/lib/support.js?v=46';
 import { RECIPE } from '../flora/lib/recipes.js?v=49';
-import { hugFoot } from './cut.js?v=2';
+import { hugFoot } from './cut.js?v=3';
 onmessage = ({ data: { id, recipe, worn, seed, quality, growth, uv } }) => {
   try {
     const how = { quality, seed, vary: 0, growth, uv }, grown = growPlant(recipe, how); let vine = null;

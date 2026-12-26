@@ -6,7 +6,7 @@
 //   units(recipe) -> ['stone', 'stick', 'vine', 'vine']                   one by one, as they are shown and flown
 //   takeOut(store, id) -> true if there was one, and one is gone          giveBack(store, list)
 // The new things join the lab's own tables (logic.js ITEMS, ORDER, HANDY), so the slots, the bar and the beam know them.
-import { ITEMS, ORDER, HANDY, count, add, take } from './logic.js?v=6';
+import { ITEMS, ORDER, HANDY, count, add, take } from './logic.js?v=7';
 
 export const NEW = {
   stick: { name: 'Stick', lb: 0.5, does: 'A handle, or part of a spear.' },
