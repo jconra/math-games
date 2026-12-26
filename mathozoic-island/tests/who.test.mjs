@@ -69,3 +69,6 @@ test('every body anyone here wears is packed as three r158 unpacks it (glTF\'s o
 test('where the way out is narrow is said: from every chair it goes through there, and nobody gets up, stands or waits at the window in it', () => {
   for (const id of R.pick) { const s = CAST[id].seat, way = [...wayFrom(s), [0, -11], [0, -8]]; assert.ok(way.some(([x, z]) => narrow(x, z)), id); for (const p of [...GETS_UP[s].out, GETS_UP[s].stand]) assert.ok(!narrow(...p), id + ' at ' + p); } assert.ok(!narrow(0, -8) && !narrow(0, 7.5));
 });
+test('everyone at the table has stood calmly for a moment before their small moves are made: from that the kit reads which way a palm lies', () => {
+  const p = readFileSync(new URL('../src/people.js', import.meta.url), 'utf8'); assert.equal(p.split('addMoves(c)').length - 1, 1); assert.match(p, /const standing = \(c\) => \{ c\.play\(STAND, \{ fade: 0 \}\); c\.update\(0\); return addMoves\(c\); \};/);
+});

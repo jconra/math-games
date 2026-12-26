@@ -18,10 +18,12 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const turnTo = (a, b, most) => { const d = wrap(b - a); return wrap(a + Math.sign(d) * Math.min(Math.abs(d), most)); };
 const dress = (c) => c.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
 
+// (the small moves read off someone standing calmly which way their palms and wrists lie: made of someone who had never stood, the hands lay on edge on the knees)
+const standing = (c) => { c.play(STAND, { fade: 0 }); c.update(0); return addMoves(c); };
 // SOMEONE AT THE TABLE, in their chair. S.step(dt, { look: a point, do: 'speak' | 'listen' | 'ready' | null }) each frame. was: the one whose place they take (the same
 // person with another head or other hair, table.js): they go on from the very moment of it the other was in. S.turnsTo(a): that far round on their seat, radians, to someone beside them
 export function sitter(c, def, seat, nr, floor, floorAt, was = null) {
-  const S = { id: def.id, c, moves: addMoves(c), sits: true, at: seat.at.clone(), heading: seat.heading, head: new THREE.Vector3(), up: 0, lean: 0 }, M = S.moves, f = [Math.sin(S.heading), Math.cos(S.heading)], seed = nr * 7.3 + 1;
+  const S = { id: def.id, c, moves: standing(c), sits: true, at: seat.at.clone(), heading: seat.heading, head: new THREE.Vector3(), up: 0, lean: 0 }, M = S.moves, f = [Math.sin(S.heading), Math.cos(S.heading)], seed = nr * 7.3 + 1;
   c.root.position.copy(S.at).setY(floor); c.root.rotation.set(0, S.heading, 0); S.head.set(S.at.x + f[0] * FACE.ahead, S.at.y + sat(c), S.at.z + f[1] * FACE.ahead); dress(c);
   // (its own pace, and begun at a moment of its own)
   c.play('Sit_Listen', { fade: 0, speed: 0.84 + nr * 0.05 }); const a = c.person.cur; if (a) a.time = was ? was.c.person.cur.time : a.getClip().duration * ((nr * 0.37 + Math.random() * 0.2) % 1); if (was) goesOn(M, was.moves); c.update(0); M.sitting = true;
@@ -63,7 +65,7 @@ export function sitter(c, def, seat, nr, floor, floorAt, was = null) {
 const goesOn = (M, old) => { for (const [k, v] of Object.entries(old)) if (typeof v === 'number' && k in M) M[k] = v; };
 // SOMEONE STANDING BY THE TABLE (the head researcher, beside his screen): the same calls as a sitter's
 export function stander(c, def, spot, nr, floor, was = null) {
-  const S = { id: def.id, c, moves: addMoves(c), sits: false, at: spot.at.clone().setY(floor), heading: spot.heading, head: spot.at.clone().setY(floor + FACE.stands), up: 0, lean: 0 }, M = S.moves; c.root.position.copy(S.at); c.root.rotation.set(0, S.heading, 0); dress(c);
+  const S = { id: def.id, c, moves: standing(c), sits: false, at: spot.at.clone().setY(floor), heading: spot.heading, head: spot.at.clone().setY(floor + FACE.stands), up: 0, lean: 0 }, M = S.moves; c.root.position.copy(S.at); c.root.rotation.set(0, S.heading, 0); dress(c);
   c.play(STAND, { fade: 0, speed: 0.86 + nr * 0.03 }); const a = c.person.cur; if (a) a.time = was ? was.c.person.cur.time : a.getClip().duration * Math.random(); if (was) goesOn(M, was.moves); c.update(0);
   const look = was ? was.look.clone() : S.head.clone().add(new THREE.Vector3(Math.sin(S.heading) * 3, -0.2, Math.cos(S.heading) * 3)), aim = look.clone(); S.look = look; let t = 0; Object.defineProperty(S, 't', { get: () => t });
   S.step = (dt, { look: at, do: doing }) => { t += dt; if (at) aim.copy(at); look.lerp(aim, 1 - Math.exp(-dt * 7)); M.look = look; c.lookAt?.(look); M.talk = doing === 'speak' ? 'speak' : doing ? 'listen' : null; M.stand = 1; c.update(dt); };
