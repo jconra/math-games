@@ -63,7 +63,7 @@ export function* librarySteps(L, renderer, { tier = 'normal', clear = false, for
 const SAME = { berryBare: 'berry' }, standOf = (k, q) => ({ quality: q.whole, far: SMALL_FAR[k] || q.far, seed: 3 + KINDS.indexOf(SAME[k] || k) }), tuftOf = (id, tier) => (tier === 'gaming' && TUFTS.includes(id) ? 'normal' : 'potato');
 // (plantSteps: the same work a piece at a time, steps.js. clear: leaves make way before the eye when setClear says (kinds.js))
 export const makePlants = (L, scene, renderer, how) => drain(plantSteps(L, scene, renderer, how));
-export function* plantSteps(L, scene, renderer, { tier = 'normal', clear = false, form = tier, lawn: lawn0 = tier, bark = BARK_DEPTH[tier] || 2, ground = tier, more = tier === 'potato' ? 0 : 1, seen: seen0 = 1, lib = null, gather = true } = {}) {
+export function* plantSteps(L, scene, renderer, { tier = 'normal', clear = false, form = tier, lawn: lawn0 = tier, bark = BARK_DEPTH[tier] || 2, ground = tier, more = tier === 'potato' ? 0 : 1, seen: seen0 = 1, lib = null, gather = true, loose = false } = {}) {
   const kinds = gather ? KINDS : KINDS.filter((k) => !k.startsWith('berry')), made = lib || (yield* librarySteps(L, renderer, { tier, clear, form, lawn: lawn0, bark }, false)), flora = made.flora;
   let q = FORM[form] || FORM.normal, lawn = LAWN[lawn0] || LAWN.normal, lawnTo = lawn, up = 1, seen = seen0;          // (up: how far the grass is grown while it changes over, 1 all; seen: PX times this)
   // every copy on the island by kind: x, y, z, height; and the squares each lies in (jungle.js says which plant stands
@@ -78,7 +78,7 @@ export function* plantSteps(L, scene, renderer, { tier = 'normal', clear = false
   // `turn`, handed a kind that is planted anew, says when to go over to it: at once, or one kind a frame (replant))
   let now = { ground, more };
   function* planting({ ground, more }, turn = null) {
-    const steps = GROUND_STEPS[ground] || GROUND_STEPS.normal, step = steps[0][1], Y = steps.map((s) => drawnHeight(L, s[1])), P2 = yield* jungleSteps(L, { step, more, gather }), fresh = {};
+    const steps = GROUND_STEPS[ground] || GROUND_STEPS.normal, step = steps[0][1], Y = steps.map((s) => drawnHeight(L, s[1])), P2 = yield* jungleSteps(L, { step, more, gather, loose: loose && !P }), fresh = {};          // (loose: what loose.js goes by, worked out once: it is the same at every quality)
     for (const k of kinds) {
       const xyz = P2[k], a = fresh[k] = { xyz, cells: new Map(), tallest: 0 };
       for (let i = 0; i < xyz.length / 4; i++) { a.tallest = Math.max(a.tallest, xyz[i * 4 + 3]); const c = Math.floor((xyz[i * 4 + 2] + half) / CELL) * G + Math.floor((xyz[i * 4] + half) / CELL); if (!a.cells.has(c)) a.cells.set(c, []); a.cells.get(c).push(i); }
