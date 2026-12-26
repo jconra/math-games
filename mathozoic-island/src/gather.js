@@ -28,7 +28,7 @@ import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js?v
 import { RULES } from './rules.js?v=7';
 import { GOES } from './carry.js?v=8';
 import { turnTo } from './people.js?v=6';
-import { heardTree, heardStone } from './sounds.js?v=6';
+import { heardTree, heardStone } from './sounds.js?v=7';
 import { inFront, woodOf, stonesOf, berriesOf, swingsBy, tooThick, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=7';
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=3';
 import { standAt, contact } from './stand.js?v=1';
