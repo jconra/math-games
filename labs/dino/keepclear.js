@@ -210,23 +210,24 @@ export function makeStance({ L, ground = L.heightAt, bed }) {
   const g1 = new Float64Array(4), g2 = new Float64Array(4), d4 = new Float64Array(4), h4 = new Float64Array(4), k4 = new Float64Array(4);
   const roundUp = (o, round, up) => { const cy = Math.cos(round / 2), sy = Math.sin(round / 2), cx = Math.cos(up / 2), sx = -Math.sin(up / 2); o[0] = cy * sx; o[1] = sy * cx; o[2] = -sy * sx; o[3] = cy * cx; };
   function aim(R, B, look, dt) {
-    const X = R.neck, F = R.F, n = X.at.length, q = R.q, o = B.o, iE = X.at[n - 1]; if (!F.face || iE < 0) return; let A = R.aim; if (!A) { if (!look) return; A = R.aim = { round: { x: 0, v: 0 }, up: { x: 0, v: 0 }, rise: { x: 0, v: 0 }, side: 0, hx: null, hy: 0, hz: 0 }; }
-    const f = turn(q, iE * 4, F.face[0], F.face[1], F.face[2]), r0 = Math.atan2(f[0], f[2]), u0 = Math.asin(clamp(f[1], -1, 1)); let round = 0, up = 0, rise = 0;
+    const X = R.neck, F = R.F, n = X.at.length, q = R.q, o = B.o, iE = X.at[n - 1]; if (!F.face || iE < 0) return; let A = R.aim; if (!A) { if (!look) return; A = R.aim = { on: { x: 0, v: 0 }, at: { x: 0, v: 0 }, el: { x: 0, v: 0 }, round: 0, up: 0, side: 0, hx: null, hy: 0, hz: 0 }; }
+    const f = turn(q, iE * 4, F.face[0], F.face[1], F.face[2]), r0 = Math.atan2(f[0], f[2]), u0 = Math.asin(clamp(f[1], -1, 1)), pace = Math.min(TURN.pace.most, TURN.pace.from + TURN.pace.perMetre * F.len * B.s) * (0.85 + 0.3 * own(R.a ? R.a.id : 0, 7));
     if (look) {
       // (from where its head was a moment ago, turned as it was, in its own frame)
       if (A.hx === null) { A.hx = R.p[iE * 3]; A.hy = R.p[iE * 3 + 1]; A.hz = R.p[iE * 3 + 2]; }
       const Q = o.quaternion; t4[0] = -Q.x; t4[1] = -Q.y; t4[2] = -Q.z; t4[3] = Q.w; const v = turn(t4, 0, look.x - o.position.x, look.y - o.position.y, look.z - o.position.z), x = v[0] - A.hx * B.s, y = v[1] - A.hy * B.s, z = v[2] - A.hz * B.s; let a = Math.atan2(x, z);
       // (someone who goes round behind it is watched over the same shoulder a little longer: its head does not swing from side to side)
       if (Math.abs(a) > Math.PI - TURN.behind && A.side && Math.sign(a) !== A.side) a = A.side * Math.PI; A.side = Math.sign(a);
-      const most = Math.min(TURN.most, TURN.joint * (n - 1 + TURN.head)), l = smooth(0.15, 0.85, look.up); round = l * bound(a - r0, most, 0.75); up = l * clamp(Math.atan2(y, Math.hypot(x, z)) - u0, -TURN.down, TURN.up); rise = l * TURN.rise;
+      const T = A.on.x < 1e-3 ? Infinity : dt; follow(A.at, a, T, pace); follow(A.el, Math.atan2(y, Math.hypot(x, z)), T, pace);
     }
-    const pace = Math.min(TURN.pace.most, TURN.pace.from + TURN.pace.perMetre * F.len * B.s) * (0.85 + 0.3 * own(R.a ? R.a.id : 0, 7)); follow(A.round, round, dt, pace); follow(A.up, up, dt, pace); follow(A.rise, rise, dt, pace);
-    if (!look && Math.abs(A.round.x) + Math.abs(A.up.x) + Math.abs(A.rise.x) < 2e-4) { R.aim = null; return; }
+    follow(A.on, look ? smooth(0.15, 0.85, look.up) : 0, dt, pace); if (!look && A.on.x < 1e-3) { R.aim = null; return; }
+    // (its clip goes on, and may sway its head about: that is taken off as it comes, or it would look away again and again. When it has looked enough, the turn it has then goes out)
+    if (look) { A.round = bound(A.at.x - r0, Math.min(TURN.most, TURN.joint * (n - 1 + TURN.head)), 0.75); A.up = clamp(A.el.x - u0, -TURN.down, TURN.up); } const on = A.on.x, round = on * A.round, up = on * A.up, rise = on * TURN.rise;
     let s = 0; g1.fill(0); g1[3] = 1; const all = n - 1 + TURN.head;
     for (let i = 0; i < n; i++) {
       const head = i === n - 1; s += head ? TURN.head : 1; const u = R.up[X.at[i]], node = R.nodes[X.at[i]], b = node.quaternion;
       // (the neck rises, evenly; the head alone tips to look up or down)
-      roundUp(g2, A.round.x * s / all, head ? A.up.x : A.rise.x * (i + 1) / Math.max(1, n - 1)); k4[0] = -g1[0]; k4[1] = -g1[1]; k4[2] = -g1[2]; k4[3] = g1[3]; mul(d4, 0, k4, 0, g2, 0); g1.set(g2);
+      roundUp(g2, round * s / all, head ? up : rise * (i + 1) / Math.max(1, n - 1)); k4[0] = -g1[0]; k4[1] = -g1[1]; k4[2] = -g1[2]; k4[3] = g1[3]; mul(d4, 0, k4, 0, g2, 0); g1.set(g2);
       h4[0] = b.x; h4[1] = b.y; h4[2] = b.z; h4[3] = b.w; if (u >= 0) { mul(k4, 0, q, u * 4, h4, 0); mul(h4, 0, d4, 0, k4, 0); k4[0] = -q[u * 4]; k4[1] = -q[u * 4 + 1]; k4[2] = -q[u * 4 + 2]; k4[3] = q[u * 4 + 3]; mul(d4, 0, k4, 0, h4, 0); b.set(d4[0], d4[1], d4[2], d4[3]); } else { mul(k4, 0, d4, 0, h4, 0); b.set(k4[0], k4[1], k4[2], k4[3]); }
     }
     R.bent = true; R.bones(); A.hx = R.p[iE * 3]; A.hy = R.p[iE * 3 + 1]; A.hz = R.p[iE * 3 + 2];
