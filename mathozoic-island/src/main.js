@@ -99,7 +99,7 @@ carry = await makeCarry({ scene, camera, lib: crew, recipe: WHO[YOU].you, me, vi
 const listOf = (k) => (Q.get(k) || '').split(',').filter(Boolean).map((t) => t.split(':')).map(([id, n]) => [id, Math.max(1, Math.round(+n || 1))]).filter(([id]) => nameOf(id));
 for (const [id, n] of listOf('give')) carry.give(id, n);
 // (walk up to a tree, a boulder, a bush, fresh water: gather.js)
-const gather = makeGather({ scene, camera, canvas, input, me, partner, view, ways, carry, sounds, isle: () => (lab.S.after ? isle : null), centre: [LANDED.x, LANDED.y, LANDED.z, 13], player: SAVE.player, floor: floorOf, math: Q.has('math') ? Q.get('math') !== '0' : BACK ? BACK.math : true, saved: () => saver?.touch() }); gather.signPanel = signs.prompt.panel;
+const gather = makeGather({ scene, camera, canvas, input, me, partner, view, ways, carry, sounds, isle: () => (lab.S.after ? isle : null), centre: [LANDED.x, LANDED.y, LANDED.z, 13], player: SAVE.player, floor: floorOf, math: Q.has('math') ? Q.get('math') !== '0' : BACK ? BACK.math : true, begun: BACK?.begun, saved: () => saver?.touch() }); gather.signPanel = signs.prompt.panel;
 // THE MAP (map.js): the small round one in a corner from the moment you are out, the large one on M. It stands on carry's own screen of light, and is stepped and drawn there
 import { makeIslandMap } from './map.js?v=1';
 carry.map = makeIslandMap({ carry, input, canvas, renderer, view, me, partner, name: people.name, isle: () => isle, out: () => opening.step === 'out', asking: () => gather.ask.isOpen, place: { x: LANDED.x, z: LANDED.z, r: 12.3 }, play: (n) => sounds.play(n) });
@@ -136,7 +136,7 @@ let quietAt = -1; function quietly(v) { v = Math.round(v * 20) / 20 * 0.8; if (v
 let offered = null; const doorAt = places.door.at.clone(), doorSign = new THREE.Vector3();
 const slope = makeSlope({ THREE, height: (x, z) => isle.heightAt(x, z) }), hands = makeHands({ door: [0, 10], half: 0.61 }), HOLDS = { hands: null, palms: [null, null], fingers: [[0, 1, 0], [0, 1, 0]], share: [0, 0] };
 // (asked for: you step up to it and put your hands to it, and it goes from there: hand.js)
-function use() { if (!offered && !hands.on && gather.use()) return; if (offered && !door.moving && !hands.on) hands.begin(planOf(me.pos), !door.open); }
+function use() { if (carry.own.open) { carry.own.show(false); return; } if (!offered && !hands.on && gather.use()) return; if (offered && !door.moving && !hands.on) hands.begin(planOf(me.pos), !door.open); }
 // you at the door: walked up to it, turned to it, your hands on it and going with it. Walking off lets go of it
 function atDoor(dt, move) {
   const to = lab.heading(planOf(me.pos)[1] > 10 ? Math.PI : 0), off = Math.abs(Math.atan2(Math.sin(to - me.heading), Math.cos(to - me.heading))); if (move.mag > 0.3) hands.let(); const h = hands.step(dt, { p: planOf(me.pos), at: door.at, off });
@@ -154,13 +154,14 @@ $('eyes').onclick = () => input.press('KeyV'); $('bag').onclick = () => input.pr
 input.onPick((p) => { const r = canvas.getBoundingClientRect(); if (carry.pressed(p.x - r.left, p.y - r.top, p.touch) || gather.pressed(p.x - r.left, p.y - r.top, p.touch)) return; if (signs.hit(camera, p.x - r.left, p.y - r.top, W, H, p.touch ? 26 : 6)) input.press('KeyE'); });
 document.addEventListener('visibilitychange', () => { if (pushed) isle.pause(document.hidden); if (document.hidden) saver?.now(); }); addEventListener('pagehide', () => saver.now());
 // THE SAVE (save.js): by itself, from the moment you are out. After ?new the word goes out of the address, or the page opened again would begin again
-const plain = () => ({ ...(BACK || {}), inv: carry.pack(), hand: carry.hand, vital: { ...carry.vital }, at: { x: me.pos.x, y: me.pos.y, z: me.pos.z, heading: me.heading, yaw: view.yaw, own: view.own }, place: LANDED.n, day: carry.needs.day, hour: isle.hour, math: gather.math, door: door.open, lying: [...carry.ground.plain(), ...gather.lying()], world: isle.saved ? isle.saved() : (HERE && BACK.world) || null });
+const plain = () => ({ ...(BACK || {}), inv: carry.pack(), hand: carry.hand, vital: { ...carry.vital }, at: { x: me.pos.x, y: me.pos.y, z: me.pos.z, heading: me.heading, yaw: view.yaw, own: view.own }, place: LANDED.n, day: carry.needs.day, hour: isle.hour, math: gather.math, door: door.open, lying: [...carry.ground.plain(), ...gather.lying()], begun: gather.begun(), world: isle.saved ? isle.saved() : (HERE && BACK.world) || null });
 saver = makeSaver({ times: RULES.save, say: (kept) => carry.word(kept ? 'Saved' : 'This browser does not save'), save: () => { const kept = SAVE.write(plain()); if (kept && Q.has('new')) { const u = new URL(location.href); u.searchParams.delete('new'); history.replaceState(null, '', u); Q.delete('new'); } return kept; } });
 // (the keys, said quietly till you have walked a little; nothing is said of them again)
 let walked = 0, deep = 0, helps = ''; const TOO_DEEP = 'Too deep to wade';
 // (the same quiet line where the water stops you: while you still try, and a moment after)
 function wades(dt, move) { const x = me.pos.x + Math.sin(me.heading) * 0.45, z = me.pos.z + Math.cos(me.heading) * 0.45; deep = lab.S.after && move.mag > 0.3 && me.speed < 0.9 && isle.waterDepthAt(x, z) > OUT.waist ? 1.8 : Math.max(0, deep - dt); }
-function help() { const on = (walked < 4 && clock > 1.5 && !Q.has('mute')) || deep > 0; $('help').classList.toggle('on', on); if (on && deep > 0) { if (helps !== TOO_DEEP) $('help').textContent = helps = TOO_DEEP; } else if (on && !helps) $('help').innerHTML = helps = input.touch ? 'Left thumb walks, right thumb looks round' : '<b>W A S D</b> or arrows walk, <b>Shift</b> runs, drag to look round, <b>V</b> changes the view'; $('eyes').hidden = !input.touch; $('bag').hidden = !(input.touch && carry.S.on); }
+function help() { const on = ((walked < 4 && clock > 1.5 && !Q.has('mute')) || deep > 0) && !(gather.ask.isOpen || carry.open || carry.beam.bar.want);          // (never over a question, the pack or the bar)
+  $('help').classList.toggle('on', on); if (on && deep > 0) { if (helps !== TOO_DEEP) $('help').textContent = helps = TOO_DEEP; } else if (on && !helps) $('help').innerHTML = helps = input.touch ? 'Left thumb walks, right thumb looks round' : '<b>W A S D</b> or arrows walk, <b>Shift</b> runs, drag to look round, <b>V</b> changes the view'; $('eyes').hidden = !input.touch; $('bag').hidden = !(input.touch && carry.S.on); }
 
 // ── 6. a frame ──
 const SUN = new THREE.Vector3(0, 1, 0), eyeP = new THREE.Vector3(), headP = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), ray = new THREE.Vector3(), lookAt = {}, face = (P, p) => Math.atan2(p.x - P.pos.x, p.z - P.pos.z), others = []; let white = 0, sunUp = 40, dayLevel = 1;

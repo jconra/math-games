@@ -22,6 +22,7 @@ import { morphBand } from './land.js?v=7';
 import { STATIONS } from './fall.js?v=1';
 import * as THREE from 'three';
 import { SIGHTS } from './sight.js?v=1';
+import { hugFoot } from './cut.js?v=2';
 
 // (a palm's dead fronds a dull dark brown: the library's are a bright orange-brown, and there are thousands here)
 const palmLeaves = RECIPE.palm.foliage.map((f) => (f.on === 'dead' ? { ...f, leaf: { a: '#3a3022', b: '#6a5a40', c: '#352b1e' } } : f));
@@ -88,9 +89,9 @@ void floraSeat(inout mat4 m) { vec3 d = vec3(m[0].w, m[1].w, m[2].w); m[0].w = 0
 // second (setGone, sight.js; uGone: where it stands, how much of it is away), and a limb is cut away close to the eye and to that line only.
 // uClear: the way from the eye to him (metres, in the world), and how near the eye is near; the room narrows to CLEAR_HIM round him, so what
 // grows beside him stays. (vAirWay: the way from the eye to this point, air.js's own)
-const CLEAR_HIM = 0.6;
+const CLEAR_HIM = 0.6, BERRY = 250;
 const CLEAR_OFF = `
-uniform vec4 uClear;
+uniform vec4 uClear, uLies;
 // (how far off the way from the eye to him a point is, as a share of the room there: under 1 is too near)
 float floraOff(vec3 way) { vec3 to = uClear.xyz; float t = clamp(dot(way, to) / max(dot(to, to), 1e-6), 0.0, 1.0); return distance(way, to * t) / mix(uClear.w, min(uClear.w, ${CLEAR_HIM.toFixed(2)}), t); }
 // (and for wood, whose room is 0.45 m by the eye and half that by him; with his own eyes 0.2, so the tree he stands at is whole)
@@ -102,6 +103,9 @@ float floraOffWood(vec3 way) { vec3 to = uClear.xyz; float t = clamp(dot(way, to
 const UV_AT = 'vec4 mvPosition = viewMatrix * wp;', UV_IN = 'varying vec2 vUv;', LEAF_AT = 'vW = wp.xyz; vN = normalize(mat3(m) * normal);', LEAF_GLSL = `
   #if !defined(FLORA_BAKE) && !defined(FLORA_BAKE_ALL)
   if (uClear.w > 0.0 && aWind.w < 0.56 && distance(base.xz, cameraPosition.xz) < 14.0) { vec3 mid = (m * vec4(aCard, 1.0)).xyz; if (uWind.z > 0.0) mid += floraSway(mid, base, mat3(m), sc, aBendA, aBendB, aWind, aCard, aFace, normal, uTime); vec3 out_ = wp.xyz - mid; vLeafQ = max(0.002, smoothstep(0.42, 1.0, floraOff(mid - cameraPosition) - 0.5 * length(out_) / uClear.w)); wp.xyz = mid + out_ * vLeafQ; }
+  if (uLies.w > 0.0 && aWind.w < 0.56 && distance(base.xz, cameraPosition.xz) < 14.0) { vec3 mid = (m * vec4(aCard, 1.0)).xyz; if (uWind.z > 0.0) mid += floraSway(mid, base, mat3(m), sc, aBendA, aBendB, aWind, aCard, aFace, normal, uTime); vec3 out_ = wp.xyz - mid, way = mid - cameraPosition; float t = clamp(dot(way, uLies.xyz) / max(dot(uLies.xyz, uLies.xyz), 1e-6), 0.6, 1.0), k = max(0.002 / vLeafQ, smoothstep(0.6, 1.1, (distance(way, uLies.xyz * t) - 0.3 * length(out_)) / uLies.w)); vLeafQ *= k; wp.xyz = mid + out_ * k; }
+  // (a berry goes with the leaves it hangs among, each to its own middle, or it would hang there by itself: its mark is BERRY / 255)
+  if (uClear.w > 0.0 && aWind.w > 0.97 && aWind.w < 0.99 && distance(base.xz, cameraPosition.xz) < 14.0) { vec3 mid = (m * vec4(aCard, 1.0)).xyz; if (uWind.z > 0.0) mid += floraSway(mid, base, mat3(m), sc, aBendA, aBendB, aWind, aCard, aFace, normal, uTime); wp.xyz = mid + (wp.xyz - mid) * smoothstep(0.8, 1.5, floraOff(mid - cameraPosition)); }
   if (uClear.w > 0.0 && aWind.w > 0.9) for (int i = 0; i < ${SIGHTS}; i++) if (uGone[i].z > 0.0 && distance(base.xz, uGone[i].xy) < 0.05) vGone = uGone[i].z;
   #endif
   `;
@@ -150,8 +154,10 @@ export const STILL = Array.from({ length: STATIONS }, () => new THREE.Vector2())
 const one = (s, a, b, n = 1) => { if (s.split(a).length !== n + 1) throw new Error('kinds.js: the library draws its plants another way now (a gathered one: ' + a + ')'); return s.split(a).join(b); };
 export class IslandFlora extends Flora {
   // (asked for before any plant is made, else the lines are not there: { clear: true })
-  constructor({ clear = false, ...how } = {}) { super(how); this._clear = clear ? { value: new THREE.Vector4(0, 0, 0, 0) } : null; this._gone = { value: Array.from({ length: SIGHTS }, () => new THREE.Vector3()) }; }
+  constructor({ clear = false, ...how } = {}) { super(how); this._clear = clear ? { value: new THREE.Vector4(0, 0, 0, 0) } : null; this._lies = { value: new THREE.Vector4(0, 0, 0, 0) }; this._gone = { value: Array.from({ length: SIGHTS }, () => new THREE.Vector3()) }; }
   setGone(list) { for (let i = 0; i < SIGHTS; i++) this._gone.value[i].fromArray(list[i]); }
+  // (what somebody put down among the plants, the nearest to the eye: the way there, and how much room it has, metres; 0: none. The leaves between make way as they do for him)
+  setLies(x, y, z, near) { this._lies.value.set(x, y, z, near); }
   setClear(x, y, z, near) { if (this._clear) this._clear.value.set(x, y, z, near); }
   // the bands (metres from the eye) for a quality's ground steps: [[to, step], ...]
   setSeats(steps) { const U = this._seats || (this._seats = { value: [0, 1, 2].map(() => new THREE.Vector2(1e8, 1e9)) }); U.value.forEach((v, i) => { const b = steps[i] ? morphBand(steps, steps[i][1], 205, 177) : null; v.set(...(b || [1e8, 1e9])); }); }
@@ -163,7 +169,7 @@ export class IslandFlora extends Flora {
       if (m.fragmentShader.split('void main() {').length !== 2 || !m.fragmentShader.includes('#include <fog_pars_fragment>')) throw new Error('kinds.js: the library draws its plants another way now (a clear view, CLEAR_GLSL)');
       const stems = m.vertexShader.includes('attribute vec3 aCard');          // (a far picture has none)
       m.fragmentShader = m.fragmentShader.replace('void main() {', (stems ? 'varying float vGone;\n#define GONE vGone\n' : '#define GONE 0.0\n') + CLEAR_GLSL + 'void main() { floraClear();'); m.uniforms.uClear = this._clear;
-      if (stems) { m.uniforms.uGone = this._gone; for (const [t, of] of [[m.vertexShader, UV_AT], [m.vertexShader, UV_IN], [m.fragmentShader, UV_IN]]) if (t.split(of).length !== 2) throw new Error('kinds.js: the library draws its leaves another way now (' + of + ')');
+      m.uniforms.uLies = this._lies; if (stems) { m.uniforms.uGone = this._gone; for (const [t, of] of [[m.vertexShader, UV_AT], [m.vertexShader, UV_IN], [m.fragmentShader, UV_IN]]) if (t.split(of).length !== 2) throw new Error('kinds.js: the library draws its leaves another way now (' + of + ')');
         m.fragmentShader = m.fragmentShader.replace(UV_IN, UV_IN + ' varying float vLeafQ;\n#define vUv (vUv / vLeafQ)\n'); m.vertexShader = m.vertexShader.replace(UV_AT, 'vUv *= vLeafQ; ' + UV_AT); if (m.vertexShader.split(LEAF_AT).length !== 2) throw new Error('kinds.js: the library puts its leaves another way now (' + LEAF_AT + ')'); m.vertexShader = m.vertexShader.replace(LEAF_AT, LEAF_GLSL + LEAF_AT).replace('void main() {', CLEAR_OFF + `uniform vec3 uGone[${SIGHTS}]; varying float vGone; varying float vLeafQ;\n` + 'void main() { vGone = 0.0; vLeafQ = 1.0;'); }
     }
     m.uniforms.uSeat = this._seats; m.userData.seated = true; m.needsUpdate = true; return m;
@@ -173,6 +179,9 @@ export class IslandFlora extends Flora {
   // (each plant grown once: its corners are kept, and a stand made again, for more copies, gets them back in a new shape of its own)
   geometry(id, opts = {}) {
     if (opts.support || typeof id !== 'string') return this._grown(id, opts);
+    // (no shade asked for is NO shade of its own, 0: each copy takes its shade from its tint, as the stands and fields ask. Left out, the library would colour the plant by its
+    // seed; grown ahead that way (plants.js librarySteps) it was the one every stand was then handed: grey trunks in a new game, brown ones in the same game opened again)
+    opts = { ...opts, vary: opts.vary ?? 0 };
     const key = id + '|' + Object.keys(opts).filter((k) => opts[k] !== undefined && !(k === 'vary' && !opts[k])).sort().map((k) => k + '=' + opts[k]).join(','), kept = (this._kept ||= new Map());
     if (!kept.has(key)) { const g = this._grown(id, opts); kept.set(key, { index: g.index.array, at: Object.entries(g.attributes).map(([k, a]) => [k, a.array, a.itemSize, a.normalized]), data: g.userData, sphere: g.boundingSphere, box: g.boundingBox }); g.dispose(); }
     const o = kept.get(key), g = new THREE.BufferGeometry(); for (const [k, a, n, norm] of o.at) g.setAttribute(k, new THREE.BufferAttribute(a, n, norm)); g.setIndex(new THREE.BufferAttribute(o.index, 1));
@@ -184,7 +193,8 @@ export class IslandFlora extends Flora {
   _grown(id, opts) {
     const r = this.recipeOf(id); if (r.bareOf) return this.berriesOf(this.geometry(r.bareOf, opts), false);
     const g = super.geometry(id, opts); if (r.berries) return this._bunches(g, r.berries, Math.max(0, ['potato', 'normal', 'gaming'].indexOf(opts.quality))); if (!r.wears) return g;
-    const seed = opts.seed ?? 1; return this._join(g, super.geometry(r.wears, { quality: opts.quality, seed, vary: 0, support: treeSupport(woodOf(r, { seed }), { limbs: false }) }));
+    const seed = opts.seed ?? 1, support = treeSupport(woodOf(r, { seed }), { limbs: false }), v = super.geometry(r.wears, { quality: opts.quality, seed, vary: 0, support }), A = g.attributes, B = v.attributes;
+    hugFoot({ position: A.position.array, wind: A.aWind.array, index: g.index.array }, { position: B.position.array, card: B.aCard.array, wind: B.aWind.array }, support); return this._join(g, v);
   }
   // BERRIES HUNG ON A BUSH: bunches of round ones on the outside of its leaves, well spread (each hangs by one of its outer leaf cards, and rides the wind with
   // it, let out to where the leaves end that way, or the leaves before it would hide it), all of them last in its list of triangles (userData.berriesFrom). A berry's corners know its middle (aCard), so it can grow where it hangs
@@ -201,7 +211,7 @@ export class IslandFlora extends Flora {
       for (const p of put) {
         const s = r * (0.85 + 0.3 * rnd()), o = n0 + add.position.length / 3, tone = 0.8 + 0.3 * rnd(), mid = [c[0] + p[0], c[1] + p[1], c[2] + p[2]];
         for (const v of B.v) { add.position.push(mid[0] + v[0] * s, mid[1] + v[1] * s, mid[2] + v[2] * s); add.normal.push(...v.map((x) => (at.normal.normalized ? Math.round(x * 127) : x))); add.uv.push(skin + v[0] * 0.02, 0.31 + v[2] * 0.02); add.aCard.push(...mid); add.aFace.push(0, 0, 0);
-          add.aColA.push(...A0.map((x) => x * tone), 235); add.aColB.push(...B0.map((x) => x * tone), 90); add.aColC.push(...B0, 0); add.aWind.push(0, w[i * 4 + 1], w[i * 4 + 2], 255); for (const k of ['aBendA', 'aBendB']) if (at[k]) for (let e = 0; e < at[k].itemSize; e++) add[k].push(at[k].array[i * at[k].itemSize + e]); }
+          add.aColA.push(...A0.map((x) => x * tone), 235); add.aColB.push(...B0.map((x) => x * tone), 90); add.aColC.push(...B0, 0); add.aWind.push(0, w[i * 4 + 1], w[i * 4 + 2], BERRY); for (const k of ['aBendA', 'aBendB']) if (at[k]) for (let e = 0; e < at[k].itemSize; e++) add[k].push(at[k].array[i * at[k].itemSize + e]); }
         for (const f of B.f) keep.push(o + f);
       }
     }

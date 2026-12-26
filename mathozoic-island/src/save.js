@@ -11,6 +11,7 @@
 //   at      { x, y, z, heading, yaw, own }: where you stand and look, own: through your own eyes; metres in the world, radians
 //   place   which of the landing places the lab stood at (place.js): at another one you begin at the door instead
 //   day, hour     which day of yours it is, from 1, and the island's hour, 0 to 24            math   questions on or off
+//   begun   [{ id, swings, chops, done, b, side }, ...] the trees and stones whose question is answered and which stand yet, and how many blows are in them (gather.js)
 //   lying   [{ id, n, x, z, turn }, ...] what you have put down                               door   the control room's door: open or shut
 //   world   THE ISLAND'S OWN (the island's round): whatever isle.saved() gives, felled trees, picked bushes and so on, handed back as it was to
 //           makeIsland({ saved }). This file keeps it and knows nothing of what is in it
@@ -21,13 +22,16 @@ export const KEY = 'mathozoic.players', FORM = 1;
 const num = (v, d, a = -Infinity, b = Infinity) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d), whole = (v, d, a, b) => Math.round(num(v, d, a, b)), obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 // (an id this build doesn't know, from a newer one or by damage, is left out; of two entries of a kind, one stack)
 const things = (list, fill = []) => { const out = []; if (!Array.isArray(list)) return fill; for (const q of list) { const [id, n] = Array.isArray(q) ? q : obj(q) ? [q.id, q.n] : []; if (typeof id !== 'string' || !Object.hasOwn(ITEMS, id) || !(num(n, 0) >= 1)) continue; const was = out.find((o) => o[0] === id); if (was) was[1] += Math.floor(n); else out.push([id, Math.floor(n)]); } return out; };
+// (a tree or a stone begun: its question's chops, the blows it takes and those done, fewer than all of them; where you stood for it and which side the cut is on, radians)
+const some = (v, a, b) => { const n = num(v, null); return n == null ? null : Math.min(b, Math.max(a, n)); };
+const started = (q) => { const swings = some(q.swings, 1, 99), chops = some(q.chops, 1, 1e6); return { id: q.id, swings, chops, done: whole(q.done, 0, 0, (swings || 99) - 1), b: some(q.b, -99, 99), side: some(q.side, -99, 99) }; };
 // any save's island made into one this build can open; null: there is nothing in it to go back to
 export function tidy(s, rules) {
   if (!obj(s)) return null; const p = s.at; if (!obj(p) || ![p.x, p.y, p.z].every((v) => num(v, null) != null)) return null;
   const V = obj(s.vital) ? s.vital : {}, N = rules.numbers, inv = things(s.inv, rules.start.map((q) => [...q]));
   return { ...s, v: Math.max(FORM, whole(s.v, FORM, 0)), inv, hand: inv.some((q) => q[0] === s.hand) && ITEMS[s.hand].tool ? s.hand : null, vital: Object.fromEntries(Object.keys(N).map((k) => [k, num(V[k], N[k], 0, 100)])),
     at: { x: p.x, y: p.y, z: p.z, heading: num(p.heading, 0), yaw: num(p.yaw, num(p.heading, 0)), own: p.own === true }, place: whole(s.place, 0, 0), day: whole(s.day, 1, 1), hour: num(s.hour, 8, 0, 24) % 24, math: s.math !== false, door: s.door !== false,
-    lying: (Array.isArray(s.lying) ? s.lying : []).filter((q) => obj(q) && things([q]).length && num(q.x, null) != null && num(q.z, null) != null).map((q) => ({ id: q.id, n: Math.floor(q.n), x: q.x, z: q.z, turn: num(q.turn, 0) })), world: obj(s.world) ? s.world : null };
+    lying: (Array.isArray(s.lying) ? s.lying : []).filter((q) => obj(q) && things([q]).length && num(q.x, null) != null && num(q.z, null) != null).map((q) => ({ id: q.id, n: Math.floor(q.n), x: q.x, z: q.z, turn: num(q.turn, 0) })), world: obj(s.world) ? s.world : null, begun: (Array.isArray(s.begun) ? s.begun : []).filter((q) => obj(q) && /^[a-z]\d+$/.test(q.id)).map(started) };
 }
 // (a store of the game's kind; the tests and the gathering round use the same)
 export const playerStore = (rules, key = KEY) => makeStore({ key, version: 1, game: 'Mathozoic Island', fix: (p) => { const s = tidy(p.island, rules); if (s) p.island = s; else if (p.island) { p.islandBroken = p.island; delete p.island; } return p; } });

@@ -53,7 +53,7 @@ need no page, each with its tests:
 - `carry.js` what you carry: the inventory, the tool in your hand, the bar and the beam, and the calls below; `ground.js` what you put down
 - `gather.js` gathering: the sign, the card or the ring, the walk to where you work, the blows, the fall, the taking, your partner standing clear.
   `reach.js` its rules as plain sums (what is in front of you, what a thing gives, which way a tree goes over), `bite.js` how deep
-  the notch in the trunk is at each blow (the island cuts it), `bend.js` the stoop to water and bush, `arms.js` your own hands seen through your own eyes
+  the notch in the trunk is at each blow (the island cuts it), `stand.js` where to stand at a boulder: clear of it, an axe's reach from its face, `bend.js` the stoop to water and bush, `arms.js` your own hands seen through your own eyes
 - `needs.js` food and water by the island's clock, and a hungry or thirsty walk (slower under 25 of either; the word, "Hungry" or "Thirsty", stands beside its number with what you carry)
 - `save.js` the save: its shape, the tidy-up of an older or a damaged one, and when it saves
 - `rules.js` **every number nobody has decided yet**, each a named stand-in: how much you can carry, what you step out with, how fast food and
@@ -99,9 +99,14 @@ trunk goes up the beam and the stump stays. With the math off you hold the key w
 let go and the blows done stay done.
 
 - **What a thing gives is by its own size**, never by the answer nor by whether the math is on
-- **Walk off and it is let go of**, at any moment before the last blow. A question put away is the same one when you come back; one answered is
+- **A stone axe cuts only thin trees** (`rules.js` `cuts`); at a thicker one the sign says "Needs a better axe"
+- **Walk off and it is let go of**, at any moment before the last blow, and you can walk while the tree is still falling. A tree begun keeps its cut and its count, on another day too (`begun` in the save). A question put away is the same one when you come back; one answered is
   not asked again for that thing
 - **A full pack**: what fits goes up, the rest lies where it fell with a sign over it. "Full" shows before you begin if nothing would fit
+- **The first time something is in your pack**, and whenever it is full, a line says which key opens it; opened when full, the heaviest thing is chosen already. What you have just put
+  down comes last among the things at hand until you step away from it, so the tree you made room for is still the one E chops
+- **The card hangs beside you and the thing**, over neither; the line, the bar and the help line keep off it, and off each other
+- **What you have put down** is seen among the ferns: the leaves between it and your eyes make way (`setLies`, the island's)
 - **Where the blow goes** is where the island cuts that tree, 0.4 to 1.2 metres over your feet. A tree cut higher than that (2 of 230 round the
   three landing places) has no sign
 - **What is still lying when the page is shut** is there as logs or stones by the stump when it is opened again: the island keeps the stump, not
@@ -138,7 +143,8 @@ more things than that, one light is several), `done()` all of it is in.
 - `carry.fresh()` the fresh water within reach, `{ x, z, level }`, or null: put a "Drink" sign there; `carry.drink()` drinks (as much as fits;
   gives how much that was). Both ask `carry.waterAt(x, z, reach)`, which `main.js` sets to the island's `isle.waterAt` when it has one
 - `carry.hold('axe')`, `carry.hand`, `carry.grip` (the lab's `Grip`: `chop()` is the two-handed swing; it is stepped here already)
-- `carry.numbers = false` while a question is up, so that 1 to 4 are its answers and not your tools; `true` again after
+- `carry.numbers = false` while a question is up, so that 1 to 4 are its answers and not your tools; `true` again after. `carry.hush = true` while
+  something else stands in the middle of the picture: the line on how to open the pack waits
 - `carry.vital` `{ health, drink, food }`, `carry.inv` the store, `carry.open` the inventory is up (hide other signs), `carry.word(text)` a small
   word of light in the corner
 

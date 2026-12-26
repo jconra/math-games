@@ -5,7 +5,7 @@
 //   middleOf(C, s)         the middle of the trunk there: [x, y, z] in the world, y the height of the cut
 //   stoneAt(B, item, b, y) the same for a boulder: metres from its middle to its face. B: isle.boulders; item: one of its list
 //   notchAt(k, front, r)   the notch when k of the work is done: { depth, tall }, metres; front: from the trunk's middle to its bark there, r: its mean half width
-//   const N = makeBite(scene, { C, s, b })     N.to(k) how far the work is, 0 to 1; N.update(dt); N.fall(M), N.gone(k) the tree goes over, and is taken away (the island moves
+//   const N = makeBite(scene, { C, s, b })     N.to(k) how far the work is, 0 to 1; N.at0(k) the same, there at once; N.update(dt); N.fall(M), N.gone(k) the tree goes over, and is taken away (the island moves
 //                                              the notch with it, so there is nothing to do); N.done: healed or let go; N.dispose()
 const BAND = 0.42, kept = new WeakMap();          // (metres of trunk read either side of the cut, at the usual size)
 // (the trunk's own bark only: what hangs on together with the outline of its cut. A vine up it or hanging round it is bark of its own, and no axe is swung at that)
@@ -44,7 +44,7 @@ export function makeBite(scene, { C, s, b }) {
   const cut = () => { const { depth, tall } = notchAt(N.now, O.front, r); O.cut(depth, tall); }, N = {
     now: 0, want: 0, done: !O, at, falling: false,
     // (the last blow's is all there at once: the tree is on its way in the same moment)
-    to(k) { N.want = k; if (k >= 1 && O && !N.falling) { N.now = k; cut(); } }, fall() { N.falling = true; }, gone(k) { if (!k) N.done = true; },
+    at0(k) { N.now = N.want = k; if (O) cut(); }, to(k) { N.want = k; if (k >= 1 && O && !N.falling) { N.now = k; cut(); } }, fall() { N.falling = true; }, gone(k) { if (!k) N.done = true; },
     update(dt) { if (N.falling || N.now === N.want || !O) return; const d = N.want - N.now, step = dt * (d > 0 ? 9 : 1.4); N.now = Math.abs(d) <= step ? N.want : N.now + Math.sign(d) * step; cut(); if (!N.want && !N.now) N.done = true; },
     dispose() { if (O && !N.falling) O.close(); N.done = true; },
   };

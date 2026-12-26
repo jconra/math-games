@@ -91,6 +91,8 @@ card.update(dt, camera, { W: innerWidth, H: innerHeight, held: keys.has('KeyE'),
 // walking away: card.shut()      is it up: card.isOpen
 ```
 
+- **Where it hangs**: beside the thing, right of it, or left of it where only there is room; `who()` in `open` gives the feet of whoever works at it and
+  `to` where they are going to stand, and it hangs beside the two of them (`logic.js` `hangBeside`). Upright on a phone it is across the top.
 - **Draw order**: the card is drawn over the world, so give it a scene of its own, rendered after the world with the depth cleared.
 - **Whose size?** The question's numbers come from the player's level and a seed (`deal(player, kind, { seed })`), never from the
   tree. How much wood it gives, and in how many swings it falls, are the game's: `q.right` is the answer, `q.chops` the number of
@@ -112,8 +114,8 @@ puts a tool in the right hand (or takes it away) over a moment; the fingers clos
 the arm still swings with the walk. `chop(tree, n, seed)` fells a tree in n blows: the axe follows `swing.js`, the hands follow
 the axe, and `before(dt)` says how many blows have just landed, so the chips and the ring's tick come with the edge. `stop()`
 lets a blow already coming down land, or eases a draw-back away. A new tool is a row in `TOOLS` (swing.js): its size, its
-handle's middle line and thickness, its edge, and where the hands go. A swing seen does 3 of
-the chops the question counts (`swingsFor`, logic.js), and there are never fewer than 2 swings or more than 6. `besideOf`
+handle's middle line and thickness, its edge, and where the hands go. A swing seen does about 3 of
+the chops the question counts (`swingsFor`, logic.js: one rule for every sum, more chops never take fewer swings), and there are never fewer than 2 swings or more than 6. `besideOf`
 (swing.js) picks the side of the trunk to stand on, so that the view the job starts in sees the edge meet the wood.
 
 ## The dials, and how a governor would turn them
