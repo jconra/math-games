@@ -17,7 +17,7 @@ import { sides, long, postsAlong, BAY } from '../../labs/holo-ui/logic.js?v=7';
 import { pockets, gateFor, GATE_LEAST } from './pens.js?v=1';
 
 export const MAKES = { posts: 2, rails: 3, bay: 3 };          // (of a log; and the rails of one bay: logic.js fence, held together by a test)
-export const REACH = { first: 0.7, touch: 1.1, post: 0.7, least: 0.3, corners: 40, runs: 24, wall: [11, 14], on: 1.1 };      // (metres: how near the first post closes a ring, by touch; how near another post is taken; the shortest side; where round the lab's middle a post goes to its wall; how near a bay the pointer is on it)
+export const REACH = { first: 0.7, touch: 1.1, post: 0.7, least: 0.3, corners: 40, runs: 24, wall: [11, 14.5], on: 1.1 };      // (metres: how near the first post closes a ring, by touch; how near another post is taken; the shortest side; where round the lab's middle a post goes to its wall; how near a bay the pointer is on it)
 const same = (p, q, d = 0.05) => Math.hypot(p[0] - q[0], p[1] - q[1]) < d, flat = (p) => [p[0], p[p.length - 1]];
 export function used(pieces, has) { const posts = new Set(); let n = 0; for (const p of pieces) if (has(p)) { n++; posts.add(p.pa); posts.add(p.pb); } const rails = n * MAKES.bay; return { posts: posts.size, rails, logs: Math.ceil(posts.size / MAKES.posts + rails / MAKES.rails - 1e-9), pieces: n }; }
 
@@ -137,6 +137,7 @@ export function makePlans({ fence, lab = null, near = () => [0, 0], saved = null
   open(saved);
   return { runs, get now() { return now; }, get cursor() { return cursor; }, get ghost() { return ghost; }, look() { for (const R of runs) look(R); }, point, click, undo, clear, at, gate, side, down, next, after, build, cost, need: () => need(ghost && now ? { pieces: [...now.pieces, ...ghost.pieces] } : null), light, plain, all,
     // (leaving the view from above: a line of one post is nothing)
-    leave() { cursor = ghost = null; if (now && now.points.length < 2) drop(now); }, get canUndo() { return !!now || runs.some((R) => !R.id); }, get canClear() { return runs.some((R) => R.pieces.some(left) || R.points.length < 2); }, get any() { return runs.length > 0; } };
+    // (planning is shut: the line being drawn ends where its last post is; a click on that post goes on from it)
+    leave() { cursor = ghost = null; const R = now; if (!R) return; if (R.points.length < 2) { drop(R); return; } now = null; while (R.points.length > 1 && !gates()) { R.points.pop(); look(R); } }, get canUndo() { return !!now || runs.some((R) => !R.id); }, get canClear() { return runs.some((R) => R.pieces.some(left) || R.points.length < 2); }, get any() { return runs.length > 0; } };
 }
 export { BAY };

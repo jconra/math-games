@@ -161,6 +161,22 @@ The player's own fields: `levels`, `skill`, `start` are **the math's**, kept and
 **`world` is the island's own**: `isle.saved()` is asked for it at each save, if there is such a call, and it is handed back as it was with
 `makeIsland({ saved })`.
 
+## Planning and building a fence
+
+P, or the Plan tab on what you carry, once the door has been pushed open. Everything stands still (`isle.pause`; hunger, thirst, the hour, growth, animals), the view goes up over the
+base, and a fence is drawn there: a click a post, the first post again closes the ring, a side may end at the lab's wall or at another fence. P, Esc or Done and the view comes down to the
+very place it left. None of it is asked for till you are out of the door (`main.js` `planning`, one block), and none of it is among the first picture's files.
+
+- `base.js` planning: opening and shutting, the pointer, what the panel says (the panel, the lines of light and the snapping are the Hologram UI Lab's, `labs/holo-ui/plan.js`, handed a "book"), taking down
+- `above.js` the view from above, how the jungle makes way for it (`RULES.plan.look`), the marks left in light for each trunk, the blue grid on the real ground
+- `plans.js` the plan itself: runs of posts, what they take, what can stand, the gate every ring has, what a load of wood builds, and all of it as plain data for the save (`plan` in it). `pens.js`: what
+  a set of fences shuts in, and the way through them
+- `build.js` on foot: the sign (Build, Hold to build, "A piece takes 2 logs", "A tree is in the way", Open, Shut), the card or the ring, the logs over to the line, one piece after another. It is one of `gather.more`: whoever
+  else has something to use in the world hands gather.js the same six calls. `through.js`: your partner through a gate by themselves
+- `fencesum.js` the fence's question, by how far the child has got (`RULES.plan.ladder`), `fencepics.js` its two pictures. The step at the trees is only read; nothing is recorded in the shared levels
+
+The fence in the world is the island's own (`isle.fence`, `labs/dino/README.md`). What it costs: `fenceFine`, `fenceFull` and `planMarks` in `quality.js`.
+
 ## In the address
 
 `?you=woman` the woman is you, `?q=potato|normal|gaming` pins a tier, `?gov ?govlog ?perf ?auto` the governor's (`shared/GOVERNOR.md`),
@@ -169,6 +185,8 @@ page itself, for films), `?at=follow|window|dark|door|out` (nothing is saved, un
 `?look=B|C` the slides in another look. `window.__start` in the console: `next()`, `back()`, `pick(k)`, `done`, `took` (when each step came, ms).
 `?new` begins again. For trying: `?give=wood:4,berries:20` you have those besides; `?take=wood:4,stone:3,berries:24` those come up the beam from
 the ground in front of you once you are out; `?food=20`, `?drink=30`; `?math=0` a ring to hold in place of the questions (kept in the save).
+`?plan=-7:11,-8:24,8:24,7:11` a fence is planned already: posts in metres right of the lab's middle and out from it toward the door's side; `,c` at the end closes the ring, `;` begins another line. `?above=sunk|light|plain`
+another way for the jungle to look from above.
 
 ## After merging
 

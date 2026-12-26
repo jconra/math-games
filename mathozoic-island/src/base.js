@@ -33,8 +33,8 @@ export async function makeBase(o) {
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   function sayOf() {
     if (tool === 'gate') return (input.touch ? 'Tap' : 'Click') + ' where the gate goes'; if (tool === 'down') return (input.touch ? 'Tap' : 'Click') + ' the side to take down'; const click = input.touch ? 'Tap' : 'Click', bad = blockers(), no = bad.filter((b) => b.no), trees = bad.filter((b) => b.kind === 'tree').length, stones = bad.length - trees;
-    if (no.length) return no[0].kind === 'tree' ? 'Too thick to cut: move the post' : 'Too big to split: move the post'; if (bad.length) return [trees && plural(trees, 'tree', 'trees'), stones && plural(stones, 'boulder', 'boulders')].filter(Boolean).join(', ') + ' in the way';
-    if (need.barred.length) { const w = need.barred[0].why; return w === 'water' ? 'Too deep for a post' : w === 'cliff' ? 'Too steep for a fence' : 'No fence can stand there'; }
+    if (no.length) return no[0].kind === 'tree' ? 'Too thick: move the post' : 'Too big: move the post'; if (bad.length) return [trees && plural(trees, 'tree', 'trees'), stones && plural(stones, 'boulder', 'boulders')].filter(Boolean).join(', ') + ' in the way';
+    if (need.barred.length) { const w = need.barred[0].why[0]; return w === 'water' ? 'Too deep for a post' : w === 'cliff' ? 'Too steep for a fence' : 'No fence can stand there'; }
     if (!plans.any) return click + ' where a post goes'; if (plans.now) return plans.now.points.length < 2 ? 'Now the next post' : plans.now.points.length > 2 && plans.cursor?.first ? click + ' to close the ring' : 'Next post, or Done'; if (!need.left.pieces) return 'All of it is built'; const less = need.left.logs - wood(); return secret.has('logs') ? 'Bring wood to it to build' : less > 0 ? plural(less, 'more log', 'more logs') + ' to gather' : 'You have all it takes';
   }
   const book = {
@@ -79,7 +79,7 @@ export async function makeBase(o) {
   const buttons = (v) => { for (const id of ['eyes', 'bag']) { const b = document.getElementById(id); if (b) b.style.display = v ? '' : 'none'; } };
   function begin() {
     want = 0; on = true; touched = false; gather.letGo(); carry.show(false); carry.map?.show(false); input.enabled = false; isle.pause(true); plans.look(); blocked = '-'; tool = hot = null; buttons(false); document.getElementById('help')?.classList.remove('on');
-    const inside = indoors(camera.position) || indoors(me.pos), d = lab.out, out = inside ? [lab.x + d[0] * 15.5, lab.y + 2.6, lab.z + d[1] * 15.5] : null; above.go(true, { yaw: view.yaw, out }); fit(true); plan.show(true); heard('plan opens');
+    const inside = indoors(camera.position) || indoors(me.pos), d = lab.out, out = inside ? [lab.x + d[0] * 15.5, lab.y + 2.6, lab.z + d[1] * 15.5] : null; fit(true); above.go(true, { yaw: view.yaw, out }); plan.show(true); heard('plan opens');
   }
   function shut() { if (!on) return; on = false; tool = hot = null; plans.leave(); plan.show(false); above.bar([]); for (const T of tags) T.at = null; above.go(false); ptr.clear(); canvas.style.cursor = ''; heard('plan shuts'); saved(); }
   function landed() { input.enabled = true; buttons(true); isle.pause(document.hidden); plan.build(); }
@@ -122,7 +122,7 @@ export async function makeBase(o) {
         if (!on) { build.update(dt); if (you.tick.visible) { you.tick.visible = false; you.label.group.visible = you.away.group.visible = false; } plan.wires.material.uniforms.uK.value = 0.9; plan.wires.material.depthTest = true; return false; }
       }
       t += dt; HU.uTime.value += dt; fit(); if (!above.step(dt)) { landed(); return true; } head.set(me.pos.x, me.drawnY + 1.5, me.pos.z); view.body = clamp((camera.position.distanceTo(head) - 0.4) / 0.25, 0, 1); ghost(me.c, view.body);
-      if (on) hover(); plan.wires.material.uniforms.uK.value = 0.9 + 0.35 * above.k; plan.wires.material.depthTest = above.k < 0.6; plan.update(dt, camera, H); const px = 2 * Math.tan(camera.fov * Math.PI / 360) / H; for (const T of tags) { T.P.show(!!T.at && on); if (T.P.group.visible && T.at) { const g = T.P.group; g.position.set(T.at[0], isle.heightAt(...T.at) + 1.6, T.at[1]); const s = px * camera.position.distanceTo(g.position); g.quaternion.copy(camera.quaternion); g.scale.setScalar(s); g.position.addScaledVector(at.set(0, 1, 0).applyQuaternion(camera.quaternion), 24 * s); } T.P.update(dt); }
+      if (on) hover(); plan.wires.material.uniforms.uK.value = 0.9 + 0.35 * above.k; plan.wires.material.depthTest = above.k < 0.6; plan.update(dt, camera, H); const px = 2 * Math.tan(camera.fov * Math.PI / 360) / H; for (const T of tags) { T.P.show(!!T.at && on); if (T.P.group.visible && T.at) { const g = T.P.group; g.position.set(T.at[0], isle.heightAt(...T.at) + 1.6, T.at[1]); const s = px * camera.position.distanceTo(g.position); g.quaternion.copy(camera.quaternion); g.scale.setScalar(s); g.position.addScaledVector(at.set(0, 1, 0).applyQuaternion(camera.quaternion), (T.text === 'Gate' ? -30 : 40) * s); } T.P.update(dt); }
       const show = on && above.k > 0.6; you.update(dt, camera, H, { at: at.set(me.pos.x, me.drawnY + 2, me.pos.z), on: show, close: true }); signs.over.update(dt, camera, H, { at: at.set(partner.pos.x, partner.drawnY + 2, partner.pos.z), on: show, close: true });
       // (two names over one another: yours goes above your partner's)
       if (show) { const a = you.label.group, b = signs.over.label.group, s = a.scale.x, d = at.copy(a.position).sub(b.position); if (d.length() < 74 * s && signs.over.label.group.visible) a.position.addScaledVector(head.set(0, 1, 0).applyQuaternion(camera.quaternion), 31 * s); }

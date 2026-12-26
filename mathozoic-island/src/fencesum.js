@@ -31,7 +31,7 @@ function shared(n, by, say, unit) { const got = n / by; if (got <= 12) return { 
 const MAKE = {
   posts(S, at) {
     const s = S[at] && FITS.posts([S[at]]) ? S[at] : S.find((q) => FITS.posts([q])) || S[0], n = s.posts, pic = { type: 'fence', posts: n }; return { lines: ['This is one side of your fence:', 'how many posts?'], right: n, unit: 'posts', pic,
-      slips: [[n - 1, 'Those are the gaps. There is a post at both ends.'], [n + 1, `One too many. ${COUNT}`], [n - 2, `Two were missed. ${COUNT}`], [n + 2, `Two too many. ${COUNT}`], [n * 3, 'Those are the rails and more. Count the posts.']], help: [{ say: 'Start at one end. Count every post.', sum: `1, 2, 3 ... = ?`, last: true, pic: { ...pic, last: true, high: 84 }, parts: n }] };
+      slips: [[n - 1, 'Those are the gaps. There is a post at both ends.'], [n + 1, `One too many. ${COUNT}`], [n - 2, `Two were missed. ${COUNT}`], [n + 2, `Two too many. ${COUNT}`], [n * 3, 'Those are the rails and more. Count the posts.']], help: [{ say: 'Count every post, end to end.', sum: `1, 2, 3 ... = ?`, last: true, pic: { ...pic, last: true, high: 84 }, parts: n }] };
   },
   // (two sides that meet, the one you stand at one of them)
   two(S, at, R) {

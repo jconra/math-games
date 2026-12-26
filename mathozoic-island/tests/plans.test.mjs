@@ -75,3 +75,7 @@ test('a way on foot goes round a fence, or through its gate and says which; none
   const S = sides(AWAY, true), walls = S.slice(1), gate = [[44, 40], [46, 40]], ends = [[[40, 40], [44, 40]], [[46, 40], [50, 40]]], W = makeWay({ from: [45, 46], to: [45, 60], walls: [...walls, ...ends], gates: [gate] }); assert.ok(W.some((p) => p.gate === 0)); assert.ok(Math.hypot(W.at(-1).x - 45, W.at(-1).z - 60) < 0.01);
   assert.equal(makeWay({ from: [45, 46], to: [45, 60], walls: S }), null); const R = makeWay({ from: [45, 36], to: [45, 60], walls: S }); assert.ok(R && R.every((p) => p.gate < 0)); assert.ok(R.length < 7, 'straight where it can be'); assert.ok(R.reduce((s, p, i) => s + (i ? long([[R[i - 1].x, R[i - 1].z], [p.x, p.z]]) : 0), 0) < 45);
 });
+test('planning shut with a line half drawn: it ends at its last post, one post alone is let go, and a click on its end goes on from there', () => {
+  const P = plans(); draw(P, [[30, 30], [38, 30], [38, 38]]); P.point([44, 44]); P.leave(); assert.equal(P.now, null); assert.equal(P.runs.length, 1); assert.equal(P.runs[0].points.length, 3); assert.equal(P.click([38.2, 38.1]), 'post'); assert.equal(P.now, P.runs[0]); P.click([46, 38]); assert.equal(P.runs[0].points.length, 4);
+  P.leave(); P.click([60, 60]); assert.equal(P.runs.length, 2); P.leave(); assert.equal(P.runs.length, 1); assert.ok(passes(P));
+});
