@@ -5,20 +5,20 @@
 // stepped tick by tick at 1x or skipped through at the fastest, watched or not (the tests check it).
 import { makeRng } from './rng.js?v=34';
 import { makeWorld, TPD, TPY, lightAt, heatAt, setClock } from './world.js?v=35';
-import { settingsWith } from './settings.js?v=35';
+import { settingsWith } from './settings.js?v=36';
 import { tableWith, familyOf, adultMass } from './costs.js?v=35';
-import { makeTally, logColumns, logYear } from './runlog.js?v=35';
-import { SPECIES, genesOf } from './species.js?v=35';
+import { makeTally, logColumns, logYear } from './runlog.js?v=36';
+import { SPECIES, genesOf } from './species.js?v=36';
 import { G } from './traits.js?v=34';
-import { populate, fitGenes, pack, STRIDE } from './animals.js?v=35';
-import { makeGrid, rates, stepAnimals, groundsDay, roomDay, stuckWatch, lowNow } from './behaviour.js?v=35';
-import { healthDay } from './health.js?v=35';
-import { yearly } from './lineage.js?v=35';
+import { populate, fitGenes, pack, STRIDE } from './animals.js?v=36';
+import { makeGrid, rates, stepAnimals, groundsDay, roomDay, stuckWatch, lowNow } from './behaviour.js?v=36';
+import { healthDay } from './health.js?v=36';
+import { yearly } from './lineage.js?v=36';
 import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=35';
-import { placeBreeding, breedingDay } from './breeding.js?v=35';
-import { makeSea, stepSea } from './sea.js?v=35';
-import { formName } from './real.js?v=34';
-import { setDownHerd, setDownNear } from './firstherd.js?v=2';
+import { placeBreeding, breedingDay } from './breeding.js?v=36';
+import { makeSea, stepSea } from './sea.js?v=36';
+import { formName } from './real.js?v=35';
+import { setDownHerd, setDownNear } from './firstherd.js?v=3';
 import { startFence } from './fence.js?v=1';
 
 // (the charts' samples: twice a day; the plants regrow five times a day; the scent fades ten times a day: ticks, from the clock)

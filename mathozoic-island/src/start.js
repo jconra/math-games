@@ -5,14 +5,14 @@
 // A saved game, ?at=, ?quick and ?hold have no slides: main.js is asked for at once, and starts behind the turning rings as it always has.
 //   window.__start, for the rigs: { took, deck, next(), back(), pick(k), done, frames }
 import { STAGE, MELT } from './stage.js?v=1';
-import { RULES } from './rules.js?v=4';
-import { openSave } from './save.js?v=2';
+import { RULES } from './rules.js?v=5';
+import { openSave } from './save.js?v=3';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), T = window.__start = { took: {}, frames: [] }, took = (k) => { T.took[k] ??= Math.round(performance.now()); };
 const SAVE = openSave({ rules: RULES, fresh: Q.has('new'), you: Q.get('you') });
-took('begun'); if (SAVE.island || Q.has('at') || Q.has('quick') || Q.has('hold')) { rings(); import('./main.js?v=15'); } else slides().catch((e) => {
+took('begun'); if (SAVE.island || Q.has('at') || Q.has('quick') || Q.has('hold')) { rings(); import('./main.js?v=16'); } else slides().catch((e) => {
   // (no slides after all: a file did not come, say. The game is made as it is without them, behind the rings; the console says why)
-  console.error(e); if (STAGE.on) return window.__oops?.(e.stack || e.message || e); rings(); import('./main.js?v=15');
+  console.error(e); if (STAGE.on) return window.__oops?.(e.stack || e.message || e); rings(); import('./main.js?v=16');
 });
 function rings() { $('wait').classList.remove('later'); }
 
@@ -80,5 +80,5 @@ async function slides() {
     scene, camera, renderer, room, beam, draw });
 
   // ── the first picture ──
-  fit(); paint(true); draw(); took('drawn'); document.body.classList.add('slides'); $('wait').classList.add('gone', 'at-once'); setTimeout(() => { $('wait').style.display = 'none'; }, 300); requestAnimationFrame((t) => { took('shown'); loop(t); setTimeout(() => import('./main.js?v=15').catch((e) => window.__oops?.(e.stack || e.message || e)), 0); });
+  fit(); paint(true); draw(); took('drawn'); document.body.classList.add('slides'); $('wait').classList.add('gone', 'at-once'); setTimeout(() => { $('wait').style.display = 'none'; }, 300); requestAnimationFrame((t) => { took('shown'); loop(t); setTimeout(() => import('./main.js?v=16').catch((e) => window.__oops?.(e.stack || e.message || e)), 0); });
 }

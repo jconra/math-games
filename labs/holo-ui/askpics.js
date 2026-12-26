@@ -121,10 +121,11 @@ const DRAW = {
 // a small triceratops's head, side on, in a few strokes
 function triceratops(g, x, y, s) { const q = (L) => L.map(([a, b]) => [x + a * s, y + b * s]); line(g, q([[0.1, 0.52], [-0.45, 0.5], [-0.86, 0.34], [-0.95, 0.12], [-0.78, -0.02], [-0.42, -0.12], [-0.2, -0.26], [0.02, -0.62], [0.42, -0.86], [0.78, -0.72], [0.96, -0.36], [0.92, 0.08], [0.7, 0.42], [0.4, 0.5], [0.1, 0.52]]), 1.3); line(g, q([[-0.2, -0.24], [-0.62, -0.78], [-0.02, -0.52]]), 1.2); line(g, q([[-0.72, -0.04], [-0.84, -0.32], [-0.56, -0.09]]), 1.1); line(g, q([[0.02, -0.5], [0.2, 0], [0.12, 0.5]]), 0.9, INK.soft); line(g, q([[-0.9, 0.2], [-0.5, 0.26], [-0.28, 0.2]]), 0.9, INK.soft); g.beginPath(); g.arc(x - 0.2 * s, y - 0.03 * s, 0.05 * s, 0, TAU); g.fillStyle = HOT; g.fill(); }
 
+export { DRAW, SHAPE, FILL };          // (a file of its own may add a picture, or a thing to count: makepics.js)
 export const drawPic = (g, p, x, y, w, h, k = null) => DRAW[p.type](g, p, x, y, w, h, k);
 export const isWide = (p) => !['trunk', 'cubes', 'slab'].includes(p.type);
 export const heightOf = (p) => { switch (p.type) {
-  case 'rows': return clamp(p.rows * 17, 62, 158); case 'board': return clamp(workOf(p.sum).board.rows * 21, 80, 132); case 'counters': return p.a + (p.mode === 'add' ? p.b : 0) > 10 ? 96 : 62; case 'cubes': return 122; case 'slab': return clamp(20 + (p.b + (p.over?.[1] || 0)) * 36, 96, 138); case 'trunk': return p.d > 6 && p.ticks ? 124 : 112; case 'area': return 108; case 'bar': return 92; default: return 76; } };
+  case 'rows': return clamp(p.rows * 17, 62, 158); case 'board': return clamp(workOf(p.sum).board.rows * 21, 80, 132); case 'counters': return p.a + (p.mode === 'add' ? p.b : 0) > 10 ? 96 : 62; case 'cubes': return 122; case 'slab': return clamp(20 + (p.b + (p.over?.[1] || 0)) * 36, 96, 138); case 'trunk': return p.d > 6 && p.ticks ? 124 : 112; case 'area': return 108; case 'bar': return 92; default: return p.high ?? 76; } };
 // a sentence in lines: a number keeps its unit, its fraction and its "=" with it, and no line is one tiny word left over
 export function flow(text, size, width) {
   const out = wrap(String(text).replace(/(\d) (?=\d+\/\d|(?:ft|in|lb)\b)/g, '$1_').replace(/= (?=[\d?])/g, '=_'), size, width), n = out.length, cut = n > 1 ? out[n - 2].lastIndexOf(' ') : -1;

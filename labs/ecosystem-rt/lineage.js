@@ -8,7 +8,7 @@
 // tree. Before that, a female already prefers mates whose genes are near her own.
 // The same yearly look records each species' average and spread for every gene (the trait charts draw them).
 import { NG, G, geneName } from './traits.js?v=34';
-import { SPECIES } from './species.js?v=35';
+import { SPECIES } from './species.js?v=36';
 import { TPY } from './world.js?v=35';
 
 const SAMPLE_MOST = 260;

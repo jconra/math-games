@@ -11,11 +11,11 @@
 // THE PAGE OWNS the renderer (its size, sharpness, tone curve and exposure), the camera and the one sun (its own can be handed in);
 // this piece never sets any of the renderer's settings.
 import * as THREE from 'three';
-import { settingsWith } from '../ecosystem-rt/settings.js?v=35';
-import { STRIDE, DOING, formLen, formAdult } from '../ecosystem-rt/animals.js?v=35';
-import { formName } from '../ecosystem-rt/real.js?v=34';
+import { settingsWith } from '../ecosystem-rt/settings.js?v=36';
+import { STRIDE, DOING, formLen, formAdult } from '../ecosystem-rt/animals.js?v=36';
+import { formName } from '../ecosystem-rt/real.js?v=35';
 import { TPD, TICK, setClock, timeOfDay } from '../ecosystem-rt/world.js?v=35';
-import { SPECIES } from '../ecosystem-rt/species.js?v=35';
+import { SPECIES } from '../ecosystem-rt/species.js?v=36';
 import { capsuleOf } from '../ecosystem-rt/physics.js?v=35';
 import { tableWith } from '../ecosystem-rt/costs.js?v=35';
 import { loadLand } from '../ecosystem-rt/island.js?v=34';
@@ -24,7 +24,7 @@ import { installAir, setAir, airOn, noLift } from './air.js?v=2';
 import { makeCloudSky } from './cloudSky.js?v=1';
 import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } from './daylight.js?v=1';
 import { groundSteps, groundAt, seabedAt } from './terrain.js?v=11';
-import { plantSteps, librarySteps, FORM, LAWN } from './plants.js?v=50';
+import { plantSteps, librarySteps, FORM, LAWN } from './plants.js?v=51';
 import { loadModels, Body, flatSteps, makeDots, standInGeometry } from './bodies.js?v=17';
 import { makeCrowd } from './driver.js?v=6';
 import { turnStep, mostTurn, wrap } from './turn.js?v=9';
@@ -32,7 +32,7 @@ import { makeLieLow } from './lielow.js?v=1';
 import { makeStance } from './keepclear.js?v=1';
 import { makeNotice, eatsPlants } from './notice.js?v=1';
 import { pickTiers, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
-import { modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=3';
+import { modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=4';
 import { makeSeaLook } from './sea.js?v=3';
 import { makeDinoSound, SEA_BREATH } from './sound.js?v=7';
 import { topSteps, topNow, topPlace, makeBreaches } from './breath.js?v=3';
@@ -40,12 +40,12 @@ import { inClearing } from './clearing.js?v=1';
 import { drain, gently, nextFrame } from './steps.js?v=1';
 import { makeStore, numberOf, bushId, waterHere } from './gather.js?v=2';
 import { makeSight } from './sight.js?v=1';
-import { makeFelled } from './felled.js?v=4';
-import { makeBerries } from './berries.js?v=4';
+import { makeFelled } from './felled.js?v=5';
+import { makeBerries } from './berries.js?v=5';
 import { boulderSteps } from './boulders.js?v=3';
 import * as dials from './dials.js?v=3';
-import { makeFencing } from './fencing.js?v=1';
-import { herdSteps, nearOf } from './firstsight.js?v=1';
+import { makeFencing } from './fencing.js?v=2';
+import { herdSteps, nearOf } from './firstsight.js?v=2';
 
 export { inClearing, levelFor, LANDING } from './clearing.js?v=1';
 export { airOn };   // (for a page's own pass that lays an off-screen picture on the screen: README)
@@ -103,10 +103,10 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   let S = settings || settingsWith({}); if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r };
   let post, engineHere = null;
   if (!worker) {
-    const { makeEngine } = await import('../ecosystem-rt/engine.js?v=36');
+    const { makeEngine } = await import('../ecosystem-rt/engine.js?v=37');
     const E = makeEngine((m) => onMsg(m), { budget: 8 }); post = (m) => E.handle(m); engineHere = E;
   } else {
-    const w = hour == null ? new Worker(new URL('../ecosystem-rt/worker.js?v=36', import.meta.url), { type: 'module' }) : new Worker(new URL('./runworker.js?v=3', import.meta.url), { type: 'module' });
+    const w = hour == null ? new Worker(new URL('../ecosystem-rt/worker.js?v=37', import.meta.url), { type: 'module' }) : new Worker(new URL('./runworker.js?v=4', import.meta.url), { type: 'module' });
     w.onmessage = (e) => onMsg(e.data); w.onerror = (e) => onTrouble('The simulation stopped: ' + (e.message || 'could not start'));
     post = (m) => w.postMessage(m);
   }
@@ -227,7 +227,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const store = makeStore({ land: LAND, saved }); if (store.refused) onTrouble('The saved island was left out: it is from ' + store.refused); let clockTop = null;
   // (slice 3, a fence: fencing.js. Saved in the same lump, beside what is gathered; an island from before there were fences has none. Its drawing is asked for when the first is)
   const fencing = makeFencing({ L, saved: saved && !store.refused ? saved.fences : null, clearing, near: (x, z, r) => near(x, z, r), heightAt, waterDepthAt, post: (m) => post(m), onTrouble, draw: async () => {
-    const { makeFencework } = await import('./fencework.js?v=1'); while (!plants) await nextFrame(); const B = dials.BUILT, w = makeFencework({ L, land, group, flora: plants.flora, fine: B.fenceFine.step, full: B.fenceFull.value, ground: D.ground.value, tier: D.soil.value });
+    const { makeFencework } = await import('./fencework.js?v=2'); while (!plants) await nextFrame(); const B = dials.BUILT, w = makeFencework({ L, land, group, flora: plants.flora, fine: B.fenceFine.step, full: B.fenceFull.value, ground: D.ground.value, tier: D.soil.value });
     if (isle.ready) await Promise.all(w.sample().map((m) => renderer.compileAsync(m, camera, scene))); return w; } });
   // (the run's way to the hour asked for is not time spent here: the first moment it is there is where the counting begins)
   function islandDays(t) { if (hour != null && t < startTick) clockTop = null; else if (clockTop === null || waiting || until !== null || t < clockTop - TPD) clockTop = t; else if (t > clockTop) { store.tick((t - clockTop) / TPD); clockTop = t; } }

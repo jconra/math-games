@@ -25,6 +25,9 @@ export const RULES = {
   // never from the tree you stand at; its wood does)
   // STAND-IN: what a tree gives, by how thick it is (metres from its middle to its bark): [this thin, so many logs] to [this thick, so many]
   wood: { thin: [0.15, 2], thick: [1.0, 8] },
+  // STAND-IN: the thickest trunk each axe goes through, in metres from its middle to its bark (an axe not named here cuts any). The game's maker, 2026-12-25: "a stone
+  // axe only cuts thin trees, and a thick one needs a better axe". A question's numbers have nothing to do with it: they fit the player
+  cuts: { axe: 0.35 },
   // STAND-IN: what a boulder gives: so many stones for each piece it breaks into (the island's own number of pieces, by its size). One smaller than `least`
   // or bigger than `most` metres across cannot be split
   stone: { each: 1, least: 1.2, most: 9 },

@@ -19,7 +19,7 @@
 //   G.names    [{ t, at: { x, z }, hot }] on the large one    G.says { left, key, right }: the small words along its foot (key: what mark 1 is; '' for none)
 //   M.read(near, far), M.warm(on, camera), M.show(on), M.open, M.drag(points), M.layout(W, H, [x, y] the small one's middle), M.update(dt, camera, yaw, is the small one shown, dots a point)
 import * as THREE from 'three';
-import { Panel, HU, LIGHT } from './holo.js?v=3';
+import { Panel, HU, LIGHT } from './holo.js?v=4';
 import { drawFrame, glow, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=2';
 import { on } from './dials.js?v=2';

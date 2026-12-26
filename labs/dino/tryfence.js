@@ -4,7 +4,7 @@
 //   const FL = makeFenceLab({ THREE, isle, scene, camera, canvas, C, me, tier })
 //   each frame FL.frame(dt) -> true: the camera is this file's, the walker stands;   FL.tap(e) -> true: a click it has used;   FL.key(code)
 import { makeMenus } from '../ecosystem-rt/windows.js?v=34';
-import { SPECIES } from '../ecosystem-rt/species.js?v=35';
+import { SPECIES } from '../ecosystem-rt/species.js?v=36';
 import { makeCamera } from './orbit.js?v=1';
 import { BUILT } from './dials.js?v=3';
 
