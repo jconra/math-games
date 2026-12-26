@@ -1,16 +1,16 @@
 // What lies loose on the island (slice 4): the plain rules (loose.js), the shapes (looseshape.js), what is taken and kept (gather.js). No page.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url'; import path from 'node:path';
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
-import { plantJungle, drawnHeight, KINDS } from '../jungle.js?v=6';
+import { plantJungle, drawnHeight, KINDS } from '../jungle.js?v=7';
 import { inClearing, LANDING } from '../clearing.js?v=2';
 import { makeLoose, thicker, THICK, SIZE, WADE, KINDS3, SHAPES } from '../loose.js?v=1';
 import { shapesOf, poseOf, shapeOf, turned } from '../looseshape.js?v=1';
-import { makeStore, looseKind, looseId, DAYS, WOOD, VERSION } from '../gather.js?v=2';
+import { makeStore, looseKind, looseId, DAYS, WOOD, VERSION } from '../gather.js?v=3';
 import { inStone } from '../rock.js?v=2';
 import { onFoot } from '../landing.js?v=1';
 import { things } from '../walk.js?v=3';
 import { GRASS_RISE, GRASS_LAY, GRASS_STEP } from '../reach.js?v=2';
-import { BUILT, DIALS } from '../dials.js?v=4';
+import { BUILT, DIALS } from '../dials.js?v=5';
 
 const L0 = await loadLand('dino-island-seed7', path.join(path.dirname(fileURLToPath(import.meta.url)), '../../ecosystem-rt/lands')), cut = (n) => inClearing(L0, { ...LANDING[n], r: 12.5 });
 const P0 = plantJungle(L0, { step: 1, more: 1, loose: true }), S0 = makeLoose({ L: L0, planted: P0 }), SPOTS = LANDING.map((p) => [p.x, p.z]).concat([[0, 0], [-1200, 300], [600, 1200], [1500, 100], [-400, -1100]]);

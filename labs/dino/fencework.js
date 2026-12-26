@@ -19,7 +19,7 @@
 import * as THREE from 'three';
 import { LOOKS, GATE, turnOf, railsFor } from './fence.js?v=2';
 import { GROUND_STEPS, morphBand } from './land.js?v=7';
-import { drawnHeight } from './jungle.js?v=6';
+import { drawnHeight } from './jungle.js?v=7';
 import { barkIndex } from '../flora/lib/cells.js?v=50';
 
 // how finely the near mesh is made, by the dial's step (dials.js fenceFine); and the far one, always the same

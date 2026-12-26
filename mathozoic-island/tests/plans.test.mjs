@@ -4,7 +4,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { makePlans, used, MAKES } from '../src/plans.js';
 import { pockets, makeWay } from '../src/pens.js';
 import { fence as labSum, sides, long } from '../../labs/holo-ui/logic.js?v=7';
-import { makeFencing } from '../../labs/dino/fencing.js?v=3';
+import { makeFencing } from '../../labs/dino/fencing.js?v=4';
 
 const LAB = { x: 0, z: 0, r: 12.5, door: [0, 17] };
 // an island of level ground, with the trees and boulders it is given

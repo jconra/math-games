@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { shapesOf, poseOf, shapeOf } from './looseshape.js?v=1';
 import { KINDS3 } from './loose.js?v=1';
-import { looseKind, numberOf } from './gather.js?v=2';
+import { looseKind, numberOf } from './gather.js?v=3';
 import { colours, SHADE_GLSL } from '../erosion/rocklook.js?v=1';
 import { noiseOf } from './land.js?v=7';
 import { GRASS_RISE, GRASS_LAY, GRASS_STEP } from './reach.js?v=2';

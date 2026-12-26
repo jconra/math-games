@@ -7,10 +7,10 @@
 //   B.update(dt, camera);  B.near(x, z, r) -> { boulders, pieces };  B.split(n) -> the handle or null;  B.clear(n, secs);  B.setSeen({ px, fine });  B.seat(ground)
 import * as THREE from 'three';
 import { shapes, shapeSteps, SHAPES, LEVELS, stoneSteps, footOf, breakSteps, Tumble } from './rock.js?v=2';
-import { rockId } from './gather.js?v=2';
+import { rockId } from './gather.js?v=3';
 import { colours, SHADE_GLSL } from '../erosion/rocklook.js?v=1';
 import { noiseOf, GROUND_STEPS } from './land.js?v=7';
-import { drawnHeight } from './jungle.js?v=6';
+import { drawnHeight } from './jungle.js?v=7';
 import { drain } from './steps.js?v=1';
 
 const LEVEL_PX = [0, 32, 100, 330], BAND = 1.5;          // (a stone this many pixels long is drawn at each fineness; it slides to the coarser between that and BAND times it)

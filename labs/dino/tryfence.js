@@ -6,7 +6,7 @@
 import { makeMenus } from '../ecosystem-rt/windows.js?v=34';
 import { SPECIES } from '../ecosystem-rt/species.js?v=36';
 import { makeCamera } from './orbit.js?v=1';
-import { BUILT } from './dials.js?v=4';
+import { BUILT } from './dials.js?v=5';
 
 export function makeFenceLab({ THREE, isle, scene, camera, canvas, C, me, tier = null }) {
   const F = isle.fence, S = { mode: 'walk', pick: '', points: [], closed: false, gates: new Set(), look: F.look, id: null, queue: [], wait: 0, said: '' };

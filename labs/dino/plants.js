@@ -21,11 +21,11 @@
 import * as THREE from 'three';
 import { IslandFlora, VARIED } from './kinds.js?v=6';
 import { islandRecipes, ISLAND_LEAVES } from './leaves.js?v=3';
-import { KINDS, TREES, TRUNK_SHARE, jungleSteps, floorSpots, drawnHeight } from './jungle.js?v=6';
+import { KINDS, TREES, TRUNK_SHARE, jungleSteps, floorSpots, drawnHeight } from './jungle.js?v=7';
 import { drain } from './steps.js?v=1';
 import { grassSpots, GROUND_STEPS } from './land.js?v=7';
 import { broadSlopes } from './hills.js?v=1';
-import { treeId, givesWood } from './gather.js?v=2';
+import { treeId, givesWood } from './gather.js?v=3';
 import { PX, GRASS_RISE, GRASS_LAY, treeReach, relayTrees, relayGrass, grassNear } from './reach.js?v=2';
 
 // for each quality: the form drawn near (whole), the picture's size beyond it (far: the library's FAR, which also says

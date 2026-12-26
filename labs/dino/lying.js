@@ -5,7 +5,7 @@
 //                   near(x, z, r) }
 import { looseSteps, THICK } from './loose.js?v=1';
 import { makeLoosework } from './loosework.js?v=1';
-import { BUILT, on } from './dials.js?v=4';
+import { BUILT, on } from './dials.js?v=5';
 
 export function makeLying({ L, land, group, renderer, store, heightAt, options, onTrouble = () => {} }) {
   const offs = []; let planted = null, S = null, W = null, thick = options.thick || THICK, glint = !!options.glint;

@@ -1,6 +1,6 @@
 // Your partner and your fences (src/through.js): through the gate by themselves, the gate left as it was, never through a fence, and nothing at all while no fence is in the way.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { makeThrough, crosses } from '../src/through.js'; import { makePlans } from '../src/plans.js'; import { makeFencing } from '../../labs/dino/fencing.js?v=3';
+import { makeThrough, crosses } from '../src/through.js'; import { makePlans } from '../src/plans.js'; import { makeFencing } from '../../labs/dino/fencing.js?v=4';
 
 const LAB = { x: 0, z: 0, r: 12.5, door: [0, 17] };
 function world(points, from, to, { open = false } = {}) {

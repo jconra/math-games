@@ -24,7 +24,7 @@ import { installAir, setAir, airOn, noLift } from './air.js?v=2';
 import { makeCloudSky } from './cloudSky.js?v=1';
 import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } from './daylight.js?v=1';
 import { groundSteps, groundAt, seabedAt } from './terrain.js?v=12';
-import { plantSteps, librarySteps, FORM, LAWN } from './plants.js?v=52';
+import { plantSteps, librarySteps, FORM, LAWN } from './plants.js?v=53';
 import { loadModels, Body, flatSteps, makeDots, standInGeometry } from './bodies.js?v=18';
 import { makeCrowd } from './driver.js?v=6';
 import { turnStep, mostTurn, wrap } from './turn.js?v=9';
@@ -38,13 +38,13 @@ import { makeDinoSound, SEA_BREATH } from './sound.js?v=8';
 import { topSteps, topNow, topPlace, makeBreaches } from './breath.js?v=3';
 import { inClearing } from './clearing.js?v=2';
 import { drain, gently, nextFrame } from './steps.js?v=1';
-import { makeStore, numberOf, bushId, waterHere } from './gather.js?v=2';
+import { makeStore, numberOf, bushId, waterHere } from './gather.js?v=3';
 import { makeSight } from './sight.js?v=1';
-import { makeFelled } from './felled.js?v=6';
-import { makeBerries } from './berries.js?v=6';
-import { boulderSteps } from './boulders.js?v=4';
-import * as dials from './dials.js?v=4';
-import { makeFencing } from './fencing.js?v=3';
+import { makeFelled } from './felled.js?v=7';
+import { makeBerries } from './berries.js?v=7';
+import { boulderSteps } from './boulders.js?v=5';
+import * as dials from './dials.js?v=5';
+import { makeFencing } from './fencing.js?v=4';
 import { herdSteps, nearOf } from './firstsight.js?v=3';
 
 export { inClearing, levelFor, LANDING } from './clearing.js?v=2';
@@ -227,7 +227,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const store = makeStore({ land: LAND, saved }); if (store.refused) onTrouble('The saved island was left out: it is from ' + store.refused); let clockTop = null;
   // (slice 3, a fence: fencing.js. Saved in the same lump, beside what is gathered; an island from before there were fences has none. Its drawing is asked for when the first is)
   const fencing = makeFencing({ L, saved: saved && !store.refused ? saved.fences : null, clearing, near: (x, z, r) => near(x, z, r), heightAt, waterDepthAt, post: (m) => post(m), onTrouble, draw: async () => {
-    const { makeFencework } = await import('./fencework.js?v=3'); while (!plants) await nextFrame(); const B = dials.BUILT, w = makeFencework({ L, land, group, flora: plants.flora, fine: B.fenceFine.step, full: B.fenceFull.value, ground: D.ground.value, tier: D.soil.value });
+    const { makeFencework } = await import('./fencework.js?v=4'); while (!plants) await nextFrame(); const B = dials.BUILT, w = makeFencework({ L, land, group, flora: plants.flora, fine: B.fenceFine.step, full: B.fenceFull.value, ground: D.ground.value, tier: D.soil.value });
     if (isle.ready) await Promise.all(w.sample().map((m) => renderer.compileAsync(m, camera, scene))); return w; } });
   const lying = Lying ? Lying.makeLying({ L, land, group, renderer, store, heightAt, options: loose === true ? {} : loose, onTrouble }) : null;
   // (the run's way to the hour asked for is not time spent here: the first moment it is there is where the counting begins)

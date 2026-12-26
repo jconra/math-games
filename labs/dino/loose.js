@@ -13,8 +13,8 @@
 // land; a stick or a hung vine: a tree and which of its pieces), and each spot its own number between 0 and 1: something lies there if that is under what the
 // table below says for that ground. So nothing hangs on the quality, on the clearing cut or on how somebody walked there; and a thicker table only adds: it
 // never moves a thing, nor gives it another name.
-import { WOOD, looseId } from './gather.js?v=2';
-import { KINDS, drawnHeight } from './jungle.js?v=6';
+import { WOOD, looseId } from './gather.js?v=3';
+import { KINDS, drawnHeight } from './jungle.js?v=7';
 import { inStone, SPAN } from './rock.js?v=2';
 import { drain } from './steps.js?v=1';
 

@@ -3,7 +3,7 @@
 import test from 'node:test'; import { readFileSync } from 'node:fs'; import assert from 'node:assert/strict';
 import { inFront, sideOf, woodOf, stonesOf, berriesOf, swingsBy, tooThick, fallWay, inLane, watchFrom, roundTo, offBoots, SEE } from '../src/reach.js';
 import { RULES } from '../src/rules.js'; import { tidy } from '../src/save.js';
-import { store, fits, add, count } from '../../labs/holo-ui/logic.js?v=7'; import { makeStore } from '../../labs/dino/gather.js?v=2';
+import { store, fits, add, count } from '../../labs/holo-ui/logic.js?v=7'; import { makeStore } from '../../labs/dino/gather.js?v=3';
 import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js';
 const me = { x: 0, z: 0 }, tree = (x, z, r = 0.3, id = 't1') => ({ kind: 'tree', id, x, z, r, height: 15 }), seed = (n) => () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
 
