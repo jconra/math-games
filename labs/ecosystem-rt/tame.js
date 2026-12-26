@@ -21,6 +21,7 @@ import { PLANT_KCAL } from './costs.js?v=35';
 import { makeAnimal, fitGenes, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, COURT, FOLLOW, HERD, GUARD, RIVAL, SHOW, BOUT, CALLING } from './animals.js?v=36';
 import { goTo, steer, turnTo, stop, gain, wake, speedFor, hookFolk, CAUSES, WHY_STAND, WHY_BEHIND, WHY_STAND_WITH, WHY_TO_MOTHER, WHY_BETWEEN, WHY_HELD_OUT, WHY_FED, WHY_STARTLED, WHY_WITH_YOU, WHY_STAYS } from './behaviour.js?v=36';
 import { eatsPlants } from './firstherd.js?v=4';
+import { inObstacle } from './physics.js?v=35';
 import { TAME } from './tamerules.js?v=1';          // (every number, the stand-ins)
 export { TAME };
 
@@ -115,7 +116,13 @@ function mindFolk(sim, a) {
 export const apartOf = (m, f) => (f.kind === 'hand' ? 0 : f.kind === 'trough' ? (m.tame ? 0 : TAME.apart.trough * (1 - m.trust)) : TAME.apart.least + (TAME.apart.tame - TAME.apart.least) * m.trust);
 // (which way round the food there is ground for it to stand on: by the lab, a cliff or deep water not every side is; radians from the side it comes from, null: none)
 const ROUND = [0, 0.4, -0.4, 0.7, -0.7, 1.2, -1.2, 1.8, -1.8, 2.5, -2.5, Math.PI];
-function sideOf(sim, a, m, f, ang) { for (const t of ROUND) { if (f.kind === 'hand' && Math.abs(t) > 0.7) break; const x = f.x + Math.cos(ang + t) * m.out, y = f.y + Math.sin(ang + t) * m.out; if (sim.world.canWalk(x, y, a) && labAt(sim, a, x, y) <= 0) return t; } return null; }
+const fits = (sim, a, f, m, w) => { const x = f.x + Math.cos(w) * m.out, y = f.y + Math.sin(w) * m.out, O = sim.world.obstacles; return sim.world.canWalk(x, y, a) && !(O && sim.T.trees > 0 && inObstacle(O, sim.T, x, y, w + Math.PI, a.bodyS, a.bodyR, a.m)); };
+function sideOf(sim, a, m, f, ang) {
+  if (m.side !== undefined && m.sideOf === f.id && fits(sim, a, f, m, m.side)) return m.side - ang; m.side = undefined; const most = f.kind === 'hand' ? 0.7 : Math.PI;      // (the side it has chosen it keeps, while that is free)
+  for (const t of ROUND) if (Math.abs(t) <= most && fits(sim, a, f, m, ang + t)) { if (t) { m.side = ang + t; m.sideOf = f.id; } return t; }
+  // (a trunk or a stone on every side: as near as it gets from here, if that is ground at all, and not the lab's)
+  const c = sim.world.clearing; for (const t of ROUND) { const x = f.x + Math.cos(ang + t) * m.out, y = f.y + Math.sin(ang + t) * m.out; if (Math.abs(t) <= most && sim.world.canWalk(x, y, a) && !(c && Math.hypot(x - c.x, y - c.y) < c.r + a.bodyR)) return t; } return null;
+}
 // (the lab's own ground, which no animal walks on, physics.js clearingPosts: how far inside its edge a body's middle would be there; and the place at that edge nearest to x, y: round it, if that is on the other side; for the lab's very middle, on the animal's own side)
 const labAt = (sim, a, x, y) => { const c = sim.world.clearing; return c ? c.r + a.bodyS + a.bodyR + 0.2 - Math.hypot(x - c.x, y - c.y) : -1; };
 function outside(sim, a, x, y) { if (labAt(sim, a, x, y) <= 0) return [x, y]; const c = sim.world.clearing, far = Math.hypot(x - c.x, y - c.y) > c.r * 0.35, w = far ? Math.atan2(y - c.y, x - c.x) : Math.atan2(a.y - c.y, a.x - c.x), R = c.r + a.bodyS + a.bodyR + 0.6; return [c.x + Math.cos(w) * R, c.y + Math.sin(w) * R]; }

@@ -11,7 +11,7 @@ export const TAME = {
   // hurt by a hunter with someone it was beginning to trust within `by` metres: so much gone. Trust does not fade by itself (`fade`, a day of the island's); a tame one stays tame
   scare: { fast: 2.6, near: 13, lose: 0.1, off: 9, again: 6 }, hurt: { by: 40, lose: 0.25 }, fade: 0,
   // food put down: it comes only while people are at least so far from the food, metres, with no trust and with all of it (a trough: `trough`)
-  apart: { least: 9, tame: 1.5, trough: 6 },
+  apart: { least: 7, tame: 1.5, trough: 6 },
   // seconds: the first look before it comes, a stop on the way, its mouth at the food, chewing, how long it waits for more
   look: [1.2, 3], stop: [1.5, 3.5], eat: 3, chew: [4, 6], ask: [9, 15],
   // the stops on its way, as shares of the way still to go, by its trust: none any more above `bold`
