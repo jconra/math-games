@@ -28,7 +28,7 @@ export function sitter(c, def, seat, nr, floor, floorAt, was = null) {
   // (the women's sitting clip holds the legs out straight, as on a low bench: here their feet are put on the floor, the knees bent, each a
   // little differently)
   const spot = (out, a, b, y) => out.set(S.at.x + f[0] * a + f[1] * b, y, S.at.z + f[1] * a - f[0] * b), ahead = [f[0], 0, f[1]];
-  if (c.body === 'f') { const g = (a, b) => spot(new THREE.Vector3(), a, b, floor + 0.085), k = [0.4, 0.46, 0.34][nr % 3]; M.bed = { crouch: true, hipsStay: true, k: 1, footK: 1, legs: 1, lean: 0, roll: 0, out: 0.12, feet: [g(k, 0.1), g(k - 0.07 + (nr % 2) * 0.12, -0.1)], pole: new THREE.Vector3(f[0], 0.55, f[1]), ahead: new THREE.Vector3(f[0], 0, f[1]) }; }
+  if (c.body === 'f') { const g = (a, b) => spot(new THREE.Vector3(), a, b, floor + 0.085), k = [0.4, 0.46, 0.43][nr % 3]; M.bed = { crouch: true, hipsStay: true, k: 1, footK: 1, legs: 1, lean: 0, roll: 0, out: 0.12, feet: [g(k, 0.1), g(k - 0.07 + (nr % 2) * 0.12, -0.1)], pole: new THREE.Vector3(f[0], 0.55, f[1]), ahead: new THREE.Vector3(f[0], 0, f[1]) }; }
   // (the hands: on the table, just past its edge in front of them; up to say they are ready)
   let t = was ? was.t : Math.random() * 5, want = null, late = 0; const H = {}, edge = def.hands !== 'one' ? null : surfaceAhead(floorAt, [S.at.x, floor, S.at.z], S.heading, { from: 0.2, to: 0.9, lo: 0.6, hi: 0.95 }), rest = edge && { at: [S.at.x + f[0] * edge.d, edge.y + 0.02, S.at.z + f[1] * edge.d], heading: S.heading, apart: 0.24 }, knees = def.hands !== 'lap' && { hands: [0.11, -0.13].map((b, i) => [S.at.x + f[0] * (0.27 + (i ^ (nr & 1)) * 0.05) + f[1] * b, S.at.y + 0.17, S.at.z + f[1] * (0.27 + (i ^ (nr & 1)) * 0.05) - f[0] * b]), fingers: [ahead, ahead] };
   const look = was ? was.look.clone() : new THREE.Vector3().copy(S.head).add(new THREE.Vector3(f[0] * 3, -0.2, f[1] * 3)), aim = look.clone(); S.look = look; Object.defineProperty(S, 't', { get: () => t });
@@ -50,7 +50,7 @@ export function sitter(c, def, seat, nr, floor, floorAt, was = null) {
     if (Math.abs(turns - turned) < 1e-4) return; turned += (turns - turned) * (1 - Math.exp(-dt * 3.2)); if (Math.abs(turns - turned) < 2e-3) turned = turns; lay();
   }
   function lay() {
-    const h = S.heading + turned; f[0] = ahead[0] = Math.sin(h); f[1] = ahead[2] = Math.cos(h); c.root.rotation.set(0, h, 0); const B = M.bed; if (B) { const k = [0.4, 0.46, 0.34][nr % 3]; spot(B.feet[0], k, 0.1, floor + 0.085); spot(B.feet[1], k - 0.07 + (nr % 2) * 0.12, -0.1, floor + 0.085); B.pole.set(f[0], 0.55, f[1]); B.ahead.set(f[0], 0, f[1]); }
+    const h = S.heading + turned; f[0] = ahead[0] = Math.sin(h); f[1] = ahead[2] = Math.cos(h); c.root.rotation.set(0, h, 0); const B = M.bed; if (B) { const k = [0.4, 0.46, 0.43][nr % 3]; spot(B.feet[0], k, 0.1, floor + 0.085); spot(B.feet[1], k - 0.07 + (nr % 2) * 0.12, -0.1, floor + 0.085); B.pole.set(f[0], 0.55, f[1]); B.ahead.set(f[0], 0, f[1]); }
     if (knees) knees.hands.forEach((q, i) => { const a = 0.27 + (i ^ (nr & 1)) * 0.05, b = [0.11, -0.13][i]; q[0] = S.at.x + f[0] * a + f[1] * b; q[2] = S.at.z + f[1] * a - f[0] * b; });
   }
   if (turned) lay();

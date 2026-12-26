@@ -86,7 +86,7 @@ async function slides() {
   // hand is still on the slides; then the game. Without them (a file did not come) the choice goes on by the pictures, and main.js makes the two of you
   async function more() {
     pictures.first(); openRoom(fetch(WHOLE)).then((all) => STAGE.frame(() => { if (over) return; room.whole(all); G.whole = true; took('whole'); })).catch((e) => console.warn('Mathozoic Island: the rest of the room did not come', e));
-    try { const { makeTable } = await import('./table.js?v=1'); if (!over) { const N = G.table = STAGE.table = makeTable({ renderer, scene, camera, env: room.env, lab: { matrix: plan, heading: at.heading, y: at.y }, looks: P.look, first: () => P.id, turn: () => new Promise((go) => STAGE.frame(() => setTimeout(go, 0))), onHere: (id) => took('here ' + id) }), all = N.all.then(() => took('everyone')); if (Q.get('order') !== 'together') await all; } } catch (e) { console.error(e); G.table = STAGE.table = null; }
+    try { const { makeTable } = await import('./table.js?v=1'); if (!over) { const N = G.table = STAGE.table = makeTable({ renderer, scene, camera, env: room.env, lab: { matrix: plan, heading: at.heading, y: at.y }, looks: P.look, first: () => P.id, turn: () => new Promise((go) => STAGE.frame(() => setTimeout(go, 0))), onHere: (id) => took('here ' + id) }); await N.all; took('everyone'); } } catch (e) { console.error(e); G.table = STAGE.table = null; }
     import('./main.js?v=16').catch((e) => window.__oops?.(e.stack || e.message || e));
   }
 }
