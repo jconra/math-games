@@ -89,7 +89,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
 
   // ── a tree or a boulder while you carry no axe ──
   gather.bare = {
-    sign(t, S) { const n = next(pack), made = n.make && goesIn(pack, n.make); if (n.make) { S.text = made ? 'Make ' + AN(nameOf(n.make)) : FULL; S.dull = false; S.key = input.touch ? 'Tap' : 'E'; } else { S.dull = true; S.key = input.touch ? 'Tap' : 'E'; S.text = CHOSEN.tells === 'A' ? 'Needs an axe: ' + wants(pack) : 'Needs an axe'; } },
+    sign(t, S) { const n = next(pack), made = n.make && goesIn(pack, n.make); if (n.make) { S.text = made ? 'Make ' + AN(nameOf(n.make)) : FULL; S.dull = false; S.key = input.touch ? 'Tap' : 'E'; } else { S.dull = true; S.key = input.touch ? 'Tap' : 'E'; S.text = CHOSEN.tells === 'A' ? 'Needs an axe' + (carry.A.W < 560 ? '\n' : ': ') + wants(pack) : 'Needs an axe'; } },
     use(t) { const n = next(pack); if (!n.make) return; if (!goesIn(pack, n.make)) { carry.room(); return; } start(n.make); },
   };
 
@@ -149,7 +149,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   camera.rotation.reorder('YXZ'); const P0 = new THREE.Vector3(), seen = view.update; view.update = (dt, o) => { seen(dt, o); if (way !== 'B') { K.look(dt, camera); return; } P0.copy(camera.position); const p0 = camera.rotation.x; K.look(dt, camera); const k = clamp((view.back - 1.5) / 0.9) * (1 - view.k); if (k < 1) { camera.position.lerpVectors(P0, V.copy(camera.position), k); camera.rotation.x = p0 + (camera.rotation.x - p0) * k; } const y = floor(camera.position.x, camera.position.z) + 0.3; if (camera.position.y < y) camera.position.y = y; };
   let clearK = 0; const work = new THREE.Vector3(); const update = gather.update; gather.update = (dt, o) => {
     update(dt, o); held = gather.held || finger != null; if (soon != null && (soon -= dt) <= 0) { soon = null; start(); }
-    K.update(dt, camera, held && !gather.math); L.update(dt); if (sign && !gather.job && !ask.isOpen) gather.sign = { at: sign.at, up: sign.up, aside: sign.aside, key: input.touch && !gather.math && sign.ok ? 'Hold' : input.touch ? 'Tap' : 'E', text: sign.ok ? (gather.math || input.touch ? 'Make ' : 'Hold to make ') + AN(nameOf(sign.id)) : sign.lack || FULL, dull: !sign.ok && !!sign.lack };
+    K.update(dt, camera, held && !gather.math); L.update(dt); if (sign && !gather.job && !ask.isOpen) gather.sign = { at: sign.at, up: sign.up + (A.tall ? 0.3 : 0), aside: sign.aside, key: input.touch && !gather.math && sign.ok ? 'Hold' : input.touch ? 'Tap' : 'E', text: sign.ok ? (gather.math || input.touch ? 'Make ' : 'Hold to make ') + AN(nameOf(sign.id)) : sign.lack || FULL, dull: !sign.ok && !!sign.lack };
     // (the same for what is to be made as for the tool it takes: what you had in your hand is in it again if you made nothing)
     if (left && idle()) { left = false; if (was && !carry.hand && count(pack, was)) carry.hold(was); }
     if ((looked -= dt) <= 0) { looked = 0.25; if (way === 'B' && (K.up || goal) && !K.hands.given && danger()) { shut(); carry.word('An animal is near', 2.4); }
