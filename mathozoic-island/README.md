@@ -200,6 +200,9 @@ very place it left. None of it is asked for till you are out of the door (`main.
 
 The fence in the world is the island's own (`isle.fence`, `labs/dino/README.md`). What it costs: `fenceFine`, `fenceFull` and `planMarks` in `quality.js`.
 
+Its nine sounds are the Sound Lab's (`sounds.js`, the two lines under "planning and building a fence"): the plan opening and shutting, a post marked, the ring closing (all round you), a post set, a rail laid,
+a piece taken down, the gate opening and shutting (from where it happens). A gate turned round in the middle of its swing still knocks at the first swing's moment: not mended.
+
 ## In the address
 
 `?you=woman` the woman is you, `?q=potato|normal|gaming` pins a tier, `?gov ?govlog ?perf ?auto` the governor's (`shared/GOVERNOR.md`),
@@ -234,4 +237,4 @@ in the opening, and folds away while what you carry, a question's card or the la
 
 ## Not made yet
 
-A start menu, crafting, anything built but a wood fence, sounds for planning and building (their names are in `sounds.js`; the Sound Lab has not got them yet), animals that do more about people than look up at them.
+Crafting, anything built but a wood fence, animals that do more about people than look up at them.
