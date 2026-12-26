@@ -28,7 +28,7 @@ import { makeMeeting, turnsTo, LATE, TALK, LEAD } from './meeting.js?v=2';
 import { roundOff, makeWay, makeGuide, makeArrive } from './guide.js?v=2';
 import { makeFollow } from './follow.js?v=4';
 import { makeComes } from './comes.js?v=1';
-import { within, clearOfDoor, makeWatcher, makeStepIn, makeInside, makeAfterYou, through } from './control.js?v=2';
+import { within, clearOfDoor, makeWatcher, makeStepIn, makeInside, makeAfterYou, through, INSIDE } from './control.js?v=2';
 import { OUT, makeWays, spotNear, roomFor } from './stops.js?v=8';
 import { makeDoor, offer, DOOR } from './door.js?v=3';
 import { makeHands } from './hand.js?v=1';
@@ -122,7 +122,7 @@ const wayTo = (a, b) => { const y = places.window.at.y, w = walls.path(v0.set(a[
 const beside = places.window.beside.map((q) => { const [x, z] = planOf(q); return wayTo(flat(P3([0.05, 0, 8.35])), flat(q)) ? flat(q) : flat(P3([x - 0.1 * Math.sign(x), 0, z + 0.1])); });
 // (the same, worked out a few thousandths of a second at a time: with you in the doorway there may be none, and that takes long to find out)
 const seekTo = (a, b, clearOf, off) => { const y = places.window.at.y, P = walls.plan(new THREE.Vector3(a[0], y, a[1]), new THREE.Vector3(b[0], y, b[1]), { most: 2000, avoid: (x, z) => Math.hypot(x - clearOf[0], z - clearOf[1]) < off }); return { step: (ms) => P.step(ms), get way() { return P.way && !P.way.short ? P.way.map(flat) : null; } }; };
-const arrive = makeArrive({ spots: [...beside, flat(P3([0.05, 0, 8.35])), flat(byDoor)], path: wayTo, there: (p) => clearOfDoor(planOf({ x: p[0], y: 0, z: p[1] })) }), watcher = makeWatcher(), stepIn = makeStepIn(), comes = makeComes({ follow: after, clear: (ax, az, bx, bz) => ways.clear(ax, az, bx, bz, floorOf(ax, az)) }), inside = makeInside({ spots: [...byDoors, ...beside], path: seekTo }), toDoor = makeInside({ spots: byDoors, path: seekTo });
+const arrive = makeArrive({ spots: [...beside, flat(P3([0.05, 0, 8.35])), flat(byDoor)], path: wayTo, there: (p) => clearOfDoor(planOf({ x: p[0], y: 0, z: p[1] })) }), watcher = makeWatcher(), stepIn = makeStepIn(), comes = makeComes({ follow: after, clear: (ax, az, bx, bz) => ways.clear(ax, az, bx, bz, floorOf(ax, az)) }), inside = makeInside({ spots: [...byDoors, ...beside], path: seekTo }), toDoor = makeInside({ spots: byDoors, path: seekTo, passes: INSIDE.passes.slice(0, 1) });
 const roomLight = lab.sets.rooms.solid.envMap, shades = new Map(people.all.map((c) => [c, makeShade(c, lab.lit)])); for (const c of people.all) shine(c, roomLight);
 const meeting = makeMeeting({ lineSecs: (n) => sounds.secs(n) }), opening = makeOpening({ talkSecs: Q.has('quick') ? 1 : meeting.secs, lead: LEAD }), feet = makeFeet({ play: sounds.step });
 
