@@ -46,7 +46,7 @@ import { openSave, makeSaver } from './save.js?v=3';
 import { makeGather } from './gather.js?v=8';
 import { STAGE, MELT } from './stage.js?v=1';
 // (who the two of you are, and up from the table: the start menu's)
-import { CAST, other } from './cast.js?v=1'; import { wayFrom } from './chairs.js?v=1'; import { makeRising } from './rising.js?v=1';
+import { CAST, other } from './cast.js?v=1'; import { wayFrom, narrow } from './chairs.js?v=1'; import { makeRising } from './rising.js?v=1';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), canvas = $('c'), HOLD = Q.has('hold'), clamp = THREE.MathUtils.clamp;
 const LANDED = landing(Q.has('place') ? +Q.get('place') : undefined), TRY = Q.has('at') && !Q.has('save'), SAVE = openSave({ rules: RULES, fresh: Q.has('new') || Q.has('at'), you: Q.get('you') }), BACK = SAVE.island, words = (t) => { t = t.replace(/…$/, ''); if ($('waitwords').textContent !== t) $('waitwords').textContent = t; };
@@ -188,7 +188,7 @@ function partnerStep(dt) {
   if (up('partner') && !(going && !covered)) { const d = turnsTo('partner', nowBeat, lastBeat); RISE.partner.sit(dt, { look: whoAt(d.look), do: d.do }); return; } if (up('partner') && RISE.partner.up(dt, { look: opening.t < 0.7 ? whoAt('you') : null, others })) return;
   if (st === 'talk') { const now = nowBeat, d = turnsTo('partner', now, lastBeat), p = whoAt(d.look); people.walk(dt, partner, null, 0, { face: d.look === 'you' ? face(partner, me.pos) : lab.heading(ROUND), others }); people.heed(partner, p, d.do === 'speak' ? 'speak' : d.do ? 'listen' : null); return; }
   if (!opening.after('dark') && going) {
-    if (!guide.done) { const g = guide.step(dt, { me: flat(partner.pos), you: flat(me.pos), sees, pace: me.speed + 0.1 }); people.walk(dt, partner, g.v ? g.to : null, g.v, { face: g.waits && guide.waited > 0.35 ? face(partner, me.pos) : null, others }); people.heed(partner, g.waits ? whoAt('you') : null); people.hold(partner, null); return; }
+    if (!guide.done) { ways.tight = narrow(...planOf(partner.pos)); const g = guide.step(dt, { me: flat(partner.pos), you: flat(me.pos), sees, pace: me.speed + 0.1 }); people.walk(dt, partner, g.v ? g.to : null, g.v, { face: g.waits && guide.waited > 0.35 ? face(partner, me.pos) : null, others }); people.heed(partner, g.waits ? whoAt('you') : null); people.hold(partner, null); return; }
     if (!arrive.done) { const g = arrive.step(dt, { me: flat(partner.pos), you: flat(me.pos) }); people.walk(dt, partner, g.v ? g.to : null, g.v, { others }); people.heed(partner, null); return; }
     // at the window, their hands on the console, looking at the machine; back at you while you are not in yet, and turned to you if you stay out there
     // (the test running: you, a hand to the control as it begins, the clock, the machine, you once more, the machine: control.js through)

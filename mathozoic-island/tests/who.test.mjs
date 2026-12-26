@@ -2,7 +2,7 @@
 // places the view goes to and the ways up from the table (src/closeup.js, chairs.js), all against the room as it stands (labs/wormhole/places.js).
 import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync } from 'node:fs';
 import { RULES } from '../src/rules.js'; import { CAST, EVERYONE, faceOf, FIRST, OWN, recipeOf, tidyTwo, tidyLook, cleanName, offered, toneOf } from '../src/cast.js'; import { makePick } from '../src/pick.js';
-import { viewOf, viewOfAll, wayTo, fromSeat, screenFrom, turnOf, clearOf, LOOKS_BEST, WRITTEN } from '../src/closeup.js'; import { PICTURE } from '../src/screen.js'; import { GETS_UP, TABLE, UP, wayFrom } from '../src/chairs.js';
+import { viewOf, viewOfAll, wayTo, fromSeat, screenFrom, turnOf, clearOf, LOOKS_BEST, WRITTEN } from '../src/closeup.js'; import { PICTURE } from '../src/screen.js'; import { GETS_UP, TABLE, UP, wayFrom, narrow } from '../src/chairs.js';
 import { SEATS } from '../../labs/wormhole/places.js'; import { SEAT } from '../../labs/wormhole/roomfile.js'; import { openSave, KEY } from '../src/save.js'; import { madeOf } from '../tools/portraits.mjs';
 const R = RULES.who, had = () => tidyTwo(null), pick = (h = had()) => makePick({ rules: R, had: h });
 
@@ -65,4 +65,7 @@ test('every body anyone here wears is packed as three r158 unpacks it (glTF\'s o
   const fs = await import('node:fs'), dir = new URL('../../pi-nebula/assets/crew/', import.meta.url); let n = 0;
   for (const f of fs.readdirSync(dir).filter((q) => q.endsWith('.glb'))) { const b = fs.readFileSync(new URL(f, dir)), l = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + l)); for (const v of j.bufferViews || []) { const x = v.extensions?.EXT_meshopt_compression; if (!x) continue; n++; const head = b[28 + l + (x.byteOffset || 0)]; assert.ok(x.mode === 'ATTRIBUTES' ? head === 0xa0 : head === 0xe0 || head === 0xe1 || head === 0xd0 || head === 0xd1, `${f}: ${x.mode} begins with ${head.toString(16)}`); } }
   assert.ok(n > 100, 'streams looked at: ' + n);
+});
+test('where the way out is narrow is said: from every chair it goes through there, and nobody gets up, stands or waits at the window in it', () => {
+  for (const id of R.pick) { const s = CAST[id].seat, way = [...wayFrom(s), [0, -11], [0, -8]]; assert.ok(way.some(([x, z]) => narrow(x, z)), id); for (const p of [...GETS_UP[s].out, GETS_UP[s].stand]) assert.ok(!narrow(...p), id + ' at ' + p); } assert.ok(!narrow(0, -8) && !narrow(0, 7.5));
 });
