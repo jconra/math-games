@@ -52,7 +52,7 @@ function lineAlong(line, r) {
   for (const i of [0, m - 1]) for (const [a, b] of [[[1, 0], [0, 1]], [[0, 1], [-1, 0]], [[-1, 0], [0, -1]], [[0, -1], [1, 0]]]) out.push(put(i, ...a), put(i, ...b)); return out;
 }
 function vineShape(s, fine) {
-  const Y = new Pile(), R = lucky(911 + s * 53), m = fine ? 64 : 30, sides = fine ? 5 : 4, r0 = 0.0185, long = 4.3 + 0.7 * R(), hand = R() < 0.5 ? 1 : -1, loops = [1.7, 2.3, 1.95, 2.7][s % 4], tail = 0.2 + 0.12 * R(), ph = R() * 6;
+  const Y = new Pile(), R = lucky(911 + s * 53), m = fine ? 64 : 30, sides = fine ? 5 : 4, r0 = 0.026, long = 4.3 + 0.7 * R(), hand = R() < 0.5 ? 1 : -1, loops = [1.7, 2.3, 1.95, 2.7][s % 4], tail = 0.2 + 0.12 * R(), ph = R() * 6;
   // (its way over the ground: it comes in slack, turns on itself, and trails off)
   let a = R() * TAU, x = 0, z = 0; const line = [], lead = 0.1 + 0.08 * R();
   for (let i = 0; i < m; i++) { const t = i / (m - 1), coil = ease(lead * 0.4, lead + 0.1, t) * (1 - ease(1 - tail - 0.12, 1 - tail + 0.1, t)); line.push([x, 0, z]); const share = 1 - lead * 0.7 - tail; a += hand * (coil * loops * TAU / (m - 1) / share * (1 + 0.45 * Math.sin(t * 15 + ph)) + (1 - coil) * 0.13 * Math.sin(t * 19 + ph)); const l = long / (m - 1); x += Math.cos(a) * l; z += Math.sin(a) * l; }
@@ -74,8 +74,10 @@ function vineShape(s, fine) {
 function whole(Y, { flat = false } = {}) {
   const n = Y.K.length, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < n * 3; i++) { lo[i % 3] = Math.min(lo[i % 3], Y.P[i]); hi[i % 3] = Math.max(hi[i % 3], Y.P[i]); }
   const k = 1 / Math.max(hi[0] - lo[0], hi[2] - lo[2]), c = [(lo[0] + hi[0]) / 2, flat ? 0 : (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2], pos = new Float32Array(n * 3), move = (p) => p.map((v, q) => (v - c[q]) * k), uv = Float32Array.from(Y.U); for (let i = 0; i < n * 3; i++) pos[i] = (Y.P[i] - c[i % 3]) * k;
-  const lines = new Float32Array(Y.L.length * 3); Y.L.forEach((p, i) => lines.set(p.length === 1 ? pos.subarray(p[0] * 3, p[0] * 3 + 3) : move(p), i * 3)); return { pos, nor: Float32Array.from(Y.N), uv, part: Uint8Array.from(Y.K), ao: Float32Array.from(Y.A), lo: (lo[1] - c[1]) * k, hi: (hi[1] - c[1]) * k, lines };
+  const lines = new Float32Array(Y.L.length * 3); Y.L.forEach((p, i) => lines.set(p.length === 1 ? pos.subarray(p[0] * 3, p[0] * 3 + 3) : move(p), i * 3)); return { pos, nor: Float32Array.from(Y.N), uv, part: Uint8Array.from(Y.K), ao: Float32Array.from(Y.A), lo: (lo[1] - c[1]) * k, hi: (hi[1] - c[1]) * k, lines, ...heart(pos) };
 }
+// (where most of it lies, seen from above, and how wide that is: a vine's is its coil, not its middle)
+function heart(pos) { const n = pos.length / 3; let x = 0, z = 0, w = 0; for (let i = 0; i < pos.length; i += 3) { x += pos[i] / n; z += pos[i + 2] / n; } for (let i = 0; i < pos.length; i += 3) w += ((pos[i] - x) ** 2 + (pos[i + 2] - z) ** 2) / n; return { heart: [x, z], round: Math.sqrt(w) }; }
 function stoneShape(s, fine) {
   const S = shapes()[s], W = S.levels[fine ? 1 : 0], n = W.n, uv = new Float32Array(n * 2), pos = W.pos.map((v) => v / 2), E = S.levels[0], lines = [], seen = new Set(); let lo = 9, hi = -9, far = 0; for (let i = 0; i < n; i++) { lo = Math.min(lo, pos[i * 3 + 1]); hi = Math.max(hi, pos[i * 3 + 1]); far = Math.max(far, Math.hypot(pos[i * 3], pos[i * 3 + 2])); }
   const k = 0.5 / far; for (let i = 0; i < pos.length; i++) pos[i] *= k; for (let t = 0; t < E.idx.length; t += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const p = E.idx[t + a], q = E.idx[t + b], key = Math.min(p, q) * 4096 + Math.max(p, q); if (seen.has(key)) continue; seen.add(key); for (const i of [p, q]) for (let c = 0; c < 3; c++) lines.push(E.pos[i * 3 + c] / 2 * k); }

@@ -20,6 +20,8 @@ export const GLINT = { every: 2.6, far: 11, band: 0.85, px: [40, 26] };
 const lin = (h) => new THREE.Vector3(...[1, 3, 5].map((o) => Math.pow(parseInt(h.slice(o, o + 2), 16) / 255, 2.2))), glsl = (v) => `vec3(${v.toArray().map((x) => x.toFixed(4)).join(', ')})`, C = (h) => glsl(lin(h));
 const PALE = colours('dino');
 // THE STICKS' BARK, by the tree each fell from (kinds.js: those trees' own two colours, weathered a little): its dark, its light
+// (dead wood on the ground is paler than on the tree: each bark so far on the way to PALED)
+const PALED = ['#5b5344', '#a59a84'], PALER = 0.45;
 const BARK = { fig: ['#2f2c27', '#6b655a'], crown: ['#2f2c27', '#6b655a'], tall: ['#3b3931', '#8a8473'], tallDark: ['#1f1d1a', '#4b463d'], tallIvy: ['#241d17', '#5a4a3b'], palm: ['#3a3022', '#7a6a4c'], palmTall: ['#3a3022', '#7a6a4c'] }, WOODS = Object.keys(BARK);
 
 const VERT = `
@@ -92,7 +94,7 @@ vec3 looseColour() {
   if (vLU.z > 1.5) { float r = vLU.y; col = mix(${C('#66583f')}, ${C('#a8946f')}, 0.35 + 0.65 * lN(vec3(vLU.x * 26.0, r * 3.0, vLI.x * 40.0))) * mix(0.45, 1.0, r); }
   else {
     // (its bark, cracked along it; where that has come away, the grey wood under it)
-    float off = smoothstep(0.54, 0.6, n1 * 0.75 + n2 * 0.25 + 0.16 * (fract(vLI.x * 17.0) - 0.5)); vec3 bark = mix(vLA, vLB, 0.25 + 0.75 * n2) * (0.62 + 0.76 * g), bare = mix(${C('#67604f')}, ${C('#98907a')}, g) * (0.85 + 0.3 * n2); col = mix(bark, bare, off); col *= 1.0 - 0.45 * near * smoothstep(0.02, 0.0, abs(off - 0.35) - 0.2) * step(0.01, off) * step(off, 0.99);
+    float off = smoothstep(0.5, 0.56, n1 * 0.75 + n2 * 0.25 + 0.16 * (fract(vLI.x * 17.0) - 0.5)); vec3 bark = mix(vLA, vLB, 0.25 + 0.75 * n2) * (0.62 + 0.76 * g), bare = mix(${C('#7a7260')}, ${C('#aca48e')}, g) * (0.85 + 0.3 * n2); col = mix(bark, bare, off); col *= 1.0 - 0.45 * near * smoothstep(0.02, 0.0, abs(off - 0.35) - 0.2) * step(0.01, off) * step(off, 0.99);
 #if LOOSE_TIER > 0
     if (far < 6.0) { vec3 q = p + dFdx(p), r = p + dFdy(p); lRelief = vec2(lGrain(q) - g, lGrain(r) - g) * 0.0016 * (1.0 - smoothstep(3.0, 6.0, far)); }
 #endif
@@ -113,7 +115,7 @@ vec3 looseColour() {
 // (the look: earth on what stands in the ground, dark where it is damp, dark and shining where water has it)
 const COLOUR = `
 if (vLI.w > 0.0 && lDots(gl_FragCoord.xy) < vLI.w) discard;
-{ vec3 col = looseColour(); float n = lN(vLW * 37.0), foot = 1.0 - smoothstep(0.002, 0.016 + 0.03 * n, vLF.x); col = mix(col, ${C('#4a4130')} * (0.55 + 0.7 * n), 0.7 * foot); col *= mix(0.42, 1.0, smoothstep(-0.012, 0.05, vLF.x)) * vLU.w; col *= mix(1.0, 0.45, vLI.y); lGloss = max(lGloss * (0.4 + vLI.y), smoothstep(0.45, 1.0, vLI.y)); diffuseColor.rgb = col; }
+{ vec3 col = looseColour(); float n = lN(vLW * 37.0), foot = 1.0 - smoothstep(0.002 * LOOSE_LOW, (0.016 + 0.03 * n) * LOOSE_LOW, vLF.x); col = mix(col, ${C('#4a4130')} * (0.55 + 0.7 * n), 0.7 * foot); col *= mix(0.42, 1.0, smoothstep(-0.012, 0.05 * LOOSE_LOW, vLF.x)) * vLU.w; col *= mix(1.0, 0.45, vLI.y); lGloss = max(lGloss * (0.4 + vLI.y), smoothstep(0.45, 1.0, vLI.y)); diffuseColor.rgb = col; }
 `;
 // (the shine of a wet stone or a leaf: a little of the sky, most where it is seen flat on; and the glint)
 const SHINE = `
@@ -129,7 +131,7 @@ if (vLF.y > -8.0) { float b = exp(-vLF.y * vLF.y), rim = pow(1.0 - abs(dot(norma
 `;
 const one = (s, a, b) => { if (s.split(a).length !== 2) throw new Error('loosework.js: three.js writes its shader another way now (' + a + ')'); return s.replace(a, () => b); };
 function dress(m, kind, U, { depth = false, tier = () => 1, glint = () => false } = {}) {
-  const D = () => `#define LOOSE_${kind.toUpperCase()}\n#define LOOSE_TIER ${tier()}\n` + (depth ? '#define LOOSE_DEPTH\n' : glint() ? '#define LOOSE_GLINT\n' : '');
+  const D = () => `#define LOOSE_${kind.toUpperCase()}\n#define LOOSE_LOW ${{ stone: '1.0', stick: '0.42', vine: '0.3' }[kind]}\n#define LOOSE_TIER ${tier()}\n` + (depth ? '#define LOOSE_DEPTH\n' : glint() ? '#define LOOSE_GLINT\n' : '');
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U); const V = sh.vertexShader, F = sh.fragmentShader; let v = one(one(one(V, '#include <common>', '#include <common>\n' + D() + VERT), 'void main() {', 'void main() {\nlooseSet();'), '#include <begin_vertex>', 'vec3 transformed = lPos;'), f = one(F, '#include <common>', '#include <common>\n' + D() + FRAG);
     if (depth) f = one(f, '#include <map_fragment>', '#include <map_fragment>\nif (vLI.w > 0.0 && lDots(gl_FragCoord.xy) < vLI.w) discard;');
@@ -153,13 +155,13 @@ void main() { float d = distance(sAt.xyz, lEye), t = fract(lClock / ${GLINT.ever
 const shadeMaterial = (U) => new THREE.ShaderMaterial({ uniforms: { lEye: U.lEye, lRise: U.lRise }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, toneMapped: false, fog: false,
   vertexShader: `attribute vec4 sAt, sHow; attribute vec2 sSlope; uniform vec3 lEye; uniform vec2 lRise; varying vec2 vU; varying float vK; void main() { vU = position.xy * 2.0; vec2 p = position.xy * sHow.xy, w = vec2(p.x * sHow.z + p.y * sHow.w, -p.x * sHow.w + p.y * sHow.z); float d = distance(sAt.xyz, lEye); vK = sAt.w * (1.0 - smoothstep(lRise.x * 0.7, lRise.y * 0.8, d)); gl_Position = projectionMatrix * viewMatrix * vec4(sAt.x + w.x, sAt.y + 0.006 + dot(sSlope, w), sAt.z + w.y, 1.0); }`,
   fragmentShader: `varying vec2 vU; varying float vK; void main() { float d = length(vU), a = vK * (1.0 - smoothstep(0.25, 1.0, d)); if (a < 0.004) discard; gl_FragColor = vec4(0.0, 0.0, 0.0, a); }` });
-const SHADE = { stone: [1.75, 1.5, 0.75], stick: [1.15, 0.24, 0.6], vine: [1.25, 1.05, 0.42] };          // (how long and how wide its patch is, against the thing's own length, and how dark)
+const SHADE = { stone: [1.75, 1.5, 0.75], stick: [1.15, 0.24, 0.6], vine: [0, 0, 0.34] };          // (how long and how wide its patch is, against the thing's own length, and how dark; a vine's goes under its coil: looseshape.js heart)
 class Shades {
   constructor(U, holder) { this.material = shadeMaterial(U); this.holder = holder; this.mesh = null; this.room = 0; }
   fill(list) {
     const n = list.length; if (!this.mesh || n > this.room) { const g = new THREE.InstancedBufferGeometry(), room = (this.room = Math.max(64, Math.ceil(n * 1.5))); g.setIndex([0, 2, 1, 0, 3, 2]); g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3)); for (const [k, w] of [['sAt', 4], ['sHow', 4], ['sSlope', 2]]) { const a = new THREE.InstancedBufferAttribute(new Float32Array(room * w), w); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); }
       if (this.mesh) { this.mesh.geometry.dispose(); this.mesh.geometry = g; } else { const m = (this.mesh = new THREE.Mesh(g, this.material)); m.name = 'loose shade'; m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = -1; m.userData.look = 'loose'; this.holder.add(m); } }
-    const g = this.mesh.geometry, A = g.attributes; list.forEach(({ t, pose: O }, i) => { const [l, w, k] = SHADE[t.kind]; A.sAt.array.set([t.x, O.ground[0], t.z, k], i * 4); A.sHow.array.set([t.size * l, t.size * w, Math.cos(t.turn), Math.sin(t.turn)], i * 4); A.sSlope.array.set([O.ground[1], O.ground[2]], i * 2); }); for (const k of ['sAt', 'sHow', 'sSlope']) A[k].needsUpdate = true; g.instanceCount = n; this.mesh.visible = n > 0;
+    const g = this.mesh.geometry, A = g.attributes; list.forEach(({ t, pose: O }, i) => { let [l, w, k] = SHADE[t.kind], x = 0, z = 0; const c = Math.cos(t.turn), s = Math.sin(t.turn); if (!l) { const H = shapesOf(t.kind, 1).list[t.shape]; l = w = H.round * 2.7; x = (H.heart[0] * c + H.heart[1] * s) * t.size; z = (H.heart[1] * c - H.heart[0] * s) * t.size; } A.sAt.array.set([t.x + x, O.ground[0] + O.ground[1] * x + O.ground[2] * z, t.z + z, k], i * 4); A.sHow.array.set([t.size * l, t.size * w, c, s], i * 4); A.sSlope.array.set([O.ground[1], O.ground[2]], i * 2); }); for (const k of ['sAt', 'sHow', 'sSlope']) A[k].needsUpdate = true; g.instanceCount = n; this.mesh.visible = n > 0;
   }
 }
 class Sparks {
@@ -193,7 +195,7 @@ class Heap {
 export function makeLoosework({ L, land, group, renderer, loose, store, heightAt, reach = 26, fine = 1, tier = 'normal', glint = false, glintFar = GLINT.far }) {
   const holder = new THREE.Group(); holder.name = 'loose things'; group.add(holder); let T = tier === 'potato' ? 0 : 1, G = !!glint, on = true, R = reach, clock = 1, at = null, laid = []; const noise = noiseOf(L), going = new Map(), held = new Set(), poses = new Map();
   const blank = () => { const t = new THREE.DataTexture(new Uint8Array([85, 85, 85, 128]), 1, 1); t.needsUpdate = true; return { value: t }; }, look = land.look ? land.look.uniforms : { tStrata: blank(), tNoise: blank(), tDirt: blank() };
-  const U = { lEye: { value: new THREE.Vector3() }, lRise: { value: new THREE.Vector2(R * GRASS_RISE[0], R * GRASS_RISE[1]) }, lClock: { value: clock }, lGlint: { value: glintFar }, tStrata: look.tStrata, tNoise: look.tNoise, tDirt: look.tDirt, lWoodA: { value: WOODS.map((k) => lin(BARK[k][0])) }, lWoodB: { value: WOODS.map((k) => lin(BARK[k][1])) } }; U.lEyeF = U.lEye; U.lGlintF = U.lGlint;
+  const U = { lEye: { value: new THREE.Vector3() }, lRise: { value: new THREE.Vector2(R * GRASS_RISE[0], R * GRASS_RISE[1]) }, lClock: { value: clock }, lGlint: { value: glintFar }, tStrata: look.tStrata, tNoise: look.tNoise, tDirt: look.tDirt, lWoodA: { value: WOODS.map((k) => lin(BARK[k][0]).lerp(lin(PALED[0]), PALER)) }, lWoodB: { value: WOODS.map((k) => lin(BARK[k][1]).lerp(lin(PALED[1]), PALER)) } }; U.lEyeF = U.lEye; U.lGlintF = U.lGlint;
   const heaps = Object.fromEntries(KINDS3.map((k) => { const h = new Heap(k, U, holder, { fine, tier: () => T, glint: () => G }); land.water.seen(h.material); return [k, h]; })), sparks = new Sparks(U, holder), shades = new Shades(U, holder), V2 = new THREE.Vector2();
   const pose = (t) => { let p = poses.get(t.id); if (!p) poses.set(t.id, (p = poseOf(t, heightAt))); return p; }, gone = (t) => store.taken(t.kind, t.n) >= 0, how = { stone: (t) => noise(t.x, t.z, heightAt(t.x, t.z)), stick: (t) => Math.max(0, WOODS.indexOf(t.of)), vine: () => 0 };
   // LAID OUT ROUND THE EYE, before any of it can show. (back: one that was gone and is not any longer, where it would be seen come: kept back till nobody is by)

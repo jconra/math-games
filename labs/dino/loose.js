@@ -5,6 +5,7 @@
 //   stones  where stone is: on bare rock, below cliffs and on scree, in stream beds and on their banks, round boulders; one here and there in the soil
 //   sticks  under the trees that give wood (gather.js WOOD), each a piece of that tree, more under a big one
 //   vines   fallen under the trees that are hung with them, and trailing in the damp woods
+// All where they can be seen: on the bare litter between the ferns and bushes, hardly any under their leaves.
 // None lies in water deeper than WADE, none in a clearing, none on ground too steep to hold it, none where nobody can walk to: only on the one stretch of
 // walkable ground that every landing place is on.
 //
@@ -19,10 +20,11 @@ import { drain } from './steps.js?v=1';
 
 // THE ONE PLACE FOR HOW THICK EACH LIES. Stand-ins, to be changed here (or handed to makeIsland({ loose: { thick } })).
 //   stones and trailing vines: how many in 100 square metres (ten steps by ten) of such ground;   under: how many under one tree 14 m tall, more under a taller
+//   (on open ground; where bushes, ferns and seedlings stand most of them are left out, for nobody would see them under the leaves)
 export const THICK = {
-  stone: { rock: 3.6, cliff: 5, scree: 4, bed: 5, bank: 4, boulder: 6, soil: 0.45, sand: 0.4 },
-  stick: { under: 1.5, palm: 0.6 },
-  vine: { damp: 0.75, under: 1.3 },
+  stone: { rock: 3.6, cliff: 5, scree: 4, bed: 5, bank: 4.5, boulder: 7, soil: 0.8, sand: 0.4 },
+  stick: { under: 2.6, palm: 1 },
+  vine: { damp: 1.4, under: 2.2 },
 };
 // (the same table so many times as thick)
 export const thicker = (k, t = THICK) => Object.fromEntries(Object.entries(t).map(([kind, row]) => [kind, Object.fromEntries(Object.entries(row).map(([w, v]) => [w, v * (typeof k === 'number' ? k : k[kind] ?? 1)]))]));
@@ -33,6 +35,7 @@ export const KINDS3 = ['stone', 'stick', 'vine'], SHAPES = { stone: 8, stick: 6,
 export const WADE = 0.6;          // (metres of water: up to a person's knees and a little; nothing lies deeper)
 const STEEP = { stone: 38, stick: 31, vine: 31 };          // (degrees: on steeper ground it would roll away)
 const EVERY = 2, TRAIL = 4, SLOTS = 8, HUNG = 4, SQ = 16;          // (metres: a square for each stone and each trailing vine; the pieces a tree has; the squares things are looked up by)
+const LEAFY = 0.92;          // (0: as much among small plants as beside them; 1: nothing where they stand thickest)
 const HANG = 2e6;          // (a hung vine's number starts here, past every trailing one's)
 
 const DEG = Math.PI / 180, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -68,14 +71,18 @@ export function* looseSteps({ L, planted, thick = THICK }) {
   // (how thick a trunk is at its foot, as drawn at the most: jungle.js TRUNK_SHARE)
   const trunk = (t) => Math.max(T[t * 6 + 4], 0.055 * T[t * 6 + 3]), inTrunk = (x, z, room) => round(TR, x, z, (t) => T[t * 6 + 4] >= 0.02 && (T[t * 6] - x) ** 2 + (T[t * 6 + 1] - z) ** 2 < (trunk(t) + room) ** 2);
 
+  // (under the leaves of a bush or a fern, where nobody would see it: nothing is laid there. By the plants as Normal draws them, whatever the quality)
+  // (LEAFY: in the drifts of small plants on a forest's floor so much less lies than on the bare litter between them)
+  const hidden = (x, z, q) => lot(q, 76) < LEAFY * lie.leafy(x, z) || round(TR, x, z, (t) => lie.cover[t] > 0 && (T[t * 6] - x) ** 2 + (T[t * 6 + 1] - z) ** 2 < lie.cover[t] ** 2) || lie.hidden(x, z);
+
   // WHAT THE SPOT IS LIKE, or null where nothing of that kind can lie: { k (its square of the land), h (the ground's height), slope (degrees), under (metres of water
   // over it, or less than 0: how far it stands above the water beside it; -9 where there is none near) }
-  function spot(kind, x, z, room) {
+  function spot(kind, x, z, room, q) {
     const k = L.cellAt(x, z); if (k < 0 || !stretch[k] || K[k] === 0 || K[k] === 4) return null;
     const h = ground(x, z), e = 0.6, slope = Math.atan(Math.hypot(ground(x + e, z) - ground(x - e, z), ground(x, z + e) - ground(x, z - e)) / (2 * e)) / DEG; if (slope > STEEP[kind]) return null;
     let under = -9; const i = k % n, j = (k / n) | 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const u = i + a, v = j + b; if (u < 0 || v < 0 || u >= n || v >= n) continue; const q = v * n + u; if (K[q] === 5 || K[q] === 6) under = Math.max(under, L.water[q] - h); }
     under = Math.max(under, L.sea - h); if (kind === 'stone' ? under > WADE : under > -0.12) return null;
-    if (inStone(L, x, z) || inTrunk(x, z, room)) return null; return { k, h, slope, under };
+    if (inStone(L, x, z) || inTrunk(x, z, room) || hidden(x, z, q)) return null; return { k, h, slope, under };
   }
   // (is there a cliff over this square: how near the foot of one it is, 0..1; looked at once a square)
   const feet = new Map(), foot = (k) => { let v = feet.get(k); if (v !== undefined) return v; v = 0; const i = k % n, j = (k / n) | 0; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const u = i + a, w = j + b, d = Math.hypot(a, b); if (u < 0 || w < 0 || u >= n || w >= n || d > 3.3) continue; const q = w * n + u; if ((K[q] === 4 || L.slope[q] > 46) && H[q] - H[k] > 2.5) v = Math.max(v, 1 - ease(1.2, 3.4, d)); } feet.set(k, v); return v; };
@@ -94,7 +101,7 @@ export function* looseSteps({ L, planted, thick = THICK }) {
   // ---- each spot by its number: what lies there, or null ----
   function stone(q) {
     const i = q % across, j = (q / across) | 0, x = (i + 0.06 + 0.88 * lot(q, 1)) * EVERY - half, z = (j + 0.06 + 0.88 * lot(q, 2)) * EVERY - half, own1 = lot(q, 3); if (own1 > 1) return null;
-    const p = spot('stone', x, z, 0.2); if (!p) return null; const [v, by] = stony(p, x, z); if (own1 >= v * EVERY * EVERY / 100) return null;
+    const p = spot('stone', x, z, 0.2, q); if (!p) return null; const [v, by] = stony(p, x, z); if (own1 >= v * EVERY * EVERY / 100) return null;
     // (worn round by a stream, broken flat below a cliff and on bare rock: looseshape.js's even shapes are flat slabs, its odd ones round)
     const flat = { bed: 0.12, bank: 0.2, sand: 0.2, soil: 0.45, boulder: 0.6, rock: 0.7, scree: 0.75, cliff: 0.75 }[by], shape = Math.floor(lot(q, 72) * 4) * 2 + (lot(q, 75) < flat ? 0 : 1);
     return make('stone', q, x, z, p, { size: long('stone', lot(q, 4) ** 1.35), shape, deep: 0.16 + 0.26 * lot(q, 5), on: by });
@@ -102,7 +109,7 @@ export function* looseSteps({ L, planted, thick = THICK }) {
   function stick(q) {
     const t = Math.floor(q / SLOTS), o = t * 6; if (o >= T.length) return null; const kd = lie.kind[t]; if (kd === 255 || !woody[kd]) return null;
     const tall = T[o + 3], want = (palms[kd] ? thick.stick.palm : thick.stick.under) * clamp(tall / 14, 0.35, 2); if (lot(q, 11) >= want / SLOTS) return null;
-    const r0 = trunk(t) + 0.55, r1 = 1.6 + 0.24 * tall, a = lot(q, 12) * 6.283185, d = r0 + (r1 - r0) * Math.sqrt(lot(q, 13)), x = T[o] + Math.cos(a) * d, z = T[o + 1] + Math.sin(a) * d, p = spot('stick', x, z, 0.4); if (!p) return null;
+    const r0 = trunk(t) + 0.55, r1 = 1.6 + 0.24 * tall, a = lot(q, 12) * 6.283185, d = r0 + (r1 - r0) * Math.sqrt(lot(q, 13)), x = T[o] + Math.cos(a) * d, z = T[o + 1] + Math.sin(a) * d, p = spot('stick', x, z, 0.4, q); if (!p) return null;
     return make('stick', q, x, z, p, { size: long('stick', lot(q, 14)), deep: 0.12 + 0.2 * lot(q, 15), of: KINDS[kd], on: 'under' });
   }
   function vine(q) {
@@ -113,7 +120,7 @@ export function* looseSteps({ L, planted, thick = THICK }) {
       const own1 = lot(q, 24); if (own1 >= thick.vine.damp * 1.8 * TRAIL * TRAIL / 100) return null; const i = q % over, j = (q / over) | 0; x = (i + 0.08 + 0.84 * lot(q, 25)) * TRAIL - half; z = (j + 0.08 + 0.84 * lot(q, 26)) * TRAIL - half;
       const k = L.cellAt(x, z); if (k < 0 || !wood(k) || own1 >= thick.vine.damp * ease(0.25, 0.75, damp(k)) * (0.2 + 1.6 * ease(0.28, 0.72, vnoise(x / 11, z / 11, 62))) * TRAIL * TRAIL / 100) return null;
     }
-    const p = spot('vine', x, z, 0.3); if (!p) return null; return make('vine', q, x, z, p, { size: long('vine', lot(q, 27)), deep: 0, of, on });
+    const p = spot('vine', x, z, 0.3, q); if (!p) return null; return make('vine', q, x, z, p, { size: long('vine', lot(q, 27)), deep: 0, of, on });
   }
   const BY = { stone, stick, vine };
 
