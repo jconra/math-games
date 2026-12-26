@@ -1,7 +1,7 @@
 // In the control room (src/control.js): the experiment begins for whoever has come in to watch, wherever they stand to do it; and back in there
 // after it your partner comes in with you and stands where the door can be shut.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { within, clearOfDoor, makeWatcher, makeInside, makeStepIn, makeAfterYou, DOORWAY, IN, INSIDE, ROOM } from '../src/control.js';
+import { within, clearOfDoor, makeWatcher, makeInside, makeStepIn, makeAfterYou, wayAhead, DOORWAY, IN, INSIDE, ROOM } from '../src/control.js';
 import { offer, DOOR } from '../src/door.js';
 import { WINDOW } from '../../labs/wormhole/places.js';
 import { furnish } from '../../labs/wormhole/rooms/control.js';
@@ -35,6 +35,26 @@ test('back in there after the flash: they come in with you, keep their distance,
     const w = come((t) => (t < 6 ? you : [0.05, 8.75]), [0.2, 11], 16); assert.equal(offer({ door: [0, 10], moving: false, open: true, p: [0.05, 8.75], facing: 1, still: true, others: [w.me] }), 'shut', `you from ${you}, they at ${w.me.map((v) => v.toFixed(2))}`); }
 });
 test('you come and stand by them: they make room', () => { const r = come((t) => (t < 4 ? [0.3, 9.0] : [0.3, 7.6]), [0.1, 7.9], 12); assert.ok(r.A.done && Math.hypot(r.me[0] - 0.3, r.me[1] - 7.6) >= INSIDE.crowds, 'still at ' + r.me); });
+// (to the door after the flash: a place either side of it, and the desk on their side to be walked round, as the room has it; you walk up the middle to the door)
+const doors = [[0.72, 9.42], [-0.72, 9.42]], round = (a, b, you, off) => { const w = b[0] < 0 ? [[-0.5, 8.1], [-0.3, 8.52], [-0.3, 8.94], b] : [[0.6, 8.1], [0.6, 8.9], b]; return w.every((q) => Math.hypot(q[0] - you[0], q[1] - you[1]) >= off) ? w : null; };
+function toTheDoor(wait, { from = [-0.8, 7.48], passes = INSIDE.passes.slice(0, 1), speed = 1.6, line = 0.04, start = [0.16, 7.59] } = {}) { const A = makeInside({ spots: doors, path: round, passes }), me = [...from], you = [...start]; let least = 9, pushed = 0;
+  for (let t = 0; t < 9; t += 1 / 60) { if (t > wait && you[1] < 8.75) { you[1] = Math.min(8.75, you[1] + speed / 60); you[0] += (line - you[0]) * 0.05; } const g = A.step(1 / 60, { me, you, look: 0 }), d = Math.hypot(g.to[0] - me[0], g.to[1] - me[1]), was = Math.hypot(me[0] - you[0], me[1] - you[1]); if (d > 1e-6 && g.v) { const k = Math.min(1, g.v / 60 / d); me[0] += (g.to[0] - me[0]) * k; me[1] += (g.to[1] - me[1]) * k; }
+    const apart = Math.hypot(me[0] - you[0], me[1] - you[1]); least = Math.min(least, apart); if (apart < 0.5 && g.v > 0.3 && apart < was) pushed++; }   // (pushed: they walk, nearer than half a metre, and nearer still)
+  return { me, you, A, least, pushed }; }
+test('to the door after the flash: your partner takes the place on their own side of it, and does not push past you on the way', () => {
+  // (you wait: they are there before you, on their own side, and never cross before you)
+  const first = toTheDoor(3); assert.ok(first.A.done && first.me[0] < -0.6 && first.me[1] > 9.3, 'they stand at ' + first.me); assert.ok(first.least > INSIDE.crowds, 'as near as ' + first.least);
+  const other = toTheDoor(3, { from: [0.62, 7.43], start: [-0.3, 7.59], line: -0.04 }); assert.ok(other.A.done && other.me[0] > 0.6 && other.me[1] > 9.3, 'from the other side they stand at ' + other.me);
+  // (you set off at once: you are in the aisle before them, and they stop short behind you and stand)
+  for (const wait of [0, 0.25]) { const r = toTheDoor(wait); assert.ok(!r.A.done && r.me[1] < r.you[1] - 0.3, `you off after ${wait} s: they are not behind you but at ${r.me}`); assert.ok(r.least >= INSIDE.crowds - 0.06, `after ${wait} s as near as ${r.least.toFixed(2)}`); }
+  // (whenever you set off, walking or running up the middle: the two of you are never nearer than half a metre, and they never walk into you)
+  for (const speed of [1.6, 2.6]) for (let wait = 0; wait <= 1.21; wait += 0.05) { const r = toTheDoor(wait, { speed }); assert.ok(r.least > 0.5, `at ${speed} m/s, off after ${wait.toFixed(2)} s: as near as ${r.least.toFixed(2)}`); assert.equal(r.pushed, 0, `at ${speed} m/s, off after ${wait.toFixed(2)} s`); }
+  // (with the squeeze allowed them, as when you both come in from outdoors and the door must be shut, they do go by you)
+  assert.ok(toTheDoor(0, { passes: INSIDE.passes }).A.done);
+  // (the way they chose is not itself taken for a squeeze; you standing in it is; and they before you in the aisle, you coming up behind, walk on out of it)
+  const W = [[-0.5, 8.1], [-0.3, 8.52], [-0.3, 8.94], [-0.72, 9.42]], ok = 0.6 - INSIDE.squeeze; assert.ok(wayAhead([-0.8, 7.48], W, 0, [0.3, 8.52], 0.6).least >= ok); const R = wayAhead([-0.5, 8.1], W, 1, [0.04, 8.75], 0.6); assert.ok(R.least < ok && R.least < R.here - 0.05 && R.first < 0.3, JSON.stringify(R));
+  const B = wayAhead([-0.3, 8.6], W, 2, [0.05, 7.9], 0.6, [0.05, 8.7]); assert.ok(B.here < ok && B.least >= B.here - 0.05, JSON.stringify(B));
+});
 test('someone in the doorway is never shut in it; someone beside its frame is not in its way', () => { const at = { door: [0, 10], moving: false, open: true, p: [0, 8.8], facing: 1, still: true }; for (const q of [[0, 9.7], [0.5, 9.68], [-0.4, 10.2]]) assert.equal(offer({ ...at, others: [q] }), null, q.join()); assert.equal(offer({ ...at, others: [corner] }), 'shut'); });
 
 test('stopped anywhere in the doorway, you are walked clear of it and in; a key of yours stops that at once', () => {
