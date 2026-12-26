@@ -3,6 +3,7 @@
 // the page would hold two engines); nothing is wired here. The levels and distances are the Sound Lab's own table for the game.
 //   const S = makeSounds({ you: 'man' })      wakes at the first touch or key (a browser plays nothing before one)
 //   S.play(name, { at, ... })                 a patch by its short name (SOUNDS), from a place in the world, or all round (no `at`)
+//   S.stop(voice)                             what play() gave back, cut short (a gate turned round in the middle of its swing)
 //   S.charge(on)                              the machine charging: started, or cut off
 //   S.air(open, elevation)                    the island's own air: how much of it comes in (0 to 1), and how high the sun is (degrees)
 //   S.update(camera)                          each frame: the ears
@@ -82,6 +83,8 @@ export function makeSounds({ you = 'man', log = false } = {}) {
   const S = {
     get heard() { return ready && !!ctx && ctx.state === 'running'; }, get partner() { return partner; },
     play: (name, o = {}) => start(SOUNDS[name], nameOf(SOUNDS[name]), o),
+    // (a sound cut short by whoever played it, v: what play() gave back: gone in `fade` seconds, and no longer placed or counted)
+    stop(v, fade = 0.06) { if (!v || !live.has(v)) return; v.h?.stop?.(fade); live.delete(v); setTimeout(() => { for (const n of [v.g, v.p, v.e]) if (n) try { n.disconnect(); } catch (_) { /* gone */ } }, 1800); },
     // (a line spoken, by its short name: how long it is, null while this page's copy has not got it; and are these all here to be played this moment)
     secs: (name) => { const patch = nameOf(SOUNDS[name]); if (!has(patch)) return null; const f = E.clipsOf(E.PATCH_PRESETS[patch])[0], b = f && E.clipBuffer(f); return b ? b.duration : E.PATCH_PRESETS[patch].dur || 2; },
     here: (names) => S.heard && names.every((n) => { const patch = nameOf(SOUNDS[n]); return !has(patch) || E.clipsOf(E.PATCH_PRESETS[patch]).every((f) => E.clipBuffer(f)); }),
