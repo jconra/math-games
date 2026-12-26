@@ -56,9 +56,9 @@ export const RULES = {
     titles: { sam: 'Lab assistant', mara: 'Captain', s3: 'Captain', s4: 'Head researcher', s5: 'Lab assistant', s1: 'Head researcher', s2: 'Lab assistant' }, rank: ['Lab assistant', 'Captain', 'Head researcher'],
     // STAND-IN: what can be changed about someone. tones: the crew kit's own eight (kit/crew.js SKIN_TONES), none of which comes out white, the
     // darkest two a little lighter than the kit's, whose faces can't be made out in this room; heads and hairs: the kit's that fit that body, each one looked at close to (left out:
-    // q_short and q_bob, which shine like plastic and show a pale patch at the parting). Not the colour of the hair, and not the clothes: not asked for
+    // q_short and q_bob, which shine like plastic and show a pale patch at the parting; shortHairToSide, which ends in a straight line over a bare neck: seen from behind, as you are all game, a cap). Not the colour of the hair, and not the clothes: not asked for
     tones: ['#f2d3bd', '#e8bf9f', '#d9a37f', '#c48a62', '#a66d45', '#86522f', '#70432a', '#58351f'],
     heads: { man: ['t2', 't1', 't6', 't10', 't8'], woman: ['t3', 't11', 'captain', 't7', 't5'] },
-    hairs: { man: ['crop', 'sidepart', 'curlyShort', 'shortHairToSide', 'afro', 'coil', 'buzz'], woman: ['ponytail', 'shortFull', 'braidcrown', 'wavy', 'curlyHead', 'afro', 'q_long'] },
+    hairs: { man: ['crop', 'sidepart', 'curlyShort', 'afro', 'coil', 'buzz'], woman: ['ponytail', 'shortFull', 'braidcrown', 'wavy', 'curlyHead', 'afro', 'q_long'] },
   },
 };
