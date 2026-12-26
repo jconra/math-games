@@ -9,8 +9,9 @@
 //   inClearing(L, C)      the land with the clearing in it: the same land file, never written to, whose heightAt is the
 //                         ground as cleared; L.clearing is C, with C.lower(h, x, z): the land's own height h at a spot, as cleared
 //   levelFor(L, x, z, r)  a level for it: the middle one of the heights over the round, so as much is dug away as filled in
-//   landingPlaces(L)      where the laboratory could come down, by rule (PLACE), best first; LANDING: the three found on the
-//                         dinosaur island, kept here so no page has to look for them (a test finds them again)
+//   landingPlaces(L)      where the laboratory could come down, by rule (PLACE), best first; with WIDER, every other place that will do
+//   LANDING               the ones kept, on the dinosaur island, each with the way its door looks (landing.js chooses it and leaves out those
+//                         that make no good start), so no page has to look for them (tests/landing.test.mjs finds them again)
 export const UNDER = 0.35, LIP = 0.5, EASE = 4, PLANT = 1.5;
 const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 // the ground's height at d metres from the middle where the land's own is h
@@ -38,7 +39,14 @@ export const PLACE = {
   drink: 300,          // fresh water no further to walk than this, if it can be had
   apart: 600,          // the three stand this far apart, so they are three different places
 };
-export function landingPlaces(L, { many = 3, rule = PLACE } = {}) {
+// EVERY OTHER PLACE THAT IS FIT (the game's maker, asked which of the three it should be: "Can it be random?"): the same rule, let out only
+// where the island is short of places: the ground a little less level (what is dug and filled is still no more than a bank of a metre and a bit at the lab's
+// edge) and the woods a little thinner; but water that can be drunk is a must. 250 m apart: what is laid out round one, its herd (to 75 m from the door)
+// and its berries (to 75 m), is never the next one's too, and with woods between neither is seen from the other
+export const WIDER = { ...PLACE, rise: 2.5, trees: [25, 170], fresh: 30, must: 300, apart: 250 };
+// (beside: places there are already, kept away from as from one another. ok(p): asked of each spot in turn, best first, before it is taken: landing.js's own tests; a
+// spot that fails leaves the next best near it its chance)
+export function landingPlaces(L, { many = 3, rule = PLACE, beside = [], ok = null } = {}) {
   const n = L.n, c = L.cell, half = L.world / 2, K = L.kind, S = L.slope, R = rule, out = [];
   // (the stretch of walkable ground every place must be on: the biggest one, joined eight ways)
   const comp = new Int32Array(n * n).fill(-1), st = []; let big = -1, most = 0, nc = 0;
@@ -60,17 +68,28 @@ export function landingPlaces(L, { many = 3, rule = PLACE } = {}) {
     const by = new Uint8Array(8), g = Math.ceil(R.wood / Q), gi = Math.floor((x + half) / Q), gj = Math.floor((z + half) / Q);
     for (let b = -g; b <= g; b++) for (let a = -g; a <= g; a++) { const px = (gi + a + 0.5) * Q - half - x, pz = (gj + b + 0.5) * Q - half - z, d = Math.hypot(px, pz); if (d > R.wood || d < 12) continue; const v = count[(gj + b) * gn + gi + a]; trees += v; if (v >= 3) by[Math.floor(((Math.atan2(pz, px) / Math.PI + 1) * 4) % 8)] = 1; }
     for (const s of by) sides += s; if (trees < R.trees[0]) continue;
-    const drink = L.drink[m] === 65535 ? 9999 : L.drink[m];
+    const drink = L.drink[m] === 65535 ? 9999 : L.drink[m]; if (R.must && drink > R.must) continue;
     const score = Math.min(1, trees / R.trees[1]) + 0.6 * sides / 8 + 0.8 * (1 - (hi - lo) / R.rise) + 1.2 * (good / all - R.roomShare) / (1 - R.roomShare) + (drink <= R.drink ? 0.8 : 0);
     out.push({ x, z, score, rise: hi - lo, trees, sides, room: good / all, drink });
   }
   out.sort((a, b) => b.score - a.score); const pick = [];
-  for (const p of out) { if (pick.length >= many) break; if (pick.every((q) => Math.hypot(q.x - p.x, q.z - p.z) >= R.apart)) pick.push({ ...p, y: levelFor(L, p.x, p.z, 12.5) }); }
+  for (const p of out) { if (pick.length >= many) break; if ([...beside, ...pick].every((q) => Math.hypot(q.x - p.x, q.z - p.z) >= R.apart)) { const q = { ...p, y: levelFor(L, p.x, p.z, 12.5) }; if (!ok || ok(q)) pick.push(q); } }
   pick.looked = out.length; return pick;
 }
-// the three the rule finds on the dinosaur island (labs/ecosystem-rt/lands/dino-island-seed7), best first, each with the level its ground is cut to
+// THE PLACES the rule finds on the dinosaur island (labs/ecosystem-rt/lands/dino-island-seed7), each with the level its ground is cut to and the way the control room's
+// door looks (radians about straight up, 0 along +z). The first way was chosen by eye, and is what the rule picks too; the others are the rule's own.
+//   lacks   what a place is short of: no new game lands there while it is. The high plateau (y about 340) has no boulder, so no stone to be had
+// ADD NEW ONES AT THE END, and take none away: a saved game keeps its place's number, and the berry bushes round a place are laid by it (jungle.js)
 export const LANDING = [
-  { x: 791.015625, z: 9.765625, y: 25.33 },
-  { x: -560.546875, z: -279.296875, y: 4.7 },
-  { x: 400.390625, z: 947.265625, y: 339.97 },
+  { x: 791.015625, z: 9.765625, y: 25.33, heading: 2.07 },
+  { x: -560.546875, z: -279.296875, y: 4.7, heading: 3.93 },
+  { x: 400.390625, z: 947.265625, y: 339.97, heading: 2.62, lacks: 'boulder' },
+  { x: 1150.390625, z: -21.484375, y: 6.94, heading: 2.36 },
+  { x: 876.953125, z: -560.546875, y: 13.33, heading: 1.57 },
+  { x: 220.703125, z: -873.046875, y: 9.92, heading: 3.93 },
+  { x: -177.734375, z: 892.578125, y: 13.56, heading: 0 },
+  { x: -826.171875, z: -529.296875, y: 4.59, heading: 2.88 },
+  { x: 861.328125, z: 259.765625, y: 338.66, heading: 5.76, lacks: 'boulder' },
+  { x: 1134.765625, z: 712.890625, y: 340.63, heading: 3.93, lacks: 'boulder' },
+  { x: 462.890625, z: 322.265625, y: 340.27, heading: 2.36, lacks: 'boulder' },
 ];

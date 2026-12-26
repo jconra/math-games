@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
 import { clearingPosts, CLEAR_WALK, CLEAR_PLANT } from '../../ecosystem-rt/physics.js?v=35';
 import { makeSim } from '../../ecosystem-rt/sim.js?v=37';
-import { inClearing, clearedAt, landingPlaces, LANDING, UNDER, LIP, EASE, PLANT } from '../clearing.js?v=1';
+import { inClearing, clearedAt, landingPlaces, LANDING, WIDER, UNDER, LIP, EASE, PLANT } from '../clearing.js?v=1';
 import { plantJungle, drawnHeight, TREES, TRUNK_SHARE } from '../jungle.js?v=5';
 import { chunkArrays, heightIn, forestCount, looks, grassSpots, CHUNK } from '../land.js?v=7';
 import { drain, gently } from '../steps.js?v=1';
@@ -42,8 +42,8 @@ test('the height of the drawn ground is read off the very triangles drawn', () =
   for (let k = 0; k < 400; k++) { const x = x0 + (k * 7.31) % (CHUNK * L.cell), z = z0 + (k * 3.77) % (CHUNK * L.cell), h = heightIn(p, L, x, z); if (!(h === h)) continue; n++; assert.ok(Math.abs(h - D(x, z)) < 1e-3); }
   assert.ok(n > 300); assert.ok(Number.isNaN(heightIn(p, L, x0 - 500, z0)));
 });
-test('the three landing places are the ones the rule finds', () => {
-  const found = landingPlaces(L), list = found.places || found; assert.deepEqual(list.slice(0, 3).map((p) => [p.x, p.z, +p.y.toFixed(2)]), LANDING.map((p) => [p.x, p.z, p.y]));
+test('the first three landing places are the ones the rule has always found, at their own numbers (a saved game keeps its place\'s)', () => {
+  const list = landingPlaces(L); assert.deepEqual(list.map((p) => [p.x, p.z, +p.y.toFixed(2)]), LANDING.slice(0, 3).map((p) => [p.x, p.z, p.y])); assert.ok(LANDING.length > 3 && WIDER.apart >= 200);
 });
 test('long work in steps gives what it gives all at once, and lets frames through', async () => {
   const work = function* () { let s = 0; for (let i = 0; i < 40; i++) { const t = performance.now(); while (performance.now() - t < 1); s += i; yield; } return s; };

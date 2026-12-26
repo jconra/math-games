@@ -49,7 +49,8 @@ need no page, each with its tests:
   they stand in (the lab hands it: `lab.lit`), `feet.js` whose foot lands on what
 - `quality.js` the governor's tables: every dial of the three labs. The animals may change while you play; the scenery only under the
   flash's white, and while you stand in the control room with its door shut
-- `place.js` **where the lab lands and which way its door looks: `PLACE`, one number**
+- `place.js` where the lab lands and which way its door looks: a new game at one of the places kept in `labs/dino/clearing.js` `LANDING`, picked
+  at random; a saved game where it was made
 - `carry.js` what you carry: the inventory, the tool in your hand, the bar and the beam, and the calls below; `ground.js` what you put down
 - `gather.js` gathering: the sign, the card or the ring, the walk to where you work, the blows, the fall, the taking, your partner standing clear.
   `reach.js` its rules as plain sums (what is in front of you, what a thing gives, which way a tree goes over), `bite.js` how deep
@@ -108,7 +109,7 @@ let go and the blows done stay done.
 - **The card hangs beside you and the thing**, over neither; the line, the bar and the help line keep off it, and off each other
 - **What you have put down** is seen among the ferns: the leaves between it and your eyes make way (`setLies`, the island's)
 - **Where the blow goes** is where the island cuts that tree, 0.4 to 1.2 metres over your feet. A tree cut higher than that (2 of 230 round the
-  three landing places) has no sign
+  first three landing places) has no sign
 - **What is still lying when the page is shut** is there as logs or stones by the stump when it is opened again: the island keeps the stump, not
   the trunk
 - **Sounds** are the Sound Lab's, each on the frame its action shows (`sounds.js` `SOUNDS`, its table's own distances): the crack is cut as the
@@ -164,7 +165,7 @@ The player's own fields: `levels`, `skill`, `start` are **the math's**, kept and
 ## In the address
 
 `?you=woman` the woman is you, `?q=potato|normal|gaming` pins a tier, `?gov ?govlog ?perf ?auto` the governor's (`shared/GOVERNOR.md`),
-`?place=0|1|2` another landing place. For the rigs: `?hold` (no loop: `__game.step(dt)`, `__game.draw()`), `?worker=0` (the animals on the
+`?place=0`, `1`, `2` ... asks for one landing place (`labs/dino/clearing.js` `LANDING`; without it a new game lands anywhere, and one opened by `?at=` or `?hold` at the first). For the rigs: `?hold` (no loop: `__game.step(dt)`, `__game.draw()`), `?worker=0` (the animals on the
 page itself, for films), `?at=follow|window|dark|door|out` (nothing is saved, unless `?save=1` is there too), `?hour=`, `?quick` (no slides, and no talk).
 `?look=B|C` the slides in another look. `window.__start` in the console: `next()`, `back()`, `pick(k)`, `done`, `took` (when each step came, ms).
 `?new` begins again. For trying: `?give=wood:4,berries:20` you have those besides; `?take=wood:4,stone:3,berries:24` those come up the beam from
@@ -193,4 +194,4 @@ in the opening, and folds away while what you carry, a question's card or the la
 
 ## Not made yet
 
-A start menu, crafting, building, animals that notice people.
+A start menu, crafting, building, animals that do more about people than look up at them.

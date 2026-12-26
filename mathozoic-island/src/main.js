@@ -7,7 +7,7 @@
 //   door.js the door by hand   quality.js the governor's tables   light.js people in the dark   place.js where the lab lands
 //   carry.js what you carry and the calls to pick things up   needs.js food and water   ground.js what you put down   save.js the save   rules.js
 //   every number nobody has decided yet
-// In the address: ?you=woman, ?q=potato|normal|gaming, ?place=0|1|2; for the rigs: ?hold (no loop: __game.step(dt), .draw()), ?worker=0,
+// In the address: ?you=woman, ?q=potato|normal|gaming, ?place=0, 1, 2 ... (else a new game lands anywhere: place.js); for the rigs: ?hold (no loop: __game.step(dt), .draw()), ?worker=0,
 // ?at=follow|window|dark|out (the opening taken up there; nothing is saved unless ?save=1 is there too), ?hour=, ?quick (no talk), ?mute=1
 // ?new begins again from the conference table; ?give=wood:4,berries:20 what you carry besides; ?take=wood:4,stone:3 those come up the beam from in
 // front of you once you are out; ?food=20, ?drink=30, ?math=0
@@ -47,7 +47,7 @@ import { makeGather } from './gather.js?v=8';
 import { STAGE, MELT } from './stage.js?v=1';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), canvas = $('c'), HOLD = Q.has('hold'), clamp = THREE.MathUtils.clamp;
-const LANDED = landing(Q.has('place') ? +Q.get('place') : undefined), TRY = Q.has('at') && !Q.has('save'), SAVE = openSave({ rules: RULES, fresh: Q.has('new') || Q.has('at'), you: Q.get('you') }), BACK = SAVE.island, words = (t) => { t = t.replace(/…$/, ''); if ($('waitwords').textContent !== t) $('waitwords').textContent = t; };
+const TRY = Q.has('at') && !Q.has('save'), SAVE = openSave({ rules: RULES, fresh: Q.has('new') || Q.has('at'), you: Q.get('you') }), BACK = SAVE.island, LANDED = landing(Q.has('place') ? +Q.get('place') : BACK ? BACK.place : Q.has('at') || HOLD ? 0 : null) /* (a new game: anywhere; a rig's: the first) */, words = (t) => { t = t.replace(/…$/, ''); if ($('waitwords').textContent !== t) $('waitwords').textContent = t; };
 let YOU = SAVE.you === 'woman' ? 'woman' : 'man';           // (a new game: chosen on the slides, before anyone is made)
 
 // ── 1. the page's own: the renderer, the scene, the one sun. The haze is put in before any material is made; whether there is a shadow map
@@ -296,6 +296,7 @@ function light(dt, cam) {
     const w = v1.set(0.4, 0.8, 0.3); sun.target.position.copy(cam.position); sun.position.copy(cam.position).addScaledVector(w.normalize(), 200); lab.exposure(EXPOSURE); lab.dress(hemi); renderer.toneMappingExposure = EXPOSURE; return;
   }
   camera.near = isle.nearFor(cam.position); camera.far = isle.far; camera.updateProjectionMatrix();
+  isle.people([me, partner].map((P) => { const [px, pz] = planOf(P.pos); return !lab.indoors(P.pos) || (door.at > 0.5 && Math.abs(px) < 2.2 && pz > 5.8) ? P.pos : null; }));   // (who an animal could see: outside, or in the open doorway)
   isle.frame(dt, { person: view.own ? true : [me.pos.x, me.pos.y + 1.1, me.pos.z] }); sun.castShadow = true;
   const e = isle.exposure; renderer.toneMappingExposure = e; lab.exposure(e); sunDirection(isle.hour, { lat: 16, season: 0.3, turn: 35 }, SUN); sunUp = elevationOf(SUN); dayLevel = clamp((sunUp + 6) / 26, 0, 1); lab.day({ sun: SUN, colour: isle.daylight.hemiSky });
 }

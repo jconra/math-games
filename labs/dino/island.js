@@ -7,6 +7,7 @@
 //   await isle.loaded                   the animals and the plants are in
 //   each frame: camera.near = isle.nearFor(eye); isle.frame(dt); renderer.toneMappingExposure = isle.exposure; renderer.render(...)
 //   isle.heightAt(x, z), isle.waterDepthAt(x, z), isle.near(x, z, r), isle.hour, isle.dials
+//   isle.people([{ x, y, z }, ...])     where people stand (their feet), each frame before isle.frame: a plant eater one of them comes near looks up (notice.js)
 // THE PAGE OWNS the renderer (its size, sharpness, tone curve and exposure), the camera and the one sun (its own can be handed in);
 // this piece never sets any of the renderer's settings.
 import * as THREE from 'three';
@@ -29,6 +30,7 @@ import { makeCrowd } from './driver.js?v=6';
 import { turnStep, mostTurn, wrap } from './turn.js?v=9';
 import { makeLieLow } from './lielow.js?v=1';
 import { makeStance } from './keepclear.js?v=1';
+import { makeNotice, eatsPlants } from './notice.js?v=1';
 import { pickTiers, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
 import { modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=4';
 import { makeSeaLook } from './sea.js?v=3';
@@ -43,7 +45,7 @@ import { makeBerries } from './berries.js?v=5';
 import { boulderSteps } from './boulders.js?v=3';
 import * as dials from './dials.js?v=3';
 import { makeFencing } from './fencing.js?v=2';
-import { herdSteps } from './firstsight.js?v=2';
+import { herdSteps, nearOf } from './firstsight.js?v=2';
 
 export { inClearing, levelFor, LANDING } from './clearing.js?v=1';
 export { airOn };   // (for a page's own pass that lays an off-screen picture on the screen: README)
@@ -67,7 +69,7 @@ export function setScene(scene, { shadows = true, size = 1024 } = {}) {
 // gentle: made in pieces of `ms` milliseconds with a frame let through between; onProgress(share 0..1, words). worker: false runs the
 // animals on the page itself (films). textured: the ground's painted look. view: { shadows, markers, dots, steps, plants, grass }, read
 // every frame (the lab's View window). marks: the lab's highlight. saved: what isle.saved() gave the last time (gather.js). gather: false leaves out
-// the berry bushes and the drawn boulders (the lab's own page). firstSight: { heading, out }: a door that far out from the clearing's middle, facing that
+// the berry bushes and the drawn boulders (the lab's own page). firstSight: { heading, out, around }: a door that far out from the clearing's middle, facing that
 // way: the run's own family of plant eaters begins in plain sight of it (firstsight.js, which kind and how near: its FIRST). onMessage(m): each message of the run, after this piece has it.
 export async function makeIsland({ renderer, scene, camera, tier = null, sun = null, hemi = null, settings = null, clearing = null, hour = null, eye = null, person = false,
   gentle = false, ms = 5, onProgress = () => {}, onMessage = () => {}, onTrouble = (t) => console.error(t), worker = true, start = true, textured = true, view = {}, marks = null, saved = null, gather = true, firstSight = null } = {}) {
@@ -153,7 +155,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const at = (b, o, t) => { const p = tracks.at(b, o, t); return [p[0] - L.world / 2, p[1] - L.world / 2]; };
   // (a run from its beginning: at the hour asked for, if one was; `s`: other settings, for another run)
   let herd = null;          // (where the run's herd is set down as it begins, if a page asked for a first sight: findHerd)
-  function run(s = S) { S = s; if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; if (herd) S.world.first = { kind: herd.kind, spots: herd.spots }; { const up = fencing.starts(); if (up) S.world.fence = up; else delete S.world.fence; } waiting = hour != null; until = waiting ? startTick : null; if (waiting && !engineHere) post({ type: 'to', tick: startTick }); post({ type: 'start', settings: S }); post({ type: 'speed', v: st.want }); post({ type: 'pause', on: waiting || wantPaused }); }
+  function run(s = S) { S = s; if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; if (herd) S.world.first = { kind: herd.kind, spots: herd.spots }; if (herd && asked.around !== false) S.world.near = nearOf({ ...clearing, heading: asked.heading }, asked.around); else delete S.world.near; { const up = fencing.starts(); if (up) S.world.fence = up; else delete S.world.fence; } waiting = hour != null; until = waiting ? startTick : null; if (waiting && !engineHere) post({ type: 'to', tick: startTick }); post({ type: 'start', settings: S }); post({ type: 'speed', v: st.want }); post({ type: 'pause', on: waiting || wantPaused }); }
 
   // ---- the sound (sound.js): every land animal's call and warning, from where it is called, louder the nearer the camera ----
   const sound = makeDinoSound({ kinds: SPECIES.map((sp) => sp.id) });
@@ -196,6 +198,8 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const BASE = new URL('./models/', import.meta.url).href;
   let models = null, flats = null, clipInfo = null, plants = null, felled = null, berries = null, boulders = null;
   const clipsOf = (m) => (clipInfo && clipInfo[m] ? clipInfo[m].clips : { Idle: [4] }), crowd = makeCrowd({ info: clipsOf }), lieLow = makeLieLow({ info: clipsOf });
+  // (who looks up when a person comes near: a plant eater on its feet on the land, drawn as itself. The run is not told of it)
+  const looker = SPECIES.map(eatsPlants), notice = makeNotice({ takes: (a) => looker[a.k] && a.model && !a.fly && !a.swim && !a.shore && !a.low }), NOBODY = []; let persons = NOBODY;
   const dots = makeDots(); group.add(dots.mesh); if (marks) group.add(...marks.meshes);
   const standIns = new THREE.InstancedMesh(standInGeometry(), new THREE.MeshLambertMaterial({ color: 0xffffff }), 400); standIns.count = 0; standIns.frustumCulled = false; standIns.castShadow = true; group.add(standIns);
   const bodies = new Map();   // id -> { body, model, used, yaw }
@@ -366,10 +370,12 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     // (DINO VIEW 4: none till the clips' list is in: an animal first met before it kept a made-up one, Idle alone, for good, and a sea
     // animal so met never played Surface: it came up for air with no breath heard and no ring)
     if (clipInfo) for (const a of items) if (a.model && !a.fly && !a.swim && !a.shore) lieLow.goes(a.id, a.low && a.pose === RESTING, a.v, crowd.drivers.get(a.id));
+    const watch = D.looks.value; if (watch && clipInfo) { notice.people(filmT == null && st.speed > 10 ? NOBODY : persons, simDt); notice.before(simDt, items, crowd.drivers, watch); }
     const pose = crowd.step(simDt, !clipInfo ? [] : items.filter((a) => a.model).map((a) => (a.shore ? { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, shore: a.shore } : a.swim ? { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, swim: true, turn: a.swim.turn, surf: a.swim.surf, dive: a.swim.dive, hit: a.swim.hit, bite: a.swim.bite }
       : { id: a.id, kind: a.sp.id, model: a.model, state: a.pose, v: a.v, x: a.x, z: a.z, s: a.scale, hurt: a.hurt, fly: a.fly })));
     // (one lying low is down on its belly and awake, where the driver has it asleep)
     for (const a of items) if (a.model && !a.fly && !a.swim && !a.shore) { const p = pose.get(a.id); if (p) pose.set(a.id, lieLow.step(a.id, a.low && a.pose === RESTING, a.model, p, simDt)); }
+    if (watch) notice.after(pose, simDt);
     if (frameNo % 600 === 0) lieLow.keep(new Set(items.map((a) => a.id)));
     // (a flyer's height in the air from the driver, and the circle it skims as it fishes)
     items.forEach((a, j) => { if (!a.fly) return; const p = pose.get(a.id); if (!p) return; if (p.ox || p.oz) { a.x += p.ox; a.z += p.oz; drawn[j].x = a.x; drawn[j].z = a.z; a.y = ground(a.x, a.z); } if (p.hd != null) a.h = p.hd; if (p.alt) a.y += p.alt; drawn[j].y = a.y; });
@@ -415,7 +421,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
         B.o.position.set(a.x, a.y, a.z); if (a.swim) { B.o.rotation.order = 'YXZ'; B.o.rotation.set(a.swim.pitch, yaw, a.swim.roll); } else B.o.rotation.set(0, yaw, 0); const sc = a.scale; if (B.s !== sc) { B.s = sc; B.o.scale.setScalar(sc); }
         const p = pose.get(a.id);
         if (p && (tr === FULL || (frameNo + a.id) % every === 0 || frameNo - rec.posed > every)) { B.pose(p); rec.posed = frameNo; }
-        if (!a.swim) stance.hold(B, a, yaw, p, t * TICK);
+        if (!a.swim) stance.hold(B, a, yaw, p, t * TICK, watch ? notice.of(a.id) : null);
         B.castShadow(tr === FULL && VIEW.shadows);
         if (VIEW.steps) tintBody(rec, tr); else if (rec.tinted) tintBody(rec, FULL);
         tr === FULL ? stats.full++ : stats.mid++;
@@ -491,6 +497,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     dials.on('bark', (v) => { if (!quiet && plants) plants.flora.setBarkDepth(v); }),
     dials.on('reach', (v) => { if (!quiet && plants) plants.setSeen(v); }),
     dials.on('undergrowth', (v) => { if (!quiet && plants) plants.replant({ ground: D.ground.value, more: v }); }),
+    dials.on('looks', (v) => { if (!v) notice.clear(); }),
     dials.on('ground', (v) => { if (quiet) return; land.setSteps(v); if (boulders) boulders.seat(v); fencing.seat(v); if (plants) plants.replant({ ground: v, more: D.undergrowth.value }); }),
     dials.on('soil', (v) => { if (!quiet && land.look) land.look.setTier(v); if (!quiet && boulders) boulders.setTier(v); if (!quiet) fencing.setTier(v); }),
     dials.on('water', (v) => { if (!quiet) land.water.setTier(v); }),
@@ -596,7 +603,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   loaded.catch((e) => onTrouble(e.message || String(e)));
 
   const isle = {
-    group, scene, sun, hemi, L, loaded, frame, near, nearFor, fell, clearFallen, pick, split, fence: fencing.api, saved: () => ({ ...store.saved(), ...fencing.saved() }), far: FAR, heightAt, waterDepthAt, waterAt, ground, seabed, waterOver, clearing: L.clearing || null, dials, setTier,
+    group, scene, sun, hemi, L, loaded, frame, people(list) { persons = list || NOBODY; }, near, nearFor, fell, clearFallen, pick, split, fence: fencing.api, saved: () => ({ ...store.saved(), ...fencing.saved() }), far: FAR, heightAt, waterDepthAt, waterAt, ground, seabed, waterOver, clearing: L.clearing || null, dials, setTier,
     get exposure() { return DL.exposure; }, get hour() { return hourAt(simNow()); }, get daylight() { return DL; }, show(on) { group.visible = on; },
     get paused() { return st.paused; }, pause(on) { wantPaused = st.paused = on; if (!waiting) post({ type: 'pause', on }); }, get speed() { return st.want; }, setSpeed(v) { st.want = v; st.speed = v; post({ type: 'speed', v }); },
     sound, get ready() { return !!(models && flats && plants && st.buf && until === null); },
