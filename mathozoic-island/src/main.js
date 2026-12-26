@@ -28,7 +28,7 @@ import { makeMeeting, turnsTo, LATE, TALK, LEAD } from './meeting.js?v=2';
 import { roundOff, makeWay, makeGuide, makeArrive } from './guide.js?v=2';
 import { makeFollow } from './follow.js?v=4';
 import { makeComes } from './comes.js?v=1';
-import { within, clearOfDoor, makeWatcher, makeStepIn, makeInside, makeAfterYou, through } from './control.js?v=2';
+import { within, clearOfDoor, makeWatcher, makeStepIn, makeInside, makeAfterYou, through, INSIDE } from './control.js?v=3';
 import { OUT, makeWays, spotNear, roomFor } from './stops.js?v=8';
 import { makeDoor, offer, DOOR } from './door.js?v=3';
 import { makeHands } from './hand.js?v=1';
@@ -37,13 +37,13 @@ import { setHold } from '../../pi-nebula/src/moves.js';
 import { makePeople, turnTo } from './people.js?v=6';
 import { makeView } from './view.js?v=3';
 import { makeSigns } from './signs.js?v=4';
-import { makeSounds, throughDoor } from './sounds.js?v=7';
+import { makeSounds, throughDoor } from './sounds.js?v=8';
 import { makeFeet, surfaceOf } from './feet.js?v=2';
 import { partOf, makeShade, ghost } from './light.js?v=3';
 import { makeCarry, nameOf } from './carry.js?v=8';
 import { RULES } from './rules.js?v=7';
 import { openSave, makeSaver } from './save.js?v=4';
-import { makeGather } from './gather.js?v=12';
+import { makeGather } from './gather.js?v=13';
 import { STAGE, MELT } from './stage.js?v=2';
 // (who the two of you are, and up from the table: the start menu's)
 import { CAST, other } from './cast.js?v=1'; import { wayFrom, narrow } from './chairs.js?v=1'; import { makeRising } from './rising.js?v=1';
@@ -113,6 +113,8 @@ const v0 = new THREE.Vector3(), P3 = (p) => lab.at(p), planOf = (p) => { const q
 const RISE = Object.fromEntries([['me', me], ['partner', partner]].map(([k, P]) => [k, P.sitter ? makeRising({ P, people, ways, at: P3, heading: (h) => lab.heading(h), seat: CAST[P.id].seat, stands: P === me }) : null])), up = (k) => !!RISE[k] && !RISE[k].done, STILL = { x: 0, y: 0, mag: 0 };
 const NEARER = 0.72, HEADOF = [1.75, 0, -11.4], ROUND = Math.PI + 0.5; if (!RISE.me) me.place(P3([2.65, 0, -14.55]), lab.heading(-0.95)); if (!RISE.partner) partner.place(P3(HEADOF), lab.heading(ROUND)); const SIDE = RISE.me ? RISE.me.side : 1; view.snap(RISE.me ? RISE.me.stand : me.pos, lab.heading(SIDE * (upright() ? -0.62 : -0.98))); view.chase.zoom = upright() ? 1 : NEARER;
 const way = makeWay(roundOff([...(RISE.partner ? wayFrom(CAST[partner.id].seat).map(([x, z]) => flat(P3([x, 0, z]))) : [flat(partner.pos)]), ...places.way.slice(2, -1).map(flat), flat(P3([0, 0, 9]))], 0.9)), guide = makeGuide(way, { on: true, doors: lab.built.doors.map((d) => flat(P3([d.at[0], 0, d.at[1]]))).filter(([x, z]) => { const n = way.at(way.along(x, z)); return Math.hypot(n[0] - x, n[1] - z) < 0.5; }).map(([x, z]) => way.along(x, z)) }), after = makeFollow({ side: 1 }), byDoor = P3([0.72, 0, 9.42]);
+// (a place either side of the control room's door, inside: your partner takes the one on their own side of the room, and so does not cross before you on your way to it)
+const byDoors = [byDoor, P3([-0.72, 0, 9.42])].map((q) => flat(q));
 // (a way between two places on the lab's floor)
 // (it is a few steps at the most: where there is none it gives up at once. Looked for all over the lab, finding none stood the page still for over a second)
 const wayTo = (a, b) => { const y = places.window.at.y, w = walls.path(v0.set(a[0], y, a[1]).clone(), v0.set(b[0], y, b[1]).clone(), { most: 60 }); return w && !w.short ? w.map(flat) : null; };
@@ -120,7 +122,7 @@ const wayTo = (a, b) => { const y = places.window.at.y, w = walls.path(v0.set(a[
 const beside = places.window.beside.map((q) => { const [x, z] = planOf(q); return wayTo(flat(P3([0.05, 0, 8.35])), flat(q)) ? flat(q) : flat(P3([x - 0.1 * Math.sign(x), 0, z + 0.1])); });
 // (the same, worked out a few thousandths of a second at a time: with you in the doorway there may be none, and that takes long to find out)
 const seekTo = (a, b, clearOf, off) => { const y = places.window.at.y, P = walls.plan(new THREE.Vector3(a[0], y, a[1]), new THREE.Vector3(b[0], y, b[1]), { most: 2000, avoid: (x, z) => Math.hypot(x - clearOf[0], z - clearOf[1]) < off }); return { step: (ms) => P.step(ms), get way() { return P.way && !P.way.short ? P.way.map(flat) : null; } }; };
-const arrive = makeArrive({ spots: [...beside, flat(P3([0.05, 0, 8.35])), flat(byDoor)], path: wayTo, there: (p) => clearOfDoor(planOf({ x: p[0], y: 0, z: p[1] })) }), watcher = makeWatcher(), stepIn = makeStepIn(), comes = makeComes({ follow: after, clear: (ax, az, bx, bz) => ways.clear(ax, az, bx, bz, floorOf(ax, az)) }), inside = makeInside({ spots: [flat(byDoor), ...beside], path: seekTo }), toDoor = makeInside({ spots: [flat(byDoor)], path: seekTo });
+const arrive = makeArrive({ spots: [...beside, flat(P3([0.05, 0, 8.35])), flat(byDoor)], path: wayTo, there: (p) => clearOfDoor(planOf({ x: p[0], y: 0, z: p[1] })) }), watcher = makeWatcher(), stepIn = makeStepIn(), comes = makeComes({ follow: after, clear: (ax, az, bx, bz) => ways.clear(ax, az, bx, bz, floorOf(ax, az)) }), inside = makeInside({ spots: [...byDoors, ...beside], path: seekTo }), toDoor = makeInside({ spots: byDoors, path: seekTo, passes: INSIDE.passes.slice(0, 1) });
 const roomLight = lab.sets.rooms.solid.envMap, shades = new Map(people.all.map((c) => [c, makeShade(c, lab.lit)])); for (const c of people.all) shine(c, roomLight);
 const meeting = makeMeeting({ lineSecs: (n) => sounds.secs(n) }), opening = makeOpening({ talkSecs: Q.has('quick') ? 1 : meeting.secs, lead: LEAD }), feet = makeFeet({ play: sounds.step });
 
@@ -244,7 +246,7 @@ let kept = false; const insideOnly = (head, dir, want) => { const z = planOf(hea
 // PLANNING AND BUILDING (base.js: P, the view from above, the fence that goes up): asked for once the door has been pushed open and never before. While it is up nothing else is
 // stepped, so everything stands still. ?plan= hands it lines to begin with (README), ?above= another way for the jungle to look from above
 let base = null, wanted = false; function planning(dt) {
-  if (!wanted && pushed && isleReady && !held && opening.step === 'out') { wanted = true; import('./base.js?v=3').then((m) => m.makeBase({ scene, camera, renderer, canvas, input, carry, gather, signs, sounds, view, ways, me, partner, name: people.name, isle, player: SAVE.player, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] },
+  if (!wanted && pushed && isleReady && !held && opening.step === 'out') { wanted = true; import('./base.js?v=4').then((m) => m.makeBase({ scene, camera, renderer, canvas, input, carry, gather, signs, sounds, view, ways, me, partner, name: people.name, isle, player: SAVE.player, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] },
     may: () => opening.step === 'out' && !held && !hands.on && !door.moving, indoors: (p) => lab.indoors(p), saved: () => saver.touch(), had: HERE ? BACK.plan : null, given: Q.get('plan'), look: Q.get('above') })).then((b) => {
     const drawn = carry.draw, keeps = SAVE.write; carry.draw = (r) => { drawn(r); b.draw(r); }; SAVE.write = (s) => keeps({ ...s, plan: b.plain() }); base = b; (function told() { if (window.__game) window.__game.base = b; else setTimeout(told, 30); })(); }).catch((e) => { console.error(e); oops('The planning could not be opened: ' + (e.message || e)); }); }
   return base ? base.step(dt) : false;

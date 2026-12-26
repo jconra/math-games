@@ -24,9 +24,11 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => M
 const shape = (p, r = 0.08) => { const [x, z] = mid(p); return { x, z, r, heading: Math.atan2(p.b[0] - p.a[0], p.b[1] - p.a[1]), half: long(p) / 2 }; };
 
 export function makeBuild({ scene, camera, plans, isle, carry, gather, sounds, me, partner, view, ways, input, lab, indoors, grade, redraw, floor, saved = () => {} }) {
-  const R = RULES.plan, wood = () => count(carry.inv, 'wood'), dealt = new Map(), soon = [], V = new THREE.Vector3(), up = (x, z, h) => new THREE.Vector3(x, floor(x, z) + h, z), play = (n, x, z, h = 0.6) => sounds.play(n, { at: up(x, z, h) }); let J = null, looked = 0, seated = null, ring = 0, over = 0;
+  const R = RULES.plan, wood = () => count(carry.inv, 'wood'), dealt = new Map(), soon = [], V = new THREE.Vector3(), up = (x, z, h) => new THREE.Vector3(x, floor(x, z) + h, z), play = (n, x, z, h = 0.6) => sounds.play(n, { at: up(x, z, h) }), swung = new Map(); let J = null, looked = 0, seated = null, ring = 0, over = 0;
   const wet = (x, z) => isle.waterDepthAt(x, z) > 0.9, out = [lab.x + lab.out[0] * 14.6, lab.z + lab.out[1] * 14.6], shapesBy = (a, b) => { const r = Math.hypot(a[0] - b[0], a[1] - b[1]) / 2 + 8, N = isle.near((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, r); return [...N.trunks, ...N.boulders, ...N.fallen]; };
-  const T = makeThrough({ isle: () => isle, plans, partner, target: () => (indoors(me.pos) ? out : [me.pos.x, me.pos.z]), shapes: shapesBy, lab: { x: lab.x, z: lab.z, r: lab.r - 0.2 }, wet, top: SPRINT, played: (n, p) => play(n, ...mid(p), 0.9) });
+  const T = makeThrough({ isle: () => isle, plans, partner, target: () => (indoors(me.pos) ? out : [me.pos.x, me.pos.z]), shapes: shapesBy, lab: { x: lab.x, z: lab.z, r: lab.r - 0.2 }, wet, top: SPRINT, played: (n, p) => swing(p.id, n, ...mid(p)) });
+  // (a gate turned round in the middle of its swing: the sound of the swing that was is cut off, or its knock would come with nothing shutting)
+  function swing(id, n, x, z) { sounds.stop(swung.get(id)); swung.set(id, play(n, x, z, 0.9)); }
 
   // ── what is here ──
   function here(p, list) {
@@ -41,7 +43,7 @@ export function makeBuild({ scene, camera, plans, isle, carry, gather, sounds, m
   }
   const isleOf = (t) => isle.fence.run(t.piece.id.split('.')[0])?.pieces.find((q) => q.id === t.piece.id);
   function use(t) {
-    if (t.kind === 'gate') { const now = isleOf(t); if (!now) return; if (now.open) isle.fence.shut(now.id); else isle.fence.open(now.id, [me.pos.x, me.pos.z]); play(now.open ? 'gate shuts' : 'gate opens', t.x, t.z, 0.9); plans.look(); saved(); return; }
+    if (t.kind === 'gate') { const now = isleOf(t); if (!now) return; if (now.open) isle.fence.shut(now.id); else isle.fence.open(now.id, [me.pos.x, me.pos.z]); swing(now.id, now.open ? 'gate shuts' : 'gate opens', t.x, t.z); plans.look(); saved(); return; }
     if (J || !t.ready || carry.beam.busy) return; const Q = t.run, n = t.piece.n, foot = V.set(t.x, floor(t.x, t.z), t.z).clone(); J = { run: Q, piece: t.piece, state: 'ask', dir: way(t.piece), from: n, t: 0, wait: 0, n: 0 };
     if (gather.math && !Q.paid) {
       const q = dealt.get(Q) || askOf(Q, { grade: grade(), n }); dealt.set(Q, q); J.q = q; sounds.play('card opens');
