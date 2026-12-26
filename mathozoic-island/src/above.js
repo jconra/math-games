@@ -6,7 +6,7 @@
 //   const V = makeAbove({ scene, camera, isle, look, lab, home })      look: rules.js plan.look, 'sunk' (as above) | 'light' (the island dimmed, all that matters drawn in light) | 'plain'
 //     isle(): the island; lab: { x, z, r }; home(): [x, z] where you stand
 //   V.go(true, { yaw, out })   up: from where the camera is this moment; yaw: the way it looks; out: a point [x, y, z] to go by first (out of a door), or null       V.go(false)   down again
-//   V.step(dt) -> true while it has the camera (V.k: 0 on foot, 1 above)          V.warm(on)  all of it drawn once unseen, so that nothing is made ready as you first go up
+//   V.step(dt) -> true while it has the camera (V.k: 0 on foot, 1 above)          V.warm(on)  all of it drawn once unseen, so that nothing is made ready as you first go up (-> true when the ground's sheet is laid: a few rows a frame)
 //   V.hold(x, y), V.drag(x, y)   a point of the ground is taken hold of, and kept under the pointer          V.turn(dx, dy), V.zoom(steps)
 //   V.ground(x, y) -> [x, z]     the ground under a point of the picture (points from its corner), or null     V.size(W, H, lift)   lift: how far up the picture its middle is (a panel lies low)
 //   V.bar(list)    what is in the way: [{ id, kind: 'tree' | 'boulder', no: true if you cannot clear it }]           V.grid { uGrid, uAt }: labs/holo-ui/plan.js draws its blue grid with them
@@ -65,7 +65,7 @@ void main() { float a = position.x, e = position.y, stone = step( 3.5, aQ.w ); v
     fragmentShader: `uniform float uK, uTime; varying float vPart, vE, vA, vShown, vWhat, vStone; void main() { float all = step( 2.5, vWhat ), hot = step( 0.5, vWhat ), no = step( 1.5, vWhat ) * ( 1.0 - all ), beat = mix( 0.82 + 0.18 * sin( uTime * 4.0 ), 0.8, all ), k = 0.0; if ( vStone > 0.5 && ( vPart > 0.5 || hot < 0.5 ) ) discard;
   if ( vPart < 0.5 ) k = mix( 0.42, 1.0, hot ); else if ( vPart < 1.5 ) k = mix( 0.8, 1.0, hot ); else if ( vPart < 2.5 ) k = mix( 0.2, 0.42, hot ) * ( 0.35 + 0.65 * vE ); else { k = mix( 0.2, 0.5, hot ); if ( hot > 0.5 && fract( vA * 3.8197 ) > 0.6 ) discard; }
   if ( no > 0.5 && vPart < 2.5 && fract( vA * 1.9099 ) > 0.62 ) discard; k *= vShown * uK * mix( 1.0, beat, hot ); if ( k < 0.004 ) discard; vec3 c = mix( vec3( 0.3, 0.68, 1.0 ), vec3( 0.9, 0.98, 1.0 ), hot ); gl_FragColor = vec4( c * k, k * mix( 0.35, 0.6, hot ) ); }` })); marks.frustumCulled = false; marks.renderOrder = 11; marks.visible = false; group.add(marks);
-  let round = null, bad = new Map(), stale = true, seen = [];
+  let round = null, bad = new Map(), stale = true, seen = [], warmed = null;
   // (crowns by their kind's own recipe; a tree as it stands now)
   const crownOf = (t) => { const p = I().plants, s = p.kinds.get(t.kind)?.s, r = p.flora.recipeOf(t.kind); return r && s ? Math.min(r.crown?.r?.[0] ?? 2.5, 9) * t.height / s.H : 2.5; };
   function markAll() {
@@ -106,7 +106,7 @@ void main() { float a = position.x, e = position.y, stone = step( 3.5, aQ.w ); v
     size(W, H, lift = 0) { S.W = W; S.H = H; S.lift = lift; },
     bar(list) { bad = new Map(list.map((q) => [q.id, q])); stale = true; }, again() { stale = true; },
     // (all of it drawn once where nobody sees, so nothing is made ready as you first go up)
-    warm(on) { const [x, z] = home(); if (on) { S.x = x; S.z = z; markAll(); G.lay(I(), x, z); grid.uAt.value.set(x, z); } marks.visible = G.m.visible = on; if (land) land.m.visible = dim.visible = on; if (on) return [marks, G.m, ...(land ? [land.m, dim] : [])]; },
+    warm(on) { if (on && !warmed) { const [x, z] = warmed = home(); S.x = x; S.z = z; markAll(); grid.uAt.value.set(x, z); return false; } if (on && !G.lay(I(), ...warmed, 3)) return false; marks.visible = G.m.visible = on; if (land) land.m.visible = dim.visible = on; return true; },
   };
   return V;
 }

@@ -33,9 +33,11 @@ export function makeBuild({ scene, camera, plans, isle, carry, gather, sounds, m
     for (const Q of plans.runs) for (const q of Q.pieces) if (q.gate && q.built) { const s = shape(q), d = Math.hypot(s.x - p.x, s.z - p.z); if (d < 4) list.push({ kind: 'gate', id: 'gate' + q.id, ...s, half: Math.max(0, s.half - 0.35), reach: 1.8, last: -0.2, use: true, run: Q, piece: q }); }
     if (J) return; const n = plans.next([p.x, p.z], R.reach); if (!n) return; const q = n.piece, cost = plans.cost(n.run, q.n), ready = q.ok && wood() >= cost; list.push({ kind: 'fence', id: 'line' + plans.runs.indexOf(n.run), ...shape(q), reach: R.reach, last: ready ? 0.15 : 1.6, use: true, hold: !gather.math && ready, run: n.run, piece: q, cost, ready });
   }
+  // (through your own eyes a sign at your own feet would be behind them: it is held an arm's length ahead)
+  const ahead = (x, z, y) => { if (!view.own || Math.hypot(x - me.pos.x, z - me.pos.z) > 0.9) return up(x, z, y); return up(me.pos.x + Math.sin(view.yaw) * 1.3, me.pos.z + Math.cos(view.yaw) * 1.3, y); };
   function sign(t, S) {
-    const [gap, ux, uz] = sideOf(t, me.pos.x, me.pos.z), d = Math.max(0, gap), x = me.pos.x + ux * d, z = me.pos.z + uz * d; if (t.kind === 'gate') { const now = isleOf(t); S.text = now && now.open ? 'Shut' : 'Open'; S.at = up(t.x, t.z, 1.35); return S; }
-    S.at = up(x, z, 1.45); if (!t.piece.ok) { S.text = WHY[t.piece.why?.[0]] || 'No fence can stand here'; S.dull = true; } else if (!t.ready) { S.text = `A piece takes ${t.cost} ${t.cost === 1 ? 'log' : 'logs'}`; S.dull = true; } else if (gather.math) S.text = 'Build'; else if (input.touch) { S.key = 'Hold'; S.text = 'Build'; } else S.text = 'Hold to build'; return S;
+    const [gap, ux, uz] = sideOf(t, me.pos.x, me.pos.z), d = Math.max(0, gap), x = me.pos.x + ux * d, z = me.pos.z + uz * d; if (t.kind === 'gate') { const now = isleOf(t); S.text = now && now.open ? 'Shut' : 'Open'; S.at = ahead(t.x, t.z, 1.35); return S; }
+    S.at = ahead(x, z, 1.45); if (!t.piece.ok) { S.text = WHY[t.piece.why?.[0]] || 'No fence can stand here'; S.dull = true; } else if (!t.ready) { S.text = `A piece takes ${t.cost} ${t.cost === 1 ? 'log' : 'logs'}`; S.dull = true; } else if (gather.math) S.text = 'Build'; else if (input.touch) { S.key = 'Hold'; S.text = 'Build'; } else S.text = 'Hold to build'; return S;
   }
   const isleOf = (t) => isle.fence.run(t.piece.id.split('.')[0])?.pieces.find((q) => q.id === t.piece.id);
   function use(t) {
@@ -53,7 +55,7 @@ export function makeBuild({ scene, camera, plans, isle, carry, gather, sounds, m
 
   // ── one piece after another ──
   function spend(n) { let left = n; carry.inv.slots.forEach((q, i) => { if (left > 0 && q && q.id === 'wood') left -= takeOut(carry.inv, i, left)?.n || 0; }); carry.A.changed(); carry.beam.flash('−' + n + ' wood'); }
-  const logs = []; function send(n, to) { for (let k = 0; k < n; k++) { const v = logs.find((l) => !l.on) || (() => { const l = { v: new ItemView('wood', { order: 67 }) }; scene.add(l.v.group); logs.push(l); return l; })(); v.on = true; v.t = -k * 0.09; v.from = carry.A.wristAt(new THREE.Vector3()).clone(); v.to = to; v.v.dim = 2; v.v.group.visible = false; } }
+  const logs = [], newLog = () => { const l = { v: new ItemView('wood', { order: 67 }) }; l.v.group.visible = false; scene.add(l.v.group); logs.push(l); return l; }; newLog(); newLog(); function send(n, to) { for (let k = 0; k < n; k++) { const v = logs.find((l) => !l.on) || newLog(); v.on = true; v.t = -k * 0.09; v.from = carry.A.wristAt(new THREE.Vector3()).clone(); v.to = to; v.v.dim = 2; v.v.group.visible = false; } }
   function fly(dt) { for (const l of logs) { if (!l.on) continue; l.t += dt; const k = l.t / FLY; if (k <= 0) continue; if (k >= 1) { l.on = false; l.v.group.visible = false; continue; } const e = k * k * (3 - 2 * k), g = l.v.group; g.visible = true; g.position.lerpVectors(l.from, l.to, e); g.position.y += Math.sin(k * Math.PI) * 0.55; l.v.size = 0.25 + 0.55 * Math.sin(Math.min(1, k * 1.2) * Math.PI / 2); l.v.turn += dt * 5; l.v.update(dt, Math.min(1, k * 6) * Math.min(1, (1 - k) * 5)); } }
   // (who stands on its line: an animal is waited for; you and your partner step off it)
   const onLine = (p, x, z, r) => { const s = shape(p, 0.12); return inside(s, x, z, r)[0] > 0; };

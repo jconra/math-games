@@ -20,7 +20,7 @@ import { hides } from './fencesum.js?v=1';
 import { tooThick } from './reach.js?v=5';
 import { ghost } from './light.js?v=2';
 
-const DRAG = { mouse: 5, touch: 11 }, TAP = 600, WAIT = 4, TAGS = 5, GATES = 4, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), metres = (v) => v.toFixed(1) + ' m';
+const DRAG = { mouse: 5, touch: 11 }, TAP = 600, WAIT = 4, TAGS = 5, GATES = 4, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), metres = (v) => v.toFixed(1) + ' m', frame = () => new Promise((r) => requestAnimationFrame(r));
 export async function makeBase(o) {
   const { scene, camera, renderer, canvas, input, carry, gather, signs, sounds, view, me, partner, name, isle, lab, may, indoors, player, saved = () => {}, had = null, given = null, look = null } = o;
   const plans = makePlans({ fence: isle.fence, lab: { x: lab.x, z: lab.z, r: lab.r, door: [lab.x + lab.out[0] * 17, lab.z + lab.out[1] * 17] }, near: () => [me.pos.x, me.pos.z], saved: had });
@@ -33,7 +33,7 @@ export async function makeBase(o) {
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   function sayOf() {
     if (tool === 'gate') return (input.touch ? 'Tap' : 'Click') + ' where the gate goes'; if (tool === 'down') return (input.touch ? 'Tap' : 'Click') + ' the side to take down'; const click = input.touch ? 'Tap' : 'Click', bad = blockers(), no = bad.filter((b) => b.no), trees = bad.filter((b) => b.kind === 'tree').length, stones = bad.length - trees;
-    if (no.length) return no[0].kind === 'tree' ? 'Too thick: move the post' : 'Too big: move the post'; if (bad.length) return [trees && plural(trees, 'tree', 'trees'), stones && plural(stones, 'boulder', 'boulders')].filter(Boolean).join(', ') + ' in the way';
+    if (no.length) return no[0].kind === 'tree' ? (no[0].wood ? 'Too thick: move the post' : "Can't cut it: move the post") : 'Too big: move the post'; if (bad.length) return [trees && plural(trees, 'tree', 'trees'), stones && plural(stones, 'boulder', 'boulders')].filter(Boolean).join(', ') + ' in the way';
     if (need.barred.length) { const w = need.barred[0].why[0]; return w === 'water' ? 'Too deep for a post' : w === 'cliff' ? 'Too steep for a fence' : 'No fence can stand there'; }
     if (!plans.any) return click + ' where a post goes'; if (plans.now) return plans.now.points.length < 2 ? 'Now the next post' : plans.now.points.length > 2 && plans.cursor?.first ? click + ' to close the ring' : 'Next post, or Done'; if (!need.left.pieces) return 'All of it is built'; const less = need.left.logs - wood(); return secret.has('logs') ? 'Bring wood to it to build' : less > 0 ? plural(less, 'more log', 'more logs') + ' to gather' : 'You have all it takes';
   }
@@ -52,6 +52,7 @@ export async function makeBase(o) {
       const B = [['snap', 'Snap'], ['undo', 'Undo', plans.canUndo ? '' : 'off'], ['clear', 'Clear', plans.canClear ? '' : 'off'], ['gate', 'Gate', tool === 'gate' ? 'on' : need.left.pieces ? '' : 'off']]; if (some) B.push(['down', 'Take down', tool === 'down' ? 'on' : '']); B.push(['done', 'Done']); return { title: 'Wood fence', long: secret.has('length') ? '? m' : metres(need.length), heads: ['need', 'have'], rows, say: sayOf(), buttons: B, across: 3 };
     },
   };
+  await frame();          // (made a part at a time: you are walking out of the door meanwhile)
   const A = { scene, hud, get touch() { return input.touch; }, go() { shut(); } }, plan = makePlan(A, { heightAt: (x, z) => isle.heightAt(x, z), grid: above.grid, have: (id) => count(carry.inv, id), most: 2600, tags: 28, rings: 160, book });
 
   // ── what is in the way ── each marked where it stands, and said: this tree, this boulder, and whether you can clear it
@@ -76,6 +77,7 @@ export async function makeBase(o) {
   const soon = []; const later = (s, f) => soon.push([s, f]);
 
   // ── up and down ──
+  let still = 0, readied = false; function firstFence() { readied = true; const [x, z] = [lab.x + lab.out[0] * 20, lab.z + lab.out[1] * 20], id = isle.fence.lay({ points: [[x, z], [x + 2, z]] }); if (id) isle.fence.forget(id); }
   const buttons = (v) => { for (const id of ['eyes', 'bag']) { const b = document.getElementById(id); if (b) b.style.display = v ? '' : 'none'; } };
   function begin() {
     want = 0; on = true; touched = false; gather.letGo(); gather.sign = null; carry.show(false); carry.map?.show(false); input.enabled = false; isle.pause(true); plans.look(); blocked = '-'; tool = hot = null; buttons(false); document.getElementById('help')?.classList.remove('on');
@@ -122,6 +124,8 @@ export async function makeBase(o) {
         if (!on) { build.update(dt); if (you.tick.visible) { you.tick.visible = false; you.label.group.visible = you.away.group.visible = false; } plan.wires.material.uniforms.uK.value = 0.9; plan.wires.material.depthTest = true; return false; }
       }
       t += dt; HU.uTime.value += dt; fit(); if (!above.step(dt)) { landed(); return true; } head.set(me.pos.x, me.drawnY + 1.5, me.pos.z); view.body = clamp((camera.position.distanceTo(head) - 0.4) / 0.25, 0, 1); ghost(me.c, view.body);
+      // (the fence's own drawing, made ready the first time you stand up here with all of it still: the first piece you build then comes with no hitch)
+      if (on && above.k === 1 && (still += dt) > 0.4 && !readied) firstFence();
       if (on) hover(); plan.wires.material.uniforms.uK.value = 0.9 + 0.35 * above.k; plan.wires.material.depthTest = above.k < 0.6; plan.update(dt, camera, H); const px = 2 * Math.tan(camera.fov * Math.PI / 360) / H; for (const T of tags) { T.P.show(!!T.at && on); if (T.P.group.visible && T.at) { const g = T.P.group; g.position.set(T.at[0], isle.heightAt(...T.at) + 1.6, T.at[1]); const s = px * camera.position.distanceTo(g.position); g.quaternion.copy(camera.quaternion); g.scale.setScalar(s); g.position.addScaledVector(at.set(0, 1, 0).applyQuaternion(camera.quaternion), (T.text === 'Gate' ? -30 : 40) * s); } T.P.update(dt); }
       const show = on && above.k > 0.6; you.update(dt, camera, H, { at: at.set(me.pos.x, me.drawnY + 2, me.pos.z), on: show, close: true }); signs.over.update(dt, camera, H, { at: at.set(partner.pos.x, partner.drawnY + 2, partner.pos.z), on: show, close: true });
       // (two names over one another: yours goes above your partner's)
@@ -131,8 +135,12 @@ export async function makeBase(o) {
     },
     draw(R) { if (!plan.panel.group.visible) return; const auto = R.autoClear; R.autoClear = false; R.clearDepth(); R.render(hud, carry.hudCam); R.autoClear = auto; },
     // (made ready where nobody sees it: its programs, and the first of each drawing)
-    async warm() { above.warm(true); for (const T of tags) T.P.group.visible = true; const seen = [plan.panel.group, ...tags.map((T) => T.P.group)]; try { await renderer.compileAsync(above.group, camera, scene); await renderer.compileAsync(hud, carry.hudCam); } catch (_) { /* made at its first use */ } if (!B.up) above.warm(false); for (const g of seen) if (!B.up) g.visible = false; },
+    async warm() { fit(true); let i = 0; for (const P of [plan.panel, you.label, ...tags.map((T) => T.P)]) { P.draw(); renderer.initTexture(P.tex); if (P === plan.panel || ++i % 3 === 0) await frame(); } while (!above.warm(true)) await frame(); for (const T of tags) T.P.group.visible = true; const seen = [plan.panel.group, ...tags.map((T) => T.P.group)]; try { await renderer.compileAsync(above.group, camera, scene); await renderer.compileAsync(hud, carry.hudCam); } catch (_) { /* made at its first use */ } if (!B.up) above.warm(false); for (const g of seen) if (!B.up) g.visible = false; },
   };
   if (given) { for (const run of given.split(';')) { const c = /,?c$/.test(run), P = run.replace(/,?c$/, '').split(',').map((s) => s.split(':').map(Number)).filter((q) => q.length === 2 && q.every(Number.isFinite)).map(([r, f]) => [lab.x + lab.out[0] * f - lab.out[1] * r, lab.z + lab.out[1] * f + lab.out[0] * r]); for (const p of P) plans.click(p); if (c && P.length > 2) plans.click(P[0]); else if (plans.now && P.length) plans.click(plans.now.points[plans.now.points.length - 1]); } }
-  plan.build(); await B.warm(); return B;
+  // (whoever comes back to a fence, or is handed one, may build before planning again)
+  if (plans.any) firstFence();
+  // (the page put away with a log on its way: the piece is up, and saved so. Before main.js's own, which saves)
+  const put = () => { if (build.job?.state === 'fly') build.stop(); }; addEventListener('pagehide', put, true); document.addEventListener('visibilitychange', () => { if (document.hidden) put(); }, true);
+  await frame(); plan.build(); await B.warm(); return B;
 }
