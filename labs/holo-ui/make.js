@@ -66,7 +66,7 @@ export function makeMaking(A, page) {
   // ── from the parts to the thing ──
   function start() {
     const W = ways[way]; if (!on || job || asking || !W.up || !W.ready || !chosen) return false; if (!X.can()) { W.nudge?.(); return false; }
-    if (A.math) { const [R, S] = pair(set, chosen), q = make(step, R, S, { last, first: !last || !last.startsWith(`make:${chosen}:`) }); last = q.key; asking = true; W.asking?.(true); A.ask.open({ at: W.spot, up: W.card.up, wide: W.card.wide, q, done: () => { asking = false; go(true); }, left: () => { if (!asking) return; asking = false; W.asking?.(false); } }); }
+    if (A.math) { const [R, S] = pair(set, chosen), q = make(step, R, S, { last, first: !last || !last.startsWith(`make:${chosen}:`) }); last = q.key; asking = true; W.asking?.(true); A.ask.open({ at: W.spot, up: W.card.up, wide: W.card.wide, side: 1 /* (always to the right of the work: on the screen its left is the wire itself) */, q, done: () => { asking = false; go(true); }, left: () => { if (!asking) return; asking = false; W.asking?.(false); } }); }
     else go(false); return true;
   }
   function go(auto) { const W = ways[way]; job = { id: chosen, units: units(recipe().of), auto, t: 0, idle: 0, took: [], n: 0 }; W.begin?.(); if (!auto) { A.ask.count({ at: W.spot, wide: W.ring.wide, ringUp: W.ring.up }); ring(); } }
