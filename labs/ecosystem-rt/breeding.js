@@ -8,7 +8,7 @@
 // Ready males and females go there to meet and mate, the egg layers nest there together, and then they go off again.
 // behaviour.js does the going; this file only picks the places.
 import { CELL, LAND, LOW, SHRUB } from './world.js?v=35';
-import { SPECIES } from './species.js?v=35';
+import { SPECIES } from './species.js?v=36';
 import { adultMass } from './costs.js?v=35';
 
 export const GROUND_R = 120;        // (how far from the middle of a breeding ground counts as being at it, in map units)

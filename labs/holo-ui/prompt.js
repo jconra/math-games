@@ -5,7 +5,7 @@
 //   Q.set(key, text, dull)            'E' or 'Tap', and what it does; dull: nothing to do just now
 //   Q.hang(camera, at, up, H, aside)  each frame: up metres over the point `at`, on a screen H pixels high, `aside` pixels to its right
 import * as THREE from 'three';
-import { Panel, keepIn } from './holo.js?v=3';
+import { Panel, keepIn } from './holo.js?v=4';
 import { drawFrame, outline, glow, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=2';
 

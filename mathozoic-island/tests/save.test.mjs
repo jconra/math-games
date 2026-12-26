@@ -5,7 +5,7 @@ import { openSave, tidy, makeSaver, KEY } from '../src/save.js';
 
 const shelf = (full = false) => { const m = new Map(); return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem(k, v) { if (full) throw new Error('full'); m.set(k, String(v)); }, removeItem: (k) => m.delete(k) }; };
 const on = (s) => { globalThis.localStorage = s; return s; }, quiet = (fn) => { const w = console.warn; console.warn = () => {}; try { return fn(); } finally { console.warn = w; } };
-const mine = () => ({ inv: [['axe', 1], ['wood', 6], ['berries', 31]], hand: 'axe', vital: { health: 100, drink: 41.5, food: 22.25 }, at: { x: 512.5, y: 14.2, z: -301, heading: 1.2, yaw: -2, own: true }, place: 0, day: 3, hour: 21.75, math: false, door: true, lying: [{ id: 'stone', n: 4, x: 510, z: -299, turn: 1 }], world: { v: 1, trees: [[17, 0.4]], bushes: { b3: 9.5 } } });
+const mine = () => ({ inv: [['axe', 1], ['wood', 6], ['berries', 31]], hand: 'axe', vital: { health: 100, drink: 41.5, food: 22.25 }, at: { x: 512.5, y: 14.2, z: -301, heading: 1.2, yaw: -2, own: true }, place: 0, day: 3, hour: 21.75, math: false, door: true, lying: [{ id: 'stone', n: 4, x: 510, z: -299, turn: 1 }], begun: [{ id: 't3514', swings: 4, chops: 12, done: 1, b: 0.4, side: -1.2 }, { id: 'r1616', swings: null, chops: null, done: 2, b: 2, side: 1 }], world: { v: 1, trees: [[17, 0.4]], bushes: { b3: 9.5 } } });
 
 test('what is saved comes back as it was, the island\'s own part untouched', () => {
   on(shelf()); const A = openSave({ rules: RULES, you: 'woman' }); assert.equal(A.island, null); assert.ok(A.player.id, 'someone to play as, though nothing is saved yet'); assert.equal(localStorage.m.size, 0); assert.equal(A.write(mine()), true);
@@ -23,6 +23,10 @@ test('an older build\'s save opens: what it did not have is filled in, and it ke
 test('nonsense in it is put right: numbers out of bounds, things nobody knows, a tool in hand that is not there', () => {
   const t = tidy({ inv: [['wood', 3], ['laser', 2], ['wood', 2.7], ['stone', -4], ['constructor', 1], null, ['berries', '9']], hand: 'spear', vital: { food: 900, drink: NaN, health: -3 }, at: { x: 0, y: 0, z: 0, heading: 'n' }, hour: 25, day: 0, lying: [{ id: 'wood', n: 2, x: 1, z: 2 }, { id: 'wood', n: 2 }, 4] }, RULES);
   assert.deepEqual(t.inv, [['wood', 5]]); assert.equal(t.hand, null); assert.deepEqual(t.vital, { health: 0, drink: 100, food: 100 }); assert.equal(t.hour, 0); assert.equal(t.day, 1); assert.deepEqual(t.lying, [{ id: 'wood', n: 2, x: 1, z: 2, turn: 0 }]); assert.equal(tidy({ inv: [['axe', 1]], hand: 'axe', at: { x: 0, y: 0, z: 0 } }, RULES).hand, 'axe');
+});
+test('a tree you had begun is kept with its answered question and its blows; nonsense about one is left out or put right', () => {
+  const at = { x: 1, y: 2, z: 3 }, of = (begun) => tidy({ at, begun }, RULES).begun; assert.deepEqual(of(undefined), []); assert.deepEqual(of('x'), []); assert.deepEqual(of([null, 4, { id: 7 }, { id: '__proto__' }, { done: 2 }]), []);
+  assert.deepEqual(of([{ id: 't5', swings: 4, chops: 12, done: 9, b: 'n' }]), [{ id: 't5', swings: 4, chops: 12, done: 3, b: null, side: null }], 'never all its blows: the last one is yours to give'); assert.deepEqual(of([{ id: 't5', done: -2 }]), [{ id: 't5', swings: null, chops: null, done: 0, b: null, side: null }]);
 });
 test('a save that can\'t be read never stops the game: a new one begins, and the old is put by', () => quiet(() => {
   const s = on(shelf()); s.setItem(KEY, '{"version":1,"riders":[{'); let B = openSave({ rules: RULES }); assert.equal(B.island, null); assert.ok(s.m.get(KEY + '.broken')); assert.equal(B.write(mine()), true); assert.ok(openSave({ rules: RULES }).island);

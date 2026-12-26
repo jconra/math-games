@@ -2,13 +2,13 @@
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
 import { G, NG } from './traits.js?v=34';
-import { SPECIES, WEAPONS } from './species.js?v=35';
+import { SPECIES, WEAPONS } from './species.js?v=36';
 import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=35';
 import * as C from './costs.js?v=35';
 import { founder } from './genetics.js?v=34';
 import { capsuleOf, inObstacle } from './physics.js?v=35';
 import { hash2 } from './rng.js?v=34';
-import { lengthOf, kgShare, legShare } from './real.js?v=34';
+import { lengthOf, kgShare, legShare } from './real.js?v=35';
 
 export const START_FEWEST = 4, START_SHARE = 0.5;   // (a run at a smaller scale starts with at least this many of each kind)
 export const STRIDE = 27;   // numbers sent to the page for each animal (see pack, below)

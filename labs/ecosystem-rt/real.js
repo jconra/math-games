@@ -5,7 +5,7 @@
 // follows size, and food, speed, reach and the rest follow the weight by the engine's own rules (costs.js).
 // Pure data and two small rules, no three.js and no other part of the lab, so the engine, the lab's page and the Dino Lab
 // all read the same numbers.
-import { SIZES } from '../dino-models/sizes.js?v=1';
+import { SIZES } from '../dino-models/sizes.js?v=2';
 
 // lengths the size table does not have (a flyer is measured there by its wingspan): worked out, and said so
 export const MORE_LEN = {

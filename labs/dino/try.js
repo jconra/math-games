@@ -7,10 +7,10 @@
 //   the Fence window lays a line by clicks and builds it (tryfence.js); G: the gate before him; Walk, Orbit and Fly at the foot of the menu
 //   ?quick=1 loads all at once  ?worker=0 and window.TRY for the rigs
 import * as THREE from 'three';
-import { makeIsland, prepare, setScene, LANDING } from './island.js?v=9';
+import { makeIsland, prepare, setScene, LANDING } from './island.js?v=10';
 import { chooseTier } from './quality.js?v=1';
 import { things, step, inside as into } from './walk.js?v=3';
-import { makeFenceLab } from './tryfence.js?v=1';          // (slice 3: a fence laid, built and walked round; its windows and its camera)
+import { makeFenceLab } from './tryfence.js?v=2';          // (slice 3: a fence laid, built and walked round; its windows and its camera)
 const Q = new URLSearchParams(location.search), canvas = document.getElementById('c'), line = document.getElementById('line'), EYE = 1.65, R = 12.5;
 // what a page does before anything is drawn: the haze into three.js, and the scene's haze and lights
 prepare(THREE);

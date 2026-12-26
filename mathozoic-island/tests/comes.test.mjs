@@ -35,3 +35,12 @@ test('right up against you where no place beside you can be walked to, they stil
   // (only a strip half a metre wide, along the way you look, can be walked: a gap between boulders)
   const clear = (ax, az, bx, bz) => Math.abs(bx) < 0.25, F = makeFollow({}), me = { x: 0, z: 0.6 }, you = { x: 0, z: 0, heading: 0, speed: 0 }, sight = { eye: [0, -2.5], yaw: 0 }; for (let i = 0; i < 30 * 5; i++) { const f = F.step(1 / 30, { you, me, sight, clear }); if (f) { const d = Math.hypot(f.x - me.x, f.z - me.z), s = d > 1e-6 ? Math.min(d, f.v / 30) / d : 0; me.x += (f.x - me.x) * s; me.z += (f.z - me.z) * s; } } assert.ok(me.z > 0.9, 'stands at ' + me.z);
 });
+test('something left lying between you and them: while you stand, they stand (the critic of slice 2, fault 3: round and round beside a felled trunk)', () => {
+  // (a trunk four metres long lies across at z = 1, felled between you two: nobody steps over it, or sees a way past)
+  const cross = (ax, az, bx, bz) => { for (let i = 0; i <= 20; i++) { const x = ax + (bx - ax) * i / 20, z = az + (bz - az) * i / 20; if (Math.abs(z - 1) < 0.5 && Math.abs(x) < 4) return true; } return false; }, clear = (...a) => !cross(...a);
+  for (const start of [[0, 2.4], [0.8, 2.0], [-1.5, 2.2], [0, 3.2]]) for (const walked of [false, true]) {
+    const F = makeFollow({}), C = makeComes({ follow: F, clear }), me = { x: start[0], z: start[1] }; if (walked) for (let k = 0; k < 40; k++) F.track({ x: 5 - k * 0.12, z: 2.2 - k * 0.05 }); let far = 0, first = 0;
+    for (let i = 0; i < 30 * 14; i++) { const g = C.step(1 / 30, { you: { x: 0, z: 0, heading: 0, speed: 0 }, me: { ...me }, sight: { eye: [0, -3], yaw: 0 } }); if (g && g.v) { const l = Math.hypot(g.x - me.x, g.z - me.z), s = Math.min(l, g.v / 30); if (l > 1e-6) { const nx = me.x + (g.x - me.x) / l * s, nz = me.z + (g.z - me.z) / l * s; if (clear(me.x, me.z, nx, nz)) { me.x = nx; me.z = nz; } } if (i > 150) far += s; else first += s; } }
+    assert.ok(far < 0.3, 'still going after five seconds: ' + far.toFixed(1) + ' m from ' + start);
+  }
+});

@@ -4,7 +4,8 @@
 // questions are mathwood-valley/src/math/gathering.js's, the pictures askpics.js's.
 //   const K = makeAsk(parent)               one is enough: only one thing is asked about at a time
 //   K.open({ at, up, wide, q, secs, ... })  at: the foot of the thing { x, y, z }; up: metres over it the card's middle hangs;
-//                                 wide: metres from its middle to its side
+//                                 wide: metres from its middle to its side; who() -> { x, y, z } the feet of whoever works at it (null: nobody seen), to: { x, z }
+//                                 where they will stand: the card hangs beside the two of them, right of both, or left of both if there is more room
 //        q: a question -> the card; null (math off) -> the ring, full after `secs` seconds of holding the key
 //        pick(i, { ms, helped })  each answer as it is picked: record it here        done()  answered, or the ring is full
 //        left()                   put away with nothing done                          ringUp  metres over `at` the ring hangs
@@ -18,11 +19,12 @@
 // come one after another by themselves, each picture counting itself up; every step stays as a line, and pressing a line shows
 // that step again. The last step is left at "= ?": the answer is picked on the card, which stays in reach under it.
 import * as THREE from 'three';
-import { Panel, keepIn } from './holo.js?v=3';
+import { Panel, keepIn } from './holo.js?v=4';
 import { drawFrame, drawButton, outline, glow, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=2';
-import { pxAt } from './prompt.js?v=2';
-import { drawPic, heightOf, isWide, beside, flow } from './askpics.js?v=1';
+import { pxAt } from './prompt.js?v=3';
+import { drawPic, heightOf, isWide, beside, flow } from './askpics.js?v=2';
+import { hangBeside } from './logic.js?v=7';
 
 const W0 = 372, PAD = 24, SIDE = 336, STUCK = 25, YES = 0.55;
 // how long each part of a step's picture stays before the next, and a step before the next step (seconds; words are read)
@@ -56,7 +58,7 @@ export function makeAsk(parent) {
     const key = touch ? 0 : 22, bw = (W0 - 2 * PAD - 18 - 2 * key) / 2; q.answers.forEach((v, i) => {
       const x = PAD + key + (i % 2) * (bw + key + 18), y = L.answers + Math.floor(i / 2) * 50, bad = wrong.has(i), yes = won === i, hot = !bad && won < 0 && C.hit('ans:' + i, x, y, bw, 40, { answer: i }); if (!touch) write(g, String(i + 1), x - 9, y + 26, 12, { align: 'right', colour: bad ? INK.dim : INK.soft });
       if (yes) { g.beginPath(); outline(x - 2, y - 2, bw + 4, 44, { cut: [13, 0, 13, 0] }).forEach((p, j) => (j ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); g.fillStyle = 'rgba(190, 236, 255, 0.9)'; g.fill(); glow(g, 2.4, '#ffffff', 1.3); } else drawButton(g, x, y, bw, 40, bad ? 'off' : hot ? 'hot' : '');
-      const n = String(v); write(g, n, x + bw / 2, y + 28, 17, { align: 'center', colour: yes ? '#06304f' : bad ? INK.dim : '#ffffff', weight: 1.1 }); if (bad) { const k = widthOf(n, 17) / 2 + 7; g.beginPath(); g.moveTo(x + bw / 2 - k, y + 20); g.lineTo(x + bw / 2 + k, y + 20); glow(g, 1.2, INK.soft, 0.4); } });
+      const n = String(v); write(g, n, x + bw / 2, y + 28, 17, { align: 'center', colour: yes ? '#06304f' : bad ? INK.dim : '#ffffff', weight: 1.1 }); if (bad) { const k = widthOf(n, 17) / 2 + 7; g.beginPath(); g.moveTo(x + bw / 2 - k, y + 32); g.lineTo(x + bw / 2 + k, y + 9); glow(g, 1.2, INK.soft, 0.4); } });          // (struck through on a slant: level, a 1 read as a plus sign)
     // what was wrong with the last one, in a line; and Help, which glows a little once it might be wanted
     const hw = 78, hx = W0 - PAD - hw - (touch ? 0 : 20), fy = L.foot + 2, near = !help && (picks > 0 || age > STUCK) && won < 0, hh = C.hit('help', hx - 4, fy - 2, hw + 8, 38, { act: 'help' }), why = won >= 0 ? 'Yes!' : last >= 0 ? q.whys[last] || 'Not that one. Try again.' : ''; let S = 10.8, lines = flow(why, S, hx - PAD - 12); if (lines.length > 2) { S = 9.6; lines = flow(why, S, hx - PAD - 10); } lines.forEach((t, i) => write(g, t, PAD, fy + (lines.length > 1 ? 13 : 21) + i * S * 1.65, S, { colour: INK.hot }));
     if (near) { g.save(); g.beginPath(); outline(hx - 3, fy - 3, hw + 6, 38, { cut: [13, 0, 13, 0] }).forEach((p, j) => (j ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); g.fillStyle = 'rgba(110, 200, 255, 0.35)'; g.fill(); glow(g, 2.2, '#bfe9ff', 1.4); g.restore(); } drawButton(g, hx, fy, hw, 32, hh || help ? 'hot' : ''); write(g, 'Help', hx + hw / 2, fy + 22, 12.5, { align: 'center', colour: INK.hot }); if (!touch) write(g, 'H', hx + hw + 9, fy + 21, 11, { colour: INK.soft });
@@ -75,7 +77,7 @@ export function makeAsk(parent) {
   const F = { part: 0, ticks: 12, number: null, word: '', key: 'E', own: false, idle: 0 }, ring = new Panel({ w: 120, h: 120, depth: false, order: 51, items: false, draw: (g) => {
     const n = F.ticks, on = Math.floor(F.part * n + 1e-6), wide = 6.2832 / n, m = Math.min(0.055, wide * 0.14); g.beginPath(); g.arc(60, 60, 50, 0, 7); g.fillStyle = 'rgba(5, 26, 52, 0.5)'; g.fill(); g.beginPath(); g.arc(60, 60, 38, 0, 7); g.save(); g.globalAlpha = 0.45; glow(g, 0.9, INK.line, 0.4); g.restore();
     for (let i = 0; i < n; i++) { const a = i * wide - 1.5708, b = a + wide, k = Math.min(0.042, wide * 0.1); g.beginPath(); g.moveTo(60 + Math.cos(a + m) * 43, 60 + Math.sin(a + m) * 43); g.arc(60, 60, 50, a + m + k * 0.7, b - m); g.lineTo(60 + Math.cos(b - m - k) * 43, 60 + Math.sin(b - m - k) * 43); g.arc(60, 60, 43, b - m - k, a + m, true); g.closePath(); g.fillStyle = i < on ? 'rgba(150, 222, 255, 0.92)' : 'rgba(30, 100, 160, 0.35)'; g.fill(); if (i < on) glow(g, 0.8, '#bfe9ff', 1); }
-    g.beginPath(); g.arc(60, 60, 55, -1.5708, -1.5708 + Math.min(0.9999, F.part) * 6.2832); glow(g, 1.8, '#e6f7ff', 1); if (F.number != null) { write(g, String(F.number), 60, F.word ? 67 : 69, 20, { align: 'center', colour: '#ffffff', weight: 1.1 }); if (F.word) write(g, F.word, 60, 82, 7.5, { align: 'center', colour: INK.soft }); } else if (!touch) write(g, F.key, 60, 69, 24, { align: 'center', colour: '#ffffff', weight: 1.2 }); } }); parent.add(ring.group); ring.speed = 6;
+    g.beginPath(); g.arc(60, 60, 55, -1.5708, -1.5708 + Math.min(0.9999, F.part) * 6.2832); glow(g, 1.8, '#e6f7ff', 1); if (F.number != null) { write(g, String(F.number), 60, F.word ? 67 : 69, 20, { align: 'center', colour: '#ffffff', weight: 1.1 }); if (F.word) write(g, F.word, 60, 82, 7.5, { align: 'center', colour: INK.soft }); } else write(g, touch ? 'Hold' : F.key, 60, touch ? 66 : 69, touch ? 15 : 24, { align: 'center', colour: '#ffffff', weight: 1.2 }); } }); parent.add(ring.group); ring.speed = 6;
 
   // ── answering ──
   const answer = (i) => { if (!J || !J.q || !card.want || won >= 0 || wrong.has(i) || J.q.answers[i] == null) return false; const right = J.q.answers[i] === J.q.right; picks++; J.pick?.(i, { right, ms: Math.round(age * 1000), helped }); if (right) { won = i; wonT = YES; } else { wrong.add(i); last = i; } card.dirty = true; return true; };
@@ -95,6 +97,15 @@ export function makeAsk(parent) {
     near.copy(C.group.position).applyMatrix4(camera.matrixWorldInverse); if (near.z > -0.2) return; const hh = -near.z * Math.tan(camera.fov * Math.PI / 360), hw = hh * camera.aspect, m = 10 * 2 * hh / H, x = hw - (C.w / 2) * s - m, hi = hh - top * 2 * hh / H - (C.h / 2) * s - m * 0.6, lo = -hh + foot * 2 * hh / H + (C.h / 2) * s; if (Math.abs(near.x) > hw * 1.6) return;
     const nx = Math.max(-x, Math.min(x, near.x)), ny = hi < lo ? (hi + lo) / 2 : Math.max(lo, Math.min(hi, near.y)); C.group.position.addScaledVector(R.set(1, 0, 0).applyQuaternion(camera.quaternion), nx - near.x).addScaledVector(U.set(0, 1, 0).applyQuaternion(camera.quaternion), ny - near.y);
   }
+  // (beside the thing and whoever works at it, over neither: how far from the thing's middle, level, the card's middle hangs; logic.js hangBeside. Right or left is settled as it opens, by where
+  // they are going to stand, the view with them; then it keeps to that side, and moves on ahead of them if they walk under it)
+  const C1 = new THREE.Vector3(), C2 = new THREE.Vector3();
+  function besideAt(G, camera, s, dt) {
+    const w = G.who?.() || null, t = Math.tan(camera.fov * Math.PI / 360) * camera.aspect, wide = card.w * s, inv = camera.matrixWorldInverse;
+    const place = (sx, sz, side) => { C1.set(V.x - sx, V.y, V.z - sz).applyMatrix4(inv); const d = Math.max(0.3, -C1.z), x = C1.x; let a = x - G.wide, b = x + G.wide; if (w) { C2.set(w.x, w.y + 1, w.z).applyMatrix4(inv); if (C2.z < -0.4) { const k = d / -C2.z, m = C2.x * k; a = Math.min(a, m - 0.36 * k); b = Math.max(b, m + 0.36 * k); } } const o = hangBeside(a, b, wide, 30 * s, t * d - 10 * s, side); return { ...o, at: o.at - x }; };
+    if (!G.side) G.side = (w && G.to ? place(G.to.x - w.x, G.to.z - w.z) : place(0, 0)).side; const o = place(0, 0, G.side), k = 1 - Math.exp(-dt * 7), fit = w ? o.fit : 1, at = o.at - (w ? 0 : G.side * wide / 2 * (o.fit - 1));
+    G.fit = G.fit == null ? fit : G.fit + (fit - G.fit) * k; G.off = G.off == null ? at : G.off + (at - G.off) * k; return G.off;
+  }
   function update(dt, camera, { W, H, held = false, touch: t = false, top = 0, tall = W < 700, sway = 0 }) {
     if (t !== touch) { touch = t; card.dirty = ring.dirty = true; } const short = !tall && H < 480; if (short !== wideWay) { wideWay = short; if (J && J.q && card.want) relay(); }
     if (J && J.q && card.want) {
@@ -103,10 +114,10 @@ export function makeAsk(parent) {
       if (won >= 0 && (wonT -= dt) <= 0) { const j = J; card.show(false); help = null; J = null; j.done?.(); }
     }
     const G = cardAt; if (G && card.group.visible) {
-      V.set(G.at.x, G.at.y + G.up, G.at.z); const d = Math.max(0.9, camera.position.distanceTo(V)), full = 2 * d * Math.tan(camera.fov * Math.PI / 360), px = pxAt(camera, V, H), high = H - top - (tall ? 20 : 26), s = Math.min(px * (short ? 1.3 : tall ? 1.4 : Math.max(1.18, 1.18 * Math.min(1.5, H / 800))), px * high / (card.h + 10), full * camera.aspect * (tall ? 0.965 : short ? 0.96 : 0.46) / (card.w + 8));
+      V.set(G.at.x, G.at.y + G.up, G.at.z); const d = Math.max(0.9, camera.position.distanceTo(V)), full = 2 * d * Math.tan(camera.fov * Math.PI / 360), px = pxAt(camera, V, H), high = H - top - (tall ? 20 : 26); let s = Math.min(px * (short ? 1.3 : tall ? 1.4 : Math.max(1.18, 1.18 * Math.min(1.5, H / 800))), px * high / (card.h + 10), full * camera.aspect * (tall ? 0.965 : short ? 0.96 : 0.46) / (card.w + 8));
       R.set(1, 0, 0).applyQuaternion(camera.quaternion); U.set(0, 1, 0).applyQuaternion(camera.quaternion);
-      if (tall) { camera.getWorldDirection(P).multiplyScalar(d).add(camera.position); card.group.position.copy(P).addScaledVector(U, full / 2 - (top + 12) * px - card.h / 2 * s); } else card.group.position.copy(V).addScaledVector(R, G.wide + (card.w / 2 + 30) * s).addScaledVector(U, sway);
-      card.group.quaternion.copy(camera.quaternion); card.group.scale.setScalar(s); if (!tall) { whole(card, camera, s, W, H, top); if (!short) card.group.rotateY(-0.12); }
+      if (tall) { camera.getWorldDirection(P).multiplyScalar(d).add(camera.position); card.group.position.copy(P).addScaledVector(U, full / 2 - (top + 12) * px - card.h / 2 * s); } else { const off = besideAt(G, camera, s, dt); s *= G.fit; card.group.position.copy(V).addScaledVector(R, off).addScaledVector(U, sway); }
+      card.group.quaternion.copy(camera.quaternion); card.group.scale.setScalar(s); if (!tall) { whole(card, camera, s * (short ? 1 : 1.09), W, H, top); /* (a little more than its size: turned, its near edge comes out) */ if (!short) card.group.rotateY(-0.12 * G.side); }
     }
     if (J && !J.q && !F.own && ring.want) { const was = F.part; F.part = Math.max(0, Math.min(1, F.part + (held ? dt / J.secs : -dt * 0.9))); if (F.part !== was) ring.dirty = true; F.idle = held || F.part > 0 ? 0 : F.idle + dt; if (F.part >= 1) { const j = J; J = null; ring.show(false); j.done?.(); } else if (F.idle > 0.25) shut(); }
     const A = ringAt; if (A && ring.group.visible) { const up = typeof A.ringUp === 'function' ? A.ringUp() : A.ringUp; V.set(A.at.x, A.at.y + (up ?? A.up ?? 1.4), A.at.z); const s = pxAt(camera, V, H) * 1.05; R.set(1, 0, 0).applyQuaternion(camera.quaternion); ring.group.position.copy(V).addScaledVector(R, (A.wide || 0) + 74 * s); keepIn(ring, camera, s); ring.group.quaternion.copy(camera.quaternion); ring.group.scale.setScalar(s); }

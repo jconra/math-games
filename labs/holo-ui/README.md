@@ -18,10 +18,13 @@ stand-in boulder or a stand-in bush and asks any step of its ladder, or lets a p
 | M, P | the map, planning from above | the tabs on what you carry |
 | V | behind you, or your own eyes | Game window |
 | 1 to 4, H | answer, Help | tap |
+| C | make a thing (the Making window switches this on) | Make, or the Make tab |
 
 `?view=walk|crate|tree|fire|plan  ?math=0  ?you=woman  ?q=potato|normal|gaming` set how it opens
 (`?you=woman`: the woman is the player, the man her partner). `?studio`
 hides the lab's own windows and `?board` shows the ten things alone (both for pictures).
+`?make=A|B|C  ?set=A|B|C  ?show=A|B|C  ?take=A|B  ?step=1..12  ?parts` open it with making on (below); `?board=make` shows the first tools
+and their parts alone.
 
 ## What is where
 
@@ -43,6 +46,20 @@ hides the lab's own windows and `?board` shows the ten things alone (both for pi
 `node --test labs/holo-ui/tests/*.test.mjs`. After changing files: `node labs/holo-ui/tools/tags.mjs <the commit now live>` sets
 the `?v=` numbers.
 
+## Making a thing yourself: choices, not yet decided
+
+The **Making** window (off as the lab opens; `make.js` is the way in) tries out how the first axe comes to be. Nothing of it is in any game.
+
+- What lies on the ground (`ground.js`, places in `spots.js`): stones, sticks and vines. It shows with the sign only, with a glint of light running
+  over it, or with its wire rising off it; it is taken by bending down to it, or straight up the beam as you walk.
+- What the first axe is made of (`recipes.js`, models in `things.js`): two stones for a sharp stone in the fist, then a handle; a stone and a
+  stick; or a stone, a stick and two vines. Each part of a made thing is a model of its own (`Assembly`), a wire until it is there.
+- Where it is made: on a page beside what you carry (`makescreen.js`), with your hands, kneeling (`makeground.js`, `makehands.js`), or out of the
+  air with the beam run backwards (`makeair.js`). Math on asks on the trees' card, math off fills while E is held.
+- What is asked: `making.js`, a draft ladder of twelve steps in the form of `gathering.js`, its pictures in `makepics.js`. No game asks it.
+
+A part leaves the pack as it goes in, and all of them come back if it is put away half made.
+
 ## For the game: what you carry
 
 `inventory.js` `makeInventory(A)`, `beam.js` `makeBeam(A)`, `hungry.js` `makeHungry(parent)`, `figure.js` and `grip.js` serve this lab and
@@ -62,7 +79,6 @@ the head of the file); the lab's own is `onMap()` in `main.js`, the game's is `m
   `M.read(near, far)` when they are ready (`{ n, cell, data }`, a place of water with `WET` added). The graphics card reads a grid by the same sum as
   `maplogic.js` `landAt`; the net it is drawn on is held to the land's own places, so nothing slides as you walk
 - `M.warm(true, camera)`, a picture, `M.warm(false)`: everything drawn once behind a loading notice
-- The N on this lab's small map goes round the wrong way, as it always has (`north` in `onMap()`): left out, as in the game, it is where north is
 
 ## For the game: a question at a tree, a boulder, a bush
 
@@ -91,6 +107,8 @@ card.update(dt, camera, { W: innerWidth, H: innerHeight, held: keys.has('KeyE'),
 // walking away: card.shut()      is it up: card.isOpen
 ```
 
+- **Where it hangs**: beside the thing, right of it, or left of it where only there is room; `who()` in `open` gives the feet of whoever works at it and
+  `to` where they are going to stand, and it hangs beside the two of them (`logic.js` `hangBeside`). Upright on a phone it is across the top.
 - **Draw order**: the card is drawn over the world, so give it a scene of its own, rendered after the world with the depth cleared.
 - **Whose size?** The question's numbers come from the player's level and a seed (`deal(player, kind, { seed })`), never from the
   tree. How much wood it gives, and in how many swings it falls, are the game's: `q.right` is the answer, `q.chops` the number of
@@ -112,8 +130,8 @@ puts a tool in the right hand (or takes it away) over a moment; the fingers clos
 the arm still swings with the walk. `chop(tree, n, seed)` fells a tree in n blows: the axe follows `swing.js`, the hands follow
 the axe, and `before(dt)` says how many blows have just landed, so the chips and the ring's tick come with the edge. `stop()`
 lets a blow already coming down land, or eases a draw-back away. A new tool is a row in `TOOLS` (swing.js): its size, its
-handle's middle line and thickness, its edge, and where the hands go. A swing seen does 3 of
-the chops the question counts (`swingsFor`, logic.js), and there are never fewer than 2 swings or more than 6. `besideOf`
+handle's middle line and thickness, its edge, and where the hands go. A swing seen does about 3 of
+the chops the question counts (`swingsFor`, logic.js: one rule for every sum, more chops never take fewer swings), and there are never fewer than 2 swings or more than 6. `besideOf`
 (swing.js) picks the side of the trunk to stand on, so that the view the job starts in sees the edge meet the wood.
 
 ## The dials, and how a governor would turn them

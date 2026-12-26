@@ -11,7 +11,7 @@
 //   open(id, from)  a gate's leaf swings away from who stands at from ([x, z]; left out: to the right of the run)       shut(id)
 //   looks, look  what a fence can be made of, and the one it is when nobody says (fence.js LOOK)
 // It builds what it is told: whether a piece that cannot stand may be asked for is the page's own rule.
-import { LOOK, LOOKS, piecesOf, canStand, makeFences, solids, bars, turnOf } from './fence.js?v=1';
+import { LOOK, LOOKS, piecesOf, canStand, makeFences, solids, bars, turnOf } from './fence.js?v=2';
 import { BUILT, on as onDial } from './dials.js?v=3';
 
 export function makeFencing({ L, saved = null, clearing = null, near, heightAt, waterDepthAt, post, draw, onTrouble = () => {} }) {

@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
 import { clearingPosts, CLEAR_WALK, CLEAR_PLANT } from '../../ecosystem-rt/physics.js?v=35';
-import { makeSim } from '../../ecosystem-rt/sim.js?v=36';
+import { makeSim } from '../../ecosystem-rt/sim.js?v=37';
 import { inClearing, clearedAt, landingPlaces, LANDING, WIDER, UNDER, LIP, EASE, PLANT } from '../clearing.js?v=1';
 import { plantJungle, drawnHeight, TREES, TRUNK_SHARE } from '../jungle.js?v=5';
 import { chunkArrays, heightIn, forestCount, looks, grassSpots, CHUNK } from '../land.js?v=7';

@@ -1,7 +1,7 @@
 // The notch an axe leaves (src/bite.js): how deep with each blow, when it heals, and that it is a bite into the trunk, nowhere past its bark (labs/dino/notch.js cuts it).
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { makeBite, notchAt, barkAt, middleOf } from '../src/bite.js';
-import { cutPlant, CUT } from '../../labs/dino/cut.js?v=2'; import { makeNotch } from '../../labs/dino/notch.js?v=1';
+import { cutPlant, CUT } from '../../labs/dino/cut.js?v=3'; import { makeNotch } from '../../labs/dino/notch.js?v=2';
 import { plantOf, furthest, WOODY } from '../../labs/dino/tests/bark.mjs';
 const S = { x: 10, y: 2, z: -4, turn: 0.7, size: 1.2 }, shape = (P) => ({ attributes: { position: P.at.position, aWind: P.at.aWind }, index: { array: P.index } });
 // a tree as the island hands it over (felled.js cutOf), its notch cut the same way, with no picture of it
