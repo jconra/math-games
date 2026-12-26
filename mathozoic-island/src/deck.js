@@ -1,9 +1,9 @@
 // THE SLIDES AS A SHOW: which one is up, what is chosen on it, and when the last one may be left. Plain rules, no page (tests/slides.test.mjs); the
 // slides themselves, every word of them, are in slides.js, how they look in slidepaint.js, the keys and the mouse in start.js.
-//   const D = makeDeck({ slides, had: { you: 'man', math: true } })
+//   const D = makeDeck({ slides, had: { math: true } })
 //   D.next()    on: from the last slide only once everything is ready -> 'left', the show is over; false: nothing happened
 //   D.back(), D.point(k) (a choice looked at), D.pick(k) (taken, and on to the next: one press)
-//   D.fix('you')   that choice is being built: it stays as it is
+//   D.fix('math')  that choice is being built: it stays as it is; D.fix('me'), D.fix('partner'): the slides that ask who you are can't be gone back to (D.canBack)
 //   D.mark(step, t), D.done()   how far the making behind the slides has come: D.share, 0 to 1, never back; D.ready. t: seconds since the page was asked for
 //   D.far(t)    the same for the eye: from the last step done toward the next, at the pace this machine has shown so far, never quite there before it is
 export const LAST = 'ready';
@@ -22,7 +22,8 @@ export function makeDeck({ slides, had = {}, onPass = () => {} }) {
       if (D.left) return false; const S = D.slide; if (D.last) { if (!D.ready) return false; D.left = true; onPass(S, D); return 'left'; }
       D.i++; onPass(S, D); return true;
     },
-    back() { if (D.left || !D.i) return false; D.i--; return true; },
+    // (not back to who you are once they are being made)
+    get canBack() { return !D.left && D.i > 0 && !(slides[D.i - 1].picks && fixed.has(slides[D.i - 1].picks)); }, back() { if (!D.canBack) return false; D.i--; return true; },
     point(k) { const c = D.choices?.[k]; if (!c || D.isFixed() || k === D.lit) return false; D.chosen[D.slide.sets] = c.value; return true; },
     pick(k) { if (!D.choices?.[k]) return false; D.point(k); return D.next(); },
     mark(step, t = 0) { if (SHARE[step] > D.share) { D.share = SHARE[step]; D.at = t; } },

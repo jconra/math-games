@@ -26,5 +26,14 @@ html, body { margin: 0; height: 100%; background: #05080a; overflow: hidden; ove
 /* (while the slides are up the game is already made behind them: its own buttons and help wait till they are left) */
 .slides .mi-eyes, .slides .mi-help { display: none; }
 .mi-eyes:focus-visible { outline: 2px solid #bfe9ff; outline-offset: 2px; }
+/* the slides that ask who you are (start.js): on to the next person, at the window's own edges; and the field that takes a typed name, never seen: its letters are on the screen */
+.mi-side { position: fixed; z-index: 4; top: 50%; width: 64px; height: 132px; margin: -66px 0 0; padding: 0; border: 0; background: none; color: #9fdcff; opacity: .72; cursor: pointer; display: grid; place-items: center; touch-action: manipulation; filter: drop-shadow(0 0 6px rgba(60, 170, 255, .55)); }
+.mi-side[hidden] { display: none; }
+.mi-side.left { left: max(4px, env(safe-area-inset-left)); }
+.mi-side.right { right: max(4px, env(safe-area-inset-right)); }
+.mi-side.right svg { transform: scaleX(-1); }
+.mi-side:hover { opacity: 1; }
+.mi-side:active { color: #fff; }
+.mi-typed { position: fixed; left: 30%; top: 20%; width: 40%; height: 30px; opacity: 0; border: 0; padding: 0; font-size: 16px; pointer-events: none; }
 .mi-perf { position: fixed; z-index: 9; left: 8px; top: 8px; margin: 0; padding: 6px 8px; border-radius: 6px; background: rgba(0, 0, 0, .72); color: #cfe; font: 11px/1.35 ui-monospace, monospace; white-space: pre; pointer-events: none; }
 #oops { position: fixed; left: 8px; right: 8px; top: 48px; z-index: 99; max-height: 50vh; overflow: auto; margin: 0; padding: 8px 10px; border-radius: 8px; background: #3b0d0d; color: #ffd6d6; font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; }

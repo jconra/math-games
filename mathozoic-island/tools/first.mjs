@@ -1,11 +1,11 @@
 // WHAT IS ASKED FOR BEFORE A NEW GAME'S FIRST PICTURE: node mathozoic-island/tools/first.mjs
-// Follows start.js's imports, and those it asks for with import(), but for main.js, which is asked for once that picture is up. three.js itself, the
+// Follows start.js's imports, and those it asks for with import(), but for table.js (the people) and main.js, which are asked for once that picture is up. three.js itself, the
 // saved room and the page's own three files come besides. first() -> { files, bytes }, for the test that holds it down (tests/slides.test.mjs).
 // index.html names them all, so that the browser asks for them at once and not each as the one before it has been read (on a slow line that was a
 // second): links() is that list as it should be, written there by tools/tags.mjs whenever it sets the numbers; fresh(html) puts it in.
 import { readFileSync } from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-export function first(from = 'mathozoic-island/src/start.js', without = [/mathozoic-island\/src\/main\.js$/]) {
+export function first(from = 'mathozoic-island/src/start.js', without = [/mathozoic-island\/src\/(main|table)\.js$/]) {
   const seen = new Set(), asked = {}, go = (f) => { if (seen.has(f) || without.some((r) => r.test(f))) return; seen.add(f); const code = readFileSync(path.join(ROOT, f), 'utf8').replace(/^\s*\/\/.*$/gm, ''); for (const m of code.matchAll(/(?:from\s*|import\s*\(?\s*)['"](\.[^'"]+)['"]/g)) { const t = path.posix.join(path.posix.dirname(f), m[1].split('?')[0]); asked[t] ??= t + (m[1].includes('?') ? '?' + m[1].split('?')[1] : ''); go(t); } };
   go(from); const files = [...seen].sort(); return { files, asked, bytes: files.reduce((n, f) => n + readFileSync(path.join(ROOT, f)).length, 0) };
 }
