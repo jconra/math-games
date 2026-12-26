@@ -1,7 +1,7 @@
 // The fence's own question (src/fencesum.js): its numbers are the real fence's, its right answer is right, each wrong one says why, Help comes to the answer, and the panel keeps
 // to itself what is being asked.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { ask, kindOf, hides, sidesOf } from '../src/fencesum.js'; import { makePlans, used } from '../src/plans.js'; import { sides, long } from '../../labs/holo-ui/logic.js?v=7'; import { RULES } from '../src/rules.js'; import { makeFencing } from '../../labs/dino/fencing.js?v=2';
+import { ask, kindOf, hides, sidesOf } from '../src/fencesum.js'; import { makePlans, used } from '../src/plans.js'; import { sides, long } from '../../labs/holo-ui/logic.js?v=7'; import { RULES } from '../src/rules.js'; import { makeFencing } from '../../labs/dino/fencing.js?v=3';
 
 const isle = () => makeFencing({ L: { world: 4000 }, saved: null, clearing: { x: 200, z: 200, r: 12.5 }, near: () => ({ trunks: [], boulders: [], pieces: [], fallen: [], stumps: [] }), heightAt: () => 5, waterDepthAt: () => 0, post() {}, draw: async () => ({ recs: new Map(), stand() {}, fall() {}, swing() {}, setFine() {}, setFull() {} }) }).api;
 const runOf = (points, closed) => { const P = makePlans({ fence: isle(), lab: { x: 200, z: 200, r: 12.5, door: [200, 217] } }); for (const p of points) P.click(p); if (closed) P.click(points[0]); return P.runs[0]; };

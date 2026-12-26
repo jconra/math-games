@@ -20,7 +20,7 @@ import { labLit } from '../../labs/wormhole/onpeople.js?v=3';
 import { CAST, EVERYONE, faceOf, recipeOf } from './cast.js?v=1';
 import { settle, tableTop } from './people.js?v=5';
 import { makeShade, ghost } from './light.js?v=2';
-import { DIALS } from './quality.js?v=6';
+import { DIALS } from './quality.js?v=7';
 // seconds: come: someone new to the table is seen coming; change: another head or hair over the last; off: the last one going. gone: metres from the eye to a head: whole, and not at all; own: the same for the one whose eyes it has just been, till the view is well away from them
 export const COMES = { come: 0.7, change: 0.22, off: 0.12, gone: [0.75, 0.5], own: [1.5, 1.05] };
 const ss = (t) => t * t * (3 - 2 * t), same = (a, b) => a.head === b.head && a.hair === b.hair;

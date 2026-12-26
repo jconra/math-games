@@ -22,7 +22,7 @@ import { sunDirection, elevationOf } from '../../labs/dino/daylight.js?v=1';
 import { on as onIsland } from '../../labs/dino/dials.js?v=4';
 import { makeLab, EXPOSURE } from '../../labs/wormhole/lab.js?v=4'; import { COUNT } from '../../labs/wormhole/charge.js?v=3';
 import { landing } from './place.js?v=2';
-import { MEMORY, DIALS, TABLES, K, setDials, sceneOf } from './quality.js?v=6';
+import { MEMORY, DIALS, TABLES, K, setDials, sceneOf } from './quality.js?v=7';
 import { makeOpening, TIMES } from './opening.js?v=2';
 import { makeMeeting, turnsTo, LATE, TALK, LEAD } from './meeting.js?v=2';
 import { roundOff, makeWay, makeGuide, makeArrive } from './guide.js?v=2';
@@ -37,13 +37,13 @@ import { setHold } from '../../pi-nebula/src/moves.js';
 import { makePeople, turnTo } from './people.js?v=5';
 import { makeView } from './view.js?v=3';
 import { makeSigns } from './signs.js?v=4';
-import { makeSounds, throughDoor } from './sounds.js?v=5';
+import { makeSounds, throughDoor } from './sounds.js?v=6';
 import { makeFeet, surfaceOf } from './feet.js?v=2';
 import { partOf, makeShade, ghost } from './light.js?v=2';
-import { makeCarry, nameOf } from './carry.js?v=6';
-import { RULES } from './rules.js?v=5';
+import { makeCarry, nameOf } from './carry.js?v=7';
+import { RULES } from './rules.js?v=6';
 import { openSave, makeSaver } from './save.js?v=3';
-import { makeGather } from './gather.js?v=9';
+import { makeGather } from './gather.js?v=10';
 import { STAGE, MELT } from './stage.js?v=1';
 // (who the two of you are, and up from the table: the start menu's)
 import { CAST, other } from './cast.js?v=1'; import { wayFrom, narrow } from './chairs.js?v=1'; import { makeRising } from './rising.js?v=1';
@@ -103,7 +103,7 @@ for (const [id, n] of listOf('give')) carry.give(id, n);
 // (walk up to a tree, a boulder, a bush, fresh water: gather.js)
 const gather = makeGather({ scene, camera, canvas, input, me, partner, view, ways, carry, sounds, isle: () => (lab.S.after ? isle : null), centre: [LANDED.x, LANDED.y, LANDED.z, 13], player: SAVE.player, floor: floorOf, math: Q.has('math') ? Q.get('math') !== '0' : BACK ? BACK.math : true, begun: BACK?.begun, saved: () => saver?.touch() }); gather.signPanel = signs.prompt.panel;
 // THE MAP (map.js): the small round one in a corner from the moment you are out, the large one on M. It stands on carry's own screen of light, and is stepped and drawn there
-import { makeIslandMap } from './map.js?v=3';
+import { makeIslandMap } from './map.js?v=4';
 carry.map = makeIslandMap({ carry, input, canvas, renderer, view, me, partner, name: people.name, isle: () => isle, out: () => opening.step === 'out', asking: () => gather.ask.isOpen, place: { x: LANDED.x, z: LANDED.z, r: 12.3 }, play: (n) => sounds.play(n) });
 
 // ── 3. where everyone is ──

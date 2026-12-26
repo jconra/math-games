@@ -3,7 +3,7 @@
 // stands there as light, and build.js puts the wood into it. main.js asks for this file once you are out, never before.
 //   const B = await makeBase({ ... })     B.step(dt) -> true: this frame was planning, nothing else is to be stepped     B.draw(renderer)  after everything else
 //   B.open, B.toggle(), B.plans, B.plan (the screen), B.above, B.build, B.plain() for the save
-import { makePlan, SHADE } from '../../labs/holo-ui/plan.js?v=7';
+import { makePlan, SHADE } from '../../labs/holo-ui/plan.js?v=8';
 import { Panel, HU } from '../../labs/holo-ui/holo.js?v=4';
 import { drawFrame, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=2';
@@ -12,12 +12,12 @@ import { count, bestTool, long } from '../../labs/holo-ui/logic.js?v=7';
 import * as THREE from 'three';
 import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
 import { levelHere } from '../../mathwood-valley/src/levels/model.js';
-import { RULES } from './rules.js?v=5';
+import { RULES } from './rules.js?v=6';
 import { makePlans } from './plans.js?v=1';
 import { makeAbove } from './above.js?v=1';
 import { makeBuild } from './build.js?v=1';
 import { hides } from './fencesum.js?v=1';
-import { tooThick } from './reach.js?v=5';
+import { tooThick } from './reach.js?v=6';
 import { ghost } from './light.js?v=2';
 
 const DRAG = { mouse: 5, touch: 11 }, TAP = 600, WAIT = 4, TAGS = 5, GATES = 4, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), metres = (v) => v.toFixed(1) + ' m', frame = () => new Promise((r) => requestAnimationFrame(r));

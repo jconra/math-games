@@ -5,7 +5,7 @@
 //                                   lightest, a middle and the darkest of the tones; any other tone lies between two of them, and is worked out here. Asked for when it is first shown, never before
 //   const P = makePictures({ onHere })     P.get(id, look) -> a canvas, or null while it is fetched (onHere() when it has come)      P.first(): the ones of everyone's page, asked for
 import { CAST } from './cast.js?v=1';
-import { RULES } from './rules.js?v=5';
+import { RULES } from './rules.js?v=6';
 export const CELL = 300, ROWS = [0, 3, 7];
 const at = (f) => new URL('../assets/who/' + f + '.webp', import.meta.url).href, lin = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }), back = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055) * 255;
 const hex = (h) => [1, 3, 5].map((i) => lin[parseInt(h.slice(i, i + 2), 16)]);
