@@ -16,11 +16,11 @@
 //   on(fn)                fn({ what, id, ... }), on the frame it is seen: 'come', 'eat', 'ate' (berries, food, left), 'trust' (trust), 'tame', 'full', 'startled', 'no way', 'lost' (cause)
 import { TAME } from '../ecosystem-rt/tamerules.js?v=1';
 import { eatsPlants } from './notice.js?v=1';
-import { hash01 } from './driver.js?v=6';
+import { hash01, MOOD } from './driver.js?v=6';
 
 // what is drawn, and how: seconds its head takes to a hand (and per metre of its length), how high the food lies over the ground, a berry's size;
-// room: metres its mouth keeps to the side of whoever it stands before while it is not eating, when it is nearer to them than `over`;  level: it looks at a face as if it were at least so far from its head
-export const DRAW = { reach: 0.75, perMetre: 0.055, back: 0.9, heap: 0.07, rim: 0.42, berry: 0.028, face: 1.55, up: 0.7, bend: 0.99, room: 0.8, over: 1.7, level: 7 };
+// room: metres its mouth keeps to the side of whoever it stands before while it is not eating, when it is nearer to them than `over`;  level: it looks at a face as if it were at least so far from its head;  mark: the mark of light hangs so high over its feet, a share of its length and metres;  beside: it keeps its head up with someone so near before it, metres past half its length
+export const DRAW = { reach: 0.75, perMetre: 0.055, back: 0.9, heap: 0.07, rim: 0.42, berry: 0.028, face: 1.55, up: 0.7, bend: 0.99, room: 0.8, over: 1.7, level: 7, mark: [0.42, 0.4], beside: 2.5 };
 export const DOES = { look: 'looking at what you hold', come: 'coming to you', stop: 'stopped, watching you', eat: 'eating', chew: 'chewing', ask: 'waiting for more', startled: 'startled', waits: 'waiting for you to step back', follow: 'coming along', home: 'going back to the lab', greet: 'come to meet you', stay: 'going back to its place' };
 const clamp = (x) => Math.max(0, Math.min(1, x)), smooth = (x) => { const t = clamp(x); return t * t * (3 - 2 * t); };
 
@@ -87,7 +87,9 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
       const face = nearestTo(a.x, a.z), looks = still && k.ph && !['eat', 'chew', 'home', 'stay'].includes(k.ph), fd = face ? Math.max(0.1, Math.hypot(face.x - a.x, face.z - a.z)) : 0, fk = Math.max(1, (len * 0.5 + DRAW.level) / (fd || 1)), at = looks && face ? { x: a.x + (face.x - a.x) * fk, y: face.y + DRAW.face, z: a.z + (face.z - a.z) * fk } : null;
       k.up = clamp(k.up + (at ? dt : -dt) / DRAW.up); if (at) k.look = k.look ? mixTo(k.look, at, dt) : { ...at }; else if (k.up <= 0) k.look = null;
       k.face = still && face && fd < len * 0.5 + 3.5 ? face : k.in > 0 ? k.face : null; k.in = clamp((k.in || 0) + (still && face && fd < len * 0.5 + 3.5 ? dt : -dt) / 0.8);
-      a.tm = k; if (k.ph && !['startled', 'home', 'stay'].includes(k.ph)) a.mood = still && k.ph === 'eat' && spot && !spot.hand ? 'heap' : 'hand';          // (walking slowly too: a mind at rest walks slowly with its nose to the ground)
+      a.tm = k; if (k.ph && !['startled', 'home', 'stay'].includes(k.ph)) a.mood = still && k.ph === 'eat' && spot && !spot.hand ? 'heap' : 'hand';
+      // (and one that knows you, at its own idling right beside you: it does not put its nose, and its horns, down to the ground through you)
+      else if (face && fd < len * 0.5 + DRAW.beside && k.m && (k.m.tame || k.m.trust > 0) && ['idle', 'graze', 'feed', 'guard'].includes(MOOD[a.state] || 'idle')) a.mood = 'hand';          // (walking slowly too: a mind at rest walks slowly with its nose to the ground)
     }
   }
   const mixTo = (p, q, dt) => { const s = 1 - Math.exp(-dt * 6); p.x += (q.x - p.x) * s; p.y += (q.y - p.y) * s; p.z += (q.z - p.z) * s; return p; };
@@ -107,7 +109,7 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
   const shown = (g, key) => { let n = g.n; for (const k of K.values()) if (k.food === key && k.ph === 'eat' && k.u > 0.97 && k.until > k.at) n -= Math.floor(Math.min(TAME.mouthful, g.n) * clamp((k.t - k.at - 4 * DRAW.reach) / Math.max(1, k.until - k.at - 4 * DRAW.reach))); return Math.max(0, n); };
   function update(dt, camera) {
     if (!work) return; const list = []; if (hand && hand.n > 0) { const p = hand.at(); list.push({ kind: 'hand', x: p.x, y: p.y, z: p.z, n: shown(hand, 'hand') }); } for (const f of foods.values()) list.push({ kind: f.kind, x: f.x, z: f.z, n: shown(f, f.id), first: f.first });
-    const a = tell === 'light' && looked ? items.find((q) => q.id === looked) : null, r = a && bodyOf(a.id), top = r && r.body ? mouth.at(r.body) : null, m = a && mine(a.id); work.update(dt, camera, list, trough, a && top ? { x: top[0], y: Math.max(top[1], a.y + 1.4) + 0.5 + a.len * 0.09, z: top[2], trust: m ? m.trust : 0 } : null);
+    const a = tell === 'light' && looked ? items.find((q) => q.id === looked) : null, r = a && bodyOf(a.id), top = r && r.body ? mouth.at(r.body) : null, m = a && mine(a.id); work.update(dt, camera, list, trough, a && top ? { x: a.x + (top[0] - a.x) * 0.45, y: a.y + DRAW.mark[0] * a.len + DRAW.mark[1], z: a.z + (top[2] - a.z) * 0.45, by: top, trust: m ? m.trust : 0 } : null);
   }
 
   return {

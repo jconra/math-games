@@ -15,7 +15,7 @@ export function makeTameWork({ group, heightAt, say = () => {} }) {
       let i = 0; if (foods.length && !ball) make(); for (const f of foods) i = f.kind === 'hand' ? pile(i, Math.min(BERRY.hand, f.n), f.x, f.y, f.z, 0.042) : f.kind === 'trough' ? pile(i, Math.min(BERRY.trough, f.n), f.x, heightAt(f.x, f.z) + BERRY.rim, f.z, BERRY.spread, { long: 3.1, flat: true, turn: trough ? trough.heading : 0 }) : pile(i, Math.min(BERRY.heap, f.n), f.x, 0, f.z, 0.07 + 0.01 * Math.min(BERRY.heap, f.first || f.n), { lay: true });
       if (ball) { ball.count = i; ball.visible = i > 0; if (i) ball.instanceMatrix.needsUpdate = true; }
       if (trough && !box) { box = 'coming'; import('./trough.js?v=1').then((m) => { box = m.makeTrough(); box.visible = false; group.add(box); }).catch((e) => say('The trough could not be drawn: ' + (e.message || e))); } if (box && box !== 'coming') { box.visible = !!trough; if (trough) { box.position.set(trough.x, heightAt(trough.x, trough.z), trough.z); box.rotation.y = trough.heading; } }
-      if (at && !mark) { mark = 'coming'; import('./tamemark.js?v=1').then((m) => { mark = m.makeMark(); group.add(mark.o); }).catch((e) => say('The mark of light could not be drawn: ' + (e.message || e))); } if (mark && mark !== 'coming') mark.step(dt, at, at ? at.trust : 0, camera);
+      if (at && !mark) { mark = 'coming'; import('./tamemark.js?v=1').then((m) => { mark = m.makeMark(); group.add(mark.o); }).catch((e) => say('The mark of light could not be drawn: ' + (e.message || e))); } if (mark && mark !== 'coming') mark.step(dt, at, at ? at.trust : 0);
     },
     dispose() { for (const o of [ball, box, mark && mark.o]) if (o && o.isObject3D) { group.remove(o); o.geometry.dispose(); o.material.dispose(); } },
   };

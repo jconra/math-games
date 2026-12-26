@@ -113,12 +113,19 @@ function mindFolk(sim, a) {
 }
 // how near people may be to food that lies there, for it to come
 export const apartOf = (m, f) => (f.kind === 'hand' ? 0 : f.kind === 'trough' ? (m.tame ? 0 : TAME.apart.trough * (1 - m.trust)) : TAME.apart.least + (TAME.apart.tame - TAME.apart.least) * m.trust);
+// (which way round the food there is ground for it to stand on: by the lab, a cliff or deep water not every side is; radians from the side it comes from, null: none)
+const ROUND = [0, 0.4, -0.4, 0.7, -0.7, 1.2, -1.2, 1.8, -1.8, 2.5, -2.5, Math.PI];
+function sideOf(sim, a, m, f, ang) { for (const t of ROUND) { if (f.kind === 'hand' && Math.abs(t) > 0.7) break; const x = f.x + Math.cos(ang + t) * m.out, y = f.y + Math.sin(ang + t) * m.out; if (sim.world.canWalk(x, y, a) && labAt(sim, a, x, y) <= 0) return t; } return null; }
+// (the lab's own ground, which no animal walks on, physics.js clearingPosts: how far inside its edge a body's middle would be there; and the nearest place at that edge, on the animal's side)
+const labAt = (sim, a, x, y) => { const c = sim.world.clearing; return c ? c.r + a.bodyS + a.bodyR + 0.2 - Math.hypot(x - c.x, y - c.y) : -1; };
+function outside(sim, a, x, y) { if (labAt(sim, a, x, y) <= 0) return [x, y]; const c = sim.world.clearing, w = Math.atan2(a.y - c.y, a.x - c.x), R = c.r + a.bodyS + a.bodyR + 0.6; return [c.x + Math.cos(w) * R, c.y + Math.sin(w) * R]; }
 function feeding(sim, a, m, f, near) {
   const T = TAME, tick = sim.tick, due = m.until && tick >= m.until;
   if (f) {
     m.lx = f.x; m.ly = f.y;
     // (where it stands to eat: its mouth's reach from the food, on the side it comes from, no further round a hand than it can be reached from the front)
-    let ang = Math.atan2(a.y - f.y, a.x - f.x); if (f.wx || f.wy) { const w = Math.atan2(f.wy, f.wx), off = wrap(ang - w), most = m.ph === 'eat' || m.ph === 'chew' || m.ph === 'ask' ? 1.3 : 0.7; ang = w + Math.max(-most, Math.min(most, off)); } m.sx = f.x + Math.cos(ang) * m.out; m.sy = f.y + Math.sin(ang) * m.out;
+    let ang = Math.atan2(a.y - f.y, a.x - f.x); if (f.wx || f.wy) { const w = Math.atan2(f.wy, f.wx), off = wrap(ang - w), most = m.ph === 'eat' || m.ph === 'chew' || m.ph === 'ask' ? 1.3 : 0.7; ang = w + Math.max(-most, Math.min(most, off)); }
+    const turn = m.ph === 'eat' || m.ph === 'chew' || m.ph === 'ask' ? 0 : sideOf(sim, a, m, f, ang); if (turn === null) { m.rest = tick + secs(30); say(sim, a, 'no way'); end(sim, a); return; } ang += turn; m.sx = f.x + Math.cos(ang) * m.out; m.sy = f.y + Math.sin(ang) * m.out;
     // (people too near to food that lies there: it stands and waits for them to step back)
     if (f.kind !== 'hand' && m.ph !== 'chew') { const p = nearest(sim.folk, f.x, f.y), room = apartOf(m, f); if (p && p.d < room * (m.ph === 'eat' ? 0.5 : 1)) { if (m.ph !== 'waits') phase(sim, a, 'waits'); m.lx = p.p[0]; m.ly = p.p[1]; return; } if (m.ph === 'waits') phase(sim, a, 'stop', from(T.stop, a, 2)); }
   }
@@ -156,7 +163,7 @@ function minding(sim, a, m, near) {
   // (thirsty or hungry it looks after itself, by its own wild thinking, and comes back after)
   if (m.need === 'water' ? a.water > T.thirst[1] : m.need === 'food' ? e > T.hunger[1] : false) m.need = ''; if (!m.need) m.need = a.water < T.thirst[0] ? 'water' : e < T.hunger[0] ? 'food' : '';
   if (m.need || !m.order) { if (m.on) end(sim, a); return; }
-  const off = (x, y) => Math.hypot(a.x - x, a.y - y), go = (ph, x, y) => { if (m.ph !== ph) phase(sim, a, ph); m.free = true; m.sx = x; m.sy = y; };
+  const off = (x, y) => Math.hypot(a.x - x, a.y - y), go = (ph, x, y) => { if (m.ph !== ph) phase(sim, a, ph); [m.sx, m.sy] = outside(sim, a, x, y); m.free = Math.hypot(m.sx - a.x, m.sy - a.y) > 0.8; };
   const stand = standOf(a);
   if (m.order === 'follow') {
     if (!near) { if (m.on) end(sim, a); return; } const asleep = a.state === REST && !m.on, start = stand + (asleep ? T.follow.wakes : T.follow.start);
@@ -166,10 +173,10 @@ function minding(sim, a, m, near) {
   }
   const d = off(m.ox, m.oy), home = m.order === 'home', person = near && near.d < 60 ? near : null;
   if (home && person && Math.hypot(person.p[0] - m.ox, person.p[1] - m.oy) < m.or + 12) {
-    if (!m.met && person.d < T.home.greet + a.len / 2 && a.state !== REST) { if (person.d > stand + 0.5) { const k = stand / person.d; go('greet', person.p[0] + (a.x - person.p[0]) * k, person.p[1] + (a.y - person.p[1]) * k); m.v = person.p[2]; m.until = 0; } else { m.free = false; if (m.ph !== 'greet') phase(sim, a, 'greet'); if (!m.until) m.until = tick + secs(from(T.home.long, a, 10)); else if (tick >= m.until) { m.met = true; end(sim, a); } } m.lx = person.p[0]; m.ly = person.p[1]; return; }
+    if (!m.met && person.d < T.home.greet + a.len / 2 && a.state !== REST) { if (person.d > stand + 0.5) { const k = stand / person.d; go('greet', person.p[0] + (a.x - person.p[0]) * k, person.p[1] + (a.y - person.p[1]) * k); m.v = person.p[2]; } else { m.free = false; if (m.ph !== 'greet') phase(sim, a, 'greet'); } if (m.free) m.until = 0; else { if (!m.until) m.until = tick + secs(from(T.home.long, a, 10)); else if (tick >= m.until) { m.met = true; end(sim, a); } } m.lx = person.p[0]; m.ly = person.p[1]; return; }
   } else m.met = false;
   if (m.ph === 'greet') end(sim, a);
-  if (m.on ? d > m.or * 0.55 : d > m.or) { go(m.order, m.ox, m.oy); m.lx = m.ox; m.ly = m.oy; m.v = 0; } else if (m.on) end(sim, a);
+  const c = sim.world.clearing, in1 = Math.max(m.or * 0.55, c && Math.hypot(m.ox - c.x, m.oy - c.y) < c.r ? c.r + a.bodyS + a.bodyR + 2.5 : 0); if (m.on ? d > in1 : d > Math.max(m.or, in1 + 4)) { go(m.order, m.ox, m.oy); m.lx = m.ox; m.ly = m.oy; m.v = 0; } else if (m.on) end(sim, a);
 }
 
 // ---- and the step itself ----
