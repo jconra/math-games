@@ -3,13 +3,16 @@
 //   const mouth = makeMouth(stance)
 //   after stance.hold(B, ...):   mouth.to(B, at, w, chew)    at: { x, y, z }; w: how far the way there its mouth is, 0 to 1 (eased by who calls); chew: { t, k } seconds into its chewing,
 //                                and how hard, 0 to 1; null, 0, null: let go (nothing is done to an animal that was never fed)
-//   mouth.at(B) -> [x, y, z]     where its mouth is now, in the world;     mouth.out(B, high)  how far before the rig's own point its mouth would be, put `high` metres over its feet
+//   mouth.at(B) -> [x, y, z]     where its mouth is now, in the world;     mouth.out(B, high)  how far before the rig's own point its mouth would be, put `high` metres over its feet;
+//                                out(B, high, true): no farther than its neck really bends to there (tried, and nothing of it is seen)
+//   mouth.over(B, [x, y, z]) -> metres     how high a place of the world is over its feet, as it stands (on a slope it leans)
 //   mouth.skin(B, [x, y, z]) -> spot     the place on the skin of its head nearest to there (for a hand that pats it);     mouth.spot(B, spot) -> [x, y, z]  where that place is now
 // The bones are given back before the next pose, as keepclear.js does with its own.
 import * as THREE from 'three';
 
 // the most a joint turns from its neighbour, radians (the head's own: twice that); how much of what is still missing each joint takes at a time, and how often
 export const REACH = { joint: 26 * Math.PI / 180, head: 2, share: 0.4, rounds: 14 };
+export const TRY = { from: 0.99, by: 0.07, least: 0.35, near: 0.12 };          // (how far out it is tried, shares of the neck stretched straight; and how near is there, metres)
 export const CHEW = { jaw: 0.2, side: 0.05, nod: 0.025, secs: [0.75, 1.05] };          // (radians; a bite's own time)
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion(), v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), ax = new THREE.Vector3(), one = new THREE.Quaternion();
 const clampTurn = (q, most) => { const a = 2 * Math.acos(Math.min(1, Math.abs(q.w))); if (a > most) q.slerp(one.identity(), 1 - most / a); return q; };
@@ -61,7 +64,15 @@ export function makeMouth(stance) {
     skin(B, at) { const S = of(B); if (!S) return null; where(S); v2.fromArray(at).sub(B.o.position).applyQuaternion(qb.copy(B.o.quaternion).invert()).divideScalar(B.s); let near = null, least = Infinity; for (const p of S.pts) { qa.fromArray(S.R.q, p.n * 4); const d = v0.set(p.x, p.y, p.z).applyQuaternion(qa).add(v1.fromArray(S.R.p, p.n * 3)).distanceToSquared(v2); if (d < least) { least = d; near = p; } } return near; },
     spot(B, p) { const S = of(B); if (!S || !p) return null; where(S); qa.fromArray(S.R.q, p.n * 4); v1.set(p.x, p.y, p.z).applyQuaternion(qa).add(v0.fromArray(S.R.p, p.n * 3)).multiplyScalar(B.s).applyQuaternion(B.o.quaternion).add(B.o.position); return [v1.x, v1.y, v1.z]; },
     // (its neck swung down, or up, from its root as one piece: that far before the rig's own point its mouth is then, `high` metres over its feet; and how high it is as it stands)
-    out(B, high) { const S = of(B); if (!S) return null; const m = where(S), i = S.R.neck.at[0] * 3, x0 = S.R.p[i], y0 = S.R.p[i + 1], z0 = S.R.p[i + 2], L = Math.hypot(m.x - x0, m.y - y0, m.z - z0), dy = high / B.s - y0; return (z0 + Math.sqrt(Math.max(0.15 * L * L, L * L - dy * dy))) * B.s; },
+    out(B, high, tried = false) { const S = of(B); if (S && tried) { const o = M.out(B, high); return M.tried(B, high, o); }
+      if (!S) return null; const m = where(S), i = S.R.neck.at[0] * 3, x0 = S.R.p[i], y0 = S.R.p[i + 1], z0 = S.R.p[i + 2], L = Math.hypot(m.x - x0, m.y - y0, m.z - z0), dy = high / B.s - y0; return (z0 + Math.sqrt(Math.max(0.15 * L * L, L * L - dy * dy))) * B.s; },
+    // (the neck put there and given back as it was)
+    tried(B, high, o) {
+      const S = kept.get(B), on = S.on, was = S.was.map((q) => q.clone()), now = S.all.map((b) => b.quaternion.clone()), at = new THREE.Vector3(); let best = o * TRY.from, least = Infinity;
+      for (let k = TRY.from; k >= TRY.least; k -= TRY.by) { at.set(0, high, o * k).applyQuaternion(B.o.quaternion).add(B.o.position); M.to(B, at, 1); const q = M.at(B), off = Math.hypot(q[0] - at.x, q[1] - at.y, q[2] - at.z); if (off < least - 0.02) { least = off; best = o * k; } if (off < TRY.near) break; }
+      back(S); S.was.forEach((q, i) => q.copy(was[i])); S.on = on; S.all.forEach((b, i) => b.quaternion.copy(now[i])); return best;
+    },
+    over(B, at) { return v2.fromArray(at).sub(B.o.position).applyQuaternion(qb.copy(B.o.quaternion).invert()).y; },
     high(B) { const S = of(B); return S ? where(S).y * B.s : null; },
   };
   return M;

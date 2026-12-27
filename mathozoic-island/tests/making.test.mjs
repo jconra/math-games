@@ -3,12 +3,12 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { RULES } from '../src/rules.js?v=10';
 import { CHOSEN, LOOKS, LOOSE, next, wants, goesIn, back } from '../src/parts.js?v=5';
-import { SETS, units, takeOut, giveBack } from '../../labs/holo-ui/recipes.js?v=3';
-import { store, add, count, weight, bestTool, ITEMS, ORDER } from '../../labs/holo-ui/logic.js?v=8';
+import { SETS, units, takeOut, giveBack } from '../../labs/holo-ui/recipes.js?v=4';
+import { store, add, count, weight, bestTool, ITEMS, ORDER } from '../../labs/holo-ui/logic.js?v=9';
 import { tooThick } from '../src/reach.js?v=12';
 import { tidy } from '../src/save.js?v=9';
 import { makeSum, stepFor } from '../src/makesum.js?v=5';
-import { LADDER } from '../../labs/holo-ui/making.js?v=5';
+import { LADDER } from '../../labs/holo-ui/making.js?v=6';
 
 const pack = (list = []) => store(RULES.carry.pounds, RULES.carry.slots, list), here = { at: { x: 1, y: 2, z: 3 } };
 

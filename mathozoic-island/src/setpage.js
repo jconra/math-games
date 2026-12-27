@@ -4,7 +4,7 @@
 //   G.of.settings     { open, show(on), page (its panel), bar (toolbar.js) }
 // Where everything lies: setplaces.js. What the keys do: G.keys (keys.js), where any part of the game puts a line of its own.
 import * as THREE from 'three';
-import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=5';
+import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=6';
 import { drawFrame, drawTab, drawButton, outline, INK, glow } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
 import { fit } from '../../labs/holo-ui/inventory.js?v=11';
@@ -12,7 +12,7 @@ import { MEMORY, K } from './quality.js?v=15';
 import { SLIDES } from './slides.js?v=5';
 import { drawSign } from './risksigns.js?v=1';
 import { LOUD, TURN } from './settings.js?v=1';
-import { makeToolbar } from './toolbar.js?v=1';
+import { makeToolbar } from './toolbar.js?v=2';
 import { places, shares, lay } from './setplaces.js?v=2';
 
 export const PICTURES = [[null, 'By itself'], ['potato', 'Fast'], ['normal', 'Normal'], ['gaming', 'Best']], RISKS = SLIDES.find((s) => s.sets === 'scare').choices;

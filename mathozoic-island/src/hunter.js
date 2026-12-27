@@ -4,9 +4,9 @@
 //   const H = makeHunter(G, S)     S: tame.js's own handle     H.food(n) -> { id, n }: what you carry for it, or null     H.big(o): it eats from the ground     H.start(id)     H.job, H.busy, H.before, H.mate ...
 // EVERYTHING IS PAID FOR AS IT IS LAID DOWN, and lies there till it is eaten, whether you stay or go.
 import * as THREE from 'three';
-import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=8';
+import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=9';
 import { SHAPE, FILL } from '../../labs/holo-ui/askpics.js?v=4';
-import { modelOf } from '../../labs/holo-ui/items.js?v=5';
+import { modelOf } from '../../labs/holo-ui/items.js?v=6';
 import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=1';
 import { worn } from './kinds.js?v=3';
 import { makeLift } from './lift.js?v=2';
@@ -48,7 +48,7 @@ export function makeHunter(G, S) {
     const o = T.offers(me.pos.x, me.pos.z, 30).find((q) => q.id === id), m = T.of(id), f = food(o?.meal || 1); if (!o || !f || J) return false; J = { id, state: 'come', t: 0, asleep: !!m?.asleep, good: f.id, n: Math.min(o.meal || 1, f.n), tool: carry.hand, stuck: 0, meals: 0 }; if (carry.hand) carry.hold(null); show(); return true;
   }
   const show = () => { const K = lookOf(J.good); for (const q of held) q.visible = false; if (!K) return; for (let i = 0; i < J.n; i++) { const q = held[i] || (held[i] = new THREE.Mesh()); q.geometry = K.geometry; q.material = K.material; q.scale.setScalar(K.size); q.castShadow = true; q.frustumCulled = false; scene.add(q); } };
-  function letGo(word = '') { if (!J) return; const j = J; J = null; for (const q of held) q.visible = false; if (ask.isOpen) ask.shut(); if (word) carry.word(word); if (j.tool && !carry.hand && count(carry.inv, j.tool)) carry.hold(j.tool); }
+  function letGo(word = '') { if (!J) return; const j = J; J = null; for (const q of held) q.visible = false; if (ask.isOpen) ask.shut(); if (j.won) S.alone(j.id); else if (word) carry.word(word); if (j.tool && !carry.hand && count(carry.inv, j.tool)) carry.hold(j.tool); }
   // (where it is laid, and where you stand for that: before its nose, in line with it; one awake is met on your own way to it)
   function places() {
     const m = mouthOf(J.id), B = bodyOf(J.id)?.o.position; if (!m) return false; let dx, dz; if (J.asleep) { dx = m[0] - B.x; dz = m[2] - B.z; } else { dx = me.pos.x - m[0]; dz = me.pos.z - m[2]; } const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
@@ -58,6 +58,8 @@ export function makeHunter(G, S) {
     return true;
   }
   T.on((e) => {
+    // (the last meal eaten with nobody at it any more: yours all the same. So near that it can find you; one won by a trough far off is told by its page)
+    if (e.what === 'tame' && J?.id !== e.id && S.job?.id !== e.id) { if (T.offers(me.pos.x, me.pos.z, R.joins).find((q) => q.id === e.id)?.eats === 'meat') S.alone(e.id); return; }
     if (!J || e.id !== J.id) { if (e.what === 'wakes' && !e.meal && Math.hypot((T.of(e.id)?.x ?? 1e9) - me.pos.x, (T.of(e.id)?.z ?? 1e9) - me.pos.z) < 40) carry.word('It has woken up'); return; }
     if (e.what === 'ate') { J.meals++; J.ate = e.berries; J.left = null; J.soon = gather.math && !J.asked ? ['ask', R.ask] : ['next', R.next]; }
     else if (e.what === 'tame') J.won = true; else if (e.what === 'startled') letGo('You startled it'); else if (e.what === 'no way') letGo('It cannot get to it there');
@@ -93,7 +95,7 @@ export function makeHunter(G, S) {
     if (J.state === 'back') { if (L.low) return still(me.heading); const d = Math.hypot(J.B.x - me.pos.x, J.B.z - me.pos.z); if (d < 0.25 || J.stuck > 0.6 || J.t > 6) { J.state = 'watch'; J.t = 0; return still(to(m[0], m[2])); } return walk(J.B.x, J.B.z, 0.7); }
     if (J.soon && (J.soon[1] -= dt) <= 0) { const w = J.soon[0]; J.soon = null; if (w === 'ask') question(); else next(); if (!J) return null; }
     // (it is yours: up to its head, and it puts its nose to your hand: tame.js has that moment)
-    if (J.state === 'meet') { const d = Math.hypot(m[0] - me.pos.x, m[2] - me.pos.z); if (d < 1.5 || J.stuck > 0.8 || J.t > 8) { const id = J.id, tool = J.tool; J.tool = null; letGo(); S.trusts(id, tool); return S.before(0, o, false); } look(dt, m); return walk(m[0], m[2], 0.55); }
+    if (J.state === 'meet') { const d = Math.hypot(m[0] - me.pos.x, m[2] - me.pos.z); if (d < 1.5 || J.stuck > 0.8 || J.t > 8) { const id = J.id, tool = J.tool; J.tool = null; J.won = false; letGo(); S.trusts(id, tool); return S.before(0, o, false); } look(dt, m); return walk(m[0], m[2], 0.55); }
     // (it has eaten, and looks at you, and goes its way: told once what that means)
     if (J.state === 'looks' && J.t > R.looks) { const n = J.n0; letGo(); if (!seen) { seen = true; carry.tell('It knows you now, and will not hunt you'); } else carry.word(moreMeals(n) + ' till it is yours'); return null; }
     if (J.state === 'watch' && !J.meals && !J.soon && J.t > R.waits) { letGo(J.asleep ? '' : 'It does not come'); return null; }

@@ -4,7 +4,7 @@
 //     foot: { ground(x, z): how far the ground there lies under that level (0 or less), seed }: legs and footing go down to it, nothing is dug away
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Maker, T, CELL as C, BUILD, lash, solidMaterial } from '../../labs/holo-ui/items.js?v=5';
+import { Maker, T, CELL as C, BUILD, lash, solidMaterial } from '../../labs/holo-ui/items.js?v=6';
 import { makeTrough } from '../../labs/dino/trough.js?v=3';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2, UP = V(0, 1, 0), DEEP = 0.22;          // (DEEP: how far a leg goes into the ground)
