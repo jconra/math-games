@@ -33,9 +33,9 @@ import { within, clearOfDoor, makeWatcher, makeStepIn, makeInside, makeAfterYou,
 import { OUT, makeWays, spotNear, roomFor } from './stops.js?v=13';
 import { makeDoor, offer, DOOR } from './door.js?v=3';
 import { makeHands } from './hand.js?v=1';
-import { makeSlope } from './slope.js?v=1';
+import { makeSlope } from './slope.js?v=2';
 import { setHold } from '../../pi-nebula/src/moves.js';
-import { peopleAhead, makePeople, turnTo } from './people.js?v=14';
+import { peopleAhead, makePeople, turnTo } from './people.js?v=15';
 import { makeView, VIEW } from './view.js?v=6'; import { CAM } from '../../pi-nebula/src/chase.js'; import { makeTalkView, headingFor } from './talkview.js?v=1';
 import { makeSigns } from './signs.js?v=10';
 import { makeSounds, throughDoor } from './sounds.js?v=18';

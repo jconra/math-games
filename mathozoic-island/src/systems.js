@@ -29,7 +29,7 @@ export const LIST = [
   ['ore', () => import('./ore.js?v=4')],
   ['tame', () => import('./tame.js?v=11')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
   ['power', () => import('./power.js?v=11')],
-  ['farm', () => import('./farm.js?v=7')],          // berry bushes and fruit trees you plant, and the fruit picked
+  ['farm', () => import('./farm.js?v=8')],          // berry bushes and fruit trees you plant, and the fruit picked
   ['miner', () => import('./miner.js?v=7')],          // the robot miner at a place where ore is dug
   ['home', () => import('./home.js?v=11')],                 // the radio desk, the message home, the way there and back
   ['eggs', () => import('./eggs.js?v=10')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log

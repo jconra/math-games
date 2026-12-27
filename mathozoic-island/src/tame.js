@@ -13,7 +13,7 @@ import { ask as sumOf, factsOf, FITS, LADDER } from '../../labs/dino/feedsum.js?
 import { standAt, wayRound, lengthOf } from './offer.js?v=1';
 import { roomFor } from './stops.js?v=13';
 import { pockets } from './pens.js?v=2';
-import { makeMount } from './mount.js?v=10';
+import { makeMount } from './mount.js?v=11';
 import { makeBeastPack } from './beastpack.js?v=8';
 import { makeAnimalsPage } from './tamepage.js?v=11';
 import { makeHunter } from './hunter.js?v=4';

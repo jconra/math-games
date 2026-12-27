@@ -12,7 +12,7 @@ import { things, inside } from '../../labs/dino/walk.js?v=5';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { SEATS, PACKS, RIDE, TAME } from './rules_tame.js?v=7';
 import { makeTread } from './tread.js?v=1';
-import { SPRINT } from './people.js?v=14';
+import { SPRINT } from './people.js?v=15';
 import { planUp, poseUp, ladderOf, landings } from './getup.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (t) => t * t * (3 - 2 * t), NONE = { x: 0, y: 0, mag: 0 };
