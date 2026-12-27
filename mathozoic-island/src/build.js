@@ -25,7 +25,7 @@ import './goodslook.js?v=1';
 
 // a piece's own moments (labs/dino/fencework.js: a post is down 0.3 s after it is asked for, the rails after it, the topmost last), seconds; FLY: a log's way over to it; CLEAR: how far off its line everyone
 // stands, metres; WAITS: how long it waits for an animal to walk off it
-const POSTS = 0.28, RAILS = [0.56, 0.7, 0.84], LEAF = [0.62, 0.78, 0.98], FLY = 0.42, CLEAR = 0.8, WAITS = 9, LOOKS = 0.6, WHY = { tree: 'A tree is in the way', boulder: 'A boulder is in the way', water: 'Too deep for a post', cliff: 'Too steep for a fence', lab: 'The lab is in the way' };
+const POSTS = 0.28, RAILS = [0.56, 0.7, 0.84], LEAF = [0.62, 0.78, 0.98], FLY = 0.42, CLEAR = 0.8, WAITS = 9, LOOKS = 0.6, WHY = { tree: 'A tree is in the way', boulder: 'A boulder is in the way', water: 'Too deep for a post', cliff: 'Too steep for a fence', lab: 'The lab is in the way', building: 'A building is in the way' };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), long = (p) => Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]), mid = (p) => [(p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2];
 const halfOf = (p) => MADE[p.to || p.look]?.half || 0.12, shape = (p, r = 0.08) => { const [x, z] = mid(p); return { x, z, r, heading: Math.atan2(p.b[0] - p.a[0], p.b[1] - p.a[1]), half: long(p) / 2 }; };
 

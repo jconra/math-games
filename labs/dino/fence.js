@@ -64,7 +64,7 @@ export function piecesOf({ points = [], closed = false, gates = [] } = {}) {
 // how near the line a-b comes to (x, z)
 export function offLine(a, b, x, z) { const ex = b[0] - a[0], ez = b[1] - a[1], l = ex * ex + ez * ez, t = l > 1e-9 ? Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / l)) : 0; return Math.hypot(x - a[0] - ex * t, z - a[1] - ez * t); }
 // CAN IT STAND THERE? land: { heightAt(x, z), depthAt(x, z), around(x, z, r) -> { trunks, boulders, stumps } (lists of { id, x, z, r }), lab: { x, z, r } or null, half: how
-// far the land goes from its middle }. -> { ok, why: ['water', 'cliff', 'tree', 'boulder', 'lab', 'edge'] (those that hold), ids: what stands in the way, as isle.near gives it,
+// far the land goes from its middle }. -> { ok, why: ['water', 'cliff', 'tree', 'boulder', 'building', 'lab', 'edge'] (those that hold), ids: what stands in the way, as isle.near gives it,
 // stumps: the ids of those it would stand over, which stop it from nothing }
 export function canStand({ a, b }, land, look = LOOK) {
   const why = [], ids = [], stumps = [], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(l / 0.5)), half = (LOOKS[look] || LOOKS[LOOK]).half + GROUND.clear, at = (i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n], add = (w) => { if (!why.includes(w)) why.push(w); };
@@ -73,8 +73,10 @@ export function canStand({ a, b }, land, look = LOOK) {
     if (land.depthAt(x, z) > GROUND.knee) add('water'); const h = land.heightAt(x, z);
     if (was !== null && Math.abs(h - was) > GROUND.steep * l / n) add('cliff'); was = h;
   }
-  const { trunks = [], boulders = [], stumps: S = [] } = land.around((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, l / 2 + 1), off = (t) => offLine(a, b, t.x, t.z) < t.r + half;
+  const { trunks = [], boulders = [], stumps: S = [], built = [] } = land.around((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, l / 2 + 1), off = (t) => offLine(a, b, t.x, t.z) < t.r + half;
   for (const [w, list] of [['tree', trunks], ['boulder', boulders]]) for (const t of list) if (off(t)) { add(w); if (t.id != null && !ids.includes(t.id)) ids.push(t.id); }
+  // (what is built there: rounded bars, footprint.js)
+  for (const t of built) { const hx = Math.sin(t.heading || 0) * (t.half || 0), hz = Math.cos(t.heading || 0) * (t.half || 0), m = Math.max(1, Math.ceil((t.half || 0) / 0.2)); for (let i = -m; i <= m; i++) if (offLine(a, b, t.x + hx * i / m, t.z + hz * i / m) < t.r + half) { add('building'); break; } }
   for (const t of S) if (off(t)) stumps.push(t.id); if (land.lab && offLine(a, b, land.lab.x, land.lab.z) < land.lab.r + GROUND.lab) add('lab');
   return { ok: !why.length, why, ids, stumps };
 }

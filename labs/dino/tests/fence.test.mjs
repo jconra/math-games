@@ -116,3 +116,7 @@ test('a leaf that swings stops before whoever stands in its way, and goes on whe
   let who = []; const recs = new Map(), W = { recs, turn: () => 1, stand(p) { recs.set(p, 1); }, fall() {}, swing() {}, setFine() {}, setFull() {} }, F = makeFencing({ L: { world: 4000 }, near: () => ({ trunks: [], fallen: [], boulders: [], pieces: [], stumps: [] }), heightAt: () => 5, waterDepthAt: () => 0, post() {}, draw: async () => W }); const id = F.api.lay(WIDE); F.api.build([id + '.2']); await F.begin(); const p = [...recs.keys()][0];
   assert.equal(W.held(p, 1, 0.9), false, 'nobody asked'); F.api.bodies = () => who; assert.equal(W.held(p, 1, 0.9), false); who = [[5, 1.6, 0.35]]; assert.equal(W.held(p, 1.1, 0.9), true); assert.equal(F.api.inWay(id + '.2', 0, 5, 1.2), true); assert.equal(F.api.inWay(id + '.2', 0, 5, -3), false);
 });
+test('a piece does not go up through what is built there, and stands beside it', () => {
+  const land = { heightAt: () => 5, depthAt: () => 0, half: 100, around: () => ({ trunks: [], boulders: [], stumps: [], built: [{ x: 4, z: 0.9, r: 0.2, heading: Math.PI / 2, half: 1.5, top: 7 }] }) };
+  assert.deepEqual(canStand({ a: [4, 0], b: [4, 2] }, land), { ok: false, why: ['building'], ids: [], stumps: [] }); assert.ok(!canStand({ a: [2, 0], b: [4, 1.6] }, land).ok); assert.ok(canStand({ a: [2, 0], b: [4, 0] }, land).ok);
+});

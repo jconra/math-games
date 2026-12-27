@@ -4,7 +4,7 @@
 //   plan({ points, closed, gates, look })   what that line would make, nothing kept: { posts: [[x, y, z], ...], pieces: [...] }, each piece as below
 //   lay(the same) -> a run's id ('f1')      the run is known from now on and nothing of it stands: nothing is drawn (the plan in light is the page's)
 //   run(id)      { id, points, closed, look, posts, pieces: [{ id: 'f1.12', n, a, b (its two posts' feet, [x, y, z]), gate, built, open, ok, why, ids, stumps }] }
-//                ok: can it stand there; why not: 'water', 'cliff', 'tree', 'boulder', 'lab', 'edge'; ids: the trees and boulders in the way, as isle.near() names
+//                ok: can it stand there; why not: 'water', 'cliff', 'tree', 'boulder', 'building', 'lab', 'edge'; ids: the trees and boulders in the way, as isle.near() names
 //                them, for a page to mark and to have felled or split; stumps: those a piece would stand over (they stop nothing)
 //   runs()       the ids of the runs laid                          forget(id)       a run of which nothing stands is let go
 //   build(ids)   those pieces go up: drawn, solid, saved           takeDown(ids)    those come down.   Both give back the ids that did
@@ -25,7 +25,7 @@ export function makeFencing({ L, saved = null, clearing = null, near, heightAt, 
   // what is in the way of a piece: what stands there now; a tree lying felled counts as a row of rounds along it. A stump, and the young tree that grows
   // out of it, can be taken away by nobody: told apart, and in the way of nothing
   const around = (x, z, r) => { const n = near(x, z, r), along = (f) => { const out = [], m = Math.max(1, Math.ceil(f.half / 0.25)); for (let i = -m; i <= m; i++) out.push({ id: f.id, r: f.r, x: f.x + Math.sin(f.heading) * f.half * i / m, z: f.z + Math.cos(f.heading) * f.half * i / m }); return out; };
-    return { trunks: [...n.trunks.filter((t) => !t.young), ...n.fallen.flatMap(along)], boulders: [...n.boulders, ...n.pieces.map((p) => ({ ...p, id: p.of || p.id }))], stumps: n.stumps }; };
+    return { trunks: [...n.trunks.filter((t) => !t.young), ...n.fallen.flatMap(along)], boulders: [...n.boulders, ...n.pieces.map((p) => ({ ...p, id: p.of || p.id }))], stumps: n.stumps, built: n.built || [] }; };
   const land = { heightAt, depthAt: waterDepthAt, lab: clearing && { x: clearing.x, z: clearing.z, r: clearing.r }, half: L.world / 2 - 2, around };
   const up = ([x, z]) => [x, heightAt(x, z), z], told1 = (p, look) => ({ id: p.id || null, n: p.n, bay: p.bay, bays: p.bays, a: up(p.a), b: up(p.b), gate: p.gate, look: p.look || look, built: !!p.built, open: !!p.open, ...canStand(p, land, p.look || look) });
   // NOTHING GROWS WHERE IT STANDS: the strips of ground it covers, [ax, az, bx, bz, r], a gateway's as wide as its leaves swing (bare: island.js hands them to the plants); and is a spot one of those (covers)

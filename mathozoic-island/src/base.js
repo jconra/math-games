@@ -37,7 +37,7 @@ export async function makeBase(o) {
     const click = input.touch ? 'Tap' : 'Click'; if (tool === 'gate') return click + ' where the gate goes'; if (tool === 'down') return click + ' the side to take down'; if (tool === 'better') return click + ' the side to make of stone'; const bad = blockers(), no = bad.filter((b) => b.no), trees = bad.filter((b) => b.kind === 'tree').length, stones = bad.length - trees;
     if (plans.said === 'small') return 'Small gate: big animals cannot pass'; if (plans.said === 'none') return 'No room for a gate: make it bigger';
     if (no.length) return no[0].kind === 'tree' ? (no[0].wood ? 'Too thick: move the post' : "Can't cut it: move the post") : 'Too big: move the post'; if (bad.length) return [trees && plural(trees, 'tree', 'trees'), stones && plural(stones, 'boulder', 'boulders')].filter(Boolean).join(', ') + ' in the way';
-    if (need.barred.length) { const w = need.barred[0].why[0]; return w === 'water' ? 'Too deep for a post' : w === 'cliff' ? 'Too steep for a fence' : 'No fence can stand there'; }
+    if (need.barred.length) { const w = need.barred[0].why[0]; return w === 'water' ? 'Too deep for a post' : w === 'cliff' ? 'Too steep for a fence' : w === 'building' ? 'A building is in the way' : 'No fence can stand there'; }
     if (!plans.any) return click + ' where a post goes'; if (plans.now) return plans.now.points.length < 2 ? 'Now the next post' : plans.now.points.length > 2 && plans.cursor?.first ? click + ' to close the ring' : 'Next post, or Done'; if (!need.left.pieces) return 'All of it is built'; const [m] = short(); return secret.has('logs') ? `Bring ${nameOf(Object.keys(need.left.of)[0])} to it to build` : m ? `${plural(m[1], 'more ' + nameOf(m[0], 1), 'more ' + nameOf(m[0]))} to gather` : 'You have all it takes';
   }
   const book = {
@@ -62,7 +62,12 @@ export async function makeBase(o) {
   // (what stands and could be made of something better: labs/dino/fence.js LOOKS tier, in TIERS' order)
   const BEST = TIERS[TIERS.length - 1].look, can = (q) => q.built && q.look !== BEST && q.look !== 'rails' && !q.to, some = (f) => plans.runs.some((R) => R.pieces.some(f)), capital = (t) => t[0].toUpperCase() + t.slice(1);
   await frame();          // (made a part at a time: you are walking out of the door meanwhile)
-  const A = { scene, hud, get touch() { return input.touch; }, go() { shut(); } }, plan = makePlan(A, { heightAt: (x, z) => isle.heightAt(x, z), grid: above.grid, have, most: 2600, tags: 28, rings: 160, book });
+  let hung = null, second = null; const A = { scene, hud, get touch() { return input.touch; }, go() { shut(); } }, plan = makePlan(A, { heightAt: (x, z) => isle.heightAt(x, z), grid: above.grid, have, most: 2600, tags: 28, rings: 160, book: {
+    // ── THE PANEL'S SECOND PAGE, "Build" (placing.js, hung in by stations.js once it is there): while it is open the pointer, the panel and what is said are its; the fences drawn stay to be seen ──
+    get closed() { return book.closed; }, get points() { return second ? [] : book.points; }, get need() { return need; }, point(p, s) { (second || book).point(p, s ?? input.touch); }, click(p, t, s) { (second || book).click(p, t, s); }, face: (tall) => book.face(tall),
+    press(id) { if (!id.startsWith('tab:')) { (second || book).press(id); return; } if (second) second.leave(); tool = hot = null; plans.point(null); second = hung && id === 'tab:build' ? hung : null; if (second) second.enter(); else blocked = '-'; heard('post marked'); },
+    light: () => (second ? { ...plans.light(SHADE, null), corners: [], sides: [] } : book.light()),
+  } }); const pages = () => (hung ? [hung.tabs, second ? second.page : plan.panel] : [plan.panel]);
 
   // ── what is in the way ── each marked where it stands, and said: this tree, this boulder, and whether you can clear it
   function blockers() {
@@ -96,14 +101,14 @@ export async function makeBase(o) {
     want = 0; on = true; touched = false; folding = 1.2; gather.letGo(); gather.sign = null; carry.show(false); carry.map?.show(false); input.enabled = false; isle.pause(true); plans.look(); blocked = '-'; tool = hot = null; buttons(false); document.getElementById('help')?.classList.remove('on');
     const inside = indoors(camera.position) || indoors(me.pos), d = lab.out, out = inside ? [lab.x + d[0] * 15.5, lab.y + 2.6, lab.z + d[1] * 15.5] : null; fit(true); above.go(true, { yaw: view.yaw, out }); plan.show(true); heard('plan opens');
   }
-  function shut() { if (!on) return; on = false; tool = hot = null; plans.leave(); plan.show(false); above.bar([]); for (const T of tags) if (T.text !== 'Door') T.at = null; above.go(false); ptr.clear(); canvas.style.cursor = ''; heard('plan shuts'); saved(); }
+  function shut() { if (!on) return; on = false; tool = hot = null; second?.leave(); second = null; plans.leave(); plan.show(false); above.bar([]); for (const T of tags) if (T.text !== 'Door') T.at = null; above.go(false); ptr.clear(); canvas.style.cursor = ''; heard('plan shuts'); saved(); }
   function landed() { input.enabled = true; buttons(true); isle.pause(document.hidden); plan.build(); }
   document.addEventListener('visibilitychange', () => { if (on || above.k > 0) isle.pause(true); });          // (the page's own listener, before this one, lets the island go on when you come back to it)
-  function fit(force = false) { if (!force && W === carry.A.W && H === carry.A.H && touched === input.touch) return; W = carry.A.W; H = carry.A.H; touched = input.touch; plan.layout(W, H, 0); { const P = plan.panel, k = W < 700 ? 1 : Math.min(1, (H - 20) / (P.h + 12)); P.group.scale.setScalar(k); if (k < 1) P.group.position.set(W / 2 - (125 + 14) * k - 8, 0, 0); } above.size(W, H, W < 700 ? (plan.panel.h + 46) / 2 / H : 0); }
+  function fit(force = false) { if (!force && W === carry.A.W && H === carry.A.H && touched === input.touch) return; W = carry.A.W; H = carry.A.H; touched = input.touch; plan.layout(W, H, 0); { const P = plan.panel, k = W < 700 ? 1 : Math.min(1, (H - 20) / (P.h + 12)); P.group.scale.setScalar(k); if (k < 1) P.group.position.set(W / 2 - (125 + 14) * k - 8, 0, 0); } hung?.lay(W, H, plan); above.size(W, H, W < 700 ? ((second ? second.page.h + 28 : plan.panel.h) + 46) / 2 / H : 0); }
 
   // ── the pointer ── a click puts a post, a drag moves the ground, the wheel zooms, the right button turns; by touch a tap, one finger, two
   const ptr = new Map(); let pinch = null, spoiled = false, last = null; const spot = (e) => { const b = canvas.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
-  const onPanel = (x, y, pad = 0) => { const P = plan.panel, g = P.group, k = g.scale.x, m = [(x - W / 2 - g.position.x) / k + P.w / 2, (y - H / 2 + g.position.y) / k + P.h / 2], r = P.at(m[0], m[1], pad); return r || (m[0] > -6 && m[1] > -6 && m[0] < P.w + 6 && m[1] < P.h + 6) ? { r } : null; };
+  const onPanel = (x, y, pad = 0) => { for (const P of pages()) { const g = P.group, k = g.scale.x, m = [(x - W / 2 - g.position.x) / k + P.w / 2, (y - H / 2 + g.position.y) / k + P.h / 2], r = P.at(m[0], m[1], pad); if (r || (m[0] > -6 && m[1] > -6 && m[0] < P.w + 6 && m[1] < P.h + 6)) return { r, P }; } return null; };
   canvas.addEventListener('pointerdown', (e) => {
     if (!on) return; e.preventDefault(); const [x, y] = spot(e), t = e.pointerType !== 'mouse'; if (t) input.touch = true; const p = onPanel(x, y, t ? 6 : 0); ptr.set(e.pointerId, { x, y, x0: x, y0: y, t0: performance.now(), t, button: e.button, moved: 0, panel: p, held: false }); try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* gone already */ }
     const two = [...ptr.values()].filter((q) => q.t && !q.panel); if (two.length > 1) { spoiled = true; pinch = grip2(two); above.held = null; } else if (!t) spoiled = false; if (t && two.length < 2) spoiled = false;
@@ -120,7 +125,7 @@ export async function makeBase(o) {
   });
   canvas.addEventListener('pointerleave', () => { last = null; }); canvas.addEventListener('wheel', (e) => { if (!on) return; e.preventDefault(); above.zoom(clamp((e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY) / 100, -3, 3)); }, { passive: false });
   // (the mouse over the ground, asked each frame: the view moves under a still pointer too)
-  let was = ''; function hover() { if (!last || ptr.size || above.k < 1) { if (was !== 'none' && !ptr.size) { was = 'none'; plan.point(null); } return; } const m = onPanel(...last); plan.panel.setHot(m && m.r ? m.r.id : null); canvas.style.cursor = m ? (m.r ? 'pointer' : '') : 'crosshair'; if (m) { if (was !== 'panel') { was = 'panel'; plan.point(null); } return; } const S = above.S, key = [...last, S.x.toFixed(2), S.z.toFixed(2), S.yaw.toFixed(3), S.pitch.toFixed(3), S.dist.toFixed(2), tool, plan.snapping()].join(); if (key === was) return; was = key; const g = above.ground(...last); if (g) plan.point(g[0], g[1]); else plan.point(null); }
+  let was = ''; function hover() { if (!last || ptr.size || above.k < 1) { if (was !== 'none' && !ptr.size) { was = 'none'; plan.point(null); } return; } const m = onPanel(...last); for (const P of pages()) P.setHot(m && m.P === P && m.r ? m.r.id : null); canvas.style.cursor = m ? (m.r ? 'pointer' : '') : 'crosshair'; if (m) { if (was !== 'panel') { was = 'panel'; plan.point(null); } return; } const S = above.S, key = [...last, S.x.toFixed(2), S.z.toFixed(2), S.yaw.toFixed(3), S.pitch.toFixed(3), S.dist.toFixed(2), tool, plan.snapping()].join(); if (key === was) return; was = key; const g = above.ground(...last); if (g) plan.point(g[0], g[1]); else plan.point(null); }
   addEventListener('keydown', (e) => { if (!on || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Shift') { plan.shift = true; was = ''; return; } if (e.repeat) return; if (e.code === 'KeyP' || e.code === 'Escape') { shut(); e.preventDefault(); e.stopImmediatePropagation(); } else if (e.code === 'Tab') e.preventDefault(); });
   addEventListener('keyup', (e) => { if (e.key === 'Shift') { plan.shift = false; was = ''; } }); addEventListener('blur', () => { plan.shift = false; ptr.clear(); });
 
@@ -154,7 +159,7 @@ export async function makeBase(o) {
       signs.prompt.panel.show(false); signs.prompt.panel.update(dt);
       carry.map?.M.update(dt, camera, view.yaw + Math.PI, false, renderer.getPixelRatio()); if (folding > 0 && (folding -= dt) > 0) carry.own.update(dt, camera); carry.beam.update(dt, camera); sounds.update(camera); return true;
     },
-    draw(R) { if (!plan.panel.group.visible) return; const auto = R.autoClear; R.autoClear = false; R.clearDepth(); R.render(hud, carry.hudCam); R.autoClear = auto; },
+    hang(o) { hung = o; }, draw(R) { if (!plan.panel.group.visible && !pages().some((P) => P.group.visible)) return; const auto = R.autoClear; R.autoClear = false; R.clearDepth(); R.render(hud, carry.hudCam); R.autoClear = auto; },
     // (made ready where nobody sees it: its programs, and the first of each drawing)
     async warm() { fit(true); let i = 0; for (const P of [plan.panel, you.label, ...tags.map((T) => T.P)]) { P.draw(); renderer.initTexture(P.tex); if (P === plan.panel || ++i % 3 === 0) await frame(); } while (!above.warm(true)) await frame(); for (const T of tags) T.P.group.visible = true; const seen = [plan.panel.group, ...tags.map((T) => T.P.group)]; try { await renderer.compileAsync(above.group, camera, scene); await renderer.compileAsync(hud, carry.hudCam); } catch (_) { /* made at its first use */ } if (!B.up) above.warm(false); for (const g of seen) if (!B.up) g.visible = false; },
   };
