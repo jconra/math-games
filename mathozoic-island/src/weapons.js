@@ -1,13 +1,12 @@
 // THE WEAPONS IN THE HAND (a system: systems.js). The number keys take what you have; the right mouse button held (or the round button held with a thumb) takes aim, over the shoulder or through your own eyes, and the left lets
 // go; the left alone, with the spear, is a stab with both hands. How each is held and moves: wield.js. What flies and stays: flight.js, stuck.js. The lines of light: sight.js. The question, once in a while and never with anything
-// after you: aimsum.js. What a hit does is the simulation's (isle.hit). A small animal brought down is food: hunt.js. The ballista: ballista.js. Every number: rules_weapons.js. Not on Friendly: there nothing is aimed at anybody.
+// after you: aimsum.js. What a hit does is the simulation's (isle.hit). A small animal brought down is food: hunted.js. The ballista: ballista.js. Every number: rules_weapons.js. Not on Friendly: there nothing is aimed at anybody.
 // For others, at G.of.weapons:   aiming   up and aimed just now      charge   { left, most } shots in the gauss gun, or null      fill()   filled at the power board      stop()   put it away
 import * as THREE from 'three';
 import { WEAPONS, STAB, GAUSS, AIM, STUCK, TRAIL, LOUD } from './rules_weapons.js?v=1';
 import { makeWield } from './wield.js?v=1';
 import { makeSight } from './sight.js?v=1';
 import { makeStuck } from './stuck.js?v=1';
-import { makeHunt } from './hunt.js?v=1';
 import { makeBallista } from './ballista.js?v=1';
 import { aimedAt, fallAt, launch, step } from './flight.js?v=1';
 import { ask } from './aimsum.js?v=1';
@@ -31,7 +30,7 @@ export async function make(G) {
   const mesh = Object.assign((id) => { const m = id === 'bolt' ? new THREE.Mesh(bolted(), stuff.material) : toolMesh(id); m.frustumCulled = true; return m; }, { shape });
   // (how far a building's own walls let something by: the lab's, near it)
   const L = G.lab, P1 = new THREE.Vector3(), P2 = new THREE.Vector3(), room = (p, way, l) => { if (Math.hypot(p[0] - L.x, p[2] - L.z) > L.r + 3 + l) return l; return walls.reach ? walls.reach(P1.set(...p), P2.set(...way), l) : l; };
-  const K = makeStuck({ scene, isle, mesh, reach: room, had: had.stuck, saved: () => G.saved() }); let fine = -1; const hunt = makeHunt(G, { had: had.bodies });
+  const K = makeStuck({ scene, isle, mesh, reach: room, had: had.stuck, saved: () => G.saved() }); let fine = -1;
   const setting = () => G.scare() || 'friendly', weapon = () => WEAPONS[carry.hand] || null, mount = () => G.of.tame?.mount?.on, hurt = () => G.of.danger?.busy, inside = () => G.indoors(me.pos);
   const mayAim = () => !!weapon() && setting() !== 'friendly' && carry.S.on && !carry.open && !inside() && !mount() && !hurt() && !gather.job && !gather.bend?.on && !(gather.grip?.busy) && !carry.grip.busy && !gather.more.some((m) => m !== more && m.busy) && !G.craft?.up;
   const mine = () => gather.ask.isOpen && T.asking, others = () => gather.ask.isOpen && !T.asking;
@@ -81,7 +80,7 @@ export async function make(G) {
     sounds.play('spear', { at: hand() }); const F = [Math.sin(T.stab), 0, Math.cos(T.stab)], from = [me.pos.x, me.pos.y + 1.12, me.pos.z], f = { p: from, v: [F[0] * STAB.long, -0.12, F[2] * STAB.long], g: 0, r: STAB.wide * 0.5, far: 0, t: 0 }, N = K.world({ p: from, v: [0, 0, 0] }, 1); N.animals = N.animals.filter((a) => !yours(a.id)); const h = step(f, 1, { ...N, ground: (x, z) => isle.heightAt(x, z) - 0.6 }); if (h && h.what === 'animal') struck(h, { harm: STAB.harm, push: 0.6 });
   }
   const hand = () => me.c.bones.WristR.getWorldPosition(new THREE.Vector3()), yours = (id) => (isle.tame?.list?.() || []).find((q) => q.id === id && (q.tame || q.trust > 0)) || null;
-  function struck(h, { harm, push = 0, from = me.pos }) { const y = yours(h.id); if (y) return; isle.hit(h.id, { harm, from: { x: from.x, z: from.z }, push }); hunt.mine(h.id); }
+  function struck(h, { harm, push = 0, from = me.pos }) { const y = yours(h.id); if (y) return; isle.hit(h.id, { harm, from: { x: from.x, z: from.z }, push }); }
 
   // ---- let go ----
   function said(what) {
@@ -127,9 +126,9 @@ export async function make(G) {
 
   // ---- how you are walked while you aim, and stand ----
   const more = {
-    get busy() { return !!W && (W.k > 0 || !!W.act); }, get arms() { return !!W && W.k > 0.02; }, get lifted() { return !!W && W.k > 0.25; }, here(p, out) { const L2 = K.near(me.pos, STUCK.reach); if (L2.length) { const s = L2.sort((a, b) => a.mesh.position.distanceTo(me.pos) - b.mesh.position.distanceTo(me.pos))[0]; out.push({ kind: 'stuck', id: 'stuck', use: true, by: more, x: s.mesh.position.x, z: s.mesh.position.z, y: isle.heightAt(s.mesh.position.x, s.mesh.position.z), r: 0.2, L: L2, reach: 1.2 }); } hunt.here(p, out, more); },
-    sign(t, S) { if (t.body) return hunt.sign(t, S); const n = t.L.filter((s) => s.id === 'arrow').length, sp = t.L.some((s) => s.id === 'spear'); S.text = sp ? (n ? `Take the spear and ${n} ${n > 1 ? 'arrows' : 'arrow'}` : 'Take the spear') : n > 1 ? `Take ${n} arrows` : 'Take the arrow'; return S; },
-    use(t) { if (t.body) { hunt.use(t); return; } const n = t.L.filter((s) => s.id === 'arrow'), sp = t.L.filter((s) => s.id === 'spear'); let k = n.length ? carry.take('arrow', n.length, n.map((s) => s.mesh.position.clone())).took : 0; const got = n.slice(0, k); if (sp.length && carry.take('spear', 1, [sp[0].mesh.position.clone()]).took) { got.push(sp[0]); T.back = 1.4; } sounds.play('taken', { at: me.pos }); K.take(got); },
+    get busy() { return !!W && (W.k > 0 || !!W.act); }, get arms() { return !!W && W.k > 0.02; }, get lifted() { return !!W && W.k > 0.25; }, here(p, out) { const L2 = K.near(me.pos, STUCK.reach); if (L2.length) { const s = L2.sort((a, b) => a.mesh.position.distanceTo(me.pos) - b.mesh.position.distanceTo(me.pos))[0]; out.push({ kind: 'stuck', id: 'stuck', use: true, by: more, x: s.mesh.position.x, z: s.mesh.position.z, y: isle.heightAt(s.mesh.position.x, s.mesh.position.z), r: 0.2, L: L2, reach: 1.2 }); } },
+    sign(t, S) { const n = t.L.filter((s) => s.id === 'arrow').length, sp = t.L.some((s) => s.id === 'spear'); S.text = sp ? (n ? `Take the spear and ${n} ${n > 1 ? 'arrows' : 'arrow'}` : 'Take the spear') : n > 1 ? `Take ${n} arrows` : 'Take the arrow'; return S; },
+    use(t) { const n = t.L.filter((s) => s.id === 'arrow'), sp = t.L.filter((s) => s.id === 'spear'); let k = n.length ? carry.take('arrow', n.length, n.map((s) => s.mesh.position.clone())).took : 0; const got = n.slice(0, k); if (sp.length && carry.take('spear', 1, [sp[0].mesh.position.clone()]).took) { got.push(sp[0]); T.back = 1.4; } sounds.play('taken', { at: me.pos }); K.take(got); },
     mate: () => null,
     before(dt, out, push) {
       dtNow = dt; if (thumb && !thumb.on && (thumb.t += dt) >= AIM.touch && mayAim()) { thumb.on = true; frees = 0; } if (frees > 0) frees -= dt; if (pending > 0) pending -= dt;
@@ -153,7 +152,7 @@ export async function make(G) {
   gather.more.push(ball.more); G.of.stations?.kind('ballista', ball.kind);
 
   const sys = {
-    ball, get busy() { return more.busy || !!ball.job; }, get aiming() { return !!W && W.k > 0.5 && !!W.way; }, get charge() { return count(carry.inv, 'gauss') ? { left: charge, most: WEAPONS.gauss.charge } : null; }, fill(n = WEAPONS.gauss.charge) { charge = Math.min(WEAPONS.gauss.charge, charge + n); G.saved(); return charge; }, stop() { held = false; thumb = null; frees = 0; }, K, T, hunt, sight, get W() { return W; }, row, stab,
+    ball, get busy() { return more.busy || !!ball.job; }, get aiming() { return !!W && W.k > 0.5 && !!W.way; }, get charge() { return count(carry.inv, 'gauss') ? { left: charge, most: WEAPONS.gauss.charge } : null; }, fill(n = WEAPONS.gauss.charge) { charge = Math.min(WEAPONS.gauss.charge, charge + n); G.saved(); return charge; }, stop() { held = false; thumb = null; frees = 0; }, K, T, sight, get W() { return W; }, row, stab,
     set(o) { K.set(o); },
     // the number keys: the best of each kind of tool you have, and the row of them for a moment
     keys() { if (gather.ask.isOpen || carry.open || !carry.S.on || G.craft?.up) return; const L2 = row(); for (let i = 1; i <= 8; i++) if (input.tap('Digit' + i) | input.tap('Numpad' + i)) { pick(L2[i - 1]); showRow(); } },
@@ -171,10 +170,10 @@ export async function make(G) {
       // (the gauss gun hums and glows before it lets go)
       if (W && W.lit > 0.01) { flash ||= sprite(0x7fd0ff, true); flash.visible = true; W.muzzle(flash.position); flash.scale.setScalar(0.06 + 0.2 * W.lit); flash.material.opacity = W.lit * 0.9; } else if (flash) flash.visible = false;
       for (let i = puffs.length - 1; i >= 0; i--) { const q = puffs[i]; q.t += dt; const u = q.t / q.long; if (u >= 1) { scene.remove(q.s); q.s.material.dispose(); puffs.splice(i, 1); continue; } q.s.scale.setScalar(q.size[0] + (q.size[1] - q.size[0]) * Math.sqrt(u)); q.s.position.y += q.up * dt * (1 - u); q.s.material.opacity = q.k * (1 - u) * (1 - u); }
-      if (fine !== ARROWS.step) { fine = ARROWS.step; K.set({ most: STUCK.most[fine], trail: TRAIL[fine] }); } drinks(dt); drawPath(up && !!W?.way && W.steady); K.update(dt, camera); hunt.step(dt); sight.update(dt, camera, sizes.W, sizes.H); void people; void was; void stuckAt;
+      if (fine !== ARROWS.step) { fine = ARROWS.step; K.set({ most: STUCK.most[fine], trail: TRAIL[fine] }); } drinks(dt); drawPath(up && !!W?.way && W.steady); K.update(dt, camera); sight.update(dt, camera, sizes.W, sizes.H); void people; void was; void stuckAt;
     },
     draw(r) { sight.draw(r, camera); },
-    plain: () => ({ told, charge, stuck: K.plain(), bodies: hunt.plain(), asked: [...T.seen] }),
+    plain: () => ({ told, charge, stuck: K.plain(), asked: [...T.seen] }),
   };
   return sys;
 }

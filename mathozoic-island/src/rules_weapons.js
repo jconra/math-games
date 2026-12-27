@@ -31,7 +31,5 @@ export const STUCK = { most: [6, 14, 30], reach: 1.7, glint: 7 };
 export const TRAIL = [0, 0.5, 1];
 // how far off a shot is heard by animals and frightens them (metres)
 export const LOUD = { rifle: 60, gauss: 25, ballista: 30 };
-// hunting: only what is no heavier than this is offered as food (kg; DANGER.meat says how much of it), how near you stand to it, and how long it lies before it has gone back to the ground
-export const HUNT = { heaviest: 60, reach: 2, lies: 240 };
 // the ballista's own table of angles, painted on its side: how high it is raised for so many metres (round numbers of its true flight, flight.js angleFor)
 export const TABLE = { from: 20, step: 20, to: 120 };

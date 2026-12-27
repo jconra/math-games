@@ -2,7 +2,7 @@
 // places the view goes to and the ways up from the table (src/closeup.js, chairs.js), all against the room as it stands (labs/wormhole/places.js).
 import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync } from 'node:fs';
 import { RULES } from '../src/rules.js'; import { CAST, EVERYONE, faceOf, FIRST, OWN, recipeOf, tidyTwo, tidyLook, cleanName, offered, toneOf } from '../src/cast.js'; import { makePick } from '../src/pick.js';
-import { viewOf, viewOfAll, wayTo, fromSeat, screenFrom, turnOf, clearOf, LOOKS_BEST, WRITTEN, SEEN, seenFrom, leansBack } from '../src/closeup.js'; import { PICTURE } from '../src/screen.js'; import { GETS_UP, TABLE, UP, wayFrom, narrow } from '../src/chairs.js';
+import { viewOf, viewOfAll, wayTo, fromSeat, screenFrom, turnOf, clearOf, LOOKS_BEST, WRITTEN, SEEN, seenFrom, leansBack, leavesAt, PLANTS } from '../src/closeup.js'; import { PICTURE } from '../src/screen.js'; import { GETS_UP, TABLE, UP, wayFrom, narrow } from '../src/chairs.js';
 import { SEATS } from '../../labs/wormhole/places.js'; import { SEAT } from '../../labs/wormhole/roomfile.js'; import { openSave, KEY } from '../src/save.js'; import { madeOf } from '../tools/portraits.mjs';
 const R = RULES.who, had = () => tidyTwo(null), pick = (h = had()) => makePick({ rules: R, had: h });
 
@@ -12,7 +12,13 @@ test('everyone at the table has a name, a title and a chair of their own; the tw
   const heads = EVERYONE.map((id) => CAST[id].head); assert.equal(new Set(heads).size, 7, 'no two the same face'); for (const h of [...R.heads.man, ...R.heads.woman]) assert.ok(R.tones[OWN[h]], h);
 });
 test('one press takes them as they are: Sam with Mara, as before there was a choice', () => {
-  const T = pick().two(); assert.equal(T.me.id, 'sam'); assert.equal(T.partner.id, 'mara'); assert.deepEqual(recipeOf('sam', T.me), { suit: 'fieldResearcherMan', head: 't2', hair: 'crop', colours: { job: 'explorer' } }); assert.equal(T.me.name, 'Sam'); assert.equal(T.partner.title, 'Captain');
+  const T = pick().two(); assert.equal(T.me.id, 'sam'); assert.equal(T.partner.id, 'mara'); assert.deepEqual(recipeOf('sam', T.me), { suit: 'fieldResearcherMan', head: 't2', hair: 'crop', colours: { job: 'explorer', hair: CAST.sam.colours.hair } }); assert.equal(T.me.name, 'Sam'); assert.equal(T.partner.title, 'Captain');
+});
+test('everyone\'s hair is one colour, whatever style they are given: it is the same person', () => {
+  for (const id of EVERYONE) { const own = CAST[id].colours.hair; assert.match(own || '', /^#[0-9a-f]{6}$/, id + ' has a hair colour'); for (const hair of RULES.who.hairs[CAST[id].body]) assert.equal(recipeOf(id, { hair }).colours.hair, own, `${id} in ${hair}`); }
+});
+test('another head or other hair takes the old one\'s place in one picture: two bodies of one person are never drawn at once', () => {
+  const t = readFileSync(new URL('../src/table.js', import.meta.url), 'utf8'); assert.ok(t.includes('if (E.old) drop(E); one(E.S, k);'), 'the old one goes before the new one is drawn'); assert.equal((t.match(/\bone\(E\./g) || []).length, 1, 'one body a person is moved and drawn');
 });
 test('the arrows go round everyone who can be picked and back to the first; your partner is never you', () => {
   const P = pick(), seen = []; for (let i = 0; i < R.pick.length; i++) { P.step(1); assert.ok(P.near); seen.push(P.id); } assert.deepEqual(new Set(seen), new Set(R.pick)); assert.equal(P.id, 'sam'); P.step(-1); assert.equal(P.id, R.pick.at(-1)); assert.equal(P.go('s1'), false); assert.equal(P.go('s2'), false);
@@ -53,6 +59,10 @@ test('each of them can be gone up to, whatever the window\'s shape: their face l
   for (const a of SHAPES) for (const id of R.pick) { const V = viewOf({ who: who(id), others: posts(id), aspect: a }), as = `${id} at ${a.toFixed(2)}`; assert.ok(V, as); assert.ok(V.face > (a < 1 ? 0.09 : a < 1.2 ? 0.12 : 0.16), `${as}: a face ${V.face.toFixed(2)} of the height`); assert.ok(V.wide > (a < 0.6 ? 0.85 : a < 1 ? 0.5 : 0.35), `${as}: the screen ${V.wide.toFixed(2)} of the width`); assert.ok(Math.abs(turnOf(who(id), V.eye)) <= LOOKS_BEST.turns + 1e-9);
     // (held upright, those in the way are left out of the picture, table.js: people, never a chair; beside each other, nobody is)
     if (a > 1) assert.ok(!V.out, as); for (const o of posts(id)) if (!V.out?.includes(o.id) || o.chair) { assert.ok(clearOf(V.eye, [headAt(id)[0], headAt(id)[1] + 0.05, headAt(id)[2]], o) > 0, `${as}: ${o.id || 'a chair'} is in the way`); for (const p of WRITTEN) assert.ok(clearOf(V.eye, p, o) > 0, `${as}: ${o.id || 'a chair'} is before the screen`); } }
+});
+test('no plant grows out of anybody\'s hair: the view goes where its leaves are beside the head or hidden by it', () => {
+  const conf = readFileSync(new URL('../../labs/wormhole/rooms/conf.js', import.meta.url), 'utf8'); for (const P of PLANTS) assert.ok(new RegExp(`P\\('confPlant', ${P.at[0]}, ${P.at[1].toFixed(1)}`).test(conf), 'a plant stands at ' + P.at);
+  for (const a of SHAPES) for (const id of R.pick) { const V = viewOf({ who: who(id), others: posts(id), aspect: a }); assert.ok(leavesAt(V.eye, headAt(id)) < 0.3, `${id} at ${a.toFixed(2)}: ${leavesAt(V.eye, headAt(id)).toFixed(2)}`); }
 });
 test('whoever the view rests with is drawn whole, the one whose own chair it has just left too (held upright it goes straight from their eyes to them)', () => {
   for (const a of SHAPES) for (const id of R.pick) { const V = viewOf({ who: who(id), others: posts(id), aspect: a }), H = headAt(id), d = Math.hypot(V.eye[0] - H[0], V.eye[1] - H[1], V.eye[2] - H[2]); assert.equal(seenFrom(d, 0), 1, `${id} at ${a.toFixed(2)}: ${d.toFixed(2)} m off`); }

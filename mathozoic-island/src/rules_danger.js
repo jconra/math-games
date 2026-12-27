@@ -21,7 +21,7 @@ export const DANGER = {
   // where the cot stands in the control room (the lab's plan: under the window, its foot free of the way to the door), how it is turned, how long it is, how high on it you lie (shares of its height)
   cot: { at: [-0.97, 7.14], turn: Math.PI / 2, long: 1.88, lies: 1 },
   // your partner, hurt: under this they sit down; helped up they have so much
-  mate: { harm: 0.8, helped: 60, health: 100 },
+  mate: { harm: 0.8, helped: 60, health: 100, sits: { down: 0.9, up: 0.7, high: 0.42, back: 0.17, lean: 0.62, hand: [0.13, 0.5, 0.3] } },          // (sits: seconds down and up; their hips over the ground as a share of standing, how far back; how bent; where the hands lie: aside, up, ahead)
   // ---- mending ---- (points an hour of the island, when food and water are over `fed`; asleep on the cot)
   mend: { hour: 5, fed: 35, asleep: 22 },
   // the cot: a press on it from this hour to that one passes the night, to this hour, if nothing hunts near the door

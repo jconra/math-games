@@ -13,12 +13,12 @@
 // ON FRIENDLY nobody is ever hunted, charged or shoved: a big hunter someone comes near turns away. The one line that begins a hunt is `wants` below, and it asks MIND.hunts of the setting; the one that begins a shove asks for any other setting.
 // WHAT THE PAGE DECIDES: whether a blow lands. The simulation says that one came at someone and struck ('strike', where and when); the page, which knows where he is this very moment and what stands between, says whether it struck him.
 // NOTHING COMES INTO THE LAB, ever: its ground is the simulation's own closed ring (physics.js clearingPosts), and someone on it is nobody's prey.
-import { SPECIES } from './species.js?v=36';
-import { TICK, TPD, secs } from './world.js?v=35';
+import { SPECIES } from './species.js?v=37';
+import { TICK, TPD, secs } from './world.js?v=36';
 import { IDLE, WANDER, REST, FLEE, STALK, CHASE, FIGHT, COURT, FEED, GUARD, RIVAL, SHOW, BOUT, CALLING } from './animals.js?v=38';
 import { stop, steer, wake, die, hookMinds, CAUGHT } from './behaviour.js?v=38';
-import { inObstacle } from './physics.js?v=35';
-import { CALL_GROUND, CALL_WARNING } from './runlog.js?v=36';
+import { inObstacle } from './physics.js?v=36';
+import { CALL_GROUND, CALL_WARNING } from './runlog.js?v=37';
 import { paceFor, creep, round } from './tame.js?v=2';
 import { makeGround, SPAN } from './labground.js?v=1';
 import { MIND, WORD, lifeOf } from './mindrules.js?v=1';
@@ -40,10 +40,9 @@ export function tellMind(sim, m) {
   if (m.scare !== undefined) { M.scare = m.scare; if (!m.scare || m.scare === 'friendly') for (const a of [...M.mine]) if (a.mi && (a.mi.siege || WORD[a.mi.ph] !== 'leaving')) homeward(sim, a); }
   if (m.people) M.people = m.people; if (m.base !== undefined) { M.base = m.base; M.ringAt = -1e9; M.ground.clear(); M.land.clear(); } if (m.down !== undefined) M.down = !!m.down;
   if (m.thing) M.things.set(m.thing.id, { ...(M.things.get(m.thing.id) || {}), ...m.thing }); if (m.noThing !== undefined) M.things.delete(m.noThing);
+  if (m.taken) { const C = sim.carcasses; let b = -1, bd = 3; C.forEach((c, i) => { const d = Math.hypot(c.x - m.taken.x, c.y - m.taken.y); if (d < bd) { bd = d; b = i; } }); if (b >= 0) { C[b].meat = 0; C.splice(b, 1); } }
   if (m.call) callHere(sim, m.call); if (m.dismiss) { M.call = null; for (const a of [...M.mine]) if (a.mi && a.mi.siege) homeward(sim, a); }
   if (m.hit) { const a = sim.animals.find((b) => b.id === m.hit.id); if (a && a.alive) struck(sim, a, m.hit); } if (m.off) { const a = sim.animals.find((b) => b.id === m.off.id); if (a && a.alive) frighten(sim, a, m.off); }
-  // (one that fell and is taken for food: its body is gone from there)
-  if (m.clear) { let i = -1, least = 3; sim.carcasses.forEach((c, j) => { const d = Math.hypot(c.x - m.clear.x, c.y - m.clear.y); if (d < least) { least = d; i = j; } }); if (i >= 0) { sim.carcasses[i].meat = 0; sim.carcasses.splice(i, 1); } }
 }
 
 // ---- what it has in mind: one record an animal, while it has someone in mind (a.mi), let go when it is over ----
@@ -167,8 +166,8 @@ function young(sim, a, q) {
 const PLAIN = { slow: 1.2, dash: 4, room: 8, spring: null };
 
 // ---- THE LAB, AND A PACK OR A BIG ONE DRAWN TO IT ----
-// (what is a stretch of fence, and not the side of something built: built.js names those with a dot)
-const stretch = (p) => !p.gap && !String(p.id).includes('.');
+// (what is a stretch of fence, and not the side of something built: the page names a piece 'f1.12' (fence.js), a building's side 'b3.0' (footprint.js))
+const stretch = (p) => !p.gap && /^f\d/.test(p.id);
 const WAYS = 72, wayAt = (th) => ((Math.round(th / (2 * Math.PI) * WAYS) % WAYS) + WAYS) % WAYS;
 // (how far out the fence stands, each of 72 ways round the lab: its outermost piece; where there is none, as its neighbours; none at all: null)
 export function ringOf(sim) {

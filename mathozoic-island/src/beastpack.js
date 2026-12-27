@@ -4,9 +4,9 @@
 //   const C = makeBeastPack(G, S)     S: tame.js's own handle       C.show(id), C.shut(), C.open       C.of(id) its store: { slots, limit } (logic.js)       C.can(id) pounds       C.step(dt)
 import * as THREE from 'three';
 import { store, add, weight } from '../../labs/holo-ui/logic.js?v=7';
-import { listOf } from './batch.js?v=1';
+import { listOf } from './batch.js?v=2';
 import { ITEMS } from './goods.js?v=2';
-import { LOAD, loadOf } from './rules_tame.js?v=1';
+import { LOAD, loadOf } from './rules_tame.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => t * t * (3 - 2 * t);
 export function packOf(list, lb) { const s = store(lb, LOAD.slots); for (const [id, n] of list || []) if (ITEMS[id]) add(s, id, n); return s; }
@@ -17,6 +17,7 @@ export function makeBeastPack(G, S) {
   // (its side nearest to you, where its pack hangs: the hologram rises there)
   function side(id, out) { const m = T.of(id); if (!m || m.x == null) return out.copy(me.pos); const a = isle.near(m.x, m.z, 1).animals.find((q) => q.id === id), dx = me.pos.x - m.x, dz = me.pos.z - m.z; if (!a) return out.set(m.x, me.pos.y, m.z); const s = Math.sin(a.heading), c = Math.cos(a.heading), along = clamp(dx * s + dz * c, -a.half, a.half), across = clamp(dx * c - dz * s, -a.wide / 2 - 0.15, a.wide / 2 + 0.15); return out.set(m.x + s * along + c * across, isle.heightAt(m.x, m.z), m.z + c * along - s * across); }
   function of(id) { let p = packs.get(id); if (p) return p; const at = new THREE.Vector3(), box = packOf(T.note(id).load, can(id) || LOAD.least); packs.set(id, p = { guest: true, box, reach: LOAD.near, flash: 0, name: () => name(id), changed() { const L = listOf(box); T.note(id, { load: L.length ? L : null }); }, b: { id: 'beast' + id, built: true, data: {}, get x() { return side(id, at).x; }, get z() { return at.z; }, to(x, y, z, out = new THREE.Vector3()) { side(id, out).y += y; return out; } } }); return p; }
+  const nearIt = (id) => { const m = T.of(id); if (!m || m.x == null) return false; const b = of(id).b; return Math.hypot(b.x - me.pos.x, b.z - me.pos.z) < LOAD.near - 0.2; };          // (from farther off the board would shut again at once)
   const open = () => { const c = C(); return !!c && c.up && !!c.at?.guest; };
   function show(id) { if (!C() || !can(id)) return false; if (S.page?.open) S.page.show(false); C().guest(of(id)); return true; }
   function shut() { if (open()) C().shut(); }
@@ -38,7 +39,7 @@ export function makeBeastPack(G, S) {
     const holder = new THREE.Group(); holder.matrixAutoUpdate = false; holder.matrix.copy(F.of).multiply(new THREE.Matrix4().makeScale(1 / s, 1 / s, 1 / s)); holder.add(g); bone.add(holder); worn.set(id, { body: B, key, group: holder, in: g, t: w ? 1 : 0 });
   }
 
-  S.seconds.push((id) => (can(id) && C() ? { text: 'Its pack', act: () => show(id) } : null)); S.acts.push((id, m) => (can(id) && C() ? { text: 'Its pack', dull: !(m.x != null && Math.hypot(m.x - me.pos.x, m.z - me.pos.z) < 9), act: () => show(id) } : null));
+  S.seconds.push((id) => (can(id) && C() ? { text: 'Its pack', act: () => show(id) } : null)); S.acts.push((id, m) => { if (!can(id) || !C()) return null; const by = nearIt(id); return { text: 'Its pack' + (by ? '' : ' (too far)'), dull: !by, act: () => show(id) }; });
   return {
     show, shut, of: (id) => of(id).box, can, worn, get open() { return open(); },
     // (while it is open: E puts all in, as at a crate; the key that opened it shuts it)
