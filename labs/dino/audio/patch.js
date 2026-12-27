@@ -1,4 +1,4 @@
-// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs dino, from the Sound Lab at commit 720a91e. Change the engine (engine.js) or a sound (sounds/dino.js) there and sync again.
+// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs dino, from the Sound Lab at commit 9b0082c. Change the engine (engine.js) or a sound (sounds/dino.js) there and sync again.
 // engine.js — the Sound Lab's modular patch engine, and only the engine: no sounds are written here. The sounds
 // are plain data in sounds/, one file per project; patch.js puts the two together for the lab's pages, and
 // tools/sync.mjs makes each game's copy from them (README: "Using the engine in a game").
@@ -6427,7 +6427,7 @@ export const PATCH_PRESETS = {
   // ════════════════════════════════════════════════════════════════════════════════
   //  DINO — THE WAY HOME (2026-12-27): TEAR HUMS goes on while the gap holds: narrow bands of noise that never stand still, so thin and high and yet no note, and small
   //  crackles. TEAR SHUTS is a whip: dry, no tone. BELL is a small ship's bell, one stroke of its clapper (the pitch is the bell's own and never changes; the knob is how hard the
-  //  clapper is). BALL KICKED a foot on a leather ball. CHAIR PUSHED BACK is one of them getting up (one
+  //  clapper is). BALL KICKED a foot on a leather ball. CHAIR PUSHED BACK is one of them getting up out of a desk chair on wheels (one
   //  each, as they do), HANDS CLAP one clap of one pair of hands (one
   //  each time the hands meet): no voices.
   // ════════════════════════════════════════════════════════════════════════════════
@@ -6597,42 +6597,43 @@ export const PATCH_PRESETS = {
     { from: 'tone', to: 't>sl-f' }, { from: 't>sl-f', to: 'sl-f', port: 'freq' }, { from: 'tone', to: 't>ba-f' }, { from: 't>ba-f', to: 'ba-f', port: 'freq' }, { from: 'tone', to: 't>ho-f' }, { from: 't>ho-f', to: 'ho-f', port: 'freq' }, { from: 'tone', to: 't>n' }, { from: 't>n', to: 'n', port: 'rate' }, { from: 'tone', to: 't>n2' }, { from: 't>n2', to: 'n2', port: 'rate' },
     { from: 'sum', to: 'top' }, { from: 'top', to: 'air' }, { from: 'top', to: 'out' },
   ] },
-  'DINO — CHAIR PUSHED BACK': { group: 'THE WAY HOME', project: 'dino', name: 'Somebody gets up: the chair is pushed back', kind: 'perc', dur: 0.5, nodes: [
+  'DINO — CHAIR PUSHED BACK': { group: 'THE WAY HOME', project: 'dino', name: 'Somebody gets up: the desk chair rolls back a little on its wheels', kind: 'perc', dur: 0.65, nodes: [
     { id: 'n', type: 'noise', name: 'noise', freq: 600, steps: 256, loopLen: 1, rate: 1, level: 1 },
     { id: 'n2', type: 'noise', name: 'noise', freq: 600, steps: 256, loopLen: 0.7, rate: 1, level: 1 },
     { id: 'n3', type: 'noise', name: 'noise', freq: 600, steps: 256, loopLen: 1.3, rate: 1, level: 1 },
-    { id: 'st', type: 'noise', name: 'its feet catch on the floor', freq: 71, steps: 1, loopLen: 0.7, rate: 1, level: 1 },
-    { id: 's2', type: 'noise', name: 'never evenly', freq: 23, steps: 1, loopLen: 1.3, rate: 1, level: 0.8 },
-    { id: 'c1-f', type: 'filter', name: 'its feet on the floor', ftype: 'bandpass', freq: 620, Q: 1.6 },
-    { id: 'c1-g', type: 'gain', name: 'its feet on the floor', gain: 0 },
-    { id: 'c1-e', type: 'env', name: 'its feet on the floor', peak: 3.4, attack: 0.07, decay: 0.22, sustain: 0, attackCurve: 'lin', floor: 0.034 },
-    { id: 'c1-a', type: 'gain', name: 'its feet on the floor', gain: 0.25 },
-    { id: 'c1-b', type: 'gain', name: 'its feet on the floor', gain: 0.65 },
-    { id: 'c2-f', type: 'filter', name: 'its feet on the floor', ftype: 'bandpass', freq: 1350, Q: 1.2 },
-    { id: 'c2-g', type: 'gain', name: 'its feet on the floor', gain: 0 },
-    { id: 'c2-e', type: 'env', name: 'its feet on the floor', peak: 0.8, attack: 0.07, decay: 0.18, sustain: 0, attackCurve: 'lin', floor: 0.008, delay: 0.02 },
-    { id: 'c2-a', type: 'gain', name: 'its feet on the floor', gain: 0.3 },
-    { id: 'kn-f', type: 'filter', name: 'and it stands', ftype: 'bandpass', freq: 270, Q: 0.9 },
-    { id: 'kn-g', type: 'gain', name: 'and it stands', gain: 0 },
-    { id: 'kn-e', type: 'env', name: 'and it stands', peak: 2.2, attack: 0.002, decay: 0.07, sustain: 0, delay: 0.26 },
+    { id: 'st', type: 'noise', name: 'its wheels turn', freq: 37, steps: 1, loopLen: 1, rate: 1, level: 0.9 },
+    { id: 's2', type: 'noise', name: 'never evenly', freq: 13, steps: 1, loopLen: 1.3, rate: 1, level: 0.7 },
+    { id: 'cu-f', type: 'filter', name: 'the cushion lets go', ftype: 'bandpass', freq: 880, Q: 0.5, freqEnd: 1500, glide: 0.3 },
+    { id: 'cu-g', type: 'gain', name: 'the cushion lets go', gain: 0 },
+    { id: 'cu-e', type: 'env', name: 'the cushion lets go', peak: 0.95, attack: 0.09, decay: 0.24, sustain: 0, attackCurve: 'lin', floor: 0.019 },
+    { id: 'ro-f', type: 'filter', name: 'its wheels on the floor', ftype: 'bandpass', freq: 250, Q: 0.8 },
+    { id: 'ro-g', type: 'gain', name: 'its wheels on the floor', gain: 0 },
+    { id: 'ro-e', type: 'env', name: 'its wheels on the floor', peak: 2.6, attack: 0.1, decay: 0.26, sustain: 0, attackCurve: 'lin', floor: 0.052, delay: 0.07 },
+    { id: 'ro-a', type: 'gain', name: 'its wheels on the floor', gain: 0.45 },
+    { id: 'ro-b', type: 'gain', name: 'its wheels on the floor', gain: 0.7 },
+    { id: 'ra-f', type: 'filter', name: 'they rattle', ftype: 'bandpass', freq: 760, Q: 1.3 },
+    { id: 'ra-g', type: 'gain', name: 'they rattle', gain: 0 },
+    { id: 'ra-e', type: 'env', name: 'they rattle', peak: 1.7, attack: 0.09, decay: 0.24, sustain: 0, attackCurve: 'lin', floor: 0.034, delay: 0.08 },
+    { id: 'ra-a', type: 'gain', name: 'they rattle', gain: 0.2 },
+    { id: 'ra-b', type: 'gain', name: 'they rattle', gain: 0.6 },
     { id: 'tone', type: 'value', name: 'tone', value: 0 },
-    { id: 't>c1-f', type: 'math', name: 'tone moves it', mul: 130 },
-    { id: 't>c2-f', type: 'math', name: 'tone moves it', mul: 230 },
-    { id: 't>kn-f', type: 'math', name: 'tone moves it', mul: 50 },
+    { id: 't>ro-f', type: 'math', name: 'tone moves it', mul: 40 },
+    { id: 't>ra-f', type: 'math', name: 'tone moves it', mul: 130 },
+    { id: 't>cu-f', type: 'math', name: 'tone moves it', mul: 160 },
     { id: 't>st', type: 'math', name: 'tone moves it', mul: 0.3 },
     { id: 't>n', type: 'math', name: 'tone moves it', mul: 0.12 },
     { id: 'd1', type: 'noise', name: 'thrown once a play', freq: 1, steps: 1, loopLen: 0.9, rate: 1, level: 1 },
-    { id: 'd1>c1-f', type: 'math', name: 'the throw moves it', mul: 90 },
+    { id: 'd1>ra-f', type: 'math', name: 'the throw moves it', mul: 90 },
     { id: 'sum', type: 'gain', name: 'all of it', gain: 1 },
-    { id: 'top', type: 'filter', name: 'top end off', ftype: 'lowpass', freq: 5500, Q: 0.3 },
-    { id: 'air', type: 'send', name: 'air', gain: 0.06 },
-    { id: 'out', type: 'out', name: 'output', gain: 0.46 },
+    { id: 'top', type: 'filter', name: 'top end off', ftype: 'lowpass', freq: 4200, Q: 0.3 },
+    { id: 'air', type: 'send', name: 'air', gain: 0.05 },
+    { id: 'out', type: 'out', name: 'output', gain: 0.23 },
   ], cables: [
-    { from: 'n2', to: 'c1-f' }, { from: 'c1-f', to: 'c1-g' }, { from: 'c1-e', to: 'c1-g', port: 'gain' }, { from: 'c1-g', to: 'c1-a' }, { from: 'st', to: 'c1-a', port: 'gain' }, { from: 'c1-a', to: 'c1-b' }, { from: 's2', to: 'c1-b', port: 'gain' }, { from: 'c1-b', to: 'sum' },
-    { from: 'n', to: 'c2-f' }, { from: 'c2-f', to: 'c2-g' }, { from: 'c2-e', to: 'c2-g', port: 'gain' }, { from: 'c2-g', to: 'c2-a' }, { from: 'st', to: 'c2-a', port: 'gain' }, { from: 'c2-a', to: 'sum' },
-    { from: 'n3', to: 'kn-f' }, { from: 'kn-f', to: 'kn-g' }, { from: 'kn-e', to: 'kn-g', port: 'gain' }, { from: 'kn-g', to: 'sum' },
-    { from: 'tone', to: 't>c1-f' }, { from: 't>c1-f', to: 'c1-f', port: 'freq' }, { from: 'tone', to: 't>c2-f' }, { from: 't>c2-f', to: 'c2-f', port: 'freq' }, { from: 'tone', to: 't>kn-f' }, { from: 't>kn-f', to: 'kn-f', port: 'freq' }, { from: 'tone', to: 't>st' }, { from: 't>st', to: 'st', port: 'rate' }, { from: 'tone', to: 't>n' }, { from: 't>n', to: 'n', port: 'rate' },
-    { from: 'd1', to: 'd1>c1-f' }, { from: 'd1>c1-f', to: 'c1-f', port: 'freq' },
+    { from: 'n', to: 'cu-f' }, { from: 'cu-f', to: 'cu-g' }, { from: 'cu-e', to: 'cu-g', port: 'gain' }, { from: 'cu-g', to: 'sum' },
+    { from: 'n3', to: 'ro-f' }, { from: 'ro-f', to: 'ro-g' }, { from: 'ro-e', to: 'ro-g', port: 'gain' }, { from: 'ro-g', to: 'ro-a' }, { from: 'st', to: 'ro-a', port: 'gain' }, { from: 'ro-a', to: 'ro-b' }, { from: 's2', to: 'ro-b', port: 'gain' }, { from: 'ro-b', to: 'sum' },
+    { from: 'n2', to: 'ra-f' }, { from: 'ra-f', to: 'ra-g' }, { from: 'ra-e', to: 'ra-g', port: 'gain' }, { from: 'ra-g', to: 'ra-a' }, { from: 'st', to: 'ra-a', port: 'gain' }, { from: 'ra-a', to: 'ra-b' }, { from: 's2', to: 'ra-b', port: 'gain' }, { from: 'ra-b', to: 'sum' },
+    { from: 'tone', to: 't>ro-f' }, { from: 't>ro-f', to: 'ro-f', port: 'freq' }, { from: 'tone', to: 't>ra-f' }, { from: 't>ra-f', to: 'ra-f', port: 'freq' }, { from: 'tone', to: 't>cu-f' }, { from: 't>cu-f', to: 'cu-f', port: 'freq' }, { from: 'tone', to: 't>st' }, { from: 't>st', to: 'st', port: 'rate' }, { from: 'tone', to: 't>n' }, { from: 't>n', to: 'n', port: 'rate' },
+    { from: 'd1', to: 'd1>ra-f' }, { from: 'd1>ra-f', to: 'ra-f', port: 'freq' },
     { from: 'sum', to: 'top' }, { from: 'top', to: 'air' }, { from: 'top', to: 'out' },
   ] },
   'DINO — HANDS CLAP': { group: 'THE WAY HOME', project: 'dino', name: 'One pair of hands, one clap', kind: 'perc', dur: 0.25, nodes: [
