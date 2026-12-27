@@ -13,12 +13,12 @@ import * as THREE from 'three';
 import { BUILDINGS, LAB } from './rules_things.js?v=5';
 import { POWER } from './rules_power.js?v=1';
 import { POWERED } from './quality.js?v=15';
-import { makeBudget } from './powersum.js?v=3';
-import { makeBoard } from './powerboard.js?v=3';
+import { makeBudget } from './powersum.js?v=4';
+import { makeBoard } from './powerboard.js?v=4';
 import { makeCrank } from './crank.js?v=5';
 import { makeWheels } from './wheels.js?v=5';
 import { makePanels } from './panels.js?v=5';
-import { makeSpill } from './spill.js?v=3';
+import { makeSpill } from './spill.js?v=4';
 
 // (the lab's own that are on the board from the first: the rest come when somebody asks for them, or once the one before has been on)
 const FIRST = ['lamps', 'fabricator', 'message'], SETTLES = 2.5, PANEL = [1.9, 1.5, 7.6];          // SETTLES: seconds after it is opened in which nothing is seen or heard to change (a saved game finds itself); PANEL: the switch box on the control room's wall (plan)

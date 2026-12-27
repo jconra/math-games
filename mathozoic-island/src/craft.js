@@ -11,19 +11,18 @@
 //   AN ANIMAL big enough to knock you over, coming near, ends the kneeling: the parts are back in the pack (rules.js make.animal)
 import * as THREE from 'three';
 import { makeMaking, AN, nameOf } from '../../labs/holo-ui/make.js?v=7';
-import { Assembly, pieceGeo } from '../../labs/holo-ui/things.js?v=4';
+import { Assembly, pieceGeo } from '../../labs/holo-ui/things.js?v=5';
 import { modelOf } from '../../labs/holo-ui/items.js?v=5';
 import { SETS, units, there } from '../../labs/holo-ui/recipes.js?v=3';
 import { ITEMS, count, bestTool } from '../../labs/holo-ui/logic.js?v=8';
 import { askHis } from '../../labs/holo-ui/histools.js?v=1';
 import { STAND } from '../../pi-nebula/src/player.js';
-import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
-import { levelHere } from '../../mathwood-valley/src/levels/model.js';
+import { stepOf } from './step.js?v=1';
 import { RULES } from './rules.js?v=10';
 import { CHOSEN, LOOSE, next, wants, goesIn, back } from './parts.js?v=5';
 import { roomFor } from './stops.js?v=11';
 import { watchFrom } from './reach.js?v=12';
-import { makeSum } from './makesum.js?v=4';
+import { makeSum } from './makesum.js?v=5';
 import { makePicking, figureOf } from './loose.js?v=5';
 import { lieMaterial } from './lie.js?v=3';
 
@@ -33,7 +32,7 @@ const FEET = [[0.155, 0.3], [-0.11, -0.4]], PARTS = [[-0.27, 0.36], [-0.02, 0.57
 
 export async function makeCraft({ scene, camera, renderer, canvas, input, me, partner, view, ways, carry, gather, sounds, isle, player, floor, lab, may, saved = () => {} }) {
   const front = new THREE.Scene(), hud = new THREE.Scene(), ask = gather.ask, way = CHOSEN.way, pack = carry.inv, V = new THREE.Vector3(), play = (name, at) => sounds.play(name, at ? { at: at.clone ? at.clone() : at } : {});
-  const grade = () => { try { const id = levelHere(player, 'island-tree'); return PLACE_OF.tree.levels.find((l) => l.id === id)?.grade ?? 0; } catch (_) { return 0; } }, sum = makeSum({ grade });
+  const grade = () => { try { return stepOf(player); } catch (_) { return 0; } }, sum = makeSum({ grade });
   let goal = null, sign = null, held = false, finger = null, pushT = 0, linger = 0, was = null, soon = null, soonId = null, looked = 0, said = '', left = false, told = false, last = null; const FIRST = ['axe', 'pick', 'spear'], heardOf = new Set();
   // (what is put by while you kneel, for the save: the tool that was in your hand, and that you were looking through your own eyes)
   const put = { own: false, get hand() { return left && was && !carry.hand && count(pack, was) ? was : null; } };
@@ -52,7 +51,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   function small() { const g = isle.felled?.bits.points.geometry.attributes, now = isle.felled?.bits.points.material.uniforms.bNow.value; if (!g) return; for (let i = 0; i < g.aFrom.count; i++) if (g.aFrom.getW(i) >= now && g.aLook.getW(i) === 2) g.aThrow.setW(i, g.aThrow.getW(i) * 0.35); g.aThrow.needsUpdate = true; }
   const page = {
     heightAt: floor, mode: () => 'walk', first: () => view.own, walks: () => pushT > 0 && !goal, mapOpen: () => !!carry.map?.open, bare: false, button: false, reset() {}, room: (id) => goesIn(pack, id), stand: (side) => stand(side), eyes(own) { put.own = !own; if (view.own !== own) view.turnTo(own); }, sign(S) { sign = S; }, heard: (what, at) => play(what, at),
-    asks: { q: (set, id) => { play('card opens'); still(true); return sum.q(set, id); }, paid: (id) => sum.paid(id), done(id) { still(false); play('card shuts'); sum.done(id); }, left() { still(false); play('card shuts'); }, made: (id) => { sum.made(id); left = ITEMS[id]?.use !== 'hold'; /* (a rope goes up into the wrist: what was in your hand is in it again) */ }, on: { pick: (i, how) => { play(how.right ? 'right' : 'wrong'); } } },
+    asks: { q: (set, id) => { play('card opens'); still(true); return sum.q(set, id); }, paid: (id) => sum.paid(id), done(id) { still(false); play('card shuts'); sum.done(id); }, left() { still(false); play('card shuts'); }, made: (id) => { sum.made(id); left = ITEMS[id]?.use !== 'hold' || !!ITEMS[id]?.left; /* (a rope goes up into the wrist: what was in your hand is in it again) */ }, on: { pick: (i, how) => { play(how.right ? 'right' : 'wrong'); } } },
   };
   const K = A.making = makeMaking(A, page); K.set = CHOSEN.set; K.way = way; K.switch(true);
   // (the game's eyes have whoever you are in the middle of the picture, the lab's further left: with the question up they go to the right, so that its card stands beside the wire and not on it)
@@ -89,7 +88,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
 
   // ── what C makes ── (one that can be made now and is not carried already, or null; a thing made of another that is made first gives that other)
   // (a torch when the evening comes, if none is carried and nothing more useful wants making)
-  const evening = () => { const h = isle.hour ?? 12; return h > 17 || h < 6; }, nextUp = () => FIRST.map(fit).find(Boolean) || (evening() && !count(pack, 'torch') && fit('torch')) || undefined;
+  const evening = () => { const h = isle.sunHour ?? isle.hour ?? 12; return h > 17 || h < 6; }, nextUp = () => FIRST.map(fit).find(Boolean) || (evening() && !count(pack, 'torch') && fit('torch')) || undefined;
   const fit = (id) => (id && SETS[CHOSEN.set].of[id] && !(ITEMS[id]?.one && count(pack, id)) ? next(pack, CHOSEN.set, id).make : null), without = () => FIRST.find((id) => !count(pack, id)) || 'rope';
   // ── begun and put away ──
   const idle = () => !K.up && !working() && !goal;

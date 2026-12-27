@@ -286,6 +286,9 @@ for (const a of isle.tame.list()) if (a.tame && a.need) say(a.name + ' needs ' +
 - **Stand-ins**, each in one place: how it is given, told, how long and what first are the page's own to choose (`trytame.js` for the try page); how many feedings each way takes (`TAME.ways`), what one handful is (`mouthful`, `berry`), distances and seconds (`TAME`); how it is drawn (`taming.js` `DRAW`); the ring (`tamemark.js` `MARK`); the trough (`trough.js`)
 - **`feedsum.js`**: a draft of the sums, plain data in the shape the game's card shows (`factsOf`, `ask`, `LADDER`); with the math off, `RING` seconds of a held ring
 
+**Meat eaters** (`labs/ecosystem-rt/hunters.js`, its numbers `hunterrules.js` `MEAT`; tests `labs/ecosystem-rt/tests/hunters.test.mjs`). The same calls, with `good: 'meat'` or `'fish'` in `hold`, `putDown` and `fill`, `berries` then counting pieces. `offers` gives them too, with `eats: 'meat'` and `meal`, the pieces it takes at a time; `why` is also `'meat'` (a wild one, not on Friendly), `'drowsy'`, `'sleeps'`.
+`isle.drowse(id, n, { from: { x, z } })` puts sleeping darts in and gives `{ need, has, asleep }` (0 only asks; null: no dart is for that one). With the last one in it lies down, out of water first; food laid by its nose (`forId`) wakes it as soon as nobody is within `steps` metres of it; after that meal it has nobody in mind again. `on` tells `'dart'`, `'asleep'`, `'smells'`, `'wakes'` (`meal`), `'meets'` and `'roars'` (yours, at what comes to the wall). `isle.tame.looks(fn)`: `fn(good)` gives `{ geometry, material, size, lies }`, what a piece looks like. `meatsum.js` the sums.
+
 ## Nests and eggs
 
 `isle.nests`: the nests on the ground, and the eggs in them; and a baby that hatched with somebody, walked by the page. The simulation's side is `labs/ecosystem-rt/eggs.js`, and like taming nothing of it runs until a page asks: a run with nobody taking eggs is the same run, row for row (`labs/ecosystem-rt/tests/eggs.test.mjs`).

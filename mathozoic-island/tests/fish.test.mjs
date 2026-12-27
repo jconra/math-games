@@ -13,7 +13,7 @@ import { makeFishing, FISH_KG } from '../../labs/dino/fishing.js?v=1';
 import { tellFish, squareAt, KEEP } from '../../labs/ecosystem-rt/fishing.js?v=1';
 import { loadLand } from '../../labs/ecosystem-rt/island.js?v=34';
 import { makeSim } from '../../labs/ecosystem-rt/sim.js?v=43';
-import { FISH, CELL, TPD } from '../../labs/ecosystem-rt/world.js?v=36';
+import { FISH, CELL, TPD } from '../../labs/ecosystem-rt/world.js?v=37';
 import { LANDING } from '../../labs/dino/clearing.js?v=2';
 
 const seq = (seed) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;

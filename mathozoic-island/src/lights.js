@@ -5,9 +5,10 @@
 // from which side; while it has power every animal round it is on the map.
 import * as THREE from 'three';
 import { Maker, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=5';
-import { real, round, stones } from './kinds.js?v=2';
+import { real, round, stones } from './kinds.js?v=3';
 import { hisParts, lit } from './hisparts.js?v=1';
 import { DEFENCE, SIDES, sideOfLab, atDusk } from './rules_defence.js?v=2';
+import { about } from './free.js?v=1';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 // ── the light in the air itself ── a cone of it from a lens, thinning out: one draw, added on; stronger where rain or mist hangs in it. Along +z
@@ -56,7 +57,7 @@ export function makeTowers(D) {
   const front = Math.atan2(EYE[0] - AXIS[0], EYE[2] - AXIS[1]);          // (where its lamp eye looks, in its own frame, before it turns)
   function begins(b) { b.k = 0; b.yaw = Math.random() * TAU; b.hot = 0; b.sees = null; b.ask = Math.random(); b.rest = 0; b.rings = 0; b.beam = makeBeam({ r: 0.05, half: K.light.half, long: 16, colour: K.light.colour }); b.obj.userData.turn.add(b.beam.mesh); b.beam.mesh.position.set((EYE[0] - AXIS[0]) * SZ, EYE[1] * SZ, (EYE[2] - AXIS[1]) * SZ); }
   function step1(b, dt) {
-    const on = S.powered(b), U = b.obj.userData; b.k += ((on ? 1 : 0) - b.k) * (1 - Math.exp(-dt * 4)); if ((b.ask -= dt) <= 0) { b.ask = K.looks; const H = on && isle.hunters ? isle.hunters(b.x, b.z, K.far).filter((h) => h.mind !== 'leaving' && h.mind !== 'shut in') : []; const more = H.length > (b.sees?.length || 0); b.sees = H.length ? H : null; if (H.length && (b.rest <= 0 || (more && b.rest < K.again - 8))) { b.rest = K.again; b.rings = K.sounds; tells(H); } }
+    const on = S.powered(b), U = b.obj.userData; b.k += ((on ? 1 : 0) - b.k) * (1 - Math.exp(-dt * 4)); if ((b.ask -= dt) <= 0) { b.ask = K.looks; const H = on && isle.hunters ? about(isle, isle.hunters(b.x, b.z, K.far)) : []; const more = H.length > (b.sees?.length || 0); b.sees = H.length ? H : null; if (H.length && (b.rest <= 0 || (more && b.rest < K.again - 8))) { b.rest = K.again; b.rings = K.sounds; tells(H); } }
     b.rest -= dt; b.rings = Math.max(0, b.rings - dt); if (!on) b.rings = 0; b.hot += ((b.sees ? 1 : 0) - b.hot) * (1 - Math.exp(-dt * 3)); if (b.rings > 0) sounds.keep?.(b.id + 'alarm', 'alarm', { at: b.to(0, SZ * 0.8, 0), k: Math.min(1, b.rings) });
     // (its head goes round and round, and stays on the nearest while there is one)
     const own = -b.obj.rotation.y; if (b.sees) { const h = b.sees[0], p = isle.minds?.mouth?.(h.id), x = p?.x ?? h.x, z = p?.z ?? h.z, to = Math.atan2(x - b.x, z - b.z) + own - front, d = wrap(to - b.yaw); b.yaw += clamp(d, -3.2 * dt, 3.2 * dt); b.at = [x, (p?.y ?? isle.heightAt(x, z) + 1), z]; } else if (on) b.yaw += K.sweep * dt; U.turn.rotation.y = b.yaw;
