@@ -8,7 +8,7 @@ import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=7';
 import { drawFrame, drawTab, drawButton, INK, glow } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { fit } from '../../labs/holo-ui/inventory.js?v=13';
-import { hang, lowTabs, lowButton, SMALL } from '../../labs/holo-ui/low.js?v=2';
+import { hang, lowTabs, lowButton, SMALL, tabRow } from '../../labs/holo-ui/low.js?v=2';
 import { wireOf } from '../../labs/holo-ui/figure.js?v=5';
 import { Body } from '../../labs/dino/bodies.js?v=20';
 import { TAME } from './rules_tame.js?v=6';
@@ -41,7 +41,7 @@ export function makeAnimalsPage(G, { S, order, acts = [] }) {
   function buttonsOf(m) { if (!m) return []; const tied = S.roped?.(m.id) /* (its rope says where it goes) */, L = tied ? [] : [m.order === 'follow' ? { text: 'Stay', act: () => order(m.id, 'stay') } : { text: 'Come', act: () => order(m.id, 'follow') }]; if (!tied && m.order !== 'home') L.push({ text: 'Go to the lab', act: () => order(m.id, 'home') }); for (const f of acts) { const b = f(m.id, m); if (b) L.push(b); } return L; }
 
   // ── drawn ──
-  const tabs = (g, x, y) => { let at = x; A.tabs.forEach(([id, t]) => { const w = widthOf(t, 12) + 46, on = id === TAB[0], hot = !on && P.hit(id, at, y - 24, w - 12, 26, { tab: id.slice(4) }); drawTab(g, at, y - 24, w, 24, on); write(g, t, at + 14, y - 7, 12, { colour: on || hot ? INK.hot : INK.soft }); at += w - 14; }); };
+  const tabs = (g, x, y) => { const row = tabRow(A.tabs.map((q) => q[1]), P.w - x); A.tabs.forEach(([id, t], i) => { const { w, text } = row[i], at = x + row[i].x, on = id === TAB[0], hot = !on && P.hit(id, at, y - 24, w - 12, 26, { tab: id.slice(4) }); drawTab(g, at, y - 24, w, 24, on); write(g, t, x + text, y - 7, 12, { colour: on || hot ? INK.hot : INK.soft }); }); };
   const button = (g, id, t, x, y, w, h, o = {}) => { const hot = !o.dull && P.hit(id, x, y, w, h, o); drawButton(g, x, y, w, h, o.dull ? 'off' : hot ? 'hot' : o.on ? 'on' : ''); const s = Math.min(12, 12 * (w - 16) / Math.max(1, widthOf(t, 12))); write(g, t, x + w / 2, y + h / 2 + 6, s, { align: 'center', colour: o.dull ? INK.dim : o.on ? '#ffffff' : INK.hot, weight: o.on ? 1.35 : 1 }); if (o.on) { g.fillStyle = '#ffffff'; g.fillRect(x + 12, y + h - 5, w - 24, 2); } };          // (on: the one you are looking at)
   function ring(g, cx, cy, R) { g.save(); for (const [r, a, lw] of [[1, 1, 2], [0.86, 0.45, 0.8], [0.62, 0.7, 1.2], [1.16, 0.25, 0.8]]) { g.globalAlpha = a; g.beginPath(); g.ellipse(cx, cy, R * r, R * r * 0.24, 0, 0, 7); glow(g, lw, INK.line, 1.1); } g.restore(); }
   const STANDS = { wide: [212, 330, 150], tall: [212, 262, 132] }, stand = () => (low ? [Math.round(low.w * 0.235), herd().y - 38, 114] : tall ? STANDS.tall : STANDS.wide);          // where its figure stands: the middle of its ring, and the ring's half width

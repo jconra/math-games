@@ -9,7 +9,7 @@ import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=7';
 import { drawFrame, drawTab, drawButton, INK, glow } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { fit } from '../../labs/holo-ui/inventory.js?v=13';
-import { hang, lowOf, lowTabs } from '../../labs/holo-ui/low.js?v=2';
+import { hang, lowOf, lowTabs, tabRow } from '../../labs/holo-ui/low.js?v=2';
 
 export function makePage(G, { wide = [712, 432], tall = [424, 640], paint, tab = null, at = 1, read = () => {}, stood = () => {}, shown = () => {}, cone: beam = true }) {
   const { carry, camera, sounds, input } = G, A = carry.A, scene = new THREE.Scene(), root = new THREE.Group(); scene.add(root); let open = false, up = null, low = null, look = 0, fresh = true, last = null;
@@ -23,7 +23,7 @@ export function makePage(G, { wide = [712, 432], tall = [424, 640], paint, tab =
   G.canvas.addEventListener('pointermove', (e) => { last = e.pointerType === 'touch' ? null : e; });
   const P = {
     panel: N, find, show, get open() { return open; }, get up() { return root.visible; }, get w() { return N.w; }, get h() { return N.h; }, get tall() { return up; }, get low() { return low && low.top ? low : null; }, get touch() { return A.touch; }, set dirty(v) { if (v) N.dirty = true; }, frame(g, o = {}) { if (P.low) { drawFrame(g, 0, 0, N.w, N.h, { cut: [0, 14, 14, 14], steps: { bottom: [[110, -110, 6]] }, lit: ['bottom0'], film: 0.72, ...o }); return; } drawFrame(g, 0, 0, N.w, N.h, { cut: [0, 14, 14, 14], steps: { right: [[60, 130, 5]], bottom: [[110, -110, 6]] }, lit: ['bottom0', 'right0'], ...o }); },
-    tabs(g) { if (P.low) { lowTabs(g, N, low, A.tabs.map(([id, t]) => [id, t, { tab: id.slice(4) }]), tab[0], { shut: { does: () => show(false) } }); return; } let x = 0; A.tabs.forEach(([id, t]) => { const w = widthOf(t, 12) + 46, on = !!tab && id === tab[0], hot = !on && N.hit(id, x, -24, w - 12, 26, { tab: id.slice(4) }); drawTab(g, x, -24, w, 24, on); write(g, t, x + 14, -7, 12, { colour: on || hot ? INK.hot : INK.soft }); x += w - 14; }); },
+    tabs(g) { if (P.low) { lowTabs(g, N, low, A.tabs.map(([id, t]) => [id, t, { tab: id.slice(4) }]), tab[0], { shut: { does: () => show(false) } }); return; } const row = tabRow(A.tabs.map((q) => q[1]), N.w); A.tabs.forEach(([id, t], i) => { const { x, w, text } = row[i], on = !!tab && id === tab[0], hot = !on && N.hit(id, x, -24, w - 12, 26, { tab: id.slice(4) }); drawTab(g, x, -24, w, 24, on); write(g, t, text, -7, 12, { colour: on || hot ? INK.hot : INK.soft }); }); },
     button(g, id, t, x, y, w, h, o = {}) { const hot = !o.dull && N.hit(id, x, y, w, h, o); drawButton(g, x, y, w, h, o.dull ? 'off' : hot ? 'hot' : o.on ? 'on' : ''); const L = String(t).split('\n'), s = Math.min(o.size || 12, ...L.map((q) => 12 * (w - 16) / Math.max(1, widthOf(q, 12)))); L.forEach((q, i) => write(g, q, x + w / 2, y + h / 2 + 6 + (i - (L.length - 1) / 2) * 19, s, { align: 'center', colour: o.dull ? INK.dim : INK.hot })); },
     ring(g, cx, cy, R, k = 1) { g.save(); for (const [r, a, lw] of [[1, 1, 2], [0.86, 0.45, 0.8], [0.62, 0.7, 1.2], [1.16, 0.25, 0.8]]) { g.globalAlpha = a * k; g.beginPath(); g.ellipse(cx, cy, R * r, R * r * 0.24, 0, 0, 7); glow(g, lw, INK.line, 1.1); } g.restore(); },
     // a figure of light (figure.js wireOf's group) on the page: its foot at (cx, cy), so many of the page's points for each of its own metres

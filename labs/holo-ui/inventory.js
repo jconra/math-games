@@ -16,7 +16,7 @@ import { drawFrame, drawSlot, drawButton, drawTab, glow, INK } from './frame.js?
 import { write, wrap, widthOf } from './type.js?v=3';
 import { ITEMS, weight, segments, move, take, count, hungerWord, thirstWord } from './logic.js?v=9';
 import { ItemView } from './items.js?v=6';
-import { hang, lowTabs, near, packLow, SMALL } from './low.js?v=2';
+import { hang, lowTabs, near, packLow, SMALL, tabRow } from './low.js?v=2';
 
 // one blue family: each kind of thing its own shade along the storage bar
 export const SHADE = { wood: '#8adcff', stone: '#3f86de', ore: '#2b5bc2', hide: '#58bce8', rope: '#b4ecff', fibre: '#2d74c4', berries: '#77a9ff', skin: '#46cdea', spear: '#2c97d4', axe: '#93bdf6', ironaxe: '#5f8be6' };
@@ -136,7 +136,7 @@ export function makeInventory(A) {
     L.forEach(([n, v], i) => { const low = v < 40, a = { colour: low ? '#ffffff' : INK.hot, weight: low ? 1.5 : 1 }, b = { colour: low ? INK.hot : INK.soft }; if (rows) { const py = y - 15 + i * 20; write(g, num(v), x + 34, py, 14, { ...a, align: 'right' }); write(g, n, x + 42, py, 11, b); } else { write(g, num(v), px, y + 8, 16, a); write(g, n, px, y + 25, SMALL, b); px += R[i] + gap; } });
   };
   const TABS = A.tabs || [['tab:inv', 'Carrying'], ['tab:map', 'Map'], ['tab:plan', 'Plan']];
-  const tabs = (g, P, x, y) => { let at = x; TABS.forEach(([id, t], i) => { const w = widthOf(t, 12) + 46, hot = TABS.length > 1 && P.hit(id, at, y - 24, w - 12, 26, { tab: id.slice(4) }); drawTab(g, at, y - 24, w, 24, !i); write(g, t, at + 14, y - 7, 12, { colour: !i || hot ? INK.hot : INK.soft }); at += w - 14; }); };
+  const tabs = (g, P, x, y) => { const row = tabRow(TABS.map((q) => q[1]), P.w - x); TABS.forEach(([id, t], i) => { const { w, text } = row[i], at = x + row[i].x, hot = TABS.length > 1 && P.hit(id, at, y - 24, w - 12, 26, { tab: id.slice(4) }); drawTab(g, at, y - 24, w, 24, !i); write(g, t, x + text, y - 7, 12, { colour: !i || hot ? INK.hot : INK.soft }); }); };
   function grid(g, P, list, x, y, w, cols, S) { slots(g, P, list, 'inv', A.inv, x, y, cols, S, 5, { chosen }); }
   function row(g, P, list, x, y, S) { const n = A.row().length; if (n > 5) S = Math.floor((5 * (S + 6)) / n) - 6;  /* (more than five: as wide together as five) */ write(g, 'Tools', x, y - 8, 10, { colour: INK.soft }); toolRow(g, P, list, x + (tall ? 0 : 0), y, S, A); }
   function middle(g, P) {

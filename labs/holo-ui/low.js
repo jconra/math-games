@@ -6,6 +6,7 @@
 //   lowTabs(g, P, Z, [[id, word, what a press gives], ...], on, { shut, gear })      the tabs, each for a thumb, and at the end the gear and an x, for beside such a page there is no room to tap it away
 //   lowButton(g, P, id, words, x, y, w, h, what a press gives)
 //   packLow(Z, slots, tools)      where the three parts of what you carry lie
+//   tabRow(words, room) -> [{ x, w, text }]      the tabs of a page on every OTHER screen: each as wide as its word and some air; where the page is not that wide for all of them they sit closer, so that the last one is whole, before the cut corner
 // No word on such a page is under SMALL (tests/low.test.mjs): 9 points on any phone. What is pressed is THUMB at least: 44.
 import { drawButton, glow, INK } from './frame.js?v=1';
 import { write, widthOf, wrap } from './type.js?v=3';
@@ -39,6 +40,10 @@ export function lowTabs(g, P, Z, list, on, { shut = null, gear = null } = {}) {
   list.forEach(([id, t, give], i) => { const w = long[i] + pad, now = id === on, hot = !now && P.hit(id, x, y, w, h, give), a = [[x, y + h], [x, y + 9], [x + 9, y], [x + w - 13, y], [x + w, y + 13], [x + w, y + h]]; path(g, a); g.fillStyle = now ? 'rgba(38, 120, 185, 0.62)' : hot ? 'rgba(28, 92, 150, 0.6)' : 'rgba(5, 26, 52, 0.5)'; g.fill(); path(g, a, false); g.save(); if (!now) g.globalAlpha *= 0.55; glow(g, now ? 1.6 : 1, INK.line, now ? 1 : 0.5); g.restore(); write(g, t, x + w / 2 - 1, y + h / 2 + 5, 13, { align: 'center', colour: now || hot ? INK.hot : INK.soft }); x += w + gap; });
   if (shut) { const hot = P.hit('shut', Z.w - 54, y, 54, h, shut), cx = Z.w - 25, cy = y + h / 2; g.beginPath(); g.moveTo(cx - 8, cy - 8); g.lineTo(cx + 8, cy + 8); g.moveTo(cx + 8, cy - 8); g.lineTo(cx - 8, cy + 8); glow(g, 1.9, hot ? '#ffffff' : INK.hot, 0.9); }
   return Z.w - ends;                     // (where the gear begins, if the page has one: it draws it)
+}
+export function tabRow(words, room = Infinity) {
+  const long = words.map((t) => widthOf(t, 12)), air = Math.max(16, Math.min(32, (room - 28 - long.reduce((a, b) => a + b, 0)) / words.length)); let x = 0;
+  return long.map((l) => { const q = { x, w: l + air + 14, text: x + 14 - (32 - air) * 0.35 }; x += l + air; return q; });
 }
 // what you carry: you on the left, L wide; the slots, their weight and the tools in the middle, M; the thing chosen on the right, R. Two rows of six slots, or three of four where six would be under a thumb
 export function packLow({ w, h }, slots = 12, tools = 5) {
