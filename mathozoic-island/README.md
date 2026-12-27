@@ -38,7 +38,7 @@ need no page, each with its tests:
   `deck.js` their rules (what is chosen, when the last may be left), `slidepaint.js` how they look, `risksigns.js` the safety briefing's signs in lines, `machine.js` the machine in light beside them (`screen.js` `standsFor`: on the line from the eye to the slide's glow, so it stands round it from every chair)
 - `guide.js` your partner showing the way, `follow.js` your partner coming with you (and standing where they are not in the middle of what
   you see: `inTheWay`), `comes.js` so that they are never left behind (held up, they look for another way with `round.js`; far behind and
-  unseen, they go on from your own tracks)
+  unseen, they go on from your own tracks); `roundus.js` where they do not go: through the legs or the ladder of the animal you ride (`beside`), and between the view and you (`freeView`: if they are there, out by the quickest way)
 - `control.js` the control room and its door (after you: your partner steps out of a doorway you mean to go through) round the test: when you are "in to watch" (anywhere in the room), what your partner does while it charges
   (`through`), and how they come in with you afterwards so that the door can be shut. The charge itself is the lab's: `labs/wormhole/charge.js`
 - `behind.js` how far behind you the view may stand: in and out like something with weight, never at once. An animal that comes between you and it, or round it, is seen through (`labs/dino/seethrough.js`: a fifth of it stays, a
@@ -543,7 +543,7 @@ Animals that do more about people than look up at them.
 - To look at it: `?at=out&quick&give=spear:1,bow:1,arrow:20&scare=adventure&built=ballista:4:20`; `&aimkind=above` holds one kind of question (`count`, `marks`, `steps`, `tens`, `left`, `reach`, `above`, `clicks`, `charge`, `cm`, `part`, `table`, `between`)
 ## Your partner, asked for help
 
-O anywhere, E beside them, or a tap on the marker over them: a small sheet of light with what can be asked. They answer aloud and go, with their own hands, until told otherwise; the marker says what they are at.
+O anywhere, E beside them, by thumb a tap on them or on the marker over them (always there on a touch screen, outside; hurt and near, the tap helps them up): a small sheet of light with what can be asked. They answer aloud and go, with their own hands, until told otherwise; the marker says what they are at.
 
 - `orders.js` the system: the sheet, the sign, the question before a load, the hints, the small help nobody asks for. `G.of.orders.calls('look out', { text })` for whoever sees something first; `.doing`, `.now`, `.next()`
 - `jobs.js` what they do, one step after another: gather, build, watch, wait, run home. `jobrules.js` which tree, which spot, how many trips (plain, tested). `matework.js` their hands: a tool of their own, swings and stoops
