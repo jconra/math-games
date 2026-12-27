@@ -37,7 +37,9 @@ test('hunters at the base: told by what danger.js really hands back, under the n
   const src = readFileSync(new URL('../src/danger.js', import.meta.url), 'utf8'), S = src.slice(src.indexOf('const S = {')); for (const has of [/\bget near\(\)/, /\bget holds\(\)/, /\bmate,/]) assert.match(S, has); for (const f of ['orders', 'jobs', 'jobrules']) for (const [, name] of readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8').matchAll(/\bdanger\?\.(\w+)/g)) assert.ok(['near', 'holds', 'mate'].includes(name), f + '.js asks danger.js for ' + name);
 });
 test('hurt: the marker over them says so, whatever they had been asked', () => {
-  assert.equal(hurtOf({}), false); assert.equal(hurtOf({ danger: { mate: { down: false } } }), false); assert.equal(hurtOf({ danger: { mate: { down: true } } }), true); assert.equal(ORDERS.doing.hurt, 'Hurt');
+  assert.equal(hurtOf({}), false); assert.equal(hurtOf({ danger: { mate: { down: false } } }), false); assert.equal(hurtOf({ danger: { mate: { down: true } } }), true); assert.equal(ORDERS.doing.hurt, "I'm hurt");
   // (orders.js draws, so it is read here, not run: hurt comes before everything else they could say, and it is shown from afar)
   const src = readFileSync(new URL('../src/orders.js', import.meta.url), 'utf8'); assert.match(src, /get doing\(\) \{ return hurtOf\(G\.of\) \? R\.doing\.hurt :/); assert.match(src, /get speaks\(\) \{ return hurtOf\(G\.of\) \|\|/);
+  // (and no hint, and no small help, comes from somebody who is hurt)
+  assert.match(src, /const busy = !!\(away \|\|/); assert.match(src, /\(helped -= dt\) > 0 \|\| away \|\|/); assert.match(src, /if \(hurtOf\(G\.of\)\) \{ says = called = null; soon\.length = 0; \}/);
 });

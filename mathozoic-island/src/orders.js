@@ -22,7 +22,7 @@ import { takeOut, wants } from './stores.js?v=3';
 import { wrap } from './reach.js?v=11';
 
 const NONE = { x: 0, y: 0, mag: 0 }, DIGITS = [1, 2, 3, 4, 5, 6], len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const RISES = (DANGER.mate.sits.up || 0.8) + 0.1;
+const RISES = (DANGER.mate.kneels.up || 0.8) + 0.1;
 const OK = { wood: 'lets gather wood', stone: 'lets gather stone', stick: 'okay', berries: 'lets pick berries', ore: 'lets gather ore' };
 export async function make(G) {
   const { scene, camera, canvas, input, me, partner, people, view, carry, gather, sounds, isle, base, signs, lab } = G, had = G.had || {}, at = new THREE.Vector3(), V = new THREE.Vector3(), name = () => people.name || partner.name || 'Your partner', titles = RULES.who.titles, above = Math.sign(rankOf(titles[partner.id]) - rankOf(titles[me.id])), S = () => G.of.stations, play = (n, o) => sounds.play(n, o);
@@ -105,7 +105,7 @@ export async function make(G) {
 
   // ── small help nobody asked for ── a full pack: some of it over to them as light, to the crate, and back; hungry: berries
   function helps(dt) {
-    if ((helped -= dt) > 0 || order || ahead || carrying || G.indoors(me.pos) || gather.busy || carry.beam.busy || len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 6) return; helped = 1.5; const s = S();
+    if ((helped -= dt) > 0 || away || order || ahead || carrying || G.indoors(me.pos) || gather.busy || carry.beam.busy || len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 6) return; helped = 1.5; const s = S();
     if (carry.vital.food < R.helps.hungry && !count(carry.inv, 'berries') && count(J.pack, 'berries') && carry.fits('berries', 1)) { const n = carry.fits('berries', Math.min(R.helps.hands, count(J.pack, 'berries'))); takeOut(J.pack, 'berries', n); say('lets eat', { text: 'Have some berries.' }); carry.take('berries', n, [partner.c.bones.WristR.getWorldPosition(new THREE.Vector3()).toArray()], { spread: [0.1, 0.05, 0.1] }); helped = R.helps.every; G.saved(); return; }
     // (what they still have on them from a job that is over: to a crate that is near, else to you)
     const own = J.pack.slots.find((q) => q && q.id !== 'berries'); if (own) { const c = J.crateFor(own.id, 1), to = c && len([c.b.x, c.b.z], [me.pos.x, me.pos.z]) < R.helps.crate && J.beside(c.b); if (to) carrying = { c, to, id: own.id, n: Math.min(own.n, room(c.box, own.id)), t: 0 }; else if (carry.fits(own.id, own.n) >= own.n) { const { id, n } = own; takeOut(J.pack, id, n); carry.take(id, n, [partner.c.bones.WristR.getWorldPosition(new THREE.Vector3()).toArray()], { spread: [0.2, 0.1, 0.2] }); G.saved(); } else helped = R.helps.every; return; }
@@ -122,7 +122,7 @@ export async function make(G) {
   // lowered, what was on its way kept), and gone on with after that
   function lent(dt) {
     if (G.of.danger?.mate?.down) rises = RISES; else if (rises > 0) rises -= dt; if (!lentOut(G.of) && !(rises > 0)) { away = false; return false; }
-    if (!away) { away = true; J.breaks(); carrying = ahead = null; turns = false; } return true;
+    if (!away) { away = true; J.breaks(); carrying = ahead = null; turns = false; if (hurtOf(G.of)) { says = called = null; soon.length = 0; } } return true;
   }
   // told to wait, or on watch, just where a building is to rise or on the line of the piece you put up: they are walked off it as if they had nothing to do (stations.js and build.js mate), and stay there
   function inTheWay() {
@@ -153,7 +153,7 @@ export async function make(G) {
     step(dt) {
       t += dt; lent(0); M.late(dt); J.tick(dt); for (let i = soon.length; i--;) { const q = soon[i]; if ((q.t -= dt) > 0) continue; if (q.f() || --q.tries <= 0) soon.splice(i, 1); else q.t = 0.5; } if (says && (says.t -= dt) <= 0) says = null; if (called && (called.t -= dt) <= 0) called = null;
       if (H.open || H.panel.group.visible) { if (H.open) carry.numbers = false; const W = innerWidth, T = innerHeight; size = { W, H: T }; H.update(dt, { W, H: T, at: V.set(partner.pos.x, partner.drawnY + 1.86, partner.pos.z), touch: input.touch, tall: W < 700 }); if (H.open && !G.may()) shut(true); if (!H.open && hovering) { hovering = false; canvas.style.cursor = ''; } }
-      if (!G.may()) return; helps(dt); const busy = !!(gather.busy || H.open || asking || carry.open || order || carrying || ahead || G.indoors(me.pos) || hunters() || sounds.saying || len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 14), h = hints.step(dt, facts, { above, busy }); if (h) { say(h.line, { text: h.text }); const to = above > 0 && h.go ? placeFor(h.go) : null; if (to) { ahead = { to, close: h.go === 'water' ? 0.8 : 2.6, text: h.text, t: -1.5, idle: -3, near: len([me.pos.x, me.pos.z], to) }; } }
+      if (!G.may()) return; helps(dt); const busy = !!(away || gather.busy || H.open || asking || carry.open || order || carrying || ahead || G.indoors(me.pos) || hunters() || sounds.saying || len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 14), h = hints.step(dt, facts, { above, busy }); if (h) { say(h.line, { text: h.text }); const to = above > 0 && h.go ? placeFor(h.go) : null; if (to) { ahead = { to, close: h.go === 'water' ? 0.8 : 2.6, text: h.text, t: -1.5, idle: -3, near: len([me.pos.x, me.pos.z], to) }; } }
     },
     draw(r) { H.draw(r); },
     plain: () => ({ ...(order ? { order } : {}), ...J.plain() }),
