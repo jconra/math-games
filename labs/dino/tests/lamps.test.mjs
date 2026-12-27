@@ -1,6 +1,7 @@
 // Lamps at night (labs/dino/lamps.js): the plain sums: how bright, and what a wall and a trunk keep in the dark.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { rowOf, past, glowAt, makeLamps, LAMP, LAMPS } from '../lamps.js?v=1';
 
 const lamp = { x: 0, y: 2.5, z: 0, reach: 20, power: 20 };
@@ -41,4 +42,11 @@ test('the nearest are lit, as many as the dial says, each comes up and goes down
   const xs = Array.from({ length: L.many }, (_, i) => LAMPS.all[4 + i * 12]).sort((a, b) => a - b); assert.deepEqual(xs, Array.from({ length: L.many }, (_, i) => i * 5));
   for (let i = 0; i < 9; i++) L.dim('l' + i, 0); for (let i = 0; i < 20; i++) L.step(0.1, eye); assert.equal(LAMPS.all[0], 0);
   assert.equal(L.at(0, 2, 0.5), 0); L.dim('l0', 1); assert.ok(L.at(0, 2, 0.5) > 1); L.take('l0'); assert.equal(L.at(0, 2, 0.5), 0);
+});
+test('a trunk beside a fire is lit at its foot and is in the night again some metres up; the ground takes no less for it', () => {
+  const fire = { x: 0, y: 0.95, z: 0, reach: 11, power: 85, k: 1, row: null }, up = (h) => glowAt(fire, 0, h, 2.5); assert.ok(up(1) > 5); assert.ok(up(3) > up(1) * 0.3 && up(3) < up(1) * 0.7); assert.ok(up(5) < up(1) * 0.08, String(up(5) / up(1))); for (let h = 1; h < 8; h += 0.25) assert.ok(up(h + 0.25) < up(h) && up(h) - up(h + 0.25) < up(1) * 0.2, 'it fades, with no edge');
+  assert.ok(glowAt(fire, 0, 0, 2.5) > 5);
+});
+test('every plant that takes lamplight says what of it is a leaf, lit from both sides, and what is bark, lit on one', () => {
+  const s = readFileSync(new URL('../../flora/lib/flora.js', import.meta.url), 'utf8'), n = (w) => s.split(w).length - 1; assert.ok(n('#define LAMP_ALB') >= 3); assert.equal(n('#define LAMP_SOFT'), n('#define LAMP_ALB')); assert.ok(s.includes('#define LAMP_SOFT (1.0 - bark)'));
 });
