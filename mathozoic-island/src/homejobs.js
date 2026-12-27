@@ -10,7 +10,7 @@ import { drawFrame, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { HOME } from './rules_home.js?v=2';
 import { JOBS, GIFTS } from './letters.js?v=2';
-import { herdOf, tallest, giants, callIt, pictureOf, isSea, frameOf } from './homeplain.js?v=2';
+import { herdOf, tallest, giants, callIt, pictureOf, isSea, frameOf, before } from './homeplain.js?v=2';
 import { makeParcel, makeBeacon } from './homelight.js?v=2';
 import { makeGifts } from './homegifts.js?v=2';
 
@@ -29,7 +29,7 @@ export function makeJobs({ G, S, world, front, saved }) {
   // (the picture is taken from your own eyes and looks at the beast, near enough that it fills most of it; a step to the side where a trunk stands before it. The view itself is put back at once)
   const own = { pos: new THREE.Vector3(), q: new THREE.Quaternion() }, aim = new THREE.Vector3(); function toBeast(a, part) {
     aim.set(a.x, a.y + a.long * 0.2, a.z); const dx = a.x - me.pos.x, dz = a.z - me.pos.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, trunks = isle.near(me.pos.x + dx / 2, me.pos.z + dz / 2, d / 2 + 2).trunks; let best = null;
-    for (const s of [0, 1.4, -1.4]) { const x = me.pos.x + ux * 0.7 + uz * s, z = me.pos.z + uz * 0.7 - ux * s; let n = Math.abs(s) * 0.01; for (const t of trunks) { const k = ((t.x - x) * ux + (t.z - z) * uz) / d; if (k > 0.02 && k < 0.9 && Math.abs((t.x - x) * uz - (t.z - z) * ux) < (t.r || 0.3) + a.long * 0.2 * k) n++; } if (!best || n < best.n) best = { n, x, z }; }
+    for (const s of [0, 1.2, -1.2, 2.4, -2.4]) { const x = me.pos.x + ux * 0.7 + uz * s, z = me.pos.z + uz * 0.7 - ux * s, n = Math.abs(s) * 0.01 + before(trunks, [x, z], [a.x, a.z], a.long * 0.1) + 2 * before(trunks, [x, z], [a.x + Math.sin(a.heading) * a.long * 0.42, a.z + Math.cos(a.heading) * a.long * 0.42], a.long * 0.08); if (!best || n < best.n) best = { n, x, z }; }
     camera.position.set(best.x, floor(best.x, best.z) + 1.9, best.z); camera.lookAt(aim); camera.fov = Math.min(own.fov, frameOf(a.long, camera.position.distanceTo(aim), part)); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   }
   function expose(beast) {
@@ -67,7 +67,7 @@ export function makeJobs({ G, S, world, front, saved }) {
     },
     use(t) {
       if (t.gift) return gifts.use(t); if (!seen || seen.id !== t.job) return; const at = V.set(me.pos.x, me.pos.y + 1.3, me.pos.z).clone();
-      if (t.job === 'trex') { if (seen.d < R.trex.near) return; shot = { x: seen.a.x, y: seen.a.y, z: seen.a.z, long: seen.a.long }; S.found = { id: 'trex', long: +seen.a.long.toFixed(1), name: callIt(seen.a.name) }; sounds.play('switch', { at }); }
+      if (t.job === 'trex') { if (seen.d < R.trex.near) return; shot = { x: seen.a.x, y: seen.a.y, z: seen.a.z, long: seen.a.long, heading: seen.a.heading || 0 }; S.found = { id: 'trex', long: +seen.a.long.toFixed(1), name: callIt(seen.a.name) }; sounds.play('switch', { at }); }
       else if (t.job === 'leaf') { S.found = { id: 'leaf', tall: Math.round(seen.t.height) }; gifts.leaf(seen.t); tell(`${Math.round(seen.t.height)} m tall`, { x: at.x, y: at.y + 0.9, z: at.z }); sounds.play('taken', { at }); }
       else if (t.job === 'sea') { S.found = { id: 'sea', high }; tell(`The lab is ${high} m up`, { x: at.x, y: at.y + 0.6, z: at.z }, { size: 16, secs: 4 }); sounds.play('place found'); }
       else { const list = [...seen.list].sort((a, b) => Math.hypot(a.x - me.pos.x, a.z - me.pos.z) - Math.hypot(b.x - me.pos.x, b.z - me.pos.z)).slice(0, 20); S.found = { id: 'herd', n: list.length, name: seen.name }; marks = list.map((a) => a.id); list.forEach((a, i) => { const id = a.id; tell(String(i + 1), () => { const q = isle.near(a.x, a.z, 30).animals.find((b) => b.id === id) || a; return { x: q.x, y: q.y + q.long * 0.3 + 0.6, z: q.z }; }, { size: 22, wait: i * 0.42, secs: 1.4 + (list.length - i) * 0.42 + 1.6 }); soon.push([i * 0.42, () => sounds.play('right', { k: 0.5 })]); }); }
