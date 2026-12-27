@@ -683,6 +683,7 @@ O anywhere, E beside them, by thumb a tap on them or on the marker over them (al
 
 - `orders.js` the system: the sheet, the sign, the question before a load, the hints, the small help nobody asks for. `G.of.orders.calls('look out', { text })` for whoever sees something first; `.doing`, `.now`, `.next()`
 - `jobs.js` what they do, one step after another: gather, build, watch, wait, run home. `jobrules.js` which tree, which spot, how many trips (plain, tested). `matework.js` their hands: a tool of their own, swings and stoops
+- told to wait outside and hunted, they run home to the lab's own ground, stay till it is over (at night till it is light) and go back to the place; no way home: to you, or away from it (`jobs.js` `flees`, numbers `rules_orders.js` `flee`)
 - `going.js` a long way on foot: found over the land a piece at a time, through gates, never over a fence, a bank or water; round what comes into it. Plain numbers, for anybody who walks by themselves
-- `next.js` one list from empty hands to the message home, and how often it is said. Who leads: `RULES.who.titles` and `rules_orders.js` `ranks`. `hints.on: false` switches every hint off
+- `next.js` one list from empty hands to the message home, and how often it is said. Who leads: `RULES.who.titles` and `rules_orders.js` `ranks`. `hints.on: false` switches every hint off. The first steps, until the first axe, are told by any partner (`FIRST`); wood only with a tree near that your axe goes through, ore only with a pick on you
 - `ordersheet.js` the sheet (its line figures too), `ordersum.js` its questions, `rules_orders.js` every number nobody has decided

@@ -19,7 +19,7 @@ import { makeSheet } from './ordersheet.js?v=8';
 import { askTrips, wanted } from './ordersum.js?v=6';
 import { next, makeHints } from './next.js?v=1';
 import { takeOut, wants } from './stores.js?v=6';
-import { wrap } from './reach.js?v=14';
+import { wrap, tooThick } from './reach.js?v=14';
 
 const NONE = { x: 0, y: 0, mag: 0 }, DIGITS = [1, 2, 3, 4, 5, 6], len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const RISES = (DANGER.mate.kneels.up || 0.8) + 0.1;
@@ -87,15 +87,17 @@ export async function make(G) {
   const friendly = () => G.scare?.() === 'friendly';
   function facts() {
     const s = S(), has = (id) => count(carry.inv, id) + (s?.boxes() || []).reduce((n, c) => n + count(c.box, id), 0), P = base.plans.all().filter((p) => !p.off), up = P.filter((p) => p.built).length, stands = (k) => !!s?.all(k).length;
-    return { axe: owns('axe'), pick: owns('pick'), wood: has('wood'), parts: has('stone') >= 1 && has('stick') >= 1 && has('vine') >= 2, crate: stands('crate'), bench: stands('bench'), smelter: stands('smelter'), planned: P.length > 0, fence: P.length ? up / P.length : 0, ring: base.plans.runs.some((q) => q.closed && q.pieces.length && q.pieces.every((p) => p.built || p.off)),
+    return { axe: owns('axe'), pick: owns('pick'), wood: has('wood'), get trees() { return !!trees(0); }, digs: !!bestTool(carry.inv, 'pick'), parts: has('stone') >= 1 && has('stick') >= 1 && has('vine') >= 2, crate: stands('crate'), bench: stands('bench'), smelter: stands('smelter'), planned: P.length > 0, fence: P.length ? up / P.length : 0, ring: base.plans.runs.some((q) => q.closed && q.pieces.length && q.pieces.every((p) => p.built || p.off)),
       ore: has('ore'), iron: has('iron'), copper: has('copper'), power: G.of.power?.made?.() ?? s?.power?.() ?? 0, radio: !!G.of.home?.power?.running?.(), message: !!G.of.home?.S?.sent, fabricator: (s?.power?.() ?? 0) >= 3, drink: carry.vital.drink, food: carry.vital.food, berries: count(carry.inv, 'berries'), hour: isle.sunHour ?? isle.hour, dark: isDark(isle.sunHour ?? isle.hour), friendly: friendly(), far: len([me.pos.x, me.pos.z], J.front) };
   }
+  // (the trees near you that the best axe you have on you goes through, the nearest first)
+  const trees = (from) => { const axe = bestTool(carry.inv, 'axe'), x = me.pos.x, z = me.pos.z, off = (q) => Math.hypot(q.x - x, q.z - z); if (!axe) return null; for (const r of [45, R.hints.wood]) { const q = isle.near(x, z, r).trunks.filter((q) => q.wood && !q.young && off(q) >= from && off(q) < r && !tooThick({ kind: 'tree', r: q.r }, axe)).sort((a, b) => off(a) - off(b))[0]; if (q) return [q.x, q.z]; } return null; };
   // where they go ahead to: the water, a tree, the plan, the base; or null
   function placeFor(go) {
     const p = [me.pos.x, me.pos.z]; if (go === 'base') return len(p, J.front) > 8 ? J.front : null; if (go === 'fence') { const n = base.plans.next(p, 200); if (n) { const q = n.piece; return [(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2]; } return null; }
     if (go === 'water') { for (let r = 6; r <= 90; r += 7) for (let k = 0, n = Math.ceil(r * 0.7); k < n; k++) { const a = k / n * 6.2832, w = carry.waterAt?.(p[0] + Math.sin(a) * r, p[1] + Math.cos(a) * r, 0); if (!w || !w.fresh) continue; for (let d = 0; d < r; d += 0.5) { const x = p[0] + Math.sin(a) * d, z = p[1] + Math.cos(a) * d; if (carry.waterAt(x, z, 0)?.fresh) return [x - Math.sin(a) * 0.5, z - Math.cos(a) * 0.5]; } return [w.x, w.z]; } return null; }
-    if (go === 'ore') { const L = (isle.sites || []).map((q) => isle.site(q.id)).filter((q) => q && q.left > 0 && q.ore === 'iron').map((q) => [q.x + Math.sin(q.heading) * 2.5, q.z + Math.cos(q.heading) * 2.5]).sort((a, b) => len(a, p) - len(b, p))[0]; return L && len(L, p) < R.hints.ore && len(L, p) > 6 ? L : null; }
-    const N = isle.near(p[0], p[1], 45), L = go === 'trees' ? N.trunks.filter((q) => q.wood && !q.young) : go === 'bush' ? N.bushes.filter((q) => q.berries) : go === 'loose' ? (N.loose || []).filter((q) => q.kind === 'stone') : []; let best = null, least = 1e9; for (const q of L) { const d = len([q.x, q.z], p); if (d > 6 && d < least) { least = d; best = q; } } return best && [best.x, best.z];
+    if (go === 'trees') return trees(6); if (go === 'ore') { if (!bestTool(carry.inv, 'pick')) return null; const L = (isle.sites || []).map((q) => isle.site(q.id)).filter((q) => q && q.left > 0 && q.ore === 'iron').map((q) => [q.x + Math.sin(q.heading) * 2.5, q.z + Math.cos(q.heading) * 2.5]).sort((a, b) => len(a, p) - len(b, p))[0]; return L && len(L, p) < R.hints.ore && len(L, p) > 6 ? L : null; }
+    const N = isle.near(p[0], p[1], 45), L = go === 'bush' ? N.bushes.filter((q) => q.berries) : go === 'loose' ? (N.loose || []).filter((q) => q.kind === 'stone') : []; let best = null, least = 1e9; for (const q of L) { const d = len([q.x, q.z], p); if (d > 6 && d < least) { least = d; best = q; } } return best && [best.x, best.z];
   }
   // a few steps ahead, and waiting till you come: as long as you do
   // (not while something hunts at the base: looked at twice a second)
@@ -165,6 +167,6 @@ export async function make(G) {
   // (what was saved: what they carry, the logs of a tree that was going over, and the order they were at, gone on with where it was)
   if (Array.isArray(had.lying)) for (const q of had.lying) if (q && q.n > 0) carry.ground.put(q.id, q.n, q.x, q.z);
   if (had.pack) for (const [id, n] of had.pack) try { add(J.pack, id, n); } catch (_) { /* a thing this build does not know */ }
-  if (had.order && had.job) { const g = had.job.of ? R.gathers.find((q) => q.id === had.job.of) : null; order = had.order; J.start(had.job.kind, { of: g, want: had.job.want, at: had.job.at, n: had.job.n, left: had.job.left || [] }); }
+  if (had.order && had.job) { const g = had.job.of ? R.gathers.find((q) => q.id === had.job.of) : null; order = had.order; J.start(had.job.kind, { of: g, want: had.job.want, at: had.job.at, n: had.job.n, left: had.job.left || [], hid: !!had.job.hid }); }
   return O;
 }

@@ -30,6 +30,8 @@ export const reachesUp = (high, kg) => !(high > 1.5) || kg > 1000;
 
 // (is one of these after somebody, or at the fence? Not one that only looks up as you pass, or goes)
 export const afterYou = (list) => list.some((m) => m.mind !== 'leaving' && (m.siege || m.mind === 'stalking' || m.mind === 'testing'));
+// (is it for you, when your partner says look out? who it is after: 0 you, 1 them; how far apart you are; are you indoors)
+export const meantForYou = (who, apart, indoors) => who === 0 || (who === 1 && !indoors && apart < 14);
 // (a blow takes your hands off whatever they were at, and so does lying down on the cot: every part lets go as it does for the view from above (systems.js aside: what was paid for is finished or given back). The
 // page of settings stays as it is. One that cannot let go does not keep the others from it)
 export function letGoOf(of, build, oops = console.error) { for (const [name, s] of Object.entries(of)) if (name !== 'danger' && name !== 'settings') try { s?.aside?.(); } catch (e) { oops(e); } try { build?.stop?.(); } catch (e) { oops(e); } }
@@ -75,6 +77,8 @@ export async function make(G) {
     // (what it comes to is written down this moment, and shown as the eyes close: a page shut meanwhile has lost nothing and won nothing)
     if (down) { fell = true; const at = safe(me.pos) || inside(me.pos) ? doorstep() : { x: me.pos.x, z: me.pos.z, turn: me.heading + 2.4 }; packed = left.leave(at, at.turn, { later: true }); vital.health = C.down.wake; vital.food = Math.max(vital.food, C.down.food); vital.drink = Math.max(vital.drink, C.down.food); if (mate.down || mate.health < C.mate.helped) { mate.down = false; mate.health = C.mate.helped; } } K.push(F, push, down); tell({ what: 'hit', n, who, fell: down }); if (!down && restless < t) { restless = t + 6; sounds.say('look out', { at: head }); } G.saved(); return true;
   }
+  // (what your partner calls out is meant for you: you are the one it is after, or you are beside them. Alone, they call for themselves: jobs.js flees)
+  const meant = (who) => meantForYou(who, Math.hypot(partner.pos.x - me.pos.x, partner.pos.z - me.pos.z), inside(me.pos));
   M.on((e) => {
     if (K.on === 'dark' || K.on === 'shut') return;          // (hours go by in a moment then: nothing of them is heard, and no wall is tried)
     if (e.what === 'strike') {
@@ -82,7 +86,7 @@ export async function make(G) {
       if (reaches(m, a ? a.len : 3, p) && reachesUp(G.of.defence?.high(P(e.who)) || 0, a?.kg || 0) && !through(runs(), a || e, p)) hurt(e.harm, { from: a || e, push: e.push, who: e.who, why: 'animal' }); else { tell({ what: 'missed', who: e.who, id: e.id }); if (e.who === 0) line('that was close', 12); }
     }
     else if (e.what === 'called' && called) { called.ids = e.ids; if (called.kind === 'storm') { const same = big.id === e.ids[0]; const c = M.of(e.ids[0]); big = { ...(same ? big : {}), id: e.ids[0], name: c ? c.called : '', kind: c ? c.name : '', nights: (same ? big.nights || 0 : 0) + 1 }; R.back = same; } }
-    else if (e.what === 'stalk' && (e.who === 0 || e.who === 1)) line('its watching us', 25); else if (e.what === 'crouch') line('look out', 9); else if (e.what === 'edge') { if (!(called && called.kind === 'storm')) line(called && called.day === 1 ? 'did you hear that' : 'get inside', 40); else R.on(e); } else if (W.on(e)) { /* claws on the wall, a leap at it, a weight against it */ }
+    else if (e.what === 'stalk' && meant(e.who)) line('its watching us', 25); else if (e.what === 'crouch') { if (meant(e.who)) line('look out', 9); } else if (e.what === 'edge') { if (!(called && called.kind === 'storm')) line(called && called.day === 1 ? 'did you hear that' : 'get inside', 40); else R.on(e); } else if (W.on(e)) { /* claws on the wall, a leap at it, a weight against it */ }
     else if (R.on(e)) { /* its steps, its weight, its look over the wall */ } else if (e.what === 'falls') hunted.on(e); else if (e.what === 'goes') line('its gone', 60); else if (e.what === 'warn' && Math.hypot((M.of(e.id)?.x ?? 1e9) - me.pos.x, (M.of(e.id)?.z ?? 0) - me.pos.z) < 30) line('look out', 12);
   });
   const hour = () => isle.hour; function line(name, every) { if (mate.down || K.busy || (said[name] ?? -1e9) > t - every || (said.any ?? -1e9) > t - 2.5) return; if (sounds.say(name, { at: head })) { said[name] = t; said.any = t; } }
