@@ -117,7 +117,7 @@ export async function make(G) {
 
   // ── each frame ──
   function near(dt) {
-    if ((looked -= dt) > 0) return; looked = 0.5; if (!isle.nests.kept && (day() >= EGG.from || G.address?.get('nests'))) isle.nests.keep(true); const sc = G.scare?.() || 'friendly'; isle.nests.how(sc === 'friendly' ? 'friendly' : 'stern');
+    if ((looked -= dt) > 0) return; looked = 0.5; if (!isle.nests.kept && (day() >= EGG.from || G.address?.get('nests'))) isle.nests.keep(true); const sc = G.scare?.() || 'friendly'; isle.nests.how(sc === 'friendly' ? 'friendly' : 'stern'); isle.nests.bare(S.all('incubator').map((b) => { const p = b.to(0, 0, 0.75, V); return { x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100, r: 2.1 }; }));
     for (const n of isle.nests.near(me.pos.x, me.pos.z, EGG.seen)) if (n.kept && !seen.has(n.id)) { seen.add(n.id); carry.map?.mark?.('nest ' + n.kind, { x: n.x, z: n.z, kind: 'nest', name: n.name + ' nest' }); if (!had.nest) { had.nest = true; carry.word('A ' + n.name + ' nest'); } saved(); }
   }
   for (const n of isle.nests.all) if (seen.has(n.id)) carry.map?.mark?.('nest ' + n.kind, { x: n.x, z: n.z, kind: 'nest', name: (isle.nests.of(n.id)?.name || name(n.kind, 0)) + ' nest', quiet: true });
@@ -131,8 +131,7 @@ export async function make(G) {
       arms.t += dt * 1; if (!mesh) mesh = egg(arms.kind); const p = L.mid(V), k = smooth(L.k), q = EGGS[arms.kind]; if (J && J.what === 'take' && J.state === 'up') { mesh.position.lerp(p, clamp(J.t / 0.25)); } else if (k > 0.3) mesh.position.copy(p); else mesh.position.copy(L.chest(W)); mesh.rotation.set(0, me.heading, Math.PI / 2 - 0.12, 'YXZ'); mesh.visible = true;
       const w = warmth(arms.t); if (w < EGG.cold && (warned -= dt) <= 0) { warned = 45; carry.word('Keep it warm'); }
     }
-    isle.nests.bare(S.all('incubator').map((b) => { const p = b.to(0, 0, 0.75, V); return { x: p.x, z: p.z, r: 2.1 }; }));
-    for (const b of S.all('incubator')) { const e = b.data.egg; if (!e || left(e) > 0 || e.sex === null) continue; if (!e.told) { e.told = true; if (Math.hypot(b.x - me.pos.x, b.z - me.pos.z) > 6) carry.tell('An egg is hatching'); sounds.say?.('its hatching', { at: () => partner.pos }); saved(); } H.ready(b, dt); if (!H.on && !J && !B.job && !arms && !carry.open && G.may()) { const f = I.front(b); if (Math.hypot(f.x - me.pos.x, f.z - me.pos.z) < 1.5 && me.speed < 0.9) { if (carry.hand) carry.hold(null); H.begin(b); } } }
+    for (const b of S.all('incubator')) { const e = b.data.egg; if (!e || left(e) > 0 || e.sex === null) continue; if (!e.told) { e.told = true; if (Math.hypot(b.x - me.pos.x, b.z - me.pos.z) > 6) { carry.tell('An egg is hatching'); sounds.say?.('its hatching', { at: () => partner.pos }); } saved(); } /* (close by you see it, and your partner says so as the shell cracks: hatch.js) */ H.ready(b, dt); if (!H.on && !J && !B.job && !arms && !carry.open && G.may()) { const f = I.front(b); if (Math.hypot(f.x - me.pos.x, f.z - me.pos.z) < 1.5 && me.speed < 0.9) { if (carry.hand) carry.hold(null); H.begin(b); } } }
   }
   return {
     E, I, B, H, L, page, more, CUE, kin,
