@@ -86,6 +86,7 @@ export async function make(G) {
   // ---- the gauss gun drinks from the base ---- (at the power board with it, while the base has power to spare: a shot at a time, by itself)
   const desk = []; let fills = 0, told2 = false;
   function drinks(dt) {
+    if (hurt()) return;          // (you lie on the cot, or are getting up: nothing is written over that. It goes on once you stand)
     const p = G.of.power, most = WEAPONS.gauss.charge; if (!p?.board || !inside() || !count(carry.inv, 'gauss')) { fills = 0; told2 = false; return; } desk.length = 0; p.board.here?.(me.pos, desk); const at2 = desk[0]; if (!at2 || Math.hypot(at2.x - me.pos.x, at2.z - me.pos.z) > GAUSS.near) { fills = 0; told2 = false; return; }
     if (charge >= most) return; if (!((p.left?.() ?? 0) >= GAUSS.needs)) { if (!told2) { told2 = true; carry.tell('No power to spare for the gauss gun'); } return; }
     sounds.keep?.('gauss drinks', 'lab hums', { at: hand(), k: 0.7 }); if ((fills += dt) < GAUSS.each) return; fills = 1e-4; charge++; carry.beam.flash(charge >= most ? 'Gauss gun full' : `Gauss gun ${charge} of ${most}`); if (charge >= most) { sounds.play('ring full'); G.saved(); }

@@ -66,3 +66,6 @@ test('how the ballista stands is said in words, never with a number below nought
 test('a stab is known for a short thing, and aiming is not: the small map folds away for the one and not for the other', o, async () => {
   const W = await world(); W.carry.hold('spear'); W.run(0.4); assert.ok(!W.sys.busy && !W.sys.brief); W.sys.stab(); let n = 0; for (let i = 0; i < 90; i++) { W.run(1 / 60); if (W.sys.busy) { n++; assert.ok(W.sys.brief, 'frame ' + i); } } assert.ok(n > 20, 'it stabbed: ' + n); W.run(1); assert.ok(!W.sys.busy); W.mouse('mousedown', 2); W.run(1); assert.ok(W.sys.busy && !W.sys.brief); W.mouse('mouseup', 2);
 });
+test('the gauss gun fills by the power board, but not while you lie on the cot and wake', o, async () => {
+  const danger = { busy: true }, W = await world({ danger, inv: [['gauss', 1]] }), told = []; W.carry.beam.flash = (t) => told.push(t); W.G.of.power = { board: { here: (p, out) => out.push({ x: 0.5, z: 0 }) }, left: () => 9 }; W.G.indoors = () => true; W.run(3, { has: false }); assert.deepEqual(told, []); assert.equal(W.sys.charge.left, 0); danger.busy = false; W.run(3); assert.ok(W.sys.charge.left > 0 && told.length > 0);
+});
