@@ -1,0 +1,19 @@
+// The stations' questions (src/stationsum.js): true, at the child's step, four answers with one right, Help that comes to it and never says it: node --test mathozoic-island/tests/*.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { askBuild, askBatch } from '../src/stationsum.js?v=1';
+import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=1';
+import { many, much, list } from '../src/say.js?v=1';
+
+const GRADES = [0, 5, 10, 20, 30, 40, 50, 60], F = { '+': (a, b) => a + b, '−': (a, b) => a - b, '×': (a, b) => a * b, '÷': (a, b) => a / b };
+function sound(q, what) {
+  assert.equal(new Set(q.answers).size, 4, what); assert.ok(q.answers.includes(q.right), what); assert.ok(q.answers.every((a) => Number.isInteger(a) && a > 0), what + ' ' + q.answers); q.answers.forEach((a, i) => assert.equal(q.whys[i] === null, a === q.right, what)); assert.ok(q.lines.length === 2 && q.lines.every((l) => l && l.length < 96 && !/undefined|NaN/.test(l)), what + ': ' + q.lines.join('|'));
+  assert.ok(q.help.length && q.help.every((h) => h.say && h.sum && h.pic && h.parts > 0 && !/undefined|NaN/.test(h.say + h.sum)), what); assert.ok(q.help.at(-1).last && /\?$/.test(q.help.at(-1).sum), what); q.help.slice(0, -1).forEach((h) => assert.ok(!h.last, what));
+  for (const h of q.help) { const m = /^(\d+) ([+−×÷]) (\d+) = (\d+|\?)$/.exec(h.sum); if (m) assert.equal(F[m[2]](+m[1], +m[3]), m[4] === '?' ? q.right : +m[4], `${what}: ${h.sum}, right ${q.right}`); }
+}
+test('every building asks something true at every step, whatever you have on you', () => { const kinds = new Set(); for (const [id, b] of Object.entries(BUILDINGS)) for (const grade of GRADES) for (const h of [0, 1, 3, 6, 9, 14, 30, 200]) { const q = askBuild({ name: b.name, of: b.of, have: () => h }, { grade }); kinds.add(q.id); sound(q, `${id} at ${grade} with ${h}`); } assert.deepEqual([...kinds].sort(), ['both', 'count', 'left', 'more', 'part', 'pounds', 'trips', 'weight']); });
+test('every recipe asks something true at every step, for any batch', () => { const kinds = new Set(); for (const r of RECIPES) for (const grade of GRADES) for (const n of [1, 2, 3, 5, 7, 10, 12, 24]) for (const h of [0, 9, 15, 60]) { const q = askBatch({ ...r, n, have: () => h }, { grade }); kinds.add(q.id); sound(q, `${r.id} x${n} at ${grade} with ${h}`); } for (const k of ['count', 'left', 'both', 'takes', 'comes', 'burn', 'heavy', 'slag']) assert.ok(kinds.has(k), k); });
+test('the workbench in the brief\'s own words', () => { const q = askBuild({ name: 'Workbench', of: { wood: 6, stone: 4, rope: 2 }, have: () => 2 }, { grade: 10 }); assert.equal(q.text, 'A workbench takes 6 logs. You have 2: how many more?'); assert.equal(q.right, 4); });
+test('ore for bars, and logs for the fire with one over', () => { const r = RECIPES.find((x) => x.id === 'iron'), a = askBatch({ ...r, n: 6 }, { grade: 20 }), b = askBatch({ ...r, n: 10 }, { grade: 30 }); assert.equal(a.text, 'You want 6 iron bars. Each takes 2 iron ore: how much iron ore?'); assert.equal(a.right, 12); assert.equal(b.right, 3); });
+test('no harder than the child\'s step', () => { const low = new Set(['count', 'goes']), first = new Set([...low, 'more', 'left', 'both']); for (const b of Object.values(BUILDINGS)) for (let h = 0; h < 20; h++) assert.ok(first.has(askBuild({ name: b.name, of: b.of, have: () => h }, { grade: 10 }).id) || Object.values(b.of).some((n) => n > 12)); assert.ok(low.has(askBatch({ ...RECIPES.find((r) => r.id === 'board'), n: 3 }, { grade: 0 }).id)); });
+test('counted things are said as a person says them', () => { assert.equal(many('wood', 1), '1 log'); assert.equal(many('ore', 12), '12 iron ore'); assert.equal(much('wood'), 'how many logs'); assert.equal(much('ore'), 'how much iron ore'); assert.equal(list({ wood: 6, stone: 4, rope: 2 }), '6 logs, 4 stones and 2 ropes'); assert.equal(many('axe', 2), '2 stone axes'); });

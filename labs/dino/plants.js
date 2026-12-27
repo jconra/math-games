@@ -23,9 +23,11 @@ import { IslandFlora, VARIED } from './kinds.js?v=6';
 import { islandRecipes, ISLAND_LEAVES } from './leaves.js?v=3';
 import { KINDS, TREES, TRUNK_SHARE, jungleSteps, floorSpots, drawnHeight } from './jungle.js?v=7';
 import { drain } from './steps.js?v=1';
+import { barkAhead } from '../flora/lib/paint.js?v=50';
 import { grassSpots, GROUND_STEPS } from './land.js?v=7';
 import { broadSlopes } from './hills.js?v=1';
 import { treeId, givesWood } from './gather.js?v=3';
+import { apart } from './footprint.js?v=1';
 import { PX, GRASS_RISE, GRASS_LAY, treeReach, relayTrees, relayGrass, grassNear } from './reach.js?v=2';
 
 // for each quality: the form drawn near (whole), the picture's size beyond it (far: the library's FAR, which also says
@@ -51,7 +53,7 @@ const LOOK_Q = typeof location !== 'undefined' ? new URLSearchParams(location.se
 // THE LIBRARY MADE READY: its leaves and bark painted (over a second at one go, on a desktop: the longest single piece there is), then, `ahead`,
 // each kind grown and its far picture taken, which the plants below find done. `hold` is let go once they stand
 export function* librarySteps(L, renderer, { tier = 'normal', clear = false, form = tier, lawn = tier, bark = BARK_DEPTH[tier] || 2 } = {}, ahead = true) {
-  const ids = [...new Set([...KINDS, 'ivyClimbing', ...CARPET.map((c) => c[0])])], flora = new IslandFlora({ plants: ids, recipes: LOOK_Q === 'library' ? VARIED : { ...VARIED, ...islandRecipes(ids, ISLAND_LEAVES, VARIED) }, renderer, scale: tier === 'gaming' ? 1 : 0.5, barkDepth: bark, damp: DAMP, landLight: true, clear });
+  if (ahead) yield* barkAhead('real', { before: !bark }); const ids = [...new Set([...KINDS, 'ivyClimbing', ...CARPET.map((c) => c[0])])], flora = new IslandFlora({ plants: ids, recipes: LOOK_Q === 'library' ? VARIED : { ...VARIED, ...islandRecipes(ids, ISLAND_LEAVES, VARIED) }, renderer, scale: tier === 'gaming' ? 1 : 0.5, barkDepth: bark, damp: DAMP, landLight: true, clear });
   // (DINO VIEW 3: each copy, whole or its picture, takes the sun as the hillside it stands on does)
   { const B = broadSlopes(L), map = new THREE.DataTexture(B.data, B.size, B.size, THREE.RGBAFormat, THREE.UnsignedByteType); map.magFilter = map.minFilter = THREE.LinearFilter; map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping; map.generateMipmaps = false; map.needsUpdate = true; flora.setLand({ map, world: L.world }); } yield;
   const hold = [], q = FORM[form] || FORM.normal; if (ahead) {
@@ -71,6 +73,12 @@ export function* plantSteps(L, scene, renderer, { tier = 'normal', clear = false
   const all = {}, heights = {}, half = L.world / 2, G = Math.ceil(L.world / CELL);
   for (const k of kinds) heights[k] = flora.recipeOf(k).height;
   let P = null, yAt = null;
+  // WHERE SOMETHING IS BUILT nothing low grows (built.js: { x, z, turn, w, d }): neither the plants whose leaves would come through it nor the grass. Trees and berry bushes stay: nothing is built on them
+  let kept = []; const LOW = kinds.filter((k) => !TREES.includes(k) && !k.startsWith('berry')), under = (x, z, h = 0) => kept.some((b) => apart(b, x, z) < Math.min(0.7, 0.12 + h * 0.3));
+  function keepOut(list) {
+    const was = kept; kept = list.map((b) => ({ ...b })); gAt = null; for (const k of LOW) { const a = all[k], X = a.xyz, seen = new Set(); for (const b of [...was, ...kept]) { const R = Math.hypot(b.w, b.d) / 2 + 0.7, c0 = Math.floor((b.x - R + half) / CELL), c1 = Math.floor((b.x + R + half) / CELL), d0 = Math.floor((b.z - R + half) / CELL), d1 = Math.floor((b.z + R + half) / CELL);
+      for (let j = d0; j <= d1; j++) for (let i = c0; i <= c1; i++) for (const t of a.cells.get(j * G + i) || []) { if (seen.has(t)) continue; seen.add(t); const on = under(X[t * 4], X[t * 4 + 2], X[t * 4 + 3]) || down.has(a.from[t]); if (on !== !!a.off[t]) { const s = spotAt(k, t, a.from[t]); if (s) hide(s, on); } } } }
+  }
   // (slice 2: the land file's trees that are down, by their numbers there: not drawn here, neither whole nor as a picture (felled.js draws
   // what is in their place); a.off marks them among a kind's copies, and `spots` says which copy each of the land's trees is)
   const down = new Set(), spots = new Int32Array((L.trees ? L.trees.length : 0) / 6).fill(-1), COPY = 1 << 22, bare = new Set(), bushes = new Map(); let laidOut = 0; const onBuilt = [];
@@ -88,7 +96,7 @@ export function* plantSteps(L, scene, renderer, { tier = 'normal', clear = false
       a.from = P2.from[k]; a.off = new Uint8Array(xyz.length / 4);
       a.dense = Math.max(1, ...[...a.cells.values()].map((l) => l.length)); yield;
     }
-    flora.setSeats(steps); P = P2; yAt = Y[0]; now = { ground, more };
+    flora.setSeats(steps); P = P2; yAt = Y[0]; now = { ground, more }; if (kept.length) for (const k of LOW) if (fresh[k]) for (let i = 0; i < fresh[k].off.length; i++) if (under(fresh[k].xyz[i * 4], fresh[k].xyz[i * 4 + 2], fresh[k].xyz[i * 4 + 3])) fresh[k].off[i] = 1;
     for (let j = 0; j < kinds.length; j++) {
       const k = kinds[j], a = fresh[k]; if (all[k] && !k.startsWith('berry')) for (const t of all[k].from) if (t >= 0) spots[t] = -1;
       if (k === 'berry' || k === 'berryBare') { if (k === 'berry') bushes.clear(); for (let i = 0; i < a.from.length; i++) { if (k === 'berry') bushes.set(a.from[i], i); if (bare.has(a.from[i]) === (k === 'berry')) a.off[i] = 1; } }
@@ -181,6 +189,7 @@ export function* plantSteps(L, scene, renderer, { tier = 'normal', clear = false
     const R = lawn.grass * GRASS_LAY, sp = thinInWoods(grassSpots(L, x, z, R, lawn.every, TUFTS.length)), fl = floorSpots(L, P, yAt, x, z, R, Math.max(0.75, lawn.every * 0.52), FLOOR.length), n = CARPET.map(() => 0);
     for (let i = 0; i < sp.length; i += 6) sp[i + 4] *= CARPET[sp[i + 5]][1];
     for (let i = 0; i < fl.length; i += 6) { fl[i + 4] *= FLOOR[fl[i + 5]][1]; fl[i + 5] += TUFTS.length; }
+    if (kept.length) for (const s of [sp, fl]) { let m = 0; for (let i = 0; i < s.length; i += 6) { if (under(s[i], s[i + 2], 0.4)) continue; for (let a = 0; a < 6; a++) s[m + a] = s[i + a]; m += 6; } s.length = m; }
     for (const s of [sp, fl]) for (let i = 0; i < s.length; i += 6) n[s[i + 5]]++;
     if (Math.max(...n) > fieldCap) makeFields(Math.ceil(Math.max(...n) * 1.3));
     n.fill(0);
@@ -236,7 +245,7 @@ export function* plantSteps(L, scene, renderer, { tier = 'normal', clear = false
   const setForm = (f) => { q = f; easy = true; }, setLawn = (g) => { lawnTo = g; }, setSeen = (v) => { seenTo = v; };
   const replant = (to) => { if (to.ground === now.ground && to.more === now.more && !job) return; job = planting(to, (k) => { const r = K.get(k); r.held = []; build(k, r.cap); }); };
   return {
-    flora, update, lay, trunksNear, spot, setDown, bushSpot, setBare, bushesNear, asPicture, onBuilt, heights, form: (k) => standOf(k, K.has(k) ? K.get(k).q : q), get laidOut() { return laidOut; }, get seen() { return seen; }, get shown() { return on; }, setForm, setLawn, setSeen, replant, get busy() { return !!job || seen !== seenTo || up < 1 || lawn !== lawnTo; }, stats, kinds: K, get planted() { return P; },
+    flora, update, lay, trunksNear, spot, setDown, bushSpot, setBare, keepOut, bushesNear, asPicture, onBuilt, heights, form: (k) => standOf(k, K.has(k) ? K.get(k).q : q), get laidOut() { return laidOut; }, get seen() { return seen; }, get shown() { return on; }, setForm, setLawn, setSeen, replant, get busy() { return !!job || seen !== seenTo || up < 1 || lawn !== lawnTo; }, stats, kinds: K, get planted() { return P; },
     setOn(v) { on = v; for (const r of K.values()) { r.s.group.visible = v; r.far.visible = v; } },
     setGrass(v) { grassOn = v; if (!v) dropGrass(); },
     setTier(t) { job = null; easy = false; q = FORM[t] || FORM.normal; lawn = lawnTo = LAWN[t] || LAWN.normal; up = 1; plant(t); for (const r of K.values()) { r.held = []; r.at = null; } dropGrass(); riseGrass(); flora.setBarkDepth(BARK_DEPTH[t] || 2); },
