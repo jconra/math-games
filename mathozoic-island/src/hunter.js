@@ -8,7 +8,7 @@ import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=9';
 import { SHAPE, FILL } from '../../labs/holo-ui/askpics.js?v=4';
 import { modelOf } from '../../labs/holo-ui/items.js?v=6';
 import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=1';
-import { worn } from './kinds.js?v=3';
+import { worn } from './kinds.js?v=4';
 import { makeLift } from './lift.js?v=2';
 import { HUNTER as R, moreMeals, handfulsLeft } from './rules_tame.js?v=6';
 

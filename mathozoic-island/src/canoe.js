@@ -17,7 +17,7 @@ import { footOn } from './glow.js?v=3';
 import { gripOf } from './mategrip.js?v=1';
 import { WAKE } from './quality.js?v=17';
 import { makeDrops } from './drops.js?v=1';
-import { hull, lid, load, makeWake, paddle } from './canoelook.js?v=1';
+import { hull, lid, load, makeWake, paddle } from './canoelook.js?v=2';
 import * as C from './canoesum.js?v=1';
 
 const { clamp, wrap, ease, mix, HULL, PADDLE } = C, NONE = { x: 0, y: 0, mag: 0 }, Q = Math.PI / 2, HANDS = [['L', 0], ['R', 1]];

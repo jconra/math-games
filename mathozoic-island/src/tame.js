@@ -16,7 +16,7 @@ import { pockets } from './pens.js?v=2';
 import { makeMount } from './mount.js?v=9';
 import { makeBeastPack } from './beastpack.js?v=7';
 import { makeAnimalsPage } from './tamepage.js?v=9';
-import { makeHunter } from './hunter.js?v=2';
+import { makeHunter } from './hunter.js?v=3';
 import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=1';
 import { TAME, HUNTER, moreMeals, handfulsLeft } from './rules_tame.js?v=6';
 export { handfulsLeft };
