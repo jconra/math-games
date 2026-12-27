@@ -4,6 +4,7 @@
 //             moment a page asks for them (keep). Its eggs do not hatch; one that was taken is laid again after `AGAIN` days. A grown one of the kind keeps about it while people are near (labs/ecosystem-rt/eggs.js)
 //   keep(on)      the kept nests are there from now on (not on the first day: the page says)        all        every kept one: { id, kind, x, z, eggs, was }
 //   near(x, z, r)     [{ id, kind, name, x, y, z, r, eggs, may (one may be taken: STAY always lie on), kept, mum (the animal that keeps about it, or 0), days (till they hatch by themselves) }]
+//   next(id)      where the egg lies that is taken next: { x, y, z, turn, lie }, or null
 //   take(id)      one egg out of it: { kind, form, x, y, z, turn } where it lay, or null       how(k)     'friendly': she only looks; 'stern': she comes at you (what she does: eggs.js MUM)
 //   kinds         eggkinds.js EGGS       egg(kind)      the look of one egg (three.js: { geometry, material }), for a page that carries it       hatch(q), feed(id, n)     labs/ecosystem-rt/eggs.js
 // Plain JavaScript but for `work` (nestwork.js), which draws: tests/nests.test.mjs runs without it.
@@ -37,6 +38,7 @@ export function makeNests({ L, SPECIES, land, saved = null, heightAt, post, wake
     kinds: EGGS, get all() { return all().map((q) => ({ id: q.id, kind: q.kind, x: q.x, z: q.z, eggs: eggsOf(q), was: EGGS[q.kind].eggs })); }, keep(v = true) { if (v && !on) on = true; if (v) wake(); }, get kept() { return on; }, how(k) { if (k) how = k; return how; }, name: nameOf,
     near(x, z, r) { const out = []; for (const q of [...K.values(), ...wild()]) if (Math.hypot(q.x - x, q.z - z) < r + EGGS[q.kind].bowl) out.push(card(q)); return out; },
     of: (id) => { const q = K.get(id) || wild().find((w) => w.id === id); return q ? card(q) : null; },
+    next(id) { const q = K.get(id) || wild().find((w) => w.id === id), c = q && card(q); return !c || !c.may ? null : work ? work.last(q, c.eggs) : { x: q.x, y: c.y + 0.1, z: q.z, turn: 0, lie: 1 }; },
     take(id) { const q = K.get(id) || wild().find((w) => w.id === id); if (!q) return null; const c = card(q); if (!c.may) return null; const lay = work ? work.last(q, c.eggs) : { x: q.x, y: c.y + 0.1, z: q.z, turn: 0 }; if (q.laid) { send({ take: { x: q.x + half, y: q.z + half } }); const w = laid.find((n) => n.x === q.x && n.z === q.z); if (w) w.n--; } else q.out.push(dayNow());          /* (days; saved as how long ago: every opening of the game counts from 0) */ return { kind: q.kind, form: q.form, ...lay }; },
     egg: (kind) => (work ? work.egg(kind) : null), hatch(q) { wake(); send({ hatch: { ...q, x: q.x + half, y: q.z + half, h: Math.atan2(Math.cos(q.heading || 0), Math.sin(q.heading || 0)) } }); }, feed: (id, n) => send({ feed: { id, n } }),
   };

@@ -14,7 +14,7 @@
 //   ride(id, at, after)   a tame one with a rider: at() -> { x, z, h, v, y? } where the page has walked it, each frame (mathozoic-island/src/mount.js); after(body): once its body is posed for the
 //                         picture; ride(0): he is down
 //   own(id)               yours at once, with nothing fed (a try page's, or an address of a game's: ?tame=)
-//   lead(id, at)          a baby at somebody's heels (Mathozoic Island's heel.js walks it): at() -> { x, z, h, v, y?, mood?, play?: { clip, t, k }, look? }, asked each frame, as many as there are; lead(id): its own again.  small(id, k): drawn k times its size (a hatchling's first day)
+//   lead(id, at)          a baby at somebody's heels (Mathozoic Island's heel.js walks it): at() -> { x, z, h, v, y?, mood?, play?: { clip, t, k, from?: { clip, t } }, off? (it is on something, or in somebody's arms, not on the ground), look? }, asked each frame, as many as there are; lead(id): its own again.  small(id, k): drawn k times its size (a hatchling's first day)
 //   bring(id, x, z)       one left far behind out of sight, put down there if it can stand there
 //   foods()               what lies about: [{ id, kind, x, z, heading, berries, by }]
 //   of(id), list()        an animal that has been fed, all of them: { id, kind, name, model (the file it is drawn with), kg, trust, tame, ph, doing, order, need, stuck, wants, food, water, health (each 0 to 100), fed (berries), sitting (berries from your hand since you held it out), feedings, needs (feedings in all), x, z, at }
@@ -140,7 +140,7 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
   return {
     api, before, lookOf, hold, update, wake, leads,
     // (a clip the page asks of one it leads, over whatever the driver has it at: k, how much of it)
-    posed(pose) { for (const [id] of leads) { const a = items.find((q) => q.id === id), p = a && a.led && a.led.play, P = pose.get(id); if (p && P && p.k > 0) pose.set(id, { ...P, a: { clip: p.clip, t: p.t, w: p.k }, b: p.k < 1 ? { ...P.a, w: 1 - p.k } : null, c: null }); } }, told: heardOf, people: tellPeople, mouth, K, get folk() { return F; },
+    posed(pose) { for (const [id] of leads) { const a = items.find((q) => q.id === id), p = a && a.led && a.led.play, P = pose.get(id); if (p && P && p.k > 0) pose.set(id, { ...P, a: { clip: p.clip, t: p.t, w: p.k }, b: p.k < 1 ? (p.from ? { ...p.from, w: 1 - p.k } : { ...P.a, w: 1 - p.k }) : null, c: null }); } }, told: heardOf, people: tellPeople, mouth, K, get folk() { return F; },
     starts() { running = false; heard = 0; wait = []; F = null; K.clear(); return keep.length ? keep : null; },
     began() { running = true; if (!awake) return; if (way !== TAME.way) send({ way }); for (const f of foods.values()) send({ food: foodSent(f) }); if (hand) { handSent = null; tellHand(true); } },
     saved: () => (keep.length || foods.size ? { tame: { v: 1, way, list: keep.map((q) => (notes.has(q.id) ? { ...q, note: notes.get(q.id) } : q)), foods: [...foods.values()].map(({ id, kind, x, z, n, first, forId, heading, out }) => ({ id, kind, x, z, n, first, forId, heading, out })) } } : {}),

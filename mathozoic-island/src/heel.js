@@ -1,8 +1,8 @@
 // A BABY AT YOUR HEELS: where it goes, how fast, and when it lies down. The page walks it itself (labs/dino/taming.js lead), for the island's own following keeps a grown animal's distance, and a baby is close: beside and a
 // little behind you, off now and then to look at something and after you with little runs. Plain sums, no page (tests/heel.test.mjs).
 //   const H = makeHeel({ x, z, h, size, top, rand })      size: { long, wide } metres      top: how fast it runs, m/s
-//   H.step(dt, { you: { x, z, heading, speed }, people: [{ x, z }], shapes: [walk.js shapes near it], stay, call }) -> { x, z, h, v, mood }
-//     stay: it is to keep where it is        call: come right up to your feet        mood: 'idle', 'rest' (lying down, then asleep)
+//   H.step(dt, { you: { x, z, heading, speed }, people: [{ x, z }], shapes: [walk.js shapes near it], stay, call, bar }) -> { x, z, h, v, mood }
+//     bar(x0, z0, x, z) -> [x, z]: walls it may be stopped by        stay: it is to keep where it is        call: come right up to your feet        mood: 'idle', 'rest' (lying down, then asleep)
 //   H.leap(x, z, h)       set down elsewhere (you left it far behind, and nobody saw)
 // NOBODY IS WALKED THROUGH: it keeps `legs` from the middle of every person, steps out of the way of one who comes at it, and goes round trunks and all else that stands (inside, below).
 import { inside } from '../../labs/dino/walk.js?v=4';
@@ -18,7 +18,7 @@ export function makeHeel({ x = 0, z = 0, h = 0, size = { long: 0.5, wide: 0.15 }
   function clear(px, pz, people, shapes) { for (let k = 0; k < 4; k++) { let moved = false; for (const s of shapes) { const [m, ux, uz] = inside(s, px, pz, r()); if (m > 1e-6) { px += ux * m; pz += uz * m; moved = true; } } for (const p of people) { const dx = px - p.x, dz = pz - p.z, d = Math.hypot(dx, dz), least = HEEL.legs + r() * 0.5; if (d < least) { const ux = d > 1e-4 ? dx / d : 1, uz = d > 1e-4 ? dz / d : 0; px = p.x + ux * least; pz = p.z + uz * least; moved = true; } } if (!moved) break; } return [px, pz]; }
   return {
     get at() { return S; }, set size(q) { size = q; }, set top(v) { top = v; }, leap(px, pz, ph = S.h) { S.x = px; S.z = pz; S.h = ph; S.v = 0; S.going = false; S.roam = null; },
-    step(dt, { you, people = [you], shapes = [], stay = false, call = false }) {
+    step(dt, { you, people = [you], shapes = [], stay = false, call = false, bar = null }) {
       if (!(dt > 0)) return { x: S.x, z: S.z, h: S.h, v: S.v, mood: S.mood }; const fx = Math.sin(you.heading), fz = Math.cos(you.heading), lx = fz, lz = -fx, off = (S.x - you.x) * lx + (S.z - you.z) * lz; if (Math.abs(off) > 0.45) S.side = off > 0 ? 1 : -1;
       const out = HEEL.beside + size.wide / 2, back = HEEL.back + (you.speed > 2.5 ? 0.35 : 0) - Math.min(0.35, size.long * 0.3), ahead = Math.min(0.9, you.speed * 0.3); let tx = you.x + lx * out * S.side - fx * back + fx * ahead, tz = you.z + lz * out * S.side - fz * back + fz * ahead; if (call) { tx = you.x + fx * (0.55 + size.long / 2) + lx * 0.12; tz = you.z + fz * (0.55 + size.long / 2) + lz * 0.12; }
       const dy = Math.hypot(you.x - S.x, you.z - S.z); let d = Math.hypot(tx - S.x, tz - S.z);
@@ -35,7 +35,7 @@ export function makeHeel({ x = 0, z = 0, h = 0, size = { long: 0.5, wide: 0.15 }
       const quick = want > S.v ? 7 : 11; S.v += clamp(want - S.v, -quick * dt, quick * dt); if (!S.going && S.v < 0.05) S.v = 0;
       const x0 = S.x, z0 = S.z; [S.x, S.z] = clear(S.x + Math.sin(S.h) * S.v * dt, S.z + Math.cos(S.h) * S.v * dt, people, shapes); const went = Math.hypot(S.x - x0, S.z - z0) / dt;
       // (held by something: along it, by the side it is nearer to)
-      if (S.going && S.v > 0.5 && went < S.v * 0.35) { S.stuck += dt; if (S.stuck > 0.15) { S.side = -S.side; const a = S.h + (S.turnBy ||= rand() < 0.5 ? 1 : -1) * 1.3; [S.x, S.z] = clear(S.x + Math.sin(a) * S.v * dt, S.z + Math.cos(a) * S.v * dt, people, shapes); } } else { S.stuck = 0; S.turnBy = 0; }
+      if (S.going && S.v > 0.5 && went < S.v * 0.35) { S.stuck += dt; if (S.stuck > 0.15) { S.side = -S.side; const a = S.h + (S.turnBy ||= rand() < 0.5 ? 1 : -1) * 1.3; [S.x, S.z] = clear(S.x + Math.sin(a) * S.v * dt, S.z + Math.cos(a) * S.v * dt, people, shapes); } } else { S.stuck = 0; S.turnBy = 0; } if (bar) [S.x, S.z] = bar(x0, z0, S.x, S.z);
       const v = Math.hypot(S.x - x0, S.z - z0) / dt; S.still = you.speed < 0.25 || stay ? S.still + dt : 0; S.mood = !S.going && v < 0.1 && (S.still > S.lies || (stay && S.still > 4)) ? 'rest' : 'idle'; return { x: S.x, z: S.z, h: S.h, v: Math.min(v, S.v + 0.4), mood: S.mood };
     },
   };
