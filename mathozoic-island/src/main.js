@@ -20,7 +20,7 @@ import { runRestored } from '../../shared/gfxrestore.js';
 import { makeIsland, prepare, setScene } from '../../labs/dino/island.js?v=15';
 import { sunDirection, elevationOf } from '../../labs/dino/daylight.js?v=1';
 import { on as onIsland } from '../../labs/dino/dials.js?v=5'; import { WAITS as PIECES } from '../../labs/dino/steps.js?v=2';
-import { makeLab, EXPOSURE } from '../../labs/wormhole/lab.js?v=5'; import { COUNT } from '../../labs/wormhole/charge.js?v=3';
+import { makeLab, EXPOSURE } from '../../labs/wormhole/lab.js?v=6'; import { COUNT } from '../../labs/wormhole/charge.js?v=4';
 import { landing } from './place.js?v=2';
 import { MEMORY, DIALS, TABLES, K, setDials, sceneOf } from './quality.js?v=11';
 import { makeOpening, TIMES } from './opening.js?v=2';

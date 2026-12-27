@@ -14,7 +14,7 @@ test('how many more handfuls: counted down one by one, and never none while it d
 test('a name is offered by itself, never one that another of yours has', () => { const used = []; for (let i = 0; i < TAME.names.length + 3; i++) { const n = freeName(used, i * 7); assert.ok(!used.includes(n), n); assert.equal(cleanName(n), n); used.push(n); } assert.equal(new Set(TAME.names).size, TAME.names.length); assert.ok(TAME.names.every((n) => n.length <= TAME.longest)); });
 
 // ---- riding: where it goes (src/mount.js steps) ----
-import { inside } from '../../labs/dino/walk.js?v=3'; import { RIDE, SEATS } from '../src/rules_tame.js?v=1'; import { MODELS } from '../../labs/dino/models.js?v=4';
+import { inside } from '../../labs/dino/walk.js?v=4'; import { RIDE, SEATS } from '../src/rules_tame.js?v=1'; import { MODELS } from '../../labs/dino/models.js?v=4';
 const ride = fs.readFileSync(new URL('../src/mount.js', import.meta.url), 'utf8'), from = ride.indexOf('export function steps'), steps = new Function('RIDE', 'inside', 'clamp', 'wrap', ride.slice(from, ride.indexOf('\n}\n', from) + 2).replace('export ', '') + '\nreturn steps;')(RIDE, inside, (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), (a) => Math.atan2(Math.sin(a), Math.cos(a)));
 const TRI = { walk: 1.3, top: 7, turn: 0.55, kg: 5500, half: 0.9, r: 1.0 }, SMALL = { walk: 1.4, top: 14, turn: 1.1, kg: 440, half: 0.6, r: 0.35 }, all = () => true, go = (at, secs, o, A, w = {}) => { for (let i = 0; i < secs * 60; i++) steps(at, 1 / 60, o, A, { can: all, ...w }); return at; };
 test('on its back: its own walk, its own run, a big one slower to turn and to stop than a small one, and it stands still when you leave it alone', () => {

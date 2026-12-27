@@ -2,7 +2,7 @@
 // another name, on the projector's screen or on somebody's face. The same places whoever is lit, so nothing jumps as you go from one to the next. Plain numbers, no page (tests/tags.test.mjs).
 //   placeTags({ tags: [{ id, head: [x, y, z], w, h }], faces: [[x, y, z], ...], strangers: [[x, y, z], ...], view: { eye, yaw, pitch, fov }, W, H, up }) -> { id: { dx, dy, line } }
 //        w, h: how large a name is, pixels (the middle of its lower edge stands `up` metres over the head); faces: everybody's heads; strangers: the heads of those who have no name here, so that nobody else's lies across them and reads as theirs; dx, dy: pixels to the right and up from there; line: it stands so far off that a line has to lead down
-import { PICTURE } from './screen.js?v=1';
+import { PICTURE } from './screen.js?v=2';
 export const PLACES = { air: 7, edge: 8, step: 9, wide: 0.26, high: 0.3, line: 20 };
 // a place in the plan -> [x, y from the top, metres before the eye], pixels
 export function onGlass(p, { eye, yaw, pitch, fov }, W, H) { const dx = p[0] - eye[0], dy = p[1] - eye[1], dz = p[2] - eye[2], f = -dz * Math.cos(yaw) + dx * Math.sin(yaw), r = dx * Math.cos(yaw) + dz * Math.sin(yaw), ff = f * Math.cos(pitch) + dy * Math.sin(pitch), u = dy * Math.cos(pitch) - f * Math.sin(pitch), k = H / 2 / Math.tan(fov * Math.PI / 360) / ff; return [W / 2 + r * k, H / 2 - u * k, ff]; }

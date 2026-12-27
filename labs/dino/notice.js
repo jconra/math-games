@@ -14,7 +14,7 @@
 // place in both, on every rig). It watches for a few seconds, then goes back to what it was at. Each look makes it care a little less, till it is left alone a while.
 // Anything the simulation has it do, a walk, a fright, lying down, ends the look at once: the driver simply plays that.
 import { MOOD, STILL, CYCLES, GAP, hash01, phaseGap, ownSpeed } from './driver.js?v=7';
-export { eatsPlants } from '../ecosystem-rt/firstherd.js?v=5';
+export { eatsPlants } from '../ecosystem-rt/firstherd.js?v=6';
 
 // THE NUMBERS, all stand-ins till the game's maker has seen it, in this one place
 export const LOOK = {
