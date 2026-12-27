@@ -12,9 +12,9 @@
 import * as THREE from 'three';
 import { BUILDINGS, LAB } from './rules_things.js?v=6';
 import { POWER } from './rules_power.js?v=1';
-import { POWERED } from './quality.js?v=16';
+import { POWERED } from './quality.js?v=17';
 import { makeBudget } from './powersum.js?v=4';
-import { makeBoard } from './powerboard.js?v=5';
+import { makeBoard } from './powerboard.js?v=6';
 import { makeCrank } from './crank.js?v=6';
 import { makeWheels } from './wheels.js?v=6';
 import { makePanels } from './panels.js?v=6';

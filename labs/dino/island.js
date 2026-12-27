@@ -42,14 +42,14 @@ import { inClearing } from './clearing.js?v=2';
 import { drain, gently, nextFrame } from './steps.js?v=2';
 import { makeStore, numberOf, bushId, waterHere } from './gather.js?v=5';
 import { makeSight } from './sight.js?v=1';
-import { makeSeeThrough } from './seethrough.js?v=1';
+import { makeSeeThrough } from './seethrough.js?v=2';
 import { makeFelled } from './felled.js?v=9';
 import { makeBerries } from './berries.js?v=9';
 import { stonesSteps } from './boulders.js?v=7';
 import { withSites, roundsOf, makeSites, workAt, HOLDS } from './ore.js?v=1';
 import { oreLook } from './orework.js?v=1';
 import * as dials from './dials.js?v=7';
-import { makeFencing } from './fencing.js?v=8';
+import { makeFencing } from './fencing.js?v=9';
 import { makeBuilt } from './built.js?v=3';
 import { makePlanted } from './planted.js?v=2';
 import { makePlantedWork } from './plantedwork.js?v=2';
@@ -120,10 +120,10 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   let S = settings || settingsWith({}); if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; if (L.sites) S.world.stones = roundsOf(L);
   let post, engineHere = null;
   if (!worker) {
-    const { makeEngine } = await import('../ecosystem-rt/engine.js?v=44');
+    const { makeEngine } = await import('../ecosystem-rt/engine.js?v=45');
     const E = makeEngine((m) => onMsg(m), { budget: 8 }); post = (m) => E.handle(m); engineHere = E;
   } else {
-    const w = hour == null ? new Worker(new URL('../ecosystem-rt/worker.js?v=44', import.meta.url), { type: 'module' }) : new Worker(new URL('./runworker.js?v=11', import.meta.url), { type: 'module' });
+    const w = hour == null ? new Worker(new URL('../ecosystem-rt/worker.js?v=45', import.meta.url), { type: 'module' }) : new Worker(new URL('./runworker.js?v=12', import.meta.url), { type: 'module' });
     w.onmessage = (e) => onMsg(e.data); w.onerror = (e) => onTrouble('The simulation stopped: ' + (e.message || 'could not start'));
     post = (m) => w.postMessage(m);
   }

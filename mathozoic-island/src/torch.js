@@ -8,7 +8,7 @@ import { toolMesh } from '../../labs/holo-ui/figure.js?v=5';
 import { TOOLS } from '../../labs/holo-ui/swing.js?v=3';
 import { count } from '../../labs/holo-ui/logic.js?v=9';
 import { makeFire, FIRE_U } from '../../shared/fire/fire.js';
-import { FIRES } from './quality.js?v=16';
+import { FIRES } from './quality.js?v=17';
 import { DEFENCE } from './rules_defence.js?v=3';
 import { startOf, turn, inRain, flicker, atEdge } from './torchsum.js?v=1';
 

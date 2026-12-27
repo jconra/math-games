@@ -17,7 +17,7 @@ import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { addMoves } from '../../pi-nebula/src/moves.js';
 import { recipeOf } from './cast.js?v=6';
 import { makeShade } from './light.js?v=3';
-import { felt } from './bigone.js?v=4';
+import { felt } from './bigone.js?v=5';
 import { makeTread } from './tread.js?v=1';
 import { TAKEN, WAY, makeTaken, whereStands, wayOff, wayOn, along, makeSwing, limbs, hardAt, frightFrom, paceOf, makeGone, solidOf, closerBy } from './taken.js?v=1';
 

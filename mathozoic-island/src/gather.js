@@ -19,7 +19,7 @@
 import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { ITEMS, bestTool, swingsFor } from '../../labs/holo-ui/logic.js?v=9';
-import { makeAsk } from '../../labs/holo-ui/ask.js?v=8';
+import { makeAsk } from '../../labs/holo-ui/ask.js?v=9';
 import { besideOf, quicken, CUT, WAYS } from '../../labs/holo-ui/swing.js?v=3';
 import { piecesOf } from '../../labs/dino/boulders.js?v=7';
 import { shapes as stones } from '../../labs/dino/rock.js?v=3';
@@ -28,14 +28,14 @@ import { TRUNK_SHARE } from '../../labs/dino/jungle.js?v=9';
 import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js?v=2';
 import { askBush } from './berrysum.js?v=2';
 import { RULES } from './rules.js?v=11';
-import { GOES } from './carry.js?v=14';
+import { GOES } from './carry.js?v=15';
 import { turnTo } from './people.js?v=12';
-import { heardTree, heardStone } from './sounds.js?v=15';
+import { heardTree, heardStone } from './sounds.js?v=16';
 import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, swingsWith, tooThick, axeAt, restOf, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=13';
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=3';
 import { standAt, contact } from './stand.js?v=3';
 import { makeBend } from './bend.js?v=3';
-import { makeArms } from './arms.js?v=2';
+import { makeArms } from './arms.js?v=3';
 import { isSown } from '../../labs/dino/gather.js?v=5';          // (a bush you planted bears more than a wild one: rules_farm.js)
 import { FARM } from './rules_farm.js?v=1';
 import { counting } from './counted.js?v=1';

@@ -13,7 +13,7 @@ import { inside } from '../../labs/dino/walk.js?v=5';
 import { RULES } from './rules.js?v=11';
 import { sideOf } from './reach.js?v=13';
 import { SPRINT } from './people.js?v=12';
-import { ask as askOf, lacksOf } from './fencesum.js?v=9';
+import { ask as askOf, lacksOf } from './fencesum.js?v=10';
 import { beside } from './pens.js?v=2';
 import { makeThrough } from './through.js?v=2';
 import { makeGates } from './gates.js?v=1';
@@ -21,7 +21,7 @@ import { handy } from './plans.js?v=6';
 import { WORTH } from './rules_things.js?v=6';
 import { LOOKS as MADE, LOGS, COURSES } from '../../labs/dino/fence.js?v=6';
 import './fencepics.js?v=6';
-import './goodslook.js?v=6';
+import './goodslook.js?v=7';
 
 // a piece's own moments (labs/dino/fencework.js: a post is down 0.3 s after it is asked for, the rails after it, the topmost last), seconds; FLY: a log's way over to it; CLEAR: how far off its line everyone
 // stands, metres; WAITS: how long it waits for an animal to walk off it
