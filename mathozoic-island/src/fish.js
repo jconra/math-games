@@ -90,7 +90,7 @@ export async function make(G) {
       if (!J && !lowering) return null;
       // (put away: the spear comes down as you walk off)
       if (!J) { W.walks = push; W.step(dt); if (W.k <= 0) given(); return push ? null : { ...out, move: NONE, run: false, clip: STAND, yaw: me.heading }; }
-      const b = J.b; J.t += dt; if (push && !J.fish && !(W && W.act)) { letGo(); return out; }
+      const b = J.b; J.t += dt; if ((push || carry.open) && !J.fish && !(W && W.act)) { letGo(); return out; }
       if (J.state === 'come') {
         if (lowering && W) { W.walks = true; W.step(dt); if (W.k <= 0) given(); }          // (the spear still on its way down from the last one)
         const dx = b.stand[0] - me.pos.x, dz = b.stand[1] - me.pos.z, d = Math.hypot(dx, dz); if (Math.hypot(me.pos.x - J.on[0], me.pos.z - J.on[1]) > 0.06) J.on = [me.pos.x, me.pos.z, 0]; else J.on[2] += dt; const held = J.on[2] > 0.9 || J.t > 7; if (d > 0.09 && !held) return { ...out, move: { x: 0, y: 1, mag: clamp((0.25 + d * 2.4) / 2, 0.1, 0.8) }, run: false, yaw: Math.atan2(dx, dz) };
