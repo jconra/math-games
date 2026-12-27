@@ -259,6 +259,7 @@ const inView = (x, z) => { const dx = x - camera.position.x, dz = z - camera.pos
 const idle = { t: 0, at: new THREE.Vector3(), kind: '' };
 function idleLook(dt, walking) {
   idle.t -= dt; if (idle.t <= 0) { idle.t = 2 + Math.random() * 4; const near = ways.wading ? isle.near(partner.pos.x, partner.pos.z, 45).animals.sort((a, b) => Math.hypot(a.x - partner.pos.x, a.z - partner.pos.z) - Math.hypot(b.x - partner.pos.x, b.z - partner.pos.z))[0] : null, r = Math.random(); idle.kind = near && r < 0.55 ? 'animal' : r < 0.8 ? 'you' : 'away'; idle.near = near; const a = partner.heading + (Math.random() - 0.5) * 1.6; idle.at.set(partner.pos.x + Math.sin(a) * 12, partner.pos.y + 1.2 + Math.random(), partner.pos.z + Math.cos(a) * 12); }
+  { const h = systems?.of.danger?.heard; if (h) return people.heed(partner, v1.copy(h)); }          // (something at the wall: they look round at it, clawed.js)
   if (walking) return people.heed(partner, null); if (idle.kind === 'animal' && idle.near) idle.at.set(idle.near.x, idle.near.y + idle.near.long * 0.35, idle.near.z); people.heed(partner, idle.kind === 'you' ? whoAt('you') : idle.at);
 }
 // what a person's foot is on

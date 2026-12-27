@@ -29,6 +29,10 @@ export const DANGER = {
   // ---- the big one at the wall ----
   // how many times it leans on a piece before it gives, by what the fence is made of; 0: it holds
   lean: { wood: 2, stone: 0, steel: 0 },
+  // something at the wall, as it is seen from inside (clawed.js): a blow of its claws, its catch of the top in a leap, a big one's weight: [metres the logs' tops go, how high over the ground the splinters
+  // fly, how many a side, puffs of dust a side, seconds it is leant on]; topple: how far the top of a piece that gives goes over, metres; looks: seconds your partner looks there; every: seconds between two
+  // words about it; word: how long they stand; far: from how far off it is told; near: how near it is said to be behind you
+  clawed: { rake: [0.1, 1.25, 9, 3, 0], top: [0.14, 2.2, 14, 4, 0], lean: [0.17, 1.6, 6, 4, 2.75], topple: 1.7, looks: 5, every: 22, word: 4, far: 70, near: 16 },
   // on Adventure logs always hold against raptors (they have no weight to lean with)
   step: { far: 70, shake: 0.03 },          // (how far its steps are felt, and how much the picture shivers, metres, right beside it)
   // hunting: what a small one gives, by its weight: one meat for so many kg, no more than `most`
