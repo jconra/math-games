@@ -60,11 +60,11 @@ export function makeStation(S) {
     const { r: X, n: k } = J, q = J.b; up = false; P.show(false); const L2 = S.spend(takes(X, k), [q.x, q.z]); if (!L2) { J = null; return; } const spot = q.to(...(q.K.spot || [0, 0.9, 0]), new THREE.Vector3()), last = S.fly(L2, () => spot.clone().add(V.set((Math.random() - 0.5) * 0.3, 0.05, (Math.random() - 0.5) * 0.15)), { each: (id, m, v) => play('part laid', v) });
     if (q.K.by === 'time') { const d = q.data; (d.q = d.q || []).push([X.id, k]); if (d.t == null) d.t = -last; J = null; S.saved(); return; }
     // (what your hands are at is yours already: were the page put away now, it is in the save as made)
-    q.data.out = q.data.out || {}; q.data.out[X.id] = (q.data.out[X.id] || 0) + k * X.gives; S.saved(); const sawn = R.bench.sawn.includes(X.id), B = R.bench; Object.assign(J, { state: 'work', t: -Math.max(0.2, last), sawn, times: sawn ? B.strokes : B.blows, each: sawn ? B.each : B.every, hit: 0, v: new ItemView(X.id, { order: 24 }) }); J.v.size = 0.42; J.v.group.position.copy(spot); J.v.group.position.y += 0.08; J.v.group.visible = false; scene.add(J.v.group);
+    q.data.out = q.data.out || {}; q.data.out[X.id] = (q.data.out[X.id] || 0) + k * X.gives; S.saved(); const sawn = R.bench.sawn.includes(X.id), B = R.bench; Object.assign(J, { state: 'work', t: -Math.max(0.2, last), sawn, times: sawn ? B.strokes : B.blows, each: sawn ? B.each : B.every, hit: 0, tool: carry.S?.hand || null, v: new ItemView(X.id, { order: 24 }) }); J.v.size = 0.42; J.v.group.position.copy(spot); J.v.group.position.y += 0.08; J.v.group.visible = false; scene.add(J.v.group); if (J.tool) carry.hold(null);          // (what you had in your hand is put by while the hammer is in it)
   }
   // what is ready goes up the beam
   function take(q) { const O = q.data.out; if (!O) return; delete q.data.out; const s = q.to(...(q.K.gives || q.K.spot || [0, 0.9, 0]), new THREE.Vector3()).toArray(); for (const [id, m] of Object.entries(O)) S.give(id, m, [s], [q.x, q.z]); S.saved(); }
-  function finish() { const j = J; J = null; j.v.group.removeFromParent(); j.v.dispose(); letTool(j); me.moves.hold = null; me.moves.bow = 0; if (j.b.data.out) { play('made', j.v.group.position.clone()); take(j.b); } }
+  function finish() { const j = J; J = null; j.v.group.removeFromParent(); j.v.dispose(); letTool(j); me.moves.hold = null; me.moves.bow = 0; if (j.tool) carry.hold(j.tool); if (j.b.data.out) { play('made', j.v.group.position.clone()); take(j.b); } }
 
   // ── your hands at the work ── the hammer up and down, or the saw to and fro, the other hand on the piece
   const HOLD = { hands: [[0, 0, 0], [0, 0, 0]], palms: [[0, -1, 0], [0, 0, 0]], fingers: [[0, 0, 0], [0, 0, 0]], elbows: [[0, 0, 0], [0, 0, 0]], share: [1, 1] };
