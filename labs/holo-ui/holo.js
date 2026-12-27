@@ -154,7 +154,8 @@ export const EDGE = { left: null, right: null, top: null, tall: 0 };
 export const PAGES = new Map();
 export function covered(x, y, wide = 0, high = 0) { for (const f of PAGES.values()) { const b = f(); if (b === true || (b && Math.abs(x - b[0]) < wide + b[2] && Math.abs(y - b[1]) < high + b[3])) return true; } return false; }
 const LEAST = 0.72;
-export function keepIn(P, camera, s) {
+// (and from the bottom: below: so many points hang under it, the other signs of the same thing. On a low screen the fourth sign at a tame animal was under its edge)
+export function keepIn(P, camera, s, below = 0) {
   IN.copy(P.group.position).applyMatrix4(camera.matrixWorldInverse); if (IN.z > -0.3) return 1; const hh = -IN.z * Math.tan(camera.fov * Math.PI / 360), hw = hh * camera.aspect, px = EDGE.tall ? 2 * hh / EDGE.tall : s, full = P.w / 2 * s, tall = P.h / 2 * s, T = EDGE.top; let wide = full, high = tall, k = 1;
   const air = (e, low) => (e ? 12 * s + (e[0] * px - 4 * s) * soft((low - e[1] + 0.08) / 0.08) : 12 * s), seenAcross = Math.abs(IN.x) < Math.max(hw * 1.15, hw + wide), seenUp = IN.y < Math.max(hh * 1.15, hh + high);
   // (any of it to be seen: then all of it. Twice over: one that hangs lower because of the bar has to keep clear of the corner it came down to as well)
@@ -162,5 +163,6 @@ export function keepIn(P, camera, s) {
     if (seenAcross) { const low = 0.5 - (y - high) / (2 * hh), l = air(EDGE.left, low), r = air(EDGE.right, low); k = Math.max(LEAST, Math.min(1, (hw - (l + r) / 2) / full)); wide = full * k; high = tall * k; const a = -hw + wide + l, b = hw - wide - r; x = a > b ? (a + b) / 2 : Math.max(a, Math.min(b, IN.x)); }
     const top = hh - high - 8 * s - (T ? T[1] * px * soft((T[0] + 40 - (Math.abs(x) - wide) / px) / 40) : 0); y = IN.y > top && seenUp ? top : IN.y;
   }
+  { const foot = Math.min(hh, -hh + (below ? (below + 20) * s * k : high) + 8 * s); if (y < foot && IN.y > -hh - high) y = foot; }
   P.group.position.addScaledVector(RT.set(1, 0, 0).applyQuaternion(camera.quaternion), x - IN.x).addScaledVector(RT.set(0, 1, 0).applyQuaternion(camera.quaternion), y - IN.y); return k;
 }

@@ -54,7 +54,7 @@ export async function make(G) {
       // (a hunter takes meat or fish, a small one from your hand; a big one, and one asleep: hunter.js)
       const eats = o.eats === 'meat', n = eats ? raw && !S.hunter.big(o) : berries, far = eats ? HUNTER.near : TAME.near.feed; if (!eats && !o.tame && o.off > TAME.near.feed + 3 + 6) continue;
       const a = N.find((q) => q.id === o.id), m = a && mouthOf(o.id); if (!a || !m) continue; if (T.led?.(o.id) || (o.tame && T.under?.(o.id))) continue; /* (first the net comes off it: net.js) */ /* (a baby at your heels has signs of its own: eggs.js) */ const off = Math.hypot(m[0] - p.x, m[2] - p.z), beside = !eats && besideOf(a, p) < TAME.near.beside /* (a long-neck's side is farther from its mouth than you hold a hand out) */, t = { id: 'beast' + o.id, beast: o.id, o, x: a.x, z: a.z, r: Math.max(0.3, a.wide / 2) + 0.4 /* (a little round it: it has moved since the ways' own shape of it was taken, and would stand in its own way) */, heading: a.heading, half: Math.max(0, a.half * 0.9), use: true, by: S };
-      if (o.tame) { if (Math.min(off, Math.hypot(a.x - p.x, a.z - p.z) - a.long / 2) < TAME.near.yours) out.push({ ...t, kind: 'yours', reach: TAME.near.yours, last: 0.3 }); }
+      if (o.tame) { if (Math.min(off, Math.hypot(a.x - p.x, a.z - p.z) - a.long / 2) < TAME.near.yours) out.push({ ...t, kind: 'yours', reach: TAME.near.yours, last: 0.3, heels: TAME.near.heels }); }
       else if (n && o.may) { if (off < far || beside) out.push({ ...t, kind: 'feed', reach: far + 2, last: 1.6, hold: !gather.math }); }
       else if (n && WHY[o.why] && (off < TAME.near.why || beside)) out.push({ ...t, kind: 'why', reach: TAME.near.why, last: 2.2 });
     }
@@ -246,7 +246,8 @@ export async function make(G) {
       if (owed && !J) { hello(owed); owed = 0; } if (asked.length) given(dt); catchUp(dt); near = null; for (const p of parts) p.step?.(dt); const g = gather.sign, id = g && g.beast; second = [];
       if (J && !ask.isOpen && J.state !== 'ring' && J.soon?.[0] !== 'ask' /* (the question that comes may be this very number) */) { const a = T.of(J.id), o = J.state === 'moment' ? null : T.offers(me.pos.x, me.pos.z, 30).find((q) => q.id === J.id), at = over(J.id, 0.34); if (at) gather.sign = J.state === 'moment' ? (J.t > 1.2 ? { key: '', text: (nameOf(J.id) || 'It') + ' trusts you', dull: false, up: 0, aside: 34, at } : null) : o && !o.tame && o.trust > 0 ? { key: '', text: (o.eats === 'meat' ? moreMeals : moreWord)(handfulsLeft(o.trust, o.needs)), dull: false, up: 0, aside: 34, at } : null; }
       if (id && T.of(id)?.tame) { near = { beast: id }; for (const f of seconds) { const q = f(id); if (q && second.length < (q.code ? 3 : 2)) second.push(q); } }
-      more.forEach((P, i) => { const q = second[i]; if (q) { P.set(input.touch ? 'Tap' : q.letter || LETTERS[i], q.text, !!q.dull); P.hang(camera, g.at, g.up || 0, H(), g.aside || 0); V.set(0, -1, 0).applyQuaternion(camera.quaternion); P.panel.group.position.addScaledVector(V, P.panel.group.scale.x * 50 * (i + 1)); } P.panel.show(!!q && !carry.open); P.panel.update(dt); });
+      if (g) g.below = second.length * 50;
+      more.forEach((P, i) => { const q = second[i]; if (q) { P.set(input.touch ? 'Tap' : q.letter || LETTERS[i], q.text, !!q.dull); P.hang(camera, g.at, g.up || 0, H(), g.aside || 0, g.below); V.set(0, -1, 0).applyQuaternion(camera.quaternion); P.panel.group.position.addScaledVector(V, P.panel.group.scale.x * 50 * (i + 1)); } P.panel.show(!!q && !carry.open); P.panel.update(dt); });
       markers(dt);
     },
     // (P: the page, its pack and your hands let go at once; what it has in its mouth it eats, and pays for. The word about its page is said when you are back)

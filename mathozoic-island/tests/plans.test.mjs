@@ -84,6 +84,11 @@ test('Undo goes back a post at a time and opens a ring again; Clear takes the li
   const P = plans(); draw(P, AWAY); P.click(AWAY[0]); P.undo(); assert.equal(P.runs[0].closed, false); assert.equal(P.now, P.runs[0]); assert.equal(P.all().some((p) => p.gate), false); for (let i = 0; i < 4; i++) P.undo(); assert.equal(P.any, false); assert.equal(P.canUndo, false);
   draw(P, AWAY); P.click(AWAY[0]); draw(P, [[60, 60], [66, 60]]); P.build(P.runs[0], 0); P.build(P.runs[0], 1); P.clear(); assert.equal(P.runs.length, 1); assert.equal(P.need().pieces, 2); assert.equal(P.need().left.pieces, 0); assert.equal(P.canClear, false);
 });
+// (seven taps, 233 m of it, and one tap on Clear beside the gate's button)
+test('Undo brings back what Clear took away, a wall half built as it was; not once something else has been done', () => {
+  const P = plans(); draw(P, AWAY); P.click(AWAY[0]); draw(P, [[60, 60], [66, 60]]); P.build(P.runs[0], 0); P.build(P.runs[0], 1); const was = JSON.stringify(P.plain()), n = P.need().left.pieces; assert.ok(n > 4); P.clear(); assert.equal(P.need().left.pieces, 0); assert.equal(P.canUndo, true); assert.equal(P.undo(), true); assert.equal(JSON.stringify(P.plain()), was); assert.equal(P.need().left.pieces, n);
+  P.clear(); P.clear(); P.undo(); assert.equal(P.need().left.pieces, n, 'Clear pressed twice'); P.clear(); P.click([80, 80]); P.undo(); assert.equal(P.need().left.pieces, 0, 'something new was begun'); P.clear(); P.leave(); assert.equal(P.canUndo, false);
+});
 test('a side too short for a bay, a click on the same spot, one on the lab\'s roof', () => { const P = plans(); assert.equal(P.click([3, 2]), null); P.click([40, 40]); assert.equal(P.click([41, 40]), 'post'); assert.equal(P.runs[0].pieces.length, 1); assert.equal(P.click([41.1, 40]), 'end'); });
 test('kept and opened again: points, gate, what stands, what is wanted no more, and the line being drawn', () => {
   const P = plans(); draw(P, AWAY); P.click(AWAY[0]); const R = P.runs[0]; P.gate(R, 9); P.build(R, 0); P.build(R, 1); P.gate(R, 3); const g = R.pieces.find((p) => p.gate).n; P.build(R, g); P.I.api.open(R.pieces[g].id); R.paid = true; R.asked.push('logs:20'); R.off.add(8); P.look(); draw(P, [[60, 60], [66, 60], [66, 70]]);

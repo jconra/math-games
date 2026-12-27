@@ -4,7 +4,7 @@
 //   const Q = makePrompt(parent)      Q.panel: the hologram (holo.js Panel): Q.panel.show(on), .update(dt), .meet(ray)
 //   Q.set(key, text, dull)            'E' or 'Tap', and what it does (a line end in it: a second line, for a narrow screen); dull (or no key): nothing to do
 //                                     just now, it only tells you something, so no key is drawn: a key is shown only where it does something
-//   Q.hang(camera, at, up, H, aside)  each frame: up metres over the point `at`, on a screen H pixels high, `aside` pixels to its right
+//   Q.hang(camera, at, up, H, aside, below)  each frame: up metres over the point `at`, on a screen H pixels high, `aside` pixels to its right; below: so many points of other signs hang under it, and stay on the screen too
 import * as THREE from 'three';
 import { Panel, keepIn } from './holo.js?v=10';
 import { drawFrame, outline, glow, INK } from './frame.js?v=1';
@@ -22,5 +22,5 @@ export function makePrompt(parent) {
     write(g, key, kw / 2, 28, key.length > 1 ? 13 : 17, { align: 'center', colour: '#ffffff', weight: 1.25 }); words(kw + 12); } }); parent.add(panel.group); panel.speed = 7;
   return { panel, get key() { return key; },
     set(k, text, dull = false) { if (k === key && text === label && dull === off) return; key = k; label = text; off = dull; kw = dull || !k ? 0 : k.length > 1 ? widthOf(k, 13) + 24 : 40; const L = text.split('\n'), w = (kw ? kw + 12 : 16) + Math.max(...L.map((t) => widthOf(t, 14))) + 18, h = 40 + 20 * (L.length - 1); if (Math.abs(w - wide) > 0.5 || h !== high) { wide = w; high = h; panel.size(w, h); } panel.dirty = true; },
-    hang(camera, at, up, H, aside = 0) { V.set(at.x, at.y + up, at.z); const s = pxAt(camera, V, H) * 1.05; R.set(1, 0, 0).applyQuaternion(camera.quaternion); panel.group.position.copy(V).addScaledVector(R, (panel.w / 2 + aside) * s); const k = keepIn(panel, camera, s); panel.group.quaternion.copy(camera.quaternion); panel.group.scale.setScalar(s * k); } };
+    hang(camera, at, up, H, aside = 0, below = 0) { V.set(at.x, at.y + up, at.z); const s = pxAt(camera, V, H) * 1.05; R.set(1, 0, 0).applyQuaternion(camera.quaternion); panel.group.position.copy(V).addScaledVector(R, (panel.w / 2 + aside) * s); const k = keepIn(panel, camera, s, below); panel.group.quaternion.copy(camera.quaternion); panel.group.scale.setScalar(s * k); } };
 }

@@ -98,10 +98,13 @@ export function makePlans({ fence, lab = null, near = () => [0, 0], saved = null
     if (same(A.p, P[P.length - 1], REACH.least) || P.length >= REACH.corners) return null; P.push(A.p); look(R); if (!A.wall && !A.joins) return 'post';
     const n = R.gates.length; if (!gates()) { P.pop(); look(R); return null; } now = null; fresh = R; return R.gates.length > n || runs.some((q) => q !== R && q.gates.length) ? 'ring' : 'end';
   }
+  // (what Clear took away comes back with Undo, till something else is done: one tap beside the gate's button wiped out 233 m that a player had drawn with seven)
+  let wiped = null; const ends1 = (f) => (...a) => { const r = f(...a); if (r) wiped = null; return r; };
   function undo() {
-    cursor = fresh = null; said = ''; const R = now || runs.filter((r) => !r.id).pop(); if (!R) return false; if (!now) { now = R; if (R.closed) { R.closed = false; R.gates = []; look(R); return true; } } R.points.pop(); R.gates = []; if (R.points.length) { look(R); if (R.points.length > 1) gates(); } else drop(R); return true;
+    cursor = fresh = null; said = ''; if (wiped) { const W = wiped; wiped = null; runs.splice(0, runs.length, ...W.runs); for (const [R, off, to] of W.stand) { R.off = off; R.to = to; } now = W.now; for (const R of runs) look(R); return true; } const R = now || runs.filter((r) => !r.id).pop(); if (!R) return false; if (!now) { now = R; if (R.closed) { R.closed = false; R.gates = []; look(R); return true; } } R.points.pop(); R.gates = []; if (R.points.length) { look(R); if (R.points.length > 1) gates(); } else drop(R); return true;
   }
-  function clear() { cursor = fresh = null; said = ''; for (const R of [...runs]) if (!R.id) drop(R); else { R.to.clear(); for (const p of R.pieces) if (!p.built) for (let k = 0; k < p.bays; k++) R.off.add(p.bay + k); } now = null; for (const R of runs) look(R); }
+  const canClear = () => runs.some((R) => R.pieces.some(left) || R.points.length < 2);
+  function clear() { if (!canClear()) return; cursor = fresh = null; said = ''; wiped = { now, runs: [...runs], stand: runs.filter((R) => R.id).map((R) => [R, new Set(R.off), new Map(R.to)]) }; for (const R of [...runs]) if (!R.id) drop(R); else { R.to.clear(); for (const p of R.pieces) if (!p.built) for (let k = 0; k < p.bays; k++) R.off.add(p.bay + k); } now = null; for (const R of runs) look(R); }
 
   // ── the tools ──
   function at(p, want = () => true) { let best = null, least = REACH.on; for (const R of runs) for (const q of R.pieces) { if (q.off || !want(q)) continue; const ex = q.b[0] - q.a[0], ez = q.b[1] - q.a[1], l = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((p[0] - q.a[0]) * ex + (p[1] - q.a[1]) * ez) / l)), d = Math.hypot(p[0] - q.a[0] - ex * t, p[1] - q.a[1] - ez * t); if (d < least) { least = d; best = { run: R, piece: q }; } } return best; }
@@ -191,9 +194,9 @@ export function makePlans({ fence, lab = null, near = () => [0, 0], saved = null
     for (const id of known) if (!taken.has(id)) { const b = fence.run(id), R = one(b.points.map((p) => [...p])); R.closed = b.closed; R.look = b.look; R.id = id; R.gates = b.pieces.filter((p) => p.gate).map((p) => [p.bay, p.bays]); if (b.pieces.some((p) => p.built)) runs.push(look(R)); else fence.forget(id); } gates(); said = '';
   }
   open(saved);
-  return { runs, get now() { return now; }, get made() { return made; }, get said() { return said; }, choose, better, gateAt, get cursor() { return cursor; }, get ghost() { return ghost; }, look() { for (const R of runs) look(R); }, point, click, undo, clear, at, gate, side, down, next, halted, here, after, build, cost, owes, need: () => need(ghost && now ? { pieces: [...now.pieces, ...ghost.pieces] } : null), light, plain, all,
+  return { runs, get now() { return now; }, get made() { return made; }, get said() { return said; }, choose, better: ends1(better), gateAt, get cursor() { return cursor; }, get ghost() { return ghost; }, look() { for (const R of runs) look(R); }, point, click: ends1(click), undo, clear, at, gate: ends1(gate), side, down: ends1(down), next, halted, here, after, build: ends1(build), cost, owes, need: () => need(ghost && now ? { pieces: [...now.pieces, ...ghost.pieces] } : null), light, plain, all,
     // (leaving the view from above: a line of one post is nothing)
     // (planning is shut: the line being drawn ends where its last post is; a click on that post goes on from it)
-    leave() { cursor = ghost = fresh = null; const R = now; if (!R) return; if (R.points.length < 2) { drop(R); return; } now = null; while (R.points.length > 1 && !gates()) { R.points.pop(); look(R); } }, get canUndo() { return !!now || runs.some((R) => !R.id); }, get canClear() { return runs.some((R) => R.pieces.some(left) || R.points.length < 2); }, get any() { return runs.length > 0; } };
+    leave() { cursor = ghost = fresh = wiped = null; const R = now; if (!R) return; if (R.points.length < 2) { drop(R); return; } now = null; while (R.points.length > 1 && !gates()) { R.points.pop(); look(R); } }, get canUndo() { return !!wiped || !!now || runs.some((R) => !R.id); }, get canClear() { return canClear(); }, get any() { return runs.length > 0; } };
 }
 export { BAY };

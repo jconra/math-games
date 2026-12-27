@@ -22,7 +22,7 @@ import { askTrips, wanted } from './ordersum.js?v=7';
 import { next, makeHints, BUILDS } from './next.js?v=4';
 import { handy } from './plans.js?v=8';
 import { inIt } from './batch.js?v=7';
-import { takeOut, wants, meantFor } from './stores.js?v=7';
+import { takeOut, wants, meantFor, makeOut } from './stores.js?v=7';
 import { wrap, tooThick } from './reach.js?v=15';
 
 const NONE = { x: 0, y: 0, mag: 0 }, DIGITS = [1, 2, 3, 4, 5, 6], len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -125,13 +125,15 @@ export async function make(G) {
   }
 
   // ── small help nobody asked for ── a full pack: some of it over to them as light, to the crate, and back; hungry: berries
+  const RAWS = ['wood', 'stone', 'rock', 'ore', 'copperore'], own = makeOut(RAWS);
   function helps(dt) {
-    if ((helped -= dt) > 0 || away || order || ahead || carrying || G.indoors(me.pos) || gather.busy || carry.beam.busy || len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 6) return; helped = 1.5; const s = S();
+    const box = S()?.crate, open1 = !!box?.up; own.step(open1 && !box.at?.guest, (id) => count(carry.inv, id));
+    if ((helped -= dt) > 0 || away || open1 || order || ahead || carrying || G.indoors(me.pos) || gather.busy || carry.beam.busy || len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 6) return; helped = 1.5; const s = S();
     if (carry.vital.food < R.helps.hungry && !count(carry.inv, 'berries') && count(J.pack, 'berries') && carry.fits('berries', 1)) { const n = carry.fits('berries', Math.min(R.helps.hands, count(J.pack, 'berries'))); takeOut(J.pack, 'berries', n); say('lets eat', { text: 'Have some berries.' }); carry.take('berries', n, [partner.c.bones.WristR.getWorldPosition(new THREE.Vector3()).toArray()], { spread: [0.1, 0.05, 0.1] }); helped = R.helps.every; G.saved(); return; }
     // (what they still have on them from a job that is over: to a crate that is near, else to you)
-    const own = J.pack.slots.find((q) => q && q.id !== 'berries'); if (own) { const c = J.crateFor(own.id, 1), to = c && len([c.b.x, c.b.z], [me.pos.x, me.pos.z]) < R.helps.crate && J.beside(c.b); if (to) carrying = { c, to, id: own.id, n: Math.min(own.n, room(c.box, own.id)), t: 0 }; else if (carry.fits(own.id, own.n) >= own.n) { const { id, n } = own; takeOut(J.pack, id, n); carry.take(id, n, [partner.c.bones.WristR.getWorldPosition(new THREE.Vector3()).toArray()], { spread: [0.2, 0.1, 0.2] }); G.saved(); } else helped = R.helps.every; return; }
+    const over1 = J.pack.slots.find((q) => q && q.id !== 'berries'); if (over1) { const c = J.crateFor(over1.id, 1), to = c && len([c.b.x, c.b.z], [me.pos.x, me.pos.z]) < R.helps.crate && J.beside(c.b); if (to) carrying = { c, to, id: over1.id, n: Math.min(over1.n, room(c.box, over1.id)), t: 0 }; else if (carry.fits(over1.id, over1.n) >= over1.n) { const { id, n } = over1; takeOut(J.pack, id, n); carry.take(id, n, [partner.c.bones.WristR.getWorldPosition(new THREE.Vector3()).toArray()], { spread: [0.2, 0.1, 0.2] }); G.saved(); } else helped = R.helps.every; return; }
     // (what is raw and heaviest of it, as much as they can carry: but not what something you have planned still wants. Ten logs for a water wheel, and half of them went back to the crate four times over)
-    if (carry.fits('wood', 2) > 1) return; const meant = meantFor([...(s?.recs?.values() || [])], base.plans.need?.().left.of), raw = ['wood', 'stone', 'rock', 'ore', 'copperore'].map((id) => [id, count(carry.inv, id) - (meant[id] || 0)]).sort((a, b) => b[1] - a[1])[0]; if (!raw || raw[1] < 6) return; const c = s && J.crateFor(raw[0], 1); if (!c || len([c.b.x, c.b.z], [me.pos.x, me.pos.z]) > R.helps.crate) return; const to = J.beside(c.b); if (!to) return;
+    if (carry.fits('wood', 2) > 1) return; const meant = meantFor([...(s?.recs?.values() || [])], base.plans.need?.().left.of), raw = RAWS.map((id) => [id, count(carry.inv, id) - Math.max(meant[id] || 0, own.out[id] || 0)]).sort((a, b) => b[1] - a[1])[0]; if (!raw || raw[1] < 6) return; const c = s && J.crateFor(raw[0], 1); if (!c || len([c.b.x, c.b.z], [me.pos.x, me.pos.z]) > R.helps.crate) return; const to = J.beside(c.b); if (!to) return;
     const n = Math.min(R.load[raw[0]] || 8, Math.ceil(raw[1] / 2), room(c.box, raw[0])); if (n < 2) return; takeOut(carry.inv, raw[0], n); carry.A.changed(); add(J.pack, raw[0], n); s.fly([{ id: raw[0], n, from: null }], () => partner.c.bones.WristR.getWorldPosition(new THREE.Vector3())); say('ill put it away', { text: "I'll put it away" }); carrying = { c, to, id: raw[0], n, t: 1.1 }; G.saved();
   }
   function carries(dt, others) {

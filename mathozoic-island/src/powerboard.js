@@ -15,6 +15,7 @@ import { POWER } from './rules_power.js?v=1';
 import './powerlook.js?v=2';
 
 // (the lab's plan, metres: the desk's edge and its top, where you stand at it, where the sheet stands, your partner's place)
+const IN = new THREE.Vector3(), RT = new THREE.Vector3(), ASIDE = 0.18;
 const DESK = { x: 0, z: 6.95, half: 1.15, top: 0.86 }, STAND = [0, 7.72], SHEET = [0, 1.5, 6.62], BESIDE = [-1.15, 8.35], NONE = { x: 0, y: 0, mag: 0 };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), WALKS = ['KeyW', 'KeyA', 'KeyS', 'KeyD'], ARROWS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 
@@ -98,7 +99,10 @@ export function makeBoard(G, P) {
   // ── where it stands, and how big ── across the most of the screen that is left clear round it
   function place() {
     const s = camera.aspect < 0.9, c = at(SHEET), A = G.carry.A, Z = s ? null : lowOf(A.W, A.H, { top: 0, high: 364 }), wide = Z ? Z.w : s ? 400 : 960, h = Z ? Z.h : high(s); if (!!Z !== !!low) sheet.dirty = true; low = Z; if (s !== tall || sheet.w !== wide || sheet.h !== h) { tall = s; sheet.size(wide, h); sheet.dirty = true; } const d = 1.1, Hv = 2 * d * Math.tan(camera.fov * Math.PI / 360), k = Math.min(Hv * camera.aspect * 0.93 / (sheet.w + 20), Hv * 0.86 / ((s ? 742 : 540) + 20)), e = low && clamp(camera.position.distanceTo(c), 0.9, 1.25);
-    sheet.group.position.copy(c); sheet.group.rotation.set(-Math.atan2(me.pos.y + 1.62 - c.y, d), facing() + Math.PI, 0, 'YXZ'); sheet.group.scale.setScalar(low ? 2 * e * Math.tan(camera.fov * Math.PI / 360) * low.k / A.H : k); sheet.group.updateMatrixWorld(true); cone.set?.(at([DESK.x, DESK.top, DESK.z - 0.12]), sheet); cone.group.visible = sheet.group.visible;
+    sheet.group.position.copy(c); sheet.group.rotation.set(-Math.atan2(me.pos.y + 1.62 - c.y, d), facing() + Math.PI, 0, 'YXZ'); sheet.group.scale.setScalar(low ? 2 * e * Math.tan(camera.fov * Math.PI / 360) * low.k / A.H : k);
+    // (on an upright phone it is as wide as the screen: a step beside the middle of the desk, and its right edge was off it. So far it is moved to where you look from, and no farther: it hangs over the desk)
+    if (s) { IN.copy(c).applyMatrix4(camera.matrixWorldInverse); const half = -IN.z * Math.tan(camera.fov * Math.PI / 360) * camera.aspect, room = Math.max(0, half - sheet.w / 2 * k - 0.01); sheet.group.position.addScaledVector(RT.set(1, 0, 0).applyQuaternion(camera.quaternion).setY(0), clamp(clamp(IN.x, -room, room) - IN.x, -ASIDE, ASIDE)); }
+    sheet.group.updateMatrixWorld(true); cone.set?.(at([DESK.x, DESK.top, DESK.z - 0.12]), sheet); cone.group.visible = sheet.group.visible;
   }
 
   // ── up and down ──

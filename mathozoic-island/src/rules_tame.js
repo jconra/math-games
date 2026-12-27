@@ -4,7 +4,7 @@ export const TAME = {
   // how long it takes till one trusts you: by its size, a small one 3 handfuls, a Triceratops 8
   way: 'size',
   // how near its mouth the sign comes up (metres): for berries, for one of yours, and for why it will not eat just now
-  near: { feed: 8, yours: 3.6, why: 4.5, beside: 3 },          // (beside: or so near its side, for one so long that its mouth is farther off than that)
+  near: { feed: 8, yours: 3.6, why: 4.5, beside: 3, heels: 1.4 },          // (heels: so much farther off it counts, for its sign, as soon as there is something else by you to use: reach.js. beside: or so near its side, for one so long that its mouth is farther off than that)
   // metres from its mouth, as it feeds, to your palm when you have come round to its head: while it does not know you, and when it trusts you (it comes that last step to the hand)
   gap: [0.8, 0.45],
   // seconds: the ring with the math off; from a mouthful to the question, and to the next handful; how long your hand is out for one that does not come nearer (while it looks at you, twice that)
