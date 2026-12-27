@@ -45,7 +45,7 @@ BUILD.copperore = (m) => {
 BUILD.meat = (m) => { m.at(T(-0.1, -0.02, 0, 0, 0, 0.9)); m.lathe([[0.02, -0.46], [0.2, -0.42], [0.31, -0.24], [0.32, -0.04], [0.24, 0.16], [0.12, 0.3], [0.06, 0.34]], 10, C.leather, { eu: 5, u: 2, v: 2 }); m.end(); const a = V(-0.36, 0.17, 0), b = V(-0.6, 0.36, 0); rod(m, a, b, 0.055, 0.05, C.white, { n: 7, eu: 7 }); ball(m, -0.6, 0.44, 0, 0.075, C.white, { n: 7, k: 3 }); ball(m, -0.68, 0.34, 0, 0.075, C.white, { n: 7, k: 3 }); };
 // fish: nose to the left, a deep body that comes to a point, its tail in two lobes, a fin on its back and one under it, an eye and the line of its gill
 BUILD.fish = (m) => {
-  m.at(T(0, 0, 0, 0, -0.35, 0.12)); const P0 = [[-0.7, 0.012, 0.01, -0.02], [-0.64, 0.07, 0.045, -0.015], [-0.52, 0.14, 0.085, 0], [-0.32, 0.205, 0.115, 0.01], [-0.06, 0.21, 0.11, 0.01], [0.2, 0.15, 0.078, 0], [0.42, 0.08, 0.042, 0], [0.54, 0.055, 0.02, 0]];
+  m.at(T(0, 0, 0, 0, 0, 0.12)); const P0 = [[-0.7, 0.012, 0.01, -0.02], [-0.64, 0.07, 0.045, -0.015], [-0.52, 0.14, 0.085, 0], [-0.32, 0.205, 0.115, 0.01], [-0.06, 0.21, 0.11, 0.01], [0.2, 0.15, 0.078, 0], [0.42, 0.08, 0.042, 0], [0.54, 0.055, 0.02, 0]];
   m.skin(P0.map(([x, h, w, y]) => Array.from({ length: 12 }, (_, i) => V(x, y + Math.cos(i / 12 * TAU) * h, Math.sin(i / 12 * TAU) * w))), C.flint, { eu: 3, u: 2, v: 2 });
   const fin = (...q) => { for (const z of [0.012, -0.012]) { const L = q.map(([x, y]) => V(x, y, z)); if (z < 0) L.reverse(); m.quad(L[0], L[1], L[2], L[3], C.leather); } };
   fin([0.5, 0.045], [0.56, 0], [0.68, 0.02], [0.8, 0.24]); fin([0.56, 0], [0.5, -0.045], [0.8, -0.24], [0.68, -0.02]); fin([-0.3, 0.2], [0.16, 0.15], [0.12, 0.23], [-0.12, 0.34]); fin([0.22, -0.13], [0.02, -0.18], [0.12, -0.3], [0.24, -0.23]);
@@ -167,6 +167,6 @@ PIECES.rope = [0, 1, 2, 3].map(turnOf);
 for (const id of ['pick', 'rope']) PIECES[id].forEach((f, i) => { BUILD[id + '/' + i] = (m) => f(m, null); });
 HELD.spear = (m) => { for (const f of PIECES.spear) f(m, TOOLS.spear); };
 Object.assign(HELD, { pick: (m) => stonepick(m, 1), ironpick, ironaxe, bow, rifle, gauss: (m) => { m.at(T(0, 0, 0, 0, 0, -Math.PI / 2)); gauss(m); m.end(); } });
-for (const id of ['pick', 'ironpick', 'bow', 'arrow', 'rifle', 'gauss', 'ballista']) SWAY.add(id);
+for (const id of ['pick', 'ironpick', 'bow', 'arrow', 'rifle', 'gauss', 'ballista', 'fish']) SWAY.add(id);
 // (a thing nobody has drawn yet)
 for (const id in ITEMS) BUILD[id] ||= (m) => { box(m, 0, 0, 0, 0.6, 0.5, 0.6, C.wood); }
