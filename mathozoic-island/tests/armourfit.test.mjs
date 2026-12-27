@@ -1,5 +1,5 @@
 // The armour on a real body of the crew kit (src/armourfit.js), with no page: node --test mathozoic-island/tests/armourfit.test.mjs
-import test from 'node:test'; import assert from 'node:assert/strict'; import { there, ask, world } from './weaponsworld.mjs';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { there, ask, world } from './weaponsworld.mjs';
 const skip = there ? false : 'three.js not found (set THREE_DIR): NOT checked';
 let made = null; const body = async () => { if (made) return made; const W = await world({ inv: [] }), T = await import('three'), F = await ask('mathozoic-island/src/armourfit.js'), A = await F.loadArmour(), c = W.me.c, D = F.dressing(c, A); return (made = { T, F, A, c, D }); };
 const pose = ({ c, D }, name, secs) => { c.play(name, { fade: 0 }); c.person.cur.time = 0; for (let i = 0; i < secs * 30; i++) { c.update(1 / 30); c.root.updateMatrixWorld(true); D.step(1 / 30); } c.root.updateMatrixWorld(true); };
@@ -37,4 +37,10 @@ test('your own arms: cut once and not again as a piece goes on or off, their sle
   put(['chest', 'kilt']); assert.equal(sleeve.geometry.attributes.position, bare.attributes.position, 'the chest plate reaches into the sleeve'); assert.equal(arms.list.length, meshes.length);
   put(['helmet', 'chest', 'bracers', 'kilt']); assert.notEqual(sleeve.geometry.attributes.position, bare.attributes.position); assert.ok(arms.list.length > meshes.length, 'no bracers on them'); assert.ok(meshes.every((q, i) => q.parent && q.geometry.index === cut[i]), 'cut again');
   put([]); assert.equal(sleeve.geometry.attributes.position, bare.attributes.position); assert.deepEqual(arms.list.map((e) => e.q), meshes);
+});
+test('sat in the canoe, a wall on both sides, no plate reaches as far as the rim; on a chair they lie beside the thigh as before; and the canoe says so', { skip }, async () => {
+  const { T, F, A } = await body(), K = await ask('pi-nebula/kit/crew.js'), R = await ask('mathozoic-island/src/cast.js'), { HULL, rimAt } = await ask('mathozoic-island/src/canoesum.js'), lib = await K.loadCrew(), v = new T.Vector3(), h = new T.Vector3(), rim = rimAt(HULL.bench[0])[0];
+  for (const who of ['sam', 's4']) { const c = await K.makeCrew(lib, R.recipeOf(who)), D = F.dressing(c, A); D.wear(['kilt']); const reach = (walls) => { c.walls = walls; c.play('Sit_Listen', { fade: 0 }); c.person.cur.time = 0; for (let i = 0; i < 45; i++) { c.update(1 / 30); c.root.updateMatrixWorld(true); D.step(1 / 30); } c.root.updateMatrixWorld(true); c.bones.Hips.getWorldPosition(h); let out = 0; const m = D.group('kilt')[0]; for (let i = 0; i < m.geometry.attributes.position.count; i++) { m.getVertexPosition(i, v); out = Math.max(out, Math.abs(v.applyMatrix4(m.matrixWorld).x - h.x)); } return out; };
+    const open = reach(0), walled = reach(1); assert.ok(open > rim, `${who}: nothing was in the way, ${open}`); assert.ok(walled < rim - 0.03, `${who}: ${walled} of ${rim}`); D.wear([]); }
+  const src = readFileSync(new URL('../src/canoe.js', import.meta.url), 'utf8'); assert.match(src, /P\.c\.walls = clamp\(take \* 3\)/); assert.match(src, /undo = \(P\) => \{ P\.c\.walls = 0;/);
 });
