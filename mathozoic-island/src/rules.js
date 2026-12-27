@@ -24,7 +24,8 @@ export const RULES = {
   // (one more, that is no number: a gathering question's sizes come from the step you are on in the math, mathwood-valley/src/math/gathering.js deal, and
   // never from the tree you stand at; its wood does)
   // STAND-IN: what a tree gives, by how thick it is (metres from its middle to its bark): [this thin, so many logs] to [this thick, so many]
-  wood: { thin: [0.15, 2], thick: [1.0, 8] },
+  // (2 to 8 until 2026-12-27; a trunk half a metre through and fifteen metres tall is five or six logs, and a wall round the lab has to be an afternoon's work and not a week's)
+  wood: { thin: [0.15, 3], thick: [1.0, 12] },
   // DECIDED 2026-12-26 ("B: as now: up to the middle tree. About half the trees where you land can be cut"): the thickest trunk each axe goes through, in metres from its middle to its bark (an axe not named here cuts any). The game's maker, 2026-12-25: "a stone
   // axe only cuts thin trees, and a thick one needs a better axe". A question's numbers have nothing to do with it: they fit the player
   cuts: { axe: 0.35 },
