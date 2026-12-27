@@ -10,11 +10,10 @@ import { makeNet, NET } from './netsum.js?v=1';
 import { launch, step as fly, speedFor } from './flight.js?v=2';
 import { ropeStuff } from './rope.js?v=1';
 import { NETTED } from './quality.js?v=16';
+import { OVER } from './rules_weapons.js?v=3';
 import { count } from '../../labs/holo-ui/logic.js?v=9';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), V = new THREE.Vector3(), Q = new THREE.Quaternion(), ease = (u) => { u = clamp(u); return u * u * (3 - 2 * u); };
-// STAND-INS: seconds the last of its way takes, to over the middle of the back, and so many metres above it; metres its middle may be to a side of an animal and still come down over it, and how near it falls beside one that then has it over it; seconds a big one takes to shake it off; how near you stand to take it up
-const OVER = { side: 0.75, beside: 1.5, high: 1.5, comes: 0.26, clear: 0.42, shakes: 1.6, reach: 1.5, off: 2.2, seen: 70, deep: 0.8 };
 
 // THE ROPES OF IT AS THEY ARE DRAWN: three-sided, all in one mesh, laid afresh while it moves
 function netMesh(N) {
