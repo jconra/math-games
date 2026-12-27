@@ -46,6 +46,9 @@ test('how long it still takes goes down to nothing, and up again when it is pick
   const { S, A } = stand(), id = A.put('bush', 10, 20), t = A.put('tree', 14, 20), n = numberOf(id, 'b'), m = numberOf(t); let was = 1e9; const each = (f) => { for (let k = 0; k < 60; k++) { S.tick(0.1); for (const r of [n, m]) if (S.sprout(r) >= 1) S.grownUp(r); f(); } };
   each(() => { const d = A.get(t).days; assert.ok(d <= was + 1e-9); was = d; }); assert.equal(A.get(id).days, 0); assert.equal(A.get(id).ripe, 1); assert.equal(A.get(t).days, 0); assert.equal(A.get(t).ripe, 1); S.pick(n); assert.ok(Math.abs(A.get(id).days - DAYS.berries) < 1e-9); assert.equal(A.get(id).ripe, 0); assert.equal(A.pick(id), null, 'a bush is picked as any bush');
 });
+test('for trying: made older once it is grown, its berries and its fruit are older too', () => {
+  const { S, A } = stand(), id = A.put('bush', 10, 20), t = A.put('tree', 14, 20); A.age(id, DAYS.bush); S.grownUp(numberOf(id, 'b')); assert.equal(A.get(id).ripe, 0); A.age(id, DAYS.bush + DAYS.berries + 0.01); assert.equal(A.get(id).ripe, 1); A.age(t, DAYS.tree); S.grownUp(numberOf(t)); A.age(t, DAYS.tree + DAYS.fruit + 0.01); assert.equal(A.get(t).ripe, 1);
+});
 test('where a plant grows: on earth; not in water, on sand or on rock, and it says so', () => {
   const { A } = stand(), said = new Map(); const m = Math.round(Math.sqrt(L.kind.length)); let k = 0; for (let x = -900; x <= 900; x += 13) for (let z = -900; z <= 900; z += 13) { const c = L.cellAt(x, z); if (c < 0) continue; k++; const why = A.can(x, z); if (!said.has(L.kind[c])) said.set(L.kind[c], why); assert.equal(said.get(L.kind[c]), why); }
   assert.ok(k > 500 && m > 10); assert.equal(said.get(2), ''); assert.match(said.get(0), /wet/); if (said.has(1)) assert.match(said.get(1), /sand/);

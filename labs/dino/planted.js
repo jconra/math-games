@@ -32,7 +32,7 @@ export function makePlanted({ L, store, heightAt, plants, felled, work = NOTHING
     // (the dug earth: round each, or one bed under a whole row)
     beds: (yes) => work.beds(yes),
     // (for trying: as if it had been planted so many of the island's days ago)
-    age(id, days) { const r = recOf(id); if (r) { r.at = store.now - days; changed(); } },
+    age(id, days) { const r = recOf(id); if (!r) return; r.at = store.now - days; if (r.up) { r.up = false; store.grownUp(r.n); } changed(); },          // (one that is grown already: its berries or its fruit are counted from then as well)
     near: (x, z, reach) => all().filter((r) => Math.hypot(r.x - x, r.z - z) < reach + 0.7).map(tell), list: () => all().map(tell), get: (id) => { const r = recOf(id); return r ? tell(r) : null; },
     pick(id, secs = 1.6) {
       const r = recOf(id); if (!r || r.kind === 'berry' || store.fruit(r.n) < 1) return null; const s = plants()?.spot(r.n); if (!s) return null; const places = work.places(s); store.pluck(r.n); work.going(r.n, secs); return { id, x: s.x, y: s.y, z: s.z, height: s.height, places };

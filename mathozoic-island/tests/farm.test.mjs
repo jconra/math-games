@@ -1,12 +1,12 @@
 // The garden's own questions and numbers (farmsum.js, rules_farm.js): node --test mathozoic-island/tests/farm.test.mjs
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { askPlanting, shapeOf, pour } from '../src/farmsum.js';
+import { askPlanting, shapeOf, pour, plantOne } from '../src/farmsum.js';
 import { FARM } from '../src/rules_farm.js';
 import { BUILDINGS, GOODS, FROM } from '../src/rules_things.js';
 import { ITEMS } from '../src/goods.js?v=2';
-import { berriesOf } from '../src/reach.js';
-import { DAYS } from '../../labs/dino/gather.js';
+import { berriesOf, axeAt } from '../src/reach.js';
+import { DAYS, SOWN, treeId } from '../../labs/dino/gather.js';
 import { BUSH } from '../../labs/dino/planted.js';
 
 const seeded = (s) => () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296), each = BUILDINGS.bush.of;
@@ -34,3 +34,8 @@ test('the trough takes all you have up to what it holds and never more, and it h
   assert.equal(pour(24, 0), 24); assert.equal(pour(200, 0), FARM.trough); assert.equal(pour(24, FARM.trough - 5), 5); assert.equal(pour(24, FARM.trough), 0); assert.equal(pour(24, FARM.trough + 9), 0); assert.equal(pour(0, 10), 0); assert.equal(pour(3.7, 0), 3);
   const drawn = /BERRY = \{[^}]*trough: (\d+)/.exec(readFileSync(new URL('../../labs/dino/tamework.js', import.meta.url), 'utf8')); assert.equal(+drawn[1], FARM.trough);
 });
+test('a bush is in the ground and its berries out of the pack in one step, or neither: walking off or shutting the page in the middle costs nothing', () => {
+  const page = (berries, room) => { const W = { berries, planted: [] }; W.press = () => plantOne({ put: () => (room ? (W.planted.push('b1'), 'b1') : null), spend: () => (W.berries >= each.berries ? ((W.berries -= each.berries), ['pack']) : null), undo: (id) => W.planted.splice(W.planted.indexOf(id), 1) }); return W; };
+  const ok = page(24, true); assert.deepEqual(ok.press(), { id: 'b1', from: ['pack'] }); assert.equal(ok.berries, 14); assert.equal(ok.planted.length, 1); const full = page(24, false); assert.equal(full.press(), null); assert.equal(full.berries, 24, 'no room for a plant, and it is paid for'); const poor = page(4, true); assert.equal(poor.press(), null); assert.equal(poor.planted.length, 0, 'a bush for nothing');
+});
+test('no axe is put to a tree you planted, grown or young; to a wild one it is', () => { assert.equal(axeAt({ id: treeId(812), wood: true }), true); assert.equal(axeAt({ id: treeId(812), wood: false }), false); for (const n of [0, 7]) assert.equal(axeAt({ id: treeId(SOWN + n), wood: true }), false); });

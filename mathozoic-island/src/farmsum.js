@@ -27,5 +27,7 @@ export function askPlanting({ what = 'bush', n, rows = 0, cols = 0, each = { ber
   };
   return { ...put(k, title, Q[k](), rand), sum: k };
 }
+// ONE PLANTED: it is in the ground and what it takes is out of your pack in the same step, or neither. put() -> its id or null; spend() -> the places it came from or null; undo(id). -> { id, from } or null
+export function plantOne({ put, spend, undo }) { const id = put(); if (!id) return null; const from = spend(); if (!from) { undo(id); return null; } return { id, from }; }
 // how many berries go into the trough now, of so many you have, with so many in it already
 export const pour = (have, has) => Math.max(0, Math.min(Math.floor(have), FARM.trough - has));

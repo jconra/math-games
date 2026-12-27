@@ -12,7 +12,7 @@ import { Maker, BUILD } from '../../labs/holo-ui/items.js?v=5';
 import { inside, BODY } from '../../labs/dino/walk.js?v=4';
 import { BUILDINGS } from './rules_things.js?v=2';
 import { FARM as R } from './rules_farm.js?v=1';
-import { askPlanting, shapeOf } from './farmsum.js?v=1';
+import { askPlanting, shapeOf, plantOne } from './farmsum.js?v=1';
 import { real } from './kinds.js?v=1';
 import { makeBend } from './bend.js?v=1';
 import { turnTo } from './people.js?v=8';
@@ -66,10 +66,12 @@ export async function make(G) {
   // ── the hand in the earth ── the berries go in as it first touches the ground; the second time the shoot is there
   function pressed(said) {
     if (!J) return; const q = J.list[J.i], hand = me.c.bones.WristL.getWorldPosition(new THREE.Vector3());
-    if (J.state === 'fruit') { if (said === 'dip' && !J.got) { J.got = true; const f = P.pick(q.id), n = Math.min(R.gives.tree, carry.fits('fig', R.gives.tree)); play('picked', hand); if (f) carry.take('fig', n, f.places.length ? f.places : [[q.x, q.y + 1.4, q.z]], { spread: [0.06, 0.06, 0.06], secs: 1.7 }); G.saved(); } if (said === 'done') J = null; return; }
-    if (said === 'dip' && !J.spent) { const L = S.spend(of(J.what), [q.x, q.z]); if (!L) { stop(); return; } J.spent = true; play('picked', hand); S.fly(L, () => new THREE.Vector3(q.x + (Math.random() - 0.5) * 0.14, floor(q.x, q.z) + 0.05, q.z + (Math.random() - 0.5) * 0.14)); return; }
-    if (said === 'dip' && !J.put) { const id = P.put(J.what, q.x, q.z); if (!id) { stop(); return; } J.put = id; if (q.kind) S.spent(q); play('part laid', hand); G.saved(); }
-    if (said === 'done') { if (J.put && ++J.i < J.list.length && enough(J.what, [q.x, q.z]) > 0) { J.spent = J.put = null; go(); } else J = null; }
+    if (J.state === 'fruit') { if (said === 'dip' && !J.got) { J.got = true; const f = P.pick(q.id), n = R.gives.tree; play('picked', hand); if (f) { const { left } = carry.take('fig', n, f.places.length ? f.places : [[q.x, q.y + 1.4, q.z]], { spread: [0.06, 0.06, 0.06], secs: 1.7 }); if (left > 0) carry.ground.put('fig', left, q.x + (me.pos.x - q.x) * 0.6, q.z + (me.pos.z - q.z) * 0.6); } G.saved(); } if (said === 'done') J = null; return; }
+    // (the shoot comes up under your hand from the first touch on; the second only firms the earth. Walk off in between, or shut the page: it is planted and paid for)
+    if (said === 'dip' && !J.put) {
+      const got = plantOne({ put: () => P.put(J.what, q.x, q.z), spend: () => S.spend(of(J.what), [q.x, q.z]), undo: (id) => P.take(id) }); if (!got) { stop(); return; } J.put = got.id; if (q.kind) S.spent(q); G.saved(); play('picked', hand); S.fly(got.from, () => new THREE.Vector3(q.x + (Math.random() - 0.5) * 0.14, floor(q.x, q.z) + 0.05, q.z + (Math.random() - 0.5) * 0.14)); return;
+    } if (said === 'dip') play('part laid', hand);
+    if (said === 'done') { if (J.put && ++J.i < J.list.length && enough(J.what, [q.x, q.z]) > 0) { J.put = null; go(); } else J = null; }
   }
 
   // ── on foot ──
@@ -118,5 +120,7 @@ export async function make(G) {
 
   gather.more.push(more); if (G.address?.get('bed') === 'B') P.beds?.(true);          // (?bed=B, to choose by: one strip of dug earth under the whole row)
   for (const t of (G.address?.get('planted') || '').split(',').filter(Boolean)) { const [what, r, f, age] = t.split(':'), x = lab.x + lab.out[0] * +f - lab.out[1] * +r, z = lab.z + lab.out[1] * +f + lab.out[0] * +r, id = P.put(what, x, z); if (id && +age) P.age(id, +age); }
-  return { get job() { return J; }, patch, begin, stop, bend, more, beside, step(dt) { still = me.speed < 0.1 && !J && !gather.job ? still + dt : 0; if (over > 0 && (over -= dt) <= 0) ask.ringOff(); } };
+  // (P: the question put away, off your knees; what is in the ground stays, the other lights too)
+  const aside = () => { const had = !!J || bend.on; stop(); if (bend.on) bend.stop(); return had; };
+  return { get job() { return J; }, aside, patch, begin, stop, bend, more, beside, step(dt) { still = me.speed < 0.1 && !J && !gather.job ? still + dt : 0; if (over > 0 && (over -= dt) <= 0) ask.ringOff(); } };
 }

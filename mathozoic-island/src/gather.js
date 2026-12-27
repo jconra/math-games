@@ -30,7 +30,7 @@ import { RULES } from './rules.js?v=10';
 import { GOES } from './carry.js?v=11';
 import { turnTo } from './people.js?v=9';
 import { heardTree, heardStone } from './sounds.js?v=11';
-import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, swingsWith, tooThick, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=10';
+import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, swingsWith, tooThick, axeAt, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=10';
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=3';
 import { standAt, contact } from './stand.js?v=2';
 import { makeBend } from './bend.js?v=1';
@@ -61,7 +61,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   function here() {
     const I = L(), p = me.pos, out = []; if (!I) return out; const N = I.near(p.x, p.z, 3.2);
     // (a very great palm is cut higher than an axe is swung: about one tree in a hundred, and it is left alone)
-    for (const t of N.trunks) if (t.wood && tooHigh(t) < 0.12) out.push({ kind: 'tree', id: t.id, x: t.x, z: t.z, r: t.r, height: t.height, of: t.kind });
+    for (const t of N.trunks) if (axeAt(t) && tooHigh(t) < 0.12) out.push({ kind: 'tree', id: t.id, x: t.x, z: t.z, r: t.r, height: t.height, of: t.kind });
     for (const b of N.boulders) if (!b.site && b.size >= RULES.stone.least && b.size <= RULES.stone.most) out.push({ kind: 'stone', id: b.id, x: b.x, z: b.z, r: b.r, heading: b.heading, half: b.half, size: b.size, high: b.height });
     for (const b of N.bushes) if (b.berries) out.push({ kind: 'berries', id: b.id, x: b.x, z: b.z, y: b.y, r: b.r, height: b.height, reach: 1.1 });
     if (100 - carry.vital.drink >= RULES.thirsty) { const w = carry.fresh(1.3); if (w) out.push({ kind: 'water', id: 'water', x: w.x, z: w.z, y: w.level, level: w.level, r: 0.15, reach: 1.3, last: 0.4 }); }
