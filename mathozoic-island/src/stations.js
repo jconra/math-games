@@ -31,6 +31,7 @@ import { makeStation } from './station.js?v=2';
 import { joinWorks } from './works.js?v=2';
 import { joinCrates } from './crates.js?v=2';
 import { KINDS } from './kinds.js?v=2';
+import { going } from './batch.js?v=2';
 import { joinTrough } from './trough.js?v=1';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), sum = (o) => Object.values(o).reduce((s, n) => s + n, 0), NONE = { x: 0, y: 0, mag: 0 }, CLEAR = 0.62, LANDS = { wood: 'log set', board: 'log set', stick: 'log set', stone: 'stone laid', rock: 'stone laid', rope: 'vine wound', vine: 'vine wound' };
@@ -142,7 +143,7 @@ export async function make(G) {
   // (?raise=B, to choose by: it stands already as high as what has been brought, light above that, and goes the rest of the way when all is in)
   const grows = G.address?.get('raise') === 'B';
   function one(b, dt, high) {
-    if (!b.K) return; if (!b.obj) { if (high || near(b, 90) || b.data.q) dress(b); return; } const K = b.K;
+    if (!b.K) return; if (!b.obj) { if (high || near(b, 90) || going(b.data)) dress(b); return; } const K = b.K;
     if (b.up && b.built) { b.rise = Math.min(1, b.rise + dt / R.rise); const e = b.rise * b.rise * (3 - 2 * b.rise), top = b.y - b.low - 0.05 + (b.high + b.low + 0.15) * e; b.up.top = top; b.light?.set({ top, k: 1.2 * (1 - 0.7 * b.rise) }); b.mark?.set({ k: 1 - b.rise }); if (b.rise >= 1) { b.up.done(); b.up = null; b.light?.dispose(); b.mark?.dispose(); b.light = b.mark = null; K.at?.(b, b.obj); if (J && J.b === b) { J.state = 'last'; J.t = 0; } } return; }
     if (b.built) { if (!high) K.step?.(b, dt); return; } const tot = sum(K.of); b.fill = (b.fill || 0) + (b.seen / tot - (b.fill || 0)) * (1 - Math.exp(-dt * 6)); const lit = placing.lit(b); b.light.set({ k: lit ? 1.6 : high ? 1.15 : 0.95, fill: b.fill, hue: 'plan' }); b.mark.set({ k: lit ? 1.4 : 0.9 }); if (grows && b.seen) { if (!b.up) ready(b); if (!b.obj.parent) scene.add(b.obj); const k = b.fill * 1.18, e = 0.648 * k; b.up.top = b.y - b.low - 0.05 + (b.high + b.low + 0.15) * Math.min(e, 0.648); b.light.set({ top: b.up.top }); } b.light.group.visible = b.mark.group.visible = placing.held !== b && near(b, high ? 400 : 70);
     // (all of it is in: everyone steps off its ground first. Opened again like this, it goes up at once)

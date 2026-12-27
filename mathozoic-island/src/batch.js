@@ -28,6 +28,8 @@ export function most(r, stores, at, room = Infinity) { let lo = 0, hi = Math.min
 export function works(d, dt, secs, at = null) { const out = []; let left = dt; while (d.q?.length && left > 0) { const need = secs - (d.t || 0); if (left < need) { d.t = (d.t || 0) + left; break; } left -= need; d.t = 0; const q = d.q[0], r = recipe(q[0], at); if (r) { d.out = d.out || {}; d.out[r.id] = (d.out[r.id] || 0) + r.gives; out.push({ id: r.id, n: r.gives }); } if (--q[1] <= 0) d.q.shift(); } if (!d.q?.length) { delete d.q; delete d.t; } return out; }
 export const coming = (d, at = null) => (d.q || []).reduce((s, q) => s + q[1] * (recipe(q[0], at)?.gives || 1), 0), lying = (d) => Object.values(d.out || {}).reduce((s, n) => s + n, 0);
 
+// is it at work by itself (a queue, or the still's log on the fire)? Then it goes on however far away you are, after a save is opened too
+export const going = (d) => !!(d.q?.length || d.w);
 // what is still to come when the station is taken down: the things for it, and the logs no part of which has burned (one begun is one spent). q: [id, how many are left, of how many]
 export function undone(d, at = null) {
   const back = {}, put = (id, n) => { if (n > 0) back[id] = (back[id] || 0) + n; };
