@@ -11,10 +11,10 @@
 //   W.onBolt(fn)              each bolt, as it is seen: { x, z, km, secs, near }: where it struck, how far off, and how many seconds later its thunder is heard (2.9 a kilometre)
 //   W.strike(near, km)        a bolt this moment (not oftener than every three seconds)
 //   W.roof(name, { x, z, r, topAt(x, z) })   a roof the rain stops at: the height of its top at a spot, or null where there is none. Asked again with the same name it is made anew; null: gone
-//   W.lamps([{ x, y, z, reach, colour }])    lamps the falling rain is seen in, the four nearest (a floodlight, a fire): reach metres, colour as light
+//   W.lamp(name, { x, y, z, reach, colour })  a lamp the falling rain is seen in, the four nearest of them (a floodlight, a fire): reach metres, colour { r, g, b } as light; null: out
 //   W.ready                   a promise: the rain's programs are made (a rig waits for it)
 import * as THREE from 'three';
-import { makeWeatherRules, underClouds, gustAt, boltPath, makeDice, ss, KINDS } from './weatherrules.js?v=1';
+import { DARK, makeWeatherRules, underClouds, gustAt, boltPath, makeDice, ss, KINDS } from './weatherrules.js?v=1';
 import { WET, STORM } from './wet.js?v=1';
 import { hazeShares, HAZE } from './air.js?v=2';
 import * as dials from './dials.js?v=5';
@@ -25,7 +25,7 @@ export function makeWeather({ L, group, sky, renderer, camera, scene, heightAt, 
   const rules = makeWeatherRules({ seed }), P = rules.parts, heard = [], eye = new THREE.Vector3(), wind = [0.86, 0.51], vel = new THREE.Vector3(0, -8.5, 0), light = new THREE.Color(), SW = { on: false, dir: new THREE.Vector3(0, 1, 0), colour: FLASH, k: 0 }, c1 = new THREE.Color(), bolt = { way: new THREE.Vector3(0, 1, 0), k: 0, seen: false };
   let work = null, coming = null, gust = 0.4, night = 0, extra = 0, clock = 0, wetWas = -1, exposure = 1, lamps = [], under = false, drops = dials.DIALS.rain ? dials.DIALS.rain.value : null;
   // the roofs, seen from above: a picture ROOF_WIDE metres each way round the first of them (the lab), r the height over `base` in twelfths of a metre
-  const roofs = new Map(), bytes = new Uint8Array(ROOF_N * ROOF_N * 4), map = new THREE.DataTexture(bytes, ROOF_N, ROOF_N, THREE.RGBAFormat, THREE.UnsignedByteType); map.magFilter = map.minFilter = THREE.NearestFilter; map.needsUpdate = true;
+  const shining = new Map(), roofs = new Map(), bytes = new Uint8Array(ROOF_N * ROOF_N * 4), map = new THREE.DataTexture(bytes, ROOF_N, ROOF_N, THREE.RGBAFormat, THREE.UnsignedByteType); map.magFilter = map.minFilter = THREE.NearestFilter; map.needsUpdate = true;
   const roof = { map: { value: map }, at: { value: new THREE.Vector4(0, 0, ROOF_WIDE, 0) }, topAt(x, z) { let top = null; for (const r of roofs.values()) if (Math.hypot(x - r.x, z - r.z) <= r.r) { const y = r.topAt(x, z); if (y != null && (top == null || y > top)) top = y; } return top; } };
   function drawRoofs() {
     bytes.fill(0); const first = roofs.values().next().value; if (!first) { map.needsUpdate = true; return; } const base = heightAt(first.x, first.z) - 4; roof.at.value.set(first.x, first.z, ROOF_WIDE, base);
@@ -44,14 +44,17 @@ export function makeWeather({ L, group, sky, renderer, camera, scene, heightAt, 
   const W = {
     want(kind, secs = 180) { rules.want(kind, secs); if (rules.s > 0 || kind !== 'clear') fetchRain(); return W; }, put(s, q) { rules.put(s, q); if (s > 0.02) fetchRain(); return W; },
     get now() { return P; }, get kind() { return rules.kind; }, get s() { return rules.s; }, get wet() { return rules.wet; }, set wet(v) { rules.wet = v; }, get rain() { return P.rain; }, get gust() { return gust; }, get flash() { return SW.k; }, get night() { return night; }, get wind() { return wind; },
-    onBolt(fn) { heard.push(fn); return () => { const i = heard.indexOf(fn); if (i >= 0) heard.splice(i, 1); }; }, strike(near, km) { const b = rules.strike(near, km); if (b) struck(b); return b; },
-    roof(name, r) { if (r) roofs.set(name, r); else roofs.delete(name); drawRoofs(); }, roofAt: (x, z) => roof.topAt(x, z), lamps(list) { lamps = list || []; }, get ready() { return fetchRain(); }, get work() { return work; }, rules, dispose() { off(); work?.dispose(); },
+    onBolt(fn) { heard.push(fn); return () => { const i = heard.indexOf(fn); if (i >= 0) heard.splice(i, 1); }; }, strike(near, km, way) { const b = rules.strike(near, km, way); if (b) struck(b); return b; },
+    roof(name, r) { if (r) roofs.set(name, r); else roofs.delete(name); drawRoofs(); }, roofAt: (x, z) => roof.topAt(x, z), lamp(name, q) { if (q) shining.set(name, q); else shining.delete(name); lamps = [...shining.values()]; }, get ready() { return fetchRain(); }, get work() { return work; }, rules, dispose() { off(); work?.dispose(); },
     grows: 1,          // (how much faster things grow while it rains: a page's own to say)
     // (for the haze: air.js setAir)
+    // (open: how much of the day's light still comes through, 1 in clear weather, a flash and all: for a page's own things, a building's inside say)
+    get open() { return P.s > 0 ? (1 - P.dark * (1 - DARK.day + (DARK.day - DARK.night) * night)) * (1 - 0.15 * P.grey) + 0.5 * SW.k : 1; },
     get thick() { return P.thick; }, get grey() { return P.s > 0 ? Math.min(1, P.grey) : 0; },
     // THE LIGHT, each frame, from the day's own (island.js applyLight): DL changed in place, elev the sun's height. -> null, or the light of the lightning, in place of the sun's or the moon's
     light(DL, elev, dt) {
-      night = ss(2, -8, elev); if (P.s > 0) underClouds(DL, P, night); exposure = DL.exposure; const f = rules.flash * bolt.k, k = f / Math.max(0.6, exposure); SW.k = f; SW.on = false;
+      // (the weather goes on here, first of all, so that a bolt and its light are of one frame)
+      night = ss(2, -8, elev); clock += dt; camera.getWorldPosition(eye); for (const b of rules.step(dt, night)) struck(b); if (P.s > 0) underClouds(DL, P, night); exposure = DL.exposure; const f = rules.flash * bolt.k, k = f / Math.max(0.6, exposure); SW.k = rules.flash; SW.on = false;
       const su = sky.uniforms; su.cloudCover.value = 0.42 + 0.62 * P.cover; su.cloudSoft.value = 0.18 + 0.1 * P.cover; su.stormLow.value.set(P.low, clock, 0, 0); if (P.s > 0) su.skyTime.value += dt * 2.2 * P.storm; su.stormBolt.value.set(bolt.way.x, bolt.way.y, bolt.way.z, k); su.stormBoltCol.value.copy(FLASH).multiplyScalar(2.6);
       if (k <= 0.002) return null;
       // (lit from the bolt's own side, and a little from the whole sky, which passes it on; never white: about as bright as a dull day, for a moment)
@@ -60,11 +63,11 @@ export function makeWeather({ L, group, sky, renderer, camera, scene, heightAt, 
     },
     // each frame, after the light. persons' eye: the camera. plants: the island's (their wind)
     frame(dt, { plants, wet: below = false, DL, now }) {
-      clock += dt; camera.getWorldPosition(eye); under = below; const lit = rules.step(dt, night); for (const b of lit) struck(b); const f = Math.min(1, P.storm); gust = gustAt(eye.x, eye.z, wind, clock);
+      under = below; const f = Math.min(1, P.storm); gust = gustAt(eye.x, eye.z, wind, clock);
       if (plants) { const F = plants.flora; if (P.s > 0 || extra) { extra += dt * 0.55 * P.storm; F.uniforms.windTime.value = now + extra; } F.uniforms.uWind.value.z = P.wind; F.uniforms.uWind.value.w = P.gusts; } STORM.uStorm.value.set(f, clock, 0, 0);
       const w = rules.wet, sunK = DL ? Math.max(0, 1 - P.grey) : 0; WET.uWet.value.set(w, P.rain, clock % 3600, sunK); if (DL) WET.uWetSky.value.copy(DL.horizon).multiplyScalar(1.1);
       if (work) {
-        const blow = P.blow * (0.55 + 0.9 * gust * f); vel.set(wind[0] * blow, -(6.6 + 2.2 * Math.min(1, P.rain * 1.4)), wind[1] * blow); if (DL) light.copy(DL.horizon).multiplyScalar(1.12); for (const q of lamps) q.d = (q.x - eye.x) ** 2 + (q.y - eye.y) ** 2 + (q.z - eye.z) ** 2;
+        const blow = P.blow * (0.55 + 0.9 * gust * f); vel.set(wind[0] * blow, -(6.6 + 2.2 * Math.min(1, P.rain * 1.4)), wind[1] * blow); if (DL) light.copy(DL.horizon).multiplyScalar(1.2).add(c1.copy(FLASH).multiplyScalar(0.55 * SW.k * bolt.k / Math.max(0.6, exposure))); for (const q of lamps) q.d = (q.x - eye.x) ** 2 + (q.y - eye.y) ** 2 + (q.z - eye.z) ** 2;
         work.update({ dt, P, wet: w, vel, light, camera, renderer, lamps: lamps.length > 4 ? [...lamps].sort((a, b) => a.d - b.d) : lamps, dry: under, gusts: f, flash: rules.flash, mist: w * (1 - Math.min(1, P.rain * 3)) * ss(0.15, 0.6, w) * (1 - 0.6 * night) });
       }
     },

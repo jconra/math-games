@@ -20,7 +20,7 @@ import { runRestored } from '../../shared/gfxrestore.js';
 import { makeIsland, prepare, setScene } from '../../labs/dino/island.js?v=14';
 import { sunDirection, elevationOf } from '../../labs/dino/daylight.js?v=1';
 import { on as onIsland } from '../../labs/dino/dials.js?v=5';
-import { makeLab, EXPOSURE } from '../../labs/wormhole/lab.js?v=5'; import { COUNT } from '../../labs/wormhole/charge.js?v=3';
+import { makeLab, EXPOSURE, dayLevel as labLevel } from '../../labs/wormhole/lab.js?v=5'; import { COUNT } from '../../labs/wormhole/charge.js?v=3';
 import { landing } from './place.js?v=2';
 import { MEMORY, DIALS, TABLES, K, setDials, sceneOf } from './quality.js?v=10';
 import { makeOpening, TIMES } from './opening.js?v=2';
@@ -331,7 +331,7 @@ function light(dt, cam) {
   camera.near = isle.nearFor(cam.position); camera.far = isle.far; camera.updateProjectionMatrix();
   isle.people([me, partner].map((P) => { const [px, pz] = planOf(P.pos); return !lab.indoors(P.pos) || (door.at > 0.5 && Math.abs(px) < 2.2 && pz > 5.8) ? P.pos : null; }));   // (who an animal could see: outside, or in the open doorway)
   isle.frame(dt, { person: view.own ? true : [me.pos.x, me.pos.y + 1.1, me.pos.z] }); sun.castShadow = true;
-  const e = isle.exposure; renderer.toneMappingExposure = e; lab.exposure(e); sunDirection(isle.hour, { lat: 16, season: 0.3, turn: 35 }, SUN); sunUp = elevationOf(SUN); dayLevel = clamp((sunUp + 6) / 26, 0, 1); lab.day({ sun: SUN, colour: isle.daylight.hemiSky });
+  const e = isle.exposure; renderer.toneMappingExposure = e; lab.exposure(e); sunDirection(isle.hour, { lat: 16, season: 0.3, turn: 35 }, SUN); sunUp = elevationOf(SUN); dayLevel = clamp((sunUp + 6) / 26, 0, 1) * isle.weather.open; lab.day({ sun: SUN, colour: isle.daylight.hemiSky, level: labLevel(SUN.y) * isle.weather.open });
 }
 function peopleLight(dt) {
   persons.t += dt; for (const P of [me, partner]) { const inside = lab.indoors(P.pos), [px, pz] = planOf(P.pos), B = lab.S.ball, part = partOf({ inside, cut: B.r - Math.hypot(px - B.x, B.y, pz - B.z), door: door.at, d: Math.abs(px) < 2.2 && pz > 5.8 ? 10 - pz : -9, power: !lab.S.after, lamps: lab.lamps * (STAGE.on ? lab.low : 1) }), o = { env: !lab.S.after ? 3 : inside ? 0.35 : 0.25 + 0.55 * dayLevel, dt, secs: lab.S.after && white > 0 ? 0 : 0.35 }; shades.get(P.c).set(part, o); if (P === me) carry.light(part, o); if (P === me && STAGE.on && !lab.S.after) for (const s of people.seated) shades.get(s.c)?.set(part, o); }

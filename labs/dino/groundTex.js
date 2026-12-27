@@ -182,11 +182,11 @@ const FRAG_NORMAL = `
   normal = gBump(-vViewPosition, normal, gRelief, faceDirection);
 #endif
   if (gSoak > 0.0) {
-    vec3 wV = normalize(vViewPosition), wN = normal; float wl = 0.55;
+    vec3 wV = normalize(vViewPosition), wN = normal; float rough = 1.0;
   #if GROUND_TIER > 0
-    if (gPool > 0.0) { vec2 rg = uWet.y > 0.0 ? rainRings(vGW.xz, length(vViewPosition) * 0.0011 / max(0.1, abs(wV.y))) : vec2(0.0); wN = normalize(mix(normal, (viewMatrix * vec4(normalize(vec3(-rg.x, 1.0, -rg.y)), 0.0)).xyz, gPool)); normal = wN; wl = mix(0.55, 1.5, gPool); }
+    if (gPool > 0.0) { vec2 rg = uWet.y > 0.0 ? rainRings(vGW.xz, length(vViewPosition) * 0.0011 / max(0.1, abs(wV.y))) : vec2(0.0); wN = normalize(mix(normal, (viewMatrix * vec4(normalize(vec3(-rg.x, 1.0, -rg.y)), 0.0)).xyz, gPool)); normal = wN; rough = 1.0 - gPool; }
   #endif
-    totalEmissiveRadiance += gSoak * uWetSky * wetShine(dot(wN, wV)) * wl;
+    totalEmissiveRadiance += gSoak * uWetSky * wetShine(dot(wN, wV), rough) * mix(1.4, 0.8, rough);
   }
 #ifdef WATER_SHORE
   // (the light under water comes from all over the surface: seen from above, one steep side of the floor never shines out alone)

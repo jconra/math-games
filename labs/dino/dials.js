@@ -31,7 +31,7 @@ export const DIALS = Object.fromEntries([
   dial('ground', 'Shape of the ground', 'How finely the ground is shaped, and how far off.', [['rough', Q[0]], ['fine', Q[1]], ['fine and further', Q[2]]], [0, 1, 2]),
   dial('soil', 'Ground close up', 'The soil, stones, litter and sand painted on the ground.', [['plain', Q[0]], ['fine', Q[1]], ['deep', Q[2]]], [0, 1, 2]),
   dial('water', 'Sea, rivers and lakes', 'The ripples, the hills mirrored in the water, spray and rings.', [['plain', Q[0]], ['mirrors the hills', Q[1]], ['finest', Q[2]]], [0, 1, 2]),
-  dial('rain', 'Rain', 'How many streaks of rain are drawn, the veils of it further off, the splashes, the mist after it (nothing at all in dry weather). The dark sky, the haze and the lightning are there whatever this says.', [['a little', { streaks: 700, veils: 0, splashes: 0, wisps: 0 }], ['more', { streaks: 2600, veils: 120, splashes: 120, wisps: 20 }], ['all of it', { streaks: 6000, veils: 300, splashes: 260, wisps: 40 }]], [0, 1, 2]),
+  dial('rain', 'Rain', 'How many streaks of rain are drawn, the veils of it further off, the splashes, the mist after it (nothing at all in dry weather). The dark sky, the haze and the lightning are there whatever this says.', [['a little', { streaks: 800, veils: 0, splashes: 0, wisps: 0 }], ['more', { streaks: 3600, veils: 180, splashes: 120, wisps: 20 }], ['all of it', { streaks: 9000, veils: 420, splashes: 260, wisps: 40 }]], [0, 1, 2]),
   dial('clouds', 'Clouds', 'Clouds in the sky (worked out dot by dot).', [['none', 0], ['clouds', 1]], [1, 1, 1]),
 ].map((d) => [d.name, d]));
 // WHAT A PAGE BUILDS ON THE ISLAND has dials of its own (slice 3: a fence, fencework.js), turned with the others by setTier. They stand apart because they are nothing till something is

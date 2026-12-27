@@ -29,7 +29,7 @@ void main() {
   vec3 m = mix(a, b, position.y), side = cross(b - a, m); float sl = length(side), d = length(m); if (sl < 1e-5) return; side /= sl;
   float wide = (out_ > 0.5 ? 0.0065 : 0.0036) * (0.7 + 0.6 * fract(aR.w * 37.9)), px = rPx * d, w = max(wide, px * 1.15); m += side * position.x * w * 0.5;
   vec3 e = abs(p - rEye) / box; float r = length(e.xz), edge = 1.0 - smoothstep(0.36, 0.5, max(r, e.y));
-  vA = min(1.0, pow(wide / w, 0.72)) * edge * (out_ > 0.5 ? smoothstep(4.0, 8.0, d) * 0.62 : smoothstep(0.4, 1.3, d) * 0.4); vC = rLight + lampsAt(p); gl_Position = projectionMatrix * vec4(m, 1.0);
+  vA = min(1.0, pow(wide / w, 0.72)) * edge * (out_ > 0.5 ? smoothstep(4.0, 8.0, d) * 0.85 : smoothstep(0.4, 1.3, d) * 0.62); vC = rLight + lampsAt(p); gl_Position = projectionMatrix * vec4(m, 1.0);
 }`;
 const STREAK_F = `varying float vA, vS, vL; varying vec3 vC;
 void main() { float a = vA * (1.0 - vS * vS) * smoothstep(0.0, 0.2, vL) * (1.0 - smoothstep(0.45, 1.0, vL)); if (a < 0.004) discard; gl_FragColor = vec4(vC, a);
@@ -38,14 +38,14 @@ void main() { float a = vA * (1.0 - vS * vS) * smoothstep(0.0, 0.2, vL) * (1.0 -
 }`;
 const VEIL_V = `attribute vec4 aR; uniform vec3 rMoved; uniform vec2 rGust; varying vec2 vQ; varying float vA; varying vec3 vC;${PLACE}
 void main() {
-  gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vA = 0.0; vQ = vec2(position.x * 0.5 + 0.5 + floor(aR.w * 8.0) * 0.37, position.y + aR.x); vC = vec3(0.0); if (fract(aR.w * 7.13 + aR.x * 3.1) >= rMuch) return;
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vA = 0.0; vQ = vec2(position.x * 0.8 + floor(aR.w * 8.0) * 0.37, position.y * 1.2 + aR.x); vC = vec3(0.0); if (fract(aR.w * 7.13 + aR.x * 3.1) >= rMuch) return;
   float k = paceOf(fract(aR.w * 23.7)); vec3 p = placeOf(aR.xyz, rMoved, ${v3(VEIL)}, k); if (under(p) > 0.5) return;
-  vec3 way = normalize(rVel * k), at = p - way * (position.y - 0.5) * 9.0, to = p - rEye, side = cross(way, to); float d = length(to); side /= max(length(side), 1e-4); at += side * position.x * 1.9;
+  vec3 way = normalize(rVel * k), at = p - way * (position.y - 0.5) * 13.0, to = p - rEye, side = cross(way, to); float d = length(to); side /= max(length(side), 1e-4); at += side * position.x * 3.4;
   float gust = 0.5 + 0.5 * sin(dot(p.xz, rVel.xz) * 0.022 + rGust.x + sin(p.x * 0.03 - p.z * 0.021) * 1.7); vec3 e = abs(p - rEye) / ${v3(VEIL)};
-  vA = smoothstep(9.0, 24.0, d) * (1.0 - smoothstep(0.38, 0.5, length(e.xz))) * (1.0 - smoothstep(0.35, 0.5, e.y)) * mix(1.0, 0.35 + 1.1 * gust, rGust.y) * 0.34; vC = rLight + lampsAt(p); gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+  vA = smoothstep(9.0, 24.0, d) * (1.0 - smoothstep(0.38, 0.5, length(e.xz))) * (1.0 - smoothstep(0.35, 0.5, e.y)) * mix(1.0, 0.35 + 1.1 * gust, rGust.y) * 0.2; vC = rLight + lampsAt(p); gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
 }`;
 const VEIL_F = `uniform sampler2D rDrops; varying vec2 vQ; varying float vA; varying vec3 vC; varying vec2 vE;
-void main() { float a = vA * texture2D(rDrops, vQ).r * smoothstep(0.0, 0.25, vE.x) * smoothstep(1.0, 0.75, vE.x) * smoothstep(0.0, 0.3, vE.y) * smoothstep(1.0, 0.7, vE.y); if (a < 0.003) discard; gl_FragColor = vec4(vC, a);
+void main() { float a = vA * texture2D(rDrops, vQ).r * smoothstep(0.0, 0.42, vE.x) * smoothstep(1.0, 0.58, vE.x) * smoothstep(0.0, 0.42, vE.y) * smoothstep(1.0, 0.58, vE.y); if (a < 0.003) discard; gl_FragColor = vec4(vC, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -105,8 +105,8 @@ export function makeRainwork({ roof, heightAt, waterDepthAt, trunks = () => [] }
   const moved = [0, 1, 2].map(() => ({ value: new THREE.Vector3() })), boxes = [...BOX, VEIL];
   const mat = (vertexShader, fragmentShader, more = {}, how = {}) => new THREE.ShaderMaterial({ uniforms: airOn({ ...U, ...more }), vertexShader, fragmentShader, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, ...how });
   const many = (n, y0, name, m, order) => { const g = new THREE.InstancedBufferGeometry(), R = new Float32Array(n * 4); for (let i = 0; i < R.length; i++) R[i] = rnd(); g.setAttribute('position', quad(y0)); g.setIndex(QUAD); g.setAttribute('aR', new THREE.InstancedBufferAttribute(R, 4)); g.instanceCount = 0; const o = new THREE.Mesh(g, m); o.name = name; o.frustumCulled = false; o.visible = false; o.renderOrder = order; group.add(o); return o; };
-  const streaks = many(6500, 0, 'streaks', mat(STREAK_V, STREAK_F, { rMoved: moved[0], rMoved2: moved[1] }), 6);
-  const gust = { value: new THREE.Vector2() }, veils = many(320, 0, 'veils', mat(VEIL_V.replace('varying vec2 vQ;', 'varying vec2 vQ; varying vec2 vE;').replace('vC = vec3(0.0); if', 'vC = vec3(0.0); vE = vec2(position.x * 0.5 + 0.5, position.y); if'), VEIL_F, { rMoved: moved[2], rGust: gust, rDrops: { value: dropsPicture() } }), 5);
+  const streaks = many(9000, 0, 'streaks', mat(STREAK_V, STREAK_F, { rMoved: moved[0], rMoved2: moved[1] }), 6);
+  const gust = { value: new THREE.Vector2() }, veils = many(420, 0, 'veils', mat(VEIL_V.replace('varying vec2 vQ;', 'varying vec2 vQ; varying vec2 vE;').replace('vC = vec3(0.0); if', 'vC = vec3(0.0); vE = vec2(position.x * 0.5 + 0.5, position.y); if'), VEIL_F, { rMoved: moved[2], rGust: gust, rDrops: { value: dropsPicture() } }), 5);
   // the splashes: a ring of places, the oldest given up for the newest
   const att = (n, k, C = THREE.BufferAttribute) => new C(new Float32Array(n * k), k), sg = new THREE.BufferGeometry(), sFrom = att(SPLASHES, 4), sOwn = att(SPLASHES, 3); sFrom.array.fill(-99); sg.setAttribute('position', att(SPLASHES, 3)); sg.setAttribute('aFrom', sFrom); sg.setAttribute('aOwn', sOwn);
   const splashes = new THREE.Points(sg, mat(SPLASH_V, SPLASH_F)); splashes.name = 'splashes'; splashes.frustumCulled = false; splashes.visible = false; splashes.renderOrder = 4; group.add(splashes);

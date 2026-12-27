@@ -13,7 +13,8 @@ export const WET_GLSL = `
 #define WET_ON
 uniform vec4 uWet; uniform vec3 uWetSky;
 vec3 wetDark(vec3 c, float soaks) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return max(mix(vec3(l), c, 1.0 + 0.22 * uWet.x), 0.0) * (1.0 - soaks * uWet.x); }
-float wetShine(float nv) { float f = 1.0 - clamp(nv, 0.0, 1.0), f2 = f * f; return 0.03 + 0.6 * f2 * f2 * f; }
+// (rough: 1 a rough thing with water in its pores: a dull gleam at the most; 0 still water)
+float wetShine(float nv, float rough) { float f = 1.0 - clamp(nv, 0.0, 1.0), f2 = f * f; return mix(0.03 + 0.62 * f2 * f2 * f, 0.022 + 0.1 * f2 * f * smoothstep(0.0, 0.3, nv), rough); }
 #endif
 `;
 export const RAIN_GLSL = `
@@ -35,7 +36,7 @@ const LAST = 'gl_FragColor = vec4(col * uTint, a);', LEAN = 'gust = clamp(along 
 export function wetPlant(m) {
   const pic = !m.fragmentShader.includes('uniform vec3 uSoil');
   m.fragmentShader = only(only(m.fragmentShader, LAST, `if (uWet.x > 0.0) { float wood = ${pic ? '1.0 - leaf' : 'bark'}, nv = abs(dot(N, V)); col = wetDark(col, mix(0.2, 0.42, wood)); vec3 H = normalize(V + uSunDir); float up = 0.35 + 0.65 * clamp(N.y, 0.0, 1.0);
-    col += uWet.x * (uWetSky * wetShine(nv) * up * (0.25 + 0.75 * ao) * mix(1.0, 0.55, wood) + uSunCol * uWet.w * (0.3 * pow(max(dot(N, H), 0.0), 34.0)) * ao); }
+    col += uWet.x * (uWetSky * wetShine(nv, mix(0.88, 1.0, wood)) * up * (0.25 + 0.75 * ao) + uSunCol * uWet.w * (0.3 * pow(max(dot(N, H), 0.0), 34.0)) * ao); }
   ` + LAST), '#include <common>', '#include <common>\n' + WET_GLSL);
   if (m.vertexShader.includes(LEAN)) { m.vertexShader = only(only(m.vertexShader, LEAN, LEAN + ' if (uStorm.x > 0.0) gust = mix(gust, stormGust(p, d), uStorm.x);'), 'vec3 floraWind(vec2 p) {', GUST_GLSL + 'vec3 floraWind(vec2 p) {'); m.uniforms.uStorm = STORM.uStorm; }
   m.uniforms.uWet = WET.uWet; m.uniforms.uWetSky = WET.uWetSky; return m;
@@ -45,7 +46,7 @@ export function wetLines(sh, soaks = 0.4) {
   Object.assign(sh.uniforms, WET); if (!sh.fragmentShader.includes('WET_ON')) sh.fragmentShader = only(sh.fragmentShader, '#include <common>', '#include <common>\n' + WET_GLSL);
   sh.fragmentShader = only(sh.fragmentShader, '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   if (uWet.x > 0.0) { diffuseColor.rgb = wetDark(diffuseColor.rgb, ${soaks.toFixed(2)}); vec3 wV = normalize(vViewPosition), wN = normalize(normal); float wUp = 0.3 + 0.7 * clamp(dot(wN, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), 0.0, 1.0);
-    totalEmissiveRadiance += uWet.x * uWetSky * wetShine(dot(wN, wV)) * wUp; }`);
+    totalEmissiveRadiance += uWet.x * uWetSky * wetShine(dot(wN, wV), 0.8) * wUp; }`);
 }
 export function wetThing(m, soaks = 0.4) {
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey, own = key !== THREE.Material.prototype.customProgramCacheKey;

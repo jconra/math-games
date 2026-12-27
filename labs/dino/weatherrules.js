@@ -26,7 +26,7 @@ export const ss = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * 
 export function partsOf(s, q = 0, out = {}) {
   const r = clamp((s - 0.5) / 0.5);
   out.s = s; out.cover = ss(0.02, 0.46, s); out.grey = ss(0.1, 0.62, s); out.dark = ss(0.5, 1, s); out.low = ss(0.3, 0.8, s);
-  out.rain = r > 0 ? Math.pow(r, 0.7) * ss(0, 0.12, r) : 0; out.thick = Math.exp(Math.log(9) * (0.12 * out.grey + 0.88 * out.rain));
+  out.rain = r > 0 ? Math.pow(r, 0.7) * ss(0, 0.12, r) : 0; out.thick = Math.exp(Math.log(6.5) * (0.12 * out.grey + 0.88 * out.rain));
   out.wind = 1 + 1.5 * ss(0.3, 1, s); out.gusts = mix(0.7, 1, ss(0.25, 0.7, s)); out.storm = ss(0.3, 0.9, s); out.blow = mix(1.2, 7.5, ss(0.35, 1, s));
   out.thunder = clamp(q) * ss(0.24, 0.92, s); out.near = clamp(q) * ss(0.66, 1, s); return out;
 }
@@ -84,7 +84,8 @@ export function makeWeatherRules({ seed = 1, s = 0, q = 0, wet = 0 } = {}) {
     // (the bolt lit just now: how bright, and which: { bolt, light })
     get flash() { return last && since < boltLasts ? boltLight(last.strokes, since) : 0; }, get bolt() { return last && since < boltLasts ? last : null; }, get since() { return since; },
     // (one bolt asked for: far or near, for a rig, or for a moment that wants one)
-    strike(near = dice() < P.near * 0.45, km = null) { if (since < GAP / 2) return null; return fire(near, km); },
+    // way: the angle it stands at (atan2(z, x)), else any
+    strike(near = dice() < P.near * 0.45, km = null, way = null) { if (since < GAP / 2) return null; return fire(near, km, way); },
     // night: 0 by day .. 1 by night
     step(dt, night = 0) {
       clock += dt; since += dt; if (!hold && t < 1) { t = Math.min(1, t + dt / Math.max(1e-6, secs)); const e = t * t * (3 - 2 * t); s = mix(from[0], to[0], e); q = mix(from[1], to[1], e); } partsOf(s, q, P); wet = wetStep(wet, P.rain, dt, night);
@@ -93,8 +94,8 @@ export function makeWeatherRules({ seed = 1, s = 0, q = 0, wet = 0 } = {}) {
   };
   // (10 to 40 seconds from one to the next in a full storm, oftener short than long, never the same; `strike` is pushed back while there is less thunder in it)
   const wait = () => mix(EVERY[0], EVERY[1], Math.pow(dice(), 1.6));
-  function fire(near, km = null) {
-    const a = dice() * 6.2832, d = km ?? (near ? mix(0.35, 1.1, dice()) : mix(1.4, 6, dice())), n = dice() < 0.55 ? 2 : 1, strokes = [[0, mix(0.8, 1, dice())]]; if (n > 1) strokes.push([mix(0.13, 0.24, dice()), mix(0.5, 0.85, dice())]);
+  function fire(near, km = null, way = null) {
+    const a = way ?? dice() * 6.2832, d = km ?? (near ? mix(0.35, 1.1, dice()) : mix(1.4, 6, dice())), n = dice() < 0.55 ? 2 : 1, strokes = [[0, mix(0.8, 1, dice())]]; if (n > 1) strokes.push([mix(0.13, 0.24, dice()), mix(0.5, 0.85, dice())]);
     since = 0; last = { a, km: d, x: Math.cos(a) * d * 1000, z: Math.sin(a) * d * 1000, near: d < 1.3, strokes, seed: Math.floor(dice() * 1e9), secs: d * SOUND_KM }; return last;
   }
   return W;
@@ -102,7 +103,7 @@ export function makeWeatherRules({ seed = 1, s = 0, q = 0, wet = 0 } = {}) {
 
 // THE LIGHT UNDER THE CLOUDS: the day's light (daylight.js's own curve, untouched) gone over to what comes through them: colours as { r, g, b } in light. night: 0 .. 1
 // DARK: how much of the light is left in a full storm by day, and by night
-export const DARK = { day: 0.4, night: 0.16 };
+export const DARK = { day: 0.4, night: 0.3 };
 const GREY = { r: 0.93, g: 1.0, b: 1.0 }, lum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 const toward = (c, l, tint, k) => { c.r = mix(c.r, l * tint.r, k); c.g = mix(c.g, l * tint.g, k); c.b = mix(c.b, l * tint.b, k); }, times = (c, k) => { c.r *= k; c.g *= k; c.b *= k; };
 export function underClouds(DL, P, night = 0) {
