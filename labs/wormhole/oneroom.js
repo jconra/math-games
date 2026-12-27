@@ -9,7 +9,7 @@
 //   R.lamps(k)   how bright the room's own lamps are, 1 to LOW (dimmed for a presentation: never lower: calm.js OUT would take the power for gone)
 import * as THREE from 'three';
 import { makeMaterials, U as KU } from '../../pi-nebula/kit/materials.js';
-import { calm, YARD } from './calm.js?v=3';
+import { calm, YARD } from './calm.js?v=4';
 import { STAND, EXPOSURE, standAt, held } from './stand.js?v=1';
 import { DAY } from './daylight.js?v=2';
 import { LIT } from './charge.js?v=4';

@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { loadCrew, makeCrew, HAIR_MEANS } from '../../pi-nebula/kit/crew.js';
 import { shine } from '../../pi-nebula/src/player.js';
 import { SEATS } from '../../labs/wormhole/places.js?v=3';
-import { labLit } from '../../labs/wormhole/onpeople.js?v=6';
+import { labLit } from '../../labs/wormhole/onpeople.js?v=7';
 import { CAST, EVERYONE, faceOf, recipeOf } from './cast.js?v=7';
 import { settle } from './people.js?v=14';
 import { makeShade, ghost } from './light.js?v=3';

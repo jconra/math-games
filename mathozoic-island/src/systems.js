@@ -23,7 +23,7 @@ import { makeKeys } from './keys.js?v=2';
 
 export const LIST = [
   ['tellus', () => import('./tellus.js?v=3')],          // (what is sent home, "Tell us", "Is this question confusing?": first, so that every answer is heard)
-  ['weather', () => import('./weather.js?v=2')],          // (rain, thunderstorms, and what of them is heard)
+  ['weather', () => import('./weather.js?v=3')],          // (rain, thunderstorms, and what of them is heard)
   ['stations', () => import('./stations.js?v=11')],
   ['orders', () => import('./orders.js?v=10')],          // (your partner, asked for help)
   ['ore', () => import('./ore.js?v=4')],

@@ -6,7 +6,7 @@
 //   lamp(name, { x, y, z, reach, colour })   a light the rain is seen falling in (a floodlight, a fire); null: out
 //   onBolt(fn)       each bolt: { x, z, km, secs, near } (what hunts you may be seen by its light)
 import { weatherAt, wetAt, HUSH, thunderK, GROWS, FALLBACK } from './rules_weather.js?v=2';
-import { LIGHT } from '../../labs/wormhole/emergency.js?v=4';
+import { LIGHT } from '../../labs/wormhole/emergency.js?v=5';
 
 export async function make(G) {
   const { isle, sounds, address: Q } = G, W = isle.weather, had = G.had && typeof G.had === 'object' ? G.had : {}, num = (v, or) => (Number.isFinite(v) ? v : or);

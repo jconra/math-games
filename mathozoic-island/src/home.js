@@ -19,7 +19,7 @@ import { makeFace } from './face.js?v=9';
 import { makeJobs } from './homejobs.js?v=8';
 import { makeRoom } from './homeroom.js?v=10';
 import { has } from '../../labs/holo-ui/type.js?v=3';
-import { SCREEN } from '../../labs/wormhole/onpeople.js?v=6';
+import { SCREEN } from '../../labs/wormhole/onpeople.js?v=7';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 export async function make(G) {

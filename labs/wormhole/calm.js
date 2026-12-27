@@ -2,7 +2,7 @@
 // machine put in. In a file of its own, away from the cut and from the kit's catalogue of pieces, so that one room can be shown long before the
 // rest of the lab is asked for (oneroom.js) in the very same materials: three.js then makes their programs once for both.
 import { daylight } from './daylight.js?v=2';
-import { lamplight } from './emergency.js?v=4';
+import { lamplight } from './emergency.js?v=5';
 import { chargelight } from './charge.js?v=4';
 import { U as KU } from '../../pi-nebula/kit/materials.js';
 import { Color } from 'three';

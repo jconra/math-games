@@ -26,9 +26,9 @@
 import * as THREE from 'three';
 import { builtPiece, expand, compact } from '../../pi-nebula/kit/layout.js';
 import { sideOf } from './plan.js?v=5';
-import { calm, OUT, CALM, WAKE, WAKE_GLSL, WAKE_HEAD, MODEL_UP, awake } from './calm.js?v=3';
+import { calm, OUT, CALM, WAKE, WAKE_GLSL, WAKE_HEAD, MODEL_UP, awake } from './calm.js?v=4';
 import { dayUniforms, DAY_GLSL } from './daylight.js?v=2';
-import { cutLamps, lampUniforms, batteryGlass, LAMP_GLSL } from './emergency.js?v=4';
+import { cutLamps, lampUniforms, batteryGlass, LAMP_GLSL } from './emergency.js?v=5';
 import { U as KU } from '../../pi-nebula/kit/materials.js';
 import { MODEL_MATS, cutFace, standing } from './models.js?v=2';
 import { STAND_GLSL, standUniforms, pageLights, plain } from './stand.js?v=1';

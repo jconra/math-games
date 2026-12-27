@@ -7,8 +7,8 @@
 // dressed as this one (YARD); after it, the ball's edge on the game's real ground is footing.js.
 import * as THREE from 'three';
 import { makeCloudSky } from '../../pi-nebula/src/planet/cloudSky.js';
-import { BALL } from './cut.js?v=14';
-import { YARD } from './calm.js?v=3';
+import { BALL } from './cut.js?v=15';
+import { YARD } from './calm.js?v=4';
 import { STAND, STAND_GLSL } from './stand.js?v=1';
 import { FOOT } from './plan.js?v=5';
 
