@@ -8,7 +8,7 @@ import { shapesOf, poseOf, shapeOf, turned } from '../looseshape.js?v=3';
 import { makeStore, looseKind, looseId, DAYS, WOOD, VERSION } from '../gather.js?v=5';
 import { inStone } from '../rock.js?v=3';
 import { onFoot } from '../landing.js?v=1';
-import { things } from '../walk.js?v=4';
+import { things } from '../walk.js?v=5';
 import { GRASS_RISE, GRASS_LAY, GRASS_STEP } from '../reach.js?v=2';
 import { BUILT, DIALS } from '../dials.js?v=7';
 

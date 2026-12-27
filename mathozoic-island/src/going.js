@@ -7,7 +7,7 @@
 //   G.to([x, z], { near })       go there, `near` metres off is there (again with the same place: nothing changes)          G.stop()
 //   G.step(dt, [x, z], { v, turning }) -> { to: [x, z] | null, v, face }     each frame; and G.state: 'looks' | 'walks' | 'there' | 'lost'
 import { makeRound } from './round.js?v=1';
-import { inside } from '../../labs/dino/walk.js?v=4';
+import { inside } from '../../labs/dino/walk.js?v=5';
 import { beside } from './pens.js?v=2';
 
 // cell: metres between two places looked at; side: how far off a trunk the way goes; up, down: metres of climb and of drop for each metre along; deep: water; greedy: how much rather toward it than about (more so the farther it is: a long way need not be the shortest); most: places
