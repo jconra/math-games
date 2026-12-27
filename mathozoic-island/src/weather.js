@@ -20,13 +20,15 @@ export async function make(G) {
   // (the battery lamps that still burn in the cut lab, as strong as they are: the rain by its open sides falls red)
   LIGHT.at.value.reduce((n, _, i, A) => { if (i % 4 || !(A[i + 3] > 1)) return n; const p = G.worldOf([A[i], A[i + 1], A[i + 2]]), k = Math.min(1, 0.25 + A[i + 3] / 40); W.lamp('lab' + n, { x: p.x, y: p.y, z: p.z, reach: 6 + 8 * k, colour: { r: 0.5 * k, g: 0.04 * k, b: 0.015 * k } }); return n + 1; }, 0);
   W.onBolt((b) => { claps.push({ at: t + b.secs, name: b.near ? 'thunder near' : 'thunder far', k: thunderK(b.km) }); });
+  let risk = scare(), calms = 0;          // (made friendly in the middle of a storm, on the settings page: that sky is gone in seconds, and its thunder with it)
   const S = {
     storm(secs = 240) { asked = Math.max(0, secs); }, get now() { return W.now; }, get kind() { return W.kind; }, get wet() { return W.wet; }, onBolt: (fn) => W.onBolt(fn), lamp: (name, q) => W.lamp(name, q), get seed() { return seed; }, at: (d, h) => weatherAt(seed, d, h, scare()), claps, hold(kind) { fixed = KIND[kind] || null; first = !!fixed; },
     step(dt) {
       t += dt; const h = isle.hour, k = fixed ? { s: fixed[0], q: fixed[1] } : weatherAt(seed, day(), h, scare());
+      if (scare() !== risk) { risk = scare(); if (risk === 'friendly' && !fixed) { calms = 20; asked = pushed = 0; claps.length = 0; } } calms = Math.max(0, calms - dt);
       asked = Math.max(0, asked - dt); pushed = Math.max(0, Math.min(1, pushed + dt / (asked > 0 ? 45 : -60))); const e = pushed * pushed * (3 - 2 * pushed), want = Math.max(k.s, e), q = Math.max(k.q, e > 0.05 ? 1 : 0);
       // (never quicker than a sky can turn, whatever the hour does: only when the game is opened is it there at once)
-      if (first) { first = false; s = want; W.wet = fixed ? (fixed[0] > 0.5 ? 1 : 0) : Math.max(wetAt(seed, day(), h, scare()), num(had.wet, 0)); } else s += Math.max(-dt / 60, Math.min(dt / 40, want - s)); W.put(s, q);
+      if (first) { first = false; s = want; W.wet = fixed ? (fixed[0] > 0.5 ? 1 : 0) : Math.max(wetAt(seed, day(), h, scare()), num(had.wet, 0)); } else s += Math.max(-dt / (calms > 0 ? 5 : 60), Math.min(dt / 40, want - s)); W.put(s, q);
       // THE EARS: the rain all round, or on the roof; the wind in the gusts; each thunder when its sound has come
       const P = W.now, inside = G.indoors(G.camera.position), door = Math.min(1, G.door.at * 1.4), out = inside ? 0.18 + 0.5 * door : 1, rain = Math.pow(P.rain, 0.7), wind = P.storm * (0.35 + 0.65 * W.gust);
       if (rain * out > 0.01) sounds.keep('weather rain', 'rain', { k: rain * out }); if (inside && rain > 0.01) sounds.keep('weather roof', 'rain on roof', { k: rain * 0.7 }); if (wind * out > 0.02) sounds.keep('weather wind', 'storm wind', { k: wind * out });

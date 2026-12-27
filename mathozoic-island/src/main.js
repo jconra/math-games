@@ -44,13 +44,13 @@ import { makeCarry, nameOf } from './carry.js?v=10';
 import { RULES } from './rules.js?v=9';
 import { openSave, makeSaver } from './save.js?v=6';
 import { makeGather } from './gather.js?v=15';
-import { STAGE, MELT } from './stage.js?v=3'; import { shownHour } from './scare.js?v=1';
+import { STAGE, MELT } from './stage.js?v=3'; import { makeLight } from './scare.js?v=1'; import { openSettings } from './settings.js?v=1';
 // (who the two of you are, and up from the table: the start menu's)
 import { CAST, other } from './cast.js?v=3'; import { wayFrom, narrow, aroundTable } from './chairs.js?v=2'; import { makeRising } from './rising.js?v=2';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), canvas = $('c'), HOLD = Q.has('hold'), clamp = THREE.MathUtils.clamp;
-const TRY = Q.has('at') && !Q.has('save'), SAVE = openSave({ rules: RULES, fresh: STAGE.fresh || Q.has('new') || Q.has('at'), you: Q.get('you') }), BACK = SAVE.island, NEW = STAGE.on && !BACK /* (a new game, made behind its slides; a saved one is made behind "Welcome back") */, LANDED = landing(Q.has('place') ? +Q.get('place') : BACK ? BACK.place : Q.has('at') || HOLD ? 0 : null) /* (a new game: anywhere; a rig's: the first) */, words = (t) => { t = t.replace(/…$/, ''); if ($('waitwords').textContent !== t) $('waitwords').textContent = t; };
-const voices = () => ({ you: other(CAST[SAVE.who.partner.id].body) });           // (your partner speaks as they are; a new game: chosen on the slides, SAVE.who)
+const TRY = Q.has('at') && !Q.has('save'), SAVE = openSave({ rules: RULES, fresh: STAGE.fresh || Q.has('at'), you: Q.get('you'), id: STAGE.player }), BACK = SAVE.island, NEW = STAGE.on && !BACK /* (a new game, made behind its slides; a saved one is made behind "Welcome back") */, LANDED = landing(Q.has('place') ? +Q.get('place') : BACK ? BACK.place : Q.has('at') || HOLD ? 0 : null) /* (a new game: anywhere; a rig's: the first) */, words = (t) => { t = t.replace(/…$/, ''); if ($('waitwords').textContent !== t) $('waitwords').textContent = t; };
+const OWN = openSettings(), voices = () => ({ you: other(CAST[SAVE.who.partner.id].body), loud: OWN.loud });           // (your partner speaks as they are; a new game: chosen on the slides, SAVE.who)
 
 // ── 1. the page's own: the renderer, the scene, the one sun. The haze is put in before any material is made; whether there is a shadow map
 // is built into every material, so there always is one (how much is drawn into it is the governor's: shadeOnly, below) ──
@@ -160,7 +160,7 @@ function landed() {                                    // (the moment itself, un
   people.leave(); held = 1; steady = 0; isle.pause(true); if (isle.sound) quietly(0);
 }
 // (the island's calls: louder and softer by the door; its own setting, kept by the Dino Lab in this browser, is left as it was)
-let quietAt = -1; function quietly(v) { v = Math.round(v * 20) / 20 * 0.8; if (v === quietAt) return; quietAt = v; let was = null; try { was = localStorage.getItem('dinolab.sound'); } catch (e) { /* no storage */ } isle.sound.on = true; isle.sound.setVolume(v); try { if (was == null) localStorage.removeItem('dinolab.sound'); else localStorage.setItem('dinolab.sound', was); } catch (e) { /* no storage */ } }
+let quietAt = -1; function quietly(v) { v = Math.min(1, Math.round(v * 20) / 20 * 0.8 * OWN.loud); if (v === quietAt) return; quietAt = v; let was = null; try { was = localStorage.getItem('dinolab.sound'); } catch (e) { /* no storage */ } isle.sound.on = true; isle.sound.setVolume(v); try { if (was == null) localStorage.removeItem('dinolab.sound'); else localStorage.setItem('dinolab.sound', was); } catch (e) { /* no storage */ } }
 
 // ── 5. what you can do ──
 let offered = null; const doorAt = places.door.at.clone(), doorSign = new THREE.Vector3();
@@ -285,18 +285,21 @@ let craft = null, asked = false; function crafting() {
 }
 // THE SYSTEMS (systems.js): all that came after the first axe, asked for once the planning and the making are there. first thing each frame: their keys
 let systems = null, called = false; function joined() {
-  if (!called && base && craft) { called = true; import('./systems.js?v=2').then((m) => { const S = m.makeSystems({ scene, camera, renderer, canvas, input, me, partner, people, view, ways, walls, carry, gather, signs, sounds, isle, base, craft, door, opening, building: lab, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, heading: LANDED.heading, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] }, player: SAVE.player, floor: floorOf, planOf, worldOf: P3, indoors: (p) => lab.indoors(p), inRoom, scare, who: SAVE.who, governor: G, dials: DIALS, address: Q, oops, may: () => opening.step === 'out' && !held && !hands.on && !door.moving, saved: () => saver.touch(), had: HERE ? BACK.more : null });
+  if (!called && base && craft) { called = true; import('./systems.js?v=2').then((m) => { const S = m.makeSystems({ scene, camera, renderer, canvas, input, me, partner, people, view, ways, walls, carry, gather, signs, sounds, isle, base, craft, door, opening, building: lab, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, heading: LANDED.heading, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] }, player: SAVE.player, floor: floorOf, planOf, worldOf: P3, indoors: (p) => lab.indoors(p), inRoom, scare, own: OWN, risky, toStart, who: SAVE.who, governor: G, dials: DIALS, address: Q, oops, may: () => opening.step === 'out' && !held && !hands.on && !door.moving, saved: () => saver.touch(), had: HERE ? BACK.more : null });
     const drawn = carry.draw, keeps = SAVE.write; carry.draw = (r) => { drawn(r); S.draw(r); }; SAVE.write = (s) => keeps({ ...s, more: S.plain() }); systems = S; (function told() { if (window.__game) window.__game.systems = S; else setTimeout(told, 30); })(); return S.load(); }).catch((e) => { console.error(e); oops('The rest of the island could not be opened: ' + (e.message || e)); }); }
   systems?.keys();
 }
 // HOW SCARY IT IS: 'friendly', 'adventure' or 'scary', or null: a save from before there was a choice (nights as ever, and nothing that hunts you)
-// (a new game: as it was chosen on the slides, where ?scare= is what is chosen to begin with; else ?scare=, or what was kept)
-const scare = () => (NEW ? STAGE.scare() : null) || Q.get('scare') || BACK?.scare || null;
+// (a new game: as it was chosen on the slides, where ?scare= is what is chosen to begin with; else ?scare=, or what was kept. risk: changed since, on the settings page: whoever asks, asks each time)
+let risk = null; const lightHour = makeLight(), scare = () => risk || (NEW ? STAGE.scare() : null) || Q.get('scare') || BACK?.scare || null;
+// WHAT THE SETTINGS PAGE DOES (setpage.js): how loud, at once; how risky, from this moment on and kept with this island; and back to the conference room, the island saved first: never without
+OWN.on((name) => { if (name === 'sound') { sounds.loud = OWN.loud; quietAt = -1; } });
+const risky = (v) => { risk = v; saver.touch(); }, toStart = () => { if (!saver.now()) return false; const u = new URL(location.href); for (const k of ['new', 'play', 'at', 'quick']) u.searchParams.delete(k); location.assign(u); return true; };
 function step(dt, ext = null) {
   if (planning(dt)) { systems?.above(dt); return; }
   crafting(); joined();
   clock += dt; ways.newFrame(); ways.tick(dt); slope.off();
-  if (input.tap('KeyV')) eyes(); if (input.tap('KeyE') || input.tap('Enter')) use(); const look = ext?.look || input.takeLook(), zoom = input.takeZoom(), move = up('me') ? STILL : ext?.move || input.move, run = ext?.run ?? input.run;
+  if (input.tap('KeyV')) eyes(); if (input.tap('KeyE') || input.tap('Enter')) use(); const look = ext?.look || OWN.turned(input.takeLook()), zoom = input.takeZoom(), move = up('me') ? STILL : ext?.move || input.move, run = ext?.run ?? input.run;
   // (the way you push to go, in the plan: for whoever is in the doorway before you)
   { const a = view.yaw, s = Math.sin(a), c = Math.cos(a), p0 = planOf(me.pos); wish = move.mag > 0.3 && !hands.on ? planOf(v0.set(me.pos.x + s * move.y - c * move.x, me.pos.y, me.pos.z + c * move.y + s * move.x)).map((v, i) => (v - p0[i]) / Math.max(1e-6, Math.hypot(move.x, move.y))) : null; }
   const here = watcher.step(dt, { p: planOf(me.pos), speed: me.speed, window: WINDOW_AT }), both = arrive.done && here;      // (come in to watch, wherever you stand to do it: control.js)
@@ -370,9 +373,9 @@ function light(dt, cam) {
   }
   camera.near = isle.nearFor(cam.position); camera.far = isle.far; camera.updateProjectionMatrix();
   isle.people([me, partner].map((P) => { const [px, pz] = planOf(P.pos); return !lab.indoors(P.pos) || (door.at > 0.5 && Math.abs(px) < 2.2 && pz > 5.8) ? P.pos : null; }));   // (who an animal could see: outside, or in the open doorway)
-  isle.fixedHour = scare() === 'friendly' ? shownHour('friendly', isle.hour) : null;                     // (Friendly: always day, scare.js; everybody else's hour is isle.hour)
+  const shows = lightHour(scare(), isle.hour, dt); isle.fixedHour = shows === isle.hour ? null : shows;                     // (Friendly: always day, scare.js; everybody else's hour is isle.hour)
   isle.frame(dt, { person: view.own ? true : [me.pos.x, me.pos.y + 1.1, me.pos.z] }); sun.castShadow = true;
-  const e = isle.exposure; renderer.toneMappingExposure = e; lab.exposure(e); sunDirection(shownHour(scare(), isle.hour), { lat: 16, season: 0.3, turn: 35 }, SUN); sunUp = elevationOf(SUN); dayLevel = clamp((sunUp + 6) / 26, 0, 1) * isle.weather.open; lab.day({ sun: SUN, colour: isle.daylight.hemiSky, level: labLevel(SUN.y) * isle.weather.open });
+  const e = isle.exposure; renderer.toneMappingExposure = e; lab.exposure(e); sunDirection(shows, { lat: 16, season: 0.3, turn: 35 }, SUN); sunUp = elevationOf(SUN); dayLevel = clamp((sunUp + 6) / 26, 0, 1) * isle.weather.open; lab.day({ sun: SUN, colour: isle.daylight.hemiSky, level: labLevel(SUN.y) * isle.weather.open });
 }
 function peopleLight(dt) {
   persons.t += dt; for (const P of [me, partner]) { const inside = lab.indoors(P.pos), [px, pz] = planOf(P.pos), B = lab.S.ball, part = partOf({ inside, cut: B.r - Math.hypot(px - B.x, B.y, pz - B.z), door: door.at, d: Math.abs(px) < 2.2 && pz > 5.8 ? 10 - pz : -9, power: !lab.S.after, lamps: lab.lamps * (STAGE.on ? lab.low : 1) }), o = { env: !lab.S.after ? 3 : inside ? 0.35 : 0.25 + 0.55 * dayLevel, dt, secs: lab.S.after && white > 0 ? 0 : 0.35 }; shades.get(P.c).set(part, o); if (P === me) carry.light(part, o); if (P === me && STAGE.on && !lab.S.after) for (const s of people.seated) shades.get(s.c)?.set(part, o); }
@@ -411,7 +414,7 @@ async function goOn() {
   for (const q of BACK.lying) if (HERE) carry.ground.put(q.id, q.n, q.x, q.z, q.turn); if (BACK.hand) carry.hold(BACK.hand);
   if (HERE) {
     ways.newFrame(); const inside = Math.hypot(HERE.x - LANDED.x, HERE.z - LANDED.z) < 13.5, y = (x, z) => (inside ? walls.floorAt(x, z, HERE.y + 0.6, 1.6) : null) ?? isle.heightAt(x, z), ok = roomFor(ways, isle, inside ? HERE.y : null), p = spotNear(HERE.x, HERE.z, ok);
-    if (p) { me.place(v0.set(p[0], y(...p), p[1]).clone(), HERE.heading); const s = [p[0] - Math.cos(HERE.yaw) * 1.2, p[1] + Math.sin(HERE.yaw) * 1.2], q = spotNear(...s, (x, z) => Math.hypot(x - p[0], z - p[1]) > 0.9 && ok(x, z)); if (q) partner.place(v0.set(q[0], y(...q), q[1]).clone(), HERE.yaw + 0.3); }
+    if (p) { me.place(v0.set(p[0], y(...p), p[1]).clone(), HERE.heading); const s = [p[0] - Math.cos(HERE.yaw) * 1.2, p[1] + Math.sin(HERE.yaw) * 1.2], by = (x, z) => Math.hypot(x - p[0], z - p[1]) > 0.9 && ok(x, z), q = spotNear(...s, (x, z) => by(x, z) && ways.clear(p[0], p[1], x, z, inside ? HERE.y : null), 4) || spotNear(...s, by) /* (beside you, not the other side of a wall) */; if (q) partner.place(v0.set(q[0], y(...q), q[1]).clone(), HERE.yaw + 0.3); }
     view.own = HERE.own; view.snap(me.pos, HERE.yaw);
   }
   for (let i = 0; i < 12; i++) { step(0.04); draw(0.04); await frame(); }
