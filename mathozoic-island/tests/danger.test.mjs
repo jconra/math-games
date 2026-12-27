@@ -1,6 +1,6 @@
 // The nights and what can happen to you, the plain rules of them: src/nights.js, src/rules_danger.js, and what of danger.js, leftpack.js and knock.js asks for no page. How animals take people: labs/ecosystem-rt/tests/people.test.mjs.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
-import { DANGER } from '../src/rules_danger.js?v=1'; import { nightOf, nowOf } from '../src/nights.js?v=1'; import { ITEMS } from '../src/goods.js?v=4'; import { MIND } from '../../labs/ecosystem-rt/mindrules.js?v=1';
+import { DANGER, cotLast } from '../src/rules_danger.js?v=3'; import { inFront } from '../src/reach.js?v=12'; import { POWER } from '../src/rules_power.js?v=1'; import { nightOf, nowOf } from '../src/nights.js?v=3'; import { ITEMS } from '../src/goods.js?v=5'; import { MIND } from '../../labs/ecosystem-rt/mindrules.js?v=1';
 const src = (f) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), D = src('danger.js'), P = src('leftpack.js'), line = (s, name) => { const i = Math.max(s.indexOf('export const ' + name), s.indexOf('export function ' + name)); assert.ok(i >= 0, name); return s.slice(i, s.indexOf('\n', i)).replace('export ', ''); };
 const { through, reaches } = new Function(line(D, 'through') + '\n' + line(D, 'reaches') + '\nreturn { through, reaches };')(), { isRaw, rawOf } = new Function('ITEMS', 'DANGER', line(P, 'isRaw') + '\n' + line(P, 'rawOf') + '\nreturn { isRaw, rawOf };')(ITEMS, DANGER);
 
@@ -73,4 +73,13 @@ test('your partner, set down by your bed, lets go of their work before the hours
 test('with raptors at the fence, or one after you, your partner gives no hints about stones; one that only looks up, or goes, does not silence them', () => {
   const { afterYou } = new Function(line(D, 'afterYou') + '\nreturn { afterYou };')(); assert.equal(afterYou([]), false); assert.equal(afterYou([{ mind: 'watching', siege: false }]), false); assert.equal(afterYou([{ mind: 'leaving', siege: true }]), false);
   for (const m of [{ mind: 'watching', siege: true }, { mind: 'stalking' }, { mind: 'testing', siege: true }]) assert.equal(afterYou([{ mind: 'watching' }, m]), true); assert.match(D, /get near\(\) \{ return near; \}/); assert.match(src('jobrules.js'), /of\.danger\?\.near/, 'your partner asks it'); assert.match(src('orders.js'), /huntersAt\(G\.of\)/);
+});
+// (first met on 2026-12-27: before the console at night, a little to its left, the sign was 'Sleep till morning', and one press of E ended the night with the lights never on)
+test('at night the sign before the console is the console\'s, and beside the cot it is the cot\'s, whichever was up before', () => {
+  const desk = { kind: 'power', id: 'power', x: 0, z: 6.95, r: 0.12, heading: Math.PI / 2, half: 1.15, reach: POWER.board.reach, last: 0.3 }, cot = (x) => ({ kind: 'cot', id: 'cot', x: DANGER.cot.at[0], z: DANGER.cot.at[1], r: 0.42, reach: 1.7, last: cotLast(x) });
+  const seen = (x, z, yaw = Math.PI, was = null) => inFront({ me: { x, z }, yaw, things: [desk, cot(x)], was })?.kind;
+  for (const x of [-0.3, -0.15, 0, 0.3, 0.8]) for (const z of [7.6, 7.72, 7.9, 8.05]) assert.equal(seen(x, z), 'power', `before the console at ${x}, ${z}`);
+  for (const x of [-1.7, -1.3, -0.97, -0.75]) for (const z of [7.75, 7.9, 8.1]) for (const was of [null, desk]) assert.equal(seen(x, z, Math.PI, was), 'cot', `beside the cot at ${x}, ${z}`);
+  // (from the console's middle, turned to the cot)
+  assert.equal(seen(0, 7.72, Math.atan2(-0.97, -0.58)), 'cot'); for (const x of [0, 0.3]) assert.equal(seen(x, 7.8, Math.PI, cot(x)), 'power', 'walked over from the cot');
 });

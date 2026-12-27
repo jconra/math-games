@@ -1,7 +1,7 @@
 // Lamps at night (labs/dino/lamps.js): the plain sums: how bright, and what a wall and a trunk keep in the dark.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rowOf, past, glowAt, makeLamps, LAMP, LAMPS } from '../lamps.js?v=1';
+import { rowOf, past, glowAt, makeLamps, LAMP, LAMPS } from '../lamps.js?v=2';
 
 const lamp = { x: 0, y: 2.5, z: 0, reach: 20, power: 20 };
 const wall = (o = {}) => ({ x: 0, z: 5, r: 0.16, heading: Math.PI / 2, half: 6, top: 2, ...o });          // (five metres to +z, along x, its top half a metre under the lamp)
@@ -25,7 +25,12 @@ test('the same wall seen from any side: each heading gives the same row, turned'
 });
 test('a trunk throws a thin shadow, its own post none, and a wall in front of it still does its own', () => {
   const row = rowOf({ walls: [wall()], trunks: [{ x: 0, z: 3, r: 0.25 }, { x: 0.1, z: 0, r: 0.12 }] }, lamp);
-  assert.equal(past(row, 0, -2.5, 4), 0); assert.equal(past(row, 1.5, -2.5, 4), 1); assert.equal(past(row, 1.5, -2.5, 6), 0); assert.equal(past(row, 3, 0, 0.1), 1);
+  assert.equal(past(row, 0, -2.5, 4.6), 0); assert.equal(past(row, 1.5, -2.5, 4), 1); assert.equal(past(row, 1.5, -2.5, 6), 0); assert.equal(past(row, 3, 0, 0.1), 1);
+});
+test('a trunk that leans is not cut off by its own shadow: what is lit of it fades, with no edge, and behind it the shadow is whole', () => {
+  // (a palm 3 m off, 0.2 thick, leaning away 0.5 m in its first 2.6 m: its near side, from its foot up)
+  const row = rowOf({ trunks: [{ x: 0, z: 3, r: 0.2 }] }, { x: 0, y: 0.8, z: 0, reach: 10 }); let was = 1; for (let y = 0; y <= 2.6; y += 0.1) { const v = past(row, 0, y - 0.8, 2.8 + 0.5 * y / 2.6); assert.ok(v > 0.8, `lit at ${y.toFixed(1)}: ${v}`); }
+  for (let z = 2.8; z < 6; z += 0.1) { const v = past(row, 0, -0.7, z); assert.ok(was - v < 0.2, `no edge at ${z.toFixed(1)}: ${was} to ${v}`); was = v; } assert.equal(was, 0);
 });
 test('the nearest are lit, as many as the dial says, each comes up and goes down softly, and a taken one frees its place', () => {
   LAMPS.walls = { image: { data: new Float32Array(LAMP.rays * LAMP.most * 4) } };

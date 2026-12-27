@@ -1,6 +1,6 @@
 // Your partner keeps out of the way from the eye to you, and off the legs and the ladder of the animal you ride (src/roundus.js, follow.js).
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { freeView, ROUND } from '../src/roundus.js?v=1'; import { makeFollow } from '../src/follow.js?v=4';
+import { freeView, ROUND } from '../src/roundus.js?v=1'; import { makeFollow } from '../src/follow.js?v=4'; import { makeWays } from '../src/stops.js';
 const seg = (a, b, p) => { const dx = b[0] - a[0], dz = b[1] - a[1], k = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(a[0] + dx * k - p[0], a[1] + dz * k - p[1]); };
 const walk = (me, g, dt) => { if (!g) return 0; const l = Math.hypot(g.x - me.x, g.z - me.z), s = Math.min(l, g.v * dt); if (l > 1e-6) { me.x += (g.x - me.x) / l * s; me.z += (g.z - me.z) / l * s; } return s; };
 test('standing between the eye and you as you drink: they step aside at once, by the nearer side, and stand', () => {
@@ -19,4 +19,9 @@ test('beside the animal you ride: never in its legs, while it walks, runs, turns
 });
 test('getting up: nobody on the ladder, nor between it and you', () => {
   for (const side of [1, -1]) for (const start of [[1.6, 0.2], [2.4, 0.5], [1.7, -0.6], [-2.3, 0], [1.9, 1.2]]) { const F = makeFollow({ side: 1 }), at = [side * 1.9, 0.3], me = { x: start[0] * side, z: start[1] }, by = { x: 0, z: 0, heading: 0, half: 2.6, r: 0.95, v: 0, gets: true, side, at }, you = { x: at[0], z: at[1], heading: 0, speed: 0 }; let t = 0, s = 0; for (; t < 8; t += 1 / 30) { s = walk(me, F.step(1 / 30, { you, me, by }), 1 / 30); if (t > 1.4) assert.ok(seg([0, 0.3], at, [me.x, me.z]) > 1.1, side + ' ' + start + ' at ' + t.toFixed(1) + ': ' + seg([0, 0.3], at, [me.x, me.z]).toFixed(2)); } assert.ok(s < 0.01, 'stands'); }
+});
+test('the animal you ride stops your partner, its face too; you, who sit on it, it does not', () => {
+  const face = { from: 0, top: 1.4, x: 0, z: 4.2, r: 0.4, heading: 0, half: 0.5 }, land = { heightAt: () => 0, waterDepthAt: () => 0, near: () => ({ trunks: [], boulders: [], bushes: [], animals: [{ id: 'mine', x: 0, y: 0, z: 0, wide: 1.9, heading: 0, half: 2.6, long: 6, air: 0, front: [face] }] }) };
+  const walls = { free: () => true, solidAt: () => false, floorAt: () => 0, move(p, dx, dz) { p.x += dx; p.z += dz; return Math.hypot(dx, dz); } }, v = (x, z) => ({ x, y: 0, z }), W = makeWays({ walls, land: () => land }); W.skip = 'mine';
+  for (const z of [0, 4.2]) for (const who of [1, 0]) { const you = v(9, 9), her = v(8, 9), p = who ? her : you; W.bodies = [you, her]; p.x = 3; p.z = z; let least = 9; for (let i = 0; i < 90; i++) { W.newFrame(); W.tick(1 / 30); W.move(p, -0.05, 0, 0.28); least = Math.min(least, Math.abs(p.x)); if (p.x < -1) break; } if (who) assert.ok(least > (z ? 0.5 : 0.95), `your partner, at ${z}: ${least}`); else assert.ok(p.x < -1, `you, at ${z}: ${p.x}`); }
 });

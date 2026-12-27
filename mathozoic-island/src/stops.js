@@ -32,9 +32,19 @@ export function alongside(poly, x, z, dx, dz) {
   const to = into(x + dx, z + dz); if (!(to.d > 0)) return [dx, dz]; const was = into(x, z);
   if (was.d > 0.02) { const k = Math.min(0, dx * was.nx + dz * was.nz), out = Math.min(was.d, Math.hypot(dx, dz) * 0.7); return [dx + was.nx * (out - k), dz + was.nz * (out - k)]; } return [dx + to.nx * to.d, dz + to.nz * to.d];
 }
+// THE FACES OF ANIMALS: a head, and the neck behind it, is as solid as the body, where it is just now; one high over your head you walk under, and one laid on the ground you step over. -> bars, as walk.js's
+export const FACE = { low: 0.35, high: 1.75, in: 0.03, lets: 0.8 };
+export const facesOf = (animals) => animals.flatMap((a) => (a.air < 2 ? a.front || [] : []).filter((f) => f.from < a.y + FACE.high && f.top > a.y + FACE.low).map((f) => ({ x: f.x, z: f.z, r: f.r, heading: f.heading, half: f.half, top: f.top, face: true })));
+// a step from (x0, z0) to (x, z) past them: held at one, or along its cheek. A head moves by itself: whoever it has come over is let out of it with their own steps, softly, and never gets further in
+export function pastFaces(faces, x0, z0, x, z, r = BODY) {
+  if (!faces.length) return [x, z]; const go = Math.hypot(x - x0, z - z0); let px = x, pz = z;
+  for (let q = 0; q < 5; q++) { let moved = false; for (const s of faces) { const [m, ux, uz] = inside(s, px, pz, r); if (m <= 1e-6) continue; const [was, vx, vz] = inside(s, x0, z0, r); if (was <= FACE.in) { px += ux * m; pz += uz * m; moved = true; } else { const on = (px - x0) * vx + (pz - z0) * vz, out = Math.min(was, go * FACE.lets); if (on < out - 1e-6) { px += vx * (out - on); pz += vz * (out - on); moved = true; } } } if (!moved) break; }
+  const l = Math.hypot(px - x0, pz - z0), most = go * 1.2 + FACE.in; if (l > most) { px = x0 + (px - x0) * most / l; pz = z0 + (pz - z0) * most / l; }
+  return faces.some((s) => { const m = inside(s, px, pz, r)[0]; return m > FACE.in + 0.01 && m > inside(s, x0, z0, r)[0] + 1e-6; }) ? [x0, z0] : [px, pz];
+}
 export function makeWays({ walls, land }) {
   // (what is near, asked once a frame for each place it is asked of)
-  let kept = []; const near = (L, x, z, more = 0) => { for (const k of kept) if (k.more === more && Math.hypot(k.x - x, k.z - z) < 1.5) return k; const n = L.near(x, z, OUT.round + 3 + more), ridden = W.skip ? things({ animals: n.animals.filter((a) => a.id === W.skip) }) : []; n.animals = n.animals.filter((a) => a.id !== W.skip && !a.led); /* (the one you ride: mount.js; a baby at your heels gets out of your way by itself: heel.js) */ const s = things(n); n.animals.filter((a) => a.air < 2).forEach((a, i) => { s[n.trunks.length + i].top = a.y + Math.max(0.3, a.long * OUT.tall); }); const k = { x, z, more, ridden, shapes: s, sight: s.slice(n.trunks.length).filter((q) => !q.low) }; kept.push(k); return k; };
+  let kept = []; const near = (L, x, z, more = 0) => { for (const k of kept) if (k.more === more && Math.hypot(k.x - x, k.z - z) < 1.5) return k; const n = L.near(x, z, OUT.round + 3 + more), own = W.skip ? n.animals.filter((a) => a.id === W.skip) : [], ridden = own.length ? { solid: things({ animals: own }), faces: facesOf(own) } : null; n.animals = n.animals.filter((a) => a.id !== W.skip && !a.led); /* (the one you ride: mount.js; a baby at your heels gets out of your way by itself: heel.js) */ const s = things(n); n.animals.filter((a) => a.air < 2).forEach((a, i) => { s[n.trunks.length + i].top = a.y + Math.max(0.3, a.long * OUT.tall); }); const faces = facesOf(n.animals), k = { x, z, more, ridden, solid: s, faces, shapes: faces.length ? s.concat(faces) : s, sight: s.slice(n.trunks.length).filter((q) => !q.low), view: s.slice(n.trunks.length + n.animals.filter((a) => a.air < 2).length).filter((q) => !q.low) }; kept.push(k); return k; };
   const W = Object.create(walls);
   // THE HEAD: the walls are felt up to a person's shoulders (pi-nebula/src/walls.js BODY.heights); a bar at the height of the eyes stops them too
   const head = (x, y, z) => { for (const h of OUT.head) { if (walls.solidAt(x, y + h, z)) return false; for (let i = 0; i < 6; i++) if (walls.solidAt(x + Math.cos(i * 1.047) * OUT.brow, y + h, z + Math.sin(i * 1.047) * OUT.brow)) return false; } return true; };
@@ -79,7 +89,7 @@ export function makeWays({ walls, land }) {
     const up = W.deck?.move(pos, dx, dz); if (up != null) return up;
     const L = land(), x0 = pos.x, z0 = pos.z, y0 = pos.y; if (!L && W.round && pos === W.bodies[0]) [dx, dz] = alongside(W.round, x0, z0, dx, dz); if (!L) { walls.move(pos, dx, dz, r, doorsOpen); ducks(pos, x0, y0, z0, dx, dz, r, doorsOpen); roundIt(pos, x0, y0, z0, dx, dz, r, doorsOpen); const got = Math.hypot(pos.x - x0, pos.z - z0); kindly(pos, x0, y0, z0, r, doorsOpen); return Math.min(got, Math.hypot(pos.x - x0, pos.z - z0)); }
     const k = paceIn(L.waterDepthAt(x0, z0)); dx *= k; dz *= k;
-    const N = near(L, x0, z0), [x, z] = step(x0, z0, dx, dz, N.ridden.length && pos === W.bodies[1] ? [...N.shapes, ...N.ridden] : N.shapes) /* (the animal you ride stops your partner, though not you) */, fl = walls.floorAt(x0, z0, y0 + 0.5, 1.3), onFloor = fl != null && Math.abs(fl - y0) < 0.15;
+    const N = near(L, x0, z0), too = pos === W.bodies[1] && N.ridden, /* (the animal you ride stops your partner, though not you) */ [x, z] = pastFaces(too ? [...N.faces, ...too.faces] : N.faces, x0, z0, ...step(x0, z0, dx, dz, too ? [...N.solid, ...too.solid] : N.solid)), fl = walls.floorAt(x0, z0, y0 + 0.5, 1.3), onFloor = fl != null && Math.abs(fl - y0) < 0.15;
     // (the whole step; if water or a slope stops it, its two halves one at a time, so a walker slides along a bank)
     for (const [ax, az] of [[x - x0, z - z0], [x - x0, 0], [0, z - z0]]) {
       if (Math.abs(ax) + Math.abs(az) < 1e-7) continue;
@@ -96,7 +106,9 @@ export function makeWays({ walls, land }) {
   // (walls and doors by themselves: the view weighs trunks and people its own way, behind.js)
   W.wallsOnly = (from, dir, len) => walls.reach(from, dir, len);
   // (never a trunk: the island takes one that stands between you and the view away whole, labs/dino/sight.js; and over a stump one sees)
-  W.behind = (x, z, more = 0) => { const L = land(); return L ? near(L, x, z, more).sight : []; };          // (more: metres farther round, for a view that stands farther back: riding)
+  W.behind = (x, z, more = 0) => { const L = land(); return L ? near(L, x, z, more)[L.past ? 'view' : 'sight'] : []; };          // (more: metres farther round, for a view that stands farther back: riding)
+  // (nor an animal: one between you and the view is seen through, and the view only does not stand in one, by its body as it is drawn: labs/dino/seethrough.js)
+  W.past = (head, dir, want) => land()?.past?.(head, dir, want) ?? want;
   W.ground = (x, z) => { const L = land(); return L ? L.heightAt(x, z) : -Infinity; };
   W.reach = (from, dir, len) => { let t = walls.reach(from, dir, len); const L = land(); if (!L) return t; for (const s of near(L, from.x, from.z).sight) t = Math.min(t, lineTo(s, from, dir, t)); return t; };
   // (a stump is as wide here as it is drawn, though your own feet get by with less: who looks for a way goes round it, not through its edge)

@@ -1,0 +1,22 @@
+// THE WAY FROM THE FIRST CRATE TO THE LAST MACHINE, for the Build page: which building comes when, which of them you can mean to build now, and what the others wait for. Plain sums, nothing drawn.
+//   met(had, stands)          every kind of thing this island has given you so far: what was once in your hands or a crate (had: a Set of ids), and what can be made of that where it is made
+//   ready(K, got, stands)     true: what it is made of has all been met, and the machine that must stand first stands. The crate is always ready: with it everything begins
+//   waits(K, got, stands)     null, or what it still waits for, in a few words
+//   inOrder(kinds, got, stands)   the ready ones first, then the others; each lot in the order of the way
+import { BUILDINGS, RECIPES, FROM } from './rules_things.js?v=5';
+import { a, word } from './say.js?v=4';
+
+export const WAY = ['crate', 'bench', 'trough', 'fire', 'crank', 'smelter', 'still', 'bush', 'sapling', 'lookout', 'wheel', 'sawmill', 'goodwheel', 'solar', 'floodlight', 'alarm', 'ballista', 'turret', 'incubator', 'miner'];
+const cap = (s) => s[0].toUpperCase() + s.slice(1), place = (id) => (BUILDINGS[id]?.name || id).toLowerCase();
+
+export function met(had, stands) {
+  const got = new Set(had); for (let more = true; more;) { more = false; for (const r of RECIPES) if (!got.has(r.id) && (r.at === 'hand' || stands(r.at)) && Object.keys(r.of).every((id) => got.has(id))) { got.add(r.id); more = true; } } return got;
+}
+// where a thing comes from: "Iron bars come from the smelter"
+export function whence(id) {
+  const r = RECIPES.find((q) => q.id === id), f = FROM[id], many = cap(word(id, 2)); if (r) return r.at === 'hand' ? `Make ${word(id, 1)} from ${word(Object.keys(r.of)[0], 2)}` : `${many} come from the ${place(r.at)}`;
+  if (!f) return 'Needs ' + word(id, 2); return f.of === 'tree' ? `${many} come from trees, with an axe` : f.of === 'boulder' ? `${many}: a pick splits boulders` : f.of === 'bush' ? `${many} grow on bushes` : f.of === 'ground' ? `${many} lie on the ground` : `${many}: dig with a pick`;
+}
+export function waits(K, got, stands) { if (K.after && !stands(K.after)) return 'Needs ' + a(place(K.after)); if (K.id === WAY[0]) return null; const id = Object.keys(K.of).find((q) => !got.has(q)); return id ? whence(id) : null; }
+export const ready = (K, got, stands) => !waits(K, got, stands);
+export function inOrder(kinds, got, stands) { const at = (K) => { const i = WAY.indexOf(K.id); return (i < 0 ? WAY.length : i) + (ready(K, got, stands) ? 0 : 1000); }; return [...kinds].sort((p, q) => at(p) - at(q)); }

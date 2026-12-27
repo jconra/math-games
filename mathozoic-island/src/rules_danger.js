@@ -19,7 +19,7 @@ export const DANGER = {
   // what is raw lies in the pack where you fell; tools, weapons, food and drink stay with you, and of the rest these too
   stays: ['arrow', 'round', 'saddle', 'bigsaddle'], pack: { reach: 1.9, light: 26, tall: 0.52 },
   // where the cot stands in the control room (the lab's plan: under the window, its foot free of the way to the door), how it is turned, how long it is, how high on it you lie (shares of its height)
-  cot: { at: [-0.97, 7.14], turn: Math.PI / 2, long: 1.88, lies: 1 },
+  cot: { at: [-0.97, 7.14], turn: Math.PI / 2, long: 1.88, lies: 1, beside: [-0.8, -0.3] },          // (beside: across the room (the lab's plan), from where you stand at the cot to where you stand at the console, which the cot reaches in front of: there the console's sign goes first, `cotLast`)
   // your partner, hurt: under this they sit down; helped up they have so much
   mate: { harm: 0.8, helped: 60, health: 100, calls: 16, sinks: 0.5, seen: 0.95, kneels: { down: 1.1, up: 0.9, knee: 0.065, tilt: 0.14, sole: 0.09, toes: 0.15, point: 0.12, wide: 0.11, lift: 0.07, lean: 0.3, hand: { knee: [0, 0.07, 0.075], ribs: [-0.05, 0.27, 0.17] } } },          // (calls: seconds between two times they say so while you are not beside them; sinks: metres the marker over them comes down; seen: metres round them the leaves make way. kneels: seconds down and up; how high the knee on the ground is, how far the thigh over it leans back, how high the root of a foot stands flat and on its toes, how far those are pointed; metres to each side; how high a foot is lifted; how bent; the hand on the knee: aside, behind it, over it; the one on the ribs: aside, up from the hips, ahead)
   // ---- mending ---- (points an hour of the island, when food and water are over `fed`; asleep on the cot)
@@ -34,3 +34,5 @@ export const DANGER = {
   // hunting: what a small one gives, by its weight: one meat for so many kg, no more than `most`
   meat: { kg: 12, most: 4, big: 60 },
 };
+// how long the cot's sign waits behind another's (reach.js `last`), by where across the room you stand (the lab's plan): beside it hardly at all, before the console long enough for the console's own to go first
+export const cotLast = (x, [a, b] = DANGER.cot.beside) => 0.2 + 0.6 * Math.max(0, Math.min(1, (x - a) / (b - a)));

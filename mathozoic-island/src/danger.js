@@ -8,15 +8,15 @@
 //   on(fn)         fn({ what, ... }): 'night' (what tonight brings, as it begins), 'comes', 'hit' (n, who), 'missed', 'fell', 'woke', 'pack' (taken back), 'wall' (piece, gave), 'goes'
 //   pass(hours)    so many hours go by at once (behind closed eyes: say so with K.sleep, or it is seen)
 import * as THREE from 'three';
-import { DANGER } from './rules_danger.js?v=1';
-import { nowOf } from './nights.js?v=1';
-import { makeKnock } from './knock.js?v=1';
-import { makeCot, loadDanger } from './cot.js?v=1';
-import { makeLeft } from './leftpack.js?v=2';
-import { makeBigOne } from './bigone.js?v=1';
-import { PACK } from './quality.js?v=14';
-import { makeHunted } from './hunted.js?v=2';
-import { makeHurtPose } from './hurtpose.js?v=2';
+import { cotLast, DANGER } from './rules_danger.js?v=3';
+import { nowOf } from './nights.js?v=3';
+import { makeKnock } from './knock.js?v=3';
+import { makeCot, loadDanger } from './cot.js?v=3';
+import { makeLeft } from './leftpack.js?v=4';
+import { makeBigOne } from './bigone.js?v=3';
+import { PACK } from './quality.js?v=15';
+import { makeHunted } from './hunted.js?v=4';
+import { makeHurtPose } from './hurtpose.js?v=4';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NOBODY = { x: 0, y: 0, mag: 0 };
 // (does the straight way from a to b go through a stretch of fence that stands, or a shut gate? For a blow: none goes through)
@@ -109,7 +109,7 @@ export async function make(G) {
   const helpUp = () => { if (!mate.down) return; mate.down = false; mate.health = C.mate.helped; sounds.say('thanks', { at: head }); G.saved(); };
   let knelt = false; const kneel = (dt) => { if (knelt) return; knelt = true; sat.update(dt, mate.down && !K.busy); };
   const sat = makeHurtPose(partner, G.floor), low = { x: 0, y: 0, z: 0, wide: C.mate.seen, first: true }, J = {
-    here(p, out) { if (K.busy) return; if (mate.down) out.push({ kind: 'mate', id: 'mate', x: partner.pos.x, z: partner.pos.z, r: 0.3, reach: 1.9, last: 0, use: true, by: J }); if (bedtime() && Math.hypot(cot.at.x - p.x, cot.at.z - p.z) < 3) out.push({ kind: 'cot', id: 'cot', x: cot.at.x, z: cot.at.z, r: 0.42, reach: 1.7, last: 0.2, use: true, by: J }); },
+    here(p, out) { if (K.busy) return; if (mate.down) out.push({ kind: 'mate', id: 'mate', x: partner.pos.x, z: partner.pos.z, r: 0.3, reach: 1.9, last: 0, use: true, by: J }); if (bedtime() && Math.hypot(cot.at.x - p.x, cot.at.z - p.z) < 3) out.push({ kind: 'cot', id: 'cot', x: cot.at.x, z: cot.at.z, r: 0.42, reach: 1.7, last: cotLast(G.planOf(p)[0]), use: true, by: J }); },
     sign(q, B) { if (q.kind === 'cot') { const no = J.why(); B.text = no || 'Sleep till morning'; B.dull = !!no; B.at = cot.at.clone().setY(cot.at.y + 0.95); return B; } B.text = 'Help up'; B.at = partner.pos.clone().setY(partner.pos.y + 1.35); return B; },
     why: () => (S.here().some((m) => Math.hypot(m.x - L.x, m.z - L.z) < C.sleep.near) ? 'Not with something outside' : ''),
     lies: () => (mate.down ? Object.assign(low, { x: partner.pos.x, y: partner.pos.y + 0.45, z: partner.pos.z }) : null) /* (the leaves round them make way, gather.js lying) */,

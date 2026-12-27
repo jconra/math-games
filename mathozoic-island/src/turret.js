@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Maker } from '../../labs/holo-ui/items.js?v=5';
 import { real, stones } from './kinds.js?v=2';
 import { hisParts, lit } from './hisparts.js?v=1';
-import { DEFENCE } from './rules_defence.js?v=1';
+import { DEFENCE } from './rules_defence.js?v=2';
 
 const K = DEFENCE.turret, SZ = K.size, V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), HORN = [0.48, 0.67], SPEED = 30;
 // who is in the way of a push: H the hunters' cards, from { x, z }, the way it faces (0 along +z)
@@ -42,6 +42,6 @@ export function makeTurrets(D) {
     // (each is reached when the front is there)
     for (const h of H) waits.push([Math.hypot(h.x - b.x, h.z - b.z) / SPEED, h.id, { x: b.x, z: b.z }]); D.tell({ what: 'sonic', b, ids: H.map((h) => h.id) });
   }
-  const waits = []; S.kind('turret', { tall: 0.95 * SZ, load, model, at: begins, step: step1, sign(b, Q) { Q.dull = true; Q.text = S.powered(b) ? 'Sonic turret\non watch' : 'Sonic turret\nneeds power'; }, use() {}, gone(b) { lamps.take(b.id); b.obj?.userData.look.mat.dispose(); } });
+  const waits = []; S.kind('turret', { tall: 0.95 * SZ, load, model, at: begins, step: step1, sign(b, Q) { Q.dull = true; Q.text = S.powered(b) ? 'Sonic turret\non watch' : 'Sonic turret\n' + S.whyOff(b); }, use() {}, gone(b) { lamps.take(b.id); b.obj?.userData.look.mat.dispose(); } });
   return { step(dt) { for (let i = waits.length; i--;) if ((waits[i][0] -= dt) <= 0) { const [, id, from] = waits.splice(i, 1)[0]; isle.hit?.(id, { harm: K.harm, from, push: K.push }); isle.scareOff?.(id, from, 'sound', K.away); } push?.step(dt, D.dark(), carry.A.H / Math.tan(camera.fov * Math.PI / 360) / 2, isle.weather?.now?.rain || 0); }, fire, get push() { return push; } };
 }
