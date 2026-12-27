@@ -145,7 +145,7 @@ function roundTo(dt, move) {
   if (opening.step !== 'follow' || up('me') || !(move.mag > 0.3)) { wayRound.forget(); return null; } const a = view.yaw, s = Math.sin(a), c = Math.cos(a), l = Math.hypot(move.x, move.y) || 1, p = flat(me.pos), q = flat(partner.pos), y = me.pos.y;
   return wayRound.step(dt, { p, to: q, wish: [(s * move.y - c * move.x) / l, (c * move.y + s * move.x) / l], goal: guide.done ? q : way.at(Math.max(way.along(...p), way.along(...q))), clear: (m, n) => ways.clear(...m, ...n, y) });
 }
-const feet = makeFeet({ play: sounds.step });
+const feet = makeFeet({ play: (...a) => sounds.step(...a) });
 
 // ── 4. the opening's steps, as they come ──
 const SPOKEN = TALK.map((b) => b.line), at3 = { lets: new THREE.Vector3(), door: new THREE.Vector3() }, voice = () => people.headOf(partner, at3.lets); let clock = 0, airIn = 0, going = false, held = 0, steady = 0, lineAt = -1; const log = [];
@@ -263,7 +263,7 @@ function idleLook(dt, walking) {
 }
 // what a person's foot is on
 function under(P) {
-  if (systems?.of.defence?.lookout?.stands(P)) return surfaceOf({ boards: true });
+  const up4 = systems?.of.defence?.lookout; if (up4?.stands(P)) return surfaceOf({ boards: true }); if (up4?.climbs(P)) return null;          // (on its ladder, turning to it: nothing underfoot but rungs)
   const inside = lab.indoors(P.pos) || (!lab.S.after); if (inside) return surfaceOf({ inside: true }); const x = P.pos.x, z = P.pos.z, h = isle.heightAt(x, z), r = Math.hypot(x - LANDED.x, z - LANDED.z), up = Math.hypot(isle.heightAt(x + 0.5, z) - h, isle.heightAt(x, z + 0.5) - h) * 2;
   return surfaceOf({ inside: r < 12.3, depth: isle.waterDepthAt(x, z), sand: h < (isle.L.sea ?? 0) + 1.4, bare: r < 14.2 || up > 0.7 });
 }
