@@ -1,7 +1,7 @@
 // The rules of gathering (src/reach.js, rules.js): what the one sign is for, what each thing gives, which way a tree is sent, where your partner stands; and what the save
 // keeps of it (src/save.js, labs/dino/gather.js).
 import test from 'node:test'; import { readFileSync } from 'node:fs'; import assert from 'node:assert/strict';
-import { inFront, sideOf, woodOf, stonesOf, berriesOf, swingsBy, tooThick, fallWay, inLane, watchFrom, roundTo, offBoots, SEE } from '../src/reach.js';
+import { inFront, sideOf, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, tooThick, fallWay, inLane, watchFrom, roundTo, offBoots, SEE } from '../src/reach.js';
 import { RULES } from '../src/rules.js'; import { tidy } from '../src/save.js';
 import { store, fits, add, count } from '../../labs/holo-ui/logic.js?v=7'; import { makeStore } from '../../labs/dino/gather.js?v=4';
 import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js';
@@ -23,9 +23,9 @@ test('between two things nearly as near it does not flicker: the one that has th
   { const t = tree(0, 1.5), heap = { kind: 'heap', id: 'h', x: 0.1, z: 0.9, r: 0.25 }; assert.equal(inFront({ me, yaw: 0, things: [t, heap] }), heap); const fresh = { ...heap, last: 3 }; assert.equal(inFront({ me, yaw: 0, things: [t, fresh] }), t); assert.equal(inFront({ me, yaw: 0, things: [fresh] }), fresh); }
   const edge = tree(0, SEE.reach + 0.3 + 0.1); assert.equal(inFront({ me, yaw: 0, things: [edge] }), null); assert.equal(inFront({ me, yaw: 0, things: [edge], was: edge }), edge);
 });
-test('what a thing gives is by its own size: a thin tree 3, the thickest 12; a bush a handful or two; a boulder by its pieces', () => {
+test('what a thing gives is by its own size: a thin tree 3, the thickest 12; a bush a handful or two; a boulder big stones by its size and a few small ones', () => {
   assert.equal(woodOf(0.1), 3); assert.equal(woodOf(1.2), 12); let last = 0; for (let r = 0.1; r < 1.3; r += 0.05) { const n = woodOf(r); assert.ok(n >= last && Number.isInteger(n)); last = n; }
-  assert.equal(berriesOf(1.1), 8); assert.equal(berriesOf(1.7), 16); assert.equal(stonesOf(6), 6); assert.equal(stonesOf(0), 1); for (const k of ['tree', 'stone']) assert.ok(swingsBy(k, 0) >= 2 && swingsBy(k, 99) <= 6);
+  assert.equal(berriesOf(1.1), 8); assert.equal(berriesOf(1.7), 16); last = 0; for (let m = RULES.stone.least; m <= RULES.stone.most; m += 0.2) { const n = rocksOf(m); assert.ok(n >= Math.max(2, last) && n <= 10 && Number.isInteger(n)); last = n; } assert.equal(last, 10); assert.ok(stonesOf(6) >= 1 && stonesOf(12) <= 5); assert.equal(stonesOf(0), 1); for (const k of ['tree', 'stone']) assert.ok(swingsBy(k, 0) >= 2 && swingsBy(k, 99) <= 6);
 });
 test('a stone axe cuts only thin trees; a better one cuts any; and a boulder or a bush is never too thick', () => {
   const most = RULES.cuts.axe; assert.ok(most > 0.15 && most < 1, 'thin ones yes, the great ones no'); assert.equal(tooThick(tree(0, 1, most), 'axe'), false); assert.equal(tooThick(tree(0, 1, most + 0.01), 'axe'), true); assert.equal(tooThick(tree(0, 1, 1.2), 'ironaxe'), false);

@@ -162,6 +162,20 @@ localStorage.setItem('island', JSON.stringify(isle.saved()));
 - **Where the bushes are**: `jungle.js` `BERRY`: in the lowland woods one thicket to about 34 m, and five round each of the first three landing places, and round whichever other one the lab stands at, 24 to 75 m off, on ground that can be walked. Never in a clearing
 - **The boulders** are the land file's, where they were always (the animals have gone round them all along; after one is split they still go round where it stood). `?berries=2` or `3` in the address shows the two other bushes that were tried
 
+## Where ore is dug
+
+Seventeen low outcrops of the island's own rock with a seam along the face: seven of iron, five of copper, five of sulfur (`ore.js` `SITES`, found by the rule in `tools/ore_sites.mjs`). From every place a new game may land there is iron 150 to 330 metres' walk off, copper further and sulfur further still. They are there unless `makeIsland({ ore: false })`.
+
+| | |
+|---|---|
+| `isle.site(id)` | `{ id, ore ('iron', 'copper', 'sulfur'), gives ('ore', 'copperore', 'sulfur'), left, holds, share, x, z, y, heading, long, face(b, y) }`: `x, z` the middle of the rock behind the spot where the seam is being dug, `y` the seam's height there, `heading` the way the face looks, `face`: how far out of that middle the rock stands on bearing `b` at the world's height `y`. `null`: no such place |
+| `isle.sites`, `near().sites` | all of them; those within `r` |
+| `isle.dig(id, n)` | takes `n` pieces out: how many there were to take. The seam is eaten back along the face so much further, over half a second. It never grows back |
+
+- Each one's middle stone is a boulder of the land file (so the animals of the run have always gone round it); the others are of the same make and stand after the land's own in `L.boulders`. The run is told of them (`settings.world.stones`). `near().boulders` has them all, with `site`: the id; they do not split
+- Nothing grows in the stones nor before the face (`L.bare`, `rock.js` `inStone`)
+- What is dug is in `isle.saved().ore`. The look is `orework.js` (`TONE`: every colour); the stones are drawn, rise and grow finer with the boulders' own dial
+
 ## What lies loose
 
 Stones, sticks and vines lie on the ground, to be picked up: `makeIsland({ loose: true })`, or `{ glint, thick }`. Left out, nothing of it is loaded and the island is as it was. They are not in the person's way and `walk.js` never hears of them.

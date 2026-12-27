@@ -4,9 +4,12 @@
 //   BUILDLOOK[id]      a small drawing of light for each building (rules_things.js BUILDINGS), made the same way: new ItemView(id), or `id` handed to a Panel's items, as with any thing
 //   TOLD APART AS LINES, for whoever can't read yet: iron ore has lumps on it, copper ore rings, sulfur is all points; an iron bar is a plain bar, a copper one has its wire wound round it;
 //   the stone pick is tied on, the iron one has its iron collar; the first water wheel is spokes and paddles, the sawn one has two rims and buckets
+import './held.js?v=1';
 import { BUILD, HELD, SWAY, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=5';
+import { TOOLS } from '../../labs/holo-ui/swing.js?v=1';
 import { SHADE } from '../../labs/holo-ui/inventory.js?v=8';
 import { ITEMS } from './goods.js?v=2';
+import { PIECES } from '../../labs/holo-ui/things.js?v=2';
 import * as THREE from 'three';
 
 Object.assign(SHADE, { rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', saddle: '#8fc4f0', bigsaddle: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', rifle: '#4a86d8', round: '#a8c8ff', gauss: '#70e0ff' });
@@ -136,7 +139,13 @@ export const BUILDLOOK = {
 Object.assign(BUILD, BUILDLOOK);
 
 // ── in the hand ── (what is there until his models have come, and if they never do)
-Object.assign(HELD, { pick: (m) => stonepick(m, 1), ironpick, ironaxe, bow, rifle, gauss });
+// ── put together by hand ── (labs/holo-ui/makehands.js HOW): the parts of each, in the order of its recipe's units
+PIECES.pick = PICKPARTS;
+const RING = 0.15, turnOf = (i) => (m) => { const pts = []; for (let j = 0; j <= 40; j++) { const a = j / 40 * TAU, b = (i + j / 40) * Math.PI / 2 + 0.8, r = RING + 0.0125 * Math.cos(b); pts.push(V(RING - Math.cos(a) * r, Math.sin(a) * r, 0.0125 * Math.sin(b))); } m.tube(pts, 0.011, 6, C.rope, { u: 1, v: 14, eu: 3, ev: 5 }); };
+PIECES.rope = [0, 1, 2, 3].map(turnOf);
+for (const id of ['pick', 'rope']) PIECES[id].forEach((f, i) => { BUILD[id + '/' + i] = (m) => f(m, null); });
+HELD.spear = (m) => { for (const f of PIECES.spear) f(m, TOOLS.spear); };
+Object.assign(HELD, { pick: (m) => stonepick(m, 1), ironpick, ironaxe, bow, rifle, gauss: (m) => { m.at(T(0, 0, 0, 0, 0, -Math.PI / 2)); gauss(m); m.end(); } });
 for (const id of ['pick', 'ironpick', 'bow', 'arrow', 'rifle', 'gauss', 'ballista']) SWAY.add(id);
 // (a thing nobody has drawn yet)
 for (const id in ITEMS) BUILD[id] ||= (m) => { box(m, 0, 0, 0, 0.6, 0.5, 0.6, C.wood); }
