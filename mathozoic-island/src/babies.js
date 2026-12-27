@@ -2,7 +2,7 @@
 // the lab with you, lying down against you when you stand long; to you at a run when something that hunts is near. You crouch to feed it from your hand and to stroke it. Its growing is the simulation's own, by its food; the page only
 // makes a newborn small enough to have been in its egg, and lets it out to its true size over its first day. Grown past a baby's size it goes with you as any animal of yours does (tame.js).
 //   const B = makeBabies(G, { S, L, home() })      S: tame.js's; L: lift.js's
-//   B.hold(id, q, size)  hatch.js has it: it is where q says      B.size(id, k)      B.free(id)  at your heels from now on      B.list      B.get(id)      B.first(kind), B.tight(kind), B.hatchLong(kind), B.tall(kind)   how small, how long, how tall
+//   B.hold(id, q, size)  hatch.js has it: it is where q says      B.size(id, k)      B.wet(id, k)      B.free(id)  at your heels from now on      B.list      B.get(id)      B.first(kind), B.tight(kind), B.hatchLong(kind), B.tall(kind)   how small, how long, how tall
 //   B.feed(id), B.stroke(id), B.job, B.before(dt, o, push), B.hands(dt), B.step(dt), B.plain()
 import * as THREE from 'three';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=7';
@@ -10,6 +10,7 @@ import { pounds } from '../../labs/dino/feedsum.js?v=1';
 import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
 import { makeHeel } from './heel.js?v=1';
 import { askBaby } from './eggsum.js?v=1';
+import { makeCoat } from './coat.js?v=1';
 import { BABY, SIZES } from './rules_eggs.js?v=1';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 };
@@ -17,7 +18,7 @@ export const isBaby = (m) => !!m && /Baby$/.test(m.model || 'Baby');
 export function makeBabies(G, { S, L, had = {}, last = {} }) {
   const { isle, me, partner, camera, carry, gather, sounds, ways, view, input, scene } = G, T = isle.tame, ask = gather.ask, K = new Map(), V = new THREE.Vector3(), W = new THREE.Vector3(), play = (n, at, o = {}) => sounds.play(n, { at: at?.clone ? at.clone() : at, ...o }), ages = { ...had }, trail = []; let J = null, looked = 0, afraid = false, spoke = 0;
   const first = (kind) => Math.min(1, EGGS[kind].born / SIZES[kind].long), mouthOf = (id) => S.mouthOf(id), berries = () => count(carry.inv, 'berries');
-  function start(id, q) { const kind = T.of(id)?.kind || q.kind, r = { id, kind, q, held: false, H: makeHeel({ x: q.x, z: q.z, h: q.h || 0, size: { long: 0.5, wide: 0.15 }, top: 5 }), pos: new THREE.Vector3(q.x, 0, q.z), age: ages[id]?.age ?? BABY.fills, was: ages[id]?.was || 0, far: 0, feet: 0 }; K.set(id, r); T.lead(id, () => r.q); return r; }
+  function start(id, q) { const kind = T.of(id)?.kind || q.kind, r = { id, kind, q, held: false, H: makeHeel({ x: q.x, z: q.z, h: q.h || 0, size: { long: 0.5, wide: 0.15 }, top: 5 }), pos: new THREE.Vector3(q.x, 0, q.z), age: ages[id]?.age ?? BABY.fills, was: ages[id]?.was || 0, far: 0, feet: 0, wet: 0, coat: makeCoat() }; K.set(id, r); T.lead(id, () => r.q); return r; }
   const sized = (r) => { const k = r.age >= BABY.fills ? 1 : mix(first(r.kind), 1, smooth(r.age / BABY.fills)); T.small(r.id, k); return k; };
   // where it goes home to: before the lab's door
   const home = () => ({ x: G.lab.x + G.lab.out[0] * 17, z: G.lab.z + G.lab.out[1] * 17, heading: G.lab.heading, speed: 0 }), sees = (x, y, z) => { V.set(x, y, z).project(camera); return V.z < 1 && Math.abs(V.x) < 1.05 && Math.abs(V.y) < 1.1; };
@@ -27,14 +28,14 @@ export function makeBabies(G, { S, L, had = {}, last = {} }) {
   function step(dt) {
     // (whoever hatched with you and is a baby still: at your heels, now and when the game is opened again)
     if ((looked -= dt) <= 0) {
-      looked = 0.4; const L0 = T.list(); for (const m of L0) { if (!m.egg || !m.tame) continue; const r = K.get(m.id); if (!r && m.x != null && isBaby(m)) start(m.id, { x: m.x, z: m.z, h: 0, v: 0, mood: 'idle' }); else if (r && !r.held && m.model && !isBaby(m)) { K.delete(m.id); T.lead(m.id); T.small(m.id, 1); grown?.(m); } }
-      for (const r of K.values()) { const m = T.of(r.id); if (!m || !m.tame) { K.delete(r.id); T.lead(r.id); continue; } if (!T.led(r.id)) T.lead(r.id, () => r.q); const a = isle.near(r.q.x, r.q.z, 2, 'animals').animals.find((q) => q.id === r.id); r.H.size = { long: a ? a.long : 0.6, wide: a ? a.wide : 0.18 }; r.long = a ? a.long : 0.6; r.hungry = (m.meal || 0) >= BABY.hungry; }
+      looked = 0.4; const L0 = T.list(); for (const m of L0) { if (!m.egg || !m.tame) continue; const r = K.get(m.id); if (!r && m.x != null && isBaby(m)) start(m.id, { x: m.x, z: m.z, h: 0, v: 0, mood: 'idle' }); else if (r && !r.held && m.model && !isBaby(m)) { r.coat.off(); K.delete(m.id); T.lead(m.id); T.small(m.id, 1); grown?.(m); } }
+      for (const r of K.values()) { const m = T.of(r.id); if (!m || !m.tame) { r.coat.off(); K.delete(r.id); T.lead(r.id); continue; } if (!T.led(r.id)) T.lead(r.id, () => r.q); const a = isle.near(r.q.x, r.q.z, 2, 'animals').animals.find((q) => q.id === r.id); r.H.size = { long: a ? a.long : 0.6, wide: a ? a.wide : 0.18 }; r.long = a ? a.long : 0.6; r.hungry = (m.meal || 0) >= BABY.hungry; }
       afraid = isle.near(me.pos.x, me.pos.z, BABY.afraid, 'animals').animals.some((a) => a.meat && !a.led && !a.young && a.long > 1.6 && !T.of(a.id)?.tame);
       // (a hungry one says so, once in a while; and your partner)
       spoke -= 0.4; const h = [...K.values()].find((r) => r.hungry && !r.held && Math.hypot(r.q.x - me.pos.x, r.q.z - me.pos.z) < 6); if (h && spoke <= 0 && !J && !ask.isOpen) { spoke = 75; play('baby', V.set(h.q.x, h.q.y ?? isle.heightAt(h.q.x, h.q.z), h.q.z)); if (berries()) sounds.say?.('its hungry', { at: () => partner.pos }); }
     }
     const l = trail[trail.length - 1]; if (!l || Math.hypot(l[0] - me.pos.x, l[1] - me.pos.z) > 0.7) { trail.push([me.pos.x, me.pos.z, me.pos.y]); if (trail.length > 14) trail.shift(); }
-    let i = 0; for (const r of K.values()) { r.age += dt; if (r.held) continue; sized(r); walk(r, dt, i++); }
+    let i = 0; for (const r of K.values()) { r.age += dt; if (r.wet > 0 || r.coated) { r.coat.wear(isle.bodies.get(r.id)?.body, r.wet); r.coated = r.wet > 0; if (!r.held) r.wet = Math.max(0, r.wet - dt / BABY.dries); } if (r.held) continue; sized(r); walk(r, dt, i++); }
     hand(dt);
   }
   function walk(r, dt, n) {
@@ -78,7 +79,7 @@ export function makeBabies(G, { S, L, had = {}, last = {} }) {
 
   const B = {
     first, tight: (kind) => SIZES[kind].tight, hatchLong: (kind) => SIZES[kind].long, tall: (kind) => SIZES[kind].tall, list: K, get: (id) => K.get(id), get job() { return J; }, get afraid() { return afraid; }, feed: (id) => begin('feed', id), stroke: (id) => begin('stroke', id), end, step, grown: null,
-    hold(id, q, k) { const r = K.get(id) || start(id, q); r.q = q; r.held = true; r.age = 0; T.small(id, k); T.lead(id, () => r.q); return q; }, size(id, k) { T.small(id, k); }, free(id) { const r = K.get(id); if (!r) return; r.held = false; r.age = 0; r.feet = BABY.feet; r.H.leap(r.q.x, r.q.z, r.q.h); r.pos.set(r.q.x, isle.heightAt(r.q.x, r.q.z), r.q.z); r.q.play = null; r.q.off = false; r.q.y = undefined; r.was = 0; },
+    hold(id, q, k) { const r = K.get(id) || start(id, q); r.q = q; r.held = true; r.age = 0; T.small(id, k); T.lead(id, () => r.q); return q; }, size(id, k) { T.small(id, k); }, wet(id, k) { const r = K.get(id); if (r) r.wet = k; }, free(id) { const r = K.get(id); if (!r) return; r.held = false; r.age = 0; r.feet = BABY.feet; r.H.leap(r.q.x, r.q.z, r.q.h); r.pos.set(r.q.x, isle.heightAt(r.q.x, r.q.z), r.q.z); r.q.play = null; r.q.off = false; r.q.y = undefined; r.was = 0; },
     // before you are walked: you stand, turned to it, while you are at it
     before(dt, o, push) { if (!J) return null; if (push || carry.open || input.tap('Escape')) { end(); return null; } const r = K.get(J.id); if (!r) return null; const yaw = Math.atan2(r.q.x - me.pos.x, r.q.z - me.pos.z), turn = J.state === 'come' && J.t < 0.6 && Math.abs(wrap(yaw - me.heading)) > 0.5; look(dt, yaw); return { ...o, move: NONE, run: false, yaw: me.heading, face: turn || me.turning?.on ? yaw : null }; },
     // your hands: the left held low under its nose; the right along its back

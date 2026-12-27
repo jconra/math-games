@@ -262,6 +262,17 @@ for (const a of isle.tame.list()) if (a.tame && a.need) say(a.name + ' needs ' +
 - **Stand-ins**, each in one place: how it is given, told, how long and what first are the page's own to choose (`trytame.js` for the try page); how many feedings each way takes (`TAME.ways`), what one handful is (`mouthful`, `berry`), distances and seconds (`TAME`); how it is drawn (`taming.js` `DRAW`); the ring (`tamemark.js` `MARK`); the trough (`trough.js`)
 - **`feedsum.js`**: a draft of the sums, plain data in the shape the game's card shows (`factsOf`, `ask`, `LADDER`); with the math off, `RING` seconds of a held ring
 
+## Nests and eggs
+
+`isle.nests`: the nests on the ground, and the eggs in them; and a baby that hatched with somebody, walked by the page. The simulation's side is `labs/ecosystem-rt/eggs.js`, and like taming nothing of it runs until a page asks: a run with nobody taking eggs is the same run, row for row (`labs/ecosystem-rt/tests/eggs.test.mjs`).
+
+- **Two sorts of nest**, drawn and told of alike. Those the wild lay as the island lives, near people: their eggs hatch there by themselves. And, from `isle.nests.keep(true)` on, one of each kind kept by the island itself, each at its own place for good (`settle`: level, dry, off trunks, stones, ore and buildings, to be walked to straight from the lab): the wild lay few, and in some weeks only. A stand-in. An egg taken out of a kept nest is laid again after `AGAIN` days
+- `near(x, z, r)`, also as `isle.near(x, z, r).nests`: `{ id, kind, name, x, y, z, r, eggs, may, kept, mum, days }`. `may`: one can be taken; `STAY` always lie on. `next(id)` where the egg lies that is taken next, `take(id)` that egg out of it, `egg(kind)` the look of one, `{ geometry, material }`
+- `how('friendly' | 'stern')`: a grown one keeps about each nest somebody is near to. Friendly, she stands and watches. Stern, she comes back when somebody is at the nest, calls, and walks at them a few steps, and no more (`MUM` in the simulation's file: every distance and second)
+- `hatch({ token, kind, form, sex, x, z, heading, who, grow })`: an egg somebody kept warm has hatched. `isle.tame.on` tells `{ what: 'hatched', id, token }`; it is tame from its first breath (`isle.tame.list()`, `egg`: the token). `feed(id, n)` berries from a low hand; `meal` in its card: how many it would eat now
+- `isle.tame.lead(id, at)`: a baby at somebody's heels. `at()`, asked each frame, gives `{ x, z, h, v, y, mood, play, off, look }`, and its body is posed for that. As many as there are. `lead(id)`: its own again. `isle.tame.small(id, k)`: drawn k times its size, for its first day
+- `eggkinds.js` is the table: how long and wide an egg of each kind is, its form, colour and spots, how many lie in a nest, bare or under heaped leaves, how long they take and how warm they like it, each with what it was taken from. `nestwork.js` draws them; `nests.js` has the rules and runs without a page (`tests/nests.test.mjs`)
+
 ## The weather
 
 `isle.weather` (`weather.js`): clear till somebody asks for something else, and in clear weather every picture is the same as without it.

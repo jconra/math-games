@@ -28,7 +28,7 @@ export function makeHatch(G, { I, L, babies, done }) {
   function begin(b) { if (J) return; calls.delete(b); const s = shell(b), e = s.e; J = { b, ...s, t: 0, id: 0, wait: false, hits: new Set(), kind: e.kind, form: e.form, sex: e.sex ?? 1, token: e.token || `${e.kind}-${Date.now().toString(36)}-${++token}`, k: 0, h: s.yaw }; e.token = J.token; }
   // (it comes out: the island makes it, and from then on it is where this says)
   function born() { const p = I.front(J.b); isle.nests.hatch({ token: J.token, kind: J.kind, form: J.form, sex: J.sex, x: mix(J.b.x, p.x, 0.8), z: mix(J.b.z, p.z, 0.8), heading: J.yaw, who: 0 }); }
-  function hatched(id) { const s1 = babies.first(J.kind); J.id = id; J.s1 = s1; J.s0 = s1 * babies.tight(J.kind); J.q = babies.hold(id, { x: J.at.x, y: J.at.y - 0.5, z: J.at.z, h: J.yaw, v: 0, off: true, mood: 'idle', play: { clip: 'Curl', t: 0, k: 1 } }, J.s0); J.off = new THREE.Vector3(0, 0.03, 0.04); }
+  function hatched(id) { const s1 = babies.first(J.kind); J.id = id; J.s1 = s1; J.s0 = s1 * babies.tight(J.kind); J.q = babies.hold(id, { x: J.at.x, y: J.at.y - 0.5, z: J.at.z, h: J.yaw, v: 0, off: true, mood: 'idle', play: { clip: 'Curl', t: 0, k: 1 } }, J.s0); babies.wet(id, 1); J.off = new THREE.Vector3(0, 0.03, 0.04); }
   const once = (at, k, f) => { if (J.t >= at && !J.hits.has(k)) { J.hits.add(k); f(); } }, len = (clip) => { const B = isle.bodies.get(J.id)?.body; return B?.M.clips[clip]?.duration || 2; };
 
   function step(dt) {
@@ -63,7 +63,7 @@ export function makeHatch(G, { I, L, babies, done }) {
     const held = t > CUE.up && t < CUE.ground, at2 = held ? L.mid(new THREE.Vector3()) : c, h = held ? smooth(Math.min(part(t, CUE.up, CUE.up + 0.3), 1 - part(t, CUE.ground - 0.3, CUE.ground))) : 0; const turnTo = Math.atan2(sx, sz); q.h = J.yaw + wrap(turnTo - J.yaw) * smooth(part(t, CUE.up + 0.2, CUE.arms)); q.x = mix(c.x, at2.x, h); q.y = mix(c.y, at2.y, h) - mid; q.z = mix(c.z, at2.z, h);
     if (t < CUE.ground) { q.play = { clip: 'LieDown', t: lie * (0.93 + 0.04 * Math.sin(t * 1.9)), k: 1 }; q.off = true; return; }
     // on the ground: it tries its legs (half up, down again, up), and shakes itself
-    q.off = false; q.y = undefined; const [, ups] = CUE.legs.reduce(([a, v], [b2, w2]) => (t >= b2 ? [b2, w2] : [a, v]), [0, 1]), next = CUE.legs.find(([b2]) => b2 > t), prev = [...CUE.legs].reverse().find(([b2]) => b2 <= t) || [CUE.ground, 1], v = next ? mix(prev[1], next[1], smooth(part(t, prev[0], next[0]))) : ups; const shake = part(t, CUE.shake, CUE.shake + 1.5);
+    q.off = false; q.y = undefined; const [, ups] = CUE.legs.reduce(([a, v], [b2, w2]) => (t >= b2 ? [b2, w2] : [a, v]), [0, 1]), next = CUE.legs.find(([b2]) => b2 > t), prev = [...CUE.legs].reverse().find(([b2]) => b2 <= t) || [CUE.ground, 1], v = next ? mix(prev[1], next[1], smooth(part(t, prev[0], next[0]))) : ups; const shake = part(t, CUE.shake, CUE.shake + 1.5); babies.wet(J.id, mix(1, 0.55, shake));
     if (shake > 0 && shake < 1) q.play = { clip: 'Shake', t: len('Shake') * shake, k: smooth(Math.min(shake * 6, (1 - shake) * 6, 1)) }; else if (v > 0.02) q.play = { clip: 'LieDown', t: lie * 0.96 * v, k: next || v > 0.3 ? 1 : v / 0.3 }; else q.play = null; q.look = { x: me.pos.x, y: me.pos.y + 1.5, z: me.pos.z };
   }
   const E1 = (kind) => babies.tall(kind);

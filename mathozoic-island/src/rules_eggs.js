@@ -36,6 +36,7 @@ export const BABY = {
   eats: 3.4, strokes: 4.6,
   // the first steps: for so many seconds it is slow on its feet and sits down now and then
   feet: 26,
+  dries: 40,                                            // seconds till its coat is dry, once it has shaken itself. STAND-IN
   names: ['Peanut', 'Poppy', 'Button', 'Bean', 'Pip', 'Waffle', 'Sprout', 'Coco', 'Noodle', 'Dot', 'Pumpkin', 'Ziggy', 'Mango', 'Tiny', 'Pogo', 'Olive'],
 };
 // THE HATCHERY LOG: what a grown one weighs (pounds) and eats, and one thing that is true of it. Weights: Triceratops 6 to 9 tonnes (Benson and others 2014), Parasaurolophus 2.5, Gallimimus 0.44, Pachycephalosaurus 0.45, Ankylosaurus 5 to 8,
