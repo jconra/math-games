@@ -119,6 +119,12 @@ test('one that is sent home goes home: none stands for long at the edge of the f
     run(sim, 300, (s) => { t = s; for (const a of sim.minds.mine) { const k = a.mi && a.v < 0.15 ? (still.get(a.id) || 0) + TICK : 0; still.set(a.id, k); most = Math.max(most, k); } return sim.minds.mine.some((a) => a.mi && a.mi.siege); }); assert.ok(most < 30, `place ${place}: one stood ${most} s`); assert.ok(t < 260, 'home after ' + t);
   }
 });
+test('one that is hit, or frightened, on its way home goes on home: it does not turn back to the fence', { timeout: 300000 }, () => {
+  for (const [seed, m] of [[1, { hit: { harm: 15 } }], [2, { hit: { harm: 10 } }], [4, { hit: { harm: 20 } }], [1, { off: { secs: 20 } }]]) {
+    const { sim, B } = begin(seed), w = `seed ${seed}, ${JSON.stringify(m)}`; fence(sim, B, { n: 50, R: 24 }); tellMind(sim, { scare: 'adventure', base: base(B), people: [[B.x, B.y, 0, 0, 0]], call: { kind: 'raptor', n: 2 } }); run(sim, 120); tellMind(sim, { dismiss: true }); run(sim, 3); const a = sim.minds.mine.find((q) => q.mi && q.mi.ph === 'leave'); assert.ok(a, w); const [k] = Object.keys(m);
+    tellMind(sim, { [k]: { ...m[k], id: a.id, x: a.x + 2, y: a.y } }); assert.equal(a.mi.ph, 'flinch', w + ': it minds it'); let t = 0; const log = run(sim, 200, (s) => { t = s; return !!(a.mi && a.mi.siege); }); assert.ok(t < 120, `${w}: home after ${t}`); for (const what of ['at', 'test', 'leap', 'claw']) assert.equal(of(log, what, a.id).length, 0, w + ': ' + what);
+  }
+});
 test('somebody who goes right up to a big one is turned to, called at and sprung at, on its way, at the wall or in the open; it never has its back to him for long', () => {
   for (const [place, seed, at2] of [[0, 1, 80], [0, 2, 160], [1, 1, 80], [1, 5, 160]]) {
     const { sim, B } = begin(seed, place); fence(sim, B, { n: 50, R: 24 }); tellMind(sim, { scare: 'scary', base: base(B), people: [[B.x, B.y, 0, 0, 0]], call: { kind: 'tyrant', n: 1 } }); run(sim, at2); const a = sim.minds.mine[0], th = Math.atan2(a.y - B.y, a.x - B.x), P = [a.x + Math.cos(th) * 5, a.y + Math.sin(th) * 5, 0, 0, th]; let back = 0, hit = null;
