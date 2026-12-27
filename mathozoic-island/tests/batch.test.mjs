@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/goods.js?v=1';
-import { store, count, weight } from '../../labs/holo-ui/logic.js?v=7';
-import { takes, most, works, coming, lying, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, cells, LEAST } from '../src/batch.js?v=1';
+import { store, count, weight, fits, add } from '../../labs/holo-ui/logic.js?v=7';
+import { takes, most, works, coming, lying, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, cells, LEAST, undone, holding, some } from '../src/batch.js?v=1';
 import { widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { makeStores } from '../src/stores.js?v=1';
 import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=1';
@@ -31,4 +31,16 @@ test('every line of every recipe a station makes fits on the page, on a computer
 });
 test('however many things a station makes, their figures stay on the page and are large enough for a thumb', () => {
   for (const room of [308, 300, 340]) for (let n = 1; n <= 16; n++) { const C = cells(n, room, 54); assert.ok(C.cols * C.s + (C.cols - 1) * C.gap <= room, `${n} in ${room}`); assert.ok(C.s >= 38, `${n} in ${room}: ${C.s}`); assert.ok(C.cols * C.rows >= n); }
+});
+// (a review of 2026-12-27 found each of these the other way round)
+test('a smelter taken down while it burns gives back the ore and the logs that have not burned, and what lies ready', () => {
+  const paid = takes(iron, 12), d = { q: [['iron', 12, 12]] }; assert.deepEqual(holding(structuredClone(d)), paid); works(d, 65, 20); assert.deepEqual(d.out, { iron: 3 }); const back = holding(d); assert.equal(back.iron, 3 * iron.gives); assert.equal(back.ore, 9 * iron.of.ore); assert.equal(back.wood, paid.wood - 1);
+});
+test('taking it down never gives more than went in: a log begun is spent, however often it is done', () => {
+  for (let n = 1; n <= 13; n++) for (let secs = 0; secs <= n * 20; secs += 7) { const paid = takes(iron, n), d = { q: [['iron', n, n]] }; works(d, secs, 20); const made = d.out?.iron || 0, back = undone(d); assert.equal((back.ore || 0) + made / iron.gives * iron.of.ore, paid.ore); const lit = Math.ceil((made / iron.gives + (d.t > 0 ? 1 : 0)) * iron.gives / iron.burns[1]); assert.equal(back.wood || 0, paid.wood - lit, `${n} after ${secs} s`); }
+});
+test('two batches in it, one not begun: both come back; an empty one gives nothing', () => { const d = { q: [['iron', 1, 4], ['copper', 2, 2]], t: 5 }, c = recipe('copper'), back = undone(d); assert.equal(back[Object.keys(c.of)[0]] >= 2 * Object.values(c.of)[0], true); assert.equal(back.wood, takes(c, 2).wood); assert.deepEqual(undone({}), {}); });
+test('what is on its way up the beam keeps its room: nothing taken out of a crate meanwhile pushes it out', () => {
+  const air = [{ id: 'wood', n: 12 }], y = store(100, 12, []), c = boxOf({ box: [['iron', 12]] }), fit = (id, n) => fits(y, id, n, air), m = some(c, 0, 12, y, fit); assert.ok(m > 0 && m < 12); assert.equal(count(y, 'iron'), m); assert.equal(count(c, 'iron'), 12 - m); assert.equal(add(y, 'wood', 12), 12);
+  const y2 = store(100, 12, []), c2 = boxOf({ box: [['stone', 20]] }), out = takeFor({ stone: 20 }, c2, y2, (id, n) => fits(y2, id, n, air)); assert.equal(count(y2, 'stone') + count(c2, 'stone'), 20); assert.equal(out.stone || 0, count(y2, 'stone')); assert.equal(add(y2, 'wood', 12), 12);
 });
