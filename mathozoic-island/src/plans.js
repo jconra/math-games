@@ -127,6 +127,12 @@ export function makePlans({ fence, lab = null, near = () => [0, 0], saved = null
   // where the wood came to its end: the piece that would have been next, though it is farther along the line than you reach, for as long as you stand where you stood. ran: { run, piece, x, z } (build.js)
   // (the pieces are made anew at every look: it is known again by its place in the line)
   function halted(ran, [x, z]) { if (!ran || !runs.includes(ran.run) || Math.hypot(ran.x - x, ran.z - z) > 1.6) return null; const piece = ran.run.pieces.find((q) => q.bay === ran.piece.bay); return piece && left(piece) && piece.ok ? { run: ran.run, piece, away: true } : null; }
+  // WHICH PIECE THE KEY IS FOR, standing at p and looking along yaw: the nearest in reach; but where the wood came to its end, the piece it came to, unless you look at the other. (The view goes after
+  // the work: when the wood ends you look on along the line, and what is nearest may be the end you began at, behind your shoulder, where its words are not seen)
+  function here(p, yaw, ran, reach) {
+    const N = next(p, reach), H = halted(ran, p); if (!N || !H || H.piece === N.piece) return N || H; const q = N.piece, ex = q.b[0] - q.a[0], ez = q.b[1] - q.a[1], t = Math.max(0, Math.min(1, ((p[0] - q.a[0]) * ex + (p[1] - q.a[1]) * ez) / (ex * ex + ez * ez || 1))), a = Math.atan2(q.a[0] + ex * t - p[0], q.a[1] + ez * t - p[1]) - yaw;
+    return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.9 ? N : H;
+  }
   // and the one after it: on along the line the way it goes, then back past where it began. dir: the way it is going (1 or -1), from: the number it began at
   function after({ run: R, piece, dir, from }) {
     const n = R.pieces.length, ring = R.pieces.length > 2 && R.pieces[n - 1].pb === 0, step = (i, d) => { const k = i + d; return ring ? (k + n) % n : k < 0 || k >= n ? -1 : k; }, ready = (i) => i >= 0 && left(R.pieces[i]) && R.pieces[i].ok;
@@ -184,7 +190,7 @@ export function makePlans({ fence, lab = null, near = () => [0, 0], saved = null
     for (const id of known) if (!taken.has(id)) { const b = fence.run(id), R = one(b.points.map((p) => [...p])); R.closed = b.closed; R.look = b.look; R.id = id; R.gates = b.pieces.filter((p) => p.gate).map((p) => [p.bay, p.bays]); if (b.pieces.some((p) => p.built)) runs.push(look(R)); else fence.forget(id); } gates(); said = '';
   }
   open(saved);
-  return { runs, get now() { return now; }, get made() { return made; }, get said() { return said; }, choose, better, gateAt, get cursor() { return cursor; }, get ghost() { return ghost; }, look() { for (const R of runs) look(R); }, point, click, undo, clear, at, gate, side, down, next, halted, after, build, cost, owes, need: () => need(ghost && now ? { pieces: [...now.pieces, ...ghost.pieces] } : null), light, plain, all,
+  return { runs, get now() { return now; }, get made() { return made; }, get said() { return said; }, choose, better, gateAt, get cursor() { return cursor; }, get ghost() { return ghost; }, look() { for (const R of runs) look(R); }, point, click, undo, clear, at, gate, side, down, next, halted, here, after, build, cost, owes, need: () => need(ghost && now ? { pieces: [...now.pieces, ...ghost.pieces] } : null), light, plain, all,
     // (leaving the view from above: a line of one post is nothing)
     // (planning is shut: the line being drawn ends where its last post is; a click on that post goes on from it)
     leave() { cursor = ghost = fresh = null; const R = now; if (!R) return; if (R.points.length < 2) { drop(R); return; } now = null; while (R.points.length > 1 && !gates()) { R.points.pop(); look(R); } }, get canUndo() { return !!now || runs.some((R) => !R.id); }, get canClear() { return runs.some((R) => R.pieces.some(left) || R.points.length < 2); }, get any() { return runs.length > 0; } };

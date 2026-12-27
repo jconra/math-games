@@ -7,7 +7,6 @@
 import { makeLamps } from '../../labs/dino/lamps.js?v=1';
 import { dark as darkAt } from './powersum.js?v=1';
 import { passed } from './rules_defence.js?v=1';
-import { shownHour } from './scare.js?v=2';
 import { makeCampfire } from './campfire.js?v=1';
 import { makeFloods, makeTowers } from './lights.js?v=1';
 import { makeWire } from './wire.js?v=1';
@@ -20,7 +19,7 @@ export async function make(G) {
   const built = (L) => { const out = [], seen = new Set(); for (const s of L) { const b = S.recs.get(s.id), K = b?.K; if (!K || !['fire', 'floodlight', 'lookout'].includes(b.kind)) { out.push(s); continue; } if (seen.has(b.id)) continue; seen.add(b.id); if (K.legs) for (const [x, z] of K.legs()) { const p = b.to(x, 0, z); out.push({ x: p.x, z: p.z, r: 0.1, top: s.top }); } } return out; };
   const D = { G, S, had, lamps: makeLamps({ isle, more: () => [{ x: lab.x, z: lab.z, r: lab.r - 0.6, top: lab.y + 4 }], built }), hours: 0, dark: () => D.k, k: 0, tell: (e) => { for (const f of fns) try { f(e); } catch (x) { console.error(x); } } };
   const fire = makeCampfire(D), wire = makeWire(D), look = makeLookout(D), turret = makeTurrets(D), parts = [look, fire, makeFloods(D), makeTowers(D), wire, turret];
-  function clock() { const h = isle.hour ?? 12; D.hours = hour == null ? 0 : passed(hour, h); hour = h; D.k = darkAt(shownHour(G.scare?.() || '', h), isle.weather?.open ?? 1); } clock();          // (Friendly: it stays day, whatever the island's own clock says)
+  function clock() { const h = isle.hour ?? 12; D.hours = hour == null ? 0 : passed(hour, h); hour = h; D.k = darkAt(isle.sunHour ?? h, isle.weather?.open ?? 1); } clock();          // (Friendly: it stays day, whatever the island's own clock says)
   // (your partner: the first part that has something for them)
   gather.more.push({ use() {}, here() {}, before: () => null, busy: false, mate(dt) { for (const p of parts) { const g = p.mate?.(dt); if (g) return g; } return null; } });
   return { D, lamps: D.lamps, dark: D.dark, on(fn) { fns.push(fn); return () => fns.splice(fns.indexOf(fn), 1); }, fire, wire, lookout: look, turret, live: (piece) => wire.live(piece), high: (P) => look.high(P),

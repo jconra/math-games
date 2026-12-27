@@ -85,7 +85,7 @@ const BOLT_V = `attribute vec3 aTo; attribute vec3 aLook; uniform float rPx, rWi
 void main() { vec3 a = (modelViewMatrix * vec4(position, 1.0)).xyz, b = (modelViewMatrix * vec4(aTo, 1.0)).xyz; vS = aLook.x; vK = aLook.z; vHalo = 0.0; if (a.z > -1.0 || b.z > -1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float e = abs(aLook.y) - 1.0; vHalo = step(aLook.y, 0.0); vec3 m = mix(a, b, e), d = normalize(b - a), side = normalize(cross(d, m)); float w = vHalo > 0.5 ? rWide * 40.0 * (0.4 + 0.6 * vK) : max(rWide * (0.2 + 0.8 * vK) * (0.6 + 0.8 * fract(sin(dot(position, vec3(12.99, 78.23, 37.7))) * 4375.85)), rPx * -m.z * (0.75 + 0.35 * vK)); m += side * vS * w + d * (e * 2.0 - 1.0) * w * (vHalo > 0.5 ? 0.1 : 0.35); gl_Position = projectionMatrix * vec4(m, 1.0); }`;
 const BOLT_F = `uniform vec3 rCol; uniform float rLit; varying float vS, vK, vHalo;
-void main() { float q = 1.0 - abs(vS), a = vHalo > 0.5 ? q * q * q * q * q * 0.013 * vK * vK : q * q * q * vK * (0.3 + 0.7 * vK); vec3 c = (vHalo > 0.5 ? vec3(0.42, 0.52, 1.0) : vec3(0.92, 0.95, 1.0)) * rCol * a * rLit; if (c.b < 0.002) discard; gl_FragColor = vec4(c, 1.0);
+void main() { float q = 1.0 - abs(vS), a = vHalo > 0.5 ? q * q * q * q * q * 0.005 * vK * vK : q * q * q * vK * (0.3 + 0.7 * vK); vec3 c = (vHalo > 0.5 ? vec3(0.42, 0.52, 1.0) : vec3(0.92, 0.95, 1.0)) * rCol * a * rLit; if (c.b < 0.002) discard; gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;

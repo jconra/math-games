@@ -60,7 +60,8 @@ export const BUILDINGS = {
   lookout: { name: 'Lookout', foot: [2.6, 2.2], of: { wood: 14, rope: 4 }, after: 'bench', does: 'Higher than the wall: you see all round, and over it.' },
   bush: { name: 'Berry bush', foot: [1.5, 1.5], of: { berries: 10 }, does: 'Berries by the lab, once it has grown.' },
   sapling: { name: 'Fruit tree', foot: [2, 2], of: { berries: 10, stick: 1 }, does: 'Grows slowly. Fruit for you and for plant eaters.' },
-  crank: { name: 'Hand crank', foot: [1, 1], of: { iron: 2, copper: 2, board: 2 }, after: 'bench', makes: 1, by: 'hand', does: 'Wind it up and it makes 1 power for a while.' },
+  // (2026-12-27, out of the plan's own words, "Power, from small to big: a hand crank, a water wheel, solar panels": boards and rope, so that it is the first light, before the wheel. It took iron and copper bars, and came after it)
+  crank: { name: 'Hand crank', foot: [1, 1], of: { board: 4, rope: 2 }, after: 'bench', makes: 1, by: 'hand', does: 'Wind it up and it makes 1 power for a while.' },
   wheel: { name: 'Water wheel', foot: [3, 2], of: { wood: 10, rope: 4 }, after: 'bench', makes: 4, by: 'river', does: 'Makes 4 power, day and night.' },
   goodwheel: { name: 'Sawn water wheel', foot: [3, 2], of: { board: 40, iron: 6 }, after: 'bench', makes: 10, by: 'river', does: 'Makes 10 power, day and night.' },
   solar: { name: 'Solar panel', foot: [2, 1.5], of: { iron: 2, copper: 3 }, after: 'fabricator', makes: 2, by: 'day', does: 'Makes 2 power while the sun is up.' },
