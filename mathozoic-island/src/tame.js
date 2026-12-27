@@ -195,7 +195,7 @@ export async function make(G) {
   // (a second sign tapped)
   const pressed0 = carry.pressed, ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); carry.pressed = (x, y, touch) => { if (!carry.open && second.length) { ndc.set(x / carry.A.W * 2 - 1, 1 - y / carry.A.H * 2); ray.setFromCamera(ndc, camera); for (const [i, Q] of more.entries()) { const m = second[i] && Q.panel.meet(ray); if (m && m.x > -6 && m.y > -8 && m.x < Q.panel.w + 6 && m.y < Q.panel.h + 8) { second[i].act(); return true; } } } return pressed0.call(carry, x, y, touch); };
 
-  const acts = [], page = makeAnimalsPage(G, { S, order, acts }), parts = [page]; S.page = page; S.acts = acts; const mount = S.mount = makeMount(G, S); parts.push(mount); const pack = S.pack = makeBeastPack(G, S); parts.push(pack);
+  const acts = [], page = makeAnimalsPage(G, { S, order, acts }), parts = [page]; S.herd = page; /* (not `page`: this is one of gather.more, where that says a page is up just now) */ S.acts = acts; const mount = S.mount = makeMount(G, S); parts.push(mount); const pack = S.pack = makeBeastPack(G, S); parts.push(pack);
   return {
     S, page, mount, pack, get job() { return J; }, get busy() { return parts.some((p) => p.busy); }, order, name: S.name, start, letGo, marks,
     keys() { for (const p of parts) p.keys?.(); second.forEach((q, i) => { if (!carry.open && input.tap(CODES[i])) q.act(); }); },

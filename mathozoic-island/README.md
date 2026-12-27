@@ -303,6 +303,12 @@ sills, posts or stones that reach down to the slope (`labs/dino/built.js` `isle.
 - `stores.js` `S.stores.have(id, at)`, `.take({ id: n }, at)`, `.put(id, n, at)`: yours first, then the crates that count at `at` (inside the same fence; with none, within 25 m). `S.spend(of, at)` takes and shows it
 - `crates.js` 200 lb each, the hologram over one. `station.js` the page every station shares, `batch.js` its sums, `stationsum.js` the questions; `works.js` the bench, the smelter, the still, the lab's fabricator
 
+### P, and what is open just then
+
+P (or the pack's Plan) asks every part to step aside before the view rises: `aside()` on what a part's `make(G)` gives back shuts its page, puts its question away, lets go of the hands, at once; what was paid for is finished or
+given back; it gives `true` if there was something open, which then has 0.3 s to fold. After it the part's `busy` has to be over: the view never rises under a page or a question, and what cannot be let go is waited for, 4 s at most, then
+P is forgotten. `holds` is `true` while there must be no view from above at all (at home, on the way through, waking up). In the saddle the view rises at once (`lifted`): the animal stands still with the island.
+
 ### Adding a building
 
 1. A row in `rules_things.js` `BUILDINGS`: `{ name, foot: [wide, deep], of: { id: n }, after, uses, does }`. A figure of light: `goodslook.js` `BUILDLOOK[id]` (all of the table have one).

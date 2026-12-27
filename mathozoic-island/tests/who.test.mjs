@@ -2,7 +2,7 @@
 // places the view goes to and the ways up from the table (src/closeup.js, chairs.js), all against the room as it stands (labs/wormhole/places.js).
 import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync } from 'node:fs';
 import { RULES } from '../src/rules.js'; import { CAST, EVERYONE, faceOf, FIRST, OWN, recipeOf, tidyTwo, tidyLook, cleanName, offered, toneOf } from '../src/cast.js'; import { makePick } from '../src/pick.js';
-import { viewOf, viewOfAll, wayTo, fromSeat, screenFrom, turnOf, clearOf, LOOKS_BEST, WRITTEN, SEEN, seenFrom, leansBack } from '../src/closeup.js'; import { PICTURE } from '../src/screen.js'; import { GETS_UP, TABLE, UP, wayFrom, narrow } from '../src/chairs.js';
+import { viewOf, viewOfAll, wayTo, fromSeat, screenFrom, turnOf, clearOf, LOOKS_BEST, WRITTEN, SEEN, seenFrom, leansBack, leavesAt, PLANTS } from '../src/closeup.js'; import { PICTURE } from '../src/screen.js'; import { GETS_UP, TABLE, UP, wayFrom, narrow } from '../src/chairs.js';
 import { SEATS } from '../../labs/wormhole/places.js'; import { SEAT } from '../../labs/wormhole/roomfile.js'; import { openSave, KEY } from '../src/save.js'; import { madeOf } from '../tools/portraits.mjs';
 const R = RULES.who, had = () => tidyTwo(null), pick = (h = had()) => makePick({ rules: R, had: h });
 
@@ -59,6 +59,10 @@ test('each of them can be gone up to, whatever the window\'s shape: their face l
   for (const a of SHAPES) for (const id of R.pick) { const V = viewOf({ who: who(id), others: posts(id), aspect: a }), as = `${id} at ${a.toFixed(2)}`; assert.ok(V, as); assert.ok(V.face > (a < 1 ? 0.09 : a < 1.2 ? 0.12 : 0.16), `${as}: a face ${V.face.toFixed(2)} of the height`); assert.ok(V.wide > (a < 0.6 ? 0.85 : a < 1 ? 0.5 : 0.35), `${as}: the screen ${V.wide.toFixed(2)} of the width`); assert.ok(Math.abs(turnOf(who(id), V.eye)) <= LOOKS_BEST.turns + 1e-9);
     // (held upright, those in the way are left out of the picture, table.js: people, never a chair; beside each other, nobody is)
     if (a > 1) assert.ok(!V.out, as); for (const o of posts(id)) if (!V.out?.includes(o.id) || o.chair) { assert.ok(clearOf(V.eye, [headAt(id)[0], headAt(id)[1] + 0.05, headAt(id)[2]], o) > 0, `${as}: ${o.id || 'a chair'} is in the way`); for (const p of WRITTEN) assert.ok(clearOf(V.eye, p, o) > 0, `${as}: ${o.id || 'a chair'} is before the screen`); } }
+});
+test('no plant grows out of anybody\'s hair: the view goes where its leaves are beside the head or hidden by it', () => {
+  const conf = readFileSync(new URL('../../labs/wormhole/rooms/conf.js', import.meta.url), 'utf8'); for (const P of PLANTS) assert.ok(new RegExp(`P\\('confPlant', ${P.at[0]}, ${P.at[1].toFixed(1)}`).test(conf), 'a plant stands at ' + P.at);
+  for (const a of SHAPES) for (const id of R.pick) { const V = viewOf({ who: who(id), others: posts(id), aspect: a }); assert.ok(leavesAt(V.eye, headAt(id)) < 0.3, `${id} at ${a.toFixed(2)}: ${leavesAt(V.eye, headAt(id)).toFixed(2)}`); }
 });
 test('whoever the view rests with is drawn whole, the one whose own chair it has just left too (held upright it goes straight from their eyes to them)', () => {
   for (const a of SHAPES) for (const id of R.pick) { const V = viewOf({ who: who(id), others: posts(id), aspect: a }), H = headAt(id), d = Math.hypot(V.eye[0] - H[0], V.eye[1] - H[1], V.eye[2] - H[2]); assert.equal(seenFrom(d, 0), 1, `${id} at ${a.toFixed(2)}: ${d.toFixed(2)} m off`); }
