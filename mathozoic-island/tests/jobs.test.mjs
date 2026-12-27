@@ -102,3 +102,9 @@ test('walked off a building\'s ground while they wait, or keep watch: they stay 
   const W = world({ trees: 0 }); W.J.start('wait', { at: [1, 18] }); W.run(2); W.partner.pos.set(5, 0, 18); W.J.moved(); W.run(20); assert.ok(Math.hypot(W.partner.pos.x - 5, W.partner.pos.z - 18) < 0.3, 'they went back');
   const Y = world({ trees: 0 }); Y.J.start('watch'); Y.run(60); const p = Y.partner.pos, x = p.x, z = p.z; p.set(x + 2.5, 0, z + 1); Y.J.moved(); Y.run(20); assert.ok(Math.hypot(p.x - x - 2.5, p.z - z - 1) < 0.3, 'they went back to the old spot');
 });
+test('asked while they stand close under the lab\'s wall, outside and beside the door, the door shut or open: they go all the same', () => {
+  for (const [x, z] of [[-3.5, 10.9], [6, 9.5], [-11, 2], [0, -11.9]]) for (const open of [true, false]) { const W = world(); W.G.door.open = open; W.partner.pos.set(x, 0, z); W.J.start('gather', { of: wood, want: 10 }); let left = 0; for (let i = 0; i < 300; i++) { W.J.tick(1 / 30); if (!W.J.step(1 / 30, [])) left++; } assert.equal(left, 0, 'stood there as if nothing had been asked'); W.run(400); assert.deepEqual(W.ended, ['enough'], `${x}, ${z}`); }
+});
+test('asked in the lab: with the door shut they are yours as ever, with it open they walk out and do it', () => {
+  const W = world(); W.G.indoors = (p) => Math.hypot(p.x, p.z) < 10; W.partner.pos.set(0.4, 0, 8); W.G.door.open = false; W.J.start('gather', { of: wood, want: 10 }); assert.equal(W.J.step(1 / 30, []), false); W.G.door.open = true; assert.equal(W.J.step(1 / 30, []), true);
+});

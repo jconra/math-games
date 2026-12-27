@@ -12,7 +12,7 @@ import { count, bestTool, room, add } from '../../labs/holo-ui/logic.js?v=7';
 import { RULES } from './rules.js?v=10';
 import { ORDERS as R, rankOf, isDark } from './rules_orders.js?v=1';
 import { DANGER } from './rules_danger.js?v=1';
-import { lentOut, inTheWayOf, pour } from './jobrules.js?v=1';
+import { lentOut, inTheWayOf, huntersAt, pour } from './jobrules.js?v=1';
 import { makeMateWork } from './matework.js?v=1';
 import { makeJobs } from './jobs.js?v=1';
 import { makeSheet } from './ordersheet.js?v=1';
@@ -94,7 +94,10 @@ export async function make(G) {
     const N = isle.near(p[0], p[1], 45), L = go === 'trees' ? N.trunks.filter((q) => q.wood && !q.young) : go === 'bush' ? N.bushes.filter((q) => q.berries) : go === 'loose' ? (N.loose || []).filter((q) => q.kind === 'stone') : []; let best = null, least = 1e9; for (const q of L) { const d = len([q.x, q.z], p); if (d > 6 && d < least) { least = d; best = q; } } return best && [best.x, best.z];
   }
   // a few steps ahead, and waiting till you come: as long as you do
+  // (not while something hunts at the base: looked at twice a second)
+  let hunts = false, huntsAt = -1; const hunters = () => { if (t >= huntsAt) { huntsAt = t + 0.5; hunts = huntersAt(G.of); } return hunts; };
   function going(dt, others) {
+    if (hunters()) { ahead = null; J.going.stop(); return false; }
     const A = ahead, y = [me.pos.x, me.pos.z], p = [partner.pos.x, partner.pos.z], d = len(y, p), left = len(p, A.to), yours = len(y, A.to); A.t += dt; if (yours < A.near - 0.4) { A.near = yours; A.idle = 0; } else A.idle += dt; if ((left < A.close && yours < A.close + 1.8) || yours < A.close || A.idle > R.hints.leads || A.t > 180 || gather.busy || me.pos.y < -50) { ahead = null; J.going.stop(); return false; }
     // (no further ahead of you than a few metres)
     const lead = yours - left; if (lead > 5 || d > 8 || (A.idle > 2 && d > 3.5)) { J.idle(dt, others, Math.abs(wrap(Math.atan2(y[0] - p[0], y[1] - p[1]) - partner.heading)) > 0.9 ? Math.atan2(y[0] - p[0], y[1] - p[1]) : null); return true; } if (J.go(dt, others, A.to, { near: A.close - 0.2, v: Math.max(1.5, Math.min(3.6, me.speed + 0.3)) }) === 'lost') { ahead = null; return false; } return true;
@@ -148,7 +151,7 @@ export async function make(G) {
     step(dt) {
       t += dt; lent(0); M.late(dt); J.tick(dt); for (let i = soon.length; i--;) { const q = soon[i]; if ((q.t -= dt) > 0) continue; if (q.f() || --q.tries <= 0) soon.splice(i, 1); else q.t = 0.5; } if (says && (says.t -= dt) <= 0) says = null; if (called && (called.t -= dt) <= 0) called = null;
       if (H.open || H.panel.group.visible) { if (H.open) carry.numbers = false; const W = innerWidth, T = innerHeight; size = { W, H: T }; H.update(dt, { W, H: T, at: V.set(partner.pos.x, partner.drawnY + 1.86, partner.pos.z), touch: input.touch, tall: W < 700 }); if (H.open && !G.may()) shut(true); if (!H.open && hovering) { hovering = false; canvas.style.cursor = ''; } }
-      if (!G.may()) return; helps(dt); const busy = !!(gather.busy || H.open || asking || carry.open || order || carrying || ahead || G.indoors(me.pos) || (hints.left < 1 && G.of.danger?.here?.().length > 0) || sounds.saying || len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 14), h = hints.step(dt, facts, { above, busy }); if (h) { say(h.line, { text: h.text }); const to = above > 0 && h.go ? placeFor(h.go) : null; if (to) { ahead = { to, close: h.go === 'water' ? 0.8 : 2.6, text: h.text, t: -1.5, idle: -3, near: len([me.pos.x, me.pos.z], to) }; } }
+      if (!G.may()) return; helps(dt); const busy = !!(gather.busy || H.open || asking || carry.open || order || carrying || ahead || G.indoors(me.pos) || hunters() || sounds.saying || len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 14), h = hints.step(dt, facts, { above, busy }); if (h) { say(h.line, { text: h.text }); const to = above > 0 && h.go ? placeFor(h.go) : null; if (to) { ahead = { to, close: h.go === 'water' ? 0.8 : 2.6, text: h.text, t: -1.5, idle: -3, near: len([me.pos.x, me.pos.z], to) }; } }
     },
     draw(r) { H.draw(r); },
     plain: () => ({ ...(order ? { order } : {}), ...J.plain() }),

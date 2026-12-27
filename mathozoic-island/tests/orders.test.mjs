@@ -1,6 +1,6 @@
 // What your partner may take and where they stand (src/jobrules.js), and what can be asked (src/rules_orders.js).
-import test from 'node:test'; import assert from 'node:assert/strict';
-import { choose, watchSpots, tripsFor, sheetAt, pour, lentOut, inTheWayOf } from '../src/jobrules.js?v=1'; import { ORDERS, isDark } from '../src/rules_orders.js?v=1'; import { RULES } from '../src/rules.js?v=10'; import { ITEMS } from '../src/goods.js?v=3'; import { store, add, count, room } from '../../labs/holo-ui/logic.js?v=7'; import { LINE_NAMES } from '../src/sounds.js?v=11';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { choose, watchSpots, tripsFor, sheetAt, pour, lentOut, inTheWayOf, huntersAt } from '../src/jobrules.js?v=1'; import { ORDERS, isDark } from '../src/rules_orders.js?v=1'; import { RULES } from '../src/rules.js?v=10'; import { ITEMS } from '../src/goods.js?v=3'; import { store, add, count, room } from '../../labs/holo-ui/logic.js?v=7'; import { LINE_NAMES } from '../src/sounds.js?v=11';
 const T = (id, x, z, more) => ({ id, x, z, r: 0.3, ...more }), at = { from: [0, 0], home: [0, 0] };
 test('the nearest right thing, and of two as near the one nearer home', () => { assert.equal(choose([T('a', 9, 0), T('b', 5, 0), T('c', 0, 7)], at).id, 'b'); assert.equal(choose([T('a', 10, 0), T('b', -10, 0)], { from: [0, 0], home: [-20, 0] }).id, 'b'); assert.equal(choose([], at), null); });
 test('never one too far from the work, one that was given up, or one an animal is at', () => {
@@ -31,4 +31,8 @@ test('they are let go of at once: on the way home, when you are down or asleep, 
 test('told to wait where a crate is to rise, or on the line of your fence, they are in the way; an arm\'s length off they are not', () => {
   const b = { x: 10, z: 10, turn: 0, w: 1.2, d: 0.9 }, piece = { a: [0, 20], b: [2, 20] }; assert.ok(inTheWayOf([10, 10], { rising: [b] })); assert.ok(inTheWayOf([10.9, 10], { rising: [b] })); assert.ok(!inTheWayOf([11.3, 10], { rising: [b] })); assert.ok(!inTheWayOf([10, 10], {}));
   assert.ok(inTheWayOf([1, 20.3], { piece })); assert.ok(!inTheWayOf([1, 20.7], { piece })); assert.ok(!inTheWayOf([3, 20], { piece }));
+});
+test('hunters at the base: told by what danger.js really hands back, under the names it has', () => {
+  assert.equal(huntersAt({}), false); assert.equal(huntersAt({ danger: { here: () => [] } }), false); assert.equal(huntersAt({ danger: { here: () => [{ id: 3 }] } }), true);
+  const src = readFileSync(new URL('../src/danger.js', import.meta.url), 'utf8'), S = src.slice(src.indexOf('const S = {')); for (const has of [/\bhere: \(\) =>/, /\bget holds\(\)/, /\bmate,/]) assert.match(S, has); for (const f of ['orders', 'jobs', 'jobrules']) for (const [, name] of readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8').matchAll(/\bdanger\?\.(\w+)/g)) assert.ok(['here', 'holds', 'mate'].includes(name), f + '.js asks danger.js for ' + name);
 });
