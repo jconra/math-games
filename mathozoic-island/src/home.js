@@ -13,6 +13,7 @@ import { READY, ANSWER, ALSO, JOBS, GIFTS, LAST, STAYING, NAMES } from './letter
 import * as SUM from './homesum.js?v=7';
 import { tidy, stepOf, cleanWords, contentOf, sentTo, drawnAgain, lets } from './homeplain.js?v=6';
 import { makeDesk } from './homepage.js?v=4';
+import { lowOf } from '../../labs/holo-ui/low.js?v=1';
 import { tick, makeWave, makeTear, makeWords } from './homelight.js?v=6';
 import { makeFace } from './face.js?v=6';
 import { makeJobs } from './homejobs.js?v=6';
@@ -44,7 +45,8 @@ export async function make(G) {
   if (S.door) lab.openDoor('machine', true);
 
   // ── what stands over it ──
-  let desks = null, shape = ''; const over = () => { const k = `${upright()}${touch()}`; if (k === shape) return desks; shape = k; const was = desks; desks = makeDesk({ tall: upright(), touch: touch() }); for (const p of [desks.page, desks.sheet]) { p.group.position.copy(lightAt); p.group.quaternion.copy(toward(eyeAt, lightAt)); front.add(p.group); } desks.page.group.scale.setScalar(H.view.s); desks.sheet.group.scale.setScalar(H.view.sheet[upright() ? 1 : 0]); if (was) { was.dispose(); const up = drawnAgain(J?.kind); if (up === 'slide') showSlide(); else if (up === 'page') showPage(); } if (face) seat(); return desks; };
+  let desks = null, shape = ''; const shapeNow = () => `${upright()}${touch()}${innerHeight < 560 && innerWidth > innerHeight ? innerWidth + 'x' + innerHeight : ''}`; const small = () => { const Z = lowOf(innerWidth, innerHeight, { top: 0, high: 364 }); if (!Z) return null; const at = low.clone(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(toward(eyeAt, at)); return { ...Z, W: innerWidth, H: innerHeight, at, up, s: 2 * at.distanceTo(eyeAt) * Math.tan(H.view.fov.page[0] * Math.PI / 360) / innerHeight }; };
+  const over = () => { const k = shapeNow(); if (k === shape) return desks; shape = k; const was = desks, little = small(); desks = makeDesk({ tall: upright(), touch: touch(), low: little }); for (const p of [desks.page, desks.sheet]) { p.group.position.copy(lightAt); p.group.quaternion.copy(toward(eyeAt, lightAt)); front.add(p.group); } if (little) desks.page.group.quaternion.copy(toward(eyeAt, little.at)); else desks.page.group.scale.setScalar(H.view.s); desks.sheet.group.scale.setScalar(H.view.sheet[upright() ? 1 : 0]); if (was) { was.dispose(); const up = drawnAgain(J?.kind); if (up === 'slide') showSlide(); else if (up === 'page') showPage(); } if (face) seat(); return desks; };
   let face = null, facing = null; const seat = () => { const u = upright(); face.place(lightAt.clone().addScaledVector(RIGHT, u ? 0 : 0.45).setY(lightAt.y - 1.56 + H.view.face[u ? 1 : 0]).lerp(eyeAt.clone().setY(lightAt.y - 1.56 + H.view.face[u ? 1 : 0]), 0.09), lab.heading(D.turn) - (u ? 0 : 0.2), H.view.cut[u ? 1 : 0]); };
   const comeFace = () => facing ||= makeFace({ lib: people.lib }).then((f) => { face = f; front.add(f.group); seat(); if (J?.kind === 'slides') f.show(!!J.list[J.i].face); return f; }, (e) => { console.error(e); });
 
@@ -160,7 +162,7 @@ export async function make(G) {
       if (lit && inside && J?.kind !== 'crack' && J?.kind !== 'way') sounds.keep('home radio', 'radio', { at: deskAt, k: J ? 0.35 : call ? 1 : 0.8 }); if (call && d < 60 && (called -= dt) <= 0) { called = 45; carry.word('The radio is calling', 4); sounds.say?.('did you hear that', { at: partner.pos }); }
       if (d < 9 && (s === 'calling' || J)) comeFace();
       if (J) { J.t += dt; if (J.kind === 'crack') cracks(dt); else if (J.kind === 'way') ways2(dt); else if (J.kind === 'page') { if (quiet > 0) quiet -= dt; showPage(); if (J.asks && (J.asks -= dt) <= 0) { J.asks = 0; const have = made(); question(SUM.more({ have, need: H.power.message, grade: G.grade() }), () => { S.asked = carry.needs.day + ':' + have; G.saved(); page(); }); } } }
-      if (shape && `${upright()}${touch()}` !== shape) over(); jobs.step(dt, s); room.step(dt); desks?.update(dt); face?.step(dt, { look: eyeAt, speak: J?.kind === 'slides' && J.t < 3.4 }); eye(dt); room.shots(); if (cam.k > 0 && gather.ask.card.group.visible) gather.ask.update(0, camera, { W: innerWidth, H: innerHeight, touch: touch(), top: upright() ? 56 : 0 });
+      if (shape && shapeNow() !== shape) over(); jobs.step(dt, s); room.step(dt); desks?.update(dt); face?.step(dt, { look: eyeAt, speak: J?.kind === 'slides' && J.t < 3.4 }); eye(dt); room.shots(); if (cam.k > 0 && gather.ask.card.group.visible) gather.ask.update(0, camera, { W: innerWidth, H: innerHeight, touch: touch(), top: upright() ? 56 : 0 });
     },
     draw(r) { jobs.draw(r); if (!jobs.busyPrint() && !room.veiled() && (!desks || !(desks.page.group.visible || desks.sheet.group.visible || face?.group.visible))) return; const a = r.autoClear; r.autoClear = false; r.clearDepth(); r.render(front, camera); r.autoClear = a; },
     // the view from above is wanted (P): a page, a slide, a question here is put away at once, and the view is behind you again; while the machine runs, on the way through and at home there is none (holds)

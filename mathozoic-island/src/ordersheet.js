@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Panel } from '../../labs/holo-ui/holo.js?v=6';
 import { drawFrame, drawButton, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
-import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
+import { write, widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
 import { sheetAt } from './jobrules.js?v=5';
 import './goodslook.js?v=6';
 
@@ -28,24 +28,26 @@ export const FIGURES = {
 };
 // (way B, ?ask=B, for him to compare: a row along the bottom, over what you carry)
 export function makeSheet({ camera, name, way = 'A' }) {
-  const front = new THREE.Scene(); let cells = null, was = null, cols = 5, keys = true, how = '', title = '', V = new THREE.Vector3(), ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), at = [0, 0], size = [1, 1];
-  const top0 = () => (keys ? 46 : 32), place = (i) => [SIDE + (i % cols) * (CELL + GAP), top0() + Math.floor(i / cols) * (HIGH + (keys ? 18 : GAP))];
+  const front = new THREE.Scene(); let cells = null, was = null, cols = 5, keys = true, short = false, how = '', title = '', V = new THREE.Vector3(), ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), at = [0, 0], size = [1, 1];
+  const C = () => (short ? 112 : CELL);          // (short: by thumb on a phone on its side. Its words were 6 to 8 points high there: wider ones, and why it can't be on two lines)
+  const top0 = () => (keys ? 46 : 32), place = (i) => [SIDE + (i % cols) * (C() + GAP), top0() + Math.floor(i / cols) * (HIGH + (keys ? 18 : GAP))];
   const P = new Panel({ w: 480, h: 130, order: 74, depth: false, draw(g, P) {
     const L = cells || was || []; drawFrame(g, 0, 0, P.w, P.h, { cut: [16, 6, 16, 6], steps: { top: [[P.w * 0.36, P.w * 0.64, 6]], bottom: [[24, 84, -5]] }, lit: ['top0'], film: 0.6, inner: 0, grid: 0 }); write(g, title, SIDE + 2, 21, 13, { colour: '#ffffff', weight: 1.1 }); const items = [];
     L.forEach((c, i) => {
-      const [x, y] = place(i), hot = P.hit(c.id, x, y, CELL, HIGH) && !c.dull; drawButton(g, x, y, CELL, HIGH, c.dull ? 'off' : hot ? 'hot' : ''); const cx = x + CELL / 2; if (c.item) items.push({ key: c.id, id: c.item, x: cx, y: y + 34, size: 44, hot, dim: !!c.dull }); else if (FIGURES[c.draws]) { g.save(); g.translate(cx, y + 32); if (c.dull) g.globalAlpha *= 0.4; g.beginPath(); FIGURES[c.draws](g); glow(g, hot ? 2 : 1.5, hot ? '#ffffff' : '#a9dcff', hot ? 1 : 0.7); g.restore(); }
-      const s = Math.min(11, 11 * (CELL - 16) / Math.max(1, widthOf(c.word, 11))); write(g, c.word, cx, y + HIGH - (c.dull ? 23 : 12), s, { align: 'center', colour: c.dull ? INK.soft : '#ffffff', weight: 1.05 }); if (c.dull) { const q = Math.min(8.5, 8.5 * (CELL - 14) / Math.max(1, widthOf(c.dull, 8.5))); write(g, c.dull, cx, y + HIGH - 9, q, { align: 'center', colour: INK.soft }); }
+      const [x, y] = place(i), hot = P.hit(c.id, x, y, C(), HIGH) && !c.dull; drawButton(g, x, y, C(), HIGH, c.dull ? 'off' : hot ? 'hot' : ''); const cx = x + C() / 2, why = short && c.dull && widthOf(c.dull, 9.2) > C() - 10 ? wrap(c.dull, 9.5, C() - 10).slice(0, 2) : null; if (c.item) items.push({ key: c.id, id: c.item, x: cx, y: y + (why ? 27 : 34), size: why ? 38 : 44, hot, dim: !!c.dull }); else if (FIGURES[c.draws]) { g.save(); g.translate(cx, y + (why ? 25 : 32)); if (why) g.scale(0.82, 0.82); if (c.dull) g.globalAlpha *= 0.4; g.beginPath(); FIGURES[c.draws](g); glow(g, hot ? 2 : 1.5, hot ? '#ffffff' : '#a9dcff', hot ? 1 : 0.7); g.restore(); }
+      const s = Math.min(11, 11 * (C() - (short ? 10 : 16)) / Math.max(1, widthOf(c.word, 11))); write(g, c.word, cx, y + HIGH - (why ? 34 : c.dull ? 23 : 12), s, { align: 'center', colour: c.dull ? INK.soft : '#ffffff', weight: 1.05 }); if (why) why.forEach((t, j) => write(g, t, cx, y + HIGH - 21 + j * 13, 9.5, { align: 'center', colour: INK.soft })); else if (c.dull) { const most = short ? 9.5 : 8.5, q = Math.min(most, most * (C() - (short ? 10 : 14)) / Math.max(1, widthOf(c.dull, most))); write(g, c.dull, cx, y + HIGH - 9, q, { align: 'center', colour: INK.soft }); }
       // (the key for it stands over the button, never on it)
       if (keys && !c.dull) write(g, String(i + 1), cx, y - 3, 9.5, { align: 'center', colour: INK.soft });
     }); P.items(items);
   } }); P.speed = 4.5; front.add(P.group);
-  const fit = () => { const n = (cells || was || []).length, rows = Math.ceil(n / cols), c = Math.min(cols, n); const w = SIDE * 2 + c * CELL + (c - 1) * GAP, h = top0() + rows * HIGH + (rows - 1) * (keys ? 18 : GAP) + FOOT; if (P.w !== w || P.h !== h) P.size(w, h); P.dirty = true; };
+  const fit = () => { const n = (cells || was || []).length, rows = Math.ceil(n / cols), c = Math.min(cols, n); const w = SIDE * 2 + c * C() + (c - 1) * GAP, h = top0() + rows * HIGH + (rows - 1) * (keys ? 18 : GAP) + FOOT; if (P.w !== w || P.h !== h) P.size(w, h); P.dirty = true; };
   const H = {
     front, panel: P, get open() { return !!cells; }, get cells() { return cells; }, at: () => at, box: () => [at[0] - P.w * size[0] / 2, at[1] - P.h * size[0] / 2, P.w * size[0], P.h * size[0]],
     show(list, says = title) { if (list && !cells) how = ''; if (list) was = cells = list; else cells = null; title = says; P.setHot(null); if (list) fit(); P.show(!!list); },
     // where it hangs: points of the screen. Beside them, their face in sight, clear of the middle; upright: at the foot of the picture, their face over it
     update(dt, { W, H: T, at: over, touch = false, tall = W < 700 }) {
-      const low = way === 'B', c = low ? (tall ? 3 : 6) : tall || T < 520 || (cells || was || []).length > 5 ? 3 : 5, k = !touch; if (c !== cols || k !== keys) { cols = c; keys = k; if (cells) fit(); } if (P.group.visible) {
+      if (touch && T < 520 && W > T) tall = false;      // (a small phone on its side is not an upright one: the sheet stood half over the screen's top there)
+      const low = way === 'B', c = low ? (tall ? 3 : 6) : tall || T < 520 || (cells || was || []).length > 5 ? 3 : 5, k = !touch, l = touch && !tall && T < 520 && !low; if (c !== cols || k !== keys || l !== short) { cols = c; keys = k; short = l; if (cells) fit(); } if (P.group.visible) {
         const s = Math.min(low ? 0.8 * Math.max(1, T / 760) : tall ? 1.15 : Math.max(1, Math.min(1.6, T / 760)), (W - 16) / P.w), w = P.w * s, h = P.h * s, q = V.copy(over).project(camera), seen = q.z < 1 && Math.abs(q.x) < 1.1, sx = (q.x + 1) / 2 * W, sy = (1 - q.y) / 2 * T; size = [s];
         const px = T / (2 * Math.tan(camera.fov * Math.PI / 360) * Math.max(0.5, camera.position.distanceTo(over))), to = sheetAt({ W, T, w, h, sx, sy, px, seen, tall, low: touch && T < 520, how, open: P.open > 0.05 }); let { x, y } = to; how = to.how;
         if (low) { x = W / 2; y = T - h / 2 - (tall ? 150 : 96) * Math.max(1, T / 760); } if (P.open < 0.05 || !at[2]) at = [x, y, 1]; else { const e = 1 - Math.exp(-dt * 7); at[0] += (x - at[0]) * e; at[1] += (y - at[1]) * e; }

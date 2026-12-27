@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=6';
 import { drawFrame, drawButton, glow, outline, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, wrap as lines } from '../../labs/holo-ui/type.js?v=3';
+import { lowOf, lowWords, SMALL } from '../../labs/holo-ui/low.js?v=1';
 import { lamp } from './powerpics.js?v=4';
 import { ask as askOf, alike, comma, inWatts, shown, needs } from './powersum.js?v=4';
 import { POWER } from './rules_power.js?v=1';
@@ -20,7 +21,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a = 0, b =
 export function makeBoard(G, P) {
   const { gather, view, input, me, camera, canvas, sounds } = G, L = G.building, V = new THREE.Vector3(), front = new THREE.Scene(), cone = makeCone({ depth: false, order: 40, soft: 0.8 });
   const at = (q) => L.at(V.set(...q)).clone(), facing = () => { const a = at([0, 0, 8]), b = at([0, 0, 6]); return Math.atan2(b.x - a.x, b.z - a.z); };
-  let state = null, t = 0, wasOwn = false, still = 0, page = 0, pick = -1, asked = false, tall = false, mouse = null, hot = false, size = { W: 1280, H: 720 }, flash = new Map(), q = null, goT = 0, stuck = 0, lastP = [0, 0];
+  let state = null, t = 0, wasOwn = false, still = 0, page = 0, pick = -1, asked = false, tall = false, low = null, mouse = null, hot = false, size = { W: 1280, H: 720 }, flash = new Map(), q = null, goT = 0, stuck = 0, lastP = [0, 0];
 
   // ── the sheet ── (order: under the question's card, which is drawn after it)
   const sheet = new Panel({ w: 960, h: 540, depth: false, order: 44, items: true, draw }); front.add(cone.group, sheet.group); sheet.speed = 2.2;
@@ -33,7 +34,7 @@ export function makeBoard(G, P) {
   const shape = (g, x, y, w, h, cut) => { g.beginPath(); outline(x, y, w, h, { cut }).forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); };
   function knob(g, x, y, w, h, on, waits, hot) { shape(g, x, y, w, h, 7); g.fillStyle = on ? 'rgba(255, 226, 150, 0.35)' : 'rgba(10, 44, 80, 0.7)'; g.fill(); glow(g, 1.1, on ? '#ffe9b0' : hot ? '#bfe9ff' : INK.line, 0.6); lamp(g, x + (on || waits ? w - 12.5 : 12.5), y + h / 2, 7.4, on); }
   function draw(g, S) {
-    const B = P.B, w = S.w, h = S.h, items = [], list = here(); drawFrame(g, 0, 0, w, h, { cut: [24, 14, 24, 14], steps: { top: [[26, tall ? 150 : 236, 8]], right: [[-190, -60, 6]], bottom: [[-200, -40, 7]], left: [[90, 190, 5]] }, lit: ['top0', 'right0', 'left0'], film: 0.66 });
+    if (low) { across(g, S); return; } const B = P.B, w = S.w, h = S.h, items = [], list = here(); drawFrame(g, 0, 0, w, h, { cut: [24, 14, 24, 14], steps: { top: [[26, tall ? 150 : 236, 8]], right: [[-190, -60, 6]], bottom: [[-200, -40, 7]], left: [[90, 190, 5]] }, lit: ['top0', 'right0', 'left0'], film: 0.66 });
     { const x = w - 30, hot = S.hit('shut', w - 52, 6, 46, 44, { act: 'shut' }); g.beginPath(); g.moveTo(x - 7, 21); g.lineTo(x + 7, 35); g.moveTo(x + 7, 21); g.lineTo(x - 7, 35); glow(g, 1.4, hot ? '#ffffff' : INK.soft, 0.7); }
     const M = alike(B.makers), made = B.made, used = B.used, left = B.left;
     if (tall) {
@@ -51,6 +52,27 @@ export function makeBoard(G, P) {
     if (pages() > 1) { const n = pages(), x = w - (tall ? 118 : 150), y = tall ? h - 44 : h - 42, hot = S.hit('page', x - 6, y - 4, 104, 36, { act: 'page' }); drawButton(g, x, y, 92, 28, hot ? 'hot' : ''); write(g, `More ${page + 1}/${n}`, x + 46, y + 19, 11, { align: 'center', colour: INK.hot }); }
     S.items(items);
   }
+  // ON A PHONE ON ITS SIDE (labs/holo-ui/low.js): the same three, as wide as the screen. What makes power on the left, the lamps, and the switches two and two, each as high as a thumb wants it
+  function across(g, S) {
+    const B = P.B, w = S.w, h = S.h, items = [], list = here(), M = alike(B.makers).slice(0, 5), made = B.made, A = Math.round(clamp(w * 0.225, 158, 200)), L = Math.round(clamp(w * 0.17, 112, 150)), X = 16 + A + L + 26, key = input.touch ? 0 : 14, top = 60;
+    drawFrame(g, 0, 0, w, h, { cut: [16, 14, 16, 14], steps: { bottom: [[110, -110, 6]] }, lit: ['bottom0'], film: 0.72 }); { const x = w - 27, y = 27, hot = S.hit('shut', w - 54, 4, 52, 46, { act: 'shut' }); g.beginPath(); g.moveTo(x - 8, y - 8); g.lineTo(x + 8, y + 8); g.moveTo(x + 8, y - 8); g.lineTo(x - 8, y + 8); glow(g, 1.9, hot ? '#ffffff' : INK.hot, 0.9); }
+    const head = (name, n, x, room) => { const a = widthOf(num(n), 20) + 7, by = unit() && a + widthOf('watts', SMALL) < room; write(g, name + (unit() && !by ? ', watts' : ''), x, 19, 11.5, { colour: INK.soft }); write(g, num(n), x, 48, 20, { colour: '#ffffff', weight: 1.12 }); if (by) write(g, 'watts', x + a, 48, SMALL, { colour: INK.soft }); }; head('Power made', made, 18, A - 10); head('Free', B.left, 16 + A + 8, L); head('In use', B.used, X + key, 200);
+    if (!M.length) words(g, NOTHING, 18, 84, 12, A - 8, { colour: INK.text }, 9); const step = Math.min(70, (h - top - 18) / Math.max(1, M.length)); M.forEach((m, i) => {
+      const y = top + i * step, on = m.makes > 0, many = m.all > 1, note = [...B.makers.values()].find((q) => (q.kind || q.id) === m.kind && q.note && !q.makes)?.note, name = m.name + (many ? 's' : ''), room = A - 56, fit = (t, z, least) => Math.max(least, Math.min(z, z * room / widthOf(t, z))); items.push({ key: 'm' + m.kind, id: lookOf(m.kind), x: 36, y: y + step * 0.46, z: 5, size: Math.min(40, step * 0.7), dim: !on }); const N = fitting(name, 11.5, room), two = N.lines.length > 1 ? 6 : 0; N.lines.slice(0, 2).forEach((s, j) => write(g, s, 62, y + step * 0.5 - 8 - two + j * 13, N.size, { colour: on ? INK.text : INK.dim }));
+      const alone = !on && note && widthOf('0', 15) + 9 + widthOf(note, SMALL) > room, t = alone ? '' : on ? (many ? `${m.n} × ${num(m.each)} = ${num(m.makes)}` : num(m.makes)) : '0', a = write(g, t, 62, y + step * 0.5 + 12 + two, fit(t || '0', 15, 9.4), { colour: on ? '#ffffff' : INK.dim }); if (note && m.n < m.all) { if (on && !two && step >= 56) write(g, note, 62, y + step * 0.5 + 27, fit(note, SMALL, 9.4), { colour: INK.soft }); else if (!on) write(g, note, alone ? 62 : 62 + a + 9, y + step * 0.5 + 12, alone ? fit(note, SMALL, 9.4) : SMALL, { colour: INK.soft }); } });
+    g.save(); g.globalAlpha *= 0.4; g.beginPath(); for (const x of [16 + A - 4, X - 12]) { g.moveTo(x, 18); g.lineTo(x, h - 24); } glow(g, 0.8, INK.line, 0.3); g.restore(); lamps(g, 16 + A + 4, top + 4, L, h - top - 26, made, B.used, 5, items);
+    const gap = 7 + key, cw = (w - 16 - X - key - gap) / 2, ch = Math.min(82, (h - top - 16 - 3 * 7) / 4); list.forEach((u, i) => cell(g, S, items, u, i, X + key + (i % 2) * (cw + gap), top + Math.floor(i / 2) * (ch + 7), cw, ch, key)); if (pages() > 1) { const hot = S.hit('page', w - 156, 6, 96, 46, { act: 'page' }); drawButton(g, w - 154, 8, 92, 42, hot ? 'hot' : ''); write(g, `More ${page + 1}/${pages()}`, w - 108, 34, 12, { align: 'center', colour: INK.hot }); } S.items(items);
+  }
+  // (a name on one line if it can be read so, else on two)
+  const fitting = (t, most, room) => { const z = Math.min(most, most * room / widthOf(t, most)); return z >= SMALL ? { size: z, lines: [t] } : lowWords(t, room); };
+  function cell(g, S, items, u, i, x, y, w, h, key) {
+    const F = Math.min(38, h * 0.56), fx = 29, tx = 56, on = P.on(u.id), waits = !on && P.wants(u.id), short = !on ? P.short(u.id) : 0, can = on || waits || !short, over = S.hit('u:' + i, x, y, w, h, { user: u.id }) || pick === i, blink = (flash.get(u.id) || 0) > 0, foot = y + h - 11;
+    if (on) { const f = g.createLinearGradient(0, y + h, 0, y); f.addColorStop(0, 'rgba(255, 214, 120, 0.22)'); f.addColorStop(1, 'rgba(255, 214, 120, 0.03)'); shape(g, x, y, w, h, [10, 0, 10, 0]); g.fillStyle = f; g.fill(); } drawButton(g, x, y, w, h, over && can ? 'hot' : can ? '' : 'off'); if (key) write(g, String(i + 1), x - 5, y + h / 2 + 5, 11.5, { align: 'right', colour: can ? INK.soft : INK.dim });
+    items.push({ key: 'u' + u.id, id: u.look || 'lab:battery', x: x + fx, y: y + 5 + F / 2, z: 5, size: F, hot: over && can, dim: !on }); const N = fitting(u.name, 12, w - tx - 6), kw = w < 190 ? 40 : 46, kh = w < 190 ? 20 : 24, text = short && !waits && !/^tow/.test(q?.id) ? needs(short, g0()) : ''; N.lines.slice(0, 2).forEach((t, j) => write(g, t, x + tx, y + (h < 64 ? 16 : 19) + j * 14, N.size, { colour: can ? INK.hot : INK.soft }));
+    // (what it uses, under its figure: lamps up to six, else its number)
+    if (u.uses <= 6 && !inWatts(g0())) for (let k = 0; k < u.uses; k++) { const row = Math.floor(k / 3), rows = Math.ceil(u.uses / 3), per = Math.min(3, u.uses - row * 3); lamp(g, x + fx + (k % 3 - (per - 1) / 2) * 13, foot - 2 - (rows - 1 - row) * 11, 4.6, on); } else write(g, num(u.uses), x + fx, foot + 3, Math.min(13, 13 * 48 / widthOf(num(u.uses), 13)), { align: 'center', colour: can ? '#ffffff' : INK.soft });
+    if (short && !waits) { const room = w - tx - 8, z = Math.max(SMALL - 0.5, Math.min(11.5, 11.5 * room / Math.max(1, widthOf(text, 11.5)))); write(g, text, x + w - 9, foot + 2, z, { align: 'right', colour: blink ? '#ffffff' : INK.soft }); } else { if (waits) write(g, 'Waits', x + w - kw - 16, foot + 2, SMALL, { align: 'right', colour: INK.soft }); knob(g, x + w - kw - 8, y + h - kh - (w < 190 ? 5 : 7), kw, kh, on, waits, over); }
+  }
   const NOTHING = 'Nothing makes power yet. Build a hand crank, a water wheel or a solar panel.', lookOf = (kind) => P.B.makers.get([...P.B.makers.keys()].find((k) => (P.B.makers.get(k).kind || k) === kind))?.look || kind;
   // (how high a row of switches is, and with them the sheet: few things, bigger ones; a short sheet leaves more of the room to be seen)
   const ROW = { tall: 100 }, rows = () => Math.max(2, Math.ceil(Math.min(PER, users().length - page * PER) / 2)), wideRow = () => [0, 0, 128, 112, 92][rows()], high = (s) => (s ? 292 + rows() * (ROW.tall + 12) + (pages() > 1 ? 44 : 14) : Math.max(126 + rows() * (wideRow() + 12) + (pages() > 1 ? 44 : 18), 146 + Math.min(5, alike(P.B.makers).length) * 80));
@@ -58,7 +80,7 @@ export function makeBoard(G, P) {
     const n = Math.min(made, per * 12), R = Math.max(1, Math.ceil(n / per)), gap = per === 10 ? 0.5 : 0, step = Math.min(27, w / (per + gap), h / R), X = x + (w - (per - 1 + gap) * step) / 2, Y = y + step / 2;
     if (!n) { write(g, 'No power', x + w / 2, y + 30, 12, { align: 'center', colour: INK.dim }); return; }
     // (the other way, ?board=B: each thing that is on has its own lamps beside its figure, and the free ones stand below)
-    if (WAY === 'B' && !tall) { const L = users().filter((u) => P.on(u.id)), free = made - used, q = [...L.map((u) => [u, Math.min(u.uses, 20)]), ...(free > 0 ? [[null, Math.min(free, 20)]] : [])], H = q.reduce((t, [, m]) => t + Math.max(1, Math.ceil(m / 5)) + 0.45, 0), e = Math.min(24, h / Math.max(4, H)); let yy = y + 6; for (const [u, m] of q) { const R2 = Math.ceil(m / 5); if (u) items.push({ key: 'l' + u.id, id: u.look || 'lab:battery', x: x + 14, y: yy + R2 * e / 2, size: 30 }); else write(g, 'Free', x - 2, yy + e * 0.5 + 4, 9.5, { colour: INK.soft }); for (let i = 0; i < m; i++) lamp(g, x + 46 + (i % 5) * e * 0.96, yy + (Math.floor(i / 5) + 0.5) * e, e * 0.31, !!u); yy += (R2 + 0.45) * e; } return; }
+    if (WAY === 'B' && !tall && !low) { const L = users().filter((u) => P.on(u.id)), free = made - used, q = [...L.map((u) => [u, Math.min(u.uses, 20)]), ...(free > 0 ? [[null, Math.min(free, 20)]] : [])], H = q.reduce((t, [, m]) => t + Math.max(1, Math.ceil(m / 5)) + 0.45, 0), e = Math.min(24, h / Math.max(4, H)); let yy = y + 6; for (const [u, m] of q) { const R2 = Math.ceil(m / 5); if (u) items.push({ key: 'l' + u.id, id: u.look || 'lab:battery', x: x + 14, y: yy + R2 * e / 2, size: 30 }); else write(g, 'Free', x - 2, yy + e * 0.5 + 4, 9.5, { colour: INK.soft }); for (let i = 0; i < m; i++) lamp(g, x + 46 + (i % 5) * e * 0.96, yy + (Math.floor(i / 5) + 0.5) * e, e * 0.31, !!u); yy += (R2 + 0.45) * e; } return; }
     for (let i = 0; i < n; i++) { const c = i % per; lamp(g, X + (c + (per === 10 && c > 4 ? gap : 0)) * step, Y + Math.floor(i / per) * step, step * 0.31, i < used); }
   }
   function cells(g, S, items, list, x0, y0, w, h, gap, cols, keys) {
@@ -75,8 +97,8 @@ export function makeBoard(G, P) {
 
   // ── where it stands, and how big ── across the most of the screen that is left clear round it
   function place() {
-    const s = camera.aspect < 0.9, c = at(SHEET), wide = s ? 400 : 960, h = high(s); if (s !== tall || sheet.w !== wide || sheet.h !== h) { tall = s; sheet.size(wide, h); sheet.dirty = true; } const d = 1.1, Hv = 2 * d * Math.tan(camera.fov * Math.PI / 360), k = Math.min(Hv * camera.aspect * 0.93 / (sheet.w + 20), Hv * 0.86 / ((s ? 742 : 540) + 20));
-    sheet.group.position.copy(c); sheet.group.rotation.set(-Math.atan2(me.pos.y + 1.62 - c.y, d), facing() + Math.PI, 0, 'YXZ'); sheet.group.scale.setScalar(k); sheet.group.updateMatrixWorld(true); cone.set?.(at([DESK.x, DESK.top, DESK.z - 0.12]), sheet); cone.group.visible = sheet.group.visible;
+    const s = camera.aspect < 0.9, c = at(SHEET), A = G.carry.A, Z = s ? null : lowOf(A.W, A.H, { top: 0, high: 364 }), wide = Z ? Z.w : s ? 400 : 960, h = Z ? Z.h : high(s); if (!!Z !== !!low) sheet.dirty = true; low = Z; if (s !== tall || sheet.w !== wide || sheet.h !== h) { tall = s; sheet.size(wide, h); sheet.dirty = true; } const d = 1.1, Hv = 2 * d * Math.tan(camera.fov * Math.PI / 360), k = Math.min(Hv * camera.aspect * 0.93 / (sheet.w + 20), Hv * 0.86 / ((s ? 742 : 540) + 20)), e = low && clamp(camera.position.distanceTo(c), 0.9, 1.25);
+    sheet.group.position.copy(c); sheet.group.rotation.set(-Math.atan2(me.pos.y + 1.62 - c.y, d), facing() + Math.PI, 0, 'YXZ'); sheet.group.scale.setScalar(low ? 2 * e * Math.tan(camera.fov * Math.PI / 360) * low.k / A.H : k); sheet.group.updateMatrixWorld(true); cone.set?.(at([DESK.x, DESK.top, DESK.z - 0.12]), sheet); cone.group.visible = sheet.group.visible;
   }
 
   // ── up and down ──
