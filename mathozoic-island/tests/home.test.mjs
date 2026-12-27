@@ -123,3 +123,7 @@ test('nobody steps into an empty room: the blue stays till home is ready, and ne
 test('the picture of a beast is as wide as the beast, near or far, on a wide screen and an upright one', () => {
   for (const [long, d] of [[12, 25], [12, 60], [6, 30]]) for (const part of [1, 0.29]) { const half = Math.tan(frameOf(long, d, part) / 2 * Math.PI / 180) * d * part * 1.6; if (frameOf(long, d, part) < 75) assert.ok(half * 2 > long * 1.1 && half * 2 < long * 1.6, `${long} m at ${d} m: ${(half * 2).toFixed(1)} m wide`); } assert.ok(frameOf(12, 7) <= 75);
 });
+
+test('a game saved at home finds the way open again: that its skin is made is not that it is lit', () => {
+  const src = readFileSync(new URL('../src/homeroom.js', import.meta.url), 'utf8'); assert.match(src, /if \(S\.way && !opened\) M\.open\(false\)/); assert.match(src, /open\(fresh\) \{ make\(\); opened = S\.way = true;/);
+});
