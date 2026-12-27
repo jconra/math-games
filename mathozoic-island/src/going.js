@@ -11,9 +11,9 @@ import { inside } from '../../labs/dino/walk.js?v=3';
 import { beside } from './pens.js?v=1';
 
 // cell: metres between two places looked at; side: how far off a trunk the way goes; up, down: metres of climb and of drop for each metre along; deep: water; greedy: how much rather toward it than about; most: places
-// looked at before it is given up; a: how many of them each frame; held: seconds of getting nowhere; tries: ways looked for before it is given up
-export const GO = { cell: 1, side: 0.45, up: 0.8, down: 0.75, deep: 0.55, greedy: 1.3, most: 9000, a: 70, reach: 140, held: 0.55, tries: 6, tile: 9, round: 7.5 };
-const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+// looked at before it is given up; a: how many of them at a time, and ms: again in the same frame while it took less than this, four times at the most; held: seconds of getting nowhere; tries: ways looked for before it is given up
+export const GO = { cell: 1, side: 0.45, up: 0.8, down: 0.75, deep: 0.55, greedy: 1.3, most: 9000, a: 30, ms: 1, reach: 140, held: 0.55, tries: 6, tile: 9, round: 7.5 };
+const now = () => performance.now(), len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
 const seg = ([ax, az], [bx, bz], x, z) => { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l)); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
 
 // THE LOOKING: over the whole way at once, in squares; what is asked of the land is kept as long as the search lasts
@@ -75,7 +75,7 @@ export function makeGoing({ land, shapes, walls = () => [], gates = () => [], cl
       t += dt; const NO = { to: null, v: 0, face: null }; if (!goal || G.state === 'lost') return NO; if (!T && len(me, goal) <= near) { G.state = 'there'; way = null; return NO; } if (G.state === 'there') G.state = way ? 'walks' : 'looks';
       // (at a gate: whoever knows how sees them through)
       if (T) { const g = T.step(dt); if (g) return g; T = null; i++; fresh(); }
-      if (!way) { if (!look.on) { look.begin(me, goal, { near: near > 0.5 ? near : 0, bars }); G.looks++; } const w = look.work(); if (w === null) return { ...NO, face: tries ? null : Math.atan2(goal[0] - me[0], goal[1] - me[1]) }; if (!w) { if (bars.length) { bars = []; tries++; if (tries < R.tries) return NO; } G.state = 'lost'; return NO; } way = w; i = 0; aim = 0; eyes = 0; detour = null; G.state = 'walks'; fresh(); }
+      if (!way) { if (!look.on) { look.begin(me, goal, { near: near > 0.5 ? near : 0, bars }); G.looks++; } let w = look.work(); for (let k = 0, s = now(); w === null && k < 3 && now() - s < R.ms; k++) w = look.work(); if (w === null) return { ...NO, face: tries ? null : Math.atan2(goal[0] - me[0], goal[1] - me[1]) }; if (!w) { if (bars.length) { bars = []; tries++; if (tries < R.tries) return NO; } G.state = 'lost'; return NO; } way = w; i = 0; aim = 0; eyes = 0; detour = null; G.state = 'walks'; fresh(); }
       // (held up on it: round what has come there, a few metres on; and if there is no way round, another way altogether)
       if (round.on) { const w = round.work(); if (w === null) return NO; if (w) { detour = w; G.rounds++; fresh(); } else again(me); }
       if (!way) return NO; if (detour) { while (detour.length && len(me, detour[0]) < 0.18) detour.shift(); if (!detour.length) { detour = null; eyes = 0; fresh(); } }
