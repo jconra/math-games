@@ -15,7 +15,7 @@ import { ROPED } from './quality.js?v=15';
 
 const R = ROPES.bridge, HALF = R.wide / 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), NONE = { x: 0, y: 0, mag: 0 }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), WORD = { wood: ['log', 'logs'], board: ['board', 'boards'], rope: ['rope', 'ropes'] };
 // (seconds till all of it is there, a board at a time; how much it gives under one person, metres; how far it swings, metres, in still air and as somebody walks)
-const LOOK = { goes: 0.085, gives: 0.12, swing: 0.012, walks: 0.05, near: 90 }, LIGHT = { yes: [0.35, 1, 0.55], no: [1, 0.42, 0.3], plan: [0.35, 0.85, 1] };
+const LOOK = { goes: 0.085, gives: 0.12, swing: 0.012, walks: 0.05, near: 90 }, LIGHT = { yes: [0.1, 0.9, 0.3], no: [1, 0.12, 0.06], plan: [0.12, 0.65, 1] };
 
 export function makeBridge(G, had = {}) {
   const { isle, me, partner, view, carry, gather, sounds, scene, ways, base, input } = G, S = G.of.stations, list = [], on = new Map(), V = V3(), W = V3(), play = (n, at, o = {}) => sounds.play(n, { at: at?.clone ? at.clone() : at, ...o }); let next = 1, J = null, now = 0, first = null, aim = null, hot = null, over = 0, ring = 0, hum = null, tool = '';
@@ -37,7 +37,7 @@ export function makeBridge(G, had = {}) {
   }
   // one board, its middle the origin, long across; and the turn of rope that ties it at each end
   let one = null; const kit = () => (one ||= (() => { const m = new Maker(); plank(m, 0, 0, 0, R.wide + 0.1, R.board, 0.036, 5); const b = real(m), t = new THREE.TorusGeometry(0.031, 0.009, 5, 9); t.scale(1, 1.15, 1.4); return { board: b.geometry, wood: b.material, tie: t, thin: new THREE.CylinderGeometry(0.0065, 0.0065, 1, 5, 1, true) }; })());
-  const lit = (c) => new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const lit = (c) => new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false });
   function dress(r, light = null) {
     undress(r); const g = r.g = new THREE.Group(), K = kit(), n = Math.round(r.long / R.step), many = (geo, mat, k) => { const q = new THREE.InstancedMesh(geo, mat, k); q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); q.frustumCulled = false; q.castShadow = q.receiveShadow = !light; g.add(q); return q; }, mat = light ? (r.mat = lit(light)) : null; r.light = light; r.n = n; r.fine = ROPED.value;
     r.boards = many(K.board, mat || K.wood, n); r.ties = light ? null : many(K.tie, ropeStuff(), n * 2); r.thins = light || r.fine < 20 ? null : many(K.thin, ropeStuff(), (Math.round(r.long) - 1) * 2); r.ropes = [0, 1, 2, 3].map((i) => { const t = makeTube(mat || ropeStuff(), { most: 26, sides: 5, thick: (i < 2 ? 1.45 : 1.15) * ROPES.thick * (light ? 2 : 1) }); g.add(t); return t; });
@@ -83,11 +83,11 @@ export function makeBridge(G, had = {}) {
   // ── from above ── the plan panel's two tools (base.js `tools`, as wire.js has its own)
   const try_ = (A, B) => { const q = spanOf(land, A, B); return q ? Object.assign(q, { trial: true, k: 1, seed: 3 }) : null; }, clearAim = () => { if (aim) { undress(aim); aim = null; } }, leave = () => { first = null; clearAim(); if (hot) { tint(hot, null); hot = null; } }, near = (p) => { let b = null, d = 2.5; for (const r of list) { const [s, t] = own(r, p[0], p[1]), e = Math.hypot(t, s < 0 ? s : s > r.long ? s - r.long : 0); if (e < d) { d = e; b = r; } } return b; };
   const tint = (r, c) => { if (!r.built) { r.mat?.color.setRGB(...(c || LIGHT.plan)); return; } r.boards.material = c ? (r.mat ||= lit(c)) : kit().wood; }, has = (id) => count(carry.inv, id), short = (n, id) => `${n} ${WORD[id][n === 1 ? 0 : 1]}`;
-  const rows = (of) => Object.entries(of).map(([id, n]) => [{ wood: 'Logs', board: 'Boards', rope: 'Ropes' }[id], n, has(id), n > has(id)]);
-  base?.book?.tools?.push({ id: 'bridge', word: () => 'Rope bridge', say: (click) => (aim ? aim.say || `${aim.long} m: ${click.toLowerCase()} to plan it` : first ? click + ' on the other bank' : click + ' on this bank'), rows: () => (aim && aim.ok ? rows(aim.of) : []),
+  const rows = (of) => ['wood', 'board', 'rope'].map((id) => [{ wood: 'Logs', board: 'Boards', rope: 'Ropes' }[id], of ? of[id] : 0, has(id), !!of && of[id] > has(id)]);
+  base?.book?.tools?.push({ id: 'bridge', word: () => 'Rope bridge', say: (click) => (aim ? aim.say || `${aim.long} m: ${click.toLowerCase()} to plan it` : first ? click + ' on the other bank' : click + ' on this bank'), face: () => ({ title: 'Rope bridge', long: aim ? aim.long + ' m' : '0 m', rows: rows(aim && aim.ok ? aim.of : null) }),
     at(p) { if (!first) return null; const key = p.join(); if (aim && aim.key === key) return null; clearAim(); aim = try_(first, p); if (aim) { aim.key = key; dress(aim, aim.ok ? LIGHT.yes : LIGHT.no); } return null; },
     click(p) { if (!first) { if (isle.waterDepthAt(...p) > 0.1) return false; first = [...p]; aim = null; return true; } const q = try_(first, p); if (!q) { leave(); return false; } clearAim(); if (!q.ok) { aim = q; dress(aim, LIGHT.no); return false; } first = null; add(q); G.saved(); return true; } });
-  base?.book?.tools?.push({ id: 'unbridge', word: () => (list.length ? 'Take bridge down' : null), say: (click) => (hot && busyOn(hot) ? 'Somebody is on it' : click + ' the bridge to take down'), at(p) { const r = near(p); if (r !== hot) { if (hot) tint(hot, null); hot = r; if (r) tint(r, LIGHT.no); } return null; }, click(p) { const r = near(p); if (!r || busyOn(r)) return false; if (hot === r) hot = null; drop(r); G.saved(); return true; } });
+  base?.book?.tools?.push({ id: 'unbridge', word: () => (list.length ? 'Bridge down' : null), say: (click) => (hot && busyOn(hot) ? 'Somebody is on it' : click + ' the bridge to take down'), at(p) { const r = near(p); if (r !== hot) { if (hot) tint(hot, null); hot = r; if (r) tint(r, LIGHT.no); } return null; }, click(p) { const r = near(p); if (!r || busyOn(r)) return false; if (hot === r) hot = null; drop(r); G.saved(); return true; } });
   const busyOn = (r) => [...on].some(([pos, q]) => q.r === r && mine(pos));
   function add(q) { const r = { id: 'b' + next++, a: q.a, b: q.b, long: q.long, n: q.n, e: q.e, sag: q.sag, ga: q.ga, gb: q.gb, of: q.of, built: false, k: 0, seed: next * 13, swing: 0, sv: 0 }; list.push(r); dress(r, LIGHT.plan); return r; }
   // (all it took comes back, once: it is off the list first)
