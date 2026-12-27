@@ -5,6 +5,7 @@
 //   S.play(name, { at, ... })                 a patch by its short name (SOUNDS), from a place in the world, or all round (no `at`)
 //   S.keep(id, name, { at, k, values })       a sound that goes on (rain, a fire, a wheel turning): asked for EVERY FRAME while it does, by an id of its own; not asked for any more, it fades away. Its knobs turn while it plays (values: { speed })
 //   S.say(name, { at })                       your partner says a line of LINES, in his or her own voice, from `at` (a Vector3 that moves, or a function giving one): { name, secs }, or null: another line is
+//                                             (now: true: its recording is fetched at once even while you are inside; else none is before you are out)
 //                                             being said, or its recording is not in yet (it is fetched next). S.saying: the name of the line being said, or null
 //   S.stop(voice)                             what play() gave back, cut short (a gate turned round in the middle of its swing)
 //   S.charge(on)                              the machine charging: started, or cut off
@@ -161,9 +162,9 @@ export function makeSounds({ you = 'man', log = false, loud = 1 } = {}) {
     // (a name that is not here, or not yet: nothing is heard, and nothing said)
     play: (name, o = {}) => (SOUNDS[name] ? start(SOUNDS[name], nameOf(SOUNDS[name]), o) : null),
     keep(id, name, { at = null, k = 1, values = null } = {}) { if (!SOUNDS[name]) return null; let q = kept.get(id); if (!q) kept.set(id, (q = { v: null })); q.t = performance.now(); if (!q.v && k > 0.001 && S.heard) q.v = start(SOUNDS[name], nameOf(SOUNDS[name]), { at, k, values, held: true }); if (q.v) { q.v.k = k; if (at) q.v.at = at; const now = (q.v.now ||= { ...(values || {}) }); for (const id in values || {}) if (Math.abs(values[id] - now[id]) > 0.004 || now[id] == null) { now[id] = values[id]; q.v.h?.setValue?.(id, now[id]); } } return q.v; },
-    say(name, { at = null, k = 1 } = {}) {
+    say(name, { at = null, k = 1, now = false } = {}) {
       if (!LINE_NAMES.includes(name)) { if (!missing.has(name)) { missing.add(name); console.error('sounds: no such line: ' + name); } return null; } const patch = linePatch(name, partner); if (!S.heard || !has(patch) || talking()) return null;
-      const P = E.PATCH_PRESETS[patch], b = E.clipBuffer(E.clipsOf(P)[0]); if (!b) { const i = queue.indexOf(name); if (i >= 0) queue.splice(i, 1); E.loadPatchClips(ctx, P); return null; }          // (asked for from inside the door too: the scary start)
+      const P = E.PATCH_PRESETS[patch], b = E.clipBuffer(E.clipsOf(P)[0]); if (!b) { const i = queue.indexOf(name); if (i >= 0) queue.splice(i, 1); if (outside || now) E.loadPatchClips(ctx, P); else queue.unshift(name); return null; }
       const v = start(spoken, patch, { at, k }); if (!v) return null; speaking = { name, secs: b.duration, v }; return { name, secs: b.duration };
     },
     get saying() { return speaking ? speaking.name : null; }, get LINES() { return LINES; },
