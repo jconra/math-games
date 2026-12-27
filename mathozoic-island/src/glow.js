@@ -5,7 +5,7 @@
 //   footOn(shape, ground) -> F      the footprint's outline laid on the real ground, F.set as above, F.lay(b) for another place
 // Lines: labs/holo-ui/items.js models carry their own (aBary: the lines a person would draw). A model from a file is given them here: only the edges where its faces turn.
 import * as THREE from 'three';
-import { HU, LIGHT } from '../../labs/holo-ui/holo.js?v=6';
+import { HU, LIGHT } from '../../labs/holo-ui/holo.js?v=7';
 import { corners } from '../../labs/dino/footprint.js?v=2';
 
 const HUES = { plan: [[0.1, 0.42, 1.0], [0.42, 0.8, 1.0]], fits: [[0.06, 0.62, 0.36], [0.5, 1.0, 0.72]], barred: [[0.2, 0.24, 1.0], [0.42, 0.5, 1.0]] }, TURNS = 0.86;

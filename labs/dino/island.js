@@ -21,7 +21,7 @@ import { tableWith } from '../ecosystem-rt/costs.js?v=37';
 import { loadLand } from '../ecosystem-rt/island.js?v=34';
 import { makeDrawClock, makeTracks } from '../ecosystem-rt/drawclock.js?v=34';
 import { installAir, setAir, airOn, noLift } from './air.js?v=3';
-import { installLamps } from './lamps.js?v=2';
+import { installLamps } from './lamps.js?v=3';
 import { makeStormSky } from './stormsky.js?v=2';
 import { makeWeather } from './weather.js?v=2';
 import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } from './daylight.js?v=1';
@@ -31,12 +31,12 @@ import { loadModels, Body, flatSteps, makeDots, standInGeometry } from './bodies
 import { makeCrowd } from './driver.js?v=9';
 import { turnStep, mostTurn, wrap } from './turn.js?v=11';
 import { makeLieLow } from './lielow.js?v=4';
-import { makeStance } from './keepclear.js?v=2';
+import { makeStance } from './keepclear.js?v=3';
 import { makeNotice, eatsPlants } from './notice.js?v=5';
 import { pickTiers, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
 import { modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=4';
 import { makeSeaLook } from './sea.js?v=3';
-import { makeDinoSound, SEA_BREATH } from './sound.js?v=12';
+import { makeDinoSound, SEA_BREATH } from './sound.js?v=13';
 import { topSteps, topNow, topPlace, makeBreaches } from './breath.js?v=4';
 import { inClearing } from './clearing.js?v=2';
 import { drain, gently, nextFrame } from './steps.js?v=2';
@@ -54,8 +54,8 @@ import { makeBuilt } from './built.js?v=3';
 import { makePlanted } from './planted.js?v=2';
 import { makePlantedWork } from './plantedwork.js?v=2';
 import { touches } from './footprint.js?v=2';
-import { makeTaming } from './taming.js?v=5';
-import { makeMinding } from './minding.js?v=2';
+import { makeTaming } from './taming.js?v=6';
+import { makeMinding } from './minding.js?v=3';
 import { makeFishing } from './fishing.js?v=1';
 import { makeEyes, moonOn } from './eyes.js?v=2';
 import { makeNests } from './nests.js?v=1';
@@ -120,10 +120,10 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   let S = settings || settingsWith({}); if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; if (L.sites) S.world.stones = roundsOf(L);
   let post, engineHere = null;
   if (!worker) {
-    const { makeEngine } = await import('../ecosystem-rt/engine.js?v=43');
+    const { makeEngine } = await import('../ecosystem-rt/engine.js?v=44');
     const E = makeEngine((m) => onMsg(m), { budget: 8 }); post = (m) => E.handle(m); engineHere = E;
   } else {
-    const w = hour == null ? new Worker(new URL('../ecosystem-rt/worker.js?v=43', import.meta.url), { type: 'module' }) : new Worker(new URL('./runworker.js?v=10', import.meta.url), { type: 'module' });
+    const w = hour == null ? new Worker(new URL('../ecosystem-rt/worker.js?v=44', import.meta.url), { type: 'module' }) : new Worker(new URL('./runworker.js?v=11', import.meta.url), { type: 'module' });
     w.onmessage = (e) => onMsg(e.data); w.onerror = (e) => onTrouble('The simulation stopped: ' + (e.message || 'could not start'));
     post = (m) => w.postMessage(m);
   }
@@ -567,7 +567,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     const animals = [];
     for (const a of items) {
       if (Math.hypot(a.x - x, a.z - z) > r + a.len / 2) continue; const [half, br] = capsuleOf(a.len, a.sp.shape.body), rec = bodies.get(a.id), yaw = rec && rec.yaw != null ? rec.yaw : Math.PI / 2 - a.h;
-      animals.push({ id: a.id, kind: a.sp.id, name: a.form ? formName(a.form) : a.sp.name, x: a.x, y: a.y, z: a.z, heading: yaw, long: a.len, wide: 2 * br, half, doing: DOING[a.state], speed: a.v, young: a.young, swims: !!a.swim, meat: !!a.sp.meat, led: !!a.led, air: a.fly ? Math.max(0, a.y - ground(a.x, a.z)) : 0, kg: Math.round(a.kg), get front() { return rec && rec.body && rec.body.o.visible && !a.swim ? through.front(rec.body) : []; } });
+      animals.push({ id: a.id, kind: a.sp.id, name: a.form ? formName(a.form) : a.sp.name, x: a.x, y: a.y, z: a.z, heading: yaw, long: a.len, wide: 2 * br, half, doing: DOING[a.state], speed: a.v, young: a.young, swims: !!a.swim, meat: !!a.sp.meat, led: !!a.led, roped: !!(a.led && a.led.after), air: a.fly ? Math.max(0, a.y - ground(a.x, a.z)) : 0, kg: Math.round(a.kg), get front() { return rec && rec.body && rec.body.o.visible && !a.swim ? through.front(rec.body) : []; } });
     }
     if (only === 'animals') return { animals };
     // (the boulders as they are drawn: { id, x, z, r, heading, half, height, top, low, size }; and the pieces of one that was split, till they are taken away)

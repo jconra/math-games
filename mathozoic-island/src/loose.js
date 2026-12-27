@@ -5,9 +5,9 @@
 //   L.bend = (t, touched) => bool      set by craft.js: you step up and bend down to it first (rules.js make.pick 'A'); false: not now, it goes as it lies
 // THE SAME SIGN is on a stone you put down yourself (ground.js), which looks as the others do. rules.js make.lies: how one shows from further off that it can be taken.
 import * as THREE from 'three';
-import { LIGHT, HU } from '../../labs/holo-ui/holo.js?v=6';
+import { LIGHT, HU } from '../../labs/holo-ui/holo.js?v=7';
 import { BUILT } from '../../labs/dino/dials.js?v=7';
-import { CHOSEN, LOOSE } from './parts.js?v=5';
+import { CHOSEN, LOOSE } from './parts.js?v=6';
 
 const SECS = 0.34, FULL = 'Full: drop something first', NEAR = 3, RISE = 0.6, WIRES = 6, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (k) => k * k * (3 - 2 * k);
 // A FIGURE OF A THING IN LINES: its few telling lines (pairs of corners, metres), each as wide on the screen near as far

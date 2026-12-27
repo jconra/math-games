@@ -11,7 +11,7 @@
 // WHAT IS KEPT. The player's own top level is shared: name, look, and `levels`, `skill` and `start`, THE MATH'S OWN (the gathering round's: how well
 // each kind of question goes, mathwood-valley/src/math/gathering.js; kept here as they are, never read). And player.island:
 //   v       the form of it: 1. An older one is brought up to date by `tidy`, a newer one is read as far as it is understood and never thrown away
-//   inv     [[id, n], ...] in the order of the slots       hand   a tool's id or null       vital   { health, drink, food }
+//   inv     [[id, n], ...] in the order of the slots       hand   a tool's id or null       left   what the left hand has (a torch) or null       vital   { health, drink, food }
 //   at      { x, y, z, heading, yaw, own }: where you stand and look, own: through your own eyes; metres in the world, radians
 //   place   which of the landing places the lab stood at (place.js): at another one you begin at the door instead
 //   day, hour     which day of yours it is, from 1, and the island's hour, 0 to 24            math   questions on or off
@@ -21,8 +21,8 @@
 //   world   THE ISLAND'S OWN (the island's round): whatever isle.saved() gives, felled trees, picked bushes and so on, handed back as it was to
 //           makeIsland({ saved }). This file keeps it and knows nothing of what is in it
 import { makeStore } from '../../shared/players.js';
-import { ITEMS } from './goods.js?v=5';
-import { CAST, tidyTwo } from './cast.js?v=5';
+import { ITEMS } from './goods.js?v=6';
+import { CAST, tidyTwo } from './cast.js?v=6';
 
 export const KEY = 'mathozoic.players', FORM = 1, SCARES = ['friendly', 'adventure', 'scary'];
 const num = (v, d, a = -Infinity, b = Infinity) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d), whole = (v, d, a, b) => Math.round(num(v, d, a, b)), obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -35,7 +35,7 @@ const started = (q) => { const swings = some(q.swings, 1, 99), chops = some(q.ch
 export function tidy(s, rules) {
   if (!obj(s)) return null; const p = s.at; if (!obj(p) || ![p.x, p.y, p.z].every((v) => num(v, null) != null)) return null;
   const V = obj(s.vital) ? s.vital : {}, N = rules.numbers, inv = things(s.inv, rules.start.map((q) => [...q]));
-  return { ...s, v: Math.max(FORM, whole(s.v, FORM, 0)), inv, hand: inv.some((q) => q[0] === s.hand) && ITEMS[s.hand].tool ? s.hand : null, vital: Object.fromEntries(Object.keys(N).map((k) => [k, num(V[k], N[k], 0, 100)])),
+  return { ...s, v: Math.max(FORM, whole(s.v, FORM, 0)), inv, hand: inv.some((q) => q[0] === s.hand) && ITEMS[s.hand].tool ? s.hand : null, left: inv.some((q) => q[0] === s.left) && ITEMS[s.left].left ? s.left : null, vital: Object.fromEntries(Object.keys(N).map((k) => [k, num(V[k], N[k], 0, 100)])),
     at: { x: p.x, y: p.y, z: p.z, heading: num(p.heading, 0), yaw: num(p.yaw, num(p.heading, 0)), own: p.own === true }, place: whole(s.place, 0, 0), day: whole(s.day, 1, 1), hour: num(s.hour, 8, 0, 24) % 24, math: s.math !== false, scare: SCARES.includes(s.scare) ? s.scare : null, more: obj(s.more) ? s.more : null, door: s.door !== false,
     lying: (Array.isArray(s.lying) ? s.lying : []).filter((q) => obj(q) && things([q]).length && num(q.x, null) != null && num(q.z, null) != null).map((q) => ({ id: q.id, n: Math.floor(q.n), x: q.x, z: q.z, turn: num(q.turn, 0) })), world: obj(s.world) ? s.world : null, begun: (Array.isArray(s.begun) ? s.begun : []).filter((q) => obj(q) && /^[a-z]\d+$/.test(q.id)).map(started) };
 }

@@ -34,7 +34,7 @@ export function alongside(poly, x, z, dx, dz) {
 }
 // THE FACES OF ANIMALS: a head, and the neck behind it, is as solid as the body, where it is just now; one high over your head you walk under, and one laid on the ground you step over. -> bars, as walk.js's
 export const FACE = { low: 0.35, high: 1.75, in: 0.03, lets: 0.8 };
-export const facesOf = (animals) => animals.flatMap((a) => (a.air < 2 ? a.front || [] : []).filter((f) => f.from < a.y + FACE.high && f.top > a.y + FACE.low).map((f) => ({ x: f.x, z: f.z, r: f.r, heading: f.heading, half: f.half, top: f.top, face: true })));
+export const facesOf = (animals) => animals.flatMap((a) => (a.air < 2 ? a.front || [] : []).filter((f) => f.from < a.y + FACE.high && f.top > a.y + FACE.low).map((f) => ({ x: f.x, z: f.z, r: f.r, heading: f.heading, half: f.half, top: f.top, face: true, beast: a.id })));
 // a step from (x0, z0) to (x, z) past them: held at one, or along its cheek. A head moves by itself: whoever it has come over is let out of it with their own steps, softly, and never gets further in
 export function pastFaces(faces, x0, z0, x, z, r = BODY) {
   if (!faces.length) return [x, z]; const go = Math.hypot(x - x0, z - z0); let px = x, pz = z;
@@ -47,8 +47,8 @@ export function pastFaces(faces, x0, z0, x, z, r = BODY) {
 }
 export function makeWays({ walls, land }) {
   // (what is near, asked once a frame for each place it is asked of)
-  let kept = []; const near = (L, x, z, more = 0) => { for (const k of kept) if (k.more === more && Math.hypot(k.x - x, k.z - z) < 1.5) return k; const n = L.near(x, z, OUT.round + 3 + more), own = W.skip ? n.animals.filter((a) => a.id === W.skip) : [], ridden = own.length ? { solid: things({ animals: own }), faces: facesOf(own) } : null; n.animals = n.animals.filter((a) => a.id !== W.skip && !a.led); /* (the one you ride: mount.js; a baby at your heels gets out of your way by itself: heel.js) */ const s = things(n); n.animals.filter((a) => a.air < 2).forEach((a, i) => { s[n.trunks.length + i].top = a.y + Math.max(0.3, a.long * OUT.tall); }); const faces = facesOf(n.animals), k = { x, z, more, ridden, solid: s, faces, shapes: faces.length ? s.concat(faces) : s, sight: s.slice(n.trunks.length).filter((q) => !q.low), view: s.slice(n.trunks.length + n.animals.filter((a) => a.air < 2).length).filter((q) => !q.low) }; kept.push(k); return k; };
-  const W = Object.create(walls);
+  let kept = []; const near = (L, x, z, more = 0) => { for (const k of kept) if (k.more === more && Math.hypot(k.x - x, k.z - z) < 1.5) return k; const n = L.near(x, z, OUT.round + 3 + more), own = W.skip ? n.animals.filter((a) => a.id === W.skip) : [], ridden = own.length ? { solid: things({ animals: own }), faces: facesOf(own) } : null; n.animals = n.animals.filter((a) => a.id !== W.skip && (!a.led || a.roped)); /* (the one you ride: mount.js; a baby at your heels gets out of your way by itself: heel.js. One on a rope is as solid as any: lead.js) */ const s = things(n); n.animals.filter((a) => a.air < 2).forEach((a, i) => { s[n.trunks.length + i].top = a.y + Math.max(0.3, a.long * OUT.tall); s[n.trunks.length + i].beast = a.id; }); for (const f of W.stands) s.push(...f(x, z)); const faces = facesOf(n.animals), k = { x, z, more, ridden, solid: s, faces, shapes: faces.length ? s.concat(faces) : s, sight: s.slice(n.trunks.length).filter((q) => !q.low), view: s.slice(n.trunks.length + n.animals.filter((a) => a.air < 2).length).filter((q) => !q.low) }; kept.push(k); return k; };
+  const W = Object.create(walls); W.stands = [];
   // THE HEAD: the walls are felt up to a person's shoulders (pi-nebula/src/walls.js BODY.heights); a bar at the height of the eyes stops them too
   const head = (x, y, z) => { for (const h of OUT.head) { if (walls.solidAt(x, y + h, z)) return false; for (let i = 0; i < 6; i++) if (walls.solidAt(x + Math.cos(i * 1.047) * OUT.brow, y + h, z + Math.sin(i * 1.047) * OUT.brow)) return false; } return true; };
   const ducks = (pos, x0, y0, z0, dx, dz, r, doorsOpen) => { if ((pos.x === x0 && pos.z === z0) || head(pos.x, pos.y, pos.z) || !head(x0, y0, z0)) return; for (const [a, b] of [[dx, 0], [0, dz]]) { pos.set(x0, y0, z0); if (Math.abs(a) + Math.abs(b) < 1e-6) continue; walls.move(pos, a, b, r, doorsOpen); if (head(pos.x, pos.y, pos.z)) return; } pos.set(x0, y0, z0); };
@@ -86,8 +86,11 @@ export function makeWays({ walls, land }) {
   W.round = null; W.apart = () => (squeeze ? OUT.squeeze : OUT.apart);
   W.near = (x, z) => { const L = land(); return L ? near(L, x, z).shapes : []; };
   W.wading = (x, z) => { const L = land(); return L ? Math.max(0, L.waterDepthAt(x, z)) : 0; };
-  // (W.deck: a floor of a page's own, up in the air (lookout.js): { move(pos, dx, dz) -> metres gone, or null: they are not on it; at(P) -> its height under someone, or null })
-  W.deck = null;
+  // (W.deck: the floors of a page's own, up in the air (lookout.js, bridge.js), each { move(pos, dx, dz) -> metres gone, or null: they are not on it; at(P) -> its height under someone, or null; over(x, z), if it has it: its height at a
+  // place, or null }. Said again it is one more; asked, all of them are one: whoever stands on none is on the ground. null: there is none)
+  const floorsOf = (decks) => { const firstOf = (what, ...a) => { for (const d of decks) { const v = d[what]?.(...a); if (v != null) return v; } return null; }; return { decks, move: (pos, dx, dz) => firstOf('move', pos, dx, dz), at: (P) => firstOf('at', P), over: (x, z) => firstOf('over', x, z) }; }; let floors = null;
+  // (W.stands: what a page itself has standing that is walked round (bridge.js, its posts): each (x, z) -> shapes there, with an id)
+  Object.defineProperty(W, 'deck', { get: () => floors, set: (d) => { if (!d) floors = null; else if (d !== floors && !floors?.decks.includes(d)) floors = floorsOf([...(floors?.decks || []), d]); } });          // (a new list each time: whoever took what was there and asks it in turn (canoe.js) never comes round to its own)
   W.move = (pos, dx, dz, r, doorsOpen) => {
     const up = W.deck?.move(pos, dx, dz); if (up != null) return up;
     const L = land(), x0 = pos.x, z0 = pos.z, y0 = pos.y; if (!L && W.round && pos === W.bodies[0]) [dx, dz] = alongside(W.round, x0, z0, dx, dz); if (!L) { walls.move(pos, dx, dz, r, doorsOpen); ducks(pos, x0, y0, z0, dx, dz, r, doorsOpen); roundIt(pos, x0, y0, z0, dx, dz, r, doorsOpen); const got = Math.hypot(pos.x - x0, pos.z - z0); kindly(pos, x0, y0, z0, r, doorsOpen); return Math.min(got, Math.hypot(pos.x - x0, pos.z - z0)); }
@@ -122,7 +125,7 @@ export function makeWays({ walls, land }) {
     const L = land(), l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(l / 0.3)); if (l > 14) return false;
     let f = y ?? (L ? L.heightAt(ax, az) : walls.floorAt(ax, az, Infinity, Infinity)), px = ax, pz = az; const shapes = L ? near(L, ax, az).shapes : [];
     for (let i = 1; i <= n; i++) {
-      const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, g = walls.floorAt(x, z, (f ?? 0) + 0.7, 1.6);
+      const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, up = W.deck?.over(x, z); if (up != null && Math.abs(up - (f ?? 0)) < 0.9) { f = up; px = x; pz = z; continue; } const g = walls.floorAt(x, z, (f ?? 0) + 0.7, 1.6);
       if (g == null || !walls.free(x, g, z)) return false; f = g;
       if (L) { if (L.waterDepthAt(x, z) > OUT.waist * 0.8 || !mayStand(outsideOf(L, walls, g), px, pz, x, z)) return false; if (shapes.some((s) => inside(s, x, z, BODY)[0] > OUT.brush || (s.low && !s.id && rooted(s, x, z) > Math.max(OUT.brush, rooted(s, ax, az))))) return false; }
       px = x; pz = z;

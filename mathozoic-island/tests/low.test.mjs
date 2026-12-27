@@ -1,0 +1,27 @@
+// The pack's pages on a phone on its side (labs/holo-ui/low.js): on every such screen no word is under 9 points and nothing a thumb presses under 44, and page, tabs and lit bar are all on the screen. The pages
+// themselves are drawn here on a stand-in for a canvas that only writes down where the words go: what is said has room where it is said.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { lowOf, lowWords, packLow, hang, SMALL, THUMB, EDGE } from '../../labs/holo-ui/low.js?v=1';
+import { widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
+import { places, tellPlaces, lay } from '../src/setplaces.js?v=3';
+import { SENDS } from '../src/tellus.js';
+
+const SIDE = [[915, 412], [915, 340], [851, 393], [932, 430], [844, 390], [800, 360], [740, 360], [667, 375], [1180, 500]];
+const inside = (r, Z, n) => { assert.ok(r.x >= 0 && r.x + r.w <= Z.w + 0.01, `${n} across`); assert.ok(r.y >= -Z.top - 0.01 && r.y + r.h <= Z.h + 0.01, `${n} down`); }, over = (a, b) => a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
+
+test('only a phone on its side has the low shape: upright and wide windows keep theirs', () => { for (const [W, H] of [[1280, 720], [1920, 1080], [1024, 768], [768, 1024], [400, 860], [360, 740], [420, 700], [500, 500]]) assert.equal(lowOf(W, H), null, `${W}x${H}`); for (const [W, H] of SIDE) assert.ok(lowOf(W, H), `${W}x${H}`); });
+test('the smallest word is 9 points at least, a thumb has 44, and it is all on the screen', () => { for (const [W, H] of SIDE) { const Z = lowOf(W, H), n = `${W}x${H}`; assert.ok(Z.k * (SMALL - 0.5) >= 9, n); assert.ok(Z.k * THUMB >= 44, `${n} ${Z.k * THUMB}`); assert.ok(Z.k * Z.top >= 44, n); assert.ok(Z.k * Z.w <= W && Z.k * (Z.h + Z.top + EDGE) <= H, n); } });
+test('it hangs so that tabs, page and the bar at its foot are in the middle of the screen together', () => {
+  // (a level camera looking along -z: what of three.js's vector `hang` asks for, and no more)
+  const V = (x, y, z) => ({ x, y, z, clone() { return V(x, y, z); }, set(a, b, c) { Object.assign(this, { x: a, y: b, z: c }); return this; }, applyQuaternion() { return this; }, addScaledVector(v, k) { this.x += v.x * k; this.y += v.y * k; this.z += v.z * k; return this; } });
+  for (const [W, H] of SIDE) { const Z = lowOf(W, H), at = V(0, 0, -1.15), s = hang(at, { fov: 66, quaternion: null }, 1.15, Z, H), y = (v) => H / 2 - (at.y + v * s) / (1.15 * Math.tan(33 * Math.PI / 180)) * H / 2, top = y(Z.h / 2 + Z.top), foot = y(-Z.h / 2 - EDGE); assert.ok(top >= 0 && foot <= H && Math.abs(top - (H - foot)) < 1, `${W}x${H} ${top} ${foot}`); assert.ok(Math.abs((foot - top) / (Z.h + Z.top + EDGE) - Z.k) < 0.001, `${W}x${H}: as large as it says`); }
+});
+test('what you carry: every slot and tool for a thumb, the rows clear of each other, twelve slots and more', () => { for (const [W, H] of SIDE) for (const tools of [1, 5]) { const Z = lowOf(W, H), q = packLow(Z, 12, 5), n = `${W}x${H}`; assert.ok(q.S * Z.k >= 43.5, `${n} slot ${q.S * Z.k}`); assert.ok(q.T * Z.k >= 43.5, `${n} tool ${q.T * Z.k}`); assert.ok(q.cols * q.S + 5 * (q.cols - 1) <= q.W + 0.01 && 5 * q.T + 24 <= q.W + 0.01, n); assert.ok(q.grid + q.rows * q.S + 5 * (q.rows - 1) < q.heft - 10 && q.row > q.heft + 20 && q.row + q.T <= Z.h - 8, n); } });
+test('words on a button: whole, at most three lines, never small, and none wider than the button', () => { for (const t of ['Go to the lab', 'Take saddle off (get down first)', 'Parasaurolophus', 'Old Grumbler', 'Needs a saddle', '1 more stick, 1 more vine', 'Pachycephalosaurus']) for (const room of [92, 110, 150, ...(t.includes('(') || t.includes('1 more') ? [] : [70, 80])]) { const { size, lines } = lowWords(t, room); assert.ok(size >= SMALL - 0.5 && lines.length <= 3, `${t} ${room}`); for (const l of lines) assert.ok(widthOf(l, size) <= room + 0.5, `${l} in ${room}`); assert.equal(lines.join('').replace(/[- ]/g, ''), t.replace(/[- ]/g, ''), `${t} ${room}`); } });
+test('the settings and "Tell us": all on the page, nothing on another thing, each for a thumb', () => {
+  for (const [W, H] of SIDE) { const Z = lowOf(W, H), n = `${W}x${H}`; for (const [name, Q, press] of [['settings', places(false, true, 7, Z), ['sound', 'picture', 'look', 'bar', 'risky', 'over', 'go', 'shut']], ['tell', tellPlaces(false, true, Z), ['note', 'send', 'share', 'shut']]]) {
+    const R = Object.entries(Q).filter(([k]) => k !== 'size' && k !== 'keys'); assert.deepEqual(Q.size, [Z.w, Z.h]); for (const [k, r] of R) inside(r, Z, `${n} ${name} ${k}`); for (const [i, [a, r]] of R.entries()) for (const [b, s] of R.slice(i + 1)) assert.ok(!over(r, s), `${n} ${name}: ${a} on ${b}`); for (const k of press) assert.ok(Q[k].h * Z.k >= 44, `${n} ${name} ${k}`);
+  } const T = tellPlaces(false, true, Z); assert.ok(wrap(SENDS, 10.5, T.about.w).length * 17.5 <= Z.h - 10 - T.about.y, `${n}: what is sent has room`); }
+});
+test('what the thumbs do has its own tab there, and its words are large', () => { const L = [['Left thumb', 'walk, farther out: run'], ['Right thumb', 'look round'], ['Two fingers', 'near or far'], ['Tap a sign', 'do what it says'], ['Tap their name', 'your partner'], ['a', 'b'], ['c', 'd']]; for (const [W, H] of SIDE) { const Z = lowOf(W, H), Q = places(false, true, 7, Z), K = lay(L, Q.keys, 1, widthOf, 15, 36); assert.ok(K.size * Z.k >= 12 && K.at.at(-1).y < Z.h - 12, `${W}x${H}`); } });

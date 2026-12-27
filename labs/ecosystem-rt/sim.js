@@ -21,9 +21,9 @@ import { formName } from './real.js?v=35';
 import { setDownHerd, setDownNear } from './firstherd.js?v=8';
 import { startFence } from './fence.js?v=1';
 import { stepFolk, startFolk } from './tame.js?v=4';
-import { stepMinds } from './people.js?v=3';
-import './hunters.js?v=1';          // (a meat eater won over: so too)
-import './eggs.js?v=2';          // (nests, eggs, babies: it hooks itself into tame.js)
+import { stepMinds } from './people.js?v=4';
+import './hunters.js?v=2';          // (a meat eater won over: so too)
+import './eggs.js?v=3';          // (nests, eggs, babies: it hooks itself into tame.js)
 
 // (the charts' samples: twice a day; the plants regrow five times a day; the scent fades ten times a day: ticks, from the clock)
 const sampleEvery = () => TPD / 2, growEvery = () => TPD / 5, scentEvery = () => TPD / 10, lifeDay = () => Math.round(TPY / 20);

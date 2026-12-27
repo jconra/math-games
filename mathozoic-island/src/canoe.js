@@ -9,13 +9,13 @@ import { STAND } from '../../pi-nebula/src/player.js';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { things, inside } from '../../labs/dino/walk.js?v=5';
 import { headingOf } from '../../labs/dino/footprint.js?v=2';
-import { BUILDINGS } from './rules_things.js?v=5';
+import { BUILDINGS } from './rules_things.js?v=6';
 import { CANOE as R } from './rules_canoe.js?v=1';
 import { runs } from './riverspot.js?v=1';
 import { sunOf } from './powersum.js?v=4';
-import { footOn } from './glow.js?v=2';
+import { footOn } from './glow.js?v=3';
 import { gripOf } from './mategrip.js?v=1';
-import { WAKE } from './quality.js?v=15';
+import { WAKE } from './quality.js?v=16';
 import { makeDrops } from './drops.js?v=1';
 import { hull, lid, load, makeWake, paddle } from './canoelook.js?v=1';
 import * as C from './canoesum.js?v=1';
@@ -100,7 +100,7 @@ export async function make(G) {
     A.asks = Math.abs(want.go) + Math.abs(want.turn);
     // (your partner is still to come: it waits for them, unless you mean to go)
     if (waits && M.state === 'come') { A.pushT = want.go || want.turn ? (A.pushT || 0) + dt : 0; if (A.t > R.waits || (A.pushT > 1.4 && Math.hypot(partner.pos.x - T.x, partner.pos.z - T.z) > 5)) A.mate = null; } if (A.take < 1) A.take = Math.min(1, A.take + dt / 0.8); const now = waits ? { go: 0, turn: 0, hurry: false } : want;
-    const u0 = [A.p.dips, M?.p.dips], list = [{ p: A.p, pull: C.strokes(A.p, dt, now), share: both ? R.both / 2 : 1 }]; if (both) list.push({ p: M.p, pull: C.strokes(M.p, dt, now), share: R.both / 2 }); if (M && M.state === 'on' && M.take < 1) M.take = Math.min(1, M.take + dt / 0.8);
+    const u0 = [A.p.dips, M?.p.dips], list = [{ p: A.p, pull: C.strokes(A.p, dt, now), share: both ? R.both / 2 : 1 }]; if (both) list.push({ p: M.p, pull: C.strokes(M.p, dt, now), share: R.both / 2 }); if (M && M.state === 'on' && M.take < 1 && mateGrip) M.take = Math.min(1, M.take + dt / 0.8); /* (not before their hands can close: on a slow phone the paddle went by itself) */
     const f = C.force(list, now); if (A.stops) f.on -= T.v * 1.6; if (!waits) { const d = Math.min(dt, 0.1), n = Math.max(1, Math.ceil(d / 0.034)); for (let i = 0; i < n; i++) C.goes(T, d / n, f, land, hits); } else T.v = T.w = 0; const l = lieNow(dt, 5); rocks(dt, list.reduce((s, q) => s - q.p.side * q.pull * R.leans, 0)); frame();
     sit(me, 0, A.p, A.take); wetted(u0); hums(); follow(dt); const own = isle.fog; void own; if (view.own && !eyed) view.pitch = -0.3; eyed = view.own;
     // the view goes round with it; and comes round behind it, when you leave it alone

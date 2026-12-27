@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { Maker } from '../../labs/holo-ui/items.js?v=6';
 import { real, stones } from './kinds.js?v=3';
 import { hisParts, lit } from './hisparts.js?v=1';
-import { DEFENCE } from './rules_defence.js?v=2';
+import { DEFENCE } from './rules_defence.js?v=3';
+import { about } from './free.js?v=1';
 
 const K = DEFENCE.turret, SZ = K.size, V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), HORN = [0.48, 0.67], SPEED = 30, DRAWS = 0.19;          // (DRAWS: how long the sound of a push breathes in before it: so much sooner it is played)
 // who is in the way of a push: H the hunters' cards, from { x, z }, the way it faces (0 along +z)
@@ -30,7 +31,7 @@ export function makeTurrets(D) {
   function begins(b) { b.yaw = 0; b.wait = 1.5; b.breath = -1; b.k = 0; b.ask = Math.random() * 0.4; b.sees = []; b.kick = 0; }
   const away = (b) => -b.obj.rotation.y, at = (b) => V3(0, HORN[1] * SZ, 0).add(V3(Math.sin(b.yaw), 0, Math.cos(b.yaw)).multiplyScalar(HORN[0] * SZ)).applyMatrix4(b.obj.matrixWorld);
   function step1(b, dt) {
-    const on = S.powered(b), U = b.obj.userData; b.k += ((on ? 1 : 0) - b.k) * (1 - Math.exp(-dt * 4)); if ((b.ask -= dt) <= 0) { b.ask = 0.3; b.sees = on && isle.hunters ? isle.hunters(b.x, b.z, K.far + 6).filter((h) => h.mind !== 'leaving' && !h.tame) : []; } b.wait -= dt; const h = b.sees[0], own = away(b);
+    const on = S.powered(b), U = b.obj.userData; b.k += ((on ? 1 : 0) - b.k) * (1 - Math.exp(-dt * 4)); if ((b.ask -= dt) <= 0) { b.ask = 0.3; b.sees = on && isle.hunters ? about(isle, isle.hunters(b.x, b.z, K.far + 6)) : []; } b.wait -= dt; const h = b.sees[0], own = away(b);
     // (idle it looks slowly from side to side; it never spins)
     const to = h ? Math.atan2(h.x - b.x, h.z - b.z) + own : on ? 0.7 * Math.sin((b.t = (b.t || 0) + dt) * 0.35) : b.yaw, d = wrap(to - b.yaw), most = (h ? K.turns : 0.35) * dt; if (b.breath < 0 || b.breath < 0.3) b.yaw += clamp(d, -most, most);
     // (its motor is heard as fast as its head goes round, and stops as it stands)

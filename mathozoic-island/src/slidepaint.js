@@ -5,7 +5,7 @@
 //   (on the slides that ask who you are the places are pickpaint.js's own; games: gamespaint.js paintGames, if more than one island is kept)
 //   state: { chosen, lit, fixed, share, ready, nr, of, back, touch, look, pick, words: what stands for {day} and the like }
 import { HINTS } from './slides.js?v=5';
-import { paintPick } from './pickpaint.js?v=5';
+import { paintPick } from './pickpaint.js?v=6';
 import { drawSign } from './risksigns.js?v=1';
 export const SHEET = [1600, 800];
 const [W, H] = SHEET, FONT = '"Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif', TAU = Math.PI * 2;

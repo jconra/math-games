@@ -3,20 +3,20 @@
 // stands there as light, and build.js puts the wood into it. main.js asks for this file once you are out, never before.
 //   const B = await makeBase({ ... })     B.step(dt) -> true: this frame was planning, nothing else is to be stepped     B.draw(renderer)  after everything else
 //   B.open, B.toggle(), B.plans, B.plan (the screen), B.above, B.build, B.plain() for the save
-import { makePlan, SHADE } from '../../labs/holo-ui/plan.js?v=12';
-import { Panel, HU, LIGHT } from '../../labs/holo-ui/holo.js?v=6';
+import { makePlan, SHADE } from '../../labs/holo-ui/plan.js?v=13';
+import { Panel, HU, LIGHT } from '../../labs/holo-ui/holo.js?v=7';
 import { drawFrame, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
-import { makeOver } from '../../labs/holo-ui/over.js?v=6';
+import { makeOver } from '../../labs/holo-ui/over.js?v=7';
 import { count, bestTool, long } from '../../labs/holo-ui/logic.js?v=9';
 import * as THREE from 'three';
 import { stepOf } from './step.js?v=1';
-import { RULES } from './rules.js?v=10';
-import { makePlans, TIERS, tierOf, eachOf, handy, rankOf, betterOf } from './plans.js?v=5';
-import { makeAbove } from './above.js?v=9';
-import { makeBuild } from './build.js?v=10';
-import { hides, nameOf } from './fencesum.js?v=8';
-import { tooThick } from './reach.js?v=12';
+import { RULES } from './rules.js?v=11';
+import { makePlans, TIERS, tierOf, eachOf, handy, rankOf, betterOf } from './plans.js?v=6';
+import { makeAbove } from './above.js?v=10';
+import { makeBuild } from './build.js?v=11';
+import { hides, nameOf } from './fencesum.js?v=9';
+import { tooThick } from './reach.js?v=13';
 import { ghost } from './light.js?v=3';
 import { aside as beside, edgeOf } from './names.js?v=1';
 import { dark } from './powersum.js?v=4';
@@ -60,6 +60,7 @@ export async function makeBase(o) {
       const left = need.left.of, ids = Object.keys(left), stands = need.built.pieces > 0, each = eachOf(plans.made), rows = []; if (stands) rows.push(['Built', metres(need.built.length), null]); rows.push(['Each 2 m', each.n, null]);
       for (const id of ids.length ? ids : [each.id]) { const n = left[id] || 0, hide = secret.has('logs'); rows.push([capital(nameOf(id)), hide ? '?' : n, have(id), n > have(id) && !hide]); }
       const B = [...TIERS.map((t) => ['tier:' + t.look, t.word, plans.made === t.look ? 'on' : '']), ['gate', 'Gate', tool === 'gate' ? 'on' : need.left.pieces ? '' : 'off'], ['snap', 'Snap'], ['undo', 'Undo', plans.canUndo ? '' : 'off'], ['clear', 'Clear', plans.canClear ? '' : 'off']]; if (stands) B.push(['down', 'Take down', tool === 'down' ? 'on' : '']); if (some(can)) B.push(['better', best() === 'iron' ? 'To iron' : 'To stone', tool === 'better' ? 'on' : '']); for (const q of tools) { const w = q.word(); if (w) { B.push([q.id, w, tool === q.id ? 'on' : '']); if (tool === q.id && q.rows) rows.push(...q.rows()); } } B.push(['done', 'Done']);
+      const own = mine()?.face?.(); if (own) return { ...own, heads: ['need', 'have'], say: sayOf(), buttons: B, across: 3 };          // (somebody's own tool that has its own list: { title, long, rows })
       return { title: tierOf(plans.made).title, long: secret.has('length') ? '? m' : metres(need.length), heads: ['need', 'have'], rows, say: sayOf(), buttons: B, across: 3 };
     },
   };
@@ -108,7 +109,7 @@ export async function makeBase(o) {
   function shut() { if (!on) return; on = false; tool = hot = null; second?.leave(); second = null; plans.leave(); plan.show(false); above.bar([]); for (const T of tags) if (T.text !== 'Door') T.at = null; above.go(false); ptr.clear(); canvas.style.cursor = ''; heard('plan shuts'); saved(); }
   function landed() { input.enabled = true; buttons(true); isle.pause(document.hidden); plan.build(); }
   document.addEventListener('visibilitychange', () => { if (on || above.k > 0) isle.pause(true); });          // (the page's own listener, before this one, lets the island go on when you come back to it)
-  function fit(force = false) { if (!force && W === carry.A.W && H === carry.A.H && touched === input.touch) return; W = carry.A.W; H = carry.A.H; touched = input.touch; plan.layout(W, H, 0); { const P = plan.panel, k = W < 700 ? 1 : Math.min(1, (H - (hung ? 48 : 20)) / (P.h + 12)) /* (the tabs stand over it) */; P.group.scale.setScalar(k); if (k < 1) P.group.position.set(W / 2 - (125 + 14) * k - 8, 0, 0); } hung?.lay(W, H, plan); above.size(W, H, (second ? second.low : W < 700) ? ((second ? second.page.h + 28 : plan.panel.h) + 46) / 2 / H : 0); }
+  let laid = ''; function fit(force = false) { if (!force && W === carry.A.W && H === carry.A.H && touched === input.touch) return; W = carry.A.W; H = carry.A.H; touched = input.touch; plan.layout(W, H, 0); { const P = plan.panel, k = W < 700 ? 1 : Math.min(1, (H - (hung ? 48 : 20)) / (P.h + 12)) /* (the tabs stand over it) */; P.group.scale.setScalar(k); if (k < 1) P.group.position.set(W / 2 - (125 + 14) * k - 8, 0, 0); } hung?.lay(W, H, plan); above.size(W, H, (second ? second.low : W < 700) ? ((second ? second.page.h + 28 : plan.panel.h) + 46) / 2 / H : 0); }
 
   // ── the pointer ── a click puts a post, a drag moves the ground, the wheel zooms, the right button turns; by touch a tap, one finger, two
   const ptr = new Map(); let pinch = null, spoiled = false, last = null; const spot = (e) => { const b = canvas.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
@@ -158,7 +159,7 @@ export async function makeBase(o) {
         carry.asked = want > 0; if (want > 0) { want -= dt; if (!may()) want = 0; else { fold = aside() ? FOLD : fold - dt; gather.letGo(); build.stop(); carry.show(false); carry.map?.show(false); if (!gather.tied && fold <= 0) begin(); } }
         if (!on) { build.update(dt); if (you.tick.visible) { you.tick.visible = false; you.label.group.visible = you.away.group.visible = false; } plan.wires.material.uniforms.uK.value = 0.9; plan.walk(1, night()); plan.wires.material.depthTest = true; return false; }
       }
-      t += dt; HU.uTime.value += dt; fit(); if (!above.step(dt)) { landed(); return true; } head.set(me.pos.x, me.drawnY + 1.5, me.pos.z); view.body = clamp((camera.position.distanceTo(head) - 0.4) / 0.25, 0, 1); ghost(me.c, view.body);
+      t += dt; HU.uTime.value += dt; fit(); { const F = book.face(W < 700), n = F.rows.length + ' ' + F.buttons.length; if (n !== laid) { if (laid) fit(true); laid = n; } } /* (as high as it has lines and buttons just now) */ if (!above.step(dt)) { landed(); return true; } head.set(me.pos.x, me.drawnY + 1.5, me.pos.z); view.body = clamp((camera.position.distanceTo(head) - 0.4) / 0.25, 0, 1); ghost(me.c, view.body);
       // (the fence's own drawing, made ready the first time you stand up here with all of it still: the first piece you build then comes with no hitch)
       if (on && above.k === 1 && (still += dt) > 0.4 && !readied) firstFence();
       if (on) hover(); plan.wires.material.uniforms.uK.value = 0.9 + 0.35 * above.k; plan.walk(1 - above.k, night()); plan.wires.material.depthTest = above.k < 0.6; plan.update(dt, camera, H); const px = 2 * Math.tan(camera.fov * Math.PI / 360) / H; const hand = !!second?.busy; if (!on) lead.visible = false; for (const T of tags) { T.P.show(!!T.at && on && !hand); if (T.P.group.visible && T.at) { const g = T.P.group; g.position.set(T.at[0], isle.heightAt(...T.at) + 1.6, T.at[1]); const s = px * camera.position.distanceTo(g.position); g.quaternion.copy(camera.quaternion); g.scale.setScalar(s); g.position.addScaledVector(at.set(0, 1, 0).applyQuaternion(camera.quaternion), (T.text === 'Gate' ? -30 : T.text === 'Door' ? 0 : 40) * s); } T.P.update(dt); } foot.visible = above.k > 0.3;

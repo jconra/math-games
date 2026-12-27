@@ -9,17 +9,17 @@
 // ORDERS ARE ONLY AS LONG AS YOU SAY: 'come' ends any of them. Told in the lab, they begin once they can get out of the door.
 import * as THREE from 'three';
 import { count, bestTool, room, add } from '../../labs/holo-ui/logic.js?v=9';
-import { RULES } from './rules.js?v=10';
+import { RULES } from './rules.js?v=11';
 import { ORDERS as R, rankOf, isDark } from './rules_orders.js?v=3';
-import { DANGER } from './rules_danger.js?v=3';
-import { lentOut, inTheWayOf, huntersAt, pour, hurtOf, onBody } from './jobrules.js?v=4';
-import { makeMateWork } from './matework.js?v=4';
-import { makeJobs } from './jobs.js?v=4';
-import { makeSheet } from './ordersheet.js?v=4';
-import { askTrips, wanted } from './ordersum.js?v=4';
+import { DANGER } from './rules_danger.js?v=4';
+import { lentOut, inTheWayOf, huntersAt, pour, hurtOf, onBody } from './jobrules.js?v=5';
+import { makeMateWork } from './matework.js?v=5';
+import { makeJobs } from './jobs.js?v=5';
+import { makeSheet } from './ordersheet.js?v=5';
+import { askTrips, wanted } from './ordersum.js?v=5';
 import { next, makeHints } from './next.js?v=1';
-import { takeOut, wants } from './stores.js?v=4';
-import { wrap } from './reach.js?v=12';
+import { takeOut, wants } from './stores.js?v=5';
+import { wrap } from './reach.js?v=13';
 
 const NONE = { x: 0, y: 0, mag: 0 }, DIGITS = [1, 2, 3, 4, 5, 6], len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const RISES = (DANGER.mate.kneels.up || 0.8) + 0.1;

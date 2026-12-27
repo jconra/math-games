@@ -23,20 +23,21 @@ import * as THREE from 'three';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { laid, store, add, count, fits, toolsIn, paceOf, ITEMS } from '../../labs/holo-ui/logic.js?v=9';
-import { makeInventory, ownWrist } from '../../labs/holo-ui/inventory.js?v=11';
-import { makeBeam, fitHud, film } from '../../labs/holo-ui/beam.js?v=11';
-import { makeHungry } from '../../labs/holo-ui/hungry.js?v=8';
-import { figureOf, toolMesh } from '../../labs/holo-ui/figure.js?v=4';
+import { makeInventory, ownWrist } from '../../labs/holo-ui/inventory.js?v=12';
+import { lowOf } from '../../labs/holo-ui/low.js?v=1';
+import { makeBeam, fitHud, film } from '../../labs/holo-ui/beam.js?v=12';
+import { makeHungry } from '../../labs/holo-ui/hungry.js?v=9';
+import { figureOf, toolMesh } from '../../labs/holo-ui/figure.js?v=5';
 import { solidMaterial } from '../../labs/holo-ui/items.js?v=6';
-import { Grip } from '../../labs/holo-ui/grip.js?v=5';
-import { Panel } from '../../labs/holo-ui/holo.js?v=6';
+import { Grip } from '../../labs/holo-ui/grip.js?v=6';
+import { Panel } from '../../labs/holo-ui/holo.js?v=7';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
-import { RULES } from './rules.js?v=10';
+import { RULES } from './rules.js?v=11';
 import { makeNeeds, slowed, gait } from './needs.js?v=1';
-import { makeGround } from './ground.js?v=7';
+import { makeGround } from './ground.js?v=8';
 import { makeShade } from './light.js?v=3';
 // (picking up and making: the sticks and vines are things of the pack, and the axe looks as it is made, from before the pack is opened: parts.js, made.js)
-import './made.js?v=5';
+import './made.js?v=6';
 
 // how each kind goes up: metres round each place it lifts from, how long n of them take, and how big its lights are
 export const GOES = {
@@ -54,8 +55,8 @@ export function placesOf(from) {
 }
 
 export async function makeCarry({ scene, camera, lib, recipe, me, view, input, canvas, heightAt, doorAt, facing, had = null, vital: numbers = null, day = 1, rules = RULES, lit = undefined, changed = () => {}, play = () => {} }) {
-  const front = new THREE.Scene(), hud = new THREE.Scene(), hudCam = new THREE.PerspectiveCamera(30, 1, 50, 6000), S = { on: false, hand: null };
-  const inv = store(rules.carry.pounds, rules.carry.slots, had || rules.start), vital = { ...rules.numbers, ...(numbers || {}) }, told = () => { own.dirty(); if (S.hand && !count(inv, S.hand)) hold(null); changed(); };
+  const front = new THREE.Scene(), hud = new THREE.Scene(), hudCam = new THREE.PerspectiveCamera(30, 1, 50, 6000), S = { on: false, hand: null, left: null, from: null };          // (left: a thing held in the LEFT hand beside it, a torch: torch.js; from: where the hands had it as it was made)
+  const inv = store(rules.carry.pounds, rules.carry.slots, had || rules.start), vital = { ...rules.numbers, ...(numbers || {}) }, told = () => { own.dirty(); if (S.hand && !count(inv, S.hand)) hold(null); if (S.left && !count(inv, S.left)) S.left = null; changed(); };
   // the person drawn as lines, and their hands as they are built, from another of the same person who is never seen: you have long been standing
   // by now, and grip.js measures a hand as it is made
   // (and again if somebody else is picked after all while the slides are up, C.recast: each body is measured once, for its hands are wrapped round its update)
@@ -71,11 +72,12 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
   await measured(recipe);
   // (the tool's own copy of the lab's one material: it takes the lab's light indoors as you do (lit: the lab's own), and not drawn while you look through your own eyes)
   const sheet = solidMaterial(), metal = sheet.clone(); metal.onBeforeCompile = sheet.onBeforeCompile; const shade = makeShade({ root: { traverse: (f) => f({ isMesh: true, material: metal }) } }, lit);
-  function hold(id) { if (id && !count(inv, id)) return; S.hand = id; grip.hold(id, (k) => toolMesh(k, metal)); own.dirty(); }
+  // (what is held in the left hand leaves the right one as it is: asked for again it is put away; from: just made, it is kept)
+  function hold(id, from = null) { if (id && !count(inv, id)) return; if (ITEMS[id]?.left) { S.left = S.left === id && !from ? null : id; S.from = from; own.dirty(); return; } S.hand = id; grip.hold(id, (k) => toolMesh(k, metal)); own.dirty(); }
 
   const A = { scene, front, hud, camera, hudCam, W: 1, H: 1, t: 0, drift: 1, inv, vital, on: { bar: true }, film: 0.5, tabs: [['tab:inv', 'Carrying']], gives: rules.gives, share: null, row: () => toolsIn(inv), go() {}, changed: () => told(),
-    people: { get inHand() { return S.hand; }, figure: () => figure }, wearing: () => (/^field/.test(dressed) ? 'Field clothes' : 'Lab coat'), wristAt: (v) => (view.k > 0.5 ? ownWrist(camera, v) : me.c.bones.WristL.getWorldPosition(v)),
-    pick: (id) => { hold(id && id === S.hand ? null : id); if (S.hand) play('to hand', me.c.bones.WristR.getWorldPosition(new THREE.Vector3())); changed(); }, drop: (id, n) => { const [x, z] = [Math.sin(me.heading), Math.cos(me.heading)]; ground.put(id, n, me.pos.x + x * 0.95, me.pos.z + z * 0.95).fresh = true; changed(); } };
+    people: { get inHand() { return S.hand; }, get inLeft() { return S.left; }, figure: () => figure }, wearing: () => (/^field/.test(dressed) ? 'Field clothes' : 'Lab coat'), wristAt: (v) => (view.k > 0.5 ? ownWrist(camera, v) : me.c.bones.WristL.getWorldPosition(v)),
+    pick: (id) => { if (ITEMS[id]?.left) { hold(id); changed(); return; } hold(id && id === S.hand ? null : id); if (S.hand) play('to hand', me.c.bones.WristR.getWorldPosition(new THREE.Vector3())); changed(); }, drop: (id, n) => { const [x, z] = [Math.sin(me.heading), Math.cos(me.heading)]; ground.put(id, n, me.pos.x + x * 0.95, me.pos.z + z * 0.95).fresh = true; changed(); } };
   const own = makeInventory(A), beam = makeBeam(A), needs = makeNeeds({ vital, aDay: rules.aDay, day, on: () => own.dirty() }), hungry = makeHungry(scene), over = new THREE.Vector3();
   const ground = makeGround({ scene, heightAt, take: (id, n, from, more) => take(id, n, from, more), changed: () => changed() });
   // (out in front of what the ball left, clear of the wall, what hangs from the ceiling there and the roof's edge; its light comes from over the door)
@@ -110,7 +112,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
   const stand = () => { const [x, y] = C.map?.beside || [0, 0]; const k = Math.min(1, (A.W - 20 - x - (A.touch ? 78 : 12)) / wordW); word.group.scale.setScalar(k); word.group.position.set(-A.W / 2 + 20 + x + wordW * k / 2, -A.H / 2 + Math.max(WORD_UP, y), 0); tell.group.position.set(0, beam.bar.group.position.y - 98, 0); tell.group.scale.setScalar(Math.min(1, (A.W - 12) / keyW)); };          // (on a phone held upright both are written a little smaller, so that all of each is in the picture, and the word clear of the thumb's round buttons)
   const C = {
     inv, vital, needs, own, beam, get grip() { return grip; }, async recast(as) { await measured(as); }, tools, ground, hungry, over, A, front, hud, hudCam, S, take, hold, full, room() { if (S.on && !own.open) { heavy = true; own.show(true); } }, waterAt: null, map: null, numbers: true, hush: false, hits: 0, seen: false, hung: [],
-    fits: (id, n) => fits(inv, id, n, beam.onWay), get hand() { return S.hand; }, get open() { return own.open || !!C.map?.open; }, get slow() { return paceOf(vital); },
+    fits: (id, n) => fits(inv, id, n, beam.onWay), get hand() { return S.hand; }, get left() { return S.left; }, get open() { return own.open || !!C.map?.open; }, get slow() { return paceOf(vital); },
     fresh(reach = 1.6) { const w = C.waterAt?.(me.pos.x, me.pos.z, reach); return w && w.fresh ? w : null; },
     drink(clean = false) { if (!clean && !C.fresh()) return 0; const got = needs.drink(rules.fresh); if (got > 0) { C.word('Drink ' + Math.round(vital.drink)); changed(); } return got; },
     // (the word's sheet grows to a longer line, its left end where it was)
@@ -123,7 +125,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
     show(on) { if (on && !S.on) return; own.show(on); },
     // what is in the pack for the save: what is on its way in is counted as in
     pack() { const p = inv.slots.map((q) => q && [q.id, q.n]); for (const w of beam.onWay) { const q = p.find((s) => s && s[0] === w.id); if (q) q[1] += w.n; else { const i = p.indexOf(null); if (i >= 0) p[i] = [w.id, w.n]; } } return p.filter(Boolean); },
-    size(W, H) { A.W = W; A.H = H; A.hudFar = fitHud(hudCam, W, H); own.layout(W < 700 && H > W); beam.layout(W, 6); C.map?.size(W, H); stand(); own.dirty(); },
+    size(W, H) { A.W = W; A.H = H; A.low = lowOf(W, H); /* (on a phone on its side the pack's pages have a shape of their own: labs/holo-ui/low.js) */ A.hudFar = fitHud(hudCam, W, H); own.layout(W < 700 && H > W, A.low); beam.layout(W, 6); C.map?.size(W, H); stand(); own.dirty(); },
     // the keys, before you are walked: on, once you may (after the experiment)
     before(dt, on) {
       C.map?.before(dt);
