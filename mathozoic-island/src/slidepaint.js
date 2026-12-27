@@ -3,9 +3,10 @@
 // when a choice is lit or the last slide's number changes. LOOKS: ways it could look, side by side for the game's maker (?look=B)
 //   const P = makePainter({ make: (w, h) => canvas })   P.paint(canvas, slide, state) -> the places that can be pressed: [{ k: 0 | 1 | 'back' | 'on', x, y, w, h }], shares of the sheet from its top left
 //   (on the slides that ask who you are the places are pickpaint.js's own)
-//   state: { chosen, lit, fixed, share, ready, nr, of, back, touch, look, pick }
+//   state: { chosen, lit, fixed, share, ready, nr, of, back, touch, look, pick, words: what stands for {day} and the like }
 import { HINTS } from './slides.js?v=2';
 import { paintPick } from './pickpaint.js?v=2';
+import { drawSign } from './risksigns.js?v=1';
 export const SHEET = [1600, 800];
 const [W, H] = SHEET, FONT = '"Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif', TAU = Math.PI * 2;
 export const LOOKS = {
@@ -35,12 +36,12 @@ export function makePainter({ make }) {
     const fits = (list, px, wide, bold = false) => { g.font = `${L.thin ? 300 : bold ? 600 : 400} ${px}px ${FONT}`; const m = Math.max(...list.map((s) => g.measureText(s).width)); return m > wide ? px * wide / m : px; };
     if (S.picks) paintPick({ g, L, LOOKS, text, fits, area, W, H, FONT }, S, st);
     else if (S.choices) {
-      text(big, left, 176, 112, { bold: true, wide: W - 2 * left }); const n = S.choices.length, gap = 44, w = (W - 2 * left - gap * (n - 1)) / n, y = 250, h = 420;
-      const sw = Math.min(210, w * 0.32), room = w - sw - 116, bigs = fits(S.choices.map((c) => c.big), 128, room, true), smalls = fits(S.choices.map((c) => c.small), 58, room);
+      // (a card for each: its sign above, what it is called, and in a few words what it means)
+      const n = S.choices.length, gap = 32, side = n > 2 ? 56 : 150, w = (W - 2 * side - gap * (n - 1)) / n, y = 168, h = 540, word = (s) => s.replace(/\{(\w+)\}/g, (_, k) => st.words?.[k] ?? ''); text(big, side + 8, 124, 92, { bold: true, wide: S.aside ? 900 : W - 2 * side }); if (S.aside) text(S.aside, W - side - 8, 122, 46, { c: L.soft, align: 'right', wide: 600 });
+      const bigs = fits(S.choices.map((c) => c.big), 88, w - 60, true), smalls = fits(S.choices.flatMap((c) => c.small.map(word)), 56, w - 50);
       S.choices.forEach((c, i) => {
-        const x = left + i * (w + gap), on = i === st.lit; g.globalAlpha = st.fixed && !on ? 0.4 : 1; g.fillStyle = L === LOOKS.B ? (on ? '#ffffff' : 'rgba(255,255,255,.72)') : 'rgba(4,18,32,.82)'; g.beginPath(); g.roundRect(x, y, w, h, 26); g.fill(); g.fillStyle = on ? L.cardOn : L.card; g.fill(); g.strokeStyle = on ? L.hot : L.line; g.lineWidth = on ? 9 : 3; g.stroke();
-        sign(g, c.sign, x + 40 + sw / 2, y + h / 2, 300, L === LOOKS.B ? L.line : on ? L.hot : L.line);
-        text(c.big, x + sw + 84, y + 218, bigs, { bold: true }); text(c.small, x + sw + 88, y + 304, smalls, { c: L.soft }); g.globalAlpha = 1; if (!st.fixed || on) area(i, x, y, w, h);
+        const x = side + i * (w + gap), on = i === st.lit, own = L === LOOKS.B ? L.line : c.colour || L.line; g.globalAlpha = st.fixed && !on ? 0.4 : 1; g.fillStyle = L === LOOKS.B ? (on ? '#ffffff' : 'rgba(255,255,255,.72)') : 'rgba(4,18,32,.82)'; g.beginPath(); g.roundRect(x, y, w, h, 26); g.fill(); g.fillStyle = on ? L.cardOn : L.card; g.fill(); g.strokeStyle = on ? (c.colour && L !== LOOKS.B ? c.colour : L.hot) : L.line; g.lineWidth = on ? 9 : 3; g.stroke();
+        const tall = c.small.length; drawSign(g, c.sign, x + w / 2, y + 138, 206, on || c.colour ? own : L.line, L === LOOKS.B ? '#ffffff' : 'rgba(6,26,44,.96)'); text(c.big, x + w / 2, y + 326, bigs, { bold: true, align: 'center' }); c.small.forEach((s, j) => text(word(s), x + w / 2, y + 396 + j * 56 - (tall > 2 ? 8 : 0), smalls, { c: L.soft, align: 'center' })); g.globalAlpha = 1; if (!st.fixed || on) area(i, x, y, w, h);
       });
     } else if (S.steps) {
       text(big, left, 176, 112, { bold: true });
@@ -51,20 +52,11 @@ export function makePainter({ make }) {
       if (S.waits && !st.ready) { const p = Math.floor(st.share * 100); text(p + '%', left, y0 + 300, 170, { bold: true }); }
     }
     // (the foot: what goes on, which slide this is, back)
-    const fy = H - 52, small = st.touch ? 54 : 40; text(`${st.nr} / ${st.of}`, W - left, fy, small, { c: L.foot || L.soft, align: 'right' });
-    if (!(S.waits && !st.ready) && !S.picks) text(S.choices ? (st.touch ? HINTS.chooseTouch : HINTS.choose) : st.touch ? HINTS.touch : HINTS.keys, W / 2, fy, small, { c: L.soft, align: 'center' });
+    const fy = H - 52, small = st.touch ? 54 : 40; if (st.of) text(`${st.nr} / ${st.of}`, W - left, fy, small, { c: L.foot || L.soft, align: 'right' });
+    if (!(S.waits && !st.ready) && !S.picks && !S.goes) text(S.choices ? (st.touch ? HINTS.chooseTouch : HINTS.choose) : st.touch ? HINTS.touch : HINTS.keys, W / 2, fy, small, { c: L.soft, align: 'center' });
     if (st.back ?? st.nr > 1) { arrow(g, left + 22, fy - 14, -1, L.soft); area('back', 0, H - 130, 240, 130); }
     return areas;
   }
   return { paint };
 }
 const arrow = (g, x, y, way, c) => { g.strokeStyle = c; g.lineWidth = 7; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - way * 11, y - 20); g.lineTo(x + way * 11, y); g.lineTo(x - way * 11, y + 20); g.stroke(); };
-// the small pictures on the choices, about `h` high round (x, y)
-function sign(g, kind, x, y, h, c) {
-  if (!kind) return;
-  g.save(); g.translate(x, y); g.scale(h / 300, h / 300); g.strokeStyle = g.fillStyle = c; g.lineWidth = 9; g.lineCap = g.lineJoin = 'round';
-  // ('sums'; 'none': the same, struck through)
-  if (kind === 'none') g.globalAlpha *= 0.5; for (const [a, b, s] of [[-52, -52, '+'], [52, -52, '−'], [-52, 58, '×'], [52, 58, '÷']]) { g.font = `600 130px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, a, b); }
-  if (kind === 'none') { g.globalAlpha *= 2; g.lineWidth = 14; g.beginPath(); g.moveTo(-104, 108); g.lineTo(104, -104); g.stroke(); }
-  g.restore();
-}

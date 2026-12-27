@@ -2,8 +2,8 @@
 // view goes picking.js's. The game's maker: "you could click on a left and right arrow or click on a different person and it would zoom up on them and the projector
 // screen would have customization options on it that you could use to make adjustments. But, it would let you quickly select from a starting point."
 //   const P = makePick({ rules: RULES.who, had })      had: { me, partner } as cast.js tidyTwo gives them
-//   P.turn        whose turn: 'me' or 'partner' (the slide says)            P.who { me, partner }: ids        P.id: the one looked at just now
-//   P.near        gone up to them: their own page is on the screen, not everyone's       P.page: 'all' | 'one' | 'names'
+//   P.turn        whose turn: 'me' or 'partner' (the slide says); each begins with everyone at the table      P.who { me, partner }: ids        P.id: the one looked at just now
+//   P.near        gone up to them: what can be changed about them is on the screen, not the question     P.page: 'all' | 'one' | 'names'
 //   P.list()      who can be picked on this turn, in the order the arrows take: round the table; never the same person twice
 //   P.step(1), P.go(id)    on to someone, and up to them (chosen: false: the one offered, whoever that is)            P.out(): back to seeing everyone
 //   P.look(id)    { name, title, tone, head, hair } as they are now; P.heads(id), P.hairs(id): what they can change to
@@ -15,9 +15,9 @@ export function makePick({ rules, had }) {
   // (nobody at the table wears another's face: one that someone else there has on is passed over)
   const worn = (id) => new Set(Object.keys(CAST).filter((q) => q !== id).map((q) => (looks[q] || CAST[q]).head));
   const P = {
-    tones: rules.tones, turn: 'me', said: false, who: { me: had.me.id, partner: had.partner.id }, near: false, naming: false, version: 0,
+    rules, tones: rules.tones, turn: 'me', said: false, who: { me: had.me.id, partner: had.partner.id }, near: false, naming: false, version: 0,
     get id() { return P.who[P.turn]; }, get page() { return P.naming ? 'names' : P.near ? 'one' : 'all'; },
-    begin(turn) { if (P.turn !== turn) { P.turn = turn; P.naming = false; tell(); } },
+    begin(turn) { if (P.turn !== turn) { P.turn = turn; P.naming = P.near = false; tell(); } },
     list: (turn = P.turn) => rules.pick.filter((id) => turn === 'me' || id !== P.who.me),
     go(id, { up = true, chosen = true } = {}) { if (!P.list().includes(id)) return false; P.who[P.turn] = id; if (P.turn === 'partner') P.said ||= chosen; else if (!P.said || P.who.partner === id) { P.who.partner = offered(id); P.said = false; } P.naming = false; if (up) P.near = true; tell(); return true; },
     step(d) { const L = P.list(), i = L.indexOf(P.id); return P.go(L[(i + d + L.length) % L.length]); },

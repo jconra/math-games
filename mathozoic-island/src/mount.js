@@ -16,7 +16,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Ma
 // HIS SADDLES as they lie in their files: `front` the way they face, `seat` where you sit [x, y] (y up), `hold` where the hands go [x, y, half apart], `foot` where the feet are under the seat, `wide`
 // the back it goes over, `kinds` the item in the pack
 export const SADDLES = {
-  saddle: { file: 'Saddle', front: -1, seat: [-0.1, 0.4], hold: [-0.41, 0.6, 0.1], wide: 0.56, sinks: 0.27, size: [0.95, 1.35] },
+  saddle: { file: 'Saddle', front: -1, seat: [-0.03, 0.385], hold: [-0.4, 0.61, 0.1], wide: 0.56, sinks: 0.27, size: [0.95, 1.35] },
   bigsaddle: { file: 'LongNeckSaddle', front: 1, seat: [0.13, 0.575], deck: 0.505, wide: 0.54, sinks: 0.36, size: [2, 8] },
 };
 // ONE STEP OF IT: at { x, z, h, v }, the way it is pushed (a heading, or null) and how hard (0..1), what it is { walk, top, turn, kg, half, r }, and what is round it. Plain arithmetic
@@ -80,8 +80,8 @@ export function makeMount(G, S) {
     const W = SADDLES[w.item], k = w.k, y = (W.seat[1] - W.sinks) * k, fz = W.front * W.seat[0] * k, body = me.moves.body || { a: 0.45, b: 0.45, w: 0.09 }, leg = body.a + body.b;
     if (W.deck) { const dy = (W.deck - W.sinks) * k; return { hips: [0, y + 0.1, fz], feet: [[0.13, dy + 0.09, fz + body.a * 0.95], [-0.13, dy + 0.09, fz + body.a * 0.95]], pole: [0, 0.9, 1], out: 0, ahead: [0, 0, 1], hands: [[0.17, y + 0.22, fz + 0.32], [-0.17, y + 0.22, fz + 0.32]], palms: [0, -1, 0], flat: 1 }; }
     // (astride: the knees out over the flaps, the shins down its sides, clear of its skin)
-    const down = Math.min(leg * 0.74, 0.7), wide = (d) => Math.max(w.F.wide(d / w.body.s) * w.body.s, (0.2 + 0.46 * d / k * 0.9) * k * 0.72) + 0.07, fx = Math.min(wide(down), leg * 0.78), hz = -W.hold[0] * W.front * -1; void hz;
-    return { hips: [0, y + 0.09, fz], feet: [[fx, y + 0.09 - down, fz + 0.12], [-fx, y + 0.09 - down, fz + 0.12]], pole: [0, 0.35, 1], out: 1.1, ahead: [0, 0, 1], hands: [[W.hold[2] * k, (W.hold[1] - W.sinks) * k, Math.abs(W.hold[0]) * k], [-W.hold[2] * k, (W.hold[1] - W.sinks) * k, Math.abs(W.hold[0]) * k]], palms: [0, -1, 0], flat: 0.7 };
+    const down = Math.min(leg * 0.62, 0.58), wide = (d) => Math.max(w.F.wide(d / w.body.s) * w.body.s, (0.2 + 0.46 * d / k * 0.9) * k * 0.72) + 0.07, fx = Math.min(wide(down), leg * 0.78), hz = -W.hold[0] * W.front * -1; void hz;
+    return { hips: [0, y + 0.035, fz], feet: [[fx, y + 0.09 - down, fz + 0.2], [-fx, y + 0.09 - down, fz + 0.2]], pole: [0, 0.4, 1], out: 0.9, ahead: [0, 0, 1], hands: [[W.hold[2] * k, (W.hold[1] - W.sinks) * k, Math.abs(W.hold[0]) * k], [-W.hold[2] * k, (W.hold[1] - W.sinks) * k, Math.abs(W.hold[0]) * k]], palms: [0, -1, 0], flat: 0.7 };
   }
   // up into the saddle, from beside it
   function up(id) {

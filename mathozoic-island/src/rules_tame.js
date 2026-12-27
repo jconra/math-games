@@ -43,7 +43,7 @@ export const RIDE = {
   // your eyes behind it: so many metres farther back for each metre of it, and over
   back: [2.6, 0.62], lift: 0.5,
   // how you sit: how far forward (radians), so much more at a run; and how your body gives: for each metre its back lifts, at most so much, and the spring of your waist
-  give: { sits: 0.05, runs: 0.12, lean: 1.6, most: 0.12, spring: 90, damp: 11 },
+  give: { sits: 0.1, runs: 0.12, lean: 1.6, most: 0.12, spring: 90, damp: 11 },
 };
 // WHAT IT CARRIES, pounds, by its weight: so much for each of its kg, put to a round number (a Triceratops 400 lb); the least it is worth asking, and the most
 export const LOAD = { per: 0.075, round: 50, least: 50, most: 1500, slots: 12, near: 4.2 };

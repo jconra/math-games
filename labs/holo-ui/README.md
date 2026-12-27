@@ -80,6 +80,9 @@ the head of the file); the lab's own is `onMap()` in `main.js`, the game's is `m
 - The land is either a small one, `{ heightAt, reach }`, made into one mesh (this lab), or a great one, two grids of heights given with
   `M.read(near, far)` when they are ready (`{ n, cell, data }`, a place of water with `WET` added). The graphics card reads a grid by the same sum as
   `maplogic.js` `landAt`; the net it is drawn on is held to the land's own places, so nothing slides as you walk
+- **A land that is dark until it is known**: `M.know({ n, cell, data })`, one byte a square (`maplogic.js` `seenAt`); set the picture it gives `.needsUpdate` when the bytes have changed. Never called, all of the land shows
+- **Marks of the page's own** on both maps: `G.pins`, with the line drawings `SIGNS` (`signOf('ore')`); `G.goal` a line of light toward a place on the small one; `M.name(i, text, at)` a name that changes; `M.spot(x, z)` where a place comes out
+  on the large one; `M.frame({ sees, line, square, base })` how much of the land it shows
 - `M.warm(true, camera)`, a picture, `M.warm(false)`: everything drawn once behind a loading notice
 
 ## For the game: a question at a tree, a boulder, a bush

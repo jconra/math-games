@@ -5,7 +5,7 @@
 //     front of it (among rooms: a door's lintel); the page then says when it is in sight (`words`)
 //   M.update(dt, camera, H, { at, doing, on, close, up, bob })    each frame: at: over their head (the world's); doing: a few words
 //     ('' for the name alone); close: the words whatever the distance; up: metres higher up the screen (to clear another sign);
-//     bob: metres it drifts just now; words: false for the tick alone
+//     bob: metres it drifts just now; words: false for the tick alone      M.named(name): somebody else, or called something else, from now on
 import * as THREE from 'three';
 import { Panel, LIGHT, keepIn } from './holo.js?v=4';
 import { drawFrame, INK } from './frame.js?v=1';
@@ -22,7 +22,7 @@ export function makeOver(parent, name, { whole = false } = {}) {
   const mk = (k, depth) => { const m = new THREE.Mesh(shape, new THREE.ShaderMaterial({ uniforms: { uK: { value: k } }, ...LIGHT, side: THREE.DoubleSide, depthTest: depth, vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }', fragmentShader: 'uniform float uK; void main() { gl_FragColor = vec4( vec3( 0.55, 0.86, 1.0 ) * uK, uK * 0.6 ); }' })); m.renderOrder = 32; return m; };
   const tick = new THREE.Group(); tick.add(mk(0.32, false), mk(0.9, true)); parent.add(tick);
   const V = new THREE.Vector3(), D = new THREE.Vector3();
-  return { label, away, tick,
+  return { label, away, tick, named(n) { if (n === name) return; name = n; doing = null; label.dirty = true; },
     update(dt, camera, H, { at, doing: does = '', on = true, close = false, up = 0, bob = 0, words = true }) {
       V.copy(at); const s = pxAt(camera, V, H), d = camera.position.distanceTo(V), near = d < FAR || close; V.addScaledVector(D.set(0, 1, 0).applyQuaternion(camera.quaternion), up * s);
       tick.visible = on; tick.position.copy(V); tick.quaternion.copy(camera.quaternion); tick.scale.setScalar(s * (near ? 1 : 1.25)); tick.position.y += bob;
