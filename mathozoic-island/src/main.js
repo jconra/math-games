@@ -181,7 +181,7 @@ function moveDoor() {
 }
 const eyes = () => view.turnTo(!view.own);
 $('eyes').onclick = () => input.press('KeyV'); $('bag').onclick = () => input.press('KeyI');
-input.onPick((p) => { const r = canvas.getBoundingClientRect(); if (carry.pressed(p.x - r.left, p.y - r.top, p.touch) || gather.pressed(p.x - r.left, p.y - r.top, p.touch)) return; if (signs.hit(camera, p.x - r.left, p.y - r.top, W, H, p.touch ? 26 : 6)) input.press('KeyE'); });
+input.onPick((p) => { const r = canvas.getBoundingClientRect(); if (gather.over?.(p.x - r.left, p.y - r.top)) return; /* (the row of your weapons is there: weapons.js) */ if (carry.pressed(p.x - r.left, p.y - r.top, p.touch) || gather.pressed(p.x - r.left, p.y - r.top, p.touch)) return; if (signs.hit(camera, p.x - r.left, p.y - r.top, W, H, p.touch ? 26 : 6)) input.press('KeyE'); });
 document.addEventListener('visibilitychange', () => { if (pushed) isle.pause(document.hidden || (covered && STAGE.on)); if (document.hidden) saver?.now(); }); addEventListener('pagehide', () => saver.now());
 // THE SAVE (save.js): by itself, from the moment you are out. After ?new the word goes out of the address, or the page opened again would begin again
 const plain = () => ({ ...(BACK || {}), inv: carry.pack(), hand: craft?.put.hand || carry.hand, vital: { ...carry.vital }, at: { x: me.pos.x, y: me.pos.y, z: me.pos.z, heading: me.heading, yaw: view.yaw, own: view.own || !!craft?.put.own }, place: LANDED.n, day: carry.needs.day, hour: isle.hour, math: gather.math, door: door.open, lying: [...carry.ground.plain(), ...gather.lying()], begun: gather.begun(), scare: scare(), world: isle.saved ? isle.saved() : (HERE && BACK.world) || null });

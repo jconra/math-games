@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { Panel } from '../../labs/holo-ui/holo.js?v=5';
 import { glow, drawFrame, INK } from '../../labs/holo-ui/frame.js?v=1';
-import { write } from '../../labs/holo-ui/type.js?v=3';
+import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { ITEMS } from '../../labs/holo-ui/logic.js?v=8';
 
 const SIZE = 260, MID = SIZE / 2, BOX = 62;
@@ -27,16 +27,17 @@ export function makeSight({ way = 'A' } = {}) {
     if (A.far != null && !A.quiet) write(g, Math.round(A.far) + ' m', MID + 27, MID + 4.8, 11.5, { colour: '#ffffff', weight: 1.1 }); if (A.left) write(g, A.left, MID + 27, MID + 19, 8.5, { colour: INK.soft }); if (A.word) write(g, A.word, MID, MID - 34, 11.5, { align: 'center', colour: '#ffffff' }); g.globalAlpha = 1;
   } }); sight.speed = 7; front.add(sight.group);
   // the row of what you have
+  const titleOf = (id) => (ITEMS[id]?.name || '') + (has[id] ? ', ' + has[id].says : '');
   const row = new Panel({ w: 5 * BOX, h: BOX + 20, s: 1, depth: false, order: 62, items: true, draw: (g, P) => {
     const n = list.length; drawFrame(g, 0, 0, P.w, P.h, { cut: [12, 6, 12, 6], inner: 0, grid: 0, film: 0.5, line: 1 }); const all = [];
-    list.forEach((id, i) => { const x = upright ? P.w / 2 : BOX * (i + 0.5), y = upright ? BOX * (i + 0.5) : BOX * 0.5, on = id === now; if (on) { g.beginPath(); g.rect(x - BOX / 2 + 5, y - BOX / 2 + 5, BOX - 10, BOX - 10); g.fillStyle = 'rgba(96, 186, 250, 0.28)'; g.fill(); glow(g, 1.3, '#ffffff', 0.8); } all.push({ key: 'w' + i, id, x, y, size: 40, hot: on }); const q = has[id]; if (q) { all.push({ key: 'a' + i, id: q.id, x: x + 19, y: y + 13, size: 17, hot: on }); write(g, String(q.n), x + 27, y - 14, 8.5, { align: 'right', colour: on ? '#ffffff' : INK.soft }); } if (!upright) write(g, String(i + 1), x - BOX / 2 + 11, y - BOX / 2 + 17, 8.5, { align: 'center', colour: on ? '#ffffff' : INK.soft }); });
-    if (now && !upright) write(g, (ITEMS[now]?.name || '') + (has[now] ? ', ' + has[now].says : ''), P.w / 2, P.h - 9, 11, { align: 'center', colour: '#ffffff' }); P.items(all); void n;
+    list.forEach((id, i) => { const x = upright ? P.w / 2 : P.w / 2 + BOX * (i + 0.5 - n / 2), y = upright ? BOX * (i + 0.5) : BOX * 0.5, on = id === now; if (on) { g.beginPath(); g.rect(x - BOX / 2 + 5, y - BOX / 2 + 5, BOX - 10, BOX - 10); g.fillStyle = 'rgba(96, 186, 250, 0.28)'; g.fill(); glow(g, 1.3, '#ffffff', 0.8); } all.push({ key: 'w' + i, id, x, y, size: 40, hot: on }); const q = has[id]; if (q) { all.push({ key: 'a' + i, id: q.id, x: x + 19, y: y + 13, size: 17, hot: on }); write(g, String(q.n), x + 23, y - 15, 8.5, { align: 'right', colour: on ? '#ffffff' : INK.soft }); } if (!upright) write(g, String(i + 1), x - BOX / 2 + 11, y - BOX / 2 + 17, 8.5, { align: 'center', colour: on ? '#ffffff' : INK.soft }); });
+    if (now && !upright) write(g, titleOf(now), P.w / 2, P.h - 9, 11, { align: 'center', colour: '#ffffff' }); P.items(all);
   } }); row.speed = 7; front.add(row.group);
   const S = {
     way, front, sight, get state() { return { ...A }; }, get rowOpen() { return row.want && list.length > 0; }, get list() { return list; },
     aim(o) { Object.assign(A, { word: '', left: '', quiet: false }, o); sight.show(A.on); },
-    row(L, hand, { up = false, secs = 1.5, at = null, has: H = {} } = {}) { if (!L || !L.length) { row.show(false); left = 0; return; } const k3 = JSON.stringify(H), same = L.join() === list.join() && hand === now && up === upright && k3 === inKey; list = [...L]; has = H; inKey = k3; now = hand; upright = up; left = secs; rowAt = at || [0, 0]; const w = up ? BOX + 4 : BOX * L.length, h = up ? BOX * L.length : BOX + 20; if (row.w !== w || row.h !== h) row.size(w, h); if (!same || !row.want) row.dirty = true; row.show(true); },
-    over(x, y) { if (!row.want || !list.length) return -1; const [cx, cy] = S.rowSpot(), w = row.w * small, h = row.h * small; if (x < cx - w / 2 - 14 || x > cx + w / 2 + 14 || y < cy - h / 2 - 6 || y > cy + h / 2 + 6) return -1; const u = upright ? (y - cy + h / 2) / (BOX * small) : (x - cx + w / 2) / (BOX * small); return Math.max(0, Math.min(list.length - 1, Math.floor(u))); },
+    row(L, hand, { up = false, secs = 1.5, at = null, has: H = {} } = {}) { if (!L || !L.length) { row.show(false); left = 0; return; } const k3 = JSON.stringify(H), same = L.join() === list.join() && hand === now && up === upright && k3 === inKey; list = [...L]; has = H; inKey = k3; now = hand; upright = up; left = secs; rowAt = at || [0, 0]; const w = up ? BOX + 4 : Math.ceil(Math.max(BOX * L.length, hand ? widthOf(titleOf(hand), 11) + 26 : 0)) /* (what is written under it always fits) */, h = up ? BOX * L.length : BOX + 20; if (row.w !== w || row.h !== h) row.size(w, h); if (!same || !row.want) row.dirty = true; row.show(true); },
+    over(x, y) { if (!row.want || !list.length) return -1; const [cx, cy] = S.rowSpot(), w = row.w * small, h = row.h * small; if (x < cx - w / 2 - 14 || x > cx + w / 2 + 14 || y < cy - h / 2 - 6 || y > cy + h / 2 + 6) return -1; const u = upright ? (y - cy + h / 2) / (BOX * small) : (x - cx) / (BOX * small) + list.length / 2; return Math.max(0, Math.min(list.length - 1, Math.floor(u))); },
     rowSpot() { return upright ? [rowAt[0], rowAt[1] - row.h * small / 2 - 40] : [size.W / 2, size.H - 128 - row.h * small / 2]; },
     update(dt, camera, W, H) {
       size = { W, H }; small = upright ? 1 : Math.min(1, (W - 24) / Math.max(1, row.w)); if (left > 0 && (left -= dt) <= 0) row.show(false); const s = 2 * Math.tan(camera.fov * Math.PI / 360) / H; F.set(0, 0, -1).applyQuaternion(camera.quaternion); R.set(1, 0, 0).applyQuaternion(camera.quaternion); U.set(0, 1, 0).applyQuaternion(camera.quaternion);

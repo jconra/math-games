@@ -70,6 +70,7 @@ export async function make(G) {
   const at = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   canvas.addEventListener('mousedown', (e) => { if (ball.job) { if (e.button === 0 && !gather.ask.isOpen) ball.fire(); return; } if (e.button === 2 && mayAim() && !others()) { held = true; frees = 0; } if (e.button === 0 && (held || frees > 0) && W && W.k > 0) { if (mine()) { gather.pressed(...at(e), false); return; } pending = 1.6; } });
   addEventListener('mouseup', (e) => { if (e.button === 2) held = false; }); addEventListener('blur', () => { held = false; thumb = null; });
+  gather.over = (x, y) => sight.over(x, y) >= 0;          // (a press on the row is the row's alone, not the small map's behind it: main.js)
   input.onPick((p) => { const r = canvas.getBoundingClientRect(), x = p.x - r.left, y = p.y - r.top, i = sight.over(x, y); if (i >= 0) { pick(sight.list[i]); showRow(true); return; } if (held || frees > 0 || carry.hand !== 'spear' || gather.near || gather.job || carry.open || gather.ask.isOpen || !mayAim()) return; if (p.touch && !ahead(4.2)) return; stab(); });
   const btn = document.createElement('button'), off = document.createElement('button'); btn.className = off.className = 'mi-eyes'; btn.id = 'aim'; off.id = 'aimoff'; btn.innerHTML = EYES; off.innerHTML = CROSS; btn.setAttribute('aria-label', 'Hold to aim, lift to let go'); off.setAttribute('aria-label', 'Put it away'); btn.hidden = off.hidden = true;
   /* (left of the bag and the eye: above them is the small map) */ btn.style.cssText = 'bottom:calc(50px + env(safe-area-inset-bottom));right:calc(82px + env(safe-area-inset-right));touch-action:none'; off.style.cssText = 'bottom:calc(54px + env(safe-area-inset-bottom));right:calc(160px + env(safe-area-inset-right));width:46px;height:46px;pointer-events:none;opacity:.8'; document.body.append(btn, off);
@@ -80,7 +81,7 @@ export async function make(G) {
     if (q.on) { if (!no && !mine()) { pending = 1.6; frees = Math.max(frees, 1.7); } else if (!mine()) frees = 0; return; }
     if (carry.hand === 'spear' && ahead(4.2) && mayAim()) { stab(); return; } showRow(true);
   }; btn.addEventListener('pointerup', lifted); btn.addEventListener('pointercancel', lifted);
-  const showRow = (tap = false) => { const L2 = row(); if (!L2.length) return; const touch = !!input.touch; let where = null; if (touch) { const b = btn.getBoundingClientRect(), r = canvas.getBoundingClientRect(); where = [b.left - r.left + b.width / 2, b.top - r.top]; if (btn.hidden) return; } sight.row(L2, wantHand !== undefined ? wantHand : carry.hand, { up: touch, secs: tap ? 4 : 1.6, at: where, has: inIt() }); };
+  const showRow = (tap = false) => { const L2 = row(); if (!L2.length) return; const touch = !!input.touch; let where = null; if (touch) { const b = btn.getBoundingClientRect(), r = canvas.getBoundingClientRect(); where = [b.left - r.left + b.width / 2 - (carry.A?.W < 700 ? 74 : 0) /* (a phone held upright: beside the small map, not over it) */, b.top - r.top]; if (btn.hidden) return; } sight.row(L2, wantHand !== undefined ? wantHand : carry.hand, { up: touch, secs: tap ? 4 : 1.6, at: where, has: inIt() }); };
 
   // ---- the gauss gun drinks from the base ---- (at the power board with it, while the base has power to spare: a shot at a time, by itself)
   const desk = []; let fills = 0, told2 = false;
@@ -130,7 +131,7 @@ export async function make(G) {
   // (an animal near that means you: a hunter creeping up, one that warns you off its young. The card goes away for it, whatever is in the sight)
   const threat = () => (isle.minds.list?.() || []).some((q) => (q.mind === 'stalking' || q.mind === 'testing' || q.mind === 'warning') && Math.hypot(q.x - me.pos.x, q.z - me.pos.z) < AIM.threat && !yours(q.id)) && !G.of.danger?.safe?.(me.pos);
   const drop = () => { if (T.asking && gather.ask.isOpen) gather.ask.shut(); T.asking = null; };
-  const calmOf = (a) => { if (!a || a.speed > 1.8 || yours(a.id)) return false; if (G.of.danger?.safe?.(me.pos)) return true; const m = isle.minds.of(a.id); if (m && m.mind !== 'watching') return false; return !isle.hunters(me.pos.x, me.pos.z, 30).some((q) => q.id !== a.id && q.mind !== 'watching'); };
+  const calmOf = (a) => { if (!a || a.speed > 1.8 || yours(a.id)) return false; if (G.of.danger?.safe?.(me.pos)) return true; const m = isle.minds.of(a.id); if (m && !IDLE.test(m.mind)) return false; return !isle.hunters(me.pos.x, me.pos.z, 30).some((q) => q.id !== a.id && !IDLE.test(q.mind)); }, IDLE = /^(watching|leaving)$/;
   function question(dt) {
     T.since += dt; const a = T.animal, w = weapon(); T.calm = a && W.steady && !T.pushed && calmOf(a) && a.id !== T.shotAt ? T.calm + dt : 0; if (hurt()) { T.calm = 0; return; }
     if (!gather.math || T.asking || gather.ask.isOpen || T.calm < AIM.calm || !shots()) return; let q = null;
