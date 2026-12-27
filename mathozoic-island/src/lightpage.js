@@ -6,6 +6,7 @@
 //   P.show(on), P.open, P.keys(), P.step(dt), P.draw(renderer)
 import * as THREE from 'three';
 import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=8';
+import { spotOf } from '../../labs/holo-ui/unit.js?v=1';
 import { drawFrame, drawTab, drawButton, INK, glow } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { fit } from '../../labs/holo-ui/inventory.js?v=16';
@@ -32,7 +33,7 @@ export function makePage(G, { wide = [712, 432], tall = [424, 640], paint, tab =
     step(dt) {
       if (!root.visible) return; if (open && !G.may()) show(false); if (!N.group.visible && !open) { root.visible = false; cone.set(W3, N); return; } sized(); if (open && (look -= dt) <= 0) { look = 0.3; read(); }
       const D = 1.15, s1 = fit(camera, D, up ? N.w + 20 : 250 + 372 + 262 + 40, up ? N.h + 40 : 480, ...(up ? [0.93, 0.8] : [0.8, 0.74])); camera.getWorldDirection(F3); W3.copy(camera.position).addScaledVector(F3, D); W3.y += 0.006 * Math.sin(A.t * 1.3) - (up ? 0 : 0.012); let s = s1; if (low) { W3.y += 0.012 - 0.003 * Math.sin(A.t * 1.3); s = hang(W3, camera, D, low, A.H); } const k = fresh ? 1 : 1 - Math.exp(-dt * 13); root.position.lerp(W3, k); root.quaternion.slerp(camera.quaternion, k); root.scale.setScalar(s); fresh = false; stood(dt);
-      const b = G.canvas.getBoundingClientRect(), h = open && last && !last.buttons ? find(last.clientX - b.left, last.clientY - b.top) : null; N.setHot(h && h.r ? h.r.id : null); if (open) G.canvas.style.cursor = h && h.r ? 'pointer' : ''; N.update(dt); root.updateMatrixWorld(true); if (beam) cone.set(A.wristAt(at3), N, 0.012);
+      const h = open && last && !last.buttons ? find(...spotOf(last, G.canvas)) : null; N.setHot(h && h.r ? h.r.id : null); if (open) G.canvas.style.cursor = h && h.r ? 'pointer' : ''; N.update(dt); root.updateMatrixWorld(true); if (beam) cone.set(A.wristAt(at3), N, 0.012);
     },
     draw(r) { if (!root.visible) return; const auto = r.autoClear; r.autoClear = false; r.clearDepth(); r.render(scene, camera); r.autoClear = auto; },
   };

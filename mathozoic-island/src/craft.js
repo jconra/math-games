@@ -11,6 +11,7 @@
 //   AN ANIMAL big enough to knock you over, coming near, ends the kneeling: the parts are back in the pack (rules.js make.animal)
 import * as THREE from 'three';
 import { makeMaking, AN, nameOf } from '../../labs/holo-ui/make.js?v=12';
+import { spotOf } from '../../labs/holo-ui/unit.js?v=1';
 import { Assembly, pieceGeo } from '../../labs/holo-ui/things.js?v=10';
 import { modelOf } from '../../labs/holo-ui/items.js?v=6';
 import { SETS, units, there } from '../../labs/holo-ui/recipes.js?v=6';
@@ -182,7 +183,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
     if (K.asking || (K.up && K.job)) { gather.pressed(x, y, touch); return true; } if (K.up && way !== 'A') { const m = on(K.choices.panel, x, y); const r = m && K.choices.panel.at(m.x, m.y, touch ? 6 : 0); if (r) { K.click(r); return true; } } return pressed(x, y, touch);
   };
   canvas.addEventListener('pointerdown', (e) => {
-    if (gather.math || finger != null || !K.up) return; const b = canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, touch = e.pointerType === 'touch', pad = touch ? 26 : 6; let mine = false;
+    if (gather.math || finger != null || !K.up) return; const [x, y] = spotOf(e, canvas), touch = e.pointerType === 'touch', pad = touch ? 26 : 6; let mine = false;
     if (way === 'A') { const h = carry.find(x, y, touch ? 6 : 0); mine = !!(h && h.r && K.grab(h.r)); } else mine = !!(gather.sign && !gather.sign.dull && sign && gather.signPanel && on(gather.signPanel, x, y, pad)); mine ||= !!(ask.ring.group.visible && on(ask.ring, x, y, pad)); if (!mine) return;
     e.stopImmediatePropagation(); e.preventDefault(); if (touch) input.touch = true; finger = e.pointerId; try { canvas.setPointerCapture(finger); } catch (_) { /* gone already */ }
   }, true);

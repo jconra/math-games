@@ -5,6 +5,7 @@
 //   makeWire(D) -> { step(dt), above(dt), live(piece), more, plain() }          a gate has no wire of its own: it stings when the piece beside it does
 import * as THREE from 'three';
 import { Maker, T, CELL as C, BUILD, ItemView } from '../../labs/holo-ui/items.js?v=6';
+import { UNIT } from '../../labs/holo-ui/unit.js?v=1';
 import { LOOKS } from '../../labs/dino/fence.js?v=6';
 import { count } from '../../labs/holo-ui/logic.js?v=9';
 import { real } from './kinds.js?v=6';
@@ -98,7 +99,7 @@ export function makeWire(D) {
     const q = V3(J.from[0], (p.a[1] + p.b[1]) / 2 + 1.3, J.from[1]); S.fly(L, () => q, { done: () => { air.delete(p.id); draw(); sounds.play('vine wound', { at: q }); } }); plan(); G.saved(); }
   gather.more.push(more); read(); if (wired.length || want.size) { D.quiet = true; scan(); draw(); D.quiet = false; }
 
-  let t0 = 0; const glow = (dt) => { px = carry.A.H / Math.tan(G.camera.fov * Math.PI / 360) / 2; const n = 0.25 + 0.75 * D.dark(); let k = 0; for (const s of secs) { const on = !!power()?.on(s.id); s.k += ((on ? 1 : 0) - s.k) * (1 - Math.exp(-dt * (on ? 3 : 9))); s.flash = Math.max(0, (s.flash || 0) - dt * 2.5); s.glow?.set((s.k * n + s.flash * 1.6) * (on && s.k < 0.9 ? 0.6 + 0.4 * Math.sin(now * 40) : 1), dt, px); } shown?.set(0.8, dt, px); for (const q of sparks) if (q) { const v = q.step(dt, px); if (v > 0 && v >= k) { k = v; lamps.put('spark', { x: q.at.x, y: q.at.y, z: q.at.z, reach: 9, power: 60, colour: [0.55, 0.72, 1], skip: 0.6 }).k = v; const L = lamps.all.get('spark'); L.up = 1; } } if (!k && lamps.all.has('spark')) lamps.take('spark'); };
+  let t0 = 0; const glow = (dt) => { px = carry.A.H * UNIT.k / Math.tan(G.camera.fov * Math.PI / 360) / 2; const n = 0.25 + 0.75 * D.dark(); let k = 0; for (const s of secs) { const on = !!power()?.on(s.id); s.k += ((on ? 1 : 0) - s.k) * (1 - Math.exp(-dt * (on ? 3 : 9))); s.flash = Math.max(0, (s.flash || 0) - dt * 2.5); s.glow?.set((s.k * n + s.flash * 1.6) * (on && s.k < 0.9 ? 0.6 + 0.4 * Math.sin(now * 40) : 1), dt, px); } shown?.set(0.8, dt, px); for (const q of sparks) if (q) { const v = q.step(dt, px); if (v > 0 && v >= k) { k = v; lamps.put('spark', { x: q.at.x, y: q.at.y, z: q.at.z, reach: 9, power: 60, colour: [0.55, 0.72, 1], skip: 0.6 }).k = v; const L = lamps.all.get('spark'); L.up = 1; } } if (!k && lamps.all.has('spark')) lamps.take('spark'); };
   return { more, live, look(k) { uLook.value.set(...(NIGHT[k] || NIGHT[LOOK])); }, get wired() { return wired; }, get want() { return want; }, secs, sting, draw, scan, wire(ids) { read(); for (const id of ids) if (stands(id) && !P.get(id).gate && !wired.includes(id)) wired.push(id); draw(); },
     step(dt) {
       now += dt; if ((look -= dt) <= 0) { look = 1.2; scan(); } for (let i = later.length; i--;) if (later[i][0] <= now) sting(later.splice(i, 1)[0][1]); if (over > 0 && (over -= dt) <= 0) gather.ask.ringOff(); working(dt); glow(dt);

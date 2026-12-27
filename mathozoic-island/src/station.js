@@ -8,6 +8,7 @@
 //     spot    where the thing is while it is made, in the building's own metres
 import * as THREE from 'three';
 import { Panel, HU, makeCone } from '../../labs/holo-ui/holo.js?v=8';
+import { spotOf as overAt } from '../../labs/holo-ui/unit.js?v=1';
 import { drawFrame, drawButton, drawSlot, outline, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, wrap as lines } from '../../labs/holo-ui/type.js?v=3';
 import { ItemView } from '../../labs/holo-ui/items.js?v=6';
@@ -150,7 +151,7 @@ export function makeStation(S) {
       const side = P.group.position.x, hw = b.w * 0.46, hd = b.d * 0.46, y = b.K.lens ?? b.tall; let best = 1e9; for (const p of b.K.lamps || (b.K.lens ? [[0, y, 0]] : [[-hw, y, -hd], [hw, y, -hd], [hw, y, hd], [-hw, y, hd]])) { b.to(...p, V); X3.copy(V).project(camera); const d = Math.abs(X3.x * carry.A.W / 2 - side) - X3.y * carry.A.H * 0.25; if (X3.z < 1 && d < best) { best = d; from1.copy(V); } } if (P.open < 0.03) lens.copy(from1); else lens.lerp(from1, 1 - Math.exp(-dt * 6)); V.copy(lens); V.project(camera); const s = V.z < 1; W3.set(clamp(V.x, -1.2, 1.2) * carry.A.W / 2, clamp(V.y, -1.2, 1.2) * carry.A.H / 2, 0); cone.group.visible = s; cone.set(W3, P, 8); } else cone.group.visible = false;
   }
   // ── the pointer ──
-  let mouse = null; const spotOf = (e) => { const q = canvas.getBoundingClientRect(); return [e.clientX - q.left, e.clientY - q.top]; }, on = (x, y, pad = 0) => { const g = P.group, k = g.scale.x, m = [(x - carry.A.W / 2 - g.position.x) / k + P.w / 2, (y - carry.A.H / 2 + g.position.y) / k + P.h / 2]; return m[0] > -8 && m[1] > -8 && m[0] < P.w + 8 && m[1] < P.h + 8 ? { m, r: P.at(m[0], m[1], pad) } : null; };
+  let mouse = null; const spotOf = (e) => overAt(e, canvas), on = (x, y, pad = 0) => { const g = P.group, k = g.scale.x, m = [(x - carry.A.W / 2 - g.position.x) / k + P.w / 2, (y - carry.A.H / 2 + g.position.y) / k + P.h / 2]; return m[0] > -8 && m[1] > -8 && m[0] < P.w + 8 && m[1] < P.h + 8 ? { m, r: P.at(m[0], m[1], pad) } : null; };
   const hot = () => { const h = mouse && !input.touch ? on(...mouse) : null; P.setHot(h && h.r ? h.r.id : null); };
   canvas.addEventListener('pointerdown', (e) => { if (!up) return; const [x, y] = spotOf(e), t = e.pointerType !== 'mouse', h = on(x, y, t ? 6 : 0); if (!h) { if (Z && !J && P.open > 0.6) { e.stopImmediatePropagation(); e.preventDefault(); shut(); } /* (beside the page, where it is before your eyes: it goes, as the pack's does) */ return; } e.stopImmediatePropagation(); e.preventDefault(); if (t) input.touch = true; try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* gone already */ } drag = { id: e.pointerId, x, x0: x, r: h.r, n0: n, moved: 0 }; if (h.r?.act === 'go' && !gather.math && !J) { finger = e.pointerId; go(); } }, true);
   canvas.addEventListener('pointermove', (e) => { mouse = e.pointerType === 'mouse' ? spotOf(e) : null; if (!drag || e.pointerId !== drag.id) return; e.stopImmediatePropagation(); const [x] = spotOf(e); drag.moved = Math.max(drag.moved, Math.abs(x - drag.x0)); if (drag.r?.act === 'dial') { const k = P.group.scale.x, f = (drag.x0 - x) / (58 * k), was = n; set(Math.round(drag.n0 + f)); roll = clamp(n - (drag.n0 + f), -0.5, 0.5); if (n !== was) play('post marked'); P.dirty = true; } }, true);

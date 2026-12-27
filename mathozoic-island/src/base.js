@@ -4,6 +4,7 @@
 //   const B = await makeBase({ ... })     B.step(dt) -> true: this frame was planning, nothing else is to be stepped     B.draw(renderer)  after everything else
 //   B.open, B.toggle(), B.plans, B.plan (the screen), B.above, B.build, B.plain() for the save
 import { makePlan, SHADE } from '../../labs/holo-ui/plan.js?v=15';
+import { UNIT, spotOf } from '../../labs/holo-ui/unit.js?v=1';
 import { Panel, HU, LIGHT } from '../../labs/holo-ui/holo.js?v=8';
 import { drawFrame, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
@@ -113,7 +114,7 @@ export async function makeBase(o) {
   let laid = ''; function fit(force = false) { if (!force && W === carry.A.W && H === carry.A.H && touched === input.touch) return; W = carry.A.W; H = carry.A.H; touched = input.touch; plan.layout(W, H, 0); { const P = plan.panel, k = W < 700 ? 1 : Math.min(1, (H - (hung ? 48 : 20)) / (P.h + 12)) /* (the tabs stand over it) */; P.group.scale.setScalar(k); if (k < 1 || (W >= 700 && H < 560)) P.group.position.set(W / 2 - (P.w / 2 + 14) * k - 8, 0, 0); } hung?.lay(W, H, plan); above.size(W, H, (second ? second.low : W < 700) ? ((second ? second.page.h + 28 : plan.panel.h) + 46) / 2 / H : 0); }
 
   // ── the pointer ── a click puts a post, a drag moves the ground, the wheel zooms, the right button turns; by touch a tap, one finger, two
-  const ptr = new Map(); let pinch = null, spoiled = false, last = null; const spot = (e) => { const b = canvas.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  const ptr = new Map(); let pinch = null, spoiled = false, last = null; const spot = (e) => spotOf(e, canvas);
   const onPanel = (x, y, pad = 0) => { for (const P of pages()) { const g = P.group, k = g.scale.x, m = [(x - W / 2 - g.position.x) / k + P.w / 2, (y - H / 2 + g.position.y) / k + P.h / 2], r = P.at(m[0], m[1], pad); if (r || (m[0] > -6 && m[1] > -6 && m[0] < P.w + 6 && m[1] < P.h + 6)) return { r, P }; } return null; };
   canvas.addEventListener('pointerdown', (e) => {
     if (!on) return; e.preventDefault(); const [x, y] = spot(e), t = e.pointerType !== 'mouse'; if (t) input.touch = true; const p = onPanel(x, y, t ? 6 : 0); ptr.set(e.pointerId, { x, y, x0: x, y0: y, t0: performance.now(), t, button: e.button, moved: 0, panel: p, held: false }); try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* gone already */ }
@@ -123,7 +124,7 @@ export async function makeBase(o) {
   canvas.addEventListener('pointermove', (e) => {
     if (!on) return; const [x, y] = spot(e), p = ptr.get(e.pointerId); last = e.pointerType === 'mouse' ? [x, y] : null; if (!p) return; const dx = x - p.x, dy = y - p.y; p.x = x; p.y = y; p.moved = Math.max(p.moved, Math.hypot(x - p.x0, y - p.y0)); if (p.panel) return;
     const two = [...ptr.values()].filter((q) => q.t && !q.panel); if (two.length > 1) { const g = grip2(two); if (pinch) { let a = g.a - pinch.a; a = Math.atan2(Math.sin(a), Math.cos(a)); above.spread(clamp(pinch.d / Math.max(20, g.d), 0.8, 1.25)); above.twist(a); above.hold(pinch.x, pinch.y); above.drag(g.x, g.y); } pinch = g; return; }
-    if (p.moved <= (p.t ? DRAG.touch : DRAG.mouse)) return; if (p.button === 2) { above.turn(dx, dy); return; } if (spoiled) return; if (!p.held) { p.held = above.hold(p.x0, p.y0); plan.point(null); } above.drag(x, y);
+    if (p.moved <= (p.t ? DRAG.touch : DRAG.mouse)) return; if (p.button === 2) { above.turn(dx * UNIT.k, dy * UNIT.k); return; } if (spoiled) return; if (!p.held) { p.held = above.hold(p.x0, p.y0); plan.point(null); } above.drag(x, y);
   });
   for (const k of ['pointerup', 'pointercancel']) canvas.addEventListener(k, (e) => {
     const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId); if ([...ptr.values()].filter((q) => q.t).length < 2) pinch = null; if (!on || k === 'pointercancel') return; const [x, y] = spot(e); if (p.panel) { const m = onPanel(x, y, p.t ? 6 : 0); if (m && m.r && p.panel.r && m.r.id === p.panel.r.id) { plan.press(m.r.act); fit(true); } return; }

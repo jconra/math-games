@@ -17,6 +17,7 @@ import { makeCamera } from './orbit.js?v=1';
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
 import { DIALS, setTier, on } from './dials.js?v=2';
 import { HU, Panel } from './holo.js?v=8';
+import { UNIT, sized, spotOf as overAt } from './unit.js?v=1';
 import { drawFrame, glow, INK } from './frame.js?v=1';
 import { write } from './type.js?v=3';
 import { makeBoard } from './board.js?v=12';
@@ -151,7 +152,7 @@ function worldClick(cx, cy) {
 let P0 = null; const fingers = new Map(); let pinch = 0;
 const stickAt = () => { const p = stick.group.position; return [p.x + A.W / 2, A.H / 2 - p.y]; };
 canvas.addEventListener('pointerdown', (e) => {
-  A.touch = e.pointerType === 'touch' || (coarse && e.pointerType !== 'mouse'); const cx = e.clientX, cy = e.clientY; fingers.set(e.pointerId, [cx, cy]);
+  A.touch = e.pointerType === 'touch' || (coarse && e.pointerType !== 'mouse'); const [cx, cy] = overAt(e, canvas); fingers.set(e.pointerId, [cx, cy]);
   if (stick && stick.group.visible) { const [sx, sy] = stickAt(); if (Math.hypot(cx - sx, cy - sy) < 78) { P0 = { ...(P0 || {}), stick: e.pointerId }; moveStick(cx, cy); e.stopImmediatePropagation(); try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* a made-up pointer */ } return; } }
   const h = e.button ? null : find(cx, cy, A.touch ? 6 : 0); const own2 = P0 && P0.stick != null ? { stick: P0.stick } : {};
   if (h) { setHot(h); P0 = { ...own2, id: e.pointerId, h, x: cx, y: cy, moved: 0 }; if (h.kind === 'prompt') { use(); holdPtr = true; } if (h.kind === 'ring') holdPtr = true; if (h.kind === 'card' && !A.math) holdPtr = true; if (making.grab(h.r)) holdPtr = true; e.stopImmediatePropagation(); try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* a made-up pointer */ } return; }
@@ -160,11 +161,11 @@ canvas.addEventListener('pointerdown', (e) => {
 }, true);
 function moveStick(cx, cy) { const [sx, sy] = stickAt(); let dx = (cx - sx) / 46, dy = (sy - cy) / 46; const L = Math.hypot(dx, dy); if (L > 1) { dx /= L; dy /= L; } walk.stick.x = dx; walk.stick.y = dy; }
 canvas.addEventListener('pointermove', (e) => {
-  const cx = e.clientX, cy = e.clientY; if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [cx, cy]); if (P0 && P0.stick === e.pointerId) { moveStick(cx, cy); e.stopImmediatePropagation(); return; }
+  const [cx, cy] = overAt(e, canvas); if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [cx, cy]); if (P0 && P0.stick === e.pointerId) { moveStick(cx, cy); e.stopImmediatePropagation(); return; }
   if (P0 && P0.id === e.pointerId) {
     P0.moved = Math.max(P0.moved, Math.hypot(cx - P0.x, cy - P0.y)); const dx = cx - (P0.lx ?? P0.x), dy = cy - (P0.ly ?? P0.y); P0.lx = cx; P0.ly = cy; const free = [...fingers.keys()].filter((id) => id !== P0.stick);
     if (map?.open) { map.drag(dx); e.stopImmediatePropagation(); return; } if (P0.h && (P0.h.r || mode === 'orbit')) { setHot(find(cx, cy, A.touch ? 6 : 0)); e.stopImmediatePropagation(); return; }
-    if (mode === 'walk') { walk.look(dx, dy, A.touch ? 0.006 : 0.0042); e.stopImmediatePropagation(); return; }
+    if (mode === 'walk') { walk.look(dx * UNIT.k, dy * UNIT.k, A.touch ? 0.006 : 0.0042); e.stopImmediatePropagation(); return; }
     if (mode === 'plan') { if (free.length > 1) { const [a, b] = free.map((id) => fingers.get(id)), d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) walk.zoom(pinch / d); pinch = d; P0.moved = 99; } else if (P0.moved > 6) walk.slide(dx, dy, A.H); e.stopImmediatePropagation(); return; }
     return;
   }
@@ -172,17 +173,17 @@ canvas.addEventListener('pointermove', (e) => {
 }, true);
 const lift = (e) => {
   fingers.delete(e.pointerId); pinch = 0; if (P0 && P0.stick === e.pointerId) { walk.stick.x = walk.stick.y = 0; P0 = P0.id != null ? { ...P0, stick: null } : null; e.stopImmediatePropagation(); return; } if (!P0 || P0.id !== e.pointerId) return; const p = P0; P0 = p.stick != null ? { stick: p.stick } : null; holdPtr = false; const still = p.moved < (A.touch ? 12 : 6) && e.type !== 'pointercancel';
-  if (p.h) { const h = find(e.clientX, e.clientY, A.touch ? 6 : 0); if (still && p.h.r && h && h.r && h.r.id === p.h.r.id && p.h.kind !== 'prompt') act(p.h); if (A.touch) setTimeout(() => { if (!P0) setHot(null); }, 700); e.stopImmediatePropagation(); return; }
-  if (board0) return; if (!p.right && still) { if (map.open) { e.stopImmediatePropagation(); return; } if (mode === 'plan') { const g = ground(e.clientX, e.clientY); if (g) { plan.point(...g); plan.click(...g); } } else if (own.open) own.show(false); else worldClick(e.clientX, e.clientY); } if (mode !== 'orbit') e.stopImmediatePropagation();
+  if (p.h) { const h = find(...overAt(e, canvas), A.touch ? 6 : 0); if (still && p.h.r && h && h.r && h.r.id === p.h.r.id && p.h.kind !== 'prompt') act(p.h); if (A.touch) setTimeout(() => { if (!P0) setHot(null); }, 700); e.stopImmediatePropagation(); return; }
+  if (board0) return; if (!p.right && still) { if (map.open) { e.stopImmediatePropagation(); return; } if (mode === 'plan') { const g = ground(...overAt(e, canvas)); if (g) { plan.point(...g); plan.click(...g); } } else if (own.open) own.show(false); else worldClick(...overAt(e, canvas)); } if (mode !== 'orbit') e.stopImmediatePropagation();
 };
 canvas.addEventListener('pointerup', lift, true); canvas.addEventListener('pointercancel', lift, true); canvas.addEventListener('pointerleave', () => { if (!P0) setHot(null); });
 canvas.addEventListener('wheel', (e) => { if (mode === 'orbit' && !board0) return; e.preventDefault(); e.stopImmediatePropagation(); if (mode === 'walk') walk.back *= Math.exp(e.deltaY * 0.001); if (mode === 'plan') walk.zoom(Math.exp(e.deltaY * 0.001)); }, { capture: true, passive: false });
-canvas.addEventListener('dblclick', (e) => { if (mode !== 'orbit' || find(e.clientX, e.clientY)) e.stopImmediatePropagation(); }, true); canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+canvas.addEventListener('dblclick', (e) => { if (mode !== 'orbit' || find(...overAt(e, canvas))) e.stopImmediatePropagation(); }, true); canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ── the size of the window ──
 function resize() {
-  const W = A.W = innerWidth, H = A.H = innerHeight, tall = A.tall = W < 700; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, DIALS.sharpness.value)); renderer.setSize(W, H, false); camera.aspect = W / H; camera.fov = W < H ? 62 : 50; camera.updateProjectionMatrix(); A.hudFar = fitHud(hudCam, W, H, board0 ? 0.06 : undefined);
-  const b = board.P; b.group.scale.setScalar(Math.min((W - 40) / b.w, (H - (board0 ? 60 : 150)) / b.h, 1.6)); if (board0) return; b.group.position.y = W < 900 ? 0 : Math.min(0, b.h * b.group.scale.y / 2 + 56 - H / 2); const top = studio ? 0 : $('top').getBoundingClientRect().bottom, foot = studio ? 0 : 26; A.top = tall && !studio ? top + 50 : top;
+  const [W, H] = sized(innerWidth, innerHeight) /* (points: unit.js. In a large window what is written is larger too) */, tall = A.tall = W < 700; A.W = W; A.H = H; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, DIALS.sharpness.value)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = W / H; camera.fov = W < H ? 62 : 50; camera.updateProjectionMatrix(); A.hudFar = fitHud(hudCam, W, H, board0 ? 0.06 : undefined);
+  const b = board.P; b.group.scale.setScalar(Math.min((W - 40) / b.w, (H - (board0 ? 60 : 150)) / b.h, 1.6)); if (board0) return; b.group.position.y = W < 900 ? 0 : Math.min(0, b.h * b.group.scale.y / 2 + 56 - H / 2); const top = studio ? 0 : $('top').getBoundingClientRect().bottom / UNIT.k, foot = studio ? 0 : 26; A.top = tall && !studio ? top + 50 : top;
   crate.layout(tall); own.layout(tall); beam.layout(W, A.top); const k = tall ? 0.82 : 1; map.layout(W, H, tall ? [W / 2 - 84 * k - 10, -H / 2 + 76 * k + 62 + foot] : [-W / 2 + 84 + 18, -H / 2 + 74 + 14 + foot]); plan.layout(W, H, tall ? 0 : 44); row.group.position.set(0, -H / 2 + 46 + 14 + foot, 0); row.group.scale.setScalar(Math.min(1, (W - 30) / row.w)); stick.group.position.set(-W / 2 + 84, -H / 2 + 92 + foot, 0); bag.group.position.set(W / 2 - 66, -H / 2 + 30 + foot, 0);
 }
 
@@ -230,7 +231,7 @@ function step(dt) {
   making.before(gdt); A.people.update(gdt, paused); making.after(gdt); if (mode === 'orbit') { orbit.update(dt); camera.rotation.set(cam.pitch, cam.yaw, 0, 'YXZ'); } else if (mode === 'walk') walk.see(dt, near.crate || chop.cardOpen); else walk.above(dt); making.look(dt, camera); camera.updateMatrixWorld();
   target = own.open || map.open || paused || walk.going ? null : findTarget(); chop.update(gdt, camera, A.on.prompt || chop.busy || chop.cardOpen ? target : null, keys.has('KeyE') || holdPtr, A.H, A.tall); beam.update(beam.busy ? gdt : dt, camera); marks.update(dt, camera, A.H, { partner: A.on.partner && !own.open && !map.open, hunger: A.on.hunger && !paused && !own.open && !map.open, close: paused }); crate.P.alpha += ((own.open || map.open ? 0 : 1) - crate.P.alpha) * (1 - Math.exp(-dt * 9)); crate.update(dt, camera); own.update(dt, camera); making.update(gdt, camera, keys.has('KeyE') || holdPtr);
   if (rowFor > 0) rowFor -= dt; row.show((A.on.row || rowFor > 0) && !paused && !own.open && !map.open); row.update(dt); const thumb = A.touch && mode === 'walk' && !own.open && !map.open && !chop.cardOpen; stick.show(thumb); knob.show(thumb); bag.show(A.touch && mode === 'walk' && !map.open && !chop.cardOpen); stick.update(dt); knob.update(dt); bag.update(dt); knob.group.position.set(stick.group.position.x + walk.stick.x * 40, stick.group.position.y + walk.stick.y * 40, 1);
-  map.update(dt, camera, mode === 'orbit' ? cam.yaw : walk.yaw, A.on.mini && mode === 'walk' && !own.open && !(A.tall && chop.cardOpen), renderer.getPixelRatio()); plan.update(dt, camera, A.H); if (A.on.board) board.P.update(dt); else if (board.P.group.visible) board.P.update(dt); A.stage.update(paused ? stopT : (stopT = A.t), gdt, camera);
+  map.update(dt, camera, mode === 'orbit' ? cam.yaw : walk.yaw, A.on.mini && mode === 'walk' && !own.open && !(A.tall && chop.cardOpen), renderer.getPixelRatio() * UNIT.k); plan.update(dt, camera, A.H); if (A.on.board) board.P.update(dt); else if (board.P.group.visible) board.P.update(dt); A.stage.update(paused ? stopT : (stopT = A.t), gdt, camera);
   makeRoom();
 }
 let stopT = 0, shrunk = false;
@@ -256,6 +257,6 @@ if (Q.has('make') && making) { making.loose.show = { A: 'sign', B: 'glint', C: '
 if (menus && A.W < 700) menus.minimise(true, true);
 $('loading').remove();
 // (for the tests and the pictures: everything above, and where a region of a panel is on the screen)
-const spotOf = (P, id) => { const r = P.regions.find((q) => q.id === id); if (!r) return null; P.group.updateWorldMatrix(true, false); const c = [map?.big, map?.rim, plan?.panel, row, bag, board.P, beam?.bar].includes(P) ? hudCam : camera, v = P.group.localToWorld(P.spot(r.x + r.w / 2, r.y + r.h / 2)).project(c); return [(v.x + 1) / 2 * A.W, (1 - v.y) / 2 * A.H]; };
+const spotOf = (P, id) => { const r = P.regions.find((q) => q.id === id); if (!r) return null; P.group.updateWorldMatrix(true, false); const c = [map?.big, map?.rim, plan?.panel, row, bag, board.P, beam?.bar].includes(P) ? hudCam : camera, v = P.group.localToWorld(P.spot(r.x + r.w / 2, r.y + r.h / 2)).project(c); return [(v.x + 1) / 2 * A.W * UNIT.k, (1 - v.y) / 2 * A.H * UNIT.k]; };
 window.__hu = { A, THREE, renderer, scene, camera, hud, orbit, walk, crate, own, chop, beam, piles, marks, map, plan, board, making, use, row, bag, stick, DIALS, setMode, setView, press, keys, find, spotOf, step, draw, get mode() { return mode; }, get target() { return target; }, hold(v) { hold = v; }, project: (x, y, z) => { V.set(x, y, z).project(camera); return [(V.x + 1) / 2 * A.W, (1 - V.y) / 2 * A.H]; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps }), weight: () => weight(A.inv), ready: true };
 requestAnimationFrame(frame);

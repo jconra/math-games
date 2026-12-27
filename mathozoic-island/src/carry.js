@@ -23,6 +23,7 @@ import * as THREE from 'three';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { laid, store, add, count, fits, toolsIn, paceOf, ITEMS } from '../../labs/holo-ui/logic.js?v=9';
+import { spotOf } from '../../labs/holo-ui/unit.js?v=1';
 import { makeInventory, ownWrist } from '../../labs/holo-ui/inventory.js?v=16';
 import { lowOf } from '../../labs/holo-ui/low.js?v=4';
 import { makeBeam, fitHud, film } from '../../labs/holo-ui/beam.js?v=16';
@@ -168,7 +169,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
   function find(x, y, pad = 0) { ndc.set(x / A.W * 2 - 1, 1 - y / A.H * 2); ray.setFromCamera(ndc, camera); let on = null; for (const P of own.panels) { const m = P.meet(ray); if (!m) continue; const r = P.at(m.x, m.y, pad); if (r) return { P, r }; if (m.x > 0 && m.y > 0 && m.x < P.w && m.y < P.h) on = { P, r: null }; } return on; }
   canvas.addEventListener('pointermove', (e) => { last = e.pointerType === 'touch' ? null : e; }); canvas.addEventListener('pointerleave', () => { last = null; });
   // (each frame, not only as the pointer moves: the sheet moves under a still pointer too)
-  function mouse() { if (!own.open && !hot) return; const b = canvas.getBoundingClientRect(), h = own.open && last && !last.buttons ? find(last.clientX - b.left, last.clientY - b.top) : null; if (hot && (!h || h.P !== hot)) hot.setHot(null); hot = h ? h.P : null; if (hot) hot.setHot(h.r ? h.r.id : null); canvas.style.cursor = h && h.r ? 'pointer' : ''; }
+  function mouse() { if (!own.open && !hot) return; const h = own.open && last && !last.buttons ? find(...spotOf(last, canvas)) : null; if (hot && (!h || h.P !== hot)) hot.setHot(null); hot = h ? h.P : null; if (hot) hot.setHot(h.r ? h.r.id : null); canvas.style.cursor = h && h.r ? 'pointer' : ''; }
   addEventListener('keydown', (e) => { if (e.code === 'Tab' && S.on) e.preventDefault(); });      // (or the browser takes it to go from button to button)
   C.find = find; if (!count(inv, S.hand)) S.hand = null; return C;
 }

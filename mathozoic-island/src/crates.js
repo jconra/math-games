@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { makeCratePage } from './cratepage.js?v=6';
 import { store, weight, count } from '../../labs/holo-ui/logic.js?v=9';
+import { spotOf } from '../../labs/holo-ui/unit.js?v=1';
 import { ITEMS } from './goods.js?v=7';
 import { KINDS } from './kinds.js?v=6';
 import { wants } from './stores.js?v=6';
@@ -34,7 +35,7 @@ export function joinCrates(S) {
     use(b) { const c = boxes.get(b.id); if (c) open(c); } });
 
   // ── the pointer ──
-  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), find = (x, y, pad = 0) => { if (!H.P.want) return null; ndc.set(x / carry.A.W * 2 - 1, 1 - y / carry.A.H * 2); ray.setFromCamera(ndc, camera); const P = H.P, m = P.meet(ray); return m && m.x > -pad && m.y > -pad && m.x < P.w + pad && m.y < P.h + pad ? { r: P.at(m.x, m.y, pad) } : null; }, spot = (e) => { const q = canvas.getBoundingClientRect(); return [e.clientX - q.left, e.clientY - q.top]; };
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), find = (x, y, pad = 0) => { if (!H.P.want) return null; ndc.set(x / carry.A.W * 2 - 1, 1 - y / carry.A.H * 2); ray.setFromCamera(ndc, camera); const P = H.P, m = P.meet(ray); return m && m.x > -pad && m.y > -pad && m.x < P.w + pad && m.y < P.h + pad ? { r: P.at(m.x, m.y, pad) } : null; }, spot = (e) => spotOf(e, canvas);
   canvas.addEventListener('pointerdown', (e) => { if (!H.P.want || S.page?.on || gather.ask.isOpen) return; const [x, y] = spot(e), t = e.pointerType !== 'mouse', h = find(x, y, t ? 6 : 0); e.stopImmediatePropagation(); e.preventDefault(); if (t) input.touch = true; if (!h) { if (H.P.open > 0.6) shut(); return; } try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* gone already */ } drag = { id: e.pointerId, x, y, r: h.r, n: 0 }; }, true);
   // (dragged off its slot: the further the more, one for every fifth of the way over)
   canvas.addEventListener('pointermove', (e) => { mouse = e.pointerType === 'mouse' ? spot(e) : null; if (!drag || e.pointerId !== drag.id) return; e.stopImmediatePropagation(); const [x, y] = spot(e), r = drag.r; if (!r || r.slot == null) return; const s = r.key === 'you' ? carry.inv : cur.box, q = s.slots[r.slot], d = Math.hypot(x - drag.x, y - drag.y); if (!q) return; const n = d < 14 ? 0 : clamp(1 + Math.floor((d - 14) / Math.max(7, 160 / q.n)), 1, q.n); if (n !== drag.n) { drag.n = n; H.say(n ? (r.key === 'you' ? 'Put in ' : 'Take ') + many(q.id, n) : '', 9); } }, true);

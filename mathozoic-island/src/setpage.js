@@ -5,6 +5,7 @@
 // Where everything lies: setplaces.js. What the keys do: G.keys (keys.js), where any part of the game puts a line of its own.
 import * as THREE from 'three';
 import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=8';
+import { spotOf } from '../../labs/holo-ui/unit.js?v=1';
 import { drawFrame, drawTab, drawButton, outline, INK, glow } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
 import { fit } from '../../labs/holo-ui/inventory.js?v=16';
@@ -77,7 +78,7 @@ export async function make(G) {
     step(dt) {
       still += dt; T.step(dt, !open && !others()); if (!root.visible) return; if (open && !G.may()) show(false); if (!P.group.visible && !open) { root.visible = false; cone.set(W3, P); return; } layout(); const now = [G.scare(), own.sound, own.turn, own.over, own.bar, picks(), A.touch, G.keys.lines(A.touch)].join(); if (now !== was) { was = now; P.dirty = true; }
       const D = 1.15, s1 = fit(camera, D, tall ? P.w + 20 : 250 + 372 + 262 + 40, tall ? P.h + 40 : 480, ...(tall ? [0.93, 0.8] : [0.8, 0.74])); camera.getWorldDirection(F3); W3.copy(camera.position).addScaledVector(F3, D); W3.y += 0.006 * Math.sin(A.t * 1.3) - (tall ? 0 : 0.012); let s = s1; if (low) { W3.y += 0.012 - 0.003 * Math.sin(A.t * 1.3); s = hang(W3, camera, D, low, A.H); } const k = fresh ? 1 : 1 - Math.exp(-dt * 13); root.position.lerp(W3, k); root.quaternion.slerp(camera.quaternion, k); root.scale.setScalar(s); P.group.scale.setScalar(1); fresh = false;
-      const b = G.canvas.getBoundingClientRect(), h = open && last && !last.buttons ? find(last.clientX - b.left, last.clientY - b.top) : null; P.setHot(h && h.r ? h.r.id : null); if (open) G.canvas.style.cursor = h && h.r ? 'pointer' : ''; P.update(dt); root.updateMatrixWorld(true); cone.set(A.wristAt(at3), P, 0.012);
+      const h = open && last && !last.buttons ? find(...spotOf(last, G.canvas)) : null; P.setHot(h && h.r ? h.r.id : null); if (open) G.canvas.style.cursor = h && h.r ? 'pointer' : ''; P.update(dt); root.updateMatrixWorld(true); cone.set(A.wristAt(at3), P, 0.012);
     },
     draw(r) { T.draw(r); if (!root.visible) return; const auto = r.autoClear; r.autoClear = false; r.clearDepth(); r.render(scene, camera); r.autoClear = auto; },
   };

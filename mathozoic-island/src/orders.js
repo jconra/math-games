@@ -9,6 +9,7 @@
 // ORDERS ARE ONLY AS LONG AS YOU SAY: 'come' ends any of them. Told in the lab, they begin once they can get out of the door.
 import * as THREE from 'three';
 import { count, bestTool, room, add } from '../../labs/holo-ui/logic.js?v=9';
+import { UNIT, spotOf } from '../../labs/holo-ui/unit.js?v=1';
 import { RULES } from './rules.js?v=12';
 import { ORDERS as R, rankOf, isDark } from './rules_orders.js?v=5';
 import { DANGER } from './rules_danger.js?v=7';
@@ -75,7 +76,7 @@ export async function make(G) {
   gather.more.push(more);
 
   // ── the pointer ── a press on the sheet, or on the marker over them (that is how a thumb asks from anywhere); before input.js has it
-  const where = (e) => { const b = canvas.getBoundingClientRect(); size = { W: b.width, H: b.height }; return [e.clientX - b.left, e.clientY - b.top]; }, ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  const where = (e) => { const b = canvas.getBoundingClientRect(); size = { W: b.width / UNIT.k, H: b.height / UNIT.k }; return spotOf(e, canvas); }, ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   function onMarker(x, y, pad) { const { W, H: T } = size; for (const P of [signs.over.label, signs.over.away]) { if (!P.group.visible) continue; ndc.set(x / W * 2 - 1, 1 - y / T * 2); ray.setFromCamera(ndc, camera); const m = P.meet(ray); if (m && m.x > -pad && m.y > -pad && m.x < P.w + pad && m.y < P.h + pad) return true; } return false; }
   // (a thumb asks by the marker, or by a tap on your partner themselves: there is no key O on a phone, and beside you they have no sign. Hurt, and near: that helps them up)
   const HEAD = new THREE.Vector3(), FEET = new THREE.Vector3(); let tapped = null; const onThem = (x, y) => { FEET.copy(partner.pos).setY(partner.drawnY).project(camera); HEAD.copy(partner.pos).setY(partner.drawnY + (hurtOf(G.of) ? 1.3 : 1.85)).project(camera); return camera.position.distanceTo(partner.pos) < R.taps.far && onBody(x, y, FEET, HEAD, size); };
@@ -159,7 +160,7 @@ export async function make(G) {
     },
     step(dt) {
       t += dt; lent(0); M.late(dt); J.tick(dt); for (let i = soon.length; i--;) { const q = soon[i]; if ((q.t -= dt) > 0) continue; if (q.f() || --q.tries <= 0) soon.splice(i, 1); else q.t = 0.5; } if (says && (says.t -= dt) <= 0) says = null; if (called && (called.t -= dt) <= 0) called = null;
-      if (H.open || H.panel.group.visible) { if (H.open) carry.numbers = false; const W = innerWidth, T = innerHeight; size = { W, H: T }; H.update(dt, { W, H: T, at: V.set(partner.pos.x, partner.drawnY + 1.86, partner.pos.z), touch: input.touch, tall: W < 700 }); if (H.open) { const [x, y, w, h] = H.box(); carry.hung.push([x + w / 2 - W / 2, T / 2 - y - h / 2, w / 2, h / 2]); } /* (no line of light is written across it: it waits, or is said at the foot: carry.js) */ if (H.open && !G.may()) shut(true); if (!H.open && hovering) { hovering = false; canvas.style.cursor = ''; } }
+      if (H.open || H.panel.group.visible) { if (H.open) carry.numbers = false; const W = innerWidth / UNIT.k, T = innerHeight / UNIT.k; size = { W, H: T }; H.update(dt, { W, H: T, at: V.set(partner.pos.x, partner.drawnY + 1.86, partner.pos.z), touch: input.touch, tall: W < 700 }); if (H.open) { const [x, y, w, h] = H.box(); carry.hung.push([x + w / 2 - W / 2, T / 2 - y - h / 2, w / 2, h / 2]); } /* (no line of light is written across it: it waits, or is said at the foot: carry.js) */ if (H.open && !G.may()) shut(true); if (!H.open && hovering) { hovering = false; canvas.style.cursor = ''; } }
       if (!G.may()) return; helps(dt); const busy = !!(away || gather.busy || H.open || asking || carry.open || order || carrying || ahead || G.indoors(me.pos) || hunters() || sounds.saying || len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 14), h = hints.step(dt, facts, { above, busy }); if (h) { say(h.line, { text: h.text }); if (BUILDS.has(h.id)) S()?.tells?.(); const to = above > 0 && h.go ? placeFor(h.go) : null; if (to) { ahead = { to, close: h.go === 'water' ? 0.8 : 2.6, text: h.text, t: -1.5, idle: -3, near: len([me.pos.x, me.pos.z], to) }; } }
     },
     draw(r) { H.draw(r); },

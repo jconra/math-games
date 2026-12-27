@@ -14,6 +14,7 @@ import * as SUM from './homesum.js?v=8';
 import { tidy, stepOf, cleanWords, contentOf, sentTo, drawnAgain, lets } from './homeplain.js?v=8';
 import { makeDesk } from './homepage.js?v=7';
 import { lowOf } from '../../labs/holo-ui/low.js?v=4';
+import { UNIT } from '../../labs/holo-ui/unit.js?v=1';
 import { tick, makeWave, makeTear, makeWords } from './homelight.js?v=7';
 import { makeFace } from './face.js?v=10';
 import { makeJobs } from './homejobs.js?v=8';
@@ -162,7 +163,7 @@ export async function make(G) {
       if (lit && inside && J?.kind !== 'crack' && J?.kind !== 'way') sounds.keep('home radio', 'radio', { at: deskAt, k: J ? 0.35 : call ? 1 : 0.8 }); if (call && d < 60 && (called -= dt) <= 0) { called = 45; carry.word('The radio is calling', 4); sounds.say?.('did you hear that', { at: partner.pos }); }
       if (d < 9 && (s === 'calling' || J)) comeFace();
       if (J) { J.t += dt; if (J.kind === 'crack') cracks(dt); else if (J.kind === 'way') ways2(dt); else if (J.kind === 'page') { if (quiet > 0) quiet -= dt; showPage(); if (J.asks && (J.asks -= dt) <= 0) { J.asks = 0; const have = made(); question(SUM.more({ have, need: H.power.message, grade: G.grade() }), () => { S.asked = carry.needs.day + ':' + have; G.saved(); page(); }); } } }
-      if (shape && shapeNow() !== shape) over(); jobs.step(dt, s); room.step(dt); desks?.update(dt); face?.step(dt, { look: eyeAt, speak: J?.kind === 'slides' && J.t < 3.4 }); eye(dt); room.shots(); if (cam.k > 0 && gather.ask.card.group.visible) gather.ask.update(0, camera, { W: innerWidth, H: innerHeight, touch: touch(), top: upright() ? 56 : 0 });
+      if (shape && shapeNow() !== shape) over(); jobs.step(dt, s); room.step(dt); desks?.update(dt); face?.step(dt, { look: eyeAt, speak: J?.kind === 'slides' && J.t < 3.4 }); eye(dt); room.shots(); if (cam.k > 0 && gather.ask.card.group.visible) gather.ask.update(0, camera, { W: innerWidth / UNIT.k, H: innerHeight / UNIT.k, touch: touch(), top: upright() ? 56 : 0 });
     },
     draw(r) { jobs.draw(r); if (!jobs.busyPrint() && !room.veiled() && (!desks || !(desks.page.group.visible || desks.sheet.group.visible || face?.group.visible))) return; const a = r.autoClear; r.autoClear = false; r.clearDepth(); r.render(front, camera); r.autoClear = a; },
     // the view from above is wanted (P): a page, a slide, a question here is put away at once, and the view is behind you again; while the machine runs, on the way through and at home there is none (holds)

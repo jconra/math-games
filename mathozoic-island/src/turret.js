@@ -3,6 +3,7 @@
 // pushed back and runs. It takes no notice of you, your partner or a tame one, and hurts nothing.
 import * as THREE from 'three';
 import { Maker } from '../../labs/holo-ui/items.js?v=6';
+import { UNIT } from '../../labs/holo-ui/unit.js?v=1';
 import { real, stones } from './kinds.js?v=6';
 import { hisParts, lit } from './hisparts.js?v=2';
 import { DEFENCE } from './rules_defence.js?v=3';
@@ -46,5 +47,5 @@ export function makeTurrets(D) {
     for (const h of H) waits.push([Math.hypot(h.x - b.x, h.z - b.z) / SPEED, h.id, { x: b.x, z: b.z }]); D.tell({ what: 'sonic', b, ids: H.map((h) => h.id) });
   }
   const waits = []; S.kind('turret', { tall: 0.95 * SZ, load, model, at: begins, step: step1, sign(b, Q) { Q.dull = true; Q.text = S.powered(b) ? 'Sonic turret\non watch' : 'Sonic turret\n' + S.whyOff(b); }, use() {}, gone(b) { lamps.take(b.id); b.obj?.userData.look.mat.dispose(); } });
-  return { step(dt) { for (let i = waits.length; i--;) if ((waits[i][0] -= dt) <= 0) { const [, id, from] = waits.splice(i, 1)[0]; isle.hit?.(id, { harm: K.harm, from, push: K.push }); isle.scareOff?.(id, from, 'sound', K.away); } push?.step(dt, D.dark(), carry.A.H / Math.tan(camera.fov * Math.PI / 360) / 2, isle.weather?.now?.rain || 0); }, fire, get push() { return push; } };
+  return { step(dt) { for (let i = waits.length; i--;) if ((waits[i][0] -= dt) <= 0) { const [, id, from] = waits.splice(i, 1)[0]; isle.hit?.(id, { harm: K.harm, from, push: K.push }); isle.scareOff?.(id, from, 'sound', K.away); } push?.step(dt, D.dark(), carry.A.H * UNIT.k / Math.tan(camera.fov * Math.PI / 360) / 2, isle.weather?.now?.rain || 0); }, fire, get push() { return push; } };
 }

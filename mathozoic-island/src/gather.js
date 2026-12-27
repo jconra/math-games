@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { ITEMS, bestTool, swingsFor } from '../../labs/holo-ui/logic.js?v=9';
+import { spotOf } from '../../labs/holo-ui/unit.js?v=1';
 import { makeAsk } from '../../labs/holo-ui/ask.js?v=10';
 import { besideOf, quicken, CUT, WAYS } from '../../labs/holo-ui/swing.js?v=3';
 import { piecesOf } from '../../labs/dino/boulders.js?v=8';
@@ -318,9 +319,9 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   const on = (P, x, y, pad) => { const m = P.meet(aim(x, y)); return m && m.x > -pad && m.y > -pad && m.x < P.w + pad && m.y < P.h + pad ? m : null; }; let last = null, hot = false;
   function pressed(x, y, touch) { if (!ask.isOpen) return false; const m = on(ask.card, x, y, 0); if (!m) return false; const r = ask.card.at(m.x, m.y, touch ? 6 : 0); if (r) ask.click(r); return true; }
   // (before input.js sees it: a thumb on the ring is not the thumb that walks)
-  canvas.addEventListener('pointerdown', (e) => { if (G.math || finger != null || carry.open || e.button === 2 /* (that one takes aim, also over a sign) */) return; const b = canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, pad = e.pointerType === 'touch' ? 26 : 6; if (!((G.sign && !G.sign.dull && near && (what[near.kind] || near.hold) && G.signPanel && on(G.signPanel, x, y, pad)) || ((J || others()) && ask.ring.group.visible && on(ask.ring, x, y, pad)))) return; e.stopImmediatePropagation(); e.preventDefault(); if (e.pointerType === 'touch') input.touch = true; finger = e.pointerId; try { canvas.setPointerCapture(finger); } catch (_) { /* gone already */ } if (!J && near) G.use(); }, true);
+  canvas.addEventListener('pointerdown', (e) => { if (G.math || finger != null || carry.open || e.button === 2 /* (that one takes aim, also over a sign) */) return; const [x, y] = spotOf(e, canvas), pad = e.pointerType === 'touch' ? 26 : 6; if (!((G.sign && !G.sign.dull && near && (what[near.kind] || near.hold) && G.signPanel && on(G.signPanel, x, y, pad)) || ((J || others()) && ask.ring.group.visible && on(ask.ring, x, y, pad)))) return; e.stopImmediatePropagation(); e.preventDefault(); if (e.pointerType === 'touch') input.touch = true; finger = e.pointerId; try { canvas.setPointerCapture(finger); } catch (_) { /* gone already */ } if (!J && near) G.use(); }, true);
   for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(k, (e) => { if (e.pointerId === finger) finger = null; }, true); canvas.addEventListener('pointermove', (e) => { last = e.pointerType === 'touch' ? null : e; }); canvas.addEventListener('pointerleave', () => { last = null; });
-  function mouse() { if (!ask.isOpen && !hot) return; const b = canvas.getBoundingClientRect(), m = ask.isOpen && last && !last.buttons ? on(ask.card, last.clientX - b.left, last.clientY - b.top, 0) : null, r = m && ask.card.at(m.x, m.y); ask.card.setHot(r ? r.id : null); hot = !!r; canvas.style.cursor = hot ? 'pointer' : ''; }
+  function mouse() { if (!ask.isOpen && !hot) return; const m = ask.isOpen && last && !last.buttons ? on(ask.card, ...spotOf(last, canvas), 0) : null, r = m && ask.card.at(m.x, m.y); ask.card.setHot(r ? r.id : null); hot = !!r; canvas.style.cursor = hot ? 'pointer' : ''; }
 
   // (for the save: every tree and stone begun, and how far: { id, swings, chops, done, b, side }; the one you are at as it is this moment)
   const kept = () => [...paid].map(([id, p]) => ({ id, ...p, done: J && J.t.id === id ? J.done : p.done })).filter((q) => q.chops || q.swings || q.done > 0);

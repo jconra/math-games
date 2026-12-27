@@ -6,6 +6,7 @@
 // THE HAND held out is `arm` below (pi-nebula's setHold, as labs/dino/trytame.js has it); through your own eyes your arms are drawn for it (gather.js: `arms`).
 import * as THREE from 'three';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=9';
+import { UNIT } from '../../labs/holo-ui/unit.js?v=1';
 import { makePrompt } from '../../labs/holo-ui/prompt.js?v=8';
 import { makeOver } from '../../labs/holo-ui/over.js?v=8';
 import { setHold } from '../../pi-nebula/src/moves.js';
@@ -39,7 +40,7 @@ export const besideOf = (a, p) => { const dx = p.x - a.x, dz = p.z - a.z, s = Ma
 export const freeName = (used, k = 0, L = TAME.names) => { const free = L.filter((n) => !used.includes(n)); return free.length ? free[k % free.length] : L[k % L.length] + ' ' + (used.length + 1); };
 
 export async function make(G) {
-  const { isle, me, partner, view, carry, gather, sounds, input, camera, scene, ways, floor } = G, T = isle.tame, had = G.had || {}, ask = gather.ask, V = new THREE.Vector3(), W = new THREE.Vector3(), aim = new THREE.Vector3(), H = () => G.canvas.clientHeight || innerHeight;
+  const { isle, me, partner, view, carry, gather, sounds, input, camera, scene, ways, floor } = G, T = isle.tame, had = G.had || {}, ask = gather.ask, V = new THREE.Vector3(), W = new THREE.Vector3(), aim = new THREE.Vector3(), H = () => (G.canvas.clientHeight || innerHeight) / UNIT.k;
   let J = null, last = had.last || null, near = null, woken = false; const have = (good = 'berries') => count(carry.inv, good), play = (n, at) => sounds.play(n, { at }), key = () => (input.touch ? 'Tap' : 'E');
   const bodyOf = (id) => isle.bodies.get(id)?.body || null, mouthOf = (id) => { const B = bodyOf(id); return B && B.o.visible ? isle.taming.mouth.at(B) : null; }, nameOf = (id) => T.of(id)?.called || '';
   const wake = () => { if (!woken) { woken = true; if (T.way() !== TAME.way) T.way(TAME.way); } };

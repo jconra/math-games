@@ -28,7 +28,7 @@ import { Panel, HU, LIGHT } from './holo.js?v=8';
 import { drawFrame, glow, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=3';
 import { on } from './dials.js?v=2';
-import { WET, SHORE, UP, landAt, seenAt, standing, turnOf, northOf, besideYou, apart } from './maplogic.js?v=2';
+import { WET, SHORE, UP, landAt, seenAt, standing, turnOf, northOf, besideYou, apart, largeOf } from './maplogic.js?v=2';
 
 // (a great land read out of its grid: maplogic.js landAt in the graphics card's words. rise: how high it stands over the table at you)
 const BELL = `uniform highp sampler2D uLand; uniform vec3 uGrid, uSoft; vec4 bell( float f ) { float g = 1.0 - f; return vec4( g * g * g, 3.0 * f * f * f - 6.0 * f * f + 4.0, 3.0 * g * g * g - 6.0 * g * g + 4.0, f * f * f ) / 6.0; }
@@ -191,7 +191,7 @@ export function makeMap(A, G) {
     mini, full, get open() { return big.want > 0; }, get shown() { return rim.group.visible || big.group.visible; }, show(on) { big.show(on); if (on) { big.dirty = true; nameT = 0; for (const q of names) q.on = false; } }, drag(dx) { spin += dx * 0.006; nameT = 0; },
     // (a great land's two grids, once they are read: -> the two pictures, to be put on the graphics card ahead)
     read: (near, far) => [mini.read(near), full.read(far)],
-    layout(W, H, spot, { k = W < 700 ? 0.82 : 1, size = [Math.min(1000, W - 56), Math.min(640, H - (W < 700 ? 330 : 130))], at = W < 700 ? 10 : -14, across = null } = {}) {
+    layout(W, H, spot, { k = W < 700 ? 0.82 : 1, size = largeOf(W, H), at = W < 700 ? 10 : -14, across = null } = {}) {
       big.size(...size); big.group.position.set(0, at, 0); rim.group.scale.setScalar(k); rim.group.position.set(spot[0], spot[1], 0); const see = W < 700 ? wideSees[1] : wideSees[0]; full.u.uR.value = see; full.tip.scale.setScalar((across ? across(big.w, big.h) : Math.min(big.w * (W < 700 ? 0.8 : 0.74), big.h * 1.02)) / (2 * see)); full.tip.position.set(0, -big.h * 0.02, 20); full.at?.(mid.x, mid.z); nameT = 0; big.dirty = true; },
     update(dt, camera, yaw, showMini, ratio) {
       const y = you; mini.u.uPx.value = full.u.uPx.value = ratio;

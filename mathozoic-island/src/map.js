@@ -16,6 +16,7 @@
 //     had: plain() of another day; 'before': a save from before the map was dark; null: a new game
 //     isle(): the island, or null while there is none     out(): are you out (or have you been)     asking(): is a question's card up     place: { x, z, r } the lab
 import { makeMap, signOf } from '../../labs/holo-ui/map.js?v=12';
+import { UNIT, spotOf } from '../../labs/holo-ui/unit.js?v=1';
 import { RULES } from './rules.js?v=12';
 import { landSteps, marked, beasts, makeMarks, makeBeen, FADE } from './mapland.js?v=3';
 import { landAt } from '../../labs/holo-ui/maplogic.js?v=2';
@@ -83,7 +84,7 @@ export function makeIslandMap({ carry, input, canvas, renderer, view, me, partne
     if (!M.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; const pack = e.code === 'KeyI' || e.code === 'Tab'; if (e.code !== 'KeyM' && e.code !== 'Escape' && !pack) return;
     show(false); if (pack) { e.preventDefault(); input.press('KeyI'); } e.stopImmediatePropagation();
   });
-  const at = (P, e, pad = 0) => { const b = canvas.getBoundingClientRect(), m = spot(P, e.clientX - b.left, e.clientY - b.top); return m && { ...m, r: P.at(m.x, m.y, pad), on: m.x > 0 && m.y > 0 && m.x < P.w && m.y < P.h }; };
+  const at = (P, e, pad = 0) => { const m = spot(P, ...spotOf(e, canvas)); return m && { ...m, r: P.at(m.x, m.y, pad), on: m.x > 0 && m.y > 0 && m.x < P.w && m.y < P.h }; };
   // (where a point of the canvas is on a panel: both lie flat before the eye, so it is plain arithmetic)
   function spot(P, x, y) { const g = P.group, k = g.scale.x; return P.group.visible ? { x: (x - A.W / 2 - g.position.x) / k + P.w / 2, y: (y - A.H / 2 + g.position.y) / k + P.h / 2 } : null; }
   canvas.addEventListener('pointerdown', (e) => { if (!M.open || press || (e.pointerType === 'mouse' && e.button)) return; const m = at(M.big, e, e.pointerType === 'touch' ? 6 : 0); press = { id: e.pointerId, x: e.clientX, y: e.clientY, last: e.clientX, moved: 0, on: m && (m.r ? 'shut' : m.on) }; try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* gone already */ } });
@@ -108,7 +109,7 @@ export function makeIslandMap({ carry, input, canvas, renderer, view, me, partne
     before() { may = out(); if (!may) { if (M.open) show(false); return; } if (input.tap('KeyM')) show(true); },
     // after you are walked and the camera is placed
     update(dt) {
-      read(); if (input.touch !== touch) carry.size(A.W, A.H); round(dt); if (may) { look(dt); marks.step(dt); wild.step(dt); pin(dt); lead(dt); } if (M.open) says(); M.update(dt, A.camera, view.yaw + Math.PI, may && !!land && !carry.own.open && !carry.page /* (your animals' page, and an animal's pack: tamepage.js, beastpack.js) */ && !asking(), renderer.getPixelRatio()); if (last || hot) hover();
+      read(); if (input.touch !== touch) carry.size(A.W, A.H); round(dt); if (may) { look(dt); marks.step(dt); wild.step(dt); pin(dt); lead(dt); } if (M.open) says(); M.update(dt, A.camera, view.yaw + Math.PI, may && !!land && !carry.own.open && !carry.page /* (your animals' page, and an animal's pack: tamepage.js, beastpack.js) */ && !asking(), renderer.getPixelRatio() * UNIT.k); if (last || hot) hover();
     },
     // a press at a point of the canvas (the page's own: input.js): true if it was the small map's
     pressed(x, y, t) { if (M.open) return true; if (!may || !M.rim.want || M.rim.open < 0.6) return false; const m = spot(M.rim, x, y); if (!m || !inRim(m, t ? 8 : 2)) return false; show(true); return true; },

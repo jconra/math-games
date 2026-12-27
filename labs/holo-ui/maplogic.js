@@ -47,3 +47,8 @@ function inTurn(names) {
   const L = names.slice().sort((a, b) => (a.nth ?? 1e9) - (b.nth ?? 1e9)), after = (a, b) => (!!a.left !== !!b.left ? a.left : a.left ? a.x > b.x + 12 : b.x > a.x + 12);
   for (let n = L.length; n > 0; n--) for (let i = 0; i + 1 < L.length; i++) if (after(L[i], L[i + 1])) [L[i], L[i + 1]] = [L[i + 1], L[i]]; L.forEach((q, i) => { q.nth = i; }); return L;
 }
+// how large the full map's page is in a window of W by H points: nearly all of a narrow window; in a wide one 1000 by 640, and from there on with the window: 78 in a hundred of its width, and no wider than its height is good for
+export function largeOf(W, H) {
+  if (W < 700) return [Math.min(1000, W - 56), Math.min(640, H - 330)];
+  const w = Math.min(W - 56, Math.max(1000, Math.min(W * 0.78, (H - 130) * 1.75))); return [w, Math.min(H - 130, Math.max(640, w * 0.64))];
+}

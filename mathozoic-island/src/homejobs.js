@@ -5,6 +5,7 @@
 //   J.comes(dt, { gift, t, secs, from, to })  the parcel out of the crack      J.give(gift, fresh)  it stands in the world from now on      J.step(dt, step), J.draw(renderer)
 import * as THREE from 'three';
 import { count, take as takeOut, ITEMS } from '../../labs/holo-ui/logic.js?v=9';
+import { UNIT } from '../../labs/holo-ui/unit.js?v=1';
 import { Panel } from '../../labs/holo-ui/holo.js?v=8';
 import { drawFrame, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
@@ -22,7 +23,7 @@ export function makeJobs({ G, S, world, front, saved }) {
   // ── a word of light where it happened ── (a number over a beast's back, the height of the lab, at the sea)
   function tell(text, at, { size = 20, secs = 3.2, up = 0, wait = 0 } = {}) { const w = Math.ceil(widthOf(text, size)) + 28, h = size + 22, p = new Panel({ w, h, depth: false, order: 46, items: false, draw: (g) => { drawFrame(g, 0, 0, w, h, { cut: [9, 0, 9, 0], inner: 0, grid: 0, film: 0.6 }); write(g, text, w / 2, h - 12, size, { align: 'center', colour: '#ffffff' }); } }); p.speed = 6; front.add(p.group); tells.push({ p, at, up, t: -wait, secs }); }
   const live = (at) => (typeof at === 'function' ? at() : at);
-  function hang(dt) { for (const q of [...tells]) { q.t += dt; if (q.t < 0) continue; q.p.show(q.t < q.secs); const a = live(q.at); if (a) { q.p.group.position.set(a.x, (a.y ?? 0) + q.up, a.z); const s = 2 * camera.position.distanceTo(q.p.group.position) * Math.tan(camera.fov * Math.PI / 360) / innerHeight; q.p.group.scale.setScalar(s * 1.15); q.p.group.quaternion.copy(camera.quaternion); } q.p.update(dt); if (q.t > q.secs && q.p.open <= 0) { q.p.dispose(); tells.splice(tells.indexOf(q), 1); } } }
+  function hang(dt) { for (const q of [...tells]) { q.t += dt; if (q.t < 0) continue; q.p.show(q.t < q.secs); const a = live(q.at); if (a) { q.p.group.position.set(a.x, (a.y ?? 0) + q.up, a.z); const s = 2 * camera.position.distanceTo(q.p.group.position) * Math.tan(camera.fov * Math.PI / 360) * UNIT.k / innerHeight; q.p.group.scale.setScalar(s * 1.15); q.p.group.quaternion.copy(camera.quaternion); } q.p.update(dt); if (q.t > q.secs && q.p.open <= 0) { q.p.dispose(); tells.splice(tells.indexOf(q), 1); } } }
 
   // ── the picture ── what you see just then, without any light of the instruments on it: printed small, and it floats off to a corner
   let shot = null; const print = new Panel({ w: 300, h: 208, depth: false, order: 60, items: false, draw: (g) => { if (!snap) return; drawFrame(g, 0, 0, 300, 208, { cut: [14, 0, 14, 0], inner: 0, grid: 0, film: 0.85 }); g.drawImage(snap, 10, 10, 280, 175); write(g, S.found?.name || 'T. rex', 150, 201, 10, { align: 'center', colour: '#ffffff' }); } }); print.speed = 5; front.add(print.group); let printed = 9;

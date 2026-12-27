@@ -16,7 +16,8 @@ html, body { margin: 0; height: 100%; background: #05080a; overflow: hidden; ove
 .mi-rings i:nth-child(2) { inset: 21px; animation-duration: 2.5s; scale: -1 1; }
 .mi-rings i:nth-child(3) { inset: 42px; animation-duration: 1.7s; }
 @keyframes mi-round { to { transform: rotate(1turn); } }
-.mi-help { position: fixed; z-index: 2; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: min(640px, calc(100vw - 32px)); box-sizing: border-box; padding: 7px 14px; border-radius: 6px; background: rgba(6, 22, 40, .62); color: #d9f1ff; font: 14px/1.45 system-ui, sans-serif; text-align: center; opacity: 0; transition: opacity .6s; pointer-events: none; }
+/* (--point: how many pixels a point is, more than one in a large window: labs/holo-ui/unit.js. main.js and start.js set it) */
+.mi-help { position: fixed; z-index: 2; left: 50%; bottom: calc(18px * var(--point, 1) + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: min(640px * var(--point, 1), calc(100vw - 32px)); box-sizing: border-box; padding: .5em 1em; border-radius: 6px; background: rgba(6, 22, 40, .62); color: #d9f1ff; font: 14px/1.45 system-ui, sans-serif; font-size: calc(14px * var(--point, 1)); text-align: center; opacity: 0; transition: opacity .6s; pointer-events: none; }
 .mi-help.on { opacity: 1; }
 .mi-help b { font-weight: 600; color: #fff; }
 @media (max-width: 600px) { .mi-help { bottom: auto; top: calc(14px + env(safe-area-inset-top)); } }   /* (clear of the thumbs and the button) */
@@ -27,10 +28,10 @@ html, body { margin: 0; height: 100%; background: #05080a; overflow: hidden; ove
 .slides .mi-eyes, .slides .mi-help { display: none; }
 .mi-eyes:focus-visible { outline: 2px solid #bfe9ff; outline-offset: 2px; }
 /* the slides that ask who you are (start.js): on to the next person, at the window's own edges; and the field that takes a typed name, never seen: its letters are on the screen */
-.mi-side { position: fixed; z-index: 4; top: 84%; width: 64px; height: 132px; margin: -66px 0 0; padding: 0; border: 0; background: none; color: #9fdcff; opacity: .72; cursor: pointer; display: grid; place-items: center; touch-action: manipulation; -webkit-tap-highlight-color: transparent; filter: drop-shadow(0 0 6px rgba(60, 170, 255, .55)); }
+.mi-side { position: fixed; z-index: 4; top: 84%; width: 64px; height: 132px; scale: var(--point, 1); margin: -66px 0 0; padding: 0; border: 0; background: none; color: #9fdcff; opacity: .72; cursor: pointer; display: grid; place-items: center; touch-action: manipulation; -webkit-tap-highlight-color: transparent; filter: drop-shadow(0 0 6px rgba(60, 170, 255, .55)); }
 .mi-side[hidden] { display: none; }
-.mi-side.left { left: max(4px, env(safe-area-inset-left)); }
-.mi-side.right { right: max(4px, env(safe-area-inset-right)); }
+.mi-side.left { left: max(4px, env(safe-area-inset-left)); transform-origin: 0 50%; }
+.mi-side.right { right: max(4px, env(safe-area-inset-right)); transform-origin: 100% 50%; }
 .mi-side.right svg { transform: scaleX(-1); }
 .mi-side:hover { opacity: 1; }
 .mi-side:active { color: #fff; }

@@ -37,7 +37,7 @@ import { makeSlope } from './slope.js?v=3';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { peopleAhead, makePeople, turnTo } from './people.js?v=16';
 import { makeView, VIEW } from './view.js?v=6'; import { CAM } from '../../pi-nebula/src/chase.js'; import { makeTalkView, headingFor } from './talkview.js?v=1';
-import { makeSigns } from './signs.js?v=10';
+import { makeSigns } from './signs.js?v=10'; import { UNIT, sized, spotAt } from '../../labs/holo-ui/unit.js?v=1';
 import { makeSounds, throughDoor } from './sounds.js?v=18';
 import { makeFeet, surfaceOf } from './feet.js?v=4';
 import { partOf, makeShade, ghost } from './light.js?v=3';
@@ -65,7 +65,7 @@ sun.shadow.mapSize.setScalar(DIALS.shadows.value || 1024);
 { const most = DIALS.sharpness.values.findIndex((x) => x >= devicePixelRatio); if (most >= 0) G.limit('sharpness', most, 'this screen has no more pixels'); }
 let W = 1, H = 1, fit = true, carry = null, saver = null; const upright = () => W < H;
 addEventListener('resize', () => { fit = true; }); onIsland('sharpness', () => { fit = true; });
-function fitted() { if (!fit) return; fit = false; W = innerWidth; H = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, DIALS.sharpness.value)); renderer.setSize(W, H, false); camera.aspect = W / H; camera.fov = upright() ? 80 : 66; camera.updateProjectionMatrix(); carry?.size(W, H); }
+function fitted() { if (!fit) return; fit = false; [W, H] = sized(innerWidth, innerHeight); /* (points: labs/holo-ui/unit.js. In a large window what is written is larger too) */ document.documentElement.style.setProperty('--point', UNIT.k); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, DIALS.sharpness.value)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = W / H; camera.fov = upright() ? 80 : 66; camera.updateProjectionMatrix(); carry?.size(W, H); }
 fitted();
 
 // ── 2. what is made. Before the first picture: the island's leaves (one long frame) and its land, the lab, which stands on that land, and
@@ -202,7 +202,7 @@ function moveDoor() {
 }
 const eyes = () => view.turnTo(!view.own);
 $('eyes').onclick = () => input.press('KeyV'); $('bag').onclick = () => input.press('KeyI');
-input.onPick((p) => { const r = canvas.getBoundingClientRect(); if (gather.over?.(p.x - r.left, p.y - r.top)) return; /* (the row of your weapons is there: weapons.js) */ if (carry.pressed(p.x - r.left, p.y - r.top, p.touch) || gather.pressed(p.x - r.left, p.y - r.top, p.touch)) return; if (signs.hit(camera, p.x - r.left, p.y - r.top, W, H, p.touch ? 26 : 6)) input.press('KeyE'); });
+input.onPick((p) => { const [x, y] = spotAt(p.x, p.y, canvas); if (gather.over?.(x, y)) return; /* (the row of your weapons is there: weapons.js) */ if (carry.pressed(x, y, p.touch) || gather.pressed(x, y, p.touch)) return; if (signs.hit(camera, x, y, W, H, p.touch ? 26 : 6)) input.press('KeyE'); });
 document.addEventListener('visibilitychange', () => { rests(); if (document.hidden) saver?.now(); }); addEventListener('pagehide', () => saver.now());
 // THE SAVE (save.js): by itself, from the moment you are out. After ?new the word goes out of the address, or the page opened again would begin again
 const plain = () => ({ ...(BACK || {}), inv: carry.pack(), hand: craft?.put.hand || carry.hand, left: carry.left, vital: { ...carry.vital }, at: { x: me.pos.x, y: me.pos.y, z: me.pos.z, heading: me.heading, yaw: view.yaw, own: (view.own && !taken?.lends) || !!craft?.put.own, ...(systems?.of.canoe?.ashore || {}) /* (out in the canoe: on the nearest bank, where it lies then) */ }, place: LANDED.n, day: carry.needs.day, hour: isle.hour, math: gather.math, door: door.open, lying: [...carry.ground.plain(), ...gather.lying()], begun: gather.begun(), scare: scare(), world: isle.saved ? isle.saved() : (HERE && BACK.world) || null });

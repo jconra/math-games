@@ -9,6 +9,7 @@ import { STAGE, MELT } from './stage.js?v=5';
 import { RULES } from './rules.js?v=12';
 import { openSave, SCARES } from './save.js?v=11';
 import { EVERYONE, CAST, other } from './cast.js?v=7';
+import { unitFor } from '../../labs/holo-ui/unit.js?v=1';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), T = window.__start = { took: {}, frames: [] }, took = (k) => { T.took[k] ??= Math.round(performance.now()); };
 // ("New game" on "Welcome back" opens the page again with ?new=again, and somebody else's card with ?play=<their id>: the island being made behind the slides is the one played last.
@@ -51,7 +52,7 @@ async function slides() {
 
   // ── where it is seen from ── picking.js has the view: your seat, looking at the screen, as near as shows all of the picture whatever the window's shape; up to people, and back
   const plan = room.group.matrixWorld, v = new THREE.Vector3(); let W = 0, H = 0;
-  function fit() { if (W === innerWidth && H === innerHeight) return; W = innerWidth; H = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, DIALS.sharpness.value)); renderer.setSize(W, H, false); camera.aspect = W / H; }
+  function fit() { if (W === innerWidth && H === innerHeight) return; W = innerWidth; H = innerHeight; document.documentElement.style.setProperty('--point', unitFor(W, H)); /* (game.css: the arrows at its edges) */ renderer.setPixelRatio(Math.min(devicePixelRatio || 1, DIALS.sharpness.value)); renderer.setSize(W, H, false); camera.aspect = W / H; }
 
   // ── what is heard ── (nothing till sounds.js is there: more(), below) how risky it is to be sounds as it is chosen; chosen again, the one before is let go
   const heard = (name, o) => STAGE.sounds?.play(name, o); let rolls = null; const risk = (name = 'risk ' + deck.chosen.scare) => { STAGE.sounds?.stop(rolls, 0.6); rolls = name ? heard(name) : null; };

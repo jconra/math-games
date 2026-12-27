@@ -21,6 +21,7 @@ import { VIEW } from './view.js?v=6';
 import { ARROWS } from './quality.js?v=18';
 import { UNOFFERED } from './batch.js?v=6';
 import { toolMesh } from '../../labs/holo-ui/figure.js?v=6';
+import { UNIT, spotOf, spotAt } from '../../labs/holo-ui/unit.js?v=1';
 import { hisTool, askHis } from '../../labs/holo-ui/histools.js?v=2';
 import { many, word } from './say.js?v=6';
 import { count, take, toolsIn } from '../../labs/holo-ui/logic.js?v=9';
@@ -70,11 +71,11 @@ export async function make(G) {
   const spend = (id, n = 1) => { const i = carry.inv.slots.findIndex((q) => q && q.id === id); if (i < 0) return 0; const got = take(carry.inv, i, n); carry.own.dirty(); G.saved(); return got ? got.n : 0; };
 
   // ---- the mouse, and the thumb's button ----
-  const at = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const at = (e) => spotOf(e, canvas);
   canvas.addEventListener('mousedown', (e) => { if (ball.job) { if (e.button === 0 && !gather.ask.isOpen) ball.fire(); return; } if (e.button === 2 && mayAim() && !others()) { held = true; frees = 0; } if (e.button === 0 && (held || frees > 0) && W && W.k > 0) { if (mine()) { gather.pressed(...at(e), false); return; } pending = 1.6; } });
   addEventListener('mouseup', (e) => { if (e.button === 2) held = false; }); addEventListener('blur', () => { held = false; thumb = null; });
   gather.over = (x, y) => sight.over(x, y) >= 0;          // (a press on the row is the row's alone, not the small map's behind it: main.js)
-  input.onPick((p) => { const r = canvas.getBoundingClientRect(), x = p.x - r.left, y = p.y - r.top, i = sight.over(x, y); if (i >= 0) { pick(sight.list[i]); showRow(true); return; } if (held || frees > 0 || carry.hand !== 'spear' || gather.near || gather.job || carry.open || gather.ask.isOpen || !mayAim()) return; if (p.touch && !ahead(4.2)) return; stab(); });
+  input.onPick((p) => { const [x, y] = spotAt(p.x, p.y, canvas), i = sight.over(x, y); if (i >= 0) { pick(sight.list[i]); showRow(true); return; } if (held || frees > 0 || carry.hand !== 'spear' || gather.near || gather.job || carry.open || gather.ask.isOpen || !mayAim()) return; if (p.touch && !ahead(4.2)) return; stab(); });
   const btn = document.createElement('button'), off = document.createElement('button'); btn.className = off.className = 'mi-eyes'; btn.id = 'aim'; off.id = 'aimoff'; btn.innerHTML = EYES; off.innerHTML = CROSS; btn.setAttribute('aria-label', 'Hold to aim, lift to let go'); off.setAttribute('aria-label', 'Put it away'); btn.hidden = off.hidden = true;
   /* (left of the bag and the eye: above them is the small map) */ btn.style.cssText = 'bottom:calc(50px + env(safe-area-inset-bottom));right:calc(82px + env(safe-area-inset-right));touch-action:none'; off.style.cssText = 'bottom:calc(54px + env(safe-area-inset-bottom));right:calc(160px + env(safe-area-inset-right));width:46px;height:46px;pointer-events:none;opacity:.8'; document.body.append(btn, off);
   btn.addEventListener('pointerdown', (e) => { e.preventDefault(); if (ball.job) { ball.fire(); return; } input.touch = true; try { btn.setPointerCapture(e.pointerId); } catch (_) { /* gone already */ } thumb = { id: e.pointerId, t: 0, x: e.clientX, y: e.clientY, on: false, far: 0 }; });
@@ -84,7 +85,7 @@ export async function make(G) {
     if (q.on) { if (!no && !mine()) { pending = 1.6; frees = Math.max(frees, 1.7); } else if (!mine()) frees = 0; return; }
     if (carry.hand === 'spear' && ahead(4.2) && mayAim()) { stab(); return; } showRow(true);
   }; btn.addEventListener('pointerup', lifted); btn.addEventListener('pointercancel', lifted);
-  const showRow = (tap = false) => { const L2 = row(); if (!L2.length) return; const touch = !!input.touch; let where = null; if (touch) { const b = btn.getBoundingClientRect(), r = canvas.getBoundingClientRect(); where = [b.left - r.left + b.width / 2 - (carry.A?.W < 700 ? 74 : 0) /* (a phone held upright: beside the small map, not over it) */, b.top - r.top]; if (btn.hidden) return; } sight.row(L2, wantHand !== undefined ? wantHand : carry.hand, { up: touch, secs: tap ? 4 : 1.6, at: where, has: inIt() }); };
+  const showRow = (tap = false) => { const L2 = row(); if (!L2.length) return; const touch = !!input.touch; let where = null; if (touch) { const b = btn.getBoundingClientRect(); where = spotAt(b.left + b.width / 2 - (carry.A?.W < 700 ? 74 : 0) /* (a phone held upright: beside the small map, not over it) */, b.top, canvas); if (btn.hidden) return; } sight.row(L2, wantHand !== undefined ? wantHand : carry.hand, { up: touch, secs: tap ? 4 : 1.6, at: where, has: inIt() }); };
 
   // ---- the gauss gun drinks from the base ---- (at the power board with it, while the base has power to spare: a shot at a time, by itself)
   const desk = []; let fills = 0, told2 = false;
@@ -212,7 +213,7 @@ export async function make(G) {
     keys() { if (ball.job && !gather.ask.isOpen && (input.tap('KeyE') | input.tap('Enter') | input.tap('Escape'))) { ball.stop(); return; } if (gather.ask.isOpen || carry.numbers === false || carry.open || !carry.S.on || G.craft?.up) return; const L2 = row(); for (let i = 1; i <= 9; i++) if (input.tap('Digit' + i) | input.tap('Numpad' + i)) { pick(L2[i - 1]); showRow(); } },
     step(dt) {
       offer(); if (!T.ran && W && (W.k > 0 || W.act)) { W.way = null; W.step(dt); T.fresh = true; } T.ran = false;          // (somebody else has your body: knocked down, riding. The weapon comes down all the same)
-      const el = canvas, r = el.clientWidth || innerWidth; sizes = { W: r, H: el.clientHeight || innerHeight }; if (T.threw && W && !W.act && W.k <= 0) away();
+      const el = canvas, r = el.clientWidth || innerWidth; sizes = { W: r / UNIT.k, H: (el.clientHeight || innerHeight) / UNIT.k }; if (T.threw && W && !W.act && W.k <= 0) away();
       if (wantHand !== undefined && (!W || W.k <= 0)) { const to = wantHand; wantHand = undefined; carry.hold(to); if (to) { load(to); sounds.play('to hand', { at: hand() }); } G.saved(); showRow(); }
       if (T.back > 0 && (T.back -= dt) <= 0 && !carry.hand) { if (count(carry.inv, T.backOf || 'spear')) carry.hold(T.backOf || 'spear'); else if (T.backOf === 'net' && T.wait-- > 0) T.back = 0.2; /* (still on its way up the beam) */ }
       // (a weapon you took in your hand yourself, the first times: how it is aimed, said once under the bar, and never over a line that is still up. Given back to your hand after something else it says nothing)

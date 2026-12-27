@@ -10,6 +10,7 @@
 //   const C = makeCone()   C.set(from, panel) each frame: the light from an emitter (a point in the world) to the panel
 import * as THREE from 'three';
 import { on } from './dials.js?v=2';
+import { UNIT, onSized } from './unit.js?v=1';
 import { ItemView } from './items.js?v=6';
 
 // what every hologram shares: the clock, and the dials' numbers
@@ -17,7 +18,8 @@ export const HU = { uTime: { value: 0 }, uScan: { value: new THREE.Vector2(1, 1)
 let RES = 1.5; const all = new Set();
 on('scan', (v) => HU.uScan.value.set(...v)); on('flicker', (v) => { HU.uFlick.value = v; });
 on('rays', (v) => { HU.uRays.value = v[0]; });
-on('writing', (v) => { RES = v; for (const p of all) p.resize(); });
+on('writing', (v) => { RES = v; for (const p of all) p.resize(); }); onSized(() => { for (const p of all) p.resize(); });          // (where a point is more than a pixel the drawing is made finer, by a quarter at the most: it would be large)
+const fineness = () => RES * Math.min(1.25, UNIT.k);
 
 export const HASH = `float h1( float n ) { return fract( sin( n * 91.345 ) * 47453.545 ); }
 float h2( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1030 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); }`;
@@ -63,7 +65,7 @@ export class Panel {
     for (let i = 0; i < p.count; i++) p.setZ(i, this.bend(p.getX(i))); this.mesh.geometry = q; this.resize();
   }
   bend(x) { return this.curve ? this.curve * x * x / (this.w / 2) : 0; }
-  resize() { const W = Math.round((this.w + 2 * M) * RES), H = Math.round((this.h + 2 * M + this.top) * RES); if (this.canvas.width === W && this.canvas.height === H) return; this.canvas.width = W; this.canvas.height = H; this.tex.dispose(); this.dirty = true; }
+  resize() { const R = fineness(), W = Math.round((this.w + 2 * M) * R), H = Math.round((this.h + 2 * M + this.top) * R); if (this.canvas.width === W && this.canvas.height === H) return; this.canvas.width = W; this.canvas.height = H; this.tex.dispose(); this.dirty = true; }
   // a place in the drawing (pixels from its top left) in the group's own space
   spot(x, y, z = 0, v = new THREE.Vector3()) { const X = x - this.w / 2; return v.set(X, this.h / 2 - y, this.bend(X) + z); }
   show(on) { this.want = on ? 1 : 0; if (on) this.group.visible = true; }
