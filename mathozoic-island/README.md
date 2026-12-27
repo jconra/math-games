@@ -154,6 +154,9 @@ you and the thing you work on, never over your head and hands, at every station 
 - **Walk off and it is let go of**, at any moment before the last blow, and you can walk while the tree is still falling. A tree begun keeps its cut and its count, on another day too (`begun` in the save). A question put away is the same one when you come back; one answered is
   not asked again for that thing
 - **A full pack**: what fits goes up, the rest lies where it fell with a sign over it. "Full" shows before you begin if nothing would fit
+- **On a phone on its side** (lower than 560 and wider than high: `lowOf` in `labs/holo-ui/low.js`) what you carry, Make, your animals, the eggs, the settings and "Tell us" each have a shape of their own, as
+  wide as the screen: no word under 9 points, nothing to press under 44, tabs a thumb high and an x to shut it. With the browser's own bar over it (340 high) the parts stand closer before they get smaller.
+  What the thumbs do is a tab of the settings there. A new page beside them (`lightpage.js` `makePage`) paints by `P.low` for that shape; `tests/low.test.mjs` holds the sizes
 - **The first time something is in your pack**, and whenever it is full, a line says which key opens it; opened when full, the heaviest thing is chosen already. What you have just put
   down comes last among the things at hand until you step away from it, so the tree you made room for is still the one E chops
 - **The card hangs beside you and the thing**, over neither; the line, the bar and the help line keep off it, and off each other
@@ -196,7 +199,7 @@ has been pushed open (`main.js` `crafting`, one block), as the planning is. Ever
 
 ### What else is made by hand
 
-An axe, a pick, a spear and a rope, all down on one knee: the page "Make" beside "Carrying" shows each with its parts, and C with the pack shut makes the last one again or the first that can be made. The
+An axe, a pick, a spear, a rope and a torch, all down on one knee: the page "Make" beside "Carrying" shows each with its parts, and C with the pack shut makes the last one again or the first that can be made. The
 tools are the game's maker's own models (`labs/holo-ui/histools.js`); how each is held is `held.js`, how each looks as a wire in a slot `goodslook.js`.
 
 ## Digging ore
@@ -515,6 +518,13 @@ his own, 4.9 m long here (`assets/built/canoe.glb`); the paddles are made in cod
 - **A light at night** that falls on ground, plants, walls, people and rain, and stops at a wall: `G.of.defence?.lamps.put(id, { x, y, z, reach, power, colour, dir, half })`, `take(id)`, `q.k` its strength each frame
   (`labs/dino/lamps.js`). No light of three.js is added, so no program is made again; how many at once is the dial `lamps` (2, 4, 6), the ones nearest the eye
 - `on(fn)`: `{ what: 'alarm', side, H }`, `{ what: 'spark', id, piece }`, `{ what: 'sonic', b, ids }`. `live(piece)`: has the wire there power. `high(P)`: how high over the ground somebody stands on the lookout, or 0
+- **The torch** (`torch.js`; what it does second by second and its sums, plain, `torchsum.js`): one stick, two vines, by hand. It is held in the LEFT hand (`carry.left`, `people.inLeft`), so the right hand's tool stays where it is; its number
+  key takes it out burning and puts it away. While both hands work (axe, pick, bow, making, a page) it stands in the ground beside you, and the axe waits for that (`grip.waits`); then it is taken up again, or comes to you once you have walked off. Another
+  thing that needs the left hand: it asks `carry.grip.busy`, `moves.hold` and `gather.more[].arms`, `both()` there. Not indoors, riding, hurt or in deep water. Hunters keep 4.5 m off it half of the time. Your partner carries a second one by night. Its light is
+  one of the `lamps`; a lamp that is carried has its shadows worked out again every 10 cm, at most some 16 times a second
+- **A wild animal inside when the wall closes** walks along it, stops, looks out, calls, keeps off people, never starves (a plant eater gets hungry enough to take food from you, no further), and leaves by the first gate that is open and wide enough for it, or where a piece is down (the simulation's:
+  `labs/ecosystem-rt/people.js`, SHUT IN). `shutin.js`: it is on the map while it is inside, and after 40 s your partner says so once ("check the map", with "A raptor is shut in" over them). A hunter that is hungry for somebody it can get at goes by its own rules first. A raptor of a pack that is walled in as its hole is mended counts too, once the pack is sent home.
+  Whoever asks whether a hunter is about (cot, lookout, campfire, tower, turret) asks `free.js`: not one shut in, asleep of a dart, or yours
 - Told to keep watch, your partner climbs the lookout if there is one (`jobs.js` asks `lookout.watch(dt)`); given another order up there they come down first (`orders.js` asks `lookout.down(dt)`)
 - **A floor up in the air** for people to walk on: `ways.deck` (`stops.js`), `{ move(pos, dx, dz), at(P), over(x, z) }`; said again it is one more floor beside the others (the lookout, the rope bridges)
 - The wire is `wire1`, `wire2` ... on the power board, ten pieces each: when there is too little the last goes dark first, and what was behind it is only wood again

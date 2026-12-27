@@ -57,20 +57,20 @@ export class Panel {
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.mat); this.mesh.renderOrder = order; this.mesh.userData.panel = this; this.group.add(this.mesh); this.group.visible = false;
     this.size(w, h); all.add(this);
   }
-  size(w, h) {
-    this.w = w; this.h = h; const W = w + 2 * M, H = h + 2 * M; this.u.uSize.value.set(W, H);
-    this.mesh.geometry.dispose(); const n = this.curve ? 24 : 1, q = new THREE.PlaneGeometry(W, H, n, 1), p = q.attributes.position;
+  size(w, h, top = 0) {                // (top: so much more room over it than M, for tabs higher than that: low.js)
+    this.w = w; this.h = h; this.top = top; const W = w + 2 * M, H = h + 2 * M + top; this.u.uSize.value.set(W, H);
+    this.mesh.geometry.dispose(); const n = this.curve ? 24 : 1, q = new THREE.PlaneGeometry(W, H, n, 1), p = q.attributes.position; if (top) q.translate(0, top / 2, 0);
     for (let i = 0; i < p.count; i++) p.setZ(i, this.bend(p.getX(i))); this.mesh.geometry = q; this.resize();
   }
   bend(x) { return this.curve ? this.curve * x * x / (this.w / 2) : 0; }
-  resize() { const W = Math.round((this.w + 2 * M) * RES), H = Math.round((this.h + 2 * M) * RES); if (this.canvas.width === W && this.canvas.height === H) return; this.canvas.width = W; this.canvas.height = H; this.tex.dispose(); this.dirty = true; }
+  resize() { const W = Math.round((this.w + 2 * M) * RES), H = Math.round((this.h + 2 * M + this.top) * RES); if (this.canvas.width === W && this.canvas.height === H) return; this.canvas.width = W; this.canvas.height = H; this.tex.dispose(); this.dirty = true; }
   // a place in the drawing (pixels from its top left) in the group's own space
   spot(x, y, z = 0, v = new THREE.Vector3()) { const X = x - this.w / 2; return v.set(X, this.h / 2 - y, this.bend(X) + z); }
   show(on) { this.want = on ? 1 : 0; if (on) this.group.visible = true; }
   hit(id, x, y, w, h, o = {}) { this.regions.push({ id, x, y, w, h, ...o }); return this.hot === id; }
   at(px, py, pad = 0) { for (let i = this.regions.length - 1; i >= 0; i--) { const r = this.regions[i]; if (px >= r.x - pad && px <= r.x + r.w + pad && py >= r.y - pad && py <= r.y + r.h + pad) return r; } return null; }
   // where a ray meets it: { x, y (pixels), distance } or null
-  meet(ray) { if (!this.group.visible || this.open < 0.6 || !this.want) return null; const hit = ray.intersectObject(this.mesh, false)[0]; if (!hit) return null; return { x: hit.uv.x * (this.w + 2 * M) - M, y: (1 - hit.uv.y) * (this.h + 2 * M) - M, distance: hit.distance }; }
+  meet(ray) { if (!this.group.visible || this.open < 0.6 || !this.want) return null; const hit = ray.intersectObject(this.mesh, false)[0]; if (!hit) return null; return { x: hit.uv.x * (this.w + 2 * M) - M, y: (1 - hit.uv.y) * (this.h + 2 * M + this.top) - M - this.top, distance: hit.distance }; }
   setHot(id) { if (id === this.hot) return; this.hot = id; this.dirty = true; this.onHot?.(id); }
   items(list) {
     const keep = new Set();
@@ -78,12 +78,12 @@ export class Panel {
       keep.add(q.key); let v = this.views.get(q.key);
       if (v && v.id !== q.id) { this.group.remove(v.group); v.dispose(); v = null; }
       if (!v) { v = new ItemView(q.id, { order: this.order + 2, depth: this.mat.depthTest }); this.views.set(q.key, v); this.group.add(v.group); this.spot(q.x, q.y, q.z ?? q.size * 0.42, v.group.position); v.size = q.size; v.goal = v.group.position.clone(); }
-      this.spot(q.x, q.y, q.z ?? q.size * 0.42, v.goal); v.goalSize = q.size; v.hot = !!q.hot; v.high = 1 - (q.y + M) / (this.h + 2 * M); v.lively = q.lively ?? 0; v.dim = q.dim ? 0.35 : 1;
+      this.spot(q.x, q.y, q.z ?? q.size * 0.42, v.goal); v.goalSize = q.size; v.hot = !!q.hot; v.high = 1 - (q.y + M + this.top) / (this.h + 2 * M + this.top); v.lively = q.lively ?? 0; v.dim = q.dim ? 0.35 : 1;
     }
     for (const [k, v] of this.views) if (!keep.has(k)) { this.group.remove(v.group); v.dispose(); this.views.delete(k); }
   }
   draw() {
-    const g = this.g, k = this.canvas.width / (this.w + 2 * M); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.canvas.width, this.canvas.height); g.setTransform(k, 0, 0, k, M * k, M * k); g.globalAlpha = 1;
+    const g = this.g, k = this.canvas.width / (this.w + 2 * M); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.canvas.width, this.canvas.height); g.setTransform(k, 0, 0, k, M * k, (M + this.top) * k); g.globalAlpha = 1;
     this.regions = []; this.drawIt(g, this); this.tex.needsUpdate = true; this.dirty = false;
   }
   update(dt) {

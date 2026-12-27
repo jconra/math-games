@@ -13,12 +13,12 @@ import { ask as sumOf, factsOf, FITS, LADDER } from '../../labs/dino/feedsum.js?
 import { standAt, wayRound, lengthOf } from './offer.js?v=1';
 import { roomFor } from './stops.js?v=11';
 import { pockets } from './pens.js?v=2';
-import { makeMount } from './mount.js?v=6';
-import { makeBeastPack } from './beastpack.js?v=5';
-import { makeAnimalsPage } from './tamepage.js?v=6';
-import { makeHunter } from './hunter.js?v=1';
+import { makeMount } from './mount.js?v=7';
+import { makeBeastPack } from './beastpack.js?v=6';
+import { makeAnimalsPage } from './tamepage.js?v=7';
+import { makeHunter } from './hunter.js?v=2';
 import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=1';
-import { TAME, HUNTER, moreMeals, handfulsLeft } from './rules_tame.js?v=5';
+import { TAME, HUNTER, moreMeals, handfulsLeft } from './rules_tame.js?v=6';
 export { handfulsLeft };
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => t * t * (3 - 2 * t), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, k) => a + (b - a) * k, NONE = { x: 0, y: 0, mag: 0 };

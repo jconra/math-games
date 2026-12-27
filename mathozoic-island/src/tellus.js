@@ -16,8 +16,8 @@ import { onRecord, stats } from '../../mathwood-valley/src/math/skill.js';
 import { count } from '../../labs/holo-ui/logic.js?v=9';
 import { drawFrame, drawButton, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, wrap, fitted } from '../../labs/holo-ui/type.js?v=3';
-import { RECIPES } from './rules_things.js?v=5';
-import { KEY } from './save.js?v=9';
+import { RECIPES } from './rules_things.js?v=6';
+import { KEY } from './save.js?v=10';
 import { mathOf } from './counted.js?v=1';
 import { stepOf } from './step.js?v=1';
 import { makeNote } from './notebox.js?v=1';
@@ -77,9 +77,9 @@ export async function make(G) {
   let rows = null, box = null; const lines = () => { P && (P.dirty = true); };
   function made() { if (rows) return rows; const [, form, share] = menuRows({ report }); form.hidden = false; share.hidden = true; document.body.append(share); box = makeNote(form, lines); rows = { form, share, what: form.querySelector('.bmfb-what'), send: form.querySelector('[data-bmfb-send]'), empty: box.area.placeholder }; new MutationObserver(lines).observe(rows.what, { childList: true, characterData: true, subtree: true }); return rows; }
   const T = {
-    name: FB.maker() ? "Maker's note" : 'Tell us', size: (tall, t) => tellPlaces(tall, t).size, opened(t) { made(); if (!t) box.press(); }, away() { box?.leave(); }, get writing() { return !!box?.on; }, report, state: () => ({ ...FB.state(), job: job(), fps: Math.round(fps), first: first.plain() }), names, FB,
-    paint(g, panel, { tall, touch: t, button }) {
-      P = panel; const R = made(), Q = tellPlaces(tall, t), on = FB.sharing(), done = /thank/.test(R.what.textContent); box.draw(g, P, Q.note, { does: () => box.press(), size: 12.5, empty: R.empty }); write(g, NO_NAMES, Q.names.x, Q.names.y + 10, 10, { colour: INK.soft });
+    name: FB.maker() ? "Maker's note" : 'Tell us', size: (tall, t, low = null) => tellPlaces(tall, t, low).size, opened(t) { made(); if (!t) box.press(); }, away() { box?.leave(); }, get writing() { return !!box?.on; }, report, state: () => ({ ...FB.state(), job: job(), fps: Math.round(fps), first: first.plain() }), names, FB,
+    paint(g, panel, { tall, touch: t, button, low = null }) {
+      P = panel; const R = made(), Q = tellPlaces(tall, t, low), on = FB.sharing(), done = /thank/.test(R.what.textContent); box.draw(g, P, Q.note, { does: () => box.press(), size: 12.5, empty: R.empty }); write(g, NO_NAMES, Q.names.x, Q.names.y + 10, 10, { colour: INK.soft });
       button(g, 'send', 'Send', Q.send.x, Q.send.y, Q.send.w, Q.send.h, false, () => { const had = box.text.trim(); R.send.click(); if (had && !box.text.trim()) { box.leave(); G.sounds.play('to hand'); } P.dirty = true; }); wrap(R.what.textContent, 10.5, Q.what.w).slice(0, 2).forEach((s, i, L) => write(g, s, Q.what.x, Q.what.y + Q.what.h / 2 + 5 - (L.length - 1) * 9 + i * 18, 10.5, { colour: done ? '#ffffff' : INK.text }));
       wrap('Share play data to help make the game better', 11, Q.ask.w).slice(0, 2).forEach((s, i, L) => write(g, s, Q.ask.x, Q.ask.y + Q.ask.h - 10 - (L.length - 1 - i) * 18, 11, { colour: INK.soft })); const half = (Q.share.w - 6) / 2, turn = (v) => () => { if (FB.sharing() !== v) R.share.click(); G.sounds.play('to hand'); P.dirty = true; };
       button(g, 'share1', 'On', Q.share.x, Q.share.y, half, Q.share.h, on, turn(true)); button(g, 'share0', 'Off', Q.share.x + half + 6, Q.share.y, half, Q.share.h, !on, turn(false)); wrap(SENDS, 10.5, Q.about.w).forEach((s, i) => write(g, s, Q.about.x, Q.about.y + 10.5 + i * 17.5, 10.5, { colour: INK.text }));
