@@ -14,9 +14,10 @@
 // Plain sums, tested with no page: rowOf(shapes, lamp), past(row, dx, dy, dz), glowAt(lamp, x, y, z). No three.js import: installLamps is handed it.
 import { BUILT, on as onDial } from './dials.js?v=7';
 
-// (comesOn: behind a trunk its shadow comes on over so many metres; round: how far light reaches round a face turned off it, and how much more of it lies on ground it only skims;
-// goes, often: one that is carried has its shadows worked out again each so many metres, no oftener than so many seconds; jump: put somewhere else, at once)
-export const LAMP = { most: 6, rays: 512, bias: 0.3, edge: 0.12, near: 0.06, again: 2.5, comes: 0.5, far: 130, high: 200, full: 3, comesOn: 0.9, round: 0.35, goes: 0.1, jump: 1, often: 0.06 };
+// (most1: what lies in its light sends back no more than about so much: beside a fire dark earth is lit up without a pale trunk burning out; comesOn: behind a trunk its shadow comes on over so many metres;
+// round: how far light reaches round a face turned off it, and how much more of it lies on ground it only skims; goes, often: one that is carried has its shadows worked out again each so many metres, no
+// oftener than so many seconds; jump: put somewhere else, at once)
+export const LAMP = { most: 6, rays: 512, bias: 0.3, edge: 0.12, near: 0.06, again: 2.5, comes: 0.5, far: 130, high: 200, full: 9, most1: 0.34, comesOn: 0.9, round: 0.35, goes: 0.1, jump: 1, often: 0.06 };
 const TAU = Math.PI * 2, f = (v) => (Number.isInteger(v) ? v + '.0' : String(v)), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 // what every shader reads: [how many, 0, 0, 0], and for each: [x, y, z, reach], [r, g, b, soft], [way x, y, z, cos of the half angle (-2: all round)]
 export const LAMPS = { all: new Float32Array(4 * (1 + 3 * LAMP.most)), walls: null };
@@ -27,9 +28,9 @@ export function installLamps(THREE) {
   // (one picture for every material: a copy of a material's settings copies a picture too, so this one gives itself)
   const T = new THREE.DataTexture(d, n, LAMP.most, THREE.RGBAFormat, THREE.FloatType); T.wrapS = THREE.RepeatWrapping; T.minFilter = T.magFilter = THREE.NearestFilter; T.generateMipmaps = false; T.needsUpdate = true; T.clone = () => T; T.name = 'lamps-walls'; LAMPS.walls = T;
   const add = (u) => { u.lampAll = { value: LAMPS.all }; u.lampWall = { value: T }; }; add(THREE.UniformsLib.fog); for (const k of Object.keys(THREE.ShaderLib)) { const u = THREE.ShaderLib[k].uniforms; if (u && u.fogColor) add(u); }
-  C.fog_pars_fragment += '\n' + GLSL; const LIT = '#ifdef USE_FOG\n  if (lampAll[0].x > 0.5) reflectedLight.directDiffuse += lampLight(cameraPosition + vAirWay, inverseTransformDirection(normal, viewMatrix), 0.0) * 0.31831 * material.diffuseColor;\n#endif\n';
+  C.fog_pars_fragment += '\n' + GLSL; const LIT = '#ifdef USE_FOG\n  if (lampAll[0].x > 0.5) reflectedLight.directDiffuse += lampOn(lampLight(cameraPosition + vAirWay, inverseTransformDirection(normal, viewMatrix), 0.0) * 0.31831 * material.diffuseColor);\n#endif\n';
   C.lights_fragment_end = LIT + C.lights_fragment_end;
-  C.tonemapping_fragment = '#if defined( LAMP_ALB ) && defined( USE_FOG )\n  if (lampAll[0].x > 0.5) gl_FragColor.rgb += lampLight(cameraPosition + vAirWay, LAMP_N, 1.0) * 0.31831 * LAMP_ALB;\n#endif\n' + C.tonemapping_fragment;
+  C.tonemapping_fragment = '#if defined( LAMP_ALB ) && defined( USE_FOG )\n  if (lampAll[0].x > 0.5) gl_FragColor.rgb += lampOn(lampLight(cameraPosition + vAirWay, LAMP_N, 1.0) * 0.31831 * LAMP_ALB);\n#endif\n' + C.tonemapping_fragment;
 }
 export const GLSL = `#ifdef USE_FOG
 uniform vec4 lampAll[${1 + 3 * LAMP.most}]; uniform highp sampler2D lampWall;
@@ -42,6 +43,8 @@ float lampClear(int i, vec3 d) {
   vec4 p = texture2D(lampWall, vec2((a0 + 0.5) / ${f(LAMP.rays)}, v)), q = texture2D(lampWall, vec2((a0 + 1.5) / ${f(LAMP.rays)}, v));
   return mix(lampPast(p.xy, d, r) * lampRound(p.zw, d, r), lampPast(q.xy, d, r) * lampRound(q.zw, d, r), a - a0);
 }
+// (what comes back of it from there: bright things less than their share, dark ones all of it)
+vec3 lampOn(vec3 c) { float m = max(c.r, max(c.g, c.b)) / ${f(LAMP.most1)}; return c / sqrt(1.0 + m * m); }
 // soft: a leaf (0 a thing with one face, 1 a leaf: lit from behind too)
 vec3 lampLight(vec3 p, vec3 n, float soft) {
   vec3 sum = vec3(0.0); int many = int(lampAll[0].x + 0.5);
