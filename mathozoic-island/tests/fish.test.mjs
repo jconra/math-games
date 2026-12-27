@@ -43,6 +43,8 @@ test('they swim in and out and never pop; never in step; off as you run up, back
   S.to(b, 4); run(14); assert.equal(S.near, 4); assert.ok(new Set(S.list.map((f) => f.h.toFixed(2))).size === 4 && new Set(S.list.map((f) => f.long.toFixed(3))).size === 4);
   S.step(dt, { x: 7, z: 0, speed: 4, wet: 0 }); assert.equal(S.near, 0, 'off at once'); run(1.2); assert.ok(S.list.every((f) => Math.hypot(f.x - b.x, f.z - b.z) > 1.3)); run(12); assert.equal(S.near, 4, 'and back');
   S.call(); run(6); S.call(); assert.ok(S.there); const f = S.taken(); assert.ok(f && !S.list.includes(f)); assert.equal(S.list.length, 3); S.to(b, 2); S.fright(1); run(16); assert.equal(S.near, 2, 'as many as there are left'); S.more(2); run(10); assert.equal(S.near, 4); S.let(); S.to(b, 2); run(10); assert.equal(S.near, 2); S.to(null); run(8); assert.equal(S.list.length, 0);
+  // (a small pool between shallows: they come all the same)
+  const pool = (x, z) => (Math.hypot(x - 3, z) < 1.3 ? 0.4 : Math.hypot(x - 3, z) > 2 && Math.hypot(x - 3, z) < 9 ? 0.5 : 0.05), Q = makeShoal(R, seq(5), pool); Q.to({ ...b, x: 3, z: 0, depth: 0.4 }, 3); for (let i = 0; i < 25 / dt; i++) Q.step(dt, far); assert.ok(Q.near >= 2, 'in a pool: ' + Q.near);
   assert.ok(jump < 4, 'no jump: ' + jump); assert.ok(grew < 0.05, 'nor a pop: ' + grew);
 });
 
