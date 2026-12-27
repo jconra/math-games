@@ -22,10 +22,10 @@ const SEEN = 160;
 import { SPECIES } from './species.js?v=37';
 import { TICK, TPD, secs } from './world.js?v=36';
 import { makeAnimal, fitGenes, fitMass, IDLE, WANDER, REST, FOLLOW, SHOW } from './animals.js?v=39';
-import { goTo, stop, wake, makeCall, WHY_STAYS } from './behaviour.js?v=39';
+import { goTo, stop, wake, makeCall, WHY_STAYS } from './behaviour.js?v=40';
 import { CALL_WARNING } from './runlog.js?v=37';
 import { eatsPlants } from './firstherd.js?v=7';
-import { folkOf, pressed, berryFood, hookEggs, phase, end, nearest, round, put, say } from './tame.js?v=3';
+import { folkOf, pressed, berryFood, hookEggs, phase, end, nearest, round, put, say } from './tame.js?v=4';
 
 const dice = (n, salt) => { const s = Math.sin(n * 12.9898 + salt * 78.233) * 43758.5453; return s - Math.floor(s); }, among = ([p, q], a, salt) => p + (q - p) * dice(a.id + a.tm.k++, salt);
 const kindOf = (id) => SPECIES.findIndex((s) => s.id === id);

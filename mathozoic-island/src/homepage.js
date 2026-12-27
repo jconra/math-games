@@ -6,7 +6,7 @@
 import { Panel } from '../../labs/holo-ui/holo.js?v=5';
 import { drawFrame, drawButton, outline, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
-import { LOOKS, SHEET } from './slidepaint.js?v=5';
+import { LOOKS, SHEET } from './slidepaint.js?v=6';
 
 // ── drawn ── everything goes one under another, so that one drawing serves a wide screen and a phone held upright
 export function makeDesk({ tall = false, touch = false } = {}) {

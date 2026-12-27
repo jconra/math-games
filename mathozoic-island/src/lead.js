@@ -104,7 +104,7 @@ export function makeLead(G, had = {}) {
     if (S.mount?.on && on.has(S.mount.on)) let_(on.get(S.mount.on), 'follow');          // (you got up on it)
     for (const r of [...on.values()]) {
       r.acc += dt; if (r.k < 1 && !(J && J.id === r.id && J.what === 'loop')) r.k = 1;
-      if ((r.look -= dt) <= 0) { r.look = 0.25; const near = Math.hypot(r.q.x - me.pos.x, r.q.z - me.pos.z) < 90; r.shapes = near ? ways.near(r.q.x, r.q.z).filter((s) => !(r.A.long > 3 && (s.low || (s.r < 0.12 && !s.half)))) : []; r.shapes.push({ x: G.lab.x, z: G.lab.z, r: G.lab.r }); }
+      if ((r.look -= dt) <= 0) { r.look = 0.25; const near = Math.hypot(r.q.x - me.pos.x, r.q.z - me.pos.z) < 90; r.shapes = near ? ways.near(r.q.x, r.q.z).filter((s) => s.beast !== r.id && !(r.A.long > 3 && (s.low || (s.r < 0.12 && !s.half)))) : []; r.shapes.push({ x: G.lab.x, z: G.lab.z, r: G.lab.r }); }
       const folk = [{ x: partner.pos.x, z: partner.pos.z, r: 0.3 }, { x: me.pos.x, z: me.pos.z, r: 0.34 }], shapes = [...r.shapes, ...folk]; let s;
       if (r.how === 'lead') {
         // (into the lab, up a ladder or over a bridge you go without it: the end is let fall, and it waits; near it again you have the rope in your hand)

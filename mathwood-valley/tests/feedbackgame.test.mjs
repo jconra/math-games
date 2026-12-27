@@ -19,7 +19,7 @@ function fetcher() {
 const page = (written, resolved) => ({ querySelector: (q) => (q === 'script[src*="main.js"]' ? { src: resolved, getAttribute: (k) => (k === 'src' ? written : null) } : null) });
 
 test('the games: each page and lab says its own game; anything else is Mathwood\'s', () => {
-  assert.deepEqual(GAMES.map((g) => g.id), ['mathwood', 'pi-nebula']);
+  assert.deepEqual(GAMES.map((g) => g.id), ['mathwood', 'pi-nebula', 'mathozoic-island']);
   assert.equal(gameOf('https://math-games.jconra.com/pi-nebula/src/main.js?v=111'), 'pi-nebula');
   assert.equal(gameOf('http://127.0.0.1:8985/pi-nebula/labs/planet/main.js?v=33'), 'pi-nebula');
   assert.equal(gameOf('https://math-games.jconra.com/mathwood-valley/src/main.js?v=81'), 'mathwood');

@@ -26,19 +26,20 @@ import { MEMORY, DIALS, TABLES, K, setDials, sceneOf } from './quality.js?v=15';
 import { makeOpening, TIMES } from './opening.js?v=2';
 import { makeMeeting, turnsTo, LATE, TALK, LEAD } from './meeting.js?v=2';
 import { roundOff, makeWay, makeGuide, makeArrive, makeWayRound } from './guide.js?v=3';
-import { makeFollow } from './follow.js?v=4';
-import { makeComes } from './comes.js?v=1';
+import { makeFollow } from './follow.js?v=5';
+import { makeComes } from './comes.js?v=2';
+import { freeView } from './roundus.js?v=1';
 import { within, clearOfDoor, makeWatcher, makeStepIn, makeInside, makeAfterYou, through, INSIDE } from './control.js?v=4';
 import { OUT, makeWays, spotNear, roomFor } from './stops.js?v=11';
 import { makeDoor, offer, DOOR } from './door.js?v=3';
 import { makeHands } from './hand.js?v=1';
 import { makeSlope } from './slope.js?v=1';
 import { setHold } from '../../pi-nebula/src/moves.js';
-import { makePeople, turnTo } from './people.js?v=10';
+import { makePeople, turnTo } from './people.js?v=11';
 import { makeView, VIEW } from './view.js?v=5'; import { CAM } from '../../pi-nebula/src/chase.js'; import { makeTalkView, headingFor } from './talkview.js?v=1';
 import { makeSigns } from './signs.js?v=8';
 import { makeSounds, throughDoor } from './sounds.js?v=14';
-import { makeFeet, surfaceOf } from './feet.js?v=3';
+import { makeFeet, surfaceOf } from './feet.js?v=4';
 import { partOf, makeShade, ghost } from './light.js?v=3';
 import { makeCarry, nameOf } from './carry.js?v=13';
 import { RULES } from './rules.js?v=10';
@@ -46,7 +47,7 @@ import { openSave, makeSaver } from './save.js?v=9';
 import { makeGather } from './gather.js?v=19';
 import { STAGE, MELT } from './stage.js?v=5'; import { makeLight } from './scare.js?v=2'; import { openSettings } from './settings.js?v=1';
 // (who the two of you are, and up from the table: the start menu's)
-import { CAST, other } from './cast.js?v=4'; import { wayFrom, narrow, aroundTable } from './chairs.js?v=2'; import { makeRising } from './rising.js?v=2';
+import { CAST, other } from './cast.js?v=5'; import { wayFrom, narrow, aroundTable } from './chairs.js?v=2'; import { makeRising } from './rising.js?v=2';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), canvas = $('c'), HOLD = Q.has('hold'), clamp = THREE.MathUtils.clamp;
 const TRY = Q.has('at') && !Q.has('save'), SAVE = openSave({ rules: RULES, fresh: STAGE.fresh || Q.has('at'), you: Q.get('you'), id: STAGE.player }), BACK = SAVE.island, NEW = STAGE.on && !BACK /* (a new game, made behind its slides; a saved one is made behind "Welcome back") */, LANDED = landing(Q.has('place') ? +Q.get('place') : BACK ? BACK.place : Q.has('at') || HOLD ? 0 : null) /* (a new game: anywhere; a rig's: the first) */, words = (t) => { t = t.replace(/…$/, ''); if ($('waitwords').textContent !== t) $('waitwords').textContent = t; };
@@ -106,7 +107,7 @@ for (const [id, n] of listOf('give')) carry.give(id, n);
 const gather = makeGather({ scene, camera, canvas, input, me, partner, view, ways, carry, sounds, isle: () => (lab.S.after ? isle : null), centre: [LANDED.x, LANDED.y, LANDED.z, 13], player: SAVE.player, floor: floorOf, math: Q.has('math') ? Q.get('math') !== '0' : BACK ? BACK.math : true, begun: BACK?.begun, saved: () => saver?.touch() }); gather.signPanel = signs.prompt.panel;
 // THE MAP (map.js): the small round one in a corner from the moment you are out, the large one on M. It stands on carry's own screen of light, and is stepped and drawn there
 import { makeIslandMap } from './map.js?v=8';
-carry.map = makeIslandMap({ carry, input, canvas, renderer, view, me, partner, name: people.name, isle: () => isle, out: () => opening.step === 'out', asking: () => gather.ask.isOpen || !!systems?.busy || gather.more.some((m) => m.page), place: { x: LANDED.x, z: LANDED.z, r: 12.3 }, play: (n) => sounds.play(n), had: BACK && HERE ? BACK.map || 'before' : null });
+carry.map = makeIslandMap({ carry, input, canvas, renderer, view, me, partner, name: people.name, isle: () => isle, out: () => opening.step === 'out', asking: () => gather.ask.isOpen || (!!systems?.busy && !systems.of.weapons?.brief) /* (a stab is over in a moment: the small map stays for it) */ || gather.more.some((m) => m.page), place: { x: LANDED.x, z: LANDED.z, r: 12.3 }, play: (n) => sounds.play(n), had: BACK && HERE ? BACK.map || 'before' : null });
 { const keeps = SAVE.write; SAVE.write = (s) => keeps({ ...s, map: carry.map.plain() }); }          // (what of the island is known: map.js)
 
 // ── 3. where everyone is ──
@@ -136,7 +137,7 @@ const wayTo = (a, b) => { const y = places.window.at.y, w = walls.path(v0.set(a[
 const beside = places.window.beside.map((q) => { const [x, z] = planOf(q); return wayTo(flat(P3([0.05, 0, 8.35])), flat(q)) ? flat(q) : flat(P3([x - 0.1 * Math.sign(x), 0, z + 0.1])); });
 // (the same, worked out a few thousandths of a second at a time: with you in the doorway there may be none, and that takes long to find out)
 const seekTo = (a, b, clearOf, off) => { const y = places.window.at.y, P = walls.plan(new THREE.Vector3(a[0], y, a[1]), new THREE.Vector3(b[0], y, b[1]), { most: 2000, avoid: (x, z) => Math.hypot(x - clearOf[0], z - clearOf[1]) < off }); return { step: (ms) => P.step(ms), get way() { return P.way && !P.way.short ? P.way.map(flat) : null; } }; };
-const arrive = makeArrive({ spots: [...beside, flat(P3([0.05, 0, 8.35])), flat(byDoor)], path: wayTo, there: (p) => clearOfDoor(planOf({ x: p[0], y: 0, z: p[1] })) }), watcher = makeWatcher(), stepIn = makeStepIn(), comes = makeComes({ follow: after, clear: (ax, az, bx, bz) => ways.clear(ax, az, bx, bz, floorOf(ax, az)) }), inside = makeInside({ spots: [...byDoors, ...beside], path: seekTo }), toDoor = makeInside({ spots: byDoors, path: seekTo, passes: [INSIDE.clear], keeps: true });
+const arrive = makeArrive({ spots: [...beside, flat(P3([0.05, 0, 8.35])), flat(byDoor)], path: wayTo, there: (p) => clearOfDoor(planOf({ x: p[0], y: 0, z: p[1] })) }), watcher = makeWatcher(), stepIn = makeStepIn(), clearFor = (ax, az, bx, bz) => ways.clear(ax, az, bx, bz, floorOf(ax, az)), comes = makeComes({ follow: after, clear: clearFor }), inside = makeInside({ spots: [...byDoors, ...beside], path: seekTo }), toDoor = makeInside({ spots: byDoors, path: seekTo, passes: [INSIDE.clear], keeps: true });
 // (TO YOUR PARTNER, WHATEVER STANDS BETWEEN: the table with its chairs is one smooth shape to walk along (chairs.js, stops.js W.round), and pushed on toward them while something
 // holds you up you are walked round it: guide.js makeWayRound)
 ways.round = aroundTable(places.seats.map((s) => ({ at: planOf(s.at), heading: s.heading - LANDED.heading }))).map(([x, z]) => flat(P3([x, 0, z])));
@@ -181,7 +182,7 @@ function moveDoor() {
 }
 const eyes = () => view.turnTo(!view.own);
 $('eyes').onclick = () => input.press('KeyV'); $('bag').onclick = () => input.press('KeyI');
-input.onPick((p) => { const r = canvas.getBoundingClientRect(); if (carry.pressed(p.x - r.left, p.y - r.top, p.touch) || gather.pressed(p.x - r.left, p.y - r.top, p.touch)) return; if (signs.hit(camera, p.x - r.left, p.y - r.top, W, H, p.touch ? 26 : 6)) input.press('KeyE'); });
+input.onPick((p) => { const r = canvas.getBoundingClientRect(); if (gather.over?.(p.x - r.left, p.y - r.top)) return; /* (the row of your weapons is there: weapons.js) */ if (carry.pressed(p.x - r.left, p.y - r.top, p.touch) || gather.pressed(p.x - r.left, p.y - r.top, p.touch)) return; if (signs.hit(camera, p.x - r.left, p.y - r.top, W, H, p.touch ? 26 : 6)) input.press('KeyE'); });
 document.addEventListener('visibilitychange', () => { if (pushed) isle.pause(document.hidden || (covered && STAGE.on)); if (document.hidden) saver?.now(); }); addEventListener('pagehide', () => saver.now());
 // THE SAVE (save.js): by itself, from the moment you are out. After ?new the word goes out of the address, or the page opened again would begin again
 const plain = () => ({ ...(BACK || {}), inv: carry.pack(), hand: craft?.put.hand || carry.hand, vital: { ...carry.vital }, at: { x: me.pos.x, y: me.pos.y, z: me.pos.z, heading: me.heading, yaw: view.yaw, own: view.own || !!craft?.put.own }, place: LANDED.n, day: carry.needs.day, hour: isle.hour, math: gather.math, door: door.open, lying: [...carry.ground.plain(), ...gather.lying()], begun: gather.begun(), scare: scare(), world: isle.saved ? isle.saved() : (HERE && BACK.world) || null });
@@ -245,8 +246,10 @@ function partnerStep(dt) {
   inside.forget();
   const doorway = Math.abs(planOf(partner.pos)[1] - 10) < 1.2 || Math.abs(planOf(me.pos)[1] - 10) < 1.2;
   if (st === 'door' || (st === 'out' && opening.t < 1.6)) { const g = toDoor.step(dt, { me: flat(partner.pos), you: flat(me.pos), look: view.yaw }); people.walk(dt, partner, g.v ? g.to : null, g.v, { face: st === 'out' ? lab.heading(0) : face(partner, doorAt), others }); people.heed(partner, st === 'out' ? v1.copy(doorAt).addScaledVector(towards, 9).setY(doorAt.y + 2.2) : clock % 6 < 2.2 ? whoAt('you') : v1.copy(doorAt).setY(doorAt.y + 1.3)); return; }
-  { const g = gather.mate(dt); if (g) { stood4 = 0; turned = null; comes.forget(); after.track(me.pos); people.walk(dt, partner, g.to, g.v, { face: g.face, others }); people.heed(partner, g.look); return; } }
-  const g = comes.step(dt, { you: { x: me.pos.x, z: me.pos.z, heading: me.speed > 0.3 ? me.heading : view.yaw, speed: me.speed }, me: partner.pos, slim: upright(), sight: { eye: flat(camera.position), yaw: view.yaw }, inView, turning: !!partner.turning?.on });
+  // (the animal you ride, or are getting up on: beside it, off its legs and its ladder; and never in the way from the eye to you: roundus.js)
+  const R = systems?.of.tame?.mount?.ride, by = R ? { x: R.at.x, z: R.at.z, heading: R.at.h, half: R.A.half, r: R.A.r, v: R.at.v, gets: R.state !== 'on', side: R.plan?.side || 1, at: R.plan?.to } : null, sight = view.own ? null : { eye: flat(camera.position), yaw: view.yaw };
+  { let g = gather.mate(dt); if (g) { if (sight && !partner.low && !partner.moves.bed && !systems?.of.danger?.busy && !systems?.of.home?.room?.inside && !systems?.of.home?.room?.busy) { const q = freeView({ x: partner.pos.x, z: partner.pos.z, heading: partner.heading }, g.to ? { x: g.to[0], z: g.to[1], v: g.v } : null, { sight, you: me.pos, clear: clearFor, keep: after }); if (!q !== !g.to || (q && (q.x !== g.to[0] || q.z !== g.to[1]))) g = { ...g, to: q ? [q.x, q.z] : null, v: q ? q.v : 0 }; } stood4 = 0; turned = null; comes.forget(); after.track(me.pos); people.walk(dt, partner, g.to, g.v, { face: g.face, others }); people.heed(partner, g.look); return; } }
+  const g = comes.step(dt, { by, you: { x: me.pos.x, z: me.pos.z, heading: by ? by.heading : me.speed > 0.3 ? me.heading : view.yaw, speed: by ? by.v : me.speed }, me: { x: partner.pos.x, z: partner.pos.z, heading: partner.heading }, slim: upright(), sight: { eye: flat(camera.position), yaw: view.yaw }, inView, turning: !!partner.turning?.on });
   // (left far behind, and out of sight: on again from your own tracks, comes.js)
   if (g && g.leap) { const [x, z] = g.leap; partner.place(new THREE.Vector3(x, walls.floorAt(x, z, me.pos.y + 6, 12) ?? isle.heightAt(x, z), z), face({ pos: { x, z } }, me.pos)); return; } const f = g;
   // (stood a moment, they turn once to about where you are looking, if they stopped facing well away from it)
@@ -259,6 +262,7 @@ const inView = (x, z) => { const dx = x - camera.position.x, dz = z - camera.pos
 const idle = { t: 0, at: new THREE.Vector3(), kind: '' };
 function idleLook(dt, walking) {
   idle.t -= dt; if (idle.t <= 0) { idle.t = 2 + Math.random() * 4; const near = ways.wading ? isle.near(partner.pos.x, partner.pos.z, 45).animals.sort((a, b) => Math.hypot(a.x - partner.pos.x, a.z - partner.pos.z) - Math.hypot(b.x - partner.pos.x, b.z - partner.pos.z))[0] : null, r = Math.random(); idle.kind = near && r < 0.55 ? 'animal' : r < 0.8 ? 'you' : 'away'; idle.near = near; const a = partner.heading + (Math.random() - 0.5) * 1.6; idle.at.set(partner.pos.x + Math.sin(a) * 12, partner.pos.y + 1.2 + Math.random(), partner.pos.z + Math.cos(a) * 12); }
+  { const h = systems?.of.danger?.heard; if (h) return people.heed(partner, v1.copy(h)); }          // (something at the wall: they look round at it, clawed.js)
   if (walking) return people.heed(partner, null); if (idle.kind === 'animal' && idle.near) idle.at.set(idle.near.x, idle.near.y + idle.near.long * 0.35, idle.near.z); people.heed(partner, idle.kind === 'you' ? whoAt('you') : idle.at);
 }
 // what a person's foot is on
@@ -337,7 +341,7 @@ function step(dt, ext = null) {
   $('flash').style.display = white ? 'block' : 'none'; $('flash').style.opacity = white;
   // the sign at the door, the marker, the ears
   const p = planOf(me.pos), [ax, az] = view.ahead(), dx = doorAt.x - me.pos.x, dz = doorAt.z - me.pos.z, dl = Math.hypot(dx, dz) || 1, just = door.where(p, [0, 10]); offered = opening.after('door') && lab.S.after && !hands.on && !carry.open && !craft?.up && !systems?.busy ? offer({ door: [0, 10], moving: door.moving, open: door.open, p, facing: (ax * dx + az * dz) / dl, just, still: me.speed < 0.25, others: [planOf(partner.pos)] }) : null;
-  doorSign.copy(doorAt).setY(doorAt.y + 1.25); camera.updateMatrixWorld(); const apart = Math.hypot(partner.pos.x - me.pos.x, partner.pos.z - me.pos.z); marked = apart > (marked ? 2.6 : 3.6) || (arrive.done && late > 3 && !opening.after('dark'));      // (over them so you can find them: not while they walk beside you)
+  doorSign.copy(doorAt).setY(doorAt.y + 1.25); camera.updateMatrixWorld(); const apart = Math.hypot(partner.pos.x - me.pos.x, partner.pos.z - me.pos.z); marked = apart > (marked ? 2.6 : 3.6) || (input.touch && opening.step === 'out' && gather.near?.kind !== 'mate') /* (by thumb it is how they are asked, orders.js: there wherever their own sign is not) */ || (arrive.done && late > 3 && !opening.after('dark'));      // (over them so you can find them: not while they walk beside you)
   carry.update(dt, { hour: pushed && isle ? isle.hour : null, mate: partner.pos }); gather.update(dt, { W, H }); systems?.step(dt);
   if (!saver.on && !TRY && opening.step === 'out' && !held) saver.start(!!BACK); saver.tick(dt, me.speed > 0.1);
   signs.update(dt, camera, H, { use: offered ? { at: doorSign, up: 0, key: input.touch ? 'Tap' : 'E', text: offered === 'open' ? 'Open the door' : 'Shut the door' } : hands.on || systems?.busy ? null : gather.sign, partner: { at: v2.set(partner.pos.x, partner.drawnY + 2.0 - (systems?.of.danger?.sinks || 0), partner.pos.z), doing: systems?.of.orders?.doing || '', close: !!systems?.of.orders?.doing, on: opening.after('follow') && opening.step !== 'flash' && white === 0 && !held && (marked || !!systems?.of.orders?.speaks) && !systems?.of.orders?.busy && !carry.open && !(carry.hungry.panel.want && Math.hypot(partner.pos.x - carry.over.x, partner.pos.z - carry.over.z) < 5), words: inSight(v2) } });

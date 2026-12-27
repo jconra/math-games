@@ -44,7 +44,7 @@ export function crowdOf(V, others, aspect) {
   return sum;
 }
 // where someone's head really is as they sit: they lean back in the chair, a hand's breadth behind the place the seat's plan gives (measured on all five, 2026-12-27); who stands, or leans in over the table, is where it says
-export const leansBack = (C, head, faces) => (C.stand || C.hands === 'one' ? head : [head[0] - Math.sin(faces) * 0.1, head[1], head[2] - Math.cos(faces) * 0.1]);
+export const leansBack = (C, head, faces) => (C.stand || C.leans ? head : [head[0] - Math.sin(faces) * 0.1, head[1], head[2] - Math.cos(faces) * 0.1]);
 // THE TWO PLANTS at the screen's wall (labs/wormhole/rooms/conf.js: the middle of each on the plan, how far its leaves reach, how high): a leaf right behind a head looks as if it grew out of the hair.
 //   leavesAt(eye, head) -> 0 (well beside the head, or wholly hidden by it) to 1 (right behind it, and to be seen over it or beside it)
 export const PLANTS = [{ at: [-4.9, -19.0], r: 0.35, top: 1.76 }, { at: [4.9, -19.2], r: 0.36, top: 1.29 }];
@@ -89,10 +89,10 @@ function framed(e, H, corners, aspect, upright) {
   const h = on(H), wide = (Math.max(...pts.slice(0, 4).map((p) => p[0])) - Math.min(...pts.slice(0, 4).map((p) => p[0]))) / (2 * half * aspect);
   return { yaw, pitch, fov: Math.max(12, fov), side, covers, wide, face: L.tall / d / (2 * half), faceAt: 0.5 - h[1] / (2 * half), faceX: 0.5 + h[0] / (2 * half * aspect) };
 }
-// THE SCREEN FROM SOMEWHERE: looked at from `eye`, as near as shows all of its picture whatever the window's shape (as the first slide is seen: start.js)
+// THE SCREEN FROM SOMEWHERE: looked at from `eye`, as near as shows all of its picture whatever the window's shape (as the first slide is seen: start.js); part: only from here to there across it, 0 to 1
 const MIDDLE = [-0.07, 1.86, -19.7];
-export function screenFrom(eye, aspect) {
-  const [yaw, pitch] = angles(eye, MIDDLE); let a = 0, b = 0; for (const x of PX) for (const y of PY) { const p = [x, y, PZ], dx = p[0] - eye[0], dy = p[1] - eye[1], dz = p[2] - eye[2], f = -dz * Math.cos(yaw) + dx * Math.sin(yaw), r = dx * Math.cos(yaw) + dz * Math.sin(yaw), ff = f * Math.cos(pitch) + dy * Math.sin(pitch), u = dy * Math.cos(pitch) - f * Math.sin(pitch); a = Math.max(a, Math.abs(r / ff)); b = Math.max(b, Math.abs(u / ff)); }
+export function screenFrom(eye, aspect, part = null) {
+  const px = part ? part.map((k) => PX[0] + (PX[1] - PX[0]) * k) : PX, [yaw, pitch] = angles(eye, part ? [(px[0] + px[1]) / 2, MIDDLE[1], MIDDLE[2]] : MIDDLE); let a = 0, b = 0; for (const x of px) for (const y of PY) { const p = [x, y, PZ], dx = p[0] - eye[0], dy = p[1] - eye[1], dz = p[2] - eye[2], f = -dz * Math.cos(yaw) + dx * Math.sin(yaw), r = dx * Math.cos(yaw) + dz * Math.sin(yaw), ff = f * Math.cos(pitch) + dy * Math.sin(pitch), u = dy * Math.cos(pitch) - f * Math.sin(pitch); a = Math.max(a, Math.abs(r / ff)); b = Math.max(b, Math.abs(u / ff)); }
   return { eye, yaw, pitch, fov: clamp(2 * Math.atan(Math.max(a * 1.045 / aspect, b * 1.38)) / R, 30, 100) };
 }
 // ...and from someone's own chair: from their eyes, or where they would lean to if a head is in the way of it

@@ -457,7 +457,8 @@ void main() {
   #else
   gl_FragColor = vec4(col * uTint, a);
   #define LAMP_ALB (alb * uTint)
-  #define LAMP_N N
+  #define LAMP_N normalize(N + Nc * 1.4 * bark)          /* (a lamp close by, low down, would make black bars of the bark's whole relief) */
+  #define LAMP_SOFT (1.0 - bark)
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -539,6 +540,7 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
   #define LAMP_ALB (alb * uTint)
   #define LAMP_N N
+  #define LAMP_SOFT 0.6
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -663,6 +665,7 @@ void main() {
   gl_FragColor = vec4(col * uTint, a);
   #define LAMP_ALB (alb * uTint)
   #define LAMP_N N
+  #define LAMP_SOFT leaf
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>

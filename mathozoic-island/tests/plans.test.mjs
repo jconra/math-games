@@ -4,7 +4,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { makePlans, handy, TIERS, MAKES } from '../src/plans.js'; import { FENCES } from '../src/rules_things.js?v=5'; const EACH = FENCES.wood.wood, STONES = FENCES.stone.rock;
 import { pockets, makeWay } from '../src/pens.js'; import { inFront } from '../src/reach.js';
 import { fence as labSum, sides, long } from '../../labs/holo-ui/logic.js?v=8';
-import { makeFencing } from '../../labs/dino/fencing.js?v=7'; import { widthOf, fitted } from '../../labs/holo-ui/type.js?v=3'; import { readFileSync } from 'node:fs';
+import { makeFencing } from '../../labs/dino/fencing.js?v=8'; import { widthOf, fitted } from '../../labs/holo-ui/type.js?v=3'; import { readFileSync } from 'node:fs';
 
 const LAB = { x: 0, z: 0, r: 12.5, door: [0, 17] };
 // an island of level ground, with the trees and boulders it is given
@@ -127,4 +127,9 @@ test('the next piece is seen from where you stand before the wall you have just 
 test('whatever the panel says goes on its one line, never past its edge', () => {
   const src = readFileSync(new URL('../src/base.js', import.meta.url), 'utf8'), a = src.indexOf('function sayOf()'), body = src.slice(a, src.indexOf('const book', a)), T = [...body.matchAll(/"([^"\n]*)"|'([^'\n]*)'/g)].map((m) => m[1] || m[2] || '').filter((t) => t.length > 8).map((t) => (t[0] === ' ' ? 'Click' + t : t)); assert.ok(T.length > 14, String(T.length)); T.push('88 more big stones to gather', '12 trees, 11 boulders in the way', 'Bring big stones to it to build');
   for (const t of T) assert.ok(widthOf(t, fitted(t, 10, 210)) <= 211, `past the edge: ${t}`);
+});
+test('a piece broken out of what stood is told from one never built: its light is another, by day and after a save, till it stands again; one taken down by hand is only light', () => {
+  const SH = { plan: 0, next: 1, barred: 2, lit: 3, stands: 4, gone: 5 }, P = plans(); draw(P, RING); P.click(RING[0]); const R = P.runs[0], bay = (Q, n) => Q.light(SH).bays.find((b) => Math.hypot(b[0][0] - Q.runs[0].pieces[n].a[0], b[0][1] - Q.runs[0].pieces[n].a[1]) < 1e-6 && !Q.runs[0].pieces[n].built)?.[2]; for (const n of [0, 1, 2, 4]) assert.ok(P.build(R, n), n);
+  P.I.api.takeDown([R.pieces[1].id]); P.look(); assert.ok(R.pieces[1].gone && !R.pieces[3].gone); assert.equal(bay(P, 1), SH.gone); assert.equal(bay(P, 3), SH.plan); P.look(); assert.ok(R.pieces[1].gone, 'and stays so');
+  const Q = makePlans({ fence: P.I.api, lab: LAB, saved: JSON.parse(JSON.stringify(P.plain())) }); assert.ok(Q.runs[0].pieces[1].gone && !Q.runs[0].pieces[3].gone); assert.ok(P.build(R, 1)); P.look(); assert.ok(!R.pieces[1].gone); assert.ok(!('b' in P.plain().runs[0]), 'nothing of it is kept'); P.down(R, 0); assert.ok(R.pieces.every((p) => !p.gone)); assert.equal(bay(P, 0), SH.plan);
 });
