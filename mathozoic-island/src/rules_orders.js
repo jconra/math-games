@@ -15,7 +15,7 @@ export const ORDERS = {
   // metres a second: out to the work, and back with a load; running home from something that hunts
   pace: { out: 2.5, home: 1.7, flee: 5.4, slow: 1.25 },
   // STAND-IN: a meat eater this near them on their job and they run home, metres; and go back to it when it has been this far off for so many seconds
-  flee: { at: 15, off: 32, secs: 7 },
+  flee: { at: 15, off: 32, secs: 7, sees: 45 },          // (sees: one that is after them they notice from so far)
   // STAND-IN: the hours it grows dark and is light again (they stop gathering then, unless they were asked in the dark)
   dark: [19.3, 5.6],
   // KEEP WATCH. STAND-IN: how far they see something coming, metres, by day and in the dark; how long between two calls about the same animal, seconds; how far from the lab the best view is looked for
@@ -24,8 +24,9 @@ export const ORDERS = {
   build: { piece: 1.15, clear: 5 },
   // A HINT, now and then, from whoever leads (rules.js who.titles; next.js). DECIDED: "if you choose to be the lab assistant and your partner to be captain or something then they would be more inclined to guide you
   // by asking you to do stuff ... if you picked yourself to be captain and them as a lab assistant then they would be receptive to following orders." `on: false` here switches every hint off.
-  // STAND-IN: seconds of quiet before the first, and between two (a partner above you; one like you: `alike` times as long; one below you never hints, only warns), how long after one that you have done as they said (`done`), and how long you go another way before they give up leading; how far off they still lead you to iron, metres
-  hints: { on: true, first: 40, every: 200, done: 75, alike: 1.8, shows: 7, leads: 9, ore: 260 },
+  // STAND-IN: seconds of quiet before the first, and between two (a partner above you; one like you: `alike` times as long; one below you never hints, only warns), how long after one that you have done as they said (`done`), and how long you go another way before they give up leading; how far off they still lead you to iron, and to a tree your axe goes through, metres.
+  // The very first steps, till the first axe is made, are told by any partner, one below you too (next.js FIRST)
+  hints: { on: true, first: 17, every: 200, done: 75, alike: 1.8, shows: 7, leads: 9, ore: 260, wood: 60 },
   // WHO IS ABOVE WHOM: STAND-IN: captain above all, lab assistant below all, the rest alike
   ranks: { Captain: 3, 'Head researcher': 3, 'Field guide': 2, Doctor: 2, Engineer: 2, Researcher: 2, 'Lab assistant': 1 },
   // STAND-IN: this near, metres, they stop what they are at and turn to you while you ask
@@ -34,7 +35,7 @@ export const ORDERS = {
   helps: { full: 0.94, crate: 30, hungry: 25, hands: 5, every: 40 },
   // the marker over them says what they are doing: these words
   taps: { far: 14, help: 2.6, ms: 350, px: 14 },          // (a tap on your partner: from so far off, metres; near enough to help them up; no longer than so many thousandths of a second, and moved no more than so many points)
-  doing: { wait: 'Waiting here', wood: 'Gathering wood', stone: 'Gathering stones', stick: 'Gathering sticks and vines', berries: 'Picking berries', ore: 'Digging ore', build: 'Building', watch: 'Keeping watch', flee: 'Running home', home: 'Bringing it home', hurt: "I'm hurt" },
+  doing: { wait: 'Waiting here', wood: 'Gathering wood', stone: 'Gathering stones', stick: 'Gathering sticks and vines', berries: 'Picking berries', ore: 'Digging ore', build: 'Building', watch: 'Keeping watch', flee: 'Running home', in: 'Safe at home', night: 'Home till morning', toyou: 'Coming to you', byyou: 'Staying with you', away: 'Getting away', back: 'Going back', home: 'Bringing it home', hurt: "I'm hurt" },
 };
 export const isDark = (h, R = ORDERS.dark) => h >= R[0] || h < R[1];
 export const rankOf = (title) => ORDERS.ranks[title] ?? 2;

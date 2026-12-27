@@ -47,7 +47,7 @@ export function makeJobs(G, { M, R, say, done }) {
 
   // ── what is near: a hunter ── (friendly: there are none; one that is yours, asleep of your darts or shut in by the wall is none)
   const hunts = (a) => a.meat && a.air < 3 && !a.young && a.long > 1.4 && !calm(isle, a.id), afraid = () => G.scare() !== 'friendly';
-  function hunter(r) { let best = null, least = r; const p = pos(); for (const a of isle.near(p[0], p[1], r, 'animals').animals) if (hunts(a)) { const d = Math.hypot(a.x - p[0], a.z - p[1]) - a.half; if (d < least) { least = d; best = a; } } return best; }
+  function hunter(r, p = pos()) { let best = null, least = r; for (const a of isle.near(p[0], p[1], r, 'animals').animals) if (hunts(a)) { const d = Math.hypot(a.x - p[0], a.z - p[1]) - a.half; if (d < least) { least = d; best = a; } } return best; }
 
   // ── where things go ── the nearest crate that counts at the base and has room; or null
   const crates = () => { const s = S(); return s ? s.crates(front).filter((c) => len([c.b.x, c.b.z], J?.at || front) < 90) : []; }, crateFor = (id, n = 1) => { let best = null, least = 1e9; for (const c of crates()) if (room(c.box, id) >= Math.min(n, 1)) { const d = len([c.b.x, c.b.z], pos()); if (d < least) { least = d; best = c; } } return best; }, crateWith = (id, n = 1) => crates().filter((c) => count(c.box, id) >= 1).sort((a, b) => (count(b.box, id) >= n) - (count(a.box, id) >= n) || len([a.b.x, a.b.z], pos()) - len([b.b.x, b.b.z], pos()))[0] || null;
@@ -185,7 +185,7 @@ export function makeJobs(G, { M, R, say, done }) {
     if (near) { const id = 'watch' + near.id, t = called.get(near.id) ?? -1e9; J.sees = near; carry.map?.mark?.(id, { x: near.x, z: near.z, kind: 'spot', name: near.name || 'A hunter', quiet: marks.has(near.id) }); marks.set(near.id, now); if (now - t > R.watch.again && say(least < 24 ? 'look out' : 'its watching us')) called.set(near.id, now); } else J.sees = null;
     for (const [k, t] of marks) if (now - t > 6) { marks.delete(k); carry.map?.unmark?.('watch' + k); if (now - (called.get(k) ?? -99) < 90 && !marks.size) say('its gone'); }
   }
-  const W1 = { pick(dt, o) { J.state = 'stands'; idle(dt, o); }, stands(dt, o) { if (len(pos(), J.at) > 2.2) { const w = go(dt, o, J.at, { near: 0.5, v: 1.5 }); if (w === 'lost') J.at = pos(); return; } if (W.goal) W.stop(); idle(dt, o); } };
+  const W1 = { pick(dt, o) { J.state = 'stands'; idle(dt, o); }, stands(dt, o) { const d = len(pos(), J.at); J.goes = d > (J.goes ? 0.6 : 2.2); if (J.goes) { if ((J.rests = (J.rests || 0) - dt) > 0) return idle(dt, o); const w = go(dt, o, J.at, { near: 0.5, v: d > 7 ? R.pace.out : 1.5 }); if (w === 'lost') { /* (an animal lies before the gate: again in a while. Only when that has not helped do they stay where they are) */ if ((J.lost = (J.lost || 0) + 1) > 8) { J.at = pos(); J.lost = 0; } else { J.rests = 6; W.stop(); } } return; } J.lost = 0; if (W.goal) W.stop(); idle(dt, o); } };
   const KIND = { gather: G1, build: B1, watch: T1, wait: W1 }; G1.t = 0;
 
   // ── broken off in the middle of something ── nothing of it is lost: the logs on their way are theirs again, and a tree that is going over is still cut up, and lies there as a heap
@@ -193,22 +193,40 @@ export function makeJobs(G, { M, R, say, done }) {
   function breaks() { M.stop(); W.stop(); if (!J) return; if (J.rest) { heap(J.rest.n, J.rest.x, J.rest.z); J.rest = null; } if (J.fall && J.state === 'falls') lying.push({ f: J.fall, t: 0, J }); if (J.state === 'lays' && !J.laid) into(J.P.c.id, J.P.c.n); Object.assign(J, { fall: null, thing: null, box: null, laid: false, to: null, state: 'pick', t: 0.2 }); }
   function lies(dt) { for (let i = lying.length; i--;) { const L = lying[i], f = L.f; if (f.over) { lying.splice(i, 1); continue; } if (!f.lies || (L.t += dt) < 0.8) continue; const { from: a, to: b } = f.lies, x = a[0] + (b[0] - a[0]) * 0.3, z = a[2] + (b[2] - a[2]) * 0.3; f.gone(1.2); if (L.J === J) heap(f.n, x, z); else carry.ground.put('wood', f.n, x, z); lying.splice(i, 1); G.saved(); } }
 
-  // ── something hunts near them ── home, running; and back to it when it has been gone a while
+  // ── something hunts near them ── home, running; and back to it when it has been gone a while. Somebody told to wait runs as well: as soon as one is after them, has struck them, or is that near with no fence between. They stay in till it is
+  // over (at night: till it is light), and then go back to the place where they were told to wait
+  // (home: close by the lab's door, on its own ground, where nobody is hunted: people.js safe; else before the door)
+  const homeAt = () => { const w = Math.atan2(lab.out[0], lab.out[1]), r = lab.r + 0.3; for (const k of [1.7, -1.7, 2.4, -2.4, 1.1, -1.1]) { const q = [lab.x + Math.sin(w + k / r) * r, lab.z + Math.cos(w + k / r) * r]; if (ways.clear(...out(15, -k), ...q)) return q; } return front; };
+  const sheltered = () => G.indoors(partner.pos) || len(pos(), [lab.x, lab.z]) < lab.r + 0.55, after = () => (afraid() && isle.hunters ? isle.hunters(...pos(), R.flee.sees).find((m) => m.who === 1 && m.mind === 'stalking') : null) || null;
+  const fenced = (a) => { const [x, z] = pos(), side = (p, q, u, v) => (q[0] - p[0]) * (v - p[1]) - (q[1] - p[1]) * (u - p[0]); return plans().all().some((p) => p.built && !p.off && !(p.gate && gateOf(p.id)?.open) && side(p.a, p.b, x, z) * side(p.a, p.b, a.x, a.z) < 0 && side([x, z], [a.x, a.z], ...p.a) * side([x, z], [a.x, a.z], ...p.b) <= 0); };
+  // (no way home, and none to you: off, to where it is farthest from what is after them)
+  const awayFrom = (a) => { const p = pos(); let best = null, most = -1; for (const d of [8, 4]) { for (let k = 0; k < 16; k++) { const w = k * Math.PI / 8, q = [p[0] + Math.sin(w) * d, p[1] + Math.cos(w) * d], l = len(q, [a.x, a.z]) - 0.3 * Math.max(0, len(q, front) - len(p, front)); if (l > most && isle.waterDepthAt(...q) < 0.5 && ways.clear(...p, ...q)) { most = l; best = q; } } if (best) break; } return best; };
   function flees(dt, others) {
-    if (!run) { if ((looks -= dt) > 0 || !J || J.kind === 'wait' || (J.kind === 'watch' && (len(pos(), front) < 12 || G.of.defence?.lookout?.up(partner)))) return false; looks = 0.4; threat = afraid() ? hunter(R.flee.at) : null; if (!threat) return false; breaks(); run = { t: 0, to: front, clear: 0 }; say(len(you(), pos()) < 30 ? 'run' : 'help me'); }
-    if ((looks -= dt) <= 0) { looks = 0.5; threat = hunter(R.flee.off); run.clear = threat ? 0 : run.clear + 0.5; } if (M.busy && M.step(dt, others)) return true; const at = len(pos(), run.to) < 2.5; if (at) { walk(dt, others, null, 0, { face: threat ? faceTo(threat.x, threat.z) : null, look: threat ? V.set(threat.x, threat.y + 1, threat.z) : null }); W.stop(); } else if (go(dt, others, run.to, { near: 1.5, v: R.pace.flee }) === 'lost') run.to = pos();
-    if (run.clear >= R.flee.secs || (at && (run.t += dt) > 40)) { run = null; looks = 2; say('that was close'); } return true;
+    const waits = J?.kind === 'wait';
+    if (!run) {
+      if (!J || (looks -= dt) > 0 || (J.kind === 'watch' && (len(pos(), front) < 12 || G.of.defence?.lookout?.up(partner)))) return false; looks = 0.4;
+      const hp = G.of.danger?.mate?.health ?? null, hit = J.hp != null && hp < J.hp - 0.5; J.hp = hp; if (!waits) threat = afraid() ? hunter(R.flee.at) : null; else if (J.hid) threat = null; else if (sheltered()) return false; else { threat = after() || (afraid() ? hunter(hit ? R.flee.off : R.flee.at) : null); if (threat && threat.who !== 1 && !hit && fenced(threat)) threat = null; }
+      if (!threat && !J.hid) return false; breaks(); run = { t: 0, how: 'home', to: homeAt(), clear: 0, in: false, again: 0, night: dark(), cry: !threat ? null : hit ? ['im hurt', "I'm hurt!"] : !waits && len(you(), pos()) < 30 ? ['run'] : ['help me', 'Help me!'], cries: 8 }; J.hid = waits; looks = 0;
+    }
+    if ((looks -= dt) <= 0) { looks = 0.5; threat = (waits && after()) || hunter(R.flee.off) || (waits && afraid() ? hunter(R.flee.off, J.at) : null); run.clear = threat ? 0 : run.clear + 0.5; run.night ||= dark(); if (run.cry && (say(run.cry[0], { text: run.cry[1] }) || --run.cries <= 0)) run.cry = null; } if (M.busy && M.step(dt, others)) return true;
+    const p = pos(), eyes = threat && V.set(threat.x, (threat.y ?? partner.pos.y) + 1, threat.z), stands = () => { if (W.goal) W.stop(); if (threat) walk(dt, others, null, 0, { face: faceTo(threat.x, threat.z), look: eyes }); else idle(dt, others); };
+    if (run.how === 'away') { if ((run.again -= dt) <= 0) Object.assign(run, { how: 'home', to: homeAt(), in: false }); else { if (threat && (!run.off || len(p, run.off) < 0.6 || (run.turn -= dt) <= 0)) { run.off = awayFrom(threat); run.turn = 1.3; } if (threat && run.off) walk(dt, others, run.off, R.pace.flee); else stands(); } }
+    else {
+      if (run.how === 'you' && !run.to) run.to = you(); if (run.how === 'you' && len(run.to, you()) > 1.5) run.to = you(); const near = run.how === 'you' ? 2 : 0.1, d = len(p, run.to); run.in = d < near + (run.in ? 0.9 : 0.1); if (run.in) stands();
+      else if (go(dt, others, run.to, { near, v: threat || d > 7 ? R.pace.flee : 2 }) === 'lost') { if (run.how === 'home' && d < 3) run.to = p; else if (run.how === 'home' && !G.indoors(me.pos)) Object.assign(run, { how: 'you', to: you() }); else Object.assign(run, { how: 'away', off: null, again: 8 }); }
+    }
+    if (run.clear >= R.flee.secs && !(waits && (dark() || (run.how === 'home' && !run.in))) || (!waits && run.in && (run.t += dt) > 40)) { const quiet = waits && run.night; run = null; looks = 2; if (J) { J.hid = false; J.goes = waits && len(p, J.at) > 2.2; } W.stop(); if (!quiet) say('that was close'); } return true;
   }
 
   const Jobs = {
-    get job() { return J; }, pack, going: W, M, get running() { return !!run; }, get sees() { return J?.sees || null; }, hunter, crates, crateFor, beside, go, idle, front, find,
-    get doing() { const D = R.doing; if (!J) return ''; if (run) return D.flee; if (J.kind === 'gather') return J.word === 'home' && J.state === 'home' ? D.home : D[J.of.id] || 'Gathering'; return D[J.kind] || ''; },
-    start(kind, { of = null, want = null, at = null, n = 0, left = [] } = {}) { Jobs.stop(); J = { kind, of, want, n, left: [...left], at: at || (kind === 'wait' ? pos() : len(pos(), front) < 70 ? front : pos()), state: 'pick', t: 0.4, bad: new Set(), trips: 0, dark0: dark(), dusk: false }; if (of?.tool) M.ready().catch((e) => { console.error(e); G.oops?.('Your partner has no tool: ' + e.message); J = null; }); },
+    get job() { return J; }, pack, going: W, M, get running() { return !!run && !run.in; }, get home() { return homeAt(); }, get sees() { return J?.sees || null; }, hunter, crates, crateFor, beside, go, idle, front, find,
+    get doing() { const D = R.doing; if (!J) return ''; if (run) return run.how === 'you' ? (run.in ? D.byyou : D.toyou) : run.how === 'away' ? D.away : J.kind === 'wait' && run.in ? (dark() ? D.night : D.in) : D.flee; if (J.kind === 'wait' && J.goes) return D.back; if (J.kind === 'gather') return J.word === 'home' && J.state === 'home' ? D.home : D[J.of.id] || 'Gathering'; return D[J.kind] || ''; },
+    start(kind, { of = null, want = null, at = null, n = 0, left = [], hid = false } = {}) { Jobs.stop(); J = { kind, of, want, n, left: [...left], at: at || (kind === 'wait' ? pos() : len(pos(), front) < 70 ? front : pos()), state: 'pick', t: 0.4, hid /* (they had run home from there: kept, for a page opened again in the night) */, bad: new Set(), trips: 0, dark0: dark(), dusk: false }; if (of?.tool) M.ready().catch((e) => { console.error(e); G.oops?.('Your partner has no tool: ' + e.message); J = null; }); },
     stop() { if (!J && !run) return; breaks(); M.hold(null); for (const k of marks.keys()) carry.map?.unmark?.('watch' + k); marks.clear(); J = null; run = null; },
     // (somebody else has them for a while, on the way home and back: they go on with it after that)
     breaks,
     // (walked off the ground of something: they stay where they are now)
-    moved() { if (J?.kind === 'wait') J.at = pos(); else if (J?.kind === 'watch' && J.spots?.[J.k]) J.spots[J.k] = [...pos(), J.spots[J.k][2]]; },
+    moved() { if (run) run.to = pos(); else if (J?.kind === 'wait') J.at = pos(); else if (J?.kind === 'watch' && J.spots?.[J.k]) J.spots[J.k] = [...pos(), J.spots[J.k][2]]; },
     tick(dt) { G1.t += dt; if (lying.length) lies(dt); for (let i = G1.soon.length; i--;) if ((G1.soon[i][0] -= dt) <= 0) G1.soon.splice(i, 1)[0][1](); },
     step(dt, others) {
       if (!J) return M.busy ? M.step(dt, others) : false; const inside_ = J.kind === 'wait' ? false : leaves(dt, others); if (inside_ === null) return false; if (inside_) return true; if (flees(dt, others)) return true; if (M.busy && M.step(dt, others)) return true;
@@ -216,7 +234,7 @@ export function makeJobs(G, { M, R, say, done }) {
     },
     // (what is under way when the page is shut is not lost: the logs of a tree that goes over lie there as a heap, and those on their way into a piece of the fence are still theirs)
     plain() { const has = new Map(pack.slots.filter(Boolean).map((q) => [q.id, q.n])); if (J?.state === 'lays' && !J.laid) has.set(J.P.c.id, (has.get(J.P.c.id) || 0) + J.P.c.n); const put = (n, x, z) => ({ id: 'wood', n, x: +x.toFixed(2), z: +z.toFixed(2) }), due = [...(J?.rest ? [put(J.rest.n, J.rest.x, J.rest.z)] : []), ...[...(J?.fall && J.state === 'falls' ? [J.fall] : []), ...lying.map((L) => L.f)].filter((f) => !f.over).map((f) => put(f.n, f.lies ? f.lies.from[0] : f.t.x + 0.9, f.lies ? f.lies.from[2] : f.t.z))];
-      return { pack: [...has], ...(due.length ? { lying: due } : {}), ...(J ? { job: { kind: J.kind, of: J.of?.id || null, want: J.want, n: J.n, at: J.at.map((v) => +v.toFixed(2)), left: [...J.left, ...due].map((q) => ({ id: q.id, x: +q.x.toFixed(2), z: +q.z.toFixed(2) })) } } : {}) }; },
+      return { pack: [...has], ...(due.length ? { lying: due } : {}), ...(J ? { job: { kind: J.kind, of: J.of?.id || null, want: J.want, n: J.n, at: J.at.map((v) => +v.toFixed(2)), ...(J.hid ? { hid: true } : {}), left: [...J.left, ...due].map((q) => ({ id: q.id, x: +q.x.toFixed(2), z: +q.z.toFixed(2) })) } } : {}) }; },
   };
   return Jobs;
 }

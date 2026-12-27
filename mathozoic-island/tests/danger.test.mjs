@@ -92,3 +92,6 @@ test('at night the sign before the console is the console\'s, and beside the cot
   // (from the console's middle, turned to the cot)
   assert.equal(seen(0, 7.72, Math.atan2(-0.97, -0.58)), 'cot'); for (const x of [0, 0.3]) assert.equal(seen(x, 7.8, Math.PI, cot(x)), 'power', 'walked over from the cot');
 });
+test('look out is said when it is meant for you: you are the one it is after, or you stand beside your partner; not when it is after them, far off, and you are in the lab', () => {
+  const meant = new Function(line(D, 'meantForYou') + '\nreturn meantForYou;')(); assert.equal(meant(0, 50, false), true); assert.equal(meant(1, 6, false), true); assert.equal(meant(1, 35, false), false); assert.equal(meant(1, 6, true), false); assert.equal(meant(-1, 2, false), false); assert.match(D, /e\.what === 'crouch'\) \{ if \(meant\(e\.who\)\) line\('look out'/);
+});
