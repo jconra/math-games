@@ -7,3 +7,12 @@ for (const [W, H] of [[1920, 1080], [1280, 720], [2560, 1080], [1440, 900], [102
   for (const k of [1.7, 2.35]) { const L = placeTags({ tags: pick.map((id) => ({ id, head: headAt(id), w: h * k, h: h * 1.2 })), faces: EVERYONE.map(headAt), view, W, H }), S = [[0, 1], [1, 0]].map(([i, j]) => onGlass([PICTURE.x[i], PICTURE.y[j], PICTURE.z], view, W, H)), screen = [S[0][0], S[0][1], S[1][0], S[1][1]];
     for (const a of pick) { const b = L[a].box, as = `${a}, ${k}`; assert.ok(b[0] >= 0 && b[2] <= W && b[1] >= 0, `${as}: out of the window ${b.map(Math.round)}`); assert.ok(!hit(b, screen), `${as}: on the screen`); if (k < 2) assert.ok(Math.hypot(L[a].dx, L[a].dy) < h * 2.2, `${as}: far from its person, ${L[a].dx} ${L[a].dy}`); for (const c of pick) if (c !== a) assert.ok(!hit(b, L[c].box), `${as}: on ${c}'s`);
       for (const f of EVERYONE) { const [x, y, d] = onGlass(headAt(f), view, W, H), r = 0.07 * H / 2 / Math.tan(view.fov * Math.PI / 360) / d; assert.ok(!hit(b, [x - r, y - r, x + r, y + r]), `${as}: on ${f}'s face`); } } } });
+test('no name lies across the head researcher, who has none here: it would read as his', () => {
+  for (const [W, H] of [[1920, 1080], [1280, 720], [844, 390]]) { const pick = RULES.who.pick, view = viewOfAll({ heads: pick.map(headAt), aspect: W / H }), h = Math.max(42, Math.min(80, Math.min(H, W * 9 / 16) * 0.076)) * 1.12, L = placeTags({ tags: pick.map((id) => ({ id, head: headAt(id), w: h * 1.6, h: h * 1.24 })), faces: EVERYONE.map(headAt), strangers: ['s1', 's2'].map(headAt), view, W, H });
+    const [x, y, d] = onGlass(headAt('s1'), view, W, H), k = H / 2 / Math.tan(view.fov * Math.PI / 360) / d; for (const a of pick) assert.ok(!hit(L[a].box, [x - 0.12 * k, y, x + 0.12 * k, y + 0.7 * k]), `${W}x${H} ${a}`); }
+});
+test('the lab\'s machine in light stands round the glow on the slide, from anybody\'s chair', async () => {
+  const { standsFor, STANDS } = await import('../src/screen.js'); for (const eye of [[1.36, 1.22, -16.42], [1.08, 1.32, -15.1], [-1.8, 1.65, -15.22], [-1.43, 1.74, -13.7], [0.98, 1.46, -13.87]]) { const { at, size } = standsFor(eye), k = (STANDS.glow[2] - eye[2]) / (at[2] - eye[2]), on = [0, 1].map((i) => eye[i] + (at[i] - eye[i]) * k); assert.ok(Math.hypot(on[0] - STANDS.glow[0], on[1] - STANDS.glow[1]) < 1e-9); assert.ok(Math.abs(size * k - STANDS.size / STANDS.share) < 1e-9); assert.ok(at[2] > -19.4); }
+  // (from the first seat: where it has always stood)
+  assert.ok(Math.hypot(...standsFor([1.36, 1.22, -16.42]).at.map((v, i) => v - STANDS.at[i])) < 0.01);
+});
