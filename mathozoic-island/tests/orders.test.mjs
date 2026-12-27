@@ -1,5 +1,5 @@
 // What your partner may take and where they stand (src/jobrules.js), and what can be asked (src/rules_orders.js).
-import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import test from 'node:test'; import { meantFor } from '../src/stores.js?v=7'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { choose, watchSpots, tripsFor, sheetAt, pour, lentOut, inTheWayOf, huntersAt, hurtOf, onBody } from '../src/jobrules.js?v=7'; import { ORDERS, isDark } from '../src/rules_orders.js?v=6'; import { RULES } from '../src/rules.js?v=12'; import { ITEMS } from '../src/goods.js?v=8'; import { store, add, count, room } from '../../labs/holo-ui/logic.js?v=9'; import { LINE_NAMES } from '../src/sounds.js?v=18';
 const T = (id, x, z, more) => ({ id, x, z, r: 0.3, ...more }), at = { from: [0, 0], home: [0, 0] };
 test('the nearest right thing, and of two as near the one nearer home', () => { assert.equal(choose([T('a', 9, 0), T('b', 5, 0), T('c', 0, 7)], at).id, 'b'); assert.equal(choose([T('a', 10, 0), T('b', -10, 0)], { from: [0, 0], home: [-20, 0] }).id, 'b'); assert.equal(choose([], at), null); });
@@ -52,4 +52,9 @@ test('a thumb on your partner asks them; beside them, over them or behind you it
 test('by thumb: the sheet is clear of the round buttons, upright and on its side, and on its side it does not lie over them', () => {
   const over = (s, w, h, x, y, r) => Math.hypot(Math.max(s.x - w / 2 - x, 0, x - s.x - w / 2), Math.max(s.y - h / 2 - y, 0, y - s.y - h / 2)) < r, up = sheetAt({ W: 400, T: 860, w: 364, h: 262, sx: 120, sy: 370, px: 180, tall: true }); assert.ok(!over(up, 364, 262, 357, 750, 27)); assert.ok(up.y - 131 > 370 + 0.35 * 180);
   for (const [W, T] of [[860, 400], [740, 360]]) for (const sx of [120, 300, 500, 590, 700]) { const s = sheetAt({ W, T, w: 318, h: 236, sx, sy: 150, px: 120, low: true }); for (const y of [T - 109, T - 45]) assert.ok(!over(s, 318, 236, W - 41, y, 27), `${W} ${sx}`); assert.ok(s.x - 159 >= 0 && s.y - 118 >= 0 && s.y + 118 <= T); assert.ok(sx < W / 2 ? s.x - 159 > sx + 30 : s.x + 159 < sx - 30, `over them: ${W} ${sx} ${s.x}`); }
+});
+// (a whole game played through, 2026-12-27: "A water wheel makes power", ten logs gathered for it, and four times "I'll put it away" took half of them back to the crate, the last time before the wheel itself)
+test('what something planned still wants stays with you: only what is over is put away', () => {
+  const wheel = { built: false, K: { of: { wood: 10, rope: 2 } }, put: { wood: 4 } }, done = { built: true, K: { of: { wood: 6 } } }; assert.deepEqual(meantFor([wheel, done, { built: false }]), { wood: 6, rope: 2 }); assert.deepEqual(meantFor([wheel], { wood: 20, iron: 3 }), { wood: 26, rope: 2, iron: 3 }); assert.deepEqual(meantFor([]), {});
+  const src = readFileSync(new URL('../src/orders.js', import.meta.url), 'utf8'), at = src.indexOf('meantFor([...(s?.recs'); assert.ok(at > 0 && src.indexOf("say('ill put it away'") > at); assert.match(src.slice(at, at + 400), /- \(meant\[id\] \|\| 0\)/);
 });

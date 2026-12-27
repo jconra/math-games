@@ -1,9 +1,10 @@
 // A batch at a station, a crate's things going over, a building on the grid: plain sums (src/batch.js, src/spot.js): node --test mathozoic-island/tests/*.test.mjs
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { ITEMS } from '../src/goods.js?v=8';
 import { store, count, weight, fits, add } from '../../labs/holo-ui/logic.js?v=9';
-import { takes, most, works, coming, lying, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, cells, LEAST, undone, holding, some, going, pulled, sleptOn, HOUR } from '../src/batch.js?v=7';
+import { takes, most, works, coming, lying, inIt, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, cells, LEAST, undone, holding, some, going, pulled, sleptOn, HOUR } from '../src/batch.js?v=7';
 import { widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
 import { makeStores } from '../src/stores.js?v=7';
 import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=8';
@@ -76,4 +77,9 @@ test('a hand\'s place comes back just as far as the arm lacks', () => {
   for (const v of [[0.05, -0.3, -0.7], [0, -0.45, -0.4], [0.2, -0.2, -0.6]]) { const p = pulled(v, b, R); assert.ok(p > 0, `${v}: ${p}`); assert.ok(Math.abs(at(v, b, p) - R) < 1e-9); assert.ok(at(v, b, p - 0.02) > R); }
   const near = pulled([0, -0.3, -0.2], b, R); assert.ok(near < 0 && Math.abs(at([0, -0.3, -0.2], b, near) - R) < 1e-9);
   assert.equal(pulled([0, -0.8, -0.3], b, R), 0.3);
+});
+// (a whole game played through, 2026-12-27: with two bars ready in the smelter your partner still said "Let's look for ore" and led 286 m back to where you had just come from)
+test('what melts and what lies ready in a smelter is counted, each metal for itself, when your partner looks at what you have', () => {
+  const d = { q: [['iron', 2], ['copper', 1]], out: { iron: 1 } }; assert.equal(inIt(d, 'iron', 'smelter'), 3); assert.equal(inIt(d, 'copper', 'smelter'), 1); assert.equal(inIt({}, 'iron'), 0); assert.equal(inIt(null, 'iron'), 0); assert.equal(inIt({ out: { copper: 4 } }, 'iron'), 0);
+  assert.match(readFileSync(new URL('../src/orders.js', import.meta.url), 'utf8'), /iron: has\('iron'\) \+ melts\('iron'\)/);
 });

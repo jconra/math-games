@@ -34,6 +34,8 @@ export function works(d, dt, secs, at = null) { const out = []; let left = dt; w
 // hour of the island is so many seconds: labs/ecosystem-rt's clock)
 export const HOUR = 75, sleptOn = (was, now, dt) => { if (was == null || now == null) return 0; const d = (((now - was) % 24) + 24) % 24; return d > 18 ? 0 : Math.max(0, d * HOUR - dt); };
 export const coming = (d, at = null) => (d.q || []).reduce((s, q) => s + q[1] * (recipe(q[0], at)?.gives || 1), 0), lying = (d) => Object.values(d.out || {}).reduce((s, n) => s + n, 0);
+// how many of one thing a station holds: ready, and still to come
+export const inIt = (d, id, at = null) => (d?.out?.[id] || 0) + coming({ q: (d?.q || []).filter((q) => q[0] === id) }, at);
 
 // is it at work by itself (a queue, or the still's log on the fire)? Then it goes on however far away you are, after a save is opened too
 export const going = (d) => !!(d.q?.length || d.w);

@@ -33,3 +33,5 @@ export function makeStores({ yours, crates = () => [] }) {
 // what of a building's bill goes over in this load: { id: n } in the things themselves (big stones paid in small ones come as `rock`'s share of small ones), out of what is still wanted
 export function load(of, put, S, at) { const out = {}; for (const id of Object.keys(of).sort((a, b) => swaps(a).length - swaps(b).length)) { let n = of[id] - (put[id] || 0); while (n > 0 && !S.bill({ ...out, [id]: n }, at)) n--; if (n > 0) out[id] = n; } return out; }
 export const wants = (of, put = {}) => Object.fromEntries(Object.entries(of).map(([id, n]) => [id, n - (put[id] || 0)]).filter(([, n]) => n > 0));
+// what everything you have planned and not yet put up still wants, the rest of your fences with it: { id: n } (so much of it your partner leaves with you)
+export function meantFor(planned, fence = null) { const M = { ...(fence || {}) }; for (const b of planned) if (!b.built && b.K?.of) for (const [id, n] of Object.entries(wants(b.K.of, b.put))) M[id] = (M[id] || 0) + n; return M; }
