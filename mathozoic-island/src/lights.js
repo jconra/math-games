@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { Maker, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=5';
 import { real, round, stones } from './kinds.js?v=2';
 import { hisParts, lit } from './hisparts.js?v=1';
-import { DEFENCE, SIDES, sideOfLab, atDusk } from './rules_defence.js?v=1';
+import { DEFENCE, SIDES, sideOfLab, atDusk } from './rules_defence.js?v=2';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 // ── the light in the air itself ── a cone of it from a lens, thinning out: one draw, added on; stronger where rain or mist hangs in it. Along +z
@@ -42,7 +42,7 @@ export function makeFloods(D) {
     if (on && !b.minds && isle.minds) b.minds = F.pools.map(([z, r]) => { const p = b.to(0, 0, z); return isle.minds.add({ x: p.x, z: p.z, r, kind: 'light' }); }); else if (!on && b.minds) { b.minds.forEach((i) => isle.minds.remove(i)); b.minds = null; }
   }
   S.kind('floodlight', { tall: F.tall + 0.3, model, at: begins, step: step1,
-    sign(b, Q) { if (!S.powered(b)) { Q.text = 'Floodlight\nneeds power'; Q.dull = true; return; } Q.text = want(b) ? 'Light off' : 'Light on'; }, use(b) { if (!S.powered(b)) return; b.data.hand = want(b) ? 0 : 1; sounds.play('switch', { at: b.to(0.3, 0.2, 0.3) }); S.saved(); },
+    sign(b, Q) { if (!S.powered(b)) { Q.text = 'Floodlight\n' + S.whyOff(b); Q.dull = true; return; } Q.text = want(b) ? 'Light off' : 'Light on'; }, use(b) { if (!S.powered(b)) return; b.data.hand = want(b) ? 0 : 1; sounds.play('switch', { at: b.to(0.3, 0.2, 0.3) }); S.saved(); },
     gone(b) { lamps.take(b.id); isle.weather?.lamp?.(b.id, null); b.minds?.forEach((i) => isle.minds.remove(i)); b.minds = null; b.beam?.dispose(); b.flare?.dispose(); b.lens?.material.dispose(); } });
   return { lit: () => S.all('floodlight').filter((b) => b.on) };
 }
@@ -64,7 +64,7 @@ export function makeTowers(D) {
     const lamp = b.k * h * D.dark(); if (lamp > 0.02) { U.turn.updateWorldMatrix(true, false); const e = V3((EYE[0] - AXIS[0]) * SZ, EYE[1] * SZ, (EYE[2] - AXIS[1]) * SZ).applyMatrix4(U.turn.matrixWorld), way = b.at && b.sees ? V3(...b.at).sub(e).normalize() : V3(Math.sin(b.yaw - own + front), -0.12, Math.cos(b.yaw - own + front)); const L = K.light, q = lamps.put(b.id, { x: e.x, y: e.y, z: e.z, reach: L.reach, power: L.power, colour: L.colour, dir: way.toArray(), half: L.half, soft: L.soft, skip: 0.9 }); q.k = lamp; const m = b.beam.mesh; m.rotation.set(-Math.asin(clamp(way.y, -1, 1)), front, 0, 'YXZ'); b.beam.set(lamp * (0.08 + 0.12 * (isle.weather?.now?.rain || 0))); } else { b.beam.set(0); if (lamps.all.has(b.id)) lamps.take(b.id); }
   }
   function tells(H) { const side = sideOfLab(H[0], G.lab, G.lab.out); carry.word(whoComes(H, side), 4); D.tell({ what: 'alarm', side, H }); if (!D.quiet) sounds.say?.('did you hear that', { at: () => G.people.headOf(G.partner, new THREE.Vector3()) }); }
-  S.kind('alarm', { tall: SZ, round: true, load, model, at: begins, step: step1, sign(b, Q) { Q.dull = true; Q.text = !S.powered(b) ? 'Sensor tower\nneeds power' : b.sees ? 'Sensor tower\n' + whoComes(b.sees, sideOfLab(b.sees[0], G.lab, G.lab.out)) : 'Sensor tower\nnothing near'; }, use() {}, gone(b) { lamps.take(b.id); b.beam?.dispose(); b.obj?.userData.look.mat.dispose(); } });
+  S.kind('alarm', { tall: SZ, round: true, load, model, at: begins, step: step1, sign(b, Q) { Q.dull = true; Q.text = !S.powered(b) ? 'Sensor tower\n' + S.whyOff(b) : b.sees ? 'Sensor tower\n' + whoComes(b.sees, sideOfLab(b.sees[0], G.lab, G.lab.out)) : 'Sensor tower\nnothing near'; }, use() {}, gone(b) { lamps.take(b.id); b.beam?.dispose(); b.obj?.userData.look.mat.dispose(); } });
   // what every tower with power hears is on the map, unless another part of the game has put its own there
   function step() { const A = S.all('alarm').filter((b) => S.powered(b)); if (!A.length && !wasOn) return; const m = carry.map; if (!m) return; if (A.length) { if (!m.animals || m.animals === mine) { if (!mine || mine.length !== A.length) mine = A.map((b) => ({ x: b.x, z: b.z, r: K.far })); A.forEach((b, i) => Object.assign(mine[i], { x: b.x, z: b.z, r: K.far })); m.animals = mine; } wasOn = true; } else { if (m.animals === mine) m.animals = false; mine = null; wasOn = false; } }
   return { step, get hears() { return S.all('alarm').filter((b) => S.powered(b)); } };

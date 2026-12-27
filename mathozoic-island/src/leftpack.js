@@ -3,8 +3,8 @@
 //   const B = makeLeft(G, had, { load, on })      B.leave(at)  what is raw goes out of your inventory and into it (a second fall puts the new things to the old, at the new place)       B.here(p, out), B.sign, B.use: gather.js's `more`
 //   B.list [[id, n], ...]       B.at { x, z } or null       B.step(dt)       B.plain()         rawOf(slots, ITEMS) what of an inventory is raw: nothing you hold, eat, drink or have only one of
 import * as THREE from 'three';
-import { ITEMS } from './goods.js?v=4';
-import { DANGER } from './rules_danger.js?v=1';
+import { ITEMS } from './goods.js?v=5';
+import { DANGER } from './rules_danger.js?v=3';
 
 export const isRaw = (id, I = ITEMS) => { const q = I[id]; return !!q && !q.use && !q.tool && !q.one && !DANGER.stays.includes(id); };
 export function rawOf(slots, I = ITEMS) { const M = new Map(); for (const q of slots) if (q && isRaw(q.id, I)) M.set(q.id, (M.get(q.id) || 0) + q.n); return [...M]; }

@@ -5,9 +5,9 @@ import * as THREE from 'three';
 import { Maker } from '../../labs/holo-ui/items.js?v=5';
 import { real, stones } from './kinds.js?v=2';
 import { hisParts, lit } from './hisparts.js?v=1';
-import { DEFENCE } from './rules_defence.js?v=1';
+import { DEFENCE } from './rules_defence.js?v=2';
 
-const K = DEFENCE.turret, SZ = K.size, V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), HORN = [0.48, 0.67], SPEED = 30;
+const K = DEFENCE.turret, SZ = K.size, V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), HORN = [0.48, 0.67], SPEED = 30, DRAWS = 0.19;          // (DRAWS: how long the sound of a push breathes in before it: so much sooner it is played)
 // who is in the way of a push: H the hunters' cards, from { x, z }, the way it faces (0 along +z)
 export const inFront = (H, from, yaw, { far = K.far, wide = K.wide } = {}) => H.filter((h) => { const dx = h.x - from.x, dz = h.z - from.z; return Math.hypot(dx, dz) < far + (h.len || 0) / 2 && Math.abs(wrap(Math.atan2(dx, dz) - yaw)) < wide + Math.atan2((h.len || 0) / 3, Math.max(1, Math.hypot(dx, dz))); });
 
@@ -33,15 +33,17 @@ export function makeTurrets(D) {
     const on = S.powered(b), U = b.obj.userData; b.k += ((on ? 1 : 0) - b.k) * (1 - Math.exp(-dt * 4)); if ((b.ask -= dt) <= 0) { b.ask = 0.3; b.sees = on && isle.hunters ? isle.hunters(b.x, b.z, K.far + 6).filter((h) => h.mind !== 'leaving' && !h.tame) : []; } b.wait -= dt; const h = b.sees[0], own = away(b);
     // (idle it looks slowly from side to side; it never spins)
     const to = h ? Math.atan2(h.x - b.x, h.z - b.z) + own : on ? 0.7 * Math.sin((b.t = (b.t || 0) + dt) * 0.35) : b.yaw, d = wrap(to - b.yaw), most = (h ? K.turns : 0.35) * dt; if (b.breath < 0 || b.breath < 0.3) b.yaw += clamp(d, -most, most);
-    if (on && h && b.breath < 0 && b.wait <= 0 && Math.abs(d) < 0.14 && h.off < K.far) { b.breath = 0; sounds.play('switch', { at: b.to(0, 1.2, 0) }); } if (b.breath >= 0) { b.breath += dt; if (!on) b.breath = -1; else if (b.breath >= K.winds) { b.breath = -1; b.wait = K.every; fire(b); } }
+    // (its motor is heard as fast as its head goes round, and stops as it stands)
+    const fast = b.breath < 0.3 ? Math.min(Math.abs(d), most) / Math.max(dt, 1e-3) / K.turns : 0; b.hum = fast > 0.02 ? 0.5 : Math.max(0, (b.hum || 0) - dt); if (b.hum > 0 && Math.hypot(G.me.pos.x - b.x, G.me.pos.z - b.z) < 45) sounds.keep?.(b.id + 'turns', 'turret turns', { at: b.to(0, 1.2, 0), values: { speed: fast } });
+    if (on && h && b.breath < 0 && b.wait <= 0 && Math.abs(d) < 0.14 && h.off < K.far) { b.breath = 0; b.told = false; sounds.play('turret aims', { at: b.to(0, 1.2, 0) }); } if (b.breath >= 0) { b.breath += dt; if (!on) b.breath = -1; else if (!b.told && b.breath >= K.winds - DRAWS) { b.told = true; sounds.play('sonic', { at: at(b) }); } if (b.breath >= K.winds) { b.breath = -1; b.wait = K.every; fire(b); } }
     b.kick = Math.max(0, b.kick - dt * 3); U.turn.rotation.y = b.yaw; U.turn.position.set(0, 0, 0).addScaledVector(V3(Math.sin(b.yaw), 0, Math.cos(b.yaw)), -0.09 * SZ * b.kick * b.kick); const w = b.breath >= 0 ? b.breath / K.winds : 0; U.look.uCol.value.set(0.12, 0.42, 1); U.look.uGlow.value = b.k * (0.9 + 2.6 * w * w + 2 * b.kick);
     if (b.k * D.dark() > 0.05 && (w > 0 || b.kick > 0)) { const p = at(b), q = lamps.put(b.id, { x: p.x, y: p.y, z: p.z, reach: 9, power: 26, colour: [0.35, 0.6, 1], skip: 1.6 }); q.k = Math.max(w * w * 0.8, b.kick); q.up = 1; } else if (lamps.all.has(b.id)) lamps.take(b.id);
   }
   function fire(b) {
-    const p = at(b), yaw = b.yaw - away(b), way = V3(Math.sin(yaw), 0, Math.cos(yaw)), H = inFront(isle.hunters(b.x, b.z, K.far + 8), b, yaw); b.kick = 1; (push ||= makePush(G)).go(p, way.clone().setY(-0.03)); sounds.play('sonic', { at: p });
+    const p = at(b), yaw = b.yaw - away(b), way = V3(Math.sin(yaw), 0, Math.cos(yaw)), H = inFront(isle.hunters(b.x, b.z, K.far + 8), b, yaw); b.kick = 1; (push ||= makePush(G)).go(p, way.clone().setY(-0.03));
     // (each is reached when the front is there)
     for (const h of H) waits.push([Math.hypot(h.x - b.x, h.z - b.z) / SPEED, h.id, { x: b.x, z: b.z }]); D.tell({ what: 'sonic', b, ids: H.map((h) => h.id) });
   }
-  const waits = []; S.kind('turret', { tall: 0.95 * SZ, load, model, at: begins, step: step1, sign(b, Q) { Q.dull = true; Q.text = S.powered(b) ? 'Sonic turret\non watch' : 'Sonic turret\nneeds power'; }, use() {}, gone(b) { lamps.take(b.id); b.obj?.userData.look.mat.dispose(); } });
+  const waits = []; S.kind('turret', { tall: 0.95 * SZ, load, model, at: begins, step: step1, sign(b, Q) { Q.dull = true; Q.text = S.powered(b) ? 'Sonic turret\non watch' : 'Sonic turret\n' + S.whyOff(b); }, use() {}, gone(b) { lamps.take(b.id); b.obj?.userData.look.mat.dispose(); } });
   return { step(dt) { for (let i = waits.length; i--;) if ((waits[i][0] -= dt) <= 0) { const [, id, from] = waits.splice(i, 1)[0]; isle.hit?.(id, { harm: K.harm, from, push: K.push }); isle.scareOff?.(id, from, 'sound', K.away); } push?.step(dt, D.dark(), carry.A.H / Math.tan(camera.fov * Math.PI / 360) / 2, isle.weather?.now?.rain || 0); }, fire, get push() { return push; } };
 }
