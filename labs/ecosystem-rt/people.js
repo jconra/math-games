@@ -81,7 +81,7 @@ function call(sim, a, why) { sim.calls.push({ x: a.x, y: a.y, k: a.k, lin: a.lin
 
 // ---- each step of an animal, after its own thinking (behaviour.js stepOne): does it mind someone, and what does it do about it ----
 function mindPeople(sim, a) {
-  const M = sim.minds; if (a.mi === null) { if (M.scare === null) return false; const pen = penned(sim, a); if (sim.tick < a.miT && !pen) return false; if (!(HUNT[a.k] !== null ? (!pen || hungers(sim, a)) && notices(sim, a, HUNT[a.k]) : !pen && PLANT[a.k] && M.scare !== 'friendly' && guards(sim, a))) { if (!pen) return false; shut(sim, a); } }
+  const M = sim.minds; if (a.mi === null) { if (M.scare === null) return false; if (sim.tick < a.miT) return false; const pen = a.state !== FLEE && penned(sim, a); if (!(HUNT[a.k] !== null ? (!pen || hungers(sim, a)) && notices(sim, a, HUNT[a.k]) : !pen && PLANT[a.k] && M.scare !== 'friendly' && guards(sim, a))) { if (!pen) return false; shut(sim, a); } }
   const q = a.mi, h = HUNT[a.k]; if (a.inW > 0 && !q.siege && !q.shut) { done(sim, a, 20); return false; }
   if (q.siege || q.shut) { a.energy = Math.max(a.energy, q.e0); a.water = Math.max(a.water, q.w0); a.tired = Math.min(a.tired, 0.6); }          // (called away from its own night, it goes home fed no worse)
   if (q.v <= 0 || a.v > 0.2 || q.gx !== q.sx || q.gy !== q.sy) { if (a.v > 0.2 || q.v <= 0 || Math.hypot(q.gx - q.sx, q.gy - q.sy) > 2) q.mvAt = sim.tick; q.gx = q.sx; q.gy = q.sy; }
@@ -276,8 +276,10 @@ function wayOut(sim, a) {
   const B = sim.minds.base, G = groundOf(sim, a), R = ringOf(sim), th0 = Math.atan2(a.y - B.y, a.x - B.x); if (R === null) return null; for (let k = 0; k < 12; k++) { const to = placeAt(sim, a, th0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 6, 4); if (!to) continue; const W = G.way(a.x, a.y, to[0], to[1]); if (!W) continue;
     let x = a.x, y = a.y; for (const [u, v] of W) { const n = Math.max(1, Math.ceil(Math.hypot(u - x, v - y) / 0.5)); for (let i = 1; i <= n; i++) { const px = x + (u - x) * i / n, py = y + (v - y) * i / n, th = Math.atan2(py - B.y, px - B.x); if (Math.hypot(px - B.x, py - B.y) > R[wayAt(th)] + 0.3) { for (const t of [0, 0.3, -0.3, 0.6, -0.6]) { const at = placeAt(sim, a, th + t, MIND.shut.past); if (at) return at; } return to; } } x = u; y = v; } return to; } return null;
 }
+// (a wild hunter after it: it runs for its life like any other, and walks the wall again when that is over)
+const chased = (sim, a) => sim.animals.some((b) => b.target === a && b.alive && b !== a && (b.state === CHASE || b.state === STALK) && dist(a, b.x, b.y) < 30);
 function pacing(sim, a, q, h) {
-  const M = sim.minds, tick = sim.tick; if (penned(sim, a)) { if (q.ph === 'out') { phase(sim, a, 'shut'); q.v = 0; q.standT = tick + secs(2); outward(sim, a, q); say(sim, a, 'shut in'); } if (h && tick % 8 === 0 && hungers(sim, a)) { done(sim, a); return; } along(sim, a, q, h); return; }
+  const M = sim.minds, tick = sim.tick; if (tick % 4 === 0 && chased(sim, a)) { done(sim, a, 6); return; } if (penned(sim, a)) { if (q.ph === 'out') { phase(sim, a, 'shut'); q.v = 0; q.standT = tick + secs(2); outward(sim, a, q); say(sim, a, 'shut in'); } if (h && tick % 8 === 0 && hungers(sim, a)) { done(sim, a); return; } along(sim, a, q, h); return; }
   const slow = h ? h.slow : Math.min(1.6, a.walk); if (q.ph === 'shut') { const at = wayOut(sim, a); if (!at) { if (ringOf(sim) === null || !M.base) done(sim, a, 5); else { q.v = 0; if (tick - q.at > secs(20)) done(sim, a, 5); } return; } phase(sim, a, 'out', 120); go(q, at[0], at[1], slow * 1.25); say(sim, a, 'way out'); return; }
   if (dist(a, q.sx, q.sy) < 1.2 || (q.until && tick >= q.until)) { say(sim, a, 'let out'); done(sim, a, 20); return; } if (stuck(sim, a) && tick - (q.triedAt || 0) > secs(4)) { q.triedAt = tick; const at = wayOut(sim, a); if (at) go(q, at[0], at[1], slow * 1.25); }
 }
