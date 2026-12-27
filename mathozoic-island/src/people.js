@@ -31,8 +31,10 @@ export function sitter(c, def, seat, nr, floor, was = null) {
   // little differently)
   const spot = (out, a, b, y) => out.set(S.at.x + f[0] * a + f[1] * b, y, S.at.z + f[1] * a - f[0] * b);
   if (c.body === 'f') { const g = (a, b) => spot(new THREE.Vector3(), a, b, floor + 0.085), k = [0.4, 0.46, 0.43][nr % 3]; M.bed = { crouch: true, hipsStay: true, k: 1, footK: 1, legs: 1, lean: 0, roll: 0, out: 0.12, feet: [g(k, 0.1), g(k - 0.07 + (nr % 2) * 0.12, -0.1)], pole: new THREE.Vector3(f[0], 0.55, f[1]), ahead: new THREE.Vector3(f[0], 0, f[1]) }; }
+  // (nobody is seen laying their hands down as the room comes in sight: they lie there from the first frame)
+  if (!was) M.snap = true;
   // (the hands: at rest in a way of their own, resting.js, the fingers bent for as long as they lie so, let go as they get up or talk; up to say they are ready)
-  let t = was ? was.t : Math.random() * 5, want = null, late = 0, lies = false, bent = was ? was.bent : 0; const rest = RESTS[def.id], H = {}, both = [0, 0], fingers = (c.root.updateMatrixWorld(true), makeFingers(c.bones)), clip = c.person.update.bind(c.person); Object.defineProperty(S, 'bent', { get: () => bent });
+  let t = was ? was.t : Math.random() * 5, want = null, late = 0, lies = false, bent = was ? was.bent : 1; const rest = RESTS[def.id], H = {}, both = [0, 0], fingers = (c.root.updateMatrixWorld(true), makeFingers(c.bones)), clip = c.person.update.bind(c.person); Object.defineProperty(S, 'bent', { get: () => bent });
   c.person.update = (dt) => { clip(dt); if (!lies && !bent) return; bent += ((lies ? 1 : 0) - bent) * (1 - Math.exp(-dt * 6)); if (!lies && bent < 0.002) bent = 0; lies = false; both[0] = both[1] = bent; both[nr % 2] *= 1 - S.up; fingers.bend(rest.hands, both, t); };
   const look = was ? was.look.clone() : new THREE.Vector3().copy(S.head).add(new THREE.Vector3(f[0] * 3, -0.2, f[1] * 3)), aim = look.clone(); S.look = look; Object.defineProperty(S, 't', { get: () => t });
   S.step = (dt, { look: at, do: doing }) => {
