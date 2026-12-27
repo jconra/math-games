@@ -1,7 +1,8 @@
 // A BIG ANIMAL BESIDE A VIEW THAT FOLLOWS SOMEBODY: what of its body is where, by its bones as it was last drawn, and what the page makes of that. Plain numbers, no three.js (tests/seethrough.test.mjs).
 //   partsOf(M)                  a model's body as boxes, one a bone, each in its bone's own frame, from its skin (once a model): [{ bone, lo, hi, front }]; front: its head and neck
 //   const T = makeSeeThrough()
-//   T.wear(M)                   as the model is loaded: its materials learn to dissolve, dot by dot, as somebody does whom the view comes too close behind (the same programme for all: none is made in play)
+//   T.wear(M)                   as the model is loaded: its materials learn to be seen through
+//   T.glasses(models, keyOf)    the same materials as glass, one for each kind of programme ([mesh, material, model]): to be made and drawn once as the island is, so that none is made in play (island.js firstLook)
 //   T.update(dt, bodies, eye, him)      each frame: bodies [{ B, id, x, y, z, len, up }] (bodies.js Body; up: he sits on it), eye { x, y, z }, him [x, y, z] his chest, or null: his own eyes.
 //                               An animal between the two, or round the eye, is seen through: a share of it (SEEN.left) stays, softly there and softly back; and what is right before the eye goes, that no horn fills the picture
 //   T.past(from, dir, want)     how much of `want` metres behind somebody's head the view may use, so that it does not stand in an animal: just before the one it would stand in. One that is wholly between is no matter: it is
@@ -42,25 +43,28 @@ export function barOf(p, e) {
 }
 
 // ---- what is seen of it ----
-// (a fifth of it stays, and less the nearer it is to the eye: seen from inside it a fifth of its skin lay over the whole picture like a cloth)
-const DOTS = '{ float sg = max( uSeen.x * ( 1.0 + 0.18 * ( 1.0 - smoothstep( 1.0, 4.5, vViewPosition.z ) ) ), uSeen.y * ( 1.0 - smoothstep( ' + SEEN.near[0].toFixed(2) + ', ' + SEEN.near[1].toFixed(2) + ', vViewPosition.z ) ) ); if ( sg > 0.0 && fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( 0.06711056, 0.00583715 ) ) ) ) < sg ) discard; }';
+// (glass: a copy of its material that lets what is behind it through, evenly, with no net of dots; drawn after all that is solid, its shape alone first, so that its far side and its bones do not show through its near one)
+const THINS = '{ diffuseColor.a *= uSeen.x * ( 1.0 - uSeen.y * ( 1.0 - smoothstep( ' + SEEN.near[0].toFixed(2) + ', ' + SEEN.near[1].toFixed(2) + ', vViewPosition.z ) ) ); }\n';
 function wearOn(m) {
-  if (!m || m.userData.seen || !m.isMaterial) return; m.userData.seen = [0, 0]; const prev = m.onBeforeCompile, own = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey'), key = m.customProgramCacheKey;
+  if (!m || !m.isMaterial || m.userData.seen) return; m.userData.seen = [1, 0]; const prev = m.onBeforeCompile, own = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey'), key = m.customProgramCacheKey;
   // (each copy of the material has numbers of its own: `userData` is copied with it)
-  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); sh.uniforms.uSeen = { value: (this || m).userData.seen }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uSeen;').replace('void main() {', 'void main() {\n  ' + DOTS); };
+  m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); sh.uniforms.uSeen = { value: (this || m).userData.seen }; const at = sh.fragmentShader.includes('#include <opaque_fragment>') ? '#include <opaque_fragment>' : '#include <output_fragment>'; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uSeen;').replace(at, THINS + at); };
   const k0 = 'seen|' + (own ? key.call(m) : String(prev)); m.customProgramCacheKey = () => k0; m.needsUpdate = true;
 }
+function glassOf(own, shape = false) { const m = own.clone(); m.onBeforeCompile = own.onBeforeCompile; m.customProgramCacheKey = own.customProgramCacheKey; m.transparent = true; m.side = 0; m.depthWrite = shape; m.colorWrite = !shape; return m; }          // (side 0: three.js FrontSide: from inside it there is nothing of its skin to look through)
+const LATE = 5;          // (after the water, before the marks of light)
 export function makeSeeThrough() {
   const kept = new WeakMap(), on = new Map(); let all = [], was = false;
   const partsIn = (B) => { let K = kept.get(B); if (!K) { const bones = new Map(); B.o.traverse((o) => { if (o.isBone) bones.set(o.name, o); }); K = partsOf(B.M).map((p) => ({ p, b: bones.get(p.bone) })).filter((q) => q.b); kept.set(B, K); } return K; };
-  const off = (S) => { for (const w of S.mats) { if (w.mesh.material === w.mine) w.mesh.material = w.own; w.mine.dispose(); } S.mats = []; };
+  const off = (S) => { for (const w of S.mats) { if (w.mesh.material === w.mine) w.mesh.material = w.own; w.mesh.renderOrder = w.order; w.shape.removeFromParent(); w.shape.material.dispose(); w.mine.dispose(); } S.mats = []; };
   function show(S) {
-    const gone = (1 - SEEN.left) * S.k * S.k * (3 - 2 * S.k); if (gone <= 0 && S.n <= 0) { if (S.mats.length) off(S); return; }
-    if (!S.mats.length) for (const mesh of S.B.meshes) { const own = mesh.material; if (!own || !own.userData.seen) continue; const mine = own.clone(); mine.onBeforeCompile = own.onBeforeCompile; mine.customProgramCacheKey = own.customProgramCacheKey; mesh.material = mine; S.mats.push({ mesh, own, mine }); }
-    for (const { own, mine } of S.mats) { mine.userData.seen[0] = gone; mine.userData.seen[1] = S.n; if (own.color) mine.color.copy(own.color); if (own.roughness !== undefined) mine.roughness = own.roughness; }          // (its hide wet in the rain, as the others')
+    const left = 1 - (1 - SEEN.left) * S.k * S.k * (3 - 2 * S.k); if (left >= 1 && S.n <= 0) { if (S.mats.length) off(S); return; }
+    if (!S.mats.length) for (const mesh of S.B.meshes) { const own = mesh.material; if (!own || !own.userData.seen) continue; const mine = glassOf(own), shape = mesh.clone(false); shape.material = glassOf(own, true); shape.castShadow = false; shape.renderOrder = LATE; S.mats.push({ mesh, own, mine, shape, order: mesh.renderOrder }); mesh.parent.add(shape); mesh.material = mine; mesh.renderOrder = LATE + 0.1; }
+    for (const { own, mine } of S.mats) { mine.userData.seen[0] = left; mine.userData.seen[1] = S.n; if (own.color) mine.color.copy(own.color); if (own.roughness !== undefined) mine.roughness = own.roughness; }          // (its hide wet in the rain, as the others')
   }
   const T = {
     wear(M) { M.scene.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) wearOn(m); }); },
+    glasses(models, keyOf) { const seen = new Set(), out = []; for (const M of models) M.scene.traverse((o) => { if (!o.isMesh || !o.material.userData?.seen) return; const k = keyOf(o.material); if (seen.has(k)) return; seen.add(k); out.push([o, glassOf(o.material), M]); }); return out; },
     update(dt, bodies, eye, him) {
       all = bodies; const e = [eye.x, eye.y, eye.z], step = Math.max(0, dt) / SEEN.secs, held = new Set(), to = him ? [[0, 0], [SEEN.over, 0], [-SEEN.under, 0]].map(([h]) => { const d = [him[0] - e[0], him[1] + h - e[1], him[2] - e[2]], l = Math.hypot(...d) || 1, k = Math.max(0, l - SEEN.stop) / l; return [e[0] + d[0] * k, e[1] + d[1] * k, e[2] + d[2] * k]; }) : [];
       for (const a of bodies) {

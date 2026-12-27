@@ -250,8 +250,9 @@ part is in `rules_tame.js`, most of them stand-ins. It is one of the systems (`s
 - `tamepage.js` "Animals" in the pack's row of tabs: each as a wire figure of its own model, its numbers, what it is told (`S.acts`), a new name
 - `tread.js` when an animal's feet come down, from the clip it is drawn in, at any speed: the one you ride and a baby at your heels are heard by it. Plain sums with tests
 - `mount.js` the saddles and riding. `steps()` is where it goes, plain sums with tests: its own walk, 0.85 of its own top speed, never where it could not walk, stopped by trunks, walls and fences, and finding its own way round them (`RIDE.looks`). You
+  sit on the saddle as its body is posed for that very picture. The view (`RIDE.back`, `lift`, `tilt`) stands higher than behind you on foot, so that over its hips you see yourself from the waist up; it stays at its side
+  while you climb, and comes round behind as you sit down
 - `getup.js` getting on and off, plain arithmetic: to its side by the saddle, hands on it, a foot up, the leg over behind; a tall one by a rope ladder let down for it. `planUp()`, `poseUp()`, `ladderOf()`; `tests/getup.test.mjs`.
-  sit on the saddle as its body is posed for that very picture
 - `beastpack.js` what it carries: the crates' own board (`crates.js` `S.crate.guest(c)`) with its pack in it, and packs or logs on its back (`LOAD.looks`: at its sides, or one big one on top)
 
 A baby that hatched with you is walked by `babies.js` (next part), and is one of these from the day it has grown.
