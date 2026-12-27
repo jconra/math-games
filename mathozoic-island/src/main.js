@@ -20,7 +20,7 @@ import { runRestored } from '../../shared/gfxrestore.js';
 import { makeIsland, prepare, setScene } from '../../labs/dino/island.js?v=15';
 import { sunDirection, elevationOf } from '../../labs/dino/daylight.js?v=1';
 import { on as onIsland } from '../../labs/dino/dials.js?v=5'; import { WAITS as PIECES } from '../../labs/dino/steps.js?v=2';
-import { makeLab, EXPOSURE } from '../../labs/wormhole/lab.js?v=5'; import { COUNT } from '../../labs/wormhole/charge.js?v=3';
+import { makeLab, EXPOSURE, dayLevel as labLevel } from '../../labs/wormhole/lab.js?v=6'; import { COUNT } from '../../labs/wormhole/charge.js?v=4';
 import { landing } from './place.js?v=2';
 import { MEMORY, DIALS, TABLES, K, setDials, sceneOf } from './quality.js?v=11';
 import { makeOpening, TIMES } from './opening.js?v=2';
@@ -189,7 +189,7 @@ saver = makeSaver({ times: RULES.save, say: (kept) => carry.word(kept ? 'Saved' 
 // (the keys, said quietly till you have walked a little; nothing is said of them again)
 let walked = 0, deep = 0, helps = ''; const TOO_DEEP = 'Too deep to wade';
 // (the same quiet line where the water stops you: while you still try, and a moment after)
-function wades(dt, move) { const x = me.pos.x + Math.sin(me.heading) * 0.45, z = me.pos.z + Math.cos(me.heading) * 0.45; deep = lab.S.after && move.mag > 0.3 && me.speed < 0.9 && isle.waterDepthAt(x, z) > OUT.waist ? 1.8 : Math.max(0, deep - dt); }
+function wades(dt, move) { const x = me.pos.x + Math.sin(me.heading) * 0.45, z = me.pos.z + Math.cos(me.heading) * 0.45; deep = lab.S.after && !me.up && move.mag > 0.3 && me.speed < 0.9 && isle.waterDepthAt(x, z) > OUT.waist ? 1.8 : Math.max(0, deep - dt); }
 function help() { const on = ((walked < 4 && clock > 1.5 && !Q.has('mute')) || deep > 0) && !(gather.ask.isOpen || carry.open || carry.beam.bar.want);          // (never over a question, the pack or the bar)
   $('help').classList.toggle('on', on); if (on && deep > 0) { if (helps !== TOO_DEEP) $('help').textContent = helps = TOO_DEEP; } else if (on && !helps) $('help').innerHTML = helps = input.touch ? 'Left thumb walks, right thumb looks round' : '<b>W A S D</b> or arrows walk, <b>Shift</b> runs, drag to look round, <b>V</b> changes the view'; $('eyes').hidden = !input.touch; $('bag').hidden = !(input.touch && carry.S.on); }
 
@@ -332,7 +332,7 @@ function step(dt, ext = null) {
   if (!saver.on && !TRY && opening.step === 'out' && !held) saver.start(!!BACK); saver.tick(dt, me.speed > 0.1);
   signs.update(dt, camera, H, { use: offered ? { at: doorSign, up: 0, key: input.touch ? 'Tap' : 'E', text: offered === 'open' ? 'Open the door' : 'Shut the door' } : hands.on || systems?.busy ? null : gather.sign, partner: { at: v2.set(partner.pos.x, partner.drawnY + 2.0, partner.pos.z), doing: '', on: opening.after('follow') && opening.step !== 'flash' && white === 0 && !held && marked && !carry.open && !(carry.hungry.panel.want && Math.hypot(partner.pos.x - carry.over.x, partner.pos.z - carry.over.z) < 5), words: inSight(v2) } });
   sounds.update(camera); feet.update([{ id: 'you', who: me, c: me.c, at: me.pos, surface: () => under(me) }, { id: 'partner', who: partner, c: partner.c, at: partner.pos, surface: () => under(partner) }]);
-  if (pushed) { airIn = Math.min(1, airIn + dt / 1.5); const inside = lab.indoors(camera.position), much = throughDoor(inside, door.at); sounds.air(airIn * (inside ? Math.min(1, door.at * 1.1) * (0.35 + 0.65 * clamp((p[1] - 6) / 4, 0, 1)) : 1), sunUp); if (sounds.heard) quietly(much); }
+  if (pushed) { airIn = Math.min(1, airIn + dt / 1.5); const inside = lab.indoors(camera.position), much = throughDoor(inside, door.at); sounds.air(airIn * (inside ? Math.min(1, door.at * 1.1) * (0.35 + 0.65 * clamp((p[1] - 6) / 4, 0, 1)) : 1) * sounds.hush, sunUp); if (sounds.heard) quietly(much * sounds.hush); }
   if (going && nearer && !zoom) { view.chase.zoom += (1 - view.chase.zoom) * (1 - Math.exp(-dt * 0.9)); if (view.chase.zoom > 0.99) nearer = false; } if (zoom) nearer = false;      // (closer behind you while they talk; back to its usual place as you set off)
   wades(dt, move); help();
 }
@@ -372,7 +372,7 @@ function light(dt, cam) {
   isle.people([me, partner].map((P) => { const [px, pz] = planOf(P.pos); return !lab.indoors(P.pos) || (door.at > 0.5 && Math.abs(px) < 2.2 && pz > 5.8) ? P.pos : null; }));   // (who an animal could see: outside, or in the open doorway)
   isle.fixedHour = scare() === 'friendly' ? shownHour('friendly', isle.hour) : null;                     // (Friendly: always day, scare.js; everybody else's hour is isle.hour)
   isle.frame(dt, { person: view.own ? true : [me.pos.x, me.pos.y + 1.1, me.pos.z] }); sun.castShadow = true;
-  const e = isle.exposure; renderer.toneMappingExposure = e; lab.exposure(e); sunDirection(shownHour(scare(), isle.hour), { lat: 16, season: 0.3, turn: 35 }, SUN); sunUp = elevationOf(SUN); dayLevel = clamp((sunUp + 6) / 26, 0, 1); lab.day({ sun: SUN, colour: isle.daylight.hemiSky });
+  const e = isle.exposure; renderer.toneMappingExposure = e; lab.exposure(e); sunDirection(shownHour(scare(), isle.hour), { lat: 16, season: 0.3, turn: 35 }, SUN); sunUp = elevationOf(SUN); dayLevel = clamp((sunUp + 6) / 26, 0, 1) * isle.weather.open; lab.day({ sun: SUN, colour: isle.daylight.hemiSky, level: labLevel(SUN.y) * isle.weather.open });
 }
 function peopleLight(dt) {
   persons.t += dt; for (const P of [me, partner]) { const inside = lab.indoors(P.pos), [px, pz] = planOf(P.pos), B = lab.S.ball, part = partOf({ inside, cut: B.r - Math.hypot(px - B.x, B.y, pz - B.z), door: door.at, d: Math.abs(px) < 2.2 && pz > 5.8 ? 10 - pz : -9, power: !lab.S.after, lamps: lab.lamps * (STAGE.on ? lab.low : 1) }), o = { env: !lab.S.after ? 3 : inside ? 0.35 : 0.25 + 0.55 * dayLevel, dt, secs: lab.S.after && white > 0 ? 0 : 0.35 }; shades.get(P.c).set(part, o); if (P === me) carry.light(part, o); if (P === me && STAGE.on && !lab.S.after) for (const s of people.seated) shades.get(s.c)?.set(part, o); }

@@ -5,9 +5,9 @@
 //   J.comes(dt, { gift, t, secs, from, to })  the parcel out of the crack      J.give(gift, fresh)  it stands in the world from now on      J.step(dt, step), J.draw(renderer)
 import * as THREE from 'three';
 import { count, take as takeOut, ITEMS } from '../../labs/holo-ui/logic.js?v=7';
-import { Panel } from '../../labs/holo-ui/holo.js?v=4';
+import { Panel } from '../../labs/holo-ui/holo.js?v=5';
 import { drawFrame, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
-import { write, widthOf } from '../../labs/holo-ui/type.js?v=2';
+import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { HOME } from './rules_home.js?v=1';
 import { JOBS, GIFTS } from './letters.js?v=1';
 import { herdOf, tallest } from './homeplain.js?v=1';
@@ -48,9 +48,9 @@ export function makeJobs({ G, S, world, front, saved }) {
       else if (j.id === 'sea') { if (p.y - sea < R.sea.up + 0.6) for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, x = p.x + Math.sin(a) * R.sea.near, z = p.z + Math.cos(a) * R.sea.near, w = carry.waterAt?.(x, z, 0.5); if (isle.waterDepthAt(x, z) > 0.25 && !(w && w.fresh) && isle.heightAt(x, z) < sea) { seen = { id: 'sea', x, z }; break; } } }
       else if (j.id === 'leaf') { const t = theTree(); if (t && Math.hypot(t.x - p.x, t.z - p.z) < t.r + R.leaf.reach + 0.6) seen = { id: 'leaf', t }; }
     },
-    here(p, out, by) {
-      if (gifts.here(p, out, by)) return; if (!seen) return; const [ax, az] = view.ahead(), x = p.x + ax * 0.8, z = p.z + az * 0.8;
-      if (seen.id === 'leaf') out.push({ kind: 'home job', id: 'job leaf', job: 'leaf', x: seen.t.x, z: seen.t.z, r: seen.t.r, reach: R.leaf.reach, last: -1, use: true, by }); else out.push({ kind: 'home job', id: 'job ' + seen.id, job: seen.id, x, z, r: 0.3, reach: 2, last: seen.id === 'sea' ? 0.3 : -1, use: true, by });
+    here(p, out, owner) {
+      if (gifts.here(p, out, owner)) return; if (!seen) return; const [ax, az] = view.ahead(), x = p.x + ax * 0.8, z = p.z + az * 0.8;
+      if (seen.id === 'leaf') out.push({ kind: 'home job', id: 'job leaf', job: 'leaf', x: seen.t.x, z: seen.t.z, r: seen.t.r, reach: R.leaf.reach, last: -1, use: true, by: owner }); else out.push({ kind: 'home job', id: 'job ' + seen.id, job: seen.id, x, z, r: 0.3, reach: 2, last: seen.id === 'sea' ? 0.3 : -1, use: true, by: owner });
     },
     sign(t, s) {
       if (t.gift) return gifts.sign(t, s); const p = me.pos, [ax, az] = view.ahead(); if (t.job === 'trex' && seen?.a) { s.text = seen.d < R.trex.near ? 'Too close!' : 'Take a picture'; s.dull = seen.d < R.trex.near; s.at = new THREE.Vector3(seen.a.x, seen.a.y + seen.a.long * 0.42, seen.a.z); return s; }
@@ -66,7 +66,7 @@ export function makeJobs({ G, S, world, front, saved }) {
       seen = null; saved(); const j = JOBS[S.job]; soon.push([t.job === 'herd' ? S.found.n * 0.42 + 1.8 : 2.6, () => carry.word(j.there + ': at the radio desk', 4.5)]);
     },
     comes(dt, { gift, t, secs, from, to }) {
-      const g = parcel.group; if (t < 0 || t > secs + 0.9) { g.visible = false; return; } const k = ss(t / (secs * 0.8)), end = clamp((t - secs * 0.86) / 0.5); g.visible = end < 1; g.position.lerpVectors(from, to, k); g.position.y += Math.sin(k * Math.PI) * 0.5; g.scale.setScalar((0.02 + 0.15 * k) * (1 + end * 0.6)); g.rotation.set(0.25, t * 2.4, 0); for (const o of g.children) { o.material.opacity = (o === g.children[0] ? 0.28 : 1) * (1 - end); }
+      const g = parcel.group; if (t < 0 || t > secs + 0.9) { g.visible = false; return; } const k = ss(t / (secs * 0.8)), end = clamp((t - secs * 0.86) / 0.5); g.visible = end < 1; g.position.lerpVectors(from, to, k); g.position.y += Math.sin(k * Math.PI) * 0.5; g.scale.setScalar((0.02 + 0.15 * k) * (1 + end * 0.6)); g.rotation.set(0.25, t * 2.4, 0); for (const o of g.children) { const m = o.material, k1 = 1 - end; if (m.uniforms?.uK) m.uniforms.uK.value = 0.22 * k1; else m.opacity = (o === g.children[0] ? 0.16 : 0.85) * k1; }
     },
     give(gift, fresh = true) { if (!GIFTS[gift]) return; if (!S.gifts.includes(gift)) S.gifts.push(gift); gifts.stand(gift, fresh); saved(); },
     step(dt) {

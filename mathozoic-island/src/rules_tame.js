@@ -14,11 +14,11 @@ export const TAME = {
   // the pat: seconds till your hand goes to its nose, and for one slow stroke down and up; where its nose comes to (metres before you, to your right, and up)
   pat: { from: 1.4, secs: 1.5, nose: [0.47, 0.17, 1.1] },
   // one of yours that is hungry or hurt can be fed again: under these its second sign says so
-  hungry: { food: 65, health: 90 },
+  hungry: { food: 65, health: 90, low: 35, says: 'page' },          // (says: how a hungry one tells you: 'page', on its page and by the sign at it; 'word', "hungry" over it in the world too. ?hungry=word)
   // names ready to be tapped (the first one free is offered by itself), and the most letters in one
   names: ['Clover', 'Pebble', 'Juniper', 'Biscuit', 'Thunder', 'Fern', 'Acorn', 'Bramble', 'Maple', 'Boulder', 'Pickle', 'Tumble', 'Sunny', 'Moss', 'Nugget', 'Willow', 'Rocky', 'Hazel', 'Copper', 'Dusty'], longest: 12,
   // the marker over one of yours: from so far off its name goes and only the tick is left (over.js has that), and dim nearer than this
-  marker: { dim: 7, most: 6 },
+  marker: { dim: 7, most: 6, together: [14, 0.16] },          // (together: farther off than this, and nearer to another's direction than this (radians): one marker for both)
   // going with you: farther behind than this, and out of your sight for so many seconds, it has caught up when you look again (as your partner does); where: so far behind you
   behind: { far: 55, secs: 12, at: [16, 26] },
 };
@@ -40,11 +40,15 @@ export const RIDE = {
   up: 1.1, down: 0.9,
   // how it goes: its own walk, and run flat out this share of its own top speed; how quickly it gets there and stops (m/s each second; bigger ones slower: divided by the cube root of its tonnes)
   run: 0.85, gain: 3, stop: 5, turn: 1.5,
+  // how far before it it looks for a way round a trunk: metres, and so many more for each metre a second
+  looks: [1.5, 1.3],
   // your eyes behind it: so many metres farther back for each metre of it, and over
   back: [2.6, 0.62], lift: 0.5,
+  // through your own eyes: how far down you look to begin with, radians: astride, and in a long-neck's seat
+  eyes: [-0.3, -0.08],
   // how you sit: how far forward (radians), so much more at a run; and how your body gives: for each metre its back lifts, at most so much, and the spring of your waist
   give: { sits: 0.1, runs: 0.12, lean: 1.6, most: 0.12, spring: 90, damp: 11 },
 };
 // WHAT IT CARRIES, pounds, by its weight: so much for each of its kg, put to a round number (a Triceratops 400 lb); the least it is worth asking, and the most
-export const LOAD = { per: 0.075, round: 50, least: 50, most: 1500, slots: 12, near: 3.4 };
+export const LOAD = { looks: 'sides' /* or 'top': one big one across its back. ?load=top */, per: 0.075, round: 50, least: 50, most: 1500, slots: 12, near: 3.4 };
 export const loadOf = (kg) => { const lb = Math.min(LOAD.most, Math.round(kg * LOAD.per / LOAD.round) * LOAD.round); return lb < LOAD.least ? 0 : lb; };

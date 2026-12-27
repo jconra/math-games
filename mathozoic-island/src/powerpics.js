@@ -2,9 +2,9 @@
 //   { type: 'lamps', used, made }                          the board's own lamps: lit ones in use, dim ones free, ten to a row
 //   { type: 'watts', parts, total, each, gone, last }      a bar in equal parts, the watts in each; gone: so many of them in use; given: the whole is said over it; last: the whole is what is asked for
 // lamp(g, x, y, r, lit) is the board's lamp too (powerboard.js)
-import { DRAW } from '../../labs/holo-ui/askpics.js?v=2';
+import { DRAW } from '../../labs/holo-ui/askpics.js?v=3';
 import { glow, INK } from '../../labs/holo-ui/frame.js?v=1';
-import { write } from '../../labs/holo-ui/type.js?v=2';
+import { write } from '../../labs/holo-ui/type.js?v=3';
 import { comma } from './powersum.js?v=1';
 
 const line = (g, pts, w, c = INK.line, k = 0.7) => { g.beginPath(); pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); glow(g, w, c, k); }, say = (g, t, x, y, s, o = {}) => write(g, String(t), x, y, s, { align: 'center', colour: '#ffffff', ...o });

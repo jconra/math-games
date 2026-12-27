@@ -18,7 +18,9 @@ import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
 import { levelHere } from '../../mathwood-valley/src/levels/model.js';
 
 export const LIST = [
+  ['weather', () => import('./weather.js?v=1')],          // (rain, thunderstorms, and what of them is heard)
   ['stations', () => import('./stations.js?v=1')],
+  ['ore', () => import('./ore.js?v=1')],
   ['tame', () => import('./tame.js?v=1')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
   ['power', () => import('./power.js?v=1')],
   ['home', () => import('./home.js?v=1')],                 // the radio desk, the message home, the way there and back

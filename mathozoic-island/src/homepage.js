@@ -3,10 +3,10 @@
 //   contentOf(S) -> { title, big, nums: [{ n, label, hot }], lines, options: [{ id, text, off }], keys }
 //       S: { page: 'main' | 'pick' | 'way' | 'letters' | 'names', step, have, job, ready, sent, days, wayOpen, name, typed, letters }
 //   const D = makeDesk({ tall })    D.page, D.sheet: holo.js Panels     D.show(content), D.slide(slide, { nr, of, old, words, picture })
-import { Panel } from '../../labs/holo-ui/holo.js?v=4';
+import { Panel } from '../../labs/holo-ui/holo.js?v=5';
 import { drawFrame, drawButton, outline, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
-import { write, widthOf, wrap } from '../../labs/holo-ui/type.js?v=2';
-import { LOOKS, SHEET } from './slidepaint.js?v=3';
+import { write, widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
+import { LOOKS, SHEET } from './slidepaint.js?v=4';
 
 // ── drawn ── everything goes one under another, so that one drawing serves a wide screen and a phone held upright
 export function makeDesk({ tall = false, touch = false } = {}) {
@@ -39,7 +39,7 @@ export function makeDesk({ tall = false, touch = false } = {}) {
     const B = tall ? 37 : 47; for (const t of folds(words(s.big), B, true)) { y += B * 1.08; put(t, left, y, B, { bold: true }); } y += tall ? 8 : 12; const M = tall ? 22 : 27; for (const l of s.lines || []) for (const t of folds(words(l), M)) { y += M * 1.28; put(t, left, y, M, { c: '#d6ecfa' }); }
     if (old && s.more) { y += tall ? 12 : 16; const m = tall ? 16 : 19; for (const t of folds(words(s.more), m)) { y += m * 1.32; put(t, left, y, m, { c: L.soft }); } }
     if (picture) { const pw = SW * 0.36, ph = pw * 0.625, px = SW - pw - 30, py = SH / 2 - ph / 2; g.save(); g.translate(px + pw / 2, py + ph / 2); g.rotate(0.03); g.fillStyle = '#eef6fb'; g.fillRect(-pw / 2 - 7, -ph / 2 - 7, pw + 14, ph + 26); g.drawImage(picture, -pw / 2, -ph / 2, pw, ph); g.restore(); }
-    g.font = `400 ${tall ? 15 : 16}px ${FONT}`; g.fillStyle = L.soft; g.textAlign = 'right'; if (of > 1) g.fillText(`${nr} / ${of}`, SW - 30, SH - 20); g.textAlign = 'left'; g.fillText(touch ? 'Tap to go on' : 'Click, or press E', left, SH - 20); P.hit('on', 0, 0, SW, SH, { on: true });
+    g.font = `400 ${tall ? 15 : 16}px ${FONT}`; g.fillStyle = L.soft; g.textAlign = 'left'; const goes = (touch ? 'Tap to go on' : 'Click, or press E') + (of > 1 ? `      ${nr} / ${of}` : ''); g.fillText(goes, left, SH - 20); P.hit('on', 0, 0, SW, SH, { on: true });
   } }); sheet.speed = 2.8;
 
   const D = {

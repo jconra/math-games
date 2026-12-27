@@ -130,6 +130,7 @@ export function makeSounds({ you = 'man', log = false } = {}) {
   }
   let charging = null; const air = { day: null, night: null }, kept = new Map();
   const S = {
+    hush: 1,          // (how much of the animals and of the island's air is heard over the rain: weather.js)
     get heard() { return ready && !!ctx && ctx.state === 'running'; }, get partner() { return partner; },
     // (somebody else goes with you after all, picked on the slides: they speak in their own voice, and its lines are had now)
     goesWith(you) { const was = partner; partner = you === 'man' ? 'WOMAN' : 'MAN'; if (partner !== was && ready) for (const q of Object.values(SOUNDS)) if (typeof q.patch === 'function' && has(nameOf(q))) E.loadPatchClips(ctx, E.PATCH_PRESETS[nameOf(q)]); },

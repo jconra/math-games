@@ -1,6 +1,6 @@
 // THE WAY HOME, its plain half: how far the story has come, what the desk says, what is asked, what is counted. Nothing here has a page.
-import test from 'node:test'; import assert from 'node:assert/strict';
-import { tidy, stepOf, cleanWords, contentOf, herdOf, tallest, treeSize, welcome, through } from '../src/homeplain.js'; import { HOME } from '../src/rules_home.js'; import { LAB } from '../src/rules_things.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { sideOf, tidy, stepOf, cleanWords, contentOf, herdOf, tallest, treeSize, welcome, through } from '../src/homeplain.js'; import { HOME } from '../src/rules_home.js'; import { LAB } from '../src/rules_things.js';
 import * as SUM from '../src/homesum.js'; import { READY, ANSWER, ALSO, JOBS, GIFTS, LAST, WELCOME, NAMES, STAYING } from '../src/letters.js'; import { has } from '../../labs/holo-ui/type.js'; import { ITEMS } from '../../labs/holo-ui/logic.js?v=7';
 const G = [0, 1, 2, 3, 4, 5].map((g) => g * 10), rnd = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
@@ -53,3 +53,20 @@ test('the tree from home grows a little every day and is then grown', () => { le
 test('at home: how many days it was, your animals by their names, and nothing said of what there is not', () => { assert.ok(welcome({ days: 1 }).some((s) => s.big.startsWith('1 day '))); const all = welcome({ days: 12, pets: ['Rex', 'Pip'], picture: true }); assert.ok(all.some((s) => s.big.startsWith('12 days'))); assert.deepEqual(all.find((s) => s.id === 'pets').lines, ['Rex', 'Pip']); assert.ok(all.some((s) => s.picture)); const few = welcome({ days: 3 }); assert.ok(!few.some((s) => s.id === 'pets' || s.id === 'built')); assert.ok(/stays open/.test(few.at(-1).big), 'the choice is there both ways'); });
 
 test('one goes through the skin only from the side one is on', () => { assert.ok(through([2, -12.7], [2, -12.3], -12.5, 1)); assert.ok(!through([2, -12.3], [2, -12.7], -12.5, 1)); assert.ok(through([2, -12.3], [2, -12.7], -12.5, -1)); assert.ok(!through([9, -12.7], [9, -12.3], -12.5, 1), 'not beside the room'); });
+
+test('the machine runs small: never as far as the experiment\'s flash, whoever asks', () => {
+  for (const k of [HOME.crack.most, HOME.theirs.most, HOME.way.most]) assert.ok(k > 0 && k < 0.95, String(k)); assert.ok(HOME.theirs.most < HOME.crack.most && HOME.crack.most < HOME.way.most, 'what comes from home lights the least, the way home the most');
+  const lab = readFileSync(new URL('../../labs/wormhole/lab.js', import.meta.url), 'utf8'), m = lab.match(/crack\(k = null[^\n]*Math\.min\(([\d.]+), k\)/); assert.ok(m && +m[1] < 1, 'lab.crack holds it short of the flash itself');
+});
+
+test('what is kept of a picture is small enough for the save', () => { const S = tidy({ base: 'x'.repeat(1e6), pic: 'y'.repeat(1e6) }); assert.ok(S.base.length + S.pic.length <= 100000); assert.equal(tidy({ base: 5 }).base, ''); });
+
+test('the view stays on your own side of the skin: at home it never goes back into the ball, on the island never out of it, and where there is room nothing holds it', () => {
+  const c = [0, 3.5, 0], r = 13, far = (p) => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]), at = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+  for (let x = -5; x <= 5; x += 0.5) for (let back = 0.5; back <= 4; back += 0.5) {
+    const z = -Math.sqrt(r * r - x * x - (1.6 - 3.5) ** 2), home = [x, 1.6, z - 0.9], isle = [x, 1.6, z + 0.9];
+    const h = at(home, [x, 1.9, home[2] + back], sideOf(home, [x, 1.9, home[2] + back], c, r, -1, 0.25)), i = at(isle, [x, 1.9, isle[2] - back], sideOf(isle, [x, 1.9, isle[2] - back], c, r, 1, 0.25));
+    assert.ok(far(h) >= r + 0.249, `home ${x} ${back}: ${far(h)}`); assert.ok(far(i) <= r - 0.249, `island ${x} ${back}: ${far(i)}`);
+  }
+  assert.equal(sideOf([0, 1.6, -16], [0, 1.9, -18], c, r, -1, 0.25), 1); assert.equal(sideOf([0, 1.6, -9], [0, 1.9, -7], c, r, 1, 0.25), 1); assert.equal(sideOf([2, 1.6, -11], [2, 1.6, -11], c, r, 1, 0.25), 1);
+});
