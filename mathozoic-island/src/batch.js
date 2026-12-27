@@ -25,6 +25,8 @@ export const LEAST = 8.5, sizeFor = (text, size, room, least = LEAST) => Math.ma
 // what a batch of n takes, the fuel too (a log melts so many: one begun is one spent)
 export function takes(r, n) { const T = Object.fromEntries(Object.entries(r.of).map(([id, m]) => [id, m * n])); if (r.burns) T[r.burns[0]] = (T[r.burns[0]] || 0) + Math.ceil(n * r.gives / r.burns[1]); return T; }
 // how many times over it can be made: as the stores allow, and as there is room for in the station (room: things)
+// how many the dial stands at when a page is opened first: four, or as many as there is enough for; of a thing to wear, one
+export const startsAt = (r, can) => Math.min(ITEMS[r.id]?.use === 'wear' ? 1 : 4, Math.max(1, can));
 export function most(r, stores, at, room = Infinity) { let lo = 0, hi = Math.min(99, Math.floor(room / r.gives)); while (lo < hi) { const m = (lo + hi + 1) >> 1; if (Object.keys(stores.lacks(takes(r, m), at)).length) hi = m - 1; else lo = m; } return lo; }
 // the station by itself: dt seconds on. -> [{ id, n }] what was done in them
 export function works(d, dt, secs, at = null) { const out = []; let left = dt; while (d.q?.length && left > 0) { const need = secs - (d.t || 0); if (left < need) { d.t = (d.t || 0) + left; break; } left -= need; d.t = 0; const q = d.q[0], r = recipe(q[0], at); if (r) { d.out = d.out || {}; d.out[r.id] = (d.out[r.id] || 0) + r.gives; out.push({ id: r.id, n: r.gives }); } if (--q[1] <= 0) d.q.shift(); } if (!d.q?.length) { delete d.q; delete d.t; } return out; }

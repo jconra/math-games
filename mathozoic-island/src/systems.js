@@ -37,6 +37,8 @@ export const LIST = [
   ['weapons', () => import('./weapons.js?v=4')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
   ['fish', () => import('./fish.js?v=1')],          // (fish by the bank of any water, and a spear for them)
   ['defence', () => import('./defence.js?v=5')],         // what keeps the night off: the campfire, floodlights, the alarm, wire on the walls, the lookout, the turret
+  ['canoe', () => import('./canoe.js?v=1')],          // (over deep water, two of you: after the defence, whose lookout has a floor of its own as this has)
+  ['armour', () => import('./armour.js?v=1')],          // the old skeletons, and the dinosaur armour made of their bones: worn
   ['settings', () => import('./setpage.js?v=4')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
 ];
 
