@@ -26,7 +26,7 @@ export const TINT = { under: [1.8, 1.6, 2.2], out: [1.55, 1.45, 2.0] };
 
 export async function make(G) {
   const { scene, camera, input, me, partner, view, carry, gather, sounds, isle, floor } = G, had = G.had && typeof G.had === 'object' ? G.had : {}, V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q4 = new THREE.Quaternion(), group = new THREE.Group(); group.name = 'fish'; scene.add(group);
-  const depthAt = isle.waterDepthAt, shoal = makeShoal(R, Math.random, depthAt), bodies = new Map(), seen = new Set(Array.isArray(had.asked) ? had.asked : []), weapons = () => G.of.weapons; let bank = null, left = null, looked = 0, J = null, W = null, told = !!had.told, named = null, tip = null;
+  const depthAt = isle.waterDepthAt, shoal = makeShoal(R, Math.random, depthAt, floor), bodies = new Map(), seen = new Set(Array.isArray(had.asked) ? had.asked : []), weapons = () => G.of.weapons; let bank = null, left = null, looked = 0, J = null, W = null, told = !!had.told, named = null, tip = null;
   isle.fish?.restore(had.low); if (had.lying && Number.isFinite(had.lying.x) && Number.isFinite(had.lying.z)) carry.ground.put('fish', 1, had.lying.x, had.lying.z);          // (it was on the point as the page was shut: it lies on the bank)
 
   // ── the spear's name ── on Friendly it is a fishing spear, on the page of what can be made, in the pack and on the sign
@@ -37,7 +37,7 @@ export async function make(G) {
   function drawn(f) { let b = bodies.get(f); if (!b) { b = makeFish('bass', f.long); b.mesh.castShadow = false; b.mesh.material.color.setRGB(...TINT.under); b.f = f; bodies.set(f, b); group.add(b.root); } return b; }
   const drop = (f) => { const b = bodies.get(f); if (b) { b.dispose(); bodies.delete(f); } };
   function swim(dt) {
-    for (const f of shoal.list) { if (f.k <= 0.01) { const b = bodies.get(f); if (b) b.root.visible = false; continue; } const b = drawn(f), y = (shoal.place?.level ?? 0) - f.under, l = f.long * 0.42; b.root.visible = true; b.root.position.set(f.x + Math.sin(f.h) * l, y, f.z + Math.cos(f.h) * l); b.root.rotation.set(0, f.h, clamp((f.bend || 0) * -0.05, -0.25, 0.25)); b.root.scale.setScalar(Math.max(0.05, ease(f.k))); b.wiggle = clamp(0.22 + f.v * 0.45 + Math.abs(f.bend || 0) * 0.08, 0.15, 0.9); b.speed = 3.2 + Math.min(9, f.v * 5); b.update(dt); }
+    for (const f of shoal.list) { if (f.k <= 0.01) { const b = bodies.get(f); if (b) b.root.visible = false; continue; } const b = drawn(f), y = (shoal.place?.level ?? 0) + (f.slope || 0) - f.under, l = f.long * 0.42; b.root.visible = true; b.root.position.set(f.x + Math.sin(f.h) * l, y, f.z + Math.cos(f.h) * l); b.root.rotation.set(0, f.h, clamp((f.bend || 0) * -0.05, -0.25, 0.25)); b.root.scale.setScalar(Math.max(0.05, ease(f.k))); b.wiggle = clamp(0.22 + f.v * 0.45 + Math.abs(f.bend || 0) * 0.08, 0.15, 0.9); b.speed = 3.2 + Math.min(9, f.v * 5); b.update(dt); }
     for (const f of [...bodies.keys()]) if (!shoal.list.includes(f) && f !== J?.fish) drop(f);
   }
   // (now and then one of them touches the surface: small rings on the water, which are seen from farther off than the fish itself)

@@ -1,8 +1,8 @@
 // THE FISH BY THE BANK: where one stands to fish, and how the few that are seen there swim. Plain sums, no page and nothing drawn (tests/fish.test.mjs); fish.js draws them.
 //   bankAt(p, { depthAt, heightAt }, R, look)      p: { x, z }; R: rules_fish.js FISH -> the nearest bank within R.look metres where the spear reaches water a fish can be in, or null:
 //       { x, z the point in the water, stand: [x, z], yaw the way you look from there, out: [x, z], level the water's height, depth, gap how far you are from where one stands }
-//   const S = makeShoal(R, rand)     S.to(bank | null, n) where they are, and how many      S.step(dt, { x, z, speed, wet })  you, each frame      S.fright()  all off at once
-//       S.list: { x, z, under (metres below the surface), h heading, v, long, k (0 not there, 1 there), near (it is by the bank) }      S.near how many are by the bank
+//   const S = makeShoal(R, rand, depthAt, heightAt)     S.to(bank | null, n) where they are, and how many      S.step(dt, { x, z, speed, wet })  you, each frame      S.fright()  all off at once
+//       S.list: { x, z, under (metres below the surface), slope (how much higher the surface is there than at the bank), h heading, v, long, k (0 not there, 1 there), near (it is by the bank) }      S.near how many are by the bank
 //       S.call() one comes to the point the spear goes to, and stays: S.called, S.there (it is)      S.taken() that one is on the spear: it is out of the list      S.go(n) so many swim off, S.more(n) so many more come (till S.let())      S.point = [x, z]   where the spear will really be: the called one goes there
 // THEY NEVER POP: they swim in from the deeper water, small and far under at first, and are gone the same way. No two swim, turn or wait together
 const TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -20,7 +20,9 @@ export function bankAt(p, { depthAt, heightAt }, R, look = null) {
   }
   if (!best) return null; best.gap = Math.hypot(best.stand[0] - p.x, best.stand[1] - p.z); return best;
 }
-export function makeShoal(R, rand = Math.random, depthAt = () => 1) {
+export function makeShoal(R, rand = Math.random, deepAt = () => 1, heightAt = null) {
+  // (water that stands higher or lower than the bank's is another water, over a fall or down a rapid: to these fish it is dry land, or they would hang in the air above it)
+  const depthAt = (x, z) => { const d = deepAt(x, z); return heightAt && P && d > 0 && Math.abs(heightAt(x, z) + d - P.level) > R.step ? 0 : d; };
   const rnd = (a, b) => a + rand() * (b - a), L = []; let P = null, want = 0, off = 0, called = null, extra = 0, point = null;
   // a place for one to swim to: before the bank, to one side or the other, where it is deep enough; `far` ones off in the deeper water
   function spot(f, far = false) {
@@ -39,7 +41,7 @@ export function makeShoal(R, rand = Math.random, depthAt = () => 1) {
     to(p, n) {
       if (!p) { want = 0; if (P) for (const f of L) if (f.state !== 'off') away(f, 99); else f.wait = 99; called = null; if (!L.some((f) => f.k > 0)) { L.length = 0; P = null; } return; }
       // (another bank: they come along, if it is near; else those have to be gone first)
-      const far = P ? Math.hypot(P.x - p.x, P.z - p.z) : 0; if (far > 9 && L.some((f) => f.k > 0)) { for (const f of L) if (f.state !== 'off') away(f, 99); return; } if (far > 9) L.length = 0; if (P && far > 0.6) for (const f of L) if (f.state === 'by') { f.wait = Math.min(f.wait, rnd(0, 1.5)); } P = p; want = n += extra;
+      const far = P ? Math.hypot(P.x - p.x, P.z - p.z) : 0; const other = far > 9 || !!P && Math.abs(P.level - p.level) > R.step; if (other && L.some((f) => f.k > 0)) { for (const f of L) if (f.state !== 'off') away(f, 99); return; } if (other) L.length = 0; if (P && far > 0.6) for (const f of L) if (f.state === 'by') { f.wait = Math.min(f.wait, rnd(0, 1.5)); } P = p; want = n += extra;
       // (sent off for good, as you went away from the bank, and you are back: they come again)
       let short = n - L.filter((q) => q.state !== 'off').length; for (const f of L) if (short > 0 && f.state === 'off') { short--; if (f.wait > 20) f.wait = rnd(0.4, 3); }
       while (L.length < n) add(); const more = L.length - n; if (more > 0) for (const f of L.filter((q) => q.state !== 'off' && q !== called).slice(0, more - L.filter((q) => q.state === 'off').length)) away(f, 99);
@@ -61,7 +63,8 @@ export function makeShoal(R, rand = Math.random, depthAt = () => 1) {
         const rest = Math.atan2(P.out[1] * f.side, -P.out[0] * f.side) + 0.35 * Math.sin(f.own * 0.5 + f.side), to = d > (mine ? 0.1 : 0.16) ? Math.atan2(dx, dz) : rest, turn = wrap(to - f.h) * Math.min(1, dt * (f.state === 'off' ? 11 : 2.6)); f.h = wrap(f.h + clamp(turn, -dt * 9, dt * 9)); f.bend = turn / Math.max(dt, 1e-4);
         const along = Math.max(0, Math.cos(wrap(Math.atan2(dx, dz) - f.h))), sx = Math.sin(f.h) * f.v * along * dt + (d < 0.25 ? dx * Math.min(1, dt * 1.5) : 0) + (mine ? 0 : px * dt * 1.4), sz = Math.cos(f.h) * f.v * along * dt + (d < 0.25 ? dz * Math.min(1, dt * 1.5) : 0) + (mine ? 0 : pz * dt * 1.4); let held = false; if (depthAt(f.x + sx, f.z + sz) > 0.18) { f.x += sx; f.z += sz; } else if (f.state === 'off') held = true; else if (f.state === 'by' && !mine) f.to = spot(f);
         // (how far under: near the surface by the bank, never out of it nor in the ground; down as it goes)
-        const deep = depthAt(f.x, f.z), at = f.state === 'off' ? Math.min(deep * 0.8, 0.9) : mine ? R.under : clamp(deep * 0.34 + 0.04 * Math.sin(f.own * 0.7), 0.11, 0.24); f.under += (at - f.under) * Math.min(1, dt * 1.6); f.under = Math.min(f.under, Math.max(0.06, deep - 0.05));
+        const deep = depthAt(f.x, f.z), at = f.state === 'off' ? Math.min(deep * 0.8, 0.9) : mine ? R.under : clamp(deep * 0.34 + 0.04 * Math.sin(f.own * 0.7), 0.11, 0.24); f.under += (at - f.under) * Math.min(1, dt * 1.6); f.under = Math.min(f.under, Math.max(0.06, deep - 0.05)); if (heightAt && deep > 0) f.slope = heightAt(f.x, f.z) + deep - P.level;          // (a river's own slope)
+       
         const out = Math.hypot(f.x - P.x, f.z - P.z); f.k = clamp(f.k + (f.state === 'off' ? (out > 3.6 || deep > 1 || d < 0.5 || held ? -dt / 0.7 : 0) : dt / 0.8)); if (f.state === 'off' && f.k <= 0) { if (L.length > want) { L.splice(i, 1); if (want && L.length === want) for (const o of L) if (o.wait > 20) o.wait = rnd(...R.off); continue; } const q = f.close ? [P.x, P.z] : spot(f, true); f.close = false; f.x = q[0]; f.z = q[1]; }
       }
       if (!want && !L.length) P = null;
