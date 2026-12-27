@@ -35,10 +35,10 @@ export function makeCampfire(D) {
     const m = new Maker(), n = 9, s = foot.seed; let r = s; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
     // nine stones round it, none like the next, each settled a little into the ground as it lies there
     for (let i = 0; i < n; i++) { const a = (i + (rnd() - 0.5) * 0.3) / n * TAU, k = 0.125 + 0.05 * rnd(), x = Math.sin(a) * RING, z = Math.cos(a) * RING; m.at(T(x, foot.ground(x, z) + k * 0.42, z, rnd() * 0.5, a + rnd(), rnd() * 0.5)); fieldStone(m, k, s * 7 + i, [1.25, 0.82, 0.98]); m.end(); }
-    const o = real(m); o.material = sooty ||= tinted('#76716a'); return o;
+    const o = real(m); o.material = sooty ||= tinted('#6e6252'); return o;
   };
   function begins(b, obj) {
-    const d = b.data; if (d.w == null) { d.w = F.laid; d.on = 0; } const f = b.fire = makeFire({ width: 0.72, logs: 5, lay: 'star', lean: 12, thick: 1.15, hot: 1.15, flames: 0.75, sparks: 0.5, quality: FIRES.value, state: d.on ? 'burning' : 'cold', seed: b.obj ? 3 + (+b.id.slice(1) || 1) : 3, patch: false }); f.group.position.y = 0.02; obj.add(f.group); b.k = d.on ? 1 : 0; b.lit = !!d.on; b.t = Math.random() * 9;
+    const d = b.data; if (d.w == null) { d.w = F.laid; d.on = 0; } const f = b.fire = makeFire({ width: 0.72, logs: 5, lay: 'tent', lean: 30, thick: 1.15, hot: 1.15, flames: 1.15, sparks: 0.5, quality: FIRES.value, state: d.on ? 'burning' : 'cold', seed: b.obj ? 3 + (+b.id.slice(1) || 1) : 3, patch: false }); f.group.position.y = 0.02; obj.add(f.group); b.k = d.on ? 1 : 0; b.lit = !!d.on; b.t = Math.random() * 9;
   }
   const crackle = (b) => sounds.keep?.(b.id + 'fire', 'smelter burns', { at: b.to(0, 0.3, 0), k: 0.55 * b.k });
   function step1(b, dt) {
