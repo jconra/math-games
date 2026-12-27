@@ -14,6 +14,6 @@ export function makeFeet({ play, rand = Math.random }) {
     }
   } };
 }
-// what is underfoot: indoors the lab's floor; in more than a hand's depth of water, wading; sand by the sea; bare earth where the ground was
+// what is underfoot: up on the lookout its boards; indoors the lab's floor; in more than a hand's depth of water, wading; sand by the sea; bare earth where the ground was
 // torn by the ball's edge and on steep ground; else grass. (ground: { depth, inside, sand, bare })
-export const surfaceOf = ({ inside, depth = 0, sand = false, bare = false }) => (inside ? 'metal' : depth > 0.08 ? 'splash' : sand ? 'sand' : bare ? 'dirt' : 'grass');
+export const surfaceOf = ({ inside, boards = false, depth = 0, sand = false, bare = false }) => (boards ? 'wood' : inside ? 'metal' : depth > 0.08 ? 'splash' : sand ? 'sand' : bare ? 'dirt' : 'grass');

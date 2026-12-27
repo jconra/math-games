@@ -1,7 +1,7 @@
 // THE LOOKOUT (defence.js joins it; its numbers rules_defence.js `lookout`): a platform of logs on four braced legs, higher than the pointed logs of a wall, with a rail round it and a ladder up its front.
 // Walk to the ladder and you are on your way up; walk about up there, see over the wall and shoot over it; walk to the ladder again and you climb down. On a night when something hunts your partner climbs up
 // and keeps watch, if you are down below. No key and nothing on the screen but one sign at its foot.
-//   makeLookout(D) -> { step(dt), mate(dt), high(P): metres over the ground someone stands, or 0, up(P): the lookout they are on }
+//   makeLookout(D) -> { step(dt), mate(dt), high(P): metres over the ground someone stands, or 0, up(P): the lookout they are on, stands(P): on its boards }
 // How somebody can stand up there: stops.js W.deck, the one floor of this game that is not the ground's or the lab's: deck.move(pos, dx, dz) -> metres gone, or null: not mine; deck.at(P) -> its height, or null.
 import * as THREE from 'three';
 import { Maker, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=5';
@@ -56,9 +56,10 @@ export function makeLookout(D) {
     // (at height 0 the feet are on the ground: the rung a foot rests on is the one just under its height)
     Q.feet[0].copy(limb(0, 0, 1, 0.09)); Q.feet[1].copy(limb(1, 0, -1, 0.09)); for (const v of Q.feet) v.y = Math.max(v.y + 0.09, isle.heightAt(v.x, v.z) + 0.085); const top = R.b.y + H + 0.7; Q.hands[0].copy(limb(1, 5, 1, 0.02)); Q.hands[1].copy(limb(0, 5, -1, 0.02)); for (const v of Q.hands) v.y = Math.min(v.y, top); Q.pole.set(s, 0.2, c); Q.ahead.set(s, 0, c);
     for (const i of [0, 1]) { Q.palms[i].set(s, -0.35, c).normalize(); Q.fingers[i].set(s * 0.5, 0.85, c * 0.5).normalize(); Q.share[i] = k; } M.bed = { crouch: true, hipsStay: true, k, footK: k, lean: 0.1, roll: 0, feet: Q.feet, pole: Q.pole, out: 0.22, ahead: Q.ahead, legs: k }; M.hold = k > 0.02 ? Q : null;
-    const r = Math.floor(n); if (R.rung !== r) { if (R.rung != null) sounds.play('part laid', { at: R.P.pos.clone().setY(R.y + 0.4) }); R.rung = r; }
+    // (a foot comes down each time the height passes a rung, going up or down: on the one it is over then. The lowest is the ground: feet.js)
+    const r = Math.floor(n); if (R.rung !== r) { if (R.rung != null) { if (r > 0) sounds.play('rung', { at: R.P.pos.clone().setY(R.b.y + r * LADDER.rung) }); else R.P.landed = true; } R.rung = r; }
   }
-  function goes(R, dt, stay = false) { if (R.dir) { if (!stay) R.k = clamp(R.k + R.dir * dt / K.climb / 1.35); if (R.dir > 0 && R.k >= 1) { R.dir = 0; R.x = 0; R.z = climbAt(1)[0]; R.rung = null; } else if (R.dir < 0 && R.k <= 0) { leave(R); return false; } } place(R); pose(R, dt); return true; }
+  function goes(R, dt, stay = false) { if (R.dir) { if (!stay) R.k = clamp(R.k + R.dir * dt / K.climb / 1.35); if (R.dir > 0 && R.k >= 1) { R.dir = 0; R.x = 0; R.z = climbAt(1)[0]; R.rung = null; R.P.landed = true; } else if (R.dir < 0 && R.k <= 0) { leave(R); return false; } } place(R); pose(R, dt); return true; }
   const other = (R) => [...on.values()].find((q) => q !== R && q.b === R.b && !q.dir) || null;
   const deck = {
     move(pos, dx, dz) { for (const R of on.values()) if (R.P.pos === pos) { if (!who(R.P)) return null; if (R.dir) return 0; const [x, z] = toOwn(R.b, pos.x + dx, pos.z + dz), O = other(R), [bx, bz, down] = onBoards(...(O ? beside([x, z], [O.x, O.z]) : [x, z])), was = [R.x, R.z]; R.x = bx; R.z = bz; if (down && R.P === me) { R.push = (R.push || 0) + 1; } else R.push = 0; place(R); return Math.hypot(R.x - was[0], R.z - was[1]); } return null; },
@@ -108,5 +109,5 @@ export function makeLookout(D) {
   function falls(R, dt) {
     if (R.dir) { R.P.moves.bed = null; R.P.moves.hold = null; R.k -= dt * 1.8; if (R.k <= 0) leave(R); else place(R); return; } const o = toOwn(R.b, R.b.x, R.b.z), q = toOwn(R.b, R.b.x + Math.sin(me.heading), R.b.z + Math.cos(me.heading)), [x, z] = onBoards((q[0] - o[0]) * 0.85, (q[1] - o[1]) * 0.85), d = Math.hypot(x - R.x, z - R.z), k = Math.min(1, dt * 1.7 / Math.max(d, 1e-6)); R.x += (x - R.x) * k; R.z += (z - R.z) * k; place(R);
   }
-  return { step(dt) { const Y = who(me), ph = Y && G.of.danger?.K?.on; if (ph === 'down' || ph === 'shut') falls(Y, dt); const R = who(partner); if (R && (R.asked = (R.asked || 0) + dt) > 0.6) { if (R.dir === 0) { const d = Math.hypot(TOP[0] - R.x, TOP[1] - R.z), k = Math.min(1, dt * 0.9 / Math.max(d, 1e-6)); if (d > 0.05) { R.x += (TOP[0] - R.x) * k; R.z += (TOP[1] - R.z) * k; place(R); return; } R.dir = -1; R.k = 1; } else R.dir = -1; goes(R, dt); } }, mate, down, watch: (dt) => mate(dt, true), cannot() { watch = null; ask = 30; }, high: (P) => { const R = who(P); return R ? R.y - isle.heightAt(P.pos.x, P.pos.z) : 0; }, up: (P) => who(P)?.b || null, on, begin };
+  return { step(dt) { const Y = who(me), ph = Y && G.of.danger?.K?.on; if (ph === 'down' || ph === 'shut') falls(Y, dt); const R = who(partner); if (R && (R.asked = (R.asked || 0) + dt) > 0.6) { if (R.dir === 0) { const d = Math.hypot(TOP[0] - R.x, TOP[1] - R.z), k = Math.min(1, dt * 0.9 / Math.max(d, 1e-6)); if (d > 0.05) { R.x += (TOP[0] - R.x) * k; R.z += (TOP[1] - R.z) * k; place(R); return; } R.dir = -1; R.k = 1; } else R.dir = -1; goes(R, dt); } }, mate, down, watch: (dt) => mate(dt, true), cannot() { watch = null; ask = 30; }, high: (P) => { const R = who(P); return R ? R.y - isle.heightAt(P.pos.x, P.pos.z) : 0; }, up: (P) => who(P)?.b || null, stands: (P) => who(P)?.dir === 0, on, begin };
 }

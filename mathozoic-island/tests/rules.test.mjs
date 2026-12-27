@@ -60,7 +60,7 @@ test('people take the page\'s light outdoors, and in the dark room the room\'s o
 test('what is heard: whole up close, nothing past its reach, the day\'s air going over into the night\'s with the sun', () => {
   const S = SOUNDS['were ready']; assert.equal(loudAt(S, 2), 1); assert.ok(loudAt(S, 8) < 0.55 && loudAt(S, 8) > 0.4); assert.equal(loudAt(S, 41), 0); assert.equal(airOf(30).night, 0); assert.equal(airOf(30).day, 1); assert.ok(airOf(-7).day < 1e-9 && airOf(-7).night > 0.999); const m = airOf(0); assert.ok(Math.abs(m.day - m.night) < 1e-9);
   assert.ok(throughDoor(true, 0) < 0.3); assert.equal(throughDoor(false, 0), 1); assert.equal(throughDoor(true, 1), 1);
-  for (const [k, w] of [['metal', { inside: true }], ['splash', { inside: false, depth: 0.3 }], ['sand', { sand: true }], ['dirt', { bare: true }], ['grass', {}]]) { assert.equal(surfaceOf(w), k); assert.ok(UNDERFOOT[k]); }
+  for (const [k, w] of [['metal', { inside: true }], ['splash', { inside: false, depth: 0.3 }], ['sand', { sand: true }], ['dirt', { bare: true }], ['grass', {}], ['wood', { boards: true }]]) { assert.equal(surfaceOf(w), k); assert.ok(UNDERFOOT[k]); }
 });
 test('a new game lands at a place picked at random, the same one for the whole page; a number asks for that one, and one that is not there for the first', () => {
   LANDING.forEach((p, i) => { const L = landing(i); assert.deepEqual([L.n, L.x, L.y, L.z, L.heading], [i, p.x, p.y, p.z, p.heading]); }); assert.equal(landing(99).n, 0); assert.equal(landing(NaN).n, 0);

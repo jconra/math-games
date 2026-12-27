@@ -12,7 +12,7 @@ import { things, inside } from '../../labs/dino/walk.js?v=5';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { SEATS, PACKS, RIDE, TAME } from './rules_tame.js?v=3';
 import { makeTread } from './tread.js?v=1';
-import { planUp, poseUp, ladderOf } from './getup.js?v=1';
+import { planUp, poseUp, ladderOf, landings } from './getup.js?v=1';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (t) => t * t * (3 - 2 * t), NONE = { x: 0, y: 0, mag: 0 };
 // (the leather is heard so long before you are all the way down: your weight is in it a tenth of a second into the sound, DINO — INTO THE SADDLE, and you come down softly, the last three
@@ -147,7 +147,7 @@ export function makeMount(G, S) {
   // you walk to its side by the saddle: round its head or its tail first if you are there
   function walkTo(dt, o) {
     seatAt(p0); const L = R.plan, s = L.side, [lx, lz] = local(me.pos.x, me.pos.z), clear = Math.abs(L.spot[0]) - 0.12, d = Math.hypot(L.to[0] - me.pos.x, L.to[1] - me.pos.z), [tx, tz] = lx * s >= clear || Math.abs(lz - L.spot[1]) < 0.3 ? L.to : world(s * (Math.abs(L.spot[0]) + 0.2), lz), dx = tx - me.pos.x, dz = tz - me.pos.z;
-    if (d < 0.14 || (R.t > 3.5 && d < 0.8)) { R.state = 'up'; R.t = 0; R.from = { x: me.pos.x - L.to[0] + (L.to[0] - world(...L.spot)[0]), z: me.pos.z - L.to[1] + (L.to[1] - world(...L.spot)[1]), h: me.heading }; play('to hand', me.pos); return climb(0, o); }
+    if (d < 0.14 || (R.t > 3.5 && d < 0.8)) { R.state = 'up'; R.t = 0; R.from = { x: me.pos.x - L.to[0] + (L.to[0] - world(...L.spot)[0]), z: me.pos.z - L.to[1] + (L.to[1] - world(...L.spot)[1]), h: me.heading }; return climb(0, o); }
     if (R.t > 5) { leave(); carry.word('No way to its side'); return null; }
     return { ...o, move: { x: 0, y: 1, mag: clamp(0.22 + Math.hypot(dx, dz) * 0.4, 0.22, 0.7) }, run: false, yaw: Math.atan2(dx, dz) };
   }
@@ -158,6 +158,8 @@ export function makeMount(G, S) {
     // (you begin, and end, where you stood, which is not quite where the plan has you)
     const e = 1 - smooth(clamp(t / 0.45)), ex = up1 ? R.from.x : R.to.x - world(...L.spot)[0], ez = up1 ? R.from.z : R.to.z - world(...L.spot)[1], shift = (v) => { v.x += ex * e; v.z += ez * e; return v; }, turned = wrap(h + Q.turn + (up1 ? wrap(R.from.h - h + L.side * Math.PI / 2) * e : 0));
     shift(put3(D.hips, Q.hips)); for (const i of [0, 1]) { shift(put3(D.feet[i], Q.feet[i])); put3(HOLD.hands[i], Q.hands[i]); dir(HOLD.palms[i], Q.palms[i]); dir(HOLD.fingers[i], Q.fingers[i]); } R.k = Q.on;
+    // (each foot is heard as it lands: on a rung or a loop that hangs in ropes, or on the ground (feet.js). Up onto a low one it is your hands taking hold, in the same moment)
+    if (R.heard?.up !== up1) R.heard = { up: up1, L: landings(L, up1), i: 0 }; for (const H = R.heard; H.i < H.L.length && (up1 ? t >= H.L[H.i].t : t <= H.L[H.i].t); H.i++) { const q = H.L[H.i]; if (!q.rung) me.landed = true; else if (L.n < 2) play('to hand', D.feet[q.foot].clone()); else play('rope rung', D.feet[q.foot].clone()); }
     const c = Q.knees, sn = Math.sin(turned), cs = Math.cos(turned); D.ahead.set(sn, 0, cs); D.pole.set(sn * (P.pole[2] * (1 - c) + 0.35 * c), P.pole[1] * (1 - c) + 0.35 * c, cs * (P.pole[2] * (1 - c) + 0.35 * c)); D.legs = 1; HOLD.share[0] = HOLD.share[1] = smooth(clamp(t / 0.3));
     const hs = me.moves.body?.hs || 0.86; me.pos.set(D.hips.x, floor(D.hips.x, D.hips.z), D.hips.z); me.heading = turned; me.speed = 0; me.want = 0; me.drawnY = me.pos.y; me.up = Math.max(0, D.hips.y - me.pos.y - hs + (hs - 0.86) * smooth(clamp(t / 0.6)));
     me.moves.bed = { crouch: true, k: Q.wear, footK: Q.wear, lean: Q.lean + RIDE.give.sits * Q.on, roll: 0, hips: D.hips, feet: D.feet, pole: D.pole, out: P.out * (1 - c) + 1.15 * c, ahead: D.ahead, legs: 1, hands: [null, null], arms: 0, chin: Q.chin }; me.moves.hold = HOLD; me.moves.look = null; R.tip = null;
