@@ -279,6 +279,16 @@ sills, posts or stones that reach down to the slope (`labs/dino/built.js` `isle.
 - **Not joined yet, or the page is older**: the `?.` gives undefined, that is: no power. `left()`, `made()`, `used()`, `short(id)` are numbers; `want(id, true)` switches as the board does and is refused when it does not fit
 - **What makes it**: `crank.js` (wound by hand, `winding.js`), `wheels.js` (in a river: where it can stand is `riverspot.js`), `panels.js` (while the sun is up). The numbers of their own are `rules_power.js`
 - **For trying**: `?power=5` puts a battery of 5 on the board; `__game.systems.of.power` is all of it
+## The radio desk and the way home
+
+`home.js` is one system (a line in `systems.js`); every number is in `rules_home.js`, every word in `letters.js`, both stand-ins till the game's maker says.
+
+- `homeplain.js` what is worked out without a page: how far the story has come (`stepOf`), what the desk's page offers (`contentOf`), the herd, the tallest tree, the slides at home. `homesum.js` its questions.
+- `homepage.js` the page and the slides over the desk; `homelight.js` the crack, the flying words, the ball of light, what was sliced away drawn in light, the skin one walks through; `face.js` who speaks from home.
+- `homejobs.js` the five things home asks for, out on the island; `homegifts.js` what comes back and stands by the lab; `homeroom.js` home itself.
+- The lab runs small by `lab.crack(k)` (`labs/wormhole/lab.js`): its coils lit as far as `k`, never the flash. Home is the same lab, `lab.setAfter(false)`, and back again.
+- For other systems: `G.of.home.S` (its save: `name` is the lab's own name, once it has one), `G.of.home.power.made()`. It asks softly for `G.of.power` (`made`, `on('radio')`, `want('message')`).
+- To look at it: `?power=26` (what the base makes) with `?home=desk`, `sent` (a message sent yesterday), `job:2` (two answers sent), `free` (all five) or `open` (the way open).
 
 ## In the address
 

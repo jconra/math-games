@@ -20,6 +20,7 @@ import { levelHere } from '../../mathwood-valley/src/levels/model.js';
 export const LIST = [
   ['stations', () => import('./stations.js?v=1')],
   ['power', () => import('./power.js?v=1')],
+  ['home', () => import('./home.js?v=1')],                 // the radio desk, the message home, the way there and back
 ];
 
 export function makeSystems(G, list = LIST) {
