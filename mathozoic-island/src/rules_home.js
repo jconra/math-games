@@ -19,10 +19,17 @@ export const HOME = {
   // THE CRACK, seconds: the light climbs; the tear opens; the letters go in, one after another; it holds; it snaps shut; the light sinks. most: how far the machine is charged (1 is the
   // experiment itself, and its flash: never again). tear: how high it is, metres (a hand); gift: something small comes back out of it
   crack: { climb: 4.2, opens: 0.55, first: 0.5, letter: 0.13, flies: 1.25, holds: 0.7, snap: 0.22, sinks: 1.6, most: 0.56, tear: 0.24, gift: 2.2 },
-  // THE WAY HOME, seconds: the light climbs higher and slower; the ball of light grows from the gap to where the lab was cut; it stays. most: as above
-  way: { climb: 6.5, most: 0.86, grows: 3.2, through: 1.1 },
+  // (their own crack, when something comes from home: shorter, no light climbs here but what comes over)
+  theirs: { climb: 1.8, most: 0.3, first: 0.2, gift: 2.6 },
+  // THE WAY HOME, seconds: the light climbs higher and slower; the ball of light grows from the gap to where the lab was cut; it holds; it stays. most: as above; high: the conference room's ceiling, metres; slide: how long each of the slides at home stands
+  way: { climb: 6.5, most: 0.86, grows: 3.6, holds: 1.6, high: 3.3, slide: 5.5 },
   // how long a message of your own may be, and a name for the base
   longest: 22, nameLongest: 18,
   // what is asked for: how near, metres
-  jobs: { trex: { see: 90, near: 6 }, stone: { n: 3 }, leaf: { from: 30, to: 230, reach: 1.6 }, sea: { up: 1.1, near: 5 }, herd: { least: 3, see: 60, wide: 45 } },
+  jobs: { trex: { see: 90, near: 6 }, stone: { n: 3 }, leaf: { from: 30, to: 230, reach: 1.6 }, sea: { up: 1.1, near: 5 }, herd: { least: 3, see: 60, wide: 45 } },  // WHAT THEY SEND, near the lab's way out: spots: how far round from straight ahead of it (radians), how far from the lab's middle and how much room, metres. tree: how much of it stands the day it is
+  // sown, in how many days it is grown, how high, and which of the island's leaves it may wear; ball: its radius; paint: its colour (linear); photo: where on the desk ([out, side, high], and how it is turned)
+  gifts: {
+    spots: { bell: { turn: 0.24, out: 15.2, wide: 0.7 }, flag: { turn: -0.36, out: 16.2, wide: 0.6 }, seeds: { turn: 0.72, out: 19.5, wide: 1.8 }, ball: { turn: -0.12, out: 17.5, wide: 0.4 }, board: { turn: -0.2, out: 14.6, wide: 0.7 } },
+    tree: { first: 0.12, days: 6, high: 3.6, leaves: ['round', 'oval', 'leaf', 'bush2', 'bush', 'glossy', 'fig', 'broad'] }, ball: { r: 0.17 }, flag: { high: 4.6 }, paint: [0.10, 0.30, 0.42], photo: { at: [0.02, 0.56, 0.83], turn: 0.25 },
+  },
 };

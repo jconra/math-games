@@ -10,18 +10,11 @@ import { drawFrame, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=2';
 import { HOME } from './rules_home.js?v=1';
 import { JOBS, GIFTS } from './letters.js?v=1';
+import { herdOf, tallest } from './homeplain.js?v=1';
 import { makeParcel, makeBeacon } from './homelight.js?v=1';
 import { makeGifts } from './homegifts.js?v=1';
 
-const EATS = new Set(['runner', 'horned', 'longneck', 'clubtail', 'plateback', 'duckbill', 'domehead']), R = HOME.jobs, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
-// the largest group of one kind among these, those within `wide` of the nearest of it: { name, list }, or null (plain: tests/home.test.mjs)
-export function herdOf(animals, { least = R.herd.least, wide = R.herd.wide } = {}) {
-  let best = null; const names = new Map(); for (const a of animals) if (EATS.has(a.kind) && a.air < 1) { const n = a.name.replace(/ ?Baby$/, ''); if (!names.has(n)) names.set(n, []); names.get(n).push(a); }
-  for (const [name, L] of names) for (const a of L) { const list = L.filter((b) => Math.hypot(a.x - b.x, a.z - b.z) <= wide / 2); if (list.length >= least && (!best || list.length > best.list.length)) best = { name, list }; } return best;
-}
-// the tallest tree one can walk to: not in the lab's yard, not in the water, not over a cliff
-export function tallest(trunks, { x, z }, ok = () => true, { from = R.leaf.from, to = R.leaf.to } = {}) { let b = null; for (const t of trunks) { const d = Math.hypot(t.x - x, t.z - z); if (d < from || d > to || (b && t.height <= b.height) || !/^(tall|crown|fig)/.test(t.kind || 'tall') || !ok(t)) continue; b = t; } return b; }
-
+const R = HOME.jobs, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 export function makeJobs({ G, S, world, front, saved }) {
   const { camera, renderer, me, carry, sounds, isle, floor, view, lab: L } = G, job = () => (S.read && S.job < JOBS.length ? JOBS[S.job] : null), V = new THREE.Vector3(), parcel = makeParcel(), gifts = makeGifts({ G, S, world }); world.add(parcel.group);
   const sea = isle.L.sea ?? 0, high = Math.max(1, Math.round(L.y - sea)); let snap = null, seen = null, look = 0, tree = null, beacon = null, marks = [], tells = [];

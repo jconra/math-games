@@ -1,0 +1,55 @@
+// THE WAY HOME, its plain half: how far the story has come, what the desk says, what is asked, what is counted. Nothing here has a page.
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { tidy, stepOf, cleanWords, contentOf, herdOf, tallest, treeSize, welcome, through } from '../src/homeplain.js'; import { HOME } from '../src/rules_home.js'; import { LAB } from '../src/rules_things.js';
+import * as SUM from '../src/homesum.js'; import { READY, ANSWER, ALSO, JOBS, GIFTS, LAST, WELCOME, NAMES, STAYING } from '../src/letters.js'; import { has } from '../../labs/holo-ui/type.js'; import { ITEMS } from '../../labs/holo-ui/logic.js?v=7';
+const G = [0, 1, 2, 3, 4, 5].map((g) => g * 10), rnd = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+
+test('the power each thing takes is the rules of the things\' own', () => { assert.equal(HOME.power.message, LAB.message.uses); assert.equal(HOME.power.way, LAB.home.uses); assert.equal(HOME.power.desk, LAB.radio.uses); assert.ok(HOME.power.small < HOME.power.message); });
+
+test('a save made of anything at all can be gone on with', () => {
+  for (const bad of [null, undefined, 7, 'x', [], { sent: 'yes', job: 'many', gifts: 'all', name: 5 }, { sent: {}, job: 99, read: true }, { job: 3, read: true }]) { const S = tidy(bad); assert.ok(S.job >= 0 && S.job <= JOBS.length); assert.ok(Array.isArray(S.gifts)); assert.equal(typeof S.name, 'string'); }
+  assert.equal(tidy({ job: 3, read: true }).job, 0, 'nobody has asked for anything while nothing was sent'); const S = tidy({ sent: { id: 'ok', text: 'WE ARE OK', day: 4 }, read: true, job: 2, way: true, name: 'Fern Base', stays: true, gifts: ['paint', 3] }), T = tidy(JSON.parse(JSON.stringify(S))); assert.deepEqual(T, S); assert.deepEqual(S.gifts, ['paint']);
+});
+
+test('the answer comes the next morning, not in the same hour and not in the night', () => {
+  const S = tidy({ sent: { id: 'ok', text: 'WE ARE OK', day: 3 } }); assert.equal(stepOf(tidy(null), { day: 3, hour: 9 }), 'quiet'); assert.equal(stepOf(S, { day: 3, hour: 23 }), 'waiting'); assert.equal(stepOf(S, { day: 4, hour: HOME.answers.from - 1 }), 'waiting'); assert.equal(stepOf(S, { day: 4, hour: HOME.answers.from }), 'calling'); assert.equal(stepOf(S, { day: 5, hour: 1 }), 'calling');
+  assert.equal(stepOf({ ...S, read: true }, { day: 3, hour: 9 }), 'job', 'read once, it is never waited for again'); assert.equal(stepOf({ ...S, read: true, job: JOBS.length }, { day: 9, hour: 9 }), 'free');
+});
+
+test('a message of one\'s own is letters the light can write, and not too long', () => {
+  assert.equal(cleanWords('hello mom'), 'HELLO MOM'); assert.equal(cleanWords('  Grüße, José'), 'GRUE, JOSE'.replace('GRUE', cleanWords('Grüße')) ); assert.ok(cleanWords('x'.repeat(80)).length <= HOME.longest); for (const c of cleanWords('We found 3 eggs! <b>&\u{1F995}')) assert.ok(has(c), c); assert.equal(cleanWords('\u{1F995}'), '');
+  for (const r of [...READY.map((q) => q.text), ...JOBS.map((j) => j.word)]) { assert.equal(cleanWords(r), r); }
+});
+
+test('every slide is short enough for a child of six, and says nothing it cannot fill in', () => {
+  const all = [...ANSWER.filter((s) => !s.also), ...Object.values(ALSO), ...JOBS.flatMap((j) => [j.ask, j.thanks]), ...LAST, ...WELCOME, ...STAYING]; for (const s of all) { assert.ok(s.big.length <= 26, s.big); assert.ok((s.lines || []).length <= 2); for (const l of s.lines || []) assert.ok(l.length <= 46, l); assert.ok((s.more || '').length <= 62, s.more); for (const m of [s.big, ...(s.lines || []), s.more || ''].join(' ').matchAll(/\{(\w+)\}/g)) assert.ok(['me', 'mate', 'base', 'days', 'way'].includes(m[1]), m[1]); }
+  for (const r of READY) assert.ok(ALSO[r.id]); assert.ok(ALSO.own); assert.equal(new Set(JOBS.map((j) => j.gift)).size, JOBS.length); for (const j of JOBS) { assert.ok(GIFTS[j.gift]); assert.ok(j.does && j.there); } for (const n of NAMES) assert.ok(n.length <= HOME.nameLongest);
+});
+
+test('the desk\'s page: what can be done is offered, what cannot is not; never one choice only', () => {
+  const at = (o) => contentOf({ page: 'main', have: 0, letters: [], ...o }); let C = at({ step: 'quiet', have: 14 }); assert.equal(C.options.length, 0); assert.deepEqual(C.nums.map((n) => n.n), [20, 14, 6]); C = at({ step: 'quiet', have: 20 }); assert.equal(C.options.length, READY.length + 1); assert.equal(C.nums.length, 2);
+  C = at({ step: 'job', job: 'trex', have: 30, ready: false }); assert.ok(!C.options.some((o) => o.id === 'send')); C = at({ step: 'job', job: 'trex', have: 4, ready: true }); assert.ok(C.options.find((o) => o.id === 'send').off, 'not without the power'); C = at({ step: 'job', job: 'trex', have: 5, ready: true }); assert.ok(!C.options.find((o) => o.id === 'send').off);
+  C = contentOf({ page: 'way', have: 49, letters: [] }); assert.ok(C.options.find((o) => o.id === 'open').off); assert.ok(!C.options.find((o) => o.id === 'stay').off, 'staying takes no power'); C = contentOf({ page: 'way', have: 50, letters: [] }); assert.ok(!C.options.find((o) => o.id === 'open').off);
+  for (const step of ['quiet', 'waiting', 'job', 'free']) for (const page of ['main', 'way', 'letters', 'names']) for (const have of [0, 5, 20, 60]) for (const wayOpen of [false, true]) { const c = contentOf({ page, step, have, wayOpen, job: 'leaf', ready: true, sent: 'HI', name: '', letters: [{ id: 'first', text: 'a' }] }); assert.notEqual(c.options.length, 1, page + ' ' + step); }
+});
+
+test('the questions: right among the answers, no two alike, at every step, and the numbers are the world\'s', () => {
+  for (const g of G) for (let s = 1; s < 40; s++) {
+    const r = rnd(s * 97), qs = [SUM.more({ have: 14, need: 20, grade: g }, r), SUM.more({ have: 1, need: 20, grade: g }, r), SUM.left({ have: 26, need: 20, grade: g }, r), SUM.left({ have: 20, need: 20, grade: g }, r), SUM.way({ have: 50, need: 50, grade: g }, r), SUM.way({ have: 88, need: 50, grade: g }, r), SUM.job('trex', { long: 11.4 }, g, r), SUM.job('stone', { n: 3, lb: ITEMS.stone.lb }, g, r), SUM.job('leaf', { tall: 31 }, g, r), SUM.job('sea', { high: 12 }, g, r), SUM.job('herd', { n: 7, name: 'Triceratops' }, g, r)];
+    for (const q of qs) { assert.ok(q && q.answers.includes(q.right), JSON.stringify(q)); assert.equal(new Set(q.answers).size, q.answers.length, JSON.stringify(q)); assert.ok(q.answers.length >= 3); for (const a of q.answers) assert.ok(Number.isFinite(+String(a).replace(/[^\d.-]/g, '')) && +String(a).replace(/[^\d.-]/g, '') >= 0, JSON.stringify(q)); assert.ok(!/undefined|NaN|\{/.test(JSON.stringify([q.lines, q.title]))); }
+  }
+  assert.equal(+SUM.more({ have: 14, need: 20, grade: 10 }, rnd(3)).right, 6);
+});
+
+test('a herd is three or more of one kind, together, and none of them a hunter', () => {
+  const a = (kind, name, x, z = 0) => ({ kind, name, x, z, air: 0 }); assert.equal(herdOf([a('horned', 'Triceratops', 0), a('horned', 'Triceratops', 5)]), null); assert.equal(herdOf([a('raptor', 'Deinonychus', 0), a('raptor', 'Deinonychus', 2), a('raptor', 'Deinonychus', 4)]), null);
+  const h = herdOf([a('horned', 'Triceratops', 0), a('horned', 'Triceratops', 5), a('horned', 'Triceratops', 9), a('horned', 'Triceratops', 400), a('runner', 'Gallimimus', 1)]); assert.equal(h.name, 'Triceratops'); assert.equal(h.list.length, 3);
+});
+
+test('the tallest tree is one that can be walked to: not in the yard, not too far', () => { const t = (id, x, height) => ({ id, x, z: 0, height, kind: 'tall' }); assert.equal(tallest([t(1, 10, 40), t(2, 60, 25), t(3, 90, 31), t(4, 900, 60)], { x: 0, z: 0 }).id, 3); assert.equal(tallest([t(3, 90, 31), t(2, 60, 25)], { x: 0, z: 0 }, (q) => q.id !== 3).id, 2); });
+
+test('the tree from home grows a little every day and is then grown', () => { let was = 0; for (let d = 0; d <= HOME.gifts.tree.days; d++) { const s = treeSize(d); assert.ok(s > was); was = s; } assert.equal(was, 1); assert.equal(treeSize(500), 1); assert.ok(treeSize(-3) > 0); });
+
+test('at home: how many days it was, your animals by their names, and nothing said of what there is not', () => { assert.ok(welcome({ days: 1 }).some((s) => s.big.startsWith('1 day '))); const all = welcome({ days: 12, pets: ['Rex', 'Pip'], picture: true }); assert.ok(all.some((s) => s.big.startsWith('12 days'))); assert.deepEqual(all.find((s) => s.id === 'pets').lines, ['Rex', 'Pip']); assert.ok(all.some((s) => s.picture)); const few = welcome({ days: 3 }); assert.ok(!few.some((s) => s.id === 'pets' || s.id === 'built')); assert.ok(/stays open/.test(few.at(-1).big), 'the choice is there both ways'); });
+
+test('one goes through the skin only from the side one is on', () => { assert.ok(through([2, -12.7], [2, -12.3], -12.5, 1)); assert.ok(!through([2, -12.3], [2, -12.7], -12.5, 1)); assert.ok(through([2, -12.3], [2, -12.7], -12.5, -1)); assert.ok(!through([9, -12.7], [9, -12.3], -12.5, 1), 'not beside the room'); });

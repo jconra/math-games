@@ -7,26 +7,6 @@ import { Panel } from '../../labs/holo-ui/holo.js?v=4';
 import { drawFrame, drawButton, outline, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, wrap } from '../../labs/holo-ui/type.js?v=2';
 import { LOOKS, SHEET } from './slidepaint.js?v=2';
-import { HOME } from './rules_home.js?v=1';
-import { READY, JOBS, NAMES } from './letters.js?v=1';
-
-const N = HOME.power, num = (n, label, hot = false) => ({ n, label, hot });
-export function contentOf(S) {
-  const opt = (id, text, off = false) => ({ id, text, off }), more = (need) => Math.max(0, need - S.have), needs = (need, what) => [num(need, what), num(S.have, 'your base makes', S.have >= need), ...(more(need) ? [num(more(need), 'more to go', true)] : [])];
-  if (S.typed != null) return { title: S.page === 'names' ? 'A name for your lab' : 'Your message', big: '', typed: S.typed, lines: [], options: [opt('done', 'Done', !S.typed.trim()), opt('untype', 'Back')] };
-  if (S.page === 'pick') return { title: 'Send a message home', big: 'What do we say?', lines: [], options: [...READY.map((r) => opt('say:' + r.id, r.text)), opt('write', 'Write your own')] };
-  if (S.page === 'names') return { title: 'A name for your lab', big: 'What is it called?', lines: [], options: [...NAMES.map((n, i) => opt('name:' + i, n)), opt('write', 'Another name')] };
-  if (S.page === 'letters') return { title: 'Letters from home', big: '', lines: [], options: [...S.letters.map((l) => opt('read:' + l.id, l.text)), opt('back', 'Back')] };
-  if (S.page === 'way') {
-    if (S.wayOpen) return { title: 'The way home', big: more(N.way) ? 'The way is asleep' : 'The way is open', nums: more(N.way) ? needs(N.way, 'it needs') : [], lines: more(N.way) ? [] : ['Out of this room and through the door across the hall.'], options: [...(S.name ? [] : [opt('stay', 'We are staying')]), opt('back', 'Back')] };
-    return { title: 'The way home', big: '', nums: needs(N.way, 'the way home needs'), lines: ['You can always come back.'], options: [opt('open', 'Open the way', more(N.way) > 0), opt('stay', S.name ? 'Change the name' : 'We are staying'), opt('back', 'Back')] };
-  }
-  // (the first page, by how far the story has come)
-  if (S.step === 'quiet') return more(N.message) ? { title: 'Radio desk', big: 'Is anybody there?', nums: needs(N.message, 'a message needs'), lines: ['Make more power, and we can ask.'], options: [] } : { title: 'Radio desk', big: 'Is anybody there?', nums: needs(N.message, 'a message needs'), lines: [], options: [...READY.map((r) => opt('say:' + r.id, r.text)), opt('write', 'Write your own')] };
-  if (S.step === 'waiting') return { title: 'Radio desk', big: 'Message sent', sent: S.sent, lines: ['Listen again in the morning.'], options: [] };
-  const rest = [opt('way', 'The way home'), opt('letters', 'Letters')]; if (S.step === 'free') return { title: S.name || 'Radio desk', big: 'All is well', lines: [], options: rest };
-  const J = JOBS.find((j) => j.id === S.job); return S.ready ? { title: 'Home is waiting', big: J.does, done: true, nums: needs(N.small, 'a small message needs'), lines: [], options: [opt('send', J.there, more(N.small) > 0), ...rest] } : { title: 'Home asks', big: J.does, lines: J.ask.lines, options: rest };
-}
 
 // ── drawn ── everything goes one under another, so that one drawing serves a wide screen and a phone held upright
 export function makeDesk({ tall = false, touch = false } = {}) {
