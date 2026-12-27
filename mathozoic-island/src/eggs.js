@@ -10,6 +10,8 @@ import { makeIncubator } from './incubator.js?v=2';
 import { left, likes, warmNow, warmth, degrees } from './eggtime.js?v=1';
 import { makeHatch } from './hatch.js?v=2';
 import { CUE } from './hatchcue.js?v=1';
+import { atLab, doorSpot } from './heel.js?v=1';
+import { inside } from '../../labs/dino/walk.js?v=5';
 import { makeBabies } from './babies.js?v=2';
 import { makeLogPage } from './logpage.js?v=2';
 import { makeRecord } from './hatchery.js?v=1';
@@ -22,7 +24,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => 
 
 export async function make(G) {
   const { isle, me, partner, view, carry, gather, sounds, input, scene, ways } = G, S = G.of.stations, tame = G.of.tame?.S, had = G.had || {}, ask = gather.ask, V = new THREE.Vector3(), W = new THREE.Vector3(), L = makeLift(me), play = (n, at, o = {}) => sounds.play(n, { at: at?.clone ? at.clone() : at, ...o }); if (!S || !tame || !isle.nests) return {};
-  const R = makeRecord(had), { log, kin } = R, seen = new Set(had.seen || []), last = had.last || {}; let arms = had.arms || null, J = null, mesh = null, told = !!had.told, looked = 0, warned = 0, given = false, wait = 1.5, tries = 0, since = 0; const day = () => carry.needs?.day ?? 1, saved = () => G.saved();
+  const R = makeRecord(had), { log, kin } = R, seen = new Set(had.seen || []), last = had.last || {}; let arms = had.arms || null, J = null, mesh = null, told = !!had.told, cried = false, looked = 0, warned = 0, given = false, wait = 1.5, tries = 0, since = 0; const day = () => carry.needs?.day ?? 1, saved = () => G.saved();
   const name = (k, f) => isle.nests.name(k, f), egg = (kind) => { const q = isle.nests.egg(kind), m = new THREE.Mesh(q.geometry, q.material); m.castShadow = m.receiveShadow = true; m.name = 'egg'; scene.add(m); return m; }, sizeOf = (kind) => ({ wide: EGGS[kind].long * 0.78 + 0.02, thick: EGGS[kind].wide * 0.36 });
   const free = () => S.all('incubator').some((b) => takes({ egg: b.data.egg, hatching: H.b === b })), standing = () => S.all('incubator').length > 0;
 
@@ -123,9 +125,11 @@ export async function make(G) {
     for (const n of isle.nests.near(me.pos.x, me.pos.z, EGG.seen)) if (n.kept && !seen.has(n.id)) { seen.add(n.id); carry.map?.mark?.('nest ' + n.kind, { x: n.x, z: n.z, kind: 'nest', name: n.name + ' nest' }); if (!had.nest) { had.nest = true; carry.word('A ' + n.name + ' nest'); } saved(); }
   }
   for (const n of isle.nests.all) if (seen.has(n.id)) carry.map?.mark?.('nest ' + n.kind, { x: n.x, z: n.z, kind: 'nest', name: (isle.nests.of(n.id)?.name || name(n.kind, 0)) + ' nest', quiet: true });
+  // (free ground beside you: nothing standing there, no water; at the lab's door while you are in the lab)
+  function beside() { if (atLab(G.lab, me.pos)) return doorSpot(G.lab); for (let i = 0; i < 16; i++) { const a = me.heading + Math.PI / 2 + i * Math.PI / 4, r = i < 8 ? 1.3 : 2.2, x = me.pos.x + Math.sin(a) * r, z = me.pos.z + Math.cos(a) * r; if (!atLab(G.lab, { x, z }) && isle.waterDepthAt(x, z) < 0.1 && !ways.near(x, z).some((s) => inside(s, x, z, 0.35)[0] > 0)) return { x, z }; } return { x: me.pos.x + 1, z: me.pos.z + 1 }; }
   function trial(dt) {
     if ((wait -= dt) > 0) return; const [k, q] = (G.address?.get('egg') || '').split(':'), [bk, bg] = (G.address?.get('baby') || '').split(':'); if (EGGS[k] && !tries) { const b = S.all('incubator').find((c) => !c.data.egg); if (b && q != null) b.data.egg = { kind: k, form: 0, sex: 1, warm: likes(k, 1), gone: EGGS[k].days * +q, turned: +q >= 1 ? day() : 0, roll: 0, token: k + '-try' + Math.floor(Math.random() * 1e6) }; else E.give(k); }
-    given = !EGGS[bk] || Object.keys(kin).length > 0; if (!given) { wait = 4; tries++; isle.nests.hatch({ token: 'try' + Math.floor(Math.random() * 1e6), kind: bk, form: 0, sex: 1, x: me.pos.x + 1, z: me.pos.z + 1, heading: 0, who: 0, grow: +(bg || 0) }); if (tries > 3) given = true; }
+    given = !EGGS[bk] || Object.keys(kin).length > 0; if (!given) { wait = 4; tries++; const w = beside(); isle.nests.hatch({ token: 'try' + Math.floor(Math.random() * 1e6), kind: bk, form: 0, sex: 1, x: w.x, z: w.z, heading: 0, who: 0, grow: +(bg || 0) }); if (tries > 3) given = true; }
   }
   function step(dt) {
     if (!given) trial(dt); near(dt); kept(dt); I.step(dt); page.step(dt); B.step(dt); H.step(dt);
@@ -133,7 +137,7 @@ export async function make(G) {
       arms.t += dt * 1; if (!mesh) mesh = egg(arms.kind); const p = L.mid(V), k = smooth(L.k), q = EGGS[arms.kind]; if (J && J.what === 'take' && J.state === 'up') { mesh.position.lerp(p, clamp(J.t / 0.25)); } else if (k > 0.3) mesh.position.copy(p); else mesh.position.copy(L.chest(W)); mesh.rotation.set(0, me.heading, Math.PI / 2 - 0.12, 'YXZ'); mesh.visible = true;
       const w = warmth(arms.t); if (w < EGG.cold && (warned -= dt) <= 0) { warned = 45; carry.word('Keep it warm'); }
     }
-    for (const b of S.all('incubator')) { const e = b.data.egg; if (!e || left(e) > 0 || e.sex === null) continue; if (!e.told) { e.told = true; if (Math.hypot(b.x - me.pos.x, b.z - me.pos.z) > 6) { carry.tell('An egg is hatching'); sounds.say?.('its hatching', { at: () => partner.pos }); } saved(); } /* (close by you see it, and your partner says so as the shell cracks: hatch.js) */ H.ready(b, dt); const f = I.front(b); if (begins({ on: H.on, job: J || B.job, arms, open: carry.open, busy: gather.busy || !!tame.mount?.on, may: G.may(), far: Math.hypot(f.x - me.pos.x, f.z - me.pos.z), speed: me.speed })) { if (carry.hand) carry.hold(null); H.begin(b); } }
+    for (const b of S.all('incubator')) { const e = b.data.egg; if (!e || left(e) > 0 || e.sex === null) continue; if (!e.told) { e.told = true; if (Math.hypot(b.x - me.pos.x, b.z - me.pos.z) > 6) { carry.tell('An egg is hatching'); cried = true; sounds.say?.('its hatching', { at: () => partner.pos }); } saved(); } /* (close by you see it, and your partner says so as the shell cracks: hatch.js) */ H.ready(b, dt); const f = I.front(b); if (begins({ on: H.on, job: J || B.job, arms, open: carry.open, busy: gather.busy || !!tame.mount?.on, may: G.may(), far: Math.hypot(f.x - me.pos.x, f.z - me.pos.z), speed: me.speed })) { if (carry.hand) carry.hold(null); if (cried) { cried = false; carry.tell(''); } /* (you see it now: the words would wait behind it, and come when it is over) */ H.begin(b); } }
     if (H.on) { const f = I.front(H.b), c = carriedOff({ on: true, waits: H.job.wait, held: H.held, far: Math.hypot(f.x - me.pos.x, f.z - me.pos.z) }); if (c) { me.moves.look = null; if (J && J.what === 'watch') J = null; if (c === 'end') H.leave(); else H.wait(true); } }
   }
   return {
