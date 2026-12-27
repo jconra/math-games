@@ -46,7 +46,8 @@ export async function make(G) {
 
   // ── the kinds, and what is built of them ──
   const foot = (K, b) => ({ id: b.id, x: b.x, z: b.z, turn: b.turn || 0, w: K.w, d: K.d, tall: K.tall || 1, round: !!K.round });
-  function kind(id, spec = {}) { const B = { ...BUILDINGS[id], ...spec }, K = { ...B, id, w: B.foot[0], d: B.foot[1], tall: B.tall || 1 }; kinds.set(id, K); for (const b of recs.values()) if (b.kind === id) join(b, K); return K; }
+  let tries = null;          // (?built=, below: a kind that a later system brings stands there from then on)
+  function kind(id, spec = {}) { const B = { ...BUILDINGS[id], ...spec }, K = { ...B, id, w: B.foot[0], d: B.foot[1], tall: B.tall || 1 }; kinds.set(id, K); for (const b of recs.values()) if (b.kind === id) join(b, K); tries?.(id); return K; }
   // (on the map; and nothing that lies loose is laid out, or comes back, where one stands)
   const mark = (b, quiet = false) => carry.map?.mark?.(b.id, { x: b.x, z: b.z, kind: b.kind === 'crate' ? 'crate' : 'building', name: b.K.name, quiet });
   isle.loose?.bar?.((x, z, r) => { for (const b of recs.values()) if (b.built && b.K && apart(b, x, z) < (r || 0)) return true; return false; });
@@ -167,6 +168,6 @@ export async function make(G) {
   // (what was saved: buildings the island knows and this does not are taken down, and the other way round put up: the two are saved together, but a page may be shut between)
   if (G.had) { next = G.had.next || 1; for (const q of G.had.list || []) rec(q); } for (const q of isle.build.list()) { const b = recs.get(q.id); if (!b || !b.built) isle.build.take(q.id); }
   // (for trying: ?built=bench:4:21,crate:0:21:1 stands there from the start; right of the lab's middle, out from it toward the door's side, quarter turns; `bench*` only as light)
-  for (const t of (G.address?.get('built') || '').split(',').filter(Boolean)) { const [k, r, f, q] = t.split(':'), id = k.replace('*', ''), K = kinds.get(id); if (!K) continue; const x = lab.x + lab.out[0] * +f - lab.out[1] * +r, z = lab.z + lab.out[1] * +f + lab.out[0] * +r, w = can(id, x, z, +q || 0); if (!w.ok) console.warn(`?built: ${t} cannot stand there: ${w.why.map((v) => v.say || v)}`); rec({ id: 'b' + next++, kind: id, x, z, turn: +q || 0, built: !k.endsWith('*') }); }
+  tries = (only = null) => { for (const t of (G.address?.get('built') || '').split(',').filter(Boolean)) { const [k, r, f, q] = t.split(':'), id = k.replace('*', ''), K = kinds.get(id); if (!K || (only && id !== only)) continue; const x = lab.x + lab.out[0] * +f - lab.out[1] * +r, z = lab.z + lab.out[1] * +f + lab.out[0] * +r, w = can(id, x, z, +q || 0); if (!w.ok) console.warn(`?built: ${t} cannot stand there: ${w.why.map((v) => v.say || v)}`); rec({ id: 'b' + next++, kind: id, x, z, turn: +q || 0, built: !k.endsWith('*') }); } }; tries();
   G.base.hang?.(placing); gather.more.push(more); return S;
 }

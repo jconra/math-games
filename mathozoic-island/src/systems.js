@@ -32,6 +32,7 @@ export const LIST = [
   ['farm', () => import('./farm.js?v=1')],          // berry bushes and fruit trees you plant, and the fruit picked
   ['miner', () => import('./miner.js?v=1')],          // the robot miner at a place where ore is dug
   ['home', () => import('./home.js?v=2')],                 // the radio desk, the message home, the way there and back
+  ['eggs', () => import('./eggs.js?v=1')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
   ['danger', () => import('./danger.js?v=1')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
   ['settings', () => import('./setpage.js?v=1')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
 ];
