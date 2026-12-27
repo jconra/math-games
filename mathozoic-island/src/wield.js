@@ -1,10 +1,10 @@
 // A WEAPON HELD UP AND AIMED, on a crew kit person: spear, bow, rifle and gauss gun. The hand at the side is the lab's (labs/holo-ui/grip.js); this takes over from there as the weapon comes up and gives it back as it
 // goes down. The WEAPON leads: it lies along the way you aim, from your own shoulder, and the hands are where they belong on it; the back turns side-on, the head looks along it, the feet stand and step round.
-//   const W = makeWield(grip, { ground })      ground(x, z): the land's height
+//   const W = makeWield(grip)      W.aims  0 to 1: how much hips, back and arms are its own just now (slope.js then leaves them alone)
 //   W.way = 'bow' | 'spear' | 'thrust' | 'rifle' | 'gauss' | null      wanted up, or down        W.look(yaw, pitch)      where you aim, each frame (a heading; up +)
 //   W.k       how far up it is, 0 to 1             W.steady       it is up, and what it fires is ready
 //   W.loose()  let go: the arrow, the shot, the spear; W.thrust() a stab with both hands            W.on(what)  told on the very frame: 'loose', 'reach' (a stab at its longest), 'bolt', 'nock', 'ready'
-//   W.muzzle(v), W.along(v)      where what flies leaves from, and which way                          W.walks    true: the legs are the clip's (you walk), false: the feet are planted here
+//   W.muzzle(v), W.along(v)      where what flies leaves from, and which way                          W.walks    true: the legs are the clip's (you walk), false: the feet are planted here, as on a level floor (slope.js, after it, lays them on the ground there is)
 // The order each frame: the person's own update (this body() is laid on it), then grip.after(), which this wraps. Numbers: a stance is metres and radians in the frame of the aim, x to the LEFT, y up, z ahead.
 import * as THREE from 'three';
 import { twoBone } from '../../pi-nebula/src/onbed.js';
@@ -28,7 +28,7 @@ STANCE.ballista = { chest: 0, root: 0, low: 0.07, feet: [{ at: [0.14, 0.13], toe
 export const TIMES = { bow: { draw: 0.62, nock: 0.55, hold: 0.22 }, spear: { throw: 0.17, over: 0.5 }, thrust: { reach: 0.13, stay: 0.07, back: 0.36 }, rifle: { kick: 0.24, bolt: [0.34, 1.2] }, gauss: { hum: 0.4, kick: 0.26 } };
 const BRACE = 0.262, TIP = 0.503;          // (the bow as he made it: its string's distance from the grip, and its ends, units of the model)
 
-export function makeWield(grip, { ground = () => 0, on = () => {} } = {}) {
+export function makeWield(grip, { on = () => {} } = {}) {
   const c = grip.c, B = grip.B, A = { yaw: 0, pitch: 0 }, W = { k: 0, way: null, cur: null, draw: 0, act: null, t: 0, walks: false, on, last: {}, lit: 0, arrow: null, kick: 0, nocked: 0, spent: false }; let was = null, plant = null, dt0 = 0.016;
   const own = c.person.update; c.person.update = (dt) => { dt0 = dt; own(dt); if (W.k > 0) body(dt); }; const carried = grip.after.bind(grip); grip.after = (dt, moving) => { carried(dt, moving); if (W.k > 0 && W.cur === 'ballista') held2(); else if (W.k > 0 && grip.id) hands(dt); else rest(); if (W.gone && grip.meshes[W.gone]) grip.meshes[W.gone].visible = false; };
   const at = (n, v = V3()) => B[n].getWorldPosition(v), keep = (n) => B[n] && grip.keep(B[n]);
@@ -52,7 +52,7 @@ export function makeWield(grip, { ground = () => 0, on = () => {} } = {}) {
     // (an arrow taken out and laid on the string, and then drawn, only once the bow is up)
     if (W.cur === 'bow' && !W.act) { if (W.way && W.arrows !== 0) { const n0 = W.nocked; if (W.k > 0.45) W.nocked = clamp(W.nocked + dt / TIMES.bow.nock); if (n0 < 0.72 && W.nocked >= 0.72) W.on('nock'); if (W.nocked >= 1 && W.k >= 1) W.draw = clamp(W.draw + dt / TIMES.bow.draw); } else { W.draw = clamp(W.draw - dt / 0.3); if (W.draw <= 0) W.nocked = clamp(W.nocked - dt / 0.3); } }
   };
-  Object.defineProperty(W, 'steady', { get: () => W.k >= 1 && !W.act && !!W.way && !W.spent && (W.cur !== 'bow' || W.draw >= 0.98) });
+  Object.defineProperty(W, 'aims', { get: () => ease(W.k) }); Object.defineProperty(W, 'steady', { get: () => W.k >= 1 && !W.act && !!W.way && !W.spent && (W.cur !== 'bow' || W.draw >= 0.98) });
   W.look = (yaw, pitch) => { A.yaw = yaw; A.pitch = clamp(pitch, -0.9, 0.9); };
   W.loose = () => { if (!W.steady) return false; W.act = { id: W.cur, t: 0 }; if (W.cur === 'bow') { W.nocked = 0; W.on('loose'); } if (W.cur === 'rifle') W.on('loose'); return true; };
   W.thrust = () => { if (W.act) return false; if (W.cur && W.cur !== 'thrust' && W.k > 0.3) return false; W.cur = 'thrust'; W.act = { id: 'thrust', t: -0.16 }; if (W.k <= 0) { W.k = 0.01; plant = null; } return true; };
@@ -81,8 +81,8 @@ export function makeWield(grip, { ground = () => 0, on = () => {} } = {}) {
     if (W.walks) { plant.f.forEach((q, i) => { q.p.copy(foot0[i]); q.toe = H; q.t = 1; }); }
     else plant.f.forEach((q, i) => {
       const T = want[i], far = Math.hypot(T.x - q.p.x, T.z - q.p.z), turned = Math.abs(wrap(T.toe - q.toe)), other = plant.f[1 - i]; if (q.t >= 1 && other.t > 0.55 && (far > (plant.settled ? 0.13 : 0.03) || turned > (plant.settled ? 0.42 : 0.1)) && W.way !== null | !!W.act) { q.from = { x: q.p.x, z: q.p.z, toe: q.toe }; q.t = 0; }
-      if (q.t < 1) { q.t = Math.min(1, q.t + dt / (W.act && W.act.id === 'thrust' ? 0.15 : 0.26)); const u = ease(q.t); q.p.x = mix(q.from.x, T.x, u); q.p.z = mix(q.from.z, T.z, u); q.toe = q.from.toe + wrap(T.toe - q.from.toe) * u; q.up = Math.sin(q.t * Math.PI) * 0.06; } else q.up = 0; q.p.y = ground(q.p.x, q.p.z) + grip.sole + q.up;
-    }); if (plant.f.every((q) => q.t >= 1) && W.k >= 1) plant.settled = true; else if (W.k < 0.5) plant.settled = false; void y0;
+      if (q.t < 1) { q.t = Math.min(1, q.t + dt / (W.act && W.act.id === 'thrust' ? 0.15 : 0.26)); const u = ease(q.t); q.p.x = mix(q.from.x, T.x, u); q.p.z = mix(q.from.z, T.z, u); q.toe = q.from.toe + wrap(T.toe - q.from.toe) * u; q.up = Math.sin(q.t * Math.PI) * 0.06; } else q.up = 0; q.p.y = y0 + grip.sole + q.up;
+    }); if (plant.f.every((q) => q.t >= 1) && W.k >= 1) plant.settled = true; else if (W.k < 0.5) plant.settled = false;
     const w = ease(plant.w) * ease(W.k * 1.6); if (w > 0) ['L', 'R'].forEach((s, i) => {
       const q = plant.f[i], T = foot0[i].clone().lerp(q.p, w), hipP = at('UpperLeg' + s), toe = V3(Math.sin(q.toe), 0, Math.cos(q.toe)), pole = V3().addScaledVector(flat, 1 - w * 0.6).addScaledVector(toe, w).addScaledVector(L, (i ? -1 : 1) * 0.14), ik = twoBone(arr(hipP), arr(T), arr(pole), grip.leg.a, grip.leg.b), UL = B['UpperLeg' + s], LL = B['LowerLeg' + s];
       aim(UL, at('LowerLeg' + s).sub(hipP), V3().fromArray(ik.mid).sub(hipP)); const kn = at('LowerLeg' + s); aim(LL, V3().setFromMatrixColumn(LL.matrixWorld, 1), V3().fromArray(ik.end).sub(kn)); face(B['Foot' + s], footQ[i].clone().premultiply(_q.setFromAxisAngle(Y, wrap(q.toe - H) * w)));
