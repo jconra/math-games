@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { Panel } from '../../labs/holo-ui/holo.js?v=5';
 import { drawFrame, drawButton, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
+import { sheetAt } from './jobrules.js?v=1';
 import './goodslook.js?v=2';
 
 const CELL = 92, HIGH = 90, GAP = 6, SIDE = 14, FOOT = 12, TAU = Math.PI * 2;
@@ -27,7 +28,7 @@ export const FIGURES = {
 };
 // (way B, ?ask=B, for him to compare: a row along the bottom, over what you carry)
 export function makeSheet({ camera, name, way = 'A' }) {
-  const front = new THREE.Scene(); let cells = null, was = null, cols = 5, keys = true, title = '', V = new THREE.Vector3(), ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), at = [0, 0], size = [1, 1];
+  const front = new THREE.Scene(); let cells = null, was = null, cols = 5, keys = true, how = '', title = '', V = new THREE.Vector3(), ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), at = [0, 0], size = [1, 1];
   const top0 = () => (keys ? 46 : 32), place = (i) => [SIDE + (i % cols) * (CELL + GAP), top0() + Math.floor(i / cols) * (HIGH + (keys ? 18 : GAP))];
   const P = new Panel({ w: 480, h: 130, order: 74, depth: false, draw(g, P) {
     const L = cells || was || []; drawFrame(g, 0, 0, P.w, P.h, { cut: [16, 6, 16, 6], steps: { top: [[P.w * 0.36, P.w * 0.64, 6]], bottom: [[24, 84, -5]] }, lit: ['top0'], film: 0.6, inner: 0, grid: 0 }); write(g, title, SIDE + 2, 21, 13, { colour: '#ffffff', weight: 1.1 }); const items = [];
@@ -41,12 +42,12 @@ export function makeSheet({ camera, name, way = 'A' }) {
   const fit = () => { const n = (cells || was || []).length, rows = Math.ceil(n / cols), c = Math.min(cols, n); const w = SIDE * 2 + c * CELL + (c - 1) * GAP, h = top0() + rows * HIGH + (rows - 1) * (keys ? 18 : GAP) + FOOT; if (P.w !== w || P.h !== h) P.size(w, h); P.dirty = true; };
   const H = {
     front, panel: P, get open() { return !!cells; }, get cells() { return cells; }, at: () => at, box: () => [at[0] - P.w * size[0] / 2, at[1] - P.h * size[0] / 2, P.w * size[0], P.h * size[0]],
-    show(list, says = title) { if (list) was = cells = list; else cells = null; title = says; P.setHot(null); if (list) fit(); P.show(!!list); },
-    // where it hangs: points of the screen. Beside them on the side they stand to, clear of the middle; upright: along the top
-    update(dt, { W, H: T, at: over, touch = false, tall = W < 700, top = 60 }) {
+    show(list, says = title) { if (list && !cells) how = ''; if (list) was = cells = list; else cells = null; title = says; P.setHot(null); if (list) fit(); P.show(!!list); },
+    // where it hangs: points of the screen. Beside them, their face in sight, clear of the middle; upright: at the foot of the picture, their face over it
+    update(dt, { W, H: T, at: over, touch = false, tall = W < 700 }) {
       const low = way === 'B', c = low ? (tall ? 3 : 6) : tall || (cells || was || []).length > 5 ? 3 : 5, k = !touch; if (c !== cols || k !== keys) { cols = c; keys = k; if (cells) fit(); } if (P.group.visible) {
         const s = Math.min(low ? 0.8 * Math.max(1, T / 760) : tall ? 1.15 : Math.max(1, Math.min(1.6, T / 760)), (W - 16) / P.w), w = P.w * s, h = P.h * s, q = V.copy(over).project(camera), seen = q.z < 1 && Math.abs(q.x) < 1.1, sx = (q.x + 1) / 2 * W, sy = (1 - q.y) / 2 * T; size = [s];
-        let x = W / 2, y = top + h / 2 + 34; if (!tall) { const right = !seen || sx >= W * 0.5, near = W * 0.62 + w / 2, far = W - w / 2 - 14, free = seen ? Math.abs(sx - W / 2) + w / 2 + 34 : near - W / 2; x = Math.min(Math.max(near - W / 2, free), Math.max(0, far - W / 2)); x = W / 2 + (right ? x : -x); y = Math.max(h / 2 + top + 20, Math.min(T * 0.56 - h / 2 + 40, seen ? sy : T * 0.34)); }
+        const px = T / (2 * Math.tan(camera.fov * Math.PI / 360) * Math.max(0.5, camera.position.distanceTo(over))), to = sheetAt({ W, T, w, h, sx, sy, px, seen, tall, how, open: P.open > 0.05 }); let { x, y } = to; how = to.how;
         if (low) { x = W / 2; y = T - h / 2 - (tall ? 150 : 96) * Math.max(1, T / 760); } if (P.open < 0.05 || !at[2]) at = [x, y, 1]; else { const e = 1 - Math.exp(-dt * 7); at[0] += (x - at[0]) * e; at[1] += (y - at[1]) * e; }
         const d = 3, half = Math.tan(camera.fov * Math.PI / 360) * d, g = P.group; g.position.set((at[0] / W * 2 - 1) * half * camera.aspect, (1 - at[1] / T * 2) * half, -d).applyMatrix4(camera.matrixWorld); g.quaternion.copy(camera.quaternion); g.scale.setScalar(2 * half / T * s); g.updateMatrixWorld(true);
       } else at = [at[0], at[1], 0]; P.update(dt); }, meet(x, y, W, T) { ndc.set(x / W * 2 - 1, 1 - y / T * 2); ray.setFromCamera(ndc, camera); return P.meet(ray); },

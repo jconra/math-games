@@ -18,3 +18,11 @@ export function watchSpots({ lab, out, gates = [], height, free, from = 14.5, to
   H.sort((a, b) => b[0] - a[0]); return [...L, ...H.slice(0, 6).map(([, x, z, a]) => [x, z, a])];
 }
 export const tripsFor = (want, load) => Math.ceil(want / load);
+// WHERE THE SHEET OF WHAT CAN BE ASKED STANDS (points of the screen, its middle): whoever you talk to is seen while you do. Beside them on the side away from the middle, or over their head, or under their chin; upright at the
+// foot of the picture, their face over it. sx, sy: the top of their head; px: how many points a metre is where they stand; how: what it was till now (kept while there is room, so that it never jumps to and fro)
+export function sheetAt({ W, T, w, h, sx, sy, px, seen = true, tall = false, how = '', open = false }) {
+  if (tall) return { x: W / 2, y: T - h / 2 - 100, how: 'foot' }; const half = W / 2, right = !seen || sx >= half, d = Math.abs(sx - half), far = half - w / 2 - 14, off = Math.min(far, Math.max(W * 0.11 + w / 2, seen ? d : 0)), side = d + 0.34 * px + w / 2, slack = (m) => (open && how === m ? 24 : 0);
+  const can = seen ? { beside: side <= far + slack('beside') && side - w / 2 >= W * 0.11, above: sy - 14 - h >= 12 - slack('above'), below: true } : { away: true }, m = can[how] ? how : can.beside ? 'beside' : can.above ? 'above' : can.below ? 'below' : 'away';
+  // (under the chin only while neither of the others will do)
+  const to = m === 'below' && (can.beside || can.above) ? (can.beside ? 'beside' : 'above') : m, y = to === 'beside' ? sy + 0.35 * px : to === 'above' ? sy - 14 - h / 2 : to === 'below' ? sy + 0.42 * px + h / 2 : T * 0.34; return { x: half + (right ? 1 : -1) * (to === 'beside' ? side : off), y: Math.max(h / 2 + 12, Math.min(T - h / 2 - 90, y)), how: to };
+}
