@@ -63,3 +63,6 @@ test('what leaves, leaves on the very picture its string or arm lets go, with it
 test('how the ballista stands is said in words, never with a number below nought, beside the sight and not over your head', o, async () => {
   const { raised } = await ask('mathozoic-island/src/ballista.js'); assert.deepEqual([-4, -1, 0, 1, 12].map(raised), ['down 4 degrees', 'down 1 degree', 'level', 'up 1 degree', 'up 12 degrees']); const W = await atBallista(); W.run(0.5); const S = W.sys.sight.state; assert.match(S.note, /^(level|(up|down) \d+ degrees?)$/); assert.equal(S.word, '');
 });
+test('a stab is known for a short thing, and aiming is not: the small map folds away for the one and not for the other', o, async () => {
+  const W = await world(); W.carry.hold('spear'); W.run(0.4); assert.ok(!W.sys.busy && !W.sys.brief); W.sys.stab(); let n = 0; for (let i = 0; i < 90; i++) { W.run(1 / 60); if (W.sys.busy) { n++; assert.ok(W.sys.brief, 'frame ' + i); } } assert.ok(n > 20, 'it stabbed: ' + n); W.run(1); assert.ok(!W.sys.busy); W.mouse('mousedown', 2); W.run(1); assert.ok(W.sys.busy && !W.sys.brief); W.mouse('mouseup', 2);
+});
