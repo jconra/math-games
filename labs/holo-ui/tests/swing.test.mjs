@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { TOOLS, CUT, DEPTH, PACE, plan, progress, secondsFor, standFor, poseAt, onAxe, handleAt, wrapFinger, besideOf, BESIDE } from '../swing.js';
+import { TOOLS, CUT, DEPTH, PACE, plan, progress, secondsFor, standFor, poseAt, onAxe, handleAt, wrapFinger, besideOf, BESIDE, quicken, WAYS } from '../swing.js';
 import { swingsFor, chopsFor } from '../logic.js';
 
 const AXES = ['axe', 'ironaxe'], TRUNKS = [0.05, 0.076, 0.145], REACH = [1, 0.93], len = (v) => Math.hypot(...v), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -41,4 +41,8 @@ test('they stand beside the trunk as the view sees it, their right side to the v
 });
 test('a finger closed round a handle: every joint bends inward, and no bone goes through it', () => {
   for (const R of [0.021, 0.025, 0.03]) { const L = [0.045, 0.028, 0.024], c = [0.012, R + 0.012], r = R + 0.006, a = wrapFinger(L, c, r); let y = 0, d = 0, was = 0; a.forEach((v, i) => { assert.ok(v >= was, 'joint ' + i + ' bends back'); was = v; for (let k = 0; k <= 1; k += 0.1) { const q = Math.hypot(y + Math.cos(v) * L[i] * k - c[0], d + Math.sin(v) * L[i] * k - c[1]); assert.ok(q > R - 0.004, 'bone ' + i + ' is ' + q + ' from the middle'); } y += Math.cos(v) * L[i]; d += Math.sin(v) * L[i]; }); assert.ok(a[2] > 1.75, 'not closed: ' + a); }
+});
+test('the first blow drawn quicker lands within about a second of the tool going up, with an axe and with a pick; the others keep their own time', () => {
+  for (const way of [WAYS.axe, WAYS.pick]) for (let seed = 1; seed < 30; seed++) { const a = plan(5, seed, way), b = quicken(plan(5, seed, way)); assert.ok(b[0].bite < 1.1, 'at ' + b[0].bite); assert.ok(b[0].from === 0 && b[0].top < b[0].down && b[0].down < b[0].bite); for (let i = 1; i < 5; i++) { assert.ok(Math.abs((b[i].bite - b[i].from) - (a[i].bite - a[i].from)) < 1e-9); assert.ok(Math.abs((b[i].from - b[i - 1].bite) - (a[i].from - a[i - 1].bite)) < 1e-9); } }
+  assert.equal(quicken(plan(1, 3)).length, 1);
 });

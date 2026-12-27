@@ -116,6 +116,16 @@ export function postsAlong(side) {
 }
 // BESIDE, NEVER OVER: a card so wide hangs right of all that is between a and b, or left of it where only there is room; edge: how far from the picture's middle its side is, all in the same
 // measure. In a picture so small that neither side has room it is drawn smaller, down to `small`. side: already settled (1 right, -1 left). -> { side, at: where its middle hangs, fit: how much of its size }
+// does a line of light lie over any of these: [x, y, half its width, half its height], pixels from the middle of the screen, y up
+export const laid = (list, [x, y, w, h], gap = 6) => (list || []).some((q) => Math.abs(q[0] - x) < q[2] + w + gap && Math.abs(q[1] - y) < q[3] + h + gap);
+// WHERE A RING HANGS, seen from the eye, in metres at its own distance (x to the right, y up): beside the thing (x, half as wide as `wide`), and never over whoever works at it, `who` { x, wide, top }: their
+// middle, half their width with the arms and the tool, and the top of their head; null: nobody in the way. r: the ring's own half; most: how far out its middle can go and be on the screen; side: where it
+// hangs already (1 right, -1 left, 0 not yet). -> { x, up: how much higher than asked, side }. On the side that takes it least far from the thing; no room on either: over the head
+export function ringBeside({ x, y, wide = 0, r, who = null, most = Infinity, side = 0 }) {
+  const gap = r * 1.23, own = [x - wide - gap, x + wide + gap], at = (s) => { let q = own[s > 0 ? 1 : 0]; if (who && y - r < who.top && s * (q - who.x) < who.wide + r) q = who.x + s * (who.wide + r); return q; };
+  const fit = (s) => Math.max(0, s * at(s) - most) <= r * 0.25, far = (s) => Math.abs(at(s) - x), pick = side && fit(side) ? side : [1, -1].filter(fit).sort((a, b) => far(a) - far(b) - (a === 1 ? 0.05 * r : 0))[0];
+  if (pick) return { x: Math.max(-most, Math.min(most, at(pick))), up: 0, side: pick }; const s = side || 1; return who ? { x: Math.max(-most, Math.min(most, who.x)), up: Math.max(0, who.top + r * 1.1 - y), side: s } : { x: Math.max(-most, Math.min(most, at(s))), up: 0, side: s };
+}
 export function hangBeside(a, b, wide, gap, edge, side = 0, small = 0.8) {
   const right = edge - (b + gap), left = (a - gap) + edge; side ||= right < wide && left > right ? -1 : 1; const fit = Math.max(small, Math.min(1, (side > 0 ? right : left) / wide));
   return { side, fit, at: side > 0 ? b + gap + wide * fit / 2 : a - gap - wide * fit / 2 };

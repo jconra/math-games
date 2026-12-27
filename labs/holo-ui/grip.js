@@ -74,7 +74,7 @@ export class Grip {
   get into() { const J = this.job; return J && J.go ? progress(J.plan, J.t).into : 0; }
   before(dt) {
     // (the tool wanted, taken in or put away: the hand opens and closes; never while both hands are on it)
-    const on = this.want && this.want === this.id; if (!this.job || on || !this.id || !this.job.t) { this.g = clamp(this.g + (on ? dt : -dt) / 0.3); if (this.g <= 0 && this.id !== this.want) this.id = this.want; }
+    const on = this.want && this.want === this.id; if (!this.job || on || !this.id || !this.job.t) { this.g = clamp(this.g + (on ? dt : -dt) / (this.quick || 0.3)); if (this.g <= 0 && this.id !== this.want) this.id = this.want; }
     const J = this.job; let hit = 0; if (J) {
       const P = J.plan, last = P[P.length - 1], s = P[Math.min(J.n, P.length - 1)], done = J.n >= P.length, falling = J.t >= s.down && J.t < s.bite;
       // (let go: a blow already coming down lands; one being drawn slows and is eased back; the last is pulled free first, and sooner when let go)
