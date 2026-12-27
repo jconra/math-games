@@ -25,7 +25,7 @@ import { roomFor } from './stops.js?v=10';
 import { watchFrom } from './reach.js?v=10';
 import { makeSum } from './makesum.js?v=2';
 import { makePicking, figureOf } from './loose.js?v=3';
-import { lieMaterial } from './lie.js?v=2';
+import { lieMaterial } from './lie.js?v=3';
 
 const R = RULES.make, FULL = 'Full: drop something first', TAB = ['tab:make', 'Make'], NONE = { x: 0, y: 0, mag: 0 }, SETTLE = 0.24, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (k) => k * k * (3 - 2 * k);
 // (where the work is, for one of the men's height: left, ahead; labs/holo-ui/makehands.js KNEEL, LIES)

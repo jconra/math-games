@@ -20,7 +20,7 @@ test('from empty hands everything can be reached, in the order of the machines',
 test('everything there is to gather or make is needed for something', () => {
   const used = new Set([...RECIPES, ...Object.values(BUILDINGS)].flatMap((q) => Object.keys(q.of))); for (const f of Object.values(FENCES)) for (const id of Object.keys(f)) used.add(id); for (const id of [...Object.keys(FROM), ...Object.keys(GOODS)]) assert.ok(used.has(id) || ITEMS[id].use || /arrow|round|saddle|circsaw/.test(id), id + ' is of no use');
   // (an ore is only ever melted: it is as useful as its bar)
-  for (const id of [...Object.keys(FROM).filter((k) => !['sulfur', 'berries', 'meat', 'ore', 'copperore'].includes(k)), 'iron', 'copper', 'board', 'rope']) assert.ok([...RECIPES, ...Object.values(BUILDINGS), ...Object.values(FENCES).map((of) => ({ of }))].filter((q) => q.of[id]).length >= 2, id + ' is needed for one thing only');
+  for (const id of [...Object.keys(FROM).filter((k) => !['sulfur', 'berries', 'fig', 'meat', 'ore', 'copperore'].includes(k)), 'iron', 'copper', 'board', 'rope']) assert.ok([...RECIPES, ...Object.values(BUILDINGS), ...Object.values(FENCES).map((of) => ({ of }))].filter((q) => q.of[id]).length >= 2, id + ' is needed for one thing only');
 });
 test('weights add up: nothing weighs more made than its parts did, and a big stone is worth its three small ones', () => {
   for (const r of RECIPES) assert.ok(ITEMS[r.id].lb * r.gives <= lb(r.of) * 1.34 + 0.01, `${r.id}: ${ITEMS[r.id].lb * r.gives} lb out of ${lb(r.of)} lb`); assert.equal(ITEMS.rock.lb, WORTH.rock.stone * ITEMS.stone.lb);
@@ -39,6 +39,13 @@ test('the view from above is wanted: every part puts away what it has open, says
   const desk = { make: async () => ({ aside() { const had = page; page = false; return had; }, get busy() { return page; }, get holds() { return home; } }) }, plain = { make: async () => ({ step() {} }) }, bad = { make: async () => ({ aside() { throw new Error('no'); } }) };
   const S = makeSystems({ oops() {} }, [['bad', async () => bad], ['desk', async () => desk], ['plain', async () => plain]]); assert.equal(S.aside(), false); assert.equal(S.holds, false);
   try { await S.load(); assert.equal(S.busy, true); assert.equal(S.aside(), true); assert.equal(S.busy, false); assert.equal(S.aside(), false); assert.deepEqual(S.on, ['desk', 'plain']); assert.equal(S.holds, false); home = true; assert.equal(S.holds, true); } finally { console.error = was; }
+});
+test('a part whose own number has the name of something that is called (the partner\'s "above": who outranks whom) says so at once, and goes on', async () => {
+  const said = [], was = console.error; console.error = (t) => said.push(String(t)); let steps = 0;
+  try {
+    const S = makeSystems({ oops() {} }, [['orders', async () => ({ make: async () => ({ above: 1, step() { steps++; } }) })], ['good', async () => ({ make: async () => ({ above() { steps += 10; }, plain: () => 3 }) })]]);
+    await S.load(); assert.equal(said.length, 1); assert.match(said[0], /"orders" has a "above"/); S.above(0.1); S.step(0.1); assert.deepEqual(S.on, ['orders', 'good']); assert.equal(steps, 11); assert.equal(S.plain().good, 3); assert.equal(said.length, 1);
+  } finally { console.error = was; }
 });
 test('the list of systems: each once, and the settings page last (Escape is everybody else\'s first)', () => {
   const names = LIST.map(([n]) => n); assert.equal(new Set(names).size, names.length, names.join(' ')); assert.equal(names.at(-1), 'settings', 'after a merge: move the line of the settings page to the end of LIST');
