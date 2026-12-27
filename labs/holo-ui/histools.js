@@ -29,8 +29,8 @@ function shape(id, i, k = TOOLS[id].k, along = 0, about = 0) {
   let I = m.i; if (i != null) { I = []; for (let t = 0; t < m.t; t++) if (m.part[t] === i) I.push(m.i[t * 3], m.i[t * 3 + 1], m.i[t * 3 + 2]); I = Uint16Array.from(I); } g.setIndex(new THREE.BufferAttribute(I, 1)); return (made[key] = g);
 }
 export function askHis() {
-  if (asked) return asked; const at = (f) => new URL('./models/' + f, import.meta.url).href, get = async () => {
-    const [bin, tex] = await Promise.all([fetch(at('histools.bin?v=1')).then((r) => { if (!r.ok) throw new Error('histools.bin ' + r.status); return r.arrayBuffer(); }), new THREE.TextureLoader().loadAsync(at('histools.jpg?v=1'))]);
+  if (asked) return asked; const at = (f) => new URL(f, import.meta.url).href, get = async () => {
+    const [bin, tex] = await Promise.all([fetch(at('./models/histools.bin?v=1')).then((r) => { if (!r.ok) throw new Error('histools.bin ' + r.status); return r.arrayBuffer(); }), new THREE.TextureLoader().loadAsync(at('./models/histools.jpg?v=1'))]);
     tex.flipY = false; tex.anisotropy = 4; tex.colorSpace = THREE.NoColorSpace; hisSheet(tex);
     const n = new DataView(bin).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 4, n))), up = (v) => v + (4 - v % 4) % 4; for (const id in head) { const h = head[id]; let o = 4 + n + h.at; const p = new Int16Array(bin, o, h.n * 3); o = up(o + h.n * 6); const q = new Int8Array(bin, o, h.n * 3); o = up(o + h.n * 3); const u = new Uint16Array(bin, o, h.n * 2); o += h.n * 4; const i = new Uint16Array(bin, o, h.t * 3); o = up(o + h.t * 6); read[id] = { n: h.n, t: h.t, p, q, u, i, part: new Uint8Array(bin, o, h.t) }; }
     asked.done = true; for (const f of waiting.splice(0)) f();

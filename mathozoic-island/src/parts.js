@@ -11,8 +11,8 @@
 import { SETS, canMake, some, takeOut } from '../../labs/holo-ui/recipes.js?v=1';
 import { ITEMS, count, room, store } from '../../labs/holo-ui/logic.js?v=7';
 import { RULES } from './rules.js?v=9';
-import { RECIPES } from './rules_things.js?v=1';
-import './goods.js?v=1';
+import { RECIPES } from './rules_things.js?v=2';
+import './goods.js?v=2';
 
 const M = RULES.make, Q = new URLSearchParams(globalThis.location?.search || ''), letter = (word, had, of = 'ABC') => { const v = (Q.get(word) || '').toUpperCase(); return v.length === 1 && of.includes(v) ? v : had; };
 export const CHOSEN = { lies: letter('lies', M.lies), pick: letter('pick', M.pick, 'AB'), set: letter('made', M.set), way: letter('make', M.way), tells: letter('tells', M.tells) };
