@@ -291,7 +291,10 @@ done at once. `settings.js` keeps what belongs to this browser, under `mathozoic
 up and down are turned over (`own.turned(look)`, `main.js`), whether the tools stay on the screen (`toolbar.js`: small at the lower edge, the numbers beside them, never where a sign hangs; off to begin with).
 **Picture** is the governor's (`G.governor.pin`). **How risky it is** belongs to the island: `G.risky('friendly')` changes it from that moment on, so **ask `G.scare()` each time and never keep it**: made Friendly
 in the middle of a night, it is day in five seconds (`scare.js` `makeLight`) and a storm is gone in about as many (`weather.js`). **To the start** saves first; if the browser keeps nothing it stays and says so.
-`__game.systems.of.settings` in the console: `show(true)`, `page`, `bar`. Its lines are laid out in `places()`, held apart by `tests/settings.test.mjs`. No switch for the math questions: `?math=0`, as the game's maker wants it.
+`__game.systems.of.settings` in the console: `show(true)`, `page`, `bar`. Its lines are laid out in `setplaces.js`, held apart by `tests/settings.test.mjs`. No switch for the math questions: `?math=0`, as the game's maker wants it.
+
+**What the keys do** is a list any part of the game adds to (`keys.js`; every system has it as `G.keys`): `const off = G.keys.add('Right button', 'aim', { when: () => ['adventure', 'scary'].includes(G.scare()) })` puts a line in before
+the last one, `off()` takes it out; `thumb: true` is a line of the thumbs' list, `after: 'E'` says where. `when` is asked each time. The number keys' line goes by how long `carry.A.row()` is. Sixteen lines fit, wide, upright and by thumb.
 
 ## Planning and building a fence
 
