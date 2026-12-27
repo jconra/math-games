@@ -12,7 +12,7 @@
 //   S.update(camera)                          each frame: the ears
 //   S.step(surface, { at, k, values })        one foot landing (feet.js)
 //   S.heard                                   can anything be heard yet;  S.state() for the rigs: what was played, when
-export const PATCH_FILE = '../../labs/dino/audio/patch.js?v=10';
+export const PATCH_FILE = '../../labs/dino/audio/patch.js?v=11';
 // near: heard whole within so many metres, then softer as near / distance to the power `off`; far: nothing past it; g: how loud (an animal's
 // call beside you is 1); echo: how much of the room's or the open air's echo it keeps
 const spoken = { g: 1, near: 4, far: 40, off: 1, echo: 0.35, later: true, voice: true }; const FOOT = { g: 0.56, near: 3, far: 14, off: 1, echo: 0.25 }, pushed = { g: 1, near: 2, far: 25, off: 1.3, echo: 0.35 };
@@ -57,11 +57,11 @@ export const SOUNDS = {
   // the nights and what keeps them off (danger.js, defences.js)
   alarm: { patch: 'DINO — ALARM', ...going(12, 260) }, floodlight: { patch: 'DINO — FLOODLIGHT ON', ...wild(4, 60) }, 'fence hums': { patch: 'DINO — FENCE HUMS', ...going(1.5, 12) }, 'fence sparks': { patch: 'DINO — FENCE SPARKS', ...wild(6, 140) }, 'big step': { patch: 'DINO — BIG STEP', ...wild(12, 220) }, 'heavy step': { patch: 'DINO — HEAVY STEP', ...wild(5, 70) },
   'claws on wood': { patch: 'DINO — CLAWS ON WOOD', ...wild(5, 110) }, 'wood gives': { patch: 'DINO — WOOD GIVES', ...wild(6, 160) }, 'knocked down': { patch: 'DINO — KNOCKED DOWN', ...wild(3, 30) }, waking: { patch: 'DINO — WAKING', g: 1, echo: 0, later: true, wild: true },
-  spear: { patch: 'DINO — SPEAR THRUST', ...wild(3, 40) }, bow: { patch: 'DINO — BOW SHOT', ...wild(3, 50) }, 'arrow lands': { patch: 'DINO — ARROW LANDS', ...wild(4, 60) }, rifle: { patch: 'DINO — RIFLE SHOT', ...wild(14, 500) }, gauss: { patch: 'DINO — GAUSS SHOT', ...wild(12, 400) }, ballista: { patch: 'DINO — BALLISTA SHOT', ...wild(8, 220) }, sonic: { patch: 'DINO — SONIC PUSH', ...wild(12, 260) },
+  spear: { patch: 'DINO — SPEAR THRUST', ...wild(3, 40) }, bow: { patch: 'DINO — BOW SHOT', ...wild(3, 50) }, 'arrow lands': { patch: 'DINO — ARROW LANDS', ...wild(4, 60) }, rifle: { patch: 'DINO — RIFLE SHOT', ...wild(14, 500) }, gauss: { patch: 'DINO — GAUSS SHOT', ...wild(12, 400) }, ballista: { patch: 'DINO — BALLISTA SHOT', ...wild(8, 220) }, 'ballista wound': { patch: 'DINO — BALLISTA WOUND', ...wild(3, 40) }, 'bolt laid': { patch: 'DINO — BOLT LAID ON', ...wild(3, 30) }, 'rifle bolt': { patch: 'DINO — RIFLE BOLT', ...wild(2, 25) }, sonic: { patch: 'DINO — SONIC PUSH', ...wild(12, 260) },
   // your animals, the nests, the message home
   'saddle on': { patch: 'DINO — SADDLE ON', ...wild(2, 20) }, chews: { patch: 'DINO — BIG CHEW', ...wild(3, 30) }, 'egg taken': { patch: 'DINO — EGG TAKEN', ...wild(2, 15) }, 'egg cracks': { patch: 'DINO — EGG CRACKS', ...wild(2, 20) }, baby: { patch: 'DINO — BABY PEEPS', ...wild(3, 40) },
   'paddle dips': { patch: 'DINO — STEP WADING', ...wild(4, 45) },          // (canoe.js: a STAND-IN, till the paddle has a sound of its own)
-  'berries taken': { patch: 'DINO — BERRIES FROM THE HAND', ...wild(3, 20) }, 'nose stroked': { patch: 'DINO — NOSE STROKED', ...wild(3, 20) }, mounts: { patch: 'DINO — INTO THE SADDLE', ...wild(4, 30) }, riding: { patch: 'DINO — RIDING STEP', ...wild(6, 25) }, 'fish speared': { patch: 'DINO — SPEAR IN WATER', ...wild(4, 30) }, 'fish dart off': { patch: 'DINO — FISH DART OFF', ...wild(3, 12) }, 'little feet': { patch: 'DINO — LITTLE FEET', ...wild(2, 10) }, 'shakes itself': { patch: 'DINO — SHAKES AND SNEEZES', ...wild(3, 25) },
+  'berries taken': { patch: 'DINO — BERRIES FROM THE HAND', ...wild(3, 20) }, 'nose stroked': { patch: 'DINO — NOSE STROKED', ...wild(3, 20) }, mounts: { patch: 'DINO — INTO THE SADDLE', ...wild(4, 30) }, rung: { patch: 'DINO — FOOT ON RUNG', ...wild(4, 25) }, 'rope rung': { patch: 'DINO — FOOT ON ROPE LADDER', ...wild(5, 25) }, riding: { patch: 'DINO — RIDING STEP', ...wild(6, 25) }, 'fish speared': { patch: 'DINO — SPEAR IN WATER', ...wild(4, 30) }, 'fish dart off': { patch: 'DINO — FISH DART OFF', ...wild(3, 12) }, 'little feet': { patch: 'DINO — LITTLE FEET', ...wild(2, 10) }, 'shakes itself': { patch: 'DINO — SHAKES AND SNEEZES', ...wild(3, 25) },
   'tear hums': { patch: 'DINO — TEAR HUMS', ...going(8, 40) }, 'tear shuts': { patch: 'DINO — TEAR SHUTS', ...wild(8, 60) }, bell: { patch: 'DINO — BELL', ...wild(8, 260) }, ball: { patch: 'DINO — BALL KICKED', ...wild(4, 50) }, chair: { patch: 'DINO — CHAIR PUSHED BACK', ...wild(6, 30) }, claps: { patch: 'DINO — HANDS CLAP', ...wild(6, 40) },
   radio: { patch: 'DINO — RADIO STATIC', ...going(2, 14) }, 'message sent': { patch: 'DINO — MESSAGE SENT', ...wild(3, 25) }, 'place found': { patch: 'DINO — PLACE FOUND', ...light, wild: true },
   day: { patch: 'DINO — AIR DAY', g: 1, echo: 0 }, night: { patch: 'DINO — AIR NIGHT', g: 1, echo: 0 },
@@ -89,7 +89,7 @@ export const LINE_NAMES = Object.values(LINES).flatMap((g) => Object.keys(g)), l
 // how big a thing sounds, 0 to 1: a tree by its height (a thin palm 0, 16 m a half, 30 m and over 1), a boulder by its width (a metre 0.1, five 0.6)
 export const heardTree = (h) => (h < 16 ? Math.max(0, (h - 6) / 20) : Math.min(1, 0.5 + (h - 16) / 28)), heardStone = (m) => Math.min(1, 0.12 * m);
 // what is underfoot (feet.js surfaceOf) -> the step's patch
-export const UNDERFOOT = { metal: 'DINO — STEP FLOOR', dirt: 'DINO — STEP EARTH', grass: 'DINO — STEP GRASS', sand: 'DINO — STEP SAND', splash: 'DINO — STEP WADING' };
+export const UNDERFOOT = { metal: 'DINO — STEP FLOOR', dirt: 'DINO — STEP EARTH', grass: 'DINO — STEP GRASS', sand: 'DINO — STEP SAND', splash: 'DINO — STEP WADING', wood: 'DINO — STEP BOARDS' };
 // how loud a thing is, d metres off
 export const loudAt = (S, d) => (S.far == null ? S.g : d >= S.far ? 0 : S.g * Math.min(1, (S.near / Math.max(d, 1e-3)) ** S.off) * Math.min(1, (S.far - d) / (S.far * 0.25)));
 // THE AIR BY THE SUN'S HEIGHT e (degrees), not by the clock: all day's from 6 up, half and half as it sets, all night's from 6 below

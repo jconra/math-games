@@ -13,7 +13,7 @@ import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { ItemView } from '../../labs/holo-ui/items.js?v=5';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { rowsFor, takes, most, coming, lying, recipe, saysOf, needsOf, wantsOf, sizeFor, cells, pulled } from './batch.js?v=3';
-import { askBatch } from './stationsum.js?v=3';
+import { askBatch } from './stationsum.js?v=4';
 import { many, word } from './say.js?v=3';
 import { CIRC, circSaw } from './kinds.js?v=2';
 

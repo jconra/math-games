@@ -22,20 +22,20 @@ async function game() {
 }
 
 test('somebody set down by the cot is off the lookout, and nothing they lie in there is taken from them', { skip }, async () => {
-  const W = await game(), { makeLookout } = await import('../src/lookout.js?v=2'), L = makeLookout(W.D), b = W.add('b1', 'lookout', 20, 0), more = W.G.gather.more[0], still = { move: { x: 0, y: 0, mag: 0 } };
+  const W = await game(), { makeLookout } = await import('../src/lookout.js?v=3'), L = makeLookout(W.D), b = W.add('b1', 'lookout', 20, 0), more = W.G.gather.more[0], still = { move: { x: 0, y: 0, mag: 0 } };
   for (const P of [W.me, W.partner]) L.begin(P, b, 1); for (let i = 0; i < 90; i++) { more.before(1 / 30, still, false); W.walk(W.partner, L.mate(1 / 30), 1 / 30); } assert.ok(L.high(W.me) > 2.5 && L.high(W.partner) > 2.5, 'both up');
   W.me.pos.set(0.35, 0.2, 7.95); W.partner.pos.set(1.6, 0.2, 7.9); const cot = W.me.moves.bed = { feet: [] }; for (let i = 0; i < 40; i++) L.step(1 / 30); more.before(1 / 30, still, false);
   assert.deepEqual(W.me.pos.toArray(), [0.35, 0.2, 7.95]); assert.deepEqual(W.partner.pos.toArray(), [1.6, 0.2, 7.9]); assert.equal(W.me.moves.bed, cot); assert.equal(L.high(W.me), 0); assert.equal(L.up(W.partner), null); assert.equal(W.G.ways.deck.at(W.me), null); assert.equal(W.G.ways.deck.move(W.me.pos, 0.1, 0), null);
 });
 test('your partner keeps watch from a corner, so there is room for you; the two of you never stand in one place, and they walk to the ladder before they climb down', { skip }, async () => {
-  const W = await game(), { makeLookout } = await import('../src/lookout.js?v=2'), L = makeLookout(W.D), b = W.add('b1', 'lookout', 20, 0), more = W.G.gather.more[0], still = { move: { x: 0, y: 0, mag: 0 } }, step = (n, told) => { for (let i = 0; i < n; i++) { W.walk(W.partner, L.mate(1 / 30, told), 1 / 30); L.step(1 / 30); } }, apart = () => W.me.pos.distanceTo(W.partner.pos);
+  const W = await game(), { makeLookout } = await import('../src/lookout.js?v=3'), L = makeLookout(W.D), b = W.add('b1', 'lookout', 20, 0), more = W.G.gather.more[0], still = { move: { x: 0, y: 0, mag: 0 } }, step = (n, told) => { for (let i = 0; i < n; i++) { W.walk(W.partner, L.mate(1 / 30, told), 1 / 30); L.step(1 / 30); } }, apart = () => W.me.pos.distanceTo(W.partner.pos);
   step(330); assert.ok(L.high(W.partner) > 2.7, 'up on their own'); assert.ok(Math.hypot(W.partner.pos.x - 20, W.partner.pos.z - 0.55) > 0.9, 'off the head of the ladder'); W.me.pos.set(20, 0, 2.04); L.begin(W.me, b, 1); for (let i = 0; i < 120; i++) { more.before(1 / 30, still, false); step(1); } assert.ok(L.high(W.me) > 2.7); assert.ok(apart() > 0.9, 'apart ' + apart());
   for (let i = 0; i < 200; i++) { const dx = W.partner.pos.x - W.me.pos.x, dz = W.partner.pos.z - W.me.pos.z, d = Math.hypot(dx, dz) || 1; W.G.ways.deck.move(W.me.pos, dx / d * 0.03, dz / d * 0.03); step(1); assert.ok(apart() > 0.4, 'walked into: ' + apart()); }
   // (called down: no jump of more than a step)
   let was = W.partner.pos.clone(), most = 0; for (let i = 0; i < 400 && L.up(W.partner); i++) { W.walk(W.partner, L.down(1 / 30), 1 / 30); most = Math.max(most, W.partner.pos.distanceTo(was)); was = W.partner.pos.clone(); } assert.equal(L.up(W.partner), null); assert.ok(most < 0.4, 'a jump of ' + most);
 });
 test('knocked out up there you come to lie on the boards, not out in the air beside them; and on the ladder at its foot', { skip }, async () => {
-  const { toOwn } = await import('../../labs/dino/footprint.js?v=1'), { makeLookout } = await import('../src/lookout.js?v=2'), still = { move: { x: 0, y: 0, mag: 0 } };
+  const { toOwn } = await import('../../labs/dino/footprint.js?v=1'), { makeLookout } = await import('../src/lookout.js?v=3'), still = { move: { x: 0, y: 0, mag: 0 } };
   for (const h of [0, 0.8, 1.6, 2.6, 4, 5.2]) { const W = await game(), L = makeLookout(W.D), b = W.add('b1', 'lookout', 20, 0), more = W.G.gather.more[0]; b.turn = 0.6; L.begin(W.me, b, 1); for (let i = 0; i < 90; i++) more.before(1 / 30, still, false); W.G.ways.deck.move(W.me.pos, -Math.sin(h) * 0.9, -Math.cos(h) * 0.9); W.me.heading = h; W.G.of.danger.K = { on: 'down' }; for (let i = 0; i < 36; i++) L.step(1 / 30); assert.ok(L.high(W.me) > 2.7); for (const far of [0, 0.85, 1.7]) { const [x, z] = toOwn(b, W.me.pos.x - Math.sin(h) * far, W.me.pos.z - Math.cos(h) * far); assert.ok(Math.abs(x) < 1.3 && Math.abs(z) < 1.15, `heading ${h}, ${far} m back: ${x.toFixed(2)} ${z.toFixed(2)}`); } }
   const W = await game(), L = makeLookout(W.D), b = W.add('b1', 'lookout', 20, 0); L.begin(W.me, b, 1); for (let i = 0; i < 25; i++) W.G.gather.more[0].before(1 / 30, still, false); assert.ok(L.high(W.me) > 0.6 && L.high(W.me) < 2.5); W.G.of.danger.K = { on: 'down' }; for (let i = 0; i < 30; i++) L.step(1 / 30); assert.equal(L.up(W.me), null); assert.equal(W.me.pos.y, 0); assert.equal(W.me.moves.bed, null);
 });
@@ -52,7 +52,7 @@ test('a fire taken down gives back the wood still in it, rounded down, not what 
 });
 test('only the biggest hunters reach somebody up on the lookout', { skip }, async () => { const { reachesUp } = await import('../src/danger.js?v=3'); assert.equal(reachesUp(0, 20), true); assert.equal(reachesUp(2.75, 80), false); assert.equal(reachesUp(2.75, 7000), true); });
 async function wireGame(had) {
-  const W = await game(), { makeWire } = await import('../src/wire.js?v=2'), pieces = Array.from({ length: 6 }, (_, n) => ({ id: 'f1.' + n, n, a: [n * 2, 0, 10], b: [n * 2 + 2, 0, 10], look: 'palisade', built: true, gate: false }));
+  const W = await game(), { makeWire } = await import('../src/wire.js?v=3'), pieces = Array.from({ length: 6 }, (_, n) => ({ id: 'f1.' + n, n, a: [n * 2, 0, 10], b: [n * 2 + 2, 0, 10], look: 'palisade', built: true, gate: false }));
   Object.assign(W.isle, { fence: { runs: () => ['f1'], run: () => ({ pieces }) } }); Object.assign(W.G, { scene: new W.THREE.Scene(), camera: { fov: 60 }, base: { plans: { runs: [] }, book: { tools: [] } }, grade: () => 0 }); Object.assign(W.G.gather, { math: true, ask: { isOpen: false } }); W.G.carry.beam = {}; W.me.pos.set(5, 0, 8); W.D.had = had; W.G.of.power = { uses() {}, wants: () => true, want() {}, on: () => true, listen() {} };
   return { ...W, pieces, wire: makeWire(W.D), solid: () => W.G.scene.children.filter((o) => o.name === 'wire') };
 }
