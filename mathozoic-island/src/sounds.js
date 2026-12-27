@@ -5,6 +5,7 @@
 //   S.play(name, { at, ... })                 a patch by its short name (SOUNDS), from a place in the world, or all round (no `at`)
 //   S.keep(id, name, { at, k, values })       a sound that goes on (rain, a fire, a wheel turning): asked for EVERY FRAME while it does, by an id of its own; not asked for any more, it fades away. Its knobs turn while it plays (values: { speed })
 //   S.say(name, { at })                       your partner says a line of LINES, in his or her own voice, from `at` (a Vector3 that moves, or a function giving one): { name, secs }, or null: another line is
+//                                             (now: true: its recording is fetched at once even while you are inside; else none is before you are out)
 //                                             being said, or its recording is not in yet (it is fetched next). S.saying: the name of the line being said, or null
 //   S.stop(voice)                             what play() gave back, cut short (a gate turned round in the middle of its swing)
 //   S.charge(on)                              the machine charging: started, or cut off
@@ -55,7 +56,7 @@ export const SOUNDS = {
   // the weather (weather.js): all round; the rain on the roof is what is heard of it inside
   rain: { patch: 'DINO — RAIN', ...all, goes: true }, 'rain on roof': { patch: 'DINO — RAIN ON THE ROOF', ...all, goes: true }, 'storm wind': { patch: 'DINO — STORM WIND', ...all, goes: true }, 'thunder near': { patch: 'DINO — THUNDER NEAR', ...all, tone: true }, 'thunder far': { patch: 'DINO — THUNDER FAR', ...all, tone: true },
   // the nights and what keeps them off (danger.js, defences.js)
-  alarm: { patch: 'DINO — ALARM', ...going(12, 260) }, floodlight: { patch: 'DINO — FLOODLIGHT ON', ...wild(4, 60) }, 'fence hums': { patch: 'DINO — FENCE HUMS', ...going(1.5, 12) }, 'fence sparks': { patch: 'DINO — FENCE SPARKS', ...wild(6, 140) }, 'big step': { patch: 'DINO — BIG STEP', ...wild(12, 220) }, 'heavy step': { patch: 'DINO — HEAVY STEP', ...wild(5, 70) },
+  alarm: { patch: 'DINO — ALARM', ...going(12, 260) }, floodlight: { patch: 'DINO — FLOODLIGHT ON', ...wild(4, 60) }, 'fence hums': { patch: 'DINO — FENCE HUMS', ...going(1.5, 12) }, 'fence sparks': { patch: 'DINO — FENCE SPARKS', ...wild(6, 140) }, 'big step': { patch: 'DINO — BIG STEP', ...wild(12, 220) }, 'heavy step': { patch: 'DINO — HEAVY STEP', ...wild(5, 70) }, 'big hunter rumbles': { patch: 'DINO — BIG HUNTER CALL', ...wild(12, 240), tone: false },
   'claws on wood': { patch: 'DINO — CLAWS ON WOOD', ...wild(5, 110) }, 'wood gives': { patch: 'DINO — WOOD GIVES', ...wild(6, 160) }, 'knocked down': { patch: 'DINO — KNOCKED DOWN', ...wild(3, 30) }, waking: { patch: 'DINO — WAKING', g: 1, echo: 0, later: true, wild: true },
   spear: { patch: 'DINO — SPEAR THRUST', ...wild(3, 40) }, bow: { patch: 'DINO — BOW SHOT', ...wild(3, 50) }, 'arrow lands': { patch: 'DINO — ARROW LANDS', ...wild(4, 60) }, rifle: { patch: 'DINO — RIFLE SHOT', ...wild(14, 500) }, gauss: { patch: 'DINO — GAUSS SHOT', ...wild(12, 400) }, ballista: { patch: 'DINO — BALLISTA SHOT', ...wild(8, 220) }, 'ballista wound': { patch: 'DINO — BALLISTA WOUND', ...wild(3, 40) }, 'bolt laid': { patch: 'DINO — BOLT LAID ON', ...wild(3, 30) }, 'rifle bolt': { patch: 'DINO — RIFLE BOLT', ...wild(2, 25) }, sonic: { patch: 'DINO — SONIC PUSH', ...wild(12, 260) },
   // your animals, the nests, the message home
@@ -161,9 +162,9 @@ export function makeSounds({ you = 'man', log = false, loud = 1 } = {}) {
     // (a name that is not here, or not yet: nothing is heard, and nothing said)
     play: (name, o = {}) => (SOUNDS[name] ? start(SOUNDS[name], nameOf(SOUNDS[name]), o) : null),
     keep(id, name, { at = null, k = 1, values = null } = {}) { if (!SOUNDS[name]) return null; let q = kept.get(id); if (!q) kept.set(id, (q = { v: null })); q.t = performance.now(); if (!q.v && k > 0.001 && S.heard) q.v = start(SOUNDS[name], nameOf(SOUNDS[name]), { at, k, values, held: true }); if (q.v) { q.v.k = k; if (at) q.v.at = at; const now = (q.v.now ||= { ...(values || {}) }); for (const id in values || {}) if (Math.abs(values[id] - now[id]) > 0.004 || now[id] == null) { now[id] = values[id]; q.v.h?.setValue?.(id, now[id]); } } return q.v; },
-    say(name, { at = null, k = 1 } = {}) {
+    say(name, { at = null, k = 1, now = false } = {}) {
       if (!LINE_NAMES.includes(name)) { if (!missing.has(name)) { missing.add(name); console.error('sounds: no such line: ' + name); } return null; } const patch = linePatch(name, partner); if (!S.heard || !has(patch) || talking()) return null;
-      const P = E.PATCH_PRESETS[patch], b = E.clipBuffer(E.clipsOf(P)[0]); if (!b) { const i = queue.indexOf(name); if (i >= 0) queue.splice(i, 1); if (outside) E.loadPatchClips(ctx, P); else queue.unshift(name); return null; }
+      const P = E.PATCH_PRESETS[patch], b = E.clipBuffer(E.clipsOf(P)[0]); if (!b) { const i = queue.indexOf(name); if (i >= 0) queue.splice(i, 1); if (outside || now) E.loadPatchClips(ctx, P); else queue.unshift(name); return null; }
       const v = start(spoken, patch, { at, k }); if (!v) return null; speaking = { name, secs: b.duration, v }; return { name, secs: b.duration };
     },
     get saying() { return speaking ? speaking.name : null; }, get LINES() { return LINES; },
