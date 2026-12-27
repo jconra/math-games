@@ -9,7 +9,7 @@
 // ORDERS ARE ONLY AS LONG AS YOU SAY: 'come' ends any of them. Told in the lab, they begin once they can get out of the door.
 import * as THREE from 'three';
 import { count, bestTool, room, add } from '../../labs/holo-ui/logic.js?v=7';
-import { RULES } from './rules.js?v=9';
+import { RULES } from './rules.js?v=10';
 import { ORDERS as R, rankOf, isDark } from './rules_orders.js?v=1';
 import { makeMateWork } from './matework.js?v=1';
 import { makeJobs } from './jobs.js?v=1';
@@ -17,7 +17,7 @@ import { makeSheet } from './ordersheet.js?v=1';
 import { askTrips, wanted } from './ordersum.js?v=1';
 import { next, makeHints } from './next.js?v=1';
 import { takeOut, wants } from './stores.js?v=1';
-import { wrap } from './reach.js?v=9';
+import { wrap } from './reach.js?v=10';
 
 const NONE = { x: 0, y: 0, mag: 0 }, DIGITS = [1, 2, 3, 4, 5, 6], len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const OK = { wood: 'lets gather wood', stone: 'lets gather stone', stick: 'okay', berries: 'lets pick berries', ore: 'lets gather ore' };
@@ -98,22 +98,24 @@ export async function make(G) {
   // ── small help nobody asked for ── a full pack: some of it over to them as light, to the crate, and back; hungry: berries
   function helps(dt) {
     if ((helped -= dt) > 0 || order || ahead || carrying || G.indoors(me.pos) || gather.busy || carry.beam.busy || len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 6) return; helped = 1.5; const s = S();
-    if (carry.vital.food < R.helps.hungry && !count(carry.inv, 'berries') && count(J.pack, 'berries')) { const n = Math.min(R.helps.hands, count(J.pack, 'berries')); takeOut(J.pack, 'berries', n); say('lets eat', { text: 'Have some berries.' }); carry.take('berries', n, [partner.c.bones.WristR.getWorldPosition(new THREE.Vector3()).toArray()], { spread: [0.1, 0.05, 0.1] }); helped = R.helps.every; G.saved(); return; }
+    if (carry.vital.food < R.helps.hungry && !count(carry.inv, 'berries') && count(J.pack, 'berries') && carry.fits('berries', 1)) { const n = carry.fits('berries', Math.min(R.helps.hands, count(J.pack, 'berries'))); takeOut(J.pack, 'berries', n); say('lets eat', { text: 'Have some berries.' }); carry.take('berries', n, [partner.c.bones.WristR.getWorldPosition(new THREE.Vector3()).toArray()], { spread: [0.1, 0.05, 0.1] }); helped = R.helps.every; G.saved(); return; }
     // (what they still have on them from a job that is over: to a crate that is near, else to you)
-    const own = J.pack.slots.find((q) => q && q.id !== 'berries'); if (own) { const c = J.crateFor(own.id, 1), to = c && len([c.b.x, c.b.z], [me.pos.x, me.pos.z]) < R.helps.crate && J.beside(c.b); if (to) carrying = { c, to, id: own.id, n: Math.min(own.n, room(c.box, own.id)), t: 0 }; else if (room(carry.inv, own.id) >= own.n) { const { id, n } = own; takeOut(J.pack, id, n); carry.take(id, n, [partner.c.bones.WristR.getWorldPosition(new THREE.Vector3()).toArray()], { spread: [0.2, 0.1, 0.2] }); G.saved(); } else helped = R.helps.every; return; }
+    const own = J.pack.slots.find((q) => q && q.id !== 'berries'); if (own) { const c = J.crateFor(own.id, 1), to = c && len([c.b.x, c.b.z], [me.pos.x, me.pos.z]) < R.helps.crate && J.beside(c.b); if (to) carrying = { c, to, id: own.id, n: Math.min(own.n, room(c.box, own.id)), t: 0 }; else if (carry.fits(own.id, own.n) >= own.n) { const { id, n } = own; takeOut(J.pack, id, n); carry.take(id, n, [partner.c.bones.WristR.getWorldPosition(new THREE.Vector3()).toArray()], { spread: [0.2, 0.1, 0.2] }); G.saved(); } else helped = R.helps.every; return; }
     // (what is raw and heaviest of it, as much as they can carry)
-    if (room(carry.inv, 'wood') > 1) return; const raw = ['wood', 'stone', 'rock', 'ore', 'copperore'].map((id) => [id, count(carry.inv, id)]).sort((a, b) => b[1] - a[1])[0]; if (!raw || raw[1] < 6) return; const c = s && J.crateFor(raw[0], 1); if (!c || len([c.b.x, c.b.z], [me.pos.x, me.pos.z]) > R.helps.crate) return; const to = J.beside(c.b); if (!to) return;
+    if (carry.fits('wood', 2) > 1) return; const raw = ['wood', 'stone', 'rock', 'ore', 'copperore'].map((id) => [id, count(carry.inv, id)]).sort((a, b) => b[1] - a[1])[0]; if (!raw || raw[1] < 6) return; const c = s && J.crateFor(raw[0], 1); if (!c || len([c.b.x, c.b.z], [me.pos.x, me.pos.z]) > R.helps.crate) return; const to = J.beside(c.b); if (!to) return;
     const n = Math.min(R.load[raw[0]] || 8, Math.ceil(raw[1] / 2), room(c.box, raw[0])); if (n < 2) return; takeOut(carry.inv, raw[0], n); carry.A.changed(); add(J.pack, raw[0], n); s.fly([{ id: raw[0], n, from: null }], () => partner.c.bones.WristR.getWorldPosition(new THREE.Vector3())); say('ill put it away', { text: "I'll put it away" }); carrying = { c, to, id: raw[0], n, t: 1.1 }; G.saved();
   }
   function carries(dt, others) {
-    const C = carrying; if (C.t > 0) { C.t -= dt; J.idle(dt, others, Math.atan2(me.pos.x - partner.pos.x, me.pos.z - partner.pos.z)); return true; } if (C.done != null) { J.idle(dt, others); if ((C.done -= dt) <= 0) { carrying = null; helped = 4; J.going.stop(); } return true; }
+    const C = carrying; if (C.done == null && !J.crates().includes(C.c)) { carrying = null; helped = 2; J.going.stop(); return false; } if (C.t > 0) { C.t -= dt; J.idle(dt, others, Math.atan2(me.pos.x - partner.pos.x, me.pos.z - partner.pos.z)); return true; } if (C.done != null) { J.idle(dt, others); if ((C.done -= dt) <= 0) { carrying = null; helped = 4; J.going.stop(); } return true; }
     const w = J.go(dt, others, C.to, { near: 0.25, v: 1.9, face: Math.atan2(C.c.b.x - partner.pos.x, C.c.b.z - partner.pos.z) }); if (w === 'lost') { carrying = null; helped = R.helps.every; return false; } if (w === 'there') { add(C.c.box, C.id, takeOut(J.pack, C.id, C.n)); S().changed(C.c); C.done = 0.3 + S().fly([{ id: C.id, n: C.n, from: partner.c.bones.WristR.getWorldPosition(new THREE.Vector3()) }], () => C.c.b.to((Math.random() - 0.5) * 0.4, 0.75, 0), { each: (_, __, q) => play(C.id === 'wood' ? 'log set' : 'stone laid', { at: q }) }); G.saved(); } return true;
   }
 
   const O = {
     M, jobs: J, sheet: H, hints, ask, open, shut, facts, next: () => next(facts()), get now() { return order; }, get asking() { return asking; }, above, get flat() { return M.flat; }, get busy() { return H.open; },
+    // (P: the sheet folds, a question is put away unanswered; what they are at goes on)
+    aside() { const some = H.open || !!asking; if (H.open) shut(true); if (asking) { gather.ask.shut(); asking = null; } return some; },
     // (over their head: what they say, while they say it in words; else what they are doing)
-    get doing() { return says?.text || called?.text || (order ? J.doing : carrying ? 'Putting it away' : ''); }, get speaks() { return !!says?.text || !!called?.text; }, get works() { return !!order || !!carrying || !!ahead; },
+    get doing() { return says?.text || called?.text || ahead?.text || (order ? J.doing : carrying ? 'Putting it away' : ''); }, get speaks() { return !!says?.text || !!called?.text || !!ahead; }, get works() { return !!order || !!carrying || !!ahead; },
     calls(what, { text = null, secs = 4 } = {}) { const r = say(what); if (text) called = { text, t: secs }; return !!r; },
     keys() {
       M.keys(); const free = document.activeElement?.tagName !== 'INPUT'; if (free && input.tap('KeyO')) { if (H.open) shut(); else open(); } if (!H.open) return; carry.numbers = false; if (carry.open || base.open || gather.job) { shut(true); return; }
@@ -127,12 +129,13 @@ export async function make(G) {
     step(dt) {
       t += dt; M.late(dt); J.tick(dt); for (let i = soon.length; i--;) { const q = soon[i]; if ((q.t -= dt) > 0) continue; if (q.f() || --q.tries <= 0) soon.splice(i, 1); else q.t = 0.5; } if (says && (says.t -= dt) <= 0) says = null; if (called && (called.t -= dt) <= 0) called = null;
       if (H.open || H.panel.group.visible) { if (H.open) carry.numbers = false; const W = innerWidth, T = innerHeight; size = { W, H: T }; H.update(dt, { W, H: T, at: V.set(partner.pos.x, partner.drawnY + 1.5, partner.pos.z), touch: input.touch, tall: W < 700 }); if (H.open && !G.may()) shut(true); if (!H.open && hovering) { hovering = false; canvas.style.cursor = ''; } }
-      if (!G.may()) return; helps(dt); const busy = !!(gather.busy || H.open || asking || carry.open || order || carrying || ahead || G.indoors(me.pos) || G.of.danger?.near || sounds.saying || len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 14), h = hints.step(dt, facts, { above, busy }); if (h) { say(h.line, { text: h.text }); const to = above > 0 && h.go ? placeFor(h.go) : null; if (to) { ahead = { to, t: -1.5, idle: -3, near: len([me.pos.x, me.pos.z], to) }; } }
+      if (!G.may()) return; helps(dt); const busy = !!(gather.busy || H.open || asking || carry.open || order || carrying || ahead || G.indoors(me.pos) || G.of.danger?.near || sounds.saying || len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 14), h = hints.step(dt, facts, { above, busy }); if (h) { say(h.line, { text: h.text }); const to = above > 0 && h.go ? placeFor(h.go) : null; if (to) { ahead = { to, text: h.text, t: -1.5, idle: -3, near: len([me.pos.x, me.pos.z], to) }; } }
     },
     draw(r) { H.draw(r); },
     plain: () => ({ ...(order ? { order } : {}), ...J.plain() }),
   };
-  // (what was saved: what they carry, and the order they were at, gone on with where it was)
+  // (what was saved: what they carry, the logs of a tree that was going over, and the order they were at, gone on with where it was)
+  if (Array.isArray(had.lying)) for (const q of had.lying) if (q && q.n > 0) carry.ground.put(q.id, q.n, q.x, q.z);
   if (had.pack) for (const [id, n] of had.pack) try { add(J.pack, id, n); } catch (_) { /* a thing this build does not know */ }
   if (had.order && had.job) { const g = had.job.of ? R.gathers.find((q) => q.id === had.job.of) : null; order = had.order; J.start(had.job.kind, { of: g, want: had.job.want, at: had.job.at, n: had.job.n, left: had.job.left || [] }); }
   return O;
