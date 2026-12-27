@@ -34,7 +34,7 @@ test('every question: right among four, no two alike, a short kind reason for ev
     const q = ask({ weapon, d, n: have, name: 'raptor' }, { kind, rand: Math.random }), say = `${weapon} ${d} m, ${have}: ${kind}: ${q.text} ${q.answers} `; n++; had.add(kind); assert.equal(q.answers.length, 4, say); assert.equal(new Set(q.answers).size, 4, say); const i = q.answers.indexOf(q.right); assert.ok(i >= 0, say); assert.equal(q.whys[i], null); q.whys.forEach((w, j) => j === i || assert.ok(w && w.length < 80, say + w)); assert.ok(q.answers.every((v) => v >= 0 && Number.isFinite(v)), say);
     assert.ok(q.lines.length === 2 && q.lines.join(' ').length < 150, say); const last = q.help[q.help.length - 1]; assert.ok(last.last && /\?/.test(last.sum), say); for (const s of q.help) { assert.ok(s.parts >= 1 && s.pic, say); if (s.last) assert.ok(!new RegExp(`= ${q.right}$`).test(s.sum), say); } if (q.far) assert.ok(Math.abs(q.far - d) <= Math.max(4, d * 0.27), say + 'said ' + q.far);
   }
-  assert.ok(n > 300, String(n)); for (const k of ['count', 'steps', 'tens', 'left', 'reach', 'above', 'clicks', 'charge', 'cm', 'part', 'table', 'between']) assert.ok(had.has(k), k);
+  assert.ok(n > 300, String(n)); for (const k of ['count', 'marks', 'steps', 'tens', 'left', 'reach', 'above', 'clicks', 'charge', 'cm', 'part', 'table', 'between']) assert.ok(had.has(k), k);
 });
 test('asked at her own step, each grade something that fits it', () => {
   for (const [weapon, d, n] of [['bow', 35, 9], ['spear', 12, 0], ['rifle', 110, 8], ['gauss', 80, 9], ['ballista', 60, 0]]) for (const grade of [0, 10, 20, 30, 40, 50]) { const q = ask({ weapon, d, n, name: 'raptor' }, { grade }); if (weapon === 'bow') assert.ok(q, weapon + grade); if (q) assert.ok(q.text.length > 10); }

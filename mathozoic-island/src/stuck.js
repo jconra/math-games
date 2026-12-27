@@ -57,6 +57,8 @@ export function makeStuck({ scene, isle, mesh, reach = null, had = [], most = 14
   K.near = (p, r) => stuck.filter((s) => s.id !== 'bolt' && !s.sink && !s.fall && Math.hypot(s.mesh.position.x - p.x, s.mesh.position.z - p.z) < r && Math.abs(s.mesh.position.y - p.y) < 2.6);
   K.there = (L) => L.filter((s) => stuck.includes(s) && !s.sink);
   K.take = (L) => { for (const s of L) gone(s); saved(); }; K.set = (o) => { if (o.most != null) { K.most = o.most; trim(); } if (o.trail != null) K.trail = o.trail; };
-  K.plain = () => stuck.filter((s) => s.id !== 'bolt' && !s.sink && !s.fall).map((s) => [s.id, ...s.p.map((v) => +v.toFixed(2)), ...s.way.map((v) => +v.toFixed(3)), s.deep]);
+  // (for the save: what lies there, and what is still in the air or dropping off an animal as if it had come down already: a page may be shut in that very second. held: the spear thrown last is still in the pack)
+  const down = (id, p0, v0, g) => { const p = [...p0], v = [...v0]; for (let i = 0; i < 240 && p[1] > isle.heightAt(p[0], p[2]); i++) { v[1] -= g / 30; for (let k = 0; k < 3; k++) p[k] += v[k] / 30; } p[1] = isle.heightAt(p[0], p[2]) + 0.02; return { id, p, way: tipped(norm(v)), deep: 0.12 }; }, norm = (v) => { const l = Math.hypot(...v) || 1; return v.map((q) => q / l); };
+  K.plain = (held = false) => { const L = [...stuck.filter((s) => s.id !== 'bolt' && !s.sink).map((s) => (s.fall ? down(s.id, s.mesh.position.toArray(), s.fall.v, 9.8) : s)), ...flying.filter((f) => f.id && f.id !== 'bolt' && !f.over).map((f) => down(f.id, f.F.p, f.F.v, f.F.g))]; if (held) { const i = L.map((s) => s.id).lastIndexOf('spear'); if (i >= 0) L.splice(i, 1); } return L.map((s) => [s.id, ...s.p.map((v) => +v.toFixed(2)), ...s.way.map((v) => +v.toFixed(3)), s.deep]); };
   return K;
 }
