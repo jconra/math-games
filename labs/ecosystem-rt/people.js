@@ -42,6 +42,8 @@ export function tellMind(sim, m) {
   if (m.thing) M.things.set(m.thing.id, { ...(M.things.get(m.thing.id) || {}), ...m.thing }); if (m.noThing !== undefined) M.things.delete(m.noThing);
   if (m.call) callHere(sim, m.call); if (m.dismiss) { M.call = null; for (const a of [...M.mine]) if (a.mi && a.mi.siege) homeward(sim, a); }
   if (m.hit) { const a = sim.animals.find((b) => b.id === m.hit.id); if (a && a.alive) struck(sim, a, m.hit); } if (m.off) { const a = sim.animals.find((b) => b.id === m.off.id); if (a && a.alive) frighten(sim, a, m.off); }
+  // (one that fell and is taken for food: its body is gone from there)
+  if (m.clear) { let i = -1, least = 3; sim.carcasses.forEach((c, j) => { const d = Math.hypot(c.x - m.clear.x, c.y - m.clear.y); if (d < least) { least = d; i = j; } }); if (i >= 0) { sim.carcasses[i].meat = 0; sim.carcasses.splice(i, 1); } }
 }
 
 // ---- what it has in mind: one record an animal, while it has someone in mind (a.mi), let go when it is over ----

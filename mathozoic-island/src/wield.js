@@ -86,8 +86,9 @@ export function makeWield(grip, { ground = () => 0, on = () => {} } = {}) {
       aim(UL, at('LowerLeg' + s).sub(hipP), V3().fromArray(ik.mid).sub(hipP)); const kn = at('LowerLeg' + s); aim(LL, V3().setFromMatrixColumn(LL.matrixWorld, 1), V3().fromArray(ik.end).sub(kn)); face(B['Foot' + s], footQ[i].clone().premultiply(_q.setFromAxisAngle(Y, wrap(q.toe - H) * w)));
     });
   }
-  // (which way the head's bone lies while the face looks straight ahead: read once, as it is made)
-  const headRest = (() => { const rq = c.root.getWorldQuaternion(Q4()).invert(); return rq.multiply(B.Head.getWorldQuaternion(Q4())); })();
+  // (which way the head's bone lies while the face looks straight ahead: as it was bound to its skin, whatever the body is doing now)
+  function headRestOf() { let q = null; c.root.traverse((o) => { if (q || !o.isSkinnedMesh) return; const i = o.skeleton.bones.indexOf(B.Head); if (i >= 0) q = Q4().setFromRotationMatrix(new THREE.Matrix4().extractRotation(new THREE.Matrix4().copy(o.skeleton.boneInverses[i]).invert())); }); return q || c.root.getWorldQuaternion(Q4()).invert().multiply(B.Head.getWorldQuaternion(Q4())); }
+  const headRest = headRestOf(); W.headRest = headRest;
 
   // ── the hands ── the weapon's frame from the aim and the shoulder, then each arm to its own place on it
   const basis = (x, y) => Q4().setFromRotationMatrix(_m.makeBasis(x, y, V3().crossVectors(x, y)));

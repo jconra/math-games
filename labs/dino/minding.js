@@ -9,6 +9,7 @@
 //   isle.minds.down(on)                  whoever they are after has fallen: they lose interest (on: true), and mind people again (false)
 //   isle.minds.of(id), list()            what one has in mind: { id, kind, name, x, z, mind, ph, who, siege, health }; mind: 'watching', 'stalking', 'testing', 'warning', 'leaving'
 //   isle.minds.mouth(id) -> { x, y, z }  where the mouth of one is drawn;     isle.minds.head(id): the same
+//   isle.minds.clear(x, z)               the body of one that fell there is taken away (it goes over a second)
 //   isle.minds.on(fn)                    fn({ what, id, ... }) on the frame it is seen: 'watch', 'sees' (who), 'stalk', 'calls', 'crouch', 'lunge', 'strike' (who, harm, push, x, z), 'warn', 'shove', 'gives way', 'gives up', 'called' (count, ids),
 //                                        'none', 'edge', 'tries' (piece), 'claw' (piece), 'leap' (piece), 'lean' (piece), 'leant' (piece, times), 'through', 'way in', 'head in', 'lit' (by), 'faced' (by), 'goes', 'gone', 'struck' (left), 'falls' (x, z, kg), 'off'
 //   isle.hit(id, { harm, from: { x, z }, push }) -> true if there is such a one     it is struck: it flinches, a light one runs, one badly hurt limps and goes for good; at none it falls, and lies as the wild ones do. No blood
@@ -23,7 +24,7 @@ const STAND = { watch: 'eyes', stop: 'low', stalk: 'low', crouch: 'low', edge: '
 const LOOKS = new Set(['watch', 'stop', 'stalk', 'crouch', 'edge', 'at', 'over', 'head', 'warn', 'lunge', 'back', 'circle', 'lean']);
 const clamp = (x) => Math.max(0, Math.min(1, x)), smooth = (x) => { const t = clamp(x); return t * t * (3 - 2 * t); }, DEG = Math.PI / 180;
 
-export function makeMinding({ L, SPECIES, nameOf, heightAt, post, bodyOf, mouth }) {
+export function makeMinding({ L, SPECIES, nameOf, heightAt, post, bodyOf, mouth, taken = null }) {
   const half = L.world / 2, K = new Map(), fns = [], things = new Map(), people = []; let running = false, scare = null, base = null, F = null, heard = 0, wait = [], items = [], nextId = 1, sinceTold = 9, fallen = false, ways = null;
   const send = (m) => { if (running && scare !== null) post({ type: 'mind', ...m }); }, sentThing = (t) => ({ id: t.id, x: t.x + half, y: t.z + half, r: t.r, kind: t.kind, force: t.force });
   // (a heading of the page's, 0 along +z, as an animal's h in the simulation, and the other way about: the same sum)
@@ -39,6 +40,7 @@ export function makeMinding({ L, SPECIES, nameOf, heightAt, post, bodyOf, mouth 
     move(id, o) { const t = things.get(id); if (!t) return false; if (Object.keys(o).every((k) => Math.abs(o[k] - t[k]) < 0.3 || o[k] === t[k])) return true; Object.assign(t, o); send({ thing: sentThing(t) }); return true; }, remove(id) { if (things.delete(id)) send({ noThing: id }); }, things: () => [...things.values()].map((t) => ({ ...t })),
     down(on) { fallen = !!on; send({ down: fallen }); }, list, of: (id) => list().find((m) => m.id === id) || null, words: WORDS,
     mouth(id) { const r = bodyOf(id), at = r && r.body && r.body.o.visible && mouth ? mouth.at(r.body) : null; if (at) return { x: at[0], y: at[1], z: at[2] }; const a = items.find((q) => q.id === id); return a ? { x: a.x + Math.cos(a.h) * a.len * 0.45, y: a.y + a.len * 0.25, z: a.z + Math.sin(a.h) * a.len * 0.45 } : null; }, head: (id) => api.mouth(id),
+    clear(x, z) { if (taken) taken(x, z); send({ clear: { x: x + half, y: z + half } }); },          // (one that fell there is taken for food: weapons)
     on(fn) { fns.push(fn); return () => fns.splice(fns.indexOf(fn), 1); },
   };
   const there = (id) => items.some((a) => a.id === id && !a.swim);

@@ -246,7 +246,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // (slice 5, a plant eater fed until it trusts you: taming.js. In the same lump; an island from before it has none)
   const mouth = makeMouth(stance), taming = makeTaming({ L, SPECIES, nameOf: (a) => (a.form ? formName(a.form) : a.sp.name), saved: saved && !store.refused ? saved.tame : null, heightAt, post: (m) => post(m), bodyOf: (id) => bodies.get(id) || null, mouth, work: makeTameWork({ group, heightAt, say: onTrouble }) });
   // (animals that mind people, by how scary a page says it is: minding.js. Till it says, nothing is told and nothing changes)
-  const minding = makeMinding({ L, SPECIES, nameOf: (a) => (a.form ? formName(a.form) : a.sp.name), heightAt, post: (m) => post(m), bodyOf: (id) => bodies.get(id) || null, mouth });
+  const minding = makeMinding({ L, SPECIES, nameOf: (a) => (a.form ? formName(a.form) : a.sp.name), heightAt, post: (m) => post(m), bodyOf: (id) => bodies.get(id) || null, mouth, taken: (x, z) => { const c = corpses.filter((q) => !q.sea && !q.taken).sort((p, q) => Math.hypot(p.at[0] - x, p.at[1] - z) - Math.hypot(q.at[0] - x, q.at[1] - z))[0]; if (c && Math.hypot(c.at[0] - x, c.at[1] - z) < 6) { c.taken = performance.now(); c.size = c.rec.body.o.scale.x; } } });
   const lying = Lying ? Lying.makeLying({ L, land, group, renderer, store, heightAt, options: loose === true ? {} : loose, fences: (x, z, r) => fencing.near(x, z, r), onTrouble }) : null;
   if (lying) lying.api.bar((x, z, r) => building.api.list().some((b) => touches(b, { x, z, r, heading: 0, half: 0 })));          // (nor does a stick come back inside a building)
   // (the run's way to the hour asked for is not time spent here: the first moment it is there is where the counting begins)
@@ -475,11 +475,12 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
       const c = corpses[i], die = c.sea || !c.rec.body.M.clips.Death ? 'Die' : 'Death', dur = c.rec.body.M.clips[die] ? c.rec.body.M.clips[die].duration : 2; let near = false;
       if (c.sea) { if (st.seaDead) for (let k = 0; k < st.seaDead.length; k += 7) if (st.seaDead[k + 4] > 0 && Math.hypot(st.seaDead[k] - L.world / 2 - c.at[0], st.seaDead[k + 1] - L.world / 2 - c.at[1]) < 10) near = true; }
       else if (st.dead) for (let k = 0; k < st.dead.length; k += 4) if (st.dead[k + 2] > 0 && Math.hypot(st.dead[k] - L.world / 2 - c.at[0], st.dead[k + 1] - L.world / 2 - c.at[1]) < 6) near = true;
-      if (!near || corpses.length > 30) { group.remove(c.rec.body.o); c.rec.body.dispose(); corpses.splice(i, 1); continue; }
+      const going = c.taken ? (performance.now() - c.taken) / 900 : 0;          // (taken for food: it grows small as its lights go up)
+      if (going >= 1 || (!near && !c.taken) || corpses.length > 30) { group.remove(c.rec.body.o); c.rec.body.dispose(); corpses.splice(i, 1); continue; }
       // (a swimmer's body: its Die clip (it rolls over and sinks a little), then down at a slow drift to the sea floor)
       if (c.sea) c.rec.body.o.position.y = Math.max(Math.min(c.y0, c.floor), c.y0 - 0.3 * Math.max(0, (t - c.from) * TICK - dur));
       c.rec.body.pose({ a: { clip: die, t: Math.min(dur - 0.01, (t - c.from) * TICK), w: 1 } });
-      if (!c.sea) stance.dead(c.rec.body, t * TICK, (t - c.from) * TICK / dur);
+      if (!c.sea) stance.dead(c.rec.body, t * TICK, (t - c.from) * TICK / dur); if (going) c.rec.body.o.scale.setScalar(Math.max(0.02, c.size * (1 - going * going)));
     }
     dots.end(); if (marks) marks.end(); if (flats) flats.end();
     drawNests();
