@@ -46,7 +46,7 @@ export async function makeTakenView({ THREE, renderer, scene, isle, lib, sounds,
   { const maps = new Set(), turn = () => new Promise((r) => setTimeout(r, 30)); group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k in m) if (m[k] && m[k].isTexture && m[k].image && !m[k].isRenderTargetTexture) maps.add(m[k]); }); for (const t of maps) { renderer.initTexture(t); await turn(); }
     try { await renderer.compileAsync(group, camera, scene); } catch (e) { console.warn('the scary start: not made ready ahead', e); } for (const p of [...renderer.info.programs]) p.getUniforms(); group.visible = true; }
   // (the animals about it have seen it long before you do: they run now, while the power is out, and the door opens on an empty clearing, with their heads up further off)
-  const scared = new Set(), scare = (from, r) => { for (const q of isle.near(from.x, from.z, r).animals) if (!q.young && !scared.has(q.id) && scared.size < 40) { scared.add(q.id); isle.scareOff(q.id, { x: from.x, z: from.z }, '', TAKEN.herd.secs); } }; let soon = 0.4;
+  const scared = new Map(), scare = (from, r) => { for (const q of isle.near(from.x, from.z, r).animals) if (!q.young && (scared.has(q.id) ? X.t - scared.get(q.id) > TAKEN.herd.again && Math.hypot(q.x - from.x, q.z - from.z) < TAKEN.herd.close : scared.size < 40)) { scared.set(q.id, X.t); isle.scareOff(q.id, { x: from.x, z: from.z }, '', TAKEN.herd.secs); } }; let soon = 0.4;
 
   function bodyAt(dt, look) {
     const go = ease(X.s > 0 || X.v > 0 ? X.v / 1.2 : 0), run = ease((X.v - 4.5) / 3); clip.idle += dt * 0.85; clip.go += dt * (X.v / big) / (walks + (runs - walks) * run) / 1;
@@ -79,7 +79,7 @@ export async function makeTakenView({ THREE, renderer, scene, isle, lib, sounds,
     for (const k of tread(B)) { const d = Math.hypot(camera.position.x - X.x, camera.position.z - X.z), f = felt(d, SHAKE.far) * k; sounds.play('big step', { at: { x: X.x, y: B.o.position.y, z: X.z }, k: 0.9 * k }); if (f > amp * Math.exp(-since * 7)) { amp = f; since = 0; } }
     const s = K.shake; if (s > 0.0004) { camera.position.y += s * Math.sin(since * 46); camera.position.x += s * 0.4 * Math.sin(since * 31 + 1); camera.updateMatrixWorld(); } const w = Math.min(1, amp * Math.exp(-since * 2.6) * 1.6); if (isle.weather?.shiver && (w > 0.01 || wet)) isle.weather.shiver(wet = w > 0.01 ? w : 0);
     // the animals it comes by
-    soon -= dt; if (soon < 0) { soon = 1.2; scare(X, T.state === 'waits' ? TAKEN.herd.near : 24); }
+    soon -= dt; if (soon < 0) { soon = 1.2; scare(X, T.state === 'waits' ? TAKEN.herd.near : 24); const [x, z] = along(way, X.s + TAKEN.herd.ahead); scare({ x, z }, TAKEN.herd.close); }          // (one that has come too near again goes again, and none stands in its way)
     // (your partner, when it has its back to you. The line may still be on its way here: asked for till it comes, a few seconds)
     if (unsaid >= 0) { unsaid += dt; if (unsaid > 1.6 && (say('what was that') || unsaid > 8)) unsaid = -1; }
     // over: far off, or behind the trees a while, all of it, from where you look

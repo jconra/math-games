@@ -25,7 +25,8 @@ export const TAKEN = {
   // gone for good: so far off, or, out of sight behind the trees, no nearer than this
   far: 95, hid: 34, quiet: 12,          // (quiet: the small map and the signs come back when it is out of sight, or so many seconds after it turned to go)
   // the animals round about, from the moment you land: those so near it run, and keep off so many seconds. (They have long run when the door opens: heads up, further off)
-  herd: { near: 55, secs: 75 },
+  // (the animals about it: how far off they still take fright, for how long, how near sends one off again, how soon again, and how far ahead of it none may stand)
+  herd: { near: 55, secs: 75, close: 22, again: 5, ahead: 26 },
 };
 export const happens = ({ scare = null, fresh = false, asked = false } = {}) => scare === 'scary' && (fresh || asked);
 
