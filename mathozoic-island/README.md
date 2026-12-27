@@ -352,6 +352,7 @@ very place it left. None of it is asked for till you are out of the door (`main.
 
 - **A plan is a drawing, not a lamp.** On foot it is thin lines and a breath of a fill (`labs/holo-ui/plan.js` `WALK`), by night a third of that, and nothing within a step or two of the eye. A piece broken out of a wall that stood leaves
   a hole: its light comes when you are near it, or planning (`plans.js` `gone`).
+- `names.js` where the names lie from above: outside the yard you build in, with a thin line to their place; with a building in the hand there are none. Why it does not fit stands at the foot of the screen (`placing.js`)
 - `base.js` planning: opening and shutting, the pointer, what the panel says (the panel, the lines of light and the snapping are the Hologram UI Lab's, `labs/holo-ui/plan.js`, handed a "book"), taking down
 - `above.js` the view from above, how the jungle makes way for it (`RULES.plan.look`), the marks left in light for each trunk, the blue grid on the real ground
 - `plans.js` the plan itself: runs of posts, what they take, what can stand, the gate every ring has, what a load builds, and all of it as plain data for the save (`plan` in it). `TIERS` there is what a fence
