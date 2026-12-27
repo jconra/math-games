@@ -21,7 +21,7 @@ import { CAST, EVERYONE, faceOf, recipeOf } from './cast.js?v=4';
 import { settle, tableTop } from './people.js?v=9';
 import { makeShade, ghost } from './light.js?v=3';
 import { DIALS } from './quality.js?v=11';
-import { SEEN, seenFrom } from './closeup.js?v=2';
+import { SEEN, seenFrom } from './closeup.js?v=3';
 // seconds: come: someone new to the table is seen coming. (How near the eye may be to someone who is drawn: closeup.js SEEN)
 export const COMES = { come: 0.7 };
 const ss = (t) => t * t * (3 - 2 * t), same = (a, b) => a.head === b.head && a.hair === b.hair;

@@ -32,6 +32,7 @@ export const LIST = [
   ['tame', () => import('./tame.js?v=2')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
   ['power', () => import('./power.js?v=2')],
   ['home', () => import('./home.js?v=2')],                 // the radio desk, the message home, the way there and back
+  ['danger', () => import('./danger.js?v=1')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
   ['settings', () => import('./setpage.js?v=1')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
 ];
 
