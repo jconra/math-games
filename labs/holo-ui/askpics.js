@@ -4,6 +4,9 @@
 //   drawPic(g, pic, x, y, w, h, k)   in a box; k: how many of its parts are shown so far (Help builds it up), or null: all
 //   heightOf(pic)                    how high a box it wants in Help      isWide(pic)   a strip under the words, or a square beside them
 // A picture of Help's last step (pic.last) never says the answer: a ? stands where it goes.
+//   onCard(pic)                      the same as the QUESTION itself shows it (ask.js). No counts stand in it, for they would say the answer, and leading there is Help's; and no number that is not
+//                                    the question's own: what is too much to count out one by one is a bar in parts, each with its number (never as many blocks as happen to fit); where the rows
+//                                    are what is asked for, all of it, with the first row marked off. pic.total: how much it is in all when the last row is not a full one
 import { glow, outline, INK } from './frame.js?v=1';
 import { write, wrap, widthOf } from './type.js?v=3';
 import { workOf } from '../../mathwood-valley/src/math/longwork.js';
@@ -28,6 +31,9 @@ function things(g, thing, at, s, mode = 'on') {
 }
 // how wide n things stand, a little gap after every five; and where the i-th of them is
 const five = (i) => i + Math.floor(i / 5) * 0.45, wideOf = (n) => five(n - 1) + 1;
+
+// what is gone from a bar, hatched over
+const crossed = (g, x, y, w, h) => { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = 'rgba(3, 14, 30, 0.6)'; g.fill(); g.beginPath(); for (let q = x - h; q < x + w; q += 9) { g.moveTo(q, y + h); g.lineTo(q + h, y); } g.strokeStyle = 'rgba(127, 192, 238, 0.45)'; g.lineWidth = 1; g.stroke(); g.restore(); };
 
 const DRAW = {
   // ── a trunk cut across ── its radius, or right across it, marked
@@ -57,11 +63,22 @@ const DRAW = {
     if (p.mode === 'add') { const two = p.b > 0 && (all || k > 1); things(g, p.thing, L.slice(0, p.a).map(at), s, 'on'); if (two) { things(g, p.thing, L.slice(p.a).map(at), s, 'on'); const q = at(p.a), z = at(n - 1); if (q[1] === z[1]) faint(g, 0.9, () => line(g, [[q[0] - pitch * 0.42, q[1] - s * 0.62], [z[0] + pitch * 0.42, z[1] - s * 0.62]], 1.2, HOT, 0.8)); } else if (p.b) things(g, p.thing, L.slice(p.a).map(at), s, 'off'); L.slice(0, two ? n : p.a).forEach((i) => num(i, i === n - 1 && p.last && two ? '?' : i + 1, i < p.a ? INK.soft : HOT)); return; }
     const cut = p.b && (all || k > 1) ? p.b : 0, left = n - cut; things(g, p.thing, L.slice(0, left).map(at), s); faint(g, 0.5, () => things(g, p.thing, L.slice(left).map(at), s, 'off')); for (const i of L.slice(left)) { const q = at(i); line(g, [[q[0] - s * 0.4, q[1] + s * 0.4], [q[0] + s * 0.4, q[1] - s * 0.4]], 1.4, INK.hot, 0.6); } if (cut || !p.b) L.slice(0, left).forEach((i) => num(i, i === left - 1 && p.last ? '?' : i + 1)); else L.forEach((i) => num(i, i + 1));
   },
-  // ── rows, the count beside each ── (its last count a ? on the last step; find: the rows are what is being found)
+  // ── rows, the count beside each ── (its last count a ? on the last step; find: the rows are what is being found; plain: no counts; total: the last row holds only what is left of it)
   rows(g, p, x, y, w, h, k) {
-    const m = k == null ? p.rows : k, side = 34, s = clamp(Math.min((w - side) / (wideOf(p.per) * 1.06), h / p.rows), 7, 24), pitch = Math.min(s * 1.06, 25), W = wideOf(p.per) * pitch, x0 = x + (w - side - W) / 2 + pitch / 2, H = p.rows * s, y0 = y + (h - H) / 2 + s / 2, S = clamp(s * 0.5, 6.2, 10.5), on = [], off = [];
-    for (let r = 0; r < p.rows; r++) for (let i = 0; i < p.per; i++) (r < m ? on : off).push([x0 + five(i) * pitch, y0 + r * s]); if (p.find !== 'rows') things(g, p.thing, off, s * 0.9, 'off'); things(g, p.thing, on, s * 0.9);
-    for (let r = 0; r < m; r++) { const now = r === m - 1, end = p.last && r === p.rows - 1; say(g, p.find === 'rows' && p.last ? (r + 1) * p.per : end ? '?' : (r + 1) * p.per, x0 + W - pitch / 2 + 16, y0 + r * s + S / 2, now ? S * 1.12 : S, { colour: now ? HOT : INK.soft }); }
+    const m = k == null ? p.rows : k, all = p.total ?? p.rows * p.per, long = p.per > 24, side = p.plain ? 0 : 34, across = long ? 12 : p.per, s = clamp(Math.min((w - side) / (wideOf(across) * 1.06), h / p.rows), 7, 24), pitch = Math.min(s * 1.06, 25), W = wideOf(across) * pitch, x0 = x + (w - side - W) / 2 + pitch / 2, H = p.rows * s, y0 = y + (h - H) / 2 + s / 2, S = clamp(s * 0.5, 6.2, 10.5), on = [], off = [];
+    // (more in a row than can be told apart: the row is one long piece with its number in it)
+    if (long) for (let r = 0; r < p.rows; r++) { if (r >= m && p.find === 'rows') continue; const n = Math.min(p.per, all - r * p.per); g.beginPath(); g.rect(x0 - pitch / 2, y0 + r * s - s * 0.42, W * n / p.per, s * 0.84); g.fillStyle = r < m ? FILL.block[0] : FAINT; g.fill(); if (r < m) { glow(g, 0.8, FILL.block[1], 0.7); say(g, n, x0 - pitch / 2 + W * n / p.per / 2, y0 + r * s + S / 2, S, { colour: '#06304f' }); } }
+    else { for (let r = 0; r < p.rows; r++) for (let i = 0; i < Math.min(p.per, all - r * p.per); i++) (r < m ? on : off).push([x0 + five(i) * pitch, y0 + r * s]); if (p.find !== 'rows') things(g, p.thing, off, s * 0.9, 'off'); things(g, p.thing, on, s * 0.9); }
+    if (!p.plain) for (let r = 0; r < m; r++) { const now = r === m - 1, end = p.last && r === p.rows - 1; say(g, end && p.find !== 'rows' ? '?' : Math.min(all, (r + 1) * p.per), x0 + W - pitch / 2 + 16, y0 + r * s + S / 2, now ? S * 1.12 : S, { colour: now ? HOT : INK.soft }); }
+  },
+  // ── a whole in its parts ── a bar, each part about as long as it is, with its own number in it. at: [[how much, what is written in it, 'lit' | 'gone' | '']]; total: what stands over all of it; under: a word below
+  whole(g, p, x, y, w, h) {
+    const W = Math.min(w - 16, 420), X = x + (w - W) / 2, H = Math.min(30, h * 0.4), Y = y + (h - H) / 2 + (p.under ? 2 : 8), n = p.at.length, all = p.at.reduce((v, q) => v + q[0], 0), S = clamp(W / n * 0.34, 7, 12), least = p.at.map((q) => widthOf(String(q[1]), S) + 10);
+    // (every part long enough for its number: the long ones give what the short ones need)
+    const wish = p.at.map((q) => q[0] / all * W), short = wish.map((v, i) => v < least[i]), need = least.reduce((v, q, i) => v + (short[i] ? q : 0), 0), rest = wish.reduce((v, q, i) => v + (short[i] ? 0 : q), 0), L = rest > 0 && need < W ? wish.map((v, i) => (short[i] ? least[i] : v * (W - need) / rest)) : wish;
+    line(g, [[X, Y - 5], [X, Y - 11], [X + W, Y - 11], [X + W, Y - 5]], 1, INK.soft); say(g, p.total, X + W / 2, Y - 16, p.total === '?' ? 12 : 11); let a = X;
+    p.at.forEach(([, t, how], i) => { g.beginPath(); g.rect(a, Y, L[i], H); g.fillStyle = how === 'lit' ? 'rgba(96, 186, 250, 0.45)' : 'rgba(40, 120, 190, 0.2)'; g.fill(); if (how === 'gone') crossed(g, a, Y, L[i], H); if (i) line(g, [[a, Y], [a, Y + H]], 1, INK.soft, 0.5); say(g, t, a + L[i] / 2, Y + H / 2 + S / 2, t === '?' ? S * 1.15 : S, { colour: how === 'gone' ? INK.hot : HOT }); a += L[i]; });
+    g.beginPath(); g.rect(X, Y, W, H); glow(g, 1.6, INK.line, 0.8); if (p.under) say(g, p.under, X + W / 2, Y + H + 15, 9.5, { colour: INK.hot });
   },
   // ── a slab and the blocks it is cut into ── stage a: along it; b: down it. over: what is left at its ends, in blocks
   slab(g, p, x, y, w, h, k) {
@@ -91,7 +108,7 @@ const DRAW = {
   // ── a bar in equal parts ── lit: how many of them are what is asked for; gone: how many are taken
   bar(g, p, x, y, w, h, k) {
     const m = k ?? p.parts, W = w - 16, X = x + 8, H = 30, Y = y + 32, u = W / p.parts, un = p.unit ? ' ' + p.unit : '', gone = p.gone || 0, build = k != null && k < p.parts && !p.last; line(g, [[X, Y - 5], [X, Y - 11], [X + W, Y - 11], [X + W, Y - 5]], 1, INK.soft); say(g, p.total + un, X + W / 2, Y - 17, 10.5);
-    const from = p.parts - gone; g.beginPath(); g.rect(X, Y, W, H); g.fillStyle = 'rgba(40, 120, 190, 0.22)'; g.fill(); const on = p.lit ? p.lit : gone ? from : 0; if (on) { g.beginPath(); g.rect(X, Y, on * u, H); g.fillStyle = 'rgba(96, 186, 250, 0.5)'; g.fill(); } if (gone) { g.save(); g.beginPath(); g.rect(X + from * u, Y, gone * u, H); g.clip(); g.fillStyle = 'rgba(3, 14, 30, 0.6)'; g.fill(); g.beginPath(); for (let q = X + from * u - H; q < X + W; q += 9) { g.moveTo(q, Y + H); g.lineTo(q + H, Y); } g.strokeStyle = 'rgba(127, 192, 238, 0.45)'; g.lineWidth = 1; g.stroke(); g.restore(); }
+    const from = p.parts - gone; g.beginPath(); g.rect(X, Y, W, H); g.fillStyle = 'rgba(40, 120, 190, 0.22)'; g.fill(); const on = p.lit ? p.lit : gone ? from : 0; if (on) { g.beginPath(); g.rect(X, Y, on * u, H); g.fillStyle = 'rgba(96, 186, 250, 0.5)'; g.fill(); } if (gone) crossed(g, X + from * u, Y, gone * u, H);
     if (p.parts > 1) { g.beginPath(); for (let i = 1; i < p.parts; i++) { g.moveTo(X + i * u, Y); g.lineTo(X + i * u, Y + H); } glow(g, 1, INK.soft, 0.5); } g.beginPath(); g.rect(X, Y, W, H); glow(g, 1.6, INK.line, 0.8);
     const one = p.last && p.parts > 1 && ((p.lit || 0) === 1 || p.parts - gone === 1); if (p.parts > 1) for (let i = 0; i < (build ? m : p.parts); i++) { if (i + 1 > from && i < from) continue; const S = clamp(u * 0.3, 6.5, 11); say(g, one ? '?' : p.each, X + (i + 0.5) * u, Y + H / 2 + S / 2, S, { colour: i < from ? HOT : INK.soft }); }
     if (gone) say(g, 'eaten', X + W - gone * u / 2, Y + H + 14, 8.5, { colour: INK.soft }); if (p.last && !one) { const a = X, b = X + on * u; line(g, [[a, Y + H + 5], [a, Y + H + 10], [b, Y + H + 10], [b, Y + H + 5]], 1, HOT); say(g, '?', (a + b) / 2, Y + H + 25, 11); } else if (p.lit && !p.last) say(g, 'iron', X + on * u / 2, Y + H + 14, 8.5, { colour: INK.hot }); if (p.percent && !p.last && !gone) say(g, '10%', X + u / 2, Y + H + 14, 8.5, { colour: INK.hot });
@@ -123,6 +140,32 @@ function triceratops(g, x, y, s) { const q = (L) => L.map(([a, b]) => [x + a * s
 
 export { DRAW, SHAPE, FILL };          // (a file of its own may add a picture, or a thing to count: makepics.js)
 export const drawPic = (g, p, x, y, w, h, k = null) => DRAW[p.type](g, p, x, y, w, h, k);
+// (the most that is counted out one by one on a card: rows, in a row, one pile)
+const COUNTED = { rows: 8, per: 12, pile: 30, loose: 24 };
+export function onCard(p) {
+  if (p.type === 'rows') {
+    const all = p.total ?? p.rows * p.per;
+    if (p.count) return { ...p, plain: true };          // (the very rows are to be counted: all of them, however small)
+    if (p.find === 'rows') return { type: 'whole', total: all, at: all > p.per ? [[p.per, p.per, 'lit'], [all - p.per, '...', '']] : [[all, all, 'lit']] };
+    if (p.rows > COUNTED.rows || p.per > COUNTED.per) return times(p.rows, p.per);
+    return { ...p, plain: true };
+  }
+  if (p.type === 'counters') {
+    if (p.a + (p.mode === 'add' ? p.b : 0) <= COUNTED.pile) return { ...p, given: true };
+    if (p.mode === 'add') return { type: 'whole', total: '?', at: [[p.a, p.a, 'lit'], [p.b, p.b, 'lit']] };
+    return { type: 'whole', total: p.a, at: [[p.b, p.b, 'gone'], [p.a - p.b, '?', 'lit']].filter((q) => q[0] > 0) };
+  }
+  if (p.type === 'blocks' && p.n > COUNTED.loose) return { type: 'whole', total: '', at: [[p.n, p.n, 'lit']] };
+  // (a sum for the worked board: its two numbers as they are in the words, and nothing worked)
+  if (p.type === 'board') {
+    const { op, a, b } = p.sum; if (op === 'add') return { type: 'whole', total: '?', at: [[a, a, 'lit'], [b, b, 'lit']] }; if (op === 'sub') return { type: 'whole', total: a, at: [[b, b, 'gone'], [a - b, '?', 'lit']] };
+    if (op === 'div') return { type: 'whole', total: a, at: [[b, b, 'lit'], [a - b, '...', '']].filter((q) => q[0] > 0) }; return times(a, b);
+  }
+  if (p.type === 'bar' && p.parts > COUNTED.per && p.each) return p.total === '?' ? times(p.parts, p.each) : { type: 'whole', total: p.total + (p.unit ? ' ' + p.unit : ''), at: [[1, p.each, 'lit'], [p.parts - 1, '...', '']] };
+  return p;
+}
+// n times as much: each with its number, and with many of them the first few and the last
+function times(n, each) { const one = [1, each, 'lit'], many = n > COUNTED.rows; return { type: 'whole', total: '?', at: many ? [one, one, one, [1.4, '...', ''], one] : Array(n).fill(one), under: many ? n + ' times' : '' }; }
 export const isWide = (p) => !['trunk', 'cubes', 'slab'].includes(p.type);
 export const heightOf = (p) => { switch (p.type) {
   case 'rows': return clamp(p.rows * 17, 62, 158); case 'board': return clamp(workOf(p.sum).board.rows * 21, 80, 132); case 'counters': return p.a + (p.mode === 'add' ? p.b : 0) > 10 ? 96 : 62; case 'cubes': return 122; case 'slab': return clamp(20 + (p.b + (p.over?.[1] || 0)) * 36, 96, 138); case 'trunk': return p.d > 6 && p.ticks ? 124 : 112; case 'area': return 108; case 'bar': return 92; default: return p.high ?? 76; } };

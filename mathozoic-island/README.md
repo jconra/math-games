@@ -235,6 +235,7 @@ part is in `rules_tame.js`, most of them stand-ins. It is one of the systems (`s
 - `tamepage.js` "Animals" in the pack's row of tabs: each as a wire figure of its own model, its numbers, what it is told (`S.acts`), a new name
 - `tread.js` when an animal's feet come down, from the clip it is drawn in, at any speed: the one you ride and a baby at your heels are heard by it. Plain sums with tests
 - `mount.js` the saddles and riding. `steps()` is where it goes, plain sums with tests: its own walk, 0.85 of its own top speed, never where it could not walk, stopped by trunks, walls and fences, and finding its own way round them (`RIDE.looks`). You
+- `getup.js` getting on and off, plain arithmetic: to its side by the saddle, hands on it, a foot up, the leg over behind; a tall one by a rope ladder let down for it. `planUp()`, `poseUp()`, `ladderOf()`; `tests/getup.test.mjs`.
   sit on the saddle as its body is posed for that very picture
 - `beastpack.js` what it carries: the crates' own board (`crates.js` `S.crate.guest(c)`) with its pack in it, and packs or logs on its back (`LOAD.looks`: at its sides, or one big one on top)
 
@@ -427,6 +428,7 @@ P is forgotten. `holds` is `true` while there must be no view from above at all 
 - **A floor up in the air** for people to walk on: `ways.deck` (`stops.js`), `{ move(pos, dx, dz), at(P) }`
 - The wire is `wire1`, `wire2` ... on the power board, ten pieces each: when there is too little the last goes dark first, and what was behind it is only wood again
 - **Another tool on a fence that stands**, in the panel from above: push `{ id, word(), say(click), at(p), click(p), rows() }` on `G.base.book.tools` (as `wire.js` does)
+- The floodlight, the tower and the turret built by hand start by themselves if there is power for them just then (`switchon.js`), and one that is dark says why (`S.whyOff(b)`: "Switch it on at the power board", "Needs 3 more power")
 - To look at it: `?at=out&quick&built=fire:5:20.5,floodlight:-3:23.6,alarm:9:22,turret:-8:21,lookout:-6:22&power=12&hour=22&math=0&scare=scary`; `__game.systems.of.defence.wire.wire(ids)` puts wire on pieces of fence
 
 ## The radio desk and the way home
@@ -514,7 +516,7 @@ Animals that do more about people than look up at them.
 
 `weapons.js` is one system (a line in `systems.js`); every number is in `rules_weapons.js`, stand-ins till the game's maker says. On Friendly nothing is aimed at anybody and no weapon is offered (`batch.js` `UNOFFERED`).
 - `wield.js` how the body holds and moves them, laid over the grip (`labs/holo-ui/grip.js`): bow, spear raised and thrown, the stab, rifle and its bolt, gauss gun, the ballista's two grips. `STANCE` where feet, chest and head go, `TIMES` how long each move takes
-- `flight.js` what flies, as plain sums: it falls exactly 1 m in so many metres, as its question says. `stuck.js` what stays where it struck, the glint, the trail. What it does to an animal is `isle.hit` (`labs/dino/minding.js`)
+- `flight.js` what flies, as plain sums: it falls exactly 1 m in so many metres, as its question says. An animal that walks is met where the sight was on it (`lead`), one that runs has to be led by eye; one behind the lab or a hill is not in the sight (`hidden`). `stuck.js` what stays where it struck, the glint, the trail. What it does to an animal is `isle.hit` (`labs/dino/minding.js`)
 - `sight.js` the lines of light while you aim, and the row of what you have. `aimsum.js` the questions (no page needed), `aimpics.js` their pictures
 - What a small animal brought down gives is `hunted.js`; a campfire roasts it (`campfire.js`)
 - `ballista.js` a building like any other (`stations.js`); his model in pieces that move is `assets/built/ballista.glb`, made by one script from the model as he sent it
