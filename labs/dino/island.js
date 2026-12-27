@@ -480,7 +480,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
       // (ECOSYSTEM RT28: marks and dots stay on the water's surface over an animal standing in it, where they are seen)
       if (marks && tr !== OFF) marks.drawn(a, a.swim || a.fly ? a.y : a.top, pxAt(list[idx].d), hl);
     });
-    eyes.done(); if (person) { bulks.length = 0; for (const a of items) { const B = bodies.get(a.id)?.body; if (B && B.o.visible && !a.swim && !a.led) bulks.push({ B, id: a.id, x: a.x, y: a.y, z: a.z, len: a.len, up: a.id === mount || a.rode }); } through.update(dt, bulks, eye, Array.isArray(him) ? him : null); }
+    eyes.done(); if (person) { bulks.length = 0; const H = taming.api.held; for (const a of items) { const B = bodies.get(a.id)?.body; if (B && B.o.visible && !a.swim && !a.led) bulks.push({ B, id: a.id, x: a.x, y: a.y, z: a.z, len: a.len, up: a.id === mount || a.rode, fed: !!H && !H.soon && H.id === a.id }); } through.update(dt, bulks, eye, Array.isArray(him) ? him : null); }
     standIns.count = si; standIns.instanceMatrix.needsUpdate = true; if (standIns.instanceColor) standIns.instanceColor.needsUpdate = true;
     // (bodies not drawn for a while are let go; an animal gone near a carcass lies there dead)
     const alive = new Set(items.map((a) => a.id));
