@@ -149,7 +149,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   // ── the keys, before anything else has them ──
   function keys() {
     if (input.tap(R.key)) { if (K.up || goal) shut(); else if (may() && !carry.map?.open) { if (way === 'A' || !carry.open) start(); else if (page1()) pressedOn(K.chosen); else list(); } }
-    if (page1() && !K.up) { if (input.tap('KeyE') | input.tap('Enter')) pressedOn(K.chosen); for (const k of ['ArrowDown', 'ArrowUp', 'KeyS', 'KeyW']) if (input.tap(k)) K.ways.A.press(k); }
+    if (page1() && !K.up) { if (input.tap('KeyE') | input.tap('Enter')) pressedOn(K.chosen); for (const k of ['ArrowDown', 'ArrowUp', 'KeyS', 'KeyW']) if (input.tap(k) && K.ways.A.press(k)) carry.own.dirty(); }          // (its words and its frame are drawn again with the thing: they are told of a choice only by the way that is in use)
     if (!K.up) return; const go = input.tap('KeyE') | input.tap('Enter'); if (go && !K.asking && !K.job && gather.math) K.start(); if (way !== 'A') input.tap('KeyV');          // (down on one knee the view stands behind you: V waits till you are up)
     if (K.asking) return; if (way !== 'A' && !carry.open && input.tap('Escape')) { shut(); return; } if (K.job && way === 'A' && input.tap('Escape')) { shut(); return; } if (K.X.list.length > 1) for (let i = 1; i <= K.X.list.length; i++) if (input.tap('Digit' + i) | input.tap('Numpad' + i)) K.press('Digit' + i);
   }
