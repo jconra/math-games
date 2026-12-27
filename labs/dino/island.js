@@ -161,7 +161,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const at = (b, o, t) => { const p = tracks.at(b, o, t); return [p[0] - L.world / 2, p[1] - L.world / 2]; };
   // (a run from its beginning: at the hour asked for, if one was; `s`: other settings, for another run)
   let herd = null;          // (where the run's herd is set down as it begins, if a page asked for a first sight: findHerd)
-  function run(s = S) { S = s; if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; if (herd) S.world.first = { kind: herd.kind, spots: herd.spots }; if (herd && asked.around !== false) S.world.near = nearOf({ ...clearing, heading: asked.heading }, asked.around); else delete S.world.near; { const up = [...(fencing.starts() || []), ...building.starts()]; if (up.length) S.world.fence = up; else delete S.world.fence; } { const T0 = taming.starts(); if (T0) S.world.tame = T0; else delete S.world.tame; } waiting = hour != null; until = waiting ? startTick : null; if (waiting && !engineHere) post({ type: 'to', tick: startTick }); post({ type: 'start', settings: S }); post({ type: 'speed', v: st.want }); post({ type: 'pause', on: waiting || wantPaused }); }
+  function run(s = S) { S = s; if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; if (herd) S.world.first = { kind: herd.kind, spots: herd.spots }; if (herd && asked.around !== false) S.world.near = nearOf({ ...clearing, heading: asked.heading }, asked.around); else delete S.world.near; { const up = [...(fencing.starts() || []), ...building.starts()]; if (up.length) S.world.fence = up; else delete S.world.fence; } { const T0 = taming.starts(); delete S.world.tameAt; if (T0) { S.world.tame = T0; if (hour != null && startTick > 0) S.world.tameAt = startTick; } else delete S.world.tame; } waiting = hour != null; until = waiting ? startTick : null; if (waiting && !engineHere) post({ type: 'to', tick: startTick }); post({ type: 'start', settings: S }); post({ type: 'speed', v: st.want }); post({ type: 'pause', on: waiting || wantPaused }); }
 
   // ---- the sound (sound.js): every land animal's call and warning, from where it is called, louder the nearer the camera ----
   const sound = makeDinoSound({ kinds: SPECIES.map((sp) => sp.id) });
@@ -232,7 +232,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // (slice 2: what is gathered and how it comes back: gather.js the rules, felled.js the drawing. Its clock is the island's own: islandDays)
   const store = makeStore({ land: LAND, saved }); if (store.refused) onTrouble('The saved island was left out: it is from ' + store.refused); let clockTop = null;
   // (slice 3, a fence: fencing.js. Saved in the same lump, beside what is gathered; an island from before there were fences has none. Its drawing is asked for when the first is)
-  const fencing = makeFencing({ L, saved: saved && !store.refused ? saved.fences : null, clearing, near: (x, z, r) => near(x, z, r), heightAt, waterDepthAt, post: (m) => post(m), onTrouble, bare: (strips, atOnce) => plants.keepOff(strips, atOnce), draw: async () => {
+  const fencing = makeFencing({ L, saved: saved && !store.refused ? saved.fences : null, clearing, near: (x, z, r) => near(x, z, r), heightAt, waterDepthAt, post: (m) => post(m), onTrouble, bare: (strips, atOnce) => { if (!plants) return false; plants.keepOff(strips, atOnce); return true; }, draw: async () => {
     const { makeFencework } = await import('./fencework.js?v=5'); while (!plants) await nextFrame(); const B = dials.BUILT, w = makeFencework({ L, land, group, flora: plants.flora, fine: B.fenceFine.step, full: B.fenceFull.value, ground: D.ground.value, tier: D.soil.value });
     if (isle.ready) await Promise.all(w.sample().map((m) => renderer.compileAsync(m, camera, scene))); return w; } });
   // (what is built at the base: built.js, isle.build. Solid as the fence's pieces are and told to the simulation with them; in the same lump; its look is the page's own)
@@ -355,7 +355,8 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     const list = []; items = [];
     for (let i = 0, o = 0; i < n; i++, o += STRIDE) {
       const k = b[o + 6], sp = SPECIES[k], id = b[o + 17], len = b[o + 5], state = b[o + 16], marks20 = b[o + 20];
-      const [x, z] = at(b, o, t), v = tracks.v, hd = tracks.h, y = ground(x, z);   // (DINO SOUND 2: the speed and heading of the stretch it is drawn on)
+      let [x, z] = at(b, o, t); const rode = taming.rides(id); if (rode) { x = rode.x; z = rode.z; }          // (one with a rider: where the page has walked it, or, a second behind, it would be taken for one out of the picture)
+      const v = tracks.v, hd = tracks.h, y = ground(x, z);   // (DINO SOUND 2: the speed and heading of the stretch it is drawn on)
       counts[sp.id] = (counts[sp.id] || 0) + 1; if (marks20 & 1) young[sp.id] = (young[sp.id] || 0) + 1; nowDoing.set(state, (nowDoing.get(state) || 0) + 1);
       // (round eleven: which species of its kind it is (the engine's slot 24), drawn as itself at its real size times its share of
       // its kind's grown length: models.js drawScale)
@@ -367,7 +368,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
       const kg = ((adultKg[sp.id] && adultKg[sp.id][b[o + 24] | 0]) || 1000) * Math.min(1, share) ** 3;   // (DINO SOUND 4: its weight, near enough, for how fast it can turn)
       // (ECOSYSTEM RT28: any other land animal in the water stands on its bed or floats low in it (standAt); one that flies stays at the surface)
       const mm = model ? meas(model) : null, hip = mm && mm.hip ? mm.hip * scale : len * 0.25, feet = marks20 & 1024 ? L.heightAt(x, z) : fly || shore || SWIMMERS.has(model) ? y : standAt(x, z, hip);
-      const it = { i, o, id, k, sp, len, kg, state, x, y: feet, top: Math.max(feet, y), z, v, model, form, scale, fly, h: hd, hurt: !!(marks20 & 2), shore, low: !!(marks20 & LOW_MARK), young: !!(marks20 & 1), pose: fly || shore || SWIMMERS.has(model) ? state : poseOf(state, marks20, () => waterOver(x, z) - feet > LYING * hip) };
+      const it = { i, o, id, k, sp, len, kg, state, x, y: feet, top: Math.max(feet, y), z, v, model, form, scale, fly, h: rode ? Math.atan2(Math.cos(rode.h), Math.sin(rode.h)) : hd, rode: !!rode, hurt: !!(marks20 & 2), shore, low: !!(marks20 & LOW_MARK), young: !!(marks20 & 1), pose: fly || shore || SWIMMERS.has(model) ? state : poseOf(state, marks20, () => waterOver(x, z) - feet > LYING * hip) };
       if (model && SWIMMERS.has(model) && !shore) swimAlong(it, b, o, t, marks20);
       sphere.center.set(it.x, it.y + len * 0.2, it.z); sphere.radius = len * 0.7;
       const d = eye.distanceTo(sphere.center), seen = frustum.intersectsSphere(sphere);
@@ -423,7 +424,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
       const want = Math.PI / 2 - a.h, hl = marks ? marks.colourOf(a) : null;
       let rec = bodies.get(a.id);
       // (the turn: smoothly toward the way it is heading, the short way round, never faster than it can turn: turn.js)
-      const yaw0 = rec ? rec.yaw : want, yaw = a.swim ? a.swim.yaw : rec ? turnStep(yaw0, want, dt, runDt, mostTurn(a.kg, T)) : wrap(want);
+      const yaw0 = rec ? rec.yaw : want, yaw = a.swim ? a.swim.yaw : rec && !a.rode ? turnStep(yaw0, want, dt, runDt, mostTurn(a.kg, T)) : wrap(want);
       if (!a.model && tr !== OFF && tr !== DOT) {
         // (a kind with no model of his yet: a plain stand-in at its size)
         m4.compose(p3.set(a.x, a.y, a.z), q4.setFromAxisAngle(yAxis, yaw), sc3.setScalar(a.len)); standIns.setMatrixAt(si, m4); standIns.setColorAt(si, new THREE.Color(KIND_COLOUR[a.sp.id] || '#ccc')); si++;

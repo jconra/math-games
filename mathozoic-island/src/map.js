@@ -106,7 +106,7 @@ export function makeIslandMap({ carry, input, canvas, renderer, view, me, partne
     before() { may = out(); if (!may) { if (M.open) show(false); return; } if (input.tap('KeyM')) show(true); },
     // after you are walked and the camera is placed
     update(dt) {
-      read(); if (input.touch !== touch) carry.size(A.W, A.H); round(dt); if (may) { look(dt); marks.step(dt); wild.step(dt); pin(dt); lead(dt); } if (M.open) says(); M.update(dt, A.camera, view.yaw + Math.PI, may && !!land && !carry.own.open && !asking(), renderer.getPixelRatio()); if (last || hot) hover();
+      read(); if (input.touch !== touch) carry.size(A.W, A.H); round(dt); if (may) { look(dt); marks.step(dt); wild.step(dt); pin(dt); lead(dt); } if (M.open) says(); M.update(dt, A.camera, view.yaw + Math.PI, may && !!land && !carry.own.open && !carry.page /* (your animals' page, and an animal's pack: tamepage.js, beastpack.js) */ && !asking(), renderer.getPixelRatio()); if (last || hot) hover();
     },
     // a press at a point of the canvas (the page's own: input.js): true if it was the small map's
     pressed(x, y, t) { if (M.open) return true; if (!may || !M.rim.want || M.rim.open < 0.6) return false; const m = spot(M.rim, x, y); if (!m || !inRim(m, t ? 8 : 2)) return false; show(true); return true; },
