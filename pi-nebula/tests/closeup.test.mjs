@@ -32,3 +32,7 @@ test('the women\'s lab coat moves with the chest it hangs from: no thigh over th
   assert.ok(seen > 500); assert.ok(far < 0.12, 'a thigh moves the chest by ' + far.toFixed(2)); assert.ok(arms < 0.25, 'an arm moves the breastbone by ' + arms.toFixed(2)); assert.ok(tail.length > 20); tail.sort((a, b) => a[0] - b[0]);
   for (let i = 1; i < tail.length; i++) if (tail[i][0] - tail[i - 1][0] < 0.01) step = Math.max(step, Math.abs(tail[i][1] - tail[i - 1][1])); assert.ok(step < 0.35, 'neighbours in the tail part by ' + step.toFixed(2));
 });
+test('the four researchers stand at ease: the elbow a little bent, the arms no wider than the cloth asks, and no jump of them between standing and walking', () => {
+  const L = JSON.parse(readFileSync(url('../assets/crew/crew.json'), 'utf8')).parts.suit; for (const id of ['researcherMan', 'researcherWoman', 'fieldResearcherMan', 'fieldResearcherWoman']) { const E = L.find((s) => s.id === id); assert.ok(E.calm.lower[1] - E.calm.upper[1] >= 15, id); assert.ok(E.armsOut <= 12, id + ' stands with the arms ' + E.armsOut + ' out'); assert.ok(E.armsOut - E.armsOutMove.Walk <= 10, id); }
+  assert.match(KIT, /calmStand\(clips, g\.scene, \{ \.\.\.C0, [^;]*\.\.\.\(E0\.calm \|\| \{\}\) \}/);
+});

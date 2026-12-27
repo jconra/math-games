@@ -440,6 +440,8 @@ export async function loadCrew({ dir = CREW_DIR, people = PEOPLE_DIR, smoothHair
   // part's own finger joints in place of the suit's (once a suit and hand)
   // (and the outfit's shoulder width (SHOULDER WIDTH): its upper arms' joints moved out in the rig's rest places, so a
   // clip that sets their places (the crowd's) keeps them there; once a suit, hand and width)
+  // (the clips of an outfit fitted again the next time it is asked for: the checks, trying other values)
+  lib.fitAgain = (id) => { for (const k of [...fitted.keys()]) if (k.startsWith(id + '|')) fitted.delete(k); };
   lib.clipsFor = async (id, hand = null) => {
     // (THE ARMS' LENGTH BY THE BONES: an outfit with hands of its own, an android's, keeps its hands' size; its arms are
     // drawn in as everyone's)
@@ -461,7 +463,7 @@ export async function loadCrew({ dir = CREW_DIR, people = PEOPLE_DIR, smoothHair
         const has = (k) => Object.prototype.hasOwnProperty.call(lib, k);
         // (THE MAKER WHILE THE GAME LOADS: the page given its turn between these steps, each a fifth of a second or less)
         await turn();
-        const C0 = lib.calm || CALM; let cl = calmStand(clips, g.scene, { ...C0, ...((C0[body]) || {}) }, moves, rig);
+        const C0 = lib.calm || CALM; let cl = calmStand(clips, g.scene, { ...C0, ...((C0[body]) || {}), ...(E0.calm || {}) }, moves, rig);      // (calm: the outfit's own, crew.json: AT EASE)
         await turn();
         cl = relaxFingers(cl, g.scene, rig, moves, has('fingers') ? lib.fingers : FINGERS);
         await turn();
@@ -1536,7 +1538,8 @@ vec3 crShift(vec3 c, vec3 to, vec3 ref, float m) { return max(c + (to - ref) * m
 // distance. A strand highlight (Kajiya-Kay, two lobes) runs along each vertex's strand direction (_strand, skinned with
 // the bones). The vertex colour darkens the inner layers (rgb) and fades the roots at the hairline (alpha). Shadows are
 // cast through a cut-out depth material (c.meshes.hair.customDepthMaterial).
-export const HAIR_SPEC = { shift1: -0.08, shift2: 0.12, exp1: 90.0, exp2: 18.0, spec1: 0.045, spec2: 0.5 };
+// (2026-12-27: about half as strong, and lit by the head's own roundness more than by each card's facing: one side of a parting shone and the other was black, with a straight line between)
+export const HAIR_SPEC = { shift1: -0.04, shift2: 0.06, exp1: 60.0, exp2: 14.0, spec1: 0.022, spec2: 0.3 };
 // THE HAIR'S UNDERSIDE (2026-11-10; the game's maker, of Sol's side part: "the dark line at the top of his forehead that
 // is caused I assume from the hair curling under", and "the answer to the hair might be to change the normals to point
 // up so they don't show dark areas on the bottom? I think we did something like that for plants"). The line was the
@@ -1635,10 +1638,10 @@ uniform vec3 crHair; uniform float crMean, crTexSize, cr_shift1, cr_shift2, cr_e
     vec3 crHiTint = mix(vec3(1.0), crHair / max(max(crHair.r, max(crHair.g, crHair.b)), 1e-3), 0.7);
     for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
       vec3 L = directionalLights[i].direction; vec3 H = normalize(L + crV);
-      vec3 T1 = normalize(crStr + normal * cr_shift1), T2 = normalize(crStr + normal * cr_shift2);
+      vec3 crNs = normalize(mix(normal, normalize(vCrRadial + 1e-6), 0.7)), T1 = normalize(crStr + crNs * cr_shift1), T2 = normalize(crStr + crNs * cr_shift2);
       float d1 = dot(T1, H), d2 = dot(T2, H);
       float s1 = pow(sqrt(max(0.0, 1.0 - d1 * d1)), cr_exp1), s2 = pow(sqrt(max(0.0, 1.0 - d2 * d2)), cr_exp2);
-      float lit = smoothstep(-0.15, 0.45, dot(normal, L)) * crFace;
+      float lit = smoothstep(-0.3, 0.9, dot(crNs, L)) * crFace;
       crHi += directionalLights[i].color * lit * (s1 * cr_spec1 * mix(0.4, 1.3, crGrain) * crHiTint + s2 * cr_spec2 * diffuseColor.rgb * crGrain);
     }
     outgoingLight += crHi * (1.0 - crInside);
@@ -1649,7 +1652,7 @@ uniform vec3 crHair; uniform float crMean, crTexSize, cr_shift1, cr_shift2, cr_e
   outgoingLight = mix(outgoingLight, (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) * 0.75, crInside);
 #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'crew-hair-cards-5';
+  m.customProgramCacheKey = () => 'crew-hair-cards-6';
   return m;
 }
 // (the shadow a card hair casts: its strands' cut-out, not its cards' rectangles)
@@ -2378,9 +2381,17 @@ function eyeMaterial(src, eyes) {
   m.customProgramCacheKey = () => 'crew-eye-1';
   return m;
 }
+// (ONE SMALL LIGHT IN IT, 2026-12-27: it mirrored the room sharply, and close up, as people are picked in Mathozoic Island, a room's panels stood in every iris as a grid of squares.
+// Now it gives back only the room's light as a whole, faintly, and one small round light, up and to the side, as bright as that room is and in its colour: none in the dark)
+const CATCH = { at: [-0.3, 0.42, 0.86], size: [0.972, 0.99], strength: 9.0, most: 0.85, room: 0.35 };
 function corneaMaterial() {
-  return new THREE.MeshStandardMaterial({ name: 'cornea', color: 0x000000, roughness: 0.06, metalness: 0, envMapIntensity: 1.1,
+  const m = new THREE.MeshStandardMaterial({ name: 'cornea', color: 0x000000, roughness: 0.6, metalness: 0, envMapIntensity: 1.1,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
+  outgoingLight = outgoingLight * ${CATCH.room.toFixed(2)} + min(outgoingLight * ${CATCH.strength.toFixed(1)}, vec3(${CATCH.most.toFixed(2)})) * smoothstep(${CATCH.size[0].toFixed(3)}, ${CATCH.size[1].toFixed(3)}, dot(normal, normalize(vec3(${CATCH.at.map((v) => v.toFixed(2)).join(', ')}))));
+#include <opaque_fragment>`); };
+  m.customProgramCacheKey = () => 'crew-cornea-2';
+  return m;
 }
 // THE GAZE: where the eyes look. A target (a point in the world) or none (straight ahead); each eye turns to it from its
 // own place (so near things draw the eyes in), within an eye's reach (34 degrees either way, 20 up, 12 down: the lids
@@ -2539,6 +2550,7 @@ function setColours(mats, { job, uniform, skin, hair, eyes, freckles } = {}) {
 //                     other hair is measured (its innermost points along each line). No point comes nearer the head it's
 //                     on than TUCK_CLEAR, and none moves outward. Long hair is drawn in down to the jaw line and less
 //                     below it (not at all 4 cm under it), so tails and long ends keep hanging as made.
+//   tuckRamp          metres over which the tuck comes in, down to tuckStart (2 cm unless given: a round shape wants more)
 //   tuckStart         metres below the hair's top where the tuck is full; above that it fades out over 2 cm (0: full
 //                     all over)
 //   hug               0..1 (0% to 100%; left out: 100% for the crew's own hairs, the ones with a scalp line (built in
@@ -2577,7 +2589,7 @@ export function fitFor(f, head, hl, hug0 = HUG_DEFAULT) {
     scale: (o.scale == null ? 1 : +o.scale) * (d.scale == null ? 1 : +d.scale),
     dims: [0, 1, 2].map((i) => v3(H.dims, i, 1) * v3(o.dims, i, 1) * v3(d.dims, i, 1)),
     turn: ang('turn'), tilt: ang('tilt'), lean: ang('lean'),
-    tuck: placed ? 0 : Math.min(TUCK_MAX, Math.max(0, (+o.tuck || 0) + (+d.tuck || 0))), tuckStart: Math.max(0, (+o.tuckStart || 0) + (+d.tuckStart || 0)),
+    tuck: placed ? 0 : Math.min(TUCK_MAX, Math.max(0, (+o.tuck || 0) + (+d.tuck || 0))), tuckStart: Math.max(0, (+o.tuckStart || 0) + (+d.tuckStart || 0)), tuckRamp: +o.tuckRamp || +d.tuckRamp || TUCK_RAMP,
     hug: placed ? 0 : Math.min(HUG_MAX, Math.max(0, (o.hug == null ? hug0 : +o.hug || 0) + (+d.hug || 0))),
     hugGap: Math.max(0, (o.hugGap == null ? HUG_GAP : +o.hugGap || 0) + (+d.hugGap || 0)), placed, resolved: true,
     // (the head's own share, apart: applyFit fades it out below the jaw, as the tuck fades)
@@ -2816,7 +2828,7 @@ function* applyFit(dst, src, M, fit, field, hug) {
     const under = underOf(src, M), t1 = Math.min(1, fit.tuck), t2 = Math.max(0, fit.tuck - 1), full = top - fit.tuckStart;
     for (let i = 0; i < n; i++) {
       const y = F[i * 3 + 1];
-      let w = smooth01((full + TUCK_RAMP - y) / TUCK_RAMP);
+      let w = smooth01((full + (fit.tuckRamp || TUCK_RAMP) - y) / (fit.tuckRamp || TUCK_RAMP));
       if (y < TUCK_JAW) w *= 1 - smooth01((TUCK_JAW - y) / TUCK_FADE);
       if (w <= 0) continue;
       const dx = F[i * 3] - SKULL[0], dy = y - SKULL[1], dz = F[i * 3 + 2] - SKULL[2], r = Math.hypot(dx, dy, dz);
