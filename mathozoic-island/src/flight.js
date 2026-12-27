@@ -8,6 +8,8 @@ export const G = 9.8;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], len = (a) => Math.hypot(...a);
 export const speedFor = (per, d) => Math.sqrt(G * Math.max(4, d) * per / 2);
 export const fallAt = (per, d) => (per ? d / per : 0);
+// (an animal that walks: how far on it is by the time the thing arrives, as [x, z] to aim past where it is now; never more than `most` metres, so a runner has to be led by eye)
+export function lead(a, d, per, most = 2.2) { const v = a && a.speed > 0.15 && per ? Math.min(most, a.speed * d / speedFor(per, d)) : 0; return v ? [Math.sin(a.heading) * v, Math.cos(a.heading) * v] : [0, 0]; }
 export function launch({ from, at, per = 0, d = 40, speed = 0, r = 0.02 }) {
   const w = sub(at, from), l = len(w) || 1, way = w.map((v) => v / l), flat = Math.max(0.2, Math.hypot(way[0], way[2])), v = per ? speedFor(per, d) / flat : speed || 380;
   return { p: [...from], v: way.map((q) => q * v), g: per || speed ? G : 0, r, far: 0, t: 0, from: [...from] };
