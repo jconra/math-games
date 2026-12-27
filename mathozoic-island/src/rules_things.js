@@ -26,6 +26,8 @@ export const GOODS = {
   circsaw: { name: 'Circular saw', lb: 8, does: 'One cut for a batch. The lab charges it.', one: true },
   fig: { name: 'Fig', lb: 0.2, does: 'Food for you, and for plant eaters.', use: 'food', gives: 10, word: 'Eat' },
   meat: { name: 'Meat', lb: 2, does: 'Food. It fills you more than berries do.', use: 'food', gives: 25, word: 'Eat' },          // (a small animal brought down: hunted.js)
+  // (held in the LEFT hand, beside whatever is in the right one: torch.js. Two of them, and your partner takes one)
+  torch: { name: 'Torch', lb: 1, does: 'Light in your left hand. Hunters keep off it a little.', use: 'hold', tool: 'torch', tier: 1, left: true },
   fish: { name: 'Fish', lb: 2.5, does: 'Food. It fills you more than berries do.', use: 'food', gives: 25, word: 'Eat' },          // (out of the river, the lakes and the sea's shallows, with a spear: fish.js. 2½ lb and 25: ten for each pound, as its question says. STAND-IN)
   // (THE DINOSAUR ARMOUR: worn, not held: armour.js. What a piece is good for is rules_armour.js: its line on the card goes by how scary the game is)
   bone: { name: 'Old bone', lb: 2, does: 'Armor is made of these.' },
@@ -46,6 +48,8 @@ export const RECIPES = [
   { id: 'pick', at: 'hand', of: { stone: 2, stick: 1, vine: 2 }, gives: 1 },
   { id: 'spear', at: 'hand', of: { stone: 1, stick: 2, vine: 3 }, gives: 1 },
   { id: 'rope', at: 'hand', of: { vine: 4 }, gives: 1 },
+  // (STAND-IN: one stick, its end wound with two vines)
+  { id: 'torch', at: 'hand', of: { stick: 1, vine: 2 }, gives: 1 },
   { id: 'board', at: 'bench', of: { wood: 1 }, gives: 2 },
   { id: 'board', at: 'sawmill', of: { wood: 1 }, gives: 3 },
   { id: 'bow', at: 'bench', of: { stick: 2, rope: 1 }, gives: 1 },

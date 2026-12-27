@@ -41,7 +41,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   const you = { get x() { return me.pos.x; }, get y() { return me.pos.y; }, get z() { return me.pos.z; }, get yaw() { return me.heading; }, get root() { return me.c.root; }, get c() { return me.c; }, moves: me.moves, grip: carry.grip };
   const A = Object.create(carry.A, {
     front: { value: front }, hud: { value: hud }, ask: { value: ask }, own: { value: carry.own }, beam: { value: carry.beam }, tall: { get: () => carry.A.W < 700 && carry.A.H > carry.A.W }, math: { get: () => gather.math }, on: { value: { bar: true, mini: true } },
-    people: { value: { you, hold: (id) => carry.hold(id), wrist: (v) => me.c.bones.WristL.getWorldPosition(v), get inHand() { return carry.hand; } } },
+    people: { value: { you, hold: (id, at) => carry.hold(id, at), wrist: (v) => me.c.bones.WristL.getWorldPosition(v), get inHand() { return carry.hand; } } },
     // (facing: where the eyes behind you are, seen from you: three.js's own way of turning a camera)
     walk: { value: { stick: { x: 0, y: 0 }, get yaw() { return view.yaw + Math.PI; }, get first() { return view.own; }, goTo(x, z, at, then) { goal = { x, z, yaw: Math.atan2(at[0] - x, at[1] - z), then, t: 0, still: 0, from: [me.pos.x, me.pos.z, 0] }; }, stop() { goal = null; } } },
     chop: { value: { get cardOpen() { return ask.isOpen && !K?.asking; }, get busy() { return !!gather.job; }, chips: { burst(v, _, n) { isle.felled?.bits.puff({ at: [v.x, v.y, v.z], r: 0.04, n: 1, colour: [0.62, 0.6, 0.55], chips: n, chip: [0.6, 0.6, 0.58], ground: floor(v.x, v.z), push: 0.3 }); small(); } } } }, making: { value: null, writable: true },
@@ -51,7 +51,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   function small() { const g = isle.felled?.bits.points.geometry.attributes, now = isle.felled?.bits.points.material.uniforms.bNow.value; if (!g) return; for (let i = 0; i < g.aFrom.count; i++) if (g.aFrom.getW(i) >= now && g.aLook.getW(i) === 2) g.aThrow.setW(i, g.aThrow.getW(i) * 0.35); g.aThrow.needsUpdate = true; }
   const page = {
     heightAt: floor, mode: () => 'walk', first: () => view.own, walks: () => pushT > 0 && !goal, mapOpen: () => !!carry.map?.open, bare: false, button: false, reset() {}, room: (id) => goesIn(pack, id), stand: (side) => stand(side), eyes(own) { put.own = !own; if (view.own !== own) view.turnTo(own); }, sign(S) { sign = S; }, heard: (what, at) => play(what, at),
-    asks: { q: (set, id) => { play('card opens'); still(true); return sum.q(set, id); }, paid: (id) => sum.paid(id), done(id) { still(false); play('card shuts'); sum.done(id); }, left() { still(false); play('card shuts'); }, made: (id) => { sum.made(id); left = ITEMS[id]?.use !== 'hold'; /* (a rope goes up into the wrist: what was in your hand is in it again) */ }, on: { pick: (i, how) => { play(how.right ? 'right' : 'wrong'); } } },
+    asks: { q: (set, id) => { play('card opens'); still(true); return sum.q(set, id); }, paid: (id) => sum.paid(id), done(id) { still(false); play('card shuts'); sum.done(id); }, left() { still(false); play('card shuts'); }, made: (id) => { sum.made(id); left = ITEMS[id]?.use !== 'hold' || !!ITEMS[id]?.left; /* (a rope goes up into the wrist: what was in your hand is in it again) */ }, on: { pick: (i, how) => { play(how.right ? 'right' : 'wrong'); } } },
   };
   const K = A.making = makeMaking(A, page); K.set = CHOSEN.set; K.way = way; K.switch(true);
   // (the game's eyes have whoever you are in the middle of the picture, the lab's further left: with the question up they go to the right, so that its card stands beside the wire and not on it)
@@ -59,7 +59,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   // ("Make", beside "Carrying", in every way of making: way A's own page, or the pack put away and down to it. By touch it is the way in)
   if (way !== 'A') { carry.A.tabs.splice(1, 0, TAB); const click = carry.own.click; carry.own.click = (r) => { if (r.tab === 'make') { list(); return; } if (page1() && (r.make || r.go)) { pressedOn(r.make || K.chosen); return; } click(r); }; }
   // the page of what can be made: turned to, and what a press on it does: it is begun, down on the ground, or what is missing is shown
-  const page1 = () => way !== 'A' && carry.own.open && K.ways.A.page, list = () => { const id = fit(last) || FIRST.map(fit).find(Boolean); if (id) K.X.choose(id); K.ways.A.turn(true); };
+  const page1 = () => way !== 'A' && carry.own.open && K.ways.A.page, list = () => { const id = fit(last) || nextUp(); if (id) K.X.choose(id); K.ways.A.turn(true); };
   function pressedOn(id) { const same = K.chosen === id; K.X.choose(id); if (K.X.can(id)) { carry.show(false); soon = 0.5; soonId = id; } else { if (same) K.ways.A.nudge(); carry.own.dirty(); if (!K.X.lack(id)) carry.word(FULL, 2.4); } }
 
   const hands = K.hands, working = () => hands.busy || !!hands.hand.R.air;          // (the hand on its way to the thing in the air is at work too)
@@ -87,12 +87,14 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   function danger() { for (const a of isle.near(me.pos.x, me.pos.z, R.animal.near + 14).animals) if (a.long >= R.animal.long && a.air < 2 && !isle.tame?.of?.(a.id)?.tame && clears({ x: a.x, z: a.z, heading: a.heading, half: a.half, r: a.wide / 2 }, me.pos.x, me.pos.z) < R.animal.near) return a; return null; }
 
   // ── what C makes ── (one that can be made now and is not carried already, or null; a thing made of another that is made first gives that other)
+  // (a torch when the evening comes, if none is carried and nothing more useful wants making)
+  const evening = () => { const h = isle.sunHour ?? isle.hour ?? 12; return h > 17 || h < 6; }, nextUp = () => FIRST.map(fit).find(Boolean) || (evening() && !count(pack, 'torch') && fit('torch')) || undefined;
   const fit = (id) => (id && SETS[CHOSEN.set].of[id] && !(ITEMS[id]?.one && count(pack, id)) ? next(pack, CHOSEN.set, id).make : null), without = () => FIRST.find((id) => !count(pack, id)) || 'rope';
   // ── begun and put away ──
   const idle = () => !K.up && !working() && !goal;
   function start(id = null) {
     if (!idle() || !may() || gather.busy || ask.isOpen) return false; if (way === 'B' && danger()) { carry.word('An animal is near', 2.4); return false; }
-    was = carry.hand; left = true; if (told) { told = false; carry.tell(null); } const it = id && SETS[CHOSEN.set].of[id] ? id : fit(last) || FIRST.map(fit).find(Boolean) || without(); last = it; K.at(it); return true;
+    was = carry.hand; left = true; if (told) { told = false; carry.tell(null); } const it = id && SETS[CHOSEN.set].of[id] ? id : fit(last) || nextUp() || without(); last = it; K.at(it); return true;
   }
   function shut() { goal = null; K.close(); }
 
@@ -165,7 +167,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
     if (left && idle()) { left = false; if (was && !carry.hand && count(pack, was)) carry.hold(was); }
     if ((looked -= dt) <= 0) { looked = 0.25; if (way === 'B' && (K.up || goal) && !K.hands.given && danger()) { shut(); carry.word('An animal is near', 2.4); }
       // (all of it in the pack for the first time: the key that makes something of it, where the pack's own key is told)
-      const n = FIRST.map(fit).find(Boolean), all = n && !carry.beam.busy ? n : ''; if (all !== said) { said = all; if (all && idle() && !carry.open && (all === 'axe' || !heardOf.has(all))) { heardOf.add(all); last = all; told = true; carry.tell(input.touch ? 'Tap the bag, then Make' : 'Press C to make ' + AN(nameOf(all))); } } }
+      const n = nextUp(), all = n && !carry.beam.busy ? n : ''; if (all !== said) { said = all; if (all && idle() && !carry.open && (all === 'axe' || !heardOf.has(all))) { heardOf.add(all); last = all; told = true; carry.tell(input.touch ? 'Tap the bag, then Make' : 'Press C to make ' + AN(nameOf(all))); } } }
     // (the leaves over the work make way for the eyes, as they do over what you put down)
     clearK = clamp(clearK + (K.hands.P && K.hands.P.want ? dt / 0.6 : -dt / 0.5)); const F = isle.plants?.flora; if (clearK > 0 && F?.setLies) { if (K.hands.P) work.set(...((q) => [q[0], me.pos.y + 0.25, q[1]])(at(me.pos.x, me.pos.z, me.heading, [-0.1, 0.25]))); F.setLies(work.x - camera.position.x, work.y - camera.position.y, work.z - camera.position.z, 1.15 * ease(clearK)); }
     hologram(dt);
