@@ -24,7 +24,7 @@ export function makeBeastPack(G, S) {
   const reachOf = (id) => { const m = T.of(id), a = m && m.x != null && isle.near(m.x, m.z, 1).animals.find((q) => q.id === id); return packReach(a ? a.wide : 0); };
   const nearIt = (id) => { const m = T.of(id); if (!m || m.x == null) return false; const b = of(id).b; return Math.hypot(b.x - me.pos.x, b.z - me.pos.z) < reachOf(id) - 0.2; };          // (from farther off the board would shut again at once)
   const open = () => { const c = C(); return !!c && c.up && !!c.at?.guest; };
-  function show(id) { if (!C() || !can(id)) return false; if (S.page?.open) S.page.show(false); C().guest(of(id)); return true; }
+  function show(id) { if (!C() || !can(id)) return false; if (S.herd?.open) S.herd.show(false); C().guest(of(id)); return true; }
   function shut() { if (open()) C().shut(); }
 
   // ── on its back ── two packs, or logs: made in code, in the maker's saddle's own colours; as full as they are
