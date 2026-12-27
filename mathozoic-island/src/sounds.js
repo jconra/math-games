@@ -51,7 +51,7 @@ export const SOUNDS = {
   alarm: { patch: 'DINO — ALARM', ...going(12, 260) }, floodlight: { patch: 'DINO — FLOODLIGHT ON', ...wild(4, 60) }, 'fence hums': { patch: 'DINO — FENCE HUMS', ...going(1.5, 12) }, 'fence sparks': { patch: 'DINO — FENCE SPARKS', ...wild(6, 140) }, 'big step': { patch: 'DINO — BIG STEP', ...wild(12, 220) }, 'heavy step': { patch: 'DINO — HEAVY STEP', ...wild(5, 70) },
   'claws on wood': { patch: 'DINO — CLAWS ON WOOD', ...wild(5, 110) }, 'wood gives': { patch: 'DINO — WOOD GIVES', ...wild(6, 160) }, 'knocked down': { patch: 'DINO — KNOCKED DOWN', ...wild(3, 30) }, waking: { patch: 'DINO — WAKING', g: 1, echo: 0, later: true, wild: true },
   spear: { patch: 'DINO — SPEAR THRUST', ...wild(3, 40) }, bow: { patch: 'DINO — BOW SHOT', ...wild(3, 50) }, 'arrow lands': { patch: 'DINO — ARROW LANDS', ...wild(4, 60) }, rifle: { patch: 'DINO — RIFLE SHOT', ...wild(14, 500) }, gauss: { patch: 'DINO — GAUSS SHOT', ...wild(12, 400) }, ballista: { patch: 'DINO — BALLISTA SHOT', ...wild(8, 220) }, sonic: { patch: 'DINO — SONIC PUSH', ...wild(12, 260) },
-  // a spear into the water and a fish out of it (fish.js): a foot in shallow water till the Sound Lab has one of its own (rigs' WANTED list)
+  // a spear into the water and a fish out of it (fish.js): a foot in shallow water till the Sound Lab has one of its own
   'water splash': { patch: 'DINO — STEP WADING', ...wild(3, 40), g: 1.7 },
   // your animals, the nests, the message home
   'saddle on': { patch: 'DINO — SADDLE ON', ...wild(2, 20) }, chews: { patch: 'DINO — BIG CHEW', ...wild(3, 30) }, 'egg taken': { patch: 'DINO — EGG TAKEN', ...wild(2, 15) }, 'egg cracks': { patch: 'DINO — EGG CRACKS', ...wild(2, 20) }, baby: { patch: 'DINO — BABY PEEPS', ...wild(3, 40) },

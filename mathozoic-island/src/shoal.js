@@ -22,19 +22,24 @@ export function bankAt(p, { depthAt, heightAt }, R, look = null) {
 export function makeShoal(R, rand = Math.random, depthAt = () => 1) {
   const rnd = (a, b) => a + rand() * (b - a), L = []; let P = null, want = 0, off = 0, called = null, extra = 0, point = null;
   // a place for one to swim to: before the bank, to one side or the other, where it is deep enough; `far` ones off in the deeper water
-  function spot(f, far = false) { for (let i = 0; i < 14; i++) { const u = far ? rnd(4.6, 6.4) : rnd(-0.1, 2.1), v = far ? rnd(-2.4, 2.4) : rnd(-1.8, 1.8), x = P.x + P.out[0] * u + P.out[1] * v, z = P.z + P.out[1] * u - P.out[0] * v; if (depthAt(x, z) >= R.deep.least && !(L.some((o) => o !== f && o.to && Math.hypot(o.to[0] - x, o.to[1] - z) < 0.42) && i < 9)) return [x, z]; } return far ? [P.x + P.out[0] * 5, P.z + P.out[1] * 5] : [P.x, P.z]; }
+  function spot(f, far = false) {
+    const good = (x, z, m) => depthAt(x, z) >= R.deep.least && depthAt((x + P.x) / 2, (z + P.z) / 2) >= m; let best = null, deep = 0;
+    // (far: out in the deeper water, or up or down the stream where it is narrow; the deepest of a few there are)
+    if (far) { for (let i = 0; i < 24; i++) { const u = rnd(-0.4, 6.2), v = rnd(-6, 6), x = P.x + P.out[0] * u + P.out[1] * v, z = P.z + P.out[1] * u - P.out[0] * v, d = Math.min(1.4, depthAt(x, z)) + Math.min(4.6, Math.hypot(u, v)) * 0.5; if (good(x, z, 0.2) && d > deep) { deep = d; best = [x, z]; } } return best || [P.x, P.z]; }
+    for (let i = 0; i < 14; i++) { const u = rnd(-0.1, 2.1), v = rnd(-1.8, 1.8), x = P.x + P.out[0] * u + P.out[1] * v, z = P.z + P.out[1] * u - P.out[0] * v; if (good(x, z, 0.2) && !(L.some((o) => o !== f && o.to && Math.hypot(o.to[0] - x, o.to[1] - z) < 0.42) && i < 9)) return [x, z]; } return [P.x, P.z];
+  }
   const away = (f, secs) => { f.state = 'off'; f.to = spot(f, true); f.wait = secs; f.near = false; };
   function add(there = false) { const f = { x: 0, z: 0, under: 0.6, h: rnd(-3, 3), v: 0, vy: 0, long: rnd(...R.long), k: 0, near: false, state: 'off', to: null, wait: 0, own: rnd(0, 9), pace: rnd(0.75, 1.25), side: rand() < 0.5 ? -1 : 1 }; L.push(f); const q = spot(f, true); f.x = q[0]; f.z = q[1]; away(f, there ? rnd(0, 1.2) : rnd(0.4, 3)); f.h = Math.atan2(-P.out[0], -P.out[1]); return f; }
-  const at = () => point || [P.x, P.z];
+  const goal = () => point || [P.x, P.z];
   const S = {
-    list: L, get place() { return P; }, get near() { return L.reduce((n, f) => n + (f.near ? 1 : 0), 0); }, get called() { return called; }, get there() { return !!called && Math.hypot(called.x - at()[0], called.z - at()[1]) < 0.09; },
+    list: L, get place() { return P; }, get near() { return L.reduce((n, f) => n + (f.near ? 1 : 0), 0); }, get called() { return called; }, get there() { return !!called && Math.hypot(called.x - goal()[0], called.z - goal()[1]) < 0.09; },
     to(p, n) {
       if (!p) { want = 0; if (P) for (const f of L) if (f.state !== 'off') away(f, 99); else f.wait = 99; called = null; if (!L.some((f) => f.k > 0)) { L.length = 0; P = null; } return; }
       // (another bank: they come along, if it is near; else those have to be gone first)
       const far = P ? Math.hypot(P.x - p.x, P.z - p.z) : 0; if (far > 9 && L.some((f) => f.k > 0)) { for (const f of L) if (f.state !== 'off') away(f, 99); return; } if (far > 9) L.length = 0; if (P && far > 0.6) for (const f of L) if (f.state === 'by') { f.wait = Math.min(f.wait, rnd(0, 1.5)); } P = p; want = n += extra;
       while (L.length < n) add(); const more = L.length - n; if (more > 0) for (const f of L.filter((q) => q.state !== 'off' && q !== called).slice(0, more - L.filter((q) => q.state === 'off').length)) away(f, 99);
     },
-    call() { if (!P || (called && called.near)) return; let least = 9; called = null; for (const f of L) if (f.near) { const d = Math.hypot(f.x - P.x, f.z - P.z); if (d < least) { least = d; called = f; } } if (called) { called.to = at(); called.wait = 0; } }, let() { if (called) called.wait = rnd(0.3, 1); called = null; extra = 0; point = null; }, set point(q) { point = q; },
+    call() { if (!P || (called && called.near)) return; let least = 9; called = null; for (const f of L) if (f.near) { const d = Math.hypot(f.x - P.x, f.z - P.z); if (d < least) { least = d; called = f; } } if (called) { called.to = goal(); called.wait = 0; } }, let() { if (called) called.wait = rnd(0.3, 1); called = null; extra = 0; point = null; }, set point(q) { point = q; },
     fright(secs = 0) { off = Math.max(off, 0.01 + secs); for (const f of L) if (f.state !== 'off') away(f, rnd(...R.off)); else f.wait = Math.max(f.wait, rnd(...R.off)); called = null; },
     taken() { const f = called; if (!f) return null; L.splice(L.indexOf(f), 1); called = null; return f; },
     go(n) { for (const f of L.filter((q) => q.near && q !== called).slice(0, n)) away(f, 14); }, more(n) { extra = n; want += n; for (let i = 0; i < n; i++) add().wait = 0.5 + i * 0.5; },
@@ -43,16 +48,16 @@ export function makeShoal(R, rand = Math.random, depthAt = () => 1) {
       for (let i = L.length; i--;) {
         const f = L[i]; f.own += dt; if (f.state === 'off') { if (off <= 0 && (f.wait -= dt) <= 0 && L.filter((q) => q.state !== 'off').length < want) { f.state = 'by'; f.to = spot(f); } }
         const near = Math.hypot(f.x - P.x, f.z - P.z) < 3; f.near = f.state === 'by' && near && f.k > 0.5; let dx = f.to[0] - f.x, dz = f.to[1] - f.z, d = Math.hypot(dx, dz); const mine = f === called;
-        if (mine) f.to = at(); else if (f.state === 'by' && d < 0.14) { if ((f.wait -= dt) <= 0) { f.to = spot(f); f.wait = rnd(0.8, 4.5); } }
+        if (mine) f.to = goal(); else if (f.state === 'by' && d < 0.14) { if ((f.wait -= dt) <= 0) { f.to = spot(f); f.wait = rnd(0.8, 4.5); } }
         // (kept a body's width from the next one)
         let px = 0, pz = 0; for (const o of L) if (o !== f) { const a = f.x - o.x, b = f.z - o.z, m = Math.hypot(a, b); if (m < 0.34 && m > 1e-4) { px += a / m * (0.34 - m); pz += b / m * (0.34 - m); } }
         const go = f.state === 'off' ? (f.k > 0.02 ? 2.6 : 0) : near ? (mine ? 0.55 : 0.26 * f.pace) : 1.0 * f.pace, v = d < 0.03 ? 0 : Math.min(go, d * (mine ? 1.6 : 1.1) + (f.state === 'off' ? 1 : 0.02)); f.v += (v - f.v) * Math.min(1, dt * (f.state === 'off' ? 9 : 2.2));
         // (it goes where its nose points: it turns, and quickly only when it is off. Waiting, it hangs there side-on to the bank and turns a little this way and that)
         const rest = Math.atan2(P.out[1] * f.side, -P.out[0] * f.side) + 0.35 * Math.sin(f.own * 0.5 + f.side), to = d > (mine ? 0.1 : 0.16) ? Math.atan2(dx, dz) : rest, turn = wrap(to - f.h) * Math.min(1, dt * (f.state === 'off' ? 11 : 2.6)); f.h = wrap(f.h + clamp(turn, -dt * 9, dt * 9)); f.bend = turn / Math.max(dt, 1e-4);
-        const along = Math.max(0, Math.cos(wrap(Math.atan2(dx, dz) - f.h))), sx = Math.sin(f.h) * f.v * along * dt + (d < 0.25 ? dx * Math.min(1, dt * 1.5) : 0) + (mine ? 0 : px * dt * 1.4), sz = Math.cos(f.h) * f.v * along * dt + (d < 0.25 ? dz * Math.min(1, dt * 1.5) : 0) + (mine ? 0 : pz * dt * 1.4); if (depthAt(f.x + sx, f.z + sz) > 0.16) { f.x += sx; f.z += sz; } else if (f.state === 'by' && !mine) f.to = spot(f);
+        const along = Math.max(0, Math.cos(wrap(Math.atan2(dx, dz) - f.h))), sx = Math.sin(f.h) * f.v * along * dt + (d < 0.25 ? dx * Math.min(1, dt * 1.5) : 0) + (mine ? 0 : px * dt * 1.4), sz = Math.cos(f.h) * f.v * along * dt + (d < 0.25 ? dz * Math.min(1, dt * 1.5) : 0) + (mine ? 0 : pz * dt * 1.4); let held = false; if (depthAt(f.x + sx, f.z + sz) > 0.18) { f.x += sx; f.z += sz; } else if (f.state === 'off') held = true; else if (f.state === 'by' && !mine) f.to = spot(f);
         // (how far under: near the surface by the bank, never out of it nor in the ground; down as it goes)
-        const deep = depthAt(f.x, f.z), at = f.state === 'off' ? Math.min(deep * 0.8, 0.9) : mine ? R.under : clamp(deep * 0.42 + 0.05 * Math.sin(f.own * 0.7), 0.13, 0.34); f.under += (at - f.under) * Math.min(1, dt * 1.6);
-        const out = Math.hypot(f.x - P.x, f.z - P.z); f.k = clamp(f.k + (f.state === 'off' ? (out > 3.6 || deep > 1 ? -dt / 0.7 : 0) : dt / 0.8)); if (f.state === 'off' && f.k <= 0) { if (L.length > want) { L.splice(i, 1); continue; } const q = spot(f, true); f.x = q[0]; f.z = q[1]; }
+        const deep = depthAt(f.x, f.z), at = f.state === 'off' ? Math.min(deep * 0.8, 0.9) : mine ? R.under : clamp(deep * 0.42 + 0.05 * Math.sin(f.own * 0.7), 0.13, 0.34); f.under += (at - f.under) * Math.min(1, dt * 1.6); f.under = Math.min(f.under, Math.max(0.06, deep - 0.05));
+        const out = Math.hypot(f.x - P.x, f.z - P.z); f.k = clamp(f.k + (f.state === 'off' ? (out > 3.6 || deep > 1 || d < 0.5 || held ? -dt / 0.7 : 0) : dt / 0.8)); if (f.state === 'off' && f.k <= 0) { if (L.length > want) { L.splice(i, 1); if (want && L.length === want) for (const o of L) if (o.wait > 20) o.wait = rnd(...R.off); continue; } const q = spot(f, true); f.x = q[0]; f.z = q[1]; }
       }
       if (!want && !L.length) P = null;
     },
