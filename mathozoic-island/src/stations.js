@@ -45,7 +45,10 @@ export async function make(G) {
   // ── the kinds, and what is built of them ──
   const foot = (K, b) => ({ id: b.id, x: b.x, z: b.z, turn: b.turn || 0, w: K.w, d: K.d, tall: K.tall || 1, round: !!K.round });
   function kind(id, spec = {}) { const B = { ...BUILDINGS[id], ...spec }, K = { ...B, id, w: B.foot[0], d: B.foot[1], tall: B.tall || 1 }; kinds.set(id, K); for (const b of recs.values()) if (b.kind === id) join(b, K); return K; }
-  function join(b, K) { b.K = K; Object.assign(b, { w: K.w, d: K.d, tall: K.tall, round: !!K.round }); if (b.built && !isle.build.get(b.id)) isle.build.put(foot(K, b)); }
+  // (on the map; and nothing that lies loose is laid out, or comes back, where one stands)
+  const mark = (b, quiet = false) => carry.map?.mark?.(b.id, { x: b.x, z: b.z, kind: b.kind === 'crate' ? 'crate' : 'building', name: b.K.name, quiet });
+  isle.loose?.bar?.((x, z, r) => { for (const b of recs.values()) if (b.built && b.K && apart(b, x, z) < (r || 0)) return true; return false; });
+  function join(b, K) { b.K = K; Object.assign(b, { w: K.w, d: K.d, tall: K.tall, round: !!K.round }); if (b.built) { if (!isle.build.get(b.id)) isle.build.put(foot(K, b)); mark(b, true); } }
   function rec(q) { const b = { id: q.id, kind: q.kind, x: q.x, z: q.z, turn: q.turn || 0, put: q.put || {}, paid: !!q.paid, built: !!q.built, data: q.data || {}, obj: null, light: null, mark: null, y: 0, low: 0, seen: 0, air: 0, to(x, y, z, v = new THREE.Vector3()) { const p = toWorld(b, x, z); return v.set(p[0], b.y + y, p[1]); } }; b.seen = sum(b.put); recs.set(b.id, b); const K = kinds.get(b.kind); if (K) join(b, K); return b; }
   const full = (b) => !Object.keys(wants(b.K.of, b.put)).length, all = (k) => [...recs.values()].filter((b) => b.built && b.kind === k);
 
@@ -68,7 +71,7 @@ export async function make(G) {
   // (light: what is in it comes back. Built: all it took, and what lies in it; or the reason why not yet, in words)
   function away(b) {
     let back = b.built ? Object.fromEntries(Object.entries(b.K.of).map(([id, n]) => [id, Math.floor(n * R.back)])) : { ...b.put }; if (b.built) { const e = b.K.empty?.(b); if (typeof e === 'string') return e; for (const [id, n] of Object.entries(e || {})) back[id] = (back[id] || 0) + n; } if (J && J.b === b) stop();
-    recs.delete(b.id); if (b.built) { b.K.gone?.(b); isle.build.take(b.id); play('piece down', b.to(0, 0.5, 0)); } const spots = Array.from({ length: 5 }, (_, i) => b.to((i - 2) * b.w * 0.2, b.tall * 0.4, 0).toArray()); undress(b); for (const [id, n] of Object.entries(back)) if (n > 0) give(id, n, spots, [b.x, b.z]); saved(); return null;
+    recs.delete(b.id); if (b.built) { b.K.gone?.(b); isle.build.take(b.id); carry.map?.unmark?.(b.id); play('piece down', b.to(0, 0.5, 0)); } const spots = Array.from({ length: 5 }, (_, i) => b.to((i - 2) * b.w * 0.2, b.tall * 0.4, 0).toArray()); undress(b); for (const [id, n] of Object.entries(back)) if (n > 0) give(id, n, spots, [b.x, b.z]); saved(); return null;
   }
 
   // ── things going over as light ── [{ id, n, from: a crate | null | a place }]; to(i): where each goes. So many figures at the most, however many things
@@ -132,7 +135,7 @@ export async function make(G) {
   }
 
   // ── each frame ──
-  function raise(b) { ready(b); b.built = true; b.paid = false; isle.build.put(foot(b.K, b)); b.rise = grows ? 0.6 : 0; b.up.top = b.y - b.low - 0.05; scene.add(b.obj); play('thing rises', b.to(0, 0.5, 0)); saved(); }
+  function raise(b) { ready(b); b.built = true; b.paid = false; isle.build.put(foot(b.K, b)); mark(b); b.rise = grows ? 0.6 : 0; b.up.top = b.y - b.low - 0.05; scene.add(b.obj); play('thing rises', b.to(0, 0.5, 0)); saved(); }
   // (?raise=B, to choose by: it stands already as high as what has been brought, light above that, and goes the rest of the way when all is in)
   const grows = G.address?.get('raise') === 'B';
   function one(b, dt, high) {
