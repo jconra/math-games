@@ -37,3 +37,6 @@ test('a line to a rounded bar: before it, past its end, over its top, and none f
   const s = { x: 0, z: 2, heading: Math.PI / 2, half: 1, r: 0.2, top: 2.3 }, o = { x: 0, y: 1.5, z: 0 }; assert.ok(Math.abs(barTo(s, o, { x: 0, y: 0, z: 1 }, 5) - 1.8) < 1e-9); assert.equal(barTo(s, { x: 1.3, y: 1.5, z: 0 }, { x: 0, y: 0, z: 1 }, 5), 5); assert.ok(barTo(s, { x: 1.1, y: 1.5, z: 0 }, { x: 0, y: 0, z: 1 }, 5) < 2);
   assert.equal(barTo(s, o, { x: 0, y: 0.8, z: 0.6 }, 5), 5); assert.equal(barTo(s, { x: 0, y: 1.5, z: 2.1 }, { x: 0, y: 0, z: 1 }, 5), 5); assert.equal(barTo(s, o, { x: 0, y: 0, z: -1 }, 5), 5);
 });
+test('where nothing solid asks for it the view comes in without a rush, and is there within a second', () => {
+  const go = (rate) => { const E = makeEase(3.8); let fast = 0, was = 3.8, t = 0; for (; Math.abs(was - 1.6) > 0.05 && t < 4; t += 1 / 60) { const r = E.step(1 / 60, 1.6, rate); fast = Math.max(fast, (was - r) * 60); was = r; } return [fast, t]; }, [quick] = go(BACK.in), [soft, secs] = go(BACK.soft); assert.ok(quick > 12, String(quick)); assert.ok(soft < 6.5, String(soft)); assert.ok(secs < 1, secs + ' s');
+});

@@ -75,3 +75,7 @@ test('his own close at his back: the view stands beyond it, from where it is all
   const d = at0(-1.4); assert.ok(d > 2 + 0.9 && d < 3.4, 'beyond its far side: ' + d); assert.equal(at0(-1.4, { mine: false }), 2.6); assert.equal(at0(-1.4, { up: true }), 2.6); assert.equal(at0(-3.5), 2.6, 'the view stands before that one'); assert.equal(at0(1.4), 2.6, 'before him');
   for (let z = -1.2; z > -1.7; z -= 0.02) { const w = at0(z); assert.ok(w >= 2.6 && w < 3.8); }
 });
+// (2026-12-27: with its side 1.3 to 1.6 m behind him neither rule held, and the view stood in his own animal)
+test('wherever his own stands behind him the view is out of it: before it, or beyond it, and no gap between the two', () => {
+  const T = makeSeeThrough(), a0 = { x: 0, y: 1.5, z: 0 }, dir = { x: 0, y: 0, z: -1 }; for (const h of [0, Math.PI / 2]) for (let gap = 0.2; gap < 4; gap += 0.05) { const deep = h ? 0.6 : 2.6, a = { ...animal(0, -(gap + deep), h), mine: true }; T.wear(a.M); T.update(1 / 60, [a], eye, him); const want = T.beyond(a0, dir, 2.6), at = Math.min(want, T.past(a0, dir, want)), p = [0, 1.5, -at], near = Math.min(...partsOf(a.M).map((q, i) => farFrom(q, [a.bones.body, a.bones.head][i].matrixWorld.elements, p))); assert.ok(near > 0.2, `${h.toFixed(1)} ${gap.toFixed(2)}: the view at ${at.toFixed(2)} is ${near.toFixed(2)} from it`); }
+});

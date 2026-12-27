@@ -8,7 +8,7 @@ import { BUILDINGS } from './rules_things.js?v=7';
 import { sunOf } from './powersum.js?v=4';
 import { POWER } from './rules_power.js?v=1';
 const K = 1.92, FEET = [[-0.24, -0.21], [0.25, 0.2], [-0.23, 0.25], [0.23, -0.25]].map((p) => p.map((v) => v * K));
-let file = null; const load = () => (file ||= new GLTFLoader().loadAsync(new URL('../assets/built/solar.glb?v=1', import.meta.url).href).then((g) => { g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (o.isMesh) { o.geometry.userData.kept = true; if (o.material.map) o.material.map.anisotropy = 4; file.M = o; } }); }));
+let file = null; const load = () => (file ||= new GLTFLoader().loadAsync(new URL('../assets/built/solar.glb?v=1', import.meta.url).href).then((g) => { g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (o.isMesh) { o.geometry.userData.kept = true; if (o.material.map) o.material.map.anisotropy = 4; file.M = o; } }); }).catch((e) => { file = null; throw e; } /* (it did not come: it is asked for again) */));
 // is the sun on them: by the island's hour, and no storm
 export const shines = (hour, weather = null) => hour > POWER.solar.from && hour < POWER.solar.to && !(weather && (weather.storm || weather.kind === 'storm'));
 export function makePanels(G) {

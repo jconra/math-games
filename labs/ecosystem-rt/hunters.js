@@ -32,6 +32,8 @@ function dart(sim, q) {
   const a = sim.animals.find((b) => b.id === q.id), D = MEAT.dart; if (!a || !a.alive || !meaty(a) || friendly(sim) || (a.tm !== null && a.tm.tame)) return;
   const m = folkOf(sim, a); if (m.slp > 0) return; m.dn = Math.max(1, q.need || 1); dropMind(sim, a, D.calm); m.food = 0; m.dz = Math.min(m.dn, m.dz + (q.n || 1)); m.dzAt = sim.tick; m.lx = q.x ?? a.x + Math.cos(a.h) * 9; m.ly = q.y ?? a.y + Math.sin(a.h) * 9; m.hit = a.hitAt; a.target = null; a.food = null; a.threat = null;
   const all = m.dz >= m.dn - 1e-6; say(sim, a, 'dart', { has: Math.ceil(m.dz), of: m.dn, asleep: all });
+  // (under a net it lies there already: with too few in it, it keeps them; with enough it sleeps on where it lies, and the net has done its work)
+  if (m.net > 0) { if (!all) { wake(sim, a); return; } m.net = 0; say(sim, a, 'net off', { why: 'asleep' }); }
   // (in the water it goes to the bank first, and lies down there)
   const bank = all && !m.dry ? dry(sim, a) : null; if (m.dry && all) { /* on its way there */ } else if (bank) { m.dry = true; phase(sim, a, 'drowsy', 45); m.sx = bank[0]; m.sy = bank[1]; m.free = true; } else if (all) lies(sim, a, m); else { phase(sim, a, 'stung', D.stung); m.away = false; }
   wake(sim, a);
@@ -107,4 +109,4 @@ function act(sim, a, m, dt) {
   if (!MINE.has(m.ph)) return false; const d = m.free ? dist(a, m.sx, m.sy) : 0; if (m.ph === 'asleep' || m.ph === 'rises') { stop(a); return true; }
   if (m.free && d > 0.5) goTo(sim, a, m.sx, m.sy, m.ph === 'meets' ? 1.35 : m.dry ? Math.max(0.9, 0.55 / Math.max(0.1, a.sl) / Math.max(0.3, a.walk)) : 0.9, dt); else { stop(a); if (m.ph !== 'drowsy' && Math.abs(wrap(Math.atan2(m.ly - a.y, m.lx - a.x) - a.h)) > 0.05) round(sim, a, m.lx, m.ly, dt); } return true;
 }
-hookMeat({ hunts, calms: (sim, a) => { dropMind(sim, a, MEAT.dart.calm); }, rises: (sim, a, m) => up(sim, a, m, false, true) /* (out of a net: it did not sleep) */, meaty, takes, foodOf, mealOf: (a) => piecesOf(a.m), mealsOf: (a) => mealsOf(a.m), goods: MEAT.goods, apart: MEAT.apart, dart, mind, act, ate(sim, a, m) { if (!m.tame) m.ate1 = true; }, now: (a, m) => ({ meat: true, dz: Math.ceil(m.dz - 1e-6), dn: m.dn, slp: m.slp, byHand: a.m <= MEAT.byHand }) });
+hookMeat({ hunts, calms: (sim, a) => { dropMind(sim, a, MEAT.dart.calm); }, rises: (sim, a, m) => { const dz = m.dz; up(sim, a, m, false, true); m.dz = dz; m.dzAt = sim.tick; } /* (out of a net: it did not sleep, and what darts are in it stay in it) */, meaty, takes, foodOf, mealOf: (a) => piecesOf(a.m), mealsOf: (a) => mealsOf(a.m), goods: MEAT.goods, apart: MEAT.apart, dart, mind, act, ate(sim, a, m) { if (!m.tame) m.ate1 = true; }, now: (a, m) => ({ meat: true, dz: Math.ceil(m.dz - 1e-6), dn: m.dn, slp: m.slp, byHand: a.m <= MEAT.byHand }) });

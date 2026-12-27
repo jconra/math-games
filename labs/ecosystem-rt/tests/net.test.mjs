@@ -32,3 +32,9 @@ test('a raptor in one hunts nobody for its shorter time, on Adventure and on Sca
     assert.ok(Math.abs((off - t0) * TICK - TAME.net.hunter) < 0.8, (off - t0) * TICK + ' s'); assert.equal(a.health, h); run(sim, 6); assert.equal(a.mi, null, scare); assert.equal(whyNot({ ...a, tm: { ...(a.tm || {}), net: 5 } }, sim), 'net'); }
 });
 test('bitten under it, it is out of the net at once', () => { const sim = begin(), a = one(sim, 'runner', (q) => q.inW <= 0); tellFolk(sim, { net: { id: a.id } }); run(sim, 2); a.hitAt = sim.tick; run(sim, 0.5); assert.equal(a.tm.net, 0); assert.equal(said(sim, a, 'net off')[0].why, 'hurt'); });
+// (2026-12-27: a dart into a raptor under a net was spent for nothing: it got up when the net's time was over)
+test('a sleeping dart into a hunter under a net: with enough in it, it sleeps on for its whole time and the net is off; with too few it keeps them', () => {
+  const put = (need) => { const sim = begin(), a = one(sim, 'raptor', (q) => q.inW <= 0); tellMind(sim, { scare: 'adventure', people: [[a.x + 5, a.y, 0]] }); tellFolk(sim, { people: [[a.x + 5, a.y, 0]] }); run(sim, 1); tellFolk(sim, { net: { id: a.id } }); run(sim, 2); assert.equal(a.tm.ph, 'net'); tellFolk(sim, { dart: { id: a.id, need, n: 1, x: a.x + 5, y: a.y } }); return [sim, a]; };
+  { const [sim, a] = put(1); run(sim, 1); assert.equal(a.tm.ph, 'asleep'); assert.equal(said(sim, a, 'net off')[0]?.why, 'asleep'); assert.equal(a.tm.net, 0); run(sim, 60); assert.equal(a.tm.ph, 'asleep', 'it got up'); assert.equal(whyNot(a, sim), 'sleeps'); }
+  { const [sim, a] = put(3); run(sim, 1); assert.equal(a.tm.ph, 'net'); assert.ok(a.tm.net > 0); run(sim, TAME.net.hunter + 1); assert.equal(a.tm.net, 0); assert.ok(a.tm.dz > 0.9, 'the dart in it is gone: ' + a.tm.dz); }
+});

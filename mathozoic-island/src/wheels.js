@@ -18,7 +18,7 @@ export const WHEELS = {
 export const flowFor = (falls) => Math.max(0.2, Math.min(1, 0.12 + 1.9 * Math.sqrt(Math.max(0, falls))));
 export function makeWheels(G, P, S) {
   const { isle, scene, camera, me, sounds } = G, V = new THREE.Vector3(), land = { L: isle.L, over: isle.waterOver, ground: isle.heightAt, wet: isle.waterDepthAt, kind: (x, z) => isle.waterAt(x, z)?.kind || null }; let lib = null, coming = null;
-  const load = () => (coming ||= import('../../labs/waterwheel/lib/waterwheel.js?v=3').then((m) => { lib = m; m.shared(); }));
+  const load = () => (coming ||= import('../../labs/waterwheel/lib/waterwheel.js?v=3').then((m) => { lib = m; m.shared(); }).catch((e) => { coming = null; throw e; } /* (it did not come: it is asked for again) */));
   const at = (id, q) => sits(land, { x: q.x, z: q.z, turn: q.turn || 0, w: BUILDINGS[id].foot[0], d: BUILDINGS[id].foot[1] });
   const kind = (id) => ({
     tall: 2.9, load, allows: ['water', 'cliff'], can: (q) => { const s = at(id, q); return s.ok ? null : s.say; }, snaps: (p) => near(id, p),

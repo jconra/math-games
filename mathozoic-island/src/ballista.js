@@ -18,7 +18,7 @@ const K = 2.15, A0 = 28.3 * DEG, HUNG = V3(0, 0.425, -0.05), F = V3(0, Math.sin(
 // its windlass: so many turns to wind it back, so many teeth on its wheel; and so many seconds before it is ready again the bolt lies in its groove
 const TURNS = 3, TEETH = 8, LAID = 0.09;
 const half = TIP.distanceTo(NOCK);
-let file = null; const load = () => (file ||= new GLTFLoader().loadAsync(new URL('../assets/built/ballista.glb?v=1', import.meta.url).href).then((g) => { const M = {}; g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (!o.isMesh) return; const n = /stand|head|windlass|armL|armR/.exec(o.name + ' ' + (o.parent?.name || '')); o.geometry.userData.kept = true; if (o.material.map) o.material.map.anisotropy = 4; if (n) M[n[0]] = o; }); return (file.M = M); }));
+let file = null; const load = () => (file ||= new GLTFLoader().loadAsync(new URL('../assets/built/ballista.glb?v=1', import.meta.url).href).then((g) => { const M = {}; g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (!o.isMesh) return; const n = /stand|head|windlass|armL|armR/.exec(o.name + ' ' + (o.parent?.name || '')); o.geometry.userData.kept = true; if (o.material.map) o.material.map.anisotropy = 4; if (n) M[n[0]] = o; }); return (file.M = M); }).catch((e) => { file = null; throw e; } /* (it did not come: it is asked for again) */));
 // (the arm turned so far that the string, drawn back by `d`, is as long as it was)
 const turned = (d) => { const n = NOCK.clone().addScaledVector(F, -d); let a = 0, b = 1.2; const at = (q) => TIP.clone().sub(AXLE).applyAxisAngle(U, -q).add(AXLE).distanceTo(n); for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (at(m) > half) a = m; else b = m; } return (a + b) / 2; };
 

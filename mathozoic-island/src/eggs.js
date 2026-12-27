@@ -16,7 +16,7 @@ import { makeBabies } from './babies.js?v=7';
 import { makeLogPage } from './logpage.js?v=9';
 import { makeRecord } from './hatchery.js?v=2';
 import { askEgg } from './eggsum.js?v=3';
-import { leads, watched, begins, takes, carriedOff } from './eggturn.js?v=1';
+import { leads, watched, begins, takes, tells, carriedOff } from './eggturn.js?v=1';
 import './eggpics.js?v=3';
 import { EGG, BABY, INCUBATOR, DAMP } from './rules_eggs.js?v=3';
 
@@ -35,8 +35,10 @@ export async function make(G) {
     choose(b, sex) { const e = b.data.egg; if (!e || e.sex !== null) return; e.sex = sex; e.turned = day(); saved(); if (gather.math) { I.page.show(false); question(b, 'warmer'); return; } play('switch', I.bowl(b, V)); if (dampOff(e)) I.page.dirty = true; else I.page.show(false); /* (its dial is still to be set: the page stays) */ },
     damp(b, by) { const e = b.data.egg; if (!e) return; const to = pressed(e, by); if (to === dampOf(e)) return; e.damp = to; I.page.dirty = true; play('switch', I.bowl(b, V)); saved(); },
     due: (b) => { const e = b.data.egg; return !!e && e.sex !== null && e.turned !== day() && left(e) > 0; }, turn(b) { if (!J) J = { what: 'turn', b, state: 'go', t: 0, spot: I.front(b) }; },
+    // (its time has come, and you stand behind it or beside it: you walk round to its front, where it hatches before your eyes)
+    round(b) { if (!J && !arms) J = { what: 'round', b, state: 'go', t: 0, spot: I.front(b) }; },
   };
-  const I = makeIncubator(G, S, { put: E.put, turn: E.turn, choose: E.choose, damp: E.damp, due: E.due, arms: () => arms, busy: () => E.busyHands, at: (b) => H.b === b }), B = makeBabies(G, { S: tame, L, had: had.babies, last }), H = makeHatch(G, { I, L, babies: B, done: hatchedAll });
+  const I = makeIncubator(G, S, { put: E.put, turn: E.turn, round: E.round, choose: E.choose, damp: E.damp, due: E.due, arms: () => arms, busy: () => E.busyHands, at: (b) => H.b === b }), B = makeBabies(G, { S: tame, L, had: had.babies, last }), H = makeHatch(G, { I, L, babies: B, done: hatchedAll });
   S.kind('incubator', I.kind); const page = makeLogPage(G, { log });
 
   // ── the questions ── one as it is laid in warm, and one a day as it is turned; while its dial is not where it likes it, that is what is asked about, and with the answer the dial is set; the ring's way with the math off is that nothing is asked
@@ -77,7 +79,7 @@ export async function make(G) {
     if (J) {
       J.t += dt; const still = { ...o, move: NONE, run: false, yaw: me.heading };
       if (J.state === 'ask') { if (push || carry.open) { ask.shut(); J = null; return null; } if (!ask.isOpen) { J = null; return null; } L.off(dt); return still; }
-      if (J.state === 'go') { if (push && J.t > 0.25) { leave(); return null; } const r = go(dt, o, J.spot); if (arms) hold(dt); else L.off(dt); if (r) return r; J.state = 'down'; J.t = 0; return still; }
+      if (J.state === 'go') { if (push && J.t > 0.25) { leave(); return null; } const r = go(dt, o, J.spot); if (arms) hold(dt); else L.off(dt); if (r) return r; if (J.what === 'round') { J = null; return still; } J.state = 'down'; J.t = 0; return still; }
       const down = J.state === 'down', chest = L.chest(new THREE.Vector3()), k = arms || J.mesh ? sizeOf((arms || J).kind || J.n.kind) : sizeOf(J.n ? J.n.kind : J.b.data.egg.kind);
       if (J.what === 'take') { const u = smooth(down ? J.t / EGG.down : 1 - J.t / EGG.up), a = J.at; L.to(dt, { x: mix(chest.x, a.x, u), y: mix(chest.y, a.y, u), z: mix(chest.z, a.z, u) }, { ...k, look: V.set(a.x, a.y, a.z) }); if (down && J.t > EGG.down + 0.15) lift(); else if (!down && J.t > EGG.up) { J = null; if (!told) { told = true; carry.tell('Keep it warm'); } } return still; }
       if (J.what === 'put') { const a = I.bowl(J.b, W), u = smooth(down ? J.t / EGG.down : 1 - J.t / 0.7); if (down) L.to(dt, { x: mix(chest.x, a.x, u), y: mix(chest.y, a.y + 0.02, u), z: mix(chest.z, a.z, u) }, { ...k, look: a }); else L.off(dt); if (down && J.t > EGG.down + 0.1) laid(); else if (!down && J.t > 0.6) { const b = J.b; J = null; I.look(b); } return still; }
@@ -141,7 +143,9 @@ export async function make(G) {
       arms.t += dt * 1; if (!mesh) mesh = egg(arms.kind); const p = L.mid(V), k = smooth(L.k), q = EGGS[arms.kind]; if (J && J.what === 'take' && J.state === 'up') { mesh.position.lerp(p, clamp(J.t / 0.25)); } else if (k > 0.3) mesh.position.copy(p); else mesh.position.copy(L.chest(W)); mesh.rotation.set(0, me.heading, Math.PI / 2 - 0.12, 'YXZ'); mesh.visible = me.c.root.visible;
       const w = warmth(arms.t); if (w < EGG.cold && (warned -= dt) <= 0) { warned = 45; carry.word('Keep it warm'); }
     }
-    for (const b of S.all('incubator')) { const e = b.data.egg; if (!e || left(e) > 0 || e.sex === null) continue; if (!e.told) { e.told = true; if (Math.hypot(b.x - me.pos.x, b.z - me.pos.z) > 6) { carry.tell('An egg is hatching'); cried = true; sounds.say?.('its hatching', { at: () => partner.pos }); } saved(); } /* (close by you see it, and your partner says so as the shell cracks: hatch.js) */ H.ready(b, dt); if (I.page.open && I.at === b && !H.on) I.page.show(false); /* (its page was open as its time came: you see it hatch) */ const f = I.front(b); if (begins({ on: H.on, job: J || B.job, arms, open: carry.open, busy: gather.busy || !!tame.mount?.on, may: G.may(), far: Math.hypot(f.x - me.pos.x, f.z - me.pos.z), speed: me.speed })) { if (carry.hand) carry.hold(null); if (cried) { cried = false; carry.tell(''); } /* (you see it now: the words would wait behind it, and come when it is over) */ H.begin(b); } }
+    for (const b of S.all('incubator')) { const e = b.data.egg; if (!e || left(e) > 0 || e.sex === null) { b.due = 0; continue; } H.ready(b, dt); if (I.page.open && I.at === b && !H.on) I.page.show(false); /* (its page was open as its time came: you see it hatch) */ const f = I.front(b); if (begins({ on: H.on, job: J || B.job, arms, open: carry.open, busy: gather.busy || !!tame.mount?.on, may: G.may(), far: Math.hypot(f.x - me.pos.x, f.z - me.pos.z), speed: me.speed })) { if (carry.hand) carry.hold(null); if (cried) { cried = false; carry.tell(''); } /* (you see it now: the words would wait behind it, and come when it is over) */ H.begin(b); }
+      // (once: right before it you see it, and your partner says so as the shell cracks (hatch.js); from anywhere else you are told, when a moment has gone by and it has not begun, and not in your sleep)
+      b.due = (b.due || 0) + dt; const word = tells({ told: e.told, on: H.on, here: H.b === b, due: b.due, may: G.may() && !G.of.danger?.holds }); if (!word) continue; e.told = true; if (word === 'say') { carry.tell('An egg is hatching'); cried = true; sounds.say?.('its hatching', { at: () => partner.pos }); } saved(); }
     if (H.on) { const f = I.front(H.b), c = carriedOff({ on: true, waits: H.job.wait, held: H.held, far: Math.hypot(f.x - me.pos.x, f.z - me.pos.z) }); if (c) { me.moves.look = null; if (J && J.what === 'watch') J = null; if (c === 'end') H.leave(); else H.wait(true); } }
   }
   return {

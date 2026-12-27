@@ -7,8 +7,8 @@
 //   pastGround(height, head, dir, want)     the same past the land where it rises behind you
 //   pastFence(walls, head, dir, want)       the same past a fence nobody sees over (labs/dino/fence.js bars, `wall`): the view stays on your side of it, however near you stand to it
 //   riseBy(room)                            -> 0 to 1: with your back to such a fence there is no room behind you at all, so there the view goes up over your head instead of into it, and looks down a little
-//   makeEase()                              .step(dt, to) -> metres: in and out as something with weight moves, never at once
-export const BACK = { broad: 0.36, side: [0.08, 0.95], off: 0.32, thin: 0.42, ends: 0.55, least: 0.3, over: 0.3, margin: 0.24, spread: 0.26, round: [0.3, 0.62], per: 3.1, in: 17, out: 4.2 };
+//   makeEase()                              .step(dt, to, nearer) -> metres: in and out as something with weight moves, never at once (nearer: how briskly in; BACK.soft where nothing solid asks for it)
+export const BACK = { broad: 0.36, side: [0.08, 0.95], off: 0.32, thin: 0.42, ends: 0.55, least: 0.3, over: 0.3, margin: 0.24, spread: 0.26, round: [0.3, 0.62], per: 3.1, in: 17, out: 4.2, soft: 7 };
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export function pastThings(shapes, head, dir, want) {
   const B = BACK, fl = Math.hypot(dir.x, dir.z); if (fl < 0.05) return want; const ux = dir.x / fl, uz = dir.z / fl, W = want * fl; let out = W;
@@ -43,4 +43,4 @@ export function pastGround(height, head, dir, want) {
   let was = 1; for (let i = 1, n = Math.ceil(want / 0.2); i <= n; i++) { const t = want * i / n, c = head.y + dir.y * t - BACK.over - height(head.x + dir.x * t, head.z + dir.z * t); if (c < 0) return Math.max(BACK.least, want * (i - 1 + Math.max(0, was) / (Math.max(0, was) - c)) / n); was = c; }
   return want;
 }
-export function makeEase(at = 2.6) { const E = { at, v: 0, set(v) { E.at = v; E.v = 0; }, step(dt, to) { const n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n; for (let i = 0; i < n; i++) { const w = to < E.at ? BACK.in : BACK.out; E.v += (w * w * (to - E.at) - 2 * w * E.v) * h; E.at += E.v * h; } if (Math.abs(E.at - to) < 1e-4 && Math.abs(E.v) < 1e-3) { E.at = to; E.v = 0; } return E.at; } }; return E; }
+export function makeEase(at = 2.6) { const E = { at, v: 0, set(v) { E.at = v; E.v = 0; }, step(dt, to, nearer = BACK.in) { const n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n; for (let i = 0; i < n; i++) { const w = to < E.at ? nearer : BACK.out; E.v += (w * w * (to - E.at) - 2 * w * E.v) * h; E.at += E.v * h; } if (Math.abs(E.at - to) < 1e-4 && Math.abs(E.v) < 1e-3) { E.at = to; E.v = 0; } return E.at; } }; return E; }

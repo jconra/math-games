@@ -108,8 +108,8 @@ export function makeSeeThrough() {
     beyond(from, dir, want) {
       let W = want; const a = [from.x, from.y, from.z], c = [a[0] + dir.x, a[1] + dir.y, a[2] + dir.z];
       for (const q of all) {
-        if (!q.mine || q.up || Math.hypot(q.x - a[0], q.z - a[2]) > q.len * 0.75 + want + 1) continue; const L = []; for (const { p, b } of partsIn(q.B)) { const g = through(p, b.matrixWorld.elements, a, c, SEEN.off * 0.5); if (g && g[1] > 0) L.push(g); } L.sort((p, r) => p[0] - r[0]); if (!L.length || L[0][0] > SEEN.least + (out ? SEEN.keep : -SEEN.keep)) continue;
-        let g1 = L[0][1]; for (const [p, r] of L) if (p <= g1 + 0.3) g1 = Math.max(g1, r); if (g1 + SEEN.clear > W && g1 + SEEN.clear < SEEN.far) W = g1 + SEEN.clear;
+        if (!q.mine || q.up || Math.hypot(q.x - a[0], q.z - a[2]) > q.len * 0.75 + want + 1) continue; const L = []; for (const { p, b } of partsIn(q.B)) { const g = through(p, b.matrixWorld.elements, a, c, SEEN.off); if (g && g[1] > 0) L.push(g); } L.sort((p, r) => p[0] - r[0]); if (!L.length || L[0][0] > SEEN.least + (out ? SEEN.keep : 0)) continue;          // (measured as `past` does it: what is too near for the view to stand before it, it stands beyond, and there is nothing between the two)
+        let g1 = L[0][1]; for (const [p, r] of L) if (p <= g1 + 0.3) g1 = Math.max(g1, r); const far = g1 + SEEN.clear - SEEN.off / 2; if (far > W && far < SEEN.far) W = far;
       }
       out = W > want; return W;
     },

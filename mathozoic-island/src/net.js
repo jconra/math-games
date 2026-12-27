@@ -54,7 +54,7 @@ export function makeNets(G, had = [], { K }) {
   function thrown({ from, at: to, d, per }) { const F = launch({ from, at: to, per, d, r: 0.12 }), n = add({ s: 'fly', F, turn: 0, aim: [...to] }); n.x = to[0]; n.z = to[2]; n.N.open(F.p, F.v, 0, 0); n.m.lay(); play('net opens', V.set(...from).clone()); return n; }
   // over an animal: the island says whether it holds it
   function over(n, a) {
-    n.id = a.id; n.air = n.t; n.t = 0; n.still = 0; n.down = { p: [...n.F.p], v: [...n.F.v], t: 0 }; const why = holds(a); if (why) { n.s = 'slide'; n.side = Math.sign((me.pos.x - a.x) * Math.cos(a.heading) - (me.pos.z - a.z) * Math.sin(a.heading)) || 1; n.why = why; if (why === 'big') carry.word('Too big for a net'); return; }
+    n.id = a.id; n.air = n.t; n.t = 0; n.still = 0; n.down = { p: [...n.F.p], v: [...n.F.v], t: 0 }; const why = holds(a) || (list.some((q) => q !== n && q.id === a.id && q.s === 'over') ? 'held' : '') /* (one lies over it already: this one slides off) */; if (why) { n.s = 'slide'; n.side = Math.sign((me.pos.x - a.x) * Math.cos(a.heading) - (me.pos.z - a.z) * Math.sin(a.heading)) || 1; n.why = why; if (why === 'big') carry.word('Too big for a net'); return; }
     n.s = 'over'; n.sure = n.held = false; n.meat = !!a.meat; n.name = a.name; T.net(a.id);
   }
   const falls = (n, v = n.F ? n.F.v.map((q) => q * 0.25) : [0, 0, 0]) => { n.s = 'fall'; n.t = 0; n.still = 0; n.N.let(v); };

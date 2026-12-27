@@ -4,7 +4,9 @@
 //   begins({ on, job, arms, open, busy, may, far, speed })     an egg that is ready begins as you stand at it: not under a rider, nor beside an open page, a question, or any work you are at (gather.js busy)
 //   takes({ egg, hatching })                 an incubator has room: no egg in it, and none that is hatching there, though that one is written down as yours already
 //   carriedOff({ on, waits, held, far })     somebody or something took you away from it: 'wait' (it is in its shell still), 'end' (it is out: it is set down, and comes to you), or null
-export const NEAR = 1.5, STILL = 0.9, AWAY = 6;
+//   tells({ told, on, here, due, may })      an egg whose time has come is told of once: 'seen' (it hatches here, before you), 'say' (it has been due for a moment, and nothing has begun), or null: not yet, or told already
+export const NEAR = 1.5, STILL = 0.9, AWAY = 6, SOON = 0.4;
+export const tells = ({ told, on, here, due, may = true }) => (told ? null : on && here ? 'seen' : !on && due > SOON && may ? 'say' : null);
 export const leads = ({ on, waits, job = null, arms = null }) => !!on && !(waits && (job || arms));
 export const watched = ({ on, waits, job = null }) => (job ? 'job' : on && !waits ? 'hatch' : null);
 export const begins = ({ on, job = null, arms = null, open = false, busy = false, may = true, far, speed }) => !on && !job && !arms && !open && !busy && !!may && far < NEAR && speed < STILL;

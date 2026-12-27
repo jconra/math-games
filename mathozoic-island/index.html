@@ -13,6 +13,8 @@
   const show = window.__oops = (msg) => { let b = document.getElementById('oops'); if (!b) { b = document.createElement('pre'); b.id = 'oops'; (document.body || document.documentElement).append(b); } b.textContent += msg + '\n'; };
   addEventListener('error', (e) => show('Error: ' + (e.message || e.error) + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')));
   addEventListener('unhandledrejection', (e) => show('Error: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
+  // a file that does not come because the connection drops for a moment (a phone on the move) is asked for twice more, a second and three seconds later
+  const real = window.fetch; window.fetch = async (q, o) => { for (let i = 0; ; i++) try { return await real.call(window, q, o); } catch (e) { if (i > 1 || (e && e.name === 'AbortError') || ((o && o.method) || (q && q.method) || 'GET') !== 'GET') throw e; await new Promise((go) => setTimeout(go, 1000 + 2000 * i)); } };
 })();
 </script>
 <script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.158.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.158.0/examples/jsm/" } }</script>

@@ -2,7 +2,7 @@
 // never jumps), or through your own eyes. V changes it at any time, indoors and out; the change is a short glide.
 import * as THREE from 'three';
 import { makeChase, CAM } from '../../pi-nebula/src/chase.js';
-import { pastThings, pastWalls, pastGround, pastFence, riseBy, FENCE, makeEase } from './behind.js?v=2';
+import { pastThings, pastWalls, pastGround, pastFence, riseBy, FENCE, BACK, makeEase } from './behind.js?v=2';
 // eye: over the feet, metres; side: to the right of you (or to the left, where there is no room), near and far: the closer behind you it has to
 // stand, as in a small room, the further to the side and the higher, so that you are never in the way of your own view; close: how near and far
 // that is; gone: you are drawn whole down to the first of these distances and not at all at the second; tilt, turn: radians a dragged point;
@@ -15,7 +15,7 @@ export function makeView({ camera, ways }) {
   let looking = false; const none = { reach: (a, b, l) => (looking ? ways.reach(a, b, l) : l), solidAt: (x, y, z) => looking && ways.solidAt(x, y, z) };
   const chase = makeChase(camera, none), ease = makeEase(CAM.dist), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), eye = new THREE.Vector3(), p1 = new THREE.Vector3(), to = new THREE.Vector3(), right = new THREE.Vector3(), head = new THREE.Vector3(), back = new THREE.Vector3(), m = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), around = [], fences = [], rise = makeEase(0);
   const V = { chase, own: false, over: false, lean: 0, k: 0, pitch: 0, side: 0, hand: 1, near: CAM.dist, body: 1, get yaw() { return chase.yaw; }, set yaw(v) { chase.yaw = v; }, get back() { return ease.at; }, get bodyShown() { return V.body > 0; }, eye };
-  let fresh = true;
+  let fresh = true, left = 0;
   V.snap = (feet, heading) => { looking = true; chase.snap(feet, heading); looking = false; chase.yaw = heading; V.pitch = 0; V.k = V.own ? 1 : 0; V.side = 0; fresh = true; };
   V.turnTo = (own) => { if (own === V.own) return; V.own = own; if (own) V.pitch = 0; else { chase.pitch = CAM.pitch; } };
   // feet: where you stand; y: the height you are drawn at (steps eased); look: { dx, dy } dragged; zoom: the wheel; people: the others, whom the
@@ -29,10 +29,10 @@ export function makeView({ camera, ways }) {
     back.set(0, 0, 1).applyQuaternion(camera.quaternion); q1.copy(camera.quaternion); head.copy(camera.position).addScaledVector(back, -chase.near);
     const want = ways.beyond && !V.own ? ways.beyond(head, back, usual) : usual; around.length = fences.length = 0; for (const s of ways.behind?.(head.x, head.z, want > CAM.dist * 1.6 ? Math.ceil(want) : 0) || []) (s.wall ? fences : around).push(s); for (const p of people) around.push({ x: p.x, z: p.z, r: 0.25, thin: true, top: p.y + 1.75 });
     let room = Math.min(pastWalls(ways.wallsOnly || ways.reach, head, back, want, ways.solidAt), pastThings(around, head, back, want)); if (ways.ground) room = Math.min(room, pastGround(ways.ground, head, back, want)); if (limit) room = Math.max(0.2, Math.min(room, limit(head, back, want)));
-    if (want > usual && room < want - 0.2) room = Math.min(room, usual); if (ways.past) room = Math.min(room, ways.past(head, back, room));
+    const solid = room; left = want > usual ? 0.9 : left - dt; if (want > usual && room < want - 0.2) room = Math.min(room, usual); if (ways.past) room = Math.min(room, ways.past(head, back, room));
     // (a wall of logs or stones close behind you: the view stays on your side of it, and goes up over your head where there is no room behind it: behind.js)
     const fence = pastFence(fences, head, back, want), up = fence < room ? riseBy(fence) : 0; room = Math.min(room, fence);
-    if (fresh) { fresh = false; ease.set(room); rise.set(up); } const r = ease.step(dt, room), c = clamp((r - VIEW.close[0]) / (VIEW.close[1] - VIEW.close[0]));
+    if (fresh) { fresh = false; ease.set(room); rise.set(up); } const r = ease.step(dt, room, left > 0 && Math.min(solid, fence) > want - 0.02 ? BACK.soft : BACK.in) /* (you walk away from your own animal, beyond which the view stood: it comes in past it without a rush; before anything solid it is as quick as ever) */, c = clamp((r - VIEW.close[0]) / (VIEW.close[1] - VIEW.close[0]));
     // the shoulder: moved to the right as far as there is room for it, or to the left where there is more there
     p1.copy(head).addScaledVector(back, r); const high = rise.step(dt, up); p1.y += mix(...VIEW.lift, c) + (V.lift || 0) /* (on an animal's back: mount.js) */ + FENCE.up * high; if (high > 1e-3) q1.multiply(q0.setFromAxisAngle(to.set(1, 0, 0), -FENCE.tilt * high * clamp(1 - 2 * Math.max(0, back.y)))); right.set(1, 0, 0).applyQuaternion(q1).setY(0).normalize(); const side = mix(...VIEW.side, c), free = (s) => { to.copy(p1).addScaledVector(right, s * (side + 0.2)).sub(head); const l = to.length(); to.divideScalar(l); if (ways.reach(head, to, l) < l - 1e-3) return 0; back.copy(right).multiplyScalar(s); return Math.max(0, Math.min(side, ways.reach(p1, back, side + 0.24) - 0.24)); };
     let a = free(V.hand); if (a < side * 0.6) { const b = free(-V.hand); if (b > a + 0.15) { V.hand = -V.hand; a = b; } } else if (V.hand < 0 && free(1) > side * 0.95) { V.hand = 1; a = side; }

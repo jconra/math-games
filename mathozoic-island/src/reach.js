@@ -42,7 +42,7 @@ export const SEE = { reach: 1.4, turn: 1.05, keep: 0.3, more: 0.25, at: 0.4 };
 export function sideOf(t, x, z) { const [m, ox, oz] = inside(t, x, z, 0); return [-m, -ox, -oz]; }
 const same = (a, b) => Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.z - b.z) < 1e-6;
 export function inFront({ me, yaw, things, shapes = [], was = null, S = SEE }) {
-  let best = null, least = Infinity;
+  let best = null, least = Infinity, other = null, low = Infinity, first = false;
   for (const t of things) {
     const on = was && was.kind === t.kind && was.id === t.id, [gap, ux, uz] = sideOf(t, me.x, me.z); if (gap > (t.reach ?? S.reach) + (on ? S.more : 0)) continue;
     // (how far round its nearer side is: a wide thing beside you is looked at sooner than a thin one. Water you stand in is all round you)
@@ -52,9 +52,11 @@ export function inFront({ me, yaw, things, shapes = [], was = null, S = SEE }) {
     // (s.face: an animal's head or neck, stops.js. It stops you, and hides nothing: seen from the front, its own head is before all the rest of it)
     // (nor does the rest of an animal hide what of it you can use: its mouth from behind its hips)
     if (gap > 0.3 && shapes.some((s) => !s.face && !(t.beast != null && s.beast === t.beast) && !same(s, t) && !(t.past && String(s.id).startsWith(t.past)) && between2(s, me.x, me.z, me.x + ux * gap, me.z + uz * gap))) continue;
-    const far = Math.max(0, gap) + 0.7 * (by ? Math.min(off, S.turn) : off) + (t.last || 0) - (on ? S.keep : 0); if (far < least) { least = far; best = t; }
+    const far = Math.max(0, gap) + 0.7 * (by ? Math.min(off, S.turn) : off) + (t.last || 0) - (on ? S.keep : 0) + (feet && !by && off > S.turn + (on ? 0.2 : 0) ? 9 : 0) /* (behind your heels: only when nothing before you has a sign) */; if (far < least) { least = far; best = t; }
+    // (t.first: one that sleeps, and you have food for it: it comes before whatever lies loose about you, and before nothing else)
+    if (t.first) first = true; if (far < low && !(t.kind === 'heap' || (t.kind === 'loose' && t.what))) { low = far; other = t; }
   }
-  return best;
+  return first ? other : best;
 }
 // (does a line from a to b go through a shape? A tenth of a metre at a time: they are all near)
 function between2(s, ax, az, bx, bz) { const l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(l / 0.1)); for (let i = 1; i < n; i++) if (inside(s, ax + (bx - ax) * i / n, az + (bz - az) * i / n, 0)[0] > 0.02) return true; return false; }

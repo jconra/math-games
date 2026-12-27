@@ -16,7 +16,7 @@ let file = null, got = null; export const load = () => (file ||= new GLTFLoader(
   let o = null; g.scene.updateMatrixWorld(true); g.scene.traverse((q) => { if (q.isMesh) o = q; }); const from = o.geometry, geo = new THREE.BufferGeometry(), n = from.attributes.position.count, part = from.attributes._part, SI = new Uint16Array(n * 4), SW = new Float32Array(n * 4);
   for (const k of ['position', 'normal', 'uv']) { const A = from.attributes[k], out = new Float32Array(n * A.itemSize); for (let i = 0; i < n; i++) for (let j = 0; j < A.itemSize; j++) out[i * A.itemSize + j] = A[['getX', 'getY'][j] || 'getZ'](i); geo.setAttribute(k, new THREE.BufferAttribute(out, A.itemSize)); }
   for (let i = 0; i < n; i++) { SI[i * 4] = part.getX(i); SW[i * 4] = 1; } geo.setIndex(from.index); geo.applyMatrix4(o.matrixWorld); geo.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4)); geo.computeBoundingSphere(); geo.computeBoundingBox(); geo.userData.kept = true; const map = o.material.map; if (map) map.anisotropy = 4; got = { geo, map }; return got;
-}));
+}).catch((e) => { file = null; throw e; } /* (it did not come: it is asked for again) */));
 // (its paint; the mud on its feet and up its legs, thick below and in splashes above, some on the drill; the lamps at its sides, dark without power)
 function paint(lit) {
   const m = new THREE.MeshStandardMaterial({ map: got.map, roughness: 0.75, metalness: 0.1, side: THREE.DoubleSide }); m.onBeforeCompile = (sh) => {
