@@ -24,7 +24,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => 
 
 export async function make(G) {
   const { isle, me, partner, view, carry, gather, sounds, input, scene, ways } = G, S = G.of.stations, tame = G.of.tame?.S, had = G.had || {}, ask = gather.ask, V = new THREE.Vector3(), W = new THREE.Vector3(), L = makeLift(me), play = (n, at, o = {}) => sounds.play(n, { at: at?.clone ? at.clone() : at, ...o }); if (!S || !tame || !isle.nests) return {};
-  const R = makeRecord(had), { log, kin } = R, seen = new Set(had.seen || []), last = had.last || {}; let arms = had.arms || null, J = null, mesh = null, told = !!had.told, cried = false, looked = 0, warned = 0, given = false, wait = 1.5, tries = 0, since = 0; const day = () => carry.needs?.day ?? 1, saved = () => G.saved();
+  const R = makeRecord(had), { log, kin } = R, seen = new Set(had.seen || []), last = had.last || {}; let arms = had.arms || null, J = null, mesh = null, told = !!had.told, cried = false, looked = 0, warned = 0, given = false, asked = 0, wait = 1.5, tries = 0, since = 0; const day = () => carry.needs?.day ?? 1, saved = () => G.saved();
   const name = (k, f) => isle.nests.name(k, f), egg = (kind) => { const q = isle.nests.egg(kind), m = new THREE.Mesh(q.geometry, q.material); m.castShadow = m.receiveShadow = true; m.name = 'egg'; scene.add(m); return m; }, sizeOf = (kind) => ({ wide: EGGS[kind].long * 0.78 + 0.02, thick: EGGS[kind].wide * 0.36 });
   const free = () => S.all('incubator').some((b) => takes({ egg: b.data.egg, hatching: H.b === b })), standing = () => S.all('incubator').length > 0;
 
@@ -128,7 +128,8 @@ export async function make(G) {
   // (free ground beside you: nothing standing there, no water; at the lab's door while you are in the lab)
   function beside() { if (atLab(G.lab, me.pos)) return doorSpot(G.lab); for (let i = 0; i < 16; i++) { const a = me.heading + Math.PI / 2 + i * Math.PI / 4, r = i < 8 ? 1.3 : 2.2, x = me.pos.x + Math.sin(a) * r, z = me.pos.z + Math.cos(a) * r; if (!atLab(G.lab, { x, z }) && isle.waterDepthAt(x, z) < 0.1 && !ways.near(x, z).some((s) => inside(s, x, z, 0.35)[0] > 0)) return { x, z }; } return { x: me.pos.x + 1, z: me.pos.z + 1 }; }
   function trial(dt) {
-    if ((wait -= dt) > 0) return; const [k, q] = (G.address?.get('egg') || '').split(':'), [bk, bg] = (G.address?.get('baby') || '').split(':'); if (EGGS[k] && !tries) { const b = S.all('incubator').find((c) => !c.data.egg); if (b && q != null) b.data.egg = { kind: k, form: 0, sex: 1, warm: likes(k, 1), gone: EGGS[k].days * +q, turned: +q >= 1 ? day() : 0, roll: 0, token: k + '-try' + Math.floor(Math.random() * 1e6) }; else E.give(k); }
+    if ((wait -= dt) > 0) return; const off = +(G.address?.get('power') || 0) > 0 && S.all('incubator')[0]; if (off && !S.powered(off) && ++asked < 5) { G.of.power?.want?.(off.id, true); wait = 0.4; return; }          // (?built=incubator with ?power: switched on as well)
+    const [k, q] = (G.address?.get('egg') || '').split(':'), [bk, bg] = (G.address?.get('baby') || '').split(':'); if (EGGS[k] && !tries) { const b = S.all('incubator').find((c) => !c.data.egg); if (b && q != null) b.data.egg = { kind: k, form: 0, sex: 1, warm: likes(k, 1), gone: EGGS[k].days * +q, turned: +q >= 1 ? day() : 0, roll: 0, token: k + '-try' + Math.floor(Math.random() * 1e6) }; else E.give(k); }
     given = !EGGS[bk] || Object.keys(kin).length > 0; if (!given) { wait = 4; tries++; const w = beside(); isle.nests.hatch({ token: 'try' + Math.floor(Math.random() * 1e6), kind: bk, form: 0, sex: 1, x: w.x, z: w.z, heading: 0, who: 0, grow: +(bg || 0) }); if (tries > 3) given = true; }
   }
   function step(dt) {
