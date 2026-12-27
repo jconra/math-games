@@ -13,8 +13,8 @@ import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { ItemView } from '../../labs/holo-ui/items.js?v=5';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { rowsFor, takes, most, coming, lying, recipe, saysOf, needsOf, wantsOf, sizeFor, cells } from './batch.js?v=2';
-import { askBatch } from './stationsum.js?v=1';
-import { many, word } from './say.js?v=1';
+import { askBatch } from './stationsum.js?v=2';
+import { many, word } from './say.js?v=2';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (k) => k * k * (3 - 2 * k), NONE = { x: 0, y: 0, mag: 0 }, cap = (s) => s[0].toUpperCase() + s.slice(1);
 export function makeStation(S) {

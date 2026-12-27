@@ -14,7 +14,7 @@ import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
 import { levelHere } from '../../mathwood-valley/src/levels/model.js';
 import { RULES } from './rules.js?v=10';
 import { makePlans, TIERS, tierOf, eachOf, handy, rankOf, betterOf } from './plans.js?v=3';
-import { makeAbove } from './above.js?v=5';
+import { makeAbove } from './above.js?v=6';
 import { makeBuild } from './build.js?v=7';
 import { hides, nameOf } from './fencesum.js?v=6';
 import { tooThick } from './reach.js?v=10';

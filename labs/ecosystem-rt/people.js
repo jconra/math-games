@@ -15,11 +15,11 @@
 // NOTHING COMES INTO THE LAB, ever: its ground is the simulation's own closed ring (physics.js clearingPosts), and someone on it is nobody's prey.
 import { SPECIES } from './species.js?v=37';
 import { TICK, TPD, secs } from './world.js?v=36';
-import { IDLE, WANDER, REST, FLEE, STALK, CHASE, FIGHT, COURT, FEED, GUARD, RIVAL, SHOW, BOUT, CALLING } from './animals.js?v=38';
-import { stop, steer, wake, die, hookMinds, CAUGHT } from './behaviour.js?v=38';
+import { IDLE, WANDER, REST, FLEE, STALK, CHASE, FIGHT, COURT, FEED, GUARD, RIVAL, SHOW, BOUT, CALLING } from './animals.js?v=39';
+import { stop, steer, wake, die, hookMinds, CAUGHT } from './behaviour.js?v=39';
 import { inObstacle } from './physics.js?v=36';
 import { CALL_GROUND, CALL_WARNING } from './runlog.js?v=37';
-import { paceFor, creep, round } from './tame.js?v=2';
+import { paceFor, creep, round } from './tame.js?v=3';
 import { makeGround, SPAN } from './labground.js?v=1';
 import { MIND, WORD, lifeOf } from './mindrules.js?v=1';
 export { MIND, WORD, lifeOf };

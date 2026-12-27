@@ -14,7 +14,7 @@ import { makeKnock } from './knock.js?v=1';
 import { makeCot, loadDanger } from './cot.js?v=1';
 import { makeLeft } from './leftpack.js?v=1';
 import { makeBigOne } from './bigone.js?v=1';
-import { PACK } from './quality.js?v=11';
+import { PACK } from './quality.js?v=12';
 import { makeHunted } from './hunted.js?v=1';
 import { makeHurtPose } from './hurtpose.js?v=1';
 
@@ -23,6 +23,13 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Ma
 export const through = (runs, a, b) => { for (const r of runs) for (const p of r.pieces) { if (!p.built || (p.gate && p.open)) continue; const ex = p.b[0] - p.a[0], ez = p.b[2] - p.a[2], dx = b.x - a.x, dz = b.z - a.z, o1 = ex * (a.z - p.a[2]) - ez * (a.x - p.a[0]), o2 = ex * (b.z - p.a[2]) - ez * (b.x - p.a[0]), o3 = dx * (p.a[2] - a.z) - dz * (p.a[0] - a.x), o4 = dx * (p.b[2] - a.z) - dz * (p.b[0] - a.x); if (o1 * o2 < 0 && o3 * o4 < 0) return p; } return null; };
 // (what a blow from an animal does: the mouth where it is drawn, its size, and somebody: does it reach him?)
 export const reaches = (mouth, len, p) => Math.hypot(mouth.x - p.x, mouth.z - p.z) < 0.75 + Math.min(1.9, len * 0.14);
+
+// (how fast the island's clock goes while your eyes are shut, with so many hours left: an hour of it is 75 seconds)
+export const paceOf = (left) => Math.max(20, Math.min(500, left * 150));
+
+// (a blow takes your hands off whatever they were at, and so does lying down on the cot: every part lets go as it does for the view from above (systems.js aside: what was paid for is finished or given back). The
+// page of settings stays as it is. One that cannot let go does not keep the others from it)
+export function letGoOf(of, build, oops = console.error) { for (const [name, s] of Object.entries(of)) if (name !== 'danger' && name !== 'settings') try { s?.aside?.(); } catch (e) { oops(e); } try { build?.stop?.(); } catch (e) { oops(e); } }
 
 export async function make(G) {
   const { isle, sounds, carry, me, partner, people, gather, lab: L, address: Q } = G, had = G.had && typeof G.had === 'object' ? G.had : {}, num = (v, or) => (Number.isFinite(v) ? v : or), vital = carry.vital, C = DANGER, fns = [], tell = (e) => { for (const f of [...fns]) f(e); };
@@ -54,12 +61,14 @@ export async function make(G) {
   // ---- a blow ----
   let fell = false, packed = 0; const doorstep = () => ({ x: L.x + L.out[0] * 13.6, z: L.z + L.out[1] * 13.6, turn: 0 });
   const inside = (p) => G.indoors(p), safe = (p) => Math.hypot(p.x - L.x, p.z - L.z) < 13.2, P = (who) => (who === 1 ? partner : me);
+  const letGo = () => { letGoOf(G.of, G.base?.build); if (carry.open) carry.own.show?.(false); gather.letGo?.(); };
   function hurt(n, { from = null, push = 1, who = 0, why = '' } = {}) {
     if (scare() === 'friendly' && why === 'animal') return false; const F = from || { x: P(who).pos.x + Math.sin(P(who).heading), z: P(who).pos.z + Math.cos(P(who).heading) };
     if (who === 1) { if (mate.down) return false; mate.health = Math.max(0, mate.health - n * C.mate.harm); if (mate.health <= 0) { mate.down = true; mate.at = t; } sounds.say(mate.down ? 'im hurt' : 'ow', { at: head }); tell({ what: 'hit', n, who, down: mate.down }); G.saved(); return true; }
-    if (K.busy || safeFor > 0) return false; vital.health = Math.max(0, vital.health - n); safeFor = C.hit.safe; dirty(); const down = vital.health <= 0; sounds.play('knocked down', { at: me.pos, k: down ? 1 : 0.5 });
+    if (K.busy || safeFor > 0) return false; letGo();          // (first of all: what is given back then is in the pack with the rest)
+    vital.health = Math.max(0, vital.health - n); safeFor = C.hit.safe; dirty(); const down = vital.health <= 0; sounds.play('knocked down', { at: me.pos, k: down ? 1 : 0.5 });
     // (what it comes to is written down this moment, and shown as the eyes close: a page shut meanwhile has lost nothing and won nothing)
-    if (down) { fell = true; const at = safe(me.pos) || inside(me.pos) ? doorstep() : { x: me.pos.x, z: me.pos.z, turn: me.heading + 2.4 }; packed = left.leave(at, at.turn, { later: true }); vital.health = C.down.wake; vital.food = Math.max(vital.food, C.down.food); vital.drink = Math.max(vital.drink, C.down.food); if (mate.down || mate.health < C.mate.helped) { mate.down = false; mate.health = C.mate.helped; } } if (carry.open) carry.own.show?.(false); gather.letGo?.(); K.push(F, push, down); tell({ what: 'hit', n, who, fell: down }); if (!down && restless < t) { restless = t + 6; sounds.say('look out', { at: head }); } G.saved(); return true;
+    if (down) { fell = true; const at = safe(me.pos) || inside(me.pos) ? doorstep() : { x: me.pos.x, z: me.pos.z, turn: me.heading + 2.4 }; packed = left.leave(at, at.turn, { later: true }); vital.health = C.down.wake; vital.food = Math.max(vital.food, C.down.food); vital.drink = Math.max(vital.drink, C.down.food); if (mate.down || mate.health < C.mate.helped) { mate.down = false; mate.health = C.mate.helped; } } K.push(F, push, down); tell({ what: 'hit', n, who, fell: down }); if (!down && restless < t) { restless = t + 6; sounds.say('look out', { at: head }); } G.saved(); return true;
   }
   M.on((e) => {
     if (K.on === 'dark' || K.on === 'shut') return;          // (hours go by in a moment then: nothing of them is heard, and no wall is tried)
@@ -85,7 +94,8 @@ export async function make(G) {
   }
   const K = makeKnock(G, { spot, slept }); K.woke = (how) => { M.down(false); setTimeout(() => sounds.say(how === 'fell' ? 'easy now' : 'its morning', { at: head }), 900); tell({ what: 'woke', how }); };
   // (so many hours at once: the island runs on as fast as it can behind closed eyes, and then at its own pace again)
-  function pass(h) { const to = ((isle.hour ?? 0) + h) % 24, t0 = performance.now(); let last = isle.hour ?? 0, left = h; isle.setSpeed(500); return new Promise((done) => { const see = () => { const now = isle.hour ?? 0, d = (now - last + 24) % 24; if (d < 12) { left -= d; last = now; } if (left <= 0.05 || performance.now() - t0 > 9000) { isle.setSpeed(1); done(to); } else setTimeout(see, 30); }; see(); }); }
+  // (so many hours go by in about two seconds: fast, and slower the less there is left, so that a slow picture does not run hours past it)
+  function pass(h) { const to = ((isle.hour ?? 0) + h) % 24, t0 = performance.now(); let last = isle.hour ?? 0, left = h; return new Promise((done) => { const see = () => { const now = isle.hour ?? 0, d = (now - last + 24) % 24; if (d < 12) { left -= d; last = now; } if (left <= 0.05 || performance.now() - t0 > 9000) { isle.setSpeed(1); done(to); } else { isle.setSpeed(paceOf(left)); setTimeout(see, 30); } }; see(); }); }
 
   // ---- mending, by the island's own hours ----
   function mend() { const h = hour(); if (h == null) return; if (hours == null || K.busy) hours = h; const d = (h - hours + 24) % 24; hours = h; if (d <= 0 || d > 3) return; if (vital.food > C.mend.fed && vital.drink > C.mend.fed && vital.health < 100) { const a = Math.round(vital.health); vital.health = Math.min(100, vital.health + C.mend.hour * d); if (Math.round(vital.health) !== a) dirty(); } if (!mate.down) mate.health = Math.min(100, mate.health + C.mend.hour * d); }
@@ -95,19 +105,20 @@ export async function make(G) {
     here(p, out) { if (K.busy) return; if (mate.down) out.push({ kind: 'mate', id: 'mate', x: partner.pos.x, z: partner.pos.z, r: 0.3, reach: 1.9, last: 0, use: true, by: J }); if (bedtime() && Math.hypot(cot.at.x - p.x, cot.at.z - p.z) < 3) out.push({ kind: 'cot', id: 'cot', x: cot.at.x, z: cot.at.z, r: 0.42, reach: 1.7, last: 0.2, use: true, by: J }); },
     sign(q, B) { if (q.kind === 'cot') { const no = J.why(); B.text = no || 'Sleep till morning'; B.dull = !!no; B.at = cot.at.clone().setY(cot.at.y + 0.95); return B; } B.text = 'Help up'; B.at = partner.pos.clone().setY(partner.pos.y + 1.35); return B; },
     why: () => (S.here().some((m) => Math.hypot(m.x - L.x, m.z - L.z) < C.sleep.near) ? 'Not with something outside' : ''),
-    use(q) { if (q.kind === 'cot') { if (!J.why()) K.sleep(); return; } mate.down = false; mate.health = C.mate.helped; sounds.say('thanks', { at: head }); G.saved(); },
+    use(q) { if (q.kind === 'cot') { if (!J.why()) lieDown(); return; } mate.down = false; mate.health = C.mate.helped; sounds.say('thanks', { at: head }); G.saved(); },
     before(dt, o) { const k = K.before(dt); if (k) return { ...o, ...k }; if (vital.health < C.low.under && !G.of.tame?.mount?.on) { o.move = { ...o.move, mag: Math.max(o.move.mag > 0.08 ? 0.1 : 0, o.move.mag * C.low.slow) }; if (vital.health < C.low.under * 0.5) o.run = false; } return null; },
     mate() { if (K.on === 'dark' || K.on === 'wake' || K.on === 'up') { const s = spot(); return { to: null, v: 0, face: s.mateHeading, look: s.eye }; } return mate.down || sat.on ? { to: null, v: 0, face: null, look: mate.down ? me.pos : null } : null; }, update() {}, get busy() { return K.busy; },
   }; const hunted = makeHunted(G, { M, may: () => scare() !== 'friendly', tell }); gather.more.unshift(J); gather.more.push(left, hunted);          // (first of all: a blow comes before whatever you were at)
+  const lieDown = () => { letGo(); K.sleep(); };
   const bedtime = () => { const h = hour(); return h != null && scare() !== 'friendly' /* (there it is always day) */ && (h >= C.sleep.from || h < C.sleep.till); };
 
   // (it was closed with you on the ground: what was lost is written down already, and you wake where you would have)
   if (had.fell) { fell = true; K.wake(); }
 
   const S = {
-    get holds() { return K.busy; }, seed, K, cot, left, hunted, get night() { return tonight(); }, here: () => isle.hunters(L.x, L.z, 90), safe, hurt, heal(n) { vital.health = Math.min(100, vital.health + n); dirty(); }, on(fn) { fns.push(fn); return () => fns.splice(fns.indexOf(fn), 1); }, pass, mate, get health() { return vital.health; }, get busy() { return K.busy; }, force(kind) { fixed = kind; called = null; }, sleep: () => K.sleep(),
+    get holds() { return K.busy; }, seed, K, cot, left, hunted, get night() { return tonight(); }, here: () => isle.hunters(L.x, L.z, 90), safe, hurt, heal(n) { vital.health = Math.min(100, vital.health + n); dirty(); }, on(fn) { fns.push(fn); return () => fns.splice(fns.indexOf(fn), 1); }, pass, mate, get health() { return vital.health; }, get busy() { return K.busy; }, force(kind) { fixed = kind; called = null; }, sleep: () => lieDown(),
     step(dt) { t += dt; safeFor = Math.max(0, safeFor - dt); if (M.setting() !== scare()) M.setting(scare()); if ((look -= dt) <= 0) { look = 0.5; if (!K.busy) nights(); mend(); } K.edge(vital.health < C.low.under ? C.low.edge * (1 - 0.5 * vital.health / C.low.under) : 0); K.step(dt); sat.update(dt, mate.down && !K.busy); cot.step(dt); left.step(dt); R.step(dt); },
-    above(dt) { t += dt; if ((look -= dt) <= 0) { look = 0.5; nights(); } },
+    above(dt) { t += dt; K.clear(dt); R.rest(); if ((look -= dt) <= 0) { look = 0.5; nights(); } },
     plain: () => ({ seed, mate: Math.round(mate.health), mateDown: mate.down, big, left: left.plain(), fell }),
   };
   return S;

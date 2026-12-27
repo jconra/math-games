@@ -17,7 +17,7 @@
 import { G } from './traits.js?v=34';
 import { SPECIES, WEAPONS } from './species.js?v=37';
 import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, SHRUB, LAYER_CAP, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=36';
-import { makeAnimal, fitMass, fitGenes, formShares, formFamily, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=38';
+import { makeAnimal, fitMass, fitGenes, formShares, formFamily, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=39';
 import { inherit, distance } from './genetics.js?v=34';
 import { overlap, overlapCircle, OB } from './physics.js?v=36';
 import { SWIM } from './wade.js?v=34';

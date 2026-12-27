@@ -9,8 +9,8 @@ import { Panel } from '../../labs/holo-ui/holo.js?v=5';
 import { drawFrame, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { HOME } from './rules_home.js?v=2';
-import { JOBS, GIFTS } from './letters.js?v=1';
-import { herdOf, tallest, giants, callIt, pictureOf, isSea } from './homeplain.js?v=2';
+import { JOBS, GIFTS } from './letters.js?v=2';
+import { herdOf, tallest, giants, callIt, pictureOf, isSea, frameOf } from './homeplain.js?v=2';
 import { makeParcel, makeBeacon } from './homelight.js?v=2';
 import { makeGifts } from './homegifts.js?v=2';
 
@@ -25,9 +25,16 @@ export function makeJobs({ G, S, world, front, saved }) {
   function hang(dt) { for (const q of [...tells]) { q.t += dt; if (q.t < 0) continue; q.p.show(q.t < q.secs); const a = live(q.at); if (a) { q.p.group.position.set(a.x, (a.y ?? 0) + q.up, a.z); const s = 2 * camera.position.distanceTo(q.p.group.position) * Math.tan(camera.fov * Math.PI / 360) / innerHeight; q.p.group.scale.setScalar(s * 1.15); q.p.group.quaternion.copy(camera.quaternion); } q.p.update(dt); if (q.t > q.secs && q.p.open <= 0) { q.p.dispose(); tells.splice(tells.indexOf(q), 1); } } }
 
   // ── the picture ── what you see just then, without any light of the instruments on it: printed small, and it floats off to a corner
-  let shot = null; const print = new Panel({ w: 300, h: 208, depth: false, order: 60, items: false, draw: (g) => { if (!snap) return; drawFrame(g, 0, 0, 300, 208, { cut: [14, 0, 14, 0], inner: 0, grid: 0, film: 0.85 }); g.drawImage(snap, 10, 10, 280, 175); write(g, 'T. rex', 150, 201, 10, { align: 'center', colour: '#ffffff' }); } }); print.speed = 5; front.add(print.group); let printed = 9;
-  function expose() {
-    const c = document.createElement('canvas'), W = 480, H = 300, src = renderer.domElement, a = src.width / src.height, cut = a > W / H ? [src.height * W / H, src.height] : [src.width, src.width * H / W]; c.width = W; c.height = H; const f = front.visible, w = world.visible; G.signs.group.visible = false; world.visible = false; renderer.render(G.scene, camera); G.signs.group.visible = true; world.visible = w; front.visible = f;
+  let shot = null; const print = new Panel({ w: 300, h: 208, depth: false, order: 60, items: false, draw: (g) => { if (!snap) return; drawFrame(g, 0, 0, 300, 208, { cut: [14, 0, 14, 0], inner: 0, grid: 0, film: 0.85 }); g.drawImage(snap, 10, 10, 280, 175); write(g, S.found?.name || 'T. rex', 150, 201, 10, { align: 'center', colour: '#ffffff' }); } }); print.speed = 5; front.add(print.group); let printed = 9;
+  // (the picture is taken from your own eyes and looks at the beast, near enough that it fills most of it; a step to the side where a trunk stands before it. The view itself is put back at once)
+  const own = { pos: new THREE.Vector3(), q: new THREE.Quaternion() }, aim = new THREE.Vector3(); function toBeast(a, part) {
+    aim.set(a.x, a.y + a.long * 0.2, a.z); const dx = a.x - me.pos.x, dz = a.z - me.pos.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, trunks = isle.near(me.pos.x + dx / 2, me.pos.z + dz / 2, d / 2 + 2).trunks; let best = null;
+    for (const s of [0, 1.4, -1.4]) { const x = me.pos.x + ux * 0.7 + uz * s, z = me.pos.z + uz * 0.7 - ux * s; let n = Math.abs(s) * 0.01; for (const t of trunks) { const k = ((t.x - x) * ux + (t.z - z) * uz) / d; if (k > 0.02 && k < 0.9 && Math.abs((t.x - x) * uz - (t.z - z) * ux) < (t.r || 0.3) + a.long * 0.2 * k) n++; } if (!best || n < best.n) best = { n, x, z }; }
+    camera.position.set(best.x, floor(best.x, best.z) + 1.9, best.z); camera.lookAt(aim); camera.fov = Math.min(own.fov, frameOf(a.long, camera.position.distanceTo(aim), part)); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  }
+  function expose(beast) {
+    const c = document.createElement('canvas'), W = 480, H = 300, src = renderer.domElement, a = src.width / src.height, cut = a > W / H ? [src.height * W / H, src.height] : [src.width, src.width * H / W]; c.width = W; c.height = H; const f = front.visible, w = world.visible; own.pos.copy(camera.position); own.q.copy(camera.quaternion); own.fov = camera.fov; if (beast) toBeast(beast, cut[1] / src.height);
+    G.signs.group.visible = false; world.visible = false; front.visible = false; renderer.render(G.scene, camera); G.signs.group.visible = true; camera.position.copy(own.pos); camera.quaternion.copy(own.q); camera.fov = own.fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); world.visible = w; front.visible = f;
     c.getContext('2d').drawImage(src, (src.width - cut[0]) / 2, (src.height - cut[1]) / 2, ...cut, 0, 0, W, H); snap = c; const small = document.createElement('canvas'); small.width = 288; small.height = 180; small.getContext('2d').drawImage(c, 0, 0, 288, 180); S.pic = small.toDataURL('image/jpeg', 0.62); print.dirty = true; print.show(true); printed = 0; saved();
   }
   // (the picture had again from the save)
@@ -60,7 +67,7 @@ export function makeJobs({ G, S, world, front, saved }) {
     },
     use(t) {
       if (t.gift) return gifts.use(t); if (!seen || seen.id !== t.job) return; const at = V.set(me.pos.x, me.pos.y + 1.3, me.pos.z).clone();
-      if (t.job === 'trex') { if (seen.d < R.trex.near) return; shot = 0; S.found = { id: 'trex', long: +seen.a.long.toFixed(1), name: callIt(seen.a.name) }; sounds.play('switch', { at }); }
+      if (t.job === 'trex') { if (seen.d < R.trex.near) return; shot = { x: seen.a.x, y: seen.a.y, z: seen.a.z, long: seen.a.long }; S.found = { id: 'trex', long: +seen.a.long.toFixed(1), name: callIt(seen.a.name) }; sounds.play('switch', { at }); }
       else if (t.job === 'leaf') { S.found = { id: 'leaf', tall: Math.round(seen.t.height) }; gifts.leaf(seen.t); tell(`${Math.round(seen.t.height)} m tall`, { x: at.x, y: at.y + 0.9, z: at.z }); sounds.play('taken', { at }); }
       else if (t.job === 'sea') { S.found = { id: 'sea', high }; tell(`The lab is ${high} m up`, { x: at.x, y: at.y + 0.6, z: at.z }, { size: 16, secs: 4 }); sounds.play('place found'); }
       else { const list = [...seen.list].sort((a, b) => Math.hypot(a.x - me.pos.x, a.z - me.pos.z) - Math.hypot(b.x - me.pos.x, b.z - me.pos.z)).slice(0, 20); S.found = { id: 'herd', n: list.length, name: seen.name }; marks = list.map((a) => a.id); list.forEach((a, i) => { const id = a.id; tell(String(i + 1), () => { const q = isle.near(a.x, a.z, 30).animals.find((b) => b.id === id) || a; return { x: q.x, y: q.y + q.long * 0.3 + 0.6, z: q.z }; }, { size: 22, wait: i * 0.42, secs: 1.4 + (list.length - i) * 0.42 + 1.6 }); soon.push([i * 0.42, () => sounds.play('right', { k: 0.5 })]); }); }
@@ -74,7 +81,7 @@ export function makeJobs({ G, S, world, front, saved }) {
       look -= dt; if (look <= 0) { look = 0.25; J.look(); marker(); } seek(dt); hang(dt); gifts.step(dt); for (let i = soon.length; i--;) if ((soon[i][0] -= dt) <= 0) soon.splice(i, 1)[0][1](); beacon?.step(dt, camera);
       if (print.group.visible) { printed += dt; if (printed > 3) print.show(false); const d = 1.4, h = 2 * d * Math.tan(camera.fov * Math.PI / 360), s = Math.min(h * 0.5 / 208, h * camera.aspect * 0.86 / 300); print.group.position.set(0, h * 0.06, -d).applyMatrix4(camera.matrixWorld); print.group.quaternion.copy(camera.quaternion); print.group.scale.setScalar(s); print.update(dt); }
     },
-    draw() { if (shot != null) { shot = null; expose(); } }, busyPrint: () => print.group.visible || tells.length > 0,
+    draw() { if (shot) { const a = shot; shot = null; expose(a); } }, busyPrint: () => print.group.visible || tells.length > 0,
   };
   const soon = [], kinds = new Set(['tyrant']);
   // (the tallest tree round the lab: looked for once, and found again by its id; a light stands over it while it is wanted)

@@ -3,10 +3,10 @@
 //   undone(data) -> { id: n } what comes back of a batch not finished      some(from, slot, n, to, fit) -> how many went over
 //   takes(r, n) -> { id: n }      most(r, stores, at, room)      works(data, dt, secs) -> [{ id, n }] done      coming(data), lying(data)      putAll(yours, box), takeFor(want, box, yours) -> { id: n } that went
 import { add, count, store, take as takeSlot } from '../../labs/holo-ui/logic.js?v=7';
-import { BUILDINGS, FROM, RECIPES } from './rules_things.js?v=2';
-import { takeOut } from './stores.js?v=1';
-import { ITEMS } from './goods.js?v=2';
-import { many, list as said } from './say.js?v=1';
+import { BUILDINGS, FROM, RECIPES } from './rules_things.js?v=3';
+import { takeOut } from './stores.js?v=2';
+import { ITEMS } from './goods.js?v=3';
+import { many, list as said } from './say.js?v=2';
 import { widthOf } from '../../labs/holo-ui/type.js?v=3';
 
 export const recipe = (id) => RECIPES.find((r) => r.id === id);

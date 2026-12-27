@@ -36,3 +36,26 @@ test('meat that does not all fit: what is taken is taken once, the rest lies the
 test('no system stands in the list twice (two branches come together line by line, and then tame, power and home ran double)', () => {
   const S = src('systems.js'), names = [...S.slice(S.indexOf('export const LIST')).matchAll(/^  \['(\w+)', \(\) => import/gm)].map((m) => m[1]); assert.ok(names.length >= 8 && names.includes('danger')); assert.deepEqual(names, [...new Set(names)]);
 });
+test('while your eyes are shut three hours are three hours, on a slow machine too: never more than a third of an hour past, and in a few seconds', () => {
+  const { paceOf } = new Function(line(D, 'paceOf') + '\nreturn { paceOf };')(); assert.match(D, /isle\.setSpeed\(paceOf\(left\)\)/);
+  for (const frame of [0.017, 0.1, 0.4]) for (const h of [3, 11]) { let left = h, secs = 0; while (left > 0.05 && secs < 20) { left -= paceOf(left) * frame / 75; secs += frame; } assert.ok(left > -0.34, frame + ': ' + left); assert.ok(secs < 7, frame + ': ' + secs + ' s'); }
+});
+test('from the blow that takes the last of it the picture is not yours, and no second blow in that moment picks you up again', () => { const K = src('knock.js'); assert.match(K, /get busy\(\) \{ return !!S && \(S\.ph !== 'hit' \|\| S\.fell\); \}/); assert.match(K, /push\(from, much = 1, fell = false\) \{\s+if \(K\.busy\) return;/); });
+test('a blow and the cot take your hands off everything, before the pack is laid down: every part lets go, a question left open is put away, one that throws keeps no other from it, and the page of settings stays', () => {
+  const { letGoOf } = new Function(line(D, 'letGoOf') + '\nreturn { letGoOf };')(), asked = [], told = [], part = (n) => ({ aside() { asked.push(n); return true; } });
+  letGoOf({ weather: {}, stations: part('stations'), orders: { aside() { asked.push('orders'); throw new Error('no'); } }, power: part('power'), danger: part('danger'), settings: part('settings') }, { stop() { asked.push('build'); } }, (e) => told.push(e.message));
+  assert.deepEqual(asked, ['stations', 'orders', 'power', 'build']); assert.deepEqual(told, ['no']); assert.doesNotThrow(() => letGoOf({}, undefined));
+  const blow = D.slice(D.indexOf('  function hurt(n'), D.indexOf('  M.on((e) =>')), at = (w) => { const i = blow.indexOf(w); assert.ok(i > 0, w); return i; }; assert.ok(at('letGo();') < at('vital.health - n') && at('letGo();') < at('left.leave(') && at('left.leave(') < at('K.push('));
+  assert.match(D, /const lieDown = \(\) => \{ letGo\(\); K\.sleep\(\); \};/); assert.equal(D.split('K.sleep()').length, 2, 'nobody lies down but by lieDown'); assert.match(src('power.js'), /if \(crank\?\.job\) crank\.stop\(\)/);
+});
+test('the dark edges fade under the plan and stay away while you are hurt, and are there again on foot', () => {
+  const made = [], el = () => { const e = { style: {}, append() {}, remove() {} }; made.push(e); return e; }, V = class { set() { return this; } copy() { return this; } }, THREE = { Vector3: V, Quaternion: V, Matrix4: V }, document = { createElement: el, body: el() };
+  const code = src('knock.js').replace(/^import .*$/gm, '').replace(/export /g, ''), { makeKnock } = new Function('DANGER', 'THREE', 'document', code + '\nreturn { makeKnock };')(DANGER, THREE, document), page = () => made[1].style.display;
+  const me = { pos: { x: 0, z: 0 }, held: false, moves: {}, c: { root: { visible: true } } }, K = makeKnock({ me, partner: {}, camera: {}, view: { yaw: 0 }, sounds: {}, walls: { move() {} } }, { spot: () => null });
+  K.push({ x: 1, z: 0 }, 1); K.edge(0.5); K.step(0.02); assert.equal(page(), 'block'); assert.equal(K.busy, false); for (let i = 0; i < 100; i++) K.clear(0.02); assert.equal(page(), 'none', 'nothing of it over the plan');
+  K.edge(0.5); K.step(0.02); assert.equal(page(), 'block', 'on foot again: still hurt'); assert.match(D, /above\(dt\) \{ t \+= dt; K\.clear\(dt\); R\.rest\(\);/);
+});
+test('no puddle goes on trembling under the plan', () => {
+  const B = src('bigone.js').replace(/^import .*$/gm, '').replace(/export /g, ''), { makeBigOne } = new Function('DANGER', B + '\nreturn { makeBigOne };')(DANGER), said = [], G = { isle: { heightAt: () => 0, weather: { shiver: (k) => said.push(k) } }, sounds: { play() {} }, me: { pos: { x: 0, z: 0 } }, camera: { position: { x: 0, y: 0 }, updateMatrixWorld() {} }, view: { yaw: 0 }, carry: {} };
+  const R = makeBigOne(G, { M: {}, runs: () => [], tell() {}, line() {}, safe: () => false, night: () => ({}) }); R.on({ what: 'step', x: 5, z: 0, kg: 6000 }); R.step(0.02); assert.ok(said.at(-1) > 0.5); R.rest(); assert.equal(said.at(-1), 0); const n = said.length; R.rest(); R.step(0.02); assert.equal(said.length, n);
+});

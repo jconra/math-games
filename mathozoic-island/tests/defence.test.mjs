@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { DEFENCE, SIDES, sideOfLab, passed, atDusk } from '../src/rules_defence.js?v=1';
-import { BUILDINGS, ELECTRIC, FENCES } from '../src/rules_things.js?v=2';
+import { BUILDINGS, ELECTRIC, FENCES } from '../src/rules_things.js?v=3';
 import { sections, powerFor, pieceOf, askWire, wires, WIRES } from '../src/wiresum.js?v=1';
 import { LOOKS, bars } from '../../labs/dino/fence.js?v=3';
 import { makeFencing } from '../../labs/dino/fencing.js?v=5';

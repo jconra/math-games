@@ -5,10 +5,10 @@ import * as THREE from 'three';
 import { Maker, T, CELL as C, modelOf } from '../../labs/holo-ui/items.js?v=5';
 import { ITEMS } from '../../labs/holo-ui/logic.js?v=7';
 import { makeFire } from '../../shared/fire/fire.js';
-import { real, worn } from './kinds.js?v=1';
-import { FIRES } from './quality.js?v=11';
+import { real, worn } from './kinds.js?v=2';
+import { FIRES } from './quality.js?v=12';
 import { DEFENCE } from './rules_defence.js?v=1';
-import { BUILDINGS } from './rules_things.js?v=2';
+import { BUILDINGS } from './rules_things.js?v=3';
 
 const F = DEFENCE.fire, V = new THREE.Vector3(), TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // (the kinds' one material in another tone: a copy of it keeps the way it reads its picture)

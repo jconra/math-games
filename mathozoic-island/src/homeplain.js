@@ -1,7 +1,7 @@
 // THE WAY HOME, WORKED OUT: plain data in, plain data out, no page and no three.js (tests/home.test.mjs). home.js, homepage.js, homejobs.js, homegifts.js and homeroom.js do what it says.
 import { has } from '../../labs/holo-ui/type.js?v=3';
 import { HOME } from './rules_home.js?v=2';
-import { READY, JOBS, NAMES, WELCOME } from './letters.js?v=1';
+import { READY, JOBS, NAMES, WELCOME } from './letters.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
 // what the save had of it, made into something this build can go on with
@@ -53,8 +53,10 @@ export const giants = (animals) => { const big = animals.filter((a) => a.kind ==
 export const callIt = (name) => { const n = String(name || '').replace(/ ?Baby$/, ''); return !n || /^Tyranno/.test(n) ? 'T. rex' : n.split(' ')[0]; };
 // what the desk calls it, once there is one, or when no T. rex lives here (null: as letters.js has it)
 export const pictureOf = (name, rexes = true) => (name ? `A picture of ${/^[AEIOU]/.test(callIt(name)) ? 'an' : 'a'} ${callIt(name)}` : rexes ? null : 'A picture of a big hunter');
+// THE PICTURE OF A BEAST so long, so far off: how wide the eye must be open (degrees, up and down) for it to fill three quarters of the picture's width; part: how much of the screen's height the picture is
+export const frameOf = (long, d, part = 1) => clamp(2 * Math.atan(long * 0.66 / Math.max(d, 1) / 1.6 / part) * 180 / Math.PI, 6, 75);
 // (the sea, not the river that comes down to it, nor a lake: `w` is what the island says of the water there)
-export const isSea = (w) => !!w && !w.fresh && w.depth > 0.25;
+export const isSea = (w) => !!w && !w.fresh && w.depth > 0.05;
 // the tallest tree one can walk to: not in the lab's yard, not in the water, not over a cliff
 export function tallest(trunks, { x, z }, ok = () => true, { from = HOME.jobs.leaf.from, to = HOME.jobs.leaf.to } = {}) { let b = null; for (const t of trunks) { const d = Math.hypot(t.x - x, t.z - z); if (d < from || d > to || (b && t.height <= b.height) || !/^(tall|crown|fig)/.test(t.kind || 'tall') || !ok(t)) continue; b = t; } return b; }
 // how much of the tree there is, so many days after it was sown (plain: tests/home.test.mjs)

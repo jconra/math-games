@@ -1,7 +1,7 @@
 // THE WAY HOME'S OWN NUMBERS (home.js): plain data, no page. What each thing takes of the base's power is rules_things.js LAB's (the message 20, the way home 50, the desk 1). Every
 // number here is a STAND-IN till the game's maker says, and so is every word in letters.js (what home answers, asks for and sends: the first answer is his to write). Decided are the two things he has said: the message home "needs power for the wormhole generator, not a big antenna; the radio desk is the
 // console", and "I like the way everything is sliced around the sphere".
-import { LAB } from './rules_things.js?v=2';
+import { LAB } from './rules_things.js?v=3';
 export const HOME = {
   // the power each thing takes: all the base makes goes into the machine while it is open, so it is what the base MAKES that has to be enough, whatever else is switched on
   power: { desk: LAB.radio.uses, message: LAB.message.uses, small: 5, way: LAB.home.uses },
@@ -30,7 +30,7 @@ export const HOME = {
   // how long a message of your own may be, and a name for the base
   longest: 22, nameLongest: 18,
   // what is asked for: how near, metres
-  jobs: { trex: { see: 90, near: 6 }, stone: { n: 3 }, leaf: { from: 30, to: 230, reach: 1.6 }, sea: { up: 1.1, near: 5 }, herd: { least: 3, see: 60, wide: 45 } },  // WHAT THEY SEND, near the lab's way out: spots: how far round from straight ahead of it (radians), how far from the lab's middle and how much room, metres. tree: how much of it stands the day it is
+  jobs: { trex: { see: 90, near: 6 }, stone: { n: 3 }, leaf: { from: 30, to: 230, reach: 1.6 }, sea: { up: 1.1, near: 7 }, herd: { least: 3, see: 60, wide: 45 } },  // WHAT THEY SEND, near the lab's way out: spots: how far round from straight ahead of it (radians), how far from the lab's middle and how much room, metres. tree: how much of it stands the day it is
   // sown, in how many days it is grown, how high, and which of the island's leaves it may wear; ball: its radius; paint: its colour (linear); photo: where on the desk ([out, side, high], and how it is turned)
   gifts: {
     spots: { bell: { turn: 0.24, out: 15.2, wide: 0.7 }, flag: { turn: -0.36, out: 16.2, wide: 0.6 }, seeds: { turn: 0.72, out: 19.5, wide: 1.8 }, ball: { turn: -0.12, out: 17.5, wide: 0.4 }, board: { turn: -0.2, out: 14.6, wide: 0.7 } },

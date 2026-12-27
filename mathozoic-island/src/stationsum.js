@@ -4,9 +4,9 @@
 //   holds(Q, have)       is a building's question that was put away still true of what you have
 //   askBatch({ id, of, gives, burns, n, have, title }, { grade, rand })          -> Q         n: how many times over it is made
 //   kindFor(kinds, grade)      the hardest that fits these numbers and is no harder than `grade` (the school guide's scale: 0 kindergarten, 10 first grade, 20 second ... 50 fifth)
-import { ITEMS } from './goods.js?v=2';
+import { ITEMS } from './goods.js?v=3';
 import { workOf } from '../../mathwood-valley/src/math/longwork.js';
-import { many, word, much, a as an } from './say.js?v=1';
+import { many, word, much, a as an } from './say.js?v=2';
 
 const range = (n) => Array.from({ length: n }, (_, i) => i), whole = (v) => Number.isInteger(v), lb = (id) => ITEMS[id]?.lb ?? 0, sum = (L) => L.reduce((x, y) => x + y, 0), Cap = (s) => s[0].toUpperCase() + s.slice(1), AGAIN = 'Count them again.';
 // ---- the steps of Help ---- (small ones to count, bigger ones on Mathwood's worked board; the last never says the answer)

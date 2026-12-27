@@ -12,7 +12,7 @@
 // this piece never sets any of the renderer's settings.
 import * as THREE from 'three';
 import { settingsWith } from '../ecosystem-rt/settings.js?v=37';
-import { STRIDE, DOING, formLen, formAdult } from '../ecosystem-rt/animals.js?v=38';
+import { STRIDE, DOING, formLen, formAdult } from '../ecosystem-rt/animals.js?v=39';
 import { formName } from '../ecosystem-rt/real.js?v=35';
 import { TPD, TICK, setClock, timeOfDay } from '../ecosystem-rt/world.js?v=36';
 import { SPECIES } from '../ecosystem-rt/species.js?v=37';
@@ -22,17 +22,17 @@ import { loadLand } from '../ecosystem-rt/island.js?v=34';
 import { makeDrawClock, makeTracks } from '../ecosystem-rt/drawclock.js?v=34';
 import { installAir, setAir, airOn, noLift } from './air.js?v=3';
 import { installLamps } from './lamps.js?v=1';
-import { makeStormSky } from './stormsky.js?v=1';
+import { makeStormSky } from './stormsky.js?v=2';
 import { makeWeather } from './weather.js?v=2';
 import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } from './daylight.js?v=1';
 import { groundSteps, groundAt, seabedAt } from './terrain.js?v=14';
 import { plantSteps, librarySteps, FORM, LAWN } from './plants.js?v=55';
 import { loadModels, Body, flatSteps, makeDots, standInGeometry } from './bodies.js?v=19';
-import { makeCrowd } from './driver.js?v=7';
+import { makeCrowd } from './driver.js?v=8';
 import { turnStep, mostTurn, wrap } from './turn.js?v=10';
-import { makeLieLow } from './lielow.js?v=2';
+import { makeLieLow } from './lielow.js?v=3';
 import { makeStance } from './keepclear.js?v=2';
-import { makeNotice, eatsPlants } from './notice.js?v=3';
+import { makeNotice, eatsPlants } from './notice.js?v=4';
 import { pickTiers, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
 import { modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=4';
 import { makeSeaLook } from './sea.js?v=3';
@@ -51,11 +51,11 @@ import * as dials from './dials.js?v=6';
 import { makeFencing } from './fencing.js?v=5';
 import { makeBuilt } from './built.js?v=1';
 import { touches } from './footprint.js?v=1';
-import { makeTaming } from './taming.js?v=2';
+import { makeTaming } from './taming.js?v=3';
 import { makeMinding } from './minding.js?v=1';
 import { makeEyes, moonOn } from './eyes.js?v=1';
 import { makeMouth } from './mouthto.js?v=2';
-import { makeTameWork } from './tamework.js?v=2';
+import { makeTameWork } from './tamework.js?v=3';
 import { herdSteps, nearOf } from './firstsight.js?v=4';
 
 export { inClearing, levelFor, LANDING } from './clearing.js?v=2';
@@ -114,10 +114,10 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   let S = settings || settingsWith({}); if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; if (L.sites) S.world.stones = roundsOf(L);
   let post, engineHere = null;
   if (!worker) {
-    const { makeEngine } = await import('../ecosystem-rt/engine.js?v=40');
+    const { makeEngine } = await import('../ecosystem-rt/engine.js?v=41');
     const E = makeEngine((m) => onMsg(m), { budget: 8 }); post = (m) => E.handle(m); engineHere = E;
   } else {
-    const w = hour == null ? new Worker(new URL('../ecosystem-rt/worker.js?v=40', import.meta.url), { type: 'module' }) : new Worker(new URL('./runworker.js?v=7', import.meta.url), { type: 'module' });
+    const w = hour == null ? new Worker(new URL('../ecosystem-rt/worker.js?v=41', import.meta.url), { type: 'module' }) : new Worker(new URL('./runworker.js?v=8', import.meta.url), { type: 'module' });
     w.onmessage = (e) => onMsg(e.data); w.onerror = (e) => onTrouble('The simulation stopped: ' + (e.message || 'could not start'));
     post = (m) => w.postMessage(m);
   }

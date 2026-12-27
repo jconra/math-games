@@ -3,6 +3,7 @@
 //   const G = makeGround({ scene, heightAt, take, changed })   heightAt(x, z): the floor there; take: carry.js take
 //   G.put(id, n, x, z)      onto the heap of its kind if one is near       G.list: [{ id, n, x, z, turn }]
 //   G.near(x, z)            the heap within reach, or null; G.lift(p): it is picked up, as much as fits
+//   G.less(p, n)            so many of it are gone, taken by somebody else (your partner: jobs.js)
 import * as THREE from 'three';
 import { modelOf, logModel, solidMaterial } from '../../labs/holo-ui/items.js?v=5';
 import { lieOf, lieMaterial, LIES } from './lie.js?v=2';
@@ -27,6 +28,7 @@ export function makeGround({ scene, heightAt, take, changed = () => {} }) {
       const kids = p.group.children.slice(), h = 0.12 + 0.03 * kids.length, all = { onRun: (u) => { if (p.n <= 0) kids.forEach((k, i) => { k.visible = i < kids.length * (1 - u) && u < 1; }); }, done: () => { if (p.n <= 0) { group.remove(p.group); const i = list.indexOf(p); if (i >= 0) list.splice(i, 1); } else { p.going = false; build(p); } } };
       p.going = true; const { took } = take(p.id, p.n, { along: [[p.x, p.y + h + 0.2, p.z], [p.x, p.y + 0.08, p.z]] }, { spread: p.id === 'wood' ? [0.7, 0.3, 0.7] : [0.4, 0.2, 0.4], ...all }); p.n -= took; if (!took) p.going = false; else changed(); return took;
     },
+    less(p, n) { p.n -= n; if (p.n > 0) { build(p); return; } p.n = 0; group.remove(p.group); const i = list.indexOf(p); if (i >= 0) list.splice(i, 1); },
     // (the land is drawn finer near you than far off: a heap near you is kept on it as it is drawn)
     // (fresh: put down this moment, and you have not stepped away from it yet. Whatever else stands there comes before it: gather.js)
     update(me) { for (const p of list) if (p.fresh && Math.hypot(p.x - me.pos.x, p.z - me.pos.z) > 2.2) p.fresh = false; for (const p of list) if (Math.abs(p.x - me.pos.x) + Math.abs(p.z - me.pos.z) < 40) { const y = heightAt(p.x, p.z); if (Math.abs(y - p.y) > 0.01) { p.y = y; p.group.position.y = y; } } },

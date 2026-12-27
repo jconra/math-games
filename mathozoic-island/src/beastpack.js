@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { store, add, weight } from '../../labs/holo-ui/logic.js?v=7';
 import { listOf } from './batch.js?v=2';
-import { ITEMS } from './goods.js?v=2';
+import { ITEMS } from './goods.js?v=3';
 import { LOAD, loadOf } from './rules_tame.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => t * t * (3 - 2 * t);
