@@ -68,3 +68,5 @@ export function wrap(text, size, width) {
   for (const word of String(text).split(' ')) { const t = line ? line + ' ' + word : word; if (line && widthOf(t, size) > width) { out.push(line); line = word; } else line = t; }
   if (line) out.push(line); return out;
 }
+// (how large a line is written to go into so much room: never under 8, so what is said is kept short enough for that: sayings are tested by it)
+export const fitted = (t, size, room) => Math.max(8, Math.min(size, size * room / Math.max(1, widthOf(t || '', size))));

@@ -20,8 +20,8 @@ export const GOODS = {
   arrow: { name: 'Arrow', lb: 0.1, does: 'For the bow.' },
   rifle: { name: 'Rifle', lb: 9, does: 'Shoots cartridges, a long way.', use: 'hold', tool: 'rifle', tier: 1, one: true },
   round: { name: 'Cartridge', lb: 0.1, does: 'For the rifle.' },
-  saddle: { name: 'Saddle', lb: 10, does: 'Lets you ride an animal that trusts you.' },
-  bigsaddle: { name: 'Long-neck saddle', lb: 24, does: 'A seat with a roof, to ride a long-neck.' },
+  saddle: { name: 'Saddle', lb: 10, does: 'For riding an animal that trusts you.' },
+  bigsaddle: { name: 'Long-neck saddle', lb: 24, does: 'For riding a long-neck. It has a roof.' },
   gauss: { name: 'Gauss gun', lb: 12, does: 'Runs on the base\'s power.', use: 'hold', tool: 'gauss', tier: 1, one: true },
 };
 export const WORTH = { rock: { stone: 3 } };

@@ -41,8 +41,20 @@ export const FEET = [{ at: [0.15, 0.17], toe: 0.14 }, { at: [-0.16, -0.15], toe:
 export const PACE = { first: 0.78, back: 0.66, hang: 0.05, down: 0.30, stuck: 0.13 };
 export const START = 0.2;                          // (the first draw-back begins this far along: the axe is not in the wood yet)
 
+// ── THE PICK'S OWN BLOW ── not the axe's: face on to the rock, the left foot ahead, the pick up over the right shoulder, and down before them, the back and the knees going with it, its POINT first
+// into the rock at the height it is dug. A tool says which way it is swung: TOOLS[id].way ('axe' where it says nothing)
+const AXE = { BITE, DOWN, BACK, BODY, FEET, PACE, DEPTH };
+const PICK = {
+  DEPTH: 0.05, PACE: { first: 0.86, back: 0.8, hang: 0.07, down: 0.33, stuck: 0.17 }, FEET: [{ at: [0.13, 0.2], toe: 0.1 }, { at: [-0.15, -0.17], toe: -0.4 }],
+  BITE: { edge: [0.0, 0.83], h: norm([0.05, 0.5, 0.86]), e: norm([0.0, -0.86, 0.5]) },
+  DOWN: [{ q: 0, at: [-0.10, 1.40, 0.14], h: [-0.24, 0.40, -0.88] }, { q: 0.36, at: [-0.07, 1.40, 0.30], h: [-0.14, 0.97, -0.18] }, { q: 0.7, at: [-0.02, 1.10, 0.40], h: [-0.02, 0.86, 0.52] }],
+  BACK: [{ q: 0.14, at: [0.0, 0.88, 0.33], h: [0.0, 0.62, 0.78] }, { q: 0.45, at: [-0.03, 1.12, 0.34], h: [-0.08, 0.92, 0.36] }, { q: 0.75, at: [-0.08, 1.33, 0.26], h: [-0.18, 0.92, -0.34] }],
+  BODY: { top: { hips: [-0.02, -0.02, -0.05], hip: -0.2, back: -0.3, lean: -0.08, side: -0.03 }, bite: { hips: [0.02, -0.13, 0.03], hip: 0.03, back: 0.06, lean: 0.5, side: 0.0 }, low: { hips: [0.0, -0.08, 0.0], hip: 0.0, back: 0.0, lean: 0.34, side: 0 } },
+};
+export const WAYS = { axe: AXE, pick: PICK }, wayOf = (T) => WAYS[T?.way] || AXE;
+
 const rnd = (s) => { let a = (s * 2654435761) >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
-export function plan(n, seed = 1) {
+export function plan(n, seed = 1, { PACE } = AXE) {
   const R = rnd(seed + 11), out = []; let t = 0;
   for (let i = 0; i < n; i++) { const v = 0.93 + 0.14 * R(), back = (i ? PACE.back : PACE.first) * v, down = PACE.down * (0.95 + 0.1 * R()), from = t, top = from + back, fall = top + PACE.hang * (0.6 + 0.9 * R()), bite = fall + down; out.push({ from, top, down: fall, bite, high: ((i % 2 ? 1 : -1) * (0.35 + 0.65 * R())) * 0.02, wide: (R() - 0.5) * 0.09, first: !i }); t = bite + PACE.stuck; }
   return out;
@@ -59,9 +71,9 @@ export const secondsFor = (P) => P[P.length - 1].bite;
 export function progress(P, t) { let n = 0; while (n < P.length && t >= P[n].bite - 1e-9) n++; const s = P[n]; return { n, into: s ? clamp((t - s.from) / (s.bite - s.from)) * 0.999 : 0 }; }
 
 // the trunk's middle in the chopper's frame, for a trunk this thick at the notch
-export function standFor(radius, reach = 1) { const e = norm([BITE.e[0], 0, BITE.e[2]]), r = radius - DEPTH; return [BITE.edge[0] * reach + e[0] * r, BITE.edge[1] * reach + e[2] * r]; }
+export function standFor(radius, reach = 1, { BITE, DEPTH } = AXE) { const e = norm([BITE.e[0], 0, BITE.e[2]]), r = radius - DEPTH; return [BITE.edge[0] * reach + e[0] * r, BITE.edge[1] * reach + e[2] * r]; }
 // the axe at the bite, its edge's middle at `y` over the ground they stand on
-export function biteAt(tool, y, reach = 1) { const { h, e } = BITE; return { at: lowerHand(tool, [BITE.edge[0] * reach, y, BITE.edge[1] * reach], h, e), h, e }; }
+export function biteAt(tool, y, reach = 1) { const { BITE } = wayOf(tool), { h, e } = BITE; return { at: lowerHand(tool, [BITE.edge[0] * reach, y, BITE.edge[1] * reach], h, e), h, e }; }
 const lowerHand = (T, E, h, e) => add(add(E, h, -(T.edge[1] - T.low) * T.k), e, -(T.edge[0] * T.k - handleAt(T, T.low)[0]));
 
 // a smooth way through keys [{ q, v }], each a list of numbers
@@ -73,7 +85,7 @@ function along(keys, q) {
 const mixBody = (A, B, k, kh = k, kb = k) => ({ hips: A.hips.map((v, i) => v + (B.hips[i] - v) * kh), hip: A.hip + (B.hip - A.hip) * kh, back: A.back + (B.back - A.back) * kb, lean: A.lean + (B.lean - A.lean) * kb, side: A.side + (B.side - A.side) * kb });
 // S: { tool, size (the person's height against the men's), reach (their arms against the men's), y (the notch over the ground they stand on) }
 export function poseAt(P, t, S) {
-  const T = S.tool, k = S.size ?? 1, m = S.reach ?? 1; t = Math.max(0, t); let i = 0; while (i + 1 < P.length && t >= P[i + 1].from) i++; const s = P[i], biteOf = (j) => biteAt(T, (S.y ?? CUT) + (P[j]?.high || 0), m);
+  const { DOWN, BACK, BODY } = wayOf(S.tool); const T = S.tool, k = S.size ?? 1, m = S.reach ?? 1; t = Math.max(0, t); let i = 0; while (i + 1 < P.length && t >= P[i + 1].from) i++; const s = P[i], biteOf = (j) => biteAt(T, (S.y ?? CUT) + (P[j]?.high || 0), m);
   const row = (list, wide = 0) => list.map((p) => { const h = norm(add(p.h, [wide, -wide * 0.6, 0])); return { q: p.q, at: [p.at[0] * m, p.at[1] * k, p.at[2] * m], h }; });
   // (the edge's way at each key: the way the head is going there)
   const faced = (list) => list.map((p, j) => ({ q: p.q, v: [...p.at, ...p.h, ...(p.e || square(sub(list[Math.min(list.length - 1, j + 1)].h, list[Math.max(0, j - 1)].h), p.h))] }));

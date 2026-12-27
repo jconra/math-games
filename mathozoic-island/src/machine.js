@@ -4,11 +4,10 @@
 // One mesh, one draw, about eight thousand triangles, and nothing is counted for it but a clock.
 //   const M = makeMachine()    M.group: hang it on the lab's root (the plan's metres)
 //   M.show(on)  it comes and goes in a third of a second;   M.charge(k)  how many of its coils are lit, 0 to 1 (null: all, quietly)
-//   M.step(dt), M.open (0 to 1), M.dispose()
+//   M.seenFrom([x, y, z])  where it is looked at from, in the plan      M.step(dt), M.open (0 to 1), M.dispose()
 import * as THREE from 'three';
-import { COILS, WHEN, GAP } from '../../labs/wormhole/charge.js?v=3';
-// where its middle stands, in the plan (between the seat and the right half of the screen), and how many times smaller than the machine it is
-export const STANDS = { at: [1.026, 1.566, -18.72], size: 0.1, turn: 26 };
+import { COILS, WHEN, GAP } from '../../labs/wormhole/charge.js?v=4';
+import { STANDS, standsFor } from './screen.js?v=2';
 export function makeMachine() {
   const P = [], N = [], A = [], I = []; const add = (g, coil) => { const p = g.attributes.position, n = g.attributes.normal, o = P.length / 3; for (let i = 0; i < p.count; i++) { P.push(p.getX(i), p.getY(i) - GAP[1], p.getZ(i)); N.push(n.getX(i), n.getY(i), n.getZ(i)); A.push(coil); } for (let i = 0; i < g.index.count; i++) I.push(o + g.index.getX(i)); g.dispose(); };
   const ring = (r, tube, y, coil, seg = 56, sides = 5) => add(new THREE.TorusGeometry(r, tube, sides, seg).rotateX(Math.PI / 2).translate(0, y, 0), coil), bar = (r, h, x, y, z, coil) => add(new THREE.CylinderGeometry(r, r, h, 5, 1, true).translate(x, y, z), coil);
@@ -33,6 +32,7 @@ void main() {
 }` });
   const mesh = new THREE.Mesh(g, mat), group = new THREE.Group(); mesh.renderOrder = 22; mesh.frustumCulled = false; mesh.scale.setScalar(STANDS.size); group.position.set(...STANDS.at); group.add(mesh); group.visible = false; group.name = 'machine in light'; let want = 0, to = null;
   return { group, get open() { return U.uOpen.value; }, show(on) { want = on ? 1 : 0; }, charge(k) { to = k; U.uCalm.value = k == null ? 1 : 0; },
+    seenFrom(eye) { const s = standsFor(eye); group.position.set(...s.at); mesh.scale.setScalar(s.size); },
     // (real: the seconds that have really gone by, where dt is held down after a long frame: it folds away with its slide, by the clock)
     step(dt, real = dt) { U.uTime.value += dt; mesh.rotation.y += dt * 2 * Math.PI / STANDS.turn; const o = U.uOpen.value; U.uOpen.value = o < want ? Math.min(want, o + dt / 0.55) : Math.max(want, o - real / 0.25); group.visible = U.uOpen.value > 0; const l = to == null ? 1.2 : to * 0.95; U.uLit.value += (l - U.uLit.value) * (1 - Math.exp(-dt * 3)); },
     dispose() { group.removeFromParent(); g.dispose(); mat.dispose(); } };

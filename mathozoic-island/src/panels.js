@@ -2,9 +2,9 @@
 // sun is up; nothing at night or under a storm (isle.weather, if there is one). The amber lights in his picture are lit while it makes, and dead when it does not.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Maker } from '../../labs/holo-ui/items.js?v=4';
+import { Maker } from '../../labs/holo-ui/items.js?v=5';
 import { real, stones } from './kinds.js?v=1';
-import { BUILDINGS } from './rules_things.js?v=1';
+import { BUILDINGS } from './rules_things.js?v=2';
 import { POWER } from './rules_power.js?v=1';
 const K = 1.92, FEET = [[-0.24, -0.21], [0.25, 0.2], [-0.23, 0.25], [0.23, -0.25]].map((p) => p.map((v) => v * K));
 let file = null; const load = () => (file ||= new GLTFLoader().loadAsync(new URL('../assets/built/solar.glb?v=1', import.meta.url).href).then((g) => { g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (o.isMesh) { o.geometry.userData.kept = true; if (o.material.map) o.material.map.anisotropy = 4; file.M = o; } }); }));

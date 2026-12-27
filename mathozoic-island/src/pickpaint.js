@@ -8,7 +8,7 @@
 import { toneOf } from './cast.js?v=3';
 import { HINTS } from './slides.js?v=3';
 export function paintPick(kit, S, st) {
-  const { g, L, text, area, W } = kit, { P, picture, beside, there = true, tall = false, typing = null, tab = 'hair', keys = false } = st.pick, bright = L === kit.LOOKS.B;
+  const { g, L, text, area, W } = kit, { P, picture, beside, there = true, coming = false, tall = false, typing = null, tab = 'hair', keys = false } = st.pick, bright = L === kit.LOOKS.B;
   const me = P.look(), said = (s) => s.replace('{me}', P.look(P.who.me).name).replace('{name}', me.name), key = (s, x, y) => { if (keys) text(s, x, y, 34, { c: L.soft, bold: true, align: 'center' }); };
   const box = (x, y, w, h, { on = false, r = 24, strong = false } = {}) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = bright ? (on ? '#ffffff' : 'rgba(255,255,255,.72)') : 'rgba(4,18,32,.8)'; g.fill(); g.fillStyle = on || strong ? L.cardOn : L.card; g.fill(); g.strokeStyle = on ? L.hot : L.line; g.lineWidth = on ? 8 : 3; g.stroke(); };
   const chevron = (x, y, way, s = 34) => { g.strokeStyle = bright ? L.line : L.ink; g.lineWidth = 9; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - way * s * 0.5, y - s); g.lineTo(x + way * s * 0.5, y); g.lineTo(x - way * s * 0.5, y + s); g.stroke(); };
@@ -28,10 +28,10 @@ export function paintPick(kit, S, st) {
     return;
   }
   if (P.page === 'all') {
-    const x = 96; text(said(S.big), x, 236, 132, { bold: true, wide: W - 2 * x }); if (!there || tall) { if (!there) text(HINTS.coming, x + 4, 372, 66, { c: L.soft }); return; }     // (tall: held upright the view goes straight up to the one offered)
+    const x = 96; text(said(S.big), x, 236, 132, { bold: true, wide: W - 2 * x }); if (coming || tall) { if (coming) text(HINTS.coming, x + 4, 372, 66, { c: L.soft }); return; }     // (tall: held upright the view goes straight up to the one offered)
     // (how: a click or a tap on a person, or the arrows; and one press for the one whose name is lit over their head)
     const how = keys ? HINTS.person : HINTS.personTouch; text(how, x + 4, 372, 66, { c: L.soft }); if (keys) { const a0 = x + 44 + g.measureText(how).width; [-1, 1].forEach((way, i) => { const a = a0 + i * 108; g.strokeStyle = L.line; g.lineWidth = 4; g.beginPath(); g.roundRect(a, 306, 92, 86, 16); g.stroke(); chevron(a + 46, 349, way, 20); }); }
-    take(x, 480, 900, 160); if (keys) text('Space', x + 936, 580, 50, { c: L.soft }); return;
+    if (there) take(x, 480, 900, 160); if (there && keys) text('Space', x + 936, 580, 50, { c: L.soft }); return;
   }
   // ── one person ──
   // (their picture only until they are there themselves)
