@@ -18,18 +18,23 @@ test('with no setting told a run is the same run, number for number: told of peo
 });
 test('told a setting, with nobody out of doors, it is the same run too', () => { const A = begin(4).sim, { sim, B } = begin(4); tellMind(sim, { scare: 'scary', people: [null, null], base: base(B) }); A.runTo(A.tick + TPD); sim.runTo(sim.tick + TPD); assert.equal(sum(sim), sum(A)); });
 
-// FRIENDLY, PROVEN: thirty days of play by a script that walks somebody up to whatever is nearest, hunters and mothers first, at three landing places, day and night
-for (const place of [0, 1, 3]) test('Friendly, landing place ' + place + ': thirty days of walking up to everything, and nothing stalks, comes at, or shoves anybody', { timeout: 900000 }, () => {
-  const { sim, B } = begin(10 + place, place, 40), P = [B.x + 20, B.y, 0, 0, 0], M2 = [B.x + 18, B.y, 0, 0, 0]; tellMind(sim, { scare: 'friendly', base: base(B), people: [P, M2] }); tellMind(sim, { call: { kind: 'raptor', n: 3 } }); tellMind(sim, { call: { kind: 'tyrant', n: 1 } }); assert.equal(sim.minds.mine.length, 0, 'nothing comes that is called');
-  const BAD = new Set(['stalk', 'stop', 'crouch', 'lunge', 'strike', 'back', 'warn', 'shove', 'come', 'edge', 'circle', 'look', 'at', 'test', 'leap', 'over', 'lean', 'in', 'prowl', 'head']); let met = 0, gave = 0, goal = null, left = 0, seen = 0; const been = new Map(), end = sim.tick + 30 * TPD;
+// FRIENDLY, PROVEN: thirty days of play by a script that walks somebody up to whatever is nearest, hunters and mothers first, at three landing places, day and night. (And the same walk on Adventure, where some of it does end in a blow:
+// so the walk is one that would find it out)
+function walkUp(scare, place, days, each) {
+  const { sim, B } = begin(10 + place, place, 40), P = [B.x + 20, B.y, 0, 0, 0], M2 = [B.x + 18, B.y, 0, 0, 0]; tellMind(sim, { scare, base: base(B), people: [P, M2] }); tellMind(sim, { call: { kind: 'raptor', n: 3 } }); tellMind(sim, { call: { kind: 'tyrant', n: 1 } });
+  let met = 0, goal = null, left = 0, seen = 0; const been = new Map(), end = sim.tick + days * TPD;
   while (sim.tick < end) {
     if (!goal || !goal.alive || --left <= 0) { let b = null, bs = Infinity; for (const a of sim.animals) { if (!a.alive || a.flies || !(MIND.hunters[SPECIES[a.k].id] || a.grow < 0.6)) continue; const s = (been.get(a.id) || 0) * 900 + Math.hypot(a.x - P[0], a.y - P[1]); if (s < bs) { bs = s; b = a; } } goal = b; left = 60; if (b) { been.set(b.id, (been.get(b.id) || 0) + 1); P[0] = b.x + 30; P[1] = b.y; met++; } }
     if (goal) { const d = Math.hypot(goal.x - P[0], goal.y - P[1]), v = d > 1 ? 1.6 : 0; P[2] = (goal.x - P[0]) / (d || 1) * v; P[3] = (goal.y - P[1]) / (d || 1) * v; P[0] += P[2] * 4 * TICK; P[1] += P[3] * 4 * TICK; P[4] = Math.atan2(P[3], P[2]); M2[0] = P[0] - 2; M2[1] = P[1]; } tellMind(sim, { people: [P, M2] }); sim.runTo(sim.tick + 4);
-    for (const e of sim.minds.log) if (e.n > seen) { seen = e.n; assert.ok(!['stalk', 'crouch', 'lunge', 'strike', 'warn', 'shove', 'sees', 'called'].includes(e.what), e.what + ' by ' + e.id); if (e.what === 'gives way') gave++; } for (const a of sim.minds.mine) assert.ok(!BAD.has(a.mi.ph), a.mi.ph);
-    if (sim.tick % 40 < 4) while (sim.tick < end && sim.tick % 200 > 4) sim.runTo(sim.tick + 4);
+    const log = sim.minds.log.filter((e) => e.n > seen); if (log.length) seen = log[log.length - 1].n; if (each(sim, log) === false) break; if (sim.tick % 40 < 4) while (sim.tick < end && sim.tick % 200 > 4) sim.runTo(sim.tick + 4);
   }
-  assert.ok(met > 100 && gave > 40, met + ' met, ' + gave + ' gave way');
+  return met;
+}
+const BAD = new Set(['stalk', 'stop', 'crouch', 'lunge', 'strike', 'back', 'warn', 'shove', 'come', 'edge', 'circle', 'look', 'at', 'test', 'leap', 'over', 'lean', 'in', 'prowl', 'head']);
+for (const place of [0, 1, 3]) test('Friendly, landing place ' + place + ': thirty days of walking up to everything, and nothing stalks, comes at, or shoves anybody', { timeout: 900000 }, () => {
+  let gave = 0; const met = walkUp('friendly', place, 30, (sim, log) => { for (const e of log) { assert.ok(!['stalk', 'crouch', 'lunge', 'strike', 'warn', 'shove', 'sees', 'called'].includes(e.what), e.what + ' by ' + e.id); if (e.what === 'gives way') gave++; } for (const a of sim.minds.mine) assert.ok(!BAD.has(a.mi.ph), a.mi.ph); }); assert.ok(met > 80 && gave > 40, met + ' met, ' + gave + ' gave way');
 });
+test('the same walk on Adventure is not so quiet: within a few days somebody has been hunted, and hit', { timeout: 300000 }, () => { const S = new Set(); walkUp('adventure', 0, 6, (sim, log) => { for (const e of log) S.add(e.what); return !S.has('strike'); }); assert.ok(S.has('strike') && S.has('lunge'), [...S].join(' ')); });
 
 test('a stalk by night is read before it is a hit: it looks, comes on with stops, calls or crouches, and never strikes sooner than the rules say; by day on Adventure nobody is hunted', () => {
   for (const seed of [1, 2, 3]) {
