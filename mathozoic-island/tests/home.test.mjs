@@ -1,6 +1,6 @@
 // THE WAY HOME, its plain half: how far the story has come, what the desk says, what is asked, what is counted. Nothing here has a page.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { sideOf, sentTo, drawnAgain, lets, giants, callIt, pictureOf, isSea, tidy, stepOf, cleanWords, contentOf, herdOf, tallest, treeSize, welcome, through } from '../src/homeplain.js'; import { HOME } from '../src/rules_home.js'; import { LAB } from '../src/rules_things.js';
+import { sideOf, sentTo, drawnAgain, lets, giants, callIt, pictureOf, isSea, across, tidy, stepOf, cleanWords, contentOf, herdOf, tallest, treeSize, welcome, through } from '../src/homeplain.js'; import { HOME } from '../src/rules_home.js'; import { LAB } from '../src/rules_things.js';
 import * as SUM from '../src/homesum.js'; import { READY, ANSWER, ALSO, JOBS, GIFTS, LAST, WELCOME, NAMES, STAYING } from '../src/letters.js'; import { has } from '../../labs/holo-ui/type.js'; import { ITEMS } from '../../labs/holo-ui/logic.js?v=7';
 const G = [0, 1, 2, 3, 4, 5].map((g) => g * 10), rnd = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
@@ -114,4 +114,8 @@ test('home asks for a hunter that lives here: a T. rex or the other giant, young
 
 test('the sea is measured at the sea: not at a river, a lake, or where it is dry', () => {
   assert.ok(isSea({ fresh: false, kind: 'sea', depth: 0.6 })); for (const w of [null, undefined, { fresh: true, kind: 'river', depth: 2 }, { fresh: false, kind: 'sea', depth: 0.1 }]) assert.ok(!isSea(w));
+});
+
+test('nobody steps into an empty room: the blue stays till home is ready, and never for long', () => {
+  assert.ok(!across({ t: 0.3, to: 'home', warm: true })); assert.ok(across({ t: 0.5, to: 'home', warm: true })); assert.ok(!across({ t: 3, to: 'home', warm: false })); assert.ok(across({ t: HOME.way.waits + 0.1, to: 'home', warm: false })); assert.ok(across({ t: 0.5, to: 'isle', warm: false }));
 });

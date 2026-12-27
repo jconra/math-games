@@ -63,6 +63,8 @@ export const treeSize = (days, G = HOME.gifts.tree) => clamp(G.first + (1 - G.fi
 export function welcome({ days, pets = [], picture = false }) {
   return WELCOME.map((s) => (s.id === 'days' ? { ...s, big: s.big.replace('{days}', days === 1 ? '1 day' : days + ' days') } : s.id === 'pets' ? (pets.length ? { ...s, lines: pets.slice(0, 6) } : null) : s.id === 'built' ? (picture ? { ...s, picture: true } : null) : s)).filter(Boolean);
 }
+// THROUGH THE SKIN: when all is blue, and home is ready to be seen with its people in it (whoever goes on from a save may be there before it), but never longer than `most`
+export const across = ({ t, to, warm }, most = HOME.way.waits) => t > 0.42 && (to !== 'home' || warm || t > most);
 // THE VIEW STAYS ON YOUR SIDE OF THE SKIN: a, b: your head and the view's place, c: the ball's middle, r: how large, side: 1 you are in the ball (the island), -1 outside it (home); keep: so far from the
 // skin. -> how much of the way from a to b is left before it, 0 to 1
 export function sideOf(a, b, c, r, side, keep = 0) {
