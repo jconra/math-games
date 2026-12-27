@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { placeTags } from './tagplaces.js?v=1';
 const FONT = '"Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif', W0 = 512, H0 = 224, DPR = 2;
-// px: a name's height on the screen, by the window's (least, most); up: metres over the middle of the face its foot is; off: how much of its light one that is not offered keeps; slide: seconds a name takes to another place
+// px: a name's height on the screen, by the window's, or by its width where that is narrow (least, most); up: metres over the middle of the face its foot is; off: how much of its light one that is not offered keeps; slide: seconds a name takes to another place
 export const TAG = { px: [42, 0.076, 80], up: 0.2, off: 0.62, fade: 0.25, slide: 0.15 };
 export function makeTags({ parent }) {
   const all = new Map(), group = new THREE.Group(); group.name = 'names over the table'; parent.add(group); let drift = 0, laidAs = '';
@@ -20,7 +20,7 @@ export function makeTags({ parent }) {
   }
   const N = {
     group, step(dt, { P, view, rest = view, W, H, on, head, faces }) {
-      drift += dt; const ids = P.rules.pick, { eye, yaw, pitch, fov } = view, tall = Math.max(TAG.px[0], Math.min(TAG.px[2], H * TAG.px[1])) * H0 / 176, per = 2 * Math.tan(fov * Math.PI / 360) / H, here = [];
+      drift += dt; const ids = P.rules.pick, { eye, yaw, pitch, fov } = view, tall = Math.max(TAG.px[0], Math.min(TAG.px[2], Math.min(H, W * 9 / 16) * TAG.px[1])) * H0 / 176, per = 2 * Math.tan(fov * Math.PI / 360) / H, here = [];
       for (const id of ids) {
         const h = head(id), T = all.get(id) || (h ? make(id) : null); if (!T) continue; const you = P.turn === 'partner' && id === P.who.me, lit = id === P.id, L = P.look(id), as = [L.name, you ? 'You' : L.title, lit, !!T.to?.line].join('\n'); if (as !== T.as) { T.as = as; draw(T, L.name, you ? 'You' : L.title, lit, !!T.to?.line); }
         T.h = h; T.lit = lit; T.you = you; T.can = !you; T.k = Math.max(0, Math.min(1, T.k + (on && h ? dt : -dt) / TAG.fade)); T.s.visible = T.k > 0; T.l.visible = false; if (h) here.push(T);
