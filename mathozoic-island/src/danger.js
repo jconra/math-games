@@ -14,6 +14,7 @@ import { makeKnock } from './knock.js?v=1';
 import { makeCot, loadDanger } from './cot.js?v=1';
 import { makeLeft } from './leftpack.js?v=1';
 import { makeBigOne } from './bigone.js?v=1';
+import { makeHunted } from './hunted.js?v=1';
 import { makeHurtPose } from './hurtpose.js?v=1';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NOBODY = { x: 0, y: 0, mag: 0 };
@@ -66,7 +67,7 @@ export async function make(G) {
     }
     else if (e.what === 'called' && called) { called.ids = e.ids; if (called.kind === 'storm') { const same = big.id === e.ids[0]; const c = M.of(e.ids[0]); big = { ...(same ? big : {}), id: e.ids[0], name: c ? c.called : '', kind: c ? c.name : '', nights: (same ? big.nights || 0 : 0) + 1 }; R.back = same; } }
     else if (e.what === 'stalk' && (e.who === 0 || e.who === 1)) line('its watching us', 25); else if (e.what === 'crouch') line('look out', 9); else if (e.what === 'edge') { if (!(called && called.kind === 'storm')) line(called && called.day === 1 ? 'did you hear that' : 'get inside', 40); else R.on(e); } else if (e.what === 'claw') { const y = isle.heightAt(e.x, e.z) + 1.1; sounds.play('claws on wood', { at: { x: e.x, y, z: e.z } }); }
-    else if (R.on(e)) { /* its steps, its weight, its look over the wall */ } else if (e.what === 'goes') line('its gone', 60); else if (e.what === 'warn' && Math.hypot((M.of(e.id)?.x ?? 1e9) - me.pos.x, (M.of(e.id)?.z ?? 0) - me.pos.z) < 30) line('look out', 12);
+    else if (R.on(e)) { /* its steps, its weight, its look over the wall */ } else if (e.what === 'falls') hunted.on(e); else if (e.what === 'goes') line('its gone', 60); else if (e.what === 'warn' && Math.hypot((M.of(e.id)?.x ?? 1e9) - me.pos.x, (M.of(e.id)?.z ?? 0) - me.pos.z) < 30) line('look out', 12);
   });
   const hour = () => isle.hour; function line(name, every) { if (mate.down || K.busy || (said[name] ?? -1e9) > t - every || (said.any ?? -1e9) > t - 2.5) return; if (sounds.say(name, { at: head })) { said[name] = t; said.any = t; } }
 
@@ -95,14 +96,14 @@ export async function make(G) {
     use(q) { if (q.kind === 'cot') { if (!J.why()) K.sleep(); return; } mate.down = false; mate.health = C.mate.helped; sounds.say('thanks', { at: head }); G.saved(); },
     before(dt, o) { const k = K.before(dt); if (k) return { ...o, ...k }; if (vital.health < C.low.under && !G.of.tame?.mount?.on) { o.move = { ...o.move, mag: Math.max(o.move.mag > 0.08 ? 0.1 : 0, o.move.mag * C.low.slow) }; if (vital.health < C.low.under * 0.5) o.run = false; } return null; },
     mate() { if (K.on === 'dark' || K.on === 'wake' || K.on === 'up') { const s = spot(); return { to: null, v: 0, face: s.mateHeading, look: s.eye }; } return mate.down || sat.on ? { to: null, v: 0, face: null, look: mate.down ? me.pos : null } : null; }, update() {}, get busy() { return K.busy; },
-  }; gather.more.unshift(J); gather.more.push(left);          // (first of all: a blow comes before whatever you were at)
+  }; const hunted = makeHunted(G, { M, may: () => scare() !== 'friendly', tell }); gather.more.unshift(J); gather.more.push(left, hunted);          // (first of all: a blow comes before whatever you were at)
   const bedtime = () => { const h = hour(); return h != null && scare() !== 'friendly' /* (there it is always day) */ && (h >= C.sleep.from || h < C.sleep.till); };
 
   // (it was closed with you on the ground: what was lost is written down already, and you wake where you would have)
   if (had.fell) { fell = true; K.wake(); }
 
   const S = {
-    get holds() { return K.busy; }, seed, K, cot, left, get night() { return tonight(); }, here: () => isle.hunters(L.x, L.z, 90), safe, hurt, heal(n) { vital.health = Math.min(100, vital.health + n); dirty(); }, on(fn) { fns.push(fn); return () => fns.splice(fns.indexOf(fn), 1); }, pass, mate, get health() { return vital.health; }, get busy() { return K.busy; }, force(kind) { fixed = kind; called = null; }, sleep: () => K.sleep(),
+    get holds() { return K.busy; }, seed, K, cot, left, hunted, get night() { return tonight(); }, here: () => isle.hunters(L.x, L.z, 90), safe, hurt, heal(n) { vital.health = Math.min(100, vital.health + n); dirty(); }, on(fn) { fns.push(fn); return () => fns.splice(fns.indexOf(fn), 1); }, pass, mate, get health() { return vital.health; }, get busy() { return K.busy; }, force(kind) { fixed = kind; called = null; }, sleep: () => K.sleep(),
     step(dt) { t += dt; safeFor = Math.max(0, safeFor - dt); if (M.setting() !== scare()) M.setting(scare()); if ((look -= dt) <= 0) { look = 0.5; nights(); mend(); } K.edge(vital.health < C.low.under ? C.low.edge * (1 - 0.5 * vital.health / C.low.under) : 0); K.step(dt); sat.update(dt, mate.down && !K.busy); cot.step(dt); left.step(dt); R.step(dt); },
     above(dt) { t += dt; if ((look -= dt) <= 0) { look = 0.5; nights(); } },
     plain: () => ({ seed, mate: Math.round(mate.health), mateDown: mate.down, called, big, left: left.plain(), fell }),

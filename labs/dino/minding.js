@@ -6,6 +6,7 @@
 //   isle.minds.base({ x, z, r, cut, solid })     the lab: nothing comes within r; cut: the heading its open side looks; solid: [[x, z, r], ...] what stands about it that an animal must walk round
 //   isle.minds.call({ kind, n, bold, not })      a pack of so many, or a big one ('tyrant'), is drawn to the lab; bold: false: they stand off and call; not: the id of one that shall not be it;   dismiss(): they go home
 //   isle.minds.add({ x, z, r, kind, force }) -> id     something hunters mind: 'light', 'sound', 'wire' ...: they stop at its edge and go round; force 1: always, less: that share of the times;   move(id, { ... }), remove(id), things()
+//   isle.minds.taken(x, z)               what lies dead just there is taken away (food for somebody's pack)
 //   isle.minds.down(on)                  whoever they are after has fallen: they lose interest (on: true), and mind people again (false)
 //   isle.minds.of(id), list()            what one has in mind: { id, kind, name, called (its own name in the island's stories), x, z, mind, ph, who, siege, health }; mind: 'watching', 'stalking', 'testing', 'warning', 'leaving'
 //   isle.minds.mouth(id) -> { x, y, z }  where the mouth of one is drawn;     isle.minds.head(id): the same
@@ -38,6 +39,7 @@ export function makeMinding({ L, SPECIES, nameOf, heightAt, post, bodyOf, mouth 
     call({ kind = 'raptor', n = 1, bold = true, not = 0, id = 0 } = {}) { send({ call: { kind, n, bold, not, id } }); }, dismiss() { send({ dismiss: true }); },
     add({ x, z, r = 6, kind = 'light', force = 1 }) { const t = { id: 'm' + nextId++, x, z, r, kind, force }; things.set(t.id, t); send({ thing: sentThing(t) }); return t.id; },
     move(id, o) { const t = things.get(id); if (!t) return false; if (Object.keys(o).every((k) => Math.abs(o[k] - t[k]) < 0.3 || o[k] === t[k])) return true; Object.assign(t, o); send({ thing: sentThing(t) }); return true; }, remove(id) { if (things.delete(id)) send({ noThing: id }); }, things: () => [...things.values()].map((t) => ({ ...t })),
+    taken(x, z) { send({ taken: { x: x + half, y: z + half } }); },
     down(on) { fallen = !!on; send({ down: fallen }); }, list, of: (id) => list().find((m) => m.id === id) || null, words: WORDS,
     mouth(id) { const r = bodyOf(id), at = r && r.body && r.body.o.visible && mouth ? mouth.at(r.body) : null; if (at) return { x: at[0], y: at[1], z: at[2] }; const a = items.find((q) => q.id === id); return a ? { x: a.x + Math.cos(a.h) * a.len * 0.45, y: a.y + a.len * 0.25, z: a.z + Math.sin(a.h) * a.len * 0.45 } : null; }, head: (id) => api.mouth(id),
     on(fn) { fns.push(fn); return () => fns.splice(fns.indexOf(fn), 1); },
