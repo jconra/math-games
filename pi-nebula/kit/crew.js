@@ -4094,14 +4094,14 @@ export async function makeCrew(lib, recipe, { far = false } = {}) {
   // the arms ease through that rather than jump with it; a pose set at once, update(0), is worn at once.) lib.armsOutOf
   const AO = lib.armsOutOf(R.suit), armQ = {}, rad = THREE.MathUtils.degToRad;
   const armsOf = (name) => (ARMS_KEEP.test(name) ? 0 : !ARMS_MOVE.test(name) ? AO.stand : typeof AO.move === 'number' ? AO.move : AO.move[name] != null ? +AO.move[name] : AO.stand);
-  const armsBy = Object.entries(person.actions).map(([name, a]) => [a, rad(armsOf(name))]);
+  const armsBy = Object.entries(person.actions).map(([name, a]) => [a, rad(armsOf(name)), ARMS_KEEP.test(name) ? 0 : 1]);          // (the last: does c.armsMore count there: radians further out, for somebody who wears something wide round the hips)
   const armsAny = armsBy.some((x) => x[1] !== 0);
   const _d = new THREE.Vector3(), _ax = new THREE.Vector3(), _q = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _rq = new THREE.Quaternion();
   let armsNow = rad(AO.stand);
   function armsOutApply(dt) {
     // (the clips playing, each by its weight: three's own, as the mixer has just mixed the bones)
     let sw = 0, sa = 0;
-    for (const [a, ang] of armsBy) { if (!a.enabled || !a.isScheduled()) continue; const w = a.getEffectiveWeight(); if (w > 0) { sw += w; sa += w * ang; } }
+    for (const [a, ang, wide] of armsBy) { if (!a.enabled || !a.isScheduled()) continue; const w = a.getEffectiveWeight(); if (w > 0) { sw += w; sa += w * (ang + wide * (c.armsMore || 0)); } }
     if (sw > 0) { const to = sa / sw, most = dt > 0 ? ARMS_RATE * dt : Infinity; armsNow += Math.max(-most, Math.min(most, to - armsNow)); }
     person.root.getWorldQuaternion(_rq);
     for (const [s, sg] of [['L', 1], ['R', -1]]) {
@@ -4132,7 +4132,7 @@ export async function makeCrew(lib, recipe, { far = false } = {}) {
     play: (name, o = {}) => person.play(name, { once: ONCE.has(name), ...o }),
     update(dt) {
       // (arms out: the clip's own turn back first, so the mixer, which writes only what changed, never stacks it)
-      if (armsAny) for (const s of ['L', 'R']) if (armQ[s]) bones['UpperArm' + s].quaternion.copy(armQ[s]);
+      if (armsAny || c.armsMore != null) for (const s of ['L', 'R']) if (armQ[s]) bones['UpperArm' + s].quaternion.copy(armQ[s]);
       person.update(dt);
       // each foot at its shin's end (see the top)
       person.root.updateMatrixWorld(true);
@@ -4143,7 +4143,7 @@ export async function makeCrew(lib, recipe, { far = false } = {}) {
         f.position.copy(f.parent.worldToLocal(A));
       }
       person.root.updateMatrixWorld(true);
-      if (armsAny) armsOutApply(dt);
+      if (armsAny || c.armsMore != null) armsOutApply(dt);
       if (visor) visor.userData.visor.vsTime.value += dt;
       if (gaze) gaze.update(dt);
       // (EYELIDS THAT CLOSE: blinking now and then while awake, shut while asleep)
