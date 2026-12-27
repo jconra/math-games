@@ -153,6 +153,8 @@ export async function make(G) {
     power() { const t = G.address?.get('power'); const w = G.of.power?.left?.(); return w ?? (t == null ? 0 : Math.max(0, +t - S.draws())); }, draws: (b = null) => [...recs.values(), ...S.fixed].reduce((t, q) => t + ((!b || q === b) && q.built && q.K?.uses && q.data.runs ? q.K.uses : 0), 0), fixed: [], kept: G.had, watch,
     // (has it power: switched on at the power board, power.js; without that system, as many units free as it uses)
     powered(b) { const W = G.of.power; return !b.K.uses || (W?.on ? W.on(b.fixed ? b.kind : b.id) : S.power() >= b.K.uses || S.draws(b) > 0); },
+    // the lab's circular saw: null you have none here (on you or in a crate), else has it charge: it is charged in the lab, while anything there has power
+    cordless(b) { const W = G.of.power; return stores.have('circsaw', [b.x, b.z]) ? !W?.on || W.on('lamps') || W.on('fabricator') : null; },
     // (and why not, in a few words)
     whyOff(b) { const W = G.of.power, n = W?.short?.(b.fixed ? b.kind : b.id) || 0; return n ? `Needs ${n} more power` : W?.wants ? 'Switch it on at the power board' : 'Needs power'; },
     keys() { S.page?.keys?.(); }, step(dt) { step(dt); S.page?.step?.(dt); S.crate?.step(dt); }, above(dt) { placing.step(dt); step(dt, true); S.page?.above(dt); S.crate?.above(dt); },

@@ -12,7 +12,7 @@ import { ITEMS } from './goods.js?v=2';
 import { PIECES } from '../../labs/holo-ui/things.js?v=3';
 import * as THREE from 'three';
 
-Object.assign(SHADE, { rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', saddle: '#8fc4f0', bigsaddle: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', rifle: '#4a86d8', round: '#a8c8ff', gauss: '#70e0ff' });
+Object.assign(SHADE, { rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', saddle: '#8fc4f0', bigsaddle: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', rifle: '#4a86d8', round: '#a8c8ff', circsaw: '#a6d0f4', gauss: '#70e0ff' });
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
 
 // ── what they are put together from ──
@@ -50,6 +50,10 @@ BUILD.iron = (m) => { m.at(T(0, 0, 0, 0.12, 0.35, 0)); ingot(m, 1, 0.24, 0.42, C
 BUILD.copper = (m) => { m.at(T(0, 0, 0, 0.12, 0.35, 0)); ingot(m, 1, 0.22, 0.34, C.copper); const pts = []; for (let i = 0; i <= 70; i++) { const a = i / 14 * TAU; pts.push(V(-0.21 + 0.42 * i / 70, Math.sin(a) * 0.185, Math.cos(a) * 0.235)); } pts.push(V(0.32, -0.06, 0.27), V(0.46, -0.1, 0.33)); m.tube(pts, 0.025, 5, C.copper, { u: 1, v: 20, eu: 5, ev: 99 }); m.end(); };
 // two sawn boards, one laid over the other
 BUILD.board = (m) => { m.at(T(0, 0, 0, 0.35, 0.3, 0.12)); for (const [y, a, x] of [[-0.05, 0.14, -0.02], [0.05, -0.2, 0.03]]) { m.at(T(x, y, 0, 0, a, 0)); box(m, 0, 0, 0, 1.05, 0.07, 0.25, C.wood); for (const s of [-1, 1]) { const q = foot(0.86, 0.001).map(([px, pz]) => V(px, 0.0355, s * 0.055 + pz)); m.quad(q[0], q[1], q[2], q[3], C.wood); } m.end(); } m.end(); };
+
+// the lab's circular saw: its blade under a guard, a motor behind it, a battery at the back and the handle over them (the one in the hand is the game's maker's own model: kinds.js)
+BUILD.circsaw = (m) => { m.at(T(0, -0.02, 0, 0.12, 0.45, 0)); const ring = (r, z) => Array.from({ length: 18 }, (_, i) => V(0.24 + Math.cos(i / 18 * TAU) * r, -0.12 + Math.sin(i / 18 * TAU) * r, z)); m.skin([ring(0.25, 0.115), ring(0.25, 0.135)], C.steel, { flat: true, eu: 1 }); m.disc(ring(0.25, 0.135), V(0, 0, 1), C.steel, 2); m.disc(ring(0.25, 0.115), V(0, 0, -1), C.steel, 2);
+  box(m, 0.1, 0.0, -0.02, 0.5, 0.26, 0.2, C.white); box(m, 0.16, -0.14, 0.02, 0.68, 0.025, 0.4, C.dark); box(m, -0.34, -0.05, 0, 0.26, 0.2, 0.2, C.dark); m.tube([V(-0.4, 0.05, 0), V(-0.42, 0.18, 0), V(-0.26, 0.34, 0), V(-0.08, 0.42, 0), V(0.06, 0.32, 0), V(0.16, 0.12, 0)], 0.055, 8, C.leather, { v: 3, eu: 4 }); m.end(); };
 
 // a saddle: its seat dipped between the arch you hold on to and the roll behind you, its flaps down each side; and a long-neck's: a floor with a rail and a roof on a hoop
 BUILD.saddle = (m) => { m.at(T(0, 0.08, 0, 0.1, 0.5, 0)); const arch = (x, y, w, d) => { const o = [], n = []; for (let i = 0; i <= 6; i++) { const a = -1 + i / 3; o.push(V(x, y - d * a * a, a * w)); n.push(V(x, y - 0.05 - d * a * a, a * w * 0.92)); } return [...o, ...n.reverse()]; }; m.skin([arch(-0.42, 0.1, 0.24, 0.3), arch(-0.2, -0.02, 0.33, 0.42), arch(0.1, -0.03, 0.36, 0.46), arch(0.38, 0.1, 0.3, 0.34)], C.dark, { u: 3, v: 2, eu: 3 }); m.tube([V(-0.38, -0.1, -0.21), V(-0.45, 0.16, -0.14), V(-0.49, 0.32, 0), V(-0.45, 0.16, 0.14), V(-0.38, -0.1, 0.21)], 0.034, 6, C.handle, { u: 1, v: 3, eu: 3, ev: 4 }); rod(m, V(0.44, 0.15, -0.24), V(0.44, 0.15, 0.24), 0.09, 0.09, C.cord, { n: 8, eu: 4 }); m.end(); };

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { modelOf, ItemView } from '../../labs/holo-ui/items.js?v=5';
 import { makeFire } from '../../shared/fire/fire.js';
-import { KINDS, worn } from './kinds.js?v=1';
+import { KINDS, worn, file } from './kinds.js?v=1';
 import { LAB } from './rules_things.js?v=2';
 import { many, word, list as said } from './say.js?v=1';
 import { joinSawmill } from './sawmill.js?v=1';
@@ -25,6 +25,7 @@ export function joinWorks(S) {
   // (one sign for all of them: what is ready first, then the page; what is still to come is said under the name)
   const signs = { sign(b, T) { const O = b.data.out, n = coming(b.data, b.K.makes); if (O) { T.text = 'Take ' + said(O); if (n) T.text += S.powered(b) ? `\n${n} more to come` : `\n${S.whyOff(b)}`; return; } T.text = b.K.name; if (!S.powered(b)) { T.text = b.K.name + '\n' + S.whyOff(b); } else if (n) T.text += `\n${n} to come`; }, use(b) { if (b.data.out) page().take(b); else page().open(b); }, empty: (b) => holding(b.data, b.K.makes) };
   const ready = (b) => (b.data.out ? 1 : 0);
+  file('circsaw').catch((e) => S.oops('The circular saw could not be drawn', e));          // (the lab's saw, 60 KB: there before the first cut with it)
   S.kind('bench', { ...KINDS.bench, ...signs, lamps: [[-0.79, 1.72, -0.43], [0.79, 1.72, -0.43]], makes: 'bench', by: 'hand', spot: [0.02, 0.9, 0.2], stand: [0.05, 0.84] });
 
   // ── what works by itself ── its time goes on while you are anywhere on the island (not while you plan, or the page is away)
