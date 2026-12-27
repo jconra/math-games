@@ -508,7 +508,7 @@ Animals that do more about people than look up at them.
 
 `weapons.js` is one system (a line in `systems.js`); every number is in `rules_weapons.js`, stand-ins till the game's maker says. On Friendly nothing is aimed at anybody and no weapon is offered (`batch.js` `UNOFFERED`).
 - `wield.js` how the body holds and moves them, laid over the grip (`labs/holo-ui/grip.js`): bow, spear raised and thrown, the stab, rifle and its bolt, gauss gun, the ballista's two grips. `STANCE` where feet, chest and head go, `TIMES` how long each move takes
-- `flight.js` what flies, as plain sums: it falls exactly 1 m in so many metres, as its question says. `stuck.js` what stays where it struck, the glint, the trail. What it does to an animal is `isle.hit` (`labs/dino/minding.js`)
+- `flight.js` what flies, as plain sums: it falls exactly 1 m in so many metres, as its question says. An animal that walks is met where the sight was on it (`lead`), one that runs has to be led by eye; one behind the lab or a hill is not in the sight (`hidden`). `stuck.js` what stays where it struck, the glint, the trail. What it does to an animal is `isle.hit` (`labs/dino/minding.js`)
 - `sight.js` the lines of light while you aim, and the row of what you have. `aimsum.js` the questions (no page needed), `aimpics.js` their pictures
 - What a small animal brought down gives is `hunted.js`; a campfire roasts it (`campfire.js`)
 - `ballista.js` a building like any other (`stations.js`); his model in pieces that move is `assets/built/ballista.glb`, made by one script from the model as he sent it
