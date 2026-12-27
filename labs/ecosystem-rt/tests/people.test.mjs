@@ -2,7 +2,7 @@
 // into the lab; a closed fence keeps a pack out and a gap lets it in; they mind lights; a blow, a fright; a pack goes home fed no worse.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
 import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=40'; import { SPECIES } from '../species.js?v=37'; import { TPD, TICK } from '../world.js?v=36'; import { REST } from '../animals.js?v=38'; import { changeFence } from '../fence.js?v=1';
-import { tellMind, mindsNow, ringOf, lifeOf, MIND, WORD } from '../people.js?v=1'; import { tellFolk } from '../tame.js?v=2'; import { makeGround } from '../labground.js?v=1'; import { LANDING } from '../../dino/clearing.js?v=2';
+import { tellMind, mindsNow, ringOf, lifeOf, MIND, WORD } from '../people.js?v=1'; import { tellFolk } from '../tame.js?v=2'; import { makeGround } from '../labground.js?v=1'; import { LANDING } from '../../dino/clearing.js?v=2'; import { makeFences, solids as fenceSolids } from '../../dino/fence.js?v=3'; import { solids as sidesOf } from '../../dino/footprint.js?v=1';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../lands', import.meta.url))), H = L.world / 2, NIGHT = Math.round(TPD * 0.62);
 const K = (id) => SPECIES.findIndex((s) => s.id === id), at = (place) => { const C = LANDING[place]; return { C, x: C.x + H, y: C.z + H, r: 13.5, cut: 1 }; };
 const begin = (seed = 1, place = 0, to = NIGHT) => { const B = at(place), sim = makeSim({ seed, world: { clearing: { x: B.C.x, z: B.C.z, r: 12.5 } } }, { land: L }); sim.runTo(to); return { sim, B }; };
@@ -49,6 +49,11 @@ test('a stalk by night is read before it is a hit: it looks, comes on with stops
 test('someone on the lab\'s own ground is nobody\'s prey, and no animal ever stands on it', () => {
   const { sim, B } = begin(2), P = [B.x + 34, B.y, 0, 0, 0]; tellMind(sim, { scare: 'scary', base: base(B), people: [P], call: { kind: 'raptor', n: 4 } }); let inTime = 0; const log = run(sim, 400, (t) => { if (t > 90 && P[0] > B.x + 5) { P[0] = Math.max(B.x + 5, P[0] - 1); tellMind(sim, { people: [P] }); inTime = t; } for (const a of sim.animals) if (!a.flies) assert.ok(off(B, a) > 12.4, 'on the lab\'s ground: ' + a.id); });
   assert.equal(of(sim.minds.log, 'gone').length, 0); const T = log.filter((e) => e.what === 'strike' && e.tick > sim.tick - (400 - inTime - 6) / TICK); assert.equal(T.length, 0, 'nobody is struck in there');
+});
+test('the ring round the lab is made of the fence as the page itself names and lays it, a gate and all, and never of a building\'s sides', () => {
+  const { sim, B } = begin(1), F = makeFences(), n = 20, run = F.lay({ points: Array.from({ length: n }, (_, i) => [B.C.x + Math.cos(i / n * 2 * Math.PI) * 19, B.C.z + Math.sin(i / n * 2 * Math.PI) * 19]), closed: true }), all = run.pieces.map((p) => p.id); F.build(all);
+  const smelter = sidesOf({ id: 'b1', x: B.C.x + 30, z: B.C.z, turn: 0, w: 3, d: 3, tall: 2 }); assert.ok(smelter.length > 0); tellMind(sim, { scare: 'adventure', base: base(B), people: [null] }); changeFence(sim, { put: smelter }); sim.runTo(sim.tick + 12); assert.equal(ringOf(sim), null, 'a smelter alone is no fence');
+  changeFence(sim, { put: run.pieces.flatMap((p) => fenceSolids(p)) }); sim.runTo(sim.tick + 12); const R = ringOf(sim); assert.ok(R, 'the fence is seen'); assert.ok(Math.min(...R) > 17 && Math.max(...R) < 20.5, Math.min(...R) + ' to ' + Math.max(...R));
 });
 test('a closed ring keeps a pack out all night: they come through the trees, stop, go round, try it one at a time, and fall short; with a stretch missing they come in by it', () => {
   for (const [seed, place] of [[1, 0], [2, 1], [3, 4]]) {
