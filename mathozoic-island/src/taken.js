@@ -12,10 +12,10 @@ export const TAKEN = {
   who: 's1',          // (cast.js: the head researcher, who stood by his screen as you went off to the control room)
   model: 'Tyrannosaurus-Smart', form: 'Tyrannosaurus',
   // where it stands: its nose so far from the doorway, metres; what is straight ahead of the doorway is a place so much of its length behind its nose, give or take so many degrees (so that what is in its mouth
-  // is seen to one side of your own back, and its shoulders to the other); turned from side on by at most so much, its head the nearer end; the air a trunk leaves its sides
-  from: 12.5, to: 16, middle: 0.2, aside: 6, turned: 56, room: 0.9, slope: 20,
-  // how high it holds him till it goes, the lip over the ground, metres; and the view: in close behind you as the door opens (of its usual distance), level, and round to it
-  high: 2.9, view: { near: 0.34, pitch: -0.04, looks: 14, steps: 1.3 },
+  // is seen to one side of your own back, and its shoulders to the other); turned from side on by `like` if it can, its head the nearer end (its neck comes round some sixty degrees and no more: so it can look you in the face), and by at most `turned`; the air a trunk leaves its sides
+  from: 12.5, to: 16, middle: 0.2, aside: 6, like: 28, turned: 56, room: 0.9, slope: 20,
+  // how high it holds him till it goes, the lip over the ground, metres; and the view as the door opens, through your own eyes, till you have gone so many steps (m) or it so many seconds; looks: a look round of your own, and it is not turned for you
+  high: 2.9, view: { pitch: 0.05, looks: 14, steps: 1.3, after: 6 },
   // when, seconds from the door standing open: your partner says "Where are we?" first (1.9 s)
   open: 0.9, rumble: 1.7, look: 2.9, comes: 2.3, holds: 2, near: 9.5,          // (comes: how long its head takes to come round to you, slowly: what hangs from it swings enough as it is; near: walk up to within so many metres and it goes at once)
   // it goes: its own walk, metres a second, and how it comes up to it; and off at a run with somebody at its heels
@@ -53,7 +53,7 @@ export function whereStands({ L, ground, planted, door, half = 1, C = TAKEN }) {
     // (its nose as far as asked, and that place behind it straight ahead)
     const yaw = wrap(door.heading + side * (Math.PI / 2 + t * DEG)), ux = Math.sin(yaw), uz = Math.cos(yaw), aim = door.heading + a * DEG, back = C.middle * len, q = back * Math.cos(wrap(yaw - aim)), m = -q + Math.sqrt(Math.max(0, q * q - back * back + d * d)), nx = door.x + Math.sin(aim) * m + ux * back, nz = door.z + Math.cos(aim) * m + uz * back, x = nx - ux * LONG * len, z = nz - uz * LONG * len, c = L.cellAt(x, z); if (!L.walk[c]) continue;
     const air = airRound(trunks, x, z, ux, uz, len * 0.46), y = ground(x, z), g0 = ground(nx, nz), g1 = ground(x - ux * len * 0.4, z - uz * len * 0.4); let s = 0; s -= air < C.room ? (C.room - air) * 3 : 0; s -= Math.max(0, L.slope[c] - C.slope) * 0.05 + Math.max(0, Math.abs(g0 - y) - 0.9) + Math.max(0, Math.abs(g1 - y) - 1.2) * 0.6;
-    s += 2.2 * seen(hung, nx, nz, 0) + 1.2 * seen(head, x, z, Math.PI / 2 - yaw) + 1.4 * seen(rest, x, z, Math.PI / 2 - yaw) - 0.05 * Math.abs(a) - 0.008 * t - 0.05 * Math.abs(d - 13.5);
+    s += 2.2 * seen(hung, nx, nz, 0) + 1.2 * seen(head, x, z, Math.PI / 2 - yaw) + 1.4 * seen(rest, x, z, Math.PI / 2 - yaw) - 0.05 * Math.abs(a) - 0.01 * Math.abs(t - C.like) - 0.05 * Math.abs(d - 13);
     // (all of it in the picture from the doorway: whatever is past its edge counts against it, what hangs before its nose the most)
     const past = (l, k) => { const px = x + ux * l * len - door.x, pz = z + uz * l * len - door.z, f = px * fx + pz * fz + 0.9, w = Math.abs(px * fz - pz * fx); return k * Math.max(0, w / f / half - 0.92); }; s -= past(LONG + 0.05, 4) + past(0.2, 2) + past(-0.1, 1.2) + past(-0.5, 0.7); if (s > bs) { bs = s; best = { x, z, yaw, nose: [nx, nz], d, a, t, air, score: s, seen: [seen(hung, nx, nz, 0), seen(head, x, z, Math.PI / 2 - yaw), seen(rest, x, z, Math.PI / 2 - yaw)] }; }
   } return best;
@@ -83,7 +83,7 @@ export function along(way, s, step = WAY.step) {
 // ── HE HANGS BY THE BACK OF HIS COAT ──
 // A weight on a line under the teeth, drawn after them wherever they go; and round that line he turns to and fro, back toward how the coat was taken (his back to the jaws). He works at it with his legs, which
 // is what never lets him hang still. long: the line to where his weight is, for the time of a swing; back, down: his weight from where he is held, in his own way of standing: he hangs leaning forward by that
-export const SWING = { long: 0.95, air: 0.8, back: 0.13, down: 0.52, twist: 3.4, turns: 0.5, kick: 1.5, wring: 0.95, most: 1.15 };
+export const SWING = { long: 0.95, air: 1.5, back: 0.13, down: 0.52, twist: 3.4, turns: 0.7, kick: 1.6, wring: 0.95, most: 1.15 };
 export function makeSwing(C = SWING) {
   const b = [0, -C.long, 0], v = [0, 0, 0], p = { x: 0, y: 0, z: 0, on: false }, S = { d: [0, -1, 0], yaw: 0, spin: 0, lean: Math.atan2(C.back, C.down), out: 0,
     // (h: where he is held, [x, y, z]; face: the way the jaws point; kicks: [ahead, across] how hard he works this moment, about -1..1, in the world)

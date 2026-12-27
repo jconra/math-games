@@ -1,7 +1,7 @@
 // THE SCARY START, as it is seen and heard: the Tyrannosaurus before the door with the head researcher hung up in its front teeth by the back of his coat (taken.js: when, where, which way it goes, how he swings).
 //   const K = await makeTakenView({ THREE, isle, lib, sounds, camera, door, day, say, dress })      made under the white, as you land
 //      door: { x, y, z, heading }: the middle of the doorway, its floor, the way out of it; day(): how light it is out, 0..1; say(line): your partner says one of theirs; dress(c): the room's light put on a person as on the others
-//   K.frames(dt, look, move)      before the view moves: in close behind you as the door opens, so that the doorway does not hide it, and round to it; yours again from your first look round, or a few steps on
+//   K.frames(dt, look, move)      before the view moves: through your own eyes as the door opens, for the doorway would hide it from behind you, and round to it; yours from your first look round, and from behind you again a few steps on
 //   K.step(dt, { door, you, eye })      once a frame, after the view has moved (it shakes the picture a little as its feet come down)      K.done: it is over, and everything of it let go
 // It is the page's own, not the simulation's: nothing on the island can get at it, nor it at anybody. It is let go only far off, or out of sight behind the trees.
 // HOW HE HANGS. The cloth is drawn up to between its teeth from the back of his collar: the coat's own corners there, each by how near it is, moved in the coat's own rest (so his shadow and the light on it
@@ -51,7 +51,7 @@ export async function makeTakenView({ THREE, isle, lib, sounds, camera, view, do
   }
   function pose(dt, look) {
     bodyAt(dt, look); sum.t += dt; const hard = hardAt(sum.t), yaw = Math.atan2(face.x, face.z); left.set(face.z, 0, -face.x).normalize(); teeth.addScaledVector(face, -BITE.in); hang.copy(tip).addScaledVector(face, BITE.out);
-    const u = sum.t * 2 * Math.PI, S = swing.step(dt, [hang.x, hang.y, hang.z], yaw, [Math.sin(u * 0.61) * hard, Math.sin(u * 0.47 + 1) * hard * 0.8], (Math.sin(u * 0.29) + 0.7 * Math.sin(u * 0.71 + 2)) * hard);
+    const u = sum.t * 2 * Math.PI, S = swing.step(dt, [hang.x, hang.y, hang.z], yaw, [Math.sin(u * 0.87) * hard, Math.sin(u * 0.71 + 1) * hard * 0.8], (Math.sin(u * 0.29) + 0.7 * Math.sin(u * 0.71 + 2)) * hard);
     if (own) { own.step(dt); coat.draw(null); return; }
     // (his weight under where he is held: leaning forward in his coat, swung out as the line is, turned as he has turned)
     Q.setFromUnitVectors(DOWN, a.fromArray(S.d)).multiply(q1.setFromAxisAngle(b.set(0, 1, 0), S.yaw)).multiply(q2.setFromAxisAngle(b.set(1, 0, 0), S.lean)); c.root.quaternion.copy(Q); left.set(1, 0, 0).applyQuaternion(Q); up.set(0, 1, 0).applyQuaternion(Q); ahead.set(0, 0, 1).applyQuaternion(Q);
@@ -67,7 +67,7 @@ export async function makeTakenView({ THREE, isle, lib, sounds, camera, view, do
     if (T.state === 'goes') { const want = all < TAKEN.heels && T.t > 1.5 ? TAKEN.run : TAKEN.walk; X.v += Math.max(-3 * dt, Math.min(dt * (want > TAKEN.walk ? 3.2 : TAKEN.walk / TAKEN.starts), want - X.v)); X.s += X.v * dt; const [x, z, h] = along(way, X.s); X.x = x; X.z = z; X.yaw = h; if (lets && !own && X.s >= lets.s) own = K.own = other.makeDrop({ THREE, c, moves, ground, spot: lets, door }); }
     X.low = Math.max(0, X.low - (T.state === 'goes' ? dt / 2.5 : 0)); X.turn = Math.max(0, Math.min(1, X.turn + (T.look ? dt : -dt) / TAKEN.comes)); eyeAt = eye || you; let see = null;
     // (its head comes round slowly, and goes back so: what it looks at is brought round to you)
-    if (X.turn > 0) { const k = ease(X.turn), d = Math.hypot(you.x - X.x, you.z - X.z), w = Math.atan2(you.x - X.x, you.z - X.z) - X.yaw, h = X.yaw + Math.atan2(Math.sin(w), Math.cos(w)) * k; see = { x: X.x + Math.sin(h) * d, y: tip.y + (you.y + 1.5 - tip.y) * k, z: X.z + Math.cos(h) * d, up: 0 }; } pose(dt, see); shade.set({ share: 1, dark: 0 }, { env: 0.25 + 0.55 * day(), dt });
+    if (X.turn > 0) { const k = ease(X.turn), d = Math.hypot(you.x - X.x, you.z - X.z), w = Math.atan2(you.x - X.x, you.z - X.z) - X.yaw, h = X.yaw + Math.atan2(Math.sin(w), Math.cos(w)) * k; see = { x: X.x + Math.sin(h) * d, y: tip.y + (you.y + 1.5 - tip.y) * k, z: X.z + Math.cos(h) * d, up: 1 }; } pose(dt, see); shade.set({ share: 1, dark: 0 }, { env: 0.25 + 0.55 * day(), dt });
     // its feet: heard, felt, and seen in the puddles
     for (const k of tread(B)) { const d = Math.hypot(camera.position.x - X.x, camera.position.z - X.z), f = felt(d, SHAKE.far) * k; sounds.play('big step', { at: { x: X.x, y: B.o.position.y, z: X.z }, k: 0.9 * k }); if (f > amp * Math.exp(-since * 7)) { amp = f; since = 0; } }
     const s = K.shake; if (s > 0.0004) { camera.position.y += s * Math.sin(since * 46); camera.position.x += s * 0.4 * Math.sin(since * 31 + 1); camera.updateMatrixWorld(); } const w = Math.min(1, amp * Math.exp(-since * 2.6) * 1.6); if (isle.weather?.shiver && (w > 0.01 || wet)) isle.weather.shiver(wet = w > 0.01 ? w : 0);
@@ -78,19 +78,19 @@ export async function makeTakenView({ THREE, isle, lib, sounds, camera, view, do
     // over: far off, or behind the trees a while, all of it, from where you look
     if (T.state === 'goes') { const d = Math.hypot(camera.position.x - X.x, camera.position.z - X.z); hidden = d > TAKEN.hid && !seen() ? hidden + dt : 0; if (d > TAKEN.far || hidden > 1.5 || X.s > (way.length - 1) * 1.5 + 60) dispose(); }
   }
-  // the view, as the door goes open on it
-  const G = { k: 0, begun: null, looked: 0, yours: false, moved: false };
+  // the view, as the door goes open on it: from behind you the door's own frame and your back would hide it, so it is seen through your eyes, turned a little to it; and from behind you again as you walk, or as it goes
+  const G = { begun: null, looked: 0, mine: false, over: false };
   function frames(dt, look, me) {
-    if (K.done || view.own) { if (G.k > 0) { G.k = 0; view.far = 1; } return; } if (!G.begun) { if (X.t < wait || !(K.open > 0.02)) return; G.begun = { x: me.x, z: me.z }; }
-    G.looked += Math.abs(look.dx) + Math.abs(look.dy); if (G.looked > TAKEN.view.looks) G.yours = true; if (Math.hypot(me.x - G.begun.x, me.z - G.begun.z) > TAKEN.view.steps || (T.state === 'goes' && T.t > 4)) G.moved = true;
-    const was = G.k; G.k = Math.max(0, Math.min(1, G.k + (G.moved ? -dt / 1.6 : dt / 1.3))); if (G.k === was && G.k === 0) return; view.far = 1 - (1 - TAKEN.view.near) * ease(G.k); if (G.yours) return; const q = 1 - Math.exp(-dt * 2.6);
-    view.chase.pitch += ((G.moved ? 0.26 : TAKEN.view.pitch) - view.chase.pitch) * q; if (!G.moved) { const w = Math.atan2((tip.x * 2 + X.x) / 3 - me.x, (tip.z * 2 + X.z) / 3 - me.z) - view.yaw; view.yaw += Math.atan2(Math.sin(w), Math.cos(w)) * q; }
+    if (G.over || K.done) return; if (!G.begun) { if (X.t < wait || !(K.open > 0.02)) return; G.begun = { x: me.x, z: me.z }; if (!view.own) { G.mine = true; view.turnTo(true); } }
+    if (G.mine && !view.own) { G.mine = false; G.looked = 1e9; }          // (you have changed it yourself)
+    if (Math.hypot(me.x - G.begun.x, me.z - G.begun.z) > TAKEN.view.steps || (T.state === 'goes' && T.t > TAKEN.view.after)) { G.over = true; if (G.mine) view.turnTo(false); return; }
+    G.looked += Math.abs(look.dx) + Math.abs(look.dy); if (G.looked > TAKEN.view.looks) return; const q = 1 - Math.exp(-dt * 2.6), w = Math.atan2((tip.x * 2 + X.x) / 3 - me.x, (tip.z * 2 + X.z) / 3 - me.z) - view.yaw; view.yaw += Math.atan2(Math.sin(w), Math.cos(w)) * q; if (view.own) view.pitch += (TAKEN.view.pitch - view.pitch) * q;
   }
   // (is any of it in the picture, past the ground and the trunks: a few points of it, asked five times a second)
   let asked = 0, was = true; const P = new THREE.Frustum(), m4 = new THREE.Matrix4();
   function seen() { if (X.t - asked < 0.2) return was; asked = X.t; P.setFromProjectionMatrix(m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); return (was = [[0.45, 3.5], [0.2, 3], [0, 3.4], [-0.2, 2.6], [-0.42, 2.6], [0.47, 2.2]].some(([l, h]) => { a.set(X.x + Math.sin(X.yaw) * 12.3 * l, B.o.position.y + h, X.z + Math.cos(X.yaw) * 12.3 * l); return P.containsPoint(a) && clear(camera.position, a); })); }
   function clear(p, q) { const d = p.distanceTo(q); for (let s = 3; s < d - 1; s += 3) { const f = s / d, x = p.x + (q.x - p.x) * f, z = p.z + (q.z - p.z) * f; if (ground(x, z) > p.y + (q.y - p.y) * f) return false; } const r = d / 2 + 1; return !isle.plants.trunksNear((p.x + q.x) / 2, (p.z + q.z) / 2, r).some((t) => { const u = ((t.x - p.x) * (q.x - p.x) + (t.z - p.z) * (q.z - p.z)) / (d * d); return u > 0.05 && u < 0.97 && Math.hypot(p.x + (q.x - p.x) * u - t.x, p.z + (q.z - p.z) * u - t.z) < t.r; }); }
-  function dispose() { if (K.done) return; K.done = true; if (G.k > 0) view.far = 1; if (wet) isle.weather?.shiver?.(0); group.removeFromParent(); B.dispose(); coat.dispose(); c.dispose?.(); }
+  function dispose() { if (K.done) return; K.done = true; if (G.mine && !G.over) view.turnTo(false); if (wet) isle.weather?.shiver?.(0); group.removeFromParent(); B.dispose(); coat.dispose(); c.dispose?.(); }
   return K;
 }
 
@@ -116,14 +116,14 @@ function coatOf(THREE, c) {
   const hx = here[held * 3], hy = here[held * 3 + 1], hz = here[held * 3 + 2], own = [], at0 = new THREE.Vector3().fromBufferAttribute(P0, held), SI = g0.attributes.skinIndex, SW = g0.attributes.skinWeight;
   for (let i = 0; i < n; i++) {
     const x = here[i * 3] - hx, y = here[i * 3 + 1] - hy, z = here[i * 3 + 2] - hz, along = Math.max(-COAT.hold, Math.min(COAT.hold, x)), d = Math.hypot(x - along, y * (y > 0 ? 1.5 : 0.8), z), w = Math.exp(-((d / COAT.tent) ** 2)), yoke = COAT.share * Math.exp(-((Math.hypot(x * 0.8, y, z) / COAT.yoke) ** 2)); let arm = 0; for (let k = 0; k < 4; k++) if (/Arm|Wrist|Shoulder|Hand/.test(bones[part(SI, i, k)].name)) arm += part(SW, i, k);
-    const all = Math.min(1, Math.max(w, yoke) * (1 - 0.5 * arm)); if (all > 0.004) own.push([i, all, along]);
+    const all = Math.min(1, Math.max(w, yoke) * (1 - 0.5 * arm)); if (all > 0.012) own.push([i, all, along]);
   }
-  // (the faces about it, whose light is worked out anew as they are drawn up; corners at one place as one)
-  const mine = new Map(own.map(([i], k) => [i, k])), weld = new Map(), of = new Int32Array(n), near = []; for (let i = 0; i < n; i++) { const k = `${Math.round(here[i * 3] * 2e3)},${Math.round(here[i * 3 + 1] * 2e3)},${Math.round(here[i * 3 + 2] * 2e3)}`; if (!weld.has(k)) weld.set(k, i); of[i] = weld.get(k); } const ix = g0.index; for (let i = 0; i < ix.count; i += 3) { const t = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)]; if (t.some((j) => mine.has(j))) near.push(t); }
+  // (the faces that are drawn up enough to see it, whose light is worked out anew each time; corners at one place as one)
+  own.sort((p, q) => q[1] - p[1]); const lit = own.findIndex((q) => q[1] < 0.05), mine = new Set(own.slice(0, lit < 0 ? own.length : lit).map(([i]) => i)), weld = new Map(), of = new Int32Array(n), near = []; for (let i = 0; i < n; i++) { const k = `${Math.round(here[i * 3] * 2e3)},${Math.round(here[i * 3 + 1] * 2e3)},${Math.round(here[i * 3 + 2] * 2e3)}`; if (!weld.has(k)) weld.set(k, i); of[i] = weld.get(k); } const ix = g0.index; for (let i = 0; i < ix.count; i += 3) { const t = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)]; if (t.some((j) => mine.has(j))) near.push(t); }
   const back = new THREE.Matrix4(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), l = new THREE.Vector3(), to = new THREE.Vector3(), sums = new Map(), base = P0; for (const t of near) for (const j of t) sums.set(of[j], new THREE.Vector3());
-  const N0 = own.map(([i]) => new THREE.Vector3().fromBufferAttribute(g0.attributes.normal, i)), flat = own.map(() => new THREE.Vector3()), work = (first) => {
+  const theirs = own.slice(0, mine.size), N0 = theirs.map(([i]) => new THREE.Vector3().fromBufferAttribute(g0.attributes.normal, i)), flat = theirs.map(() => new THREE.Vector3()), work = (first) => {
     for (const s of sums.values()) s.set(0, 0, 0); for (const [i, j, k] of near) { v.fromArray(pos, i * 3); e1.fromArray(pos, j * 3).sub(v); e2.fromArray(pos, k * 3).sub(v); e1.cross(e2); sums.get(of[i]).add(e1); sums.get(of[j]).add(e1); sums.get(of[k]).add(e1); }
-    own.forEach(([i, w], k) => { const s = e1.copy(sums.get(of[i])).normalize(); if (first) { flat[k].copy(s); return; } const t = Math.min(1, w * 6); e2.copy(N0[k]).add(q.subVectors(s, flat[k]).multiplyScalar(t)).normalize().toArray(N.array, i * 3); }); if (!first) N.needsUpdate = true;
+    theirs.forEach(([i, w], k) => { const s = e1.copy(sums.get(of[i])).normalize(); if (first) { flat[k].copy(s); return; } const t = Math.min(1, (w - 0.05) * 6); e2.copy(N0[k]).add(q.subVectors(s, flat[k]).multiplyScalar(t)).normalize().toArray(N.array, i * 3); }); if (!first) N.needsUpdate = true;
   }; work(true);
   let loose = false; return { mesh, held, own, collar(out) { out.copy(at0); return mesh.applyBoneTransform(held, out).applyMatrix4(mesh.matrixWorld); },
     draw(teeth, left) {
