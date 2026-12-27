@@ -8,8 +8,10 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { solidMaterial, toolModel, PX } from './items.js?v=4';
 import { HU, LIGHT } from './holo.js?v=4';
+import { hisTool, whenHis } from './histools.js?v=1';
 
-export const toolMesh = (id, material = solidMaterial()) => { const m = new THREE.Mesh(toolModel(id), material); m.castShadow = true; m.frustumCulled = false; return m; };
+// (the game's maker's own model of it where there is one and it has come, histools.js; one held before that changes as it comes)
+export const toolMesh = (id, material = solidMaterial()) => { const m = new THREE.Mesh(hisTool(id) || toolModel(id), material); if (!hisTool(id)) whenHis(() => { if (hisTool(id)) m.geometry = hisTool(id); }); m.castShadow = true; m.frustumCulled = false; return m; };
 
 // ── THE FIGURE: the person's own body as they stand, taken once, its far triangles for the lines, shown as a wireframe ──
 const FV = `attribute vec3 aBary; varying vec3 vB, vN, vE; varying float vY; void main() { vB = aBary; vN = normalMatrix * normal; vec4 e = modelViewMatrix * vec4( position, 1.0 ); vE = -e.xyz; vY = position.y; gl_Position = projectionMatrix * e; }`;
