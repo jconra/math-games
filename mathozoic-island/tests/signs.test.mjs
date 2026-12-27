@@ -17,3 +17,10 @@ test('a sign near any edge comes in whole, and one as low as the map stands besi
   EDGE.left = EDGE.right = null;
 });
 test('the game says where its map is, on both sides', () => { const m = readFileSync(new URL('../src/map.js', import.meta.url), 'utf8'); assert.match(m, /EDGE\.left = EDGE\.right = null; EDGE\[side === 'left' \? 'left' : 'right'\] = \[/); });
+test('while the storage bar is up a name that would lie under it hangs below it, and comes down as softly as the bar comes', o, async () => {
+  const { THREE } = await world({}), { keepIn, EDGE } = await ask('labs/holo-ui/holo.js'), W = 915, H = 412, cam = new THREE.PerspectiveCamera(66, W / H, 0.05, 500); cam.updateMatrixWorld(); const t = Math.tan(cam.fov * Math.PI / 360), d = 5, s = 2 * d * t / H;
+  const hangs = (x, y) => { const P = { w: 200, h: 46, group: { position: new THREE.Vector3((x / W * 2 - 1) * d * t * W / H, (1 - y / H * 2) * d * t, -d) } }; keepIn(P, cam, s); return (1 - P.group.position.y / (d * t)) / 2 * H; };
+  EDGE.left = EDGE.right = EDGE.top = null; assert.ok(Math.abs(hangs(700, 10) - 31) < 0.1); let was = 31; for (let k = 0; k <= 1.001; k += 0.1) { EDGE.top = [310, 70 * k]; const y = hangs(700, 10); assert.ok(y >= was - 0.01 && y - was < 12); was = y; } assert.ok(was > 78 + 22, 'under the bar still: ' + was); assert.ok(Math.abs(hangs(500, 200) - 200) < 0.1, 'one lower down stays');
+  EDGE.top = [120, 70]; assert.ok(Math.abs(hangs(800, 10) - 31) < 0.1, 'one beside the bar stays up'); let before = null; for (let x = 500; x < 800; x += 2) { const y = hangs(x, 10); if (before != null) assert.ok(Math.abs(y - before) < 6, 'a jump at ' + x); before = y; } EDGE.top = null;
+});
+test('the bar says how far down it comes; and the partner\'s list says where it hangs, so that no line is written across it', () => { const s = (f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'); assert.match(s('carry.js'), /EDGE\.top = beam\.bar\.open > 0\.01 \? \[/); assert.match(s('orders.js'), /H\.box\(\); carry\.hung\.push\(\[/); });

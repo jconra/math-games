@@ -144,11 +144,12 @@ export function makeCone({ depth = true, order = 18, soft = 1 } = {}) {
 // (from the sides, and from the top: beside a big animal, on a low screen, its name stood half out of the picture)
 const IN = new THREE.Vector3(), RT = new THREE.Vector3();
 // what a page has in its screen's own corners (the small map, a thumb's buttons): [how many pixels wide, from how far down the screen (0 to 1)], or null. A sign that hangs as low as that stands beside it, not under it
-export const EDGE = { left: null, right: null };
+// top: what lies across the middle of its top just now (the storage bar): [half as wide, how far down it comes, pixels], or null. A sign that would be under it hangs below it
+export const EDGE = { left: null, right: null, top: null }, under = (T, off) => { if (!T) return 0; const k = Math.max(0, Math.min(1, (T[0] + 40 - off) / 40)); return T[1] * k * k * (3 - 2 * k); };
 const air = (e, low) => { if (!e) return 12; const k = Math.max(0, Math.min(1, (low - e[1] + 0.08) / 0.08)); return 12 + (e[0] - 4) * k * k * (3 - 2 * k); };
 export function keepIn(P, camera, s) {
   IN.copy(P.group.position).applyMatrix4(camera.matrixWorldInverse); if (IN.z > -0.3) return; const hh = -IN.z * Math.tan(camera.fov * Math.PI / 360), hw = hh * camera.aspect, low = 0.5 - (IN.y - P.h / 2 * s) / (2 * hh);
   // (any of it to be seen: then all of it)
-  if (Math.abs(IN.x) < Math.max(hw * 1.15, hw + P.w / 2 * s)) { const a = -hw + (P.w / 2 + air(EDGE.left, low)) * s, b = hw - (P.w / 2 + air(EDGE.right, low)) * s; P.group.position.addScaledVector(RT.set(1, 0, 0).applyQuaternion(camera.quaternion), (a > b ? (a + b) / 2 : Math.max(a, Math.min(b, IN.x))) - IN.x); }
-  const top = hh - (P.h / 2 + 8) * s; if (IN.y > top && IN.y < Math.max(hh * 1.15, hh + P.h / 2 * s)) P.group.position.addScaledVector(RT.set(0, 1, 0).applyQuaternion(camera.quaternion), top - IN.y);
+  let x = IN.x; if (Math.abs(x) < Math.max(hw * 1.15, hw + P.w / 2 * s)) { const a = -hw + (P.w / 2 + air(EDGE.left, low)) * s, b = hw - (P.w / 2 + air(EDGE.right, low)) * s; x = a > b ? (a + b) / 2 : Math.max(a, Math.min(b, x)); P.group.position.addScaledVector(RT.set(1, 0, 0).applyQuaternion(camera.quaternion), x - IN.x); }
+  const top = hh - (P.h / 2 + 8 + under(EDGE.top, Math.abs(x) / s - P.w / 2)) * s; if (IN.y > top && IN.y < Math.max(hh * 1.15, hh + P.h / 2 * s)) P.group.position.addScaledVector(RT.set(0, 1, 0).applyQuaternion(camera.quaternion), top - IN.y);
 }
