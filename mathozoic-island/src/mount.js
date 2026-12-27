@@ -22,15 +22,19 @@ export const SADDLES = {
 // ONE STEP OF IT: at { x, z, h, v }, the way it is pushed (a heading, or null) and how hard (0..1), what it is { walk, top, turn, kg, half, r }, and what is round it. Plain arithmetic
 // (tests/mount.test.mjs). can(x, z): could it stand there; shapes: what stands in its way, as walk.js has them.
 export function steps(at, dt, { to = null, push = 0, run = false }, A, { can, slope = () => 0, shapes = [] }) {
-  const slow = Math.cbrt(Math.max(1, A.kg / 1000)), want = to == null ? 0 : (run ? Math.max(A.walk, A.top * RIDE.run) : A.walk) * push, turn = A.turn * RIDE.turn, d = to == null ? 0 : wrap(to - at.h);
+  const slow = Math.cbrt(Math.max(1, A.kg / 1000)), want = to == null ? 0 : (run ? Math.max(A.walk, A.top * RIDE.run) : A.walk) * push, turn = A.turn * RIDE.turn;
+  // (it finds its own way round a trunk or a rock before it, as it does when it is wild: the nearest way to yours that is free as far as it looks, on the side it has begun on)
+  if (to == null) { at.off = 0; at.soon = 0; } else if ((at.soon = (at.soon || 0) - dt) <= 0) { at.soon = 0.12; const far = A.half + A.r + RIDE.looks[0] + at.v * RIDE.looks[1], n = Math.ceil(far / (A.r * 0.8)), s = at.off < 0 ? -1 : 1, free = (h) => { const sx = Math.sin(h), cz = Math.cos(h); for (let i = 1; i <= n; i++) { const l = far * i / n, x = at.x + sx * l, z = at.z + cz * l; for (const q of shapes) if (inside(q, x, z, A.r + 0.08)[0] > 0 && !(l < A.half + A.r && inside(q, at.x, at.z, A.r + A.half)[0] <= 0)) return false; } return true; }; let off = 0; if (!free(to)) { off = null; at.jam = at.v < 0.2 ? (at.jam || 0) + 1 : 0; for (let k = at.jam > 8 ? 4 : 1; k <= 9 && off == null; k++) for (const m of at.jam > 8 ? [-s, s] : [s, -s]) if (free(to + m * k * 0.3)) { off = m * k * 0.3; break; } } at.off = off ?? at.off ?? 0; }
+  const d = to == null ? 0 : wrap(to + (at.off || 0) - at.h);
   // (far round to go: it slows, and turns nearly on the spot; and up or down a slope it is slower, as it is by itself)
   const goal = want * (Math.abs(d) > 1.2 ? 0.25 : 1) * Math.max(0.35, 1 - slope(at.x, at.z) / 45); at.v += clamp(goal - at.v, -RIDE.stop / slow * dt, RIDE.gain / slow * dt); if (at.v < 0.02 && !want) at.v = 0;
   // (the turn eases in and out: a body this heavy does not jerk round)
   const spin = clamp(d * 2.5, -turn, turn) * (at.v > 0.1 || want > 0 ? 1 : 0); at.w = (at.w || 0) + clamp(spin - (at.w || 0), -turn * 3 * dt, turn * 3 * dt); const h = wrap(at.h + at.w * dt);
-  // (its body as three rounds along it)
-  const rounds = (x, z, hh) => [-1, 0, 1].map((k) => [x + Math.sin(hh) * A.half * k, z + Math.cos(hh) * A.half * k]), deep = (x, z, hh) => { let m = 0; for (const [px, pz] of rounds(x, z, hh)) for (const s of shapes) m = Math.max(m, inside(s, px, pz, A.r)[0]); return m; }, was = deep(at.x, at.z, at.h);
+  // (its body as three rounds along it, from its shoulders to its hips: half leaves neck and tail out, which go between trees as they do when it is wild)
+  const reach = A.half, rounds = (x, z, hh) => [-1, 0, 1].map((k) => [x + Math.sin(hh) * reach * k, z + Math.cos(hh) * reach * k]), deep = (x, z, hh) => { let m = 0; for (const [px, pz] of rounds(x, z, hh)) for (const s of shapes) m = Math.max(m, inside(s, px, pz, A.r)[0]); return m; }, was = deep(at.x, at.z, at.h);
   const ok = (x, z, hh) => (can(x, z) || !can(at.x, at.z)) && deep(x, z, hh) <= Math.max(0.02, was + 1e-6);
-  if (ok(at.x, at.z, h)) at.h = h; else at.w = 0;
+  // (where it cannot turn on the spot it steps aside as it turns, or backs away from what is before it)
+  if (ok(at.x, at.z, h)) at.h = h; else { const l = Math.max(Math.abs(at.w), 0.15) * dt * reach * 1.2; let got = false; for (const [f, s] of [[0, 1], [0, -1], [-1, 0], [1, 0]]) { const x = at.x + (Math.sin(at.h) * f + Math.cos(at.h) * s) * l, z = at.z + (Math.cos(at.h) * f - Math.sin(at.h) * s) * l; if (ok(x, z, h)) { at.x = x; at.z = z; at.h = h; got = true; break; } } if (!got) at.w = 0; }
   const l = at.v * dt; if (l > 1e-6) {
     let got = 0; for (const a of [0, 0.45, -0.45, 0.95, -0.95]) { const k = Math.cos(a), x = at.x + Math.sin(at.h + a) * l * k, z = at.z + Math.cos(at.h + a) * l * k; if (ok(x, z, at.h)) { at.x = x; at.z = z; got = k; break; } }
     if (!got) at.v = Math.min(at.v, 0.05) * 0.5; else if (got < 1) at.v = Math.min(at.v, Math.max(0.6, at.v * (1 - 1.5 * dt)));
@@ -80,7 +84,7 @@ export function makeMount(G, S) {
     const W = SADDLES[w.item], k = w.k, y = (W.seat[1] - W.sinks) * k, fz = W.front * W.seat[0] * k, body = me.moves.body || { a: 0.45, b: 0.45, w: 0.09 }, leg = body.a + body.b;
     if (W.deck) { const dy = (W.deck - W.sinks) * k; return { hips: [0, y + 0.1, fz], feet: [[0.13, dy + 0.09, fz + body.a * 0.95], [-0.13, dy + 0.09, fz + body.a * 0.95]], pole: [0, 0.9, 1], out: 0, ahead: [0, 0, 1], hands: [[0.17, y + 0.22, fz + 0.32], [-0.17, y + 0.22, fz + 0.32]], palms: [0, -1, 0], flat: 1 }; }
     // (astride: the knees out over the flaps, the shins down its sides, clear of its skin)
-    const down = Math.min(leg * 0.62, 0.58), wide = (d) => Math.max(w.F.wide(d / w.body.s) * w.body.s, (0.2 + 0.46 * d / k * 0.9) * k * 0.72) + 0.07, fx = Math.min(wide(down), leg * 0.78), hz = -W.hold[0] * W.front * -1; void hz;
+    const down = Math.min(leg * 0.62, 0.58), wide = (d) => Math.max(w.F.wide(d / w.body.s) * w.body.s, (0.2 + 0.46 * d / k * 0.9) * k * 0.72) + 0.07, fx = Math.min(wide(down), leg * 0.78);
     return { hips: [0, y + 0.035, fz], feet: [[fx, y + 0.09 - down, fz + 0.2], [-fx, y + 0.09 - down, fz + 0.2]], pole: [0, 0.4, 1], out: 0.9, ahead: [0, 0, 1], hands: [[W.hold[2] * k, (W.hold[1] - W.sinks) * k, Math.abs(W.hold[0]) * k], [-W.hold[2] * k, (W.hold[1] - W.sinks) * k, Math.abs(W.hold[0]) * k]], palms: [0, -1, 0], flat: 0.7 };
   }
   // up into the saddle, from beside it
@@ -99,7 +103,7 @@ export function makeMount(G, S) {
   // (the seat's middle over the ground, level: from the model at rest)
   const seatAt = (o) => { const e = R.w.F.seat.elements, s = R.w.body.s, x = e[12] * s, y = e[13] * s, z = e[14] * s, h = R.at.h; return o.set(R.at.x + Math.cos(h) * x + Math.sin(h) * z, isle.heightAt(R.at.x, R.at.z) + y, R.at.z - Math.sin(h) * x + Math.cos(h) * z); };
   function before(dt, o, push) {
-    if (!R) return null; const m = T.of(R.id), B = S.bodyOf(R.id); if (!m || !m.tame || !B) { if (R.state !== 'down') { R.to = { x: me.pos.x, z: me.pos.z, h: me.heading }; } done(); return null; } if (B !== R.w.body) { wear(R.id, saddleOf(R.id)); R.w = worn.get(R.id) || R.w; }
+    if (!R) return null; const m = T.of(R.id), B = S.bodyOf(R.id) || (m && m.tame && (R.lost = (R.lost || 0) + dt) < 4 ? R.w.body : null); if (S.bodyOf(R.id)) R.lost = 0; if (!m || !m.tame || !B) { if (R.state !== 'down') { R.to = { x: me.pos.x, z: me.pos.z, h: me.heading }; } done(); return null; } if (B !== R.w.body) { wear(R.id, saddleOf(R.id)); R.w = worn.get(R.id) || R.w; }
     R.t += dt; R.fresh = true; const riding = R.state === 'on'; if (riding && m.hurt && !R.told) { R.told = true; carry.word((S.nameOf(R.id) || 'It') + ' is badly hurt'); down(); }
     if ((R.looked -= dt) <= 0) { R.looked = 0.12; R.shapes = round(R.id, R.at.x, R.at.z, R.A); }
     const mv = o.move, go = riding && mv.mag > 0.08 && !carry.open, f = o.yaw, to = go ? Math.atan2(Math.sin(f) * mv.y - Math.cos(f) * mv.x, Math.cos(f) * mv.y + Math.sin(f) * mv.x) : null; steps(R.at, dt, { to, push: go ? Math.min(1, mv.mag * 1.25) : 0, run: o.run }, R.A, { can: R.can, slope: slopeAt, shapes: R.shapes });
@@ -115,8 +119,10 @@ export function makeMount(G, S) {
     // (you keep upright over a back that tips and rolls, and give at the waist: your shoulders come after your hips on each of its steps, as on a spring)
     { const D0 = Math.min(dt, 0.05); tip.slow += (tip.dy - tip.slow) * (1 - Math.exp(-D0 * 1.2)); const want = clamp((tip.dy - tip.slow) * RIDE.give.lean, -RIDE.give.most, RIDE.give.most); tip.v += ((want - tip.lag) * RIDE.give.spring - tip.v * RIDE.give.damp) * D0; tip.lag += tip.v * D0; }
     me.moves.bed = { crouch: true, k: 1, footK: 1, lean: (RIDE.give.sits + (R.at.v > R.A.walk * 1.5 ? RIDE.give.runs : 0) - tip.pitch * 0.85 + tip.lag) * k, roll: -tip.roll * 0.8 * k, hips: D.hips, feet: D.feet, pole: D.pole, out: P.out, ahead: D.ahead, legs: D.legs, hands: [null, null], arms: 0 }; me.moves.hold = hk > 0 ? HOLD : null; me.moves.look = null;
+    // (through your own eyes: a little down at first, so that you see what you sit on and your hands)
+    if (view.own && !R.own) view.pitch = R.pose.flat === 1 ? RIDE.eyes[1] : RIDE.eyes[0]; R.own = view.own;
     // (your eyes: farther back behind something this long, coming round behind it as it turns, when you leave them alone)
-    const far = (RIDE.back[0] + RIDE.back[1] * R.A.long) / 2.6; zoom += ((R.state === 'down' ? 1 : far) - zoom) * (1 - Math.exp(-dt * 2)); view.far = zoom; if (!view.own && R.at.v > 0.4 && performance.now() - (input.lookedAt || 0) > 1500 && go && Math.abs(mv.x) < 0.3) view.yaw += wrap(h - view.yaw) * (1 - Math.exp(-dt * 1.2)); if (view.own && go) void 0;
+    const far = (RIDE.back[0] + RIDE.back[1] * R.A.long) / 2.6; zoom += ((R.state === 'down' ? 1 : far) - zoom) * (1 - Math.exp(-dt * 2)); view.far = zoom; if (!view.own && R.at.v > 0.4 && performance.now() - (input.lookedAt || 0) > 1500 && go && Math.abs(mv.x) < 0.3) view.yaw += wrap(h - view.yaw) * (1 - Math.exp(-dt * 1.2));
     return { ...o, move: NONE, run: false, yaw: face, clip: STAND };
   }
   // (its body is posed for this very picture: the seat as it is now, and you on it. Going up and coming down, so much of it as you are up)
