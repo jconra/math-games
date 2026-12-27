@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
 import { plantJungle, drawnHeight, KINDS } from '../jungle.js?v=7';
 import { inClearing, LANDING } from '../clearing.js?v=2';
-import { makeLoose, thicker, THICK, SIZE, WADE, KINDS3, SHAPES } from '../loose.js?v=1';
+import { makeLoose, laysOut, onBar, thicker, THICK, SIZE, WADE, KINDS3, SHAPES } from '../loose.js?v=1';
 import { shapesOf, poseOf, shapeOf, turned } from '../looseshape.js?v=1';
 import { makeStore, looseKind, looseId, DAYS, WOOD, VERSION } from '../gather.js?v=3';
 import { inStone } from '../rock.js?v=2';
@@ -59,15 +59,26 @@ test('a game can begin at every landing place: the parts of any first axe within
 
 test('what is taken is gone, is kept, and is gone when it is opened again; a save from before opens as it did', () => {
   const S = makeStore({ land: 'here' }), [a, b] = all[0].filter((t) => t.kind === 'stone'), v = all[0].find((t) => t.kind === 'vine'); assert.equal('loose' in S.saved(), false, 'nothing taken: saved as it always was'); assert.deepEqual(Object.keys(S.saved()), ['v', 'land', 'trees', 'bushes', 'rocks']);
-  assert.equal(S.taken('stone', a.n), -1); S.take('stone', a.n); S.take('vine', v.n); S.tick(3); assert.equal(S.taken('stone', a.n), 3); assert.equal(S.taken('stone', b.n), -1); assert.equal(S.taken('stick', a.n), -1, 'a stone\'s number is no stick\'s');
-  const text = JSON.stringify(S.saved()), again = makeStore({ land: 'here', saved: JSON.parse(text) }); assert.equal(again.refused, ''); assert.equal(again.taken('stone', a.n), 3); assert.equal(again.taken('vine', v.n), 3); assert.equal(again.taken('stone', b.n), -1); assert.equal(JSON.stringify(again.saved()), text);
+  assert.equal(S.taken('stone', a.n), -1); S.take('stone', a.n); S.take('vine', v.n); S.tick(2); assert.equal(S.taken('stone', a.n), 2); assert.equal(S.taken('stone', b.n), -1); assert.equal(S.taken('stick', a.n), -1, 'a stone\'s number is no stick\'s');
+  const text = JSON.stringify(S.saved()), again = makeStore({ land: 'here', saved: JSON.parse(text) }); assert.equal(again.refused, ''); assert.equal(again.taken('stone', a.n), 2); assert.equal(again.taken('vine', v.n), 2); assert.equal(again.taken('stone', b.n), -1); assert.equal(JSON.stringify(again.saved()), text);
   const near = S0.near(...SPOTS[0], 110, { taken: (k, n) => again.taken(k, n) >= 0 }); assert.equal(near.length, all[0].length - 2); assert.ok(!near.some((t) => t.id === a.id || t.id === v.id));
   const old = makeStore({ land: 'here', saved: { v: VERSION, land: 'here', trees: [5, 1.5], bushes: [], rocks: [3] } }); assert.equal(old.refused, ''); assert.equal(old.age(5), 1.5); assert.equal(old.taken('stone', a.n), -1); assert.deepEqual(old.saved(), { v: VERSION, land: 'here', trees: [5, 1.5], bushes: [], rocks: [3] });
   for (const bad of [null, 7, [], { stone: 'x' }, { stone: [1.5, 2, -3, 1, 4] }, { other: [1, 2] }]) assert.equal(makeStore({ land: 'here', saved: { v: VERSION, land: 'here', loose: bad } }).refused, '');
 });
 
-test('nothing comes back until the table of days says so, and then only that kind does', () => {
-  for (const k of KINDS3) assert.equal(DAYS[k], Infinity); const S = makeStore({ land: 'here' }); S.take('stick', 9); S.take('stone', 9); S.tick(1000); assert.ok(S.taken('stick', 9) >= 0); DAYS.stick = 2; try { assert.equal(S.taken('stick', 9), -1); assert.ok(S.taken('stone', 9) >= 0); assert.deepEqual(S.saved().loose.stick, []); } finally { DAYS.stick = Infinity; }
+test('sticks and vines come back after a few days, stones never do; a save from before tells how long ago each was taken', () => {
+  assert.equal(DAYS.stone, Infinity); for (const k of ['stick', 'vine']) assert.ok(DAYS[k] >= 2 && DAYS[k] <= 5, 'a few'); const S = makeStore({ land: 'here' }); for (const k of KINDS3) S.take(k, 9); S.tick(DAYS.stick - 0.01); for (const k of KINDS3) assert.ok(S.taken(k, 9) >= 0, k + ' is still gone');
+  const mid = JSON.parse(JSON.stringify(S.saved())), again = makeStore({ land: 'here', saved: mid }); for (const T of [S, again]) { T.tick(0.02); assert.equal(T.taken('stick', 9), -1); assert.equal(T.taken('vine', 9), -1); assert.ok(T.taken('stone', 9) >= 0); assert.deepEqual(T.saved().loose.stick, []); T.tick(1000); assert.ok(T.taken('stone', 9) >= 0, 'a stone never'); T.take('stick', 9); assert.equal(T.taken('stick', 9), 0, 'taken once more'); }
+  const old = makeStore({ land: 'here', saved: { v: VERSION, land: 'here', trees: [], bushes: [], rocks: [], loose: { stone: [4, 90.5], stick: [5, 90.5, 6, 0.5], vine: [7, 12] } } }); assert.equal(old.refused, ''); assert.ok(old.taken('stone', 4) > 90); assert.equal(old.taken('stick', 5), -1); assert.equal(old.taken('stick', 6), 0.5); assert.equal(old.taken('vine', 7), -1);
+});
+test('one comes back only when nobody is near to see it come, and never where a fence or a building stands by then', () => {
+  const held = new Set(), at = (o) => laysOut(held, 'k9', { gone: false, barred: false, here: false, near: false, ...o }); assert.ok(at({ here: true, near: true })); assert.equal(at({ gone: true, near: true }), false); assert.equal(at({ near: true }), false, 'its days are over, and you stand by it'); assert.equal(at({ near: true }), false); assert.ok(at({}), 'you have gone'); assert.ok(at({ here: true, near: true }));
+  assert.ok(at({ here: true, near: true, barred: true }), 'a fence is built over one in sight: it does not vanish'); assert.equal(at({ barred: true }), false, 'you have been away'); assert.equal(at({ near: true }), false, 'the fence is taken down before your eyes'); assert.ok(at({}));
+  const bar = { x: 0, z: 0, r: 0.12, heading: Math.PI / 2, half: 1 }; assert.ok(onBar(bar, 0.9, 0.3, 0.4) && onBar(bar, 1.4, 0, 0.4)); assert.ok(!onBar(bar, 0, 0.7, 0.4) && !onBar(bar, 1.7, 0, 0.4)); assert.ok(onBar({ x: 3, z: 3, r: 0.1 }, 3, 3.2, 0.2));
+});
+test('stones of every size a hand can lift, from a fist to a head: the larger ones under cliffs and round boulders, the smaller in streams', () => {
+  const S = flat.filter((t) => t.kind === 'stone'), size = (f) => S.filter(f).map((t) => t.size).sort((a, b) => a - b), all0 = size(() => true), mean = (l) => l.reduce((a, b) => a + b, 0) / l.length; assert.ok(SIZE.stone[0] >= 0.09 && SIZE.stone[1] <= 0.3); for (const [a, b] of [[0.1, 0.14], [0.14, 0.19], [0.19, 0.27]]) assert.ok(all0.filter((v) => v >= a && v < b).length / all0.length > 0.2, a + ' to ' + b + ': ' + all0.filter((v) => v >= a && v < b).length + ' of ' + all0.length);
+  assert.ok(mean(size((t) => ['cliff', 'boulder'].includes(t.on))) > mean(size((t) => ['bed', 'bank'].includes(t.on))) + 0.015);
 });
 
 test('the shapes: each kind all of one set of triangles, closed the right way round, a hand\'s breadth of difference between them', () => {
@@ -78,7 +89,7 @@ test('the shapes: each kind all of one set of triangles, closed the right way ro
 test('each lies on its ground, let into it, on any slope; sunk, nothing of it shows', () => {
   for (const t of flat.filter((_, i) => i % 11 === 0)) {
     const h = (x, z) => L0.heightAt(x, z), O = poseOf(t, h), W = shapesOf(t.kind, 1).list[t.shape]; let low = 9, top = -9, down = -9; for (let i = 0; i < W.pos.length; i += 3) { const p = turned(O.q, [W.pos[i] * t.size, W.pos[i + 1] * t.size, W.pos[i + 2] * t.size]), over = O.y + p[1] - h(t.x + p[0], t.z + p[2]); low = Math.min(low, over); top = Math.max(top, over); down = Math.max(down, over - O.drop); }
-    assert.ok(low < 0.012 && low > -0.2, `${t.id} its foot ${low}`); assert.ok(top > 0.012 && top < 0.3, `${t.id} its top ${top}`); assert.ok(down < 0, `${t.id} sunk, ${down} of it shows`); assert.ok(Math.abs(top - O.high) < 0.04);
+    assert.ok(low < 0.012 && low > -0.2, `${t.id} its foot ${low}`); assert.ok(top > 0.012 && top < 0.32, `${t.id} its top ${top}`); assert.ok(down < 0, `${t.id} sunk, ${down} of it shows`); assert.ok(Math.abs(top - O.high) < 0.04);
   }
   const t = flat.find((q) => q.kind === 'stick'), S = shapeOf(t, (x, z) => L0.heightAt(x, z)); assert.equal(S.pos.length, S.nor.length); let x = 0; for (let i = 0; i < S.pos.length; i += 3) x = Math.max(x, Math.hypot(S.pos[i], S.pos[i + 2])); assert.ok(x > t.size * 0.4 && x < t.size * 0.6, 'in metres'); assert.ok(S.lines.length % 6 === 0);
 });

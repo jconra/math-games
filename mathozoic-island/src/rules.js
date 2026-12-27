@@ -44,9 +44,10 @@ export const RULES = {
   // STAND-IN: "Drink" shows by fresh water only once you have room for this much of a drink (0 to 100)
   thirsty: 5,
   // STAND-IN: the map (map.js). small: how far from you the small round one sees, metres; large: what the large one shows: the whole 'island', or the land so many metres
-  // round you (DECIDED 2026-12-26, "C: it fills in as you walk: dark at first, and each place you have been to stays on it": to be built); animals: are the animals near you
-  // marked on the small one (DECIDED 2026-12-26: "A: as now: none on the map; you find them with your eyes and ears", "It seems like this could be an upgrade you can get"); corner: where the small one is, with keys and by touch ('left' or 'right', low down)
-  map: { small: 45, large: 'island', animals: false, corner: { keys: 'left', touch: 'right' } },
+  // round you (DECIDED 2026-12-26, "C: it fills in as you walk: dark at first, and each place you have been to stays on it"); animals: are the animals near you
+  // marked on the small one (DECIDED 2026-12-26: "A: as now: none on the map; you find them with your eyes and ears", "It seems like this could be an upgrade you can get"); corner: where the small one is, with keys and by touch ('left' or 'right', low down).
+  // seen: STAND-IN: what of the island is known from where you stand: round: metres, all of it near you and less and less out to there; high: so many times as far over what lies lower, from high open ground
+  map: { small: 45, large: 'island', seen: { round: 75, high: 3 }, animals: false, corner: { keys: 'left', touch: 'right' } },
   // PLANNING AND BUILDING A FENCE (base.js, above.js, build.js, fencesum.js): all of it stands in this one entry
   plan: {
     // DECIDED 2026-12-26 ("A: as now: the tall trees sink out of the way, and a ring of light stays where each trunk stands"): how the jungle looks from above while you plan: 'sunk' (the tall trees sink away, their trunks and crowns left as lines of light), 'light' (the whole island
