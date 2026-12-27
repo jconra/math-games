@@ -17,9 +17,9 @@ const BARE = Q.has('at') || Q.has('quick') || Q.has('hold'), PLAY = Q.get('play'
 // (as many kept as there is room for: ?new comes to "Welcome back" too, where one can be given up. No address ever takes an island away)
 let SAVE = openSave({ rules: RULES, you: Q.get('you'), id: PLAY }); const NO_ROOM = Q.has('new') && SAVE.full && !BARE; STAGE.fresh = Q.has('new') && !NO_ROOM; if (STAGE.fresh) SAVE = openSave({ rules: RULES, you: Q.get('you'), fresh: true });
 const SAVED = STAGE.saved = !!SAVE.island, KEPT = STAGE.fresh && SAVE.games.length > 0; STAGE.player = SAVED ? SAVE.player.id : null;      // (KEPT: a new game, and others still there)
-took('begun'); if (BARE) { rings(); import('./main.js?v=27'); } else slides().catch((e) => {
+took('begun'); if (BARE) { rings(); import('./main.js?v=28'); } else slides().catch((e) => {
   // (no slides after all: a file did not come, say. The game is made as it is without them, behind the rings; the console says why)
-  console.error(e); if (STAGE.on) return window.__oops?.(e.stack || e.message || e); rings(); import('./main.js?v=27');
+  console.error(e); if (STAGE.on) return window.__oops?.(e.stack || e.message || e); rings(); import('./main.js?v=28');
 });
 function rings() { $('wait').classList.remove('later'); }
 
@@ -121,9 +121,9 @@ async function slides() {
   // hand is still on the slides; then the game. Without them (a file did not come) the choice goes on by the pictures, and main.js makes the two of you
   async function more() {
     // (what is heard, straight after the first picture: how risky it is to be is the first thing chosen, before anybody sits there. main.js asks for the same two files and goes on with the same sounds)
-    Promise.all([import('./sounds.js?v=12'), import('./settings.js?v=1')]).then(([{ makeSounds }, { openSettings }]) => { STAGE.sounds ||= makeSounds({ you: other(CAST[P.who.partner].body), loud: openSettings().loud }); took('sounds'); }).catch((e) => console.error(e));
+    Promise.all([import('./sounds.js?v=13'), import('./settings.js?v=1')]).then(([{ makeSounds }, { openSettings }]) => { STAGE.sounds ||= makeSounds({ you: other(CAST[P.who.partner].body), loud: openSettings().loud }); took('sounds'); }).catch((e) => console.error(e));
     if (!SAVED) pictures.first(); openRoom(fetch(WHOLE)).then((all) => STAGE.frame(() => { if (over) return; room.whole(all); G.whole = true; took('whole'); })).catch((e) => console.warn('Mathozoic Island: the rest of the room did not come', e));
     if (!SAVED) try { const [{ makeTable }, { makeTags }] = await Promise.all([import('./table.js?v=7'), import('./nametags.js?v=1')]); if (!over) { G.tags = makeTags({ parent: room.group }); const N = G.table = STAGE.table = makeTable({ renderer, scene, camera, env: room.env, lab: { matrix: plan, heading: at.heading, y: at.y }, looks: P.look, first: () => P.id, turn: () => new Promise((go) => STAGE.frame(() => setTimeout(go, 0))), onHere: (id) => took('here ' + id) }); await N.all; took('everyone'); } } catch (e) { console.error(e); STAGE.table = null; G.table = false; }
-    import('./main.js?v=27').catch((e) => window.__oops?.(e.stack || e.message || e));
+    import('./main.js?v=28').catch((e) => window.__oops?.(e.stack || e.message || e));
   }
 }

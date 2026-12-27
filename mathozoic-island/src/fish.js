@@ -46,7 +46,7 @@ export async function make(G) {
   // (where the spear goes in and the fish comes out: drops, the water's own rings, and one thin line of light round it that is seen by any light)
   const drops = makeDrops(scene), rings = [], ringG = new THREE.RingGeometry(0.965, 1, 48).rotateX(-Math.PI / 2); function ring(x, y, z, size) { const m = new THREE.Mesh(ringG, new THREE.MeshBasicMaterial({ color: 0xdfeef2, transparent: true, opacity: 0, depthWrite: false })); m.position.set(x, y + 0.012, z); m.renderOrder = 3; scene.add(m); rings.push({ m, t: 0, size }); }
   function spread(dt) { drops.step(dt); for (let i = rings.length; i--;) { const q = rings[i]; q.t += dt; const u = q.t / 1.1; if (u >= 1) { scene.remove(q.m); q.m.material.dispose(); rings.splice(i, 1); continue; } q.m.scale.setScalar(0.06 + q.size * Math.sqrt(u)); q.m.material.opacity = 0.3 * (1 - u) * (1 - u) * clamp(0.2 + (isle.sun?.intensity ?? 3) / 3, 0.2, 1); } }
-  let nth = 0; function splash(x, y, z, big = 1) { drops.burst([x, y, z], Math.round((16 + 10 * SHOAL.step) * big)); ring(x, y, z, 0.7 * big); isle.land?.water?.stirUp?.('fish' + nth++, x, z, 1.4 * big, camera.position.distanceTo(V2.set(x, y, z))); sounds.play('water splash', { at: V.set(x, y, z).clone() }); }
+  let darts = 0, nth = 0; function splash(x, y, z, big = 1) { drops.burst([x, y, z], Math.round((16 + 10 * SHOAL.step) * big)); ring(x, y, z, 0.7 * big); isle.land?.water?.stirUp?.('fish' + nth++, x, z, 1.4 * big, camera.position.distanceTo(V2.set(x, y, z))); sounds.play('fish speared', { at: V.set(x, y, z).clone() }); }
 
   // ── where you would fish ── asked anew twice a second as you go along the water
   function look() {
@@ -144,7 +144,7 @@ export async function make(G) {
     aside() { if (!J) return false; if (J.fish) { const f = J.fish; give(); J = null; drop(f); shoal.let(); } else letGo(); if (J) { J = null; } W && (W.act = null); down(); return true; },
     step(dt) {
       name(); if ((looked -= dt) <= 0) { looked = 0.5; look(); }
-      work(dt); shoal.step(dt, { x: me.pos.x, z: me.pos.z, speed: me.speed, wet: Math.max(0, depthAt(me.pos.x, me.pos.z)), still: !!J }); swim(dt); rises(dt); spread(dt); eyes(dt); if (lowering && !J && W && W.k <= 0) given();
+      work(dt); shoal.step(dt, { x: me.pos.x, z: me.pos.z, speed: me.speed, wet: Math.max(0, depthAt(me.pos.x, me.pos.z)), still: !!J }); if (shoal.darts !== darts) { darts = shoal.darts; if (!J && shoal.place) sounds.play('fish dart off', { at: new THREE.Vector3(shoal.place.x, shoal.place.level, shoal.place.z) }); } swim(dt); rises(dt); spread(dt); eyes(dt); if (lowering && !J && W && W.k <= 0) given();
     },
     plain: () => ({ told, asked: [...seen], low: isle.fish?.saved() || [], ...(J && J.fish && !J.sent ? { lying: { x: +J.b.stand[0].toFixed(2), z: +J.b.stand[1].toFixed(2) } } : {}) }),
   };

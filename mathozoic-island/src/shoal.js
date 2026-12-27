@@ -1,7 +1,7 @@
 // THE FISH BY THE BANK: where one stands to fish, and how the few that are seen there swim. Plain sums, no page and nothing drawn (tests/fish.test.mjs); fish.js draws them.
 //   bankAt(p, { depthAt, heightAt }, R, look)      p: { x, z }; R: rules_fish.js FISH -> the nearest bank within R.look metres where the spear reaches water a fish can be in, or null:
 //       { x, z the point in the water, stand: [x, z], yaw the way you look from there, out: [x, z], level the water's height, depth, gap how far you are from where one stands }
-//   const S = makeShoal(R, rand, depthAt, heightAt)     S.to(bank | null, n) where they are, and how many      S.step(dt, { x, z, speed, wet })  you, each frame      S.fright()  all off at once
+//   const S = makeShoal(R, rand, depthAt, heightAt)     S.to(bank | null, n) where they are, and how many      S.step(dt, { x, z, speed, wet })  you, each frame      S.fright()  all off at once      S.darts how often any by the bank were (it is heard)
 //       S.list: { x, z, under (metres below the surface), slope (how much higher the surface is there than at the bank), h heading, v, long, k (0 not there, 1 there), near (it is by the bank) }      S.near how many are by the bank
 //       S.call() one comes to the point the spear goes to, and stays: S.called, S.there (it is)      S.taken() that one is on the spear: it is out of the list      S.go(n) so many swim off, S.more(n) so many more come (till S.let())      S.point = [x, z]   where the spear will really be: the called one goes there
 // THEY NEVER POP: they swim in from the deeper water, small and far under at first, and are gone the same way. No two swim, turn or wait together
@@ -39,7 +39,7 @@ export function makeShoal(R, rand = Math.random, deepAt = () => 1, heightAt = nu
   function add(there = false) { const f = { x: 0, z: 0, under: 0.6, h: rnd(-3, 3), v: 0, vy: 0, long: rnd(...R.long), k: 0, near: false, state: 'off', to: null, wait: 0, own: rnd(0, 9), pace: rnd(0.75, 1.25), side: rand() < 0.5 ? -1 : 1 }; L.push(f); const q = spot(f, true); f.x = q[0]; f.z = q[1]; away(f, there ? rnd(0, 1.2) : rnd(0.4, 3)); f.h = Math.atan2(-P.out[0], -P.out[1]); return f; }
   const goal = () => point || [P.x, P.z];
   const S = {
-    list: L, get place() { return P; }, get near() { return L.reduce((n, f) => n + (f.near ? 1 : 0), 0); }, get called() { return called; }, get there() { return !!called && Math.hypot(called.x - goal()[0], called.z - goal()[1]) < 0.09; },
+    darts: 0, list: L, get place() { return P; }, get near() { return L.reduce((n, f) => n + (f.near ? 1 : 0), 0); }, get called() { return called; }, get there() { return !!called && Math.hypot(called.x - goal()[0], called.z - goal()[1]) < 0.09; },
     to(p, n) {
       if (!p) { want = 0; if (P) for (const f of L) if (f.state !== 'off') away(f, 99); else f.wait = 99; called = null; if (!L.some((f) => f.k > 0)) { L.length = 0; P = null; } return; }
       // (another bank: they come along, if it is near; else those have to be gone first)
@@ -49,7 +49,7 @@ export function makeShoal(R, rand = Math.random, deepAt = () => 1, heightAt = nu
       while (L.length < n) add(); const more = L.length - n; if (more > 0) for (const f of L.filter((q) => q.state !== 'off' && q !== called).slice(0, more - L.filter((q) => q.state === 'off').length)) away(f, 99);
     },
     call() { if (!P || (called && called.near)) return; let least = 9; called = null; for (const f of L) if (f.near) { const d = Math.hypot(f.x - P.x, f.z - P.z); if (d < least) { least = d; called = f; } } if (called) { called.to = goal(); called.wait = 0; } }, let() { if (called) called.wait = rnd(0.3, 1); called = null; extra = 0; point = null; }, set point(q) { point = q; },
-    fright(secs = 0) { off = Math.max(off, 0.01 + secs); for (const f of L) if (f.state !== 'off') away(f, rnd(...R.off)); else f.wait = Math.max(f.wait, rnd(...R.off)); called = null; },
+    fright(secs = 0) { off = Math.max(off, 0.01 + secs); if (L.some((f) => f.near && f.state === 'by')) S.darts++; for (const f of L) if (f.state !== 'off') away(f, rnd(...R.off)); else f.wait = Math.max(f.wait, rnd(...R.off)); called = null; },
     taken() { const f = called; if (!f) return null; L.splice(L.indexOf(f), 1); called = null; return f; },
     go(n) { for (const f of L.filter((q) => q.near && q !== called).slice(0, n)) away(f, 14); }, more(n) { extra = n; want += n; for (let i = 0; i < n; i++) add().wait = 0.5 + i * 0.5; },
     step(dt, you = null) {
