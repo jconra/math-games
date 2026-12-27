@@ -24,6 +24,7 @@ import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { laid, store, add, count, fits, toolsIn, paceOf, ITEMS } from '../../labs/holo-ui/logic.js?v=9';
 import { makeInventory, ownWrist } from '../../labs/holo-ui/inventory.js?v=12';
+import { lowOf } from '../../labs/holo-ui/low.js?v=1';
 import { makeBeam, fitHud, film } from '../../labs/holo-ui/beam.js?v=12';
 import { makeHungry } from '../../labs/holo-ui/hungry.js?v=9';
 import { figureOf, toolMesh } from '../../labs/holo-ui/figure.js?v=4';
@@ -124,7 +125,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
     show(on) { if (on && !S.on) return; own.show(on); },
     // what is in the pack for the save: what is on its way in is counted as in
     pack() { const p = inv.slots.map((q) => q && [q.id, q.n]); for (const w of beam.onWay) { const q = p.find((s) => s && s[0] === w.id); if (q) q[1] += w.n; else { const i = p.indexOf(null); if (i >= 0) p[i] = [w.id, w.n]; } } return p.filter(Boolean); },
-    size(W, H) { A.W = W; A.H = H; A.hudFar = fitHud(hudCam, W, H); own.layout(W < 700 && H > W); beam.layout(W, 6); C.map?.size(W, H); stand(); own.dirty(); },
+    size(W, H) { A.W = W; A.H = H; A.low = lowOf(W, H); /* (on a phone on its side the pack's pages have a shape of their own: labs/holo-ui/low.js) */ A.hudFar = fitHud(hudCam, W, H); own.layout(W < 700 && H > W, A.low); beam.layout(W, 6); C.map?.size(W, H); stand(); own.dirty(); },
     // the keys, before you are walked: on, once you may (after the experiment)
     before(dt, on) {
       C.map?.before(dt);

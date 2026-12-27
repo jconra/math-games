@@ -57,7 +57,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   // (the game's eyes have whoever you are in the middle of the picture, the lab's further left: with the question up they go to the right, so that its card stands beside the wire and not on it)
   K.ways.B.leanAsk = [0.45, 0.4, -0.08, -0.38];
   // ("Make", beside "Carrying", in every way of making: way A's own page, or the pack put away and down to it. By touch it is the way in)
-  if (way !== 'A') { carry.A.tabs.splice(1, 0, TAB); const click = carry.own.click; carry.own.click = (r) => { if (r.tab === 'make') { list(); return; } if (page1() && (r.make || r.go)) { pressedOn(r.make || K.chosen); return; } click(r); }; }
+  if (way !== 'A') { carry.A.tabs.splice(1, 0, TAB); const click = carry.own.click; carry.own.click = (r) => { if (r.tab === 'make') { if (!carry.own.open) carry.show(true); /* (from your animals' page or the eggs the pack is shut: it was turned to Make and nothing was seen) */ list(); return; } if (page1() && (r.make || r.go)) { pressedOn(r.make || K.chosen); return; } click(r); }; }
   // the page of what can be made: turned to, and what a press on it does: it is begun, down on the ground, or what is missing is shown
   const page1 = () => way !== 'A' && carry.own.open && K.ways.A.page, list = () => { const id = fit(last) || nextUp(); if (id) K.X.choose(id); K.ways.A.turn(true); };
   function pressedOn(id) { const same = K.chosen === id; K.X.choose(id); if (K.X.can(id)) { carry.show(false); soon = 0.5; soonId = id; } else { if (same) K.ways.A.nudge(); carry.own.dirty(); if (!K.X.lack(id)) carry.word(FULL, 2.4); } }
