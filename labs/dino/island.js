@@ -55,6 +55,7 @@ import { makePlantedWork } from './plantedwork.js?v=1';
 import { touches } from './footprint.js?v=1';
 import { makeTaming } from './taming.js?v=4';
 import { makeMinding } from './minding.js?v=1';
+import { makeFishing } from './fishing.js?v=1';
 import { makeEyes, moonOn } from './eyes.js?v=1';
 import { makeNests } from './nests.js?v=1';
 import { makeNestwork } from './nestwork.js?v=1';
@@ -136,7 +137,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   function onMsg(m) {
     if (m.type === 'world') {
       if (m.clock) setClock(m.clock.daySecs / 60, m.clock.dpy);
-      S = m.settings; T = m.table; fencing.began(); building.began(); taming.began(); minding.began(); nesting.began();
+      S = m.settings; T = m.table; fencing.began(); building.began(); taming.began(); minding.began(); nesting.began(); fishing.began();
       if (engineHere && until !== null) setTimeout(() => { engineHere.sim.runTo(startTick); post({ type: 'pause', on: true }); }, 0);
       // (round eleven: each kind's grown length the engine's own, from the real sizes: animals.js kindLen)
       // (round sixteen: each species' own, with "Each species lives by its own weight and speed": animals.js formLen, its species' real length)
@@ -146,6 +147,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
       sound.setSizes(Object.fromEntries(SPECIES.map((sp) => [sp.id, (sp.forms || [0]).map((_, f) => formAdult(sp, f, T))])));
       sound.setReach(T.callReach);   // (DINO SOUND 3: a hurt cry carries as far as the animal's call)
     } else if (m.type === 'groups') { st.big = m.big; st.groups = m.groups;
+    } else if (m.type === 'fish') { fishing.told(m.at);
     } else if (m.type === 'frame') {
       taming.told(m.folk, m.tick); minding.told(m.minds, m.tick); nesting.told(m.folk);
       const tick0 = st.tick;
@@ -254,6 +256,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // (slice 5, a plant eater fed until it trusts you: taming.js. In the same lump; an island from before it has none)
   const mouth = makeMouth(stance), taming = makeTaming({ L, SPECIES, nameOf: (a) => (a.form ? formName(a.form) : a.sp.name), saved: saved && !store.refused ? saved.tame : null, heightAt, post: (m) => post(m), bodyOf: (id) => bodies.get(id) || null, mouth, work: makeTameWork({ group, heightAt, say: onTrouble }) });
   // (animals that mind people, by how scary a page says it is: minding.js. Till it says, nothing is told and nothing changes)
+  const fishing = makeFishing({ L, post: (m) => post(m) });          // (the fish in the water, asked after and taken: fishing.js)
   const minding = makeMinding({ L, SPECIES, nameOf: (a) => (a.form ? formName(a.form) : a.sp.name), heightAt, post: (m) => post(m), bodyOf: (id) => bodies.get(id) || null, mouth });
   const eyes = makeEyes({ group });
   // (the nests, the eggs in them, and what hatches: nests.js, isle.nests; the simulation's part is labs/ecosystem-rt/eggs.js)
@@ -659,7 +662,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   loaded.catch((e) => onTrouble(e.message || String(e)));
 
   const isle = {
-    group, scene, sun, hemi, L, loaded, frame, people(list, ways = null) { persons = list || NOBODY; minding.facing = ways; }, near, nearFor, fell, clearFallen, pick, split, take, site, dig, get sites() { return L.sites ? L.sites.map((s) => site(s.id)).filter(Boolean) : []; }, loose: lying && lying.api, fence: fencing.api, build: building.api, planted: planted.api, tame: taming.api, nests: nesting.api, minds: minding.api, hit: minding.hit, scareOff: minding.scareOff, hunters: minding.hunters, weather, saved: () => ({ ...store.saved(), ...fencing.saved(), ...building.saved(), ...taming.saved(), ...nesting.saved(), ...(sites ? { ore: sites.saved() } : {}) }), far: FAR, heightAt, waterDepthAt, waterAt, ground, seabed, waterOver, clearing: L.clearing || null, dials, setTier,
+    group, scene, sun, hemi, L, loaded, frame, people(list, ways = null) { persons = list || NOBODY; minding.facing = ways; }, near, nearFor, fell, clearFallen, pick, split, take, site, dig, get sites() { return L.sites ? L.sites.map((s) => site(s.id)).filter(Boolean) : []; }, loose: lying && lying.api, fence: fencing.api, build: building.api, planted: planted.api, tame: taming.api, nests: nesting.api, minds: minding.api, hit: minding.hit, scareOff: minding.scareOff, hunters: minding.hunters, fish: fishing.api, weather, saved: () => ({ ...store.saved(), ...fencing.saved(), ...building.saved(), ...taming.saved(), ...nesting.saved(), ...(sites ? { ore: sites.saved() } : {}) }), far: FAR, heightAt, waterDepthAt, waterAt, ground, seabed, waterOver, clearing: L.clearing || null, dials, setTier,
     get exposure() { return DL.exposure; }, get hour() { return hourAt(simNow()); }, get sunHour() { return fixedHour ?? hourAt(simNow()); } /* (the hour the light stands at: whoever asks whether it is day or dark asks this one; `hour` is the clock) */, get daylight() { return DL; }, show(on) { group.visible = on; },
     get paused() { return st.paused; }, pause(on) { wantPaused = st.paused = on; if (!waiting) post({ type: 'pause', on }); }, get speed() { return st.want; }, setSpeed(v) { st.want = v; st.speed = v; post({ type: 'speed', v }); },
     // (so many hours at once, and then on at 1x by itself, not a step later: hours slept. Gives the tick it ends at; `tick` is where the run is)

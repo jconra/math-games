@@ -199,6 +199,20 @@ the rock, the lumps that fall out of the seam (`hop.js`) and go up the beam once
 - Something else that digs (a machine) calls `isle.dig(id, n)` and throws its own lumps
 
 `__game.systems.of.ore` in the console: `sites()`, `found`.
+
+## Fishing
+
+By the bank of any river, lake or sea that has fish, three to six of them hang and turn under the surface (`shoal.js`), off as you run or splash in, back as you stand still. How many there are is the
+island's own (`labs/dino/README.md`, "Fish"): what you take is out of that very water and grows again there; the island's animals are always left half (`KEEP`), and then the sign says "No more fish here for now".
+With a spear it says "Fish here"; without one what a spear wants. E: you walk to the water's edge, the question (or the ring) comes up, one fish comes to the point, and the thrust is WEAPONS' own (`wield.js`,
+lent by `weapons.js` `lend`). The splash and the fish on the point are the frame the spear is longest (`W.on('reach')`); from that frame it is out of the water and yours, also if the page is shut then.
+
+- `fish.js` the part; `shoal.js` where one stands (`bankAt`) and how they swim (`makeShoal`), `fishsum.js` the questions, `fishpics.js` their pictures in the Help: all but the first need no page. `drops.js` the drops of a small splash; the rings are the water's own (`stirUp`)
+- While it lasts the view goes a little round to one side and higher (`SEEN`), so that your own back does not hide the catch, and back again after it
+- Every number is in `rules_fish.js`, stand-ins; a fish weighs 2.5 lb and feeds 25 (`rules_things.js`): ten for a pound, as the questions say
+- On Friendly the spear is called a fishing spear, and fish are all it is for: `weapons.js` aims nothing there
+- The dial `fishSeen` (`quality.js`): three, four or six are seen
+- For trying: `?give=spear:1`, `?fishkind=count|come|go|feeds|want|weigh|pounds|rate|reach` a question of that kind. `__game.systems.of.fish` in the console: `bank`, `left`, `shoal`, `job`
 ## The robot miner
 
 The game's maker's robot, set to a place where ore is dug (`miner.js`). From the plan it goes to the rock by itself; or, with all it takes on you, at the seam: "Set up the robot miner". It is a building like
@@ -424,6 +438,7 @@ P is forgotten. `holds` is `true` while there must be no view from above at all 
 - **A floor up in the air** for people to walk on: `ways.deck` (`stops.js`), `{ move(pos, dx, dz), at(P) }`
 - The wire is `wire1`, `wire2` ... on the power board, ten pieces each: when there is too little the last goes dark first, and what was behind it is only wood again
 - **Another tool on a fence that stands**, in the panel from above: push `{ id, word(), say(click), at(p), click(p), rows() }` on `G.base.book.tools` (as `wire.js` does)
+- The floodlight, the tower and the turret built by hand start by themselves if there is power for them just then (`switchon.js`), and one that is dark says why (`S.whyOff(b)`: "Switch it on at the power board", "Needs 3 more power")
 - To look at it: `?at=out&quick&built=fire:5:20.5,floodlight:-3:23.6,alarm:9:22,turret:-8:21,lookout:-6:22&power=12&hour=22&math=0&scare=scary`; `__game.systems.of.defence.wire.wire(ids)` puts wire on pieces of fence
 
 ## The radio desk and the way home
