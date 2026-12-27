@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { Panel } from '../../labs/holo-ui/holo.js?v=5';
 import { glow, drawFrame, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
-import { film } from '../../labs/holo-ui/beam.js?v=10';
+import { film } from '../../labs/holo-ui/beam.js?v=11';
 import { ITEMS } from '../../labs/holo-ui/logic.js?v=8';
 
 const SIZE = 260, MID = SIZE / 2, BOX = 62;
