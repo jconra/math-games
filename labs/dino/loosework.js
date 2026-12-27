@@ -7,6 +7,7 @@
 //   W.update(dt, camera);  W.near(x, z, r);  W.take(id, { secs });  W.shape(id);  W.setGlint(on);  W.setReach(m);  W.seat();  W.relay()
 // Its shaders read the picture of corners by number (gl_VertexID, texelFetch): WebGL2, as three.js 0.158 asks for by itself.
 import * as THREE from 'three';
+import { wetThing } from './wet.js?v=1';
 import { shapesOf, poseOf, shapeOf } from './looseshape.js?v=1';
 import { KINDS3, laysOut } from './loose.js?v=1';
 import { looseKind, numberOf } from './gather.js?v=3';
@@ -178,7 +179,7 @@ const PARTS = { lAt: 4, lTurn: 4, lWhat: 4, lHow: 4, lFoot: 3, lGoing: 2 };
 class Heap {
   constructor(kind, U, holder, { fine, tier, glint }) {
     this.kind = kind; this.room = 0; this.count = 0; this.list = []; this.holder = holder; this.own = { ...U, lShapes: { value: null } }; this.mesh = null; this.fine = -1;
-    const m = (this.material = dress(new THREE.MeshLambertMaterial({ side: kind === 'vine' ? THREE.DoubleSide : THREE.FrontSide }), kind, this.own, { tier, glint })); m.userData.program = 'loose ' + kind; this.deep = dress(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), kind, this.own, { depth: true, tier }); this.setFine(fine);
+    const m = (this.material = dress(new THREE.MeshLambertMaterial({ side: kind === 'vine' ? THREE.DoubleSide : THREE.FrontSide }), kind, this.own, { tier, glint })); m.userData.program = 'loose ' + kind; wetThing(m, 0.36); this.deep = dress(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), kind, this.own, { depth: true, tier }); this.setFine(fine);
   }
   setFine(f) { if (f === this.fine) return; this.fine = f; const S = (this.shapes = shapesOf(this.kind, f)); if (this.own.lShapes.value) this.own.lShapes.value.dispose(); this.own.lShapes.value = picture(S); this.make(Math.max(32, this.room)); }
   make(room) {

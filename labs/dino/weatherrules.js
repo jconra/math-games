@@ -89,10 +89,10 @@ export function makeWeatherRules({ seed = 1, s = 0, q = 0, wet = 0 } = {}) {
     // night: 0 by day .. 1 by night
     step(dt, night = 0) {
       clock += dt; since += dt; if (!hold && t < 1) { t = Math.min(1, t + dt / Math.max(1e-6, secs)); const e = t * t * (3 - 2 * t); s = mix(from[0], to[0], e); q = mix(from[1], to[1], e); } partsOf(s, q, P); wet = wetStep(wet, P.rain, dt, night);
-      const out = []; if (P.thunder <= 0.01) strike = null; else { if (strike === null) strike = clock + mix(4, 14, dice()); strike -= dt * (P.thunder - 1); if (clock >= strike && since >= GAP) { out.push(fire(dice() < P.near * 0.45)); strike = clock + wait(); } } return out;
+      const out = []; if (P.thunder <= 0.01) strike = null; else { if (strike === null) strike = clock + mix(2, 8, dice()); strike += dt * (1 - Math.max(0.4, P.thunder)); if (clock >= strike && since >= GAP) { out.push(fire(dice() < P.near * 0.45)); strike = clock + wait(); } } return out;
     },
   };
-  // (10 to 40 seconds from one to the next in a full storm, oftener short than long, never the same; `strike` is pushed back while there is less thunder in it)
+  // (10 to 40 seconds from one to the next in a full storm, oftener short than long, never the same; `strike` is pushed back while there is less thunder in it: seldomer at the storm's edges, but the first, far off, is heard before the wind and the rain)
   const wait = () => mix(EVERY[0], EVERY[1], Math.pow(dice(), 1.6));
   function fire(near, km = null, way = null) {
     const a = way ?? dice() * 6.2832, d = km ?? (near ? mix(0.35, 1.1, dice()) : mix(1.4, 6, dice())), n = dice() < 0.55 ? 2 : 1, strokes = [[0, mix(0.8, 1, dice())]]; if (n > 1) strokes.push([mix(0.13, 0.24, dice()), mix(0.35, 0.6, dice())]);
