@@ -5,8 +5,8 @@
 // from which side; while it has power every animal round it is on the map.
 import * as THREE from 'three';
 import { Maker, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=6';
-import { real, round, stones } from './kinds.js?v=4';
-import { hisParts, lit } from './hisparts.js?v=1';
+import { real, round, stones } from './kinds.js?v=5';
+import { hisParts, lit } from './hisparts.js?v=2';
 import { DEFENCE, SIDES, sideOfLab, atDusk } from './rules_defence.js?v=3';
 import { about } from './free.js?v=2';
 

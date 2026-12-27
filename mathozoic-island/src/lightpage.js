@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=7';
 import { drawFrame, drawTab, drawButton, INK, glow } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
-import { fit } from '../../labs/holo-ui/inventory.js?v=14';
+import { fit } from '../../labs/holo-ui/inventory.js?v=15';
 import { hang, lowOf, lowTabs, tabRow } from '../../labs/holo-ui/low.js?v=3';
 
 export function makePage(G, { wide = [712, 432], tall = [424, 640], paint, tab = null, at = 1, read = () => {}, stood = () => {}, shown = () => {}, cone: beam = true }) {

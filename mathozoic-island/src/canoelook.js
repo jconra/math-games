@@ -3,9 +3,9 @@
 //   lid() -> a Mesh nobody sees: it stands in the water's way (the sheets of water are drawn after it and not where it is), a hand under the rim       makeWake(scene, dial) -> { step(dt, at, ...), ring(x, y, z, r), dispose() }
 import * as THREE from 'three';
 import { Maker, CELL as C } from '../../labs/holo-ui/items.js?v=6';
-import { file, real } from './kinds.js?v=4';
-import { CANOE as R } from './rules_canoe.js?v=1';
-import { PADDLE, rimAt } from './canoesum.js?v=1';
+import { file, real } from './kinds.js?v=5';
+import { CANOE as R } from './rules_canoe.js?v=2';
+import { PADDLE, rimAt } from './canoesum.js?v=2';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2; let his = null;
 export const load = () => file('canoe').then((F) => { his = F; });

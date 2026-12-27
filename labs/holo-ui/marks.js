@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { PARTNER } from './people.js?v=12';
 import { heightAt, SPOT } from './stage.js?v=8';
 import { makeOver, FAR } from './over.js?v=7';
-import { makeHungry } from './hungry.js?v=11';
+import { makeHungry } from './hungry.js?v=12';
 
 export { FAR };
 

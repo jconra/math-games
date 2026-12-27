@@ -29,14 +29,14 @@ import { roundOff, makeWay, makeGuide, makeArrive, makeWayRound } from './guide.
 import { makeFollow } from './follow.js?v=6';
 import { makeComes } from './comes.js?v=3';
 import { freeView } from './roundus.js?v=1';
-import { within, clearOfDoor, makeWatcher, makeStepIn, makeInside, makeAfterYou, through, INSIDE } from './control.js?v=4';
-import { OUT, makeWays, spotNear, roomFor } from './stops.js?v=12';
+import { within, clearOfDoor, makeWatcher, makeStepIn, makeInside, makeAfterYou, through, INSIDE } from './control.js?v=5';
+import { OUT, makeWays, spotNear, roomFor } from './stops.js?v=13';
 import { makeDoor, offer, DOOR } from './door.js?v=3';
 import { makeHands } from './hand.js?v=1';
 import { makeSlope } from './slope.js?v=1';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { peopleAhead, makePeople, turnTo } from './people.js?v=14';
-import { makeView, VIEW } from './view.js?v=5'; import { CAM } from '../../pi-nebula/src/chase.js'; import { makeTalkView, headingFor } from './talkview.js?v=1';
+import { makeView, VIEW } from './view.js?v=6'; import { CAM } from '../../pi-nebula/src/chase.js'; import { makeTalkView, headingFor } from './talkview.js?v=1';
 import { makeSigns } from './signs.js?v=9';
 import { makeSounds, throughDoor } from './sounds.js?v=18';
 import { makeFeet, surfaceOf } from './feet.js?v=4';
@@ -90,7 +90,7 @@ const turn = () => new Promise((go) => STAGE.frame(() => setTimeout(go, 0)));
 let since = 0; const slice = NEW ? turn : () => (performance.now() - since < 45 ? new Promise((go) => setTimeout(go, 0)) : turn().then(() => { since = performance.now(); })); if (STAGE.on) PIECES.while = () => STAGE.busy();      // (and none of it while someone at the table is being gone up to or changed: start.js)
 let labHere, painted; const leaves = new Promise((go) => { painted = go; }), lab_ = new Promise((go) => { labHere = go; });
 const crewComing = loadCrew(), islandComing = makeIsland({ renderer, scene, camera, eye: eye0, sun, hemi, clearing: { x: LANDED.x, z: LANDED.z, y: LANDED.y, r: 12.5 }, firstSight: { heading: LANDED.heading, out: 10 }, hour: Q.has('hour') ? +Q.get('hour') : BACK ? BACK.hour : 8, person: true, loose: true, gentle: !BACK || STAGE.on, saved: HERE && BACK.world || undefined, ms: { valueOf: () => (covered ? STAGE.on ? NEW ? 24 : 48 : 80 : 5) } /* (longer pieces while only the wait is to be seen) */, worker: Q.get('worker') !== '0', onTrouble: oops, onProgress: (f, w) => { if (/^Shaping/.test(w)) painted(); if (STAGE.on && /^A first/.test(w) && !shades0) shadesSoon(); took.share = f; took.words = w; if (covered) words(/^ready/i.test(w) ? 'Almost there' : w); took['say ' + w.replace(/[\d…].*$/, '').trim()] ??= Math.round(performance.now() - T0); } });
-const BUILT = STAGE.on && !!HERE && !!BACK?.more?.stations?.list?.some((b) => b.built); if (BUILT) import('./kinds.js?v=4').then((K) => K.ahead(BACK.more.stations.list)).catch(() => {});          // (a saved game with something built: the files of what stands there, asked for with all the others)
+const BUILT = STAGE.on && !!HERE && !!BACK?.more?.stations?.list?.some((b) => b.built); if (BUILT) import('./kinds.js?v=5').then((K) => K.ahead(BACK.more.stations.list)).catch(() => {});          // (a saved game with something built: the files of what stands there, asked for with all the others)
 if (BACK && STAGE.on) crewComing.then((lib) => peopleAhead(lib, SAVE.who)).catch(() => {});          // (whatever is wrong with it is said where it is waited for)
 islandComing.then(async (i) => {
   isle = i; isle.group.visible = false; mark('land'); isle.aside?.ask('cracks').then((q) => { if (q) crackTexture(q.art); });          // (the picture of every fire: a quarter of a second, the first time one is near)

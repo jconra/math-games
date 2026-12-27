@@ -9,8 +9,8 @@ import { wireOf } from '../../labs/holo-ui/figure.js?v=5';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { ITEMS } from './goods.js?v=7';
 import { ARMOUR, leftOf } from './rules_armour.js?v=1';
-import { loadArmour, dressing } from './armourfit.js?v=2';
-import { makeOldBones } from './oldbones.js?v=2';
+import { loadArmour, dressing } from './armourfit.js?v=3';
+import { makeOldBones } from './oldbones.js?v=3';
 
 const PIECES = ARMOUR.pieces, IDS = Object.keys(PIECES), STAND = 'Stand_Listen', MS = 4;
 

@@ -3,7 +3,7 @@
 // Where the log is at any moment is millpose.js. Its front is +z: the logs at your left, the boards at your right.
 import * as THREE from 'three';
 import { Maker, T, CELL as C, BUILD } from '../../labs/holo-ui/items.js?v=6';
-import { plank, round, real, stones, worn } from './kinds.js?v=4';
+import { plank, round, real, stones, worn } from './kinds.js?v=5';
 import { pose, down, LONG, FAR } from './millpose.js?v=1';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), TAU = Math.PI * 2, UP = Math.PI / 2, DEEP = 0.22;

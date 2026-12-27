@@ -32,7 +32,7 @@ import { makePlacing } from './placing.js?v=6';
 import { makeStation } from './station.js?v=9';
 import { joinWorks } from './works.js?v=9';
 import { joinCrates } from './crates.js?v=8';
-import { KINDS } from './kinds.js?v=4';
+import { KINDS } from './kinds.js?v=5';
 import { going, sleptOn } from './batch.js?v=6';
 import { joinTrough } from './trough.js?v=6';
 

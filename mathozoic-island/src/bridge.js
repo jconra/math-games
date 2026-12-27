@@ -8,9 +8,9 @@ import { Maker, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=6';
 import { count } from '../../labs/holo-ui/logic.js?v=9';
 import { inside } from '../../labs/dino/walk.js?v=5';
 import { apart } from '../../labs/dino/footprint.js?v=2';
-import { real, round, plank } from './kinds.js?v=4';
+import { real, round, plank } from './kinds.js?v=5';
 import { makeTube, ropeStuff } from './rope.js?v=2';
-import { spanOf, place, own, lineAt, dipAt, lowAt, askBridge, STEPS } from './bridgesum.js?v=1';
+import { spanOf, place, own, lineAt, dipAt, lowAt, askBridge, STEPS } from './bridgesum.js?v=2';
 import { ROPES } from './rules_ropes.js?v=1';
 import { ROPED } from './quality.js?v=18';
 

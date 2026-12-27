@@ -1,6 +1,6 @@
 // A hunter's last meal (src/hunter.js, src/tame.js), with no page: it is yours from the moment it has eaten it, whatever you do then: told, with a name, and at your heels.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { HUNTER, TAME, handfulsLeft, moreMeals } from '../src/rules_tame.js?v=6'; import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=2';
+import { HUNTER, TAME, handfulsLeft, moreMeals } from '../src/rules_tame.js?v=7'; import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=2';
 const read = (n) => fs.readFileSync(new URL('../src/' + n, import.meta.url), 'utf8'), src = read('hunter.js'), tame = read('tame.js'), cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return s.slice(i, j); };
 // (both are read out of their files, which stand on three.js, and run with a stand-in for all they ask)
 function world({ kg = 7000, eats = 'meat', off = 4, math = true } = {}) {
