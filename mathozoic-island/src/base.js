@@ -19,6 +19,7 @@ import { makeBuild } from './build.js?v=9';
 import { hides, nameOf } from './fencesum.js?v=7';
 import { tooThick } from './reach.js?v=11';
 import { ghost } from './light.js?v=3';
+import { dark } from './powersum.js?v=3';
 
 const DRAG = { mouse: 5, touch: 11 }, TAP = 600, WAIT = 4, FOLD = 0.3, TAGS = 5, GATES = 5, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), metres = (v) => v.toFixed(1) + ' m', frame = () => new Promise((r) => requestAnimationFrame(r));
 export async function makeBase(o) {
@@ -141,6 +142,7 @@ export async function makeBase(o) {
 
   // ── on foot ── and how it is all told each frame
   const build = makeBuild({ ...o, plans, grade, name, redraw: () => plan.build(), floor: (x, z) => isle.heightAt(x, z) }); gather.more.push(build); carry.A.tabs.push(['tab:plan', 'Plan']); carry.A.go = (t) => { if (t === 'plan') B.toggle(); };
+  const night = () => dark(isle.sunHour ?? isle.hour ?? 12, isle.weather?.open ?? 1);          // (a plan is a drawing, not a lamp: labs/holo-ui/plan.js walk)
   const you = makeOver(above.group, 'You', { whole: true }), head = new THREE.Vector3(), at = new THREE.Vector3(); let t = 0;
   const B = {
     plans, plan, above, build, book, get open() { return on; }, get up() { return on || above.k > 0; }, get tool() { return tool; }, get need() { return need; }, plain: () => plans.plain(), hud,
@@ -150,12 +152,12 @@ export async function makeBase(o) {
       if (!on && above.k === 0) {
         if (input.tap('KeyP')) B.toggle(); // (whatever is open is put away first, by the part it belongs to (systems.js aside), with a moment to fold; the view never rises under a page or a question, and what cannot be let go is waited for, at most WAIT)
         carry.asked = want > 0; if (want > 0) { want -= dt; if (!may()) want = 0; else { fold = aside() ? FOLD : fold - dt; gather.letGo(); build.stop(); carry.show(false); carry.map?.show(false); if (!gather.tied && fold <= 0) begin(); } }
-        if (!on) { build.update(dt); if (you.tick.visible) { you.tick.visible = false; you.label.group.visible = you.away.group.visible = false; } plan.wires.material.uniforms.uK.value = 0.9; plan.wires.material.depthTest = true; return false; }
+        if (!on) { build.update(dt); if (you.tick.visible) { you.tick.visible = false; you.label.group.visible = you.away.group.visible = false; } plan.wires.material.uniforms.uK.value = 0.9; plan.walk(1, night()); plan.wires.material.depthTest = true; return false; }
       }
       t += dt; HU.uTime.value += dt; fit(); if (!above.step(dt)) { landed(); return true; } head.set(me.pos.x, me.drawnY + 1.5, me.pos.z); view.body = clamp((camera.position.distanceTo(head) - 0.4) / 0.25, 0, 1); ghost(me.c, view.body);
       // (the fence's own drawing, made ready the first time you stand up here with all of it still: the first piece you build then comes with no hitch)
       if (on && above.k === 1 && (still += dt) > 0.4 && !readied) firstFence();
-      if (on) hover(); plan.wires.material.uniforms.uK.value = 0.9 + 0.35 * above.k; plan.wires.material.depthTest = above.k < 0.6; plan.update(dt, camera, H); const px = 2 * Math.tan(camera.fov * Math.PI / 360) / H; for (const T of tags) { T.P.show(!!T.at && on); if (T.P.group.visible && T.at) { const g = T.P.group; g.position.set(T.at[0], isle.heightAt(...T.at) + 1.6, T.at[1]); const s = px * camera.position.distanceTo(g.position); g.quaternion.copy(camera.quaternion); g.scale.setScalar(s); g.position.addScaledVector(at.set(0, 1, 0).applyQuaternion(camera.quaternion), (T.text === 'Gate' ? -30 : T.text === 'Door' ? 0 : 40) * s); } T.P.update(dt); } foot.visible = above.k > 0.3;
+      if (on) hover(); plan.wires.material.uniforms.uK.value = 0.9 + 0.35 * above.k; plan.walk(1 - above.k, night()); plan.wires.material.depthTest = above.k < 0.6; plan.update(dt, camera, H); const px = 2 * Math.tan(camera.fov * Math.PI / 360) / H; for (const T of tags) { T.P.show(!!T.at && on); if (T.P.group.visible && T.at) { const g = T.P.group; g.position.set(T.at[0], isle.heightAt(...T.at) + 1.6, T.at[1]); const s = px * camera.position.distanceTo(g.position); g.quaternion.copy(camera.quaternion); g.scale.setScalar(s); g.position.addScaledVector(at.set(0, 1, 0).applyQuaternion(camera.quaternion), (T.text === 'Gate' ? -30 : T.text === 'Door' ? 0 : 40) * s); } T.P.update(dt); } foot.visible = above.k > 0.3;
       const show = on && above.k > 0.6; you.update(dt, camera, H, { at: at.set(me.pos.x, me.drawnY + 2, me.pos.z), on: show, close: true }); signs.over.update(dt, camera, H, { at: at.set(partner.pos.x, partner.drawnY + 2, partner.pos.z), on: show, close: true });
       // (two names over one another: yours goes above your partner's)
       if (show) { const a = you.label.group, b = signs.over.label.group, s = a.scale.x, d = at.copy(a.position).sub(b.position); if (d.length() < 74 * s && signs.over.label.group.visible) a.position.addScaledVector(head.set(0, 1, 0).applyQuaternion(camera.quaternion), 31 * s); }

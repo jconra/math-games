@@ -17,8 +17,11 @@ import { fence, sides, long, postsAlong, snap } from './logic.js?v=8';
 
 const UP = 1.25, RAILS = [0.35, 0.75, 1.12], metres = (v) => v.toFixed(1) + ' m';
 // how a piece of light is shown: standing in the plan; the side at the pointer, not yet put down; one that cannot stand where it is, a deeper blue and broken;
-// one the pointer is on; and what is built already, a bright line along its top
-export const SHADE = { plan: 0, next: 1, barred: 2, lit: 3, stands: 4 };
+// one the pointer is on; what is built already, a bright line along its top; and a piece that stood and was broken out: a hole, till you are near it or planning
+export const SHADE = { plan: 0, next: 1, barred: 2, lit: 3, stands: 4, gone: 5 };
+// how much of it is left for somebody on foot (A page says so with plan.walk): the fill, the edges, how close together lines may lie before they grow fainter (a share of a log's width), what night takes of it, and in
+// metres from the eye: nothing to all of it; and a piece broken out of what stood: all of it to nothing
+const WALK = { fill: 0.045, edge: 0.45, line: 0.045, night: 0.55, eye: [1.0, 3.0], near: [6, 9] };
 // how a fence of each look is drawn in light, as it will stand there: how tall, and of what (left out: posts and three rails, this lab's own). The game's (labs/dino/fence.js LOOKS says how tall each is)
 export const LOOK_OF = { palisade: { tall: 2.3, post: 2.5, logs: 9 }, stone: { tall: 1.85, post: 2.15, rows: 4 }, iron: { tall: 2.1, post: 2.4, bars: 0.165 } };
 
@@ -47,8 +50,13 @@ export function makePlan(A, G) {
   const MOST = G.most || 400, heightAt = G.heightAt, book = G.book || makeLine(A, G), S = { shift: false }; let tick = false, tall = false, on = false, raw = null, grid = 0;
   // the fence as light: every post and rail one box of a single draw, its edges lit
   const box = new THREE.BoxGeometry(1, 1, 1).toNonIndexed(), b = new Float32Array(box.attributes.position.count * 2); for (let i = 0; i < b.length / 2; i++) { b[i * 2] = box.attributes.uv.getX(i); b[i * 2 + 1] = box.attributes.uv.getY(i); } box.setAttribute('aE', new THREE.BufferAttribute(b, 2));
-  const mat = new THREE.ShaderMaterial({ uniforms: { uTime: HU.uTime, uK: { value: 1 } }, ...LIGHT, side: THREE.DoubleSide, vertexShader: 'attribute vec2 aE; attribute float aNew; varying vec2 vE; varying float vY, vN, vL; void main() { vE = aE; vN = aNew; vL = position.x * length( instanceMatrix[0].xyz ) + position.y * length( instanceMatrix[1].xyz ); vec4 w = modelMatrix * instanceMatrix * vec4( position, 1.0 ); vY = w.y; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: 'varying vec2 vE; varying float vY, vN, vL; uniform float uTime, uK; void main() { vec2 q = min( vE, 1.0 - vE ) / max( fwidth( vE ), vec2( 1e-5 ) ); float l = 1.0 - smoothstep( 0.6, 1.7, min( q.x, q.y ) ), run = exp( -pow( ( fract( uTime * 0.3 ) * 2.2 - vY ) * 5.0, 2.0 ) ), barred = step( 1.5, vN ) * step( vN, 2.5 ), lit = step( 2.5, vN ); if ( barred > 0.5 && fract( vL * 2.5 ) > 0.55 ) discard; float k = ( 0.2 + l * 0.8 + run * 0.35 * ( 1.0 - barred ) ) * mix( mix( mix( 1.0, 0.5, min( vN, 1.0 ) ), 0.85, barred ), 1.5, lit ) * uK; if ( vN > 3.5 ) { gl_FragColor = vec4( vec3( 0.62, 0.9, 1.0 ) * ( 0.75 + 0.25 * l ) * uK, 0.75 ); return; } gl_FragColor = vec4( mix( mix( vec3( 0.1, 0.42, 1.0 ), vec3( 0.42, 0.8, 1.0 ), l ), vec3( 0.2, 0.26, 1.0 ), barred ) * k, k * 0.5 ); }' });
+  const mat = new THREE.ShaderMaterial({ uniforms: { uTime: HU.uTime, uK: { value: 1 }, uFoot: { value: 0 }, uDark: { value: 0 } }, ...LIGHT, side: THREE.DoubleSide, vertexShader: 'attribute vec2 aE; attribute float aNew; varying vec2 vE; varying float vY, vN, vL; varying vec3 vW; void main() { vE = aE; vN = aNew; vL = position.x * length( instanceMatrix[0].xyz ) + position.y * length( instanceMatrix[1].xyz ); vec4 w = modelMatrix * instanceMatrix * vec4( position, 1.0 ); vY = w.y; vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    // (uFoot: seen by somebody standing beside it, not from above: thin lines and a breath of a fill, fainter the closer together they lie in the picture, so that a wall of many logs is a drawing you see
+    //  through and never a lamp; by night a third of that (uDark); nothing of it within a step or two of the eye; and where a piece has been broken out (SHADE.gone) nothing till you are near)
+    fragmentShader: `varying vec2 vE; varying float vY, vN, vL; varying vec3 vW; uniform float uTime, uK, uFoot, uDark; void main() { vec2 w = max( fwidth( vE ), vec2( 1e-5 ) ), q = min( vE, 1.0 - vE ) / w; float gone = step( 4.5, vN ), n = vN * ( 1.0 - gone ), l = 1.0 - smoothstep( 0.6, 1.7, min( q.x, q.y ) ), run = exp( -pow( ( fract( uTime * 0.3 ) * 2.2 - vY ) * 5.0, 2.0 ) ), barred = step( 1.5, n ) * step( n, 2.5 ), lit = step( 2.5, n ); if ( barred > 0.5 && fract( vL * 2.5 ) > 0.55 ) discard;
+      float off = distance( vW, cameraPosition ), thin = min( 1.0, ${WALK.line} / max( w.x, w.y ) ), foot = ( 1.0 - ${WALK.night} * uDark ) * smoothstep( ${WALK.eye[0].toFixed(1)}, ${WALK.eye[1].toFixed(1)}, off ) * ( 1.0 - gone * smoothstep( ${WALK.near[0].toFixed(1)}, ${WALK.near[1].toFixed(1)}, off ) );
+      float k = ( mix( 0.2, ${WALK.fill}, uFoot ) + l * mix( 0.8, ${WALK.edge} * thin, uFoot ) + run * mix( 0.35, 0.05, uFoot ) * ( 1.0 - barred ) ) * mix( mix( mix( 1.0, 0.5, min( n, 1.0 ) ), 0.85, barred ), 1.5, lit ) * uK * mix( 1.0, foot, uFoot );
+      if ( n > 3.5 ) { gl_FragColor = vec4( vec3( 0.62, 0.9, 1.0 ) * ( 0.75 + 0.25 * l ) * uK, 0.75 ); return; } gl_FragColor = vec4( mix( mix( vec3( 0.1, 0.42, 1.0 ), vec3( 0.42, 0.8, 1.0 ), l ), vec3( 0.2, 0.26, 1.0 ), barred ) * k, k * 0.5 ); }` });
   const wires = new THREE.InstancedMesh(box, mat, MOST), fresh = new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1); box.setAttribute('aNew', fresh); wires.count = 0; wires.frustumCulled = false; wires.renderOrder = 12; A.scene.add(wires);
   // (a log on end, cut to a point: four sides and a tip of four, its edges lit the same way. Only made for a page that has a book of its own: this lab's fence is posts and rails)
   let logs = null, freshL = null; if (G.book) {
@@ -100,6 +108,8 @@ export function makePlan(A, G) {
   }
   const D = new THREE.Vector3(), at = (p) => (snapping() ? snap(p) : p);
   const api = { panel, book, wires, logs, tags, get on() { return on; }, get points() { return book.points; }, get closed() { return book.closed; }, get need() { return book.need; }, snapping, set shift(v) { if (S.shift === v) return; S.shift = v; if (raw) api.point(...raw); panel.dirty = true; }, set tick(v) { tick = v; panel.dirty = true; }, get tick() { return tick; }, build,
+    // (seen by somebody on foot: all of the way 1, from above 0; and how dark it is out there, 0 to 1)
+    walk(foot, dark = 0) { mat.uniforms.uFoot.value = foot; mat.uniforms.uDark.value = dark; },
     show(v) { on = v; panel.show(v); if (!v) { book.point(null); raw = null; S.shift = false; } build(); },
     // the pointer over the ground (null: off it); a click there
     point(x, z) { raw = x == null ? null : [x, z]; const p = raw && at(raw); book.point(p, snapping()); if (raw) G.grid.uAt.value.set(...(book.closed ? raw : p)); build(); },
