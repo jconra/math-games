@@ -73,7 +73,10 @@ export function makeWays({ walls, land }) {
   W.round = null; W.apart = () => (squeeze ? OUT.squeeze : OUT.apart);
   W.near = (x, z) => { const L = land(); return L ? near(L, x, z).shapes : []; };
   W.wading = (x, z) => { const L = land(); return L ? Math.max(0, L.waterDepthAt(x, z)) : 0; };
+  // (W.deck: a floor of a page's own, up in the air (lookout.js): { move(pos, dx, dz) -> metres gone, or null: they are not on it; at(P) -> its height under someone, or null })
+  W.deck = null;
   W.move = (pos, dx, dz, r, doorsOpen) => {
+    const up = W.deck?.move(pos, dx, dz); if (up != null) return up;
     const L = land(), x0 = pos.x, z0 = pos.z, y0 = pos.y; if (!L && W.round && pos === W.bodies[0]) [dx, dz] = alongside(W.round, x0, z0, dx, dz); if (!L) { walls.move(pos, dx, dz, r, doorsOpen); ducks(pos, x0, y0, z0, dx, dz, r, doorsOpen); roundIt(pos, x0, y0, z0, dx, dz, r, doorsOpen); const got = Math.hypot(pos.x - x0, pos.z - z0); kindly(pos, x0, y0, z0, r, doorsOpen); return Math.min(got, Math.hypot(pos.x - x0, pos.z - z0)); }
     const k = paceIn(L.waterDepthAt(x0, z0)); dx *= k; dz *= k;
     const [x, z] = step(x0, z0, dx, dz, near(L, x0, z0).shapes), fl = walls.floorAt(x0, z0, y0 + 0.5, 1.3), onFloor = fl != null && Math.abs(fl - y0) < 0.15;

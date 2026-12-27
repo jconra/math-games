@@ -145,7 +145,9 @@ export async function make(G) {
       if (lent(dt)) return false;
       // (asked something: they stand, turn to you and look at you till it is said; a swing under way is finished first, and nobody stands to talk while they run from something)
       if ((H.open || asking) && !M.busy && !J.running && len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) < R.talks) { const w = Math.atan2(me.pos.x - partner.pos.x, me.pos.z - partner.pos.z); if (Math.abs(wrap(w - partner.heading)) > 0.5) turns = true; else if (Math.abs(wrap(w - partner.heading)) < 0.08) turns = false; J.idle(dt, others, turns ? w : null, true); return true; } turns = false;
-      if (inTheWay()) { J.moved(); return false; }
+      // (up on the lookout and wanted for something else: down its ladder first)
+      if (J.job?.kind !== 'watch' && (order || J.job || carrying || ahead)) { const g = G.of.defence?.lookout?.down(dt); if (g) { G.people.walk(dt, partner, g.to, g.v, { face: g.face, others }); G.people.heed(partner, null); return true; } }
+      if (!G.of.defence?.lookout?.up(partner) && inTheWay()) { J.moved(); return false; }          // (up there they stand in nobody's way)
       if (order || J.job) return J.step(dt, others); if (M.busy) return M.step(dt, others); if (carrying) return carries(dt, others); if (ahead && G.may()) return going(dt, others); return false;
     },
     step(dt) {

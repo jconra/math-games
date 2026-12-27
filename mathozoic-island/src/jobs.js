@@ -165,11 +165,13 @@ export function makeJobs(G, { M, R, say, done }) {
   G1.soon = []; const beastOn = (p) => { const m = mid(p); return isle.near(m[0], m[1], 4, 'animals').animals.some((a) => a.air < 2 && [-1, 0, 1].some((k) => onLine(p, a.x + Math.sin(a.heading) * a.half * k, a.z + Math.cos(a.heading) * a.half * k, a.wide / 2 + 0.2))); };
 
   // ── keeping watch ── at the gate, inside it, or where the land by the base lies highest; looking round, and calling what comes
+  // (is there a lookout: up there, lookout.js)
+  const high = (dt, o) => { const Q = G.of.defence?.lookout, g = Q?.watch(dt); if (!g) return false; if (g.to && !Q.up(partner)) { if (go(dt, o, g.to, { near: 0.2, v: len(pos(), g.to) > 7 ? R.pace.out : 1.6 }) === 'lost') Q.cannot(); } else { if (W.goal) W.stop(); walk(dt, o, g.to, g.v, { face: g.face, look: g.look }); } if ((J.look = (J.look || 0) - dt) <= 0) { J.look = 0.5; watchful(); } J.state = 'pick'; return true; };
   const T1 = {
-    pick(dt, o) { idle(dt, o); const L = watchSpots({ lab, out: lab.out, gates: plans().all().filter((p) => p.gate && p.built), height: floor, free, from: R.watch.from, to: R.watch.to }); J.spots = L; J.k = 0; J.state = 'go'; },
-    go(dt, o) { const s = J.spots[J.k]; if (!s) { J.spots = [[...pos(), partner.heading]]; J.k = 0; J.state = 'looks'; return idle(dt, o); } const w = go(dt, o, s, { near: 0.25, v: len(pos(), s) > 7 ? R.pace.out : 1.6, face: s[2] }); if (w === 'lost') J.k++; if (w === 'there') { J.state = 'looks'; J.t = 0; } },
+    pick(dt, o) { if (high(dt, o)) return; idle(dt, o); const L = watchSpots({ lab, out: lab.out, gates: plans().all().filter((p) => p.gate && p.built), height: floor, free, from: R.watch.from, to: R.watch.to }); J.spots = L; J.k = 0; J.state = 'go'; },
+    go(dt, o) { if (high(dt, o)) return; const s = J.spots[J.k]; if (!s) { J.spots = [[...pos(), partner.heading]]; J.k = 0; J.state = 'looks'; return idle(dt, o); } const w = go(dt, o, s, { near: 0.25, v: len(pos(), s) > 7 ? R.pace.out : 1.6, face: s[2] }); if (w === 'lost') J.k++; if (w === 'there') { J.state = 'looks'; J.t = 0; } },
     looks(dt, o) {
-      const s = J.spots[J.k] || [...pos(), 0]; if (len(pos(), s) > 1.6) { J.state = 'go'; return idle(dt, o); }
+      if (high(dt, o)) return; const s = J.spots[J.k] || [...pos(), 0]; if (len(pos(), s) > 1.6) { J.state = 'go'; return idle(dt, o); }
       // (what is coming: their eyes stay on it; else round from one side to the other, now and then right about)
       const a = J.sees && len([J.sees.x, J.sees.z], pos()) < R.watch.sees ? J.sees : null; if (a) { walk(dt, o, null, 0, { face: Math.abs(Math.atan2(Math.sin(faceTo(a.x, a.z) - partner.heading), Math.cos(faceTo(a.x, a.z) - partner.heading))) > 0.7 || J.turns ? (J.turns = true, faceTo(a.x, a.z)) : null, look: V.set(a.x, a.y + 1, a.z) }); if (J.turns && Math.abs(Math.atan2(Math.sin(faceTo(a.x, a.z) - partner.heading), Math.cos(faceTo(a.x, a.z) - partner.heading))) < 0.12) J.turns = false; }
       else { if ((J.t -= dt) <= 0) { J.t = rnd(...R.watch.turn); J.side = -(J.side || (Math.random() < 0.5 ? 1 : -1)); J.face = s[2] + J.side * rnd(0.35, 1.15) + (Math.random() < 0.14 ? Math.PI : 0); J.up = rnd(0.4, 2); } const h = J.face + Math.sin(G1.t * 0.7) * 0.35; walk(dt, o, null, 0, { face: J.face, look: V.set(partner.pos.x + Math.sin(h) * 14, partner.pos.y + 1.5 + J.up, partner.pos.z + Math.cos(h) * 14) }); }
@@ -192,7 +194,7 @@ export function makeJobs(G, { M, R, say, done }) {
 
   // ── something hunts near them ── home, running; and back to it when it has been gone a while
   function flees(dt, others) {
-    if (!run) { if ((looks -= dt) > 0 || !J || J.kind === 'wait' || (J.kind === 'watch' && len(pos(), front) < 12)) return false; looks = 0.4; threat = afraid() ? hunter(R.flee.at) : null; if (!threat) return false; breaks(); run = { t: 0, to: front, clear: 0 }; say(len(you(), pos()) < 30 ? 'run' : 'help me'); }
+    if (!run) { if ((looks -= dt) > 0 || !J || J.kind === 'wait' || (J.kind === 'watch' && (len(pos(), front) < 12 || G.of.defence?.lookout?.up(partner)))) return false; looks = 0.4; threat = afraid() ? hunter(R.flee.at) : null; if (!threat) return false; breaks(); run = { t: 0, to: front, clear: 0 }; say(len(you(), pos()) < 30 ? 'run' : 'help me'); }
     if ((looks -= dt) <= 0) { looks = 0.5; threat = hunter(R.flee.off); run.clear = threat ? 0 : run.clear + 0.5; } if (M.busy && M.step(dt, others)) return true; const at = len(pos(), run.to) < 2.5; if (at) { walk(dt, others, null, 0, { face: threat ? faceTo(threat.x, threat.z) : null, look: threat ? V.set(threat.x, threat.y + 1, threat.z) : null }); W.stop(); } else if (go(dt, others, run.to, { near: 1.5, v: R.pace.flee }) === 'lost') run.to = pos();
     if (run.clear >= R.flee.secs || (at && (run.t += dt) > 40)) { run = null; looks = 2; say('that was close'); } return true;
   }

@@ -23,6 +23,8 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Ma
 export const through = (runs, a, b) => { for (const r of runs) for (const p of r.pieces) { if (!p.built || (p.gate && p.open)) continue; const ex = p.b[0] - p.a[0], ez = p.b[2] - p.a[2], dx = b.x - a.x, dz = b.z - a.z, o1 = ex * (a.z - p.a[2]) - ez * (a.x - p.a[0]), o2 = ex * (b.z - p.a[2]) - ez * (b.x - p.a[0]), o3 = dx * (p.a[2] - a.z) - dz * (p.a[0] - a.x), o4 = dx * (p.b[2] - a.z) - dz * (p.b[0] - a.x); if (o1 * o2 < 0 && o3 * o4 < 0) return p; } return null; };
 // (what a blow from an animal does: the mouth where it is drawn, its size, and somebody: does it reach him?)
 export const reaches = (mouth, len, p) => Math.hypot(mouth.x - p.x, mouth.z - p.z) < 0.75 + Math.min(1.9, len * 0.14);
+// (someone up on the lookout, so many metres over the ground: only the biggest hunters reach that high)
+export const reachesUp = (high, kg) => !(high > 1.5) || kg > 1000;
 
 // (is one of these after somebody, or at the fence? Not one that only looks up as you pass, or goes)
 export const afterYou = (list) => list.some((m) => m.mind !== 'leaving' && (m.siege || m.mind === 'stalking' || m.mind === 'testing'));
@@ -73,7 +75,7 @@ export async function make(G) {
     if (K.on === 'dark' || K.on === 'shut') return;          // (hours go by in a moment then: nothing of them is heard, and no wall is tried)
     if (e.what === 'strike') {
       if (e.who === 0 && G.of.tame?.mount?.on) return; const p = P(e.who).pos, m = M.mouth(e.id) || { x: e.x, z: e.z }, a = M.of(e.id); if ((e.who === 0 && K.busy) || inside(p) || safe(p) || (e.who === 1 && mate.down)) return;
-      if (reaches(m, a ? a.len : 3, p) && !through(runs(), a || e, p)) hurt(e.harm, { from: a || e, push: e.push, who: e.who, why: 'animal' }); else { tell({ what: 'missed', who: e.who, id: e.id }); if (e.who === 0) line('that was close', 12); }
+      if (reaches(m, a ? a.len : 3, p) && reachesUp(G.of.defence?.high(P(e.who)) || 0, a?.kg || 0) && !through(runs(), a || e, p)) hurt(e.harm, { from: a || e, push: e.push, who: e.who, why: 'animal' }); else { tell({ what: 'missed', who: e.who, id: e.id }); if (e.who === 0) line('that was close', 12); }
     }
     else if (e.what === 'called' && called) { called.ids = e.ids; if (called.kind === 'storm') { const same = big.id === e.ids[0]; const c = M.of(e.ids[0]); big = { ...(same ? big : {}), id: e.ids[0], name: c ? c.called : '', kind: c ? c.name : '', nights: (same ? big.nights || 0 : 0) + 1 }; R.back = same; } }
     else if (e.what === 'stalk' && (e.who === 0 || e.who === 1)) line('its watching us', 25); else if (e.what === 'crouch') line('look out', 9); else if (e.what === 'edge') { if (!(called && called.kind === 'storm')) line(called && called.day === 1 ? 'did you hear that' : 'get inside', 40); else R.on(e); } else if (e.what === 'claw') { const y = isle.heightAt(e.x, e.z) + 1.1; sounds.play('claws on wood', { at: { x: e.x, y, z: e.z } }); }

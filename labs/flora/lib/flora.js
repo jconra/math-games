@@ -456,6 +456,8 @@ void main() {
     #endif
   #else
   gl_FragColor = vec4(col * uTint, a);
+  #define LAMP_ALB (alb * uTint)
+  #define LAMP_N N
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -535,6 +537,8 @@ void main() {
   float ndl = dot(N, uSunDir), diff = clamp((ndl + 0.3) / 1.3, 0.0, 1.0) * smoothstep(-0.75, 0.25, ndl);
   vec3 col = alb * (uSunCol * diff + mix(uGroundCol, uSkyCol, N.y * 0.5 + 0.5) * 0.85) * uTint;
   gl_FragColor = vec4(col, 1.0);
+  #define LAMP_ALB (alb * uTint)
+  #define LAMP_N N
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -657,6 +661,8 @@ void main() {
     vec4 gq = four(uGlowT, q); col += gq.rgb / max(gq.a, 0.02) * uGlow;
   #endif
   gl_FragColor = vec4(col * uTint, a);
+  #define LAMP_ALB (alb * uTint)
+  #define LAMP_N N
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
