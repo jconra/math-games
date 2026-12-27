@@ -20,7 +20,7 @@ import { labLit } from '../../labs/wormhole/onpeople.js?v=6';
 import { CAST, EVERYONE, faceOf, recipeOf } from './cast.js?v=6';
 import { settle } from './people.js?v=12';
 import { makeShade, ghost } from './light.js?v=3';
-import { DIALS } from './quality.js?v=16';
+import { DIALS } from './quality.js?v=17';
 import { SEEN, seenFrom } from './closeup.js?v=4';
 // seconds: come: someone new to the table is seen coming. (How near the eye may be to someone who is drawn: closeup.js SEEN)
 export const COMES = { come: 0.7 };

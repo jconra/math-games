@@ -1,6 +1,6 @@
 // The nights and what can happen to you, the plain rules of them: src/nights.js, src/rules_danger.js, and what of danger.js, leftpack.js and knock.js asks for no page. How animals take people: labs/ecosystem-rt/tests/people.test.mjs.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
-import { DANGER, cotLast } from '../src/rules_danger.js?v=4'; import { inFront } from '../src/reach.js?v=13'; import { POWER } from '../src/rules_power.js?v=1'; import { nightOf, nowOf } from '../src/nights.js?v=4'; import { ITEMS } from '../src/goods.js?v=6'; import { MIND } from '../../labs/ecosystem-rt/mindrules.js?v=3';
+import { DANGER, cotLast } from '../src/rules_danger.js?v=5'; import { inFront } from '../src/reach.js?v=13'; import { POWER } from '../src/rules_power.js?v=1'; import { nightOf, nowOf } from '../src/nights.js?v=5'; import { ITEMS } from '../src/goods.js?v=6'; import { MIND } from '../../labs/ecosystem-rt/mindrules.js?v=3';
 const src = (f) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), D = src('danger.js'), P = src('leftpack.js'), line = (s, name) => { const i = Math.max(s.indexOf('export const ' + name), s.indexOf('export function ' + name)); assert.ok(i >= 0, name); return s.slice(i, s.indexOf('\n', i)).replace('export ', ''); };
 const { through, reaches } = new Function(line(D, 'through') + '\n' + line(D, 'reaches') + '\nreturn { through, reaches };')(), { isRaw, rawOf } = new Function('ITEMS', 'DANGER', line(P, 'isRaw') + '\n' + line(P, 'rawOf') + '\nreturn { isRaw, rawOf };')(ITEMS, DANGER);
 
@@ -18,7 +18,7 @@ test('a blow does not go through a fence that stands, nor through a shut gate; i
   assert.ok(reaches({ x: 0, z: 0 }, 3, { x: 0.9, z: 0 })); assert.ok(!reaches({ x: 0, z: 0 }, 3, { x: 1.6, z: 0 })); assert.ok(reaches({ x: 0, z: 0 }, 12, { x: 2.2, z: 0 })); assert.ok(!reaches({ x: 0, z: 0 }, 12, { x: 3, z: 0 }));
 });
 test('what is left where you fell is raw: tools, weapons, what they shoot, food and drink stay with you, whatever else is made later', () => {
-  for (const id of ['wood', 'stone', 'fibre', 'ore', 'hide', 'rope', 'rock', 'copperore', 'sulfur', 'iron', 'copper', 'board']) if (ITEMS[id]) assert.ok(isRaw(id), id); for (const [id, I] of Object.entries(ITEMS)) if (I.use || I.tool || I.one || ['arrow', 'round', 'saddle', 'bigsaddle'].includes(id)) assert.ok(!isRaw(id), id);
+  for (const id of ['wood', 'stone', 'fibre', 'ore', 'hide', 'rope', 'rock', 'copperore', 'sulfur', 'iron', 'copper', 'board']) if (ITEMS[id]) assert.ok(isRaw(id), id); for (const [id, I] of Object.entries(ITEMS)) if (I.use || I.tool || I.one || ['arrow', 'round', 'dart', 'saddle', 'bigsaddle'].includes(id)) assert.ok(!isRaw(id), id);
   assert.deepEqual(rawOf([{ id: 'wood', n: 4 }, null, { id: 'axe', n: 1 }, { id: 'berries', n: 9 }, { id: 'wood', n: 2 }, { id: 'stone', n: 1 }]), [['wood', 6], ['stone', 1]]);
 });
 test('nobody dies: you wake with half your health and never with less than so much food and water; a raptor\'s blow is a sixth of it, and the biggest leaves you some', () => { assert.ok(DANGER.down.wake >= 40 && DANGER.down.food > 0); for (const [k, R] of Object.entries(MIND.hunters)) if (R.harm) assert.ok(R.harm[1] < 100, k); assert.deepEqual(MIND.hunters.raptor.harm, [15, 20]); assert.deepEqual(MIND.hunters.tyrant.harm, [60, 60]); assert.ok(DANGER.hit.safe >= 1.5); });
@@ -57,6 +57,11 @@ test('the dark edges fade under the plan and stay away while you are hurt, and a
   const me = { pos: { x: 0, z: 0 }, held: false, moves: {}, c: { root: { visible: true } } }, K = makeKnock({ me, partner: {}, camera: {}, view: { yaw: 0 }, sounds: {}, walls: { move() {} } }, { spot: () => null });
   K.push({ x: 1, z: 0 }, 1); K.edge(0.5); K.step(0.02); assert.equal(page(), 'block'); assert.equal(K.busy, false); for (let i = 0; i < 100; i++) K.clear(0.02); assert.equal(page(), 'none', 'nothing of it over the plan');
   K.edge(0.5); K.step(0.02); assert.equal(page(), 'block', 'on foot again: still hurt'); assert.match(D, /above\(dt\) \{ t \+= dt; K\.clear\(dt\); R\.rest\(\);/);
+});
+test('a blow sends you back as far as your own feet would go, and not through the wall behind you', () => {
+  const el = () => ({ style: {}, append() {}, remove() {} }), V = class { set() { return this; } copy() { return this; } }, THREE = { Vector3: V, Quaternion: V, Matrix4: V }, document = { createElement: el, body: el() }, code = src('knock.js').replace(/^import .*$/gm, '').replace(/export /g, ''), { makeKnock } = new Function('DANGER', 'THREE', 'document', code + '\nreturn { makeKnock };')(DANGER, THREE, document);
+  const back = (wall) => { const me = { pos: { x: 0, z: 0 }, held: false, moves: {}, c: { root: { visible: true } } }, K = makeKnock({ me, partner: {}, camera: {}, view: { yaw: 0 }, sounds: {}, walls: { move(p, x, z) { p.x += x; p.z += z; } }, ways: { deck: null, move(p, x, z) { if (p.x + x < -wall) return 0; p.x += x; p.z += z; return Math.hypot(x, z); } } }, { spot: () => null }); K.push({ x: 1, z: 0 }, 1); for (let i = 0; i < 60; i++) K.before(0.02); return -me.pos.x; };
+  assert.ok(Math.abs(back(9) - DANGER.hit.push) < 1e-6, 'free: ' + back(9)); assert.ok(back(0.4) <= 0.4, 'a wall behind you: ' + back(0.4));
 });
 test('no puddle goes on trembling under the plan', () => {
   const B = src('bigone.js').replace(/^import .*$/gm, '').replace(/export /g, ''), { makeBigOne } = new Function('DANGER', B + '\nreturn { makeBigOne };')(DANGER), said = [], G = { isle: { heightAt: () => 0, weather: { shiver: (k) => said.push(k) } }, sounds: { play() {} }, me: { pos: { x: 0, z: 0 } }, camera: { position: { x: 0, y: 0 }, updateMatrixWorld() {} }, view: { yaw: 0 }, carry: {} };

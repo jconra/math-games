@@ -3,7 +3,7 @@
 // background worker (worker.js), so drawing never waits on it; the page can also run it itself (?worker=0).
 //   the page sends: start {settings}, speed {v, to}, pause {on}, set {path, value}, ...
 //   it answers:     world, frame, land, hist
-import { makeSim } from './sim.js?v=44';
+import { makeSim } from './sim.js?v=45';
 import { CELL } from './world.js?v=37';
 import { setPath } from './settings.js?v=38';
 import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=37';

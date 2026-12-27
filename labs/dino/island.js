@@ -42,14 +42,14 @@ import { inClearing } from './clearing.js?v=2';
 import { drain, gently, nextFrame } from './steps.js?v=2';
 import { makeStore, numberOf, bushId, waterHere } from './gather.js?v=5';
 import { makeSight } from './sight.js?v=1';
-import { makeSeeThrough } from './seethrough.js?v=1';
+import { makeSeeThrough } from './seethrough.js?v=2';
 import { makeFelled } from './felled.js?v=9';
 import { makeBerries } from './berries.js?v=9';
 import { stonesSteps } from './boulders.js?v=7';
 import { withSites, roundsOf, makeSites, workAt, HOLDS } from './ore.js?v=1';
 import { oreLook } from './orework.js?v=1';
 import * as dials from './dials.js?v=7';
-import { makeFencing } from './fencing.js?v=8';
+import { makeFencing } from './fencing.js?v=9';
 import { makeBuilt } from './built.js?v=3';
 import { makePlanted } from './planted.js?v=2';
 import { makePlantedWork } from './plantedwork.js?v=2';
@@ -120,10 +120,10 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   let S = settings || settingsWith({}); if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; if (L.sites) S.world.stones = roundsOf(L);
   let post, engineHere = null;
   if (!worker) {
-    const { makeEngine } = await import('../ecosystem-rt/engine.js?v=44');
+    const { makeEngine } = await import('../ecosystem-rt/engine.js?v=45');
     const E = makeEngine((m) => onMsg(m), { budget: 8 }); post = (m) => E.handle(m); engineHere = E;
   } else {
-    const w = hour == null ? new Worker(new URL('../ecosystem-rt/worker.js?v=44', import.meta.url), { type: 'module' }) : new Worker(new URL('./runworker.js?v=11', import.meta.url), { type: 'module' });
+    const w = hour == null ? new Worker(new URL('../ecosystem-rt/worker.js?v=45', import.meta.url), { type: 'module' }) : new Worker(new URL('./runworker.js?v=12', import.meta.url), { type: 'module' });
     w.onmessage = (e) => onMsg(e.data); w.onerror = (e) => onTrouble('The simulation stopped: ' + (e.message || 'could not start'));
     post = (m) => w.postMessage(m);
   }
@@ -480,7 +480,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
       // (ECOSYSTEM RT28: marks and dots stay on the water's surface over an animal standing in it, where they are seen)
       if (marks && tr !== OFF) marks.drawn(a, a.swim || a.fly ? a.y : a.top, pxAt(list[idx].d), hl);
     });
-    eyes.done(); if (person) { bulks.length = 0; const H = taming.api.held; for (const a of items) { const B = bodies.get(a.id)?.body; if (B && B.o.visible && !a.swim && !a.led) bulks.push({ B, id: a.id, x: a.x, y: a.y, z: a.z, len: a.len, up: a.id === mount || a.rode, fed: !!H && !H.soon && H.id === a.id }); } through.update(dt, bulks, eye, Array.isArray(him) ? him : null); }
+    eyes.done(); if (person) { bulks.length = 0; const H = taming.api.held; for (const a of items) { const B = bodies.get(a.id)?.body; if (B && B.o.visible && !a.swim && (!a.led || a.led.after) /* (a baby at your heels is not; one that comes behind you on a rope is) */) bulks.push({ B, id: a.id, x: a.x, y: a.y, z: a.z, len: a.len, up: a.id === mount || a.rode, fed: !!H && !H.soon && H.id === a.id }); } through.update(dt, bulks, eye, Array.isArray(him) ? him : null); }
     standIns.count = si; standIns.instanceMatrix.needsUpdate = true; if (standIns.instanceColor) standIns.instanceColor.needsUpdate = true;
     // (bodies not drawn for a while are let go; an animal gone near a carcass lies there dead)
     const alive = new Set(items.map((a) => a.id));
@@ -669,7 +669,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   loaded.catch((e) => onTrouble(e.message || String(e)));
 
   const isle = {
-    group, scene, sun, hemi, L, loaded, frame, people(list, ways = null) { persons = list || NOBODY; minding.facing = ways; }, drowse: (id, n = 1, o = {}) => taming.drowse(id, n, o, minding.api.setting() === 'friendly'), near, nearFor, through, past: through.past /* (how far behind somebody's head a view may stand before it is in an animal: seethrough.js) */, fell, clearFallen, pick, split, take, site, dig, get sites() { return L.sites ? L.sites.map((s) => site(s.id)).filter(Boolean) : []; }, loose: lying && lying.api, fence: fencing.api, build: building.api, planted: planted.api, tame: taming.api, nests: nesting.api, minds: minding.api, hit: minding.hit, scareOff: minding.scareOff, hunters: minding.hunters, fish: fishing.api, weather, saved: () => ({ ...store.saved(), ...fencing.saved(), ...building.saved(), ...taming.saved(), ...nesting.saved(), ...(sites ? { ore: sites.saved() } : {}) }), far: FAR, heightAt, waterDepthAt, waterAt, ground, seabed, waterOver, clearing: L.clearing || null, dials, setTier,
+    group, scene, sun, hemi, L, loaded, frame, people(list, ways = null) { persons = list || NOBODY; minding.facing = ways; }, drowse: (id, n = 1, o = {}) => taming.drowse(id, n, o, minding.api.setting() === 'friendly'), near, nearFor, through, /* what a page is about to hang on its animals (a saddle, packs): the programmes that draw it, as it is and seen through, made ahead. A promise */ hangs(...things) { const g = new THREE.Group(); g.children = things.flatMap((o) => through.hanging(o)); return renderer.compileAsync(g, camera, scene).then(() => {}, (e) => console.warn('hung on an animal: not made ready ahead', e)); }, past: through.past /* (how far behind somebody's head a view may stand before it is in an animal: seethrough.js) */, fell, clearFallen, pick, split, take, site, dig, get sites() { return L.sites ? L.sites.map((s) => site(s.id)).filter(Boolean) : []; }, loose: lying && lying.api, fence: fencing.api, build: building.api, planted: planted.api, tame: taming.api, nests: nesting.api, minds: minding.api, hit: minding.hit, scareOff: minding.scareOff, hunters: minding.hunters, fish: fishing.api, weather, saved: () => ({ ...store.saved(), ...fencing.saved(), ...building.saved(), ...taming.saved(), ...nesting.saved(), ...(sites ? { ore: sites.saved() } : {}) }), far: FAR, heightAt, waterDepthAt, waterAt, ground, seabed, waterOver, clearing: L.clearing || null, dials, setTier,
     get exposure() { return DL.exposure; }, get hour() { return hourAt(simNow()); }, get sunHour() { return fixedHour ?? hourAt(simNow()); } /* (the hour the light stands at: whoever asks whether it is day or dark asks this one; `hour` is the clock) */, get daylight() { return DL; }, show(on) { group.visible = on; },
     get paused() { return st.paused; }, pause(on) { wantPaused = st.paused = on; if (!waiting) post({ type: 'pause', on }); }, get speed() { return st.want; }, setSpeed(v) { st.want = v; st.speed = v; post({ type: 'speed', v }); },
     // (so many hours at once, and then on at 1x by itself, not a step later: hours slept. Gives the tick it ends at; `tick` is where the run is)

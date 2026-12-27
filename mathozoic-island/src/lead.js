@@ -13,7 +13,8 @@ import { atLab, doorSpot } from './heel.js?v=3';
 import { makeStrand, makeLed, makeTether } from './ropesum.js?v=1';
 import { makeTube, ropeStuff, loopOf } from './rope.js?v=1';
 import { ROPES } from './rules_ropes.js?v=1';
-import { ROPED } from './quality.js?v=16';
+import { calm } from './free.js?v=2';
+import { ROPED } from './quality.js?v=17';
 
 const R = ROPES.lead, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, NONE = { x: 0, y: 0, mag: 0 }, V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -30,7 +31,9 @@ export function makeLead(G, had = {}) {
   }
   function walks(r) { const A = { ...r.A, x: r.q.x, z: r.q.z, h: r.q.h }; if (r.how === 'lead') { r.K = null; r.W = makeLed({ ...A, nose: R.nose }); } else { r.W = null; r.K = makeTether({ ...A, knot: r.knot, reach: R.tied[0] + R.tied[1] * r.A.long }); } r.S = null; r.long = 0; }
   // (`pack`: the rope comes back to it; with no room there it is owed, and comes as soon as there is)
-  function let_(r, order = '') { on.delete(r.id); T.lead(r.id); T.note(r.id, { rope: null }); r.tube?.dispose(); r.ring?.dispose(); r.post?.dispose(); if (order) T.order(r.id, order, order === 'follow' ? { who: 0 } : order === 'home' ? { x: G.lab.x, z: G.lab.z } : {}); if (carry.fits('rope', 1) >= 1) carry.give('rope', 1); else owed++; if (J && J.id === r.id) J = null; G.saved(); }
+  // (the loop goes with the body it is round, when that is seen through: seethrough.js B.hung)
+  function hung(r, B) { if (r.round === B) return; r.round?.hung?.delete(r.ring); r.round = B; if (B) (B.hung ||= new Set()).add(r.ring); }
+  function let_(r, order = '') { on.delete(r.id); hung(r, null); T.lead(r.id); T.note(r.id, { rope: null }); r.tube?.dispose(); r.ring?.dispose(); r.post?.dispose(); if (order) T.order(r.id, order, order === 'follow' ? { who: 0 } : order === 'home' ? { x: G.lab.x, z: G.lab.z } : {}); if (carry.fits('rope', 1) >= 1) carry.give('rope', 1); else owed++; if (J && J.id === r.id) J = null; G.saved(); }
 
   // ── what the keys do ── each is so from the press on
   function start(id) { if (J || inHand() || T.led(id) || !ropes() || carry.open || gather.ask.isOpen) return false; const m = T.of(id); if (!m || !m.tame || m.hurt || !entry(id, m)) return false; if (gather.job) gather.letGo(); if (carry.hand) carry.hold(null); if (!paid()) return false; const r = put(id, 'lead'); if (!r) { carry.give('rope', 1); return false; } r.k = 0; T.order(id, 'follow', { who: 0 }); note(r); J = { id, what: 'loop', t: 0, long: R.loop }; play('knot tied', r.mid ? V.set(...r.mid) : S.over(id) || me.pos); G.saved(); return true; }
@@ -78,6 +81,7 @@ export function makeLead(G, had = {}) {
     },
   }; const AIM = V3(), rescue = { t: 0, till: -9 };
   gather.more.push(more);
+  S.roped = (id) => on.get(id)?.how || '';          // ('lead', 'tied' or '': your animals' page tells one on a rope neither to come nor to stay)
   S.seconds.push((id) => (!J && ropes() && !inHand() && !T.led(id) && !T.of(id)?.hurt && !G.of.eggs?.arms && entry(id) ? { text: 'Lead', act: () => start(id), code: 'KeyL', letter: 'L' } : null));
 
   // ── your left hand ── held a little out and before you, the rope through it; drawn back as the rope comes taut. In your own frame, so that it goes with you; and only while nobody else has your hands
@@ -98,9 +102,10 @@ export function makeLead(G, had = {}) {
   // ── each frame, before the picture ──
   // (how fast you go is measured where you are: in a saddle or carried you go as well)
   const last = V3(NaN); let pace = 0;
+  let ready = false;
   function step(dt) {
     now += dt; if (dt > 0) { const v = last.x === last.x ? Math.hypot(me.pos.x - last.x, me.pos.z - last.z) / dt : 0; pace += ((v > 14 ? 0 : v) - pace) * Math.min(1, dt * 12); last.copy(me.pos); } if (owed && !J && carry.fits('rope', 1) >= 1) { owed--; carry.give('rope', 1); }
-    if ((looked -= dt) <= 0) { looked = 0.5; census(); }
+    if ((looked -= dt) <= 0) { looked = 0.5; census(); if (!ready && T.list().some((m) => m.tame)) { ready = true; isle.hangs?.(makeTube(ropeStuff(), { most: 3, sides: 3 })); } }          // (what draws a rope is made ready with the first animal that is yours, not with the first rope)
     if (S.mount?.on && on.has(S.mount.on)) let_(on.get(S.mount.on), 'follow');          // (you got up on it)
     for (const r of [...on.values()]) {
       r.acc += dt; if (r.k < 1 && !(J && J.id === r.id && J.what === 'loop')) r.k = 1;
@@ -122,7 +127,7 @@ export function makeLead(G, had = {}) {
     for (const r of [...on.values()]) { const m = T.of(r.id); if (!m || !m.tame) { r.gone = (r.gone || 0) + 1; if (r.gone > 3) let_(r); continue; } r.gone = 0; r.foe = null;
       // (the tree it was tied to is cut, or that piece of fence is down: its rope is loose, and lies there till you come for it)
       if (r.how === 'tied' && now > 8 && Math.hypot(r.knot.x - me.pos.x, r.knot.z - me.pos.z) < 40) { r.none = stand(r.knot).some((q) => Math.hypot(q.x - r.knot.x, q.z - r.knot.z) < 0.4) ? 0 : (r.none || 0) + 1; if (r.none > 2) { r.none = 0; loosen(r); r.why = 'far'; r.drops = true; r.drop = [r.q.x + Math.sin(r.q.h) * (r.W.keep + 0.6), 0, r.q.z + Math.cos(r.q.h) * (r.W.keep + 0.6)]; r.drop[1] = isle.heightAt(r.drop[0], r.drop[2]) + 0.02; } }
-      if (r.how === 'tied' && G.scare() !== 'friendly') for (const a of isle.near(r.q.x, r.q.z, R.afraid, 'animals').animals) if (a.meat && !a.young && a.long > 1.6 && a.id !== r.id && !a.led && !T.of(a.id)?.tame && !/rest|sleep/.test(a.doing || '') && (!r.foe || Math.hypot(a.x - r.q.x, a.z - r.q.z) < Math.hypot(r.foe.x - r.q.x, r.foe.z - r.q.z))) r.foe = { x: a.x, z: a.z }; }
+      if (r.how === 'tied' && G.scare() !== 'friendly') for (const a of isle.near(r.q.x, r.q.z, R.afraid, 'animals').animals) if (a.meat && !a.young && a.long > 1.6 && a.id !== r.id && !a.led && !/rest|sleep/.test(a.doing || '') && !calm(isle, a.id) && (!r.foe || Math.hypot(a.x - r.q.x, a.z - r.q.z) < Math.hypot(r.foe.x - r.q.x, r.foe.z - r.q.z))) r.foe = { x: a.x, z: a.z }; }
     for (const m of T.list()) { const n = m.tame && !on.has(m.id) && m.x != null ? T.note(m.id).rope : null; if (!n || !m.model) continue; if (n.how === 'tied' && n.knot) put(m.id, 'tied', n, n.knot); else if (!inHand()) { const q = atLab(G.lab, me.pos) ? doorSpot(G.lab, 1) : { x: me.pos.x - Math.sin(me.heading) * 5, z: me.pos.z - Math.cos(me.heading) * 5 }; put(m.id, 'lead', { x: q.x, z: q.z, h: me.heading }); } }
   }
 
@@ -134,7 +139,7 @@ export function makeLead(G, had = {}) {
     // (the loop flies: from between your hands, small, to its neck, over its nose, and falls into its place)
     const from = k < 1 ? palm(V3()).add(wristR.getWorldPosition(W)).multiplyScalar(0.5) : null; let hx = 0, hy = 0, hz = 0; if (from && head) { head.getWorldPosition(W); hx = W.x - mid.x; hy = W.y - mid.y; hz = W.z - mid.z; }
     for (let i = 0; i < N; i++) { W.set(...F.ring[i]).applyMatrix4(M4); let x = W.x, y = W.y, z = W.z; const dx = x - r.mid[0], dy = y - r.mid[1], dz = z - r.mid[2], l = Math.hypot(dx, dy, dz) || 1, g = ROPES.thick * 0.8 / l; x += dx * g; y += dy * g; z += dz * g; if (from) { const a = i / N * 2 * Math.PI, over = Math.sin(k * Math.PI) * (1 - k * 0.4), wide = 1 + 0.9 * Math.sin(k * Math.PI); x = r.mid[0] + dx * wide + hx * over * 1.5; y = r.mid[1] + dy * wide + hy * over * 1.3 + over * 0.25; z = r.mid[2] + dz * wide + hz * over * 1.5; const u = Math.min(1, k * 1.6), px = from.x + Math.cos(a) * 0.16 * Math.cos(me.heading), py = from.y - 0.12 + Math.sin(a) * 0.17, pz = from.z - Math.cos(a) * 0.16 * Math.sin(me.heading); x = px + (x - px) * u; y = py + (y - py) * u; z = pz + (z - pz) * u; } ringAt[i * 3] = x; ringAt[i * 3 + 1] = y; ringAt[i * 3 + 2] = z; if (y < ringAt[low * 3 + 1] - 0.001) low = i; }
-    r.ring.lay(ringAt, N, { closed: true });
+    r.ring.lay(ringAt, N, { closed: true }); hung(r, k < 1 ? null : B);
     // (the end in your hand, on the ground where you let it fall, or at the knot; and how long the rope is: as far as that is when it stands behind you, and some)
     const a = [ringAt[F.knot * 3], ringAt[F.knot * 3 + 1], ringAt[F.knot * 3 + 2]], untied = J && J.id === r.id && J.what !== 'loop' ? ss(J.t / J.long / 0.5) : 1; if (r.how === 'tied') { const dx = a[0] - r.knot.x, dz = a[2] - r.knot.z, d = Math.hypot(dx, dz) || 1; r.end = [r.knot.x + dx / d * (r.knot.r + 0.02), r.knot.y, r.knot.z + dz / d * (r.knot.r + 0.02)]; if (untied < 1) { palm(V); r.end = r.end.map((v, i) => V.getComponent(i) + (v - V.getComponent(i)) * untied); } } else if (r.drops && r.drop) r.end = r.drop; else { palm(V); r.end = [V.x, V.y, V.z]; if (untied < 1 && J.at) r.end = r.end.map((v, i) => J.at[i] + (v - J.at[i]) * untied); }
     if (!r.long) { const fwd = (r.mid[0] - r.q.x) * Math.sin(r.q.h) + (r.mid[2] - r.q.z) * Math.cos(r.q.h); r.long = r.how === 'tied' ? R.tied[0] + R.tied[1] * r.A.long + 0.1 : Math.max(1.5, Math.hypot(r.W.keep - fwd, a[1] - me.drawnY - 0.95) + R.slack); } if (!r.S) r.S = makeStrand({ n, long: r.long, tail: Math.max(2, Math.round(n * 0.12)) }); r.S.long = r.long;

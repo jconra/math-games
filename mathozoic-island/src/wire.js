@@ -9,7 +9,7 @@ import { LOOKS } from '../../labs/dino/fence.js?v=6';
 import { count } from '../../labs/holo-ui/logic.js?v=9';
 import { real } from './kinds.js?v=3';
 import { sideOf } from './reach.js?v=13';
-import { makeFlare } from './lights.js?v=4';
+import { makeFlare } from './lights.js?v=5';
 import { DEFENCE } from './rules_defence.js?v=3';
 import { sections, powerFor, pieceOf, askWire, wires, EACH } from './wiresum.js?v=5';
 

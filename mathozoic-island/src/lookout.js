@@ -8,7 +8,7 @@ import { Maker, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=6';
 import { real, round, plank, stones } from './kinds.js?v=3';
 import { DEFENCE } from './rules_defence.js?v=3';
 import { toOwn, toWorld, headingOf } from '../../labs/dino/footprint.js?v=2';
-import { about } from './free.js?v=1';
+import { about } from './free.js?v=2';
 
 const K = DEFENCE.lookout, V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 };
 // the ladder: its foot out in front, its top in the gap of the rail; a rung every so many metres
@@ -63,7 +63,7 @@ export function makeLookout(D) {
   function goes(R, dt, stay = false) { if (R.dir) { if (!stay) R.k = clamp(R.k + R.dir * dt / K.climb / 1.35); if (R.dir > 0 && R.k >= 1) { R.dir = 0; R.x = 0; R.z = climbAt(1)[0]; R.rung = null; R.P.landed = true; } else if (R.dir < 0 && R.k <= 0) { leave(R); return false; } } place(R); pose(R, dt); return true; }
   const other = (R) => [...on.values()].find((q) => q !== R && q.b === R.b && !q.dir) || null;
   const deck = {
-    move(pos, dx, dz) { for (const R of on.values()) if (R.P.pos === pos) { if (!who(R.P)) return null; if (R.dir) return 0; const [x, z] = toOwn(R.b, pos.x + dx, pos.z + dz), O = other(R), [bx, bz, down] = onBoards(...(O ? beside([x, z], [O.x, O.z]) : [x, z])), was = [R.x, R.z]; R.x = bx; R.z = bz; if (down && R.P === me) { R.push = (R.push || 0) + 1; } else R.push = 0; place(R); return Math.hypot(R.x - was[0], R.z - was[1]); } return null; },
+    move(pos, dx, dz) { for (const R of on.values()) if (R.P.pos === pos) { if (!who(R.P)) return null; if (R.dir) return 0; const [x, z] = toOwn(R.b, pos.x + dx, pos.z + dz), O = other(R), [bx, bz, down] = onBoards(...(O ? beside([x, z], [O.x, O.z]) : [x, z])), was = [R.x, R.z]; R.x = bx; R.z = bz; if (down && R.P === me && !G.gather.more.some((m) => m.arms) /* (nobody climbs down with a bow drawn) */) { R.push = (R.push || 0) + 1; } else R.push = 0; place(R); return Math.hypot(R.x - was[0], R.z - was[1]); } return null; },
     at(P) { const R = who(P); return R ? R.y : null; },
   }; ways.deck = deck;
 

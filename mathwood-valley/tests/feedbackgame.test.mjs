@@ -4,9 +4,10 @@
 // own). Mathwood's own behaviour is checked to be exactly as before, save the game's name now on every post.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { GAMES, HOME_GAME, gameOf, buildOf, tagOf, pageGame } from '../../shared/gametag.js';
 import { makeFeedback } from '../src/feedback.js';
-import { rateWords, useLook, JOB_WORDS } from '../src/ui/flag.js';
+import { rateWords, useLook, JOB_WORDS, notSent, NOT_SENT } from '../src/ui/flag.js';
 
 const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 function fetcher() {
@@ -102,4 +103,10 @@ test("the thumbs chip's words: Mathwood's own unless another game hands its own,
   assert.equal(rateWords('roundup').ask, 'Did you like that job?', "another game's chip never names Mathwood's jobs");
   useLook(null);
   assert.deepEqual(rateWords('roundup'), { ask: 'Did you like the round-up?', label: 'Rate the round-up', thanks: 'Thanks, partner!' });
+});
+test('a note that did not go is not thanked for: with no connection it stays in its box, and that is said (both forms, and the card of the other game)', () => {
+  const src = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  assert.equal(notSent(true), false); assert.equal(notSent(undefined), false, 'nobody said it failed'); assert.match(NOT_SENT, /still here/);
+  const help = src('src/ui/helpmenu.js'), i = help.indexOf('if (notSent(went))'), j = help.indexOf("area.value = ''; what.textContent = 'Sent, thank you!'"); assert.ok(i > 0 && j > i, 'asked before the box is emptied'); assert.match(help.slice(i, j), /NOT_SENT[^\n]*return;/);
+  const card = src('../pi-nebula/src/jobs/panel.js'), k = card.indexOf('if (!flagReport('), l = card.indexOf("flagArea.value = ''; flagHeld = null;"); assert.ok(k > 0 && l > k); assert.match(card.slice(k, l), /NOT_SENT[^\n]*return;/);
 });

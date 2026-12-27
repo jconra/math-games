@@ -5,11 +5,11 @@
 //   K.push(from, much, fell)    a blow from { x, z }: you go back so far; fell: it was the last of your strength        K.sleep()   the eyes close by themselves (the cot at night)
 //   K.before(dt), K.step(dt)    each frame, as gather.js asks and after the view has moved       K.on 'hit', 'down', 'dark', 'wake', or ''     K.busy  the picture is not yours just now     K.edge(k) how dark the edges stay (0 to 1)     K.clear(dt) nothing of it over the plan
 import * as THREE from 'three';
-import { DANGER } from './rules_danger.js?v=4';
+import { DANGER } from './rules_danger.js?v=5';
 
 const D = DANGER.down, H = DANGER.hit, NONE = { x: 0, y: 0, mag: 0 }, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 export function makeKnock(G, { spot, slept = () => {} }) {
-  const { me, partner, camera, view, sounds, walls } = G, page = document.createElement('div'), V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0); let S = null, dark = 0, low = 0, t = 0, shown = '';
+  const { me, partner, camera, view, sounds } = G, page = document.createElement('div'), V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0); let S = null, dark = 0, low = 0, t = 0, shown = '';
   // (two lids that come together, their edges round and soft, and the edges of the picture: laid over it; there only while there is something of it to see)
   page.className = 'knock'; page.style.cssText = 'position:fixed;inset:0;pointer-events:none;display:none;z-index:6'; const edge = document.createElement('div'), lids = document.createElement('div'); for (const e of [edge, lids]) { e.style.cssText = 'position:absolute;inset:0'; page.append(e); } document.body.append(page);
   function paint(e, shut) {
@@ -28,7 +28,7 @@ export function makeKnock(G, { spot, slept = () => {} }) {
     // (before you are walked: a step back that you do not take yourself)
     before(dt) {
       if (!S) return null; if (S.ph === 'hit') {
-        S.t += dt; const k = 1 - (1 - clamp(S.t / H.secs)) ** 2, go = S.much * k - S.gone; S.gone += go; if (go > 1e-5 && G.ways.deck?.move(me.pos, S.x * go, S.z * go) == null) walls.move(me.pos, S.x * go, S.z * go);          // (up on the lookout: no further than its boards)
+        S.t += dt; const k = 1 - (1 - clamp(S.t / H.secs)) ** 2, go = S.much * k - S.gone; S.gone += go; if (go > 1e-5) G.ways.move(me.pos, S.x * go, S.z * go);          // (as your feet go: up on the lookout no further than its boards, and never through a trunk or your own wall)
         if (S.t > H.secs && S.fell) K.fall(); else if (S.t > H.stagger) S = null; return S ? { move: NONE, run: false, yaw: view.yaw, clip: 'HitRecieve', clipSpeed: 1.15 } : null;
       }
       // (down on the knees and over: the fall is the kit's own; the last frame of it is held)

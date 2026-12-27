@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { modelOf, solidMaterial, ItemView } from './items.js?v=6';
 import { TOOLS, handleAt } from './swing.js?v=3';
-import { Assembly, pieceGeo } from './things.js?v=6';
+import { Assembly, pieceGeo } from './things.js?v=7';
 import { toolMesh } from './figure.js?v=5';
 import { units, there } from './recipes.js?v=5';
 import { setHold } from '../../pi-nebula/src/moves.js';

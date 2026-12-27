@@ -10,8 +10,8 @@
 //   WHERE THERE IS ROOM to kneel: stand(), below. Level enough under you and under the parts, nothing standing there, no water, clear of the lab's walls; else a step or two off
 //   AN ANIMAL big enough to knock you over, coming near, ends the kneeling: the parts are back in the pack (rules.js make.animal)
 import * as THREE from 'three';
-import { makeMaking, AN, nameOf } from '../../labs/holo-ui/make.js?v=8';
-import { Assembly, pieceGeo } from '../../labs/holo-ui/things.js?v=6';
+import { makeMaking, AN, nameOf } from '../../labs/holo-ui/make.js?v=9';
+import { Assembly, pieceGeo } from '../../labs/holo-ui/things.js?v=7';
 import { modelOf } from '../../labs/holo-ui/items.js?v=6';
 import { SETS, units, there } from '../../labs/holo-ui/recipes.js?v=5';
 import { ITEMS, count, bestTool } from '../../labs/holo-ui/logic.js?v=9';

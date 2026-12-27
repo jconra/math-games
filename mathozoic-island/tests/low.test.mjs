@@ -2,7 +2,8 @@
 // themselves are drawn here on a stand-in for a canvas that only writes down where the words go: what is said has room where it is said.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lowOf, lowWords, packLow, hang, SMALL, THUMB, EDGE } from '../../labs/holo-ui/low.js?v=1';
+import { readFileSync } from 'node:fs';
+import { lowOf, lowWords, packLow, hang, SMALL, THUMB, EDGE, tabRow } from '../../labs/holo-ui/low.js?v=2';
 import { widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
 import { places, tellPlaces, lay } from '../src/setplaces.js?v=3';
 import { SENDS } from '../src/tellus.js';
@@ -25,3 +26,10 @@ test('the settings and "Tell us": all on the page, nothing on another thing, eac
   } const T = tellPlaces(false, true, Z); assert.ok(wrap(SENDS, 10.5, T.about.w).length * 17.5 <= Z.h - 10 - T.about.y, `${n}: what is sent has room`); }
 });
 test('what the thumbs do has its own tab there, and its words are large', () => { const L = [['Left thumb', 'walk, farther out: run'], ['Right thumb', 'look round'], ['Two fingers', 'near or far'], ['Tap a sign', 'do what it says'], ['Tap their name', 'your partner'], ['a', 'b'], ['c', 'd']]; for (const [W, H] of SIDE) { const Z = lowOf(W, H), Q = places(false, true, 7, Z), K = lay(L, Q.keys, 1, widthOf, 15, 36); assert.ok(K.size * Z.k >= 12 && K.at.at(-1).y < Z.h - 12, `${W}x${H}`); } });
+test('the power board and the radio desk have no tabs, so they are higher: words of 9, buttons of 44, all on the screen', () => { for (const [W, H] of SIDE) { const Z = lowOf(W, H, { top: 0, high: 364 }), n = `${W}x${H}`; assert.equal(Z.top, 0); assert.equal(Z.lift, 0); assert.ok(Z.k * (SMALL - 1) >= 8.9, `${n} ${Z.k}`); assert.ok(Z.k * THUMB >= 43.9, n); assert.ok(Z.w * Z.k <= W && (Z.h + EDGE) * Z.k <= H, n); } });
+test("why your partner can't: read whole on two lines at most, on the sheet as it is on a phone on its side", () => { const src = readFileSync(new URL('../src/orders.js', import.meta.url), 'utf8'); for (const t of ['nothing planned', 'with you now', 'none found yet', 'needs an axe', 'needs a pick']) { assert.ok(wrap(t, 9.5, 102).length <= 2, t); for (const l of wrap(t, 9.5, 102)) assert.ok(widthOf(l, 9.5) <= 102, l); } assert.match(src, /'nothing planned'/); });
+test('five tabs over a page that is narrower than they are: closer together, the last one whole and before the cut corner; where there is room they are as they always were', () => {
+  const five = ['Carrying', 'Animals', 'Eggs', 'Make', 'Plan'], ends = (r) => r.at(-1).x + r.at(-1).w, free = tabRow(five); free.forEach((q, i) => { assert.equal(q.w, widthOf(five[i], 12) + 46); assert.equal(q.text, q.x + 14); if (i) assert.equal(q.x, free[i - 1].x + free[i - 1].w - 14); });
+  assert.deepEqual(tabRow(five, 900), free); assert.deepEqual(tabRow(['Settings', 'Tell us'], 412), tabRow(['Settings', 'Tell us']));
+  for (const room of [412, 420, 440, 460]) { const r = tabRow(five, room); assert.ok(ends(r) <= room - 13.9, `${room}: ends at ${ends(r)}`); r.forEach((q, i) => { const l = widthOf(five[i], 12); assert.ok(q.text > q.x + 7, 'its word clear of its left edge'); assert.ok(q.text + l < q.x + q.w - 14, 'and of the next one'); if (i) assert.ok(q.x > r[i - 1].x + 30); }); }
+});

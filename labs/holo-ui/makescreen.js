@@ -9,9 +9,9 @@ import { drawFrame, drawSlot, drawTab, outline, glow, INK } from './frame.js?v=1
 import { write, wrap, widthOf } from './type.js?v=3';
 import { ITEMS } from './logic.js?v=9';
 import { ItemView } from './items.js?v=6';
-import { Assembly } from './things.js?v=6';
+import { Assembly } from './things.js?v=7';
 import { there, units } from './recipes.js?v=5';
-import { lowTabs, lowButton, near } from './low.js?v=1';
+import { lowTabs, lowButton, near, tabRow } from './low.js?v=2';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (k) => k * k * (3 - 2 * k), cap = (t) => t[0].toUpperCase() + t.slice(1);
 export const TAB = ['tab:make', 'Make'], STEP = 0.42, FLIGHT = 0.6, FILL = 0.55;
@@ -30,7 +30,7 @@ export function makeScreen(X) {
   const nudge = () => { if (big) big.asm.pieces.forEach((p, i) => { if (!big.asm.have[i]) big.asm.flash[i] = 1; }); };
 
   // ── the page ──
-  const tabs = (g, C, x, y) => { let q = x; for (const [id, t] of A.tabs) { const w = widthOf(t, 12) + 46, on = id === TAB[0], hot = C.hit(id, q, y - 24, w - 12, 26, { tab: id.slice(4) }); drawTab(g, q, y - 24, w, 24, on); write(g, t, q + 14, y - 7, 12, { colour: on || hot ? INK.hot : INK.soft }); q += w - 14; } };
+  const tabs = (g, C, x, y) => { const row = tabRow(A.tabs.map((s) => s[1]), C.w - x); A.tabs.forEach(([id, t], i) => { const { w, text } = row[i], q = x + row[i].x, on = id === TAB[0], hot = C.hit(id, q, y - 24, w - 12, 26, { tab: id.slice(4) }); drawTab(g, q, y - 24, w, 24, on); write(g, t, x + text, y - 7, 12, { colour: on || hot ? INK.hot : INK.soft }); }); };
   const body = (g, C) => was[0](g, C);
   function rows(g, C, list, x, y, w, room) {
     const L = X.list, h = Math.min(tall() ? 104 : 132, room / L.length), S = Math.min(h - 22, 96); L.forEach((id, i) => {

@@ -55,7 +55,7 @@ import { openLongWork } from '../../../mathwood-valley/src/ui/longwork.js';
 import { workOf, sumWords } from '../../../mathwood-valley/src/math/longwork.js';
 import { openJobLevels } from '../ui/levels.js';
 import { priceChart, metalDot } from '../pricechart.js';
-import { NO_NAMES, flagReport, cardInfo } from '../feedback.js';
+import { NO_NAMES, NOT_SENT, flagReport, cardInfo } from '../feedback.js';
 
 const CSS = new URL('./jobs.css', import.meta.url).href;
 export function ensureCss() {
@@ -450,7 +450,7 @@ export function openPanel(root, { job, crew, live = null, pay = true, onClose = 
   flagArea.addEventListener('input', () => { const typed = !!flagArea.value.trim(); if (typed && !flagHeld) flagHeld = flagNow(); else if (!typed) flagHeld = null; });
   $('.pnj-flagsend').addEventListener('click', () => {
     const info = flagHeld || flagNow(); if (!info) return;
-    flagReport(card, info, flagArea.value);
+    if (!flagReport(card, info, flagArea.value)) { flagWhat.textContent = NOT_SENT; flagWhat.classList.remove('is-sent'); return; }
     flagArea.value = ''; flagHeld = null;
     flagWhat.textContent = 'Sent, thank you!'; flagWhat.classList.add('is-sent');
   });

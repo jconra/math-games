@@ -45,3 +45,6 @@ test('met by a steep bank it says to go along it, from the front, behind and the
   const steep = { ...pool, ground: (x, z) => (z > 20 ? 1.5 : -3), over: () => 0 }, at = { x: 0, z: 10, h: 0, v: 0, w: 0 }, p = C.paddler(1), want = { go: 1, turn: 0 }; assert.match(C.noBank(steep, at), /Paddle to a bank/); for (let k = 0; k < 60 * 25; k++) C.goes(at, D, C.force([{ p, pull: C.strokes(p, D, want), share: 1 }], want), steep, () => 0);
   assert.equal(C.stepOut(steep, at, HULL.bench[0], () => true), null, 'nowhere to step out'); assert.match(C.noBank(steep, at), /along the bank/); for (const h of [Math.PI, Math.PI / 2, -Math.PI / 2]) assert.match(C.noBank(steep, { x: 0, z: Math.abs(h) > 3 ? at.z : 18.8, h }), /along the bank/);
 });
+test('the words that are said in it, and those that are not: how to paddle while you sit there, never that it is too deep to wade', () => {
+  const src = (f) => fs.readFileSync(fileURLToPath(new URL('../src/' + f, import.meta.url)), 'utf8'); assert.match(src('canoe.js'), /thumb paddles[^\n]*while: \(\) => !!A && A\.state === 'on'/); const wades = src('main.js').split('\n').find((l) => l.startsWith('function wades')); assert.match(wades, /!systems\?\.of\.canoe\?\.on/);
+});

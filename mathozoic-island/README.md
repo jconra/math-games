@@ -43,7 +43,7 @@ need no page, each with its tests:
 - `control.js` the control room and its door (after you: your partner steps out of a doorway you mean to go through) round the test: when you are "in to watch" (anywhere in the room), what your partner does while it charges
   (`through`), and how they come in with you afterwards so that the door can be shut. The charge itself is the lab's: `labs/wormhole/charge.js`
 - `behind.js` how far behind you the view may stand: in and out like something with weight, never at once. An animal that comes between you and it, or round it, is seen through (`labs/dino/seethrough.js`: a fifth of it stays, a
-  quarter of a second there and back), and the view stands before one it would be in (`ways.past`); only one close behind your back is seen through from inside, so that you stay in the picture
+  quarter of a second there and back; its saddle, its packs and the loop of a lead rope go with it, but a saddle somebody sits in stays), and the view stands before one it would be in (`ways.past`); only one close behind your back is seen through from inside, so that you stay in the picture
 - `steps.js` turning on the spot with steps, and walk or jog by the speed; `slope.js` feet on sloping ground; `hand.js` your hands to the door
 - `stops.js` what stops a walker outdoors: trunks, stumps, felled trees, boulders and their pieces, animals and their heads (`pastFaces`: along a cheek, never into a face), water past the waist, ground too steep (felt over a stride ahead), and
   indoors a bar at the height of your head; what the view behind you comes in for (never a trunk); and the arm's length you and your partner
@@ -157,6 +157,8 @@ you and the thing you work on, never over your head and hands, at every station 
 - **On a phone on its side** (lower than 560 and wider than high: `lowOf` in `labs/holo-ui/low.js`) what you carry, Make, your animals, the eggs, the settings and "Tell us" each have a shape of their own, as
   wide as the screen: no word under 9 points, nothing to press under 44, tabs a thumb high and an x to shut it. With the browser's own bar over it (340 high) the parts stand closer before they get smaller.
   What the thumbs do is a tab of the settings there. A new page beside them (`lightpage.js` `makePage`) paints by `P.low` for that shape; `tests/low.test.mjs` holds the sizes
+- **What hangs in the room, on a phone on its side**: the power board (`across` in `powerboard.js`) and the radio desk's page (`low` in `homepage.js`, `small()` in `home.js`) are as wide as the screen there too (`lowOf` with `{ top: 0, high: 364 }`: they have no tabs).
+  Your partner's order sheet has wider squares and says why they can't on two lines (`short` in `ordersheet.js`). The question card may there cover some of you rather than be small (`LEAST` in `labs/holo-ui/ask.js`), and its little crosses answer a thumb 44 points wide
 - **The first time something is in your pack**, and whenever it is full, a line says which key opens it; opened when full, the heaviest thing is chosen already. What you have just put
   down comes last among the things at hand until you step away from it, so the tree you made room for is still the one E chops
 - **The card hangs beside you and the thing**, over neither; the line, the bar and the help line keep off it, and off each other
@@ -314,6 +316,10 @@ One of the systems (`eggs.js`, `G.of.eggs`), over the island's nests (`labs/dino
 - **Friendly**: nothing hunts, nothing comes, no animal ever takes a point of health (`labs/ecosystem-rt/tests/people.test.mjs`: thirty days of walking up to everything, at three landing places).
 - **Adventure**: raptors come to the fence about every second night (`nights.js`), and always the first; before there is a fence they only stand off and call that night. They stop at the edge of the trees, go round, try it one at
   a time. A closed ring keeps them out; a gap or an open gate does not. Before dawn they go.
+- **Scary, as a new game's door opens for the first time** (`taken.js` when, where, which way it goes, how he swings: plain numbers; `takenview.js` what is seen of it): a Tyrannosaurus stands before the door with the head
+  researcher hung up in its front teeth by the back of his coat. It rumbles, its head comes round, it looks at you, and it strides off into the trees with him. You see it through your own eyes as the door
+  opens, and from behind you again a few steps on; the small map, the signs and the quiet words (the keys, "Saved") wait till it has gone (`K.quiet`). Walk toward it and it goes sooner. It is the page's own, not the
+  simulation's, so it can hurt nobody, but it is as solid as they are (`ways.also`); it walks on, however far, till it is out of sight, and is let go only then. The island made Friendly in the middle of it: gone at once, behind a blink. Once, and never from a save. The animals about the door have run off as you land and come back by themselves. `?at=out&scare=scary&boss=1` shows it.
 - **Scary**: that, and in a thunderstorm the big one (`bigone.js`): its steps are felt before it is seen, it goes round, leans on the wall (wood gives after `lean.wood` times, stone holds), and puts its head in where the ball cut the
   building open. It is not always the same one; its name is the one it has in the island's stories. Once a piece of the wall is broken it comes in by that hole if there is something to see, and goes out by it: one piece a visit, two at the most.
 - **Right beside one** (`mindrules.js` `stalk.beside`, `close`): it turns to you, calls, and springs a few seconds later. What is on its way home goes home, and does not keep you from the cot.
@@ -526,7 +532,7 @@ his own, 4.9 m long here (`assets/built/canoe.glb`); the paddles are made in cod
   one of the `lamps`; a lamp that is carried has its shadows worked out again every 10 cm, at most some 16 times a second
 - **A wild animal inside when the wall closes** walks along it, stops, looks out, calls, keeps off people, never starves (a plant eater gets hungry enough to take food from you, no further), and leaves by the first gate that is open and wide enough for it, or where a piece is down (the simulation's:
   `labs/ecosystem-rt/people.js`, SHUT IN). `shutin.js`: it is on the map while it is inside, and after 40 s your partner says so once ("check the map", with "A raptor is shut in" over them). A hunter that is hungry for somebody it can get at goes by its own rules first. A raptor of a pack that is walled in as its hole is mended counts too, once the pack is sent home.
-  Whoever asks whether a hunter is about (cot, lookout, campfire, tower, turret) asks `free.js`: not one shut in, asleep of a dart, or yours
+  Whoever asks whether a hunter is about (cot, lookout, campfire, tower, turret, your partner at work, a baby at your heels, an animal that is tied) asks `free.js` (`free` for a list of `isle.hunters`, `calm(isle, id)` for one of `isle.near`'s animals): not one shut in, asleep of a dart, or yours
 - Told to keep watch, your partner climbs the lookout if there is one (`jobs.js` asks `lookout.watch(dt)`); given another order up there they come down first (`orders.js` asks `lookout.down(dt)`)
 - **A floor up in the air** for people to walk on: `ways.deck` (`stops.js`), `{ move(pos, dx, dz), at(P), over(x, z) }`; said again it is one more floor beside the others (the lookout, the rope bridges)
 - The wire is `wire1`, `wire2` ... on the power board, ten pieces each: when there is too little the last goes dark first, and what was behind it is only wood again
@@ -618,13 +624,10 @@ tower, `rules_things.js` `alarm`, while it has power), `true` everyone near you,
 - **Going behind you** is `makeLed` (`ropesum.js`): it goes along the way you went, round what stands there, no faster than you, and where it is `deep` it swims slower and you feel the rope. The herd's own mind is out of it meanwhile (`eggs.js` `led`)
 - **A rope between two moving things**: `makeStrand({ n, long })` `.step(dt, a, b, { ground, clear })` gives points `.p` and how hard it pulls, `.pull` (0 to 1); `rope.js` `makeTube(material).lay(p, n)` draws them. `loopOf(M)` fits a ring to an animal's own neck, once for each kind
 - **The rope bridge** (`bridge.js`): "Rope bridge" on the plan's panel (P): a click on each bank, green where it can hang, or why not (`spanOf`). On foot at either end it is hung, with a question first (`askBridge`: about the very numbers it costs). It dips under who is on it, swings with their steps and with the wind; animals do not go on it. "Bridge down", from above, gives all of it back
+  - Nothing is built on its ends, where you step on and off: `bridge.meets(q)` for a building's footprint (`stations.js` asks), `isle.fence.also` for a fence. In the water under its middle there is room (a water wheel)
+  - A game shut while you stood on it is opened with you on it: by `G.at`, the place that was saved (`main.js`; `G.at.put` is where you were set down, which over deep water is somewhere else)
 - **For trying**: `?give=rope:9,board:24,wood:4`, `?tame=horned`; `__game.systems.of.ropes.lead.start(id)`, `.bridge.lay([x, z], [x, z])` then `.bridge.hang(...)`
 - **For the governor**: `quality.js` `ROPED` (`ropeFine`): how many pieces a rope has; at the least the thin ropes between a bridge's hand ropes and its boards are not drawn
-
-## Not made yet
-
-Anything made but the first axe, anything built but a fence of logs or stones.
-Animals that do more about people than look up at them.
 
 ## Weapons
 
@@ -646,6 +649,7 @@ One system, `armour.js` (a line in `systems.js`); every number is in `rules_armo
 - Helmet, chest plate, bracers, kilt are goods like any others (`rules_things.js`: `use: 'wear'`), made at the bench. **What you wear stays in its slot**: it weighs what it weighs, and anything no longer with you is no longer worn. `G.of.armour`: `on` a Set of ids, `wear(id)` on or off, `takes(who)` what is left of a blow (1 with nothing on)
 - `armourfit.js` puts his plates on a crew kit body, any of the five and any head: `const D = dressing(c, await loadArmour())`, `D.readying(list)` a generator that gets it ready a slice at a time, `D.wear(list)`, `D.step(dt)` each frame while the kilt is on.
   Plates stay stiff: each goes with one bone; the kilt's eight hang from their upper edge, are pushed by the thighs, and lie along a thigh that is lifted (sitting, riding). The cloth under a plate is drawn in, a lab coat's skirt is tucked up behind the belt, the hair goes while the helmet is on. Numbers for the fit: `FIT`, `HANG`
+- Between two walls (`c.walls` 0 to 1 on the person: `canoe.js` sets it while somebody sits there, and clears it) the plates at the hips lie on top of the thighs instead of beside them. Your own arms (`arms.js`) are cut once, while loading; `again()` only swaps their sleeves and bracers
 - What the pack says beside "Wearing" comes from one place, the page's `A.wearing()`: `carry.js` says field clothes or lab coat, `armour.js` puts its own over it while something is on
 - `assets/armour/*.glb` his models, made smaller, not changed; `inside.json` how much room each has inside
 - To look at it: `?at=out&quick&give=bonehelmet:1,bonechest:1,bonebracers:1,bonekilt:1`, then I and Wear; `?give=bone:22,rope:6&built=bench:4:21` to make it
