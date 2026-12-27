@@ -314,6 +314,19 @@ sills, posts or stones that reach down to the slope (`labs/dino/built.js` `isle.
 - **Not joined yet, or the page is older**: the `?.` gives undefined, that is: no power. `left()`, `made()`, `used()`, `short(id)` are numbers; `want(id, true)` switches as the board does and is refused when it does not fit
 - **What makes it**: `crank.js` (wound by hand, `winding.js`), `wheels.js` (in a river: where it can stand is `riverspot.js`), `panels.js` (while the sun is up). The numbers of their own are `rules_power.js`
 - **For trying**: `?power=5` puts a battery of 5 on the board; `__game.systems.of.power` is all of it
+
+## What keeps the night off the base
+`defence.js` is one system (`G.of.defence`); its numbers are `rules_defence.js`, what each costs is `rules_things.js`. All of it works before anybody has power only as far as the fire goes.
+- `campfire.js` stones, logs, a stick with food over it, where your partner sits; `lights.js` the floodlight and the sensor tower; `wire.js` the wire on a piece of fence that stands, its sum `wiresum.js`;
+  `lookout.js` the platform and its ladder; `turret.js` the push of sound. `hisparts.js` the game maker's two models, their lamps' glow taken out of their own colours
+- **A light at night** that falls on ground, plants, walls, people and rain, and stops at a wall: `G.of.defence?.lamps.put(id, { x, y, z, reach, power, colour, dir, half })`, `take(id)`, `q.k` its strength each frame
+  (`labs/dino/lamps.js`). No light of three.js is added, so no program is made again; how many at once is the dial `lamps` (2, 4, 6), the ones nearest the eye
+- `on(fn)`: `{ what: 'alarm', side, H }`, `{ what: 'spark', id, piece }`, `{ what: 'sonic', b, ids }`. `live(piece)`: has the wire there power. `high(P)`: how high over the ground somebody stands on the lookout, or 0
+- **A floor up in the air** for people to walk on: `ways.deck` (`stops.js`), `{ move(pos, dx, dz), at(P) }`
+- The wire is `wire1`, `wire2` ... on the power board, ten pieces each: when there is too little the last goes dark first, and what was behind it is only wood again
+- **Another tool on a fence that stands**, in the panel from above: push `{ id, word(), say(click), at(p), click(p), rows() }` on `G.base.book.tools` (as `wire.js` does)
+- To look at it: `?at=out&quick&built=fire:5:20.5,floodlight:-3:23.6,alarm:9:22,turret:-8:21,lookout:-6:22&power=12&hour=22&math=0&scare=scary`; `__game.systems.of.defence.wire.wire(ids)` puts wire on pieces of fence
+
 ## The radio desk and the way home
 
 `home.js` is one system (a line in `systems.js`); every number is in `rules_home.js`, every word in `letters.js`, both stand-ins till the game's maker says.

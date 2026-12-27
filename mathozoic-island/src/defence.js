@@ -21,7 +21,7 @@ export async function make(G) {
   const fire = makeCampfire(D), wire = makeWire(D), look = makeLookout(D), turret = makeTurrets(D), parts = [look, fire, makeFloods(D), makeTowers(D), wire, turret];
   function clock() { const h = isle.hour ?? 12; D.hours = hour == null ? 0 : passed(hour, h); hour = h; D.k = darkAt(h, isle.weather?.open ?? 1); } clock();
   // (your partner: the first part that has something for them)
-  gather.more.push({ use() {}, here() {}, mate(dt) { for (const p of parts) { const g = p.mate?.(dt); if (g) return g; } return null; } });
+  gather.more.push({ use() {}, here() {}, before: () => null, busy: false, mate(dt) { for (const p of parts) { const g = p.mate?.(dt); if (g) return g; } return null; } });
   return { D, lamps: D.lamps, dark: D.dark, on(fn) { fns.push(fn); return () => fns.splice(fns.indexOf(fn), 1); }, fire, wire, lookout: look, turret, live: (piece) => wire.live(piece), high: (P) => look.high(P),
     step(dt) { clock(); for (const p of parts) p.step?.(dt); D.lamps.step(dt, camera.position); }, above(dt) { for (const p of parts) p.above?.(dt); D.lamps.step(dt, camera.position); }, plain: () => Object.assign({}, ...parts.map((p) => p.plain?.() || {})) };
 }

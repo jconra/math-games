@@ -21,6 +21,7 @@ import { tableWith } from '../ecosystem-rt/costs.js?v=36';
 import { loadLand } from '../ecosystem-rt/island.js?v=34';
 import { makeDrawClock, makeTracks } from '../ecosystem-rt/drawclock.js?v=34';
 import { installAir, setAir, airOn, noLift } from './air.js?v=3';
+import { installLamps } from './lamps.js?v=1';
 import { makeStormSky } from './stormsky.js?v=1';
 import { makeWeather } from './weather.js?v=1';
 import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } from './daylight.js?v=1';
@@ -59,7 +60,7 @@ import { herdSteps, nearOf } from './firstsight.js?v=4';
 export { inClearing, levelFor, LANDING } from './clearing.js?v=2';
 export { airOn };   // (for a page's own pass that lays an off-screen picture on the screen: README)
 export const LAND = 'dino-island-seed7', FAR = 40000;
-export const prepare = (T = THREE) => installAir(T);
+export const prepare = (T = THREE) => { installAir(T); installLamps(T); };          // (and the light of lamps at night, written into the same lines: lamps.js)
 // A SCENE MADE READY for the island: its haze and its two lights put in, both out (0) until the island's first frame. A page that shows
 // something else first (rooms) calls this as it starts: how many lights a scene has, and whether it has haze, is built into every
 // material as it is first drawn, so adding them later would have every room made again. Gives { sun, hemi }, to hand to makeIsland

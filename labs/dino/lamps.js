@@ -1,6 +1,6 @@
 // LAMPS: light at night that falls on everything of the island (Mathozoic Island: a campfire, floodlights, the sensor tower's turning lamp). Not three.js's own lights: one more of those and every material
 // there is has to be made again (seconds of a picture standing still), and the plants, which have a light of their own (labs/flora/lib/flora.js), would not take it. So it is written into three.js's
-// own lines once, before any material is made, as the air is (air.js installAir calls installLamps): the ground, rock, walls, people, animals and buildings take it in their own light (their own colour,
+// own lines once, before any material is made, as the air is, and after it (island.js prepare; a page of its own calls installAir, then installLamps): the ground, rock, walls, people, animals and buildings take it in their own light (their own colour,
 // their own facing), leaves, grass and far trees by the two words flora.js gives (LAMP_ALB, LAMP_N). With no lamp lit it costs one question a pixel.
 // A LAMP'S SHADOW: a wall shuts its light off, and so does a trunk. For each lit lamp a row of a small picture says, all round it (LAMP.rays ways), how far off the nearest wall stands and how high its
 // top is, and the same for the nearest trunk or boulder: one sum in the shader, no scene drawn again. A light over a wall lands behind it as far off as it really would. Animals and people throw none.
