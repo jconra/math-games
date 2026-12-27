@@ -6,7 +6,7 @@
 //   W.after(dt, at, along, r)  each frame after they are drawn: the grip's middle (the world), which way it lies, how thick it is (its half, metres) -> W.gaps: how far each fist is from it, metres
 import * as THREE from 'three';
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (k) => k * k * (3 - 2 * k), Y = new THREE.Vector3(0, 1, 0);
-export const WIND = { into: 0.45, off: 0.4, apart: 0.098, sway: 0.13, lean: [0.34, 0.28, 0.13], drop: 0.05, feet: [0.17, -0.13] };          // (seconds in and out; metres between the two fists; the hips out and back; the back's lean, radians: its middle, with out and in, with low and high; the hips lower; the feet ahead and behind)
+export const WIND = { into: 0.45, off: 0.4, apart: 0.098, sway: 0.12, near: 0.08, lean: [0.34, 0.28, 0.13], drop: 0.05, feet: [0.21, -0.1] };          // (seconds in and out; metres between the two fists; the hips out and back, and always so much nearer than where they stood; the back's lean, radians: its middle, with out and in, with low and high; the hips lower; the feet ahead and behind)
 export function makeWinding(P, grip, ground = () => P.pos.y) {
   const V = () => new THREE.Vector3(), a = V(), b = V(), L = V(), F = V(), M = P.moves, mq = [new THREE.Quaternion(), new THREE.Quaternion()], m4 = new THREE.Matrix4(), at = V(), z = V(); let k = 0, want = 0, feet = null, hs = 0.95; const bed = { crouch: true, hips: V(), feet: [V(), V()], pole: V(), ahead: V() };          // (its own: someone turning on the spot wears another, without the hips)
    const HANDS = [['R', 0], ['L', 1]];
@@ -17,7 +17,7 @@ export function makeWinding(P, grip, ground = () => P.pos.y) {
     stop() { want = 0; }, drop() { want = k = 0; M.bed = null; M.look = null; feet = null; },
     before(dt, { u = 0, v = 0 } = {}, look = null) {
       if (!W.on) return; k = clamp(k + (want ? dt / WIND.into : -dt / WIND.off)); if (!want && k <= 0) { M.bed = null; M.look = null; feet = null; return; }
-      const e = ease(k), fx = Math.sin(P.heading), fz = Math.cos(P.heading), D = (M.bed = bed), lean = WIND.lean[0] - WIND.lean[1] * u - WIND.lean[2] * v, out = WIND.sway * -u + 0.02, y0 = P.drawnY;
+      const e = ease(k), fx = Math.sin(P.heading), fz = Math.cos(P.heading), D = (M.bed = bed), lean = WIND.lean[0] - WIND.lean[1] * u - WIND.lean[2] * v, out = WIND.sway * -u + WIND.near, y0 = P.drawnY;
       D.k = e; D.footK = 1; D.legs = Math.min(1, e * 4); D.lean = lean * 0.75; D.curl = lean * 0.3 * e; D.roll = 0; D.hips.set(P.pos.x + fx * out, y0 + hs - WIND.drop - 0.02 * Math.max(0, -v), P.pos.z + fz * out); D.pole.set(fx, 0, fz); D.ahead.set(fx, 0, fz); D.out = [0.12, 0.3];
       // (one foot goes to its place, then the other; they go back the same way)
       feet.forEach((f, i) => { const q = clamp(k * 2 - (i ? 1 : 0)); D.feet[i].lerpVectors(f.from, f.to, ease(q)); D.feet[i].y += f.up0 + (f.up1 - f.up0) * q + 0.045 * Math.sin(q * Math.PI); }); M.look = want && look ? look : null;

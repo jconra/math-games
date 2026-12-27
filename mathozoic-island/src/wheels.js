@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { BUILDINGS } from './rules_things.js?v=1';
 import { POWER } from './rules_power.js?v=1';
 import { makeLamp } from './powerlamp.js?v=1';
+import { dark } from './powersum.js?v=1';
 import { sits, finds, runs } from './riverspot.js?v=1';
 import { footOn } from './glow.js?v=1';
 
@@ -28,11 +29,11 @@ export function makeWheels(G, P, S) {
       const l = makeLamp({ r: 0.06 }), side = b && land.wet(...own(b, -n * 2, -c * 2)) < land.wet(...own(b, n * 2, c * 2)) ? -1 : 1; l.group.position.set(0, W.Z.axleY + 0.42, side * W.Z.zb); into.add(l.group); g.userData.wheel = { W, lamp: l, into }; return g;
     },
     at(b) { const w = b.obj.userData.wheel; w.W.group.add(w.W.water); w.lamp.set(0, true); }, gone(b) { b.obj?.userData.wheel?.W.dispose(); },
-    step(b, dt) { const w = b.obj.userData.wheel, d = Math.hypot(b.x - camera.position.x, b.z - camera.position.z); b.obj.visible = d < 420; if (d > 160) return; shade(); w.W.update(Math.min(dt, 0.05)); w.lamp.set(1); w.lamp.step(dt); if (d < POWER.sounds) sounds.keep?.(b.id, 'wheel turns', { at: b.to(0, 1, 0, V).clone(), k: 0.8 }); },
+    step(b, dt) { const w = b.obj.userData.wheel, d = Math.hypot(b.x - camera.position.x, b.z - camera.position.z); b.obj.visible = d < 420; if (d > 160) return; shade(); w.W.update(Math.min(dt, 0.05)); w.lamp.set(1); w.lamp.step(dt, dark(isle.hour ?? 12, isle.weather?.open ?? 1)); if (d < POWER.sounds) sounds.keep?.(b.id, 'wheel turns', { at: b.to(0, 1, 0, V).clone(), k: 0.8 }); },
   });
   const own = (b, x, z) => { const h = (b.turn || 0) * Math.PI / 2, c = Math.cos(h), s = Math.sin(h); return [b.x + x * c + z * s, b.z - x * s + z * c]; };
   // (the lab's wheel water has its own light: here the day's)
-  let shaded = -1; function shade() { const h = isle.hour ?? 12, k = 0.06 + 0.94 * Math.max(0, Math.min(1, Math.sin((h - 6) / 12 * Math.PI) * 2.2)); if (Math.abs(k - shaded) < 0.01) return; shaded = k; lib.shared().WU.uLight.value.setRGB(k, k, k * (1.15 - 0.15 * k)); }
+  let shaded = -1; function shade() { const h = isle.hour ?? 12, k = 0.06 + 0.94 * Math.max(0, Math.min(1, Math.sin((h - 6) / 12 * Math.PI) * 2.2)) * (0.4 + 0.6 * (isle.weather?.open ?? 1)); if (Math.abs(k - shaded) < 0.01) return; shaded = k; lib.shared().WU.uLight.value.setRGB(k, k, k * (1.15 - 0.15 * k)); }
 
   // ── the places, while one is in your hand in the plan ── looked for round the middle of what you see, again as that moves on
   let spots = [], marks = [], from = null, for_ = null, seek = null, mark = null; const near = (id, p) => { let best = null, least = 5; for (const s of spots) { const d = Math.hypot(s.x - p[0], s.z - p[1]); if (d < least) { least = d; best = s; } } return for_ === id ? best : null; };
