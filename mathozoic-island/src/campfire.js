@@ -11,6 +11,8 @@ import { DEFENCE } from './rules_defence.js?v=1';
 import { BUILDINGS } from './rules_things.js?v=2';
 
 const F = DEFENCE.fire, V = new THREE.Vector3(), TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// (the kinds' one material in another tone: a copy of it keeps the way it reads its picture)
+const tinted = (c) => { const w = worn('wood'), m = w.clone(); m.onBeforeCompile = w.onBeforeCompile; m.color.set(c); return m; }; let sooty = null;
 export const RING = 0.52;
 // what of what you carry goes over the fire, the best first: raw meat, then berries. -> [id, how many] or null
 export const toRoast = (have, R = F.roast) => { for (const id of Object.keys(ITEMS)) if (ITEMS[id].use === 'food' && id !== 'berries' && have(id) > 0) return [id, 1]; const n = Math.min(R.berries, have('berries')); return n > 0 ? ['berries', n] : null; };
@@ -18,13 +20,22 @@ export const feeds = (id, n, R = F.roast) => Math.round((ITEMS[id].gives || 5) *
 // what one press at it does now: 'light' | 'wood' | 'roast' | 'needs' (a log, and there is none) | 'burns' (nothing to do). d: its own { w: hours of wood, on }
 export function doing(d, { wood = 0, food = null, hungry = true } = {}) { const w = d.w || 0; if (!d.on) return w > 0 ? 'light' : wood ? 'wood' : 'needs'; if (w < F.low && wood) return 'wood'; if (food && hungry) return 'roast'; if (w <= F.most - F.log && wood) return 'wood'; return 'burns'; }
 
+// a stone off a field: round where it has rolled, with a flat or two, no edge sharp
+const BALL = new THREE.IcosahedronGeometry(1, 2).attributes.position;
+function fieldStone(m, r, seed, sq) {
+  let q = (seed * 7919 + 13) % 2147483647; const rnd = () => ((q = (q * 16807) % 2147483647) / 2147483647), W = Array.from({ length: 5 }, () => [new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(), 0.72 + 0.2 * rnd()]), S = new THREE.Vector3(...sq), e = 0.02;
+  const at = (v) => { const u = v.clone().normalize(); let k = 1 + 0.05 * Math.sin(u.x * 4 + seed) + 0.05 * Math.sin(u.z * 5 + seed * 2); for (const [n, d] of W) { const c = u.dot(n); if (c * k > d) k += (d / c - k) * 0.8; } return u.multiplyScalar(k * r).multiply(S); };
+  const nor = (v) => { const u = v.clone().normalize(), a = new THREE.Vector3(Math.abs(u.y) > 0.9 ? 1 : 0, Math.abs(u.y) > 0.9 ? 0 : 1, 0).cross(u).normalize(), b = u.clone().cross(a), p = at(u); return at(u.clone().addScaledVector(a, e)).sub(p).cross(at(u.clone().addScaledVector(b, e)).sub(p)).normalize(); };
+  for (let i = 0; i < BALL.count; i += 3) { const V3 = [0, 1, 2].map((j) => new THREE.Vector3().fromBufferAttribute(BALL, i + j)); m.tri(V3.map(at), V3.map((v) => [0.5 + 0.42 * v.x, 0.5 + 0.42 * (Math.abs(v.y) > 0.6 ? v.z : v.y)]), C.stone, [0, 0, 0], V3.map(nor)); }
+}
+
 export function makeCampfire(D) {
   const { G, S, lamps } = D, { isle, carry, camera, me, partner, sounds } = G, all = () => S.all('fire'), at0 = (b) => [b.x, b.z]; let sits = null;
   const model = (foot) => {
     const m = new Maker(), n = 9, s = foot.seed; let r = s; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
     // nine stones round it, none like the next, each settled a little into the ground as it lies there
-    for (let i = 0; i < n; i++) { const a = (i + (rnd() - 0.5) * 0.3) / n * TAU, k = 0.125 + 0.05 * rnd(), x = Math.sin(a) * RING, z = Math.cos(a) * RING; m.at(T(x, foot.ground(x, z) + k * 0.42, z, rnd() * 0.5, a + rnd(), rnd() * 0.5)); m.lump(k, 1, C.stone, s * 7 + i, 0.16, [1.25, 0.8, 0.95]); m.end(); }
-    return real(m);
+    for (let i = 0; i < n; i++) { const a = (i + (rnd() - 0.5) * 0.3) / n * TAU, k = 0.125 + 0.05 * rnd(), x = Math.sin(a) * RING, z = Math.cos(a) * RING; m.at(T(x, foot.ground(x, z) + k * 0.42, z, rnd() * 0.5, a + rnd(), rnd() * 0.5)); fieldStone(m, k, s * 7 + i, [1.25, 0.82, 0.98]); m.end(); }
+    const o = real(m); o.material = sooty ||= tinted('#76716a'); return o;
   };
   function begins(b, obj) {
     const d = b.data; if (d.w == null) { d.w = F.laid; d.on = 0; } const f = b.fire = makeFire({ width: 0.72, logs: 5, lay: 'star', lean: 12, thick: 1.15, hot: 1.15, flames: 0.75, sparks: 0.5, quality: FIRES.value, state: d.on ? 'burning' : 'cold', seed: b.obj ? 3 + (+b.id.slice(1) || 1) : 3, patch: false }); f.group.position.y = 0.02; obj.add(f.group); b.k = d.on ? 1 : 0; b.lit = !!d.on; b.t = Math.random() * 9;
@@ -42,7 +53,7 @@ export function makeCampfire(D) {
   // food over it: on a green stick set in between two stones, turning; done, it goes up to you and is eaten
   function roast(b, [id, n]) {
     const L = S.spend({ [id]: n }, at0(b)); if (!L) return; const g = new THREE.Group(), a = Math.atan2(me.pos.x - b.x, me.pos.z - b.z) - (b.obj.rotation.y || 0), m = new Maker(); m.tube([new THREE.Vector3(0, 0.05, 0.62), new THREE.Vector3(0, 0.32, 0.3), new THREE.Vector3(0, 0.46, 0.0), new THREE.Vector3(0, 0.49, -0.12)], (t) => 0.014 - 0.006 * t, 6, C.bark, { v: 4, eu: 2 }); g.add(real(m)); g.rotation.y = a;
-    const food = new THREE.Mesh(modelOf(id), worn('wood').clone()); food.scale.setScalar(id === 'berries' ? 0.2 : 0.3); food.position.set(0, 0.48, -0.03); food.castShadow = true; g.add(food); g.visible = false; b.obj.add(g); b.roast = { t: 0, id, n, g, food, on: false }; S.fly(L, () => b.to(0, 0.48, 0), { done: () => { if (b.roast) { b.roast.on = true; g.visible = true; } } });
+    const food = new THREE.Mesh(modelOf(id), tinted('#b4bccb')); food.scale.setScalar(id === 'berries' ? 0.2 : 0.3); food.position.set(0, 0.48, -0.03); food.castShadow = true; g.add(food); g.visible = false; b.obj.add(g); b.roast = { t: 0, id, n, g, food, on: false }; S.fly(L, () => b.to(0, 0.48, 0), { done: () => { if (b.roast) { b.roast.on = true; g.visible = true; } } });
   }
   function roasts(b, dt) {
     const r = b.roast; if (!r.on) return; r.t += dt; r.food.rotation.y += dt * 0.9; const k = clamp(r.t / F.roast.secs); r.food.material.color.setRGB(0.71 - 0.3 * k, 0.74 - 0.42 * k, 0.8 - 0.55 * k); if (k < 1) return; const n = feeds(r.id, r.n), at = b.to(0, 0.5, 0); drop(b);
