@@ -11,8 +11,8 @@ import { PICTURE } from './screen.js?v=1';
 const R = Math.PI / 180;
 // near, far: metres from the eye to the face; head: what of a person has to be whole in the picture (metres to each side of the middle of the head, over it, under it: the collar);
 // crowd: what it costs that other people's backs fill the picture; rise: how far up the one looked at can look without a stiff neck, radians, and what each more costs; left: what each one left out costs;
-// face: how much of the picture's height a head would like to fill; round: how far to the side of the way they sit they can be looked at from (the window wide, and held upright): they turn on their seat, `turns` radians at most (turnOf), and then their head
-export const LOOKS_BEST = { near: 1.05, far: 3.4, head: [0.17, 0.2, 0.3], tall: 0.27, face: [0.4, 0.27], round: [88 * R, 117 * R], turns: 0.5, over: 1.02, crowd: [2, 1], rise: [26 * R, 2.5], left: 0.25, room: { x: [-3.2, 3.6], y: [1.0, 1.95], z: [-18.4, -10.35] }, keep: 0.42, margin: 0.03 };
+// face: how much of the picture's height a head would like to fill; round: how far to the side of the way they sit they can be looked at from (the window wide, and held upright): they turn on their seat, `turns` radians at most (turnOf; `further` where the window is held upright and the view has to stand almost behind them), and then their head
+export const LOOKS_BEST = { near: 1.05, far: 3.4, head: [0.17, 0.2, 0.3], tall: 0.27, face: [0.4, 0.27], round: [88 * R, 117 * R], turns: 0.5, further: 0.8, over: 1.02, crowd: [2, 1], rise: [26 * R, 2.5], left: 0.25, room: { x: [-3.2, 3.6], y: [1.0, 1.95], z: [-18.4, -10.35] }, keep: 0.42, margin: 0.03 };
 const { x: PX, y: PY, z: PZ } = PICTURE, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // HOW MUCH OF SOMEONE IS DRAWN, by how far the eye is from their head (table.js draws them so, dot by dot). gone: metres: whole from there on, and not at all (an eye may be
 // where someone else's head is); own: the same for the one whose own eyes the view has just been, so that it is well out of their head before they are seen. That gives
@@ -35,7 +35,7 @@ export function clearOf(a, b, p) {
 export const WRITTEN = []; for (let i = 0; i <= 8; i++) for (let j = 0; j <= 5; j++) WRITTEN.push([PX[0] + (PX[1] - PX[0]) * (0.04 + 0.92 * i / 8), PY[0] + (PY[1] - PY[0]) * (0.05 + 0.9 * j / 5), PZ]);
 const angles = (e, p) => { const dx = p[0] - e[0], dy = p[1] - e[1], dz = p[2] - e[2]; return [Math.atan2(dx, -dz), Math.atan2(dy, Math.hypot(dx, dz))]; };
 // how far someone turns on their seat toward an eye beside them: signed, as `heading` has it
-export const turnOf = (who, e) => { const d = wrap(Math.atan2(e[0] - who.head[0], e[2] - who.head[2]) - who.faces); return Math.sign(d) * clamp(Math.abs(d) - 25 * R, 0, LOOKS_BEST.turns); };
+export const turnOf = (who, e, most = LOOKS_BEST.turns) => { const d = wrap(Math.atan2(e[0] - who.head[0], e[2] - who.head[2]) - who.faces); return Math.sign(d) * clamp(Math.abs(d) - 25 * R, 0, most); };
 // how much of the picture's area other people's bodies fill, those of them that are drawn (each a flat board half a metre wide)
 export function crowdOf(V, others, aspect) {
   const e = V.eye, half = Math.tan(V.fov * R / 2), cy = Math.cos(V.yaw), sy = Math.sin(V.yaw), cp = Math.cos(V.pitch), sp = Math.sin(V.pitch), c = (v) => clamp(v, -1, 1); let sum = 0;
@@ -43,6 +43,8 @@ export function crowdOf(V, others, aspect) {
     sum += Math.max(0, c((r + 0.25) / f / half / aspect) - c((r - 0.25) / f / half / aspect)) * Math.max(0, c(up(o.head[1] + 0.12)) - c(up(o.low ?? 0.4))) / 4; }
   return sum;
 }
+// where someone's head really is as they sit: they lean back in the chair, a hand's breadth behind the place the seat's plan gives (measured on all five, 2026-12-27); who stands, or leans in over the table, is where it says
+export const leansBack = (C, head, faces) => (C.stand || C.hands === 'one' ? head : [head[0] - Math.sin(faces) * 0.1, head[1], head[2] - Math.cos(faces) * 0.1]);
 const memo = new Map();
 export function viewOf({ who, others = [], aspect = 16 / 9 }) {
   const key = JSON.stringify([who.head, who.faces, +aspect.toFixed(2), others.map((o) => o.head)]); if (memo.has(key)) return memo.get(key);

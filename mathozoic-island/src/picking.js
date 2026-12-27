@@ -9,7 +9,7 @@
 //   G.there             the one offered is at the table, and the view has all but come to them: only then does a press take them (nobody is ever picked unseen)
 //   G.key(e), G.press(place), G.tap(o, d), G.over(place, o, d): true if it was for these slides       G.state(): what the page needs of it
 import * as THREE from 'three';
-import { viewOf, viewOfAll, wayTo, screenFrom, fromSeat, turnOf, clamp } from './closeup.js?v=1';
+import { viewOf, viewOfAll, wayTo, screenFrom, fromSeat, turnOf, leansBack, LOOKS_BEST, clamp } from './closeup.js?v=1';
 import { CAST } from './cast.js?v=2';
 import { PICTURE } from './screen.js?v=1';
 // seconds a way takes: at least, more for each metre, at most; quiet: nobody has pressed anything for so long before the view goes anywhere by itself; lamps: how bright the room's
@@ -19,20 +19,20 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (t) => t * t * 
 export function makePicking({ P, rules, deck, camera, matrix, seat, next, back, keys = true }) {
   const turnBy = new THREE.Quaternion().setFromRotationMatrix(matrix), E = new THREE.Euler(0, 0, 0, 'YXZ'), q = new THREE.Quaternion(), w3 = new THREE.Vector3(), eyeW = new THREE.Vector3(), screenAt = new THREE.Vector3((PICTURE.x[0] + PICTURE.x[1]) / 2, (PICTURE.y[0] + PICTURE.y[1]) / 2, PICTURE.z).applyMatrix4(matrix);
   let cur = null, now = null, go = null, asked = '', W = 0, H = 0, quiet = 9, lamps = GOES.lamps[1], tab = 'hair', typing = null, usesKeys = keys, clock = 0;
-  const T = () => G.table, here = (id) => !!T()?.here(id), can = () => G.whole && !!T(), body = (id) => ({ head: T().head(id), faces: T().posts().find((o) => o.id === id).faces });
+  const T = () => G.table, here = (id) => !!T()?.here(id), can = () => G.whole && !!T(), heads = (...no) => T().posts(...no).map((o) => (o.id ? { ...o, head: leansBack(CAST[o.id], o.head, o.faces) } : o)), body = (id) => { const { head, faces } = heads().find((o) => o.id === id); return { head, faces }; };
   // where the view should be, by the slide that is up and by who is there; null: where it is
   function wanted(asp) {
     const S = deck.slide, up = asp < 1, me = P.who.me;
     // (held upright the window has no room for everyone: straight up to the one who is offered)
     if (S.picks) { if (!can()) return cur ? null : seen('seat', () => screenFrom(seat, asp)); if (up && !P.near && here(P.id)) { if (quiet < GOES.quiet) return null; P.go(P.id, { chosen: false }); }
       // (the table with everyone, from the moment the one who is offered sits there: the others are seen coming)
-      if (P.near) return here(P.id) ? nearTo(P.id, asp) : null; return here(P.id) ? seen('all', () => { const all = T().posts(); return viewOfAll({ heads: rules.pick.map((id) => all.find((o) => o.id === id).head), aspect: asp }); }) : null; }
+      if (P.near) return here(P.id) ? nearTo(P.id, asp) : null; return here(P.id) ? seen('all', () => { const all = heads(); return viewOfAll({ heads: rules.pick.map((id) => all.find((o) => o.id === id).head), aspect: asp }); }) : null; }
     // (the slides after them are watched from your own chair, through your own eyes)
     if (S.id === 'title' || !can() || !here(me) || (me === 'sam' && cur?.key === 'seat')) return seen('seat', () => screenFrom(seat, asp)); return chairOf(me, asp);
   }
   let memo = {}; const seen = (key, make, near = null, own = null) => { const k = key + (W / H).toFixed(2); return memo[k] ||= { key, near, own: own || (key === 'seat' ? 'sam' : null), ...make() }; };
-  const nearTo = (id, asp) => seen('near ' + id, () => { const who = body(id), V = viewOf({ who, others: T().posts(id), aspect: asp }); return V ? { ...V, turn: turnOf(who, V.eye) } : viewOfAll({ heads: [who.head], aspect: asp }); }, id);
-  const chairOf = (id, asp) => seen('chair ' + id, () => (CAST[id].seat === 7 ? screenFrom(seat, asp) : fromSeat({ who: body(id), others: T().posts(id), aspect: asp })), null, id);
+  const nearTo = (id, asp) => seen('near ' + id, () => { const who = body(id), V = viewOf({ who, others: heads(id), aspect: asp }); return V ? { ...V, turn: turnOf(who, V.eye, asp < 1 ? LOOKS_BEST.further : undefined) } : viewOfAll({ heads: [who.head], aspect: asp }); }, id);
+  const chairOf = (id, asp) => seen('chair ' + id, () => (CAST[id].seat === 7 ? screenFrom(seat, asp) : fromSeat({ who: body(id), others: heads(id), aspect: asp })), null, id);
   const put = (V) => { camera.position.copy(w3.fromArray(V.eye).applyMatrix4(matrix)); E.set(V.pitch, -V.yaw, 0); camera.quaternion.copy(turnBy).multiply(q.setFromEuler(E)); camera.fov = V.fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); };
   const state = (V) => ({ eye: [...V.eye], yaw: V.yaw, pitch: V.pitch, fov: V.fov }), G = {
     table: null, whole: false, get moving() { return !!go; }, get beside() { return !!cur?.near && cur.near === P.id; }, get lamps() { return lamps; }, get at() { return cur?.key; }, get eye() { return now.eye; }, get quiet() { return quiet; },
@@ -43,7 +43,7 @@ export function makePicking({ P, rules, deck, camera, matrix, seat, next, back, 
       if (resized && cur) { if (to) { cur = to; now = state(cur); go = null; } } else if (to && to !== cur && (!cur || sig !== asked || quiet >= GOES.quiet)) {
         if (!cur) now = state(to); else {
           // (a new way from wherever it is and however fast it goes: the speed it had is let run out)
-          const own = [cur.own, to.own], posts = T() ? T().posts(...own.filter(Boolean)) : [], way = wayTo(now.eye, to.eye, posts), secs = clamp(GOES.least + way.long * GOES.metre, GOES.least, GOES.most); go = { t: 0, secs, way, from: state(now), to, had: go?.v || [0, 0, 0, 0, 0, 0] };
+          const own = [cur.own, to.own], posts = T() ? heads(...own.filter(Boolean)) : [], way = wayTo(now.eye, to.eye, posts), secs = clamp(GOES.least + way.long * GOES.metre, GOES.least, GOES.most); go = { t: 0, secs, way, from: state(now), to, had: go?.v || [0, 0, 0, 0, 0, 0] };
         } cur = to;
       }
       asked = sig;
