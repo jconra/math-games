@@ -10,16 +10,18 @@ import { write } from '../../labs/holo-ui/type.js?v=3';
 import { ITEMS } from '../../labs/holo-ui/logic.js?v=7';
 
 const SIZE = 260, MID = SIZE / 2, BOX = 62;
-export function makeSight() {
+// way (?sight=): 'A' the dot, its marks a metre apart and how far it is; 'B' a ring and nothing written; 'C' A's dot, and the way it will fly drawn in light out in the world (weapons.js)
+export function makeSight({ way = 'A' } = {}) {
   const front = new THREE.Scene(), F = new THREE.Vector3(), R = new THREE.Vector3(), U = new THREE.Vector3(), A = { on: false, ready: false, far: null, per: 0, right: false, word: '', px: 20, left: '' }; let key = '', list = [], now = null, upright = false, left = 0, size = { W: 1, H: 1 }, rowAt = [0, 0], small = 1;
   const seg = (g, ...q) => { g.beginPath(); for (let i = 0; i < q.length; i += 4) { g.moveTo(q[i], q[i + 1]); g.lineTo(q[i + 2], q[i + 3]); } };
   const sight = new Panel({ w: SIZE, h: SIZE, s: 1, depth: false, order: 60, items: false, draw: (g) => {
     const c = A.ready ? '#ffffff' : INK.soft, k = A.ready ? 0.9 : 0.4, gap = A.right ? 5 : 9, l = A.right ? 9 : 11; g.globalAlpha = A.ready ? 1 : 0.75;
+    if (way === 'B') { g.beginPath(); g.arc(MID, MID, 1.5, 0, 7); g.fillStyle = '#ffffff'; g.fill(); g.beginPath(); g.arc(MID, MID, A.right ? 9 : 14, 0, 7); glow(g, 1.4, c, k); if (A.word) write(g, A.word, MID, MID - 34, 11.5, { align: 'center', colour: '#ffffff' }); g.globalAlpha = 1; return; }
     // (the middle: a dot, and three short strokes toward it; closed up and bright once it is put right for this shot)
     g.beginPath(); g.arc(MID, MID, 1.5, 0, 7); g.fillStyle = '#ffffff'; g.fill(); seg(g, MID - gap - l, MID, MID - gap, MID, MID + gap, MID, MID + gap + l, MID, MID, MID - gap - l, MID, MID - gap); glow(g, 1.5, c, k);
     if (A.right) { g.beginPath(); for (let i = 0; i < 4; i++) { g.moveTo(MID + Math.cos(i * 1.571 + 0.35) * 19, MID + Math.sin(i * 1.571 + 0.35) * 19); g.arc(MID, MID, 19, i * 1.571 + 0.35, i * 1.571 + 1.22); } glow(g, 1.3, '#ffffff', 1); }
     // (its marks: 1 m, 2 m ... under the middle, as large as a metre is out there. What it is aimed at stands on the mark it falls by, and the middle is that far above it)
-    if (A.far != null && A.per > 0 && !A.right) {
+    if (A.far != null && A.per > 0 && !A.right && way !== 'C') {
       const n = Math.min(12, Math.floor((MID - 24) / A.px)), need = A.far / A.per, most = Math.min(n, Math.max(1, Math.ceil(need + 1))), every = A.px >= 15 ? 1 : A.px >= 7.5 ? 2 : 5; seg(g, MID, MID + 7, MID, MID + 7 + 0.1); for (let i = 1; i <= most; i++) { const y = MID + i * A.px, w = i % every ? 4 : 8; seg(g, MID - w, y, MID + w, y); glow(g, 1.2, c, 0.55); if (!(i % every) && (A.px >= 11 || i % (2 * every) === 0 || every > 1)) write(g, String(i), MID - 13, y + 3.5, 7.4, { align: 'right', colour: INK.soft }); }
     }
     if (A.far != null) write(g, Math.round(A.far) + ' m', MID + 27, MID + 4.8, 11.5, { colour: '#ffffff', weight: 1.1 }); if (A.left) write(g, A.left, MID + 27, MID + 19, 8.5, { colour: INK.soft }); if (A.word) write(g, A.word, MID, MID - 34, 11.5, { align: 'center', colour: '#ffffff' }); g.globalAlpha = 1;

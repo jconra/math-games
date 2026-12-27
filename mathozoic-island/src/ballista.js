@@ -77,7 +77,7 @@ export function makeBallista(G, W) {
       return { ...o, move: NONE, run: false, yaw: me.heading, clip: 'Stand_Listen', clipSpeed: 1, face: null };
     },
   };
-  const kindOf = { tall: 1.85, reach: 1.7, load, model, use, placed: W.setting() !== 'friendly', at(b) { const q = own(b); if (Array.isArray(b.data.at)) [q.A.yaw, q.A.pitch] = b.data.at; pose(q); }, gone(b) { if (J && J.b === b) stop(); }, sign(b, S) { if (J) return false; if (W.setting() === 'friendly') { S.text = kind.name; S.dull = true; return S; } S.text = 'Aim the ballista'; return S; }, step() {} };
+  const kindOf = { tall: 1.85, reach: 1.7, load, model, use, get placed() { return W.setting() !== 'friendly'; }, at(b) { const q = own(b); if (Array.isArray(b.data.at)) [q.A.yaw, q.A.pitch] = b.data.at; pose(q); }, gone(b) { if (J && J.b === b) stop(); }, sign(b, S) { if (J) return false; if (W.setting() === 'friendly') { S.text = kind.name; S.dull = true; return S; } S.text = 'Aim the ballista'; return S; }, step() {} };
   return {
     more, kind: kindOf, fire, stop, T, get job() { return J; }, own, heading, spot,
     // each frame, after the camera: the sight, the question

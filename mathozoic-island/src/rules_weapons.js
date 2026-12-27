@@ -17,6 +17,7 @@ export const STAB = { harm: 15, long: 2.35, wide: 0.55 };
 export const GAUSS = { near: 2.6, needs: 1, each: 0.55 };          // STAND-INS
 export const BALLISTA = { harm: 195, push: 1.5, per: 0, speed: 46, reach: 150, thick: 0.08, reload: 3.4, low: -4, high: 26, turn: 0.7, raise: 0.3 };
 export const AIM = {
+  sight: 'A',                                  // STAND-IN (?sight=): 'A' a dot, marks a metre apart under it, how far it is; 'B' a ring, nothing written; 'C' the way it will fly in dots of light
   walk: 1.15,                                  // (metres a second on foot while you aim)
   far: 0.62,                                   // (how near behind you the camera comes: a share of its distance on foot)
   cone: 0.075, look: 160,                      // (what you aim at: the animal nearest the middle of the sight, so far to a side of it at most (radians) and so far off (metres))

@@ -9,12 +9,13 @@ import { makeSight } from './sight.js?v=1';
 import { makeStuck } from './stuck.js?v=1';
 import { makeHunt } from './hunt.js?v=1';
 import { makeBallista } from './ballista.js?v=1';
-import { aimedAt, fallAt, step } from './flight.js?v=1';
+import { aimedAt, fallAt, launch, step } from './flight.js?v=1';
 import { ask } from './aimsum.js?v=1';
 import './aimpics.js?v=1';
 import { CAM } from '../../pi-nebula/src/chase.js';
 import { VIEW } from './view.js?v=4';
 import { ARROWS } from './quality.js?v=11';
+import { UNOFFERED } from './batch.js?v=1';
 import { toolMesh } from '../../labs/holo-ui/figure.js?v=3';
 import { hisTool, askHis } from '../../labs/holo-ui/histools.js?v=1';
 import { count, take, toolsIn } from '../../labs/holo-ui/logic.js?v=7';
@@ -25,7 +26,7 @@ const EYES = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke
 export async function make(G) {
   const { scene, camera, canvas, input, me, partner, people, view, walls, carry, gather, sounds, isle, address: Q } = G, had = G.had && typeof G.had === 'object' ? G.had : {}; await askHis();
   let W = null, wieldOf = null, held = false, thumb = null, pending = 0, frees = 0, wantHand, sizes = { W: 1, H: 1 }, fov = 0, zoomed = false, was = null, told = had.told || 0, arrow = null, dtNow = 0.016, charge = had.charge ?? 0, flash = null, last = { hand: undefined }, stuckAt = 0;
-  const T = { animal: null, d: null, right: null, calm: 0, since: 99, seen: new Set(had.asked || []), word: '', wordFor: 0, aim: new THREE.Vector3(), dir: new THREE.Vector3(), yaw: 0, pitch: 0, fresh: true }, V = new THREE.Vector3(), V2 = new THREE.Vector3(), sight = makeSight(), H = () => sizes.H;
+  const T = { animal: null, d: null, right: null, calm: 0, since: 99, seen: new Set(had.asked || []), word: '', wordFor: 0, aim: new THREE.Vector3(), dir: new THREE.Vector3(), yaw: 0, pitch: 0, fresh: true }, V = new THREE.Vector3(), V2 = new THREE.Vector3(), SIGHT = Q.get('sight') || AIM.sight, sight = makeSight({ way: SIGHT }), H = () => sizes.H;
   const stuff = toolMesh('arrow'), shape = (id) => (id === 'bolt' ? bolted() : hisTool(id)); let boltG = null; const bolted = () => { if (!boltG) { const k = 1.75 / 0.776; boltG = hisTool('arrow').clone(); boltG.scale(k * 0.8, k, k * 0.8); } return boltG; };
   const mesh = Object.assign((id) => { const m = id === 'bolt' ? new THREE.Mesh(bolted(), stuff.material) : toolMesh(id); m.frustumCulled = true; return m; }, { shape });
   // (how far a building's own walls let something by: the lab's, near it)
@@ -37,6 +38,9 @@ export async function make(G) {
   function wield() {
     if (wieldOf === me.c && W) return W; W = makeWield(carry.grip, { ground: (x, z) => isle.heightAt(x, z), on: said }); wieldOf = me.c; arrow = mesh('arrow'); arrow.visible = false; arrow.frustumCulled = false; carry.tools.add(arrow); W.arrow = arrow; return W;
   }
+
+  // (Friendly has no fighting at all: no weapon is offered; the spear is for fish)
+  if (setting() === 'friendly') for (const [id, w] of Object.entries(WEAPONS)) if (!w.thrown) { UNOFFERED.add(id); if (w.ammo) UNOFFERED.add(w.ammo); }
 
   // ---- what you have ----
   const row = () => toolsIn(carry.inv, 8).filter(Boolean);
@@ -92,6 +96,12 @@ export async function make(G) {
   const puffs = [], sprite = (colour, add) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: colour, transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending })); scene.add(s); return s; };
   function spark(m, blue) { const s = sprite(blue ? 0x9fdcff : 0xffd9a0, true); s.position.copy(m); puffs.push({ s, t: 0, long: blue ? 0.14 : 0.07, size: [blue ? 0.3 : 0.34, 0.5], k: 1, up: 0 }); if (!blue) { const q = sprite(0xb9b6b0, false); q.position.copy(m); puffs.push({ s: q, t: 0, long: 1.1, size: [0.12, 0.7], k: 0.28, up: 0.35 }); } }
   function puff(p) { const s = sprite(0x9a8a70, false); s.position.fromArray(p); puffs.push({ s, t: 0, long: 0.8, size: [0.12, 0.75], k: 0.5, up: 0.5 }); }
+
+  // (?sight=C: the way it will fly, as dots of light, to where it comes down)
+  let path = null; function drawPath(on) {
+    if (SIGHT !== 'C') return; const w = weapon(); if (!path) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(26 * 3), 3)); path = new THREE.Points(g, new THREE.PointsMaterial({ map: dot, color: 0xbfe6ff, size: 7, sizeAttenuation: false, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending })); path.frustumCulled = false; scene.add(path); }
+    path.visible = !!on && !!w && w.per > 0 && !T.threw; if (!path.visible) return; const m = W.muzzle(V), d = Math.max(4, T.d ?? 40), up = T.right ? fallAt(w.per, d) : 0, F = launch({ from: m.toArray(), at: [T.aim.x, T.aim.y + up, T.aim.z], per: w.per, d }), a = path.geometry.attributes.position; let n = 0; for (let i = 0; i < 26 && n < 26; i++) { const s = (i + 1) / 26 * Math.min(1.25 * d, 70) / Math.hypot(F.v[0], F.v[2]), y = F.p[1] + F.v[1] * s - F.g * s * s / 2, x = F.p[0] + F.v[0] * s, z = F.p[2] + F.v[2] * s; if (y < isle.heightAt(x, z)) break; a.setXYZ(n++, x, y, z); } path.geometry.setDrawRange(0, n); a.needsUpdate = true;
+  }
 
   // ---- the question ---- once in a while, about this very shot, and only when nothing has you in mind
   const calmOf = (a) => { if (!a || a.speed > 1.8 || yours(a.id)) return false; if (G.of.danger?.safe?.(me.pos)) return true; const m = isle.minds.of(a.id); if (m && m.mind !== 'watching') return false; return !isle.hunters(me.pos.x, me.pos.z, 30).some((q) => q.id !== a.id && q.mind !== 'watching'); };
@@ -161,7 +171,7 @@ export async function make(G) {
       // (the gauss gun hums and glows before it lets go)
       if (W && W.lit > 0.01) { flash ||= sprite(0x7fd0ff, true); flash.visible = true; W.muzzle(flash.position); flash.scale.setScalar(0.06 + 0.2 * W.lit); flash.material.opacity = W.lit * 0.9; } else if (flash) flash.visible = false;
       for (let i = puffs.length - 1; i >= 0; i--) { const q = puffs[i]; q.t += dt; const u = q.t / q.long; if (u >= 1) { scene.remove(q.s); q.s.material.dispose(); puffs.splice(i, 1); continue; } q.s.scale.setScalar(q.size[0] + (q.size[1] - q.size[0]) * Math.sqrt(u)); q.s.position.y += q.up * dt * (1 - u); q.s.material.opacity = q.k * (1 - u) * (1 - u); }
-      if (fine !== ARROWS.step) { fine = ARROWS.step; K.set({ most: STUCK.most[fine], trail: TRAIL[fine] }); } drinks(dt); K.update(dt, camera); hunt.step(dt); sight.update(dt, camera, sizes.W, sizes.H); void people; void was; void stuckAt;
+      if (fine !== ARROWS.step) { fine = ARROWS.step; K.set({ most: STUCK.most[fine], trail: TRAIL[fine] }); } drinks(dt); drawPath(up && !!W?.way && W.steady); K.update(dt, camera); hunt.step(dt); sight.update(dt, camera, sizes.W, sizes.H); void people; void was; void stuckAt;
     },
     draw(r) { sight.draw(r, camera); },
     plain: () => ({ told, charge, stuck: K.plain(), bodies: hunt.plain(), asked: [...T.seen] }),
