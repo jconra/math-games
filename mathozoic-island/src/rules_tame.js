@@ -28,7 +28,9 @@ export const SEATS = {
   Triceratops: { at: 0.56, bone: 'chest' }, Ankylosaurus: { at: 0.6, bone: 'chest' }, Parasaurolophus: { at: 0.64, bone: 'chest' }, Corythosaurus: { at: 0.7, bone: 'chest' }, Edmontosaurus: { at: 0.64, bone: 'chest' },
   Gallimimus: { at: 0.68, bone: 'pelvis' }, Pachycephalosaurus: { at: 0.6, bone: 'pelvis' }, Brachiosaurus: { at: 0.62, bone: 'chest', big: true }, Diplodocus: { at: 0.6, bone: 'chest', big: true },
   // (the big hunters: just before the hips, where a back that goes on two legs moves least. A Spinosaurus has its sail; raptors are too light to carry you, RIDE.least)
-  'Tyrannosaurus-Smart': { at: 0.62, bone: 'pelvis' }, Giganotosaurus: { at: 0.62, bone: 'pelvis' }, Allosaurus: { at: 0.62, bone: 'pelvis' }, Albertosaurus: { at: 0.62, bone: 'pelvis' }, Carnotaurus: { at: 0.62, bone: 'pelvis' }, Ceratosaurus: { at: 0.62, bone: 'pelvis' },
+// tip: so much farther forward than its back slopes there (radians), low: so much deeper (share of its length), that the front of the skirt lies on it
+  'Tyrannosaurus-Smart': { at: 0.62, bone: 'pelvis', tip: 0.1, low: 0.004 }, Giganotosaurus: { at: 0.62, bone: 'pelvis', tip: 0.08, low: 0.004 }, Allosaurus: { at: 0.62, bone: 'pelvis', tip: 0.16, low: 0.018 }, Albertosaurus: { at: 0.62, bone: 'pelvis', tip: 0.16, low: 0.018 },
+  Carnotaurus: { at: 0.62, bone: 'pelvis', tip: 0.16, low: 0.018 }, Ceratosaurus: { at: 0.62, bone: 'pelvis', tip: 0.16, low: 0.018 },
 };
 // where its packs hang, by the model: [how far along it, the bone, how wide what stands up along its back is (of its length)]; behind the saddle where there is one
 export const PACKS = {
