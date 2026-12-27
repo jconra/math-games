@@ -223,11 +223,7 @@ export async function make(G) {
   let owed = 0; function hello(id) { if (!had.told) { had.told = true; carry.tell(input.touch ? 'Tap the bag to see your animals' : 'Press I to see your animals'); } }
 
   const S = {
-<<<<<<< ours
-    here, sign, use, before, mate, moment, order, seconds, wake, mouthOf, bodyOf, mine, nameOf, mount: null, get job() { return J; }, get busy() { return !!J || !!S.mount?.on; }, get arms() { return armK > 0.02 || !!S.mount?.hands; }, get lifted() { return !!S.mount?.on; }, over, start, letGo, /* (the second sign that this key presses, for whoever taps it) */ panelOf: (code) => more[second.findIndex((q, i) => (q.code || CODES[i]) === code)]?.panel || null,
-=======
-    here, sign, use, before, mate, moment, order, seconds, wake, mouthOf, bodyOf, mine, nameOf, mount: null, get job() { return J; }, get busy() { return !!J || !!S.mount?.on || !!S.hunter?.busy; }, get arms() { return armK > 0.02 || !!S.mount?.hands || !!S.hunter?.arms; }, trusts, trustOf: (id) => T.of(id)?.trust || 0, get lifted() { return !!S.mount?.on; }, over, start, letGo,
->>>>>>> theirs
+    here, sign, use, before, mate, moment, order, seconds, wake, mouthOf, bodyOf, mine, nameOf, mount: null, get job() { return J; }, get busy() { return !!J || !!S.mount?.on || !!S.hunter?.busy; }, get arms() { return armK > 0.02 || !!S.mount?.hands || !!S.hunter?.arms; }, trusts, trustOf: (id) => T.of(id)?.trust || 0, get lifted() { return !!S.mount?.on; }, over, start, letGo, /* (the second sign that this key presses, for whoever taps it) */ panelOf: (code) => more[second.findIndex((q, i) => (q.code || CODES[i]) === code)]?.panel || null,
     // the names there are to tap for one of yours, and one of them (or typed) given it
     names: (id, n = 6) => { const no = used(); return TAME.names.filter((q) => !no.includes(q)).slice(0, n); }, name(id, text) { const t = String(text || '').replace(/[^\p{L}\p{M} '.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, TAME.longest); if (!t) return false; T.note(id, { name: t }); G.saved(); return true; },
   };
@@ -241,15 +237,9 @@ export async function make(G) {
     keys() { for (const p of parts) p.keys?.(); second.forEach((q, i) => { if (!carry.open && input.tap(q.code || CODES[i])) q.act(); }); },
     step(dt) {
       if (owed && !J) { hello(owed); owed = 0; } if (asked.length) given(dt); catchUp(dt); near = null; for (const p of parts) p.step?.(dt); const g = gather.sign, id = g && g.beast; second = [];
-<<<<<<< ours
-      if (J && !ask.isOpen && J.state !== 'ring') { const a = T.of(J.id), o = J.state === 'moment' ? null : T.offers(me.pos.x, me.pos.z, 30).find((q) => q.id === J.id), at = over(J.id, 0.34); if (at) gather.sign = J.state === 'moment' ? (J.t > 1.2 ? { key: nameOf(J.id), text: 'trusts you', dull: false, up: 0, aside: 34, at } : null) : o && !o.tame && o.trust > 0 ? { key: String(handfulsLeft(o.trust, o.needs)), text: handfulsLeft(o.trust, o.needs) === 1 ? 'more handful' : 'more handfuls', dull: false, up: 0, aside: 34, at } : null; }
+      if (J && !ask.isOpen && J.state !== 'ring') { const a = T.of(J.id), o = J.state === 'moment' ? null : T.offers(me.pos.x, me.pos.z, 30).find((q) => q.id === J.id), at = over(J.id, 0.34); if (at) gather.sign = J.state === 'moment' ? (J.t > 1.2 ? { key: nameOf(J.id), text: 'trusts you', dull: false, up: 0, aside: 34, at } : null) : o && !o.tame && o.trust > 0 ? { key: String(handfulsLeft(o.trust, o.needs)), text: (handfulsLeft(o.trust, o.needs) === 1 ? 'more handful' : 'more handfuls').replace('handful', o.eats === 'meat' ? 'meal' : 'handful'), dull: false, up: 0, aside: 34, at } : null; }
       if (id && T.of(id)?.tame) { near = { beast: id }; for (const f of seconds) { const q = f(id); if (q && second.length < (q.code ? 3 : 2)) second.push(q); } }
       more.forEach((P, i) => { const q = second[i]; if (q) { P.set(input.touch ? 'Tap' : q.letter || LETTERS[i], q.text, !!q.dull); P.hang(camera, g.at, g.up || 0, H(), g.aside || 0); V.set(0, -1, 0).applyQuaternion(camera.quaternion); P.panel.group.position.addScaledVector(V, P.panel.group.scale.x * 50 * (i + 1)); } P.panel.show(!!q && !carry.open); P.panel.update(dt); });
-=======
-      if (J && !ask.isOpen && J.state !== 'ring') { const a = T.of(J.id), o = J.state === 'moment' ? null : T.offers(me.pos.x, me.pos.z, 30).find((q) => q.id === J.id), at = over(J.id, 0.34); if (at) gather.sign = J.state === 'moment' ? (J.t > 1.2 ? { key: nameOf(J.id), text: 'trusts you', dull: false, up: 0, aside: 34, at } : null) : o && !o.tame && o.trust > 0 ? { key: String(handfulsLeft(o.trust, o.needs)), text: (handfulsLeft(o.trust, o.needs) === 1 ? 'more handful' : 'more handfuls').replace('handful', o.eats === 'meat' ? 'meal' : 'handful'), dull: false, up: 0, aside: 34, at } : null; }
-      if (id && T.of(id)?.tame) { near = { beast: id }; for (const f of seconds) { const q = f(id); if (q && second.length < 2) second.push(q); } }
-      more.forEach((P, i) => { const q = second[i]; if (q) { P.set(input.touch ? 'Tap' : LETTERS[i], q.text, !!q.dull); P.hang(camera, g.at, g.up || 0, H(), g.aside || 0); V.set(0, -1, 0).applyQuaternion(camera.quaternion); P.panel.group.position.addScaledVector(V, P.panel.group.scale.x * 50 * (i + 1)); } P.panel.show(!!q && !carry.open); P.panel.update(dt); });
->>>>>>> theirs
       markers(dt);
     },
     // (P: the page, its pack and your hands let go at once; what it has in its mouth it eats, and pays for. The word about its page is said when you are back)
