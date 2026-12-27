@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MeshoptDecoder } from './meshopt_decoder.module.js';
+import { MeshoptDecoder } from './meshopt_decoder.module.js'; export { MeshoptDecoder };          // (for whoever opens a model beside these: one copy of it)
 import { drain } from './steps.js?v=2';
 
 // ---- the models ----

@@ -1,0 +1,208 @@
+// A DINOSAUR OF YOUR OWN: feed a plant eater from your hand till it trusts you. With berries on you the one sign at it says "Offer berries"; you walk up to it, not under its horns, and hold
+// them out, and it comes and eats from your hand. The question for the handful is on the card while it chews (labs/dino/feedsum.js: its own numbers); with the math off the ring fills first.
+// How far it trusts you is seen: it comes sooner, you stand nearer, and the sign says how many more handfuls. Then it is yours: it puts its nose to you, has a name, and goes with you.
+// What the animal does is the island's (isle.tame: labs/dino/taming.js); every number here is rules_tame.js's.
+//   the system (systems.js): keys(), step(dt), draw(r), busy, plain()      its page of all of yours: tamepage.js
+// THE HAND held out is `arm` below (pi-nebula's setHold, as labs/dino/trytame.js has it); through your own eyes your arms are drawn for it (gather.js: `arms`).
+import * as THREE from 'three';
+import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=7';
+import { makePrompt } from '../../labs/holo-ui/prompt.js?v=4';
+import { makeOver } from '../../labs/holo-ui/over.js?v=4';
+import { setHold } from '../../pi-nebula/src/moves.js';
+import { ask as sumOf, factsOf, FITS, LADDER } from '../../labs/dino/feedsum.js?v=1';
+import { pockets } from './pens.js?v=1';
+import { makeMount } from './mount.js?v=1';
+import { makeBeastPack } from './beastpack.js?v=1';
+import { makeAnimalsPage } from './tamepage.js?v=1';
+import { TAME } from './rules_tame.js?v=1';
+
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => t * t * (3 - 2 * t), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, k) => a + (b - a) * k, NONE = { x: 0, y: 0, mag: 0 };
+// where the palm is held: metres to your right of the middle of you, the least and the most height it goes to for a low or a high mouth, your arm (wrist from shoulder, never quite straight), wrist
+// to palm, how high your shoulder is, how you lean, seconds till it is out
+export const ARM = { side: 0.35, high: [0.98, 1.2], arm: 0.53, palm: 0.085, shoulder: 1.4, lean: 0.17, out: 0.8 };
+const WHY = { full: 'It is full', afraid: 'It is afraid', asleep: 'It is asleep', thirsty: 'It is thirsty', water: 'It is in the water' };
+
+// WHICH QUESTION for this handful: one of the three hardest kinds no harder than the child's step that the animal has numbers for, never the kind asked last
+export function pickKind(F, grade, last = null, rand = Math.random) { let L = LADDER.filter(([at, k]) => at <= grade && FITS[k](F)).map((q) => q[1]); if (L.length > 1) L = L.filter((k) => k !== last); L = L.slice(-3); return L[Math.floor(rand() * L.length)] || 'ate'; }
+// how many more handfuls till it trusts you
+export const handfulsLeft = (trust, needs) => (trust >= 1 ? 0 : Math.max(1, Math.ceil((1 - trust) * needs - 1e-6)));
+export const moreWord = (n) => (n === 1 ? '1 more handful' : n + ' more handfuls');
+// the first name nobody of yours has
+export const freeName = (used, k = 0, L = TAME.names) => { const free = L.filter((n) => !used.includes(n)); return free.length ? free[k % free.length] : L[k % L.length] + ' ' + (used.length + 1); };
+
+export async function make(G) {
+  const { isle, me, partner, view, carry, gather, sounds, input, camera, scene, ways, floor } = G, T = isle.tame, had = G.had || {}, ask = gather.ask, V = new THREE.Vector3(), W = new THREE.Vector3(), aim = new THREE.Vector3(), H = () => G.canvas.clientHeight || innerHeight;
+  let J = null, last = had.last || null, near = null, woken = false; const have = () => count(carry.inv, 'berries'), play = (n, at) => sounds.play(n, { at }), key = () => (input.touch ? 'Tap' : 'E');
+  const bodyOf = (id) => isle.bodies.get(id)?.body || null, mouthOf = (id) => { const B = bodyOf(id); return B && B.o.visible ? isle.taming.mouth.at(B) : null; }, nameOf = (id) => T.of(id)?.called || '';
+  const wake = () => { if (!woken) { woken = true; if (T.way() !== TAME.way) T.way(TAME.way); } };
+  const mine = () => T.list().filter((m) => m.tame), used = () => mine().map((m) => m.called).filter(Boolean);
+
+  // ---- what is here (gather.js asks, ten times a second) ----
+  function here(p, out) {
+    if (J || S.mount?.on || S.pack?.open) return; const n = have(), tame = mine(); if (!n && !tame.length) return; wake(); const N = isle.near(p.x, p.z, TAME.near.feed + 6).animals;
+    for (const o of T.offers(p.x, p.z, TAME.near.feed + 3)) {
+      const a = N.find((q) => q.id === o.id), m = a && mouthOf(o.id); if (!a || !m) continue; const off = Math.hypot(m[0] - p.x, m[2] - p.z), t = { id: 'beast' + o.id, beast: o.id, o, x: a.x, z: a.z, r: Math.max(0.3, a.wide / 2) + 0.4 /* (a little round it: it has moved since the ways' own shape of it was taken, and would stand in its own way) */, heading: a.heading, half: Math.max(0, a.half * 0.9), use: true, by: S };
+      if (o.tame) { if (Math.min(off, Math.hypot(a.x - p.x, a.z - p.z) - a.long / 2) < TAME.near.yours) out.push({ ...t, kind: 'yours', reach: TAME.near.yours, last: 0.3 }); }
+      else if (n && o.may) { if (off < TAME.near.feed) out.push({ ...t, kind: 'feed', reach: TAME.near.feed + 2, last: 1.6, hold: !gather.math }); }
+      else if (n && WHY[o.why] && off < TAME.near.why) out.push({ ...t, kind: 'why', reach: TAME.near.why, last: 2.2 });
+    }
+  }
+  const over = (id, up = 0.2) => { const m = mouthOf(id); return m ? new THREE.Vector3(m[0], m[1] + up, m[2]) : null; };
+  // (where the sign hangs: at its mouth; and with that out of the picture, for you stand at its side, as far along it as you do see)
+  const seen = (id, t) => { const m = over(id); if (!m) return null; const B = new THREE.Vector3(t.x, floor(t.x, t.z) + 1.3, t.z); for (const k of [0, 0.25, 0.5, 0.75, 1, 1.25]) { const p = m.clone().lerp(B, k); V.copy(p).project(camera); if (V.z < 1 && Math.abs(V.x) < 0.72 && Math.abs(V.y) < 0.85) return p; } return m; };
+  function sign(t, Q) {
+    Q.at = (t.kind === 'yours' ? seen(t.beast, t) : over(t.beast)) || V.set(t.x, floor(t.x, t.z) + 1.4, t.z).clone(); Q.aside = 30;
+    if (t.kind === 'why') { Q.text = WHY[t.o.why]; Q.dull = true; return Q; }
+    if (t.kind === 'yours') { Q.text = T.of(t.beast)?.order === 'follow' ? 'Stay' : 'Come'; return Q; }
+    // (once it has eaten from you, how many more handfuls it wants before it trusts you)
+    const more = t.o.trust > 0 ? '\n' + moreWord(handfulsLeft(t.o.trust, t.o.needs)) : ''; if (gather.math) Q.text = 'Offer berries' + more; else if (input.touch) { Q.key = 'Hold'; Q.text = 'Offer berries' + more; } else Q.text = 'Hold to offer berries' + more; return Q;
+  }
+  function use(t) { if (t.kind === 'why' || J) return; if (t.kind === 'yours') { const m = T.of(t.beast); if (m) order(t.beast, m.order === 'follow' ? 'stay' : 'follow'); return; } start(t.beast); }
+  // COME AND STAY: from its sign, or from its page wherever it is
+  function order(id, what) { if (!T.order(id, what, what === 'follow' ? { who: 0 } : what === 'home' ? { x: G.lab.x, z: G.lab.z } : {})) return false; const n = nameOf(id) || 'It'; carry.word(what === 'follow' ? n + ' comes with you' : what === 'home' ? n + ' keeps to the lab' : n + ' stays'); G.saved(); return true; }
+
+  // ---- feeding ----
+  function start(id) { J = { id, state: gather.math ? 'come' : 'ring', t: 0, k: 0, ring: 0, fed: 0, asked: false, tool: carry.hand, high: 1.1, still: 0, stuck: 0 }; if (J.state === 'come') offer(); else { ask.count({ at: footOf(id), wide: 0, ringUp: () => (view.own ? 1.3 : 1.9) }); ask.fill(0, { ticks: 12, number: null, word: '' }); hum = sounds.play('ring fills'); } }
+  let hum = null; const hush = () => { hum?.h?.stop?.(0.05); hum = null; };
+  const footOf = (id) => { const m = mouthOf(id), x = m ? m[0] : me.pos.x, z = m ? m[2] : me.pos.z; return new THREE.Vector3(x, floor(x, z), z); };
+  // (berries in the hand from now on: it takes notice of them as you walk up)
+  function offer() { const n = Math.min(T.rules.mouthful, have()), B = bodyOf(J.id); if (n < 1 || !B) { letGo(); return; } if (carry.hand) carry.hold(null); J.high = clamp(isle.taming.mouth.high(B) * 0.92, ...ARM.high); T.hold({ id: J.id, berries: n, at: palm }); J.held = true; }
+  function letGo(word = '') { if (!J) return; const j = J; J = null; if (ask.isOpen) ask.shut(); ask.ringOff(); hush(); T.letGo(); if (word) carry.word(word); if (j.tool && !carry.hand && count(carry.inv, j.tool)) carry.hold(j.tool); }
+  function spend(n) { let left = n; carry.inv.slots.forEach((q, i) => { if (left > 0 && q && q.id === 'berries') left -= takeOut(carry.inv, i, left)?.n || 0; }); carry.A.changed(); }
+  T.on((e) => {
+    if (e.what === 'ate' && T.of(e.id)?.tame) play('chews', over(e.id));
+    if (!J || e.id !== J.id) return;
+    if (e.what === 'ate' && e.food === 'hand') { spend(e.berries); J.fed++; J.ate = e.berries; if (!T.of(e.id)?.tame) play('chews', over(e.id)); J.soon = gather.math && !J.asked ? ['ask', TAME.ask] : ['next', TAME.next]; T.wait(true); }
+    else if (e.what === 'tame') moment();
+    else if (e.what === 'full' && J.state !== 'moment') letGo('It is full');
+    else if (e.what === 'startled') letGo('You startled it');
+    else if (e.what === 'no way') letGo('It cannot get to you there');
+  });
+  function next() { if (!J) return; if (have() < 1) { letGo('No berries left'); return; } const o = T.offers(me.pos.x, me.pos.z, 20).find((q) => q.id === J.id); if (o && o.wants < 1) { letGo('It is full'); return; } T.hold({ id: J.id, berries: Math.min(T.rules.mouthful, have()), at: palm }); T.wait(false); }
+  // THE QUESTION, while it chews: about this very animal, and what it has just had
+  function question() {
+    const o = T.offers(me.pos.x, me.pos.z, 30).find((q) => q.id === J.id); if (!o) { next(); return; } const F = factsOf(o, T.of(J.id), { ate: J.ate, have: have() }), grade = G.grade(), kind = pickKind(F, grade, last), q = sumOf(F, { grade, kind }), j = J; j.asked = true; j.state = 'ask'; last = kind; play('card opens');
+    ask.open({ at: footOf(j.id), up: 1.35, wide: 0.8, who: () => (view.own ? null : me.pos), to: { x: me.pos.x, z: me.pos.z }, q, pick: (i, how) => play(how.right ? 'right' : 'wrong'), left: () => { play('card shuts'); if (J === j && j.state === 'ask') letGo(); }, done: () => { play('card shuts'); if (J !== j) return; j.state = 'hold'; j.soon = ['next', 0.3]; G.saved(); } });
+  }
+  // IT TRUSTS YOU: its nose comes to you, your hand to its nose, and it has a name
+  function moment() { const id = J.id; J.state = 'moment'; J.t = 0; J.soon = null; if (!T.note(id).name) T.note(id, { name: freeName(used(), id) }); T.wait(true); T.nudge(id, () => { const [fx, fz] = fwd(), [f, r, y] = TAME.pat.nose; return { x: me.pos.x + (fx * f - fz * r) * size, y: me.drawnY + y * size, z: me.pos.z + (fz * f + fx * r) * size }; }, TAME.nose[1]); T.order(id, 'follow', { who: 0 }); G.saved(); play('right'); }
+
+  // ---- your arm ----
+  const fwd = () => [Math.sin(me.heading), Math.cos(me.heading)], size = me.c.size || 1, wrist = me.c.bones.WristR; let armK = 0, looks = false;
+  const plan = (high) => { const [fx, fz] = fwd(), n = 0.09 + Math.sqrt(Math.max(0.03, ARM.arm ** 2 - (ARM.shoulder - high / size) ** 2)) * size + ARM.palm; return { x: me.pos.x + fx * n - fz * ARM.side * size, y: me.drawnY + high, z: me.pos.z + fz * n + fx * ARM.side * size, wx: fx, wz: fz }; };
+  // (what lies in the hand lies in the hand as it is drawn, not where it was meant to be)
+  function palm() { const p = plan(J ? J.high : 1.1); if (armK > 0.05 && wrist) { wrist.getWorldPosition(W); p.x = W.x + p.wx * ARM.palm; p.y = W.y + 0.02; p.z = W.z + p.wz * ARM.palm; } return p; }
+  const HOLDS = { hands: [null, null], palms: [null, [0, 1, 0]], fingers: [null, [0, 0, 1]], share: [0, 0] };
+  function arm(dt) {
+    const out = !!J && (J.state === 'hold' || J.state === 'ask' || J.state === 'moment' || (J.state === 'come' && J.gap < J.to + 1.6)), M = me.moves; armK = clamp(armK + (out ? dt : -dt) / ARM.out); const k = smooth(armK), m = J ? mouthOf(J.id) : null;
+    if (k > 0.001) {
+      const p = plan(J ? J.high : 1.1), [fx, fz] = fwd(); let hx = p.x - p.wx * ARM.palm, hy = p.y - 0.02, hz = p.z - p.wz * ARM.palm, up = [0, 1, 0], fin = [fx, 0.08, fz];
+      // THE PAT: the hand comes back to you, its elbow bent, while its nose comes to meet it; then it lies on the skin where the two meet, and strokes it, slowly
+      let elbows = null; if (J && J.state === 'moment') {
+        const b = bodyOf(J.id), mouth = isle.taming.mouth, near = (f, r, y) => [me.pos.x + (fx * f - fz * r) * size, me.drawnY + y * size, me.pos.z + (fz * f + fx * r) * size], r = smooth(clamp(J.t / 0.8)), rest = near(0.33, 0.27, 1.14); hx = mix(hx, rest[0], r); hy = mix(hy, rest[1], r); hz = mix(hz, rest[2], r); const way = (f, s, y) => [fx * f - fz * s, y, fz * f + fx * s], to = (a, c, q) => a.map((v, n) => mix(v, c[n], q)); up = to(up, way(0.8, 0, -0.45), r); fin = to(fin, way(0.45, 0, 0.85), r); elbows = way(-0.35, 0.55, -0.8);
+        if (b && !J.skin && J.t > TAME.pat.from) { const o = near(0.3, 0.2, 1.42), u = near(0.34, 0.2, 1.1); J.skin = [mouth.skin(b, o), mouth.skin(b, u)]; }
+        J.pat = clamp((J.pat || 0) + dt * (J.skin && J.t < TAME.nose[1] - 0.5 ? 1.7 : -1.7)); if (J.skin && J.pat > 0) {
+          const s = smooth(J.pat), A = mouth.spot(b, J.skin[0]), C = mouth.spot(b, J.skin[1]); if (A && C) { const w = 0.5 - 0.5 * Math.cos((J.t - TAME.pat.from) / TAME.pat.secs * 2 * Math.PI), P = to(A, C, w), S0 = near(0.02, 0.2, 1.3), out = [S0[0] - P[0], S0[1] - P[1], S0[2] - P[2]], l = Math.hypot(...out) || 1, n = out.map((v) => v / l), f = way(0.35, 0, 0.94), dot = f[0] * n[0] + f[1] * n[1] + f[2] * n[2], g = f.map((v, k) => v - n[k] * dot), gl = Math.hypot(...g) || 1; const lift = 0.028 + 0.03 * w * (1 - w) * 4 * 0.5; hx = mix(hx, P[0] + n[0] * lift - g[0] / gl * ARM.palm, s); hy = mix(hy, P[1] + n[1] * lift - g[1] / gl * ARM.palm, s); hz = mix(hz, P[2] + n[2] * lift - g[2] / gl * ARM.palm, s); up = to(up, n.map((v) => -v), s); fin = to(fin, g.map((v) => v / gl), s); }
+        }
+      }
+      HOLDS.hands[1] = [hx, hy - 0.3 * (1 - k), hz]; HOLDS.palms[1] = up; HOLDS.fingers[1] = fin; HOLDS.elbows = elbows ? [null, elbows] : null; HOLDS.share[1] = k; setHold(M, HOLDS); M.bow = ARM.lean * k;
+    } else if (looks) { M.hold = null; M.bow = 0; }
+    if (J && m) { aim.set(...m); M.look = aim; looks = true; } else if (looks && k <= 0.001) { M.look = null; looks = false; }
+  }
+
+  // ---- before you are walked (gather.js) ----
+  function before(dt, o, push) {
+    const r = S.mount.before(dt, o, push); if (r) return r; arm(dt); if (!J) return null; if (carry.open || (push && J.state !== 'come') || (push && J.t > 0.25) || !bodyOf(J.id)) { letGo(); return null; } J.t += dt; const m = mouthOf(J.id), dx = m ? m[0] - me.pos.x : 0, dz = m ? m[2] - me.pos.z : 0, d = Math.hypot(dx, dz), a = T.of(J.id), O = bodyOf(J.id).o.position, yaw = Math.atan2(O.x - me.pos.x, O.z - me.pos.z) /* (by the middle of it: turned by its mouth, so near and to the side, the two of you would go round and round) */, still = { ...o, move: NONE, run: false, yaw };
+    if (J.state === 'ring') { const h = gather.held; if (!h && J.ring <= 0 && J.t > 0.3) { letGo(); return null; } if (h) hum ||= sounds.play('ring fills') || { h: null }; else hush(); J.ring = clamp(J.ring + (h ? dt / TAME.ring : -dt * 1.6)); ask.fill(J.ring, { ticks: 12, number: null, word: '' }); if (J.ring >= 1) { hush(); play('ring full'); ask.ringOff(); J.state = 'come'; J.t = 0; offer(); } return { ...still, face: turned(yaw) }; }
+    if (J.state === 'come') {
+      J.to = Math.min(J.meet ?? 9, mix(...TAME.stand, a ? a.trust : 0)); J.gap = d; const on = J.on ||= { x: me.pos.x, z: me.pos.z }; J.stuck = Math.hypot(me.pos.x - on.x, me.pos.z - on.z) > 0.08 ? (J.on = null, 0) : J.stuck + dt;
+      // (up to it, no nearer than it lets you; or as near as you get)
+      if (d < J.to || J.stuck > 0.7 || J.t > TAME.walk || (a && a.ph === 'eat')) { J.state = 'hold'; J.t = 0; return { ...still, face: turned(yaw) }; }
+      return { ...o, move: { x: 0, y: 1, mag: clamp((0.4 + (d - J.to) * 0.9) / 2, 0.15, 0.8) }, run: false, yaw };
+    }
+    if (J.state === 'moment' && J.t > TAME.moment) { const id = J.id; letGo(); hello(id); return null; }
+    if (J.soon && (J.soon[1] -= dt) <= 0) { const w = J.soon[0]; J.soon = null; if (w === 'ask') question(); else next(); if (!J) return null; }
+    // (something is in its way and it gets no nearer: you go a step on to meet it)
+    if (J.state === 'hold' && a && a.ph === 'come' && !J.soon) { if (J.low == null || d < J.low - 0.1) { J.low = d; J.slow = 0; } else if ((J.slow += dt) > 3.5 && d > 1.3) { J.meet = d - 1; J.state = 'come'; J.t = 0; J.stuck = 0; J.low = null; } }
+    // (it has gone off: after a while the hand comes back)
+    J.alone = d > 14 || !a || !a.ph ? (J.alone || 0) + dt : 0; if (J.state === 'hold' && J.alone > 12) { letGo('It has gone'); return null; }
+    look(dt, m); return { ...still, face: turned(yaw, a && ['eat', 'chew', 'ask'].includes(a.ph) ? 0.5 : 0.25) };
+  }
+  // (you turn with it, but not at every step it takes: what is in your hand would swing about before its mouth)
+  const turned = (yaw, idle = 0.25) => (me.turning?.on || Math.abs(wrap(yaw - me.heading)) > idle ? yaw : null);
+  // (through your own eyes the view goes to its head and your hand; from behind it comes round only as far as to see both)
+  function look(dt, m) { if (!m || performance.now() - input.lookedAt < 900) return; const k = 1 - Math.exp(-dt * 2.2), O = bodyOf(J.id).o.position, yaw = Math.atan2((m[0] + O.x) / 2 - me.pos.x, (m[2] + O.z) / 2 - me.pos.z), d = wrap(yaw - view.yaw), keep = 0.45; if (view.own) { view.yaw += (d + 0.06) * k; const far = Math.max(0.5, Math.hypot(m[0] - me.pos.x, m[2] - me.pos.z)), to = J.state === 'ask' ? -0.05 : clamp(Math.atan2(m[1] - 0.15 - me.pos.y - 1.62, far), -0.75, 0.35); view.pitch += (to - view.pitch) * k; } else if (Math.abs(d) > keep) view.yaw += (d - Math.sign(d) * keep) * k; }
+
+  // ---- your partner ---- beside and behind you, out of its way and out of your view of it
+  let spot = null, spotFor = 0;
+  function mate() {
+    if (!J || J.state === 'ring') { spot = null; spotFor = 0; return null; } const m = mouthOf(J.id); if (!m) return null; const face = Math.atan2(m[0] - partner.pos.x, m[2] - partner.pos.z), at = V.set(...m);
+    if (spotFor !== J.id) { spotFor = J.id; spot = null; const dir = Math.atan2(m[0] - me.pos.x, m[2] - me.pos.z); let best = 1e9; for (const a of [2.0, -2.0, 1.6, -1.6, 2.5, -2.5]) for (const r of [1.5, 2.2]) { const x = me.pos.x + Math.sin(dir + a) * r, z = me.pos.z + Math.cos(dir + a) * r; if (ways.near(x, z).some((s) => Math.hypot(s.x - x, s.z - z) < s.r + 0.5) || isle.waterDepthAt(x, z) > 0.5 || (!view.own && Math.hypot(x - camera.position.x, z - camera.position.z) < 1.6)) continue; const d = Math.hypot(x - partner.pos.x, z - partner.pos.z) + (view.own ? 0 : a > 0 ? 0 : 0.8); if (d < best) { best = d; spot = [x, z]; } } }
+    if (spot && J.state !== 'moment') { const d = Math.hypot(spot[0] - partner.pos.x, spot[1] - partner.pos.z); if (d > 0.3) return { to: spot, v: Math.min(1.8, 0.4 + d), face, look: d > 1 ? null : at }; } return { to: null, v: 0, face, look: at };
+  }
+
+  // ---- a second thing to do at one of yours: a small sign under the first, F or a tap ----
+  const seconds = [], more = [makePrompt(scene), makePrompt(scene)]; let second = [];
+  // (what there is to do, by who does it: fed again when it is hungry or hurt; ridden, its pack: mount.js, pack.js push theirs)
+  seconds.push((id) => { const m = T.of(id), o = T.offers(me.pos.x, me.pos.z, 12).find((q) => q.id === id); return m && o && o.may && have() && (m.food < TAME.hungry.food || m.health < TAME.hungry.health) ? { text: 'Offer berries', act: () => start(id) } : null; });
+  const CODES = ['KeyF', 'KeyG'], LETTERS = ['F', 'G'];
+
+  // ---- the markers over yours ----
+  const marks = new Map(), at3 = new THREE.Vector3();
+  function markers(dt) {
+    const list = mine().filter((m) => m.x != null).slice(0, TAME.marker.most), seen = new Set();
+    for (const m of list) {
+      const name = m.called || m.name; let k = marks.get(m.id); if (k && k.name !== name) { for (const o of [k.M.label.group, k.M.away.group, k.M.tick]) o.removeFromParent(); k = null; } if (!k) marks.set(m.id, k = { name, M: makeOver(G.signs.group, name, { whole: true }), k: 0 }); seen.add(m.id);
+      const B = bodyOf(m.id), d = Math.hypot(m.x - me.pos.x, m.z - me.pos.z), top = B && B.o.visible ? B.o.position.y : floor(m.x, m.z), a = isle.near(m.x, m.z, 1).animals.find((q) => q.id === m.id), long = a ? a.long : 4; at3.set(m.x, top + long * 0.42 + 0.35, m.z);
+      const on = !carry.open && !G.base?.up && S.mount?.on !== m.id && !(J && J.id === m.id && J.state !== 'moment') && !(near && near.beast === m.id && !(J && J.state === 'moment')); k.M.update(dt, camera, H(), { at: at3, doing: d < TAME.marker.dim ? '' : m.hurt ? 'hurt' : m.order === 'stay' ? 'staying' : '', on, words: d > 4 || !!J });
+      // (dim when it is near you: it is there to find it by)
+      const dim = d < TAME.marker.dim ? 0.4 : 1; k.k += (dim - k.k) * (1 - Math.exp(-dt * 4)); k.M.tick.children.forEach((q, i) => { q.material.uniforms.uK.value = (i ? 0.9 : 0.32) * k.k; });
+    }
+    for (const [id, k] of marks) if (!seen.has(id)) k.M.update(dt, camera, H(), { at: at3.set(0, -50, 0), on: false });
+  }
+
+  // ---- going with you, and left far behind in thick jungle ---- as your partner does: out of your sight for a while, it has caught up when you look again. Not one that is shut in somewhere, or has
+  // no way to you: that one is where it is, and its page says so
+  const behind = new Map(); let looked = 0; const sees = (x, y, z) => { V.set(x, y, z).project(camera); return V.z < 1 && Math.abs(V.x) < 1.1 && Math.abs(V.y) < 1.2; };
+  function catchUp(dt) {
+    if ((looked -= dt) > 0) return; looked = 0.5; for (const m of mine()) { const d = m.x == null ? 0 : Math.hypot(m.x - me.pos.x, m.z - me.pos.z), off = m.order === 'follow' && !m.stuck && !m.hurt && d > TAME.behind.far && !(d < 90 && sees(m.x, floor(m.x, m.z) + 1.5, m.z)) && S.mount.on !== m.id; const t = off ? (behind.get(m.id) || 0) + 0.5 : 0; behind.set(m.id, t); if (t < TAME.behind.secs) continue; behind.set(m.id, TAME.behind.secs - 1.5);
+      // (a different place behind you each try, till there is room for it there)
+      const w = view.yaw + Math.PI + (Math.random() - 0.5) * 1.4, r = mix(...TAME.behind.at, Math.random()) + (S.mount.on ? 6 : 0), x = me.pos.x + Math.sin(w) * r, z = me.pos.z + Math.cos(w) * r; if (!sees(x, floor(x, z) + 1.5, z) && shutIn(m) === shutIn({ x, z })) T.bring(m.id, x, z); }
+  }
+  // (which side of the fences a place is on: the pen it is in, or 0 for the open. A gate that stands open is no wall)
+  let pens = [], pensAt = -1e9; const wallsOf = () => (isle.fence ? isle.fence.runs().flatMap((id) => isle.fence.run(id).pieces.filter((p) => p.built && !(p.gate && p.open)).map((p) => [[p.a[0], p.a[2]], [p.b[0], p.b[2]]])) : []), shutIn = (q) => { const now = performance.now(); if (now - pensAt > 3000) { pensAt = now; const W = wallsOf(); pens = W.length ? pockets({ walls: W, lab: G.lab }) : []; } return pens.findIndex((p) => p.has(q.x, q.z)) + 1; };
+
+  // ---- ?tame=horned,runner ---- for trying things out: the nearest of each kind is yours from the start, beside you
+  const asked = (G.address?.get('tame') || '').split(',').filter(Boolean).map((kind) => ({ kind, id: 0, t: 0 }));
+  function given(dt) {
+    for (const q of asked) { if ((q.t -= dt) > 0) continue; q.t = 0.5; if (!q.id) { wake(); const L = isle.near(me.pos.x, me.pos.z, 900).animals.filter((a) => a.kind === q.kind && !a.young && !T.of(a.id)?.tame).sort((a, b) => Math.hypot(a.x - me.pos.x, a.z - me.pos.z) - Math.hypot(b.x - me.pos.x, b.z - me.pos.z)); if (!L.length) continue; q.id = L[0].id; T.own(q.id); continue; }
+      const m = T.of(q.id); if (!m || !m.tame) continue; if (!T.note(q.id).name) T.note(q.id, { name: freeName(used(), q.id) }); T.order(q.id, 'stay'); const w = view.yaw + (asked.indexOf(q) - (asked.length - 1) / 2) * 0.9 + 0.35, r = 9 + (q.tries || 0) * 1.5; if (Math.hypot(m.x - me.pos.x, m.z - me.pos.z) < 14 + (q.tries || 0) * 1.5) { asked.splice(asked.indexOf(q), 1); break; } q.tries = (q.tries || 0) + 1; T.bring(q.id, me.pos.x + Math.sin(w) * r, me.pos.z + Math.cos(w) * r); }
+  }
+
+  // ---- once it is yours ---- its page says the rest; the first time, which key opens it
+  function hello(id) { if (!had.told) { had.told = true; carry.tell(input.touch ? 'Tap the bag to see your animals' : 'Press I to see your animals'); } }
+
+  const S = {
+    here, sign, use, before, mate, moment, order, seconds, wake, mouthOf, bodyOf, mine, nameOf, mount: null, get job() { return J; }, get busy() { return !!J || !!S.mount?.on; }, get arms() { return armK > 0.02 || !!S.mount?.on; }, get lifted() { return !!S.mount?.on; }, over, start, letGo,
+    // the names there are to tap for one of yours, and one of them (or typed) given it
+    names: (id, n = 6) => { const no = used(); return TAME.names.filter((q) => !no.includes(q)).slice(0, n); }, name(id, text) { const t = String(text || '').replace(/[^\p{L}\p{M} '.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, TAME.longest); if (!t) return false; T.note(id, { name: t }); G.saved(); return true; },
+  };
+  gather.more.push(S);
+  // (a second sign tapped)
+  const pressed0 = carry.pressed, ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); carry.pressed = (x, y, touch) => { if (!carry.open && second.length) { ndc.set(x / carry.A.W * 2 - 1, 1 - y / carry.A.H * 2); ray.setFromCamera(ndc, camera); for (const [i, Q] of more.entries()) { const m = second[i] && Q.panel.meet(ray); if (m && m.x > -6 && m.y > -8 && m.x < Q.panel.w + 6 && m.y < Q.panel.h + 8) { second[i].act(); return true; } } } return pressed0.call(carry, x, y, touch); };
+
+  const acts = [], page = makeAnimalsPage(G, { S, order, acts }), parts = [page]; S.page = page; S.acts = acts; const mount = S.mount = makeMount(G, S); parts.push(mount); const pack = S.pack = makeBeastPack(G, S); parts.push(pack);
+  return {
+    S, page, mount, pack, get job() { return J; }, get busy() { return parts.some((p) => p.busy); }, order, name: S.name, start, letGo, marks,
+    keys() { for (const p of parts) p.keys?.(); second.forEach((q, i) => { if (!carry.open && input.tap(CODES[i])) q.act(); }); },
+    step(dt) {
+      if (asked.length) given(dt); catchUp(dt); near = null; for (const p of parts) p.step?.(dt); const g = gather.sign, id = g && g.beast; second = [];
+      if (J && !ask.isOpen && J.state !== 'ring') { const a = T.of(J.id), o = J.state === 'moment' ? null : T.offers(me.pos.x, me.pos.z, 30).find((q) => q.id === J.id), at = over(J.id, 0.34); if (at) gather.sign = J.state === 'moment' ? (J.t > 1.2 ? { key: nameOf(J.id), text: 'trusts you', dull: false, up: 0, aside: 34, at } : null) : o && !o.tame && o.trust > 0 ? { key: String(handfulsLeft(o.trust, o.needs)), text: handfulsLeft(o.trust, o.needs) === 1 ? 'more handful' : 'more handfuls', dull: false, up: 0, aside: 34, at } : null; }
+      if (id && T.of(id)?.tame) { near = { beast: id }; for (const f of seconds) { const q = f(id); if (q && second.length < 2) second.push(q); } }
+      more.forEach((P, i) => { const q = second[i]; if (q) { P.set(input.touch ? 'Tap' : LETTERS[i], q.text, !!q.dull); P.hang(camera, g.at, g.up || 0, H(), g.aside || 0); V.set(0, -1, 0).applyQuaternion(camera.quaternion); P.panel.group.position.addScaledVector(V, P.panel.group.scale.x * 50 * (i + 1)); } P.panel.show(!!q && !carry.open); P.panel.update(dt); });
+      markers(dt);
+    },
+    draw(r) { for (const p of parts) p.draw?.(r); }, above(dt) { for (const p of parts) p.above?.(dt); },
+    plain() { return { v: 1, last, told: !!had.told, rode: mount.told }; },
+  };
+}
