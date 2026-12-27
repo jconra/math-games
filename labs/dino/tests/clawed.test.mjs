@@ -1,7 +1,7 @@
 // Something at the wall (minding.js, fencing.js, fencework.js): a leap brings its head over the points whatever its size and the wall's, its claws are told of on the frame they strike, and a piece that is
 // struck says where and which way.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { makeMinding, DRAWN } from '../minding.js?v=3'; import { makeFencing } from '../fencing.js?v=9'; import { LOOKS } from '../fence.js?v=6'; import { MIND } from '../../ecosystem-rt/mindrules.js?v=3';
+import { makeMinding, DRAWN } from '../minding.js?v=3'; import { makeFencing } from '../fencing.js?v=9'; import { LOOKS } from '../fence.js?v=6'; import { MIND } from '../../ecosystem-rt/mindrules.js?v=3'; import { capsuleOf } from '../../ecosystem-rt/physics.js?v=36';
 
 const fences = () => makeFencing({ L: { world: 4000 }, near: () => ({ trunks: [], fallen: [], boulders: [], pieces: [], stumps: [] }), heightAt: (x) => 10 + x * 0.1, waterDepthAt: () => 0, post() {}, draw: () => new Promise(() => {}) });
 test('a piece that is struck says where, and which way the blow goes: away from whatever strikes it, on either side; one that does not stand says nothing', () => {
@@ -32,4 +32,11 @@ test('its claws are told of as its blow\'s own clip strikes, once a blow, or by 
 });
 test('the logs move in the picture only: nothing is laid anew, and nothing is worked out while nothing strikes', () => {
   const s = readFileSync(new URL('../fencework.js', import.meta.url), 'utf8'); assert.match(s, /if \(fStruck > 0\.5 && fKind\.x != \$\{STONE\}\.0\)/); assert.match(s, /if \(U\.fStruck\.value && clock > still\) U\.fStruck\.value = 0;/); assert.ok(!/lay\(|draw\(/.test(s.match(/strike\(\{[^\n]*?\}, get shaking/)[0]));
+});
+test('a blow throws it on, but no farther than till its jaws are at whoever stands before it, and never its chest into him; one aside, or behind, or farther off does not hold it', () => {
+  const sp = { shape: { body: 0.16 } }, len = 3.4, [S, R] = capsuleOf(len, sp.shape.body), on = (people) => {
+    const a = { id: 7, x: 0, y: 0, z: 0, h: 0, v: 0, len, kg: 60, model: 'R', sp }, B = { o: { visible: true, position: {}, rotateX() {} } }, M = makeMinding({ L: { world: 0 }, SPECIES: KIND, nameOf: () => '', heightAt: () => 0, post() {}, bodyOf: () => null, mouth: null }); M.began(); M.api.setting('scary'); let most = 0;
+    M.told({ mine: [{ id: 7, k: 0, ph: 'strike', at: 0, until: 2.6, who: 0, siege: false, moves: false, lx: 0, lz: 0, health: 100 }], log: [] }, 0); for (let t = 0; t < 1.3; t += 1 / 60) { B.o.position = { x: 0, y: 0, z: 0 }; M.people(people, 1 / 60); M.before([a], t * 2, 1 / 60); M.hold(B, a, 1 / 60); most = Math.max(most, B.o.position.x); } return most;
+  }, free = on([null]), at = Math.max(S + R + MIND.body.you, len * DRAWN.strike.jaws);
+  assert.ok(free > 0.25, 'as far as it goes: ' + free); assert.ok(on([{ x: at + 0.1, y: 0, z: 0 }]) <= 0.1001); assert.ok(on([null, { x: at - 0.05, y: 0, z: 0 }]) < 0.001, 'your partner too'); for (const p of [{ x: at + 0.1, y: 0, z: 1.2 }, { x: -at, y: 0, z: 0 }, { x: at + 1, y: 0, z: 0 }]) assert.equal(on([p]), free);
 });

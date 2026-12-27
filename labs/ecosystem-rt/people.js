@@ -145,8 +145,8 @@ function stalking(sim, a, q, h) {
   if (ph === 'strike') { q.v = 0; if (due) { const f = from(MIND.back.far, a, 4), w = Math.atan2(a.y - q.ly, a.x - q.lx) + q.side * 0.7, g = sim.world.canWalk(q.lx + Math.cos(w) * f, q.ly + Math.sin(w) * f, a) ? [q.lx + Math.cos(w) * f, q.ly + Math.sin(w) * f] : away(sim, a, q.lx, q.ly, f); if (g) go(q, g[0], g[1], h.slow * 1.7); phase(sim, a, 'back', 9); } return; }
   if (!p || M.down || safe(M, p) || !h.spring) return lost(sim, a, q); const d = dist(a, p[0], p[1]), body = a.len / 2;
   if (ph === 'lunge') {
-    look(q, p[0], p[1]); const lead = Math.min(0.9, d / h.dash); go(q, p[0] + p[2] * lead, p[1] + p[3] * lead, h.dash);
-    if (d < a.len * 0.45 + 0.9 || dist(a, q.sx, q.sy) < a.len * 0.45 + 0.5) { q.blows++; q.v = 0; M.lungeAt = tick; say(sim, a, 'strike', { who: q.who, harm: Math.round(from(h.harm, a, 5)), push: h.push, x: a.x, y: a.y }); phase(sim, a, 'strike', 1.3); }
+    look(q, p[0], p[1]); const lead = Math.min(0.9, d / h.dash); go(q, p[0] + p[2] * lead, p[1] + p[3] * lead, springs(a, p, h));          // (at him; and no farther than where its jaws have him: actPeople)
+    if (d < bitesAt(a) || dist(a, q.sx, q.sy) < a.len * 0.45 + 0.5) { q.blows++; q.v = 0; M.lungeAt = tick; say(sim, a, 'strike', { who: q.who, harm: Math.round(from(h.harm, a, 5)), push: h.push, x: a.x, y: a.y }); phase(sim, a, 'strike', 1.3); }
     else if (due || stuck(sim, a)) { M.lungeAt = tick; phase(sim, a, 'back', 7); const g = away(sim, a, p[0], p[1], 8); if (g) go(q, g[0], g[1], h.slow); } return;
   }
   if (d > S.lose || (!q.siege && tick - q.first > secs(S.most)) || !canGet(sim, a, p[0], p[1]) || !wants2(sim, a, q)) return lost(sim, a, q);
@@ -351,6 +351,36 @@ export function dropMind(sim, a, again = 0) { if (a.mi !== null) done(sim, a, ag
 // (one of a kind that hunts people)
 export const hunts = (a) => HUNT[a.k] !== null;
 
+// ---- ITS BODY AND SOMEBODY'S ----
+// (a step is half a second, over three metres of a spring: nobody is asked for in the middle of it by the rules above. So the spring ended where its middle was in yours, and it went off through you.)
+// (how far its middle is from his when its jaws have him, and from how near it bites: the rule of `strike`)
+const bitesAt = (a) => a.len * 0.45 + 0.9, endsAt = (a) => Math.min(a.len * MIND.body.ends[0] + MIND.body.ends[1], bitesAt(a) - MIND.body.bite);
+// (how fast it springs: as many whole steps as its dash takes to be near enough for a bite, the last a short one that ends right before him. A blow is told of a little before that step is drawn to its end: danger.js asks there how near its mouth is)
+function springs(a, p, h) {
+  const Y = MIND.body, D = h.dash * TICK; for (let n = 1; n < 8; n++) { const t = n * TICK + Y.told, e = dist(a, p[0] + p[2] * t, p[1] + p[3] * t); if (e - bitesAt(a) > n * D) continue; const l = Math.max(0.15, e - endsAt(a)); return Math.min(D * (Math.hypot(p[2], p[3]) > Y.runs ? 1 : Y.quick), n > 1 ? Math.max(l / n, (l - Y.last * D) / (n - 1)) : l) / TICK; } return h.dash;
+}
+// (how deep somebody is in it, its middle at x, y and facing h: in its trunk, or in the thin line of its neck and head, or of its tail; both thicker toward the trunk, so that out is out)
+function deepIn(a, x, y, h, px, py) {
+  const Y = MIND.body, c = Math.cos(h), s = Math.sin(h), dx = px - x, dy = py - y, f = dx * c + dy * s, l = Math.abs(dy * c - dx * s), S = a.bodyS, thin = Y.you + Y.neck, nose = Math.max(S, endsAt(a) - thin - 0.02), tail = Math.max(S, a.len / 2 - Y.neck), bar = (from, to, r) => { const g = Math.max(from, Math.min(to, f)); return r + 0.1 * Math.min(nose - g, tail + g, 0.8) - Math.hypot(f - g, l); };
+  return Math.max(a.bodyR + Y.you - Math.hypot(f - Math.max(-S, Math.min(S, f)), l), bar(S, nose, thin), bar(-tail, -S, thin));
+}
+// (its step from x, y, as far as it is out of everybody all the way, each where he will be by then; one who is in it already it may only leave)
+function keepsOut(sim, a, x, y, dt) {
+  const D = Math.hypot(a.x - x, a.y - y); if (D < 1e-4) return; const n = Math.ceil(D / 0.15), R = D + a.len / 2 + 6; let ok = n;
+  for (const p of sim.minds.people) { if (!p || Math.abs(p[0] - x) > R || Math.abs(p[1] - y) > R) continue; const at = (i) => { const t = MIND.body.told + dt * i / n; return deepIn(a, x + (a.x - x) * i / n, y + (a.y - y) * i / n, a.h, p[0] + p[2] * t, p[1] + p[3] * t); }; let was = at(0); for (let i = 1; i <= ok; i++) { const d = at(i); if (d > 0 && d >= was) { ok = i - 1; break; } was = d; } }
+  if (ok < n) { a.x = x + (a.x - x) * ok / n; a.y = y + (a.y - y) * ok / n; a.cell = sim.world.cellAt(a.x, a.y); a.bank = sim.world.bank[a.cell]; }
+}
+// (and one it turned its trunk into, as it swung round where it stood: it steps off him, sideways, where there is room)
+function offHim(sim, a) {
+  for (const p of sim.minds.people) { if (!p) continue; const c = Math.cos(a.h), s = Math.sin(a.h), dx = a.x - p[0], dy = a.y - p[1], f = Math.max(-a.bodyS, Math.min(a.bodyS, -(dx * c + dy * s))), nx = dx + c * f, ny = dy + s * f, l = Math.hypot(nx, ny), deep = a.bodyR + MIND.body.you - l; if (deep < 0.03) continue;
+    const m = Math.min(deep, MIND.body.aside * TICK) / (l || 1), x = a.x + (l ? nx : -s) * m, y = a.y + (l ? ny : c) * m; if (free(sim, a, x, y)) { a.x = x; a.y = y; a.cell = sim.world.cellAt(x, y); a.bank = sim.world.bank[a.cell]; } }
+}
+// (somebody in its way, not him it springs at: by him on the side where there is room, its own side first)
+function byHim(sim, a, q) {
+  const Y = MIND.body, D = dist(a, q.sx, q.sy); if (D < 0.5) return null; const c = (q.sx - a.x) / D, s = (q.sy - a.y) / D, w = a.bodyR + Y.you + Y.by, M = sim.minds;
+  for (let i = 0; i < M.people.length; i++) { const p = M.people[i]; if (!p || (i === q.who && q.ph === 'lunge')) continue; const dx = p[0] - a.x, dy = p[1] - a.y, f = dx * c + dy * s, l = dy * c - dx * s; if (f < 0 || f > Math.min(D, a.len + 3) || Math.abs(l) > w) continue; const k = l > 0 ? -1 : 1; for (const j of [k, -k]) { const x = p[0] - s * j * (w + 0.35), y = p[1] + c * j * (w + 0.35); if (free(sim, a, x, y) && canGet(sim, a, x, y)) return [x, y]; } } return null;
+}
+
 // ---- and the step itself ----
 // (near the lab it goes by the fine ground: straight there when the way is open, else from corner to corner; far off as every animal goes)
 function walk(sim, a, q, dt) {
@@ -367,7 +397,7 @@ const askew = (a, q) => Math.abs(wrap(Math.atan2(-q.ny, -q.nx) - a.h)), AT_WOOD 
 function actPeople(sim, a, dt) {
   const q = a.mi; if (q.step && !q.step.on && q.step.slides && dist(a, q.sx, q.sy) > 0.3) { const x = q.sx, y = q.sy; if (turned(sim, a, x, y)) { const l = Math.min(q.v * dt, dist(a, x, y)); a.x0 = a.x; a.y0 = a.y; a.x += Math.cos(a.h) * l; a.y += Math.sin(a.h) * l; a.v = q.v; a.vx = Math.cos(a.h) * q.v; a.vy = Math.sin(a.h) * q.v; a.cell = sim.world.cellAt(a.x, a.y); a.bank = sim.world.bank[a.cell]; } else stop(a); return; }
   if (q.step && q.step.on) { const p = q.step, v = Math.min(HUNT[a.k].slow, a.walk), l = Math.min(v * dt, Math.max(0, (p.x - a.x) * Math.cos(p.th) + (p.y - a.y) * Math.sin(p.th))); a.h = p.th; a.x0 = a.x; a.y0 = a.y; a.x += Math.cos(p.th) * l; a.y += Math.sin(p.th) * l; a.v = v; a.vx = Math.cos(p.th) * v; a.vy = Math.sin(p.th) * v; a.cell = sim.world.cellAt(a.x, a.y); a.bank = sim.world.bank[a.cell]; return; }
-  if (q.v > 0 && dist(a, q.sx, q.sy) > 0.15) { walk(sim, a, q, dt); return; } stop(a); if (q.siege && q.piece && AT_WOOD.has(q.ph)) { round(sim, a, a.x - q.nx * 20, a.y - q.ny * 20, dt); return; } if (dist(a, q.lx, q.ly) > (q.who >= 0 && !q.by ? 1 : 0.4 * a.len)) round(sim, a, q.lx, q.ly, dt); }          // (and to somebody it is after though he stands right beside it)
+  if (q.v > 0 && dist(a, q.sx, q.sy) > 0.15) { const x = a.x, y = a.y, g = HUNT[a.k] === null ? null : byHim(sim, a, q), sx = q.sx, sy = q.sy; if (g) { q.sx = g[0]; q.sy = g[1]; } walk(sim, a, q, dt); if (g) { q.sx = sx; q.sy = sy; } if (HUNT[a.k] !== null) { keepsOut(sim, a, x, y, dt); offHim(sim, a); } return; } stop(a); if (HUNT[a.k] !== null) offHim(sim, a); if (q.siege && q.piece && AT_WOOD.has(q.ph)) { round(sim, a, a.x - q.nx * 20, a.y - q.ny * 20, dt); return; } if (dist(a, q.lx, q.ly) > (q.who >= 0 && !q.by ? 1 : 0.4 * a.len)) round(sim, a, q.lx, q.ly, dt); }          // (and to somebody it is after though he stands right beside it)
 hookMinds({ mind: mindPeople, act: actPeople, near: someNear });
 
 // ---- what is told back ----

@@ -18,9 +18,10 @@
 import { MIND, WORD as WORDS } from '../ecosystem-rt/mindrules.js?v=3';
 import { hash01 } from './driver.js?v=9';
 import { nameOf as calledOf } from '../ecosystem-rt/story.js?v=34';
+import { capsuleOf } from '../ecosystem-rt/physics.js?v=36';
 
 // what is drawn, and how: a leap at the fence (where there is no wall to measure: metres up as a share of its hips' height, metres on, degrees its body comes up. At a wall: as high as it takes for its mouth to be `over` the points, `past` its middle, whatever its size and the wall's; `hold`: seconds into the leap when it catches the top, lets go, and is down), claws on the wood (degrees up), a big one's weight against the wall (metres on, degrees down), and how long a look takes to come round (seconds)
-export const DRAWN = { leap: { up: 1.08, on: 0.35, tip: 26, at: [0.12, 0.62], over: 0.2, past: 0.14, most: 2.3, hold: [0.42, 1.04, 1.38] }, claw: { tip: 17, up: 0.1, blow: 0.42, at: [0.65, 2.15] }, lean: { on: 0.075, tip: 5 }, strike: { on: 0.12 }, face: 1.5, up: 0.55, heavy: 1500 };
+export const DRAWN = { leap: { up: 1.08, on: 0.35, tip: 26, at: [0.12, 0.62], over: 0.2, past: 0.14, most: 2.3, hold: [0.42, 1.04, 1.38] }, claw: { tip: 17, up: 0.1, blow: 0.42, at: [0.65, 2.15] }, lean: { on: 0.075, tip: 5 }, strike: { on: 0.12, jaws: 0.45 }, face: 1.5, up: 0.55, heavy: 1500 };
 const STAND = { shut: 'eyes', out: 'eyes', watch: 'eyes', stop: 'low', stalk: 'low', crouch: 'low', edge: 'eyes', look: 'smell', circle: 'smell', at: 'eyes', test: 'claw', leap: 'claw', strike: 'claw', over: 'smell', lean: 'eyes', prowl: 'smell', in: 'eyes', head: 'smell', flinch: 'flinch', warn: 'warn', giveway: 'eyes', leave: 'eyes', come: 'eyes', back: 'eyes', off: 'eyes', lunge: 'eyes', shove: 'eyes' };
 const LOOKS = new Set(['watch', 'stop', 'stalk', 'crouch', 'edge', 'at', 'over', 'head', 'warn', 'lunge', 'back', 'circle', 'lean', 'leap']);
 const clamp = (x) => Math.max(0, Math.min(1, x)), smooth = (x) => { const t = clamp(x); return t * t * (3 - 2 * t); }, DEG = Math.PI / 180;
@@ -94,6 +95,8 @@ export function makeMinding({ L, SPECIES, nameOf, heightAt, post, bodyOf, mouth,
     return { up: Math.max(0.3, Math.min(Z.most, top + Z.over - a.y - (h * c + f * s))), on: Math.max(-0.4, Math.min(1.6, off + Z.past - (f * c - h * s))) };
   }
   const lookOf = (a) => { const k = a.mi; return k && k.look && k.up > 0 ? { x: k.look.x, y: k.look.y, z: k.look.z, up: smooth(k.up) } : null; };
+  // (how far a blow may throw it on, metres: no farther than till its jaws, and its chest, are at whoever stands or walks right before it: never on into him)
+  const roomFor = (a) => { if (!a.sp) return 9; const [S, R] = capsuleOf(a.len, a.sp.shape.body), w = R + MIND.body.you, c = Math.cos(a.h), n = Math.sin(a.h); let g = 9; for (const p of people) { if (!p) continue; const f = (p.x - a.x) * c + (p.z - a.z) * n, l = (p.z - a.z) * c - (p.x - a.x) * n; if (f > 0 && Math.abs(l) < w) g = Math.min(g, f - Math.max(a.len * DRAWN.strike.jaws, S + Math.sqrt(w * w - l * l))); } return Math.max(0, g); };
   // ---- after its pose is on: the leap that falls short, its weight against the wall ----
   function hold(B, a, dt = 1 / 60) {
     const k = a.mi; if (!k) return; const s = (k.t - k.at) / 2, F0 = k.F0 ||= { tip: 0, up: 0, on: 0 }, W = { tip: 0, up: 0, on: 0 }, hip = a.len * 0.27; let quick = 5;
@@ -103,7 +106,7 @@ export function makeMinding({ L, SPECIES, nameOf, heightAt, post, bodyOf, mouth,
     else if (k.ph === 'test') { W.tip = -DRAWN.claw.tip * smooth(s / 0.5) * (0.85 + 0.15 * Math.sin(s * 5.2)); W.up = DRAWN.claw.up * smooth(s / 0.5); W.on = 0.12; }
     else if (k.ph === 'lean' && k.until) { const T = MIND.lean.secs, u = clamp(s / T); W.on = a.len * DRAWN.lean.on * smooth(u / 0.45) * (u > 0.86 ? smooth((1 - u) / 0.14) : 1) * (1 + 0.06 * Math.sin(s * 9)); W.tip = DRAWN.lean.tip * smooth(u / 0.45) * (1 - smooth((u - 0.86) / 0.14)); quick = 7; }
     else if (k.ph === 'strike') W.on = a.len * DRAWN.strike.on * Math.sin(clamp(s / 0.7) * Math.PI);
-    const w = 1 - Math.exp(-dt * quick); for (const n in W) F0[n] += (W[n] - F0[n]) * w; if (Math.abs(F0.tip) < 0.05 && Math.abs(F0.on) < 0.003 && Math.abs(F0.up) < 0.003) return;
+    const w = 1 - Math.exp(-dt * quick); for (const n in W) F0[n] += (W[n] - F0[n]) * w; if (k.ph === 'strike') F0.on = Math.min(F0.on, roomFor(a)); if (Math.abs(F0.tip) < 0.05 && Math.abs(F0.on) < 0.003 && Math.abs(F0.up) < 0.003) return;
     B.o.position.y += F0.up; B.o.position.x += Math.cos(a.h) * F0.on; B.o.position.z += Math.sin(a.h) * F0.on; B.o.rotateX(F0.tip * DEG); if (F0.tip < 0) { const l = a.len * 0.16 * Math.sin(-F0.tip * DEG); B.o.position.y += l * 0.35; }
   }
   return { api, hit, scareOff, hunters, told: heardOf, people(L2, dt) { tellPeople(L2, ways, dt); }, set facing(v) { ways = v; }, before, tread, lookOf, hold, began() { running = true; F = null; wait = []; heard = 0; K.clear(); if (scare !== null) all(); }, dispose() { K.clear(); fns.length = 0; }, own: (id, n) => hash01(id, n, 77) };

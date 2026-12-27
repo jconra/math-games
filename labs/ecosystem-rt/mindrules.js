@@ -20,6 +20,10 @@ export const MIND = {
   stalk: { look: [3, 5.5], least: 16, close: [6, 11], beside: 6, crouch: 1.6, most: 170, lose: 75, behind: 0.55, seen: 1.8 },
   // never two at once, nor one again soon: seconds between two that come at anybody; after a blow it goes off so far (metres) and waits so long
   turn: { adventure: 14, scary: 9 }, back: { far: [10, 15], wait: [6, 12] },
+  // ITS BODY AND YOURS. A spring ends where its jaws have you, its chest before you: its middle so far from yours (a share of its length, and metres), and always `bite` metres nearer than it bites from. No step of a hunter ends
+  // in anybody, or goes through him. you: how far round you are; neck: how far round its neck, head and tail are; by: so much room at its side as it goes by you; aside: so fast it steps off one it turned into, metres a second; told: seconds since it was last said where you are; quick: a spring
+  // may be so much quicker than its dash, to end on a whole step (not at one who runs, faster than `runs`: he gets away as he did); last: that step so long, a share of a whole one, where it can be
+  body: { ends: [0.5, -0.13], bite: 0.35, you: 0.3, neck: 0.15, by: 0.25, aside: 1.2, told: 0.12, quick: 1.12, runs: 2.5, last: 0.3 },
   // one that wants nothing of you: it looks so long, gives way so far, and does not mind you again for so long (seconds)
   calm: { look: [3, 7], off: 26, again: [25, 50], friendly: 0.35 },          // (friendly: on Friendly it gives way only from this share of its `room`)
   // SOMEBODY IN ITS WAY: a plant eater that walks stops this many metres before them (and a second of its pace more), looks so long, and goes by them with so much room at its side
