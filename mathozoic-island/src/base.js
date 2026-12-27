@@ -12,12 +12,12 @@ import { count, bestTool, long } from '../../labs/holo-ui/logic.js?v=7';
 import * as THREE from 'three';
 import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
 import { levelHere } from '../../mathwood-valley/src/levels/model.js';
-import { RULES } from './rules.js?v=9';
-import { makePlans, TIERS, tierOf, eachOf, handy } from './plans.js?v=2';
+import { RULES } from './rules.js?v=10';
+import { makePlans, TIERS, tierOf, eachOf, handy } from './plans.js?v=3';
 import { makeAbove } from './above.js?v=5';
-import { makeBuild } from './build.js?v=6';
-import { hides, nameOf } from './fencesum.js?v=5';
-import { tooThick } from './reach.js?v=9';
+import { makeBuild } from './build.js?v=7';
+import { hides, nameOf } from './fencesum.js?v=6';
+import { tooThick } from './reach.js?v=10';
 import { ghost } from './light.js?v=3';
 
 const DRAG = { mouse: 5, touch: 11 }, TAP = 600, WAIT = 4, TAGS = 5, GATES = 5, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), metres = (v) => v.toFixed(1) + ' m', frame = () => new Promise((r) => requestAnimationFrame(r));

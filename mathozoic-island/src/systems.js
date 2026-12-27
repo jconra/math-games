@@ -18,12 +18,12 @@ import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
 import { levelHere } from '../../mathwood-valley/src/levels/model.js';
 
 export const LIST = [
-  ['weather', () => import('./weather.js?v=1')],          // (rain, thunderstorms, and what of them is heard)
-  ['stations', () => import('./stations.js?v=1')],
+  ['weather', () => import('./weather.js?v=2')],          // (rain, thunderstorms, and what of them is heard)
+  ['stations', () => import('./stations.js?v=2')],
   ['ore', () => import('./ore.js?v=1')],
-  ['tame', () => import('./tame.js?v=1')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
-  ['power', () => import('./power.js?v=1')],
-  ['home', () => import('./home.js?v=1')],                 // the radio desk, the message home, the way there and back
+  ['tame', () => import('./tame.js?v=2')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
+  ['power', () => import('./power.js?v=2')],
+  ['home', () => import('./home.js?v=2')],                 // the radio desk, the message home, the way there and back
   ['settings', () => import('./setpage.js?v=1')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
 ];
 

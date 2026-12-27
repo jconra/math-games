@@ -5,9 +5,9 @@
 import * as THREE from 'three';
 import { HU, LIGHT, HASH } from './holo.js?v=5';
 import { ItemView } from './items.js?v=5';
-import { Assembly } from './things.js?v=2';
+import { Assembly } from './things.js?v=3';
 import { TOOLS } from './swing.js?v=2';
-import { segsOf } from './inventory.js?v=8';
+import { segsOf } from './inventory.js?v=9';
 import { widthOf } from './type.js?v=3';
 import { ITEMS } from './logic.js?v=7';
 import { units, there } from './recipes.js?v=2';

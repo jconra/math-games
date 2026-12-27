@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { HU, LIGHT } from '../../labs/holo-ui/holo.js?v=5';
-import { recipeOf } from './cast.js?v=3';
-import { stander } from './people.js?v=8';
+import { recipeOf } from './cast.js?v=4';
+import { stander } from './people.js?v=9';
 
 const V = `#include <common>
 #include <skinning_pars_vertex>

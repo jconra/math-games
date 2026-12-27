@@ -10,7 +10,7 @@ import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=7';
 import { Body, MeshoptDecoder } from '../../labs/dino/bodies.js?v=19';
 import { things, inside } from '../../labs/dino/walk.js?v=4';
 import { STAND } from '../../pi-nebula/src/player.js';
-import { SEATS, PACKS, RIDE, TAME } from './rules_tame.js?v=1';
+import { SEATS, PACKS, RIDE, TAME } from './rules_tame.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (t) => t * t * (3 - 2 * t), NONE = { x: 0, y: 0, mag: 0 };
 // HIS SADDLES as they lie in their files: `front` the way they face, `seat` where you sit [x, y] (y up), `hold` where the hands go [x, y, half apart], `foot` where the feet are under the seat, `wide`

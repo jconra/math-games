@@ -5,7 +5,7 @@
 //   RAIN_GLSL                  rainRings(p, px): the tilt of the rings the drops make on standing water at a spot, metres; px a pixel's length there
 //   wetPlant(material)         a plant of the Flora Library's or its far picture (kinds.js _seated)      wetThing(material, soaks)   a MeshLambert or MeshStandard material
 // (The ground has lines of its own, groundTex.js; the sea, the rivers and the lakes theirs, water.js.)
-import { GUST_GLSL } from './weatherrules.js?v=1';
+import { GUST_GLSL } from './weatherrules.js?v=2';
 // (four numbers and a colour, as plain as a uniform may be: no three.js is asked for here, so what wears this can be tested without it)
 const four = () => ({ x: 0, y: 0, z: 0, w: 0, set(x, y, z, w) { this.x = x; this.y = y; this.z = z; this.w = w; return this; } });
 const three = () => ({ r: 0, g: 0, b: 0, set(r, g, b) { this.r = r; this.g = g; this.b = b; return this; }, copy(c) { return this.set(c.r, c.g, c.b); }, add(c) { return this.set(this.r + c.r, this.g + c.g, this.b + c.b); }, multiplyScalar(k) { return this.set(this.r * k, this.g * k, this.b * k); } });

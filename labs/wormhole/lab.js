@@ -13,7 +13,7 @@ import { makeMaterials, kitTextures, U as KU } from '../../pi-nebula/kit/materia
 import { SCREEN_RECT } from '../../pi-nebula/kit/tex.js';
 import './lean.js?v=1';
 import { smoothLetters, paintScreens } from './signs.js?v=6';
-import { labLit } from './onpeople.js?v=5';
+import { labLit } from './onpeople.js?v=6';
 import { makeCharge, LIT, CHARGE } from './charge.js?v=4';
 import { clockFace } from './rooms/control.js?v=4';
 import { contentsOf } from './parts.js?v=11';
