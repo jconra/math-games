@@ -162,6 +162,18 @@ localStorage.setItem('island', JSON.stringify(isle.saved()));
 - **Where the bushes are**: `jungle.js` `BERRY`: in the lowland woods one thicket to about 34 m, and five round each of the first three landing places, and round whichever other one the lab stands at, 24 to 75 m off, on ground that can be walked. Never in a clearing
 - **The boulders** are the land file's, where they were always (the animals have gone round them all along; after one is split they still go round where it stood). `?berries=2` or `3` in the address shows the two other bushes that were tried
 
+## What somebody planted
+
+`isle.planted` (`planted.js`): berry bushes and fruit trees put in the ground by a page, and from then on the island's own plants. They come up out of dug earth and go through the plant library's own shapes for
+their age, as the young tree on a stump does (`felled.js`), and once grown the forest draws them, near and far. All by the island's clock, in its save, also while you are away.
+
+- `put('bush' | 'tree', x, z)` -> its id, or null; `can(x, z)` '' or why nothing grows there; `take(id)`; `near(x, z, r)`, `list()`, `get(id)`: `{ id, what, x, y, z, height, r, grown, ripe, days }` (days: till it bears);
+  `pick(id)` a tree's ripe fruit -> where each bunch hung (a bush: `isle.pick`, as any); `age(id, days)` for trying: as if planted so long ago. `isle.near()` has them as `planted`
+- How long: `gather.js` `DAYS` `bush`, `tree`, `fruit`, `berries`. How they are saved: `sown`. Their numbers begin at a million (`SOWN`), so none is mistaken for one of the land file's
+- The fruit tree is the island's fig kept as small as an orchard's, and bears on its trunk and big limbs as a sycamore fig does: within reach of somebody on foot
+- The dug earth round each and the fruit are `plantedwork.js`, one mesh each for all; from how far off they are drawn is the dial `garden`. What is stored for it: spare copies in `plants.js` `ROOM` (160 bushes, 40 trees)
+- The animals of the run don't know them: nothing eats a garden, fenced or not
+
 ## Where ore is dug
 
 Seventeen low outcrops of the island's own rock with a seam along the face: seven of iron, five of copper, five of sulfur (`ore.js` `SITES`, found by the rule in `tools/ore_sites.mjs`). From every place a new game may land there is iron 150 to 330 metres' walk off, copper further and sulfur further still. They are there unless `makeIsland({ ore: false })`.
@@ -231,7 +243,7 @@ Feeding a plant eater until it trusts you. The rules, and every number of them, 
 | `isle.tame.hold({ id, berries, at })` | food held out to that one. `at()`, asked each frame, gives the open palm and the way it points: `{ x, y, z, wx, wz }`. Again with more berries: the next handful |
 | `isle.tame.letGo()` | the hand comes back |
 | `isle.tame.putDown({ x, z, berries, id })` | berries on the ground, for that one, or for whoever comes. Gives their id; `takeUp(id)` how many were left |
-| `isle.tame.trough({ x, z, heading })`, `fill(berries)` | a feeding trough there (one), and berries into it. `trough(null)` takes it away |
+| `isle.tame.trough({ x, z, heading })`, `fill(berries)` | a feeding trough there (one), and berries into it. Set down anew, what was in the last one comes along. `trough(null)` takes it away |
 | `isle.tame.foods()` | what lies about: `{ id, kind, x, z, heading, berries, by }` |
 | `isle.tame.of(id)`, `list()` | an animal that has been fed, and all of them: `{ id, kind, name, called, model, kg, walk, top, turn, trust, tame, doing, order, need, stuck, wants, food, water, health, fed, feedings, needs, x, z }`. `trust` is 0 to 1; `food`, `water` and `health` are whole numbers, 0 to 100, 100 the best |
 | `isle.tame.order(id, what, { x, z, r, who })` | a tame one: `'follow'` (it goes with the person whose place in the `isle.people` list is `who`; without `who`, with whoever is nearest), `'stay'` (where it is now), `'home'` (it lives within `r` metres of x, z and comes to meet you there). `false`: it is not tame |
@@ -261,6 +273,34 @@ for (const a of isle.tame.list()) if (a.tame && a.need) say(a.name + ' needs ' +
 - **Saved** by `isle.saved()` under `tame`, about 500 letters an animal: who it is, where, its trust, needs and what it was asked. Every island begins with the same animals, so the same one is found again by its number and its genes and set where it was. One that was born since the island began is made again from its genes, age and size: its parents and its scars are lost. The rest of the herd is where a new run puts it. An old save opens as ever, and one without a fed animal says nothing of this
 - **Stand-ins**, each in one place: how it is given, told, how long and what first are the page's own to choose (`trytame.js` for the try page); how many feedings each way takes (`TAME.ways`), what one handful is (`mouthful`, `berry`), distances and seconds (`TAME`); how it is drawn (`taming.js` `DRAW`); the ring (`tamemark.js` `MARK`); the trough (`trough.js`)
 - **`feedsum.js`**: a draft of the sums, plain data in the shape the game's card shows (`factsOf`, `ask`, `LADDER`); with the math off, `RING` seconds of a held ring
+
+## Animals that mind you
+
+What the wild does about people, by how frightening it is asked to be. The rules, and every number of them, are the simulation's (`labs/ecosystem-rt/people.js`, its one table
+`mindrules.js` `MIND`; the ground round the lab, finely, `labground.js`); `minding.js` tells it and draws what comes back, `eyes.js` the eyes that catch the light. **With no setting told a run is the same run, number for number**
+(`tests/people.test.mjs`), and so it is with one told while nobody is out of doors.
+
+- `'friendly'`: nobody is ever hunted, charged or shoved. A big hunter you walk up to turns away. Nothing that is called comes.
+- `'adventure'`: raptors and middle-sized hunters may stalk somebody by night; by day they watch and give way. A mother with a small one looks, stamps and calls first, and only then shoves.
+- `'scary'`: the same by day too, for the hungry ones, now and then; the tyrants as well.
+
+A stalk is read before it is a hit: it stops and looks, comes round behind with its head low and still, stops, calls, crouches, and only then springs. Nothing ever comes onto the lab's own ground.
+
+| | |
+| --- | --- |
+| `isle.minds.setting('adventure')` | from then on; `setting()` what it is |
+| `isle.minds.base({ x, z, r, cut, solid })` | the lab: nothing comes within `r`; `cut` the heading its open side looks, where a big one puts its head in |
+| `isle.people([{ x, z, y }, ...], [heading, ...])` | who there is, each frame, and which way each looks (they come from behind) |
+| `isle.minds.call({ kind, n, bold, not, id })` | a pack (`'raptor'`), or a big one (`'tyrant'`), is drawn to the lab out of the nearest there are: real ones, set down out of sight if they live far off. `bold: false`: they stand off and call. `dismiss()`: home, no hungrier than they came |
+| `isle.minds.add({ x, z, r, kind, force })` -> id | something hunters mind (a light, a fire, a wire): they stop at its edge and go round. `move(id, { ... })`, `remove(id)` |
+| `isle.hunters(x, z, r)` | who is near with somebody or the lab in mind: `{ id, kind, name, called, x, z, off, mind, ph, who, siege, health }`, `mind` `'watching'`, `'stalking'`, `'testing'`, `'leaving'` |
+| `isle.hit(id, { harm, from, push })`, `isle.scareOff(id, from, why, secs)` | it is struck, or takes fright. `lifeOf(kg)`: how much harm an animal takes |
+| `isle.minds.on(fn)` | `fn({ what, id, ... })` on the frame it is seen: `'stalk'`, `'crouch'`, `'strike'` (`who`, `harm`, `push`), `'edge'`, `'claw'`, `'leap'`, `'leant'` (`piece`, `times`), `'way in'`, `'goes'`; of a heavy one `'step'` as each foot comes down; all of them are at the top of `minding.js` |
+| `isle.minds.mouth(id)`, `down(on)`, `taken(x, z)` | where its mouth is drawn; whoever they are after has fallen, and they lose interest; what lay dead there is gone (somebody took it) |
+
+By night their eyes catch the light and the moon lies along their backs (`eyes.js`): the first of them that is seen among dark leaves. `isle.weather.shiver(k)` makes standing water tremble, for a heavy foot.
+
+Whether a blow lands is the page's to say (where the mouth is drawn, what stands between), and so is whether a wall gives: `isle.fence.takeDown`.
 
 ## The weather
 

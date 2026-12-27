@@ -38,6 +38,8 @@ export const TRUNK_SHARE = { fig: 0.055, crown: 0.045, tall: 0.02, tallDark: 0.0
 export const TREES = ['fig', 'crown', 'tall', 'tallDark', 'tallIvy', 'palm', 'palmTall', 'treeFern', 'banana', 'bamboo', 'horsetail'];          // (those with a trunk or stems an animal walks round)
 // how far the foot of a plant 1 m tall reaches from its middle (so on a slope it is let in by that much)
 const FOOT = { fig: 0.085, crown: 0.07, tall: 0.05, tallDark: 0.05, tallIvy: 0.05, palm: 0.04, palmTall: 0.03, treeFern: 0.05, banana: 0.1, bamboo: 0.12, figBush: 0.09, cycad: 0.1, horsetail: 0.12, groundFern: 0.05, elephantEar: 0.1, longGrass: 0.3, berry: 0.09, berryBare: 0.09 };
+// (how far a plant h metres tall is let into ground that slopes so many degrees)
+export const footIn = (kind, h, slope) => Math.min(FOOT[kind] * h * Math.tan(Math.min(70, slope) * Math.PI / 180), (kind === 'figBush' ? (slope > WALK ? 0.28 : 0.12) : 0.16) * h);
 
 const frac = (v) => v - Math.floor(v);
 // (0..1 for a place and a purpose, by whole numbers: the same on every machine, and quick over a million places)
@@ -173,7 +175,7 @@ export function* jungleSteps(L, { step = 1, more = 1, gather = true, round = ber
   const T = L.trees || [], C = L.clearing || null, names = L.header.treeKinds, at = yield* placeSteps(L, step), out = {}, from = {}, half = L.world / 2, n = L.n; let src = -1;
   for (const k of KINDS) { out[k] = []; from[k] = []; }
   const stats = { land: T.length / 6, trunks: 0, trunksKept: 0, steepTrees: 0, steepShrubs: 0, bareSteep: 0, drowned: 0, under: 0, open: 0 };
-  const put = (kind, x, z, h, p) => { if ((C && !C.plantAt(x, z)) || (gather && inStone(L, x, z))) return; if (L.kind[p.k] === 6 && L.water[p.k] - p.y > DROWNED) return; const s = Math.min(FOOT[kind] * h * Math.tan(Math.min(70, p.slope) * Math.PI / 180), (kind === 'figBush' ? (p.slope > WALK ? 0.28 : 0.12) : 0.16) * h); out[kind].push(x, p.y - s, z, h); from[kind].push(src); };
+  const put = (kind, x, z, h, p) => { if ((C && !C.plantAt(x, z)) || (gather && inStone(L, x, z))) return; if (L.kind[p.k] === 6 && L.water[p.k] - p.y > DROWNED) return; const s = footIn(kind, h, p.slope); out[kind].push(x, p.y - s, z, h); from[kind].push(src); };
   // (the wood round a cell, by the land's own trees over 2.5 m, for what grows between them; and each trunk by its cell)
   const near = new Uint8Array(n * n);
   // (and where the animals' land has wood to hide in: the ecosystem counts the trees with a trunk of 8 cm or more in each square

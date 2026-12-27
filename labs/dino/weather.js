@@ -9,7 +9,7 @@
 //   W.now                     what it is made of now (weatherrules.js partsOf): s, rain, wind, dark, thunder ...   W.kind   W.wet: how wet things are, 0 to 1 (a fire, a berry bush may ask)
 //   W.gust                    how much of a gust is on you this moment, 0 to 1     W.flash: how bright the lightning is     W.night: 0 by day to 1 by night
 //   W.onBolt(fn)              each bolt, as it is seen: { x, z, km, secs, near }: where it struck, how far off, and how many seconds later its thunder is heard (2.9 a kilometre)
-//   W.strike(near, km)        a bolt this moment (not oftener than every three seconds)
+//   W.strike(near, km, way)   a bolt this moment (not oftener than every three seconds)      W.shiver(k)  standing water trembles so much, 0 to 1 (a heavy foot coming down)
 //   W.roof(name, { x, z, r, topAt(x, z) })   a roof the rain stops at: the height of its top at a spot, or null where there is none. Asked again with the same name it is made anew; null: gone
 //   W.lamp(name, { x, y, z, reach, colour })  a lamp the falling rain is seen in, the four nearest of them (a floodlight, a fire): reach metres, colour { r, g, b } as light; null: out
 //   W.ready                   a promise: the rain's programs are made (a rig waits for it)
@@ -17,7 +17,7 @@ import * as THREE from 'three';
 import { DARK, THICK_NIGHT, makeWeatherRules, underClouds, gustAt, boltPath, makeDice, ss, KINDS } from './weatherrules.js?v=2';
 import { WET, STORM } from './wet.js?v=2';
 import { hazeShares, HAZE } from './air.js?v=3';
-import * as dials from './dials.js?v=6';
+import * as dials from './dials.js?v=7';
 export { KINDS };
 const FLASH = new THREE.Color(0.6, 0.76, 1.0), CLOUD = 850, ROOF_N = 96, ROOF_WIDE = 48;
 
@@ -44,7 +44,7 @@ export function makeWeather({ L, group, sky, renderer, camera, scene, heightAt, 
   const W = {
     want(kind, secs = 180) { rules.want(kind, secs); if (rules.s > 0 || kind !== 'clear') fetchRain(); return W; }, put(s, q) { rules.put(s, q); if (s > 0.02) fetchRain(); return W; },
     get now() { return P; }, get kind() { return rules.kind; }, get s() { return rules.s; }, get wet() { return rules.wet; }, set wet(v) { rules.wet = v; }, get rain() { return P.rain; }, get gust() { return gust; }, get flash() { return SW.k; }, get night() { return night; }, get wind() { return wind; },
-    onBolt(fn) { heard.push(fn); return () => { const i = heard.indexOf(fn); if (i >= 0) heard.splice(i, 1); }; }, strike(near, km, way) { const b = rules.strike(near, km, way); if (b) struck(b); return b; },
+    onBolt(fn) { heard.push(fn); return () => { const i = heard.indexOf(fn); if (i >= 0) heard.splice(i, 1); }; }, shiver(k) { WET.uStep.value = k; }, strike(near, km, way) { const b = rules.strike(near, km, way); if (b) struck(b); return b; },
     roof(name, r) { if (r) roofs.set(name, r); else roofs.delete(name); drawRoofs(); }, roofAt: (x, z) => roof.topAt(x, z), lamp(name, q) { if (q) shining.set(name, q); else shining.delete(name); lamps = [...shining.values()]; }, get ready() { return fetchRain(); }, get work() { return work; }, rules, dispose() { off(); work?.dispose(); },
     grows: 1,          // (how much faster things grow while it rains: a page's own to say)
     // (open: how much of the day's light still comes through, 1 in clear weather, a flash and all: for a page's own things, a building's inside say)

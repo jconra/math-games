@@ -12,7 +12,7 @@ import { ITEMS } from './goods.js?v=3';
 import { PIECES } from '../../labs/holo-ui/things.js?v=3';
 import * as THREE from 'three';
 
-Object.assign(SHADE, { rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', saddle: '#8fc4f0', bigsaddle: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', rifle: '#4a86d8', round: '#a8c8ff', gauss: '#70e0ff' });
+Object.assign(SHADE, { rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', saddle: '#8fc4f0', bigsaddle: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', meat: '#9fc6f4', rifle: '#4a86d8', round: '#a8c8ff', gauss: '#70e0ff' });
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
 
 // ── what they are put together from ──
@@ -41,6 +41,8 @@ BUILD.copperore = (m) => {
   m.lump(0.36, 0, C.stone, 31, 0.13, [1.1, 0.95, 1]);
   for (const [x, y, z, r] of [[0.1, 0.22, 0.32, 0.2], [-0.32, 0.02, 0.2, 0.15], [0.36, -0.06, 0.08, 0.16], [-0.16, 0.3, -0.18, 0.17], [0.12, -0.16, -0.36, 0.17], [-0.3, -0.22, -0.16, 0.13], [0.05, -0.26, 0.28, 0.13]]) { m.at(along(V(x, y, z).multiplyScalar(0.86), V(x, y, z).multiplyScalar(2))); m.lathe([[r, -0.02], [r * 0.97, 0.045], [r * 0.7, 0.085], [r * 0.4, 0.105], [0.002, 0.112]], 12, C.green, { eu: 12, u: 1, v: 1 }); m.end(); }
 };
+// meat: a thick piece on its bone, the bone's two knobs at the end
+BUILD.meat = (m) => { m.at(T(-0.1, -0.02, 0, 0, 0, 0.9)); m.lathe([[0.02, -0.46], [0.2, -0.42], [0.31, -0.24], [0.32, -0.04], [0.24, 0.16], [0.12, 0.3], [0.06, 0.34]], 10, C.leather, { eu: 5, u: 2, v: 2 }); m.end(); const a = V(-0.36, 0.17, 0), b = V(-0.6, 0.36, 0); rod(m, a, b, 0.055, 0.05, C.white, { n: 7, eu: 7 }); ball(m, -0.6, 0.44, 0, 0.075, C.white, { n: 7, k: 3 }); ball(m, -0.68, 0.34, 0, 0.075, C.white, { n: 7, k: 3 }); };
 // sulfur: a bunch of pointed crystals
 const crystal = (m, base, dir, r, l, cell, turn = 0) => { m.at(along(base, base.clone().add(dir))); const q = (k, y) => Array.from({ length: 4 }, (_, i) => V(Math.cos(-i / 4 * TAU + turn) * k, y, Math.sin(-i / 4 * TAU + turn) * k * 0.8)); m.skin([q(r * 0.72, 0), q(r, l * 0.45), q(0.001, l)], cell, { flat: true, u: 2 }); m.end(); };
 BUILD.sulfur = (m) => { m.at(T(0, -0.3, 0)); m.lump(0.2, 0, C.stone, 9, 0.14, [1.7, 0.6, 1.4]); m.end(); for (const [x, z, a, b, l, r] of [[0, 0, 0.05, 0.02, 0.78, 0.15], [0.18, 0.05, 0.55, 0.1, 0.6, 0.12], [-0.19, 0.05, -0.55, 0.15, 0.64, 0.12], [0.05, 0.17, 0.12, 0.7, 0.5, 0.11], [-0.05, -0.16, -0.1, -0.7, 0.55, 0.115], [0.24, -0.1, 0.95, -0.35, 0.42, 0.09], [-0.25, 0.14, -0.95, 0.4, 0.38, 0.085]]) crystal(m, V(x, -0.27, z), V(a, 1, b), r, l, C.sulfur, x * 5); };
@@ -94,6 +96,10 @@ const gauss = (m) => {
 Object.assign(BUILD, { pick: lean(stonepick, -0.35), ironpick: lean(ironpick, -0.35), ironaxe: lean(ironaxe, -0.6), bow: lean(bow, -0.35), arrow: lean((m) => arrow(m, 1.2), -0.75), rifle: lean(rifle, -1.15), gauss: lean(gauss, -1.2) });
 // a cartridge: its rim, its case, its shoulder, its bullet; three of them
 BUILD.round = (m) => { for (const [x, z, y] of [[-0.27, -0.06, 0], [0.02, 0.1, 0], [0.3, -0.05, 0]]) { m.at(T(x, y, z)); m.lathe([[0.002, -0.5], [0.125, -0.5], [0.125, -0.46], [0.105, -0.445], [0.105, -0.42], [0.118, -0.41], [0.108, 0.13], [0.07, 0.2], [0.07, 0.27]], 10, C.brass, { eu: 5 }); m.lathe([[0.07, 0.27], [0.068, 0.36], [0.045, 0.47], [0.002, 0.54]], 10, C.copper, { eu: 5 }); m.end(); } };
+
+// three figs on their stalk: round, drawn out to a neck, a leaf over them
+BUILD.fig = (m) => { for (const [x, y, z, a, k] of [[-0.2, -0.12, 0.05, 0.35, 1], [0.21, -0.16, 0.02, -0.4, 0.95], [0.02, -0.2, -0.16, 0, 0.88]]) { m.at(T(x, y, z, 0, 0, a, k)); m.lathe([[0.002, -0.24], [0.09, -0.225], [0.17, -0.15], [0.19, -0.05], [0.16, 0.06], [0.09, 0.17], [0.045, 0.26], [0.03, 0.32]], 11, C.berry, { u: 1, v: 1, eu: 3, ev: 3 }); m.end(); }
+  m.tube([V(-0.06, 0.14, 0.02), V(0, 0.27, 0), V(0.02, 0.48, 0)], 0.024, 6, C.handle, { eu: 3 }); for (const [r, l] of [[0.5, 0.44], [3.3, 0.4]]) { m.at(T(0, 0.3, 0, 0, r, 0)); const row = (t, w) => { const c = V(t * l, 0.12 * Math.sin(t * 2.6), 0); return [c.clone().add(V(0, 0.03, -w)), c, c.clone().add(V(0, 0.03, w))]; }; m.skin([row(0.02, 0.01), row(0.3, 0.12), row(0.55, 0.15), row(0.8, 0.09), row(1, 0.004)], C.leaf, { loop: false }); m.end(); } };
 
 // ── what is built ── (each stands on y 0, its front toward +z)
 const legs = (m, w, d, h, r, cell = C.wood) => { for (const [x, z] of foot(w, d)) bar(m, x, 0, z, x, h, z, r, cell); }, leaves = (m, x, y, z, r, seed) => { const w = (a, h) => 1 + 0.09 * Math.sin(a * 3 + seed) * Math.cos(h * 9 + seed) + 0.05 * Math.sin(a * 5 + seed * 2); m.at(T(x, y, z)); m.lathe(Array.from({ length: 7 }, (_, j) => { const t = -Math.PI / 2 + j / 6 * Math.PI; return [Math.max(0.002, Math.cos(t) * r * 1.06), Math.sin(t) * r * 0.92]; }), 12, C.leaf, { warp: w, flat: true, eu: 4, ev: 3, u: 3, v: 2 }); m.end(); };          // (few lines on the leaves, all of them on the fruit: the fruit is what is told apart)
