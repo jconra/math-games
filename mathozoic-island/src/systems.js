@@ -25,6 +25,7 @@ export const LIST = [
   ['power', () => import('./power.js?v=1')],
   ['home', () => import('./home.js?v=1')],                 // the radio desk, the message home, the way there and back
   ['danger', () => import('./danger.js?v=1')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
+  ['defence', () => import('./defence.js?v=1')],         // what keeps the night off: the campfire, floodlights, the alarm, wire on the walls, the lookout, the turret
 ];
 
 export function makeSystems(G, list = LIST) {

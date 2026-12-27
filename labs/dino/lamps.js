@@ -5,8 +5,8 @@
 // A LAMP'S SHADOW: a wall shuts its light off, and so does a trunk. For each lit lamp a row of a small picture says, all round it (LAMP.rays ways), how far off the nearest wall stands and how high its
 // top is, and the same for the nearest trunk or boulder: one sum in the shader, no scene drawn again. A light over a wall lands behind it as far off as it really would. Animals and people throw none.
 //
-//   const L = makeLamps({ isle })
-//   L.put(id, { x, y, z, reach, power, colour: [r, g, b], dir: [x, y, z], half, soft, skip })     a lamp: reach: nothing past it (metres); power: how bright, one metre off it; colour as light (linear);
+//   const L = makeLamps({ isle, more, built })     more(lamp) -> [shapes]: what else stands in its light (the page's own: a house); built(shapes) -> what shuts light off of the page's own buildings (left out: all of them)
+//   L.put(id, { x, y, z, reach, power, colour: [r, g, b], dir: [x, y, z], half, soft, skip })     a lamp: reach: nothing past it (metres); power: how bright (a face d metres off gets power / (d * d + near * reach * reach), near: LAMP.near: a wide even pool, not a white spot at its foot); colour as light (linear);
 //                 dir and half (radians): a cone that way, soft: how wide its edge fades (radians); left out: all round. The same id again: moved, dimmed, turned. skip: shapes this near it (metres) do not shade it (its own post)
 //   L.take(id)    it is gone          L.dim(id, k)    so much of its light (0: out, and it takes no place)
 //   L.step(dt, eye)    each frame: the nearest to the eye are lit, as many as the dial `lamps` says (dials.js BUILT); a new one comes up over half a second, never at once
@@ -14,7 +14,7 @@
 // Plain sums, tested with no page: rowOf(shapes, lamp), past(row, dx, dy, dz), glowAt(lamp, x, y, z). No three.js import: installLamps is handed it.
 import { BUILT, on as onDial } from './dials.js?v=6';
 
-export const LAMP = { most: 6, rays: 512, bias: 0.3, edge: 0.12, near: 0.55, again: 2.5, comes: 0.5, far: 130, high: 200 };
+export const LAMP = { most: 6, rays: 512, bias: 0.3, edge: 0.12, near: 0.06, again: 2.5, comes: 0.5, far: 130, high: 200 };
 const TAU = Math.PI * 2, f = (v) => (Number.isInteger(v) ? v + '.0' : String(v)), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 // what every shader reads: [how many, 0, 0, 0], and for each: [x, y, z, reach], [r, g, b, soft], [way x, y, z, cos of the half angle (-2: all round)]
 export const LAMPS = { all: new Float32Array(4 * (1 + 3 * LAMP.most)), walls: null };
@@ -44,7 +44,7 @@ vec3 lampLight(vec3 p, vec3 n, float soft) {
   for (int i = 0; i < ${LAMP.most}; i++) {
     if (i >= many) break; vec4 A = lampAll[1 + i * 3], B = lampAll[2 + i * 3], C = lampAll[3 + i * 3]; vec3 d = p - A.xyz; float q = dot(d, d); if (q > A.w * A.w) continue;
     float r = sqrt(q); vec3 l = d / max(r, 0.01); float c = C.w > -1.5 ? smoothstep(C.w, C.w + B.w, dot(l, C.xyz)) : 1.0; if (c <= 0.0) continue;
-    float e = q / (A.w * A.w), w = 1.0 - e * e, face = -dot(n, l), k = c * w * w / (q + ${f(LAMP.near)}) * mix(max(face, 0.0), 0.3 + 0.7 * abs(face), soft); if (k * max(B.r, B.g) < 0.002) continue;
+    float e = q / (A.w * A.w), w = 1.0 - e * e, face = -dot(n, l), k = c * w * w / (q + ${f(LAMP.near)} * A.w * A.w) * mix(max(face, 0.0), 0.3 + 0.7 * abs(face), soft); if (k * max(B.r, B.g) < 0.002) continue;
     sum += B.rgb * k * lampClear(i, d);
   }
   return sum;
@@ -75,12 +75,12 @@ export function past(row, dx, dy, dz) {
 export function glowAt(q, x, y, z) {
   const dx = x - q.x, dy = y - q.y, dz = z - q.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > q.reach * q.reach) return 0; const r = Math.sqrt(d2) || 0.01; let c = 1;
   if (q.half) { const D = q.dir, l = Math.hypot(...D) || 1, cos = (dx * D[0] + dy * D[1] + dz * D[2]) / (r * l), e = Math.cos(q.half + (q.soft || 0.15)), i = Math.cos(q.half), v = clamp((cos - e) / Math.max(1e-4, i - e)); c = v * v * (3 - 2 * v); }
-  const e = d2 / (q.reach * q.reach), w = 1 - e * e; return c * w * w / (d2 + LAMP.near) * q.power * (q.k ?? 1) * (q.row ? past(q.row, dx, dy, dz) : 1);
+  const e = d2 / (q.reach * q.reach), w = 1 - e * e; return c * w * w / (d2 + LAMP.near * q.reach * q.reach) * q.power * (q.k ?? 1) * (q.row ? past(q.row, dx, dy, dz) : 1);
 }
 
-export function makeLamps({ isle }) {
+export function makeLamps({ isle, more = null, built = null }) {
   const all = new Map(), A = LAMPS.all; let slots = [], n = LAMP.most, shade = true, age = 0, lit = 0; const off = onDial('lamps', (v) => { n = v.n; shade = v.shade; age++; });
-  const around = (q) => { const N = isle.near(q.x, q.z, q.reach), D = isle.clearing || null; return { walls: [...N.fences.filter((s) => !s.gate || s.half > 0.2), ...N.built, ...(q.more || []), ...(D ? [D] : [])], trunks: [...N.trunks, ...N.boulders] }; };
+  const around = (q) => { const N = isle.near(q.x, q.z, q.reach); return { walls: [...N.fences, ...(built ? built(N.built) : N.built), ...(more ? more(q) : [])], trunks: [...N.trunks, ...N.boulders] }; };
   const row = (q) => { q.row = rowOf(shade ? around(q) : {}, q, q.row || undefined); q.old = 0; q.age = age; q.put = true; };
   const L = {
     get lit() { return lit; }, all, get many() { return n; },

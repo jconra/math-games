@@ -54,6 +54,9 @@ export const BUILDINGS = {
   smelter: { name: 'Smelter', foot: [2, 2], of: { rock: 8, wood: 2 }, does: 'Melts ore into bars. Burns wood.' },
   still: { name: 'Still', foot: [1.5, 1.5], of: { stone: 6, wood: 2, vine: 4 }, does: 'Clean water at the base.' },
   trough: { name: 'Trough', foot: [2, 1], of: { wood: 3 }, does: 'Food for the animals you tame.' },
+  // (DEFENCE: a fire before there is any power, and a high place to look out from; both by hand)
+  fire: { name: 'Campfire', foot: [1.4, 1.4], of: { stone: 4, wood: 2 }, does: 'Light and food by night. Hunters keep out of its light.' },
+  lookout: { name: 'Lookout', foot: [2.6, 2.2], of: { wood: 14, rope: 4 }, after: 'bench', does: 'Higher than the wall: you see all round, and over it.' },
   bush: { name: 'Berry bush', foot: [1.5, 1.5], of: { berries: 10 }, does: 'Berries by the lab, once it has grown.' },
   sapling: { name: 'Fruit tree', foot: [2, 2], of: { berries: 10, stick: 1 }, does: 'Grows slowly. Fruit for you and for plant eaters.' },
   crank: { name: 'Hand crank', foot: [1, 1], of: { iron: 2, copper: 2, board: 2 }, after: 'bench', makes: 1, by: 'hand', does: 'Wind it up and it makes 1 power for a while.' },
@@ -61,9 +64,9 @@ export const BUILDINGS = {
   goodwheel: { name: 'Sawn water wheel', foot: [3, 2], of: { board: 40, iron: 6 }, after: 'bench', makes: 10, by: 'river', does: 'Makes 10 power, day and night.' },
   solar: { name: 'Solar panel', foot: [2, 1.5], of: { iron: 2, copper: 3 }, after: 'fabricator', makes: 2, by: 'day', does: 'Makes 2 power while the sun is up.' },
   floodlight: { name: 'Floodlight', foot: [1, 1], of: { iron: 1, copper: 2 }, after: 'fabricator', uses: 1, does: 'Hunters do not like the light.' },
-  alarm: { name: 'Sensor tower', foot: [1, 1], of: { iron: 2, copper: 2 }, after: 'fabricator', uses: 1, does: 'Sounds an alarm when a hunter comes near.' },
+  alarm: { name: 'Sensor tower', foot: [1.6, 1.6], of: { iron: 2, copper: 2 }, after: 'fabricator', uses: 1, does: 'Sounds an alarm when a hunter comes near.' },
   ballista: { name: 'Ballista', foot: [2, 2], of: { board: 8, rope: 4, iron: 2 }, after: 'bench', does: 'A bow as big as a cart. For the biggest hunters.' },
-  turret: { name: 'Sonic turret', foot: [1.5, 1.5], of: { iron: 6, copper: 8 }, after: 'fabricator', uses: 3, does: 'A loud push of sound sends hunters away.' },
+  turret: { name: 'Sonic turret', foot: [2, 2], of: { iron: 6, copper: 8 }, after: 'fabricator', uses: 3, does: 'A loud push of sound sends hunters away.' },
   incubator: { name: 'Incubator', foot: [1, 1], of: { iron: 4, copper: 4, board: 2 }, after: 'fabricator', uses: 1, does: 'Keeps an egg warm until it hatches.' },
   miner: { name: 'Robot miner', foot: [2, 2], of: { iron: 8, copper: 6 }, after: 'fabricator', uses: 2, does: 'Digs at an ore site by itself, for days.' },
 };
