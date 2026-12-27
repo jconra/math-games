@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { Maker, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=6';
 import { real, round, stones } from './kinds.js?v=3';
 import { hisParts, lit } from './hisparts.js?v=1';
-import { DEFENCE, SIDES, sideOfLab, atDusk } from './rules_defence.js?v=2';
+import { DEFENCE, SIDES, sideOfLab, atDusk } from './rules_defence.js?v=3';
 import { about } from './free.js?v=1';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));

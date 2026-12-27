@@ -1,6 +1,6 @@
 // WHAT THE TORCH IN YOUR LEFT HAND DOES, second by second, and its few sums: plain, no page and nothing drawn (tests/torch.test.mjs). torch.js draws it by them; its numbers are rules_defence.js `torch`.
 //   turn(s, now, dt)     s: startOf(); now: { want, may, busy, plant, quick, off (metres from it as it stands) } -> 'lit' | 'out' | 'set' | 'up' | null
-import { DEFENCE } from './rules_defence.js?v=2';
+import { DEFENCE } from './rules_defence.js?v=3';
 
 const F = DEFENCE.torch, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 

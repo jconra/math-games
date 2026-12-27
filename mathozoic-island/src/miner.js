@@ -8,15 +8,15 @@ import * as THREE from 'three';
 import { Maker, T, modelOf, solidMaterial } from '../../labs/holo-ui/items.js?v=6';
 import { add, fits as roomFor } from '../../labs/holo-ui/logic.js?v=9';
 import { apart } from '../../labs/dino/footprint.js?v=2';
-import { BUILDINGS, RECIPES } from './rules_things.js?v=5';
+import { BUILDINGS, RECIPES } from './rules_things.js?v=6';
 import { MINER as R } from './rules_miner.js?v=1';
 import { standAt, late, spotAt, tick, heap } from './minerwork.js?v=1';
-import { askTake } from './minersum.js?v=4';
+import { askTake } from './minersum.js?v=5';
 import { load, still, makeBody, REST } from './minerbody.js?v=1';
 import { real, plank } from './kinds.js?v=3';
-import { listOf } from './batch.js?v=4';
+import { listOf } from './batch.js?v=5';
 import { hop, HOP } from './hop.js?v=1';
-import { word } from './say.js?v=4';
+import { word } from './say.js?v=5';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 }, BOX = { x: -0.6, z: 0.12, w: 0.74, d: 1.16, h: 0.44 }, SIZE = { ore: 0.2, copperore: 0.2, sulfur: 0.17 }, DUST = { iron: [[0.58, 0.45, 0.39], [0.42, 0.2, 0.12]], copper: [[0.52, 0.61, 0.57], [0.32, 0.5, 0.42]], sulfur: [[0.74, 0.7, 0.5], [0.75, 0.68, 0.35]] };
 const of = BUILDINGS.miner.of, some = (a, b) => a + Math.random() * (b - a);
@@ -102,7 +102,7 @@ export async function make(G) {
   function step(dt) {
     for (const b of all()) {
       const s = site(b); if (!s) continue; if (!b.data.ran && !S.powered(b)) G.of.power?.want?.(b.id, true); b.on = S.powered(b); if (b.on && !b.data.ran) { b.data.ran = 1; G.saved(); }          // (built, it begins by itself as soon as there is power for it: the lab's board is far from here. After that it is as somebody switched it)
-      const k = tick(b.data, dt, { on: b.on, left: s.left }); if (k) { isle.dig(s.id, k); G.saved(); if (b.body) b.body.due += k; } if ((b.looks = (b.looks || 0) - dt) <= 0) { b.looks = 3; follow(b, s); }
+      const k = tick(b.data, dt + (S.slept || 0), { on: b.on, left: s.left }); if (k) { isle.dig(s.id, k); G.saved(); if (b.body) b.body.due += k; } if ((b.looks = (b.looks || 0) - dt) <= 0) { b.looks = 3; follow(b, s); }
       if (!b.body || !b.obj) continue; const near = Math.hypot(b.x - camera.position.x, b.z - camera.position.z) < R.near; if (b.pile) b.pile.count = shown(b); if (!near) { b.body.due = 0; continue; } act(b, s, Math.min(dt, 0.05), b.on); pose(b, Math.min(dt, 0.05));
     } lumps(Math.min(dt, 0.05));
   }

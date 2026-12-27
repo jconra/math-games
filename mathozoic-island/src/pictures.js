@@ -4,8 +4,8 @@
 //   ../assets/who/<id>_<head>.webp  someone with that head: their hairs side by side in the order of rules.js `who.hairs`: a row in their own skin, then in the
 //                                   lightest, a middle and the darkest of the tones; any other tone lies between two of them, and is worked out here. Asked for when it is first shown, never before
 //   const P = makePictures({ onHere })     P.get(id, look) -> a canvas, or null while it is fetched (onHere() when it has come)      P.first(): the ones of everyone's page, asked for
-import { CAST } from './cast.js?v=5';
-import { RULES } from './rules.js?v=10';
+import { CAST } from './cast.js?v=6';
+import { RULES } from './rules.js?v=11';
 // (CELL: dots across one of them; twice what it was since they are shown large, a face at a time)
 export const CELL = 600, ROWS = [0, 3, 7];
 // THE SCREEN TAKES LIGHT AWAY: what is thrown on it goes through the lens a second time (three.js ACES), and the darkest suffers most: brown hair came out black (29 of 255 as photographed, 8 on
