@@ -9,7 +9,11 @@ test('from nothing to the message home: each step done brings the one after it, 
 test('what cannot wait comes first: thirst, hunger, the dark far from home, dusk with no fence', () => {
   assert.equal(next({ ...start, drink: 20 }).id, 'water'); assert.equal(next({ ...start, food: 20 }).id, 'food'); assert.equal(next({ ...start, food: 20, berries: 3 }).id, 'eat'); assert.equal(next({ ...start, dark: true, far: 200 }).id, 'home'); assert.equal(next({ ...start, axe: true, hour: 18 }).id, 'dusk'); assert.notEqual(next({ ...start, axe: true, hour: 18, fence: 1, ring: true }).id, 'dusk');
 });
-test('where nothing hunts nobody asks for a fence', () => { assert.equal(next({ ...start, axe: true, crate: true, friendly: true }).id, 'bench'); assert.equal(next({ ...start, axe: true, crate: true }).id, 'plan'); });
+const powered = { ...start, axe: true, wood: 12, crate: true, bench: true, pick: true, smelter: true, ore: 3, iron: 2, power: 4 };
+test('where nothing hunts nobody asks for a fence; elsewhere after the first power, for a whole ring is half an hour of work; and at dusk, once there is wood for some of it', () => {
+  assert.equal(next({ ...powered, friendly: true, power: 1 }).id, 'fabricator'); assert.equal(next(powered).id, 'plan'); assert.equal(next({ ...start, axe: true, crate: true }).id, 'bench');
+  const dusk = URGENT.find((s) => s.id === 'dusk'), said = (f) => dusk.lines.filter((l) => !l[2] || l[2](f)).map((l) => l[0]); assert.deepEqual(said({ ...start, axe: true, hour: 18, wood: 2 }), ['its getting dark']); assert.equal(said({ ...start, axe: true, hour: 18, wood: 12 }).length, 2);
+});
 test('every line of it was recorded', () => { const names = new Set(LINE_NAMES); assert.ok(names.size > 50); for (const s of [...URGENT, ...STEPS]) for (const [l, words] of s.lines) { assert.ok(names.has(l), l + ' was never recorded'); assert.ok(words.length < 34, words); } });
 test('a captain hints now and then, never twice the same running, never while you are at something; a lab assistant never does', () => {
   const run = (above, busy = () => false, f = () => start) => { const H = makeHints({ R: ORDERS.hints, rand: rand(7) }), out = []; for (let t = 0; t < 3600; t += 0.1) { const h = H.step(0.1, f, { above, busy: busy(t) }); if (h) out.push({ t, ...h }); } return out; };
@@ -21,7 +25,7 @@ test('done as they said: what comes after it is said sooner, but not within a mi
   const a = run(60), b = run(1e9); assert.equal(a[0][1], 'parts'); assert.equal(a[1][1], 'wood'); assert.ok(a[1][0] - a[0][0] > 60 && a[1][0] - a[0][0] < 90, a[1][0] - a[0][0]); assert.ok(b[1][0] - b[0][0] > 150);
 });
 test('a step with only one way of saying it is not said once and never again: after a long while they say it anew', () => {
-  const f = { ...start, axe: true, crate: true }, H = makeHints({ R: ORDERS.hints, rand: rand(5) }), at = []; for (let t = 0; t < 1500; t += 0.1) if (H.step(0.1, () => f, { above: 1 })) at.push(t); assert.equal(next(f).id, 'plan'); assert.ok(at.length >= 3 && at.length <= 5, at.join()); for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] > 300);
+  const f = { ...start, axe: true, crate: true, bench: true }, H = makeHints({ R: ORDERS.hints, rand: rand(5) }), at = []; for (let t = 0; t < 3000; t += 0.1) if (H.step(0.1, () => f, { above: 1 })) at.push(t); assert.equal(next(f).id, 'pick'); assert.ok(at.length >= 4 && at.length <= 9, at.join()); for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] > 300);
 });
 test('who is above whom: captain, then the rest, then the lab assistant; every title that can be picked has a place', () => { const T = RULES.who.titles; assert.ok(rankOf('Captain') > rankOf('Doctor') && rankOf('Doctor') === rankOf('Engineer') && rankOf('Doctor') === rankOf('Field guide') && rankOf('Doctor') > rankOf('Lab assistant')); for (const id of RULES.who.pick) assert.ok(T[id] in ORDERS.ranks, T[id]); });
 test('the very first steps are told by anybody, one below you too, and soon; with the first axe made the captain leads, and nobody below hints', () => {
@@ -31,7 +35,7 @@ test('the very first steps are told by anybody, one below you too, and soon; wit
 });
 test('no tree near that your axe goes through: wood is not proposed; nor ore with no pick on you', () => {
   const says = (f) => { const H = makeHints({ R: ORDERS.hints, rand: rand(4) }), out = new Set(); for (let t = 0; t < 1200; t += 0.1) { const h = H.step(0.1, () => f, { above: 1 }); if (h) out.add(h.id); } return [...out]; }, wood = { ...start, axe: true }, ore = { ...wood, wood: 9, crate: true, planned: true, ring: true, fence: 1, bench: true, pick: true, smelter: true };
-  assert.deepEqual(says({ ...wood, trees: false }), []); assert.deepEqual(says({ ...wood, trees: true }), ['wood']); assert.equal(next(ore).id, 'ore'); assert.deepEqual(says({ ...ore, digs: false }), []); assert.deepEqual(says({ ...ore, digs: true }), ['ore']);
+  assert.deepEqual(says({ ...wood, trees: false }), []); assert.deepEqual(says({ ...wood, trees: true }), ['wood']); assert.equal(next(ore).id, 'ore'); assert.deepEqual(says({ ...ore, digs: false }), ['power']); assert.deepEqual(says({ ...ore, digs: true }), ['ore', 'power']);
 });
 // (a first evening, 2026-12-27: from dusk to the raptors at the lab all that was said was "Let's gather wood", in the dark, and nobody ever said that the night can be slept through)
 test('after dark they say that it is time to sleep: soon, no more than twice a night, one below you once; and nobody is sent for wood or ore', () => {
@@ -45,6 +49,15 @@ test('after dark they say that it is time to sleep: soon, no more than twice a n
   assert.deepEqual(says(poor), ['night']); assert.deepEqual(says({ ...poor, dark: false, hour: 10 }), ['wood']); assert.ok(says({ ...poor, friendly: true }).includes('wood')); assert.equal(says({ ...day, ring: true, bench: true, pick: true, smelter: true, dark: true }).includes('ore'), false);
 });
 test('what is said of a fence that is not done is what it wants: wood, stones or iron; and with all of it in the pack, to go on', () => {
-  const f = { ...start, axe: true, crate: true, planned: true, fence: 0.3 }, says = (lacks) => { const H = makeHints({ R: ORDERS.hints, rand: rand(8) }), out = new Set(); for (let t = 0; t < 2400; t += 0.1) { const h = H.step(0.1, () => ({ ...f, lacks }), { above: 1 }); if (h) out.add(h.line); } return [...out]; };
+  const f = { ...powered, planned: true, fence: 0.3 }, says = (lacks) => { const H = makeHints({ R: ORDERS.hints, rand: rand(8) }), out = new Set(); for (let t = 0; t < 2400; t += 0.1) { const h = H.step(0.1, () => ({ ...f, lacks }), { above: 1 }); if (h?.id === 'fence') out.add(h.line); } return [...out]; };
   assert.deepEqual(says('wood'), ['we need more wood']); assert.deepEqual(says('stone'), ['we need more stone']); assert.deepEqual(says('iron'), ['we need more ore']); assert.deepEqual(says(null), ['lets build']);
+});
+
+// (whole games played through, 2026-12-27: one followed every word and built a ring of 195 logs from the fifth minute to the thirty-fifth, before a pick or a smelter; one went their own way and heard "Let's build a fence" again and again)
+test('a step one can do without makes way after two times for the one after it; what everything hangs on does not; and whoever plays their own way is left in peace more and more', () => {
+  const run = (f, secs = 7200) => { const H = makeHints({ R: ORDERS.hints, rand: rand(13) }), out = []; for (let t = 0; t < secs; t += 0.1) { const h = H.step(0.1, () => f, { above: 1 }); if (h) out.push([t, h.id]); } return out; };
+  const own = run(powered), ids = own.map((h) => h[1]); assert.deepEqual(ids.slice(0, 6), ['plan', 'plan', 'radio', 'radio', 'message', 'message']); assert.equal(ids[6], 'plan', 'and round again'); assert.ok(own[1][0] - own[0][0] < own[5][0] - own[4][0]); assert.ok(own.length < 24, own.length + ' in two hours');
+  const none = run({ ...start, axe: true, wood: 12, crate: true }); assert.ok(none.every((h) => h[1] === 'bench'), 'a workbench: all the rest wants it');
+  // (nothing is told of a radio or a machine that has no power at all)
+  assert.ok(run({ ...powered, power: 0, ring: true }).every((h) => h[1] === 'power'));
 });

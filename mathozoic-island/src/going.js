@@ -10,19 +10,19 @@ import { makeRound } from './round.js?v=1';
 import { inside } from '../../labs/dino/walk.js?v=5';
 import { beside } from './pens.js?v=2';
 
-// cell: metres between two places looked at; side: how far off a trunk the way goes; up, down: metres of climb and of drop for each metre along; deep: water; greedy: how much rather toward it than about (more so the farther it is: a long way need not be the shortest); most: places
+// cell: metres between two places looked at; side: how far off a trunk the way goes; up, down: metres of climb and of drop for each metre along; deep: water (and `wades`, for whoever is looking for a way out of it: they stand deeper already); greedy: how much rather toward it than about (more so the farther it is: a long way need not be the shortest); most: places
 // looked at before it is given up; a: how many of them at a time, and ms: again in the same frame while it took less than this, six times at the most; held: seconds of getting nowhere; tries: ways looked for before it is given up
-export const GO = { cell: 1, side: 0.45, up: 0.8, down: 0.75, deep: 0.55, greedy: 1.3, most: 9000, a: 30, ms: 1.4, reach: 140, held: 0.55, tries: 6, tile: 9, round: 7.5 };
+export const GO = { cell: 1, side: 0.45, up: 0.8, down: 0.75, deep: 0.55, wades: 0.9, greedy: 1.3, most: 9000, a: 30, ms: 1.4, reach: 140, held: 0.55, tries: 6, tile: 9, round: 7.5 };
 const now = () => performance.now(), len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
 const seg = ([ax, az], [bx, bz], x, z) => { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l)); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
 
 // THE LOOKING: over the whole way at once, in squares; what is asked of the land is kept as long as the search lasts
 export function makeLook({ land, shapes, walls = () => [], gates = () => [], lab = null, R = GO }) {
-  const S = { on: false, n: 0 }, h = R.cell / 2; let tiles, points, open, best, from, o, to, bars, W, D, near, done, greedy = R.greedy;
+  const S = { on: false, n: 0 }, h = R.cell / 2; let tiles, points, open, best, from, o, to, bars, W, D, near, done, greedy = R.greedy, deep = R.deep;
   const tile = (x, z) => { const i = Math.floor(x / R.tile), j = Math.floor(z / R.tile), k = i + ':' + j; let t = tiles.get(k); if (!t) { t = shapes((i + 0.5) * R.tile, (j + 0.5) * R.tile, R.tile * 0.71 + 1.6); tiles.set(k, t); } return t; };
   // the ground's height where someone can stand, or NaN
   function stands(x, z, side = R.side) {
-    if (lab && Math.hypot(x - lab.x, z - lab.z) < lab.r + 0.35) return NaN; if (!(land.waterDepthAt(x, z) < R.deep)) return NaN;
+    if (lab && Math.hypot(x - lab.x, z - lab.z) < lab.r + 0.35) return NaN; if (!(land.waterDepthAt(x, z) < deep)) return NaN;
     for (const s of tile(x, z)) if (inside(s, x, z, side * (s.low ? 0.8 : 1))[0] > 0) return NaN; for (const p of W) if (Math.abs(p.a[0] - x) + Math.abs(p.a[1] - z) < 9 && seg(p.a, p.b, x, z) < side + 0.1) return NaN; for (const p of D) if (Math.abs(p.a[0] - x) + Math.abs(p.a[1] - z) < 9 && seg(p.a, p.b, x, z) < side + 0.1) return NaN;
     for (const b of bars) if (Math.hypot(b[0] - x, b[1] - z) < b[2]) return NaN; return land.heightAt(x, z);
   }
@@ -36,13 +36,13 @@ export function makeLook({ land, shapes, walls = () => [], gates = () => [], lab
   const guess = (i, j) => { const l = left(i, j); if (!ports.length) return l; const p = at(i, j); if (!fenced(p, to)) return l; let m = Infinity; for (const q of ports) { const v = len(p, q.a) + 2.3 + len(q.b, to) + (fenced(p, q.a) ? 12 : 0); if (v < m) m = v; } return Math.max(l, m); };
   const push = (f, i, j) => { let k = open.length; open.push([f, i, j]); while (k) { const p = (k - 1) >> 1; if (open[p][0] <= f) break; [open[k], open[p]] = [open[p], open[k]]; k = p; } }, pop = () => { const top = open[0], last = open.pop(); if (open.length) { open[0] = last; let k = 0; for (;;) { const a = 2 * k + 1, b = a + 1; let m = k; if (a < open.length && open[a][0] < open[m][0]) m = a; if (b < open.length && open[b][0] < open[m][0]) m = b; if (m === k) break; [open[k], open[m]] = [open[m], open[k]]; k = m; } } return top; };
   // a height for the step's end, even where nobody was asked to stand (a loose end)
-  const high = (i, j, x, z) => { const v = point(i, j); return v === v ? v : loose(x, z) && land.waterDepthAt(x, z) < R.deep ? land.heightAt(x, z) : NaN; };
+  const high = (i, j, x, z) => { const v = point(i, j); return v === v ? v : loose(x, z) && land.waterDepthAt(x, z) < deep ? land.heightAt(x, z) : NaN; };
   const steps = (i, j, I, J) => { const [x, z] = at(i, j), [X, Z] = at(I, J), l = Math.hypot(X - x, Z - z) / 2, a = high(i * 2, j * 2, x, z), m = high(i + I, j + J, (x + X) / 2, (z + Z) / 2), b = high(I * 2, J * 2, X, Z); return a === a && m === m && b === b && slope(a, m, l) && slope(m, b, l); };
   // straight there, felt every third of a metre
-  function free(a, b) { const l = len(a, b), n = Math.max(1, Math.ceil(l / 0.35)); let h0 = land.heightAt(a[0], a[1]); for (let i = 1; i <= n; i++) { const [x, z] = lerp(a, b, i / n); let v = stands(x, z); if (v !== v) { if (!loose(x, z) || !(land.waterDepthAt(x, z) < R.deep)) return false; v = land.heightAt(x, z); } if (!slope(h0, v, l / n)) return false; h0 = v; } return true; }
+  function free(a, b) { const l = len(a, b), n = Math.max(1, Math.ceil(l / 0.35)); let h0 = land.heightAt(a[0], a[1]); for (let i = 1; i <= n; i++) { const [x, z] = lerp(a, b, i / n); let v = stands(x, z); if (v !== v) { if (!loose(x, z) || !(land.waterDepthAt(x, z) < deep)) return false; v = land.heightAt(x, z); } if (!slope(h0, v, l / n)) return false; h0 = v; } return true; }
   let ports = [];
   Object.assign(S, {
-    begin(a, b, { near: q = 0, bars: B = [] } = {}) { tiles = new Map(); points = new Map(); o = [...a]; to = [...b]; near = q; bars = B; W = walls().map((p) => ({ a: p.a, b: p.b })); D = gates(); ports = D.flatMap((p) => { const [m, n] = beside([p.a, p.b], 1.15); return [{ p, a: m, b: n }, { p, a: n, b: m }]; }); open = []; best = new Map([[key(0, 0), 0]]); from = new Map(); done = new Set(); S.n = 0; S.on = true; greedy = R.greedy + Math.min(1, guess(0, 0) / 70); push(guess(0, 0), 0, 0); },
+    begin(a, b, { near: q = 0, bars: B = [] } = {}) { deep = Math.max(R.deep, Math.min(R.wades, land.waterDepthAt(a[0], a[1]) + 0.08)); tiles = new Map(); points = new Map(); o = [...a]; to = [...b]; near = q; bars = B; W = walls().map((p) => ({ a: p.a, b: p.b })); D = gates(); ports = D.flatMap((p) => { const [m, n] = beside([p.a, p.b], 1.15); return [{ p, a: m, b: n }, { p, a: n, b: m }]; }); open = []; best = new Map([[key(0, 0), 0]]); from = new Map(); done = new Set(); S.n = 0; S.on = true; greedy = R.greedy + Math.min(1, guess(0, 0) / 70); push(guess(0, 0), 0, 0); },
     // -> null still looking, false: none, or [{ at: [x, z], gate: the piece gone through on the way to it }, ...]
     work(many = R.a) {
       if (!S.on) return false; let end = null;

@@ -1,4 +1,4 @@
-// YOUR PARTNER AT A JOB, from being told to being told otherwise: gathering, building, keeping watch, waiting. They walk there themselves (going.js), work with their own hands (matework.js), and what they bring goes into a crate
+// YOUR PARTNER AT A JOB, from being told to being told otherwise: gathering, building, keeping watch, waiting. They walk there themselves (trek.js, going.js), work with their own hands (matework.js), and what they bring goes into a crate
 // at the base, or to you while there is none. A thing is done where it is seen: the tree goes over, its logs go over to them as light, and over to the crate when they stand at it.
 //   const J = makeJobs(G, { M, R, say, done })      G: systems.js's; M: matework.js; R: rules_orders.js ORDERS; say(line) aloud; done(how) the job is over by itself: 'enough' | 'full' | 'dark' | 'none' | 'built' | 'short'
 //   J.start(kind, { of, want, at, n, left })        kind: 'wait' | 'gather' | 'build' | 'watch'; of: a row of R.gathers; want: how many are asked for (null: till told otherwise); at: where they were told
@@ -12,7 +12,7 @@ import { WORTH } from './rules_things.js?v=7';
 import { calm } from './free.js?v=2';
 import { takeOut, wants } from './stores.js?v=6';
 import { tooThick, swingsBy, swingsWith, berriesOf } from './reach.js?v=14';
-import { makeGoing } from './going.js?v=1';
+import { makeTrek } from './trek.js?v=1';
 import { isDark } from './rules_orders.js?v=5';
 import { choose, watchSpots, pour } from './jobrules.js?v=6';
 import { ORE_RULES } from './rules_ore.js?v=2';
@@ -33,7 +33,7 @@ export function makeJobs(G, { M, R, say, done }) {
     const g = base.build?.gates, now = gateOf(piece.id), shut = !!now && !now.open, m = () => V.set((piece.a[0] + piece.b[0]) / 2, 0, (piece.a[1] + piece.b[1]) / 2).setY(floor(V.x, V.z) + 0.9).clone(); let t = 0; if (shut) { if (g) g.open(piece, pos()); else { isle.fence.open(piece.id, pos()); play('gate opens', m()); } plans().look(); }
     return { step(dt) { t += dt; const p = pos(), d = len(p, far); if (d < 0.35 || t > 7) { if (shut && d < 1.2) { if (g) g.shut(piece); else { isle.fence.shut(piece.id); play('gate shuts', m()); } plans().look(); } return null; } return t < (shut ? 0.55 : 0) ? { to: null, v: 0, face: Math.atan2(far[0] - p[0], far[1] - p[1]) } : { to: far, v: 1.7, face: null }; } };
   }
-  const W = makeGoing({ land: { heightAt: floor, waterDepthAt: isle.waterDepthAt }, shapes: still, walls: () => plans().all().filter((p) => p.built && !p.gate), gates: () => plans().all().filter((p) => p.built && p.gate), clear: (ax, az, bx, bz) => ways.clear(ax, az, bx, bz), lab: { x: lab.x, z: lab.z, r: lab.r }, through });
+  const W = makeTrek({ land: { heightAt: floor, waterDepthAt: isle.waterDepthAt }, shapes: still, walls: () => plans().all().filter((p) => p.built && !p.gate), gates: () => plans().all().filter((p) => p.built && p.gate), clear: (ax, az, bx, bz) => ways.clear(ax, az, bx, bz), lab: { x: lab.x, z: lab.z, r: lab.r }, through });
   const walk = (dt, others, to, v, { face = null, look = null } = {}) => { people.walk(dt, partner, to, v, { face, others }); people.heed(partner, look); };
   // (on their way somewhere: 'there', 'lost', or neither yet)
   function go(dt, others, to, { near = 0.12, v = R.pace.out, face = null, look = null } = {}) { W.to(to, { near }); const g = W.step(dt, pos(), { v, turning: !!partner.turning?.on }), there = W.state === 'there'; walk(dt, others, g.to, g.v, { face: there ? face : g.face, look: there ? look : null }); return there && partner.speed < 0.2 ? 'there' : W.state === 'lost' ? 'lost' : ''; }

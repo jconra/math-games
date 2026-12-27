@@ -1,6 +1,7 @@
 // WHAT COMES NEXT: the game's steps from empty hands to the message home, one plain list in one place, and what of it is missing now; and when your partner says so. Plain, no page (tests/next.test.mjs).
 //   next(f) -> { id, lines: [[line, words], ...], go } | null       f: what is so just now (below). First what cannot wait (URGENT), then the first of STEPS that is not done
 //   const H = makeHints({ R })       R: rules_orders.js ORDERS.hints
+//   (`free`: one can well do without it. Said `often` times in vain, or not to be done just now, what comes after it is said instead, till each of them has had its turn; and the quiet between two grows as long as nothing of it is done: whoever plays their own way is left to it)
 //   H.step(dt, f (or a call that gives it), { above, busy }) -> { id, line, text, go } | null       once each time something is to be said. above: they lead (1), are like you (0), or follow (-1: only the very first steps, FIRST); busy: either of you is at something
 // A HINT is a line that was recorded (`line`, a name of sounds.js LINES) and the few words shown over them (and, third, when that way of saying it is true: left out, always); `go`: where they go ahead to, if you come ('water', 'trees', 'loose', 'ore', 'fence', 'bush', 'base'), or null.
 // f, all plain: { axe, pick, wood, parts: stones, sticks and vines enough for a tool; crate, bench, smelter, planned: a fence is drawn, fence: 0 to 1 of it stands, ring: one is closed, lacks: what the rest of it still wants that you have not got: 'wood', 'stone', 'iron' or null; ore, iron, copper; fabricator;
@@ -10,7 +11,7 @@ export const URGENT = [
   { id: 'eat', on: (f) => f.food < 32 && f.berries > 0, lines: [['lets eat', "Let's eat."]], go: null },
   { id: 'food', on: (f) => f.food < 32, lines: [['we should find food', 'We should find food.'], ['lets pick berries', "Let's pick berries."]], go: 'bush' },
   { id: 'home', on: (f) => f.dark && f.far > 60, lines: [['lets go back', "Let's go back."]], go: 'base' },
-  { id: 'dusk', on: (f) => f.hour > 17.2 && f.hour < 19.6 && f.fence < 1 && f.axe, lines: [['its getting dark', "It's getting dark."], ['lets build a fence', "Let's build a fence."]], go: 'fence' },
+  { id: 'dusk', on: (f) => f.hour > 17.2 && f.hour < 19.6 && f.fence < 1 && f.axe, lines: [['its getting dark', "It's getting dark."], ['lets build a fence', "Let's build a small fence.", (f) => f.planned || f.wood >= 9]], go: 'fence' },
   // (the night can be slept through: whoever they are, they say so, soon after dark, and no more than `beds` times a night)
   { id: 'night', on: (f) => f.dark && !f.friendly, lines: [['im tired', "I'm tired. Let's sleep."], ['lets go back', "Let's go in and sleep."]], go: 'base' },
 ];
@@ -20,38 +21,42 @@ export const STEPS = [
   { id: 'parts', done: (f) => f.axe || f.parts, lines: [['look for stones', 'Look for stones.'], ['we need tools', 'We need tools.']], go: 'loose' },
   { id: 'axe', done: (f) => f.axe, lines: [['lets make an axe', "Let's make an axe."]], go: null },
   { id: 'wood', done: (f) => f.wood >= 6 || f.crate || f.fence > 0 || f.bench, can: (f) => f.trees !== false && !out(f), lines: [['lets gather wood', "Let's gather wood."]], go: 'trees' },
-  { id: 'crate', done: (f) => f.crate, lines: [['lets build', 'A crate would hold more.']], go: 'base' },
-  { id: 'plan', done: (f) => f.planned || f.ring || f.friendly, lines: [['lets build a fence', "Let's build a fence."]], go: 'base' },
-  { id: 'fence', done: (f) => f.ring || f.fence >= 1 || (f.friendly && !f.planned), lines: [['we need more wood', 'The fence needs more wood.', (f) => f.lacks === 'wood'], ['we need more stone', 'The wall needs more stones.', (f) => f.lacks === 'stone'], ['we need more ore', 'The fence needs more iron.', (f) => f.lacks === 'iron'], ['lets build', "Let's go on with the fence.", (f) => !f.lacks]], go: 'fence' },
+  { id: 'crate', free: true, done: (f) => f.crate, lines: [['lets build', 'A crate would hold more.']], go: 'base' },
   { id: 'bench', done: (f) => f.bench, lines: [['lets build', 'A workbench next.'], ['we need tools', 'A workbench makes better tools.']], go: 'base' },
   { id: 'pick', done: (f) => f.pick || f.iron > 0, lines: [['we need tools', 'We need a pick for the ore.']], go: null },
-  { id: 'smelter', done: (f) => f.smelter, lines: [['we need more stone', 'A smelter takes big stones.'], ['lets build', 'A smelter next.']], go: 'base' },
-  { id: 'ore', can: (f) => f.digs !== false && !out(f), done: (f) => f.iron > 0 || f.power > 0, lines: [['lets gather ore', "Let's look for ore."], ['we need more ore', 'We need more ore.']], go: 'ore' },
-  { id: 'power', done: (f) => f.power >= 1, lines: [['we need more power', 'We need power.']], go: null },
-  { id: 'fabricator', done: (f) => f.power >= 3, lines: [['we need more power', 'The fabricator needs more power.']], go: null },
-  { id: 'radio', done: (f) => f.radio, lines: [['come with me', 'The radio might work now.']], go: null },
+  { id: 'smelter', free: true, done: (f) => f.smelter, lines: [['we need more stone', 'A smelter takes big stones.'], ['lets build', 'A smelter next.']], go: 'base' },
+  { id: 'ore', free: true, can: (f) => f.digs !== false && !out(f), done: (f) => f.ore > 0 || f.iron > 0 || f.power > 0, lines: [['lets gather ore', "Let's look for ore."], ['we need more ore', 'We need more ore.']], go: 'ore' },
+  { id: 'power', done: (f) => f.power >= 1, lines: [['we need more power', 'We need power.'], ['we need more power', 'A water wheel makes power.']], go: null },
+  // (the fence after the first power: a whole ring is more than a hundred logs, half an hour's work, and nothing gets at you in the lab. Before that it is only spoken of at dusk)
+  { id: 'plan', free: true, done: (f) => f.planned || f.ring || f.friendly, lines: [['lets build a fence', "Let's build a small fence."]], go: 'base' },
+  { id: 'fence', free: true, done: (f) => !f.planned || f.ring || f.fence >= 1, lines: [['we need more wood', 'The fence needs more wood.', (f) => f.lacks === 'wood'], ['we need more stone', 'The wall needs more stones.', (f) => f.lacks === 'stone'], ['we need more ore', 'The fence needs more iron.', (f) => f.lacks === 'iron'], ['lets build', "Let's go on with the fence.", (f) => !f.lacks]], go: 'fence' },
+  { id: 'fabricator', free: true, done: (f) => f.power >= 3 || f.power < 1, lines: [['we need more power', 'The fabricator needs more power.']], go: null },
+  { id: 'radio', free: true, done: (f) => f.radio || f.power < 1, lines: [['come with me', 'The radio might work now.']], go: null },
   { id: 'message', done: (f) => f.message, lines: [['we need more power', 'A message home takes 20 power.']], go: null },
 ];
 // (but: those that have been said often enough for now)
-export const next = (f, but = null) => URGENT.find((s) => s.on(f) && !but?.(s)) || STEPS.find((s) => !s.done(f)) || null;
+export const next = (f, but = null) => URGENT.find((s) => s.on(f) && !but?.(s)) || STEPS.find((s) => !s.done(f) && !but?.(s)) || null;
 // (what anybody is told at first, whoever leads: until there is an axe)
 export const FIRST = ['parts', 'axe'], first = (f) => (f.axe ? null : STEPS.find((s) => FIRST.includes(s.id) && !s.done(f)) || null);
 // (what is begun from above: the key for that belongs to these, stations.js `tells`)
 export const BUILDS = new Set(['crate', 'plan', 'bench', 'smelter', 'dusk']);
+const stillOn = (id, f) => { const s = URGENT.find((q) => q.id === id); return s ? s.on(f) : !STEPS.find((q) => q.id === id).done(f); };
 export function makeHints({ R, rand = Math.random }) {
-  let since = 1e9, asked = null, looks = 0, beds = 0, dark = null, eye = 0; const bed = URGENT.find((s) => s.id === 'night'), H = {
+  let since = 1e9, asked = null, looks = 0, beds = 0, dark = null, eye = 0, slow = 1; const bed = URGENT.find((s) => s.id === 'night'), told = new Map(), but = (f) => (s) => (s === bed ? beds >= R.beds : !!s.free && ((told.get(s.id) || 0) >= R.often || !!(s.can && !s.can(f))));
+  // (in the dark, where something hunts, only what cannot wait; and when the last of them has had its turn too: from the first again)
+  const goesOn = (f) => { if (out(f)) return URGENT.find((q) => q.on(f) && !but(f)(q)) || null; let s = next(f, but(f)); if (s === STEPS[STEPS.length - 1] && (told.get(s.id) || 0) >= R.often) { told.clear(); s = next(f, but(f)); } return s; }, H = {
     left: R.first, last: null, said: 0, get on() { return R.on; },
     // (called off for now: something else was said, or you asked for something: the quiet begins again)
     quiet(k = 1) { H.left = Math.max(H.left, R.every * k * 0.5); },
     step(dt, f, { above = 0, busy = false } = {}) {
-      if (!R.on) return null; let now = null; const F = () => { now = typeof f === 'function' ? f() : f; if (!now.dark) beds = 0; return above < 0 ? first(now) || (bed.on(now) && beds < 1 ? bed : null) : next(now, (s) => s === bed && beds >= R.beds); }; since += dt;
+      if (!R.on) return null; let now = null; const F = () => { now = typeof f === 'function' ? f() : f; if (!now.dark) beds = 0; return above < 0 ? first(now) || (bed.on(now) && beds < 1 ? bed : null) : goesOn(now); }; since += dt;
       // (it has just become dark: that is said soon, however long the quiet was to be)
       if ((eye -= dt) <= 0) { eye = 3; const s = F(); if (dark === false && now.dark && s === bed) H.left = Math.min(H.left, R.soon); dark = !!now.dark; now = null; }
       // (what they asked for is done: what comes after it is said sooner, but never straight away)
-      if (asked && (looks -= dt) <= 0) { looks = 3; if (F()?.id !== asked) { asked = null; H.left = Math.min(H.left, Math.max(0, R.done - since)); } }
+      if (asked && (looks -= dt) <= 0) { looks = 3; F(); if (!stillOn(asked, now)) { asked = null; slow = 1; H.left = Math.min(H.left, Math.max(0, R.done - since)); } }
       if ((H.left -= dt) > 0) return null; if (busy) { H.left = Math.max(0, H.left); return null; }
       // (never the same words twice running, but after a long while: another way of saying it, or what comes after it, or nothing for now)
-      const s = F(), L = s && !(s.can && !s.can(now)) ? s.lines.filter((l) => (!l[2] || l[2](now)) && (l[0] + l[1] !== H.last || since > R.every * 1.6)) : []; if (!L.length) { H.left = R.every * 0.25; return null; } const [line, text] = L[H.said ? Math.floor(rand() * L.length) : 0]; H.last = line + text; H.said++; since = 0; if (s === bed) beds++; asked = s.id; H.left = R.every * (above > 0 || !now.axe ? 1 : R.alike) * (0.8 + 0.4 * rand()); return { id: s.id, line, text, go: s.go };
+      const s = F(), L = s && !(s.can && !s.can(now)) ? s.lines.filter((l) => (!l[2] || l[2](now)) && (l[0] + l[1] !== H.last || since > R.every * slow * 1.6)) : []; if (!L.length) { H.left = R.every * 0.25; return null; } const [line, text] = L[H.said ? Math.floor(rand() * L.length) : 0]; H.last = line + text; H.said++; since = 0; if (s === bed) beds++; if (asked) slow = Math.min(R.slowest, slow * R.slower); asked = s.id; told.set(s.id, (told.get(s.id) || 0) + 1); H.left = R.every * (above > 0 || !now.axe ? 1 : R.alike) * slow * (0.8 + 0.4 * rand()); return { id: s.id, line, text, go: s.go };
     },
   };
   return H;
