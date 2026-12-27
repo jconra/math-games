@@ -67,6 +67,8 @@ export const SOUNDS = {
   'paddle dips': { patch: 'DINO — PADDLE DIPS', ...wild(4, 45) }, 'paddle lifts': { patch: 'DINO — PADDLE LIFTS', ...wild(3, 30) }, 'paddle knocks': { patch: 'DINO — PADDLE KNOCKS', ...wild(4, 45) }, 'into canoe': { patch: 'DINO — FOOT IN CANOE', ...wild(4, 40) }, 'canoe scrapes': { patch: 'DINO — CANOE SCRAPES', ...going(4, 45) }, 'canoe runs': { patch: 'DINO — CANOE RUNS', ...going(3, 25) }, 'canoe lands': { patch: 'DINO — NOSE ON SAND', ...wild(4, 45) },
   // the torch (torch.js; 'torch burns': values: { speed }, 0 standing to 1 running), a drop of rain in any open flame, and the campfire's own burning (campfire.js)
   'torch lit': { patch: 'DINO — TORCH LIT', ...wild(3, 30) }, 'torch out': { patch: 'DINO — TORCH OUT', ...wild(3, 25) }, 'drop in fire': { patch: 'DINO — DROP IN FIRE', ...wild(2, 16) }, 'torch burns': { patch: 'DINO — TORCH BURNS', ...going(2, 18) }, 'campfire burns': { patch: 'DINO — CAMPFIRE BURNS', ...going(3, 45) },
+  // the dinosaur armour (armour.js): put on, taken off, its clatter on a running step, a blow that lands on it (danger.js)
+  'armour on': { patch: 'DINO — ARMOUR ON', ...wild(3, 20) }, 'armour off': { patch: 'DINO — ARMOUR OFF', ...wild(3, 20) }, 'armour steps': { patch: 'DINO — ARMOUR STEPS', ...wild(3, 18) }, 'blow on bone': { patch: 'DINO — BLOW ON BONE', ...wild(5, 50) },
   day: { patch: 'DINO — AIR DAY', g: 1, echo: 0 }, night: { patch: 'DINO — AIR NIGHT', g: 1, echo: 0 },
 };
 // WHAT YOUR PARTNER CAN SAY (S.say): the line bank the game's maker approved and the thirty after it, recorded in both voices, by what they are for (a name's own words, and when it was meant; empty: the words
