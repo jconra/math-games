@@ -3,13 +3,14 @@
 // itself dry, and is yours. The body is the island's own from its first moment (labs/dino/nests.js hatch, taming.js lead), so nothing is ever changed for another.
 //   const H = makeHatch(G, { I, L, babies, done(id) })      I: incubator.js; L: lift.js; babies: babies.js
 //   H.ready(b, dt)    each frame, an egg whose days are over: it rocks by itself      H.begin(b)   you stand at it: it hatches      H.on, H.t, H.stage, H.held (you cannot walk off now), H.wait(on): you went away: it waits for you; H.leave(): you were taken away from it when it was out
-//   H.heading  the way you are to stand; H.side  the side that is kept open      H.step(dt)        after everybody has been moved      H.look()   what you look at      H.film(dt)  the camera's place, eased in and out
+//   H.filmed  the eye is out there, not in your head      H.heading  the way you are to stand; H.side  the side that is kept open      H.step(dt)        after everybody has been moved      H.look()   what you look at      H.film(dt)  the camera's place, eased in and out
 import * as THREE from 'three';
 import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
 import { modelFor } from '../../labs/dino/models.js?v=4';
 import { makeShell } from './shell.js?v=1';
 import { lieOf } from './eggtime.js?v=1';
 import { CUE, stageOf, rock } from './hatchcue.js?v=1';
+import { ghost } from './light.js?v=3';
 import { pickSide, places, along, VIEW } from './hatchview.js?v=1';
 import { INCUBATOR as R, BABY } from './rules_eggs.js?v=1';
 
@@ -80,6 +81,8 @@ export function makeHatch(G, { I, L, babies, done }) {
       if (J.q && J.g) to.lerp(V.set(J.q.x, J.g.y + 0.22, J.q.z), w[2]);
     }
     const k = smooth(cam); camera.updateMatrixWorld(); V.copy(camera.position).lerp(eye, k); from.copy(camera.quaternion); M.lookAt(V, to, Y); Q.setFromRotationMatrix(M); camera.position.copy(V); camera.quaternion.copy(from).slerp(Q, k); camera.updateMatrixWorld();
+    // (through your own eyes there is nothing of you to be seen but your arms: from out here you are whole again)
+    if (view.own) { V.set(me.pos.x, me.drawnY + 1.5, me.pos.z); view.body = clamp((camera.position.distanceTo(V) - 0.4) / 0.22); ghost(me.c, view.body); }
   }
   return {
     ready, begin, step, get on() { return !!J; }, get b() { return J && J.b; }, get job() { return J; }, get t() { return J ? J.t : 0; }, get stage() { return J ? stageOf(J.t) : ''; }, get held() { return !!J && J.t >= CUE.burst; }, get id() { return J ? J.id : 0; }, wait(on) { if (J) J.wait = on; }, leave() { if (J) end(true); },
@@ -92,7 +95,7 @@ export function makeHatch(G, { I, L, babies, done }) {
       const reach = smooth(part(t, CUE.lift, CUE.up)), chest = L.chest(W, 0.34, 1.0), c = J.c && J.from ? J.c : V.set(J.q.x, J.q.y + low * 0.42, J.q.z), p = t < CUE.up ? { x: mix(chest.x, c.x, reach), y: mix(chest.y, c.y, reach), z: mix(chest.z, c.z, reach) } : c; L.to(dt, p, { wide: Math.max(0.16, J.long * 0.36), thick: low * 0.3, look: V.set(J.q.x, (J.q.y ?? c.y) + low * 0.7, J.q.z) }); return true;
     },
     // which way you are to look: at the incubator, and from when it lies at your chest, to the open side; and that side (your partner stands on the other)
-    get heading() { return J ? (J.t > CUE.arms - 0.2 ? J.P.heading : wrap(J.yaw + Math.PI)) : null; }, get side() { return J ? J.P.side : 0; },
+    get filmed() { return cam > 0.12; }, get heading() { return J ? (J.t > CUE.arms - 0.2 ? J.P.heading : wrap(J.yaw + Math.PI)) : null; }, get side() { return J ? J.P.side : 0; },
     look: () => (J ? (J.q && J.t > CUE.burst ? W.set(J.q.x, (J.q.y ?? isle.heightAt(J.q.x, J.q.z)) + 0.12, J.q.z) : J.at) : null),
   };
 }

@@ -28,7 +28,7 @@ export function makeKnock(G, { spot, slept = () => {} }) {
     // (before you are walked: a step back that you do not take yourself)
     before(dt) {
       if (!S) return null; if (S.ph === 'hit') {
-        S.t += dt; const k = 1 - (1 - clamp(S.t / H.secs)) ** 2, go = S.much * k - S.gone; S.gone += go; if (go > 1e-5) walls.move(me.pos, S.x * go, S.z * go);
+        S.t += dt; const k = 1 - (1 - clamp(S.t / H.secs)) ** 2, go = S.much * k - S.gone; S.gone += go; if (go > 1e-5 && G.ways.deck?.move(me.pos, S.x * go, S.z * go) == null) walls.move(me.pos, S.x * go, S.z * go);          // (up on the lookout: no further than its boards)
         if (S.t > H.secs && S.fell) K.fall(); else if (S.t > H.stagger) S = null; return S ? { move: NONE, run: false, yaw: view.yaw, clip: 'HitRecieve', clipSpeed: 1.15 } : null;
       }
       // (down on the knees and over: the fall is the kit's own; the last frame of it is held)

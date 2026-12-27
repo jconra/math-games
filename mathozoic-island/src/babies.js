@@ -79,7 +79,7 @@ export function makeBabies(G, { S, L, had = {}, last = {} }) {
     }
     if (J && J.state === 'up' && J.t > 0.55) end();
   }
-  function fed() { const id = J.id, n = J.n, m = T.of(id); let l = n; carry.inv.slots.forEach((q, i) => { if (l > 0 && q && q.id === 'berries') l -= takeOut(carry.inv, i, l)?.n || 0; }); carry.A.changed(); isle.nests.feed(id, n); const r = K.get(id); r.was = m?.kg ? pounds(m.kg) : r.was; carry.word('−' + n + (n === 1 ? ' berry' : ' berries')); G.saved(); }
+  function fed() { const id = J.id, n = J.n, m = T.of(id); let l = n; carry.inv.slots.forEach((q, i) => { if (l > 0 && q && q.id === 'berries') l -= takeOut(carry.inv, i, l)?.n || 0; }); const got = n - Math.max(0, l); if (!got) return; /* (counted as they are eaten: your partner may have had some meanwhile) */ carry.A.changed(); isle.nests.feed(id, got); const r = K.get(id); r.was = m?.kg ? pounds(m.kg) : r.was; carry.word('−' + got + (got === 1 ? ' berry' : ' berries')); G.saved(); }
   // about this very baby, while it eats
   function question(r) { const m = T.of(J.id), lb = Math.max(2, m.kg ? pounds(m.kg) : 20), F = { name: m.called || m.name, wants: Math.max(2, Math.min(20, J.wants)), given: J.n, lb, was: r.was && r.was < lb ? r.was : 0, meals: 2 }, q = askBaby(F, { grade: G.grade(), last: last.baby }), j = J; last.baby = q.id; play('card opens'); ask.open({ at: V.set(r.q.x, isle.heightAt(r.q.x, r.q.z), r.q.z).clone(), up: 1.3, wide: 0.7, who: () => (view.own ? null : me.pos), to: { x: me.pos.x, z: me.pos.z }, q, pick: (i, how) => play(how.right ? 'right' : 'wrong'), left: () => { play('card shuts'); if (J === j) end(); }, done: () => { play('card shuts'); if (J === j) { j.t = Math.max(j.t, BABY.eats - 0.8); } } }); }
 

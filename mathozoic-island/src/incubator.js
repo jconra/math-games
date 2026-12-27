@@ -31,7 +31,7 @@ export function makeIncubator(G, S, E) {
   }
   const bits = (b) => b.obj?.userData.inc, bowl = (b, out = V3(0, 0, 0)) => { const e = eggOf(b), [x, y, z] = R.bowl, q = e && EGGS[e.kind], tall = q ? q.long * Math.cos(lieOf(e.kind)) * 0.5 + q.wide * 0.5 * Math.sin(lieOf(e.kind)) : 0.1; return b.to(x, UP + y + Math.max(0.045, tall * 0.94), z, out); };
   // (where you stand at it: before it; where a trunk or a rock is in the way there, a little to the side of that, or at the side of it that is free. Looked for anew only while you are away from it)
-  const fronts = new Map(), SPOTS = [[R.bowl[0], EGG.front], [0.3, EGG.front], [-0.36, EGG.front], [EGG.front + 0.08, R.bowl[2]], [-EGG.front - 0.08, R.bowl[2]], [R.bowl[0], -EGG.front]];
+  const fronts = new Map(), SPOTS = [[R.bowl[0], EGG.front], [0.3, EGG.front], [-0.36, EGG.front], [0.87, R.bowl[2]], [-0.89, R.bowl[2]]];
   function front(b) {
     const was = fronts.get(b.id); if (was && (was.at > performance.now() - 3000 || Math.hypot(b.x - me.pos.x, b.z - me.pos.z) < 2.6)) return was; const L = G.ways.near(b.x, b.z).filter((s) => !s.low && Math.hypot(s.x - b.x, s.z - b.z) > 0.75), e = b.to(R.bowl[0], 0, R.bowl[2], V3(0, 0, 0)); let got = null;
     for (const [u, w] of SPOTS) { const p = b.to(u, 0, w, V3(0, 0, 0)), q = { x: p.x, z: p.z, heading: Math.atan2(e.x - p.x, e.z - p.z), at: performance.now() }; got ||= q; if (!L.some((s) => inside(s, q.x, q.z, 0.36)[0] > 0)) { got = q; break; } } fronts.set(b.id, got); return got;

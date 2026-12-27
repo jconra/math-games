@@ -18,7 +18,7 @@ import { listOf } from './batch.js?v=2';
 import { hop, HOP } from './hop.js?v=1';
 import { word } from './say.js?v=2';
 
-const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 }, BOX = { x: -0.6, z: 0.12, w: 0.74, d: 1.16, h: 0.44 }, SIZE = { ore: 0.2, copperore: 0.2, sulfur: 0.17 }, DUST = { iron: [[0.7, 0.56, 0.49], [0.42, 0.2, 0.12]], copper: [[0.62, 0.7, 0.66], [0.32, 0.5, 0.42]], sulfur: [[0.8, 0.76, 0.58], [0.75, 0.68, 0.35]] };
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 }, BOX = { x: -0.6, z: 0.12, w: 0.74, d: 1.16, h: 0.44 }, SIZE = { ore: 0.2, copperore: 0.2, sulfur: 0.17 }, DUST = { iron: [[0.58, 0.45, 0.39], [0.42, 0.2, 0.12]], copper: [[0.52, 0.61, 0.57], [0.32, 0.5, 0.42]], sulfur: [[0.74, 0.7, 0.5], [0.75, 0.68, 0.35]] };
 const of = BUILDINGS.miner.of, some = (a, b) => a + Math.random() * (b - a);
 
 export async function make(G) {
@@ -66,9 +66,9 @@ export async function make(G) {
     if (M.state === 'off') { front(b, 0.8, 1.2, 0, M.goal); M.aim = -0.15; M.rate = 2.4; M.want = [0, 0, 0, 0.3]; M.spins = 0; go(M, 'wakes', 1.5); return; }
     if (M.state === 'wakes') { if (M.t < 0.75) { M.want[3] = -0.25; M.spins = 18; } if (M.t <= 0) next(b, s); return; }
     if (M.state === 'comes') { if (M.t <= 0 || M.tip.distanceTo(M.goal) < 0.03) { M.deep += some(0.01, 0.025); back(b, -Math.min(0.1, M.deep)); M.rate = some(9, 16); M.spins = 34; go(M, 'in', some(0.45, 1.7)); M.hit = false; M.puff = 0; M.want[0] = 0.045; } return; }
-    if (M.state === 'in') {          // (the dust: paler than the rock and off its face, or it is not seen before it at all)
-      const p = [M.spot.x, M.spot.y, M.spot.z], { f } = frame(b), g = floor(M.x - f[0] * 0.8, M.z - f[1] * 0.8), B = isle.felled?.bits; if (!M.hit) { if ((M.tip.x - p[0]) * f[0] + (M.tip.z - p[2]) * f[1] > 0.012) { if (M.t < 0.2) M.t = 0.2; return; } M.hit = true; B?.puff({ at: [p[0] + f[0] * 0.16, p[1], p[2] + f[1] * 0.16], r: 0.13, n: 5, colour: dust, chips: 7, chip, ground: g, push: 0.3 }); }
-      M.bite = 1; sounds.keep?.(b.id + 'drill', 'drill grinds', { at: M.tip.clone() }); if ((M.puff -= dt) <= 0) { M.puff = some(0.1, 0.26); B?.puff({ at: [p[0] + f[0] * 0.14, p[1] - 0.03, p[2] + f[1] * 0.14], r: 0.1, n: 2, colour: dust, chips: Math.random() < 0.6 ? 2 : 0, chip, ground: g, push: 0.16 }); back(b, -Math.min(0.1, M.deep + some(-0.012, 0.012))); }
+    if (M.state === 'in') {          // (the dust drifts off the face; so little that the bit is seen turning in it)
+      const p = [M.spot.x, M.spot.y, M.spot.z], { f } = frame(b), g = floor(M.x - f[0] * 0.8, M.z - f[1] * 0.8), B = isle.felled?.bits; if (!M.hit) { if ((M.tip.x - p[0]) * f[0] + (M.tip.z - p[2]) * f[1] > 0.012) { if (M.t < 0.2) M.t = 0.2; return; } M.hit = true; B?.puff({ at: [p[0] + f[0] * 0.16, p[1], p[2] + f[1] * 0.16], r: 0.11, n: 2, colour: dust, chips: 6, chip, ground: g, push: 0.3 }); }
+      M.bite = 1; sounds.keep?.(b.id + 'drill', 'drill grinds', { at: M.tip.clone() }); if ((M.puff -= dt) <= 0) { M.puff = some(0.2, 0.5); B?.puff({ at: [p[0] + f[0] * 0.14, p[1] - 0.03, p[2] + f[1] * 0.14], r: 0.08, n: 1, colour: dust, chips: Math.random() < 0.6 ? 2 : 0, chip, ground: g, push: 0.16 }); back(b, -Math.min(0.1, M.deep + some(-0.012, 0.012))); }
       if (M.t <= 0) { M.left--; back(b, some(0.05, 0.12)); M.rate = 6; M.spins = 9; M.want[0] = 0; go(M, 'out', some(0.22, 0.6)); if (M.left <= 0 && M.due > 0) { M.due--; falls(b, s); } } return;
     }
     if (M.state === 'out') { if (M.t <= 0) { if (M.left > 0) go(M, 'comes', 0); else { M.spins = 0; go(M, 'wait', Math.random() < 0.3 ? some(1.2, 2.4) : some(0.2, 0.9)); } } return; } if (M.t <= 0) next(b, s);
