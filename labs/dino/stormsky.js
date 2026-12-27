@@ -9,7 +9,7 @@ export const SKY_GLSL = one(one(SKY, HEAD, HEAD + '  uniform vec4 stormLow, stor
     if (stormLow.x > 0.0 && dir.y > 0.005) {
       float k = stormLow.x * smoothstep(0.02, 0.2, dir.y), lump = 0.45;
       if (cloudOn > 0.5) { vec2 q = (from.xz - cloudShift + dir.xz * (700.0 - from.y) / max(dir.y, 0.03)) / 1900.0 + vec2(1.0, 0.4) * stormLow.y * 0.012; float w = skyF(q * 1.7 + 4.0); lump = smoothstep(0.36, 0.62, skyF(q + w * 0.9) * 0.72 + skyF(q * 3.1 + w * 1.3 + 9.0) * 0.28); }          // (the page's clouds off: an even grey)
-      col *= 1.0 + k * (0.22 - 0.66 * lump); if (stormBolt.w > 0.0) { float b = max(dot(dir, stormBolt.xyz), 0.0), b2 = b * b, b4 = b2 * b2, b16 = b4 * b4; b16 *= b16; col += stormBoltCol * stormBolt.w * (b4 * 0.16 + b16 * 0.3 + b16 * b16 * b16 * 0.75) * (1.3 - 1.05 * lump); }
+      col *= 1.0 + k * (0.22 - 0.66 * lump); if (stormBolt.w > 0.0) { float b = max(dot(dir, stormBolt.xyz), 0.0), b2 = b * b, b4 = b2 * b2, b16 = b4 * b4; b16 *= b16; col += stormBoltCol * stormBolt.w * (b4 * 0.16 + b16 * 0.3 + b16 * b16 * b16 * 0.45) * (1.3 - 1.05 * lump); }
     }
 `);
 export function makeStormSky(how) {

@@ -1,11 +1,12 @@
 // THE STATIONS' OWN QUESTIONS: one for a building, about what it takes, and one for a batch, about what goes into it. A stand-in in this one file, as fencesum.js is for the fence: each sum
 // has the very numbers of what is in front of the child. Plain arithmetic, no page (tests/stationsum.test.mjs); the pictures are the lab's (labs/holo-ui/askpics.js).
 //   askBuild({ name, of, have }, { grade, rand })                                -> Q, as labs/holo-ui/ask.js shows one      of: { id: n }; have(id): how many you can put in
+//   holds(Q, have)       is a building's question that was put away still true of what you have
 //   askBatch({ id, of, gives, burns, n, have, title }, { grade, rand })          -> Q         n: how many times over it is made
 //   kindFor(kinds, grade)      the hardest that fits these numbers and is no harder than `grade` (the school guide's scale: 0 kindergarten, 10 first grade, 20 second ... 50 fifth)
-import { ITEMS } from './goods.js?v=2';
+import { ITEMS } from './goods.js?v=3';
 import { workOf } from '../../mathwood-valley/src/math/longwork.js';
-import { many, word, much, a as an } from './say.js?v=1';
+import { many, word, much, a as an } from './say.js?v=2';
 
 const range = (n) => Array.from({ length: n }, (_, i) => i), whole = (v) => Number.isInteger(v), lb = (id) => ITEMS[id]?.lb ?? 0, sum = (L) => L.reduce((x, y) => x + y, 0), Cap = (s) => s[0].toUpperCase() + s.slice(1), AGAIN = 'Count them again.';
 // ---- the steps of Help ---- (small ones to count, bigger ones on Mathwood's worked board; the last never says the answer)
@@ -39,8 +40,10 @@ export function askBuild({ name, of, have = () => 0 }, { grade = 0, rand = Math.
     weight: () => { const P = W.slice(0, 3).map(([k2, m]) => [k2, m, m * lb(k2)]), total = sum(P.map((p) => p[2])), help = P.map(([k2, m, w]) => times(m, lb(k2), `The ${word(k2, m)}: ${m} of them, ${lb(k2)} pounds each.`, false)); let so = P[0][2]; P.slice(1).forEach((p, i) => { help.push(added(Math.max(so, p[2]), Math.min(so, p[2]), 'Put the pounds together.', i === P.length - 2)); so += p[2]; });
       return { lines: [P.map(([k2, m]) => `${many(k2, m)} at ${lb(k2)} pounds`).join(', ') + ':', 'how many pounds in all?'], right: total, unit: 'pounds', pic: { type: 'rows', rows: Math.min(12, P[0][1]), per: Math.min(12, lb(P[0][0])), thing: 'block' }, slips: [[total - P[P.length - 1][2], `The ${word(P[P.length - 1][0], 2)} were left out.`], [P[0][2], `Those are only the ${word(P[0][0], 2)}.`], [total + 10, 'That is ten too many.'], [total - 10, 'Ten were missed.'], [sum(P.map((p) => p[1] + lb(p[0]))), 'Each one has its pounds: times, not plus.']], help }; },
     part: () => { const [t, d] = part, one = n / d; return { lines: [`${A} takes ${many(id, n)}. ${t}/${d} of them are in:`, 'how many are still to come?'], right: n - one * t, unit: all, pic: { type: 'rows', rows: d, per: one, thing: 'block' }, slips: [[one * t, 'Those are the ones that are in.'], [n - t, `That is ${t} of them, not ${t}/${d}.`], [n - d, `That takes ${d} away. Share them into ${d} parts.`], ...near(n - one * t)], help: [shared(n, d, `Share the ${n} into ${d} parts. How many in a part?`, false), d - t === 1 ? taken(n, one * t, `${t} parts are in: ${one * t}. Take them away.`, true) : times(d - t, one, `${d - t} parts are still to come, ${one} in each.`, true)] }; },
-  }; return put(k, title, Q[k](), rand);
+  }; const q = put(k, title, Q[k](), rand); if (k === 'more' || k === 'left') q.had = [id, h]; return q;
 }
+// a question put away and looked at again: does it still say what you have?
+export const holds = (q, have) => !q.had || have(q.had[0]) === q.had[1];
 
 // ---- a batch ----
 export function askBatch({ id, of, gives = 1, burns = null, n, have = () => 0, title }, { grade = 0, rand = Math.random, kind = null } = {}) {

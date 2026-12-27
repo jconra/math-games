@@ -9,12 +9,12 @@ import { makeCrate } from '../../labs/holo-ui/inventory.js?v=9';
 import { Panel } from '../../labs/holo-ui/holo.js?v=5';
 import { drawFrame, drawButton, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write } from '../../labs/holo-ui/type.js?v=3';
-import { store, add, take as takeSlot, weight, count } from '../../labs/holo-ui/logic.js?v=7';
-import { ITEMS } from './goods.js?v=2';
+import { store, weight, count } from '../../labs/holo-ui/logic.js?v=7';
+import { ITEMS } from './goods.js?v=3';
 import { KINDS } from './kinds.js?v=1';
-import { wants } from './stores.js?v=1';
-import { HOLDS, SLOTS, raw, boxOf, listOf, putAll, takeFor } from './batch.js?v=2';
-import { many } from './say.js?v=1';
+import { wants } from './stores.js?v=2';
+import { HOLDS, SLOTS, raw, boxOf, listOf, putAll, takeFor, some as over } from './batch.js?v=2';
+import { many } from './say.js?v=2';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -32,7 +32,7 @@ export function joinCrates(S) {
   function shut() { asked = false; if (!H.P.want) return; H.P.show(false); bar.show(false); H.P.setHot(null); drag = null; if (cur) play('crate shuts', cur.b.to(0, 0.8, 0)); }
   function flew(out, into) { const L = Object.entries(out).map(([id, n]) => ({ id, n, from: into ? null : cur })); if (!L.length) return false; const c = cur; S.fly(L, () => (into ? c.b.to(0, 0.8, 0) : me.c.bones.WristL.getWorldPosition(new THREE.Vector3()))); A.changed(); return true; }
   function all() { if (!cur) return; const out = putAll(carry.inv, cur.box), some = Object.keys(out).length; if (some) flew(out, true); else saysNext(carry.inv.slots.some((q) => q && raw(q.id)) ? noMore() : 'Nothing to put in'); }
-  function act(r) { if (r.act === 'all') all(); else if (r.act === 'next') { const b = next(); if (b && !flew(takeFor(wants(b.K.of, b.put), cur.box, carry.inv), false)) saysNext('Too heavy to carry more'); } else if (r.slot != null) H.click(r); }
+  function act(r) { if (r.act === 'all') all(); else if (r.act === 'next') { const b = next(); if (b && !flew(takeFor(wants(b.K.of, b.put), cur.box, carry.inv, carry.fits), false)) saysNext('Too heavy to carry more'); } else if (r.slot != null) { const q = r.key !== 'you' && carry.beam.busy && cur.box.slots[r.slot]; if (q) some(r, q.n); else H.click(r); } }          // (while things are still on their way up the beam, their room is promised)
 
   S.kind('crate', { ...KINDS.crate, reach: 1.7, lens: 0.83,
     at(b) { boxes.set(b.id, { b, box: boxOf(b.data), flash: 0 }); }, gone(b) { const c = boxes.get(b.id); if (cur === c) shut(); boxes.delete(b.id); }, empty: (b) => (weight(boxes.get(b.id)?.box || EMPTY) > 0 ? 'Empty the crate first' : null),
@@ -45,10 +45,10 @@ export function joinCrates(S) {
   // (dragged off its slot: the further the more, one for every fifth of the way over)
   canvas.addEventListener('pointermove', (e) => { mouse = e.pointerType === 'mouse' ? spot(e) : null; if (!drag || e.pointerId !== drag.id) return; e.stopImmediatePropagation(); const [x, y] = spot(e), r = drag.r; if (!r || r.slot == null) return; const s = r.key === 'you' ? carry.inv : cur.box, q = s.slots[r.slot], d = Math.hypot(x - drag.x, y - drag.y); if (!q) return; const n = d < 14 ? 0 : clamp(1 + Math.floor((d - 14) / Math.max(7, 160 / q.n)), 1, q.n); if (n !== drag.n) { drag.n = n; note = n ? (r.key === 'you' ? 'Put in ' : 'Take ') + many(q.id, n) : ''; noteT = 9; bar.dirty = true; } }, true);
   for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(k, (e) => { if (!drag || e.pointerId !== drag.id) return; e.stopImmediatePropagation(); const d = drag; drag = null; if (k !== 'pointerup' || !d.r) { note = ''; bar.dirty = true; return; } if (d.n && d.r.slot != null) { note = ''; bar.dirty = true; some(d.r, d.n); return; } const [x, y] = spot(e), h = find(x, y, 6); if (h && h.r && h.r.id === d.r.id) act(h.r); }, true);
-  function some(r, n) { const from = r.key === 'you' ? carry.inv : cur.box, to = r.key === 'you' ? cur.box : carry.inv, q = from.slots[r.slot]; if (!q) return; const m = add(to, q.id, n); if (m) { takeSlot(from, r.slot, m); A.changed(); } if (m < n) saysNext(r.key === 'you' ? noMore() : 'Too heavy to carry more'); }
+  function some(r, n) { const from = r.key === 'you' ? carry.inv : cur.box, to = r.key === 'you' ? cur.box : carry.inv, q = from.slots[r.slot]; if (!q) return; const m = over(from, r.slot, n, to, to === carry.inv ? carry.fits : undefined); if (m) A.changed(); if (m < n) saysNext(r.key === 'you' ? noMore() : 'Too heavy to carry more'); }
 
   const X = new THREE.Vector3(); S.crate = {
-    H, bar, open, shut, all, guest(c) { asked = false; open(c); }, get up() { return !!H.P.want; }, get at() { return cur; }, put: () => put,
+    H, bar, open, shut, all, guest(c) { asked = false; open(c); }, away() { shut(); wait = -1.5; }, above(dt) { if (!H.P.group.visible && !bar.group.visible) return; H.update(dt, camera); bar.update(dt); }, get up() { return !!H.P.want; }, get at() { return cur; }, put: () => put,
     step(dt) {
       const t = gather.near, c = t && t.kind === 'station' ? boxes.get(t.id) : null, busy = S.page?.on || S.job || gather.busy || gather.ask.isOpen || carry.open || G.base.up, tall = carry.A.W < 700; if (noteT > 0 && (noteT -= dt) <= 0) { note = ''; bar.dirty = true; }
       // (it rises when you have stood by it a moment, and goes as you walk on)
