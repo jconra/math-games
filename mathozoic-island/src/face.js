@@ -1,11 +1,11 @@
 // SOMEONE FROM HOME, IN LIGHT: the head and shoulders of one of the people round the table (cast.js), made by the same crew kit and moving as they do, but thrown up as the holograms are:
 // their edges bright, the rest a breath, thin lines running up. Drawn twice from the same bones: once for its depth only, so that nobody is seen through, then its light.
-//   const F = await makeFace({ lib, id: 's1' })    F.group; F.show(on), F.place(feet, heading), F.step(dt, { look, speak }): look: a point of the world
+//   const F = await makeFace({ lib, id: 's1' })    F.group; F.show(on), F.place(feet, heading, cut) (cut: how high over the feet the light begins), F.step(dt, { look, speak }): look: a point of the world
 import * as THREE from 'three';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { HU, LIGHT } from '../../labs/holo-ui/holo.js?v=5';
 import { recipeOf } from './cast.js?v=4';
-import { stander } from './people.js?v=9';
+import { stander } from './people.js?v=10';
 
 const V = `#include <common>
 #include <skinning_pars_vertex>
@@ -34,7 +34,7 @@ export async function makeFace({ lib, id = 's1' }) {
   const group = new THREE.Group(); group.add(c.root); group.visible = false; let want = 0;
   return { group, c, u, show(on) { want = on ? 1 : 0; if (on) group.visible = true; }, get open() { return u.uOpen.value; },
     // (their feet, in the world, and the way they face: never through the group, for the head and the eyes turn by places in the world)
-    place(at, heading) { c.root.position.copy(at); c.root.rotation.set(0, heading, 0); u.uFoot.value = at.y; },
+    place(at, heading, cut = 1.22) { c.root.position.copy(at); c.root.rotation.set(0, heading, 0); u.uFoot.value = at.y; u.uCut.value = cut; },
     step(dt, { look = null, speak = false } = {}) { const o = u.uOpen.value; u.uOpen.value = o < want ? Math.min(1, o + dt / 0.6) : Math.max(want, o - dt / 0.3); group.visible = u.uOpen.value > 0; if (!group.visible) return; u.uSay.value = speak ? 1 : 0; S.step(dt, { look, do: speak ? 'speak' : null }); },
     dispose() { group.removeFromParent(); c.dispose?.(); for (const m of lights.values()) m.dispose(); first.dispose(); } };
 }

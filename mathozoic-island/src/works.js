@@ -7,7 +7,7 @@ import { makeFire } from '../../shared/fire/fire.js';
 import { KINDS, worn, file } from './kinds.js?v=2';
 import { LAB } from './rules_things.js?v=4';
 import { many, word, list as said } from './say.js?v=3';
-import { joinSawmill } from './sawmill.js?v=1';
+import { joinSawmill } from './sawmill.js?v=2';
 import { FIRES } from './quality.js?v=13';
 import { works, coming, lying, holding, rowsFor } from './batch.js?v=3';
 

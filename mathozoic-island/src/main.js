@@ -34,17 +34,17 @@ import { makeDoor, offer, DOOR } from './door.js?v=3';
 import { makeHands } from './hand.js?v=1';
 import { makeSlope } from './slope.js?v=1';
 import { setHold } from '../../pi-nebula/src/moves.js';
-import { makePeople, turnTo } from './people.js?v=9';
+import { makePeople, turnTo } from './people.js?v=10';
 import { makeView, VIEW } from './view.js?v=4'; import { CAM } from '../../pi-nebula/src/chase.js'; import { makeTalkView, headingFor } from './talkview.js?v=1';
 import { makeSigns } from './signs.js?v=7';
-import { makeSounds, throughDoor } from './sounds.js?v=11';
+import { makeSounds, throughDoor } from './sounds.js?v=12';
 import { makeFeet, surfaceOf } from './feet.js?v=2';
 import { partOf, makeShade, ghost } from './light.js?v=3';
 import { makeCarry, nameOf } from './carry.js?v=12';
 import { RULES } from './rules.js?v=10';
 import { openSave, makeSaver } from './save.js?v=8';
 import { makeGather } from './gather.js?v=17';
-import { STAGE, MELT } from './stage.js?v=4'; import { makeLight } from './scare.js?v=2'; import { openSettings } from './settings.js?v=1';
+import { STAGE, MELT } from './stage.js?v=5'; import { makeLight } from './scare.js?v=2'; import { openSettings } from './settings.js?v=1';
 // (who the two of you are, and up from the table: the start menu's)
 import { CAST, other } from './cast.js?v=4'; import { wayFrom, narrow, aroundTable } from './chairs.js?v=2'; import { makeRising } from './rising.js?v=2';
 
