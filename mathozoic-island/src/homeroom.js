@@ -11,7 +11,7 @@ import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { SIT, leanOf } from '../../pi-nebula/src/seatsteps.js';
 import { setHold } from '../../pi-nebula/src/moves.js';
-import { settle } from './people.js?v=12';
+import { settle } from './people.js?v=13';
 import { EVERYONE, CAST, recipeOf } from './cast.js?v=6';
 import { ghost, makeShade, partOf } from './light.js?v=3';
 import { LOOKS, SHEET } from './slidepaint.js?v=7';
@@ -94,6 +94,7 @@ export function makeRoom({ G, S, world, front, fill }) {
   let warm = null, isWarm = false; const frame = () => new Promise((r) => requestAnimationFrame(r));
   function ready() {
     return warm ||= (async () => {
+      await lab.whole?.();          // (a saved game: the building as it was before the ball, main.js OVER)
       const seen = new Set(), done = new Set(); async function all(root) {
         const ones = []; root.traverse((o) => { if (!o.isMesh && !o.isPoints && !o.isLine) return; const k = [].concat(o.material).map((m) => m.uuid).join() + (o.isInstancedMesh ? 'i' : '') + (o.isSkinnedMesh ? 's' : ''); if (!seen.has(k)) { seen.add(k); ones.push(o); } });
         for (const o of ones) {

@@ -101,6 +101,20 @@ picture for more than a second: the flora library's bark (about 2.7 s in), the p
 - **`?at=`, `?quick` and `?hold` have no slides**: `main.js` at once, behind the turning rings. When the island and the rooms are ready and
   the pictures come quickly the wait lifts (`behindTheWait`), on a slow machine 20 seconds after the rooms are ready all the same
 
+### What keeps the wait short
+
+- **The long sums that need no three.js are made by workers** (`labs/dino/ahead.js`, at most four, fewer on a small processor or in Potato): where every plant stands, the
+  leaves' and the bark's pictures, each plant grown, the water's and the ground's pictures, the fire's; and which boxes of the lab are filled (`labs/wormhole/voxelwork.js`). Each
+  has its maker on the page too, so where there is no worker nothing is missing, it only takes longer. A worker has no import map: what it loads may name no three.js (a test looks)
+- **The graphics card is waited for without the page standing still** (`labs/dino/gpuwait.js`): every program asked for before it is needed and in one go, and `done` instead of reading
+  a pixel back. A new thing that is drawn for the first time while the game runs should ask with `programs` first (`stations.js` `shown`)
+- **All the code is asked for in one go**, in a saved game once the first picture is up, in a new one when the people sit at the table (their files are wanted sooner): the list `rest` in `index.html`, kept by `tools/tags.mjs` as the first one is. The animals' models (37 MB)
+  and, in a saved game, the files of the two of you are asked for at the start too
+- **A saved game makes the lab only as it is left after the experiment** (`main.js` `OVER`, `lab.js` `over`); the whole one, which only the way home shows again, is made some seconds after
+  you are out (`lab.whole`), or first of all where the way is open already
+- Nothing is kept on the machine but what the browser keeps of the files by itself
+- `?glsl=1` has the graphics card's own messages looked at (`0`: not): players' games do not ask, headless browsers do. `__game.isle.aside` says which sums came to nothing (`missed`) and when each was there (`log`)
+
 ## Who you are
 
 The people round the conference table are who you can be. On "Who are you today?" the view draws back to all of them, each one's name and title over their head
@@ -467,6 +481,8 @@ sills, posts or stones that reach down to the slope (`labs/dino/built.js` `isle.
 P (or the pack's Plan) asks every part to step aside before the view rises: `aside()` on what a part's `make(G)` gives back shuts its page, puts its question away, lets go of the hands, at once; what was paid for is finished or
 given back; it gives `true` if there was something open, which then has 0.3 s to fold. After it the part's `busy` has to be over: the view never rises under a page or a question, and what cannot be let go is waited for, 4 s at most, then
 P is forgotten. `holds` is `true` while there must be no view from above at all (at home, on the way through, waking up). In the saddle the view rises at once (`lifted`): the animal stands still with the island.
+
+A saved game's picture opens once what you built within 90 m stands there (`main.js` `standing`, `stations.js` `stands`; 1.5 s at most). It does not wait for the other parts: they come in the second after it.
 
 ### Adding a building
 

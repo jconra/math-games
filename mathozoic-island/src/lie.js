@@ -2,7 +2,7 @@
 // those of labs/dino/loosework.js, one to a corner here instead of worked out in a shader, with the moss it puts on what is turned up to the sky). For ground.js, which has a handful of them at the most.
 //   LIES[id]   the sizes they come in, metres        lieOf(id, seed, k, p, heightAt) -> { geo, at (from the heap's own middle), q, size }: the k-th of a heap at p        lieMaterial()
 import * as THREE from 'three';
-import { shapesOf, poseOf, PART } from '../../labs/dino/looseshape.js?v=3';
+import { shapesOf, poseOf, PART } from '../../labs/dino/looseshape.js?v=4';
 
 export const LIES = { stone: [0.18, 0.12, 0.23], stick: [0.92, 0.84, 1.0], vine: [0.76, 0.7, 0.8] };
 const MOSS = { [PART.rock]: ['#28301a', '#525f30', 0.85], [PART.bark]: ['#2f361c', '#56613a', 0.55] };

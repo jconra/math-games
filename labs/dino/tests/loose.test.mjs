@@ -1,10 +1,10 @@
 // What lies loose on the island (slice 4): the plain rules (loose.js), the shapes (looseshape.js), what is taken and kept (gather.js). No page.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url'; import path from 'node:path';
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
-import { plantJungle, drawnHeight, KINDS } from '../jungle.js?v=9';
+import { plantJungle, drawnHeight, KINDS } from '../jungle.js?v=10';
 import { inClearing, LANDING } from '../clearing.js?v=2';
-import { makeLoose, laysOut, onBar, thicker, THICK, SIZE, WADE, KINDS3, SHAPES } from '../loose.js?v=3';
-import { shapesOf, poseOf, shapeOf, turned } from '../looseshape.js?v=3';
+import { makeLoose, laysOut, onBar, thicker, THICK, SIZE, WADE, KINDS3, SHAPES } from '../loose.js?v=4';
+import { shapesOf, poseOf, shapeOf, turned } from '../looseshape.js?v=4';
 import { makeStore, looseKind, looseId, DAYS, WOOD, VERSION } from '../gather.js?v=5';
 import { inStone } from '../rock.js?v=3';
 import { onFoot } from '../landing.js?v=1';

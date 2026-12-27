@@ -7,10 +7,10 @@ import * as THREE from 'three';
 import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=7';
 import { drawFrame, drawTab, drawButton, INK, glow } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
-import { fit } from '../../labs/holo-ui/inventory.js?v=13';
-import { hang, lowTabs, lowButton, SMALL, tabRow } from '../../labs/holo-ui/low.js?v=2';
+import { fit } from '../../labs/holo-ui/inventory.js?v=14';
+import { hang, lowTabs, lowButton, SMALL, tabRow } from '../../labs/holo-ui/low.js?v=3';
 import { wireOf } from '../../labs/holo-ui/figure.js?v=5';
-import { Body } from '../../labs/dino/bodies.js?v=20';
+import { Body } from '../../labs/dino/bodies.js?v=21';
 import { TAME } from './rules_tame.js?v=6';
 
 const TAB = ['tab:animals', 'Animals'], WIDE = [712, 432], TALL = [424, 640];

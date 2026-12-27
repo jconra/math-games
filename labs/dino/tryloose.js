@@ -1,7 +1,7 @@
 // WHAT LIES LOOSE, ON THE TRY PAGE (Mathozoic Island, slice 4): the window for the stones, sticks and vines on the ground: seen or not, how thick each kind lies on each
 // kind of ground (loose.js THICK, turned live), the glint, what is within reach of the walker, and one taken by walking up to it and pressing E. What the island
 // does with it is isle.near().loose, isle.take and isle.loose (README.md); this is only a lab's way of asking.
-import { THICK, thicker } from './loose.js?v=3';
+import { THICK, thicker } from './loose.js?v=4';
 
 const REACH = 1.6;          // (metres: a step and an arm; the hologram lab's REACH)
 const ROWS = [['stone', 'On bare rock', ['rock']], ['stone', 'Below cliffs', ['cliff', 'scree']], ['stone', 'By streams', ['bed', 'bank']], ['stone', 'Round boulders', ['boulder']], ['stone', 'In soil and sand', ['soil', 'sand']], ['stick', 'Under a tree', ['under']], ['stick', 'Under a palm', ['palm']], ['vine', 'In damp woods', ['damp']], ['vine', 'Under a hung tree', ['under']]];

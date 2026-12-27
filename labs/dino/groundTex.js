@@ -15,7 +15,7 @@
 //   (water: DINO SEA 1, water.js's: the sea's floor and the sea's edge drawn from its sums; without it neither)
 // `?ground=0` in the address leaves the ground plain (terrain.js does not dress it), to compare.
 import * as THREE from 'three';
-import { ratioTile, meadowTile, paintSand, paintStrata, paintNoise, packTiles, RATIO } from './groundPaint.js?v=1';
+import { tileSteps, PHOTOS, RATIO } from './groundPaint.js?v=2';
 import { looks } from './land.js?v=7';
 import { WET, WET_GLSL, RAIN_GLSL } from './wet.js?v=2';
 
@@ -195,7 +195,7 @@ const FRAG_NORMAL = `
 #endif
 `;
 
-export function makeGroundLook({ renderer, tier = 'normal', base = new URL('./ground/', import.meta.url).href, sea = 0, water = null, breathe = async () => {} } = {}) {
+export function makeGroundLook({ renderer, tier = 'normal', base = new URL('./ground/', import.meta.url).href, sea = 0, water = null, breathe = async () => {}, tiles = null } = {}) {          // (tiles: a promise of the very tiles below, made by a worker (aheadworker.js), or of nothing)
   const grey = () => dataTex(new Uint8Array([85, 85, 85, 128]), 1, 1);   // (a stand-in until the tiles are made: the average, flat)
   const C = looks();
   const U = {
@@ -206,17 +206,12 @@ export function makeGroundLook({ renderer, tier = 'normal', base = new URL('./gr
   const aniso = () => Math.min(renderer.capabilities.getMaxAnisotropy(), t === 2 ? 8 : t === 1 ? 4 : 1);
   // (the tiles: the photo ones made into ratios, the painted ones painted, a packed one for Potato; ~0.3 s on a desktop)
   const ready = (async () => {
-    const [med, dry, dirt, litter, stone] = await Promise.all(['grassMed', 'grassDry', 'dirt', 'forest', 'rocks'].map((f) => pixels(base + f + '.jpg')));
-    const w = med.w, a = aniso();
-    // (breathe: waits for a frame when this one has had enough (island.js), so the tiles are made one at a time)
-    const tile = async (f) => { const v = f(); await breathe(); return v; };
-    const mix = await tile(() => meadowTile(med.data, dry.data, w)), meadow = await tile(() => ratioTile(mix, w, w)), rd = await tile(() => ratioTile(dirt.data, w, w)), rl = await tile(() => ratioTile(litter.data, w, w)), rs = await tile(() => ratioTile(stone.data, w, w));
-    const sand = await tile(() => paintSand(256)), strata = await tile(() => paintStrata(512)), noise = await tile(() => paintNoise(256));
-    // (Potato's packed tile: meadow, stones, sand, and the rock's beds, each brightness in its own channel, at the meadow's size)
-    const up = (src, from, to) => { const o = new Uint8Array(to * to * 4); for (let y = 0; y < to; y++) for (let x = 0; x < to; x++) { const s = ((y * from / to | 0) * from + (x * from / to | 0)) * 4; o.set(src.subarray(s, s + 4), (y * to + x) * 4); } return o; };
-    const pack = await tile(() => packTiles(meadow, rs, up(sand, 256, w), up(strata, 512, w)));
-    const set = (k, bytes, size) => { U[k].value.dispose(); U[k].value = dataTex(bytes, size, a); };
-    set('tMeadow', meadow, w); set('tDirt', rd, w); set('tLitter', rl, w); set('tStone', rs, w); set('tSand', sand, 256); set('tStrata', strata, 512); set('tNoise', noise, 256); set('tPack', pack, w);
+    let T = tiles && await tiles;
+    if (!T) {
+      // (breathe: waits for a frame when this one has had enough (island.js), so the tiles are made one at a time)
+      const steps = tileSteps(await Promise.all(PHOTOS.map((f) => pixels(base + f + '.jpg')))); let r; while (!(r = steps.next()).done) await breathe(); T = r.value;
+    }
+    const a = aniso(); for (const k in T) { U[k].value.dispose(); U[k].value = dataTex(T[k], Math.sqrt(T[k].length / 4), a); }
   })();
   function dress(m) {
     if (m.userData.groundLook) return; m.userData.groundLook = true; mats.push(m);

@@ -9,7 +9,7 @@
 // HOW HE HANGS. The cloth is drawn up to between its teeth from the back of his collar: the coat's own corners there, each by how near it is, moved in the coat's own rest (so his shadow and the light on it
 // are right), and put back by nobody: the coat is this one's alone. Where the teeth are is asked each time of the head and the jaw as they are drawn (biteOf below: the front of its
 // mouth, found in the model's own skin), and its neck is bent to hold him lower by labs/dino/mouthto.js; never a place worked out beforehand.
-import { Body } from '../../labs/dino/bodies.js?v=20';
+import { Body } from '../../labs/dino/bodies.js?v=21';
 import { makeStance } from '../../labs/dino/keepclear.js?v=3';
 import { makeMouth } from '../../labs/dino/mouthto.js?v=3';
 import { drawScale } from '../../labs/dino/models.js?v=4';
@@ -19,7 +19,7 @@ import { recipeOf } from './cast.js?v=6';
 import { makeShade } from './light.js?v=3';
 import { felt } from './bigone.js?v=5';
 import { makeTread } from './tread.js?v=1';
-import { TAKEN, WAY, makeTaken, whereStands, wayOff, wayOn, along, makeSwing, limbs, hardAt, frightFrom, paceOf, makeGone, solidOf, closerBy } from './taken.js?v=1';
+import { TAKEN, WAY, makeTaken, whereStands, wayOff, wayOn, along, makeSwing, limbs, hardAt, frightFrom, paceOf, makeGone, solidOf, closerBy } from './taken.js?v=2';
 
 // (the bite: how far in behind the tip of its jaw the cloth is held, and how far up over the lip, behind the upper teeth, how far before the snout's tip he hangs down, how far under the teeth his collar is; the coat: how wide what is held is, how far
 // round it the cloth is drawn up, and how much of his shoulders goes with it; metres. hung: how far his shoulders are pulled up and his head pushed forward, rad. shake: how much the picture shivers right beside it)
@@ -29,7 +29,7 @@ const ease = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 -
 export async function makeTakenView({ THREE, renderer, scene, isle, lib, sounds, camera, view, door, wait = 0, day = () => 1, say = () => null, dress = () => {}, drops = false }) {
   await isle.loaded; const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), L = isle.L, ground = (x, z) => isle.heightAt(x, z), planted = isle.plants.planted, group = new THREE.Group(); group.name = 'taken';
   const at = whereStands({ L, ground, planted, door }), way = wayOff({ L, ground, planted, door, from: at });
-  const other = drops ? await import('./takendrop.js?v=1') : null, lets = other && other.dropAt({ planted, way, along, nose: 5.9 }); let own = null;          // (the other way it could end, for looking at)
+  const other = drops ? await import('./takendrop.js?v=2') : null, lets = other && other.dropAt({ planted, way, along, nose: 5.9 }); let own = null;          // (the other way it could end, for looking at)
   // ── it ──
   const M = isle.models.get(TAKEN.model), walks = isle.clipsOf(TAKEN.model).Walk[1], runs = isle.clipsOf(TAKEN.model).Run[1], big = 12.3 / M.len, B = new Body(M, big), stance = makeStance({ L, ground, bed: ground }), mouth = makeMouth(stance), skull = B.o.getObjectByName('head'), tread = makeTread(); group.add(B.o); let bite = null;
   const high = Math.max(3, Math.min(TAKEN.high, door.y + TAKEN.under - ground(at.nose[0], at.nose[1])));

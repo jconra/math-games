@@ -171,19 +171,21 @@ export const plantJungle = (L, how) => drain(jungleSteps(L, how));
 //   fresh water, in quarters of a metre, up to 255, cover: how far round each of the land's plants its low leaves hide the ground (metres; 0: they do
 //   not), hidden(x, z): is that spot under one of the low plants that grow between them, leafy(x, z): how thick the forest floor's own
 //   small plants stand there, 0..1 }
-export function* jungleSteps(L, { step = 1, more = 1, gather = true, round = berried(L), loose = false } = {}) {
-  const T = L.trees || [], C = L.clearing || null, names = L.header.treeKinds, at = yield* placeSteps(L, step), out = {}, from = {}, half = L.world / 2, n = L.n; let src = -1;
-  for (const k of KINDS) { out[k] = []; from[k] = []; }
-  const stats = { land: T.length / 6, trunks: 0, trunksKept: 0, steepTrees: 0, steepShrubs: 0, bareSteep: 0, drowned: 0, under: 0, open: 0 };
+// (had: this very planting, worked out somewhere else, aheadworker.js, and handed over as handed() below gives it: only what cannot be handed over, the two
+// functions of `loose`, is then made here. The same land and the same step, more, gather and loose, or it is another planting: ahead.js sees to that)
+export function* jungleSteps(L, { step = 1, more = 1, gather = true, round = berried(L), loose = false, had = null } = {}) {
+  const T = L.trees || [], C = L.clearing || null, names = L.header.treeKinds, at = had ? Object.assign(placeWith(L, had.F, step), { F: had.F }) : yield* placeSteps(L, step), out = {}, from = {}, half = L.world / 2, n = L.n; let src = -1;
+  for (const k of KINDS) { out[k] = had ? had.out[k] : []; from[k] = had ? had.from[k] : []; }
+  const stats = had ? had.stats : { land: T.length / 6, trunks: 0, trunksKept: 0, steepTrees: 0, steepShrubs: 0, bareSteep: 0, drowned: 0, under: 0, open: 0 };
   const put = (kind, x, z, h, p) => { if ((C && !C.plantAt(x, z)) || (gather && inStone(L, x, z))) return; if (L.kind[p.k] === 6 && L.water[p.k] - p.y > DROWNED) return; const s = footIn(kind, h, p.slope); out[kind].push(x, p.y - s, z, h); from[kind].push(src); };
   // (the wood round a cell, by the land's own trees over 2.5 m, for what grows between them; and each trunk by its cell)
-  const near = new Uint8Array(n * n);
+  const near = had ? had.near : new Uint8Array(n * n);
   // (and where the animals' land has wood to hide in: the ecosystem counts the trees with a trunk of 8 cm or more in each square
   // of 20 m, labs/ecosystem-rt/world.js `forest`; in a square with none nothing over LOW is added on ground they walk)
-  const SQ = 20, sn = Math.ceil(L.world / SQ), wood = new Uint8Array(sn * sn), sq = (x, z) => Math.floor((z + half) / SQ) * sn + Math.floor((x + half) / SQ);
-  for (let t = 0; t < T.length; t += 6) if (T[t + 4] >= 0.08) wood[sq(T[t], T[t + 1])] = 1;
-  const lie = loose ? { kind: new Uint8Array(T.length / 6).fill(255), wet: new Uint8Array(n * n), bank: new Uint8Array(n * n), cover: new Float32Array(T.length / 6) } : null, uncut = lie && C ? placeWith(Object.create(L, { clearing: { value: null } }), at.F, 1) : at;
-  if (lie) { const { fresh, far } = at.F, H = L.height; for (let k = 0; k < n * n; k++) { lie.wet[k] = Math.round(255 * Math.max(1 - ease(50, 170, fresh[k]), ease(3, 14, far[k] - H[k]) * 0.75)); lie.bank[k] = Math.min(255, Math.round(fresh[k] * 4)); } yield; }
+  const SQ = 20, sn = Math.ceil(L.world / SQ), wood = had ? had.wood : new Uint8Array(sn * sn), sq = (x, z) => Math.floor((z + half) / SQ) * sn + Math.floor((x + half) / SQ);
+  if (!had) for (let t = 0; t < T.length; t += 6) if (T[t + 4] >= 0.08) wood[sq(T[t], T[t + 1])] = 1;
+  const lie = loose ? had ? { ...had.lie } : { kind: new Uint8Array(T.length / 6).fill(255), wet: new Uint8Array(n * n), bank: new Uint8Array(n * n), cover: new Float32Array(T.length / 6) } : null, uncut = lie && C ? placeWith(Object.create(L, { clearing: { value: null } }), at.F, 1) : at;
+  if (lie && !had) { const { fresh, far } = at.F, H = L.height; for (let k = 0; k < n * n; k++) { lie.wet[k] = Math.round(255 * Math.max(1 - ease(50, 170, fresh[k]), ease(3, 14, far[k] - H[k]) * 0.75)); lie.bank[k] = Math.min(255, Math.round(fresh[k] * 4)); } yield; }
   // a shrub, a cycad or a fern on a steep place: smaller the steeper, and as big as a small tree where the slope is
   // only just too steep for one, so the green of a wood runs on unbroken down into scrub
   const cling = (x, z, p, size, r) => {
@@ -191,7 +193,7 @@ export function* jungleSteps(L, { step = 1, more = 1, gather = true, round = ber
     if (r < fern) put('groundFern', x, z, (1.7 - 0.3 * s) * size, p); else if (r > 0.94) put('cycad', x, z, 2.4 * size, p); else put('figBush', x, z, (5.6 - 2.4 * s) * (1.45 - 0.45 * ease(54, 66, p.slope)) * size * (more < 1 ? 1.15 : 1), p);
     stats.steepShrubs++;
   };
-  for (let t = 0; t < T.length; t += 6) {
+  if (!had) for (let t = 0; t < T.length; t += 6) {
     if (t % 6000 === 0) yield; src = t / 6;
     const x = T[t], z = T[t + 1], h = T[t + 3], was = names[T[t + 5]], p = at(x, z); if (p.k < 0) continue;
     const r1 = rnd(x, z, 1), r2 = rnd(x, z, 2), r3 = rnd(x, z, 4), size = 0.8 + 0.4 * r3, trunk = T[t + 4] >= 0.02, walk = p.slope <= WALK && L.slope[p.k] <= WALK;
@@ -221,7 +223,7 @@ export function* jungleSteps(L, { step = 1, more = 1, gather = true, round = ber
   }
   src = -1;
   // (the bush with its berries and the same bush without them stand on the same spot: plants.js draws one or the other)
-  yield; const berries = gather ? berrySpots(L, at, near, round) : { list: [], by: () => false }; yield; for (const b of berries.list) for (const k of ['berry', 'berryBare']) { src = b.id; put(k, b.x, b.z, wood[sq(b.x, b.z)] ? b.h : LOW, b.p); } src = -1;
+  yield; const berries = gather && !had ? berrySpots(L, at, near, round) : { list: [], by: () => false }; yield; for (const b of berries.list) for (const k of ['berry', 'berryBare']) { src = b.id; put(k, b.x, b.z, wood[sq(b.x, b.z)] ? b.h : LOW, b.p); } src = -1;
   // BETWEEN THE TREES OF A WOOD: a try every UNDER metres where the land has trees round the spot; and THE OPEN GRASS
   // (each says what grows at its own try: [kind, x, z, height, p, 1 for one with a number of its own], or null)
   const UNDER = more >= 1 ? 3.8 : 9, OPEN = more >= 1 ? 5 : 11, m1 = Math.ceil(L.world / UNDER), m2 = Math.ceil(L.world / OPEN);
@@ -242,15 +244,17 @@ export function* jungleSteps(L, { step = 1, more = 1, gather = true, round = ber
     const p = at(x, z), q = rnd(i, j, 24), s = 0.75 + 0.25 * rnd(i, j, 25); return [q < (by ? 0.25 : 0.68) ? 'longGrass' : q < (by ? 0.65 : 0.86) ? 'groundFern' : 'figBush', x, z, LOW * s, p];
   };
   const close = (x, z) => berries.by(x, z, 1.3);
-  for (let j = 0; j < m1; j++) { if (j % 16 === 0) yield; for (let i = 0; i < m1; i++) { const g = between(i, j, UNDER, at, close); if (!g) continue; if (g[5]) src = -2 - (more >= 1 ? 0 : 4e6) - (j * m1 + i); put(g[0], g[1], g[2], g[3], g[4]); src = -1; stats.under++; } }
-  for (let j = 0; j < m2; j++) { if (j % 16 === 0) yield; for (let i = 0; i < m2; i++) { const g = outOnGrass(i, j, OPEN, at, close); if (g) { put(g[0], g[1], g[2], g[3], g[4]); stats.open++; } } }
+  if (!had) for (let j = 0; j < m1; j++) { if (j % 16 === 0) yield; for (let i = 0; i < m1; i++) { const g = between(i, j, UNDER, at, close); if (!g) continue; if (g[5]) src = -2 - (more >= 1 ? 0 : 4e6) - (j * m1 + i); put(g[0], g[1], g[2], g[3], g[4]); src = -1; stats.under++; } }
+  if (!had) for (let j = 0; j < m2; j++) { if (j % 16 === 0) yield; for (let i = 0; i < m2; i++) { const g = outOnGrass(i, j, OPEN, at, close); if (g) { put(g[0], g[1], g[2], g[3], g[4]); stats.open++; } } }
   // (the same at Normal's own spacing whatever the quality, on the uncut land, no berry bush asked about: how far under a low plant's leaves a spot is, looked up a spot at a time)
   if (lie) lie.hidden = (x, z) => { for (const [f, U] of [[between, 3.8], [outOnGrass, 5]]) { const a = (x + half) / U, b = (z + half) / U, o = 1.3 / U; for (let j = Math.floor(b - o - 1); j <= b + o; j++) for (let i = Math.floor(a - o - 1); i <= a + o; i++) { const g = f(i, j, U, uncut, (u, v) => (u - x) ** 2 + (v - z) ** 2 > 1.69); if (g && (g[1] - x) ** 2 + (g[2] - z) ** 2 < (COVER[g[0]] * g[3]) ** 2) return true; } } return false; };
   // (and how thick the floor's own low plants stand there, 0..1: floorSpots below, on the ground it plants)
   if (lie) lie.leafy = (x, z) => { const k = L.cellAt(x, z); return k < 0 || near[k] < 1 || L.kind[k] < 2 || L.kind[k] > 4 || L.slope[k] > 58 ? 0 : drift(x, z); };
-  for (const k of KINDS) { out[k] = Float32Array.from(out[k]); from[k] = Int32Array.from(from[k]); yield; }
-  if (lie) out.loose = lie; out.from = from; out.gather = gather; out.stats = stats; out.near = near; out.wood = wood; return out;
+  if (!had) for (const k of KINDS) { out[k] = Float32Array.from(out[k]); from[k] = Int32Array.from(from[k]); yield; }
+  if (lie) out.loose = lie; Object.defineProperty(out, 'F', { value: at.F }); out.from = from; out.gather = gather; out.stats = stats; out.near = near; out.wood = wood; return out;
 }
+// a planting as it can be handed from a worker to the page: its numbers only, no functions (`had` above takes it up again)
+export function handed(P) { const { kind, wet, bank, cover } = P.loose || {}; return { out: Object.fromEntries(KINDS.map((k) => [k, P[k]])), from: P.from, stats: P.stats, near: P.near, wood: P.wood, F: P.F, lie: P.loose ? { kind, wet, bank, cover } : null }; }
 // (how thick they stand at a spot, 0..1: in drifts)
 const drift = (x, z) => 0.12 + 0.88 * ease(0.36, 0.56, vnoise(x / 5, z / 5 + 40));
 // THE FOREST FLOOR'S LOW PLANTS near the eye (as land.js grassSpots does the open grass: steady for a place, laid out round

@@ -4,7 +4,7 @@
 //   ropeStuff()                                    the material every rope wears (one of it for all of them)
 //   loopOf(M)                                      { bone, ring: [[x, y, z] ...] seen from that bone, knot: which of them hangs lowest, r: how thick the neck is there }, in the model's own measure; null: it has no neck
 import * as THREE from 'three';
-import { Body } from '../../labs/dino/bodies.js?v=20';
+import { Body } from '../../labs/dino/bodies.js?v=21';
 
 let stuff = null; const TWIST = 0.085;          // (metres of rope one turn of its strands takes)
 export function ropeStuff() {

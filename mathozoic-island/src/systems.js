@@ -24,23 +24,23 @@ import { makeKeys } from './keys.js?v=1';
 export const LIST = [
   ['tellus', () => import('./tellus.js?v=2')],          // (what is sent home, "Tell us", "Is this question confusing?": first, so that every answer is heard)
   ['weather', () => import('./weather.js?v=2')],          // (rain, thunderstorms, and what of them is heard)
-  ['stations', () => import('./stations.js?v=8')],
-  ['orders', () => import('./orders.js?v=7')],          // (your partner, asked for help)
+  ['stations', () => import('./stations.js?v=9')],
+  ['orders', () => import('./orders.js?v=8')],          // (your partner, asked for help)
   ['ore', () => import('./ore.js?v=4')],
-  ['tame', () => import('./tame.js?v=8')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
-  ['power', () => import('./power.js?v=8')],
-  ['farm', () => import('./farm.js?v=5')],          // berry bushes and fruit trees you plant, and the fruit picked
+  ['tame', () => import('./tame.js?v=9')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
+  ['power', () => import('./power.js?v=9')],
+  ['farm', () => import('./farm.js?v=6')],          // berry bushes and fruit trees you plant, and the fruit picked
   ['miner', () => import('./miner.js?v=5')],          // the robot miner at a place where ore is dug
-  ['home', () => import('./home.js?v=8')],                 // the radio desk, the message home, the way there and back
-  ['eggs', () => import('./eggs.js?v=7')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
-  ['ropes', () => import('./ropes.js?v=1')],          // (a lead rope for one of yours, and tying it up; the rope bridge)
+  ['home', () => import('./home.js?v=9')],                 // the radio desk, the message home, the way there and back
+  ['eggs', () => import('./eggs.js?v=8')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
+  ['ropes', () => import('./ropes.js?v=2')],          // (a lead rope for one of yours, and tying it up; the rope bridge)
   ['danger', () => import('./danger.js?v=7')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
-  ['weapons', () => import('./weapons.js?v=6')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
+  ['weapons', () => import('./weapons.js?v=7')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
   ['fish', () => import('./fish.js?v=3')],          // (fish by the bank of any water, and a spear for them)
   ['defence', () => import('./defence.js?v=7')],         // what keeps the night off: the campfire, floodlights, the alarm, wire on the walls, the lookout, the turret
   ['canoe', () => import('./canoe.js?v=2')],          // (over deep water, two of you: after the defence, whose lookout has a floor of its own as this has)
   ['armour', () => import('./armour.js?v=2')],          // the old skeletons, and the dinosaur armour made of their bones: worn
-  ['settings', () => import('./setpage.js?v=6')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
+  ['settings', () => import('./setpage.js?v=7')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
 ];
 
 export function makeSystems(G, list = LIST) {
@@ -56,7 +56,7 @@ export function makeSystems(G, list = LIST) {
     aside() { let some = false; for (const s of [...on]) if (typeof s.sys.aside === 'function') try { some = !!s.sys.aside() || some; } catch (e) { out(s, e); } return some; }, get holds() { return on.some((s) => s.sys.holds); },
     // (one that is not there yet, or that this build does not know, keeps what was saved of it)
     plain() { for (const s of [...on]) if (typeof s.sys.plain === 'function') try { kept[s.name] = s.sys.plain(); } catch (e) { out(s, e); } return { ...kept }; },
-    async load() { for (const [name, get] of list) { await frame(); try { const m = await get(), sys = await m.make(Object.create(G, { had: { value: kept[name] ?? null }, grade: { value: grade }, of: { value: of }, keys: { value: keys } })); of[name] = sys; named(name, sys); on.push({ name, sys }); } catch (e) { out({ name }, e); } } return S; },
+    async load() { for (const [name, get] of list) { if (!G.unseen?.()) await frame(); try { const m = await get(), sys = await m.make(Object.create(G, { had: { value: kept[name] ?? null }, grade: { value: grade }, of: { value: of }, keys: { value: keys } })); of[name] = sys; named(name, sys); on.push({ name, sys }); } catch (e) { out({ name }, e); } } return S; },
   };
   return S;
 }

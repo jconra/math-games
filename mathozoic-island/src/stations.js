@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import { ItemView } from '../../labs/holo-ui/items.js?v=6';
 import { add } from '../../labs/holo-ui/logic.js?v=9';
+import { known, programs } from '../../labs/dino/gpuwait.js?v=1';
 import { apart, toOwn, toWorld, headingOf } from '../../labs/dino/footprint.js?v=2';
 import { inside } from '../../labs/dino/walk.js?v=5';
 import { BUILDINGS, LAB } from './rules_things.js?v=6';
@@ -30,7 +31,7 @@ import { lightOf, rising, footOn } from './glow.js?v=3';
 import { makePlacing } from './placing.js?v=5';
 import { makeStation } from './station.js?v=7';
 import { joinWorks } from './works.js?v=7';
-import { joinCrates } from './crates.js?v=6';
+import { joinCrates } from './crates.js?v=7';
 import { KINDS } from './kinds.js?v=3';
 import { going, sleptOn } from './batch.js?v=5';
 import { joinTrough } from './trough.js?v=5';
@@ -65,8 +66,10 @@ export async function make(G) {
   const seat = (K, b) => { if (typeof K.seat === 'function') return K.seat(b); const s = isle.build.seat(foot(K, b)); return K.seat === 'middle' ? { y: floor(b.x, b.z), low: 0.1 } : s; }, seatOf = (b) => { const s = seat(b.K, b); b.y = s.y; b.low = s.low; };
   const make1 = (K, b) => K.model({ ground: (x, z) => { const p = toWorld(b, x, z); return Math.min(0, floor(p[0], p[1]) - b.y); }, seed: (+String(b.id).slice(1) || 7) * 13 + 5, b }), lay = (o, b) => { o.position.set(b.x, b.y, b.z); o.rotation.y = headingOf(b); o.updateMatrixWorld(true); };
   const drop = (o) => { if (!o) return; o.removeFromParent(); o.traverse((q) => { if (q.isMesh && !q.geometry.userData.kept) q.geometry.dispose(); }); };
+  // (what it is drawn by is made ready before it is drawn: first seen and first needed in one frame, a base of a saved game held the picture up for more than half a second)
+  let unseen = 0; function shown(o) { if (!renderer?.compileAsync || !o.visible) return; const list = [], frame = () => new Promise((go) => requestAnimationFrame(go)); o.traverse((q) => { if (q.material) list.push(q); }); o.visible = false; unseen++; programs(renderer, list, camera, scene).then(() => known(renderer, frame)).catch((e) => console.warn('a building, not made ready ahead', e)).finally(() => { o.visible = true; unseen--; }); }
   async function dress(b) {
-    if (b.dressing || b.obj || !b.K) return; b.dressing = true; const K = b.K; try { await K.load?.(); if (recs.get(b.id) !== b) return; seatOf(b); b.obj = make1(K, b); b.obj.name = b.kind; lay(b.obj, b); b.high = Math.max(K.tall, new THREE.Box3().setFromObject(b.obj).max.y - b.y); /* (as high as it really is: it rises to its very top) */ if (b.built) { scene.add(b.obj); K.at?.(b, b.obj); } else { b.light = lightOf(b.obj); lay(b.light.group, b); b.light.seat(b.y - b.low, b.high + b.low); b.mark = footOn(foot(K, b), floor); scene.add(b.light.group, b.mark.group); } } catch (e) { oops('A ' + K.name.toLowerCase() + ' could not be drawn', e); } finally { b.dressing = false; }
+    if (b.dressing || b.obj || !b.K) return; b.dressing = true; const K = b.K; try { await K.load?.(); if (recs.get(b.id) !== b) return; seatOf(b); b.obj = make1(K, b); b.obj.name = b.kind; lay(b.obj, b); b.high = Math.max(K.tall, new THREE.Box3().setFromObject(b.obj).max.y - b.y); /* (as high as it really is: it rises to its very top) */ if (b.built) { scene.add(b.obj); K.at?.(b, b.obj); shown(b.obj); } else { b.light = lightOf(b.obj); lay(b.light.group, b); b.light.seat(b.y - b.low, b.high + b.low); b.mark = footOn(foot(K, b), floor); scene.add(b.light.group, b.mark.group); } } catch (e) { oops('A ' + K.name.toLowerCase() + ' could not be drawn', e); } finally { b.dressing = false; }
   }
   function undress(b) { b.light?.dispose(); b.mark?.dispose(); b.up?.done(); drop(b.obj); b.obj = b.light = b.mark = b.up = null; }
   const near = (b, r) => Math.hypot(b.x - me.pos.x, b.z - me.pos.z) < r;
@@ -159,7 +162,7 @@ export async function make(G) {
   function step(dt, high = false) { if ((counted -= dt) <= 0) { counted = 0.5; tally(); } flights(dt); for (let i = soon.length; i--;) if ((soon[i][0] -= dt) <= 0) soon.splice(i, 1)[0][1](); if (over > 0 && (over -= dt) <= 0) gather.ask.ringOff(); if (J && J.state === 'last' && (J.t += dt) > 0.35) J = null; for (const b of recs.values()) one(b, dt, high); if (!high) for (const b of S.fixed) b.K.step?.(b, dt); }
 
   S = {
-    G, R, kind, kinds, recs, stores, all, can, place, move, away, fly, give, spend, crates, foot, full, dress, yard: (x, z) => yardOf([x, z]), spent(b) { recs.delete(b.id); undress(b); saved(); }, make1, lay, seatOf: seat, page: null, has: (id) => all(id).length > 0 || !!LAB[id], got() { tally(); return met(had, S.has); }, boxes: () => [], changed() {}, get job() { return J; }, get busy() { return !!S.page?.on; }, saved, play, oops, more,
+    G, R, kind, kinds, recs, stores, all, can, place, move, away, fly, give, spend, crates, foot, full, dress, yard: (x, z) => yardOf([x, z]), spent(b) { recs.delete(b.id); undress(b); saved(); }, make1, lay, seatOf: seat, page: null, has: (id) => all(id).length > 0 || !!LAB[id], got() { tally(); return met(had, S.has); }, boxes: () => [], changed() {}, get job() { return J; }, get busy() { return !!S.page?.on; }, get stands() { return !unseen && ![...recs.values()].some((b) => b.built && !b.obj && near(b, 90)); }, saved, play, oops, more,
     // POWER: the units free now. Another system's (G.of.power.left()); ?power=5 for trying; none: 0
     power() { const t = G.address?.get('power'); const w = G.of.power?.left?.(); return w ?? (t == null ? 0 : Math.max(0, +t - S.draws())); }, draws: (b = null) => [...recs.values(), ...S.fixed].reduce((t, q) => t + ((!b || q === b) && q.built && q.K?.uses && q.data.runs ? q.K.uses : 0), 0), fixed: [], kept: G.had, watch,
     // (has it power: switched on at the power board, power.js; without that system, as many units free as it uses)

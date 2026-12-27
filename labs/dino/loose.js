@@ -14,7 +14,7 @@
 // table below says for that ground. So nothing hangs on the quality, on the clearing cut or on how somebody walked there; and a thicker table only adds: it
 // never moves a thing, nor gives it another name.
 import { WOOD, looseId } from './gather.js?v=5';
-import { KINDS, drawnHeight } from './jungle.js?v=9';
+import { KINDS, drawnHeight } from './jungle.js?v=10';
 import { inStone, SPAN } from './rock.js?v=3';
 import { drain } from './steps.js?v=2';
 

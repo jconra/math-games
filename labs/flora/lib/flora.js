@@ -17,7 +17,8 @@
 // soft shadow on the ground shaped like the plant, cards that fade when seen edge-on, wind, and a different tint per copy.
 import * as THREE from 'three';
 import { packCells, BARK, BARKS, BARK_SLOTS, BARK_FULL, BARK_FINE, BARK_WRAP_U, barkIndex } from './cells.js?v=50';
-import { paintAtlas, paintBark, paintBarkFine, paintGround } from './paint.js?v=50';
+import { paintBark, paintBarkFine, paintGround } from './paint.js?v=50';
+import { atlasArt, barkArt, suits } from './art.js?v=1';
 import { mipChain } from './mips.js?v=46';
 import { MOSS_GLSL, MOSS_BODY, MOSS_COLOURS, MOSS_START, mossAmounts, kindMoss } from './moss.js?v=3';
 // (the film's tint: its colour as a multiplier, its lightness lifted so it greens the bark and darkens it a little)
@@ -845,27 +846,25 @@ const _M = new THREE.Matrix4(), _V2 = new THREE.Vector2(), _Q = new THREE.Quater
 const toRGB = (c) => (Array.isArray(c) ? c : [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]);
 
 export class Flora {
-  constructor({ style = 'real', plants = null, scale = 1, coverage = true, anisotropy = 4, recipes = null, renderer = null, barkDepth = 2, damp = MOSS_START.damp, moss = MOSS_START.moss, lichen = MOSS_START.lichen, mossOn = MOSS_START.on, barkFine = true, landLight = false } = {}) {
+  constructor({ style = 'real', plants = null, scale = 1, coverage = true, anisotropy = 4, recipes = null, renderer = null, barkDepth = 2, damp = MOSS_START.damp, moss = MOSS_START.moss, lichen = MOSS_START.lichen, mossOn = MOSS_START.on, barkFine = true, landLight = false, art = null } = {}) {          // (art: { atlas, atlas2, bark }, its pictures made ahead somewhere else, art.js; one that is not the one asked for is made here)
     this.style = style; this.renderer = renderer; this.recipes = { ...RECIPE, ...(recipes || {}) };
     const ids = plants || Object.keys(this.recipes), names = new Set();
     for (const id of ids) for (const c of cellsOf(this.recipeOf(id))) names.add(c);
     if (!plants) this.layout = packCells(undefined, scale); else this.layout = packCells([...names], scale);
-    const t0 = performance.now();
-    const art = paintAtlas(style, this.layout), t1 = performance.now();
-    this.atlasCells = art.cells; this.atlasChain = mipChain(art.rgba, art.width, art.height, art.cells, { cutoff: 0.45 });
-    const t2 = performance.now();
+    const page = suits(art?.atlas, this.layout) ? art.atlas : atlasArt(style, this.layout), [paintMs, mipMs] = page.ms || [0, 0], t2 = performance.now();
+    this.atlasCells = page.cells; this.atlasChain = page.chain;
     this.atlas = dataTexture(this.atlasChain, anisotropy, false);
     // (the second page, only when the pictures asked for do not fit on one: FLORA GROUND)
     this.atlas2 = null; this.atlasChain2 = null;
     if (this.layout.next) {
-      const art2 = paintAtlas(style, this.layout.next); this.atlasChain2 = mipChain(art2.rgba, art2.width, art2.height, art2.cells, { cutoff: 0.45 });
+      const art2 = suits(art?.atlas2, this.layout.next) ? art.atlas2 : atlasArt(style, this.layout.next); this.atlasChain2 = art2.chain;
       this.atlas2 = dataTexture(this.atlasChain2, anisotropy, false); this.atlasCells = this.atlasCells.concat(art2.cells.map((c) => ({ ...c, page: 1 })));
     }
     this.pages = this.atlas2 ? 2 : 1;
     this.barkDepth = Math.max(0, Math.min(3, Math.round(barkDepth))); this._anis = anisotropy;
-    const bark = paintBark(style, { before: !this.barkDepth }); this.barkChain = mipChain(bark.rgba, bark.width, bark.height, [], { keep: false, plain: true });
+    this.barkChain = art?.bark || barkArt(style, { before: !this.barkDepth });
     this.bark = dataTexture(this.barkChain, anisotropy, true);
-    this.times = { paint: t1 - t0, mips: t2 - t1, bark: performance.now() - t2 };
+    this.times = { paint: paintMs, mips: mipMs, bark: performance.now() - t2 };
     this.uniforms = {
       uAtlas: { value: this.atlas }, uAtlas2: { value: this.atlas2 || this.atlas }, uBark: { value: this.bark }, uTime: { value: 0 }, uWind: { value: new THREE.Vector4(...WIND_START.dir, WIND_START.strength, WIND_START.gusts) },
       windTime: { value: 0 }, windAmp: { value: WIND_WAVES.amp }, windFreq: { value: WIND_WAVES.freq }, windSpeed: { value: WIND_WAVES.speed }, windShift: { value: new THREE.Vector2() },
@@ -1078,6 +1077,21 @@ export class Flora {
       uniforms: { uCol: { value: col.texture }, uNor: { value: nor.texture }, uImp: { value: new THREE.Vector4(R, cy, G, 0) }, uSunDir: U.uSunDir, uSunCol: U.uSunCol, uSkyCol: U.uSkyCol, uGroundCol: U.uGroundCol, uTint: U.uTint, uLessons: U.uLessons, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) } });
     return { material, colour: col, normal: nor, bytes: Math.round(size * size * 4 * 2 * 4 / 3), dispose() { col.dispose(); nor.dispose(); material.dispose(); } };
   }
+  // (the material one of a plant's far pictures is drawn with: mode 3 its colours, 4 and 5 how it lies, 6 its glow)
+  _farBake(g, far, mode) {
+    if (g.userData.fx) return this._fxMaterial(g.userData.fx.recipe, mode);
+    const kind = this.materialOf(g); if (kind.userData.kind) return this._kindBake(kind, mode, far.dither !== false);          // (FLORA BARK 2: a kind with moss or a fine strip of its own: its own bake, sharing its numbers)
+    if (!this._bakes) this._bakes = new Map();
+    const bk = mode + (far.dither === false ? '' : 'd'); if (!this._bakes.has(bk)) { const m = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, defines: { FLORA_BAKE: mode, FLORA_BAKE_ALL: 1, ...(far.dither === false ? {} : { FLORA_BAKE_DITHER: 1 }), ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}), FLORA_BARK_DEPTH: Math.min(1, this.barkDepth) } }); m.extensions = { derivatives: true }; this._bakes.set(bk, m); }
+    return this._bakes.get(bk);
+  }
+  // (THE PROGRAMS OF A PLANT'S FAR PICTURE ASKED FOR AHEAD: a promise, done when they are there. Drawn with straight away, each held the page up till it was made)
+  bakesSoon(g, how, quality = 'normal') {
+    const r = this.renderer, far = farOf(how, quality), asked = (this._bakesAsked ||= new Set()), waits = []; if (!r?.compileAsync) return Promise.resolve();
+    const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), rt = (this._bakeDot ||= new THREE.WebGLRenderTarget(1, 1)), was = r.getRenderTarget(), box = (this._bakeBox ||= new THREE.BufferGeometry()); r.setRenderTarget(rt);
+    for (const mode of [3, 4, 5]) { const m = this._farBake(g, far, mode); if (asked.has(m)) continue; asked.add(m); waits.push(r.compileAsync(new THREE.InstancedMesh(box, m, 1), cam, scene)); }
+    r.setRenderTarget(was); return Promise.all(waits);
+  }
   // THE TREE'S OWN PICTURE (FLORA FAR) for a plant's geometry: see PIC_VERT. far: { views, cell, data } (FAR); `key`: the
   // same plant grown the same way shares one picture (freed when its last stand is)
   _picture(g, far, recipe, key) {
@@ -1088,13 +1102,7 @@ export class Flora {
     const t0 = performance.now(), P = g.userData.plant, G = far.views, C = far.cell, Cd = Math.max(8, Math.round(C * (far.data ?? 0.5))), R = Math.hypot(P.radius, P.height / 2) * 1.03, cy = P.height / 2;
     const glows = !!g.userData.fx || (() => { const w = g.attributes.aWind.array; if (!(w instanceof Uint8Array)) return false; for (let i = 0; i < w.length; i += 4) if (w[i] & 31) return true; return false; })();
     const mk = (n) => new THREE.WebGLRenderTarget(G * n, G * n, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true });
-    const bakeOf = (mode) => {
-      if (g.userData.fx) return this._fxMaterial(g.userData.fx.recipe, mode);
-      const kind = this.materialOf(g); if (kind.userData.kind) return this._kindBake(kind, mode, far.dither !== false);          // (FLORA BARK 2: a kind with moss or a fine strip of its own: its own bake, sharing its numbers)
-      if (!this._bakes) this._bakes = new Map();
-      const bk = mode + (far.dither === false ? '' : 'd'); if (!this._bakes.has(bk)) { const m = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, defines: { FLORA_BAKE: mode, FLORA_BAKE_ALL: 1, ...(far.dither === false ? {} : { FLORA_BAKE_DITHER: 1 }), ...(this.atlas2 ? { FLORA_PAGE2: 1 } : {}), FLORA_BARK_DEPTH: Math.min(1, this.barkDepth) } }); m.extensions = { derivatives: true }; this._bakes.set(bk, m); }
-      return this._bakes.get(bk);
-    };
+    const bakeOf = (mode) => this._farBake(g, far, mode);
     // (each picture drawn SS times bigger with the leaves cut out hard, then shrunk SS x SS pixels into one: every pixel the
     // share of it the tree covers, as a far tree's own pixels are on a smoothed screen)
     const SS = Math.max(1, Math.min(far.ss ?? 2, Math.floor((r.capabilities.maxTextureSize || 4096) / (G * C))));

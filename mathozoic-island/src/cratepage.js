@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=7';
 import { drawFrame, drawSlot, drawButton, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, fitted } from '../../labs/holo-ui/type.js?v=3';
-import { drawStore } from '../../labs/holo-ui/inventory.js?v=13';
+import { drawStore } from '../../labs/holo-ui/inventory.js?v=14';
 import { ItemView } from '../../labs/holo-ui/items.js?v=6';
 import { move, weight } from '../../labs/holo-ui/logic.js?v=9';
 import { ITEMS } from './goods.js?v=6';

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { sownUp } from './gather.js?v=5';
 import { on } from './dials.js?v=7';
 import { hash01 } from './driver.js?v=9';
-import { Batch } from './felled.js?v=9';
+import { Batch } from './felled.js?v=10';
 import { TREE, FRUIT } from './planted.js?v=2';
 
 // (the dug earth round one: how wide, how high, metres; points round it)

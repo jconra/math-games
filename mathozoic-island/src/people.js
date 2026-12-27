@@ -77,6 +77,10 @@ export const settle = (c, id, nr, { seats, floor, at, heading }, was = null) => 
 
 // the fastest anyone here runs, m/s: your partner, coming up from behind
 export const SPRINT = 5.9;
+// THE TWO OF YOU BEGUN EARLY, where it is known who they are (a saved game): their files asked for and their movements made to measure while the rooms are being built; makePeople then finds them done
+export function peopleAhead(lib, two) {
+  for (const q of [two.me, two.partner]) { const r = recipeOf(q.id, q), hand = r.hand !== undefined ? r.hand : lib.handFor(r.suit), wait = (p) => p?.catch?.(() => {}); for (const [k, id] of Object.entries({ suit: r.suit, head: r.head, hair: r.hair, hand })) if (id && lib.fileOf(k, id)) wait(lib.part(k, id)); wait(lib.clipsFor(r.suit, hand)); }
+}
 // who: the two of you, { me, partner } (cast.js tidyTwo), or a call that gives a promise of it, while a new game's player still chooses. others: are the rest at the
 // table; at, heading: a place and a way in the plan, in the world. table: those a new game's slides have made already (table.js): nobody is made twice
 // (turn: a call that gives a promise, the next frame: one person at a time then, and a turn between; left out: all at once)
