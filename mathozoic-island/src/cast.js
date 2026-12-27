@@ -2,8 +2,8 @@
 // group of people around the table and you could select one to be your character". The names, the titles, who may be picked and what may be changed
 // are his to say yet: rules.js `who`. How one is picked and changed: pick.js. Who makes their bodies: table.js; who walks them: people.js.
 //   CAST       everyone, by id. body: 'man' | 'woman'; seat: their chair (labs/wormhole/places.js SEATS), or stand: where they stand, { at: [x, z], heading },
-//              the plan's metres; hands: 'lap' (as the clip has them), 'knees', or 'one' (one hand on the table's edge, the other on a knee: with both there the
-//              arms are held out straight, for the chairs stand well back); suit, head, hair, colours: Pi Nebula's crew kit's (kit/crew.js), as they are before anyone changes them;
+//              the plan's metres; leans: leaning in over the table (how everybody's hands rest: resting.js);
+//              suit, head, hair, colours: Pi Nebula's crew kit's (kit/crew.js), as they are before anyone changes them;
 //              colours.hair: ONE colour for whatever hair they are given (each of the kit's comes in a colour of its own, and it is the same person), by their eyebrows. A stand-in: his to say
 //   recipeOf(id, look)     that person as the kit makes them; look: { tone, head, hair }, any of them left out: as they were
 //   tidyLook(id, look, R)  a saved look made into one this build can make
@@ -12,13 +12,13 @@ import { RULES } from './rules.js?v=10';
 // The chairs: the two nearest the door (0 and 4) lie inside the ball and come through to the island, so they stay empty. The last on the window side is the
 // one the first slide is seen from. The head researcher stands by his screen, for six chairs do not seat seven
 export const CAST = {
-  sam: { body: 'man', seat: 7, hands: 'lap', suit: 'fieldResearcherMan', head: 't2', hair: 'crop', colours: { job: 'explorer', hair: '#2e1c12' } },
-  mara: { body: 'woman', seat: 6, hands: 'knees', suit: 'fieldResearcherWoman', head: 't3', hair: 'ponytail', colours: { job: 'explorer', hair: '#2e1c14' } },
-  s5: { body: 'woman', seat: 5, hands: 'knees', suit: 'researcherWoman', head: 't7', hair: 'braidcrown', colours: { job: 'explorer', hair: '#17110d' } },
-  s4: { body: 'woman', seat: 1, hands: 'knees', suit: 'researcherWoman', head: 't5', hair: 'shortFull', colours: { job: 'explorer', hair: '#a9a49c' } },
-  s3: { body: 'man', seat: 2, hands: 'knees', suit: 'researcherMan', head: 't8', hair: 'sidepart', colours: { job: 'explorer', hair: '#2e1f15' } },
+  sam: { body: 'man', seat: 7, suit: 'fieldResearcherMan', head: 't2', hair: 'crop', colours: { job: 'explorer', hair: '#2e1c12' } },
+  mara: { body: 'woman', seat: 6, suit: 'fieldResearcherWoman', head: 't3', hair: 'ponytail', colours: { job: 'explorer', hair: '#2e1c14' } },
+  s5: { body: 'woman', seat: 5, suit: 'researcherWoman', head: 't7', hair: 'braidcrown', colours: { job: 'explorer', hair: '#17110d' } },
+  s4: { body: 'woman', seat: 1, suit: 'researcherWoman', head: 't5', hair: 'shortFull', colours: { job: 'explorer', hair: '#a9a49c' } },
+  s3: { body: 'man', seat: 2, suit: 'researcherMan', head: 't8', hair: 'sidepart', colours: { job: 'explorer', hair: '#2e1f15' } },
   s1: { body: 'man', stand: { at: [2.25, -18.75], heading: -0.6 }, suit: 'researcherMan', head: 't4', hair: 'q_short', colours: { job: 'explorer', hair: '#8d8a86' } },
-  s2: { body: 'woman', seat: 3, hands: 'one', suit: 'researcherWoman', head: 't9', hair: 'q_bob', colours: { job: 'explorer', hair: '#6b4127' } },
+  s2: { body: 'woman', seat: 3, leans: true, suit: 'researcherWoman', head: 't9', hair: 'q_bob', colours: { job: 'explorer', hair: '#6b4127' } },
 };
 export const EVERYONE = Object.keys(CAST);
 // where the middle of someone's face is, metres (measured on the bodies as they sit there: the men are a good hand taller in a chair than the women): over the chair's seat, or over

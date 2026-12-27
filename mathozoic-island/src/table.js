@@ -18,7 +18,7 @@ import { shine } from '../../pi-nebula/src/player.js';
 import { SEATS } from '../../labs/wormhole/places.js?v=3';
 import { labLit } from '../../labs/wormhole/onpeople.js?v=6';
 import { CAST, EVERYONE, faceOf, recipeOf } from './cast.js?v=4';
-import { settle, tableTop } from './people.js?v=10';
+import { settle } from './people.js?v=10';
 import { makeShade, ghost } from './light.js?v=3';
 import { DIALS } from './quality.js?v=14';
 import { SEEN, seenFrom } from './closeup.js?v=3';
@@ -27,8 +27,8 @@ export const COMES = { come: 0.7 };
 const ss = (t) => t * t * (3 - 2 * t), same = (a, b) => a.head === b.head && a.hair === b.hair;
 export function makeTable({ renderer, scene, camera, lab, env, looks: asked, first, turn, onHere = () => {} }) {
   const looks = (id) => asked(id) || CAST[id];                       // (those nobody can pick: as they are)
-  const at = (p) => new THREE.Vector3(...p).applyMatrix4(lab.matrix), inv = lab.matrix.clone().invert(), v = new THREE.Vector3(), plan = (x, z) => { v.set(x, lab.y, z).applyMatrix4(inv); return [v.x, v.z]; };
-  const place = { seats: SEATS.map((s) => ({ at: at(s.at), heading: s.heading + lab.heading })), floor: lab.y, floorAt: tableTop(plan, lab.y), at, heading: (h) => h + lab.heading };
+  const at = (p) => new THREE.Vector3(...p).applyMatrix4(lab.matrix), inv = lab.matrix.clone().invert(), v = new THREE.Vector3();
+  const place = { seats: SEATS.map((s) => ({ at: at(s.at), heading: s.heading + lab.heading })), floor: lab.y, at, heading: (h) => h + lab.heading };
   const group = new THREE.Group(), all = new Map(); group.name = 'people at the table'; scene.add(group); let lib = null, given = false, gone = false;
   // (one body: made, given the room's light, its pictures and its programs sent to the graphics card a few at a time, and only then in anyone's sight)
   async function body(id, look, was = null) {
