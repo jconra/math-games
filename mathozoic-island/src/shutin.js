@@ -15,7 +15,8 @@ export function makeShutIn({ G }) {
       for (const m of L) { if (!since.has(m.id)) since.set(m.id, t); marks.add(m.id); carry.map?.mark?.('shut ' + m.id, { x: m.x, z: m.z, kind: 'spot', name: (m.name || 'Animal') + ' shut in', quiet: true }); }
       for (const id of marks) if (!now.has(id)) { marks.delete(id); carry.map?.unmark?.('shut ' + id); } for (const id of since.keys()) if (!now.has(id)) { since.delete(id); told.delete(id); }
       const long = L.filter((m) => m.ph === 'shut' && !told.has(m.id) && t - since.get(m.id) > R.after); if (!long.length || quiet()) return;
-      if (G.of.orders?.calls?.('check the map', { text: words(long), secs: R.says })) for (const m of long) told.add(m.id);
+      // (said once: with the sound off the words over them are all there is of it, and count)
+      const O = G.of.orders; if (!O?.calls || G.sounds?.saying) return; O.calls('check the map', { text: words(long), secs: R.says }); for (const m of long) told.add(m.id);
     },
   };
 }
