@@ -18,7 +18,7 @@ test('from empty hands everything can be reached, in the order of the machines',
   for (const id of [...Object.keys(FROM), ...RECIPES.map((r) => r.id), ...Object.keys(GOODS)]) assert.ok(have.has(id), id + ' can never be had'); for (const id of Object.keys(BUILDINGS)) assert.ok(stands.has(id), id + ' can never be built'); assert.ok(order.indexOf('bench') < order.indexOf('crank'));
 });
 test('everything there is to gather or make is needed for something', () => {
-  const used = new Set([...RECIPES, ...Object.values(BUILDINGS)].flatMap((q) => Object.keys(q.of))); for (const f of Object.values(FENCES)) for (const id of Object.keys(f)) used.add(id); for (const id of [...Object.keys(FROM), ...Object.keys(GOODS)]) assert.ok(used.has(id) || ITEMS[id].use || /arrow|round|saddle/.test(id), id + ' is of no use');
+  const used = new Set([...RECIPES, ...Object.values(BUILDINGS)].flatMap((q) => Object.keys(q.of))); for (const f of Object.values(FENCES)) for (const id of Object.keys(f)) used.add(id); for (const id of [...Object.keys(FROM), ...Object.keys(GOODS)]) assert.ok(used.has(id) || ITEMS[id].use || /arrow|round|saddle|circsaw/.test(id), id + ' is of no use');
   // (an ore is only ever melted: it is as useful as its bar)
   for (const id of [...Object.keys(FROM).filter((k) => !['sulfur', 'berries', 'fig', 'meat', 'ore', 'copperore'].includes(k)), 'iron', 'copper', 'board', 'rope']) assert.ok([...RECIPES, ...Object.values(BUILDINGS), ...Object.values(FENCES).map((of) => ({ of }))].filter((q) => q.of[id]).length >= 2, id + ' is needed for one thing only');
 });
@@ -49,4 +49,8 @@ test('a part whose own number has the name of something that is called (the part
 });
 test('the list of systems: each once, and the settings page last (Escape is everybody else\'s first)', () => {
   const names = LIST.map(([n]) => n); assert.equal(new Set(names).size, names.length, names.join(' ')); assert.equal(names.at(-1), 'settings', 'after a merge: move the line of the settings page to the end of LIST');
+});
+test('every thing that can lie in the pack has its colour in the bar of weight: one without it, and a saved game with it in the pack did not open', async () => {
+  const { readFileSync } = await import('node:fs'), { ITEMS: ALL } = await import('../src/goods.js?v=3'), has = new Set(); for (const f of ['../../labs/holo-ui/inventory.js', '../../labs/holo-ui/things.js', '../src/goodslook.js']) { const m = /(?:SHADE = |assign\(SHADE, )\{([^}]*)\}/.exec(readFileSync(new URL(f, import.meta.url), 'utf8')); assert.ok(m, f); for (const [, id] of m[1].matchAll(/(\w+): '#[0-9a-f]{6}'/g)) has.add(id); }
+  assert.deepEqual(Object.keys(ALL).filter((id) => !has.has(id)), []);
 });

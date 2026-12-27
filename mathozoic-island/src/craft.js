@@ -84,8 +84,8 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
     if (!to) carry.word('No room to kneel here', 2.4); return to;
   }
 
-  // ── animals ── one that could knock you over, by how near its side is
-  function danger() { for (const a of isle.near(me.pos.x, me.pos.z, R.animal.near + 14).animals) if (a.long >= R.animal.long && a.air < 2 && clears({ x: a.x, z: a.z, heading: a.heading, half: a.half, r: a.wide / 2 }, me.pos.x, me.pos.z) < R.animal.near) return a; return null; }
+  // ── animals ── one that could knock you over, by how near its side is (not one of your own: they follow you and stand beside you, and nothing could ever be made)
+  function danger() { for (const a of isle.near(me.pos.x, me.pos.z, R.animal.near + 14).animals) if (a.long >= R.animal.long && a.air < 2 && !isle.tame?.of?.(a.id)?.tame && clears({ x: a.x, z: a.z, heading: a.heading, half: a.half, r: a.wide / 2 }, me.pos.x, me.pos.z) < R.animal.near) return a; return null; }
 
   // ── what C makes ── (one that can be made now and is not carried already, or null; a thing made of another that is made first gives that other)
   const fit = (id) => (id && SETS[CHOSEN.set].of[id] && !(ITEMS[id]?.one && count(pack, id)) ? next(pack, CHOSEN.set, id).make : null), without = () => FIRST.find((id) => !count(pack, id)) || 'rope';

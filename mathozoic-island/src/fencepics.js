@@ -1,6 +1,6 @@
 // THE PICTURES FOR THE FENCE'S QUESTION, drawn in light on its card (labs/holo-ui/askpics.js, which this adds to when it is loaded, as the making questions' makepics.js does):
 //   { type: 'fence', posts, pieces, look, long, gaps, last }   a side of it seen from in front, as it is built: a tall one where two pieces meet, each counted under it (gaps: each gap), its length over
-//                                                       it. pieces: how many bays each is (2: a wide gate, with nothing in its middle); look: 'palisade' (pointed logs) | 'stone' | 'rails'
+//                                                       it. pieces: how many bays each is (2: a wide gate, with nothing in its middle); look: 'palisade' (pointed logs) | 'stone' | 'iron' | 'rails'
 //   { type: 'fence', takes: 3, id: 'wood', plain }     one piece of it, 2 m (plain: not said), and the logs or stones that go into it: nine pointed logs from three, each cut in three
 //   { type: 'fence', part: [8, 12], u: ' m' }          what stands of it, and what is to come, each with its length
 //   { type: 'plan', points, closed, lit, says, last }   the whole of it from above: the sides spoken of bright, each side's number beside it (last: the number not said yet)
@@ -16,12 +16,13 @@ const log = (g, x, Y, r, H) => { const t = Math.min(H * 0.3, r * 2.6); g.moveTo(
 // what stands between two tall ones, from x0 to x1
 function fill(g, look, x0, x1, Y, H, bright = false) {
   const w = x1 - x0; if (w < 3) return; const c = bright ? TALL : MID; if (look === 'rails') { for (const f of [0.28, 0.58, 0.88]) line(g, [[x0 - 2, Y - H * f], [x1 + 2, Y - H * f]], 1.1, INK.line, 0.5); return; }
+  if (look === 'iron') { for (const f of [0.2, 0.74]) line(g, [[x0 - 2, Y - H * f], [x1 + 2, Y - H * f]], 1.1, INK.line, 0.5); g.beginPath(); const n = clamp(Math.round(w / 5), 2, 9); for (let i = 0; i < n; i++) log(g, x0 + w * (i + 0.5) / n, Y, 0.8, H * 0.86); g.fillStyle = c; g.fill(); return; }
   g.beginPath(); if (look === 'stone') { for (let r = 0; r < 3; r++) { const n = Math.max(1, Math.round(w / (H * 0.42))) + (r % 2), h = H * 0.27; for (let i = 0; i < n; i++) stone(g, x0 + w * i / n + 0.6, Y - h * (r + 1), w / n - 1.2, h - 1); } } else { const n = clamp(Math.round(w / 6.5), 2, 7), u = w / n; for (let i = 0; i < n; i++) log(g, x0 + u * (i + 0.5), Y, u * 0.42, H * 0.8); }
   g.fillStyle = c; g.fill(); glow(g, 0.7, INK.line, 0.4);
 }
 // a wide gate: two leaves, a frame and a brace each
 const gate = (g, x0, x1, Y, H) => { const m = (x0 + x1) / 2; for (const [a, b] of [[x0 + 2, m - 1], [x1 - 2, m + 1]]) { line(g, [[a, Y - 2], [a, Y - H * 0.76], [b, Y - H * 0.76], [b, Y - 2], [a, Y - 2]], 1.1, INK.line, 0.6); line(g, [[a, Y - 2], [b, Y - H * 0.76]], 0.9, INK.line, 0.4); } };
-const tall = (g, look, x, Y, H, r, on) => { g.beginPath(); if (look === 'stone') stone(g, x - r * 1.5, Y - H, r * 3, H); else if (look === 'rails') g.rect(x - r, Y - H, r * 2, H); else log(g, x, Y, r * 1.25, H); g.fillStyle = on ? LIT : TALL; g.fill(); glow(g, 0.8, on ? '#ffffff' : INK.line, 0.7); };
+const tall = (g, look, x, Y, H, r, on) => { g.beginPath(); if (look === 'stone') stone(g, x - r * 1.5, Y - H, r * 3, H); else if (look === 'rails' || look === 'iron') g.rect(x - r, Y - H, r * 2, H); else log(g, x, Y, r * 1.25, H); g.fillStyle = on ? LIT : TALL; g.fill(); glow(g, 0.8, on ? '#ffffff' : INK.line, 0.7); };
 const over = (g, a, b, t, text) => { line(g, [[a, t + 4], [a, t - 2], [b, t - 2], [b, t + 4]], 1, INK.soft); say(g, text, (a + b) / 2, t - 7, 10.5); };
 
 DRAW.fence = (g, p, x, y, w, h, k) => {
