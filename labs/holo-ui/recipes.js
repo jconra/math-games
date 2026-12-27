@@ -34,7 +34,7 @@ export const there = (s, R) => R.flatMap(([id, n]) => { const have = count(s, id
 export function takeOut(s, id) { const i = s.slots.findIndex((q) => q && q.id === id); return i >= 0 && !!take(s, i, 1); }
 export const giveBack = (s, list) => { for (const id of list) add(s, id, 1); };
 // several of a thing in plain words
-export const MANY = { stone: 'stones', stick: 'sticks', vine: 'vines', handaxe: 'sharp stones', part: 'parts', axe: 'axes', spear: 'spears', pick: 'picks', rope: 'ropes', torch: 'torches' };
+export const MANY = { stone: 'stones', stick: 'sticks', vine: 'vines', handaxe: 'sharp stones', part: 'parts', axe: 'axes', spear: 'spears', pick: 'picks', rope: 'ropes', net: 'nets', torch: 'torches' };
 export const ONE = { handaxe: 'sharp stone', wedgeaxe: 'axe', vineaxe: 'axe', spear: 'spear' };
 export const some = (n, id) => `${n} ${n === 1 ? ONE[id] || id : MANY[id] || id}`;
 export { ITEMS };

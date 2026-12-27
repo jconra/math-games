@@ -12,7 +12,7 @@ import { ITEMS } from './goods.js?v=6';
 import { PIECES } from '../../labs/holo-ui/things.js?v=8';
 import * as THREE from 'three';
 
-Object.assign(SHADE, { bone: '#d4e6ff', bonehelmet: '#c2dcff', bonechest: '#aecdf6', bonebracers: '#b8d6fa', bonekilt: '#9cc0ee', fig: '#86b4ff', rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', saddle: '#8fc4f0', bigsaddle: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', dart: '#9a9cf6', meat: '#9fc6f4', fish: '#6fd0ea', rifle: '#4a86d8', round: '#a8c8ff', circsaw: '#a6d0f4', gauss: '#70e0ff', torch: '#9ad0ff' });
+Object.assign(SHADE, { bone: '#d4e6ff', bonehelmet: '#c2dcff', bonechest: '#aecdf6', bonebracers: '#b8d6fa', bonekilt: '#9cc0ee', fig: '#86b4ff', rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', saddle: '#8fc4f0', bigsaddle: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', dart: '#9a9cf6', meat: '#9fc6f4', fish: '#6fd0ea', rifle: '#4a86d8', round: '#a8c8ff', circsaw: '#a6d0f4', gauss: '#70e0ff', torch: '#9ad0ff', net: '#86bdf0' });
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
 
 // ── what they are put together from ──
@@ -189,14 +189,17 @@ Object.assign(BUILD, BUILDLOOK);
 PIECES.pick = PICKPARTS;
 const RING = 0.15, turnOf = (i) => (m) => { const pts = []; for (let j = 0; j <= 40; j++) { const a = j / 40 * TAU, b = (i + j / 40) * Math.PI / 2 + 0.8, r = RING + 0.0125 * Math.cos(b); pts.push(V(RING - Math.cos(a) * r, Math.sin(a) * r, 0.0125 * Math.sin(b))); } m.tube(pts, 0.011, 6, C.rope, { u: 1, v: 14, eu: 3, ev: 5 }); };
 PIECES.rope = [0, 1, 2, 3].map(turnOf);
+// (a throwing net: four turns of rope as a rope has them, and round and between them its meshes, hanging in loops: each turn a quarter of them)
+const meshed = (i) => (m) => { turnOf(i)(m); const pts = [], N = 26; for (let j = 0; j <= N * 6; j++) { const u = j / 6, a = u / N * TAU + i * 0.06, b = u * Math.PI + i * Math.PI / 2, w = Math.sin(b), out = 0.022 + 0.034 * Math.abs(w) * (0.6 + 0.4 * Math.sin(u * 2.7 + i * 1.9)), r = RING + out * Math.cos(b * 0.5 + i * 1.3 + 0.4); pts.push(V(RING - Math.cos(a) * r, Math.sin(a) * r - 0.01 * Math.abs(w), out * Math.sin(b * 0.5 + i * 1.3 + 0.4))); } m.tube(pts, 0.0062, 4, C.rope, { u: 1, v: 40, eu: 4, ev: 9 }); };
+PIECES.net = [0, 1, 2, 3].map(meshed); BUILD.net = (m) => { for (const f of PIECES.net) f(m, null); }; HELD.net = (m) => { for (const f of PIECES.net) f(m, TOOLS.net); };
 // (a torch: a stick with its bark on, and its end wound thick with two vines, their ends standing up out of the top)
 const wound = (m, y0, n, r, seed) => { const pts = []; for (let i = 0; i <= n * 9; i++) { const a = i / 9 * TAU + seed, k = i / (n * 9); pts.push(V(Math.cos(a) * r * (1 - 0.16 * Math.abs(k * 2 - 1)), y0 + k * 0.034 * n, Math.sin(a) * r * (1 - 0.16 * Math.abs(k * 2 - 1)))); } m.tube(pts, 0.021, 5, C.fibre, { u: 1, v: 3 * n, eu: 5, ev: 99 }); };
 PIECES.torch = [(m, h) => { rod(m, V(0, -0.5, 0), V(0.004, 0.1, 0), h ? 0.0205 : 0.026, h ? 0.019 : 0.024, C.bark); rod(m, V(0.004, 0.1, 0), V(0, 0.45, 0), h ? 0.019 : 0.024, h ? 0.018 : 0.022, C.bark, { caps: false }); },
   (m) => { wound(m, 0.36, 4, 0.044, 0); for (const [a, l] of [[0.4, 0.05], [2.6, 0.035], [4.7, 0.06]]) rod(m, V(Math.cos(a) * 0.02, 0.44, Math.sin(a) * 0.02), V(Math.cos(a) * 0.036, 0.47 + l * 0.6, Math.sin(a) * 0.036), 0.012, 0.005, C.fibre, { n: 5, eu: 5 }); }, (m) => { wound(m, 0.31, 3, 0.036, 2); lash(m, 0.285, 0.026, 2, C.cord, 0.022); }];
 BUILD.torch = lean((m) => { for (const f of PIECES.torch) f(m, null); }, -0.6); HELD.torch = (m) => { for (const f of PIECES.torch) f(m, TOOLS.torch); };
-for (const id of ['pick', 'rope', 'torch']) PIECES[id].forEach((f, i) => { BUILD[id + '/' + i] = (m) => f(m, null); });
+for (const id of ['pick', 'rope', 'net', 'torch']) PIECES[id].forEach((f, i) => { BUILD[id + '/' + i] = (m) => f(m, null); });
 HELD.spear = (m) => { for (const f of PIECES.spear) f(m, TOOLS.spear); };
 Object.assign(HELD, { pick: (m) => stonepick(m, 1), ironpick, ironaxe, bow, rifle, gauss: (m) => { m.at(T(0, 0, 0, 0, 0, -Math.PI / 2)); gauss(m); m.end(); } });
-for (const id of ['pick', 'ironpick', 'bow', 'arrow', 'dart', 'rifle', 'gauss', 'ballista', 'fish', 'torch']) SWAY.add(id);
+for (const id of ['pick', 'ironpick', 'bow', 'arrow', 'dart', 'rifle', 'gauss', 'ballista', 'fish', 'torch', 'net']) SWAY.add(id);
 // (a thing nobody has drawn yet)
 for (const id in ITEMS) BUILD[id] ||= (m) => { box(m, 0, 0, 0, 0.6, 0.5, 0.6, C.wood); }

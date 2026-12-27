@@ -343,11 +343,13 @@ function struck(sim, a, m) {
   if (m.push && a.m < 400) { const d = dist(a, m.x, m.y) || 1, k = Math.min(1.2, m.push), x = a.x + (a.x - m.x) / d * k, y = a.y + (a.y - m.y) / d * k; if (sim.world.canWalk(x, y, a) && !(sim.world.fence !== null && sim.world.fence.crosses(a.x, a.y, x, y))) { a.x = x; a.y = y; } }
   if (runs) { q.v = 0; look(q, m.x, m.y); q.far = 60; q.fast = a.health < MIND.limps ? HUNT[a.k]?.slow || 1.2 : HUNT[a.k]?.dash || 4; q.fled = true; q.offSecs = MIND.off.secs; if (q.siege && a.health < MIND.limps) q.bold = false; phase(sim, a, 'flinch', 0.8); } else if (q.ph === 'flinch') { look(q, m.x, m.y); q.hunts = false; phase(sim, a, 'watch', 3); }
 }
-const lets = (a) => { const m = a.tm; if (m === null) return true; if (m.tame || m.slp > 0) return false; if (m.dz > 0) { m.on = false; m.ph = ''; } return true; };          // (a drowsy one can still be frightened off; one asleep hears nothing)
+const lets = (a) => { const m = a.tm; if (m === null) return true; if (m.tame || m.slp > 0 || m.net > 0) return false; if (m.dz > 0) { m.on = false; m.ph = ''; } return true; };          // (a drowsy one can still be frightened off; one asleep hears nothing)
 function frighten(sim, a, m) { if (!lets(a)) return; const q = a.mi || begin(sim, a, 'flinch', 0.5); q.v = 0; look(q, m.x, m.y); q.far = MIND.off.far; q.offSecs = m.secs || MIND.off.secs; q.fast = HUNT[a.k]?.dash || 4; q.fled = true; q.shy = sim.tick + secs(q.offSecs); say(sim, a, 'off', { why: m.why || '' }); phase(sim, a, 'flinch', 0.5); }
 
 // (nothing in mind any more, and nobody minded for so long)
 export function dropMind(sim, a, again = 0) { if (a.mi !== null) done(sim, a, again); else a.miT = sim.tick + secs(again); } export { frighten, call };
+// (one of a kind that hunts people)
+export const hunts = (a) => HUNT[a.k] !== null;
 
 // ---- and the step itself ----
 // (near the lab it goes by the fine ground: straight there when the way is open, else from corner to corner; far off as every animal goes)

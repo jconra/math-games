@@ -1,0 +1,21 @@
+// THE THROWING NET's own sums (src/netsum.js): it opens to its full round in the air, falls over an animal with its middle on the back and its rim on the ground round it, nothing of it inside the body,
+// lies still on bare ground, and never stretches.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { makeNet, NET } from '../src/netsum.js?v=1';
+const level = () => 0, at = (N, i) => [N.p[i * 3], N.p[i * 3 + 1], N.p[i * 3 + 2]], rims = (N) => [...new Set([...N.edges.slice(0, N.rim * 2)])], inside = (P, c) => { const b = c.b.map((v, k) => v - c.a[k]), L = b.reduce((s, v) => s + v * v, 0), t = Math.max(0, Math.min(1, P.reduce((s, v, k) => s + (v - c.a[k]) * b[k], 0) / L)); return (c.ra + (c.rb - c.ra) * t) - Math.hypot(...P.map((v, k) => v - c.a[k] - b[k] * t)); };
+const longest = (N) => { let m = 0; for (let e = 0; e < N.edges.length; e += 2) { const a = at(N, N.edges[e]), b = at(N, N.edges[e + 1]); m = Math.max(m, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])); } return m; };
+for (const n of [11, 17]) {
+  test('a net of ' + n + ': over an animal that lies there: the rim on the ground, the middle on its back, none of it inside', () => {
+    const N = makeNet({ n }); let c = [0, 1.5, 0], v = [0, 1, 9]; for (let t = 0; t < 0.6; t += 1 / 60) { c = c.map((q, k) => q + v[k] / 60); v[1] -= 9.8 / 60; N.open(c, v, t, t * 2.5); } assert.ok(Math.abs(Math.max(...rims(N).map((i) => Math.hypot(at(N, i)[0] - c[0], at(N, i)[2] - c[2]))) - N.r) < 0.25, 'not open'); N.let(v);
+    const body = { a: [-0.7, 0.5, c[2]], b: [0.7, 0.55, c[2]], ra: 0.42, rb: 0.4 }; for (let i = 0; i < 240; i++) N.step(1 / 60, { ground: level, caps: [body], hold: [0, 1, c[2]] });
+    const mid = N.middle(); assert.ok(mid[1] > 0.85 && mid[1] < 1.2, 'its middle is ' + mid[1]); const low = rims(N).filter((i) => at(N, i)[1] < 0.06).length / rims(N).length; assert.ok(low > 0.9, 'of its rim only ' + low + ' lies on the ground'); let deep = 0; for (let i = 0; i < N.count; i++) deep = Math.max(deep, inside(at(N, i), body)); assert.ok(deep < 0.02, 'inside by ' + deep); assert.ok(longest(N) < 2 * N.r / (n - 1) * 1.45, 'stretched to ' + longest(N)); const was = Float64Array.from(N.p); N.step(1 / 60, { ground: level, caps: [body], hold: [0, 1, c[2]] }); let go = 0; for (let i = 0; i < N.count; i++) if (Math.hypot(N.p[i * 3] - was[i * 3], N.p[i * 3 + 1] - was[i * 3 + 1], N.p[i * 3 + 2] - was[i * 3 + 2]) > 0.004) go++; assert.ok(go < N.count * 0.04, 'it never comes to rest: ' + go);
+  });
+}
+test('on bare ground it lies flat and still; off a back too broad for it, it slides down and lies beside', () => {
+  const N = makeNet({ n: 11 }); N.lay(3, 4, level); for (let i = 0; i < 150; i++) N.step(1 / 60, { ground: level }); for (let i = 0; i < N.count; i++) assert.ok(at(N, i)[1] < 0.12, 'it stands up ' + at(N, i)[1]); assert.ok(N.v < 0.15, String(N.v));
+  const M = makeNet({ n: 11 }), big = { a: [-1.5, 1.9, 0], b: [1.5, 1.9, 0], ra: 0.9, rb: 0.9 }; M.open([0, 3.4, 0], [0, -1, 1], 1); M.let([0, -1, 1]); for (let i = 0; i < 260; i++) M.step(1 / 60, { ground: level, caps: [big], push: [0, 9] }); let high = 0; for (let i = 0; i < M.count; i++) high = Math.max(high, at(M, i)[1]); assert.ok(high < 0.7, 'still on it: ' + high); assert.ok(M.middle()[2] > 0.8);
+});
+test('gathered in, all of it is in the hand', () => { const N = makeNet({ n: 11 }); N.lay(0, 0, level); N.take(); N.gather([1, 1, 1], 1); for (let i = 0; i < N.count; i++) assert.ok(Math.hypot(at(N, i)[0] - 1, at(N, i)[1] - 1, at(N, i)[2] - 1) < 0.2); assert.equal(NET.r, N.r); });
+test('over a body thinner than its meshes, a raptor lying there, it lies on its back too and not under it', () => {
+  for (const n of [11, 17]) for (const x of [0, 0.07, 0.15]) { const N = makeNet({ n }); N.open([x, 1, 0], [0, -1, 4], 0.6, 1); const body = N.stout({ a: [0, 0.16, -0.4], b: [0, 0.18, 0.4], ra: 0.13, rb: 0.12 }); N.let([0, -1, 1]); N.above([body]); for (let i = 0; i < 200; i++) N.step(1 / 60, { ground: level, caps: [body], hold: [0, 0.3, 0] });
+    const y = N.middle()[1]; assert.ok(y > 0.2 && y < 0.36, `its middle is at ${y}`); const on = Array.from({ length: N.count }, (_, i) => at(N, i)).filter((P) => Math.abs(P[2]) < 0.4 && P[1] > 0.2).length; assert.ok(on >= (n > 11 ? 3 : 1), on + ' places on its back'); }
+});

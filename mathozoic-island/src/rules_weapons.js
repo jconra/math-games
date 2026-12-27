@@ -7,6 +7,8 @@
 //   ammo      what one shot takes out of the pack, or null: `charge`: so many shots in it, filled at the power board
 export const WEAPONS = {
   spear: { name: 'Spear', way: 'spear', harm: 15, per: 5, reach: 26, sure: 15, thick: 0.03, ammo: null, thrown: true, sound: 'spear', lands: 'arrow lands', zoom: 0.86 },
+  // (no weapon at all, and there on Friendly too: held, aimed and thrown as the spear is. aimed: it goes where you look, its fall is thought of by itself. net.js)
+  net: { name: 'Throwing net', way: 'spear', harm: 0, per: 3.4, reach: 13, sure: 9, thick: 0.12, ammo: null, thrown: true, net: true, aimed: true, sound: 'spear', zoom: 0.92 },
   bow: { name: 'Bow', way: 'bow', harm: 20, per: 20, reach: 110, sure: 60, thick: 0.02, ammo: 'arrow', darts: 'dart', sticks: 'arrow', sound: 'bow', lands: 'arrow lands', zoom: 0.8 },
   rifle: { name: 'Rifle', way: 'rifle', harm: 62, per: 100, reach: 300, sure: 200, thick: 0.02, ammo: 'round', darts: 'shortdart', sound: 'rifle', zoom: 0.55 },
   gauss: { name: 'Gauss gun', way: 'gauss', harm: 112, per: 0, reach: 400, sure: 300, thick: 0.05, ammo: null, charge: 12, sound: 'gauss', zoom: 0.55 },
@@ -37,3 +39,6 @@ export const TRAIL = [0, 0.5, 1];
 export const LOUD = { rifle: 60, dart: 25, gauss: 25, ballista: 30 };
 // the ballista's own table of angles, painted on its side: how high it is raised for so many metres (round numbers of its true flight, flight.js angleFor)
 export const TABLE = { from: 20, step: 20, to: 120 };
+// the throwing net over an animal (net.js). STAND-INS, metres and seconds: `comes` the last of its way takes, to over the middle of the back, `clear` above it; `side` its middle may be to a side of an animal and still come down over it, not higher than
+// `high` over its back; `beside` how near it falls beside one that then has it over it; `shakes` a big one takes to shake it off; `reach` you take it up from the ground, `off` from an animal; `seen` how far off it still moves; `deep` water you pull it in from
+export const OVER = { side: 0.75, beside: 1.9, high: 1.5, comes: 0.26, clear: 0.42, shakes: 1.6, reach: 1.5, off: 2.2, seen: 70, deep: 0.8 };
