@@ -15,7 +15,7 @@ export const STAB = { harm: 15, long: 2.35, wide: 0.55 };
 // two hits send a T. rex limping off for good, three bring it down
 // the gauss gun at the power board ("the gauss gun needs the base's power"): how near you stand, metres; how much power the base must have to spare; seconds for each shot
 export const GAUSS = { near: 2.6, needs: 1, each: 0.55 };          // STAND-INS
-export const BALLISTA = { harm: 195, push: 1.5, per: 0, speed: 46, reach: 150, thick: 0.08, reload: 3.4, low: -4, high: 26, turn: 0.7, raise: 0.3 };
+export const BALLISTA = { harm: 195, push: 1.5, per: 0, speed: 46, reach: 150, thick: 0.08, reload: 3.4, low: -4, high: 26, turn: 0.7, raise: 0.3, view: [0.45, 0.4] };          // (view: so far further to the side of you and higher the camera stands meanwhile, metres: you are not in front of what you aim at)
 export const AIM = {
   sight: 'A',                                  // STAND-IN (?sight=): 'A' a dot, marks a metre apart under it, how far it is; 'B' a ring, nothing written; 'C' the way it will fly in dots of light
   walk: 1.15,                                  // (metres a second on foot while you aim)

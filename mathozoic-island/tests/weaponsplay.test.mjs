@@ -32,3 +32,10 @@ test('the meat of what was brought down, or what of it did not fit, still lies t
 test('an arrow in the air, one dropping off an animal, and a spear just thrown are saved once each', o, async () => {
   for (const [id, n, secs] of [['bow', 'arrow', 0], ['bow', 'arrow', 25], ['spear', 'spear', 0], ['spear', 'spear', 9]]) { const W = await world({ animals: secs ? [grazer(secs)] : [] }), had = W.count(n); if (secs) W.at(7); W.carry.hold(id); W.run(0.4); W.mouse('mousedown', 2); W.run(1.8); W.mouse('mousedown', 0); for (let i = 0; i < 90; i++) { W.run(1 / 60); const kept = W.sys.plain().stuck.filter((s) => s[0] === n).length; assert.equal(W.count(n) + kept, had, `${n} ${secs}, ${i} pictures after`); } assert.ok(W.count(n) < had, 'it was let go'); }
 });
+test('behind the ballista the camera stands wider and higher, and as before once you let go; turning it still aims it', o, async () => {
+  const { VIEW } = await import('../src/view.js?v=4'), was = [VIEW.side[0], VIEW.lift[0]], W = await atBallista(); W.run(1); assert.ok(VIEW.side[0] > was[0] + 0.4 && VIEW.lift[0] > was[1] + 0.35); const b = W.sys.ball.job.b, at = W.sys.ball.own(b).A.yaw; W.view.yaw += 0.5; W.run(3); assert.ok(Math.abs(W.sys.ball.own(b).A.yaw - at) > 0.4, 'it turned'); W.sys.ball.stop(); W.run(2); assert.deepEqual([VIEW.side[0], VIEW.lift[0]], was);
+});
+test('the thumb on the round button turns as fast, and the way up, as the settings say', o, async () => {
+  const go = async (own) => { const W = await world(); W.G.own = own; W.G.input.touch = true; W.carry.hold('bow'); W.run(0.5); const b = W.button, at = W.view.yaw, e = (x, y) => ({ button: 0, pointerId: 3, clientX: x, clientY: y, preventDefault() {}, stopPropagation() {} }); b.on.pointerdown.forEach((f) => f(e(300, 600))); W.run(0.5); const y0 = W.view.yaw; void at; b.on.pointermove.forEach((f) => f(e(340, 600))); const d = Math.abs(W.view.yaw - y0); W.sys.stop(); return d; };
+  const one = await go(null), two = await go({ turned: (q) => ({ ...q, dx: q.dx * 2, dy: -q.dy }) }); assert.ok(one > 0.01); assert.ok(Math.abs(two / one - 2) < 0.01, two + ' for ' + one);
+});
