@@ -46,7 +46,7 @@ export function makeDesk({ tall = false, touch = false, low = null } = {}) {
   // (on a phone on its side: as large as the page of a whole screen's height is there, or as fits)
   const hang = (h) => { const most = low.H * 0.97 / (h + 8), k = Math.min(most, low.W * 0.97 / W, Math.max(1, low.k)); page.group.scale.setScalar(k * low.s); page.group.position.copy(low.at).addScaledVector(low.up, (C.typed != null ? (low.H * 0.97 / k - h) / 2 : 4) * k * low.s); };
   const D = {
-    page, sheet, tall, get content() { return C; }, get slide() { return says && says.slide; },
+    page, sheet, tall, low, get content() { return C; }, get slide() { return says && says.slide; },
     show(c) { const key = JSON.stringify(c); if (key === O.key && page.want) return; O.key = key; C = c; hotKey = 0; const h = Math.round(parts(c).h); if (Math.abs(h - page.h) > 0.5) page.size(W, h); if (low) hang(h); page.dirty = true; page.show(true); sheet.show(false); },
     paint(o) { says = o; sheet.dirty = true; sheet.show(true); page.show(false); }, hide() { page.show(false); sheet.show(false); },
     // (the one the arrow keys are on)
