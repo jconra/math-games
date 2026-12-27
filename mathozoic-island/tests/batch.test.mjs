@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ITEMS } from '../src/goods.js?v=5';
 import { store, count, weight, fits, add } from '../../labs/holo-ui/logic.js?v=9';
-import { takes, most, works, coming, lying, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, cells, LEAST, undone, holding, some, going, pulled } from '../src/batch.js?v=4';
+import { takes, most, works, coming, lying, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, cells, LEAST, undone, holding, some, going, pulled, sleptOn, HOUR } from '../src/batch.js?v=4';
 import { widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
 import { makeStores } from '../src/stores.js?v=4';
 import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=5';
@@ -17,6 +17,12 @@ test('the smelter works by itself: a bar each so many seconds, however long the 
   const a = { q: [['iron', 3], ['copper', 2]] }, b = structuredClone(a); for (let i = 0; i < 90; i++) works(a, 1, 20); works(b, 90, 20); assert.deepEqual(a, b); assert.deepEqual(a.out, { iron: 3, copper: 1 }); assert.equal(coming(a), 1); assert.equal(lying(a), 4); works(a, 10, 20); assert.deepEqual(a, { out: { iron: 3, copper: 2 } });
 });
 test('nothing is done before its time, and an empty station does nothing', () => { const a = { q: [['iron', 1]], t: -0.8 }; assert.deepEqual(works(a, 20, 20), []); assert.deepEqual(works(a, 0.9, 20), [{ id: 'iron', n: iron.gives }]); const e = {}; assert.deepEqual(works(e, 50, 20), []); assert.deepEqual(e, {}); });
+// (2026-12-27: the smelter filled before bed had done nothing by morning: it went by the player's own seconds, and a night is over in a few of those)
+test('what works by itself has worked on while you slept: by the island\'s clock, over midnight too, and never twice', () => {
+  assert.equal(sleptOn(null, 3, 0.1), 0); assert.equal(sleptOn(3, null, 0.1), 0); assert.equal(sleptOn(21, 21, 0.1), 0); assert.equal(sleptOn(21, 23, 0), 2 * HOUR); assert.ok(Math.abs(sleptOn(22, 7, 1) - (9 * HOUR - 1)) < 1e-9);
+  assert.equal(sleptOn(12, 12 + 0.1 / HOUR, 0.1) < 1e-9, true, 'at its own pace there is nothing more'); assert.equal(sleptOn(12.01, 12, 0.1), 0, 'a clock a hair behind is not a day');
+  const d = { q: [['iron', 12, 12]] }; let was = 21.5, all = 0; for (let k = 0; k <= 60; k++) { const now = (21.5 + 9 * k / 60) % 24, more = sleptOn(was, now, 0.03); was = now; all += 0.03 + more; works(d, 0.03 + more, 20); } assert.ok(Math.abs(all - 9 * HOUR) < 0.1); assert.deepEqual(d, { out: { iron: 12 } });
+});
 test('"Put all" puts in the raw things and leaves you your tools and your food', () => { const y = store(100, 12, [['wood', 5], ['axe', 1], ['berries', 9], ['stone', 2]]), c = boxOf({}); assert.deepEqual(putAll(y, c), { wood: 5, stone: 2 }); assert.equal(count(y, 'axe'), 1); assert.equal(count(y, 'berries'), 9); assert.equal(count(c, 'wood'), 5); assert.equal(count(y, 'wood'), 0); });
 test('a crate takes 200 pounds and not one more; the rest stays with you', () => { const c = boxOf({ box: [['wood', 39]] }), y = store(100, 12, [['wood', 9]]), out = putAll(y, c); assert.ok(weight(c) <= HOLDS); assert.equal((out.wood || 0) + count(y, 'wood'), 9); assert.equal(HOLDS, 200); });
 test('what the next building wants comes out of the crate, less what you have, no more than there is', () => { const y = store(100, 12, [['wood', 2]]), c = boxOf({ box: [['wood', 9], ['rope', 1]] }); assert.deepEqual(takeFor({ wood: 6, rope: 2, stone: 4 }, c, y), { wood: 4, rope: 1 }); assert.equal(count(c, 'wood'), 5); assert.equal(count(y, 'wood'), 6); });

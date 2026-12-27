@@ -102,7 +102,7 @@ export async function make(G) {
   function step(dt) {
     for (const b of all()) {
       const s = site(b); if (!s) continue; if (!b.data.ran && !S.powered(b)) G.of.power?.want?.(b.id, true); b.on = S.powered(b); if (b.on && !b.data.ran) { b.data.ran = 1; G.saved(); }          // (built, it begins by itself as soon as there is power for it: the lab's board is far from here. After that it is as somebody switched it)
-      const k = tick(b.data, dt, { on: b.on, left: s.left }); if (k) { isle.dig(s.id, k); G.saved(); if (b.body) b.body.due += k; } if ((b.looks = (b.looks || 0) - dt) <= 0) { b.looks = 3; follow(b, s); }
+      const k = tick(b.data, dt + (S.slept || 0), { on: b.on, left: s.left }); if (k) { isle.dig(s.id, k); G.saved(); if (b.body) b.body.due += k; } if ((b.looks = (b.looks || 0) - dt) <= 0) { b.looks = 3; follow(b, s); }
       if (!b.body || !b.obj) continue; const near = Math.hypot(b.x - camera.position.x, b.z - camera.position.z) < R.near; if (b.pile) b.pile.count = shown(b); if (!near) { b.body.due = 0; continue; } act(b, s, Math.min(dt, 0.05), b.on); pose(b, Math.min(dt, 0.05));
     } lumps(Math.min(dt, 0.05));
   }
