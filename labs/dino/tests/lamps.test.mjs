@@ -37,3 +37,9 @@ test('the nearest are lit, as many as the dial says, each comes up and goes down
   for (let i = 0; i < 9; i++) L.dim('l' + i, 0); for (let i = 0; i < 20; i++) L.step(0.1, eye); assert.equal(LAMPS.all[0], 0);
   assert.equal(L.at(0, 2, 0.5), 0); L.dim('l0', 1); assert.ok(L.at(0, 2, 0.5) > 1); L.take('l0'); assert.equal(L.at(0, 2, 0.5), 0);
 });
+test('one that is carried slowly has its shadows worked out again on the way, not each frame; one put somewhere else at once', () => {
+  let asked = 0; const isle = { near: () => { asked++; return { fences: [], built: [], trunks: [{ x: 0, z: 3, r: 0.3, top: 9 }], boulders: [] }; } }, L = makeLamps({ isle }), eye = { x: 0, y: 2, z: 0 }, put = (x) => L.put('t', { x, y: 1, z: 0, reach: 8, power: 10 }); const q = put(0); L.step(1 / 60, eye); assert.equal(asked, 1);
+  // (walking pace: 2 cm a frame, a second long)
+  for (let i = 1; i <= 60; i++) { put(i * 0.022); L.step(1 / 60, eye); assert.ok(Math.abs(q.x - q.at[0]) < 0.2, 'its shadows are where it is'); } assert.ok(asked > 6 && asked < 18, 'asked ' + asked); const n = asked; for (let i = 0; i < 60; i++) L.step(1 / 60, eye); assert.ok(asked <= n + 1, 'and not when it stands');
+  const m = asked; put(20); L.step(1 / 60, eye); assert.equal(asked, m + 1); assert.equal(q.at[0], 20); L.dispose();
+});

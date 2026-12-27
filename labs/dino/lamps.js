@@ -14,7 +14,7 @@
 // Plain sums, tested with no page: rowOf(shapes, lamp), past(row, dx, dy, dz), glowAt(lamp, x, y, z). No three.js import: installLamps is handed it.
 import { BUILT, on as onDial } from './dials.js?v=7';
 
-export const LAMP = { most: 6, rays: 512, bias: 0.3, edge: 0.12, near: 0.06, again: 2.5, comes: 0.5, far: 130, high: 200, full: 3 };
+export const LAMP = { most: 6, rays: 512, bias: 0.3, edge: 0.12, near: 0.06, again: 2.5, comes: 0.5, far: 130, high: 200, full: 3, goes: 0.1, jump: 1, often: 0.06 };          // (goes, often: one that is carried has its shadows worked out again each so many metres, no oftener than so many seconds; jump: put somewhere else, at once)
 const TAU = Math.PI * 2, f = (v) => (Number.isInteger(v) ? v + '.0' : String(v)), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 // what every shader reads: [how many, 0, 0, 0], and for each: [x, y, z, reach], [r, g, b, soft], [way x, y, z, cos of the half angle (-2: all round)]
 export const LAMPS = { all: new Float32Array(4 * (1 + 3 * LAMP.most)), walls: null };
@@ -82,11 +82,11 @@ export function glowAt(q, x, y, z) {
 export function makeLamps({ isle, more = null, built = null }) {
   const all = new Map(), A = LAMPS.all; let slots = [], n = LAMP.most, shade = true, age = 0, lit = 0; const off = onDial('lamps', (v) => { n = v.n; shade = v.shade; age++; });
   const around = (q) => { const N = isle.near(q.x, q.z, q.reach); return { walls: [...N.fences.filter((f) => !f.seen), ...(built ? built(N.built) : N.built), ...(more ? more(q) : [])], trunks: [...N.trunks, ...N.boulders] }; };
-  const row = (q) => { q.row = rowOf(shade ? around(q) : {}, q, q.row || undefined); q.old = 0; q.age = age; q.put = true; };
+  const row = (q) => { q.row = rowOf(shade ? around(q) : {}, q, q.row || undefined); q.old = 0; q.age = age; q.put = true; q.at = [q.x, q.y, q.z]; q.goes = false; };
   const L = {
     get lit() { return lit; }, all, gain: 1,          // (gain: all of them brighter or dimmer at once, for trying)
     get many() { return n; },
-    put(id, o) { const q = all.get(id) || { id, k: 1, up: 0, row: null, old: 1e9, colour: [1, 1, 1], power: 10, reach: 10, soft: 0.15 }, moved = q.row && (Math.hypot((o.x ?? q.x) - q.x, (o.y ?? q.y) - q.y, (o.z ?? q.z) - q.z) > 0.05 || (o.reach ?? q.reach) > q.reach + 0.5); Object.assign(q, o); if (moved) q.age = -1; all.set(id, q); return q; },
+    put(id, o) { const q = all.get(id) || { id, k: 1, up: 0, row: null, old: 1e9, colour: [1, 1, 1], power: 10, reach: 10, soft: 0.15 }, was = q.reach; Object.assign(q, o); if (q.row) { const d = Math.hypot(q.x - q.at[0], q.y - q.at[1], q.z - q.at[2]); if (d > LAMP.jump || q.reach > was + 0.5) q.age = -1; else if (d > LAMP.goes) q.goes = true; } all.set(id, q); return q; },
     take(id) { all.delete(id); }, dim(id, k) { const q = all.get(id); if (q) q.k = k; }, stale() { age++; },
     at: (x, y, z) => { let s = 0; for (const q of all.values()) if (q.k > 0) s += glowAt(q, x, y, z); return s; },
     step(dt, eye) {
@@ -96,7 +96,7 @@ export function makeLamps({ isle, more = null, built = null }) {
       for (const q of slots) if (q && !on.includes(q)) { q.up = Math.max(0, q.up - dt / LAMP.comes); if (q.up > 0 && all.has(q.id) && on.length >= n) on[on.length - 1] = q; }
       const next = []; for (const q of on) { const i = slots.indexOf(q); if (i >= 0) next[i] = q; } for (const q of on) if (!next.includes(q)) { let i = 0; while (next[i]) i++; next[i] = q; q.put = true; } slots = next.filter(Boolean); if (slots.some((q, i) => next[i] !== q)) for (const q of slots) q.put = true;
       // (its shadows: at once for a new one, else one a frame, now and then: gates swing, trees fall)
-      let one = false, up = false; for (const q of slots) { if (!q.row || q.age < 0) row(q); else if (!one && (q.age !== age || q.old > LAMP.again)) { row(q); one = true; } }
+      let one = false, up = false; for (const q of slots) { if (!q.row || q.age < 0) row(q); else if (!one && (q.age !== age || q.old > LAMP.again || (q.goes && q.old > LAMP.often))) { row(q); one = true; } }
       slots.forEach((q, i) => { if (want.includes(q) && on.includes(q)) q.up = Math.min(1, q.up + dt / LAMP.comes); if (q.put) { LAMPS.walls.image.data.set(q.row, i * LAMP.rays * 4); q.put = false; up = true; } const o = 4 + i * 12, p = q.power * q.k * q.up * L.gain, c = q.colour, D = q.dir, l = D ? Math.hypot(...D) || 1 : 1; A[o] = q.x; A[o + 1] = q.y; A[o + 2] = q.z; A[o + 3] = q.reach; A[o + 4] = c[0] * p; A[o + 5] = c[1] * p; A[o + 6] = c[2] * p; if (q.half) { const e = Math.cos(q.half + (q.soft || 0.15)); A[o + 7] = Math.max(1e-3, Math.cos(q.half) - e); A[o + 8] = D[0] / l; A[o + 9] = D[1] / l; A[o + 10] = D[2] / l; A[o + 11] = e; } else { A[o + 7] = 1; A[o + 11] = -2; } });
       if (up) LAMPS.walls.needsUpdate = true; lit = A[0] = slots.length;
     },

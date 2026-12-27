@@ -13,6 +13,8 @@ export const DEFENCE = {
     sits: { from: 18.6, to: 23.5, near: 9, seat: 1.45 },                    // your partner sits down at it between these hours while you are so near; how far from its middle
   },
   // ---- the torch ---- (in the left hand; metres and seconds. It does not burn down)
+  // a wild animal inside a closed ring (shutin.js): looked for so often; said by your partner after so many seconds inside, and shown over them so long
+  shut: { looks: 1, after: 40, says: 5 },
   torch: {
     light: { reach: 8, power: 18, colour: [1, 0.48, 0.16] },                // a good half of a campfire's light, going with you
     rain: { light: 0.68, flame: 0.56, hiss: [1.6, 4.2] },                    // so much of its light and of its flame are left in the hardest rain; seconds between two hisses then

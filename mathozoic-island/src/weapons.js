@@ -113,7 +113,7 @@ export async function make(G) {
   // (an animal near that means you: a hunter creeping up, one that warns you off its young. The card goes away for it, whatever is in the sight)
   const threat = () => (isle.minds.list?.() || []).some((q) => (q.mind === 'stalking' || q.mind === 'testing' || q.mind === 'warning') && Math.hypot(q.x - me.pos.x, q.z - me.pos.z) < AIM.threat && !yours(q.id)) && !G.of.danger?.safe?.(me.pos);
   const drop = () => { if (T.asking && gather.ask.isOpen) gather.ask.shut(); T.asking = null; };
-  const calmOf = (a) => { if (!a || a.speed > 1.8 || yours(a.id)) return false; if (G.of.danger?.safe?.(me.pos)) return true; const m = isle.minds.of(a.id); if (m && m.mind !== 'watching') return false; return !isle.hunters(me.pos.x, me.pos.z, 30).some((q) => q.id !== a.id && q.mind !== 'watching'); };
+  const calmOf = (a) => { if (!a || a.speed > 1.8 || yours(a.id)) return false; if (G.of.danger?.safe?.(me.pos)) return true; const m = isle.minds.of(a.id); if (m && m.mind !== 'watching' && m.mind !== 'shut in') return false; return !isle.hunters(me.pos.x, me.pos.z, 30).some((q) => q.id !== a.id && q.mind !== 'watching' && q.mind !== 'shut in'); };
   function question(dt) {
     T.since += dt; const a = T.animal, w = weapon(); T.calm = a && W.steady && !T.pushed && calmOf(a) && a.id !== T.shotAt ? T.calm + dt : 0; if (hurt()) { T.calm = 0; return; }
     if (!gather.math || T.asking || gather.ask.isOpen || T.calm < AIM.calm || T.since < AIM.every || !shots()) return; const q = ask({ weapon: carry.hand, d: T.d, n: w.ammo || w.charge ? shots() : 0, name: a.name.toLowerCase() }, { grade: G.grade(), seen: T.seen, kind: Q.get('aimkind') || null }); if (!q) { T.since = AIM.every - 20; return; }
