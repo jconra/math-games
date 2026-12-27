@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { Panel, HU, LIGHT } from './holo.js?v=4';
 import { drawFrame, drawButton, glow, outline, INK } from './frame.js?v=1';
-import { write } from './type.js?v=2';
+import { write, widthOf } from './type.js?v=2';
 import { fence, sides, long, postsAlong, snap } from './logic.js?v=7';
 
 const UP = 1.25, RAILS = [0.35, 0.75, 1.12], metres = (v) => v.toFixed(1) + ' m';
@@ -71,7 +71,8 @@ export function makePlan(A, G) {
     const T = tall, y0 = T ? 30 : 34, n = T ? F.across || 4 : 2, deep = T ? 48 + (lines(F, n) - 1) * 38 : 12 + lines(F, n) * 40; write(g, F.title, 20, y0, 14, { colour: INK.hot }); if (!T) write(g, 'Paused', w - 20, y0, 10, { align: 'right', colour: INK.soft }); write(g, F.long, 20, y0 + (T ? 34 : 42), T ? 21 : 25, { colour: '#ffffff', weight: 1.05 }); if (!T) write(g, 'long', w - 20, y0 + 42, 11, { align: 'right', colour: INK.soft });
     const rx = T ? 210 : 20, ry = T ? 34 : 118, rw = T ? w - 230 : w - 40, rh = T ? 17 : 24; if (!T) { write(g, F.heads[0], rx + rw - 62, ry - 22, 9, { align: 'right', colour: INK.soft }); write(g, F.heads[1], rx + rw, ry - 22, 9, { align: 'right', colour: INK.soft }); }
     F.rows.forEach(([n, a, b, short], i) => { const y = ry + i * rh; write(g, n, rx, y, T ? 10 : 12, { colour: INK.text }); if (a != null) write(g, String(a), rx + rw - (T ? 42 : 62), y, T ? 11 : 13, { align: 'right', colour: INK.hot }); if (b != null) { write(g, String(b), rx + rw, y, T ? 11 : 13, { align: 'right', colour: short ? '#ffffff' : INK.soft, weight: short ? 1.35 : 1 }); if (short) { g.beginPath(); outline(rx + rw - 26, y - (T ? 14 : 17), 31, T ? 18 : 22, { cut: [5, 0, 5, 0] }).forEach((p, k) => (k ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); glow(g, 1, '#ffffff', 0.5); } } });
-    write(g, F.say, 20, T ? h - deep - 10 : ry + F.rows.length * rh + 12, T ? 9.5 : 10, { colour: INK.text });
+    // (one line, and never past the panel's edge: a long one is written a little smaller)
+    write(g, F.say, 20, T ? h - deep - 10 : ry + F.rows.length * rh + 12, fitted(F.say, T ? 9.5 : 10, w - 40), { colour: INK.text });
     const by = h - deep, bw = T ? (w - 40 - (n - 1) * 7) / n : (w - 40 - 8) / 2; F.buttons.forEach(([id, t, state], i) => { const bx = 20 + (i % n) * (bw + (T ? 7 : 8)), yy = by + Math.floor(i / n) * (T ? 38 : 40), off = state === 'off', hot = !off && P.hit(id, bx, yy, bw, 33, { act: id }); drawButton(g, bx, yy, bw, 33, off ? 'off' : hot || state === 'on' ? 'hot' : ''); if (id === 'snap') { const on = tick || S.shift; g.beginPath(); outline(bx + 11, yy + 10, 13, 13, { cut: [3, 0, 3, 0] }).forEach((p, k) => (k ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); glow(g, 1, INK.hot, 0.5); if (on) { g.fillStyle = '#dff4ff'; g.fill(); } write(g, t, bx + 31, yy + 22, T ? 10 : 11.5, { colour: INK.hot }); } else write(g, t, bx + bw / 2, yy + 22, T ? 10 : 11.5, { align: 'center', colour: off ? INK.dim : INK.hot }); });
   }
   // everything the book has, laid out as light: a post but once, whoever shares it; a gate's piece has two stiles and a brace where a plain one has only rails

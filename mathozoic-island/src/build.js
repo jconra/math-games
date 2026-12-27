@@ -40,9 +40,11 @@ export function makeBuild({ scene, camera, plans, isle, carry, gather, sounds, m
   // ── what is here ──
   function here(p, list) {
     for (const Q of plans.runs) for (const q of Q.pieces) if (q.gate && q.built) { const s = shape(q), d = Math.hypot(s.x - p.x, s.z - p.z); if (d < 4) list.push({ kind: 'gate', id: 'gate' + q.id, ...s, half: Math.max(0, s.half - 0.35), reach: 1.8, last: -0.2, use: true, run: Q, piece: q, by: B }); }
-    if (J) return; const n = plans.next([p.x, p.z], R.reach); if (!n) { ran = null; return; } const q = n.piece, cost = plans.cost(n.run, q.n), beast = q.ok && taken(q), ready = q.ok && !beast && have(cost.id) >= cost.n; if (ready || (ran && (ran.run !== n.run || Math.hypot(ran.x - p.x, ran.z - p.z) > 1.6))) ran = null;
+    if (J) return; const n = plans.next([p.x, p.z], R.reach) || plans.halted(ran, [p.x, p.z]); if (!n) { ran = null; return; } const q = n.piece, cost = plans.cost(n.run, q.n), beast = q.ok && taken(q), ready = q.ok && !beast && have(cost.id) >= cost.n; if ((ready && !n.away) || (ran && (ran.run !== n.run || Math.hypot(ran.x - p.x, ran.z - p.z) > 1.6))) ran = null;
     // (a line there is too little for is the last thing the key is for, but not where the wood has just come to its end: there it says what is missing, whatever else stands near)
-    list.push({ kind: 'fence', beast, id: 'line' + plans.runs.indexOf(n.run), ...shape(q), reach: R.reach, last: ready ? 0.15 : ran ? -1.5 : 1.6, use: true, hold: !gather.math && ready, run: n.run, piece: q, cost, ready, by: B });
+    // (and the piece it came to an end at may be farther off than you reach: its words are then an arm's length before you, on the way to it)
+    const spot = () => { const [x, z] = mid(q), a = Math.atan2(x - p.x, z - p.z), to = view.yaw + clamp(wrap(a - view.yaw), -0.6, 0.6); return { x: p.x + Math.sin(to) * 1.5, z: p.z + Math.cos(to) * 1.5, r: 0.1 }; };
+    list.push({ kind: 'fence', beast, id: 'line' + plans.runs.indexOf(n.run), ...(n.away ? spot() : shape(q)), reach: R.reach, last: ready ? 0.15 : ran ? -1.5 : 1.6, use: true, hold: !gather.math && ready, run: n.run, piece: q, cost, ready, by: B });
   }
   // (through your own eyes a sign at your own feet would be behind them: it is held an arm's length ahead)
   const ahead = (x, z, y) => { if (!view.own || Math.hypot(x - me.pos.x, z - me.pos.z) > 0.9) return up(x, z, y); return up(me.pos.x + Math.sin(view.yaw) * 1.3, me.pos.z + Math.cos(view.yaw) * 1.3, y); };
@@ -94,7 +96,7 @@ export function makeBuild({ scene, camera, plans, isle, carry, gather, sounds, m
     J.t -= dt; J.watch += dt; if (J.state === 'last') { if (J.t <= 0) end(); return; } if (J.state === 'fly') { if (J.t <= 0) put(); return; } if (J.t > 0) return;
     const Q = J.run, q = J.piece = Q.pieces[J.piece.n], cost = plans.cost(Q, q.n); if (!q || (q.built && !q.to) || !q.ok) { end(); return; }
     // (the wood is at its end: the question was for what it built; the next load is another)
-    if (have(cost.id) < cost.n) { Q.paid = false; ran = { run: Q, x: me.pos.x, z: me.pos.z }; saved(); J.state = 'last'; J.t = 0.5; J.piece = J.at || q; return; }
+    if (have(cost.id) < cost.n) { Q.paid = false; ran = { run: Q, piece: q, x: me.pos.x, z: me.pos.z }; saved(); J.state = 'last'; J.t = 0.5; J.piece = J.at || q; return; }
     if (onLine(q, me.pos.x, me.pos.z, 0.42) || onLine(q, partner.pos.x, partner.pos.z, 0.42) || taken(q)) { J.wait += dt; if (J.wait > WAITS) end(); return; } const [x, z] = mid(q); spend(cost.id, cost.n); send(cost.id, cost.n, up(x, z, 0.8)); J.state = 'fly'; J.t = FLY + (cost.n - 1) * 0.05;
   }
 
