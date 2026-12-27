@@ -75,7 +75,7 @@ export function makeBallista(G, W) {
     if (!place2) return null; const d = Math.hypot(place2[0] - P.x, place2[1] - P.z), t = T.animal; return { to: d > 0.25 ? place2 : null, v: d > 0.25 ? Math.min(d > 5 ? 4 : 2, 0.5 + d * 1.3) : 0, face: h, look: d > 1 ? null : t ? V3(t.x, (t.y || 0) + 1, t.z) : V3(b.x + Math.sin(h) * 12, P.y + 1.5, b.z + Math.cos(h) * 12) };
   }
   const more = {
-    get busy() { return !!J; }, get arms() { return !!J && J.state === 'man'; }, get lifted() { return !!J && J.state === 'man'; }, here() {}, mate: () => (J ? beside(J.b) : null),
+    get busy() { return !!J; }, get arms() { return !!J && J.state === 'man'; }, get lifted() { return !!J && J.state === 'man'; }, get aims() { return J ? W.wield().aims : 0; }, here() {}, mate: () => (J ? beside(J.b) : null),
     before(dt, o, push) {
       if (!J) return null; const b = J.b, q = own(b); if (!q) { stop(); return o; } J.t += dt; if (push || carry.open) { stop(); return o; }          // (E and Esc: weapons.js keys, first thing each frame)
       const h = heading(b), s = spot(b, h), dx = s.x - me.pos.x, dz = s.z - me.pos.z, d = Math.hypot(dx, dz);
