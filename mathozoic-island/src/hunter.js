@@ -5,12 +5,12 @@
 // EVERYTHING IS PAID FOR AS IT IS LAID DOWN, and lies there till it is eaten, whether you stay or go.
 import * as THREE from 'three';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=8';
-import { SHAPE, FILL } from '../../labs/holo-ui/askpics.js?v=3';
+import { SHAPE, FILL } from '../../labs/holo-ui/askpics.js?v=4';
 import { modelOf } from '../../labs/holo-ui/items.js?v=5';
 import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=1';
 import { worn } from './kinds.js?v=2';
-import { makeLift } from './lift.js?v=1';
-import { HUNTER as R, moreMeals, handfulsLeft } from './rules_tame.js?v=3';
+import { makeLift } from './lift.js?v=2';
+import { HUNTER as R, moreMeals, handfulsLeft } from './rules_tame.js?v=4';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, k) => a + (b - a) * k, NONE = { x: 0, y: 0, mag: 0 };
 // to be counted on the card: a piece on its bone, a fish
