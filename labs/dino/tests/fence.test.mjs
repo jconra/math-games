@@ -2,7 +2,7 @@
 // again, and what it is to someone on foot. (What it is to the animals: labs/ecosystem-rt/tests/fence.test.mjs.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fence, postsAlong, sides } from '../../holo-ui/logic.js?v=7';
+import { fence, postsAlong, sides } from '../../holo-ui/logic.js?v=8';
 import { LOOK, LOOKS, LIGHT, railsFor, GATE, GROUND, piecesOf, canStand, makeFences, solids, bars, leafEnd, leavesOf, sweeps, lookOf, postOf, turnOf } from '../fence.js?v=4';
 import { makeFencing } from '../fencing.js?v=6';
 import { things, step, BODY } from '../walk.js?v=5';

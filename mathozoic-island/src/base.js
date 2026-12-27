@@ -8,7 +8,7 @@ import { Panel, HU, LIGHT } from '../../labs/holo-ui/holo.js?v=5';
 import { drawFrame, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { makeOver } from '../../labs/holo-ui/over.js?v=5';
-import { count, bestTool, long } from '../../labs/holo-ui/logic.js?v=7';
+import { count, bestTool, long } from '../../labs/holo-ui/logic.js?v=8';
 import * as THREE from 'three';
 import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
 import { levelHere } from '../../mathwood-valley/src/levels/model.js';

@@ -14,7 +14,7 @@
 //
 //   piecesOf(run)            { posts, pieces } of a run                        canStand(piece, ground)   { ok, why, ids }
 //   makeFences({ saved })    the store: lay, forget, build, takeDown, swing, runs, piece, solids, saved
-import { sides, postsAlong, long } from '../holo-ui/logic.js?v=7';
+import { sides, postsAlong, long } from '../holo-ui/logic.js?v=8';
 
 // THE STAND-INS of this slice that are the game's maker's to settle, each in this one place:
 //   LOOK: which fence a run is made of when nobody says. DECIDED 2026-12-26 ("B: whole logs side by side, cut to points: nobody sees over it, not even you"). A fence of rails that stands

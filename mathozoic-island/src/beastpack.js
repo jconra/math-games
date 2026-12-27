@@ -3,7 +3,7 @@
 // back: two packs, one each side, that fill out as it is loaded, or bundles of logs.
 //   const C = makeBeastPack(G, S)     S: tame.js's own handle       C.show(id), C.shut(), C.open       C.of(id) its store: { slots, limit } (logic.js)       C.can(id) pounds       C.step(dt)
 import * as THREE from 'three';
-import { store, add, weight } from '../../labs/holo-ui/logic.js?v=7';
+import { store, add, weight } from '../../labs/holo-ui/logic.js?v=8';
 import { listOf } from './batch.js?v=2';
 import { ITEMS } from './goods.js?v=3';
 import { LOAD, loadOf } from './rules_tame.js?v=2';
