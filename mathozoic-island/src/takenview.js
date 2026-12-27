@@ -18,7 +18,7 @@ import { recipeOf } from './cast.js?v=4';
 import { makeShade } from './light.js?v=3';
 import { felt } from './bigone.js?v=1';
 import { makeTread } from './tread.js?v=1';
-import { TAKEN, makeTaken, whereStands, wayOff, along, makeSwing, limbs, hardAt } from './taken.js?v=1';
+import { TAKEN, makeTaken, whereStands, wayOff, along, makeSwing, limbs, hardAt, frightFrom } from './taken.js?v=1';
 
 // (the bite: how far in behind the tip of its jaw the cloth is held, and how far up over the lip, behind the upper teeth, how far before the snout's tip he hangs down, how far under the teeth his collar is; the coat: how wide what is held is, how far
 // round it the cloth is drawn up, and how much of his shoulders goes with it; metres. hung: how far his shoulders are pulled up and his head pushed forward, rad. shake: how much the picture shivers right beside it)
@@ -46,7 +46,7 @@ export async function makeTakenView({ THREE, renderer, scene, isle, lib, sounds,
   { const maps = new Set(), turn = () => new Promise((r) => setTimeout(r, 30)); group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k in m) if (m[k] && m[k].isTexture && m[k].image && !m[k].isRenderTargetTexture) maps.add(m[k]); }); for (const t of maps) { renderer.initTexture(t); await turn(); }
     try { await renderer.compileAsync(group, camera, scene); } catch (e) { console.warn('the scary start: not made ready ahead', e); } for (const p of [...renderer.info.programs]) p.getUniforms(); group.visible = true; }
   // (the animals about it have seen it long before you do: they run now, while the power is out, and the door opens on an empty clearing, with their heads up further off)
-  const scared = new Map(), scare = (from, r) => { for (const q of isle.near(from.x, from.z, r).animals) if (!q.young && (scared.has(q.id) ? X.t - scared.get(q.id) > TAKEN.herd.again && Math.hypot(q.x - from.x, q.z - from.z) < TAKEN.herd.close : scared.size < 40)) { scared.set(q.id, X.t); isle.scareOff(q.id, { x: from.x, z: from.z }, '', TAKEN.herd.secs); } }; let soon = 0.4;
+  const scared = new Map(), scare = (from, r) => { for (const q of isle.near(from.x, from.z, r).animals) if (!q.young && (scared.has(q.id) ? X.t - scared.get(q.id) > TAKEN.herd.again && Math.hypot(q.x - from.x, q.z - from.z) < TAKEN.herd.close : scared.size < 40)) { scared.set(q.id, X.t); isle.scareOff(q.id, frightFrom(q, from), '', TAKEN.herd.secs); } }; let soon = 0.4;
 
   function bodyAt(dt, look) {
     const go = ease(X.s > 0 || X.v > 0 ? X.v / 1.2 : 0), run = ease((X.v - 4.5) / 3); clip.idle += dt * 0.85; clip.go += dt * (X.v / big) / (walks + (runs - walks) * run) / 1;

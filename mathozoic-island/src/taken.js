@@ -26,8 +26,14 @@ export const TAKEN = {
   far: 95, hid: 34, quiet: 12,          // (quiet: the small map and the signs come back when it is out of sight, or so many seconds after it turned to go)
   // the animals round about, from the moment you land: those so near it run, and keep off so many seconds. (They have long run when the door opens: heads up, further off)
   // (the animals about it: how far off they still take fright, for how long, how near sends one off again, how soon again, and how far ahead of it none may stand)
-  herd: { near: 55, secs: 75, close: 22, again: 5, ahead: 26 },
+  herd: { near: 55, secs: 75, close: 22, again: 18, ahead: 26 },
 };
+// WHERE AN ANIMAL TAKES FRIGHT FROM, as it is told to the simulation, which sends it straight away from there: a heavy one turns slowly, in a bow, and would come nearer first. So one that does not face
+// the danger goes on the way it is facing, more or less; one that faces it must turn. q: { x, z, heading (yaw) }, X: { x, z }
+export function frightFrom(q, X) {
+  const dx = q.x - X.x, dz = q.z - X.z, d = Math.hypot(dx, dz) || 1, u = [dx / d, dz / d], h = [Math.sin(q.heading), Math.cos(q.heading)]; if (!Number.isFinite(q.heading) || u[0] * h[0] + u[1] * h[1] < -0.2) return { x: X.x, z: X.z };
+  const w = [0.6 * h[0] + 0.4 * u[0], 0.6 * h[1] + 0.4 * u[1]], n = Math.hypot(...w); return { x: q.x - w[0] / n * 10, z: q.z - w[1] / n * 10 };
+}
 export const happens = ({ scare = null, fresh = false, asked = false } = {}) => scare === 'scary' && (fresh || asked);
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), DEG = Math.PI / 180, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

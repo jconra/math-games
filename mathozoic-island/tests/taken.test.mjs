@@ -1,7 +1,7 @@
 // the scary start (src/taken.js): when it is so, what happens when, where it stands before the door at every landing place and that its way off is past every trunk, and how he hangs
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
 import { loadLand } from '../../labs/ecosystem-rt/island.js?v=34'; import { inClearing, LANDING } from '../../labs/dino/clearing.js?v=2'; import { plantJungle, drawnHeight } from '../../labs/dino/jungle.js?v=9'; import { hiders, lightFrom } from '../../labs/dino/firstsight.js?v=4'; import { PICKS } from '../src/place.js';
-import { TAKEN, WAY, happens, makeTaken, whereStands, wayOff, along, makeSwing, SWING, limbs, hardAt } from '../src/taken.js?v=1';
+import { TAKEN, WAY, frightFrom, happens, makeTaken, whereStands, wayOff, along, makeSwing, SWING, limbs, hardAt } from '../src/taken.js?v=1';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../labs/ecosystem-rt/lands', import.meta.url))), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), DEG = Math.PI / 180;
 const places = PICKS.map((n) => { const C = { ...LANDING[n], r: 12.5 }, K = inClearing(L, C), h = C.heading; return { n, L: K, planted: plantJungle(K, { step: 1, more: 1 }), ground: drawnHeight(K, 1), door: { x: C.x + Math.sin(h) * 10, z: C.z + Math.cos(h) * 10, y: C.y, heading: h } }; });
 
@@ -41,4 +41,9 @@ test('he hangs under where he is held, never still, and swings on when it stops'
 });
 test('his legs and arms: always at it, each in its own time, no further than he is long', () => {
   const B = { a: 0.42, b: 0.47, w: 0.1, u: 0.3, f: 0.27 }; let most = 0, apart = 0; for (let t = 0; t < 20; t += 0.05) { const { legs, arms } = limbs(t, hardAt(t), B); for (const [x, y, z] of legs) { assert.ok(Math.hypot(Math.abs(x) - B.w, y, z) < B.a + B.b + 1e-6); assert.ok(y < -0.3); } for (const [x, y, z] of arms) most = Math.max(most, Math.hypot(Math.abs(x) - 0.18, y, z)); apart = Math.max(apart, Math.abs(legs[0][2] - legs[1][2])); } assert.ok(most < B.u + B.f, `a hand ${most} m from its shoulder`); assert.ok(apart > 0.4);
+});
+test('an animal near it runs off without coming nearer first: on the way it faces, unless it faces the danger', () => {
+  const X = { x: 0, z: 0 }, way = (q) => { const f = frightFrom(q, X), d = Math.hypot(q.x - f.x, q.z - f.z); return [(q.x - f.x) / d, (q.z - f.z) / d]; };
+  for (let i = 0; i < 24; i++) for (const heading of [0, 0.9, 2, 3, -1.4, -2.6]) { const b = i / 24 * 2 * Math.PI, q = { x: Math.sin(b) * 12, z: Math.cos(b) * 12, heading }, w = way(q), u = [q.x / 12, q.z / 12]; assert.ok(w[0] * u[0] + w[1] * u[1] > 0.2, `at ${b.toFixed(1)}, facing ${heading}`); }
+  const side = way({ x: 12, z: 0, heading: 0 }); assert.ok(side[1] > 0.7, 'one standing square to it goes ahead'); assert.deepEqual(frightFrom({ x: 12, z: 0, heading: -Math.PI / 2 }, X), X);
 });
