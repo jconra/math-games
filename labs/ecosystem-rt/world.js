@@ -186,6 +186,8 @@ export function makeWorld(seed, S, land = null, T = null) {
       if (a.inW > 0) { const d = isl.wade().depth(x, y); return d > 0 && d <= a.inW; }
       if (!(a.wade > 0)) return false; const d = isl.seaDepth(x, y); return d > 0 && d <= a.wade && ((a.seaSpot >= 0 && a.why === WHY_WADE) || d <= isl.seaDepth(a.x, a.y) + 0.05); },
     // (round thirteen: the sea's depth here, 0 where it is not sea)
+    // (how deep a river, a lake or the sea stands there, metres: whoever lies down to sleep does it on dry ground, hunters.js)
+    depthAt: (x, y) => { if (!isl) return 0; const i = Math.floor(x / land.cell), j = Math.floor(y / land.cell), f = j * land.n + i; if (i < 0 || j < 0 || i >= land.n || j >= land.n) return 0; const k = land.kind[f]; return k === 0 ? land.sea - land.height[f] : k === 5 || k === 6 ? land.water[f] - land.height[f] : 0; },
     seaDepth: (x, y) => isl ? isl.seaDepth(x, y) : 0,
     wade: () => isl ? isl.wade() : null,   // (round twenty-seven: the water a young fisher is safe in, wade.js; null on the lab's own land)
     slopeAt: (x, y) => isl ? isl.slopeAt(x, y) : 0,

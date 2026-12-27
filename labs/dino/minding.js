@@ -15,8 +15,8 @@
 //   isle.hit(id, { harm, from: { x, z }, push }) -> true if there is such a one     it is struck: it flinches, a light one runs, one badly hurt limps and goes for good; at none it falls, and lies as the wild ones do. No blood
 //   isle.scareOff(id, from, why, secs)   it takes fright and goes, away from there, and minds nobody for so long
 //   isle.hunters(x, z, r) -> [{ id, kind, name, x, z, off, mind, health, siege }], the nearest first: every hunter with somebody or the lab in mind
-import { MIND, WORD as WORDS } from '../ecosystem-rt/mindrules.js?v=1';
-import { hash01 } from './driver.js?v=8';
+import { MIND, WORD as WORDS } from '../ecosystem-rt/mindrules.js?v=2';
+import { hash01 } from './driver.js?v=9';
 import { nameOf as calledOf } from '../ecosystem-rt/story.js?v=34';
 
 // what is drawn, and how: a leap at the fence (where there is no wall to measure: metres up as a share of its hips' height, metres on, degrees its body comes up. At a wall: as high as it takes for its mouth to be `over` the points, `past` its middle, whatever its size and the wall's; `hold`: seconds into the leap when it catches the top, lets go, and is down), claws on the wood (degrees up), a big one's weight against the wall (metres on, degrees down), and how long a look takes to come round (seconds)

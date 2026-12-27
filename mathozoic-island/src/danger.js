@@ -112,7 +112,7 @@ export async function make(G) {
   const sat = makeHurtPose(partner, G.floor), low = { x: 0, y: 0, z: 0, wide: C.mate.seen, first: true }, J = {
     here(p, out) { if (K.busy) return; if (mate.down) out.push({ kind: 'mate', id: 'mate', x: partner.pos.x, z: partner.pos.z, r: 0.3, reach: 1.9, last: 0, use: true, by: J }); if (bedtime() && Math.hypot(cot.at.x - p.x, cot.at.z - p.z) < 3) out.push({ kind: 'cot', id: 'cot', x: cot.at.x, z: cot.at.z, r: 0.42, reach: 1.7, last: cotLast(G.planOf(p)[0]), use: true, by: J }); },
     sign(q, B) { if (q.kind === 'cot') { const no = J.why(); B.text = no || 'Sleep till morning'; B.dull = !!no; B.at = cot.at.clone().setY(cot.at.y + 0.95); return B; } B.text = 'Help up'; B.at = partner.pos.clone().setY(partner.pos.y + 1.35); return B; },
-    why: () => (S.here().some((m) => Math.hypot(m.x - L.x, m.z - L.z) < C.sleep.near) ? 'Not with something outside' : ''),
+    why: () => (S.here().some((m) => m.ph !== 'leave' && Math.hypot(m.x - L.x, m.z - L.z) < C.sleep.near) ? 'Not with something outside' : ''),          // (what is on its way home does not keep you awake)
     lies: () => (mate.down ? Object.assign(low, { x: partner.pos.x, y: partner.pos.y + 0.45, z: partner.pos.z }) : null) /* (the leaves round them make way, gather.js lying) */,
     use(q) { if (q.kind === 'cot') { if (!J.why()) lieDown(); return; } helpUp(); },
     before(dt, o) { const k = K.before(dt); if (k) return { ...o, ...k }; if (vital.health < C.low.under && !G.of.tame?.mount?.on) { o.move = { ...o.move, mag: Math.max(o.move.mag > 0.08 ? 0.1 : 0, o.move.mag * C.low.slow) }; if (vital.health < C.low.under * 0.5) o.run = false; } return null; },

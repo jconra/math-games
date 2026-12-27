@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Maker } from '../../labs/holo-ui/items.js?v=5';
-import { real, stones } from './kinds.js?v=2';
+import { real, stones } from './kinds.js?v=3';
 import { BUILDINGS } from './rules_things.js?v=5';
 import { sunOf } from './powersum.js?v=4';
 import { POWER } from './rules_power.js?v=1';
