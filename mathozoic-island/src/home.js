@@ -8,17 +8,17 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ghost, makeShade, partOf } from './light.js?v=3';
-import { HOME } from './rules_home.js?v=1';
+import { HOME } from './rules_home.js?v=2';
 import { READY, ANSWER, ALSO, JOBS, GIFTS, LAST, STAYING, NAMES } from './letters.js?v=1';
-import * as SUM from './homesum.js?v=1';
-import { tidy, stepOf, cleanWords, contentOf } from './homeplain.js?v=1';
-import { makeDesk } from './homepage.js?v=1';
-import { tick, makeWave, makeTear, makeWords } from './homelight.js?v=1';
-import { makeFace } from './face.js?v=1';
-import { makeJobs } from './homejobs.js?v=1';
-import { makeRoom } from './homeroom.js?v=1';
+import * as SUM from './homesum.js?v=2';
+import { tidy, stepOf, cleanWords, contentOf } from './homeplain.js?v=2';
+import { makeDesk } from './homepage.js?v=2';
+import { tick, makeWave, makeTear, makeWords } from './homelight.js?v=2';
+import { makeFace } from './face.js?v=2';
+import { makeJobs } from './homejobs.js?v=2';
+import { makeRoom } from './homeroom.js?v=2';
 import { has } from '../../labs/holo-ui/type.js?v=3';
-import { SCREEN } from '../../labs/wormhole/onpeople.js?v=5';
+import { SCREEN } from '../../labs/wormhole/onpeople.js?v=6';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 export async function make(G) {
@@ -113,6 +113,7 @@ export async function make(G) {
   function named(t) { const first = !S.stays; S.name = t; S.stays = true; G.saved(); const put = () => { jobs.gifts.board(true); page('main'); }; first ? slides(STAYING, () => crack({ words: null, gift: 'board', then: put })) : put(); }
   const answer = () => ANSWER.map((s) => (s.also ? ALSO[S.sent?.id] || ALSO.own : s)), read = () => slides([...answer(), { ...JOBS[0].ask, face: true }], () => { S.read = true; G.saved(); crack({ words: null, gift: 'photo', then: () => { jobs.give('photo', true); slides([{ big: GIFTS.photo.name, lines: [GIFTS.photo.does], picture: jobs.gifts.photo }], () => page()); } }); }), again = (id) => { const j = JOBS.find((q) => q.id === id), list = id === 'first' ? answer() : id === 'stays' ? STAYING : j ? [j.ask, j.thanks] : null; if (list) slides(list.map((s) => ({ ...s, face: true })), () => page('letters')); };
   function use(t) {
+    if (t.job || t.gift) return jobs.use(t);          // (what they asked for, out on the island, and what they sent)
     if (t.kind === 'home door') { S.door = true; lab.openDoor('machine', true); sounds.play('pushed', { at: V.copy(doorAt).setY(doorAt.y + 1.1).clone() }); G.saved(); return; }
     if (!running()) { if (!fits() || !G.of.power.want('radio', true)) { sounds.play('switch', { at: deskAt }); carry.word(`The radio desk needs ${H.power.desk} power`, 3); return; } }
     const s = step(); if (s === 'calling') return read(); page(); const miss = s === 'quiet' && SUM.short(made(), H.power.message); if (miss && gather.math && S.asked !== carry.needs.day + ':' + made()) J.asks = 1.5;

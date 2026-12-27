@@ -33,7 +33,13 @@ export function labLit(mat, { share, dark, gone }) {
 { vec3 labN = planDir( inverseTransformDirection( normal, viewMatrix ) ), labV = normalize( cutEye - vLabAt ), labE; vec2 labL = lampsOn( vLabAt, labN, labV ), labC = chargeOn( vLabAt, labN, labV ); labL.x += uLabRooms.x * lampsOn( vLabAt, - labN, labV ).x;
   labL *= 1.0 - vWake; labE = LAMPRED * labL.x + CHARGEBLUE * labC.x; if ( uLabDark > 0.0 ) labE += uLabDark * ( dayAt( vLabAt, labN ) * DAYLIGHT + mix( uLabRooms.y * mix( uFillLow, uFillSky, 0.5 * labN.y + 0.5 ), uLabRooms.z * mix( uWakeLow, uWakeSky, 0.5 * labN.y + 0.5 ), vWake ) );
   if ( uLabScreen.w > 0.0 ) { vec3 labS = uLabScreen.xyz - vLabAt; float labD = dot( labS, labS ); labE += vec3( 0.55, 0.8, 1.0 ) * uLabScreen.w * max( 0.0, 0.75 * dot( labN, labS / sqrt( labD + 1e-4 ) ) + 0.25 ) / ( 0.3 + labD ); }
-  outgoingLight += ( labE * BRDF_Lambert( diffuseColor.rgb ) + ( LAMPRED * labL.y + CHARGEBLUE * labC.y ) * 0.02 ) * uGain; }
+  // (a coat with no legs: near-black cloth gave the red room's little light back as nothing at all, and a white coat all of it. In the dark the darkest cloth gives back 5 in a hundred and white a quarter less)
+  // (cloth only: on hair it made a knitted cap, on eyes a glow; not where the lamps are on again)
+  vec3 labA = diffuseColor.rgb;
+#ifdef CREW_SUIT
+  labA = mix( labA, max( labA * ( 1.0 - 0.25 * smoothstep( 0.4, 0.8, luminance( labA ) ) ), 0.055 ), uLabDark * ( 1.0 - vWake ) );
+#endif
+  outgoingLight += ( labE * BRDF_Lambert( labA ) + ( LAMPRED * labL.y + CHARGEBLUE * labC.y ) * 0.02 ) * uGain; }
 #include <opaque_fragment>`);
     const t = THREE.ShaderChunk.tonemapping_fragment; if (t.includes('airDry')) sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>', t.replace('gl_FragColor.rgb = toneMapping', 'airDry *= 1.0 - uLabDark; gl_FragColor.rgb = toneMapping'));
   };

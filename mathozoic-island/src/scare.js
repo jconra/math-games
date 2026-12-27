@@ -5,3 +5,10 @@
 //   island's own clock runs on (days are counted, food and water run down, the animals live by it). Else the hour itself
 export const DAY = { middle: 12, swing: 4, from: 8 };               // (hours: between 8 in the morning and 4 in the afternoon; at `from` by the island's clock, where a new game lands, it is morning)
 export const shownHour = (scare, hour) => (scare === 'friendly' ? DAY.middle - DAY.swing * Math.cos((hour - DAY.from) / 24 * Math.PI * 2) : hour);
+// CHANGED IN THE MIDDLE OF A GAME (setpage.js): the light goes over from the hour it showed to the one it is to show in OVER seconds, the short way round the clock. So it becomes day before a
+// frightened child's eyes, and does not jump. const L = makeLight(); L(scare, hour, dt) -> the hour the island is lit by, each frame (`hour` itself while nothing holds it)
+export const OVER = 5;
+export function makeLight() {
+  let kind, from = 0, t = OVER, was = null; const smooth = (x) => x * x * (3 - 2 * x);
+  return (scare, hour, dt = 0) => { const to = shownHour(scare, hour); if (kind !== undefined && scare !== kind && was != null) { from = was; t = 0; } kind = scare; t = Math.min(OVER, t + dt); if (t >= OVER) return was = to; const way = ((to - from + 36) % 24) - 12; return was = (from + way * smooth(t / OVER) + 24) % 24; };
+}

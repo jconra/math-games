@@ -12,7 +12,7 @@
 //   berry      the bush with berries (BERRY_LOOKS below); berryBare the very same bush with none: its berries left out, not a leaf moved
 //   palm       the library's, its dead fronds a duller brown
 //   treeFern, banana, bamboo, cycad, horsetail, groundFern, elephantEar: the library's as they are
-import { wetPlant } from './wet.js?v=1';
+import { wetPlant } from './wet.js?v=2';
 import { Flora } from '../flora/lib/flora.js?v=55';
 import { RECIPE } from '../flora/lib/recipes.js?v=49';          // (the same tag flora.js imports it by: one copy)
 import { woodOf } from '../flora/lib/grow.js?v=50';
