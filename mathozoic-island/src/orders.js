@@ -12,7 +12,7 @@ import { count, bestTool, room, add } from '../../labs/holo-ui/logic.js?v=8';
 import { RULES } from './rules.js?v=10';
 import { ORDERS as R, rankOf, isDark } from './rules_orders.js?v=1';
 import { DANGER } from './rules_danger.js?v=1';
-import { lentOut, inTheWayOf, huntersAt, pour } from './jobrules.js?v=2';
+import { lentOut, inTheWayOf, huntersAt, pour, hurtOf } from './jobrules.js?v=2';
 import { makeMateWork } from './matework.js?v=2';
 import { makeJobs } from './jobs.js?v=2';
 import { makeSheet } from './ordersheet.js?v=2';
@@ -134,7 +134,7 @@ export async function make(G) {
     // (P: the sheet folds, a question is put away unanswered; what they are at goes on)
     aside() { const some = H.open || !!asking; if (H.open) shut(true); if (asking) { gather.ask.shut(); asking = null; } return some; },
     // (over their head: what they say, while they say it in words; else what they are doing)
-    get doing() { return says?.text || called?.text || ahead?.text || (order ? J.doing : carrying ? 'Putting it away' : ''); }, get speaks() { return !!says?.text || !!called?.text || !!ahead; }, get works() { return !!order || !!carrying || !!ahead; },
+    get doing() { return hurtOf(G.of) ? R.doing.hurt : says?.text || called?.text || ahead?.text || (order ? J.doing : carrying ? 'Putting it away' : ''); }, get speaks() { return hurtOf(G.of) || !!says?.text || !!called?.text || !!ahead; }, get works() { return !!order || !!carrying || !!ahead; },
     calls(what, { text = null, secs = 4 } = {}) { const r = say(what); if (text) called = { text, t: secs }; return !!r; },
     keys() {
       M.keys(); const free = document.activeElement?.tagName !== 'INPUT'; if (free && input.tap('KeyO')) { if (H.open) shut(); else open(); } if (!H.open) return; carry.numbers = false; if (carry.open || base.open || gather.job) { shut(true); return; }
