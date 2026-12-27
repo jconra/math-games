@@ -32,7 +32,7 @@ import { Body, makeMarks } from './bodies.js?v=20';
 import { BUDGET } from './lod.js?v=1';
 import { KIND_COLOUR } from './models.js?v=4';
 import { showCard, groupWord } from './card.js?v=29';
-import { LIMITS as SOUND_LIMITS } from './sound.js?v=9';
+import { LIMITS as SOUND_LIMITS } from './sound.js?v=10';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 820;

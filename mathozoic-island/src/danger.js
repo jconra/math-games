@@ -16,7 +16,7 @@ import { makeLeft } from './leftpack.js?v=2';
 import { makeBigOne } from './bigone.js?v=1';
 import { PACK } from './quality.js?v=13';
 import { makeHunted } from './hunted.js?v=2';
-import { makeHurtPose } from './hurtpose.js?v=1';
+import { makeHurtPose } from './hurtpose.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NOBODY = { x: 0, y: 0, mag: 0 };
 // (does the straight way from a to b go through a stretch of fence that stands, or a shut gate? For a blow: none goes through)

@@ -1,6 +1,6 @@
 // The question that goes with an order (src/ordersum.js): true to what they then do, one right answer, a true word on each wrong one, for every step of the child.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { askTrips, wanted } from '../src/ordersum.js?v=1'; import { ORDERS } from '../src/rules_orders.js?v=1';
+import { askTrips, wanted } from '../src/ordersum.js?v=2'; import { ORDERS } from '../src/rules_orders.js?v=1';
 const rand = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647), ids = ['wood', 'stone', 'stick', 'berries', 'ore'];
 test('how many are asked for: whole trips a small child can share out, never more than is needed by more than a trip, and any number for the biggest', () => {
   for (const id of ids) { const load = ORDERS.load[id], most = ORDERS.most[id]; for (const g of [0, 10, 20, 30, 40, 50]) for (const need of [0, 3, 12, 47, 120, 400]) { const w = wanted({ need, load, most }, g); assert.ok(Number.isInteger(w) && w > 0); const trips = Math.ceil(w / load); assert.ok(trips <= (g < 20 ? 2 : g < 30 ? 5 : g < 40 ? 10 : 12), `${id} ${g} ${need}: ${trips} trips`); if (g < 40) assert.equal(w % load, 0); if (need && g < 40) assert.ok(w <= Math.max(need + load, load * 2)); } }

@@ -10,7 +10,8 @@ import { setDoors } from '../../pi-nebula/kit/layout.js';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { SIT, leanOf } from '../../pi-nebula/src/seatsteps.js';
-import { settle } from './people.js?v=9';
+import { setHold } from '../../pi-nebula/src/moves.js';
+import { settle } from './people.js?v=10';
 import { EVERYONE, CAST, recipeOf } from './cast.js?v=4';
 import { ghost, makeShade, partOf } from './light.js?v=3';
 import { LOOKS, SHEET } from './slidepaint.js?v=5';
@@ -38,12 +39,20 @@ export function makeRoom({ G, S, world, front, fill }) {
   function gatherCrowd() {
     return making ||= (async () => { const ids = EVERYONE.filter((id) => id !== people.two.me.id && id !== people.two.partner.id), floor = places.way[0].y; for (const id of ids) { const c = await makeCrew(people.lib, recipeOf(id)); c.root.visible = false; scene.add(c.root); const s = settle(c, id, EVERYONE.indexOf(id), { seats: places.seats, floor, floorAt: (x, z, top, drop) => G.walls.floorAt(x, z, top, drop), at, heading }); s.floor = floor; s.wait = 0.5 + crowd.length * 0.42 + Math.random() * 0.2; const sh = makeShade(c, lab.lit); sh.set(partOf({ inside: true, power: true }), { env: 3, secs: 0 }); crowd.push(s); for (let i = 0; i < 6; i++) await new Promise((r) => requestAnimationFrame(r)); } })().catch((e) => console.error(e));
   }
+  // (up on their feet they clap, each at a pace of their own; every clap is heard as those two hands meet)
+  const CLAP = { after: 0.35, secs: [2, 2.9], pace: [3.2, 4.5], opens: 0.13, meet: 0.034, high: 1.2, ahead: 0.27 }, HANDS = { hands: [[0, 0, 0], [0, 0, 0]], palms: [[-1, 0, 0], [1, 0, 0]], fingers: [[-0.12, 0.72, 0.68], [0.12, 0.72, 0.68]], elbows: [[0.55, -0.75, -0.3], [-0.55, -0.75, -0.3]], share: [1, 1], local: true };
+  function claps(s, dt) {
+    const U = s.up2, M = s.moves, t = U.t - SIT.rise - CLAP.after; U.pace ||= CLAP.pace[0] + Math.random() * (CLAP.pace[1] - CLAP.pace[0]); U.claps ||= CLAP.secs[0] + Math.random() * (CLAP.secs[1] - CLAP.secs[0]); if (t < -CLAP.after || U.done) return;
+    if (t > U.claps) { M.hold = null; U.done = true; return; } const was = U.beat || 0, size = s.c.size || 1; if (t > 0) U.beat = was + dt * U.pace * (1 + 0.12 * Math.sin(U.t * 5 + U.pace * 9)); const f = (U.beat || 0) % 1, gap = (CLAP.meet + CLAP.opens * (t > 0 ? Math.sin(Math.PI * f) : 0.7)) * size;
+    for (const i of [0, 1]) { const h = HANDS.hands[i]; h[0] = i ? -gap : gap; h[1] = (CLAP.high - (i ? 0.02 : 0)) * size; h[2] = CLAP.ahead * size; } setHold(M, HANDS);
+    if (t > 0 && Math.floor(U.beat) > Math.floor(was)) sounds.play('claps', { at: V.set(0, CLAP.high * size, CLAP.ahead * size).applyQuaternion(s.c.root.quaternion).add(s.c.root.position).clone(), k: 0.75 + Math.random() * 0.35 });
+  }
   const step = { move: 'rise', secs: SIT.rise }; function person(s, dt, eyes) {
     const M = s.moves; s.t2 = (s.t2 || 0) + dt; if (!s.sits || s.t2 < s.wait) { if (s.sits || !s.up2) return s.step(dt, { look: eyes, do: !s.sits && s.t2 > 1.2 && s.t2 < 6 ? 'speak' : null }); }
-    if (!s.up2) { s.up2 = { t: 0, from: s.at.clone().setY(s.floor), h: s.heading + s.turned }; { const [, pz] = G.planOf(V.set(s.at.x + Math.cos(s.heading), 0, s.at.z - Math.sin(s.heading))), k = pz < G.planOf(s.at)[1] ? 0.46 : -0.46; s.to = s.up2.from.clone().add(V.set(Math.sin(s.heading) * 0.16 + Math.cos(s.heading) * k, 0, Math.cos(s.heading) * 0.16 - Math.sin(s.heading) * k)); } s.aim = s.look.clone(); M.sitting = false; M.talk = null; M.hold = null; M.bow = 0; s.c.play(STAND, { fade: SIT.rise * 0.8, speed: 0.84 + (s.id.charCodeAt(1) % 5) * 0.05 }); }
+    if (!s.up2) { s.up2 = { t: 0, from: s.at.clone().setY(s.floor), h: s.heading + s.turned }; sounds.play('chair', { at: s.up2.from.clone() }); { const [, pz] = G.planOf(V.set(s.at.x + Math.cos(s.heading), 0, s.at.z - Math.sin(s.heading))), k = pz < G.planOf(s.at)[1] ? 0.46 : -0.46; s.to = s.up2.from.clone().add(V.set(Math.sin(s.heading) * 0.16 + Math.cos(s.heading) * k, 0, Math.cos(s.heading) * 0.16 - Math.sin(s.heading) * k)); } s.aim = s.look.clone(); M.sitting = false; M.talk = null; M.hold = null; M.bow = 0; s.c.play(STAND, { fade: SIT.rise * 0.8, speed: 0.84 + (s.id.charCodeAt(1) % 5) * 0.05 }); }
     // (up over their feet and out beside the chair, on the side away from the skin, then round toward you, a little each)
     const U = s.up2; U.t += dt; const u = Math.min(1, U.t / SIT.rise), e = ss(u), want = Math.atan2(eyes.x - s.to.x, eyes.z - s.to.z), d = Math.atan2(Math.sin(want - U.h), Math.cos(want - U.h)); s.c.root.position.lerpVectors(U.from, s.to, e); M.lean = u < 1 ? leanOf(step, u) : 0; if (M.bed) { M.bed.legs = M.bed.footK = 1 - ss(u / 0.8); if (u >= 0.8) M.bed = null; }
-    if (u > 0.7 && Math.abs(d) > 0.5) U.h += Math.sign(d) * Math.min(Math.abs(d) - 0.5, dt * 1.6); s.c.root.rotation.set(0, U.h, 0); s.aim.lerp(eyes, 1 - Math.exp(-dt * 6)); M.look = s.aim; s.c.lookAt?.(s.aim); M.stand = u; M.talk = U.t > 1.4 + s.wait && U.t < 5 ? 'speak' : null; s.c.update(dt);
+    if (u > 0.7 && Math.abs(d) > 0.5) U.h += Math.sign(d) * Math.min(Math.abs(d) - 0.5, dt * 1.6); s.c.root.rotation.set(0, U.h, 0); s.aim.lerp(eyes, 1 - Math.exp(-dt * 6)); M.look = s.aim; s.c.lookAt?.(s.aim); M.stand = u; claps(s, dt); M.talk = U.done && U.t > 1.4 + s.wait && U.t < 6 ? 'speak' : null; s.c.update(dt);
   }
 
   // ── the big screen ── the opening's own look: deep blue, the wormhole's rings behind white letters

@@ -8,7 +8,7 @@ import { makeWield } from './wield.js?v=1';
 import { makeSight } from './sight.js?v=1';
 import { makeStuck } from './stuck.js?v=1';
 import { makeBallista } from './ballista.js?v=1';
-import { aimedAt, fallAt, launch, step } from './flight.js?v=1';
+import { aimedAt, hidden, fallAt, launch, step } from './flight.js?v=1';
 import { ask } from './aimsum.js?v=1';
 import './aimpics.js?v=1';
 import { CAM } from '../../pi-nebula/src/chase.js';
@@ -91,7 +91,7 @@ export async function make(G) {
 
   // ---- let go ---- (the spear's and the gauss gun's sounds begin with the arm and the hum, before it goes: `before` plays them)
   function said(what) {
-    if (what === 'nock' || what === 'ready') return; if (what === 'reach') { reached(); return; } if (what !== 'loose') return; const w = weapon(); if (!w) return; const P = T.aim, d = Math.max(4, T.d ?? 40), up = T.right ? fallAt(w.per, d) : 0, m = W.muzzle(new THREE.Vector3());
+    if (what === 'nock' || what === 'ready') return; if (what === 'bolt') { sounds.play('switch', { at: hand(), k: 0.5 }); return; } /* (borrowed) */ if (what === 'reach') { reached(); return; } if (what !== 'loose') return; const w = weapon(); if (!w) return; const P = T.aim, d = Math.max(4, T.d ?? 40), up = T.right ? fallAt(w.per, d) : 0, m = W.muzzle(new THREE.Vector3());
     if (w.ammo) spend(w.ammo); else if (w.charge) { charge = Math.max(0, charge - 1); G.saved(); }
     if (!w.thrown && w.way !== 'gauss') sounds.play(w.sound, { at: m }); if (w.way === 'rifle' || w.way === 'gauss') { spark(m, w.way === 'gauss'); view.chase.pitch -= 0.03; if (view.own) view.pitch += 0.03; for (const a of isle.near(me.pos.x, me.pos.z, LOUD[w.way], 'animals').animals) if (!a.meat && !yours(a.id)) isle.scareOff(a.id, { x: me.pos.x, z: me.pos.z }, 'shot', 25); }
     K.shoot({ from: m.toArray(), at: [P.x, P.y + up, P.z], per: w.per, d, speed: w.per ? 0 : 420, id: w.thrown ? 'spear' : w.sticks || null, thick: w.thick, fast: !w.sticks && !w.thrown, not: (a) => !!yours(a.id), on: (h) => { if (w.lands) sounds.play(w.lands, { at: V.fromArray(h.at).clone() }); else if (h.what !== 'water') puff(h.at); if (h.what === 'animal') struck(h, { harm: w.harm, push: w.way === 'gauss' ? 1 : 0 }); } });
@@ -123,9 +123,11 @@ export async function make(G) {
   function over() { T.asking = null; T.since = 0; if (thumb == null && !held) frees = Math.max(frees, 0.6); }
 
   // ---- what is aimed at ----
+  // (not what stands behind the lab or a hill; looked at four times a second for each)
+  const looks = new Map(), seen = (a) => { const now = performance.now(), q = looks.get(a.id); if (q && now - q.t < 250) return q.v; if (looks.size > 60) looks.clear(); const v = !hidden(camera.position.toArray(), a, { ground: isle.heightAt, room }); looks.set(a.id, { t: now, v }); return v; };
   function look() {
     camera.updateMatrixWorld(); const w = weapon(), eye = camera.position, way = V.set(0, 0, -1).applyQuaternion(camera.quaternion), e = eye.toArray(), f = way.toArray(), N = isle.near(me.pos.x, me.pos.z, AIM.look, 'animals').animals; for (const a of N) { const m = Math.hypot(a.x - me.pos.x, a.z - me.pos.z) < 60 && isle.minds.mouth?.(a.id); if (m) a.mouth = m; }
-    const got = aimedAt(N, e, f, { cone: AIM.cone, look: AIM.look, drop: (d) => (T.right ? 0 : fallAt(w.per, d)) }); let t; const from = me.pos.y + 1.4;
+    const got = aimedAt(N, e, f, { cone: AIM.cone, look: AIM.look, drop: (d) => (T.right ? 0 : fallAt(w.per, d)), seen }); let t; const from = me.pos.y + 1.4;
     if (got) { T.animal = got.animal; T.d = Math.hypot(got.mid[0] - me.pos.x, got.mid[1] - from, got.mid[2] - me.pos.z); t = got.d; } else { T.animal = null; T.d = null; t = 70; for (let s = 4; s < 70; s += Math.max(0.5, s * 0.05)) if (e[1] + f[1] * s < isle.heightAt(e[0] + f[0] * s, e[2] + f[2] * s)) { t = s; break; } }
     if (T.right && (!T.animal || T.animal.id !== T.right)) { if ((T.lost = (T.lost || 0) + dtNow) > AIM.lost) T.right = null; } else T.lost = 0;
     const to = V2.copy(eye).addScaledVector(way, t); if (T.fresh) T.aim.copy(to); else T.aim.lerp(to, 1 - Math.exp(-dtNow * 26)); const d = T.d ?? Math.min(60, t), up = T.right ? fallAt(w.per, d) : 0; const dx = T.aim.x - me.pos.x, dz = T.aim.z - me.pos.z, flat = Math.max(1.2, Math.hypot(dx, dz)), yaw = Math.atan2(dx, dz), pitch = Math.atan2(T.aim.y + up - from, flat);
@@ -161,7 +163,7 @@ export async function make(G) {
   // ---- the ballista ---- (it stands by itself: stations.js; what it shares with the weapons in the hand)
   const ball = makeBallista(G, { stuck: Object.assign(K, { arrow: hisTool('arrow'), material: stuff.material }), wield, yours, struck, setting, sight, calm: calmOf,
     ask(a, d, done) { const q = ask({ weapon: 'ballista', d, name: a.name.toLowerCase() }, { grade: G.grade() }); if (!q) return null; let right = false; const S = Math.sin(view.yaw), C = Math.cos(view.yaw), foot = new THREE.Vector3(me.pos.x + S * 2.3, me.pos.y, me.pos.z + C * 2.3); gather.ask.open({ at: foot, up: 1.5, wide: 0.7, who: () => (view.own ? null : me.pos), to: { x: me.pos.x + S, z: me.pos.z + C }, q, pick: (i, how) => { sounds.play(how.right ? 'right' : 'wrong'); if (how.right) right = true; }, left: () => { sounds.play('card shuts'); done(false); }, done: () => done(right || true) }); sounds.play('card opens'); return { id: a.id }; },
-    threat, partnerIn: (from, dir, l) => { const p = P1.set(partner.pos.x, partner.pos.y + 1.1, partner.pos.z).sub(from), s = p.dot(dir); if (s < 0.2 || s > l + 1.5) return false; const q = p.addScaledVector(dir, -s); return Math.hypot(q.x, q.z) < 0.6 && Math.abs(q.y) < 1.2; } });
+    threat, seen, partnerIn: (from, dir, l) => { const p = P1.set(partner.pos.x, partner.pos.y + 1.1, partner.pos.z).sub(from), s = p.dot(dir); if (s < 0.2 || s > l + 1.5) return false; const q = p.addScaledVector(dir, -s); return Math.hypot(q.x, q.z) < 0.6 && Math.abs(q.y) < 1.2; } });
   gather.more.push(ball.more); G.of.stations?.kind('ballista', ball.kind);
 
   // (everything put down at once: a blow, a fall, the cot, the view from above. The card goes away with it; the arms come down by themselves: `step`)

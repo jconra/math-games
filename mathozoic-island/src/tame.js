@@ -14,7 +14,7 @@ import { pockets } from './pens.js?v=2';
 import { makeMount } from './mount.js?v=3';
 import { makeBeastPack } from './beastpack.js?v=3';
 import { makeAnimalsPage } from './tamepage.js?v=3';
-import { TAME } from './rules_tame.js?v=2';
+import { TAME } from './rules_tame.js?v=3';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => t * t * (3 - 2 * t), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, k) => a + (b - a) * k, NONE = { x: 0, y: 0, mag: 0 };
 // where the palm is held: metres to your right of the middle of you, the least and the most height it goes to for a low or a high mouth, your arm (wrist from shoulder, never quite straight), wrist
@@ -71,10 +71,10 @@ export async function make(G) {
   function letGo(word = '') { if (!J) return; const j = J; J = null; if (ask.isOpen) ask.shut(); ask.ringOff(); hush(); T.letGo(); if (word) carry.word(word); if (j.tool && !carry.hand && count(carry.inv, j.tool)) carry.hold(j.tool); }
   function spend(n) { let left = n; carry.inv.slots.forEach((q, i) => { if (left > 0 && q && q.id === 'berries') left -= takeOut(carry.inv, i, left)?.n || 0; }); carry.A.changed(); }
   T.on((e) => {
-    if (e.what === 'ate' && T.of(e.id)?.tame) play('chews', over(e.id));
-    if (e.what === 'ate' && e.food === 'hand') spend(e.berries);          // (what it ate is gone, also when you have just let go)
+    if (e.what === 'ate' && e.food !== 'hand' && T.of(e.id)?.tame) play('chews', over(e.id));
+    if (e.what === 'ate' && e.food === 'hand') { spend(e.berries); play('berries taken', over(e.id)); }          // (what it ate is gone, also when you have just let go)
     if (!J || e.id !== J.id) return;
-    if (e.what === 'ate' && e.food === 'hand') { J.fed++; J.ate = e.berries; if (!T.of(e.id)?.tame) play('chews', over(e.id)); J.soon = gather.math && !J.asked ? ['ask', TAME.ask] : ['next', TAME.next]; T.wait(true); }
+    if (e.what === 'ate' && e.food === 'hand') { J.fed++; J.ate = e.berries; J.soon = gather.math && !J.asked ? ['ask', TAME.ask] : ['next', TAME.next]; T.wait(true); }
     else if (e.what === 'tame') moment();
     else if (e.what === 'full' && J.state !== 'moment') { if (J.state === 'ask' || J.soon?.[0] === 'ask') J.full = true; /* (the question stays till it is answered or put away) */ else letGo('It is full'); }
     else if (e.what === 'startled') letGo('You startled it');
@@ -104,7 +104,9 @@ export async function make(G) {
         const b = bodyOf(J.id), mouth = isle.taming.mouth, near = (f, r, y) => [me.pos.x + (fx * f - fz * r) * size, me.drawnY + y * size, me.pos.z + (fz * f + fx * r) * size], r = smooth(clamp(J.t / 0.8)), rest = near(0.33, 0.27, 1.14); hx = mix(hx, rest[0], r); hy = mix(hy, rest[1], r); hz = mix(hz, rest[2], r); const way = (f, s, y) => [fx * f - fz * s, y, fz * f + fx * s], to = (a, c, q) => a.map((v, n) => mix(v, c[n], q)); up = to(up, way(0.8, 0, -0.45), r); fin = to(fin, way(0.45, 0, 0.85), r); elbows = way(-0.35, 0.55, -0.8);
         if (b && !J.skin && J.t > TAME.pat.from) { const o = near(0.3, 0.2, 1.42), u = near(0.34, 0.2, 1.1); J.skin = [mouth.skin(b, o), mouth.skin(b, u)]; }
         J.pat = clamp((J.pat || 0) + dt * (J.skin && J.t < TAME.nose[1] - 0.5 ? 1.7 : -1.7)); if (J.skin && J.pat > 0) {
-          const s = smooth(J.pat), A = mouth.spot(b, J.skin[0]), C = mouth.spot(b, J.skin[1]); if (A && C) { const w = 0.5 - 0.5 * Math.cos((J.t - TAME.pat.from) / TAME.pat.secs * 2 * Math.PI), P = to(A, C, w), S0 = near(0.02, 0.2, 1.3), out = [S0[0] - P[0], S0[1] - P[1], S0[2] - P[2]], l = Math.hypot(...out) || 1, n = out.map((v) => v / l), f = way(0.35, 0, 0.94), dot = f[0] * n[0] + f[1] * n[1] + f[2] * n[2], g = f.map((v, k) => v - n[k] * dot), gl = Math.hypot(...g) || 1; const lift = 0.028 + 0.03 * w * (1 - w) * 4 * 0.5; hx = mix(hx, P[0] + n[0] * lift - g[0] / gl * ARM.palm, s); hy = mix(hy, P[1] + n[1] * lift - g[1] / gl * ARM.palm, s); hz = mix(hz, P[2] + n[2] * lift - g[2] / gl * ARM.palm, s); up = to(up, n.map((v) => -v), s); fin = to(fin, g.map((v) => v / gl), s); }
+          const s = smooth(J.pat), A = mouth.spot(b, J.skin[0]), C = mouth.spot(b, J.skin[1]); if (A && C) { const w = 0.5 - 0.5 * Math.cos((J.t - TAME.pat.from) / TAME.pat.secs * 2 * Math.PI), P = to(A, C, w), S0 = near(0.02, 0.2, 1.3), out = [S0[0] - P[0], S0[1] - P[1], S0[2] - P[2]], l = Math.hypot(...out) || 1, n = out.map((v) => v / l), f = way(0.35, 0, 0.94), dot = f[0] * n[0] + f[1] * n[1] + f[2] * n[2], g = f.map((v, k) => v - n[k] * dot), gl = Math.hypot(...g) || 1; const lift = 0.028 + 0.03 * w * (1 - w) * 4 * 0.5; hx = mix(hx, P[0] + n[0] * lift - g[0] / gl * ARM.palm, s); hy = mix(hy, P[1] + n[1] * lift - g[1] / gl * ARM.palm, s); hz = mix(hz, P[2] + n[2] * lift - g[2] / gl * ARM.palm, s); up = to(up, n.map((v) => -v), s); fin = to(fin, g.map((v) => v / gl), s);
+            // (each stroke is heard, down and up, that the hand lies on its skin the whole of)
+            const half = TAME.pat.secs / 2, nth = Math.floor((J.t - TAME.pat.from) / half); if (nth !== (J.stroke || 0) && s > 0.7 && J.t + half < TAME.nose[1] - 0.15) { J.stroke = nth; play('nose stroked', new THREE.Vector3(hx, hy, hz)); } }
         }
       }
       HOLDS.hands[1] = [hx, hy - 0.3 * (1 - k), hz]; HOLDS.palms[1] = up; HOLDS.fingers[1] = fin; HOLDS.elbows = elbows ? [null, elbows] : null; HOLDS.share[1] = k; setHold(M, HOLDS); M.bow = ARM.lean * k;

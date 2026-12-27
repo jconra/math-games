@@ -215,7 +215,7 @@ function siege(sim, a, q, h) {
     case 'circle': { const s = q.quick ? h.slow : big ? h.sneak : nearest(M, a.x, a.y)?.d < 26 ? h.sneak : h.slow; q.v = s; const far = Math.hypot(a.x - q.legX, a.y - q.legY); if (dist(a, q.sx, q.sy) < 1 || far > q.leg || stuck(sim, a) || tick - q.at > secs(30)) stand(from(big ? h.stop : Z.look, a, 25)); return; }
     case 'look': { q.v = 0; if (q.nod !== q.at) { q.nod = q.at; face(); } if (!due) return; if (tick < q.scared) { stand(3 + 3 * own(a, q.k++, 38)); return; } if (q.bold && tick > q.shy) { const wall = between2(sim, a), w = wall || sim.world.fence !== null ? wayIn(sim, a) : wayIn(sim, a); if (w && !(big && q.headed)) { go(q, w[0], w[1], wall ? h.slow : h.sneak); phase(sim, a, 'in', 70); say(sim, a, 'way in'); return; } if (!w && ringOf(sim) && tick - M.testAt > secs(from(Z.test, a, 26)) && !M.mine.some((b) => b !== a && b.mi && ['at', 'test', 'leap', 'over', 'lean'].includes(b.mi.ph)) && tryAt(sim, a, q, h)) return; } round1(sim, a, q, h); return; }
     // (up to the fence, square to it)
-    case 'at': { const P = piece(sim, q); if (!P) { stand(2); return; } if (dist(a, q.sx, q.sy) < 0.35 || (due && dist(a, q.sx, q.sy) < 1.2)) { q.v = 0; look(q, a.x + q.nx * -9, a.y + q.ny * -9); if (Math.abs(wrap(Math.atan2(-q.ny, -q.nx) - a.h)) > 0.25 && !due) return; if (big) phase(sim, a, 'over', from(L.over, a, 27)); else { phase(sim, a, 'test', Z.claw); say(sim, a, 'claw', { piece: P.id, x: P.x, y: P.y }); } } else if (due) { M.testAt = tick; q.piece = null; stand(2); } return; }
+    case 'at': { const P = piece(sim, q); if (!P) { stand(2); return; } if (dist(a, q.sx, q.sy) < 0.35 || (due && dist(a, q.sx, q.sy) < 1.2)) { q.v = 0; look(q, a.x + q.nx * -9, a.y + q.ny * -9); if (askew(a, q) > 0.25) { if (due && tick > q.until + secs(12)) { M.testAt = tick; q.piece = null; stand(2); } return; } if (big) phase(sim, a, 'over', from(L.over, a, 27)); else { phase(sim, a, 'test', Z.claw); say(sim, a, 'claw', { piece: P.id, x: P.x, y: P.y }); } } else if (due) { M.testAt = tick; q.piece = null; stand(2); } return; }
     case 'test': q.v = 0; if (due) { if (++q.tries >= Z.tries || own(a, q.k++, 28) < 0.45) { phase(sim, a, 'leap', Z.leap); say(sim, a, 'leap', { piece: q.piece }); } else { phase(sim, a, 'test', Z.claw); q.at = tick; say(sim, a, 'claw', { piece: q.piece, x: piece(sim, q)?.x, y: piece(sim, q)?.y }); } } return;
     case 'leap': q.v = 0; if (due) stepOff(sim, a, q, h, 4.5); return;
     case 'over': q.v = 0; { const b = nearest(M, a.x, a.y); if (b && b.d < 45) look(q, b.p[0], b.p[1]); else look(q, B.x, B.y); } if (due) { q.tries = 0; phase(sim, a, 'lean', L.secs); say(sim, a, 'lean', { piece: q.piece, begins: true }); } return;
@@ -269,7 +269,9 @@ function walk(sim, a, q, dt) {
   const p = q.way[q.wayK]; straight(sim, a, p[0], p[1], pace, dt);
 }
 function straight(sim, a, x, y, pace, dt) { const d = dist(a, x, y); if (d < 0.1) { stop(a); return; } a.route = null; a.soar = false; steer(sim, a, Math.atan2(y - a.y, x - a.x), Math.min(pace, Math.max(0.3, d / 1.2)), d, dt); }
-function actPeople(sim, a, dt) { const q = a.mi; if (q.v > 0 && dist(a, q.sx, q.sy) > 0.15) { walk(sim, a, q, dt); return; } stop(a); if (dist(a, q.lx, q.ly) > 0.4 * a.len) round(sim, a, q.lx, q.ly, dt); }
+// (square to the piece it is at: how far it still has to turn. Somebody aside of it is looked at with the head only: its body stays before the wood it leans on)
+const askew = (a, q) => Math.abs(wrap(Math.atan2(-q.ny, -q.nx) - a.h)), AT_WOOD = new Set(['over', 'lean', 'test', 'leap']);
+function actPeople(sim, a, dt) { const q = a.mi; if (q.v > 0 && dist(a, q.sx, q.sy) > 0.15) { walk(sim, a, q, dt); return; } stop(a); if (q.siege && q.piece && AT_WOOD.has(q.ph)) { round(sim, a, a.x - q.nx * 20, a.y - q.ny * 20, dt); return; } if (dist(a, q.lx, q.ly) > 0.4 * a.len) round(sim, a, q.lx, q.ly, dt); }
 hookMinds({ mind: mindPeople, act: actPeople });
 
 // ---- what is told back ----
