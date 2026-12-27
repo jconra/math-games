@@ -3,7 +3,7 @@
 //   askBuild({ name, of, have }, { grade, rand })                                -> Q, as labs/holo-ui/ask.js shows one      of: { id: n }; have(id): how many you can put in
 //   askBatch({ id, of, gives, burns, n, have, title }, { grade, rand })          -> Q         n: how many times over it is made
 //   kindFor(kinds, grade)      the hardest that fits these numbers and is no harder than `grade` (the school guide's scale: 0 kindergarten, 10 first grade, 20 second ... 50 fifth)
-import { ITEMS } from './goods.js?v=1';
+import { ITEMS } from './goods.js?v=2';
 import { workOf } from '../../mathwood-valley/src/math/longwork.js';
 import { many, word, much, a as an } from './say.js?v=1';
 

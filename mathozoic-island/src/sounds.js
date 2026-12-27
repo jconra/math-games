@@ -12,7 +12,7 @@
 //   S.update(camera)                          each frame: the ears
 //   S.step(surface, { at, k, values })        one foot landing (feet.js)
 //   S.heard                                   can anything be heard yet;  S.state() for the rigs: what was played, when
-export const PATCH_FILE = '../../labs/dino/audio/patch.js?v=8';
+export const PATCH_FILE = '../../labs/dino/audio/patch.js?v=9';
 // near: heard whole within so many metres, then softer as near / distance to the power `off`; far: nothing past it; g: how loud (an animal's
 // call beside you is 1); echo: how much of the room's or the open air's echo it keeps
 const spoken = { g: 1, near: 4, far: 40, off: 1, echo: 0.35, later: true, voice: true }; const FOOT = { g: 0.56, near: 3, far: 14, off: 1, echo: 0.25 }, pushed = { g: 1, near: 2, far: 25, off: 1.3, echo: 0.35 };
@@ -46,7 +46,7 @@ export const SOUNDS = {
   // power (power.js): the crank and the wheel where they turn, the lab coming back
   crank: { patch: 'DINO — CRANK TURNS', ...going(2, 30) }, 'wheel turns': { patch: 'DINO — WATER WHEEL', ...going(5, 80) }, 'power on': { patch: 'DINO — POWER COMES ON', g: 1, echo: 0.3, later: true, wild: true }, 'power off': { patch: 'DINO — POWER GOES OFF', g: 1, echo: 0.3, later: true, wild: true }, switch: { patch: 'DINO — SWITCH', ...wild(2, 15) }, 'lab hums': { patch: 'DINO — LAB HUMS', ...going(3, 18) },
   // the weather (weather.js): all round; the rain on the roof is what is heard of it inside
-  rain: { patch: 'DINO — RAIN', ...all }, 'rain on roof': { patch: 'DINO — RAIN ON THE ROOF', ...all }, 'storm wind': { patch: 'DINO — STORM WIND', ...all }, 'thunder near': { patch: 'DINO — THUNDER NEAR', ...all, tone: true }, 'thunder far': { patch: 'DINO — THUNDER FAR', ...all, tone: true },
+  rain: { patch: 'DINO — RAIN', ...all, goes: true }, 'rain on roof': { patch: 'DINO — RAIN ON THE ROOF', ...all, goes: true }, 'storm wind': { patch: 'DINO — STORM WIND', ...all, goes: true }, 'thunder near': { patch: 'DINO — THUNDER NEAR', ...all, tone: true }, 'thunder far': { patch: 'DINO — THUNDER FAR', ...all, tone: true },
   // the nights and what keeps them off (danger.js, defences.js)
   alarm: { patch: 'DINO — ALARM', ...going(12, 260) }, floodlight: { patch: 'DINO — FLOODLIGHT ON', ...wild(4, 60) }, 'fence hums': { patch: 'DINO — FENCE HUMS', ...going(1.5, 12) }, 'fence sparks': { patch: 'DINO — FENCE SPARKS', ...wild(6, 140) }, 'big step': { patch: 'DINO — BIG STEP', ...wild(12, 220) }, 'heavy step': { patch: 'DINO — HEAVY STEP', ...wild(5, 70) },
   'claws on wood': { patch: 'DINO — CLAWS ON WOOD', ...wild(5, 110) }, 'wood gives': { patch: 'DINO — WOOD GIVES', ...wild(6, 160) }, 'knocked down': { patch: 'DINO — KNOCKED DOWN', ...wild(3, 30) }, waking: { patch: 'DINO — WAKING', g: 1, echo: 0, later: true, wild: true },

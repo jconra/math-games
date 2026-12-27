@@ -13,7 +13,7 @@
 //                      spread up over the first metres of every cliff, a beige band all round an island that has three beaches
 //   rippleTile(N)      the ripples, one small picture that repeats: slopes, height, and the slopes squared (so far off, where a
 //                      pixel holds many ripples, the shader still knows how rough they are)
-import { drain } from './steps.js?v=1';
+import { drain } from './steps.js?v=2';
 import { cellColour, looks, rockTone, noiseOf } from './land.js?v=7';
 
 // THE SEA'S WATER: how much of the red, green and blue it takes a metre; the blue it gives back when deep (a share of the

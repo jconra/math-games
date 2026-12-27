@@ -13,15 +13,15 @@
 //   S.page.open(b, …)  the page of light every station shares (station.js)      S.draws()  power in use now, S.power()  the units free (?power=5 for trying, else the power system's)
 // A BUILDING'S LIFE: light with its footprint on the ground -> what it takes goes in, in as many loads as it needs, each counted at once -> everyone steps off, it rises out of the light -> it stands.
 import * as THREE from 'three';
-import { ItemView } from '../../labs/holo-ui/items.js?v=4';
+import { ItemView } from '../../labs/holo-ui/items.js?v=5';
 import { add } from '../../labs/holo-ui/logic.js?v=7';
 import { apart, toOwn, toWorld, headingOf } from '../../labs/dino/footprint.js?v=1';
-import { inside } from '../../labs/dino/walk.js?v=3';
-import { BUILDINGS, LAB } from './rules_things.js?v=1';
+import { inside } from '../../labs/dino/walk.js?v=4';
+import { BUILDINGS, LAB } from './rules_things.js?v=2';
 import { STATIONS as R } from './rules_stations.js?v=1';
 import { makeStores, load, wants } from './stores.js?v=1';
-import { pockets } from './pens.js?v=1';
-import { sideOf } from './reach.js?v=8';
+import { pockets } from './pens.js?v=2';
+import { sideOf } from './reach.js?v=9';
 import { askBuild } from './stationsum.js?v=1';
 import { list as said, word, many } from './say.js?v=1';
 import { lightOf, rising, footOn } from './glow.js?v=1';
@@ -45,7 +45,10 @@ export async function make(G) {
   // ── the kinds, and what is built of them ──
   const foot = (K, b) => ({ id: b.id, x: b.x, z: b.z, turn: b.turn || 0, w: K.w, d: K.d, tall: K.tall || 1, round: !!K.round });
   function kind(id, spec = {}) { const B = { ...BUILDINGS[id], ...spec }, K = { ...B, id, w: B.foot[0], d: B.foot[1], tall: B.tall || 1 }; kinds.set(id, K); for (const b of recs.values()) if (b.kind === id) join(b, K); return K; }
-  function join(b, K) { b.K = K; Object.assign(b, { w: K.w, d: K.d, tall: K.tall, round: !!K.round }); if (b.built && !isle.build.get(b.id)) isle.build.put(foot(K, b)); }
+  // (on the map; and nothing that lies loose is laid out, or comes back, where one stands)
+  const mark = (b, quiet = false) => carry.map?.mark?.(b.id, { x: b.x, z: b.z, kind: b.kind === 'crate' ? 'crate' : 'building', name: b.K.name, quiet });
+  isle.loose?.bar?.((x, z, r) => { for (const b of recs.values()) if (b.built && b.K && apart(b, x, z) < (r || 0)) return true; return false; });
+  function join(b, K) { b.K = K; Object.assign(b, { w: K.w, d: K.d, tall: K.tall, round: !!K.round }); if (b.built) { if (!isle.build.get(b.id)) isle.build.put(foot(K, b)); mark(b, true); } }
   function rec(q) { const b = { id: q.id, kind: q.kind, x: q.x, z: q.z, turn: q.turn || 0, put: q.put || {}, paid: !!q.paid, built: !!q.built, data: q.data || {}, obj: null, light: null, mark: null, y: 0, low: 0, seen: 0, air: 0, to(x, y, z, v = new THREE.Vector3()) { const p = toWorld(b, x, z); return v.set(p[0], b.y + y, p[1]); } }; b.seen = sum(b.put); recs.set(b.id, b); const K = kinds.get(b.kind); if (K) join(b, K); return b; }
   const full = (b) => !Object.keys(wants(b.K.of, b.put)).length, all = (k) => [...recs.values()].filter((b) => b.built && b.kind === k);
 
@@ -68,7 +71,7 @@ export async function make(G) {
   // (light: what is in it comes back. Built: all it took, and what lies in it; or the reason why not yet, in words)
   function away(b) {
     let back = b.built ? Object.fromEntries(Object.entries(b.K.of).map(([id, n]) => [id, Math.floor(n * R.back)])) : { ...b.put }; if (b.built) { const e = b.K.empty?.(b); if (typeof e === 'string') return e; for (const [id, n] of Object.entries(e || {})) back[id] = (back[id] || 0) + n; } if (J && J.b === b) stop();
-    recs.delete(b.id); if (b.built) { b.K.gone?.(b); isle.build.take(b.id); play('piece down', b.to(0, 0.5, 0)); } const spots = Array.from({ length: 5 }, (_, i) => b.to((i - 2) * b.w * 0.2, b.tall * 0.4, 0).toArray()); undress(b); for (const [id, n] of Object.entries(back)) if (n > 0) give(id, n, spots, [b.x, b.z]); saved(); return null;
+    recs.delete(b.id); if (b.built) { b.K.gone?.(b); isle.build.take(b.id); carry.map?.unmark?.(b.id); play('piece down', b.to(0, 0.5, 0)); } const spots = Array.from({ length: 5 }, (_, i) => b.to((i - 2) * b.w * 0.2, b.tall * 0.4, 0).toArray()); undress(b); for (const [id, n] of Object.entries(back)) if (n > 0) give(id, n, spots, [b.x, b.z]); saved(); return null;
   }
 
   // ── things going over as light ── [{ id, n, from: a crate | null | a place }]; to(i): where each goes. So many figures at the most, however many things
@@ -91,7 +94,7 @@ export async function make(G) {
   const deals = new Map(), capsule = (b) => { const w = b.w / 2, d = b.d / 2, r = Math.min(w, d); return { x: b.x, z: b.z, r, half: Math.max(w, d) - r, heading: headingOf(b) + (w > d ? Math.PI / 2 : 0) }; };
   const dealt = (b) => { if (!deals.has(b.id)) deals.set(b.id, askBuild({ name: b.K.name, of: b.K.of, have: (id) => stores.have(id, [b.x, b.z]) }, { grade: G.grade() })); return deals.get(b.id); };
   const more = {
-    get busy() { return !!J || !!S.page?.on; }, use(t) { if (t.b.built) { t.b.K.use?.(t.b); return; } begin(t.b); }, stop: () => stop(),
+    get busy() { return !!J || !!S.page?.on; }, get page() { return !!S.page?.up && carry.A.W < 700; }, use(t) { if (t.b.built) { t.b.K.use?.(t.b); return; } begin(t.b); }, stop: () => stop(),
     here(p, out) { if (J || S.page?.on) return; for (const b of [...recs.values(), ...S.fixed]) { if (!b.K || Math.hypot(b.x - p.x, b.z - p.z) > 6) continue; if (b.built) { if (b.K.use && !b.up) out.push({ kind: 'station', id: b.id, ...capsule(b), reach: b.K.reach || R.reach, last: 0, use: true, by: more, b }); } else { const ready = Object.keys(load(b.K.of, b.put, stores, [b.x, b.z])).length > 0; out.push({ kind: 'raise', id: b.id, ...capsule(b), reach: R.reach, last: ready ? 0.1 : 1.3, use: true, hold: !gather.math && ready, by: more, b, ready }); } } },
     sign(t, T) {
       const b = t.b, K = b.K, [gap, ux, uz] = sideOf(t, me.pos.x, me.pos.z), d = Math.max(0, gap); T.at = ahead(me.pos.x + ux * d, me.pos.z + uz * d, 1.4); if (b.built) { T.text = K.name; return K.sign ? K.sign(b, T) === false ? null : T : T; } const name = K.name.toLowerCase(); if (full(b)) { T.text = beast(b) ? 'An animal is in the way' : 'Step back a little'; T.dull = true; return T; }
@@ -132,7 +135,7 @@ export async function make(G) {
   }
 
   // ── each frame ──
-  function raise(b) { ready(b); b.built = true; b.paid = false; isle.build.put(foot(b.K, b)); b.rise = grows ? 0.6 : 0; b.up.top = b.y - b.low - 0.05; scene.add(b.obj); play('thing rises', b.to(0, 0.5, 0)); saved(); }
+  function raise(b) { ready(b); b.built = true; b.paid = false; isle.build.put(foot(b.K, b)); mark(b); b.rise = grows ? 0.6 : 0; b.up.top = b.y - b.low - 0.05; scene.add(b.obj); play('thing rises', b.to(0, 0.5, 0)); saved(); }
   // (?raise=B, to choose by: it stands already as high as what has been brought, light above that, and goes the rest of the way when all is in)
   const grows = G.address?.get('raise') === 'B';
   function one(b, dt, high) {
@@ -145,7 +148,7 @@ export async function make(G) {
   function step(dt, high = false) { flights(dt); for (let i = soon.length; i--;) if ((soon[i][0] -= dt) <= 0) soon.splice(i, 1)[0][1](); if (over > 0 && (over -= dt) <= 0) gather.ask.ringOff(); if (J && J.state === 'last' && (J.t += dt) > 0.35) J = null; for (const b of recs.values()) one(b, dt, high); if (!high) for (const b of S.fixed) b.K.step?.(b, dt); }
 
   S = {
-    G, R, kind, kinds, recs, stores, all, can, place, move, away, fly, give, spend, crates, foot, full, dress, make1, lay, seatOf: seat, page: null, has: (id) => all(id).length > 0 || !!LAB[id], boxes: () => [], changed() {}, get job() { return J; }, get busy() { return !!S.page?.open; }, saved, play, oops, more,
+    G, R, kind, kinds, recs, stores, all, can, place, move, away, fly, give, spend, crates, foot, full, dress, make1, lay, seatOf: seat, page: null, has: (id) => all(id).length > 0 || !!LAB[id], boxes: () => [], changed() {}, get job() { return J; }, get busy() { return !!S.page?.on; }, saved, play, oops, more,
     // POWER: the units free now. Another system's (G.of.power.left()); ?power=5 for trying; none: 0
     power() { const t = G.address?.get('power'); const w = G.of.power?.left?.(); return w ?? (t == null ? 0 : Math.max(0, +t - S.draws())); }, draws: (b = null) => [...recs.values(), ...S.fixed].reduce((t, q) => t + ((!b || q === b) && q.built && q.K?.uses && q.data.runs ? q.K.uses : 0), 0), fixed: [], kept: G.had, watch,
     // (has it power: switched on at the power board, power.js; without that system, as many units free as it uses)
