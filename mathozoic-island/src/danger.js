@@ -24,9 +24,6 @@ export const through = (runs, a, b) => { for (const r of runs) for (const p of r
 // (what a blow from an animal does: the mouth where it is drawn, its size, and somebody: does it reach him?)
 export const reaches = (mouth, len, p) => Math.hypot(mouth.x - p.x, mouth.z - p.z) < 0.75 + Math.min(1.9, len * 0.14);
 
-// (how fast the island's clock goes while your eyes are shut, with so many hours left: an hour of it is 75 seconds)
-export const paceOf = (left) => Math.max(20, Math.min(500, left * 150));
-
 // (a blow takes your hands off whatever they were at, and so does lying down on the cot: every part lets go as it does for the view from above (systems.js aside: what was paid for is finished or given back). The
 // page of settings stays as it is. One that cannot let go does not keep the others from it)
 export function letGoOf(of, build, oops = console.error) { for (const [name, s] of Object.entries(of)) if (name !== 'danger' && name !== 'settings') try { s?.aside?.(); } catch (e) { oops(e); } try { build?.stop?.(); } catch (e) { oops(e); } }
@@ -89,13 +86,14 @@ export async function make(G) {
     const at = (x, z, y = 0) => { const q = G.worldOf([x, 0, z]); return new THREE.Vector3(q.x, G.floor(q.x, q.z) + y, q.z); }, [cx, cz] = C.cot.at, pillow = at(cx - C.cot.long * 0.4, cz, cot.lies + 0.2), feet = at(0.35, 7.95), mateAt = at(-0.28, 7.98), head = at(cx - 0.4, cz); return { feet, heading: L.heading, eye: pillow, look: mateAt.clone().setY(mateAt.y + 1.42), tilt: 0.42, mate: mateAt, mateHeading: Math.atan2(head.x - mateAt.x, head.z - mateAt.z) };
   };
   async function slept(how) {
+    G.of.orders?.jobs?.breaks?.();          // (your partner is by the bed now: what they were at is let go of, what was on its way lies there as a heap, and the order goes on when you are up: they walk back to it)
     M.down(true); const h0 = hour(); M.dismiss(); left.show(); if (how === 'fell') { tell({ what: 'fell', pack: packed }); packed = 0; await pass(C.down.hours); fell = false; }
     else { const d = (C.sleep.wakes - h0 + 24) % 24; vital.health = Math.min(100, vital.health + C.mend.asleep * d / 2); mate.health = 100; mate.down = false; await pass(d); } dirty(); sounds.play('waking'); G.saved();
   }
   const K = makeKnock(G, { spot, slept }); K.woke = (how) => { M.down(false); setTimeout(() => sounds.say(how === 'fell' ? 'easy now' : 'its morning', { at: head }), 900); tell({ what: 'woke', how }); };
   // (so many hours at once: the island runs on as fast as it can behind closed eyes, and then at its own pace again)
-  // (so many hours go by in about two seconds: fast, and slower the less there is left, so that a slow picture does not run hours past it)
-  function pass(h) { const to = ((isle.hour ?? 0) + h) % 24, t0 = performance.now(); let last = isle.hour ?? 0, left = h; return new Promise((done) => { const see = () => { const now = isle.hour ?? 0, d = (now - last + 24) % 24; if (d < 12) { left -= d; last = now; } if (left <= 0.05 || performance.now() - t0 > 9000) { isle.setSpeed(1); done(to); } else { isle.setSpeed(paceOf(left)); setTimeout(see, 30); } }; see(); }); }
+  // (and stops of itself at the very hour, isle.pass: a slow picture cannot run past it)
+  function pass(h) { const to = isle.pass(h), t0 = performance.now(), end = ((isle.hour ?? 0) + h) % 24; return new Promise((done) => { const see = () => { if (isle.tick >= to) done(end); else if (performance.now() - t0 > 12000) { isle.setSpeed(1); done(end); } else setTimeout(see, 30); }; see(); }); }
 
   // ---- mending, by the island's own hours ----
   function mend() { const h = hour(); if (h == null) return; if (hours == null || K.busy) hours = h; const d = (h - hours + 24) % 24; hours = h; if (d <= 0 || d > 3) return; if (vital.food > C.mend.fed && vital.drink > C.mend.fed && vital.health < 100) { const a = Math.round(vital.health); vital.health = Math.min(100, vital.health + C.mend.hour * d); if (Math.round(vital.health) !== a) dirty(); } if (!mate.down) mate.health = Math.min(100, mate.health + C.mend.hour * d); }

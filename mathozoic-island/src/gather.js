@@ -23,7 +23,7 @@ import { makeAsk } from '../../labs/holo-ui/ask.js?v=4';
 import { besideOf, CUT, WAYS } from '../../labs/holo-ui/swing.js?v=2';
 import { piecesOf } from '../../labs/dino/boulders.js?v=7';
 import { shapes as stones } from '../../labs/dino/rock.js?v=3';
-import { inside, BODY } from '../../labs/dino/walk.js?v=4';
+import { inside, BODY } from '../../labs/dino/walk.js?v=5';
 import { TRUNK_SHARE } from '../../labs/dino/jungle.js?v=9';
 import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js?v=2';
 import { RULES } from './rules.js?v=10';
@@ -223,6 +223,8 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   const lie = { p: null, k: 0 };
   function lying(dt) {
     let p = null, far = 9; for (const q of carry.ground.list) { const d = Math.hypot(q.x - me.pos.x, q.z - me.pos.z); if (d < far) { far = d; p = q; } }
+    // (eggs.js: a baby of yours at your heels is seen among them as well)
+    for (const m of G.more) { const q = m.lies?.(), d = q && q.y > -1e5 ? Math.hypot(q.x - me.pos.x, q.z - me.pos.z) : 99; if (d < far) { far = d; p = q; } }
     if (p === lie.p) lie.k = p ? Math.min(1, lie.k + dt * 2.5) : 0; else if ((lie.k -= dt * 4) <= 0) { lie.k = 0; lie.p = p; }
     const q = lie.p, F = L()?.plants?.flora; if (F?.setLies) { if (q) F.setLies(q.x - camera.position.x, q.y + 0.15 - camera.position.y, q.z - camera.position.z, 0.75 * ease(lie.k)); else F.setLies(0, 0, 0, 0); }
   }

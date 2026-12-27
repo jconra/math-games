@@ -32,6 +32,7 @@ export const LIST = [
   ['farm', () => import('./farm.js?v=1')],          // berry bushes and fruit trees you plant, and the fruit picked
   ['miner', () => import('./miner.js?v=1')],          // the robot miner at a place where ore is dug
   ['home', () => import('./home.js?v=2')],                 // the radio desk, the message home, the way there and back
+  ['eggs', () => import('./eggs.js?v=1')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
   ['danger', () => import('./danger.js?v=1')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
   ['weapons', () => import('./weapons.js?v=1')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
   ['settings', () => import('./setpage.js?v=1')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
@@ -41,14 +42,16 @@ export function makeSystems(G, list = LIST) {
   const kept = { ...(G.had || {}) }, on = [], of = {}, frame = () => new Promise((r) => (globalThis.requestAnimationFrame ? requestAnimationFrame(r) : setTimeout(r, 0)));
   const grade = () => { try { const id = levelHere(G.player, 'island-tree'); return PLACE_OF.tree.levels.find((l) => l.id === id)?.grade ?? 0; } catch (_) { return 0; } };
   const out = (s, e) => { const i = on.indexOf(s); if (i >= 0) on.splice(i, 1); console.error(e); G.oops?.(`"${s.name}" stopped: ${e.message || e}`); };
-  const each = (what, ...a) => { for (const s of [...on]) if (s.sys[what]) try { s.sys[what](...a); } catch (e) { out(s, e); } };
+  const each = (what, ...a) => { for (const s of [...on]) if (typeof s.sys[what] === 'function') try { s.sys[what](...a); } catch (e) { out(s, e); } };
+  // (what is called on a part has to be something that can be called: a part whose own number or list has one of these names says so the moment it is there, and goes on)
+  const CALLED = ['keys', 'step', 'above', 'draw', 'aside', 'plain'], named = (name, sys) => { for (const w of CALLED) if (sys[w] != null && typeof sys[w] !== 'function') { const t = `the part "${name}" has a "${w}" that is no function: systems.js calls that name`; console.error(t); G.oops?.(t); } };
   const keys = makeKeys({ tools: () => G.carry?.A.row().length || 5 });
   const S = {
     of, get on() { return on.map((s) => s.name); }, get busy() { return on.some((s) => s.sys.busy); }, keys: () => each('keys'), step: (dt) => each('step', dt), above: (dt) => each('above', dt), draw: (r) => each('draw', r),
-    aside() { let some = false; for (const s of [...on]) if (s.sys.aside) try { some = !!s.sys.aside() || some; } catch (e) { out(s, e); } return some; }, get holds() { return on.some((s) => s.sys.holds); },
+    aside() { let some = false; for (const s of [...on]) if (typeof s.sys.aside === 'function') try { some = !!s.sys.aside() || some; } catch (e) { out(s, e); } return some; }, get holds() { return on.some((s) => s.sys.holds); },
     // (one that is not there yet, or that this build does not know, keeps what was saved of it)
-    plain() { for (const s of [...on]) if (s.sys.plain) try { kept[s.name] = s.sys.plain(); } catch (e) { out(s, e); } return { ...kept }; },
-    async load() { for (const [name, get] of list) { await frame(); try { const m = await get(), sys = await m.make(Object.create(G, { had: { value: kept[name] ?? null }, grade: { value: grade }, of: { value: of }, keys: { value: keys } })); of[name] = sys; on.push({ name, sys }); } catch (e) { out({ name }, e); } } return S; },
+    plain() { for (const s of [...on]) if (typeof s.sys.plain === 'function') try { kept[s.name] = s.sys.plain(); } catch (e) { out(s, e); } return { ...kept }; },
+    async load() { for (const [name, get] of list) { await frame(); try { const m = await get(), sys = await m.make(Object.create(G, { had: { value: kept[name] ?? null }, grade: { value: grade }, of: { value: of }, keys: { value: keys } })); of[name] = sys; named(name, sys); on.push({ name, sys }); } catch (e) { out({ name }, e); } } return S; },
   };
   return S;
 }

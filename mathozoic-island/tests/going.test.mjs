@@ -1,6 +1,6 @@
 // A long way on foot by themselves (src/going.js): they arrive, round what stands there, through the gate and never over the fence, never down a cliff, never on the spot, on the island's own ground.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
-import { makeGoing, makeLook, GO } from '../src/going.js?v=1'; import { step, inside, BODY } from '../../labs/dino/walk.js?v=4'; import { mayStand } from '../src/stops.js?v=8';
+import { makeGoing, makeLook, GO } from '../src/going.js?v=1'; import { step, inside, BODY } from '../../labs/dino/walk.js?v=5'; import { mayStand } from '../src/stops.js?v=8';
 import { loadLand } from '../../labs/ecosystem-rt/island.js?v=34'; import { inClearing, LANDING } from '../../labs/dino/clearing.js?v=2';
 const rand = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647), flat = { heightAt: () => 0, waterDepthAt: () => -1 };
 // (how deep the water stands, as labs/dino/island.js waterOver has it)
