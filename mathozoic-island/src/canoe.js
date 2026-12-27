@@ -97,6 +97,7 @@ export async function make(G) {
     if (A.state === 'wait') { lieNow(dt); rocks(dt); frame(); zoomTo(1, dt); return { ...o, move: NONE, run: false, yaw: me.heading }; }          // (you stand by it, your partner climbs out)
     // ── paddling ──
     const mv = o.move, can = !carry.open && !A.stops && A.take >= 1, x = Math.abs(mv.x) < 0.22 ? 0 : mv.x, y = Math.abs(mv.y) < 0.22 ? 0 : mv.y, m = Math.max(1e-6, Math.hypot(x, y)), k = Math.min(1, mv.mag * 1.25) * (x && y ? 1.25 : 1), want = can && mv.mag > 0.08 ? { go: clamp(y / m * k, -1, 1), turn: clamp(-x / m * k, -1, 1), hurry: o.run } : { go: 0, turn: 0, hurry: false }, M = A.mate, both = M && M.state === 'on' && M.take >= 1, waits = M && (M.state === 'come' || M.state === 'in');
+    A.asks = Math.abs(want.go) + Math.abs(want.turn);
     // (your partner is still to come: it waits for them, unless you mean to go)
     if (waits && M.state === 'come') { A.pushT = want.go || want.turn ? (A.pushT || 0) + dt : 0; if (A.t > R.waits || (A.pushT > 1.4 && Math.hypot(partner.pos.x - T.x, partner.pos.z - T.z) > 5)) A.mate = null; } if (A.take < 1) A.take = Math.min(1, A.take + dt / 0.8); const now = waits ? { go: 0, turn: 0, hurry: false } : want;
     const u0 = [A.p.dips, M?.p.dips], list = [{ p: A.p, pull: C.strokes(A.p, dt, now), share: both ? R.both / 2 : 1 }]; if (both) list.push({ p: M.p, pull: C.strokes(M.p, dt, now), share: R.both / 2 }); if (M && M.state === 'on' && M.take < 1) M.take = Math.min(1, M.take + dt / 0.8);
@@ -138,7 +139,7 @@ export async function make(G) {
   }
   // ── out of it ──
   const bank = () => C.stepOut(land, A.at, HULL.bench[0], free);
-  function leave() { const q = bank(); if (!q) { carry.word('Paddle to a bank to get out'); return false; } A.state = 'out'; A.t = 0; A.rocked = false; A.trod = 0; A.s = q.s; A.at.v = A.at.w = 0; A.off = { p: [q.x, q.z], x: 0, z: 0, wear: 1 }; if (A.mate && A.mate.state === 'come') A.mate = null; return true; }
+  function leave() { const q = bank(); if (!q) { carry.word(C.noBank(land, A.at)); return false; } A.state = 'out'; A.t = 0; A.rocked = false; A.trod = 0; A.s = q.s; A.at.v = A.at.w = 0; A.off = { p: [q.x, q.z], x: 0, z: 0, wear: 1 }; if (A.mate && A.mate.state === 'come') A.mate = null; return true; }
   function landed() { const p = A.off.p; undo(me); me.pos.set(p[0], isle.heightAt(...p), p[1]); me.heading = A.at.h; me.drawnY = me.pos.y; me.moves.standNow = 0; A.state = 'wait'; A.t = 0; }
   // (both out, it is pulled up till it lies half on the land)
   function haul() {
@@ -181,10 +182,10 @@ export async function make(G) {
   // LEFT FAR OFF: it lies where it was first built again
   let lookT = 3; const seen = V3(); function home(dt) { if ((lookT -= dt) > 0) return; lookT = 4; for (const b of S.all('canoe')) { if (A && A.b === b) continue; const d = Math.hypot(b.x - me.pos.x, b.z - me.pos.z), h = b.data.home; if (d < R.lost.far || !h) { b.data.day = day(); continue; } if (Math.hypot(b.x - h[0], b.z - h[1]) < 3 || day() - (b.data.day ?? day()) < R.lost.days) continue; seen.set(b.x, b.y + 0.5, b.z).project(camera); if (seen.z < 1 && Math.abs(seen.x) < 1.1 && d < 400) continue; if (Math.hypot(h[0] - me.pos.x, h[1] - me.pos.z) < 60) continue; b.data.day = day(); lay(b, { x: h[0], z: h[1], h: h[2] * Q }); G.saved(); } }
   const more = { get busy() { return !!A; }, get lifted() { return !!A && !['go', 'shove', 'haul', 'turn', 'wait'].includes(A.state); }, get arms() { return !!A && A.state !== 'go'; }, here() {}, before, mate };
-  gather.more.push(more);
+  gather.more.push(more); C.foremost(gather.more, () => Me.aboard, mate); if (carry.own) C.keepsPack(carry.own, () => more.lifted, (t) => carry.word(t, 3));
   const Me = {
     more, land, spots: () => spots, get trip() { return A; }, get on() { return !!A && A.state !== 'go'; }, get aboard() { return !!A?.mate && A.mate.state !== 'come' && A.mate.state !== 'off'; }, get ashore() { return A && ['in', 'on', 'out'].includes(A.state) ? safe : null; }, begin, leave,
-    keys() { if (!A || carry.open) return; if (A.state === 'on' && input.tap('KeyE')) { if (bank()) A.stops = true; else carry.word('Paddle to a bank to get out'); } else if (['in', 'out', 'shove', 'haul', 'turn', 'wait'].includes(A.state)) input.tap('KeyE'); },
+    keys() { if (!A || carry.open) return; if (A.state === 'on' && input.tap('KeyE')) { if (bank()) A.stops = true; else carry.word(C.noBank(land, A.at)); } else if (['in', 'out', 'shove', 'haul', 'turn', 'wait'].includes(A.state)) input.tap('KeyE'); },
     aside() { if (!A || !['go', 'shove', 'haul', 'turn', 'wait'].includes(A.state)) return false; if (A.state === 'wait' || A.state === 'haul') { if (Me.aboard) return false; finish(); } else drop(); return true; },
     above, step(dt) {
       if (from) clear(); if (after && (after[0] -= dt) <= 0) { const id = after[1]; after = null; if (!A && !carry.S?.hand) carry.hold(id); } home(dt);
@@ -193,7 +194,8 @@ export async function make(G) {
       if (wake || (A && A.state === 'on')) { wake ||= makeWake(scene, () => WAKE.value); const T = A && A.state === 'on' ? A.at : null, lvl = T ? land.over(T.x, T.z) : 0; drops?.step(dt); wake.step(dt, T && Math.abs(T.v) > 0.3 && A.lie.free > 0.5 ? T : null, lvl, clamp(Math.sin((sunOf(isle) - 6) / 12 * Math.PI) * 2.2) * (0.4 + 0.6 * (isle.weather?.open ?? 1))); }
       if (!A) { if (zoom !== 1) { zoom += (1 - zoom) * (1 - Math.exp(-dt * 2)); view.far = zoom; if (Math.abs(zoom - 1) < 0.01) { zoom = 1; view.far = 0; } } return; }
       // (what E does, when it can be done and you have slowed; nothing else is in the picture)
-      const T = A.at; if ((A.bankT = (A.bankT || 0) - dt) <= 0) { A.bankT = 0.25; A.bank = A.state === 'on' && Math.abs(T.v) < 0.9 && A.t > 1 && !(A.mate && A.mate.state !== 'on') ? bank() : null; } const b = A.state === 'on' && !A.stops && !carry.open ? A.bank : null; /* (it hangs outwards on the bank's side, never over whoever paddles) */ const left = b && V3().setFromMatrixColumn(camera.matrixWorld, 0).dot(V3().set(b.x - me.pos.x, 0, b.z - me.pos.z)) < 0; gather.sign = b ? { key: input.touch ? 'Tap' : 'E', text: 'Get out', dull: false, up: 0, aside: left ? -30 - (gather.signPanel?.w || 150) : 30, at: V3().set(b.x, isle.heightAt(b.x, b.z) + b.deep + 0.9, b.z) } : null;
+      const T = A.at; A.held = A.state === 'on' && !A.bank && A.t > 3 && A.asks > 0.02 && Math.abs(T.v) < 0.15 && C.byBank(land, T) ? (A.held || 0) + dt : Math.min(A.held || 0, 0); if (A.held > 2.5) { A.held = -14; carry.word(C.noBank(land, T), 3); }          // (a thumb has no sign to tap there: said by itself)
+      if ((A.bankT = (A.bankT || 0) - dt) <= 0) { A.bankT = 0.25; A.bank = A.state === 'on' && Math.abs(T.v) < 0.9 && A.t > 1 && !(A.mate && A.mate.state !== 'on') ? bank() : null; } const b = A.state === 'on' && !A.stops && !carry.open ? A.bank : null; /* (it hangs outwards on the bank's side, never over whoever paddles) */ const left = b && V3().setFromMatrixColumn(camera.matrixWorld, 0).dot(V3().set(b.x - me.pos.x, 0, b.z - me.pos.z)) < 0; gather.sign = b ? { key: input.touch ? 'Tap' : 'E', text: 'Get out', dull: false, up: 0, aside: left ? -30 - (gather.signPanel?.w || 150) : 30, at: V3().set(b.x, isle.heightAt(b.x, b.z) + b.deep + 0.9, b.z) } : null;
     },
     plain: () => (told ? { told } : null),
   };
