@@ -6,7 +6,7 @@
 //          dark room), whatever the material makes of it, its highlights too
 //   dark: 1 in a room of the lab after the experiment: the tone curve's lift of dark tones (../dino/air.js) let go, as in the rooms
 //   gone: 0 there, 1 not there at all; between, dissolved dot by dot (a page's camera coming close behind them)
-// It gives them the red battery lamps (emergency.js), the day coming in at an open door (daylight.js) and the charging machine (charge.js), each
+// It gives them the red battery lamps and the lamp over a bed (emergency.js), the day coming in at an open door (daylight.js) and the charging machine (charge.js), each
 // where they stand, on the side it comes from, and in the dark the rooms' own faint soft light (stand.js uFillSky; ROOMS). No light is added to the page and no material is made again when any of it changes.
 import * as THREE from 'three';
 import { OUT } from './cut.js?v=14';
@@ -32,6 +32,7 @@ export function labLit(mat, { share, dark, gone }) {
       .replace('#include <opaque_fragment>', `outgoingLight *= uLabShare;
 { vec3 labN = planDir( inverseTransformDirection( normal, viewMatrix ) ), labV = normalize( cutEye - vLabAt ), labE; vec2 labL = lampsOn( vLabAt, labN, labV ), labC = chargeOn( vLabAt, labN, labV ); labL.x += uLabRooms.x * lampsOn( vLabAt, - labN, labV ).x;
   labL *= 1.0 - vWake; labE = LAMPRED * labL.x + CHARGEBLUE * labC.x; if ( uLabDark > 0.0 ) labE += uLabDark * ( dayAt( vLabAt, labN ) * DAYLIGHT + mix( uLabRooms.y * mix( uFillLow, uFillSky, 0.5 * labN.y + 0.5 ), uLabRooms.z * mix( uWakeLow, uWakeSky, 0.5 * labN.y + 0.5 ), vWake ) );
+  labE += bedOn( vLabAt, labN );
   if ( uLabScreen.w > 0.0 ) { vec3 labS = uLabScreen.xyz - vLabAt; float labD = dot( labS, labS ); labE += vec3( 0.55, 0.8, 1.0 ) * uLabScreen.w * max( 0.0, 0.75 * dot( labN, labS / sqrt( labD + 1e-4 ) ) + 0.25 ) / ( 0.3 + labD ); }
   // (a coat with no legs: near-black cloth gave the red room's little light back as nothing at all, and a white coat all of it. In the dark the darkest cloth gives back 5 in a hundred and white a quarter less)
   // (cloth only: on hair it made a knitted cap, on eyes a glow; not where the lamps are on again)

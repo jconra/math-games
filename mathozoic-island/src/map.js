@@ -19,6 +19,7 @@ import { makeMap, signOf } from '../../labs/holo-ui/map.js?v=12';
 import { RULES } from './rules.js?v=12';
 import { landSteps, marked, beasts, makeMarks, makeBeen, FADE } from './mapland.js?v=3';
 import { landAt } from '../../labs/holo-ui/maplogic.js?v=2';
+import { EDGE } from '../../labs/holo-ui/holo.js?v=8';
 
 const LOOK = 0.35, STRAY = 3, SPARE = 9, PIECE = 3, STEP = 2, HERE = 9, OLD = 160, POSTS = 2.4;      // (seconds between two looks at what stands near, or so many metres walked; how much further than the edge is looked; thousandths of a second a frame for reading the land. STEP: metres walked between two looks round at what can be seen; HERE: so near a place you are there; OLD: how far round the lab is known in a save from before the map was dark; POSTS: seconds between two looks at the fences)
 // HOW MUCH THE LARGE ONE SHOWS: what you know of the island, with the dark all round it, so the first of it can be read and the table is no smaller nor larger than what you have seen; the whole island once you have been all over it. [as
@@ -63,6 +64,7 @@ export function makeIslandMap({ carry, input, canvas, renderer, view, me, partne
   // (beside: for the small word that has the lower left corner else, carry.js: how far in it starts, and how high it stands at the least: right of the map, or in a narrow window over it)
   function size(W = A.W, H = A.H) {
     touch = input.touch; const small = touch || W < 700, k = small ? 0.82 : 1, low = H < 520, side = touch ? rules.corner.touch : rules.corner.keys, x = side === 'left' ? -W / 2 + CORNER.w * k + 18 : W / 2 - CORNER.w * k - 10, foot = touch && side === 'right' ? 142 : W > 600 && W < STRIP + 2 * (CORNER.w * 2 * k + 18) ? 58 : 14;
+    /* (the signs of things keep clear of it, and of a thumb's buttons under it: labs/holo-ui/holo.js keepIn) */ EDGE.left = EDGE.right = null; EDGE[side === 'left' ? 'left' : 'right'] = [CORNER.w * 2 * k + (side === 'left' ? 18 : 10), 1 - (foot + CORNER.up * 2 * k) / H];
     C.beside = side !== 'left' ? [0, 0] : W < 700 ? [0, foot + CORNER.up * 2 * k + 22] : [CORNER.w * 2 * k + 14, 0]; M.layout(W, H, [x, -H / 2 + CORNER.up * k + foot], { k, ...(low ? { size: [Math.min(1000, W - 56), H - 40], at: 0 } : null), across: (w, h) => Math.min(w * 0.94, h * 1.1) });
   }
   // (the page's round buttons are put by while the large one is up: they lie on it, and do nothing then)

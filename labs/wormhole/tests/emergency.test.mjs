@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PLAN, sideOf, kept } from '../plan.js';
 import { building } from '../building.js';
-import { LAMPS, LIGHT, placed, cutLamps } from '../emergency.js';
+import { LAMPS, LIGHT, BED, LAMP_GLSL, placed, cutLamps } from '../emergency.js';
 const S = PLAN.sphere, SET = LAMPS.map((L) => ({ L, ...placed(L) })), src = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const strength = (ball) => { cutLamps(ball); const out = SET.map((q, i) => LIGHT.at.value[i * 4 + 3]); cutLamps(null); return out; };
 
@@ -38,4 +38,9 @@ test('with the power on they do not glow, and it is only the kit\'s dimmed light
   // (the page turns it that far down, and no further than that is off)
   const [, off] = src('lab.js').match(/KU\.bakeGain\.value = on \? k : ([\d.]+) \* k;/); assert.ok(+off < 0.5); assert.match(src('lab.js'), /k = on \? Math\.max\(0\.52, charge\.light \* low\) : day/);      // (charge.js: how far the lamps sink as the machine charges, charge.test.mjs)
   assert.match(src('README.md'), /emergency\.js/);
+});
+// (a game sets a bed up in the control room, with a lamp over it: mathozoic-island/src/cot.js. In the lab there is none)
+test('the lamp over a bed: none in the lab, and where there is one its light stays in the control room', () => {
+  assert.deepEqual([...BED.at.value], [0, 0, 0, 0]); const r = PLAN.rooms.find((q) => q.id === 'control'), box = LAMP_GLSL.match(/uBedAt\.w <= 0\.0 \|\| p\.x < (-?[\d.]+) \|\| p\.x > (-?[\d.]+) \|\| p\.z < (-?[\d.]+) \|\| p\.z > (-?[\d.]+)/); assert.deepEqual(box.slice(1).map(Number), [...r.x, ...r.z]);
+  for (const f of ['emergency.js', 'onpeople.js']) assert.match(src(f), /bedOn\( v(DayW|LabAt), /, f);
 });

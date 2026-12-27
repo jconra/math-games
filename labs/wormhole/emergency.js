@@ -92,6 +92,9 @@ export const SPILL = { back: [-0.17, -0.12], far: [0.5, 1.5], k: 0.6, graze: 0.4
 const step3 = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // (the same sum as the shader's below, for the tests: how bright a point r from the glass is, `ahead` of it (-1 to 1), leaning n toward it)
 export function redAt(r, ahead, n, S = SPILL) { const own = S ? step3(...S.back, ahead * r) * (1 - step3(...S.far, r)) : 0; return Math.max(step3(-0.45, 0.6, ahead), S ? S.k * own : 0) / (r * r + 0.7) * (0.1 + 0.9 * Math.max(S ? S.graze * own : 0, n)); }
+// A SMALL LAMP OVER A BED somebody has set up in the control room (Mathozoic Island's cot, src/cot.js): where its glass is in the plan and how strong it is (0: none, and nothing is worked out for it); what lies under it and keeps its light off
+// the floor: the middle, half as long, half as wide; and how high that lies. Its light stays in that room; its hood lets little of it up
+export const BED = { at: { value: [0, 0, 0, 0] }, by: { value: [0, 0, 1, 1] }, high: { value: 0 } }, ROOM = PLAN.rooms.find((r) => r.id === 'control');
 export const LAMP_GLSL = `uniform float uOut; uniform float uLampLit; uniform vec4 uLampAt[ ${N} ]; uniform vec4 uLampWay[ ${N} ]; uniform vec4 uLampBox[ ${N} ];
 const vec3 LAMPRED = vec3( 1.0, 0.075, 0.03 );
 // x: what falls on a surface at p that faces n; y: what shines back off it, as off satin, to an eye toward v
@@ -107,14 +110,23 @@ vec2 lampsOn( vec3 p, vec3 n, vec3 v ) {
   }
   return e;
 }
-vec3 lampsAt( vec3 p, vec3 n ) { return lampsOn( p, n, n ).x * LAMPRED; }`;
+vec3 lampsAt( vec3 p, vec3 n ) { return lampsOn( p, n, n ).x * LAMPRED; }
+uniform vec4 uBedAt; uniform vec4 uBedBy; uniform float uBedHigh;
+vec3 bedOn( vec3 p, vec3 n ) {
+  if ( uBedAt.w <= 0.0 || p.x < ${ROOM.x[0].toFixed(1)} || p.x > ${ROOM.x[1].toFixed(1)} || p.z < ${ROOM.z[0].toFixed(1)} || p.z > ${ROOM.z[1].toFixed(1)} ) return vec3( 0.0 );
+  vec3 to = uBedAt.xyz - p; float d2 = dot( to, to ); to /= sqrt( d2 ) + 1e-4;
+  float k = uBedAt.w * smoothstep( - 0.6, 0.25, to.y ) * ( 0.12 + 0.88 * max( 0.0, dot( n, to ) ) ) / ( d2 + 0.12 );
+  // (the bed's own shadow under it: where the way up to the lamp goes through it)
+  if ( p.y < uBedHigh - 0.02 ) { vec2 q = mix( p.xz, uBedAt.xz, ( uBedHigh - p.y ) / ( uBedAt.y - p.y ) ), b = abs( q - uBedBy.xy ) - uBedBy.zw; k *= smoothstep( - 0.04, 0.05, max( b.x, b.y ) ); }
+  return k * vec3( 1.0, 0.83, 0.6 );
+}`;
 // out: { value: 1 with the power out, 0 with it on }
-export function lampUniforms(sh, out) { sh.uniforms.uOut = out; sh.uniforms.uLampAt = LIGHT.at; sh.uniforms.uLampWay = LIGHT.way; sh.uniforms.uLampBox = LIGHT.box; sh.uniforms.uLampLit = LIGHT.lit; }
+export function lampUniforms(sh, out) { sh.uniforms.uOut = out; sh.uniforms.uLampAt = LIGHT.at; sh.uniforms.uLampWay = LIGHT.way; sh.uniforms.uLampBox = LIGHT.box; sh.uniforms.uLampLit = LIGHT.lit; sh.uniforms.uBedAt = BED.at; sh.uniforms.uBedBy = BED.by; sh.uniforms.uBedHigh = BED.high; }
 // their light, in one of the lab's lit indoor materials (after daylight.js has been at it: vDayW is where the pixel is)
 export function lamplight(sh, out) {
   lampUniforms(sh, out);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${LAMP_GLSL}`)
-    .replace('#include <opaque_fragment>', '{ vec2 lampE = lampsOn( vDayW, planDir( inverseTransformDirection( normal, viewMatrix ) ), normalize( cutEye - vDayW ) ) * vAO; outgoingLight += LAMPRED * ( lampE.x * BRDF_Lambert( material.diffuseColor ) + lampE.y * 0.6 * material.specularColor ); }\n#include <opaque_fragment>');
+    .replace('#include <opaque_fragment>', '{ vec3 lampN = planDir( inverseTransformDirection( normal, viewMatrix ) ); vec2 lampE = lampsOn( vDayW, lampN, normalize( cutEye - vDayW ) ) * vAO; outgoingLight += LAMPRED * ( lampE.x * BRDF_Lambert( material.diffuseColor ) + lampE.y * 0.6 * material.specularColor ); outgoingLight += bedOn( vDayW, lampN ) * vAO * BRDF_Lambert( material.diffuseColor ); }\n#include <opaque_fragment>');
 }
 // their glass and the word EXIT, in the kit's glowing material: brighter where one looks straight into it; dark red glass when
 // the power is on, or its lamp is cut
