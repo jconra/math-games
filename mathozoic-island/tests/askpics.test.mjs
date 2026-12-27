@@ -46,7 +46,7 @@ test('no number stands in the picture of a question that is not in its words, th
   const by = new Map(), bad = []; for (const [at, q] of ALL) { by.set(at, (by.get(at) || 0) + 1); const has = inWords(q), p = onCard(q.pic), W = written(p, boxOf(q), null); if (p.type === 'angles') continue;          // (a table is there to be read: the ballista's)
     // (the marks of a way are its steps: every 5 m, 10 m, 25 m)
     const step = p.type === 'flight' ? p.per || p.by : 0, L = W.flatMap(nums).filter((n) => !has.has(n) && !(step && n % step === 0 && n <= p.far)); if (L.length) bad.push(told(at, q, W.join(' '))); }
-  assert.deepEqual(bad.slice(0, 12), []); assert.equal(by.size, 17, 'every place that asks was asked: ' + [...by].join(' ')); for (const [at, n] of by) assert.ok(n > 25, at + ' ' + n);
+  assert.deepEqual(bad.slice(0, 12), []); assert.equal(by.size, 18, 'every place that asks was asked: ' + [...by].join(' ')); for (const [at, n] of by) assert.ok(n > 25, at + ' ' + n);
 });
 test('what is drawn to be counted is as many as the words say, or it is what is asked for', () => {
   const bad = []; for (const [at, q] of ALL) { const has = inWords(q), p = onCard(q.pic), n = { rows: [p.rows, p.per], counters: p.mode === 'add' && p.a + p.b === q.right ? [] : [p.a, p.mode === 'count' ? 0 : p.b], blocks: [p.n] }[p.type] || []; for (const v of n) if (v && !has.has(String(v)) && v !== q.right) bad.push(told(at, q, JSON.stringify(p))); } assert.deepEqual(bad.slice(0, 12), []);
