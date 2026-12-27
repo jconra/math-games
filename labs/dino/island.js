@@ -643,7 +643,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
 
   const isle = {
     group, scene, sun, hemi, L, loaded, frame, people(list) { persons = list || NOBODY; }, near, nearFor, fell, clearFallen, pick, split, take, site, dig, get sites() { return L.sites ? L.sites.map((s) => site(s.id)).filter(Boolean) : []; }, loose: lying && lying.api, fence: fencing.api, build: building.api, tame: taming.api, weather, saved: () => ({ ...store.saved(), ...fencing.saved(), ...building.saved(), ...taming.saved(), ...(sites ? { ore: sites.saved() } : {}) }), far: FAR, heightAt, waterDepthAt, waterAt, ground, seabed, waterOver, clearing: L.clearing || null, dials, setTier,
-    get exposure() { return DL.exposure; }, get hour() { return hourAt(simNow()); }, get daylight() { return DL; }, show(on) { group.visible = on; },
+    get exposure() { return DL.exposure; }, get hour() { return hourAt(simNow()); }, get sunHour() { return fixedHour ?? hourAt(simNow()); } /* (the hour the light stands at: whoever asks whether it is day or dark asks this one; `hour` is the clock) */, get daylight() { return DL; }, show(on) { group.visible = on; },
     get paused() { return st.paused; }, pause(on) { wantPaused = st.paused = on; if (!waiting) post({ type: 'pause', on }); }, get speed() { return st.want; }, setSpeed(v) { st.want = v; st.speed = v; post({ type: 'speed', v }); },
     sound, get ready() { return !!(models && flats && plants && st.buf && until === null); },
     // (for the lab's page and the rigs)
