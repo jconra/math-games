@@ -7,7 +7,7 @@
 //   W.update(dt, camera);  W.near(x, z, r);  W.take(id, { secs });  W.shape(id);  W.setGlint(on);  W.setReach(m);  W.seat();  W.relay()
 // Its shaders read the picture of corners by number (gl_VertexID, texelFetch): WebGL2, as three.js 0.158 asks for by itself.
 import * as THREE from 'three';
-import { wetThing } from './wet.js?v=1';
+import { wetThing } from './wet.js?v=2';
 import { shapesOf, poseOf, shapeOf } from './looseshape.js?v=2';
 import { KINDS3, laysOut } from './loose.js?v=2';
 import { looseKind, numberOf } from './gather.js?v=4';

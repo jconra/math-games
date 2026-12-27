@@ -2,7 +2,8 @@
 // page is asked for, and main.js makes everything else behind them, on the same renderer. Without the slides (?at=, ?quick, ?hold)
 // `on` is false, every call here does nothing, and main.js starts as it always has, behind the turning rings. No page and no three.js here.
 //   saved        a saved game, behind its own two slides, "Welcome back" (start.js): it goes on where you were, and there is nobody at the table
-//   fresh        a new game was asked for (?new, or "New game" on that slide): the island kept before is not read, and it stays until this one is saved for the first time
+//   fresh        a new game was asked for (?new, or "New game" on that slide): a player of its own beside the others kept (save.js)
+//   player       whose saved game is gone on with (save.js: their id; null: the one played last)
 //   on           the slides are up: the picture is the start's
 //   renderer     the page's one renderer, made already (null: make it)
 //   frame(fn)    fn on the next frame, before the start draws its own picture: whatever main.js draws meanwhile is never seen
@@ -21,4 +22,4 @@
 //                hologram of the machine, to be let go
 // (seconds one slide takes to melt into the next, by the clock and not by the picture: two slides' words over each other can't be read)
 export const MELT = 0.25;
-export const STAGE = { on: false, saved: false, fresh: false, renderer: null, frame: (fn) => requestAnimationFrame(fn), table: null, chosen: async () => null, recast: null, math: () => null, scare: () => null, busy: () => false, mark() {}, ready() {}, glide: () => false, picture: null };
+export const STAGE = { on: false, saved: false, fresh: false, player: null, renderer: null, frame: (fn) => requestAnimationFrame(fn), table: null, chosen: async () => null, recast: null, math: () => null, scare: () => null, busy: () => false, mark() {}, ready() {}, glide: () => false, picture: null };
