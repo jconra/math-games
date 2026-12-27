@@ -13,7 +13,7 @@
 //   carry.hold(id | null)           a tool in your hand, or none; carry.grip is the lab's Grip (its chop() is the two-handed swing)
 //   carry.hits                      how many blows of the axe have landed this frame
 //   carry.seen = true               the tool is drawn though you look through your own eyes (your own arms are too: arms.js)
-//   carry.numbers = false           the keys 1 to 5 are somebody else's for now (a question's answers)
+//   carry.numbers = false           the keys 1 to 9 are somebody else's for now (a question's answers)
 //   carry.hush = true               something else stands in the middle of the picture (the count of blows): the word on how to open the pack waits
 //   carry.word(text)                a word of light, small, in the corner
 //   carry.full()                    nothing more of it fits: "Full" at the end of the bar, and which key opens what you carry
@@ -125,7 +125,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
     before(dt, on) {
       C.map?.before(dt);
       S.on = on; const flip = input.tap('KeyI') | input.tap('Tab'), esc = input.tap('Escape'); if (!on) { if (own.open) own.show(false); } else if (own.open && (flip || esc)) own.show(false); else if (flip) own.show(true);
-      for (let i = 1; C.numbers && i <= 5; i++) if ((input.tap('Digit' + i) | input.tap('Numpad' + i)) && on) { const id = A.row()[i - 1]; if (id) A.pick(id); }
+      for (let i = 1; C.numbers && i <= 9; i++) if ((input.tap('Digit' + i) | input.tap('Numpad' + i)) && on) { const id = A.row()[i - 1]; if (id) A.pick(id); }
       C.hits = grip.before(dt);
     },
     push: (move) => slowed(move, C.slow), gait: (run) => gait(run, C.slow, me.speed, me.c.stride.Run),
