@@ -40,6 +40,8 @@ export function makeShoal(R, rand = Math.random, depthAt = () => 1) {
       if (!p) { want = 0; if (P) for (const f of L) if (f.state !== 'off') away(f, 99); else f.wait = 99; called = null; if (!L.some((f) => f.k > 0)) { L.length = 0; P = null; } return; }
       // (another bank: they come along, if it is near; else those have to be gone first)
       const far = P ? Math.hypot(P.x - p.x, P.z - p.z) : 0; if (far > 9 && L.some((f) => f.k > 0)) { for (const f of L) if (f.state !== 'off') away(f, 99); return; } if (far > 9) L.length = 0; if (P && far > 0.6) for (const f of L) if (f.state === 'by') { f.wait = Math.min(f.wait, rnd(0, 1.5)); } P = p; want = n += extra;
+      // (sent off for good, as you went away from the bank, and you are back: they come again)
+      let short = n - L.filter((q) => q.state !== 'off').length; for (const f of L) if (short > 0 && f.state === 'off') { short--; if (f.wait > 20) f.wait = rnd(0.4, 3); }
       while (L.length < n) add(); const more = L.length - n; if (more > 0) for (const f of L.filter((q) => q.state !== 'off' && q !== called).slice(0, more - L.filter((q) => q.state === 'off').length)) away(f, 99);
     },
     call() { if (!P || (called && called.near)) return; let least = 9; called = null; for (const f of L) if (f.near) { const d = Math.hypot(f.x - P.x, f.z - P.z); if (d < least) { least = d; called = f; } } if (called) { called.to = goal(); called.wait = 0; } }, let() { if (called) called.wait = rnd(0.3, 1); called = null; extra = 0; point = null; }, set point(q) { point = q; },
