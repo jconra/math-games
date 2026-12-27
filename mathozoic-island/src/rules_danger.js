@@ -1,0 +1,36 @@
+// THE NIGHTS, AND WHAT CAN HAPPEN TO YOU: every number of danger.js and what goes with it (nights.js, knock.js, leftpack.js, cot.js), plain data. How the animals themselves take people is the
+// simulation's (labs/ecosystem-rt/mindrules.js). STAND-INS, all of it, but for what is marked as the game maker's own: "If health runs out, you wake in the lab's med bay, with some of what you
+// carried dropped where you fell"; "raw materials only, left in a marked pack where you fell; tools are kept"; "circles the base in thunderstorms, tests the fence, and is not always the same one".
+export const DANGER = {
+  // ---- what a night brings (nights.js) ----
+  nights: {
+    // raptors: which share of the nights, never more than so many quiet ones in a row, how many come (the first time, and later), when they come and how many hours they stay (an hour of the island is 75 seconds)
+    raptors: { adventure: 0.5, scary: 0.55 }, quietMost: 2, n: { first: 2, then: [2, 4] }, from: [20.4, 21.6], long: [3.4, 4.8], dawn: 4.6,
+    // in a thunderstorm on Scary the big one comes, once the storm is over you; the next big one is another, so often
+    storm: { from: 0.55, other: 0.5 },
+    // from how far off a pack is called before its hour (hours), so that it comes out of the trees about then
+    ahead: 0.5,
+  },
+  // ---- a hit ----
+  hit: { push: 1.1, secs: 0.42, stagger: 0.9, safe: 2.2 },          // (metres you are pushed back for each 1 the blow says; how long that takes; how long you are unsteady; after a blow nothing lands for so long)
+  low: { under: 34, slow: 0.72, edge: 0.55 },          // (health under this: the edges stay a little dark and you go slower)
+  // ---- down, and awake again ----
+  down: { knees: 0.7, side: 1.5, shut: 1.3, dark: 1.2, open: 2.2, wake: 50, hours: 3, food: 30 },          // (seconds down to your knees and on your side; the picture closing, dark, and open again; health on waking; hours gone by; food and water are never less than this then)
+  // what is raw lies in the pack where you fell; tools, weapons, food and drink stay with you, and of the rest these too
+  stays: ['arrow', 'round', 'saddle', 'bigsaddle'], pack: { reach: 1.9, light: 26, tall: 0.52 },
+  // where the cot stands in the control room (the lab's plan: under the window, its foot free of the way to the door), how it is turned, how long it is, how high on it you lie (shares of its height)
+  cot: { at: [-0.97, 7.14], turn: Math.PI / 2, long: 1.88, lies: 1 },
+  // your partner, hurt: under this they sit down; helped up they have so much
+  mate: { harm: 0.8, helped: 60, health: 100, sits: { down: 0.9, up: 0.7, high: 0.42, back: 0.17, lean: 0.62, hand: [0.13, 0.5, 0.3] } },          // (sits: seconds down and up; their hips over the ground as a share of standing, how far back; how bent; where the hands lie: aside, up, ahead)
+  // ---- mending ---- (points an hour of the island, when food and water are over `fed`; asleep on the cot)
+  mend: { hour: 5, fed: 35, asleep: 22 },
+  // the cot: a press on it from this hour to that one passes the night, to this hour, if nothing hunts near the door
+  sleep: { from: 19, till: 5, wakes: 6.4, near: 45 },
+  // ---- the big one at the wall ----
+  // how many times it leans on a piece before it gives, by what the fence is made of; 0: it holds
+  lean: { wood: 2, stone: 0, steel: 0 },
+  // on Adventure logs always hold against raptors (they have no weight to lean with)
+  step: { far: 70, shake: 0.03 },          // (how far its steps are felt, and how much the picture shivers, metres, right beside it)
+  // hunting: what a small one gives, by its weight: one meat for so many kg, no more than `most`
+  meat: { kg: 12, most: 4, big: 60 },
+};

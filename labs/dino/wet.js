@@ -1,6 +1,6 @@
 // EVERYTHING GETS WET (weather.js): one set of numbers that every shader of the island's reads, and the few lines each wears. Dry (uWet.x 0) they do nothing at all.
 //   WET                        the shared uniforms: uWet (how wet 0 .. 1, how hard it rains 0 .. 1, a clock, how much sun there is to glint in it), uWetSky (the light of the sky low down: what a
-//                              wet thing mirrors), uFlash (how bright the lightning is this moment)
+//                              wet thing mirrors), uFlash (how bright the lightning is this moment), uStep (how much standing water shivers: something heavy has put its foot down, 0 .. 1)
 //   WET_GLSL                   wetDark(colour, how much it soaks up): water in the pores: darker, its colour deeper; wetShine(N, V, up): the sky in its skin, most where one looks along it
 //   RAIN_GLSL                  rainRings(p, px): the tilt of the rings the drops make on standing water at a spot, metres; px a pixel's length there
 //   wetPlant(material)         a plant of the Flora Library's or its far picture (kinds.js _seated)      wetThing(material, soaks)   a MeshLambert or MeshStandard material
@@ -9,11 +9,11 @@ import { GUST_GLSL } from './weatherrules.js?v=2';
 // (four numbers and a colour, as plain as a uniform may be: no three.js is asked for here, so what wears this can be tested without it)
 const four = () => ({ x: 0, y: 0, z: 0, w: 0, set(x, y, z, w) { this.x = x; this.y = y; this.z = z; this.w = w; return this; } });
 const three = () => ({ r: 0, g: 0, b: 0, set(r, g, b) { this.r = r; this.g = g; this.b = b; return this; }, copy(c) { return this.set(c.r, c.g, c.b); }, add(c) { return this.set(this.r + c.r, this.g + c.g, this.b + c.b); }, multiplyScalar(k) { return this.set(this.r * k, this.g * k, this.b * k); } });
-export const WET = { uWet: { value: four() }, uWetSky: { value: three() }, uFlash: { value: 0 } }, STORM = { uStorm: { value: four() } };
+export const WET = { uWet: { value: four() }, uWetSky: { value: three() }, uFlash: { value: 0 }, uStep: { value: 0 } }, STORM = { uStorm: { value: four() } };
 export const WET_GLSL = `
 #ifndef WET_ON
 #define WET_ON
-uniform vec4 uWet; uniform vec3 uWetSky; uniform float uFlash;
+uniform vec4 uWet; uniform vec3 uWetSky; uniform float uFlash, uStep;
 vec3 flashed(vec3 c) { return mix(c, dot(c, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.9, 1.0, 1.14), 0.62 * uFlash); }          // (lightning takes the colour out of things)
 vec3 wetDark(vec3 c, float soaks) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return max(mix(vec3(l), c, 1.0 + 0.22 * uWet.x), 0.0) * (1.0 - soaks * uWet.x); }
 // (rough: 1 a rough thing with water in its pores: a dull gleam at the most; 0 still water)

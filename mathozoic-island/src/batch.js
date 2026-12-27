@@ -41,7 +41,7 @@ export function holding(d) { const all = undone(d); for (const [id, n] of Object
 const any = (id, n) => n;
 export const HOLDS = BUILDINGS.crate.holds || 200, SLOTS = 12;
 // the raw things: what comes out of the ground, off a tree, out of the smelter or the saw, not a tool and not food for the way
-export const raw = (id) => (!!FROM[id] && id !== 'berries') || ['iron', 'copper', 'board', 'rope', 'fibre', 'hide'].includes(id);
+export const raw = (id) => (!!FROM[id] && id !== 'berries' && id !== 'meat') || ['iron', 'copper', 'board', 'rope', 'fibre', 'hide'].includes(id);
 export const boxOf = (data) => store(HOLDS, SLOTS, data.box || []), listOf = (box) => box.slots.filter(Boolean).map((q) => [q.id, q.n]);
 // all the raw things of one store into another: { id: n } that went
 export function putAll(from, to) { const out = {}; for (const id of new Set(from.slots.filter((q) => q && raw(q.id)).map((q) => q.id))) { const m = add(to, id, count(from, id)); if (m) { takeOut(from, id, m); out[id] = m; } } return out; }
