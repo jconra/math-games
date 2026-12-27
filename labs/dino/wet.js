@@ -5,9 +5,11 @@
 //   RAIN_GLSL                  rainRings(p, px): the tilt of the rings the drops make on standing water at a spot, metres; px a pixel's length there
 //   wetPlant(material)         a plant of the Flora Library's or its far picture (kinds.js _seated)      wetThing(material, soaks)   a MeshLambert or MeshStandard material
 // (The ground has lines of its own, groundTex.js; the sea, the rivers and the lakes theirs, water.js.)
-import * as THREE from 'three';
 import { GUST_GLSL } from './weatherrules.js?v=1';
-export const WET = { uWet: { value: new THREE.Vector4(0, 0, 0, 0) }, uWetSky: { value: new THREE.Color(0, 0, 0) }, uFlash: { value: 0 } }, STORM = { uStorm: { value: new THREE.Vector4(0, 0, 0, 0) } };
+// (four numbers and a colour, as plain as a uniform may be: no three.js is asked for here, so what wears this can be tested without it)
+const four = () => ({ x: 0, y: 0, z: 0, w: 0, set(x, y, z, w) { this.x = x; this.y = y; this.z = z; this.w = w; return this; } });
+const three = () => ({ r: 0, g: 0, b: 0, set(r, g, b) { this.r = r; this.g = g; this.b = b; return this; }, copy(c) { return this.set(c.r, c.g, c.b); }, add(c) { return this.set(this.r + c.r, this.g + c.g, this.b + c.b); }, multiplyScalar(k) { return this.set(this.r * k, this.g * k, this.b * k); } });
+export const WET = { uWet: { value: four() }, uWetSky: { value: three() }, uFlash: { value: 0 } }, STORM = { uStorm: { value: four() } };
 export const WET_GLSL = `
 #ifndef WET_ON
 #define WET_ON
@@ -51,6 +53,6 @@ export function wetLines(sh, soaks = 0.4) {
     totalEmissiveRadiance += uWet.x * uWetSky * wetShine(dot(wN, wV), 0.8) * wUp; }`);
 }
 export function wetThing(m, soaks = 0.4) {
-  const prev = m.onBeforeCompile, key = m.customProgramCacheKey, own = key !== THREE.Material.prototype.customProgramCacheKey;
-  m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); wetLines(sh, soaks); }; m.customProgramCacheKey = () => 'wet' + soaks + '|' + (own ? key.call(m) : ''); m.needsUpdate = true; return m;
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey, own = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey');
+  m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); wetLines(sh, soaks); }; m.customProgramCacheKey = () => 'wet' + soaks + '|' + (own ? key.call(m) : String(prev)); m.needsUpdate = true; return m;
 }

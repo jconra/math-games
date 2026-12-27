@@ -6,7 +6,7 @@ export const TAME = {
   // one feeding: so many berries, each so many kg; it wants none with its reserves above `full` (where a grazing one stops by itself)
   mouthful: 6, berry: 0.045, full: 0.985,
   // HOW LONG IT TAKES. sitting: so many feedings, one after another. days: one feeding a day counts, on so many days. size: more feedings the heavier it is
-  way: 'sitting', ways: { sitting: { feeds: 5 }, days: { days: 3 }, size: { kg: 100, feeds: 2, power: 0.35, most: 12 } },
+  way: 'sitting', ways: { sitting: { feeds: 5 }, days: { days: 3 }, size: { kg: 100, feeds: 2, power: 0.31, most: 12 } },
   // someone who runs at it (faster than `fast` m/s, within `near` metres) while it is thinking about food startles it: so much trust gone, `off` metres away, not again for `again` seconds.
   // hurt by a hunter with someone it was beginning to trust within `by` metres: so much gone. Trust does not fade by itself (`fade`, a day of the island's); a tame one stays tame
   scare: { fast: 2.6, near: 13, lose: 0.1, off: 9, again: 6 }, hurt: { by: 40, lose: 0.25 }, fade: 0,

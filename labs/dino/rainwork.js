@@ -9,7 +9,7 @@
 // None under a roof: `roof`, a small picture from above of how high the roofs are (weather.js roof), is looked at for each drop. All of it is five draws.
 //   const R = makeRainwork({ camera, heightAt, waterDepthAt }); group.add(R.group); await R.ready(renderer, scene); R.set(dial value); R.update({...}); R.bolt(path, at); R.dispose()
 import * as THREE from 'three';
-import { airOn } from './air.js?v=2';
+import { airOn } from './air.js?v=3';
 export const BOX = [[15, 12, 15], [46, 30, 46]], VEIL = [130, 44, 130], LAMPS = 4, HOLDS = 0.05, SPLASHES = 700, WISPS = 44, LINES = 900;
 const F16 = 16, v3 = (a) => `vec3(${a.map((n) => n.toFixed(1)).join(', ')})`;
 // (a drop's place: it falls at 14 to 18 sixteenths of the pace, so what has fallen can start again every 16 boxes with nobody the wiser)

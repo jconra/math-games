@@ -4,18 +4,18 @@
 //   the page sends: start {settings}, speed {v}, pause {on}, set {path, value}, ...
 //   it answers:     world, frame, land, hist
 import { makeSim } from './sim.js?v=40';
-import { CELL } from './world.js?v=35';
-import { setPath } from './settings.js?v=36';
-import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=35';
-import { SPECIES, genesOf } from './species.js?v=36';
+import { CELL } from './world.js?v=36';
+import { setPath } from './settings.js?v=37';
+import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=36';
+import { SPECIES, genesOf } from './species.js?v=37';
 import { addHerds, fitGenes, failOf, STALK, CHASE, formShares, formAdult, runK } from './animals.js?v=38';
-import { topSpeed } from './costs.js?v=35';
+import { topSpeed } from './costs.js?v=36';
 import { die, REMOVED, HOLD_AT, wake, heldBody } from './behaviour.js?v=38';
 // (round twenty-four: the leading female of a's pack, if it has one: her id)
 const packLeadId = (a) => { const gd = a.ground !== null ? a.ground : a.grp; const L = gd !== null ? gd.lead : null; return L !== undefined && L !== null && L.alive && L.grp === gd ? L.id : 0; };
 import { G } from './traits.js?v=34';
 import { sicken } from './health.js?v=38';
-import { groupsNow } from './herds.js?v=35';
+import { groupsNow } from './herds.js?v=36';
 import { loadLand } from './island.js?v=34';
 import { changeFence } from './fence.js?v=1';
 import { tellFolk, folkNow } from './tame.js?v=2';

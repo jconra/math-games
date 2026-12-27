@@ -16,8 +16,8 @@
 import * as THREE from 'three';
 import { DARK, THICK_NIGHT, makeWeatherRules, underClouds, gustAt, boltPath, makeDice, ss, KINDS } from './weatherrules.js?v=1';
 import { WET, STORM } from './wet.js?v=1';
-import { hazeShares, HAZE } from './air.js?v=2';
-import * as dials from './dials.js?v=5';
+import { hazeShares, HAZE } from './air.js?v=3';
+import * as dials from './dials.js?v=6';
 export { KINDS };
 const FLASH = new THREE.Color(0.6, 0.76, 1.0), CLOUD = 850, ROOF_N = 96, ROOF_WIDE = 48;
 
