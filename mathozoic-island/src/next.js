@@ -1,0 +1,44 @@
+// WHAT COMES NEXT: the game's steps from empty hands to the message home, one plain list in one place, and what of it is missing now; and when your partner says so. Plain, no page (tests/next.test.mjs).
+//   next(f) -> { id, lines: [[line, words], ...], go } | null       f: what is so just now (below). First what cannot wait (URGENT), then the first of STEPS that is not done
+//   const H = makeHints({ R })       R: rules_orders.js ORDERS.hints
+//   H.step(dt, f (or a call that gives it), { above, busy }) -> { id, line, text, go } | null       once each time something is to be said. above: they lead (1), are like you (0), or follow (-1: never a hint); busy: either of you is at something
+// A HINT is a line that was recorded (`line`, a name of sounds.js LINES) and the few words shown over them; `go`: where they go ahead to, if you come ('water', 'trees', 'fence', 'bush', 'base'), or null.
+// f, all plain: { axe, pick, wood, parts: stones, sticks and vines enough for a tool; crate, bench, smelter, planned: a fence is drawn, fence: 0 to 1 of it stands, ring: one is closed; ore, iron, copper; fabricator;
+//   power, radio, message; drink, food, berries; hour, dark, day; far: metres from the base }
+export const URGENT = [
+  { id: 'water', on: (f) => f.drink < 38, lines: [['we should find water', 'We should find water.'], ['im thirsty', "I'm thirsty."]], go: 'water' },
+  { id: 'eat', on: (f) => f.food < 32 && f.berries > 0, lines: [['lets eat', "Let's eat."]], go: null },
+  { id: 'food', on: (f) => f.food < 32, lines: [['we should find food', 'We should find food.'], ['lets pick berries', "Let's pick berries."]], go: 'bush' },
+  { id: 'home', on: (f) => f.dark && f.far > 60, lines: [['lets go back', "Let's go back."]], go: 'base' },
+  { id: 'dusk', on: (f) => f.hour > 17.2 && f.hour < 19.6 && f.fence < 1 && f.axe, lines: [['its getting dark', "It's getting dark."], ['lets build a fence', "Let's build a fence."]], go: 'fence' },
+];
+export const STEPS = [
+  { id: 'parts', done: (f) => f.axe || f.parts, lines: [['we need tools', 'We need tools.'], ['look for stones', 'Look for stones.']], go: null },
+  { id: 'axe', done: (f) => f.axe, lines: [['lets make an axe', "Let's make an axe."]], go: null },
+  { id: 'wood', done: (f) => f.wood >= 6 || f.crate || f.fence > 0 || f.bench, lines: [['lets gather wood', "Let's gather wood."]], go: 'trees' },
+  { id: 'crate', done: (f) => f.crate, lines: [['lets build', 'A crate would hold more.']], go: 'base' },
+  { id: 'plan', done: (f) => f.planned || f.ring, lines: [['lets build a fence', "Let's build a fence."]], go: 'base' },
+  { id: 'fence', done: (f) => f.ring || f.fence >= 1, lines: [['we need more wood', 'The fence needs more wood.'], ['lets build', "Let's go on with the fence."]], go: 'fence' },
+  { id: 'bench', done: (f) => f.bench, lines: [['lets build', 'A workbench next.'], ['we need tools', 'A workbench makes better tools.']], go: 'base' },
+  { id: 'pick', done: (f) => f.pick || f.iron > 0, lines: [['we need tools', 'We need a pick for the ore.']], go: null },
+  { id: 'smelter', done: (f) => f.smelter, lines: [['we need more stone', 'A smelter takes big stones.'], ['lets build', 'A smelter next.']], go: 'base' },
+  { id: 'ore', done: (f) => f.iron > 0 || f.power > 0, lines: [['lets gather ore', "Let's look for ore."], ['we need more ore', 'We need more ore.']], go: null },
+  { id: 'power', done: (f) => f.power >= 1, lines: [['we need more power', 'We need power.']], go: null },
+  { id: 'fabricator', done: (f) => f.power >= 3, lines: [['we need more power', 'The fabricator needs more power.']], go: null },
+  { id: 'radio', done: (f) => f.radio, lines: [['come with me', 'The radio might work now.']], go: null },
+  { id: 'message', done: (f) => f.message, lines: [['we need more power', 'A message home takes 20 power.']], go: null },
+];
+export const next = (f) => URGENT.find((s) => s.on(f)) || STEPS.find((s) => !s.done(f)) || null;
+export function makeHints({ R, rand = Math.random }) {
+  const H = {
+    left: R.first, last: null, said: 0, get on() { return R.on; },
+    // (called off for now: something else was said, or you asked for something: the quiet begins again)
+    quiet(k = 1) { H.left = Math.max(H.left, R.every * k * 0.5); },
+    step(dt, f, { above = 0, busy = false } = {}) {
+      if (!R.on || above < 0) return null; if ((H.left -= dt) > 0) return null; if (busy) { H.left = Math.max(0, H.left); return null; }
+      // (never the same words twice running: another way of saying it, or what comes after it, or nothing for now)
+      const s = next(typeof f === 'function' ? f() : f), L = s ? s.lines.filter((l) => l[0] + l[1] !== H.last) : []; if (!L.length) { H.left = R.every * 0.25; return null; } const [line, text] = L[Math.floor(rand() * L.length)]; H.last = line + text; H.said++; H.left = R.every * (above > 0 ? 1 : R.alike) * (0.8 + 0.4 * rand()); return { id: s.id, line, text, go: s.go };
+    },
+  };
+  return H;
+}
