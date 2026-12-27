@@ -6,13 +6,14 @@ const skip = DIR ? false : 'three.js not found (set THREE_DIR): NOT checked';
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'getImageData' || k === 'createImageData' ? (a, b, w = a, h = b) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }) : k === 'measureText' ? () => ({ width: 1 }) : String(k).startsWith('create') ? () => ({ addColorStop() {} }) : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ width: 1, height: 1, style: {}, getContext: () => ctx }), createElementNS: () => ({ style: {} }) };
 import { ARMOUR, BONES, leftOf } from '../src/rules_armour.js?v=1'; import { RECIPES } from '../src/rules_things.js?v=4'; import { ITEMS } from '../src/goods.js?v=4'; import { DANGER } from '../src/rules_danger.js?v=1'; import { add, count, store, take, weight } from '../../labs/holo-ui/logic.js?v=8';
-import { LANDING } from '../../labs/dino/clearing.js?v=2'; import { loadLand } from '../../labs/ecosystem-rt/island.js?v=34';
+import { startsAt } from '../src/batch.js?v=3'; import { LANDING } from '../../labs/dino/clearing.js?v=2'; import { loadLand } from '../../labs/ecosystem-rt/island.js?v=34';
 const IDS = Object.keys(ARMOUR.pieces), used = LANDING.filter((p) => !p.lacks), far = (a, x, z) => Math.hypot(a[0] - x, a[1] - z);
 
 test('four pieces, each made at the bench of bones and rope, one of each and no more; all together take half off a blow, and they weigh', () => {
   assert.equal(IDS.length, 4); let lb = 0, bones = 0; for (const id of IDS) { const r = RECIPES.find((q) => q.id === id); assert.equal(r.at, 'bench'); assert.deepEqual(Object.keys(r.of), ['bone', 'rope']); bones += r.of.bone; lb += ITEMS[id].lb; assert.ok(ITEMS[id].one && ITEMS[id].use === 'wear' && ITEMS[id].word === 'Wear'); assert.ok(DANGER.stays.includes(id), id + ' stays with whoever falls'); }
   assert.ok(Math.abs(leftOf(IDS) - 0.5) < 1e-9); assert.equal(leftOf([]), 1); assert.ok(lb >= 20 && lb <= 45, `${lb} lb`); assert.ok(bones <= 2.6 * BONES.each, `${bones} bones, ${BONES.each} at each place`);
 });
+test('at the bench the dial of a thing to wear stands at one, of anything else at four or as many as can be made', () => { for (const id of IDS) assert.equal(startsAt({ id }, 5), 1); assert.equal(startsAt({ id: 'arrow' }, 9), 4); assert.equal(startsAt({ id: 'arrow' }, 2), 2); assert.equal(startsAt({ id: 'arrow' }, 0), 1); });
 test('no card speaks of blows where nothing strikes you, and each says something', () => { for (const p of Object.values(ARMOUR.pieces)) { assert.match(p.says, /^A blow hurts a \w+ less\.$/); assert.ok(p.plain.length > 8); assert.doesNotMatch(p.plain, /blow|hurt|hit|strike/); } });
 test('from every place where a new game lands, three old skeletons within a few minutes\' walk, none of them at the door; dry, nearly level ground under each', async () => {
   const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../labs/ecosystem-rt/lands', import.meta.url))), half = L.world / 2; assert.ok(used.length >= 5);
