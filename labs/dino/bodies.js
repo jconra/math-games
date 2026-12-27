@@ -103,6 +103,8 @@ uniform sampler2D uMap; uniform vec3 uLight; varying vec2 vUv; varying float vLi
 void main() {
   vec4 c = texture2D(uMap, vUv); if (c.a < 0.5) discard;
   gl_FragColor = vec4(c.rgb / max(c.a, 0.001) * uLight * vLit, 1.0);
+  #define LAMP_ALB (c.rgb / max(c.a, 0.001))
+  #define LAMP_N normalize(-vAirWay)
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>

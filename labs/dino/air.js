@@ -27,6 +27,7 @@
 //   liftOf(v)               what the shade gives back to a tone v, the same sum (tests)
 // (No three.js import: main.js hands it in, so the sums can be tested without a browser.)
 
+import { installLamps } from './lamps.js?v=1';
 // per: how much of the green the haze has taken after a kilometre of sea-level air (a share, small); rgb: the other colours'
 // against it; bend: over 1, slow near and quicker further on; full, over: where even thin air is wholly sky (metres: the
 // sea's edge)
@@ -118,6 +119,7 @@ export function installAir(THREE) {
   // (only where there is a tone curve: three.js leaves it, and airDry with it, out of a material with toneMapped false and of
   // everything drawn into an off-screen picture)
   C.tonemapping_fragment = '#if defined( TONE_MAPPING )\n#ifdef AIR_NOLIFT\n  airDry = 0.0;\n#elif defined( USE_FOG )\n  airDry = smoothstep(airK.w - 2.0, airK.w, cameraPosition.y + vAirWay.y);\n#endif\n#endif\n' + C.tonemapping_fragment;
+  installLamps(THREE);          // (and the light of lamps at night, written into the same lines: lamps.js)
 }
 // each frame, with the day's light
 // thick: how many times as much haze there is, grey: how alike it takes the colours (rain: weather.js)
