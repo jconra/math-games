@@ -27,11 +27,16 @@ export const TAME = {
 export const SEATS = {
   Triceratops: { at: 0.56, bone: 'chest' }, Ankylosaurus: { at: 0.6, bone: 'chest' }, Parasaurolophus: { at: 0.64, bone: 'chest' }, Corythosaurus: { at: 0.7, bone: 'chest' }, Edmontosaurus: { at: 0.64, bone: 'chest' },
   Gallimimus: { at: 0.68, bone: 'pelvis' }, Pachycephalosaurus: { at: 0.6, bone: 'pelvis' }, Brachiosaurus: { at: 0.62, bone: 'chest', big: true }, Diplodocus: { at: 0.6, bone: 'chest', big: true },
+  // (the big hunters: just before the hips, where a back that goes on two legs moves least. A Spinosaurus has its sail; raptors are too light to carry you, RIDE.least)
+// tip: so much farther forward than its back slopes there (radians), low: so much deeper (share of its length), that the front of the skirt lies on it
+  'Tyrannosaurus-Smart': { at: 0.62, bone: 'pelvis', tip: 0.1, low: 0.004 }, Giganotosaurus: { at: 0.62, bone: 'pelvis', tip: 0.08, low: 0.004 }, Allosaurus: { at: 0.62, bone: 'pelvis', tip: 0.16, low: 0.018 }, Albertosaurus: { at: 0.62, bone: 'pelvis', tip: 0.16, low: 0.018 },
+  Carnotaurus: { at: 0.62, bone: 'pelvis', tip: 0.16, low: 0.018 }, Ceratosaurus: { at: 0.62, bone: 'pelvis', tip: 0.16, low: 0.018 },
 };
 // where its packs hang, by the model: [how far along it, the bone, how wide what stands up along its back is (of its length)]; behind the saddle where there is one
 export const PACKS = {
   Triceratops: [0.4, 'pelvis'], Stegosaurus: [0.52, 'pelvis', 0.045], Ankylosaurus: [0.45, 'pelvis'], Parasaurolophus: [0.52, 'pelvis'], Corythosaurus: [0.58, 'pelvis'], Edmontosaurus: [0.5, 'pelvis'], Ouranosaurus: [0.6, 'pelvis', 0.04],
-  Gallimimus: [0.58, 'pelvis'], Pachycephalosaurus: [0.48, 'pelvis'], Brachiosaurus: [0.48, 'pelvis'], Diplodocus: [0.48, 'pelvis'], other: [0.5, 'pelvis'],
+  Gallimimus: [0.58, 'pelvis'], Pachycephalosaurus: [0.48, 'pelvis'], Brachiosaurus: [0.48, 'pelvis'], Diplodocus: [0.48, 'pelvis'],
+  'Tyrannosaurus-Smart': [0.53, 'pelvis'], Giganotosaurus: [0.53, 'pelvis'], Allosaurus: [0.53, 'pelvis'], Albertosaurus: [0.53, 'pelvis'], Carnotaurus: [0.53, 'pelvis'], Ceratosaurus: [0.53, 'pelvis'], Spinosaurus: [0.5, 'pelvis', 0.04], other: [0.5, 'pelvis'],
 };
 export const RIDE = {
   // it carries you once it is this heavy (kg), and not badly hurt
@@ -56,3 +61,10 @@ export const RIDE = {
 // WHAT IT CARRIES, pounds, by its weight: so much for each of its kg, put to a round number (a Triceratops 400 lb); the least it is worth asking, and the most
 export const LOAD = { looks: 'sides' /* or 'top': one big one across its back. ?load=top */, per: 0.075, round: 50, least: 50, most: 1500, slots: 12, near: 4.4 /* metres past half its width that its pack stays open: a little more than its sign shows from */, off: 2.4 /* the board rises no farther from you than this */ };
 export const loadOf = (kg) => { const lb = Math.min(LOAD.most, Math.round(kg * LOAD.per / LOAD.round) * LOAD.round); return lb < LOAD.least ? 0 : lb; };
+// A HUNTER WON OVER (hunter.js; what it does itself: labs/ecosystem-rt/hunterrules.js), metres and seconds. goods: what it eats, of what you carry; byHand: up to this weight (kg) it takes it from your hand; near: how near its
+// mouth the sign comes up; lay: at one asleep; nose: laid so far before its nose; stand: laid so far from the mouth of one awake, that does not know you and that nearly trusts you; arm: how far before you your hands lay it; back: steps
+// back from one asleep, from one awake; looks: it looks at you after its first meal; waits: how long you wait for it to come; look: how a piece lies in the world
+export const HUNTER = { goods: ['fish', 'meat'], byHand: 150, near: 14, lay: 5, nose: 0.42, stand: [5, 3.2], arm: 0.62, back: [3.4, 1.6], ask: 0.9, next: 1.2, looks: 4.5, waits: 45, /* what is heard of a sleeper: from so many kilos up; its LieDown and Sleep clips at these seconds */ heavy: 300, lands: 1.4, breathes: [1.6, 3.6], look: { meat: { size: 0.36, lies: 0.26, colour: '#e08a78' }, fish: { size: 0.5, lies: 0.14, colour: '#c8d2d8' } } };
+export const moreMeals = (n) => (n === 1 ? '1 more meal' : n + ' more meals');
+// how many more handfuls, or meals, till it trusts you (its trust comes rounded to three places; the smallest part of a handful is a berry, a sixth)
+export const handfulsLeft = (trust, needs) => (trust >= 1 ? 0 : Math.max(1, Math.ceil((1 - trust) * needs - 0.02)));

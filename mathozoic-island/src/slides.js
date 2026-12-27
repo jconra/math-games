@@ -27,6 +27,6 @@ export const BACK = [
 ];
 // SEVERAL OF THEM, one for each child (save.js): the same slide with a card for each, the one played last first (gamespaint.js draws them), and the going as ever. full: there is room for no more
 export const backFor = (games, full = false) => (games.length < 2 ? [...BACK] : [{ id: 'back', big: 'Welcome back', sets: 'go', games: games.slice(0, 7), full, choices: [...games.slice(0, 7).map((g) => ({ value: g.id, big: g.name })), { value: 'new', big: 'New game', small: [] }] }, BACK[1]]);
-export const SEVERAL = { day: 'Day {day}', with: 'with {name}', fresh: ['A new island'], full: ['Six are kept.', 'Give one up', 'first.'], give: ['Give up', "{name}'s island?"], keep: 'Keep it' };
+export const SEVERAL = { day: 'Day {day}', with: 'with {name}', fresh: ['A new island'], full: ['Six are kept.', 'Give one up', 'first.'], ask: ['Give up', "{name}'s island?"], give: 'Give it up', keep: 'Keep it' };
 // (the small words at the foot of a slide, by what the player has: keys and a mouse, or a thumb. person: where people are picked)
 export const HINTS = { keys: 'Click, or press Space', touch: 'Tap to go on', choose: 'Click one', chooseTouch: 'Tap one', person: 'Click someone', personTouch: 'Tap someone', coming: 'They are just coming in' };

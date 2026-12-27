@@ -11,13 +11,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeSim } from './sim.js?v=43';
-import { TPY } from './world.js?v=36';
-import { setPath } from './settings.js?v=37';
-import { SPECIES } from './species.js?v=37';
+import { TPY } from './world.js?v=37';
+import { setPath } from './settings.js?v=38';
+import { SPECIES } from './species.js?v=38';
 import { CAUSES } from './behaviour.js?v=40';
-import { logCsv } from './runlog.js?v=37';
+import { logCsv } from './runlog.js?v=38';
 import { loadLand } from './island.js?v=34';
-import { settingsWith } from './settings.js?v=37';
+import { settingsWith } from './settings.js?v=38';
 
 // ---- one run: what is alive at each mark, how wide each species swung, what they died of ----
 // (the real-time lab: `land`, the island's land file read once by each worker (island.js))
