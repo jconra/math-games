@@ -43,15 +43,16 @@ export function makePlacing(S) {
     const P = on ? page : f, s = on ? 1 : one; tabs.group.scale.setScalar(s); tabs.group.position.set(P.group.position.x - (P.w - WIDE) / 2 * s, P.group.position.y + (P.h / 2 + 13) * s, 0); dirty();
   }
 
-  // ── the one at the pointer ── the very thing's own lines, over its outline on the ground
-  const label = new Panel({ w: 170, h: 26, depth: false, order: 36, items: false, draw: (g, P) => { drawFrame(g, 0, 0, P.w, P.h, { cut: [8, 0, 8, 0], inner: 0, grid: 0, line: 1.1, film: 0.72 }); write(g, label.text || '', P.w / 2, 18, 11, { align: 'center', colour: '#ffffff' }); } }); label.speed = 8; G.scene.add(label.group);
+  // ── the one at the pointer ── the very thing's own lines, over its outline on the ground; and why it does not fit, at the foot of the screen, off the yard you build in
+  const label = new Panel({ s: 1, w: 170, h: 26, depth: false, order: 74, items: false, draw: (g, P) => { drawFrame(g, 0, 0, P.w, P.h, { cut: [8, 0, 8, 0], inner: 0, grid: 0, line: 1.1, film: 0.72 }); write(g, label.text || '', P.w / 2, 18, 11, { align: 'center', colour: '#ffffff' }); } }); label.speed = 8; base.hud.add(label.group);
   async function hang(id) { if (ghost && ghost.id === id) return; ghost?.drop(); ghost = null; if (!id) return; const K = kinds.get(id), M = ghost = { id, K, light: null, foot: null, drop() { M.gone = true; M.light?.dispose(); M.foot?.dispose(); } }; try { await K.load?.(); if (M.gone) return; const o = K.model({ ground: () => 0, seed: 7 }); M.light = lightOf(o); M.foot = footOn({ x: 0, z: 0, turn: 0, w: K.w, d: K.d }, (x, z) => isle.heightAt(x, z)); G.scene.add(M.light.group, M.foot.group); M.light.set({ k: 0 }); M.foot.set({ k: 0 }); M.key = ''; } catch (e) { S.oops('It could not be drawn', e); } }
   const showing = () => { const K = kinds.get(held ? held.kind : pick); return K && !needs(K) && tool !== 'away' && at ? K : null; };
   function look() { const K = showing(); now = K ? S.can(K.id, at[0], at[1], turn, held?.id) : null; base.above.bar(now && now.ids.length ? now.ids.map((id) => ({ id, kind: now.why[0], no: false })) : []); dirty(); }
   function putAt(p) { const K = kinds.get(held ? held.kind : pick); at = p && K && snap ? snapped(K.w, K.d, turn, p) : p; const o = p && K?.snaps?.(p); if (o) { at = [o.x, o.z]; turn = o.turn; } }
 
   const P = {
-    tabs, page, get on() { return on; }, get held() { return held; }, lit: (b) => on && hot === b, get pick() { return pick; }, get turnNow() { return turn; }, get now() { return now; }, get low() { return Z.low; }, get leaf() { return leaf; },
+    // (busy: something hangs from the pointer: no names over the yard then, base.js)
+    tabs, page, get on() { return on; }, get busy() { return !!(pick || held); }, get held() { return held; }, lit: (b) => on && hot === b, get pick() { return pick; }, get turnNow() { return turn; }, get now() { return now; }, get low() { return Z.low; }, get leaf() { return leaf; },
     enter() { on = true; at = null; tool = null; leaf = 0; look(); }, leave() { on = false; at = null; pick = held = hot = tool = now = null; hang(null); label.show(false); base.above.bar([]); },
     // (snapped: the plan's own Snap, ticked or Shift held; what comes in is then on a corner of the grid already, and the footprint's edges go to its lines)
     point(p, s) { snap = !!s; hot = p && (tool === 'away' || (!pick && !held)) ? over(p) : null; putAt(p); look(); },
@@ -69,7 +70,7 @@ export function makePlacing(S) {
     lay, step(dt) {
       if (saidT > 0 && (saidT -= dt) <= 0) page.dirty = true; tabs.show(base.open); page.show(on && base.open); if (base.open) base.plan.panel.show(!on); if (!base.open) { label.show(false); hang(null); } tabs.update(dt); page.update(dt);
       const K = on && base.open ? showing() : null; if (ghost && ghost.light) { const v = !!K && ghost.id === K.id; if (v) { const q = { id: 'new', x: at[0], z: at[1], turn, w: K.w, d: K.d }, key = [q.x, q.z, turn].join(); if (key !== ghost.key) { ghost.key = key; const s = S.seatOf(K, q); ghost.light.group.position.set(q.x, s.y, q.z); ghost.light.group.rotation.y = headingOf(q); ghost.light.seat(s.y, K.tall); ghost.foot.lay(q); ghost.y = s.y; } const hue = now && !now.ok ? 'barred' : 'fits'; ghost.light.set({ k: 1.35, hue }); ghost.foot.set({ k: 1.3, hue }); } else { ghost.light.set({ k: 0 }); ghost.foot.set({ k: 0 }); } }
-      const t = K && now && !now.ok ? reason(now.why) : ''; if (t && t !== label.text) { label.text = t; label.size(widthOf(t, 11) + 30, 26); label.dirty = true; } label.show(!!t); if (t) { const cam = G.camera, g = label.group, up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion); g.position.set(at[0], (ghost?.y ?? isle.heightAt(at[0], at[1])) + K.tall, at[1]); const s = 2 * cam.position.distanceTo(g.position) * Math.tan(cam.fov * Math.PI / 360) / carry.A.H; g.quaternion.copy(cam.quaternion); g.scale.setScalar(s); g.position.addScaledVector(up, 34 * s); } label.update(dt);
+      const t = K && now && !now.ok ? reason(now.why) : ''; if (t && t !== label.text) { label.text = t; label.size(widthOf(t, 11) + 30, 26); label.dirty = true; } label.show(!!t); if (t) { const { H } = carry.A, k = page.group.scale.x; label.group.position.set(tall ? 0 : -(WIDE * k + 26) / 2, tall ? tabs.group.position.y + 36 : -H / 2 + 46, 0); } label.update(dt);
     },
   };
   function turnIt(b) { const t = (b.turn + 1) % 4; if (S.can(b.kind, b.x, b.z, t, b.id).ok && S.move(b, b.x, b.z, t)) heard('light set'); else tell('No room to turn it'); look(); }

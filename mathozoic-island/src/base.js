@@ -19,6 +19,7 @@ import { makeBuild } from './build.js?v=10';
 import { hides, nameOf } from './fencesum.js?v=8';
 import { tooThick } from './reach.js?v=12';
 import { ghost } from './light.js?v=3';
+import { aside as beside, edgeOf } from './names.js?v=1';
 import { dark } from './powersum.js?v=3';
 
 const DRAG = { mouse: 5, touch: 11 }, TAP = 600, WAIT = 4, FOLD = 0.3, TAGS = 5, GATES = 5, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), metres = (v) => v.toFixed(1) + ' m', frame = () => new Promise((r) => requestAnimationFrame(r));
@@ -133,13 +134,17 @@ export async function makeBase(o) {
   addEventListener('keydown', (e) => { if (!on || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Shift') { plan.shift = true; was = ''; return; } if (e.repeat) return; if (e.code === 'KeyP' || e.code === 'Escape') { shut(); e.preventDefault(); e.stopImmediatePropagation(); } else if (e.code === 'Tab') e.preventDefault(); });
   addEventListener('keyup', (e) => { if (e.key === 'Shift') { plan.shift = false; was = ''; } }); addEventListener('blur', () => { plan.shift = false; ptr.clear(); });
 
-  // (words over one another: the ones that matter most stay, each next one goes up or down the picture till it is clear, as far as three lines; a length with no room at all is left out)
-  const put0 = [], C0 = new THREE.Vector3(), UP0 = new THREE.Vector3(); function apart(list, px) {
-    put0.length = 0; UP0.set(0, 1, 0).applyQuaternion(camera.quaternion); for (const P of list) {
-      const g = P.group; if (!g.visible) continue; C0.copy(g.position).project(camera); const x = C0.x * W / 2, y = C0.y * H / 2, w = (P.w || 60) / 2 + 3, h = (P.h || 26) / 2 + 2, hits = (dy) => put0.some((q) => Math.abs(q[0] - x) < q[2] + w && Math.abs(q[1] - y - dy) < q[3] + h), dy = [0, 30, -30, 60, -60, 90].find((d) => !hits(d)); if (dy === undefined) { g.visible = false; continue; } if (dy) g.position.addScaledVector(UP0, dy * g.scale.x); put0.push([x, y + dy, w, h]);
-    }
+  // NAMES LIE OUTSIDE THE YARD you build in, each with a thin line to its place (names.js says where), and go from there gently as the view moves; with a building in the hand there are none
+  const C0 = new THREE.Vector3(), UP0 = new THREE.Vector3(), LEADS = 40, lead = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(LEADS * 6), 3)), new THREE.ShaderMaterial({ ...LIGHT, depthTest: false, vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }', fragmentShader: 'void main() { gl_FragColor = vec4( vec3( 0.55, 0.86, 1.0 ) * 0.85, 0.5 ); }' })); lead.frustumCulled = false; lead.renderOrder = 29; lead.visible = false; above.group.add(lead);
+  const moved = new Map(), RT0 = new THREE.Vector3(), E0 = new THREE.Vector3(), flat2 = (x, z) => { C0.set(x, isle.heightAt(x, z), z).project(camera); return [C0.x * W / 2, C0.y * H / 2]; };
+  function names(list, dt) {
+    const yards = plans.runs.filter((R) => R.points.length > 2 && R !== plans.now).map((R) => R.points.map((p) => flat2(p[0], p[1]))), room = { left: -W / 2 + 6, right: W < 700 ? W / 2 - 6 : W / 2 - 290, top: H / 2 - 6, foot: W < 700 ? -H / 2 + (second ? second.page.h + 28 : plan.panel.h) + 60 : -H / 2 + 6 }, put = [], items = []; UP0.set(0, 1, 0).applyQuaternion(camera.quaternion); RT0.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    for (const [P, spot] of list) { if (!P.group.visible || !spot) { moved.delete(P); continue; } C0.copy(P.group.position).project(camera); const at0 = [C0.x * W / 2, C0.y * H / 2]; C0.copy(spot).project(camera); items.push({ P, spot, at: at0, from: [C0.x * W / 2, C0.y * H / 2], w: (P.w || 60) / 2 + 3, h: (P.h || 26) / 2 + 2 }); }
+    let n = 0; const A0 = lead.geometry.attributes.position; for (const q of items) {
+      const to = beside(q, yards, room, put, W < 700 ? 150 : 190); if (!to) { q.P.group.visible = false; moved.delete(q.P); continue; } put.push([to[0], to[1], q.w, q.h]); const m = moved.get(q.P) || [to[0] - q.at[0], to[1] - q.at[1]], e = 1 - Math.exp(-dt * 9); m[0] += (to[0] - q.at[0] - m[0]) * e; m[1] += (to[1] - q.at[1] - m[1]) * e; moved.set(q.P, m); const s = q.P.group.scale.x; q.P.group.position.addScaledVector(RT0, m[0] * s).addScaledVector(UP0, m[1] * s);
+      if (!to[2] || n >= LEADS) continue; const [ex, ey] = edgeOf([q.at[0] + m[0], q.at[1] + m[1]], q.w - 3, q.h - 2, q.from); E0.copy(q.P.group.position).addScaledVector(RT0, ex * s).addScaledVector(UP0, ey * s); A0.setXYZ(n * 2, q.spot.x, q.spot.y, q.spot.z); A0.setXYZ(n * 2 + 1, E0.x, E0.y, E0.z); n++;
+    } lead.geometry.setDrawRange(0, n * 2); A0.needsUpdate = true; lead.visible = n > 0;
   }
-
   // ── on foot ── and how it is all told each frame
   const build = makeBuild({ ...o, plans, grade, name, redraw: () => plan.build(), floor: (x, z) => isle.heightAt(x, z) }); gather.more.push(build); carry.A.tabs.push(['tab:plan', 'Plan']); carry.A.go = (t) => { if (t === 'plan') B.toggle(); };
   const night = () => dark(isle.sunHour ?? isle.hour ?? 12, isle.weather?.open ?? 1);          // (a plan is a drawing, not a lamp: labs/holo-ui/plan.js walk)
@@ -157,11 +162,9 @@ export async function makeBase(o) {
       t += dt; HU.uTime.value += dt; fit(); if (!above.step(dt)) { landed(); return true; } head.set(me.pos.x, me.drawnY + 1.5, me.pos.z); view.body = clamp((camera.position.distanceTo(head) - 0.4) / 0.25, 0, 1); ghost(me.c, view.body);
       // (the fence's own drawing, made ready the first time you stand up here with all of it still: the first piece you build then comes with no hitch)
       if (on && above.k === 1 && (still += dt) > 0.4 && !readied) firstFence();
-      if (on) hover(); plan.wires.material.uniforms.uK.value = 0.9 + 0.35 * above.k; plan.walk(1 - above.k, night()); plan.wires.material.depthTest = above.k < 0.6; plan.update(dt, camera, H); const px = 2 * Math.tan(camera.fov * Math.PI / 360) / H; for (const T of tags) { T.P.show(!!T.at && on); if (T.P.group.visible && T.at) { const g = T.P.group; g.position.set(T.at[0], isle.heightAt(...T.at) + 1.6, T.at[1]); const s = px * camera.position.distanceTo(g.position); g.quaternion.copy(camera.quaternion); g.scale.setScalar(s); g.position.addScaledVector(at.set(0, 1, 0).applyQuaternion(camera.quaternion), (T.text === 'Gate' ? -30 : T.text === 'Door' ? 0 : 40) * s); } T.P.update(dt); } foot.visible = above.k > 0.3;
-      const show = on && above.k > 0.6; you.update(dt, camera, H, { at: at.set(me.pos.x, me.drawnY + 2, me.pos.z), on: show, close: true }); signs.over.update(dt, camera, H, { at: at.set(partner.pos.x, partner.drawnY + 2, partner.pos.z), on: show, close: true });
-      // (two names over one another: yours goes above your partner's)
-      if (show) { const a = you.label.group, b = signs.over.label.group, s = a.scale.x, d = at.copy(a.position).sub(b.position); if (d.length() < 74 * s && signs.over.label.group.visible) a.position.addScaledVector(head.set(0, 1, 0).applyQuaternion(camera.quaternion), 31 * s); }
-      if (on) apart([signs.over.label, you.label, ...tags.slice(TAGS).reverse().map((T) => T.P), ...tags.slice(0, TAGS).map((T) => T.P), ...plan.tags.map((T) => T.P)], px);
+      if (on) hover(); plan.wires.material.uniforms.uK.value = 0.9 + 0.35 * above.k; plan.walk(1 - above.k, night()); plan.wires.material.depthTest = above.k < 0.6; plan.update(dt, camera, H); const px = 2 * Math.tan(camera.fov * Math.PI / 360) / H; const hand = !!second?.busy; if (!on) lead.visible = false; for (const T of tags) { T.P.show(!!T.at && on && !hand); if (T.P.group.visible && T.at) { const g = T.P.group; g.position.set(T.at[0], isle.heightAt(...T.at) + 1.6, T.at[1]); const s = px * camera.position.distanceTo(g.position); g.quaternion.copy(camera.quaternion); g.scale.setScalar(s); g.position.addScaledVector(at.set(0, 1, 0).applyQuaternion(camera.quaternion), (T.text === 'Gate' ? -30 : T.text === 'Door' ? 0 : 40) * s); } T.P.update(dt); } foot.visible = above.k > 0.3;
+      const show = on && above.k > 0.6; you.update(dt, camera, H, { at: at.set(me.pos.x, me.drawnY + 2, me.pos.z), on: show, close: true, words: !hand }); signs.over.update(dt, camera, H, { at: at.set(partner.pos.x, partner.drawnY + 2, partner.pos.z), on: show, close: true, words: !hand });
+      if (on) { const spotOf = (T) => T.at && (T.spot ||= new THREE.Vector3()).set(T.at[0], isle.heightAt(...T.at) + 0.1, T.at[1]), over = (q, P) => (q.spot0 ||= new THREE.Vector3()).set(P.pos.x, P.drawnY + 2, P.pos.z); names([[signs.over.label, over(signs.over, partner)], [you.label, over(you, me)], ...tags.slice(TAGS).reverse().map((T) => [T.P, spotOf(T)]), ...tags.slice(0, TAGS).map((T) => [T.P, spotOf(T)]), ...plan.tags.map((T) => [T.P, spotOf(T)])], dt); }
       signs.prompt.panel.show(false); signs.prompt.panel.update(dt);
       carry.map?.M.update(dt, camera, view.yaw + Math.PI, false, renderer.getPixelRatio()); if (folding > 0 && (folding -= dt) > 0) carry.own.update(dt, camera); carry.beam.update(dt, camera); sounds.update(camera); return true;
     },
