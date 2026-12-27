@@ -2556,6 +2556,7 @@ function setColours(mats, { job, uniform, skin, hair, eyes, freckles } = {}) {
 //                     on than TUCK_CLEAR, and none moves outward. Long hair is drawn in down to the jaw line and less
 //                     below it (not at all 4 cm under it), so tails and long ends keep hanging as made.
 //   behind            true: short hair goes BEHIND THE EARS (below)
+//   fringe            degrees a loose card in front may hang below the edge of the hair under it (none: as made)
 //   tuckRamp          metres over which the tuck comes in, down to tuckStart (2 cm unless given: a round shape wants more)
 //   tuckStart         metres below the hair's top where the tuck is full; above that it fades out over 2 cm (0: full
 //                     all over)
@@ -2597,7 +2598,7 @@ export function fitFor(f, head, hl, hug0 = HUG_DEFAULT) {
     scale: (o.scale == null ? 1 : +o.scale) * (d.scale == null ? 1 : +d.scale),
     dims: [0, 1, 2].map((i) => v3(H.dims, i, 1) * v3(o.dims, i, 1) * v3(d.dims, i, 1)),
     turn: ang('turn'), tilt: ang('tilt'), lean: ang('lean'),
-    tuck: placed ? 0 : Math.min(TUCK_MAX, Math.max(0, (+o.tuck || 0) + (+d.tuck || 0))), tuckStart: Math.max(0, (+o.tuckStart || 0) + (+d.tuckStart || 0)), tuckRamp: +o.tuckRamp || +d.tuckRamp || TUCK_RAMP, behind: !!(o.behind || d.behind),
+    tuck: placed ? 0 : Math.min(TUCK_MAX, Math.max(0, (+o.tuck || 0) + (+d.tuck || 0))), tuckStart: Math.max(0, (+o.tuckStart || 0) + (+d.tuckStart || 0)), tuckRamp: +o.tuckRamp || +d.tuckRamp || TUCK_RAMP, behind: !!(o.behind || d.behind), fringe: o.fringe ?? d.fringe ?? null,
     hug: placed ? 0 : Math.min(HUG_MAX, Math.max(0, (o.hug == null ? hug0 : +o.hug || 0) + (+d.hug || 0))),
     hugGap: Math.max(0, (o.hugGap == null ? HUG_GAP : +o.hugGap || 0) + (+d.hugGap || 0)), placed, resolved: true,
     // (the head's own share, apart: applyFit fades it out below the jaw, as the tuck fades)
@@ -2866,6 +2867,12 @@ function* applyFit(dst, src, M, fit, field, hug) {
       for (let k = 0; k < 4 && nearestHead.found && !nearestHead.out; k++) { const nn = nearestHead.n, st = d + 0.00003; P[0] += nn.x * st; P[1] += nn.y * st; P[2] += nn.z * st; d = nearestHead(H, ...P); }
       F[i * 3] = P[0]; F[i * 3 + 1] = P[1]; F[i * 3 + 2] = P[2]; stats.cleared++;
     }
+  }
+  // THE FRINGE (2026-12-27): loose cards that hang below the hair's own edge in front were pressed on the forehead by the tuck, a strip across it like a headband: `fringe` ends them that many degrees below it
+  const uvS = src.attributes.uv; if (fit.fringe != null && field && hug && hug.cards && uvS) {
+    const E = new Float32Array(72).fill(99), at = (i) => { const x = F[i * 3] - SKULL[0], y = F[i * 3 + 1] - SKULL[1], z = F[i * 3 + 2] - SKULL[2], r = Math.hypot(x, y, z) || 1e-6; return [Math.atan2(x, z) * DEG, Math.asin(Math.max(-1, Math.min(1, y / r))) * DEG, r]; };
+    for (let i = 0; i < n; i++) if (uvS.getY(i) > 0.76) { const [a, e] = at(i), k = Math.floor((a + 180) / 5) % 72; E[k] = Math.min(E[k], e); } const E2 = E.map((_, k) => { let q = 0, c = 0; for (let j = -1; j <= 1; j++) { const v = E[(k + j + 72) % 72]; if (v < 99) { q += v; c++; } } return c ? q / c : -99; });
+    for (let i = 0; i < n; i++) { if (uvS.getY(i) > 0.76) continue; const [a, e, r] = at(i); if (Math.abs(a) > 62) continue; const least = E2[Math.floor((a + 180) / 5) % 72] - fit.fringe; if (e >= least) continue; const dir = (el) => [Math.cos(el / DEG) * Math.sin(a / DEG), Math.sin(el / DEG), Math.cos(el / DEG) * Math.cos(a / DEG)], o1 = dir(e), o2 = dir(least), S1 = reach(field.S, ...o1, 1, true), S2 = reach(field.S, ...o2, 1, true); const rr = S1 > 0 && S2 > 0 ? S2 + Math.max(0.0015, r - S1) : r; for (let k = 0; k < 3; k++) F[i * 3 + k] = SKULL[k] + o2[k] * rr; }
   }
   // BEHIND THE EARS (2026-12-27): everything above keeps the hair clear of the whole head, its ears with it, so hair cut short stood out over each ear like a helmet's flap. A hair whose fit
   // says `behind` is drawn in to the skull over the ears and a little round them, most of what it stands off the skin (EAR_IN): the ear comes out through it, as a short cut's does
