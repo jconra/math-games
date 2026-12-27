@@ -25,7 +25,7 @@ export const DEFENCE = {
     light: { reach: 30, power: 420, colour: [1, 0.72, 0.4], half: 0.13, soft: 0.1 }, sweep: 0.55,       // its own narrow lamp follows the nearest; how fast its head goes round (radians a second)
   },
   // ---- the electric fence ---- (ELECTRIC pieces to 1 power, 1 copper a piece: rules_things.js)
-  wire: { high: [0.75, 1.3, 1.85], out: 0.12, away: 45, harm: 1, rests: 0.6, reach: 2.6, each: 0.18 },       // the wires' heights on it; how far they stand off it; how long what it stung stays away (seconds); a sting is a fright, not a wound; seconds between two stings of a piece; how near you stand to put it up; seconds from one piece to the next
+  wire: { high: [0.36, 0.68], over: 0.2, out: 0.12, away: 45, harm: 1, rests: 0.6, reach: 2.6, each: 0.18 },       // two wires on its outer face, as a share of its height, and one over the top of it (metres above), which you see from inside too; how far they stand off it; how long what it stung stays away (seconds); a sting is a fright, not a wound; seconds between two stings of a piece; how near you stand to put it up; seconds from one piece to the next
   // ---- the lookout ----
   lookout: { floor: 2.75, wide: 2.4, deep: 2.0, rail: 0.95, climb: 1.5, sees: 1 },
   // ---- the sonic turret ----

@@ -1,4 +1,4 @@
-// THE ELECTRIC FENCE (defence.js joins it; its numbers rules_defence.js `wire`): three copper wires on white insulators along the outside of a piece of fence that stands. From above, "Wire" on the plan's
+// THE ELECTRIC FENCE (defence.js joins it; its numbers rules_defence.js `wire`): three copper wires on white insulators, two along the outside of a piece of fence that stands and one over its top, which you see from inside too. From above, "Wire" on the plan's
 // panel and a click on a side: it is there in light; on foot at it one press (a question first, with the math on) and the wire goes along it, a copper bar to a piece. Ten pieces are a section, each section a
 // thing of its own on the power board ("Electric fence", "Electric fence 2" ...) that runs on 1 power: when there is too little they go dark one after another. With power in it the wire hums and shows a
 // thin blue light by night, and what leans on it, claws at it or jumps at it gets a spark and runs. It never stings you or your partner, and nothing burns.
@@ -11,7 +11,7 @@ import { real } from './kinds.js?v=1';
 import { sideOf } from './reach.js?v=10';
 import { makeFlare } from './lights.js?v=1';
 import { DEFENCE } from './rules_defence.js?v=1';
-import { sections, powerFor, pieceOf, askWire, EACH } from './wiresum.js?v=1';
+import { sections, powerFor, pieceOf, askWire, wires, EACH } from './wiresum.js?v=1';
 
 const W = DEFENCE.wire, V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), NONE = { x: 0, y: 0, mag: 0 }, mid = (p) => [(p.a[0] + p.b[0]) / 2, (p.a[2] + p.b[2]) / 2];
 BUILD.wire ||= (m) => { for (const x of [-0.5, 0.5]) m.tube([V3(x, 0, 0), V3(x, 1.1, 0)], 0.05, 7, C.bark, { v: 2, eu: 3 }); for (const y of [0.3, 0.6, 0.9]) { m.tube([V3(-0.5, y, 0.07), V3(0, y - 0.03, 0.08), V3(0.5, y, 0.07)], 0.014, 5, C.copper, { v: 3, eu: 2 }); for (const x of [-0.5, 0.5]) { m.at(T(x, y, 0.06, Math.PI / 2, 0, 0)); m.lathe([[0.05, -0.02], [0.05, 0.03], [0.03, 0.05]], 8, C.white, { eu: 4 }); m.end(); } } m.tri([V3(-0.02, 1.0, 0.16), V3(0.16, 0.62, 0.16), V3(0.03, 0.62, 0.16)], [[0, 0], [1, 0], [0.5, 1]], C.sulfur); m.tri([V3(0.0, 0.2, 0.16), V3(0.14, 0.58, 0.16), V3(-0.03, 0.58, 0.16)], [[0, 0], [1, 0], [0.5, 1]], C.sulfur); };
@@ -40,10 +40,10 @@ export function makeWire(D) {
   // (every piece there is, by its id, as the island has it: a and b with their heights)
   function read() { P.clear(); for (const id of isle.fence.runs()) for (const p of isle.fence.run(id).pieces) P.set(p.id, p); }
   const stands = (id) => !!P.get(id)?.built, out = (p) => { const [x, z] = mid(p), dx = p.b[0] - p.a[0], dz = p.b[2] - p.a[2], l = Math.hypot(dx, dz) || 1, n = [dz / l, -dx / l]; return n[0] * (x - G.lab.x) + n[1] * (z - G.lab.z) >= 0 ? n : [-n[0], -n[1]]; };
-  // where its three wires run: along its outer face, sagging a little between their insulators
-  function lines(p) { const [ox, oz] = out(p), off = (LOOKS[p.look]?.half || 0.12) + W.out, at = (t, h, sag) => V3(p.a[0] + (p.b[0] - p.a[0]) * t + ox * off, p.a[1] + (p.b[1] - p.a[1]) * t + h - sag, p.a[2] + (p.b[2] - p.a[2]) * t + oz * off); return W.high.map((h, i) => [0, 0.05, 0.5, 0.95, 1].map((t) => at(t, h, t === 0.5 ? 0.025 + 0.012 * i : 0))); }
+  // where its three wires run: two along its outer face, one over the top of it, sagging a little between their insulators
+  function lines(p) { const [ox, oz] = out(p), half = LOOKS[p.look]?.half || 0.12, at = (t, h, sag, off) => V3(p.a[0] + (p.b[0] - p.a[0]) * t + ox * off, p.a[1] + (p.b[1] - p.a[1]) * t + h - sag, p.a[2] + (p.b[2] - p.a[2]) * t + oz * off); return wires(LOOKS[p.look]?.tall).map((h, i) => [0, 0.05, 0.5, 0.95, 1].map((t) => at(t, h, t === 0.5 ? 0.025 + 0.012 * i : 0, half + (i === 2 ? 0.02 : W.out)))); }
   function build(ids) {
-    const m = new Maker(), G1 = []; let k = 0; for (const id of ids) { const p = P.get(id); if (!p) continue; const [ox, oz] = out(p), L = lines(p), a = Math.atan2(ox, oz); L.forEach((pts, i) => { m.tube(pts, 0.007, 4, C.copper, { v: 5, eu: 1 }); G1.push({ pts, from: k * 2, n: i }); for (const j of [1, 3]) { const q = pts[j]; m.at(T(q.x - ox * W.out * 0.5, q.y, q.z - oz * W.out * 0.5, 0, a, 0)); m.at(T(0, 0, 0, Math.PI / 2, 0, 0)); m.lathe([[0.011, -W.out * 0.75], [0.011, 0], [0.034, 0.004], [0.036, 0.024], [0.024, 0.034], [0.036, 0.044], [0.034, 0.064], [0.012, 0.07]], 7, C.white, { eu: 3 }); m.end(); m.end(); } }); k++; }
+    const m = new Maker(), G1 = []; let k = 0; for (const id of ids) { const p = P.get(id); if (!p) continue; const [ox, oz] = out(p), L = lines(p), a = Math.atan2(ox, oz); L.forEach((pts, i) => { m.tube(pts, 0.007, 4, C.copper, { v: 5, eu: 1 }); G1.push({ pts, from: k * 2, n: i }); for (const j of [1, 3]) { const q = pts[j]; if (i === 2) { m.tube([V3(q.x, q.y - W.over - 0.4, q.z), V3(q.x, q.y - 0.03, q.z)], 0.012, 5, C.dark, { v: 2, eu: 5 }); m.at(T(q.x, q.y, q.z, 0, 0, 0)); m.lathe([[0.012, -0.075], [0.034, -0.07], [0.036, -0.045], [0.024, -0.035], [0.036, -0.022], [0.034, 0.002], [0.002, 0.012]], 7, C.white, { eu: 3 }); m.end(); continue; } m.at(T(q.x - ox * W.out * 0.5, q.y, q.z - oz * W.out * 0.5, 0, a, 0)); m.at(T(0, 0, 0, Math.PI / 2, 0, 0)); m.lathe([[0.011, -W.out * 0.75], [0.011, 0], [0.034, 0.004], [0.036, 0.024], [0.024, 0.034], [0.036, 0.044], [0.034, 0.064], [0.012, 0.07]], 7, C.white, { eu: 3 }); m.end(); m.end(); } }); k++; }
     return k ? { solid: real(m), G1 } : null;
   }
   function draw() {
@@ -59,7 +59,7 @@ export function makeWire(D) {
 
   // ── what touches it ──
   function sting(e) {
-    const id = pieceOf(e.piece), p = P.get(id) || (read(), P.get(id)); if (!p || (stung.get(e.id) || 0) > now || !live(id)) return; stung.set(e.id, now + W.rests); const a = isle.minds.mouth?.(e.id) || { x: e.x ?? mid(p)[0], z: e.z ?? mid(p)[1], y: null }, dx = p.b[0] - p.a[0], dz = p.b[2] - p.a[2], t = clamp(((a.x - p.a[0]) * dx + (a.z - p.a[2]) * dz) / (dx * dx + dz * dz || 1), 0.05, 0.95), [ox, oz] = out(p), off = (LOOKS[p.look]?.half || 0.12) + W.out, g = p.a[1] + (p.b[1] - p.a[1]) * t, y = g + W.high.reduce((b, h) => (a.y != null && Math.abs(g + h - a.y) < Math.abs(g + b - a.y) ? h : b), W.high[1]), at = V3(p.a[0] + dx * t + ox * off, y, p.a[2] + dz * t + oz * off);
+    const id = pieceOf(e.piece), p = P.get(id) || (read(), P.get(id)); if (!p || (stung.get(e.id) || 0) > now || !live(id)) return; stung.set(e.id, now + W.rests); const a = isle.minds.mouth?.(e.id) || { x: e.x ?? mid(p)[0], z: e.z ?? mid(p)[1], y: null }, dx = p.b[0] - p.a[0], dz = p.b[2] - p.a[2], t = clamp(((a.x - p.a[0]) * dx + (a.z - p.a[2]) * dz) / (dx * dx + dz * dz || 1), 0.05, 0.95), [ox, oz] = out(p), off = (LOOKS[p.look]?.half || 0.12) + W.out, g = p.a[1] + (p.b[1] - p.a[1]) * t, y = g + wires(LOOKS[p.look]?.tall).reduce((b, h, i) => (a.y != null ? Math.abs(g + h - a.y) < Math.abs(g + b - a.y) : i === 1) ? h : b), at = V3(p.a[0] + dx * t + ox * off, y, p.a[2] + dz * t + oz * off);
     let s = sparks.findIndex((q) => !q || q.t > 1); if (s < 0) s = 0; (sparks[s] ||= makeSparks(scene)).go(at, V3(ox, 0, oz)); sounds.play('fence sparks', { at }); secOf(id) && (secOf(id).flash = 1); isle.hit?.(e.id, { harm: W.harm, from: { x: at.x - ox, z: at.z - oz }, push: 1 }); isle.scareOff?.(e.id, { x: at.x - ox, z: at.z - oz }, 'wire', W.away); D.tell({ what: 'spark', id: e.id, piece: id, at });
   }
   // (a claw, a leap: on the very moment; one that leans feels it as its weight comes on)

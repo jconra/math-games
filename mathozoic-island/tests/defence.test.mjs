@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { DEFENCE, SIDES, sideOfLab, passed, atDusk } from '../src/rules_defence.js?v=1';
 import { BUILDINGS, ELECTRIC, FENCES } from '../src/rules_things.js?v=2';
-import { sections, powerFor, pieceOf, askWire, WIRES } from '../src/wiresum.js?v=1';
+import { sections, powerFor, pieceOf, askWire, wires, WIRES } from '../src/wiresum.js?v=1';
 import { LOOKS, bars } from '../../labs/dino/fence.js?v=3';
 import { makeFencing } from '../../labs/dino/fencing.js?v=5';
 import { makePlans, eachOf, rankOf, betterOf } from '../src/plans.js?v=2';
@@ -37,7 +37,7 @@ test('the wire: ten pieces a section, one power each, in the order it was put up
   const L = Array.from({ length: 23 }, (_, i) => 'f1.' + i), S = sections(L); assert.deepEqual(S.map((s) => s.length), [10, 10, 3]); assert.equal(S[1][0], 'f1.10'); for (const n of [1, 10, 11, 23, 40]) assert.equal(sections(Array(n).fill('x')).length, powerFor(n)); assert.equal(powerFor(40), 4); assert.equal(ELECTRIC, 10); assert.equal(FENCES.electric.copper, 1);
   assert.equal(pieceOf('f1.12a'), 'f1.12'); assert.equal(pieceOf('f1.12'), 'f1.12'); assert.equal(pieceOf(null), '');
 });
-test('the wires hang on every kind of wall they can be put on: none over its top', () => { for (const k of ['palisade', 'stone', 'iron']) assert.ok(Math.max(...DEFENCE.wire.high) < LOOKS[k].tall, k); });
+test('the wires hang on every kind of wall: two on its face, none in the air, and one a hand over its top', () => { for (const [k, L] of Object.entries(LOOKS)) { const [a, b, c] = wires(L.tall); assert.ok(a > 0.3 && b > a + 0.3 && b < L.tall - 0.2 && c > L.tall + 0.1 && c < L.tall + 0.3, k + ' ' + [a, b, c]); } assert.equal(wires(2).length, WIRES); });
 test('a question about this very wire at every step, its answer right and among four different ones', () => {
   let r = 7; const rand = () => ((r = (r * 16807) % 2147483647) / 2147483647), kinds = new Set(); for (const grade of [0, 10, 20, 30, 40, 50]) for (const n of [1, 2, 7, 10, 14, 34, 60]) for (const have of [1, 5, 18, 70]) for (const wired of [0, 3, 10, 26]) {
     const q = askWire({ n, have, wired }, { grade, rand }); kinds.add(q.id); assert.ok(q.answers.includes(q.right) && new Set(q.answers).size === 4 && q.answers.every((a) => a > 0), JSON.stringify([q.id, q.answers, n, have, wired])); const all = n + wired; assert.equal(q.right, { count: n <= 12 ? n : 10, more: n - have, left: have - n, all, pieces: all, wires: n * WIRES, power: Math.ceil(all / 10), metres: n * 2 * WIRES }[q.id]); if (grade < 30) assert.ok(!['power', 'metres'].includes(q.id)); if (grade === 0) assert.equal(q.id, 'count'); assert.ok(q.help.length && q.help[q.help.length - 1].last); }
