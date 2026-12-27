@@ -528,7 +528,7 @@ his own, 4.9 m long here (`assets/built/canoe.glb`); the paddles are made in cod
   one of the `lamps`; a lamp that is carried has its shadows worked out again every 10 cm, at most some 16 times a second
 - **A wild animal inside when the wall closes** walks along it, stops, looks out, calls, keeps off people, never starves (a plant eater gets hungry enough to take food from you, no further), and leaves by the first gate that is open and wide enough for it, or where a piece is down (the simulation's:
   `labs/ecosystem-rt/people.js`, SHUT IN). `shutin.js`: it is on the map while it is inside, and after 40 s your partner says so once ("check the map", with "A raptor is shut in" over them). A hunter that is hungry for somebody it can get at goes by its own rules first. A raptor of a pack that is walled in as its hole is mended counts too, once the pack is sent home.
-  Whoever asks whether a hunter is about (cot, lookout, campfire, tower, turret) asks `free.js`: not one shut in, asleep of a dart, or yours
+  Whoever asks whether a hunter is about (cot, lookout, campfire, tower, turret, your partner at work, a baby at your heels, an animal that is tied) asks `free.js` (`free` for a list of `isle.hunters`, `calm(isle, id)` for one of `isle.near`'s animals): not one shut in, asleep of a dart, or yours
 - Told to keep watch, your partner climbs the lookout if there is one (`jobs.js` asks `lookout.watch(dt)`); given another order up there they come down first (`orders.js` asks `lookout.down(dt)`)
 - **A floor up in the air** for people to walk on: `ways.deck` (`stops.js`), `{ move(pos, dx, dz), at(P), over(x, z) }`; said again it is one more floor beside the others (the lookout, the rope bridges)
 - The wire is `wire1`, `wire2` ... on the power board, ten pieces each: when there is too little the last goes dark first, and what was behind it is only wood again
@@ -620,13 +620,10 @@ tower, `rules_things.js` `alarm`, while it has power), `true` everyone near you,
 - **Going behind you** is `makeLed` (`ropesum.js`): it goes along the way you went, round what stands there, no faster than you, and where it is `deep` it swims slower and you feel the rope. The herd's own mind is out of it meanwhile (`eggs.js` `led`)
 - **A rope between two moving things**: `makeStrand({ n, long })` `.step(dt, a, b, { ground, clear })` gives points `.p` and how hard it pulls, `.pull` (0 to 1); `rope.js` `makeTube(material).lay(p, n)` draws them. `loopOf(M)` fits a ring to an animal's own neck, once for each kind
 - **The rope bridge** (`bridge.js`): "Rope bridge" on the plan's panel (P): a click on each bank, green where it can hang, or why not (`spanOf`). On foot at either end it is hung, with a question first (`askBridge`: about the very numbers it costs). It dips under who is on it, swings with their steps and with the wind; animals do not go on it. "Bridge down", from above, gives all of it back
+  - Nothing is built on its ends, where you step on and off: `bridge.meets(q)` for a building's footprint (`stations.js` asks), `isle.fence.also` for a fence. In the water under its middle there is room (a water wheel)
+  - A game shut while you stood on it is opened with you on it: by `G.at`, the place that was saved (`main.js`; `G.at.put` is where you were set down, which over deep water is somewhere else)
 - **For trying**: `?give=rope:9,board:24,wood:4`, `?tame=horned`; `__game.systems.of.ropes.lead.start(id)`, `.bridge.lay([x, z], [x, z])` then `.bridge.hang(...)`
 - **For the governor**: `quality.js` `ROPED` (`ropeFine`): how many pieces a rope has; at the least the thin ropes between a bridge's hand ropes and its boards are not drawn
-
-## Not made yet
-
-Anything made but the first axe, anything built but a fence of logs or stones.
-Animals that do more about people than look up at them.
 
 ## Weapons
 

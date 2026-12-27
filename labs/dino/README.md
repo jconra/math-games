@@ -231,6 +231,7 @@ A fence, put up a piece at a time along a line of points. The posts stand exactl
 const id = isle.fence.lay({ points: [[x, z], ...], closed: true, gates: [[4, 2]], look: 'palisade' });   // a gate at bay 4, two bays wide (or 4 by itself: one); the line is known; nothing stands
 isle.fence.build(ids);  isle.fence.takeDown(ids);  isle.fence.remake(ids, 'stone');          // pieces go up and come down, any of them, in any order; or are made of something else where they stand
 isle.fence.open(pieceId, [me.x, me.z]);  isle.fence.shut(pieceId);     // a gate; it opens away from who stands there
+isle.fence.also.push((x, z, r) => shapes);     // what the page itself has standing where no fence may go (a rope bridge's ends): each { id, x, z, r, half, heading } or { id, x, z, r }
 ```
 
 - **`plan(run)`**: what a line would make, nothing kept: `{ posts, pieces }`. **`run(id)`**: a laid one with its pieces, **`runs()`** the ids, **`forget(id)`** lets one go of which nothing stands

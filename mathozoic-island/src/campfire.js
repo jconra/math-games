@@ -77,7 +77,7 @@ export function makeCampfire(D) {
   const many2 = (n) => `${n} more ${n === 1 ? 'hour' : 'hours'}`;
 
   // ── the evening ── your partner sits down at the fire while you are near it and nothing else is asked of them: on the side where they see you and the fire
-  const evening = () => { const h = isle.hour ?? 12; return h > F.sits.from && h < F.sits.to; }, calm = () => !free(isle, isle.hunters?.(me.pos.x, me.pos.z, 45)).length;
+  const evening = () => { const h = isle.sunHour ?? isle.hour ?? 12; /* (the light's: on Friendly it is day all night) */ return h > F.sits.from && h < F.sits.to; }, calm = () => !free(isle, isle.hunters?.(me.pos.x, me.pos.z, 45)).length;
   const bed = { hips: new THREE.Vector3(), feet: [new THREE.Vector3(), new THREE.Vector3()], pole: new THREE.Vector3(), out: 0.3, ahead: new THREE.Vector3() }, hands = [new THREE.Vector3(), new THREE.Vector3()];
   function up() { if (!sits) return; partner.moves.bed = null; partner.moves.hold = null; partner.low = 0; sits = null; }
   let ask = 0; function mate(dt) {

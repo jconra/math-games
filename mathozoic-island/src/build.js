@@ -73,7 +73,7 @@ export function makeBuild({ scene, camera, plans, isle, carry, gather, sounds, m
 
   // ── one piece after another ──
   // (a big stone is wanted, and small ones will do: so many of them for each: rules_things.js WORTH)
-  function spend(id, n) { const from = (what, k) => { let left = k; carry.inv.slots.forEach((q, i) => { if (left > 0 && q && q.id === what) left -= takeOut(carry.inv, i, left)?.n || 0; }); if (k - left) carry.beam.flash('−' + (k - left) + ' ' + what.replace('rock', 'big stones')); return left; }; let left = from(id, n); for (const [o, k] of Object.entries(WORTH[id] || {})) if (left > 0) left = Math.ceil(from(o, left * k) / k); carry.A.changed(); }
+  function spend(id, n) { const paid = [], from = (what, k) => { let left = k; carry.inv.slots.forEach((q, i) => { if (left > 0 && q && q.id === what) left -= takeOut(carry.inv, i, left)?.n || 0; }); if (k - left) { paid.push([what, k - left]); carry.beam.flash('−' + (k - left) + ' ' + what.replace('rock', 'big stones')); } return left; }; let left = from(id, n); for (const [o, k] of Object.entries(WORTH[id] || {})) if (left > 0) left = Math.ceil(from(o, left * k) / k); carry.A.changed(); return paid; }          // (what really went: small stones may have paid for a big one)
   const loads = new Map(); function newLoad(id) { const l = { v: new ItemView(id, { order: 67 }) }; l.v.group.visible = false; scene.add(l.v.group); loads.set(id, [...(loads.get(id) || []), l]); return l; } newLoad('wood'); newLoad('wood'); newLoad('wood');
   function send(id, n, to) { for (let k = 0; k < n; k++) { const v = (loads.get(id) || []).find((l) => !l.on) || newLoad(id); v.on = true; v.t = -k * 0.09; v.from = carry.A.wristAt(new THREE.Vector3()).clone(); v.to = to; v.v.dim = 2; v.v.group.visible = false; } }
   function fly(dt) { for (const l of [...loads.values()].flat()) { if (!l.on) continue; l.t += dt; const k = l.t / FLY; if (k <= 0) continue; if (k >= 1) { l.on = false; l.v.group.visible = false; continue; } const e = k * k * (3 - 2 * k), g = l.v.group; g.visible = true; g.position.lerpVectors(l.from, l.to, e); g.position.y += Math.sin(k * Math.PI) * 0.55; l.v.size = 0.25 + 0.55 * Math.sin(Math.min(1, k * 1.2) * Math.PI / 2); l.v.turn += dt * 5; l.v.update(dt, Math.min(1, k * 6) * Math.min(1, (1 - k) * 5)); } }
@@ -87,8 +87,9 @@ export function makeBuild({ scene, camera, plans, isle, carry, gather, sounds, m
     return of === 'stone' ? [...Array.from({ length: COURSES.n }, (_, i) => [COURSES.at(i) + COURSES.lands, heard('stone laid', 'post set'), 0.3 + 0.45 * i]), ...t] : t;
   };
   function put() {
-    const Q = J.run, n = J.piece.n, p = J.piece, did = plans.build(Q, n); if (!did) { end(); return; } J.n++; const [x, z] = mid(p); for (const [t, name, h] of says(p)) soon.push([t, () => play(name, x, z, h)]);
-    for (const id in did.back) { const k = Math.floor(did.back[id] * R.back), { left } = k ? carry.take(id, k, [[x, floor(x, z) + 1, z]], { spread: [1, 0.4, 1], secs: 0.5 }) : { left: 0 }; if (left) carry.ground.put(id, left, me.pos.x, me.pos.z); }
+    const Q = J.run, n = J.piece.n, p = J.piece, paid = J.paid || [], did = plans.build(Q, n), [x, z] = mid(p); J.paid = null; const comes = (id, k) => { const { left } = k > 0 ? carry.take(id, k, [[x, floor(x, z) + 1, z]], { spread: [1, 0.4, 1], secs: 0.5 }) : { left: 0 }; if (left) carry.ground.put(id, left, me.pos.x, me.pos.z); };
+    // (not built: your partner has just set this very piece, or something has come to stand there. What was on its way comes back, and you go on with the next)
+    if (did) { J.n++; for (const [t, name, h] of says(p)) soon.push([t, () => play(name, x, z, h)]); for (const id in did.back) comes(id, Math.floor(did.back[id] * R.back)); } else for (const [id, k] of paid) comes(id, k);
     redraw(); saved(); const last = J.at = p; const next = plans.after({ run: Q, piece: Q.pieces[n], dir: J.dir, from: J.from }); if (!next) { Q.paid = Q.paid && Q.pieces.some((q) => (!q.built && !q.off) || q.to); J.t = 0.7; J.state = 'last'; J.piece = last; return; } Object.assign(J, { dir: next.dir, from: next.from, piece: next.piece, t: Math.max(0.05, R.secs - FLY), wait: 0, state: 'work' });
   }
   function end() { J = null; }
@@ -97,7 +98,7 @@ export function makeBuild({ scene, camera, plans, isle, carry, gather, sounds, m
     const Q = J.run, q = J.piece = Q.pieces[J.piece.n], cost = plans.cost(Q, q.n); if (!q || (q.built && !q.to) || !q.ok) { end(); return; }
     // (the wood is at its end: the question was for what it built; the next load is another)
     if (have(cost.id) < cost.n) { Q.paid = false; ran = { run: Q, piece: q, x: me.pos.x, z: me.pos.z }; saved(); J.state = 'last'; J.t = 0.5; J.piece = J.at || q; return; }
-    if (onLine(q, me.pos.x, me.pos.z, 0.42) || onLine(q, partner.pos.x, partner.pos.z, 0.42) || taken(q)) { J.wait += dt; if (J.wait > WAITS) end(); return; } const [x, z] = mid(q); spend(cost.id, cost.n); send(cost.id, cost.n, up(x, z, 0.8)); J.state = 'fly'; J.t = FLY + (cost.n - 1) * 0.05;
+    if (onLine(q, me.pos.x, me.pos.z, 0.42) || onLine(q, partner.pos.x, partner.pos.z, 0.42) || taken(q)) { J.wait += dt; if (J.wait > WAITS) end(); return; } const [x, z] = mid(q); J.paid = spend(cost.id, cost.n); send(cost.id, cost.n, up(x, z, 0.8)); J.state = 'fly'; J.t = FLY + (cost.n - 1) * 0.05;
   }
 
   // ── before you are walked ── at work you stand and turn to what goes up; a step off its line first, if you are on it. A push lets go: the piece under way is finished

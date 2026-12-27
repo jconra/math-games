@@ -190,7 +190,7 @@ saver = makeSaver({ times: RULES.save, say: (kept) => carry.word(kept ? 'Saved' 
 // (the keys, said quietly till you have walked a little; nothing is said of them again)
 let walked = 0, deep = 0, helps = ''; const TOO_DEEP = 'Too deep to wade';
 // (the same quiet line where the water stops you: while you still try, and a moment after)
-function wades(dt, move) { const x = me.pos.x + Math.sin(me.heading) * 0.45, z = me.pos.z + Math.cos(me.heading) * 0.45; deep = lab.S.after && !me.up && !systems?.of.canoe?.on /* (you sit in it, over the deep) */ && move.mag > 0.3 && me.speed < 0.9 && isle.waterDepthAt(x, z) > OUT.waist ? 1.8 : Math.max(0, deep - dt); }
+function wades(dt, move) { const x = me.pos.x + Math.sin(me.heading) * 0.45, z = me.pos.z + Math.cos(me.heading) * 0.45; deep = lab.S.after && !me.up && !systems?.of.canoe?.on /* (you sit in it, over the deep) */ && ways.deck?.at(me) == null /* (nor on a bridge) */ && move.mag > 0.3 && me.speed < 0.9 && isle.waterDepthAt(x, z) > OUT.waist ? 1.8 : Math.max(0, deep - dt); }
 function help() { const on = ((walked < 4 && clock > 1.5 && !Q.has('mute')) || deep > 0) && !(gather.ask.isOpen || carry.open || carry.beam.bar.want);          // (never over a question, the pack or the bar)
   $('help').classList.toggle('on', on); if (on && deep > 0) { if (helps !== TOO_DEEP) $('help').textContent = helps = TOO_DEEP; } else if (on && !helps) $('help').innerHTML = helps = input.touch ? 'Left thumb walks, right thumb looks round' : '<b>W A S D</b> or arrows walk, <b>Shift</b> runs, drag to look round, <b>V</b> changes the view'; $('eyes').hidden = !input.touch; $('bag').hidden = !(input.touch && carry.S.on); }
 
@@ -296,7 +296,7 @@ let craft = null, asked = false; function crafting() {
 }
 // THE SYSTEMS (systems.js): all that came after the first axe, asked for once the planning and the making are there. first thing each frame: their keys
 let systems = null, called = false; function joined() {
-  if (!called && base && craft) { called = true; import('./systems.js?v=8').then((m) => { const S = m.makeSystems({ scene, camera, renderer, canvas, input, me, partner, people, view, ways, walls, carry, gather, signs, sounds, isle, base, craft, door, opening, building: lab, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, heading: LANDED.heading, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] }, player: SAVE.player, floor: floorOf, planOf, worldOf: P3, indoors: (p) => lab.indoors(p), inRoom, scare, own: OWN, risky, toStart, who: SAVE.who, governor: G, dials: DIALS, address: Q, oops, may: () => opening.step === 'out' && !held && !hands.on && !door.moving, saved: () => saver.touch(), had: HERE ? BACK.more : null });
+  if (!called && base && craft) { called = true; import('./systems.js?v=8').then((m) => { const S = m.makeSystems({ scene, camera, renderer, canvas, input, me, partner, people, view, ways, walls, carry, gather, signs, sounds, isle, base, craft, door, opening, building: lab, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, heading: LANDED.heading, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] }, player: SAVE.player, floor: floorOf, planOf, worldOf: P3, indoors: (p) => lab.indoors(p), inRoom, scare, own: OWN, risky, toStart, who: SAVE.who, governor: G, dials: DIALS, address: Q, oops, may: () => opening.step === 'out' && !held && !hands.on && !door.moving, saved: () => saver.touch(), had: HERE ? BACK.more : null, at: HERE /* (where a saved game stood; `put`: where goOn found room for you) */ });
     const drawn = carry.draw, keeps = SAVE.write; carry.draw = (r) => { drawn(r); S.draw(r); }; SAVE.write = (s) => keeps({ ...s, more: S.plain() }); systems = S; (function told() { if (window.__game) window.__game.systems = S; else setTimeout(told, 30); })(); return S.load(); }).catch((e) => { console.error(e); oops('The rest of the island could not be opened: ' + (e.message || e)); }); }
   systems?.keys();
 }
@@ -427,7 +427,7 @@ async function goOn() {
   if (HERE) {
     ways.newFrame(); const inside = Math.hypot(HERE.x - LANDED.x, HERE.z - LANDED.z) < 13.5, y = (x, z) => (inside ? walls.floorAt(x, z, HERE.y + 0.6, 1.6) : null) ?? isle.heightAt(x, z), ok = roomFor(ways, isle, inside ? HERE.y : null), p = spotNear(HERE.x, HERE.z, ok);
     if (p) { me.place(v0.set(p[0], y(...p), p[1]).clone(), HERE.heading); const s = [p[0] - Math.cos(HERE.yaw) * 1.2, p[1] + Math.sin(HERE.yaw) * 1.2], by = (x, z) => Math.hypot(x - p[0], z - p[1]) > 0.9 && ok(x, z), q = spotNear(...s, (x, z) => by(x, z) && ways.clear(p[0], p[1], x, z, inside ? HERE.y : null), 4) || spotNear(...s, by) /* (beside you, not the other side of a wall) */; if (q) partner.place(v0.set(q[0], y(...q), q[1]).clone(), HERE.yaw + 0.3); }
-    view.own = HERE.own; view.snap(me.pos, HERE.yaw);
+    view.own = HERE.own; view.snap(me.pos, HERE.yaw); HERE.put = [me.pos.x, me.pos.z];
   }
   for (let i = 0; i < 12; i++) { step(0.04); draw(0.04); await frame(); }
   if (STAGE.on) isle.pause(true);                      // (behind "Welcome back" no time goes by: uncover lets it go on)

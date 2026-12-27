@@ -13,6 +13,7 @@ import { atLab, doorSpot } from './heel.js?v=3';
 import { makeStrand, makeLed, makeTether } from './ropesum.js?v=1';
 import { makeTube, ropeStuff, loopOf } from './rope.js?v=1';
 import { ROPES } from './rules_ropes.js?v=1';
+import { calm } from './free.js?v=1';
 import { ROPED } from './quality.js?v=16';
 
 const R = ROPES.lead, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, NONE = { x: 0, y: 0, mag: 0 }, V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -80,6 +81,7 @@ export function makeLead(G, had = {}) {
     },
   }; const AIM = V3(), rescue = { t: 0, till: -9 };
   gather.more.push(more);
+  S.roped = (id) => on.get(id)?.how || '';          // ('lead', 'tied' or '': your animals' page tells one on a rope neither to come nor to stay)
   S.seconds.push((id) => (!J && ropes() && !inHand() && !T.led(id) && !T.of(id)?.hurt && !G.of.eggs?.arms && entry(id) ? { text: 'Lead', act: () => start(id), code: 'KeyL', letter: 'L' } : null));
 
   // ── your left hand ── held a little out and before you, the rope through it; drawn back as the rope comes taut. In your own frame, so that it goes with you; and only while nobody else has your hands
@@ -125,7 +127,7 @@ export function makeLead(G, had = {}) {
     for (const r of [...on.values()]) { const m = T.of(r.id); if (!m || !m.tame) { r.gone = (r.gone || 0) + 1; if (r.gone > 3) let_(r); continue; } r.gone = 0; r.foe = null;
       // (the tree it was tied to is cut, or that piece of fence is down: its rope is loose, and lies there till you come for it)
       if (r.how === 'tied' && now > 8 && Math.hypot(r.knot.x - me.pos.x, r.knot.z - me.pos.z) < 40) { r.none = stand(r.knot).some((q) => Math.hypot(q.x - r.knot.x, q.z - r.knot.z) < 0.4) ? 0 : (r.none || 0) + 1; if (r.none > 2) { r.none = 0; loosen(r); r.why = 'far'; r.drops = true; r.drop = [r.q.x + Math.sin(r.q.h) * (r.W.keep + 0.6), 0, r.q.z + Math.cos(r.q.h) * (r.W.keep + 0.6)]; r.drop[1] = isle.heightAt(r.drop[0], r.drop[2]) + 0.02; } }
-      if (r.how === 'tied' && G.scare() !== 'friendly') for (const a of isle.near(r.q.x, r.q.z, R.afraid, 'animals').animals) if (a.meat && !a.young && a.long > 1.6 && a.id !== r.id && !a.led && !T.of(a.id)?.tame && !/rest|sleep/.test(a.doing || '') && (!r.foe || Math.hypot(a.x - r.q.x, a.z - r.q.z) < Math.hypot(r.foe.x - r.q.x, r.foe.z - r.q.z))) r.foe = { x: a.x, z: a.z }; }
+      if (r.how === 'tied' && G.scare() !== 'friendly') for (const a of isle.near(r.q.x, r.q.z, R.afraid, 'animals').animals) if (a.meat && !a.young && a.long > 1.6 && a.id !== r.id && !a.led && !/rest|sleep/.test(a.doing || '') && !calm(isle, a.id) && (!r.foe || Math.hypot(a.x - r.q.x, a.z - r.q.z) < Math.hypot(r.foe.x - r.q.x, r.foe.z - r.q.z))) r.foe = { x: a.x, z: a.z }; }
     for (const m of T.list()) { const n = m.tame && !on.has(m.id) && m.x != null ? T.note(m.id).rope : null; if (!n || !m.model) continue; if (n.how === 'tied' && n.knot) put(m.id, 'tied', n, n.knot); else if (!inHand()) { const q = atLab(G.lab, me.pos) ? doorSpot(G.lab, 1) : { x: me.pos.x - Math.sin(me.heading) * 5, z: me.pos.z - Math.cos(me.heading) * 5 }; put(m.id, 'lead', { x: q.x, z: q.z, h: me.heading }); } }
   }
 

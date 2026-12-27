@@ -83,14 +83,15 @@ export function makeTorch(D) {
   function dark(o, own) { const id = own ? 'torch' : 'torch2'; if (o.fire.group.visible) o.fire.group.visible = false; if (o.burns) { o.burns = false; o.fire.set('cold'); } if (lamps.all.has(id)) { lamps.take(id); isle.weather?.lamp?.(id, null); } unmind(o); }
 
   // ── both hands ── what has your left hand just now, or both; and what takes your whole body, or puts you where no torch goes
-  const aimed = () => gather.more.some((m) => m.lifted !== undefined && m.arms), away = () => !!(G.indoors?.(me.pos) || G.of.tame?.mount?.on || G.of.danger?.busy || (me.moves.bed && !me.moves.bed.crouch) || isle.waterDepthAt(me.pos.x, me.pos.z) > 1.1);
+  const deep = (P) => G.ways.deck?.at(P) == null /* (on a bridge the river is under its boards) */ && isle.waterDepthAt(P.pos.x, P.pos.z) > 1.1;
+  const aimed = () => gather.more.some((m) => m.lifted !== undefined && m.arms), away = () => !!(G.indoors?.(me.pos) || G.of.tame?.mount?.on || G.of.danger?.busy || (me.moves.bed && !me.moves.bed.crouch) || deep(me));
   const both = () => !!(carry.grip.busy || aimed() || carry.open || gather.bend?.on || G.craft?.up || (me.moves.hold?.hands?.[0] && (me.moves.hold.share?.[0] ?? 1) > 0.02) || G.of.eggs?.arms || gather.more.some((m) => m.arms));
   // (the axe waits until the torch stands: grip.js waits)
   const first = () => mine.s.g > 0 && (mine.s.how === 'hand' || mine.s.how === 'set');
   // your partner: when there are two in the pack, yours is out and it is dark
   function partners(dt) {
     const k = D.dark(); mateLit = mateLit ? k > F.dusk[1] : k > F.dusk[0]; mate = mateLit && !!carry.left && mine.s.g > 0 && count(carry.inv, 'torch') >= F.mate; if (!mate && !theirs) return; const M = G.of.orders?.M; if (!M) return; if (!M.able) { if (!coming) { coming = true; M.ready().catch(() => { coming = false; }); } return; }
-    theirs ||= makeOne(scene, 11); const p = partner, bed = p.moves.bed, busy = M.busy || !!M.held || (p.moves.hold?.hands?.[0] && (p.moves.hold.share?.[0] ?? 1) > 0.02) || !!(bed && (p.low || 0) > 0); one(theirs, p, M.grip, { want: mate, may: !G.indoors?.(p.pos) && !p.gone && isle.waterDepthAt(p.pos.x, p.pos.z) < 1.1 && !(bed && !bed.crouch), busy, quick: false, plant: false }, dt, false);
+    theirs ||= makeOne(scene, 11); const p = partner, bed = p.moves.bed, busy = M.busy || !!M.held || (p.moves.hold?.hands?.[0] && (p.moves.hold.share?.[0] ?? 1) > 0.02) || !!(bed && (p.low || 0) > 0); one(theirs, p, M.grip, { want: mate, may: !G.indoors?.(p.pos) && !p.gone && !deep(p) && !(bed && !bed.crouch), busy, quick: false, plant: false }, dt, false);
   }
   const api = {
     power: null, mine, get theirs() { return theirs; }, get lit() { return mine.s.life > 0.5; },

@@ -63,3 +63,7 @@ test('a copper bar on its way to the fence is wire already in what is saved: as 
 test('a wall made over from logs to stone has its wire on its new face and over its new top', { skip }, async () => {
   const W = await wireGame({ wire: ['f1.0', 'f1.1', 'f1.2'] }), top = () => { const g = W.solid()[0].geometry; g.computeBoundingBox(); return [g.boundingBox.max.y, g.boundingBox.max.z - 10]; }, [y, z] = top(); for (const p of W.pieces) p.look = 'stone'; for (let i = 0; i < 50; i++) W.wire.step(1 / 30); const [y1, z1] = top(); assert.ok(Math.abs(y - y1 - 0.3) < 0.02, `${y} ${y1}`); assert.ok(z1 > 0.36 && z1 - z > 0.15, `${z} ${z1}`);
 });
+test('your partner sits down at the fire in the evening, by the light and not by the clock: on Friendly, where it is day all night, never', { skip }, async () => {
+  const { makeCampfire } = await import('../src/campfire.js?v=5'), sits = async (isle) => { const W = await game(), F = makeCampfire(W.D), b = W.add('b2', 'fire', -18, 0); b.data = { w: 17.9, on: 1 }; W.partner.pos.set(-17, 0, 2); W.isle.hunters = () => []; Object.assign(W.isle, isle); const more = F.mate || W.G.gather.more.find((m) => m.mate)?.mate; let g = null; for (let i = 0; i < 60 && !g; i++) g = more(1 / 30); return !!g; };
+  assert.equal(await sits({ hour: 20 }), true, 'nobody says what the light is: the clock'); assert.equal(await sits({ hour: 20, sunHour: 20 }), true); assert.equal(await sits({ hour: 20, sunHour: 15.2 }), false, 'Friendly');
+});

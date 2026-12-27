@@ -27,7 +27,7 @@ export function makeFencing({ L, saved = null, clearing = null, near, heightAt, 
   // what is in the way of a piece: what stands there now; a tree lying felled counts as a row of rounds along it. A stump, and the young tree that grows
   // out of it, can be taken away by nobody: told apart, and in the way of nothing
   const around = (x, z, r) => { const n = near(x, z, r), along = (f) => { const out = [], m = Math.max(1, Math.ceil(f.half / 0.25)); for (let i = -m; i <= m; i++) out.push({ id: f.id, r: f.r, x: f.x + Math.sin(f.heading) * f.half * i / m, z: f.z + Math.cos(f.heading) * f.half * i / m }); return out; };
-    return { trunks: [...n.trunks.filter((t) => !t.young), ...n.fallen.flatMap(along)], boulders: [...n.boulders, ...n.pieces.map((p) => ({ ...p, id: p.of || p.id }))], stumps: n.stumps, built: n.built || [] }; };
+    return { trunks: [...n.trunks.filter((t) => !t.young), ...n.fallen.flatMap(along)], boulders: [...n.boulders, ...n.pieces.map((p) => ({ ...p, id: p.of || p.id }))], stumps: n.stumps, built: [...(n.built || []), ...api.also.flatMap((f) => f(x, z, r))] }; };
   const land = { heightAt, depthAt: waterDepthAt, lab: clearing && { x: clearing.x, z: clearing.z, r: clearing.r }, half: L.world / 2 - 2, around };
   const up = ([x, z]) => [x, heightAt(x, z), z], told1 = (p, look) => ({ id: p.id || null, n: p.n, bay: p.bay, bays: p.bays, a: up(p.a), b: up(p.b), gate: p.gate, look: p.look || look, built: !!p.built, open: !!p.open, ...canStand(p, land, p.look || look) });
   // NOTHING GROWS WHERE IT STANDS: the strips of ground it covers, [ax, az, bx, bz, r], a gateway's as wide as its leaves swing (bare: island.js hands them to the plants); and is a spot one of those (covers)
@@ -48,7 +48,7 @@ export function makeFencing({ L, saved = null, clearing = null, near, heightAt, 
     for (const p of built) w.stand(p, { secs: 0 }); for (const p of [...w.recs.keys()]) if (!p.built) w.fall(p); W = w; W.held = (p, from, to) => !!api.bodies && api.bodies(p).some(([x, z, r]) => sweeps(p, from, to, x, z, r)); offs.push(onDial('fenceFine', (v, s) => W.setFine(s)), onDial('fenceFull', (v) => W.setFull(v))); return W; })().catch((e) => { onTrouble('The fence could not be drawn: ' + (e.message || e)); }));
   refresh(); if (built.length) for (const p of built) for (const s of solids(p)) told.set(s[0], s);
   const api = {
-    looks: LOOKS, look: LOOK,
+    looks: LOOKS, look: LOOK, also: [] /* (what a page itself has standing, that no fence goes through: each (x, z, r) -> shapes there; a rope bridge's ends) */,
     prepare, way(w) { if (w && W) W.setWay(w).catch((e) => onTrouble('The stone wall could not be made: ' + (e.message || e))); return W ? W.way : ''; }, plan(run) { if (run.look === 'stone') prepare(run.look); const { posts, pieces } = piecesOf(run); return { posts: posts.map(up), pieces: pieces.map((p) => told1(p, run.look || LOOK)) }; },
     lay(run) { const r = F.lay(run); if (!r) return null; begin(); return r.id; },
     run(id) { const r = F.runs.get(id); return r ? { id, points: r.points.map((p) => [...p]), closed: r.closed, look: r.look, posts: r.posts.map(up), pieces: r.pieces.map((p) => told1(p, r.look)) } : null; },
