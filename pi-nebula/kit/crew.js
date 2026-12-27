@@ -1922,7 +1922,7 @@ function hairlineUniforms(u, atlas) {
   const H = HAIRLINE; u.crStrandAtlas = { value: atlas.map }; u.crLineMap = { value: NO_LINE }; u.crLineLook = { value: new THREE.Vector3(H.in, H.out, H.wander) }; u.crLineStrand = { value: new THREE.Vector4(...H.strand) }; u.crHeadFrame ||= { value: new THREE.Matrix4() };
 }
 const SKULL_GLSL = 'vec3(0.0, 0.106, -0.012)';      // (SKULL, below; a test holds them together)
-const LINE_SPAN = 20;                             // (the picture's r: mm from the edge, -LINE_SPAN to LINE_SPAN)
+const LINE_SPAN = 40;                             // (the picture's r: mm from the edge, -LINE_SPAN to LINE_SPAN)
 // (a page drawn without samples, the game's plainest quality, has nothing to spread an edge over: there it is cut where half of it is there)
 const cutFor = (r) => `#define CR_NONE ${r && r.getContext && r.getContext().getContextAttributes && (r.getContext().getContextAttributes() || {}).antialias === false ? '0.5' : '0.0'}\n`;
 const HAIRLINE_GLSL = `
@@ -1952,8 +1952,9 @@ float crHairlineCover(vec3 at) {
 }
 // (how much of the skin is painted: whole under the thinning hair, gone crLineLook.y mm outside it, and gone again well in under the hair, where the scalp has its own shade)
 float crHairlineSkin(vec4 h, float az, float el) {
-  if (h.x < -crLineLook.y - crLineLook.z || max(h.y, h.z) <= 0.0) return 0.0; float n = clamp(crStrandsAt(az, el), -1.0, 1.0); crLineLight = 1.0 + 0.45 * n;
-  return ${HAIRLINE.most.toFixed(2)} * max(h.z, h.y * smoothstep(-crLineLook.y, crLineLook.x * 0.5, h.x + n * crLineLook.z * 0.5) * (1.0 - smoothstep(12.0, 18.0, h.x)));
+  // (where the hair stands off the skin, an afro's edge, one sees in under it: there the skin is painted as far in as it can be seen, but not out past the edge)
+  if (h.x < -crLineLook.y - crLineLook.z || (h.x <= 0.0 && max(h.y, h.z) <= 0.0)) return 0.0; float n = clamp(crStrandsAt(az, el), -1.0, 1.0); crLineLight = 1.0 + 0.45 * n;
+  return ${HAIRLINE.most.toFixed(2)} * max(h.z, mix(h.y, 1.0, smoothstep(0.0, 5.0, h.x)) * smoothstep(-crLineLook.y, crLineLook.x * 0.5, h.x + n * crLineLook.z * 0.5) * (1.0 - smoothstep(30.0, 38.0, h.x)));
 }`;
 // where a fitted hair covers its head, FW x FH texels as the paint field: r: mm in from its edge (LINE_SPAN); g: how near the skin it lies; b: a hole in it. meshes: [the
 // hair's mesh, , its bind space -> the head's frame]; S: the head's near reach (lib.headField); shell(i, geometry): whether a corner counts (card hair: the shell's)
@@ -1988,7 +1989,7 @@ export function hairlineField(meshes, field, { cards = false, ears = null } = {}
   const T = new Uint8Array(N * 4), at = (k) => (out[k] ? -1 : 1) * Math.min(D[k], LINE_SPAN), [n0, n1] = HAIRLINE.near;
   for (let i = 0; i < FH; i++) for (let j = 0; j < FW; j++) {
     const k = i * FW + j; let s = 0, h = 0, c = 0; if (D[k] > LINE_SPAN + 4) { s = at(k); h = H[k] || 1; c = 1; } else for (let y = Math.max(0, i - 1); y <= Math.min(FH - 1, i + 1); y++) for (let x = -1; x <= 1; x++) { const q = y * FW + (j + x + FW) % FW; s += at(q); h += H[q] === H[q] && H[q] < 1 ? H[q] : 1; c++; }
-    T[k * 4] = Math.round(255 * (0.5 + 0.5 * s / c / LINE_SPAN)); T[k * 4 + 1] = Math.round((255 - (ears ? ears[k * 4 + 2] : 0)) * (1 - sstep(n0, n1, h / c)));
+    T[k * 4] = Math.round(255 * (0.5 + 0.5 * s / c / LINE_SPAN)); T[k * 4 + 1] = Math.round((255 - (ears ? Math.min(255, 2 * ears[k * 4 + 2]) : 0)) * (1 - sstep(n0, n1, h / c)));
     // (a hole: the hair dips under the skin there, a sideburn's middle: painted as under the edge, else it is a bare grey patch in it)
     let o = 0; for (let y = Math.max(0, i - 1); y <= Math.min(FH - 1, i + 1); y++) for (let x = -1; x <= 1; x++) { const q = y * FW + (j + x + FW) % FW; if (!out[q] && near[q] === Infinity) o++; } T[k * 4 + 2] = Math.round(255 * o / 9); T[k * 4 + 3] = 255;
   }
@@ -2234,7 +2235,7 @@ vec3 crPaint(vec3 skin) {
   float dU = mU * clamp(1.0 + crUnderLook.y * (c - 1.0), 0.15, 1.4);
   col = mix(col * (1.0 - crUnderLook.w * mU), crHair * crUnderLook.z * st, clamp(crUnderLook.x * dU * sc, 0.0, 1.0));
   // THE HAIRLINE: the skin under the hair's thinning edge, and a little out past it, takes the hair's colour, thinning out as fine strands
-  vec4 hl = crHairlineAt(az, el); float mH = crHairlineSkin(hl, az, el) * clear;
+  vec4 hl = crHairlineAt(az, el); float mH = crHairlineSkin(hl, az, el) * (1.0 - smoothstep(0.3, 1.0, F.b));
   col = mix(col, crHair * (mix(${HAIRLINE.tone.map((v) => v.toFixed(2)).join(', ')}, smoothstep(0.05, 0.4, dot(crHair, vec3(0.2126, 0.7152, 0.0722)))) * crLineLight), mH);
   crPaintM = max(max(mB, mU), mH);
   // (the lab's view of the ears found: tinted)
@@ -2554,6 +2555,7 @@ function setColours(mats, { job, uniform, skin, hair, eyes, freckles } = {}) {
 //                     other hair is measured (its innermost points along each line). No point comes nearer the head it's
 //                     on than TUCK_CLEAR, and none moves outward. Long hair is drawn in down to the jaw line and less
 //                     below it (not at all 4 cm under it), so tails and long ends keep hanging as made.
+//   behind            true: short hair goes BEHIND THE EARS (below)
 //   tuckRamp          metres over which the tuck comes in, down to tuckStart (2 cm unless given: a round shape wants more)
 //   tuckStart         metres below the hair's top where the tuck is full; above that it fades out over 2 cm (0: full
 //                     all over)
@@ -2581,6 +2583,8 @@ export const HUG_GAP = 0.003;                 // the hug draws the hair's inner 
 export const HUG_MAX = 1, HUG_DEFAULT = 1;    // the most hug there is (100%), and a fit's when it gives none
 // (the head's frame: where long hair's tuck is full and how far below it it fades; how far above tuckStart it fades in)
 const TUCK_JAW = -0.025, TUCK_FADE = 0.04, TUCK_RAMP = 0.02;
+// (behind the ears: degrees in front of the ear, behind it and over it that go with it, how softly; metres off the skin, and the share kept of what stands further off)
+const EAR_IN = { front: 6, back: 8, soft: 12, over: 4, fade: 16, gap: 0.003, keep: 0.2 };
 const CUT_K = 20;      // (a harvested hair's _cut: the way to where each point was cut, metres times this)
 // the fit a hair wears on a head: the head's own (hl: its entry's hairFit), the hair's own and the pair's, layered (any
 // field left out: as made). A fit already worn (resolved) comes back as it is.
@@ -2593,7 +2597,7 @@ export function fitFor(f, head, hl, hug0 = HUG_DEFAULT) {
     scale: (o.scale == null ? 1 : +o.scale) * (d.scale == null ? 1 : +d.scale),
     dims: [0, 1, 2].map((i) => v3(H.dims, i, 1) * v3(o.dims, i, 1) * v3(d.dims, i, 1)),
     turn: ang('turn'), tilt: ang('tilt'), lean: ang('lean'),
-    tuck: placed ? 0 : Math.min(TUCK_MAX, Math.max(0, (+o.tuck || 0) + (+d.tuck || 0))), tuckStart: Math.max(0, (+o.tuckStart || 0) + (+d.tuckStart || 0)), tuckRamp: +o.tuckRamp || +d.tuckRamp || TUCK_RAMP,
+    tuck: placed ? 0 : Math.min(TUCK_MAX, Math.max(0, (+o.tuck || 0) + (+d.tuck || 0))), tuckStart: Math.max(0, (+o.tuckStart || 0) + (+d.tuckStart || 0)), tuckRamp: +o.tuckRamp || +d.tuckRamp || TUCK_RAMP, behind: !!(o.behind || d.behind),
     hug: placed ? 0 : Math.min(HUG_MAX, Math.max(0, (o.hug == null ? hug0 : +o.hug || 0) + (+d.hug || 0))),
     hugGap: Math.max(0, (o.hugGap == null ? HUG_GAP : +o.hugGap || 0) + (+d.hugGap || 0)), placed, resolved: true,
     // (the head's own share, apart: applyFit fades it out below the jaw, as the tuck fades)
@@ -2862,6 +2866,13 @@ function* applyFit(dst, src, M, fit, field, hug) {
       for (let k = 0; k < 4 && nearestHead.found && !nearestHead.out; k++) { const nn = nearestHead.n, st = d + 0.00003; P[0] += nn.x * st; P[1] += nn.y * st; P[2] += nn.z * st; d = nearestHead(H, ...P); }
       F[i * 3] = P[0]; F[i * 3 + 1] = P[1]; F[i * 3 + 2] = P[2]; stats.cleared++;
     }
+  }
+  // BEHIND THE EARS (2026-12-27): everything above keeps the hair clear of the whole head, its ears with it, so hair cut short stood out over each ear like a helmet's flap. A hair whose fit
+  // says `behind` is drawn in to the skull over the ears and a little round them, most of what it stands off the skin (EAR_IN): the ear comes out through it, as a short cut's does
+  if (fit.behind && field && hug && hug.ears) for (let i = 0; i < n; i++) {
+    const dx = F[i * 3] - SKULL[0], dy = F[i * 3 + 1] - SKULL[1], dz = F[i * 3 + 2] - SKULL[2], r = Math.hypot(dx, dy, dz); if (r < 1e-4) continue; const E = hug.ears[dx >= 0 ? 'L' : 'R']; if (!E || !E.tab || !E.tab.length) continue;
+    const az = Math.abs(Math.atan2(dx, dz)) * DEG, el = Math.asin(Math.max(-1, Math.min(1, dy / r))) * DEG, a0 = E.tab[0][0], a1 = E.tab[E.tab.length - 1][0], w = smooth01((az - a0 + EAR_IN.front) / EAR_IN.soft) * (1 - smooth01((az - a1 - EAR_IN.back) / EAR_IN.soft)) * (1 - smooth01((el - E.top - EAR_IN.over) / EAR_IN.fade)); if (w <= 0) continue;
+    const S = reach(field.S, dx, dy, dz, r, true), base = S + EAR_IN.gap; if (!(S > 0) || r <= base) continue; const k = (r - w * (1 - EAR_IN.keep) * (r - base)) / r; F[i * 3] = SKULL[0] + dx * k; F[i * 3 + 1] = SKULL[1] + dy * k; F[i * 3 + 2] = SKULL[2] + dz * k; stats.tucked++;
   }
   yield; const Mi = M.clone().invert(), P = dst.attributes.position.array;
   for (let i = 0; i < n; i++) _v.fromArray(F, i * 3).applyMatrix4(Mi).toArray(P, i * 3);
@@ -4176,7 +4187,7 @@ export async function makeCrew(lib, recipe, { far = false } = {}) {
     for (const [m, g0, M] of hairFit) {
       if (plain) { if (m.geometry !== g0) { disposeOwn(m.geometry); m.geometry = g0; } continue; }
       if (m.geometry === g0) m.geometry = ownGeometry(g0);
-      let s = null; for (const steps = applyFit(m.geometry, g0, M, f, field, { cards, tris }); !s;) { const q = steps.next(); if (q.done) s = q.value; else await turn(); }
+      let s = null; for (const steps = applyFit(m.geometry, g0, M, f, field, { cards, tris, ears: lib.earsOf(R.head) }); !s;) { const q = steps.next(); if (q.done) s = q.value; else await turn(); }
       for (const k of Object.keys(stats)) stats[k] = k.endsWith('MostMm') ? Math.max(stats[k], s[k] || 0) : stats[k] + (s[k] || 0);
       skirts.push(s.skirt || null); if (s.dbg) c.fitDbg = s.dbg;
     }
