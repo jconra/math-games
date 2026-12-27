@@ -74,7 +74,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   const things = { list: [] }; const what = { tree: 'wood', stone: 'rock', berries: 'berries' }, gives = (t) => t.gives || what[t.kind], wayOf = (t) => WAYS[toolFor(t)] || WAYS.axe, full = (id) => carry.fits(id, 1) === 0;
   function signOf(t) {
     if (!t) return null; const touch = input.touch, S = { key: key(), text: '', dull: false, up: 0, aside: 12, at: null };
-    if (t.use) { S.beast = t.beast; return by(t).sign(t, S); }
+    if (t.use) { S.beast = t.beast; const s = by(t).sign(t, S); if (s && !s.at) s.at = E.set(t.x, (t.y ?? floor(t.x, t.z)) + 0.9, t.z).clone(); /* (a part that does not say where: over the thing itself. With none, signs.js stopped every frame) */ return s; }
     if (t.kind === 'left' || t.kind === 'heap') { const id = t.kind === 'left' ? t.f.id2 : t.p.id; S.text = full(id) ? FULL : 'Pick up the ' + (ITEMS[id]?.name || id).toLowerCase(); const s = side(t); S.at = E.set(s[0], floor(s[0], s[1]) + 0.55, s[1]).clone(); return S; }
     if (t.kind === 'water') { S.text = WORD.water; S.at = E.set(t.x, t.level + 0.5, t.z).clone(); return S; }
     const kind = toolFor(t), axe = kind && bestTool(carry.inv, kind); S.text = t.word || WORD[t.kind]; if (tooThick(t, axe)) { S.text = BETTER; S.dull = true; } else if (full(gives(t))) { S.text = FULL; } else if (kind && !axe) { S.text = 'No ' + kind; S.dull = true; } else if (!G.math) { if (touch) S.key = 'Hold'; else S.text = 'Hold to ' + S.text.toLowerCase(); }
