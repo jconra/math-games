@@ -214,10 +214,10 @@ Feeding a plant eater until it trusts you. The rules, and every number of them, 
 | `isle.tame.letGo()` | the hand comes back |
 | `isle.tame.putDown({ x, z, berries, id })` | berries on the ground, for that one, or for whoever comes. Gives their id; `takeUp(id)` how many were left |
 | `isle.tame.trough({ x, z, heading })`, `fill(berries)` | a feeding trough there (one), and berries into it. `trough(null)` takes it away |
-| `isle.tame.foods()` | what lies about: `{ id, kind, x, z, berries, by }` |
+| `isle.tame.foods()` | what lies about: `{ id, kind, x, z, heading, berries, by }` |
 | `isle.tame.of(id)`, `list()` | an animal that has been fed, and all of them: `{ id, kind, name, trust, tame, doing, order, need, stuck, wants, food, water, health, fed, feedings, needs, x, z }`. `trust` is 0 to 1; `food`, `water` and `health` are whole numbers, 0 to 100, 100 the best |
 | `isle.tame.order(id, what, { x, z, r, who })` | a tame one: `'follow'` (it goes with the person whose place in the `isle.people` list is `who`; without `who`, with whoever is nearest), `'stay'` (where it is now), `'home'` (it lives within `r` metres of x, z and comes to meet you there). `false`: it is not tame |
-| `isle.tame.on(fn)` | `fn({ what, id, ... })` on the frame it is seen: `'come'`, `'eat'` (its mouth goes to the food), `'ate'` (`berries`, `food`, `left`), `'trust'` (`trust`), `'tame'`, `'full'`, `'startled'`, `'no way'` (nowhere to stand by the food), `'lost'` (a tame one died: `cause`) |
+| `isle.tame.on(fn)` | `fn({ what, id, ... })` on the frame it is seen: `'come'`, `'eat'` (its mouth goes to the food), `'ate'` (`berries`, `food`, `left`), `'trust'` (`trust`), `'tame'`, `'full'`, `'startled'`, `'no way'` (nowhere to stand by the food), `'lost'` (one that had ever looked at food of yours died: `cause`; `tame` and `trust`: what it was to you. A tame one does not die, but for being taken away), `'hurt'` and `'well'` (a tame one badly hurt, that limps to you, and mended), `'back'` (found again as a saved run begins under another number: `was`) |
 | `isle.tame.way(k)` | how long it takes: `'sitting'`, `'days'`, `'size'` |
 | `isle.tame.tell(k)`, `look(id)` | `'light'`: a small ring of light over the one you look at (`look(id)` each frame), filling as it trusts you. `'nothing'`: only what it does |
 

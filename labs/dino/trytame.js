@@ -21,7 +21,7 @@ export const FIRSTS = { follow: ['Comes with you', 'It goes where you walk'], ho
 const WHYS = { full: 'It is full', afraid: 'It is afraid', asleep: 'Asleep', busy: 'Busy just now', meat: 'It eats meat', other: 'It does not eat berries', swims: 'It lives in the water', flies: 'It flies', water: 'It is in the water', far: 'Too far off' };
 
 export function makeTameLab({ THREE, isle, scene, camera, canvas, C, me, keys, menus, renderer = null }) {
-  const T = isle.tame, S = { on: false, have: 60, give: 'hand', tell: 'nothing', first: 'follow', held: false, target: 0, k: 0, own: false, ownK: 0, pitch: 0, fill: 0, said: '', high: 1.1, ext: null, sign: null, down: null, trough: null, moves: true };
+  const T = isle.tame, S = { on: false, have: 60, give: 'hand', tell: 'nothing', first: 'follow', held: false, target: 0, k: 0, own: false, ownK: 0, pitch: 0, fill: 0, said: '', high: 1.1, ext: null, sign: null, down: null, trough: T.foods().find((f) => f.kind === 'trough') || null, moves: true };          // (a trough that came back with a saved island is this one)
   let wrist = null, P = null, V = null, arms = null, bend = null, sign = null, coming = null, env = null; const pos = new THREE.Vector3(), eye = new THREE.Vector3(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), M4 = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), right = new THREE.Vector3(), p1 = new THREE.Vector3(), p1w = new THREE.Vector3(), aim = new THREE.Vector3(), aim2 = new THREE.Vector3(), look = { dx: 0, dy: 0 };
   // ---- him, and the ground as his walking knows it ----
   const walls = { floorAt: (x, z) => isle.heightAt(x, z), free: (x, y, z) => isle.waterDepthAt(x, z) < 1.1, radius: () => 1, reach: (a, b, l) => l, solidAt: () => false,
