@@ -43,10 +43,12 @@ export const LIST = [
   ['settings', () => import('./setpage.js?v=8')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
 ];
 
+export const BAD = { most: 3, secs: 5 };
 export function makeSystems(G, list = LIST) {
   const kept = { ...(G.had || {}) }, on = [], of = {}, frame = () => new Promise((r) => (globalThis.requestAnimationFrame ? requestAnimationFrame(r) : setTimeout(r, 0)));
   const grade = () => { try { return stepOf(G.player); } catch (_) { return 0; } };
-  const out = (s, e) => { const i = on.indexOf(s); if (i >= 0) on.splice(i, 1); console.error(e); G.oops?.(`"${s.name}" stopped: ${e.message || e}`); };
+  // (a part that throws says so at once; it is taken out of the game when it goes on throwing, three times within some seconds: one bad moment, such as the last piece of a batch, does not take every bench from the island)
+  const out = (s, e) => { const t = performance.now(); s.bad = (s.bad || []).filter((q) => t - q < BAD.secs * 1000); s.bad.push(t); console.error(e); const gone = !s.sys || s.bad.length >= BAD.most; if (gone) { const i = on.indexOf(s); if (i >= 0) on.splice(i, 1); } if (gone || !s.told) G.oops?.(`"${s.name}" ${gone ? 'stopped' : 'stumbled'}: ${e.message || e}`); s.told = true; };
   const each = (what, ...a) => { for (const s of [...on]) if (typeof s.sys[what] === 'function') try { s.sys[what](...a); } catch (e) { out(s, e); } };
   // (what is called on a part has to be something that can be called: a part whose own number or list has one of these names says so the moment it is there, and goes on)
   const CALLED = ['keys', 'step', 'above', 'draw', 'aside', 'plain'], named = (name, sys) => { for (const w of CALLED) if (sys[w] != null && typeof sys[w] !== 'function') { const t = `the part "${name}" has a "${w}" that is no function: systems.js calls that name`; console.error(t); G.oops?.(t); } };

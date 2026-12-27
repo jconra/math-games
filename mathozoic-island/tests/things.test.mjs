@@ -32,13 +32,18 @@ test('the systems: each is handed its own part of the save, one that throws is l
   const said = [], was = console.error; console.error = (e) => said.push(String(e.message || e)); let steps = 0;
   const good = { make: async (G) => ({ step() { steps++; }, plain: () => ({ n: (G.had?.n || 0) + 1 }), get busy() { return false; } }) }, bad = { make: async () => ({ step() { throw new Error('no'); }, plain: () => ({ gone: 1 }) }) };
   const S = makeSystems({ had: { good: { n: 4 }, bad: { kept: 7 }, later: { x: 1 } }, oops: (t) => said.push(t) }, [['good', async () => good], ['bad', async () => bad], ['none', async () => { throw new Error('no file'); }]]);
-  try { assert.deepEqual(S.plain(), { good: { n: 4 }, bad: { kept: 7 }, later: { x: 1 } }); await S.load(); assert.deepEqual(S.on, ['good', 'bad']); S.step(0.1); S.step(0.1); assert.equal(steps, 2); assert.deepEqual(S.on, ['good']); assert.deepEqual(S.plain(), { good: { n: 5 }, bad: { kept: 7 }, later: { x: 1 } }); assert.equal(S.busy, false); assert.ok(said.some((t) => /"bad" stopped/.test(t)) && said.some((t) => /"none" stopped/.test(t))); } finally { console.error = was; }
+  try { assert.deepEqual(S.plain(), { good: { n: 4 }, bad: { kept: 7 }, later: { x: 1 } }); await S.load(); assert.deepEqual(S.on, ['good', 'bad']); for (let i = 0; i < 4; i++) S.step(0.1); assert.equal(steps, 4); assert.deepEqual(S.on, ['good']); assert.equal(said.filter((t) => /stumbled/.test(t)).length, 1); assert.deepEqual(S.plain(), { good: { n: 5 }, bad: { kept: 7 }, later: { x: 1 } }); assert.equal(S.busy, false); assert.ok(said.some((t) => /"bad" stopped/.test(t)) && said.some((t) => /"none" stopped/.test(t))); } finally { console.error = was; }
+});
+// (2026-12-27: one bad frame in the fabricator's work, and every bench and crate was out of the game until the page was opened again)
+test('a part that throws once says so and goes on; only one that goes on throwing is left out', async () => {
+  const said = [], was = console.error; console.error = () => {}; let n = 0; const once = { make: async () => ({ step() { if (++n === 2) throw new Error('one frame'); } }) }, S = makeSystems({ oops: (t) => said.push(t) }, [['once', async () => once]]);
+  try { await S.load(); for (let i = 0; i < 9; i++) S.step(0.1); assert.equal(n, 9); assert.deepEqual(S.on, ['once']); assert.deepEqual(said, ['"once" stumbled: one frame']); } finally { console.error = was; }
 });
 test('the view from above is wanted: every part puts away what it has open, says if there was something, and one that is somewhere else entirely says no', async () => {
   let page = true, home = false; const was = console.error; console.error = () => {};
-  const desk = { make: async () => ({ aside() { const had = page; page = false; return had; }, get busy() { return page; }, get holds() { return home; } }) }, plain = { make: async () => ({ step() {} }) }, bad = { make: async () => ({ aside() { throw new Error('no'); } }) };
+  const desk = { make: async () => ({ aside() { const had = page; page = false; return had; }, get busy() { return page; }, get holds() { return home; } }) }, plain = { make: async () => ({ step() {} }) }, bad = { make: async () => ({ aside() { throw new Error('no'); } }) }, SOME = ['desk', 'plain'];
   const S = makeSystems({ oops() {} }, [['bad', async () => bad], ['desk', async () => desk], ['plain', async () => plain]]); assert.equal(S.aside(), false); assert.equal(S.holds, false);
-  try { await S.load(); assert.equal(S.busy, true); assert.equal(S.aside(), true); assert.equal(S.busy, false); assert.equal(S.aside(), false); assert.deepEqual(S.on, ['desk', 'plain']); assert.equal(S.holds, false); home = true; assert.equal(S.holds, true); } finally { console.error = was; }
+  try { await S.load(); assert.equal(S.busy, true); assert.equal(S.aside(), true); assert.equal(S.busy, false); assert.equal(S.aside(), false); S.aside(); assert.deepEqual(S.on, SOME); assert.equal(S.holds, false); home = true; assert.equal(S.holds, true); } finally { console.error = was; }
 });
 test('a part whose own number has the name of something that is called (the partner\'s "above": who outranks whom) says so at once, and goes on', async () => {
   const said = [], was = console.error; console.error = (t) => said.push(String(t)); let steps = 0;
