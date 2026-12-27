@@ -2551,7 +2551,9 @@ function applyFace(bones, rig, values = {}) {
 const OWN_SKIN_HUE = 0.5;
 function setColours(mats, { job, uniform, skin, ownSkin, hair, eyes, freckles } = {}) {
   for (const m of mats) {
-    if (m.userData.eye) { const e = m.userData.eye; e.crIris.value.copy(eyes ? lin(eyes) : e.crIrisOwn.value); }
+    if (m.userData.eye) { const e = m.userData.eye; e.crIris.value.copy(eyes ? lin(eyes) : e.crIrisOwn.value); const white = e.crScleraOwn || (e.crScleraOwn = e.crSclera.value.clone());
+      // (on dark skin the whites a fifth less light: as bright as on a light one they stood out of the face like lamps)
+      e.crSclera.value.copy(white).multiplyScalar(skin ? 0.8 + 0.2 * Math.min(1, lumOf(lin(skin)) / 0.25) : 1); }
     const u = m.userData.crew; if (!u) continue;
     // (a suit that keeps its own colours takes no job's: its marks, lines and panels as made)
     const J = (!m.userData.crewOwnColours && JOBS[job]) || JOBS.explorer;
@@ -2601,7 +2603,7 @@ function setColours(mats, { job, uniform, skin, ownSkin, hair, eyes, freckles } 
 //                     below it (not at all 4 cm under it), so tails and long ends keep hanging as made.
 //   behind            true: short hair goes BEHIND THE EARS (below)
 //   temple            [[d, el], [d, el]]: in front of the ear the hair ends on this slant (d: degrees before the ear, el: elevation from the skull's middle), tapering to a point at the ear
-//   fringe            degrees a loose card in front may hang below the edge of the hair under it (none: as made)
+//   fringe            degrees a loose card in front may hang below the edge of the hair under it (none: as made; under 0: it ends so far inside that edge, and no skin shows between its strands)
 //   tuckRamp          metres over which the tuck comes in, down to tuckStart (2 cm unless given: a round shape wants more)
 //   tuckStart         metres below the hair's top where the tuck is full; above that it fades out over 2 cm (0: full
 //                     all over)
@@ -2643,7 +2645,7 @@ export function fitFor(f, head, hl, hug0 = HUG_DEFAULT) {
     scale: (o.scale == null ? 1 : +o.scale) * (d.scale == null ? 1 : +d.scale),
     dims: [0, 1, 2].map((i) => v3(H.dims, i, 1) * v3(o.dims, i, 1) * v3(d.dims, i, 1)),
     turn: ang('turn'), tilt: ang('tilt'), lean: ang('lean'),
-    tuck: placed ? 0 : Math.min(TUCK_MAX, Math.max(0, (+o.tuck || 0) + (+d.tuck || 0))), tuckStart: Math.max(0, (+o.tuckStart || 0) + (+d.tuckStart || 0)), tuckRamp: +o.tuckRamp || +d.tuckRamp || TUCK_RAMP, behind: !!(o.behind || d.behind), fringe: o.fringe ?? d.fringe ?? null, temple: o.temple || d.temple || null,
+    tuck: placed ? 0 : Math.min(TUCK_MAX, Math.max(0, (+o.tuck || 0) + (+d.tuck || 0))), tuckStart: Math.max(0, (+o.tuckStart || 0) + (+d.tuckStart || 0)), tuckRamp: +o.tuckRamp || +d.tuckRamp || TUCK_RAMP, behind: !!(o.behind || d.behind), fringe: d.fringe ?? o.fringe ?? null, temple: o.temple || d.temple || null,
     hug: placed ? 0 : Math.min(HUG_MAX, Math.max(0, (o.hug == null ? hug0 : +o.hug || 0) + (+d.hug || 0))),
     hugGap: Math.max(0, (o.hugGap == null ? HUG_GAP : +o.hugGap || 0) + (+d.hugGap || 0)), placed, resolved: true,
     // (the head's own share, apart: applyFit fades it out below the jaw, as the tuck fades)
