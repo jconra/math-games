@@ -1,5 +1,5 @@
 // THE WAY HOME, WORKED OUT: plain data in, plain data out, no page and no three.js (tests/home.test.mjs). home.js, homepage.js, homejobs.js, homegifts.js and homeroom.js do what it says.
-import { has } from '../../labs/holo-ui/type.js?v=2';
+import { has } from '../../labs/holo-ui/type.js?v=3';
 import { HOME } from './rules_home.js?v=1';
 import { READY, JOBS, NAMES, WELCOME } from './letters.js?v=1';
 
@@ -48,6 +48,12 @@ export const treeSize = (days, G = HOME.gifts.tree) => clamp(G.first + (1 - G.fi
 // the slides on the wall at home: what there is nothing to say of is left out (plain: tests/home.test.mjs)
 export function welcome({ days, pets = [], picture = false }) {
   return WELCOME.map((s) => (s.id === 'days' ? { ...s, big: s.big.replace('{days}', days === 1 ? '1 day' : days + ' days') } : s.id === 'pets' ? (pets.length ? { ...s, lines: pets.slice(0, 6) } : null) : s.id === 'built' ? (picture ? { ...s, picture: true } : null) : s)).filter(Boolean);
+}
+// THE VIEW STAYS ON YOUR SIDE OF THE SKIN: a, b: your head and the view's place, c: the ball's middle, r: how large, side: 1 you are in the ball (the island), -1 outside it (home); keep: so far from the
+// skin. -> how much of the way from a to b is left before it, 0 to 1
+export function sideOf(a, b, c, r, side, keep = 0) {
+  const R = r - side * keep, d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], o = [a[0] - c[0], a[1] - c[1], a[2] - c[2]], A = d[0] ** 2 + d[1] ** 2 + d[2] ** 2, B = d[0] * o[0] + d[1] * o[1] + d[2] * o[2], C = o[0] ** 2 + o[1] ** 2 + o[2] ** 2 - R * R; if (C * side > 0) return 0; if (A < 1e-9) return 1;
+  const q = B * B - A * C; if (q <= 0) return 1; const t = side > 0 ? (-B + Math.sqrt(q)) / A : (-B - Math.sqrt(q)) / A; return t < 0 ? 1 : Math.min(1, t);
 }
 // is this step through the skin? p, was: places in the plan; zAt: where the skin stands; side: 1 from the island (north through it), -1 from home
 export const through = (p, was, zAt, side) => Math.abs(p[0]) < 6 && (was[1] - zAt) * side > 0 && (p[1] - zAt) * side <= 0;

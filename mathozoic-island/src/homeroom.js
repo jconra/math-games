@@ -10,16 +10,16 @@ import { setDoors } from '../../pi-nebula/kit/layout.js';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { SIT, leanOf } from '../../pi-nebula/src/seatsteps.js';
-import { settle } from './people.js?v=7';
-import { EVERYONE, CAST, recipeOf } from './cast.js?v=2';
-import { makeShade, partOf } from './light.js?v=3';
-import { LOOKS, SHEET } from './slidepaint.js?v=3';
+import { settle } from './people.js?v=8';
+import { EVERYONE, CAST, recipeOf } from './cast.js?v=3';
+import { ghost, makeShade, partOf } from './light.js?v=3';
+import { LOOKS, SHEET } from './slidepaint.js?v=4';
 import { HOME } from './rules_home.js?v=1';
-import { welcome } from './homeplain.js?v=1';
+import { welcome, sideOf } from './homeplain.js?v=1';
 import { makeFill, makeFilm, makeShell } from './homelight.js?v=1';
-import { Panel } from '../../labs/holo-ui/holo.js?v=4';
+import { Panel } from '../../labs/holo-ui/holo.js?v=5';
 import { drawFrame } from '../../labs/holo-ui/frame.js?v=1';
-import { write, widthOf } from '../../labs/holo-ui/type.js?v=2';
+import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 export function makeRoom({ G, S, world, front, fill }) {
@@ -55,7 +55,7 @@ export function makeRoom({ G, S, world, front, fill }) {
   function next() { if (!cards) return; if (slidesAt < cards.length - 1) { slidesAt++; slideT = 0; paint(cards[slidesAt]); sounds.play('card opens'); } }
 
   // ── pictures through the skin ── home as it is seen from here, and the island as it is seen from there; and one of all you have built, from outside, for the big screen
-  const eye = new THREE.PerspectiveCamera(60, 1.75, 0.1, 400), pics = {}; const owed = []; let wash = 0, homeSeen = false, faced = 0;
+  const eye = new THREE.PerspectiveCamera(60, 1.75, 0.1, 400), pics = {}; const owed = []; let wash = 0, homeSeen = false, faced = 0, first = null; const mid = P3([B.x, B.y, B.z]).clone(), hd = new THREE.Vector3();
   // (drawn on the screen's own canvas and copied off it, before the frame itself is drawn over it: into a texture of its own every shader there is would have had to be made a second time, a stop of
   // seconds. So what is kept is just as the screen shows it, and is not lit again by the skin)
   const size = new THREE.Vector2(), corner = new THREE.Vector2(), port = new THREE.Vector4(); function shoot(name) {
@@ -89,7 +89,9 @@ export function makeRoom({ G, S, world, front, fill }) {
   function go() { busy = { t: 0, to: on ? 'isle' : 'home', x: across().x }; sounds.play('charge', { k: 0.35 }); if (!on) gatherCrowd(); G.saved(); }
   function swap() {
     const to = busy.to, x = clamp(Math.abs(across().x) < 1.35 ? (across().x < 0 ? -1.6 : 1.6) : across().x, -4.6, 4.6), z = made.film.zAt(x, 1.1), s = Math.sign(x) || 1; on = to === 'home'; S.home = on; lab.setAfter(!on);
-    const set = (P, a, b) => { const q = P3([a, 0, b]); P.pos.copy(q); P.drawnY = q.y; }; if (on) { set(me, x, z - 0.55); set(partner, x + s * 0.75, z - 0.2); lab.keepShut('conf', true); arrive(); } else { set(me, x, z + 0.6); set(partner, x + s * 0.7, z + 0.35); lab.openDoor('machine', true); lab.openDoor('conf', true); leave(); }
+    const set = (P, a, b) => { const q = P3([a, 0, b]); P.pos.copy(q); P.drawnY = q.y; }; if (on) { set(me, x, z - 0.55); set(partner, x + s * 0.8, z - 1.1); lab.keepShut('conf', true); arrive(); } else { set(me, x, z + 0.6); set(partner, x - s * 0.9, z + 0.9); lab.openDoor('machine', true); lab.openDoor('conf', true); leave(); }
+    // (the view is put down in the room you are in now, behind you on your side of the skin: at home toward the table and the screen, on the island toward the door)
+    const ahead = on ? [-s * 0.4 - x, -17.6 - z] : [-x, -9.4 - z]; view.snap(me.pos, heading(Math.atan2(ahead[0], ahead[1]))); first = on ? { t: 0, s } : null;
     faced = 0; G.saved();
   }
   function arrive() { S.trips++; for (const s of crowd) { s.c.root.visible = true; } if (S.trips === 1 || !cards) { cards = welcome({ days: Math.max(1, carry.needs.day), pets: names(), picture: !!base }); slidesAt = -1; next(); } else { slidesAt = cards.length - 1; paint(cards[slidesAt]); } }
@@ -97,23 +99,33 @@ export function makeRoom({ G, S, world, front, fill }) {
   // (your own animals, by the names they were given: the island's list of tame ones)
   const names = () => { try { return (isle.tame?.list?.() || []).filter((m) => m.tame && m.called).map((m) => m.called); } catch { return []; } };
 
+  // THE VIEW NEVER DRIFTS BACK THROUGH THE SKIN: behind you it comes only as near to it as `keep`, on the side you are on; and where that is close behind your head it goes up a little, over you
+  function hold() {
+    const [x, z] = G.planOf(me.pos), here = on || (S.way && Math.abs(x) < 6 && z < -8.5 && Math.abs(me.pos.y - G.lab.y) < 0.6 && lab.indoors(me.pos)); if (!here) return; hd.set(me.pos.x, (me.drawnY ?? me.pos.y) + 1.6, me.pos.z); const l = camera.position.distanceTo(hd); if (l < 0.05) return;
+    const k = sideOf(hd.toArray(), camera.position.toArray(), mid.toArray(), B.r, on ? -1 : 1, R.keep); if (k >= 1) return; camera.position.lerpVectors(hd, camera.position, k); const far = l * k; camera.position.y += 0.4 * clamp(1.4 - far, 0, 1) * clamp(l); camera.updateMatrixWorld(); if (!view.own) ghost(me.c, Math.min(view.body, clamp((camera.position.distanceTo(hd) - 0.4) / 0.22)));
+  }
+  // where the view stands as you come in, for the first moments: { pos, look, fresh }, or null (home.js moves it there and lets go of it again)
+  const S1 = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fresh: false }; function firstView() { if (!first) return null; const F = R.first; S1.pos.copy(P3([F.at[0] * first.s, F.at[1], F.at[2]])); S1.look.copy(P3([F.look[0] * first.s, F.look[1], F.look[2]])); S1.fresh = !first.seen; first.seen = true; return S1; }
+
   const M = {
-    get inside() { return on; }, get busy() { return !!busy; }, get cards() { return cards; }, get at() { return slidesAt; }, crowd, next, shots, make, pics, took, get base() { return base; }, prepare: gatherCrowd,
+    firstView, let() { first = null; }, get inside() { return on; }, get busy() { return !!busy; }, get cards() { return cards; }, get at() { return slidesAt; }, crowd, next, shots, make, pics, took, get base() { return base; }, prepare: gatherCrowd,
     pose, outside: () => owed.push(outside), sees: (what) => { if (what === 'home') homeSeen = true; owed.push(what === 'home' ? ofHome : ofIsle); }, wash(k) { wash = k; },
     grow(t) { const m = make(); lit = 1; light = 0.62; reach = t < 1 ? 0 : B.r + ss((t - 1) / (R.grows - 1)) * 17; const r = 0.3 + 15 * Math.max(0, t / 1.6) ** 1.5; m.shell.set({ r, k: 0.42 * clamp(t * 4) * (1 - ss((r - B.r) / 1.5)) }); m.F.set({ r: reach, k: light }); m.film.set({ k: clamp((t - 1.2) * 2) }); },
     open(fresh) { make(); S.way = true; lit = 1; reach = 40; if (!fresh) light = 0.3; lab.openDoor('conf', true); lab.openDoor('machine', true); made.shell.set({ r: 0, k: 0 }); if (!fresh) { had(); owed.push(ofIsle); } },
     // the islanders' save while at home: they are put back before the skin, on the island's side of it
     back() { const x = 2.2, z = make().film.zAt(x, 1.1); for (const [P, a, b] of [[me, x, z + 0.9], [partner, x + 0.7, z + 0.7]]) { const q = P3([a, 0, b]); P.pos.copy(q); P.drawnY = q.y; } S.home = false; },
     before(dt, o) { if (!busy) return null; return { ...o, move: { x: 0, y: 1, mag: 0.5 }, run: false, yaw: heading(busy.to === 'home' ? Math.PI : 0) }; },
-    mate(dt) { if (busy) return { to: null, v: 0, face: heading(busy.to === 'home' ? Math.PI : 0), look: null }; if (!on) return null; const [x, z] = G.planOf(me.pos), s = Math.sign(x) || 1, q = P3([clamp(x + (Math.abs(x) > 4 ? -s : s) * 0.95, -5.4, 5.4), 0, clamp(z + 0.35, -18.6, -13)]), d = Math.hypot(q.x - partner.pos.x, q.z - partner.pos.z); return { to: d > 0.5 ? [q.x, q.z] : null, v: d > 0.5 ? Math.min(1.9, 0.4 + d) : 0, face: heading(Math.PI + 0.1), look: at([0, 1.7, -19.5]) }; },
+    mate(dt) { if (busy) return { to: null, v: 0, face: heading(busy.to === 'home' ? Math.PI : 0), look: null }; if (!on) return null; const [x, z] = G.planOf(me.pos), s = Math.sign(x) || 1, q = P3([clamp(x + (Math.abs(x) > 4 ? -s : s) * 0.95, -5.4, 5.4), 0, clamp(z - 0.7, -18.2, -13.4)]), d = Math.hypot(q.x - partner.pos.x, q.z - partner.pos.z); return { to: d > 0.5 ? [q.x, q.z] : null, v: d > 0.5 ? Math.min(1.9, 0.4 + d) : 0, face: heading(Math.PI + 0.1), look: at([0, 1.7, -19.5]) }; },
     step(dt) {
-      if (S.way && !made) M.open(false); if (!made) return; const { x, z, zAt } = across(), d = Math.abs(z - zAt), room = Math.hypot(me.pos.x - G.lab.x, me.pos.z - G.lab.z) < 60; if (lit && !busy) light += ((on ? 1 : 0.3) - light) * (1 - Math.exp(-dt * 0.7));
+      if (S.way && !made) M.open(false); if (!made) return; if (first && (first.t += dt) > R.first.secs) first = null; const { x, z, zAt } = across(), d = Math.abs(z - zAt), room = Math.hypot(me.pos.x - G.lab.x, me.pos.z - G.lab.z) < 60; if (lit && !busy) light += ((on ? 1 : 0.3) - light) * (1 - Math.exp(-dt * 0.7));
       // (the skin and its letters only for an eye on the same side of it as you are: just through it the view is still behind it, and would see nothing but its back)
       const [cx, cz] = G.planOf(camera.position), inner = cz > made.film.zAt(clamp(cx, -5.9, 5.9), 1.4); faced += ((inner !== on ? 1 : 0) - faced) * (1 - Math.exp(-dt * 14));
-      if (S.way) made.F.set({ r: on ? 0 : reach, k: room ? light : 0 }); if (S.way || on) made.film.set({ k: room ? clamp(light * 3.4) * faced : 0, ...seenThrough(), push: busy ? ss(busy.t / 0.4) * 0.8 : 0.25 * clamp(1 - d / 2.5) });
+      hold(dt); if (S.way) made.F.set({ r: on ? 0 : reach, k: room ? light : 0 }); if (S.way || on) made.film.set({ k: room ? clamp(light * 3.4) * faced : 0, ...seenThrough(), push: busy ? ss(busy.t / 0.4) * 0.8 : 0.25 * clamp(1 - d / 2.5) });
       if (S.way && !busy && was && Math.abs(x) < 5.95 && Math.abs(me.pos.y - G.lab.y) < 0.6) { const side = on ? -1 : 1; if ((on ? z > zAt - 0.42 : z < zAt + 0.42) && (was[1] - zAt) * side > 0.3) go(); if (!on && d < 6) gatherCrowd(); } was = busy ? null : [x, z];
       if (S.way && room && !on) sounds.keep('home way', 'lab hums', { at: humAt, k: 0.5 });
-      if (busy) { busy.t += dt; veil = busy.done ? 1 - ss((busy.t - busy.done) / 0.9) : ss(busy.t / 0.38); if (!busy.done && busy.t > 0.42) { timed(swap); busy.done = busy.t; } if (busy.done && busy.t - busy.done > 0.9) { busy = null; veil = 0; } } over.material.uniforms.uK.value = veil; over.material.uniforms.uT.value += dt; const w = Math.max(veil, wash); over.material.uniforms.uK.value = w; over.visible = w > 0.002; made.names.forEach((p, i) => { p.show(!busy && lit && S.way && (i === 1) === on && faced > 0.5 && d < 9); p.update(dt); });
+      if (busy) { busy.t += dt; veil = busy.done ? 1 - ss((busy.t - busy.done) / 0.9) : ss(busy.t / 0.38); if (!busy.done && busy.t > 0.42) { timed(swap); busy.done = busy.t; } if (busy.done && busy.t - busy.done > 0.9) { busy = null; veil = 0; } } over.material.uniforms.uK.value = veil; over.material.uniforms.uT.value += dt; const w = Math.max(veil, wash); over.material.uniforms.uK.value = w; over.visible = w > 0.002; 
+      // (letters are never seen from behind: from there they are not drawn at all)
+      made.names.forEach((p, i) => { const own = i === 1; p.show(!busy && lit && S.way && own === on && d < 9); p.update(dt); if ((cz - p.group.position.z) * (own ? -1 : 1) < 0.05) p.group.visible = false; });
       if (on) { const E = people.headOf(me, V).clone(); for (const s of crowd) person(s, dt, E); if (!busy || busy.done) { slideT += dt; if (slidesAt >= 0 && slidesAt < cards.length - 1 && slideT > R.slide) next(); if (slideT > 2 && !homeSeen) { homeSeen = true; owed.push(ofHome); } }
         // (nobody walks through anybody)
         for (const P of [me, partner]) for (const s of crowd) { const q = s.c.root.position, dx = P.pos.x - q.x, dz = P.pos.z - q.z, d = Math.hypot(dx, dz); if (d < 0.52 && d > 1e-3) { P.pos.x += dx / d * (0.52 - d); P.pos.z += dz / d * (0.52 - d); } } }

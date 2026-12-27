@@ -17,15 +17,17 @@ import { tick, makeWave, makeTear, makeWords } from './homelight.js?v=1';
 import { makeFace } from './face.js?v=1';
 import { makeJobs } from './homejobs.js?v=1';
 import { makeRoom } from './homeroom.js?v=1';
-import { has } from '../../labs/holo-ui/type.js?v=2';
+import { has } from '../../labs/holo-ui/type.js?v=3';
+import { SCREEN } from '../../labs/wormhole/onpeople.js?v=4';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 export async function make(G) {
   const { scene, camera, canvas, input, me, partner, people, view, ways, walls, carry, gather, sounds, building: lab, address, floor } = G, H = HOME, P3 = G.worldOf, touch = () => !!input.touch, upright = () => innerWidth < innerHeight, day = () => ({ day: carry.needs.day, hour: G.isle.hour });
   const S = tidy(G.had), front = new THREE.Scene(), world = new THREE.Group(); world.name = 'the way home'; scene.add(world);
   // ── the power ──
-  const given = address.has('power') ? Math.max(0, Math.round(+address.get('power') || 0)) : null, made = () => { if (given != null) return given; const P = G.of.power; if (!P) return 0; const m = typeof P.made === 'function' ? P.made() : P.made; return Math.floor(+m || 0); };
-  const running = () => (given != null ? given >= H.power.desk : !!G.of.power?.on?.('radio'));
+  const given = address.has('power') ? Math.max(0, Math.round(+address.get('power') || 0)) : null, made = () => (G.of.power ? Math.floor(G.of.power.made()) : given || 0);
+  // (it has a switch of its own on the power board; whoever comes to it while it is off, and there is power left, switches it on here. With ?power=N it is on from the start)
+  const running = () => (G.of.power ? G.of.power.on('radio') : (given || 0) >= H.power.desk), fits = () => !running() && G.of.power?.short?.('radio') === 0; let tried = given == null;
   { const T = address.get('home') || '', d = carry.needs.day; if (T) S.door = true; if (/^sent|^job|^free|^open/.test(T)) S.sent ||= { id: 'pizza', text: 'SEND PIZZA', day: d - 1 }; if (/^job|^free|^open/.test(T)) { S.read = true; S.job = T.startsWith('job') ? clamp(+T.slice(4) || 0, 0, JOBS.length) : JOBS.length; } if (T === 'open') S.way = true; }
 
   // ── where things are ── the desk's own directions: `out` from the machine to whoever sits at it, `side` to their right
@@ -50,9 +52,11 @@ export async function make(G) {
   const cam = { k: 0, on: false, pos: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 60, to: { pos: eyeAt, look: lightAt, fov: 56 }, fresh: true }, Q = new THREE.Quaternion(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), baseFov = () => (upright() ? 80 : 66);
   const fovOf = (what) => H.view.fov[what][upright() ? 1 : 0], low = plan(D.stand - H.view.page, 0, H.view.low), look = (what, at = low, from = eyeAt) => { cam.to = { pos: from, look: at, fov: fovOf(what), what }; };
   function eye(dt) {
+    // (just through the way home: the view stands in the room, on you and on whoever waits; then it goes behind you)
+    const F = J ? null : room.firstView(); if (F) { cam.on = true; cam.to = { pos: F.pos, look: F.look, what: 'home' }; if (F.fresh) { cam.k = 1; cam.fresh = true; } } else if (cam.to.what === 'home' && !J) cam.on = false;
     cam.k = clamp(cam.k + (cam.on ? dt : -dt) / H.view.secs); if (cam.k <= 0) { if (!cam.fresh) { cam.fresh = true; camera.fov = baseFov(); camera.updateProjectionMatrix(); } return; }
     toward(cam.to.pos, cam.to.look, Q); const f = fovOf(cam.to.what || 'page'); if (cam.fresh) { cam.fresh = false; cam.pos.copy(cam.to.pos); cam.q.copy(Q); cam.fov = f; } else { const r = 1 - Math.exp(-dt * 2.6); cam.pos.lerp(cam.to.pos, r); cam.q.slerp(Q, r); cam.fov += (f - cam.fov) * r; }
-    const k = ss(cam.k), b = baseFov(), fov = b + (cam.fov - b) * k; camera.position.lerp(cam.pos, k); camera.quaternion.slerp(cam.q, k); if (Math.abs(camera.fov - fov) > 1e-3) { camera.fov = fov; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(); ghost(me.c, Math.min(view.body, 1 - ss(cam.k * 1.6)));
+    const k = ss(cam.k), b = baseFov(), fov = b + (cam.fov - b) * k; camera.position.lerp(cam.pos, k); camera.quaternion.slerp(cam.q, k); if (Math.abs(camera.fov - fov) > 1e-3) { camera.fov = fov; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(); ghost(me.c, cam.to.what === 'home' ? Math.max(view.body, k) : Math.min(view.body, 1 - ss(cam.k * 1.6)));
   }
 
   // ── what is going on ── J: { kind: 'page' | 'slides' | 'crack' | ... }, or null: you are your own
@@ -110,6 +114,7 @@ export async function make(G) {
   const answer = () => ANSWER.map((s) => (s.also ? ALSO[S.sent?.id] || ALSO.own : s)), read = () => slides([...answer(), { ...JOBS[0].ask, face: true }], () => { S.read = true; G.saved(); crack({ words: null, gift: 'photo', then: () => { jobs.give('photo', true); slides([{ big: GIFTS.photo.name, lines: [GIFTS.photo.does], picture: jobs.gifts.photo }], () => page()); } }); }), again = (id) => { const j = JOBS.find((q) => q.id === id), list = id === 'first' ? answer() : id === 'stays' ? STAYING : j ? [j.ask, j.thanks] : null; if (list) slides(list.map((s) => ({ ...s, face: true })), () => page('letters')); };
   function use(t) {
     if (t.kind === 'home door') { S.door = true; lab.openDoor('machine', true); sounds.play('pushed', { at: V.copy(doorAt).setY(doorAt.y + 1.1).clone() }); G.saved(); return; }
+    if (!running()) { if (!fits() || !G.of.power.want('radio', true)) { sounds.play('switch', { at: deskAt }); carry.word(`The radio desk needs ${H.power.desk} power`, 3); return; } }
     const s = step(); if (s === 'calling') return read(); page(); const miss = s === 'quiet' && SUM.short(made(), H.power.message); if (miss && gather.math && S.asked !== carry.needs.day + ':' + made()) J.asks = 1.5;
   }
 
@@ -130,7 +135,7 @@ export async function make(G) {
   const jobs = makeJobs({ G, S, world, front, saved: () => G.saved() }), near = (x, z, p) => Math.hypot(x - p.x, z - p.z), door = () => ({ kind: 'home door', id: 'machine door', x: doorAt.x, z: doorAt.z, r: 0.5, reach: H.door.reach, last: 0, use: true, by: M }), deskThing = () => ({ kind: 'radio desk', id: 'radio desk', x: deskAt.x, z: deskAt.z, r: 0.55, reach: D.reach, last: -0.2, use: true, by: M });
   const M = {
     use, here(p, out) { if (J || !lab.S.after) return; const [px, pz] = G.planOf(me.pos); if (!S.door && near(doorAt.x, doorAt.z, p) < 3.4 && pz < -5.8) out.push(door()); if (Math.abs(px) < 6 && Math.abs(pz) < 6 && near(deskAt.x, deskAt.z, p) < 3.2) out.push(deskThing()); jobs.here(p, out, M); },
-    sign(t, s) { if (t.kind === 'home door') { s.text = 'Open the door'; s.at = V.copy(doorAt).setY(doorAt.y + 1.25).clone(); return s; } if (t.job || t.gift) return jobs.sign(t, s); s.at = plan(0.1, 0, 1.32); if (!running()) { s.text = 'Needs power: ' + H.power.desk; s.dull = true; } else s.text = step() === 'calling' ? 'Answer the radio' : 'Radio desk'; return s; },
+    sign(t, s) { if (t.kind === 'home door') { s.text = 'Open the door'; s.at = V.copy(doorAt).setY(doorAt.y + 1.25).clone(); return s; } if (t.job || t.gift) return jobs.sign(t, s); s.at = plan(0.1, 0, 1.32); if (!running() && fits()) s.text = 'Switch on the radio'; else if (!running()) { s.text = 'Needs power: ' + H.power.desk; s.dull = true; } else s.text = step() === 'calling' ? 'Answer the radio' : 'Radio desk'; return s; },
     get busy() { return !!J || room.busy; },
     before(dt, o, push) {
       const go = room.before(dt, o); if (go) return go; if (!J) return null; if (push && J.t > 0.5 && (J.kind === 'page' || J.kind === 'ask' || (J.kind === 'slides' && !J.held)) && typing == null) { rise(); return o; }
@@ -141,14 +146,14 @@ export async function make(G) {
   const room = makeRoom({ G, S, world, front, fill }); jobs.gifts.board(false); gather.more.push(M);
 
   let called = 0, blink = 0; const home = {
-    S, room, jobs, get busy() { return !!J || room.busy || room.inside; }, get at() { return J; }, page, press, use, power: { made, running }, desks: () => desks, cam, tear, step: null, crack, lab,
+    glow: 1, S, room, jobs, get busy() { return !!J || room.busy || room.inside; }, get at() { return J; }, page, press, use, power: { made, running }, desks: () => desks, cam, tear, step: null, crack, lab,
     keys() {
       if (room.inside && !J) { if (input.tap('KeyE') | input.tap('Enter') | input.tap('Space')) room.next(); for (const k of ['KeyB', 'KeyM']) input.tap(k); return; } if (!J) return; const go = input.tap('KeyE') | input.tap('Enter') | input.tap('Space'), out = input.tap('Escape'); if (J.kind === 'ask') return; for (const k of ['KeyV', 'KeyI', 'KeyM', 'KeyP', 'KeyB', 'Tab']) input.tap(k); if (J.kind === 'crack' || J.kind === 'way') return;
       if (J.kind === 'slides') { if (go) on(); else if (out && !J.held) rise(); return; } if (out) { if (typing != null) { typing = null; showPage(); } else if (J.page && J.page !== 'main') page(); else rise(); return; }
       for (let i = 1; i <= 9; i++) if (input.tap('Digit' + i) | input.tap('Numpad' + i)) { const id = desks.pick(i); if (id) return press(id); } for (const [k, d] of [['ArrowDown', 1], ['ArrowUp', -1], ['ArrowRight', 1], ['ArrowLeft', -1]]) if (input.tap(k)) desks.move(d); if (go) { const id = desks.lit; if (id) press(id); else if (!desks.content?.options.length && J.t > 0.4) rise(); }
     },
     step(dt) {
-      tick(dt); const s = step(), lit = running(), call = s === 'calling' && lit, p = me.pos, d = near(deskAt.x, deskAt.z, p), inside = d < 14; blink += dt; lamp.value += ((lit ? 1.5 + (call ? 1.4 * Math.max(0, Math.sin(blink * 5)) : 0) : 0) - lamp.value) * (1 - Math.exp(-dt * 6)); wave.set({ on: lit ? (J && J.kind !== 'page' ? 0.25 : 1) : 0, call: call ? 1 : 0 });
+      tick(dt); if (!tried && G.of.power?.B?.users?.has('radio')) { tried = true; G.of.power.want('radio', true); } const s = step(), lit = running(), call = s === 'calling' && lit, p = me.pos, d = near(deskAt.x, deskAt.z, p), inside = d < 14; blink += dt; lamp.value += ((lit ? 1.5 + (call ? 1.4 * Math.max(0, Math.sin(blink * 5)) : 0) : 0) - lamp.value) * (1 - Math.exp(-dt * 6)); { const at = inside && lab.S.after ? H.glow.k * lamp.value / 1.5 + (call ? H.glow.call * Math.max(0, Math.sin(blink * 5)) : 0) : 0, q = H.glow.at; SCREEN.value.set(D.at[0] + sn * q[0] + cs * q[1], q[2], D.at[1] + cs * q[0] - sn * q[1], at * home.glow); } wave.set({ on: lit ? (J && J.kind !== 'page' ? 0.25 : 1) : 0, call: call ? 1 : 0 });
       if (lit && inside && J?.kind !== 'crack' && J?.kind !== 'way') sounds.keep('home radio', 'radio', { at: deskAt, k: J ? 0.35 : call ? 1 : 0.8 }); if (call && d < 60 && (called -= dt) <= 0) { called = 45; carry.word('The radio is calling', 4); sounds.say?.('did you hear that', { at: partner.pos }); }
       if (d < 9 && (s === 'calling' || J)) comeFace();
       if (J) { J.t += dt; if (J.kind === 'crack') cracks(dt); else if (J.kind === 'way') ways2(dt); else if (J.kind === 'page') { if (quiet > 0) quiet -= dt; showPage(); if (J.asks && (J.asks -= dt) <= 0) { J.asks = 0; const have = made(); question(SUM.more({ have, need: H.power.message, grade: G.grade() }), () => { S.asked = carry.needs.day + ':' + have; G.saved(); page(); }); } } }

@@ -7,7 +7,7 @@
 //   makeFill(geometry, ball)    the rooms that are gone, drawn in light outside of the ball: F.set({ r: how far out the light has got, k })
 //   makeFilm(ball)              the ball's own skin where one walks through it: S.set({ k, picture })
 import * as THREE from 'three';
-import { strokes, widthOf } from '../../labs/holo-ui/type.js?v=2';
+import { strokes, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { HOME } from './rules_home.js?v=1';
 
 const ADD = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide };
