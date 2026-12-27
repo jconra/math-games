@@ -516,6 +516,17 @@ Animals that do more about people than look up at them.
 - `ballista.js` a building like any other (`stations.js`); his model in pieces that move is `assets/built/ballista.glb`, made by one script from the model as he sent it
 - For other systems, `G.of.weapons`: `thrust({ x, y, z }, on)` a stab with both hands at one spot (a fish), never at an animal, on Friendly too; `aiming`; `charge` `{ left, most }` of the gauss gun or null, `fill()`; `stop()`; `ball.job` somebody stands at a ballista
 - To look at it: `?at=out&quick&give=spear:1,bow:1,arrow:20&scare=adventure&built=ballista:4:20`; `&aimkind=above` holds one kind of question (`count`, `marks`, `steps`, `tens`, `left`, `reach`, `above`, `clicks`, `charge`, `cm`, `part`, `table`, `between`)
+## Old bones, and armour made of them
+
+One system, `armour.js` (a line in `systems.js`); every number is in `rules_armour.js`, stand-ins till the game's maker says.
+- `oldbones.js` skeletons long dead, half sunk, moss at their edges, single bones around each. Where they lie is a list made by rule, never by hand: `node mathozoic-island/tools/bone_sites.mjs` (two or three within a few minutes' walk of each landing place,
+  in the clear, 1.5 m over the sea, off the paths of the lab). Loaded only when you come near one. The single bones are picked up by `loose.js` like stones; what is taken is in the save
+- Helmet, chest plate, bracers, kilt are goods like any others (`rules_things.js`: `use: 'wear'`), made at the bench. **What you wear stays in its slot**: it weighs what it weighs, and anything no longer with you is no longer worn. `G.of.armour`: `on` a Set of ids, `wear(id)` on or off, `takes(who)` what is left of a blow (1 with nothing on)
+- `armourfit.js` puts his plates on a crew kit body, any of the five and any head: `const D = dressing(c, await loadArmour())`, `D.readying(list)` a generator that gets it ready a slice at a time, `D.wear(list)`, `D.step(dt)` each frame while the kilt is on.
+  Plates stay stiff: each goes with one bone; the kilt's eight hang from their upper edge, are pushed by the thighs, and lie along a thigh that is lifted (sitting, riding). The cloth under a plate is drawn in, the hair goes while the helmet is on. Numbers for the fit: `FIT`, `HANG`
+- `assets/armour/*.glb` his models, made smaller, not changed; `inside.json` how much room each has inside
+- To look at it: `?at=out&quick&give=bonehelmet:1,bonechest:1,bonebracers:1,bonekilt:1`, then I and Wear; `?give=bone:22,rope:6&built=bench:4:21` to make it
+
 ## Your partner, asked for help
 
 O anywhere, E beside them, or a tap on the marker over them: a small sheet of light with what can be asked. They answer aloud and go, with their own hands, until told otherwise; the marker says what they are at.
