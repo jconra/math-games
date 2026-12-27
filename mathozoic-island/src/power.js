@@ -34,7 +34,7 @@ export async function make(G) {
     if (id === 'message' && on) { sent = true; lab('home'); } for (const f of heard) try { f(id, on, why); } catch (e) { console.error(e); } board.changed();
   }
   const P = {
-    B, left: () => B.left, made: () => B.made, used: () => B.used, on: (id) => B.on(id), wants: (id) => B.wants(id), short: (id) => { const w = B.why(id); return typeof w === 'number' ? w : 0; },
+    had, B, left: () => B.left, made: () => B.made, used: () => B.used, on: (id) => B.on(id), wants: (id) => B.wants(id), short: (id) => { const w = B.why(id); return typeof w === 'number' ? w : 0; },
     want(id, yes = true) { const was = B.on(id), ok = B.want(id, yes); if (ok) { if (was !== B.on(id)) tell(id, B.on(id), 'switch'); board.changed(); G.saved(); wait = 0.4; } return ok; },
     uses(u, gone) { const id = u.id ?? u; if (gone === null) { const was = B.on(id); B.uses(id, null); at.delete(id); if (was) tell(id, false, 'gone'); } else { B.uses(id, u); if (u.at) at.set(id, u.at); } board.changed(); },
     makes(m, gone) { const id = m.id ?? m, was = B.made; B.makes(id, gone === null ? null : m); if (B.made !== was) { wait = Math.min(wait, 0.35); board.changed(); } },
@@ -63,7 +63,7 @@ export async function make(G) {
     if (B.on('lamps') && L.waking?.level('control') > 0.5) { const m = Math.floor((G.isle.hour ?? 0) * 60); if (m !== minute) { minute = m; L.tell(G.isle.hour); } } else minute = -1;
     board.step(dt);
   }
-  return Object.assign(P, { keys: () => board.keys(), step, above: () => wheels?.above(), draw: (r) => board.draw(r), get busy() { return board.busy; }, plain: () => ({ budget: B.plain(), asked: { day: seen.day, keys: [...seen.keys] }, sent }) });
+  return Object.assign(P, { keys: () => board.keys(), step, above: () => wheels?.above(), draw: (r) => board.draw(r), get busy() { return board.busy; }, plain: () => ({ budget: B.plain(), asked: { day: seen.day, keys: [...seen.keys] }, sent, ...(crank?.plain() || {}) }) });
 }
 // (what each building that uses power is called on the board, and its figure: for whoever joins the standing ones)
 export const joins = (id, kind, at) => ({ id, name: BUILDINGS[kind].name, uses: BUILDINGS[kind].uses, look: kind, at });
