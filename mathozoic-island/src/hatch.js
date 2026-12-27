@@ -28,7 +28,7 @@ export function makeHatch(G, { I, L, babies, done }) {
   function begin(b) { if (J) return; calls.delete(b); const s = shell(b), e = s.e; J = { b, ...s, t: 0, id: 0, wait: false, hits: new Set(), kind: e.kind, form: e.form, sex: e.sex ?? 1, token: e.token || `${e.kind}-${Date.now().toString(36)}-${++token}`, k: 0, h: s.yaw }; e.token = J.token; }
   // (it comes out: the island makes it, and from then on it is where this says)
   function born() { const p = I.front(J.b); isle.nests.hatch({ token: J.token, kind: J.kind, form: J.form, sex: J.sex, x: mix(J.b.x, p.x, 0.8), z: mix(J.b.z, p.z, 0.8), heading: J.yaw, who: 0 }); }
-  function hatched(id) { const s1 = babies.first(J.kind); J.id = id; J.s1 = s1; J.s0 = s1 * babies.tight(J.kind); J.q = babies.hold(id, { x: J.at.x, y: J.at.y - 0.5, z: J.at.z, h: J.yaw, v: 0, off: true, mood: 'idle', play: { clip: 'Curl', t: 0, k: 1 } }, J.s0); babies.wet(id, 1); J.off = new THREE.Vector3(0, 0.03, 0.04); }
+  function hatched(id) { const s1 = babies.first(J.kind); J.id = id; J.s1 = s1; J.s0 = s1 * babies.tight(J.kind); J.q = babies.hold(id, { x: J.at.x, y: J.at.y - 0.5, z: J.at.z, h: J.yaw, v: 0, off: true, mood: 'idle', play: { clip: 'Curl', t: 0, k: 1 } }, J.s0); babies.wet(id, 1); J.off = new THREE.Vector3(0, 0.1, 0.3); /* (its mouth from its place, for each of its own size) */ }
   const once = (at, k, f) => { if (J.t >= at && !J.hits.has(k)) { J.hits.add(k); f(); } }, len = (clip) => { const B = isle.bodies.get(J.id)?.body; return B?.M.clips[clip]?.duration || 2; };
 
   function step(dt) {
@@ -49,11 +49,11 @@ export function makeHatch(G, { I, L, babies, done }) {
   }
   // where it is, how it lies, how big it is, moment by moment
   function body(dt, t) {
-    const { q, at, b } = J, B = isle.bodies.get(J.id)?.body, lie = len('LieDown'), out = smooth(part(t, CUE.burst + 0.1, CUE.burst + 1.5)), size = mix(J.s0, J.s1, smooth(part(t, CUE.burst, CUE.burst + 2.6))); babies.size(J.id, size); J.long = babies.hatchLong(J.kind) * size; const low = J.long * E1(J.kind);
+    const { q, at, b } = J, B = isle.bodies.get(J.id)?.body, lie = len('LieDown'), out = smooth(part(t, CUE.burst + 0.1, CUE.burst + 1.5)), size = mix(J.s0, J.s1, smooth(part(t, CUE.burst, CUE.burst + 2.6))) * (t < CUE.hole - 0.05 ? 0.03 : 1); /* (nothing of it may come through a whole shell) */ babies.size(J.id, size); J.long = babies.hatchLong(J.kind) * size; const low = J.long * E1(J.kind);
     if (t < CUE.lift) {
       // (in the shell: its snout goes to the hole, out of it, back a little, out again; the rest of it stays behind the shell)
-      const m = B && isle.taming.mouth.at(B); if (m) J.off.lerp(W.set(m[0] - B.o.position.x, m[1] - B.o.position.y, m[2] - B.o.position.z), 1 - Math.exp(-dt * 8)); const sn = smooth(part(t, CUE.snout, CUE.snout + 0.7)), nod = 0.012 * Math.sin((t - CUE.snout) * 5.2) * sn, hole = J.S.hole(V), dir = W.copy(hole).sub(at).normalize(), reach = mix(-0.055, 0.03, sn) * (J.E.wide / 0.16) + nod; hole.addScaledVector(dir, reach);
-      const x1 = hole.x - J.off.x, y1 = hole.y - J.off.y, z1 = hole.z - J.off.z, y2 = b.y + R.high + R.rim - 0.035 - low * 0.05; q.x = mix(x1, at.x, out); q.y = mix(y1, y2, out); q.z = mix(z1, at.z, out); q.h = J.yaw;
+      const m = B && isle.taming.mouth.at(B); if (m && J.was && Math.abs(J.was / size - 1) < 0.5) J.off.lerp(W.set(m[0] - B.o.position.x, m[1] - B.o.position.y, m[2] - B.o.position.z).divideScalar(J.was), 1 - Math.exp(-dt * 8)); J.was = size; const sn = smooth(part(t, CUE.snout, CUE.snout + 0.7)), nod = 0.012 * Math.sin((t - CUE.snout) * 5.2) * sn, hole = J.S.hole(V), dir = W.copy(hole).sub(at).normalize(), reach = mix(-0.055, 0.03, sn) * (J.E.wide / 0.16) + nod; hole.addScaledVector(dir, reach);
+      const x1 = hole.x - J.off.x * size, y1 = hole.y - J.off.y * size, z1 = hole.z - J.off.z * size, y2 = b.y + R.high + R.rim - 0.035 - low * 0.05; q.x = mix(x1, at.x, out); q.y = mix(y1, y2, out); q.z = mix(z1, at.z, out); q.h = J.yaw;
       // (curled; then up on its elbows, looking about)
       const c = len('Curl'); q.play = out < 1 ? { clip: 'LieDown', t: lie * 0.96, k: Math.max(0.001, out), from: { clip: 'Curl', t: c * 0.5 + 0.1 * Math.sin(t * 2.1) } } : { clip: 'LieDown', t: lie * (0.93 + 0.05 * Math.sin(t * 1.7)), k: 1 }; q.off = true; return;
     }
