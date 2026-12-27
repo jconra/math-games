@@ -18,7 +18,7 @@
 // rope's twist is Mathwood's (labs/buildings/parts.js ropeTexture), worked out in the shader.
 import * as THREE from 'three';
 import { wetThing } from './wet.js?v=2';
-import { LOOKS, GATE, LOGS, logsIn, postOf, lookOf, turnOf, railsFor } from './fence.js?v=4';
+import { LOOKS, GATE, LOGS, logsIn, postOf, lookOf, turnOf, railsFor } from './fence.js?v=5';
 import { GROUND_STEPS, morphBand } from './land.js?v=7';
 import { drawnHeight } from './jungle.js?v=9';
 import { barkIndex } from '../flora/lib/cells.js?v=50';
@@ -306,7 +306,7 @@ export function makeFencework({ L, land, group, flora, fine = 1, full = 26, grou
   // (the walls of stone, made when one is first planned or stands: until they are there a piece of one is known and nothing of it is drawn)
   let way = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('stones')) || 'fitted';          // (stonework.js WAYS; ?stones=slabs in the address, or the lab's window, shows another)
   const stones = new Map(), making = new Map(), wayOf = (p) => p.run.way || way; const idle = () => new Promise((ok) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(ok, { timeout: 120 }) : setTimeout(ok, 0)));
-  const quarry = (way) => { if (!making.has(way)) making.set(way, import('./stonework.js?v=2').then((m) => m.makeStones({ way, breathe: idle })).then((s) => { stones.set(way, s); for (const [p, r] of recs) if (r.look === 'stone' && wayOf(p) === s.way) draw(p); })); return making.get(way); };
+  const quarry = (way) => { if (!making.has(way)) making.set(way, import('./stonework.js?v=3').then((m) => m.makeStones({ way, breathe: idle })).then((s) => { stones.set(way, s); for (const [p, r] of recs) if (r.look === 'stone' && wayOf(p) === s.way) draw(p); })); return making.get(way); };
   function setGround(t) { Yg = (GROUND_STEPS[t] || GROUND_STEPS.normal).map((s) => drawnHeight(L, s[1])); } setGround(ground);
   // (one piece laid out: its own things by its own moment, a post it shares by the first of the two)
   function lay(p, q, half = 0) {

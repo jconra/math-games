@@ -9,8 +9,8 @@ import { drawFrame, drawButton, drawTab, drawSlot, outline, glow, INK } from '..
 import { write, widthOf, fitted } from '../../labs/holo-ui/type.js?v=3';
 import { BUILD } from '../../labs/holo-ui/items.js?v=5';
 import { apart, headingOf } from '../../labs/dino/footprint.js?v=1';
-import { BUILDINGS } from './rules_things.js?v=3';
-import { a as an, word } from './say.js?v=2';
+import { BUILDINGS } from './rules_things.js?v=4';
+import { a as an, word } from './say.js?v=3';
 import { lightOf, footOn } from './glow.js?v=1';
 import { reason, snapped, nameOn } from './spot.js?v=2';
 
@@ -55,22 +55,22 @@ export function makePlacing(S) {
     point(p, s) { snap = !!s; hot = p && (tool === 'away' || (!pick && !held)) ? over(p) : null; putAt(p); look(); },
     click(p, touch) {
       const b = over(p); if (tool === 'away') { if (!b) { const q = isle.planted?.near(p[0], p[1], 0.3).sort((m, n) => Math.hypot(m.x - p[0], m.z - p[1]) - Math.hypot(n.x - p[0], n.z - p[1]))[0]; if (q && isle.planted.take(q.id)) { heard('piece down'); G.saved(); look(); } return; } const no = S.away(b); if (no) tell(no); else { heard('piece down'); tool = recs.size ? tool : null; hot = null; } look(); return; }
-      if (held) { putAt(p); if (S.move(held, at[0], at[1], turn)) { heard('post marked'); held = null; hang(null); at = null; } look(); return; }
-      if (pick) { const K = kinds.get(pick); if (needs(K)) return; if (b && !b.built && touch) { turnIt(b); return; } putAt(p); if (S.place(pick, at[0], at[1], turn)) heard('post marked'); look(); return; }
+      if (held) { putAt(p); if (S.move(held, at[0], at[1], turn)) { heard('light set'); held = null; hang(null); at = null; } look(); return; }
+      if (pick) { const K = kinds.get(pick); if (needs(K)) return; if (b && !b.built && touch) { turnIt(b); return; } putAt(p); if (S.place(pick, at[0], at[1], turn)) heard('light set'); look(); return; }
       if (b && !b.built) { held = b; turn = b.turn; hot = null; heard('lifts'); hang(b.kind); look(); }
     },
     press(id) {
       if (id === 'tab:build' || id === 'tab:fence') return id === 'tab:build'; if (id.startsWith('kind:')) { const k = id.slice(5); held = null; tool = null; pick = pick === k ? null : k; hang(pick && !needs(kinds.get(pick)) ? pick : null); at = null; look(); return; }
       if (id === 'turn') P.turn(); if (id === 'away') { tool = tool === 'away' ? null : 'away'; pick = held = null; hang(null); look(); }
     },
-    turn() { if (!(pick || held)) { if (hot && !hot.built) turnIt(hot); return; } turn = (turn + 1) % 4; look(); }, 
+    turn() { if (!(pick || held)) { if (hot && !hot.built) turnIt(hot); return; } turn = (turn + 1) % 4; heard('light set'); look(); }, 
     lay, step(dt) {
       if (saidT > 0 && (saidT -= dt) <= 0) page.dirty = true; tabs.show(base.open); page.show(on && base.open); if (base.open) base.plan.panel.show(!on); if (!base.open) { label.show(false); hang(null); } tabs.update(dt); page.update(dt);
       const K = on && base.open ? showing() : null; if (ghost && ghost.light) { const v = !!K && ghost.id === K.id; if (v) { const q = { id: 'new', x: at[0], z: at[1], turn, w: K.w, d: K.d }, key = [q.x, q.z, turn].join(); if (key !== ghost.key) { ghost.key = key; const s = S.seatOf(K, q); ghost.light.group.position.set(q.x, s.y, q.z); ghost.light.group.rotation.y = headingOf(q); ghost.light.seat(s.y, K.tall); ghost.foot.lay(q); ghost.y = s.y; } const hue = now && !now.ok ? 'barred' : 'fits'; ghost.light.set({ k: 1.35, hue }); ghost.foot.set({ k: 1.3, hue }); } else { ghost.light.set({ k: 0 }); ghost.foot.set({ k: 0 }); } }
       const t = K && now && !now.ok ? reason(now.why) : ''; if (t && t !== label.text) { label.text = t; label.size(widthOf(t, 11) + 30, 26); label.dirty = true; } label.show(!!t); if (t) { const cam = G.camera, g = label.group, up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion); g.position.set(at[0], (ghost?.y ?? isle.heightAt(at[0], at[1])) + K.tall, at[1]); const s = 2 * cam.position.distanceTo(g.position) * Math.tan(cam.fov * Math.PI / 360) / carry.A.H; g.quaternion.copy(cam.quaternion); g.scale.setScalar(s); g.position.addScaledVector(up, 34 * s); } label.update(dt);
     },
   };
-  function turnIt(b) { const t = (b.turn + 1) % 4; if (S.can(b.kind, b.x, b.z, t, b.id).ok && S.move(b, b.x, b.z, t)) heard('post marked'); else tell('No room to turn it'); look(); }
+  function turnIt(b) { const t = (b.turn + 1) % 4; if (S.can(b.kind, b.x, b.z, t, b.id).ok && S.move(b, b.x, b.z, t)) heard('light set'); else tell('No room to turn it'); look(); }
   function tell(t) { said = t; saidT = 2.4; page.dirty = true; }
   // (what is by the lab counts for what you have, wherever the pointer is)
   S.placeAt = (p) => p || [G.lab.x, G.lab.z];

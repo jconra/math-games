@@ -8,15 +8,15 @@ import * as THREE from 'three';
 import { Maker, T, modelOf, solidMaterial } from '../../labs/holo-ui/items.js?v=5';
 import { add, fits as roomFor } from '../../labs/holo-ui/logic.js?v=8';
 import { apart } from '../../labs/dino/footprint.js?v=1';
-import { BUILDINGS, RECIPES } from './rules_things.js?v=3';
+import { BUILDINGS, RECIPES } from './rules_things.js?v=4';
 import { MINER as R } from './rules_miner.js?v=1';
 import { standAt, late, spotAt, tick, heap } from './minerwork.js?v=1';
-import { askTake } from './minersum.js?v=1';
+import { askTake } from './minersum.js?v=2';
 import { load, still, makeBody, REST } from './minerbody.js?v=1';
 import { real, plank } from './kinds.js?v=2';
-import { listOf } from './batch.js?v=2';
+import { listOf } from './batch.js?v=3';
 import { hop, HOP } from './hop.js?v=1';
-import { word } from './say.js?v=2';
+import { word } from './say.js?v=3';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 }, BOX = { x: -0.6, z: 0.12, w: 0.74, d: 1.16, h: 0.44 }, SIZE = { ore: 0.2, copperore: 0.2, sulfur: 0.17 }, DUST = { iron: [[0.58, 0.45, 0.39], [0.42, 0.2, 0.12]], copper: [[0.52, 0.61, 0.57], [0.32, 0.5, 0.42]], sulfur: [[0.74, 0.7, 0.5], [0.75, 0.68, 0.35]] };
 const of = BUILDINGS.miner.of, some = (a, b) => a + Math.random() * (b - a);
@@ -67,8 +67,8 @@ export async function make(G) {
     if (M.state === 'wakes') { if (M.t < 0.75) { M.want[3] = -0.25; M.spins = 18; } if (M.t <= 0) next(b, s); return; }
     if (M.state === 'comes') { if (M.t <= 0 || M.tip.distanceTo(M.goal) < 0.03) { M.deep += some(0.01, 0.025); back(b, -Math.min(0.1, M.deep)); M.rate = some(9, 16); M.spins = 34; go(M, 'in', some(0.45, 1.7)); M.hit = false; M.puff = 0; M.want[0] = 0.045; } return; }
     if (M.state === 'in') {          // (the dust drifts off the face; so little that the bit is seen turning in it)
-      const p = [M.spot.x, M.spot.y, M.spot.z], { f } = frame(b), g = floor(M.x - f[0] * 0.8, M.z - f[1] * 0.8), B = isle.felled?.bits; if (!M.hit) { if ((M.tip.x - p[0]) * f[0] + (M.tip.z - p[2]) * f[1] > 0.012) { if (M.t < 0.2) M.t = 0.2; return; } M.hit = true; sounds.play('dig', { at: M.tip.clone() }); B?.puff({ at: [p[0] + f[0] * 0.16, p[1], p[2] + f[1] * 0.16], r: 0.11, n: 2, colour: dust, chips: 6, chip, ground: g, push: 0.3 }); }
-      M.bite = 1; if ((M.puff -= dt) <= 0) { M.puff = some(0.2, 0.5); B?.puff({ at: [p[0] + f[0] * 0.14, p[1] - 0.03, p[2] + f[1] * 0.14], r: 0.08, n: 1, colour: dust, chips: Math.random() < 0.6 ? 2 : 0, chip, ground: g, push: 0.16 }); back(b, -Math.min(0.1, M.deep + some(-0.012, 0.012))); }
+      const p = [M.spot.x, M.spot.y, M.spot.z], { f } = frame(b), g = floor(M.x - f[0] * 0.8, M.z - f[1] * 0.8), B = isle.felled?.bits; if (!M.hit) { if ((M.tip.x - p[0]) * f[0] + (M.tip.z - p[2]) * f[1] > 0.012) { if (M.t < 0.2) M.t = 0.2; return; } M.hit = true; B?.puff({ at: [p[0] + f[0] * 0.16, p[1], p[2] + f[1] * 0.16], r: 0.11, n: 2, colour: dust, chips: 6, chip, ground: g, push: 0.3 }); }
+      M.bite = 1; sounds.keep?.(b.id + 'drill', 'drill grinds', { at: M.tip.clone() }); if ((M.puff -= dt) <= 0) { M.puff = some(0.2, 0.5); B?.puff({ at: [p[0] + f[0] * 0.14, p[1] - 0.03, p[2] + f[1] * 0.14], r: 0.08, n: 1, colour: dust, chips: Math.random() < 0.6 ? 2 : 0, chip, ground: g, push: 0.16 }); back(b, -Math.min(0.1, M.deep + some(-0.012, 0.012))); }
       if (M.t <= 0) { M.left--; back(b, some(0.05, 0.12)); M.rate = 6; M.spins = 9; M.want[0] = 0; go(M, 'out', some(0.22, 0.6)); if (M.left <= 0 && M.due > 0) { M.due--; falls(b, s); } } return;
     }
     if (M.state === 'out') { if (M.t <= 0) { if (M.left > 0) go(M, 'comes', 0); else { M.spins = 0; go(M, 'wait', Math.random() < 0.3 ? some(1.2, 2.4) : some(0.2, 0.9)); } } return; } if (M.t <= 0) next(b, s);
@@ -78,7 +78,7 @@ export async function make(G) {
     const M = b.body, { f, u, h } = frame(b), to = b.to(R.aside, 0, 0, V), dx = to.x - M.x, dz = to.z - M.z, d = Math.hypot(dx, dz), k = d > 0.0005 ? Math.min(1, 0.2 * dt / d) : 1; if (d > 1.5) { M.x = to.x; M.z = to.z; } else { M.x += dx * k; M.z += dz * k; } if (d > 0.002 || M.off) { M.off = d > 0.002; const [ox, oz] = [M.x - to.x, M.z - to.z]; b.obj.position.set(b.x + ox, b.y + (floor(b.x + ox, b.z + oz) - floor(b.x, b.z)), b.z + oz); }
     if (!M.tip) { rest(b); M.tip = M.goal.clone(); } M.tip.lerp(M.goal, 1 - Math.exp(-dt * M.rate)); M.points += (M.aim - M.points) * (1 - Math.exp(-dt * Math.min(5, M.rate)));
     const x = M.x + u[0] * M.sway[0] + f[0] * M.sway[1], z = M.z + u[1] * M.sway[0] + f[1] * M.sway[1], rx = M.tip.x - x, rz = M.tip.z - z, side = rx * u[0] + rz * u[1], ahead = -(rx * f[0] + rz * f[1]), over = clamp(side * 0.4, -0.13, 0.13), turn = -Math.atan2(side - over, Math.max(0.3, ahead + 0.19)), e = 1 - Math.exp(-dt * 4.5); M.want[2] = over; for (let i = 0; i < 4; i++) M.lean[i] += (((i === 3 ? (M.state === 'wakes' || M.state === 'look' ? (M.want[3] ?? 0) : turn) : M.want[i]) || 0) - M.lean[i]) * e;
-    M.pose(dt, { at: [x, z], turn: h, lean: M.lean, tip: M.tip, points: M.points, bite: M.bite, spins: M.spins, on: b.on ? 1 : 0 });
+    M.pose(dt, { at: [x, z], turn: h, lean: M.lean, tip: M.tip, points: M.points, bite: M.bite, spins: M.spins, on: b.on ? 1 : 0 }); if (M.put) sounds.play('robot steps', { at: M.put.at.clone() });
   }
 
   // ── a lump comes loose ── it falls before the rock, lies a moment, and goes over into the box as light
@@ -87,7 +87,7 @@ export async function make(G) {
   }
   function lumps(dt) {
     for (const L of loose) { L.step(dt); L.m.position.set(L.x, L.y, L.z); L.m.rotation.set(...L.turn); L.m.scale.setScalar(Math.max(0.001, L.size * Math.min(1, L.t / 0.09) * (L.gone > 0 ? Math.max(0, 1 - (L.gone += dt) / 0.22) : 1)));
-      if (!L.gone && L.t > HOP.lie + L.wait) { L.gone = 0.001; const b = L.b; S.fly([{ id: L.id, n: 1, from: new THREE.Vector3(L.x, L.y, L.z) }], () => heapAt(b, shown(b)), { done: () => { b.air = Math.max(0, (b.air || 0) - 1); sounds.play('stone laid', { at: heapAt(b, shown(b)) }); } }); } if (L.gone > 0.22) L.m.removeFromParent(); }
+      if (!L.gone && L.t > HOP.lie + L.wait) { L.gone = 0.001; const b = L.b; S.fly([{ id: L.id, n: 1, from: new THREE.Vector3(L.x, L.y, L.z) }], () => heapAt(b, shown(b)), { done: () => { b.air = Math.max(0, (b.air || 0) - 1); sounds.play('ore in box', { at: heapAt(b, shown(b)) }); } }); } if (L.gone > 0.22) L.m.removeFromParent(); }
     for (let i = loose.length; i--;) if (loose[i].gone > 0.22) loose.splice(i, 1);
   }
   // (what is to be seen in the box: all but the lumps that have not come down yet, or are on their way)

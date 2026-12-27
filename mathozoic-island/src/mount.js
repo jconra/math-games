@@ -11,8 +11,11 @@ import { Body, MeshoptDecoder } from '../../labs/dino/bodies.js?v=20';
 import { things, inside } from '../../labs/dino/walk.js?v=5';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { SEATS, PACKS, RIDE, TAME } from './rules_tame.js?v=2';
+import { makeTread } from './tread.js?v=1';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (t) => t * t * (3 - 2 * t), NONE = { x: 0, y: 0, mag: 0 };
+// (seconds from the leather's first sound to your weight in it: DINO — INTO THE SADDLE)
+const LANDS = 0.1;
 // HIS SADDLES as they lie in their files: `front` the way they face, `seat` where you sit [x, y] (y up), `hold` where the hands go [x, y, half apart], `foot` where the feet are under the seat, `wide`
 // the back it goes over, `kinds` the item in the pack
 export const SADDLES = {
@@ -43,7 +46,7 @@ export function steps(at, dt, { to = null, push = 0, run = false }, A, { can, sl
 }
 
 export function makeMount(G, S) {
-  const { isle, me, carry, gather, input, view, ways, sounds, floor, camera } = G, T = isle.tame, L = isle.L, V = new THREE.Vector3(), play = (n, at) => sounds.play(n, { at });
+  const { isle, me, carry, gather, input, view, ways, sounds, floor, camera } = G, T = isle.tame, L = isle.L, V = new THREE.Vector3(), play = (n, at, k = 1) => sounds.play(n, { at, k });
   // ── the ground it can walk: the same squares the simulation has ──
   const cellAt = (x, z) => { const i = Math.floor((x + L.world / 2) / L.cell), j = Math.floor((z + L.world / 2) / L.cell); return i < 0 || j < 0 || i >= L.n || j >= L.n ? -1 : j * L.n + i; }, lab = G.lab;
   const canOf = (A) => (x, z) => { const f = cellAt(x, z); if (f < 0 || L.kind[f] === 0 || L.kind[f] === 6 || L.slope[f] > (A.kg > 1000 ? 35 : A.kg > 100 ? 38 : 42)) return false; return Math.hypot(x - lab.x, z - lab.z) > lab.r + 1 + A.r + A.half * 0.5; }, slopeAt = (x, z) => { const f = cellAt(x, z); return f < 0 ? 0 : L.slope[f]; };
@@ -91,7 +94,7 @@ export function makeMount(G, S) {
   function up(id) {
     if (R || !saddleOf(id) || why(id)) return false; wear(id, saddleOf(id)); const w = worn.get(id), m = T.of(id), a = isle.near(m.x, m.z, 1).animals.find((q) => q.id === id); if (!w || !w.body || !a) return false; if (gather.job) gather.letGo(); if (carry.hand) { R = null; carry.hold(null); }
     const A = { walk: m.walk || 1.3, top: m.top || 5, turn: m.turn || 0.6, kg: m.kg || 1000, half: a.half, r: a.wide / 2, long: a.long };
-    R = { id, w, A, at: { x: a.x, z: a.z, h: a.heading, v: 0, w: 0 }, can: canOf(A), t: 0, state: 'up', from: { x: me.pos.x, z: me.pos.z, h: me.heading }, pose: poseOf(w), shapes: [], looked: 0, still: 0, k: 0, room: w.F.seat.elements }; S.last = id; ways.skip = id; zoom = view.far || 1; T.ride(id, () => R && { x: R.at.x, z: R.at.z, h: R.at.h, v: R.at.v }, (B) => settle(B)); T.order(id, 'follow', { who: 0 }); /* (from now on: a game shut in the saddle finds it beside you, not on its way back to where it was told to stay) */ G.saved(); play('to hand', me.pos); return true;
+    R = { id, w, A, at: { x: a.x, z: a.z, h: a.heading, v: 0, w: 0 }, can: canOf(A), t: 0, state: 'up', from: { x: me.pos.x, z: me.pos.z, h: me.heading }, pose: poseOf(w), shapes: [], looked: 0, still: 0, k: 0, room: w.F.seat.elements }; S.last = id; ways.skip = id; zoom = view.far || 1; T.ride(id, () => R && { x: R.at.x, z: R.at.z, h: R.at.h, v: R.at.v }, (B) => settle(B)); T.order(id, 'follow', { who: 0 }); /* (from now on: a game shut in the saddle finds it beside you, not on its way back to where it was told to stay) */ G.saved(); return true;
   }
   // and down beside it, on ground you can stand on
   function spot() { const { at, A } = R; let best = null, bd = 1e9; for (const r of [A.r + 0.55, A.r + 1, A.r + 1.8]) for (const s of [1, -1]) for (const f of [0, 0.25, -0.3, 0.6]) { const x = at.x + Math.cos(at.h) * r * s + Math.sin(at.h) * A.half * f, z = at.z - Math.sin(at.h) * r * s + Math.cos(at.h) * A.half * f, d = r + Math.abs(f) * 0.5 + (s < 0 ? 0.1 : 0); if (d >= bd || isle.waterDepthAt(x, z) > 0.9 || ways.near(x, z).some((q) => inside(q, x, z, 0.32)[0] > 0) || !ways.free(x, floor(x, z), z, 0.3)) continue; bd = d; best = { x, z }; } return best; }
@@ -107,10 +110,10 @@ export function makeMount(G, S) {
     R.t += dt; R.fresh = true; const riding = R.state === 'on'; if (riding && m.hurt && !R.told) { R.told = true; carry.word((S.nameOf(R.id) || 'It') + ' is badly hurt'); down(); }
     if ((R.looked -= dt) <= 0) { R.looked = 0.12; R.shapes = round(R.id, R.at.x, R.at.z, R.A); }
     const mv = o.move, go = riding && mv.mag > 0.08 && !carry.open, f = o.yaw, to = go ? Math.atan2(Math.sin(f) * mv.y - Math.cos(f) * mv.x, Math.cos(f) * mv.y + Math.sin(f) * mv.x) : null; steps(R.at, dt, { to, push: go ? Math.min(1, mv.mag * 1.25) : 0, run: o.run }, R.A, { can: R.can, slope: slopeAt, shapes: R.shapes });
-    R.still = R.at.v < 0.15 && Math.abs(R.at.w || 0) < 0.05 ? R.still + dt : 0; R.went = (R.went || 0) + R.at.v * dt; if (R.at.v > 0.3 && R.went > (R.stride ||= clamp(R.A.long * 0.22, 0.5, 2.2))) { R.went = 0; R.side = -(R.side || 1); if (R.A.kg > 1500) play('heavy step', V.set(R.at.x, isle.heightAt(R.at.x, R.at.z), R.at.z).clone()); }
+    R.still = R.at.v < 0.15 && Math.abs(R.at.w || 0) < 0.05 ? R.still + dt : 0;
     // (how far up into the saddle, or down from it, you are)
     const u = R.state === 'up' ? clamp(R.t / RIDE.up) : R.state === 'down' ? 1 - clamp(R.t / RIDE.down) : 1, k = R.k = smooth(u); if (R.state === 'up' && u >= 1) { R.state = 'on'; hello(); } if (R.state === 'down' && u <= 0) { done(); return null; }
-    seatAt(p0); const g = R.state === 'down' ? R.to : R.from, hop = Math.sin(k * Math.PI) * 0.35 * (1 - k * 0.5); R.lift = k; const P = R.pose, h = R.at.h, face = k >= 1 ? h : wrap(g.h + wrap(h - g.h) * k), x = g.x + (p0.x - g.x) * k, z = g.z + (p0.z - g.z) * k, gy = floor(g.x, g.z);
+    seatAt(p0); if (R.state === 'up' && !R.landed && R.t >= RIDE.up - LANDS) { R.landed = true; play('mounts', p0.clone()); } const g = R.state === 'down' ? R.to : R.from, hop = Math.sin(k * Math.PI) * 0.35 * (1 - k * 0.5); R.lift = k; const P = R.pose, h = R.at.h, face = k >= 1 ? h : wrap(g.h + wrap(h - g.h) * k), x = g.x + (p0.x - g.x) * k, z = g.z + (p0.z - g.z) * k, gy = floor(g.x, g.z);
     // (your feet's height as the game knows it is the ground's; `up` is how far over it you are drawn)
     me.pos.set(x, floor(x, z), z); me.heading = face; me.speed = 0; me.want = 0; me.drawnY = me.pos.y; const hipsY = k >= 1 ? p0.y + P.hips[1] : gy + (me.moves.body?.hs || 0.9) + (p0.y + P.hips[1] - gy - (me.moves.body?.hs || 0.9)) * k + hop; me.up = hipsY - 0.86 - me.pos.y + (R.tip ? (R.tip.slow + (R.tip.dy - R.tip.slow) * 0.5) * k : 0);
     F0.compose(V.set(x, hipsY - P.hips[1], z), q0.setFromAxisAngle(Y, face), s0.set(1, 1, 1)); const put3 = (v, a) => v.set(...a).applyMatrix4(F0); put3(D.hips, P.hips); for (const i of [0, 1]) { put3(D.feet[i], P.feet[i]); put3(HOLD.hands[i], P.hands[i]); HOLD.palms[i].set(...P.palms); HOLD.fingers[i].set(0, -(P.fall || 0.25), 1).applyQuaternion(q0); } D.ahead.set(...P.ahead).applyQuaternion(q0); D.poles = P.out; D.pole.set(...P.pole).applyQuaternion(q0); D.legs = smooth(clamp((k - 0.35) / 0.5)); D.flat = P.flat; const hk = smooth(clamp((k - 0.6) / 0.4)); HOLD.share[0] = HOLD.share[1] = hk;
@@ -131,7 +134,10 @@ export function makeMount(G, S) {
   }
   // (its body is posed for this very picture: the seat as it is now, and you on it. Going up and coming down, so much of it as you are up)
   function settle(B) {
-    if (!R || !R.w || R.w.body !== B) return; const w = R.w, r = me.c.root; B.o.updateMatrixWorld(true); F1.multiplyMatrices(w.bone.matrixWorld, w.F.of).decompose(p0, q0, s0); s0.set(1, 1, 1); const e = F0.elements, k = R.k, qa = new THREE.Quaternion().setFromRotationMatrix(M4.extractRotation(F0));
+    if (!R || !R.w || R.w.body !== B) return;
+    // (its feet as they come down, just now, as it is drawn: a big one's are heard, its fore feet less; and the saddle gives with every hind one)
+    for (const k of (R.tread ||= makeTread())(B)) if (R.at.v > 0.2) { if (R.A.kg > 1500) play('heavy step', V.set(R.at.x, isle.heightAt(R.at.x, R.at.z), R.at.z).clone(), k); if (k === 1) play('riding', me.pos); }
+    const w = R.w, r = me.c.root; B.o.updateMatrixWorld(true); F1.multiplyMatrices(w.bone.matrixWorld, w.F.of).decompose(p0, q0, s0); s0.set(1, 1, 1); const e = F0.elements, k = R.k, qa = new THREE.Quaternion().setFromRotationMatrix(M4.extractRotation(F0));
     // (how its back tips just now, for the next pose of yours: nose down, and over to one side; and how far it is over where it stands at rest)
     { const q = qa.clone().invert().multiply(q0), f = V.set(0, 0, 1).applyQuaternion(q).y, x = V.set(1, 0, 0).applyQuaternion(q).y; if (R.tip) { R.tip.pitch = -Math.asin(clamp(f, -1, 1)); R.tip.roll = Math.asin(clamp(x, -1, 1)); R.tip.dy = p0.y - e[13]; }
       const h = R.at.h, dx = p0.x - R.at.x, dz = p0.z - R.at.z, a = Math.cos(h) * dx - Math.sin(h) * dz, b = Math.sin(h) * dx + Math.cos(h) * dz; if (!R.by) R.by = [a, b]; else if (R.fresh) { R.by[0] += (a - R.by[0]) * 0.08; R.by[1] += (b - R.by[1]) * 0.08; } }

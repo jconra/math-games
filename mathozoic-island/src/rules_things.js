@@ -55,7 +55,7 @@ export const RECIPES = [
 ];
 export const BUILDINGS = {
   crate: { name: 'Crate', foot: [1, 0.8], of: { wood: 3, rope: 1 }, holds: 200, does: 'Holds 200 pounds. What is made at the base is made from every crate in it.' },
-  bench: { name: 'Workbench', foot: [2, 1], of: { wood: 6, stone: 4, rope: 2 }, does: 'Boards, bows, iron tools.' },
+  bench: { name: 'Workbench', foot: [2, 1], of: { wood: 6, stone: 4, rope: 2 }, does: 'Boards, saddles, iron tools.' },
   smelter: { name: 'Smelter', foot: [2, 2], of: { rock: 8, wood: 2 }, does: 'Melts ore into bars. Burns wood.' },
   still: { name: 'Still', foot: [1.5, 1.5], of: { stone: 6, wood: 2, vine: 4 }, does: 'Clean water at the base.' },
   trough: { name: 'Trough', foot: [2, 1], of: { wood: 3 }, does: 'Food for the animals you tame.' },
