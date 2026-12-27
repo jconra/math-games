@@ -955,6 +955,8 @@ function relaxFingers(clips, scene, rig, moves, F = FINGERS) {
 // fist. All of it from the hand as built (its bones and which side the thumb is on), so any hand part takes it. What holds, reaches or pushes sets its own fingers after the clip, as before
 export const REST_HAND = {
   still: { clips: /^(Stand_Listen|Walk)$/, apart: 0.6, bend: { Index: [8, 10, 5], Middle: [9, 13, 6], Ring: [11, 16, 8], Pinky: [13, 18, 9] }, thumb: { along: 0.85, side: 0.012, palm: 0.013, bend: 6 } },
+  // (in a chair the hands lie on the thighs: side by side and only a little bent, or the tips would hold them up off the cloth)
+  sit: { clips: /^Sit_Listen$/, apart: 0.55, bend: { Index: [3, 8, 4], Middle: [4, 9, 5], Ring: [5, 11, 6], Pinky: [6, 12, 7] }, thumb: { along: 0.7, side: 0.02, palm: 0.006, bend: 5 } },
   run: { clips: /^Run/, apart: 0.76, bend: { Index: [54, 74, 34], Middle: [58, 78, 36], Ring: [62, 80, 37], Pinky: [64, 80, 38] }, thumb: { along: 1, side: 0.004, palm: 0.018, bend: 16 } },
 };
 function restingHands(clips, scene, rig, moves, R = REST_HAND) {
@@ -1557,7 +1559,7 @@ vec3 crShift(vec3 c, vec3 to, vec3 ref, float m) { return max(c + (to - ref) * m
 #endif`);
     if (PB) sh.fragmentShader = 'varying vec3 vCrRadial; uniform float crBend;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   normal = normalize(mix(normal, normalize(vCrRadial + 1e-6), crBend));`);
-    if (kind === 'hair' && !SL && m.map) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', SKY_SHEEN('crLum(sampledDiffuseColor.rgb) / max(crLum(crHairRef), 1e-4)', 2, 0.35) + '\n#include <opaque_fragment>');
+    if (kind === 'hair' && !SL && m.map) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', SKY_SHEEN('crLum(sampledDiffuseColor.rgb) / max(crLum(crHairRef), 1e-4)', 3, 0.35) + '\n#include <opaque_fragment>');
     if (SL) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + STRAND_NORMAL)
       .replace('#include <opaque_fragment>', STRAND_LIGHT + '\n#include <opaque_fragment>');
   };
@@ -1578,10 +1580,11 @@ vec3 crShift(vec3 c, vec3 to, vec3 ref, float m) { return max(c + (to - ref) * m
 // (2026-12-27: about half as strong, and lit by the head's own roundness more than by each card's facing: one side of a parting shone and the other was black, with a straight line between)
 // THE SKY IN DARK HAIR (2026-12-27): out of doors in the shade, with no lamp on it, dark hair gave back nothing at all, a flat black cut-out. Real black hair gives back a little of whatever light is
 // round it: this share of it, more on the light strands than the dark (hair modelled in one piece has its shadows painted in, deep ones: twice as much, and some of it in the shadows too). (Beside a fair hair's own colour it is next to nothing)
-export const HAIR_SKY = 0.007;
+// (half of what looked right in the shade: at noon the light strands of a brown side part came out a dusty grey, lighter than a dark face under them)
+export const HAIR_SKY = 0.0035;
 const SKY_SHEEN = (grain, k = 1, least = 0) => `
 #if defined( RE_IndirectDiffuse )
-  { float crGr = clamp(${grain}, 0.0, 2.0); outgoingLight += irradiance * RECIPROCAL_PI * ${(HAIR_SKY * k).toFixed(4)} * mix( ${least.toFixed(2)}, 1.0, crGr * crGr ); }
+  { float crGr = clamp(${grain}, 0.0, 1.4); outgoingLight += irradiance * RECIPROCAL_PI * ${(HAIR_SKY * k).toFixed(4)} * mix( ${least.toFixed(2)}, 1.0, crGr * crGr ); }
 #endif`;
 export const HAIR_SPEC = { shift1: -0.04, shift2: 0.06, exp1: 60.0, exp2: 14.0, spec1: 0.022, spec2: 0.3 };
 // THE HAIR'S UNDERSIDE (2026-11-10; the game's maker, of Sol's side part: "the dark line at the top of his forehead that
