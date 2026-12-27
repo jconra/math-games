@@ -4,7 +4,7 @@
 //   CAST       everyone, by id. body: 'man' | 'woman'; seat: their chair (labs/wormhole/places.js SEATS), or stand: where they stand, { at: [x, z], heading },
 //              the plan's metres; hands: 'lap' (as the clip has them), 'knees', or 'one' (one hand on the table's edge, the other on a knee: with both there the
 //              arms are held out straight, for the chairs stand well back); suit, head, hair, colours: Pi Nebula's crew kit's (kit/crew.js), as they are before anyone changes them;
-//              others: the colour of any other hair they are given, as near their own as can be: each of the kit's has a colour of its own, and it is the same person
+//              colours.hair: ONE colour for whatever hair they are given (each of the kit's comes in a colour of its own, and it is the same person), by their eyebrows. A stand-in: his to say
 //   recipeOf(id, look)     that person as the kit makes them; look: { tone, head, hair }, any of them left out: as they were
 //   tidyLook(id, look, R)  a saved look made into one this build can make
 import { RULES } from './rules.js?v=8';
@@ -12,8 +12,8 @@ import { RULES } from './rules.js?v=8';
 // The chairs: the two nearest the door (0 and 4) lie inside the ball and come through to the island, so they stay empty. The last on the window side is the
 // one the first slide is seen from. The head researcher stands by his screen, for six chairs do not seat seven
 export const CAST = {
-  sam: { body: 'man', seat: 7, hands: 'lap', suit: 'fieldResearcherMan', head: 't2', hair: 'crop', others: '#2a1c14', colours: { job: 'explorer' } },
-  mara: { body: 'woman', seat: 6, hands: 'knees', suit: 'fieldResearcherWoman', head: 't3', hair: 'ponytail', others: '#2a1a13', colours: { job: 'explorer' } },
+  sam: { body: 'man', seat: 7, hands: 'lap', suit: 'fieldResearcherMan', head: 't2', hair: 'crop', colours: { job: 'explorer', hair: '#2e1c12' } },
+  mara: { body: 'woman', seat: 6, hands: 'knees', suit: 'fieldResearcherWoman', head: 't3', hair: 'ponytail', colours: { job: 'explorer', hair: '#3a2115' } },
   s5: { body: 'woman', seat: 5, hands: 'knees', suit: 'researcherWoman', head: 't7', hair: 'braidcrown', colours: { job: 'explorer', hair: '#17110d' } },
   s4: { body: 'woman', seat: 1, hands: 'knees', suit: 'researcherWoman', head: 't5', hair: 'shortFull', colours: { job: 'explorer', hair: '#a9a49c' } },
   s3: { body: 'man', seat: 2, hands: 'lap', suit: 'researcherMan', head: 't8', hair: 'sidepart', colours: { job: 'explorer', hair: '#2e1f15' } },
@@ -30,7 +30,7 @@ export const FIRST = { man: 'sam', woman: 'mara' };
 export const other = (body) => (body === 'man' ? 'woman' : 'man');
 
 export function recipeOf(id, look = {}, R = RULES.who) {
-  const C = CAST[id], tone = R.tones[look?.tone], other = C.others && look?.hair && look.hair !== C.hair; return { suit: C.suit, head: look?.head || C.head, hair: look?.hair || C.hair, colours: { ...C.colours, ...(other ? { hair: C.others } : {}), ...(tone ? { skin: tone } : {}) } };
+  const C = CAST[id], tone = R.tones[look?.tone]; return { suit: C.suit, head: look?.head || C.head, hair: look?.hair || C.hair, colours: { ...C.colours, ...(tone ? { skin: tone } : {}) } };
 }
 // (a head as made has a skin of its own: the nearest of the tones to it, for the mark on the page, and for another face to be given)
 export const OWN = { t1: 4, t2: 5, t3: 3, t4: 3, t5: 3, t6: 3, t7: 3, t8: 4, t9: 4, t10: 3, t11: 2, crew1: 3, captain: 2 };

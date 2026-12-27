@@ -5,7 +5,7 @@
 //       lab: where the lab will stand; env: what its rooms mirror (oneroom.js R.env); looks(id): how they are to be (pick.js look); first(): who is made next, if not yet;
 //       turn(): a promise, the next frame. It resolves at once; T.all: a promise, everyone is there
 //   T.here(id), T.head(id) -> [x, y, z] in the plan          T.posts(...without) -> everyone and every chair as closeup.js wants them
-//   T.wear(id)      looks(id) has changed: their skin at once, another head or other hair on a new body, dissolved in over the old one when it is ready
+//   T.wear(id)      looks(id) has changed: their skin at once, another head or other hair on a new body, which takes the old one's place in one picture when it is ready
 //   T.step(dt, { eye, at, hide, turn })     eye: the camera (the world's); at(id): the point they look at; hide(id): not to be drawn (it is their own eyes that see); turn(id): how far round on their seat
 //   T.hit(o, d) -> id            who a line of the plan meets first
 //   T.lent(scene)   the bodies drawn in that scene for one picture, then put back
@@ -22,8 +22,8 @@ import { settle, tableTop } from './people.js?v=7';
 import { makeShade, ghost } from './light.js?v=3';
 import { DIALS } from './quality.js?v=10';
 import { SEEN, seenFrom } from './closeup.js?v=1';
-// seconds: come: someone new to the table is seen coming; change: another head or hair over the last; off: the last one going. (How near the eye may be to someone who is drawn: closeup.js SEEN)
-export const COMES = { come: 0.7, change: 0.22, off: 0.12 };
+// seconds: come: someone new to the table is seen coming. (How near the eye may be to someone who is drawn: closeup.js SEEN)
+export const COMES = { come: 0.7 };
 const ss = (t) => t * t * (3 - 2 * t), same = (a, b) => a.head === b.head && a.hair === b.hair;
 export function makeTable({ renderer, scene, camera, lab, env, looks: asked, first, turn, onHere = () => {} }) {
   const looks = (id) => asked(id) || CAST[id];                       // (those nobody can pick: as they are)
@@ -39,7 +39,7 @@ export function makeTable({ renderer, scene, camera, lab, env, looks: asked, fir
   const sent = new WeakSet();
   async function dress(E) {
     if (E.busy || given) return; E.busy = true;
-    try { while (!given && !same(E.worn, looks(E.id))) { const L = { ...looks(E.id) }, S = await body(E.id, L, E.S); if (given) { S.c.root.removeFromParent(); S.c.dispose(); break; } if (E.old) drop(E); E.old = E.S; E.S = S; E.over = 0; E.worn = L; if (L.tone !== looks(E.id).tone) skin(E); } } finally { E.busy = false; }
+    try { while (!given && !same(E.worn, looks(E.id))) { const L = { ...looks(E.id) }, S = await body(E.id, L, E.S); if (given) { S.c.root.removeFromParent(); S.c.dispose(); break; } if (E.old) drop(E); E.old = E.S; E.S = S; E.worn = L; if (L.tone !== looks(E.id).tone) skin(E); } } finally { E.busy = false; }
   }
   const drop = (E) => { E.old.c.root.removeFromParent(); E.old.c.dispose(); E.old = null; }, skin = (E) => { const L = looks(E.id); E.worn.tone = L.tone; E.S.c.setColours({ skin: recipeOf(E.id, L).colours.skin }); };
   const T = {
@@ -52,9 +52,10 @@ export function makeTable({ renderer, scene, camera, lab, env, looks: asked, fir
         E.shown = Math.min(1, E.shown + dt / COMES.come); E.hid = Math.max(0, Math.min(1, E.hid + (hide(E.id) ? dt : -dt) / 0.3));
         // (mine: 1 while the view is in their chair, then down to 0 in SEEN.mine seconds, wherever the view has gone: someone it rests near is whole)
         E.mine = E.hid > 0 ? 1 : Math.max(0, E.mine - dt / SEEN.mine); const near = seenFrom(eye.distanceTo(E.S.head), E.mine), k = ss(E.shown) * Math.min(near, 1 - ss(E.hid)); E.seen = k;
-        // (the new one comes in over the old one, dot by dot; only then the old one goes: nobody is ever seen without hair)
+        // (another head or hair: the new body stands ready, its pictures and programs sent, and from this very picture on it is the one drawn: never two faces at once, and never none.
+        // Dissolved in over the old one, as it was, a third of a second of it was one face seen through another)
         const look = looksAt(E.id), a = turns(E.id), one = (S, b) => { S.turnsTo?.(a); S.step(dt, { look, do: null }); S.c.shade.set({ share: T.lamps, dark: 0 }, { env: 3, dt, secs: 0.15 }); S.c.root.visible = b > 0; if (b > 0) ghost(S.c, b); const plain = eye.distanceTo(S.head) > DIALS.atTable.value; if (S.c.far !== plain) S.c.setFar(plain); };
-        if (E.old) { E.over += dt; one(E.S, k * Math.min(1, E.over / COMES.change)); one(E.old, k * Math.max(0, Math.min(1, 1 - (E.over - COMES.change) / COMES.off))); if (E.over > COMES.change + COMES.off) drop(E); } else one(E.S, k);
+        if (E.old) drop(E); one(E.S, k);
       }
     },
     posts(...without) {
