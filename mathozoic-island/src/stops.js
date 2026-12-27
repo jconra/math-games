@@ -34,7 +34,7 @@ export function alongside(poly, x, z, dx, dz) {
 }
 export function makeWays({ walls, land }) {
   // (what is near, asked once a frame for each place it is asked of)
-  let kept = []; const near = (L, x, z, more = 0) => { for (const k of kept) if (k.more === more && Math.hypot(k.x - x, k.z - z) < 1.5) return k; const n = L.near(x, z, OUT.round + 3 + more); n.animals = n.animals.filter((a) => a.id !== W.skip && !a.led); /* (the one you ride: mount.js; a baby at your heels gets out of your way by itself: heel.js) */ const s = things(n); n.animals.filter((a) => a.air < 2).forEach((a, i) => { s[n.trunks.length + i].top = a.y + Math.max(0.3, a.long * OUT.tall); }); const k = { x, z, more, shapes: s, sight: s.slice(n.trunks.length).filter((q) => !q.low) }; kept.push(k); return k; };
+  let kept = []; const near = (L, x, z, more = 0) => { for (const k of kept) if (k.more === more && Math.hypot(k.x - x, k.z - z) < 1.5) return k; const n = L.near(x, z, OUT.round + 3 + more), ridden = W.skip ? things({ animals: n.animals.filter((a) => a.id === W.skip) }) : []; n.animals = n.animals.filter((a) => a.id !== W.skip && !a.led); /* (the one you ride: mount.js; a baby at your heels gets out of your way by itself: heel.js) */ const s = things(n); n.animals.filter((a) => a.air < 2).forEach((a, i) => { s[n.trunks.length + i].top = a.y + Math.max(0.3, a.long * OUT.tall); }); const k = { x, z, more, ridden, shapes: s, sight: s.slice(n.trunks.length).filter((q) => !q.low) }; kept.push(k); return k; };
   const W = Object.create(walls);
   // THE HEAD: the walls are felt up to a person's shoulders (pi-nebula/src/walls.js BODY.heights); a bar at the height of the eyes stops them too
   const head = (x, y, z) => { for (const h of OUT.head) { if (walls.solidAt(x, y + h, z)) return false; for (let i = 0; i < 6; i++) if (walls.solidAt(x + Math.cos(i * 1.047) * OUT.brow, y + h, z + Math.sin(i * 1.047) * OUT.brow)) return false; } return true; };
@@ -79,7 +79,7 @@ export function makeWays({ walls, land }) {
     const up = W.deck?.move(pos, dx, dz); if (up != null) return up;
     const L = land(), x0 = pos.x, z0 = pos.z, y0 = pos.y; if (!L && W.round && pos === W.bodies[0]) [dx, dz] = alongside(W.round, x0, z0, dx, dz); if (!L) { walls.move(pos, dx, dz, r, doorsOpen); ducks(pos, x0, y0, z0, dx, dz, r, doorsOpen); roundIt(pos, x0, y0, z0, dx, dz, r, doorsOpen); const got = Math.hypot(pos.x - x0, pos.z - z0); kindly(pos, x0, y0, z0, r, doorsOpen); return Math.min(got, Math.hypot(pos.x - x0, pos.z - z0)); }
     const k = paceIn(L.waterDepthAt(x0, z0)); dx *= k; dz *= k;
-    const [x, z] = step(x0, z0, dx, dz, near(L, x0, z0).shapes), fl = walls.floorAt(x0, z0, y0 + 0.5, 1.3), onFloor = fl != null && Math.abs(fl - y0) < 0.15;
+    const N = near(L, x0, z0), [x, z] = step(x0, z0, dx, dz, N.ridden.length && pos === W.bodies[1] ? [...N.shapes, ...N.ridden] : N.shapes) /* (the animal you ride stops your partner, though not you) */, fl = walls.floorAt(x0, z0, y0 + 0.5, 1.3), onFloor = fl != null && Math.abs(fl - y0) < 0.15;
     // (the whole step; if water or a slope stops it, its two halves one at a time, so a walker slides along a bank)
     for (const [ax, az] of [[x - x0, z - z0], [x - x0, 0], [0, z - z0]]) {
       if (Math.abs(ax) + Math.abs(az) < 1e-7) continue;

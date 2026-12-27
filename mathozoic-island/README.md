@@ -38,7 +38,7 @@ need no page, each with its tests:
   `deck.js` their rules (what is chosen, when the last may be left), `slidepaint.js` how they look, `risksigns.js` the safety briefing's signs in lines, `machine.js` the machine in light beside them (`screen.js` `standsFor`: on the line from the eye to the slide's glow, so it stands round it from every chair)
 - `guide.js` your partner showing the way, `follow.js` your partner coming with you (and standing where they are not in the middle of what
   you see: `inTheWay`), `comes.js` so that they are never left behind (held up, they look for another way with `round.js`; far behind and
-  unseen, they go on from your own tracks)
+  unseen, they go on from your own tracks); `roundus.js` where they do not go: through the legs or the ladder of the animal you ride (`beside`), and between the view and you (`freeView`: if they are there, out by the quickest way)
 - `control.js` the control room and its door (after you: your partner steps out of a doorway you mean to go through) round the test: when you are "in to watch" (anywhere in the room), what your partner does while it charges
   (`through`), and how they come in with you afterwards so that the door can be shut. The charge itself is the lab's: `labs/wormhole/charge.js`
 - `behind.js` how far behind you the view may stand: in and out like something with weight, never at once
