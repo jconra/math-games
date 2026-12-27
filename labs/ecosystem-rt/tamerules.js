@@ -26,4 +26,14 @@ export const TAME = {
   home: { r: 26, greet: 20, long: [5, 9] }, stay: { r: 7 },
   // its own needs come first: it goes off to drink, or to graze, below the first, until the second (shares)
   thirst: [0.4, 0.95], hunger: [0.35, 0.5],
+  // seconds it tries to turn to food before it comes all the same (a trunk may be beside it);   giving up on a place it cannot get to: with no step nearer for `after` seconds, for `rest` seconds, or till you have moved `moved` metres
+  // patient: how long it waits, looking at you, at a hand still held out with nothing in it
+  patient: 120, turns: 12, give: { after: 90, rest: 120, moved: 3 },
+  // NOBODY DIES, nor does one that trusts you. age: it never gets older than this share of its life.  low: health under which it is badly hurt (it limps, and comes to you), and from which it is well again;  left: what a hunter leaves
+  // it with where it would have killed a wild one.  mend: health back in a day on its feet (lying down twice that), and with each handful from you
+  age: 0.5, low: { hurt: 0.3, well: 0.6, left: 0.12 }, mend: { day: 0.5, handful: 0.06 },
+  // told to keep about the lab or to stay, it does not run from a hunter lighter than this share of its own weight
+  guard: 0.35,
+  // how far before its middle its mouth reaches to food on the ground or in a trough, a share of its length, where nobody has measured it for the food (measured from each kind's real model and its Eat clip); any other: `mouth`
+  mouths: { horned: 0.29, runner: 0.28, plateback: 0.26, clubtail: 0.36, duckbill: 0.3, domehead: 0.21 },
 };

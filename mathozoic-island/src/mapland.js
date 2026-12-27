@@ -1,6 +1,6 @@
 // WHAT THE ISLAND'S MAP IS MADE OF, in plain sums with no page (tests/map.test.mjs): the land file as two grids the Hologram UI Lab's map can read, how
 // much of it is island, and which of the things that stand on it are marked. map.js puts them on the screen.
-import { WET } from '../../labs/holo-ui/maplogic.js?v=1';
+import { WET } from '../../labs/holo-ui/maplogic.js?v=2';
 import { EASE } from '../../labs/dino/clearing.js?v=2';
 
 // THE LAND FILE L (labs/erosion/landfile.js: a height every 3.9 m over 4 km, its kind, the water's level) as grids: `near` every place of it, for the small map;

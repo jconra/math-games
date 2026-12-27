@@ -4,7 +4,7 @@
 //   const TL = makeTameLab({ THREE, isle, scene, camera, canvas, C, me, keys, menus, renderer })
 //   each frame TL.frame(dt, free) -> null: the page's own walker and camera (free: the lab's camera is out on its own);   else what isle.frame's `person` is to be: this file has walked and looked
 //   E: what the sign at the animal says (TL.use() -> true: it was used);   V: through his own eyes, or from behind his shoulder
-import { things, step } from './walk.js?v=3';
+import { things, step } from './walk.js?v=4';
 
 // THE GAME'S CAMERA, as mathozoic-island/src/view.js has it (over Pi Nebula's chase.js): eyes' height; how far to the side behind the shoulder; radians a dragged point; its field of view, and a tall screen's
 const VIEW = { eye: 1.62, side: 0.4, turn: 0.0044, tilt: 0.0038, up: 1.35, down: -1.35, glide: 0.35, ahead: -0.16, fov: 66, tall: 80 };
@@ -21,7 +21,7 @@ export const FIRSTS = { follow: ['Comes with you', 'It goes where you walk'], ho
 const WHYS = { full: 'It is full', afraid: 'It is afraid', asleep: 'Asleep', busy: 'Busy just now', meat: 'It eats meat', other: 'It does not eat berries', swims: 'It lives in the water', flies: 'It flies', water: 'It is in the water', far: 'Too far off' };
 
 export function makeTameLab({ THREE, isle, scene, camera, canvas, C, me, keys, menus, renderer = null }) {
-  const T = isle.tame, S = { on: false, have: 60, give: 'hand', tell: 'nothing', first: 'follow', held: false, target: 0, k: 0, own: false, ownK: 0, pitch: 0, fill: 0, said: '', high: 1.1, ext: null, sign: null, down: null, trough: null, moves: true };
+  const T = isle.tame, S = { on: false, have: 60, give: 'hand', tell: 'nothing', first: 'follow', held: false, target: 0, k: 0, own: false, ownK: 0, pitch: 0, fill: 0, said: '', high: 1.1, ext: null, sign: null, down: null, trough: T.foods().find((f) => f.kind === 'trough') || null, moves: true };          // (a trough that came back with a saved island is this one)
   let wrist = null, P = null, V = null, arms = null, bend = null, sign = null, coming = null, env = null; const pos = new THREE.Vector3(), eye = new THREE.Vector3(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), M4 = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), right = new THREE.Vector3(), p1 = new THREE.Vector3(), p1w = new THREE.Vector3(), aim = new THREE.Vector3(), aim2 = new THREE.Vector3(), look = { dx: 0, dy: 0 };
   // ---- him, and the ground as his walking knows it ----
   const walls = { floorAt: (x, z) => isle.heightAt(x, z), free: (x, y, z) => isle.waterDepthAt(x, z) < 1.1, radius: () => 1, reach: (a, b, l) => l, solidAt: () => false,
@@ -33,7 +33,7 @@ export function makeTameLab({ THREE, isle, scene, camera, canvas, C, me, keys, m
     if (S.trough) { const s = Math.sin(S.trough.heading), c = Math.cos(S.trough.heading); if (hit(S.trough.x - c * 0.85, S.trough.z + s * 0.85, S.trough.x + c * 0.85, S.trough.z - s * 0.85, 0.62)) return true; } return false;
   }
   async function person() {
-    const [{ loadCrew }, { makePlayer }, { setHold }, { makeChase, CAM }, { RoomEnvironment }, body, { makePrompt }] = await Promise.all([import('../../pi-nebula/kit/crew.js'), import('../../pi-nebula/src/player.js'), import('../../pi-nebula/src/moves.js'), import('../../pi-nebula/src/chase.js'), import('three/addons/environments/RoomEnvironment.js'), import('./trybody.js?v=1'), import('../holo-ui/prompt.js?v=4')]);
+    const [{ loadCrew }, { makePlayer }, { setHold }, { makeChase, CAM }, { RoomEnvironment }, body, { makePrompt }] = await Promise.all([import('../../pi-nebula/kit/crew.js'), import('../../pi-nebula/src/player.js'), import('../../pi-nebula/src/moves.js'), import('../../pi-nebula/src/chase.js'), import('three/addons/environments/RoomEnvironment.js'), import('./trybody.js?v=1'), import('../holo-ui/prompt.js?v=5')]);
     const lib = await loadCrew(), him = await makePlayer({ lib, recipe: WHO, walls, scene }); him.c.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } }); him.setHold = setHold; wrist = him.c.root.getObjectByName('WristR'); him.CAM = CAM;
     // (something for his clothes to catch the light from, weak, as outdoors in the game: light.js)
     if (renderer) { const g = new THREE.PMREMGenerator(renderer); env = g.fromScene(new RoomEnvironment(), 0.04).texture; g.dispose(); him.c.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (m && 'envMapIntensity' in m) { m.envMap = env; m.envMapIntensity *= 0.35; } }); }
@@ -109,5 +109,5 @@ export function makeTameLab({ THREE, isle, scene, camera, canvas, C, me, keys, m
     const o = T.offers(P.pos.x, P.pos.z, 60).find((q) => q.may || ['full', 'afraid', 'asleep', 'far', 'busy', 'water'].includes(q.why)), m = o && T.of(o.id); nearest.textContent = !o ? 'No plant eater within 60 metres.' : `${o.name}, ${Math.round(o.off)} metres off. ` + (o.may ? `It would come, and eat ${o.wants} berries now.` : (WHYS[o.why] || '') + '.') + `\nTrust: ${pct(o.trust)}${o.tame ? ', tame' : ''}.` + (m ? ` It is ${m.doing || 'at its own life'}.` + (m.tame ? `\nFood ${m.food}, water ${m.water}, health ${m.health}.` + (m.need ? ' It needs ' + (m.need === 'food' ? 'food' : 'water') + '.' : '') : '') : '');
     page.textContent = S.tell !== 'page' ? '' : T.list().filter((q) => q.trust > 0).map((q) => `${q.name}: trust ${Math.round(q.trust * 100)}${q.tame ? `, tame; food ${q.food}, water ${q.water}, health ${q.health}` : ''}`).join('\n') || 'None yet.'; page.style.display = S.tell === 'page' ? '' : 'none';
   }
-  return { S, T, show, frame, holdOut, letGo, setDown, putTrough, pour, use, give, standBy, stand, before, palm, wants, get bend() { return bend; }, get P() { return P; }, get V() { return V; }, get arms() { return arms; }, get coming() { return coming; } };
+  return { S, T, sums: () => import('./feedsum.js?v=1'), show, frame, holdOut, letGo, setDown, putTrough, pour, use, give, standBy, stand, before, palm, wants, get bend() { return bend; }, get P() { return P; }, get V() { return V; }, get arms() { return arms; }, get coming() { return coming; } };
 }

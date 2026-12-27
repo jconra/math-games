@@ -162,6 +162,20 @@ localStorage.setItem('island', JSON.stringify(isle.saved()));
 - **Where the bushes are**: `jungle.js` `BERRY`: in the lowland woods one thicket to about 34 m, and five round each of the first three landing places, and round whichever other one the lab stands at, 24 to 75 m off, on ground that can be walked. Never in a clearing
 - **The boulders** are the land file's, where they were always (the animals have gone round them all along; after one is split they still go round where it stood). `?berries=2` or `3` in the address shows the two other bushes that were tried
 
+## Where ore is dug
+
+Seventeen low outcrops of the island's own rock with a seam along the face: seven of iron, five of copper, five of sulfur (`ore.js` `SITES`, found by the rule in `tools/ore_sites.mjs`). From every place a new game may land there is iron 150 to 330 metres' walk off, copper further and sulfur further still. They are there unless `makeIsland({ ore: false })`.
+
+| | |
+|---|---|
+| `isle.site(id)` | `{ id, ore ('iron', 'copper', 'sulfur'), gives ('ore', 'copperore', 'sulfur'), left, holds, share, x, z, y, heading, long, face(b, y) }`: `x, z` the middle of the rock behind the spot where the seam is being dug, `y` the seam's height there, `heading` the way the face looks, `face`: how far out of that middle the rock stands on bearing `b` at the world's height `y`. `null`: no such place |
+| `isle.sites`, `near().sites` | all of them; those within `r` |
+| `isle.dig(id, n)` | takes `n` pieces out: how many there were to take. The seam is eaten back along the face so much further, over half a second. It never grows back |
+
+- Each one's middle stone is a boulder of the land file (so the animals of the run have always gone round it); the others are of the same make and stand after the land's own in `L.boulders`. The run is told of them (`settings.world.stones`). `near().boulders` has them all, with `site`: the id; they do not split
+- Nothing grows in the stones nor before the face (`L.bare`, `rock.js` `inStone`)
+- What is dug is in `isle.saved().ore`. The look is `orework.js` (`TONE`: every colour); the stones are drawn, rise and grow finer with the boulders' own dial
+
 ## What lies loose
 
 Stones, sticks and vines lie on the ground, to be picked up: `makeIsland({ loose: true })`, or `{ glint, thick }`. Left out, nothing of it is loaded and the island is as it was. They are not in the person's way and `walk.js` never hears of them.
@@ -172,7 +186,7 @@ Stones, sticks and vines lie on the ground, to be picked up: `makeIsland({ loose
 | `isle.take(id, { secs })` | takes it: it thins out over `secs` (0.35; 0: at once). Gives its shape and its place, as below, with `gone`, a promise. `null`: no such thing lies there |
 | `isle.loose.shape(id)` | the thing as it lies: `{ id, kind, size, at, pos, nor, idx, lines }`. `at` its middle in the world; `pos`, `nor`, `idx` its triangles and `lines` its edges (pairs of points), in metres round `at`, already turned and sloped as it lies: a wire figure is `LineSegments` of `lines` at `at` |
 | `isle.loose.glint = true` | a band of light runs over each thing near the eye every few seconds, each in its own time, and a spark stands over it, seen through grass |
-| `isle.loose.bar((x, z, r) => bool)` | tell it of what you build: nothing lies and nothing comes back where one of these says something stands (fences it knows by itself). What lay there before stays until you have gone. Gives a call that takes it away again |
+| `isle.loose.bar((x, z, r) => bool)` | tell it of what you build: nothing lies and nothing comes back where one of these says something stands (fences and `isle.build`'s buildings it knows by itself). What lay there before stays until you have gone. Gives a call that takes it away again |
 | `isle.loose.show(on)`, `.near(...)`, `.setThick(table)`, `.thick` | in or out of sight; the same list alone; how thick they lie, changed as it runs |
 
 ```js
@@ -187,19 +201,22 @@ if (h) { beam(h.lines, h.at); await h.gone; pack.add(h.kind); }
 
 ## Fences
 
-A wood fence, put up a piece at a time along a line of points. The posts stand exactly where the plan in light draws them (`labs/holo-ui/logic.js` `postsAlong`, the one sum). Until a piece is built nothing of it is drawn, and until a line is laid none of the code that draws fences is loaded.
+A fence, put up a piece at a time along a line of points. The posts stand exactly where the plan in light draws them (`labs/holo-ui/logic.js` `postsAlong`, the one sum). Until a piece is built nothing of it is drawn, and until a line is laid none of the code that draws fences is loaded.
 
 ```js
-const id = isle.fence.lay({ points: [[x, z], ...], closed: true, gates: [4], look: 'rails' });   // the line is known; nothing stands
-isle.fence.build(ids);  isle.fence.takeDown(ids);          // pieces go up and come down, any of them, in any order
+const id = isle.fence.lay({ points: [[x, z], ...], closed: true, gates: [[4, 2]], look: 'palisade' });   // a gate at bay 4, two bays wide (or 4 by itself: one); the line is known; nothing stands
+isle.fence.build(ids);  isle.fence.takeDown(ids);  isle.fence.remake(ids, 'stone');          // pieces go up and come down, any of them, in any order; or are made of something else where they stand
 isle.fence.open(pieceId, [me.x, me.z]);  isle.fence.shut(pieceId);     // a gate; it opens away from who stands there
 ```
 
 - **`plan(run)`**: what a line would make, nothing kept: `{ posts, pieces }`. **`run(id)`**: a laid one with its pieces, **`runs()`** the ids, **`forget(id)`** lets one go of which nothing stands
 - **A piece**: `id` (`'f1.12'`), `n` along the line, `a` and `b` (the feet of its two posts, `[x, y, z]`), `gate`, `built`, `open`, and `ok`, `why`, `ids`: whether it can stand there; what is against it (`'water'` over the knee, `'cliff'`, `'tree'`, `'boulder'`, `'lab'`, `'edge'`); and the trees and boulders in its way, named as `near()` names them, for the game to have cleared with `fell` and `split`. `build` builds what it is told: whether a piece that is not `ok` may be asked for is the game's rule
 - **What stands in the way of a person**: `near(x, z, r).fences`; hand it on, `things({ ...near, fences })` in `walk.js`. An open gate is its two posts and its leaf, where the leaf is drawn
+- **Its looks** (`fence.js` `LOOKS`): `palisade`, a wall of whole logs cut to points, nine to a piece, what a fence is when nobody says; `stone`, big stones laid dry with a tall one stood on end where two pieces meet (`stonework.js`: where each stone lies and how big it is by the Stone Lab's `stonewall.js`, each then made fat and round, small ones wedged between, moss at the foot; made when `prepare('stone')` or a plan first asks; `WAYS` there are three ways to lay them, `way(w)` or `?stones=` changes it); `rails` and `wattle`, the first two, for old saves and this lab. All of them go into the same two meshes
+- **Nothing grows where it stands**, nor in a gateway: ferns, bushes and grass sink as a piece is set down on them (`plants.keepOff`), a stump there stays a stump (`felled.held`); the ground is planted again once the fence is gone and you are far off
+- **A gate and who is in it**: `bodies = (piece) => [[x, z, r], ...]`, set by a page, stops a leaf before anybody; `inWay(id, to, x, z, r)` says whether they are
 - **The animals** are kept out by the simulation itself (`labs/ecosystem-rt/fence.js`): they walk along it, their way-finding goes round it and through what is open. `STOPS` there says whom a wood fence stops: everybody on foot. Fliers go over
-- **An animal inside a ring as it closes** stays inside, and lives as long as there is water and food in there. An open gate lets out who fits through it: small animals and the middling ones; the big ones need two pieces out
+- **An animal inside a ring as it closes** stays inside, and lives as long as there is water and food in there. An open gate two pieces wide lets everybody out; one a single piece wide only the small and the middling
 - **Saved** with everything else by `isle.saved()`; a save from before there were fences opens as ever, and one without a fence says nothing of fences
 - **Stand-ins**, each in one place: which look when nobody says, and how high each is (`fence.js` `LOOK`, `LOOKS`); a gate's width (`GATE`); where a piece cannot stand (`GROUND`); whom it stops (`STOPS`)
 - **Its two dials** are `BUILT` in `dials.js`: `fenceFine` (how much rope, bark and roundness close by) and `fenceFull` (how far off a fence is drawn so). They stand apart from `DIALS` because every entry there must be in the game's own table: a game that builds fences hands these two to its governor as well
@@ -215,10 +232,16 @@ Feeding a plant eater until it trusts you. The rules, and every number of them, 
 | `isle.tame.letGo()` | the hand comes back |
 | `isle.tame.putDown({ x, z, berries, id })` | berries on the ground, for that one, or for whoever comes. Gives their id; `takeUp(id)` how many were left |
 | `isle.tame.trough({ x, z, heading })`, `fill(berries)` | a feeding trough there (one), and berries into it. `trough(null)` takes it away |
-| `isle.tame.foods()` | what lies about: `{ id, kind, x, z, berries, by }` |
-| `isle.tame.of(id)`, `list()` | an animal that has been fed, and all of them: `{ id, kind, name, trust, tame, doing, order, need, stuck, wants, food, water, health, fed, feedings, needs, x, z }`. `trust` is 0 to 1; `food`, `water` and `health` are whole numbers, 0 to 100, 100 the best |
+| `isle.tame.foods()` | what lies about: `{ id, kind, x, z, heading, berries, by }` |
+| `isle.tame.of(id)`, `list()` | an animal that has been fed, and all of them: `{ id, kind, name, called, model, kg, walk, top, turn, trust, tame, doing, order, need, stuck, wants, food, water, health, fed, feedings, needs, x, z }`. `trust` is 0 to 1; `food`, `water` and `health` are whole numbers, 0 to 100, 100 the best |
 | `isle.tame.order(id, what, { x, z, r, who })` | a tame one: `'follow'` (it goes with the person whose place in the `isle.people` list is `who`; without `who`, with whoever is nearest), `'stay'` (where it is now), `'home'` (it lives within `r` metres of x, z and comes to meet you there). `false`: it is not tame |
-| `isle.tame.on(fn)` | `fn({ what, id, ... })` on the frame it is seen: `'come'`, `'eat'` (its mouth goes to the food), `'ate'` (`berries`, `food`, `left`), `'trust'` (`trust`), `'tame'`, `'full'`, `'startled'`, `'no way'` (nowhere to stand by the food), `'lost'` (a tame one died: `cause`) |
+| `isle.tame.on(fn)` | `fn({ what, id, ... })` on the frame it is seen: `'come'`, `'eat'` (its mouth goes to the food), `'ate'` (`berries`, `food`, `left`), `'trust'` (`trust`), `'tame'`, `'full'`, `'startled'`, `'no way'` (nowhere to stand by the food), `'lost'` (one that had ever looked at food of yours died: `cause`; `tame` and `trust`: what it was to you. A tame one does not die, but for being taken away), `'hurt'` and `'well'` (a tame one badly hurt, that limps to you, and mended), `'back'` (found again as a saved run begins under another number: `was`) |
+| `isle.tame.wait(on)` | the hand is still held out with nothing in it (a question is being asked): it stands and waits, looking at you |
+| `isle.tame.nudge(id, at, secs)` | its nose goes to `at()` for so long: a tame one's own hello |
+| `isle.tame.note(id, data)` | what a page keeps with an animal that knows you, plain and small (the game: `name`, `saddle`, `load`), saved with it and found again with it. `note(id)`: that, or `{}` |
+| `isle.tame.ride(id, at, after)` | a tame one with a rider. `at()`, each frame, gives where the page has walked it, `{ x, z, h, v }`; its body is posed for that, and `after(body)` is called once it is, in the same frame, so that who sits on it can be set on it. `ride(0)`: down. `isle.tame.ridden` is who |
+| `isle.tame.own(id)` | yours at once with nothing fed: for a try page, or an address (`?tame=horned` in the game) |
+| `isle.tame.bring(id, x, z)` | one left far behind and out of sight, set down there if it can stand there |
 | `isle.tame.way(k)` | how long it takes: `'sitting'`, `'days'`, `'size'` |
 | `isle.tame.tell(k)`, `look(id)` | `'light'`: a small ring of light over the one you look at (`look(id)` each frame), filling as it trusts you. `'nothing'`: only what it does |
 
@@ -238,6 +261,16 @@ for (const a of isle.tame.list()) if (a.tame && a.need) say(a.name + ' needs ' +
 - **Saved** by `isle.saved()` under `tame`, about 500 letters an animal: who it is, where, its trust, needs and what it was asked. Every island begins with the same animals, so the same one is found again by its number and its genes and set where it was. One that was born since the island began is made again from its genes, age and size: its parents and its scars are lost. The rest of the herd is where a new run puts it. An old save opens as ever, and one without a fed animal says nothing of this
 - **Stand-ins**, each in one place: how it is given, told, how long and what first are the page's own to choose (`trytame.js` for the try page); how many feedings each way takes (`TAME.ways`), what one handful is (`mouthful`, `berry`), distances and seconds (`TAME`); how it is drawn (`taming.js` `DRAW`); the ring (`tamemark.js` `MARK`); the trough (`trough.js`)
 - **`feedsum.js`**: a draft of the sums, plain data in the shape the game's card shows (`factsOf`, `ask`, `LADDER`); with the math off, `RING` seconds of a held ring
+
+## The weather
+
+`isle.weather` (`weather.js`): clear till somebody asks for something else, and in clear weather every picture is the same as without it.
+- `want(kind, secs)` goes there slowly, kind `'clear'`, `'cloudy'`, `'rain'` or `'storm'`; `put(s, q)` lays on that much at once (`s` 0 clear to 1 a full storm, `q` how much thunder is in it), for a page that plans its own weather
+- `now` ({ cover, dark, grey, thick, rain, blow, thunder ... }), `kind`, `wet` (0 to 1: rises in about a minute of hard rain, dries over some minutes), `gust`, `flash`, `night`, `open` (how much of the daylight still comes through)
+- `onBolt(fn)`: `{ x, z, km, secs, near }` when lightning strikes; the thunder is the page's to play, `secs` later. `strike(near, km, way)` makes one. Never more than three flashes in a second
+- `roof(name, { x, z, r, topAt(x, z) } | null)`: no rain falls under it, and it splashes on top. `lamp(name, { x, y, z, reach, colour } | null)`: rain is seen falling in its light
+- The rain's own drawing (`rainwork.js`) is fetched and made ready with the first cloud, long before a drop falls. `wet.js` `wetThing(material, soaks)` lets a Lambert or Standard material get wet
+- The dial `rain`: a little, more, all of it. Every number is in `weatherrules.js`, most of them stand-ins. To try it: the Clock window, "The weather", or `?weather=storm`
 
 ## The night
 

@@ -135,7 +135,7 @@ export const endTick = (sim, a) => a.endK * a.lifeSteps + sim.T.oldLate * TPD;
 // kind no longer fails from its first year. How far into its old age it is runs from 0 to 1 evenly, and its body fails with it)
 export const failOn = (T) => T.oldShare > 0 || T.oldFail > 0;
 export function failOf(sim, a) {
-  const T = sim.T; if (!failOn(T) || a.grow < 1) return 0;
+  const T = sim.T; if (!failOn(T) || a.grow < 1 || (a.tm !== null && a.tm.tame)) return 0;          // (one that trusts someone does not fail with age: tame.js)
   const end = endTick(sim, a), W = T.oldShare > 0 ? T.oldShare * end : T.oldFail * TPD, left = end - (sim.tick - a.born);
   return left >= W ? 0 : left <= 0 ? 1 : 1 - left / W;
 }

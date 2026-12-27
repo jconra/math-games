@@ -6,10 +6,10 @@
 //   (a fabricator: the same page rising from the machine instead of the wrist, with more things on it)
 import * as THREE from 'three';
 import { drawFrame, drawSlot, drawTab, outline, glow, INK } from './frame.js?v=1';
-import { write, wrap, widthOf } from './type.js?v=2';
+import { write, wrap, widthOf } from './type.js?v=3';
 import { ITEMS } from './logic.js?v=7';
-import { ItemView } from './items.js?v=4';
-import { Assembly } from './things.js?v=1';
+import { ItemView } from './items.js?v=5';
+import { Assembly } from './things.js?v=2';
 import { there, units } from './recipes.js?v=1';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (k) => k * k * (3 - 2 * k), cap = (t) => t[0].toUpperCase() + t.slice(1);
@@ -66,7 +66,7 @@ export function makeScreen(X) {
   const hide = () => { if (big) { big.asm.group.removeFromParent(); big.asm.dispose(); big = null; } for (const f of flights) if (f) { f.v.group.removeFromParent(); f.v.dispose(); } flights = []; };
   function unbench() { bench = false; const m = own.panels[1]; if (tall()) { m.size(424, 640); m.open = Math.min(m.open, 0.5); } dirty(); }
   const W = {
-    get up() { return up && !go; }, get ready() { return up && !!own && own.open; }, get secs() { return X.job ? STEP * (X.job.units.length - 1) + 0.12 + FLIGHT + FILL : 2; }, spot, card: { up: 0, wide: 0 }, ring: { up: 0, wide: 0 }, sign: null, choices: null, walksOff: false, get still() { return false; },
+    get up() { return up && !go; }, get page() { return page; }, get ready() { return up && !!own && own.open; }, get secs() { return X.job ? STEP * (X.job.units.length - 1) + 0.12 + FLIGHT + FILL : 2; }, spot, card: { up: 0, wide: 0 }, ring: { up: 0, wide: 0 }, sign: null, choices: null, walksOff: false, get still() { return false; },
     turn, redo() { if (!own && A.own) hang(); if (!own) return; const i = A.tabs.findIndex((t) => t[0] === TAB[0]), on = A.making && A.making.on && A.making.way === 'A'; if (on && i < 0) A.tabs.splice(1, 0, TAB); if (!on && i >= 0) A.tabs.splice(i, 1); if (!on && page) { page = false; up = false; } hide(); dirty(); },
     open() { if (!own) hang(); want = true; own.show(true); page = true; up = true; dirty(); }, shut() { if (own && own.open) own.show(false); up = false; }, chose() { dirty(); }, nudge,
     // (the question: the two sides fold away, the large one comes to the middle, and the middle makes room)

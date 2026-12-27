@@ -4,10 +4,10 @@
 // their stone and berries the same two ways. Which question: questions.js.
 import * as THREE from 'three';
 import { chopsFor, swingsFor, woodFrom, bestTool, room } from './logic.js?v=7';
-import { logModel, modelOf, solidMaterial } from './items.js?v=4';
-import { heightAt } from './stage.js?v=5';
-import { makePrompt } from './prompt.js?v=4';
-import { makeAsk } from './ask.js?v=3';
+import { logModel, modelOf, solidMaterial } from './items.js?v=5';
+import { heightAt } from './stage.js?v=6';
+import { makePrompt } from './prompt.js?v=5';
+import { makeAsk } from './ask.js?v=4';
 
 export function makeChop(A) {
   // ── the prompt ── (prompt.js; the thing it belongs to is where it hangs)
