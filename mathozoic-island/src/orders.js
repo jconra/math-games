@@ -23,7 +23,7 @@ const NONE = { x: 0, y: 0, mag: 0 }, DIGITS = [1, 2, 3, 4, 5, 6], len = (a, b) =
 const OK = { wood: 'lets gather wood', stone: 'lets gather stone', stick: 'okay', berries: 'lets pick berries', ore: 'lets gather ore' };
 export async function make(G) {
   const { scene, camera, canvas, input, me, partner, people, view, carry, gather, sounds, isle, base, signs, lab } = G, had = G.had || {}, at = new THREE.Vector3(), V = new THREE.Vector3(), name = () => people.name || partner.name || 'Your partner', titles = RULES.who.titles, above = Math.sign(rankOf(titles[partner.id]) - rankOf(titles[me.id])), S = () => G.of.stations, play = (n, o) => sounds.play(n, o);
-  let row = null, says = null, order = null, asking = null, ahead = null, called = null, t = 0, size = { W: 1, H: 1 }, helped = 20, soon = [], carrying = null, wasTall = false;
+  let row = null, says = null, order = null, asking = null, ahead = null, called = null, t = 0, size = { W: 1, H: 1 }, helped = 20, soon = [], carrying = null, away = false;
   const say = (line, o = {}) => { const r = sounds.say?.(line, { at: () => people.headOf(partner, at) }); if (r || o.text) { says = { line, text: o.text || null, t: o.text ? Math.max(R.hints.shows, 2) : r?.secs || 1.5 }; } return r; };
   const M = makeMateWork(G), J = makeJobs(G, { M, R, say, done: over }), H = makeSheet({ camera, name: name() }), hints = makeHints({ R: R.hints });
 
@@ -99,6 +99,8 @@ export async function make(G) {
   function helps(dt) {
     if ((helped -= dt) > 0 || order || ahead || carrying || G.indoors(me.pos) || gather.busy || carry.beam.busy || len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 6) return; helped = 1.5; const s = S();
     if (carry.vital.food < R.helps.hungry && !count(carry.inv, 'berries') && count(J.pack, 'berries')) { const n = Math.min(R.helps.hands, count(J.pack, 'berries')); takeOut(J.pack, 'berries', n); say('lets eat', { text: 'Have some berries.' }); carry.take('berries', n, [partner.c.bones.WristR.getWorldPosition(new THREE.Vector3()).toArray()], { spread: [0.1, 0.05, 0.1] }); helped = R.helps.every; G.saved(); return; }
+    // (what they still have on them from a job that is over: to a crate that is near, else to you)
+    const own = J.pack.slots.find((q) => q && q.id !== 'berries'); if (own) { const c = J.crateFor(own.id, 1), to = c && len([c.b.x, c.b.z], [me.pos.x, me.pos.z]) < R.helps.crate && J.beside(c.b); if (to) carrying = { c, to, id: own.id, n: Math.min(own.n, room(c.box, own.id)), t: 0 }; else if (room(carry.inv, own.id) >= own.n) { const { id, n } = own; takeOut(J.pack, id, n); carry.take(id, n, [partner.c.bones.WristR.getWorldPosition(new THREE.Vector3()).toArray()], { spread: [0.2, 0.1, 0.2] }); G.saved(); } else helped = R.helps.every; return; }
     // (what is raw and heaviest of it, as much as they can carry)
     if (room(carry.inv, 'wood') > 1) return; const raw = ['wood', 'stone', 'rock', 'ore', 'copperore'].map((id) => [id, count(carry.inv, id)]).sort((a, b) => b[1] - a[1])[0]; if (!raw || raw[1] < 6) return; const c = s && J.crateFor(raw[0], 1); if (!c || len([c.b.x, c.b.z], [me.pos.x, me.pos.z]) > R.helps.crate) return; const to = J.beside(c.b); if (!to) return;
     const n = Math.min(R.load[raw[0]] || 8, Math.ceil(raw[1] / 2), room(c.box, raw[0])); if (n < 2) return; takeOut(carry.inv, raw[0], n); carry.A.changed(); add(J.pack, raw[0], n); s.fly([{ id: raw[0], n, from: null }], () => partner.c.bones.WristR.getWorldPosition(new THREE.Vector3())); say('ill put it away', { text: "I'll put it away" }); carrying = { c, to, id: raw[0], n, t: 1.1 }; G.saved();
@@ -118,6 +120,8 @@ export async function make(G) {
       for (const d of DIGITS) if (input.tap('Digit' + d) || input.tap('Numpad' + d)) { const c = H.cells?.[d - 1]; if (c) press(c.id); return; } if (input.tap('Escape')) { if (row) { row = null; H.show(cells(), name()); } else shut(); } else if (input.tap('KeyE') || input.tap('Enter')) shut();
     },
     leads(dt, others) {
+      // (on the way home or back, and there: the two of you go together, home.js)
+      if (G.of.home?.room?.busy || G.of.home?.room?.inside) { if (!away) { away = true; J.breaks(); carrying = ahead = null; } return false; } away = false;
       if (order || J.job) return J.step(dt, others); if (M.busy) return M.step(dt, others); if (carrying) return carries(dt, others); if (ahead && G.may()) return going(dt, others); return false;
     },
     step(dt) {

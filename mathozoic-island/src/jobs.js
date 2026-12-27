@@ -162,9 +162,14 @@ export function makeJobs(G, { M, R, say, done }) {
   const W1 = { pick(dt, o) { J.state = 'stands'; idle(dt, o); }, stands(dt, o) { if (len(pos(), J.at) > 2.2) { const w = go(dt, o, J.at, { near: 0.5, v: 1.5 }); if (w === 'lost') J.at = pos(); return; } if (W.goal) W.stop(); idle(dt, o); } };
   const KIND = { gather: G1, build: B1, watch: T1, wait: W1 }; G1.t = 0;
 
+  // ── broken off in the middle of something ── nothing of it is lost: the logs on their way are theirs again, and a tree that is going over is still cut up, and lies there as a heap
+  const lying = []; function heap(n, x, z) { const h = carry.ground.put('wood', n, x, z); if (J) J.left.push({ id: 'wood', x: h.x, z: h.z }); }
+  function breaks() { M.stop(); W.stop(); if (!J) return; if (J.rest) { heap(J.rest.n, J.rest.x, J.rest.z); J.rest = null; } if (J.fall && J.state === 'falls') lying.push({ f: J.fall, t: 0, J }); if (J.state === 'lays' && !J.laid) into(J.P.c.id, J.P.c.n); Object.assign(J, { fall: null, thing: null, box: null, laid: false, to: null, state: 'pick', t: 0.2 }); }
+  function lies(dt) { for (let i = lying.length; i--;) { const L = lying[i], f = L.f; if (f.over) { lying.splice(i, 1); continue; } if (!f.lies || (L.t += dt) < 0.8) continue; const { from: a, to: b } = f.lies, x = a[0] + (b[0] - a[0]) * 0.3, z = a[2] + (b[2] - a[2]) * 0.3; f.gone(1.2); if (L.J === J) heap(f.n, x, z); else carry.ground.put('wood', f.n, x, z); lying.splice(i, 1); G.saved(); } }
+
   // ── something hunts near them ── home, running; and back to it when it has been gone a while
   function flees(dt, others) {
-    if (!run) { if ((looks -= dt) > 0 || !J || J.kind === 'wait' || (J.kind === 'watch' && len(pos(), front) < 12)) return false; looks = 0.4; threat = afraid() ? hunter(R.flee.at) : null; if (!threat) return false; M.stop(); run = { t: 0, to: S()?.crates(front)[0]?.b ? front : front, clear: 0 }; W.stop(); say(len(you(), pos()) < 30 ? 'run' : 'help me'); J.state = 'pick'; J.t = 0; J.box = null; J.thing = null; }
+    if (!run) { if ((looks -= dt) > 0 || !J || J.kind === 'wait' || (J.kind === 'watch' && len(pos(), front) < 12)) return false; looks = 0.4; threat = afraid() ? hunter(R.flee.at) : null; if (!threat) return false; breaks(); run = { t: 0, to: front, clear: 0 }; say(len(you(), pos()) < 30 ? 'run' : 'help me'); }
     if ((looks -= dt) <= 0) { looks = 0.5; threat = hunter(R.flee.off); run.clear = threat ? 0 : run.clear + 0.5; } if (M.busy && M.step(dt, others)) return true; const at = len(pos(), run.to) < 2.5; if (at) { walk(dt, others, null, 0, { face: threat ? faceTo(threat.x, threat.z) : null, look: threat ? V.set(threat.x, threat.y + 1, threat.z) : null }); W.stop(); } else if (go(dt, others, run.to, { near: 1.5, v: R.pace.flee }) === 'lost') run.to = pos();
     if (run.clear >= R.flee.secs || (at && (run.t += dt) > 40)) { run = null; looks = 2; say('that was close'); } return true;
   }
@@ -172,9 +177,11 @@ export function makeJobs(G, { M, R, say, done }) {
   const Jobs = {
     get job() { return J; }, pack, going: W, M, get running() { return !!run; }, get sees() { return J?.sees || null; }, hunter, crates, crateFor, beside, go, idle, front, find,
     get doing() { const D = R.doing; if (!J) return ''; if (run) return D.flee; if (J.kind === 'gather') return J.word === 'home' && J.state === 'home' ? D.home : D[J.of.id] || 'Gathering'; return D[J.kind] || ''; },
-    start(kind, { of = null, want = null, at = null, n = 0, left = [] } = {}) { Jobs.stop(); J = { kind, of, want, n, left: [...left], at: at || (kind === 'wait' ? pos() : len(pos(), front) < 70 ? front : pos()), state: 'pick', t: 0.4, bad: new Set(), trips: 0, dark0: isDark(isle.hour), dusk: false }; if (of?.id === 'wood') M.ready().catch((e) => { console.error(e); G.oops?.('Your partner has no axe: ' + e.message); J = null; }); },
-    stop() { if (!J && !run) return; M.stop(); M.hold(null); W.stop(); for (const k of marks.keys()) carry.map?.unmark?.('watch' + k); marks.clear(); if (J?.rest) carry.ground.put('wood', J.rest.n, J.rest.x, J.rest.z); J = null; run = null; },
-    tick(dt) { G1.t += dt; for (let i = G1.soon.length; i--;) if ((G1.soon[i][0] -= dt) <= 0) G1.soon.splice(i, 1)[0][1](); },
+    start(kind, { of = null, want = null, at = null, n = 0, left = [] } = {}) { Jobs.stop(); J = { kind, of, want, n, left: [...left], at: at || (kind === 'wait' ? pos() : len(pos(), front) < 70 ? front : pos()), state: 'pick', t: 0.4, bad: new Set(), trips: 0, dark0: isDark(isle.hour), dusk: false }; if (of?.tool) M.ready().catch((e) => { console.error(e); G.oops?.('Your partner has no tool: ' + e.message); J = null; }); },
+    stop() { if (!J && !run) return; breaks(); M.hold(null); for (const k of marks.keys()) carry.map?.unmark?.('watch' + k); marks.clear(); J = null; run = null; },
+    // (somebody else has them for a while, on the way home and back: they go on with it after that)
+    breaks,
+    tick(dt) { G1.t += dt; if (lying.length) lies(dt); for (let i = G1.soon.length; i--;) if ((G1.soon[i][0] -= dt) <= 0) G1.soon.splice(i, 1)[0][1](); },
     step(dt, others) {
       if (!J) return M.busy ? M.step(dt, others) : false; const inside_ = J.kind === 'wait' ? false : leaves(dt, others); if (inside_ === null) return false; if (inside_) return true; if (flees(dt, others)) return true; if (M.busy && M.step(dt, others)) return true;
       if (J.kind === 'gather' && !J.dark0 && !J.dusk && isDark(isle.hour)) { J.dusk = true; say('its getting dark'); } KIND[J.kind][J.state](dt, others); return true;
