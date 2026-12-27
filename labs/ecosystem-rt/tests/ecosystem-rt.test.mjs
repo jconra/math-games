@@ -6,15 +6,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { makeSim } from '../sim.js?v=40';
-import { TPD, TPY, DAY_SECS, TICK, CELL, LAND, LOW, SHRUB, LAYER_CAP, setClock, secs } from '../world.js?v=35';
-import { SPECIES, genesOf, kindIndex } from '../species.js?v=36';
+import { TPD, TPY, DAY_SECS, TICK, CELL, LAND, LOW, SHRUB, LAYER_CAP, setClock, secs } from '../world.js?v=36';
+import { SPECIES, genesOf, kindIndex } from '../species.js?v=37';
 import { G } from '../traits.js?v=34';
-import * as C from '../costs.js?v=35';
+import * as C from '../costs.js?v=36';
 import { makeAnimal, FLEE, FIGHT, STALK, CHASE, GRAZE, REST, DRINK, TO_WATER, IDLE, WANDER as WANDER0 } from '../animals.js?v=38';
 import { CAUSES, wake } from '../behaviour.js?v=38';
 import { readLand } from '../../erosion/landfile.js';
-import { groupsNow } from '../herds.js?v=35';
-import * as PH from '../physics.js?v=35';
+import { groupsNow } from '../herds.js?v=36';
+import * as PH from '../physics.js?v=36';
 
 const nobody = Object.fromEntries(SPECIES.map((s) => [s.id, { on: false, n: 0 }]));
 // (a staged scene on the lab's own land, no seasons, nobody but who is put there)
@@ -231,7 +231,7 @@ test('round two: raptors dodge a big plant eater\'s blows while going for it, ne
   rap.target = rex; assert.equal(dodgeOf(T, rap, rex), 0, 'never the tyrant'); rap.state = FLEE; rap.target = horn; assert.equal(dodgeOf(T, rap, horn), 0, 'nor while running from it');
 });
 test('round two: bodies take up room: two bodies put one inside the other are pushed apart, the lighter moved more', async () => {
-  const P = await import('../physics.js?v=35');
+  const P = await import('../physics.js?v=36');
   const sim = stage(), [x, y] = landSpot(sim, 4), big = put(sim, 'horned', x, y, 1, { water: 1, h: 0 }), small = put(sim, 'runner', x + 1, y + 0.5, 1, { water: 1, h: 0 }); big.energy = big.eMax; small.energy = small.eMax;
   big.state = small.state = REST; big.thinkAt = small.thinkAt = 1e15; const bx = big.x, sx = small.x;
   run(sim, 10);
@@ -241,7 +241,7 @@ test('round two: bodies take up room: two bodies put one inside the other are pu
   run(off, 10); assert.ok(P.overlap(b2.x, b2.y, b2.h, b2.bodyS, b2.bodyR, s2.x, s2.y, s2.h, s2.bodyS, s2.bodyR) > 0.5, 'with it off they stand in each other');
 });
 test('round two: on the island nothing stands inside a tree, a boulder or another body, and the way round is on the fine cells (round three: the shove asks the trees too)', { skip: !landFile('dino-island-seed7') && 'no land file here' }, async () => {
-  const P = await import('../physics.js?v=35'), L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 3, world: { land: 'dino-island-seed7' }, costs: { trees: 1 } }, { land: L2 }), O = sim.world.obstacles;
+  const P = await import('../physics.js?v=36'), L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 3, world: { land: 'dino-island-seed7' }, costs: { trees: 1 } }, { land: L2 }), O = sim.world.obstacles;
   assert.ok(O && O.n > 50000, 'the trees and boulders are there (switched on here: off by default for now)');
   // (round three, on the joined island: a body held fast for a few steps squeezes past a trunk, bending it (behaviour.js steer), and
   // is inside it for a moment; that is told apart from one stuck inside: a squeeze is marked on the body (a.squeezeT), only ever
@@ -322,7 +322,7 @@ test('round three: on the island a herd setting out to feed goes only for plants
 test('round three: among trees nobody is locked fast: four thirsty tyrants in the thickest trees 40 to 90 m from water reach it and drink', { skip: !landFile('dino-island-seed7') && 'no land file here' }, async () => {
   // (a tyrant family once died of thirst 50 m from water, locked fast among trunks. The place is searched for on whatever island is
   // loaded: the 20 m square with the most trunks that stop a tyrant, on its main stretch, 40 to 90 m on foot from water)
-  const P = await import('../physics.js?v=35'), L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 1006, species: nobody, world: { land: 'dino-island-seed7' }, costs: { handDeath: 0, trees: 1 } }, { land: L2 }), w = sim.world, O = w.obstacles, kg = 7000;
+  const P = await import('../physics.js?v=36'), L2 = landFile('dino-island-seed7'), sim = makeSim({ seed: 1006, species: nobody, world: { land: 'dino-island-seed7' }, costs: { handDeath: 0, trees: 1 } }, { land: L2 }), w = sim.world, O = w.obstacles, kg = 7000;
   const cnt = new Map(); for (let i = 0; i < O.n; i++) if (O.kind[i] === 0 && P.blocks(O, i, kg, sim.T)) { const c = w.cellAt(O.x[i], O.y[i]); cnt.set(c, (cnt.get(c) || 0) + 1); }
   let spot = null, bn = 0; for (const [c, n] of cnt) { if (n <= bn) continue; const x = (c % w.W + 0.5) * CELL, y = (Math.floor(c / w.W) + 0.5) * CELL, d = w.drinkD(x, y, kg); if (d < 40 || d > 90 || !w.canWalk(x, y, { m: kg }) || !w.onMain(x, y, kg)) continue; bn = n; spot = [x, y]; }
   assert.ok(spot, 'such a place');
@@ -514,7 +514,7 @@ test('round six: the run log says how far animals roam and what hunters have nea
 
 // ---------------------------------------------------------------- round eight: the Little scavenger ----
 test('round eight: a nest raider eats at its own rate: a little scavenger at a big nest breaks one egg at a time and eats only what it can bite (round eleven: it raids no nests now, so here it is given eggs)', async () => {
-  const { DAYX } = await import('../world.js?v=35');
+  const { DAYX } = await import('../world.js?v=36');
   const S = SPECIES[kindIndex('scavenger')], was = S.eats; S.eats = { ...was, eggs: 0.7 }; let sim, a, x, y;
   try { sim = stage(); [x, y] = landSpot(sim, 6); a = put(sim, 'scavenger', x, y, 1, { water: 1 }); } finally { S.eats = was; } a.energy = 0.3 * a.eMax;
   const each = 4.7, nest = { sexes: null, x: x + 2, y, cell: sim.world.cellAt(x + 2, y), bank: a.bank, lin: 99, k: kindIndex('duckbill'), n: 20, each, momG: a.g, dadG: a.g, mom: null, mother: null, momId: 0, dadId: 0, laid: sim.tick, hatchAt: sim.tick + TPY, lossAt: sim.tick + TPY, gen: 1, alive: true, atGround: false };
@@ -612,7 +612,7 @@ test('round ten: small bodies are hard to find: a raptor finds a scavenger lying
   assert.equal(t.findK, 1, 'a big body is found as before');
 });
 test('round ten: brush hides the small: thick brush hides a scavenger to under two fifths, a raptor less, a runner (taller than the brush) not at all', async () => {
-  const { hideAt } = await import('../behaviour.js?v=38'), { LAYER_CAP: LC } = await import('../world.js?v=35');
+  const { hideAt } = await import('../behaviour.js?v=38'), { LAYER_CAP: LC } = await import('../world.js?v=36');
   const sim = stage({ costs: HIDE }), [x, y] = landSpot(sim, 6), w = sim.world, c = w.cellAt(x, y), ps = w.plantScale * (sim.S.world.plants || 1);
   w.amt[SHRUB][c] = LC[SHRUB] * ps; w.amt[LOW][c] = 0; w.forest[c] = 0;
   const sc = put(sim, 'scavenger', x, y), ru = put(sim, 'raptor', x, y), ty = put(sim, 'runner', x, y);
@@ -800,7 +800,7 @@ test('round twelve: whom a sea hunter may take: the mosasaur any other swimmer u
   assert.ok(canTake(mosa, { ...turt, grow: 0.2, m: 100 }), 'its young is not'); assert.ok(canTake(mosa, { ...turt, health: 0.4 }), 'nor a hurt one');
 });
 test('round twelve: the giant turtle\'s own usual family, and every land kind still by the weight rule', async () => {
-  const { DEFAULTS } = await import('../settings.js?v=36');
+  const { DEFAULTS } = await import('../settings.js?v=37');
   assert.equal(DEFAULTS.species.turtle.n, 10);
   for (const sp of SPECIES) if (!sp.sea) assert.equal(DEFAULTS.species[sp.id].n, 0, sp.id);
 });
@@ -875,7 +875,7 @@ test('round twelve: with a taste for safe prey a hungry mid hunter takes a young
   assert.ok(horn[1] < horn[0] || horn[0] === 0, 'the grown three-horn picked ' + horn[0] + ' times of 8 without the taste, ' + horn[1] + ' with it');
 });
 test('round twelve: the small kinds hide more easily: found from nearer, and cover hides them more', async () => {
-  const { hideAt } = await import('../behaviour.js?v=38'), { LAYER_CAP: LC } = await import('../world.js?v=35');
+  const { hideAt } = await import('../behaviour.js?v=38'), { LAYER_CAP: LC } = await import('../world.js?v=36');
   const f = {}, h = {};
   for (const on of [0, 1]) { const sim = stage({ costs: { smallHide: on } }), [x, y] = landSpot(sim, 6), w = sim.world, c = w.cellAt(x, y), ps = w.plantScale * (sim.S.world.plants || 1);
     w.amt[SHRUB][c] = LC[SHRUB] * ps * 0.4; w.forest[c] = 0; const s = put(sim, 'scavenger', x, y), e = put(sim, 'eggthief', x, y), r = put(sim, 'raptor', x, y);

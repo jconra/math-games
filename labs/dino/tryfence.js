@@ -4,9 +4,9 @@
 //   const FL = makeFenceLab({ THREE, isle, scene, camera, canvas, C, me, tier })
 //   each frame FL.frame(dt) -> true: the camera is this file's, the walker stands;   FL.tap(e) -> true: a click it has used;   FL.key(code)
 import { makeMenus } from '../ecosystem-rt/windows.js?v=34';
-import { SPECIES } from '../ecosystem-rt/species.js?v=36';
+import { SPECIES } from '../ecosystem-rt/species.js?v=37';
 import { makeCamera } from './orbit.js?v=1';
-import { BUILT } from './dials.js?v=5';
+import { BUILT } from './dials.js?v=6';
 
 export function makeFenceLab({ THREE, isle, scene, camera, canvas, C, me, tier = null }) {
   const F = isle.fence, S = { mode: 'walk', pick: '', points: [], closed: false, gates: new Map(), wide: 2, look: F.look, id: null, queue: [], wait: 0, said: '' };
