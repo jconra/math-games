@@ -142,7 +142,7 @@ export function makeMount(G, S) {
 
   // ── what is offered at its side ── (tame.js: a second sign)
   S.seconds.push((id) => { const w = why(id), item = needs(id); if (w === 'none' || w === 'small' || w === 'far') return null; if (saddleOf(id)) return w === 'hurt' ? null : { text: 'Ride', act: () => up(id) }; return item && holds(item) ? { text: 'Put the saddle on', act: () => put(id) } : null; });
-  S.acts.push((id, m) => { const w = why(id), item = needs(id); if (w === 'none' || w === 'small') return null; const by = m.x != null && Math.hypot(m.x - me.pos.x, m.z - me.pos.z) < 9; if (saddleOf(id)) return { text: 'Saddle off', dull: !by, act: () => off(id) }; return { text: holds(item) ? 'Saddle on' : 'Needs a saddle', dull: !holds(item) || !by, act: () => put(id) }; });
+  S.acts.push((id, m) => { const w = why(id), item = needs(id); if (w === 'none' || w === 'small') return null; const by = m.x != null && Math.hypot(m.x - me.pos.x, m.z - me.pos.z) < 9; if (saddleOf(id)) return { text: 'Take saddle off' + (by ? '' : ' (too far)'), dull: !by, act: () => off(id) }; return { text: holds(item) ? 'Put saddle on' + (by ? '' : ' (too far)') : 'Needs a saddle', dull: !holds(item) || !by, act: () => put(id) }; });
 
   const M = {
     get on() { return R ? R.id : 0; }, get ride() { return R; }, /* (your hands on the saddle seen through your own eyes: while you look about the way it faces) */ get hands() { return !!R && R.k > 0.8 && Math.abs(wrap(view.yaw - R.at.h)) < 0.9; }, put, take: off, up, down, why, needs, saddleOf, fitOf, backOf, worn, before, get told() { return told; },
