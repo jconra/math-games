@@ -37,7 +37,7 @@ export function contentOf(S) {
   if (S.step === 'quiet') return more(N.message) ? { title: 'Radio desk', big: 'Is anybody there?', nums: needs(N.message, 'a message needs'), lines: ['Make more power, and we can ask.'], options: [] } : { title: 'Radio desk', big: 'Is anybody there?', nums: needs(N.message, 'a message needs'), lines: [], options: [...READY.map((r) => opt('say:' + r.id, r.text)), opt('write', 'Write your own')] };
   if (S.step === 'waiting') return { title: 'Radio desk', big: 'Message sent', sent: S.sent, lines: ['Listen again in the morning.'], options: [] };
   const rest = [opt('way', 'The way home'), opt('letters', 'Letters')]; if (S.step === 'free') return { title: S.name || 'Radio desk', big: 'All is well', lines: [], options: rest };
-  const J = JOBS.find((j) => j.id === S.job); return S.ready ? { title: 'Home is waiting', big: J.does, done: true, nums: needs(N.small, 'this message needs'), lines: [], options: [opt('send', J.there, more(N.small) > 0), ...rest] } : { title: 'Home asks', big: J.does, lines: J.ask.lines, options: rest };
+  const J = JOBS.find((j) => j.id === S.job); return S.ready ? { title: 'Home is waiting', big: S.does || J.does, done: true, nums: needs(N.small, 'this message needs'), lines: [], options: [opt('send', J.there, more(N.small) > 0), ...rest] } : { title: 'Home asks', big: S.does || J.does, lines: J.ask.lines, options: rest };
 }
 
 // (those that live on plants)
@@ -47,6 +47,14 @@ export function herdOf(animals, { least = HOME.jobs.herd.least, wide = HOME.jobs
   let best = null; const names = new Map(); for (const a of animals) if (EATS.has(a.kind) && a.air < 1) { const n = a.name.replace(/ ?Baby$/, ''); if (!names.has(n)) names.set(n, []); names.get(n).push(a); }
   for (const [name, L] of names) for (const a of L) { const list = L.filter((b) => Math.hypot(a.x - b.x, a.z - b.z) <= wide / 2); if (list.length >= least && (!best || list.length > best.list.length)) best = { name, list }; } return best;
 }
+// THE BIG HUNTER HOME WANTS A PICTURE OF: a T. rex, or the other giant that lives here, grown or young; and on an island that has neither, the largest hunters there are. Home cannot ask for one that is not there
+export const giants = (animals) => { const big = animals.filter((a) => a.kind === 'tyrant'); return big.length ? big : animals.filter((a) => a.kind === 'midhunter' || a.kind === 'fisher'); };
+// what it is called in a few letters
+export const callIt = (name) => { const n = String(name || '').replace(/ ?Baby$/, ''); return !n || /^Tyranno/.test(n) ? 'T. rex' : n.split(' ')[0]; };
+// what the desk calls it, once there is one, or when no T. rex lives here (null: as letters.js has it)
+export const pictureOf = (name, rexes = true) => (name ? `A picture of ${/^[AEIOU]/.test(callIt(name)) ? 'an' : 'a'} ${callIt(name)}` : rexes ? null : 'A picture of a big hunter');
+// (the sea, not the river that comes down to it, nor a lake: `w` is what the island says of the water there)
+export const isSea = (w) => !!w && !w.fresh && w.depth > 0.25;
 // the tallest tree one can walk to: not in the lab's yard, not in the water, not over a cliff
 export function tallest(trunks, { x, z }, ok = () => true, { from = HOME.jobs.leaf.from, to = HOME.jobs.leaf.to } = {}) { let b = null; for (const t of trunks) { const d = Math.hypot(t.x - x, t.z - z); if (d < from || d > to || (b && t.height <= b.height) || !/^(tall|crown|fig)/.test(t.kind || 'tall') || !ok(t)) continue; b = t; } return b; }
 // how much of the tree there is, so many days after it was sown (plain: tests/home.test.mjs)

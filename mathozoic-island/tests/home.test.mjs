@@ -1,6 +1,6 @@
 // THE WAY HOME, its plain half: how far the story has come, what the desk says, what is asked, what is counted. Nothing here has a page.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { sideOf, sentTo, drawnAgain, lets, tidy, stepOf, cleanWords, contentOf, herdOf, tallest, treeSize, welcome, through } from '../src/homeplain.js'; import { HOME } from '../src/rules_home.js'; import { LAB } from '../src/rules_things.js';
+import { sideOf, sentTo, drawnAgain, lets, giants, callIt, pictureOf, isSea, tidy, stepOf, cleanWords, contentOf, herdOf, tallest, treeSize, welcome, through } from '../src/homeplain.js'; import { HOME } from '../src/rules_home.js'; import { LAB } from '../src/rules_things.js';
 import * as SUM from '../src/homesum.js'; import { READY, ANSWER, ALSO, JOBS, GIFTS, LAST, WELCOME, NAMES, STAYING } from '../src/letters.js'; import { has } from '../../labs/holo-ui/type.js'; import { ITEMS } from '../../labs/holo-ui/logic.js?v=7';
 const G = [0, 1, 2, 3, 4, 5].map((g) => g * 10), rnd = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
@@ -103,4 +103,15 @@ test('P puts the desk away, and waits for what cannot be: the machine running, t
 
 test('no rain at home: the weather is not asked for while the lab is as it was before', () => {
   const src = readFileSync(new URL('../src/weather.js', import.meta.url), 'utf8'), at = src.indexOf('if (G.building?.S.after === false)'); assert.ok(at > 0 && at < src.indexOf("sounds.keep('weather roof'") && at < src.indexOf("sounds.keep('weather rain'") && at > src.indexOf('W.put(s, q)'));
+});
+
+test('home asks for a hunter that lives here: a T. rex or the other giant, young ones too, and else the largest there are', () => {
+  const T = { kind: 'tyrant', name: 'Tyrannosaurus rex', young: true }, G = { kind: 'tyrant', name: 'Giganotosaurus' }, A = { kind: 'midhunter', name: 'Allosaurus' }, R = { kind: 'runner', name: 'Gallimimus' }; assert.deepEqual(giants([R, A, G, T]), [G, T]); assert.deepEqual(giants([R, A]), [A]); assert.deepEqual(giants([R]), []);
+  assert.equal(callIt('Tyrannosaurus rex'), 'T. rex'); assert.equal(callIt('Allosaurus'), 'Allosaurus'); assert.equal(pictureOf(null), null); assert.equal(pictureOf(null, false), 'A picture of a big hunter'); assert.equal(pictureOf('Allosaurus'), 'A picture of an Allosaurus'); assert.equal(pictureOf('Tyrannosaurus rex'), 'A picture of a T. rex');
+  assert.equal(contentOf({ page: 'main', step: 'job', job: 'trex', does: 'A picture of an Allosaurus', have: 30 }).big, 'A picture of an Allosaurus'); assert.equal(contentOf({ page: 'main', step: 'job', job: 'trex', does: null, have: 30 }).big, 'A picture of a T. rex');
+  for (const grade of [15, 25, 35]) { const own = SUM.job('trex', { long: 11.4, name: 'Allosaurus' }, grade, () => 0.5), small = SUM.job('trex', { long: 2.1, name: 'T. rex' }, grade, () => 0.5); assert.match(own.lines.join(' '), /This Allosaurus is/); assert.match(small.lines.join(' '), /A grown T\. rex is 12 meters/); assert.ok(small.right > 0); }
+});
+
+test('the sea is measured at the sea: not at a river, a lake, or where it is dry', () => {
+  assert.ok(isSea({ fresh: false, kind: 'sea', depth: 0.6 })); for (const w of [null, undefined, { fresh: true, kind: 'river', depth: 2 }, { fresh: false, kind: 'sea', depth: 0.1 }]) assert.ok(!isSea(w));
 });

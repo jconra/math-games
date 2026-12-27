@@ -62,7 +62,7 @@ export async function make(G) {
   // ── what is going on ── J: { kind: 'page' | 'slides' | 'crack' | ... }, or null: you are your own
   let J = null, typing = null, quiet = 0; const fill = (t) => String(t).replace(/\{(\w+)\}/g, (_, k) => ({ me: people.two.me.name, mate: people.name, base: S.name || 'New Lab', way: H.power.way })[k] ?? ''), older = () => !gather.math || G.grade() >= 20;
   const step = () => stepOf(S, day()), letters = () => [{ id: 'first', text: 'The first answer' }, ...JOBS.slice(0, S.job).map((j) => ({ id: j.id, text: j.ask.big.replace(/[?,].*$/, '') })), ...(S.stays ? [{ id: 'stays', text: 'You are staying' }] : [])];
-  const state = () => ({ page: J?.page || 'main', step: step(), have: made(), job: JOBS[S.job]?.id, ready: !!jobs.done(), sent: S.sent?.text, wayOpen: S.way, name: S.name, typed: typing, letters: letters() });
+  const state = () => ({ page: J?.page || 'main', step: step(), have: made(), job: JOBS[S.job]?.id, does: jobs.does(), ready: !!jobs.done(), sent: S.sent?.text, wayOpen: S.way, name: S.name, typed: typing, letters: letters() });
   const showPage = () => { over().show(contentOf(state())); }, showSlide = () => { const s = J.list[J.i]; over().paint({ slide: s, nr: J.i + 1, of: J.list.length, old: older(), words: fill, picture: s.picture || null }); face?.show(!!s.face); };
   function sit(kind, more = {}) { over(); const was = J; J = { kind, t: 0, ...more }; if (!was) { view.yaw = faces; cam.on = true; canvas.style.cursor = ''; } return J; }
   function rise() { if (J?.kind === 'ask') gather.ask.shut(); J = null; typing = null; box?.blur(); desks?.hide(); face?.show(false); cam.on = false; canvas.style.cursor = ''; if (S.stays && !jobs.gifts.made.board) jobs.gifts.board(true); G.saved(); }
