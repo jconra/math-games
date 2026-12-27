@@ -18,7 +18,7 @@
 //   looks, look  what a fence can be made of, and the one it is when nobody says (fence.js LOOK)
 // It builds what it is told: whether a piece that cannot stand may be asked for is the page's own rule.
 import { LOOK, LOOKS, GATE, lookOf, piecesOf, canStand, makeFences, solids, bars, turnOf, sweeps } from './fence.js?v=3';
-import { BUILT, on as onDial } from './dials.js?v=5';
+import { BUILT, on as onDial } from './dials.js?v=6';
 
 export function makeFencing({ L, saved = null, clearing = null, near, heightAt, waterDepthAt, post, draw, bare = null, onTrouble = () => {} }) {
   const F = makeFences({ saved }), told = new Map(), offs = []; let W = null, coming = null, running = false, built = [];
@@ -30,7 +30,8 @@ export function makeFencing({ L, saved = null, clearing = null, near, heightAt, 
   const up = ([x, z]) => [x, heightAt(x, z), z], told1 = (p, look) => ({ id: p.id || null, n: p.n, bay: p.bay, bays: p.bays, a: up(p.a), b: up(p.b), gate: p.gate, look: p.look || look, built: !!p.built, open: !!p.open, ...canStand(p, land, p.look || look) });
   // NOTHING GROWS WHERE IT STANDS: the strips of ground it covers, [ax, az, bx, bz, r], a gateway's as wide as its leaves swing (bare: island.js hands them to the plants); and is a spot one of those (covers)
   const strip = (p) => [...p.a, ...p.b, p.gate ? GATE.wide : LOOKS[lookOf(p)].half + 0.25], off = ([ax, az, bx, bz, r], x, z) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * t, z - az - dz * t) - r; };
-  let bared = null; const clears = (atOnce = false) => { if (bare && bared !== built) { bared = built; bare(built.map(strip), atOnce); } };
+  // (bare gives back false while there are no plants yet: asked again until there are)
+  let bared = null; const clears = (atOnce = false) => { if (bare && bared !== built && bare(built.map(strip), atOnce) !== false) bared = built; };
   function refresh() { built = []; for (const r of F.runs.values()) for (const p of r.pieces) if (p.built) built.push(p); }
   // THE RUN IS TOLD what changed since it was last told: only once it has begun; what stands as it begins goes with its settings (S.world.fence)
   function tell() {

@@ -12,6 +12,7 @@
 //   berry      the bush with berries (BERRY_LOOKS below); berryBare the very same bush with none: its berries left out, not a leaf moved
 //   palm       the library's, its dead fronds a duller brown
 //   treeFern, banana, bamboo, cycad, horsetail, groundFern, elephantEar: the library's as they are
+import { wetPlant } from './wet.js?v=2';
 import { Flora } from '../flora/lib/flora.js?v=55';
 import { RECIPE } from '../flora/lib/recipes.js?v=49';          // (the same tag flora.js imports it by: one copy)
 import { woodOf } from '../flora/lib/grow.js?v=50';
@@ -172,6 +173,7 @@ export class IslandFlora extends Flora {
       m.uniforms.uLies = this._lies; if (stems) { m.uniforms.uGone = this._gone; for (const [t, of] of [[m.vertexShader, UV_AT], [m.vertexShader, UV_IN], [m.fragmentShader, UV_IN]]) if (t.split(of).length !== 2) throw new Error('kinds.js: the library draws its leaves another way now (' + of + ')');
         m.fragmentShader = m.fragmentShader.replace(UV_IN, UV_IN + ' varying float vLeafQ;\n#define vUv (vUv / vLeafQ)\n'); m.vertexShader = m.vertexShader.replace(UV_AT, 'vUv *= vLeafQ; ' + UV_AT); if (m.vertexShader.split(LEAF_AT).length !== 2) throw new Error('kinds.js: the library puts its leaves another way now (' + LEAF_AT + ')'); m.vertexShader = m.vertexShader.replace(LEAF_AT, LEAF_GLSL + LEAF_AT).replace('void main() {', CLEAR_OFF + `uniform vec3 uGone[${SIGHTS}]; varying float vGone; varying float vLeafQ;\n` + 'void main() { vGone = 0.0; vLeafQ = 1.0;'); }
     }
+    wetPlant(m);          // (rain on it, and the storm's gusts in its wind: wet.js)
     m.uniforms.uSeat = this._seats; m.userData.seated = true; m.needsUpdate = true; return m;
   }
   materialOf(g) { return this._seated(super.materialOf(g)); }

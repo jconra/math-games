@@ -6,15 +6,15 @@
 // THE HAND held out is `arm` below (pi-nebula's setHold, as labs/dino/trytame.js has it); through your own eyes your arms are drawn for it (gather.js: `arms`).
 import * as THREE from 'three';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=7';
-import { makePrompt } from '../../labs/holo-ui/prompt.js?v=4';
-import { makeOver } from '../../labs/holo-ui/over.js?v=4';
+import { makePrompt } from '../../labs/holo-ui/prompt.js?v=5';
+import { makeOver } from '../../labs/holo-ui/over.js?v=5';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { ask as sumOf, factsOf, FITS, LADDER } from '../../labs/dino/feedsum.js?v=1';
-import { pockets } from './pens.js?v=1';
-import { makeMount } from './mount.js?v=1';
-import { makeBeastPack } from './beastpack.js?v=1';
-import { makeAnimalsPage } from './tamepage.js?v=1';
-import { TAME } from './rules_tame.js?v=1';
+import { pockets } from './pens.js?v=2';
+import { makeMount } from './mount.js?v=2';
+import { makeBeastPack } from './beastpack.js?v=2';
+import { makeAnimalsPage } from './tamepage.js?v=2';
+import { TAME } from './rules_tame.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => t * t * (3 - 2 * t), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, k) => a + (b - a) * k, NONE = { x: 0, y: 0, mag: 0 };
 // where the palm is held: metres to your right of the middle of you, the least and the most height it goes to for a low or a high mouth, your arm (wrist from shoulder, never quite straight), wrist
@@ -148,13 +148,15 @@ export async function make(G) {
   const CODES = ['KeyF', 'KeyG'], LETTERS = ['F', 'G'];
 
   // ---- the markers over yours ----
-  const marks = new Map(), at3 = new THREE.Vector3();
+  const marks = new Map(), at3 = new THREE.Vector3(), says = () => G.address?.get('hungry') || TAME.hungry.says;
   function markers(dt) {
-    const list = mine().filter((m) => m.x != null).slice(0, TAME.marker.most), seen = new Set();
+    const list = mine().filter((m) => m.x != null).slice(0, TAME.marker.most), seen = new Set(), way = new Map();
+    // (those that stand together, far off, have one between them: the nearest one's)
+    for (const m of list) { const dx = m.x - me.pos.x, dz = m.z - me.pos.z; way.set(m.id, [Math.hypot(dx, dz), Math.atan2(dx, dz)]); } const kept = []; for (const m of [...list].sort((p, q) => way.get(p.id)[0] - way.get(q.id)[0])) { const [d, b] = way.get(m.id), k = marks.get(m.id), with1 = d > TAME.marker.together[0] && kept.some(([e, c]) => e > TAME.marker.dim && Math.abs(Math.atan2(Math.sin(b - c), Math.cos(b - c))) < TAME.marker.together[1] * (k?.with ? 1.4 : 1)); if (k) k.with = with1; if (!with1) kept.push([d, b]); }
     for (const m of list) {
       const name = m.called || m.name; let k = marks.get(m.id); if (k && k.name !== name) { for (const o of [k.M.label.group, k.M.away.group, k.M.tick]) o.removeFromParent(); k = null; } if (!k) marks.set(m.id, k = { name, M: makeOver(G.signs.group, name, { whole: true }), k: 0 }); seen.add(m.id);
       const B = bodyOf(m.id), d = Math.hypot(m.x - me.pos.x, m.z - me.pos.z), top = B && B.o.visible ? B.o.position.y : floor(m.x, m.z), a = isle.near(m.x, m.z, 1).animals.find((q) => q.id === m.id), long = a ? a.long : 4; at3.set(m.x, top + long * 0.42 + 0.35, m.z);
-      const on = !carry.open && !G.base?.up && S.mount?.on !== m.id && !(J && J.id === m.id && J.state !== 'moment') && !(near && near.beast === m.id && !(J && J.state === 'moment')); k.M.update(dt, camera, H(), { at: at3, doing: d < TAME.marker.dim ? '' : m.hurt ? 'hurt' : m.order === 'stay' ? 'staying' : '', on, words: d > 4 || !!J });
+      const on = !k.with && !carry.open && !G.base?.up && S.mount?.on !== m.id && !(J && J.id === m.id && J.state !== 'moment') && !(near && near.beast === m.id && !(J && J.state === 'moment')); k.M.update(dt, camera, H(), { at: at3, doing: d < TAME.marker.dim && says() !== 'word' ? '' : m.hurt ? 'hurt' : m.food < TAME.hungry.low && says() === 'word' ? 'hungry' : m.order === 'stay' ? 'staying' : '', on, words: d > 4 || !!J });
       // (dim when it is near you: it is there to find it by)
       const dim = d < TAME.marker.dim ? 0.4 : 1; k.k += (dim - k.k) * (1 - Math.exp(-dt * 4)); k.M.tick.children.forEach((q, i) => { q.material.uniforms.uK.value = (i ? 0.9 : 0.32) * k.k; });
     }
@@ -183,7 +185,7 @@ export async function make(G) {
   function hello(id) { if (!had.told) { had.told = true; carry.tell(input.touch ? 'Tap the bag to see your animals' : 'Press I to see your animals'); } }
 
   const S = {
-    here, sign, use, before, mate, moment, order, seconds, wake, mouthOf, bodyOf, mine, nameOf, mount: null, get job() { return J; }, get busy() { return !!J || !!S.mount?.on; }, get arms() { return armK > 0.02 || !!S.mount?.on; }, get lifted() { return !!S.mount?.on; }, over, start, letGo,
+    here, sign, use, before, mate, moment, order, seconds, wake, mouthOf, bodyOf, mine, nameOf, mount: null, get job() { return J; }, get busy() { return !!J || !!S.mount?.on; }, get arms() { return armK > 0.02 || !!S.mount?.hands; }, get lifted() { return !!S.mount?.on; }, over, start, letGo,
     // the names there are to tap for one of yours, and one of them (or typed) given it
     names: (id, n = 6) => { const no = used(); return TAME.names.filter((q) => !no.includes(q)).slice(0, n); }, name(id, text) { const t = String(text || '').replace(/[^\p{L}\p{M} '.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, TAME.longest); if (!t) return false; T.note(id, { name: t }); G.saved(); return true; },
   };

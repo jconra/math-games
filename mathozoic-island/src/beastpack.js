@@ -4,9 +4,9 @@
 //   const C = makeBeastPack(G, S)     S: tame.js's own handle       C.show(id), C.shut(), C.open       C.of(id) its store: { slots, limit } (logic.js)       C.can(id) pounds       C.step(dt)
 import * as THREE from 'three';
 import { store, add, weight } from '../../labs/holo-ui/logic.js?v=7';
-import { listOf } from './batch.js?v=1';
-import { ITEMS } from './goods.js?v=1';
-import { LOAD, loadOf } from './rules_tame.js?v=1';
+import { listOf } from './batch.js?v=2';
+import { ITEMS } from './goods.js?v=2';
+import { LOAD, loadOf } from './rules_tame.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => t * t * (3 - 2 * t);
 export function packOf(list, lb) { const s = store(lb, LOAD.slots); for (const [id, n] of list || []) if (ITEMS[id]) add(s, id, n); return s; }
@@ -17,6 +17,7 @@ export function makeBeastPack(G, S) {
   // (its side nearest to you, where its pack hangs: the hologram rises there)
   function side(id, out) { const m = T.of(id); if (!m || m.x == null) return out.copy(me.pos); const a = isle.near(m.x, m.z, 1).animals.find((q) => q.id === id), dx = me.pos.x - m.x, dz = me.pos.z - m.z; if (!a) return out.set(m.x, me.pos.y, m.z); const s = Math.sin(a.heading), c = Math.cos(a.heading), along = clamp(dx * s + dz * c, -a.half, a.half), across = clamp(dx * c - dz * s, -a.wide / 2 - 0.15, a.wide / 2 + 0.15); return out.set(m.x + s * along + c * across, isle.heightAt(m.x, m.z), m.z + c * along - s * across); }
   function of(id) { let p = packs.get(id); if (p) return p; const at = new THREE.Vector3(), box = packOf(T.note(id).load, can(id) || LOAD.least); packs.set(id, p = { guest: true, box, reach: LOAD.near, flash: 0, name: () => name(id), changed() { const L = listOf(box); T.note(id, { load: L.length ? L : null }); }, b: { id: 'beast' + id, built: true, data: {}, get x() { return side(id, at).x; }, get z() { return at.z; }, to(x, y, z, out = new THREE.Vector3()) { side(id, out).y += y; return out; } } }); return p; }
+  const nearIt = (id) => { const m = T.of(id); if (!m || m.x == null) return false; const b = of(id).b; return Math.hypot(b.x - me.pos.x, b.z - me.pos.z) < LOAD.near - 0.2; };          // (from farther off the board would shut again at once)
   const open = () => { const c = C(); return !!c && c.up && !!c.at?.guest; };
   function show(id) { if (!C() || !can(id)) return false; if (S.page?.open) S.page.show(false); C().guest(of(id)); return true; }
   function shut() { if (open()) C().shut(); }
@@ -29,7 +30,8 @@ export function makeBeastPack(G, S) {
   function wear(id) {
     const B = S.bodyOf(id), L = T.note(id).load, lb = L ? weight(of(id).box) : 0, most = can(id), wood = L && L[0] && ['wood', 'board'].includes(L.slice().sort((a, b) => b[1] * ITEMS[b[0]].lb - a[1] * ITEMS[a[0]].lb)[0][0]), full = most ? clamp(lb / most) : 0, key = !lb ? '' : (wood ? 'w' : 'b') + Math.ceil(full * 4), w = worn.get(id); if (w && w.body === B && w.key === key) return; if (w) { w.group.removeFromParent(); worn.delete(id); } if (!key || !B) return;
     const F = S.mount.backOf(B.M); if (!F) return; let bone = null; B.o.traverse((o) => { if (o.isBone && o.name === F.bone) bone = o; }); if (!bone) return; const g = new THREE.Group(), s = B.s, big = clamp(Math.cbrt((T.of(id).kg || 1000) / 5500), 0.4, 1.8), size = 0.95 * big * (0.72 + 0.28 * full), z = 0;
-    for (const side of [1, -1]) { const down = 0.52 * big, x = (F.wide(down / s) * s + size * 0.2) * side, q = new THREE.Group(); q.position.set(x, -down - size * 0.12, z); q.rotation.z = side * 0.14; if (wood) { const n = 2 + Math.ceil(full * 4), r = 0.2 * big; for (let i = 0; i < n; i++) { const row = Math.floor(i / 2), col = i % 2, a = mesh(LOG, BARK, side * col * r * 0.95, row * r * 0.92 - r * 0.6, (i * 0.37 % 0.2 - 0.1) * big, r, r, 1.7 * big), e = mesh(LOG, CUT, 0, 0, 0, 0.9, 0.9, 1.012); a.add(e); q.add(a); } for (const k of [-0.45, 0.45]) q.add(mesh(BAND, STRAP, side * r * 0.45, r * (0.46 * Math.ceil(n / 2) - 1.06), k * big, r * 2.12, r * (0.2 + Math.ceil(n / 2) * 0.96), 0.9)); }
+    const top = (G.address?.get('load') || LOAD.looks) === 'top'; if (top) { const q = new THREE.Group(), h = wood ? 0.32 * big : size * 0.4; q.position.set(0, h, z); if (wood) { const n = 3 + Math.ceil(full * 4), r = 0.22 * big; for (let i = 0; i < n; i++) { const row = i < 4 ? 0 : 1, a = mesh(LOG, BARK, (row ? i - 5 : i - 1.5) * r * 0.97, row * r * 0.86 - r * 0.4, (i * 0.37 % 0.2 - 0.1) * big, r, r, 2 * big); a.add(mesh(LOG, CUT, 0, 0, 0, 0.9, 0.9, 1.012)); q.add(a); } } else q.add(mesh(BAG, SKIN, 0, 0, 0, size * 1.05, size * 0.75, size * 1.05), mesh(TOP, HIDE, 0, size * 0.27, 0, size * 1.1, size * 0.34, size * 1.1)); g.add(q); }
+    for (const side of top ? [] : [1, -1]) { const down = 0.52 * big, x = (F.wide(down / s) * s + size * 0.2) * side, q = new THREE.Group(); q.position.set(x, -down - size * 0.12, z); q.rotation.z = side * 0.14; if (wood) { const n = 2 + Math.ceil(full * 4), r = 0.2 * big; for (let i = 0; i < n; i++) { const row = Math.floor(i / 2), col = i % 2, a = mesh(LOG, BARK, side * col * r * 0.95, row * r * 0.92 - r * 0.6, (i * 0.37 % 0.2 - 0.1) * big, r, r, 1.7 * big), e = mesh(LOG, CUT, 0, 0, 0, 0.9, 0.9, 1.012); a.add(e); q.add(a); } for (const k of [-0.45, 0.45]) q.add(mesh(BAND, STRAP, side * r * 0.45, r * (0.46 * Math.ceil(n / 2) - 1.06), k * big, r * 2.12, r * (0.2 + Math.ceil(n / 2) * 0.96), 0.9)); }
       else { q.add(mesh(BAG, SKIN, 0, 0, 0, size * 0.46, size * 0.84, size * 1.1), mesh(TOP, HIDE, side * size * 0.02, size * 0.27, 0, size * 0.52, size * 0.4, size * 1.14)); for (const k of [-0.3, 0.3]) q.add(mesh(FLAP, STRAP, side * size * 0.235, size * 0.02, k * size, 0.035 * size, size * 1.1, size * 0.42), mesh(FLAP, BUCKLE, side * size * 0.255, size * 0.06, k * size, 0.03 * size, size * 0.16, size * 0.5)); }
       g.add(q); }
     // (the strap that holds the two together, over its back)
@@ -37,7 +39,7 @@ export function makeBeastPack(G, S) {
     const holder = new THREE.Group(); holder.matrixAutoUpdate = false; holder.matrix.copy(F.of).multiply(new THREE.Matrix4().makeScale(1 / s, 1 / s, 1 / s)); holder.add(g); bone.add(holder); worn.set(id, { body: B, key, group: holder, in: g, t: w ? 1 : 0 });
   }
 
-  S.seconds.push((id) => (can(id) && C() ? { text: 'Its pack', act: () => show(id) } : null)); S.acts.push((id, m) => (can(id) && C() ? { text: 'Its pack', dull: !(m.x != null && Math.hypot(m.x - me.pos.x, m.z - me.pos.z) < 9), act: () => show(id) } : null));
+  S.seconds.push((id) => (can(id) && C() ? { text: 'Its pack', act: () => show(id) } : null)); S.acts.push((id, m) => { if (!can(id) || !C()) return null; const by = nearIt(id); return { text: 'Its pack' + (by ? '' : ' (too far)'), dull: !by, act: () => show(id) }; });
   return {
     show, shut, of: (id) => of(id).box, can, worn, get open() { return open(); },
     // (while it is open: E puts all in, as at a crate; the key that opened it shuts it)

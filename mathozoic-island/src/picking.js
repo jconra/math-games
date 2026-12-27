@@ -10,8 +10,8 @@
 //   G.key(e), G.press(place), G.tap(o, d), G.over(place, o, d): true if it was for these slides       G.state(): what the page needs of it
 import * as THREE from 'three';
 import { viewOf, viewOfAll, wayTo, screenFrom, fromSeat, turnOf, leansBack, LOOKS_BEST, clamp } from './closeup.js?v=2';
-import { CAST } from './cast.js?v=3';
-import { PICTURE } from './screen.js?v=1';
+import { CAST } from './cast.js?v=4';
+import { PICTURE } from './screen.js?v=2';
 // seconds a way takes: at least, more for each metre, at most; quiet: nobody has pressed anything for so long before the view goes anywhere by itself; lamps: how bright the room's
 // lamps are while its people are looked at, and for the slides (oneroom.js LOW); seen: so much of the way there, and who is there has been seen
 export const GOES = { least: 0.85, metre: 0.3, most: 1.9, quiet: 0.8, lamps: [0.86, 0.56], seen: 0.6 };
@@ -53,11 +53,11 @@ export function makePicking({ P, rules, deck, camera, matrix, seat, next, back, 
       }
       put(now); const l = GOES.lamps[deck.slide.picks && cur.key !== 'seat' ? 0 : 1]; lamps += Math.sign(l - lamps) * Math.min(Math.abs(l - lamps), dt * 0.5);
       if (T()) { T().lamps = lamps; eyeW.copy(camera.position); T().step(dt, { eye: eyeW, hide: (id) => id === cur.own || !!cur.out?.includes(id), at: looksAt, turn: (id) => (cur.near === id && cur.turn) || 0 }); }
-      G.tags?.step(dt, { P, view: now, rest: cur, W, H, faces: () => heads().filter((o) => o.id).map((o) => o.head), on: !!deck.slide.picks && cur.key === 'all' && !P.near && (!go || go.t > go.secs * 0.5), head: (id) => (T().head(id) ? body(id).head : null) });
+      G.tags?.step(dt, { P, view: now, rest: cur, W, H, faces: () => heads().filter((o) => o.id).map((o) => o.head), strangers: () => heads().filter((o) => o.id && !P.rules.pick.includes(o.id)).map((o) => o.head), on: !!deck.slide.picks && cur.key === 'all' && !P.near && (!go || go.t > go.secs * 0.5), head: (id) => (T().head(id) ? body(id).head : null) });
       // (the views of everyone there are worked out before they are asked for, one a picture, while nothing else goes on: some take a few hundredths of a second)
       if (!go && quiet > 0.4 && can()) for (const id of [...rules.pick, 'chairs']) { const n = Object.keys(memo).length; if (id === 'chairs') rules.pick.find((q) => here(q) && (chairOf(q, w / h), Object.keys(memo).length > n)); else if (here(id)) nearTo(id, w / h); if (Object.keys(memo).length > n) break; }
     },
-    state: () => ({ P, beside: G.beside, there: P.near || G.there, tall: W < H, typing, tab, keys: usesKeys }),
+    state: () => ({ P, beside: G.beside, there: P.near || G.there, coming: G.table !== false && !(T() && here(P.id)), tall: W < H, typing, tab, keys: usesKeys }),
     key(e) {
       sync(); quiet = 0; usesKeys = true; const k = e.code, D = /^(?:Digit|Numpad)([1-9])$/.exec(k), d = e.shiftKey ? -1 : 1; if (e.repeat) return /^(Arrow|Space|Enter)/.test(k);
       if (P.page === 'names') { if (D) { const n = P.names()[D[1] - 1]; if (n) P.name(n); } else if (/^(Escape|Backspace|Space|Enter|NumpadEnter|KeyN)$/.test(k)) P.out(); else return false; return true; }

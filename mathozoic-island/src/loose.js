@@ -6,8 +6,8 @@
 // THE SAME SIGN is on a stone you put down yourself (ground.js), which looks as the others do. rules.js make.lies: how one shows from further off that it can be taken.
 import * as THREE from 'three';
 import { LIGHT, HU } from '../../labs/holo-ui/holo.js?v=5';
-import { BUILT } from '../../labs/dino/dials.js?v=5';
-import { CHOSEN, LOOSE } from './parts.js?v=2';
+import { BUILT } from '../../labs/dino/dials.js?v=6';
+import { CHOSEN, LOOSE } from './parts.js?v=3';
 
 const SECS = 0.34, FULL = 'Full: drop something first', NEAR = 3, RISE = 0.6, WIRES = 6, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (k) => k * k * (3 - 2 * k);
 // A FIGURE OF A THING IN LINES: its few telling lines (pairs of corners, metres), each as wide on the screen near as far

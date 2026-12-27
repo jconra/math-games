@@ -20,7 +20,8 @@ export const RULES = {
   hungry: { over: 'none', from: 30 },
   // STAND-IN: when the game saves: this long after something changed, this often while you walk about, and how often it says so (seconds; the first
   // time it always does)
-  save: { after: 2, walking: 30, say: 180 },
+  // (games: how many islands are kept side by side, one for each player)
+  save: { after: 2, walking: 30, say: 180, games: 6 },
   // (one more, that is no number: a gathering question's sizes come from the step you are on in the math, mathwood-valley/src/math/gathering.js deal, and
   // never from the tree you stand at; its wood does)
   // STAND-IN: what a tree gives, by how thick it is (metres from its middle to its bark): [this thin, so many logs] to [this thick, so many]
@@ -29,16 +30,16 @@ export const RULES = {
   // DECIDED 2026-12-26 ("B: as now: up to the middle tree. About half the trees where you land can be cut"): the thickest trunk each axe goes through, in metres from its middle to its bark (an axe not named here cuts any). The game's maker, 2026-12-25: "a stone
   // axe only cuts thin trees, and a thick one needs a better axe". A question's numbers have nothing to do with it: they fit the player
   cuts: { axe: 0.35 },
-  // STAND-IN: what a boulder gives: so many stones for each piece it breaks into (the island's own number of pieces, by its size). One smaller than `least`
-  // or bigger than `most` metres across cannot be split
-  stone: { each: 1, least: 1.2, most: 9 },
+  // STAND-IN: what a boulder gives: big stones, by its size: [this many metres across, so many] to [this many, so many]; and a few small ones, so many for each piece it breaks into
+  // (the island's own number of pieces, by its size). One smaller than `least` or bigger than `most` metres across cannot be split
+  stone: { rocks: { small: [1.2, 2], big: [8, 10] }, each: 0.35, least: 1.2, most: 9 },
   // STAND-IN: what a bush gives, by its height in metres: a handful or two
   berries: { small: [1.1, 8], big: [1.7, 16] },
-  // STAND-IN: what splits a boulder: the axe you carry, with the same swing (a tool's kind in labs/holo-ui/logic.js ITEMS)
-  splits: 'axe',
+  // STAND-IN: what splits a boulder, and digs ore: a pick, with its own blow (a tool's kind in labs/holo-ui/logic.js ITEMS). Until 2026-12-27 the axe did
+  splits: 'pick',
   // STAND-IN: how many swings with the math off, by how thick the tree is, and by the boulder's size (metres); with the math on it is the question's own count for a tree.
-  // berries: seconds the key is held at a bush
-  swings: { tree: { small: [0.15, 3], big: [0.8, 6] }, stone: { small: [2, 3], big: [9, 5] }, berries: 1.4 },
+  // berries: seconds the key is held at a bush. iron: an iron axe or an iron pick takes this share of the swings (its tier in ITEMS is 2). site: at a place where ore is dug, always so many
+  swings: { tree: { small: [0.15, 3], big: [0.8, 6] }, stone: { small: [2, 3], big: [9, 5] }, site: { small: [0, 6], big: [1, 6] }, berries: 1.4, iron: 0.5 },
   // STAND-IN: how scary a new game is unless somebody says otherwise on the safety briefing: 'friendly', 'adventure' or 'scary' (save.js SCARES)
   scare: 'adventure',
   // STAND-IN: does the island stand still while a question is up
@@ -87,8 +88,8 @@ export const RULES = {
     // STAND-IN: what a tree or a boulder says while you carry no axe (?tells=): 'A' that it needs an axe, and what the axe still wants; 'B' "Needs an axe" and no more; 'C' "Needs an axe" and over
     // it the axe's own wire, the parts you have bright and the others faint
     tells: 'A',
-    // what can be made: only what has a use. (The lab has a spear too: 'spear' here puts it on the list)
-    things: ['handaxe', 'axe'],
+    // what is made with your hands, wherever you kneel: only what has a use. (What each takes: rules_things.js RECIPES, but the axe, which is the lab's)
+    things: ['handaxe', 'axe', 'pick', 'spear', 'rope'],
     // STAND-IN: the thickest trunk the sharp stone of set A goes through, as `cuts` says it for an axe; null: none, and it splits nothing either
     sharp: null,
     // STAND-IN: the key that starts making wherever you stand; by touch it is "Make" beside "Carrying" in your pack. (A tree's or a boulder's own sign offers it too, once you have the parts)
@@ -110,9 +111,9 @@ export const RULES = {
     titles: { sam: 'Field guide', mara: 'Captain', s4: 'Doctor', s3: 'Engineer', s5: 'Lab assistant', s1: 'Head researcher', s2: 'Researcher' },
     // STAND-IN: what can be changed about someone. tones: the crew kit's own eight (kit/crew.js SKIN_TONES), none of which comes out white, the
     // darkest two a little lighter than the kit's, whose faces can't be made out in this room; heads and hairs: the kit's that fit that body, each one looked at close to (left out:
-    // q_short and q_bob, which shine like plastic and show a pale patch at the parting; shortHairToSide, which ends in a straight line over a bare neck: seen from behind, as you are all game, a cap). Not the colour of the hair, and not the clothes: not asked for
+    // q_short and q_bob, which shine like plastic and show a pale patch at the parting; shortHairToSide, which ends in a straight line over a bare neck: seen from behind, as you are all game, a cap; wavy, whose outline is a folded sheet's and which stands off the temples and ears). Not the colour of the hair, and not the clothes: not asked for
     tones: ['#f2d3bd', '#e8bf9f', '#d9a37f', '#c48a62', '#a66d45', '#86522f', '#70432a', '#58351f'],
     heads: { man: ['t2', 't1', 't6', 't10', 't8'], woman: ['t3', 't11', 'captain', 't7', 't5'] },
-    hairs: { man: ['crop', 'sidepart', 'curlyShort', 'afro', 'coil', 'buzz'], woman: ['ponytail', 'shortFull', 'braidcrown', 'wavy', 'curlyHead', 'afro', 'q_long'] },
+    hairs: { man: ['crop', 'sidepart', 'curlyShort', 'afro', 'coil', 'buzz'], woman: ['ponytail', 'shortFull', 'braidcrown', 'curlyHead', 'afro', 'q_long'] },
   },
 };

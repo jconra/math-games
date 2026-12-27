@@ -17,6 +17,7 @@
 // here has a saw. The bark is the Flora Library's strips (labs/flora/lib/paint.js), as the island's trees wear them; the cut ends' rings follow kinds.js fellWood; the
 // rope's twist is Mathwood's (labs/buildings/parts.js ropeTexture), worked out in the shader.
 import * as THREE from 'three';
+import { wetThing } from './wet.js?v=2';
 import { LOOKS, GATE, LOGS, logsIn, postOf, lookOf, turnOf, railsFor } from './fence.js?v=3';
 import { GROUND_STEPS, morphBand } from './land.js?v=7';
 import { drawnHeight } from './jungle.js?v=8';
@@ -25,10 +26,11 @@ import { barkIndex } from '../flora/lib/cells.js?v=50';
 // how finely the near mesh is made, by the dial's step (dials.js fenceFine); and the far one, always the same
 const FINE = [
   { sides: 6, rings: 2, rope: 8, across: 2, ends: true, rods: 14 },
-  { sides: 8, rings: 3, rope: 12, across: 3, ends: true, rods: 17 },
-  { sides: 11, rings: 4, rope: 16, across: 3, ends: true, rods: 20 },
+  { sides: 8, rings: 3, rope: 12, across: 3, ends: true, rods: 17, stones: true },
+  { sides: 11, rings: 4, rope: 16, across: 3, ends: true, rods: 20, stones: true },
 ], PLAIN = { sides: 5, rings: 1, rope: 0, across: 0, ends: false, rods: 0 };
-const DEEP = 0.55, FAR_CAP = [340, 780], NEAR_CAP = [[1400, 3900], [1480, 5700], [2100, 8400]], AHEAD = 3, A_FRAME = 2, DROP = 0.42, UP_SECS = 1.35, DOWN_SECS = 0.7;
+// (FAR_CAP, NEAR_CAP: how many corners a piece has room for, and how many corners of triangles: that one divides by three, or every piece after the first is drawn torn)
+const DEEP = 0.55, FAR_CAP = [600, 1500], NEAR_CAP = [[1400, 5400], [1900, 8100], [2100, 8400]], AHEAD = 3, A_FRAME = 2, DROP = 0.42, UP_SECS = 1.35, DOWN_SECS = 0.7;
 // the woods: the island's own trunks (kinds.js WOOD), young ones, their bark a little lighter: [strip, dark, light, how many times the strip goes round: a thin log's plates are small]
 const WOODS = [['smooth', '#3a332a', '#7f735f', 1], ['smooth', '#3d392f', '#8b8069', 1], ['plates', '#2b221a', '#6b5743', 2], ['smooth', '#2f2920', '#695c49', 1], ['plates', '#33291e', '#7c6850', 2]].map(([s, a, b, m]) => [barkIndex(s), hex(a), hex(b), m]);
 const PALE = [hex('#7a5a42'), hex('#b8966a')], GREYED = hex('#8f8a7e'), RODS = [['#463a29', '#83704f'], ['#3b3425', '#71674a'], ['#4d3e2c', '#8f785a'], ['#37321f', '#66643f'], ['#443a30', '#867864']].map(([a, b]) => [barkIndex('smooth'), hex(a), hex(b), 1]), ROPE = [hex('#54452f'), hex('#a68f66')];
@@ -127,7 +129,7 @@ const LOOK = {
   // big stones laid dry, course on course, wider at the foot, with a taller one stood on end where two pieces meet (stonework.js; until that is there, nothing)
   stone(B) {
     if (!B.stones) return; const { piece: p } = B, { t } = frameOf(p), corner = (o) => { if (!o) return false; const f = frameOf(o).t; return Math.abs(f[0] * t[0] + f[2] * t[2]) < 0.94; };
-    own(B, (at, s, e) => B.stones.standing(B, at, s, corner(B.sides[e]) ? { hx: 0.42, hz: 0.42 } : {})); B.stones.wall(B, B.ends);
+    own(B, (at, s, e) => B.stones.standing(B, at, s, corner(B.sides[e]) ? { hx: 0.46, hz: 0.46 } : {})); B.stones.wall(B);
   },
   // thin branches woven in and out of stakes, row on row
   wattle(B) {
@@ -227,6 +229,8 @@ vec3 fenceColour() {
     col = vFA * (0.78 + 0.32 * a + 0.16 * b + 0.2 * (c - 0.5) * fine); col *= 1.0 - 0.22 * bed; col = mix(col, col * vec3(1.16, 0.98, 0.76), 0.55 * smoothstep(0.6, 0.85, fN(w * 2.3 + 33.0)));
     float li = smoothstep(0.62, 0.8, fN(w * 1.9 + 51.0)) * smoothstep(0.5, 0.62, fN(w * 21.0 + 3.0) * 0.8 + 0.2 * b); col = mix(col, mix(vec3(0.33, 0.35, 0.27), vec3(0.42, 0.34, 0.16), step(0.86, fN(w * 1.1 + 70.0))), 0.5 * li);
     float band = max(min(0.045, 0.6 * vFK.y / 200.0), 0.004), e = 1.0 - clamp(vFU.w / band, 0.0, 1.0); col *= 1.0 - 0.45 * e * e; col = mix(col, col * vec3(0.72, 0.86, 0.6), 0.6 * (1.0 - smoothstep(0.1, 0.9, vFU.z + 0.5 * a)));
+    // (moss at the foot, and up the joints a little way)
+    float wet = 1.0 - smoothstep(0.15, 1.05, vFU.z + 0.5 * (a - 0.5)), mo = smoothstep(0.5, 0.66, 0.62 * fN(w * 4.6 + 80.0) + 0.3 * fN(w * 15.0 + 5.0) + 0.3 * wet + 0.12 * e) * wet; col = mix(col, vec3(0.062, 0.088, 0.028) * (0.65 + 0.7 * c * fine + 0.25 * b), 0.82 * mo);
 #if FENCE_TIER > 0
     float high = (0.55 * b + 0.3 * c * fine + 0.35 * a - 0.3 * bed) * 0.016 * (1.0 - smoothstep(4.0, 22.0, distance(vFW, fEyeF))); fRelief = vec2(dFdx(high), dFdy(high));
 #endif
@@ -278,7 +282,7 @@ class Pool {
 export function makeFencework({ L, land, group, flora, fine = 1, full = 26, ground = 'normal', tier = 'normal' }) {
   let T = tier === 'potato' ? 0 : 1, clock = 10, Yg = [], on = true, eyeWas = null; const holder = new THREE.Group(); holder.name = 'fence'; group.add(holder);
   const U = { fEye: { value: new THREE.Vector3() }, fBand: { value: new THREE.Vector2(full * 0.72, full) }, fSeats: flora._seats || { value: [0, 1, 2].map(() => new THREE.Vector2(1e8, 1e9)) }, fClock: { value: clock }, fBark: flora.uniforms.uBark }; U.fEyeF = U.fEye;
-  const lit = (near) => { const m = dress(new THREE.MeshLambertMaterial(), { ...U, fNear: { value: near } }, { tier: () => T }); m.userData.program = 'fence'; land.water.seen(m); return m; }, mats = [lit(1), lit(0)], deep = dress(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), { ...U, fNear: { value: 0 } }, { depth: true });
+  const lit = (near) => { const m = dress(new THREE.MeshLambertMaterial(), { ...U, fNear: { value: near } }, { tier: () => T }); m.userData.program = 'fence'; wetThing(m, 0.42); land.water.seen(m); return m; }, mats = [lit(1), lit(0)], deep = dress(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), { ...U, fNear: { value: 0 } }, { depth: true });
   const near = new Pool('fence near', mats[0], NEAR_CAP[fine], holder), far = new Pool('fence far', mats[1], FAR_CAP, holder), Y = new Lay(), recs = new Map(), moving = new Set();
   near.set = (m) => { m.receiveShadow = true; m.userData.look = 'fence'; }; far.set = (m) => { m.receiveShadow = m.castShadow = true; m.customDepthMaterial = deep; m.userData.look = 'fence'; };
   // (the walls of stone, made when one is first planned or stands: until they are there a piece of one is known and nothing of it is drawn)

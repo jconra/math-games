@@ -3,8 +3,8 @@
 //   const L = makeLogPage(G, { log })      log: { [kind]: { n: how many hatched, names: [...], day: the first, form } }      a page of lightpage.js: show, keys, step, draw
 import * as THREE from 'three';
 import { INK } from '../../labs/holo-ui/frame.js?v=1';
-import { write, widthOf } from '../../labs/holo-ui/type.js?v=2';
-import { wireBeast } from './tamepage.js?v=1';
+import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
+import { wireBeast } from './tamepage.js?v=2';
 import { makePage } from './lightpage.js?v=1';
 import { modelFor } from '../../labs/dino/models.js?v=4';
 import { EGGS, KINDS } from '../../labs/dino/eggkinds.js?v=1';

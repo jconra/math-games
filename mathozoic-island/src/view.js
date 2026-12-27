@@ -27,7 +27,7 @@ export function makeView({ camera, ways }) {
     // how far behind: from the head it follows, along the way it looks, past what stands there
     const want = CAM.dist * chase.zoom * (V.far || 1);          // (far: how much farther back than on foot, on an animal's back: mount.js)
     back.set(0, 0, 1).applyQuaternion(camera.quaternion); q1.copy(camera.quaternion); head.copy(camera.position).addScaledVector(back, -chase.near);
-    around.length = fences.length = 0; for (const s of ways.behind?.(head.x, head.z) || []) (s.wall ? fences : around).push(s); for (const p of people) around.push({ x: p.x, z: p.z, r: 0.25, thin: true, top: p.y + 1.75 });
+    around.length = fences.length = 0; for (const s of ways.behind?.(head.x, head.z, want > CAM.dist * 1.6 ? Math.ceil(want) : 0) || []) (s.wall ? fences : around).push(s); for (const p of people) around.push({ x: p.x, z: p.z, r: 0.25, thin: true, top: p.y + 1.75 });
     let room = Math.min(pastWalls(ways.wallsOnly || ways.reach, head, back, want, ways.solidAt), pastThings(around, head, back, want)); if (ways.ground) room = Math.min(room, pastGround(ways.ground, head, back, want)); if (limit) room = Math.max(0.2, Math.min(room, limit(head, back, want)));
     // (a wall of logs or stones close behind you: the view stays on your side of it, and goes up over your head where there is no room behind it: behind.js)
     const fence = pastFence(fences, head, back, want), up = fence < room ? riseBy(fence) : 0; room = Math.min(room, fence);

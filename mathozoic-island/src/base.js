@@ -12,19 +12,19 @@ import { count, bestTool, long } from '../../labs/holo-ui/logic.js?v=7';
 import * as THREE from 'three';
 import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
 import { levelHere } from '../../mathwood-valley/src/levels/model.js';
-import { RULES } from './rules.js?v=9';
-import { makePlans, TIERS, tierOf, eachOf, handy } from './plans.js?v=2';
+import { RULES } from './rules.js?v=10';
+import { makePlans, TIERS, tierOf, eachOf, handy } from './plans.js?v=3';
 import { makeAbove } from './above.js?v=5';
-import { makeBuild } from './build.js?v=6';
-import { hides, nameOf } from './fencesum.js?v=5';
-import { tooThick } from './reach.js?v=9';
+import { makeBuild } from './build.js?v=7';
+import { hides, nameOf } from './fencesum.js?v=6';
+import { tooThick } from './reach.js?v=10';
 import { ghost } from './light.js?v=3';
 
-const DRAG = { mouse: 5, touch: 11 }, TAP = 600, WAIT = 4, TAGS = 5, GATES = 5, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), metres = (v) => v.toFixed(1) + ' m', frame = () => new Promise((r) => requestAnimationFrame(r));
+const DRAG = { mouse: 5, touch: 11 }, TAP = 600, WAIT = 4, FOLD = 0.3, TAGS = 5, GATES = 5, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), metres = (v) => v.toFixed(1) + ' m', frame = () => new Promise((r) => requestAnimationFrame(r));
 export async function makeBase(o) {
-  const { scene, camera, renderer, canvas, input, carry, gather, signs, sounds, view, me, partner, name, isle, lab, may, indoors, player, saved = () => {}, had = null, given = null, look = null } = o;
+  const { scene, camera, renderer, canvas, input, carry, gather, signs, sounds, view, me, partner, name, isle, lab, may, indoors, player, saved = () => {}, aside = () => false, had = null, given = null, look = null } = o;
   const plans = makePlans({ fence: isle.fence, lab: { x: lab.x, z: lab.z, r: lab.r, door: [lab.x + lab.out[0] * 17, lab.z + lab.out[1] * 17] }, near: () => [me.pos.x, me.pos.z], saved: had });
-  const above = makeAbove({ scene, camera, isle: () => isle, look: look || RULES.plan.look, lab, home: () => [me.pos.x, me.pos.z] }), hud = new THREE.Scene(), have = (id) => handy(id, (q) => count(carry.inv, q)); let W = 0, H = 0, on = false, want = 0, tool = null, hot = null, need = plans.need(), secret = new Set(), blocked = '', touched = false;
+  const above = makeAbove({ scene, camera, isle: () => isle, look: look || RULES.plan.look, lab, home: () => [me.pos.x, me.pos.z] }), hud = new THREE.Scene(), have = (id) => handy(id, (q) => count(carry.inv, q)); let W = 0, H = 0, on = false, want = 0, fold = 0, tool = null, hot = null, need = plans.need(), secret = new Set(), blocked = '', touched = false;
   const heard = (n, at) => sounds.play(n, at ? { at } : {});
   // (how far the child has got: the step they are on at the trees, read and never moved: mathwood-valley's levels)
   const grade = () => { try { const id = levelHere(player, 'island-tree'); return PLACE_OF.tree.levels.find((l) => l.id === id)?.grade ?? 0; } catch (_) { return 0; } };
@@ -34,8 +34,8 @@ export async function makeBase(o) {
   // (what there is too little of for all of it: [[id, how many more], ...])
   const short = () => Object.entries(need.left.of).map(([id, n]) => [id, n - have(id)]).filter((q) => q[1] > 0);
   function sayOf() {
-    const click = input.touch ? 'Tap' : 'Click'; if (tool === 'gate') return click + ' where the gate goes'; if (tool === 'down') return click + ' the side to take down'; if (tool === 'better') return click + ' the side to make of stone'; const bad = blockers(), no = bad.filter((b) => b.no), trees = bad.filter((b) => b.kind === 'tree').length, stones = bad.length - trees;
-    if (plans.said === 'small') return 'Small gate: big animals cannot pass'; if (plans.said === 'none') return 'No room for a gate: make it bigger';
+    const click = input.touch ? 'Tap' : 'Click'; if (tool === 'gate') return click + ' where the gate goes'; if (tool === 'down') return click + ' the side to take down'; if (tool === 'better') return click + ' a side for stone'; const bad = blockers(), no = bad.filter((b) => b.no), trees = bad.filter((b) => b.kind === 'tree').length, stones = bad.length - trees;
+    if (plans.said === 'small') return 'Small gate: no big animals'; if (plans.said === 'none') return 'Make it bigger, for a gate';
     if (no.length) return no[0].kind === 'tree' ? (no[0].wood ? 'Too thick: move the post' : "Can't cut it: move the post") : 'Too big: move the post'; if (bad.length) return [trees && plural(trees, 'tree', 'trees'), stones && plural(stones, 'boulder', 'boulders')].filter(Boolean).join(', ') + ' in the way';
     if (need.barred.length) { const w = need.barred[0].why[0]; return w === 'water' ? 'Too deep for a post' : w === 'cliff' ? 'Too steep for a fence' : w === 'building' ? 'A building is in the way' : 'No fence can stand there'; }
     if (!plans.any) return click + ' where a post goes'; if (plans.now) return plans.now.points.length < 2 ? 'Now the next post' : plans.now.points.length > 2 && plans.cursor?.first ? click + ' to close the ring' : 'Next post, or Done'; if (!need.left.pieces) return 'All of it is built'; const [m] = short(); return secret.has('logs') ? `Bring ${nameOf(Object.keys(need.left.of)[0])} to it to build` : m ? `${plural(m[1], 'more ' + nameOf(m[0], 1), 'more ' + nameOf(m[0]))} to gather` : 'You have all it takes';
@@ -71,7 +71,7 @@ export async function makeBase(o) {
 
   // ── what is in the way ── each marked where it stands, and said: this tree, this boulder, and whether you can clear it
   function blockers() {
-    const ids = new Set(need.barred.flatMap((p) => p.ids || [])), out = []; if (!ids.size) return out; const axe = bestTool(carry.inv, 'axe') || 'axe', look = (q, kind) => { if (!ids.has(q.id) || out.some((b) => b.id === q.id)) return; const no = kind === 'tree' ? !q.wood || tooThick({ kind: 'tree', r: q.r }, axe) : q.size != null && (q.size < RULES.stone.least || q.size > RULES.stone.most); out.push({ id: q.id, kind, no, x: q.x, z: q.z, wood: q.wood !== false }); };
+    const ids = new Set(need.barred.flatMap((p) => p.ids || [])), out = []; if (!ids.size) return out; const axe = bestTool(carry.inv, 'axe') || 'axe', look = (q, kind) => { if (!ids.has(q.id) || out.some((b) => b.id === q.id)) return; const no = kind === 'tree' ? !q.wood || tooThick({ kind: 'tree', r: q.r }, axe) : q.site || (q.size != null && (q.size < RULES.stone.least || q.size > RULES.stone.most)); out.push({ id: q.id, kind, no, x: q.x, z: q.z, wood: q.wood !== false }); };
     for (const p of need.barred) { if (!(p.ids || []).some((id) => !out.some((b) => b.id === id))) continue; const N = isle.near((p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2, 6); for (const t of N.trunks) look(t, 'tree'); for (const t of N.fallen) look({ ...t, wood: true, r: 0 }, 'tree'); for (const b of N.boulders) look(b, 'boulder'); }
     return out;
   }
@@ -141,11 +141,12 @@ export async function makeBase(o) {
   const you = makeOver(above.group, 'You', { whole: true }), head = new THREE.Vector3(), at = new THREE.Vector3(); let t = 0;
   const B = {
     plans, plan, above, build, book, get open() { return on; }, get up() { return on || above.k > 0; }, get tool() { return tool; }, get need() { return need; }, plain: () => plans.plain(), hud,
-    toggle() { if (on) shut(); else if (may()) want = WAIT; },
+    toggle() { if (on) shut(); else if (may()) { want = WAIT; fold = 0; } },
     step(dt) {
       for (let i = soon.length; i--;) if ((soon[i][0] -= dt) <= 0) soon.splice(i, 1)[0][1]();
       if (!on && above.k === 0) {
-        if (input.tap('KeyP')) B.toggle(); if (want > 0) { want -= dt; if (!may()) want = 0; else { gather.letGo(); build.stop(); carry.show(false); carry.map?.show(false); if (!gather.busy || want <= 0) begin(); } }
+        if (input.tap('KeyP')) B.toggle(); // (whatever is open is put away first, by the part it belongs to (systems.js aside), with a moment to fold; the view never rises under a page or a question, and what cannot be let go is waited for, at most WAIT)
+        if (want > 0) { want -= dt; if (!may()) want = 0; else { fold = aside() ? FOLD : fold - dt; gather.letGo(); build.stop(); carry.show(false); carry.map?.show(false); if (!gather.tied && fold <= 0) begin(); } }
         if (!on) { build.update(dt); if (you.tick.visible) { you.tick.visible = false; you.label.group.visible = you.away.group.visible = false; } plan.wires.material.uniforms.uK.value = 0.9; plan.wires.material.depthTest = true; return false; }
       }
       t += dt; HU.uTime.value += dt; fit(); if (!above.step(dt)) { landed(); return true; } head.set(me.pos.x, me.drawnY + 1.5, me.pos.z); view.body = clamp((camera.position.distanceTo(head) - 0.4) / 0.25, 0, 1); ghost(me.c, view.body);

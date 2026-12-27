@@ -22,8 +22,8 @@
 //   way(k), ways          how long it takes: 'sitting', 'days', 'size'
 //   tell(k), look(id)     how one can tell: 'nothing' but what it does, or 'light': a small mark of light over the one you look at (look(id), each frame)
 //   on(fn)                fn({ what, id, ... }), on the frame it is seen: 'come', 'eat', 'ate' (berries, food, left), 'trust' (trust), 'tame', 'full', 'startled', 'no way', 'lost' (cause)
-import { TAME } from '../ecosystem-rt/tamerules.js?v=1';
-import { eatsPlants } from './notice.js?v=2';
+import { TAME } from '../ecosystem-rt/tamerules.js?v=2';
+import { eatsPlants } from './notice.js?v=3';
 import { hash01, MOOD } from './driver.js?v=7';
 
 // what is drawn, and how: seconds its head takes to a hand (and per metre of its length; `low` times that to the ground), how high the food lies over the ground, a berry's size;
@@ -138,9 +138,9 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
   }
 
   return {
-    api, before, lookOf, hold, update, wake, leads,
+    api, before, lookOf, hold, update, wake, leads, rides: (id) => (rider && rider.id === id ? rider.at() || null : null), told: heardOf, people: tellPeople, mouth, K, get folk() { return F; },
     // (a clip the page asks of one it leads, over whatever the driver has it at: k, how much of it)
-    posed(pose) { for (const [id] of leads) { const a = items.find((q) => q.id === id), p = a && a.led && a.led.play, P = pose.get(id); if (p && P && p.k > 0) pose.set(id, { ...P, a: { clip: p.clip, t: p.t, w: p.k }, b: p.k < 1 ? (p.from ? { ...p.from, w: 1 - p.k } : { ...P.a, w: 1 - p.k }) : null, c: null }); } }, told: heardOf, people: tellPeople, mouth, K, get folk() { return F; },
+    posed(pose) { for (const [id] of leads) { const a = items.find((q) => q.id === id), p = a && a.led && a.led.play, P = pose.get(id); if (p && P && p.k > 0) pose.set(id, { ...P, a: { clip: p.clip, t: p.t, w: p.k }, b: p.k < 1 ? (p.from ? { ...p.from, w: 1 - p.k } : { ...P.a, w: 1 - p.k }) : null, c: null }); } },
     starts() { running = false; heard = 0; wait = []; F = null; K.clear(); return keep.length ? keep : null; },
     began() { running = true; if (!awake) return; if (way !== TAME.way) send({ way }); for (const f of foods.values()) send({ food: foodSent(f) }); if (hand) { handSent = null; tellHand(true); } },
     saved: () => (keep.length || foods.size ? { tame: { v: 1, way, list: keep.map((q) => (notes.has(q.id) ? { ...q, note: notes.get(q.id) } : q)), foods: [...foods.values()].map(({ id, kind, x, z, n, first, forId, heading, out }) => ({ id, kind, x, z, n, first, forId, heading, out })) } } : {}),

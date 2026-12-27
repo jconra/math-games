@@ -16,10 +16,10 @@
 // broken bones mending, the catching sickness and parasites are on the LIFE clock (lifeDay, each twentieth of a year: the old
 // lab's day of a 20-day year), so a sickness or a broken leg lasts the same share of a life as it did.
 import { G } from './traits.js?v=34';
-import { SPECIES, WEAPONS } from './species.js?v=36';
-import { TPD, TPY, DPY, DAY_SECS } from './world.js?v=35';
-import { fitMass } from './animals.js?v=37';
-import { die, hookHealth, SICKNESS, INFECTED } from './behaviour.js?v=37';
+import { SPECIES, WEAPONS } from './species.js?v=37';
+import { TPD, TPY, DPY, DAY_SECS } from './world.js?v=36';
+import { fitMass } from './animals.js?v=38';
+import { die, hookHealth, SICKNESS, INFECTED } from './behaviour.js?v=38';
 
 const CONTACT = 20, BUCKET = 64;
 

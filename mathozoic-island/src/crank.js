@@ -6,13 +6,13 @@
 //   they let go. C.spot(b) -> { x, z, heading } where one stands to wind it, C.low() the crank that needs it most, or null: to walk them there from far off
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Maker, CELL as C, T, lash } from '../../labs/holo-ui/items.js?v=4';
+import { Maker, CELL as C, T, lash } from '../../labs/holo-ui/items.js?v=5';
 import { real, plank, round } from './kinds.js?v=1';
-import { BUILDINGS } from './rules_things.js?v=1';
+import { BUILDINGS } from './rules_things.js?v=2';
 import { POWER } from './rules_power.js?v=1';
 import { makeLamp } from './powerlamp.js?v=1';
 import { makeWinding } from './winding.js?v=1';
-import { FULL, ran, wound } from './powersum.js?v=1';
+import { FULL, dark, ran, wound } from './powersum.js?v=1';
 
 // (his model at this size; its axle and the middle of its grip in his own units, the angle the grip stands at as he made it)
 const K = 0.95, AXLE = [0.2, 0.4395, -0.0055], GRIP = [0.418, 0.328, -0.1525], ROUND = Math.hypot(GRIP[1], GRIP[2]) * K, A0 = Math.atan2(GRIP[1], GRIP[2]), THICK = 0.043, SIT = 0.17, STAND = [GRIP[0] * K, SIT + 0.56], TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 };
@@ -41,10 +41,14 @@ export function makeCrank(G, P, S) {
   let after = null;
   // YOUR PARTNER AT IT, once asked: walked to its handle, their hands closed on it as yours (their hands are measured from another of the same person, never seen, as carry.js measures yours)
   let keeps = !!P.had?.keeps, J2 = null, W2 = null, measuring = null;
-  function measured() { return (measuring ||= (async () => { const [{ makeCrew }, { recipeOf }, { Grip }] = await Promise.all([import('../../pi-nebula/kit/crew.js'), import('./cast.js?v=2'), import('../../labs/holo-ui/grip.js?v=3')]), two = G.people.two.partner, bare = await makeCrew(G.people.lib, recipeOf(two.id, two), { far: true }), m = G.partner, kept = []; for (const [k, q] of Object.entries(m.c.bones)) { const from = bare.bones[k]; if (!q || !from) continue; kept.push([q, q.position.clone(), q.quaternion.clone()]); q.position.copy(from.position); q.quaternion.copy(from.quaternion); }
+  function measured() { return (measuring ||= (async () => { const [{ makeCrew }, { recipeOf }, { Grip }] = await Promise.all([import('../../pi-nebula/kit/crew.js'), import('./cast.js?v=4'), import('../../labs/holo-ui/grip.js?v=4')]), two = G.people.two.partner, bare = await makeCrew(G.people.lib, recipeOf(two.id, two), { far: true }), m = G.partner, kept = []; for (const [k, q] of Object.entries(m.c.bones)) { const from = bare.bones[k]; if (!q || !from) continue; kept.push([q, q.position.clone(), q.quaternion.clone()]); q.position.copy(from.position); q.quaternion.copy(from.quaternion); }
     const g = new Grip(m.c, { ground: (x, z) => isle.heightAt(x, z), tools: new THREE.Group() }); for (const [q, p, r] of kept) { q.position.copy(p); q.quaternion.copy(r); } m.c.root.updateMatrixWorld(true); bare.dispose(); W2 = makeWinding(m, g, (x, z) => isle.heightAt(x, z)); })().catch((e) => { console.error(e); keeps = false; })); }
+  // (the ways off from it that are open: back from it, or back and to a side, the nearest to where they are now)
+  let off = null; const ROOM = 0.95; function apart(b, p) { const s = spot(b); let best = null, least = 9; for (const a of [0, 0.7, -0.7, 1.25, -1.25]) { const h = s.heading + Math.PI + a, x = Math.sin(h), z = Math.cos(h), d = Math.hypot(s.x + x * ROOM - p.x, s.z + z * ROOM - p.z) + (J && J.b === b && !a ? 0.5 : 0); if (d < least) { least = d; best = [x, z]; } } return best; }
   function mate(dt) {
     const m = G.partner; if (J2 && (!keeps || (J && J.b === J2.b) || S.recs.get(J2.b.id) !== J2.b)) { W2?.stop(); J2 = null; } if (W2?.on && !J2) return { to: null, v: 0, face: m.heading, look: null };
+    // (whoever does not wind it keeps a body's width off the handle's side, and off you while you do: a step back, and never in a walk of their own)
+    if (!J2 && m.speed < 0.6) for (const b of S.all('crank')) { const s = spot(b), dx = m.pos.x - s.x, dz = m.pos.z - s.z, d = Math.hypot(dx, dz), mine = J && J.b === b, want = mine ? ROOM + 0.35 : ROOM; if (d > want + (off === b ? 0.12 : 0)) { if (off === b) off = null; continue; } off = b; const w = apart(b, m.pos), n = want + 0.3; if (w) return { to: [s.x + w[0] * n, s.z + w[1] * n], v: 0.9, face: Math.atan2(s.x - m.pos.x, s.z - m.pos.z), look: null }; }
     if (!J2) { if (!keeps) return null; const b = C1.low(); if (!b || (J && J.b === b) || Math.hypot(b.x - m.pos.x, b.z - m.pos.z) > 25) return null; measured(); J2 = { b, state: 'go', speed: 0 }; }
     const s = spot(J2.b), d = Math.hypot(s.x - m.pos.x, s.z - m.pos.z); if (J2.state === 'go') { if (d < 0.06 && Math.abs(wrap(s.heading - m.heading)) < 0.08 && m.speed < 0.1 && W2) { J2.state = 'wind'; W2.begin(); } return { to: d > 0.05 ? [s.x, s.z] : null, v: Math.min(1.9, 0.2 + d * 1.6), face: s.heading, look: null }; }
     return { to: null, v: 0, face: s.heading, look: null };
@@ -61,7 +65,7 @@ export function makeCrank(G, P, S) {
     // while you are at it: walked to the place, turned to it, and kept there; a push, or E again, lets go
     more: { get busy() { return !!J; }, here() {}, mate, before(dt, o, push) {
       if (!J) return null; if (push || carry.open || input.tap('KeyE') || input.tap('Escape')) { stop(); return o; } const s = spot(J.b), dx = s.x - me.pos.x, dz = s.z - me.pos.z, d = Math.hypot(dx, dz); J.t += dt;
-      if (!view.own && performance.now() - input.lookedAt > 1400) view.yaw += wrap(s.heading - 0.95 - view.yaw) * (1 - Math.exp(-dt * 2)); else if (view.own) { view.yaw += wrap(s.heading - view.yaw) * (1 - Math.exp(-dt * 5)); view.pitch += (-0.42 - view.pitch) * (1 - Math.exp(-dt * 4)); }
+      if (!view.own && performance.now() - input.lookedAt > 1400) view.yaw += wrap(s.heading - (G.camera.aspect < 0.9 ? 0.38 : 0.95) - view.yaw) * (1 - Math.exp(-dt * 2)); else if (view.own) { view.yaw += wrap(s.heading - view.yaw) * (1 - Math.exp(-dt * 5)); view.pitch += (-0.42 - view.pitch) * (1 - Math.exp(-dt * 4)); }
       if (J.state === 'go') { if (d > 0.05 && J.t < 4) return { ...o, move: { x: 0, y: 1, mag: clamp((0.22 + d * 2.4) / 2, 0.11, 0.7) }, run: false, yaw: Math.atan2(dx, dz) }; const ok = Math.abs(wrap(s.heading - me.heading)) < 0.06 && !me.turning?.on && me.speed < 0.1; if (ok) { J.state = 'wind'; J.t = 0; winder().begin(); if (gather.ask.count) gather.ask.count({ at: J.b.to(0, 0, 0, new THREE.Vector3()), wide: 0, ringUp: () => (view.own ? 1.3 : 1.9) }); } return { ...o, move: NONE, run: false, yaw: s.heading, face: ok ? null : s.heading }; }
       return { ...o, move: NONE, run: false };
     } },
@@ -69,7 +73,7 @@ export function makeCrank(G, P, S) {
       sign(b, T) { if (J) return false; const s = left(b); if (s > FULL - 5) { T.text = kind.name + '\nWound up: ' + mins(s); T.dull = true; } else T.text = 'Wind it' + (s > 0 ? '\n' + mins(s) + ' left' : ''); return T; },
       step(b, dt) {
         const k = arm(b), mine = (J && J.b === b && J.state === 'wind') || (J2 && J2.b === b && J2.state === 'wind'), s = left(b); if (!k) return; const full = s / FULL;
-        if (!mine && s > 0) b.turned = angle(b) + dt * R.slack * TAU; k.arm.rotation.x = -(angle(b)); k.lamp.set(s > 0 ? 0.35 + 0.65 * full : 0); k.lamp.step(dt);
+        if (!mine && s > 0) b.turned = angle(b) + dt * R.slack * TAU; k.arm.rotation.x = -(angle(b)); k.lamp.set(s > 0 ? 0.35 + 0.65 * full : 0); k.lamp.step(dt, dark(isle.hour ?? 12, isle.weather?.open ?? 1));
         if ((s > 0 || mine) && Math.hypot(b.x - me.pos.x, b.z - me.pos.z) < POWER.sounds && mine && (W?.held || W2?.held)) sounds.keep?.(b.id, 'crank', { at: b.to(0, 0.9, 0.1, V).clone(), k: 0.8 });
       } },
     // each frame, wherever you are: it runs down; and your hands on the handle

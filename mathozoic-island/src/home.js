@@ -8,24 +8,26 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ghost, makeShade, partOf } from './light.js?v=3';
-import { HOME } from './rules_home.js?v=1';
+import { HOME } from './rules_home.js?v=2';
 import { READY, ANSWER, ALSO, JOBS, GIFTS, LAST, STAYING, NAMES } from './letters.js?v=1';
-import * as SUM from './homesum.js?v=1';
-import { tidy, stepOf, cleanWords, contentOf } from './homeplain.js?v=1';
-import { makeDesk } from './homepage.js?v=1';
-import { tick, makeWave, makeTear, makeWords } from './homelight.js?v=1';
-import { makeFace } from './face.js?v=1';
-import { makeJobs } from './homejobs.js?v=1';
-import { makeRoom } from './homeroom.js?v=1';
-import { has } from '../../labs/holo-ui/type.js?v=2';
+import * as SUM from './homesum.js?v=2';
+import { tidy, stepOf, cleanWords, contentOf } from './homeplain.js?v=2';
+import { makeDesk } from './homepage.js?v=2';
+import { tick, makeWave, makeTear, makeWords } from './homelight.js?v=2';
+import { makeFace } from './face.js?v=2';
+import { makeJobs } from './homejobs.js?v=2';
+import { makeRoom } from './homeroom.js?v=2';
+import { has } from '../../labs/holo-ui/type.js?v=3';
+import { SCREEN } from '../../labs/wormhole/onpeople.js?v=6';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 export async function make(G) {
   const { scene, camera, canvas, input, me, partner, people, view, ways, walls, carry, gather, sounds, building: lab, address, floor } = G, H = HOME, P3 = G.worldOf, touch = () => !!input.touch, upright = () => innerWidth < innerHeight, day = () => ({ day: carry.needs.day, hour: G.isle.hour });
   const S = tidy(G.had), front = new THREE.Scene(), world = new THREE.Group(); world.name = 'the way home'; scene.add(world);
   // ── the power ──
-  const given = address.has('power') ? Math.max(0, Math.round(+address.get('power') || 0)) : null, made = () => { if (given != null) return given; const P = G.of.power; if (!P) return 0; const m = typeof P.made === 'function' ? P.made() : P.made; return Math.floor(+m || 0); };
-  const running = () => (given != null ? given >= H.power.desk : !!G.of.power?.on?.('radio'));
+  const given = address.has('power') ? Math.max(0, Math.round(+address.get('power') || 0)) : null, made = () => (G.of.power ? Math.floor(G.of.power.made()) : given || 0);
+  // (it has a switch of its own on the power board; whoever comes to it while it is off, and there is power left, switches it on here. With ?power=N it is on from the start)
+  const running = () => (G.of.power ? G.of.power.on('radio') : (given || 0) >= H.power.desk), fits = () => !running() && !!G.of.power?.B.users.has('radio') && G.of.power.short('radio') === 0; let tried = given == null;
   { const T = address.get('home') || '', d = carry.needs.day; if (T) S.door = true; if (/^sent|^job|^free|^open/.test(T)) S.sent ||= { id: 'pizza', text: 'SEND PIZZA', day: d - 1 }; if (/^job|^free|^open/.test(T)) { S.read = true; S.job = T.startsWith('job') ? clamp(+T.slice(4) || 0, 0, JOBS.length) : JOBS.length; } if (T === 'open') S.way = true; }
 
   // ── where things are ── the desk's own directions: `out` from the machine to whoever sits at it, `side` to their right
@@ -50,9 +52,11 @@ export async function make(G) {
   const cam = { k: 0, on: false, pos: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 60, to: { pos: eyeAt, look: lightAt, fov: 56 }, fresh: true }, Q = new THREE.Quaternion(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), baseFov = () => (upright() ? 80 : 66);
   const fovOf = (what) => H.view.fov[what][upright() ? 1 : 0], low = plan(D.stand - H.view.page, 0, H.view.low), look = (what, at = low, from = eyeAt) => { cam.to = { pos: from, look: at, fov: fovOf(what), what }; };
   function eye(dt) {
+    // (just through the way home: the view stands in the room, on you and on whoever waits; then it goes behind you)
+    const F = J ? null : room.firstView(); if (F) { cam.on = true; cam.to = { pos: F.pos, look: F.look, what: 'home' }; if (F.fresh) { cam.k = 1; cam.fresh = true; } } else if (cam.to.what === 'home' && !J) cam.on = false;
     cam.k = clamp(cam.k + (cam.on ? dt : -dt) / H.view.secs); if (cam.k <= 0) { if (!cam.fresh) { cam.fresh = true; camera.fov = baseFov(); camera.updateProjectionMatrix(); } return; }
     toward(cam.to.pos, cam.to.look, Q); const f = fovOf(cam.to.what || 'page'); if (cam.fresh) { cam.fresh = false; cam.pos.copy(cam.to.pos); cam.q.copy(Q); cam.fov = f; } else { const r = 1 - Math.exp(-dt * 2.6); cam.pos.lerp(cam.to.pos, r); cam.q.slerp(Q, r); cam.fov += (f - cam.fov) * r; }
-    const k = ss(cam.k), b = baseFov(), fov = b + (cam.fov - b) * k; camera.position.lerp(cam.pos, k); camera.quaternion.slerp(cam.q, k); if (Math.abs(camera.fov - fov) > 1e-3) { camera.fov = fov; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(); ghost(me.c, Math.min(view.body, 1 - ss(cam.k * 1.6)));
+    const k = ss(cam.k), b = baseFov(), fov = b + (cam.fov - b) * k; camera.position.lerp(cam.pos, k); camera.quaternion.slerp(cam.q, k); if (Math.abs(camera.fov - fov) > 1e-3) { camera.fov = fov; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(); ghost(me.c, cam.to.what === 'home' ? Math.max(view.body, k) : Math.min(view.body, 1 - ss(cam.k * 1.6)));
   }
 
   // ── what is going on ── J: { kind: 'page' | 'slides' | 'crack' | ... }, or null: you are your own
@@ -84,10 +88,10 @@ export async function make(G) {
   function openWay() { desks.hide(); face?.show(false); sit('way', { W: null }); look('page', new THREE.Vector3(gap.x, eyeAt.y + 0.9, gap.z)); G.of.power?.want?.('home', true); J.hum = sounds.play('charge', { k: 0.8 }); sounds.play('power on'); room.prepare(); }
   function ways2(dt) {
     const C = H.way, t = J.t, g = t - C.climb, full = C.climb + C.grows + C.holds, blink = (at) => Math.max(0, 1 - Math.abs(t - at) / 0.3); lab.crack(t < full ? C.most * ss(t / C.climb) : C.most * (1 - ss((t - full) / 1.6)), 0.55); if (t > C.climb * 0.9 && !J.out) sounds.keep('home hums', 'lab hums', { at: gap, k: 1.4 });
-    if (g > 0 && t < full) { room.grow(g); if (!J.went) { J.went = true; room.through(); sounds.say?.('look at that', { at: partner.pos }); sounds.play('message sent', { at: gap, k: 2 }); } }
+    if (g > 0 && t < full) { room.grow(g); if (!J.went) { J.went = true; sounds.say?.('look at that', { at: partner.pos }); sounds.play('message sent', { at: gap, k: 2 }); } }
     // (the ball of light goes over you; then all of it is seen from outside, up in the air: what was sliced away is drawn in again; and back to the desk)
-    room.wash(Math.max(0.85 * blink(C.climb + C.over), blink(full))); if (g > C.over && !J.out) { J.out = true; const p = room.pose(); cam.to = { pos: p.pos, look: p.look, what: 'way' }; cam.fresh = true; room.outside(); } if (t > full && !J.back) { J.back = true; look('page', new THREE.Vector3(gap.x, eyeAt.y + 0.9, gap.z)); cam.fresh = true; J.t = full; }
-    if (t > full + 1.7) { lab.crack(null); room.wash(0); room.open(true); G.saved(); page('way'); }
+    room.wash(Math.max(0.85 * blink(C.climb + C.over), blink(full))); if (g > C.over && !J.out) { J.out = true; const p = room.pose(); cam.to = { pos: p.pos, look: p.look, what: 'way' }; cam.fresh = true; room.sees('isle'); } if (g > C.over + 0.7 && !J.shot) { J.shot = true; room.outside(); } if (t > full && !J.back) { J.back = true; look('page', new THREE.Vector3(gap.x, eyeAt.y + 0.9, gap.z)); cam.fresh = true; J.t = full; room.sees('home'); }
+    if (t > full + 1.7) { lab.crack(null); room.wash(0); room.open(true); G.of.power?.want?.('home', false); G.saved(); page('way'); }          // (opening it takes the power; that it stays open takes none)
   }
   function send(id, text) { S.sent = { id, text, day: carry.needs.day }; S.read = false; G.saved(); }
 
@@ -107,9 +111,11 @@ export async function make(G) {
   const say = (id, text) => question(sumFor(H.power.message, 'The message', 'Send the message'), () => crack({ words: text, then: () => { send(id, text); page(); quiet = 2.6; } }));
   // staying: the lab gets its name, and a board with it by the way in. (It can have another name later: only the board is new then)
   function named(t) { const first = !S.stays; S.name = t; S.stays = true; G.saved(); const put = () => { jobs.gifts.board(true); page('main'); }; first ? slides(STAYING, () => crack({ words: null, gift: 'board', then: put })) : put(); }
-  const answer = () => ANSWER.map((s) => (s.also ? ALSO[S.sent?.id] || ALSO.own : s)), read = () => slides([...answer(), { ...JOBS[0].ask, face: true }], () => { S.read = true; G.saved(); crack({ words: null, gift: 'photo', then: () => { jobs.give('photo', true); slides([{ big: GIFTS.photo.name, lines: [GIFTS.photo.does] }], () => page()); } }); }), again = (id) => { const j = JOBS.find((q) => q.id === id), list = id === 'first' ? answer() : id === 'stays' ? STAYING : j ? [j.ask, j.thanks] : null; if (list) slides(list.map((s) => ({ ...s, face: true })), () => page('letters')); };
+  const answer = () => ANSWER.map((s) => (s.also ? ALSO[S.sent?.id] || ALSO.own : s)), read = () => slides([...answer(), { ...JOBS[0].ask, face: true }], () => { S.read = true; G.saved(); crack({ words: null, gift: 'photo', then: () => { jobs.give('photo', true); slides([{ big: GIFTS.photo.name, lines: [GIFTS.photo.does], picture: jobs.gifts.photo }], () => page()); } }); }), again = (id) => { const j = JOBS.find((q) => q.id === id), list = id === 'first' ? answer() : id === 'stays' ? STAYING : j ? [j.ask, j.thanks] : null; if (list) slides(list.map((s) => ({ ...s, face: true })), () => page('letters')); };
   function use(t) {
+    if (t.job || t.gift) return jobs.use(t);          // (what they asked for, out on the island, and what they sent)
     if (t.kind === 'home door') { S.door = true; lab.openDoor('machine', true); sounds.play('pushed', { at: V.copy(doorAt).setY(doorAt.y + 1.1).clone() }); G.saved(); return; }
+    if (!running()) { if (!fits() || !G.of.power.want('radio', true)) { sounds.play('switch', { at: deskAt }); carry.word(`The radio desk needs ${H.power.desk} power`, 3); return; } }
     const s = step(); if (s === 'calling') return read(); page(); const miss = s === 'quiet' && SUM.short(made(), H.power.message); if (miss && gather.math && S.asked !== carry.needs.day + ':' + made()) J.asks = 1.5;
   }
 
@@ -127,10 +133,10 @@ export async function make(G) {
   let down = null; canvas.addEventListener('pointerdown', (e) => { down = J && (J.kind === 'page' || J.kind === 'slides') ? [e.clientX, e.clientY] : null; if (!down) return; if (e.pointerType === 'touch') input.touch = true; const h = under(e, e.pointerType === 'touch' ? 10 : 4); if (!h) { if (J.kind === 'page' && J.t > 0.6 && typing == null) { e.stopImmediatePropagation(); rise(); } return; } if (!h.r) return; e.stopImmediatePropagation(); if (h.r.on) on(); else if (h.r.opt) press(h.r.opt); else if (h.r.id === 'write' && typing != null) { e.preventDefault(); box.focus({ preventScroll: true }); } }, true);
 
   // ── with everyone else's ── (gather.js `more`: what is here, its sign, how you are walked, where your partner stands)
-  const jobs = makeJobs({ G, S, world, front, saved: () => G.saved() }), near = (x, z, p) => Math.hypot(x - p.x, z - p.z), door = { kind: 'home door', id: 'machine door', x: doorAt.x, z: doorAt.z, r: 0.5, reach: H.door.reach, last: 0, use: true }, deskThing = { kind: 'radio desk', id: 'radio desk', x: deskAt.x, z: deskAt.z, r: 0.55, reach: D.reach, last: -0.2, use: true };
+  const jobs = makeJobs({ G, S, world, front, saved: () => G.saved() }), near = (x, z, p) => Math.hypot(x - p.x, z - p.z), door = () => ({ kind: 'home door', id: 'machine door', x: doorAt.x, z: doorAt.z, r: 0.5, reach: H.door.reach, last: 0, use: true, by: M }), deskThing = () => ({ kind: 'radio desk', id: 'radio desk', x: deskAt.x, z: deskAt.z, r: 0.55, reach: D.reach, last: -0.2, use: true, by: M });
   const M = {
-    use, here(p, out) { if (J || !lab.S.after) return; const [px, pz] = G.planOf(me.pos); if (!S.door && near(doorAt.x, doorAt.z, p) < 3.4 && pz < -5.8) out.push({ ...door, by: M }); if (Math.abs(px) < 6 && Math.abs(pz) < 6 && near(deskAt.x, deskAt.z, p) < 3.2) out.push({ ...deskThing, by: M }); jobs.here(p, out, M); },
-    sign(t, s) { if (t.kind === 'home door') { s.text = 'Open the door'; s.at = V.copy(doorAt).setY(doorAt.y + 1.25).clone(); return s; } if (t.job || t.gift) return jobs.sign(t, s); s.at = plan(0.1, 0, 1.32); if (!running()) { s.text = 'Needs power: ' + H.power.desk; s.dull = true; } else s.text = step() === 'calling' ? 'Answer the radio' : 'Radio desk'; return s; },
+    use, here(p, out) { if (J || !lab.S.after) return; const [px, pz] = G.planOf(me.pos); if (!S.door && near(doorAt.x, doorAt.z, p) < 3.4 && pz < -5.8) out.push(door()); if (Math.abs(px) < 6 && Math.abs(pz) < 6 && near(deskAt.x, deskAt.z, p) < 3.2) out.push(deskThing()); jobs.here(p, out, M); },
+    sign(t, s) { if (t.kind === 'home door') { s.text = 'Open the door'; s.at = V.copy(doorAt).setY(doorAt.y + 1.25).clone(); return s; } if (t.job || t.gift) return jobs.sign(t, s); s.at = plan(0.1, 0, 1.32); if (!running() && fits()) s.text = 'Switch on the radio'; else if (!running()) { s.text = 'Needs power: ' + H.power.desk; s.dull = true; } else s.text = step() === 'calling' ? 'Answer the radio' : 'Radio desk'; return s; },
     get busy() { return !!J || room.busy; },
     before(dt, o, push) {
       const go = room.before(dt, o); if (go) return go; if (!J) return null; if (push && J.t > 0.5 && (J.kind === 'page' || J.kind === 'ask' || (J.kind === 'slides' && !J.held)) && typing == null) { rise(); return o; }
@@ -141,20 +147,20 @@ export async function make(G) {
   const room = makeRoom({ G, S, world, front, fill }); jobs.gifts.board(false); gather.more.push(M);
 
   let called = 0, blink = 0; const home = {
-    S, room, jobs, get busy() { return !!J || room.busy || room.inside; }, get at() { return J; }, page, press, use, power: { made, running }, desks: () => desks, cam, tear, step: null, crack, lab,
+    glow: 1, S, room, jobs, get busy() { return !!J || room.busy || room.inside; }, get at() { return J; }, page, press, use, power: { made, running }, desks: () => desks, cam, tear, step: null, crack, lab,
     keys() {
       if (room.inside && !J) { if (input.tap('KeyE') | input.tap('Enter') | input.tap('Space')) room.next(); for (const k of ['KeyB', 'KeyM']) input.tap(k); return; } if (!J) return; const go = input.tap('KeyE') | input.tap('Enter') | input.tap('Space'), out = input.tap('Escape'); if (J.kind === 'ask') return; for (const k of ['KeyV', 'KeyI', 'KeyM', 'KeyP', 'KeyB', 'Tab']) input.tap(k); if (J.kind === 'crack' || J.kind === 'way') return;
       if (J.kind === 'slides') { if (go) on(); else if (out && !J.held) rise(); return; } if (out) { if (typing != null) { typing = null; showPage(); } else if (J.page && J.page !== 'main') page(); else rise(); return; }
       for (let i = 1; i <= 9; i++) if (input.tap('Digit' + i) | input.tap('Numpad' + i)) { const id = desks.pick(i); if (id) return press(id); } for (const [k, d] of [['ArrowDown', 1], ['ArrowUp', -1], ['ArrowRight', 1], ['ArrowLeft', -1]]) if (input.tap(k)) desks.move(d); if (go) { const id = desks.lit; if (id) press(id); else if (!desks.content?.options.length && J.t > 0.4) rise(); }
     },
     step(dt) {
-      tick(dt); const s = step(), lit = running(), call = s === 'calling' && lit, p = me.pos, d = near(deskAt.x, deskAt.z, p), inside = d < 14; blink += dt; lamp.value += ((lit ? 1.5 + (call ? 1.4 * Math.max(0, Math.sin(blink * 5)) : 0) : 0) - lamp.value) * (1 - Math.exp(-dt * 6)); wave.set({ on: lit ? (J && J.kind !== 'page' ? 0.25 : 1) : 0, call: call ? 1 : 0 });
+      tick(dt); if (!tried && G.of.power?.B?.users?.has('radio')) { tried = true; G.of.power.want('radio', true); } const s = step(), lit = running(), call = s === 'calling' && lit, p = me.pos, d = near(deskAt.x, deskAt.z, p), inside = d < 14; blink += dt; lamp.value += ((lit ? 1.5 + (call ? 1.4 * Math.max(0, Math.sin(blink * 5)) : 0) : 0) - lamp.value) * (1 - Math.exp(-dt * 6)); { const at = inside && lab.S.after ? H.glow.k * lamp.value / 1.5 + (call ? H.glow.call * Math.max(0, Math.sin(blink * 5)) : 0) : 0, q = H.glow.at; SCREEN.value.set(D.at[0] + sn * q[0] + cs * q[1], q[2], D.at[1] + cs * q[0] - sn * q[1], at * home.glow); } wave.set({ on: lit ? (J && J.kind !== 'page' ? 0.25 : 1) : 0, call: call ? 1 : 0 });
       if (lit && inside && J?.kind !== 'crack' && J?.kind !== 'way') sounds.keep('home radio', 'radio', { at: deskAt, k: J ? 0.35 : call ? 1 : 0.8 }); if (call && d < 60 && (called -= dt) <= 0) { called = 45; carry.word('The radio is calling', 4); sounds.say?.('did you hear that', { at: partner.pos }); }
       if (d < 9 && (s === 'calling' || J)) comeFace();
       if (J) { J.t += dt; if (J.kind === 'crack') cracks(dt); else if (J.kind === 'way') ways2(dt); else if (J.kind === 'page') { if (quiet > 0) quiet -= dt; showPage(); if (J.asks && (J.asks -= dt) <= 0) { J.asks = 0; const have = made(); question(SUM.more({ have, need: H.power.message, grade: G.grade() }), () => { S.asked = carry.needs.day + ':' + have; G.saved(); page(); }); } } }
-      if (shape && `${upright()}${touch()}` !== shape) over(); jobs.step(dt, s); room.step(dt); desks?.update(dt); face?.step(dt, { look: eyeAt, speak: J?.kind === 'slides' && J.t < 3.4 }); eye(dt); if (cam.k > 0 && gather.ask.card.group.visible) gather.ask.update(0, camera, { W: innerWidth, H: innerHeight, touch: touch(), top: upright() ? 56 : 0 });
+      if (shape && `${upright()}${touch()}` !== shape) over(); jobs.step(dt, s); room.step(dt); desks?.update(dt); face?.step(dt, { look: eyeAt, speak: J?.kind === 'slides' && J.t < 3.4 }); eye(dt); room.shots(); if (cam.k > 0 && gather.ask.card.group.visible) gather.ask.update(0, camera, { W: innerWidth, H: innerHeight, touch: touch(), top: upright() ? 56 : 0 });
     },
-    draw(r) { jobs.draw(r); room.draw(); if (!jobs.busyPrint() && !room.veiled() && (!desks || !(desks.page.group.visible || desks.sheet.group.visible || face?.group.visible))) return; const a = r.autoClear; r.autoClear = false; r.clearDepth(); r.render(front, camera); r.autoClear = a; },
+    draw(r) { jobs.draw(r); if (!jobs.busyPrint() && !room.veiled() && (!desks || !(desks.page.group.visible || desks.sheet.group.visible || face?.group.visible))) return; const a = r.autoClear; r.autoClear = false; r.clearDepth(); r.render(front, camera); r.autoClear = a; },
     plain: () => ({ ...S }),
   };
   return home;

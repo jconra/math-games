@@ -35,7 +35,7 @@ need no page, each with its tests:
   speaker's mouth as their turn begins; the turn lasts as long as the line and a breath. The number each clock shows in the last seconds goes by the
   spoken "three, two, one" (`COUNT` in `labs/wormhole/charge.js`: the word's moments in that recording; a new recording needs its own)
 - `start.js` the page's first script, `stage.js` what it hands to `main.js`; `slides.js` **every slide and every word on them, a plain list** (a saved game's too);
-  `deck.js` their rules (what is chosen, when the last may be left), `slidepaint.js` how they look, `risksigns.js` the safety briefing's signs in lines, `machine.js` the machine in light beside them
+  `deck.js` their rules (what is chosen, when the last may be left), `slidepaint.js` how they look, `risksigns.js` the safety briefing's signs in lines, `machine.js` the machine in light beside them (`screen.js` `standsFor`: on the line from the eye to the slide's glow, so it stands round it from every chair)
 - `guide.js` your partner showing the way, `follow.js` your partner coming with you (and standing where they are not in the middle of what
   you see: `inTheWay`), `comes.js` so that they are never left behind (held up, they look for another way with `round.js`; far behind and
   unseen, they go on from your own tracks)
@@ -86,12 +86,16 @@ picture for more than a second: the flora library's bark (about 2.7 s in), the p
   island's): two and a half seconds on end at most
 - `?you=man|woman` (who is offered first: Sam or Mara), `?math=0` and `?scare=friendly|adventure|scary` are where the choices start from
 - **How scary it is** is asked once, on the safety briefing, and kept in the save (`scare`; `main.js` `scare()` and `__game.plain().scare` say it). Friendly: it is
-  always day (`scare.js` `shownHour`: the sun swings between eight and four, and the island's own clock runs on). The other two change nothing yet
+  always day (`scare.js` `shownHour`: the sun swings between eight and four, and the island's own clock runs on). The weather goes by it too ("The weather", below); nothing hunts you by it yet
 - **The number on the last slide** is a guess between two steps (`deck.js` `far`), at the pace this machine has shown so far; the steps' shares of the whole
   are `SHARE` there
 - **A saved game** opens on the same room with a slide of its own, "Welcome back": Continue, or New game. Its island is made meanwhile; as soon as it is, the white
-  of the experiment takes you to it (`start.js` `whiten`). New game opens the page again with `?new=again`, which is taken out of the address at once: the old game is
-  only written over by the new one's first save, and until then opening the page once more, or going back from the first slide, has "Welcome back" again
+  of the experiment takes you to it (`start.js` `whiten`). New game opens the page again with `?new=again`, which is taken out of the address at once; until the new game is saved for
+  the first time, opening the page once more, or going back from the first slide, has "Welcome back" again. Nobody's island is ever written over
+- **More than one saved game**: the same slide with a card for each (`slides.js` `backFor`, drawn by `gamespaint.js`): who you are and who goes with you, the name, the day, the sign of how
+  risky it is; the one played last is first and lit, and is the one whose island is made meanwhile. Another card opens the page again with `?play=<their id>` (out of the address at once), and goes
+  straight on to "Opening the way back". The small x of a card, or Delete, asks "Give up Sam's island?" on the card itself; only a press on that gives it up. Six are kept (`rules.js` `save.games`): then
+  "New game" says so, and `?new` comes to this slide too
 - **`?at=`, `?quick` and `?hold` have no slides**: `main.js` at once, behind the turning rings. When the island and the rooms are ready and
   the pictures come quickly the wait lifts (`behindTheWait`), on a slow machine 20 seconds after the rooms are ready all the same
 
@@ -106,7 +110,9 @@ partner, the same way: two presses and both are picked. Before they have come in
   changed are `rules.js` `who`**
 - `pick.js` the picking itself; `pickpaint.js` its page on the screen
 - `closeup.js` where the view stands for someone, worked out for any window's shape: the whole screen and their face in the picture, nobody before either, other people's backs out of the middle of it (held upright: those in the way are not drawn); and the way there
-- `chairs.js` how each chair is got up from
+- `tagplaces.js` where each name goes: over its person, or moved aside with a thin line down to them where it would lie on another name, on the screen, on a face or across
+  somebody who has none (who could be taken for them)
+- `chairs.js` how each chair is got up from; up from it you turn to the two who speak, and look at whoever says something till your first step
 
 and with a page: `picking.js` the view, the keys, the mouse, the thumb; `table.js` the people, made right after the first picture, before anything else of the game (all seven
 are there about six seconds after it, and the rest of the game is made some five seconds later than if it went first), and handed to the game as they are; `pictures.js` everyone's photograph, shown until they are there; `rising.js` you, and later your partner,
@@ -134,7 +140,9 @@ trunk goes up the beam and the stump stays. With the math off you hold the key w
 let go and the blows done stay done.
 
 - **What a thing gives is by its own size**, never by the answer nor by whether the math is on
-- **A stone axe cuts only thin trees** (`rules.js` `cuts`); at a thicker one the sign says "Needs a better axe"
+- **A stone axe cuts only thin trees** (`rules.js` `cuts`); at a thicker one the sign says "Needs a better axe". An iron axe cuts any tree, in half the swings
+- **A boulder takes a pick** (`rules.js` `splits`), swung as one: over the shoulder and down, the point into the stone (`labs/holo-ui/swing.js` `WAYS`). It gives big stones and a few small ones. With no pick
+  the sign says what one takes ("Needs a pick: 2 stones, 1 stick, 2 vines")
 - **Walk off and it is let go of**, at any moment before the last blow, and you can walk while the tree is still falling. A tree begun keeps its cut and its count, on another day too (`begun` in the save). A question put away is the same one when you come back; one answered is
   not asked again for that thing
 - **A full pack**: what fits goes up, the rest lies where it fell with a sign over it. "Full" shows before you begin if nothing would fit
@@ -174,6 +182,22 @@ has been pushed open (`main.js` `crafting`, one block), as the planning is. Ever
 
 `__game.craft` in the console: `start()`, `close()`, `K` (the lab's own handle), `danger()`.
 
+### What else is made by hand
+
+An axe, a pick, a spear and a rope, all down on one knee: the page "Make" beside "Carrying" shows each with its parts, and C with the pack shut makes the last one again or the first that can be made. The
+tools are the game's maker's own models (`labs/holo-ui/histools.js`); how each is held is `held.js`, how each looks as a wire in a slot `goodslook.js`.
+
+## Digging ore
+
+There are places on the island where iron, copper and sulfur are dug (`labs/dino/README.md`, "Where ore is dug"): iron a few minutes' walk from wherever the lab came down, copper further, sulfur further still.
+With a pick the sign says "Dig iron". The question, the walk to the end of the seam that is being worked, the pick's blow and your partner are `gather.js`'s, as at a boulder; `ore.js` has what a blow does to
+the rock, the lumps that fall out of the seam (`hop.js`) and go up the beam once they lie, and the places you have come near, which are on the map from then on. What does not fit stays as a heap.
+
+- A stone pick gives 4 lumps a time, an iron one 8 in half the swings (`rules_ore.js`); a place holds 400 (`labs/dino/ore.js` `HOLDS`). All stand-ins
+- The seam is eaten back a little each time and never grows again; the island keeps it (`isle.saved().ore`)
+- Something else that digs (a machine) calls `isle.dig(id, n)` and throws its own lumps
+
+`__game.systems.of.ore` in the console: `sites()`, `found`.
 ## Animals that trust you
 
 A plant eater is fed from your hand till it trusts you; then it is yours for good. The rules are the simulation's and the island's (`labs/dino/README.md`, "Taming"); every number of the game's own
@@ -183,9 +207,9 @@ part is in `rules_tame.js`, most of them stand-ins. It is one of the systems (`s
   running), how many more handfuls, the moment it is yours, its name; "Come" and "Stay" at the one you stand by, with up to two more signs under it (keys F and G: `S.seconds`); the small sign over
   each; one left far behind catches up while nobody sees (never into or out of a yard you are not in)
 - `tamepage.js` "Animals" in the pack's row of tabs: each as a wire figure of its own model, its numbers, what it is told (`S.acts`), a new name
-- `mount.js` the saddles and riding. `steps()` is where it goes, plain sums with tests: its own walk, 0.85 of its own top speed, never where it could not walk, stopped by trunks, walls and fences. You
+- `mount.js` the saddles and riding. `steps()` is where it goes, plain sums with tests: its own walk, 0.85 of its own top speed, never where it could not walk, stopped by trunks, walls and fences, and finding its own way round them (`RIDE.looks`). You
   sit on the saddle as its body is posed for that very picture
-- `beastpack.js` what it carries: the lab's crate board with its pack in it, and packs or logs on its back
+- `beastpack.js` what it carries: the crates' own board (`crates.js` `S.crate.guest(c)`) with its pack in it, and packs or logs on its back (`LOAD.looks`: at its sides, or one big one on top)
 
 `?tame=horned,duckbill` in the address: the nearest grown one of each kind is yours from the start, beside you. `__game.systems.of.tame` in the console.
 
@@ -222,16 +246,27 @@ more things than that, one light is several), `done()` all of it is in.
 
 ## The save
 
-By itself: 2 s after something changes, now and then as you walk, and as the page is left; from the moment you are out of the opening. One
-player, in this browser, under the key `mathozoic.players` (`shared/players.js`). Opened again you are where you were, at that hour, with your
-partner beside you. `?new` begins again from the conference table (the first save after it writes over the old island; how a child does at
-the math is kept). A save that can't be read is put by under `mathozoic.players.broken` and a new game begins.
+By itself: 2 s after something changes, now and then as you walk, and as the page is left; from the moment you are out of the opening. An island for
+each player, side by side in this browser, under the key `mathozoic.players` (`shared/players.js`). Opened again you are where you were, at that hour, with your
+partner beside you. `?new` begins a new game beside the others, with math of its own; no address ever empties the list or writes over an island. Two may have the same name
+(each has an id). A list that can't be read is put by under `mathozoic.players.broken` and a new game begins; one island in it that can't be read stays in the list as it
+is and the others open. `save.js` `openSave({ rules, fresh, you, id })` has `games`, `full`, `giveUp(id)`; `tests/players.test.mjs` has one, two, six and seven of them, damaged ones, old ones, and a browser that
+keeps nothing.
 
 The player's own fields: `levels`, `skill`, `start` are **the math's**, kept and never read here
 (`mathwood-valley/src/math/gathering.js` fills and uses them: take the player from `SAVE.player`, change it, and call `saver.touch()`).
 `player.island` is this game's: `{ v, inv, hand, vital, at, place, day, hour, math, door, lying, world }`, each said in `save.js`.
 **`world` is the island's own**: `isle.saved()` is asked for it at each save, if there is such a call, and it is handed back as it was with
 `makeIsland({ saved })`.
+
+## The settings
+
+From the gear in the corner of what you carry, and by Escape when nothing else is open: `setpage.js`, one system (the last line in `systems.js`), a page of light like the pack's. Every line is one press and
+done at once. `settings.js` keeps what belongs to this browser, under `mathozoic.settings`: how loud (`G.own.loud`: `sounds.js` and the island's calls go by it), how quickly the view turns and whether
+up and down are turned over (`own.turned(look)`, `main.js`), whether the tools stay on the screen (`toolbar.js`: small at the lower edge, the numbers beside them, never where a sign hangs; off to begin with).
+**Picture** is the governor's (`G.governor.pin`). **How risky it is** belongs to the island: `G.risky('friendly')` changes it from that moment on, so **ask `G.scare()` each time and never keep it**: made Friendly
+in the middle of a night, it is day in five seconds (`scare.js` `makeLight`) and a storm is gone in about as many (`weather.js`). **To the start** saves first; if the browser keeps nothing it stays and says so.
+`__game.systems.of.settings` in the console: `show(true)`, `page`, `bar`. Its lines are laid out in `places()`, held apart by `tests/settings.test.mjs`. No switch for the math questions: `?math=0`, as the game's maker wants it.
 
 ## Planning and building a fence
 
@@ -266,6 +301,12 @@ sills, posts or stones that reach down to the slope (`labs/dino/built.js` `isle.
   thing as light, footprints, the rising; `rules_stations.js` every number nobody has decided
 - `stores.js` `S.stores.have(id, at)`, `.take({ id: n }, at)`, `.put(id, n, at)`: yours first, then the crates that count at `at` (inside the same fence; with none, within 25 m). `S.spend(of, at)` takes and shows it
 - `crates.js` 200 lb each, the hologram over one. `station.js` the page every station shares, `batch.js` its sums, `stationsum.js` the questions; `works.js` the bench, the smelter, the still, the lab's fabricator
+
+### P, and what is open just then
+
+P (or the pack's Plan) asks every part to step aside before the view rises: `aside()` on what a part's `make(G)` gives back shuts its page, puts its question away, lets go of the hands, at once; what was paid for is finished or
+given back; it gives `true` if there was something open, which then has 0.3 s to fold. After it the part's `busy` has to be over: the view never rises under a page or a question, and what cannot be let go is waited for, 4 s at most, then
+P is forgotten. `holds` is `true` while there must be no view from above at all (at home, on the way through, waking up). In the saddle the view rises at once (`lifted`): the animal stands still with the island.
 
 ### Adding a building
 
@@ -305,13 +346,21 @@ sills, posts or stones that reach down to the slope (`labs/dino/built.js` `isle.
 - For other systems: `G.of.home.S` (its save: `name` is the lab's own name, once it has one), `G.of.home.power.made()`. It asks softly for `G.of.power` (`made`, `on('radio')`, `want('message')`).
 - To look at it: `?power=26` (what the base makes) with `?home=desk`, `sent` (a message sent yesterday), `job:2` (two answers sent), `free` (all five) or `open` (the way open).
 
+## The weather
+
+`weather.js` is one system (`G.of.weather`); when it rains is in `rules_weather.js`, by the game's own number and the day, so the same game has the same weather again. Friendly: a cloud now and then. Adventure: showers
+now and then, and a rainy night once in a few. Scary: those showers, and a thunderstorm most nights, gathering at dusk and over by dawn. How often, and the hours, are stand-ins.
+- `storm(secs)` a thunderstorm now, for that long; `now`, `kind`, `wet`; `onBolt(fn)`; `lamp(name, { x, y, z, reach, colour } | null)` for a lamp the rain is seen falling in; `at(day, hour)` what is planned
+- What is heard: rain, rain on the roof when you are under it, wind, and thunder as long after its flash as it is far off. The animals and the island's own air are quieter in the rain (`sounds.hush`)
+- In the address: `?weather=clear|cloudy|rain|storm` holds it there, `?wseed=5` another game's weather. Saved: the game's number, the storm that was asked for, how wet things are
+
 ## In the address
 
 `?you=woman` the woman is you, `?q=potato|normal|gaming` pins a tier, `?gov ?govlog ?perf ?auto` the governor's (`shared/GOVERNOR.md`),
 `?place=0`, `1`, `2` ... asks for one landing place (`labs/dino/clearing.js` `LANDING`; without it a new game lands anywhere, and one opened by `?at=` or `?hold` at the first). For the rigs: `?hold` (no loop: `__game.step(dt)`, `__game.draw()`), `?worker=0` (the animals on the
 page itself, for films), `?at=follow|window|dark|door|out` (nothing is saved, unless `?save=1` is there too), `?hour=`, `?quick` (no slides, and no talk).
 `?look=B|C` the slides in another look; `?scare=friendly|adventure|scary`. `window.__start` in the console: `next()`, `back()`, `pick(k)`, `done`, `took` (when each step came, ms).
-`?new` begins again. For trying: `?give=wood:4,berries:20` you have those besides; `?take=wood:4,stone:3,berries:24` those come up the beam from
+`?new` begins a new game beside the others. For trying: `?give=wood:4,berries:20` you have those besides; `?take=wood:4,stone:3,berries:24` those come up the beam from
 the ground in front of you once you are out; `?food=20`, `?drink=30`; `?math=0` a ring to hold in place of the questions (kept in the save).
 `?plan=-7:11,-8:24,8:24,7:11` a fence is planned already: posts in metres right of the lab's middle and out from it toward the door's side; `,c` at the end closes the ring, `;` begins another line. `?stones=fitted|slabs|blocks` how the stones of a stone wall lie. `?above=sunk|light|plain`
 another way for the jungle to look from above.

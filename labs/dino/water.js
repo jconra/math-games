@@ -30,9 +30,10 @@
 //   W.stirUp(id, x, z, len, far), W.stirs.at(...), W.stirStep(dt)   where a sea animal comes up: stir.js, spray.js
 //   W.setTier(t)      Potato: two ripples, the sky, no hills; Normal: three, the hills; Gaming: five, the hills finer
 import * as THREE from 'three';
-import { SKY_GLSL } from './cloudSky.js?v=1';
+import { SKY_GLSL } from './stormsky.js?v=1';
 import { makeStirs, MOST, STIR_GLSL } from './stir.js?v=2';
 import { makeSpray } from './spray.js?v=2';
+import { WET, WET_GLSL, RAIN_GLSL } from './wet.js?v=2';
 import { depthMap, topMap, freshAttributes, rippleTile, SEA_WATER, FRESH_WATER, BED, NEAR_LO, NEAR_HI, DEEPEST, SHORE, SLOPE, SLOPE2 } from './waterland.js?v=4';
 
 const TIER_NO = { potato: 0, normal: 1, gaming: 2 }, TIERS = ['potato', 'normal', 'gaming'], MIRROR = [128, 256, 512];
@@ -112,6 +113,7 @@ uniform sampler2D wSky, wTop; uniform vec3 wDir, wSun, wLand; uniform float wTop
 #include <fog_pars_fragment>
 ${THROUGH_GLSL}
 ${SHORE_GLSL}
+${WET_GLSL}${RAIN_GLSL}
 #ifndef FRESH
 ${STIR_GLSL}
 #endif
@@ -201,6 +203,8 @@ void main() {
   // of it is the light through its crests, so there is more of that there. By day from near the water, as it was)
   stirred(p, px, (1.0 + 4.0 * smoothstep(0.35, 0.85, V.y)) * (1.0 + 2.0 * (1.0 - smoothstep(0.25, 0.7, wLight.g))), g, splash, crest);
 #endif
+  // RAIN ON IT (weather.js): each drop's ring near by; further off, where they are smaller than a pixel, a rougher, duller water
+  if (uWet.y > 0.0) { g += rainRings(vP.xz, px) * (2.6 * min(1.0, uWet.y * 1.5)); var += 0.006 * uWet.y * (0.35 + 0.65 * smoothstep(0.02, 0.12, px)); }
   #ifdef FRESH
   float flat_ = 0.5 * k; var += 0.0004;
   #else
@@ -303,7 +307,7 @@ export function makeWater({ L, sky, forest, tier = 'normal', made = null }) {
   }
   const defines = () => ({ WATER_TIER: t, WATER_STIRS: MOST[TIERS[t]], HILL_LOOKS: t > 1 ? 22 : 15, HILL_STEP: t > 1 ? '0.28' : '0.44' });
   function sheet(extra, more = {}) {
-    const m = new THREE.ShaderMaterial({ uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...(THREE.UniformsLib.fog.airAll ? { airAll: THREE.UniformsLib.fog.airAll, airShade: THREE.UniformsLib.fog.airShade } : {}), ...U }, defines: { ...defines(), ...extra }, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, fog: true, ...more });
+    const m = new THREE.ShaderMaterial({ uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...(THREE.UniformsLib.fog.airAll ? { airAll: THREE.UniformsLib.fog.airAll, airShade: THREE.UniformsLib.fog.airShade } : {}), ...U, ...WET }, defines: { ...defines(), ...extra }, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, fog: true, ...more });
     mats.push(m); return m;
   }
   // a material that may lie under the sea: its colour taken through the water over it, in light (before the tone curve)

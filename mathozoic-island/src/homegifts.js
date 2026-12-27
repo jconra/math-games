@@ -4,8 +4,8 @@
 //   F.step(dt)      S.spots: where each stands ({ flag: [x, z], ... }, in the save, so that nothing moves when a tree is felled)      S.treeDay: the day the seeds went in
 import * as THREE from 'three';
 import { makeShade } from './light.js?v=3';
-import { HOME } from './rules_home.js?v=1';
-import { treeSize } from './homeplain.js?v=1';
+import { HOME } from './rules_home.js?v=2';
+import { treeSize } from './homeplain.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 export function makeGifts({ G, S, world }) {
@@ -26,8 +26,8 @@ export function makeGifts({ G, S, world }) {
     photo() {
       const g = new THREE.Group(), D = HOME.desk, sn = Math.sin(D.turn), cs = Math.cos(D.turn), [o, r] = R.photo.at; const face = canvas(360, 240, (c, w, h) => { c.fillStyle = '#c9d6e2'; c.fillRect(0, 0, w, h); const q = c.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#dfe8f0'); q.addColorStop(1, '#8ea2b4'); c.fillStyle = q; c.fillRect(0, 0, w, h); });
       const pic = std({ map: face, roughness: 0.35 }); put(g, new THREE.BoxGeometry(0.27, 0.19, 0.014), std({ color: '#54606c', metalness: 0.5, roughness: 0.4 })); put(g, new THREE.PlaneGeometry(0.246, 0.164), pic, 0, 0, 0.0075); for (const m of g.children) m.castShadow = m.receiveShadow = false;
-      const im = new Image(); im.onload = () => { const c = face.image.getContext('2d'), n = 5, s = im.width / 6 | 0; const N = who(im); N.forEach(([sx, sy, sw, sh], i) => { const back = i % 2, w = back ? 92 : 104, h = w * sh / sw; c.drawImage(im, sx, sy, sw, sh, 180 + (i - 2) * 64 - w / 2, back ? 66 : 92, w, h); }); face.needsUpdate = true; }; im.src = new URL('../assets/who/all.webp', import.meta.url).href;
-      g.position.copy(G.worldOf([D.at[0] + sn * o + cs * r, R.photo.at[2], D.at[1] + cs * o - sn * r])); g.rotation.set(-0.16, building.heading(D.turn + R.photo.turn), 0, 'YXZ'); makeShade({ root: g }, building.lit).set({ share: 0, dark: 1 }, { env: 0.5, secs: 0 }); pic.emissive = new THREE.Color(0.16, 0.16, 0.16); pic.emissiveMap = face; world.add(g); return g;
+      const im = new Image(); im.onload = () => { const c = face.image.getContext('2d'); who(im).forEach(([sx, sy, sw, sh], i) => { const back = i % 2, w = back ? 92 : 104, h = w * sh / sw; c.drawImage(im, sx, sy, sw, sh, 180 + (i - 2) * 64 - w / 2, back ? 66 : 92, w, h); }); face.needsUpdate = true; }; im.src = new URL('../assets/who/all.webp', import.meta.url).href;
+      g.position.copy(G.worldOf([D.at[0] + sn * o + cs * r, R.photo.at[2], D.at[1] + cs * o - sn * r])); g.rotation.set(-0.16, building.heading(D.turn + R.photo.turn), 0, 'YXZ'); makeShade({ root: g }, building.lit).set({ share: 0, dark: 1 }, { env: 0.5, secs: 0 }); pic.emissive = new THREE.Color(0.16, 0.16, 0.16); pic.emissiveMap = face; world.add(g); here.photo = { g, pic: face.image }; return g;
     },
     // ── paint ── over the wood of every fence there is and will be, brushed on: the bark shows through a little (fencework.js's own material, asked for softly: without it nothing happens)
     paint(fresh) { here.paint = { k: { value: fresh ? 0 : 1 }, on: false, look: 0 }; return null; },
@@ -53,7 +53,7 @@ export function makeGifts({ G, S, world }) {
     },
   };
   // the five heads of the choosing page's strip, one of each (its own picture: assets/who/all.webp): [x, y, wide, high] of each
-  const who = (im) => { const n = Math.round(im.width / im.height * 1) || 1, w = im.width / Math.max(5, n); return [0, 1, 2, 3, 4].map((i) => [i * im.width / 5, 0, im.width / 5, im.height]); };
+  const who = (im) => { return [0, 1, 2, 3, 4].map((i) => [i * im.width / 5, 0, im.width / 5, im.height]); };
   // (the island's own flora draws it, so it has its wind, its sun and its bark; its own leaves are not on the island's sheet of leaves, so it wears the fig's, in the apple's greens)
   async function tree(fresh) {
     const T = here.tree, k = Math.round(treeSize(carry.needs.day - S.treeDay) * 20) / 20, F = isle.plants?.flora; if (!F || k === T.size) return; T.size = k; const { RECIPE, outOfBloom } = await import('../../labs/flora/lib/recipes.js?v=49'), r = outOfBloom(RECIPE.apple), on = (c) => !!F.layout.uv[c], spare = Object.keys(F.layout.uv).filter((c) => R.tree.leaves.includes(c)); r.id = 'apple from home'; r.sprout = null; for (const f of r.foliage) { const c = (f.cells || []).filter(on); f.cells = c.length ? c : spare; } if (r.foliage.some((f) => f.cells && !f.cells.length)) return;
@@ -78,9 +78,9 @@ export function makeGifts({ G, S, world }) {
   function flutter(dt) { if (!leaf?.visible) return; const u = leaf.userData; u.t += dt; const k = clamp(u.t / 2.4), hx = me.pos.x, hz = me.pos.z, a = Math.atan2(u.x - hx, u.z - hz); leaf.position.set(hx + Math.sin(a) * 0.55 + Math.sin(u.t * 3.1) * 0.35 * (1 - k), u.y + 1.25 + (1 - k) * 4.2, hz + Math.cos(a) * 0.55 + Math.cos(u.t * 2.6) * 0.3 * (1 - k)); leaf.rotation.set(0.6 + Math.sin(u.t * 4) * 0.8 * (1 - k), u.t * 1.7, Math.cos(u.t * 3.3) * 0.7 * (1 - k)); leaf.scale.setScalar(u.t > 2.8 ? Math.max(0.001, 1 - (u.t - 2.8) * 3) : 1); if (u.t > 3.2) leaf.visible = false; }
 
   return {
-    made: here, get ball() { return here.ball; }, leaf: fall,
+    made: here, get photo() { return here.photo?.pic || null; }, get ball() { return here.ball; }, leaf: fall,
     stand(gift, fresh) { if (here[gift] || !make[gift]) return; here[gift] = true; try { const g = make[gift](fresh); if (here[gift] === true) here[gift] = { g }; } catch (e) { console.error(e); } },
-    here(p, out, by) { const b = here.bell; if (!b?.at || Math.hypot(p.x - b.at.x, p.z - b.at.z) > 2) return false; out.push({ kind: 'home gift', id: 'bell', gift: 'bell', x: b.at.x, z: b.at.z, r: 0.45, reach: 1.3, last: 0.1, use: true, by }); return true; },
+    here(p, out, owner) { const b = here.bell; if (!b?.at || Math.hypot(p.x - b.at.x, p.z - b.at.z) > 2) return false; out.push({ kind: 'home gift', id: 'bell', gift: 'bell', x: b.at.x, z: b.at.z, r: 0.45, reach: 1.3, last: 0.1, use: true, by: owner }); return true; },
     sign(t, s) { s.text = 'Ring the bell'; s.at = W.copy(here.bell.at).setY(here.bell.at.y + 0.75).clone(); return s; },
     // (the board with the lab's name, once it has one: two posts and a plank, the letters burnt into it)
     board(fresh) {

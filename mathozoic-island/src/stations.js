@@ -21,15 +21,15 @@ import { BUILDINGS, LAB } from './rules_things.js?v=2';
 import { STATIONS as R } from './rules_stations.js?v=1';
 import { makeStores, load, wants } from './stores.js?v=1';
 import { pockets } from './pens.js?v=2';
-import { sideOf } from './reach.js?v=9';
+import { sideOf } from './reach.js?v=10';
 import { askBuild } from './stationsum.js?v=1';
 import { list as said, word, many } from './say.js?v=1';
 import { lightOf, rising, footOn } from './glow.js?v=1';
 import { KINDS } from './kinds.js?v=1';
 import { makePlacing } from './placing.js?v=1';
-import { makeStation } from './station.js?v=1';
-import { joinWorks } from './works.js?v=1';
-import { joinCrates } from './crates.js?v=1';
+import { makeStation } from './station.js?v=2';
+import { joinWorks } from './works.js?v=2';
+import { joinCrates } from './crates.js?v=2';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), sum = (o) => Object.values(o).reduce((s, n) => s + n, 0), NONE = { x: 0, y: 0, mag: 0 }, CLEAR = 0.62, LANDS = { wood: 'log set', board: 'log set', stick: 'log set', stone: 'stone laid', rock: 'stone laid', rope: 'vine wound', vine: 'vine wound' };
 export async function make(G) {
@@ -57,7 +57,7 @@ export async function make(G) {
   const make1 = (K, b) => K.model({ ground: (x, z) => { const p = toWorld(b, x, z); return Math.min(0, floor(p[0], p[1]) - b.y); }, seed: (+String(b.id).slice(1) || 7) * 13 + 5, b }), lay = (o, b) => { o.position.set(b.x, b.y, b.z); o.rotation.y = headingOf(b); o.updateMatrixWorld(true); };
   const drop = (o) => { if (!o) return; o.removeFromParent(); o.traverse((q) => { if (q.isMesh && !q.geometry.userData.kept) q.geometry.dispose(); }); };
   async function dress(b) {
-    if (b.dressing || b.obj || !b.K) return; b.dressing = true; const K = b.K; try { await K.load?.(); if (recs.get(b.id) !== b) return; seatOf(b); b.obj = make1(K, b); b.obj.name = b.kind; lay(b.obj, b); if (b.built) { scene.add(b.obj); K.at?.(b, b.obj); } else { b.light = lightOf(b.obj); lay(b.light.group, b); b.light.seat(b.y - b.low, K.tall + b.low); b.mark = footOn(foot(K, b), floor); scene.add(b.light.group, b.mark.group); } } catch (e) { oops('A ' + K.name.toLowerCase() + ' could not be drawn', e); } finally { b.dressing = false; }
+    if (b.dressing || b.obj || !b.K) return; b.dressing = true; const K = b.K; try { await K.load?.(); if (recs.get(b.id) !== b) return; seatOf(b); b.obj = make1(K, b); b.obj.name = b.kind; lay(b.obj, b); b.high = Math.max(K.tall, new THREE.Box3().setFromObject(b.obj).max.y - b.y); /* (as high as it really is: it rises to its very top) */ if (b.built) { scene.add(b.obj); K.at?.(b, b.obj); } else { b.light = lightOf(b.obj); lay(b.light.group, b); b.light.seat(b.y - b.low, b.high + b.low); b.mark = footOn(foot(K, b), floor); scene.add(b.light.group, b.mark.group); } } catch (e) { oops('A ' + K.name.toLowerCase() + ' could not be drawn', e); } finally { b.dressing = false; }
   }
   function undress(b) { b.light?.dispose(); b.mark?.dispose(); b.up?.done(); drop(b.obj); b.obj = b.light = b.mark = b.up = null; }
   const near = (b, r) => Math.hypot(b.x - me.pos.x, b.z - me.pos.z) < r;
@@ -113,7 +113,7 @@ export async function make(G) {
   }
   // (its shaders are made while the question is up, so that it rises with no hitch)
   function ready(b) { if (!b.obj || b.up) return; b.up = rising(b.obj); renderer.compileAsync(b.obj, camera, scene).catch(() => {}); }
-  function bring() { const b = J.b, L = load(b.K.of, b.put, stores, [b.x, b.z]), got = Object.keys(L).length ? spend(L, [b.x, b.z]) : null; if (!got) { J = null; return; } for (const [id, n] of Object.entries(L)) b.put[id] = (b.put[id] || 0) + n; saved(); const h = b.tall, tot = sum(b.K.of); b.air++; J.state = 'bring'; J.t = 0; fly(got, () => b.to((Math.random() - 0.5) * b.w * 0.7, h * clamp(b.seen / tot + 0.1, 0.1, 0.85), (Math.random() - 0.5) * b.d * 0.7), { each: (id, n, at) => { b.seen = Math.min(sum(b.put), b.seen + n); play(LANDS[id] || 'part laid', at); }, done: () => { b.air--; b.seen = sum(b.put); if (J && J.b === b) { J.t = 0; J.state = full(b) ? 'clear' : 'last'; } } }); }
+  function bring() { const b = J.b, L = load(b.K.of, b.put, stores, [b.x, b.z]), got = Object.keys(L).length ? spend(L, [b.x, b.z]) : null; if (!got) { J = null; return; } for (const [id, n] of Object.entries(L)) b.put[id] = (b.put[id] || 0) + n; saved(); const h = b.high, tot = sum(b.K.of); b.air++; J.state = 'bring'; J.t = 0; fly(got, () => b.to((Math.random() - 0.5) * b.w * 0.7, h * clamp(b.seen / tot + 0.1, 0.1, 0.85), (Math.random() - 0.5) * b.d * 0.7), { each: (id, n, at) => { b.seen = Math.min(sum(b.put), b.seen + n); play(LANDS[id] || 'part laid', at); }, done: () => { b.air--; b.seen = sum(b.put); if (J && J.b === b) { J.t = 0; J.state = full(b) ? 'clear' : 'last'; } } }); }
   function stop() { if (!J) return; if (J.state === 'ask') gather.ask.shut(); else if (J.state === 'hold') { gather.ask.ringOff(); hush(); } J = null; }
   // (the nearest way off its ground, `far` clear of it)
   function outOf(b, x, z, far) { if (apart(b, x, z) >= far) return null; const [ox, oz] = toOwn(b, x, z), a = b.w / 2 + far - Math.abs(ox), c = b.d / 2 + far - Math.abs(oz); return a < c ? toWorld(b, ox + (ox < 0 ? -a : a), oz) : toWorld(b, ox, oz + (oz < 0 ? -c : c)); }
@@ -140,8 +140,8 @@ export async function make(G) {
   const grows = G.address?.get('raise') === 'B';
   function one(b, dt, high) {
     if (!b.K) return; if (!b.obj) { if (high || near(b, 90) || b.data.q) dress(b); return; } const K = b.K;
-    if (b.up && b.built) { b.rise = Math.min(1, b.rise + dt / R.rise); const e = b.rise * b.rise * (3 - 2 * b.rise), top = b.y - b.low - 0.05 + (b.tall + b.low + 0.15) * e; b.up.top = top; b.light?.set({ top, k: 1.2 * (1 - 0.7 * b.rise) }); b.mark?.set({ k: 1 - b.rise }); if (b.rise >= 1) { b.up.done(); b.up = null; b.light?.dispose(); b.mark?.dispose(); b.light = b.mark = null; K.at?.(b, b.obj); if (J && J.b === b) { J.state = 'last'; J.t = 0; } } return; }
-    if (b.built) { if (!high) K.step?.(b, dt); return; } const tot = sum(K.of); b.fill = (b.fill || 0) + (b.seen / tot - (b.fill || 0)) * (1 - Math.exp(-dt * 6)); const lit = placing.lit(b); b.light.set({ k: lit ? 1.6 : high ? 1.15 : 0.95, fill: b.fill, hue: 'plan' }); b.mark.set({ k: lit ? 1.4 : 0.9 }); if (grows && b.seen) { if (!b.up) { ready(b); scene.add(b.obj); } const k = b.fill * 1.18, e = 0.648 * k; b.up.top = b.y - b.low - 0.05 + (b.tall + b.low + 0.15) * Math.min(e, 0.648); b.light.set({ top: b.up.top }); } b.light.group.visible = b.mark.group.visible = placing.held !== b && near(b, high ? 400 : 70);
+    if (b.up && b.built) { b.rise = Math.min(1, b.rise + dt / R.rise); const e = b.rise * b.rise * (3 - 2 * b.rise), top = b.y - b.low - 0.05 + (b.high + b.low + 0.15) * e; b.up.top = top; b.light?.set({ top, k: 1.2 * (1 - 0.7 * b.rise) }); b.mark?.set({ k: 1 - b.rise }); if (b.rise >= 1) { b.up.done(); b.up = null; b.light?.dispose(); b.mark?.dispose(); b.light = b.mark = null; K.at?.(b, b.obj); if (J && J.b === b) { J.state = 'last'; J.t = 0; } } return; }
+    if (b.built) { if (!high) K.step?.(b, dt); return; } const tot = sum(K.of); b.fill = (b.fill || 0) + (b.seen / tot - (b.fill || 0)) * (1 - Math.exp(-dt * 6)); const lit = placing.lit(b); b.light.set({ k: lit ? 1.6 : high ? 1.15 : 0.95, fill: b.fill, hue: 'plan' }); b.mark.set({ k: lit ? 1.4 : 0.9 }); if (grows && b.seen) { if (!b.up) ready(b); if (!b.obj.parent) scene.add(b.obj); const k = b.fill * 1.18, e = 0.648 * k; b.up.top = b.y - b.low - 0.05 + (b.high + b.low + 0.15) * Math.min(e, 0.648); b.light.set({ top: b.up.top }); } b.light.group.visible = b.mark.group.visible = placing.held !== b && near(b, high ? 400 : 70);
     // (all of it is in: everyone steps off its ground first. Opened again like this, it goes up at once)
     if (!high && full(b) && !b.air && apart(b, me.pos.x, me.pos.z) > 0.42 && apart(b, partner.pos.x, partner.pos.z) > 0.42 && !beast(b)) raise(b);
   }

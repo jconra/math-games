@@ -14,7 +14,7 @@
 // the handle on the way.
 import * as THREE from 'three';
 import { twoBone } from '../../pi-nebula/src/onbed.js';
-import { TOOLS, FEET, CUT, plan, poseAt, progress, standFor, handleAt, wrapFinger, ease } from './swing.js?v=1';
+import { TOOLS, CUT, wayOf, plan, poseAt, progress, standFor, handleAt, wrapFinger, ease } from './swing.js?v=2';
 
 const LOW = 0.57;                                  // (metres over the ground: the arms reach a notch this high with the hips where swing.js has them)
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q4 = () => new THREE.Quaternion(), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), arr = (v) => [v.x, v.y, v.z], damp = (a, b, k, dt) => b + (a - b) * Math.exp(-k * dt);
@@ -25,7 +25,9 @@ export const HAND = { palm: 0.012, finger: 0.0085, thumb: 0.0095, back: 0.012, s
 // CARRIED (degrees from straight down: [out, ahead] for the upper arm and the forearm), and how much of the clip's own arm
 // swing is stilled by it: standing, walking, running (the way out from the body is held whatever the clip does, so the
 // tool passes the thigh; wider: a women's outfit's hips)
-export const CARRY = { axe: { upper: [13, 1], lower: [13, 9] }, ironaxe: { upper: [13, 1], lower: [13, 9] }, spear: { upper: [13, -6], lower: [14, 38] }, wider: { m: 0, f: 4 }, still: { stand: 1, walk: 0.5, run: 0.72 } };
+export const CARRY = { axe: { upper: [13, 1], lower: [13, 9] }, ironaxe: { upper: [13, 1], lower: [13, 9] }, spear: { upper: [13, -6], lower: [14, 38] },
+  // (a pick as an axe is; a bow by its grip, its string down; a rifle level at its balance; the gauss gun by its own grip, its muzzle low before the feet)
+  pick: { upper: [14, 0], lower: [14, 8] }, ironpick: { upper: [14, 0], lower: [14, 8] }, bow: { upper: [14, -3], lower: [15, 16] }, rifle: { upper: [13, -5], lower: [14, 30] }, gauss: { upper: [13, -12], lower: [12, 48] }, wider: { m: 0, f: 4 }, still: { stand: 1, walk: 0.5, run: 0.72 } };
 const _q = Q4(), _pq = Q4(), _a = V3(), _b = V3(), _c = V3(), _m = new THREE.Matrix4(), _n = new THREE.Matrix4();
 // a bone turned about its own joint so that `from` lies along `to` (the world's ways)
 function aim(bone, from, to) { _q.setFromUnitVectors(_a.copy(from).normalize(), _b.copy(to).normalize()); spin(bone, _q); }
@@ -62,12 +64,12 @@ export class Grip {
   chop(tree, n, seed = 1, bearing = null) {
     const T = TOOLS[this.want || this.id] || TOOLS.axe, r = this.c.root.position, S = { tool: T, size: this.size, reach: this.span, y: 0 }, [x, z, yaw] = this.spot(bearing ?? Math.atan2(r.x - tree.x, r.z - tree.z), tree);
     S.y = tree.y + CUT - this.ground(x, z);
-    const c = Math.cos(yaw), s = Math.sin(yaw), feet = FEET.map((f) => { const fx = x + (f.at[0] * c + f.at[1] * s) * this.size, fz = z + (-f.at[0] * s + f.at[1] * c) * this.size; return { p: new THREE.Vector3(fx, this.ground(fx, fz) + this.sole, fz), toe: f.toe }; });
-    this.job = { tree, plan: plan(n, seed), S, t: 0, rate: 1, go: true, n: 0, stand: [x, z, yaw], from: null, feet }; return this.job;
+    const c = Math.cos(yaw), s = Math.sin(yaw), feet = wayOf(T).FEET.map((f) => { const fx = x + (f.at[0] * c + f.at[1] * s) * this.size, fz = z + (-f.at[0] * s + f.at[1] * c) * this.size; return { p: new THREE.Vector3(fx, this.ground(fx, fz) + this.sole, fz), toe: f.toe }; });
+    this.job = { tree, plan: plan(n, seed, wayOf(T)), S, t: 0, rate: 1, go: true, n: 0, stand: [x, z, yaw], from: null, feet }; return this.job;
   }
   // (where they come to stand for a tree, on this bearing from it (0 is +z, a quarter turn is +x): [x, z, the way they face],
   // turned so that the trunk is ahead and to their left)
-  spot(bearing, tree) { const [sx, sz] = standFor(tree.radius, this.span), far = Math.hypot(sx, sz); return [tree.x + Math.sin(bearing) * far, tree.z + Math.cos(bearing) * far, bearing + Math.PI - Math.atan2(sx, sz)]; }
+  spot(bearing, tree, tool = this.want || this.id) { const [sx, sz] = standFor(tree.radius, this.span, wayOf(TOOLS[tool])), far = Math.hypot(sx, sz); return [tree.x + Math.sin(bearing) * far, tree.z + Math.cos(bearing) * far, bearing + Math.PI - Math.atan2(sx, sz)]; }
   stop() { if (this.job) this.job.go = false; }
   get into() { const J = this.job; return J && J.go ? progress(J.plan, J.t).into : 0; }
   before(dt) {

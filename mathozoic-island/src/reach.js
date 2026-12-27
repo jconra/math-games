@@ -3,23 +3,30 @@
 //   inFront({ me, yaw, things, shapes, was })   the one thing to use now, or null: the nearest that is in reach and in view, not through another; the one
 //                                               there was a moment ago is kept until another is clearly nearer, so the sign never flickers between two
 //        things: [{ kind, id, x, z, r, heading, half }]  (r: half its width, as labs/dino/walk.js has its shapes); shapes: what stands in the way
-//   woodOf(r), stonesOf(pieces), berriesOf(height)   what a tree, a boulder, a bush gives, by its own size and never by the answer
+//   woodOf(r), rocksOf(size), stonesOf(pieces), berriesOf(height)   what a tree, a boulder (big stones and a few small ones), a bush gives, by its own size and never by the answer
+//   toolFor(thing), rocky(thing)                 the kind of tool it takes: an axe for a tree, a pick for a boulder and for a place where ore is dug (rules.js splits), null for a bush; is it one of those two
 //   tooThick(tree, axe)                         is that trunk too thick for this axe (its id in labs/holo-ui/logic.js ITEMS)
 //   swingsBy(kind, size)                        how many swings with the math off (with it on the question's own count: labs/holo-ui/logic.js swingsFor)
+//   swingsWith(n, tool)                         how many of n swings it takes with this tool: an iron one half of them
 //   fallWay({ ... })                            the way a tree is sent over: away from you, never on anyone, clear of the lab, the animals and other trunks if it can
 //   watchFrom({ ... })                          where your partner stands to watch: out of its way, out of your view of it, near where they are now
 //   offBoots(piece, at)                        a rolling piece of stone is stopped at someone's boots
 import { inside } from '../../labs/dino/walk.js?v=4';
-import { RULES } from './rules.js?v=9';
+import { RULES } from './rules.js?v=10';
+import { ITEMS } from '../../labs/holo-ui/logic.js?v=7';
+import './goods.js?v=2';
 
 export const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), share = (v, [a], [b]) => clamp((v - a) / (b - a)), between = (v, from, to) => Math.round(from[1] + (to[1] - from[1]) * share(v, from, to));
 export const woodOf = (r, R = RULES.wood) => between(r, R.thin, R.thick);
 export const stonesOf = (pieces, R = RULES.stone) => Math.max(1, Math.round(pieces * R.each));
+export const rocksOf = (size, R = RULES.stone.rocks) => between(size, R.small, R.big);
 export const berriesOf = (height, R = RULES.berries) => between(height, R.small, R.big);
+export const rocky = (t) => t.kind === 'stone' || t.kind === 'site', toolFor = (t) => (t.kind === 'tree' ? 'axe' : rocky(t) ? RULES.splits : null);
 // a tree too thick for the best axe you carry (rules.js cuts); with no axe at all that is what stands in the way, not the tree
 export const tooThick = (t, axe) => t.kind === 'tree' && !!axe && t.r > (RULES.cuts[axe] ?? Infinity);
 export const swingsBy = (kind, size, R = RULES.swings) => between(size, R[kind].small, R[kind].big);
+export const swingsWith = (n, tool, R = RULES.swings) => (ITEMS[tool]?.tier >= 2 ? Math.max(1, Math.ceil(n * R.iron - 1e-9)) : n);
 
 // reach: metres from the middle of you to its side; turn: how far round from where you look (radians) its nearer side may be; keep: how much nearer another must be to take
 // the sign from the one that has it, and how much farther off that one may go before it is let go

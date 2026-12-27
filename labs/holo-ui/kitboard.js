@@ -4,8 +4,8 @@ import { Panel } from './holo.js?v=5';
 import { drawFrame, drawSlot, glow, INK } from './frame.js?v=1';
 import { write } from './type.js?v=3';
 import { ITEMS } from './logic.js?v=7';
-import { SETS, units, some } from './recipes.js?v=1';
-import './things.js?v=2';
+import { SETS, units, some } from './recipes.js?v=2';
+import './things.js?v=3';
 
 const S = 92, G = 10, ROW = 176, W = 900;
 export function makeKitBoard({ depth = false, order = 80 } = {}) {

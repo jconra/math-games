@@ -1,14 +1,14 @@
 // THE INCUBATOR: the game's maker's own model (assets/built/incubator.glb: a light copy, every triangle as he made it, but for its thickness of picture) on a low stand of the boards it takes, so that you look down into it. An egg lies in
 // a bowl of its lid under its two lamps, which are on while it has power. Its page of light: the egg as a figure turning, its kind, how warm it is, the days to go; and, till it is chosen, warmer or cooler: a girl or a boy.
-//   const I = makeIncubator(G, S, E)      S: stations.js; E: { put(b): the egg you carry goes in; turn(b); look(b); arms(): do you carry one; mesh(kind): an egg to draw; busy(): your hands are at something }
+//   const I = makeIncubator(G, S, E)      S: stations.js; E: { put(b): the egg you carry goes in; turn(b); look(b); arms(): do you carry one; mesh(kind): an egg to draw; busy(): your hands are at something; at(b): one is hatching in it }
 //   I.kind    for stations.js kind()      I.eggOf(b)   b.data.egg: { kind, form, sex: null | 1 (a girl) | 0, warm (°F now), gone (days in it, warm), turned (the day it was last turned), asked, token }
 //   I.bowl(b, v)   where the egg's middle lies, in the world      I.front(b)   where you stand at it      I.page      I.showEgg(b, on)   the egg drawn in its bowl, or not (hatch.js has it then)
 // Without power it only waits, a little cooler: nothing is ever lost.
 import * as THREE from 'three';
 import { Maker } from '../../labs/holo-ui/items.js?v=5';
 import { INK } from '../../labs/holo-ui/frame.js?v=1';
-import { write, widthOf } from '../../labs/holo-ui/type.js?v=2';
-import { wireOf } from '../../labs/holo-ui/figure.js?v=2';
+import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
+import { wireOf } from '../../labs/holo-ui/figure.js?v=3';
 import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
 import { file, real, plank, round } from './kinds.js?v=1';
 import { makePage } from './lightpage.js?v=1';
@@ -51,7 +51,7 @@ export function makeIncubator(G, S, E) {
   return {
     eggOf, bowl, front, page, power, bits, dress, showEgg(b, on) { const o = bits(b); if (o) { o.hid = !on; dress(b); } }, look(b) { at = b; page.show(true); }, get at() { return at; },
     kind: {
-      tall: 1.25, load, model, reach: 1.5, at: (b) => dress(b), empty: (b) => (eggOf(b) ? 'There is an egg in it' : null),
+      tall: 1.25, load, model, reach: 1.5, at: (b) => dress(b), empty: (b) => (eggOf(b) || E.at(b) ? 'There is an egg in it' : null),
       sign(b, Q) {
         if (E.busy()) return false; const e = eggOf(b), arms = E.arms(); Q.at = b.to(R.bowl[0], UP + R.rim + 0.62, R.bowl[2], V3(0, 0, 0));
         if (arms) { Q.text = e ? 'Incubator\nThere is an egg in it' : 'Put the egg in'; Q.dull = !!e; return Q; } if (!e) { Q.text = 'Incubator\nIt needs an egg'; Q.dull = true; return Q; } if (left(e) <= 0) return false;

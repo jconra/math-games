@@ -34,7 +34,7 @@ export function alongside(poly, x, z, dx, dz) {
 }
 export function makeWays({ walls, land }) {
   // (what is near, asked once a frame for each place it is asked of)
-  let kept = []; const near = (L, x, z) => { for (const k of kept) if (Math.hypot(k.x - x, k.z - z) < 1.5) return k; const n = L.near(x, z, OUT.round + 3); n.animals = n.animals.filter((a) => a.id !== W.skip && !a.led); /* (the one you ride: mount.js; a baby at your heels gets out of your way by itself: heel.js) */ const s = things(n); n.animals.filter((a) => a.air < 2).forEach((a, i) => { s[n.trunks.length + i].top = a.y + Math.max(0.3, a.long * OUT.tall); }); const k = { x, z, shapes: s, sight: s.slice(n.trunks.length).filter((q) => !q.low) }; kept.push(k); return k; };
+  let kept = []; const near = (L, x, z, more = 0) => { for (const k of kept) if (k.more === more && Math.hypot(k.x - x, k.z - z) < 1.5) return k; const n = L.near(x, z, OUT.round + 3 + more); n.animals = n.animals.filter((a) => a.id !== W.skip && !a.led); /* (the one you ride: mount.js; a baby at your heels gets out of your way by itself: heel.js) */ const s = things(n); n.animals.filter((a) => a.air < 2).forEach((a, i) => { s[n.trunks.length + i].top = a.y + Math.max(0.3, a.long * OUT.tall); }); const k = { x, z, more, shapes: s, sight: s.slice(n.trunks.length).filter((q) => !q.low) }; kept.push(k); return k; };
   const W = Object.create(walls);
   // THE HEAD: the walls are felt up to a person's shoulders (pi-nebula/src/walls.js BODY.heights); a bar at the height of the eyes stops them too
   const head = (x, y, z) => { for (const h of OUT.head) { if (walls.solidAt(x, y + h, z)) return false; for (let i = 0; i < 6; i++) if (walls.solidAt(x + Math.cos(i * 1.047) * OUT.brow, y + h, z + Math.sin(i * 1.047) * OUT.brow)) return false; } return true; };
@@ -93,7 +93,7 @@ export function makeWays({ walls, land }) {
   // (walls and doors by themselves: the view weighs trunks and people its own way, behind.js)
   W.wallsOnly = (from, dir, len) => walls.reach(from, dir, len);
   // (never a trunk: the island takes one that stands between you and the view away whole, labs/dino/sight.js; and over a stump one sees)
-  W.behind = (x, z) => { const L = land(); return L ? near(L, x, z).sight : []; };
+  W.behind = (x, z, more = 0) => { const L = land(); return L ? near(L, x, z, more).sight : []; };          // (more: metres farther round, for a view that stands farther back: riding)
   W.ground = (x, z) => { const L = land(); return L ? L.heightAt(x, z) : -Infinity; };
   W.reach = (from, dir, len) => { let t = walls.reach(from, dir, len); const L = land(); if (!L) return t; for (const s of near(L, from.x, from.z).sight) t = Math.min(t, lineTo(s, from, dir, t)); return t; };
   // (a stump is as wide here as it is drawn, though your own feet get by with less: who looks for a way goes round it, not through its edge)
@@ -115,4 +115,5 @@ export function makeWays({ walls, land }) {
 }
 // the nearest spot to (x, z) where someone can stand (a saved game: an animal may have come to stand where you were): ok(x, z) says; or null
 export function spotNear(x, z, ok, far = 8) { if (ok(x, z)) return [x, z]; for (let r = 0.4; r <= far; r += 0.4) for (let k = 0, n = Math.ceil(r * 8); k < n; k++) { const a = k / n * Math.PI * 2, p = [x + Math.sin(a) * r, z + Math.cos(a) * r]; if (ok(...p)) return p; } return null; }
-export const roomFor = (W, land, y = null) => (x, z) => { const f = y ?? land.heightAt(x, z); return land.waterDepthAt(x, z) < OUT.waist * 0.9 && !W.near(x, z).some((s) => inside(s, x, z, BODY + 0.05)[0] > 0) && W.free(x, W.floorAt(x, z, f + 0.6, 1.6) ?? f, z); };
+// (y: the lab's floor there, if it is indoors. Never on a chair or a desk: the seat of one is a floor too, and there is room over it)
+export const roomFor = (W, land, y = null) => (x, z) => { const f = y ?? land.heightAt(x, z), on = W.floorAt(x, z, f + 0.6, 1.6) ?? f; return (y == null || Math.abs(on - y) < 0.2) && land.waterDepthAt(x, z) < OUT.waist * 0.9 && !W.near(x, z).some((s) => inside(s, x, z, BODY + 0.05)[0] > 0) && W.free(x, on, z); };

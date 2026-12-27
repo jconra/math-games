@@ -10,18 +10,18 @@ import * as THREE from 'three';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=7';
 import { ItemView } from '../../labs/holo-ui/items.js?v=5';
 import { inside } from '../../labs/dino/walk.js?v=4';
-import { RULES } from './rules.js?v=9';
-import { sideOf } from './reach.js?v=9';
-import { SPRINT } from './people.js?v=8';
-import { ask as askOf, hides, nameOf } from './fencesum.js?v=5';
+import { RULES } from './rules.js?v=10';
+import { sideOf } from './reach.js?v=10';
+import { SPRINT } from './people.js?v=9';
+import { ask as askOf, lacksOf } from './fencesum.js?v=6';
 import { beside } from './pens.js?v=2';
 import { makeThrough } from './through.js?v=2';
 import { makeGates } from './gates.js?v=1';
-import { handy } from './plans.js?v=2';
+import { handy } from './plans.js?v=3';
 import { WORTH } from './rules_things.js?v=2';
 import { LOOKS as MADE, LOGS, COURSES } from '../../labs/dino/fence.js?v=3';
 import './fencepics.js?v=2';
-import './goodslook.js?v=2';
+import './goodslook.js?v=3';
 
 // a piece's own moments (labs/dino/fencework.js: a post is down 0.3 s after it is asked for, the rails after it, the topmost last), seconds; FLY: a log's way over to it; CLEAR: how far off its line everyone
 // stands, metres; WAITS: how long it waits for an animal to walk off it
@@ -40,14 +40,16 @@ export function makeBuild({ scene, camera, plans, isle, carry, gather, sounds, m
   // ── what is here ──
   function here(p, list) {
     for (const Q of plans.runs) for (const q of Q.pieces) if (q.gate && q.built) { const s = shape(q), d = Math.hypot(s.x - p.x, s.z - p.z); if (d < 4) list.push({ kind: 'gate', id: 'gate' + q.id, ...s, half: Math.max(0, s.half - 0.35), reach: 1.8, last: -0.2, use: true, run: Q, piece: q, by: B }); }
-    if (J) return; const n = plans.next([p.x, p.z], R.reach); if (!n) { ran = null; return; } const q = n.piece, cost = plans.cost(n.run, q.n), beast = q.ok && taken(q), ready = q.ok && !beast && have(cost.id) >= cost.n; if (ready || (ran && (ran.run !== n.run || Math.hypot(ran.x - p.x, ran.z - p.z) > 1.6))) ran = null;
+    if (J) return; const n = plans.next([p.x, p.z], R.reach) || plans.halted(ran, [p.x, p.z]); if (!n) { ran = null; return; } const q = n.piece, cost = plans.cost(n.run, q.n), beast = q.ok && taken(q), ready = q.ok && !beast && have(cost.id) >= cost.n; if ((ready && !n.away) || (ran && (ran.run !== n.run || Math.hypot(ran.x - p.x, ran.z - p.z) > 1.6))) ran = null;
     // (a line there is too little for is the last thing the key is for, but not where the wood has just come to its end: there it says what is missing, whatever else stands near)
-    list.push({ kind: 'fence', beast, id: 'line' + plans.runs.indexOf(n.run), ...shape(q), reach: R.reach, last: ready ? 0.15 : ran ? -1.5 : 1.6, use: true, hold: !gather.math && ready, run: n.run, piece: q, cost, ready, by: B });
+    // (and the piece it came to an end at may be farther off than you reach: its words are then an arm's length before you, on the way to it)
+    const spot = () => { const [x, z] = mid(q), a = Math.atan2(x - p.x, z - p.z), to = view.yaw + clamp(wrap(a - view.yaw), -0.6, 0.6); return { x: p.x + Math.sin(to) * 1.5, z: p.z + Math.cos(to) * 1.5, r: 0.1 }; };
+    list.push({ kind: 'fence', beast, id: 'line' + plans.runs.indexOf(n.run), ...(n.away ? spot() : shape(q)), reach: R.reach, last: ready ? 0.15 : ran ? -1.5 : 1.6, use: true, hold: !gather.math && ready, run: n.run, piece: q, cost, ready, by: B });
   }
   // (through your own eyes a sign at your own feet would be behind them: it is held an arm's length ahead)
   const ahead = (x, z, y) => { if (!view.own || Math.hypot(x - me.pos.x, z - me.pos.z) > 0.9) return up(x, z, y); return up(me.pos.x + Math.sin(view.yaw) * 1.3, me.pos.z + Math.cos(view.yaw) * 1.3, y); };
   // what is missing, said where the fence is: all that this fence still wants; or, while that is the very thing a question is going to ask, what the next piece takes
-  function lacks(t) { const { id, n } = t.cost, all = plans.owes(t.run)[id] || n, more = Math.max(1, all - have(id)); return gather.math && hides([t.run], grade(), have('wood')).has('logs') ? `2 metres takes ${n / t.piece.bays} ${nameOf(id)}` : `${more} more ${nameOf(id, more)} to finish it`; }
+  const lacks = (t) => lacksOf(t.run, { cost: t.cost, bays: t.piece.bays, owes: plans.owes(t.run), have: have(t.cost.id), grade: grade(), wood: have('wood'), math: gather.math });
   const WAITING = () => ({ you: 'Step clear of the gate', partner: `Waits for ${typeof name === 'function' ? name(partner) || 'your partner' : name || 'your partner'}`, animal: 'Waits for the animal' });
   function sign(t, S) {
     const [gap, ux, uz] = sideOf(t, me.pos.x, me.pos.z), d = Math.max(0, gap), x = me.pos.x + ux * d, z = me.pos.z + uz * d; if (t.kind === 'gate') { const now = isleOf(t), w = now && gates.waits(now.id); S.text = w ? WAITING()[w] : now && now.open ? 'Shut' : 'Open'; S.at = ahead(t.x, t.z, 1.35); return S; }
@@ -94,7 +96,7 @@ export function makeBuild({ scene, camera, plans, isle, carry, gather, sounds, m
     J.t -= dt; J.watch += dt; if (J.state === 'last') { if (J.t <= 0) end(); return; } if (J.state === 'fly') { if (J.t <= 0) put(); return; } if (J.t > 0) return;
     const Q = J.run, q = J.piece = Q.pieces[J.piece.n], cost = plans.cost(Q, q.n); if (!q || (q.built && !q.to) || !q.ok) { end(); return; }
     // (the wood is at its end: the question was for what it built; the next load is another)
-    if (have(cost.id) < cost.n) { Q.paid = false; ran = { run: Q, x: me.pos.x, z: me.pos.z }; saved(); J.state = 'last'; J.t = 0.5; J.piece = J.at || q; return; }
+    if (have(cost.id) < cost.n) { Q.paid = false; ran = { run: Q, piece: q, x: me.pos.x, z: me.pos.z }; saved(); J.state = 'last'; J.t = 0.5; J.piece = J.at || q; return; }
     if (onLine(q, me.pos.x, me.pos.z, 0.42) || onLine(q, partner.pos.x, partner.pos.z, 0.42) || taken(q)) { J.wait += dt; if (J.wait > WAITS) end(); return; } const [x, z] = mid(q); spend(cost.id, cost.n); send(cost.id, cost.n, up(x, z, 0.8)); J.state = 'fly'; J.t = FLY + (cost.n - 1) * 0.05;
   }
 
