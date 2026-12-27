@@ -70,7 +70,7 @@ export async function make(G) {
   // (is anything else up that Escape is for? Then that; and for a moment after it has gone, the same press is not taken for this one)
   const others = () => isOpen.call(carry) || gather.ask.isOpen || gather.busy || gather.more.some((m) => m.page || m.busy) || Object.entries(G.of).some(([k, s]) => k !== 'settings' && s?.busy) || !!G.base?.up || !G.may();
   return {
-    get open() { return open; }, get busy() { return open; }, show, page: P, bar: T, find,
+    get open() { return open; }, get busy() { return open; }, aside() { const was = open; show(false); return was; }, show, page: P, bar: T, find,
     keys() { if (open) { if (input.tap('Escape') | input.tap('KeyI') | input.tap('Tab')) show(false); return; } if (others()) { still = 0; return; } if (input.tap('Escape') && still > 0.25) show(true); },
     step(dt) {
       still += dt; T.step(dt, !open && !others()); if (!root.visible) return; if (open && !G.may()) show(false); if (!P.group.visible && !open) { root.visible = false; cone.set(W3, P); return; } layout(); const now = [G.scare(), own.sound, own.turn, own.over, own.bar, picks(), A.touch].join(); if (now !== was) { was = now; P.dirty = true; }
