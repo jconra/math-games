@@ -16,7 +16,7 @@ export const CAST = {
   mara: { body: 'woman', seat: 6, hands: 'knees', suit: 'fieldResearcherWoman', head: 't3', hair: 'ponytail', colours: { job: 'explorer', hair: '#3a2115' } },
   s5: { body: 'woman', seat: 5, hands: 'knees', suit: 'researcherWoman', head: 't7', hair: 'braidcrown', colours: { job: 'explorer', hair: '#17110d' } },
   s4: { body: 'woman', seat: 1, hands: 'knees', suit: 'researcherWoman', head: 't5', hair: 'shortFull', colours: { job: 'explorer', hair: '#a9a49c' } },
-  s3: { body: 'man', seat: 2, hands: 'lap', suit: 'researcherMan', head: 't8', hair: 'sidepart', colours: { job: 'explorer', hair: '#2e1f15' } },
+  s3: { body: 'man', seat: 2, hands: 'knees', suit: 'researcherMan', head: 't8', hair: 'sidepart', colours: { job: 'explorer', hair: '#2e1f15' } },
   s1: { body: 'man', stand: { at: [2.25, -18.75], heading: -0.6 }, suit: 'researcherMan', head: 't4', hair: 'q_short', colours: { job: 'explorer', hair: '#8d8a86' } },
   s2: { body: 'woman', seat: 3, hands: 'one', suit: 'researcherWoman', head: 't9', hair: 'q_bob', colours: { job: 'explorer', hair: '#6b4127' } },
 };

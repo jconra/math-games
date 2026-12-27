@@ -1352,7 +1352,7 @@ function crewMaterial(src, kind, part, paint, atlas, freckles = null, lids = nul
     m.userData.visor = { vsExpr: { value: 0 }, vsTime: { value: 0 }, vsShut: { value: 0 }, vsSleep: { value: 0 }, vsGlow: { value: 1.5 }, vsCol: { value: new THREE.Color(VISOR_OWN) } };
     Object.assign(u, m.userData.visor, { crFaceAt: { value: new THREE.Vector4(0, 0, 1, 0) }, crFaceLook: { value: new THREE.Vector4(...PLATE_FACE.dark, 0, PLATE_FACE.rough) } });
   }
-  m.onBeforeCompile = (sh) => {
+  m.onBeforeCompile = (sh, r) => {
     Object.assign(sh.uniforms, u);
     if (FP) {
       sh.vertexShader = 'attribute vec2 crFace; varying vec2 vCrFace;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -1362,6 +1362,7 @@ function crewMaterial(src, kind, part, paint, atlas, freckles = null, lids = nul
     if (PT) sh.vertexShader = 'uniform mat4 crHeadFrame; varying vec3 vCrHead; varying vec3 vCrHeadN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
   vCrHead = (crHeadFrame * vec4(position, 1.0)).xyz; vCrHeadN = mat3(crHeadFrame) * normal;`);
     if ('CREW_TONE' in m.defines) { sh.vertexShader = 'attribute vec2 _tone; varying vec2 vCrTone;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vCrTone = _tone;'); sh.fragmentShader = 'varying vec2 vCrTone;\n' + sh.fragmentShader; }
+    if (HL) sh.fragmentShader = cutFor(r) + sh.fragmentShader;
     if (HL) sh.vertexShader = 'uniform mat4 crHeadFrame; varying vec3 vCrHead;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
   vCrHead = (crHeadFrame * vec4(position, 1.0)).xyz;`);
     if (FK) sh.vertexShader = 'uniform mat4 crFrecFrame; varying vec3 vCrFrec;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -1499,7 +1500,7 @@ vec3 crShift(vec3 c, vec3 to, vec3 ref, float m) { return max(c + (to - ref) * m
   diffuseColor.rgb = crPaint(diffuseColor.rgb);
 #endif
 #ifdef CR_HAIRLINE
-  diffuseColor.a = crHairlineCover(vCrHead); if (diffuseColor.a <= 0.0) discard;
+  diffuseColor.a = crHairlineCover(vCrHead); if (diffuseColor.a <= CR_NONE) discard;
 #endif`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 #ifdef CREW_PAINT
@@ -1560,7 +1561,7 @@ function hairCardMaterial(part, atlas) {
   // out from it, and how much of the inside's darkening is kept)
   u.crStrandSkull = { value: new THREE.Vector3() }; u.crBend = { value: HAIR_UNDERSIDE.bend }; u.crInsideK = { value: HAIR_UNDERSIDE.inside };
   hairlineUniforms(u, atlas);
-  m.onBeforeCompile = (sh) => {
+  m.onBeforeCompile = (sh, r) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = 'attribute vec3 _strand; varying vec3 vCrStrand; uniform vec3 crStrandSkull; varying vec3 vCrRadial; uniform mat4 crHeadFrame; varying vec3 vCrHead;\n' + sh.vertexShader.replace('#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>
   vCrHead = (crHeadFrame * vec4(position, 1.0)).xyz;
@@ -1570,7 +1571,7 @@ function hairCardMaterial(part, atlas) {
 #endif
   vCrStrand = normalize((modelViewMatrix * vec4(crS, 0.0)).xyz + 1e-6);
   vCrRadial = (modelViewMatrix * vec4(crR, 0.0)).xyz;`);
-    sh.fragmentShader = `varying vec3 vCrStrand; varying vec3 vCrRadial; uniform float crBend, crInsideK; varying vec3 vCrHead;
+    sh.fragmentShader = `${cutFor(r)}varying vec3 vCrStrand; varying vec3 vCrRadial; uniform float crBend, crInsideK; varying vec3 vCrHead;
 ${HAIRLINE_GLSL}
 uniform vec3 crHair; uniform float crMean, crTexSize, cr_shift1, cr_shift2, cr_exp1, cr_exp2, cr_spec1, cr_spec2;
 ` + sh.fragmentShader
@@ -1611,7 +1612,7 @@ uniform vec3 crHair; uniform float crMean, crTexSize, cr_shift1, cr_shift2, cr_e
     diffuseColor.a = clamp((diffuseColor.a - alphaTest) / max(fwidth(diffuseColor.a), 0.0001) + 0.5, 0.0, 1.0);
     // (THE HAIRLINE: the shell's edge thinned out strand by strand; the cards over it have strands of their own)
     if (vMapUv.y > 0.76) diffuseColor.a *= crHairlineCover(vCrHead);
-    if (diffuseColor.a <= 0.0) discard;
+    if (diffuseColor.a <= CR_NONE) discard;
   }`)
       .replace('#include <opaque_fragment>', `
   // (round 3: most of the surface's own (smooth-surface) reflection taken off: at a grazing angle it lit the sides of the
@@ -1912,11 +1913,13 @@ function hairlineUniforms(u, atlas) {
 }
 const SKULL_GLSL = 'vec3(0.0, 0.106, -0.012)';      // (SKULL, below; a test holds them together)
 const LINE_SPAN = 20;                             // (the picture's r: mm from the edge, -LINE_SPAN to LINE_SPAN)
+// (a page drawn without samples, the game's plainest quality, has nothing to spread an edge over: there it is cut where half of it is there)
+const cutFor = (r) => `#define CR_NONE ${r && r.getContext && r.getContext().getContextAttributes && (r.getContext().getContextAttributes() || {}).antialias === false ? '0.5' : '0.0'}\n`;
 const HAIRLINE_GLSL = `
 uniform sampler2D crStrandAtlas, crLineMap; uniform vec3 crLineLook; uniform vec4 crLineStrand;
 float crLineLight = 1.0;
-// (x: mm in from the hair's edge, less than 0 outside it; y: how near the skin the hair there lies, 1 on it)
-vec4 crHairlineAt(float az, float el) { vec4 t = texture2D(crLineMap, vec2(az / 360.0 + 0.5, clamp((90.0 - el) / 180.0, 0.0, 1.0))); return vec4((t.r * 2.0 - 1.0) * ${LINE_SPAN.toFixed(1)}, t.g, 0.0, 0.0); }
+// (x: mm in from the hair's edge, less than 0 outside it; y: how near the skin the hair there lies, 1 on it; z: 1 where within the hair there is none, the skin showing through)
+vec4 crHairlineAt(float az, float el) { vec4 t = texture2D(crLineMap, vec2(az / 360.0 + 0.5, clamp((90.0 - el) / 180.0, 0.0, 1.0))); return vec4((t.r * 2.0 - 1.0) * ${LINE_SPAN.toFixed(1)}, t.g, t.b, 0.0); }
 // (strands running up and back from the face, a little askew: about 0, dark to light)
 float crStrandTileAt(vec2 st, vec2 gx, vec2 gy, vec4 T) {
   vec2 uv = T.xy + fract(st) * T.z;
@@ -1939,10 +1942,10 @@ float crHairlineCover(vec3 at) {
 }
 // (how much of the skin is painted: whole under the thinning hair, gone crLineLook.y mm outside it, and gone again well in under the hair, where the scalp has its own shade)
 float crHairlineSkin(vec4 h, float az, float el) {
-  if (h.x < -crLineLook.y - crLineLook.z || h.y <= 0.0) return 0.0; float n = clamp(crStrandsAt(az, el), -1.0, 1.0); crLineLight = 1.0 + 0.45 * n;
-  return h.y * ${HAIRLINE.most.toFixed(2)} * smoothstep(-crLineLook.y, crLineLook.x * 0.5, h.x + n * crLineLook.z * 0.5) * (1.0 - smoothstep(12.0, 18.0, h.x));
+  if (h.x < -crLineLook.y - crLineLook.z || max(h.y, h.z) <= 0.0) return 0.0; float n = clamp(crStrandsAt(az, el), -1.0, 1.0); crLineLight = 1.0 + 0.45 * n;
+  return ${HAIRLINE.most.toFixed(2)} * max(h.z, h.y * smoothstep(-crLineLook.y, crLineLook.x * 0.5, h.x + n * crLineLook.z * 0.5) * (1.0 - smoothstep(12.0, 18.0, h.x)));
 }`;
-// where a fitted hair covers its head, FW x FH texels as the paint field: r: mm in from its edge (LINE_SPAN); g: how near the skin it lies. meshes: [the
+// where a fitted hair covers its head, FW x FH texels as the paint field: r: mm in from its edge (LINE_SPAN); g: how near the skin it lies; b: a hole in it. meshes: [the
 // hair's mesh, , its bind space -> the head's frame]; S: the head's near reach (lib.headField); shell(i, geometry): whether a corner counts (card hair: the shell's)
 export function hairlineField(meshes, field, { cards = false } = {}) {
   const N = FW * FH, near = new Float32Array(N).fill(Infinity), skin = new Float32Array(N).fill(NaN), v = new THREE.Vector3(), rad = Math.PI / 180;
@@ -1974,7 +1977,9 @@ export function hairlineField(meshes, field, { cards = false } = {}) {
   const T = new Uint8Array(N * 4), at = (k) => (out[k] ? -1 : 1) * Math.min(D[k], LINE_SPAN), [n0, n1] = HAIRLINE.near;
   for (let i = 0; i < FH; i++) for (let j = 0; j < FW; j++) {
     const k = i * FW + j; let s = 0, h = 0, c = 0; if (D[k] > LINE_SPAN + 4) { s = at(k); h = H[k] || 1; c = 1; } else for (let y = Math.max(0, i - 1); y <= Math.min(FH - 1, i + 1); y++) for (let x = -1; x <= 1; x++) { const q = y * FW + (j + x + FW) % FW; s += at(q); h += H[q] === H[q] && H[q] < 1 ? H[q] : 1; c++; }
-    T[k * 4] = Math.round(255 * (0.5 + 0.5 * s / c / LINE_SPAN)); T[k * 4 + 1] = Math.round(255 * (1 - sstep(n0, n1, h / c))); T[k * 4 + 3] = 255;
+    T[k * 4] = Math.round(255 * (0.5 + 0.5 * s / c / LINE_SPAN)); T[k * 4 + 1] = Math.round(255 * (1 - sstep(n0, n1, h / c)));
+    // (a hole: the hair dips under the skin there, a sideburn's middle: painted as under the edge, else it is a bare grey patch in it)
+    let o = 0; for (let y = Math.max(0, i - 1); y <= Math.min(FH - 1, i + 1); y++) for (let x = -1; x <= 1; x++) { const q = y * FW + (j + x + FW) % FW; if (!out[q] && near[q] === Infinity) o++; } T[k * 4 + 2] = Math.round(255 * o / 9); T[k * 4 + 3] = 255;
   }
   return T;
 }
