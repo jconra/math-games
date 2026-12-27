@@ -132,7 +132,7 @@ export async function make(G) {
   // ── each frame ──
   function raise(b) { ready(b); b.built = true; b.paid = false; isle.build.put(foot(b.K, b)); b.rise = 0; b.up.top = b.y - b.low - 0.05; scene.add(b.obj); play('thing rises', b.to(0, 0.5, 0)); saved(); }
   function one(b, dt, high) {
-    if (!b.K) return; if (!b.obj) { if (high || near(b, 90)) dress(b); return; } const K = b.K;
+    if (!b.K) return; if (!b.obj) { if (high || near(b, 90) || b.data.q) dress(b); return; } const K = b.K;
     if (b.up && b.built) { b.rise = Math.min(1, b.rise + dt / R.rise); const e = b.rise * b.rise * (3 - 2 * b.rise), top = b.y - b.low - 0.05 + (b.tall + b.low + 0.15) * e; b.up.top = top; b.light?.set({ top, k: 1.2 * (1 - 0.7 * b.rise) }); b.mark?.set({ k: 1 - b.rise }); if (b.rise >= 1) { b.up.done(); b.up = null; b.light?.dispose(); b.mark?.dispose(); b.light = b.mark = null; K.at?.(b, b.obj); if (J && J.b === b) { J.state = 'last'; J.t = 0; } } return; }
     if (b.built) { if (!high) K.step?.(b, dt); return; } const tot = sum(K.of); b.fill = (b.fill || 0) + (b.seen / tot - (b.fill || 0)) * (1 - Math.exp(-dt * 6)); const lit = placing.lit(b); b.light.set({ k: lit ? 1.6 : high ? 1.15 : 0.95, fill: b.fill, hue: 'plan' }); b.mark.set({ k: lit ? 1.4 : 0.9 }); b.light.group.visible = b.mark.group.visible = placing.held !== b && near(b, high ? 400 : 70);
     // (all of it is in: everyone steps off its ground first. Opened again like this, it goes up at once)

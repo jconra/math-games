@@ -12,25 +12,15 @@ import { drawFrame, drawButton, drawSlot, outline, glow, INK } from '../../labs/
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=2';
 import { ItemView } from '../../labs/holo-ui/items.js?v=4';
 import { setHold } from '../../pi-nebula/src/moves.js';
-import { RECIPES } from './rules_things.js?v=1';
+import { rowsFor, takes, most, coming, lying, recipe } from './batch.js?v=1';
 import { ITEMS } from './goods.js?v=1';
 import { askBatch } from './stationsum.js?v=1';
 import { many, word, list as said } from './say.js?v=1';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (k) => k * k * (3 - 2 * k), NONE = { x: 0, y: 0, mag: 0 }, cap = (s) => s[0].toUpperCase() + s.slice(1);
-export const rowsFor = (at) => RECIPES.filter((r) => r.at === at);
-// what a batch of n takes, the fuel too (a log melts so many: one begun is one spent)
-export function takes(r, n) { const T = Object.fromEntries(Object.entries(r.of).map(([id, m]) => [id, m * n])); if (r.burns) T[r.burns[0]] = (T[r.burns[0]] || 0) + Math.ceil(n * r.gives / r.burns[1]); return T; }
-// how many times over it can be made: as the stores allow, and as there is room for in the station (room: things)
-export function most(r, stores, at, room = Infinity) { let lo = 0, hi = Math.min(99, Math.floor(room / r.gives)); while (lo < hi) { const m = (lo + hi + 1) >> 1; if (Object.keys(stores.lacks(takes(r, m), at)).length) hi = m - 1; else lo = m; } return lo; }
-// the station by itself: dt seconds on. -> [{ id, n }] what was done in them
-export function works(d, dt, secs, kindsOf) { const out = []; let left = dt; while (d.q?.length && left > 0) { const need = secs - (d.t || 0); if (left < need) { d.t = (d.t || 0) + left; break; } left -= need; d.t = 0; const q = d.q[0], r = kindsOf(q[0]); if (r) { d.out = d.out || {}; d.out[r.id] = (d.out[r.id] || 0) + r.gives; out.push({ id: r.id, n: r.gives }); } if (--q[1] <= 0) d.q.shift(); } if (!d.q?.length) { delete d.q; delete d.t; } return out; }
-export const coming = (d) => (d.q || []).reduce((s, q) => s + q[1] * (RECIPES.find((r) => r.id === q[0])?.gives || 1), 0), lying = (d) => Object.values(d.out || {}).reduce((s, n) => s + n, 0);
-
 export function makeStation(S) {
   const { G, R, stores } = S, { carry, gather, input, me, view, camera, canvas, scene } = G, hud = new THREE.Scene(), play = S.play, V = new THREE.Vector3(), W3 = new THREE.Vector3(); let b = null, up = false, L = [], pick = 0, n = 1, roll = 0, J = null, ring = 0, over = 0, finger = null, drag = null, tall = false, hum = null, tK = 0;
   const memory = new Map(), at = () => [b.x, b.z], r = () => L[pick], secs = (q) => R[q.kind]?.secs ?? 10, room = (q) => (q.K.by === 'time' ? (R[q.kind]?.waits ?? 12) - coming(q.data) - lying(q.data) : Infinity), top = () => (r() ? most(r(), stores, at(), room(b)) : 0), power = () => S.power() >= (b.K.uses || 0) || S.draws(b) > 0;
-  const recipe = (id) => RECIPES.find((q) => q.id === id);
 
   // ── what it says ──
   function lack() { if (b.K.uses && !power()) return 'Needs power'; if (room(b) < r().gives) return 'It is full: take what is ready'; const M = stores.lacks(takes(r(), 1), at()); return Object.keys(M).length ? 'Needs ' + said(Object.fromEntries(Object.entries(M))) : null; }
