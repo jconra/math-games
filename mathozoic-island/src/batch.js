@@ -1,0 +1,26 @@
+// A BATCH, as plain sums, no page needed: what it takes, how many can be made, what a station that works by itself has done in so many seconds; and what goes over between you and a crate.
+// station.js and works.js draw it, crates.js the crates.
+//   takes(r, n) -> { id: n }      most(r, stores, at, room)      works(data, dt, secs) -> [{ id, n }] done      coming(data), lying(data)      putAll(yours, box), takeFor(want, box, yours) -> { id: n } that went
+import { add, count, store } from '../../labs/holo-ui/logic.js?v=7';
+import { BUILDINGS, FROM, RECIPES } from './rules_things.js?v=1';
+import { takeOut } from './stores.js?v=1';
+
+export const recipe = (id) => RECIPES.find((r) => r.id === id);
+export const rowsFor = (at) => RECIPES.filter((r) => r.at === at);
+// what a batch of n takes, the fuel too (a log melts so many: one begun is one spent)
+export function takes(r, n) { const T = Object.fromEntries(Object.entries(r.of).map(([id, m]) => [id, m * n])); if (r.burns) T[r.burns[0]] = (T[r.burns[0]] || 0) + Math.ceil(n * r.gives / r.burns[1]); return T; }
+// how many times over it can be made: as the stores allow, and as there is room for in the station (room: things)
+export function most(r, stores, at, room = Infinity) { let lo = 0, hi = Math.min(99, Math.floor(room / r.gives)); while (lo < hi) { const m = (lo + hi + 1) >> 1; if (Object.keys(stores.lacks(takes(r, m), at)).length) hi = m - 1; else lo = m; } return lo; }
+// the station by itself: dt seconds on. -> [{ id, n }] what was done in them
+export function works(d, dt, secs) { const out = []; let left = dt; while (d.q?.length && left > 0) { const need = secs - (d.t || 0); if (left < need) { d.t = (d.t || 0) + left; break; } left -= need; d.t = 0; const q = d.q[0], r = recipe(q[0]); if (r) { d.out = d.out || {}; d.out[r.id] = (d.out[r.id] || 0) + r.gives; out.push({ id: r.id, n: r.gives }); } if (--q[1] <= 0) d.q.shift(); } if (!d.q?.length) { delete d.q; delete d.t; } return out; }
+export const coming = (d) => (d.q || []).reduce((s, q) => s + q[1] * (recipe(q[0])?.gives || 1), 0), lying = (d) => Object.values(d.out || {}).reduce((s, n) => s + n, 0);
+
+// ── the crates ──
+export const HOLDS = BUILDINGS.crate.holds || 200, SLOTS = 12;
+// the raw things: what comes out of the ground, off a tree, out of the smelter or the saw, not a tool and not food for the way
+export const raw = (id) => (!!FROM[id] && id !== 'berries') || ['iron', 'copper', 'board', 'rope', 'fibre', 'hide'].includes(id);
+export const boxOf = (data) => store(HOLDS, SLOTS, data.box || []), listOf = (box) => box.slots.filter(Boolean).map((q) => [q.id, q.n]);
+// all the raw things of one store into another: { id: n } that went
+export function putAll(from, to) { const out = {}; for (const id of new Set(from.slots.filter((q) => q && raw(q.id)).map((q) => q.id))) { const m = add(to, id, count(from, id)); if (m) { takeOut(from, id, m); out[id] = m; } } return out; }
+// what the nearest planned building still wants, out of a crate into what you carry, as much as there is and as much as you can lift: { id: n }
+export function takeFor(want, from, to) { const out = {}; for (const [id, n] of Object.entries(want)) { const k = Math.min(Math.max(0, n - count(to, id)), count(from, id)), m = k ? add(to, id, k) : 0; if (m) { takeOut(from, id, m); out[id] = m; } } return out; }

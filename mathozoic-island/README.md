@@ -234,6 +234,33 @@ The fence in the world is the island's own (`isle.fence`, `labs/dino/README.md`)
 Its nine sounds are the Sound Lab's (`sounds.js`, the two lines under "planning and building a fence"): the plan opening and shutting, a post marked, the ring closing (all round you), a post set, a rail laid,
 a piece taken down, the gate opening and shutting (from where it happens). A gate turned round in the middle of its swing still knocks at the first swing's moment: not mended.
 
+## The base: buildings, crates, stations
+
+P, then the Build tab. What can be built stands there in light with what it takes; one picked hangs from the pointer on the real ground, green where it fits, the reason in words where not; R a quarter turn; a click
+puts it down as light. On foot at the light, E: one question about what it takes (or the ring), the things go over, in as many loads as it needs, and it rises out of the light. Nothing is levelled: it stands on
+sills, posts or stones that reach down to the slope (`labs/dino/built.js` `isle.build`: where it can stand, what it stops, the plants kept out).
+
+- `stations.js` the system: what stands or is planned, its life, the stores, the light that carries things; `placing.js` the Build page (`base.js` `hang`), `spot.js` its words and its grid; `kinds.js` the models, `glow.js` a
+  thing as light, footprints, the rising; `rules_stations.js` every number nobody has decided
+- `stores.js` `S.stores.have(id, at)`, `.take({ id: n }, at)`, `.put(id, n, at)`: yours first, then the crates that count at `at` (inside the same fence; with none, within 25 m). `S.spend(of, at)` takes and shows it
+- `crates.js` 200 lb each, the hologram over one. `station.js` the page every station shares, `batch.js` its sums, `stationsum.js` the questions; `works.js` the bench, the smelter, the still, the lab's fabricator
+
+### Adding a building
+
+1. A row in `rules_things.js` `BUILDINGS`: `{ name, foot: [wide, deep], of: { id: n }, after, uses, does }`. A figure of light: `goodslook.js` `BUILDLOOK[id]` (all of the table have one).
+2. In your own system's `make(G)` (a line in `systems.js` after `stations`): `const S = G.of.stations; S.kind('crank', { tall: 1.2, model, at, step, sign, use })`. From then on it is in the Build page, placed, asked about, built,
+   saved, taken down. Not in the page yet: `placed: false`.
+3. `model(foot)` gives an Object3D: y 0 is the level it sits at, x across, z deep, **its front toward +z**; `foot.ground(x, z)` is how far the ground lies under that (0 or less): legs go down to it. `load()`, a promise, if a file must
+   come first. A mesh with `userData.noLight` is left out of its light; a shared geometry has `geometry.userData.kept`. `round: true` for a drum; `seat: 'middle'` for a low thing that lies with the slope.
+   Not on the ground: `seat(b)` gives `{ y, low }`; `allows: ['water']` what must not stop it; `snaps([x, z])` the good place near there, `{ x, z, turn }` (a wheel along a river).
+4. `at(b, obj)` it stands (just built, or the game opened again): lamps, fires. `step(b, dt)` each frame. `gone(b)` it is taken down. `empty(b)` why it cannot be yet, in words, or what else comes back `{ id: n }`. `can(foot)` why it cannot be placed there.
+5. `sign(b, T)`: `T.text` (a second line after `\n`), `T.dull` when it cannot be used, `T.at`; give `false` for no sign. `use(b)`: E or a tap. Leave both out and it is only looked at. `reach` metres.
+6. `b.data` is yours, plain and small: it is in the save (`S.saved()` when it changed). `b.to(x, y, z)` a place of its own in the world, `b.turn` quarter turns, `b.obj` the model.
+7. It makes things: rows in `RECIPES` with `at: 'mine'`, then `makes: 'mine', by: 'hand'` (you put the blows in) or `by: 'time'`, `spot: [x, y, z]` where the thing is made, and `use: (b) => S.page.open(b)`. The page, the question, the stores are done.
+8. Things over as light: `S.fly(S.spend(of, [b.x, b.z]), () => b.to(0, 1, 0), { done })`. What comes out: `S.give(id, n, [[x, y, z]], [b.x, b.z])`: up your beam, else a crate, else the ground.
+9. Power: `S.powered(b)`: has it what its `uses` asks for (the power board's say, `power.js`; without that system `?power=5` for trying). `makes` in the row counts by itself.
+10. To look at it: `?at=out&quick&built=crank:4:21,crate:0:21:1` stands there from the start (right, out, quarter turns; `crank*` still light), `&give=wood:9`, `&math=0`. `S.all('crank')` are all that stand.
+
 ## In the address
 
 `?you=woman` the woman is you, `?q=potato|normal|gaming` pins a tier, `?gov ?govlog ?perf ?auto` the governor's (`shared/GOVERNOR.md`),
@@ -244,6 +271,7 @@ page itself, for films), `?at=follow|window|dark|door|out` (nothing is saved, un
 the ground in front of you once you are out; `?food=20`, `?drink=30`; `?math=0` a ring to hold in place of the questions (kept in the save).
 `?plan=-7:11,-8:24,8:24,7:11` a fence is planned already: posts in metres right of the lab's middle and out from it toward the door's side; `,c` at the end closes the ring, `;` begins another line. `?above=sunk|light|plain`
 another way for the jungle to look from above.
+`?built=bench:4:21,crate:0:21:1` stands by the lab from the start (`bench*`: still light), `?power=5` that much power is free.
 `?make=A|B|C` the first axe made on the screen, with your hands, out of the air; `?made=A|B|C` what it is made of (two stones for a sharp stone and then a handle; a stone and a stick; a stone, a stick and two
 vines); `?lies=A|B|C` how a loose thing shows (its sign, a glint, its wire); `?pick=A|B` you bend down to it, or it goes up as you walk; `?tells=A|B|C` what a tree says while you have no axe
 (what an axe still wants; "Needs an axe" and no more; that, with the axe in light over it). `?give=axe:1` starts you with one.
@@ -291,4 +319,4 @@ tower, `rules_things.js` `alarm`, while it has power), `true` everyone near you,
 
 ## Not made yet
 
-Anything made but the first axe, anything built but a wood fence, animals that do more about people than look up at them.
+Animals that do more about people than look up at them.

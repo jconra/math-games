@@ -109,7 +109,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
     inv, vital, needs, own, beam, get grip() { return grip; }, async recast(as) { await measured(as); }, tools, ground, hungry, over, A, front, hud, hudCam, S, take, hold, full, room() { if (S.on && !own.open) { heavy = true; own.show(true); } }, waterAt: null, map: null, numbers: true, hush: false, hits: 0, seen: false,
     fits: (id, n) => fits(inv, id, n, beam.onWay), get hand() { return S.hand; }, get open() { return own.open || !!C.map?.open; }, get slow() { return paceOf(vital); },
     fresh(reach = 1.6) { const w = C.waterAt?.(me.pos.x, me.pos.z, reach); return w && w.fresh ? w : null; },
-    drink() { if (!C.fresh()) return 0; const got = needs.drink(rules.fresh); if (got > 0) { C.word('Drink ' + Math.round(vital.drink)); changed(); } return got; },
+    drink(clean = false) { if (!clean && !C.fresh()) return 0; const got = needs.drink(rules.fresh); if (got > 0) { C.word('Drink ' + Math.round(vital.drink)); changed(); } return got; },
     // (the word's sheet grows to a longer line, its left end where it was)
     word(text, secs = 1.8) { say = text; sayFor = secs; const w = Math.max(260, Math.ceil(widthOf(text, 14)) + 34); if (w !== wordW) { wordW = w; word.size(w, 30); stand(); } word.dirty = true; word.show(true); },
     // (the line under the bar said for something else that wants a key: craft.js, once all the parts of an axe are in the pack; null: it has been done)
