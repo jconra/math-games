@@ -1,7 +1,7 @@
 // THE WAY HOME, its plain half: how far the story has come, what the desk says, what is asked, what is counted. Nothing here has a page.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { sideOf, sentTo, drawnAgain, lets, giants, callIt, pictureOf, isSea, across, frameOf, tidy, stepOf, cleanWords, contentOf, herdOf, tallest, treeSize, welcome, through } from '../src/homeplain.js'; import { HOME } from '../src/rules_home.js'; import { LAB } from '../src/rules_things.js';
-import * as SUM from '../src/homesum.js'; import { READY, ANSWER, ALSO, JOBS, GIFTS, LAST, WELCOME, NAMES, STAYING } from '../src/letters.js'; import { has } from '../../labs/holo-ui/type.js'; import { ITEMS } from '../../labs/holo-ui/logic.js?v=7';
+import { sideOf, sentTo, drawnAgain, lets, giants, callIt, pictureOf, isSea, across, frameOf, before, tidy, stepOf, cleanWords, contentOf, herdOf, tallest, treeSize, welcome, through } from '../src/homeplain.js'; import { HOME } from '../src/rules_home.js'; import { LAB } from '../src/rules_things.js';
+import * as SUM from '../src/homesum.js'; import { READY, ANSWER, ALSO, JOBS, GIFTS, LAST, WELCOME, NAMES, STAYING } from '../src/letters.js'; import { has } from '../../labs/holo-ui/type.js'; import { ITEMS } from '../../labs/holo-ui/logic.js?v=8';
 const G = [0, 1, 2, 3, 4, 5].map((g) => g * 10), rnd = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
 test('the power each thing takes is the rules of the things\' own', () => { assert.equal(HOME.power.message, LAB.message.uses); assert.equal(HOME.power.way, LAB.home.uses); assert.equal(HOME.power.desk, LAB.radio.uses); assert.ok(HOME.power.small < HOME.power.message); });
@@ -126,4 +126,8 @@ test('the picture of a beast is as wide as the beast, near or far, on a wide scr
 
 test('a game saved at home finds the way open again: that its skin is made is not that it is lit', () => {
   const src = readFileSync(new URL('../src/homeroom.js', import.meta.url), 'utf8'); assert.match(src, /if \(S\.way && !opened\) M\.open\(false\)/); assert.match(src, /open\(fresh\) \{ make\(\); opened = S\.way = true;/);
+});
+
+test('a trunk before the beast is seen to be before it, one beside or behind it is not', () => {
+  assert.equal(before([{ x: 0.2, z: 10, r: 0.3 }], [0, 0], [0, 20], 1), 1); assert.equal(before([{ x: 3, z: 10, r: 0.3 }, { x: 0, z: 24, r: 0.3 }, { x: 0, z: -2, r: 0.3 }], [0, 0], [0, 20], 1), 0);
 });

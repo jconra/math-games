@@ -5,7 +5,7 @@
 //   B.hold(id, q, size)  hatch.js has it: it is where q says      B.size(id, k)      B.wet(id, k)      B.free(id)  at your heels from now on      B.list      B.get(id)      B.first(kind), B.tight(kind), B.hatchLong(kind), B.tall(kind), B.lies(kind)   how small, how long, how tall
 //   B.feed(id), B.stroke(id), B.job, B.before(dt, o, push), B.hands(dt), B.step(dt), B.plain()
 import * as THREE from 'three';
-import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=7';
+import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=8';
 import { pounds } from '../../labs/dino/feedsum.js?v=1';
 import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
 import { makeHeel } from './heel.js?v=1';
@@ -76,7 +76,7 @@ export function makeBabies(G, { S, L, had = {}, last = {} }) {
     }
     if (J && J.state === 'up' && J.t > 0.55) end();
   }
-  function fed() { const id = J.id, n = J.n, m = T.of(id); let l = n; carry.inv.slots.forEach((q, i) => { if (l > 0 && q && q.id === 'berries') l -= takeOut(carry.inv, i, l)?.n || 0; }); carry.A.changed(); isle.nests.feed(id, n); const r = K.get(id); r.was = m?.kg ? pounds(m.kg) : r.was; carry.word('−' + n + (n === 1 ? ' berry' : ' berries')); G.saved(); }
+  function fed() { const id = J.id, n = J.n, m = T.of(id); let l = n; carry.inv.slots.forEach((q, i) => { if (l > 0 && q && q.id === 'berries') l -= takeOut(carry.inv, i, l)?.n || 0; }); const got = n - Math.max(0, l); if (!got) return; /* (counted as they are eaten: your partner may have had some meanwhile) */ carry.A.changed(); isle.nests.feed(id, got); const r = K.get(id); r.was = m?.kg ? pounds(m.kg) : r.was; carry.word('−' + got + (got === 1 ? ' berry' : ' berries')); G.saved(); }
   // about this very baby, while it eats
   function question(r) { const m = T.of(J.id), lb = Math.max(2, m.kg ? pounds(m.kg) : 20), F = { name: m.called || m.name, wants: Math.max(2, Math.min(20, J.wants)), given: J.n, lb, was: r.was && r.was < lb ? r.was : 0, meals: 2 }, q = askBaby(F, { grade: G.grade(), last: last.baby }), j = J; last.baby = q.id; play('card opens'); ask.open({ at: V.set(r.q.x, isle.heightAt(r.q.x, r.q.z), r.q.z).clone(), up: 1.3, wide: 0.7, who: () => (view.own ? null : me.pos), to: { x: me.pos.x, z: me.pos.z }, q, pick: (i, how) => play(how.right ? 'right' : 'wrong'), left: () => { play('card shuts'); if (J === j) end(); }, done: () => { play('card shuts'); if (J === j) { j.t = Math.max(j.t, BABY.eats - 0.8); } } }); }
 

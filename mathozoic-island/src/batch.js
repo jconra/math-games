@@ -2,15 +2,18 @@
 // station.js and works.js draw it, crates.js the crates.
 //   undone(data) -> { id: n } what comes back of a batch not finished      some(from, slot, n, to, fit) -> how many went over
 //   takes(r, n) -> { id: n }      most(r, stores, at, room)      works(data, dt, secs) -> [{ id, n }] done      coming(data), lying(data)      putAll(yours, box), takeFor(want, box, yours) -> { id: n } that went
-import { add, count, store, take as takeSlot } from '../../labs/holo-ui/logic.js?v=7';
+import { add, count, store, take as takeSlot } from '../../labs/holo-ui/logic.js?v=8';
 import { BUILDINGS, FROM, RECIPES } from './rules_things.js?v=3';
 import { takeOut } from './stores.js?v=2';
 import { ITEMS } from './goods.js?v=3';
 import { many, list as said } from './say.js?v=2';
 import { widthOf } from '../../labs/holo-ui/type.js?v=3';
 
-export const recipe = (id) => RECIPES.find((r) => r.id === id);
-export const rowsFor = (at) => RECIPES.filter((r) => r.at === at);
+// (the same thing may be made at two stations, a board at the bench and at the sawmill: `at` says whose)
+export const recipe = (id, at = null) => RECIPES.find((r) => r.id === id && (!at || r.at === at));
+// (WEAPONS: what is not offered in this game: on Friendly no bow, arrow, rifle, cartridge or gauss gun. weapons.js puts them in)
+export const UNOFFERED = new Set();
+export const rowsFor = (at) => RECIPES.filter((r) => r.at === at && !UNOFFERED.has(r.id));
 // what the page says of a recipe: its name, what it makes of what (or what the thing is good for), what its fire takes, what it wants ('' when nothing). Each fits on one line of the page
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 export function saysOf(r) { const L = Object.entries(r.of); return { name: ITEMS[r.id]?.name || r.id, line: L.length === 1 ? `${cap(many(L[0][0], L[0][1]))} ${L[0][1] === 1 ? 'makes' : 'make'} ${many(r.id, r.gives)}` : ITEMS[r.id]?.does || '', fire: r.burns ? `${cap(many(r.burns[0], 1))} on the fire is enough for ${r.burns[1]}` : '' }; }
@@ -24,17 +27,19 @@ export function takes(r, n) { const T = Object.fromEntries(Object.entries(r.of).
 // how many times over it can be made: as the stores allow, and as there is room for in the station (room: things)
 export function most(r, stores, at, room = Infinity) { let lo = 0, hi = Math.min(99, Math.floor(room / r.gives)); while (lo < hi) { const m = (lo + hi + 1) >> 1; if (Object.keys(stores.lacks(takes(r, m), at)).length) hi = m - 1; else lo = m; } return lo; }
 // the station by itself: dt seconds on. -> [{ id, n }] what was done in them
-export function works(d, dt, secs) { const out = []; let left = dt; while (d.q?.length && left > 0) { const need = secs - (d.t || 0); if (left < need) { d.t = (d.t || 0) + left; break; } left -= need; d.t = 0; const q = d.q[0], r = recipe(q[0]); if (r) { d.out = d.out || {}; d.out[r.id] = (d.out[r.id] || 0) + r.gives; out.push({ id: r.id, n: r.gives }); } if (--q[1] <= 0) d.q.shift(); } if (!d.q?.length) { delete d.q; delete d.t; } return out; }
-export const coming = (d) => (d.q || []).reduce((s, q) => s + q[1] * (recipe(q[0])?.gives || 1), 0), lying = (d) => Object.values(d.out || {}).reduce((s, n) => s + n, 0);
+export function works(d, dt, secs, at = null) { const out = []; let left = dt; while (d.q?.length && left > 0) { const need = secs - (d.t || 0); if (left < need) { d.t = (d.t || 0) + left; break; } left -= need; d.t = 0; const q = d.q[0], r = recipe(q[0], at); if (r) { d.out = d.out || {}; d.out[r.id] = (d.out[r.id] || 0) + r.gives; out.push({ id: r.id, n: r.gives }); } if (--q[1] <= 0) d.q.shift(); } if (!d.q?.length) { delete d.q; delete d.t; } return out; }
+export const coming = (d, at = null) => (d.q || []).reduce((s, q) => s + q[1] * (recipe(q[0], at)?.gives || 1), 0), lying = (d) => Object.values(d.out || {}).reduce((s, n) => s + n, 0);
 
+// is it at work by itself (a queue, or the still's log on the fire)? Then it goes on however far away you are, after a save is opened too
+export const going = (d) => !!(d.q?.length || d.w);
 // what is still to come when the station is taken down: the things for it, and the logs no part of which has burned (one begun is one spent). q: [id, how many are left, of how many]
-export function undone(d) {
+export function undone(d, at = null) {
   const back = {}, put = (id, n) => { if (n > 0) back[id] = (back[id] || 0) + n; };
-  (d.q || []).forEach(([id, left, of = left], i) => { const r = recipe(id); if (!r) return; for (const [k, m] of Object.entries(r.of)) put(k, m * left); if (r.burns) { const logs = (n) => Math.ceil(n * r.gives / r.burns[1]), lit = of - left + (i === 0 && d.t > 0 ? 1 : 0); put(r.burns[0], logs(of) - logs(lit)); } });
+  (d.q || []).forEach(([id, left, of = left], i) => { const r = recipe(id, at); if (!r) return; for (const [k, m] of Object.entries(r.of)) put(k, m * left); if (r.burns) { const logs = (n) => Math.ceil(n * r.gives / r.burns[1]), lit = of - left + (i === 0 && d.t > 0 ? 1 : 0); put(r.burns[0], logs(of) - logs(lit)); } });
   return back;
 }
 // all that a station taken down has in it: what lies ready and what comes back
-export function holding(d) { const all = undone(d); for (const [id, n] of Object.entries(d.out || {})) all[id] = (all[id] || 0) + n; return all; }
+export function holding(d, at = null) { const all = undone(d, at); for (const [id, n] of Object.entries(d.out || {})) all[id] = (all[id] || 0) + n; return all; }
 
 // ── the crates ──
 // (fit(id, n): how many of n there is room for. For what you carry it must be carry.fits, which counts what is still on its way up the beam: that room is promised)

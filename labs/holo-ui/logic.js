@@ -72,7 +72,8 @@ export function bestTool(s, tool) {
 
 // the tools behind the number keys, in the same order whatever slot each is in: five places, the empty ones null
 export const HANDY = ['spear', 'axe', 'ironaxe'];
-export const toolsIn = (s) => { const have = HANDY.filter((id) => count(s, id)); return Array.from({ length: 5 }, (_, i) => have[i] || null); };
+// (the best of each kind only: with both axes in the pack the stone one waits there, and its key is the next tool's)
+export const toolsIn = (s, places = 5) => { const have = HANDY.filter((id) => count(s, id) && bestTool(s, ITEMS[id].tool) === id); return Array.from({ length: Math.max(places, Math.min(9, have.length)) }, (_, i) => have[i] || null); };          // (five places, and up to nine for whoever has more: the number keys)
 
 // ── a tree ──
 export const CHOPS_AN_INCH = 3;

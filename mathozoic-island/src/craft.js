@@ -13,8 +13,8 @@ import * as THREE from 'three';
 import { makeMaking, AN, nameOf } from '../../labs/holo-ui/make.js?v=4';
 import { Assembly, pieceGeo } from '../../labs/holo-ui/things.js?v=3';
 import { modelOf } from '../../labs/holo-ui/items.js?v=5';
-import { SETS, units, there } from '../../labs/holo-ui/recipes.js?v=2';
-import { ITEMS, count, bestTool } from '../../labs/holo-ui/logic.js?v=7';
+import { SETS, units, there } from '../../labs/holo-ui/recipes.js?v=3';
+import { ITEMS, count, bestTool } from '../../labs/holo-ui/logic.js?v=8';
 import { askHis } from '../../labs/holo-ui/histools.js?v=1';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
@@ -23,7 +23,7 @@ import { RULES } from './rules.js?v=10';
 import { CHOSEN, LOOSE, next, wants, goesIn, back } from './parts.js?v=3';
 import { roomFor } from './stops.js?v=10';
 import { watchFrom } from './reach.js?v=10';
-import { makeSum } from './makesum.js?v=2';
+import { makeSum } from './makesum.js?v=3';
 import { makePicking, figureOf } from './loose.js?v=3';
 import { lieMaterial } from './lie.js?v=3';
 
@@ -84,8 +84,8 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
     if (!to) carry.word('No room to kneel here', 2.4); return to;
   }
 
-  // ── animals ── one that could knock you over, by how near its side is
-  function danger() { for (const a of isle.near(me.pos.x, me.pos.z, R.animal.near + 14).animals) if (a.long >= R.animal.long && a.air < 2 && clears({ x: a.x, z: a.z, heading: a.heading, half: a.half, r: a.wide / 2 }, me.pos.x, me.pos.z) < R.animal.near) return a; return null; }
+  // ── animals ── one that could knock you over, by how near its side is (not one of your own: they follow you and stand beside you, and nothing could ever be made)
+  function danger() { for (const a of isle.near(me.pos.x, me.pos.z, R.animal.near + 14).animals) if (a.long >= R.animal.long && a.air < 2 && !isle.tame?.of?.(a.id)?.tame && clears({ x: a.x, z: a.z, heading: a.heading, half: a.half, r: a.wide / 2 }, me.pos.x, me.pos.z) < R.animal.near) return a; return null; }
 
   // ── what C makes ── (one that can be made now and is not carried already, or null; a thing made of another that is made first gives that other)
   const fit = (id) => (id && SETS[CHOSEN.set].of[id] && !(ITEMS[id]?.one && count(pack, id)) ? next(pack, CHOSEN.set, id).make : null), without = () => FIRST.find((id) => !count(pack, id)) || 'rope';

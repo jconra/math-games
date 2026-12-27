@@ -8,9 +8,11 @@
 //   O.next()  what is sensible now (next.js), for whoever wants it        in the save: { order, pack, job }
 // ORDERS ARE ONLY AS LONG AS YOU SAY: 'come' ends any of them. Told in the lab, they begin once they can get out of the door.
 import * as THREE from 'three';
-import { count, bestTool, room, add } from '../../labs/holo-ui/logic.js?v=7';
+import { count, bestTool, room, add } from '../../labs/holo-ui/logic.js?v=8';
 import { RULES } from './rules.js?v=10';
 import { ORDERS as R, rankOf, isDark } from './rules_orders.js?v=1';
+import { DANGER } from './rules_danger.js?v=1';
+import { lentOut, inTheWayOf, huntersAt, pour } from './jobrules.js?v=1';
 import { makeMateWork } from './matework.js?v=1';
 import { makeJobs } from './jobs.js?v=1';
 import { makeSheet } from './ordersheet.js?v=1';
@@ -20,10 +22,11 @@ import { takeOut, wants } from './stores.js?v=2';
 import { wrap } from './reach.js?v=10';
 
 const NONE = { x: 0, y: 0, mag: 0 }, DIGITS = [1, 2, 3, 4, 5, 6], len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const RISES = (DANGER.mate.sits.up || 0.8) + 0.1;
 const OK = { wood: 'lets gather wood', stone: 'lets gather stone', stick: 'okay', berries: 'lets pick berries', ore: 'lets gather ore' };
 export async function make(G) {
   const { scene, camera, canvas, input, me, partner, people, view, carry, gather, sounds, isle, base, signs, lab } = G, had = G.had || {}, at = new THREE.Vector3(), V = new THREE.Vector3(), name = () => people.name || partner.name || 'Your partner', titles = RULES.who.titles, above = Math.sign(rankOf(titles[partner.id]) - rankOf(titles[me.id])), S = () => G.of.stations, play = (n, o) => sounds.play(n, o);
-  let row = null, says = null, order = null, asking = null, ahead = null, called = null, t = 0, size = { W: 1, H: 1 }, helped = 20, soon = [], carrying = null, away = false, turns = false;
+  let row = null, says = null, order = null, asking = null, ahead = null, called = null, t = 0, size = { W: 1, H: 1 }, helped = 20, soon = [], carrying = null, away = false, turns = false, rises = 0;
   const say = (line, o = {}) => { const r = sounds.say?.(line, { at: () => people.headOf(partner, at) }); if (r || o.text) { says = { line, text: o.text || null, t: o.text ? Math.max(R.hints.shows, 2) : r?.secs || 1.5 }; } return r; };
   const M = makeMateWork(G), J = makeJobs(G, { M, R, say, done: over }), H = makeSheet({ camera, name: name(), way: G.address?.get?.('ask') || 'A' }), hints = makeHints({ R: R.hints });
 
@@ -91,7 +94,10 @@ export async function make(G) {
     const N = isle.near(p[0], p[1], 45), L = go === 'trees' ? N.trunks.filter((q) => q.wood && !q.young) : go === 'bush' ? N.bushes.filter((q) => q.berries) : go === 'loose' ? (N.loose || []).filter((q) => q.kind === 'stone') : []; let best = null, least = 1e9; for (const q of L) { const d = len([q.x, q.z], p); if (d > 6 && d < least) { least = d; best = q; } } return best && [best.x, best.z];
   }
   // a few steps ahead, and waiting till you come: as long as you do
+  // (not while something hunts at the base: looked at twice a second)
+  let hunts = false, huntsAt = -1; const hunters = () => { if (t >= huntsAt) { huntsAt = t + 0.5; hunts = huntersAt(G.of); } return hunts; };
   function going(dt, others) {
+    if (hunters()) { ahead = null; J.going.stop(); return false; }
     const A = ahead, y = [me.pos.x, me.pos.z], p = [partner.pos.x, partner.pos.z], d = len(y, p), left = len(p, A.to), yours = len(y, A.to); A.t += dt; if (yours < A.near - 0.4) { A.near = yours; A.idle = 0; } else A.idle += dt; if ((left < A.close && yours < A.close + 1.8) || yours < A.close || A.idle > R.hints.leads || A.t > 180 || gather.busy || me.pos.y < -50) { ahead = null; J.going.stop(); return false; }
     // (no further ahead of you than a few metres)
     const lead = yours - left; if (lead > 5 || d > 8 || (A.idle > 2 && d > 3.5)) { J.idle(dt, others, Math.abs(wrap(Math.atan2(y[0] - p[0], y[1] - p[1]) - partner.heading)) > 0.9 ? Math.atan2(y[0] - p[0], y[1] - p[1]) : null); return true; } if (J.go(dt, others, A.to, { near: A.close - 0.2, v: Math.max(1.5, Math.min(3.6, me.speed + 0.3)) }) === 'lost') { ahead = null; return false; } return true;
@@ -109,7 +115,18 @@ export async function make(G) {
   }
   function carries(dt, others) {
     const C = carrying; if (C.done == null && !J.crates().includes(C.c)) { carrying = null; helped = 2; J.going.stop(); return false; } if (C.t > 0) { C.t -= dt; J.idle(dt, others, Math.atan2(me.pos.x - partner.pos.x, me.pos.z - partner.pos.z)); return true; } if (C.done != null) { J.idle(dt, others); if ((C.done -= dt) <= 0) { carrying = null; helped = 4; J.going.stop(); } return true; }
-    const w = J.go(dt, others, C.to, { near: 0.25, v: 1.9, face: Math.atan2(C.c.b.x - partner.pos.x, C.c.b.z - partner.pos.z) }); if (w === 'lost') { carrying = null; helped = R.helps.every; return false; } if (w === 'there') { C.n = add(C.c.box, C.id, Math.min(C.n, count(J.pack, C.id), room(C.c.box, C.id))); takeOut(J.pack, C.id, C.n); if (!C.n) { carrying = null; helped = 4; return true; } S().changed(C.c); C.done = 0.3 + S().fly([{ id: C.id, n: C.n, from: partner.c.bones.WristR.getWorldPosition(new THREE.Vector3()) }], () => C.c.b.to((Math.random() - 0.5) * 0.4, 0.75, 0), { each: (_, __, q) => play(C.id === 'wood' ? 'log set' : 'stone laid', { at: q }) }); G.saved(); } return true;
+    const w = J.go(dt, others, C.to, { near: 0.25, v: 1.9, face: Math.atan2(C.c.b.x - partner.pos.x, C.c.b.z - partner.pos.z) }); if (w === 'lost') { carrying = null; helped = R.helps.every; return false; } if (w === 'there') { C.n = pour(J.pack, C.c.box, C.id, C.n); if (!C.n) { carrying = null; helped = 4; return true; } S().changed(C.c); C.done = 0.3 + S().fly([{ id: C.id, n: C.n, from: partner.c.bones.WristR.getWorldPosition(new THREE.Vector3()) }], () => C.c.b.to((Math.random() - 0.5) * 0.4, 0.75, 0), { each: (_, __, q) => play(C.id === 'wood' ? 'log set' : 'stone laid', { at: q }) }); G.saved(); } return true;
+  }
+
+  // they are not to be had for a while: the two of you go home and back together; you are down, or asleep, and they are by you; they are hurt, and sit till you help them up. What they were at is let go of at once (the axe
+  // lowered, what was on its way kept), and gone on with after that
+  function lent(dt) {
+    if (G.of.danger?.mate?.down) rises = RISES; else if (rises > 0) rises -= dt; if (!lentOut(G.of) && !(rises > 0)) { away = false; return false; }
+    if (!away) { away = true; J.breaks(); carrying = ahead = null; turns = false; } return true;
+  }
+  // told to wait, or on watch, just where a building is to rise or on the line of the piece you put up: they are walked off it as if they had nothing to do (stations.js and build.js mate), and stay there
+  function inTheWay() {
+    const k = J.job?.kind; if ((k !== 'wait' && k !== 'watch') || J.running) return false; const s = S(), w = base.build?.job; return inTheWayOf([partner.pos.x, partner.pos.z], { piece: w && !['ask', 'hold'].includes(w.state) ? w.piece : null, rising: [...(s?.recs.values() || [])].filter((b) => !b.built && b.K && s.full(b)) });
   }
 
   const O = {
@@ -125,15 +142,18 @@ export async function make(G) {
     },
     leads(dt, others) {
       // (on the way home or back, and there: the two of you go together, home.js)
-      if (G.of.home?.room?.busy || G.of.home?.room?.inside) { if (!away) { away = true; J.breaks(); carrying = ahead = null; } return false; } away = false;
+      if (lent(dt)) return false;
       // (asked something: they stand, turn to you and look at you till it is said; a swing under way is finished first, and nobody stands to talk while they run from something)
       if ((H.open || asking) && !M.busy && !J.running && len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) < R.talks) { const w = Math.atan2(me.pos.x - partner.pos.x, me.pos.z - partner.pos.z); if (Math.abs(wrap(w - partner.heading)) > 0.5) turns = true; else if (Math.abs(wrap(w - partner.heading)) < 0.08) turns = false; J.idle(dt, others, turns ? w : null, true); return true; } turns = false;
+      // (up on the lookout and wanted for something else: down its ladder first)
+      if (J.job?.kind !== 'watch' && (order || J.job || carrying || ahead)) { const g = G.of.defence?.lookout?.down(dt); if (g) { G.people.walk(dt, partner, g.to, g.v, { face: g.face, others }); G.people.heed(partner, null); return true; } }
+      if (!G.of.defence?.lookout?.up(partner) && inTheWay()) { J.moved(); return false; }          // (up there they stand in nobody's way)
       if (order || J.job) return J.step(dt, others); if (M.busy) return M.step(dt, others); if (carrying) return carries(dt, others); if (ahead && G.may()) return going(dt, others); return false;
     },
     step(dt) {
-      t += dt; M.late(dt); J.tick(dt); for (let i = soon.length; i--;) { const q = soon[i]; if ((q.t -= dt) > 0) continue; if (q.f() || --q.tries <= 0) soon.splice(i, 1); else q.t = 0.5; } if (says && (says.t -= dt) <= 0) says = null; if (called && (called.t -= dt) <= 0) called = null;
+      t += dt; lent(0); M.late(dt); J.tick(dt); for (let i = soon.length; i--;) { const q = soon[i]; if ((q.t -= dt) > 0) continue; if (q.f() || --q.tries <= 0) soon.splice(i, 1); else q.t = 0.5; } if (says && (says.t -= dt) <= 0) says = null; if (called && (called.t -= dt) <= 0) called = null;
       if (H.open || H.panel.group.visible) { if (H.open) carry.numbers = false; const W = innerWidth, T = innerHeight; size = { W, H: T }; H.update(dt, { W, H: T, at: V.set(partner.pos.x, partner.drawnY + 1.86, partner.pos.z), touch: input.touch, tall: W < 700 }); if (H.open && !G.may()) shut(true); if (!H.open && hovering) { hovering = false; canvas.style.cursor = ''; } }
-      if (!G.may()) return; helps(dt); const busy = !!(gather.busy || H.open || asking || carry.open || order || carrying || ahead || G.indoors(me.pos) || G.of.danger?.near || sounds.saying || len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 14), h = hints.step(dt, facts, { above, busy }); if (h) { say(h.line, { text: h.text }); const to = above > 0 && h.go ? placeFor(h.go) : null; if (to) { ahead = { to, close: h.go === 'water' ? 0.8 : 2.6, text: h.text, t: -1.5, idle: -3, near: len([me.pos.x, me.pos.z], to) }; } }
+      if (!G.may()) return; helps(dt); const busy = !!(gather.busy || H.open || asking || carry.open || order || carrying || ahead || G.indoors(me.pos) || hunters() || sounds.saying || len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 14), h = hints.step(dt, facts, { above, busy }); if (h) { say(h.line, { text: h.text }); const to = above > 0 && h.go ? placeFor(h.go) : null; if (to) { ahead = { to, close: h.go === 'water' ? 0.8 : 2.6, text: h.text, t: -1.5, idle: -3, near: len([me.pos.x, me.pos.z], to) }; } }
     },
     draw(r) { H.draw(r); },
     plain: () => ({ ...(order ? { order } : {}), ...J.plain() }),

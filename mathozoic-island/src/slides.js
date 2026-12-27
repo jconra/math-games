@@ -22,7 +22,7 @@ export const SLIDES = [
 ];
 // A SAVED GAME (the game's maker: "the conference room with one slide: Welcome back, Continue or New game; then the white flash takes you back to the island"). {day}: the island's day it was left on
 export const BACK = [
-  { id: 'back', big: 'Welcome back', sets: 'go', choices: [{ value: 'on', big: 'Continue', small: ['Day {day}'], sign: 'island' }, { value: 'new', big: 'New game', small: ['Begin again'], sign: 'room' }] },
+  { id: 'back', big: 'Welcome back', sets: 'go', choices: [{ value: 'on', big: 'Continue', small: ['Day {day}'], sign: 'island' }, { value: 'new', big: 'New game', small: ['A fresh start'], sign: 'room' }] },
   { id: 'going', waits: true, goes: true, big: 'Opening the way back', then: 'Opening the way back', lines: ['It goes by itself.'], thenLines: ['Hold on.'], machine: true },
 ];
 // SEVERAL OF THEM, one for each child (save.js): the same slide with a card for each, the one played last first (gamespaint.js draws them), and the going as ever. full: there is room for no more

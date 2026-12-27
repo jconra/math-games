@@ -390,8 +390,9 @@ P is forgotten. `holds` is `true` while there must be no view from above at all 
 5. `sign(b, T)`: `T.text` (a second line after `\n`), `T.dull` when it cannot be used, `T.at`; give `false` for no sign. `use(b)`: E or a tap. Leave both out and it is only looked at. `reach` metres.
 6. `b.data` is yours, plain and small: it is in the save (`S.saved()` when it changed). `b.to(x, y, z)` a place of its own in the world, `b.turn` quarter turns, `b.obj` the model.
 7. It makes things: rows in `RECIPES` with `at: 'mine'`, then `makes: 'mine', by: 'hand'` (you put the blows in) or `by: 'time'`, `spot: [x, y, z]` where the thing is made, and `use: (b) => S.page.open(b)`. The page, the question, the stores are done.
+   The same thing may be made at two stations (a board: two from a log at the bench, three at the sawmill): each has its own row, and `recipe(id, at)` tells them apart. `src/sawmill.js` is the example of one that works by itself on power: what is seen is a sum of `b.data.t` alone (`millpose.js`), so it stands still without power and a save goes on in the middle of a cut.
 8. Things over as light: `S.fly(S.spend(of, [b.x, b.z]), () => b.to(0, 1, 0), { done })`. What comes out: `S.give(id, n, [[x, y, z]], [b.x, b.z])`: up your beam, else a crate, else the ground.
-9. Power: `S.powered(b)`: has it what its `uses` asks for (the power board's say, `power.js`; without that system `?power=5` for trying). `makes` in the row counts by itself (power.js: "Power", below).
+9. Power: `S.whyOff(b)` says in a few words why not. `S.powered(b)`: has it what its `uses` asks for (the power board's say, `power.js`; without that system `?power=5` for trying). `makes` in the row counts by itself (power.js: "Power", below).
 10. To look at it: `?at=out&quick&built=crank:4:21,crate:0:21:1` stands there from the start (right, out, quarter turns; `crank*` still light), `&give=wood:9`, `&math=0`. `S.all('crank')` are all that stand.
 
 ## Power: what the base makes and uses
@@ -406,6 +407,20 @@ P is forgotten. `holds` is `true` while there must be no view from above at all 
 - **What makes it**: `crank.js` (wound by hand, `winding.js`), `wheels.js` (in a river: where it can stand is `riverspot.js`), `panels.js` (while the sun is up). The numbers of their own are `rules_power.js`
 - **Is it light?** is `sunOf(isle)` (`powersum.js`; `isle.sunHour`), never `isle.hour`: in a friendly game it is always day while the clock runs on
 - **For trying**: `?power=5` puts a battery of 5 on the board; `__game.systems.of.power` is all of it
+
+## What keeps the night off the base
+`defence.js` is one system (`G.of.defence`); its numbers are `rules_defence.js`, what each costs is `rules_things.js`. All of it works before anybody has power only as far as the fire goes.
+- `campfire.js` stones, logs, a stick with food over it, where your partner sits; `lights.js` the floodlight and the sensor tower; `wire.js` the wire on a piece of fence that stands, its sum `wiresum.js`;
+  `lookout.js` the platform and its ladder; `turret.js` the push of sound. `hisparts.js` the game maker's two models, their lamps' glow taken out of their own colours
+- **A light at night** that falls on ground, plants, walls, people and rain, and stops at a wall: `G.of.defence?.lamps.put(id, { x, y, z, reach, power, colour, dir, half })`, `take(id)`, `q.k` its strength each frame
+  (`labs/dino/lamps.js`). No light of three.js is added, so no program is made again; how many at once is the dial `lamps` (2, 4, 6), the ones nearest the eye
+- `on(fn)`: `{ what: 'alarm', side, H }`, `{ what: 'spark', id, piece }`, `{ what: 'sonic', b, ids }`. `live(piece)`: has the wire there power. `high(P)`: how high over the ground somebody stands on the lookout, or 0
+- Told to keep watch, your partner climbs the lookout if there is one (`jobs.js` asks `lookout.watch(dt)`); given another order up there they come down first (`orders.js` asks `lookout.down(dt)`)
+- **A floor up in the air** for people to walk on: `ways.deck` (`stops.js`), `{ move(pos, dx, dz), at(P) }`
+- The wire is `wire1`, `wire2` ... on the power board, ten pieces each: when there is too little the last goes dark first, and what was behind it is only wood again
+- **Another tool on a fence that stands**, in the panel from above: push `{ id, word(), say(click), at(p), click(p), rows() }` on `G.base.book.tools` (as `wire.js` does)
+- To look at it: `?at=out&quick&built=fire:5:20.5,floodlight:-3:23.6,alarm:9:22,turret:-8:21,lookout:-6:22&power=12&hour=22&math=0&scare=scary`; `__game.systems.of.defence.wire.wire(ids)` puts wire on pieces of fence
+
 ## The radio desk and the way home
 
 `home.js` is one system (a line in `systems.js`); every number is in `rules_home.js`, every word in `letters.js`, both stand-ins till the game's maker says.
@@ -487,6 +502,16 @@ tower, `rules_things.js` `alarm`, while it has power), `true` everyone near you,
 Anything made but the first axe, anything built but a fence of logs or stones.
 Animals that do more about people than look up at them.
 
+## Weapons
+
+`weapons.js` is one system (a line in `systems.js`); every number is in `rules_weapons.js`, stand-ins till the game's maker says. On Friendly nothing is aimed at anybody and no weapon is offered (`batch.js` `UNOFFERED`).
+- `wield.js` how the body holds and moves them, laid over the grip (`labs/holo-ui/grip.js`): bow, spear raised and thrown, the stab, rifle and its bolt, gauss gun, the ballista's two grips. `STANCE` where feet, chest and head go, `TIMES` how long each move takes
+- `flight.js` what flies, as plain sums: it falls exactly 1 m in so many metres, as its question says. `stuck.js` what stays where it struck, the glint, the trail. What it does to an animal is `isle.hit` (`labs/dino/minding.js`)
+- `sight.js` the lines of light while you aim, and the row of what you have. `aimsum.js` the questions (no page needed), `aimpics.js` their pictures
+- What a small animal brought down gives is `hunted.js`; a campfire roasts it (`campfire.js`)
+- `ballista.js` a building like any other (`stations.js`); his model in pieces that move is `assets/built/ballista.glb`, made by one script from the model as he sent it
+- For other systems, `G.of.weapons`: `thrust({ x, y, z }, on)` a stab with both hands at one spot (a fish), never at an animal, on Friendly too; `aiming`; `charge` `{ left, most }` of the gauss gun or null, `fill()`; `stop()`; `ball.job` somebody stands at a ballista
+- To look at it: `?at=out&quick&give=spear:1,bow:1,arrow:20&scare=adventure&built=ballista:4:20`; `&aimkind=above` holds one kind of question (`count`, `marks`, `steps`, `tens`, `left`, `reach`, `above`, `clicks`, `charge`, `cm`, `part`, `table`, `between`)
 ## Your partner, asked for help
 
 O anywhere, E beside them, or a tap on the marker over them: a small sheet of light with what can be asked. They answer aloud and go, with their own hands, until told otherwise; the marker says what they are at.

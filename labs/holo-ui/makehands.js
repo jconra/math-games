@@ -15,7 +15,7 @@ import { modelOf, solidMaterial, ItemView } from './items.js?v=5';
 import { TOOLS, handleAt } from './swing.js?v=2';
 import { Assembly, pieceGeo } from './things.js?v=3';
 import { toolMesh } from './figure.js?v=3';
-import { units, there } from './recipes.js?v=2';
+import { units, there } from './recipes.js?v=3';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { planPose, REACH } from '../../pi-nebula/src/pets/petpose.js';
 

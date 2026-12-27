@@ -14,7 +14,7 @@
 //
 //   piecesOf(run)            { posts, pieces } of a run                        canStand(piece, ground)   { ok, why, ids }
 //   makeFences({ saved })    the store: lay, forget, build, takeDown, swing, runs, piece, solids, saved
-import { sides, postsAlong, long } from '../holo-ui/logic.js?v=7';
+import { sides, postsAlong, long } from '../holo-ui/logic.js?v=8';
 
 // THE STAND-INS of this slice that are the game's maker's to settle, each in this one place:
 //   LOOK: which fence a run is made of when nobody says. DECIDED 2026-12-26 ("B: whole logs side by side, cut to points: nobody sees over it, not even you"). A fence of rails that stands
@@ -26,6 +26,7 @@ export const LOOKS = {
   palisade: { tier: 'wood', name: 'Pointed logs', tall: 2.3, half: 0.16 },
   wattle: { tier: 'wood', name: 'Woven branches', tall: 1.5, half: 0.09 },
   stone: { tier: 'stone', name: 'Big stones', tall: 2.0, half: 0.36, post: 0.27, gate: 'palisade' },
+  iron: { tier: 'metal', name: 'Iron posts and bars', tall: 2.2, half: 0.08, post: 0.085, seen: true },          // (seen: you see out between its bars, and so does the view behind you)
 };
 export const lookOf = (p) => p.look || p.run.look;
 //   LOGS: when a piece of a wall of logs goes up: its first log, the last, its pole, the rope round that, seconds after the piece was asked for (a log is down `lands` after its own moment); how thick
@@ -140,7 +141,7 @@ export function solids(p, turn = turnOf(p)) {
 // side of it: mathozoic-island/src/behind.js pastFence)
 const SIGHT = 1.6;
 export function bars(p, ground, turn = turnOf(p)) {
-  const L = LOOKS[lookOf(p)], wall = L.tall > SIGHT, bar = (a, b, r, more) => { const dx = b[0] - a[0], dz = b[1] - a[1], half = Math.hypot(dx, dz) / 2; return { id: p.id, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, r, heading: Math.atan2(dx, dz), half, top: Math.max(ground(a[0], a[1]), ground(b[0], b[1])) + L.tall, ...(wall ? { wall } : {}), ...more }; };
+  const L = LOOKS[lookOf(p)], wall = L.tall > SIGHT && !L.seen, bar = (a, b, r, more) => { const dx = b[0] - a[0], dz = b[1] - a[1], half = Math.hypot(dx, dz) / 2; return { id: p.id, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, r, heading: Math.atan2(dx, dz), half, top: Math.max(ground(a[0], a[1]), ground(b[0], b[1])) + L.tall, ...(wall ? { wall } : {}), ...(L.seen ? { seen: true } : {}), ...more }; };
   if (!p.gate) return [bar(p.a, p.b, L.half)]; const g = { gate: true, open: p.open !== 0 }; if (!turn) return [bar(p.a, p.b, postOf(p), g)];
   return [bar(p.a, p.a, postOf(p), g), bar(p.b, p.b, postOf(p), g), ...leavesOf(p, turn).map(([q, e]) => bar(q, e, GATE.leaf, g))];
 }

@@ -24,7 +24,7 @@ import { drawFrame, drawButton, outline, glow, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=3';
 import { pxAt } from './prompt.js?v=5';
 import { drawPic, heightOf, isWide, beside, flow } from './askpics.js?v=3';
-import { hangBeside } from './logic.js?v=7';
+import { hangBeside } from './logic.js?v=8';
 
 const W0 = 372, PAD = 24, SIDE = 336, STUCK = 25, YES = 0.55;
 // how long each part of a step's picture stays before the next, and a step before the next step (seconds; words are read)

@@ -1,6 +1,6 @@
 // The nights and what can happen to you, the plain rules of them: src/nights.js, src/rules_danger.js, and what of danger.js, leftpack.js and knock.js asks for no page. How animals take people: labs/ecosystem-rt/tests/people.test.mjs.
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { DANGER } from '../src/rules_danger.js?v=1'; import { nightOf, nowOf } from '../src/nights.js?v=1'; import { ITEMS } from '../src/goods.js?v=2'; import { MIND } from '../../labs/ecosystem-rt/mindrules.js?v=1';
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
+import { DANGER } from '../src/rules_danger.js?v=1'; import { nightOf, nowOf } from '../src/nights.js?v=1'; import { ITEMS } from '../src/goods.js?v=3'; import { MIND } from '../../labs/ecosystem-rt/mindrules.js?v=1';
 const src = (f) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), D = src('danger.js'), P = src('leftpack.js'), line = (s, name) => { const i = Math.max(s.indexOf('export const ' + name), s.indexOf('export function ' + name)); assert.ok(i >= 0, name); return s.slice(i, s.indexOf('\n', i)).replace('export ', ''); };
 const { through, reaches } = new Function(line(D, 'through') + '\n' + line(D, 'reaches') + '\nreturn { through, reaches };')(), { isRaw, rawOf } = new Function('ITEMS', 'DANGER', line(P, 'isRaw') + '\n' + line(P, 'rawOf') + '\nreturn { isRaw, rawOf };')(ITEMS, DANGER);
 
@@ -24,21 +24,24 @@ test('what is left where you fell is raw: tools, weapons, what they shoot, food 
 test('nobody dies: you wake with half your health and never with less than so much food and water; a raptor\'s blow is a sixth of it, and the biggest leaves you some', () => { assert.ok(DANGER.down.wake >= 40 && DANGER.down.food > 0); for (const [k, R] of Object.entries(MIND.hunters)) if (R.harm) assert.ok(R.harm[1] < 100, k); assert.deepEqual(MIND.hunters.raptor.harm, [15, 20]); assert.deepEqual(MIND.hunters.tyrant.harm, [60, 60]); assert.ok(DANGER.hit.safe >= 1.5); });
 test('a wall gives only to the big one: wood after so many times, stone never', () => { assert.ok(DANGER.lean.wood >= 2 && DANGER.lean.stone === 0 && DANGER.lean.steel === 0); });
 test('what a fall comes to is written down at the blow, not when the eyes are shut: a page closed in between neither loses the raw things nor keeps them, and you wake on the cot', () => {
-  const i = D.indexOf('  function hurt('), h = D.slice(i, D.indexOf('\n  M.on(', i)); for (const w of ['left.leave(', 'vital.health = C.down.wake', 'fell = true']) assert.ok(h.indexOf(w) > 0 && h.indexOf(w) < h.lastIndexOf('G.saved()'), w); assert.match(D, /left: left\.plain\(\), fell \}/); assert.match(D, /if \(had\.fell\) \{ fell = true; K\.wake\(\); \}/); assert.match(D, /get holds\(\) \{ return K\.busy; \}/);
+  const i = D.indexOf('  function hurt('), h = D.slice(i, D.indexOf('\n  M.on(', i)); for (const w of ['left.leave(', 'vital.health = C.down.wake', 'fell = true']) assert.ok(h.indexOf(w) > 0 && h.indexOf(w) < h.lastIndexOf('G.saved()'), w); assert.match(D, /left: left\.plain\(\), fell, meat: hunted\.plain\(\) \}/); assert.match(D, /if \(had\.fell\) \{ fell = true; K\.wake\(\); \}/); assert.match(D, /get holds\(\) \{ return K\.busy; \}/);
 });
 test('a small animal brought down is food, a big one is not; never on Friendly', () => { const H = src('hunted.js'), { meatOf } = new Function('DANGER', line(H, 'meatOf') + '\nreturn { meatOf };')(DANGER); assert.equal(meatOf(3), 1); assert.equal(meatOf(50), 4); assert.equal(meatOf(500), 0); assert.ok(ITEMS.meat && ITEMS.meat.use === 'food' && !isRaw('meat')); assert.match(D, /may: \(\) => scare\(\) !== 'friendly'/); });
 test('meat that does not all fit: what is taken is taken once, the rest lies there still, and only an empty place is cleared', () => {
   const code = src('hunted.js').replace(/^import .*$/gm, '').replace(/export /g, ''), { makeHunted } = new Function('DANGER', 'THREE', code + '\nreturn { makeHunted };')(DANGER, { Vector3: class { constructor(x, y, z) { this.x = x; this.y = y; this.z = z; } } });
   let room = 1, got = 0, full = 0, saved = 0; const taken = [], G = { isle: { heightAt: () => 0 }, carry: { fits: (k, n) => Math.min(n, room), take: (k, n) => { got += n; room -= n; }, full: () => { full++; } }, saved: () => { saved++; } };
   const H = makeHunted(G, { M: { taken: (...a) => taken.push(a) }, may: () => true, tell() {} }); H.on({ x: 1, z: 2, kg: 36 }); H.list[0].t = -9999; const see = () => { const out = []; H.here({ x: 1, z: 2 }, out); return out; };
-  const t = see()[0]; H.use(t); assert.equal(got, 1); assert.equal(H.list[0].n, 2); assert.equal(taken.length, 0); H.use(t); assert.equal(got, 1); assert.equal(full, 1); room = 9; H.use(t); H.use(t); assert.equal(got, 3); assert.deepEqual(taken, [[1, 2]]); assert.equal(see().length, 0); assert.equal(saved, 2);
+  const t = see()[0]; H.use(t); assert.equal(got, 1); assert.equal(H.list[0].n, 2); assert.equal(taken.length, 0); H.use(t); assert.equal(got, 1); assert.equal(full, 1); room = 9; H.use(t); H.use(t); assert.equal(got, 3); assert.deepEqual(taken, [[1, 2]]); assert.equal(see().length, 0); assert.equal(saved, 3 /* (brought down, and twice taken from: what lies there is in the save) */);
 });
 test('no system stands in the list twice (two branches come together line by line, and then tame, power and home ran double)', () => {
   const S = src('systems.js'), names = [...S.slice(S.indexOf('export const LIST')).matchAll(/^  \['(\w+)', \(\) => import/gm)].map((m) => m[1]); assert.ok(names.length >= 8 && names.includes('danger')); assert.deepEqual(names, [...new Set(names)]);
 });
-test('while your eyes are shut three hours are three hours, on a slow machine too: never more than a third of an hour past, and in a few seconds', () => {
-  const { paceOf } = new Function(line(D, 'paceOf') + '\nreturn { paceOf };')(); assert.match(D, /isle\.setSpeed\(paceOf\(left\)\)/);
-  for (const frame of [0.017, 0.1, 0.4]) for (const h of [3, 11]) { let left = h, secs = 0; while (left > 0.05 && secs < 20) { left -= paceOf(left) * frame / 75; secs += frame; } assert.ok(left > -0.34, frame + ': ' + left); assert.ok(secs < 7, frame + ': ' + secs + ' s'); }
+test('while your eyes are shut three hours are three hours to the step, however slow the page is; and then the island goes on at its own pace', () => {
+  assert.match(D, /const to = isle\.pass\(h\)/); const lab = new URL('../../labs/ecosystem-rt/', import.meta.url).href;
+  // (in a program of its own: an engine runs on for ever)
+  const code = `const { makeEngine } = await import('${lab}engine.js?v=41'), { TPD } = await import('${lab}world.js?v=36'), { settingsWith } = await import('${lab}settings.js?v=37'); const E = makeEngine(() => {}), wait = (ms) => new Promise((r) => setTimeout(r, ms)); E.handle({ type: 'start', settings: settingsWith({}) }); while (!E.sim) await wait(20);
+    const to = E.sim.tick + Math.round(3 / 24 * TPD); E.handle({ type: 'speed', v: 500, to }); const t0 = Date.now(); while (E.sim.tick < to && Date.now() - t0 < 20000) await wait(20); const got = E.sim.tick - to; await wait(700); console.log(JSON.stringify({ got, after: E.sim.tick - to })); process.exit(0);`;
+  const r = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', code], { timeout: 40000, stdio: ['ignore', 'pipe', 'ignore'] })); assert.ok(r.got >= 0, 'it gets there'); assert.ok(r.after <= 4, r.after + ' steps past it after 0.7 s at its own pace');
 });
 test('from the blow that takes the last of it the picture is not yours, and no second blow in that moment picks you up again', () => { const K = src('knock.js'); assert.match(K, /get busy\(\) \{ return !!S && \(S\.ph !== 'hit' \|\| S\.fell\); \}/); assert.match(K, /push\(from, much = 1, fell = false\) \{\s+if \(K\.busy\) return;/); });
 test('a blow and the cot take your hands off everything, before the pack is laid down: every part lets go, a question left open is put away, one that throws keeps no other from it, and the page of settings stays', () => {
@@ -58,4 +61,16 @@ test('the dark edges fade under the plan and stay away while you are hurt, and a
 test('no puddle goes on trembling under the plan', () => {
   const B = src('bigone.js').replace(/^import .*$/gm, '').replace(/export /g, ''), { makeBigOne } = new Function('DANGER', B + '\nreturn { makeBigOne };')(DANGER), said = [], G = { isle: { heightAt: () => 0, weather: { shiver: (k) => said.push(k) } }, sounds: { play() {} }, me: { pos: { x: 0, z: 0 } }, camera: { position: { x: 0, y: 0 }, updateMatrixWorld() {} }, view: { yaw: 0 }, carry: {} };
   const R = makeBigOne(G, { M: {}, runs: () => [], tell() {}, line() {}, safe: () => false, night: () => ({}) }); R.on({ what: 'step', x: 5, z: 0, kg: 6000 }); R.step(0.02); assert.ok(said.at(-1) > 0.5); R.rest(); assert.equal(said.at(-1), 0); const n = said.length; R.rest(); R.step(0.02); assert.equal(said.length, n);
+});
+test('your partner, set down by your bed, lets go of their work before the hours go by; and without a partner at work nothing is missed', async () => {
+  const at = D.indexOf('  async function slept(how) {'), body = D.slice(at, D.indexOf('\n  }', at) + 4), names = ['G', 'M', 'hour', 'left', 'tell', 'C', 'pass', 'vital', 'mate', 'dirty', 'sounds', 'packed', 'fell'], none = () => {};
+  for (const how of ['fell', 'slept']) for (const orders of [true, false]) {
+    const said = [], G = { of: orders ? { orders: { jobs: { breaks: () => said.push('lets go') } } } : {}, saved: none }, mate = { health: 10, down: true };
+    const slept = new Function(...names, body + '\nreturn slept;')(G, { down: none, dismiss: none }, () => 21, { show: none }, none, DANGER, async (h) => { said.push('hours go by'); assert.ok(h > 0); }, { health: 50 }, mate, none, { play: none }, 0, true);
+    await slept(how); assert.deepEqual(said, orders ? ['lets go', 'hours go by'] : ['hours go by']);
+  }
+});
+test('with raptors at the fence, or one after you, your partner gives no hints about stones; one that only looks up, or goes, does not silence them', () => {
+  const { afterYou } = new Function(line(D, 'afterYou') + '\nreturn { afterYou };')(); assert.equal(afterYou([]), false); assert.equal(afterYou([{ mind: 'watching', siege: false }]), false); assert.equal(afterYou([{ mind: 'leaving', siege: true }]), false);
+  for (const m of [{ mind: 'watching', siege: true }, { mind: 'stalking' }, { mind: 'testing', siege: true }]) assert.equal(afterYou([{ mind: 'watching' }, m]), true); assert.match(D, /get near\(\) \{ return near; \}/); assert.match(src('jobrules.js'), /of\.danger\?\.near/, 'your partner asks it'); assert.match(src('orders.js'), /huntersAt\(G\.of\)/);
 });

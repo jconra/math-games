@@ -14,11 +14,11 @@
 //   K.on, K.way, K.set, K.step (the draft ladder's), K.loose (.show, .take)       K.switch(on)   K.begin(id) as if E had been pressed
 //   a way: { open(id), shut(), up, ready, secs, run(t, dt) -> [parts just in], finish(), spot (what the card hangs at), asking(on), panels, press, click, update }
 import * as THREE from 'three';
-import { SETS, lack, canMake, units, takeOut, giveBack, some, ONE } from './recipes.js?v=2';
-import { add, count, bestTool, store } from './logic.js?v=7';
+import { SETS, lack, canMake, units, takeOut, giveBack, some, ONE } from './recipes.js?v=3';
+import { add, count, bestTool, store } from './logic.js?v=8';
 import { matched } from './things.js?v=3';
-import './makepics.js?v=2';
-import { make, recipe as pair, STEPS, LADDER } from './making.js?v=3';
+import './makepics.js?v=3';
+import { make, recipe as pair, STEPS, LADDER } from './making.js?v=4';
 import { makeHands } from './makehands.js?v=4';
 import { makePrompt } from './prompt.js?v=5';
 import { makeScreen } from './makescreen.js?v=3';
