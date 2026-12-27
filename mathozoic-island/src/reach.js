@@ -45,11 +45,12 @@ export function inFront({ me, yaw, things, shapes = [], was = null, S = SEE }) {
   for (const t of things) {
     const on = was && was.kind === t.kind && was.id === t.id, [gap, ux, uz] = sideOf(t, me.x, me.z); if (gap > (t.reach ?? S.reach) + (on ? S.more : 0)) continue;
     // (how far round its nearer side is: a wide thing beside you is looked at sooner than a thin one. Water you stand in is all round you)
-    const wide = Math.atan2(t.r, Math.max(0.2, gap + t.r)), off = gap < 0.05 && t.kind === 'water' ? 0 : Math.max(0, Math.abs(wrap(Math.atan2(ux, uz) - yaw)) - wide); if (off > S.turn + (on ? 0.2 : 0)) continue;
+    const wide = Math.atan2(t.r, Math.max(0.2, gap + t.r)), off = gap < 0.05 && t.kind === 'water' ? 0 : Math.max(0, Math.abs(wrap(Math.atan2(ux, uz) - yaw)) - wide), by = gap < (t.beside || 0); if (off > S.turn + (on ? 0.2 : 0) && !by) continue;
+    // (t.beside: so near to its side it has its sign whichever way you look: a canoe you have just stepped out of)
     // (t.past: the fence it is a piece of, 'f1.': what stands of it does not hide the piece beside it, whose nearest point is in the end of a thick wall: build.js)
     // (s.face: an animal's head or neck, stops.js. It stops you, and hides nothing: seen from the front, its own head is before all the rest of it)
     if (gap > 0.3 && shapes.some((s) => !s.face && !same(s, t) && !(t.past && String(s.id).startsWith(t.past)) && between2(s, me.x, me.z, me.x + ux * gap, me.z + uz * gap))) continue;
-    const far = Math.max(0, gap) + 0.7 * off + (t.last || 0) - (on ? S.keep : 0); if (far < least) { least = far; best = t; }
+    const far = Math.max(0, gap) + 0.7 * (by ? Math.min(off, S.turn) : off) + (t.last || 0) - (on ? S.keep : 0); if (far < least) { least = far; best = t; }
   }
   return best;
 }

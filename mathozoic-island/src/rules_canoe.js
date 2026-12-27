@@ -13,6 +13,8 @@ export const CANOE = {
   river: [0.55, 2.4], steep: 0.5,
   // the island's edge: so far from it the waves begin to turn you back; and how hard at the last
   edge: [230, 90], waves: 2.6,
+  // a rope bridge stops it where its boards hang lower than this over the water: over the heads of who sits in it, metres
+  under: 1.5,
   // it rocks, calm and in a storm; it leans over with a stroke
   rock: [0.012, 0.055], leans: 0.03,
   // getting in and out: seconds; how deep the water may be beside the bench; how far your partner comes from; how long you wait for them; how far you shove it at the most

@@ -10,7 +10,7 @@ import { inside } from '../../labs/dino/walk.js?v=5';
 import { apart } from '../../labs/dino/footprint.js?v=2';
 import { real, round, plank } from './kinds.js?v=4';
 import { makeTube, ropeStuff } from './rope.js?v=2';
-import { spanOf, place, own, lineAt, dipAt, askBridge, STEPS } from './bridgesum.js?v=1';
+import { spanOf, place, own, lineAt, dipAt, lowAt, askBridge, STEPS } from './bridgesum.js?v=1';
 import { ROPES } from './rules_ropes.js?v=1';
 import { ROPED } from './quality.js?v=18';
 
@@ -84,6 +84,9 @@ export function makeBridge(G, had = {}) {
   // (where you step on and off: nothing is built there, whatever else may stand in the water under its middle. meets(q): a building's footprint is on one of its ends (stations.js); and for a fence (labs/dino/fencing.js `also`) the same as shapes)
   const ends = (r) => [[-STEPS - 0.5, 0.3], [r.long - 0.3, r.long + STEPS + 0.5]], meets = (q) => list.some((r) => ends(r).some(([a, b]) => { for (let s = a; s <= b + 1e-6; s += 0.15) if (apart(q, ...place(r, s)) < HALF + 0.15) return true; return false; }));
   isle.fence?.also?.push((x, z, d) => list.flatMap((r) => ends(r).map(([a, b]) => { const [ax, az] = place(r, (a + b) / 2); return { id: r.id, x: ax, z: az, r: HALF + 0.15, half: (b - a) / 2, heading: dirOf(r) }; })).filter((s) => Math.hypot(s.x - x, s.z - z) < d + s.half + s.r));
+
+  // (where one hangs lower than `top` within d metres of a place, as shapes: the canoe does not go through its boards, canoe.js)
+  const low = (x, z, d, top) => list.flatMap((r) => (r.built && Math.hypot((r.a[0] + r.b[0]) / 2 - x, (r.a[2] + r.b[2]) / 2 - z) < r.long / 2 + d ? lowAt(r, top).map(([a, b], i) => { const [mx, mz] = place(r, (a + b) / 2); return { id: r.id + 'low' + i, x: mx, z: mz, r: HALF + 0.15, half: (b - a) / 2, heading: dirOf(r) }; }) : []));
 
   // ── from above ── the plan panel's two tools (base.js `tools`, as wire.js has its own)
   const try_ = (A, B) => { const q = spanOf(land, A, B); return q ? Object.assign(q, { trial: true, k: 1, seed: 3 }) : null; }, clearAim = () => { if (aim) { undress(aim); aim = null; } }, leave = () => { first = null; clearAim(); if (hot) { tint(hot, null); hot = null; } }, near = (p) => { let b = null, d = 2.5; for (const r of list) { const [s, t] = own(r, p[0], p[1]), e = Math.hypot(t, s < 0 ? s : s > r.long ? s - r.long : 0); if (e < d) { d = e; b = r; } } return b; };
@@ -160,7 +163,7 @@ export function makeBridge(G, had = {}) {
   carry.map && (carry.map.adds = () => list.filter((r) => r.built).flatMap((r) => Array.from({ length: Math.ceil(r.long / 1.5) + 1 }, (_, i, L = Math.ceil(r.long / 1.5)) => { const [x, z] = place(r, r.long * i / L); return { x, z, kind: 10, on: 1 }; })));
 
   return {
-    list, step, above(dt) { now += dt; tool = base?.tool; if (tool !== 'bridge' && tool !== 'unbridge' && (first || aim || hot)) leave(); for (const r of list) if (!r.built && r.mat && r !== hot) r.mat.opacity = 0.6; if (aim?.mat) aim.mat.opacity = 0.75; }, stands: (P) => !!mine(P.pos), meets, deck, hang, drop, get busy() { return !!J; },
+    list, step, above(dt) { now += dt; tool = base?.tool; if (tool !== 'bridge' && tool !== 'unbridge' && (first || aim || hot)) leave(); for (const r of list) if (!r.built && r.mat && r !== hot) r.mat.opacity = 0.6; if (aim?.mat) aim.mat.opacity = 0.75; }, stands: (P) => !!mine(P.pos), meets, low, deck, hang, drop, get busy() { return !!J; },
     aside() { if (!J) return false; end(); return true; }, lay(A, B) { const q = try_(A, B); return q ? (q.ok ? add(q) : q.say) : null; }, get aim() { return aim; }, at: (r, s, t = 0) => at3(r, s, t),
     plain: () => ({ list: list.map(({ id, a, b, long, n, e, sag, ga, gb, of, built, paid, seed }) => ({ id, a, b, long, n, e, sag, ga, gb, of, built, ...(paid ? { paid } : {}), seed })) }),
   };

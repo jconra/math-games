@@ -3,6 +3,7 @@
 //   Its own frame: x to its left, y up from its keel, z ahead, metres; `h` the way it heads (a three.js rotation.y), so x is (cos h, -sin h) and z is (sin h, cos h).
 //   land: { over(x, z): the water's level or -1e9, ground(x, z), runs(x, z) -> { x, z, falls } | null, half }
 import { CANOE as R } from './rules_canoe.js?v=1';
+import { inside } from '../../labs/dino/walk.js?v=5';
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (u) => { u = clamp(u); return u * u * (3 - 2 * u); }, mix = (a, b, k) => a + (b - a) * k, K = R.long;
 // HIS CANOE, measured (its own lengths, times how long it is here): the rim at the middle, the benches' tops and where they are, the floor, and how the keel comes up to its ends
 export const HULL = { rim: [0.079 * K, 0.131 * K], wide: 0.1 * K, half: 0.48 * K, bench: [-0.0895 * K, 0.11 * K], seat: 0.111 * K, floor: 0.0375 * K };
@@ -43,6 +44,14 @@ export function goes(at, dt, push, land, hits = () => 0) {
   const go = (dx, dz) => { if (Math.hypot(dx, dz) < 1e-7) return 1; for (const a of [0, 0.5, -0.5, 1, -1]) { const k = Math.cos(a), c1 = Math.cos(a), s1 = Math.sin(a), x = at.x + (dx * c1 + dz * s1) * k, z = at.z + (dz * c1 - dx * s1) * k; if (ok(x, z, at.h)) { at.x = x; at.z = z; return k; } } return 0; };
   const l = at.v * dt, k = go(Math.sin(at.h) * l, Math.cos(at.h) * l); if (k < 1) at.v *= k ? 1 - (1 - k) * Math.min(1, 4 * dt) : 0.3; if (!go(at.sx * dt, at.sz * dt)) at.sx = at.sz = 0; at.dry = dry; return at;
 }
+
+// ── WHAT IT RUNS INTO ── shapes as labs/dino/walk.js has them: how deep it would be in one of them, lying at x, z and heading h
+export const deepIn = (shapes, x, z, h) => { let m = 0; for (const l of [-1, -0.5, 0, 0.5, 1]) { const [a, c] = place({ x, z, h }, 0, l * (HULL.half - 0.35)); for (const s of shapes) m = Math.max(m, inside(s, a, c, 0.36)[0]); } return m; };
+// A ROPE BRIDGE THAT HANGS TOO LOW stops it. But one it lies under when it is got into (hung over it, or an old game) lets it go, either way, and stops it again from when it is out of it. stops(low, at, anew: got into just now) -> those of them that stop it
+export function makeLow() { const met = new Set(), lets = new Set(); return { stops(low, at, anew = false) { if (anew) { met.clear(); lets.clear(); } for (const s of low) { const under = deepIn([s], at.x, at.z, at.h) > 0.02; if (!met.has(s.id)) { met.add(s.id); if (under) lets.add(s.id); } else if (!under) lets.delete(s.id); } return low.filter((s) => !lets.has(s.id)); } }; }
+// how far it can go on (dir 1) or back (-1) before it meets one, metres, 9: far; and it is slowed as it comes near, not knocked to a stop: only as far as it goes toward it, not along it
+export function roomTo(shapes, at, dir) { for (let d = 0.1; d < 2.95; d += 0.1) if (deepIn(shapes, ...place(at, 0, d * dir), at.h) > 0.02) return d - 0.1; return 9; }
+export function softly(at, dt, shapes) { for (const s of shapes) { const v = Math.abs(at.v), on = Math.abs(Math.sin(at.h - s.heading)), most = v > 0.1 ? (0.08 + 1.1 * roomTo([s], at, Math.sign(at.v))) / Math.max(0.1, on) : 1; if (v > most) at.v -= Math.sign(at.v) * (v - most) * Math.min(1, 25 * dt); } }
 
 // ── STROKES ── one paddler's: which side, where in the stroke (u, 0 to 1), how many on this side; state: 'rest' | 'lift' | 'stroke' | 'over' | 'lay'
 // (dipped, pulled, out: shares of a stroke)
