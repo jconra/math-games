@@ -12,7 +12,7 @@ import { makeOver } from '../../labs/holo-ui/over.js?v=9';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { ask as sumOf, factsOf, FITS, LADDER } from '../../labs/dino/feedsum.js?v=2';
 import { standAt, wayRound, lengthOf } from './offer.js?v=1';
-import { roomFor } from './stops.js?v=13';
+import { roomFor } from './stops.js?v=14';
 import { pockets } from './pens.js?v=2';
 import { makeMount } from './mount.js?v=12';
 import { makeBeastPack } from './beastpack.js?v=8';
