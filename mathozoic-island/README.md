@@ -341,7 +341,7 @@ P is forgotten. `holds` is `true` while there must be no view from above at all 
 3. `model(foot)` gives an Object3D: y 0 is the level it sits at, x across, z deep, **its front toward +z**; `foot.ground(x, z)` is how far the ground lies under that (0 or less): legs go down to it. `load()`, a promise, if a file must
    come first. A mesh with `userData.noLight` is left out of its light; a shared geometry has `geometry.userData.kept`. `round: true` for a drum; `seat: 'middle'` for a low thing that lies with the slope.
    Not on the ground: `seat(b)` gives `{ y, low }`; `allows: ['water']` what must not stop it; `snaps([x, z])` the good place near there, `{ x, z, turn }` (a wheel along a river).
-4. `at(b, obj)` it stands (just built, or the game opened again): lamps, fires. `step(b, dt)` each frame. `gone(b)` it is taken down. `empty(b)` why it cannot be yet, in words, or what else comes back `{ id: n }`. `can(foot)` why it cannot be placed there.
+4. `at(b, obj)` it stands (just built, or the game opened again): lamps, fires. `step(b, dt)` each frame. `gone(b)` it is taken down. `empty(b)` why it cannot be yet, in words, or what else comes back `{ id: n }`: what lies ready AND what was put in and is not finished (a station that works by itself: `holding(b.data)`, `src/batch.js`); it is asked once, then the building is gone. `can(foot)` why it cannot be placed there.
 5. `sign(b, T)`: `T.text` (a second line after `\n`), `T.dull` when it cannot be used, `T.at`; give `false` for no sign. `use(b)`: E or a tap. Leave both out and it is only looked at. `reach` metres.
 6. `b.data` is yours, plain and small: it is in the save (`S.saved()` when it changed). `b.to(x, y, z)` a place of its own in the world, `b.turn` quarter turns, `b.obj` the model.
 7. It makes things: rows in `RECIPES` with `at: 'mine'`, then `makes: 'mine', by: 'hand'` (you put the blows in) or `by: 'time'`, `spot: [x, y, z]` where the thing is made, and `use: (b) => S.page.open(b)`. The page, the question, the stores are done.
@@ -359,6 +359,7 @@ P is forgotten. `holds` is `true` while there must be no view from above at all 
 - **A few whole sections of one thing** (the electric fence): one `uses` a section, each its own id, and they drop out one after another by themselves
 - **Not joined yet, or the page is older**: the `?.` gives undefined, that is: no power. `left()`, `made()`, `used()`, `short(id)` are numbers; `want(id, true)` switches as the board does and is refused when it does not fit
 - **What makes it**: `crank.js` (wound by hand, `winding.js`), `wheels.js` (in a river: where it can stand is `riverspot.js`), `panels.js` (while the sun is up). The numbers of their own are `rules_power.js`
+- **Is it light?** is `sunOf(isle)` (`powersum.js`; `isle.sunHour`), never `isle.hour`: in a friendly game it is always day while the clock runs on
 - **For trying**: `?power=5` puts a battery of 5 on the board; `__game.systems.of.power` is all of it
 ## The radio desk and the way home
 

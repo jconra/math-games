@@ -23,7 +23,7 @@ import { levelHere } from '../../mathwood-valley/src/levels/model.js';
 export const LIST = [
   ['weather', () => import('./weather.js?v=2')],          // (rain, thunderstorms, and what of them is heard)
   ['stations', () => import('./stations.js?v=2')],
-  ['ore', () => import('./ore.js?v=1')],
+  ['ore', () => import('./ore.js?v=2')],
   ['tame', () => import('./tame.js?v=2')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
   ['power', () => import('./power.js?v=2')],
   ['farm', () => import('./farm.js?v=1')],          // berry bushes and fruit trees you plant, and the fruit picked

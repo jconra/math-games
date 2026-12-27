@@ -30,7 +30,7 @@
 //   W.stirUp(id, x, z, len, far), W.stirs.at(...), W.stirStep(dt)   where a sea animal comes up: stir.js, spray.js
 //   W.setTier(t)      Potato: two ripples, the sky, no hills; Normal: three, the hills; Gaming: five, the hills finer
 import * as THREE from 'three';
-import { SKY_GLSL } from './stormsky.js?v=1';
+import { SKY_GLSL } from './stormsky.js?v=2';
 import { makeStirs, MOST, STIR_GLSL } from './stir.js?v=2';
 import { makeSpray } from './spray.js?v=2';
 import { WET, WET_GLSL, RAIN_GLSL } from './wet.js?v=2';

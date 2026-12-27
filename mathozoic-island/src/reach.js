@@ -15,7 +15,7 @@
 import { inside } from '../../labs/dino/walk.js?v=4';
 import { RULES } from './rules.js?v=10';
 import { ITEMS } from '../../labs/holo-ui/logic.js?v=7';
-import './goods.js?v=2';
+import './goods.js?v=3';
 import { isSown } from '../../labs/dino/gather.js?v=4';
 
 export const axeAt = (t) => !!t.wood && !isSown(+t.id.slice(1));
@@ -43,7 +43,8 @@ export function inFront({ me, yaw, things, shapes = [], was = null, S = SEE }) {
     const on = was && was.kind === t.kind && was.id === t.id, [gap, ux, uz] = sideOf(t, me.x, me.z); if (gap > (t.reach ?? S.reach) + (on ? S.more : 0)) continue;
     // (how far round its nearer side is: a wide thing beside you is looked at sooner than a thin one. Water you stand in is all round you)
     const wide = Math.atan2(t.r, Math.max(0.2, gap + t.r)), off = gap < 0.05 && t.kind === 'water' ? 0 : Math.max(0, Math.abs(wrap(Math.atan2(ux, uz) - yaw)) - wide); if (off > S.turn + (on ? 0.2 : 0)) continue;
-    if (gap > 0.3 && shapes.some((s) => !same(s, t) && between2(s, me.x, me.z, me.x + ux * gap, me.z + uz * gap))) continue;
+    // (t.past: the fence it is a piece of, 'f1.': what stands of it does not hide the piece beside it, whose nearest point is in the end of a thick wall: build.js)
+    if (gap > 0.3 && shapes.some((s) => !same(s, t) && !(t.past && String(s.id).startsWith(t.past)) && between2(s, me.x, me.z, me.x + ux * gap, me.z + uz * gap))) continue;
     const far = Math.max(0, gap) + 0.7 * off + (t.last || 0) - (on ? S.keep : 0); if (far < least) { least = far; best = t; }
   }
   return best;
