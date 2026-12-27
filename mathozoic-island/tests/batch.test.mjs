@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/goods.js?v=4';
 import { store, count, weight, fits, add } from '../../labs/holo-ui/logic.js?v=8';
-import { takes, most, works, coming, lying, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, cells, LEAST, undone, holding, some, going } from '../src/batch.js?v=3';
+import { takes, most, works, coming, lying, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, cells, LEAST, undone, holding, some, going, pulled } from '../src/batch.js?v=3';
 import { widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { makeStores } from '../src/stores.js?v=3';
 import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=4';
@@ -47,3 +47,9 @@ test('what is on its way up the beam keeps its room: nothing taken out of a crat
 test('every building\'s name stands whole under its figure on the Build page and touches no other', () => { const room = (250 - 28) / 3 - 6; for (const b of Object.values(BUILDINGS)) { const T = nameOn(b.name, room); assert.equal(T.lines.join(' '), b.name); assert.ok(T.lines.length < 3); for (const t of T.lines) assert.ok(widthOf(t, T.size) <= room, t); } });
 // (2026-12-27: opened again, a still whose log was burning stood still until you came near it: only a queue was asked for)
 test('a station at work goes on far away too: a queue, or a log on the still\'s fire', () => { assert.equal(going({ q: [['iron', 2, 2]] }), true); assert.equal(going({ w: 6, t: 3 }), true); for (const d of [{}, { q: [] }, { w: 0 }, { out: { iron: 3 } }]) assert.equal(going(d), false, JSON.stringify(d)); });
+test('a hand\'s place comes back just as far as the arm lacks', () => {
+  const at = (v, b, p) => Math.hypot(...v.map((x, i) => x + b[i] * p)), b = [0, 0, 1], R = 0.5;
+  for (const v of [[0.05, -0.3, -0.7], [0, -0.45, -0.4], [0.2, -0.2, -0.6]]) { const p = pulled(v, b, R); assert.ok(p > 0, `${v}: ${p}`); assert.ok(Math.abs(at(v, b, p) - R) < 1e-9); assert.ok(at(v, b, p - 0.02) > R); }
+  const near = pulled([0, -0.3, -0.2], b, R); assert.ok(near < 0 && Math.abs(at([0, -0.3, -0.2], b, near) - R) < 1e-9);
+  assert.equal(pulled([0, -0.8, -0.3], b, R), 0.3);
+});
