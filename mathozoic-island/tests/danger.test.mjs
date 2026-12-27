@@ -62,3 +62,11 @@ test('no puddle goes on trembling under the plan', () => {
   const B = src('bigone.js').replace(/^import .*$/gm, '').replace(/export /g, ''), { makeBigOne } = new Function('DANGER', B + '\nreturn { makeBigOne };')(DANGER), said = [], G = { isle: { heightAt: () => 0, weather: { shiver: (k) => said.push(k) } }, sounds: { play() {} }, me: { pos: { x: 0, z: 0 } }, camera: { position: { x: 0, y: 0 }, updateMatrixWorld() {} }, view: { yaw: 0 }, carry: {} };
   const R = makeBigOne(G, { M: {}, runs: () => [], tell() {}, line() {}, safe: () => false, night: () => ({}) }); R.on({ what: 'step', x: 5, z: 0, kg: 6000 }); R.step(0.02); assert.ok(said.at(-1) > 0.5); R.rest(); assert.equal(said.at(-1), 0); const n = said.length; R.rest(); R.step(0.02); assert.equal(said.length, n);
 });
+test('your partner, set down by your bed, lets go of their work before the hours go by; and without a partner at work nothing is missed', async () => {
+  const at = D.indexOf('  async function slept(how) {'), body = D.slice(at, D.indexOf('\n  }', at) + 4), names = ['G', 'M', 'hour', 'left', 'tell', 'C', 'pass', 'vital', 'mate', 'dirty', 'sounds', 'packed', 'fell'], none = () => {};
+  for (const how of ['fell', 'slept']) for (const orders of [true, false]) {
+    const said = [], G = { of: orders ? { orders: { jobs: { breaks: () => said.push('lets go') } } } : {}, saved: none }, mate = { health: 10, down: true };
+    const slept = new Function(...names, body + '\nreturn slept;')(G, { down: none, dismiss: none }, () => 21, { show: none }, none, DANGER, async (h) => { said.push('hours go by'); assert.ok(h > 0); }, { health: 50 }, mate, none, { play: none }, 0, true);
+    await slept(how); assert.deepEqual(said, orders ? ['lets go', 'hours go by'] : ['hours go by']);
+  }
+});
