@@ -12,7 +12,7 @@ import { wireOf } from '../../labs/holo-ui/figure.js?v=5';
 import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
 import { file, real, plank, round } from './kinds.js?v=5';
 import { makePage } from './lightpage.js?v=8';
-import { lieOf, likes, left, warmNow, daysWord, daysToGo, kept, dampOf } from './eggtime.js?v=3';
+import { lieOf, likes, left, warmNow, daysWord, daysToGo, kept, dampOf } from './eggtime.js?v=4';
 import { inside } from '../../labs/dino/walk.js?v=5';
 import { INCUBATOR as R, EGG, DAMP } from './rules_eggs.js?v=3';
 

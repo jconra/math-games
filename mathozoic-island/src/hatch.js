@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
 import { modelFor } from '../../labs/dino/models.js?v=4';
 import { makeShell } from './shell.js?v=2';
-import { lieOf } from './eggtime.js?v=3';
+import { lieOf } from './eggtime.js?v=4';
 import { CUE, stageOf, rock } from './hatchcue.js?v=1';
 import { ghost } from './light.js?v=3';
 import { SHELLED } from './quality.js?v=18';
