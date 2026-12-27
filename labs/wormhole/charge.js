@@ -98,7 +98,7 @@ export function makeCharge({ THREE, held, face, screens = () => {} }) {
   const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3)); cg.setAttribute('color', new THREE.BufferAttribute(cc, 3)); cg.setIndex(ci); const clock = new THREE.Mesh(cg, held(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))); clock.name = 'countdown'; clock.renderOrder = 5;
   let said = ''; function say(words, hold) { const key = words + hold; if (key === said) return false; said = key; S.forEach((s, i) => { const on = s.word ? hold : s.place == null || face.lit(words.replace(/:/g, '')[s.place], s.seg), c = s.word ? face.colours.word : face.colours.clock; for (let q = 0; q < 4; q++) for (let j = 0; j < 3; j++) cc[i * 12 + q * 3 + j] = on ? c[j] : 0; }); cg.attributes.color.needsUpdate = true; return true; }
   say(HELD, true);
-  const E = { group: [glow, clock], glow, clock, done: 0, toGo: null, from: 0, light: 1, reading: HELD,
+  const E = { group: [glow, clock], glow, clock, say, done: 0, toGo: null, from: 0, light: 1, reading: HELD,
     // how many seconds to the flash; null: held
     set(t) { if (t != null && E.toGo == null) E.from = Math.max(t, CHARGE.secs); E.toGo = t; },
     // each frame: -> does the light of the rooms want telling (E.light: what is left of their lamps)

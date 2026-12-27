@@ -32,6 +32,8 @@ import { walkShapes } from './walk.js?v=1';
 import { makeExperiment } from './experiment.js?v=1';
 import { makeProjector } from './projector.js?v=1';
 import { LOW, glassAt } from './oneroom.js?v=2';
+import { ROOMS, WAKE, wakes } from './calm.js?v=2';
+import { makeWaking } from './waking.js?v=1';
 import { SEATS, WAY, WINDOW, DOOR, wayOut } from './places.js?v=3';
 import { on, setTier } from './dials.js?v=3';
 
@@ -124,9 +126,16 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
     DAY.light.value.set(0.96 * t.r, 0.98 * t.g, t.b).multiplyScalar(day); DAY.lean.value.set(sky.way.x, 0, sky.way.z, S.after ? sky.lean : 0);
     const env = (m, out) => { if (m.userData.gain != null) m.envMapIntensity = m.userData.gain * (out ? day : room); };
     for (const [K, sets] of [[SETS, KINDS], [CUTS, [...KINDS, 'leaf']]]) for (const s of sets) for (const m of Object.values(K[s])) env(m, s === 'out');
-    for (const q of cutter.faces) env(q.mesh.material, false); for (const [c, C] of Object.entries(cutter.caps)) env(C.mat, c === 'out'); for (const q of pools) if (hosted) env(q.m.material, true);
+    if (!on) wakeLight(); for (const q of cutter.faces) env(q.mesh.material, false); for (const [c, C] of Object.entries(cutter.caps)) env(C.mat, c === 'out'); for (const q of pools) if (hosted) env(q.m.material, true);
   }
   const WHITE = new THREE.Color(1, 1, 1);
+
+  // ── THE POWER BACK ON AFTER THE EXPERIMENT, a room at a time (calm.js WAKE: how; waking.js: when, and how a lamp catches) ──
+  // lab.power(true) wakes the rooms the ball left, one after another from the control room; (false) and they go dark the same way; { now: true } at once (a saved game).
+  // lab.waking: .level(room) 0 to 1, .on, .busy, and onRoom(id, on) is told as each comes on or goes out. The doors stay as they are: only by hand
+  const waking = makeWaking(ROOMS, (i, k) => { WAKE.uWake.value[i] = k; });
+  for (const k of ['machine', 'rooms']) { wakes(SETS[k].glow, 1 / 0.006, true); wakes(SETS[k].screen, 1 / 0.03); }
+  const wakeLight = () => { const F = YARD.fill; WAKE.uWakeSky.value.setHex(F.sky).multiplyScalar(F.on); WAKE.uWakeLow.value.setHex(F.low).multiplyScalar(F.on); WAKE.uWakeEnv.value = 1 / Math.max(1e-4, 0.16 * (S.after ? sky.level : 1)); };
 
   // ── show: whole or cut, the roof on or off, on the ground or lifted out ──
   const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); ghost.shadowSide = THREE.DoubleSide;
@@ -170,7 +179,7 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
     eyeP.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(STAND.uToPlan.value); PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(root.matrixWorld);
     drawn = seen({ eye: eyeP, pm: PM.elements, ball: S.after ? S.ball : null, roof: S.roof && !all, shut: shutDoor });
     const R = drawn.rooms; for (const z of built.zones) { const [kind, id] = z.id.split(':'); z.group.visible = kind === 'under' ? S.lift : kind === 'top' && !onRoof ? false : OUTSIDE.has(kind) ? drawn.out && (kind === 'front' || !drawn.yard) : kind === 'door' ? R.has(id) || R.has('hall') : R.has(id || kind); }
-    charge.show({ machine: R.has('machine') && !S.after, control: R.has('control'), power: powered }); projector.group.visible = powered && R.has('conf');
+    charge.show({ machine: R.has('machine') && !S.after, control: R.has('control'), power: powered || waking.level('control') > 0.5 }); projector.group.visible = powered && R.has('conf');
     cutter.group.visible = drawn.out; for (const q of pools) q.m.visible = q.open && drawn.out;
     // (where no opening shows the outside, there is none: no sky, no ground, no sun, so not one dot of it gets in at a seam)
     if (hosted) { world.sky.mesh.visible = world.ground.visible = drawn.out && !S.after; footing.group.visible = world.bit.visible = drawn.out && S.after && !S.lift; }
@@ -214,7 +223,7 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
 
   // ── before and after, for a game ──
   function setAfter(after) {
-    if (S.after !== after) { S.after = after; asked.clear(); kept.clear(); charge.set(null); charge.step(9, 0); if (hosted) setDoors(built.doors, 0); }
+    if (S.after !== after) { S.after = after; waking.set(false, { now: true }); asked.clear(); kept.clear(); charge.set(null); charge.step(9, 0); if (hosted) setDoors(built.doors, 0); }
     if (!after) S.lift = false; show(); if (joined) join(); around(after);
   }
   const experiment = makeExperiment({ swap: () => setAfter(true) });
@@ -236,8 +245,11 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
     // the machine charges: seconds still to the flash (5 and less: it climbs; a little more: the clock is run down to them), or null: held. Told each frame
     charge(toFlash = null) { charge.set(S.after ? null : toFlash); }, get charged() { return charge.done; }, get reading() { return charge.reading; }, get lamps() { return charge.light; },
     // what the conference room's projector shows: a texture, over the last in so many seconds, or null: the countdown again. dim(k): the rooms' lamps, 1 to LOW
+    // the power back on after the experiment (above). hour: what the countdown clock shows then, the island's own hour, 0 to 24
+    waking, power(on, o) { waking.set(on, o); }, tell(hour) { const h = Math.floor(hour) % 24, m = Math.floor(hour * 60) % 60, two = (n) => String(n).padStart(2, '0'); charge.say(`${two(h)}:${two(m)}:00`, false); },
+    awake(p) { v1.copy(p).applyMatrix4(STAND.uToPlan.value); const r = S.after ? roomAt(v1.x, v1.z) : null; return r ? waking.level(r.id) : 0; },
     projector, slide(texture = null, secs = 0.6) { projector.show(texture || kitTextures().screen.map, texture ? { secs } : { ...COUNT, secs }); }, get low() { return low; }, dim(k) { k = Math.max(LOW, Math.min(1, k)); if (k === low) return; low = k; if (powered) SETS.rooms.glow.color.setScalar(glassAt(low)); lightIn(); },
-    clock(dt, eye) { KU.time.value += dt; projector.step(dt); if (charge.step(dt, KU.time.value)) lightIn(); if (hosted && S.after) return; eye0.position.copy(eye).applyMatrix4(STAND.uToPlan.value); world.sky.update(eye0, dt); },      // (the kit's screens, the clouds, the dome round the eye)
+    clock(dt, eye) { KU.time.value += dt; if (S.after) waking.step(dt); projector.step(dt); if (charge.step(dt, KU.time.value)) lightIn(); if (hosted && S.after) return; eye0.position.copy(eye).applyMatrix4(STAND.uToPlan.value); world.sky.update(eye0, dt); },      // (the kit's screens, the clouds, the dome round the eye)
     // the page's exposure (every time it changes)
     exposure(e) { STAND.uGain.value = EXPOSURE / e; STAND.uPage.value = e / EXPOSURE; },
     // the page's hour: sun: the way to the sun (a unit vector, the world's); level: how bright the day is, 0 to 1 (left out: by the sun's height); colour: of its light
