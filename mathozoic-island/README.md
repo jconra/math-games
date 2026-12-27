@@ -157,6 +157,8 @@ you and the thing you work on, never over your head and hands, at every station 
 - **On a phone on its side** (lower than 560 and wider than high: `lowOf` in `labs/holo-ui/low.js`) what you carry, Make, your animals, the eggs, the settings and "Tell us" each have a shape of their own, as
   wide as the screen: no word under 9 points, nothing to press under 44, tabs a thumb high and an x to shut it. With the browser's own bar over it (340 high) the parts stand closer before they get smaller.
   What the thumbs do is a tab of the settings there. A new page beside them (`lightpage.js` `makePage`) paints by `P.low` for that shape; `tests/low.test.mjs` holds the sizes
+- **What hangs in the room, on a phone on its side**: the power board (`across` in `powerboard.js`) and the radio desk's page (`low` in `homepage.js`, `small()` in `home.js`) are as wide as the screen there too (`lowOf` with `{ top: 0, high: 364 }`: they have no tabs).
+  Your partner's order sheet has wider squares and says why they can't on two lines (`short` in `ordersheet.js`). The question card may there cover some of you rather than be small (`LEAST` in `labs/holo-ui/ask.js`), and its little crosses answer a thumb 44 points wide
 - **The first time something is in your pack**, and whenever it is full, a line says which key opens it; opened when full, the heaviest thing is chosen already. What you have just put
   down comes last among the things at hand until you step away from it, so the tree you made room for is still the one E chops
 - **The card hangs beside you and the thing**, over neither; the line, the bar and the help line keep off it, and off each other

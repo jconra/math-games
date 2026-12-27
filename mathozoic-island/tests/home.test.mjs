@@ -136,3 +136,7 @@ test('the can of paint finds the fences: by the calls the island gives, and by t
   const src = readFileSync(new URL('../src/homegifts.js', import.meta.url), 'utf8'), isle = readFileSync(new URL('../../labs/dino/island.js', import.meta.url), 'utf8'), api = readFileSync(new URL('../../labs/dino/fencing.js', import.meta.url), 'utf8'), work = readFileSync(new URL('../../labs/dino/fencework.js', import.meta.url), 'utf8');
   assert.ok(!/isle\.fencing/.test(src), 'the island has no such name'); assert.match(src, /isle\.fence\?\.runs\(\)\.length/); assert.match(isle, /fence: fencing\.api/); assert.match(api, /runs: \(\) => \[/); const line = src.match(/const a = '([^']+)';/)[1]; assert.ok(work.includes(line)); assert.match(src, /userData\?\.program === 'fence'/, 'by the name the fence gives itself: its key is another once the rain is put into it'); assert.match(work, /userData\.program = 'fence'/);
 });
+
+test('"Write your own" by thumb: the box keeps the keys, though the tap\'s own mouse press comes after it', () => {
+  const src = readFileSync(new URL('../src/home.js', import.meta.url), 'utf8'), down = src.slice(src.indexOf("canvas.addEventListener('pointerdown'"), src.indexOf("// ── with everyone else's ──")); assert.match(down, /press\(h\.r\.opt\); if \(typing != null\) e\.preventDefault\(\)/); assert.match(down, /e\.preventDefault\(\); box\.focus/);
+});
