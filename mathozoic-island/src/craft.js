@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { makeMaking, AN, nameOf } from '../../labs/holo-ui/make.js?v=3';
 import { Assembly, pieceGeo } from '../../labs/holo-ui/things.js?v=2';
 import { modelOf } from '../../labs/holo-ui/items.js?v=5';
-import { SETS, units, there } from '../../labs/holo-ui/recipes.js?v=1';
+import { SETS, units, there } from '../../labs/holo-ui/recipes.js?v=2';
 import { ITEMS, count, bestTool } from '../../labs/holo-ui/logic.js?v=7';
 import { askHis } from '../../labs/holo-ui/histools.js?v=1';
 import { STAND } from '../../pi-nebula/src/player.js';
@@ -23,7 +23,7 @@ import { RULES } from './rules.js?v=9';
 import { CHOSEN, LOOSE, next, wants, goesIn, back } from './parts.js?v=2';
 import { roomFor } from './stops.js?v=9';
 import { watchFrom } from './reach.js?v=9';
-import { makeSum } from './makesum.js?v=1';
+import { makeSum } from './makesum.js?v=2';
 import { makePicking, figureOf } from './loose.js?v=2';
 import { lieMaterial } from './lie.js?v=2';
 
@@ -149,7 +149,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   // ── the keys, before anything else has them ──
   function keys() {
     if (input.tap(R.key)) { if (K.up || goal) shut(); else if (may() && !carry.map?.open) { if (way === 'A' || !carry.open) start(); else if (page1()) pressedOn(K.chosen); else list(); } }
-    if (page1() && !K.up) { if (input.tap('KeyE') | input.tap('Enter')) pressedOn(K.chosen); for (const k of ['ArrowDown', 'ArrowUp', 'KeyS', 'KeyW']) if (input.tap(k)) K.ways.A.press(k); }
+    if (page1() && !K.up) { if (input.tap('KeyE') | input.tap('Enter')) pressedOn(K.chosen); for (const k of ['ArrowDown', 'ArrowUp', 'KeyS', 'KeyW']) if (input.tap(k) && K.ways.A.press(k)) carry.own.dirty(); }          // (its words and its frame are drawn again with the thing: they are told of a choice only by the way that is in use)
     if (!K.up) return; const go = input.tap('KeyE') | input.tap('Enter'); if (go && !K.asking && !K.job && gather.math) K.start(); if (way !== 'A') input.tap('KeyV');          // (down on one knee the view stands behind you: V waits till you are up)
     if (K.asking) return; if (way !== 'A' && !carry.open && input.tap('Escape')) { shut(); return; } if (K.job && way === 'A' && input.tap('Escape')) { shut(); return; } if (K.X.list.length > 1) for (let i = 1; i <= K.X.list.length; i++) if (input.tap('Digit' + i) | input.tap('Numpad' + i)) K.press('Digit' + i);
   }

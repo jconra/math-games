@@ -7,7 +7,7 @@
 //                                  (The fences are known already.) -> a call that takes it away again
 import { looseSteps, onBar, THICK } from './loose.js?v=2';
 import { makeLoosework } from './loosework.js?v=2';
-import { BUILT, on } from './dials.js?v=5';
+import { BUILT, on } from './dials.js?v=6';
 
 export function makeLying({ L, land, group, renderer, store, heightAt, options, fences = () => [], onTrouble = () => {} }) {
   const offs = []; let planted = null, S = null, W = null, thick = options.thick || THICK, glint = !!options.glint;
