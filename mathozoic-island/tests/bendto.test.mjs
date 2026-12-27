@@ -1,0 +1,5 @@
+// Bending to something with both hands (src/bendto.js): down at the knees to the ground, a lean to a table; the hands get there either way.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { bendTo, KNEES } from '../src/bendto.js?v=1';
+const body = { hs: 0.93, sh: 0.5, sx: 0.18, a: 0.45, b: 0.44, u: 0.29, f: 0.27, ft: 0.04 };
+test('to a table you lean, the knees hardly bent; to the ground you go down', () => { const t = bendTo(body, { x: 0.18, y: 0.78, z: 0.6 }), g = bendTo(body, { x: 0.18, y: 0.05, z: 0.35 }); assert.ok(t.drop < 0.2 && t.lean > 0.2, `table: down ${t.drop.toFixed(2)}, lean ${t.lean.toFixed(2)}`); assert.ok(g.drop > 0.3, `ground: down ${g.drop.toFixed(2)}`); assert.ok(t.reach <= 0.93, 'the hands get there'); });
+test('in between it goes over smoothly', () => { let was = null; for (let y = KNEES.low - 0.1; y < KNEES.high + 0.1; y += 0.02) { const q = bendTo(body, { x: 0.18, y, z: 0.5 }); if (was) assert.ok(Math.abs(q.drop - was.drop) < 0.16 && Math.abs(q.lean - was.lean) < 0.2, y.toFixed(2)); was = q; } });

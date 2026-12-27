@@ -2,7 +2,7 @@
 // the lab with you, lying down against you when you stand long; to you at a run when something that hunts is near. You crouch to feed it from your hand and to stroke it. Its growing is the simulation's own, by its food; the page only
 // makes a newborn small enough to have been in its egg, and lets it out to its true size over its first day. Grown past a baby's size it goes with you as any animal of yours does (tame.js).
 //   const B = makeBabies(G, { S, L, home() })      S: tame.js's; L: lift.js's
-//   B.hold(id, q, size)  hatch.js has it: it is where q says      B.size(id, k)      B.wet(id, k)      B.free(id)  at your heels from now on      B.list      B.get(id)      B.first(kind), B.tight(kind), B.hatchLong(kind), B.tall(kind), B.lies(kind)   how small, how long, how tall
+//   B.hold(id, q, size)  hatch.js has it: it is where q says      B.size(id, k)      B.wet(id, k)      B.inside(id, on)  in its shell (coat.js)      B.free(id)  at your heels from now on      B.list      B.get(id)      B.first(kind), B.tight(kind), B.hatchLong(kind), B.tall(kind), B.lies(kind)   how small, how long, how tall
 //   B.feed(id), B.stroke(id), B.job, B.before(dt, o, push), B.hands(dt), B.step(dt), B.plain()
 import * as THREE from 'three';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=7';
@@ -82,7 +82,7 @@ export function makeBabies(G, { S, L, had = {}, last = {} }) {
 
   const B = {
     first, tight: (kind) => SIZES[kind].tight, hatchLong: (kind) => SIZES[kind].long, tall: (kind) => SIZES[kind].tall, lies: (kind) => SIZES[kind].lies, list: K, get: (id) => K.get(id), get job() { return J; }, get afraid() { return afraid; }, get shown() { return shown; }, feed: (id) => begin('feed', id), stroke: (id) => begin('stroke', id), end, step, grown: null,
-    hold(id, q, k) { const r = K.get(id) || start(id, q); r.q = q; r.held = true; r.age = 0; T.small(id, k); T.lead(id, () => r.q); return q; }, size(id, k) { T.small(id, k); }, wet(id, k) { const r = K.get(id); if (r) r.wet = k; }, free(id) { const r = K.get(id); if (!r) return; r.held = false; r.age = 0; r.feet = BABY.feet; r.H.leap(r.q.x, r.q.z, r.q.h); r.pos.set(r.q.x, isle.heightAt(r.q.x, r.q.z), r.q.z); r.q.play = null; r.q.off = false; r.q.y = undefined; r.was = 0; },
+    hold(id, q, k) { const r = K.get(id) || start(id, q); r.q = q; r.held = true; r.age = 0; T.small(id, k); T.lead(id, () => r.q); return q; }, size(id, k) { T.small(id, k); }, wet(id, k) { const r = K.get(id); if (r) r.wet = k; }, inside(id, on) { K.get(id)?.coat.inside(on); }, free(id) { const r = K.get(id); if (!r) return; r.held = false; r.age = 0; r.feet = BABY.feet; r.H.leap(r.q.x, r.q.z, r.q.h); r.pos.set(r.q.x, isle.heightAt(r.q.x, r.q.z), r.q.z); r.q.play = null; r.q.off = false; r.q.y = undefined; r.was = 0; },
     // before you are walked: you stand, turned to it, while you are at it
     before(dt, o, push) { if (!J) return null; if (push || carry.open || input.tap('Escape')) { end(); return null; } const r = K.get(J.id); if (!r) return null; const yaw = Math.atan2(r.q.x - me.pos.x, r.q.z - me.pos.z), turn = J.state === 'come' && J.t < 0.6 && Math.abs(wrap(yaw - me.heading)) > 0.5; look(dt, yaw); return { ...o, move: NONE, run: false, yaw: me.heading, face: turn || me.turning?.on ? yaw : null }; },
     // your hands: the left held low under its nose; the right along its back
