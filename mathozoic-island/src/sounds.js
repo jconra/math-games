@@ -88,7 +88,7 @@ export function airOf(e) { const k = Math.max(0, Math.min(1, (6 - e) / 12)); ret
 export const throughDoor = (inside, door) => (inside ? 0.22 + 0.78 * Math.min(1, door * 1.4) : 1);
 
 const VOLUME = 0.8;
-export function makeSounds({ you = 'man', log = false } = {}) {
+export function makeSounds({ you = 'man', log = false, loud = 1 } = {}) {
   let partner = you === 'man' ? 'WOMAN' : 'MAN'; const nameOf = (S) => (typeof S.patch === 'function' ? S.patch(partner) : S.patch);
   let E = null, ctx = null, master = null, echoIn = null, ready = false, waking = false; const live = new Set(), said = [], ears = { x: 0, y: 0, z: 0, rx: 1, ry: 0, rz: 0 }, missing = new Set();
   // (the engine's own code is fetched as the page loads; its context only at the first touch)
@@ -97,7 +97,7 @@ export function makeSounds({ you = 'man', log = false } = {}) {
   async function wake() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return; } if (waking) return; waking = true; await engine; if (!E) return;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ctx = new AC(); ctx.resume?.().catch(() => {});
-    master = ctx.createGain(); master.gain.value = VOLUME * VOLUME; master.connect(ctx.destination); const room = ctx.createConvolver(); room.buffer = E.makeImpulse(ctx, 1.6, 3.2); room.connect(master); echoIn = ctx.createGain(); echoIn.connect(room);
+    master = ctx.createGain(); master.gain.value = (VOLUME * loud) ** 2; master.connect(ctx.destination); const room = ctx.createConvolver(); room.buffer = E.makeImpulse(ctx, 1.6, 3.2); room.connect(master); echoIn = ctx.createGain(); echoIn.connect(room);
     // (the recorded lines had now, and each sound that takes a moment to make the first times made and let go unheard, one a frame)
     const later = new Set(Object.values(SOUNDS).filter((q) => q.later).map(nameOf)), lines = new Set(Object.values(SOUNDS).filter((q) => q.voice).map(nameOf)), names = [...Object.values(SOUNDS).map(nameOf), ...Object.values(UNDERFOOT)].filter((n) => { if (has(n)) return true; if (!later.has(n)) console.error('sounds: no Sound Lab patch ' + n); return false; });
     ready = true; for (const n of names) E.loadPatchClips(ctx, E.PATCH_PRESETS[n]);
@@ -131,6 +131,8 @@ export function makeSounds({ you = 'man', log = false } = {}) {
   let charging = null; const air = { day: null, night: null }, kept = new Map();
   const S = {
     hush: 1,          // (how much of the animals and of the island's air is heard over the rain: weather.js)
+    // (how loud everything is, 0 to 1 and a little over: the settings page. In a twelfth of a second, so that it does not click)
+    set loud(v) { loud = Math.max(0, v); if (master) master.gain.setTargetAtTime((VOLUME * loud) ** 2, ctx.currentTime, 0.04); }, get loud() { return loud; },
     get heard() { return ready && !!ctx && ctx.state === 'running'; }, get partner() { return partner; },
     // (somebody else goes with you after all, picked on the slides: they speak in their own voice, and its lines are had now)
     goesWith(you) { const was = partner; partner = you === 'man' ? 'WOMAN' : 'MAN'; if (partner !== was && ready) for (const q of Object.values(SOUNDS)) if (typeof q.patch === 'function' && has(nameOf(q))) E.loadPatchClips(ctx, E.PATCH_PRESETS[nameOf(q)]); },

@@ -7,7 +7,7 @@
 // Slice 6: the stones of a place where ore is dug (ore.js) are a set of their own, `only` theirs, that wears a seam more (`ore`: orework.js oreLook). They do not split.
 //   B.update(dt, camera);  B.near(x, z, r) -> { boulders, pieces };  B.split(n) -> the handle or null;  B.clear(n, secs);  B.setSeen({ px, fine });  B.seat(ground)
 import * as THREE from 'three';
-import { wetThing } from './wet.js?v=1';
+import { wetThing } from './wet.js?v=2';
 import { shapes, shapeSteps, SHAPES, LEVELS, stoneSteps, footOf, breakSteps, Tumble } from './rock.js?v=3';
 import { rockId } from './gather.js?v=4';
 import { colours, SHADE_GLSL } from '../erosion/rocklook.js?v=1';

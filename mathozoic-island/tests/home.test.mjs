@@ -70,3 +70,9 @@ test('the view stays on your own side of the skin: at home it never goes back in
   }
   assert.equal(sideOf([0, 1.6, -16], [0, 1.9, -18], c, r, -1, 0.25), 1); assert.equal(sideOf([0, 1.6, -9], [0, 1.9, -7], c, r, 1, 0.25), 1); assert.equal(sideOf([2, 1.6, -11], [2, 1.6, -11], c, r, 1, 0.25), 1);
 });
+
+test('what home asks for and what it sent is used where it is: only the desk opens the desk\'s page', () => {
+  const src = readFileSync(new URL('../src/home.js', import.meta.url), 'utf8'), use = src.slice(src.indexOf('  function use(t) {'), src.indexOf('// ── words of your own ──')), first = use.split('\n')[1]; assert.match(first, /t\.job \|\| t\.gift\) return jobs\.use\(t\)/); assert.ok(use.indexOf('jobs.use(t)') < use.indexOf('page()'), 'before anything of the desk');
+  // (and every kind of thing the jobs and the gifts put before you says which of the two it is)
+  for (const f of ['homejobs.js', 'homegifts.js']) for (const m of readFileSync(new URL('../src/' + f, import.meta.url), 'utf8').matchAll(/out\.push\(\{([^}]*)\}/g)) assert.match(m[1], /\b(job|gift): /, f);
+});
