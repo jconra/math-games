@@ -5,7 +5,7 @@
 //   (on the slides that ask who you are the places are pickpaint.js's own)
 //   state: { chosen, lit, fixed, share, ready, nr, of, back, touch, look, pick }
 import { HINTS } from './slides.js?v=2';
-import { paintPick } from './pickpaint.js?v=1';
+import { paintPick } from './pickpaint.js?v=2';
 export const SHEET = [1600, 800];
 const [W, H] = SHEET, FONT = '"Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif', TAU = Math.PI * 2;
 export const LOOKS = {

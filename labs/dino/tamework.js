@@ -2,7 +2,7 @@
 // mark of light (tamemark.js), each loaded when it is first wanted. Nothing is made till there is something to draw.
 //   const W = makeTameWork({ group, heightAt, say })      W.update(dt, camera, foods, trough, mark)      foods: [{ kind, x, y, z, n, first }]; mark: { x, y, z, trust } | null
 import * as THREE from 'three';
-import { hash01 } from './driver.js?v=6';
+import { hash01 } from './driver.js?v=7';
 // a berry's size (metres), the most drawn in all, and at most in a hand, in a heap, in the trough; how high the trough's berries lie, how wide they spread
 export const BERRY = { r: 0.024, most: 100, hand: 9, heap: 24, trough: 60, rim: 0.38, spread: 0.17 };
 export function makeTameWork({ group, heightAt, say = () => {} }) {

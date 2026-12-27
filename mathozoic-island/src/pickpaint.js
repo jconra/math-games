@@ -4,7 +4,7 @@
 //   paintPick(kit, slide, st) -> nothing: it lays its places with kit.area(what, x, y, w, h). what: { go: id }, 'take', { tone: k }, { head: 1 | -1 }, { hair: 1 | -1 }, { set: 'head' | 'hair', to: id }, 'names', { name: 'Sam' }, 'box', 'done', { tab: 'hair' }
 //   st.pick: { P (pick.js), picture(id, look) -> something drawImage takes, or null while it is fetched, beside: the person themselves is seen beside the sheet, typing: what
 //   is in the box, or null, layout: 'A' | 'B' | 'C', tab, keys: say which keys do what }
-import { toneOf } from './cast.js?v=1';
+import { toneOf } from './cast.js?v=2';
 export const LAYOUTS = ['A', 'B', 'C'];
 export function paintPick(kit, S, st) {
   const { g, L, text, fits, area, W } = kit, { P, picture, beside, typing = null, tab = 'hair', keys = false } = st.pick, layout = LAYOUTS.includes(st.pick.layout) ? st.pick.layout : 'A', bright = L === kit.LOOKS.B;

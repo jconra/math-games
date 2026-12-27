@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { PARTNER } from './people.js?v=7';
 import { heightAt, SPOT } from './stage.js?v=5';
-import { makeOver, FAR } from './over.js?v=3';
-import { makeHungry } from './hungry.js?v=3';
+import { makeOver, FAR } from './over.js?v=4';
+import { makeHungry } from './hungry.js?v=4';
 
 export { FAR };
 

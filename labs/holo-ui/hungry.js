@@ -11,7 +11,7 @@ import { drawFrame, glow, INK } from './frame.js?v=1';
 import { write } from './type.js?v=2';
 import { hungerWord, pace } from './logic.js?v=7';
 import { faceYaw } from './inventory.js?v=7';
-import { pxAt } from './prompt.js?v=3';
+import { pxAt } from './prompt.js?v=4';
 
 export function makeHungry(parent) {
   let word = '', food = -1, now = 100; const V = new THREE.Vector3();

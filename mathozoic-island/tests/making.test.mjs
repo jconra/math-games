@@ -8,7 +8,7 @@ import { store, add, count, weight, bestTool, ITEMS, ORDER } from '../../labs/ho
 import { tooThick } from '../src/reach.js?v=7';
 import { tidy } from '../src/save.js?v=4';
 import { makeSum, stepFor } from '../src/makesum.js?v=1';
-import { LADDER } from '../../labs/holo-ui/making.js?v=1';
+import { LADDER } from '../../labs/holo-ui/making.js?v=2';
 
 const pack = (list = []) => store(RULES.carry.pounds, RULES.carry.slots, list), here = { at: { x: 1, y: 2, z: 3 } };
 

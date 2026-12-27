@@ -8,7 +8,7 @@
 //   WHERE THERE IS ROOM to kneel: stand(), below. Level enough under you and under the parts, nothing standing there, no water, clear of the lab's walls; else a step or two off
 //   AN ANIMAL big enough to knock you over, coming near, ends the kneeling: the parts are back in the pack (rules.js make.animal)
 import * as THREE from 'three';
-import { makeMaking, AN, nameOf } from '../../labs/holo-ui/make.js?v=1';
+import { makeMaking, AN, nameOf } from '../../labs/holo-ui/make.js?v=2';
 import { Assembly, pieceGeo } from '../../labs/holo-ui/things.js?v=1';
 import { modelOf } from '../../labs/holo-ui/items.js?v=4';
 import { SETS, units, there } from '../../labs/holo-ui/recipes.js?v=1';
@@ -16,10 +16,10 @@ import { count } from '../../labs/holo-ui/logic.js?v=7';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
 import { levelHere } from '../../mathwood-valley/src/levels/model.js';
-import { RULES } from './rules.js?v=7';
+import { RULES } from './rules.js?v=8';
 import { CHOSEN, LOOSE, next, wants, goesIn, back } from './parts.js?v=1';
 import { roomFor } from './stops.js?v=8';
-import { watchFrom } from './reach.js?v=7';
+import { watchFrom } from './reach.js?v=8';
 import { makeSum } from './makesum.js?v=1';
 import { makePicking, figureOf } from './loose.js?v=1';
 import { lieMaterial } from './lie.js?v=1';

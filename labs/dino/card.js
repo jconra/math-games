@@ -3,8 +3,8 @@
 // same card to both pages). Only the buttons differ: Follow keeps the 3D camera on the animal, and Let go stops.
 import { formName } from '../ecosystem-rt/real.js?v=35';
 import { el, chip, row, group } from '../ecosystem-rt/ui.js?v=34';
-import { DOING } from '../ecosystem-rt/animals.js?v=36';
-import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW, WHY_LIE_UP, WHY_TO_LIE, WHY_SLIP_AWAY, WHY_LEAVE, WHY_SPREAD, WHY_LEAVE_BODY, WHY_WARY, WHY_JOIN, WHY_EDGE, WHY_HERD_GO, WHY_DARE_LEAVE, WHY_DARE_STAY, WHY_HERD_FOLLOW, WHY_GROUP_UP, WHY_PACK_FIRST, WHY_PACK_WATER, WHY_PACK_BODY, WHY_PACK_WAIT, WHY_PACK_DRINK, WHY_FLED_BACK, WHY_PACK_SHOW, WHY_GAVE_PACK, WHY_TURN_PACK, WHY_LEAVE_TWO, WHY_WITH_SIB, WHY_GATHER, WHY_GATHER_JOIN, WHY_DRIVE, WHY_CATCH, WHY_WADE_IN, WHY_IN_WATER, WHY_BY_WATER, WHY_TOO_DEEP, WHY_COME_OUT, packWords } from '../ecosystem-rt/behaviour.js?v=36';
+import { DOING } from '../ecosystem-rt/animals.js?v=37';
+import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW, WHY_LIE_UP, WHY_TO_LIE, WHY_SLIP_AWAY, WHY_LEAVE, WHY_SPREAD, WHY_LEAVE_BODY, WHY_WARY, WHY_JOIN, WHY_EDGE, WHY_HERD_GO, WHY_DARE_LEAVE, WHY_DARE_STAY, WHY_HERD_FOLLOW, WHY_GROUP_UP, WHY_PACK_FIRST, WHY_PACK_WATER, WHY_PACK_BODY, WHY_PACK_WAIT, WHY_PACK_DRINK, WHY_FLED_BACK, WHY_PACK_SHOW, WHY_GAVE_PACK, WHY_TURN_PACK, WHY_LEAVE_TWO, WHY_WITH_SIB, WHY_GATHER, WHY_GATHER_JOIN, WHY_DRIVE, WHY_CATCH, WHY_WADE_IN, WHY_IN_WATER, WHY_BY_WATER, WHY_TOO_DEEP, WHY_COME_OUT, packWords } from '../ecosystem-rt/behaviour.js?v=37';
 // (round eighteen: going to lie up, slipping away from raptors, leaving for good, moving apart from a crowd of its kind)
 const DOING18 = { [WHY_LIE_UP]: 'lying up', [WHY_TO_LIE]: 'going to lie up', [WHY_SLIP_AWAY]: 'slipping away', [WHY_LEAVE]: 'leaving for good', [WHY_SPREAD]: 'moving apart', [WHY_LEAVE_BODY]: 'leaving the body', [WHY_WARY]: 'moving away from hunters', [WHY_JOIN]: 'looking for its own', [WHY_EDGE]: 'trying the herd\'s edge', [WHY_HERD_GO]: 'going to a herd with young',
   [WHY_DARE_LEAVE]: 'leaving the body: it dares no more', [WHY_DARE_STAY]: 'eating: it dares to', [WHY_HERD_FOLLOW]: 'following the herd', [WHY_GROUP_UP]: 'going back to its pack',

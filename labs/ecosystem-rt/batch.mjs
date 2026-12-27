@@ -10,11 +10,11 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeSim } from './sim.js?v=38';
+import { makeSim } from './sim.js?v=39';
 import { TPY } from './world.js?v=35';
 import { setPath } from './settings.js?v=36';
 import { SPECIES } from './species.js?v=36';
-import { CAUSES } from './behaviour.js?v=36';
+import { CAUSES } from './behaviour.js?v=37';
 import { logCsv } from './runlog.js?v=36';
 import { loadLand } from './island.js?v=34';
 import { settingsWith } from './settings.js?v=36';

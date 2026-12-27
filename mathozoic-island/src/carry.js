@@ -25,15 +25,15 @@ import { STAND } from '../../pi-nebula/src/player.js';
 import { store, add, count, fits, toolsIn, paceOf, ITEMS } from '../../labs/holo-ui/logic.js?v=7';
 import { makeInventory, ownWrist } from '../../labs/holo-ui/inventory.js?v=7';
 import { makeBeam, fitHud, film } from '../../labs/holo-ui/beam.js?v=7';
-import { makeHungry } from '../../labs/holo-ui/hungry.js?v=3';
+import { makeHungry } from '../../labs/holo-ui/hungry.js?v=4';
 import { figureOf, toolMesh } from '../../labs/holo-ui/figure.js?v=2';
 import { solidMaterial } from '../../labs/holo-ui/items.js?v=4';
 import { Grip } from '../../labs/holo-ui/grip.js?v=3';
 import { Panel } from '../../labs/holo-ui/holo.js?v=4';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=2';
-import { RULES } from './rules.js?v=7';
+import { RULES } from './rules.js?v=8';
 import { makeNeeds, slowed, gait } from './needs.js?v=1';
-import { makeGround } from './ground.js?v=2';
+import { makeGround } from './ground.js?v=3';
 import { makeShade } from './light.js?v=3';
 // (picking up and making: the sticks and vines are things of the pack, and the axe looks as it is made, from before the pack is opened: parts.js, made.js)
 import './made.js?v=1';

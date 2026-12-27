@@ -6,8 +6,8 @@ import * as THREE from 'three';
 import { chopsFor, swingsFor, woodFrom, bestTool, room } from './logic.js?v=7';
 import { logModel, modelOf, solidMaterial } from './items.js?v=4';
 import { heightAt } from './stage.js?v=5';
-import { makePrompt } from './prompt.js?v=3';
-import { makeAsk } from './ask.js?v=2';
+import { makePrompt } from './prompt.js?v=4';
+import { makeAsk } from './ask.js?v=3';
 
 export function makeChop(A) {
   // ── the prompt ── (prompt.js; the thing it belongs to is where it hangs)

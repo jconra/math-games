@@ -7,7 +7,7 @@
 //   const low = makeLieLow({ info: (model) => clips.json's clip list of it })
 //   each frame, before the driver's step, for each animal: low.goes(id, isLow, speed, crowd.drivers.get(id))
 //   and after it: pose = low.step(id, isLow, model, pose, dt)   pose: the driver's answer { a: { clip, t, w, loop }, b, ... }
-import { STILL, TRAVEL } from './driver.js?v=6';
+import { STILL, TRAVEL } from './driver.js?v=7';
 const ASLEEP = new Set(['Sleep', 'Curl']), DOWN = 'LieDown';
 export const WAKE = 0.6;     // s: from its head down asleep to its head up, and back
 export const WATCH = 2;      // s: done lying low but still down, it keeps its head up this long before it sleeps (most get up sooner)
