@@ -20,7 +20,7 @@ const gradeOf = (s) => P.levels[Math.max(0, at(s.id))].grade + (s.placed ? s.int
 export function stepOf(player) { levelsOf(player); return isMet(player, ID) ? gradeOf(stateOf(player, ID)) : PLACE_OF.tree.levels.find((l) => l.id === levelHere(player, PLACE_OF.tree.id))?.grade ?? 0; }
 export const finding = (player) => !isPlaced(player, ID);
 export function heard(player, point, right, now = Date.now()) {
-  const s = meet(player, now), g = gradeOf(s), i = at(s.id), under = g - point; if (!right && point > g + NEAR) return; const from = under <= NEAR ? i : Math.max(0, i - (under <= 2 * NEAR ? 2 : 3)); if (from === i && under > NEAR) return; recordLevel(player, ID, { right, level: P.levels[from].id, now });
+  const s = meet(player, now), g = gradeOf(s), i = at(s.id), under = g - point, near = s.placed ? NEAR : YEAR; if (!right && point > g + NEAR) return; const from = under <= near ? i : Math.max(0, i - (under <= 2 * NEAR ? 2 : 3)); if (from === i && under > near) return; recordLevel(player, ID, { right, level: P.levels[from].id, now });
 }
 export function bring(player, kind, now = Date.now()) {
   const Q = PLACE_OF[kind]; if (!Q) return; const g = stepOf(player), met = isMet(player, Q.id), s = met && stateOf(player, Q.id); if (met && (s.placed || s.keep || s.base?.phase !== 'climb')) return; const i = Q.levels.findIndex((l) => l.id === levelHere(player, Q.id)); let k = i; while (k + 1 < Q.levels.length && Q.levels[k + 1].grade <= g + 0.05) k++; if (k > i) setLevelAt(player, Q.id, Q.levels[k].id, { placed: false, now });

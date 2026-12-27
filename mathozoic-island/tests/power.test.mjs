@@ -42,7 +42,7 @@ test('alike ones together; older ones see watts', () => {
 // ---- the questions ----
 const BOARDS = [];
 for (const m of [{ crank: 1 }, { wheel: 4 }, { wheel: 4, crank: 1 }, { wheel: 4, wheel2: 4 }, { wheel: 4, wheel2: 4, solar: 2 }, { goodwheel: 10, wheel: 4 }, { goodwheel: 10, goodwheel2: 10, wheel: 4, solar: 2, solar2: 2 }]) for (const on of [[], ['lamps'], ['lamps', 'fabricator'], ['lamps', 'fabricator', 'incubator', 'turret']]) { const B = set(m, { ...LABS, incubator: 1, turret: 3 }); if (on.every((id) => B.want(id))) BOARDS.push(B); }
-const KINDS = ['free', 'needs', 'makes', 'left', 'then', 'all', 'groups', 'watts', 'more', 'wattsleft', 'part'];
+const KINDS = ['free', 'needs', 'makes', 'left', 'then', 'all', 'groups', 'watts', 'more', 'wattsleft', 'part', 'toward', 'towatts'];
 test('every question at every board: right, four whole answers, and a Help that ends at the question mark', () => {
   const had = new Set(); for (const B of BOARDS) for (const id of B.users.keys()) { if (B.why(id) != null) continue; const n = B.users.get(id).uses, W = POWER.watts;
     for (const kind of KINDS) { const q = ask(B, id, { kind }); if (!q) continue; had.add(kind); const say = JSON.stringify(q.lines);
