@@ -84,6 +84,7 @@ A plant eater that is feeding, drinking or standing notices a person who comes n
 
 **A few more families near** ("a few more plant-eating families begin near the lab"). Beside the herd at the door the run's other families of plant eaters begin nearer too, each a kind of its own, some a minute's walk off, some three, all the way round: `AROUND` in `firstsight.js` (how many, how far, which way round: stand-ins).
 
+- **Room to sleep**: in a run with a `clearing` whatever lies down to sleep walks to the nearest place first where it is clear of the next one from nose to tail (`labs/ecosystem-rt/behaviour.js` `toBed`; `tests/bed.test.mjs`).
 - **Which kind goes where** the simulation says (`labs/ecosystem-rt/firstherd.js` `setDownNear`, `settings.world.near`): every piece of ground that way is weighed for each kind, by its own food there, the way to water, room to stand and how near the run's hunters begin; the best is taken first. No dice, no page work: it is done in the worker, in about a tenth of a second
 - A family the dice have put as near as that stays where it is, and counts as one of them. Where nothing fits, there is one family fewer
 - No animal more or fewer, and nothing holds them there: from the first tick they live as every other animal does
