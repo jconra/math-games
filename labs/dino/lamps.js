@@ -1,7 +1,7 @@
 // LAMPS: light at night that falls on everything of the island (Mathozoic Island: a campfire, floodlights, the sensor tower's turning lamp). Not three.js's own lights: one more of those and every material
 // there is has to be made again (seconds of a picture standing still), and the plants, which have a light of their own (labs/flora/lib/flora.js), would not take it. So it is written into three.js's
 // own lines once, before any material is made, as the air is, and after it (island.js prepare; a page of its own calls installAir, then installLamps): the ground, rock, walls, people, animals and buildings take it in their own light (their own colour,
-// their own facing), leaves, grass and far trees by the two words flora.js gives (LAMP_ALB, LAMP_N). With no lamp lit it costs one question a pixel.
+// their own facing), leaves, grass and far trees by the words flora.js gives (LAMP_ALB, LAMP_N; LAMP_SOFT: 1 a leaf, lit from both sides, 0 bark, lit on one). With no lamp lit it costs one question a pixel.
 // A LAMP'S SHADOW: a wall shuts its light off, and so does a trunk. For each lit lamp a row of a small picture says, all round it (LAMP.rays ways), how far off the nearest wall stands and how high its
 // top is, and the same for the nearest trunk or boulder: one sum in the shader, no scene drawn again. A light over a wall lands behind it as far off as it really would. Animals and people throw none.
 //
@@ -14,7 +14,10 @@
 // Plain sums, tested with no page: rowOf(shapes, lamp), past(row, dx, dy, dz), glowAt(lamp, x, y, z). No three.js import: installLamps is handed it.
 import { BUILT, on as onDial } from './dials.js?v=7';
 
-export const LAMP = { most: 6, rays: 512, bias: 0.3, edge: 0.12, near: 0.06, again: 2.5, comes: 0.5, far: 130, high: 200, full: 9, most1: 0.34, comesOn: 0.9, round: 0.35 };          // (most1: what lies in its light sends back no more than about so much: beside a fire dark earth is lit up without a pale trunk burning out; comesOn: behind a trunk its shadow comes on over so many metres; round: how far light reaches round a face turned off it, and how much more of it lies on ground it only skims)
+// (most1: what lies in its light sends back no more than about so much: beside a fire dark earth is lit up without a pale trunk burning out; comesOn: behind a trunk its shadow comes on over so many metres;
+// round: how far light reaches round a face turned off it, on what stands and on what lies: ground a lamp only skims takes more of it, a trunk, a wall and an animal keep their dark side;
+// over: what is higher over a lamp than about so much of its reach is in the night again: a trunk beside a fire is lit at its foot, not to its top)
+export const LAMP = { most: 6, rays: 512, bias: 0.3, edge: 0.12, near: 0.06, again: 2.5, comes: 0.5, far: 130, high: 200, full: 9, most1: 0.34, comesOn: 0.9, round: [0.12, 0.35], over: 0.17 };
 const TAU = Math.PI * 2, f = (v) => (Number.isInteger(v) ? v + '.0' : String(v)), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 // what every shader reads: [how many, 0, 0, 0], and for each: [x, y, z, reach], [r, g, b, soft], [way x, y, z, cos of the half angle (-2: all round)]
 export const LAMPS = { all: new Float32Array(4 * (1 + 3 * LAMP.most)), walls: null };
@@ -27,7 +30,7 @@ export function installLamps(THREE) {
   const add = (u) => { u.lampAll = { value: LAMPS.all }; u.lampWall = { value: T }; }; add(THREE.UniformsLib.fog); for (const k of Object.keys(THREE.ShaderLib)) { const u = THREE.ShaderLib[k].uniforms; if (u && u.fogColor) add(u); }
   C.fog_pars_fragment += '\n' + GLSL; const LIT = '#ifdef USE_FOG\n  if (lampAll[0].x > 0.5) reflectedLight.directDiffuse += lampOn(lampLight(cameraPosition + vAirWay, inverseTransformDirection(normal, viewMatrix), 0.0) * 0.31831 * material.diffuseColor);\n#endif\n';
   C.lights_fragment_end = LIT + C.lights_fragment_end;
-  C.tonemapping_fragment = '#if defined( LAMP_ALB ) && defined( USE_FOG )\n  if (lampAll[0].x > 0.5) gl_FragColor.rgb += lampOn(lampLight(cameraPosition + vAirWay, LAMP_N, 1.0) * 0.31831 * LAMP_ALB);\n#endif\n' + C.tonemapping_fragment;
+  C.tonemapping_fragment = '#if defined( LAMP_ALB ) && defined( USE_FOG )\n#ifndef LAMP_SOFT\n#define LAMP_SOFT 1.0\n#endif\n  if (lampAll[0].x > 0.5) gl_FragColor.rgb += lampOn(lampLight(cameraPosition + vAirWay, LAMP_N, LAMP_SOFT) * 0.31831 * LAMP_ALB);\n#endif\n' + C.tonemapping_fragment;
 }
 export const GLSL = `#ifdef USE_FOG
 uniform vec4 lampAll[${1 + 3 * LAMP.most}]; uniform highp sampler2D lampWall;
@@ -44,11 +47,11 @@ float lampClear(int i, vec3 d) {
 vec3 lampOn(vec3 c) { float m = max(c.r, max(c.g, c.b)) / ${f(LAMP.most1)}; return c / sqrt(1.0 + m * m); }
 // soft: a leaf (0 a thing with one face, 1 a leaf: lit from behind too)
 vec3 lampLight(vec3 p, vec3 n, float soft) {
-  vec3 sum = vec3(0.0); int many = int(lampAll[0].x + 0.5);
+  vec3 sum = vec3(0.0); float wrap = mix(${f(LAMP.round[0])}, ${f(LAMP.round[1])}, smoothstep(0.55, 0.9, n.y)); int many = int(lampAll[0].x + 0.5);
   for (int i = 0; i < ${LAMP.most}; i++) {
     if (i >= many) break; vec4 A = lampAll[1 + i * 3], B = lampAll[2 + i * 3], C = lampAll[3 + i * 3]; vec3 d = p - A.xyz; float q = dot(d, d); if (q > A.w * A.w) continue;
-    float r = sqrt(q); vec3 l = d / max(r, 0.01); float c = C.w > -1.5 ? smoothstep(C.w, C.w + B.w, dot(l, C.xyz)) : 1.0; if (c <= 0.0) continue;
-    float e = q / (A.w * A.w), w = 1.0 - e * e, face = -dot(n, l), k = c * w * w / (q + ${f(LAMP.near)} * A.w * A.w) * mix(max((face + ${f(LAMP.round)}) / ${f(1 + LAMP.round)}, 0.0), 0.3 + 0.7 * abs(face), soft); if (k * max(B.r, B.g) < 0.002) continue;
+    float r = sqrt(q), o = max(d.y, 0.0) / (${f(LAMP.over)} * A.w); vec3 l = d / max(r, 0.01); float c = C.w > -1.5 ? smoothstep(C.w, C.w + B.w, dot(l, C.xyz)) : 1.0; if (c <= 0.0) continue;
+    float e = q / (A.w * A.w), w = 1.0 - e * e, face = -dot(n, l), k = c * w * w / ((q + ${f(LAMP.near)} * A.w * A.w) * (1.0 + o * o * o * o)) * mix(max((face + wrap) / (1.0 + wrap), 0.0), 0.3 + 0.7 * abs(face), soft); if (k * max(B.r, B.g) < 0.002) continue;
     sum += B.rgb * k * lampClear(i, d);
   }
   // (close to a lamp it does not burn out to white, as an eye would not see it so: what is dim stays as it is)
@@ -82,7 +85,7 @@ export function past(row, dx, dy, dz) {
 export function glowAt(q, x, y, z) {
   const dx = x - q.x, dy = y - q.y, dz = z - q.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > q.reach * q.reach) return 0; const r = Math.sqrt(d2) || 0.01; let c = 1;
   if (q.half) { const D = q.dir, l = Math.hypot(...D) || 1, cos = (dx * D[0] + dy * D[1] + dz * D[2]) / (r * l), e = Math.cos(q.half + (q.soft || 0.15)), i = Math.cos(q.half), v = clamp((cos - e) / Math.max(1e-4, i - e)); c = v * v * (3 - 2 * v); }
-  const e = d2 / (q.reach * q.reach), w = 1 - e * e; return c * w * w / (d2 + LAMP.near * q.reach * q.reach) * q.power * (q.k ?? 1) * (q.row ? past(q.row, dx, dy, dz) : 1);
+  const e = d2 / (q.reach * q.reach), w = 1 - e * e, o = Math.max(dy, 0) / (LAMP.over * q.reach); return c * w * w / ((d2 + LAMP.near * q.reach * q.reach) * (1 + o ** 4)) * q.power * (q.k ?? 1) * (q.row ? past(q.row, dx, dy, dz) : 1);
 }
 
 export function makeLamps({ isle, more = null, built = null }) {

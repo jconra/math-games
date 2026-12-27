@@ -20,6 +20,7 @@ export const GOODS = {
   arrow: { name: 'Arrow', lb: 0.1, does: 'For the bow.' },
   rifle: { name: 'Rifle', lb: 9, does: 'Shoots cartridges, a long way.', use: 'hold', tool: 'rifle', tier: 1, one: true },
   round: { name: 'Cartridge', lb: 0.1, does: 'For the rifle.' },
+  dart: { name: 'Sleeping dart', lb: 0.1, does: 'Makes a hunter sleep. Bow or rifle.' },          // (his: "the ammo would just be different for Tranquilizer", the same bow or rifle. How many one needs: labs/dino/darts.js)
   saddle: { name: 'Saddle', lb: 10, does: 'For riding an animal that trusts you.' },
   bigsaddle: { name: 'Long-neck saddle', lb: 24, does: 'For riding a long-neck. It has a roof.' },
   circsaw: { name: 'Circular saw', lb: 8, does: 'One cut for a batch. The lab charges it.', one: true },
@@ -43,6 +44,8 @@ export const RECIPES = [
   { id: 'board', at: 'sawmill', of: { wood: 1 }, gives: 3 },
   { id: 'bow', at: 'bench', of: { stick: 2, rope: 1 }, gives: 1 },
   { id: 'arrow', at: 'bench', of: { stick: 1, stone: 1 }, gives: 4 },
+  // (STAND-IN: the berries are boiled down to what makes one sleepy: a berry and a half in each)
+  { id: 'dart', at: 'bench', of: { stick: 1, stone: 1, berries: 6 }, gives: 4 },
   { id: 'saddle', at: 'bench', of: { board: 4, rope: 3 }, gives: 1 },
   { id: 'bigsaddle', at: 'bench', of: { board: 8, rope: 6 }, gives: 1 },
   { id: 'ironaxe', at: 'bench', of: { iron: 2, stick: 1, rope: 1 }, gives: 1 },
@@ -72,7 +75,7 @@ export const BUILDINGS = {
   // (2026-12-27, STAND-IN: hollowed out of logs as the game's maker's own canoe is; for the water, once there is a workbench)
   canoe: { name: 'Canoe', foot: [1, 5], of: { wood: 10, rope: 2 }, after: 'bench', does: 'Takes two of you over deep water.' },
   sawmill: { name: 'Sawmill', foot: [3, 1.5], of: { wood: 8, iron: 4, rope: 2 }, after: 'bench', uses: 2, does: 'Saws logs by itself: 3 boards from each.' },
-  goodwheel: { name: 'Sawn water wheel', foot: [3, 2], of: { board: 40, iron: 6 }, after: 'bench', makes: 10, by: 'river', does: 'Makes 10 power, day and night.' },
+  goodwheel: { name: 'Sawn water wheel', short: 'Sawn wheel', foot: [3, 2], of: { board: 40, iron: 6 }, after: 'bench', makes: 10, by: 'river', does: 'Makes 10 power, day and night.' },
   solar: { name: 'Solar panel', foot: [2, 1.5], of: { iron: 2, copper: 3 }, after: 'fabricator', makes: 2, by: 'day', does: 'Makes 2 power while the sun is up.' },
   floodlight: { name: 'Floodlight', foot: [1, 1], of: { iron: 1, copper: 2 }, after: 'fabricator', uses: 1, does: 'Hunters do not like the light.' },
   alarm: { name: 'Sensor tower', foot: [1.6, 1.6], of: { iron: 2, copper: 2 }, after: 'fabricator', uses: 1, does: 'Sounds an alarm when a hunter comes near.' },

@@ -6,12 +6,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { makeSim } from '../../ecosystem-rt/sim.js?v=42';
+import { makeSim } from '../../ecosystem-rt/sim.js?v=43';
 import { TPD } from '../../ecosystem-rt/world.js?v=36';
 import { SPECIES } from '../../ecosystem-rt/species.js?v=37';
 import { BREATHE } from '../../ecosystem-rt/animals.js?v=39';
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
-import { momentsOf, MOMENT_STRIDE as ENGINE_MOMENT, MOST_MOMENTS } from '../../ecosystem-rt/engine.js?v=42';
+import { momentsOf, MOMENT_STRIDE as ENGINE_MOMENT, MOST_MOMENTS } from '../../ecosystem-rt/engine.js?v=43';
 import { MOMENT_STRIDE } from '../sound.js';
 
 const LANDS = fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url));

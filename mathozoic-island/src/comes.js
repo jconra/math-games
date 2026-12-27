@@ -12,8 +12,8 @@ export function makeComes({ follow, clear }) {
   const C = { way: null, i: 0, held: 0, v: 0, rest: 0, from: null, stuck: false, marks: [], far: 0, round: makeRound({ clear }), ways: 0, leaps: 0 }, len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const fresh = () => { C.from = null; C.held = 0; C.v = 0; C.marks.length = 0; C.far = 0; };
   C.forget = () => { C.way = null; C.round.on = false; fresh(); C.rest = 0; };
-  C.step = (dt, { you, me, slim, sight = null, inView = () => true, turning = false }) => {
-    const m = [me.x, me.z], far = len(m, [you.x, you.z]), f = follow.step(dt, { you, me, slim, clear, sight }), leap = follow.leap(dt, far, inView);
+  C.step = (dt, { you, me, slim, sight = null, inView = () => true, turning = false, by = null }) => {
+    const m = [me.x, me.z], far = len(m, [you.x, you.z]), f = follow.step(dt, { you, me, slim, clear, sight, by }), leap = follow.leap(dt, far, inView);
     if (leap && !inView(me.x, me.z)) { C.forget(); C.leaps++; return { leap }; }
     C.rest = Math.max(0, C.rest - dt);
     if (C.round.on) { const w = C.round.work(); if (w === null) return null; if (w === false) { C.rest = COMES.rest; return null; } C.way = w; C.i = 0; C.ways++; fresh(); }

@@ -11,6 +11,7 @@
 // little ahead for they always trail it a little: behind you they would be at the camera's elbow, at the picture's edge); slim: the same two on a screen held upright; room: they
 // never come nearer than this; crumb: metres between your tracks kept; run: past this far off they run
 // (most: as fast as they run; late: faster still when they are this far behind)
+import { freeView, beside } from './roundus.js?v=1';
 export const FOLLOW = { go: 3.3, stop: 2.1, enough: 4, beside: 1.9, behind: -0.3, slim: [1.15, -1.0], room: 1.0, crumb: 0.35, crumbs: 400, run: 7, walk: 1.45, most: 4.7, late: [6, 5.8] };
 // FAR BEHIND: further off than this for so long, they are put back on your own tracks, so far behind you, where you do not see it
 export const FAR = { off: 24, secs: 2.5, back: [11, 26] };
@@ -32,7 +33,9 @@ export function makeFollow({ side = 1 } = {}) {
   F.track = (you) => { const T = F.tracks, last = T[T.length - 1]; if (!last || Math.hypot(last[0] - you.x, last[1] - you.z) > FOLLOW.crumb) { T.push([you.x, you.z]); if (T.length > FOLLOW.crumbs) T.shift(); } };
   F.leap = (dt, far, seen) => { F.behind = far > FAR.off ? F.behind + dt : 0; if (F.behind < FAR.secs) return null; const T = F.tracks, you = T[T.length - 1]; for (let i = T.length - 1; i >= 0; i--) { const d = Math.hypot(T[i][0] - you[0], T[i][1] - you[1]); if (d > FAR.back[1]) break; if (d > FAR.back[0] && !seen(T[i][0], T[i][1])) { F.behind = 0; T.splice(0, i); return [...T[0]]; } } return null; };
   F.forget = () => { F.tracks.length = 0; F.going = false; F.v = 0; };
-  F.step = (dt, { you, me, slim = false, clear = () => true, sight = null }) => {
+  // (by: the big animal you ride, or are getting up on: roundus.js; and whatever they mean to do, the way from the eye to you is kept free)
+  F.step = (dt, o) => freeView(o.me, o.by ? beside(F, dt, o) : walk(dt, o), { ...o, keep: F });
+  const walk = (dt, { you, me, slim = false, clear = () => true, sight = null }) => {
     const T = F.tracks; F.track(you);
     const d = Math.hypot(you.x - me.x, you.z - me.z), seen = clear(me.x, me.z, you.x, you.z);
     // (you stand, and they are in the way of what you see: to a place beside you, the nearest that is not)

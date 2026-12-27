@@ -637,19 +637,28 @@ function lyingNear(sim, a, r) {
   for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) for (let j = gr.head[by * gr.gw + bx]; j >= 0; j = gr.next[j]) {
     const b = A[j]; if (b === undefined || b === a || !b.alive || b.flies || b.m < TINY || !(b.state === REST || b.why === WHY_TO_LIE)) continue; LYN[nLYN++] = b; }
 }
-function roomAt(a, x, y) {
-  for (let i = 0; i < nLYN; i++) { const b = LYN[i], to = b.state !== REST; if (Math.hypot((to ? b.lieX : b.x) - x, (to ? b.lieY : b.y) - y) < LIE_ROOM * (a.len + b.len)) return false; }
+function roomAt(a, x, y, room = LIE_ROOM) {
+  for (let i = 0; i < nLYN; i++) { const b = LYN[i], to = b.state !== REST; if (Math.hypot((to ? b.lieX : b.x) - x, (to ? b.lieY : b.y) - y) < room * (a.len + b.len)) return false; }
   return true;
 }
 // (the nearest clear place to its best spot: out from it in a widening ring, a third of its length or so at a time; none clear: the spot itself)
-function clearSpot(sim, a, x, y) {
-  const w = sim.world; lyingNear(sim, a, LIE_CELLS * CELL * 1.5 + 2 * a.len); if (roomAt(a, x, y)) return [x, y];
+function clearSpot(sim, a, x, y, room = LIE_ROOM) {
+  const w = sim.world; lyingNear(sim, a, LIE_CELLS * CELL * 1.5 + 2 * a.len); if (roomAt(a, x, y, room)) return [x, y];
   const st = w.island ? w.stretchAt(a.x, a.y, a.m) : 0;
   for (let k = 1; k <= 40; k++) { const r = 0.4 * a.len * Math.sqrt(k), t = k * 2.39996 + a.id, px = x + Math.cos(t) * r, py = y + Math.sin(t) * r;
-    if (px < 4 || py < 4 || px > w.width - 4 || py > w.height - 4 || !roomAt(a, px, py)) continue; const c = w.cellAt(px, py);
+    if (px < 4 || py < 4 || px > w.width - 4 || py > w.height - 4 || !roomAt(a, px, py, room)) continue; const c = w.cellAt(px, py);
     if (w.type[c] === DEEP || w.type[c] === FORD || w.isWater(c) || (w.bank[c] !== a.bank && a.bank !== 2) || (w.island && (!w.canWalk(px, py, a) || w.stretchAt(px, py, a.m) !== st))) continue;
     return [px, py]; }
   return [x, y];
+}
+// (a run with somebody in it, on an island with a clearing for them: they come near enough to see that a herd which lay down where it stood lay through each other, a beak in the next one's side. So
+// whatever would lie down to sleep with too little room walks to the nearest clear place first; one that cannot get there in a minute lies down where it is)
+const BED_ROOM = 0.52;
+function toBed(sim, a) {
+  const tick = sim.tick; if (!sim.world.clearing || a.flies || a.m < TINY) return false; const on = prevWhy === WHY_TO_LIE && a.lieX >= 0;
+  if (!on) { lyingNear(sim, a, 4 * a.len + 20); if (roomAt(a, a.x, a.y, BED_ROOM)) return false; const [x, y] = clearSpot(sim, a, a.x, a.y, BED_ROOM); if (Math.hypot(x - a.x, y - a.y) < 0.5) return false; a.lieX = x; a.lieY = y; a.lieT = a.lieG = tick; }
+  if (tick - a.lieG > ST(60) || Math.hypot(a.lieX - a.x, a.lieY - a.y) < 1 + 0.06 * a.len) return false;
+  a.state = WANDER; a.tx = a.lieX; a.ty = a.lieY; a.pace = STROLL; a.why = WHY_TO_LIE; a.thinkAt = tick + ST(3); return true;
 }
 // (round eighteen, FULL HUNTERS LIE UP: where it lies up. Within LIE_CELLS squares of where it stands: by its own (the middle of its pack
 // or herd, else its partner), in shade (trees), by water, and by the body it fed at in the last half day, and as near as those allow; the
@@ -1777,6 +1786,7 @@ function thinkChoose(sim, a, T, g, w, tick, rng, adult, see, nose, e, hunger, PB
       // anywhere; it goes, the hungrier the surer. Measured (ehwhy.mjs, seed 1001, a year): a quarter of the looks at raptors hungrier than half found
       // them sleeping by day, nearly all with such a herd in mind, a median 224 m off; and hardly any prowling, where the walk was first put)
       if (whyRest === WHY_DAY_SLEEP && hunter && T.herdGo > 0 && a.k === RAPTOR_K && a.grow >= 0.5 && herdGo(sim, a, hunger, nose)) break;
+      if (st !== REST && toBed(sim, a)) break;
       a.state = REST; a.why = whyRest; a.thinkAt = tick + ST(5); break;
     case 4: feed(sim, a, hunger, carc, carcD, prey, preyS, raid, hx, hy, pullN, nose, cellsToWater, wd, hunting && prevT === prey, see, lead, myS, tdPick);
       // (round twenty-two, "Mid hunters feed as long as they dare": one that stays at a body with a risk about it, or a bigger hunter within 100 m, full

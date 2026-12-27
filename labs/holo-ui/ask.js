@@ -22,7 +22,7 @@ import * as THREE from 'three';
 import { Panel, keepIn } from './holo.js?v=5';
 import { drawFrame, drawButton, outline, glow, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=3';
-import { pxAt } from './prompt.js?v=5';
+import { pxAt } from './prompt.js?v=6';
 import { drawPic, onCard, heightOf, isWide, beside, flow } from './askpics.js?v=4';
 import { hangBeside } from './logic.js?v=8';
 
