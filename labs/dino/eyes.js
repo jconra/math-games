@@ -11,10 +11,10 @@ export const EYES = {
   Giganotosaurus: [[0.0348, 0.0981, -0.0268], [-0.019, 0.0978, -0.0405]], Allosaurus: [[-0.0599, 0.1716, -0.0378], [-0.0601, 0.1737, 0.0347]], Albertosaurus: [[-0.0618, 0.1585, 0.0036], [-0.0362, 0.1597, 0.0511]],
   Carnotaurus: [[0.0762, 0.1708, 0.0373], [0.0092, 0.1887, 0.0312]], Ceratosaurus: [[0.0342, 0.1484, -0.0568], [-0.0489, 0.1489, -0.0482]], Spinosaurus: [[0.0516, 0.0976, -0.005], [0.0095, 0.0978, -0.0533]],
 };
-const RIM = { value: new THREE.Vector3() }, MOON = [0.30, 0.38, 0.56];
+const RIM = { value: new THREE.Vector3() }, MOON = [0.06, 0.078, 0.115];
 export function moonOn(M) {
   if (!EYES[M.name]) return; const done = new Set(); M.scene.traverse((o) => { if (!o.isMesh) return; for (const m of [].concat(o.material)) { if (!m || done.has(m)) continue; done.add(m); const prev = m.onBeforeCompile, own = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey'), key = m.customProgramCacheKey;
-    m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); sh.uniforms.uMoonRim = RIM; const at = sh.fragmentShader.includes('#include <opaque_fragment>') ? '#include <opaque_fragment>' : '#include <output_fragment>'; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uMoonRim;').replace(at, '{ float mr = 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 ), mu = dot( normal, normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) ); outgoingLight += uMoonRim * ( mr * mr * smoothstep( -0.25, 0.7, mu ) + 0.16 * smoothstep( 0.2, 1.0, mu ) ); }\n' + at); };
+    m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); sh.uniforms.uMoonRim = RIM; const at = sh.fragmentShader.includes('#include <opaque_fragment>') ? '#include <opaque_fragment>' : '#include <output_fragment>'; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uMoonRim;').replace(at, '{ float mr = 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 ), mu = dot( normal, normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) ); outgoingLight += uMoonRim * ( 0.3 + 1.4 * diffuseColor.rgb ) * ( mr * mr * mr * smoothstep( -0.1, 0.7, mu ) + 0.05 * smoothstep( 0.3, 1.0, mu ) ); }\n' + at); };
     m.customProgramCacheKey = () => 'moon|' + (own ? key.call(m) : String(prev)); m.needsUpdate = true; } });
 }
 const COLOUR = { Tyrannosaurus: [1, 0.62, 0.2], Giganotosaurus: [1, 0.5, 0.2], other: [0.86, 1, 0.42] }, MOST = 8;
