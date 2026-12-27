@@ -190,7 +190,7 @@ export async function make(G) {
   let owed = 0; function hello(id) { if (!had.told) { had.told = true; carry.tell(input.touch ? 'Tap the bag to see your animals' : 'Press I to see your animals'); } }
 
   const S = {
-    here, sign, use, before, mate, moment, order, seconds, wake, mouthOf, bodyOf, mine, nameOf, mount: null, get job() { return J; }, get busy() { return !!J || !!S.mount?.on; }, get arms() { return armK > 0.02 || !!S.mount?.hands; }, get lifted() { return !!S.mount?.on; }, over, start, letGo,
+    here, sign, use, before, mate, moment, order, seconds, wake, mouthOf, bodyOf, mine, nameOf, mount: null, get job() { return J; }, get busy() { return !!J || !!S.mount?.on; }, get arms() { return armK > 0.02 || !!S.mount?.hands; }, get lifted() { return !!S.mount?.on; }, over, start, letGo, /* (the second sign that this key presses, for whoever taps it) */ panelOf: (code) => more[second.findIndex((q, i) => (q.code || CODES[i]) === code)]?.panel || null,
     // the names there are to tap for one of yours, and one of them (or typed) given it
     names: (id, n = 6) => { const no = used(); return TAME.names.filter((q) => !no.includes(q)).slice(0, n); }, name(id, text) { const t = String(text || '').replace(/[^\p{L}\p{M} '.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, TAME.longest); if (!t) return false; T.note(id, { name: t }); G.saved(); return true; },
   };

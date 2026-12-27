@@ -77,7 +77,7 @@ export const DIALS = {
   nightPack: as(PACK),
 };
 // what to give up first: what is missed least at its head
-export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'wayLines', 'wheelFine', 'arrowsStay', 'fishSeen', 'baseFire', 'shellCut', 'looseGlint', 'nightPack', 'rays', 'fenceFine', 'bark', 'soil', 'rain', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'loose', 'garden', 'lamps', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
+export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'wayLines', 'wheelFine', 'arrowsStay', 'ropeFine', 'fishSeen', 'baseFire', 'shellCut', 'looseGlint', 'nightPack', 'rays', 'fenceFine', 'bark', 'soil', 'rain', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'loose', 'garden', 'lamps', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
 export const FAST = ['animals'];
 
 // WHEN THE SCENERY MAY CHANGE. now: { white (0 to 1), after (the experiment is over), inControl (you are in the control room), door (0 shut

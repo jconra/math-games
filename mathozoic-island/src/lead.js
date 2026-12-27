@@ -68,9 +68,9 @@ export function makeLead(G, had = {}) {
     },
     update() {},
     // your partner: a hunter at one that is tied, and nobody at its knot: they go and let it go
-    mate() {
+    mate(dt = 1 / 60) {
       if (now < rescue.till) return null; let best = null; for (const r of on.values()) { if (r.how !== 'tied' || !r.foe) continue; const d = Math.hypot(r.knot.x - partner.pos.x, r.knot.z - partner.pos.z); if (d < R.mate && Math.hypot(r.foe.x - r.knot.x, r.foe.z - r.knot.z) > R.brave && Math.hypot(me.pos.x - r.knot.x, me.pos.z - r.knot.z) > 3 && (!best || d < best[0])) best = [d, r]; }
-      if (!best) { rescue.t = 0; return null; } const [d, r] = best, face = Math.atan2(r.knot.x - partner.pos.x, r.knot.z - partner.pos.z), far = r.knot.r + 0.6; if (d < far + 0.35) { rescue.t += 1 / 60; if (rescue.t > R.off) { rescue.t = 0; play('knot loosed', V.set(r.knot.x, r.knot.y, r.knot.z)); let_(r, 'home'); carry.word(nameOf(r.id) + ' was let go'); rescue.till = now + 4; } return { to: null, v: 0, face, look: V3(r.knot.x, r.knot.y, r.knot.z) }; }
+      if (!best) { rescue.t = 0; return null; } const [d, r] = best, face = Math.atan2(r.knot.x - partner.pos.x, r.knot.z - partner.pos.z), far = r.knot.r + 0.6; if (d < far + 0.35) { rescue.t += dt; if (rescue.t > R.off) { rescue.t = 0; play('knot loosed', V.set(r.knot.x, r.knot.y, r.knot.z)); let_(r, 'home'); carry.word(nameOf(r.id) + ' was let go'); rescue.till = now + 4; } return { to: null, v: 0, face, look: V3(r.knot.x, r.knot.y, r.knot.z) }; }
       return { to: [r.knot.x + (partner.pos.x - r.knot.x) / d * far, r.knot.z + (partner.pos.z - r.knot.z) / d * far], v: 3.6, face, look: null };
     },
   }; const AIM = V3(), rescue = { t: 0, till: -9 };
@@ -93,8 +93,10 @@ export function makeLead(G, had = {}) {
   const palm = (o) => { wristL.getWorldPosition(o); wristL.parent.getWorldPosition(W); return o.add(W.sub(o).normalize().multiplyScalar(-0.075)); };
 
   // ── each frame, before the picture ──
+  // (how fast you go is measured where you are: in a saddle or carried you go as well)
+  const last = V3(NaN); let pace = 0;
   function step(dt) {
-    now += dt; if (owed && !J && carry.fits('rope', 1) >= 1) { owed--; carry.give('rope', 1); }
+    now += dt; if (dt > 0) { const v = last.x === last.x ? Math.hypot(me.pos.x - last.x, me.pos.z - last.z) / dt : 0; pace += ((v > 14 ? 0 : v) - pace) * Math.min(1, dt * 12); last.copy(me.pos); } if (owed && !J && carry.fits('rope', 1) >= 1) { owed--; carry.give('rope', 1); }
     if ((looked -= dt) <= 0) { looked = 0.5; census(); }
     if (S.mount?.on && on.has(S.mount.on)) let_(on.get(S.mount.on), 'follow');          // (you got up on it)
     for (const r of [...on.values()]) {
@@ -105,7 +107,7 @@ export function makeLead(G, had = {}) {
         // (into the lab, up a ladder or over a bridge you go without it: the end is let fall, and it waits; near it again you have the rope in your hand)
         const high = me.pos.y - isle.heightAt(me.pos.x, me.pos.z) > 0.7 && !S.mount?.on, in_ = atLab(G.lab, me.pos), gap = Math.hypot(me.pos.x - r.q.x, me.pos.z - r.q.z) - r.W.keep, was = r.drops; r.drops = in_ || high || (was && gap > 2.2) || gap > 9; if (r.drops && !was && r.end) { r.drop = [me.pos.x, isle.heightAt(me.pos.x, me.pos.z) + 0.02, me.pos.z]; const d = Math.hypot(r.drop[0] - r.q.x, r.drop[2] - r.q.z), k = Math.min(1, (r.W.keep + 0.6) / d); r.drop = [r.q.x + (r.drop[0] - r.q.x) * k, 0, r.q.z + (r.drop[2] - r.q.z) * k]; r.drop[1] = isle.heightAt(r.drop[0], r.drop[2]) + 0.02; }
         if (gap > 40 && !in_) { let_(r, 'follow'); continue; }          // (carried off to your bed, or gone far without it: it finds you by itself, and the rope is with you)
-        s = r.W.step(dt, { you: r.drops ? { x: r.q.x + Math.sin(r.q.h) * r.W.keep, z: r.q.z + Math.cos(r.q.h) * r.W.keep, speed: 0 } : { x: me.pos.x, z: me.pos.z, speed: me.speed }, shapes, wait: r.drops || (J && J.id === r.id) }); r.q.mood = s.v < 0.05 && me.speed < 0.2 && (r.still = (r.still || 0) + dt) > 6 ? 'graze' : 'idle'; if (s.v > 0.05 || me.speed > 0.2) r.still = 0;
+        s = r.W.step(dt, { you: r.drops ? { x: r.q.x + Math.sin(r.q.h) * r.W.keep, z: r.q.z + Math.cos(r.q.h) * r.W.keep, speed: 0 } : { x: me.pos.x, z: me.pos.z, speed: pace }, shapes, wait: r.drops || (J && J.id === r.id) }); r.q.mood = s.v < 0.05 && pace < 0.2 && (r.still = (r.still || 0) + dt) > 6 ? 'graze' : 'idle'; if (s.v > 0.05 || pace > 0.2) r.still = 0;
       } else { s = r.K.step(dt, { shapes, can: (x, z) => isle.waterDepthAt(x, z) < 0.45, foe: r.foe }); r.q.mood = s.eats ? 'graze' : 'idle'; }
       const w = isle.waterDepthAt(s.x, s.z), up = Math.max(0, w - r.A.long * 0.2); r.q.x = s.x; r.q.z = s.z; r.q.h = s.h; r.q.v = Math.min(s.v, (s.made ?? s.v) + 0.35); r.up = (r.up || 0) + (up - (r.up || 0)) * Math.min(1, dt * 4); r.q.y = r.up > 0.01 ? isle.heightAt(s.x, s.z) + r.up : undefined;
       if (now - r.drawn > 0.4) { r.tube?.show(false); r.ring?.show(false); r.post?.show(false); }
