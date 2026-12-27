@@ -37,7 +37,8 @@ export function labLit(mat, { share, dark, gone }) {
   // (cloth only: on hair it made a knitted cap, on eyes a glow; not where the lamps are on again)
   vec3 labA = diffuseColor.rgb;
 #ifdef CREW_SUIT
-  labA = mix( labA, max( labA * ( 1.0 - 0.25 * smoothstep( 0.4, 0.8, luminance( labA ) ) ), 0.055 ), uLabDark * ( 1.0 - vWake ) );
+  float labB = luminance( labA );      // (the same grey laid under all three colours, and less the lighter the cloth: colour by colour it made hard blue stains of the black trim on a green jacket)
+  labA = mix( labA, labA * ( 1.0 - 0.25 * smoothstep( 0.4, 0.8, labB ) ) + sqrt( labB * labB + 0.0025 ) - labB, uLabDark * ( 1.0 - vWake ) );
 #endif
   outgoingLight += ( labE * BRDF_Lambert( labA ) + ( LAMPRED * labL.y + CHARGEBLUE * labC.y ) * 0.02 ) * uGain; }
 #include <opaque_fragment>`);
