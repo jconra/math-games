@@ -10,7 +10,7 @@ export const stepFor = (grade) => { let k = 1; LADDER.forEach((s, i) => { if (s.
 export function makeSum({ grade = () => 0, rand = Math.random } = {}) {
   const dealt = new Map(), paid = new Set(); let last = null, first = true;
   return {
-    q(set, id) { let q = dealt.get(set + id); if (!q) { const [R, P] = recipe(set, id); q = make(stepFor(grade()), R, P, { last, first, rand }); dealt.set(set + id, q); last = q.key; first = false; } return q; },
+    q(set, id) { let q = dealt.get(set + id); if (!q) { const [R, P] = recipe(set, id); q = make(stepFor(grade()), R, P, { last, first, rand }); { const L = LADDER.find((l) => l.id === q.id); if (L) q.math = [L.strand, L.grade, L.also]; /* (what it counts as: counted.js) */ } dealt.set(set + id, q); last = q.key; first = false; } return q; },
     paid: (id) => paid.has(id), done(id) { paid.add(id); for (const k of [...dealt.keys()]) if (k.slice(1) === id) dealt.delete(k); }, made(id) { paid.delete(id); },
   };
 }
