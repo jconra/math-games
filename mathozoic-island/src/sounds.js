@@ -69,6 +69,8 @@ export const SOUNDS = {
   'torch lit': { patch: 'DINO — TORCH LIT', ...wild(3, 30) }, 'torch out': { patch: 'DINO — TORCH OUT', ...wild(3, 25) }, 'drop in fire': { patch: 'DINO — DROP IN FIRE', ...wild(2, 16) }, 'torch burns': { patch: 'DINO — TORCH BURNS', ...going(2, 18) }, 'campfire burns': { patch: 'DINO — CAMPFIRE BURNS', ...going(3, 45) },
   // the dinosaur armour (armour.js): put on, taken off, its clatter on a running step, a blow that lands on it (danger.js)
   'armour on': { patch: 'DINO — ARMOUR ON', ...wild(3, 20) }, 'armour off': { patch: 'DINO — ARMOUR OFF', ...wild(3, 20) }, 'armour steps': { patch: 'DINO — ARMOUR STEPS', ...wild(3, 18) }, 'blow on bone': { patch: 'DINO — BLOW ON BONE', ...wild(5, 50) },
+  // sleeping darts (weapons.js), and the hunter they put to sleep: it lies down (its weight at 0.32 s), and one breath of its sleep (2 s: asked for each time its head begins to rise)
+  'bow dart': { patch: 'DINO — DART FROM BOW', ...wild(4, 50) }, 'rifle dart': { patch: 'DINO — DART FROM RIFLE', ...wild(5, 80) }, 'dart lands': { patch: 'DINO — DART GOES IN', ...wild(5, 60) }, 'big one lies down': { patch: 'DINO — BIG BODY DOWN', ...wild(9, 90) }, 'breath asleep': { patch: 'DINO — BREATH ASLEEP', ...wild(4, 32) },
   day: { patch: 'DINO — AIR DAY', g: 1, echo: 0 }, night: { patch: 'DINO — AIR NIGHT', g: 1, echo: 0 },
 };
 // WHAT YOUR PARTNER CAN SAY (S.say): the line bank the game's maker approved and the thirty after it, recorded in both voices, by what they are for (a name's own words, and when it was meant; empty: the words
