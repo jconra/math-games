@@ -309,7 +309,7 @@ What the wild does about people, by how frightening it is asked to be. The rules
 - `'adventure'`: raptors and middle-sized hunters may stalk somebody by night; by day they watch and give way. A mother with a small one looks, stamps and calls first, and only then shoves.
 - `'scary'`: the same by day too, for the hungry ones, now and then; the tyrants as well.
 
-**Shut in**: one that is inside a closed ring round the lab (within 45 m of it), plant eater or hunter, none that is tame: `mind` `'shut in'`, `ph` `'shut'`, then `'out'` on its way through the gate; `'shut in'`, `'way out'`, `'let out'` are said by `on`. It is no hungrier or thirstier for it.
+**Shut in**: one that is inside a closed ring round the lab (within 45 m of it), plant eater or hunter, none that is tame: `mind` `'shut in'`, `ph` `'shut'`, then `'out'` on its way through the gate; `'shut in'`, `'way out'`, `'let out'` are said by `on`. It never starves or goes thirsty for it: a plant eater gets hungry down to `MIND.shut.food` of its reserves, so that it can still be won over, and no further. One of a siege that is walled in on its way home is told the same (`ph` `'shut'`, `siege` false), and goes home once there is a way out.
 
 A stalk is read before it is a hit: it stops and looks, comes round behind with its head low and still, stops, calls, crouches, and only then springs. Nothing ever comes onto the lab's own ground.
 
