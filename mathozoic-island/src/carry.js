@@ -22,14 +22,14 @@
 import * as THREE from 'three';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { STAND } from '../../pi-nebula/src/player.js';
-import { store, add, count, fits, toolsIn, paceOf, ITEMS } from '../../labs/holo-ui/logic.js?v=8';
+import { laid, store, add, count, fits, toolsIn, paceOf, ITEMS } from '../../labs/holo-ui/logic.js?v=9';
 import { makeInventory, ownWrist } from '../../labs/holo-ui/inventory.js?v=11';
 import { makeBeam, fitHud, film } from '../../labs/holo-ui/beam.js?v=11';
 import { makeHungry } from '../../labs/holo-ui/hungry.js?v=8';
-import { figureOf, toolMesh } from '../../labs/holo-ui/figure.js?v=3';
-import { solidMaterial } from '../../labs/holo-ui/items.js?v=5';
-import { Grip } from '../../labs/holo-ui/grip.js?v=4';
-import { Panel } from '../../labs/holo-ui/holo.js?v=5';
+import { figureOf, toolMesh } from '../../labs/holo-ui/figure.js?v=4';
+import { solidMaterial } from '../../labs/holo-ui/items.js?v=6';
+import { Grip } from '../../labs/holo-ui/grip.js?v=5';
+import { Panel } from '../../labs/holo-ui/holo.js?v=6';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { RULES } from './rules.js?v=10';
 import { makeNeeds, slowed, gait } from './needs.js?v=1';
@@ -96,6 +96,8 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
   // fault 1). By touch it is the bag's button, and that glows. It is gone as soon as what you carry opens
   let veil = 1;          // (what goes up the beam while the pack is open goes on, but the bar over it is put by: it lay over the names on the panels, which say the same)
   let shownKey = false, heavy = false; const TELLS = 5.5;
+  // (never in one place with a sign, a ring or a card of the world, gather.js hung: said at the foot of the screen then; on a narrow one, where the foot is the thumbs', it waits till they are gone)
+  let low = false, met1 = false; const LOW = 84;
   function hint(isFull = false) {
     shownKey = true; if (own.open) return; key = (input.touch ? 'Tap the bag to ' : 'Press I to ') + (isFull ? 'drop something' : 'open what you carry'); keyFor = TELLS; during = null; const w = Math.ceil(widthOf(key, 17)) + 64; if (w !== keyW) { keyW = w; tell.size(w, 34); stand(); } tell.dirty = true; tell.show(true);
     if (input.touch && typeof document !== 'undefined') document.getElementById('bag')?.animate?.([{ boxShadow: '0 0 0 0 rgba(150, 220, 255, 0.95)' }, { boxShadow: '0 0 0 18px rgba(150, 220, 255, 0)' }], { duration: 1100, iterations: Math.round(TELLS / 1.1) });
@@ -107,7 +109,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
   // (its left end is always at the same place: clear of the small round map, if that has this corner: map.js `beside`, how far in it starts and how high at the least)
   const stand = () => { const [x, y] = C.map?.beside || [0, 0]; word.group.position.set(-A.W / 2 + 20 + x + wordW / 2, -A.H / 2 + Math.max(WORD_UP, y), 0); tell.group.position.set(0, beam.bar.group.position.y - 98, 0); tell.group.scale.setScalar(Math.min(1, (A.W - 12) / keyW)); };          // (on a phone held upright it is written a little smaller, so that all of it is in the picture)
   const C = {
-    inv, vital, needs, own, beam, get grip() { return grip; }, async recast(as) { await measured(as); }, tools, ground, hungry, over, A, front, hud, hudCam, S, take, hold, full, room() { if (S.on && !own.open) { heavy = true; own.show(true); } }, waterAt: null, map: null, numbers: true, hush: false, hits: 0, seen: false,
+    inv, vital, needs, own, beam, get grip() { return grip; }, async recast(as) { await measured(as); }, tools, ground, hungry, over, A, front, hud, hudCam, S, take, hold, full, room() { if (S.on && !own.open) { heavy = true; own.show(true); } }, waterAt: null, map: null, numbers: true, hush: false, hits: 0, seen: false, hung: [],
     fits: (id, n) => fits(inv, id, n, beam.onWay), get hand() { return S.hand; }, get open() { return own.open || !!C.map?.open; }, get slow() { return paceOf(vital); },
     fresh(reach = 1.6) { const w = C.waterAt?.(me.pos.x, me.pos.z, reach); return w && w.fresh ? w : null; },
     drink(clean = false) { if (!clean && !C.fresh()) return 0; const got = needs.drink(rules.fresh); if (got > 0) { C.word('Drink ' + Math.round(vital.drink)); changed(); } return got; },
@@ -135,7 +137,8 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
       A.t += dt; grip.after(dt, me.speed); if (hour != null) needs.at(hour);
       if (rules.hungry.over === 'partner' && mate) { over.set(mate.x, mate.y + 1.95, mate.z); lintel.set(mate.x, mate.y + 1.8, mate.z); }
       const far = Math.hypot(over.x - me.pos.x, over.z - me.pos.z); hungry.place(camera, A.H, { at: over, lift: 0.12, bob: 0.012 * Math.sin(A.t * 0.9) }); hungry.update(dt, { food: vital.food, on: sign && rules.hungry.over !== 'none' && far < rules.hungry.from && !own.open, at: lintel });
-      if (own.open !== wasOpen) { wasOpen = own.open; if (wasOpen) { shownKey = true; keyFor = 0; tell.show(false); if (heavy) own.choose(heaviest()); heavy = false; } play(wasOpen ? 'inventory opens' : 'inventory shuts'); } own.update(dt, camera); veil += ((own.open ? 0 : 1) - veil) * (1 - Math.exp(-dt * 11)); beam.bar.alpha = veil; beam.update(dt, camera); beam.say.u.uAlpha.value *= veil; if (A.touch !== !!input.touch) { A.touch = !!input.touch; own.dirty(); } const j = beam.job; if (j && j.said && j !== said) { said = j; play('beam lands'); if (j.then) fullIn = 1.45; else if (!shownKey) hint(); } if (fullIn > 0 && (fullIn -= dt) <= 0) { play('full'); hint(true); } ground.update(me, beam.busy); if (sayFor > 0 && (sayFor -= dt) <= 0) word.show(false); word.update(dt); if (keyFor > 0) { const on = during ? during() : C.numbers && !C.hush && !C.page; /* (not over a page, a question or the count of blows: it waits till they have gone) */ if (during && !on) keyFor = 0; if (on) keyFor -= dt; if (keyFor <= 0) tell.show(false); else if (on !== tell.want > 0) tell.show(on); } tell.update(dt); mouse(); C.map?.update(dt);
+      if (own.open !== wasOpen) { wasOpen = own.open; if (wasOpen) { shownKey = true; keyFor = 0; tell.show(false); if (heavy) own.choose(heaviest()); heavy = false; } play(wasOpen ? 'inventory opens' : 'inventory shuts'); } own.update(dt, camera); veil += ((own.open ? 0 : 1) - veil) * (1 - Math.exp(-dt * 11)); beam.bar.alpha = veil; beam.update(dt, camera); beam.say.u.uAlpha.value *= veil; if (A.touch !== !!input.touch) { A.touch = !!input.touch; own.dirty(); } const j = beam.job; if (j && j.said && j !== said) { said = j; play('beam lands'); if (j.then) fullIn = 1.45; else if (!shownKey) hint(); } if (fullIn > 0 && (fullIn -= dt) <= 0) { play('full'); hint(true); } ground.update(me, beam.busy); if (sayFor > 0 && (sayFor -= dt) <= 0) word.show(false); word.update(dt); { const s = tell.group.scale.x, y = beam.bar.group.position.y - 98, met = keyFor > 0 && laid(C.hung, [0, y, keyW / 2 * s, 17 * s]); if (!tell.open) low = met && A.W >= 700; met1 = met && !low; tell.group.position.y = low ? -A.H / 2 + LOW : y; }
+      if (keyFor > 0) { const on = during ? during() : C.numbers && !C.hush && !C.page; /* (not over a page, a question or the count of blows: it waits till they have gone) */ if (during && !on) keyFor = 0; const shows = on && !met1; if (shows) keyFor -= dt; if (keyFor <= 0) tell.show(false); else if (shows !== tell.want > 0) tell.show(shows); } tell.update(dt); mouse(); C.map?.update(dt);
     },
     // the light on what you hold and on what lies about: part, env as light.js partOf gives them for you
     light(part, o) { shade.set(part, o); const off = !view.bodyShown && !C.seen; if (metal.colorWrite === off) { metal.colorWrite = !off; metal.depthWrite = !off; } },

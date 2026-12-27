@@ -2,7 +2,7 @@
 // sun is up; nothing at night or under a storm (isle.weather, if there is one). The amber lights in his picture are lit while it makes, and dead when it does not.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Maker } from '../../labs/holo-ui/items.js?v=5';
+import { Maker } from '../../labs/holo-ui/items.js?v=6';
 import { real, stones } from './kinds.js?v=3';
 import { BUILDINGS } from './rules_things.js?v=5';
 import { sunOf } from './powersum.js?v=4';

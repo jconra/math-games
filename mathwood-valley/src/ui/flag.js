@@ -232,7 +232,7 @@ export function rateJob(job, { force = false } = {}) {
 export const rateShown = () => !!(rateEl && rateEl.classList.contains('is-on'));
 
 // ── THE PAUSE MENU: TELL US, AND THE SHARE SWITCH ───────────────────────────────────────────────────────────────
-const SHARE_LINE = 'Sends how answers go (right or not, and how long), which jobs are played, and how smooth the game runs. No names.';
+export const SHARE_LINE = 'Sends how answers go (right or not, and how long), which jobs are played, and how smooth the game runs. No names.';
 export function menuRows({ report = () => ({}) } = {}) {
   ensureCss();
   const maker = FB.maker();
@@ -249,7 +249,8 @@ export function menuRows({ report = () => ({}) } = {}) {
     const text = area.value.trim().slice(0, 1500);
     if (!text) { area.focus(); return; }
     let r = {}; try { r = report() || {}; } catch (e) { r = { report: 'could not be made: ' + e.message }; }
-    FB.send(maker ? 'note' : 'tell', { text, ...r });
+    // (nothing went out: the words stay in the box. A test rig's browser never sends anything, and is told so by `quiet`)
+    if (FB.send(maker ? 'note' : 'tell', { text, ...r }) === false && !FB.state().quiet) { what.textContent = 'No connection just now. Your note is still here.'; what.className = 'bmfb-what'; return; }
     area.value = '';
     what.textContent = 'Sent, thank you!'; what.className = 'bmfb-what bmfb-sent';
     setTimeout(() => { if (what.isConnected) { what.textContent = 'Where you are in the game is sent with it.'; what.className = 'bmfb-what'; } }, 4000);

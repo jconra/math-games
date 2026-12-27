@@ -7,9 +7,9 @@
 //   toolMesh(id, material) -> 'axe', 'ironaxe' or 'spear' at its true size, its handle along y (Grip.hold's `make`)
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { solidMaterial, toolModel, PX } from './items.js?v=5';
-import { HU, LIGHT } from './holo.js?v=5';
-import { hisTool, whenHis } from './histools.js?v=1';
+import { solidMaterial, toolModel, PX } from './items.js?v=6';
+import { HU, LIGHT } from './holo.js?v=6';
+import { hisTool, whenHis } from './histools.js?v=2';
 
 // (the game's maker's own model of it where there is one and it has come, histools.js; one held before that changes as it comes)
 export const toolMesh = (id, material = solidMaterial()) => { const m = new THREE.Mesh(hisTool(id) || toolModel(id), material); if (!hisTool(id)) whenHis(() => { if (hisTool(id)) m.geometry = hisTool(id); }); m.castShadow = true; m.frustumCulled = false; return m; };

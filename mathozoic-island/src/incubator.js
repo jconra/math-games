@@ -5,10 +5,10 @@
 //   I.bowl(b, v)   where the egg's middle lies, in the world      I.front(b)   where you stand at it; I.ahead(b): the way its own front looks      I.page      I.showEgg(b, on)   the egg drawn in its bowl, or not (hatch.js has it then)
 // Without power it only waits, a little cooler: nothing is ever lost.
 import * as THREE from 'three';
-import { Maker } from '../../labs/holo-ui/items.js?v=5';
+import { Maker } from '../../labs/holo-ui/items.js?v=6';
 import { INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
-import { wireOf } from '../../labs/holo-ui/figure.js?v=3';
+import { wireOf } from '../../labs/holo-ui/figure.js?v=4';
 import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
 import { file, real, plank, round } from './kinds.js?v=3';
 import { makePage } from './lightpage.js?v=4';

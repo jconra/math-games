@@ -1,6 +1,6 @@
 // Where you stand at a boulder (src/stand.js): clear of all of it, on your feet, the axe's edge at its face, whatever side you come from; at every one of the island's own round the lab.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
-import { standAt, contact, CLEAR } from '../src/stand.js'; import { stoneAt } from '../src/bite.js'; import { standFor, BITE } from '../../labs/holo-ui/swing.js?v=2';
+import { standAt, contact, CLEAR } from '../src/stand.js'; import { stoneAt } from '../src/bite.js'; import { standFor, BITE, WAYS } from '../../labs/holo-ui/swing.js?v=3';
 import { inside, BODY } from '../../labs/dino/walk.js?v=5'; import { shapes, stoneSteps, footOf } from '../../labs/dino/rock.js?v=3'; import { drain } from '../../labs/dino/steps.js?v=2';
 import { loadLand } from '../../labs/ecosystem-rt/island.js?v=34'; import { inClearing, LANDING } from '../../labs/dino/clearing.js?v=2'; import { RULES } from '../src/rules.js';
 const flat = () => 0, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -14,6 +14,10 @@ test('at a great round boulder: outside it, and the edge meets its face', () => 
 test('the bearing it gives is the one the swing itself stands by (grip.js spot)', () => {
   const T = standAt({ x: 5, z: -3, face: () => 1.5, high: 1.2, foot: flat, clear: () => true, from: [5, -6], view: 0 }), [sx, sz] = standFor(T.radius), far = Math.hypot(sx, sz), yaw = T.b + Math.PI - Math.atan2(sx, sz);
   assert.ok(Math.hypot(T.x + Math.sin(T.b) * far - T.spot[0], T.z + Math.cos(T.b) * far - T.spot[1]) < 1e-9); assert.ok(Math.abs(wrap(yaw - T.spot[2])) < 1e-9); assert.ok(Math.abs(wrap(contact(yaw) - T.side)) < 1e-9);
+});
+test('the first blow is not kept waiting: with a place close by asked for, no long walk for a better view', () => {
+  let longer = 0; for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283, from = [Math.sin(a) * 2.6, Math.cos(a) * 2.6], ask = (o) => { const T = standAt({ x: 0, z: 0, face: () => 1.6, high: 1.2, foot: flat, clear: (x, z) => Math.hypot(x, z) > 1.6 + BODY, from, view: a + Math.PI, way: WAYS.pick, ...o }); return Math.hypot(T.spot[0] - from[0], T.spot[1] - from[1]); }; const near = ask({ close: 1.1 }), far = ask({}); assert.ok(near < 1.5, 'walked ' + near); assert.ok(near <= far + 1e-9); if (far > near + 0.2) longer++; }
+  assert.ok(longer > 12, 'and without it the walk is longer: ' + longer);
 });
 test('nobody can stand anywhere: it says so', () => assert.equal(standAt({ x: 0, z: 0, face: () => 1, high: 1, foot: flat, clear: () => false, from: [0, 2] }), null));
 

@@ -26,7 +26,7 @@ export const LIST = [
   ['weather', () => import('./weather.js?v=2')],          // (rain, thunderstorms, and what of them is heard)
   ['stations', () => import('./stations.js?v=6')],
   ['orders', () => import('./orders.js?v=5')],          // (your partner, asked for help)
-  ['ore', () => import('./ore.js?v=3')],
+  ['ore', () => import('./ore.js?v=4')],
   ['tame', () => import('./tame.js?v=6')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
   ['power', () => import('./power.js?v=6')],
   ['farm', () => import('./farm.js?v=4')],          // berry bushes and fruit trees you plant, and the fruit picked

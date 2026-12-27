@@ -5,7 +5,7 @@
 //   the system (systems.js): keys(), step(dt), draw(r), busy, plain()      its page of all of yours: tamepage.js
 // THE HAND held out is `arm` below (pi-nebula's setHold, as labs/dino/trytame.js has it); through your own eyes your arms are drawn for it (gather.js: `arms`).
 import * as THREE from 'three';
-import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=8';
+import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=9';
 import { makePrompt } from '../../labs/holo-ui/prompt.js?v=6';
 import { makeOver } from '../../labs/holo-ui/over.js?v=6';
 import { setHold } from '../../pi-nebula/src/moves.js';
@@ -108,7 +108,10 @@ export async function make(G) {
     ask.open({ at: footOf(j.id), up: 1.35, wide: 0.8, who: () => (view.own ? null : me.pos), to: { x: me.pos.x, z: me.pos.z }, q, pick: (i, how) => play(how.right ? 'right' : 'wrong'), left: () => { play('card shuts'); if (J === j && j.state === 'ask') letGo(); }, done: () => { play('card shuts'); if (J !== j) return; if (j.full) { letGo('It is full'); G.saved(); return; } j.state = 'hold'; j.soon = ['next', 0.3]; G.saved(); } });
   }
   // IT TRUSTS YOU: its nose comes to you, your hand to its nose, and it has a name
-  function moment() { const id = J.id; J.state = 'moment'; J.t = 0; J.soon = null; if (!T.note(id).name) T.note(id, { name: freeName(used(), id) }); T.wait(true); T.nudge(id, () => { const [fx, fz] = fwd(), [f, r, y] = TAME.pat.nose; return { x: me.pos.x + (fx * f - fz * r) * size, y: me.drawnY + y * size, z: me.pos.z + (fz * f + fx * r) * size }; }, TAME.nose[1]); T.order(id, 'follow', { who: 0 }); G.saved(); play('right'); }
+  function joins(id) { if (!T.note(id).name) T.note(id, { name: freeName(used(), id) }); T.order(id, 'follow', { who: 0 }); G.saved(); }
+  // (a big hunter has had its last meal, and you put the card away, or had gone off before it ate: told from where you are)
+  function alone(id) { joins(id); owed = id; carry.word(nameOf(id) + ' trusts you'); play('right'); }
+  function moment() { const id = J.id; J.state = 'moment'; J.t = 0; J.soon = null; T.wait(true); T.nudge(id, () => { const [fx, fz] = fwd(), [f, r, y] = TAME.pat.nose; return { x: me.pos.x + (fx * f - fz * r) * size, y: me.drawnY + y * size, z: me.pos.z + (fz * f + fx * r) * size }; }, TAME.nose[1]); joins(id); play('right'); }
 
   // (a big hunter has just eaten the last of its meals from the ground, and you have walked up to its head: hunter.js)
   function trusts(id, tool) { J = { id, state: 'moment', t: 0, k: 0, ring: 0, fed: 1, asked: true, tool, high: ARM.high[1], still: 0, stuck: 0 }; moment(); }
@@ -224,7 +227,7 @@ export async function make(G) {
   let owed = 0; function hello(id) { if (!had.told) { had.told = true; carry.tell(input.touch ? 'Tap the bag to see your animals' : 'Press I to see your animals'); } }
 
   const S = {
-    here, sign, use, before, mate, moment, order, seconds, wake, mouthOf, bodyOf, mine, nameOf, mount: null, get job() { return J; }, get busy() { return !!J || !!S.mount?.on || !!S.hunter?.busy; }, get arms() { return armK > 0.02 || !!S.mount?.hands || !!S.hunter?.arms; }, trusts, trustOf: (id) => T.of(id)?.trust || 0, get lifted() { return !!S.mount?.on; }, over, start, letGo,
+    here, sign, use, before, mate, moment, order, seconds, wake, mouthOf, bodyOf, mine, nameOf, mount: null, get job() { return J; }, get busy() { return !!J || !!S.mount?.on || !!S.hunter?.busy; }, get arms() { return armK > 0.02 || !!S.mount?.hands || !!S.hunter?.arms; }, trusts, alone, trustOf: (id) => T.of(id)?.trust || 0, get lifted() { return !!S.mount?.on; }, over, start, letGo,
     // the names there are to tap for one of yours, and one of them (or typed) given it
     names: (id, n = 6) => { const no = used(); return TAME.names.filter((q) => !no.includes(q)).slice(0, n); }, name(id, text) { const t = String(text || '').replace(/[^\p{L}\p{M} '.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, TAME.longest); if (!t) return false; T.note(id, { name: t }); G.saved(); return true; },
   };
