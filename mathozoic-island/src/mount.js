@@ -11,6 +11,7 @@ import { Body, MeshoptDecoder } from '../../labs/dino/bodies.js?v=19';
 import { things, inside } from '../../labs/dino/walk.js?v=5';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { SEATS, PACKS, RIDE, TAME } from './rules_tame.js?v=2';
+import { makeTread } from './tread.js?v=1';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (t) => t * t * (3 - 2 * t), NONE = { x: 0, y: 0, mag: 0 };
 // (seconds from the leather's first sound to your weight in it: DINO — INTO THE SADDLE)
@@ -21,14 +22,6 @@ export const SADDLES = {
   saddle: { file: 'Saddle', front: -1, seat: [-0.03, 0.385], hold: [-0.4, 0.61, 0.1], wide: 0.56, sinks: 0.27, size: [0.95, 1.35] },
   bigsaddle: { file: 'LongNeckSaddle', front: 1, seat: [0.13, 0.575], deck: 0.505, wide: 0.54, sinks: 0.36, size: [2, 8] },
 };
-// ITS FEET, BY ITS BACK as it is drawn (y: how high, metres): true on the frame it has sunk and turns up again, which is when feet have come down and taken its weight. By this it is heard to
-// tread, at a walk and at a run, whatever its size and its clip. What is less than a third of its usual rise and fall is no step (a wobble at the top of one), nor is a second within 0.16 s
-export function treads(S, y, dt) {
-  S.since = (S.since ?? 1) + dt; if (S.low == null) { S.low = S.high = y; S.down = true; S.usual = 0; return false; } S.usual *= Math.exp(-dt * 0.35);
-  if (!S.down) { if (y > S.high) S.high = y; else if (y < S.high - Math.max(0.002, S.usual * 0.08)) { S.down = true; S.low = y; } return false; }
-  if (y < S.low) S.low = y; const fell = S.high - S.low; if (y < S.low + Math.max(0.002, S.usual * 0.05)) return false; S.down = false; S.high = y;
-  if (fell < Math.max(0.008, S.usual * 0.33) || S.since < 0.16) return false; S.usual = Math.max(S.usual, Math.min(fell, 0.5)); S.since = 0; return true;
-}
 // ONE STEP OF IT: at { x, z, h, v }, the way it is pushed (a heading, or null) and how hard (0..1), what it is { walk, top, turn, kg, half, r }, and what is round it. Plain arithmetic
 // (tests/mount.test.mjs). can(x, z): could it stand there; shapes: what stands in its way, as walk.js has them.
 export function steps(at, dt, { to = null, push = 0, run = false }, A, { can, slope = () => 0, shapes = [] }) {
@@ -53,7 +46,7 @@ export function steps(at, dt, { to = null, push = 0, run = false }, A, { can, sl
 }
 
 export function makeMount(G, S) {
-  const { isle, me, carry, gather, input, view, ways, sounds, floor, camera } = G, T = isle.tame, L = isle.L, V = new THREE.Vector3(), play = (n, at) => sounds.play(n, { at });
+  const { isle, me, carry, gather, input, view, ways, sounds, floor, camera } = G, T = isle.tame, L = isle.L, V = new THREE.Vector3(), play = (n, at, k = 1) => sounds.play(n, { at, k });
   // ── the ground it can walk: the same squares the simulation has ──
   const cellAt = (x, z) => { const i = Math.floor((x + L.world / 2) / L.cell), j = Math.floor((z + L.world / 2) / L.cell); return i < 0 || j < 0 || i >= L.n || j >= L.n ? -1 : j * L.n + i; }, lab = G.lab;
   const canOf = (A) => (x, z) => { const f = cellAt(x, z); if (f < 0 || L.kind[f] === 0 || L.kind[f] === 6 || L.slope[f] > (A.kg > 1000 ? 35 : A.kg > 100 ? 38 : 42)) return false; return Math.hypot(x - lab.x, z - lab.z) > lab.r + 1 + A.r + A.half * 0.5; }, slopeAt = (x, z) => { const f = cellAt(x, z); return f < 0 ? 0 : L.slope[f]; };
@@ -117,7 +110,7 @@ export function makeMount(G, S) {
     R.t += dt; R.fresh = true; const riding = R.state === 'on'; if (riding && m.hurt && !R.told) { R.told = true; carry.word((S.nameOf(R.id) || 'It') + ' is badly hurt'); down(); }
     if ((R.looked -= dt) <= 0) { R.looked = 0.12; R.shapes = round(R.id, R.at.x, R.at.z, R.A); }
     const mv = o.move, go = riding && mv.mag > 0.08 && !carry.open, f = o.yaw, to = go ? Math.atan2(Math.sin(f) * mv.y - Math.cos(f) * mv.x, Math.cos(f) * mv.y + Math.sin(f) * mv.x) : null; steps(R.at, dt, { to, push: go ? Math.min(1, mv.mag * 1.25) : 0, run: o.run }, R.A, { can: R.can, slope: slopeAt, shapes: R.shapes });
-    R.still = R.at.v < 0.15 && Math.abs(R.at.w || 0) < 0.05 ? R.still + dt : 0; if (R.tip && treads(R.treads ||= {}, R.tip.dy, dt) && R.at.v > 0.3) { play('riding', me.pos); if (R.A.kg > 1500) play('heavy step', V.set(R.at.x, isle.heightAt(R.at.x, R.at.z), R.at.z).clone()); }
+    R.still = R.at.v < 0.15 && Math.abs(R.at.w || 0) < 0.05 ? R.still + dt : 0;
     // (how far up into the saddle, or down from it, you are)
     const u = R.state === 'up' ? clamp(R.t / RIDE.up) : R.state === 'down' ? 1 - clamp(R.t / RIDE.down) : 1, k = R.k = smooth(u); if (R.state === 'up' && u >= 1) { R.state = 'on'; hello(); } if (R.state === 'down' && u <= 0) { done(); return null; }
     seatAt(p0); if (R.state === 'up' && !R.landed && R.t >= RIDE.up - LANDS) { R.landed = true; play('mounts', p0.clone()); } const g = R.state === 'down' ? R.to : R.from, hop = Math.sin(k * Math.PI) * 0.35 * (1 - k * 0.5); R.lift = k; const P = R.pose, h = R.at.h, face = k >= 1 ? h : wrap(g.h + wrap(h - g.h) * k), x = g.x + (p0.x - g.x) * k, z = g.z + (p0.z - g.z) * k, gy = floor(g.x, g.z);
@@ -139,7 +132,10 @@ export function makeMount(G, S) {
   }
   // (its body is posed for this very picture: the seat as it is now, and you on it. Going up and coming down, so much of it as you are up)
   function settle(B) {
-    if (!R || !R.w || R.w.body !== B) return; const w = R.w, r = me.c.root; B.o.updateMatrixWorld(true); F1.multiplyMatrices(w.bone.matrixWorld, w.F.of).decompose(p0, q0, s0); s0.set(1, 1, 1); const e = F0.elements, k = R.k, qa = new THREE.Quaternion().setFromRotationMatrix(M4.extractRotation(F0));
+    if (!R || !R.w || R.w.body !== B) return;
+    // (its feet as they come down, just now, as it is drawn: a big one's are heard, its fore feet less; and the saddle gives with every hind one)
+    for (const k of (R.tread ||= makeTread())(B)) if (R.at.v > 0.2) { if (R.A.kg > 1500) play('heavy step', V.set(R.at.x, isle.heightAt(R.at.x, R.at.z), R.at.z).clone(), k); if (k === 1) play('riding', me.pos); }
+    const w = R.w, r = me.c.root; B.o.updateMatrixWorld(true); F1.multiplyMatrices(w.bone.matrixWorld, w.F.of).decompose(p0, q0, s0); s0.set(1, 1, 1); const e = F0.elements, k = R.k, qa = new THREE.Quaternion().setFromRotationMatrix(M4.extractRotation(F0));
     // (how its back tips just now, for the next pose of yours: nose down, and over to one side; and how far it is over where it stands at rest)
     { const q = qa.clone().invert().multiply(q0), f = V.set(0, 0, 1).applyQuaternion(q).y, x = V.set(1, 0, 0).applyQuaternion(q).y; if (R.tip) { R.tip.pitch = -Math.asin(clamp(f, -1, 1)); R.tip.roll = Math.asin(clamp(x, -1, 1)); R.tip.dy = p0.y - e[13]; }
       const h = R.at.h, dx = p0.x - R.at.x, dz = p0.z - R.at.z, a = Math.cos(h) * dx - Math.sin(h) * dz, b = Math.sin(h) * dx + Math.cos(h) * dz; if (!R.by) R.by = [a, b]; else if (R.fresh) { R.by[0] += (a - R.by[0]) * 0.08; R.by[1] += (b - R.by[1]) * 0.08; } }

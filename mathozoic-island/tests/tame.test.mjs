@@ -16,14 +16,6 @@ test('a name is offered by itself, never one that another of yours has', () => {
 // ---- riding: where it goes (src/mount.js steps) ----
 import { inside } from '../../labs/dino/walk.js?v=5'; import { RIDE, SEATS } from '../src/rules_tame.js?v=1'; import { MODELS } from '../../labs/dino/models.js?v=4';
 const ride = fs.readFileSync(new URL('../src/mount.js', import.meta.url), 'utf8'), from = ride.indexOf('export function steps'), steps = new Function('RIDE', 'inside', 'clamp', 'wrap', ride.slice(from, ride.indexOf('\n}\n', from) + 2).replace('export ', '') + '\nreturn steps;')(RIDE, inside, (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), (a) => Math.atan2(Math.sin(a), Math.cos(a)));
-const at0 = ride.indexOf('export function treads'), treads = new Function(ride.slice(at0, ride.indexOf('\n}\n', at0) + 2).replace('export ', '') + '\nreturn treads;')();
-test('it is heard to tread as its back is drawn: once each time it has sunk and comes up again, at a walk and at a run, a big one and a small one; no wobble is a step, and standing still is silent', () => {
-  for (const [period, high, fps] of [[0.78, 0.05, 60], [0.78, 0.05, 25], [0.36, 0.12, 60], [0.5, 0.012, 60]]) {
-    const S = {}, at = []; for (let i = 0; i < 12 * fps; i++) { const t = i / fps, p = t / period, y = -high / 2 * Math.cos(2 * Math.PI * p + Math.PI) + 0.12 * high * Math.exp(-(((p % 1) - 0.02) ** 2) / 0.001) + 0.0004 * Math.sin(i * 2.4); if (treads(S, y, 1 / fps)) at.push(t); }
-    assert.ok(Math.abs(at.length - 12 / period) <= 1.5, `${at.length} treads of ${(12 / period).toFixed(1)}`); for (const t of at.slice(1)) { const late = (((t / period - 0.5) % 1) + 1) % 1 * period; assert.ok(late < 0.09, 'late by ' + late.toFixed(3)); }
-  }
-  const S = {}; let n = 0; for (let i = 0; i < 600; i++) if (treads(S, -0.16 + 0.002 * Math.sin(i / 40), 1 / 60)) n++; assert.equal(n, 0);
-});
 const TRI = { walk: 1.3, top: 7, turn: 0.55, kg: 5500, half: 0.9, r: 1.0 }, SMALL = { walk: 1.4, top: 14, turn: 1.1, kg: 440, half: 0.6, r: 0.35 }, all = () => true, go = (at, secs, o, A, w = {}) => { for (let i = 0; i < secs * 60; i++) steps(at, 1 / 60, o, A, { can: all, ...w }); return at; };
 test('on its back: its own walk, its own run, a big one slower to turn and to stop than a small one, and it stands still when you leave it alone', () => {
   const a = go({ x: 0, z: 0, h: 0, v: 0 }, 6, { to: 0, push: 1 }, TRI); assert.ok(Math.abs(a.v - 1.3) < 0.01 && a.z > 6 && Math.abs(a.x) < 1e-6); go(a, 8, { to: 0, push: 1, run: true }, TRI); assert.ok(Math.abs(a.v - 7 * RIDE.run) < 0.05); const z = a.z; go(a, 6, {}, TRI); assert.equal(a.v, 0); const big = a.z - z, b = go({ x: 0, z: 0, h: 0, v: 7 * RIDE.run }, 6, {}, SMALL); assert.ok(big > b.z, big + ' ' + b.z);

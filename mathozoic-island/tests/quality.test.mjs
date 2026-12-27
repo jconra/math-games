@@ -30,7 +30,7 @@ test('every lab\'s file is asked for with its own lab\'s number, and every file 
 test('what is asked for by name is there; and the slides, the stations, your animals and the way home ask for their own sounds', () => {
   const dir = new URL('../src/', import.meta.url), read = (f) => readFileSync(new URL(f, dir), 'utf8').replace(/^\s*\/\/.*$/gm, '');
   for (const f of readdirSync(dir)) if (f.endsWith('.js') && f !== 'sounds.js') for (const m of read(f).matchAll(/sounds\??\.(?:play\(|keep(?:\?\.)?\([^,']*(?:'[^']*')?[^,']*, )'([^']+)'/g)) assert.ok(SOUNDS[m[1]], `${f}: ${m[1]}`);
-  const asks = { 'picking.js': ['looks over', 'tick'], 'start.js': ['white rises'], 'placing.js': ['light set'], 'works.js': ['still drips'], 'tame.js': ['berries taken', 'nose stroked'], 'mount.js': ['mounts', 'riding'], 'home.js': ['tear hums', 'tear shuts'], 'homegifts.js': ['bell', 'ball'], 'homeroom.js': ['chair', 'claps'] };
+  const asks = { 'picking.js': ['looks over', 'tick'], 'start.js': ['white rises'], 'placing.js': ['light set'], 'works.js': ['still drips'], 'tame.js': ['berries taken', 'nose stroked'], 'mount.js': ['mounts', 'riding'], 'home.js': ['tear hums', 'tear shuts'], 'homegifts.js': ['bell', 'ball'], 'homeroom.js': ['chair', 'claps'], 'incubator.js': ['incubator hums'], 'babies.js': ['little feet'], 'hatch.js': ['shakes itself'], 'miner.js': ['drill grinds', 'robot steps', 'ore in box'] };
   for (const [f, names] of Object.entries(asks)) for (const n of names) assert.ok(SOUNDS[n] && read(f).includes(`'${n}'`), `${f}: ${n}`);
   for (const n of ['friendly', 'adventure', 'scary']) assert.ok(SOUNDS['risk ' + n], n); assert.ok(read('start.js').includes("'risk '"));
 });
