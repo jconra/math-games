@@ -114,9 +114,11 @@ partner, the same way: two presses and both are picked. Before they have come in
 - `tagplaces.js` where each name goes: over its person, or moved aside with a thin line down to them where it would lie on another name, on the screen, on a face or across
   somebody who has none (who could be taken for them)
 - `chairs.js` how each chair is got up from; up from it you turn to the two who speak, and look at whoever says something till your first step
+- `resting.js` how the hands lie of everybody who sits there: in the lap and on the legs (the table is out of reach), the fingers bent, each in a way of their own; a test keeps any two apart.
+  Somebody new at the table needs their own there
 
 and with a page: `picking.js` the view, the keys, the mouse, the thumb; `table.js` the people, made right after the first picture, before anything else of the game (all seven
-are there about six seconds after it, and the rest of the game is made some five seconds later than if it went first), and handed to the game as they are; `pictures.js` everyone's photograph, shown until they are there; `rising.js` you, and later your partner,
+are there about six seconds after it, and the rest of the game is made some five seconds later than if it went first), and handed to the game as they are; `pictures.js` everyone's photograph, shown until they are there, and made lighter before it is put on the screen, which takes light away (brown hair came out black); `rising.js` you, and later your partner,
 up out of the chair.
 
 **The photographs** (`assets/who/`) are made by `node mathozoic-island/tools/portraits.mjs` from the very same people: again whenever `rules.js` `who`, `cast.js` or the crew

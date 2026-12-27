@@ -44,7 +44,7 @@ export function crowdOf(V, others, aspect) {
   return sum;
 }
 // where someone's head really is as they sit: they lean back in the chair, a hand's breadth behind the place the seat's plan gives (measured on all five, 2026-12-27); who stands, or leans in over the table, is where it says
-export const leansBack = (C, head, faces) => (C.stand || C.hands === 'one' ? head : [head[0] - Math.sin(faces) * 0.1, head[1], head[2] - Math.cos(faces) * 0.1]);
+export const leansBack = (C, head, faces) => (C.stand || C.leans ? head : [head[0] - Math.sin(faces) * 0.1, head[1], head[2] - Math.cos(faces) * 0.1]);
 // THE TWO PLANTS at the screen's wall (labs/wormhole/rooms/conf.js: the middle of each on the plan, how far its leaves reach, how high): a leaf right behind a head looks as if it grew out of the hair.
 //   leavesAt(eye, head) -> 0 (well beside the head, or wholly hidden by it) to 1 (right behind it, and to be seen over it or beside it)
 export const PLANTS = [{ at: [-4.9, -19.0], r: 0.35, top: 1.76 }, { at: [4.9, -19.2], r: 0.36, top: 1.29 }];
