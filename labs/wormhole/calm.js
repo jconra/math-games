@@ -27,10 +27,11 @@ float wakeAt( vec3 p ) { for ( int i = 0; i < ${NR}; i ++ ) { vec4 b = uWakeBox[
 export const awake = (f) => f.replace(/\* uBakeGain/g, '* max( uBakeGain, vWake )').replace('mix( uFillLow, uFillSky,', 'mix( mix( uFillLow, uWakeLow, vWake ), mix( uFillSky, uWakeSky, vWake ),')
   .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )\n  { float wakeE = mix( 1.0, uWakeEnv, vWake ); radiance *= wakeE; iblIrradiance *= wakeE; }\n#endif');
 // (the maker's models: how much brighter their own screens are lit than out, things.js GLOW: a number here, so that a page's first picture need not ask for that file, tests/power.test.mjs; not on one the ball has cut through: it is dead, cut.js)
-export const GLOWS = 141.667, MODEL_UP = `totalEmissiveRadiance *= mix( 1.0, ${GLOWS}, vWake );`;
-export const WAKE_HEAD = 'varying float vWake; uniform vec3 uWakeSky; uniform vec3 uWakeLow; uniform float uWakeEnv;';
-function waking(sh) {
-  Object.assign(sh.uniforms, WAKE); sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying float vWake;\n${WAKE_GLSL}`).replace('vDayW = dayP.xyz; }', 'vDayW = dayP.xyz; vWake = wakeAt( vDayW ); }');
+export const GLOWS = 141.667, MODEL_UP = `totalEmissiveRadiance *= mix( 1.0, ${GLOWS}, uOwn < 0.0 ? vWake : uOwn );`;
+export const WAKE_HEAD = 'varying float vWake; uniform float uOwn; uniform vec3 uWakeSky; uniform vec3 uWakeLow; uniform float uWakeEnv;';
+// (mat.userData.own: a machine with a switch of its own, 0 to 1, whatever its room's lamps do; under 0, as they are all born, it goes by them)
+function waking(sh, mat) {
+  Object.assign(sh.uniforms, WAKE); sh.uniforms.uOwn = mat.userData.own ||= { value: -1 }; sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying float vWake;\n${WAKE_GLSL}`).replace('vDayW = dayP.xyz; }', 'vDayW = dayP.xyz; vWake = wakeAt( vDayW ); }');
   sh.fragmentShader = awake(sh.fragmentShader).replace('#include <common>', `#include <common>\n${WAKE_HEAD}`).replace('outgoingLight += LAMPRED * ( lampE.x', 'outgoingLight += ( 1.0 - vWake ) * LAMPRED * ( lampE.x').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  ' + MODEL_UP);
 }
 // a glowing one (a lamp's glass, a screen), dark by its colour while the power is out: `up`, how many times brighter it is with its lamp lit. battery: it has the red lamps' glass in it too (cut.js)
@@ -52,7 +53,7 @@ export function wakes(mat, up, battery = false) {
 export function calm(mat, day = false) {
   const was = mat.onBeforeCompile, key = mat.customProgramCacheKey();
   plain(mat);
-  mat.onBeforeCompile = (sh, r) => { was(sh, r); standUniforms(sh); if (day) { daylight(sh); lamplight(sh, OUT); chargelight(sh); } pageLights(sh, day); if (day) waking(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${STAND_GLSL}`).replace('#include <opaque_fragment>', CALM); }; mat.customProgramCacheKey = () => key + '|calm' + (day ? 'd' : ''); return mat;
+  mat.onBeforeCompile = (sh, r) => { was(sh, r); standUniforms(sh); if (day) { daylight(sh); lamplight(sh, OUT); chargelight(sh); } pageLights(sh, day); if (day) waking(sh, mat); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${STAND_GLSL}`).replace('#include <opaque_fragment>', CALM); }; mat.customProgramCacheKey = () => key + '|calm' + (day ? 'd' : ''); return mat;
 }
 
 // the yard's own light: the sun, the soft light of the sky and the ground (world.js, lab.js)

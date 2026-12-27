@@ -247,6 +247,8 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
     // what the conference room's projector shows: a texture, over the last in so many seconds, or null: the countdown again. dim(k): the rooms' lamps, 1 to LOW
     // the power back on after the experiment (above). hour: what the countdown clock shows then, the island's own hour, 0 to 24
     waking, power(on, o) { waking.set(on, o); }, tell(hour) { const h = Math.floor(hour) % 24, m = Math.floor(hour * 60) % 60, two = (n) => String(n).padStart(2, '0'); charge.say(`${two(h)}:${two(m)}:00`, false); },
+    // (the fabricators have their own switch: their screens and lamps, whatever the room's do)
+    machine(on) { for (const k of KINDS) for (const m of ['makerFab', 'makerLarge']) if (SETS[k][m]) (SETS[k][m].userData.own ||= { value: -1 }).value = on ? 1 : 0; },
     awake(p) { v1.copy(p).applyMatrix4(STAND.uToPlan.value); const r = S.after ? roomAt(v1.x, v1.z) : null; return r ? waking.level(r.id) : 0; },
     projector, slide(texture = null, secs = 0.6) { projector.show(texture || kitTextures().screen.map, texture ? { secs } : { ...COUNT, secs }); }, get low() { return low; }, dim(k) { k = Math.max(LOW, Math.min(1, k)); if (k === low) return; low = k; if (powered) SETS.rooms.glow.color.setScalar(glassAt(low)); lightIn(); },
     clock(dt, eye) { KU.time.value += dt; if (S.after) waking.step(dt); projector.step(dt); if (charge.step(dt, KU.time.value)) lightIn(); if (hosted && S.after) return; eye0.position.copy(eye).applyMatrix4(STAND.uToPlan.value); world.sky.update(eye0, dt); },      // (the kit's screens, the clouds, the dome round the eye)
