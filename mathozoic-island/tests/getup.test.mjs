@@ -20,5 +20,5 @@ for (const [name, P, ground, wide, deck = null] of CASES) for (const side of [1,
 });
 function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 test('the leather takes your weight as you come down the last few centimetres into the saddle, low or tall', () => {
-  const lands = +fs.readFileSync(new URL('../src/mount.js', import.meta.url), 'utf8').match(/const LANDS = ([\d.]+);/)[1]; for (const [name, P, ground, wide, deck = null] of CASES) { const L = planUp({ P, ground, wide, side: 1, body, deck }), over = poseUp(L, L.secs - lands + 0.1).hips[1] - P.hips[1]; assert.ok(over > 0.01 && over < 0.055, `${name}: ${(over * 100).toFixed(1)} cm over it`); }
+  const lands = +fs.readFileSync(new URL('../src/mount.js', import.meta.url), 'utf8').match(/const LANDS = ([\d.]+);/)[1]; for (const [name, P, ground, wide, deck = null] of CASES) { const L = planUp({ P, ground, wide, side: 1, body, deck }), over = poseUp(L, L.secs - lands + 0.1).hips[1] - P.hips[1]; assert.ok(over > 0.015 && over < 0.035, `${name}: ${(over * 100).toFixed(1)} cm over it`); }
 });
