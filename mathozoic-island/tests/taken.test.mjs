@@ -1,7 +1,8 @@
 // the scary start (src/taken.js): when it is so, what happens when, where it stands before the door at every landing place and that its way off is past every trunk, and how he hangs
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
 import { loadLand } from '../../labs/ecosystem-rt/island.js?v=34'; import { inClearing, LANDING } from '../../labs/dino/clearing.js?v=2'; import { plantJungle, drawnHeight } from '../../labs/dino/jungle.js?v=9'; import { hiders, lightFrom } from '../../labs/dino/firstsight.js?v=4'; import { PICKS } from '../src/place.js';
-import { TAKEN, WAY, frightFrom, happens, makeTaken, whereStands, wayOff, along, makeSwing, SWING, limbs, hardAt } from '../src/taken.js?v=1';
+import { wayOn, paceOf, makeGone, solidOf, closerBy, islandRests, TAKEN, WAY, frightFrom, happens, makeTaken, whereStands, wayOff, along, makeSwing, SWING, limbs, hardAt } from '../src/taken.js?v=1';
+import { pastFaces } from '../src/stops.js'; import { inside, BODY } from '../../labs/dino/walk.js?v=5';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../labs/ecosystem-rt/lands', import.meta.url))), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), DEG = Math.PI / 180;
 const places = PICKS.map((n) => { const C = { ...LANDING[n], r: 12.5 }, K = inClearing(L, C), h = C.heading; return { n, L: K, planted: plantJungle(K, { step: 1, more: 1 }), ground: drawnHeight(K, 1), door: { x: C.x + Math.sin(h) * 10, z: C.z + Math.cos(h) * 10, y: C.y, heading: h } }; });
 
@@ -46,4 +47,34 @@ test('an animal near it runs off without coming nearer first: on the way it face
   const X = { x: 0, z: 0 }, way = (q) => { const f = frightFrom(q, X), d = Math.hypot(q.x - f.x, q.z - f.z); return [(q.x - f.x) / d, (q.z - f.z) / d]; };
   for (let i = 0; i < 24; i++) for (const heading of [0, 0.9, 2, 3, -1.4, -2.6]) { const b = i / 24 * 2 * Math.PI, q = { x: Math.sin(b) * 12, z: Math.cos(b) * 12, heading }, w = way(q), u = [q.x / 12, q.z / 12]; assert.ok(w[0] * u[0] + w[1] * u[1] > 0.2, `at ${b.toFixed(1)}, facing ${heading}`); }
   const side = way({ x: 12, z: 0, heading: 0 }); assert.ok(side[1] > 0.7, 'one standing square to it goes ahead'); assert.deepEqual(frightFrom({ x: 12, z: 0, heading: -Math.PI / 2 }, X), X);
+});
+test('made Friendly in the middle of it, it is over: it goes on for nothing but Scary', () => {
+  for (const scare of ['friendly', 'adventure', null]) assert.equal(happens({ scare, fresh: true }), false); assert.equal(happens({ scare: 'scary', fresh: true }), true);
+});
+test('it is let go only when nothing of it has been seen for a while, however far off it is; and in the haze', () => {
+  const G = makeGone(); for (let i = 0; i < 6000; i++) assert.equal(G(0.1, { d: 40 + i * 0.2, seen: true }), false); let t = 0; while (!G(0.1, { d: 120, seen: false })) t += 0.1; assert.ok(t > 1.2 && t < 2);
+  const N = makeGone(); for (let i = 0; i < 100; i++) assert.equal(N(0.1, { d: 20, seen: false }), false, 'never so near'); assert.equal(makeGone()(0.1, { d: TAKEN.haze + 1, seen: true }), true);
+});
+test('over the real land, at the most open landing place: it walks on past every trunk till it is out of sight', async () => {
+  const { loadLand } = await import('../../labs/ecosystem-rt/island.js'), { inClearing, LANDING } = await import('../../labs/dino/clearing.js'), { plantJungle, drawnHeight } = await import('../../labs/dino/jungle.js'), { hiders } = await import('../../labs/dino/firstsight.js'), { fileURLToPath } = await import('node:url');
+  const C = { ...LANDING[5], r: 12.5 }, L = inClearing(await loadLand('dino-island-seed7', fileURLToPath(new URL('../../labs/ecosystem-rt/lands', import.meta.url))), C), ground = drawnHeight(L, 1), planted = plantJungle(L, { step: 1, more: 1 }), door = { x: C.x + Math.sin(C.heading) * 10, z: C.z + Math.cos(C.heading) * 10, y: C.y, heading: C.heading };
+  const from = whereStands({ L, ground, planted, door }), way = wayOff({ L, ground, planted, door, from }), n = way.length, wood = hiders({ L, planted, door, far: 260 }).filter((p) => p.stem > 0.05), eye = { x: door.x, y: door.y + 1.6, z: door.z }; for (let i = 0; i < 4; i++) wayOn({ L, ground, planted, way, eye });
+  assert.equal(way.length, n + 64); for (let s = 0; s < (way.length - 1) * WAY.step; s += 1.5) { const [x, z] = along(way, s), [x1, z1] = along(way, s + 0.5); assert.ok(Math.abs(Math.hypot(x1 - x, z1 - z) - 0.5) < 0.05, 'no jump at ' + s); assert.ok(!wood.some((p) => Math.hypot(p.x - x, p.z - z) < p.stem + 0.4), 'through a trunk at ' + s); }
+  const [x, z] = way[way.length - 1]; assert.ok(Math.hypot(x - door.x, z - door.z) > 120, 'and away');
+});
+test('nobody runs through it: held by its body and by him who hangs there, and it is off at a run', () => {
+  for (const pace of [1.6, 4.6]) for (let k = -12; k <= 12; k++) {
+    const X = { x: 0, z: 10.5, yaw: Math.PI / 2 }, T = makeTaken(), me = { x: 0, z: -0.8 }, dt = 1 / 60; let v = 0, deep = 0, was = null, comes = 0, most = 0;
+    for (let t = 0; t < 9; t += dt) {
+      const him = { x: X.x + Math.sin(X.yaw) * 5.9, z: X.z + Math.cos(X.yaw) * 5.9, y: 2.4 }, all = Math.hypot(me.x - X.x, me.z - X.z); if (was != null) comes = (was - all) / dt; was = all; T.step(dt, { door: 1, near: Math.min(all, Math.hypot(me.x - him.x, me.z - him.z)) }); if (T.state === 'goes') { v = paceOf(v, dt, { all, comes }); X.x += v * dt; } most = Math.max(most, v);
+      const S = solidOf(X, 0, him), aim = Math.atan2(X.x + k * 0.5 - me.x, X.z - me.z), before = S.map((s) => inside(s, me.x, me.z, BODY)[0]), [x, z] = pastFaces(S, me.x, me.z, me.x + Math.sin(aim) * pace * dt, me.z + Math.cos(aim) * pace * dt); me.x = x; me.z = z; S.forEach((s, i) => { const m = inside(s, x, z, BODY)[0]; if (m > 0.05) assert.ok(m <= before[i] + 1e-6, 'never further in'); deep = Math.max(deep, m); });
+    }
+    assert.ok(deep < 0.5, `at ${pace}, toward ${k * 0.5}: ${deep.toFixed(2)} m in`); if (pace > 4) assert.ok(most > 6, 'at a run: ' + most.toFixed(1));
+  }
+});
+test('the island rests in the dark but for the moment its animals need, and whenever nobody looks', () => {
+  assert.equal(islandRests({}), true); assert.equal(islandRests({ taken: true, ran: 3 }), false); assert.equal(islandRests({ taken: true, ran: 3, hidden: true }), true); assert.equal(islandRests({ taken: true, ran: TAKEN.herd.runs }), true); assert.equal(islandRests({ pushed: true }), false); assert.equal(islandRests({ pushed: true, ran: 99, taken: true }), false); assert.equal(islandRests({ pushed: true, hidden: true }), true); assert.equal(islandRests({ pushed: true, covered: true }), true); assert.ok(TAKEN.herd.runs / 75 < 0.5, 'not half an hour of its day');
+});
+test('the picture comes closer slowly, and goes back at once for the pack or a page', () => {
+  let z = 1; for (let t = 0; t < 4; t += 1 / 60) z = closerBy(z, 1.35, 1 / 60); assert.ok(z > 1.33 && z <= 1.35); let n = 0; while (z !== 1 && n < 99) { z = closerBy(z, 1.35, 1 / 60, true); n++; } assert.ok(n < 40, n + ' frames'); z = 1.35; for (let t = 0; t < 1; t += 1 / 60) z = closerBy(z, 1, 1 / 60); assert.ok(z > 1.02, 'slowly by itself');
 });

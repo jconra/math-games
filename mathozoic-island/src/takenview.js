@@ -3,6 +3,7 @@
 //      door: { x, y, z, heading }: the middle of the doorway, its floor, the way out of it; day(): how light it is out, 0..1; say(line): your partner says one of theirs; dress(c): the room's light put on a person as on the others
 //   K.frames(dt, look, move)      before the view moves: through your own eyes as the door opens, for the doorway would hide it from behind you, and round to it; yours from your first look round, and from behind you again a few steps on
 //   K.step(dt, { door, you, eye })      once a frame, after the view has moved (it shakes the picture a little as its feet come down)      K.done: it is over, and everything of it let go
+//   K.leave(): gone at once, behind a blink      K.solid: what of it stops a walker (stops.js W.also)      K.lends: the view is through your own eyes only because of this
 //   K.quiet: nothing of ours in the picture yet (the small map, the signs): till it has gone into the trees
 // It is the page's own, not the simulation's: nothing on the island can get at it, nor it at anybody. It is let go only far off, or out of sight behind the trees.
 // HOW HE HANGS. The cloth is drawn up to between its teeth from the back of his collar: the coat's own corners there, each by how near it is, moved in the coat's own rest (so his shadow and the light on it
@@ -18,7 +19,7 @@ import { recipeOf } from './cast.js?v=5';
 import { makeShade } from './light.js?v=3';
 import { felt } from './bigone.js?v=3';
 import { makeTread } from './tread.js?v=1';
-import { TAKEN, makeTaken, whereStands, wayOff, along, makeSwing, limbs, hardAt, frightFrom } from './taken.js?v=1';
+import { TAKEN, WAY, makeTaken, whereStands, wayOff, wayOn, along, makeSwing, limbs, hardAt, frightFrom, paceOf, makeGone, solidOf, closerBy } from './taken.js?v=1';
 
 // (the bite: how far in behind the tip of its jaw the cloth is held, and how far up over the lip, behind the upper teeth, how far before the snout's tip he hangs down, how far under the teeth his collar is; the coat: how wide what is held is, how far
 // round it the cloth is drawn up, and how much of his shoulders goes with it; metres. hung: how far his shoulders are pulled up and his head pushed forward, rad. shake: how much the picture shivers right beside it)
@@ -39,8 +40,9 @@ export async function makeTakenView({ THREE, renderer, scene, isle, lib, sounds,
   const sling = () => { for (const s of slung) { s.q.copy(s.o.quaternion); s.on = true; const by = s.k === 'Neck' ? HUNG.head : s.k === 'ShoulderL' ? HUNG.shoulders : -HUNG.shoulders; s.o.parent.getWorldQuaternion(q1); s.o.getWorldQuaternion(q2).premultiply(Q.setFromAxisAngle(s.k === 'Neck' ? left : ahead, by)); s.o.quaternion.copy(q1.invert().multiply(q2)); s.o.updateMatrixWorld(true); } }, unsling = () => { for (const s of slung) if (s.on) { s.o.quaternion.copy(s.q); s.on = false; } };
   const coat = coatOf(THREE, c), swing = makeSwing(), sum = { t: 0 };
   moves.bed = { hips: V(0, 1, 0), feet: [V(), V()], pole: V(), ahead: V(), legs: 1, flat: 0, point: 0.35, hands: [V(), V()], elbows: [V(), V()], fingers: [V(), V()], palms: [V(), V()], arms: 1 };
-  const T = makeTaken(), Q = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), a = V(), b = V(), tip = V(), teeth = V(), face = V(), hang = V(), left = V(), up = V(), ahead = V(), hips = V(0, 1, 0), DOWN = V(0, -1, 0); let eyeAt = null, amp = 0, since = 9, wet = 0, unsaid = -1, hidden = 0;
-  const K = { group, B, c, at, way, T, X, swing, coat, frames, open: 0, done: false, quiet: true, tip, teeth, get shake() { return amp * Math.exp(-since * 7) * SHAKE.much; }, step, dispose };
+  const T = makeTaken(), Q = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), a = V(), b = V(), tip = V(), teeth = V(), face = V(), hang = V(), left = V(), up = V(), ahead = V(), hips = V(0, 1, 0), DOWN = V(0, -1, 0); let eyeAt = null, amp = 0, since = 9, wet = 0, unsaid = -1, stood = null, comes = 0, roar = null; const gone = makeGone();
+  const K = { group, B, c, at, way, T, X, swing, coat, frames, open: 0, done: false, quiet: true, tip, teeth, get shake() { return amp * Math.exp(-since * 7) * SHAKE.much; }, step, dispose, leave,
+    get solid() { return K.done || !group.visible ? [] : solidOf(X, B.o.position.y, own ? null : hips); }, get lends() { return G.mine && !G.over && !K.done; } };
   group.visible = false; isle.group.add(group); pose(0, null); pose(0.02, null);
   // (its pictures and its programs sent to the graphics card while the power is out, a few at a time, and only then in anyone's sight: else the first look at it stands still for a second or two)
   { const maps = new Set(), turn = () => new Promise((r) => setTimeout(r, 30)); group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k in m) if (m[k] && m[k].isTexture && m[k].image && !m[k].isRenderTargetTexture) maps.add(m[k]); }); for (const t of maps) { renderer.initTexture(t); await turn(); }
@@ -68,23 +70,24 @@ export async function makeTakenView({ THREE, renderer, scene, isle, lib, sounds,
     // (and all of him moved so that his collar is where it is held: as far under the teeth as the cloth is drawn)
     coat.collar(a); b.copy(hang).addScaledVector(b.clone().fromArray(S.d), BITE.drop).sub(a); c.root.position.add(b); hips.add(b); c.root.updateMatrixWorld(true); coat.draw(teeth, left);
   }
-  function step(dt, { door: open = 0, you, eye = null }) {
-    if (K.done) return; nearer(dt); const off = Math.hypot(you.x - tip.x, you.z - tip.z), all = Math.hypot(you.x - X.x, you.z - X.z); X.t += dt; since += dt; K.open = open;
-    for (const e of T.step(dt, { door: X.t < wait ? 0 : open, near: Math.min(off, all) })) { if (e === 'rumbles') sounds.play('big hunter rumbles', { at: () => tip, k: 0.8 }); if (e === 'goes') unsaid = 0; }
-    if (T.state === 'goes') { const want = all < TAKEN.heels && T.t > 1.5 ? TAKEN.run : TAKEN.walk; X.v += Math.max(-3 * dt, Math.min(dt * (want > TAKEN.walk ? 3.2 : TAKEN.walk / TAKEN.starts), want - X.v)); X.s += X.v * dt; const [x, z, h] = along(way, X.s); X.x = x; X.z = z; X.yaw = h; if (lets && !own && X.s >= lets.s) own = K.own = other.makeDrop({ THREE, c, moves, ground, spot: lets, door }); }
+  // (flat: the pack, a page or the plan lies before the picture; above: the plan, seen from over it all)
+  function step(dt, { door: open = 0, you, eye = null, flat = false, above = false }) {
+    if (K.done) return; nearer(dt, flat, above); const off = Math.hypot(you.x - tip.x, you.z - tip.z), all = Math.hypot(you.x - X.x, you.z - X.z); if (stood && dt > 0) { const l = all || 1, v = ((you.x - stood[0]) * (X.x - you.x) + (you.z - stood[1]) * (X.z - you.z)) / l / dt; comes += (Math.min(9, v) - comes) * (1 - Math.exp(-dt * 8)); } stood = [you.x, you.z]; X.t += dt; since += dt; K.open = open;
+    for (const e of T.step(dt, { door: X.t < wait ? 0 : open, near: Math.min(off, all) })) { if (e === 'rumbles') roar = sounds.play('big hunter rumbles', { at: () => tip, k: 0.8 }); if (e === 'goes') unsaid = 0; }
+    if (T.state === 'goes') { X.v = paceOf(X.v, dt, { all, comes }); X.s += X.v * dt; if (X.s > (way.length - 1) * WAY.step - 9) wayOn({ L, ground, planted, way, eye: camera.position }); const [x, z, h] = along(way, X.s); X.x = x; X.z = z; X.yaw = h; if (lets && !own && X.s >= lets.s) own = K.own = other.makeDrop({ THREE, c, moves, ground, spot: lets, door }); }
     X.low = Math.max(0, X.low - (T.state === 'goes' ? dt / 2.5 : 0)); X.turn = Math.max(0, Math.min(1, X.turn + (T.look ? dt : -dt) / TAKEN.comes)); eyeAt = eye || you; let see = null;
     // (its head comes round slowly, and goes back so: what it looks at is brought round to you)
     if (X.turn > 0) { const k = ease(X.turn), d = Math.hypot(you.x - X.x, you.z - X.z), w = Math.atan2(you.x - X.x, you.z - X.z) - X.yaw, h = X.yaw + Math.atan2(Math.sin(w), Math.cos(w)) * k; see = { x: X.x + Math.sin(h) * d, y: tip.y + (you.y + 1.5 - tip.y) * k, z: X.z + Math.cos(h) * d, up: 1 }; } pose(dt, see); shade.set({ share: 1, dark: 0 }, { env: 0.25 + 0.55 * day(), dt });
     // its feet: heard, felt, and seen in the puddles
     for (const k of tread(B)) { const d = Math.hypot(camera.position.x - X.x, camera.position.z - X.z), f = felt(d, SHAKE.far) * k; sounds.play('big step', { at: { x: X.x, y: B.o.position.y, z: X.z }, k: 0.9 * k }); if (f > amp * Math.exp(-since * 7)) { amp = f; since = 0; } }
-    const s = K.shake; if (s > 0.0004) { camera.position.y += s * Math.sin(since * 46); camera.position.x += s * 0.4 * Math.sin(since * 31 + 1); camera.updateMatrixWorld(); } const w = Math.min(1, amp * Math.exp(-since * 2.6) * 1.6); if (isle.weather?.shiver && (w > 0.01 || wet)) isle.weather.shiver(wet = w > 0.01 ? w : 0);
+    const s = above ? 0 : K.shake; if (s > 0.0004) { camera.position.y += s * Math.sin(since * 46); camera.position.x += s * 0.4 * Math.sin(since * 31 + 1); camera.updateMatrixWorld(); } const w = Math.min(1, amp * Math.exp(-since * 2.6) * 1.6); if (isle.weather?.shiver && (w > 0.01 || wet)) isle.weather.shiver(wet = w > 0.01 ? w : 0);
     // the animals it comes by
     soon -= dt; if (soon < 0) { soon = 1.2; scare(X, T.state === 'waits' ? TAKEN.herd.near : 24); const [x, z] = along(way, X.s + TAKEN.herd.ahead); scare({ x, z }, TAKEN.herd.close); }          // (one that has come too near again goes again, and none stands in its way)
     // (your partner, when it has its back to you. The line may still be on its way here: asked for till it comes, a few seconds)
     if (unsaid >= 0) { unsaid += dt; if (unsaid > 1.6 && (say('what was that') || unsaid > 8)) unsaid = -1; }
-    // over: far off, or behind the trees a while, all of it, from where you look
+    // over: out of sight a while, all of it, from where you look
     if (K.quiet && T.state === 'goes' && ((T.t > 3 && !seen()) || T.t > TAKEN.quiet)) K.quiet = false;
-    if (T.state === 'goes') { const d = Math.hypot(camera.position.x - X.x, camera.position.z - X.z); hidden = d > TAKEN.hid && !seen() ? hidden + dt : 0; if (d > TAKEN.far || hidden > 1.5 || X.s > (way.length - 1) * 1.5 + 60) dispose(); }
+    if (T.state === 'goes') { const d = Math.hypot(camera.position.x - X.x, camera.position.z - X.z); if (gone(dt, { d, seen: seen() })) dispose(); }
   }
   // the view, as the door goes open on it: from behind you the door's own frame and your back would hide it, so it is seen through your eyes, turned a little to it; and from behind you again as you walk, or as it goes
   const G = { begun: null, looked: 0, mine: false, over: false };
@@ -100,7 +103,11 @@ export async function makeTakenView({ THREE, renderer, scene, isle, lib, sounds,
   let asked = 0, was = true; const P = new THREE.Frustum(), m4 = new THREE.Matrix4();
   function seen() { if (X.t - asked < 0.2) return was; asked = X.t; P.setFromProjectionMatrix(m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); return (was = [[0.45, 3.5], [0.2, 3], [0, 3.4], [-0.2, 2.6], [-0.42, 2.6], [0.47, 2.2]].some(([l, h]) => { a.set(X.x + Math.sin(X.yaw) * 12.3 * l, B.o.position.y + h, X.z + Math.cos(X.yaw) * 12.3 * l); return P.containsPoint(a) && clear(camera.position, a); })); }
   function clear(p, q) { const d = p.distanceTo(q); for (let s = 3; s < d - 1; s += 3) { const f = s / d, x = p.x + (q.x - p.x) * f, z = p.z + (q.z - p.z) * f; if (ground(x, z) > p.y + (q.y - p.y) * f) return false; } const r = d / 2 + 1; return !isle.plants.trunksNear((p.x + q.x) / 2, (p.z + q.z) / 2, r).some((t) => { const u = ((t.x - p.x) * (q.x - p.x) + (t.z - p.z) * (q.z - p.z)) / (d * d); return u > 0.05 && u < 0.97 && Math.hypot(p.x + (q.x - p.x) * u - t.x, p.z + (q.z - p.z) * u - t.z) < t.r; }); }
-  let closer = 1; function nearer(dt) { const want = G.begun && !G.over && view.own && G.looked <= TAKEN.view.looks ? TAKEN.view.closer[camera.aspect > 1 ? 0 : 1] : 1; if (closer === want && want === 1) return; closer += (want - closer) * (1 - Math.exp(-dt * 1.5)); if (want === 1 && closer < 1.002) closer = 1; camera.zoom = closer; camera.updateProjectionMatrix(); }
+  let closer = 1; function nearer(dt, flat, above) { const want = G.begun && !G.over && view.own && G.looked <= TAKEN.view.looks ? TAKEN.view.closer[camera.aspect > 1 ? 0 : 1] : 1; if (closer === 1 && (want === 1 || flat || above)) return; closer = above ? 1 : closerBy(closer, want, dt, flat); camera.zoom = closer; camera.updateProjectionMatrix(); }
+  // GONE AT ONCE: the island made Friendly while it stands there. Behind a short blink, dark on this very frame and light again in a moment; nothing more is heard of it
+  function leave() {
+    if (K.done) return; if (roar) sounds.stop?.(roar); if (K.open > 0.02) { const el = document.createElement('div'); el.className = 'mi-blink'; el.style.cssText = 'position:fixed;inset:0;z-index:4;background:#05070a;pointer-events:none;opacity:1;transition:opacity .4s ease-out'; document.body.appendChild(el); setTimeout(() => { el.style.opacity = '0'; }, 160); setTimeout(() => el.remove(), 700); } dispose();
+  }
   function dispose() { if (K.done) return; if (closer !== 1) { closer = camera.zoom = 1; camera.updateProjectionMatrix(); } K.done = true; K.quiet = false; if (G.mine && !G.over) view.turnTo(false); if (wet) isle.weather?.shiver?.(0); group.removeFromParent(); B.dispose(); coat.dispose(); c.dispose?.(); }
   return K;
 }

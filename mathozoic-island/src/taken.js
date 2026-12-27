@@ -19,14 +19,15 @@ export const TAKEN = {
   // how high it holds him till it goes, the lip over the ground, metres: air under his shoes, over the plants; no higher over the doorway's floor than `under`, or the top of the doorway takes its head. And the view as the door opens, through your own eyes, till you have gone so many steps (m) or it so many seconds; looks: a look round of your own, and it is not turned for you; closer: how much closer it comes meanwhile, in a wide picture and an upright one
   high: 4, under: 3.6, view: { pitch: 0.09, closer: [1.35, 1.12], looks: 14, steps: 1.3, after: 6 },
   // when, seconds from the door standing open: your partner says "Where are we?" first (1.9 s)
-  open: 0.9, rumble: 1.7, look: 2.9, comes: 2.3, holds: 2, near: 7.8, hasty: 1.2,          // (comes: how long its head takes to come round to you, slowly: what hangs from it swings enough as it is; near: walk up to within so many metres and it goes, hasty: after so short a look)
-  // it goes: its own walk, metres a second, and how it comes up to it; and off at a run with somebody at its heels
-  walk: 3.1, starts: 1.5, run: 8.5, heels: 8,
-  // gone for good: so far off, or, out of sight behind the trees, no nearer than this
-  far: 95, hid: 34, quiet: 12,          // (quiet: the small map and the signs come back when it is out of sight, or so many seconds after it turned to go)
+  open: 0.9, rumble: 1.7, look: 2.9, comes: 2.3, holds: 2, near: 7.8, hasty: 1.2, at: 5.5,          // (comes: how long its head takes to come round to you, slowly: what hangs from it swings enough as it is; near: walk up to within so many metres and it goes, hasty: after so short a look; at: so near, at once)
+  // it goes: its own walk, metres a second, and how it comes up to it; and off at a run with somebody at its heels, or coming at it from no further than `rush` faster than `comesAt`; bolts: how it comes up to that
+  walk: 3.1, starts: 1.5, run: 8.5, heels: 8, rush: 14, comesAt: 2.4, bolts: 5,
+  // gone for good: when nothing of it has been in anybody's sight for `unseen` seconds, no nearer than `hid`; never before your eyes, however far it has to walk for that, but in the haze. far: as far as its way
+  // is worked out before the door opens; after that a little further each time it comes to its end (wayOn)
+  far: 95, hid: 34, unseen: 1.5, haze: 1500, quiet: 12,          // (quiet: the small map and the signs come back when it is out of sight, or so many seconds after it turned to go)
   // the animals round about, from the moment you land: those so near it run, and keep off so many seconds. (They have long run when the door opens: heads up, further off)
-  // (the animals about it: how far off they still take fright, for how long, how near sends one off again, how soon again, and how far ahead of it none may stand)
-  herd: { near: 55, secs: 75, close: 22, again: 18, ahead: 26 },
+  // (the animals about it: how far off they still take fright, for how long, how near sends one off again, how soon again, and how far ahead of it none may stand; runs: so many seconds the island goes on for that while you are still in the dark, and then rests till the door is pushed)
+  herd: { near: 55, secs: 75, close: 22, again: 18, ahead: 26, runs: 25 },
 };
 // WHERE AN ANIMAL TAKES FRIGHT FROM, as it is told to the simulation, which sends it straight away from there: a heavy one turns slowly, in a bow, and would come nearer first. So one that does not face
 // the danger goes on the way it is facing, more or less; one that faces it must turn. q: { x, z, heading (yaw) }, X: { x, z }
@@ -42,11 +43,26 @@ export function makeTaken(C = TAKEN) {
   const T = { state: 'waits', t: 0, look: 0, step(dt, { door = 0, near = 99 } = {}) {
     const out = [], close = near < C.near; if (T.state === 'waits') { if (door < C.open && !(close && door > 0.3)) return out; T.state = 'heard'; T.t = 0; }
     T.t += dt; if (T.state === 'heard' && !T.rumbled && (T.t >= C.rumble || close)) { T.rumbled = true; out.push('rumbles'); }
-    if (T.state === 'heard' && (T.t >= C.look || (close && T.rumbled))) { T.state = 'looks'; T.t = 0; out.push('looks'); }
+    if (T.state !== 'goes' && T.rumbled && near < C.at) { T.state = 'goes'; T.t = 0; out.push('goes'); }
+    else if (T.state === 'heard' && (T.t >= C.look || (close && T.rumbled))) { T.state = 'looks'; T.t = 0; out.push('looks'); }
     else if (T.state === 'looks' && T.t >= (close ? C.hasty : C.comes + C.holds)) { T.state = 'goes'; T.t = 0; out.push('goes'); }
     T.look = T.state === 'looks' ? 1 : 0; return out;
   } }; return T;
 }
+
+// how fast it goes from one frame to the next. all: metres from you to its middle; comes: how fast you come at it, metres a second
+export function paceOf(v, dt, { all = 99, comes = 0 } = {}, C = TAKEN) {
+  const chased = all < C.heels || (all < C.rush && comes > C.comesAt), want = chased ? C.run : C.walk; return v + clamp(want - v, -3 * dt, dt * (chased ? C.bolts : C.walk / C.starts));
+}
+// WHEN IT IS GONE: G(dt, { d, seen }) -> let go of now? d: metres from where you look; seen: is any of it to be seen, past the ground and the trunks
+export function makeGone(C = TAKEN) { let unseen = 0; return (dt, { d, seen }) => { unseen = d > C.hid && !seen ? unseen + dt : 0; return unseen > C.unseen || d > C.haze; }; }
+// AS SOLID AS ANY OTHER ANIMAL, for you and for your partner (stops.js W.also): its body between its chest and the root of its tail, and he who hangs before it; its neck and its tail go over your head
+export const SOLID = { r: 1.15, half: 3.2, him: 0.4 };
+export const solidOf = (X, y = 0, him = null) => [{ x: X.x, z: X.z, r: SOLID.r, heading: X.yaw, half: SOLID.half, from: y, top: y + 4, face: true }, ...(him ? [{ x: him.x, z: him.z, r: SOLID.him, heading: 0, half: 0.01, from: y, top: him.y + 1, face: true }] : [])];
+// how much closer the picture is, a frame on. flat: the pack or a page is open before you: they are made to fill the picture as it is, so it goes back at once
+export function closerBy(now, want, dt, flat = false) { const to = flat ? 1 : want, n = now + (to - now) * (1 - Math.exp(-dt * (flat ? 10 : 1.5))); return to === 1 && n < 1.002 ? 1 : n; }
+// DOES THE ISLAND STAND STILL? Till the door is pushed for the first time, as on every other setting, but for the short while the animals need to run off; and always while nobody looks at the page
+export const islandRests = ({ pushed = false, hidden = false, covered = false, taken = false, ran = 0 } = {}, C = TAKEN) => hidden || covered || !(pushed || (taken && ran < C.herd.runs));
 
 // ── where it stands ──
 const LONG = 0.47, HALF = 1.15;          // (its nose so much of its length ahead of its middle; half as wide as it is, metres)
@@ -70,8 +86,9 @@ export function whereStands({ L, ground, planted, door, C = TAKEN }) {
 
 // ── and which way it goes: into the trees, past every trunk, never back past the door ──
 export const WAY = { step: 1.5, turn: 0.27, steps: 66, wide: 70, room: 0.5 };          // (turn: at most so much a step: a big one goes round in five metres and a half)
-export function wayOff({ L, ground, planted, door, from, W = WAY, C = TAKEN }) {
-  const H = hiders({ L, planted, door, far: C.far + 30 }), cell = 8, grid = new Map(), key = (i, j) => i * 4096 + j, eye = [door.x, door.y + 1.6, door.z], len = outlineOf(C.form).len; for (const p of trunksOf(H)) { const k = key(Math.floor(p.x / cell), Math.floor(p.z / cell)); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(p); }
+// (by: { x, z, heading, far }: the wood it minds is looked for from there, not from the door)
+export function wayOff({ L, ground, planted, door, from, W = WAY, C = TAKEN, by = null }) {
+  const H = hiders({ L, planted, door: by || door, far: by ? by.far : C.far + 30 }), cell = 8, grid = new Map(), key = (i, j) => i * 4096 + j, eye = [door.x, door.y + 1.6, door.z], len = outlineOf(C.form).len; for (const p of trunksOf(H)) { const k = key(Math.floor(p.x / cell), Math.floor(p.z / cell)); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(p); }
   const cost = (x, z) => { const c = L.cellAt(x, z); if (!(c >= 0)) return 50; let r = L.walk[c] ? 0 : 6; if (L.water[c] === L.water[c] && L.water[c] > ground(x, z) + 0.7) r += 6; r += Math.max(0, L.slope[c] - 24) * 0.15; const i = Math.floor(x / cell), j = Math.floor(z / cell); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const p of grid.get(key(i + a, j + b)) || []) { const air = Math.hypot(p.x - x, p.z - z) - p.stem - HALF; if (air < W.room) r += air < -0.4 ? 9 : (W.room - air) * 2.5; } return r; };
   let beam = [{ x: from.x, z: from.z, h: from.yaw, w: 0, s: 0, was: null }];
   for (let n = 1; n <= W.steps; n++) {
@@ -83,6 +100,11 @@ export function wayOff({ L, ground, planted, door, from, W = WAY, C = TAKEN }) {
     next.sort((a, b) => a.s - b.s); const kept = [], seen = new Set(); for (const q of next) { const k = Math.round(q.x * 1.4) + ':' + Math.round(q.z * 1.4) + ':' + Math.round(q.h * 5); if (seen.has(k)) continue; seen.add(k); kept.push(q); if (kept.length >= W.wide) break; } beam = kept;
   }
   const way = []; for (let q = beam[0]; q; q = q.was) way.push([q.x, q.z, q.h]); way.reverse(); way.cost = beam[0].s; return way;
+}
+// a little further, when it comes to the end of its way and is still in sight: the same, from there, away from where you look (eye: { x, y, z }). The way itself grows
+export function wayOn({ L, ground, planted, way, eye }) {
+  const [x, z, h] = way[way.length - 1], on = wayOff({ L, ground, planted, door: { x: eye.x, y: eye.y - 1.6, z: eye.z, heading: h }, from: { x, z, yaw: h }, W: { ...WAY, steps: 16, wide: 20 }, by: { x: x - Math.sin(h) * 6, z: z - Math.cos(h) * 6, heading: h, far: 45 } });
+  way.push(...on.slice(1)); return way;
 }
 // (a place so many metres along it, and the way it goes there; past its end: straight on)
 export function along(way, s, step = WAY.step) {

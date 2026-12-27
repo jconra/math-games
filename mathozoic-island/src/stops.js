@@ -47,7 +47,7 @@ export function pastFaces(faces, x0, z0, x, z, r = BODY) {
 }
 export function makeWays({ walls, land }) {
   // (what is near, asked once a frame for each place it is asked of)
-  let kept = []; const near = (L, x, z, more = 0) => { for (const k of kept) if (k.more === more && Math.hypot(k.x - x, k.z - z) < 1.5) return k; const n = L.near(x, z, OUT.round + 3 + more), own = W.skip ? n.animals.filter((a) => a.id === W.skip) : [], ridden = own.length ? { solid: things({ animals: own }), faces: facesOf(own) } : null; n.animals = n.animals.filter((a) => a.id !== W.skip && !a.led); /* (the one you ride: mount.js; a baby at your heels gets out of your way by itself: heel.js) */ const s = things(n); n.animals.filter((a) => a.air < 2).forEach((a, i) => { s[n.trunks.length + i].top = a.y + Math.max(0.3, a.long * OUT.tall); }); const faces = facesOf(n.animals), k = { x, z, more, ridden, solid: s, faces, shapes: faces.length ? s.concat(faces) : s, sight: s.slice(n.trunks.length).filter((q) => !q.low), view: s.slice(n.trunks.length + n.animals.filter((a) => a.air < 2).length).filter((q) => !q.low) }; kept.push(k); return k; };
+  let kept = []; const near = (L, x, z, more = 0) => { for (const k of kept) if (k.more === more && Math.hypot(k.x - x, k.z - z) < 1.5) return k; const n = L.near(x, z, OUT.round + 3 + more), own = W.skip ? n.animals.filter((a) => a.id === W.skip) : [], ridden = own.length ? { solid: things({ animals: own }), faces: facesOf(own) } : null; n.animals = n.animals.filter((a) => a.id !== W.skip && !a.led); /* (the one you ride: mount.js; a baby at your heels gets out of your way by itself: heel.js) */ const s = things(n); n.animals.filter((a) => a.air < 2).forEach((a, i) => { s[n.trunks.length + i].top = a.y + Math.max(0.3, a.long * OUT.tall); }); const faces = facesOf(n.animals).concat(W.also ? W.also() : []), k = { x, z, more, ridden, solid: s, faces, shapes: faces.length ? s.concat(faces) : s, sight: s.slice(n.trunks.length).filter((q) => !q.low), view: s.slice(n.trunks.length + n.animals.filter((a) => a.air < 2).length).filter((q) => !q.low) }; kept.push(k); return k; };
   const W = Object.create(walls);
   // THE HEAD: the walls are felt up to a person's shoulders (pi-nebula/src/walls.js BODY.heights); a bar at the height of the eyes stops them too
   const head = (x, y, z) => { for (const h of OUT.head) { if (walls.solidAt(x, y + h, z)) return false; for (let i = 0; i < 6; i++) if (walls.solidAt(x + Math.cos(i * 1.047) * OUT.brow, y + h, z + Math.sin(i * 1.047) * OUT.brow)) return false; } return true; };
@@ -83,6 +83,7 @@ export function makeWays({ walls, land }) {
     }
   };
   // (W.round: the table with its chairs as one smooth shape in the world, chairs.js aroundTable: you go along it, never in between two chairs. Only before the experiment: null after it)
+  W.also = null;          // (what else of the page's own is solid out there, as faces are: () -> [...]; the scary start, taken.js)
   W.round = null; W.apart = () => (squeeze ? OUT.squeeze : OUT.apart);
   W.near = (x, z) => { const L = land(); return L ? near(L, x, z).shapes : []; };
   W.wading = (x, z) => { const L = land(); return L ? Math.max(0, L.waterDepthAt(x, z)) : 0; };

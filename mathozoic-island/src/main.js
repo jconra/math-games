@@ -45,7 +45,7 @@ import { makeCarry, nameOf } from './carry.js?v=13';
 import { RULES } from './rules.js?v=10';
 import { openSave, makeSaver } from './save.js?v=9';
 import { makeGather } from './gather.js?v=19';
-import { STAGE, MELT } from './stage.js?v=5'; import { makeLight } from './scare.js?v=2'; import { happens } from './taken.js?v=1'; import { openSettings } from './settings.js?v=1';
+import { STAGE, MELT } from './stage.js?v=5'; import { makeLight } from './scare.js?v=2'; import { TAKEN, happens, islandRests } from './taken.js?v=1'; import { openSettings } from './settings.js?v=1';
 // (who the two of you are, and up from the table: the start menu's)
 import { CAST, other } from './cast.js?v=5'; import { wayFrom, narrow, aroundTable } from './chairs.js?v=2'; import { makeRising } from './rising.js?v=2';
 
@@ -166,7 +166,13 @@ let quietAt = -1; function quietly(v) { v = Math.min(1, Math.round(v * 20) / 20 
 // THE SCARY START (taken.js: when, where; takenview.js): on Scary, as a new game's door opens for the first time, somebody was left outside. Never from a save. ?at=out&scare=scary&boss=1 shows it
 let taken = null; const headIn = new THREE.Vector3(); function leftOutside() {
   if (!happens({ scare: scare(), fresh: NEW, asked: TRY && Q.has('boss') })) return; const d = places.door.at;
-  import('./takenview.js?v=1').then((m) => m.makeTakenView({ THREE, renderer, scene, isle, lib: crew, sounds, camera, view, wait: TRY && !Q.has('hold') && Q.get('at') === 'out' ? 6 : 0, door: { x: d.x, y: d.y, z: d.z, heading: LANDED.heading }, day: () => dayLevel, say: (n) => sounds.say(n, { at: voice, now: true }), dress: (c) => shine(c, roomLight), drops: Q.get('boss') === '2' })).then((k) => { taken = k; if (!pushed) isle.pause(document.hidden); }).catch((e) => console.error('the scary start: ', e));
+  import('./takenview.js?v=1').then((m) => m.makeTakenView({ THREE, renderer, scene, isle, lib: crew, sounds, camera, view, wait: TRY && !Q.has('hold') && Q.get('at') === 'out' ? 6 : 0, door: { x: d.x, y: d.y, z: d.z, heading: LANDED.heading }, day: () => dayLevel, say: (n) => sounds.say(n, { at: voice, now: true }), dress: (c) => shine(c, roomLight), drops: Q.get('boss') === '2' })).then((k) => { taken = k; ways.also = () => (taken ? taken.solid : []); rests(); }).catch((e) => console.error('the scary start: ', e));
+}
+// (the island goes on for a moment before the door is pushed, for its animals to run off, and rests again. Made Friendly, or anything but Scary, in the middle of it: gone at once. flat: the pack or a page is open; above: the plan)
+let ran = 0; const rests = () => { if (isle) isle.pause(islandRests({ pushed, hidden: document.hidden, covered: covered && STAGE.on, taken: !!taken, ran })); };
+function takenOn(dt, above = false) {
+  if (!taken || held) return; if (!happens({ scare: scare(), fresh: true })) taken.leave(); else taken.step(dt, { door: door.at, you: me.pos, eye: people.headOf(me, headIn), flat: above || carry.open || gather.ask.isOpen || !!systems?.busy, above });
+  const had = ran; ran += dt; if (taken.done) taken = null; if (!pushed && (!taken || (had < TAKEN.herd.runs && ran >= TAKEN.herd.runs))) rests();
 }
 // ── 5. what you can do ──
 let offered = null; const doorAt = places.door.at.clone(), doorSign = new THREE.Vector3();
@@ -188,9 +194,9 @@ function moveDoor() {
 const eyes = () => view.turnTo(!view.own);
 $('eyes').onclick = () => input.press('KeyV'); $('bag').onclick = () => input.press('KeyI');
 input.onPick((p) => { const r = canvas.getBoundingClientRect(); if (gather.over?.(p.x - r.left, p.y - r.top)) return; /* (the row of your weapons is there: weapons.js) */ if (carry.pressed(p.x - r.left, p.y - r.top, p.touch) || gather.pressed(p.x - r.left, p.y - r.top, p.touch)) return; if (signs.hit(camera, p.x - r.left, p.y - r.top, W, H, p.touch ? 26 : 6)) input.press('KeyE'); });
-document.addEventListener('visibilitychange', () => { if (pushed) isle.pause(document.hidden || (covered && STAGE.on)); if (document.hidden) saver?.now(); }); addEventListener('pagehide', () => saver.now());
+document.addEventListener('visibilitychange', () => { rests(); if (document.hidden) saver?.now(); }); addEventListener('pagehide', () => saver.now());
 // THE SAVE (save.js): by itself, from the moment you are out. After ?new the word goes out of the address, or the page opened again would begin again
-const plain = () => ({ ...(BACK || {}), inv: carry.pack(), hand: craft?.put.hand || carry.hand, vital: { ...carry.vital }, at: { x: me.pos.x, y: me.pos.y, z: me.pos.z, heading: me.heading, yaw: view.yaw, own: view.own || !!craft?.put.own, ...(systems?.of.canoe?.ashore || {}) /* (out in the canoe: on the nearest bank, where it lies then) */ }, place: LANDED.n, day: carry.needs.day, hour: isle.hour, math: gather.math, door: door.open, lying: [...carry.ground.plain(), ...gather.lying()], begun: gather.begun(), scare: scare(), world: isle.saved ? isle.saved() : (HERE && BACK.world) || null });
+const plain = () => ({ ...(BACK || {}), inv: carry.pack(), hand: craft?.put.hand || carry.hand, vital: { ...carry.vital }, at: { x: me.pos.x, y: me.pos.y, z: me.pos.z, heading: me.heading, yaw: view.yaw, own: (view.own && !taken?.lends) || !!craft?.put.own, ...(systems?.of.canoe?.ashore || {}) /* (out in the canoe: on the nearest bank, where it lies then) */ }, place: LANDED.n, day: carry.needs.day, hour: isle.hour, math: gather.math, door: door.open, lying: [...carry.ground.plain(), ...gather.lying()], begun: gather.begun(), scare: scare(), world: isle.saved ? isle.saved() : (HERE && BACK.world) || null });
 saver = makeSaver({ times: RULES.save, say: (kept) => { if (!(kept && taken?.quiet)) carry.word(kept ? 'Saved' : 'This browser does not save'); }, save: () => { const kept = SAVE.write(plain()); if (kept && Q.has('new')) { const u = new URL(location.href); u.searchParams.delete('new'); history.replaceState(null, '', u); Q.delete('new'); } return kept; } });
 // (the keys, said quietly till you have walked a little; nothing is said of them again)
 let walked = 0, deep = 0, helps = ''; const TOO_DEEP = 'Too deep to wade';
@@ -312,7 +318,7 @@ let risk = null; const lightHour = makeLight(), scare = () => risk || (NEW ? STA
 OWN.on((name) => { if (name === 'sound') { sounds.loud = OWN.loud; quietAt = -1; } });
 const risky = (v) => { risk = v; saver.touch(); }, toStart = () => { if (!saver.now()) return false; const u = new URL(location.href); for (const k of ['new', 'play', 'at', 'quick']) u.searchParams.delete(k); location.assign(u); return true; };
 function step(dt, ext = null) {
-  if (planning(dt)) { systems?.above(dt); return; }
+  if (planning(dt)) { takenOn(dt, true); systems?.above(dt); return; }
   crafting(); joined();
   clock += dt; ways.newFrame(); ways.tick(dt); slope.off();
   if (input.tap('KeyV')) eyes(); if (input.tap('KeyE') || input.tap('Enter')) use(); const look = ext?.look || OWN.turned(input.takeLook()), zoom = input.takeZoom(), move = up('me') ? STILL : ext?.move || input.move, run = ext?.run ?? input.run;
@@ -354,7 +360,7 @@ function step(dt, ext = null) {
   sounds.update(camera); if (covered) me.landed = partner.landed = false; else feet.update([{ id: 'you', who: me, c: me.c, at: me.pos, surface: () => under(me) }, { id: 'partner', who: partner, c: partner.c, at: partner.pos, surface: () => under(partner) }]);
   if (pushed) { airIn = Math.min(1, airIn + dt / 1.5); const inside = lab.indoors(camera.position), much = throughDoor(inside, door.at); sounds.air(airIn * (inside ? Math.min(1, door.at * 1.1) * (0.35 + 0.65 * clamp((p[1] - 6) / 4, 0, 1)) : 1) * sounds.hush, sunUp); if (sounds.heard) quietly(much * sounds.hush); }
   if (going && nearer && !zoom) { view.chase.zoom += (1 - view.chase.zoom) * (1 - Math.exp(-dt * 0.9)); if (view.chase.zoom > 0.99) nearer = false; } if (zoom) nearer = false;      // (closer behind you while they talk; back to its usual place as you set off)
-  if (taken && !held) { taken.step(dt, { door: door.at, you: me.pos, eye: people.headOf(me, headIn) }); if (taken.done) taken = null; }
+  takenOn(dt);
   wades(dt, move); help();
 }
 
