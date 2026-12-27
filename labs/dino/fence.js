@@ -28,6 +28,13 @@ export const LOOKS = {
   stone: { tier: 'stone', name: 'Big stones', tall: 2.0, half: 0.36, gate: 'palisade' },
 };
 export const lookOf = (p) => p.look || p.run.look;
+//   LOGS: when a piece of a wall of logs goes up: its first log, the last, its pole, the rope round that, seconds after the piece was asked for (a log is down `lands` after its own moment); how thick
+//   one is, metres; and how many stand in a piece so long: the stout one at its first end and those up to the next. Nine in 2 metres: three logs, each cut in three (mathozoic-island/src/
+//   rules_things.js FENCES; its tests hold the two together)
+export const LOGS = { first: 0.04, last: 0.86, pole: 1.0, rope: 1.12, lands: 0.3, thick: 0.215, stout: 0.141 };
+//   COURSES: a wall of stones goes up a course at a time, from the ground: how many, when each comes (seconds after the piece was asked for), and how long till it lies
+export const COURSES = { n: 4, lands: 0.28, at: (i) => 0.04 + 0.27 * i };
+export const logsIn = (l) => 1 + Math.max(1, Math.round((l - 2 * LOGS.stout) / LOGS.thick));
 //   (the plan in light: how high its posts and its three rails are, labs/holo-ui/plan.js UP and RAILS. A fence as high has its rails just there. The top rail goes up with the posts,
 //   and a taller fence has more rails under it, no further apart than the plan's, so nobody steps through a tall one either)
 export const LIGHT = { tall: 1.25, rails: [0.35, 0.75, 1.12] };

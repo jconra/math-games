@@ -11,7 +11,7 @@
 //                P.better(run, n, look) -> the pieces of that side that are to be made of it where they stand (asked again: no longer)
 //                P.at(p, built) -> { run, piece }: the piece under the pointer
 //   on foot:     P.next(at) -> { run, piece } the nearest piece that can go up        P.after({ run, piece }) the one after it, along the line        P.build(run, n) -> { back } or false
-//                P.cost(run, n) -> { id, n }: what that piece takes, now
+//                P.cost(run, n) -> { id, n }: what that piece takes, now        P.owes(run) -> { wood: 12, ... }: what is still to come into it
 //   P.look(), P.need(), P.light(), P.plain()
 // WHAT A FENCE TAKES is rules_things.js FENCES, by its tier: so much for each piece, and twice that for a gate two pieces wide. A NEW TIER is a line there, a look in labs/dino/fence.js and a word in
 // TIERS below, and is there to be chosen. A fence of rails (an old save's) goes by the Hologram UI Lab's own sum (labs/holo-ui/logic.js fence: a log makes two posts, or three rails), over all of a run
@@ -142,6 +142,8 @@ export function makePlans({ fence, lab = null, near = () => [0, 0], saved = null
     for (const R of runs) { const P = R === now && more ? more : R, a = bill(P.pieces, wanted), b = bill(P.pieces, built); into(S, a); into(S.built, b); into(S.left, a); into(S.left, b, -1); for (const p of P.pieces) { if (light1(p) && !p.ok) S.barred.push(p); if (p.to) { const c = eachOf(p.to); add(S.left.of, c.id, c.n * p.bays); S.left.pieces += p.bays; S.left.length += long([p.a, p.b]); S.better++; } } }
     for (const q of [S, S.built, S.left]) { q.length = Math.round(q.length * 100) / 100; q.logs = q.of.wood || 0; for (const id in q.of) if (!q.of[id]) delete q.of[id]; } return S;
   }
+  // (what one run still takes: { wood: 12, rock: 3 })
+  function owes(R) { const a = bill(R.pieces, wanted).of, b = bill(R.pieces, built).of, out = {}; for (const id in a) add(out, id, a[id] - (b[id] || 0)); for (const p of R.pieces) if (p.to) { const c = eachOf(p.to); add(out, c.id, c.n * p.bays); } return out; }
   // what is to be seen of it in light (labs/holo-ui/plan.js light()): shades: { plan, next, barred, lit }. hot: { run, ns } the pieces the pointer is on
   let ghost = null; function point(p, touch = false) { cursor = p && now ? aim(p, touch) : p ? { ...aim(p, touch) } : null; if (cursor && !cursor.p) cursor = null; ghost = null; if (cursor && now && !cursor.last && now.points.length && long([now.points[now.points.length - 1], cursor.p]) >= REACH.least) { const s = [now.points[now.points.length - 1], cursor.p], q = fence.plan({ points: s, look: now.look }).pieces, m = now.pieces.length, m1 = m ? now.pieces[m - 1].bay + now.pieces[m - 1].bays : 0; ghost = { side: s, pieces: q.map((o, i) => ({ n: m + i, bay: m1 + i, bays: 1, look: o.look, to: null, a: flat(o.a), b: flat(o.b), pa: m + i, pb: cursor.first && i === q.length - 1 ? 0 : m + i + 1, gate: false, built: false, ok: o.ok, why: o.why, ids: o.ids, off: false })) }; } return cursor; }
   // bays: [a, b, shade, gate, look, bays]; posts: [x, z, shade, look]; stands: [a, b, gate, look, open] what is built already, for the view from above to show where it is
@@ -177,7 +179,7 @@ export function makePlans({ fence, lab = null, near = () => [0, 0], saved = null
     for (const id of known) if (!taken.has(id)) { const b = fence.run(id), R = one(b.points.map((p) => [...p])); R.closed = b.closed; R.look = b.look; R.id = id; R.gates = b.pieces.filter((p) => p.gate).map((p) => [p.bay, p.bays]); if (b.pieces.some((p) => p.built)) runs.push(look(R)); else fence.forget(id); } gates(); said = '';
   }
   open(saved);
-  return { runs, get now() { return now; }, get made() { return made; }, get said() { return said; }, choose, better, gateAt, get cursor() { return cursor; }, get ghost() { return ghost; }, look() { for (const R of runs) look(R); }, point, click, undo, clear, at, gate, side, down, next, after, build, cost, need: () => need(ghost && now ? { pieces: [...now.pieces, ...ghost.pieces] } : null), light, plain, all,
+  return { runs, get now() { return now; }, get made() { return made; }, get said() { return said; }, choose, better, gateAt, get cursor() { return cursor; }, get ghost() { return ghost; }, look() { for (const R of runs) look(R); }, point, click, undo, clear, at, gate, side, down, next, after, build, cost, owes, need: () => need(ghost && now ? { pieces: [...now.pieces, ...ghost.pieces] } : null), light, plain, all,
     // (leaving the view from above: a line of one post is nothing)
     // (planning is shut: the line being drawn ends where its last post is; a click on that post goes on from it)
     leave() { cursor = ghost = fresh = null; const R = now; if (!R) return; if (R.points.length < 2) { drop(R); return; } now = null; while (R.points.length > 1 && !gates()) { R.points.pop(); look(R); } }, get canUndo() { return !!now || runs.some((R) => !R.id); }, get canClear() { return runs.some((R) => R.pieces.some(left) || R.points.length < 2); }, get any() { return runs.length > 0; } };

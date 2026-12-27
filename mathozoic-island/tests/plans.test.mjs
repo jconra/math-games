@@ -1,7 +1,7 @@
 // The plan of your fences (src/plans.js, src/pens.js) over the island's own fences (labs/dino/fencing.js): what a plan takes, what your wood builds, a ring never without a gate,
 // taking down, and all of it kept and opened again.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { makePlans, handy, TIERS, MAKES } from '../src/plans.js'; import { FENCES } from '../src/rules_things.js?v=1';
+import { makePlans, handy, TIERS, MAKES } from '../src/plans.js'; import { FENCES } from '../src/rules_things.js?v=1'; const EACH = FENCES.wood.wood, STONES = FENCES.stone.rock;
 import { pockets, makeWay } from '../src/pens.js';
 import { fence as labSum, sides, long } from '../../labs/holo-ui/logic.js?v=7';
 import { makeFencing } from '../../labs/dino/fencing.js?v=4';
@@ -35,7 +35,7 @@ test('building it piece by piece takes just what the plan said, and taking it do
 });
 test('so many logs build so much: a piece at a time, never one that cannot be paid for', () => {
   const P = plans(); draw(P, [[30, 30], [50, 30]]); let wood = 14, n = 0, at = P.next([30, 31]); at = { ...at, dir: 1, from: 0 }; while (at && P.cost(at.run, at.piece.n).n <= wood) { wood -= P.cost(at.run, at.piece.n).n; P.build(at.run, at.piece.n); n++; at = P.after(at); }
-  assert.equal(n, 3); assert.equal(wood, 2); assert.equal(P.need().built.logs, 12); assert.equal(P.need().left.logs, 28);
+  assert.equal(n, Math.floor(14 / EACH)); assert.equal(wood, 14 % EACH); assert.equal(P.need().built.logs, n * EACH); assert.equal(P.need().left.logs, (10 - n) * EACH);
 });
 test('a ring never closes without a gate, two pieces wide, in the place nearest the lab\'s door, and there is always a way out', () => {
   const P = plans(); assert.deepEqual(draw(P, AWAY), ['post', 'post', 'post', 'post']); assert.equal(P.runs[0].pieces.some((p) => p.gate), false); assert.equal(P.click([40.2, 40.3]), 'ring'); assert.equal(P.now, null); assert.equal(P.said, ''); const L = P.runs[0].pieces.filter((p) => p.gate); assert.equal(L.length, 1); assert.equal(L[0].bays, 2); assert.ok(Math.abs(long([L[0].a, L[0].b]) - 4) < 1e-9); assert.ok(passes(P));
@@ -69,11 +69,11 @@ test('Gate and a click puts the gate there, the one before is plain pieces again
 });
 test('a wall of logs is made one of stones where it stands, a side at a time: it takes the stones, and its logs come back', () => {
   const P = plans(); draw(P, [[30, 30], [40, 30], [40, 36]]); P.click([40, 36]); const R = P.runs[0]; for (const p of R.pieces) P.build(R, p.n); assert.equal(P.need().left.pieces, 0); assert.deepEqual(P.better(R, 1, 'stone'), [0, 1, 2, 3, 4]); const S = P.need(); assert.deepEqual(S.left.of, { rock: 5 * FENCES.stone.rock }); assert.equal(S.better, 5); assert.deepEqual(P.cost(R, 0), { id: 'rock', n: FENCES.stone.rock });
-  const at = P.next([34, 31]); assert.ok(at.piece.built && at.piece.to === 'stone'); assert.deepEqual(P.build(R, 0), { back: { wood: FENCES.wood.wood } }); assert.equal(R.pieces[0].look, 'stone'); assert.equal(R.pieces[0].to, null); assert.ok(R.pieces[0].built); assert.deepEqual(P.need().built.of, { rock: 4, wood: 28 });
-  const kept = JSON.parse(JSON.stringify({ plan: P.plain(), world: P.I.saved() })), Q = plans({}, kept.plan, island({ saved: kept.world.fences })); assert.deepEqual(Q.runs[0].pieces.map((p) => [p.look, p.to]), R.pieces.map((p) => [p.look, p.to])); assert.deepEqual(Q.need(), P.need()); assert.deepEqual(P.better(R, 1, 'stone'), [], 'asked again: no longer'); assert.equal(P.need().left.pieces, 0); assert.deepEqual(P.down(R, 0).back, { rock: 4, wood: 16 });
+  const at = P.next([34, 31]); assert.ok(at.piece.built && at.piece.to === 'stone'); assert.deepEqual(P.build(R, 0), { back: { wood: FENCES.wood.wood } }); assert.equal(R.pieces[0].look, 'stone'); assert.equal(R.pieces[0].to, null); assert.ok(R.pieces[0].built); assert.deepEqual(P.need().built.of, { rock: STONES, wood: 7 * EACH });
+  const kept = JSON.parse(JSON.stringify({ plan: P.plain(), world: P.I.saved() })), Q = plans({}, kept.plan, island({ saved: kept.world.fences })); assert.deepEqual(Q.runs[0].pieces.map((p) => [p.look, p.to]), R.pieces.map((p) => [p.look, p.to])); assert.deepEqual(Q.need(), P.need()); assert.deepEqual(P.better(R, 1, 'stone'), [], 'asked again: no longer'); assert.equal(P.need().left.pieces, 0); assert.deepEqual(P.down(R, 0).back, { rock: STONES, wood: 4 * EACH });
 });
 test('Stones chosen: what is still light is of stones, what stands stays; Logs again: back', () => {
-  const P = plans(); draw(P, [[30, 30], [40, 30]]); P.click([40, 30]); P.build(P.runs[0], 0); assert.ok(P.choose('stone')); assert.deepEqual(P.runs[0].pieces.map((p) => p.look), ['palisade', 'stone', 'stone', 'stone', 'stone']); assert.deepEqual(P.need().left.of, { rock: 16 }); draw(P, [[60, 60], [64, 60]]); assert.equal(P.runs[1].look, 'stone'); assert.ok(P.choose('palisade')); assert.deepEqual(P.need().left.of, { wood: 24 }); assert.equal(P.choose('gold'), false);
+  const P = plans(); draw(P, [[30, 30], [40, 30]]); P.click([40, 30]); P.build(P.runs[0], 0); assert.ok(P.choose('stone')); assert.deepEqual(P.runs[0].pieces.map((p) => p.look), ['palisade', 'stone', 'stone', 'stone', 'stone']); assert.deepEqual(P.need().left.of, { rock: 4 * STONES }); draw(P, [[60, 60], [64, 60]]); assert.equal(P.runs[1].look, 'stone'); assert.ok(P.choose('palisade')); assert.deepEqual(P.need().left.of, { wood: 6 * EACH }); assert.equal(P.choose('gold'), false);
   P.choose('stone'); const Q = plans({}, JSON.parse(JSON.stringify(P.plain()))); assert.equal(Q.made, 'stone'); assert.equal(handy('rock', (id) => ({ rock: 2, stone: 7 })[id] || 0), 4);
 });
 test('a piece that cannot stand says why and what is in its way, is not built, and the line stops at it; felled, it is free', () => {

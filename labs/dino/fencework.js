@@ -17,7 +17,7 @@
 // here has a saw. The bark is the Flora Library's strips (labs/flora/lib/paint.js), as the island's trees wear them; the cut ends' rings follow kinds.js fellWood; the
 // rope's twist is Mathwood's (labs/buildings/parts.js ropeTexture), worked out in the shader.
 import * as THREE from 'three';
-import { LOOKS, GATE, postOf, lookOf, turnOf, railsFor } from './fence.js?v=2';
+import { LOOKS, GATE, LOGS, logsIn, postOf, lookOf, turnOf, railsFor } from './fence.js?v=2';
 import { GROUND_STEPS, morphBand } from './land.js?v=7';
 import { drawnHeight } from './jungle.js?v=7';
 import { barkIndex } from '../flora/lib/cells.js?v=50';
@@ -29,8 +29,6 @@ const FINE = [
   { sides: 11, rings: 4, rope: 16, across: 3, ends: true, rods: 20 },
 ], PLAIN = { sides: 5, rings: 1, rope: 0, across: 0, ends: false, rods: 0 };
 const DEEP = 0.55, FAR_CAP = [340, 780], NEAR_CAP = [[1000, 3900], [1480, 5700], [2100, 8400]], AHEAD = 3, A_FRAME = 2, DROP = 0.42, UP_SECS = 1.35, DOWN_SECS = 0.7;
-// (when a wall of logs goes up: its first log, the last, its pole, the rope round that, seconds after the piece was asked for: mathozoic-island/src/build.js has the sounds by it. A log is down 0.3 s after its own moment)
-export const LOGS = { first: 0.04, last: 0.86, pole: 1.0, rope: 1.12, lands: 0.3, thick: 0.25 };
 // the woods: the island's own trunks (kinds.js WOOD), young ones, their bark a little lighter: [strip, dark, light, how many times the strip goes round: a thin log's plates are small]
 const WOODS = [['smooth', '#3a332a', '#7f735f', 1], ['smooth', '#3d392f', '#8b8069', 1], ['plates', '#2b221a', '#6b5743', 2], ['smooth', '#2f2920', '#695c49', 1], ['plates', '#33291e', '#7c6850', 2]].map(([s, a, b, m]) => [barkIndex(s), hex(a), hex(b), m]);
 const PALE = [hex('#7a5a42'), hex('#b8966a')], GREYED = hex('#8f8a7e'), RODS = [['#463a29', '#83704f'], ['#3b3425', '#71674a'], ['#4d3e2c', '#8f785a'], ['#37321f', '#66643f'], ['#443a30', '#867864']].map(([a, b]) => [barkIndex('smooth'), hex(a), hex(b), 1]), ROPE = [hex('#54452f'), hex('#a68f66')];
@@ -121,7 +119,7 @@ const LOOK = {
     // (its tip: pale where the axe has just been, grey on another that has stood a while)
     const one = (x, z, s, r, high) => { const h = high + 0.24 * (hash(s, 51) - 0.5), k = r * (1.7 + 0.8 * hash(s, 52)), g = B.g(x, z), old = hash(s, 57); Y.pale = PALE.map((c) => c.map((v, i) => mix(v, GREYED[i] * (c === PALE[0] ? 0.55 : 1), old * old))); Y.wear(woodFor(s), lightOf(s)); Y.log([x, g - DEEP, z], [x + (hash(s, 53) - 0.5) * 0.07, g + h - k, z + (hash(s, 54) - 0.5) * 0.07], r * 1.05, r * 0.93, q, s, { ends: [false, true], foot, bow: 0.006, point: k, shade: side }); Y.pale = PALE; };
     own(B, (at, s) => one(at[0], at[1], s, R * (0.94 + 0.12 * hash(s, 58)), tall + 0.24));
-    const room = Math.max(0.1, l - 2 * R * 0.94), m = Math.max(1, Math.round(room / LOGS.thick)), W = Array.from({ length: m }, (_, i) => 0.8 + 0.4 * hash(seedOf(p, i * 17 + 17), 56)), all = W.reduce((x, v) => x + v, 0); let d = R * 0.94;
+    const room = Math.max(0.1, l - 2 * R * 0.94), m = logsIn(l) - 1, W = Array.from({ length: m }, (_, i) => 0.8 + 0.4 * hash(seedOf(p, i * 17 + 17), 56)), all = W.reduce((x, v) => x + v, 0); let d = R * 0.94;
     W.forEach((v, i) => { const s = seedOf(p, i * 17 + 17), wide = room * v / all, off = (hash(s, 55) - 0.5) * 0.05; d += wide / 2; Y.wait = LOGS.first + (LOGS.last - LOGS.first) * (i + 1) / m; one(p.a[0] + t[0] * d + n[0] * off, p.a[1] + t[2] * d + n[2] * off, s, wide / 2 * 1.05, tall); d += wide / 2; });
     const s = seedOf(p, 7), r = 0.05, w = R, y = up + (p.n % 2 ? 0.055 : -0.055), at = (d) => [p.a[0] + t[0] * d + N[0] * (w + r + 0.012), gy(d) + y, p.a[1] + t[2] * d + N[2] * (w + r + 0.012)]; Y.wait = LOGS.pole; Y.wear(woodFor(s), lightOf(s)); Y.log(at(-0.16), at(l + 0.16), r, r * 0.9, q, s, { ends: [q.ends, q.ends], foot, bow: 0.004 });
     for (const [i, k] of [[0, 0.02], [1, 0.36], [2, 0.68]]) { const d = l * k + 0.02; Y.lash([p.a[0] + t[0] * d, gy(d) + y, p.a[1] + t[2] * d], t, N, w * 0.96, r, q, foot, LOGS.rope + 0.1 * i); }

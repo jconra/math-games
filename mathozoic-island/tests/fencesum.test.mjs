@@ -34,8 +34,8 @@ test('each load is asked about what is still to build, and nothing twice, till t
   }
 });
 test('the logs of a length are his sum: each 2 metres takes so many, and it is what the fence truly takes', () => {
-  const q = ask(ring, { kind: 'logs' }); assert.match(q.text, /40 metres .* Each 2 metres takes 4 logs/); assert.equal(q.right, 80); assert.equal(q.right, planOf(...SHAPES.ring).need().logs); const s = ask(runOf(...SHAPES.ring, 'stone'), { kind: 'logs' }); assert.match(s.text, /takes 4 big stones/); assert.equal(s.unit, 'big stones');
-  const R = runOf(...SHAPES.ring); R.asked.push('wood:40'); const b = ask(R, { kind: 'logs', wood: 26 }); assert.match(b.text, /How many metres will 24 logs build/); assert.equal(b.right, 12);
+  const q = ask(ring, { kind: 'logs' }); assert.match(q.text, /40 metres .* Each 2 metres takes 3 logs/); assert.equal(q.right, 60); assert.equal(q.right, planOf(...SHAPES.ring).need().logs); const s = ask(runOf(...SHAPES.ring, 'stone'), { kind: 'logs' }); assert.match(s.text, /takes 3 big stones/); assert.equal(s.unit, 'big stones');
+  const R = runOf(...SHAPES.ring); R.asked.push('wood:40'); const b = ask(R, { kind: 'logs', wood: 26 }); assert.match(b.text, /How many metres will 24 logs build/); assert.equal(b.right, 16);
 });
 // (a wrong answer is told what it truly is: on a side of 10 m the answer 10 is the metres, and "one every metre" would be 11)
 test('what a wrong answer is told is true of it, and nobody who adds metres is told to count', () => {
