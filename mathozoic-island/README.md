@@ -143,7 +143,8 @@ trunk goes up the beam and the stump stays. With the math off you hold the key w
 let go and the blows done stay done.
 From the key to the first blow is about a second and a quarter: the last step, the turn and the tool going up are one movement (`gather.js`
 `LUNGE`, `QUICK`, `NEAR_BY`), and at a stone a place close by is taken before a better view of the blow (`stand.js` `close`). The ring stands beside
-you and the thing you work on, never over your head and hands, at every station too (`ask.you`, `ringBeside` in `labs/holo-ui/logic.js`).
+you and the thing you work on, never over your head and hands, at every station too (`ask.you`, `ringBeside` in `labs/holo-ui/logic.js`). A hint
+("Press C to make a spear") is never said in the place of a sign: at the foot of the screen then, or on a narrow one when the sign has gone.
 
 - **What a thing gives is by its own size**, never by the answer nor by whether the math is on
 - **A stone axe cuts only thin trees** (`rules.js` `cuts`); at a thicker one the sign says "Needs a better axe". An iron axe cuts any tree, in half the swings

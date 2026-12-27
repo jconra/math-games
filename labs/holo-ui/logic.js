@@ -116,6 +116,8 @@ export function postsAlong(side) {
 }
 // BESIDE, NEVER OVER: a card so wide hangs right of all that is between a and b, or left of it where only there is room; edge: how far from the picture's middle its side is, all in the same
 // measure. In a picture so small that neither side has room it is drawn smaller, down to `small`. side: already settled (1 right, -1 left). -> { side, at: where its middle hangs, fit: how much of its size }
+// does a line of light lie over any of these: [x, y, half its width, half its height], pixels from the middle of the screen, y up
+export const laid = (list, [x, y, w, h], gap = 6) => (list || []).some((q) => Math.abs(q[0] - x) < q[2] + w + gap && Math.abs(q[1] - y) < q[3] + h + gap);
 // WHERE A RING HANGS, seen from the eye, in metres at its own distance (x to the right, y up): beside the thing (x, half as wide as `wide`), and never over whoever works at it, `who` { x, wide, top }: their
 // middle, half their width with the arms and the tool, and the top of their head; null: nobody in the way. r: the ring's own half; most: how far out its middle can go and be on the screen; side: where it
 // hangs already (1 right, -1 left, 0 not yet). -> { x, up: how much higher than asked, side }. On the side that takes it least far from the thing; no room on either: over the head

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ITEMS, ORDER, TEN, HANDY, store, count, weight, room, fits, toolsIn, add, take, move, segments, bestTool, chopsFor, swingsFor, hangBeside, ringBeside, woodFrom, pace, paceOf, hungerWord, thirstWord, snap, fence, postsAlong, BAY, long } from '../logic.js';
+import { ITEMS, ORDER, TEN, HANDY, store, count, weight, room, fits, toolsIn, add, take, move, segments, bestTool, chopsFor, swingsFor, hangBeside, ringBeside, laid, woodFrom, pace, paceOf, hungerWord, thirstWord, snap, fence, postsAlong, BAY, long } from '../logic.js';
 import { outline } from '../frame.js';
 import { has } from '../type.js';
 import { DIALS, ORDER as FIRST, TIERS, setTier, on } from '../dials.js';
@@ -100,4 +100,7 @@ test('a ring hangs beside the thing and never over whoever works at it; it keeps
   for (const x of [-0.9, -0.4, 0, 0.4, 0.9]) for (const most of [2, 1.2, 0.8]) for (const side of [0, 1, -1]) { const w = who(x), o = ringBeside({ x: 0, y: 0.2, r, who: w, most, side }); assert.ok(clear({ ...o, x: o.x + Math.sign(o.x - w.x) * r * 0.25 }, w, 0.2), `${x} ${most} ${side}: ${JSON.stringify(o)}`); assert.ok(Math.abs(o.x) <= most + 1e-9); }
   assert.equal(ringBeside({ x: 0, y: 0.2, r, who: who(0.4) }).side, -1, 'the nearer side'); assert.equal(ringBeside({ x: 0, y: 0.2, r, who: who(0.05), side: -1, most: 2 }).side, -1, 'kept');
   const up = ringBeside({ x: 0, y: 0.2, r, who: who(0), most: 0.3 }); assert.ok(up.up > 0.7 && up.x === 0); assert.equal(ringBeside({ x: 0, y: 1.3, r, who: who(0) }).up, 0, 'high enough as it is');
+});
+test('a line of light knows when it lies over a sign', () => {
+  const sign = [100, 240, 90, 22]; assert.equal(laid([sign], [0, 262, 170, 17]), true); assert.equal(laid([sign], [0, 320, 170, 17]), false); assert.equal(laid([sign], [-200, 240, 100, 17]), false); assert.equal(laid([], [0, 0, 9, 9]), false); assert.equal(laid(undefined, [0, 0, 9, 9]), false);
 });

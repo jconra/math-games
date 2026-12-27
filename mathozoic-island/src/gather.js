@@ -229,13 +229,15 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     lying(dt);
     // the sign
     if ((looked -= dt) <= 0) { looked = LOOK; things.list = J || others() ? [] : here(); } const free = !J && !others() && !carry.open && !bend.on && !grip.busy && !wayOut && me.speed < 1.9; near = free ? inFront({ me: me.pos, yaw: view.yaw, things: things.list, shapes: ways.near(me.pos.x, me.pos.z).filter((s) => !s.site), was: near }) : null; G.sign = signOf(near);
-    view.over = grip.busy; carry.seen = view.own && !view.bodyShown && (grip.busy || bend.on || G.more.some((m) => m.arms)); arms.show(carry.seen); ask.update(dt, camera, { W, H, held: false, touch: input.touch, top: tall ? 64 : 0, tall }); mouse();
+    view.over = grip.busy; carry.seen = view.own && !view.bodyShown && (grip.busy || bend.on || G.more.some((m) => m.arms)); arms.show(carry.seen); ask.update(dt, camera, { W, H, held: false, touch: input.touch, top: tall ? 64 : 0, tall }); carry.hung = [G.sign && G.signPanel, ask.ring, ask.card].map((P) => P && hungAt(P)).filter(Boolean); mouse();
     // (through your own eyes, unless you look elsewhere yourself: the head goes up to the question, down to the work, and after the tree as it goes over)
     if (view.own && performance.now() - input.lookedAt > 700) {
       let p = null, much = 0.72; if (wayOut && wayOut.h.state === 'falling') { const t = wayOut.t, o = falling(wayOut); p = [t.x + o[0], floor(t.x, t.z) + 1.5 + o[1], t.z + o[2]]; much = 0.6; } else if (J && J.T && J.state === 'work') p = [J.T.x + Math.sin(J.T.side) * J.T.radius, J.T.high, J.T.z + Math.cos(J.T.side) * J.T.radius]; else if (J && J.state === 'ask' && J.there) p = [J.t.x, me.pos.y + 1.45, J.t.z];
       if (p) { const dx = p[0] - me.pos.x, dz = p[2] - me.pos.z, k = 1 - Math.exp(-dt * 3.5), up = clamp(Math.atan2(p[1] - me.pos.y - 1.62, Math.max(0.3, Math.hypot(dx, dz) - view.lean)) * much, -1.1, 0.7); view.yaw += wrap(Math.atan2(dx, dz) - view.yaw) * k * (wayOut ? 0.6 : 1); view.pitch += (up - view.pitch) * k; }
     }
   }
+  // where a panel of light in the world lies on the screen: [x, y, half its width, half its height], pixels from the middle, y up; null: nowhere
+  function hungAt(P) { if (!P.group.visible) return null; const v = P.group.getWorldPosition(E).applyMatrix4(camera.matrixWorldInverse); if (v.z > -0.2) return null; const k = sizes.H / (2 * -v.z * Math.tan(camera.fov * Math.PI / 360)), s = P.group.scale.x * k; return [v.x * k, v.y * k, P.w / 2 * s, P.h / 2 * s]; }
   // what you have put down is seen among the ferns: the leaves between it and the eye make way, as they do for you (labs/dino/kinds.js setLies); one heap at a time, the nearest
   const lie = { p: null, k: 0 };
   function lying(dt) {
