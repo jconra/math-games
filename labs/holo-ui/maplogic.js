@@ -16,6 +16,15 @@ export function landAt(G, x, z) {
   return [h, w];
 }
 
+// WHERE SOMEBODY HAS BEEN, if a page keeps that: a coarser grid over the same land, { n, cell, data }: data (Uint8Array) 0 where nobody has been to 255 where the land is known. How much of the land
+// shows at a point, 0 to 1, by the same smooth sum; off its edge nothing does. (map.js has it in the graphics card's words: seenAt there)
+export function seenAt(G, x, z) {
+  const n = G.n, half = n * G.cell / 2, cx = (x + half) / G.cell - 0.5, cz = (z + half) / G.cell - 0.5, i = Math.floor(cx), j = Math.floor(cz), a = bell(cx - i), b = bell(cz - j); let s = 0;
+  for (let q = 0; q < 4; q++) for (let p = 0; p < 4; p++) { const u = i + p - 1, v = j + q - 1; if (u >= 0 && v >= 0 && u < n && v < n) s += a[p] * b[q] * G.data[v * n + u]; } return s / 255;
+}
+// (land nobody has seen lies flat on the table, so not even its shape is told; it stands up as the light comes over it: how much of its height, by how much it shows)
+export const UP = 0.7; export const standing = (seen) => { const t = Math.max(0, Math.min(1, seen / UP)); return t * t * (3 - 2 * t); };
+
 // THE SMALL MAP TURNS AS YOU TURN: what is before you is up. yaw: the camera's turn about straight up as three.js has it (0 looks along -z, which is north)
 export const turnOf = (yaw) => -yaw;
 // where north is on the rim: an angle from the right hand, clockwise as a page has it (y down), so the other way round from the table's own turn, seen from above it
