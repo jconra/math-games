@@ -1,7 +1,7 @@
-// The nests (nests.js), the eggs in them (eggkinds.js) and where they lie (nestwork.js layOf): each kind once, at its own place for good, level, dry and off everything; two eggs always stay; what was taken is laid again;
+// The nests (nests.js), the eggs in them (eggkinds.js) and where they lie (eggkinds.js layOf): each kind once, at its own place for good, level, dry and off everything; two eggs always stay; what was taken is laid again;
 // saved and found; the simulation told of those that somebody is near, and of no other.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { EGGS, KINDS, STAY, girth } from '../eggkinds.js?v=1'; import { makeNests, settle, good, AGAIN, SEAT, WATCH } from '../nests.js?v=1'; import { LEFT } from '../../ecosystem-rt/eggs.js?v=1'; import { SPECIES } from '../../ecosystem-rt/species.js?v=37';
+import { EGGS, KINDS, STAY, girth, layOf } from '../eggkinds.js?v=1'; import { things, inside, BODY } from '../walk.js?v=4'; import { makeNests, settle, good, AGAIN, SEAT, WATCH } from '../nests.js?v=1'; import { LEFT } from '../../ecosystem-rt/eggs.js?v=1'; import { SPECIES } from '../../ecosystem-rt/species.js?v=37';
 const none = { trunks: [], boulders: [], fallen: [], stumps: [], bushes: [], fences: [], built: [] };
 const flat = (more = {}) => ({ heightAt: () => 20, depthAt: () => 0, sea: 0, half: 1000, lab: { x: 10, z: -20 }, around: () => none, ready: () => true, ...more });
 const make = (land = flat(), saved = null) => { const sent = []; let day = 1; const N = makeNests({ L: { world: 2000 }, SPECIES, land, saved, heightAt: land.heightAt, post: (m) => sent.push(m), dayNow: () => day }); N.began(); return { N, sent, day: (d) => { day = d; }, run: (n = 60, people = [], dt = 0.1) => { for (let i = 0; i < n; i++) N.update(dt, null, people); } }; };
@@ -26,4 +26,11 @@ test('the simulation hears of a nest while somebody is near it and is told when 
 });
 test('a nest the wild laid is told of like the others, and an egg out of it is the run\'s own', () => {
   const { N, sent } = make(); N.told({ nests: [{ x: 5, z: 6, n: 4, k: SPECIES.findIndex((s) => s.id === 'runner'), form: 0, days: 0.7 }, { x: 9, z: 6, n: 4, k: SPECIES.findIndex((s) => s.id === 'mammal'), form: 0, days: 0.7 }] }); const L = N.near(5, 6, 10); assert.equal(L.length, 1); assert.equal(L[0].kind, 'runner'); assert.equal(L[0].kept, false); assert.equal(L[0].days, 0.7); assert.ok(N.api.take(L[0].id)); assert.deepEqual(sent.at(-1).eggs, { take: { x: 1005, y: 1006 } }); assert.equal(N.near(5, 6, 10)[0].eggs, 3);
+});
+test('the egg nearest to whoever takes it, and its place stays empty, also when the game is opened again, till one is laid there again', () => {
+  const { N, run, day } = make(); N.api.keep(); run(80); for (const kind of KINDS) { const q = N.api.of('nest-' + kind), a = 1.1, you = { x: q.x + Math.sin(a) * (q.r + 0.6), z: q.z + Math.cos(a) * (q.r + 0.6) }, far = (e) => Math.hypot(e.x - you.x, e.z - you.z), e = N.api.next(q.id, you); for (let i = 0; i < EGGS[kind].eggs; i++) { const o = layOf(kind, i); assert.ok(far(e) <= far({ x: q.x + o.x, z: q.z + o.z }) + 1e-9, kind); }
+    // (half a metre from it you stand on the rim, not among the eggs, and what keeps you out of them lets you stand there)
+    const d = far(e), s = { x: e.x + (you.x - e.x) / d * 0.5, z: e.z + (you.z - e.z) / d * 0.5 }, [shape] = things({ nests: [q] }); assert.ok(inside(shape, s.x, s.z, BODY)[0] < 0, kind + ' stands in it'); for (let i = 0; i < EGGS[kind].eggs; i++) { const o = layOf(kind, i); assert.ok(inside(shape, q.x + o.x, q.z + o.z, 0)[0] > -0.02, kind + ' an egg one could tread on'); }
+    const got = N.api.take(q.id, e.i); assert.equal(got.x, e.x); const f = N.api.next(q.id, you); assert.notEqual(f.i, e.i); assert.ok(far(f) >= d); }
+  const e2 = N.api.next('nest-horned', { x: 0, z: 0 }), B = make(flat(), JSON.parse(JSON.stringify(N.saved())).nests).N, own = make(flat(), { list: [{ kind: 'horned', form: 0, x: 90, z: 9, out: [0.5] }] }).N; assert.equal(B.api.next('nest-horned', { x: 0, z: 0 }).i, e2.i); assert.equal(own.api.of('nest-horned').eggs, EGGS.horned.eggs - 1, 'a game saved before places were'); day(1 + AGAIN + 0.01); run(1); assert.equal(N.api.of('nest-horned').eggs, EGGS.horned.eggs);
 });

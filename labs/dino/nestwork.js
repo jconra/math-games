@@ -1,22 +1,16 @@
 // THE NESTS, DRAWN (Mathozoic Island): a shallow bowl of earth on the ground as it lies, a rim round it, dead leaves on it (a heap of them over the eggs of some kinds), and the eggs half buried, each kind's own (eggkinds.js).
-//   const W = makeNestwork({ group, heightAt, heightNow })      W.update(dt, camera, list)     list: [{ id, kind, x, z, eggs, up (0 to 1: how far it has come up out of the ground) }]
-//   W.egg(kind) -> { geometry, material }     W.last(nest, eggs) -> where the egg that is taken next lies: { x, y, z, turn, lie }
+//   const W = makeNestwork({ group, heightAt, heightNow })      W.update(dt, camera, list)     list: [{ id, kind, x, z, lie (the numbers of the eggs that lie in it: eggkinds.js layOf), up (0 to 1: how far it has come up out of the ground) }]
+//   W.egg(kind) -> { geometry, material }     W.at(nest, i) -> where its egg of that number lies: { x, y, z, turn, lie }
 // A nest is made when the eye comes within FAR of it and let go past that; it is one mesh, and its eggs one more.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { EGGS, girth } from './eggkinds.js?v=1';
+import { EGGS, girth, layOf } from './eggkinds.js?v=1';
 
 export const FAR = 130; const RINGS = [0, 0.2, 0.38, 0.54, 0.67, 0.78, 0.87, 0.95, 1.02, 1.1, 1.2, 1.32, 1.46, 1.6], AROUND = 44, EARTH = ['#6f614b', '#8b7b60', '#574a36'], LEAF = ['#8d7448', '#a08a52', '#75693a', '#b0965c', '#6d6a3c', '#868a45', '#7a5a38'];
 const dice = (n, s = 1) => { const v = Math.sin(n * 12.9898 + s * 78.233) * 43758.5453; return v - Math.floor(v); }, seedOf = (id) => [...String(id)].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 9973, 11), smooth = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
 const lerp = (a, b, k) => a + (b - a) * k;
 // (its height over the ground at a share u of its bowl's way to the rim: hollow in the middle, up to the rim, and down outside into the ground)
 export const hollow = (E, u) => (u <= 1 ? lerp(0.14, 1, smooth(u * u)) * E.rim : (1 - smooth((u - 1) / 0.5)) * E.rim - 0.07 * smooth((u - 1.05) / 0.5));
-// WHERE EACH EGG LIES, by its number: { u, a (its place in the bowl), lie (0 standing on its end, 1 lying), turn, deep (a share of its thickness in the ground) }
-export function layOf(kind, i) {
-  const E = EGGS[kind], s = i + 1; if (E.nest === 'ring') { const n = Math.ceil(E.eggs / 2), pair = Math.floor(i / 2), a = pair / n * Math.PI * 2, off = (i % 2 ? 1 : -1) * E.wide * 0.62; return { x: Math.cos(a) * (E.bowl * 0.56) - Math.sin(a) * off, z: Math.sin(a) * (E.bowl * 0.56) + Math.cos(a) * off, lie: 1.18 + 0.12 * dice(s, 5), turn: a + (dice(s, 6) - 0.5) * 0.14, deep: 0.36 }; }
-  // (a round of them, the last ones laid in the middle on top)
-  const inner = E.eggs > 8 ? 3 : 1, out = E.eggs - inner, ring = i < out, n = ring ? out : inner, j = ring ? i : i - out, R = ring ? Math.max(E.bowl * 0.5, out * E.wide * 1.16 / (2 * Math.PI)) : inner > 1 ? E.wide * 0.68 : 0, a = j / n * Math.PI * 2 + (ring ? 0 : 0.5) + (dice(s, 2) - 0.5) * 0.12; return { x: Math.cos(a) * R, z: Math.sin(a) * R, lie: 0.35 + 0.55 * dice(s, 3), turn: a + (dice(s, 4) - 0.5) * 1.2, deep: 0.42 };
-}
 // THE PICTURE on a nest, painted once: earth in its left half (crumbs, small stones, bits of straw), and in its right half eight dead leaves, 4 over 2 (long, broad, toothed, a frond), each with its veins, clear round it. A little of it each frame (a generator)
 function* paint(c) {
   const g = c.getContext('2d'); g.fillStyle = '#b9ab95'; g.fillRect(0, 0, 512, 512); g.save(); g.beginPath(); g.rect(0, 0, 512, 512); g.clip(); let n = 0; const d = () => dice(n++, 21);
@@ -65,13 +59,13 @@ export function makeNestwork({ group, heightAt, fine = true }) {
     for (let i = 0; i < A.count; i++) { const u = Math.max(0, Math.min(n - 0.001, (B[i * 3] / R + 1) / 2 * n)), v = Math.max(0, Math.min(n - 0.001, (B[i * 3 + 2] / R + 1) / 2 * n)), a = Math.floor(u), b = Math.floor(v), p = u - a, q = v - b, o = b * (n + 1) + a; A.setY(i, (H[o] * (1 - p) + H[o + 1] * p) * (1 - q) + (H[o + n + 1] * (1 - p) + H[o + n + 2] * p) * q + B[i * 3 + 1]); } A.needsUpdate = true; w.mesh.geometry.computeBoundingSphere(); }
   function layEgg(N, i, up = 1) { const E = EGGS[N.kind], o = layOf(N.kind, i), u = Math.min(1, Math.hypot(o.x, o.z) / E.bowl), flat = Math.min(1, o.lie / (Math.PI / 2)), tall = lerp(E.long, E.wide, flat); q.setFromAxisAngle(Y, -o.turn).multiply(qa.setFromAxisAngle(new THREE.Vector3(0, 0, 1), -o.lie)); p3.set(N.x + o.x, heightAt(N.x + o.x, N.z + o.z) + hollow(E, u) * up + tall * (0.5 - o.deep) - (1 - up) * 0.4, N.z + o.z); return { p: p3, q, o }; }
   return {
-    egg, last(N, n) { const { p, o } = layEgg(N, n - 1); return { x: p.x, y: p.y, z: p.z, turn: o.turn, lie: o.lie }; },
+    egg, at(N, i) { const { p, o } = layEgg(N, i); return { x: p.x, y: p.y, z: p.z, turn: o.turn, lie: o.lie }; },
     update(dt, camera, list) {
       if (!list.length) return; if (painting) { if (painting.next().done) { painting = null; picture.needsUpdate = true; } return; }          // (the picture first: a dozen and a half frames)
       const seen = new Set(); let one = false; /* (and one nest a frame) */ for (const N of list) {
         const d = Math.hypot(camera.position.x - N.x, camera.position.z - N.z); if (d > FAR * (made.has(N.id) ? 1.1 : 1)) continue; seen.add(N.id); let w = made.get(N.id); if (!w) { if (one) continue; one = true; made.set(N.id, w = make(N)); }
         const E = EGGS[N.kind], y = [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1]].map(([a, b]) => heightAt(N.x + a * E.bowl, N.z + b * E.bowl)), moved = y.some((v, i) => Math.abs(v - (w.y[i] ?? 1e9)) > 0.004); if (moved) { w.y = y; seat(N, w); } w.mesh.position.y = -(1 - smooth(N.up)) * (E.rim + 0.25);
-        const key = N.eggs + ' ' + N.up.toFixed(2); if (moved || key !== w.key) { w.key = key; const n = Math.min(N.eggs, w.clutch.instanceMatrix.count); for (let i = 0; i < n; i++) { const e = layEgg(N, i, smooth(N.up)); w.clutch.setMatrixAt(i, m4.compose(e.p, e.q, s3.setScalar(1))); } w.clutch.count = n; w.clutch.instanceMatrix.needsUpdate = true; } w.mesh.castShadow = false; w.clutch.castShadow = d < 40;
+        const key = N.lie.join() + ' ' + N.up.toFixed(2); if (moved || key !== w.key) { w.key = key; const n = Math.min(N.lie.length, w.clutch.instanceMatrix.count); for (let i = 0; i < n; i++) { const e = layEgg(N, N.lie[i], smooth(N.up)); w.clutch.setMatrixAt(i, m4.compose(e.p, e.q, s3.setScalar(1))); } w.clutch.count = n; w.clutch.instanceMatrix.needsUpdate = true; } w.mesh.castShadow = false; w.clutch.castShadow = d < 40;
       }
       for (const [id, w] of made) if (!seen.has(id)) { group.remove(w.mesh, w.clutch); w.mesh.geometry.dispose(); w.clutch.dispose(); made.delete(id); }
     },

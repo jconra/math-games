@@ -26,3 +26,10 @@ export const KINDS = Object.keys(EGGS), STAY = 2;          // (STAY: as many alw
 // THE SHAPE of an egg of a kind: how wide it is, a share of its widest, at t along it (0 the blunt end, 1 the sharper), the long way up. A long one is a loaf, its two ends nearly alike; an oval one is an egg
 const SHARP = { round: 0.02, oval: 0.12, long: 0.07 }, FULL = { round: 1, oval: 1, long: 0.8 };
 export function girth(form, t) { const x = 2 * t - 1, e = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x), 2 / FULL[form] )), 0.5); return e * (1 - SHARP[form] * x - SHARP[form] * 0.6 * (x * x - 0.33)); }
+// WHERE EACH EGG LIES, by its number: { u, a (its place in the bowl), lie (0 standing on its end, 1 lying), turn, deep (a share of its thickness in the ground) }
+const dice = (n, s = 1) => { const v = Math.sin(n * 12.9898 + s * 78.233) * 43758.5453; return v - Math.floor(v); };
+export function layOf(kind, i) {
+  const E = EGGS[kind], s = i + 1; if (E.nest === 'ring') { const n = Math.ceil(E.eggs / 2), pair = Math.floor(i / 2), a = pair / n * Math.PI * 2, off = (i % 2 ? 1 : -1) * E.wide * 0.62; return { x: Math.cos(a) * (E.bowl * 0.56) - Math.sin(a) * off, z: Math.sin(a) * (E.bowl * 0.56) + Math.cos(a) * off, lie: 1.18 + 0.12 * dice(s, 5), turn: a + (dice(s, 6) - 0.5) * 0.14, deep: 0.36 }; }
+  // (a round of them, the last ones laid in the middle on top)
+  const inner = E.eggs > 8 ? 3 : 1, out = E.eggs - inner, ring = i < out, n = ring ? out : inner, j = ring ? i : i - out, R = ring ? Math.max(E.bowl * 0.5, out * E.wide * 1.16 / (2 * Math.PI)) : inner > 1 ? E.wide * 0.68 : 0, a = j / n * Math.PI * 2 + (ring ? 0 : 0.5) + (dice(s, 2) - 0.5) * 0.12; return { x: Math.cos(a) * R, z: Math.sin(a) * R, lie: 0.35 + 0.55 * dice(s, 3), turn: a + (dice(s, 4) - 0.5) * 1.2, deep: 0.42 };
+}
