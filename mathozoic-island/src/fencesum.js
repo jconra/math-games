@@ -86,6 +86,9 @@ function pick(R, { grade = 0, n = 0, wood = 0, kind = null, ladder = RULES.plan.
   // (a fence too short for what a beginner counts: the next kind up, never a big step)
   for (const [at, id] of ladder) { if (at <= grade || at > Math.max(grade, 8)) continue; const q = COUNT[id](R, L, C).find((o) => !done.has(o.key)); if (q) return { ...q, id }; } return null;
 }
+// WHAT IS MISSING, said on foot where the light stands (build.js): all this fence still wants, less what you carry; or, while the logs of it are the very thing a question will ask, what 2 metres take.
+// cost: { id, n } of the next piece, bays: how many times 2 metres it is, owes: { id: how many } of the whole fence, have: how many of them you carry
+export function lacksOf(R, { cost: { id, n }, bays = 1, owes = {}, have = 0, grade = 0, wood = 0, math = true }) { if (math && hides([R], grade, wood).has('logs')) return `2 metres takes ${n / bays} ${nameOf(id)}`; const more = Math.max(1, (owes[id] || n) - have); return `${more} more ${nameOf(id, more)} to finish it`; }
 export const kindOf = (R, grade, o = {}) => pick(R, { grade, ...o })?.id || null;
 export function hides(runs, grade, wood = 0) { const out = new Set(); for (const R of runs) { if (R.paid || R.points.length < 2) continue; const q = pick(R, { grade, wood }); if (!q) continue; if (q.unit === 'm') out.add('length'); if (q.id === 'logs' || q.id === 'length') out.add('logs'); if (q.id === 'logs' && q.unit === 'm') out.delete('logs'); } return out; }
 

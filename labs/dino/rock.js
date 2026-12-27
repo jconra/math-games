@@ -84,7 +84,9 @@ export function* stoneSteps(L) {
 // IS THERE A STONE HERE: does (x, z) lie inside a boulder's round? So nothing is planted in one (jungle.js)
 const ROUNDS = new WeakMap(), SQ = 24;
 export function inStone(L, x, z) {
-  let M = ROUNDS.get(L.boulders || L); if (!M) { M = new Map(); const B = L.boulders || []; for (let o = 0; o < B.length; o += 5) { const r = B[o + 3] * SPAN * 0.92 + 0.15; for (let b = Math.floor((B[o + 1] - r) / SQ); b <= Math.floor((B[o + 1] + r) / SQ); b++) for (let a = Math.floor((B[o] - r) / SQ); a <= Math.floor((B[o] + r) / SQ); a++) { const k = b * 4096 + a; if (!M.has(k)) M.set(k, []); M.get(k).push([B[o], B[o + 1], r]); } } ROUNDS.set(L.boulders || L, M); }
+  let M = ROUNDS.get(L.boulders || L); if (!M) { M = new Map(); const B = L.boulders || []; for (let o = 0; o < B.length; o += 5) { const r = B[o + 3] * SPAN * 0.92 + 0.15; for (let b = Math.floor((B[o + 1] - r) / SQ); b <= Math.floor((B[o + 1] + r) / SQ); b++) for (let a = Math.floor((B[o] - r) / SQ); a <= Math.floor((B[o] + r) / SQ); a++) { const k = b * 4096 + a; if (!M.has(k)) M.set(k, []); M.get(k).push([B[o], B[o + 1], r]); } }
+    for (const [x, z, r] of L.bare || []) for (let b = Math.floor((z - r) / SQ); b <= Math.floor((z + r) / SQ); b++) for (let a = Math.floor((x - r) / SQ); a <= Math.floor((x + r) / SQ); a++) { const k = b * 4096 + a; if (!M.has(k)) M.set(k, []); M.get(k).push([x, z, r]); }          // (nor before the face of a place where ore is dug: ore.js)
+    ROUNDS.set(L.boulders || L, M); }
   const l = M.get(Math.floor(z / SQ) * 4096 + Math.floor(x / SQ)); if (l) for (const [a, b, r] of l) if ((x - a) ** 2 + (z - b) ** 2 < r * r) return true; return false;
 }
 // WHAT A WALKER MEETS: the stone between his knees and his head, as a capsule on the ground along its longer side. One lower than STEP is `low`: he is let round

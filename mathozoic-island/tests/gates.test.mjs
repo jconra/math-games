@@ -28,3 +28,7 @@ test('nothing grows where a piece stands, nor in a gateway; where one has been t
   const strips = []; const F = makeFencing({ L, near: none, ...land, post() {}, bare: (l) => { strips.push(l); }, draw: async () => { throw new Error('x'); } }), id = F.api.lay({ points: [[0, 0], [20, 0]], gates: [[4, 2]], look: 'palisade' }), P = F.api.run(id).pieces; F.update(0.1, null); assert.equal(strips.at(-1).length, 0); F.api.build(P.map((p) => p.id)); F.update(0.1, null);
   assert.equal(strips.at(-1).length, P.length); assert.ok(F.covers(3, 0.5)); assert.ok(!F.covers(3, 2)); assert.ok(F.covers(10, 1.9), 'a tree would come up in the gateway'); F.api.takeDown([P[1].id]); F.update(0.1, null); assert.equal(strips.at(-1).length, P.length - 1); assert.ok(!F.covers(3, 0.5, 0));
 });
+test('while the plants are not there yet the strips are asked for again, each time, until they are taken (the lab runs its frames before its plants are in)', () => {
+  let there = false; const strips = []; const F = makeFencing({ L, near: none, ...land, post() {}, bare: (l) => { if (!there) return false; strips.push(l); return true; }, draw: async () => { throw new Error('x'); } });
+  F.update(0.1, null); F.update(0.1, null); assert.equal(strips.length, 0); there = true; F.clears(true); assert.equal(strips.length, 1); F.update(0.1, null); assert.equal(strips.length, 1, 'taken once, and not told again while nothing changes');
+});

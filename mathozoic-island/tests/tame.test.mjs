@@ -14,7 +14,7 @@ test('how many more handfuls: counted down one by one, and never none while it d
 test('a name is offered by itself, never one that another of yours has', () => { const used = []; for (let i = 0; i < TAME.names.length + 3; i++) { const n = freeName(used, i * 7); assert.ok(!used.includes(n), n); assert.equal(cleanName(n), n); used.push(n); } assert.equal(new Set(TAME.names).size, TAME.names.length); assert.ok(TAME.names.every((n) => n.length <= TAME.longest)); });
 
 // ---- riding: where it goes (src/mount.js steps) ----
-import { inside } from '../../labs/dino/walk.js?v=3'; import { RIDE, SEATS } from '../src/rules_tame.js?v=1'; import { MODELS } from '../../labs/dino/models.js?v=4';
+import { inside } from '../../labs/dino/walk.js?v=4'; import { RIDE, SEATS } from '../src/rules_tame.js?v=1'; import { MODELS } from '../../labs/dino/models.js?v=4';
 const ride = fs.readFileSync(new URL('../src/mount.js', import.meta.url), 'utf8'), from = ride.indexOf('export function steps'), steps = new Function('RIDE', 'inside', 'clamp', 'wrap', ride.slice(from, ride.indexOf('\n}\n', from) + 2).replace('export ', '') + '\nreturn steps;')(RIDE, inside, (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), (a) => Math.atan2(Math.sin(a), Math.cos(a)));
 const TRI = { walk: 1.3, top: 7, turn: 0.55, kg: 5500, half: 0.9, r: 1.0 }, SMALL = { walk: 1.4, top: 14, turn: 1.1, kg: 440, half: 0.6, r: 0.35 }, all = () => true, go = (at, secs, o, A, w = {}) => { for (let i = 0; i < secs * 60; i++) steps(at, 1 / 60, o, A, { can: all, ...w }); return at; };
 test('on its back: its own walk, its own run, a big one slower to turn and to stop than a small one, and it stands still when you leave it alone', () => {
@@ -34,4 +34,10 @@ test('what it carries goes by its weight, a round number of pounds; a small one 
 test('its pack is kept with it as a short list, and is the same pack when the game is opened again', async () => {
   const src = fs.readFileSync(new URL('../src/beastpack.js', import.meta.url), 'utf8'), at = src.indexOf('export function packOf'), { store, add } = await import('../../labs/holo-ui/logic.js?v=7'), { ITEMS } = await import('../src/goods.js?v=1'); const packOf = new Function('store', 'add', 'ITEMS', 'LOAD', src.slice(at, src.indexOf('\n', at)).replace('export ', '') + '\nreturn packOf;')(store, add, ITEMS, LOAD);
   const a = packOf([['wood', 12], ['berries', 40], ['no such thing', 3]], 400), L = JSON.parse(JSON.stringify(listOf(a))), b = packOf(L, 400); assert.equal(weight(a), weight(b)); assert.ok(weight(a) > 0 && weight(a) <= 400); assert.ok(!L.some((q) => q[0] === 'no such thing')); assert.ok(weight(packOf([['wood', 500]], 400)) <= 400);
+});
+test('pushed one way through jungle it finds its own way round the trunks, a small one and a Triceratops, and never through one', () => {
+  for (const A of [{ walk: 1.3, top: 7, turn: 0.55, kg: 8000, half: 0.78, r: 1.13 }, { walk: 1.4, top: 14, turn: 1.1, kg: 330, half: 0.7, r: 0.52 }]) for (let seed = 1; seed <= 4; seed++) {
+    let s = seed * 7919; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, T = []; for (let i = 0; i < 700; i++) { const t = { x: rnd() * 160 - 80, z: rnd() * 180 - 40, r: 0.12 + 0.2 * rnd() }; if (Math.hypot(t.x, t.z) > A.half + A.r + 1.5) T.push(t); }
+    const q = { x: 0, z: 0, h: 2.5, v: 0 }; for (let i = 0; i < 40 * 60; i++) { const near = T.filter((t) => Math.hypot(t.x - q.x, t.z - q.z) < A.half + A.r + 6); steps(q, 1 / 60, { to: 0, push: 1 }, A, { can: all, shapes: near }); if (i % 20 === 0) for (const t of near) assert.ok(inside(t, q.x, q.z, A.r)[0] < 0.05, 'through a trunk'); } assert.ok(q.z > 30, `${A.kg} ${seed}: ${q.z}`);
+  }
 });

@@ -34,8 +34,8 @@ export async function makeBase(o) {
   // (what there is too little of for all of it: [[id, how many more], ...])
   const short = () => Object.entries(need.left.of).map(([id, n]) => [id, n - have(id)]).filter((q) => q[1] > 0);
   function sayOf() {
-    const click = input.touch ? 'Tap' : 'Click'; if (tool === 'gate') return click + ' where the gate goes'; if (tool === 'down') return click + ' the side to take down'; if (tool === 'better') return click + ' the side to make of stone'; const bad = blockers(), no = bad.filter((b) => b.no), trees = bad.filter((b) => b.kind === 'tree').length, stones = bad.length - trees;
-    if (plans.said === 'small') return 'Small gate: big animals cannot pass'; if (plans.said === 'none') return 'No room for a gate: make it bigger';
+    const click = input.touch ? 'Tap' : 'Click'; if (tool === 'gate') return click + ' where the gate goes'; if (tool === 'down') return click + ' the side to take down'; if (tool === 'better') return click + ' a side for stone'; const bad = blockers(), no = bad.filter((b) => b.no), trees = bad.filter((b) => b.kind === 'tree').length, stones = bad.length - trees;
+    if (plans.said === 'small') return 'Small gate: no big animals'; if (plans.said === 'none') return 'Make it bigger, for a gate';
     if (no.length) return no[0].kind === 'tree' ? (no[0].wood ? 'Too thick: move the post' : "Can't cut it: move the post") : 'Too big: move the post'; if (bad.length) return [trees && plural(trees, 'tree', 'trees'), stones && plural(stones, 'boulder', 'boulders')].filter(Boolean).join(', ') + ' in the way';
     if (need.barred.length) { const w = need.barred[0].why[0]; return w === 'water' ? 'Too deep for a post' : w === 'cliff' ? 'Too steep for a fence' : w === 'building' ? 'A building is in the way' : 'No fence can stand there'; }
     if (!plans.any) return click + ' where a post goes'; if (plans.now) return plans.now.points.length < 2 ? 'Now the next post' : plans.now.points.length > 2 && plans.cursor?.first ? click + ' to close the ring' : 'Next post, or Done'; if (!need.left.pieces) return 'All of it is built'; const [m] = short(); return secret.has('logs') ? `Bring ${nameOf(Object.keys(need.left.of)[0])} to it to build` : m ? `${plural(m[1], 'more ' + nameOf(m[0], 1), 'more ' + nameOf(m[0]))} to gather` : 'You have all it takes';
@@ -71,7 +71,7 @@ export async function makeBase(o) {
 
   // ── what is in the way ── each marked where it stands, and said: this tree, this boulder, and whether you can clear it
   function blockers() {
-    const ids = new Set(need.barred.flatMap((p) => p.ids || [])), out = []; if (!ids.size) return out; const axe = bestTool(carry.inv, 'axe') || 'axe', look = (q, kind) => { if (!ids.has(q.id) || out.some((b) => b.id === q.id)) return; const no = kind === 'tree' ? !q.wood || tooThick({ kind: 'tree', r: q.r }, axe) : q.size != null && (q.size < RULES.stone.least || q.size > RULES.stone.most); out.push({ id: q.id, kind, no, x: q.x, z: q.z, wood: q.wood !== false }); };
+    const ids = new Set(need.barred.flatMap((p) => p.ids || [])), out = []; if (!ids.size) return out; const axe = bestTool(carry.inv, 'axe') || 'axe', look = (q, kind) => { if (!ids.has(q.id) || out.some((b) => b.id === q.id)) return; const no = kind === 'tree' ? !q.wood || tooThick({ kind: 'tree', r: q.r }, axe) : q.site || (q.size != null && (q.size < RULES.stone.least || q.size > RULES.stone.most)); out.push({ id: q.id, kind, no, x: q.x, z: q.z, wood: q.wood !== false }); };
     for (const p of need.barred) { if (!(p.ids || []).some((id) => !out.some((b) => b.id === id))) continue; const N = isle.near((p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2, 6); for (const t of N.trunks) look(t, 'tree'); for (const t of N.fallen) look({ ...t, wood: true, r: 0 }, 'tree'); for (const b of N.boulders) look(b, 'boulder'); }
     return out;
   }

@@ -34,12 +34,12 @@ export const HAZE = { amount: 1, per: 0.24, rgb: [0.5, 1, 1.75], bend: 1.6, high
 // lift: the share of a dark tone given back; to: the tone (on the curve's own scale) by which it has mostly faded
 export const SHADE = { depth: 1, lift: 0.7, to: 0.1 };
 // (what the shaders read, packed into one matrix, `all`, so a draw hands over one thing and not six: that was the whole cost
-// of the haze. Its columns: k: haze per metre, 1 / HAZE.high, how thin the
+// of the haze. Its columns: k: haze per metre, how grey it is (0 but in rain), how thin the
 // air is at the eye or 0 under the sea, the sea's height; away and
 // toward: the sky at the horizon away from and toward the sun; glow: round the sun; sun: the way to it)
 // LEAST: a share too small to see, taken off so near things have none at all and the shader can stop there
 const LEAST = 0.004;
-export const AIR = { all: new Float32Array([0, 1 / 600, 1, 0, 0.4, 0.55, 0.76, 0.46, 0.63, 0.82, 0, 0, 0, 0, 1, 0]), shade: { x: 0, y: 100 } };
+export const AIR = { all: new Float32Array([0, 0, 1, 0, 0.4, 0.55, 0.76, 0.46, 0.63, 0.82, 0, 0, 0, 0, 1, 0]), shade: { x: 0, y: 100 } };
 const f = (v) => (Number.isInteger(v) ? v + '.0' : String(v));
 
 // (the lift by the dial: 1 as measured; 0, the lightest, twice that; 2, as dark as the tone curve alone makes it)
@@ -68,18 +68,19 @@ export function installAir(THREE) {
   uniform mat4 airAll;
   #define airK airAll[0]
   #define AIR_LEAST ${LEAST}
+  #define AIR_THIN ${1 / HAZE.high}
   #define airAway airAll[1].xyz
   #define airToward vec3(airAll[1].w, airAll[2].xy)
   #define airGlow vec3(airAll[2].zw, airAll[3].x)
   #define airSun airAll[3].yzw
   // (how much of the sky's colour the air between has laid over a spot, in red, green and blue)
   vec3 airShares(vec3 way) {
-    float d = length(way), h0 = max(cameraPosition.y - airK.w, 0.0), h1 = max(h0 + way.y, 0.0), dh = (h1 - h0) * airK.y;
-    float thin = abs(dh) > 0.01 ? (airK.z - exp(-h1 * airK.y)) / dh : airK.z;          // (airK.z: exp(-h0 * airK.y), from setAir)
+    float d = length(way), h0 = max(cameraPosition.y - airK.w, 0.0), h1 = max(h0 + way.y, 0.0), dh = (h1 - h0) * AIR_THIN;
+    float thin = abs(dh) > 0.01 ? (airK.z - exp(-h1 * AIR_THIN)) / dh : airK.z;          // (airK.z: exp(-h0 * AIR_THIN), from setAir)
     float od = pow(d * thin * airK.x + 1e-9, ${f(HAZE.bend)}), e = exp(-od * 0.25), e2 = e * e;
-    // (e to the 2nd, 4th and 7th: HAZE.rgb, half, one and one and three quarters)
+    // (e to the 2nd, 4th and 7th: HAZE.rgb, half, one and one and three quarters. airK.y: how grey it is: a rain's haze takes all three colours alike, weather.js)
     float far = airK.x > 0.0 ? smoothstep(${f(HAZE.full[0])}, ${f(HAZE.full[1])}, d) : 0.0;
-    return max((1.0 - vec3(e2, e2 * e2, e2 * e2 * e2 * e) - AIR_LEAST) / (1.0 - AIR_LEAST), vec3(far));
+    return max((1.0 - mix(vec3(e2, e2 * e2, e2 * e2 * e2 * e), vec3(e2 * e2), airK.y) - AIR_LEAST) / (1.0 - AIR_LEAST), vec3(far));
   }
   // (the sky at the horizon that way: cloudSky.js skyAt with no height to it)
   vec3 airColour(vec3 dir) {
@@ -119,9 +120,10 @@ export function installAir(THREE) {
   C.tonemapping_fragment = '#if defined( TONE_MAPPING )\n#ifdef AIR_NOLIFT\n  airDry = 0.0;\n#elif defined( USE_FOG )\n  airDry = smoothstep(airK.w - 2.0, airK.w, cameraPosition.y + vAirWay.y);\n#endif\n#endif\n' + C.tonemapping_fragment;
 }
 // each frame, with the day's light
-export function setAir({ DL, SUN, eyeY = 0, sea = 0, under = false }) {
+// thick: how many times as much haze there is, grey: how alike it takes the colours (rain: weather.js)
+export function setAir({ DL, SUN, eyeY = 0, sea = 0, under = false, thick = 1, grey = 0 }) {
   const A = AIR.all, c = (i, a, k = 1) => { A[i] = a.r * k; A[i + 1] = a.g * k; A[i + 2] = a.b * k; };
-  A[0] = HAZE.per * HAZE.amount / 1000; A[1] = 1 / HAZE.high; A[2] = under ? 0 : Math.max(1e-30, Math.exp(-Math.max(0, eyeY - sea) / HAZE.high)); A[3] = sea;
+  A[0] = HAZE.per * HAZE.amount * thick / 1000; A[1] = grey; A[2] = under ? 0 : Math.max(1e-30, Math.exp(-Math.max(0, eyeY - sea) / HAZE.high)); A[3] = sea;
   c(4, DL.horizon); c(7, DL.toward); c(10, DL.sun, DL.glow); A[13] = SUN.x; A[14] = SUN.y; A[15] = SUN.z;
   AIR.shade.x = liftNow(); AIR.shade.y = 1 / SHADE.to;
 }

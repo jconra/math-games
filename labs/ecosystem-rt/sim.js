@@ -10,17 +10,17 @@ import { tableWith, familyOf, adultMass } from './costs.js?v=35';
 import { makeTally, logColumns, logYear } from './runlog.js?v=36';
 import { SPECIES, genesOf } from './species.js?v=36';
 import { G } from './traits.js?v=34';
-import { populate, fitGenes, pack, STRIDE } from './animals.js?v=37';
-import { makeGrid, rates, stepAnimals, groundsDay, roomDay, stuckWatch, lowNow } from './behaviour.js?v=37';
-import { healthDay } from './health.js?v=37';
+import { populate, fitGenes, pack, STRIDE } from './animals.js?v=38';
+import { makeGrid, rates, stepAnimals, groundsDay, roomDay, stuckWatch, lowNow } from './behaviour.js?v=38';
+import { healthDay } from './health.js?v=38';
 import { yearly } from './lineage.js?v=36';
 import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=35';
 import { placeBreeding, breedingDay } from './breeding.js?v=36';
-import { makeSea, stepSea } from './sea.js?v=37';
+import { makeSea, stepSea } from './sea.js?v=38';
 import { formName } from './real.js?v=35';
-import { setDownHerd, setDownNear } from './firstherd.js?v=5';
+import { setDownHerd, setDownNear } from './firstherd.js?v=6';
 import { startFence } from './fence.js?v=1';
-import { stepFolk, startFolk } from './tame.js?v=1';
+import { stepFolk, startFolk } from './tame.js?v=2';
 import { stepMinds } from './people.js?v=1';
 
 // (the charts' samples: twice a day; the plants regrow five times a day; the scent fades ten times a day: ticks, from the clock)

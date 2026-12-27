@@ -8,7 +8,7 @@
 // the other young; one whose time is up before the next sunrise stays where the dice put it (a page's first sight is no deathbed). A spot taken by a trunk, a boulder or water for that body: the nearest free ground round it, to LOOK metres; else the next spot.
 import { SPECIES } from './species.js?v=36';
 import { inObstacle } from './physics.js?v=35';
-import { endTick, failOn } from './animals.js?v=37';
+import { endTick, failOn } from './animals.js?v=38';
 import { TPD, CELL } from './world.js?v=35';
 
 export const LOOK = 6;

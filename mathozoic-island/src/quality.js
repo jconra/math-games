@@ -25,13 +25,15 @@ export const FIRES = { name: 'baseFire', label: 'Fire and smoke at the base', ab
 const AT_TABLE = { name: 'atTable', label: 'People at the table', about: 'How finely the people round the conference table are drawn when they are further off', steps: ['plain further off', 'whole'], values: [1.9, Infinity], tiers: [0, 1, 1], step: 1, get value() { return AT_TABLE.values[AT_TABLE.step]; }, set(s) { AT_TABLE.step = Math.max(0, Math.min(1, s)); } };
 // (the base's power, power.js: how finely the next water wheel is made; the ones that stand stay as they are)
 export const POWERED = { name: 'wheelFine', label: 'Water wheels', about: 'How finely a water wheel is made: the rope and the pegs on it.', steps: ['plain', 'whole'], values: ['potato', 'normal'], tiers: [0, 1, 1], step: 1, get value() { return POWERED.values[POWERED.step]; }, set(s) { POWERED.step = Math.max(0, Math.min(1, Math.round(s))); } };
+// (the way home, homeroom.js: what the experiment sliced away, drawn in again as lines of light while the way stands open: how far past the cut, metres from the machine)
+export const WAY = { name: 'wayLines', label: 'The way home', about: 'The rooms that were sliced away, drawn in again in light while the way home is open: how far out.', steps: ['near the cut', 'all of them'], values: [17, 40], tiers: [0, 1, 1], step: 1, get value() { return WAY.values[WAY.step]; }, set(s) { WAY.step = Math.max(0, Math.min(1, Math.round(s))); } };
 export const DIALS = {
   atTable: as(AT_TABLE),
   // the island's own (labs/dino/dials.js)
   sharpness: as(ISLAND.sharpness, { from: 1 }),           // (never blurrier than the screen's own dots at 1x)
   shadows: as(ISLAND.shadows), plants: as(ISLAND.plants), grass: as(ISLAND.grass), bark: as(ISLAND.bark), ground: as(ISLAND.ground), soil: as(ISLAND.soil), water: as(ISLAND.water), undergrowth: as(ISLAND.undergrowth),
   reach: as(ISLAND.reach, { from: 1, tiers: [0, 1, 1] }),   // (potato: plants a little less far off; never the bare far woods)
-  clouds: as(ISLAND.clouds, { tiers: [0, 1, 1] }),
+  clouds: as(ISLAND.clouds, { tiers: [0, 1, 1] }), rain: as(ISLAND.rain),           // (rain: nothing at all in dry weather)
   boulders: as(ISLAND.boulders, { from: 1 }),             // (never shown from less far off than on the Dino Lab's own lowest quality)
   looks: as(ISLAND.looks, { from: 1 }),                   // (never quite off: it costs next to nothing)
   animals: as(ISLAND.animals, { tiers: [0, 2, 3] }),      // (the one lane that may turn as you play: all the room there is)
@@ -49,9 +51,11 @@ export const DIALS = {
   loose: as(BUILT.loose), looseGlint: as(BUILT.looseGlint),
   // the base's power
   wheelFine: as(POWERED),
+  // the way home
+  wayLines: as(WAY),
 };
 // what to give up first: what is missed least at its head
-export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'wheelFine', 'baseFire', 'looseGlint', 'rays', 'fenceFine', 'bark', 'soil', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'loose', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
+export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'wayLines', 'wheelFine', 'baseFire', 'looseGlint', 'rays', 'fenceFine', 'bark', 'soil', 'rain', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'loose', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
 export const FAST = ['animals'];
 
 // WHEN THE SCENERY MAY CHANGE. now: { white (0 to 1), after (the experiment is over), inControl (you are in the control room), door (0 shut
