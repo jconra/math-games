@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { EGGS, girth } from './eggkinds.js?v=1';
 
-export const FAR = 130; const RINGS = [0, 0.2, 0.38, 0.54, 0.67, 0.78, 0.87, 0.95, 1.02, 1.1, 1.2, 1.32, 1.46, 1.6], AROUND = 44, EARTH = ['#66543c', '#83704f', '#4a3c29'], LEAF = ['#8d7448', '#a08a52', '#75693a', '#b0965c', '#6d6a3c', '#868a45', '#7a5a38'];
+export const FAR = 130; const RINGS = [0, 0.2, 0.38, 0.54, 0.67, 0.78, 0.87, 0.95, 1.02, 1.1, 1.2, 1.32, 1.46, 1.6], AROUND = 44, EARTH = ['#6f614b', '#8b7b60', '#574a36'], LEAF = ['#8d7448', '#a08a52', '#75693a', '#b0965c', '#6d6a3c', '#868a45', '#7a5a38'];
 const dice = (n, s = 1) => { const v = Math.sin(n * 12.9898 + s * 78.233) * 43758.5453; return v - Math.floor(v); }, seedOf = (id) => [...String(id)].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 9973, 11), smooth = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
 const lerp = (a, b, k) => a + (b - a) * k;
 // (its height over the ground at a share u of its bowl's way to the rim: hollow in the middle, up to the rim, and down outside into the ground)
@@ -21,7 +21,7 @@ export function layOf(kind, i) {
 function paint() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#b9ab95'; g.fillRect(0, 0, 512, 512); g.save(); g.beginPath(); g.rect(0, 0, 512, 512); g.clip(); let n = 0; const d = () => dice(n++, 21);
   for (let i = 0; i < 240; i++) { const x = d() * 512, y = d() * 512, R = 12 + d() * 44, f = g.createRadialGradient(x, y, 0, x, y, R), k = d() < 0.5; f.addColorStop(0, k ? 'rgba(92, 76, 56, 0.34)' : 'rgba(228, 214, 188, 0.26)'); f.addColorStop(1, k ? 'rgba(92, 76, 56, 0)' : 'rgba(228, 214, 188, 0)'); g.fillStyle = f; g.fillRect(x - R, y - R, 2 * R, 2 * R); }
-  for (let i = 0; i < 5200; i++) { const x = d() * 512, y = d() * 512, q = 0.7 + d() * d() * 4.2, a = d() * 3; g.fillStyle = 'rgba(48, 38, 26, 0.55)'; g.beginPath(); g.ellipse(x + 0.7, y + 1.1, q, q * 0.75, a, 0, 7); g.fill(); const v = 150 + d() * 100; g.fillStyle = `rgb(${v}, ${v * 0.91}, ${v * 0.78})`; g.beginPath(); g.ellipse(x, y, q * 0.9, q * 0.68, a, 0, 7); g.fill(); }
+  for (let i = 0; i < 9000; i++) { const x = d() * 512, y = d() * 512, q = 0.5 + d() * d() * d() * 3.2, a = d() * 3; g.fillStyle = 'rgba(60, 50, 36, 0.4)'; g.beginPath(); g.ellipse(x + 0.7, y + 1.1, q, q * 0.75, a, 0, 7); g.fill(); const v = 150 + d() * 100; g.fillStyle = `rgb(${v}, ${v * 0.91}, ${v * 0.78})`; g.beginPath(); g.ellipse(x, y, q * 0.9, q * 0.68, a, 0, 7); g.fill(); }
   for (let i = 0; i < 420; i++) { const x = d() * 512, y = d() * 512, a = d() * 6.28, l = 6 + d() * 22, w = 0.7 + d() * 1.1; for (const [o, col] of [[1.4, 'rgba(40, 32, 22, 0.5)'], [0, d() < 0.5 ? '#e6d6ac' : '#a98f63']]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x + o * 0.6, y + o); g.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + 3, y + Math.sin(a) * l * 0.5 + o, x + Math.cos(a) * l + o * 0.6, y + Math.sin(a) * l + o); g.stroke(); } } g.restore();
   for (let i = 0; i < 8; i++) {
     const X0 = 512 + (i % 4) * 128, Y0 = Math.floor(i / 4) * 256, cx = X0 + 64, top = Y0 + 12, L = 232, kind = i % 4, wide = [20, 38, 30, 44][kind] * (i > 3 ? 0.85 : 1), bend = (i > 3 ? 1 : -1) * 9, mid = (t) => cx + bend * Math.sin(t * Math.PI), half = (t) => wide * Math.sin(Math.PI * t ** (kind === 1 ? 0.75 : 0.95)) ** 0.8 * (kind === 2 ? 0.86 + 0.14 * Math.abs(Math.sin(t * 34)) : 1);

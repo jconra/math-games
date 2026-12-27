@@ -150,7 +150,7 @@ export async function make(G) {
   // ---- the markers over yours ----
   const marks = new Map(), at3 = new THREE.Vector3(), says = () => G.address?.get('hungry') || TAME.hungry.says;
   function markers(dt) {
-    const list = mine().filter((m) => m.x != null).slice(0, TAME.marker.most), seen = new Set(), way = new Map();
+    const list = mine().filter((m) => m.x != null && !S.unsigned?.(m.id)).slice(0, TAME.marker.most), seen = new Set(), way = new Map();
     // (those that stand together, far off, have one between them: the nearest one's)
     for (const m of list) { const dx = m.x - me.pos.x, dz = m.z - me.pos.z; way.set(m.id, [Math.hypot(dx, dz), Math.atan2(dx, dz)]); } const kept = []; for (const m of [...list].sort((p, q) => way.get(p.id)[0] - way.get(q.id)[0])) { const [d, b] = way.get(m.id), k = marks.get(m.id), with1 = d > TAME.marker.together[0] && kept.some(([e, c]) => e > TAME.marker.dim && Math.abs(Math.atan2(Math.sin(b - c), Math.cos(b - c))) < TAME.marker.together[1] * (k?.with ? 1.4 : 1)); if (k) k.with = with1; if (!with1) kept.push([d, b]); }
     for (const m of list) {

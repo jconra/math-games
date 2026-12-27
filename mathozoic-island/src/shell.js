@@ -12,7 +12,7 @@ export function makeShell(geometry, material, opts) {
   // the cracks: a thin dark strip along each edge, just over the shell; so many of them are there as they have run
   const pos = [], w = Math.max(0.0009, opts.wide * 0.008); for (const e of edges) { const a = new THREE.Vector3(...e.a), b = new THREE.Vector3(...e.b), n = new THREE.Vector3(...e.out), s = b.clone().sub(a).cross(n).normalize().multiplyScalar(w), up = n.clone().multiplyScalar(0.0012); const q = [a.clone().sub(s), b.clone().sub(s), b.clone().add(s), a.clone().add(s)].map((p) => p.add(up)); for (const i of [0, 1, 2, 0, 2, 3]) pos.push(q[i].x, q[i].y, q[i].z); }
   const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); const cracks = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ color: '#20150c', side: THREE.DoubleSide })); cg.setDrawRange(0, 0); group.add(cracks);
-  const first = parts.find((p) => p.first), tops = [first, ...parts.filter((p) => !p.first && p.up > 0.12).sort((p, q) => q.up - p.up)], flying = [];
+  const first = parts.find((p) => p.first), tops = [first, ...parts.filter((p) => !p.first && p.up > -0.55).sort((p, q) => q.up - p.up)], flying = [];
   return {
     group, parts, tops, cracks, get count() { return parts.length; }, crack(k) { let n = 0; for (const e of edges) if (e.d <= k) n++; else break; cg.setDrawRange(0, k > 0 ? n * 6 : 0); },
     first(k) { if (!first.v) first.o.position.copy(first.home).addScaledVector(V.set(...first.way), k * opts.wide * 0.16); }, hole(out = new THREE.Vector3()) { return group.localToWorld(out.copy(first.home)); },
