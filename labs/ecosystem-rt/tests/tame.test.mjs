@@ -136,3 +136,4 @@ test('you walk into a fenced yard: a tame one that goes with you comes round to 
     changeFence(sim, { put: P }); tellFolk(sim, { order: { id: a.id, what: 'follow' } }); const shut = go(90); assert.ok(shut > R - 0.5, kind + ' got in: ' + shut); changeFence(sim, { take: ['g.0', 'g.1', 'g.2'] }); tellFolk(sim, { order: { id: a.id, what: 'follow' } }); let d = 99; for (let i = 0; i < 12 && d > R - 1; i++) d = go(15); assert.ok(d < R, kind + ' did not come in by the gate: ' + d.toFixed(1));
   }
 });
+test('by its size: a small one is won with 3 handfuls, a grown Triceratops with 8', () => { for (const [kg, n] of [[300, 3], [440, 3], [7600, 8], [8000, 8], [10000, 8]]) assert.equal(feedsOf({ m: kg }, 'size'), n, kg + ' kg'); });
