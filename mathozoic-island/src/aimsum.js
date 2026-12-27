@@ -1,10 +1,12 @@
 // WHAT IS ASKED ONCE THE SIGHT IS ON SOMETHING: about this very shot, its own distance and what you have left. Plain, no page (tests/weapons.test.mjs), in the shape labs/holo-ui/ask.js shows; its pictures are aimpics.js's.
 //   K.ask({ weapon, d, n, name }, { grade, kind, rand })     weapon: rules_weapons.js's id ('ballista' too); d: metres to it; n: arrows, cartridges or shots you have; name: 'raptor'
 //       -> a question with `far`: the distance as it was said (a round number near the true one), or null: nothing here is worth asking at this step
+//       weapon 'dart' (sleeping darts in the bow or the rifle): { need, lb, n, name, each }     need: how many it takes, by labs/dino/darts.js; lb: its pounds as they are said; n: darts you have; each: berries in one dart. It has no `far`
 //   grade: the school guide's scale (0 kindergarten, 10 first grade ... 50 fifth)       tableOf(speed) the ballista's own table of angles: [[20, 3], [40, 5], ...]
 import { step } from './homesum.js?v=4';
 import { WEAPONS, BALLISTA, TABLE } from './rules_weapons.js?v=2';
 import { angleFor } from './flight.js?v=2';
+import { DART } from '../../labs/dino/darts.js?v=1';
 
 const AGAIN = 'Count them again.', plural = { bow: ['arrow', 'arrows'], rifle: ['cartridge', 'cartridges'], gauss: ['shot', 'shots'] }, falls = { bow: 'The arrow falls', spear: 'The spear falls', rifle: 'The bullet falls' }, whole = Number.isInteger, tidy = (v) => Math.round(v * 1000) / 1000;
 const to = (d, by) => Math.max(by, Math.round(d / by) * by), close = (a, b, k = 0.14) => Math.abs(a - b) <= Math.max(2, b * k);
@@ -14,7 +16,22 @@ const counted = (n, say, thing = 'block') => ({ say, sum: '1, 2, 3 ... = ?', las
 // one mark after another along the line to it: 20 m, 40 m, 60 m, with what it has fallen by each
 const along = (per, far, last, o = {}) => ({ type: 'flight', per, far, last, high: 96, ...o });
 
-function kinds({ weapon: id, d, n = 0, name = 'animal' }) {
+// how many sleeping darts for this one, by its own weight
+function doses({ need, lb, n = 0, name = 'animal', per = DART.lb, each = 0 }) {
+  const L = [], K = (grade, kind, fits, make) => { if (fits) L.push([grade, kind, make]); }, it = `The ${name}`, S = (v) => v.toLocaleString('en-US'), all = need * per, th = per / 1000, few = [[need + 1, `That is one more than it takes.`], [need - 1, 'That is one too few.'], [need + 2, 'That is too many.'], [need + 3, 'That is too many.'], [need + 4, 'That is much too many.']];
+  K(0, 'doseblocks', need >= 2 && need <= 12, () => ({ lines: ['This is how heavy it is. It takes one dart for each block:', 'how many darts?'], right: need, unit: 'darts', pic: { type: 'counters', mode: 'count', a: need, b: 0, thing: 'block', given: true }, slips: near(need), help: [counted(need, 'Touch each block once as you count.')] }));
+  K(10, 'dosemore', need >= 2 && need <= 20 && n >= 1 && n < need, () => ({ lines: [`${it} takes ${need} darts. You have ${n}:`, 'how many more do you need?'], right: need - n, unit: 'darts', pic: { type: 'counters', mode: 'take', a: need, b: n, thing: 'block', given: true }, slips: [[need + n, 'That puts them together. How many are still missing?'], [need, 'That is all it takes. You have some of them.'], [n, 'That is how many you have.'], ...near(need - n)], help: [step('sub', need, n, `Start with ${need}. Cross out the ${n} you have.`)] }));
+  K(10, 'doseleft', n > need && n <= 20, () => ({ lines: [`You have ${n} darts. ${it} takes ${need}:`, 'how many will be left?'], right: n - need, unit: 'darts', pic: { type: 'counters', mode: 'take', a: n, b: need, thing: 'block', given: true }, slips: [[n + need, 'That puts them together. The darts are used up.'], [n, 'That is before you use any.'], [need, 'That is how many it takes.'], ...near(n - need)], help: [step('sub', n, need, `Start with ${n}. Cross out the ${need} it takes.`)] }));
+  // "One dart is enough for 2,000 pounds. It weighs 8,000 pounds. How many darts?"
+  K(30, 'dose', need >= 2 && need <= 12 && all - lb <= all * 0.09, () => ({ lines: [`${it} weighs ${all === lb ? '' : 'nearly '}${S(all)} pounds. One dart is enough for ${S(per)}:`, 'how many darts?'], right: need, unit: 'darts', pic: { type: 'weigh', lb: all, per, n: need, high: 72 }, slips: [[need * th, `That is how many thousands. Each dart is enough for ${th} of them.`], [need - 1, `That is enough for only ${S(all - per)} pounds.`], [need + 1, `That is enough for ${S(all + per)} pounds.`], [need * 10, 'That is ten times too many.'], [need + 2, 'That is too many.']], help: [step('div', need * th, th, `Say it in thousands: ${need * th} of them, and ${th} for each dart.`)] }));
+  // (it does not come out even: the last bit takes a dart too)
+  K(40, 'doseover', need >= 2 && need <= 12 && lb % per !== 0, () => ({ lines: [`${it} weighs ${S(lb)} pounds. One dart is enough for ${S(per)}:`, 'how many darts are enough?'], right: need, unit: 'darts', pic: { type: 'weigh', lb, per, n: need, high: 72 }, slips: [[need - 1, `That is enough for only ${S(all - per)} pounds.`], [need + 1, 'One fewer is enough for it too.'], [Math.ceil(lb / 1000), `That is one for every 1,000 pounds. One is enough for ${S(per)}.`], [need * 10, 'That is ten times too many.'], [need + 2, 'That is too many.']], help: [{ say: `Count by ${S(per)} until you are past ${S(lb)}. A dart each time.`, sum: `${S(per)}, ${S(2 * per)}, ${S(3 * per)} ... = ?`, last: true, pic: { type: 'weigh', lb, per, n: need, last: true, high: 72 }, parts: need }] }));
+  const juice = tidy(need * each); K(50, 'doseberries', each === 1.5 && need >= 2 && need <= 12, () => ({ lines: [`${it} takes ${need} darts. There is the juice of 1.5 berries in each:`, 'how many berries is that?'], right: juice, unit: 'berries', pic: { type: 'rows', rows: need, per: 1, thing: 'block' }, slips: [[need + 1.5, 'That adds them. Every dart has 1.5 in it.'], [need, 'That is 1 berry in each. There is half a one more.'], [need * 2, 'That is 2 berries in each.'], [tidy(juice * 10), 'That is ten times as much.'], [tidy(juice + 1), 'That is one berry too many.']], help: [{ say: `1 berry in each is ${need}. Half a berry in each is half of ${need}. Put the two together.`, sum: `${need} + ${tidy(need / 2)} = ?`, last: true, pic: { type: 'rows', rows: need, per: 1, thing: 'block', last: true }, parts: need }] }));
+  return L.map(([g, k, make]) => [g, k, () => ({ far: null, title: 'Sleeping darts', ...make() })]);
+}
+
+function kinds({ weapon: id, d, n = 0, name = 'animal', ...more }) {
+  if (id === 'dart') return doses({ n, name, ...more });
   const w = WEAPONS[id] || {}, it = `The ${name}`, [one, all] = plural[id] || ['shot', 'shots'], per = w.per || 0, L = [], K = (grade, kind, fits, make) => { if (fits) L.push([grade, kind, make]); };
   if (id === 'ballista') {
     const T = tableOf(), i = T.map((q) => Math.abs(q[0] - d)).reduce((b, v, j, A) => (v < A[b] ? j : b), 0), [far, deg] = T[i]; if (!close(far, d, 0.2)) return L;
@@ -46,6 +63,6 @@ export function ask(F, { grade = 0, kind = null, rand = Math.random, seen = new 
   const L = kinds(F).filter((q) => (kind ? q[1] === kind : q[0] <= grade)); if (!L.length) return null; const top = Math.max(...L.map((q) => q[0])), of = L.filter((q) => q[0] === top), fresh = of.filter((q) => !seen.has(q[1])), [, id, make] = (fresh.length ? fresh : of)[Math.floor(rand() * (fresh.length || of.length))]; if (!kind && top < grade - 30) return null; if (!fresh.length) for (const q of of) seen.delete(q[1]); seen.add(id); const q = make();
   const had = new Set([q.right]), four = [[q.right, null]]; for (const [v, why] of [...q.slips, ...[5, 6, 7, 8, 9].map((k) => [q.right + k, 'That is too many.'])]) { if (four.length > 3) break; if (!(v >= 0) || had.has(v) || (whole(q.right) && !whole(v))) continue; had.add(v); four.push([v, why]); }
   for (let i = four.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [four[i], four[j]] = [four[j], four[i]]; }
-  return { kind: 'aim', id, title: 'Aim', far: q.far, lines: q.lines, text: q.lines.join(' '), unit: q.unit, right: q.right, answers: four.map((v) => v[0]), whys: four.map((v) => v[1]), chops: null, pic: q.pic, help: q.help };
+  return { kind: 'aim', id, title: q.title || 'Aim', far: q.far, lines: q.lines, text: q.lines.join(' '), unit: q.unit, right: q.right, answers: four.map((v) => v[0]), whys: four.map((v) => v[1]), chops: null, pic: q.pic, help: q.help };
 }
 export const KINDS = (F) => kinds(F).map((q) => q[1]);

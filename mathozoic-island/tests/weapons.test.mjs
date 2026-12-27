@@ -3,6 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { launch, step, speedFor, angleFor, shapeOf, aimedAt, hidden, nearest } from '../src/flight.js';
 import { ask, KINDS, tableOf } from '../src/aimsum.js';
 import { WEAPONS, BALLISTA, STAB } from '../src/rules_weapons.js';
+import { RECIPES } from '../src/rules_things.js'; import { dartsFor } from '../../labs/dino/darts.js'; import { pounds } from '../../labs/dino/feedsum.js';
 import { lifeOf } from '../../labs/ecosystem-rt/mindrules.js';
 const flat = { ground: () => 0 }, fly = (F, W, most = 9) => { for (let t = 0; t < most; t += 1 / 60) { const h = step(F, 1 / 60, W); if (h) return h; } return null; };
 const raptor = (x, z, heading = 0) => ({ id: 1, kind: 'raptor', x, y: 0, z, heading, long: 3.2, wide: 0.55, half: 0.45 });
@@ -35,6 +36,13 @@ test('every question: right among four, no two alike, a short kind reason for ev
     assert.ok(q.lines.length === 2 && q.lines.join(' ').length < 150, say); const last = q.help[q.help.length - 1]; assert.ok(last.last && /\?/.test(last.sum), say); for (const s of q.help) { assert.ok(s.parts >= 1 && s.pic, say); if (s.last) assert.ok(!new RegExp(`= ${q.right}$`).test(s.sum), say); } if (q.far) assert.ok(Math.abs(q.far - d) <= Math.max(4, d * 0.27), say + 'said ' + q.far);
   }
   assert.ok(n > 300, String(n)); for (const k of ['count', 'marks', 'steps', 'tens', 'left', 'reach', 'above', 'clicks', 'charge', 'cm', 'part', 'table', 'between']) assert.ok(had.has(k), k);
+});
+test('how many sleeping darts: one rule for every weight, and every question about it has that very number behind it', () => {
+  assert.deepEqual([5, 50, 80, 792, 1484, 1829, 6892, 8060, 10172].map(dartsFor), [1, 1, 1, 1, 2, 2, 8, 9, 11]); const had = new Set(), r = RECIPES.find((q) => q.id === 'dart'), each = r.of.berries / r.gives; assert.equal(each, 1.5);
+  for (let kg = 950; kg < 11000; kg += 130) for (const n of [0, 1, 4, 8, 9, 14, 20, 33]) { const need = dartsFor(kg), lb = pounds(kg), F = { weapon: 'dart', need, lb, n, each, name: 'tyrannosaurus rex' }; assert.ok(need * 2000 >= lb && (need - 1) * 2000 < lb);
+    for (const kind of KINDS(F)) for (let i = 0; i < 3; i++) { const q = ask(F, { kind }), say = `${kg} kg, ${n}: ${kind}: ${q.text} ${q.answers}`; had.add(kind); assert.equal(q.title, 'Sleeping darts'); assert.equal(new Set(q.answers).size, 4, say); const j = q.answers.indexOf(q.right); assert.ok(j >= 0 && q.whys[j] === null, say); q.whys.forEach((w, m) => m === j || assert.ok(w && w.length < 80, say + w)); assert.ok(q.answers.every((v) => v >= 0 && Number.isFinite(v)), say); assert.ok(q.lines.join(' ').length < 150, say); assert.equal(q.right, { doseblocks: need, dosemore: need - n, doseleft: n - need, dose: need, doseover: need, doseberries: need * 1.5 }[kind], say); const last = q.help.at(-1); assert.ok(last.last && /\?/.test(last.sum) && !new RegExp(`= ${q.right}$`).test(last.sum), say); assert.ok(q.help.every((s) => s.parts >= 1 && s.pic), say); }
+    for (const grade of [0, 10, 20, 30, 40, 50]) if (need <= 12) assert.ok(ask(F, { grade }) || need > 11 || grade > 40, `${kg} ${n} ${grade}`); }
+  for (const k of ['doseblocks', 'dosemore', 'doseleft', 'dose', 'doseover', 'doseberries']) assert.ok(had.has(k), k); assert.equal(ask({ weapon: 'dart', need: 1, lb: 110, n: 4, each, name: 'raptor' }, { grade: 0 }), null, 'one is no question');
 });
 test('asked at her own step, each grade something that fits it', () => {
   for (const [weapon, d, n] of [['bow', 35, 9], ['spear', 12, 0], ['rifle', 110, 8], ['gauss', 80, 9], ['ballista', 60, 0]]) for (const grade of [0, 10, 20, 30, 40, 50]) { const q = ask({ weapon, d, n, name: 'raptor' }, { grade }); if (weapon === 'bow') assert.ok(q, weapon + grade); if (q) assert.ok(q.text.length > 10); }
