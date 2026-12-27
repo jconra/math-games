@@ -69,7 +69,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   const things = { list: [] }; const what = { tree: 'wood', stone: 'stone', berries: 'berries' }, full = (id) => carry.fits(id, 1) === 0;
   function signOf(t) {
     if (!t) return null; const touch = input.touch, S = { key: key(), text: '', dull: false, up: 0, aside: 12, at: null };
-    if (t.use) return by(t).sign(t, S);
+    if (t.use) { S.beast = t.beast; return by(t).sign(t, S); }
     if (t.kind === 'left' || t.kind === 'heap') { const id = t.kind === 'left' ? t.f.id2 : t.p.id; S.text = full(id) ? FULL : 'Pick up the ' + id.replace('ironaxe', 'iron axe').replace('axe', t.p?.id === 'axe' ? 'stone axe' : 'axe'); const s = side(t); S.at = E.set(s[0], floor(s[0], s[1]) + 0.55, s[1]).clone(); return S; }
     if (t.kind === 'water') { S.text = WORD.water; S.at = E.set(t.x, t.level + 0.5, t.z).clone(); return S; }
     const axe = bestTool(carry.inv, RULES.splits); S.text = WORD[t.kind]; if (tooThick(t, axe)) { S.text = BETTER; S.dull = true; } else if (full(what[t.kind])) { S.text = FULL; } else if (t.kind !== 'berries' && !axe) { S.text = 'No axe'; S.dull = true; } else if (!G.math) { if (touch) S.key = 'Hold'; else S.text = 'Hold to ' + S.text.toLowerCase(); }
@@ -204,7 +204,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     lying(dt);
     // the sign
     if ((looked -= dt) <= 0) { looked = LOOK; things.list = J || others() ? [] : here(); } const free = !J && !others() && !carry.open && !bend.on && !grip.busy && !wayOut && me.speed < 1.9; near = free ? inFront({ me: me.pos, yaw: view.yaw, things: things.list, shapes: ways.near(me.pos.x, me.pos.z), was: near }) : null; G.sign = signOf(near);
-    view.over = grip.busy; carry.seen = view.own && !view.bodyShown && (grip.busy || bend.on); arms.show(carry.seen); ask.update(dt, camera, { W, H, held: false, touch: input.touch, top: tall ? 64 : 0, tall }); mouse();
+    view.over = grip.busy; carry.seen = view.own && !view.bodyShown && (grip.busy || bend.on || G.more.some((m) => m.arms)); arms.show(carry.seen); ask.update(dt, camera, { W, H, held: false, touch: input.touch, top: tall ? 64 : 0, tall }); mouse();
     // (through your own eyes, unless you look elsewhere yourself: the head goes up to the question, down to the work, and after the tree as it goes over)
     if (view.own && performance.now() - input.lookedAt > 700) {
       let p = null, much = 0.72; if (wayOut && wayOut.h.state === 'falling') { const t = wayOut.t, o = falling(wayOut); p = [t.x + o[0], floor(t.x, t.z) + 1.5 + o[1], t.z + o[2]]; much = 0.6; } else if (J && J.T && J.state === 'work') p = [J.T.x + Math.sin(J.T.side) * J.T.radius, J.T.high, J.T.z + Math.cos(J.T.side) * J.T.radius]; else if (J && J.state === 'ask' && J.there) p = [J.t.x, me.pos.y + 1.45, J.t.z];

@@ -188,7 +188,7 @@ function feeding(sim, a, m, f, near) {
       if (f && f.kind === 'trough' && m.had >= T.visit) { m.rest = tick + secs(from(T.again, a, 7)); end(sim, a); break; }
       if (wantsOf(a) < 1) { say(sim, a, 'full'); m.rest = tick + secs(60); end(sim, a); break; }
       if (f && f.n > 0) phase(sim, a, stays ? 'eat' : 'come', stays ? T.eat : 0); else phase(sim, a, 'ask', f ? from(T.ask, a, 8) : 3); break;
-    case 'ask': if (f && f.n > 0 && !(by && over >= T.close * a.len)) { phase(sim, a, stays ? 'eat' : 'come', stays ? T.eat : 0); break; } if (near && !f) { m.lx = near.p[0]; m.ly = near.p[1]; } if (due) { m.rest = tick + secs(4); end(sim, a); } break;
+    case 'ask': if (f && f.n > 0 && !(by && over >= T.close * a.len)) { phase(sim, a, stays ? 'eat' : 'come', stays ? T.eat : 0); break; } if (near && !f) { m.lx = near.p[0]; m.ly = near.p[1]; } if (due && !(f && f.keep && tick - m.at < secs(T.patient))) { m.rest = tick + secs(4); end(sim, a); } break;          // (keep: the hand is still held out, empty for the moment)
     case 'startled': if (m.far ? due : gap < 1.5 || due) { m.rest = tick + secs(2); if (m.until && !m.far) { m.far = true; m.sx = a.x; m.sy = a.y; m.until = tick + secs(4); } else { m.far = false; end(sim, a); } } break;
   }
   if (m.ph !== 'come' && m.ph !== 'stop') m.way0 = 0;
