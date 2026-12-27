@@ -8,8 +8,8 @@ import { toolMesh } from '../../labs/holo-ui/figure.js?v=3';
 import { TOOLS } from '../../labs/holo-ui/swing.js?v=2';
 import { count } from '../../labs/holo-ui/logic.js?v=8';
 import { makeFire, FIRE_U } from '../../shared/fire/fire.js';
-import { FIRES } from './quality.js?v=14';
-import { DEFENCE } from './rules_defence.js?v=1';
+import { FIRES } from './quality.js?v=15';
+import { DEFENCE } from './rules_defence.js?v=2';
 import { startOf, turn, inRain, flicker, atEdge } from './torchsum.js?v=1';
 
 const F = DEFENCE.torch, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (k) => { k = clamp(k); return k * k * (3 - 2 * k); }, V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q4 = () => new THREE.Quaternion(), Y = V3(0, 1, 0);
