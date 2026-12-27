@@ -2,7 +2,7 @@
 // nowhere) they stand, look for another way round (round.js) and go by it; so far back that they will not come up with you, they go on from a
 // place on your own tracks behind you, where nobody sees it (follow.js leap). Plain numbers, no page (tests/comes.test.mjs).
 //   const C = makeComes({ follow, clear })      follow: a makeFollow
-//   C.step(dt, { you, me, slim, sight, inView(x, z), turning (they are stepping round where they stand) }) -> { x, z, v } to walk toward, null (stand), or { leap: [x, z] } (put down there)
+//   C.step(dt, { you, me, slim, sight, inView(x, z), turning (they are stepping round where they stand), dry(x, z) (no water there to stand in) }) -> { x, z, v } to walk toward, null (stand), or { leap: [x, z] } (put down there)
 import { makeRound } from './round.js?v=1';
 // held: seconds of meaning to walk and hardly moving (under `share` of the way they should have come) before it is taken for that; to and fro:
 // moving, but in `span` seconds got no further than `gain` of the way they walked (up a bank, slid back, up again), with you a way off; rest: seconds
@@ -12,8 +12,8 @@ export function makeComes({ follow, clear }) {
   const C = { way: null, i: 0, held: 0, v: 0, rest: 0, from: null, stuck: false, marks: [], far: 0, round: makeRound({ clear }), ways: 0, leaps: 0 }, len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const fresh = () => { C.from = null; C.held = 0; C.v = 0; C.marks.length = 0; C.far = 0; };
   C.forget = () => { C.way = null; C.round.on = false; fresh(); C.rest = 0; };
-  C.step = (dt, { you, me, slim, sight = null, inView = () => true, turning = false, by = null }) => {
-    const m = [me.x, me.z], far = len(m, [you.x, you.z]), f = follow.step(dt, { you, me, slim, clear, sight, by }), leap = follow.leap(dt, far, inView);
+  C.step = (dt, { you, me, slim, sight = null, inView = () => true, turning = false, by = null, dry }) => {
+    const m = [me.x, me.z], far = len(m, [you.x, you.z]), f = follow.step(dt, { you, me, slim, clear, sight, by }), leap = follow.leap(dt, far, inView, dry);
     if (leap && !inView(me.x, me.z)) { C.forget(); C.leaps++; return { leap }; }
     C.rest = Math.max(0, C.rest - dt);
     if (C.round.on) { const w = C.round.work(); if (w === null) return null; if (w === false) { C.rest = COMES.rest; return null; } C.way = w; C.i = 0; C.ways++; fresh(); }

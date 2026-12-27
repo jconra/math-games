@@ -35,7 +35,7 @@ import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=3';
 import { standAt, contact } from './stand.js?v=3';
 import { makeBend } from './bend.js?v=3';
-import { makeArms } from './arms.js?v=1';
+import { makeArms } from './arms.js?v=2';
 import { isSown } from '../../labs/dino/gather.js?v=5';          // (a bush you planted bears more than a wild one: rules_farm.js)
 import { FARM } from './rules_farm.js?v=1';
 import { counting } from './counted.js?v=1';
@@ -168,7 +168,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     if (q.t > HELD_UP && !J.stuck) { q.t = 0; (J.not ||= []).push([x, z]); const T = rocky(t) && J.not.length < 4 && byStone(t, J.not); if (T) { J.T = T; J.to = T.spot; [x, z, yaw] = J.to; dx = x - me.pos.x; dz = z - me.pos.z; d = Math.hypot(dx, dz); } else J.stuck = true; }
     const R = t.r + (t.half || 0) + BODY + 0.12, k0 = clamp(((t.x - me.pos.x) * dx + (t.z - me.pos.z) * dz) / (d * d || 1)), off = Math.hypot(me.pos.x + dx * k0 - t.x, me.pos.z + dz * k0 - t.z), barred = d > 0.05 && (rocky(t) ? through(t, x, z) : t.kind === 'tree' && off < R && k0 > 0.02 && k0 < 0.98);
     // (the last of the way is one step with the tool going up: swing. You walk on while it is still coming to your hand)
-    const lunge = LUNGE[0] + LUNGE[1] * me.speed, bush = t.kind === 'berries'; if ((J.T || bush) && J.state === 'come' && d < (bush || grip.g >= 1 ? lunge : 0.3) && (!barred || d < 0.3 || t.kind === 'tree' /* (round it: onTo) */) && Math.abs(wrap(yaw - me.heading)) < 2.6) { J.there = true; return { move: { x: 0, y: 0, mag: 0 }, run: false, yaw }; }
+    const lunge = LUNGE[0] + LUNGE[1] * me.speed, bush = t.kind === 'berries'; if ((J.T || bush) && J.state === 'come' && d < (bush || grip.g >= 1 ? lunge : 0.3) && (!barred || d < 0.3 || t.kind === 'tree' /* (round it: onTo) */)) { J.there = true; return { move: { x: 0, y: 0, mag: 0 }, run: false, yaw }; }
     // (both feet are down first, the walk's last step faded out, and only then the turn: a shoe that is up when a turn or a stoop begins stays up. The last short way at a
     // trunk or a stone is the axe's own: grip.js steps the feet there)
     const near = J.T ? 0.3 : 0.1; if (d < near || ((J.stuck || J.time > WAIT) && d < 0.7)) { J.still = me.speed < 0.15 ? (J.still || 0) + dt : 0; const set = J.still > SETTLE || !!me.turning?.on; J.there = set && Math.abs(wrap(yaw - me.heading)) < 0.15 && !me.turning?.on; return { move: { x: 0, y: 0, mag: 0 }, run: false, yaw, face: set ? yaw : null }; } J.still = 0;
@@ -333,6 +333,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     get flat() { return G.more.some((m) => m.lifted) ? 0 : 1 - Math.max(grip.w || 0, bend.k); }, stands: standFor_, use() { if (ask.isOpen || J || bend.on || wayOut || others()) return true; return near ? begin(near) : false; }, letGo,
     lying: () => felled.filter((f) => f.n > 0).map((f) => { const p = f.lies ? f.lies.from : f.places ? [f.places[0].x, 0, f.places[0].z] : [f.t.x + 0.9, 0, f.t.z]; return { id: f.id2, n: f.n, x: +p[0].toFixed(2), z: +p[2].toFixed(2), turn: 0 }; }),
     draw(renderer) { if (!ask.card.group.visible && !ask.ring.group.visible) return; const auto = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth(); renderer.render(front, camera); renderer.autoClear = auto; },
+    get arms() { return arms; },          // (armour.js: made again as the bracers go on or come off)
     recast() { arms = makeArms(me.c); arms.make(); grip = carry.grip; },
     // everything drawn once behind the notice
     warm(renderer) { arms.make(); const q = deal({ ...player, levels: {}, skill: {} }, 'tree', { seed: 1 }), f = at(me.pos, 0); f.z -= 3; ask.open({ at: f, up: 1.4, wide: 0.1, q }); ask.count({ at: f, ringUp: 1.4 }); ask.card.open = ask.ring.open = 1; ask.update(0, camera, { W: sizes.W, H: sizes.H }); G.draw(renderer); ask.shut(); ask.ringOff(); for (const P of [ask.card, ask.ring]) { P.open = 0; P.group.visible = false; } },

@@ -88,9 +88,9 @@ export function makeWays({ walls, land }) {
   W.wading = (x, z) => { const L = land(); return L ? Math.max(0, L.waterDepthAt(x, z)) : 0; };
   // (W.deck: the floors of a page's own, up in the air (lookout.js, bridge.js), each { move(pos, dx, dz) -> metres gone, or null: they are not on it; at(P) -> its height under someone, or null; over(x, z), if it has it: its height at a
   // place, or null }. Said again it is one more; asked, all of them are one: whoever stands on none is on the ground. null: there is none)
-  const decks = [], firstOf = (what, ...a) => { for (const d of decks) { const v = d[what]?.(...a); if (v != null) return v; } return null; }, floors = { move: (pos, dx, dz) => firstOf('move', pos, dx, dz), at: (P) => firstOf('at', P), over: (x, z) => firstOf('over', x, z) };
+  const floorsOf = (decks) => { const firstOf = (what, ...a) => { for (const d of decks) { const v = d[what]?.(...a); if (v != null) return v; } return null; }; return { decks, move: (pos, dx, dz) => firstOf('move', pos, dx, dz), at: (P) => firstOf('at', P), over: (x, z) => firstOf('over', x, z) }; }; let floors = null;
   // (W.stands: what a page itself has standing that is walked round (bridge.js, its posts): each (x, z) -> shapes there, with an id)
-  Object.defineProperty(W, 'deck', { get: () => (decks.length ? floors : null), set: (d) => { if (!d) decks.length = 0; else if (d !== floors && !decks.includes(d)) decks.push(d); } });
+  Object.defineProperty(W, 'deck', { get: () => floors, set: (d) => { if (!d) floors = null; else if (d !== floors && !floors?.decks.includes(d)) floors = floorsOf([...(floors?.decks || []), d]); } });          // (a new list each time: whoever took what was there and asks it in turn (canoe.js) never comes round to its own)
   W.move = (pos, dx, dz, r, doorsOpen) => {
     const up = W.deck?.move(pos, dx, dz); if (up != null) return up;
     const L = land(), x0 = pos.x, z0 = pos.z, y0 = pos.y; if (!L && W.round && pos === W.bodies[0]) [dx, dz] = alongside(W.round, x0, z0, dx, dz); if (!L) { walls.move(pos, dx, dz, r, doorsOpen); ducks(pos, x0, y0, z0, dx, dz, r, doorsOpen); roundIt(pos, x0, y0, z0, dx, dz, r, doorsOpen); const got = Math.hypot(pos.x - x0, pos.z - z0); kindly(pos, x0, y0, z0, r, doorsOpen); return Math.min(got, Math.hypot(pos.x - x0, pos.z - z0)); }

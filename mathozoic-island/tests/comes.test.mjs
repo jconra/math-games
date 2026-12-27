@@ -44,3 +44,8 @@ test('something left lying between you and them: while you stand, they stand (th
     assert.ok(far < 0.3, 'still going after five seconds: ' + far.toFixed(1) + ' m from ' + start);
   }
 });
+test('a lake you came over by canoe is on your tracks too: they are put down on dry land behind you, never in it', () => {
+  // (you paddle from z 0 to 40 over water between 2 and 40, then walk on inland)
+  const dry = (x, z) => z < 2 || z > 40, at = (dry) => { const F = makeFollow({}); let z = 0; for (; z < 90; z += 0.1) { F.track({ x: 0, z }); if (z < 42) continue; const p = F.leap(1 / 15, z, () => false, dry); if (p) return { p, z }; } return null; };
+  const a = at(undefined), b = at(dry); assert.ok(a.p[1] < 40 && a.p[1] > 2, 'before: in the lake at ' + a.p[1]); assert.ok(b && dry(...b.p), 'on dry land ' + JSON.stringify(b)); assert.ok(b.z < 40 + FAR.back[0] + 3, 'and soon: when you are ' + (b.z - 40).toFixed(1) + ' m inland');
+});
