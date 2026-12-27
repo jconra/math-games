@@ -24,7 +24,7 @@ export function makeBoard(G, P) {
 
   // ── the sheet ── (order: under the question's card, which is drawn after it)
   const sheet = new Panel({ w: 960, h: 540, depth: false, order: 44, items: true, draw }); front.add(cone.group, sheet.group); sheet.speed = 2.2;
-  const g0 = () => P.grade(), users = () => [...P.B.users.values()], PER = 8, pages = () => Math.max(1, Math.ceil(users().length / PER)), here = () => users().slice(page * PER, page * PER + PER);
+  const WAY = G.address?.get('board') || 'A', g0 = () => P.grade(), users = () => [...P.B.users.values()], PER = 8, pages = () => Math.max(1, Math.ceil(users().length / PER)), here = () => users().slice(page * PER, page * PER + PER);
   const say = (g, s, x, y, S, o) => write(g, String(s), x, y, S, o), words = (g, text, x, y, S, w, o = {}, most = 2) => { const L = lines(text, S, w).slice(0, most); L.forEach((s, i) => write(g, s, x, y + i * S * 1.5, S, o)); return L.length; };
   // (a number as it is said here: 3, or from the third grade on in watts)
   const num = (n) => shown(n, g0()), unit = () => (inWatts(g0()) ? ' watts' : '');
@@ -39,14 +39,14 @@ export function makeBoard(G, P) {
     if (tall) {
       write(g, 'Power', 22, 36, 17, { colour: INK.hot }); total(g, 'Makes', made, 22, 66, 'left', 22); total(g, 'In use', used, w / 2 - 34, 66, 'left', 22); total(g, 'Free', left, w - 112, 66, 'left', 22);
       if (!M.length) words(g, NOTHING, 22, 150, 12, w - 44, { colour: INK.text }, 3); const mw = (w - 30) / Math.max(3, M.length); M.slice(0, 5).forEach((m, i) => { const x = 15 + mw * (i + 0.5), on = m.makes > 0; items.push({ key: 'm' + m.kind, id: lookOf(m.kind), x, y: 156, size: 40, dim: !on }); write(g, `${m.all > 1 ? m.all + ' × ' : ''}${num(on ? m.each : 0)}`, x, 201, 12, { align: 'center', colour: on ? '#ffffff' : INK.dim }); });
-      lamps(g, 22, 214, w - 44, 62, made, used, 10); cells(g, S, items, list, 20, 292, (w - 40 - 10) / 2, ROW.tall, 10, 2, false);
+      lamps(g, 22, 214, w - 44, 62, made, used, 10, items); cells(g, S, items, list, 20, 292, (w - 40 - 10) / 2, ROW.tall, 10, 2, false);
     } else {
       write(g, 'Power', 34, 38, 18, { colour: INK.hot }); total(g, 'Makes', made, 34, 76); total(g, 'Free', left, 300, 76); total(g, 'In use', used, 486, 76);
       if (!M.length) words(g, NOTHING, 34, 150, 12.5, 220, { colour: INK.text }, 6);
       M.slice(0, 5).forEach((m, i) => { const step = Math.min(88, (h - 150) / Math.max(1, M.length)), y = 134 + i * step, on = m.makes > 0, note = [...B.makers.values()].find((q) => (q.kind || q.id) === m.kind && q.note && !q.makes)?.note; items.push({ key: 'm' + m.kind, id: lookOf(m.kind), x: 66, y: y + step * 0.42, size: 50, dim: !on }); write(g, m.name + (m.all > 1 ? 's' : ''), 108, y + step * 0.3, 12, { colour: on ? INK.text : INK.dim });
         write(g, on ? (m.all > 1 ? `${m.n} × ${num(m.each)} = ${num(m.makes)}` : num(m.makes)) : '0', 108, y + step * 0.3 + 22, 15, { colour: on ? '#ffffff' : INK.dim }); if (note && m.n < m.all) write(g, note, 108 + (on ? 0 : 24), y + step * 0.3 + (on ? 38 : 22), 10, { colour: INK.soft }); });
       for (const x of [276, 462]) { g.beginPath(); g.moveTo(x, 64); g.lineTo(x, h - 30); g.save(); g.globalAlpha *= 0.4; glow(g, 0.8, INK.line, 0.3); g.restore(); }
-      lamps(g, 292, 130, 156, h - 172, made, used, 5); cells(g, S, items, list, 486, 126, 212, wideRow(), 24, 2, !input.touch);
+      lamps(g, 292, 130, 156, h - 172, made, used, 5, items); cells(g, S, items, list, 486, 126, 212, wideRow(), 24, 2, !input.touch);
     }
     if (pages() > 1) { const n = pages(), x = w - (tall ? 118 : 150), y = tall ? h - 44 : h - 42, hot = S.hit('page', x - 6, y - 4, 104, 36, { act: 'page' }); drawButton(g, x, y, 92, 28, hot ? 'hot' : ''); write(g, `More ${page + 1}/${n}`, x + 46, y + 19, 11, { align: 'center', colour: INK.hot }); }
     S.items(items);
@@ -54,9 +54,11 @@ export function makeBoard(G, P) {
   const NOTHING = 'Nothing makes power yet. Build a hand crank, a water wheel or a solar panel.', lookOf = (kind) => P.B.makers.get([...P.B.makers.keys()].find((k) => (P.B.makers.get(k).kind || k) === kind))?.look || kind;
   // (how high a row of switches is, and with them the sheet: few things, bigger ones; a short sheet leaves more of the room to be seen)
   const ROW = { tall: 100 }, rows = () => Math.max(2, Math.ceil(Math.min(PER, users().length - page * PER) / 2)), wideRow = () => [0, 0, 128, 112, 92][rows()], high = (s) => (s ? 292 + rows() * (ROW.tall + 12) + (pages() > 1 ? 44 : 14) : Math.max(126 + rows() * (wideRow() + 12) + (pages() > 1 ? 44 : 18), 146 + Math.min(5, alike(P.B.makers).length) * 80));
-  function lamps(g, x, y, w, h, made, used, per) {
+  function lamps(g, x, y, w, h, made, used, per, items) {
     const n = Math.min(made, per * 12), R = Math.max(1, Math.ceil(n / per)), gap = per === 10 ? 0.5 : 0, step = Math.min(27, w / (per + gap), h / R), X = x + (w - (per - 1 + gap) * step) / 2, Y = y + step / 2;
     if (!n) { write(g, 'No power', x + w / 2, y + 30, 12, { align: 'center', colour: INK.dim }); return; }
+    // (the other way, ?board=B: each thing that is on has its own lamps beside its figure, and the free ones stand below)
+    if (WAY === 'B' && !tall) { const L = users().filter((u) => P.on(u.id)), free = made - used, q = [...L.map((u) => [u, Math.min(u.uses, 20)]), ...(free > 0 ? [[null, Math.min(free, 20)]] : [])], H = q.reduce((t, [, m]) => t + Math.max(1, Math.ceil(m / 5)) + 0.45, 0), e = Math.min(24, h / Math.max(4, H)); let yy = y + 6; for (const [u, m] of q) { const R2 = Math.ceil(m / 5); if (u) items.push({ key: 'l' + u.id, id: u.look || 'lab:battery', x: x + 14, y: yy + R2 * e / 2, size: 30 }); else write(g, 'Free', x - 2, yy + e * 0.5 + 4, 9.5, { colour: INK.soft }); for (let i = 0; i < m; i++) lamp(g, x + 46 + (i % 5) * e * 0.96, yy + (Math.floor(i / 5) + 0.5) * e, e * 0.31, !!u); yy += (R2 + 0.45) * e; } return; }
     for (let i = 0; i < n; i++) { const c = i % per; lamp(g, X + (c + (per === 10 && c > 4 ? gap : 0)) * step, Y + Math.floor(i / per) * step, step * 0.31, i < used); }
   }
   function cells(g, S, items, list, x0, y0, w, h, gap, cols, keys) {
