@@ -9,7 +9,7 @@
 //   B.hang(n, lights, hand)  just after pick: its berries hang on, to go as so many lights; hand: [x, y, z]. -> where each light is to lift from, [[x, y, z], ...], or null
 //   B.leave(n, u)            so much of the lights has lifted off, 0 to 1 (1: every berry is gone)
 import * as THREE from 'three';
-import { ripeAt, bushId } from './gather.js?v=4';
+import { ripeAt, bushId } from './gather.js?v=5';
 import { Batch } from './felled.js?v=9';
 const SHRINK = 0.8;          // (how long a berry takes to go, as a share of the time from one light to the next)
 const SMALL = 12;          // (pixels: a bush this small on the screen goes over in view, where a berry is a small part of a pixel)
