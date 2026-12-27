@@ -109,7 +109,7 @@ export async function make(G) {
   }
   function carries(dt, others) {
     const C = carrying; if (C.done == null && !J.crates().includes(C.c)) { carrying = null; helped = 2; J.going.stop(); return false; } if (C.t > 0) { C.t -= dt; J.idle(dt, others, Math.atan2(me.pos.x - partner.pos.x, me.pos.z - partner.pos.z)); return true; } if (C.done != null) { J.idle(dt, others); if ((C.done -= dt) <= 0) { carrying = null; helped = 4; J.going.stop(); } return true; }
-    const w = J.go(dt, others, C.to, { near: 0.25, v: 1.9, face: Math.atan2(C.c.b.x - partner.pos.x, C.c.b.z - partner.pos.z) }); if (w === 'lost') { carrying = null; helped = R.helps.every; return false; } if (w === 'there') { add(C.c.box, C.id, takeOut(J.pack, C.id, C.n)); S().changed(C.c); C.done = 0.3 + S().fly([{ id: C.id, n: C.n, from: partner.c.bones.WristR.getWorldPosition(new THREE.Vector3()) }], () => C.c.b.to((Math.random() - 0.5) * 0.4, 0.75, 0), { each: (_, __, q) => play(C.id === 'wood' ? 'log set' : 'stone laid', { at: q }) }); G.saved(); } return true;
+    const w = J.go(dt, others, C.to, { near: 0.25, v: 1.9, face: Math.atan2(C.c.b.x - partner.pos.x, C.c.b.z - partner.pos.z) }); if (w === 'lost') { carrying = null; helped = R.helps.every; return false; } if (w === 'there') { C.n = add(C.c.box, C.id, Math.min(C.n, count(J.pack, C.id), room(C.c.box, C.id))); takeOut(J.pack, C.id, C.n); if (!C.n) { carrying = null; helped = 4; return true; } S().changed(C.c); C.done = 0.3 + S().fly([{ id: C.id, n: C.n, from: partner.c.bones.WristR.getWorldPosition(new THREE.Vector3()) }], () => C.c.b.to((Math.random() - 0.5) * 0.4, 0.75, 0), { each: (_, __, q) => play(C.id === 'wood' ? 'log set' : 'stone laid', { at: q }) }); G.saved(); } return true;
   }
 
   const O = {
