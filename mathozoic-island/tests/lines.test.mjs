@@ -1,6 +1,6 @@
 // What your partner can say, and what goes on (src/sounds.js: LINES, say, keep). The sounds are played into a stand-in of the browser's audio that remembers what it was asked for.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, statSync } from 'fs';
-import { SOUNDS, LINES, LINE_NAMES, linePatch, makeSounds } from '../src/sounds.js'; import { PATCH_PRESETS, clipsOf } from '../../labs/dino/audio/patch.js?v=8';
+import { SOUNDS, LINES, LINE_NAMES, linePatch, makeSounds } from '../src/sounds.js'; import { PATCH_PRESETS, clipsOf } from '../../labs/dino/audio/patch.js?v=9';
 
 test('every line is there in both voices, one recording each, and each short name stands once', () => {
   assert.equal(new Set(LINE_NAMES).size, LINE_NAMES.length); assert.ok(LINE_NAMES.length >= 92); for (const g of ['danger', 'start', 'food', 'base', 'dinosaurs', 'night', 'leads', 'story', 'jobs', 'no words']) assert.ok(LINES[g], g); assert.equal(Object.keys(LINES)[0], 'danger', 'fetched first');
@@ -10,7 +10,7 @@ test('every line is there in both voices, one recording each, and each short nam
 // the stand-in: every node and dial takes what it is given; a recording is a second long
 const asked = [], fetched = [], open = new Set(), later = []; let clock = 0;
 const param = (v = 0) => ({ value: v, to: [], setValueAtTime(x) { this.value = x; }, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, cancelScheduledValues() {}, setTargetAtTime(x) { this.value = x; this.to.push(x); } });
-const node = (kind) => new Proxy({ kind, connect: (d) => d, disconnect() {}, start() { asked.push(kind); }, stop() {} }, { get: (o, k) => (k in o ? o[k] : typeof k === 'string' && ['gain', 'offset', 'frequency', 'detune', 'playbackRate', 'Q', 'delayTime', 'pan'].includes(k) ? (o[k] = param()) : undefined), set: (o, k, v) => { o[k] = v; return true; } });
+const node = (kind) => new Proxy({ kind, connect: (d) => d, disconnect() {}, setPeriodicWave() {}, start() { asked.push(kind); }, stop() {} }, { get: (o, k) => (k in o ? o[k] : typeof k === 'string' && ['gain', 'offset', 'frequency', 'detune', 'playbackRate', 'Q', 'delayTime', 'pan'].includes(k) ? (o[k] = param()) : undefined), set: (o, k, v) => { o[k] = v; return true; } });
 class FakeContext { constructor() { this.sampleRate = 8000; this.state = 'running'; this.destination = node('out'); } get currentTime() { return clock; } resume() { return Promise.resolve(); }
   createBuffer(c, n, sr) { const d = new Float32Array(n); return { duration: n / sr, length: n, getChannelData: () => d }; } decodeAudioData() { return Promise.resolve({ duration: 1, length: 8000, getChannelData: () => new Float32Array(8) }); } }
 for (const k of ['Gain', 'ConstantSource', 'Oscillator', 'BufferSource', 'BiquadFilter', 'WaveShaper', 'Delay', 'StereoPanner', 'Convolver', 'PeriodicWave']) FakeContext.prototype['create' + k] = () => node(k);

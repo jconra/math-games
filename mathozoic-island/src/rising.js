@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { SIT, leanOf } from '../../pi-nebula/src/seatsteps.js';
 import { STAND } from '../../pi-nebula/src/player.js';
-import { GETS_UP, UP } from './chairs.js?v=1';
+import { GETS_UP, UP } from './chairs.js?v=2';
 // pace: m/s out from the chairs; legs: by how much of the rise their legs are their own again
 export const RISES = { pace: 1.25, legs: 0.8 };
 const ss = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

@@ -146,6 +146,9 @@ let go and the blows done stay done.
   first three landing places) has no sign
 - **What is still lying when the page is shut** is there as logs or stones by the stump when it is opened again: the island keeps the stump, not
   the trunk
+- **Your partner's lines** are recordings, by a short name (`sounds.js` `LINES`): `say('look out', { at })` plays one from their mouth, never over
+  another, and answers null when it cannot. They are fetched two at a time once you are out, danger's first. What goes on (rain, a wheel, a fire) is
+  kept with `keep(id, name, { at, k, values })` every frame and goes when nobody asks for it any more; a crank and a wheel take a `speed`
 - **Sounds** are the Sound Lab's, each on the frame its action shows (`sounds.js` `SOUNDS`, its table's own distances): the crack is cut as the
   tree lands, the ring's as the key is let go
 
@@ -223,15 +226,19 @@ very place it left. None of it is asked for till you are out of the door (`main.
 
 - `base.js` planning: opening and shutting, the pointer, what the panel says (the panel, the lines of light and the snapping are the Hologram UI Lab's, `labs/holo-ui/plan.js`, handed a "book"), taking down
 - `above.js` the view from above, how the jungle makes way for it (`RULES.plan.look`), the marks left in light for each trunk, the blue grid on the real ground
-- `plans.js` the plan itself: runs of posts, what they take, what can stand, the gate every ring has, what a load of wood builds, and all of it as plain data for the save (`plan` in it). `pens.js`: what
-  a set of fences shuts in, and the way through them
-- `build.js` on foot: the sign (Build, Hold to build, "A piece takes 2 logs", "A tree is in the way", Open, Shut), the card or the ring, the logs over to the line, one piece after another. It is one of `gather.more`: whoever
-  else has something to use in the world hands gather.js the same six calls. `through.js`: your partner through a gate by themselves
-- `fencesum.js` the fence's question, by how far the child has got (`RULES.plan.ladder`), `fencepics.js` its two pictures. The step at the trees is only read; nothing is recorded in the shared levels
+- `plans.js` the plan itself: runs of posts, what they take, what can stand, the gate every ring has, what a load builds, and all of it as plain data for the save (`plan` in it). `TIERS` there is what a fence
+  can be made of (a wall of pointed logs, one of big stones; the costs are `rules_things.js` `FENCES`): a tier more is a line there, a look in `labs/dino/fence.js` `LOOKS` and `fencework.js`, and one in
+  `labs/holo-ui/plan.js` `LOOK_OF`. What stands can be made of the next one where it stands (`P.better`). `pens.js`: what a set of fences shuts in, and the way through them
+- `build.js` on foot: the sign (Build, Hold to build, "46 more logs to finish it", "A tree is in the way", Open, Shut), the card or the ring, the logs over to the line, one piece after another. It is one of `gather.more`:
+  whoever else has something to use in the world hands gather.js the same six calls. `through.js`: your partner through a gate by themselves. `gates.js`: a gate never shuts through anybody, it waits
+- `fencesum.js` the fence's question, by how far the child has got (`RULES.plan.ladder`): always about what is still to be built and with what you carry, none asked twice; `fencepics.js` its two pictures. The step at the trees is only read; nothing is recorded in the shared levels
+
+A gate is two pieces wide (a Triceratops walks through); a ring gets one where the ground is free on both sides, and says so in the plan where there is no such place. An old save's gates of one piece stay.
+Nobody sees over a wall of logs, and so neither does the view behind you: `behind.js` `pastFence` keeps it on your side, and lifts it over your head when your back is to the wall.
 
 The fence in the world is the island's own (`isle.fence`, `labs/dino/README.md`). What it costs: `fenceFine`, `fenceFull` and `planMarks` in `quality.js`.
 
-Its nine sounds are the Sound Lab's (`sounds.js`, the two lines under "planning and building a fence"): the plan opening and shutting, a post marked, the ring closing (all round you), a post set, a rail laid,
+A log and a big stone have sounds of their own as they land (`'log set'`, `'stone laid'`; the post's until those are there). Its nine sounds are the Sound Lab's (`sounds.js`, the two lines under "planning and building a fence"): the plan opening and shutting, a post marked, the ring closing (all round you), a post set, a rail laid,
 a piece taken down, the gate opening and shutting (from where it happens). A gate turned round in the middle of its swing still knocks at the first swing's moment: not mended.
 
 ## The base: buildings, crates, stations
@@ -281,7 +288,7 @@ page itself, for films), `?at=follow|window|dark|door|out` (nothing is saved, un
 `?look=B|C` the slides in another look; `?scare=friendly|adventure|scary`. `window.__start` in the console: `next()`, `back()`, `pick(k)`, `done`, `took` (when each step came, ms).
 `?new` begins again. For trying: `?give=wood:4,berries:20` you have those besides; `?take=wood:4,stone:3,berries:24` those come up the beam from
 the ground in front of you once you are out; `?food=20`, `?drink=30`; `?math=0` a ring to hold in place of the questions (kept in the save).
-`?plan=-7:11,-8:24,8:24,7:11` a fence is planned already: posts in metres right of the lab's middle and out from it toward the door's side; `,c` at the end closes the ring, `;` begins another line. `?above=sunk|light|plain`
+`?plan=-7:11,-8:24,8:24,7:11` a fence is planned already: posts in metres right of the lab's middle and out from it toward the door's side; `,c` at the end closes the ring, `;` begins another line. `?stones=fitted|slabs|blocks` how the stones of a stone wall lie. `?above=sunk|light|plain`
 another way for the jungle to look from above.
 `?built=bench:4:21,crate:0:21:1` stands by the lab from the start (`bench*`: still light), `?power=5` that much power is free.
 `?make=A|B|C` the first axe made on the screen, with your hands, out of the air; `?made=A|B|C` what it is made of (two stones for a sharp stone and then a handle; a stone and a stick; a stone, a stick and two
@@ -331,4 +338,5 @@ tower, `rules_things.js` `alarm`, while it has power), `true` everyone near you,
 
 ## Not made yet
 
+Anything made but the first axe, anything built but a fence of logs or stones, animals that do more about people than look up at them.
 Animals that do more about people than look up at them.

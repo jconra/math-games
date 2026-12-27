@@ -4,7 +4,7 @@
 //   const TL = makeTameLab({ THREE, isle, scene, camera, canvas, C, me, keys, menus, renderer })
 //   each frame TL.frame(dt, free) -> null: the page's own walker and camera (free: the lab's camera is out on its own);   else what isle.frame's `person` is to be: this file has walked and looked
 //   E: what the sign at the animal says (TL.use() -> true: it was used);   V: through his own eyes, or from behind his shoulder
-import { things, step } from './walk.js?v=3';
+import { things, step } from './walk.js?v=4';
 
 // THE GAME'S CAMERA, as mathozoic-island/src/view.js has it (over Pi Nebula's chase.js): eyes' height; how far to the side behind the shoulder; radians a dragged point; its field of view, and a tall screen's
 const VIEW = { eye: 1.62, side: 0.4, turn: 0.0044, tilt: 0.0038, up: 1.35, down: -1.35, glide: 0.35, ahead: -0.16, fov: 66, tall: 80 };
@@ -33,7 +33,7 @@ export function makeTameLab({ THREE, isle, scene, camera, canvas, C, me, keys, m
     if (S.trough) { const s = Math.sin(S.trough.heading), c = Math.cos(S.trough.heading); if (hit(S.trough.x - c * 0.85, S.trough.z + s * 0.85, S.trough.x + c * 0.85, S.trough.z - s * 0.85, 0.62)) return true; } return false;
   }
   async function person() {
-    const [{ loadCrew }, { makePlayer }, { setHold }, { makeChase, CAM }, { RoomEnvironment }, body, { makePrompt }] = await Promise.all([import('../../pi-nebula/kit/crew.js'), import('../../pi-nebula/src/player.js'), import('../../pi-nebula/src/moves.js'), import('../../pi-nebula/src/chase.js'), import('three/addons/environments/RoomEnvironment.js'), import('./trybody.js?v=1'), import('../holo-ui/prompt.js?v=4')]);
+    const [{ loadCrew }, { makePlayer }, { setHold }, { makeChase, CAM }, { RoomEnvironment }, body, { makePrompt }] = await Promise.all([import('../../pi-nebula/kit/crew.js'), import('../../pi-nebula/src/player.js'), import('../../pi-nebula/src/moves.js'), import('../../pi-nebula/src/chase.js'), import('three/addons/environments/RoomEnvironment.js'), import('./trybody.js?v=1'), import('../holo-ui/prompt.js?v=5')]);
     const lib = await loadCrew(), him = await makePlayer({ lib, recipe: WHO, walls, scene }); him.c.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } }); him.setHold = setHold; wrist = him.c.root.getObjectByName('WristR'); him.CAM = CAM;
     // (something for his clothes to catch the light from, weak, as outdoors in the game: light.js)
     if (renderer) { const g = new THREE.PMREMGenerator(renderer); env = g.fromScene(new RoomEnvironment(), 0.04).texture; g.dispose(); him.c.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (m && 'envMapIntensity' in m) { m.envMap = env; m.envMapIntensity *= 0.35; } }); }
