@@ -57,7 +57,7 @@ export async function makeBase(o) {
 
   // ── what is in the way ── each marked where it stands, and said: this tree, this boulder, and whether you can clear it
   function blockers() {
-    const ids = new Set(need.barred.flatMap((p) => p.ids || [])), out = []; if (!ids.size) return out; const axe = bestTool(carry.inv, 'axe') || 'axe', look = (q, kind) => { if (!ids.has(q.id) || out.some((b) => b.id === q.id)) return; const no = kind === 'tree' ? !q.wood || tooThick({ kind: 'tree', r: q.r }, axe) : q.size != null && (q.size < RULES.stone.least || q.size > RULES.stone.most); out.push({ id: q.id, kind, no, x: q.x, z: q.z, wood: q.wood !== false }); };
+    const ids = new Set(need.barred.flatMap((p) => p.ids || [])), out = []; if (!ids.size) return out; const axe = bestTool(carry.inv, 'axe') || 'axe', look = (q, kind) => { if (!ids.has(q.id) || out.some((b) => b.id === q.id)) return; const no = kind === 'tree' ? !q.wood || tooThick({ kind: 'tree', r: q.r }, axe) : q.site || (q.size != null && (q.size < RULES.stone.least || q.size > RULES.stone.most)); out.push({ id: q.id, kind, no, x: q.x, z: q.z, wood: q.wood !== false }); };
     for (const p of need.barred) { if (!(p.ids || []).some((id) => !out.some((b) => b.id === id))) continue; const N = isle.near((p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2, 6); for (const t of N.trunks) look(t, 'tree'); for (const t of N.fallen) look({ ...t, wood: true, r: 0 }, 'tree'); for (const b of N.boulders) look(b, 'boulder'); }
     return out;
   }

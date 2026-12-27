@@ -43,7 +43,7 @@ const REST = 1.2, WAIT = 9, HELD_UP = 0.7, SETTLE = 0.26, LOOK = 0.1;           
 const BETTER = 'Needs a better axe', WORD = { tree: 'Chop', stone: 'Split', berries: 'Pick', water: 'Drink' }, FULL = 'Full: drop something first', clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (k) => k * k * (3 - 2 * k), rnd = (a, b) => a + Math.random() * (b - a);
 const BARK = [0.34, 0.25, 0.16], WOOD = [0.8, 0.62, 0.4], GREY = [0.62, 0.6, 0.55];
 
-// (A PLACE WHERE ORE IS DUG, kind 'site', is ore.js's: it comes by `more`, without `use`, and says what it is itself: { word, gives, face(b, y) as a boulder's, high, blow(edge, how far through), dug(job) }.
+// (A PLACE WHERE ORE IS DUG, kind 'site', is ore.js's: it comes by `more`, without `use`, and says what it is itself: { word, gives, face(b, y) as a boulder's, high, blow(edge, how far through), dug(job), asks(question) }.
 // Everything else of the work, the question, the ring, where you stand, the pick and your partner, is the boulder's)
 export function makeGather({ scene, camera, canvas, input, me, partner, view, ways, carry, sounds, isle, centre, player, math = true, floor, begun = [], saved = () => {} }) {
   const front = new THREE.Scene(), ask = makeAsk(front), bend = makeBend(me, floor), arms = makeArms(me.c), grip = carry.grip, V = new THREE.Vector3(), E = new THREE.Vector3(), key = () => (input.touch ? 'Tap' : 'E');
@@ -59,7 +59,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     const I = L(), p = me.pos, out = []; if (!I) return out; const N = I.near(p.x, p.z, 3.2);
     // (a very great palm is cut higher than an axe is swung: about one tree in a hundred, and it is left alone)
     for (const t of N.trunks) if (t.wood && tooHigh(t) < 0.12) out.push({ kind: 'tree', id: t.id, x: t.x, z: t.z, r: t.r, height: t.height, of: t.kind });
-    for (const b of N.boulders) if (b.size >= RULES.stone.least && b.size <= RULES.stone.most) out.push({ kind: 'stone', id: b.id, x: b.x, z: b.z, r: b.r, heading: b.heading, half: b.half, size: b.size, high: b.height });
+    for (const b of N.boulders) if (!b.site && b.size >= RULES.stone.least && b.size <= RULES.stone.most) out.push({ kind: 'stone', id: b.id, x: b.x, z: b.z, r: b.r, heading: b.heading, half: b.half, size: b.size, high: b.height });
     for (const b of N.bushes) if (b.berries) out.push({ kind: 'berries', id: b.id, x: b.x, z: b.z, y: b.y, r: b.r, height: b.height, reach: 1.1 });
     if (100 - carry.vital.drink >= RULES.thirsty) { const w = carry.fresh(1.3); if (w) out.push({ kind: 'water', id: 'water', x: w.x, z: w.z, y: w.level, level: w.level, r: 0.15, reach: 1.3, last: 0.4 }); }
     // (what is felled and split and not yet taken, and what you put down)
@@ -87,15 +87,15 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   // ── where to stand, and where the blow goes ── the thing's own surface at the height of the blow, on the side the axe comes to, from a bearing b
   function aimAt(t, b) {
     const I = L(); let T, y, reach; if (t.kind === 'tree') { const s = I.felled.spotOf(numberOf(t.id)), C = I.felled.cutOf(s.kind, s.hi), m = middleOf(C, s); y = m[1]; T = { x: m[0], z: m[2], y, radius: C.face.r * s.size }; reach = (c, h) => barkAt(C, s, c, h); T.s = s; T.C = C; }
-    else { const s = t.kind === 'site' ? t : boulder(t.id), g = floor(s.x, s.z); y = g + clamp(t.high * 0.6, 0.3, 0.75); T = { x: s.x, z: s.z, y, radius: t.r }; reach = faceOf(t); }
+    else { const s = t.kind === 'site' ? t : boulder(t.id), g = floor(s.x, s.z); y = t.seam ?? g + clamp(t.high * 0.6, 0.3, 0.75); T = { x: s.x, z: s.z, y, radius: t.r }; reach = faceOf(t); }
     let spot = null; for (let i = 0; i < 3; i++) { spot = grip.spot(b, T); T.side = contact(spot[2], wayOf(t)); const g = floor(spot[0], spot[1]); T.high = clamp(y, g + BLOW.low, g + BLOW.high); T.radius = Math.max(0.05, reach(T.side, T.high)); }
     // (grip.js has the blow CUT over the foot it is given)
     T.miss = Math.abs(T.high - y); T.y = T.high - CUT; T.b = b; T.spot = grip.spot(b, T); return T;
   }
-  const room = (x, z, t, all = false) => { const I = L(); return !ways.near(x, z).some((s) => (all || !(Math.abs(s.x - t.x) < 0.01 && Math.abs(s.z - t.z) < 0.01)) && inside(s, x, z, BODY + 0.02)[0] > 0) && I.waterDepthAt(x, z) < 0.5 && Math.abs(floor(x, z) - floor(t.x, t.z)) < 0.9 + 0.3 * t.r; }, canStand = (x, z, t, all) => room(x, z, t, all) && Math.hypot(partner.pos.x - x, partner.pos.z - z) > 0.95;
+  const room = (x, z, t, all = false) => { const I = L(); return !ways.near(x, z).some((s) => (all || !(Math.abs(s.x - t.x) < 0.01 && Math.abs(s.z - t.z) < 0.01)) && !(s.site && s.low) && inside(s, x, z, BODY + 0.02)[0] > 0) && I.waterDepthAt(x, z) < 0.5 && Math.abs(floor(x, z) - floor(t.x, t.z)) < 0.9 + 0.3 * t.r; }, canStand = (x, z, t, all) => room(x, z, t, all) && Math.hypot(partner.pos.x - x, partner.pos.z - z) > 0.95;
   const faceOf = (t) => { if (t.face) return t.face; const s = boulder(t.id); return (b, y) => stoneAt(stones, s, b, y); };
   // (a boulder is wide and flat: you stand clear of it, an axe's reach from its face, stand.js. One so shut in by others that there is no such place: as to a trunk)
-  const byStone = (t, not = []) => { const s = t.kind === 'site' ? t : boulder(t.id); return standAt({ x: s.x, z: s.z, way: wayOf(t), face: faceOf(t), high: t.high, foot: floor, clear: (x, z) => canStand(x, z, t, true), from: [me.pos.x, me.pos.z], view: view.own ? null : view.yaw, reach: grip.span, blow: BLOW, not }); };
+  const byStone = (t, not = []) => { const s = t.kind === 'site' ? t : boulder(t.id); return standAt({ x: s.x, z: s.z, way: wayOf(t), face: faceOf(t), high: t.high, foot: floor, clear: (x, z) => canStand(x, z, t, true), from: [me.pos.x, me.pos.z], view: view.own ? null : view.yaw, reach: grip.span, blow: BLOW, not, looks: t.looks ?? null, at: t.seam ?? null }); };
   function standFor_(t) {
     if (rocky(t)) { const T = byStone(t); if (T) return T; }
     const own = Math.atan2(me.pos.x - t.x, me.pos.z - t.z); if (t.kind === 'berries' || t.kind === 'water') return null;
@@ -120,7 +120,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     J = { t, state: 'come', auto: G.math, time: 0, done: 0, into: 0, wait: REST, seed: seed++ }; if (t.kind === 'berries') J.to = toBush(t); else { J.T = again(t) || standFor_(t); J.to = J.T.spot; }
     const p = paid.get(t.id), foot = at(t, 0); J.foot = foot;
     if (G.math && !p) {
-      const q = dealt.get(t.id) || deal(player, t.kind === 'site' ? 'ore' : t.kind, { rand: Math.random }); dealt.set(t.id, q); J.state = 'ask'; J.q = q; J.wide = t.r; still(true); play('card opens');
+      let q = dealt.get(t.id); if (!q) { q = deal(player, t.kind === 'site' ? 'ore' : t.kind, { rand: Math.random }); if (t.asks) q = t.asks(q); } dealt.set(t.id, q); J.state = 'ask'; J.q = q; J.wide = t.r; still(true); play('card opens');
       ask.open({ at: foot, up: UP[t.kind], wide: J.wide, who: () => (view.own ? null : me.pos), to: { x: J.to[0], z: J.to[1] }, q, pick: (i, how) => { answer(player, q, i, { ms: how.ms, helped: how.helped, now: Date.now() }); saved(); play(how.right ? 'right' : 'wrong'); }, left: () => { still(false); play('card shuts'); if (J && J.q === q) J = null; },
         done: () => { still(false); play('card shuts'); if (!J || J.q !== q) return; dealt.delete(t.id); paid.set(t.id, { swings: q.chops ? swingsFor(q.chops) : null, chops: q.chops, done: 0 }); go(); } });
     } else go();
@@ -208,7 +208,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     if (looked <= dt) open();
     lying(dt);
     // the sign
-    if ((looked -= dt) <= 0) { looked = LOOK; things.list = J || others() ? [] : here(); } const free = !J && !others() && !carry.open && !bend.on && !grip.busy && !wayOut && me.speed < 1.9; near = free ? inFront({ me: me.pos, yaw: view.yaw, things: things.list, shapes: ways.near(me.pos.x, me.pos.z), was: near }) : null; G.sign = signOf(near);
+    if ((looked -= dt) <= 0) { looked = LOOK; things.list = J || others() ? [] : here(); } const free = !J && !others() && !carry.open && !bend.on && !grip.busy && !wayOut && me.speed < 1.9; near = free ? inFront({ me: me.pos, yaw: view.yaw, things: things.list, shapes: ways.near(me.pos.x, me.pos.z).filter((s) => !s.site), was: near }) : null; G.sign = signOf(near);
     view.over = grip.busy; carry.seen = view.own && !view.bodyShown && (grip.busy || bend.on); arms.show(carry.seen); ask.update(dt, camera, { W, H, held: false, touch: input.touch, top: tall ? 64 : 0, tall }); mouse();
     // (through your own eyes, unless you look elsewhere yourself: the head goes up to the question, down to the work, and after the tree as it goes over)
     if (view.own && performance.now() - input.lookedAt > 700) {

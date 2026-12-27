@@ -4,6 +4,7 @@
 // many pixels), and goes from one fineness to the next by sliding every corner to where the coarser one has it (rock.js shapes), so on the frame it changes
 // over the two are the same. All by its own height on the screen, worked out alike here and in the shader; a turn of the dial slides too.
 //   const B = makeBoulders({ L, land, group, flora, store, heightAt, bits })
+// Slice 6: the stones of a place where ore is dug (ore.js) are a set of their own, `only` theirs, that wears a seam more (`ore`: orework.js oreLook). They do not split.
 //   B.update(dt, camera);  B.near(x, z, r) -> { boulders, pieces };  B.split(n) -> the handle or null;  B.clear(n, secs);  B.setSeen({ px, fine });  B.seat(ground)
 import * as THREE from 'three';
 import { shapes, shapeSteps, SHAPES, LEVELS, stoneSteps, footOf, breakSteps, Tumble } from './rock.js?v=2';
@@ -15,6 +16,7 @@ import { drain } from './steps.js?v=1';
 
 const LEVEL_PX = [0, 32, 100, 330], BAND = 1.5;          // (a stone this many pixels long is drawn at each fineness; it slides to the coarser between that and BAND times it)
 const RISE = 1.7;          // (up out of the ground from the dial's pixels to RISE times them)
+const BIG = 2, CLOSER = 3;          // (a site's great stones keep their finest shape further off, so the groove dug in them never comes at a jump)
 const EASE_DIAL = 1.2, TAKE = 1.8, MOST = 14, CRACK = 5;          // (seconds: a dial's turn, the pieces taken away; the most pieces a stone breaks into; milliseconds of a frame for working out how it breaks)
 export const piecesOf = (size) => Math.min(12, Math.round(4.5 + size * 0.55));
 const lin = (h, k = 1) => new THREE.Vector3(...[1, 3, 5].map((o) => Math.pow(parseInt(h.slice(o, o + 2), 16) / 255, 2.2) * k)), glsl = (v) => `vec3(${v.toArray().map((x) => x.toFixed(4)).join(', ')})`;
@@ -29,6 +31,11 @@ attribute vec3 cPos, cNor; attribute vec4 rockI, rockS; attribute vec3 rockG;
 uniform vec3 rockEye; uniform float rockFpx, rockFrom, rockFine; uniform vec2 rockBand, rockSeat[3], rockK;
 varying vec3 vRP, vRN, vRT; varying vec4 vRI, vRW;
 ${SHADE_GLSL}
+#ifdef ROCK_ORE
+#define ROCK_NEAR (rockI.x > ${BIG.toFixed(1)} ? ${CLOSER.toFixed(1)} : 1.0)
+#else
+#define ROCK_NEAR 1.0
+#endif
 mat4 rockM; float rockMorph = 0.0, rockDown = 0.0;
 // (rockI: its size, how deep it goes to be out of sight, its own number, the broad noise there. rockS: how much lower the ground is drawn there at each coarser
 // step, and how mossy. rockG: the ground's height at its middle, and its slope)
@@ -37,7 +44,7 @@ void rockSet() {
   rockM = rockPieces[int(rockC.y + 0.5)];
 #else
   mat4 m = instanceMatrix; vec3 c = m[3].xyz; float far = distance(c.xz, rockEye.xz), px = rockI.x * rockFpx / max(1.0, distance(c, rockEye));
-  rockMorph = 1.0 - smoothstep(rockBand.x * rockFine, rockBand.y * rockFine, px);
+  rockMorph = 1.0 - smoothstep(rockBand.x * rockFine, rockBand.y * rockFine, px * ROCK_NEAR);
   rockDown = rockS.x * smoothstep(rockSeat[0].x, rockSeat[0].y, far) + rockS.y * smoothstep(rockSeat[1].x, rockSeat[1].y, far) + rockS.z * smoothstep(rockSeat[2].x, rockSeat[2].y, far);
   m[3].y += rockDown - (1.0 - smoothstep(rockFrom, rockFrom * ${RISE.toFixed(2)}, px)) * rockI.y; rockM = m;
 #endif
@@ -53,7 +60,7 @@ const LOOK_VERT = `
 `;
 const FRAG = `
 varying vec3 vRP, vRN, vRT; varying vec4 vRI, vRW; uniform sampler2D tStrata, tNoise, tDirt; uniform float rockGone;
-vec2 rockRelief = vec2(0.0);
+vec2 rockRelief = vec2(0.0); float oreRaw = 0.0;
 #define ROCK_SZ vec2(7.0, 4.4)
 float rockDots(vec2 p) { vec2 q = floor(mod(p, 4.0)); float a = mod(q.x + 2.0 * mod(q.y, 2.0), 4.0), b = mod(floor(q.x / 2.0) + 2.0 * floor(q.y / 2.0), 4.0); return (mod(a * 3.0 + q.y * 1.5, 4.0) * 4.0 + b + 0.5) / 16.0; }
 #if ROCK_TIER > 0
@@ -78,6 +85,7 @@ if (rockGone > 0.0 && rockDots(gl_FragCoord.xy) < rockGone) discard;
   col = mix(col, ${glsl(MOSS)} * (0.55 + 0.9 * nB.g) * (0.6 + 0.4 * gT), 0.9 * moss);
   float foot = 1.0 - smoothstep(0.03, 0.18 + 0.4 * nB.r, vRI.z); col = mix(col, ${glsl(EARTH)} * gT, 0.62 * foot * (1.0 - cut)); col *= mix(0.5, 1.0, smoothstep(-0.05, 0.32, vRI.z + 1.0 * cut));
   col = mix(col, ${glsl(FRESH)} * mix(vec3(1.0), vRT, 0.75) * mix(1.0, texture2D(tDirt, (p.xy + p.zz * vec2(0.6, 0.8)) / 1.4).g * 3.0, 0.5) * (0.72 + 0.28 * gC) * (0.7 + 0.6 * nB.g), cut);
+  //ORE
   diffuseColor.rgb = col;
 #if ROCK_TIER > 0
   float h0 = rockHigh(p, side, top); rockRelief = vec2(rockHigh(p + dFdx(p), side, top) - h0, rockHigh(p + dFdy(p), side, top) - h0) * (1.0 - smoothstep(6.0, 26.0, far)) * (1.0 - 0.6 * moss);
@@ -86,51 +94,58 @@ if (rockGone > 0.0 && rockDots(gl_FragCoord.xy) < rockGone) discard;
 `;
 const one = (s, a, b) => { if (s.split(a).length !== 2) throw new Error('boulders.js: three.js writes its shader another way now (' + a + ')'); return s.replace(a, b); };
 // (a material of three.js's own, its corners put where the stone is: for the look, and for the sun's shadow)
-function dress(m, U, { pieces = false, depth = false, tier = () => 1 } = {}) {
+function dress(m, U, { pieces = false, depth = false, tier = () => 1, ore = null } = {}) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U); sh.vertexShader = one(one(sh.vertexShader, '#include <common>', '#include <common>\n' + VERT + '#define instanceMatrix rockM\n'), 'void main() {', 'void main() {\nrockSet();');
-    sh.vertexShader = one(sh.vertexShader, '#include <begin_vertex>', pieces ? 'vec3 transformed = (rockM * vec4(position, 1.0)).xyz;' : 'vec3 transformed = mix(position, cPos, rockMorph);');
+    sh.vertexShader = one(sh.vertexShader, '#include <begin_vertex>', pieces ? 'vec3 transformed = (rockM * vec4(position, 1.0)).xyz;' : 'vec3 transformed = mix(position, cPos, rockMorph);' + (ore ? '\n' + ore.place : ''));
+    if (ore) sh.vertexShader = one(sh.vertexShader, 'mat4 rockM;', ore.vert + '\nmat4 rockM;');
     if (depth) { sh.fragmentShader = one(one(sh.fragmentShader, '#include <common>', '#include <common>\n' + FRAG.replace(/#if ROCK_TIER[\s\S]*#endif/, '')), '#include <map_fragment>', '#include <map_fragment>\nif (rockGone > 0.0 && rockDots(gl_FragCoord.xy) < rockGone) discard;'); sh.vertexShader = one(sh.vertexShader, 'rockSet();', 'rockSet(); vRP = vRN = vRT = vec3(0.0); vRI = vRW = vec4(0.0);'); return; }
     sh.vertexShader = one(one(sh.vertexShader, '#include <beginnormal_vertex>', pieces ? 'vec3 objectNormal = mat3(rockM) * normal;' : 'vec3 objectNormal = normalize(mix(normal, cNor, rockMorph));'), '#include <project_vertex>', LOOK_VERT + '#include <project_vertex>');
-    sh.fragmentShader = one(one(one(sh.fragmentShader, '#include <common>', '#include <common>\n#define ROCK_TIER ' + tier() + '\n' + FRAG), '#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOUR), '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#if ROCK_TIER > 0\nnormal = rockBump(-vViewPosition, normal, rockRelief, faceDirection);\n#endif');
+    sh.fragmentShader = one(one(one(sh.fragmentShader, '#include <common>', '#include <common>\n#define ROCK_TIER ' + tier() + '\n' + (ore ? ore.frag : '') + FRAG), '#include <color_fragment>', '#include <color_fragment>\n' + (ore ? FRAG_COLOUR.replace('//ORE', ore.colour) : FRAG_COLOUR)), '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#if ROCK_TIER > 0\nnormal = rockBump(-vViewPosition, normal, rockRelief, faceDirection);\n#endif\n#ifdef ROCK_ORE\nif (oreRaw > 0.0) normal = normalize(mix(normal, normalize(cross(dFdx(-vViewPosition), dFdy(-vViewPosition))), 0.8 * oreRaw));\n#endif');
   };
-  if (pieces) m.defines = { ...(m.defines || {}), ROCK_PIECES: 1 }; m.customProgramCacheKey = () => 'boulder' + (pieces ? 'P' : '') + (depth ? 'D' : tier()); return m;
+  if (pieces) m.defines = { ...(m.defines || {}), ROCK_PIECES: 1 }; if (ore) m.defines = { ...(m.defines || {}), ROCK_ORE: 1 }; m.customProgramCacheKey = () => 'boulder' + (ore ? 'O' : '') + (pieces ? 'P' : '') + (depth ? 'D' : tier()); return m;
 }
 
 export const makeBoulders = (o) => drain(boulderSteps(o));
-export function* boulderSteps({ L, land, group, flora, store, heightAt, bits = () => null, seen = { px: 6, fine: 1 }, tier = 'normal', ground = 'normal' }) {
-  yield* shapeSteps(); const S = shapes(), list = yield* stoneSteps(L), noise = noiseOf(L), byN = new Map(); let T = tier === 'potato' ? 0 : 1; yield;
+// (the island's stones and those of its ore sites, asked and told as one)
+export function* stonesSteps(o, ore) {
+  if (!ore) return yield* boulderSteps(o); yield* ore.steps(); const of = o.L.siteOf, a = yield* boulderSteps({ ...o, only: (n) => !of.has(n) }), b = yield* boulderSteps({ ...o, only: (n) => of.has(n), ore }), two = {};
+  for (const k of ['seat', 'setSeen', 'setTier', 'show']) two[k] = (v) => { a[k](v); b[k](v); };
+  return Object.assign(Object.create(a), two, { ore, siteStones: b, update(dt, camera) { ore.update(dt); a.update(dt, camera); b.update(dt, camera); }, near(x, z, r) { const p = a.near(x, z, r); p.boulders.push(...b.near(x, z, r).boulders); return p; } });
+}
+export function* boulderSteps({ L, land, group, flora, store, heightAt, bits = () => null, seen = { px: 6, fine: 1 }, tier = 'normal', ground = 'normal', only = null, ore = null }) {
+  yield* shapeSteps(); const S = shapes(), all = yield* stoneSteps(L), list = only ? all.filter((s) => only(s.n)) : all, noise = noiseOf(L), byN = new Map(); let T = tier === 'potato' ? 0 : 1; yield;
   const look = land.look ? land.look.uniforms : null, blank = () => { const t = new THREE.DataTexture(new Uint8Array([85, 85, 85, 128]), 1, 1); t.needsUpdate = true; return { value: t }; }, tex = look || { tStrata: blank(), tNoise: blank(), tDirt: blank() };
   const U = { rockEye: { value: new THREE.Vector3() }, rockFpx: { value: 600 }, rockFrom: { value: seen.px }, rockFine: { value: seen.fine }, rockSeat: flora && flora._seats ? flora._seats : { value: [0, 1, 2].map(() => new THREE.Vector2(1e8, 1e9)) }, rockK: { value: new THREE.Vector2(1, 0.5) }, tStrata: tex.tStrata, tNoise: tex.tNoise, tDirt: tex.tDirt, rockGone: { value: 0 } };
-  const lit = (own, pieces) => { const m = dress(new THREE.MeshLambertMaterial(), { ...U, ...own }, { pieces, tier: () => T }); if (!pieces) m.userData.program = 'boulders'; land.water.seen(m); return m; }, shade = (own, pieces) => dress(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), { ...U, ...own }, { pieces, depth: true });
-  const bands = LEVEL_PX.map((p) => ({ rockBand: { value: new THREE.Vector2(p || -2, p ? p * BAND : -1) } })), mats = bands.map((b) => lit(b, false)), deeps = bands.map((b) => shade(b, false));
+  const lit = (own, pieces) => { const m = dress(new THREE.MeshLambertMaterial(), { ...U, ...(ore ? ore.uniforms : {}), ...own }, { pieces, ore: pieces ? null : ore, tier: () => T }); if (!pieces) m.userData.program = ore ? 'ore' : 'boulders'; land.water.seen(m); return m; }, shade = (own, pieces) => dress(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), { ...U, ...(ore ? ore.uniforms : {}), ...own }, { pieces, ore: pieces ? null : ore, depth: true });
+  const bands = LEVEL_PX.map((p, l) => ({ oreFull: { value: l === LEVELS - 1 ? 1 : 0 }, rockBand: { value: new THREE.Vector2(p || -2, p ? p * BAND : -1) } })), mats = bands.map((b) => lit(b, false)), deeps = bands.map((b) => shade(b, false));
   // ---- the stones ----
   const N = list.length, X = new Float32Array(N * 4), at = new Int8Array(N).fill(-1), I = new Float32Array(N * 4), G = new Float32Array(N * 3), seats = new Float32Array(N * 4), base = new Float32Array(N), per = S.map(() => []);
   list.forEach((s, i) => { byN.set(s.n, i); per[s.shape].push(i); const u = noise(s.x, s.z, s.ground[0]), h = s.ground[0] - L.sea, k = L.cellAt(s.x, s.z), e = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }; X.set([s.M[12], s.M[13], s.M[14], s.size], i * 4); I.set([s.size, s.deep, s.seed, u], i * 4); G.set(s.ground, i * 3); base[i] = s.M[13];
     seats[i * 4 + 3] = e(1.5, 9, h) * (1 - 0.75 * e(70, 230, h)) * (0.55 + 0.45 * ((s.seed * 71.3) % 1)) * (k >= 0 && L.kind[k] === 1 ? 0.2 : 1); });
-  const cutting = new Map(), gone = (i) => store.isSplit(list[i].n) && !cutting.has(list[i].n);
+  const cutting = new Map(), gone = (i) => !ore && store.isSplit(list[i].n) && !cutting.has(list[i].n);
   // (each on the ground as this quality draws it, and how much lower that is drawn further off: as the plants, plants.js)
   function seat(t) { const Y = (GROUND_STEPS[t] || GROUND_STEPS.normal).map((s) => drawnHeight(L, s[1])); for (let i = 0; i < N; i++) { const s = list[i]; let was = Y[0](s.x, s.z); s.M[13] = X[i * 4 + 1] = base[i] + (was - s.ground[0]) * 0.8; for (let q = 0; q < 3; q++) { const y = q + 1 < Y.length ? Y[q + 1](s.x, s.z) : was; seats[i * 4 + q] = y - was; was = y; } } dirty.fill(1); }
   const dirty = new Uint8Array(SHAPES * LEVELS).fill(1), meshes = [], holder = new THREE.Group(); holder.name = 'boulders'; group.add(holder); let on = true;
   for (let q = 0; q < SHAPES; q++) for (let l = 0; l < LEVELS; l++) {
     const W = S[q].levels[l], g = new THREE.BufferGeometry(), cap = Math.max(1, per[q].length), put = (k, a, n, inst) => g.setAttribute(k, inst ? new THREE.InstancedBufferAttribute(a, n) : new THREE.BufferAttribute(a, n));
-    put('position', W.pos, 3); put('normal', W.nor, 3); put('cPos', W.cpos, 3); put('cNor', W.cnor, 3); g.setIndex(new THREE.BufferAttribute(W.idx, 1)); put('rockI', new Float32Array(cap * 4), 4, true); put('rockS', new Float32Array(cap * 4), 4, true); put('rockG', new Float32Array(cap * 3), 3, true);
-    const m = new THREE.InstancedMesh(g, mats[l], cap); m.customDepthMaterial = deeps[l]; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; m.visible = false; m.name = 'boulders ' + q + '.' + l; m.userData.look = 'boulders'; holder.add(m); meshes.push(m);
+    put('position', W.pos, 3); put('normal', W.nor, 3); put('cPos', W.cpos, 3); put('cNor', W.cnor, 3); g.setIndex(new THREE.BufferAttribute(W.idx, 1)); put('rockI', new Float32Array(cap * 4), 4, true); put('rockS', new Float32Array(cap * 4), 4, true); put('rockG', new Float32Array(cap * 3), 3, true); if (ore) put('oreN', new Float32Array(cap), 1, true);
+    const m = new THREE.InstancedMesh(g, mats[l], cap); m.customDepthMaterial = deeps[l]; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; m.visible = false; m.name = (ore ? 'ore ' : 'boulders ') + q + '.' + l; m.userData.look = 'boulders'; holder.add(m); meshes.push(m);
   }
   seat(ground); yield;
   let want = { ...seen }, stats = { drawn: 0, tris: 0, stones: N };
   const pxOf = (i, e, f) => X[i * 4 + 3] * f / Math.max(1, Math.hypot(X[i * 4] - e.x, X[i * 4 + 1] - e.y, X[i * 4 + 2] - e.z));
-  function levelOf(px) { if (px <= U.rockFrom.value) return -1; const f = U.rockFine.value; let l = LEVELS - 1; while (l > 0 && px < LEVEL_PX[l] * f) l--; return l; }
+  function levelOf(px, more = 1) { if (px <= U.rockFrom.value) return -1; px *= more; const f = U.rockFine.value; let l = LEVELS - 1; while (l > 0 && px < LEVEL_PX[l] * f) l--; return l; }
   function fill(q, l) {
     const m = meshes[q * LEVELS + l], A = m.geometry.attributes, M = m.instanceMatrix.array; let n = 0;
-    for (const i of per[q]) if (at[i] === l) { M.set(list[i].M, n * 16); for (let k = 0; k < 4; k++) { A.rockI.array[n * 4 + k] = I[i * 4 + k]; A.rockS.array[n * 4 + k] = seats[i * 4 + k]; } for (let k = 0; k < 3; k++) A.rockG.array[n * 3 + k] = G[i * 3 + k]; n++; }
-    m.count = n; m.visible = n > 0; if (n) for (const a of [m.instanceMatrix, A.rockI, A.rockS, A.rockG]) a.needsUpdate = true;
+    for (const i of per[q]) if (at[i] === l) { M.set(list[i].M, n * 16); for (let k = 0; k < 4; k++) { A.rockI.array[n * 4 + k] = I[i * 4 + k]; A.rockS.array[n * 4 + k] = seats[i * 4 + k]; } for (let k = 0; k < 3; k++) A.rockG.array[n * 3 + k] = G[i * 3 + k]; if (ore) A.oreN.array[n] = ore.of(list[i].n); n++; }
+    m.count = n; m.visible = n > 0; if (n) for (const a of [m.instanceMatrix, A.rockI, A.rockS, A.rockG, ...(ore ? [A.oreN] : [])]) a.needsUpdate = true;
   }
   function update(dt, camera) {
     const e = camera.position, f = flora ? flora.renderer ? fpxOf(camera) : 600 : 600; U.rockEye.value.copy(e); U.rockFpx.value = f; if (land.rock) U.rockK.value.set(land.rock.tone, land.rock.vary);
     // (a turn of the dial: slid to, so nothing jumps)
     for (const [u, k] of [[U.rockFrom, 'px'], [U.rockFine, 'fine']]) if (u.value !== want[k]) { const t = Math.min(1, dt / EASE_DIAL * 2.5); u.value += (want[k] - u.value) * t; if (Math.abs(u.value - want[k]) < 0.01) u.value = want[k]; }
-    for (let i = 0; i < N; i++) { const l = gone(i) ? -1 : levelOf(pxOf(i, e, f)); if (l !== at[i]) { const q = list[i].shape * LEVELS; if (at[i] >= 0) dirty[q + at[i]] = 1; if (l >= 0) dirty[q + l] = 1; at[i] = l; } }
+    for (let i = 0; i < N; i++) { const l = gone(i) ? -1 : levelOf(pxOf(i, e, f), ore && X[i * 4 + 3] > BIG ? CLOSER : 1); if (l !== at[i]) { const q = list[i].shape * LEVELS; if (at[i] >= 0) dirty[q + at[i]] = 1; if (l >= 0) dirty[q + l] = 1; at[i] = l; } }
     let drawn = 0, tris = 0; for (let k = 0; k < meshes.length; k++) { if (dirty[k]) { fill(Math.floor(k / LEVELS), k % LEVELS); dirty[k] = 0; } drawn += meshes[k].count; tris += meshes[k].count * meshes[k].geometry.index.count / 3; } stats.drawn = drawn; stats.tris = tris;
     for (const b of [...cutting.values()]) crack(b, CRACK); for (const b of [...broken.values()]) stepBreak(b, dt);
   }
@@ -151,7 +166,7 @@ export function* boulderSteps({ L, land, group, flora, store, heightAt, bits = (
   }
   // (worked out a few milliseconds a frame, `cutting`: the stone stands as it was for those few frames; in what is saved it is split from the call on)
   function split(n) {
-    const i = byN.get(n); if (i === undefined || store.isSplit(n)) return null; const s = list[i], h = { id: rockId(n), x: s.x, z: s.z, size: s.size, height: s.top - s.ground[0], state: 'breaking', pieces: null }, b = { n, i, s, h, T: null, going: -1, goes: TAKE, t: 0, puffed: false };
+    const i = byN.get(n); if (i === undefined || ore || store.isSplit(n)) return null; const s = list[i], h = { id: rockId(n), x: s.x, z: s.z, size: s.size, height: s.top - s.ground[0], state: 'breaking', pieces: null }, b = { n, i, s, h, T: null, going: -1, goes: TAKE, t: 0, puffed: false };
     h.down = new Promise((go) => { b.onDown = go; }); h.gone = new Promise((go) => { b.onGone = go; }); b.steps = breaking(b); store.split(n); cutting.set(n, b); return h;
   }
   const crack = (b, ms) => { const t0 = performance.now(); while (!b.steps.next().done) if (performance.now() - t0 > ms) return; cutting.delete(b.n); broken.set(b.n, b); place(b); dust(b, 1); };
@@ -180,10 +195,10 @@ export function* boulderSteps({ L, land, group, flora, store, heightAt, bits = (
   function clear(n, secs = TAKE) { if (cutting.has(n)) crack(cutting.get(n), 1e9); const b = broken.get(n); if (!b) return null; if (b.going < 0) { b.going = 0; b.goes = Math.max(0.1, secs); b.h.pieces ||= lying(b); b.h.state = 'going'; } return b.h.gone; }
   // ---- what is near ----
   function near(x, z, r) {
-    const boulders = [], pieces = []; for (let i = 0; i < N; i++) { const dx = X[i * 4] - x, dz = X[i * 4 + 2] - z, far = r + X[i * 4 + 3] * 0.6; if (dx * dx + dz * dz > far * far || gone(i)) continue; const f = footOf(list[i], L); if (Math.hypot(f.x - x, f.z - z) < r + f.r + f.half) boulders.push({ id: rockId(list[i].n), ...f, size: list[i].size }); }
+    const boulders = [], pieces = []; for (let i = 0; i < N; i++) { const dx = X[i * 4] - x, dz = X[i * 4 + 2] - z, far = r + X[i * 4 + 3] * 0.6; if (dx * dx + dz * dz > far * far || gone(i)) continue; const f = footOf(list[i], L); if (Math.hypot(f.x - x, f.z - z) < r + f.r + f.half) boulders.push({ id: rockId(list[i].n), ...f, size: list[i].size, ...(ore ? { site: L.siteOf.get(list[i].n).id } : {}) }); }
     for (const b of broken.values()) if (b.going < 0 && Math.hypot(b.s.x - x, b.s.z - z) < r + b.s.size * 3) for (const p of b.h.pieces || (b.t > 0.7 ? lying(b) : [])) if (Math.hypot(p.x - x, p.z - z) < r + p.r) pieces.push({ id: rockId(b.n), x: p.x, z: p.z, r: p.r, top: p.top, height: p.height, low: p.height < 0.45 }); return { boulders, pieces };
   }
   // (the pieces' own program made ready with the first look: one stands by, unseen)
-  rig();
+  if (!ore) rig();
   return { update, near, split, clear, seat, list, stats, meshes, broken, holder, setSeen(v) { want = { ...v }; }, setTier(t) { const k = t === 'potato' ? 0 : 1; if (k === T) return; T = k; for (const m of [...mats, ...pool.map((p) => p.mesh.material)]) m.needsUpdate = true; }, show(v) { on = v; holder.visible = v; }, get material() { return mats[0]; } };
 }
