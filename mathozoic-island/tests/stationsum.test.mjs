@@ -1,7 +1,7 @@
 // The stations' questions (src/stationsum.js): true, at the child's step, four answers with one right, Help that comes to it and never says it: node --test mathozoic-island/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { askBuild, askBatch } from '../src/stationsum.js?v=1';
+import { askBuild, askBatch, holds } from '../src/stationsum.js?v=1';
 import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=1';
 import { many, much, list } from '../src/say.js?v=1';
 
@@ -17,3 +17,7 @@ test('the workbench in the brief\'s own words', () => { const q = askBuild({ nam
 test('ore for bars, and logs for the fire with one over', () => { const r = RECIPES.find((x) => x.id === 'iron'), a = askBatch({ ...r, n: 6 }, { grade: 20 }), b = askBatch({ ...r, n: 10 }, { grade: 30 }); assert.equal(a.text, 'You want 6 iron bars. Each takes 2 iron ore: how much iron ore?'); assert.equal(a.right, 12); assert.equal(b.right, 3); });
 test('no harder than the child\'s step', () => { const low = new Set(['count', 'goes']), first = new Set([...low, 'more', 'left', 'both']); for (const b of Object.values(BUILDINGS)) for (let h = 0; h < 20; h++) assert.ok(first.has(askBuild({ name: b.name, of: b.of, have: () => h }, { grade: 10 }).id) || Object.values(b.of).some((n) => n > 12)); assert.ok(low.has(askBatch({ ...RECIPES.find((r) => r.id === 'board'), n: 3 }, { grade: 0 }).id)); });
 test('counted things are said as a person says them', () => { assert.equal(many('wood', 1), '1 log'); assert.equal(many('ore', 12), '12 iron ore'); assert.equal(much('wood'), 'how many logs'); assert.equal(much('ore'), 'how much iron ore'); assert.equal(list({ wood: 6, stone: 4, rope: 2 }), '6 logs, 4 stones and 2 ropes'); assert.equal(many('axe', 2), '2 stone axes'); });
+test('a question put away and looked at again is a new one when it would say something untrue of what you have', () => {
+  const T = { name: 'Trough', of: { wood: 3 } }, one = () => 1, two = () => 2, q = askBuild({ ...T, have: one }, { grade: 10 }); assert.equal(q.id, 'more'); assert.equal(q.right, 2); assert.ok(holds(q, one)); assert.ok(!holds(q, two)); assert.equal(askBuild({ ...T, have: two }, { grade: 10 }).right, 1);
+  const c = askBuild({ ...T, have: one }, { grade: 0 }); assert.equal(c.id, 'count'); assert.ok(holds(c, two));
+});

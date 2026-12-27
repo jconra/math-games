@@ -1,7 +1,7 @@
 // THE WAY HOME'S OWN NUMBERS (home.js): plain data, no page. What each thing takes of the base's power is rules_things.js LAB's (the message 20, the way home 50, the desk 1). Every
 // number here is a STAND-IN till the game's maker says, and so is every word in letters.js (what home answers, asks for and sends: the first answer is his to write). Decided are the two things he has said: the message home "needs power for the wormhole generator, not a big antenna; the radio desk is the
 // console", and "I like the way everything is sliced around the sphere".
-import { LAB } from './rules_things.js?v=2';
+import { LAB } from './rules_things.js?v=3';
 export const HOME = {
   // the power each thing takes: all the base makes goes into the machine while it is open, so it is what the base MAKES that has to be enough, whatever else is switched on
   power: { desk: LAB.radio.uses, message: LAB.message.uses, small: 5, way: LAB.home.uses },
@@ -25,8 +25,8 @@ export const HOME = {
   theirs: { climb: 1.8, most: 0.3, first: 0.2, gift: 2.6 },
   // THE WAY HOME, seconds: the light climbs higher and slower; the ball of light grows from the gap, over you (over), and out past where the lab was cut; it holds; it stays. most: as above; high: the conference room's ceiling, metres; slide: how long each of the slides at home stands
   way: { climb: 6.5, most: 0.86, over: 1.05, grows: 4.2, holds: 1.2, high: 3.3, slide: 5.5,
-    // JUST THROUGH IT the view stands in the room for so long before it goes behind you again: where from ([x, up, z], x to the side you came in on), and what it looks at; keep: how far from the skin the view behind you stays, on your own side of it
-    first: { secs: 3, at: [5.2, 2.1, -12.75], look: [0.5, 1.25, -16.2] }, keep: 0.25 },
+    // JUST THROUGH IT the view stands in the room for so long before it goes behind you again: where from ([x, up, z], x to the side you came in on), and what it looks at; keep: how far from the skin the view behind you stays, on your own side of it; waits: the longest the blue stays up till home is ready to be seen, seconds
+    first: { secs: 3, at: [5.2, 2.1, -12.75], look: [0.5, 1.25, -16.2] }, keep: 0.25, waits: 6 },
   // how long a message of your own may be, and a name for the base
   longest: 22, nameLongest: 18,
   // what is asked for: how near, metres

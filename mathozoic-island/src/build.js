@@ -18,7 +18,7 @@ import { beside } from './pens.js?v=2';
 import { makeThrough } from './through.js?v=2';
 import { makeGates } from './gates.js?v=1';
 import { handy } from './plans.js?v=3';
-import { WORTH } from './rules_things.js?v=2';
+import { WORTH } from './rules_things.js?v=3';
 import { LOOKS as MADE, LOGS, COURSES } from '../../labs/dino/fence.js?v=3';
 import './fencepics.js?v=2';
 import './goodslook.js?v=3';
@@ -40,11 +40,11 @@ export function makeBuild({ scene, camera, plans, isle, carry, gather, sounds, m
   // ── what is here ──
   function here(p, list) {
     for (const Q of plans.runs) for (const q of Q.pieces) if (q.gate && q.built) { const s = shape(q), d = Math.hypot(s.x - p.x, s.z - p.z); if (d < 4) list.push({ kind: 'gate', id: 'gate' + q.id, ...s, half: Math.max(0, s.half - 0.35), reach: 1.8, last: -0.2, use: true, run: Q, piece: q, by: B }); }
-    if (J) return; const n = plans.next([p.x, p.z], R.reach) || plans.halted(ran, [p.x, p.z]); if (!n) { ran = null; return; } const q = n.piece, cost = plans.cost(n.run, q.n), beast = q.ok && taken(q), ready = q.ok && !beast && have(cost.id) >= cost.n; if ((ready && !n.away) || (ran && (ran.run !== n.run || Math.hypot(ran.x - p.x, ran.z - p.z) > 1.6))) ran = null;
+    if (J) return; const n = plans.here([p.x, p.z], view.yaw, ran, R.reach); if (!n) { ran = null; return; } const q = n.piece, cost = plans.cost(n.run, q.n), beast = q.ok && taken(q), ready = q.ok && !beast && have(cost.id) >= cost.n; if ((ready && !n.away) || (ran && (ran.run !== n.run || Math.hypot(ran.x - p.x, ran.z - p.z) > 1.6))) ran = null;
     // (a line there is too little for is the last thing the key is for, but not where the wood has just come to its end: there it says what is missing, whatever else stands near)
-    // (and the piece it came to an end at may be farther off than you reach: its words are then an arm's length before you, on the way to it)
+    // (and the piece it came to an end at may be farther off than you reach: its words are then an arm's length before you, on the way to it; and with wood again it goes on from there)
     const spot = () => { const [x, z] = mid(q), a = Math.atan2(x - p.x, z - p.z), to = view.yaw + clamp(wrap(a - view.yaw), -0.6, 0.6); return { x: p.x + Math.sin(to) * 1.5, z: p.z + Math.cos(to) * 1.5, r: 0.1 }; };
-    list.push({ kind: 'fence', beast, id: 'line' + plans.runs.indexOf(n.run), ...(n.away ? spot() : shape(q)), reach: R.reach, last: ready ? 0.15 : ran ? -1.5 : 1.6, use: true, hold: !gather.math && ready, run: n.run, piece: q, cost, ready, by: B });
+    list.push({ kind: 'fence', beast, id: 'line' + plans.runs.indexOf(n.run), ...(n.away ? spot() : shape(q)), reach: R.reach, last: ready ? 0.15 : ran ? -1.5 : 1.6, use: true, hold: !gather.math && ready, run: n.run, piece: q, cost, ready, past: n.run.id && n.run.id + '.', by: B });
   }
   // (through your own eyes a sign at your own feet would be behind them: it is held an arm's length ahead)
   const ahead = (x, z, y) => { if (!view.own || Math.hypot(x - me.pos.x, z - me.pos.z) > 0.9) return up(x, z, y); return up(me.pos.x + Math.sin(view.yaw) * 1.3, me.pos.z + Math.cos(view.yaw) * 1.3, y); };
