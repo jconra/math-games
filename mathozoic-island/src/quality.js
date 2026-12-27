@@ -39,9 +39,11 @@ export const DIALS = {
   beam: as(HOLO.beam), rays: as(HOLO.rays), turning: as(HOLO.turning), relief: as(HOLO.relief), flicker: as(HOLO.flicker), scan: as(HOLO.scan), grid: as(HOLO.grid), writing: as(HOLO.writing),
   // what is planned and built: the fences' own two (labs/dino/dials.js BUILT), and the view from above
   fenceFine: as(BUILT.fenceFine), fenceFull: as(BUILT.fenceFull), planMarks: as(PLANNED),
+  // what lies loose to be picked up, and the glint that runs over it (labs/dino/dials.js BUILT)
+  loose: as(BUILT.loose), looseGlint: as(BUILT.looseGlint),
 };
 // what to give up first: what is missed least at its head
-export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'rays', 'fenceFine', 'bark', 'soil', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
+export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'looseGlint', 'rays', 'fenceFine', 'bark', 'soil', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'loose', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
 export const FAST = ['animals'];
 
 // WHEN THE SCENERY MAY CHANGE. now: { white (0 to 1), after (the experiment is over), inControl (you are in the control room), door (0 shut

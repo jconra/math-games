@@ -2,7 +2,7 @@
 // with both hands and standing up with the thing in the right one; bending down to a thing on the ground; and standing with the wrist's light held out
 // before them. The back, the hips and the legs are Pi Nebula's own crouch (pi-nebula/src/moves.js M.bed, as it bends down to a pet), the arms and the
 // closed fingers grip.js's own reach. Nothing here says what is made or when: make.js does.
-//   const K = makeHands(A)
+//   const K = makeHands(A, { heightAt, heard })      heightAt(x, z): the page's ground; heard(what, at): 'part laid', 'stone set', 'vine wound', 'made', each at its own moment
 //   K.before(dt), K.after(dt)          either side of the people's own update, each frame
 //   K.stoop(at, touch, up)             go down to a point on the ground with the left hand; touch() as it is there, up() once standing
 //   K.kneel({ id, recipe })            down on one knee, the parts from the pack before them (a missing one a faint wire)      K.rise(cancel)
@@ -13,9 +13,8 @@
 import * as THREE from 'three';
 import { modelOf, solidMaterial, ItemView } from './items.js?v=4';
 import { TOOLS, handleAt } from './swing.js?v=1';
-import { Assembly, pieceGeo } from './things.js?v=1';
+import { Assembly, pieceGeo, PIECES } from './things.js?v=1';
 import { toolMesh } from './figure.js?v=2';
-import { heightAt } from './stage.js?v=5';
 import { units, there } from './recipes.js?v=1';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { planPose, REACH } from '../../pi-nebula/src/pets/petpose.js';
@@ -46,7 +45,9 @@ class Real {                                              // a mesh shown up to 
   dispose() { this.mesh.removeFromParent(); this.mesh.material.dispose(); }
 }
 
-export function makeHands(A) {
+// (the axe whose head is bound on with vines, by whatever name the page has it: things.js PIECES)
+const bound = (id) => PIECES[id] === PIECES.vineaxe;
+export function makeHands(A, { heightAt, heard = () => {} }) {
   const you = A.people.you, G = you.grip, M = you.moves, c = you.c, B = c.bones, group = new THREE.Group(); group.name = 'made by hand'; A.scene.add(group);
   let P = null, W = null, given = null, air = 0, airWant = 0; const S = G.size, hand = { L: { share: 0, p: V3(), q: Q4(), rad: 0.025, fist: 1 }, R: { share: 0, p: V3(), q: Q4(), rad: 0.025, fist: 1 } }, fist = { L: null, R: null }, close0 = G.close.bind(G); G.close = (s, rad, slant, k) => close0(s, rad, slant, fist[s] ?? k);
   // ── places ── (a point, or a way, in the person's own frame -> the world's)
@@ -54,14 +55,16 @@ export function makeHands(A) {
   const ankles = () => ['L', 'R'].map((s) => { const L = B['LowerLeg' + s]; L.updateWorldMatrix(true, false); return L.getWorldPosition(V3()).addScaledVector(V3().setFromMatrixColumn(L.matrixWorld, 1).normalize(), M.body.b); });
 
   // ── the body ──
-  function posture(kind) { set(); c.root.updateMatrixWorld(true); P = { kind, k: 0, want: 1, r: 0, rWant: 0, feet0: ankles(), t: 0, lift: 0 }; }
+  function posture(kind) { set(); c.root.updateMatrixWorld(true); P = { kind, k: 0, want: 1, r: 0, rWant: 0, feet0: ankles(), t: 0, lift: 0 }; for (const q of P.feet0) q.up = clamp(q.y - heightAt(q.x, q.z), 0.04 * S, 0.17 * S); }
+  // (on ground that is not level each foot goes to the ground under it, and the hips go with the two of them)
+  const lies = () => { let m = 0; for (const q of KNEEL.feet) { const v = at([q[0], 0, q[2]]); m += (heightAt(v.x, v.z) - frame.y) / 2; } return clamp(m, -0.14, 0.14); };
   function pose(dt) {
     const down = P.kind === 'kneel' ? KNEEL.down : 0.55, up = P.kind === 'kneel' ? KNEEL.up : 0.5; P.t += dt; P.k = clamp(P.k + (P.want ? dt / down : -dt / up)); if (!P.k && !P.want) { M.bed = null; M.look = null; const f = P.up; P = null; f?.(); return; }
     if (W && W.mode !== 'work' && W.mode !== 'made') P.r *= Math.exp(-dt * 7); const e = ease(P.k), D = M.bed && M.bed.crouch ? M.bed : (M.bed = { crouch: true, hips: V3(), feet: [V3(), V3()], pole: V3(), ahead: V3(), out: [0.1, 0.1] }), f = way([0, 0, 1]); D.k = e; D.footK = 1; D.legs = Math.min(1, e * 4); D.pole.copy(f); D.ahead.copy(f); D.roll = 0;
     if (P.kind === 'kneel') {
-      const K = KNEEL, r = P.r, h = K.hips[0].map((v, i) => mix(v, K.hips[1][i], r)); D.hips.copy(at(h)); D.lean = mix(K.lean[0], K.lean[1], r); D.curl = mix(K.curl[0], K.curl[1], r) * e; D.out = [0.22, 0.02];
+      const K = KNEEL, r = P.r, h = K.hips[0].map((v, i) => mix(v, K.hips[1][i], r)); D.hips.copy(at(h)); D.hips.y += (P.lies ??= lies()); D.lean = mix(K.lean[0], K.lean[1], r); D.curl = mix(K.curl[0], K.curl[1], r) * e; D.out = [0.22, 0.02];
       // (one foot and then the other: the left forward, the right back)
-      K.feet.forEach((q, i) => { const u = i ? seg(P.k, 0.05, 0.62) : seg(P.k, 0.3, 0.85), to = at([q[0], 0, q[2]], true); to.y += P.feet0[i].y - frame.y + q[1] * S; D.feet[i].copy(P.feet0[i]).lerp(to, u); D.feet[i].y += Math.sin(u * Math.PI) * 0.05; });
+      K.feet.forEach((q, i) => { const u = i ? seg(P.k, 0.05, 0.62) : seg(P.k, 0.3, 0.85), to = at([q[0], 0, q[2]], true); to.y += P.feet0[i].up + q[1] * S; D.feet[i].copy(P.feet0[i]).lerp(to, u); D.feet[i].y += Math.sin(u * Math.PI) * 0.05; });
     } else {
       // (both feet where they stand, bent no more than the hand needs)
       const T = { x: P.to[0], y: P.to[1], z: P.to[2] }; P.plan ||= planPose({ hs: M.body.hs, sh: B.UpperArmL.getWorldPosition(V3()).y - frame.y - M.body.hs, sx: 0.17 * S, head: 0.25, a: M.body.a, b: M.body.b, u: M.body.u, f: M.body.f, ft: 0.04 * S }, T, 'ground'); const L = P.plan;
@@ -77,7 +80,7 @@ export function makeHands(A) {
     const U = units(recipe), T = TOOLS[id], seen = {}, have = there(A.inv, recipe); return U.map((u, i) => {
       const n = seen[u] = (seen[u] ?? -1) + 1, lies = LIES[u][n % LIES[u].length].slice(), p = { i, id: u, n, have: have[i], k: 0, gone: false, home: at(lies, true), q: basis(way([0.2, 0.1, 1]), way([0.1 + n * 0.3, 1, 0.1 * n])) };
       if (u === 'stick') { p.real = new Real(pieceGeo(id, i), [0, 1, 0]); p.real.show(1); p.q = basis(way(AT.low.e), way(AT.low.h)); group.add(p.real.mesh); p.k0 = T.k; }
-      else { p.raw = new Real(modelOf(u), u === 'vine' ? [1, 0, 0] : [0.3, 1, 0.2]); p.raw.show(1); p.size = u === 'vine' ? 0.32 : u === 'handaxe' ? 0.19 : 0.2; group.add(p.raw.mesh); p.real = new Real(pieceGeo(id, i), u === 'vine' ? (i === 2 && id === 'vineaxe' ? [1, 0.4, 0] : [0, 1, 0]) : id === 'handaxe' ? [0, 1, 0] : [1, 0.2, 0]); group.add(p.real.mesh); }
+      else { p.raw = new Real(modelOf(u), u === 'vine' ? [1, 0, 0] : [0.3, 1, 0.2]); p.raw.show(1); p.size = u === 'vine' ? 0.32 : u === 'handaxe' ? 0.19 : 0.2; group.add(p.raw.mesh); p.real = new Real(pieceGeo(id, i), u === 'vine' ? (i === 2 && bound(id) ? [1, 0.4, 0] : [0, 1, 0]) : id === 'handaxe' ? [0, 1, 0] : [1, 0.2, 0]); group.add(p.real.mesh); }
       // (its light: how it comes out of the pack, and what stands there when it is missing)
       p.wire = new ItemView(u, { order: 32 }); p.wire.size = u === 'stick' ? 0.8 : p.size; group.add(p.wire.group); return p; });
   }
@@ -127,7 +130,7 @@ export function makeHands(A) {
       p.copy(stone).addScaledVector(Y, 0.012); if (t > L.join) p.copy(seat).addScaledVector(blade, k + 0.03 * c1).addScaledVector(Y, 0.02 + k * 0.4); q.copy(Qdown).slerp(Qup, u);
       if (L.down2) {
         const v0 = vines[0], d = seg(t, L.down2, L.at2), up2 = seg(t, L.shut2, L.up2), start = orbit(L.wind[0], 0), let0 = seg(t, L.down2, L.down2 + 0.2); f = t < L.down2 ? f : mix(mix(1, 0.2, let0), 1, seg(t, L.at2 - 0.05, L.shut2)); if (t > L.down2) { rad = 0.02; const from = p.clone(), low = v0.home.clone().add(V3(0, 0.02, 0)); p.copy(from).lerp(low, d); p.y += Math.sin(d * Math.PI) * 0.06; p.lerp(start, up2); q.copy(Qup).slerp(Qdown, d).slerp(basis(blade, axis.clone().negate()), up2); }
-        const now = L.wind.find((z) => t >= z.a && t < z.b), last = L.wind[L.wind.length - 1]; if (now) { const u = (t - now.a) / (now.b - now.a); p.copy(orbit(now, u)); q.copy(basis(blade, axis.clone().negate())); } else if (t >= last.b) { p.copy(orbit(last, 1)); q.copy(basis(blade, axis.clone().negate())); }
+        const now = L.wind.find((z) => t >= z.a && t < z.b), last = L.wind[L.wind.length - 1]; if (now && w.wound !== now) { w.wound = now; heard('vine wound', onTool(0.33, 0)); } if (now) { const u = (t - now.a) / (now.b - now.a); p.copy(orbit(now, u)); q.copy(basis(blade, axis.clone().negate())); } else if (t >= last.b) { p.copy(orbit(last, 1)); q.copy(basis(blade, axis.clone().negate())); }
         vines.forEach((v, i) => {
           const wd = L.wind[i], near = t > L.shut2, size = 1 - seg(t, wd.a, wd.b - 0.1) * 0.75; v.real.mesh.position.copy(tool.p); v.real.mesh.quaternion.copy(tool.q); const u = clamp((t - wd.a) / (wd.b - wd.a - 0.12)); v.real.show(u);
           // (both lifted together: the one being wound in the hand, the next one over the wrist behind it)
@@ -146,20 +149,20 @@ export function makeHands(A) {
     const take = seg(t, L.turn, L.turn + 0.42); if (take > 0) { const hold = onTool(T.carry); p.lerp(hold, take); p.addScaledVector(way([-1, 0, 0]), Math.sin(take * Math.PI) * 0.06); q.slerp(tool.q, take); f = mix(mix(f, 0.2, seg(t, L.turn, L.turn + 0.15)), 1, seg(t, L.turn + 0.36, L.end)); rad = mix(rad, T.thick(T.carry) * T.k, take); }
     Rh.p.copy(p); Rh.q.copy(q); Rh.fist = f; Rh.rad = rad; M.look = aside(t) > 0.4 ? vines[0].home.clone() : onTool(w.stick ? 0.3 : 0.2, 0); w.t = t; void dt;
     // what has gone in since
-    const out = []; for (const [when, i] of L.in) if (t >= when && !w.went.has(i)) { w.went.add(i); w.asm.fill(i); w.asm.real[i] = true; out.push(i); } if (!w.stick || L.knock) for (const h of L.hits || L.knock) if (t >= h && (w.hit ?? -1) < h) { w.hit = h; const v = onTool(w.stick ? 0.36 : 0.45, 0.1 * T.k); A.chop.chips.burst(v, V3(0, 0.25, 0), w.stick ? 4 : 9, [0x8d8f91, 0x5b646b, 0xa9abad]); }
-    if (done) w.mode = 'made'; return out;
+    const out = []; for (const [when, i] of L.in) if (t >= when && !w.went.has(i)) { w.went.add(i); w.asm.fill(i); w.asm.real[i] = true; out.push(i); } if (!w.stick || L.knock) for (const h of L.hits || L.knock) if (t >= h && (w.hit ?? -1) < h) { w.hit = h; const v = onTool(w.stick ? 0.36 : 0.45, 0.1 * T.k); heard('stone set', v); A.chop.chips.burst(v, V3(0, 0.25, 0), w.stick ? 4 : 9, [0x8d8f91, 0x5b646b, 0xa9abad]); }
+    if (done && w.mode !== 'made') heard('made', onTool(0.2, 0)); if (done) w.mode = 'made'; return out;
   }
   const id0 = (w) => w.id === 'spear';
   // where the hand is as it winds a vine: round the handle, wider past the stone, drawn in at the end
   function orbit(wd, u, r = null) {
-    const T = W.T, L = W.line, k = W.id === 'vineaxe' ? (wd.p.i === 2 ? [0.33, 0.155] : [0.2, 0.115]) : wd.p.i === 3 ? [0.43, 0.11] : [-0.03 - 0.08 * (wd.p.i - 4), 0.11], turns = L.wind.length > 2 ? 2 : 3, th = -0.6 + u * turns * TAU, blade = V3(1, 0, 0).applyQuaternion(W.head.q), side = V3(0, 0, 1).applyQuaternion(W.head.q), last = L.wind[L.wind.length - 1] === wd, R = r ?? mix(k[1], last ? 0.045 : L.wind[L.wind.indexOf(wd) + 1] ? 0.125 : k[1], seg(u, 0.86, 1)), y = r == null ? k[0] : k[0] + 0.04 * (u - 0.5);
+    const T = W.T, L = W.line, k = bound(W.id) ? (wd.p.i === 2 ? [0.33, 0.155] : [0.2, 0.115]) : wd.p.i === 3 ? [0.43, 0.11] : [-0.03 - 0.08 * (wd.p.i - 4), 0.11], turns = L.wind.length > 2 ? 2 : 3, th = -0.6 + u * turns * TAU, blade = V3(1, 0, 0).applyQuaternion(W.head.q), side = V3(0, 0, 1).applyQuaternion(W.head.q), last = L.wind[L.wind.length - 1] === wd, R = r ?? mix(k[1], last ? 0.045 : L.wind[L.wind.indexOf(wd) + 1] ? 0.125 : k[1], seg(u, 0.86, 1)), y = r == null ? k[0] : k[0] + 0.04 * (u - 0.5);
     return onTool(y, 0).addScaledVector(blade, Math.cos(th) * R).addScaledVector(side, -Math.sin(th) * R);
   }
 
   // ── the parts come out of the pack, and go back ──
   function layOut(dt) {
     const w = W; w.out = clamp(w.out + (w.mode === 'back' ? -dt / 0.5 : dt / 0.75)); w.parts.forEach((p) => {
-      const u = clamp((w.out * 1.5 - p.i / w.parts.length * 0.5)), e = ease(u), from = at([0.02, 1.0, -0.14]).add(V3(0, P ? -0.42 * ease(P.k) : 0, 0)), q = p.home, y = Math.sin(e * Math.PI) * 0.34, on = p.have ? clamp((u - 0.86) / 0.14) : 0;
+      const u = clamp((w.out * 1.5 - p.i / w.parts.length * 0.5)), e = ease(u), from = at([0.02, 1.0, -0.14]).add(V3(0, P ? -0.42 * ease(P.k) : 0, 0)), q = p.home, y = Math.sin(e * Math.PI) * 0.34, on = p.have ? clamp((u - 0.86) / 0.14) : 0; if (on > 0 && !p.down && w.mode === 'lay') { p.down = true; heard('part laid', p.home); }
       if (p.id === 'stick') { put(p, p.home, p.q); p.real.mesh.visible = on > 0; p.real.mesh.scale.setScalar(Math.max(0.01, on)); if (p.n) p.real.mesh.position.add(way([0, 0, 0.08 * S])); } else { const home = !w.stick && !p.n ? (p.lies ||= at([0.13, 0.06, 0.52], true)) : p.home; put(p, home, p.q, Math.max(0.01, on)); p.raw.mesh.visible = on > 0; q.copy(q); }
       const g = p.wire.group.position, home = !w.stick && !p.n && p.lies ? p.lies : p.home; g.lerpVectors(from, home, p.have ? e : 1); g.y += p.have ? y : 0.03; p.wire.dim = p.have ? 2.1 : 0.75 + 0.35 * Math.sin(A.t * 3.2); p.wire.turn += p.have ? dt * 4 : 0; p.wire.update(dt, p.have ? clamp(u * 6) * (1 - on) : 0.9 * e);
     });
@@ -178,6 +181,8 @@ export function makeHands(A) {
 
   const K = {
     hand, group, get kind() { return P ? P.kind : null; }, get busy() { return !!P || !!given; }, get ready() { return !!W && W.out >= 1 && (!P || P.k >= 1); }, get secs() { return W ? W.secs : 0; }, get W() { return W; }, get P() { return P; }, get given() { return given; }, frame, at, get asm() { return W && W.asm; },
+    // (one of each stuff the work is drawn in, for a page that makes its programs ready ahead)
+    sample() { const g = new THREE.Group(); g.add(new THREE.Mesh(modelOf('stone'), cutMaterial()), new THREE.Mesh(modelOf('stone'), GREEN), new THREE.Mesh(modelOf('stone'), solidMaterial())); for (const m of g.children) m.castShadow = m.receiveShadow = true; return g; },
     joint(v) { return W ? v.copy(at(AT.joint)) : v.copy(at([-0.3, 1.3, 0.5])); },
     stoop(to, touch, up) { posture('stoop'); const dx = to.x - frame.x, dz = to.z - frame.z, cs = Math.cos(frame.yaw), sn = Math.sin(frame.yaw); P.at = V3(to.x, to.y + 0.05, to.z); P.to = [dx * cs - dz * sn, P.at.y + 0.075 - frame.y, dx * sn + dz * cs - 0.05]; P.touch = touch; P.up = up; M.look = V3(to.x, to.y, to.z); },
     kneel({ id, recipe }) { posture('kneel'); begin(id, recipe); M.look = at(AT.joint); }, change({ id, recipe }) { clear(); begin(id, recipe); W.out = 0.35; },

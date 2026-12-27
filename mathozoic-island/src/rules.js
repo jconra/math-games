@@ -4,9 +4,8 @@
 export const RULES = {
   // DECIDED 2026-12-25 ("A: as now: about 20 logs"): how much you can carry (the lab's): pounds, and how many kinds of thing side by side
   carry: { pounds: 100, slots: 12 },
-  // STAND-IN: what you have on you as you step out of the control room. The game's maker chose "C: nothing: you make your first axe yourself"
-  // (2026-12-25): the axe stays here only until an axe can be made, or no tree could be cut
-  start: [['axe', 1]],
+  // DECIDED 2026-12-25 ("C: nothing: you make your first axe yourself"): what you have on you as you step out of the control room. (?give=axe:1 hands you one all the same)
+  start: [],
   // STAND-IN: the three numbers as you step out (0 to 100)
   numbers: { health: 100, drink: 100, food: 100 },
   // STAND-IN: how much of each is gone after one day of the island (half an hour of play). From full: hungry (under 40) after about 24 minutes, and
@@ -62,6 +61,36 @@ export const RULES = {
     back: 1,
     // (and three more that are no number, each where it is done: your partner stands clear and watches while you build (build.js mate); a gate stays as you leave it, and your partner
     // lets themselves through (through.js); a piece that cannot stand where it is planned is not built, and says why (plans.js build))
+  },
+  // ── WHAT YOU PICK UP AND WHAT YOU MAKE OF IT (parts.js, made.js, loose.js, craft.js, makesum.js): all of it stands in this one entry. Each letter is one of the choices
+  // the game's maker has been shown (the Hologram UI Lab's "Making" window has them side by side); the word in the address that tries another is said with it ──
+  make: {
+    // STAND-IN: how a thing on the ground shows that it can be taken (?lies=): 'A' by its sign only, once you stand by it; 'B' a glint of light runs over it now and then; 'C' its wire
+    // rises off it as you come near
+    lies: 'B',
+    // STAND-IN: what E does at it (?pick=): 'A' you step up, bend down and touch it, and it goes up the beam; 'B' it goes up the beam at once and you keep walking
+    pick: 'B',
+    // STAND-IN: what the first axe is made of (?made=): 'A' two stones make a sharp stone for your fist, and that, a stick and two vines an axe; 'B' a stone and a stick;
+    // 'C' a stone, a stick and two vines (labs/holo-ui/recipes.js SETS)
+    set: 'C',
+    // STAND-IN: how making looks (?make=): 'A' on the screen, a page beside what you carry; 'B' with your hands, down on one knee; 'C' out of the air
+    way: 'B',
+    // STAND-IN: what is asked when you make something: 'A' the Hologram UI Lab's draft ladder (labs/holo-ui/making.js), at the step the child is on at the trees. makesum.js is
+    // the one place that asks it
+    asks: 'A',
+    // STAND-IN: what a tree or a boulder says while you carry no axe (?tells=): 'A' that it needs an axe, and what the axe still wants; 'B' "Needs an axe" and no more; 'C' "Needs an axe" and over
+    // it the axe's own wire, the parts you have bright and the others faint
+    tells: 'A',
+    // what can be made: only what has a use. (The lab has a spear too: 'spear' here puts it on the list)
+    things: ['handaxe', 'axe'],
+    // STAND-IN: the thickest trunk the sharp stone of set A goes through, as `cuts` says it for an axe; null: none, and it splits nothing either
+    sharp: null,
+    // STAND-IN: the key that starts making wherever you stand; by touch it is "Make" beside "Carrying" in your pack. (A tree's or a boulder's own sign offers it too, once you have the parts)
+    key: 'KeyC',
+    // STAND-IN: an animal this long, nose to tail, coming this near ends the kneeling, both in metres: big enough to knock you over. The parts go back in the pack
+    animal: { long: 2.5, near: 5 },
+    // STAND-IN: where there is room to kneel: how much the ground under you and under the parts may rise or fall, metres, and how far you step to find such a place
+    room: { rise: 0.16, step: 2.4 },
   },
   // ── WHO YOU ARE AND WHO IS WITH YOU (the slides' two picking pages: cast.js has the people, pick.js the rules, pickpaint.js the page) ──
   who: {

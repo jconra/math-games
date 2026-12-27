@@ -21,6 +21,7 @@ import { drawFrame, glow, INK } from './frame.js?v=1';
 import { write } from './type.js?v=2';
 import { makeBoard } from './board.js?v=7';
 import { makeStage, heightAt, SPOT, REACH } from './stage.js?v=5';
+import { makeLoose } from './ground.js?v=1';
 import { makePeople, PARTNER } from './people.js?v=7';
 import { makeWalk } from './walk.js?v=7';
 import { makeCrate, makeInventory, toolRow, ownWrist } from './inventory.js?v=7';
@@ -73,14 +74,14 @@ A.standAt = (t) => { const at = A.people.spot(t, A.sight(t), walk.free); walk.go
 const placeOf = ([x, z]) => ({ x, z }), onMap = () => ({ land: { heightAt, reach: REACH }, you: A.people.you, partner: A.people.partner, small: { sees: 13, square: 10, line: 0.75, high: 7 }, large: { sees: [30, 23], square: 10, line: 0.75, high: 7, lift: 1.4 },
   marks: [...A.stage.big.map((t) => ({ x: t.x, z: t.z, kind: 0 })), ...A.stage.trees.map((t) => ({ x: t.x, z: t.z, get kind() { return t.state === 'up' ? 1 : -9; } })), { ...placeOf(SPOT.crate), kind: 2 }, { ...placeOf(SPOT.fire), kind: 3 }],
   names: [{ t: 'You', at: A.people.you, hot: true }, { t: PARTNER, at: A.people.partner, hot: true }, { t: 'Crate', at: placeOf(SPOT.crate) }, { t: 'Fire pit', at: placeOf(SPOT.fire) }], says: { left: ['10 m squares, a line every 3/4 m up', '10 m squares'], key: 'a tree you can fell', right: 'Drag to turn' } });
-A.tabs = [['tab:inv', 'Carrying'], ['tab:map', 'Map'], ['tab:plan', 'Plan']]; const keys = new Set(); let making, crate, own, chop, beam, piles, marks, map, plan, walk, row, stick, knob, bag, before = 'orbit';
+A.tabs = [['tab:inv', 'Carrying'], ['tab:map', 'Map'], ['tab:plan', 'Plan']]; const keys = new Set(), WALKS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']; let making, crate, own, chop, beam, piles, marks, map, plan, walk, row, stick, knob, bag, before = 'orbit';
 if (!board0) {
   row = new Panel({ w: 5 * 64 + 22, h: 92, depth: false, order: 56, draw: (g, P) => { drawFrame(g, 0, 0, P.w, P.h, { cut: [10, 10, 16, 16], steps: { top: [[P.w / 2 - 60, P.w / 2 + 60, 5]] }, lit: ['top0'], inner: 0, film: 0.5 }); const list = []; toolRow(g, P, list, 14, 24, 58, A); P.items(list); } }); row.speed = 6; hud.add(row.group);
   // (for a thumb: the stick, and the one button a phone needs, for what a key does)
   stick = new Panel({ s: 1, w: 124, h: 124, depth: false, order: 57, items: false, draw: (g) => { g.beginPath(); g.arc(62, 62, 56, 0, 7); g.fillStyle = 'rgba(5, 26, 52, 0.32)'; g.fill(); glow(g, 1.2, INK.line, 0.7); g.beginPath(); g.arc(62, 62, 34, 0, 7); g.save(); g.globalAlpha = 0.4; glow(g, 0.8, INK.dim, 0.3); g.restore(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; g.beginPath(); g.arc(62, 62, 60, a - 0.22, a + 0.22); glow(g, 2.2, '#8ad6ff', 0.8); } } }); hud.add(stick.group);
   knob = new Panel({ s: 1, w: 52, h: 52, depth: false, order: 58, items: false, draw: (g) => { g.beginPath(); g.arc(26, 26, 20, 0, 7); g.fillStyle = 'rgba(110, 200, 255, 0.45)'; g.fill(); glow(g, 1.5, '#cfeeff', 1); } }); hud.add(knob.group);
   bag = new Panel({ s: 1, w: 104, h: 40, depth: false, order: 57, items: false, draw: (g, P) => { const hot = P.hit('bag', 0, 0, P.w, P.h, { bag: true }); drawFrame(g, 0, 0, P.w, P.h, { cut: [12, 0, 12, 0], inner: 0, grid: 0, film: hot ? 0.8 : 0.5, line: 1.2 }); write(g, 'Carrying', P.w / 2, 26, 13, { align: 'center', colour: INK.hot }); } }); hud.add(bag.group);
-  beam = A.beam = makeBeam(A); piles = A.piles = makePiles(A); A.asks = makeAsks(A); chop = A.chop = makeChop(A); crate = makeCrate(A); own = A.own = makeInventory(A); marks = makeMarks(A); map = makeMap(A, onMap()); plan = makePlan(A, { heightAt, grid: A.stage.grid, have: (id) => count(A.inv, id) + count(A.box, id) }); walk = A.walk = makeWalk(A); making = makeMaking(A, { mode: () => mode, first: () => walk.first, keys, reset: () => reset(), mapOpen: () => map.open, bare: studio });
+  beam = A.beam = makeBeam(A); piles = A.piles = makePiles(A); A.asks = makeAsks(A); chop = A.chop = makeChop(A); crate = makeCrate(A); own = A.own = makeInventory(A); marks = makeMarks(A); map = makeMap(A, onMap()); plan = makePlan(A, { heightAt, grid: A.stage.grid, have: (id) => count(A.inv, id) + count(A.box, id) }); walk = A.walk = makeWalk(A); making = makeMaking(A, { heightAt, loose: makeLoose(A), walks: () => WALKS.some((k) => keys.has(k)) || Math.hypot(walk.stick.x, walk.stick.y) > 0.25, mode: () => mode, first: () => walk.first, keys, reset: () => reset(), mapOpen: () => map.open, bare: studio });
   piles.put('wood', 6, ...SPOT.pile);
 }
 

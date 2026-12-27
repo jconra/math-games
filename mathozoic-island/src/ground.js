@@ -5,16 +5,18 @@
 //   G.near(x, z)            the heap within reach, or null; G.lift(p): it is picked up, as much as fits
 import * as THREE from 'three';
 import { modelOf, logModel, solidMaterial } from '../../labs/holo-ui/items.js?v=4';
+import { lieOf, lieMaterial, LIES } from './lie.js?v=1';
 
-const SIZE = { stone: 0.34, ore: 0.34, berries: 0.22, fibre: 0.4, spear: 1.6, axe: 0.7, ironaxe: 0.7, skin: 0.42, hide: 0.7, rope: 0.42 }, FLAT = ['spear', 'hide', 'axe', 'ironaxe'], REACH = 1.5;
+const SIZE = { stone: 0.34, ore: 0.34, berries: 0.22, fibre: 0.4, spear: 1.6, axe: 0.7, ironaxe: 0.7, skin: 0.42, hide: 0.7, rope: 0.42 }, FLAT = ['spear', 'hide', 'axe', 'ironaxe'], REACH = 1.5;          // (stones, sticks and vines lie as the island's own loose ones do: lie.js)
 export function makeGround({ scene, heightAt, take, changed = () => {} }) {
   const list = [], group = new THREE.Group(); let LOG = null; group.name = 'put down'; scene.add(group);
   function build(p) {
     if (p.group) group.remove(p.group); const g = p.group = new THREE.Group(), n = Math.min(p.id === 'wood' ? 7 : 5, p.n), m = solidMaterial(), one = (geo) => { const q = new THREE.Mesh(geo, m); q.castShadow = q.receiveShadow = true; g.add(q); return q; };
     // (logs side by side, the next row on the first)
     if (p.id === 'wood') { LOG ||= logModel(0.95, 0.105, 71); for (let k = 0, row = 0; k < n; row++) { const c = Math.min(n - k, (n > 3 ? 4 : 3) - row); for (let i = 0; i < c; i++, k++) { const q = one(LOG); q.rotation.set(Math.PI / 2, k * 1.3, 0); q.position.set((i - (c - 1) / 2) * 0.22, 0.1 + row * 0.18, (k % 3) * 0.03); } } }
+    else if (LIES[p.id]) for (let k = 0; k < n; k++) { const L = lieOf(p.id, k + Math.round(p.turn * 7), k, p, heightAt), q = one(L.geo); q.material = lieMaterial(); q.position.set(...L.at); q.quaternion.set(...L.q); q.scale.setScalar(L.size); }
     else for (let k = 0; k < n; k++) { const q = one(modelOf(p.id)), s = SIZE[p.id] || 0.4, a = k * 2.4, flat = FLAT.includes(p.id); q.scale.setScalar(s); q.position.set(k ? Math.cos(a) * s * 0.8 : 0, s * (flat ? 0.07 : 0.34), k ? Math.sin(a) * s * 0.8 : 0); if (flat) q.rotation.set(-Math.PI / 2, 0, a); else q.rotation.y = a; }
-    p.y = heightAt(p.x, p.z); g.position.set(p.x, p.y, p.z); g.rotation.y = p.turn; group.add(g);
+    p.y = heightAt(p.x, p.z); g.position.set(p.x, p.y, p.z); g.rotation.y = LIES[p.id] ? 0 : p.turn; group.add(g);
   }
   const G = {
     list, group,

@@ -32,6 +32,8 @@ export const SOUNDS = {
   // planning and building a fence (base.js, build.js, through.js). A piece is taken down from the plan's view, some 40 m up, so it carries further than what is done by hand
   'plan opens': { patch: 'DINO — PLAN OPENS', ...light }, 'plan shuts': { patch: 'DINO — PLAN SHUTS', ...light }, 'post marked': { patch: 'DINO — POST MARKED', ...light, tone: true }, 'ring closes': { patch: 'DINO — RING CLOSES', ...light },
   'post set': { patch: 'DINO — POST SET', ...hand(4, 90) }, 'rail laid': { patch: 'DINO — RAIL LAID', ...hand(4, 70) }, 'piece down': { patch: 'DINO — PIECE DOWN', ...hand(20, 160) }, 'gate opens': { patch: 'DINO — GATE OPENS', ...hand(4, 60) }, 'gate shuts': { patch: 'DINO — GATE SHUTS', ...hand(4, 60) },
+  // picking up and making (loose.js, craft.js): what is done down on the ground is heard close by only
+  taken: { patch: 'DINO — PICKED UP', ...hand(2, 15) }, 'part laid': { patch: 'DINO — PART LAID DOWN', ...hand(2, 15) }, 'stone set': { patch: 'DINO — STONE SET', ...hand(3, 40) }, 'vine wound': { patch: 'DINO — VINE WOUND', ...hand(2, 15) }, made: { patch: 'DINO — THING MADE', ...light },
   day: { patch: 'DINO — AIR DAY', g: 1, echo: 0 }, night: { patch: 'DINO — AIR NIGHT', g: 1, echo: 0 },
 };
 // how big a thing sounds, 0 to 1: a tree by its height (a thin palm 0, 16 m a half, 30 m and over 1), a boulder by its width (a metre 0.1, five 0.6)

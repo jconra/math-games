@@ -10,7 +10,8 @@
 //   G.mate(dt)     your partner while a tree is cut: { to, v, face, look }, or null: their own business
 //   G.busy         you are at it: the page leaves your heading and the camera's swing alone         G.draw(renderer), G.warm(renderer)
 //   G.more         others who have something here to use, and who work at it by themselves (build.js: a planned fence, a gate): asked for what is here, its sign, the key, how you are walked and where
-//                  your partner is. Their things have `use`. They share the one sign, the card and the ring
+//                  your partner is. Their things have `use` (and `by`: whose they are, where there are several). They share the one sign, the card and the ring
+//   G.bare         what a tree or a boulder says and does while you carry no axe: { sign(t, S), use(t) } (craft.js), or left out: "No axe"
 //   G.lying()      what is felled and not yet taken, as heaps for the save: the island does not keep a tree that lies (only its stump), so it is there as logs when the page is
 //                  opened again
 // ONE JOB AT A TIME (J): 'ask' the card is up, 'come' on the way to where you stand for it, 'work' the swings or the hand in the leaves. Walking off lets go of it at any moment
@@ -72,9 +73,11 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     if (t.kind === 'left' || t.kind === 'heap') { const id = t.kind === 'left' ? t.f.id2 : t.p.id; S.text = full(id) ? FULL : 'Pick up the ' + id.replace('ironaxe', 'iron axe').replace('axe', t.p?.id === 'axe' ? 'stone axe' : 'axe'); const s = side(t); S.at = E.set(s[0], floor(s[0], s[1]) + 0.55, s[1]).clone(); return S; }
     if (t.kind === 'water') { S.text = WORD.water; S.at = E.set(t.x, t.level + 0.5, t.z).clone(); return S; }
     const axe = bestTool(carry.inv, RULES.splits); S.text = WORD[t.kind]; if (tooThick(t, axe)) { S.text = BETTER; S.dull = true; } else if (full(what[t.kind])) { S.text = FULL; } else if (t.kind !== 'berries' && !axe) { S.text = 'No axe'; S.dull = true; } else if (!G.math) { if (touch) S.key = 'Hold'; else S.text = 'Hold to ' + S.text.toLowerCase(); }
+    // (no axe at all: what one takes, and once you have that, the making of it: craft.js)
+    if (t.kind !== 'berries' && !axe && G.bare) G.bare.sign(t, S);
     const s = side(t), y = floor(t.x, t.z), up = t.kind === 'tree' ? 1.35 : t.kind === 'stone' ? clamp(t.high + 0.15, 0.7, 1.5) : clamp(t.height * 0.75, 0.8, 1.3); S.at = t.kind === 'tree' ? E.set(t.x, y + up, t.z).clone() : E.set((s[0] + t.x) / 2, y + up, (s[1] + t.z) / 2).clone(); S.aside = 16; return S;
   }
-  const by = (t) => G.more.find((m) => m.use && t.use) || null, others = () => G.more.some((m) => m.busy);
+  const by = (t) => t.by || G.more.find((m) => m.use && t.use) || null, others = () => G.more.some((m) => m.busy);
   const side = (t) => { const [m, ox, oz] = inside(t, me.pos.x, me.pos.z, 0); return m > 0 ? [me.pos.x, me.pos.z] : [me.pos.x + ox * m, me.pos.z + oz * m]; };
 
   const tooHigh = (t) => { const I = L(), s = I.felled.spotOf(numberOf(t.id)); return s ? s.y + I.felled.upOf(s) - floor(t.x, t.z) - BLOW.high : 0; };
@@ -108,6 +111,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     if (t.kind === 'heap') { if (full(t.p.id)) carry.room(); else carry.ground.lift(t.p); return true; }
     if (t.kind === 'left') { if (full(t.f.id2)) carry.room(); else gain(t.f); return true; }
     if (t.kind === 'water') { J = { t, state: 'come', auto: true, time: 0 }; J.to = toWater(t); return true; }
+    if (t.kind !== 'berries' && G.bare && !bestTool(carry.inv, RULES.splits)) { G.bare.use(t); return true; }
     if (tooThick(t, bestTool(carry.inv, RULES.splits))) return true; if (full(id)) { carry.room(); return true; }
     if (t.kind !== 'berries') { const axe = bestTool(carry.inv, RULES.splits); if (!axe) return true; if (carry.hand !== axe) { carry.hold(axe); play('to hand', at(me.pos, 1)); } }
     J = { t, state: 'come', auto: G.math, time: 0, done: 0, into: 0, wait: REST, seed: seed++ }; if (t.kind === 'berries') J.to = toBush(t); else { J.T = again(t) || standFor_(t); J.to = J.T.spot; }

@@ -48,7 +48,9 @@ the `?v=` numbers.
 
 ## Making a thing yourself: choices, not yet decided
 
-The **Making** window (off as the lab opens; `make.js` is the way in) tries out how the first axe comes to be. Nothing of it is in any game.
+The **Making** window (off as the lab opens; `make.js` is the way in) tries out how the first axe comes to be. **Mathozoic Island makes its first axe with these very files** (`mathozoic-island/src/craft.js`): what the lab has and a page may not,
+it hands in as `page` to `makeMaking(A, page)` (`make.js`, its first lines): the ground's height, the things lying about, the one sign, where there is
+room to kneel, leaving your own eyes and going back, what is asked, and what is heard. Left out, each is as in the lab.
 
 - What lies on the ground (`ground.js`, places in `spots.js`): stones, sticks and vines. It shows with the sign only, with a glint of light running
   over it, or with its wire rising off it; it is taken by bending down to it, or straight up the beam as you walk.
@@ -56,7 +58,7 @@ The **Making** window (off as the lab opens; `make.js` is the way in) tries out 
   stick; or a stone, a stick and two vines. Each part of a made thing is a model of its own (`Assembly`), a wire until it is there.
 - Where it is made: on a page beside what you carry (`makescreen.js`), with your hands, kneeling (`makeground.js`, `makehands.js`), or out of the
   air with the beam run backwards (`makeair.js`). Math on asks on the trees' card, math off fills while E is held.
-- What is asked: `making.js`, a draft ladder of twelve steps in the form of `gathering.js`, its pictures in `makepics.js`. No game asks it.
+- What is asked: `making.js`, a draft ladder of twelve steps in the form of `gathering.js`, its pictures in `makepics.js`. Mathozoic Island asks it for now (its `makesum.js`).
 
 A part leaves the pack as it goes in, and all of them come back if it is put away half made.
 

@@ -7,7 +7,7 @@ import { paceOf } from './logic.js?v=7';
 
 const WALK = 1.75, RUN = 4.0, EDGE = 24, clamp = THREE.MathUtils.clamp, turnTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 export function makeWalk(A) {
-  const you = A.people.you, camera = A.camera, keys = new Set(), stick = { x: 0, y: 0 }; let yaw = 0, pitch = -0.12, aim = null, course = null, first = false, going = null, back = 2.7, side = 0.6, up = 1.62, tight = 0; const P = new THREE.Vector3(), T = new THREE.Vector3(), E = new THREE.Euler(0, 0, 0, 'YXZ');
+  const you = A.people.you, camera = A.camera, keys = new Set(), stick = { x: 0, y: 0 }; let yaw = 0, pitch = -0.12, aim = null, course = null, first = false, going = null, back = 2.7, side = 0.6, up = 1.62, tight = 0, eyes = 0; const B = new THREE.Vector3(), GLIDE = 0.35, P = new THREE.Vector3(), T = new THREE.Vector3(), E = new THREE.Euler(0, 0, 0, 'YXZ');
   const plan = { x: 0.4, z: -0.4, d: 17, want: 17 };
   // solid things: rings round them that a walk slides along
   const solid = () => [[...SPOT.crate, 0.72], [...SPOT.fire, 0.95], [...SPOT.stump, 0.42], ...A.stage.trees.map((t) => [t.x, t.z, 0.34]), ...A.stage.things.filter((t) => t.state !== 'down' || t.kind !== 'stone').map((t) => [t.x, t.z, t.wide]), ...A.stage.big.map((b) => [b.x, b.z, 0.55]), [A.people.partner.x, A.people.partner.z, 0.38]];
@@ -37,9 +37,12 @@ export function makeWalk(A) {
     // the camera behind the shoulder (closer, and further to the side, while a hologram is open) or at the eyes
     see(dt, open, snap) {
       if (aim) { aim.t += dt; let want = Math.atan2(you.x - aim.x, you.z - aim.z); const wide = Math.tan(camera.fov * Math.PI / 360) * camera.aspect; for (let i = 0; i < 10; i++) { const s = first ? 0 : (A.W < A.H ? 0.66 : side + 0.62), b = first ? 0 : back + (A.W < A.H ? 1.1 : 0) - 0.35, cx = you.x + Math.cos(want) * s + Math.sin(want) * b, cz = you.z - Math.sin(want) * s + Math.cos(want) * b; want = turnTo(want, Math.atan2(cx - aim.x, cz - aim.z) + Math.atan(aim.at * wide), 0.7); } { const d = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)), k = d * (1 - Math.exp(-dt * Math.min(3, aim.t * 6))), most = 1.05 * dt; yaw += clamp(k, -most, most); } pitch += (-0.13 - pitch) * (1 - Math.exp(-dt * 4)); if (aim.t > 2.4) aim = null; }
-      tight += ((open ? 1 : 0) - tight) * (1 - Math.exp(-dt * 4)); const y0 = heightAt(you.x, you.z); if (first) { P.set(you.x + Math.sin(you.yaw) * 0.0, y0 + 1.66, you.z); camera.position.copy(P); camera.rotation.set(pitch, yaw, 0, 'YXZ'); return; }
+      tight += ((open ? 1 : 0) - tight) * (1 - Math.exp(-dt * 4)); const y0 = heightAt(you.x, you.z), was = eyes; eyes = snap ? (first ? 1 : 0) : clamp(eyes + (first ? dt : -dt) / GLIDE, 0, 1); if (was || eyes) you.root.visible = eyes < 0.6;
+      if (eyes >= 1) { P.set(you.x + Math.sin(you.yaw) * 0.0, y0 + 1.66, you.z); camera.position.copy(P); camera.rotation.set(pitch, yaw, 0, 'YXZ'); return; }
       const tall = A.W < A.H, b = back + (tall ? 1.1 : 0) - tight * 0.35, s = (tall ? 0.5 : side) + tight * (tall ? 0.16 : 0.62), h = up + tight * 0.1; T.set(you.x, y0 + h, you.z); E.set(pitch, yaw, 0); const r = P.set(1, 0, 0).applyEuler(E).multiplyScalar(s); T.add(r); P.set(0, 0, 1).applyEuler(E).multiplyScalar(b).add(T); const g = heightAt(P.x, P.z) + 0.25; if (P.y < g) P.y = g;
-      camera.position.lerp(P, snap ? 1 : 1 - Math.exp(-dt * 16)); camera.rotation.copy(E);
+      // (into your own eyes and out of them the view glides: between the two places)
+      if (eyes > 0) { B.lerp(P, was >= 1 ? 1 : 1 - Math.exp(-dt * 16)); const k = eyes * eyes * (3 - 2 * eyes); camera.position.lerpVectors(B, T.set(you.x, y0 + 1.66, you.z), k); camera.rotation.copy(E); return; }
+      camera.position.lerp(P, snap ? 1 : 1 - Math.exp(-dt * 16)); B.copy(camera.position); camera.rotation.copy(E);
     },
     above(dt, snap) { plan.d += (plan.want - plan.d) * (snap ? 1 : 1 - Math.exp(-dt * 8)); const p = -1.22, y = heightAt(plan.x, plan.z); P.set(plan.x, y + Math.sin(-p) * plan.d, plan.z + Math.cos(p) * plan.d); const k = snap ? 1 : 1 - Math.exp(-dt * 5); camera.position.lerp(P, k); const q = new THREE.Quaternion().setFromEuler(E.set(p, 0, 0)); camera.quaternion.slerp(q, k); },
   };

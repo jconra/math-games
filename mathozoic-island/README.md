@@ -140,6 +140,25 @@ let go and the blows done stay done.
 `__game.gather` in the console: `job` (what you are at), `near` and `sign`, `felled` (what is down and not yet taken), `math` (true, false),
 `stands(thing)` where you would stand for it, `letGo()`.
 
+## Picking up, and the first axe
+
+You step out with nothing. Stones, sticks and vines lie loose on the island (`isle.near().loose`, `labs/dino/README.md`), and the first axe is made of them. All of it is asked for once the door
+has been pushed open (`main.js` `crafting`, one block), as the planning is. Every choice nobody has made yet is `rules.js` `make`, and each has a word in the address.
+
+- `loose.js` picking up: the one sign says "Take the stone"; E, a click or a tap, and the thing leaves the ground, its own wire stands there and goes up the beam. You never stop walking and nothing is
+  asked. A stone, a stick or a vine you put down yourself has the same sign and the same looks (`lie.js`). The glint of light over a loose thing is hidden while a wall,
+  a trunk, a boulder or a person stands before it. While you have no axe, what lies there comes before the tree or the boulder it lies at
+- `parts.js` the plain sums: what an axe still wants ("1 more vine"), what can be made next, whether it will fit. **The axe you make is the game's `axe`**: the lab has a name of its own for the axe
+  of each set of parts, and `LOOKS` in this file is the one place where they become one thing; `made.js` gives it the made axe's looks, wherever it is drawn
+- `craft.js` making: the Hologram UI Lab's (`labs/holo-ui/make.js`, its three ways), given this game's person, pack, card, sign, view and island. C begins it anywhere, a tree or a boulder offers it once
+  you have the parts, and "Make" stands beside "Carrying" in the pack. It is one of `gather.more`. Put away half made (C, Esc, walking off, the pack or the plan opened, an animal coming near) every part is
+  back in the pack; the save counts the parts of a thing under way as in the pack
+- Kneeling: it looks for level, open ground first, a step or two off if need be (`stand`); each foot goes to the ground under it; your partner stands clear and watches; the leaves over the work make way
+- `makesum.js` the one place that asks: the lab's draft ladder at the step the child is on at the trees (only read). An answered question stays answered until the thing is made
+- Its five sounds are asked for by name and passed over till the Sound Lab has them (`sounds.js`). Its dials are `loose` and `looseGlint` in `quality.js`
+
+`__game.craft` in the console: `start()`, `close()`, `K` (the lab's own handle), `danger()`.
+
 ## What you carry: the calls
 
 `__game.carry` in the console, `carry` in `main.js` (`makeCarry`). Things are the Hologram UI Lab's, by its names (`labs/holo-ui/logic.js`
@@ -213,6 +232,9 @@ page itself, for films), `?at=follow|window|dark|door|out` (nothing is saved, un
 the ground in front of you once you are out; `?food=20`, `?drink=30`; `?math=0` a ring to hold in place of the questions (kept in the save).
 `?plan=-7:11,-8:24,8:24,7:11` a fence is planned already: posts in metres right of the lab's middle and out from it toward the door's side; `,c` at the end closes the ring, `;` begins another line. `?above=sunk|light|plain`
 another way for the jungle to look from above.
+`?make=A|B|C` the first axe made on the screen, with your hands, out of the air; `?made=A|B|C` what it is made of (two stones for a sharp stone and then a handle; a stone and a stick; a stone, a stick and two
+vines); `?lies=A|B|C` how a loose thing shows (its sign, a glint, its wire); `?pick=A|B` you bend down to it, or it goes up as you walk; `?tells=A|B|C` what a tree says while you have no axe
+(what an axe still wants; "Needs an axe" and no more; that, with the axe in light over it). `?give=axe:1` starts you with one.
 
 ## After merging
 
@@ -237,4 +259,4 @@ in the opening, and folds away while what you carry, a question's card or the la
 
 ## Not made yet
 
-Crafting, anything built but a wood fence, animals that do more about people than look up at them.
+Anything made but the first axe, anything built but a wood fence, animals that do more about people than look up at them.
