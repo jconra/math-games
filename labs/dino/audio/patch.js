@@ -1,4 +1,4 @@
-// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs dino, from the Sound Lab at commit ebf3c67. Change the engine (engine.js) or a sound (sounds/dino.js) there and sync again.
+// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs dino, from the Sound Lab at commit b633d2d. Change the engine (engine.js) or a sound (sounds/dino.js) there and sync again.
 // engine.js — the Sound Lab's modular patch engine, and only the engine: no sounds are written here. The sounds
 // are plain data in sounds/, one file per project; patch.js puts the two together for the lab's pages, and
 // tools/sync.mjs makes each game's copy from them (README: "Using the engine in a game").
@@ -7907,14 +7907,14 @@ export const PATCH_PRESETS = {
     { id: 'n', type: 'noise', name: 'noise', freq: 600, steps: 256, loopLen: 1, rate: 1, level: 1 },
     { id: 'n2', type: 'noise', name: 'noise', freq: 600, steps: 256, loopLen: 0.7, rate: 1, level: 1 },
     { id: 'n3', type: 'noise', name: 'noise', freq: 600, steps: 256, loopLen: 1.3, rate: 1, level: 1 },
-    { id: 'sp', type: 'noise', name: 'it spits', freq: 47, steps: 1, loopLen: 1.2, rate: 1, level: 0.95 },
+    { id: 'sp', type: 'noise', name: 'it spits', freq: 41, steps: 1, loopLen: 1.9, rate: 1, level: 1 },
     { id: 'ti-f', type: 'filter', name: 'the drop lands', ftype: 'bandpass', freq: 1500, Q: 1 },
     { id: 'ti-g', type: 'gain', name: 'the drop lands', gain: 0 },
     { id: 'ti-e', type: 'env', name: 'the drop lands', peak: 1.1, attack: 0, decay: 0.014, sustain: 0 },
     { id: 'hi-f', type: 'filter', name: 'it boils away', ftype: 'bandpass', freq: 4300, Q: 0.6, freqEnd: 5600, glide: 0.35 },
     { id: 'hi-g', type: 'gain', name: 'it boils away', gain: 0 },
     { id: 'hi-e', type: 'env', name: 'it boils away', peak: 0.8, attack: 0.02, decay: 0.4, sustain: 0, attackCurve: 'lin', floor: 0.008, delay: 0.004 },
-    { id: 'hi-a', type: 'gain', name: 'it boils away', gain: 0.5 },
+    { id: 'hi-a', type: 'gain', name: 'it boils away', gain: 0.24 },
     { id: 'st-f', type: 'filter', name: 'steam', ftype: 'bandpass', freq: 1700, Q: 0.7 },
     { id: 'st-g', type: 'gain', name: 'steam', gain: 0 },
     { id: 'st-e', type: 'env', name: 'steam', peak: 0.28, attack: 0.04, decay: 0.24, sustain: 0, attackCurve: 'lin', floor: 0.0028, delay: 0.01 },
@@ -7924,13 +7924,13 @@ export const PATCH_PRESETS = {
     { id: 't>n', type: 'math', name: 'tone moves it', mul: 0.12 },
     { id: 'd1', type: 'noise', name: 'thrown once a play', freq: 1, steps: 1, loopLen: 1, rate: 1, level: 1 },
     { id: 'd1>hi-f', type: 'math', name: 'the throw moves it', mul: 500 },
-    { id: 'd1>sp', type: 'math', name: 'the throw moves it', mul: 0.7 },
+    { id: 'd1>sp', type: 'math', name: 'the throw moves it', mul: 0.35 },
     { id: 'd1>hi-a', type: 'math', name: 'the throw moves it', mul: 0.25 },
     { id: 'd1>n2', type: 'math', name: 'the throw moves it', mul: 0.35 },
     { id: 'sum', type: 'gain', name: 'all of it', gain: 1 },
     { id: 'top', type: 'filter', name: 'top end off', ftype: 'lowpass', freq: 9000, Q: 0.3 },
     { id: 'air', type: 'send', name: 'air', gain: 0.03 },
-    { id: 'out', type: 'out', name: 'output', gain: 0.17 },
+    { id: 'out', type: 'out', name: 'output', gain: 0.5 },
   ], cables: [
     { from: 'n', to: 'ti-f' }, { from: 'ti-f', to: 'ti-g' }, { from: 'ti-e', to: 'ti-g', port: 'gain' }, { from: 'ti-g', to: 'sum' },
     { from: 'n2', to: 'hi-f' }, { from: 'hi-f', to: 'hi-g' }, { from: 'hi-e', to: 'hi-g', port: 'gain' }, { from: 'hi-g', to: 'hi-a' }, { from: 'sp', to: 'hi-a', port: 'gain' }, { from: 'hi-a', to: 'sum' },
