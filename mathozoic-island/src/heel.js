@@ -11,14 +11,16 @@ import { inside } from '../../labs/dino/walk.js?v=4';
 export const HEEL = { beside: 0.62, back: 0.5, start: [0.5, 1.9], near: 0.16, legs: 0.42, far: 5, walk: 0.75, turn: 6.5, lies: [16, 30], roam: 1.0, dodge: 1.05, soft: 0.25 };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function makeHeel({ x = 0, z = 0, h = 0, size = { long: 0.5, wide: 0.15 }, top = 4.5, rand = Math.random } = {}) {
-  const S = { x, z, h, v: 0, side: 1, going: false, gap: 0.8, still: 0, lies: 20, roam: null, roamIn: 6, mood: 'idle', stuck: 0 }; const r = () => size.wide / 2 + 0.06;
+  let own = 9; const S = { x, z, h, v: 0, side: 1, going: false, gap: 0.8, still: 0, lies: 20, roam: null, roamIn: 6, mood: 'idle', stuck: 0 }; const r = () => size.wide / 2 + 0.06;
   const again = () => { S.gap = HEEL.start[0] + (HEEL.start[1] - HEEL.start[0]) * rand(); S.lies = HEEL.lies[0] + (HEEL.lies[1] - HEEL.lies[0]) * rand(); };
   again();
   // (a step ended inside a trunk or somebody's legs is put beside it instead)
-  function clear(px, pz, people, shapes) { for (let k = 0; k < 4; k++) { let moved = false; for (const s of shapes) { const [m, ux, uz] = inside(s, px, pz, r()); if (m > 1e-6) { px += ux * m; pz += uz * m; moved = true; } } for (const p of people) { const dx = px - p.x, dz = pz - p.z, d = Math.hypot(dx, dz), least = HEEL.legs + r() * 0.5; if (d < least) { const ux = d > 1e-4 ? dx / d : 1, uz = d > 1e-4 ? dz / d : 0; px = p.x + ux * least; pz = p.z + uz * least; moved = true; } } if (!moved) break; } return [px, pz]; }
+  function clear(px, pz, people, shapes) { for (let k = 0; k < 4; k++) { let moved = false; for (const s of shapes) { const [m, ux, uz] = inside(s, px, pz, r()); if (m > 1e-6) { px += ux * m; pz += uz * m; moved = true; } } for (const p of people) { const dx = px - p.x, dz = pz - p.z, d = Math.hypot(dx, dz), least = Math.min(own, HEEL.legs + r() * 0.5); if (d < least) { const ux = d > 1e-4 ? dx / d : 1, uz = d > 1e-4 ? dz / d : 0; px = p.x + ux * least; pz = p.z + uz * least; moved = true; } } if (!moved) break; } return [px, pz]; }
   return {
-    get at() { return S; }, set size(q) { size = q; }, set top(v) { top = v; }, leap(px, pz, ph = S.h) { S.x = px; S.z = pz; S.h = ph; S.v = 0; S.going = false; S.roam = null; },
+    get at() { return S; }, set size(q) { size = q; }, set top(v) { top = v; }, leap(px, pz, ph = S.h) { S.x = px; S.z = pz; S.h = ph; S.v = 0; S.going = false; S.roam = null; own = 0; },
     step(dt, { you, people = [you], shapes = [], stay = false, call = false, bar = null }) {
+      // (set down close against somebody: it moves off to its own distance by and by, never in one frame)
+      if (own < 1) { let d = 9; for (const p of people) d = Math.min(d, Math.hypot(S.x - p.x, S.z - p.z)); own = Math.max(own + 0.45 * dt, Math.min(d, 1)); }
       if (!(dt > 0)) return { x: S.x, z: S.z, h: S.h, v: S.v, mood: S.mood }; const fx = Math.sin(you.heading), fz = Math.cos(you.heading), lx = fz, lz = -fx, off = (S.x - you.x) * lx + (S.z - you.z) * lz; if (Math.abs(off) > 0.45) S.side = off > 0 ? 1 : -1;
       const out = HEEL.beside + size.wide / 2, back = HEEL.back + (you.speed > 2.5 ? 0.35 : 0) - Math.min(0.35, size.long * 0.3), ahead = Math.min(0.9, you.speed * 0.3); let tx = you.x + lx * out * S.side - fx * back + fx * ahead, tz = you.z + lz * out * S.side - fz * back + fz * ahead; if (call) { tx = you.x + fx * (0.55 + size.long / 2) + lx * 0.12; tz = you.z + fz * (0.55 + size.long / 2) + lz * 0.12; }
       const dy = Math.hypot(you.x - S.x, you.z - S.z); let d = Math.hypot(tx - S.x, tz - S.z);

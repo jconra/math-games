@@ -18,3 +18,7 @@ test('you stand still: it comes, looks about you, and lies down; told to stay, i
 });
 test('called, it comes right up before you', () => { const H = makeHeel({ x: -2, z: -2, rand: dice(5) }), you = { x: 0, z: 0, heading: 0, speed: 0 }; go(H, you, 5, () => {}, { call: true }); assert.ok(H.at.z > 0.5 && Math.abs(H.at.x) < 0.4, H.at.x + ' ' + H.at.z); });
 test('its speed is what it covers, so that its feet do not slide', () => { const H = makeHeel({ x: 1, z: -1, rand: dice(2) }), you = { x: 0, z: 0, heading: 0, speed: 1.6 }; let x = 1, z = -1, worst = 0; go(H, you, 20, (t) => { you.heading = t * 0.4; }, { seen: (q) => { const v = Math.hypot(q.x - x, q.z - z) / DT; x = q.x; z = q.z; worst = Math.max(worst, Math.abs(v - q.v)); } }); assert.ok(worst < 0.6, String(worst)); });
+test('set down right before your feet it moves off to its own distance bit by bit, not in one frame', () => {
+  const H = makeHeel({ x: 0, z: 0.36, size: { long: 0.5, wide: 0.18 }, rand: () => 0.5 }), you = { x: 0, z: 0, heading: 0, speed: 0 }; H.leap(0, 0.36, 1.5); let x = 0, z = 0.36, most = 0, d = 0; for (let i = 0; i < 90; i++) { const o = H.step(1 / 30, { you }); most = Math.max(most, Math.hypot(o.x - x, o.z - z)); x = o.x; z = o.z; d = Math.hypot(x, z); }
+  assert.ok(most < 0.05, 'a step of ' + most); assert.ok(d > HEEL.legs, 'still at ' + d);
+});
