@@ -30,7 +30,7 @@ export function makeTurrets(D) {
   function begins(b) { b.yaw = 0; b.wait = 1.5; b.breath = -1; b.k = 0; b.ask = Math.random() * 0.4; b.sees = []; b.kick = 0; }
   const away = (b) => -b.obj.rotation.y, at = (b) => V3(0, HORN[1] * SZ, 0).add(V3(Math.sin(b.yaw), 0, Math.cos(b.yaw)).multiplyScalar(HORN[0] * SZ)).applyMatrix4(b.obj.matrixWorld);
   function step1(b, dt) {
-    const on = S.powered(b), U = b.obj.userData; b.k += ((on ? 1 : 0) - b.k) * (1 - Math.exp(-dt * 4)); if ((b.ask -= dt) <= 0) { b.ask = 0.3; b.sees = on && isle.hunters ? isle.hunters(b.x, b.z, K.far + 6).filter((h) => h.mind !== 'leaving' && !h.tame) : []; } b.wait -= dt; const h = b.sees[0], own = away(b);
+    const on = S.powered(b), U = b.obj.userData; b.k += ((on ? 1 : 0) - b.k) * (1 - Math.exp(-dt * 4)); if ((b.ask -= dt) <= 0) { b.ask = 0.3; b.sees = on && isle.hunters ? isle.hunters(b.x, b.z, K.far + 6).filter((h) => h.mind !== 'leaving' && h.mind !== 'shut in' && !h.tame) : []; } b.wait -= dt; const h = b.sees[0], own = away(b);
     // (idle it looks slowly from side to side; it never spins)
     const to = h ? Math.atan2(h.x - b.x, h.z - b.z) + own : on ? 0.7 * Math.sin((b.t = (b.t || 0) + dt) * 0.35) : b.yaw, d = wrap(to - b.yaw), most = (h ? K.turns : 0.35) * dt; if (b.breath < 0 || b.breath < 0.3) b.yaw += clamp(d, -most, most);
     if (on && h && b.breath < 0 && b.wait <= 0 && Math.abs(d) < 0.14 && h.off < K.far) { b.breath = 0; sounds.play('switch', { at: b.to(0, 1.2, 0) }); } if (b.breath >= 0) { b.breath += dt; if (!on) b.breath = -1; else if (b.breath >= K.winds) { b.breath = -1; b.wait = K.every; fire(b); } }

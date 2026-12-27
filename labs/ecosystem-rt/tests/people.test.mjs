@@ -97,3 +97,31 @@ test('the ground round the lab: a ring makes an inside, a gap joins it, and a wa
   const B = { x: 100, y: 100, r: 13.5 }, piece = (i, n = 40, R = 20) => { const a = i / n * 2 * Math.PI, b = (i + 1) / n * 2 * Math.PI; return { ax: B.x + Math.cos(a) * R, ay: B.y + Math.sin(a) * R, bx: B.x + Math.cos(b) * R, by: B.y + Math.sin(b) * R, w: 0.12, gap: false }; }, F = (miss) => ({ pieces: new Map(Array.from({ length: 40 }, (_, i) => [i, piece(i)]).filter(([i]) => !miss.includes(i))), crosses: () => false });
   const shut = makeGround(B, 0.4, () => true, F([])), open = makeGround(B, 0.4, () => true, F([20])); assert.notEqual(shut.of(116.5, 100), shut.out); assert.equal(open.of(116.5, 100), open.out); assert.equal(shut.way(130, 100, 116.5, 100), null); const W = open.way(130, 100, 116.5, 100), len = W.reduce((s, p, i) => s + Math.hypot(p[0] - (i ? W[i - 1][0] : 130), p[1] - (i ? W[i - 1][1] : 100)), 0); assert.ok(len > 80 && len < 140, 'round to the gap: ' + len); for (const s of Object.values(WORD)) assert.ok(s);
 });
+
+// SHUT IN: a wild one that is inside when the ring closes
+const piece = (B, i, open, n = 30, R = 24) => { const a = i / n * 2 * Math.PI, b = (i + 1) / n * 2 * Math.PI; return ['f1.' + i, B.C.x + Math.cos(a) * R, B.C.z + Math.sin(a) * R, B.C.x + Math.cos(b) * R, B.C.z + Math.sin(b) * R, 0.12, open]; };
+const closed = (B) => Array.from({ length: 30 }, (_, i) => piece(B, i, false));
+function shutUp(seed, place, kind, scare = 'adventure', people = [null]) {
+  const { sim, B } = begin(seed, place, Math.round(TPD * 1.25)), a = sim.animals.find((q) => q.k === K(kind) && q.alive && q.grow >= 1); a.x = a.x0 = B.x + 18.5; a.y = a.y0 = B.y + 1; a.cell = sim.world.cellAt(a.x, a.y); a.route = null; changeFence(sim, { put: closed(B) }); tellMind(sim, { scare, base: base(B), people }); return { sim, B, a };
+}
+for (const [seed, place, kind, two] of [[1, 0, 'raptor', false], [2, 0, 'horned', true], [3, 1, 'duckbill', true], [4, 3, 'runner', false]]) test('a ' + kind + ' shut in walks along the wall, stands and looks out, goes no hungrier, and by the first gate that is open walks out on its own feet', () => {
+  const { sim, B, a } = shutUp(seed, place, kind, kind === 'runner' ? 'friendly' : 'adventure'), e0 = a.energy, ways = new Set(); let went = 0, stood = 0, by = 0, n = 0, x = a.x, y = a.y;
+  const log = run(sim, 240, (t) => { assert.ok(a.alive && off(B, a) < 24, 'it is inside'); const d = Math.hypot(a.x - x, a.y - y); assert.ok(d < 3, 'it is never put anywhere'); went += d; x = a.x; y = a.y; if (a.v < 0.05) stood++; ways.add(Math.round(Math.atan2(a.y - B.y, a.x - B.x) / 0.35)); if (t > 20) { n++; if (24 - off(B, a) < 7) by++; } });
+  assert.equal(of(log, 'shut in', a.id).length, 1); assert.ok(went > 70, 'it goes about: ' + went); assert.ok(ways.size >= 5, 'round it, not to and fro: ' + ways.size); assert.ok(stood * TICK > 30, 'and stands: ' + stood * TICK); assert.ok(by / n > 0.9, 'along the wall: ' + by / n); assert.ok(a.energy >= e0 * 0.999 && a.water > 0.39); assert.equal(mindsNow(sim).mine.find((m) => m.id === a.id).ph, 'shut'); assert.equal(WORD.shut, 'shut in');
+  for (const w of ['strike', 'shove', 'warn', 'lunge']) assert.equal(of(log, w).length, 0);
+  // (a gate one piece wide, or two for the wide ones)
+  changeFence(sim, { put: [10, ...(two ? [11] : [])].map((i) => piece(B, i, true)) }); let out = 0; x = a.x; y = a.y; const L2 = run(sim, 150, (t) => { const d = Math.hypot(a.x - x, a.y - y); assert.ok(d < 3, 'on its own feet'); x = a.x; y = a.y; if (off(B, a) > 30) { out = t; return false; } }); assert.ok(out > 0, 'out after 150 s'); assert.equal(of(L2, 'way out', a.id).length, 1);
+  run(sim, 60); assert.ok(a.mi === null || a.mi.ph !== 'shut', 'and is let be'); assert.ok(off(B, a) > 24.5, 'it does not go in again');
+});
+test('shut in again before it was out: it goes on along the wall, and out by the next; and with the ring open somewhere nobody is shut in', () => {
+  const { sim, B, a } = shutUp(2, 0, 'runner'); run(sim, 30); changeFence(sim, { put: [piece(B, 10, true)] }); run(sim, 60, () => a.mi?.ph !== 'out'); assert.equal(a.mi.ph, 'out'); changeFence(sim, { put: [piece(B, 10, false)] }); run(sim, 12); assert.equal(a.mi.ph, 'shut'); assert.ok(off(B, a) < 24); changeFence(sim, { put: [piece(B, 20, true)] }); run(sim, 150, () => off(B, a) < 30); assert.ok(off(B, a) >= 30);
+  const C = begin(2, 0, Math.round(TPD * 1.25)), c = C.sim.animals.find((q) => q.k === K('runner') && q.grow >= 1); c.x = c.x0 = C.B.x + 18.5; c.y = c.y0 = C.B.y + 1; changeFence(C.sim, { put: closed(C.B).filter((_, i) => i !== 4) }); tellMind(C.sim, { scare: 'adventure', base: base(C.B), people: [null] }); assert.equal(of(run(C.sim, 40), 'shut in').length, 0);
+});
+test('somebody inside with a plant eater shut in: it keeps away, and never warns or shoves; a tame one is not shut in at all', () => {
+  const { sim, B, a } = shutUp(3, 1, 'duckbill', 'scary', [[at(1).x + 17, at(1).y + 6, 0, 0, 0]]); let near = 99; const log = run(sim, 200, (t) => { if (t > 15) { const p = sim.minds.people[0]; near = Math.min(near, Math.hypot(a.x - p[0], a.y - p[1])); } }); for (const w of ['strike', 'shove', 'warn', 'lunge']) assert.equal(of(log, w).length, 0); assert.ok(near > 1.5, 'nearest ' + near);
+  const T = shutUp(3, 1, 'duckbill'); T.a.tm = { tame: true, on: false, hurt: false }; assert.equal(T.sim.minds.mine.length, 0);
+});
+test('a hunter shut in that hungers for somebody it can get at goes by its own rules, and is only shut in when there is nobody', () => {
+  const { sim, B } = begin(1), a = sim.animals.find((q) => q.k === K('raptor') && q.alive && q.grow >= 1); a.x = a.x0 = B.x + 18.5; a.y = a.y0 = B.y + 1; a.cell = sim.world.cellAt(a.x, a.y); a.route = null; changeFence(sim, { put: closed(B) }); tellMind(sim, { scare: 'scary', base: base(B), people: [null] }); assert.equal(of(run(sim, 20), 'shut in').length, 1);
+  tellMind(sim, { people: [[B.x - 17, B.y, 0, 0, 0]] }); assert.ok(of(run(sim, 60), 'sees', a.id).length > 0, 'it sees them');
+});

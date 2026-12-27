@@ -30,6 +30,9 @@ export const MIND = {
   lean: { secs: 3.2, rest: [5, 9], over: [6, 11], head: [7, 12] },
   // WHAT THEY MIND: a light, a sound, something that stings. force 1: they stop at its edge and go round; less: that share of the times. A tame plant eater so many times their weight, this near, faces them down
   guard: { near: 15, times: 8, off: 45 },
+  // SHUT IN, a wild one that is inside when the ring closes: it walks along the wall so far between two stands, stands so long, calls so often (metres, seconds); goes from somebody nearer than this; and once there is a way out,
+  // so far past the ring before it is let be
+  shut: { walk: [4, 9], look: [1.4, 4.2], call: [30, 60], room: 7, past: 12, wall: 0.9 },
   // A BLOW TO ONE OF THEM: how much one can take, in the points of what hits it, by its weight: a raptor of 50 kg has 40, a three-horn about 420, a Tyrannosaurus about 550. under `limps` of it, it limps and goes for good; under
   // `flees`, or struck at all when it is light, it runs
   life: { kg: 50, points: 40, power: 0.5 }, limps: 0.35, flees: 0.7, light: 0.12, run: [18, 40],
@@ -38,4 +41,4 @@ export const MIND = {
 };
 export const lifeOf = (kg) => MIND.life.points * Math.pow(Math.max(0.5, kg) / MIND.life.kg, MIND.life.power);
 // what it has in mind, by what it is at (people.js, a.mi.ph): the words a page is told
-export const WORD = { watch: 'watching', giveway: 'leaving', stalk: 'stalking', stop: 'stalking', crouch: 'stalking', lunge: 'stalking', strike: 'stalking', back: 'stalking', come: 'watching', edge: 'watching', circle: 'watching', look: 'watching', at: 'testing', test: 'testing', leap: 'testing', over: 'testing', lean: 'testing', off: 'testing', in: 'testing', prowl: 'testing', head: 'testing', leave: 'leaving', flinch: 'leaving', warn: 'warning', shove: 'warning' };
+export const WORD = { shut: 'shut in', out: 'leaving', watch: 'watching', giveway: 'leaving', stalk: 'stalking', stop: 'stalking', crouch: 'stalking', lunge: 'stalking', strike: 'stalking', back: 'stalking', come: 'watching', edge: 'watching', circle: 'watching', look: 'watching', at: 'testing', test: 'testing', leap: 'testing', over: 'testing', lean: 'testing', off: 'testing', in: 'testing', prowl: 'testing', head: 'testing', leave: 'leaving', flinch: 'leaving', warn: 'warning', shove: 'warning' };

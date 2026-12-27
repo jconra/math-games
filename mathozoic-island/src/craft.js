@@ -60,7 +60,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   // ("Make", beside "Carrying", in every way of making: way A's own page, or the pack put away and down to it. By touch it is the way in)
   if (way !== 'A') { carry.A.tabs.splice(1, 0, TAB); const click = carry.own.click; carry.own.click = (r) => { if (r.tab === 'make') { list(); return; } if (page1() && (r.make || r.go)) { pressedOn(r.make || K.chosen); return; } click(r); }; }
   // the page of what can be made: turned to, and what a press on it does: it is begun, down on the ground, or what is missing is shown
-  const page1 = () => way !== 'A' && carry.own.open && K.ways.A.page, list = () => { const id = fit(last) || FIRST.map(fit).find(Boolean); if (id) K.X.choose(id); K.ways.A.turn(true); };
+  const page1 = () => way !== 'A' && carry.own.open && K.ways.A.page, list = () => { const id = fit(last) || nextUp(); if (id) K.X.choose(id); K.ways.A.turn(true); };
   function pressedOn(id) { const same = K.chosen === id; K.X.choose(id); if (K.X.can(id)) { carry.show(false); soon = 0.5; soonId = id; } else { if (same) K.ways.A.nudge(); carry.own.dirty(); if (!K.X.lack(id)) carry.word(FULL, 2.4); } }
 
   const hands = K.hands, working = () => hands.busy || !!hands.hand.R.air;          // (the hand on its way to the thing in the air is at work too)
@@ -88,12 +88,14 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   function danger() { for (const a of isle.near(me.pos.x, me.pos.z, R.animal.near + 14).animals) if (a.long >= R.animal.long && a.air < 2 && !isle.tame?.of?.(a.id)?.tame && clears({ x: a.x, z: a.z, heading: a.heading, half: a.half, r: a.wide / 2 }, me.pos.x, me.pos.z) < R.animal.near) return a; return null; }
 
   // ── what C makes ── (one that can be made now and is not carried already, or null; a thing made of another that is made first gives that other)
+  // (a torch when the evening comes, if none is carried and nothing more useful wants making)
+  const evening = () => { const h = isle.hour ?? 12; return h > 17 || h < 6; }, nextUp = () => FIRST.map(fit).find(Boolean) || (evening() && !count(pack, 'torch') && fit('torch')) || undefined;
   const fit = (id) => (id && SETS[CHOSEN.set].of[id] && !(ITEMS[id]?.one && count(pack, id)) ? next(pack, CHOSEN.set, id).make : null), without = () => FIRST.find((id) => !count(pack, id)) || 'rope';
   // ── begun and put away ──
   const idle = () => !K.up && !working() && !goal;
   function start(id = null) {
     if (!idle() || !may() || gather.busy || ask.isOpen) return false; if (way === 'B' && danger()) { carry.word('An animal is near', 2.4); return false; }
-    was = carry.hand; left = true; if (told) { told = false; carry.tell(null); } const it = id && SETS[CHOSEN.set].of[id] ? id : fit(last) || FIRST.map(fit).find(Boolean) || without(); last = it; K.at(it); return true;
+    was = carry.hand; left = true; if (told) { told = false; carry.tell(null); } const it = id && SETS[CHOSEN.set].of[id] ? id : fit(last) || nextUp() || without(); last = it; K.at(it); return true;
   }
   function shut() { goal = null; K.close(); }
 
@@ -166,7 +168,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
     if (left && idle()) { left = false; if (was && !carry.hand && count(pack, was)) carry.hold(was); }
     if ((looked -= dt) <= 0) { looked = 0.25; if (way === 'B' && (K.up || goal) && !K.hands.given && danger()) { shut(); carry.word('An animal is near', 2.4); }
       // (all of it in the pack for the first time: the key that makes something of it, where the pack's own key is told)
-      const n = FIRST.map(fit).find(Boolean), all = n && !carry.beam.busy ? n : ''; if (all !== said) { said = all; if (all && idle() && !carry.open && (all === 'axe' || !heardOf.has(all))) { heardOf.add(all); last = all; told = true; carry.tell(input.touch ? 'Tap the bag, then Make' : 'Press C to make ' + AN(nameOf(all))); } } }
+      const n = nextUp(), all = n && !carry.beam.busy ? n : ''; if (all !== said) { said = all; if (all && idle() && !carry.open && (all === 'axe' || !heardOf.has(all))) { heardOf.add(all); last = all; told = true; carry.tell(input.touch ? 'Tap the bag, then Make' : 'Press C to make ' + AN(nameOf(all))); } } }
     // (the leaves over the work make way for the eyes, as they do over what you put down)
     clearK = clamp(clearK + (K.hands.P && K.hands.P.want ? dt / 0.6 : -dt / 0.5)); const F = isle.plants?.flora; if (clearK > 0 && F?.setLies) { if (K.hands.P) work.set(...((q) => [q[0], me.pos.y + 0.25, q[1]])(at(me.pos.x, me.pos.z, me.heading, [-0.1, 0.25]))); F.setLies(work.x - camera.position.x, work.y - camera.position.y, work.z - camera.position.z, 1.15 * ease(clearK)); }
     hologram(dt);
