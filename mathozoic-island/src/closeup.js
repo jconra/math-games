@@ -2,21 +2,23 @@
 // (on a screen held upright, above it), both whole in the picture and nobody before either. Worked out for whatever shape the window has, from
 // where people sit, so there is no list of cameras to keep. Plain numbers in the lab's plan (x right, z down the page to the door, y up), no page
 // (tests/who.test.mjs); table.js says where the heads are, start.js moves the camera.
-//   viewOf({ who, others, aspect }) -> { eye: [x, y, z], yaw, pitch, fov, side: 'left' | 'right' | 'under' }     who: { head: [x, y, z], faces: heading, low: how far down their body reaches }; others: the same, whoever else is there
-//        yaw: 0 looks along -z, at the screen's wall, more is to the right; pitch: up; fov: up and down, degrees; side: on which side of the screen's picture they are
+//   viewOf({ who, others, aspect }) -> { eye: [x, y, z], yaw, pitch, fov, side: 'left' | 'right' | 'under', out: [ids] }     who: { head: [x, y, z], faces: heading, low: how far down their body reaches }; others: the same, whoever else is there
+//        yaw: 0 looks along -z, at the screen's wall, more is to the right; pitch: up; fov: up and down, degrees; side: on which side of the screen's picture they are;
+//        out: held upright only: who has to be left out of the picture (not drawn), because the eye is where they sit or they would be before the face or the screen
 //   viewOfAll({ heads, aspect }), screenFrom(eye, aspect), fromSeat({ who, others, aspect }) -> { eye, yaw, pitch, fov }     everyone together; the screen alone, from a place; from someone's own chair
 //   wayTo(from, to, bodies) -> a way for the eye between two places that comes near nobody: at(k) -> [x, y, z], k 0 to 1; .long
 import { PICTURE } from './screen.js?v=1';
 const R = Math.PI / 180;
 // near, far: metres from the eye to the face; head: what of a person has to be whole in the picture (metres to each side of the middle of the head, over it, under it: the collar);
-// face: how much of the picture's height a head would like to fill; round: how far to the side of the way they sit they can be looked at from (the window wide, and held upright): they turn on their seat, `turns` radians at most (turnOf), and then their head
-export const LOOKS_BEST = { near: 1.05, far: 3.4, head: [0.17, 0.2, 0.3], tall: 0.27, face: [0.4, 0.27], round: [88 * R, 117 * R], turns: 0.5, over: 1.02, room: { x: [-3.2, 3.6], y: [1.0, 1.95], z: [-18.4, -10.35] }, keep: 0.42, margin: 0.03 };
+// crowd: what it costs that other people's backs fill the picture; rise: how far up the one looked at can look without a stiff neck, radians, and what each more costs; left: what each one left out costs;
+// face: how much of the picture's height a head would like to fill; round: how far to the side of the way they sit they can be looked at from (the window wide, and held upright): they turn on their seat, `turns` radians at most (turnOf; `further` where the window is held upright and the view has to stand almost behind them), and then their head
+export const LOOKS_BEST = { near: 1.05, far: 3.4, head: [0.17, 0.2, 0.3], tall: 0.27, face: [0.4, 0.27], round: [88 * R, 117 * R], turns: 0.5, further: 0.8, over: 1.02, crowd: [2, 1], rise: [26 * R, 2.5], left: 0.25, room: { x: [-3.2, 3.6], y: [1.0, 1.95], z: [-18.4, -10.35] }, keep: 0.42, margin: 0.03 };
 const { x: PX, y: PY, z: PZ } = PICTURE, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // HOW MUCH OF SOMEONE IS DRAWN, by how far the eye is from their head (table.js draws them so, dot by dot). gone: metres: whole from there on, and not at all (an eye may be
 // where someone else's head is); own: the same for the one whose own eyes the view has just been, so that it is well out of their head before they are seen. That gives
 // way within `mine` seconds of the view having left their chair: a view of them may come to rest nearer than own[0] (held upright it does, and from their own chair it
 // goes straight there), and resting, they have to be whole.
-export const SEEN = { gone: [0.75, 0.5], own: [1.5, 1.05], mine: 0.9 };
+export const SEEN = { gone: [0.75, 0.5], own: [1.18, 0.95], mine: 0.6 };
 //   seenFrom(metres, mine) -> 0 (not drawn) to 1 (whole)        mine: 1 as the view leaves their chair, 0 once SEEN.mine seconds have gone by
 export const seenFrom = (d, mine = 0) => { const far = SEEN.gone[0] + (SEEN.own[0] - SEEN.gone[0]) * mine, close = SEEN.gone[1] + (SEEN.own[1] - SEEN.gone[1]) * mine; return clamp((d - close) / (far - close), 0, 1); };
 // someone's body, as an upright post with a head on it: how near a line from a to b comes to it, less its own size (under nought: it goes through them)
@@ -33,22 +35,35 @@ export function clearOf(a, b, p) {
 export const WRITTEN = []; for (let i = 0; i <= 8; i++) for (let j = 0; j <= 5; j++) WRITTEN.push([PX[0] + (PX[1] - PX[0]) * (0.04 + 0.92 * i / 8), PY[0] + (PY[1] - PY[0]) * (0.05 + 0.9 * j / 5), PZ]);
 const angles = (e, p) => { const dx = p[0] - e[0], dy = p[1] - e[1], dz = p[2] - e[2]; return [Math.atan2(dx, -dz), Math.atan2(dy, Math.hypot(dx, dz))]; };
 // how far someone turns on their seat toward an eye beside them: signed, as `heading` has it
-export const turnOf = (who, e) => { const d = wrap(Math.atan2(e[0] - who.head[0], e[2] - who.head[2]) - who.faces); return Math.sign(d) * clamp(Math.abs(d) - 25 * R, 0, LOOKS_BEST.turns); };
+export const turnOf = (who, e, most = LOOKS_BEST.turns) => { const d = wrap(Math.atan2(e[0] - who.head[0], e[2] - who.head[2]) - who.faces); return Math.sign(d) * clamp(Math.abs(d) - 25 * R, 0, most); };
+// how much of the picture's area other people's bodies fill, those of them that are drawn (each a flat board half a metre wide)
+export function crowdOf(V, others, aspect) {
+  const e = V.eye, half = Math.tan(V.fov * R / 2), cy = Math.cos(V.yaw), sy = Math.sin(V.yaw), cp = Math.cos(V.pitch), sp = Math.sin(V.pitch), c = (v) => clamp(v, -1, 1); let sum = 0;
+  for (const o of others) { if (o.chair) continue; const dx = o.head[0] - e[0], dz = o.head[2] - e[2], f = -dz * cy + dx * sy, r = dx * cy + dz * sy; if (f < 0.35 || Math.hypot(dx, dz) < SEEN.gone[1]) continue; const up = (y) => { const dy = y - e[1]; return (dy * cp - f * sp) / (f * cp + dy * sp) / half; };
+    sum += Math.max(0, c((r + 0.25) / f / half / aspect) - c((r - 0.25) / f / half / aspect)) * Math.max(0, c(up(o.head[1] + 0.12)) - c(up(o.low ?? 0.4))) / 4; }
+  return sum;
+}
+// where someone's head really is as they sit: they lean back in the chair, a hand's breadth behind the place the seat's plan gives (measured on all five, 2026-12-27); who stands, or leans in over the table, is where it says
+export const leansBack = (C, head, faces) => (C.stand || C.hands === 'one' ? head : [head[0] - Math.sin(faces) * 0.1, head[1], head[2] - Math.cos(faces) * 0.1]);
 const memo = new Map();
 export function viewOf({ who, others = [], aspect = 16 / 9 }) {
   const key = JSON.stringify([who.head, who.faces, +aspect.toFixed(2), others.map((o) => o.head)]); if (memo.has(key)) return memo.get(key);
   const L = LOOKS_BEST, upright = aspect < 1, H = who.head, corners = [[PX[0], PY[0], PZ], [PX[1], PY[0], PZ], [PX[0], PY[1], PZ], [PX[1], PY[1], PZ]]; let best = null;
   const see = WRITTEN;      // (closer together than a head is wide)
   // (every place an eye could be, by how good the picture from there is; then, from the best down, the first with nobody in the way of it. On a screen held upright the
-  // eye may be where someone else's is: they are not drawn then, SEEN.gone)
+  // eye may be where someone else's is, or behind them: they are not drawn then)
   const all = []; for (let x = L.room.x[0]; x <= L.room.x[1]; x += 0.1) for (let z = Math.max(H[2] + 0.35, L.room.z[0]); z <= L.room.z[1]; z += 0.1) for (const y of upright ? [1.45, 1.6, 1.75, 1.9, 2.05, 2.2] : [1.12, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9]) {
     const e = [x, y, z], d = Math.hypot(H[0] - x, H[1] - y, H[2] - z); if (d < L.near || d > L.far) continue; if (Math.abs(x) < 0.8 && y < 1.1) continue;
     const off = Math.abs(wrap(Math.atan2(x - H[0], z - H[2]) - who.faces)); if (off > L.round[upright ? 1 : 0] || Math.hypot(H[0] - x, H[2] - z) < L.keep + 0.5) continue; const at = others.filter((o) => Math.hypot(o.head[0] - x, o.head[2] - z) < (o.chair ? L.keep : upright ? 0.5 : L.keep)); if (at.length && (!upright || at.some((o) => o.chair))) continue;
     const v = framed(e, H, corners, aspect, upright); if (!v) continue;
     // (a big face, a big screen, looked at more from the front than from the side)
-    all.push({ ...v, eye: e, off, at, score: (upright ? 2.2 : 1.2) * Math.min(1, v.face / L.face[upright ? 1 : 0]) + 1.3 * v.wide - 0.55 * Math.max(0, off - L.turns - 20 * R) - 0.5 * Math.abs(v.pitch) - 0.35 * v.covers - (upright ? 0 : 0.6 * Math.abs(v.faceAt - 0.48)) - 0.12 * at.length });
+    all.push({ ...v, eye: e, off, at, score: (upright ? 2.2 : 1.2) * Math.min(1, v.face / L.face[upright ? 1 : 0]) + 1.3 * v.wide - (upright ? 0.8 : 0.55) * Math.max(0, off - L.turns - 20 * R) - 0.5 * Math.abs(v.pitch) - 0.35 * v.covers - (upright ? 0 : 0.6 * Math.abs(v.faceAt - 0.48)) - 0.12 * at.length });
   }
-  all.sort((a, b) => b.score - a.score); best = all.find(({ eye: e, at }) => !others.some((o) => !at.includes(o) && (clearOf(e, [H[0], H[1] + 0.05, H[2]], o) < 0.02 || clearOf(e, [H[0], H[1] - 0.25, H[2]], o) < 0 || see.some((p) => clearOf(e, p, o) < 0.03)))) || null;
+  // (other people's backs, and an eye so high that the one looked at has to crane their neck, make it worse)
+  for (const v of all) v.score -= L.crowd[upright ? 1 : 0] * crowdOf(v, others, aspect) + (upright ? L.rise[1] * Math.max(0, Math.atan2(v.eye[1] - H[1], Math.hypot(H[0] - v.eye[0], H[2] - v.eye[2])) - L.rise[0]) : 0);
+  all.sort((a, b) => b.score - a.score); const before = ({ eye: e, at }, o) => !at.includes(o) && (clearOf(e, [H[0], H[1] + 0.05, H[2]], o) < 0.02 || clearOf(e, [H[0], H[1] - 0.25, H[2]], o) < 0 || see.some((p) => clearOf(e, p, o) < 0.03));
+  if (!upright) best = all.find((v) => !others.some((o) => before(v, o))) || null;
+  else for (const v of all) { if (best && v.score <= best.score) break; const out = others.filter((o) => before(v, o)); if (out.some((o) => o.chair)) continue; const score = v.score - L.left * out.length; if (!best || score > best.score) best = { ...v, score, out: [...out, ...v.at].map((o) => o.id) }; }
   memo.set(key, best); return best;
 }
 // the way to look, and how wide, so that the screen's whole picture and the head are in it, the middle of them in its middle
