@@ -13,16 +13,20 @@ import { ITEMS } from './goods.js?v=3';
 import { FISH as R } from './rules_fish.js?v=1';
 import { SHOAL } from './quality.js?v=12';
 import { bankAt, makeShoal } from './shoal.js?v=1';
+import { makeDrops } from './drops.js?v=1';
 import { ask } from './fishsum.js?v=1';
 import './fishpics.js?v=1';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (u) => { u = clamp(u); return u * u * (3 - 2 * u); }, NONE = { x: 0, y: 0, mag: 0 }, FULL = 'Full: drop something first';
 // (how far the point goes from where it is held ready to where it is at the end of the thrust: along the aim, up from it, to the left of it; measured on both bodies)
-const GOES = { on: 0.6, up: 0.1, left: 0.08 }, TURN = -0.42, REST = 1.2, STEEP = -1.2;          // (steeper than anything else is aimed: a bank is above its water)
+const GOES = { on: 0.86, up: 0.39, left: 0.08 }, TURN = -0.42, REST = 1.2, STEEP = -1.2;          // (steeper than anything else is aimed: a bank is above its water)
+
+// (Mathwood's bass is a strong green: here it is a plain grey-green, a little darker in the water than out of it)
+export const TINT = { under: [1.5, 1.25, 1.9], out: [2.0, 1.55, 2.6] };
 
 export async function make(G) {
   const { scene, camera, input, me, partner, view, carry, gather, sounds, isle, floor } = G, had = G.had && typeof G.had === 'object' ? G.had : {}, V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q4 = new THREE.Quaternion(), group = new THREE.Group(); group.name = 'fish'; scene.add(group);
-  const depthAt = isle.waterDepthAt, shoal = makeShoal(R, Math.random, depthAt), bodies = new Map(), seen = new Set(Array.isArray(had.asked) ? had.asked : []), weapons = () => G.of.weapons; let bank = null, left = null, looked = 0, J = null, W = null, told = !!had.told, named = null, word = null, tip = null;
+  const depthAt = isle.waterDepthAt, shoal = makeShoal(R, Math.random, depthAt), bodies = new Map(), seen = new Set(Array.isArray(had.asked) ? had.asked : []), weapons = () => G.of.weapons; let bank = null, left = null, looked = 0, J = null, W = null, told = !!had.told, named = null, tip = null;
   isle.fish?.restore(had.low); if (had.lying && Number.isFinite(had.lying.x) && Number.isFinite(had.lying.z)) carry.ground.put('fish', 1, had.lying.x, had.lying.z);          // (it was on the point as the page was shut: it lies on the bank)
 
   // ── the spear's name ── on Friendly it is a fishing spear, on the page of what can be made, in the pack and on the sign
@@ -30,16 +34,16 @@ export async function make(G) {
   function name() { const f = G.scare() === 'friendly'; if (f === named) return; named = f; Object.assign(ITEMS.spear, f ? { name: 'Fishing spear', does: 'For the fish in the rivers and by the shore.' } : { name: WAS.name, does: WAS.does }); ONE.spear = f ? 'fishing spear' : WAS.one; MANY.spear = f ? 'fishing spears' : WAS.many; carry.own.dirty(); } name();
 
   // ── what is seen of them ── one body for each, a shade greyer than Mathwood's; it lies in the water, so the water over it takes its colour as it takes the ground's
-  function drawn(f) { let b = bodies.get(f); if (!b) { b = makeFish('bass', f.long); b.mesh.castShadow = false; b.mesh.material.color.setRGB(0.62, 0.7, 0.68); b.f = f; bodies.set(f, b); group.add(b.root); } return b; }
+  function drawn(f) { let b = bodies.get(f); if (!b) { b = makeFish('bass', f.long); b.mesh.castShadow = false; b.mesh.material.color.setRGB(...TINT.under); b.f = f; bodies.set(f, b); group.add(b.root); } return b; }
   const drop = (f) => { const b = bodies.get(f); if (b) { b.dispose(); bodies.delete(f); } };
   function swim(dt) {
     for (const f of shoal.list) { if (f.k <= 0.01) { const b = bodies.get(f); if (b) b.root.visible = false; continue; } const b = drawn(f), y = (shoal.place?.level ?? 0) - f.under, l = f.long * 0.42; b.root.visible = true; b.root.position.set(f.x + Math.sin(f.h) * l, y, f.z + Math.cos(f.h) * l); b.root.rotation.set(0, f.h, clamp((f.bend || 0) * -0.05, -0.25, 0.25)); b.root.scale.setScalar(Math.max(0.05, ease(f.k))); b.wiggle = clamp(0.22 + f.v * 0.45 + Math.abs(f.bend || 0) * 0.08, 0.15, 0.9); b.speed = 3.2 + Math.min(9, f.v * 5); b.update(dt); }
     for (const f of [...bodies.keys()]) if (!shoal.list.includes(f) && f !== J?.fish) drop(f);
   }
-  // (rings on the water where the spear goes in and the fish comes out, and the drops thrown up: the land's own bits, of water)
-  const rings = [], ringG = new THREE.RingGeometry(0.93, 1, 40).rotateX(-Math.PI / 2); function ring(x, y, z, size, wait = 0) { const m = new THREE.Mesh(ringG, new THREE.MeshBasicMaterial({ color: 0xdfeef2, transparent: true, opacity: 0, depthWrite: false })); m.position.set(x, y + 0.012, z); m.renderOrder = 3; m.visible = false; scene.add(m); rings.push({ m, t: -wait, size }); }
-  function spread(dt) { for (let i = rings.length; i--;) { const q = rings[i]; q.t += dt; const u = q.t / 1.5; if (u >= 1) { scene.remove(q.m); q.m.material.dispose(); rings.splice(i, 1); continue; } q.m.visible = u > 0; q.m.scale.setScalar(0.08 + q.size * Math.sqrt(Math.max(0, u))); q.m.material.opacity = 0.4 * (1 - u) * (1 - u) * clamp(0.2 + (isle.sun?.intensity ?? 3) / 3, 0.2, 1); } }
-  function splash(x, y, z, big = 1) { const B = isle.felled?.bits; B?.puff({ at: [x, y + 0.03, z], r: 0.09, n: Math.round(3 * big), colour: [0.78, 0.86, 0.88], chips: Math.round(16 * big), chip: [0.86, 0.93, 0.95], ground: y - 0.02, push: 0.55 * big }); ring(x, y, z, 0.95 * big); ring(x, y, z, 0.6 * big, 0.18); sounds.play('water splash', { at: V.set(x, y, z).clone() }); }
+  // (where the spear goes in and the fish comes out: drops, the water's own rings, and one thin line of light round it that is seen by any light)
+  const drops = makeDrops(scene), rings = [], ringG = new THREE.RingGeometry(0.965, 1, 48).rotateX(-Math.PI / 2); function ring(x, y, z, size) { const m = new THREE.Mesh(ringG, new THREE.MeshBasicMaterial({ color: 0xdfeef2, transparent: true, opacity: 0, depthWrite: false })); m.position.set(x, y + 0.012, z); m.renderOrder = 3; scene.add(m); rings.push({ m, t: 0, size }); }
+  function spread(dt) { drops.step(dt); for (let i = rings.length; i--;) { const q = rings[i]; q.t += dt; const u = q.t / 1.1; if (u >= 1) { scene.remove(q.m); q.m.material.dispose(); rings.splice(i, 1); continue; } q.m.scale.setScalar(0.06 + q.size * Math.sqrt(u)); q.m.material.opacity = 0.3 * (1 - u) * (1 - u) * clamp(0.2 + (isle.sun?.intensity ?? 3) / 3, 0.2, 1); } }
+  let nth = 0; function splash(x, y, z, big = 1) { drops.burst([x, y, z], Math.round((16 + 10 * SHOAL.step) * big)); ring(x, y, z, 0.7 * big); isle.land?.water?.stirUp?.('fish' + nth++, x, z, 1.4 * big, camera.position.distanceTo(V2.set(x, y, z))); sounds.play('water splash', { at: V.set(x, y, z).clone() }); }
 
   // ── where you would fish ── asked anew twice a second as you go along the water
   function look() {
@@ -75,8 +79,8 @@ export async function make(G) {
   }
   function hang(dt) {
     // (across the point, its middle on it, side to the eye; still, but for the water running off)
-    const b = drawn(J.fish), p = point(V), a = W.along(V2).clone(), side = new THREE.Vector3(Math.cos(J.yaw), 0, -Math.sin(J.yaw)), up = new THREE.Vector3().crossVectors(side, a).normalize(); if (up.y < 0) up.negate(); p.addScaledVector(a, -0.09); Q4.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(up, side), up, side)); b.root.quaternion.copy(Q4); b.root.position.copy(p).addScaledVector(side, J.fish.long * 0.4).addScaledVector(up, -0.01); b.root.scale.setScalar(Math.max(0.01, J.gone ? 1 - ease(J.gone) : 1)); b.root.visible = !(J.gone >= 1); b.wiggle += (0.02 - b.wiggle) * Math.min(1, dt * 5); b.speed = 4; b.setLift(0.05); b.update(dt); b.mesh.castShadow = true;
-    if ((J.drip = (J.drip || 0) - dt) <= 0 && J.t < 1.6) { J.drip = 0.13; isle.felled?.bits.puff({ at: [p.x, p.y - 0.08, p.z], r: 0.05, n: 0, chips: 2, chip: [0.86, 0.93, 0.95], ground: Math.max(J.b.level, floor(p.x, p.z)) - 0.02, push: 0.05 }); }
+    const b = drawn(J.fish), p = point(V), a = W.along(V2).clone(), side = new THREE.Vector3(Math.cos(J.yaw), 0, -Math.sin(J.yaw)), up = new THREE.Vector3().crossVectors(side, a).normalize(); if (up.y < 0) up.negate(); p.addScaledVector(a, -0.2); Q4.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(up, side), up, side)); b.root.quaternion.copy(Q4); b.root.position.copy(p).addScaledVector(side, J.fish.long * 0.4).addScaledVector(up, -0.01); b.root.scale.setScalar(Math.max(0.01, J.gone ? 1 - ease(J.gone) : 1)); b.root.visible = !(J.gone >= 1); b.wiggle += (0.02 - b.wiggle) * Math.min(1, dt * 5); b.speed = 4; b.setLift(0.05); b.update(dt); b.mesh.castShadow = true; b.mesh.material.color.setRGB(...TINT.out);
+    if ((J.drip = (J.drip || 0) - dt) <= 0 && J.t < 1.6) { J.drip = 0.07 + J.t * 0.09; drops.fall([p.x, p.y - 0.08, p.z], 1, depthAt(p.x, p.z) > 0 ? J.b.level : floor(p.x, p.z)); }
   }
   // (up the light, as everything goes)
   function give() { if (J.sent) return; J.sent = true; const p = point(V).clone(), k = carry.fits('fish', 1); if (k) carry.take('fish', 1, [p], { spread: [0.12, 0.05, 0.05], onRun: (u) => { if (J) J.gone = Math.max(J.gone || 0, u); }, done: () => { if (J) J.gone = 1; } }); else { carry.full(); carry.ground.put('fish', 1, J.b.stand[0], J.b.stand[1]); J.gone = 1; } G.saved(); }
@@ -127,7 +131,6 @@ export async function make(G) {
   // (through your own eyes: down to the water, and up with the fish, unless you look elsewhere yourself)
   function eyes(dt) { if (!view.own || !J || J.state === 'come' || performance.now() - input.lookedAt < 700) return; const p = J.fish ? point(V) : V.set(J.b.x, J.b.level, J.b.z), dx = p.x - me.pos.x, dz = p.z - me.pos.z, k = 1 - Math.exp(-dt * 3.5), up = clamp(Math.atan2(p.y - me.pos.y - 1.62, Math.max(0.3, Math.hypot(dx, dz))) * 0.72, -1.1, 0.7); view.yaw += wrap(Math.atan2(dx, dz) - view.yaw) * k; view.pitch += (up - view.pitch) * k; }
 
-  void camera; void word;
   return {
     shoal, get bank() { return bank; }, get left() { return left; }, get job() { return J; }, get W() { return W; }, rings, begin, look, get busy() { return !!J && !!(J.fish || J.q); },
     // (P, a blow, the cot: the card shut, the hands let go; a fish on the point is yours at once)
