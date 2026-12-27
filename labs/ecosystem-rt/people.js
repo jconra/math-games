@@ -105,7 +105,7 @@ function away(sim, a, x, y, far) { const w = sim.world, th = Math.atan2(a.y - y,
 function calm(sim, a, q, h) {
   const M = sim.minds, C = MIND.calm, tick = sim.tick, due = q.until && tick >= q.until;
   if (q.ph === 'flinch') { q.v = 0; if (!due) return; const g = away(sim, a, q.lx, q.ly, q.far || MIND.off.far); if (!g) { done(sim, a, 30); return; } // (one of a pack at the lab comes back when it has got over it, unless it is badly hurt or this was the third time)
-    q.fled = true; go(q, g[0], g[1], q.fast || h.dash); if (!q.siege) phase(sim, a, 'giveway', q.offSecs || MIND.off.secs); else if (a.health < MIND.limps || ++q.frights > MIND.off.most) homeward(sim, a); else { q.scared = tick + secs(q.offSecs || MIND.off.secs); q.piece = null; phase(sim, a, 'off', 14); } return; }
+    q.fled = true; go(q, g[0], g[1], q.fast || h.dash); if (!q.siege) phase(sim, a, 'giveway', q.offSecs || MIND.off.secs); else if (q.homing /* (it was going home already) */ || a.health < MIND.limps || ++q.frights > MIND.off.most) homeward(sim, a); else { q.scared = tick + secs(q.offSecs || MIND.off.secs); q.piece = null; phase(sim, a, 'off', 14); } return; }
   if (q.ph === 'leave') { leaving(sim, a, q, h); return; }
   const b = M.scare === null ? null : nearest(M, a.x, a.y);
   if (q.ph === 'watch') {
@@ -221,7 +221,7 @@ function callHere(sim, c) {
   if (got.length) say(sim, got[0], 'called', { count: got.length, ids: got.map((a) => a.id) });
 }
 function put(sim, a, x, y, h) { const w = sim.world; a.x = a.x0 = x; a.y = a.y0 = y; a.h = h; a.vx = a.vy = 0; a.v = 0; a.cell = w.cellAt(x, y); a.bank = w.bank[a.cell]; a.route = null; }
-function homeward(sim, a) { const q = a.mi; if (!q) return; if (!q.siege) { done(sim, a, 30); return; } if (q.ph === 'leave') return; const h = HUNT[a.k]; q.who = -1; q.v = 0; q.sx = a.x; q.sy = a.y; phase(sim, a, 'leave'); q.leg = 0; q.fast = q.fled ? h.dash * 0.7 : h.slow * 1.5; say(sim, a, 'goes'); }
+function homeward(sim, a) { const q = a.mi; if (!q) return; if (!q.siege) { done(sim, a, 30); return; } if (q.ph === 'leave') return; q.homing = true; const h = HUNT[a.k]; q.who = -1; q.v = 0; q.sx = a.x; q.sy = a.y; phase(sim, a, 'leave'); q.leg = 0; q.fast = q.fled ? h.dash * 0.7 : h.slow * 1.5; say(sim, a, 'goes'); }
 // off into the trees, and once nobody can see it, home
 function leaving(sim, a, q, h) {
   if (q.in2 && steps(sim, a, q, h, 1)) return;
