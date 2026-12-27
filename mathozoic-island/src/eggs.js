@@ -10,6 +10,8 @@ import { makeIncubator } from './incubator.js?v=1';
 import { left, likes, warmNow, warmth, degrees } from './eggtime.js?v=1';
 import { makeHatch } from './hatch.js?v=1';
 import { CUE } from './hatchcue.js?v=1';
+import { atLab, doorSpot } from './heel.js?v=1';
+import { inside } from '../../labs/dino/walk.js?v=5';
 import { makeBabies } from './babies.js?v=1';
 import { makeLogPage } from './logpage.js?v=1';
 import { makeRecord } from './hatchery.js?v=1';
@@ -123,9 +125,11 @@ export async function make(G) {
     for (const n of isle.nests.near(me.pos.x, me.pos.z, EGG.seen)) if (n.kept && !seen.has(n.id)) { seen.add(n.id); carry.map?.mark?.('nest ' + n.kind, { x: n.x, z: n.z, kind: 'nest', name: n.name + ' nest' }); if (!had.nest) { had.nest = true; carry.word('A ' + n.name + ' nest'); } saved(); }
   }
   for (const n of isle.nests.all) if (seen.has(n.id)) carry.map?.mark?.('nest ' + n.kind, { x: n.x, z: n.z, kind: 'nest', name: (isle.nests.of(n.id)?.name || name(n.kind, 0)) + ' nest', quiet: true });
+  // (free ground beside you: nothing standing there, no water; at the lab's door while you are in the lab)
+  function beside() { if (atLab(G.lab, me.pos)) return doorSpot(G.lab); for (let i = 0; i < 16; i++) { const a = me.heading + Math.PI / 2 + i * Math.PI / 4, r = i < 8 ? 1.3 : 2.2, x = me.pos.x + Math.sin(a) * r, z = me.pos.z + Math.cos(a) * r; if (!atLab(G.lab, { x, z }) && isle.waterDepthAt(x, z) < 0.1 && !ways.near(x, z).some((s) => inside(s, x, z, 0.35)[0] > 0)) return { x, z }; } return { x: me.pos.x + 1, z: me.pos.z + 1 }; }
   function trial(dt) {
     if ((wait -= dt) > 0) return; const [k, q] = (G.address?.get('egg') || '').split(':'), [bk, bg] = (G.address?.get('baby') || '').split(':'); if (EGGS[k] && !tries) { const b = S.all('incubator').find((c) => !c.data.egg); if (b && q != null) b.data.egg = { kind: k, form: 0, sex: 1, warm: likes(k, 1), gone: EGGS[k].days * +q, turned: +q >= 1 ? day() : 0, roll: 0, token: k + '-try' + Math.floor(Math.random() * 1e6) }; else E.give(k); }
-    given = !EGGS[bk] || Object.keys(kin).length > 0; if (!given) { wait = 4; tries++; isle.nests.hatch({ token: 'try' + Math.floor(Math.random() * 1e6), kind: bk, form: 0, sex: 1, x: me.pos.x + 1, z: me.pos.z + 1, heading: 0, who: 0, grow: +(bg || 0) }); if (tries > 3) given = true; }
+    given = !EGGS[bk] || Object.keys(kin).length > 0; if (!given) { wait = 4; tries++; const w = beside(); isle.nests.hatch({ token: 'try' + Math.floor(Math.random() * 1e6), kind: bk, form: 0, sex: 1, x: w.x, z: w.z, heading: 0, who: 0, grow: +(bg || 0) }); if (tries > 3) given = true; }
   }
   function step(dt) {
     if (!given) trial(dt); near(dt); kept(dt); I.step(dt); page.step(dt); B.step(dt); H.step(dt);
