@@ -141,12 +141,12 @@ export async function makeBase(o) {
   const you = makeOver(above.group, 'You', { whole: true }), head = new THREE.Vector3(), at = new THREE.Vector3(); let t = 0;
   const B = {
     plans, plan, above, build, book, get open() { return on; }, get up() { return on || above.k > 0; }, get tool() { return tool; }, get need() { return need; }, plain: () => plans.plain(), hud,
-    toggle() { if (on) shut(); else if (may()) { want = WAIT; fold = 0; } },
+    toggle() { if (on) shut(); else if (may()) { want = WAIT; fold = 0.15; carry.tell?.(); } },
     step(dt) {
       for (let i = soon.length; i--;) if ((soon[i][0] -= dt) <= 0) soon.splice(i, 1)[0][1]();
       if (!on && above.k === 0) {
         if (input.tap('KeyP')) B.toggle(); // (whatever is open is put away first, by the part it belongs to (systems.js aside), with a moment to fold; the view never rises under a page or a question, and what cannot be let go is waited for, at most WAIT)
-        if (want > 0) { want -= dt; if (!may()) want = 0; else { fold = aside() ? FOLD : fold - dt; gather.letGo(); build.stop(); carry.show(false); carry.map?.show(false); if (!gather.tied && fold <= 0) begin(); } }
+        carry.asked = want > 0; if (want > 0) { want -= dt; if (!may()) want = 0; else { fold = aside() ? FOLD : fold - dt; gather.letGo(); build.stop(); carry.show(false); carry.map?.show(false); if (!gather.tied && fold <= 0) begin(); } }
         if (!on) { build.update(dt); if (you.tick.visible) { you.tick.visible = false; you.label.group.visible = you.away.group.visible = false; } plan.wires.material.uniforms.uK.value = 0.9; plan.wires.material.depthTest = true; return false; }
       }
       t += dt; HU.uTime.value += dt; fit(); if (!above.step(dt)) { landed(); return true; } head.set(me.pos.x, me.drawnY + 1.5, me.pos.z); view.body = clamp((camera.position.distanceTo(head) - 0.4) / 0.25, 0, 1); ghost(me.c, view.body);

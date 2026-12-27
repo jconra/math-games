@@ -22,6 +22,7 @@ export const GOODS = {
   round: { name: 'Cartridge', lb: 0.1, does: 'For the rifle.' },
   saddle: { name: 'Saddle', lb: 10, does: 'For riding an animal that trusts you.' },
   bigsaddle: { name: 'Long-neck saddle', lb: 24, does: 'For riding a long-neck. It has a roof.' },
+  circsaw: { name: 'Circular saw', lb: 8, does: 'One cut for a batch. The lab charges it.', one: true },
   fig: { name: 'Fig', lb: 0.2, does: 'Food for you, and for plant eaters.', use: 'food', gives: 10, word: 'Eat' },
   meat: { name: 'Meat', lb: 2, does: 'Food. It fills you more than berries do.', use: 'food', gives: 25, word: 'Eat' },          // (a small animal brought down: hunted.js)
   gauss: { name: 'Gauss gun', lb: 12, does: 'Runs on the base\'s power.', use: 'hold', tool: 'gauss', tier: 1, one: true },
@@ -38,6 +39,7 @@ export const RECIPES = [
   { id: 'spear', at: 'hand', of: { stone: 1, stick: 2, vine: 3 }, gives: 1 },
   { id: 'rope', at: 'hand', of: { vine: 4 }, gives: 1 },
   { id: 'board', at: 'bench', of: { wood: 1 }, gives: 2 },
+  { id: 'board', at: 'sawmill', of: { wood: 1 }, gives: 3 },
   { id: 'bow', at: 'bench', of: { stick: 2, rope: 1 }, gives: 1 },
   { id: 'arrow', at: 'bench', of: { stick: 1, stone: 1 }, gives: 4 },
   { id: 'saddle', at: 'bench', of: { board: 4, rope: 3 }, gives: 1 },
@@ -48,6 +50,7 @@ export const RECIPES = [
   { id: 'copper', at: 'smelter', of: { copperore: 2 }, gives: 1, burns: ['wood', 4] },
   { id: 'round', at: 'fabricator', of: { copper: 1, sulfur: 1 }, gives: 10 },
   { id: 'rifle', at: 'fabricator', of: { iron: 4, copper: 1, board: 2 }, gives: 1 },
+  { id: 'circsaw', at: 'fabricator', of: { iron: 2, copper: 2 }, gives: 1 },
   { id: 'gauss', at: 'fabricator', of: { iron: 6, copper: 8 }, gives: 1 },
 ];
 export const BUILDINGS = {
@@ -62,6 +65,7 @@ export const BUILDINGS = {
   crank: { name: 'Hand crank', foot: [1, 1], of: { board: 4, rope: 1 }, after: 'bench', makes: 1, by: 'hand', does: 'Wind it up and it makes 1 power for a while.' },
   // (2 ropes since 2026-12-27, 4 before: about 43 vines lie within a minute of a landing place, three go into a rope, and five such wheels wanted a hundred)
   wheel: { name: 'Water wheel', foot: [3, 2], of: { wood: 10, rope: 2 }, after: 'bench', makes: 4, by: 'river', does: 'Makes 4 power, day and night.' },
+  sawmill: { name: 'Sawmill', foot: [3, 1.5], of: { wood: 8, iron: 4, rope: 2 }, after: 'bench', uses: 2, does: 'Saws logs by itself: 3 boards from each.' },
   goodwheel: { name: 'Sawn water wheel', foot: [3, 2], of: { board: 40, iron: 6 }, after: 'bench', makes: 10, by: 'river', does: 'Makes 10 power, day and night.' },
   solar: { name: 'Solar panel', foot: [2, 1.5], of: { iron: 2, copper: 3 }, after: 'fabricator', makes: 2, by: 'day', does: 'Makes 2 power while the sun is up.' },
   floodlight: { name: 'Floodlight', foot: [1, 1], of: { iron: 1, copper: 2 }, after: 'fabricator', uses: 1, does: 'Hunters do not like the light.' },
