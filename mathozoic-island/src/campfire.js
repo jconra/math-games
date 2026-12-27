@@ -8,6 +8,7 @@ import { makeFire } from '../../shared/fire/fire.js';
 import { real, worn } from './kinds.js?v=1';
 import { FIRES } from './quality.js?v=11';
 import { DEFENCE } from './rules_defence.js?v=1';
+import { BUILDINGS } from './rules_things.js?v=2';
 
 const F = DEFENCE.fire, V = new THREE.Vector3(), TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const RING = 0.52;
@@ -78,5 +79,7 @@ export function makeCampfire(D) {
   }
   const HOLD = { hands: [new THREE.Vector3(), new THREE.Vector3()], palms: [new THREE.Vector3(), new THREE.Vector3()], fingers: [new THREE.Vector3(), new THREE.Vector3()], share: [0, 0] };
   // (called away in the middle of it by something else: on their feet)
-  return { mate, step() { if (sits && !sits.asked) up(); else if (sits) sits.asked = false; }, fires: () => all().filter((b) => b.data.on), get sits() { return sits; }, up };
+  // (dusk, and no fire burns: your partner says so, once an evening, if there is one laid here or the wood for one is to hand)
+  let hint = 2, saidOn = null; const dusk = () => { const h = isle.hour ?? 12, day = G.carry.needs?.day ?? 0; if (h < 18.3 || h > 21.5 || saidOn === day || G.scare?.() === 'friendly' || Math.hypot(me.pos.x - G.lab.x, me.pos.z - G.lab.z) > 45 || carry.open || all().some((b) => b.data.on)) return; if (!all().length && S.stores.have('wood', [me.pos.x, me.pos.z]) < BUILDINGS.fire.of.wood) return; if (sounds.say?.('lets light a fire', { at: () => G.people.headOf(partner, new THREE.Vector3()) })) saidOn = day; };
+  return { mate, step(dt) { if (sits && !sits.asked) up(); else if (sits) sits.asked = false; if ((hint -= dt) <= 0) { hint = 4; dusk(); } }, fires: () => all().filter((b) => b.data.on), get sits() { return sits; }, up };
 }
