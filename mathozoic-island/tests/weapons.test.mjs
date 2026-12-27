@@ -1,6 +1,6 @@
 // The weapons' plain sums: what flies falls as the card says, meets what is in its way, and every question asked at the sight has one right answer and a kind reason for each wrong one.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { launch, step, speedFor, angleFor, shapeOf, aimedAt, nearest } from '../src/flight.js';
+import { launch, step, speedFor, angleFor, shapeOf, aimedAt, hidden, nearest } from '../src/flight.js';
 import { ask, KINDS, tableOf } from '../src/aimsum.js';
 import { WEAPONS, BALLISTA, STAB } from '../src/rules_weapons.js';
 import { lifeOf } from '../../labs/ecosystem-rt/mindrules.js';
@@ -39,4 +39,11 @@ test('every question: right among four, no two alike, a short kind reason for ev
 test('asked at her own step, each grade something that fits it', () => {
   for (const [weapon, d, n] of [['bow', 35, 9], ['spear', 12, 0], ['rifle', 110, 8], ['gauss', 80, 9], ['ballista', 60, 0]]) for (const grade of [0, 10, 20, 30, 40, 50]) { const q = ask({ weapon, d, n, name: 'raptor' }, { grade }); if (weapon === 'bow') assert.ok(q, weapon + grade); if (q) assert.ok(q.text.length > 10); }
   assert.equal(ask({ weapon: 'bow', d: 40, n: 9, name: 'raptor' }, { kind: 'above' }).right, 2); assert.equal(ask({ weapon: 'bow', d: 35, n: 9, name: 'raptor' }, { kind: 'part' }).right, 1.75); assert.equal(ask({ weapon: 'bow', d: 35, n: 9, name: 'raptor' }, { kind: 'cm' }).right, 175);
+});
+test('what stands behind the lab or a hill is not in the sight: no distance to it, and the next one that can be seen is taken', () => {
+  const eye = [0, 1.7, 0], flat = () => 0, hill = (x, z) => Math.max(0, 6 - Math.abs(z - 20) * 0.6), one = (id, z) => ({ id, name: 'Raptor', kind: 'raptor', x: 0, z, y: 0, heading: 0, half: 0.5, wide: 0.6, long: 3 }), wall = (p, way, l) => (way[2] > 0 ? Math.min(l, (15 - p[2]) / way[2]) : l);
+  assert.equal(hidden(eye, one(1, 40), { ground: flat }), null); assert.equal(hidden(eye, one(1, 40), { ground: hill }), 'ground'); assert.equal(hidden(eye, one(1, 40), { ground: flat, room: wall }), 'building'); assert.equal(hidden(eye, one(1, 10), { ground: hill, room: wall }), null, 'before them it is seen');
+  // (a hump lower than its back hides nothing; and a big one shows over what hides a small one)
+  assert.equal(hidden(eye, one(1, 40), { ground: (x, z) => (Math.abs(z - 38) < 1 ? 0.5 : 0) }), null); const low = (x, z) => Math.max(0, 2 - Math.abs(z - 20) * 0.3); assert.equal(hidden(eye, { ...one(2, 40), kind: 'tyrant', long: 12, half: 2.5, wide: 1.8 }, { ground: low }), null);
+  const A = [one(1, 40), { ...one(2, 11), x: 0.6 }], way = [0, 0, 1], see = (a) => !hidden(eye, a, { ground: flat, room: wall }); assert.equal(aimedAt([A[0]], eye, way, { seen: see }), null); assert.equal(aimedAt(A, eye, way, { seen: see })?.animal.id, 2); assert.equal(aimedAt([A[0]], eye, way).animal.id, 1);
 });
