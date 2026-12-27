@@ -20,6 +20,8 @@ import './goods.js?v=2';
 const LANDS = { wood: 'log set', stone: 'stone laid', rock: 'stone laid', ore: 'stone laid' }, len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), numberOf = (id) => +String(id).slice(1), rnd = (a, b) => a + Math.random() * (b - a);
 export function makeJobs(G, { M, R, say, done }) {
   const { isle, people, partner, me, ways, carry, lab, sounds, gather, base } = G, floor = (x, z) => isle.heightAt(x, z), pos = () => [partner.pos.x, partner.pos.z], you = () => [me.pos.x, me.pos.z], S = () => G.of.stations, plans = () => base.plans, play = (n, at) => sounds.play(n, { at }), out = (d, side = 0) => [lab.x + lab.out[0] * d - lab.out[1] * side, lab.z + lab.out[1] * d + lab.out[0] * side], front = out(15.5);
+  // (Friendly: it is always day as it is seen, scare.js)
+  const dark = () => G.scare?.() !== 'friendly' && isDark(isle.hour);
   // (a Vector3 of the page's own three.js, without asking for it here: so all of this runs in a test as well)
   const vec = (x = 0, y = 0, z = 0) => partner.pos.clone().set(x, y, z), pack = store(RULES.carry.pounds, 12), V = vec(), E = vec(); let J = null, looks = 0, threat = null, run = null, glance = { t: 0, at: vec(), kind: '' };
 
@@ -155,7 +157,7 @@ export function makeJobs(G, { M, R, say, done }) {
   };
   const marks = new Map(), called = new Map();
   function watchful() {
-    const p = pos(), r = isDark(isle.hour) ? R.watch.dark : R.watch.sees, now = G1.t; let near = null, least = 1e9; if (afraid()) for (const a of isle.near(p[0], p[1], r, 'animals').animals) { if (!hunts(a)) continue; const d = len([a.x, a.z], front); if (d < least) { least = d; near = a; } }
+    const p = pos(), r = dark() ? R.watch.dark : R.watch.sees, now = G1.t; let near = null, least = 1e9; if (afraid()) for (const a of isle.near(p[0], p[1], r, 'animals').animals) { if (!hunts(a)) continue; const d = len([a.x, a.z], front); if (d < least) { least = d; near = a; } }
     if (near) { const id = 'watch' + near.id, t = called.get(near.id) ?? -1e9; J.sees = near; carry.map?.mark?.(id, { x: near.x, z: near.z, kind: 'spot', name: near.name || 'A hunter', quiet: marks.has(near.id) }); marks.set(near.id, now); if (now - t > R.watch.again && say(least < 24 ? 'look out' : 'its watching us')) called.set(near.id, now); } else J.sees = null;
     for (const [k, t] of marks) if (now - t > 6) { marks.delete(k); carry.map?.unmark?.('watch' + k); if (now - (called.get(k) ?? -99) < 90 && !marks.size) say('its gone'); }
   }
@@ -177,14 +179,14 @@ export function makeJobs(G, { M, R, say, done }) {
   const Jobs = {
     get job() { return J; }, pack, going: W, M, get running() { return !!run; }, get sees() { return J?.sees || null; }, hunter, crates, crateFor, beside, go, idle, front, find,
     get doing() { const D = R.doing; if (!J) return ''; if (run) return D.flee; if (J.kind === 'gather') return J.word === 'home' && J.state === 'home' ? D.home : D[J.of.id] || 'Gathering'; return D[J.kind] || ''; },
-    start(kind, { of = null, want = null, at = null, n = 0, left = [] } = {}) { Jobs.stop(); J = { kind, of, want, n, left: [...left], at: at || (kind === 'wait' ? pos() : len(pos(), front) < 70 ? front : pos()), state: 'pick', t: 0.4, bad: new Set(), trips: 0, dark0: isDark(isle.hour), dusk: false }; if (of?.tool) M.ready().catch((e) => { console.error(e); G.oops?.('Your partner has no tool: ' + e.message); J = null; }); },
+    start(kind, { of = null, want = null, at = null, n = 0, left = [] } = {}) { Jobs.stop(); J = { kind, of, want, n, left: [...left], at: at || (kind === 'wait' ? pos() : len(pos(), front) < 70 ? front : pos()), state: 'pick', t: 0.4, bad: new Set(), trips: 0, dark0: dark(), dusk: false }; if (of?.tool) M.ready().catch((e) => { console.error(e); G.oops?.('Your partner has no tool: ' + e.message); J = null; }); },
     stop() { if (!J && !run) return; breaks(); M.hold(null); for (const k of marks.keys()) carry.map?.unmark?.('watch' + k); marks.clear(); J = null; run = null; },
     // (somebody else has them for a while, on the way home and back: they go on with it after that)
     breaks,
     tick(dt) { G1.t += dt; if (lying.length) lies(dt); for (let i = G1.soon.length; i--;) if ((G1.soon[i][0] -= dt) <= 0) G1.soon.splice(i, 1)[0][1](); },
     step(dt, others) {
       if (!J) return M.busy ? M.step(dt, others) : false; const inside_ = J.kind === 'wait' ? false : leaves(dt, others); if (inside_ === null) return false; if (inside_) return true; if (flees(dt, others)) return true; if (M.busy && M.step(dt, others)) return true;
-      if (J.kind === 'gather' && !J.dark0 && !J.dusk && isDark(isle.hour)) { J.dusk = true; say('its getting dark'); } KIND[J.kind][J.state](dt, others); return true;
+      if (J.kind === 'gather' && !J.dark0 && !J.dusk && dark()) { J.dusk = true; say('its getting dark'); } KIND[J.kind][J.state](dt, others); return true;
     },
     // (what is under way when the page is shut is not lost: the logs of a tree that goes over lie there as a heap, and those on their way into a piece of the fence are still theirs)
     plain() { const has = new Map(pack.slots.filter(Boolean).map((q) => [q.id, q.n])); if (J?.state === 'lays' && !J.laid) has.set(J.P.c.id, (has.get(J.P.c.id) || 0) + J.P.c.n); const put = (n, x, z) => ({ id: 'wood', n, x: +x.toFixed(2), z: +z.toFixed(2) }), due = [...(J?.rest ? [put(J.rest.n, J.rest.x, J.rest.z)] : []), ...[...(J?.fall && J.state === 'falls' ? [J.fall] : []), ...lying.map((L) => L.f)].filter((f) => !f.over).map((f) => put(f.n, f.lies ? f.lies.from[0] : f.t.x + 0.9, f.lies ? f.lies.from[2] : f.t.z))];

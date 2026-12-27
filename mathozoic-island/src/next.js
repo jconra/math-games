@@ -4,7 +4,7 @@
 //   H.step(dt, f (or a call that gives it), { above, busy }) -> { id, line, text, go } | null       once each time something is to be said. above: they lead (1), are like you (0), or follow (-1: never a hint); busy: either of you is at something
 // A HINT is a line that was recorded (`line`, a name of sounds.js LINES) and the few words shown over them; `go`: where they go ahead to, if you come ('water', 'trees', 'loose', 'ore', 'fence', 'bush', 'base'), or null.
 // f, all plain: { axe, pick, wood, parts: stones, sticks and vines enough for a tool; crate, bench, smelter, planned: a fence is drawn, fence: 0 to 1 of it stands, ring: one is closed; ore, iron, copper; fabricator;
-//   power, radio, message; drink, food, berries; hour, dark, day; far: metres from the base }
+//   power, radio, message; drink, food, berries; hour, dark; friendly: nothing hunts here, so no fence is needed; far: metres from the base }
 export const URGENT = [
   { id: 'water', on: (f) => f.drink < 38, lines: [['we should find water', 'We should find water.'], ['lets get water', "Let's get water."]], go: 'water' },
   { id: 'eat', on: (f) => f.food < 32 && f.berries > 0, lines: [['lets eat', "Let's eat."]], go: null },
@@ -17,8 +17,8 @@ export const STEPS = [
   { id: 'axe', done: (f) => f.axe, lines: [['lets make an axe', "Let's make an axe."]], go: null },
   { id: 'wood', done: (f) => f.wood >= 6 || f.crate || f.fence > 0 || f.bench, lines: [['lets gather wood', "Let's gather wood."]], go: 'trees' },
   { id: 'crate', done: (f) => f.crate, lines: [['lets build', 'A crate would hold more.']], go: 'base' },
-  { id: 'plan', done: (f) => f.planned || f.ring, lines: [['lets build a fence', "Let's build a fence."]], go: 'base' },
-  { id: 'fence', done: (f) => f.ring || f.fence >= 1, lines: [['we need more wood', 'The fence needs more wood.'], ['lets build', "Let's go on with the fence."]], go: 'fence' },
+  { id: 'plan', done: (f) => f.planned || f.ring || f.friendly, lines: [['lets build a fence', "Let's build a fence."]], go: 'base' },
+  { id: 'fence', done: (f) => f.ring || f.fence >= 1 || (f.friendly && !f.planned), lines: [['we need more wood', 'The fence needs more wood.'], ['lets build', "Let's go on with the fence."]], go: 'fence' },
   { id: 'bench', done: (f) => f.bench, lines: [['lets build', 'A workbench next.'], ['we need tools', 'A workbench makes better tools.']], go: 'base' },
   { id: 'pick', done: (f) => f.pick || f.iron > 0, lines: [['we need tools', 'We need a pick for the ore.']], go: null },
   { id: 'smelter', done: (f) => f.smelter, lines: [['we need more stone', 'A smelter takes big stones.'], ['lets build', 'A smelter next.']], go: 'base' },

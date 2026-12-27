@@ -9,6 +9,7 @@ test('from nothing to the message home: each step done brings the one after it, 
 test('what cannot wait comes first: thirst, hunger, the dark far from home, dusk with no fence', () => {
   assert.equal(next({ ...start, drink: 20 }).id, 'water'); assert.equal(next({ ...start, food: 20 }).id, 'food'); assert.equal(next({ ...start, food: 20, berries: 3 }).id, 'eat'); assert.equal(next({ ...start, dark: true, far: 200 }).id, 'home'); assert.equal(next({ ...start, axe: true, hour: 18 }).id, 'dusk'); assert.notEqual(next({ ...start, axe: true, hour: 18, fence: 1, ring: true }).id, 'dusk');
 });
+test('where nothing hunts nobody asks for a fence', () => { assert.equal(next({ ...start, axe: true, crate: true, friendly: true }).id, 'bench'); assert.equal(next({ ...start, axe: true, crate: true }).id, 'plan'); });
 test('every line of it was recorded', () => { const names = new Set(LINE_NAMES); assert.ok(names.size > 50); for (const s of [...URGENT, ...STEPS]) for (const [l, words] of s.lines) { assert.ok(names.has(l), l + ' was never recorded'); assert.ok(words.length < 34, words); } });
 test('a captain hints now and then, never twice the same running, never while you are at something; a lab assistant never does', () => {
   const run = (above, busy = () => false, f = () => start) => { const H = makeHints({ R: ORDERS.hints, rand: rand(7) }), out = []; for (let t = 0; t < 3600; t += 0.1) { const h = H.step(0.1, f, { above, busy: busy(t) }); if (h) out.push({ t, ...h }); } return out; };

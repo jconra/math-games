@@ -77,10 +77,11 @@ export async function make(G) {
   canvas.addEventListener('pointermove', (e) => { if (!H.open || e.pointerType === 'touch') return; const [x, y] = where(e), id = H.hit(x, y, size.W, size.H); H.hot(id); hovering = !!id; canvas.style.cursor = id ? 'pointer' : ''; }); let hovering = false;
 
   // ── what is so just now, for the next sensible thing ──
+  const friendly = () => G.scare?.() === 'friendly';
   function facts() {
     const s = S(), has = (id) => count(carry.inv, id) + (s?.boxes() || []).reduce((n, c) => n + count(c.box, id), 0), P = base.plans.all().filter((p) => !p.off), up = P.filter((p) => p.built).length, stands = (k) => !!s?.all(k).length;
     return { axe: owns('axe'), pick: owns('pick'), wood: has('wood'), parts: has('stone') >= 1 && has('stick') >= 1 && has('vine') >= 2, crate: stands('crate'), bench: stands('bench'), smelter: stands('smelter'), planned: P.length > 0, fence: P.length ? up / P.length : 0, ring: base.plans.runs.some((q) => q.closed && q.pieces.length && q.pieces.every((p) => p.built || p.off)),
-      ore: has('ore'), iron: has('iron'), copper: has('copper'), power: G.of.power?.made?.() ?? s?.power?.() ?? 0, radio: !!G.of.home?.power?.running?.(), message: !!G.of.home?.S?.sent, fabricator: (s?.power?.() ?? 0) >= 3, drink: carry.vital.drink, food: carry.vital.food, berries: count(carry.inv, 'berries'), hour: isle.hour, dark: isDark(isle.hour), far: len([me.pos.x, me.pos.z], J.front) };
+      ore: has('ore'), iron: has('iron'), copper: has('copper'), power: G.of.power?.made?.() ?? s?.power?.() ?? 0, radio: !!G.of.home?.power?.running?.(), message: !!G.of.home?.S?.sent, fabricator: (s?.power?.() ?? 0) >= 3, drink: carry.vital.drink, food: carry.vital.food, berries: count(carry.inv, 'berries'), hour: friendly() ? 12 : isle.hour, dark: !friendly() && isDark(isle.hour), friendly: friendly(), far: len([me.pos.x, me.pos.z], J.front) };
   }
   // where they go ahead to: the water, a tree, the plan, the base; or null
   function placeFor(go) {
