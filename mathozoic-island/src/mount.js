@@ -186,7 +186,7 @@ export function makeMount(G, S) {
     const was = R.was || (R.was = { p: new THREE.Vector3(), q: new THREE.Quaternion() }); if (R.fresh) { R.fresh = false; was.p.copy(r.position); was.q.copy(r.quaternion); } else { r.position.copy(was.p); r.quaternion.copy(was.q); }
     F1.compose(p0, q0, s0); M4.copy(F0).invert().premultiply(F1); r.updateMatrix(); r.matrix.premultiply(M4); r.matrix.decompose(r.position, r.quaternion, r.scale); r.updateMatrixWorld(true); R.sat = [p0.x, p0.y, p0.z];
   }
-  let told = !!G.had?.rode; function hello() { if (told) return; told = true; carry.tell(input.touch ? 'Tap the sign to get down' : 'Shift to run, E to get down'); }
+  let told = !!G.had?.rode; function hello() { if (told) return; told = true; carry.tell(input.touch ? 'Tap the sign to get down' : 'Shift to run, E to get down', { while: () => !!R && R.state === 'on' && !gather.ask?.isOpen }); }
 
   // ── what is offered at its side ── (tame.js: a second sign)
   S.seconds.push((id) => { const w = why(id), item = needs(id); if (w === 'none' || w === 'small' || w === 'far') return null; if (saddleOf(id)) return w === 'hurt' ? null : { text: 'Ride', act: () => up(id) }; return item && holds(item) ? { text: 'Put the saddle on', act: () => put(id) } : null; });
