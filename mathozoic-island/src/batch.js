@@ -3,10 +3,10 @@
 //   sleptOn(was, now, dt) -> seconds the stations have worked on while you slept      undone(data) -> { id: n } what comes back of a batch not finished      some(from, slot, n, to, fit) -> how many went over
 //   takes(r, n) -> { id: n }      most(r, stores, at, room)      works(data, dt, secs) -> [{ id, n }] done      coming(data), lying(data)      putAll(yours, box), takeFor(want, box, yours) -> { id: n } that went
 import { add, count, store, take as takeSlot } from '../../labs/holo-ui/logic.js?v=9';
-import { BUILDINGS, FROM, RECIPES } from './rules_things.js?v=6';
-import { takeOut } from './stores.js?v=5';
-import { ITEMS } from './goods.js?v=6';
-import { many, list as said } from './say.js?v=5';
+import { BUILDINGS, FROM, RECIPES } from './rules_things.js?v=7';
+import { takeOut } from './stores.js?v=6';
+import { ITEMS } from './goods.js?v=7';
+import { many, list as said } from './say.js?v=6';
 import { widthOf } from '../../labs/holo-ui/type.js?v=3';
 
 // (the same thing may be made at two stations, a board at the bench and at the sawmill: `at` says whose)

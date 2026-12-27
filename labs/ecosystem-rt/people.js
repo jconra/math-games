@@ -19,7 +19,7 @@ import { IDLE, WANDER, REST, FLEE, STALK, CHASE, FIGHT, COURT, FEED, GUARD, RIVA
 import { stop, steer, wake, die, hookMinds, CAUGHT } from './behaviour.js?v=40';
 import { inObstacle } from './physics.js?v=36';
 import { CALL_GROUND, CALL_WARNING } from './runlog.js?v=38';
-import { paceFor, creep, round } from './tame.js?v=4';
+import { paceFor, creep, round } from './tame.js?v=5';
 import { makeGround, SPAN } from './labground.js?v=2';
 import { MIND, WORD, lifeOf } from './mindrules.js?v=3';
 import { MEAT } from './hunterrules.js?v=1';

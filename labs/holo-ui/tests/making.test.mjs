@@ -2,14 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ITEMS, ORDER, HANDY, store, count, weight, bestTool } from '../logic.js?v=9';
-import { SETS, NEW, units, total, lack, canMake, there, takeOut, giveBack } from '../recipes.js?v=5';
+import { SETS, NEW, units, total, lack, canMake, there, takeOut, giveBack } from '../recipes.js?v=6';
 import { has, wrap, widthOf } from '../type.js?v=3';
 import { STRAND_IDS, maxOf } from '../../../mathwood-valley/src/math/skill.js';
 import { seeded, workOf } from '../../../mathwood-valley/src/math/longwork.js';
 import { PLACES } from '../../../mathwood-valley/src/levels/places.js';
 globalThis.Path2D = class { constructor() { this.p = []; } moveTo(x, y) { this.p.push([x, y]); } lineTo(x, y) { this.p.push([x, y]); } };
-const { LADDER, STEPS, recipe, all, fits, build, make } = await import('../making.js?v=7');
-await import('../makepics.js?v=6');
+const { LADDER, STEPS, recipe, all, fits, build, make } = await import('../making.js?v=8');
+await import('../makepics.js?v=7');
 const { drawPic, heightOf, isWide, flow } = await import('../askpics.js?v=4');
 
 // ── what a thing is made of ──

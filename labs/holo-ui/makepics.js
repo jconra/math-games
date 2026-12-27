@@ -7,7 +7,7 @@
 import { DRAW, SHAPE, FILL } from './askpics.js?v=4';
 import { glow, outline, INK } from './frame.js?v=1';
 import { write } from './type.js?v=3';
-import { MANY, units } from './recipes.js?v=5';
+import { MANY, units } from './recipes.js?v=6';
 
 const TAU = 6.2832, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), path = (g, x, y, s, L) => { L.forEach(([a, b], i) => g[i ? 'lineTo' : 'moveTo'](x + a * s, y + b * s)); g.closePath(); };
 SHAPE.stone = (g, x, y, s) => path(g, x, y, s, [[-0.4, 0.06], [-0.24, -0.27], [0.12, -0.33], [0.39, -0.1], [0.36, 0.2], [0.06, 0.32], [-0.3, 0.28]]);

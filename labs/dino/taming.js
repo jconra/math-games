@@ -27,9 +27,9 @@
 //   way(k), ways          how long it takes: 'sitting', 'days', 'size'
 //   tell(k), look(id)     how one can tell: 'nothing' but what it does, or 'light': a small mark of light over the one you look at (look(id), each frame)
 //   on(fn)                fn({ what, id, ... }), on the frame it is seen: 'come', 'eat', 'ate' (berries, food, left), 'trust' (trust), 'tame', 'full', 'startled', 'no way', 'lost' (cause)
-import { TAME } from '../ecosystem-rt/tamerules.js?v=2';
+import { TAME } from '../ecosystem-rt/tamerules.js?v=3';
 import { TICK } from '../ecosystem-rt/world.js?v=37';
-import { dartsFor } from './darts.js?v=1';
+import { dartsFor } from './darts.js?v=2';
 import { eatsPlants } from './notice.js?v=5';
 import { hash01, MOOD } from './driver.js?v=9';
 

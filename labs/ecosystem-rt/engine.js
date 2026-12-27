@@ -3,7 +3,7 @@
 // background worker (worker.js), so drawing never waits on it; the page can also run it itself (?worker=0).
 //   the page sends: start {settings}, speed {v, to}, pause {on}, set {path, value}, ...
 //   it answers:     world, frame, land, hist
-import { makeSim } from './sim.js?v=45';
+import { makeSim } from './sim.js?v=46';
 import { CELL } from './world.js?v=37';
 import { setPath } from './settings.js?v=38';
 import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=37';
@@ -18,8 +18,8 @@ import { sicken } from './health.js?v=40';
 import { groupsNow } from './herds.js?v=37';
 import { loadLand } from './island.js?v=34';
 import { changeFence } from './fence.js?v=1';
-import { tellFolk, folkNow } from './tame.js?v=4';
-import { tellMind, mindsNow } from './people.js?v=4';
+import { tellFolk, folkNow } from './tame.js?v=5';
+import { tellMind, mindsNow } from './people.js?v=5';
 import { tellFish } from './fishing.js?v=1';
 import { seaDie, seaCard, findAny, addFamily } from './sea.js?v=40';
 // (round fourteen: the species inside its kind an animal is, by name, for a kind that has several; '' for a kind of one)

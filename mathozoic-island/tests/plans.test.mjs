@@ -1,7 +1,7 @@
 // The plan of your fences (src/plans.js, src/pens.js) over the island's own fences (labs/dino/fencing.js): what a plan takes, what your wood builds, a ring never without a gate,
 // taking down, and all of it kept and opened again.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { makePlans, handy, TIERS, MAKES } from '../src/plans.js'; import { FENCES } from '../src/rules_things.js?v=6'; const EACH = FENCES.wood.wood, STONES = FENCES.stone.rock;
+import { makePlans, handy, TIERS, MAKES } from '../src/plans.js'; import { FENCES } from '../src/rules_things.js?v=7'; const EACH = FENCES.wood.wood, STONES = FENCES.stone.rock;
 import { pockets, makeWay } from '../src/pens.js'; import { inFront } from '../src/reach.js';
 import { fence as labSum, sides, long } from '../../labs/holo-ui/logic.js?v=9';
 import { makeFencing } from '../../labs/dino/fencing.js?v=9'; import { widthOf, fitted } from '../../labs/holo-ui/type.js?v=3'; import { readFileSync } from 'node:fs';

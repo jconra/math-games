@@ -1,6 +1,6 @@
 // What a page asks and is told about feeding an animal (taming.js), with no page: the real rules of the simulation behind it, the messages between them as the island passes them on, and the lump it is saved in.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
-import { makeTaming } from '../taming.js?v=6'; import { makeSim } from '../../ecosystem-rt/sim.js?v=45'; import { loadLand } from '../../ecosystem-rt/island.js?v=34'; import { SPECIES } from '../../ecosystem-rt/species.js?v=38'; import { tellFolk, folkNow, whyNot } from '../../ecosystem-rt/tame.js?v=4'; import { LANDING } from '../clearing.js?v=2';
+import { makeTaming } from '../taming.js?v=7'; import { makeSim } from '../../ecosystem-rt/sim.js?v=46'; import { loadLand } from '../../ecosystem-rt/island.js?v=34'; import { SPECIES } from '../../ecosystem-rt/species.js?v=38'; import { tellFolk, folkNow, whyNot } from '../../ecosystem-rt/tame.js?v=5'; import { LANDING } from '../clearing.js?v=2';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url))), H = L.world / 2, C = LANDING[0];
 // (a small island: the simulation, and the page's part of it told and heard as island.js does it)
 function island({ saved = null, seed = 1, at = 300, hour = 0 } = {}) {

@@ -1,6 +1,6 @@
 // What your partner can say, and what goes on (src/sounds.js: LINES, say, keep). The sounds are played into a stand-in of the browser's audio that remembers what it was asked for.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, statSync } from 'fs';
-import { SOUNDS, LINES, LINE_NAMES, linePatch, makeSounds } from '../src/sounds.js'; import { HUSH } from '../src/rules_weather.js'; import { PATCH_PRESETS, clipsOf } from '../../labs/dino/audio/patch.js?v=13';
+import { SOUNDS, LINES, LINE_NAMES, linePatch, makeSounds } from '../src/sounds.js'; import { HUSH } from '../src/rules_weather.js'; import { PATCH_PRESETS, clipsOf } from '../../labs/dino/audio/patch.js?v=14';
 
 test('every line is there in both voices, one recording each, and each short name stands once', () => {
   assert.equal(new Set(LINE_NAMES).size, LINE_NAMES.length); assert.ok(LINE_NAMES.length >= 92); for (const g of ['danger', 'start', 'food', 'base', 'dinosaurs', 'night', 'leads', 'story', 'jobs', 'no words']) assert.ok(LINES[g], g); assert.equal(Object.keys(LINES)[0], 'danger', 'fetched first');

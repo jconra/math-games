@@ -22,25 +22,25 @@ import { stepOf } from './step.js?v=1';
 import { makeKeys } from './keys.js?v=1';
 
 export const LIST = [
-  ['tellus', () => import('./tellus.js?v=2')],          // (what is sent home, "Tell us", "Is this question confusing?": first, so that every answer is heard)
+  ['tellus', () => import('./tellus.js?v=3')],          // (what is sent home, "Tell us", "Is this question confusing?": first, so that every answer is heard)
   ['weather', () => import('./weather.js?v=2')],          // (rain, thunderstorms, and what of them is heard)
-  ['stations', () => import('./stations.js?v=9')],
-  ['orders', () => import('./orders.js?v=8')],          // (your partner, asked for help)
+  ['stations', () => import('./stations.js?v=10')],
+  ['orders', () => import('./orders.js?v=9')],          // (your partner, asked for help)
   ['ore', () => import('./ore.js?v=4')],
-  ['tame', () => import('./tame.js?v=9')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
-  ['power', () => import('./power.js?v=9')],
-  ['farm', () => import('./farm.js?v=6')],          // berry bushes and fruit trees you plant, and the fruit picked
-  ['miner', () => import('./miner.js?v=6')],          // the robot miner at a place where ore is dug
-  ['home', () => import('./home.js?v=9')],                 // the radio desk, the message home, the way there and back
-  ['eggs', () => import('./eggs.js?v=8')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
-  ['ropes', () => import('./ropes.js?v=2')],          // (a lead rope for one of yours, and tying it up; the rope bridge)
-  ['danger', () => import('./danger.js?v=7')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
-  ['weapons', () => import('./weapons.js?v=7')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
-  ['fish', () => import('./fish.js?v=3')],          // (fish by the bank of any water, and a spear for them)
-  ['defence', () => import('./defence.js?v=8')],         // what keeps the night off: the campfire, floodlights, the alarm, wire on the walls, the lookout, the turret
-  ['canoe', () => import('./canoe.js?v=3')],          // (over deep water, two of you: after the defence, whose lookout has a floor of its own as this has)
-  ['armour', () => import('./armour.js?v=2')],          // the old skeletons, and the dinosaur armour made of their bones: worn
-  ['settings', () => import('./setpage.js?v=7')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
+  ['tame', () => import('./tame.js?v=10')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
+  ['power', () => import('./power.js?v=10')],
+  ['farm', () => import('./farm.js?v=7')],          // berry bushes and fruit trees you plant, and the fruit picked
+  ['miner', () => import('./miner.js?v=7')],          // the robot miner at a place where ore is dug
+  ['home', () => import('./home.js?v=10')],                 // the radio desk, the message home, the way there and back
+  ['eggs', () => import('./eggs.js?v=9')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
+  ['ropes', () => import('./ropes.js?v=3')],          // (a lead rope for one of yours, and tying it up; the rope bridge)
+  ['danger', () => import('./danger.js?v=8')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
+  ['weapons', () => import('./weapons.js?v=8')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
+  ['fish', () => import('./fish.js?v=4')],          // (fish by the bank of any water, and a spear for them)
+  ['defence', () => import('./defence.js?v=9')],         // what keeps the night off: the campfire, floodlights, the alarm, wire on the walls, the lookout, the turret
+  ['canoe', () => import('./canoe.js?v=4')],          // (over deep water, two of you: after the defence, whose lookout has a floor of its own as this has)
+  ['armour', () => import('./armour.js?v=3')],          // the old skeletons, and the dinosaur armour made of their bones: worn
+  ['settings', () => import('./setpage.js?v=8')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
 ];
 
 export function makeSystems(G, list = LIST) {

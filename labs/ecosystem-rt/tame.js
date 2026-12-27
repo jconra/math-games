@@ -25,7 +25,7 @@ import { makeAnimal, fitGenes, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, RE
 import { goTo, steer, turnTo, stop, gain, wake, speedFor, hookFolk, CAUSES, WHY_STAND, WHY_BEHIND, WHY_STAND_WITH, WHY_TO_MOTHER, WHY_BETWEEN, WHY_HELD_OUT, WHY_FED, WHY_STARTLED, WHY_WITH_YOU, WHY_STAYS } from './behaviour.js?v=40';
 import { eatsPlants } from './firstherd.js?v=8';
 import { inObstacle } from './physics.js?v=36';
-import { TAME } from './tamerules.js?v=2';          // (every number, the stand-ins)
+import { TAME } from './tamerules.js?v=3';          // (every number, the stand-ins)
 export { TAME };
 
 export const PH = ['', 'look', 'come', 'stop', 'eat', 'chew', 'ask', 'startled', 'follow', 'home', 'greet', 'stay', 'waits', 'ride', 'guard'];

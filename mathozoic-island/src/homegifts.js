@@ -4,8 +4,8 @@
 //   F.step(dt)      S.spots: where each stands ({ flag: [x, z], ... }, in the save, so that nothing moves when a tree is felled)      S.treeDay: the day the seeds went in
 import * as THREE from 'three';
 import { makeShade } from './light.js?v=3';
-import { HOME } from './rules_home.js?v=6';
-import { treeSize } from './homeplain.js?v=6';
+import { HOME } from './rules_home.js?v=7';
+import { treeSize } from './homeplain.js?v=7';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 export function makeGifts({ G, S, world }) {

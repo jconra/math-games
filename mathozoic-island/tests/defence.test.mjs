@@ -3,11 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { DEFENCE, SIDES, sideOfLab, passed, atDusk } from '../src/rules_defence.js?v=3';
-import { BUILDINGS, ELECTRIC, FENCES } from '../src/rules_things.js?v=6';
-import { sections, powerFor, pieceOf, askWire, wires, WIRES } from '../src/wiresum.js?v=5';
+import { BUILDINGS, ELECTRIC, FENCES } from '../src/rules_things.js?v=7';
+import { sections, powerFor, pieceOf, askWire, wires, WIRES } from '../src/wiresum.js?v=6';
 import { LOOKS, bars } from '../../labs/dino/fence.js?v=6';
 import { makeFencing } from '../../labs/dino/fencing.js?v=9';
-import { makePlans, eachOf, rankOf, betterOf } from '../src/plans.js?v=6';
+import { makePlans, eachOf, rankOf, betterOf } from '../src/plans.js?v=7';
 
 const src = (f) => fs.readFileSync(new URL('../src/' + f + '.js', import.meta.url), 'utf8');
 // (what a file that draws exports as plain sums, read out of it without three.js)
