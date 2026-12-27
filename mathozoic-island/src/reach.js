@@ -15,7 +15,7 @@
 //   offBoots(piece, at)                        a rolling piece of stone is stopped at someone's boots
 import { inside } from '../../labs/dino/walk.js?v=5';
 import { RULES } from './rules.js?v=10';
-import { ITEMS } from '../../labs/holo-ui/logic.js?v=7';
+import { ITEMS } from '../../labs/holo-ui/logic.js?v=8';
 import './goods.js?v=3';
 import { isSown } from '../../labs/dino/gather.js?v=5';
 

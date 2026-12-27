@@ -504,6 +504,16 @@ tower, `rules_things.js` `alarm`, while it has power), `true` everyone near you,
 Anything made but the first axe, anything built but a fence of logs or stones.
 Animals that do more about people than look up at them.
 
+## Weapons
+
+`weapons.js` is one system (a line in `systems.js`); every number is in `rules_weapons.js`, stand-ins till the game's maker says. On Friendly nothing is aimed at anybody and no weapon is offered (`batch.js` `UNOFFERED`).
+- `wield.js` how the body holds and moves them, laid over the grip (`labs/holo-ui/grip.js`): bow, spear raised and thrown, the stab, rifle and its bolt, gauss gun, the ballista's two grips. `STANCE` where feet, chest and head go, `TIMES` how long each move takes
+- `flight.js` what flies, as plain sums: it falls exactly 1 m in so many metres, as its question says. `stuck.js` what stays where it struck, the glint, the trail. What it does to an animal is `isle.hit` (`labs/dino/minding.js`)
+- `sight.js` the lines of light while you aim, and the row of what you have. `aimsum.js` the questions (no page needed), `aimpics.js` their pictures
+- What a small animal brought down gives is `hunted.js`; a campfire roasts it (`campfire.js`)
+- `ballista.js` a building like any other (`stations.js`); his model in pieces that move is `assets/built/ballista.glb`, made by one script from the model as he sent it
+- For other systems, `G.of.weapons`: `thrust({ x, y, z }, on)` a stab with both hands at one spot (a fish), never at an animal, on Friendly too; `aiming`; `charge` `{ left, most }` of the gauss gun or null, `fill()`; `stop()`; `ball.job` somebody stands at a ballista
+- To look at it: `?at=out&quick&give=spear:1,bow:1,arrow:20&scare=adventure&built=ballista:4:20`; `&aimkind=above` holds one kind of question (`count`, `marks`, `steps`, `tens`, `left`, `reach`, `above`, `clicks`, `charge`, `cm`, `part`, `table`, `between`)
 ## Your partner, asked for help
 
 O anywhere, E beside them, or a tap on the marker over them: a small sheet of light with what can be asked. They answer aloud and go, with their own hands, until told otherwise; the marker says what they are at.

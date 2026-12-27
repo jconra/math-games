@@ -1,0 +1,36 @@
+// THE WEAPONS: every number of theirs, plain data. All of it a STAND-IN until the game's maker says, but for what is his own: spear, axe, bow, rifle, gauss gun, each better than the last; none wears out; the gauss gun "once you
+// get power"; "I think it could be possible to kill it. Maybe you would need a ballista."; hunting and aiming on Adventure and Scary only.
+// harm: in the points of labs/ecosystem-rt/mindrules.js (a raptor has 40, a Triceratops about 420, a T. rex about 550; under 0.7 of it one runs, under 0.35 it limps off for good).
+//   per       what flies falls 1 m in so many metres: the sum on the card, and the very path it flies (flight.js). 0: it does not fall
+//   reach     metres it can be shot, and still does something;  sure: as far as it is worth trying (the easier questions speak of it)
+//   ammo      what one shot takes out of the pack, or null: `charge`: so many shots in it, filled at the power board
+export const WEAPONS = {
+  spear: { name: 'Spear', way: 'spear', harm: 15, per: 5, reach: 26, sure: 15, thick: 0.03, ammo: null, thrown: true, sound: 'spear', lands: 'arrow lands', zoom: 0.86 },
+  bow: { name: 'Bow', way: 'bow', harm: 20, per: 20, reach: 110, sure: 60, thick: 0.02, ammo: 'arrow', sticks: 'arrow', sound: 'bow', lands: 'arrow lands', zoom: 0.8 },
+  rifle: { name: 'Rifle', way: 'rifle', harm: 62, per: 100, reach: 300, sure: 200, thick: 0.02, ammo: 'round', sound: 'rifle', zoom: 0.55 },
+  gauss: { name: 'Gauss gun', way: 'gauss', harm: 112, per: 0, reach: 400, sure: 300, thick: 0.05, ammo: null, charge: 12, sound: 'gauss', zoom: 0.55 },
+};
+// a stab with both hands: harm, how far before your middle its point comes (metres), and how far to either side it still meets something
+export const STAB = { harm: 15, long: 2.35, wide: 0.55 };
+// two hits send a T. rex limping off for good, three bring it down
+// the gauss gun at the power board ("the gauss gun needs the base's power"): how near you stand, metres; how much power the base must have to spare; seconds for each shot
+export const GAUSS = { near: 2.6, needs: 1, each: 0.55 };          // STAND-INS
+export const BALLISTA = { harm: 195, push: 1.5, per: 0, speed: 46, reach: 150, thick: 0.08, reload: 3.4, low: -4, high: 26, turn: 0.7, raise: 0.3 };
+export const AIM = {
+  sight: 'A',                                  // STAND-IN (?sight=): 'A' a dot, marks a metre apart under it, how far it is; 'B' a ring, nothing written; 'C' the way it will fly in dots of light
+  walk: 1.15,                                  // (metres a second on foot while you aim)
+  far: 0.62,                                   // (how near behind you the camera comes: a share of its distance on foot)
+  cone: 0.075, look: 160,                      // (what you aim at: the animal nearest the middle of the sight, so far to a side of it at most (radians) and so far off (metres))
+  every: 75, calm: 0.9,                        // (seconds from one question to the next at the least; and it is asked once the sight has been on one that has not seen you for so long)
+  threat: 16, lost: 3,                         // (metres: one that means you, nearer than this, puts the card away; seconds the right answer waits for the animal to come back into the sight)
+  frees: 9,                                    // (seconds the weapon stays up by itself after the card, so that the answer can be used)
+  touch: 0.2,                                  // (a thumb held on the button so long takes aim; let go before that: a stab, or nothing)
+  tells: 3,                                    // (how often "hold the right button" is said when a weapon is taken in hand)
+};
+// what lies about: how many arrows stay where they stuck (a dial: quality.js), how near one is picked up, how long an arrow's line of light is
+export const STUCK = { most: [6, 14, 30], reach: 1.7, glint: 7 };
+export const TRAIL = [0, 0.5, 1];
+// how far off a shot is heard by animals and frightens them (metres)
+export const LOUD = { rifle: 60, gauss: 25, ballista: 30 };
+// the ballista's own table of angles, painted on its side: how high it is raised for so many metres (round numbers of its true flight, flight.js angleFor)
+export const TABLE = { from: 20, step: 20, to: 120 };

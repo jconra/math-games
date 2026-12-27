@@ -12,7 +12,7 @@ import { ITEMS } from './goods.js?v=3';
 import { PIECES } from '../../labs/holo-ui/things.js?v=3';
 import * as THREE from 'three';
 
-Object.assign(SHADE, { rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', saddle: '#8fc4f0', bigsaddle: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', meat: '#9fc6f4', rifle: '#4a86d8', round: '#a8c8ff', circsaw: '#a6d0f4', gauss: '#70e0ff' });
+Object.assign(SHADE, { fig: '#86b4ff', rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', saddle: '#8fc4f0', bigsaddle: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', meat: '#9fc6f4', rifle: '#4a86d8', round: '#a8c8ff', circsaw: '#a6d0f4', gauss: '#70e0ff' });
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
 
 // ── what they are put together from ──

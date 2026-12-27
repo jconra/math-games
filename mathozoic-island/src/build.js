@@ -7,7 +7,7 @@
 //   gather.js asks it (gather.more): B.here(p, out) what is here to use, B.sign(t, S), B.use(t), B.before(dt, out, push), B.mate(dt), B.busy        B.update(dt) each frame on foot; B.stop()
 // THE SUM is plans.js's: a piece costs what the fence's own sum goes up by, so the wood that goes is the wood the plan said, to the log.
 import * as THREE from 'three';
-import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=7';
+import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=8';
 import { ItemView } from '../../labs/holo-ui/items.js?v=5';
 import { inside } from '../../labs/dino/walk.js?v=5';
 import { RULES } from './rules.js?v=10';
@@ -19,8 +19,8 @@ import { makeThrough } from './through.js?v=2';
 import { makeGates } from './gates.js?v=1';
 import { handy } from './plans.js?v=3';
 import { WORTH } from './rules_things.js?v=3';
-import { LOOKS as MADE, LOGS, COURSES } from '../../labs/dino/fence.js?v=3';
-import './fencepics.js?v=2';
+import { LOOKS as MADE, LOGS, COURSES } from '../../labs/dino/fence.js?v=4';
+import './fencepics.js?v=3';
 import './goodslook.js?v=3';
 
 // a piece's own moments (labs/dino/fencework.js: a post is down 0.3 s after it is asked for, the rails after it, the topmost last), seconds; FLY: a log's way over to it; CLEAR: how far off its line everyone

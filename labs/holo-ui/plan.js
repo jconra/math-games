@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { Panel, HU, LIGHT } from './holo.js?v=5';
 import { drawFrame, drawButton, glow, outline, INK } from './frame.js?v=1';
 import { write, widthOf, fitted } from './type.js?v=3';
-import { fence, sides, long, postsAlong, snap } from './logic.js?v=7';
+import { fence, sides, long, postsAlong, snap } from './logic.js?v=8';
 
 const UP = 1.25, RAILS = [0.35, 0.75, 1.12], metres = (v) => v.toFixed(1) + ' m';
 // how a piece of light is shown: standing in the plan; the side at the pointer, not yet put down; one that cannot stand where it is, a deeper blue and broken;

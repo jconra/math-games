@@ -6,8 +6,8 @@
 //   M.keys(), M.before(dt, o, push), M.step(dt)
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=7';
-import { Body, MeshoptDecoder } from '../../labs/dino/bodies.js?v=19';
+import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=8';
+import { Body, MeshoptDecoder } from '../../labs/dino/bodies.js?v=20';
 import { things, inside } from '../../labs/dino/walk.js?v=5';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { SEATS, PACKS, RIDE, TAME } from './rules_tame.js?v=2';
