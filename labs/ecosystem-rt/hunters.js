@@ -98,7 +98,7 @@ function guards(sim, a, m, tick, due) {
   m.foe = b; const d = dist(a, b.x, b.y), F = sim.world.fence, gap = (a.len + b.len) / 2 + G.near; m.lx = b.x; m.ly = b.y; m.v = a.walk * 1.9; m.free = true;
   // (as far toward it as there is no fence between: at the wall it stands and roars over it)
   let k = Math.max(0, d - gap); if (F !== null) while (k > 0.5 && F.crosses(a.x, a.y, a.x + (b.x - a.x) / d * (k + a.len / 2), a.y + (b.y - a.y) / d * (k + a.len / 2))) k -= 1; m.sx = a.x + (b.x - a.x) / d * k; m.sy = a.y + (b.y - a.y) / d * k;
-  if (k <= 0.6 || due || (a.noWayT > tick - 3 && tick - m.at > secs(1))) { if (d < G.carries + gap) { m.free = false; m.roared = false; phase(sim, a, 'roars', G.roar); return holds(sim, a, CALLING); } if (due) { m.metAt = tick; m.foe = null; end(sim, a); return undefined; } }
+  if (k <= 0.6 || due || (a.noWayT > tick - 3 && tick - m.at > secs(1))) { if (d < G.carries + (a.len + b.len) / 2 /* (they hear it; till then it stands there and looks at them) */) { m.free = false; m.roared = false; phase(sim, a, 'roars', G.roar); return holds(sim, a, CALLING); } if (due) { m.metAt = tick; m.foe = null; end(sim, a); return undefined; } }
   return holds(sim, a, FOLLOW);
 }
 // ---- and the step itself ----

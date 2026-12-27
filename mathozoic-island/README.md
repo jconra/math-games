@@ -171,6 +171,9 @@ you and the thing you work on, never over your head and hands, at every station 
 - **Sounds** are the Sound Lab's, each on the frame its action shows (`sounds.js` `SOUNDS`, its table's own distances): the crack is cut as the
   tree lands, the ring's as the key is let go. The slides have a few of their own (`STAGE.sounds`: made by `start.js` straight after the first picture, never
   before it; `main.js` goes on with the same ones)
+- **Sounds that go on** (`sounds.keep(id, name, { at, k, values: { speed } })`, asked for each frame): a canoe's bottom on the bank and the water along it, a torch, a campfire, the turret's motor, a hanging bridge. `speed`, 0 to 1, is how fast the thing
+  goes at that moment (the flame's flutter, the motor's pitch), so the sound follows the picture and stops with it. A name the lab has no patch for yet is passed over in silence, in `play` and in `keep`
+- **A sound with its weight inside it** is asked for that much earlier: the turret's push 0.19 s before its rings (`turret.js` `DRAWS`), a big animal lying down 0.32 s before its body is on the ground. What is underfoot is `surfaceOf` (`feet.js`): `boards: 'hanging'` is a bridge that gives under you
 
 `__game.gather` in the console: `job` (what you are at), `near` and `sign`, `felled` (what is down and not yet taken), `math` (true, false),
 `stands(thing)` where you would stand for it, `letGo()`.
@@ -196,7 +199,7 @@ has been pushed open (`main.js` `crafting`, one block), as the planning is. Ever
 
 ### What else is made by hand
 
-An axe, a pick, a spear and a rope, all down on one knee: the page "Make" beside "Carrying" shows each with its parts, and C with the pack shut makes the last one again or the first that can be made. The
+An axe, a pick, a spear, a rope and a torch, all down on one knee: the page "Make" beside "Carrying" shows each with its parts, and C with the pack shut makes the last one again or the first that can be made. The
 tools are the game's maker's own models (`labs/holo-ui/histools.js`); how each is held is `held.js`, how each looks as a wire in a slot `goodslook.js`.
 
 ## Digging ore
@@ -261,7 +264,8 @@ part is in `rules_tame.js`, most of them stand-ins. It is one of the systems (`s
 - `tread.js` when an animal's feet come down, from the clip it is drawn in, at any speed: the one you ride and a baby at your heels are heard by it. Plain sums with tests
 - `mount.js` the saddles and riding. `steps()` is where it goes, plain sums with tests: its own walk, 0.85 of its own top speed, never where it could not walk, stopped by trunks, walls and fences, and finding its own way round them (`RIDE.looks`). You
   sit on the saddle as its body is posed for that very picture. The view (`RIDE.back`, `lift`, `tilt`) stands higher than behind you on foot, so that over its hips you see yourself from the waist up; it stays at its side
-  while you climb, and comes round behind as you sit down
+  while you climb, and comes round behind as you sit down. On a tall one it stands as high as your own head (the last of `lift`). A long-neck's saddle stands on an arch that is not in the middle of its model
+  (`SADDLES` `arch`): the arch goes over the backbone, by its width over the back (`girth`), and `SEATS` says where along the back all four of its feet are on the skin
 - `getup.js` getting on and off, plain arithmetic: to its side by the saddle, hands on it, a foot up, the leg over behind; a tall one by a rope ladder let down for it. `planUp()`, `poseUp()`, `ladderOf()`; `tests/getup.test.mjs`.
 - `beastpack.js` what it carries: the crates' own board (`crates.js` `S.crate.guest(c)`) with its pack in it, and packs or logs on its back (`LOAD.looks`: at its sides, or one big one on top)
 
@@ -276,6 +280,7 @@ A meat eater is won over by meat or fish, in place of berries. What it does is t
 - **On Adventure and Scary** it must be asleep first: sleeping darts (`weapons.js`; so many by its weight, `labs/dino/darts.js`), each of which makes it slower, till with the last it lies down by itself (out of the water first).
   It sleeps two minutes. E beside its nose lays the meat there; it smells it, waits till you have stepped back, gets up, eats, looks at you and goes its way. From then on this one never has you in mind, and takes its next
   meals awake: a small one (up to `HUNTER.byHand` kilos) from your hand, as a plant eater its berries (`tame.js`), a big one from the ground before you. So many meals by its weight (raptor 3, the biggest 6), and it is yours.
+  It is that from the last bite, whatever you do then: with the sum put away, or walked off from, or gone before it had eaten, you are told so where you are, and it comes to you (`tame.js` `alone()`, up to `HUNTER.joins` metres).
 - **On Friendly** no dart does anything, and any hunter takes meat or fish from you as it is.
 - **Yours** it has a name, a card, food and water like the others, eats of the meat in the trough (`trough.js`: up to twelve pieces, beside the berries), and hunts nobody of yours. By night it goes to meet what comes to
   the wall, as near as the wall lets it, and roars, and they run. The big ones carry the maker's saddle (`SEATS`); a raptor is too light to be ridden (`RIDE.least`), and a Spinosaurus has its sail where you would sit.
@@ -513,6 +518,13 @@ his own, 4.9 m long here (`assets/built/canoe.glb`); the paddles are made in cod
 - **A light at night** that falls on ground, plants, walls, people and rain, and stops at a wall: `G.of.defence?.lamps.put(id, { x, y, z, reach, power, colour, dir, half })`, `take(id)`, `q.k` its strength each frame
   (`labs/dino/lamps.js`). No light of three.js is added, so no program is made again; how many at once is the dial `lamps` (2, 4, 6), the ones nearest the eye
 - `on(fn)`: `{ what: 'alarm', side, H }`, `{ what: 'spark', id, piece }`, `{ what: 'sonic', b, ids }`. `live(piece)`: has the wire there power. `high(P)`: how high over the ground somebody stands on the lookout, or 0
+- **The torch** (`torch.js`; what it does second by second and its sums, plain, `torchsum.js`): one stick, two vines, by hand. It is held in the LEFT hand (`carry.left`, `people.inLeft`), so the right hand's tool stays where it is; its number
+  key takes it out burning and puts it away. While both hands work (axe, pick, bow, making, a page) it stands in the ground beside you, and the axe waits for that (`grip.waits`); then it is taken up again, or comes to you once you have walked off. Another
+  thing that needs the left hand: it asks `carry.grip.busy`, `moves.hold` and `gather.more[].arms`, `both()` there. Not indoors, riding, hurt or in deep water. Hunters keep 4.5 m off it half of the time. Your partner carries a second one by night. Its light is
+  one of the `lamps`; a lamp that is carried has its shadows worked out again every 10 cm, at most some 16 times a second
+- **A wild animal inside when the wall closes** walks along it, stops, looks out, calls, keeps off people, never starves (a plant eater gets hungry enough to take food from you, no further), and leaves by the first gate that is open and wide enough for it, or where a piece is down (the simulation's:
+  `labs/ecosystem-rt/people.js`, SHUT IN). `shutin.js`: it is on the map while it is inside, and after 40 s your partner says so once ("check the map", with "A raptor is shut in" over them). A hunter that is hungry for somebody it can get at goes by its own rules first. A raptor of a pack that is walled in as its hole is mended counts too, once the pack is sent home.
+  Whoever asks whether a hunter is about (cot, lookout, campfire, tower, turret) asks `free.js`: not one shut in, asleep of a dart, or yours
 - Told to keep watch, your partner climbs the lookout if there is one (`jobs.js` asks `lookout.watch(dt)`); given another order up there they come down first (`orders.js` asks `lookout.down(dt)`)
 - **A floor up in the air** for people to walk on: `ways.deck` (`stops.js`), `{ move(pos, dx, dz), at(P) }`
 - The wire is `wire1`, `wire2` ... on the power board, ten pieces each: when there is too little the last goes dark first, and what was behind it is only wood again
