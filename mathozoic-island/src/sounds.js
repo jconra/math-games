@@ -45,7 +45,7 @@ export const SOUNDS = {
   dig: { patch: 'DINO — PICK IN ROCK', ...wild(5, 120) }, 'ore loose': { patch: 'DINO — ORE COMES LOOSE', ...wild(4, 60) }, 'stone laid': { patch: 'DINO — STONE LAID', ...wild(4, 70) }, 'log set': { patch: 'DINO — LOG SET', ...wild(4, 90) }, 'thing rises': { patch: 'DINO — BUILDING RISES', ...wild(5, 60) },
   'bench knock': { patch: 'DINO — BENCH KNOCK', ...wild(4, 60) }, saw: { patch: 'DINO — SAW STROKE', ...wild(4, 60) }, 'crate opens': { patch: 'DINO — CRATE OPENS', ...wild(2, 20) }, 'crate shuts': { patch: 'DINO — CRATE SHUTS', ...wild(2, 20) },
   'smelter burns': { patch: 'DINO — SMELTER BURNS', ...going(3, 45) }, 'bar done': { patch: 'DINO — BAR DONE', ...wild(3, 40) }, prints: { patch: 'DINO — FABRICATOR PRINTS', ...going(2, 25) }, printed: { patch: 'DINO — THING PRINTED', ...wild(2, 25) },
-  'light set': { patch: 'DINO — LIGHT SET', ...light, tone: true, wild: true }, 'still drips': { patch: 'DINO — STILL DRIPS', ...going(2.5, 18) },
+  'light set': { patch: 'DINO — LIGHT SET', ...light, tone: true, wild: true }, 'still drips': { patch: 'DINO — STILL DRIPS', ...going(4, 18) },
   // power (power.js): the crank and the wheel where they turn, the lab coming back
   crank: { patch: 'DINO — CRANK TURNS', ...going(2, 30) }, 'wheel turns': { patch: 'DINO — WATER WHEEL', ...going(5, 80) }, 'power on': { patch: 'DINO — POWER COMES ON', g: 1, echo: 0.3, later: true, wild: true }, 'power off': { patch: 'DINO — POWER GOES OFF', g: 1, echo: 0.3, later: true, wild: true }, switch: { patch: 'DINO — SWITCH', ...wild(2, 15) }, 'lab hums': { patch: 'DINO — LAB HUMS', ...going(3, 18) },
   // the weather (weather.js): all round; the rain on the roof is what is heard of it inside
