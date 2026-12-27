@@ -25,6 +25,7 @@ import { pockets } from './pens.js?v=2';
 import { sideOf } from './reach.js?v=11';
 import { askBuild, holds, moved } from './stationsum.js?v=4';
 import { list as said, word, many } from './say.js?v=3';
+import { met } from './way.js?v=1';
 import { lightOf, rising, footOn } from './glow.js?v=1';
 import { makePlacing } from './placing.js?v=3';
 import { makeStation } from './station.js?v=5';
@@ -151,10 +152,12 @@ export async function make(G) {
     // (all of it is in: everyone steps off its ground first. Opened again like this, it goes up at once)
     if (!high && full(b) && !b.air && apart(b, me.pos.x, me.pos.z) > 0.42 && apart(b, partner.pos.x, partner.pos.z) > 0.42 && !beast(b)) raise(b);
   }
-  function step(dt, high = false) { flights(dt); for (let i = soon.length; i--;) if ((soon[i][0] -= dt) <= 0) soon.splice(i, 1)[0][1](); if (over > 0 && (over -= dt) <= 0) gather.ask.ringOff(); if (J && J.state === 'last' && (J.t += dt) > 0.35) J = null; for (const b of recs.values()) one(b, dt, high); if (!high) for (const b of S.fixed) b.K.step?.(b, dt); }
+  // what this island has given you so far (once in your hands, a crate, or something that stands): what the Build page shows bright (way.js)
+  const had = new Set(G.had?.met || []); let counted = 0; const note = (L) => { for (const q of L) if (q) had.add(q.id || q); }, tally = () => { note(carry.inv.slots); for (const c of S.boxes()) note(c.box.slots); for (const b of recs.values()) if (b.built && b.K) note(Object.keys(b.K.of || {})); };
+  function step(dt, high = false) { if ((counted -= dt) <= 0) { counted = 0.5; tally(); } flights(dt); for (let i = soon.length; i--;) if ((soon[i][0] -= dt) <= 0) soon.splice(i, 1)[0][1](); if (over > 0 && (over -= dt) <= 0) gather.ask.ringOff(); if (J && J.state === 'last' && (J.t += dt) > 0.35) J = null; for (const b of recs.values()) one(b, dt, high); if (!high) for (const b of S.fixed) b.K.step?.(b, dt); }
 
   S = {
-    G, R, kind, kinds, recs, stores, all, can, place, move, away, fly, give, spend, crates, foot, full, dress, yard: (x, z) => yardOf([x, z]), spent(b) { recs.delete(b.id); undress(b); saved(); }, make1, lay, seatOf: seat, page: null, has: (id) => all(id).length > 0 || !!LAB[id], boxes: () => [], changed() {}, get job() { return J; }, get busy() { return !!S.page?.on; }, saved, play, oops, more,
+    G, R, kind, kinds, recs, stores, all, can, place, move, away, fly, give, spend, crates, foot, full, dress, yard: (x, z) => yardOf([x, z]), spent(b) { recs.delete(b.id); undress(b); saved(); }, make1, lay, seatOf: seat, page: null, has: (id) => all(id).length > 0 || !!LAB[id], got() { tally(); return met(had, S.has); }, boxes: () => [], changed() {}, get job() { return J; }, get busy() { return !!S.page?.on; }, saved, play, oops, more,
     // POWER: the units free now. Another system's (G.of.power.left()); ?power=5 for trying; none: 0
     power() { const t = G.address?.get('power'); const w = G.of.power?.left?.(); return w ?? (t == null ? 0 : Math.max(0, +t - S.draws())); }, draws: (b = null) => [...recs.values(), ...S.fixed].reduce((t, q) => t + ((!b || q === b) && q.built && q.K?.uses && q.data.runs ? q.K.uses : 0), 0), fixed: [], kept: G.had, watch,
     // (has it power: switched on at the power board, power.js; without that system, as many units free as it uses)
@@ -166,7 +169,7 @@ export async function make(G) {
     keys() { S.page?.keys?.(); S.crate?.keys(); }, step(dt) { step(dt); S.page?.step?.(dt); S.crate?.step(dt); }, above(dt) { placing.step(dt); step(dt, true); S.page?.above(dt); S.crate?.above(dt); },
     // P: the page, its question, a crate's hologram, a building being put up
     aside() { const was = !!J || !!S.page?.on || !!S.crate?.up; stop(); S.page?.stop(); S.crate?.away(); return was; }, draw(r) { S.crate?.draw(r); S.page?.draw?.(r); },
-    plain: () => ({ next, ...(S.fab && Object.keys(S.fab.data).length ? { fab: S.fab.data } : {}), list: [...recs.values()].map((b) => ({ id: b.id, kind: b.kind, x: +b.x.toFixed(3), z: +b.z.toFixed(3), turn: b.turn, ...(sum(b.put) && !b.built ? { put: b.put } : {}), ...(b.paid ? { paid: 1 } : {}), ...(b.built ? { built: 1 } : {}), ...(Object.keys(b.data).length ? { data: b.data } : {}) })) }),
+    plain: () => ({ next, ...(had.size ? { met: [...had] } : {}), ...(S.fab && Object.keys(S.fab.data).length ? { fab: S.fab.data } : {}), list: [...recs.values()].map((b) => ({ id: b.id, kind: b.kind, x: +b.x.toFixed(3), z: +b.z.toFixed(3), turn: b.turn, ...(sum(b.put) && !b.built ? { put: b.put } : {}), ...(b.paid ? { paid: 1 } : {}), ...(b.built ? { built: 1 } : {}), ...(Object.keys(b.data).length ? { data: b.data } : {}) })) }),
   };
   const placing = S.placing = makePlacing(S);
   // the first kinds

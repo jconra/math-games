@@ -372,6 +372,8 @@ sills, posts or stones that reach down to the slope (`labs/dino/built.js` `isle.
 
 - `stations.js` the system: what stands or is planned, its life, the stores, the light that carries things; `placing.js` the Build page (`base.js` `hang`), `spot.js` its words, its grid and its shape on a screen (`pageOf`: never shrunk; where not all kinds fit it has leaves); `kinds.js` the models, `glow.js` a
   thing as light, footprints, the rising; `rules_stations.js` every number nobody has decided
+- `way.js` which building comes when (`WAY`: a new kind needs its place in it), and which are bright on the Build page: what is made of things this island has already given you (`S.got()`), or of what can
+  be made of them; the others stand behind, dim, and say what they wait for
 - `stores.js` `S.stores.have(id, at)`, `.take({ id: n }, at)`, `.put(id, n, at)`: yours first, then the crates that count at `at` (inside the same fence; with none, within 25 m). `S.spend(of, at)` takes and shows it
 - `crates.js` 200 lb each; E opens one, E again puts all in, Esc or its x shuts it. `cratepage.js` its page, before your eyes and as large as the pack's (an animal's pack too). `station.js` the page every station shares, `batch.js` its sums, `stationsum.js` the questions; `works.js` the bench, the smelter, the still, the lab's fabricator
 
@@ -383,14 +385,14 @@ P is forgotten. `holds` is `true` while there must be no view from above at all 
 
 ### Adding a building
 
-1. A row in `rules_things.js` `BUILDINGS`: `{ name, foot: [wide, deep], of: { id: n }, after, uses, does }`. A figure of light: `goodslook.js` `BUILDLOOK[id]` (all of the table have one).
+1. A row in `rules_things.js` `BUILDINGS`: `{ name, foot: [wide, deep], of: { id: n }, after, uses, does }`. A figure of light: `goodslook.js` `BUILDLOOK[id]` (all of the table have one). Its place in the order of the way: `way.js` `WAY`.
 2. In your own system's `make(G)` (a line in `systems.js` after `stations`): `const S = G.of.stations; S.kind('crank', { tall: 1.2, model, at, step, sign, use })`. From then on it is in the Build page, placed, asked about, built,
    saved, taken down. Not in the page yet: `placed: false`.
 3. `model(foot)` gives an Object3D: y 0 is the level it sits at, x across, z deep, **its front toward +z**; `foot.ground(x, z)` is how far the ground lies under that (0 or less): legs go down to it. `load()`, a promise, if a file must
    come first. A mesh with `userData.noLight` is left out of its light; a shared geometry has `geometry.userData.kept`. `round: true` for a drum; `seat: 'middle'` for a low thing that lies with the slope.
    Not on the ground: `seat(b)` gives `{ y, low }`; `allows: ['water']` what must not stop it; `snaps([x, z])` the good place near there, `{ x, z, turn }` (a wheel along a river).
 4. `at(b, obj)` it stands (just built, or the game opened again): lamps, fires. `step(b, dt)` each frame. `gone(b)` it is taken down. `empty(b)` why it cannot be yet, in words, or what else comes back `{ id: n }`: what lies ready AND what was put in and is not finished (a station that works by itself: `holding(b.data)`, `src/batch.js`); it is asked once, then the building is gone. `can(foot)` why it cannot be placed there.
-5. `sign(b, T)`: `T.text` (a second line after `\n`), `T.dull` when it cannot be used, `T.at`; give `false` for no sign. `use(b)`: E or a tap. Leave both out and it is only looked at. `reach` metres.
+5. `sign(b, T)`: `T.text` (a second line after `\n`), `T.dull` when it cannot be used (then it only tells you something, and no key is drawn on it), `T.at`; give `false` for no sign. `use(b)`: E or a tap. Leave both out and it is only looked at. `reach` metres.
 6. `b.data` is yours, plain and small: it is in the save (`S.saved()` when it changed). `b.to(x, y, z)` a place of its own in the world, `b.turn` quarter turns, `b.obj` the model.
 7. It makes things: rows in `RECIPES` with `at: 'mine'`, then `makes: 'mine', by: 'hand'` (you put the blows in) or `by: 'time'`, `spot: [x, y, z]` where the thing is made, and `use: (b) => S.page.open(b)`. The page, the question, the stores are done. By hand: `stand: [x, z]` is where you stand; no tool goes further than the arm that holds it, and who has short arms leans in (`station.js` `lacks`, `rests`), so a `spot` too far back shows as short strokes, not as a hand beside its tool. A question of your own needs a kind at step 0 that fits any number (`stationsum.js` `tens`).
    The same thing may be made at two stations (a board: two from a log at the bench, three at the sawmill): each has its own row, and `recipe(id, at)` tells them apart. `src/sawmill.js` is the example of one that works by itself on power: what is seen is a sum of `b.data.t` alone (`millpose.js`), so it stands still without power and a save goes on in the middle of a cut.
