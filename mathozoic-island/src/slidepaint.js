@@ -52,8 +52,8 @@ export function makePainter({ make }) {
       if (S.waits && !st.ready) { const p = Math.floor(st.share * 100); text(p + '%', left, y0 + 300, 170, { bold: true }); }
     }
     // (the foot: what goes on, which slide this is, back)
-    const fy = H - 52, small = st.touch ? 54 : 40; text(`${st.nr} / ${st.of}`, W - left, fy, small, { c: L.foot || L.soft, align: 'right' });
-    if (!(S.waits && !st.ready) && !S.picks) text(S.choices ? (st.touch ? HINTS.chooseTouch : HINTS.choose) : st.touch ? HINTS.touch : HINTS.keys, W / 2, fy, small, { c: L.soft, align: 'center' });
+    const fy = H - 52, small = st.touch ? 54 : 40; if (st.of) text(`${st.nr} / ${st.of}`, W - left, fy, small, { c: L.foot || L.soft, align: 'right' });
+    if (!(S.waits && !st.ready) && !S.picks && !S.goes) text(S.choices ? (st.touch ? HINTS.chooseTouch : HINTS.choose) : st.touch ? HINTS.touch : HINTS.keys, W / 2, fy, small, { c: L.soft, align: 'center' });
     if (st.back ?? st.nr > 1) { arrow(g, left + 22, fy - 14, -1, L.soft); area('back', 0, H - 130, 240, 130); }
     return areas;
   }

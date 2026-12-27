@@ -52,7 +52,7 @@ export function makePicking({ P, rules, deck, camera, matrix, seat, next, back, 
         if (dt > 0) go.v = [...n.eye.map((x, i) => (x - was.eye[i]) / dt), wrap(n.yaw - was.yaw) / dt, (n.pitch - was.pitch) / dt, (n.fov - was.fov) / dt]; now = n; if (go.t >= go.secs) { now = state(b); go = null; }
       }
       put(now); const l = GOES.lamps[deck.slide.picks && cur.key !== 'seat' ? 0 : 1]; lamps += Math.sign(l - lamps) * Math.min(Math.abs(l - lamps), dt * 0.5);
-      if (T()) { T().lamps = lamps; eyeW.copy(camera.position); T().step(dt, { eye: eyeW, hide: (id) => id === cur.own, at: looksAt, turn: (id) => (cur.near === id && cur.turn) || 0 }); }
+      if (T()) { T().lamps = lamps; eyeW.copy(camera.position); T().step(dt, { eye: eyeW, hide: (id) => id === cur.own || !!cur.out?.includes(id), at: looksAt, turn: (id) => (cur.near === id && cur.turn) || 0 }); }
       G.tags?.step(dt, { P, eye: now.eye, fov: now.fov, W, H, on: !!deck.slide.picks && cur.key === 'all' && !P.near && (!go || go.t > go.secs * 0.5), head: (id) => T().head(id) });
       // (the views of everyone there are worked out before they are asked for, one a picture, while nothing else goes on: some take a few hundredths of a second)
       if (!go && quiet > 0.4 && can()) for (const id of [...rules.pick, 'chairs']) { const n = Object.keys(memo).length; if (id === 'chairs') rules.pick.find((q) => here(q) && (chairOf(q, w / h), Object.keys(memo).length > n)); else if (here(id)) nearTo(id, w / h); if (Object.keys(memo).length > n) break; }

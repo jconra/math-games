@@ -1,0 +1,13 @@
+// The talk, seen (src/talkview.js): whoever you are and whoever is with you, in a wide window and on a phone held upright, the one who speaks is in the picture while they do, and the view goes there slowly.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { bearing, headingFor, makeTalkView, TURNS } from '../src/talkview.js'; import { GETS_UP } from '../src/chairs.js'; import { CAST, faceOf } from '../src/cast.js'; import { RULES } from '../src/rules.js'; import { makeMeeting } from '../src/meeting.js'; import { SEATS } from '../../labs/wormhole/places.js';
+const at = (id) => { const p = faceOf(id, SEATS); return [p[0], p[2]]; }, M = makeMeeting(), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+for (const [w, h] of [[1920, 1080], [844, 390], [400, 860], [360, 800]]) test(`${w} by ${h}: the head researcher, the woman who reports and your partner are each seen while they speak`, () => {
+  const up = w < h, half = Math.tan((up ? 80 : 66) * Math.PI / 360) * w / h; for (const me of RULES.who.pick) for (const pa of RULES.who.pick) { if (pa === me) continue;
+    const v = { at: GETS_UP[CAST[me].seat].stand, back: 2.6 * (up ? 1 : 0.72), side: 0.52, half }, spots = { s1: at('s1'), s2: at('s2'), partner: at(pa) }, as = `${me} with ${pa}`; v.h = headingFor([[...spots.s1, 1], [...spots.s2, up ? 0.35 : 1]], v); const T = makeTalkView(), seen = {}; let was = 0;
+    for (let t = 0; t < M.secs; t += 1 / 60) { const n = M.at(t), next = n && n.into > n.beat.said + 0.3 ? M.beats[n.i + 1] || n.beat : n?.beat, d = T.step(1 / 60, next ? [spots[next.who]] : [spots.s1], v); assert.ok(Math.abs(d) <= TURNS.pace / 60 + 1e-9); assert.ok(Math.abs(d - was) < 0.0014, `${as}: a jerk of ${(d - was).toFixed(4)} at ${t.toFixed(2)}`); was = d; v.h = wrap(v.h + d); if (n && n.into < n.beat.said) { const b = bearing(spots[n.beat.who], v); (seen[n.i] ||= [0, 0])[1]++; if (b !== null && Math.abs(b) < 0.94) seen[n.i][0]++; } }
+    for (const [i, [a, b]] of Object.entries(seen)) assert.ok(a / b > (i === '3' && up ? 0.55 : 0.99), `${as}, line ${i}: seen ${(a / b * 100).toFixed(0)}% of it`); } });
+test('your own look round ends it, and one who is seen already does not move it', () => {
+  const v = { at: [2.5, -14.85], back: 1.87, side: 0.52, half: 1.15, h: 0 }; v.h = headingFor([[...at('s1'), 1], [...at('s2'), 1]], v); const T = makeTalkView(); for (let i = 0; i < 60; i++) assert.equal(T.step(1 / 60, [at('s1')], v), 0); T.stop(); assert.equal(T.step(1 / 60, [[-9, 0]], v), 0); assert.ok(T.over);
+  // (your own back is before nobody who speaks)
+  for (const id of ['s1', 's2']) { const b = bearing(at(id), v); assert.ok(b > (-v.side + 0.1) / v.back / v.half || b < (-v.side - 0.1) / v.back / v.half, id); }
+});

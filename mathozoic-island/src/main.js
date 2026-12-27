@@ -35,7 +35,7 @@ import { makeHands } from './hand.js?v=1';
 import { makeSlope } from './slope.js?v=1';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { makePeople, turnTo } from './people.js?v=7';
-import { makeView } from './view.js?v=3';
+import { makeView, VIEW } from './view.js?v=3'; import { CAM } from '../../pi-nebula/src/chase.js'; import { makeTalkView, headingFor } from './talkview.js?v=1';
 import { makeSigns } from './signs.js?v=5';
 import { makeSounds, throughDoor } from './sounds.js?v=9';
 import { makeFeet, surfaceOf } from './feet.js?v=2';
@@ -114,9 +114,12 @@ const v0 = new THREE.Vector3(), P3 = (p) => lab.at(p), planOf = (p) => { const q
 // (from the slides you both get up out of the chairs you were picked in instead, you as the talk begins, your partner as it ends: rising.js)
 // (what goes by who the two of you are, and in which chairs: laid out by seated(), below, and once more if somebody else is picked while the slides are still up: recast())
 let RISE = {}, SIDE = 1, way = null, guide = null, shades = null, meeting = null, opening = null; const up = (k) => !!RISE[k] && !RISE[k].done, STILL = { x: 0, y: 0, mag: 0 };
+const turner = makeTalkView(); let looked = 0; const spoken = (id, k = 1) => { const p = id === 'partner' ? (up('partner') && RISE.partner.sits ? partner.sitter.head : partner.pos) : people.seated.find((s) => s.id === id)?.head; return p ? [[...planOf(p), k]] : []; };
 const NEARER = 0.72, HEADOF = [1.75, 0, -11.4], ROUND = Math.PI + 0.5; function seated() {
   RISE = Object.fromEntries([['me', me], ['partner', partner]].map(([k, P]) => [k, P.sitter ? makeRising({ P, people, ways, at: P3, heading: (h) => lab.heading(h), seat: CAST[P.id].seat, stands: P === me }) : null]));
-  if (!RISE.me) me.place(P3([2.65, 0, -14.55]), lab.heading(-0.95)); if (!RISE.partner) partner.place(P3(HEADOF), lab.heading(ROUND)); SIDE = RISE.me ? RISE.me.side : 1; view.snap(RISE.me ? RISE.me.stand : me.pos, lab.heading(SIDE * (upright() ? -0.62 : -0.98))); view.chase.zoom = upright() ? 1 : NEARER;
+  if (!RISE.me) me.place(P3([2.65, 0, -14.55]), lab.heading(-0.95)); if (!RISE.partner) partner.place(P3(HEADOF), lab.heading(ROUND)); SIDE = RISE.me ? RISE.me.side : 1; view.chase.zoom = upright() ? 1 : NEARER; const stand = RISE.me ? RISE.me.stand : me.pos;
+  // (the two who speak first are in the picture: both, where it is wide enough)
+  view.snap(stand, lab.heading(headingFor([...spoken('s1'), ...spoken('s2', upright() ? 0.35 : 1)], { at: planOf(stand), back: CAM.dist * view.chase.zoom, side: VIEW.side[0] * 0.9, half: Math.tan(camera.fov * Math.PI / 360) * camera.aspect })));
   way = makeWay(roundOff([...(RISE.partner ? wayFrom(CAST[partner.id].seat).map(([x, z]) => flat(P3([x, 0, z]))) : [flat(partner.pos)]), ...places.way.slice(2, -1).map(flat), flat(P3([0, 0, 9]))], 0.9)); guide = makeGuide(way, { on: true, doors: lab.built.doors.map((d) => flat(P3([d.at[0], 0, d.at[1]]))).filter(([x, z]) => { const n = way.at(way.along(x, z)); return Math.hypot(n[0] - x, n[1] - z) < 0.5; }).map(([x, z]) => way.along(x, z)) });
   shades = new Map(people.all.map((c) => [c, makeShade(c, lab.lit)])); for (const c of people.all) shine(c, roomLight);
   meeting = makeMeeting({ lineSecs: (n) => sounds.secs(n) }); opening = makeOpening({ talkSecs: Q.has('quick') ? 1 : meeting.secs, lead: LEAD });
@@ -198,6 +201,12 @@ const whoAt = (id) => { if (id === me.id) id = 'you'; else if (id === partner.id
 // (can a point be seen by the camera, past the walls?)
 const inSight = (p) => { ray.copy(p).sub(camera.position); const l = ray.length(); return l < 0.5 || walls.reach(camera.position, ray.divideScalar(l), l) > l - 0.25; };
 let nearer = true, marked = false, late = 0, stood4 = 0, turned = null, lastBeat = null, nowBeat = null, saidLine = -1;
+// (the view turns to whoever speaks, and a moment ahead to who speaks next; then after your partner, till you set off. Your first look round ends it: talkview.js)
+function turnToTalk(dt, feet, look, move) {
+  if (!NEW || turner.over || held || covered) return; looked += Math.abs(look.dx) + Math.abs(look.dy); const st = opening.step; if (looked > 14 || (st !== 'talk' && st !== 'follow') || (st === 'follow' && move.mag > 0.1)) return turner.stop();
+  const now = going ? null : meeting.at(opening.t), next = now && now.into > now.beat.said + 0.3 ? meeting.beats[now.i + 1] || now.beat : now?.beat, who = going ? 'partner' : next?.who; if (!who) return;
+  view.yaw += turner.step(dt, spoken(who), { at: planOf(feet), h: view.yaw - lab.heading(0), back: view.back * (1 - view.k), side: view.side * (1 - view.k), half: Math.tan(camera.fov * Math.PI / 360) * camera.aspect });
+}
 function talk(dt) {
   const now = going ? null : meeting.at(opening.t); if (now && nowBeat && now.i !== nowBeat.i) lastBeat = nowBeat.beat; if (now) nowBeat = now;
   if (now && now.i !== saidLine) { saidLine = now.i; log.push({ t: +clock.toFixed(2), e: 'turn', who: now.beat.who, ms: performance.now() }); sounds.play(now.beat.line, { at: whoAt(now.beat.who) }); }
@@ -308,7 +317,8 @@ function step(dt, ext = null) {
   if (lab.S.after && !held) for (const P of [me, partner]) slope.on(dt, P, clamp((Math.hypot(P.pos.x - LANDED.x, P.pos.z - LANDED.z) - 12.6) / 1.2, 0, 1) * (P === me ? gather.flat : 1));
   // the door by hand
   if (leaf && lab.S.after) { leaf.speed = 1e3; leaf.hold = door.step(dt); }
-  view.update(dt, { feet: RISE.me ? RISE.me.seen(dt) : me.pos, y: me.drawnY, heading: up('me') ? RISE.me.faces : me.heading, speed: gather.busy || up('me') ? 0 : me.speed, look, zoom, people: [partner.pos], limit: shutting > 0 ? insideOnly : null }); ghost(me.c, view.body);
+  const feet = RISE.me ? RISE.me.seen(dt) : me.pos; turnToTalk(dt, feet, look, move);
+  view.update(dt, { feet, y: me.drawnY, heading: up('me') ? RISE.me.faces : me.heading, speed: gather.busy || up('me') ? 0 : me.speed, look, zoom, people: [partner.pos], limit: shutting > 0 ? insideOnly : null }); ghost(me.c, view.body);
   // the lab's own things and the experiment (under the white it stands still until the island has been drawn a few times: hold)
   const was = lab.S.after, w = held ? 0 : dt; white = lab.update(w, { eye: camera.position, people: going ? [me.pos, partner.pos] : [me.pos] }); if (!was && lab.S.after) landed(); if (white > 0 && !lab.S.after && !DO.flashed) { DO.flashed = true; sounds.cut(); sounds.play('flash'); }
   $('flash').style.display = white ? 'block' : 'none'; $('flash').style.opacity = white;
@@ -384,7 +394,7 @@ function drawHeld(dt) {
 // ── 8. everything drawn once behind the notice, then begin ──
 words('Turning on the lights'); await programs; mark('programs'); await leaves; step(0); let litFor = null; const first = () => { if (litFor !== lab.S.after || !STAGE.on) { litFor = lab.S.after; light(0, camera); isle?.show(false); } renderer.render(scene, camera); }; if (STAGE.on) await lab.warmSoon(first, turn); else lab.warm(first); carry.warm(renderer, () => renderer.render(scene, camera)); gather.warm(renderer); mark('warm');
 const from = Q.get('at'); if (from) await takeUpAt(from); else if (BACK) await goOn();
-const frame = () => (STAGE.on ? turn() : new Promise((r) => requestAnimationFrame(r)));      // (behind slides: what is drawn here must never come after their own picture)
+function frame() { return STAGE.on ? turn() : new Promise((r) => requestAnimationFrame(r)); }      // (behind slides: what is drawn here must never come after their own picture)
 async function takeUpAt(where) {
   going = true; const put = (P, p, h) => P.place(p.clone(), h); while (people.seated.length && where !== 'follow') people.leave(); if (where === 'follow') { opening.jump('follow'); return; }
   put(me, places.window.at, places.window.heading); put(partner, places.window.beside[0], places.window.heading); guide.done = arrive.done = true; view.snap(me.pos, me.heading); if (where === 'window') { opening.jump('window'); return; }
