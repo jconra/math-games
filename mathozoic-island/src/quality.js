@@ -29,6 +29,8 @@ export const POWERED = { name: 'wheelFine', label: 'Water wheels', about: 'How f
 export const WAY = { name: 'wayLines', label: 'The way home', about: 'The rooms that were sliced away, drawn in again in light while the way home is open: how far out.', steps: ['near the cut', 'all of them'], values: [17, 40], tiers: [0, 1, 1], step: 1, get value() { return WAY.values[WAY.step]; }, set(s) { WAY.step = Math.max(0, Math.min(1, Math.round(s))); } };
 // (the weapons', weapons.js: how many arrows stay where they stuck, and the thin line of light behind one that flies)
 export const ARROWS = { name: 'arrowsStay', label: 'Arrows that stay', about: 'How many arrows stay where they stuck, and the thin trail behind one that flies.', steps: ['a few, no trail', 'some, a short trail', 'many, a whole trail'], values: [0, 1, 2], tiers: [0, 1, 2], step: 1, get value() { return ARROWS.step; }, set(s) { ARROWS.step = Math.max(0, Math.min(2, Math.round(s))); } };
+// (the water's, fish.js: how many fish are seen by the bank you stand at; none anywhere else)
+export const SHOAL = { name: 'fishSeen', label: 'Fish by the bank', about: 'How many fish are seen in the water by the bank you stand at. There are none to be seen anywhere else.', steps: ['three', 'four', 'six'], values: [3, 4, 6], tiers: [0, 1, 2], step: 1, get value() { return SHOAL.values[SHOAL.step]; }, set(v) { SHOAL.step = Math.max(0, Math.min(2, Math.round(v))); } };
 // (the nights, danger.js: how many come at once. Two are a pack still)
 export const PACK = { name: 'nightPack', label: 'Hunters at the fence', about: 'How many raptors come to the fence at once, at the most. Each is a whole animal close by.', steps: ['two', 'three', 'four'], values: [2, 3, 4], tiers: [0, 1, 2], step: 2, get value() { return PACK.values[PACK.step]; }, set(s) { PACK.step = Math.max(0, Math.min(2, Math.round(s))); } };
 export const DIALS = {
@@ -55,13 +57,15 @@ export const DIALS = {
   loose: as(BUILT.loose), looseGlint: as(BUILT.looseGlint),
   // the base's power
   wheelFine: as(POWERED), arrowsStay: as(ARROWS),
+  // the water's fish
+  fishSeen: as(SHOAL),
   // the way home
   wayLines: as(WAY),
   // the nights
   nightPack: as(PACK),
 };
 // what to give up first: what is missed least at its head
-export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'wayLines', 'wheelFine', 'arrowsStay', 'baseFire', 'looseGlint', 'nightPack', 'rays', 'fenceFine', 'bark', 'soil', 'rain', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'loose', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
+export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'wayLines', 'wheelFine', 'arrowsStay', 'fishSeen', 'baseFire', 'looseGlint', 'nightPack', 'rays', 'fenceFine', 'bark', 'soil', 'rain', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'loose', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
 export const FAST = ['animals'];
 
 // WHEN THE SCENERY MAY CHANGE. now: { white (0 to 1), after (the experiment is over), inControl (you are in the control room), door (0 shut

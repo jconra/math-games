@@ -98,7 +98,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   function shut() { goal = null; K.close(); }
 
   // ── a tree while you carry no axe, a boulder or a place to dig while you carry no pick ──
-  const NEEDS = (t) => (t.kind === 'tree' ? 'axe' : 'pick');
+  const NEEDS = (t) => t.needs || (t.kind === 'tree' ? 'axe' : 'pick');          // (t.needs: another tool, for a thing of somebody else's: the spear for fish, fish.js)
   gather.bare = {
     sign(t, S) { const id = NEEDS(t), n = next(pack, CHOSEN.set, id), made = n.make && goesIn(pack, n.make); if (n.make) { S.text = made ? 'Make ' + AN(nameOf(n.make)) : FULL; S.dull = false; S.key = input.touch ? 'Tap' : 'E'; } else { S.dull = true; S.key = input.touch ? 'Tap' : 'E'; S.text = 'Needs ' + AN(nameOf(id)) + (CHOSEN.tells === 'A' ? (carry.A.W < 560 ? '\n' : ': ') + wants(pack, CHOSEN.set, id) : ''); } },
     use(t) { const n = next(pack, CHOSEN.set, NEEDS(t)); if (!n.make) return; if (!goesIn(pack, n.make)) { carry.room(); return; } start(n.make); },

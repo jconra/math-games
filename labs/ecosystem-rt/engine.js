@@ -20,6 +20,7 @@ import { loadLand } from './island.js?v=34';
 import { changeFence } from './fence.js?v=1';
 import { tellFolk, folkNow } from './tame.js?v=3';
 import { tellMind, mindsNow } from './people.js?v=1';
+import { tellFish } from './fishing.js?v=1';
 import { seaDie, seaCard, findAny, addFamily } from './sea.js?v=39';
 // (round fourteen: the species inside its kind an animal is, by name, for a kind that has several; '' for a kind of one)
 const formOf = (a) => { const F = SPECIES[a.k].forms; return F && F.length > 1 ? (F[a.form | 0] || F[0])[0] : ''; };
@@ -223,6 +224,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
     else if (m.type === 'fence') changeFence(sim, m);   // (a built fence's pieces put up and taken down, fence.js)
     else if (m.type === 'folk') tellFolk(sim, m);   // (where people are, the food they offer, what a tame one is asked: tame.js)
     else if (m.type === 'mind') tellMind(sim, m);   // (how scary it is, where people and the lab are, a pack called, a blow to one: people.js)
+    else if (m.type === 'fish') post({ type: 'fish', at: tellFish(sim, m) });   // (what people ask of the water's fish, and take of them: fishing.js)
     else if (m.type === 'sicken') { const a = sim.animals.find((x) => x.id === m.id); if (a) { a.immuneUntil = 0; sicken(sim, a); sim.note('A sickness was started by hand in a ' + sim.lines[a.lin].name); } }
     else if (m.type === 'bench') {
       // (for timing the lab: fill the map to `n` animals, in the starters' shares, and count the steps run in a few seconds)
