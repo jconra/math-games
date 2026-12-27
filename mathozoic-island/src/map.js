@@ -15,7 +15,7 @@
 //     A.animals                false; true: every dinosaur near you is on both; or a list of { x, z, r }: those within r metres of such a place (a tower that listens). What eats meat has a shape of its own
 //     had: plain() of another day; 'before': a save from before the map was dark; null: a new game
 //     isle(): the island, or null while there is none     out(): are you out (or have you been)     asking(): is a question's card up     place: { x, z, r } the lab
-import { makeMap, signOf } from '../../labs/holo-ui/map.js?v=10';
+import { makeMap, signOf } from '../../labs/holo-ui/map.js?v=11';
 import { RULES } from './rules.js?v=11';
 import { landSteps, marked, beasts, makeMarks, makeBeen, FADE } from './mapland.js?v=3';
 import { landAt } from '../../labs/holo-ui/maplogic.js?v=2';
@@ -44,7 +44,7 @@ export function makeIslandMap({ carry, input, canvas, renderer, view, me, partne
   function round(dt) { if (!been) return; if (may && (!stood || Math.hypot(me.pos.x - stood[0], me.pos.z - stood[1]) > STEP)) { stood = [me.pos.x, me.pos.z]; been.look(...stood, landAt(land.near, ...stood)[0]); } if (been.step(dt)) lit.needsUpdate = true; }
   // ── what is always on it, and what other parts of the game have marked ──
   // (your fences, a dot a post: at the large one's size a small bright outline. A save from before the map was dark knows the land round them)
-  function fenced(I) { posts.length = 0; const F = I.fence; if (!F) return; for (const id of F.runs()) for (const p of F.run(id).pieces) if (p.built) for (const [x, , z] of [p.a, p.b]) posts.push({ x, z, kind: 10, on: 1 }); if (had === 'before' && been) { for (const p of posts) been.known(p.x, p.z, rules.seen.round); had = null; lit.needsUpdate = true; } }
+  function fenced(I) { posts.length = 0; const F = I.fence; if (!F) return; for (const id of F.runs()) for (const p of F.run(id).pieces) if (p.built) for (const [x, , z] of [p.a, p.b]) posts.push({ x, z, kind: 10, on: 1 }); if (C.adds) posts.push(...C.adds()); /* (what another part has that lies there as a line does: bridge.js) */ if (had === 'before' && been) { for (const p of posts) been.known(p.x, p.z, rules.seen.round); had = null; lit.needsUpdate = true; } }
   function tamed(I) { const now = new Set(); for (const a of I.tame?.list?.() || []) if (a.tame) { now.add('tame ' + a.id); C.mark('tame ' + a.id, { x: a.x, z: a.z, kind: 'tame', name: a.name, quiet: true }); } for (const id of own.keys()) if (/^tame /.test(id) && own.get(id).mine && !now.has(id)) C.unmark(id); }
   function pin(dt) { const k = 1 - Math.exp(-dt * 7); pins.length = 0; for (const p of posts) pins.push(p); for (const [id, q] of own) { q.x += (q.tx - q.x) * k; q.z += (q.tz - q.z) * k; q.on = Math.max(0, Math.min(1, q.on + (q.gone ? -dt : dt) / FADE)); if (q.gone && !q.on) own.delete(id); else pins.push(q); } for (const q of wild.list) pins.push(q); }
   // (the marks a press can choose: the lab, your partner, and those of `own`)

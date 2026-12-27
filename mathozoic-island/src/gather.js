@@ -19,7 +19,7 @@
 import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { ITEMS, bestTool, swingsFor } from '../../labs/holo-ui/logic.js?v=9';
-import { makeAsk } from '../../labs/holo-ui/ask.js?v=7';
+import { makeAsk } from '../../labs/holo-ui/ask.js?v=8';
 import { besideOf, quicken, CUT, WAYS } from '../../labs/holo-ui/swing.js?v=3';
 import { piecesOf } from '../../labs/dino/boulders.js?v=7';
 import { shapes as stones } from '../../labs/dino/rock.js?v=3';

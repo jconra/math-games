@@ -120,7 +120,9 @@ export function dressing(c, A, { light = () => {} } = {}) {
       let own = nape ? 1 : 0; if (!nape) for (let j = 0; j < 4; j++) if (g0.attributes.skinIndex.getComponent(i, j) === i0) own += g0.attributes.skinWeight.getComponent(i, j); const f = 1 + (Math.min(1, most / r[2]) - 1) * Math.max(0, Math.min(1, (own - 0.35) / 0.4)); q.set(cx + (q.x - cx) * f, cy + (q.y - cy) * f, cz + (q.z - cz) * f); if (nape && q.z < -0.19) q.z += (-0.19 - q.z) * flat; q.applyMatrix4(to).toArray(P, i * 3); }          // (flat: the leather comes in to the neck there)
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.boundingSphere = g0.boundingSphere; g.boundingBox = g0.boundingBox; skull = { g0, g };
   }
-  function* readying(list) { const want = new Set(PIECES.filter((p) => list.includes(p))); for (const p of want) { make(p); yield; } if (want.has('kilt') && !p0) { yield* skirtSteps(); thick(); yield; p0 = true; near(); yield; } yield* underSteps(want); if (want.has('helmet')) yield* skullSteps(); }
+  function* readying(list) { const want = new Set(PIECES.filter((p) => list.includes(p))); for (const p of want) { make(p); yield; } if (want.has('kilt') && !p0) { yield* skirtSteps(); thick(); yield; p0 = true; near(); yield; } yield* underSteps(want); if (want.has('helmet')) yield* skullSteps(); if (want.has('bracers')) yield* underSteps(new Set(['bracers'])); }
+  // (your own hands and arms, arms.js, take the clothes as they are while f() runs: drawn in under the bracers only. The chest plate is not seen there, and the cloth drawn in under it leaves a jagged end at the shoulder)
+  function sleeves(f) { const g = suit.geometry; suit.geometry = under(new Set(on.has('bracers') ? ['bracers'] : [])); try { f(); } finally { suit.geometry = g; } }
 
   const hairs = () => [].concat(c.meshes.hair || []);
   function wear(list) {
@@ -159,5 +161,5 @@ export function dressing(c, A, { light = () => {} } = {}) {
   // (where a leg can not be cleared at all, high up at the hinge: where the least of it is in it)
   function clear(p, a, most) { let was = deep(p, a); if (was <= 0) return a; let hi = a, best = a, least = was; while (hi < most) { hi += 0.09; const d = deep(p, hi); if (d <= 0) { let lo = hi - 0.09; for (let i = 0; i < 4; i++) { const m = (lo + hi) / 2; if (deep(p, m) > 0) lo = m; else hi = m; } return hi; } if (d < least - 0.0015) { least = d; best = hi; } } return best; }
 
-  return { c, on, wear, readying, step, plates, thick, place, k, group: (p) => (on.has(p) ? made[p] : []), mats, base, free() { wear([]); for (const g of shapes.values()) if (g !== base.geo) { g.dispose(); } for (const m of Object.values(mats)) m.dispose(); for (const m of made.kilt || []) m.geometry.dispose(); } };
+  return { c, on, wear, readying, sleeves, step, plates, thick, place, k, group: (p) => (on.has(p) ? made[p] : []), mats, base, free() { wear([]); for (const g of shapes.values()) if (g !== base.geo) { g.dispose(); } for (const m of Object.values(mats)) m.dispose(); for (const m of made.kilt || []) m.geometry.dispose(); } };
 }

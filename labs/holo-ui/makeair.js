@@ -3,7 +3,7 @@
 // into the wire, each filling its own part. The right hand takes it out of the air, and the tree is there to be cut.
 //   (a fabricator: the same wire over its bed, the beam from its own store)
 import * as THREE from 'three';
-import { HU, LIGHT, HASH } from './holo.js?v=6';
+import { HU, LIGHT, HASH } from './holo.js?v=7';
 import { ItemView } from './items.js?v=6';
 import { Assembly } from './things.js?v=6';
 import { TOOLS } from './swing.js?v=3';

@@ -19,7 +19,7 @@ import { CAM } from '../../pi-nebula/src/chase.js';
 import { VIEW } from './view.js?v=5';
 import { ARROWS } from './quality.js?v=16';
 import { UNOFFERED } from './batch.js?v=5';
-import { toolMesh } from '../../labs/holo-ui/figure.js?v=4';
+import { toolMesh } from '../../labs/holo-ui/figure.js?v=5';
 import { hisTool, askHis } from '../../labs/holo-ui/histools.js?v=2';
 import { many, word } from './say.js?v=5';
 import { count, take, toolsIn } from '../../labs/holo-ui/logic.js?v=9';
