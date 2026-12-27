@@ -43,8 +43,8 @@ test('the save: sticks, vines and a sharp stone are kept, an old save opens with
   const old = tidy({ ...here, v: 1, inv: [['axe', 1], ['wood', 7]], hand: 'axe' }, RULES); assert.deepEqual(old.inv, [['axe', 1], ['wood', 7]]); assert.equal(old.hand, 'axe'); assert.deepEqual(tidy(here, RULES).inv, []);
 });
 test('the axe that was made is the game\'s stone axe: it cuts what the rules say, and the sharp stone cuts no tree', () => {
-  const s = pack([['axe', 1]]); assert.equal(bestTool(s, RULES.splits), 'axe'); assert.ok(!tooThick({ kind: 'tree', r: RULES.cuts.axe - 0.01 }, 'axe')); assert.ok(tooThick({ kind: 'tree', r: RULES.cuts.axe + 0.01 }, 'axe'));
-  assert.equal(RULES.make.sharp, null); assert.equal(bestTool(pack([['handaxe', 1]]), RULES.splits), null);
+  const s = pack([['axe', 1]]); assert.equal(bestTool(s, 'axe'), 'axe'); assert.equal(bestTool(s, RULES.splits), null, 'a boulder takes a pick'); assert.equal(bestTool(pack([['pick', 1], ['axe', 1]]), RULES.splits), 'pick'); assert.ok(!tooThick({ kind: 'tree', r: RULES.cuts.axe - 0.01 }, 'axe')); assert.ok(tooThick({ kind: 'tree', r: RULES.cuts.axe + 0.01 }, 'axe'));
+  assert.equal(RULES.make.sharp, null); for (const k of ['axe', RULES.splits]) assert.equal(bestTool(pack([['handaxe', 1]]), k), null);
 });
 test('the question when you make: about the very parts, at the step the child is on; one put away is the same when you come back, one answered is not asked again till the thing is made', () => {
   assert.equal(stepFor(0), 1); for (let i = 1; i < LADDER.length; i++) { assert.ok(LADDER[i].grade >= LADDER[i - 1].grade); assert.equal(LADDER[stepFor(LADDER[i].grade) - 1].grade, LADDER[i].grade); } assert.equal(stepFor(999), LADDER.length);

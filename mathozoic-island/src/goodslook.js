@@ -4,6 +4,7 @@
 //   BUILDLOOK[id]      a small drawing of light for each building (rules_things.js BUILDINGS), made the same way: new ItemView(id), or `id` handed to a Panel's items, as with any thing
 //   TOLD APART AS LINES, for whoever can't read yet: iron ore has lumps on it, copper ore rings, sulfur is all points; an iron bar is a plain bar, a copper one has its wire wound round it;
 //   the stone pick is tied on, the iron one has its iron collar; the first water wheel is spokes and paddles, the sawn one has two rims and buckets
+import './held.js?v=1';
 import { BUILD, HELD, SWAY, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=4';
 import { TOOLS } from '../../labs/holo-ui/swing.js?v=1';
 import { SHADE } from '../../labs/holo-ui/inventory.js?v=7';
@@ -134,20 +135,6 @@ export const BUILDLOOK = {
 Object.assign(BUILD, BUILDLOOK);
 
 // ── in the hand ── (what is there until his models have come, and if they never do)
-// (swing.js TOOLS says what each number is. The sizes are STAND-INS, and one thing decided them: his hafts are stout, and a hand must be able to close round one, so his picks and his hatchet are two feet
-// long in the hand and no more. The gauss gun is held by its own grip: its frame is turned so that the grip is the handle and the muzzle where a blade would be)
-const straight = (x = 0) => [[x, -0.5], [x, -0.2], [x, 0.12], [x, 0.47]];
-Object.assign(TOOLS, {
-  pick: { k: 0.68, way: 'pick', mid: straight(), edge: [0.459, 0.182], back: -0.416, high: 0.1, low: -0.34, carry: 0.07, thick: (y) => (y < -0.17 ? 0.05 : 0.045) },
-  ironpick: { k: 0.72, way: 'pick', mid: straight(), edge: [0.518, 0.274], back: -0.479, high: 0.12, low: -0.34, carry: 0.13, thick: (y) => (y < -0.17 ? 0.049 : 0.043) },
-  ironaxe: { k: 0.66, mid: straight(0.002), edge: [0.336, 0.342], back: -0.116, high: 0.02, low: -0.34, carry: 0.03, thick: (y) => (y < -0.17 ? 0.056 : 0.047) },
-  bow: { k: 1.12, mid: straight(-0.008), edge: [0.25, 0], back: -0.05, high: 0.1, low: -0.1, carry: 0, thick: () => 0.031 },
-  rifle: { k: 1.12, mid: straight(-0.012), edge: [-0.04, 0.5], back: -0.06, high: 0.1, low: -0.2, carry: 0.02, thick: () => 0.026 },
-  gauss: { k: 0.98, turned: true, mid: [[-0.245, -0.2], [-0.225, -0.14], [-0.21, -0.1], [-0.19, -0.03]], edge: [0.5, 0.05], back: -0.5, high: -0.06, low: -0.15, carry: -0.115, thick: () => 0.028 },
-});
-// (the spear: as his two sticks are; a rope is held by nobody, but it is made in the hand: a ring of turns, a unit a metre, the hand where the ring's side is)
-Object.assign(TOOLS.spear, { mid: straight(0.006), thick: () => 0.026 });
-TOOLS.rope = { k: 1, mid: straight(), edge: [0.3, 0], back: 0, high: 0.1, low: 0, carry: 0, thick: () => 0.028 };
 // ── put together by hand ── (labs/holo-ui/makehands.js HOW): the parts of each, in the order of its recipe's units
 PIECES.pick = PICKPARTS;
 const RING = 0.15, turnOf = (i) => (m) => { const pts = []; for (let j = 0; j <= 40; j++) { const a = j / 40 * TAU, b = (i + j / 40) * Math.PI / 2 + 0.8, r = RING + 0.0125 * Math.cos(b); pts.push(V(RING - Math.cos(a) * r, Math.sin(a) * r, 0.0125 * Math.sin(b))); } m.tube(pts, 0.011, 6, C.rope, { u: 1, v: 14, eu: 3, ev: 5 }); };
