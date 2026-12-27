@@ -5,8 +5,8 @@ export const MIND = {
   // WHO MINDS PEOPLE AT ALL, by kind. see: how far off it notices someone (metres); room: nearer than this it gives way when it wants nothing of you; spring: from how near it comes at you, at the most and the least;
   // slow, sneak: metres a second as it walks up and as it goes low; dash: as it comes at you; harm: what a blow takes of your 100; gap: metres it keeps from a fence it walks along
   hunters: {
-    raptor: { see: 38, room: 13, spring: [9, 4], slow: 1.35, sneak: 0.62, dash: 6.5, harm: [15, 20], push: 1.1, gap: 2.4, legs: [5, 9], stop: [2, 4.2] },
-    midhunter: { see: 46, room: 18, spring: [12, 6], slow: 1.3, sneak: 0.8, dash: 6, harm: [28, 36], push: 1.7, gap: 3, legs: [6, 11], stop: [2.5, 5] },
+    raptor: { see: 38, room: 13, spring: [9, 4], slow: 1.3, sneak: 0.45, dash: 6.5, harm: [15, 20], push: 1.1, gap: 2.4, legs: [5, 9], stop: [2, 4.2] },
+    midhunter: { see: 46, room: 18, spring: [12, 6], slow: 1.3, sneak: 0.7, dash: 6, harm: [28, 36], push: 1.7, gap: 3, legs: [6, 11], stop: [2.5, 5] },
     tyrant: { see: 60, room: 24, spring: [15, 8], slow: 1.2, sneak: 1.05, dash: 5, harm: [60, 60], push: 2.6, gap: 4.4, legs: [9, 15], stop: [4, 8] },
     // (it lives on fish: it never hunts anyone, and gives way as the others do)
     fisher: { see: 40, room: 18, spring: null, slow: 1.2, sneak: 0.9, dash: 4, harm: [30, 40], push: 2, gap: 3, legs: [6, 10], stop: [3, 5] },
@@ -33,8 +33,8 @@ export const MIND = {
   // A BLOW TO ONE OF THEM: how much one can take, in the points of what hits it, by its weight: a raptor of 50 kg has 40, a three-horn about 420, a Tyrannosaurus about 550. under `limps` of it, it limps and goes for good; under
   // `flees`, or struck at all when it is light, it runs
   life: { kg: 50, points: 40, power: 0.5 }, limps: 0.35, flees: 0.7, light: 0.12, run: [18, 40],
-  // frightened off: so long, at the least so far
-  off: { secs: 60, far: 45 },
+  // frightened off: so long, so far; one of a pack at the lab comes back so many times, and then goes home
+  off: { secs: 60, far: 45, most: 2 },
 };
 export const lifeOf = (kg) => MIND.life.points * Math.pow(Math.max(0.5, kg) / MIND.life.kg, MIND.life.power);
 // what it has in mind, by what it is at (people.js, a.mi.ph): the words a page is told
