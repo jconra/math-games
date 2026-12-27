@@ -42,7 +42,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   const you = { get x() { return me.pos.x; }, get y() { return me.pos.y; }, get z() { return me.pos.z; }, get yaw() { return me.heading; }, get root() { return me.c.root; }, get c() { return me.c; }, moves: me.moves, grip: carry.grip };
   const A = Object.create(carry.A, {
     front: { value: front }, hud: { value: hud }, ask: { value: ask }, own: { value: carry.own }, beam: { value: carry.beam }, tall: { get: () => carry.A.W < 700 && carry.A.H > carry.A.W }, math: { get: () => gather.math }, on: { value: { bar: true, mini: true } },
-    people: { value: { you, hold: (id) => carry.hold(id), wrist: (v) => me.c.bones.WristL.getWorldPosition(v), get inHand() { return carry.hand; } } },
+    people: { value: { you, hold: (id, at) => carry.hold(id, at), wrist: (v) => me.c.bones.WristL.getWorldPosition(v), get inHand() { return carry.hand; } } },
     // (facing: where the eyes behind you are, seen from you: three.js's own way of turning a camera)
     walk: { value: { stick: { x: 0, y: 0 }, get yaw() { return view.yaw + Math.PI; }, get first() { return view.own; }, goTo(x, z, at, then) { goal = { x, z, yaw: Math.atan2(at[0] - x, at[1] - z), then, t: 0, still: 0, from: [me.pos.x, me.pos.z, 0] }; }, stop() { goal = null; } } },
     chop: { value: { get cardOpen() { return ask.isOpen && !K?.asking; }, get busy() { return !!gather.job; }, chips: { burst(v, _, n) { isle.felled?.bits.puff({ at: [v.x, v.y, v.z], r: 0.04, n: 1, colour: [0.62, 0.6, 0.55], chips: n, chip: [0.6, 0.6, 0.58], ground: floor(v.x, v.z), push: 0.3 }); small(); } } } }, making: { value: null, writable: true },

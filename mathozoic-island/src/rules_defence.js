@@ -12,6 +12,16 @@ export const DEFENCE = {
     roast: { secs: 5, times: 2, berries: 5 },                             // something on a stick over it: so long, and it feeds so many times as much; berries go on so many at once
     sits: { from: 18.6, to: 23.5, near: 9, seat: 1.45 },                    // your partner sits down at it between these hours while you are so near; how far from its middle
   },
+  // ---- the torch ---- (in the left hand; metres and seconds. It does not burn down)
+  torch: {
+    light: { reach: 8, power: 18, colour: [1, 0.48, 0.16] },                // a good half of a campfire's light, going with you
+    rain: { light: 0.68, flame: 0.56, hiss: [1.6, 4.2] },                    // so much of its light and of its flame are left in the hardest rain; seconds between two hisses then
+    keeps: { r: 4.5, force: 0.5 },                                           // hunters keep so far off it, and only so much of the time (a campfire: 7, always)
+    grows: 0.3, catches: 0.7, out: 0.22,                                     // seconds: out of the fist and back; until it burns full; until it is out
+    sets: 0.42, quick: 0.2, reaches: 0.2, takes: 0.36,                       // seconds: put in the ground beside you, in a hurry (a bow is drawn), the hand down to it, up with it again
+    leaves: 1.7, near: 1.05,                                                 // you are so far from it: it goes out there and comes with you; from so near your hand takes it up again
+    mate: 2, dusk: [0.45, 0.3],                                              // so many in the pack, and your partner takes one too; how dark it is when they take it out, and when they put it by
+  },
   // ---- the floodlight ----
   flood: {
     tall: 4.4, tilt: 0.4,                                                  // metres from the ground to its lamp; how far down it looks (radians: its middle meets the ground some ten metres out)
