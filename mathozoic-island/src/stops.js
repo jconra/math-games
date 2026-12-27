@@ -34,7 +34,7 @@ export function alongside(poly, x, z, dx, dz) {
 }
 export function makeWays({ walls, land }) {
   // (what is near, asked once a frame for each place it is asked of)
-  let kept = []; const near = (L, x, z, more = 0) => { for (const k of kept) if (k.more === more && Math.hypot(k.x - x, k.z - z) < 1.5) return k; const n = L.near(x, z, OUT.round + 3 + more); n.animals = n.animals.filter((a) => a.id !== W.skip && !a.led); /* (the one you ride: mount.js; a baby at your heels gets out of your way by itself: heel.js) */ const s = things(n); n.animals.filter((a) => a.air < 2).forEach((a, i) => { s[n.trunks.length + i].top = a.y + Math.max(0.3, a.long * OUT.tall); }); const k = { x, z, more, shapes: s, sight: s.slice(n.trunks.length).filter((q) => !q.low) }; kept.push(k); return k; };
+  let kept = []; const near = (L, x, z, more = 0) => { for (const k of kept) if (k.more === more && Math.hypot(k.x - x, k.z - z) < 1.5) return k; const n = L.near(x, z, OUT.round + 3 + more); n.animals = n.animals.filter((a) => a.id !== W.skip && !a.led); /* (the one you ride: mount.js; a baby at your heels gets out of your way by itself: heel.js) */ const s = things(n); n.animals.filter((a) => a.air < 2).forEach((a, i) => { s[n.trunks.length + i].top = a.y + Math.max(0.3, a.long * OUT.tall); }); const k = { x, z, more, shapes: s, sight: s.slice(n.trunks.length).filter((q) => !q.low), view: s.slice(n.trunks.length + n.animals.filter((a) => a.air < 2).length).filter((q) => !q.low) }; kept.push(k); return k; };
   const W = Object.create(walls);
   // THE HEAD: the walls are felt up to a person's shoulders (pi-nebula/src/walls.js BODY.heights); a bar at the height of the eyes stops them too
   const head = (x, y, z) => { for (const h of OUT.head) { if (walls.solidAt(x, y + h, z)) return false; for (let i = 0; i < 6; i++) if (walls.solidAt(x + Math.cos(i * 1.047) * OUT.brow, y + h, z + Math.sin(i * 1.047) * OUT.brow)) return false; } return true; };
@@ -96,7 +96,9 @@ export function makeWays({ walls, land }) {
   // (walls and doors by themselves: the view weighs trunks and people its own way, behind.js)
   W.wallsOnly = (from, dir, len) => walls.reach(from, dir, len);
   // (never a trunk: the island takes one that stands between you and the view away whole, labs/dino/sight.js; and over a stump one sees)
-  W.behind = (x, z, more = 0) => { const L = land(); return L ? near(L, x, z, more).sight : []; };          // (more: metres farther round, for a view that stands farther back: riding)
+  W.behind = (x, z, more = 0) => { const L = land(); return L ? near(L, x, z, more)[L.past ? 'view' : 'sight'] : []; };          // (more: metres farther round, for a view that stands farther back: riding)
+  // (nor an animal: one between you and the view is seen through, and the view only does not stand in one, by its body as it is drawn: labs/dino/seethrough.js)
+  W.past = (head, dir, want) => land()?.past?.(head, dir, want) ?? want;
   W.ground = (x, z) => { const L = land(); return L ? L.heightAt(x, z) : -Infinity; };
   W.reach = (from, dir, len) => { let t = walls.reach(from, dir, len); const L = land(); if (!L) return t; for (const s of near(L, from.x, from.z).sight) t = Math.min(t, lineTo(s, from, dir, t)); return t; };
   // (a stump is as wide here as it is drawn, though your own feet get by with less: who looks for a way goes round it, not through its edge)
