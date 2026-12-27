@@ -3,7 +3,7 @@
 // "If health runs out, you wake in the lab's med bay, with some of what you carried dropped where you fell." Nobody dies, on any setting.
 //   const K = makeKnock(G, { spot, slept })      spot() -> { feet, heading, eye, look, mate, mateHeading }: where you wake, the world's (cot.js)       slept(how): everything is dark: what is to be done then, may give a promise
 //   K.push(from, much, fell)    a blow from { x, z }: you go back so far; fell: it was the last of your strength        K.sleep()   the eyes close by themselves (the cot at night)
-//   K.before(dt), K.step(dt)    each frame, as gather.js asks and after the view has moved       K.on 'hit', 'down', 'dark', 'wake', or ''     K.busy  the picture is not yours just now     K.edge(k) how dark the edges stay (0 to 1)
+//   K.before(dt), K.step(dt)    each frame, as gather.js asks and after the view has moved       K.on 'hit', 'down', 'dark', 'wake', or ''     K.busy  the picture is not yours just now     K.edge(k) how dark the edges stay (0 to 1)     K.clear(dt) nothing of it over the plan
 import * as THREE from 'three';
 import { DANGER } from './rules_danger.js?v=1';
 
@@ -51,6 +51,8 @@ export function makeKnock(G, { spot, slept = () => {} }) {
       }
       K.shut = shut; paint(clamp(Math.max(0.85 * ss(dark), low * (0.92 + 0.08 * Math.sin(t * 1.9)))), shut);
     },
+    // (up over the plan, danger.js above(): the edges lighten there and stay light; on foot again they are as they were)
+    clear(dt) { dark = Math.max(0, dark - dt / 1.5); low = Math.max(0, low - dt / 0.5); paint(clamp(Math.max(0.85 * ss(dark), low)), 0); },
     dispose() { page.remove(); },
   };
   return K;
