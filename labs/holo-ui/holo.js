@@ -140,16 +140,19 @@ export function makeCone({ depth = true, order = 18, soft = 1 } = {}) {
     } };
 }
 
-// a sign kept whole on the screen, however near its edge the thing it belongs to is (s: its metres a pixel)
+// a sign kept whole on the screen, however near its edge the thing it belongs to is (s: its metres a point of its own; on a low screen a sign is drawn larger, so that is more than a pixel)
 // (from the sides, and from the top: beside a big animal, on a low screen, its name stood half out of the picture)
-const IN = new THREE.Vector3(), RT = new THREE.Vector3();
+const IN = new THREE.Vector3(), RT = new THREE.Vector3(), soft = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 // what a page has in its screen's own corners (the small map, a thumb's buttons): [how many pixels wide, from how far down the screen (0 to 1)], or null. A sign that hangs as low as that stands beside it, not under it
-// top: what lies across the middle of its top just now (the storage bar): [half as wide, how far down it comes, pixels], or null. A sign that would be under it hangs below it
-export const EDGE = { left: null, right: null, top: null }, under = (T, off) => { if (!T) return 0; const k = Math.max(0, Math.min(1, (T[0] + 40 - off) / 40)); return T[1] * k * k * (3 - 2 * k); };
-const air = (e, low) => { if (!e) return 12; const k = Math.max(0, Math.min(1, (low - e[1] + 0.08) / 0.08)); return 12 + (e[0] - 4) * k * k * (3 - 2 * k); };
+// top: what lies across the middle of its top just now (the storage bar): [half as wide, how far down it comes, pixels], or null. A sign that would be under it hangs below it.   tall: how many pixels high the screen is
+export const EDGE = { left: null, right: null, top: null, tall: 0 };
 export function keepIn(P, camera, s) {
-  IN.copy(P.group.position).applyMatrix4(camera.matrixWorldInverse); if (IN.z > -0.3) return; const hh = -IN.z * Math.tan(camera.fov * Math.PI / 360), hw = hh * camera.aspect, low = 0.5 - (IN.y - P.h / 2 * s) / (2 * hh);
-  // (any of it to be seen: then all of it)
-  let x = IN.x; if (Math.abs(x) < Math.max(hw * 1.15, hw + P.w / 2 * s)) { const a = -hw + (P.w / 2 + air(EDGE.left, low)) * s, b = hw - (P.w / 2 + air(EDGE.right, low)) * s; x = a > b ? (a + b) / 2 : Math.max(a, Math.min(b, x)); P.group.position.addScaledVector(RT.set(1, 0, 0).applyQuaternion(camera.quaternion), x - IN.x); }
-  const top = hh - (P.h / 2 + 8 + under(EDGE.top, Math.abs(x) / s - P.w / 2)) * s; if (IN.y > top && IN.y < Math.max(hh * 1.15, hh + P.h / 2 * s)) P.group.position.addScaledVector(RT.set(0, 1, 0).applyQuaternion(camera.quaternion), top - IN.y);
+  IN.copy(P.group.position).applyMatrix4(camera.matrixWorldInverse); if (IN.z > -0.3) return; const hh = -IN.z * Math.tan(camera.fov * Math.PI / 360), hw = hh * camera.aspect, px = EDGE.tall ? 2 * hh / EDGE.tall : s, wide = P.w / 2 * s, high = P.h / 2 * s, T = EDGE.top;
+  const air = (e, low) => (e ? 12 * s + (e[0] * px - 4 * s) * soft((low - e[1] + 0.08) / 0.08) : 12 * s), seenAcross = Math.abs(IN.x) < Math.max(hw * 1.15, hw + wide), seenUp = IN.y < Math.max(hh * 1.15, hh + high);
+  // (any of it to be seen: then all of it. Twice over: one that hangs lower because of the bar has to keep clear of the corner it came down to as well)
+  let x = IN.x, y = IN.y; for (let n = 0; n < 2; n++) {
+    if (seenAcross) { const low = 0.5 - (y - high) / (2 * hh), a = -hw + wide + air(EDGE.left, low), b = hw - wide - air(EDGE.right, low); x = a > b ? (a + b) / 2 : Math.max(a, Math.min(b, IN.x)); }
+    const top = hh - high - 8 * s - (T ? T[1] * px * soft((T[0] + 40 - (Math.abs(x) - wide) / px) / 40) : 0); y = IN.y > top && seenUp ? top : IN.y;
+  }
+  P.group.position.addScaledVector(RT.set(1, 0, 0).applyQuaternion(camera.quaternion), x - IN.x).addScaledVector(RT.set(0, 1, 0).applyQuaternion(camera.quaternion), y - IN.y);
 }

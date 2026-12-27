@@ -232,7 +232,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     lying(dt);
     // the sign
     if ((looked -= dt) <= 0) { looked = LOOK; things.list = J || others() ? [] : here(); } const free = !J && !others() && !carry.open && !bend.on && !grip.busy && !wayOut && me.speed < 1.9; near = free ? inFront({ me: me.pos, yaw: view.yaw, things: things.list, shapes: ways.near(me.pos.x, me.pos.z).filter((s) => !s.site), was: near }) : null; G.sign = signOf(near);
-    view.over = grip.busy; carry.seen = view.own && !view.bodyShown && (grip.busy || bend.on || G.more.some((m) => m.arms)); arms.show(carry.seen); ask.update(dt, camera, { W, H, held: false, touch: input.touch, top: tall ? 64 : 0, tall }); carry.hung = [G.sign && G.signPanel, ask.ring, ask.card].map((P) => P && hungAt(P)).filter(Boolean); mouse();
+    view.over = grip.busy; carry.seen = view.own && !view.bodyShown && (grip.busy || bend.on || G.more.some((m) => m.arms)); arms.show(carry.seen); ask.update(dt, camera, { W, H, held: false, touch: input.touch, top: tall ? 64 : 0, tall }); carry.hung = [G.sign && G.signPanel, ask.ring, ask.card].map((P) => P && hungAt(P)).filter(Boolean); /* (and your partner's name, which only says where a line is written, never that it waits) */ carry.named = G.namePanel?.want ? hungAt(G.namePanel) : null; mouse();
     // (through your own eyes, unless you look elsewhere yourself: the head goes up to the question, down to the work, and after the tree as it goes over)
     if (view.own && performance.now() - input.lookedAt > 700) {
       let p = null, much = 0.72; if (wayOut && wayOut.h.state === 'falling') { const t = wayOut.t, o = falling(wayOut); p = [t.x + o[0], floor(t.x, t.z) + 1.5 + o[1], t.z + o[2]]; much = 0.6; } else if (J && J.T && J.state === 'work') p = [J.T.x + Math.sin(J.T.side) * J.T.radius, J.T.high, J.T.z + Math.cos(J.T.side) * J.T.radius]; else if (J && J.state === 'ask' && J.there) p = [J.t.x, me.pos.y + 1.45, J.t.z];
@@ -325,7 +325,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   // (for the save: every tree and stone begun, and how far: { id, swings, chops, done, b, side }; the one you are at as it is this moment)
   const kept = () => [...paid].map(([id, p]) => ({ id, ...p, done: J && J.t.id === id ? J.done : p.done })).filter((q) => q.chops || q.swings || q.done > 0);
   const G = {
-    math, ask, bend, front, begun: kept, sign: null, signPanel: null, felled, bites, before, update, mate, pressed, more: [], get held() { return held; }, get job() { return J; }, get near() { return near; }, get things() { return things.list; },
+    math, ask, bend, front, begun: kept, sign: null, signPanel: null, namePanel: null, felled, bites, before, update, mate, pressed, more: [], get held() { return held; }, get job() { return J; }, get near() { return near; }, get things() { return things.list; },
     get busy() { return !!J || grip.busy || bend.on || !!wayOut || others(); },
     // (busy with something the view from above has to wait for: being carried by one of your animals is not, it stands still with the island)
     get tied() { return !!J || grip.busy || bend.on || !!wayOut || G.more.some((m) => m.busy && !m.lifted); }, get working() { return grip.busy; },
