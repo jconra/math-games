@@ -40,3 +40,6 @@ test('into the lab you go without it: it waits outside, and near it again the ro
 test('a hunter near one that is tied: it pulls, and your partner goes and lets it go, once; in a friendly game nobody has to', { skip }, async () => {
   for (const scare of ['adventure', 'friendly']) { const W = await game({ note: { how: 'tied', x: 0, z: 8, h: 0, knot: { x: 0, z: 12, r: 0.3, y: 0.95 } }, inv: [], scare }); W.me.pos.set(20, 0, 12); W.partner.pos.set(6, 0, 12); W.run(1); W.hunters.push({ id: 9, x: 0, z: -9, meat: true, long: 5, doing: 'walk' }); W.run(9, 0, 0, true); if (scare === 'friendly') { assert.equal(W.K.on.size, 1); continue; } assert.equal(W.K.on.size, 0); assert.equal(W.ropes(), 1); assert.deepEqual(W.words, ['Tumble was let go']); W.run(3, 0, 0, true); assert.equal(W.ropes(), 1); }
 });
+test('a knot tied or loosed: the rope counts as taut from then on, so that it is heard coming taut only once it has hung slack since', { skip }, async () => {
+  const W = await game(), r = () => W.K.on.get(7); W.K.start(7); W.run(1.5); W.run(5.2, -0.25, 1.75); r().tight = false; const out = []; W.more.here(W.me.pos, out); W.more.use(out.find((q) => q.kind === 'tie')); assert.equal(r().tight, true); W.run(2); r().tight = false; assert.equal(W.K.untie(7), true); assert.equal(r().tight, true); assert.equal(W.said.at(-1), 'knot loosed');
+});
