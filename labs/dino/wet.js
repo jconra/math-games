@@ -1,17 +1,18 @@
 // EVERYTHING GETS WET (weather.js): one set of numbers that every shader of the island's reads, and the few lines each wears. Dry (uWet.x 0) they do nothing at all.
 //   WET                        the shared uniforms: uWet (how wet 0 .. 1, how hard it rains 0 .. 1, a clock, how much sun there is to glint in it), uWetSky (the light of the sky low down: what a
-//                              wet thing mirrors)
+//                              wet thing mirrors), uFlash (how bright the lightning is this moment)
 //   WET_GLSL                   wetDark(colour, how much it soaks up): water in the pores: darker, its colour deeper; wetShine(N, V, up): the sky in its skin, most where one looks along it
 //   RAIN_GLSL                  rainRings(p, px): the tilt of the rings the drops make on standing water at a spot, metres; px a pixel's length there
 //   wetPlant(material)         a plant of the Flora Library's or its far picture (kinds.js _seated)      wetThing(material, soaks)   a MeshLambert or MeshStandard material
 // (The ground has lines of its own, groundTex.js; the sea, the rivers and the lakes theirs, water.js.)
 import * as THREE from 'three';
 import { GUST_GLSL } from './weatherrules.js?v=1';
-export const WET = { uWet: { value: new THREE.Vector4(0, 0, 0, 0) }, uWetSky: { value: new THREE.Color(0, 0, 0) } }, STORM = { uStorm: { value: new THREE.Vector4(0, 0, 0, 0) } };
+export const WET = { uWet: { value: new THREE.Vector4(0, 0, 0, 0) }, uWetSky: { value: new THREE.Color(0, 0, 0) }, uFlash: { value: 0 } }, STORM = { uStorm: { value: new THREE.Vector4(0, 0, 0, 0) } };
 export const WET_GLSL = `
 #ifndef WET_ON
 #define WET_ON
-uniform vec4 uWet; uniform vec3 uWetSky;
+uniform vec4 uWet; uniform vec3 uWetSky; uniform float uFlash;
+vec3 flashed(vec3 c) { return mix(c, dot(c, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.9, 1.0, 1.14), 0.62 * uFlash); }          // (lightning takes the colour out of things)
 vec3 wetDark(vec3 c, float soaks) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return max(mix(vec3(l), c, 1.0 + 0.22 * uWet.x), 0.0) * (1.0 - soaks * uWet.x); }
 // (rough: 1 a rough thing with water in its pores: a dull gleam at the most; 0 still water)
 float wetShine(float nv, float rough) { float f = 1.0 - clamp(nv, 0.0, 1.0), f2 = f * f; return mix(0.03 + 0.62 * f2 * f2 * f, 0.022 + 0.1 * f2 * f * smoothstep(0.0, 0.3, nv), rough); }
@@ -37,14 +38,15 @@ export function wetPlant(m) {
   const pic = !m.fragmentShader.includes('uniform vec3 uSoil');
   m.fragmentShader = only(only(m.fragmentShader, LAST, `if (uWet.x > 0.0) { float wood = ${pic ? '1.0 - leaf' : 'bark'}, nv = abs(dot(N, V)); col = wetDark(col, mix(0.2, 0.42, wood)); vec3 H = normalize(V + uSunDir); float up = 0.35 + 0.65 * clamp(N.y, 0.0, 1.0);
     col += uWet.x * (uWetSky * mix(0.62, 0.9, wood) * wetShine(nv, mix(0.93, 1.0, wood)) * up * (0.25 + 0.75 * ao) + uSunCol * uWet.w * (0.07 * pow(max(dot(N, H), 0.0), 60.0)) * ao); }
-  ` + LAST), '#include <common>', '#include <common>\n' + WET_GLSL);
+  if (uFlash > 0.0) col = flashed(col); ` + LAST), '#include <common>', '#include <common>\n' + WET_GLSL);
   if (m.vertexShader.includes(LEAN)) { m.vertexShader = only(only(m.vertexShader, LEAN, LEAN + ' if (uStorm.x > 0.0) gust = mix(gust, stormGust(p, d), uStorm.x);'), 'vec3 floraWind(vec2 p) {', GUST_GLSL + 'vec3 floraWind(vec2 p) {'); m.uniforms.uStorm = STORM.uStorm; }
-  m.uniforms.uWet = WET.uWet; m.uniforms.uWetSky = WET.uWetSky; return m;
+  m.uniforms.uWet = WET.uWet; m.uniforms.uWetSky = WET.uWetSky; m.uniforms.uFlash = WET.uFlash; return m;
 }
 // A THING with one of three.js's own materials (a boulder, a log, a post): soaks: how much darker it is wet, all over
 export function wetLines(sh, soaks = 0.4) {
   Object.assign(sh.uniforms, WET); if (!sh.fragmentShader.includes('WET_ON')) sh.fragmentShader = only(sh.fragmentShader, '#include <common>', '#include <common>\n' + WET_GLSL);
   sh.fragmentShader = only(sh.fragmentShader, '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  if (uFlash > 0.0) diffuseColor.rgb = flashed(diffuseColor.rgb);
   if (uWet.x > 0.0) { diffuseColor.rgb = wetDark(diffuseColor.rgb, ${soaks.toFixed(2)}); vec3 wV = normalize(vViewPosition), wN = normalize(normal); float wUp = 0.3 + 0.7 * clamp(dot(wN, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), 0.0, 1.0);
     totalEmissiveRadiance += uWet.x * uWetSky * wetShine(dot(wN, wV), 0.8) * wUp; }`);
 }

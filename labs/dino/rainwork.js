@@ -83,9 +83,9 @@ void main() { if (vA <= 0.0) discard; vec2 q = vQ * vec2(1.6, 1.1) + vN * 40.0; 
 }`;
 const BOLT_V = `attribute vec3 aTo; attribute vec3 aLook; uniform float rPx, rWide; varying float vS, vK, vHalo;
 void main() { vec3 a = (modelViewMatrix * vec4(position, 1.0)).xyz, b = (modelViewMatrix * vec4(aTo, 1.0)).xyz; vS = aLook.x; vK = aLook.z; vHalo = 0.0; if (a.z > -1.0 || b.z > -1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  float e = abs(aLook.y) - 1.0; vHalo = step(aLook.y, 0.0); vec3 m = mix(a, b, e), d = normalize(b - a), side = normalize(cross(d, m)); float w = vHalo > 0.5 ? rWide * 40.0 * (0.4 + 0.6 * vK) : max(rWide * (0.35 + 0.65 * vK), rPx * -m.z * 1.5); m += side * vS * w + d * (e * 2.0 - 1.0) * w * 0.35; gl_Position = projectionMatrix * vec4(m, 1.0); }`;
+  float e = abs(aLook.y) - 1.0; vHalo = step(aLook.y, 0.0); vec3 m = mix(a, b, e), d = normalize(b - a), side = normalize(cross(d, m)); float w = vHalo > 0.5 ? rWide * 40.0 * (0.4 + 0.6 * vK) : max(rWide * (0.2 + 0.8 * vK) * (0.6 + 0.8 * fract(sin(dot(position, vec3(12.99, 78.23, 37.7))) * 4375.85)), rPx * -m.z * (0.75 + 0.35 * vK)); m += side * vS * w + d * (e * 2.0 - 1.0) * w * (vHalo > 0.5 ? 0.1 : 0.35); gl_Position = projectionMatrix * vec4(m, 1.0); }`;
 const BOLT_F = `uniform vec3 rCol; uniform float rLit; varying float vS, vK, vHalo;
-void main() { float q = 1.0 - abs(vS), a = vHalo > 0.5 ? q * q * q * 0.05 * vK : smoothstep(0.0, 0.7, q) * (0.25 + 0.75 * vK); vec3 c = (vHalo > 0.5 ? vec3(0.42, 0.52, 1.0) : vec3(0.92, 0.95, 1.0)) * rCol * a * rLit; if (c.b < 0.002) discard; gl_FragColor = vec4(c, 1.0);
+void main() { float q = 1.0 - abs(vS), a = vHalo > 0.5 ? q * q * q * q * 0.05 * vK * vK : q * q * q * vK * (0.3 + 0.7 * vK); vec3 c = (vHalo > 0.5 ? vec3(0.42, 0.52, 1.0) : vec3(0.92, 0.95, 1.0)) * rCol * a * rLit; if (c.b < 0.002) discard; gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -150,8 +150,10 @@ export function makeRainwork({ roof, heightAt, waterDepthAt, trunks = () => [] }
     },
     // a bolt's lines (weatherrules.js boltPath), standing at [x, y, z]; wide: half its width, metres; bright: its colour's strength. null: none to be seen
     bolt(lines, at = [0, 0, 0], w = 1, bright = 5) {
-      const n = lines ? Math.min(LINES, lines.length) : 0; for (let i = 0; i < n; i++) { const l = lines[i], k = l[6]; for (let h = 0; h < 2; h++) for (let c = 0; c < 4; c++) { const o = ((h * n + i) * 4 + c) * 3; bA.array.set([l[0], l[1], l[2]], o); bB.array.set([l[3], l[4], l[5]], o); bL.array.set([c === 0 || c === 3 ? -1 : 1, (c < 2 ? 1 : 2) * (h ? 1 : -1), k], o); } }
-      bA.needsUpdate = bB.needsUpdate = bL.needsUpdate = true; bg.setDrawRange(0, n * 12); bolt.position.set(...at); bolt.updateMatrixWorld(); wide.value = w; col.value.setScalar(bright);
+      // (the glow goes round longer stretches of it, eight of its lines to one, or it would pile up on itself into a thick white band)
+      const n = lines ? Math.min(LINES, lines.length) : 0, all = [], glow = []; for (let i = 0; i < n; i++) { const l = lines[i], g = glow[glow.length - 1]; all.push([l, 0]); if (g && g.n < 8 && g.k > 0.6 * l[6] && g[3] === l[0] && g[4] === l[1] && g[5] === l[2]) { g[3] = l[3]; g[4] = l[4]; g[5] = l[5]; g.n++; } else glow.push(Object.assign([...l], { n: 1, k: l[6] })); } for (const g of glow) if (all.length < LINES * 2) all.push([g, 1]);
+      for (let i = 0; i < all.length; i++) { const [l, h] = all[i], k = l[6]; for (let c = 0; c < 4; c++) { const o = (i * 4 + c) * 3; bA.array.set([l[0], l[1], l[2]], o); bB.array.set([l[3], l[4], l[5]], o); bL.array.set([c === 0 || c === 3 ? -1 : 1, (c < 2 ? 1 : 2) * (h ? -1 : 1), k], o); } }
+      bA.needsUpdate = bB.needsUpdate = bL.needsUpdate = true; bg.setDrawRange(0, all.length * 6); bolt.position.set(...at); bolt.updateMatrixWorld(); wide.value = w; col.value.setScalar(bright);
     },
     dispose() { group.removeFromParent(); for (const o of group.children) { o.geometry.dispose(); o.material.dispose(); } },
   };

@@ -152,6 +152,7 @@ const FRAG_COLOUR = `
 #endif
   diffuseColor.rgb = gCol;
 #endif
+  if (uFlash > 0.0) diffuseColor.rgb = flashed(diffuseColor.rgb);
   // RAIN (weather.js): the ground soaks it up and goes dark, rock least and bare earth most; and where it lies level, water stands in the hollows its own noise makes, more of it the wetter
   if (uWet.x > 0.0) {
     gSoak = uWet.x * smoothstep(-0.1, 0.3, gAbove); vec3 wetC = wetDark(diffuseColor.rgb, 0.46 - 0.12 * vGMix.y - 0.06 * wS); 

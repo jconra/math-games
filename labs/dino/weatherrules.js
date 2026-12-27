@@ -95,23 +95,25 @@ export function makeWeatherRules({ seed = 1, s = 0, q = 0, wet = 0 } = {}) {
   // (10 to 40 seconds from one to the next in a full storm, oftener short than long, never the same; `strike` is pushed back while there is less thunder in it)
   const wait = () => mix(EVERY[0], EVERY[1], Math.pow(dice(), 1.6));
   function fire(near, km = null, way = null) {
-    const a = way ?? dice() * 6.2832, d = km ?? (near ? mix(0.35, 1.1, dice()) : mix(1.4, 6, dice())), n = dice() < 0.55 ? 2 : 1, strokes = [[0, mix(0.8, 1, dice())]]; if (n > 1) strokes.push([mix(0.13, 0.24, dice()), mix(0.5, 0.85, dice())]);
+    const a = way ?? dice() * 6.2832, d = km ?? (near ? mix(0.35, 1.1, dice()) : mix(1.4, 6, dice())), n = dice() < 0.55 ? 2 : 1, strokes = [[0, mix(0.8, 1, dice())]]; if (n > 1) strokes.push([mix(0.13, 0.24, dice()), mix(0.35, 0.6, dice())]);
     since = 0; last = { a, km: d, x: Math.cos(a) * d * 1000, z: Math.sin(a) * d * 1000, near: d < 1.3, strokes, seed: Math.floor(dice() * 1e9), secs: d * SOUND_KM }; return last;
   }
   return W;
 }
 
 // THE LIGHT UNDER THE CLOUDS: the day's light (daylight.js's own curve, untouched) gone over to what comes through them: colours as { r, g, b } in light. night: 0 .. 1
-// DARK: how much of the light is left in a full storm by day, and by night
-export const DARK = { day: 0.4, night: 0.4 };
-const GREY = { r: 0.93, g: 1.0, b: 1.0 }, lum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+// DARK: how much of the sky's light is left in a full storm by day, and by night; LAND: how much of the light on the land (by night the moon's share, lost, comes back from all over: what is
+// near must be seen well enough to walk by, trunks, animals and the ground within some 15 m; the far land goes black in the air between, THICK_NIGHT)
+export const DARK = { day: 0.4, night: 0.28 }, LAND = { day: 0.42, night: 1, moon: 1.15 }, THICK_NIGHT = 6.5;
+// (the cold grey-green of it by day, a cold blue-grey by night)
+const GREYS = [{ r: 0.93, g: 1.0, b: 1.0 }, { r: 0.72, g: 1.0, b: 1.42 }], lum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 const toward = (c, l, tint, k) => { c.r = mix(c.r, l * tint.r, k); c.g = mix(c.g, l * tint.g, k); c.b = mix(c.b, l * tint.b, k); }, times = (c, k) => { c.r *= k; c.g *= k; c.b *= k; };
 export function underClouds(DL, P, night = 0) {
   if (P.s <= 0) return DL;
-  const g = P.grey, left = mix(1, mix(DARK.day, DARK.night, night), P.dark), sky = lum(DL.horizon) * 0.72 + lum(DL.zenith) * 0.28, clear = 1 - ss(0.08, 0.6, P.s);
+  const GREY = { r: mix(GREYS[0].r, GREYS[1].r, night), g: mix(GREYS[0].g, GREYS[1].g, night), b: mix(GREYS[0].b, GREYS[1].b, night) }, g = P.grey, left = mix(1, mix(DARK.day, DARK.night, night), P.dark), land = mix(1, mix(LAND.day, LAND.night, night), P.dark), sky = lum(DL.horizon) * 0.72 + lum(DL.zenith) * 0.28, clear = 1 - ss(0.08, 0.6, P.s);
   // (the sun: weak through the first clouds, then not at all; what it no longer gives comes evenly from the whole sky, some of it)
-  const lost = DL.sunI * (1 - clear); DL.sunI *= clear; DL.moonI *= clear * clear; DL.glow *= clear; DL.stars *= Math.pow(1 - P.cover, 2);
-  toward(DL.hemiSky, lum(DL.hemiSky), GREY, 0.85 * g); toward(DL.hemiGround, lum(DL.hemiGround), GREY, 0.4 * g); DL.hemiI = (DL.hemiI + 0.16 * lost) * left;
+  const lost = DL.sunI * (1 - clear), moon = DL.moonI * (1 - clear * clear); DL.sunI *= clear; DL.moonI *= clear * clear; DL.glow *= clear; DL.stars *= Math.pow(1 - P.cover, 2);
+  toward(DL.hemiSky, lum(DL.hemiSky), GREY, 0.85 * g); toward(DL.hemiGround, lum(DL.hemiGround), GREY, mix(0.4, 0.8, night) * g); DL.hemiI = (DL.hemiI + 0.16 * lost + LAND.moon * moon) * land;
   // (the horizon the palest of it, the clouds' undersides darker than it, darkest overhead)
   toward(DL.horizon, sky * 0.92, GREY, g); toward(DL.toward, sky * mix(lum(DL.toward) / Math.max(1e-6, lum(DL.horizon)) * 0.92, 0.92, P.dark), GREY, g); toward(DL.zenith, sky * 0.5, GREY, g); toward(DL.cloud, sky * 0.78, GREY, g); toward(DL.cloudAway, sky * 0.7, GREY, g);
   times(DL.horizon, left); times(DL.toward, left); times(DL.zenith, left * mix(1, 0.7, P.dark)); times(DL.cloud, left * mix(1, 0.72, P.dark)); times(DL.cloudAway, left * mix(1, 0.72, P.dark)); return DL;
