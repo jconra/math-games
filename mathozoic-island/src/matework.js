@@ -20,7 +20,7 @@ import { barkAt, middleOf, makeBite } from './bite.js?v=3';
 import { contact, standAt } from './stand.js?v=2';
 import { makeBend } from './bend.js?v=1';
 import { turnTo } from './people.js?v=9';
-import { heardTree } from './sounds.js?v=11';
+import { heardTree } from './sounds.js?v=12';
 
 const BLOW = { low: 0.4, high: 1.2 }, WOOD = [0.8, 0.62, 0.4], BARK = [0.34, 0.25, 0.16], NONE = { x: 0, y: 0, mag: 0 }, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (k) => k * k * (3 - 2 * k), numberOf = (id) => +String(id).slice(1);
 export function makeMateWork(G) {

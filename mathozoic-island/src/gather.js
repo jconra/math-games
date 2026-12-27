@@ -29,7 +29,7 @@ import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js?v
 import { RULES } from './rules.js?v=10';
 import { GOES } from './carry.js?v=12';
 import { turnTo } from './people.js?v=9';
-import { heardTree, heardStone } from './sounds.js?v=11';
+import { heardTree, heardStone } from './sounds.js?v=12';
 import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, swingsWith, tooThick, axeAt, restOf, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=11';
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=3';
 import { standAt, contact } from './stand.js?v=2';
