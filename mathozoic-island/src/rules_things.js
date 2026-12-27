@@ -68,6 +68,8 @@ export const BUILDINGS = {
   crank: { name: 'Hand crank', foot: [1, 1], of: { board: 4, rope: 1 }, after: 'bench', makes: 1, by: 'hand', does: 'Wind it up and it makes 1 power for a while.' },
   // (2 ropes since 2026-12-27, 4 before: about 43 vines lie within a minute of a landing place, three go into a rope, and five such wheels wanted a hundred)
   wheel: { name: 'Water wheel', foot: [3, 2], of: { wood: 10, rope: 2 }, after: 'bench', makes: 4, by: 'river', does: 'Makes 4 power, day and night.' },
+  // (2026-12-27, STAND-IN: hollowed out of logs as the game's maker's own canoe is; for the water, once there is a workbench)
+  canoe: { name: 'Canoe', foot: [1, 5], of: { wood: 10, rope: 2 }, after: 'bench', does: 'Takes two of you over deep water.' },
   sawmill: { name: 'Sawmill', foot: [3, 1.5], of: { wood: 8, iron: 4, rope: 2 }, after: 'bench', uses: 2, does: 'Saws logs by itself: 3 boards from each.' },
   goodwheel: { name: 'Sawn water wheel', foot: [3, 2], of: { board: 40, iron: 6 }, after: 'bench', makes: 10, by: 'river', does: 'Makes 10 power, day and night.' },
   solar: { name: 'Solar panel', foot: [2, 1.5], of: { iron: 2, copper: 3 }, after: 'fabricator', makes: 2, by: 'day', does: 'Makes 2 power while the sun is up.' },

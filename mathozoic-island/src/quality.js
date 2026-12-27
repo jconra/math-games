@@ -25,6 +25,8 @@ export const FIRES = { name: 'baseFire', label: 'Fire and smoke at the base', ab
 const AT_TABLE = { name: 'atTable', label: 'People at the table', about: 'How finely the people round the conference table are drawn when they are further off', steps: ['plain further off', 'whole'], values: [1.9, Infinity], tiers: [0, 1, 1], step: 1, get value() { return AT_TABLE.values[AT_TABLE.step]; }, set(s) { AT_TABLE.step = Math.max(0, Math.min(1, s)); } };
 // (the base's power, power.js: how finely the next water wheel is made; the ones that stand stay as they are)
 export const POWERED = { name: 'wheelFine', label: 'Water wheels', about: 'How finely a water wheel is made: the rope and the pegs on it.', steps: ['plain', 'whole'], values: ['potato', 'normal'], tiers: [0, 1, 1], step: 1, get value() { return POWERED.values[POWERED.step]; }, set(s) { POWERED.step = Math.max(0, Math.min(1, Math.round(s))); } };
+// (the canoe, canoelook.js: the two lines of broken water behind it; the rings of the paddles are always there)
+export const WAKE = { name: 'canoeWake', label: 'Behind the canoe', about: 'The lines of broken water a canoe leaves behind it.', steps: ['none', 'all of it'], values: [0, 1], tiers: [0, 1, 1], step: 1, get value() { return WAKE.values[WAKE.step]; }, set(s) { WAKE.step = Math.max(0, Math.min(1, Math.round(s))); } };
 // (the way home, homeroom.js: what the experiment sliced away, drawn in again as lines of light while the way stands open: how far past the cut, metres from the machine)
 export const WAY = { name: 'wayLines', label: 'The way home', about: 'The rooms that were sliced away, drawn in again in light while the way home is open: how far out.', steps: ['near the cut', 'all of them'], values: [17, 40], tiers: [0, 1, 1], step: 1, get value() { return WAY.values[WAY.step]; }, set(s) { WAY.step = Math.max(0, Math.min(1, Math.round(s))); } };
 // (the weapons', weapons.js: how many arrows stay where they stuck, and the thin line of light behind one that flies)
@@ -64,12 +66,12 @@ export const DIALS = {
   // the base's power
   wheelFine: as(POWERED), arrowsStay: as(ARROWS),
   // the way home
-  wayLines: as(WAY),
+  wayLines: as(WAY), canoeWake: as(WAKE),
   // the nights
   nightPack: as(PACK),
 };
 // what to give up first: what is missed least at its head
-export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'wayLines', 'wheelFine', 'arrowsStay', 'baseFire', 'shellCut', 'looseGlint', 'nightPack', 'rays', 'fenceFine', 'bark', 'soil', 'rain', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'loose', 'garden', 'lamps', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
+export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'wayLines', 'canoeWake', 'wheelFine', 'arrowsStay', 'baseFire', 'shellCut', 'looseGlint', 'nightPack', 'rays', 'fenceFine', 'bark', 'soil', 'rain', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'loose', 'garden', 'lamps', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
 export const FAST = ['animals'];
 
 // WHEN THE SCENERY MAY CHANGE. now: { white (0 to 1), after (the experiment is over), inControl (you are in the control room), door (0 shut

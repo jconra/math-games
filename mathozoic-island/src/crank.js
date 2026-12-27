@@ -12,6 +12,7 @@ import { BUILDINGS } from './rules_things.js?v=4';
 import { POWER } from './rules_power.js?v=1';
 import { makeLamp } from './powerlamp.js?v=1';
 import { makeWinding } from './winding.js?v=1';
+import { gripOf } from './mategrip.js?v=1';
 import { FULL, dark, ran, sunOf, wound } from './powersum.js?v=2';
 
 // (his model at this size; its axle and the middle of its grip in his own units, the angle the grip stands at as he made it)
@@ -41,8 +42,7 @@ export function makeCrank(G, P, S) {
   let after = null;
   // YOUR PARTNER AT IT, once asked: walked to its handle, their hands closed on it as yours (their hands are measured from another of the same person, never seen, as carry.js measures yours)
   let keeps = !!P.had?.keeps, J2 = null, W2 = null, measuring = null;
-  function measured() { return (measuring ||= (async () => { const [{ makeCrew }, { recipeOf }, { Grip }] = await Promise.all([import('../../pi-nebula/kit/crew.js'), import('./cast.js?v=4'), import('../../labs/holo-ui/grip.js?v=4')]), two = G.people.two.partner, bare = await makeCrew(G.people.lib, recipeOf(two.id, two), { far: true }), m = G.partner, kept = []; for (const [k, q] of Object.entries(m.c.bones)) { const from = bare.bones[k]; if (!q || !from) continue; kept.push([q, q.position.clone(), q.quaternion.clone()]); q.position.copy(from.position); q.quaternion.copy(from.quaternion); }
-    const g = new Grip(m.c, { ground: (x, z) => isle.heightAt(x, z), tools: new THREE.Group() }); for (const [q, p, r] of kept) { q.position.copy(p); q.quaternion.copy(r); } m.c.root.updateMatrixWorld(true); bare.dispose(); W2 = makeWinding(m, g, (x, z) => isle.heightAt(x, z)); })().catch((e) => { console.error(e); keeps = false; })); }
+  function measured() { return (measuring ||= gripOf(G).then((g) => { W2 = makeWinding(G.partner, g, (x, z) => isle.heightAt(x, z)); }).catch((e) => { console.error(e); keeps = false; })); }
   // (the ways off from it that are open: back from it, or back and to a side, the nearest to where they are now)
   let off = null; const ROOM = 0.95; function apart(b, p) { const s = spot(b); let best = null, least = 9; for (const a of [0, 0.7, -0.7, 1.25, -1.25]) { const h = s.heading + Math.PI + a, x = Math.sin(h), z = Math.cos(h), d = Math.hypot(s.x + x * ROOM - p.x, s.z + z * ROOM - p.z) + (J && J.b === b && !a ? 0.5 : 0); if (d < least) { least = d; best = [x, z]; } } return best; }
   function mate(dt) {

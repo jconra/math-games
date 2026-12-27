@@ -140,7 +140,7 @@ export async function make(G) {
       M.keys(); const free = document.activeElement?.tagName !== 'INPUT'; if (free && input.tap('KeyO')) { if (H.open) shut(); else open(); } if (!H.open) return; carry.numbers = false; if (carry.open || base.open || gather.job) { shut(true); return; }
       for (const d of DIGITS) if (input.tap('Digit' + d) || input.tap('Numpad' + d)) { const c = H.cells?.[d - 1]; if (c) press(c.id); return; } if (input.tap('Escape')) { if (row) { row = null; H.show(cells(), name()); } else shut(); } else if (input.tap('KeyE') || input.tap('Enter')) shut();
     },
-    leads(dt, others) {
+    leads(dt, others) { if (G.of.canoe?.aboard) return false; /* (they are in the canoe with you) */
       // (on the way home or back, and there: the two of you go together, home.js)
       if (lent(dt)) return false;
       // (asked something: they stand, turn to you and look at you till it is said; a swing under way is finished first, and nobody stands to talk while they run from something)
