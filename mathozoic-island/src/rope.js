@@ -34,19 +34,24 @@ export function makeTube(material = ropeStuff(), { most = 26, sides = 6, thick =
 }
 
 // WHERE A LOOP LIES ROUND A NECK: half way up it, across it, on the skin of the model standing at rest; and from then on it goes with that bone
-const loops = new Map(), AROUND = 20;
+const loops = new Map(), AROUND = 20, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export function loopOf(M) {
   if (loops.has(M.name)) return loops.get(M.name); const b = new Body(M, 1), v = new THREE.Vector3(), names = [], bones = new Map(); let F = null; b.pose({ a: { clip: 'Idle', t: 0.4, w: 1 } }); b.o.updateMatrixWorld(true); b.o.traverse((o) => { if (o.isBone) { bones.set(o.name, o); if (/^neck/.test(o.name)) names.push(o.name); } }); names.sort((p, q) => parseInt(p.slice(5)) - parseInt(q.slice(5))); const chain = [...names, ...(bones.has('head') ? ['head'] : [])].map((n) => bones.get(n));
   if (chain.length > 1) {
-    const at = chain.map((o) => o.getWorldPosition(new THREE.Vector3())), i = Math.min(chain.length - 2, Math.floor((chain.length - 1) * 0.5)), mid = at[i].clone().lerp(at[i + 1], 0.5), way = at[Math.min(at.length - 1, i + 2)].clone().sub(at[Math.max(0, i - 1)]).normalize(), long = at[0].distanceTo(at[at.length - 1]), side = new THREE.Vector3(1, 0, 0).addScaledVector(way, -way.x).normalize(), up = new THREE.Vector3().crossVectors(way, side).normalize(), far = new Float64Array(AROUND), slab = Math.max(0.01, long * 0.09);
-    if (up.y < 0) { up.negate(); side.negate(); }
-    for (const o of b.meshes) { const P = o.geometry.attributes.position, SI = o.geometry.attributes.skinIndex, SW = o.geometry.attributes.skinWeight; if (!o.isSkinnedMesh || !SI) continue; const mine = o.skeleton.bones.map((q) => /^neck|^head/.test(q.name));
-      for (let k = 0; k < P.count; k++) { let w = 0; for (let j = 0; j < 4; j++) if (mine[SI.getComponent(k, j)]) w += SW.getComponent(k, j); if (w < 0.45) continue; v.fromBufferAttribute(P, k); o.applyBoneTransform(k, v); v.applyMatrix4(o.matrixWorld).sub(mid); if (Math.abs(v.dot(way)) > slab) continue; const x = v.dot(side), y = v.dot(up), a = Math.atan2(x, -y) /* (0: right under it) */, j = ((Math.round(a / (2 * Math.PI) * AROUND) % AROUND) + AROUND) % AROUND; far[j] = Math.max(far[j], Math.hypot(x, y)); } }
-    if (far.some((r) => r > 0)) {
-      // (a gap in the round has its neighbours' measure; a frill or a crest that stands out is not gone round: no further than one and a half times the middle one)
-      for (let t = 0; t < AROUND; t++) for (let j = 0; j < AROUND; j++) if (!far[j]) { const l = far[(j + AROUND - 1) % AROUND], r = far[(j + 1) % AROUND]; if (l || r) far[j] = Math.max(l, r); } const sorted = [...far].sort((p, q) => p - q), most = sorted[AROUND >> 1] * 1.45, near = far.map((r) => Math.min(r, most)), smooth = near.map((r, j) => Math.max(r, (near[(j + AROUND - 1) % AROUND] + r + near[(j + 1) % AROUND]) / 3)), home = chain[i].matrixWorld.clone().invert(), out = [];
-      for (let j = 0; j < AROUND; j++) { const a = j / AROUND * 2 * Math.PI, r = smooth[j]; out.push(mid.clone().addScaledVector(side, Math.sin(a) * r).addScaledVector(up, -Math.cos(a) * r).applyMatrix4(home).toArray()); }
-      F = { bone: chain[i].name, ring: out, knot: 0, r: sorted[AROUND >> 1], mid: mid.clone().applyMatrix4(home).toArray(), head: chain[chain.length - 1].name, low: at[0].y };
+    const at = chain.map((o) => o.getWorldPosition(new THREE.Vector3())), long = at[0].distanceTo(at[at.length - 1]), slab = Math.max(0.01, long * 0.09), skin = [];
+    // (its neck's own skin: what goes with the head alone, a frill, a crest or horns that hang back over the neck, is not gone round)
+    for (const o of b.meshes) { const P = o.geometry.attributes.position, SI = o.geometry.attributes.skinIndex, SW = o.geometry.attributes.skinWeight; if (!o.isSkinnedMesh || !SI) continue; const part = o.skeleton.bones.map((q) => (/^neck/.test(q.name) ? 1 : /^head|^jaw/.test(q.name) ? 2 : 0));
+      for (let k = 0; k < P.count; k++) { let w = 0, h = 0; for (let j = 0; j < 4; j++) { const t = part[SI.getComponent(k, j)], u = SW.getComponent(k, j); if (t === 1) w += u; else if (t === 2) h += u; } if (w + h < 0.45 || h > 0.7) continue; v.fromBufferAttribute(P, k); o.applyBoneTransform(k, v); v.applyMatrix4(o.matrixWorld); skin.push(v.x, v.y, v.z); } }
+    const lens = at.map((p, i) => (i ? p.distanceTo(at[i - 1]) : 0)), all = lens.reduce((a, c) => a + c, 0), on = (u) => { let l = clamp(u) * all, i = 1; for (; i < at.length - 1 && l > lens[i]; i++) l -= lens[i]; return [i - 1, at[i - 1].clone().lerp(at[i], clamp(l / (lens[i] || 1)))]; };
+    // (three places along it are tried, and the one where it is slimmest is taken, the middle sooner than the others)
+    for (const u of [0.5, 0.34, 0.66]) {
+      const [i, mid] = on(u), way = on(u + 0.25)[1].sub(on(u - 0.25)[1]).normalize(), side = new THREE.Vector3(1, 0, 0).addScaledVector(way, -way.x).normalize(), up = new THREE.Vector3().crossVectors(way, side).normalize(), far = new Float64Array(AROUND); if (up.y < 0) { up.negate(); side.negate(); }
+      for (let k = 0; k < skin.length; k += 3) { v.set(skin[k], skin[k + 1], skin[k + 2]).sub(mid); if (Math.abs(v.dot(way)) > slab) continue; const x = v.dot(side), y = v.dot(up), a = Math.atan2(x, -y) /* (0: right under it) */, j = ((Math.round(a / (2 * Math.PI) * AROUND) % AROUND) + AROUND) % AROUND; far[j] = Math.max(far[j], Math.hypot(x, y)); }
+      const full = far.filter((r) => r > 0).length; if (!full) continue;
+      // (a gap in the round has its neighbours' measure; what stands out is not gone round: no further than one and a half times the middle one)
+      for (let t = 0; t < AROUND; t++) for (let j = 0; j < AROUND; j++) if (!far[j]) { const l = far[(j + AROUND - 1) % AROUND], r = far[(j + 1) % AROUND]; if (l || r) far[j] = Math.max(l, r); } const sorted = [...far].sort((p, q) => p - q), most = sorted[AROUND >> 1] * 1.45, near = far.map((r) => Math.min(r, most)), smooth = near.map((r, j) => Math.max(r, (near[(j + AROUND - 1) % AROUND] + r + near[(j + 1) % AROUND]) / 3)), cost = smooth.reduce((a, c) => a + c, 0) / AROUND * (1 + Math.abs(u - 0.5) * 0.8) * (full < AROUND * 0.5 ? 1.5 : 1); if (F && cost >= F.cost) continue;
+      const home = chain[i].matrixWorld.clone().invert(), out = []; for (let j = 0; j < AROUND; j++) { const a = j / AROUND * 2 * Math.PI, r = smooth[j]; out.push(mid.clone().addScaledVector(side, Math.sin(a) * r).addScaledVector(up, -Math.cos(a) * r).applyMatrix4(home).toArray()); }
+      F = { bone: chain[i].name, ring: out, knot: 0, r: sorted[AROUND >> 1], mid: mid.clone().applyMatrix4(home).toArray(), head: chain[chain.length - 1].name, low: at[0].y, cost, u, full };
     }
   }
   b.dispose(); loops.set(M.name, F); return F;

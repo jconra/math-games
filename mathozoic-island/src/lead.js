@@ -35,23 +35,26 @@ export function makeLead(G, had = {}) {
   // ── what the keys do ── each is so from the press on
   function start(id) { if (J || inHand() || T.led(id) || !ropes() || carry.open || gather.ask.isOpen) return false; const m = T.of(id); if (!m || !m.tame || m.hurt || !entry(id, m)) return false; if (gather.job) gather.letGo(); if (carry.hand) carry.hold(null); if (!paid()) return false; const r = put(id, 'lead'); if (!r) { carry.give('rope', 1); return false; } r.k = 0; T.order(id, 'follow', { who: 0 }); note(r); J = { id, what: 'loop', t: 0, long: R.loop }; play('knot tied', r.mid ? V.set(...r.mid) : S.over(id) || me.pos); G.saved(); return true; }
   function tie(post) { const r = inHand(); if (!r || J || post.taken) return false; r.how = 'tied'; r.knot = { x: +post.x.toFixed(2), z: +post.z.toFixed(2), r: +post.r.toFixed(3), y: +(floor(post.x, post.z) + Math.min(R.high, post.tall ?? 9)).toFixed(2) }; walks(r); r.post?.dispose(); r.post = null; T.lead(r.id, () => r.q, { graze: R.grazes }); T.order(r.id, 'stay', { x: r.q.x, z: r.q.z }); note(r); J = { id: r.id, what: 'tie', t: 0, long: R.tie }; play('knot tied', V.set(r.knot.x, r.knot.y, r.knot.z)); G.saved(); return true; }
-  function untie(id) { const r = on.get(id); if (!r || r.how !== 'tied' || J || inHand()) return false; const k = r.knot; r.how = 'lead'; r.knot = null; walks(r); r.post?.dispose(); r.post = null; T.lead(id, () => r.q, { graze: 0 }); T.order(id, 'follow', { who: 0 }); note(r); if (carry.hand) carry.hold(null); J = { id, what: 'untie', t: 0, long: R.off, at: [k.x, k.y, k.z] }; play('knot loosed', V.set(k.x, k.y, k.z)); G.saved(); return true; }
+  function loosen(r) { r.how = 'lead'; r.knot = null; walks(r); r.post?.dispose(); r.post = null; T.lead(r.id, () => r.q, { graze: 0 }); T.order(r.id, 'follow', { who: 0 }); note(r); G.saved(); }
+  function untie(id) { const r = on.get(id); if (!r || r.how !== 'tied' || J || inHand()) return false; const k = r.knot; loosen(r); if (carry.hand) carry.hold(null); J = { id, what: 'untie', t: 0, long: R.off, at: [k.x, k.y, k.z] }; play('knot loosed', V.set(k.x, k.y, k.z)); G.saved(); return true; }
   function off(id) { const r = on.get(id); if (!r || J) return false; if (carry.fits('rope', 1) < 1) { carry.room(); return false; } play('knot loosed', r.mid ? V.set(...r.mid) : S.over(id) || me.pos); let_(r, r.how === 'lead' ? 'follow' : 'stay'); return true; }
 
   // ── what a rope can be tied to ── a trunk, a post of a fence, a leg of the lookout: { x, z, r, tall }
-  function posts(p) {
+  function stand(p) {
     const N = isle.near(p.x, p.z, R.reach + 1.5), out = N.trunks.filter((t) => t.r >= R.thin && t.r <= R.wide).map((t) => ({ x: t.x, z: t.z, r: t.r }));
     for (const f of N.fences || []) { if (f.open || !f.half) continue; for (const s of [-1, 1]) out.push({ x: f.x + Math.sin(f.heading) * f.half * s, z: f.z + Math.cos(f.heading) * f.half * s, r: Math.min(0.08, f.r || 0.08), tall: 0.8 }); }
-    for (const b of G.of.stations?.all?.('lookout') || []) if (!b.up && Math.hypot(b.x - p.x, b.z - p.z) < 5) for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const [x, z] = toWorld(b, i * 1.32, j * 1.02); out.push({ x, z, r: 0.1 }); }
-    let best = null, least = R.reach; for (const q of out) { const d = Math.hypot(q.x - p.x, q.z - p.z) - q.r; if (d < least) { least = d; best = q; } } return best;
+    for (const b of G.of.stations?.all?.('lookout') || []) if (!b.up && Math.hypot(b.x - p.x, b.z - p.z) < 5) for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const [x, z] = toWorld(b, i * 1.32, j * 1.02); out.push({ x, z, r: 0.1 }); } return out;
+  }
+  function posts(p) {
+    let best = null, least = R.reach; for (const q of stand(p)) { const d = Math.hypot(q.x - p.x, q.z - p.z) - q.r; if (d < least) { least = d; best = q; } } return best;
   }
   const more = {
     get busy() { return !!J; }, get arms() { return !!J; },
     here(p, out) {
       if (J || S.mount?.on || S.job || G.of.eggs?.arms) return; const mine = inHand();
-      if (mine && !mine.drops) { const q = posts(p); if (q) out.push({ kind: 'tie', id: 'tie', x: q.x, z: q.z, r: q.r, reach: R.reach, last: 0.15, use: true, by: more, post: q }); }
+      if (mine && !mine.drops) { const q = posts(p); if (q) out.push({ kind: 'tie', id: 'tie', x: q.x, z: q.z, r: q.r, reach: R.reach, last: -1.2, /* (with an animal in your hand a trunk is first of all what it can be tied to) */ use: true, by: more, post: q }); }
       for (const r of on.values()) {
-        if (r.how === 'tied' && Math.hypot(r.knot.x - p.x, r.knot.z - p.z) - r.knot.r < R.reach) out.push({ kind: 'untie', id: 'knot' + r.id, x: r.knot.x, z: r.knot.z, r: r.knot.r, reach: R.reach, last: 0, use: true, by: more, r1: r });
+        if (r.how === 'tied' && Math.hypot(r.knot.x - p.x, r.knot.z - p.z) - r.knot.r < R.reach) out.push({ kind: 'untie', id: 'knot' + r.id, x: r.knot.x, z: r.knot.z, r: r.knot.r, reach: R.reach, last: -1.2, use: true, by: more, r1: r });
         const d = Math.hypot(r.q.x - p.x, r.q.z - p.z); if (d < r.A.long / 2 + 2.2) out.push({ kind: 'loose', id: 'rope' + r.id, beast: r.id, x: r.q.x, z: r.q.z, r: r.A.r + 0.3, heading: r.q.h, half: r.A.half * 0.9, reach: 1.5, last: 1.4, use: true, by: more, r1: r });
       }
     },
@@ -105,7 +108,7 @@ export function makeLead(G, had = {}) {
       const folk = [{ x: partner.pos.x, z: partner.pos.z, r: 0.3 }, { x: me.pos.x, z: me.pos.z, r: 0.34 }], shapes = [...r.shapes, ...folk]; let s;
       if (r.how === 'lead') {
         // (into the lab, up a ladder or over a bridge you go without it: the end is let fall, and it waits; near it again you have the rope in your hand)
-        const high = me.pos.y - isle.heightAt(me.pos.x, me.pos.z) > 0.7 && !S.mount?.on, in_ = atLab(G.lab, me.pos), gap = Math.hypot(me.pos.x - r.q.x, me.pos.z - r.q.z) - r.W.keep, was = r.drops; r.drops = in_ || high || (was && gap > 2.2) || gap > 9; if (r.drops && !was && r.end) { r.drop = [me.pos.x, isle.heightAt(me.pos.x, me.pos.z) + 0.02, me.pos.z]; const d = Math.hypot(r.drop[0] - r.q.x, r.drop[2] - r.q.z), k = Math.min(1, (r.W.keep + 0.6) / d); r.drop = [r.q.x + (r.drop[0] - r.q.x) * k, 0, r.q.z + (r.drop[2] - r.q.z) * k]; r.drop[1] = isle.heightAt(r.drop[0], r.drop[2]) + 0.02; }
+        const high = me.pos.y - isle.heightAt(me.pos.x, me.pos.z) > 0.7 && !S.mount?.on, in_ = G.indoors ? G.indoors(me.pos) : atLab(G.lab, me.pos), gap = Math.hypot(me.pos.x - r.q.x, me.pos.z - r.q.z) - r.W.keep, was = r.drops; r.high = high ? (r.high || 0) + dt : 0; r.why = in_ ? 'in' : r.high > 0.35 ? 'high' : gap > 9 ? 'far' : was && (gap > 2.2 || [...on.values()].some((q) => q !== r && q.how === 'lead' && !q.drops)) ? r.why : ''; r.drops = !!r.why;          /* (a step up on a stone is not a ladder) */ if (r.drops && !was && r.end) { r.drop = [me.pos.x, isle.heightAt(me.pos.x, me.pos.z) + 0.02, me.pos.z]; const d = Math.hypot(r.drop[0] - r.q.x, r.drop[2] - r.q.z), k = Math.min(1, (r.W.keep + 0.6) / d); r.drop = [r.q.x + (r.drop[0] - r.q.x) * k, 0, r.q.z + (r.drop[2] - r.q.z) * k]; r.drop[1] = isle.heightAt(r.drop[0], r.drop[2]) + 0.02; }
         if (gap > 40 && !in_) { let_(r, 'follow'); continue; }          // (carried off to your bed, or gone far without it: it finds you by itself, and the rope is with you)
         s = r.W.step(dt, { you: r.drops ? { x: r.q.x + Math.sin(r.q.h) * r.W.keep, z: r.q.z + Math.cos(r.q.h) * r.W.keep, speed: 0 } : { x: me.pos.x, z: me.pos.z, speed: pace }, shapes, wait: r.drops || (J && J.id === r.id) }); r.q.mood = s.v < 0.05 && pace < 0.2 && (r.still = (r.still || 0) + dt) > 6 ? 'graze' : 'idle'; if (s.v > 0.05 || pace > 0.2) r.still = 0;
       } else { s = r.K.step(dt, { shapes, can: (x, z) => isle.waterDepthAt(x, z) < 0.45, foe: r.foe }); r.q.mood = s.eats ? 'graze' : 'idle'; }
@@ -116,7 +119,10 @@ export function makeLead(G, had = {}) {
   }
   // (twice a second: who died, who was on a rope when the game was shut, and what hunts one that is tied)
   function census() {
-    for (const r of [...on.values()]) { const m = T.of(r.id); if (!m || !m.tame) { r.gone = (r.gone || 0) + 1; if (r.gone > 3) let_(r); continue; } r.gone = 0; r.foe = null; if (r.how === 'tied' && G.scare() !== 'friendly') for (const a of isle.near(r.q.x, r.q.z, R.afraid, 'animals').animals) if (a.meat && !a.young && a.long > 1.6 && a.id !== r.id && !a.led && !T.of(a.id)?.tame && !/rest|sleep/.test(a.doing || '') && (!r.foe || Math.hypot(a.x - r.q.x, a.z - r.q.z) < Math.hypot(r.foe.x - r.q.x, r.foe.z - r.q.z))) r.foe = { x: a.x, z: a.z }; }
+    for (const r of [...on.values()]) { const m = T.of(r.id); if (!m || !m.tame) { r.gone = (r.gone || 0) + 1; if (r.gone > 3) let_(r); continue; } r.gone = 0; r.foe = null;
+      // (the tree it was tied to is cut, or that piece of fence is down: its rope is loose, and lies there till you come for it)
+      if (r.how === 'tied' && now > 8 && Math.hypot(r.knot.x - me.pos.x, r.knot.z - me.pos.z) < 40) { r.none = stand(r.knot).some((q) => Math.hypot(q.x - r.knot.x, q.z - r.knot.z) < 0.4) ? 0 : (r.none || 0) + 1; if (r.none > 2) { r.none = 0; loosen(r); r.why = 'far'; r.drops = true; r.drop = [r.q.x + Math.sin(r.q.h) * (r.W.keep + 0.6), 0, r.q.z + Math.cos(r.q.h) * (r.W.keep + 0.6)]; r.drop[1] = isle.heightAt(r.drop[0], r.drop[2]) + 0.02; } }
+      if (r.how === 'tied' && G.scare() !== 'friendly') for (const a of isle.near(r.q.x, r.q.z, R.afraid, 'animals').animals) if (a.meat && !a.young && a.long > 1.6 && a.id !== r.id && !a.led && !T.of(a.id)?.tame && !/rest|sleep/.test(a.doing || '') && (!r.foe || Math.hypot(a.x - r.q.x, a.z - r.q.z) < Math.hypot(r.foe.x - r.q.x, r.foe.z - r.q.z))) r.foe = { x: a.x, z: a.z }; }
     for (const m of T.list()) { const n = m.tame && !on.has(m.id) && m.x != null ? T.note(m.id).rope : null; if (!n || !m.model) continue; if (n.how === 'tied' && n.knot) put(m.id, 'tied', n, n.knot); else if (!inHand()) { const q = atLab(G.lab, me.pos) ? doorSpot(G.lab, 1) : { x: me.pos.x - Math.sin(me.heading) * 5, z: me.pos.z - Math.cos(me.heading) * 5 }; put(m.id, 'lead', { x: q.x, z: q.z, h: me.heading }); } }
   }
 
