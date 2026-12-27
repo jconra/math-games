@@ -7,18 +7,18 @@ import * as THREE from 'three';
 import { EGGS, KINDS } from '../../labs/dino/eggkinds.js?v=1';
 import { makeLift } from './lift.js?v=2';
 import { makeIncubator } from './incubator.js?v=6';
-import { left, likes, warmNow, warmth, degrees, dampOf, dampOff, pressed } from './eggtime.js?v=2';
+import { left, likes, warmNow, warmth, degrees, dampOf, dampOff, pressed } from './eggtime.js?v=3';
 import { makeHatch } from './hatch.js?v=5';
 import { CUE } from './hatchcue.js?v=1';
 import { atLab, doorSpot } from './heel.js?v=3';
 import { inside } from '../../labs/dino/walk.js?v=5';
-import { makeBabies } from './babies.js?v=5';
+import { makeBabies } from './babies.js?v=6';
 import { makeLogPage } from './logpage.js?v=6';
 import { makeRecord } from './hatchery.js?v=2';
-import { askEgg } from './eggsum.js?v=2';
+import { askEgg } from './eggsum.js?v=3';
 import { leads, watched, begins, takes, carriedOff } from './eggturn.js?v=1';
-import './eggpics.js?v=2';
-import { EGG, BABY, INCUBATOR, DAMP } from './rules_eggs.js?v=2';
+import './eggpics.js?v=3';
+import { EGG, BABY, INCUBATOR, DAMP } from './rules_eggs.js?v=3';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 };
 
