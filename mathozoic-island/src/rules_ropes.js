@@ -19,9 +19,9 @@ export const ROPES = {
   },
   bridge: {
     // metres: the shortest and the longest there is, how wide between its foot ropes, how high the hand ropes, from board to board
-    least: 6, most: 24, wide: 0.86, rail: 0.95, step: 1 / 3, board: 0.2,
+    least: 6, most: 24, wide: 0.86, rail: 1.05, step: 1 / 3, board: 0.2,
     // how far it hangs in the middle, a share of its length; how high its ends may differ, a share of its length; how high over the water it hangs at the least
-    sags: 0.045, tilts: 0.22, clear: 0.3,
+    sags: 0.045, tilts: 0.22, clear: 0.35,
     // a post's own height and thickness (half)
     post: [1.3, 0.085],
     // what it takes: logs for the posts, and for each so many metres boards and rope

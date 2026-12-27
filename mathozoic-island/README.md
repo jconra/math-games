@@ -436,7 +436,7 @@ P is forgotten. `holds` is `true` while there must be no view from above at all 
   (`labs/dino/lamps.js`). No light of three.js is added, so no program is made again; how many at once is the dial `lamps` (2, 4, 6), the ones nearest the eye
 - `on(fn)`: `{ what: 'alarm', side, H }`, `{ what: 'spark', id, piece }`, `{ what: 'sonic', b, ids }`. `live(piece)`: has the wire there power. `high(P)`: how high over the ground somebody stands on the lookout, or 0
 - Told to keep watch, your partner climbs the lookout if there is one (`jobs.js` asks `lookout.watch(dt)`); given another order up there they come down first (`orders.js` asks `lookout.down(dt)`)
-- **A floor up in the air** for people to walk on: `ways.deck` (`stops.js`), `{ move(pos, dx, dz), at(P) }`
+- **A floor up in the air** for people to walk on: `ways.deck` (`stops.js`), `{ move(pos, dx, dz), at(P), over(x, z) }`; said again it is one more floor beside the others (the lookout, the rope bridges)
 - The wire is `wire1`, `wire2` ... on the power board, ten pieces each: when there is too little the last goes dark first, and what was behind it is only wood again
 - **Another tool on a fence that stands**, in the panel from above: push `{ id, word(), say(click), at(p), click(p), rows() }` on `G.base.book.tools` (as `wire.js` does)
 - The floodlight, the tower and the turret built by hand start by themselves if there is power for them just then (`switchon.js`), and one that is dark says why (`S.whyOff(b)`: "Switch it on at the power board", "Needs 3 more power")
@@ -517,6 +517,17 @@ tower, `rules_things.js` `alarm`, while it has power), `true` everyone near you,
 - **What nobody has decided** is `rules.js` `map`: how far the small one sees, how much the large one shows, animals on it or not, which corner
 
 `__game.carry.map` in the console: `show(true)`, `open`, `marks.list`, `land`, `M` (the lab's own handle: `M.drag(points)`).
+
+## The ropes
+
+`ropes.js` joins them (`G.of.ropes.lead`, `.bridge`); every number is in `rules_ropes.js`, all of them stand-ins; the plain arithmetic is in `ropesum.js` and `bridgesum.js` (tested), the drawing in `rope.js`.
+
+- **The lead rope** (`lead.js`): beside a tame animal, with a rope in the pack, the third line of its signs is "Lead" (L). The loop goes round its neck, its other end into your left hand, and it walks where you walked, at your pace. Beside a trunk, a fence post or a lookout's leg: "Tie up". At the knot: "Untie", and you have the end again. Beside the led one: "Take the rope off", and the rope is back in the pack: it is never used up. Kept in the animal's own note: `rope: { how: 'lead' | 'tied', x, z, h, knot }`
+- **Going behind you** is `makeLed` (`ropesum.js`): it goes along the way you went, round what stands there, no faster than you, and where it is `deep` it swims slower and you feel the rope. The herd's own mind is out of it meanwhile (`eggs.js` `led`)
+- **A rope between two moving things**: `makeStrand({ n, long })` `.step(dt, a, b, { ground, clear })` gives points `.p` and how hard it pulls, `.pull` (0 to 1); `rope.js` `makeTube(material).lay(p, n)` draws them. `loopOf(M)` fits a ring to an animal's own neck, once for each kind
+- **The rope bridge** (`bridge.js`): "Rope bridge" on the plan's panel (P): a click on each bank, green where it can hang, or why not (`spanOf`). On foot at either end it is hung, with a question first (`askBridge`: about the very numbers it costs). It dips under who is on it, swings with their steps and with the wind; animals do not go on it. "Take bridge down", from above, gives all of it back
+- **For trying**: `?give=rope:9,board:24,wood:4`, `?tame=horned`; `__game.systems.of.ropes.lead.start(id)`, `.bridge.lay([x, z], [x, z])` then `.bridge.hang(...)`
+- **For the governor**: `quality.js` `ROPED` (`ropeFine`): how many pieces a rope has; at the least the thin ropes between a bridge's hand ropes and its boards are not drawn
 
 ## Not made yet
 
