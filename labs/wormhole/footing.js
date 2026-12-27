@@ -66,5 +66,7 @@ export function makeFooting() {
     const R0 = outAt(S, 0); sheet(band.geometry, rows.map((r, i) => { const a = (i % n) / n * Math.PI * 2, t = (a > Math.PI ? a - 2 * Math.PI : a) * R0, w = torn(t), from = Math.hypot(r[1][0] - S.x, r[1][2] - S.z), turn = (i === n ? 1 : i / n) * 2 * Math.PI * R0; return Array.from({ length: across + 1 }, (_, k) => { const out = WIDE * (k / across) ** 1.4, x = S.x + Math.cos(a) * (from + out), z = S.z + Math.sin(a) * (from + out); return [x, heightAt(x, z) + 0.015, z, turn, out, w]; }); }), 'aBand');
   }
   on('labEdge', (v) => { fine = v; if (last) lay(...last); });
-  return { group, lip, earth, band, lay, forget() { last = null; } };
+  return { group, lip, earth, band, lay, forget() { last = null; },
+    // (laid once more on the same land: it may have been laid before that was drawn in its finest, which it lies on to the centimetre)
+    again() { if (last) lay(...last); } };
 }

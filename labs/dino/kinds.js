@@ -180,10 +180,11 @@ export class IslandFlora extends Flora {
   _picture(...a) { const p = super._picture(...a); this._seated(p.material); return p; }
   // (each plant grown once: its corners are kept, and a stand made again, for more copies, gets them back in a new shape of its own)
   geometry(id, opts = {}) {
+    if (id && this.recipes[id.id] === id) id = id.id;          // (a field asks by the recipe itself, not by its name: the grass was grown anew each time)
     if (opts.support || typeof id !== 'string') return this._grown(id, opts);
     // (no shade asked for is NO shade of its own, 0: each copy takes its shade from its tint, as the stands and fields ask. Left out, the library would colour the plant by its
     // seed; grown ahead that way (plants.js librarySteps) it was the one every stand was then handed: grey trunks in a new game, brown ones in the same game opened again)
-    opts = { ...opts, vary: opts.vary ?? 0 };
+    opts = { ...opts, vary: opts.vary ?? 0 }; delete opts.shadow;          // (a field without soft shadows is the same plant: it was grown a second time for that)
     const key = id + '|' + Object.keys(opts).filter((k) => opts[k] !== undefined && !(k === 'vary' && !opts[k])).sort().map((k) => k + '=' + opts[k]).join(','), kept = (this._kept ||= new Map());
     if (!kept.has(key)) { const g = this._grown(id, opts); kept.set(key, { index: g.index.array, at: Object.entries(g.attributes).map(([k, a]) => [k, a.array, a.itemSize, a.normalized]), data: g.userData, sphere: g.boundingSphere, box: g.boundingBox }); g.dispose(); }
     const o = kept.get(key), g = new THREE.BufferGeometry(); for (const [k, a, n, norm] of o.at) g.setAttribute(k, new THREE.BufferAttribute(a, n, norm)); g.setIndex(new THREE.BufferAttribute(o.index, 1));
@@ -192,9 +193,12 @@ export class IslandFlora extends Flora {
   // (a plant grown somewhere else, growworker.js: `grown`, and what it wears, `worn`: made into a shape here as any other)
   grow(id, opts = {}) { return opts.grown || super.grow(id, opts); }
   fromGrown(id, { grown, worn, growth }) { const g = super.geometry(id, { grown, growth }), r = this.recipeOf(id); return worn ? this._join(g, super.geometry(r.wears, { grown: worn, growth })) : g; }
+  // (GROWN AHEAD: a worker's (aheadworker.js `grow`), handed in under the kind and what it was asked for; taken once, geometry() keeps the shape)
+  hand(id, { quality, seed }, got) { (this._handed ||= new Map()).set(id + '|' + quality + '|' + (seed ?? ''), got); }
   _grown(id, opts) {
     const r = this.recipeOf(id); if (r.bareOf) return this.berriesOf(this.geometry(r.bareOf, opts), false);
-    const g = super.geometry(id, opts); if (r.berries) return this._bunches(g, r.berries, Math.max(0, ['potato', 'normal', 'gaming'].indexOf(opts.quality))); if (!r.wears) return g;
+    const at = id + '|' + opts.quality + '|' + (opts.seed ?? ''), got = Object.keys(opts).every((k) => opts[k] === undefined || k === 'quality' || k === 'seed' || (k === 'vary' && !opts[k])) && this._handed?.get(at); if (got) this._handed.delete(at);
+    const g = got ? this.fromGrown(id, got) : super.geometry(id, opts); if (got && r.wears) return g; if (r.berries) return this._bunches(g, r.berries, Math.max(0, ['potato', 'normal', 'gaming'].indexOf(opts.quality))); if (!r.wears) return g;
     const seed = opts.seed ?? 1, support = treeSupport(woodOf(r, { seed }), { limbs: false }), v = super.geometry(r.wears, { quality: opts.quality, seed, vary: 0, support }), A = g.attributes, B = v.attributes;
     hugFoot({ position: A.position.array, wind: A.aWind.array, index: g.index.array }, { position: B.position.array, card: B.aCard.array, wind: B.aWind.array }, support); return this._join(g, v);
   }

@@ -9,8 +9,8 @@
 //   D.far(t)    the same for the eye: from the last step done toward the next, at the pace this machine has shown so far, never quite there before it is (before the first step is done: by a guess at that pace)
 export const LAST = 'ready';
 // WHAT IS MADE BEHIND THE SLIDES, step by step (main.js's own marks), and how much of the whole is then done, by the clock on the desk this was
-// written at. Only for the number on the last slide: nothing waits on it
-export const SHARE = { land: 0.3, lab: 0.5, crew: 0.52, people: 0.7, island: 0.82, carry: 0.84, programs: 0.86, warm: 0.96, first: 0.97 };
+// written at (2026-12-27: the island comes last now, a new game's and a saved one's between them). Only for the number on the last slide: nothing waits on it
+export const SHARE = { land: 0.22, lab: 0.5, crew: 0.52, people: 0.6, carry: 0.62, programs: 0.66, warm: 0.8, first: 0.82, island: 0.93 };
 export function makeDeck({ slides, had = {}, onPass = () => {} }) {
   const fixed = new Set(), D = {
     i: 0, chosen: { ...had }, share: 0, at: 0, ready: false, left: false, slides,

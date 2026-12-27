@@ -22,8 +22,12 @@ import * as THREE from 'three';
 import { IslandFlora, VARIED } from './kinds.js?v=8';
 import { islandRecipes, ISLAND_LEAVES } from './leaves.js?v=3';
 import { KINDS, TREES, TRUNK_SHARE, footIn, jungleSteps, floorSpots, drawnHeight } from './jungle.js?v=9';
-import { drain } from './steps.js?v=2';
+import { drain, nextFrame } from './steps.js?v=2';
+import { known } from './gpuwait.js?v=1';
 import { barkAhead } from '../flora/lib/paint.js?v=50';
+import { cellsOf } from '../flora/lib/grow.js?v=50';
+import { packCells } from '../flora/lib/cells.js?v=50';
+import { RECIPE } from '../flora/lib/recipes.js?v=49';
 import { grassSpots, GROUND_STEPS } from './land.js?v=7';
 import { broadSlopes } from './hills.js?v=1';
 import { treeId, givesWood, isSown, fencedOut } from './gather.js?v=5';
@@ -52,20 +56,34 @@ const LOOK_Q = typeof location !== 'undefined' ? new URLSearchParams(location.se
 
 // THE LIBRARY MADE READY: its leaves and bark painted (over a second at one go, on a desktop: the longest single piece there is), then, `ahead`,
 // each kind grown and its far picture taken, which the plants below find done. `hold` is let go once they stand
-export function* librarySteps(L, renderer, { tier = 'normal', clear = false, form = tier, lawn = tier, bark = BARK_DEPTH[tier] || 2 } = {}, ahead = true) {
-  if (ahead) yield* barkAhead('real', { before: !bark }); const ids = [...new Set([...KINDS, 'ivyClimbing', ...CARPET.map((c) => c[0])])], flora = new IslandFlora({ plants: ids, recipes: LOOK_Q === 'library' ? VARIED : { ...VARIED, ...islandRecipes(ids, ISLAND_LEAVES, VARIED) }, renderer, scale: tier === 'gaming' ? 1 : 0.5, barkDepth: bark, damp: DAMP, landLight: true, clear });
+// (away: libraryAway's, below: the pictures painted and every kind grown by workers (ahead.js); what does not come is made here, as without them)
+export function* librarySteps(L, renderer, { tier = 'normal', clear = false, form = tier, lawn = tier, bark = BARK_DEPTH[tier] || 2 } = {}, ahead = true, away = null) {
+  const { ids, recipes, scale } = wantedOf(tier), q = FORM[form] || FORM.normal;
+  let art = null; if (ahead && away) yield away.pics.then(([b, a]) => { if (a && b) art = { ...a, bark: b }; });
+  if (ahead && !art) yield* barkAhead('real', { before: !bark });
+  const flora = new IslandFlora({ plants: ids, recipes, renderer, scale, barkDepth: bark, damp: DAMP, landLight: true, clear, art });
   // (DINO VIEW 3: each copy, whole or its picture, takes the sun as the hillside it stands on does)
   { const B = broadSlopes(L), map = new THREE.DataTexture(B.data, B.size, B.size, THREE.RGBAFormat, THREE.UnsignedByteType); map.magFilter = map.minFilter = THREE.LinearFilter; map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping; map.generateMipmaps = false; map.needsUpdate = true; flora.setLand({ map, world: L.world }); } yield;
-  const hold = [], q = FORM[form] || FORM.normal; if (ahead) {
-    for (const k of KINDS) { const o = standOf(k, q), base = { quality: o.quality, seed: o.seed }; flora.geometry(k, base).dispose(); yield; hold.push(flora.stand(k, 1, { ...o, gone: 1e9, shadow: false })); yield; }
-    for (const [id] of CARPET) { flora.geometry(id, { quality: tuftOf(id, tier) }).dispose(); yield; }
+  const hold = [], bakes = [], came = (id) => { const g = away?.grown.get(id); return g ? g.got.then((v) => { if (v) flora.hand(id, g.o, v); }) : null; }; if (ahead) {
+    for (const k of KINDS) { yield came(SAME[k] || k); const o = standOf(k, q), g = flora.geometry(k, { quality: o.quality, seed: o.seed }); bakes.push(flora.bakesSoon(g, o.far, o.quality)); g.dispose(); yield; }
+    yield Promise.all(bakes).then(() => known(renderer, nextFrame));
+    for (const k of KINDS) { const o = standOf(k, q); hold.push(flora.stand(k, 1, { ...o, gone: 1e9, shadow: false })); yield; }
+    for (const [id] of CARPET) { yield came(id); flora.geometry(id, { quality: tuftOf(id, tier) }).dispose(); yield; }
   }
   return { flora, hold };
+}
+const wantedOf = (tier) => { const ids = [...new Set([...KINDS, 'ivyClimbing', ...CARPET.map((c) => c[0])])]; return { ids, recipes: LOOK_Q === 'library' ? VARIED : { ...VARIED, ...islandRecipes(ids, ISLAND_LEAVES, VARIED) }, scale: tier === 'gaming' ? 1 : 0.5 }; };
+// the same asked of the workers as early as can be, before the land itself is there: -> { pics: [bark, atlas], grown: by kind { o: how, got } }
+export function libraryAway(away, { tier = 'normal', form = tier, bark = BARK_DEPTH[tier] || 2 } = {}) {
+  const { ids, recipes, scale } = wantedOf(tier), q = FORM[form] || FORM.normal, all = { ...RECIPE, ...recipes }, names = [...new Set(ids.flatMap((id) => cellsOf(all[id])))], uv = packCells(names, scale).uv, grown = new Map();
+  const pics = Promise.all([away.ask('bark', { style: 'real', how: { before: !bark } }), away.ask('atlas', { style: 'real', names, scale })]);
+  const grow = (id, o) => { const r = all[id], v = r.wears && all[r.wears]; if (!r.bareOf) grown.set(id, { o, got: away.ask('grow', { recipe: r, worn: v ? { id: v.id, leaf: v.leaf } : null, seed: o.seed, quality: o.quality, uv }) }); };
+  for (const k of KINDS) { const o = standOf(k, q); grow(k, { quality: o.quality, seed: o.seed }); } for (const [id] of CARPET) grow(id, { quality: tuftOf(id, tier) }); return { pics, grown };
 }
 const SAME = { berryBare: 'berry' }, standOf = (k, q) => ({ quality: q.whole, far: SMALL_FAR[k] || q.far, seed: 3 + KINDS.indexOf(SAME[k] || k) }), tuftOf = (id, tier) => (tier === 'gaming' && TUFTS.includes(id) ? 'normal' : 'potato');
 // (plantSteps: the same work a piece at a time, steps.js. clear: leaves make way before the eye when setClear says (kinds.js))
 export const makePlants = (L, scene, renderer, how) => drain(plantSteps(L, scene, renderer, how));
-export function* plantSteps(L, scene, renderer, { tier = 'normal', clear = false, form = tier, lawn: lawn0 = tier, bark = BARK_DEPTH[tier] || 2, ground = tier, more = tier === 'potato' ? 0 : 1, seen: seen0 = 1, lib = null, gather = true, loose = false, sown = null } = {}) {
+export function* plantSteps(L, scene, renderer, { tier = 'normal', clear = false, form = tier, lawn: lawn0 = tier, bark = BARK_DEPTH[tier] || 2, ground = tier, more = tier === 'potato' ? 0 : 1, seen: seen0 = 1, lib = null, gather = true, loose = false, sown = null, away = null } = {}) {
   const kinds = gather ? KINDS : KINDS.filter((k) => !k.startsWith('berry')), made = lib || (yield* librarySteps(L, renderer, { tier, clear, form, lawn: lawn0, bark }, false)), flora = made.flora;
   let q = FORM[form] || FORM.normal, lawn = LAWN[lawn0] || LAWN.normal, lawnTo = lawn, up = 1, seen = seen0;          // (up: how far the grass is grown while it changes over, 1 all; seen: PX times this)
   // every copy on the island by kind: x, y, z, height; and the squares each lies in (jungle.js says which plant stands
@@ -94,7 +112,7 @@ export function* plantSteps(L, scene, renderer, { tier = 'normal', clear = false
   // `turn`, handed a kind that is planted anew, says when to go over to it: at once, or one kind a frame (replant))
   let now = { ground, more };
   function* planting({ ground, more }, turn = null) {
-    const steps = GROUND_STEPS[ground] || GROUND_STEPS.normal, step = steps[0][1], Y = steps.map((s) => drawnHeight(L, s[1])), P2 = yield* jungleSteps(L, { step, more, gather, loose: loose && !P }), fresh = {};          // (loose: what loose.js goes by, worked out once: it is the same at every quality)
+    const steps = GROUND_STEPS[ground] || GROUND_STEPS.normal, step = steps[0][1], Y = steps.map((s) => drawnHeight(L, s[1])), how = { step, more, gather, loose: loose && !P }; let had = null; if (away) { const A = away; away = null; yield A.then((v) => { had = v && v.how === JSON.stringify(how) ? v.P : null; }); } const P2 = yield* jungleSteps(L, { ...how, had }), fresh = {};          // (loose: what loose.js goes by, worked out once: it is the same at every quality)
     for (const k of kinds) {
       const { xyz, from, n, room } = widen(k, P2[k], P2.from[k]), a = fresh[k] = { xyz, from, n, room, Y, off: new Uint8Array(room), cells: new Map(), tallest: 0 }; a.off.fill(1, n);
       for (let i = 0; i < n; i++) { a.tallest = Math.max(a.tallest, xyz[i * 4 + 3]); const c = Math.floor((xyz[i * 4 + 2] + half) / CELL) * G + Math.floor((xyz[i * 4] + half) / CELL); if (!a.cells.has(c)) a.cells.set(c, []); a.cells.get(c).push(i); }

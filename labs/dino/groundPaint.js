@@ -195,3 +195,15 @@ export function packTiles(...tiles) {
   tiles.forEach((t, c) => { if (!t) return; for (let i = 0; i < n; i++) out[i * 4 + c] = Math.min(255, Math.round(0.2126 * t[i * 4] + 0.7152 * t[i * 4 + 1] + 0.0722 * t[i * 4 + 2])); });
   return out;
 }
+
+// EVERY TILE THE GROUND WEARS, one after another (a step each: steps.js): from the five photo tiles' pixels, PHOTOS in their order, [{ data, w }] ->
+// { tMeadow, tDirt, tLitter, tStone, tSand, tStrata, tNoise, tPack }, by the names the ground's shader knows them by (groundTex.js)
+export const PHOTOS = ['grassMed', 'grassDry', 'dirt', 'forest', 'rocks'];
+export function* tileSteps([med, dry, dirt, litter, stone]) {
+  const w = med.w, mix = meadowTile(med.data, dry.data, w); yield;
+  const tMeadow = ratioTile(mix, w, w); yield; const tDirt = ratioTile(dirt.data, w, w); yield; const tLitter = ratioTile(litter.data, w, w); yield; const tStone = ratioTile(stone.data, w, w); yield;
+  const tSand = paintSand(256); yield; const tStrata = paintStrata(512); yield; const tNoise = paintNoise(256); yield;
+  // (Potato's packed tile: meadow, stones, sand, and the rock's beds, each brightness in its own channel, at the meadow's size)
+  const up = (src, from, to) => { const o = new Uint8Array(to * to * 4); for (let y = 0; y < to; y++) for (let x = 0; x < to; x++) { const s = ((y * from / to | 0) * from + (x * from / to | 0)) * 4; o.set(src.subarray(s, s + 4), (y * to + x) * 4); } return o; };
+  return { tMeadow, tDirt, tLitter, tStone, tSand, tStrata, tNoise, tPack: packTiles(tMeadow, tStone, up(tSand, 256, w), up(tStrata, 512, w)) };
+}

@@ -25,9 +25,9 @@ import { installLamps } from './lamps.js?v=3';
 import { makeStormSky } from './stormsky.js?v=2';
 import { makeWeather } from './weather.js?v=2';
 import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } from './daylight.js?v=1';
-import { groundSteps, groundAt, seabedAt } from './terrain.js?v=14';
-import { plantSteps, librarySteps, FORM, LAWN } from './plants.js?v=56';
-import { loadModels, Body, flatSteps, makeDots, standInGeometry } from './bodies.js?v=20';
+import { groundSteps, groundAway, groundAt, seabedAt } from './terrain.js?v=14';
+import { plantSteps, librarySteps, libraryAway, FORM, LAWN } from './plants.js?v=56';
+import { loadModels, modelFiles, Body, flatSteps, makeDots, standInGeometry } from './bodies.js?v=20';
 import { makeCrowd } from './driver.js?v=9';
 import { turnStep, mostTurn, wrap } from './turn.js?v=11';
 import { makeLieLow } from './lielow.js?v=4';
@@ -40,6 +40,8 @@ import { makeDinoSound, SEA_BREATH } from './sound.js?v=13';
 import { topSteps, topNow, topPlace, makeBreaches } from './breath.js?v=4';
 import { inClearing } from './clearing.js?v=2';
 import { drain, gently, nextFrame } from './steps.js?v=2';
+import { makeAhead, lanesFor } from './ahead.js?v=1';
+import { GROUND_STEPS } from './land.js?v=7';
 import { makeStore, numberOf, bushId, waterHere } from './gather.js?v=5';
 import { makeSight } from './sight.js?v=1';
 import { makeSeeThrough } from './seethrough.js?v=1';
@@ -63,6 +65,7 @@ import { makeNestwork } from './nestwork.js?v=1';
 import { makeMouth } from './mouthto.js?v=3';
 import { makeTameWork } from './tamework.js?v=4';
 import { herdSteps, nearOf } from './firstsight.js?v=4';
+import { done as cardDone, known } from './gpuwait.js?v=1';
 
 export { inClearing, levelFor, LANDING } from './clearing.js?v=2';
 export { airOn };   // (for a page's own pass that lays an off-screen picture on the screen: README)
@@ -89,7 +92,7 @@ export function setScene(scene, { shadows = true, size = 1024 } = {}) {
 // the berry bushes and the drawn boulders (the lab's own page). ore: false leaves out the places where ore is dug (ore.js). loose: true, or { glint, thick }: stones, sticks and vines lie on the ground (loose.js). firstSight: { heading, out, around }: a door that far out from the clearing's middle, facing that
 // way: the run's own family of plant eaters begins in plain sight of it (firstsight.js, which kind and how near: its FIRST). onMessage(m): each message of the run, after this piece has it.
 export async function makeIsland({ renderer, scene, camera, tier = null, sun = null, hemi = null, settings = null, clearing = null, hour = null, eye = null, person = false,
-  gentle = false, ms = 5, onProgress = () => {}, onMessage = () => {}, onTrouble = (t) => console.error(t), worker = true, start = true, textured = true, view = {}, marks = null, saved = null, gather = true, firstSight = null, loose = false, ore = gather } = {}) {
+  gentle = false, ms = 5, onProgress = () => {}, onMessage = () => {}, onTrouble = (t) => console.error(t), worker = true, start = true, textured = true, view = {}, marks = null, saved = null, gather = true, firstSight = null, loose = false, ore = gather, aside = null } = {}) {
   prepare(THREE);
   let quiet = true; const D = dials.DIALS; if (tier) dials.setTier(tier); const tier0 = tier || dials.TIERS[D.plants.step];
   const VIEW = view; for (const [k, v] of Object.entries({ shadows: true, markers: false, dots: false, steps: false, plants: true, grass: true })) if (VIEW[k] === undefined) VIEW[k] = v;
@@ -106,14 +109,19 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
 
   // ---- the island ----
   say('land', 'Reading the island…');
+  // (the longest sums, which need no three.js, are asked of workers as the very first thing, and made by them while the page makes the rest: ahead.js. aside: how many, 0 none)
+  const lanes = gentle ? aside ?? lanesFor(navigator.hardwareConcurrency, tier0) : 0, away = lanes > 0 ? makeAhead({ lanes, land: { name: LAND, clearing: clearing && { x: clearing.x, z: clearing.z, y: clearing.y, r: clearing.r }, ore: !!ore } }) : null;
+  const how = () => ({ tier: tier0, clear: person, form: D.plants.value, lawn: D.grass.value, bark: D.bark.value, ground: D.ground.value, more: D.undergrowth.value, seen: D.reach.value });
+  const asides = away && { jungle: away.ask('jungle', { how: { step: (GROUND_STEPS[D.ground.value] || GROUND_STEPS.normal)[0][1], more: D.undergrowth.value, gather, loose: !!loose } }), library: libraryAway(away, how()), ground: groundAway(away) };
+  const filesComing = gentle ? modelFiles(allModelNames(), new URL('./models/', import.meta.url).href) : null;          // (the animals' models: 37 MB, asked for now, made when their turn comes)
   const L0 = inClearing(await loadLand(LAND), clearing), L = ore ? withSites(L0) : L0, Lying = loose ? await import('./lying.js?v=3') : null; if (gentle) await nextFrame();          // (Lying: slice 4, what lies loose on the ground; not asked for, not even loaded)
   const ground = groundAt(L);
   // (the long pieces that cannot be cut any smaller come first, before this function gives the island back: the plant library painting its
   // leaves and bark, each kind grown once and its far picture taken)
-  const how = () => ({ tier: tier0, clear: person, form: D.plants.value, lawn: D.grass.value, bark: D.bark.value, ground: D.ground.value, more: D.undergrowth.value, seen: D.reach.value });
-  let lib = null; if (gentle) { say('leaves', 'Painting the leaves…'); lib = await work(librarySteps(L, renderer, how()), 60, 'Painting the leaves…'); }
+  // (behind them the ground, at the same time: each waits now and then, for a worker or the graphics card, and the other goes on meanwhile)
+  let lib = null; const leaves = gentle ? (say('leaves', 'Painting the leaves…'), work(librarySteps(L, renderer, how(), true, asides?.library), 60, 'Painting the leaves…')) : null; leaves?.catch(() => {});
   say('ground', 'Shaping the ground…');
-  const land = await work(groundSteps(L, group, { tier: D.ground.value, soil: D.soil.value, sea: D.water.value, shadows: renderer.shadowMap.enabled, renderer, textured, sky: sky.uniforms, apart: gentle, breathe: gentle ? breathe : null }), 60, 'Shaping the ground…'); if (gentle && land.look) await land.look.ready;
+  const land = await work(groundSteps(L, group, { tier: D.ground.value, soil: D.soil.value, sea: D.water.value, shadows: renderer.shadowMap.enabled, renderer, textured, sky: sky.uniforms, apart: gentle, breathe: gentle ? breathe : null, away: asides?.ground }), 60, 'Shaping the ground…'); lib = await leaves; if (gentle && land.look) await land.look.ready;
   for (const m of [land.sea, land.abyss, land.fresh]) noLift(m.material);
 
   // ---- the run: the Real-time lab's engine in its own worker (worker: false: on this page, for films a frame at a time) ----
@@ -236,12 +244,14 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     clipInfo = await (await fetch(BASE + 'clips.json')).json();
     const names = allModelNames();
     let got = 0;
-    const M = await loadModels(names, BASE, { lambert: tier0 !== 'gaming', breathe: gentle ? breathe : null, onEach: () => { got++; const w = 'Bringing in the dinosaurs… ' + got + ' of ' + names.length; if (gentle) along(got / names.length * 0.8, w); else onProgress(got / names.length, w); } }); for (const m of M.values()) moonOn(m);
+    const M = await loadModels(names, BASE, { files: filesComing, lambert: tier0 !== 'gaming', breathe: gentle ? breathe : null, onEach: () => { got++; const w = 'Bringing in the dinosaurs… ' + got + ' of ' + names.length; if (gentle) along(got / names.length * 0.8, w); else onProgress(got / names.length, w); } }); for (const m of M.values()) moonOn(m);
     const F = await work(flatSteps(renderer, M)); group.add(F.mesh); flats = F; models = M;
     for (const name of SWIMMERS) { const S = M.get(name); if (S) S.scene.traverse((o) => { if (o.isMesh) seaLook.patch(o.material); }); } for (const m of M.values()) if (!SWIMMERS.has(m.name)) through.wear(m);
     // (DINO SOUND 4: each breathing swimmer's Surface clip measured once, as it is drawn: how high its body's top is at each moment)
-    for (const name of SWIMMERS) { const S = M.get(name); if (S && S.clips.Surface) { const bd = new Body(S, 1); surfTops[name] = await work(topSteps(bd, S.clips.Surface)); bd.dispose(); } }
+    if (!gentle) await tops();
   };
+  // (only a breath's sound asks for them: a game has them made once everything else is there, a few milliseconds a frame)
+  const tops = async () => { for (const name of SWIMMERS) { const S = models.get(name); if (S && S.clips.Surface) { const bd = new Body(S, 1); surfTops[name] = gentle ? await gently(topSteps(bd, S.clips.Surface), { ms: 4 }) : drain(topSteps(bd, S.clips.Surface)); bd.dispose(); } } };
   // (slice 2: what is gathered and how it comes back: gather.js the rules, felled.js the drawing. Its clock is the island's own: islandDays)
   const store = makeStore({ land: LAND, saved }); if (store.refused) onTrouble('The saved island was left out: it is from ' + store.refused); let clockTop = null;
   // (slice 3, a fence: fencing.js. Saved in the same lump, beside what is gathered; an island from before there were fences has none. Its drawing is asked for when the first is)
@@ -272,7 +282,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const makeBoulderSteps = () => stonesSteps({ L, land, group, flora: plants.flora, store, heightAt, bits: () => felled && felled.bits, seen: D.boulders.value, tier: D.soil.value, ground: D.ground.value }, seams);
   // (the first sight: when the plants are in, where a herd can be seen past them from the door; only then does the run begin)
   const asked = firstSight && clearing ? firstSight : null, findHerd = async () => { const h = asked.heading; herd = await work(herdSteps({ L, planted: plants.planted, ground, door: { x: clearing.x + Math.sin(h) * asked.out, z: clearing.z + Math.cos(h) * asked.out, y: clearing.y, heading: h } })); if (start) run(); };
-  const makePlantSteps = () => plantSteps(L, group, renderer, { ...how(), lib, gather, loose: !!loose, sown: gather ? planted.sown : null });
+  const makePlantSteps = () => plantSteps(L, group, renderer, { ...how(), lib, gather, loose: !!loose, sown: gather ? planted.sown : null, away: asides?.jungle });
 
   // ---- the light: the sun by the run's own hour (daylight.js), the sky dome by it ----
   const DL = newDaylight(), sunWay = new THREE.Vector3(), SUN = new THREE.Vector3(), MOON = new THREE.Vector3(), lightK = new THREE.Color();
@@ -635,38 +645,39 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     const bare = (o, fn) => { const v = o.visible, kids = o.children; o.visible = true; o.children = []; try { fn(); } finally { o.children = kids; o.visible = v; } };
     const mods = [...models.values()].map((M) => M.scene); for (const m of mods) m.traverse((o) => { if (o.isMesh) all.push(o); });
     for (const o of all) { const p = o.material.userData.program || o.material; if (made.has(p)) continue; made.add(p);          // (program: those that say they share one)
-      bare(o, () => waits.push(renderer.compileAsync(o, camera, scene))); const g = renderer.properties.get(o.material).currentProgram; if (g && !handed.has(g)) { handed.add(g); if (handed.size % 3 === 0) await nextFrame(); } await breathe(); }          // (three new ones a frame: handed over many at once they hold up the browser itself)
+      bare(o, () => waits.push(renderer.compileAsync(o, camera, scene))); const g = renderer.properties.get(o.material).currentProgram; if (g && !handed.has(g)) { handed.add(g); if (handed.size % (ms >= 40 ? 12 : 3) === 0) await nextFrame(); } await breathe(); }          // (three new ones a frame, or twelve behind a picture that stands still: handed over many at once they hold up the browser itself)
     const glasses = through.glasses(models.values(), (m) => renderer.properties.get(m).currentProgram), asGlass = ([o, m], fn) => { const own = o.material; o.material = m; try { fn(); } finally { o.material = own; } };          // (an animal between him and the camera is seen through: that too is made now)
     for (const g of glasses) { asGlass(g, () => bare(g[0], () => waits.push(renderer.compileAsync(g[0], camera, scene)))); await nextFrame(); }
-    await Promise.all(waits); along(0.6, 'A first look…'); t0 = performance.now();
-    const dot1 = new Uint8Array(4), draw = (list, holder) => {
+    await Promise.all(waits); await known(renderer, nextFrame); along(0.6, 'A first look…'); t0 = performance.now();
+    // (every few of them waited on to their end, or the graphics card's work piles up and comes due all in one frame. The page goes on with its other work meanwhile: standing still after each was most of this part's time)
+    const atOnce = ms >= 40 ? 24 : 4; let drawn = 0; const draw = async (list, holder) => {
       const lights = [], vis = [], sz = new THREE.Vector4(), tst = renderer.getScissorTest(), au = renderer.shadowMap.autoUpdate, nu = renderer.shadowMap.needsUpdate, cl = camera.layers.mask, cull = list.map((o) => o.frustumCulled); renderer.getScissor(sz);
       scene.traverse((o) => { if (o.isLight) { lights.push(o); o.layers.enable(LAYER); } }); for (const o of list) { o.layers.enable(LAYER); o.frustumCulled = false; for (let p = o; p; p = p.parent) if (!p.visible) { vis.push(p); p.visible = true; } }
       if (holder) group.add(holder); camera.layers.set(LAYER); renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false; renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1);
-      // (waited on to its end, or the graphics card's work piles up and comes due all in one frame)
-      const gl = renderer.getContext();
-      try { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot1); } finally {
+      try { renderer.render(scene, camera); } finally {
         renderer.setScissor(sz); renderer.setScissorTest(tst); renderer.shadowMap.autoUpdate = au; renderer.shadowMap.needsUpdate = nu; camera.layers.mask = cl; if (holder) group.remove(holder);
         for (const o of lights) o.layers.disable(LAYER); list.forEach((o, i) => { o.layers.disable(LAYER); o.frustumCulled = cull[i]; }); for (const p of vis) p.visible = false;
       }
+      if (++drawn % atOnce === 0) await cardDone(renderer, nextFrame);
     };
     const inGroup = []; group.traverse((o) => { if (o.material && !(o.isInstancedMesh && !o.count)) inGroup.push(o); }); let k = 0;
     // (small things that say so, userData.look, are drawn in one go with their like: a frame each for fifty of them was most of a second. But the
     // first to be drawn by a program goes alone: that first time is the card's long one, and two of them in one frame are a stop)
     const sets = new Map(), warm = new Set(); for (const o of inGroup) { const p = renderer.properties.get(o.material).currentProgram, q = p && !warm.has(p) ? o : o.userData.look || o; warm.add(p); if (!sets.has(q)) sets.set(q, []); sets.get(q).push(o); }
-    for (const list of sets.values()) { draw(list); along(0.6 + 0.3 * ++k / sets.size, 'A first look…'); await breathe(); } for (const m of mods) { const list = []; m.traverse((o) => { if (o.isMesh) list.push(o); }); draw(list, m); await breathe(); }
-    for (const g of glasses) { asGlass(g, () => draw([g[0]], g[2].scene)); await breathe(); }
+    for (const list of sets.values()) { await draw(list); along(0.6 + 0.3 * ++k / sets.size, 'A first look…'); await breathe(); } for (const m of mods) { const list = []; m.traverse((o) => { if (o.isMesh) list.push(o); }); await draw(list, m); await breathe(); }
+    for (const g of glasses) { let p; asGlass(g, () => { p = draw([g[0]], g[2].scene); }); await p; await breathe(); } await cardDone(renderer, nextFrame);
   }
   const loaded = (async () => {
     if (gentle) {
-      say('plants', 'Growing the plants…'); readyPlants(await work(makePlantSteps(), 480, 'Growing the plants…')); await Promise.all([bringAnimals(), asked && findHerd(), (async () => { await work(felled.ahead()); await work(berries.ahead()); if (gather) boulders = await work(makeBoulderSteps()); if (lying) await work(lying.steps(eye || camera)); })()]); await felled.ready(); if (fencing.any) await fencing.begin({ breathe: gentle ? breathe : null, eye: (eye || camera).position }); if (asked && start) await herdAhead(); await firstLook();
+      say('plants', 'Growing the plants…'); const animals = bringAnimals(); animals.catch(() => {}); readyPlants(await work(makePlantSteps(), 480, 'Growing the plants…')); await Promise.all([animals, asked && findHerd(), (async () => { await work(felled.ahead()); await work(berries.ahead()); if (gather) boulders = await work(makeBoulderSteps()); if (lying) await work(lying.steps(eye || camera)); })()]); await felled.ready(); if (fencing.any) await fencing.begin({ breathe: gentle ? breathe : null, eye: (eye || camera).position }); if (asked && start) await herdAhead(); await firstLook();
       while (until !== null || !st.buf) await nextFrame(); onProgress(1, 'Ready');
     } else await Promise.all([bringAnimals().catch((e) => { throw new Error('The models could not be loaded: ' + (e.message || e)); }), new Promise((go, no) => setTimeout(() => { try { readyPlants(drain(makePlantSteps())); const herdIn = asked && findHerd(); if (gather) boulders = drain(makeBoulderSteps()); if (lying) drain(lying.steps(eye || camera)); if (herdIn) herdIn.then(go, no); else go(); } catch (e) { no(new Error('The plants could not be made: ' + (e.message || e))); } }, 50))]);
     if (asked && start) while (until !== null || !st.buf) await nextFrame();          // (begun late: it is waited for, or its animals would appear out of nothing)
     if (fencing.any) await fencing.begin({ breathe: gentle ? breathe : null, eye: (eye || camera).position });
     return isle;
   })();
-  loaded.catch((e) => onTrouble(e.message || String(e)));
+  if (gentle) loaded.then(() => setTimeout(() => tops().catch((e) => console.error(e)), 6000), () => {});
+  loaded.catch((e) => onTrouble(e.message || String(e))).finally(() => away?.done());
 
   const isle = {
     group, scene, sun, hemi, L, loaded, frame, people(list, ways = null) { persons = list || NOBODY; minding.facing = ways; }, drowse: (id, n = 1, o = {}) => taming.drowse(id, n, o, minding.api.setting() === 'friendly'), near, nearFor, through, past: through.past /* (how far behind somebody's head a view may stand before it is in an animal: seethrough.js) */, fell, clearFallen, pick, split, take, site, dig, get sites() { return L.sites ? L.sites.map((s) => site(s.id)).filter(Boolean) : []; }, loose: lying && lying.api, fence: fencing.api, build: building.api, planted: planted.api, tame: taming.api, nests: nesting.api, minds: minding.api, hit: minding.hit, scareOff: minding.scareOff, hunters: minding.hunters, fish: fishing.api, weather, saved: () => ({ ...store.saved(), ...fencing.saved(), ...building.saved(), ...taming.saved(), ...nesting.saved(), ...(sites ? { ore: sites.saved() } : {}) }), far: FAR, heightAt, waterDepthAt, waterAt, ground, seabed, waterOver, clearing: L.clearing || null, dials, setTier,
@@ -676,7 +687,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     pass(hours, v = 500) { const to = Math.round(st.tick + hours / 24 * TPD); st.want = 1; post({ type: 'speed', v, to }); return to; }, get tick() { return st.tick; },
     sound, get ready() { return !!(models && flats && plants && st.buf && until === null); },
     // (for the lab's page and the rigs)
-    run, post, st, land, sky, seaLook, crowd, bodies, tierOf, drawn, counts, young, nowDoing, swimmers, simNow, at, adultLen, get plants() { return plants; }, get felled() { return felled; }, get berries() { return berries; }, get boulders() { return boulders; }, get fencing() { return fencing; }, get taming() { return taming; }, get nesting() { return nesting; }, get models() { return models; }, clipsOf /* (a model's clips: seconds, and metres a second of its walk and run as made, for each metre of size) */, get flats() { return flats; }, get settings() { return S; }, get stats() { return stats; }, get landTris() { return landTris; }, get plantStats() { return pStats; }, get engine() { return engineHere; }, get herd() { return herd; }, get pose() { return lastPose; }, set fixedHour(v) { fixedHour = v; },
+    run, post, st, land, sky, seaLook, aside: away, crowd, bodies, tierOf, drawn, counts, young, nowDoing, swimmers, simNow, at, adultLen, get plants() { return plants; }, get felled() { return felled; }, get berries() { return berries; }, get boulders() { return boulders; }, get fencing() { return fencing; }, get taming() { return taming; }, get nesting() { return nesting; }, get models() { return models; }, clipsOf /* (a model's clips: seconds, and metres a second of its walk and run as made, for each metre of size) */, get flats() { return flats; }, get settings() { return S; }, get stats() { return stats; }, get landTris() { return landTris; }, get plantStats() { return pStats; }, get engine() { return engineHere; }, get herd() { return herd; }, get pose() { return lastPose; }, set fixedHour(v) { fixedHour = v; },
     // (films: the run and the drawing stepped together. film(on); before each frame filmStep(dt); skip(secs) of the run)
     get filming() { return filmT != null; },
     film(on) { if (on) { filmT = simNow() + FILM_LAG; post({ type: 'pause', on: true }); } else filmT = null; },
