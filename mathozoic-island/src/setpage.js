@@ -16,13 +16,13 @@ import { makeToolbar } from './toolbar.js?v=1';
 export const WIDE = [712, 432], TALL = [424, 640];
 export const PICTURES = [[null, 'By itself'], ['potato', 'Fast'], ['normal', 'Normal'], ['gaming', 'Best']], RISKS = SLIDES.find((s) => s.sets === 'scare').choices;
 // what the keys do, and the thumbs: this game's own, and no more
-export const KEYS = [['W A S D', 'walk'], ['Shift', 'run'], ['Drag', 'look round'], ['Wheel', 'near or far'], ['V', 'your own eyes'], ['E', 'what a sign says'], ['I', 'what you carry'], ['C', 'make'], ['M', 'map'], ['P', 'plan fences'], ['1 to 5', 'tools'], ['Esc', 'this page']];
+export const KEYS = [['W A S D', 'walk'], ['Shift', 'run'], ['Drag', 'look round'], ['Wheel', 'near or far'], ['V', 'your own eyes'], ['E', 'use a thing'], ['I', 'your pack'], ['C', 'make'], ['M', 'map'], ['P', 'plan a fence'], ['1 to 5', 'tools'], ['Esc', 'this page']];
 export const THUMBS = [['Left thumb', 'walk, farther out: run'], ['Right thumb', 'look round'], ['Two fingers', 'near or far'], ['Tap a sign', 'do what it says']];
 // WHERE EVERYTHING LIES, for a wide window and an upright one; touch: thumb high. -> { x, y, w, h } by name (tests/settings.test.mjs: nothing over anything else, a thumb can hit each)
 export function places(tall, touch) {
-  const [w, h] = tall ? TALL : WIDE, bh = touch ? 46 : 34, x = tall ? 18 : 22, W = tall ? w - 36 : 350, pitch = bh + (touch ? 26 : 30), y0 = tall ? 38 : 40, at = (i, a = 0, b = 1) => ({ x: x + a * W, y: y0 + i * pitch, w: (b - a) * W, h: bh }), R = tall ? { x, w: W } : { x: 398, w: w - 398 - 22 };
-  const risky = { x: R.x, y: tall ? y0 + 4 * pitch : y0, w: R.w, h: tall ? 84 : 96 }, go = { x: tall ? x : R.x, y: h - 18 - bh, w: R.w, h: bh };
-  return { size: [w, h], sound: at(0), picture: at(1), look: at(2, 0, 0.6), over: at(2, 0.63, 1), bar: at(3), risky, said: { x: R.x, y: risky.y + risky.h + 18, w: R.w, h: 14 }, keys: { x: R.x, y: risky.y + risky.h + (tall ? 38 : 56), w: R.w, h: go.y - (risky.y + risky.h + (tall ? 38 : 56)) - 8 }, go, shut: { x: w - (touch ? 48 : 40), y: 0, w: touch ? 48 : 40, h: touch ? 38 : 34 } };
+  const [w, h] = tall ? TALL : WIDE, bh = touch ? 46 : 34, x = tall ? 18 : 22, W = tall ? w - 36 : 350, pitch = bh + (touch ? 31 : 30), y0 = tall ? 38 : 40, at = (i, a = 0, b = 1) => ({ x: x + a * W, y: y0 + i * pitch, w: (b - a) * W, h: bh }), R = tall ? { x, w: W } : { x: 398, w: w - 398 - 22 };
+  const risky = { x: R.x, y: tall ? y0 + 4 * pitch : y0, w: R.w, h: tall ? 84 : 96 }, go = { x, y: h - 18 - bh, w: W, h: bh }, down = risky.y + risky.h + (tall ? 38 : 54), foot = tall ? go.y - 8 : h - 18;
+  return { size: [w, h], sound: at(0), picture: at(1), look: at(2, 0, 0.6), over: at(2, 0.63, 1), bar: at(3), risky, said: { x: R.x, y: risky.y + risky.h + 18, w: R.w, h: 14 }, keys: { x: R.x, y: down, w: R.w, h: foot - down }, go, shut: { x: w - (touch ? 48 : 40), y: 0, w: touch ? 48 : 40, h: touch ? 38 : 34 } };
 }
 
 export async function make(G) {
@@ -54,9 +54,9 @@ export async function make(G) {
     label(g, 'The tools', Q.bar); { const q = Q.bar, bw = (q.w - 6) / 2; button(g, 'bar0', 'Only in the pack', q.x, q.y, bw, q.h, !own.bar, did(() => own.set('bar', false))); button(g, 'bar1', 'Always there', q.x + bw + 6, q.y, bw, q.h, own.bar, did(() => own.set('bar', true))); }
     // how risky it is: the three signs of the safety briefing
     label(g, 'How risky it is', Q.risky); const now = G.scare(); { const q = Q.risky, gap = 7, cw = (q.w - gap * 2) / 3; RISKS.forEach((c, i) => { const x = q.x + i * (cw + gap), on = c.value === now, hot = P.hit('risk' + i, x, q.y, cw, q.h, { does: did(() => G.risky(c.value)) }); drawButton(g, x, q.y, cw, q.h, on || hot ? 'hot' : ''); g.save(); if (!on && !hot) g.globalAlpha *= 0.75; drawSign(g, c.sign, x + cw / 2, q.y + q.h * 0.4, q.h * 0.6, on ? '#ffffff' : INK.text, 'rgba(6, 30, 58, 0.9)'); g.restore(); if (on) { g.beginPath(); g.moveTo(x + 14, q.y + q.h - 3); g.lineTo(x + cw - 14, q.y + q.h - 3); glow(g, 2.2, '#e6f7ff', 1); } write(g, c.big, x + cw / 2, q.y + q.h - 11, 11, { align: 'center', colour: on || hot ? '#ffffff' : INK.text }); });
-      const c = RISKS.find((r) => r.value === now); if (c) wrap(c.small.join(' '), 10.5, Q.said.w).slice(0, 2).forEach((t, i) => write(g, t, Q.said.x, Q.said.y + i * 15, 10.5, { colour: INK.text })); }
-    // the keys, or the thumbs
-    { const q = Q.keys, L = A.touch ? THUMBS : KEYS, cols = A.touch ? 1 : 2, rows = Math.ceil(L.length / cols), step = Math.min(20, q.h / rows), cw = q.w / cols, s = Math.min(10.5, step * 0.62), kw = Math.max(...L.map(([k]) => widthOf(k, s))) + 12; L.forEach(([k, what], i) => { const x = q.x + Math.floor(i / rows) * cw, y = q.y + (i % rows) * step + s + 2; write(g, k, x, y, s, { colour: INK.hot }); write(g, what, x + Math.min(kw, cw * 0.44), y, Math.min(s, s * (cw - Math.min(kw, cw * 0.44) - 4) / widthOf(what, s)), { colour: INK.soft }); }); }
+      const c = RISKS.find((r) => r.value === now); if (c) wrap(c.small.join(' '), 10.5, Q.said.w).slice(0, 2).forEach((t, i) => write(g, t, Q.said.x, Q.said.y + i * 17, 10.5, { colour: INK.text })); }
+    // the keys, or the thumbs: all of one size, the largest at which the longest line fits
+    { const q = Q.keys, L = A.touch ? THUMBS : KEYS, cols = A.touch ? 1 : 2, rows = Math.ceil(L.length / cols), step = Math.min(24, q.h / rows), cw = (q.w - 12 * (cols - 1)) / cols, wide = (i, z) => Math.max(...L.map((l) => widthOf(l[i], z))); let s = Math.min(11.5, step * 0.6); s = Math.min(s, s * cw / (wide(0, s) + 10 + wide(1, s))); const kw = wide(0, s) + 10; L.forEach(([k, what], i) => { const x = q.x + Math.floor(i / rows) * (cw + 12), y = q.y + (i % rows) * step + s + 2; write(g, k, x, y, s, { colour: INK.hot }); write(g, what, x + kw, y, s, { colour: INK.soft }); }); }
     button(g, 'go', note || 'To the start (it is saved)', Q.go.x, Q.go.y, Q.go.w, Q.go.h, false, leave);
   }
 
