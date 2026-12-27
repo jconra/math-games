@@ -1,0 +1,43 @@
+// A long way on foot by themselves (src/going.js): they arrive, round what stands there, through the gate and never over the fence, never down a cliff, never on the spot, on the island's own ground.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
+import { makeGoing, makeLook, GO } from '../src/going.js?v=1'; import { step, inside, BODY } from '../../labs/dino/walk.js?v=4'; import { mayStand } from '../src/stops.js?v=8';
+import { loadLand } from '../../labs/ecosystem-rt/island.js?v=34'; import { inClearing, LANDING } from '../../labs/dino/clearing.js?v=2';
+const rand = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647), flat = { heightAt: () => 0, waterDepthAt: () => -1 };
+// (how deep the water stands, as labs/dino/island.js waterOver has it)
+const depth = (L) => (x, z) => { const n = L.n, q = (v) => Math.max(0, Math.min(n - 1.001, (v + L.world / 2) / L.cell - 0.5)), fx = q(x), fz = q(z), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, c = j * n + i; let s = 0, k = 0; for (const [o, m] of [[0, (1 - u) * (1 - v)], [1, u * (1 - v)], [n, (1 - u) * v], [n + 1, u * v]]) { const w = L.water[c + o]; if (w === w) { s += m; k += m * w; } } return Math.max(L.sea, s > 1e-6 ? k / s : -1e9) - L.heightAt(x, z); };
+// a body in a world of shapes, walked as the game walks one: along things, never in; and whether a straight walk is clear
+function world(things, land = flat) {
+  const shapes = (x, z, r) => things().filter((s) => Math.hypot(s.x - x, s.z - z) < r + s.r + (s.half || 0)), body = (me, to, v, dt) => { const d = Math.hypot(to[0] - me[0], to[1] - me[1]), k = Math.min(1, v * dt / (d || 1)), dx = (to[0] - me[0]) * k, dz = (to[1] - me[1]) * k, p = step(me[0], me[1], dx, dz, shapes(...me, 4)); for (const q of [p, [p[0], me[1]], [me[0], p[1]]]) if (mayStand(land, me[0], me[1], q[0], q[1])) return q; return me; };
+  const clear = (ax, az, bx, bz) => { const l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(l / 0.3)), S = shapes((ax + bx) / 2, (az + bz) / 2, l / 2 + 1); let p = [ax, az]; for (let i = 1; i <= n; i++) { const q = [ax + (bx - ax) * i / n, az + (bz - az) * i / n]; if (land.waterDepthAt(...q) > 0.8 || !mayStand(land, ...p, ...q) || S.some((s) => inside(s, ...q, BODY)[0] > 0.05)) return false; p = q; } return true; };
+  return { shapes, body, clear };
+}
+function walk(G, W, from, to, { secs = 240, dt = 1 / 30, near = 0.12, v = 2.4, each = null } = {}) {
+  let me = [...from], spot = 0, most = 0, walked = 0, t = 0; G.to(to, { near }); for (; t < secs && G.state !== 'there' && G.state !== 'lost'; t += dt) { const g = G.step(dt, me, { v }); if (g.to) { const q = W.body(me, g.to, g.v, dt), m = Math.hypot(q[0] - me[0], q[1] - me[1]); spot = m < 0.2 * g.v * dt ? spot + dt : 0; most = Math.max(most, spot); walked += m; me = q; } each?.(me, t); }
+  return { me, t, most, walked, state: G.state };
+}
+const wood = (n, size, seed, keep = []) => { const r = rand(seed), out = []; while (out.length < n) { const s = { x: (r() - 0.5) * size, z: (r() - 0.5) * size, r: 0.15 + r() * 0.8 }; if (!keep.some((p) => Math.hypot(p[0] - s.x, p[1] - s.z) < s.r + 1)) out.push(s); } return out; };
+
+test('through a thick wood, there and exactly there, and never walking on the spot', () => {
+  for (let k = 1; k <= 12; k++) { const to = [30, 22 - k * 3], T = wood(420, 90, k * 77, [[-30, 0], to]), W = world(() => T), G = makeGoing({ land: flat, shapes: W.shapes, clear: W.clear }), w = walk(G, W, [-30, 0], to); assert.equal(w.state, 'there', 'wood ' + k); assert.ok(Math.hypot(w.me[0] - to[0], w.me[1] - to[1]) <= 0.13); assert.ok(w.most < 0.9, `on the spot ${w.most} s`); assert.ok(w.walked < 105, 'by ' + w.walked + ' m'); }
+});
+test('through the gate of a fence and never over it; and where there is no gate they do not go', () => {
+  const P = []; for (let i = -5; i < 5; i++) for (const [a, b] of [[[i * 2, -10], [i * 2 + 2, -10]], [[i * 2, 10], [i * 2 + 2, 10]], [[-10, i * 2], [-10, i * 2 + 2]], [[10, i * 2], [10, i * 2 + 2]]]) P.push({ a, b, id: P.length });
+  const gate = P.find((p) => p.a[1] === 10 && p.a[0] === 4), bar = (p) => ({ x: (p.a[0] + p.b[0]) / 2, z: (p.a[1] + p.b[1]) / 2, r: 0.1, heading: Math.atan2(p.b[0] - p.a[0], p.b[1] - p.a[1]), half: 1 }); let open = false, seen = 0;
+  const W = world(() => P.filter((p) => p !== gate || !open).map(bar)), through = (p, far) => { let t = 0; assert.equal(p, gate); seen++; open = true; return { step(dt) { t += dt; if (t < 0.5) return { to: null, v: 0, face: 0 }; const me = at; if (Math.hypot(far[0] - me[0], far[1] - me[1]) < 0.35) { open = false; return null; } return { to: far, v: 1.7, face: null }; } }; }; let at = [0, 0];
+  const make = (gates) => makeGoing({ land: flat, shapes: () => [], walls: () => P.filter((p) => !gates.includes(p)), gates: () => gates, clear: W.clear, through }), G = make([gate]), w = walk(G, W, [0, 0], [0, -20], { each: (me) => { at = me; } });
+  assert.equal(w.state, 'there'); assert.equal(seen, 1); assert.equal(open, false, 'shut behind them'); assert.ok(w.walked > 38, 'round by the gate'); at = [0, 0]; assert.equal(walk(make([]), W, [0, 0], [0, -20], { secs: 60 }).state, 'lost');
+});
+test('something comes to stand in their way after they have set out: round it', () => {
+  const big = { x: 0, z: 40, r: 1.2, heading: 1.57, half: 2.2 }, T = [big], W = world(() => T), G = makeGoing({ land: flat, shapes: () => [], clear: W.clear }), w = walk(G, W, [0, 0], [0, 30], { each: (me, t) => { if (me[1] > 8 && big.z === 40) big.z = me[1] + 2.4; } }); assert.equal(w.state, 'there'); assert.ok(big.z < 40); assert.ok(w.most < 1.2, 'on the spot ' + w.most); assert.ok(G.rounds + G.looks > 1);
+});
+test('nowhere to go: they know it soon, and stand', () => { const ring = [...Array(60)].map((_, i) => ({ x: 20 + Math.sin(i / 60 * 6.283) * 5, z: Math.cos(i / 60 * 6.283) * 5, r: 0.5 })), W = world(() => ring), w = walk(makeGoing({ land: flat, shapes: W.shapes, clear: W.clear }), W, [0, 0], [20, 0], { secs: 200 }); assert.equal(w.state, 'lost'); });
+test('on the island itself, round every landing: they arrive, no step down is a fall, no water over the knee', async () => {
+  const raw = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../labs/ecosystem-rt/lands', import.meta.url))); let went = 0, lost = 0, slow = 0; const why = [];
+  for (const [n, P] of LANDING.entries()) {
+    if (n > 5) break; const L = inClearing(raw, { ...P, r: 12.5 }), land = { heightAt: (x, z) => L.heightAt(x, z), waterDepthAt: depth(L) }, r = rand(991 + n * 13), lab = { x: P.x, z: P.z, r: 12.5 }; const pick = () => { for (;;) { const a = r() * 6.283, d = 15 + r() * 45, x = P.x + Math.sin(a) * d, z = P.z + Math.cos(a) * d; if (land.waterDepthAt(x, z) < 0.1 && Math.abs(land.heightAt(x + 0.5, z) - land.heightAt(x - 0.5, z)) + Math.abs(land.heightAt(x, z + 0.5) - land.heightAt(x, z - 0.5)) < 0.7) return [x, z]; } };
+    for (let k = 0; k < 6; k++) { const from = pick(), to = pick(), T = wood(160, 130, 7 + n * 100 + k, [from.map((v, i) => v - [P.x, P.z][i]), to.map((v, i) => v - [P.x, P.z][i])]).map((s) => ({ ...s, x: s.x + P.x, z: s.z + P.z })).filter((s) => Math.hypot(s.x - P.x, s.z - P.z) > 14).concat([{ x: P.x, z: P.z, r: 12.25 }]), W = world(() => T, land), G = makeGoing({ land, shapes: W.shapes, clear: W.clear, lab }); let was = [...from], fall = 0, wet = 0;
+      const w = walk(G, W, from, to, { each: (me) => { const l = Math.hypot(me[0] - was[0], me[1] - was[1]); if (l > 0.35) { fall = Math.max(fall, (land.heightAt(...was) - land.heightAt(...me)) / l); was = [...me]; } wet = Math.max(wet, land.waterDepthAt(...me)); assert.ok(Math.hypot(me[0] - P.x, me[1] - P.z) > 12.5, 'in the lab ' + Math.hypot(me[0] - P.x, me[1] - P.z)); } }); went++; if (w.state !== 'there') { lost++; why.push([n, k, w.state, w.t.toFixed(0)]); continue; } assert.ok(fall < 1.25, `down ${fall} a metre`); assert.ok(wet < 0.75, 'in water ' + wet); if (w.most > 1.2) slow++; }
+  }
+  assert.ok(went >= 24); assert.ok(lost <= went * 0.12, `${lost} of ${went} never arrived: ${JSON.stringify(why)}`); assert.ok(slow <= 2, slow + ' stood walking on the spot');
+});
+test('the looking never holds a picture up: a small piece of it each time', () => { const T = wood(900, 130, 5, [[-50, 0], [50, 0]]), W = world(() => T), L = makeLook({ land: flat, shapes: W.shapes }); L.begin([-50, 0], [50, 0]); let n = 0, worst = 0, w = null; while (w === null && n++ < 900) { const t = performance.now(); w = L.work(); worst = Math.max(worst, performance.now() - t); } assert.ok(Array.isArray(w)); assert.ok(n > 3); assert.ok(GO.a <= 40); });
