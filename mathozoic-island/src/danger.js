@@ -24,6 +24,8 @@ export const through = (runs, a, b) => { for (const r of runs) for (const p of r
 // (what a blow from an animal does: the mouth where it is drawn, its size, and somebody: does it reach him?)
 export const reaches = (mouth, len, p) => Math.hypot(mouth.x - p.x, mouth.z - p.z) < 0.75 + Math.min(1.9, len * 0.14);
 
+// (is one of these after somebody, or at the fence? Not one that only looks up as you pass, or goes)
+export const afterYou = (list) => list.some((m) => m.mind !== 'leaving' && (m.siege || m.mind === 'stalking' || m.mind === 'testing'));
 // (a blow takes your hands off whatever they were at, and so does lying down on the cot: every part lets go as it does for the view from above (systems.js aside: what was paid for is finished or given back). The
 // page of settings stays as it is. One that cannot let go does not keep the others from it)
 export function letGoOf(of, build, oops = console.error) { for (const [name, s] of Object.entries(of)) if (name !== 'danger' && name !== 'settings') try { s?.aside?.(); } catch (e) { oops(e); } try { build?.stop?.(); } catch (e) { oops(e); } }
@@ -31,7 +33,7 @@ export function letGoOf(of, build, oops = console.error) { for (const [name, s] 
 export async function make(G) {
   const { isle, sounds, carry, me, partner, people, gather, lab: L, address: Q } = G, had = G.had && typeof G.had === 'object' ? G.had : {}, num = (v, or) => (Number.isFinite(v) ? v : or), vital = carry.vital, C = DANGER, fns = [], tell = (e) => { for (const f of [...fns]) f(e); };
   const seed = num(+(Q.get('nseed') || NaN), num(had.seed, Math.floor(Math.random() * 1e9))) >>> 0, day = () => carry.needs.day, scare = () => G.scare() || 'adventure' /* (an old save, from before there was a choice) */, mate = { health: num(had.mate, C.mate.health), down: !!had.mateDown }, V = new THREE.Vector3(), head = () => people.headOf(partner, V.clone());
-  let fixed = Q.get('night') || null, t = 0, safeFor = 0, called = null /* (not kept: an island opened again in the middle of a night has its animals where they live, and they come again) */, near = [], look = 0, said = {}, lastNight = '', restless = 0, big = had.big && typeof had.big === 'object' ? had.big : {}, hours = null;
+  let fixed = Q.get('night') || null, t = 0, safeFor = 0, called = null /* (not kept: an island opened again in the middle of a night has its animals where they live, and they come again) */, near = false, look = 0, said = {}, lastNight = '', restless = 0, big = had.big && typeof had.big === 'object' ? had.big : {}, hours = null;
   const cot = await makeCot(G), left = makeLeft(G, had.left, { load: loadDanger, on: () => tell({ what: 'pack' }) });
   const runs = () => isle.fence.runs().map((id) => isle.fence.run(id)).filter(Boolean), M = isle.minds, dirty = () => carry.own?.dirty?.();
   // ---- the lab, as the wild knows it ----
@@ -114,8 +116,8 @@ export async function make(G) {
   if (had.fell) { fell = true; K.wake(); }
 
   const S = {
-    get holds() { return K.busy; }, seed, K, cot, left, hunted, get night() { return tonight(); }, here: () => isle.hunters(L.x, L.z, 90), safe, hurt, heal(n) { vital.health = Math.min(100, vital.health + n); dirty(); }, on(fn) { fns.push(fn); return () => fns.splice(fns.indexOf(fn), 1); }, pass, mate, get health() { return vital.health; }, get busy() { return K.busy; }, force(kind) { fixed = kind; called = null; }, sleep: () => lieDown(),
-    step(dt) { t += dt; safeFor = Math.max(0, safeFor - dt); if (M.setting() !== scare()) M.setting(scare()); if ((look -= dt) <= 0) { look = 0.5; if (!K.busy) nights(); mend(); } K.edge(vital.health < C.low.under ? C.low.edge * (1 - 0.5 * vital.health / C.low.under) : 0); K.step(dt); sat.update(dt, mate.down && !K.busy); cot.step(dt); left.step(dt); R.step(dt); },
+    get holds() { return K.busy; }, /* (something is after you, or at the fence: no small talk now, orders.js) */ get near() { return near; }, seed, K, cot, left, hunted, get night() { return tonight(); }, here: () => isle.hunters(L.x, L.z, 90), safe, hurt, heal(n) { vital.health = Math.min(100, vital.health + n); dirty(); }, on(fn) { fns.push(fn); return () => fns.splice(fns.indexOf(fn), 1); }, pass, mate, get health() { return vital.health; }, get busy() { return K.busy; }, force(kind) { fixed = kind; called = null; }, sleep: () => lieDown(),
+    step(dt) { t += dt; safeFor = Math.max(0, safeFor - dt); if (M.setting() !== scare()) M.setting(scare()); if ((look -= dt) <= 0) { look = 0.5; if (!K.busy) nights(); mend(); near = afterYou(isle.hunters(me.pos.x, me.pos.z, 70)); } K.edge(vital.health < C.low.under ? C.low.edge * (1 - 0.5 * vital.health / C.low.under) : 0); K.step(dt); sat.update(dt, mate.down && !K.busy); cot.step(dt); left.step(dt); R.step(dt); },
     above(dt) { t += dt; K.clear(dt); R.rest(); if ((look -= dt) <= 0) { look = 0.5; nights(); } },
     plain: () => ({ seed, mate: Math.round(mate.health), mateDown: mate.down, big, left: left.plain(), fell }),
   };
