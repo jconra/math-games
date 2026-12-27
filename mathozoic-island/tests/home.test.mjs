@@ -102,5 +102,5 @@ test('P puts the desk away, and waits for what cannot be: the machine running, t
 });
 
 test('no rain at home: the weather is not asked for while the lab is as it was before', () => {
-  const src = readFileSync(new URL('../src/weather.js', import.meta.url), 'utf8'), at = src.indexOf('if (!G.building.S.after)'); assert.ok(at > 0 && at < src.indexOf("sounds.keep('weather roof'") && at < src.indexOf("sounds.keep('weather rain'") && at > src.indexOf('W.put(s, q)'));
+  const src = readFileSync(new URL('../src/weather.js', import.meta.url), 'utf8'), at = src.indexOf('if (G.building?.S.after === false)'); assert.ok(at > 0 && at < src.indexOf("sounds.keep('weather roof'") && at < src.indexOf("sounds.keep('weather rain'") && at > src.indexOf('W.put(s, q)'));
 });
