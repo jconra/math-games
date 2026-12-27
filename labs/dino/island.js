@@ -42,6 +42,7 @@ import { inClearing } from './clearing.js?v=2';
 import { drain, gently, nextFrame } from './steps.js?v=2';
 import { makeStore, numberOf, bushId, waterHere } from './gather.js?v=5';
 import { makeSight } from './sight.js?v=1';
+import { makeSeeThrough } from './seethrough.js?v=1';
 import { makeFelled } from './felled.js?v=9';
 import { makeBerries } from './berries.js?v=9';
 import { stonesSteps } from './boulders.js?v=7';
@@ -237,7 +238,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     let got = 0;
     const M = await loadModels(names, BASE, { lambert: tier0 !== 'gaming', breathe: gentle ? breathe : null, onEach: () => { got++; const w = 'Bringing in the dinosaurs… ' + got + ' of ' + names.length; if (gentle) along(got / names.length * 0.8, w); else onProgress(got / names.length, w); } }); for (const m of M.values()) moonOn(m);
     const F = await work(flatSteps(renderer, M)); group.add(F.mesh); flats = F; models = M;
-    for (const name of SWIMMERS) { const S = M.get(name); if (S) S.scene.traverse((o) => { if (o.isMesh) seaLook.patch(o.material); }); }
+    for (const name of SWIMMERS) { const S = M.get(name); if (S) S.scene.traverse((o) => { if (o.isMesh) seaLook.patch(o.material); }); } for (const m of M.values()) if (!SWIMMERS.has(m.name)) through.wear(m);
     // (DINO SOUND 4: each breathing swimmer's Surface clip measured once, as it is drawn: how high its body's top is at each moment)
     for (const name of SWIMMERS) { const S = M.get(name); if (S && S.clips.Surface) { const bd = new Body(S, 1); surfTops[name] = await work(topSteps(bd, S.clips.Surface)); bd.dispose(); } }
   };
@@ -351,7 +352,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // THE CAMERA THAT FOLLOWS HIM KEEPS OUT OF THE WATER: tipped up behind a man who wades, it sinks to his waist and so under the lake, which is drawn from
   // above only: the lake was gone and he stood on its bed. So it is held OVER metres over the surface, let go smoothly where the water ends. (The lab's own
   // camera, which follows nobody, may go under the sea: sea.js)
-  const OVER = 0.3, SHEET = 0.15, sight = makeSight();
+  const OVER = 0.3, SHEET = 0.15, sight = makeSight(), through = makeSeeThrough(), bulks = [];
   function overWater(p) {
     const w = waterOver(p.x, p.z), wet = w > L.sea ? wetShare / 0.4 : (L.sea - land.heightAt(p.x, p.z)) / 0.25, k = Math.max(0, Math.min(1, wet)), need = w + SHEET + OVER - p.y; if (k > 0 && need > 0) p.y += need * k * k * (3 - 2 * k);
   }
@@ -361,7 +362,8 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // dt: seconds since the last. now: the wall clock (ms). shade: the lab's own place for the shadows (applyLight). person: [x, y, z], the
   // one the camera follows (his chest): leaves between the eye and him draw in, and the camera is held over the water he wades in; true: the eye is his own. (Made with `person`)
   // The camera is the page's, placed already (and not inside another moving thing: its position is the eye's in the world)
-  function frame(dt, { now = performance.now(), shade = null, person: him = null } = {}) {
+  // mount: the id of the animal he rides, or climbs onto: any other that comes between is seen through (seethrough.js), that one only from inside
+  function frame(dt, { now = performance.now(), shade = null, person: him = null, mount = null } = {}) {
     if (!frameNo++ && gentle) group.visible = true; if (waiting && until === null) { waiting = false; post({ type: 'pause', on: wantPaused }); }
     const t = simNow(), b = st.buf, n = b ? st.n : 0;
     // (DINO SOUND 4: the run's seconds this frame covers, for the drawn turn: none paused, all of a skip or a new run)
@@ -478,7 +480,8 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
       // (ECOSYSTEM RT28: marks and dots stay on the water's surface over an animal standing in it, where they are seen)
       if (marks && tr !== OFF) marks.drawn(a, a.swim || a.fly ? a.y : a.top, pxAt(list[idx].d), hl);
     });
-    eyes.done(); standIns.count = si; standIns.instanceMatrix.needsUpdate = true; if (standIns.instanceColor) standIns.instanceColor.needsUpdate = true;
+    eyes.done(); if (person) { bulks.length = 0; for (const a of items) { const B = bodies.get(a.id)?.body; if (B && B.o.visible && !a.swim && !a.led) bulks.push({ B, id: a.id, x: a.x, y: a.y, z: a.z, len: a.len, up: a.id === mount || a.rode }); } through.update(dt, bulks, eye, Array.isArray(him) ? him : null); }
+    standIns.count = si; standIns.instanceMatrix.needsUpdate = true; if (standIns.instanceColor) standIns.instanceColor.needsUpdate = true;
     // (bodies not drawn for a while are let go; an animal gone near a carcass lies there dead)
     const alive = new Set(items.map((a) => a.id));
     for (const [id, rec] of bodies) {
@@ -556,14 +559,15 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // as circles (plants.js trunksNear), the young ones that grow where one was felled among them (young: true, grown: 0..1, wood: false). `stumps`:
   // { id, x, z, r, height }; `fallen`: trees lying felled, not yet taken away: { id, x, z, r, heading, half, from, to }. An animal: its id; kind (the simulation's: 'raptor') and name ('Deinonychus'); x, y, z its middle on the
   // ground; heading, its turn as a three.js rotation.y (it faces sin(heading), cos(heading) in x, z); long, nose to tail; wide, its body;
-  // half: its body is as a capsule, half this far each way along its heading and half `wide` round (tail and neck are left out); doing, in
+  // half: its body is as a capsule, half this far each way along its heading and half `wide` round (tail and neck are left out); front: its head and neck as
+  // they are now, bars of their own: [{ x, z, r, heading, half, from, top }], from and top the heights of their lower and upper sides (seethrough.js); doing, in
   // words; speed in m/s; young, swims, air (metres off the ground, a flyer's)
   // (only: 'animals': nothing but those is looked up)
   function near(x, z, r, only) {
     const animals = [];
     for (const a of items) {
       if (Math.hypot(a.x - x, a.z - z) > r + a.len / 2) continue; const [half, br] = capsuleOf(a.len, a.sp.shape.body), rec = bodies.get(a.id), yaw = rec && rec.yaw != null ? rec.yaw : Math.PI / 2 - a.h;
-      animals.push({ id: a.id, kind: a.sp.id, name: a.form ? formName(a.form) : a.sp.name, x: a.x, y: a.y, z: a.z, heading: yaw, long: a.len, wide: 2 * br, half, doing: DOING[a.state], speed: a.v, young: a.young, swims: !!a.swim, meat: !!a.sp.meat, led: !!a.led, air: a.fly ? Math.max(0, a.y - ground(a.x, a.z)) : 0 });
+      animals.push({ id: a.id, kind: a.sp.id, name: a.form ? formName(a.form) : a.sp.name, x: a.x, y: a.y, z: a.z, heading: yaw, long: a.len, wide: 2 * br, half, doing: DOING[a.state], speed: a.v, young: a.young, swims: !!a.swim, meat: !!a.sp.meat, led: !!a.led, air: a.fly ? Math.max(0, a.y - ground(a.x, a.z)) : 0, get front() { return rec && rec.body && rec.body.o.visible && !a.swim ? through.front(rec.body) : []; } });
     }
     if (only === 'animals') return { animals };
     // (the boulders as they are drawn: { id, x, z, r, heading, half, height, top, low, size }; and the pieces of one that was split, till they are taken away)
@@ -662,7 +666,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   loaded.catch((e) => onTrouble(e.message || String(e)));
 
   const isle = {
-    group, scene, sun, hemi, L, loaded, frame, people(list, ways = null) { persons = list || NOBODY; minding.facing = ways; }, near, nearFor, fell, clearFallen, pick, split, take, site, dig, get sites() { return L.sites ? L.sites.map((s) => site(s.id)).filter(Boolean) : []; }, loose: lying && lying.api, fence: fencing.api, build: building.api, planted: planted.api, tame: taming.api, nests: nesting.api, minds: minding.api, hit: minding.hit, scareOff: minding.scareOff, hunters: minding.hunters, fish: fishing.api, weather, saved: () => ({ ...store.saved(), ...fencing.saved(), ...building.saved(), ...taming.saved(), ...nesting.saved(), ...(sites ? { ore: sites.saved() } : {}) }), far: FAR, heightAt, waterDepthAt, waterAt, ground, seabed, waterOver, clearing: L.clearing || null, dials, setTier,
+    group, scene, sun, hemi, L, loaded, frame, people(list, ways = null) { persons = list || NOBODY; minding.facing = ways; }, near, nearFor, through, past: through.past /* (how far behind somebody's head a view may stand before it is in an animal: seethrough.js) */, fell, clearFallen, pick, split, take, site, dig, get sites() { return L.sites ? L.sites.map((s) => site(s.id)).filter(Boolean) : []; }, loose: lying && lying.api, fence: fencing.api, build: building.api, planted: planted.api, tame: taming.api, nests: nesting.api, minds: minding.api, hit: minding.hit, scareOff: minding.scareOff, hunters: minding.hunters, fish: fishing.api, weather, saved: () => ({ ...store.saved(), ...fencing.saved(), ...building.saved(), ...taming.saved(), ...nesting.saved(), ...(sites ? { ore: sites.saved() } : {}) }), far: FAR, heightAt, waterDepthAt, waterAt, ground, seabed, waterOver, clearing: L.clearing || null, dials, setTier,
     get exposure() { return DL.exposure; }, get hour() { return hourAt(simNow()); }, get sunHour() { return fixedHour ?? hourAt(simNow()); } /* (the hour the light stands at: whoever asks whether it is day or dark asks this one; `hour` is the clock) */, get daylight() { return DL; }, show(on) { group.visible = on; },
     get paused() { return st.paused; }, pause(on) { wantPaused = st.paused = on; if (!waiting) post({ type: 'pause', on }); }, get speed() { return st.want; }, setSpeed(v) { st.want = v; st.speed = v; post({ type: 'speed', v }); },
     // (so many hours at once, and then on at 1x by itself, not a step later: hours slept. Gives the tick it ends at; `tick` is where the run is)
