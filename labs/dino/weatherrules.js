@@ -104,7 +104,7 @@ export function makeWeatherRules({ seed = 1, s = 0, q = 0, wet = 0 } = {}) {
 // THE LIGHT UNDER THE CLOUDS: the day's light (daylight.js's own curve, untouched) gone over to what comes through them: colours as { r, g, b } in light. night: 0 .. 1
 // DARK: how much of the sky's light is left in a full storm by day, and by night; LAND: how much of the light on the land (by night the moon's share, lost, comes back from all over: what is
 // near must be seen well enough to walk by, trunks, animals and the ground within some 15 m; the far land goes black in the air between, THICK_NIGHT); sun: how much of the sun's, lost by day, comes back so. STAND-INS
-export const DARK = { day: 0.6, night: 0.28 }, LAND = { day: 0.75, night: 1, sun: 0.28, moon: 1.15 }, THICK_NIGHT = 6.5;
+export const DARK = { day: 0.6, night: 0.28 }, LAND = { day: 0.86, night: 1, sun: 0.4, moon: 1.15 }, THICK_NIGHT = 6.5;
 // (the cold grey-green of it by day, a cold blue-grey by night)
 const GREYS = [{ r: 0.93, g: 1.0, b: 1.0 }, { r: 0.72, g: 1.0, b: 1.42 }], lum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 const toward = (c, l, tint, k) => { c.r = mix(c.r, l * tint.r, k); c.g = mix(c.g, l * tint.g, k); c.b = mix(c.b, l * tint.b, k); }, times = (c, k) => { c.r *= k; c.g *= k; c.b *= k; };
