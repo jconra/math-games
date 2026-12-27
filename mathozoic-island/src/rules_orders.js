@@ -33,7 +33,7 @@ export const ORDERS = {
   // SMALL HELP NOBODY ASKS FOR. STAND-IN: `full`: how much of your pack is taken before they put some of it away for you (with a crate this near, metres); `hungry`: your food when they hand you berries, how many
   helps: { full: 0.94, crate: 30, hungry: 25, hands: 5, every: 40 },
   // the marker over them says what they are doing: these words
-  doing: { wait: 'Waiting here', wood: 'Gathering wood', stone: 'Gathering stones', stick: 'Gathering sticks and vines', berries: 'Picking berries', ore: 'Digging ore', build: 'Building', watch: 'Keeping watch', flee: 'Running home', home: 'Bringing it home', hurt: 'Hurt' },
+  doing: { wait: 'Waiting here', wood: 'Gathering wood', stone: 'Gathering stones', stick: 'Gathering sticks and vines', berries: 'Picking berries', ore: 'Digging ore', build: 'Building', watch: 'Keeping watch', flee: 'Running home', home: 'Bringing it home', hurt: "I'm hurt" },
 };
 export const isDark = (h, R = ORDERS.dark) => h >= R[0] || h < R[1];
 export const rankOf = (title) => ORDERS.ranks[title] ?? 2;

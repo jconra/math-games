@@ -18,21 +18,22 @@ import { ItemView } from '../../labs/holo-ui/items.js?v=5';
 import { add } from '../../labs/holo-ui/logic.js?v=8';
 import { apart, toOwn, toWorld, headingOf } from '../../labs/dino/footprint.js?v=1';
 import { inside } from '../../labs/dino/walk.js?v=5';
-import { BUILDINGS, LAB } from './rules_things.js?v=4';
+import { BUILDINGS, LAB } from './rules_things.js?v=5';
 import { STATIONS as R } from './rules_stations.js?v=2';
-import { makeStores, load, wants } from './stores.js?v=3';
+import { makeStores, load, wants } from './stores.js?v=4';
 import { pockets } from './pens.js?v=2';
-import { sideOf } from './reach.js?v=11';
-import { askBuild, holds, moved } from './stationsum.js?v=4';
-import { list as said, word, many } from './say.js?v=3';
+import { sideOf } from './reach.js?v=12';
+import { askBuild, holds, moved } from './stationsum.js?v=5';
+import { list as said, word, many } from './say.js?v=4';
+import { met } from './way.js?v=1';
 import { lightOf, rising, footOn } from './glow.js?v=1';
-import { makePlacing } from './placing.js?v=3';
-import { makeStation } from './station.js?v=5';
-import { joinWorks } from './works.js?v=4';
-import { joinCrates } from './crates.js?v=3';
+import { makePlacing } from './placing.js?v=4';
+import { makeStation } from './station.js?v=6';
+import { joinWorks } from './works.js?v=5';
+import { joinCrates } from './crates.js?v=4';
 import { KINDS } from './kinds.js?v=2';
-import { going } from './batch.js?v=3';
-import { joinTrough } from './trough.js?v=3';
+import { going } from './batch.js?v=4';
+import { joinTrough } from './trough.js?v=4';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), sum = (o) => Object.values(o).reduce((s, n) => s + n, 0), NONE = { x: 0, y: 0, mag: 0 }, CLEAR = 0.62, LANDS = { wood: 'log set', board: 'log set', stick: 'log set', stone: 'stone laid', rock: 'stone laid', rope: 'vine wound', vine: 'vine wound' };
 export async function make(G) {
@@ -100,7 +101,7 @@ export async function make(G) {
   const deals = new Map(), capsule = (b) => { const w = b.w / 2, d = b.d / 2, r = Math.min(w, d); return { x: b.x, z: b.z, r, half: Math.max(w, d) - r, heading: headingOf(b) + (w > d ? Math.PI / 2 : 0) }; };
   const dealt = (b) => { if (!deals.has(b.id) || !holds(deals.get(b.id), (id) => stores.have(id, [b.x, b.z]))) deals.set(b.id, askBuild({ name: b.K.name, of: b.K.of, have: (id) => stores.have(id, [b.x, b.z]) }, { grade: G.grade() })); return deals.get(b.id); };
   const more = {
-    get busy() { return !!J || !!S.page?.on; }, get page() { return !!S.page?.up && carry.A.W < 700; }, get arms() { return S.page?.job?.state === 'work'; }, use(t) { if (t.b.built) { t.b.K.use?.(t.b); return; } begin(t.b); }, stop: () => stop(),
+    get busy() { return !!J || !!S.page?.on; }, get page() { return !!S.crate?.up || (!!S.page?.up && (carry.A.W < 700 || !!carry.A.touch)); }, get arms() { return S.page?.job?.state === 'work'; }, use(t) { if (t.b.built) { t.b.K.use?.(t.b); return; } begin(t.b); }, stop: () => stop(),
     here(p, out) { if (J || S.page?.on) return; for (const b of [...recs.values(), ...S.fixed]) { if (!b.K || (b.K.own && !b.built) || Math.hypot(b.x - p.x, b.z - p.z) > 6) continue; if (b.built) { if (b.K.use && !b.up) out.push({ kind: 'station', id: b.id, ...capsule(b), reach: b.K.reach || R.reach, last: 0, use: true, by: more, b }); } else { const ready = Object.keys(load(b.K.of, b.put, stores, [b.x, b.z])).length > 0; out.push({ kind: 'raise', id: b.id, ...capsule(b), reach: R.reach, last: ready ? 0.1 : 1.3, use: true, hold: !gather.math && ready, by: more, b, ready }); } } },
     sign(t, T) {
       const b = t.b, K = b.K, [gap, ux, uz] = sideOf(t, me.pos.x, me.pos.z), d = Math.max(0, gap); T.at = ahead(me.pos.x + ux * d, me.pos.z + uz * d, 1.4); if (b.built) { T.text = K.name; return K.sign ? K.sign(b, T) === false ? null : T : T; } const name = K.name.toLowerCase(); if (full(b)) { T.text = beast(b) ? 'An animal is in the way' : 'Step back a little'; T.dull = true; return T; }
@@ -151,10 +152,12 @@ export async function make(G) {
     // (all of it is in: everyone steps off its ground first. Opened again like this, it goes up at once)
     if (!high && full(b) && !b.air && apart(b, me.pos.x, me.pos.z) > 0.42 && apart(b, partner.pos.x, partner.pos.z) > 0.42 && !beast(b)) raise(b);
   }
-  function step(dt, high = false) { flights(dt); for (let i = soon.length; i--;) if ((soon[i][0] -= dt) <= 0) soon.splice(i, 1)[0][1](); if (over > 0 && (over -= dt) <= 0) gather.ask.ringOff(); if (J && J.state === 'last' && (J.t += dt) > 0.35) J = null; for (const b of recs.values()) one(b, dt, high); if (!high) for (const b of S.fixed) b.K.step?.(b, dt); }
+  // what this island has given you so far (once in your hands, a crate, or something that stands): what the Build page shows bright (way.js)
+  const had = new Set(G.had?.met || []); let counted = 0; const note = (L) => { for (const q of L) if (q) had.add(q.id || q); }, tally = () => { note(carry.inv.slots); for (const c of S.boxes()) note(c.box.slots); for (const b of recs.values()) if (b.built && b.K) note(Object.keys(b.K.of || {})); };
+  function step(dt, high = false) { if ((counted -= dt) <= 0) { counted = 0.5; tally(); } flights(dt); for (let i = soon.length; i--;) if ((soon[i][0] -= dt) <= 0) soon.splice(i, 1)[0][1](); if (over > 0 && (over -= dt) <= 0) gather.ask.ringOff(); if (J && J.state === 'last' && (J.t += dt) > 0.35) J = null; for (const b of recs.values()) one(b, dt, high); if (!high) for (const b of S.fixed) b.K.step?.(b, dt); }
 
   S = {
-    G, R, kind, kinds, recs, stores, all, can, place, move, away, fly, give, spend, crates, foot, full, dress, yard: (x, z) => yardOf([x, z]), spent(b) { recs.delete(b.id); undress(b); saved(); }, make1, lay, seatOf: seat, page: null, has: (id) => all(id).length > 0 || !!LAB[id], boxes: () => [], changed() {}, get job() { return J; }, get busy() { return !!S.page?.on; }, saved, play, oops, more,
+    G, R, kind, kinds, recs, stores, all, can, place, move, away, fly, give, spend, crates, foot, full, dress, yard: (x, z) => yardOf([x, z]), spent(b) { recs.delete(b.id); undress(b); saved(); }, make1, lay, seatOf: seat, page: null, has: (id) => all(id).length > 0 || !!LAB[id], got() { tally(); return met(had, S.has); }, boxes: () => [], changed() {}, get job() { return J; }, get busy() { return !!S.page?.on; }, saved, play, oops, more,
     // POWER: the units free now. Another system's (G.of.power.left()); ?power=5 for trying; none: 0
     power() { const t = G.address?.get('power'); const w = G.of.power?.left?.(); return w ?? (t == null ? 0 : Math.max(0, +t - S.draws())); }, draws: (b = null) => [...recs.values(), ...S.fixed].reduce((t, q) => t + ((!b || q === b) && q.built && q.K?.uses && q.data.runs ? q.K.uses : 0), 0), fixed: [], kept: G.had, watch,
     // (has it power: switched on at the power board, power.js; without that system, as many units free as it uses)
@@ -163,10 +166,10 @@ export async function make(G) {
     cordless(b) { const W = G.of.power; return stores.have('circsaw', [b.x, b.z]) ? !W?.on || W.on('lamps') || W.on('fabricator') : null; },
     // (and why not, in a few words)
     whyOff(b) { const W = G.of.power, n = W?.short?.(b.fixed ? b.kind : b.id) || 0; return n ? `Needs ${n} more power` : W?.wants ? 'Switch it on at the power board' : 'Needs power'; },
-    keys() { S.page?.keys?.(); }, step(dt) { step(dt); S.page?.step?.(dt); S.crate?.step(dt); }, above(dt) { placing.step(dt); step(dt, true); S.page?.above(dt); S.crate?.above(dt); },
+    keys() { S.page?.keys?.(); S.crate?.keys(); }, step(dt) { step(dt); S.page?.step?.(dt); S.crate?.step(dt); }, above(dt) { placing.step(dt); step(dt, true); S.page?.above(dt); S.crate?.above(dt); },
     // P: the page, its question, a crate's hologram, a building being put up
     aside() { const was = !!J || !!S.page?.on || !!S.crate?.up; stop(); S.page?.stop(); S.crate?.away(); return was; }, draw(r) { S.crate?.draw(r); S.page?.draw?.(r); },
-    plain: () => ({ next, ...(S.fab && Object.keys(S.fab.data).length ? { fab: S.fab.data } : {}), list: [...recs.values()].map((b) => ({ id: b.id, kind: b.kind, x: +b.x.toFixed(3), z: +b.z.toFixed(3), turn: b.turn, ...(sum(b.put) && !b.built ? { put: b.put } : {}), ...(b.paid ? { paid: 1 } : {}), ...(b.built ? { built: 1 } : {}), ...(Object.keys(b.data).length ? { data: b.data } : {}) })) }),
+    plain: () => ({ next, ...(had.size ? { met: [...had] } : {}), ...(S.fab && Object.keys(S.fab.data).length ? { fab: S.fab.data } : {}), list: [...recs.values()].map((b) => ({ id: b.id, kind: b.kind, x: +b.x.toFixed(3), z: +b.z.toFixed(3), turn: b.turn, ...(sum(b.put) && !b.built ? { put: b.put } : {}), ...(b.paid ? { paid: 1 } : {}), ...(b.built ? { built: 1 } : {}), ...(Object.keys(b.data).length ? { data: b.data } : {}) })) }),
   };
   const placing = S.placing = makePlacing(S);
   // the first kinds
