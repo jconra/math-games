@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { WET, SHORE, bell, landAt, turnOf, northOf, landsAt, apart } from '../maplogic.js';
+import { WET, SHORE, bell, landAt, seenAt, standing, turnOf, northOf, landsAt, apart } from '../maplogic.js';
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, a + ' is not ' + b), grid = (n, cell, f) => { const data = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) data[j * n + i] = f((i + 0.5 - n / 2) * cell, (j + 0.5 - n / 2) * cell, i, j); return { n, cell, data }; };
 
@@ -29,4 +29,8 @@ test('the names on the large map: three in one place are read one above another,
 });
 test('the graphics card reads the land by the same sum as this file', () => {
   const s = readFileSync(new URL('../map.js', import.meta.url), 'utf8'); assert.ok(s.includes('3.0 * f * f * f - 6.0 * f * f + 4.0') && s.includes('3.0 * g * g * g - 6.0 * g * g + 4.0')); assert.ok(!/from '\.\/(stage|people|main)\.js/.test(s), 'the map asks for nothing of this page');
+});
+test('what is known of the land: smooth between its squares, nothing off its edge, and unknown land lies flat', () => {
+  const data = new Uint8Array(144); for (let j = 0; j < 12; j++) for (let i = 0; i < 6; i++) data[j * 12 + i] = 255; const G = { n: 12, cell: 20, data }; near(seenAt(G, -50, 0), 1); near(seenAt(G, 50, 0), 0); near(seenAt(G, 0, 0), 0.5, 1e-9); near(seenAt(G, -500, 0), 0); let was = 1; for (let x = -50; x < 50; x++) { const v = seenAt(G, x, 5); assert.ok(v <= was + 1e-9 && was - v < 0.05); was = v; }
+  assert.equal(standing(0), 0); assert.equal(standing(1), 1); const s = readFileSync(new URL('../map.js', import.meta.url), 'utf8'); assert.ok(/if \( n < 2 \) return 1\.0;/.test(s), 'a page that never says what is known shows all of it');
 });

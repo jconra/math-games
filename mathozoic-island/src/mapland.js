@@ -8,7 +8,7 @@ import { EASE } from '../../labs/dino/clearing.js?v=2';
 // above: the ground, or the water's own surface. The lab's level round (L.clearing) is in them. `mid`, `reach`: the island's middle, and how far its
 // furthest shore is from there. `wide`: what makeBeen, below, goes by: squares of SQUARE metres, how high each is and how many trees stand in it.
 // A few thousandths of a second at a time: run it on to its end, it returns { near, far, mid, reach, wide }
-const SEA = 0, RIVER = 5, LAKE = 6, SQUARE = 20, TALL = 4;          // (TALL: a tree lower than this, metres, hides nothing)
+export const SQUARE = 20; const SEA = 0, RIVER = 5, LAKE = 6, TALL = 4;          // (SQUARE: metres; TALL: a tree lower than this, metres, hides nothing)
 export function* landSteps(L, rows = 64) {
   const n = L.n, half = L.world / 2, C = L.clearing, data = new Float32Array(n * n); let x0 = n, x1 = 0, z0 = n, z1 = 0;
   for (let j = 0; j < n; j++) {

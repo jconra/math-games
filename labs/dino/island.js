@@ -521,12 +521,14 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // ground; heading, its turn as a three.js rotation.y (it faces sin(heading), cos(heading) in x, z); long, nose to tail; wide, its body;
   // half: its body is as a capsule, half this far each way along its heading and half `wide` round (tail and neck are left out); doing, in
   // words; speed in m/s; young, swims, air (metres off the ground, a flyer's)
-  function near(x, z, r) {
+  // (only: 'animals': nothing but those is looked up)
+  function near(x, z, r, only) {
     const animals = [];
     for (const a of items) {
       if (Math.hypot(a.x - x, a.z - z) > r + a.len / 2) continue; const [half, br] = capsuleOf(a.len, a.sp.shape.body), rec = bodies.get(a.id), yaw = rec && rec.yaw != null ? rec.yaw : Math.PI / 2 - a.h;
-      animals.push({ id: a.id, kind: a.sp.id, name: a.form ? formName(a.form) : a.sp.name, x: a.x, y: a.y, z: a.z, heading: yaw, long: a.len, wide: 2 * br, half, doing: DOING[a.state], speed: a.v, young: a.young, swims: !!a.swim, air: a.fly ? Math.max(0, a.y - ground(a.x, a.z)) : 0 });
+      animals.push({ id: a.id, kind: a.sp.id, name: a.form ? formName(a.form) : a.sp.name, x: a.x, y: a.y, z: a.z, heading: yaw, long: a.len, wide: 2 * br, half, doing: DOING[a.state], speed: a.v, young: a.young, swims: !!a.swim, meat: !!a.sp.meat, air: a.fly ? Math.max(0, a.y - ground(a.x, a.z)) : 0 });
     }
+    if (only === 'animals') return { animals };
     // (the boulders as they are drawn: { id, x, z, r, heading, half, height, top, low, size }; and the pieces of one that was split, till they are taken away)
     const { boulders: stones, pieces } = boulders ? boulders.near(x, z, r) : { boulders: [], pieces: [] };
     const trunks = plants ? plants.trunksNear(x, z, r) : [], stumps = [], fallen = []; if (felled) felled.near(x, z, r, trunks, stumps, fallen);
