@@ -91,7 +91,7 @@ export async function make(G) {
   const deals = new Map(), capsule = (b) => { const w = b.w / 2, d = b.d / 2, r = Math.min(w, d); return { x: b.x, z: b.z, r, half: Math.max(w, d) - r, heading: headingOf(b) + (w > d ? Math.PI / 2 : 0) }; };
   const dealt = (b) => { if (!deals.has(b.id)) deals.set(b.id, askBuild({ name: b.K.name, of: b.K.of, have: (id) => stores.have(id, [b.x, b.z]) }, { grade: G.grade() })); return deals.get(b.id); };
   const more = {
-    get busy() { return !!J || !!S.page?.on; }, use(t) { if (t.b.built) { t.b.K.use?.(t.b); return; } begin(t.b); }, stop: () => stop(),
+    get busy() { return !!J || !!S.page?.on; }, get page() { return !!S.page?.up && carry.A.W < 700; }, use(t) { if (t.b.built) { t.b.K.use?.(t.b); return; } begin(t.b); }, stop: () => stop(),
     here(p, out) { if (J || S.page?.on) return; for (const b of [...recs.values(), ...S.fixed]) { if (!b.K || Math.hypot(b.x - p.x, b.z - p.z) > 6) continue; if (b.built) { if (b.K.use && !b.up) out.push({ kind: 'station', id: b.id, ...capsule(b), reach: b.K.reach || R.reach, last: 0, use: true, by: more, b }); } else { const ready = Object.keys(load(b.K.of, b.put, stores, [b.x, b.z])).length > 0; out.push({ kind: 'raise', id: b.id, ...capsule(b), reach: R.reach, last: ready ? 0.1 : 1.3, use: true, hold: !gather.math && ready, by: more, b, ready }); } } },
     sign(t, T) {
       const b = t.b, K = b.K, [gap, ux, uz] = sideOf(t, me.pos.x, me.pos.z), d = Math.max(0, gap); T.at = ahead(me.pos.x + ux * d, me.pos.z + uz * d, 1.4); if (b.built) { T.text = K.name; return K.sign ? K.sign(b, T) === false ? null : T : T; } const name = K.name.toLowerCase(); if (full(b)) { T.text = beast(b) ? 'An animal is in the way' : 'Step back a little'; T.dull = true; return T; }
@@ -145,7 +145,7 @@ export async function make(G) {
   function step(dt, high = false) { flights(dt); for (let i = soon.length; i--;) if ((soon[i][0] -= dt) <= 0) soon.splice(i, 1)[0][1](); if (over > 0 && (over -= dt) <= 0) gather.ask.ringOff(); if (J && J.state === 'last' && (J.t += dt) > 0.35) J = null; for (const b of recs.values()) one(b, dt, high); if (!high) for (const b of S.fixed) b.K.step?.(b, dt); }
 
   S = {
-    G, R, kind, kinds, recs, stores, all, can, place, move, away, fly, give, spend, crates, foot, full, dress, make1, lay, seatOf: seat, page: null, has: (id) => all(id).length > 0 || !!LAB[id], boxes: () => [], changed() {}, get job() { return J; }, get busy() { return !!S.page?.open; }, saved, play, oops, more,
+    G, R, kind, kinds, recs, stores, all, can, place, move, away, fly, give, spend, crates, foot, full, dress, make1, lay, seatOf: seat, page: null, has: (id) => all(id).length > 0 || !!LAB[id], boxes: () => [], changed() {}, get job() { return J; }, get busy() { return !!S.page?.on; }, saved, play, oops, more,
     // POWER: the units free now. Another system's (G.of.power.left()); ?power=5 for trying; none: 0
     power() { const t = G.address?.get('power'); const w = G.of.power?.left?.(); return w ?? (t == null ? 0 : Math.max(0, +t - S.draws())); }, draws: (b = null) => [...recs.values(), ...S.fixed].reduce((t, q) => t + ((!b || q === b) && q.built && q.K?.uses && q.data.runs ? q.K.uses : 0), 0), fixed: [], kept: G.had, watch,
     // (has it power: switched on at the power board, power.js; without that system, as many units free as it uses)
