@@ -126,6 +126,8 @@ async function slides() {
     Promise.all([import('./sounds.js?v=15'), import('./settings.js?v=1')]).then(([{ makeSounds }, { openSettings }]) => { STAGE.sounds ||= makeSounds({ you: other(CAST[P.who.partner].body), loud: openSettings().loud }); took('sounds'); }).catch((e) => console.error(e));
     if (!SAVED) pictures.first(); openRoom(fetch(WHOLE)).then((all) => STAGE.frame(() => { if (over) return; room.whole(all); G.whole = true; took('whole'); })).catch((e) => console.warn('Mathozoic Island: the rest of the room did not come', e));
     if (!SAVED) try { const [{ makeTable }, { makeTags }] = await Promise.all([import('./table.js?v=9'), import('./nametags.js?v=1')]); if (!over) { G.tags = makeTags({ parent: room.group }); const N = G.table = STAGE.table = makeTable({ renderer, scene, camera, env: room.env, lab: { matrix: plan, heading: at.heading, y: at.y }, looks: P.look, first: () => P.id, turn: () => new Promise((go) => STAGE.frame(() => setTimeout(go, 0))), onHere: (id) => took('here ' + id) }); await N.all; took('everyone'); } } catch (e) { console.error(e); STAGE.table = null; G.table = false; }
+    // (all the rest of the code asked for at once, not each file as the one that names it has been read: tools/first.mjs rest. In a new game after the people at the table, whose files are wanted sooner)
+    try { for (const f of JSON.parse($('rest').textContent)) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = f; document.head.append(l); } } catch (e) { console.warn('the list of files', e); }
     import('./main.js?v=30').catch((e) => window.__oops?.(e.stack || e.message || e));
   }
 }
