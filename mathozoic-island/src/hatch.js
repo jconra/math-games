@@ -2,7 +2,7 @@
 // top goes in pieces, and there it lies in the lower half, wet, its head up, and looks at you. You lift it out in both arms, it looks at you there, and you set it down at your feet; it tries its legs, sits down again, stands, shakes
 // itself dry, and is yours. The body is the island's own from its first moment (labs/dino/nests.js hatch, taming.js lead), so nothing is ever changed for another.
 //   const H = makeHatch(G, { I, L, babies, done(id) })      I: incubator.js; L: lift.js; babies: babies.js
-//   H.ready(b, dt)    each frame, an egg whose days are over: it rocks by itself      H.begin(b)   you stand at it: it hatches      H.on, H.t, H.stage, H.held (you cannot walk off now), H.wait(on): you went away: it waits for you
+//   H.ready(b, dt)    each frame, an egg whose days are over: it rocks by itself      H.begin(b)   you stand at it: it hatches      H.on, H.t, H.stage, H.held (you cannot walk off now), H.wait(on): you went away: it waits for you; H.leave(): you were taken away from it when it was out
 //   H.heading  the way you are to stand; H.side  the side that is kept open      H.step(dt)        after everybody has been moved      H.look()   what you look at      H.film(dt)  the camera's place, eased in and out
 import * as THREE from 'three';
 import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
@@ -69,7 +69,7 @@ export function makeHatch(G, { I, L, babies, done }) {
     if (shake > 0 && shake < 1) q.play = { clip: 'Shake', t: len('Shake') * shake, k: smooth(Math.min(shake * 6, (1 - shake) * 6, 1)) }; else if (v > 0.02) q.play = { clip: 'LieDown', t: lie * 0.96 * v, k: next || v > 0.3 ? 1 : v / 0.3 }; else q.play = null; q.look = { x: me.pos.x, y: me.pos.y + 1.5, z: me.pos.z };
   }
   const E1 = (kind) => babies.lies(kind);
-  function end() { const j = J; J = null; old.push({ S: j.S, b: j.b, t: 0 }); babies.free(j.id); done(j.id); }
+  function end(far = false) { const j = J; J = null; old.push({ S: j.S, b: j.b, t: 0 }); if (j.id) babies.free(j.id); done(j.id, far); }
 
   // ── how it is seen ── close by your shoulder while it is in the shell; from the side as you lift it down; then your own eyes' place again
   const eye = new THREE.Vector3(), to = new THREE.Vector3(), from = new THREE.Quaternion(), M = new THREE.Matrix4();
@@ -81,7 +81,7 @@ export function makeHatch(G, { I, L, babies, done }) {
     const k = smooth(cam); camera.updateMatrixWorld(); V.copy(camera.position).lerp(eye, k); from.copy(camera.quaternion); M.lookAt(V, to, Y); Q.setFromRotationMatrix(M); camera.position.copy(V); camera.quaternion.copy(from).slerp(Q, k); camera.updateMatrixWorld();
   }
   return {
-    ready, begin, step, get on() { return !!J; }, get b() { return J && J.b; }, get job() { return J; }, get t() { return J ? J.t : 0; }, get stage() { return J ? stageOf(J.t) : ''; }, get held() { return !!J && J.t >= CUE.burst; }, get id() { return J ? J.id : 0; }, wait(on) { if (J) J.wait = on; },
+    ready, begin, step, get on() { return !!J; }, get b() { return J && J.b; }, get job() { return J; }, get t() { return J ? J.t : 0; }, get stage() { return J ? stageOf(J.t) : ''; }, get held() { return !!J && J.t >= CUE.burst; }, get id() { return J ? J.id : 0; }, wait(on) { if (J) J.wait = on; }, leave() { if (J) end(true); },
     hatched(e) { if (J && String(e.token) === J.token) { hatched(e.id); return true; } return false; },
     // (your hands, before you are walked: under it from the moment you reach for it)
     hands(dt) {

@@ -36,3 +36,7 @@ test('an egg hatches: a tame baby of that kind and sex, its size the run\'s own;
 test('babies hatched with you do not count for the wild; the same egg has the same genes', () => {
   const sim = begin(1), k = K('longneck'), had = crowdOf(sim, k).cnt, x = C.x + H + 30, y = C.z + H + 10, make = (S, t) => { tellFolk(S, { people: [[x, y, 0]], eggs: { hatch: { token: t, kind: 'longneck', form: 0, sex: 0, x, y, h: 0 } } }); return S.animals[S.animals.length - 1]; }; const a = make(sim, 'q'); assert.equal(crowdOf(sim, k).cnt, had); const S2 = begin(1), b = make(S2, 'q'); assert.deepEqual([...a.g], [...b.g]);
 });
+test('a hatched hunter finds its own food: with nobody feeding it it is not hungry and grows; one fed from the hand is left to be fed', () => {
+  const sim = begin(1), x = C.x + H + 30, y = C.z + H + 10, make = (kind, dx) => { tellFolk(sim, { people: [[x, y, 0]], eggs: { hatch: { token: kind, kind, form: 0, sex: 1, x: x + dx, y, h: 0 } } }); return sim.animals[sim.animals.length - 1]; }, L = [make('raptor', 0), make('eggthief', 3)];
+  for (let i = 0; i < 50; i++) { L.forEach((a, j) => tellFolk(sim, { ride: { id: a.id, x: x + j * 3, y, h: 0, v: 0 } })); sim.runTo(sim.tick + TPD / 20); } const [a, b] = L; assert.ok(a.alive && a.grow > 0.3, 'raptor ' + a.grow); assert.ok(mealOf(a) < 3, 'it would call itself hungry: ' + mealOf(a)); assert.ok(b.alive && b.grow < 0.2 && mealOf(b) >= 3, `egg thief ${b.grow} ${mealOf(b)}`);
+});

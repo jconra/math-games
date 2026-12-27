@@ -11,14 +11,15 @@ import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
 import { makeHeel } from './heel.js?v=1';
 import { askBaby } from './eggsum.js?v=1';
 import { makeCoat } from './coat.js?v=1';
+import { makeAges } from './hatchery.js?v=1';
 import { BABY, SIZES } from './rules_eggs.js?v=1';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 };
 export const isBaby = (m) => !!m && /Baby$/.test(m.model || 'Baby');
 export function makeBabies(G, { S, L, had = {}, last = {} }) {
-  const { isle, me, partner, camera, carry, gather, sounds, ways, view, input, scene } = G, T = isle.tame, ask = gather.ask, K = new Map(), V = new THREE.Vector3(), W = new THREE.Vector3(), play = (n, at, o = {}) => sounds.play(n, { at: at?.clone ? at.clone() : at, ...o }), ages = { ...had }, trail = []; let J = null, looked = 0, afraid = false, spoke = 0;
+  const { isle, me, partner, camera, carry, gather, sounds, ways, view, input, scene } = G, T = isle.tame, ask = gather.ask, K = new Map(), V = new THREE.Vector3(), W = new THREE.Vector3(), play = (n, at, o = {}) => sounds.play(n, { at: at?.clone ? at.clone() : at, ...o }), ages = makeAges(had), trail = []; let J = null, looked = 0, afraid = false, spoke = 0;
   const first = (kind) => Math.min(1, EGGS[kind].born / SIZES[kind].long), mouthOf = (id) => S.mouthOf(id), berries = () => count(carry.inv, 'berries');
-  function start(id, q) { const kind = T.of(id)?.kind || q.kind, r = { id, kind, q, held: false, H: makeHeel({ x: q.x, z: q.z, h: q.h || 0, size: { long: 0.5, wide: 0.15 }, top: 5 }), pos: new THREE.Vector3(q.x, 0, q.z), age: ages[id]?.age ?? BABY.fills, was: ages[id]?.was || 0, far: 0, feet: 0, wet: 0, coat: makeCoat() }; K.set(id, r); T.lead(id, () => r.q); return r; }
+  function start(id, q) { const card = T.of(id), kind = card?.kind || q.kind, egg = String(card?.egg ?? ''), had1 = ages.of(egg), r = { id, kind, egg, q, held: false, H: makeHeel({ x: q.x, z: q.z, h: q.h || 0, size: { long: 0.5, wide: 0.15 }, top: 5 }), pos: new THREE.Vector3(q.x, 0, q.z), age: had1?.age ?? BABY.fills, was: had1?.was || 0, far: 0, feet: 0, wet: 0, coat: makeCoat() }; K.set(id, r); T.lead(id, () => r.q); return r; }
   const sized = (r) => { const k = r.age >= BABY.fills ? 1 : mix(first(r.kind), 1, smooth(r.age / BABY.fills)); T.small(r.id, k); return k; };
   // where it goes home to: before the lab's door
   const home = () => ({ x: G.lab.x + G.lab.out[0] * 17, z: G.lab.z + G.lab.out[1] * 17, heading: G.lab.heading, speed: 0 }), sees = (x, y, z) => { V.set(x, y, z).project(camera); return V.z < 1 && Math.abs(V.x) < 1.05 && Math.abs(V.y) < 1.1; };
@@ -28,7 +29,7 @@ export function makeBabies(G, { S, L, had = {}, last = {} }) {
   function step(dt) {
     // (whoever hatched with you and is a baby still: at your heels, now and when the game is opened again)
     if ((looked -= dt) <= 0) {
-      looked = 0.4; const L0 = T.list(); for (const m of L0) { if (!m.egg || !m.tame) continue; const r = K.get(m.id); if (!r && m.x != null && isBaby(m)) start(m.id, { x: m.x, z: m.z, h: 0, v: 0, mood: 'idle' }); else if (r && !r.held && m.model && !isBaby(m)) { r.coat.off(); K.delete(m.id); T.lead(m.id); T.small(m.id, 1); grown?.(m); } }
+      looked = 0.4; const L0 = T.list(); for (const m of L0) { if (!m.egg || !m.tame) continue; const r = K.get(m.id); if (!r && m.x != null && isBaby(m)) start(m.id, { x: m.x, z: m.z, h: 0, v: 0, mood: 'idle' }); else if (r && !r.held && m.model && !isBaby(m)) { r.coat.off(); ages.drop(r.egg); K.delete(m.id); T.lead(m.id); T.small(m.id, 1); grown?.(m); } }
       for (const r of K.values()) { const m = T.of(r.id); if (!m || !m.tame) { r.coat.off(); K.delete(r.id); T.lead(r.id); continue; } if (!T.led(r.id)) T.lead(r.id, () => r.q); const a = isle.near(r.q.x, r.q.z, 2, 'animals').animals.find((q) => q.id === r.id); r.H.size = { long: a ? a.long : 0.6, wide: a ? a.wide : 0.18 }; r.long = a ? a.long : 0.6; r.hungry = (m.meal || 0) >= BABY.hungry; }
       afraid = isle.near(me.pos.x, me.pos.z, BABY.afraid, 'animals').animals.some((a) => a.meat && !a.led && !a.young && a.long > 1.6 && !T.of(a.id)?.tame);
       // (a hungry one says so, once in a while; and your partner)
@@ -89,7 +90,7 @@ export function makeBabies(G, { S, L, had = {}, last = {} }) {
       const b = S.bodyOf(J.id), mouth = isle.taming.mouth; let c = V.set(q.x, y + tall, q.z); if (b) { const a = [q.x + Math.sin(q.h) * long * 0.3, y + tall * 1.6, q.z + Math.cos(q.h) * long * 0.3], e = [q.x, y + tall * 1.5, q.z]; J.skin ||= [mouth.skin(b, a), mouth.skin(b, e)]; const A = mouth.spot(b, J.skin[0]), C = mouth.spot(b, J.skin[1]); if (A && C) { const w = 0.5 - 0.5 * Math.cos(J.t * 2.6); c = V.set(mix(A[0], C[0], w), mix(A[1], C[1], w) + 0.03 * (1 - 0.6 * smooth(J.state === 'stroke' ? J.t * 2 : 0)), mix(A[2], C[2], w)); } }
       L.to(dt, c, { thick: 0.015, hands: [0, 1], palms: 'over', look: W.set(q.x, y + tall * 0.7, q.z) }); return true;
     },
-    plain: () => { const o = {}; for (const r of K.values()) o[r.id] = { age: Math.round(Math.min(r.age, BABY.fills)), ...(r.was ? { was: r.was } : {}) }; return o; },
+    plain: () => ages.plain([...K.values()].map((r) => ({ egg: r.egg ||= String(T.of(r.id)?.egg ?? ''), age: Math.round(Math.min(r.age, BABY.fills)), was: r.was }))),
   };
   const grown = (m) => B.grown?.(m);
   function look(dt, yaw) { if (performance.now() - input.lookedAt < 900) return; const k = 1 - Math.exp(-dt * 2.2), d = wrap(yaw - view.yaw), keep = 0.7; if (view.own) { view.yaw += d * k; view.pitch += (-0.85 - view.pitch) * k; } else if (Math.abs(d) > keep) view.yaw += (d - Math.sign(d) * keep) * k; }
