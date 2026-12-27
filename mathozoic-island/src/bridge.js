@@ -20,7 +20,7 @@ const LOOK = { goes: 0.085, gives: 0.12, swing: 0.012, walks: 0.05, near: 90 }, 
 export function makeBridge(G, had = {}) {
   const { isle, me, partner, view, carry, gather, sounds, scene, ways, base, input } = G, S = G.of.stations, list = [], on = new Map(), V = V3(), W = V3(), play = (n, at, o = {}) => sounds.play(n, { at: at?.clone ? at.clone() : at, ...o }); let next = 1, J = null, now = 0, first = null, aim = null, hot = null, over = 0, ring = 0, hum = null, tool = '';
   // the land as the sums want it: what stands in its way at its ends are trunks, boulders and buildings
-  const water = (x, z) => { const d = isle.waterDepthAt(x, z); return d > 0 ? isle.heightAt(x, z) + d : -1e9; }, land = { ground: isle.heightAt, over: water, blocked: (x, z, r) => { const n = isle.near(x, z, r + 2.5); return [...n.trunks, ...n.boulders, ...(n.built || []), ...(n.fences || [])].some((s) => inside(s, x, z, r)[0] > 0) || Math.hypot(x - G.lab.x, z - G.lab.z) < G.lab.r + 1.5; } };
+  const water = (x, z) => { const d = isle.waterDepthAt(x, z); return d > 0 ? isle.heightAt(x, z) + d : -1e9; }, land = { ground: isle.heightAt, over: water, blocked: (x, z, r) => { const n = isle.near(x, z, r + 2.5); return [...n.trunks, ...n.boulders, ...(n.built || []), ...(n.fences || [])].some((s) => inside(s, x, z, r)[0] > 0) || Math.hypot(x - G.lab.x, z - G.lab.z) < G.lab.r + 1.5 || list.some((b) => { const [s, t] = own(b, x, z); return s > -STEPS - r && s < b.long + STEPS + r && Math.abs(t) < HALF + 0.3 + r; }); } };
   const at3 = (r, s, t = 0, up = 0) => { const [x, z] = place(r, s, t); return V3(x, lineAt(r, s) + up, z); }, dirOf = (r) => Math.atan2(r.b[0] - r.a[0], r.b[2] - r.a[2]);
 
   // ── what is seen of one ──
@@ -64,7 +64,7 @@ export function makeBridge(G, had = {}) {
   }
 
   // ── who is on it ── { r, s, t, dip }, by the place of theirs that is moved
-  const reachAt = (s, long) => { const u = s < 0 ? -s : s > long ? s - long : 0; return HALF - 0.17 + 0.3 * clamp(u / 0.7); }, whichAt = (x, y, z) => { for (const r of list) { if (!r.built || r.k < 1) continue; const [s, t0] = own(r, x, z), t = t0 - side(r, s); if (s < -STEPS || s > r.long + STEPS || Math.abs(t) > HALF + 0.14) continue; const h = high(r, s); if (Math.abs(h - y) < (s > 0 && s < r.long ? 0.9 : 0.45)) return { r, s, t, y: h }; } return null; };
+  const reachAt = (s, long) => { const u = s < 0 ? -s : s > long ? s - long : 0; return HALF - 0.17 + 0.3 * clamp(u / 0.7); }, whichAt = (x, y, z) => { for (const r of list) { if (!r.built || r.k < 1) continue; const [s, t0] = own(r, x, z), t = t0 - side(r, s); if (s < -STEPS || s > r.long + STEPS || Math.abs(t) > HALF + 0.14) continue; const h = high(r, s); if (Math.abs(h - y) < (s > 0.3 && s < r.long - 0.3 ? 0.25 : 0.45)) return { r, s, t, y: h }; } return null; };
   const mine = (pos) => { const q = on.get(pos); return q && Math.hypot(q.x - pos.x, q.z - pos.z) < 0.6 && list.includes(q.r) ? q : null; };
   function set(pos, r, s, t) { const q = on.get(pos) || { dip: 0, v: 0, gone: 0 }, [x, z] = place(r, s, t + side(r, s)), was = q.r === r ? Math.hypot(s - q.s, t - q.t) : 0; q.r = r; q.s = s; q.t = t; q.gone += was; on.set(pos, q); pos.set(x, high(r, s), z); q.x = x; q.z = z; return was; }
   const deck = {
@@ -132,8 +132,10 @@ export function makeBridge(G, had = {}) {
     const sd = (i ? -1 : 1) * way /* (your right is the side of -t as you go up it) */, s = clamp(q.s + way * 0.16, 0.05, r.long - 0.05); railAt(r, s, sd, V); H.hands[i].copy(V).setY(V.y + 0.03); H.palms[i].set(0, -1, 0); H.fingers[i].set(Math.sin(P.heading), -0.12, Math.cos(P.heading)); const c = Math.cos(P.heading), n = Math.sin(P.heading), o = i ? -1 : 1; H.elbows[i].set(c * o * 0.5 - n * 0.4, -0.8, -n * o * 0.5 - c * 0.4); H.share[i] = H.k * 0.97; H.share[1 - i] = 0; mv.hold = H;
   }
   const gust = () => { const w = isle.weather?.open; return w == null ? 0 : clamp((1 - w) * 1.4); };
+  // (a game shut while you stood on one is opened with you on it again, your partner behind you, and not in the river under it)
+  let opened = !had.list?.length; function again() { opened = true; for (const r of list) { if (!r.built) continue; const [s, t] = own(r, me.pos.x, me.pos.z); if (s < 0 || s > r.long || Math.abs(t) > HALF + 0.4 || isle.waterDepthAt(me.pos.x, me.pos.z) < 0.4) continue; set(me.pos, r, s, clamp(t, 0.17 - HALF, HALF - 0.17)); const b = clamp(s > r.long / 2 ? s + 1.1 : s - 1.1, 0.2, r.long - 0.2); if (Math.hypot(partner.pos.x - me.pos.x, partner.pos.z - me.pos.z) < 6) set(partner.pos, r, b, 0); return; } }
   function step(dt) {
-    now += dt; if (over > 0 && (over -= dt) <= 0) gather.ask.ringOff(); const open = base?.up; if (!open && (first || aim || hot)) leave();
+    if (!opened) again(); now += dt; if (over > 0 && (over -= dt) <= 0) gather.ask.ringOff(); const open = base?.up; if (!open && (first || aim || hot)) leave();
     for (const [pos, q] of on) { if (!mine(pos)) { on.delete(pos); continue; } const P = pos === me.pos ? me : partner;
       // (it gives under you, and a little more at each step)
       const want = q.s > 0 && q.s < q.r.long ? LOOK.gives : 0; if (q.gone > 0.72) { q.gone = 0; q.v += 0.5; q.r.sv += (q.foot = -(q.foot || 1)) * LOOK.walks * (1.4 + P.speed) * 2.2; } q.v += ((want - q.dip) * 60 - q.v * 7) * dt; q.dip = clamp(q.dip + q.v * dt, 0, 0.3); q.r.sv += (q.t / HALF) * 0.02 * dt; set(pos, q.r, q.s, q.t); }

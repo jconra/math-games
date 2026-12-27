@@ -20,7 +20,7 @@ export function spanOf(land, A, B) {
   // (something to cross there must be: water too deep to walk through, or a drop)
   let deep = 0, drop = 0; for (let s = 0.5; s < long; s += 0.5) { const [x, z] = place(S, s), g = land.ground(x, z); deep = Math.max(deep, land.over(x, z) - g); drop = Math.max(drop, ga + (gb - ga) * s / long - g); } if (deep < 0.6 && drop < 1.2) return no('You can walk across here');
   const clear = () => { for (let s = 0.25; s < long; s += 0.25) { const [x, z] = place(S, s), y = lineAt(S, s); if (y < land.ground(x, z) + 0.12 || y < land.over(x, z) + R.clear * clamp(Math.min(s, long - s) / 1.5, 0.3, 1)) return false; } return true; }; while (!clear() && S.e < 0.95) S.e += 0.05; if (!clear()) return no('It would hang in the water');
-  if (land.blocked) for (const s of [-STEPS, -STEPS / 2, 0, long, long + STEPS / 2, long + STEPS]) { const [x, z] = place(S, s); if (land.blocked(x, z, 0.5)) return no('Something stands in the way'); } S.ok = true; return S;
+  if (land.blocked) for (let s = -STEPS; s <= long + STEPS + 0.01; s += 0.5) { const [x, z] = place(S, s); if (land.blocked(x, z, 0.5)) return no('Something stands in the way'); } S.ok = true; return S;
 }
 
 // ── the question ── about the very bridge: how many times 2 m, how many boards and ropes that is
