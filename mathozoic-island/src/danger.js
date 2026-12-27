@@ -8,7 +8,7 @@
 //   on(fn)         fn({ what, ... }): 'night' (what tonight brings, as it begins), 'comes', 'hit' (n, who), 'missed', 'fell', 'woke', 'pack' (taken back), 'wall' (piece, gave), 'goes'
 //   pass(hours)    so many hours go by at once (behind closed eyes: say so with K.sleep, or it is seen)
 import * as THREE from 'three';
-import { DANGER } from './rules_danger.js?v=1';
+import { cotLast, DANGER } from './rules_danger.js?v=1';
 import { nowOf } from './nights.js?v=1';
 import { makeKnock } from './knock.js?v=1';
 import { makeCot, loadDanger } from './cot.js?v=1';
@@ -104,7 +104,7 @@ export async function make(G) {
 
   // ---- how you are walked: under a third, slower; and a blow's own step back. Your partner, hurt, sits it out; one press helps them up ----
   const sat = makeHurtPose(partner, G.floor), J = {
-    here(p, out) { if (K.busy) return; if (mate.down) out.push({ kind: 'mate', id: 'mate', x: partner.pos.x, z: partner.pos.z, r: 0.3, reach: 1.9, last: 0, use: true, by: J }); if (bedtime() && Math.hypot(cot.at.x - p.x, cot.at.z - p.z) < 3) out.push({ kind: 'cot', id: 'cot', x: cot.at.x, z: cot.at.z, r: 0.42, reach: 1.7, last: 0.2, use: true, by: J }); },
+    here(p, out) { if (K.busy) return; if (mate.down) out.push({ kind: 'mate', id: 'mate', x: partner.pos.x, z: partner.pos.z, r: 0.3, reach: 1.9, last: 0, use: true, by: J }); if (bedtime() && Math.hypot(cot.at.x - p.x, cot.at.z - p.z) < 3) out.push({ kind: 'cot', id: 'cot', x: cot.at.x, z: cot.at.z, r: 0.42, reach: 1.7, last: cotLast(G.planOf(p)[0]), use: true, by: J }); },
     sign(q, B) { if (q.kind === 'cot') { const no = J.why(); B.text = no || 'Sleep till morning'; B.dull = !!no; B.at = cot.at.clone().setY(cot.at.y + 0.95); return B; } B.text = 'Help up'; B.at = partner.pos.clone().setY(partner.pos.y + 1.35); return B; },
     why: () => (S.here().some((m) => Math.hypot(m.x - L.x, m.z - L.z) < C.sleep.near) ? 'Not with something outside' : ''),
     use(q) { if (q.kind === 'cot') { if (!J.why()) lieDown(); return; } mate.down = false; mate.health = C.mate.helped; sounds.say('thanks', { at: head }); G.saved(); },
