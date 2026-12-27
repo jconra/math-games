@@ -29,7 +29,7 @@ export function drawStore(g, x, y, w, h, s, { shown = null, lit = null, ticks = 
   for (const q of list) {
     const p0 = x + q.from * L, p1 = x + Math.min(1, q.to) * L, on = q.id === lit; if (p1 - p0 < 0.6) continue; const k = Math.min(1.6, (p1 - p0) * 0.2);
     a([[p0 + k, y + h - 1.5], [p0 + k + h - 3, y + 1.5], [p1 - k + h - 1.5, y + 1.5], [p1 - k + 1.5, y + h - 1.5]]);
-    const G = g.createLinearGradient(0, y, 0, y + h); G.addColorStop(0, SHADE[q.id] + (on ? 'ee' : 'b0')); G.addColorStop(0.5, SHADE[q.id] + (on ? 'a8' : '62')); G.addColorStop(1, SHADE[q.id] + (on ? 'd8' : '92')); g.fillStyle = G; g.fill(); if (on) glow(g, 1.1, '#e6f7ff', 1.1);
+    const G = g.createLinearGradient(0, y, 0, y + h), C = SHADE[q.id] || SHADE.wood; /* (one with no colour of its own yet: never a reason for the page to stop) */ G.addColorStop(0, C + (on ? 'ee' : 'b0')); G.addColorStop(0.5, C + (on ? 'a8' : '62')); G.addColorStop(1, C + (on ? 'd8' : '92')); g.fillStyle = G; g.fill(); if (on) glow(g, 1.1, '#e6f7ff', 1.1);
   }
   if (ticks) { g.save(); g.strokeStyle = INK.dim; g.lineWidth = 1; g.beginPath(); for (let i = 0; i <= 20; i++) { const tx = x + i / 20 * L; g.moveTo(tx, y + h + 3); g.lineTo(tx - (i % 5 ? 3 : 6), y + h + (i % 5 ? 6 : 9)); } g.stroke(); g.restore(); }
   return list;
