@@ -492,6 +492,9 @@ his own, 4.9 m long here (`assets/built/canoe.glb`); the paddles are made in cod
 - **The ground holds it softly** (`goes`): an end may ride up a bank, never its middle; wedged at both ends, each stroke that does not push further up works it a little looser (`strain`), so it cannot jam (the test tries). In a turn at a bank whoever paddles pushes off from it.
 - **Your partner** waits on the bank till you sit, comes along the shallower side, never deeper than `mateDeep`, and stays ashore where there is no such way; out again where the front bench lies deep, you pull it up with them in it first.
 - **Sounds** each on its frame: `wetted` (dips, lifts, knocks), `treads`, `grounds`, `hums`, `shove`. What the first stroke draws is made ready while you walk to it (`ready`).
+- **Aboard, your partner is the canoe's**: `foremost` puts it before every other part in `gather.more` while they are in it, so neither the lookout nor a fire calls them off the bench. `main.js` lets them come to their bench through your view (`roundus.js` `freeView` keeps them out of it everywhere else).
+- **Nothing is dropped out there** (`keepsPack`): it would sink to where nobody can wade, so the pack keeps it and says so. A steep bank says to go along it (`noBank`).
+- A partner left on the bank comes after you as ever, but is put down only on dry land (`follow.js` `leap`'s `dry`): your tracks run over the lake.
 - The dial `canoeWake` (`quality.js`): the lines behind it; the rings of the paddles stay.
 - To look at it: `?at=out&quick&give=wood:10,rope:2&built=bench:4:21`, or from the console `S.place('canoe', x, z, turn)` at one of `canoesum.js` `finds()`; `__game.systems.of.canoe.trip` is the trip you are on.
 

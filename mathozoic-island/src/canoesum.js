@@ -129,8 +129,8 @@ export function shove(land, at, way, off = true, may = () => true) { const besid
 // which end lies on the land: 1 its bow, -1 its stern, 0 neither
 export function landward(land, at) { const up = (z) => { const [x, w] = place(at, 0, z); return land.ground(x, w) - Math.max(land.over(x, w), -1e3); }, a = up(0.45 * K), b = up(-0.45 * K); return Math.max(a, b) < -R.draft - 0.1 ? 0 : a > b ? 1 : -1; }
 // ── what the rest of the game may not do meanwhile (canoe.js) ──
-// your partner sits in it: it says where they are before any other part is asked (the lookout sends them to its ladder, a fire has them sit by it: they hung in the air there and the canoe went on). more: gather.more
-export const foremost = (more, aboard, mate) => { const m = { use() {}, here() {}, before: () => null, busy: false, mate: (dt) => (aboard() ? mate(dt) : null) }; more.unshift(m); return m; };
+// your partner sits in it, or is on the way to it: it says where they go before any other part is asked (the lookout sends them to its ladder, a fire has them sit by it: they hung in the air there and the canoe went on). more: gather.more
+export const foremost = (more, has, mate) => { const m = { use() {}, here() {}, before: () => null, busy: false, mate: (dt) => (has() ? mate(dt) : null) }; more.unshift(m); return m; };
 // nothing is let fall from the pack out there: it would sink to the bed, where nobody can wade. The refusal comes before anything leaves the pack. own: the pack (carry.own)
 export const SINKS = 'It would sink: drop it on land', keepsPack = (own, out, say) => { const click = own.click; own.click = (r) => { if (r.act === 'drop' && out()) return say(SINKS); return click(r); }; };
 // why you cannot get out here: a bank is right there, by an end or a side of it, but it is too steep or something stands there; or there is no bank at all
