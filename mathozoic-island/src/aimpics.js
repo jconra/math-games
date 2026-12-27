@@ -22,7 +22,7 @@ DRAW.flight = (g, p, x, y, w, h, k) => {
   if (!p.per) return;
   // the straight line it is let go along, over it; and its own way down to it
   const y0 = Y - 15, top = y0 - rise, line0 = (m) => y0 + (top - y0) * m / p.far, drop = (m) => (y0 - top) * (m / p.far) ** 2, U = 24; g.setLineDash?.([4, 4]); line(g, [[X - 5, y0], [X1, top]], 1, INK.soft, 0.4); g.setLineDash?.([]); g.beginPath(); for (let i = 0; i <= U; i++) { const m = p.far * i / U; g[i ? 'lineTo' : 'moveTo'](at(m), line0(m) + drop(m)); } glow(g, 1.5, HOT, 0.8);
-  line(g, [[X1, top + 2], [X1, y0 - 2]], 1.2, HOT, 0.8); say(g, p.counted ? n : '?', X1 + 10, (top + y0) / 2 + 4, 10); if (few && !all) for (let i = 1; i <= done; i++) if (!(i === n && p.last)) say(g, i + ' m', at(i * by) - (X1 - X) / n / 2, Y - 3, 7.2, { colour: HOT }); if (p.cm) say(g, `${p.cm} cm every metre`, (X + X1) / 2 - 20, y + 10, 8.4, { colour: INK.soft });
+  line(g, [[X1, top + 2], [X1, y0 - 2]], 1.2, HOT, 0.8); say(g, p.counted ? n : '?', X1 + 10, (top + y0) / 2 + 4, 10); if (few && !all) for (let i = 1; i <= done; i++) if (!(i === n && p.last)) say(g, i + ' m', at(i * by) - (X1 - X) / n / 2, Y - 3, 7.2, { colour: HOT }); if (p.cm) say(g, `${p.cm} cm every meter`, (X + X1) / 2 - 20, y + 10, 8.4, { colour: INK.soft });
 };
 DRAW.reach = (g, p, x, y, w, h) => {
   const m = Math.max(p.far, p.sure), W = w - 72, X = x + 8, bar = (v, Y, on, t) => { const l = W * v / m; g.beginPath(); g.rect(X, Y, l, 13); g.fillStyle = on ? 'rgba(96, 186, 250, 0.45)' : 'rgba(40, 120, 190, 0.3)'; g.fill(); glow(g, 1.2, INK.line, 0.6); write(g, t, X + l + 8, Y + 11, 10, { colour: '#ffffff' }); };
