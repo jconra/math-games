@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=7';
 import { ItemView } from '../../labs/holo-ui/items.js?v=5';
-import { inside } from '../../labs/dino/walk.js?v=4';
+import { inside } from '../../labs/dino/walk.js?v=5';
 import { RULES } from './rules.js?v=10';
 import { sideOf } from './reach.js?v=10';
 import { SPRINT } from './people.js?v=9';

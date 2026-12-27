@@ -1,0 +1,61 @@
+// NESTS, EGGS, THE INCUBATOR AND A BABY, IN THE GAME: every number of eggs.js and what goes with it (incubator.js, hatch.js, babies.js, logpage.js), plain data. What an egg of each kind is (its size, its days, how warm it
+// likes it) is labs/dino/eggkinds.js; what the mother does, labs/ecosystem-rt/eggs.js. All of it is a STAND-IN till the game's maker says, but for what is marked as his.
+export const EGG = {
+  // the island keeps a nest of each kind from this day on ("not on the first day")
+  from: 2,
+  // metres: a nest so near is seen, and is on your map from then on; how near you stand for its sign
+  seen: 22, reach: 1.1,
+  // how far from the egg you stand to bend for it, and from the incubator's middle
+  stand: 0.5, front: 0.88,
+  // carrying it: this share of your walk, no running; seconds till it is as cold as the air; under this share of its warmth "Keep it warm"; the air (°F)
+  walk: 0.62, cools: 240, cold: 0.4, air: 74,
+  // seconds: bending to it, and up again
+  down: 0.95, up: 1.1,
+};
+export const INCUBATOR = {
+  // his model stands on a low stand of boards, so that you look down into it: how high (metres); the bowl the egg lies in, the middle one in front (metres in his model: x, the bowl's floor, z), and how high its rim is
+  high: 0.3, bowl: [-0.04, 0.39, 0.14], rim: 0.46, lamps: [[-0.215, 0.79, -0.085], [0.235, 0.78, 0.0]],
+  // an island day while you play, seconds (labs/ecosystem-rt TPD); how fast it warms the egg and how fast that cools without power (°F a second)
+  day: 1800, warms: 1.6, cools: 0.08,
+  // the warmer end and the cooler end of what an egg of a kind likes, °F either side: one gives a girl, the other a boy. So it is with crocodiles and turtles today, whose eggs have no sex until the warmth of the nest gives it; of
+  // dinosaurs nobody knows
+  either: 2,
+};
+export const BABY = {
+  // a baby is a baby (it keeps at your heels, and its own small model is drawn) until it is this share of a grown one's length (labs/dino/models.js BABY_UNDER)
+  under: 0.58,
+  // from its hatching to its whole hatchling's size, seconds of play: it was small enough to be in the egg
+  fills: 900,
+  // it is hungry when it could eat this many berries more; how many go in the hand at once; metres its sign reaches
+  hungry: 3, handful: 6, reach: 1.9,
+  // it runs to you while something that eats meat is this near it, metres
+  afraid: 24,
+  // left farther behind than this, and out of your sight, it is by you when you look again
+  far: 26,
+  // seconds: how long it eats out of your hand, how long you stroke it
+  eats: 3.4, strokes: 4.6,
+  // the first steps: for so many seconds it is slow on its feet and sits down now and then
+  feet: 26,
+  dries: 40,                                            // seconds till its coat is dry, once it has shaken itself. STAND-IN
+  names: ['Peanut', 'Poppy', 'Button', 'Bean', 'Pip', 'Waffle', 'Sprout', 'Coco', 'Noodle', 'Dot', 'Pumpkin', 'Ziggy', 'Mango', 'Tiny', 'Pogo', 'Olive'],
+};
+// THE HATCHERY LOG: what a grown one weighs (pounds) and eats, and one thing that is true of it. Weights: Triceratops 6 to 9 tonnes (Benson and others 2014), Parasaurolophus 2.5, Gallimimus 0.44, Pachycephalosaurus 0.45, Ankylosaurus 5 to 8,
+// Stegosaurus 5 (Brassey and others 2015), Oviraptor about 35 kg, Brachiosaurus 28 to 58 (Benson and others 2014; the island's own is lighter), Deinonychus 70 to 100 kg. Facts: Triceratops: up to 800 teeth in batteries (Erickson and others 2015);
+// Parasaurolophus' hollow crest sounded low notes (Weishampel 1981); ostrich dinosaurs among the fastest, 40 mph or so by their legs (Russell 1972 and later); domes healed from knocks (Peterson and others 2013); an ankylosaur's club could break bone (Arbour 2009);
+// Stegosaurus' brain was the size of a lime, plates carried blood (Farlow and others 1976, 2010); Oviraptor's name means egg thief, but the eggs were its own (Norell and others 1995); a sauropod grew from an egg no bigger than a football; Deinonychus had feathers as its cousins did
+export const LOG = {
+  horned: { weighs: 13000, eats: 'Low plants', fact: ['Its mouth held up to', '800 teeth.'] },
+  duckbill: { weighs: 5500, eats: 'Leaves and twigs', fact: ['Its hollow crest worked', 'like a trombone.'] },
+  runner: { weighs: 950, eats: 'Plants, small animals', fact: ['It ran as fast as', 'an ostrich.'] },
+  domehead: { weighs: 1000, eats: 'Leaves and fruit', fact: ['The bone of its dome was', '9 inches thick.'] },
+  clubtail: { weighs: 13000, eats: 'Low plants', fact: ['Its tail club could', 'break bones.'] },
+  plateback: { weighs: 11000, eats: 'Low plants', fact: ['Its brain was the size', 'of a lime.'] },
+  eggthief: { weighs: 75, eats: 'Plants and shellfish', fact: ['It is named egg thief, but', 'the eggs were its own.'] },
+  longneck: { weighs: 70000, eats: 'Treetops', fact: ['It hatched no bigger than', 'a cat.'] },
+  raptor: { weighs: 180, eats: 'Meat', fact: ['It had feathers, like', 'a bird.'] },
+};
+// HOW LONG A BABY OF EACH KIND IS as the island hatches it (metres; the lab's own growing: labs/ecosystem-rt), how tall standing and how tall lying down, shares of that (the models measured in their clips), and how much smaller still it is while it is folded up in its egg
+export const SIZES = {
+  horned: { long: 0.79, tall: 0.42, lies: 0.38, tight: 0.68 }, duckbill: { long: 0.66, tall: 0.42, lies: 0.42, tight: 0.64 }, runner: { long: 0.62, tall: 0.5, lies: 0.35, tight: 0.58 }, domehead: { long: 0.47, tall: 0.45, lies: 0.42, tight: 0.6 }, clubtail: { long: 0.72, tall: 0.32, lies: 0.28, tight: 0.66 },
+  plateback: { long: 0.59, tall: 0.45, lies: 0.4, tight: 0.64 }, eggthief: { long: 0.28, tall: 0.5, lies: 0.45, tight: 0.56 }, longneck: { long: 1.67, tall: 0.42, lies: 0.34, tight: 0.52 }, raptor: { long: 0.51, tall: 0.42, lies: 0.29, tight: 0.6 },
+};

@@ -26,6 +26,9 @@ const near = (r, thing) => [[r + 1, `One too many. ${AGAIN}`], [r - 1, `One was 
 // (a share of n that comes out whole: [top, bottom])
 const PARTS = [[4, 3], [3, 2], [5, 3], [2, 1]], partOf = (n) => { const p = PARTS.find(([d]) => n % d === 0 && n > d); return p ? [p[1], p[0]] : null; };
 
+// (its helps and its four answers, for whoever has a question of the same shape: farmsum.js)
+export { put, added, taken, times, shared, near };
+
 // ---- building ----
 export function askBuild({ name, of, have = () => 0 }, { grade = 0, rand = Math.random, kind = null } = {}) {
   const B = Object.entries(of).sort((x, y) => y[1] - x[1]), [id, n] = B[0], two = B[1], h = have(id), A = Cap(an(name.toLowerCase())), title = 'Build the ' + name.toLowerCase(), all = word(id, n), W = B.filter(([k]) => whole(lb(k)) && lb(k) > 1), at = [2, 3, 4, 5].find((k) => n % k === 0 && n / k > 1), part = partOf(n);
@@ -65,3 +68,5 @@ export function askBatch({ id, of, gives = 1, burns = null, n, have = () => 0, t
 }
 // (for the sums of what else is put up at the base: wiresum.js)
 export { put, near, added, taken, times, shared };
+// a light set down elsewhere: what it knew of the old place (the robot miner's seam) is forgotten with it
+export function moved(b, to) { Object.assign(b, to); if (b.data) delete b.data.site; return b; }

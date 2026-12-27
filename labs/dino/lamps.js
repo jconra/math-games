@@ -12,7 +12,7 @@
 //   L.step(dt, eye)    each frame: the nearest to the eye are lit, as many as the dial `lamps` says (dials.js BUILT); a new one comes up over half a second, never at once
 //   L.at(x, y, z)      how bright they make it there (for a figure, and tests)          L.stale()   what stands has changed: the shadows are worked out again          L.lit   how many are lit now
 // Plain sums, tested with no page: rowOf(shapes, lamp), past(row, dx, dy, dz), glowAt(lamp, x, y, z). No three.js import: installLamps is handed it.
-import { BUILT, on as onDial } from './dials.js?v=6';
+import { BUILT, on as onDial } from './dials.js?v=7';
 
 export const LAMP = { most: 6, rays: 512, bias: 0.3, edge: 0.12, near: 0.06, again: 2.5, comes: 0.5, far: 130, high: 200, full: 4 };
 const TAU = Math.PI * 2, f = (v) => (Number.isInteger(v) ? v + '.0' : String(v)), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
