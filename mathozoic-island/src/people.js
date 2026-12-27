@@ -9,7 +9,6 @@ import { addMoves, setHold } from '../../pi-nebula/src/moves.js';
 import { handsAt, surfaceAhead } from '../../pi-nebula/src/atwork.js';
 import { offStep } from './follow.js?v=6';
 import { makeTurn, gait } from './steps.js?v=2';
-import { SLOPE, steepOf } from './slope.js?v=2';
 import { CAST, EVERYONE, FACE, recipeOf } from './cast.js?v=7';
 import { RESTS, restHold, makeFingers } from './resting.js?v=1';
 
@@ -114,9 +113,9 @@ export async function makePeople({ lib, scene, walls, places, who, others = true
     if (!T.on) { T.on = true; T.set = false; T.stood = P.moves.standNow; T.pre = T.stood > 0.02 ? 1 : 0; }
     if (!T.set) {
       if (T.pre > 0) { T.pre = Math.max(0, T.pre - dt / EASE.settle); stance(P.moves, T.stood * soft(T.pre), dt); return; }
-      const h = P.heading, c = Math.cos(h), s = Math.sin(h), own = ['L', 'R'].map((q, i) => { const a = ankle(P, q), x = a.x - P.pos.x, z = a.z - P.pos.z; T.ys[i] = a.y - P.drawnY; return [x * c - z * s, x * s + z * c]; });
-      // (how the feet stand when at rest, kept from the last time they did. Stopped in the middle of a stride on a slope they are brought there first, steps.js `home`: a stride's length up a hill is a knee's height, and that knee stayed drawn up, its shoe in the air, for as long as they turned)
-      const eased = P.speed < 0.02 && T.stood > 0.5 && P.clip === STAND; if (eased) P.stands = { of: P.c, own: own.map((q) => [...q]), ys: [...T.ys] }; const w = P.moves.body.w, H = P.stands?.of === P.c ? P.stands : { own: [[w, 0.01], [-w, 0.02]], ys: [0.02, 0.02] }; T.rest = H; T.down = 0; T.start(h, own, !eased && steepOf(P) > SLOPE.back.from ? H.own : null, T.ys.map((y, i) => y - H.ys[i])); T.set = true; T.k = 1; T.off = 0;
+      const h = P.heading, c = Math.cos(h), s = Math.sin(h), own = ['L', 'R'].map((q, i) => { const L = P.legs?.of === P.c && P.legs.short ? P.legs : null, a = L ? L.sides[i].to : ankle(P, q) /* (climbing, slope.js draws the steps shorter than the clip has them) */, x = a.x - P.pos.x, z = a.z - P.pos.z; T.ys[i] = a.y - P.drawnY; return [x * c - z * s, x * s + z * c]; });
+      // (how the feet stand when at rest, kept from the last time they did. Stopped in the middle of a stride they are brought there first, steps.js `home`: they stayed half a metre apart, one shoe in the air, for as long as the turn took; and a stride's length up a hill is a knee's height)
+      const eased = P.speed < 0.02 && T.stood > 0.5 && P.clip === STAND; if (eased) P.stands = { of: P.c, own: own.map((q) => [...q]), ys: [...T.ys] }; const w = P.moves.body.w, H = P.stands?.of === P.c ? P.stands : { own: [[w, 0.01], [-w, 0.02]], ys: [0.02, 0.02] }; T.rest = H; T.down = 0; T.start(h, own, eased ? null : H.own, T.ys.map((y, i) => y - H.ys[i])); T.set = true; T.k = 1; T.off = 0;
       T.bed ||= { crouch: true, hipsStay: true, k: 1, footK: 0, legs: 0, lean: 0, roll: 0, out: 0.12, feet: [new THREE.Vector3(), new THREE.Vector3()], pole: new THREE.Vector3(), toes: [new THREE.Vector3(), new THREE.Vector3()], n: 0, get ahead() { return this.toes[this.n++ & 1]; } };      // (ahead: asked for once a leg, the left first)
     }
     const r = T.step(dt, to), D = T.bed, h = T.from, c = Math.cos(h), s = Math.sin(h); P.heading = r.heading; T.k = r.busy ? 1 : Math.max(0, T.k - dt / 0.2); D.footK = D.legs = T.k; D.n = 0; D.pole.set(Math.sin(P.heading), 0, Math.cos(P.heading));

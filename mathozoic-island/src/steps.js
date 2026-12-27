@@ -4,7 +4,7 @@
 //                         walk only a good deal slower, so that it never flickers between the two
 //   makeTurn()            someone standing turned toward a heading:
 //     .start(heading, feet, home, air)   feet: [left, right], where their ankles are now, in their own frame [m to their left, m ahead]. home: where those are when they stand
-//                         at rest, for somebody stopped in the middle of a stride on a slope (left out: they stand well as they are): a foot far from there, or `air` metres off
+//                         at rest, for somebody stopped in the middle of a stride (left out: they stand well as they are): a foot far from there, or `air` metres off
 //                         the ground, is brought home by its first step, the one in the air first, turn or no turn; else that knee stays drawn up for as long as they turn
 //     .step(dt, to) -> { heading, feet: [{ x, z, up, heading }, ...], busy }     the body's heading now, and each foot in the frame the turn began in
 //                         (x: m to the left, z: ahead, as they stood; up: m off the floor; heading: its toes' way), as far round as `to`
@@ -17,7 +17,7 @@ export function makeTurn() {
   const T = { busy: false, heading: 0, from: 0, own: [[0.1, 0], [-0.1, 0]], foot: [0, 0], lift: null, wait: 0, out: null, twist: 0, home: null, astray: [0, 0], air: [0, 0] };
   // (a foot at its own place under a body that faces a (from the start), in the frame the turn began in: left is +x, ahead +z)
   const at = (i, a) => { const [l, f] = T.own[i], c = Math.cos(a), s = Math.sin(a); return [l * c + f * s, f * c - l * s]; };
-  T.start = (heading, feet, home = null, air = [0, 0]) => { T.home = home; T.astray = [0, 1].map((i) => (home ? Math.hypot(feet[i][0] - home[i][0], feet[i][1] - home[i][1]) : 0)); T.air = home ? [...air] : [0, 0]; for (const i of [0, 1]) if (T.astray[i] < STEP.astray && T.air[i] < STEP.air) T.astray[i] = T.air[i] = 0; T.busy = true; T.from = T.heading = heading; T.own = feet.map((f) => [...f]); T.foot = [0, 0]; T.lift = null; T.wait = 0; T.twist = 0; T.out = null; };
+  T.start = (heading, feet, home = null, air = [0, 0]) => { T.home = home; T.astray = [0, 1].map((i) => (home ? Math.hypot(feet[i][0] - home[i][0], feet[i][1] - home[i][1]) : 0)); T.air = home ? [...air] : [0, 0]; for (const i of [0, 1]) if (T.astray[i] < STEP.astray && T.air[i] < STEP.air) T.astray[i] = T.air[i] = 0; if (!(T.astray[0] + T.astray[1] + T.air[0] + T.air[1] > 0)) T.home = null; T.busy = true; T.from = T.heading = heading; T.own = feet.map((f) => [...f]); T.foot = [0, 0]; T.lift = null; T.wait = 0; T.twist = 0; T.out = null; };
   T.step = (dt, to) => {
     const want = wrap(to - T.from), full = T.body ?? 0; let goal = want; if (Math.abs(goal - T.twist) > Math.PI) goal += goal < T.twist ? 2 * Math.PI : -2 * Math.PI;      // (round the way already begun)
     if (!T.lift) {
