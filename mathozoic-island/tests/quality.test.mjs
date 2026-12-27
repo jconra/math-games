@@ -3,7 +3,7 @@
 import { STATIONS } from '../src/rules_stations.js?v=2'; import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'fs';
 import { DIALS, ORDER, TABLES, FAST, HIDDEN, sceneOf, setDials, K } from '../src/quality.js';
 import { DIALS as ISLAND } from '../../labs/dino/dials.js?v=7'; import { DIALS as LAB } from '../../labs/wormhole/dials.js?v=3'; import { DIALS as HOLO } from '../../labs/holo-ui/dials.js?v=2';
-import { SOUNDS, UNDERFOOT, heardTree, heardStone } from '../src/sounds.js'; import { PATCH_PRESETS, clipsOf } from '../../labs/dino/audio/patch.js?v=12';
+import { SOUNDS, UNDERFOOT, heardTree, heardStone } from '../src/sounds.js'; import { PATCH_PRESETS, clipsOf } from '../../labs/dino/audio/patch.js?v=13';
 import { strangers } from '../tools/tags.mjs';
 
 test('every dial of the island and of the lab is the governor\'s, but the lab\'s own yard\'s; and those of the holograms the game shows', () => {

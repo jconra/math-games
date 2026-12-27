@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { rowOf, past, glowAt, makeLamps, LAMP, LAMPS } from '../lamps.js?v=2';
+import { rowOf, past, glowAt, makeLamps, LAMP, LAMPS } from '../lamps.js?v=3';
 
 const lamp = { x: 0, y: 2.5, z: 0, reach: 20, power: 20 };
 const wall = (o = {}) => ({ x: 0, z: 5, r: 0.16, heading: Math.PI / 2, half: 6, top: 2, ...o });          // (five metres to +z, along x, its top half a metre under the lamp)
@@ -42,6 +42,12 @@ test('the nearest are lit, as many as the dial says, each comes up and goes down
   const xs = Array.from({ length: L.many }, (_, i) => LAMPS.all[4 + i * 12]).sort((a, b) => a - b); assert.deepEqual(xs, Array.from({ length: L.many }, (_, i) => i * 5));
   for (let i = 0; i < 9; i++) L.dim('l' + i, 0); for (let i = 0; i < 20; i++) L.step(0.1, eye); assert.equal(LAMPS.all[0], 0);
   assert.equal(L.at(0, 2, 0.5), 0); L.dim('l0', 1); assert.ok(L.at(0, 2, 0.5) > 1); L.take('l0'); assert.equal(L.at(0, 2, 0.5), 0);
+});
+test('one that is carried slowly has its shadows worked out again on the way, not each frame; one put somewhere else at once', () => {
+  let asked = 0; const isle = { near: () => { asked++; return { fences: [], built: [], trunks: [{ x: 0, z: 3, r: 0.3, top: 9 }], boulders: [] }; } }, L = makeLamps({ isle }), eye = { x: 0, y: 2, z: 0 }, put = (x) => L.put('t', { x, y: 1, z: 0, reach: 8, power: 10 }); const q = put(0); L.step(1 / 60, eye); assert.equal(asked, 1);
+  // (walking pace: 2 cm a frame, a second long)
+  for (let i = 1; i <= 60; i++) { put(i * 0.022); L.step(1 / 60, eye); assert.ok(Math.abs(q.x - q.at[0]) < 0.2, 'its shadows are where it is'); } assert.ok(asked > 6 && asked < 18, 'asked ' + asked); const n = asked; for (let i = 0; i < 60; i++) L.step(1 / 60, eye); assert.ok(asked <= n + 1, 'and not when it stands');
+  const m = asked; put(20); L.step(1 / 60, eye); assert.equal(asked, m + 1); assert.equal(q.at[0], 20); L.dispose();
 });
 test('a trunk beside a fire is lit at its foot and is in the night again some metres up; the ground takes no less for it', () => {
   const fire = { x: 0, y: 0.95, z: 0, reach: 11, power: 85, k: 1, row: null }, up = (h) => glowAt(fire, 0, h, 2.5); assert.ok(up(1) > 5); assert.ok(up(3) > up(1) * 0.3 && up(3) < up(1) * 0.7); assert.ok(up(5) < up(1) * 0.08, String(up(5) / up(1))); for (let h = 1; h < 8; h += 0.25) assert.ok(up(h + 0.25) < up(h) && up(h) - up(h + 0.25) < up(1) * 0.2, 'it fades, with no edge');

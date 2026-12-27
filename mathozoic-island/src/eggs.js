@@ -6,14 +6,14 @@
 import * as THREE from 'three';
 import { EGGS, KINDS } from '../../labs/dino/eggkinds.js?v=1';
 import { makeLift } from './lift.js?v=2';
-import { makeIncubator } from './incubator.js?v=5';
+import { makeIncubator } from './incubator.js?v=6';
 import { left, likes, warmNow, warmth, degrees } from './eggtime.js?v=2';
-import { makeHatch } from './hatch.js?v=4';
+import { makeHatch } from './hatch.js?v=5';
 import { CUE } from './hatchcue.js?v=1';
 import { atLab, doorSpot } from './heel.js?v=3';
 import { inside } from '../../labs/dino/walk.js?v=5';
 import { makeBabies } from './babies.js?v=5';
-import { makeLogPage } from './logpage.js?v=5';
+import { makeLogPage } from './logpage.js?v=6';
 import { makeRecord } from './hatchery.js?v=2';
 import { askEgg } from './eggsum.js?v=2';
 import { leads, watched, begins, takes, carriedOff } from './eggturn.js?v=1';
