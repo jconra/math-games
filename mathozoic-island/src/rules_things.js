@@ -1,0 +1,68 @@
+// WHAT THERE IS TO GATHER, MAKE AND BUILD, AND WHAT EACH TAKES: the whole upgrade tree in one table, plain data and nothing drawn. tests/things.test.mjs walks it from empty hands to
+// the way home: everything can be reached, everything is of use, and weights add up. Every number here is a STAND-IN until the game's maker says (the order of things is his: spear,
+// axe, bow, rifle, gauss gun; workbench, smelter, fabricator; hand crank, water wheel, solar; wood, stone, metal, electric fences). goods.js puts the new things in the lab's tables.
+//   GOODS       the new things (labs/holo-ui/logic.js ITEMS and recipes.js NEW have the rest)      FROM   where each raw thing comes from, and with what tool
+//   RECIPES     what is made where: { id, at: 'hand' | 'bench' | 'smelter' | 'fabricator', of: { id: n }, gives, burns: [id, how many come out of one] }
+//   BUILDINGS   what is placed from above (P): { name, foot: [wide, deep] metres, of, after: the machine that must stand first, makes | uses: power, holds: pounds, by, does }
+//   FENCES      what a piece of fence (2 metres) takes, tier by tier      LAB   what the cut lab has already, and the power each uses
+//   WORTH       one thing doing another's work: a big stone is worth three small ones, in anything that asks for `rock`
+// POWER is counted in whole ones (a "one" is 100 watts, for the older child's sums): one budget for the whole base, made against used, no wires.
+export const GOODS = {
+  rock: { name: 'Big stone', lb: 12, does: 'Stone walls and the smelter. Worth 3 small stones.' },
+  copperore: { name: 'Copper ore', lb: 8, does: 'Goes to the smelter for copper.' },
+  sulfur: { name: 'Sulfur', lb: 4, does: 'The powder in a cartridge.' },
+  iron: { name: 'Iron bar', lb: 5, does: 'Better tools, and machines.' },
+  copper: { name: 'Copper bar', lb: 5, does: 'Wire for anything that runs on power.' },
+  board: { name: 'Board', lb: 2, does: 'Machines and better building.' },
+  pick: { name: 'Stone pick', lb: 5, does: 'Splits boulders and digs ore.', use: 'hold', tool: 'pick', tier: 1, one: true },
+  ironpick: { name: 'Iron pick', lb: 6, does: 'Digs twice as much ore.', use: 'hold', tool: 'pick', tier: 2, one: true },
+  bow: { name: 'Bow', lb: 2, does: 'Shoots arrows.', use: 'hold', tool: 'bow', tier: 1, one: true },
+  arrow: { name: 'Arrow', lb: 0.1, does: 'For the bow.' },
+  rifle: { name: 'Rifle', lb: 9, does: 'Shoots cartridges, a long way.', use: 'hold', tool: 'rifle', tier: 1, one: true },
+  round: { name: 'Cartridge', lb: 0.1, does: 'For the rifle.' },
+  gauss: { name: 'Gauss gun', lb: 12, does: 'Runs on the base\'s power.', use: 'hold', tool: 'gauss', tier: 1, one: true },
+};
+export const WORTH = { rock: { stone: 3 } };
+export const FROM = {
+  wood: { of: 'tree', tool: 'axe' }, stone: { of: 'ground' }, stick: { of: 'ground' }, vine: { of: 'ground' }, berries: { of: 'bush' },
+  rock: { of: 'boulder', tool: 'pick' }, ore: { of: 'site', tool: 'pick' }, copperore: { of: 'site', tool: 'pick' }, sulfur: { of: 'site', tool: 'pick' },
+};
+export const RECIPES = [
+  // (the first axe is the Hologram UI Lab's set C, recipes.js; it is here so that the tree is whole, and a test holds the two together)
+  { id: 'axe', at: 'hand', of: { stone: 1, stick: 1, vine: 2 }, gives: 1 },
+  { id: 'pick', at: 'hand', of: { stone: 2, stick: 1, vine: 2 }, gives: 1 },
+  { id: 'spear', at: 'hand', of: { stone: 1, stick: 2, vine: 3 }, gives: 1 },
+  { id: 'rope', at: 'hand', of: { vine: 4 }, gives: 1 },
+  { id: 'board', at: 'bench', of: { wood: 1 }, gives: 2 },
+  { id: 'bow', at: 'bench', of: { stick: 2, rope: 1 }, gives: 1 },
+  { id: 'arrow', at: 'bench', of: { stick: 1, stone: 1 }, gives: 4 },
+  { id: 'ironaxe', at: 'bench', of: { iron: 2, stick: 1, rope: 1 }, gives: 1 },
+  { id: 'ironpick', at: 'bench', of: { iron: 3, stick: 1, rope: 1 }, gives: 1 },
+  { id: 'iron', at: 'smelter', of: { ore: 2 }, gives: 1, burns: ['wood', 4] },
+  { id: 'copper', at: 'smelter', of: { copperore: 2 }, gives: 1, burns: ['wood', 4] },
+  { id: 'round', at: 'fabricator', of: { copper: 1, sulfur: 1 }, gives: 10 },
+  { id: 'rifle', at: 'fabricator', of: { iron: 4, copper: 1, board: 2 }, gives: 1 },
+  { id: 'gauss', at: 'fabricator', of: { iron: 6, copper: 8 }, gives: 1 },
+];
+export const BUILDINGS = {
+  crate: { name: 'Crate', foot: [1, 0.8], of: { wood: 3, rope: 1 }, holds: 200, does: 'Holds 200 pounds. What is made at the base is made from every crate in it.' },
+  bench: { name: 'Workbench', foot: [2, 1], of: { wood: 6, stone: 4, rope: 2 }, does: 'Boards, bows, iron tools.' },
+  smelter: { name: 'Smelter', foot: [2, 2], of: { rock: 8, wood: 2 }, does: 'Melts ore into bars. Burns wood.' },
+  trough: { name: 'Trough', foot: [2, 1], of: { wood: 3 }, does: 'Food for the animals you tame.' },
+  bush: { name: 'Berry bush', foot: [1.5, 1.5], of: { berries: 10 }, does: 'Berries by the lab, once it has grown.' },
+  sapling: { name: 'Fruit tree', foot: [2, 2], of: { berries: 10, stick: 1 }, does: 'Grows slowly. Fruit for you and for plant eaters.' },
+  crank: { name: 'Hand crank', foot: [1, 1], of: { iron: 2, copper: 2, board: 2 }, after: 'bench', makes: 1, by: 'hand', does: 'Wind it up and it makes 1 power for a while.' },
+  wheel: { name: 'Water wheel', foot: [3, 2], of: { wood: 10, rope: 4 }, after: 'bench', makes: 4, by: 'river', does: 'Makes 4 power, day and night.' },
+  goodwheel: { name: 'Sawn water wheel', foot: [3, 2], of: { board: 40, iron: 6 }, after: 'bench', makes: 10, by: 'river', does: 'Makes 10 power, day and night.' },
+  solar: { name: 'Solar panel', foot: [2, 1.5], of: { iron: 2, copper: 3 }, after: 'fabricator', makes: 2, by: 'day', does: 'Makes 2 power while the sun is up.' },
+  floodlight: { name: 'Floodlight', foot: [1, 1], of: { iron: 1, copper: 2 }, after: 'fabricator', uses: 1, does: 'Hunters do not like the light.' },
+  alarm: { name: 'Sensor tower', foot: [1, 1], of: { iron: 2, copper: 2 }, after: 'fabricator', uses: 1, does: 'Sounds an alarm when a hunter comes near.' },
+  ballista: { name: 'Ballista', foot: [2, 2], of: { board: 8, rope: 4, iron: 2 }, after: 'bench', does: 'A bow as big as a cart. For the biggest hunters.' },
+  turret: { name: 'Sonic turret', foot: [1.5, 1.5], of: { iron: 6, copper: 8 }, after: 'fabricator', uses: 3, does: 'A loud push of sound sends hunters away.' },
+  incubator: { name: 'Incubator', foot: [1, 1], of: { iron: 4, copper: 4, board: 2 }, after: 'fabricator', uses: 1, does: 'Keeps an egg warm until it hatches.' },
+  miner: { name: 'Robot miner', foot: [2, 2], of: { iron: 8, copper: 6 }, after: 'fabricator', uses: 2, does: 'Digs at an ore site by itself, for days.' },
+};
+export const FENCES = { wood: { wood: 4 }, stone: { rock: 4 }, metal: { iron: 3 }, electric: { copper: 1 } };          // (electric: wire on a piece that stands; ELECTRIC pieces use one power)
+export const ELECTRIC = 10;
+// (what the ball left standing: dark until there is power for it. message, home: the wormhole's own two)
+export const LAB = { lamps: { name: 'Lab lights', uses: 1 }, fabricator: { name: 'Fabricator', uses: 3 }, radio: { name: 'Radio desk', uses: 1 }, message: { name: 'Wormhole: a message', uses: 20 }, home: { name: 'Wormhole: the way home', uses: 50 } };

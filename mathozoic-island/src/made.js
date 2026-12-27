@@ -5,6 +5,7 @@ import { TOOLS } from '../../labs/holo-ui/swing.js?v=1';
 import { PIECES } from '../../labs/holo-ui/things.js?v=1';
 import { SETS } from '../../labs/holo-ui/recipes.js?v=1';
 import { CHOSEN, LOOKS } from './parts.js?v=1';
+import './goodslook.js?v=1';
 
 const look = LOOKS[CHOSEN.set];
 PIECES.axe = PIECES[look]; PIECES.axe.forEach((_, i) => { BUILD['axe/' + i] = BUILD[look + '/' + i]; });

@@ -13,13 +13,14 @@
 //   day, hour     which day of yours it is, from 1, and the island's hour, 0 to 24            math   questions on or off
 //   begun   [{ id, swings, chops, done, b, side }, ...] the trees and stones whose question is answered and which stand yet, and how many blows are in them (gather.js)
 //   lying   [{ id, n, x, z, turn }, ...] what you have put down                               door   the control room's door: open or shut
+//   scare   how scary it is: 'friendly', 'adventure', 'scary', or null from before there was a choice      more    { <a system's name>: what it keeps } (systems.js)
 //   world   THE ISLAND'S OWN (the island's round): whatever isle.saved() gives, felled trees, picked bushes and so on, handed back as it was to
 //           makeIsland({ saved }). This file keeps it and knows nothing of what is in it
 import { makeStore } from '../../shared/players.js';
-import { ITEMS } from '../../labs/holo-ui/logic.js?v=7';
+import { ITEMS } from './goods.js?v=1';
 import { CAST, tidyTwo } from './cast.js?v=2';
 
-export const KEY = 'mathozoic.players', FORM = 1;
+export const KEY = 'mathozoic.players', FORM = 1, SCARES = ['friendly', 'adventure', 'scary'];
 const num = (v, d, a = -Infinity, b = Infinity) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d), whole = (v, d, a, b) => Math.round(num(v, d, a, b)), obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 // (an id this build doesn't know, from a newer one or by damage, is left out; of two entries of a kind, one stack)
 const things = (list, fill = []) => { const out = []; if (!Array.isArray(list)) return fill; for (const q of list) { const [id, n] = Array.isArray(q) ? q : obj(q) ? [q.id, q.n] : []; if (typeof id !== 'string' || !Object.hasOwn(ITEMS, id) || !(num(n, 0) >= 1)) continue; const was = out.find((o) => o[0] === id); if (was) was[1] += Math.floor(n); else out.push([id, Math.floor(n)]); } return out; };
@@ -31,7 +32,7 @@ export function tidy(s, rules) {
   if (!obj(s)) return null; const p = s.at; if (!obj(p) || ![p.x, p.y, p.z].every((v) => num(v, null) != null)) return null;
   const V = obj(s.vital) ? s.vital : {}, N = rules.numbers, inv = things(s.inv, rules.start.map((q) => [...q]));
   return { ...s, v: Math.max(FORM, whole(s.v, FORM, 0)), inv, hand: inv.some((q) => q[0] === s.hand) && ITEMS[s.hand].tool ? s.hand : null, vital: Object.fromEntries(Object.keys(N).map((k) => [k, num(V[k], N[k], 0, 100)])),
-    at: { x: p.x, y: p.y, z: p.z, heading: num(p.heading, 0), yaw: num(p.yaw, num(p.heading, 0)), own: p.own === true }, place: whole(s.place, 0, 0), day: whole(s.day, 1, 1), hour: num(s.hour, 8, 0, 24) % 24, math: s.math !== false, door: s.door !== false,
+    at: { x: p.x, y: p.y, z: p.z, heading: num(p.heading, 0), yaw: num(p.yaw, num(p.heading, 0)), own: p.own === true }, place: whole(s.place, 0, 0), day: whole(s.day, 1, 1), hour: num(s.hour, 8, 0, 24) % 24, math: s.math !== false, scare: SCARES.includes(s.scare) ? s.scare : null, more: obj(s.more) ? s.more : null, door: s.door !== false,
     lying: (Array.isArray(s.lying) ? s.lying : []).filter((q) => obj(q) && things([q]).length && num(q.x, null) != null && num(q.z, null) != null).map((q) => ({ id: q.id, n: Math.floor(q.n), x: q.x, z: q.z, turn: num(q.turn, 0) })), world: obj(s.world) ? s.world : null, begun: (Array.isArray(s.begun) ? s.begun : []).filter((q) => obj(q) && /^[a-z]\d+$/.test(q.id)).map(started) };
 }
 // (a store of the game's kind; the tests and the gathering round use the same)

@@ -1,7 +1,7 @@
 // THE NUMBERS NOBODY HAS DECIDED YET. Every one is a stand-in until the game's maker says; each is read from here and from nowhere else, so an
 // answer is a change of one line (tests/carry.test.mjs holds that). What a thing weighs, and what hunger does to a walk, are the Hologram UI
 // Lab's own, which he has seen: labs/holo-ui/logic.js (ITEMS, HUNGRY, pace).
-// A system with many numbers of its own keeps them in a file beside this one, rules_<its name>.js, read from here (RULES.<its name>): the same rule holds for it.
+// A system with many numbers of its own keeps them in a file beside this one, rules_<its name>.js (rules_things.js: what is made of what): the same rule holds for it.
 export const RULES = {
   // DECIDED 2026-12-25 ("A: as now: about 20 logs"): how much you can carry (the lab's): pounds, and how many kinds of thing side by side
   carry: { pounds: 100, slots: 12 },
