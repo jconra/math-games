@@ -25,6 +25,9 @@ import { list as said, word, many } from './say.js?v=1';
 import { lightOf, rising, footOn } from './glow.js?v=1';
 import { KINDS } from './kinds.js?v=1';
 import { makePlacing } from './placing.js?v=1';
+import { makeStation } from './station.js?v=1';
+import { joinWorks } from './works.js?v=1';
+import { joinCrates } from './crates.js?v=1';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), sum = (o) => Object.values(o).reduce((s, n) => s + n, 0), NONE = { x: 0, y: 0, mag: 0 }, CLEAR = 0.62, LANDS = { wood: 'log set', board: 'log set', stick: 'log set', stone: 'stone laid', rock: 'stone laid', rope: 'vine wound', vine: 'vine wound' };
 export async function make(G) {
@@ -45,7 +48,7 @@ export async function make(G) {
   const full = (b) => !Object.keys(wants(b.K.of, b.put)).length, all = (k) => [...recs.values()].filter((b) => b.built && b.kind === k);
 
   // ── how it looks ── made the first time you are near, or above it. The light is drawn from the very thing that will stand there
-  const seatOf = (b) => { const s = isle.build.seat(foot(b.K, b)); b.y = s.y; b.low = s.low; };
+  const seat = (K, b) => { const s = isle.build.seat(foot(K, b)); return K.seat === 'middle' ? { y: floor(b.x, b.z), low: 0.1 } : s; }, seatOf = (b) => { const s = seat(b.K, b); b.y = s.y; b.low = s.low; };
   const make1 = (K, b) => K.model({ ground: (x, z) => { const p = toWorld(b, x, z); return Math.min(0, floor(p[0], p[1]) - b.y); }, seed: (+String(b.id).slice(1) || 7) * 13 + 5, b }), lay = (o, b) => { o.position.set(b.x, b.y, b.z); o.rotation.y = headingOf(b); o.updateMatrixWorld(true); };
   const drop = (o) => { if (!o) return; o.removeFromParent(); o.traverse((q) => { if (q.isMesh && !q.geometry.userData.kept) q.geometry.dispose(); }); };
   async function dress(b) {
@@ -76,7 +79,7 @@ export async function make(G) {
   function flights(dt) { for (let i = air.length; i--;) { const l = air[i]; l.t += dt; if (l.done) { if (l.t >= 0) { air.splice(i, 1); l.done(); } continue; } if (l.t <= 0) continue; if (!l.from) { l.from = fromOf(l.src); if (l.src && l.src.b) S.lit?.(l.src); } const k = l.t / R.fly, g = l.v.group; if (k >= 1) { air.splice(i, 1); g.removeFromParent(); l.v.dispose(); l.each?.(l.id, l.n, l.to); continue; } const e = k * k * (3 - 2 * k); g.visible = true; g.position.lerpVectors(l.from, l.to, e); g.position.y += Math.sin(k * Math.PI) * 0.55; l.v.size = 0.2 + 0.4 * Math.sin(Math.min(1, k * 1.2) * Math.PI / 2); l.v.turn += dt * 5; l.v.update(dt, Math.min(1, k * 6) * Math.min(1, (1 - k) * 5)); } }
   // what is made or comes back: up the beam into what you carry; what has no room into the crates here; what has none there lies on the ground
   function give(id, n, spots, at, o = {}) {
-    const L = spots[0]?.length ? spots : [spots], { taken, left } = carry.take(id, n, L, { spread: [0.6, 0.25, 0.6], secs: Math.min(2.4, 0.4 + n * 0.12), ...o }); let rest = left ?? 0; for (const c of rest ? crates(at) : []) { const no = add(c.box, id, rest), m = rest - no; if (m) { fly([{ id, n: m, from: L[0] }], () => c.b.to(0, 0.8, 0)); S.changed(c); } if (!(rest = no)) break; }
+    const L = spots[0]?.length ? spots : [spots], { taken, left } = carry.take(id, n, L, { spread: [0.6, 0.25, 0.6], secs: Math.min(2.4, 0.4 + n * 0.12), ...o }); let rest = left ?? 0; for (const c of rest ? crates(at) : []) { const m = add(c.box, id, rest); if (m) { fly([{ id, n: m, from: L[0] }], () => c.b.to(0, 0.8, 0)); S.changed(c); } if (!(rest -= m)) break; }
     if (rest) { const a = Math.atan2(me.pos.x - at[0], me.pos.z - at[1]), d = 1.1; carry.ground.put(id, rest, me.pos.x + Math.sin(a) * d, me.pos.z + Math.cos(a) * d); } return { taken, rest };
   }
   // paid out of what you carry and the crates, and seen to go: the places it came from, or null and nothing is touched
@@ -87,7 +90,7 @@ export async function make(G) {
   const dealt = (b) => { if (!deals.has(b.id)) deals.set(b.id, askBuild({ name: b.K.name, of: b.K.of, have: (id) => stores.have(id, [b.x, b.z]) }, { grade: G.grade() })); return deals.get(b.id); };
   const more = {
     get busy() { return !!J || !!S.page?.on; }, use(t) { if (t.b.built) { t.b.K.use?.(t.b); return; } begin(t.b); }, stop: () => stop(),
-    here(p, out) { if (J || S.page?.on) return; for (const b of recs.values()) { if (!b.K || Math.hypot(b.x - p.x, b.z - p.z) > 6) continue; if (b.built) { if (b.K.use && !b.up) out.push({ kind: 'station', id: b.id, ...capsule(b), reach: b.K.reach || R.reach, last: 0, use: true, by: more, b }); } else { const ready = Object.keys(load(b.K.of, b.put, stores, [b.x, b.z])).length > 0; out.push({ kind: 'raise', id: b.id, ...capsule(b), reach: R.reach, last: ready ? 0.1 : 1.3, use: true, hold: !gather.math && ready, by: more, b, ready }); } } },
+    here(p, out) { if (J || S.page?.on) return; for (const b of [...recs.values(), ...S.fixed]) { if (!b.K || Math.hypot(b.x - p.x, b.z - p.z) > 6) continue; if (b.built) { if (b.K.use && !b.up) out.push({ kind: 'station', id: b.id, ...capsule(b), reach: b.K.reach || R.reach, last: 0, use: true, by: more, b }); } else { const ready = Object.keys(load(b.K.of, b.put, stores, [b.x, b.z])).length > 0; out.push({ kind: 'raise', id: b.id, ...capsule(b), reach: R.reach, last: ready ? 0.1 : 1.3, use: true, hold: !gather.math && ready, by: more, b, ready }); } } },
     sign(t, T) {
       const b = t.b, K = b.K, [gap, ux, uz] = sideOf(t, me.pos.x, me.pos.z), d = Math.max(0, gap); T.at = ahead(me.pos.x + ux * d, me.pos.z + uz * d, 1.4); if (b.built) { T.text = K.name; return K.sign ? K.sign(b, T) === false ? null : T : T; } const name = K.name.toLowerCase(); if (full(b)) { T.text = beast(b) ? 'An animal is in the way' : 'Step back a little'; T.dull = true; return T; }
       // (while its question is still to come the sign keeps the numbers to itself)
@@ -96,7 +99,7 @@ export async function make(G) {
     },
     before(dt, o, push) { const p = S.page?.before(dt, o, push); if (p) return p; return before(dt, o, push); }, mate: (dt) => mate(dt),
   };
-  const ahead = (x, z, y) => { const at = new THREE.Vector3(x, floor(x, z) + y, z); if (!view.own || Math.hypot(x - me.pos.x, z - me.pos.z) > 0.9) return at; return at.set(me.pos.x + Math.sin(view.yaw) * 1.3, floor(me.pos.x, me.pos.z) + y, me.pos.z + Math.cos(view.yaw) * 1.3); }, beast = (b) => isle.build.beast(foot(b.K, b));
+  const ahead = (x, z, y) => { const h = (a, b) => (G.indoors(me.pos) ? me.pos.y : floor(a, b)), at = new THREE.Vector3(x, h(x, z) + y, z); if (!view.own || Math.hypot(x - me.pos.x, z - me.pos.z) > 0.9) return at; return at.set(me.pos.x + Math.sin(view.yaw) * 1.3, h(me.pos.x, me.pos.z) + y, me.pos.z + Math.cos(view.yaw) * 1.3); }, beast = (b) => isle.build.beast(foot(b.K, b));
   let ring = 0, over = 0, hum = null; const hush = () => { hum?.h?.stop?.(0.05); hum = null; };
   function begin(b) {
     if (J || full(b) || carry.beam.busy || !Object.keys(load(b.K.of, b.put, stores, [b.x, b.z])).length) return; J = { b, state: 'ask', t: 0 }; const t = capsule(b), [gap, ux, uz] = sideOf(t, me.pos.x, me.pos.z), k = Math.max(0, gap) + 0.25, at = new THREE.Vector3(me.pos.x + ux * k, 0, me.pos.z + uz * k); at.y = floor(at.x, at.z); ready(b);
@@ -118,10 +121,11 @@ export async function make(G) {
   // (the view goes round to it by itself, slowly, unless you look about yourself)
   function look(dt, b, yaw) { if (performance.now() - input.lookedAt < 1400) return; const k = 1 - Math.exp(-dt * 1.7), d = wrap(yaw - view.yaw); if (view.own || Math.abs(d) > 0.35) view.yaw += (view.own ? d : d - Math.sign(d) * 0.35) * k; if (view.own) view.pitch += (clamp(Math.atan2(b.y + b.tall * 0.5 - me.pos.y - 1.62, Math.hypot(b.x - me.pos.x, b.z - me.pos.z)), -0.9, 0.3) - view.pitch) * k; }
   // your partner: off its ground, clear of you and of the picture, watching
+  const inEye = (b, x, z) => { if (view.own) return false; const [ax, az] = [camera.position.x, camera.position.z], ex = b.x - ax, ez = b.z - az, l = ex * ex + ez * ez || 1, k = ((x - ax) * ex + (z - az) * ez) / l; return k > -0.3 && k < 1 && Math.hypot(x - ax - ex * clamp(k, 0, 1), z - az - ez * clamp(k, 0, 1)) < 1.1; };
   let spot = null, spotFor = null; const wet = (x, z) => isle.waterDepthAt(x, z) > 0.6;
-  function mate() {
-    const b = J && J.state !== 'ask' && J.state !== 'hold' ? J.b : [...recs.values()].find((q) => !q.built && q.K && full(q) && apart(q, partner.pos.x, partner.pos.z) < CLEAR); if (!b) { spotFor = null; return S.page?.mate?.() || null; }
-    if (spotFor !== b) { spotFor = b; spot = null; const sh = ways.near(b.x, b.z), good = (x, z) => apart(b, x, z) > CLEAR + 0.1 && sh.every((s) => inside(s, x, z, 0.4)[0] <= 0) && Math.hypot(x - me.pos.x, z - me.pos.z) > 1.1 && !wet(x, z); if (!good(partner.pos.x, partner.pos.z) || !near({ x: partner.pos.x, z: partner.pos.z }, 7)) { let best = 1e9; const dir = Math.atan2(b.x - me.pos.x, b.z - me.pos.z); for (const a of [1.3, -1.3, 1.8, -1.8, 2.4, -2.4, 0.8, -0.8, 3]) for (const r of [1.5, 2.2, 3]) { const x = me.pos.x + Math.sin(dir + a) * r, z = me.pos.z + Math.cos(dir + a) * r; if (!good(x, z)) continue; const d = Math.hypot(x - partner.pos.x, z - partner.pos.z); if (d < best) { best = d; spot = [x, z]; } } } }
+  function mate() { const b = J && J.state !== 'ask' && J.state !== 'hold' ? J.b : [...recs.values()].find((q) => !q.built && q.K && full(q) && apart(q, partner.pos.x, partner.pos.z) < CLEAR), g = b ? watch(b) : S.page?.mate?.() || null; if (!g) spotFor = null; return g; }
+  function watch(b) {
+    if (spotFor !== b) { spotFor = b; spot = null; const sh = ways.near(b.x, b.z), good = (x, z) => apart(b, x, z) > CLEAR + 0.1 && sh.every((s) => inside(s, x, z, 0.4)[0] <= 0) && Math.hypot(x - me.pos.x, z - me.pos.z) > 1.1 && !wet(x, z) && !inEye(b, x, z); if (!good(partner.pos.x, partner.pos.z) || !near({ x: partner.pos.x, z: partner.pos.z }, 7)) { let best = 1e9; const dir = Math.atan2(b.x - me.pos.x, b.z - me.pos.z); for (const a of [1.3, -1.3, 1.8, -1.8, 2.4, -2.4, 0.8, -0.8, 3]) for (const r of [1.5, 2.2, 3]) { const x = me.pos.x + Math.sin(dir + a) * r, z = me.pos.z + Math.cos(dir + a) * r; if (!good(x, z)) continue; const d = Math.hypot(x - partner.pos.x, z - partner.pos.z); if (d < best) { best = d; spot = [x, z]; } } } }
     const at = b.to(0, b.tall * 0.5, 0), face = Math.atan2(b.x - partner.pos.x, b.z - partner.pos.z); if (spot) { const d = Math.hypot(spot[0] - partner.pos.x, spot[1] - partner.pos.z); if (d > 0.25) return { to: spot, v: Math.min(2.2, 0.5 + d * 1.3), face, look: d > 1 ? null : at }; } return { to: null, v: 0, face, look: at };
   }
 
@@ -134,20 +138,22 @@ export async function make(G) {
     // (all of it is in: everyone steps off its ground first. Opened again like this, it goes up at once)
     if (!high && full(b) && !b.air && apart(b, me.pos.x, me.pos.z) > 0.42 && apart(b, partner.pos.x, partner.pos.z) > 0.42 && !beast(b)) raise(b);
   }
-  function step(dt, high = false) { flights(dt); for (let i = soon.length; i--;) if ((soon[i][0] -= dt) <= 0) soon.splice(i, 1)[0][1](); if (over > 0 && (over -= dt) <= 0) gather.ask.ringOff(); if (J && J.state === 'last' && (J.t += dt) > 0.35) J = null; for (const b of recs.values()) one(b, dt, high); }
+  function step(dt, high = false) { flights(dt); for (let i = soon.length; i--;) if ((soon[i][0] -= dt) <= 0) soon.splice(i, 1)[0][1](); if (over > 0 && (over -= dt) <= 0) gather.ask.ringOff(); if (J && J.state === 'last' && (J.t += dt) > 0.35) J = null; for (const b of recs.values()) one(b, dt, high); if (!high) for (const b of S.fixed) b.K.step?.(b, dt); }
 
   S = {
-    G, R, kind, kinds, recs, stores, all, can, place, move, away, fly, give, spend, crates, foot, full, dress, make1, lay, seatOf: (K, b) => isle.build.seat(foot(K, b)), page: null, has: (id) => all(id).length > 0 || !!LAB[id], boxes: () => [], changed() {}, get job() { return J; }, get busy() { return !!S.page?.open; }, saved, play, oops, more,
+    G, R, kind, kinds, recs, stores, all, can, place, move, away, fly, give, spend, crates, foot, full, dress, make1, lay, seatOf: seat, page: null, has: (id) => all(id).length > 0 || !!LAB[id], boxes: () => [], changed() {}, get job() { return J; }, get busy() { return !!S.page?.open; }, saved, play, oops, more,
     // POWER: the units free now. Another system's (G.of.power.left()); ?power=5 for trying; none: 0
-    power() { const t = G.address?.get('power'); const w = G.of.power?.left?.(); return w ?? (t == null ? 0 : Math.max(0, +t - S.draws())); }, draws: () => S.page?.draws?.() || 0,
-    keys() { S.page?.keys?.(); }, step(dt) { step(dt); S.page?.step?.(dt); }, above(dt) { placing.step(dt); step(dt, true); }, draw(r) { S.page?.draw?.(r); },
-    plain: () => ({ next, list: [...recs.values()].map((b) => ({ id: b.id, kind: b.kind, x: +b.x.toFixed(3), z: +b.z.toFixed(3), turn: b.turn, ...(sum(b.put) && !b.built ? { put: b.put } : {}), ...(b.paid ? { paid: 1 } : {}), ...(b.built ? { built: 1 } : {}), ...(Object.keys(b.data).length ? { data: b.data } : {}) })) }),
+    power() { const t = G.address?.get('power'); const w = G.of.power?.left?.(); return w ?? (t == null ? 0 : Math.max(0, +t - S.draws())); }, draws: (b = null) => [...recs.values(), ...S.fixed].reduce((t, q) => t + ((!b || q === b) && q.built && q.K?.uses && q.data.runs ? q.K.uses : 0), 0), fixed: [], kept: G.had, watch,
+    keys() { S.page?.keys?.(); }, step(dt) { step(dt); S.page?.step?.(dt); S.crate?.step(dt); }, above(dt) { placing.step(dt); step(dt, true); }, draw(r) { S.crate?.draw(r); S.page?.draw?.(r); },
+    plain: () => ({ next, ...(S.fab && Object.keys(S.fab.data).length ? { fab: S.fab.data } : {}), list: [...recs.values()].map((b) => ({ id: b.id, kind: b.kind, x: +b.x.toFixed(3), z: +b.z.toFixed(3), turn: b.turn, ...(sum(b.put) && !b.built ? { put: b.put } : {}), ...(b.paid ? { paid: 1 } : {}), ...(b.built ? { built: 1 } : {}), ...(Object.keys(b.data).length ? { data: b.data } : {}) })) }),
   };
   const placing = S.placing = makePlacing(S);
   // the first kinds
-  kind('crate', { ...KINDS.crate }); kind('bench', { ...KINDS.bench }); kind('smelter', { ...KINDS.smelter }); kind('still', { ...KINDS.still });
+  joinCrates(S); S.page = makeStation(S); joinWorks(S);
   const tame = () => isle.tame; kind('trough', { ...KINDS.trough, can: () => (all('trough').length ? 'You have a trough' : null), at(b, obj) { if (!tame()?.trough) return; tame().trough({ x: b.x, z: b.z, heading: headingOf(b) }); obj.visible = false; }, gone() { tame()?.trough?.(null); }, sign(b, T) { const n = stores.have('berries', [b.x, b.z]); T.text = n ? 'Put berries in' : 'Needs berries'; T.dull = !n; }, use(b) { const n = Math.min(10, stores.have('berries', [b.x, b.z])); if (!n) return; const L = spend({ berries: n }, [b.x, b.z]); if (L) fly(L, () => b.to((Math.random() - 0.5) * 1.1, 0.42, 0), { done: () => { tame()?.fill?.(n); play('part laid', b.to(0, 0.4, 0)); } }); } });
   // (what was saved: buildings the island knows and this does not are taken down, and the other way round put up: the two are saved together, but a page may be shut between)
   if (G.had) { next = G.had.next || 1; for (const q of G.had.list || []) rec(q); } for (const q of isle.build.list()) { const b = recs.get(q.id); if (!b || !b.built) isle.build.take(q.id); }
+  // (for trying: ?built=bench:4:21,crate:0:21:1 stands there from the start; right of the lab's middle, out from it toward the door's side, quarter turns; `bench*` only as light)
+  for (const t of (G.address?.get('built') || '').split(',').filter(Boolean)) { const [k, r, f, q] = t.split(':'), id = k.replace('*', ''), K = kinds.get(id); if (!K) continue; const x = lab.x + lab.out[0] * +f - lab.out[1] * +r, z = lab.z + lab.out[1] * +f + lab.out[0] * +r, w = can(id, x, z, +q || 0); if (!w.ok) console.warn(`?built: ${t} cannot stand there: ${w.why.map((v) => v.say || v)}`); rec({ id: 'b' + next++, kind: id, x, z, turn: +q || 0, built: !k.endsWith('*') }); }
   G.base.hang?.(placing); gather.more.push(more); return S;
 }
