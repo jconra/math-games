@@ -78,19 +78,36 @@ export function makeRoom({ G, S, world, front, fill }) {
     return { pos: new THREE.Vector3(best.x, Math.max(isle.heightAt(best.x, best.z) + 9, L.y + 11), best.z), look: new THREE.Vector3(L.x, L.y + 1.6, L.z) };
   }
   const from = (p, q, fov, near, far) => { eye.fov = fov; eye.near = near; eye.far = far; eye.position.copy(p); eye.lookAt(q); eye.updateMatrixWorld(); };
+  // (the lab as it was before the experiment, or after it. Each change puts its lamps out: back on the island they are as the power board has them)
+  function before(yes) { lab.setAfter(!yes); if (!yes && G.of.power?.on('lamps')) lab.power(true, { now: true }); }
+  // HOME MADE READY A LITTLE AT A TIME, while the machine climbs: the shaders of what stands only there (whoever goes on from a save has never seen it), its pictures and its people, one thing a frame.
+  // Drawn all new at once it was a stop of three and a half seconds
+  let warm = null, isWarm = false; const frame = () => new Promise((r) => requestAnimationFrame(r));
+  function ready() {
+    return warm ||= (async () => {
+      const seen = new Set(), done = new Set(); async function all(root) {
+        const ones = []; root.traverse((o) => { if (!o.isMesh && !o.isPoints && !o.isLine) return; const k = [].concat(o.material).map((m) => m.uuid).join() + (o.isInstancedMesh ? 'i' : '') + (o.isSkinnedMesh ? 's' : ''); if (!seen.has(k)) { seen.add(k); ones.push(o); } });
+        for (const o of ones) {
+          const kids = o.children; o.children = []; let got; try { got = renderer.compileAsync(o, camera, scene); } finally { o.children = kids; } await got; await frame();
+          for (const m of [].concat(o.material)) { const g = renderer.properties.get(m).currentProgram; if (g && !done.has(g)) { done.add(g); g.getUniforms(); } for (const k in m) { const t = m[k]; if (t && t.isTexture && t.image && !t.isRenderTargetTexture && !done.has(t)) { done.add(t); renderer.initTexture(t); await frame(); } } }
+        }
+      }
+      await all(lab.root); await gatherCrowd(); for (const c of crowd) await all(c.c.root); isWarm = true;
+    })().catch((e) => { console.error(e); isWarm = true; });
+  }
   // the two sides of the skin, each as it is seen through it from the other: the jungle past the cut, and the whole room at home with everyone in it
   function ofIsle() { from(P3([0.6, 1.6, -10.4]), P3([0.2, 1.55, -19]), 62, 0.1, isle.far); isle.show(true); lab.look(eye); shoot('isle'); }
-  function ofHome() { const e = [renderer.toneMappingExposure], doors = lab.built.doors.map((d) => d.t), seen = crowd.map((s) => s.c.root.visible), out = !on; if (out) { timed(() => lab.setAfter(false), 'to before'); lab.exposure(EXPOSURE); renderer.toneMappingExposure = EXPOSURE; for (const s of crowd) s.c.root.visible = true; if (!cards) { slidesAt = 0; paint(welcome({ days: 1 })[0], 0.001); slidesAt = -1; lab.projector.step?.(0.1); } } from(P3([1.5, 1.6, -10.6]), P3([0.7, 1.5, -19]), 62, 1.9, 60); isle.show(false); lab.look(eye); timed(() => shoot('home'), 'home drawn'); if (out) { timed(() => lab.setAfter(true), 'to after'); lab.openDoor('machine', true); lab.openDoor('conf', true); lab.built.doors.forEach((d, i) => setDoors([d], doors[i])); if (!cards) lab.slide(null); lab.exposure(e[0]); renderer.toneMappingExposure = e[0]; crowd.forEach((s, i) => { s.c.root.visible = seen[i]; }); } }
-  const took = [], timed = (f, name = f.name) => { const t = performance.now(); f(); took.push([name, Math.round(performance.now() - t)]); }; function shots() { const f = owed.shift(); if (f) timed(f); }
+  function ofHome() { const e = [renderer.toneMappingExposure], doors = lab.built.doors.map((d) => d.t), seen = crowd.map((s) => s.c.root.visible), out = !on; if (out) { timed(() => before(true), 'to before'); lab.exposure(EXPOSURE); renderer.toneMappingExposure = EXPOSURE; for (const s of crowd) s.c.root.visible = true; if (!cards) { slidesAt = 0; paint(welcome({ days: 1 })[0], 0.001); slidesAt = -1; lab.projector.step?.(0.1); } } from(P3([1.5, 1.6, -10.6]), P3([0.7, 1.5, -19]), 62, 1.9, 60); isle.show(false); lab.look(eye); timed(() => shoot('home'), 'home drawn'); if (out) { timed(() => before(false), 'to after'); lab.openDoor('machine', true); lab.openDoor('conf', true); lab.built.doors.forEach((d, i) => setDoors([d], doors[i])); if (!cards) lab.slide(null); lab.exposure(e[0]); renderer.toneMappingExposure = e[0]; crowd.forEach((s, i) => { s.c.root.visible = seen[i]; }); } }
+  const took = [], timed = (f, name = f.name) => { const t = performance.now(); f(); took.push([name, Math.round(performance.now() - t)]); }; function shots() { const i = owed.findIndex((f) => f !== ofHome || isWarm || on); if (i >= 0) timed(owed.splice(i, 1)[0]); }
 
   const seenThrough = () => ({ picture: (on ? pics.isle : pics.home) || null });
   const humAt = P3([2.2, 1.4, -12.2]).clone();
   // ── through it ──
   const across = () => { const [x, z] = G.planOf(me.pos); return { x, z, zAt: made ? made.film.zAt(clamp(x, -5.9, 5.9), 1.1) : -12.5 }; };
-  function go() { busy = { t: 0, to: on ? 'isle' : 'home', x: across().x }; sounds.play('charge', { k: 0.35 }); if (!on) gatherCrowd(); G.saved(); }
+  function go() { busy = { t: 0, to: on ? 'isle' : 'home', x: across().x }; sounds.play('charge', { k: 0.35 }); if (!on) ready(); G.saved(); }
   function swap() {
-    const to = busy.to, x = clamp(Math.abs(across().x) < 1.35 ? (across().x < 0 ? -1.6 : 1.6) : across().x, -4.6, 4.6), z = made.film.zAt(x, 1.1), s = Math.sign(x) || 1; on = to === 'home'; S.home = on; lab.setAfter(!on);
-    const set = (P, a, b) => { const q = P3([a, 0, b]); P.pos.copy(q); P.drawnY = q.y; }; if (on) { set(me, x, z - 0.55); set(partner, x + s * 0.8, z - 1.1); lab.keepShut('conf', true); arrive(); } else { set(me, x, z + 0.6); set(partner, x - s * 0.9, z + 0.9); lab.openDoor('machine', true); lab.openDoor('conf', true); leave(); }
+    const to = busy.to, x0 = across().x, s = Math.sign(x0) || 1, x = s * clamp(Math.abs(x0), to === 'home' ? 2.6 : 2.2, 4.4), z = made.film.zAt(x, 1.1); on = to === 'home'; S.home = on; before(on);
+    const set = (P, a, b) => { const q = P3([a, 0, b]); P.pos.copy(q); P.drawnY = q.y; }; if (on) { set(me, x, z - 1.3); set(partner, x + s * 0.8, z - 1.9); lab.keepShut('conf', true); arrive(); } else { set(me, x, z + 1.1); set(partner, x - s * 0.9, z + 1.2); lab.openDoor('machine', true); lab.openDoor('conf', true); leave(); }
     // (the view is put down in the room you are in now, behind you on your side of the skin: at home toward the table and the screen, on the island toward the door)
     const ahead = on ? [-s * 0.4 - x, -17.6 - z] : [-x, -9.4 - z]; view.snap(me.pos, heading(Math.atan2(ahead[0], ahead[1]))); first = on ? { t: 0, s } : null;
     faced = 0; G.saved();
@@ -109,7 +126,7 @@ export function makeRoom({ G, S, world, front, fill }) {
   const S1 = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fresh: false }; function firstView() { if (!first) return null; const F = R.first; S1.pos.copy(P3([F.at[0] * first.s, F.at[1], F.at[2]])); S1.look.copy(P3([F.look[0] * first.s, F.look[1], F.look[2]])); S1.fresh = !first.seen; first.seen = true; return S1; }
 
   const M = {
-    firstView, let() { first = null; }, get inside() { return on; }, get busy() { return !!busy; }, get cards() { return cards; }, get at() { return slidesAt; }, crowd, next, shots, make, pics, took, get base() { return base; }, prepare: gatherCrowd,
+    firstView, let() { first = null; }, get inside() { return on; }, get busy() { return !!busy; }, get cards() { return cards; }, get at() { return slidesAt; }, crowd, next, shots, make, pics, took, get base() { return base; }, get warm() { return isWarm; }, prepare: ready,
     pose, outside: () => owed.push(outside), sees: (what) => { if (what === 'home') homeSeen = true; owed.push(what === 'home' ? ofHome : ofIsle); }, wash(k) { wash = k; },
     grow(t) { const m = make(); lit = 1; light = 0.62; reach = t < 1 ? 0 : B.r + ss((t - 1) / (R.grows - 1)) * 17; const r = 0.3 + 15 * Math.max(0, t / 1.6) ** 1.5; m.shell.set({ r, k: 0.42 * clamp(t * 4) * (1 - ss((r - B.r) / 1.5)) }); m.F.set({ r: reach, k: light }); m.film.set({ k: clamp((t - 1.2) * 2) }); },
     open(fresh) { make(); S.way = true; lit = 1; reach = 40; if (!fresh) light = 0.3; lab.openDoor('conf', true); lab.openDoor('machine', true); made.shell.set({ r: 0, k: 0 }); if (!fresh) { had(); owed.push(ofIsle); } },
@@ -122,7 +139,7 @@ export function makeRoom({ G, S, world, front, fill }) {
       // (the skin and its letters only for an eye on the same side of it as you are: just through it the view is still behind it, and would see nothing but its back)
       const [cx, cz] = G.planOf(camera.position), inner = cz > made.film.zAt(clamp(cx, -5.9, 5.9), 1.4); faced += ((inner !== on ? 1 : 0) - faced) * (1 - Math.exp(-dt * 14));
       hold(dt); if (S.way) made.F.set({ r: on ? 0 : Math.min(reach, WAY.value), k: room ? light : 0 }); if (S.way || on) made.film.set({ k: room ? clamp(light * 3.4) * faced : 0, ...seenThrough(), push: busy ? ss(busy.t / 0.4) * 0.8 : 0.25 * clamp(1 - d / 2.5) });
-      if (S.way && !busy && was && Math.abs(x) < 5.95 && Math.abs(me.pos.y - G.lab.y) < 0.6) { const side = on ? -1 : 1; if ((on ? z > zAt - 0.42 : z < zAt + 0.42) && (was[1] - zAt) * side > 0.3) go(); if (!on && d < 6) gatherCrowd(); } was = busy ? null : [x, z];
+      if (S.way && !busy && was && Math.abs(x) < 5.95 && Math.abs(me.pos.y - G.lab.y) < 0.6) { const side = on ? -1 : 1; if ((on ? z > zAt - 0.42 : z < zAt + 0.42) && (was[1] - zAt) * side > 0.3) go(); if (!on && d < 9) ready(); } was = busy ? null : [x, z];
       if (S.way && room && !on) sounds.keep('home way', 'lab hums', { at: humAt, k: 0.5 });
       if (busy) { busy.t += dt; veil = busy.done ? 1 - ss((busy.t - busy.done) / 0.9) : ss(busy.t / 0.38); if (!busy.done && busy.t > 0.42) { timed(swap); busy.done = busy.t; } if (busy.done && busy.t - busy.done > 0.9) { busy = null; veil = 0; } } over.material.uniforms.uK.value = veil; over.material.uniforms.uT.value += dt; const w = Math.max(veil, wash); over.material.uniforms.uK.value = w; over.visible = w > 0.002; 
       // (letters are never seen from behind: from there they are not drawn at all)
@@ -130,7 +147,7 @@ export function makeRoom({ G, S, world, front, fill }) {
       if (on) { const E = people.headOf(me, V).clone(); for (const s of crowd) person(s, dt, E); if (!busy || busy.done) { slideT += dt; if (slidesAt >= 0 && slidesAt < cards.length - 1 && slideT > R.slide) next(); if (slideT > 2 && !homeSeen) { homeSeen = true; owed.push(ofHome); } }
         // (nobody walks through anybody)
         for (const P of [me, partner]) for (const s of crowd) { const q = s.c.root.position, dx = P.pos.x - q.x, dz = P.pos.z - q.z, d = Math.hypot(dx, dz); if (d < 0.52 && d > 1e-3) { P.pos.x += dx / d * (0.52 - d); P.pos.z += dz / d * (0.52 - d); } } }
-      else if (S.way && !busy && d < 7 && crowd.length === EVERYONE.length - 2 && !homeSeen) { homeSeen = true; owed.push(ofHome); }
+      else if (S.way && !busy && d < 9 && isWarm && !homeSeen) { homeSeen = true; owed.push(ofHome); }
     },
     veiled: () => veil > 0.002,
   };
