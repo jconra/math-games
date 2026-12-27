@@ -5,20 +5,20 @@
 //   FOR OTHERS: E.arms: the egg you carry, { kind, form, t } or null      E.give(kind, form)  one into your arms      E.log      E.babies.list
 import * as THREE from 'three';
 import { EGGS, KINDS } from '../../labs/dino/eggkinds.js?v=1';
-import { makeLift } from './lift.js?v=1';
-import { makeIncubator } from './incubator.js?v=2';
-import { left, likes, warmNow, warmth, degrees } from './eggtime.js?v=1';
-import { makeHatch } from './hatch.js?v=2';
+import { makeLift } from './lift.js?v=2';
+import { makeIncubator } from './incubator.js?v=3';
+import { left, likes, warmNow, warmth, degrees } from './eggtime.js?v=2';
+import { makeHatch } from './hatch.js?v=3';
 import { CUE } from './hatchcue.js?v=1';
-import { atLab, doorSpot } from './heel.js?v=1';
+import { atLab, doorSpot } from './heel.js?v=2';
 import { inside } from '../../labs/dino/walk.js?v=5';
-import { makeBabies } from './babies.js?v=2';
-import { makeLogPage } from './logpage.js?v=2';
+import { makeBabies } from './babies.js?v=3';
+import { makeLogPage } from './logpage.js?v=3';
 import { makeRecord } from './hatchery.js?v=1';
 import { askEgg } from './eggsum.js?v=1';
 import { leads, watched, begins, takes, carriedOff } from './eggturn.js?v=1';
 import './eggpics.js?v=1';
-import { EGG, BABY } from './rules_eggs.js?v=1';
+import { EGG, BABY } from './rules_eggs.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 };
 
