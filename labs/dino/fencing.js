@@ -12,7 +12,7 @@
 //   regate(id, gates)   the gates of a run are these from now on, whatever of it stands (none of the pieces that change may): -> did it
 //   remake(ids, look)   those pieces are of another look from now on: one that stands is made over where it stands (a wall of logs one of stones), one that does not goes up so
 //   leaves(id)   how far a gate's leaves have swung this moment, radians (0 shut)        inWay(id, to, x, z, r)   is someone there in the way of its leaves, going from where they are to `to`
-//                (0 shut, 1 or -1 open)        bodies = () => [[x, z, r], ...]   whom a moving leaf stops before (a page sets it; left out: nobody)
+//                (0 shut, 1 or -1 open)        bodies = (piece) => [[x, z, r], ...]   whom a moving leaf stops before (a page sets it; left out: nobody)
 //   looks, look  what a fence can be made of, and the one it is when nobody says (fence.js LOOK)
 // It builds what it is told: whether a piece that cannot stand may be asked for is the page's own rule.
 import { LOOK, LOOKS, GATE, lookOf, piecesOf, canStand, makeFences, solids, bars, turnOf, sweeps } from './fence.js?v=2';
@@ -36,7 +36,7 @@ export function makeFencing({ L, saved = null, clearing = null, near, heightAt, 
   // island.js), then whatever was built or taken down meanwhile
   const begin = ({ breathe = null, eye = null } = {}) => (coming ||= (async () => {
     const w = await draw(); if (breathe) { for (const p of [...built]) { w.stand(p, { secs: 0 }); await breathe(); } if (eye) while (w.update(0, eye, 1) > 0) await breathe(); }
-    for (const p of built) w.stand(p, { secs: 0 }); for (const p of [...w.recs.keys()]) if (!p.built) w.fall(p); W = w; W.held = (p, from, to) => !!api.bodies && api.bodies().some(([x, z, r]) => sweeps(p, from, to, x, z, r)); offs.push(onDial('fenceFine', (v, s) => W.setFine(s)), onDial('fenceFull', (v) => W.setFull(v))); return W; })().catch((e) => { onTrouble('The fence could not be drawn: ' + (e.message || e)); }));
+    for (const p of built) w.stand(p, { secs: 0 }); for (const p of [...w.recs.keys()]) if (!p.built) w.fall(p); W = w; W.held = (p, from, to) => !!api.bodies && api.bodies(p).some(([x, z, r]) => sweeps(p, from, to, x, z, r)); offs.push(onDial('fenceFine', (v, s) => W.setFine(s)), onDial('fenceFull', (v) => W.setFull(v))); return W; })().catch((e) => { onTrouble('The fence could not be drawn: ' + (e.message || e)); }));
   refresh(); if (built.length) for (const p of built) for (const s of solids(p)) told.set(s[0], s);
   const api = {
     looks: LOOKS, look: LOOK,

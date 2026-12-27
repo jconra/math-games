@@ -96,7 +96,7 @@ export function makeFences({ saved = null } = {}) {
       const look = (p) => was.get(p.bay)?.look || null; for (const p of run.pieces) if (!kept.has(p)) byId.delete(p.id); run.posts = posts; run.pieces = pieces.map((p) => { const o = same(p); if (o) return Object.assign(o, p); const l = look(p); return Object.assign(fresh(run, p), { look: l }); }); return true;
     },
     // (these pieces are made of something else from now on, whether they stand or not: -> those that were not already)
-    remake: (ids, look) => (LOOKS[look] ? ids.map(S.piece).filter((p) => p && lookOf(p) !== look).map((p) => { p.look = look === p.run.look ? null : look; return p; }) : []),
+    remake: (ids, look) => (LOOKS[look] ? [...new Set(ids)].map(S.piece).filter((p) => p && lookOf(p) !== look).map((p) => { p.look = look === p.run.look ? null : look; return p; }) : []),
     // (open: 0 shut, 1 swung to the one side, -1 to the other: +1 is to the right of someone who looks along the run from its first point)
     swing(id, open) { const p = S.piece(id); open = Math.sign(open) || 0; if (!p || !p.gate || !p.built || p.open === open) return null; p.open = open; return p; },
     // a run saved: its points, its look, its gates (g: those one bay wide; w: the wide ones, by their first bay), what of it is built, which gates stand open and to which side, and the
