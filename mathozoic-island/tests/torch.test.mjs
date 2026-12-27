@@ -1,9 +1,9 @@
 // The torch in the left hand (src/torchsum.js, torch.js): what it does as you take it out, work, walk off and put it away; in rain; and where it is in your own eyes' picture.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { startOf, turn, inRain, flicker, atEdge, EDGE } from '../src/torchsum.js?v=1';
-import { DEFENCE } from '../src/rules_defence.js?v=2';
-import { RECIPES, GOODS } from '../src/rules_things.js?v=4';
-import { RULES } from '../src/rules.js?v=10';
+import { DEFENCE } from '../src/rules_defence.js?v=3';
+import { RECIPES, GOODS } from '../src/rules_things.js?v=6';
+import { RULES } from '../src/rules.js?v=11';
 const F = DEFENCE.torch, dt = 1 / 60, free = { want: true, may: true, busy: false, plant: true, quick: false, off: 0.5 };
 const go = (s, now, secs, each = () => {}) => { const said = []; for (let i = 0; i < Math.round(secs / dt); i++) { const w = turn(s, { ...free, ...now }, dt); if (w) said.push(w); each(s, i * dt); } return said; };
 const held = () => { const s = startOf(); go(s, {}, 2); return s; };

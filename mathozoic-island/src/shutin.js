@@ -1,7 +1,7 @@
 // A WILD ANIMAL THAT IS INSIDE WHEN THE WALL CLOSES (defence.js joins it; its numbers rules_defence.js `shut`). What it does is the simulation's (labs/ecosystem-rt/people.js, SHUT IN): it walks along the wall and leaves by
 // the first gate that is open. Here it is on the map while it is inside, and if it is not out after a while your partner says so, once for each. Plain, no page (tests/shutin.test.mjs).
 //   makeShutIn({ G }) -> { step(dt), list }          list: the ones inside just now, isle.minds' own cards
-import { DEFENCE } from './rules_defence.js?v=2';
+import { DEFENCE } from './rules_defence.js?v=3';
 const R = DEFENCE.shut;
 // what is said over your partner: "A raptor is shut in" / "2 animals are shut in"
 export const words = (L) => { const n = (L[0].name || 'animal').toLowerCase(); return L.length > 1 ? `${L.length} animals are shut in` : `${/^[aeiou]/.test(n) ? 'An' : 'A'} ${n} is shut in`; };

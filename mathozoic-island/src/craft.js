@@ -10,20 +10,20 @@
 //   WHERE THERE IS ROOM to kneel: stand(), below. Level enough under you and under the parts, nothing standing there, no water, clear of the lab's walls; else a step or two off
 //   AN ANIMAL big enough to knock you over, coming near, ends the kneeling: the parts are back in the pack (rules.js make.animal)
 import * as THREE from 'three';
-import { makeMaking, AN, nameOf } from '../../labs/holo-ui/make.js?v=7';
-import { Assembly, pieceGeo } from '../../labs/holo-ui/things.js?v=5';
+import { makeMaking, AN, nameOf } from '../../labs/holo-ui/make.js?v=8';
+import { Assembly, pieceGeo } from '../../labs/holo-ui/things.js?v=6';
 import { modelOf } from '../../labs/holo-ui/items.js?v=6';
-import { SETS, units, there } from '../../labs/holo-ui/recipes.js?v=4';
+import { SETS, units, there } from '../../labs/holo-ui/recipes.js?v=5';
 import { ITEMS, count, bestTool } from '../../labs/holo-ui/logic.js?v=9';
 import { askHis } from '../../labs/holo-ui/histools.js?v=2';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { stepOf } from './step.js?v=1';
-import { RULES } from './rules.js?v=10';
-import { CHOSEN, LOOSE, next, wants, goesIn, back } from './parts.js?v=5';
+import { RULES } from './rules.js?v=11';
+import { CHOSEN, LOOSE, next, wants, goesIn, back } from './parts.js?v=6';
 import { roomFor } from './stops.js?v=11';
-import { watchFrom } from './reach.js?v=12';
-import { makeSum } from './makesum.js?v=5';
-import { makePicking, figureOf } from './loose.js?v=5';
+import { watchFrom } from './reach.js?v=13';
+import { makeSum } from './makesum.js?v=6';
+import { makePicking, figureOf } from './loose.js?v=6';
 import { lieMaterial } from './lie.js?v=3';
 
 const R = RULES.make, FULL = 'Full: drop something first', TAB = ['tab:make', 'Make'], NONE = { x: 0, y: 0, mag: 0 }, SETTLE = 0.24, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (k) => k * k * (3 - 2 * k);

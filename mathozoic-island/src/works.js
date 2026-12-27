@@ -5,11 +5,11 @@ import * as THREE from 'three';
 import { modelOf, ItemView } from '../../labs/holo-ui/items.js?v=6';
 import { makeFire } from '../../shared/fire/fire.js';
 import { KINDS, worn, file } from './kinds.js?v=3';
-import { LAB } from './rules_things.js?v=5';
-import { many, word, list as said } from './say.js?v=4';
+import { LAB } from './rules_things.js?v=6';
+import { many, word, list as said } from './say.js?v=5';
 import { joinSawmill } from './sawmill.js?v=3';
-import { FIRES } from './quality.js?v=15';
-import { works, coming, lying, holding, rowsFor } from './batch.js?v=4';
+import { FIRES } from './quality.js?v=16';
+import { works, coming, lying, holding, rowsFor } from './batch.js?v=5';
 
 const many2 = (n) => (n ? `${n} ${n === 1 ? 'drink' : 'drinks'} of clean water` : 'The water is dripping'), POT = [0.38, 0.4, 0.66] /* (the still's jar, which its water drips into) */, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), V = new THREE.Vector3();
 export function makeSmoke({ n = 20, high = 3.4, wide = 0.55, secs = 5.5 } = {}) {

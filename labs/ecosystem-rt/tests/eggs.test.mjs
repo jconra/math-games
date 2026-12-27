@@ -1,7 +1,7 @@
 // Nests, eggs and a baby that knows you (eggs.js): a grown one keeps about a nest the page tells of, and only then; on Friendly she only looks, else she comes back, calls and walks at you a few steps and never through you;
 // an egg out of a nest of the run's own; an egg hatched with you is a tame baby of the right kind, which grows, is found again in a saved game, never starves at your heels, and does not count for the wild.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
-import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=43'; import { SPECIES } from '../species.js?v=38'; import { TPD, TICK } from '../world.js?v=37'; import { IDLE, SHOW } from '../animals.js?v=40';
+import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=44'; import { SPECIES } from '../species.js?v=38'; import { TPD, TICK } from '../world.js?v=37'; import { IDLE, SHOW } from '../animals.js?v=40';
 import { tellFolk, folkNow, keepFolk, startFolk } from '../tame.js?v=4'; import { MUM, LEFT, LED, mealOf } from '../eggs.js?v=2'; import { crowdOf } from '../behaviour.js?v=40'; import { LANDING } from '../../dino/clearing.js?v=2';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../lands', import.meta.url))), H = L.world / 2, C = LANDING[0], clearing = { x: C.x, z: C.z, r: 12.5 };
 const begin = (seed = 1, at = TPD / 12) => { const s = makeSim({ seed, world: { clearing } }, { land: L }); s.runTo(s.tick + Math.round(at)); return s; }, K = (id) => SPECIES.findIndex((s) => s.id === id);

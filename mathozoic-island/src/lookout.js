@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { Maker, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=6';
 import { real, round, plank, stones } from './kinds.js?v=3';
-import { DEFENCE } from './rules_defence.js?v=2';
+import { DEFENCE } from './rules_defence.js?v=3';
 import { toOwn, toWorld, headingOf } from '../../labs/dino/footprint.js?v=2';
 import { about } from './free.js?v=1';
 

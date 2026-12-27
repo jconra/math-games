@@ -14,16 +14,16 @@
 //   K.on, K.way, K.set, K.step (the draft ladder's), K.loose (.show, .take)       K.switch(on)   K.begin(id) as if E had been pressed
 //   a way: { open(id), shut(), up, ready, secs, run(t, dt) -> [parts just in], finish(), spot (what the card hangs at), asking(on), panels, press, click, update }
 import * as THREE from 'three';
-import { SETS, lack, canMake, units, takeOut, giveBack, some, ONE } from './recipes.js?v=4';
+import { SETS, lack, canMake, units, takeOut, giveBack, some, ONE } from './recipes.js?v=5';
 import { add, count, bestTool, store } from './logic.js?v=9';
-import { matched } from './things.js?v=5';
-import './makepics.js?v=5';
-import { make, recipe as pair, STEPS, LADDER } from './making.js?v=6';
-import { makeHands } from './makehands.js?v=6';
+import { matched } from './things.js?v=6';
+import './makepics.js?v=6';
+import { make, recipe as pair, STEPS, LADDER } from './making.js?v=7';
+import { makeHands } from './makehands.js?v=7';
 import { makePrompt } from './prompt.js?v=6';
-import { makeScreen } from './makescreen.js?v=5';
+import { makeScreen } from './makescreen.js?v=6';
 import { makeGround } from './makeground.js?v=2';
-import { makeAir } from './makeair.js?v=5';
+import { makeAir } from './makeair.js?v=6';
 import { Panel, keepIn } from './holo.js?v=6';
 import { drawFrame, drawSlot, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=3';

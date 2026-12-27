@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { makeSim } from '../sim.js?v=43';
+import { makeSim } from '../sim.js?v=44';
 import { TPD, TPY, DAY_SECS, TICK, CELL, LAND, LOW, SHRUB, LAYER_CAP, setClock, secs } from '../world.js?v=37';
 import { SPECIES, genesOf, kindIndex } from '../species.js?v=38';
 import { G } from '../traits.js?v=34';

@@ -6,9 +6,9 @@ import { Maker, T, CELL as C, modelOf } from '../../labs/holo-ui/items.js?v=6';
 import { ITEMS } from '../../labs/holo-ui/logic.js?v=9';
 import { makeFire } from '../../shared/fire/fire.js';
 import { real, worn } from './kinds.js?v=3';
-import { FIRES } from './quality.js?v=15';
-import { DEFENCE } from './rules_defence.js?v=2';
-import { BUILDINGS } from './rules_things.js?v=5';
+import { FIRES } from './quality.js?v=16';
+import { DEFENCE } from './rules_defence.js?v=3';
+import { BUILDINGS } from './rules_things.js?v=6';
 import { free } from './free.js?v=1';
 
 const F = DEFENCE.fire, V = new THREE.Vector3(), TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

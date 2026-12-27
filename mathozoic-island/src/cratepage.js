@@ -7,11 +7,11 @@ import * as THREE from 'three';
 import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=6';
 import { drawFrame, drawSlot, drawButton, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, fitted } from '../../labs/holo-ui/type.js?v=3';
-import { drawStore } from '../../labs/holo-ui/inventory.js?v=11';
+import { drawStore } from '../../labs/holo-ui/inventory.js?v=12';
 import { ItemView } from '../../labs/holo-ui/items.js?v=6';
 import { move, weight } from '../../labs/holo-ui/logic.js?v=9';
-import { ITEMS } from './goods.js?v=5';
-import { crateOf, nameOn } from './spot.js?v=3';
+import { ITEMS } from './goods.js?v=6';
+import { crateOf, nameOn } from './spot.js?v=4';
 
 const D = 1.15, lbs = (v) => (Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1)), each = (lb) => (lb < 1 ? Math.round(1 / lb) + ' to a pound' : lbs(lb) + ' lb each');
 

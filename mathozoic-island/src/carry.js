@@ -23,20 +23,20 @@ import * as THREE from 'three';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { laid, store, add, count, fits, toolsIn, paceOf, ITEMS } from '../../labs/holo-ui/logic.js?v=9';
-import { makeInventory, ownWrist } from '../../labs/holo-ui/inventory.js?v=11';
-import { makeBeam, fitHud, film } from '../../labs/holo-ui/beam.js?v=11';
-import { makeHungry } from '../../labs/holo-ui/hungry.js?v=8';
+import { makeInventory, ownWrist } from '../../labs/holo-ui/inventory.js?v=12';
+import { makeBeam, fitHud, film } from '../../labs/holo-ui/beam.js?v=12';
+import { makeHungry } from '../../labs/holo-ui/hungry.js?v=9';
 import { figureOf, toolMesh } from '../../labs/holo-ui/figure.js?v=4';
 import { solidMaterial } from '../../labs/holo-ui/items.js?v=6';
-import { Grip } from '../../labs/holo-ui/grip.js?v=5';
+import { Grip } from '../../labs/holo-ui/grip.js?v=6';
 import { Panel } from '../../labs/holo-ui/holo.js?v=6';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
-import { RULES } from './rules.js?v=10';
+import { RULES } from './rules.js?v=11';
 import { makeNeeds, slowed, gait } from './needs.js?v=1';
-import { makeGround } from './ground.js?v=7';
+import { makeGround } from './ground.js?v=8';
 import { makeShade } from './light.js?v=3';
 // (picking up and making: the sticks and vines are things of the pack, and the axe looks as it is made, from before the pack is opened: parts.js, made.js)
-import './made.js?v=5';
+import './made.js?v=6';
 
 // how each kind goes up: metres round each place it lifts from, how long n of them take, and how big its lights are
 export const GOES = {

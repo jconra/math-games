@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Maker } from '../../labs/holo-ui/items.js?v=6';
 import { real, stones } from './kinds.js?v=3';
 import { hisParts, lit } from './hisparts.js?v=1';
-import { DEFENCE } from './rules_defence.js?v=2';
+import { DEFENCE } from './rules_defence.js?v=3';
 import { about } from './free.js?v=1';
 
 const K = DEFENCE.turret, SZ = K.size, V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), HORN = [0.48, 0.67], SPEED = 30, DRAWS = 0.19;          // (DRAWS: how long the sound of a push breathes in before it: so much sooner it is played)
