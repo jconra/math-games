@@ -7,12 +7,8 @@ registerHooks({ load(url, ctx, next) { const r = next(url, ctx); if (!/\/holo-ui
 globalThis.Path2D ||= class { moveTo() {} lineTo() {} };
 const { drawPic, onCard, isWide, heightOf } = await import('../../labs/holo-ui/askpics.js?v=4'), { SETS } = await import('../../labs/holo-ui/recipes.js?v=4'); await import('../../labs/holo-ui/makepics.js?v=5'); await import('../src/aimpics.js?v=3'); await import('../src/fencepics.js?v=6'); await import('../src/eggpics.js?v=2'); await import('../src/powerpics.js?v=4');
 const Egg = await import('../src/eggsum.js?v=2'), Farm = await import('../src/farmsum.js?v=4'), Miner = await import('../src/minersum.js?v=4'), Station = await import('../src/stationsum.js?v=5'), Power = await import('../src/powersum.js?v=4'), Wire = await import('../src/wiresum.js?v=4'), Order = await import('../src/ordersum.js?v=4');
-<<<<<<< ours
 const Bridge = await import('../src/bridgesum.js?v=1');
-const Fence = await import('../src/fencesum.js?v=8'), Aim = await import('../src/aimsum.js?v=4'), Home = await import('../src/homesum.js?v=6'), Feed = await import('../../labs/dino/feedsum.js?v=1'), Make = await import('../../labs/holo-ui/making.js?v=6'), Gather = await import('../../mathwood-valley/src/math/gathering.js?v=2');
-=======
 const Fence = await import('../src/fencesum.js?v=8'), Aim = await import('../src/aimsum.js?v=4'), Home = await import('../src/homesum.js?v=6'), Feed = await import('../../labs/dino/feedsum.js?v=1'), Make = await import('../../labs/holo-ui/making.js?v=6'), Gather = await import('../../mathwood-valley/src/math/gathering.js?v=2'), Berry = await import('../src/berrysum.js?v=1');
->>>>>>> theirs
 const { EGGS, KINDS } = await import('../../labs/dino/eggkinds.js?v=1'), { BUILDINGS, RECIPES, LAB } = await import('../src/rules_things.js?v=5'), { ORDERS } = await import('../src/rules_orders.js?v=3'), { MINER } = await import('../src/rules_miner.js?v=1'), { FARM } = await import('../src/rules_farm.js?v=1'), { makePlans } = await import('../src/plans.js?v=5'), { makeFencing } = await import('../../labs/dino/fencing.js?v=8');
 
 const { dartsFor } = await import('../../labs/dino/darts.js?v=1');
@@ -52,7 +48,7 @@ test('no number stands in the picture of a question that is not in its words, th
   const by = new Map(), bad = []; for (const [at, q] of ALL) { by.set(at, (by.get(at) || 0) + 1); const has = inWords(q), p = onCard(q.pic), W = written(p, boxOf(q), null); if (p.type === 'angles') continue;          // (a table is there to be read: the ballista's)
     // (the marks of a way are its steps: every 5 m, 10 m, 25 m)
     const step = p.type === 'flight' ? p.per || p.by : 0, L = W.flatMap(nums).filter((n) => !has.has(n) && !(step && n % step === 0 && n <= p.far)); if (L.length) bad.push(told(at, q, W.join(' '))); }
-  assert.deepEqual(bad.slice(0, 12), []); assert.equal(by.size, 18, 'every place that asks was asked: ' + [...by].join(' ')); for (const [at, n] of by) assert.ok(n > 25, at + ' ' + n);
+  assert.deepEqual(bad.slice(0, 12), []); assert.equal(by.size, 19, 'every place that asks was asked: ' + [...by].join(' ')); for (const [at, n] of by) assert.ok(n > 25, at + ' ' + n);
 });
 test('what is drawn to be counted is as many as the words say, or it is what is asked for', () => {
   const bad = []; for (const [at, q] of ALL) { const has = inWords(q), p = onCard(q.pic), n = { rows: [p.rows, p.per], counters: p.mode === 'add' && p.a + p.b === q.right ? [] : [p.a, p.mode === 'count' ? 0 : p.b], blocks: [p.n] }[p.type] || []; for (const v of n) if (v && !has.has(String(v)) && v !== q.right) bad.push(told(at, q, JSON.stringify(p))); } assert.deepEqual(bad.slice(0, 12), []);
