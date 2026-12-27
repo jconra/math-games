@@ -9,4 +9,4 @@ export const ORE_RULES = {
   found: 35,
 };
 // (the question is asked of this ore, not always of iron)
-export const askedOf = (q, name) => { const say = (v) => (typeof v === 'string' ? v.replace(/\biron\b/g, name) : Array.isArray(v) ? v.map(say) : v && Object.getPrototypeOf(v) === Object.prototype ? Object.fromEntries(Object.entries(v).map(([k, w]) => [k, say(w)])) : v); if (name !== 'iron') for (const k of ['lines', 'slips', 'help']) if (q[k]) q[k] = say(q[k]); return q; };
+export const askedOf = (q, name) => { const say = (v) => (typeof v === 'string' ? v.replace(/\biron\b/g, name) : Array.isArray(v) ? v.map(say) : v && Object.getPrototypeOf(v) === Object.prototype ? Object.fromEntries(Object.entries(v).map(([k, w]) => [k, say(w)])) : v); if (name !== 'iron') for (const k of ['lines', 'text', 'whys', 'slips', 'help']) if (q[k]) q[k] = say(q[k]); return q; };
