@@ -222,6 +222,18 @@ The fence in the world is the island's own (`isle.fence`, `labs/dino/README.md`)
 Its nine sounds are the Sound Lab's (`sounds.js`, the two lines under "planning and building a fence"): the plan opening and shutting, a post marked, the ring closing (all round you), a post set, a rail laid,
 a piece taken down, the gate opening and shutting (from where it happens). A gate turned round in the middle of its swing still knocks at the first swing's moment: not mended.
 
+## Power: what the base makes and uses
+`src/power.js` is one budget for the whole base (`powersum.js`: whole numbers, 1 = 100 watts) and `powerboard.js` the board it is switched at, at the console under the control room's window. No wires.
+- **Something that needs power** asks `G.of.power?.on(id)` each frame, or when it is about to do something. Its number is its row's `uses` in `rules_things.js` `BUILDINGS` (or `LAB`), never its own
+- **A building with `uses`** is on the board by itself from the moment it stands, by its own id: ask `G.of.power?.on(b.id)`. The lab's own go by their names: `on('lamps')`, `on('fabricator')`, `on('message')`, `on('home')`, `on('fence')`, `on('radio')`
+- **Something that is no building**: `G.of.power?.uses({ id, name, uses, look, at })`, and `uses(id, null)` when it is gone (`look`: the name of its figure in light; `at`: where its switch is heard)
+- **To light up or go dark on the very frame**: `G.of.power?.listen((id, on, why) => {})`; why: `switch`, `short` (too little: the last one switched on goes first, one at a time), `back`
+- **Another thing that makes power**: `G.of.power?.makes({ id, kind, name, makes, note })`, told again whenever that changes; `note` is what its row says while it makes nothing ("Dark: no sun")
+- **A few whole sections of one thing** (the electric fence): one `uses` a section, each its own id, and they drop out one after another by themselves
+- **Not joined yet, or the page is older**: the `?.` gives undefined, that is: no power. `left()`, `made()`, `used()`, `short(id)` are numbers; `want(id, true)` switches as the board does and is refused when it does not fit
+- **What makes it**: `crank.js` (wound by hand, `winding.js`), `wheels.js` (in a river: where it can stand is `riverspot.js`), `panels.js` (while the sun is up). The numbers of their own are `rules_power.js`
+- **For trying**: `?power=5` puts a battery of 5 on the board; `__game.systems.of.power` is all of it
+
 ## In the address
 
 `?you=woman` the woman is you, `?q=potato|normal|gaming` pins a tier, `?gov ?govlog ?perf ?auto` the governor's (`shared/GOVERNOR.md`),
