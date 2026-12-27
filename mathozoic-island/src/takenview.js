@@ -10,13 +10,13 @@
 // mouth, found in the model's own skin), and its neck is bent to hold him lower by labs/dino/mouthto.js; never a place worked out beforehand.
 import { Body } from '../../labs/dino/bodies.js?v=20';
 import { makeStance } from '../../labs/dino/keepclear.js?v=2';
-import { makeMouth } from '../../labs/dino/mouthto.js?v=2';
+import { makeMouth } from '../../labs/dino/mouthto.js?v=3';
 import { drawScale } from '../../labs/dino/models.js?v=4';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { addMoves } from '../../pi-nebula/src/moves.js';
-import { recipeOf } from './cast.js?v=4';
+import { recipeOf } from './cast.js?v=5';
 import { makeShade } from './light.js?v=3';
-import { felt } from './bigone.js?v=1';
+import { felt } from './bigone.js?v=3';
 import { makeTread } from './tread.js?v=1';
 import { TAKEN, makeTaken, whereStands, wayOff, along, makeSwing, limbs, hardAt, frightFrom } from './taken.js?v=1';
 
