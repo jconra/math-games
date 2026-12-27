@@ -21,6 +21,8 @@ export const MIND = {
   turn: { adventure: 14, scary: 9 }, back: { far: [10, 15], wait: [6, 12] },
   // one that wants nothing of you: it looks so long, gives way so far, and does not mind you again for so long (seconds)
   calm: { look: [3, 7], off: 26, again: [25, 50] },
+  // SOMEBODY IN ITS WAY: a plant eater that walks stops this many metres before them (and a second of its pace more), looks so long, and goes by them with so much room at its side
+  way: { ahead: 3, side: 0.8, look: [1, 2.4], room: 1.7, secs: 25 },
   // PLANT EATERS WITH YOUNG (not on Friendly, not one that is fed or tame): someone nearer than this to a young one, metres; so long a warning (seconds); then a shove, unless you are so far off
   young: { near: 7, warn: 4.5, clear: 11, dash: 4, harm: [8, 12], push: 1.8, again: 40 },
   // THE LAB AND ITS FENCE: a pack or a big one drawn there. from: where one that lives far off comes out of the trees (metres from the lab; as far off it is taken home again); edge: where it first stops and looks, past the fence;

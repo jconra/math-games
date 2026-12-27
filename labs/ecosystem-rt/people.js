@@ -82,12 +82,12 @@ function call(sim, a, why) { sim.calls.push({ x: a.x, y: a.y, k: a.k, lin: a.lin
 
 // ---- each step of an animal, after its own thinking (behaviour.js stepOne): does it mind someone, and what does it do about it ----
 function mindPeople(sim, a) {
-  const M = sim.minds; if (a.mi === null) { if (M.scare === null || sim.tick < a.miT) return false; if (!(HUNT[a.k] !== null ? notices(sim, a, HUNT[a.k]) : PLANT[a.k] && M.scare !== 'friendly' && guards(sim, a))) return false; }
+  const M = sim.minds; if (a.mi === null) { if (M.scare === null || sim.tick < a.miT) return false; if (!(HUNT[a.k] !== null ? notices(sim, a, HUNT[a.k]) : PLANT[a.k] && ((M.scare !== 'friendly' && guards(sim, a)) || inWay(sim, a)))) return false; }
   const q = a.mi, h = HUNT[a.k]; if (a.inW > 0 && !q.siege) { done(sim, a, 20); return false; }
   if (q.siege) { a.energy = Math.max(a.energy, q.e0); a.water = Math.max(a.water, q.w0); a.tired = Math.min(a.tired, 0.6); }          // (called away from its own night, it goes home fed no worse)
   if (q.v <= 0 || a.v > 0.2 || q.gx !== q.sx || q.gy !== q.sy) { if (a.v > 0.2 || q.v <= 0 || Math.hypot(q.gx - q.sx, q.gy - q.sy) > 2) q.mvAt = sim.tick; q.gx = q.sx; q.gy = q.sy; }
   a.thinkAt = sim.tick + secs(3); a.target = null; a.food = null; a.threat = null;
-  if (h === null) young(sim, a, q); else if (q.ph === 'watch' || q.ph === 'giveway' || q.ph === 'leave' || q.ph === 'flinch') calm(sim, a, q, h); else if (['stalk', 'stop', 'crouch', 'lunge', 'strike', 'back'].includes(q.ph)) stalking(sim, a, q, h); else siege(sim, a, q, h);
+  if (q.by) passes(sim, a, q); else if (h === null) young(sim, a, q); else if (q.ph === 'watch' || q.ph === 'giveway' || q.ph === 'leave' || q.ph === 'flinch') calm(sim, a, q, h); else if (['stalk', 'stop', 'crouch', 'lunge', 'strike', 'back'].includes(q.ph)) stalking(sim, a, q, h); else siege(sim, a, q, h);
   if (a.mi === null) return false;
   const ph = a.mi.ph; a.state = ph === 'lunge' || ph === 'shove' ? CHASE : ph === 'stalk' || ph === 'stop' || ph === 'crouch' ? STALK : ph === 'warn' ? SHOW : ph === 'strike' || ph === 'test' || ph === 'leap' ? FIGHT : a.mi.v > 0 ? WANDER : IDLE; a.why = 0; return true;
 }
@@ -113,6 +113,25 @@ function calm(sim, a, q, h) {
   // (on its way off: quicker while someone is close behind it)
   if (!q.fled && b && b.d < h.room * 0.6 + a.len / 2) q.v = Math.min(h.dash, h.slow * 2.2); else if (!q.fled) q.v = h.slow;
   if (due || dist(a, q.sx, q.sy) < 2 || stuck(sim, a)) { if (q.fled && b && b.d < MIND.off.far * 0.6 && !due) { const g = away(sim, a, b.p[0], b.p[1], MIND.off.far * 0.5); if (g) { go(q, g[0], g[1], q.v); return; } } done(sim, a, q.fled ? 40 : from(C.again, a, 2)); }
+}
+
+// ---- a plant eater on its way, and somebody stands in it: it stops before them, looks, and goes round by the side that is free (on every setting: nobody is walked through) ----
+// (its longest step is 8 seconds of its walk)
+function someNear(sim, a) { const M = sim.minds; if (M.scare === null || !PLANT[a.k]) return false; const r = MIND.way.ahead + a.len / 2 + 9 * Math.max(a.v, a.walk); for (const p of M.people) if (p && Math.abs(p[0] - a.x) < r && Math.abs(p[1] - a.y) < r) return true; return false; }
+function inWay(sim, a) {
+  const M = sim.minds, W = MIND.way; if (a.v < 0.15 || a.state === FLEE || (a.tm !== null && (a.tm.tame || a.tm.on))) return false; const c = Math.cos(a.h), s = Math.sin(a.h);
+  for (let i = 0; i < M.people.length; i++) { const p = M.people[i]; if (!p) continue; const dx = p[0] - a.x, dy = p[1] - a.y, f = dx * c + dy * s, l = dy * c - dx * s; if (f < 0 || f > a.bodyS + a.bodyR + W.ahead + a.v || Math.abs(l) > a.bodyR + W.side) continue; const q = begin(sim, a, 'watch', from(W.look, a, 41)); q.who = i; q.by = 1; look(q, p[0], p[1]); return true; }
+  return false;
+}
+function passes(sim, a, q) {
+  const W = MIND.way, p = sim.minds.people[q.who], due = q.until && sim.tick >= q.until; if (!p || sim.minds.scare === null) { done(sim, a, 1); return; }
+  if (q.ph === 'watch') { q.v = 0; if (!due) return; const dx = p[0] - a.x, dy = p[1] - a.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, r = a.bodyR + W.room, l = dy * Math.cos(a.h) - dx * Math.sin(a.h), first = l > 0 ? -1 : 1, on = a.bodyS * 2 + 1.5;
+    for (const k of [first, -first]) { const x = p[0] - uy * k * r, y = p[1] + ux * k * r; if (!sim.world.canWalk(x, y, a) || !canGet(sim, a, x, y)) continue; q.nx = x + ux * on; q.ny = y + uy * on; q.by = 2; go(q, x, y, a.walk); phase(sim, a, 'giveway', W.secs); return; }
+    const g = away(sim, a, p[0], p[1], 12); if (g) { q.by = 3; go(q, g[0], g[1], a.walk); phase(sim, a, 'giveway', W.secs); } else done(sim, a, 4); return; }
+  if (due || stuck(sim, a)) { done(sim, a, 2); return; }
+  // (a trunk made it swerve towards them: it stops and looks again)
+  { const c = Math.cos(a.h), s = Math.sin(a.h), dx = p[0] - a.x, dy = p[1] - a.y, f = dx * c + dy * s, l = dy * c - dx * s; if (f > 0 && f < a.bodyS + a.bodyR + 1.2 && Math.abs(l) < a.bodyR + 0.3) { q.v = 0; q.by = 1; look(q, p[0], p[1]); phase(sim, a, 'watch', from(W.look, a, 42)); return; } }
+  if (dist(a, q.sx, q.sy) > 0.8) return; if (q.by === 2 && sim.world.canWalk(q.nx, q.ny, a) && canGet(sim, a, q.nx, q.ny)) { q.by = 3; go(q, q.nx, q.ny, a.walk); return; } done(sim, a, 1);
 }
 
 // ---- THE STALK. It stands and looks; walks nearer, low when it is near, with stops, coming round behind; crouches; comes at you; and goes off again ----
@@ -277,7 +296,7 @@ function straight(sim, a, x, y, pace, dt) { const d = dist(a, x, y); if (d < 0.1
 // (square to the piece it is at: how far it still has to turn. Somebody aside of it is looked at with the head only: its body stays before the wood it leans on)
 const askew = (a, q) => Math.abs(wrap(Math.atan2(-q.ny, -q.nx) - a.h)), AT_WOOD = new Set(['over', 'lean', 'test', 'leap']);
 function actPeople(sim, a, dt) { const q = a.mi; if (q.v > 0 && dist(a, q.sx, q.sy) > 0.15) { walk(sim, a, q, dt); return; } stop(a); if (q.siege && q.piece && AT_WOOD.has(q.ph)) { round(sim, a, a.x - q.nx * 20, a.y - q.ny * 20, dt); return; } if (dist(a, q.lx, q.ly) > 0.4 * a.len) round(sim, a, q.lx, q.ly, dt); }
-hookMinds({ mind: mindPeople, act: actPeople });
+hookMinds({ mind: mindPeople, act: actPeople, near: someNear });
 
 // ---- what is told back ----
 const R2 = (x) => Math.round(x * 100) / 100;
