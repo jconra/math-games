@@ -2,14 +2,26 @@
 // about it, and who hatched.
 //   const L = makeLogPage(G, { log })      log: { [kind]: { n: how many hatched, names: [...], day: the first, form } }      a page of lightpage.js: show, keys, step, draw
 import * as THREE from 'three';
+import { LIGHT } from '../../labs/holo-ui/holo.js?v=5';
+import { standing } from './hatchery.js?v=2';
 import { INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
-import { wireBeast } from './tamepage.js?v=3';
-import { makePage } from './lightpage.js?v=2';
+import { wireBeast } from './tamepage.js?v=5';
+import { makePage } from './lightpage.js?v=3';
 import { modelFor } from '../../labs/dino/models.js?v=4';
 import { EGGS, KINDS } from '../../labs/dino/eggkinds.js?v=1';
-import { LOG } from './rules_eggs.js?v=1';
+import { LOG } from './rules_eggs.js?v=2';
 
+// A FIGURE AS A SHAPE: small, the lines of a figure of light are finer than the screen's points, and nothing is left of it. So the small ones are shapes: alight when one has hatched; not yet: dark, with a thin edge, plain to see and plainly missing.
+// (the large one that has not hatched is dark the same way)
+const SV = 'varying vec3 vN, vE; varying float vY; void main() { vN = normalMatrix * normal; vec4 e = modelViewMatrix * vec4( position, 1.0 ); vE = -e.xyz; vY = position.y; gl_Position = projectionMatrix * e; }';
+const SF = `varying vec3 vN, vE; varying float vY; uniform float uAlpha, uOpen, uLit; void main() { if ( vY > uOpen * 2.0 ) discard; float n = abs( dot( normalize( vN ), normalize( vE ) ) ), edge = pow( 1.0 - n, 1.8 );
+  vec3 dark = vec3( 0.01, 0.06, 0.16 ) + vec3( 0.2, 0.52, 0.85 ) * edge * 0.8, lit = vec3( 0.12, 0.45, 0.88 ) * ( 0.4 + 0.5 * n ) + vec3( 0.7, 0.92, 1.0 ) * edge * 0.9;
+  gl_FragColor = vec4( mix( dark, lit, uLit ), mix( 0.88, 0.8, uLit ) ) * uAlpha; }`;
+function shapeOf(geometry) {
+  const u = { uAlpha: { value: 1 }, uOpen: { value: 0 }, uLit: { value: 0 } }, group = new THREE.Group(), first = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true })), body = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ uniforms: u, vertexShader: SV, fragmentShader: SF, ...LIGHT, depthFunc: THREE.LessEqualDepth }));
+  first.frustumCulled = body.frustumCulled = false; group.add(first, body); group.userData = { u, first, body }; group.visible = false; return group;
+}
 const comma = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
 export const doneWord = (log) => { const n = KINDS.filter((k) => log[k]).length; return n + ' of ' + KINDS.length + ' hatched'; };
 export function makeLogPage(G, { log }) {
@@ -27,8 +39,12 @@ export function makeLogPage(G, { log }) {
     },
     // (one figure made in a while, so that the page comes up at once)
     stood(dt) {
-      const T = P.tall; if ((due -= dt) <= 0) { const k = [chosen, ...KINDS].find((q) => !small.has(q)); if (k) { due = 0.07; const M = isle.models?.get(modelFor(k, 0.1, nameOf(k))); if (M) { const F = wireBeast(M); P.join(F.group); small.set(k, F); } else small.set(k, null); } }
-      KINDS.forEach((k, i) => { const F = small.get(k); if (!F) return; const [x, y, w, h] = place(i, T), got = !!log[k], on = k === chosen, [bx, by, bR, bh] = BIG[T ? 'tall' : 'wide'], R = on ? bR : w * 0.36, s = on ? Math.min(1.9 * R / F.long, bh / F.high) : Math.min(1.9 * R / F.long, (h - 48) / F.high); if (on) P.stand(F.group, bx, by, s, 0.9 + P.t * 0.3, { k: got ? 1 : 0.22 }); else P.stand(F.group, x + w / 2, y + h - 34, s, 0.8 + (got ? P.t * 0.3 : 0), { k: got ? 1 : 0.2 }); });
+      const T = P.tall; if ((due -= dt) <= 0) { const k = [chosen, ...KINDS].find((q) => !small.has(q)); if (k) { due = 0.07; const M = isle.models?.get(modelFor(k, 0.1, nameOf(k))); if (M) { const F = wireBeast(M), of = F.group.userData.first.geometry; F.small = shapeOf(of); F.dark = shapeOf(of); F.group.visible = false; for (const g of [F.group, F.small, F.dark]) P.join(g); small.set(k, F); } else small.set(k, null); } }
+      for (const F of small.values()) if (F) F.group.visible = F.dark.visible = false;
+      for (const q of standing(KINDS, log, chosen)) {
+        const F = small.get(q.kind); if (!F) continue; if (q.big) { const [x, y, R, h] = BIG[T ? 'tall' : 'wide'], g = q.lit ? F.group : F.dark; P.stand(g, x, y, Math.min(1.9 * R / F.long, h / F.high), 0.9 + P.t * 0.3); continue; }
+        const [x, y, w, h] = place(q.place, T); F.small.userData.u.uLit.value = q.lit ? 1 : 0; P.stand(F.small, x + w / 2, y + h - 34, Math.min(0.76 * w / F.long, (h - 48) / F.high), 1.15 + (q.lit ? P.t * 0.3 + q.place : 0));
+      }
     },
   });
   return Object.assign(P, { choose(k) { if (EGGS[k]) { chosen = k; P.dirty = true; } }, get chosen() { return chosen; }, figures: small });

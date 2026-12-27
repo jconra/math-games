@@ -33,6 +33,8 @@ export function sheetAt({ W, T, w, h, sx, sy, px, seen = true, tall = false, how
 export function pour(from, to, id, n = Infinity) { const m = Math.min(n, count(from, id), room(to, id)); return m > 0 ? add(to, id, takeOut(from, id, m)) : 0; }
 // is your partner not to be had just now? of: what the systems gave back (G.of). On the way home and back you go together; while you are down or asleep they are by you; hurt, they sit till you help them up
 export const lentOut = (of) => !!(of.home?.room?.busy || of.home?.room?.inside || of.danger?.holds || of.danger?.mate?.down);
+// are they hurt, and sitting till you come? Then the marker over them says that, whatever they had been asked
+export const hurtOf = (of) => !!of.danger?.mate?.down;
 // is something after you, or at the fence? (danger.js near; one that only looks up as you pass, or goes, does not count. Then nobody leads you anywhere, and no hint is said)
 export const huntersAt = (of) => !!of.danger?.near;
 // do they stand where something is to rise: on the ground of a building that has all it needs, or on the line of the piece of fence you put up? (the distances at which stations.js and build.js walk them off it)

@@ -6,7 +6,7 @@ export const EGG = {
   // metres: a nest so near is seen, and is on your map from then on; how near you stand for its sign
   seen: 22, reach: 1.1,
   // how far from the egg you stand to bend for it, and from the incubator's middle
-  stand: 0.5, front: 0.88,
+  stand: 0.5, front: 0.82,
   // carrying it: this share of your walk, no running; seconds till it is as cold as the air; under this share of its warmth "Keep it warm"; the air (°F)
   walk: 0.62, cools: 240, cold: 0.4, air: 74,
   // seconds: bending to it, and up again

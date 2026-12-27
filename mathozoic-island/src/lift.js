@@ -5,7 +5,7 @@
 //   L.off(dt)    each frame while nothing is held: up again, the arms down       L.k   how far the arms are there, 0 to 1       L.low   bent down now: your feet stay where they are       L.mid(v)   between the palms, as they are drawn, in the world
 import * as THREE from 'three';
 import { setHold } from '../../pi-nebula/src/moves.js';
-import { planPose } from '../../pi-nebula/src/pets/petpose.js';
+import { bendTo } from './bendto.js?v=1';
 
 const PALM = 0.075, OUT = 0.4, UPS = 0.45, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (k) => k * k * (3 - 2 * k);
 export function makeLift(me) {
@@ -16,7 +16,7 @@ export function makeLift(me) {
   function lay(dt) {
     const [fx, fz, lx, lz] = wide(), P = me.pos, y0 = me.drawnY, c = last.c, o = last.o, n = o.palms === 'over' ? -1 : 1, z = (c.x - P.x) * fx + (c.z - P.z) * fz - PALM, y = c.y - y0 - n * (o.thick + 0.02);
     // (how far to bend: asked ten times a second, and gone to smoothly)
-    if ((since += dt) > 0.1 || !plan) { since = 0; body ||= measures(); const side = o.hands[0] && o.hands[1] ? body.sx : body.sx * 0.8, R = (body.u + body.f) * 0.9, up = Math.hypot(z, y - body.hs - body.sh) < R; plan = up ? { lean: 0, drop: 0, back: 0 } : planPose(body, { x: side, y, z: Math.max(0.1, z) }, 'cat'); }
+    if ((since += dt) > 0.1 || !plan) { since = 0; body ||= measures(); const side = o.hands[0] && o.hands[1] ? body.sx : body.sx * 0.8, R = (body.u + body.f) * 0.9, up = Math.hypot(z, y - body.hs - body.sh) < R; plan = up ? { lean: 0, drop: 0, back: 0 } : bendTo(body, { x: side, y, z: Math.max(0.1, z) }); }
     A ||= { lean: 0, drop: 0, back: 0 }; const s = 1 - Math.exp(-dt * 7); for (const q of ['lean', 'drop', 'back']) A[q] += ((k > 0.02 ? plan[q] : 0) - A[q]) * s; const low = plan.lean + plan.drop > 0.04; bed = clamp(bed + (low ? dt / 0.25 : -dt / 0.35));
     if (bed > 0) {
       if (!feet) feet = ankles(); const D = M.bed = stoop; /* (its own: the steps of a turn on the spot, people.js, are worn there too, and have no hips) */ D.k = ease(bed); D.footK = 1; D.legs = Math.min(1, bed * 4); D.lean = A.lean * 0.8; D.curl = A.lean * 0.25; D.roll = 0; D.hips.set(P.x - fx * A.back, y0 + body.hs - A.drop, P.z - fz * A.back); for (let i = 0; i < 2; i++) D.feet[i].copy(feet[i]); D.pole.set(fx, 0, fz); D.ahead.set(fx, 0, fz); D.out = [0.1, 0.35];

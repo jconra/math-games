@@ -4,7 +4,7 @@
 //   way({ have, need, grade })      the way home's own                  job(id, facts, grade)         the five jobs', from what was really found out there
 //   short(have, need) -> how much is missing, 0 if nothing
 import { workOf } from '../../mathwood-valley/src/math/longwork.js';
-import { HOME } from './rules_home.js?v=3';
+import { HOME } from './rules_home.js?v=4';
 
 const SIGN = { mul: '×', div: '÷', add: '+', sub: '−' }, DO = { mul: (a, b) => a * b, div: (a, b) => a / b, add: (a, b) => a + b, sub: (a, b) => a - b };
 export const short = (have, need) => Math.max(0, need - have);
@@ -36,7 +36,7 @@ export function more({ have, need, grade = 0, what = 'The message', title = 'Mor
   // (fourth grade on: in watts)
   if (grade >= 40) { const W = HOME.watts, a = need * W, b = have * W; return ask({ id: 'watts', title, lines: [`${what} needs ${a} watts. The base makes ${b} watts:`, 'how many more watts?'], op: 'sub', a, b, unit: 'watts' }, rand); }
   // (second and third grade: how many more wheels)
-  if (grade >= 20 && miss > 4) { const n = Math.ceil(miss / 4), over = miss % 4; return ask({ id: 'wheels', title, lines: [`${what} needs ${miss} more. A water wheel makes 4:`, 'how many more wheels?'], op: 'div', a: n * 4, b: 4, right: n, unit: 'wheels', slips: [[miss, 'That is the power. One wheel makes 4 of it.'], [n - 1, over ? `${n - 1} wheels make ${(n - 1) * 4}. That is not enough yet.` : 'That is one wheel too few.']], help: [step('sub', need, have, `It needs ${need}, and ${have} is there.`, false), over ? { ...step('mul', n, 4, `${n} wheels make ${n * 4}. ${n - 1} make only ${(n - 1) * 4}.`), sum: '? wheels' } : step('div', miss, 4, `How many fours are in ${miss}?`)] }, rand); }
+  if (grade >= 20 && miss > 4) { const n = Math.ceil(miss / 4), over = miss % 4; return ask({ id: 'wheels', title, lines: [`${what} needs ${miss} more. A water wheel makes 4:`, 'how many more wheels?'], op: 'div', a: n * 4, b: 4, right: n, unit: 'wheels', pic: { type: 'whole', total: miss, at: [[4, 4, 'lit'], [miss - 4, '...', '']] }, slips: [[miss, 'That is the power. One wheel makes 4 of it.'], [n - 1, over ? `${n - 1} wheels make ${(n - 1) * 4}. That is not enough yet.` : 'That is one wheel too few.']], help: [step('sub', need, have, `It needs ${need}, and ${have} is there.`, false), over ? { ...step('mul', n, 4, `${n} wheels make ${n * 4}. ${n - 1} make only ${(n - 1) * 4}.`), sum: '? wheels' } : step('div', miss, 4, `How many fours are in ${miss}?`)] }, rand); }
   return ask({ id: 'more', title, lines: [`${what} needs ${need}. The base makes ${have}:`, 'how much more?'], op: 'sub', a: need, b: have, help: [step('sub', need, have, `Start with ${need}. Take away the ${have} that is there.`)] }, rand);
 }
 // (the machine's own coils, six over the gap and six under it: labs/wormhole/charge.js COILS)
@@ -51,7 +51,7 @@ export function way({ have, need, grade = 0 }, rand) {
   if (grade < 10) { const n = Math.floor(need / 10); return ask({ id: 'tens', title, lines: [`Count by tens to ${need}: 10, 20, 30 ...`, 'how many tens?'], op: 'div', a: n * 10, b: 10, unit: 'tens', slips: [[need, 'That is the number itself. How many tens did you say?']] }, rand); }
   if (grade < 20) return ask({ id: 'bigger', title, lines: [`The way home takes ${need}. The first message took ${m}:`, 'how much more is that?'], op: 'sub', a: need, b: m }, rand);
   if (grade < 40) return ask({ id: 'messages', title, lines: [`A small message takes ${s}. The way home takes ${need}:`, 'how many small messages is that?'], op: 'div', a: need, b: s, unit: 'messages' }, rand);
-  const watts = need * HOME.watts, n = Math.ceil(watts / 400), whole = watts % 400 === 0; return ask({ id: 'wheels4', title, lines: [`The way home takes ${watts} watts. One water wheel makes 400:`, 'how many wheels are enough?'], op: 'div', a: n * 400, b: 400, right: n, unit: 'wheels', slips: whole ? [] : [[n - 1, `${n - 1} wheels make ${(n - 1) * 400}. That is not enough yet.`]], help: [{ ...step('mul', n, 400, `${n - 1} wheels make ${(n - 1) * 400}. One more?`, false), sum: `${n} × 400 = ${n * 400}` }, { ...step('div', n * 400, 400, `So how many wheels make ${n * 400}?`) }] }, rand);
+  const watts = need * HOME.watts, n = Math.ceil(watts / 400), whole = watts % 400 === 0; return ask({ id: 'wheels4', title, lines: [`The way home takes ${watts} watts. One water wheel makes 400:`, 'how many wheels are enough?'], op: 'div', a: n * 400, b: 400, right: n, unit: 'wheels', pic: { type: 'whole', total: watts, at: [[400, 400, 'lit'], [watts - 400, '...', '']] }, slips: whole ? [] : [[n - 1, `${n - 1} wheels make ${(n - 1) * 400}. That is not enough yet.`]], help: [{ ...step('mul', n, 400, `${n - 1} wheels make ${(n - 1) * 400}. One more?`, false), sum: `${n} × 400 = ${n * 400}` }, { ...step('div', n * 400, 400, `So how many wheels make ${n * 400}?`) }] }, rand);
 }
 // ── the five jobs ── facts: what was found out there. A number that is not there is asked about in another way, never made up
 export function job(id, F = {}, grade = 0, rand = Math.random) {
@@ -64,7 +64,7 @@ export function job(id, F = {}, grade = 0, rand = Math.random) {
   if (id === 'stone') {
     const n = F.n || 3, lb = F.lb || 4; if (grade < 10) return ask({ id, title: 'Weigh the stones', lines: [`One stone is ${lb} pounds. Another is ${lb} too:`, 'how heavy are the two?'], op: 'add', a: lb, b: lb, unit: 'pounds' }, rand);
     if (grade < 40) return ask({ id, title: 'Weigh the stones', lines: [`${n} stones, and each weighs ${lb} pounds:`, 'how heavy are they all?'], op: 'mul', a: n, b: lb, unit: 'pounds' }, rand);
-    return ask({ id, title: 'Weigh the stones', lines: [`${n} stones of ${lb} pounds. A pound is 16 ounces:`, 'how many ounces is that?'], op: 'mul', a: n * lb, b: 16, unit: 'ounces', help: [step('mul', n, lb, `${n} stones of ${lb} pounds.`, false, ' pounds'), step('mul', n * lb, 16, `16 ounces for each of the ${n * lb} pounds.`)] }, rand);
+    return ask({ id, title: 'Weigh the stones', lines: [`${n} stones of ${lb} pounds. A pound is 16 ounces:`, 'how many ounces is that?'], op: 'mul', a: n * lb, b: 16, unit: 'ounces', pic: { type: 'bar', parts: n, each: lb, total: '?', unit: '' }, help: [step('mul', n, lb, `${n} stones of ${lb} pounds.`, false, ' pounds'), step('mul', n * lb, 16, `16 ounces for each of the ${n * lb} pounds.`)] }, rand);
   }
   if (id === 'leaf') {
     const T = Math.max(12, Math.round(F.tall || 24)), you = 2; if (grade < 10) return ask({ id, title: 'The leaf', lines: ['The twig has 4 leaves on one side and 5 on the other:', 'how many leaves?'], op: 'add', a: 4, b: 5, unit: 'leaves' }, rand);

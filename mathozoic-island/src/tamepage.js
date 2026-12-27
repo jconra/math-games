@@ -10,7 +10,7 @@ import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { fit } from '../../labs/holo-ui/inventory.js?v=10';
 import { wireOf } from '../../labs/holo-ui/figure.js?v=3';
 import { Body } from '../../labs/dino/bodies.js?v=20';
-import { TAME } from './rules_tame.js?v=3';
+import { TAME } from './rules_tame.js?v=4';
 
 const TAB = ['tab:animals', 'Animals'], WIDE = [712, 432], TALL = [424, 640];
 // ITS OWN MODEL AS LINES: a body of the model stood in its resting clip, its skin worked out once, corners closer than a fortieth of its length drawn together so that the lines are few enough
@@ -24,7 +24,7 @@ export function wireBeast(M) {
 // what it is doing, in a word or two
 export const DOING = { come: 'Coming to you', look: 'Watching you', eat: 'Eating', chew: 'Eating', greet: 'Pleased to see you', startled: 'Startled', guard: 'Watching a hunter', stuck: 'Cannot get to you', ride: 'Carrying you' };
 export function doingOf(m, plain = '') {
-  if (m.asleep || plain === 'asleep') return 'Asleep'; if (m.ph === 'ride') return DOING.ride; if (m.hurt) return 'Hurt and resting'; if (DOING[m.ph]) return DOING[m.ph]; if (m.stuck) return DOING.stuck;
+  if (m.asleep || plain === 'asleep') return 'Asleep'; const ph = m.led && m.ph === 'ride' ? '' : m.ph; /* (a baby at your heels is led by the same means, and carries nobody) */ if (ph === 'ride') return DOING.ride; if (m.hurt) return 'Hurt and resting'; if (DOING[ph]) return DOING[ph]; if (m.stuck) return DOING.stuck;
   if (plain === 'eating') return 'Eating'; if (plain === 'drinking') return 'Drinking'; if (m.food < 25) return 'Hungry'; if (m.water < 25) return 'Thirsty'; return m.order === 'follow' ? 'Coming with you' : m.order === 'home' ? 'Keeping to the lab' : 'Staying here';
 }
 

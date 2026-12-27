@@ -13,7 +13,7 @@ import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { ItemView } from '../../labs/holo-ui/items.js?v=5';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { rowsFor, takes, most, coming, lying, recipe, saysOf, needsOf, wantsOf, sizeFor, cells, pulled } from './batch.js?v=3';
-import { askBatch } from './stationsum.js?v=3';
+import { askBatch } from './stationsum.js?v=4';
 import { many, word } from './say.js?v=3';
 import { CIRC, circSaw } from './kinds.js?v=2';
 
@@ -80,27 +80,28 @@ export function makeStation(S) {
     const j = J, q = j.b, K = q.K, [sx, sy, sz] = K.spot || [0, 0.9, 0.2]; j.t += dt; const all = j.times * j.each, k = clamp(j.t / all, 0, 1), dir = (x, y, z) => { const c = Math.cos(q.turn * Math.PI / 2), s = Math.sin(q.turn * Math.PI / 2); return [x * c + z * s, y, -x * s + z * c]; }; if (j.t > 0) { const v = j.v; v.group.visible = true; v.hot = false; v.k = 1; v.turn = 0.35; v.update(0, 1); v.spin.rotation.set(0.1, q.turn * Math.PI / 2 + (j.cord ? Math.PI / 2 + 0.04 : 0.25), 0); v.u.uFront.value = k; v.solid.visible = k > 0; }
     if (!j.at) return; const u = clamp(j.t / j.each, 0, j.times), i = Math.floor(u), f = u - i, tool = j.cord ? null : q.obj?.userData.tools?.[j.sawn ? 'saw' : 'hammer']; let hx, hy, hz, tilt, yaw;
     // (a blow: up slowly, down fast, the head on the piece at two thirds of its time. A stroke: away from you and back)
-    if (j.cord) return cuts(j, q, all, dir, sx, sy, sz);
+    if (j.cord) return cuts(j, q, all, dir, sx, sy, sz, dt);
     if (j.sawn) { const p = Math.sin(u * Math.PI * 2) * 0.13; hx = sx + 0.13; hy = sy + 0.12; hz = sz + 0.2 + p; tilt = -0.16; yaw = Math.PI / 2 + 0.06; if (j.t > 0 && i > j.hit - 1 && j.hit < j.times) { j.hit++; play('saw', j.v.group.position); } }
     else { const rise = f < 0.42 ? ease(f / 0.42) : f < 0.66 ? 1 - ((f - 0.42) / 0.24) ** 2 : 0, h = j.t <= 0 || j.t >= all ? 0.25 : rise; hx = sx + 0.2; hy = sy + 0.1 + h * 0.2; hz = sz + 0.16 - h * 0.02; tilt = h * 1.0 - 0.05; yaw = Math.PI - 0.62; if (j.t > 0 && j.hit < j.times && u >= j.hit + 0.66) { j.hit++; play('bench knock', j.v.group.position); j.shake = 1; } } j.shake = Math.max(0, (j.shake || 0) - dt * 9); j.v.group.position.y = q.y + sy + 0.08 - 0.012 * j.shake;
     const p = (x, y, z, o) => { q.to(x, y, z, W3); o[0] = W3.x; o[1] = W3.y; o[2] = W3.z; }, w = clamp((j.t + 0.6) / 0.4, 0, 1) * clamp((all + 0.35 - j.t) / 0.3, 0, 1);
-    // (the tool goes no further than the arm that holds it)
-    p(hx + 0.015, hy, hz + 0.075, HOLD.hands[1]); hz += Math.max(0, lacks(1, HOLD.hands[1], dir(0, 0, 1))); p(hx + 0.015, hy, hz + 0.075, HOLD.hands[1]);
+    // (the tool goes no further than the arm that holds it: half of what the arm lacks brings the whole stroke nearer, the rest makes it shorter)
+    const near = (j.short || 0) / 2; hz += near; p(hx + 0.015, hy, hz + 0.075, HOLD.hands[1]); const m = Math.max(0, lacks(1, HOLD.hands[1], dir(0, 0, 1))); if (j.t > 0) j.short = Math.max(j.short || 0, near + m); hz += m; p(hx + 0.015, hy, hz + 0.075, HOLD.hands[1]);
     if (tool) { if (!tool.userData.was) tool.userData.was = [tool.position.clone(), tool.rotation.clone()]; const g = clamp((j.t + 0.5) / 0.3, 0, 1); tool.position.lerpVectors(tool.userData.was[0], V.set(hx, hy, hz), ease(g)); tool.rotation.set(0, yaw * ease(g), tilt * ease(g), 'YXZ'); }
-    p(sx - 0.2, sy + 0.035, sz + 0.13, HOLD.hands[0]); rests(HOLD.hands[0], dir(0, 0, 1)); HOLD.palms[1] = dir(-0.9, -0.3, -0.2); HOLD.fingers[1] = dir(-0.35, -0.1, -0.9); HOLD.fingers[0] = dir(0.35, -0.12, -0.9); HOLD.elbows[0] = dir(-0.7, -0.5, 0.5); HOLD.elbows[1] = dir(0.7, -0.45, 0.5); HOLD.share[0] = HOLD.share[1] = w; setHold(me.moves, HOLD); me.moves.bow = 0.4 * w;
+    p(sx - 0.2, sy + 0.035, sz + 0.13, HOLD.hands[0]); rests(j, HOLD.hands[0], dir(0, 0, 1), dt); HOLD.palms[1] = dir(-0.9, -0.3, -0.2); HOLD.fingers[1] = dir(-0.35, -0.1, -0.9); HOLD.fingers[0] = dir(0.35, -0.12, -0.9); HOLD.elbows[0] = dir(-0.7, -0.5, 0.5); HOLD.elbows[1] = dir(0.7, -0.45, 0.5); HOLD.share[0] = HOLD.share[1] = w; setHold(me.moves, HOLD); me.moves.bow = (view.own ? OWN : 0.4 + j.lean) * w;
     if (j.t >= all + 0.3) finish();
   }
 
   // (how far a hand's place has to come back toward you, along `back`, for that arm to reach it; under 0 there is so much to spare. From the shoulder as it was a frame ago)
   const SH = new THREE.Vector3(), lacks = (i, at, back) => { const u = me.c.bones[i ? 'UpperArmR' : 'UpperArmL'], B = me.moves.body; if (!u || !B) return 0; u.getWorldPosition(SH); return pulled([at[0] - SH.x, at[1] - SH.y, at[2] - SH.z], back, (B.u + B.f) * 0.985); };
-  const rests = (at, back) => { const m = Math.max(0, lacks(0, at, back)); at[0] += back[0] * m; at[2] += back[2] * m; };          // (the free hand lies on the bench as far in as the arm goes; it hung over it before)
+  // (the free hand lies on the bench as far in as the arm goes, and who has short arms leans in further, little by little: LEAN more at the most. Through your own eyes OWN and no more: the eyes do not go down with you, and the shoulders would come into the picture; the free hand reaches over the bench as it is, which from above looks laid on it)
+  const LEAN = 0.22, OWN = 0.2, rests = (j, at, back, dt) => { if (view.own) return; const m = Math.max(0, lacks(0, at, back)); at[0] += back[0] * m; at[2] += back[2] * m; j.lean = clamp((j.lean || 0) + (m - 0.01) * dt * 4, 0, LEAN); };
 
   // THE LAB'S SAW, in one go: the piece lies away from you, the saw's plate on it, pushed from its near end to its far one; the right hand closed round the grip from behind, the left holding the piece well beside the cut.
   // He leans into it as it goes; and it never goes further than the arm that holds it (batch.js pulled), or the hand slides off the grip, as it did on 2026-12-27
-  function cuts(j, q, all, dir, sx, sy, sz) {
+  function cuts(j, q, all, dir, sx, sy, sz, dt) {
     const f = clamp(j.t / j.each, 0, 1), go = ease(clamp((f - 0.14) / 0.72, 0, 1)), g = ease(clamp((j.t + 0.5) / 0.4, 0, 1)), off = ease(clamp((j.t - all) / 0.3, 0, 1)), runs = f > 0.04 && f < 0.95, x = sx - CIRC.right + 0.12 * (1 - g), y = sy + 0.115 + CIRC.plate + 0.14 * (1 - g) + 0.05 * off + (runs ? 0.0012 * Math.sin(j.t * 190) : 0), z = sz + 0.2 + CIRC.ahead - go * 0.4 + 0.06 * (1 - g) + (j.back || 0), w = clamp((j.t + 0.6) / 0.4, 0, 1) * clamp((all + 0.35 - j.t) / 0.3, 0, 1);
     q.to(x, y, z, j.cord.position); j.cord.rotation.set(0.1 * (1 - g), q.turn * Math.PI / 2, 0, 'YXZ'); j.cord.visible = g > 0.02; j.cord.scale.setScalar(Math.max(0.02, Math.min(1, g * 1.3))); if (runs && !j.hit) { j.hit = 1; play('circular saw', j.v.group.position); }
-    const p = (a, b2, c, o) => { q.to(a, b2, c, W3); o[0] = W3.x; o[1] = W3.y; o[2] = W3.z; }; p(x + 0.015, y + 0.052, z + 0.05, HOLD.hands[1]); j.back = Math.max(0, (j.back || 0) + lacks(1, HOLD.hands[1], dir(0, 0, 1))); p(sx - 0.24, sy + 0.035, sz + 0.2, HOLD.hands[0]); rests(HOLD.hands[0], dir(0, 0, 1)); HOLD.palms[1] = dir(-1, 0, 0); HOLD.fingers[1] = dir(0, -0.7, -0.7); HOLD.fingers[0] = dir(0.3, -0.12, -0.9); HOLD.elbows[0] = dir(-0.7, -0.5, 0.5); HOLD.elbows[1] = dir(0.6, 0.05, 0.75); HOLD.share[0] = HOLD.share[1] = w; setHold(me.moves, HOLD); me.moves.bow = (0.2 + 0.24 * go) * w; if (j.t >= all + 0.3) finish();
+    const p = (a, b2, c, o) => { q.to(a, b2, c, W3); o[0] = W3.x; o[1] = W3.y; o[2] = W3.z; }; p(x + 0.015, y + 0.052, z + 0.05, HOLD.hands[1]); j.back = Math.max(0, (j.back || 0) + lacks(1, HOLD.hands[1], dir(0, 0, 1))); p(sx - 0.24, sy + 0.035, sz + 0.2, HOLD.hands[0]); rests(j, HOLD.hands[0], dir(0, 0, 1), dt); HOLD.palms[1] = dir(-1, 0, 0); HOLD.fingers[1] = dir(0, -0.7, -0.7); HOLD.fingers[0] = dir(0.3, -0.12, -0.9); HOLD.elbows[0] = dir(-0.7, -0.5, 0.5); HOLD.elbows[1] = dir(0.6, 0.05, 0.75); HOLD.share[0] = HOLD.share[1] = w; setHold(me.moves, HOLD); me.moves.bow = (view.own ? OWN : Math.min(0.62, 0.2 + 0.24 * go + j.lean)) * w; if (j.t >= all + 0.3) finish();
   }
 
   // ── each frame ──

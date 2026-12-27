@@ -14,7 +14,7 @@ import { makeKnock } from './knock.js?v=1';
 import { makeCot, loadDanger } from './cot.js?v=1';
 import { makeLeft } from './leftpack.js?v=2';
 import { makeBigOne } from './bigone.js?v=1';
-import { PACK } from './quality.js?v=13';
+import { PACK } from './quality.js?v=14';
 import { makeHunted } from './hunted.js?v=2';
 import { makeHurtPose } from './hurtpose.js?v=2';
 

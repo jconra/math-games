@@ -1,6 +1,6 @@
 // What your partner may take and where they stand (src/jobrules.js), and what can be asked (src/rules_orders.js).
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { choose, watchSpots, tripsFor, sheetAt, pour, lentOut, inTheWayOf, huntersAt } from '../src/jobrules.js?v=2'; import { ORDERS, isDark } from '../src/rules_orders.js?v=1'; import { RULES } from '../src/rules.js?v=10'; import { ITEMS } from '../src/goods.js?v=4'; import { store, add, count, room } from '../../labs/holo-ui/logic.js?v=8'; import { LINE_NAMES } from '../src/sounds.js?v=12';
+import { choose, watchSpots, tripsFor, sheetAt, pour, lentOut, inTheWayOf, huntersAt, hurtOf } from '../src/jobrules.js?v=3'; import { ORDERS, isDark } from '../src/rules_orders.js?v=2'; import { RULES } from '../src/rules.js?v=10'; import { ITEMS } from '../src/goods.js?v=4'; import { store, add, count, room } from '../../labs/holo-ui/logic.js?v=8'; import { LINE_NAMES } from '../src/sounds.js?v=13';
 const T = (id, x, z, more) => ({ id, x, z, r: 0.3, ...more }), at = { from: [0, 0], home: [0, 0] };
 test('the nearest right thing, and of two as near the one nearer home', () => { assert.equal(choose([T('a', 9, 0), T('b', 5, 0), T('c', 0, 7)], at).id, 'b'); assert.equal(choose([T('a', 10, 0), T('b', -10, 0)], { from: [0, 0], home: [-20, 0] }).id, 'b'); assert.equal(choose([], at), null); });
 test('never one too far from the work, one that was given up, or one an animal is at', () => {
@@ -35,4 +35,9 @@ test('told to wait where a crate is to rise, or on the line of your fence, they 
 test('hunters at the base: told by what danger.js really hands back, under the names it has', () => {
   assert.equal(huntersAt({}), false); assert.equal(huntersAt({ danger: { near: false } }), false); assert.equal(huntersAt({ danger: { near: true } }), true);
   const src = readFileSync(new URL('../src/danger.js', import.meta.url), 'utf8'), S = src.slice(src.indexOf('const S = {')); for (const has of [/\bget near\(\)/, /\bget holds\(\)/, /\bmate,/]) assert.match(S, has); for (const f of ['orders', 'jobs', 'jobrules']) for (const [, name] of readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8').matchAll(/\bdanger\?\.(\w+)/g)) assert.ok(['near', 'holds', 'mate'].includes(name), f + '.js asks danger.js for ' + name);
+});
+test('hurt: the marker over them says so, whatever they had been asked', () => {
+  assert.equal(hurtOf({}), false); assert.equal(hurtOf({ danger: { mate: { down: false } } }), false); assert.equal(hurtOf({ danger: { mate: { down: true } } }), true); assert.equal(ORDERS.doing.hurt, 'Hurt');
+  // (orders.js draws, so it is read here, not run: hurt comes before everything else they could say, and it is shown from afar)
+  const src = readFileSync(new URL('../src/orders.js', import.meta.url), 'utf8'); assert.match(src, /get doing\(\) \{ return hurtOf\(G\.of\) \? R\.doing\.hurt :/); assert.match(src, /get speaks\(\) \{ return hurtOf\(G\.of\) \|\|/);
 });

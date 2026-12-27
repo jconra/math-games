@@ -1,7 +1,7 @@
 // The stations' questions (src/stationsum.js): true, at the child's step, four answers with one right, Help that comes to it and never says it: node --test mathozoic-island/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { askBuild, askBatch, holds } from '../src/stationsum.js?v=3';
+import { askBuild, askBatch, holds } from '../src/stationsum.js?v=4';
 import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=4';
 import { many, much, list } from '../src/say.js?v=3';
 

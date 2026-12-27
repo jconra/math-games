@@ -3,17 +3,17 @@
 // after you: aimsum.js. What a hit does is the simulation's (isle.hit). A small animal brought down is food: hunted.js. The ballista: ballista.js. Every number: rules_weapons.js. Not on Friendly: there nothing is aimed at anybody.
 // For others, at G.of.weapons:   aiming   up and aimed just now      charge   { left, most } shots in the gauss gun, or null      fill()   filled at the power board      stop()   put it away
 import * as THREE from 'three';
-import { WEAPONS, STAB, GAUSS, AIM, STUCK, TRAIL, LOUD, BALLISTA } from './rules_weapons.js?v=1';
-import { makeWield } from './wield.js?v=1';
+import { WEAPONS, STAB, GAUSS, AIM, STUCK, TRAIL, LOUD, BALLISTA } from './rules_weapons.js?v=2';
+import { makeWield } from './wield.js?v=2';
 import { makeSight } from './sight.js?v=1';
-import { makeStuck } from './stuck.js?v=1';
-import { makeBallista } from './ballista.js?v=1';
-import { lead, aimedAt, hidden, fallAt, launch, step } from './flight.js?v=1';
-import { ask } from './aimsum.js?v=1';
-import './aimpics.js?v=1';
+import { makeStuck } from './stuck.js?v=2';
+import { makeBallista } from './ballista.js?v=3';
+import { lead, aimedAt, hidden, fallAt, launch, step } from './flight.js?v=2';
+import { ask } from './aimsum.js?v=3';
+import './aimpics.js?v=2';
 import { CAM } from '../../pi-nebula/src/chase.js';
 import { VIEW } from './view.js?v=4';
-import { ARROWS } from './quality.js?v=13';
+import { ARROWS } from './quality.js?v=14';
 import { UNOFFERED } from './batch.js?v=3';
 import { toolMesh } from '../../labs/holo-ui/figure.js?v=3';
 import { hisTool, askHis } from '../../labs/holo-ui/histools.js?v=1';
@@ -58,7 +58,7 @@ export async function make(G) {
   addEventListener('mouseup', (e) => { if (e.button === 2) held = false; }); addEventListener('blur', () => { held = false; thumb = null; });
   input.onPick((p) => { const r = canvas.getBoundingClientRect(), x = p.x - r.left, y = p.y - r.top, i = sight.over(x, y); if (i >= 0) { pick(sight.list[i]); return; } if (held || frees > 0 || carry.hand !== 'spear' || gather.near || gather.job || carry.open || gather.ask.isOpen || !mayAim()) return; if (p.touch && !ahead(4.2)) return; stab(); });
   const btn = document.createElement('button'), off = document.createElement('button'); btn.className = off.className = 'mi-eyes'; btn.id = 'aim'; off.id = 'aimoff'; btn.innerHTML = EYES; off.innerHTML = CROSS; btn.setAttribute('aria-label', 'Hold to aim, lift to let go'); off.setAttribute('aria-label', 'Put it away'); btn.hidden = off.hidden = true;
-  btn.style.cssText = 'bottom:calc(146px + env(safe-area-inset-bottom));touch-action:none'; off.style.cssText = 'bottom:calc(150px + env(safe-area-inset-bottom));right:calc(92px + env(safe-area-inset-right));width:46px;height:46px;pointer-events:none;opacity:.8'; document.body.append(btn, off);
+  /* (left of the bag and the eye: above them is the small map) */ btn.style.cssText = 'bottom:calc(50px + env(safe-area-inset-bottom));right:calc(82px + env(safe-area-inset-right));touch-action:none'; off.style.cssText = 'bottom:calc(54px + env(safe-area-inset-bottom));right:calc(160px + env(safe-area-inset-right));width:46px;height:46px;pointer-events:none;opacity:.8'; document.body.append(btn, off);
   btn.addEventListener('pointerdown', (e) => { e.preventDefault(); if (ball.job) { ball.fire(); return; } input.touch = true; try { btn.setPointerCapture(e.pointerId); } catch (_) { /* gone already */ } thumb = { id: e.pointerId, t: 0, x: e.clientX, y: e.clientY, on: false, far: 0 }; });
   btn.addEventListener('pointermove', (e) => { const q = thumb; if (!q || q.id !== e.pointerId) return; const was = { dx: e.clientX - q.x, dy: e.clientY - q.y }, { dx, dy } = G.own?.turned?.(was) || was /* (as fast, and the way up, as the settings say) */; q.x = e.clientX; q.y = e.clientY; q.far += Math.hypot(was.dx, was.dy); if (view.own) { view.yaw = wrap(view.yaw - dx * VIEW.turn); view.pitch = clamp(view.pitch - dy * VIEW.tilt, VIEW.down, VIEW.up); } else { view.yaw = wrap(view.yaw - dx * CAM.turn); view.chase.pitch = clamp(view.chase.pitch + dy * CAM.tilt, CAM.pitchMin, CAM.pitchMax); } input.lookedAt = performance.now(); });
   const lifted = (e) => {
@@ -91,7 +91,7 @@ export async function make(G) {
 
   // ---- let go ---- (the spear's and the gauss gun's sounds begin with the arm and the hum, before it goes: `before` plays them)
   function said(what) {
-    if (what === 'nock' || what === 'ready') return; if (what === 'bolt') { sounds.play('switch', { at: hand(), k: 0.5 }); return; } /* (borrowed) */ if (what === 'reach') { reached(); return; } if (what !== 'loose') return; const w = weapon(); if (!w) return; const P = T.aim, d = Math.max(4, T.d ?? 40), up = T.right ? fallAt(w.per, d) : 0, m = W.muzzle(new THREE.Vector3());
+    if (what === 'nock' || what === 'ready') return; if (what === 'bolt') { sounds.play('rifle bolt', { at: hand() }); return; } if (what === 'reach') { reached(); return; } if (what !== 'loose') return; const w = weapon(); if (!w) return; const P = T.aim, d = Math.max(4, T.d ?? 40), up = T.right ? fallAt(w.per, d) : 0, m = W.muzzle(new THREE.Vector3());
     if (w.ammo) spend(w.ammo); else if (w.charge) { charge = Math.max(0, charge - 1); G.saved(); }
     if (!w.thrown && w.way !== 'gauss') sounds.play(w.sound, { at: m }); if (w.way === 'rifle' || w.way === 'gauss') { spark(m, w.way === 'gauss'); view.chase.pitch -= 0.03; if (view.own) view.pitch += 0.03; for (const a of isle.near(me.pos.x, me.pos.z, LOUD[w.way], 'animals').animals) if (!a.meat && !yours(a.id)) isle.scareOff(a.id, { x: me.pos.x, z: me.pos.z }, 'shot', 25); }
     const on = w.per ? lead(T.animal, d, w.per, AIM.ahead) : [0, 0]; K.shoot({ from: m.toArray(), at: [P.x + on[0], P.y + up, P.z + on[1]], per: w.per, d, speed: w.per ? 0 : 420, id: w.thrown ? 'spear' : w.sticks || null, thick: w.thick, fast: !w.sticks && !w.thrown, not: (a) => !!yours(a.id), on: (h) => { if (w.lands) sounds.play(w.lands, { at: V.fromArray(h.at).clone() }); else if (h.what !== 'water') puff(h.at); if (h.what === 'animal') struck(h, { harm: w.harm, push: w.way === 'gauss' ? 1 : 0 }); } });
@@ -147,7 +147,7 @@ export async function make(G) {
       dtNow = dt; T.ran = true; T.pushed = push; if (ball.job) return null; if (mine() && (push || threat())) { drop(); over(); } if (W && W.cur === 'ballista' && W.k > 0) { W.way = null; W.walks = true; W.step(dt); T.fresh = true; return null; }
       if (thumb && !thumb.on && (thumb.t += dt) >= AIM.touch && mayAim()) { thumb.on = true; frees = 0; } if (frees > 0) frees -= dt; if (pending > 0) pending -= dt;
       const stabbing = W && W.act?.id === 'thrust', ok = mayAim() && !wantHand, want = ok && (held || thumb?.on || frees > 0 || mine() || (W && W.act)); if (!want && !W) return null; if (!W && !want) return null; wield();
-      const w = weapon(); if (!stabbing) W.way = want && w && !(T.threw) ? w.way : null; if (W.way === 'bow') W.arrows = count(carry.inv, 'arrow'); if (!W.way && !W.act && W.k <= 0) { T.fresh = true; return null; }
+      const w = weapon(); if (!stabbing) W.way = want && w && !(T.threw) ? w.way : null; W.own = !!view.own; if (W.way === 'bow') W.arrows = count(carry.inv, 'arrow'); if (!W.way && !W.act && W.k <= 0) { T.fresh = true; return null; }
       const move = out.move, a = me.pos; if (stabbing || W.cur === 'thrust') { T.yaw = T.fresh ? T.stab : wrap(T.yaw + wrap(T.stab - T.yaw) * (1 - Math.exp(-dt * 16))); T.fresh = false; if (T.into) T.down = T.into.down; T.pitch = T.down ?? -0.04; } else if (w && carry.hand) look(); W.look(T.yaw, T.pitch);
       if (pending > 0 && W.k > 0.6 && !shots() && !W.act && !mine() && w) { T.word = w.ammo === 'arrow' ? 'No arrows' : w.ammo ? 'No cartridges' : 'Empty: fill it at the power board'; T.wordFor = 1.8; pending = 0; }
       if (pending > 0 && W.steady && !mine()) { const word = no(); if (word) { T.word = word; T.wordFor = 1.6; pending = 0; } else { pending = 0; W.loose(); if (w.way === 'gauss') sounds.play('gauss', { at: hand() }); if (w.thrown) sounds.play('spear', { at: hand() }); } }
