@@ -1,6 +1,6 @@
 // A gate and who is in its way (src/gates.js): it never shuts through you, your partner or an animal; it waits, and shuts by itself when they are clear.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { makeGates, roundsOf } from '../src/gates.js'; import { makeFencing } from '../../labs/dino/fencing.js?v=8'; import { LOGS, logsIn, GATE } from '../../labs/dino/fence.js?v=6'; import { FENCES } from '../src/rules_things.js';
+import { makeGates, roundsOf } from '../src/gates.js'; import { makeFencing } from '../../labs/dino/fencing.js?v=9'; import { LOGS, logsIn, GATE } from '../../labs/dino/fence.js?v=6'; import { FENCES } from '../src/rules_things.js';
 const L = { world: 400 }, land = { heightAt: () => 5, waterDepthAt: () => 0 }, none = () => ({ trunks: [], animals: [], boulders: [], pieces: [], stumps: [], fallen: [] });
 // (a line along x from 0 to 20 with a gate two pieces wide from 8 to 12)
 function yard() {

@@ -30,13 +30,15 @@ import { met } from './way.js?v=2';
 import { lightOf, rising, footOn } from './glow.js?v=3';
 import { makePlacing } from './placing.js?v=5';
 import { makeStation } from './station.js?v=7';
-import { joinWorks } from './works.js?v=6';
-import { joinCrates } from './crates.js?v=5';
+import { joinWorks } from './works.js?v=7';
+import { joinCrates } from './crates.js?v=6';
 import { KINDS } from './kinds.js?v=3';
 import { going, sleptOn } from './batch.js?v=5';
 import { joinTrough } from './trough.js?v=5';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), sum = (o) => Object.values(o).reduce((s, n) => s + n, 0), NONE = { x: 0, y: 0, mag: 0 }, CLEAR = 0.62, LANDS = { wood: 'log set', board: 'log set', stick: 'log set', stone: 'stone laid', rock: 'stone laid', rope: 'vine wound', vine: 'vine wound' };
+// WHAT ELSE STANDS THERE, for one that is to be placed: every station's own footprint, standing or still light (but `not`, the one being moved), and whatever solid is none of theirs: an old skeleton (oldbones.js)
+export const besides = (recs, solid, foot, not = null) => [...[...recs.values()].filter((b) => b.K && b.id !== not).map((b) => foot(b.K, b)), ...solid.filter((b) => !recs.has(b.id))];
 export async function make(G) {
   const { scene, camera, renderer, isle, carry, gather, sounds, me, partner, view, ways, input, lab } = G, kinds = new Map(), recs = new Map(), V = new THREE.Vector3(), play = (n, v) => sounds.play(n, v ? { at: v } : {}), floor = (x, z) => isle.heightAt(x, z), mine = () => [me.pos.x, me.pos.z]; let next = 1, J = null, S = null;
   const saved = () => G.saved(), oops = (what, e) => { console.error(e); G.oops?.(`${what}: ${e.message || e}`); };
@@ -73,9 +75,9 @@ export async function make(G) {
   const near = (b, r) => Math.hypot(b.x - me.pos.x, b.z - me.pos.z) < r;
 
   // ── placed, moved, taken away ── (placing.js, from above)
-  const others = (not) => [...recs.values()].filter((b) => b.K && b.id !== not).map((b) => foot(b.K, b));
+  const others = (not) => besides(recs, isle.build.list(), foot, not);
   // why it cannot stand there: the island's reasons, a fence drawn across it, and the kind's own; [] if it can
-  function can(k, x, z, turn, not = null) { const K = kinds.get(k), b = { id: not || 'new', x, z, turn }, q = foot(K, b), r = isle.build.can(q, others(not)), why = r.why.filter((w) => !K.allows?.includes(w)); for (const p of G.base.plans.all()) if (!p.off && !why.includes('fence')) { const n = Math.ceil(Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]) / 0.25); for (let i = 0; i <= n; i++) if (apart(q, p.a[0] + (p.b[0] - p.a[0]) * i / n, p.a[1] + (p.b[1] - p.a[1]) * i / n) < 0.25) { why.push('fence'); break; } } const own = K.can?.(q, not); if (own) why.push({ say: own }); for (const p of isle.planted?.near(x, z, 3) || []) if (apart(q, p.x, p.z) < (p.what === 'bush' ? 0.7 : 0.9)) { why.push({ say: `A ${p.what} grows there` }); break; } return { ok: !why.length, why, ids: r.ids || [] }; }
+  function can(k, x, z, turn, not = null) { const K = kinds.get(k), b = { id: not || 'new', x, z, turn }, q = foot(K, b), r = isle.build.can(q, others(not)), why = r.why.filter((w) => !K.allows?.includes(w)).map((w) => (w === 'building' && r.ids.some((id) => String(id).startsWith('bones ')) && !r.ids.some((id) => recs.has(id)) ? { say: 'Old bones lie there' } : w)); for (const p of G.base.plans.all()) if (!p.off && !why.includes('fence')) { const n = Math.ceil(Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]) / 0.25); for (let i = 0; i <= n; i++) if (apart(q, p.a[0] + (p.b[0] - p.a[0]) * i / n, p.a[1] + (p.b[1] - p.a[1]) * i / n) < 0.25) { why.push('fence'); break; } } const own = K.can?.(q, not); if (own) why.push({ say: own }); if (G.of.ropes?.bridge?.meets(q)) why.push({ say: 'The rope bridge is there' }); for (const p of isle.planted?.near(x, z, 3) || []) if (apart(q, p.x, p.z) < (p.what === 'bush' ? 0.7 : 0.9)) { why.push({ say: `A ${p.what} grows there` }); break; } return { ok: !why.length, why, ids: r.ids || [] }; }
   function place(k, x, z, turn) { if (!can(k, x, z, turn).ok) return null; const b = rec({ id: 'b' + next++, kind: k, x, z, turn }); dress(b); saved(); return b; }
   function move(b, x, z, turn) { if (b.built || !can(b.kind, x, z, turn, b.id).ok) return false; undress(b); moved(b, { x, z, turn }); dress(b); saved(); return true; }
   // (light: what is in it comes back. Built: all it took, and what lies in it; or the reason why not yet, in words)

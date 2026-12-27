@@ -20,7 +20,13 @@ export const INCUBATOR = {
   // the warmer end and the cooler end of what an egg of a kind likes, °F either side: one gives a girl, the other a boy. So it is with crocodiles and turtles today, whose eggs have no sex until the warmth of the nest gives it; of
   // dinosaurs nobody knows
   either: 2,
+  // how damp the air by the eggs is, percent: where the dial stands as an egg is laid in, how far a press moves it, its two ends. Wrong, it harms nothing: the egg takes longer, the further off the longer, down to
+  // `slow` of its pace when it is `far` percent off or more
+  damp: { start: 50, press: 5, least: 20, most: 90, slow: 0.5, far: 30 },
 };
+// HOW DAMP AN EGG OF EACH KIND LIKES IT, percent. STAND-INS, none of them known: river and forest country damper, hill and dry open country drier. What each was gone by: long-necks' shells are full of pores, as those of
+// eggs buried in damp ground are today; duckbills built bowls of mud; the egg thieves' nests are found in what was a desert. None is where the dial stands at first: each has to be set
+export const DAMP = { horned: 60, duckbill: 70, runner: 40, domehead: 35, clubtail: 40, plateback: 65, eggthief: 30, longneck: 75, raptor: 55 };
 export const BABY = {
   // a baby is a baby (it keeps at your heels, and its own small model is drawn) until it is this share of a grown one's length (labs/dino/models.js BABY_UNDER)
   under: 0.58,

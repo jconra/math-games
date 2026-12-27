@@ -1,7 +1,7 @@
 // The fence's own question (src/fencesum.js): its numbers are the real fence's, its right answer is right, each wrong one says why, Help comes to the answer, no question is asked of a fence twice, its words
 // fit the card, and the panel keeps to itself what is being asked.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { ask, kindOf, hides, sidesOf, leftOf, lacksOf } from '../src/fencesum.js'; import { makePlans, eachOf } from '../src/plans.js?v=6'; import { sides, long } from '../../labs/holo-ui/logic.js?v=9'; import { RULES } from '../src/rules.js?v=11'; import { makeFencing } from '../../labs/dino/fencing.js?v=8'; import { flow } from '../../labs/holo-ui/askpics.js?v=4'; import { has } from '../../labs/holo-ui/type.js?v=3';
+import { ask, kindOf, hides, sidesOf, leftOf, lacksOf } from '../src/fencesum.js'; import { makePlans, eachOf } from '../src/plans.js?v=6'; import { sides, long } from '../../labs/holo-ui/logic.js?v=9'; import { RULES } from '../src/rules.js?v=11'; import { makeFencing } from '../../labs/dino/fencing.js?v=9'; import { flow } from '../../labs/holo-ui/askpics.js?v=4'; import { has } from '../../labs/holo-ui/type.js?v=3';
 
 const isle = () => makeFencing({ L: { world: 4000 }, saved: null, clearing: { x: 200, z: 200, r: 12.5 }, near: () => ({ trunks: [], boulders: [], pieces: [], fallen: [], stumps: [] }), heightAt: () => 5, waterDepthAt: () => 0, post() {}, draw: async () => ({ recs: new Map(), stand() {}, fall() {}, swing() {}, change() {}, setFine() {}, setFull() {} }) }).api;
 const planOf = (points, closed, look = null) => { const P = makePlans({ fence: isle(), lab: { x: 200, z: 200, r: 12.5, door: [200, 217] } }); if (look) P.choose(look); for (const p of points) P.click(p); if (closed) P.click(points[0]); return P; }, runOf = (...a) => planOf(...a).runs[0];
@@ -33,13 +33,13 @@ test('each load is asked about what is still to build, and nothing twice, till t
     assert.ok(asked >= Math.min(loads, 2), `${name}, ${grade}: ${asked} of ${loads} loads asked`); assert.equal(ask(R, { grade }), null);
   }
 });
-test('the logs of a length are his sum: each 2 metres takes so many, and it is what the fence truly takes', () => {
-  const q = ask(ring, { kind: 'logs' }); assert.match(q.text, /40 metres .* Each 2 metres takes 3 logs/); assert.equal(q.right, 60); assert.equal(q.right, planOf(...SHAPES.ring).need().logs); const s = ask(runOf(...SHAPES.ring, 'stone'), { kind: 'logs' }); assert.match(s.text, /takes 3 big stones/); assert.equal(s.unit, 'big stones');
-  const R = runOf(...SHAPES.ring); R.asked.push('wood:40'); const b = ask(R, { kind: 'logs', wood: 26 }); assert.match(b.text, /How many metres will 24 logs build/); assert.equal(b.right, 16);
+test('the logs of a length are his sum: each 2 meters takes so many, and it is what the fence truly takes', () => {
+  const q = ask(ring, { kind: 'logs' }); assert.match(q.text, /40 meters .* Each 2 meters takes 3 logs/); assert.equal(q.right, 60); assert.equal(q.right, planOf(...SHAPES.ring).need().logs); const s = ask(runOf(...SHAPES.ring, 'stone'), { kind: 'logs' }); assert.match(s.text, /takes 3 big stones/); assert.equal(s.unit, 'big stones');
+  const R = runOf(...SHAPES.ring); R.asked.push('wood:40'); const b = ask(R, { kind: 'logs', wood: 26 }); assert.match(b.text, /How many meters will 24 logs build/); assert.equal(b.right, 16);
 });
 // (a wrong answer is told what it truly is: on a side of 10 m the answer 10 is the metres, and "one every metre" would be 11)
 test('what a wrong answer is told is true of it, and nobody who adds metres is told to count', () => {
-  let metres = 0; for (const R of [line, bent, runOf(...SHAPES.line, 'stone')]) for (let i = 0; i < 40; i++) { const q = ask(R, { kind: 'length', n: i % R.pieces.length, rand: () => (i * 0.37 + 0.11) % 1 }), M = +q.lines[0].match(/^(\d+) m /)[1]; q.answers.forEach((a, k) => { const why = q.whys[k]; if (why && /one every metre/.test(why)) assert.equal(a, M + 1); if (why && a === M) { assert.match(why, /metres/); metres++; } }); } assert.ok(metres > 0);
+  let metres = 0; for (const R of [line, bent, runOf(...SHAPES.line, 'stone')]) for (let i = 0; i < 40; i++) { const q = ask(R, { kind: 'length', n: i % R.pieces.length, rand: () => (i * 0.37 + 0.11) % 1 }), M = +q.lines[0].match(/^(\d+) m /)[1]; q.answers.forEach((a, k) => { const why = q.whys[k]; if (why && /one every meter/.test(why)) assert.equal(a, M + 1); if (why && a === M) { assert.match(why, /meters/); metres++; } }); } assert.ok(metres > 0);
   for (const [, R] of all()) for (const kind of ['two', 'all']) { const q = ask(R, { kind }); if (q) for (const w of q.whys) assert.ok(!w || !/count/i.test(w), w); }
 });
 test('a fence of rails that is gone on with is asked about too, never about logs it does not take', () => { const R = runOf(...SHAPES.ring); for (const p of R.pieces) p.look = 'rails'; for (const g of [0, 10, 20, 30, 70]) { const q = ask(R, { grade: g }); assert.ok(q && q.id !== 'logs', String(g)); } });
@@ -49,5 +49,5 @@ test('the panel keeps back the number that is asked, till it is answered', () =>
 test('what is missing is said where the fence stands: all it still wants, less what you carry; and never the very number the question asks', () => {
   const R = runOf(...SHAPES.line), o = { cost: { id: 'wood', n: 3 }, owes: { wood: 15 }, have: 1, math: false }; assert.equal(lacksOf(R, o), '14 more logs to finish it'); assert.equal(lacksOf(R, { ...o, owes: { wood: 3 }, have: 2 }), '1 more log to finish it');
   assert.equal(lacksOf(R, { ...o, cost: { id: 'rock', n: 6 }, bays: 2, owes: { rock: 9 } }), '8 more big stones to finish it');
-  let kept = 0; for (const [name, Q] of all()) for (let g = 0; g <= 80; g += 4) { const t = lacksOf(Q, { ...o, bays: 1, grade: g, math: true }), secret = hides([Q], g, 0).has('logs'); if (secret) { kept++; assert.equal(t, '2 metres takes 3 logs', name); } else assert.equal(t, '14 more logs to finish it', name); } assert.ok(kept > 0);
+  let kept = 0; for (const [name, Q] of all()) for (let g = 0; g <= 80; g += 4) { const t = lacksOf(Q, { ...o, bays: 1, grade: g, math: true }), secret = hides([Q], g, 0).has('logs'); if (secret) { kept++; assert.equal(t, '2 meters takes 3 logs', name); } else assert.equal(t, '14 more logs to finish it', name); } assert.ok(kept > 0);
 });

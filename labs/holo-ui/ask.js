@@ -22,10 +22,10 @@
 // come one after another by themselves, each picture counting itself up; every step stays as a line, and pressing a line shows
 // that step again. The last step is left at "= ?": the answer is picked on the card, which stays in reach under it.
 import * as THREE from 'three';
-import { Panel, keepIn } from './holo.js?v=6';
+import { Panel, keepIn } from './holo.js?v=7';
 import { drawFrame, drawButton, outline, glow, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=3';
-import { pxAt } from './prompt.js?v=6';
+import { pxAt } from './prompt.js?v=7';
 import { drawPic, onCard, heightOf, isWide, beside, flow } from './askpics.js?v=4';
 import { hangBeside, ringBeside } from './logic.js?v=9';
 
@@ -51,10 +51,12 @@ export function makeAsk(parent) {
     L.answers = y; y += 40 * 2 + 10; L.foot = y + 5; L.h = y + 54; L.w = W0; if (two) { L.w = W0 + 10 + SIDE + 14; L.h = Math.max(L.h, L.help.h + 28); L.help.pic = Math.min(200, L.help.pic + L.h - 28 - L.help.h); L.help.h = L.h - 28; } return L;
   }
   function relay() { plan = layout(); if (Math.abs(card.w - plan.w) > 0.5 || Math.abs(card.h - plan.h) > 0.5) card.size(plan.w, plan.h); card.dirty = true; }
+  // (a small thing to press: by thumb on a phone on its side it answers a little round itself too, LEAST times 40 points each way; left and up: how much of that goes there)
+  const press = (C, id, x, y, w, h, left, up, what) => { if (!touch || !wideWay) return C.hit(id, x, y, w, h, what); const W = Math.max(40, w), H = Math.max(40, h); return C.hit(id, x - (W - w ? left : 0), y - (H - h ? Math.min(up, H - h) : 0), W, H, what); };
   const cross = (g, x, y, hot) => { g.beginPath(); g.moveTo(x - 6, y - 6); g.lineTo(x + 6, y + 6); g.moveTo(x + 6, y - 6); g.lineTo(x - 6, y + 6); glow(g, 1.3, hot ? '#ffffff' : INK.soft, 0.6); };
   function drawCard(g, C) {
     if (!J || !J.q) return; const q = J.q, L = plan, w = L.w, h = L.h; drawFrame(g, 0, 0, w, h, { cut: [20, 12, 20, 12], steps: { top: [[20, 160, 7]], right: [[-150, -50, 6]], bottom: [[-140, -26, 6]], left: [[70, 130, 5]] }, lit: ['top0', 'right0', 'left0'], film: 0.78 });
-    write(g, q.title, PAD, 32, 14, { colour: INK.hot }); cross(g, W0 - 25, 24, C.hit('shut', W0 - 44, 5, 38, 38, { act: 'shut' }));
+    write(g, q.title, PAD, 32, 14, { colour: INK.hot }); cross(g, W0 - 25, 24, press(C, 'shut', W0 - 44, 5, 38, 38, 4, 3, { act: 'shut' }));
     for (const [t, y, ask] of L.words) write(g, t, PAD, y, ask ? L.S + 0.8 : L.S, { colour: ask ? '#ffffff' : INK.text, weight: ask ? 1.1 : 1 }); if (L.box) drawPic(g, onCard(q.pic), ...L.box);
     if (help) drawHelp(g, C, L.help);
     // four answers, their keys outside them (a thumb has no keys)
@@ -63,18 +65,18 @@ export function makeAsk(parent) {
       if (yes) { g.beginPath(); outline(x - 2, y - 2, bw + 4, 44, { cut: [13, 0, 13, 0] }).forEach((p, j) => (j ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); g.fillStyle = 'rgba(190, 236, 255, 0.9)'; g.fill(); glow(g, 2.4, '#ffffff', 1.3); } else drawButton(g, x, y, bw, 40, bad ? 'off' : hot ? 'hot' : '');
       const n = String(v); write(g, n, x + bw / 2, y + 28, 17, { align: 'center', colour: yes ? '#06304f' : bad ? INK.dim : '#ffffff', weight: 1.1 }); if (bad) { const k = widthOf(n, 17) / 2 + 7; g.beginPath(); g.moveTo(x + bw / 2 - k, y + 32); g.lineTo(x + bw / 2 + k, y + 9); glow(g, 1.2, INK.soft, 0.4); } });          // (struck through on a slant: level, a 1 read as a plus sign)
     // what was wrong with the last one, in a line; and Help, which glows a little once it might be wanted
-    const hw = 78, hx = W0 - PAD - hw - (touch ? 0 : 20), fy = L.foot + 2, near = !help && (picks > 0 || age > STUCK) && won < 0, hh = C.hit('help', hx - 4, fy - 2, hw + 8, 38, { act: 'help' }), why = won >= 0 ? 'Yes!' : last >= 0 ? q.whys[last] || 'Not that one. Try again.' : ''; let S = 10.8, lines = flow(why, S, hx - PAD - 12); if (lines.length > 2) { S = 9.6; lines = flow(why, S, hx - PAD - 10); } lines.forEach((t, i) => write(g, t, PAD, fy + (lines.length > 1 ? 13 : 21) + i * S * 1.65, S, { colour: INK.hot }));
+    const hw = 78, hx = W0 - PAD - hw - (touch ? 0 : 20), fy = L.foot + 2, near = !help && (picks > 0 || age > STUCK) && won < 0, hh = press(C, 'help', hx - 4, fy - 2, hw + 8, 38, 0, 2, { act: 'help' }), why = won >= 0 ? 'Yes!' : last >= 0 ? q.whys[last] || 'Not that one. Try again.' : ''; let S = 10.8, lines = flow(why, S, hx - PAD - 12); if (lines.length > 2) { S = 9.6; lines = flow(why, S, hx - PAD - 10); } lines.forEach((t, i) => write(g, t, PAD, fy + (lines.length > 1 ? 13 : 21) + i * S * 1.65, S, { colour: INK.hot }));
     if (near) { g.save(); g.beginPath(); outline(hx - 3, fy - 3, hw + 6, 38, { cut: [13, 0, 13, 0] }).forEach((p, j) => (j ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); g.fillStyle = 'rgba(110, 200, 255, 0.35)'; g.fill(); glow(g, 2.2, '#bfe9ff', 1.4); g.restore(); } drawButton(g, hx, fy, hw, 32, hh || help ? 'hot' : ''); write(g, 'Help', hx + hw / 2, fy + 22, 12.5, { align: 'center', colour: INK.hot }); if (!touch) write(g, 'H', hx + hw + 9, fy + 21, 11, { colour: INK.soft });
   }
   function drawHelp(g, C, B) {
     const H = help, steps = J.q.help, X = B.x + 15; g.save(); drawFrame(g, B.x, B.y, B.w, B.h, { cut: [10, 10, 10, 10], steps: { top: [[-110, -34, 4]] }, lit: ['top0'], inner: 0, film: 0.34, line: 1.1, grid: 0 }); g.restore(); let y = B.y + 21;
-    if (tell?.up) { tell.draw(g, C, B); cross(g, B.x + B.w - 18, B.y + 18, C.hit('untell', B.x + B.w - 36, B.y + 1, 34, 34, { act: 'untell', tell: true })); return; }
+    if (tell?.up) { tell.draw(g, C, B); cross(g, B.x + B.w - 18, B.y + 18, press(C, 'untell', B.x + B.w - 36, B.y + 1, 34, 34, 1, 3, { act: 'untell', tell: true })); return; }
     steps.forEach((s, i) => {
       if (i > H.top) return; const now = i === H.i, y0 = y - 14; if (!now) { const hot = C.hit('step:' + i, B.x + 4, y0, B.w - (i ? 8 : 40), 18, { step: i }); write(g, s.sum, X, y, 10.8, { colour: hot ? '#ffffff' : INK.soft }); y += 18; return; }
       for (const t of flow(s.say, 10.8, B.tw - (i ? 0 : 22))) { write(g, t, X, y, 10.8, { colour: INK.text }); y += 18; } write(g, s.sum, X, y + 4, 13.5, { colour: '#ffffff', weight: 1.12 }); y += 24; });
     // (the picture: pressed, it hurries on)
-    const s = steps[H.i], foot = tell ? FOOT : 0, py = B.y + B.h - B.pic - 10 - foot; if (tell) { const hot = C.hit('tell', B.x + 6, B.y + B.h - foot - 14, B.w - 12, foot + 12, { act: 'tell', tell: true }); write(g, tell.line, X, B.y + B.h - 11, 9.5, { colour: hot ? '#ffffff' : INK.soft }); } C.hit('pic', B.x + 6, py, B.w - 12, B.pic, { act: 'on' }); const at = drawPic(g, s.pic, B.x + 14, py, B.w - 28, B.pic, H.k); if (s.pic.type === 'board' && s.says) beside(g, s.says[H.k - 1], at, py + B.pic / 2 - 6, B.x + B.w - 16 - at);
-    cross(g, B.x + B.w - 18, B.y + 18, C.hit('unhelp', B.x + B.w - 36, B.y + 1, 34, 34, { act: 'unhelp' }));
+    const s = steps[H.i], foot = tell ? FOOT : 0, py = B.y + B.h - B.pic - 10 - foot; if (tell) { const hot = press(C, 'tell', B.x + 6, B.y + B.h - foot - 14, B.w - 12, foot + 12, 0, 0, { act: 'tell', tell: true }); write(g, tell.line, X, B.y + B.h - 11, 9.5, { colour: hot ? '#ffffff' : INK.soft }); } C.hit('pic', B.x + 6, py, B.w - 12, B.pic, { act: 'on' }); const at = drawPic(g, s.pic, B.x + 14, py, B.w - 28, B.pic, H.k); if (s.pic.type === 'board' && s.says) beside(g, s.says[H.k - 1], at, py + B.pic / 2 - 6, B.x + B.w - 16 - at);
+    cross(g, B.x + B.w - 18, B.y + 18, press(C, 'unhelp', B.x + B.w - 36, B.y + 1, 34, 34, 1, 3, { act: 'unhelp' }));
   }
 
   // ── the ring ── ticks lit as it fills, and in it the count, or the key to hold
@@ -102,6 +104,8 @@ export function makeAsk(parent) {
     near.copy(C.group.position).applyMatrix4(camera.matrixWorldInverse); if (near.z > -0.2) return; const hh = -near.z * Math.tan(camera.fov * Math.PI / 360), hw = hh * camera.aspect, m = 10 * 2 * hh / H, x = hw - (C.w / 2) * s - m, hi = hh - top * 2 * hh / H - (C.h / 2) * s - m * 0.6, lo = -hh + foot * 2 * hh / H + (C.h / 2) * s; if (Math.abs(near.x) > hw * 1.6) return;
     const nx = Math.max(-x, Math.min(x, near.x)), ny = hi < lo ? (hi + lo) / 2 : Math.max(lo, Math.min(hi, near.y)); C.group.position.addScaledVector(R.set(1, 0, 0).applyQuaternion(camera.quaternion), nx - near.x).addScaledVector(U.set(0, 1, 0).applyQuaternion(camera.quaternion), ny - near.y);
   }
+  // (by thumb on a phone on its side it is never made so small to stand clear of you that an answer is under a thumb's 44 points or a word under 9: there it may cover some of you while you answer)
+  const LEAST = 1.1;
   // (beside the thing and whoever works at it, over neither: how far from the thing's middle, level, the card's middle hangs; logic.js hangBeside. Right or left is settled as it opens, by where
   // they are going to stand, the view with them; then it keeps to that side, and moves on ahead of them if they walk under it)
   const C1 = new THREE.Vector3(), C2 = new THREE.Vector3();
@@ -129,7 +133,7 @@ export function makeAsk(parent) {
     const G = cardAt; if (G && card.group.visible) {
       V.set(G.at.x, G.at.y + G.up, G.at.z); const d = Math.max(0.9, camera.position.distanceTo(V)), full = 2 * d * Math.tan(camera.fov * Math.PI / 360), px = pxAt(camera, V, H), high = H - top - (tall ? 20 : 26); let s = Math.min(px * (short ? 1.3 : tall ? 1.4 : Math.max(1.18, 1.18 * Math.min(1.5, H / 800))), px * high / (card.h + 10), full * camera.aspect * (tall ? 0.965 : short ? 0.96 : 0.46) / (card.w + 8));
       R.set(1, 0, 0).applyQuaternion(camera.quaternion); U.set(0, 1, 0).applyQuaternion(camera.quaternion);
-      if (tall) { camera.getWorldDirection(P).multiplyScalar(d).add(camera.position); card.group.position.copy(P).addScaledVector(U, full / 2 - (top + 12) * px - card.h / 2 * s); } else { const off = besideAt(G, camera, s, dt); s *= G.fit; card.group.position.copy(V).addScaledVector(R, off).addScaledVector(U, sway); }
+      if (tall) { camera.getWorldDirection(P).multiplyScalar(d).add(camera.position); card.group.position.copy(P).addScaledVector(U, full / 2 - (top + 12) * px - card.h / 2 * s); } else { const off = besideAt(G, camera, s, dt); s *= short && touch ? Math.max(G.fit, Math.min(1, LEAST * px / s)) : G.fit; card.group.position.copy(V).addScaledVector(R, off).addScaledVector(U, sway); }
       card.group.quaternion.copy(camera.quaternion); card.group.scale.setScalar(s); if (!tall) { whole(card, camera, s * (short ? 1 : 1.09), W, H, top); /* (a little more than its size: turned, its near edge comes out) */ if (!short) card.group.rotateY(-0.12 * G.side); }
     }
     if (J && !J.q && !F.own && ring.want) { const was = F.part; F.part = Math.max(0, Math.min(1, F.part + (held ? dt / J.secs : -dt * 0.9))); if (F.part !== was) ring.dirty = true; F.idle = held || F.part > 0 ? 0 : F.idle + dt; if (F.part >= 1) { const j = J; J = null; ring.show(false); j.done?.(); } else if (F.idle > 0.25) shut(); }

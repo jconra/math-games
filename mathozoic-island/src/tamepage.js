@@ -4,12 +4,12 @@
 //   const P = makeAnimalsPage(G, { S, order, acts })    P.open  P.show(on)  P.busy  P.keys()  P.step(dt)  P.draw(renderer)    acts: [(id) => null or { text, act, dull }], more it can be told
 import { pounds } from '../../labs/dino/feedsum.js?v=1';
 import * as THREE from 'three';
-import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=6';
+import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=7';
 import { drawFrame, drawTab, drawButton, INK, glow } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
-import { fit } from '../../labs/holo-ui/inventory.js?v=12';
-import { hang, lowTabs, lowButton, SMALL } from '../../labs/holo-ui/low.js?v=1';
-import { wireOf } from '../../labs/holo-ui/figure.js?v=4';
+import { fit } from '../../labs/holo-ui/inventory.js?v=13';
+import { hang, lowTabs, lowButton, SMALL } from '../../labs/holo-ui/low.js?v=2';
+import { wireOf } from '../../labs/holo-ui/figure.js?v=5';
 import { Body } from '../../labs/dino/bodies.js?v=20';
 import { TAME } from './rules_tame.js?v=6';
 
@@ -24,9 +24,9 @@ export function wireBeast(M) {
 }
 // what it is doing, in a word or two
 export const DOING = { come: 'Coming to you', look: 'Watching you', eat: 'Eating', chew: 'Eating', greet: 'Pleased to see you', startled: 'Startled', guard: 'Watching a hunter', meets: 'Going to meet a hunter', roars: 'Roaring at a hunter', stuck: 'Cannot get to you', ride: 'Carrying you' };
-export function doingOf(m, plain = '') {
+export function doingOf(m, plain = '', roped = '') {
   if (m.asleep || plain === 'asleep') return 'Asleep'; const ph = m.led && m.ph === 'ride' ? '' : m.ph; /* (a baby at your heels is led by the same means, and carries nobody) */ if (ph === 'ride') return DOING.ride; if (m.hurt) return 'Hurt and resting'; if (DOING[ph]) return DOING[ph]; if (m.stuck) return DOING.stuck;
-  if (plain === 'eating') return 'Eating'; if (plain === 'drinking') return 'Drinking'; if (m.food < 25) return 'Hungry'; if (m.water < 25) return 'Thirsty'; return m.order === 'follow' ? 'Coming with you' : m.order === 'home' ? 'Keeping to the lab' : 'Staying here';
+  if (plain === 'eating') return 'Eating'; if (plain === 'drinking') return 'Drinking'; if (m.food < 25) return 'Hungry'; if (m.water < 25) return 'Thirsty'; if (roped) return roped === 'tied' ? 'Tied up' : 'On your rope'; return m.order === 'follow' ? 'Coming with you' : m.order === 'home' ? 'Keeping to the lab' : 'Staying here';
 }
 
 export function makeAnimalsPage(G, { S, order, acts = [] }) {
@@ -36,9 +36,9 @@ export function makeAnimalsPage(G, { S, order, acts = [] }) {
   carry.pressed = (x, y, touch) => (open ? pressed(x, y, touch) : pressed0.call(carry, x, y, touch)); const isOpen = Object.getOwnPropertyDescriptor(carry, 'open').get; Object.defineProperty(carry, 'open', { configurable: true, get: () => open || isOpen.call(carry) });
 
   const now = () => list.find((m) => m.id === chosen) || list[0] || null, titleOf = (m) => m.called || m.name, N = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
-  function read() { list = S.mine(); if (!list.some((m) => m.id === chosen)) chosen = list[0]?.id || 0; const near = now() && isle.near(now().x, now().z, 2).animals.find((a) => a.id === chosen); for (const m of list) m.says = doingOf(m, m.id === chosen && near ? near.doing : ''); const s = JSON.stringify([list.map((m) => [m.id, m.called, m.food, m.water, m.health, m.says, m.order]), chosen, buttonsOf(now()).map((b) => [b.text, b.dull]), input.touch]); if (s !== seen) { seen = s; P.dirty = true; } }
+  function read() { list = S.mine(); if (!list.some((m) => m.id === chosen)) chosen = list[0]?.id || 0; const near = now() && isle.near(now().x, now().z, 2).animals.find((a) => a.id === chosen); for (const m of list) m.says = doingOf(m, m.id === chosen && near ? near.doing : '', S.roped?.(m.id)); const s = JSON.stringify([list.map((m) => [m.id, m.called, m.food, m.water, m.health, m.says, m.order]), chosen, buttonsOf(now()).map((b) => [b.text, b.dull]), input.touch]); if (s !== seen) { seen = s; P.dirty = true; } }
   // what it can be told
-  function buttonsOf(m) { if (!m) return []; const L = [m.order === 'follow' ? { text: 'Stay', act: () => order(m.id, 'stay') } : { text: 'Come', act: () => order(m.id, 'follow') }]; if (m.order !== 'home') L.push({ text: 'Go to the lab', act: () => order(m.id, 'home') }); for (const f of acts) { const b = f(m.id, m); if (b) L.push(b); } return L; }
+  function buttonsOf(m) { if (!m) return []; const tied = S.roped?.(m.id) /* (its rope says where it goes) */, L = tied ? [] : [m.order === 'follow' ? { text: 'Stay', act: () => order(m.id, 'stay') } : { text: 'Come', act: () => order(m.id, 'follow') }]; if (!tied && m.order !== 'home') L.push({ text: 'Go to the lab', act: () => order(m.id, 'home') }); for (const f of acts) { const b = f(m.id, m); if (b) L.push(b); } return L; }
 
   // ── drawn ──
   const tabs = (g, x, y) => { let at = x; A.tabs.forEach(([id, t]) => { const w = widthOf(t, 12) + 46, on = id === TAB[0], hot = !on && P.hit(id, at, y - 24, w - 12, 26, { tab: id.slice(4) }); drawTab(g, at, y - 24, w, 24, on); write(g, t, at + 14, y - 7, 12, { colour: on || hot ? INK.hot : INK.soft }); at += w - 14; }); };

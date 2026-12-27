@@ -17,12 +17,12 @@ import { shine } from '../../pi-nebula/src/player.js';
 import { loadCrew } from '../../pi-nebula/kit/crew.js';
 import { makeInput } from '../../shared/input.js';
 import { runRestored } from '../../shared/gfxrestore.js';
-import { makeIsland, prepare, setScene } from '../../labs/dino/island.js?v=21';
+import { makeIsland, prepare, setScene } from '../../labs/dino/island.js?v=22';
 import { sunDirection, elevationOf } from '../../labs/dino/daylight.js?v=1';
 import { on as onIsland } from '../../labs/dino/dials.js?v=7'; import { WAITS as PIECES } from '../../labs/dino/steps.js?v=2'; import { known, programs, rehearse, sure } from '../../labs/dino/gpuwait.js?v=1'; import { crackTexture } from '../../shared/fire/fire.js';
 import { makeLab, EXPOSURE, dayLevel as labLevel } from '../../labs/wormhole/lab.js?v=7'; import { COUNT } from '../../labs/wormhole/charge.js?v=4';
 import { landing } from './place.js?v=2';
-import { MEMORY, DIALS, TABLES, K, setDials, sceneOf } from './quality.js?v=16';
+import { MEMORY, DIALS, TABLES, K, setDials, sceneOf } from './quality.js?v=17';
 import { makeOpening, TIMES } from './opening.js?v=2';
 import { makeMeeting, turnsTo, LATE, TALK, LEAD } from './meeting.js?v=2';
 import { roundOff, makeWay, makeGuide, makeArrive, makeWayRound } from './guide.js?v=3';
@@ -30,22 +30,22 @@ import { makeFollow } from './follow.js?v=6';
 import { makeComes } from './comes.js?v=3';
 import { freeView } from './roundus.js?v=1';
 import { within, clearOfDoor, makeWatcher, makeStepIn, makeInside, makeAfterYou, through, INSIDE } from './control.js?v=4';
-import { OUT, makeWays, spotNear, roomFor } from './stops.js?v=11';
+import { OUT, makeWays, spotNear, roomFor } from './stops.js?v=12';
 import { makeDoor, offer, DOOR } from './door.js?v=3';
 import { makeHands } from './hand.js?v=1';
 import { makeSlope } from './slope.js?v=1';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { peopleAhead, makePeople, turnTo } from './people.js?v=12';
 import { makeView, VIEW } from './view.js?v=5'; import { CAM } from '../../pi-nebula/src/chase.js'; import { makeTalkView, headingFor } from './talkview.js?v=1';
-import { makeSigns } from './signs.js?v=8';
-import { makeSounds, throughDoor } from './sounds.js?v=15';
+import { makeSigns } from './signs.js?v=9';
+import { makeSounds, throughDoor } from './sounds.js?v=16';
 import { makeFeet, surfaceOf } from './feet.js?v=4';
 import { partOf, makeShade, ghost } from './light.js?v=3';
-import { makeCarry, nameOf } from './carry.js?v=14';
+import { makeCarry, nameOf } from './carry.js?v=15';
 import { RULES } from './rules.js?v=11';
 import { openSave, makeSaver } from './save.js?v=10';
-import { makeGather } from './gather.js?v=20';
-import { STAGE, MELT } from './stage.js?v=5'; import { makeLight } from './scare.js?v=2'; import { openSettings } from './settings.js?v=1';
+import { makeGather } from './gather.js?v=21';
+import { STAGE, MELT } from './stage.js?v=5'; import { makeLight } from './scare.js?v=2'; import { TAKEN, happens, islandRests } from './taken.js?v=1'; import { openSettings } from './settings.js?v=1';
 // (who the two of you are, and up from the table: the start menu's)
 import { CAST, other } from './cast.js?v=6'; import { wayFrom, narrow, aroundTable } from './chairs.js?v=2'; import { makeRising } from './rising.js?v=2';
 
@@ -114,8 +114,8 @@ for (const [id, n] of listOf('give')) carry.give(id, n);
 // (walk up to a tree, a boulder, a bush, fresh water: gather.js)
 const gather = makeGather({ scene, camera, canvas, input, me, partner, view, ways, carry, sounds, isle: () => (lab.S.after ? isle : null), centre: [LANDED.x, LANDED.y, LANDED.z, 13], player: SAVE.player, floor: floorOf, math: Q.has('math') ? Q.get('math') !== '0' : BACK ? BACK.math : true, begun: BACK?.begun, saved: () => saver?.touch() }); gather.signPanel = signs.prompt.panel;
 // THE MAP (map.js): the small round one in a corner from the moment you are out, the large one on M. It stands on carry's own screen of light, and is stepped and drawn there
-import { makeIslandMap } from './map.js?v=10';
-carry.map = makeIslandMap({ carry, input, canvas, renderer, view, me, partner, name: people.name, isle: () => isle, out: () => opening.step === 'out', asking: () => gather.ask.isOpen || (!!systems?.busy && !systems.of.weapons?.brief) /* (a stab is over in a moment: the small map stays for it) */ || gather.more.some((m) => m.page), place: { x: LANDED.x, z: LANDED.z, r: 12.3 }, play: (n) => sounds.play(n), had: BACK && HERE ? BACK.map || 'before' : null });
+import { makeIslandMap } from './map.js?v=11';
+carry.map = makeIslandMap({ carry, input, canvas, renderer, view, me, partner, name: people.name, isle: () => isle, out: () => opening.step === 'out' && !taken?.quiet, asking: () => gather.ask.isOpen || (!!systems?.busy && !systems.of.weapons?.brief) /* (a stab is over in a moment: the small map stays for it) */ || gather.more.some((m) => m.page), place: { x: LANDED.x, z: LANDED.z, r: 12.3 }, play: (n) => sounds.play(n), had: BACK && HERE ? BACK.map || 'before' : null });
 { const keeps = SAVE.write; SAVE.write = (s) => keeps({ ...s, map: carry.map.plain() }); }          // (what of the island is known: map.js)
 
 // ── 3. where everyone is ──
@@ -166,11 +166,22 @@ const DO = {
   'door pushed'() {}, 'where are we'() { sounds.play('where are we', { at: voice() }); },
 };
 function landed() {                                    // (the moment itself, under the white)
-  people.leave(); held = 1; steady = 0; isle.pause(true); if (isle.sound) quietly(0);
+  people.leave(); held = 1; steady = 0; isle.pause(true); if (isle.sound) quietly(0); leftOutside();
 }
 // (the island's calls: louder and softer by the door; its own setting, kept by the Dino Lab in this browser, is left as it was)
 let quietAt = -1; function quietly(v) { v = Math.min(1, Math.round(v * 20) / 20 * 0.8 * OWN.loud); if (v === quietAt) return; quietAt = v; let was = null; try { was = localStorage.getItem('dinolab.sound'); } catch (e) { /* no storage */ } isle.sound.on = true; isle.sound.setVolume(v); try { if (was == null) localStorage.removeItem('dinolab.sound'); else localStorage.setItem('dinolab.sound', was); } catch (e) { /* no storage */ } }
 
+// THE SCARY START (taken.js: when, where; takenview.js): on Scary, as a new game's door opens for the first time, somebody was left outside. Never from a save. ?at=out&scare=scary&boss=1 shows it
+let taken = null; const headIn = new THREE.Vector3(); function leftOutside() {
+  if (!happens({ scare: scare(), fresh: NEW, asked: TRY && Q.has('boss') })) return; const d = places.door.at;
+  import('./takenview.js?v=1').then((m) => m.makeTakenView({ THREE, renderer, scene, isle, lib: crew, sounds, camera, view, wait: TRY && !Q.has('hold') && Q.get('at') === 'out' ? 6 : 0, door: { x: d.x, y: d.y, z: d.z, heading: LANDED.heading }, day: () => dayLevel, say: (n) => sounds.say(n, { at: voice, now: true }), dress: (c) => shine(c, roomLight), drops: Q.get('boss') === '2' })).then((k) => { taken = k; ways.also = () => (taken ? taken.solid : []); rests(); }).catch((e) => console.error('the scary start: ', e));
+}
+// (the island goes on for a moment before the door is pushed, for its animals to run off, and rests again. Made Friendly, or anything but Scary, in the middle of it: gone at once. flat: the pack or a page is open; above: the plan)
+let ran = 0; const rests = () => { if (isle) isle.pause(islandRests({ pushed, hidden: document.hidden, covered: covered && STAGE.on, taken: !!taken, ran })); };
+function takenOn(dt, above = false) {
+  if (!taken || held) return; if (!happens({ scare: scare(), fresh: true })) taken.leave(); else taken.step(dt, { door: door.at, you: me.pos, eye: people.headOf(me, headIn), flat: above || carry.open || gather.ask.isOpen || !!systems?.busy, above });
+  const had = ran; ran += dt; if (taken.done) taken = null; if (!pushed && (!taken || (had < TAKEN.herd.runs && ran >= TAKEN.herd.runs))) rests();
+}
 // ── 5. what you can do ──
 let offered = null; const doorAt = places.door.at.clone(), doorSign = new THREE.Vector3();
 const slope = makeSlope({ THREE, height: (x, z) => isle.heightAt(x, z) }), hands = makeHands({ door: [0, 10], half: 0.61 }), HOLDS = { hands: null, palms: [null, null], fingers: [[0, 1, 0], [0, 1, 0]], share: [0, 0] };
@@ -191,15 +202,15 @@ function moveDoor() {
 const eyes = () => view.turnTo(!view.own);
 $('eyes').onclick = () => input.press('KeyV'); $('bag').onclick = () => input.press('KeyI');
 input.onPick((p) => { const r = canvas.getBoundingClientRect(); if (gather.over?.(p.x - r.left, p.y - r.top)) return; /* (the row of your weapons is there: weapons.js) */ if (carry.pressed(p.x - r.left, p.y - r.top, p.touch) || gather.pressed(p.x - r.left, p.y - r.top, p.touch)) return; if (signs.hit(camera, p.x - r.left, p.y - r.top, W, H, p.touch ? 26 : 6)) input.press('KeyE'); });
-document.addEventListener('visibilitychange', () => { if (pushed) isle.pause(document.hidden || (covered && STAGE.on)); if (document.hidden) saver?.now(); }); addEventListener('pagehide', () => saver.now());
+document.addEventListener('visibilitychange', () => { rests(); if (document.hidden) saver?.now(); }); addEventListener('pagehide', () => saver.now());
 // THE SAVE (save.js): by itself, from the moment you are out. After ?new the word goes out of the address, or the page opened again would begin again
-const plain = () => ({ ...(BACK || {}), inv: carry.pack(), hand: craft?.put.hand || carry.hand, left: carry.left, vital: { ...carry.vital }, at: { x: me.pos.x, y: me.pos.y, z: me.pos.z, heading: me.heading, yaw: view.yaw, own: view.own || !!craft?.put.own, ...(systems?.of.canoe?.ashore || {}) /* (out in the canoe: on the nearest bank, where it lies then) */ }, place: LANDED.n, day: carry.needs.day, hour: isle.hour, math: gather.math, door: door.open, lying: [...carry.ground.plain(), ...gather.lying()], begun: gather.begun(), scare: scare(), world: isle.saved ? isle.saved() : (HERE && BACK.world) || null });
-saver = makeSaver({ times: RULES.save, say: (kept) => carry.word(kept ? 'Saved' : 'This browser does not save'), save: () => { const kept = SAVE.write(plain()); if (kept && Q.has('new')) { const u = new URL(location.href); u.searchParams.delete('new'); history.replaceState(null, '', u); Q.delete('new'); } return kept; } });
+const plain = () => ({ ...(BACK || {}), inv: carry.pack(), hand: craft?.put.hand || carry.hand, left: carry.left, vital: { ...carry.vital }, at: { x: me.pos.x, y: me.pos.y, z: me.pos.z, heading: me.heading, yaw: view.yaw, own: (view.own && !taken?.lends) || !!craft?.put.own, ...(systems?.of.canoe?.ashore || {}) /* (out in the canoe: on the nearest bank, where it lies then) */ }, place: LANDED.n, day: carry.needs.day, hour: isle.hour, math: gather.math, door: door.open, lying: [...carry.ground.plain(), ...gather.lying()], begun: gather.begun(), scare: scare(), world: isle.saved ? isle.saved() : (HERE && BACK.world) || null });
+saver = makeSaver({ times: RULES.save, say: (kept) => { if (!(kept && taken?.quiet)) carry.word(kept ? 'Saved' : 'This browser does not save'); }, save: () => { const kept = SAVE.write(plain()); if (kept && Q.has('new')) { const u = new URL(location.href); u.searchParams.delete('new'); history.replaceState(null, '', u); Q.delete('new'); } return kept; } });
 // (the keys, said quietly till you have walked a little; nothing is said of them again)
 let walked = 0, deep = 0, helps = ''; const TOO_DEEP = 'Too deep to wade';
 // (the same quiet line where the water stops you: while you still try, and a moment after)
-function wades(dt, move) { const x = me.pos.x + Math.sin(me.heading) * 0.45, z = me.pos.z + Math.cos(me.heading) * 0.45; deep = lab.S.after && !me.up && move.mag > 0.3 && me.speed < 0.9 && isle.waterDepthAt(x, z) > OUT.waist ? 1.8 : Math.max(0, deep - dt); }
-function help() { const on = ((walked < 4 && clock > 1.5 && !Q.has('mute')) || deep > 0) && !(gather.ask.isOpen || carry.open || carry.beam.bar.want);          // (never over a question, the pack or the bar)
+function wades(dt, move) { const x = me.pos.x + Math.sin(me.heading) * 0.45, z = me.pos.z + Math.cos(me.heading) * 0.45; deep = lab.S.after && !me.up && !systems?.of.canoe?.on /* (you sit in it, over the deep) */ && ways.deck?.at(me) == null /* (nor on a bridge) */ && move.mag > 0.3 && me.speed < 0.9 && isle.waterDepthAt(x, z) > OUT.waist ? 1.8 : Math.max(0, deep - dt); }
+function help() { const on = ((walked < 4 && clock > 1.5 && !Q.has('mute')) || deep > 0) && !(gather.ask.isOpen || carry.open || carry.beam.bar.want || (taken?.quiet && door.open));          // (never over a question, the pack, the bar or the scary start)
   $('help').classList.toggle('on', on); if (on && deep > 0) { if (helps !== TOO_DEEP) $('help').textContent = helps = TOO_DEEP; } else if (on && !helps) $('help').innerHTML = helps = input.touch ? 'Left thumb walks, right thumb looks round' : '<b>W A S D</b> or arrows walk, <b>Shift</b> runs, drag to look round, <b>V</b> changes the view'; $('eyes').hidden = !input.touch; $('bag').hidden = !(input.touch && carry.S.on); }
 
 // ── 6. a frame ──
@@ -275,7 +286,7 @@ function idleLook(dt, walking) {
 }
 // what a person's foot is on
 function under(P) {
-  const up4 = systems?.of.defence?.lookout; if (up4?.stands(P)) return surfaceOf({ boards: true }); if (up4?.climbs(P)) return null;          // (on its ladder, turning to it: nothing underfoot but rungs)
+  const up4 = systems?.of.defence?.lookout; if (up4?.stands(P)) return surfaceOf({ boards: true }); if (systems?.of.ropes?.bridge?.stands(P)) return surfaceOf({ boards: 'hanging' }); if (up4?.climbs(P)) return null;          // (on its ladder, turning to it: nothing underfoot but rungs)
   const inside = lab.indoors(P.pos) || (!lab.S.after); if (inside) return surfaceOf({ inside: true }); const x = P.pos.x, z = P.pos.z, h = isle.heightAt(x, z), r = Math.hypot(x - LANDED.x, z - LANDED.z), up = Math.hypot(isle.heightAt(x + 0.5, z) - h, isle.heightAt(x, z + 0.5) - h) * 2;
   return surfaceOf({ inside: r < 12.3, depth: isle.waterDepthAt(x, z), sand: h < (isle.L.sea ?? 0) + 1.4, bare: r < 14.2 || up > 0.7 });
 }
@@ -292,19 +303,19 @@ let kept = false; const insideOnly = (head, dir, want) => { const z = planOf(hea
 // PLANNING AND BUILDING (base.js: P, the view from above, the fence that goes up): asked for once the door has been pushed open and never before. While it is up nothing else is
 // stepped, so everything stands still. ?plan= hands it lines to begin with (README), ?above= another way for the jungle to look from above
 let base = null, wanted = false; function planning(dt) {
-  if (!wanted && pushed && isleReady && !held && opening.step === 'out') { wanted = true; import('./base.js?v=13').then((m) => m.makeBase({ scene, camera, renderer, canvas, input, carry, gather, signs, sounds, view, ways, me, partner, name: people.name, isle, player: SAVE.player, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] },
+  if (!wanted && pushed && isleReady && !held && opening.step === 'out') { wanted = true; import('./base.js?v=14').then((m) => m.makeBase({ scene, camera, renderer, canvas, input, carry, gather, signs, sounds, view, ways, me, partner, name: people.name, isle, player: SAVE.player, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] },
     may: () => opening.step === 'out' && !held && !hands.on && !door.moving && !systems?.holds, aside: () => !!systems?.aside(), indoors: (p) => lab.indoors(p), saved: () => saver.touch(), had: HERE ? BACK.plan : null, given: Q.get('plan'), look: Q.get('above') })).then((b) => {
     const drawn = carry.draw, keeps = SAVE.write; carry.draw = (r) => { drawn(r); b.draw(r); }; SAVE.write = (s) => keeps({ ...s, plan: b.plain() }); base = b; (function told() { if (window.__game) window.__game.base = b; else setTimeout(told, 30); })(); }).catch((e) => { console.error(e); oops('The planning could not be opened: ' + (e.message || e)); }); }
   return base ? base.step(dt) : false;
 }
 // PICKING UP AND MAKING (craft.js, loose.js): asked for in the same moment as the planning, and for the same reason never before. first thing each frame: its keys
 let craft = null, asked = false; function crafting() {
-  if (!asked && pushed && isleReady && !held && opening.step === 'out') { asked = true; import('./craft.js?v=7').then((m) => m.makeCraft({ scene, camera, renderer, canvas, input, me, partner, view, ways, carry, gather, sounds, isle, player: SAVE.player, floor: floorOf, lab: { x: LANDED.x, z: LANDED.z, r: 12.5 }, may: () => opening.step === 'out' && !held && !hands.on && !door.moving, saved: () => saver.touch() })).then((c) => { craft = c; (function told() { if (window.__game) window.__game.craft = c; else setTimeout(told, 30); })(); }).catch((e) => { console.error(e); oops('Making could not be opened: ' + (e.message || e)); }); }
+  if (!asked && pushed && isleReady && !held && opening.step === 'out') { asked = true; import('./craft.js?v=8').then((m) => m.makeCraft({ scene, camera, renderer, canvas, input, me, partner, view, ways, carry, gather, sounds, isle, player: SAVE.player, floor: floorOf, lab: { x: LANDED.x, z: LANDED.z, r: 12.5 }, may: () => opening.step === 'out' && !held && !hands.on && !door.moving, saved: () => saver.touch() })).then((c) => { craft = c; (function told() { if (window.__game) window.__game.craft = c; else setTimeout(told, 30); })(); }).catch((e) => { console.error(e); oops('Making could not be opened: ' + (e.message || e)); }); }
   craft?.keys();
 }
 // THE SYSTEMS (systems.js): all that came after the first axe, asked for once the planning and the making are there. first thing each frame: their keys
 let systems = null, called = false; function joined() {
-  if (!called && base && craft) { called = true; import('./systems.js?v=8').then((m) => { const S = m.makeSystems({ scene, camera, renderer, canvas, input, me, partner, people, view, ways, walls, carry, gather, signs, sounds, isle, base, craft, door, opening, building: lab, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, heading: LANDED.heading, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] }, player: SAVE.player, floor: floorOf, planOf, worldOf: P3, indoors: (p) => lab.indoors(p), inRoom, scare, own: OWN, risky, toStart, who: SAVE.who, governor: G, dials: DIALS, address: Q, oops, may: () => opening.step === 'out' && !held && !hands.on && !door.moving, saved: () => saver.touch(), had: HERE ? BACK.more : null });
+  if (!called && base && craft) { called = true; import('./systems.js?v=9').then((m) => { const S = m.makeSystems({ scene, camera, renderer, canvas, input, me, partner, people, view, ways, walls, carry, gather, signs, sounds, isle, base, craft, door, opening, building: lab, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, heading: LANDED.heading, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] }, player: SAVE.player, floor: floorOf, planOf, worldOf: P3, indoors: (p) => lab.indoors(p), inRoom, scare, own: OWN, risky, toStart, who: SAVE.who, governor: G, dials: DIALS, address: Q, oops, may: () => opening.step === 'out' && !held && !hands.on && !door.moving, saved: () => saver.touch(), had: HERE ? BACK.more : null, at: HERE /* (where a saved game stood; `put`: where goOn found room for you) */ });
     const drawn = carry.draw, keeps = SAVE.write; carry.draw = (r) => { drawn(r); S.draw(r); }; SAVE.write = (s) => keeps({ ...s, more: S.plain() }); systems = S; (function told() { if (window.__game) window.__game.systems = S; else setTimeout(told, 30); })(); return S.load(); }).then(() => { if (OVER) setTimeout(() => lab.whole().catch((e) => console.error(e)), 4000); }).catch((e) => { console.error(e); oops('The rest of the island could not be opened: ' + (e.message || e)); }); }
   systems?.keys();
 }
@@ -315,7 +326,7 @@ let risk = null; const lightHour = makeLight(), scare = () => risk || (NEW ? STA
 OWN.on((name) => { if (name === 'sound') { sounds.loud = OWN.loud; quietAt = -1; } });
 const risky = (v) => { risk = v; saver.touch(); }, toStart = () => { if (!saver.now()) return false; const u = new URL(location.href); for (const k of ['new', 'play', 'at', 'quick']) u.searchParams.delete(k); location.assign(u); return true; };
 function step(dt, ext = null) {
-  if (planning(dt)) { systems?.above(dt); return; }
+  if (planning(dt)) { takenOn(dt, true); systems?.above(dt); return; }
   crafting(); joined();
   clock += dt; ways.newFrame(); ways.tick(dt); slope.off();
   if (input.tap('KeyV')) eyes(); if (input.tap('KeyE') || input.tap('Enter')) use(); const look = ext?.look || OWN.turned(input.takeLook()), zoom = input.takeZoom(), move = up('me') ? STILL : ext?.move || input.move, run = ext?.run ?? input.run;
@@ -342,7 +353,7 @@ function step(dt, ext = null) {
   if (lab.S.after && !held) for (const P of [me, partner]) slope.on(dt, P, clamp((Math.hypot(P.pos.x - LANDED.x, P.pos.z - LANDED.z) - 12.6) / 1.2, 0, 1) * (P === me ? gather.flat : ways.deck?.at(P) != null ? 0 : systems?.of.orders?.flat ?? 1));
   // the door by hand
   if (leaf && lab.S.after) { leaf.speed = 1e3; leaf.hold = door.step(dt); }
-  const stood = RISE.me ? RISE.me.seen(dt) : me.pos; turnToTalk(dt, stood, look, move);
+  const stood = RISE.me ? RISE.me.seen(dt) : me.pos; turnToTalk(dt, stood, look, move); taken?.frames(dt, look, me.pos);
   view.update(dt, { feet: stood, y: me.drawnY + (me.up || 0), heading: up('me') ? RISE.me.faces : me.heading, speed: gather.busy || up('me') ? 0 : me.speed, look, zoom, people: [partner.pos], limit: shutting > 0 ? insideOnly : null }); ghost(me.c, view.body);
   // the lab's own things and the experiment (under the white it stands still until the island has been drawn a few times: hold)
   const was = lab.S.after, w = held ? 0 : dt; white = lab.update(w, { eye: camera.position, people: going ? [me.pos, partner.pos] : [me.pos] }); if (!was && lab.S.after) landed(); if (white > 0 && !lab.S.after && !DO.flashed) { DO.flashed = true; sounds.cut(); sounds.play('flash'); }
@@ -352,11 +363,12 @@ function step(dt, ext = null) {
   doorSign.copy(doorAt).setY(doorAt.y + 1.25); camera.updateMatrixWorld(); const apart = Math.hypot(partner.pos.x - me.pos.x, partner.pos.z - me.pos.z); marked = apart > (marked ? 2.6 : 3.6) || (input.touch && opening.step === 'out' && gather.near?.kind !== 'mate') /* (by thumb it is how they are asked, orders.js: there wherever their own sign is not) */ || (arrive.done && late > 3 && !opening.after('dark'));      // (over them so you can find them: not while they walk beside you)
   carry.update(dt, { hour: pushed && isle ? isle.hour : null, mate: partner.pos }); gather.update(dt, { W, H }); systems?.step(dt);
   if (!saver.on && !TRY && opening.step === 'out' && !held) saver.start(!!BACK); saver.tick(dt, me.speed > 0.1);
-  signs.update(dt, camera, H, { use: offered ? { at: doorSign, up: 0, key: input.touch ? 'Tap' : 'E', text: offered === 'open' ? 'Open the door' : 'Shut the door' } : hands.on || systems?.busy ? null : gather.sign, partner: { at: v2.set(partner.pos.x, partner.drawnY + 2.0 - (systems?.of.danger?.sinks || 0), partner.pos.z), doing: systems?.of.orders?.doing || '', close: !!systems?.of.orders?.doing, on: opening.after('follow') && opening.step !== 'flash' && white === 0 && !held && (marked || !!systems?.of.orders?.speaks) && !systems?.of.orders?.busy && !carry.open && !(carry.hungry.panel.want && Math.hypot(partner.pos.x - carry.over.x, partner.pos.z - carry.over.z) < 5), words: inSight(v2) } });
+  signs.update(dt, camera, H, { use: taken?.quiet && door.open ? null : offered ? { at: doorSign, up: 0, key: input.touch ? 'Tap' : 'E', text: offered === 'open' ? 'Open the door' : 'Shut the door' } : hands.on || systems?.busy ? null : gather.sign, partner: { at: v2.set(partner.pos.x, partner.drawnY + 2.0 - (systems?.of.danger?.sinks || 0), partner.pos.z), doing: systems?.of.orders?.doing || '', close: !!systems?.of.orders?.doing, on: !(taken?.quiet && door.open) && opening.after('follow') && opening.step !== 'flash' && white === 0 && !held && (marked || !!systems?.of.orders?.speaks) && !systems?.of.orders?.busy && !carry.open && !(carry.hungry.panel.want && Math.hypot(partner.pos.x - carry.over.x, partner.pos.z - carry.over.z) < 5), words: inSight(v2) } });
   // (behind the slides, or the wait, nobody is seen and nobody is heard)
   sounds.update(camera); if (covered) me.landed = partner.landed = false; else feet.update([{ id: 'you', who: me, c: me.c, at: me.pos, surface: () => under(me) }, { id: 'partner', who: partner, c: partner.c, at: partner.pos, surface: () => under(partner) }]);
   if (pushed) { airIn = Math.min(1, airIn + dt / 1.5); const inside = lab.indoors(camera.position), much = throughDoor(inside, door.at); sounds.air(airIn * (inside ? Math.min(1, door.at * 1.1) * (0.35 + 0.65 * clamp((p[1] - 6) / 4, 0, 1)) : 1) * sounds.hush, sunUp); if (sounds.heard) quietly(much * sounds.hush); }
   if (going && nearer && !zoom) { view.chase.zoom += (1 - view.chase.zoom) * (1 - Math.exp(-dt * 0.9)); if (view.chase.zoom > 0.99) nearer = false; } if (zoom) nearer = false;      // (closer behind you while they talk; back to its usual place as you set off)
+  takenOn(dt);
   wades(dt, move); help();
 }
 
@@ -449,7 +461,7 @@ async function goOn() {
   if (HERE) {
     ways.newFrame(); const inside = Math.hypot(HERE.x - LANDED.x, HERE.z - LANDED.z) < 13.5, y = (x, z) => (inside ? walls.floorAt(x, z, HERE.y + 0.6, 1.6) : null) ?? isle.heightAt(x, z), ok = roomFor(ways, isle, inside ? HERE.y : null), p = spotNear(HERE.x, HERE.z, ok);
     if (p) { me.place(v0.set(p[0], y(...p), p[1]).clone(), HERE.heading); const s = [p[0] - Math.cos(HERE.yaw) * 1.2, p[1] + Math.sin(HERE.yaw) * 1.2], by = (x, z) => Math.hypot(x - p[0], z - p[1]) > 0.9 && ok(x, z), q = spotNear(...s, (x, z) => by(x, z) && ways.clear(p[0], p[1], x, z, inside ? HERE.y : null), 4) || spotNear(...s, by) /* (beside you, not the other side of a wall) */; if (q) partner.place(v0.set(q[0], y(...q), q[1]).clone(), HERE.yaw + 0.3); }
-    view.own = HERE.own; view.snap(me.pos, HERE.yaw);
+    view.own = HERE.own; view.snap(me.pos, HERE.yaw); HERE.put = [me.pos.x, me.pos.z];
   }
   for (let i = 0; i < 6; i++) { step(0.08); draw(0.08); await frame(); }
   if (STAGE.on) isle.pause(true);                      // (behind "Welcome back" no time goes by: uncover lets it go on)
@@ -476,5 +488,5 @@ const uncover = () => { covered = false; mark('shown'); input.enabled = true; if
 const GL = renderer.getContext(), dot1 = new Uint8Array(4);
 function behindTheWait(now, gap) { if (told) return; if (!isleReady && !trouble && now - coverFrom < WAITS) return; if (isleReady && !allMade) { if (STAGE.on) { if (!making && !shades1) { shades1 = true; shadesSoon(); } if (shading) return; stepAt = performance.now(); makeSome(); return; } makeAll(); } step(0); draw(0); GL.readPixels(0, 0, 1, 1, GL.RGBA, GL.UNSIGNED_BYTE, dot1); quick = gap < 34 ? quick + gap : 0; if (quick > 150 || trouble || (coverTo ||= now) + 1500 < now) { if (STAGE.on) { told = true; STAGE.ready(uncover); } else uncover(); } }
 step(0); draw(0); mark('first'); coverFrom = performance.now(); if (HOLD || from) uncover();
-window.__game = { carry, gather, SAVE, saver, plain, tryOne, THREE, renderer, scene, camera, get isle() { return isle; }, lab, walls, ways, people, me, partner, view, signs, sounds, get opening() { return opening; }, get meeting() { return meeting; }, get guide() { return guide; }, get way() { return way; }, arrive, after, comes, inside, toDoor, hands, door, input, places, G, DIALS, feet, frames, holdLog, log, step, draw, state, LANDED, planOf, use, eyes, run(on) { running = on; last = performance.now(); }, get isleReady() { return isleReady; }, get ready() { return !covered; } };
+window.__game = { get taken() { return taken; }, carry, gather, SAVE, saver, plain, tryOne, THREE, renderer, scene, camera, get isle() { return isle; }, lab, walls, ways, people, me, partner, view, signs, sounds, get opening() { return opening; }, get meeting() { return meeting; }, get guide() { return guide; }, get way() { return way; }, arrive, after, comes, inside, toDoor, hands, door, input, places, G, DIALS, feet, frames, holdLog, log, step, draw, state, LANDED, planOf, use, eyes, run(on) { running = on; last = performance.now(); }, get isleReady() { return isleReady; }, get ready() { return !covered; } };
 STAGE.frame(loop);

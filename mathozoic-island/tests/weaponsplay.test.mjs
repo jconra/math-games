@@ -72,3 +72,6 @@ test('the gauss gun fills by the power board, but not while you lie on the cot a
 test('the sign over what lies there says what it is and where it hangs (without that the picture stopped, 2026-12-27)', o, async () => {
   const W = await world({ inv: [['bow', 1]], had: { stuck: [['arrow', 0.3, 0, 0.8, 0, -0.3, 0.95, 0.12], ['arrow', 0.5, 0, 0.8, 0, -0.3, 0.95, 0.12], ['spear', 0.1, 0, 0.9, 0, -0.3, 0.95, 0.12]] } }), out = []; W.more.here(W.me.pos, out); const S = W.more.sign(out[0], { key: 'E', text: '', at: null }); assert.equal(S.text, 'Take the spear and 2 arrows'); assert.ok(S.at && [S.at.x, S.at.y, S.at.z].every(Number.isFinite)); assert.ok(Math.hypot(S.at.x - W.me.pos.x, S.at.z - W.me.pos.z) < 2);
 });
+test('walking with the bow drawn you stop at your own fence as you do without it', o, async () => {
+  const far = async (wall) => { const W = await world({ wall }); W.carry.hold('bow'); W.run(0.4); W.mouse('mousedown', 2); W.run(1); W.view.yaw += Math.PI; for (let i = 0; i < 12; i++) W.run(0.5, { push: true }); assert.ok(W.sys.W.k > 0.9, 'still aiming'); return W.me.pos.z; }, free = await far(0); assert.ok(free > 3, 'walked ' + free); const z = await far(1.5); assert.ok(z <= 1.5 && z > 1.3, 'to the fence ' + z);
+});

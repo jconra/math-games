@@ -9,6 +9,7 @@ import { things, inside, BODY } from '../../labs/dino/walk.js?v=5';
 import { toWorld } from '../../labs/dino/footprint.js?v=2';
 import { RULES } from './rules.js?v=11';
 import { WORTH } from './rules_things.js?v=6';
+import { calm } from './free.js?v=2';
 import { takeOut, wants } from './stores.js?v=5';
 import { tooThick, swingsBy, swingsWith, berriesOf } from './reach.js?v=13';
 import { makeGoing } from './going.js?v=1';
@@ -44,8 +45,8 @@ export function makeJobs(G, { M, R, say, done }) {
     if (!G.indoors(partner.pos) && !(Math.abs(p[0]) <= 1 && p[1] > 8 && p[1] < 10.6)) { const [x, z] = pos(), a = Math.atan2(x - lab.x, z - lab.z), r = lab.r + 1.3; for (const k of [0, 0.15, -0.15, 0.3, -0.3, 0.5, -0.5, 0.8, -0.8]) { const q = [lab.x + Math.sin(a + k) * r, lab.z + Math.cos(a + k) * r]; if (k !== 0.8 && k !== -0.8 && !ways.clear(x, z, ...q)) continue; walk(dt, others, q, 1.6); return true; } }
     if (Math.abs(p[0]) > 3 || p[1] < 4 || !G.door?.open) return null; const w = [[0, 8.4], [0, 11], [0, 14.6]].find(([, z]) => p[1] < z - 0.35) || [0, 15], q = G.worldOf([w[0], 0, w[1]]); walk(dt, others, [q.x, q.z], 1.6); return true; }
 
-  // ── what is near: a hunter ── (friendly: there are none; one that is yours is none)
-  const hunts = (a) => a.meat && a.air < 3 && !a.young && a.long > 1.4 && !isle.tame?.of?.(a.id)?.tame, afraid = () => G.scare() !== 'friendly';
+  // ── what is near: a hunter ── (friendly: there are none; one that is yours, asleep of your darts or shut in by the wall is none)
+  const hunts = (a) => a.meat && a.air < 3 && !a.young && a.long > 1.4 && !calm(isle, a.id), afraid = () => G.scare() !== 'friendly';
   function hunter(r) { let best = null, least = r; const p = pos(); for (const a of isle.near(p[0], p[1], r, 'animals').animals) if (hunts(a)) { const d = Math.hypot(a.x - p[0], a.z - p[1]) - a.half; if (d < least) { least = d; best = a; } } return best; }
 
   // ── where things go ── the nearest crate that counts at the base and has room; or null

@@ -16,10 +16,10 @@ import { EVERYONE, CAST, recipeOf } from './cast.js?v=6';
 import { ghost, makeShade, partOf } from './light.js?v=3';
 import { LOOKS, SHEET } from './slidepaint.js?v=7';
 import { HOME } from './rules_home.js?v=6';
-import { WAY } from './quality.js?v=16';
+import { WAY } from './quality.js?v=17';
 import { welcome, sideOf, across as mayCross } from './homeplain.js?v=6';
 import { makeFill, makeFilm, makeShell } from './homelight.js?v=6';
-import { Panel } from '../../labs/holo-ui/holo.js?v=6';
+import { Panel } from '../../labs/holo-ui/holo.js?v=7';
 import { drawFrame } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 

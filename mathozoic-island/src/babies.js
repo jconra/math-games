@@ -10,10 +10,11 @@ import { pounds } from '../../labs/dino/feedsum.js?v=1';
 import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
 import { makeHeel, atLab, doorSpot } from './heel.js?v=3';
 import { makeTread } from './tread.js?v=1';
-import { askBaby } from './eggsum.js?v=2';
+import { askBaby } from './eggsum.js?v=3';
 import { makeCoat } from './coat.js?v=2';
 import { makeAges } from './hatchery.js?v=2';
-import { BABY, SIZES } from './rules_eggs.js?v=2';
+import { BABY, SIZES } from './rules_eggs.js?v=3';
+import { calm } from './free.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 };
 export const isBaby = (m) => !!m && /Baby$/.test(m.model || 'Baby');
@@ -32,7 +33,7 @@ export function makeBabies(G, { S, L, had = {}, last = {} }) {
     if ((looked -= dt) <= 0) {
       looked = 0.4; const L0 = T.list(); for (const m of L0) { if (!m.egg || !m.tame) continue; const r = K.get(m.id); if (!r && m.x != null && isBaby(m)) start(m.id, { x: m.x, z: m.z, h: 0, v: 0, mood: 'idle' }); else if (r && !r.held && m.model && !isBaby(m)) { r.coat.off(); ages.drop(r.egg); K.delete(m.id); T.lead(m.id); T.small(m.id, 1); grown?.(m); } }
       for (const r of K.values()) { const m = T.of(r.id); if (!m || !m.tame) { r.coat.off(); K.delete(r.id); T.lead(r.id); continue; } if (!T.led(r.id)) T.lead(r.id, () => r.q); const a = isle.near(r.q.x, r.q.z, 2, 'animals').animals.find((q) => q.id === r.id); r.H.size = { long: a ? a.long : 0.6, wide: a ? a.wide : 0.18 }; r.long = a ? a.long : 0.6; r.hungry = (m.meal || 0) >= BABY.hungry; }
-      afraid = isle.near(me.pos.x, me.pos.z, BABY.afraid, 'animals').animals.some((a) => a.meat && !a.led && !a.young && a.long > 1.6 && !T.of(a.id)?.tame);
+      afraid = isle.near(me.pos.x, me.pos.z, BABY.afraid, 'animals').animals.some((a) => a.meat && !a.led && !a.young && a.long > 1.6 && !calm(isle, a.id));
       // (a hungry one says so, once in a while; and your partner)
       spoke -= 0.4; const h = [...K.values()].find((r) => r.hungry && !r.held && Math.hypot(r.q.x - me.pos.x, r.q.z - me.pos.z) < 6); if (h && spoke <= 0 && !J && !ask.isOpen) { spoke = 75; play('baby', V.set(h.q.x, h.q.y ?? isle.heightAt(h.q.x, h.q.z), h.q.z)); if (berries()) sounds.say?.('its hungry', { at: () => partner.pos }); }
     }

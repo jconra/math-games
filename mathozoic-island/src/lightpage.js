@@ -5,11 +5,11 @@
 //     set P.dirty when what it shows has changed; stood(dt) each frame: put the figures (P.stand(figure, cx, cy, big, turn)); shown(on): it came up, or went
 //   P.show(on), P.open, P.keys(), P.step(dt), P.draw(renderer)
 import * as THREE from 'three';
-import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=6';
+import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=7';
 import { drawFrame, drawTab, drawButton, INK, glow } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
-import { fit } from '../../labs/holo-ui/inventory.js?v=12';
-import { hang, lowOf, lowTabs } from '../../labs/holo-ui/low.js?v=1';
+import { fit } from '../../labs/holo-ui/inventory.js?v=13';
+import { hang, lowOf, lowTabs } from '../../labs/holo-ui/low.js?v=2';
 
 export function makePage(G, { wide = [712, 432], tall = [424, 640], paint, tab = null, at = 1, read = () => {}, stood = () => {}, shown = () => {}, cone: beam = true }) {
   const { carry, camera, sounds, input } = G, A = carry.A, scene = new THREE.Scene(), root = new THREE.Group(); scene.add(root); let open = false, up = null, low = null, look = 0, fresh = true, last = null;

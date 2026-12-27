@@ -9,9 +9,9 @@ import { drawFrame, drawSlot, drawTab, outline, glow, INK } from './frame.js?v=1
 import { write, wrap, widthOf } from './type.js?v=3';
 import { ITEMS } from './logic.js?v=9';
 import { ItemView } from './items.js?v=6';
-import { Assembly } from './things.js?v=6';
+import { Assembly } from './things.js?v=7';
 import { there, units } from './recipes.js?v=5';
-import { lowTabs, lowButton, near } from './low.js?v=1';
+import { lowTabs, lowButton, near } from './low.js?v=2';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (k) => k * k * (3 - 2 * k), cap = (t) => t[0].toUpperCase() + t.slice(1);
 export const TAB = ['tab:make', 'Make'], STEP = 0.42, FLIGHT = 0.6, FILL = 0.55;
@@ -54,7 +54,7 @@ export function makeScreen(X) {
     drawFrame(g, 0, 0, w, h, { cut: [0, 14, 14, 14], steps: { bottom: [[110, -110, 6]] }, lit: ['bottom0'], film: 0.72 }); lowTabs(g, C, low(), A.tabs.map(([k, t]) => [k, t, { tab: k.slice(4) }]), TAB[0], { shut: { shut: true } }); g.save(); g.globalAlpha = 0.4; g.beginPath(); g.moveTo(W, 18); g.lineTo(W, h - 24); glow(g, 0.9, INK.dim, 0.4); g.restore();
     L.forEach((q, i) => { const x = 20 + (i % cols) * (s + 6), y = 20 + Math.floor(i / cols) * (s + 8), can = X.can(q), on = q === id, hot = C.hit('make:' + q, x, y, s, s, { make: q }); drawSlot(g, x, y, s, hot ? 'hot' : on ? 'on' : 'full'); list.push({ key: 'thing' + i, id: q, x: x + s / 2, y: y + s * 0.47, size: s * 0.86, hot: (hot || on) && can, dim: !can && !on }); });
     const y = 20 + rowsN * (s + 8) + 22; write(g, cap(I.name), 20, y, 16, { colour: INK.hot, weight: 1.05 });
-    const u = Math.min(56, (W - 40 - 5 * (U.length - 1)) / U.length, h - y - 34), uy = y + 14; U.forEach((q, j) => { const ux = 20 + j * (u + 5); at[id + j] = [ux + u / 2, uy + u * 0.47]; drawSlot(g, ux, uy, u, have[j] ? 'full' : 'empty'); list.push({ key: 'part:' + j, id: q, x: ux + u / 2, y: uy + u * 0.47, size: u * 0.86, hot: have[j], dim: !have[j] }); });
+    const u = Math.min(56, (W - 40 - 5 * (U.length - 1)) / U.length, h - y - 34), uy = y + 14; U.forEach((q, j) => { const ux = 20 + j * (u + 5); at[id + j] = [ux + u / 2, uy + u * 0.47]; drawSlot(g, ux, uy, u, have[j] ? 'full' : 'empty'); list.push({ key: 'part:' + j, id: q, x: ux + u / 2, y: uy + u * 0.47, size: u * 0.74, hot: have[j], dim: !have[j] }); });
     const x = W + 16, ww = w - x - 16, by = h - 64, does = wrap(I.does, 11.5, ww), foot = by - 16 - (does.length - 1) * 18, R = Math.min(78, (foot - 24) / 2.35), cy = foot - 26 - R * 0.25; pool(g, x + ww / 2, cy, R); lies.page = [x + ww / 2 - R * 0.06, cy - R * 0.95, R * 1.6, 0.1 /* (hardly before the page: at its edge what stands out of it looks further over) */]; does.forEach((q, i) => write(g, q, x, foot + i * 18, 11.5, { colour: INK.text })); if (X.can()) signAt(g, C, x, by, ww, 48); else lowButton(g, C, 'go', X.lack(), x, by, ww, 48, { dull: true }); C.items(near(list));
   }
   function mid(g, C) {

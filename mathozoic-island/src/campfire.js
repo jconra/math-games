@@ -6,10 +6,10 @@ import { Maker, T, CELL as C, modelOf } from '../../labs/holo-ui/items.js?v=6';
 import { ITEMS } from '../../labs/holo-ui/logic.js?v=9';
 import { makeFire } from '../../shared/fire/fire.js';
 import { real, worn } from './kinds.js?v=3';
-import { FIRES } from './quality.js?v=16';
+import { FIRES } from './quality.js?v=17';
 import { DEFENCE } from './rules_defence.js?v=3';
 import { BUILDINGS } from './rules_things.js?v=6';
-import { free } from './free.js?v=1';
+import { free } from './free.js?v=2';
 
 const F = DEFENCE.fire, V = new THREE.Vector3(), TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // (the kinds' one material in another tone: a copy of it keeps the way it reads its picture)
@@ -77,7 +77,7 @@ export function makeCampfire(D) {
   const many2 = (n) => `${n} more ${n === 1 ? 'hour' : 'hours'}`;
 
   // ── the evening ── your partner sits down at the fire while you are near it and nothing else is asked of them: on the side where they see you and the fire
-  const evening = () => { const h = isle.hour ?? 12; return h > F.sits.from && h < F.sits.to; }, calm = () => !free(isle, isle.hunters?.(me.pos.x, me.pos.z, 45)).length;
+  const evening = () => { const h = isle.sunHour ?? isle.hour ?? 12; /* (the light's: on Friendly it is day all night) */ return h > F.sits.from && h < F.sits.to; }, calm = () => !free(isle, isle.hunters?.(me.pos.x, me.pos.z, 45)).length;
   const bed = { hips: new THREE.Vector3(), feet: [new THREE.Vector3(), new THREE.Vector3()], pole: new THREE.Vector3(), out: 0.3, ahead: new THREE.Vector3() }, hands = [new THREE.Vector3(), new THREE.Vector3()];
   function up() { if (!sits) return; partner.moves.bed = null; partner.moves.hold = null; partner.low = 0; sits = null; }
   let ask = 0; function mate(dt) {

@@ -6,19 +6,19 @@
 import * as THREE from 'three';
 import { EGGS, KINDS } from '../../labs/dino/eggkinds.js?v=1';
 import { makeLift } from './lift.js?v=2';
-import { makeIncubator } from './incubator.js?v=6';
-import { left, likes, warmNow, warmth, degrees } from './eggtime.js?v=2';
-import { makeHatch } from './hatch.js?v=5';
+import { makeIncubator } from './incubator.js?v=7';
+import { left, likes, warmNow, warmth, degrees, dampOf, dampOff, pressed } from './eggtime.js?v=3';
+import { makeHatch } from './hatch.js?v=6';
 import { CUE } from './hatchcue.js?v=1';
 import { atLab, doorSpot } from './heel.js?v=3';
 import { inside } from '../../labs/dino/walk.js?v=5';
-import { makeBabies } from './babies.js?v=5';
-import { makeLogPage } from './logpage.js?v=6';
+import { makeBabies } from './babies.js?v=6';
+import { makeLogPage } from './logpage.js?v=7';
 import { makeRecord } from './hatchery.js?v=2';
-import { askEgg } from './eggsum.js?v=2';
+import { askEgg } from './eggsum.js?v=3';
 import { leads, watched, begins, takes, carriedOff } from './eggturn.js?v=1';
-import './eggpics.js?v=2';
-import { EGG, BABY } from './rules_eggs.js?v=2';
+import './eggpics.js?v=3';
+import { EGG, BABY, INCUBATOR, DAMP } from './rules_eggs.js?v=3';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 };
 
@@ -32,16 +32,17 @@ export async function make(G) {
     get arms() { return arms; }, log, seen, get job() { return J; }, get busyHands() { return !!J || at() || !!B.job; }, give(kind, form = 0) { if (arms || !EGGS[kind]) return false; arms = { kind, form, t: 0 }; if (carry.hand) carry.hold(null); saved(); return true; },
     // the incubator's calls
     put(b) { if (!arms || J || !takes({ egg: b.data.egg, hatching: H.b === b })) return; J = { what: 'put', b, state: 'go', t: 0, spot: I.front(b) }; },
-    choose(b, sex) { const e = b.data.egg; if (!e || e.sex !== null) return; e.sex = sex; e.turned = day(); I.page.show(false); saved(); if (gather.math) question(b, 'warmer'); else play('switch', I.bowl(b, V)); },
+    choose(b, sex) { const e = b.data.egg; if (!e || e.sex !== null) return; e.sex = sex; e.turned = day(); saved(); if (gather.math) { I.page.show(false); question(b, 'warmer'); return; } play('switch', I.bowl(b, V)); if (dampOff(e)) I.page.dirty = true; else I.page.show(false); /* (its dial is still to be set: the page stays) */ },
+    damp(b, by) { const e = b.data.egg; if (!e) return; const to = pressed(e, by); if (to === dampOf(e)) return; e.damp = to; I.page.dirty = true; play('switch', I.bowl(b, V)); saved(); },
     due: (b) => { const e = b.data.egg; return !!e && e.sex !== null && e.turned !== day() && left(e) > 0; }, turn(b) { if (!J) J = { what: 'turn', b, state: 'go', t: 0, spot: I.front(b) }; },
   };
-  const I = makeIncubator(G, S, { put: E.put, turn: E.turn, choose: E.choose, due: E.due, arms: () => arms, busy: () => E.busyHands, at: (b) => H.b === b }), B = makeBabies(G, { S: tame, L, had: had.babies, last }), H = makeHatch(G, { I, L, babies: B, done: hatchedAll });
+  const I = makeIncubator(G, S, { put: E.put, turn: E.turn, choose: E.choose, damp: E.damp, due: E.due, arms: () => arms, busy: () => E.busyHands, at: (b) => H.b === b }), B = makeBabies(G, { S: tame, L, had: had.babies, last }), H = makeHatch(G, { I, L, babies: B, done: hatchedAll });
   S.kind('incubator', I.kind); const page = makeLogPage(G, { log });
 
-  // ── the questions ── one as it is laid in warm, and one a day as it is turned; the ring's way with the math off is that nothing is asked
+  // ── the questions ── one as it is laid in warm, and one a day as it is turned; while its dial is not where it likes it, that is what is asked about, and with the answer the dial is set; the ring's way with the math off is that nothing is asked
   function question(b, kind = null) {
-    const e = b.data.egg, F = { name: name(e.kind, e.form), likes: likes(e.kind, e.sex), now: Math.min(warmNow(e), likes(e.kind, e.sex) - 1), days: EGGS[e.kind].days, gone: Math.floor(e.gone + 1e-6), eggs: EGGS[e.kind].eggs, turns: 4 }, grade = G.grade(), q = askEgg(F, { grade, last: last.egg, kind: kind === 'warmer' && (F.likes - F.now <= 10 || grade >= 20) ? kind : null }), j = J = { what: 'ask', b, state: 'ask', t: 0 }; last.egg = q.id; const f = I.front(b); play('card opens');
-    ask.open({ at: b.to(-0.04, 0, 0.3, new THREE.Vector3()), up: 1.5, wide: 0.75, who: () => (view.own ? null : me.pos), to: { x: f.x, z: f.z }, q, pick: (i, how) => play(how.right ? 'right' : 'wrong'), left: () => { play('card shuts'); if (J === j) J = null; }, done: () => { play('card shuts'); if (J === j) J = null; play('switch', I.bowl(b, V)); saved(); } });
+    const e = b.data.egg, F = { name: name(e.kind, e.form), likes: likes(e.kind, e.sex), now: Math.min(warmNow(e), likes(e.kind, e.sex) - 1), days: EGGS[e.kind].days, gone: Math.floor(e.gone + 1e-6), eggs: EGGS[e.kind].eggs, turns: 4, damp: dampOf(e), wants: DAMP[e.kind], press: INCUBATOR.damp.press }, grade = G.grade(), off = !!dampOff(e), q = askEgg(F, { grade, last: last.egg, about: off ? 'damp' : null, kind: !off && kind === 'warmer' && (F.likes - F.now <= 10 || grade >= 20) ? kind : null }), j = J = { what: 'ask', b, state: 'ask', t: 0 }; last.egg = q.id; const f = I.front(b); play('card opens');
+    ask.open({ at: b.to(-0.04, 0, 0.3, new THREE.Vector3()), up: 1.5, wide: 0.75, who: () => (view.own ? null : me.pos), to: { x: f.x, z: f.z }, q, pick: (i, how) => play(how.right ? 'right' : 'wrong'), left: () => { play('card shuts'); if (J === j) J = null; }, done: () => { play('card shuts'); if (J === j) J = null; play('switch', I.bowl(b, V)); if (off && b.data.egg === e) { e.damp = DAMP[e.kind]; carry.word(`${e.damp} percent damp`); } saved(); } });
   }
 
   // ── what is here, its sign, the key ──
@@ -89,7 +90,7 @@ export async function make(G) {
   // (walked off before the egg was in your hands)
   function leave() { const j = J; J = null; if (j && j.tool && !arms && !carry.hand) carry.hold(j.tool); }
   function lift() { const q = isle.nests.take(J.n.id, J.at.i); if (!q) { leave(); return; } J.kind = q.kind; arms = { kind: q.kind, form: q.form, t: 0 }; mesh = egg(q.kind); mesh.position.set(q.x, q.y, q.z); mesh.rotation.set(0, -q.turn, -(q.lie ?? 1.2)); J.state = 'up'; J.t = 0; J.mesh = true; play('egg taken', mesh.position); saved(); }
-  function laid() { const b = J.b; b.data.egg = { kind: arms.kind, form: arms.form, sex: null, warm: degrees(arms.kind, arms.t), gone: 0, turned: 0, roll: 0, token: `${arms.kind}-${day()}-${Math.floor(Math.random() * 1e6)}` }; arms = null; mesh?.removeFromParent(); mesh = null; J.state = 'up'; J.t = 0; J.kind = b.data.egg.kind; play('part laid', I.bowl(b, V)); saved(); }
+  function laid() { const b = J.b; b.data.egg = { kind: arms.kind, form: arms.form, sex: null, warm: degrees(arms.kind, arms.t), damp: INCUBATOR.damp.start, gone: 0, turned: 0, roll: 0, token: `${arms.kind}-${day()}-${Math.floor(Math.random() * 1e6)}` }; arms = null; mesh?.removeFromParent(); mesh = null; J.state = 'up'; J.t = 0; J.kind = b.data.egg.kind; play('part laid', I.bowl(b, V)); saved(); }
 
   // ── it hatches ── as you come up to it
   function hatching(dt, o, push) {

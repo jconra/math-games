@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { Grip } from '../../labs/holo-ui/grip.js?v=6';
-import { toolMesh } from '../../labs/holo-ui/figure.js?v=4';
+import { toolMesh } from '../../labs/holo-ui/figure.js?v=5';
 import { solidMaterial } from '../../labs/holo-ui/items.js?v=6';
 import { CUT, WAYS } from '../../labs/holo-ui/swing.js?v=3';
 import { inside, BODY } from '../../labs/dino/walk.js?v=5';
@@ -20,7 +20,7 @@ import { barkAt, middleOf, makeBite } from './bite.js?v=3';
 import { contact, standAt } from './stand.js?v=3';
 import { makeBend } from './bend.js?v=3';
 import { turnTo } from './people.js?v=12';
-import { heardTree } from './sounds.js?v=15';
+import { heardTree } from './sounds.js?v=16';
 
 const BLOW = { low: 0.4, high: 1.2 }, WOOD = [0.8, 0.62, 0.4], BARK = [0.34, 0.25, 0.16], NONE = { x: 0, y: 0, mag: 0 }, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (k) => k * k * (3 - 2 * k), numberOf = (id) => +String(id).slice(1);
 export function makeMateWork(G) {
