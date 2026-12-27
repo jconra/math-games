@@ -31,3 +31,6 @@ test('the tools lie in the middle of the lower edge, or beside the small map and
   for (const W of [360, 412, 600, 760, 1024, 1920]) for (const touch of [false, true]) for (let n = 1; n <= 5; n++) { const x = barAt(n, W, { touch }), half = n * BAR.cell / 2; if (W >= 1024) assert.equal(x, 0); if (2 * half < W - (touch ? BAR.buttons + 10 : BAR.map + 10)) { assert.ok(x + half <= W / 2 - (touch ? BAR.buttons : 10) + 0.01, `${W} ${touch} ${n}`); assert.ok(x - half >= -W / 2 + (touch ? 10 : BAR.map) - 0.01, `${W} ${touch} ${n} left`); } }
 });
 test('the page of settings is the last of the systems: Escape is everybody else\'s first', async () => { const { LIST } = await import('../src/systems.js'); assert.equal(LIST.at(-1)[0], 'settings'); });
+test('what is always there says `page` only while a page is up (gather.js more): your animals\' own page once stood there for good, and the small map, a phone\'s bag and Escape were gone', () => {
+  const pushed = ['tame.js', 'stations.js', 'home.js', 'powerboard.js', 'craft.js', 'ore.js', 'crank.js']; for (const f of pushed) { const s = src(f); assert.ok(!/\bS\.page = /.test(s) || !/more\.push\(S\)/.test(s), f); } assert.match(src('stations.js'), /get page\(\) \{ return !!/);
+});
