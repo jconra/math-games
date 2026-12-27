@@ -3,14 +3,14 @@
 // after you: aimsum.js. What a hit does is the simulation's (isle.hit). A small animal brought down is food: hunted.js. The ballista: ballista.js. Every number: rules_weapons.js. Not on Friendly: there nothing is aimed at anybody.
 // For others, at G.of.weapons:   aiming   up and aimed just now      charge   { left, most } shots in the gauss gun, or null      fill()   filled at the power board      stop()   put it away
 import * as THREE from 'three';
-import { WEAPONS, STAB, GAUSS, AIM, STUCK, TRAIL, LOUD, BALLISTA } from './rules_weapons.js?v=2';
-import { makeWield } from './wield.js?v=2';
-import { makeSight } from './sight.js?v=1';
-import { makeStuck } from './stuck.js?v=2';
+import { WEAPONS, STAB, GAUSS, AIM, STUCK, TRAIL, LOUD, BALLISTA } from './rules_weapons.js?v=3';
+import { makeWield } from './wield.js?v=3';
+import { makeSight } from './sight.js?v=2';
+import { makeStuck } from './stuck.js?v=3';
 import { makeBallista } from './ballista.js?v=4';
 import { lead, aimedAt, hidden, fallAt, launch, step } from './flight.js?v=2';
 import { ask } from './aimsum.js?v=4';
-import './aimpics.js?v=2';
+import './aimpics.js?v=3';
 import { dartShape, shortDart } from './dartshape.js?v=1';
 import { RECIPES } from './rules_things.js?v=5';
 import { dartsFor } from '../../labs/dino/darts.js?v=1';
