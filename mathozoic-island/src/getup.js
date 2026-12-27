@@ -46,5 +46,12 @@ export function poseUp(L, t, out = {}) {
   const rope = L.n > 1 && v <= 0; for (const i of [0, 1]) { const onRope = rope && hands[i][1] < 0; palms[i] = onRope ? [-s, 0, 0] : [0, -1, 0]; fingers[i] = onRope ? [-s * 0.3, 1, 0] : [Math.sin(turn), -(P.fall || 0.25), Math.cos(turn)]; }
   out.turn = turn; out.lean = lean; out.chin = -0.3 * ease(t / 0.4) * (1 - ease(v / 0.6)); out.knees = knees; out.wear = ease(t / GETUP.wear); out.on = ease(over(t, L.climb - 0.1, L.climb + L.swing * 0.6)); return out;
 }
+// WHEN A FOOT LANDS on the way, in the order it happens, so that it can be heard: -> [{ t, foot: 0 | 1, rung }]     t: seconds of poseUp (going down they count backwards). rung: 0 the ground, L.n its place at
+// the saddle. Going up a foot is there at 0.8 of its step; going down it is where it set off from, at the step's beginning, and the first is the leg that was swung over
+export function landings(L, up = true) {
+  const out = [], at = (j, u) => (j === 1 ? GETUP.first * u : GETUP.first + (j - 2 + u) * L.step), foot = (j) => ((L.n - j) % 2 === 0 ? L.near : L.far);
+  for (let j = 1; j <= L.n; j++) out.push(up ? { t: at(j, 0.8), foot: foot(j), rung: j } : { t: at(j, j === 1 ? 0.25 : 0.05), foot: foot(j), rung: Math.max(0, j - 2) });
+  if (!up) { out.push({ t: L.climb + 0.04 * L.swing, foot: L.far, rung: L.n - 1 }); out.reverse(); } return out;
+}
 // THE LADDER of a tall one, as places along its two ropes and its rungs' heights: from the saddle's edge down its side, hanging free under its widest place. -> { ropes: [[x, y, z]], rungs: [[x, y, z]] } or null
 export function ladderOf(L) { if (L.n < 2) return null; const end = L.rungs[1] - 0.16, ropes = [], N = Math.max(4, Math.round(-end / 0.12)); for (let i = 0; i <= N; i++) { const y = -0.02 + (end + 0.02) * i / N; ropes.push([L.side * Math.max(0.05, L.wide(y) - 0.045), y, L.zs]); } return { ropes, rungs: L.rungs.slice(1, L.n + (L.deck ? 1 : 0)).map((y) => [L.side * Math.max(0.05, L.wide(y) - 0.03), y - 0.09, L.zs]) }; }

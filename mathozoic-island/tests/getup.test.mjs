@@ -1,5 +1,5 @@
 // UP INTO THE SADDLE AND DOWN (src/getup.js): nothing jumps, nobody goes through the animal or its tail, no limb is longer than it is
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { planUp, poseUp, ladderOf, GETUP } from '../src/getup.js?v=1';
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { planUp, poseUp, ladderOf, landings, GETUP } from '../src/getup.js?v=1';
 const body = { a: 0.41, b: 0.45, hs: 0.93, u: 0.29, f: 0.26, w: 0.09 }, seat = (k) => ({ hips: [0, 0.115 * k + 0.035, 0.03 * k], feet: [[0.4 * k + 0.05, 0.115 * k + 0.09 - 0.53, 0.03 * k + 0.2], [-0.4 * k - 0.05, 0.115 * k + 0.09 - 0.53, 0.03 * k + 0.2]], hands: [[0.1 * k, 0.34 * k + 0.05, 0.4 * k - 0.09], [-0.1 * k, 0.34 * k + 0.05, 0.4 * k - 0.09]], fall: 0.55 });
 const deckSeat = (k) => ({ hips: [0, 0.215 * k + 0.1, 0.13 * k], feet: [[0.13, 0.145 * k + 0.09, 0.13 * k + 0.4], [-0.13, 0.145 * k + 0.09, 0.13 * k + 0.4]], hands: [[0.17, 0.215 * k + 0.22, 0.13 * k + 0.32], [-0.17, 0.215 * k + 0.22, 0.13 * k + 0.32]] });
 const round = (r) => (d) => Math.max(0.3, Math.sqrt(Math.max(0, r * r - (r - Math.min(r, d)) ** 2))) + 0.07;
@@ -21,4 +21,10 @@ for (const [name, P, ground, wide, deck = null] of CASES) for (const side of [1,
 function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 test('the leather takes your weight as you come down the last few centimetres into the saddle, low or tall', () => {
   const lands = +fs.readFileSync(new URL('../src/mount.js', import.meta.url), 'utf8').match(/const LANDS = ([\d.]+);/)[1]; for (const [name, P, ground, wide, deck = null] of CASES) { const L = planUp({ P, ground, wide, side: 1, body, deck }), over = poseUp(L, L.secs - lands + 0.1).hips[1] - P.hips[1]; assert.ok(over > 0.015 && over < 0.035, `${name}: ${(over * 100).toFixed(1)} cm over it`); }
+});
+test('every foot is told of as it comes to rest, on its own rung, each once: up from the lowest to the saddle, and down to the ground with both', () => {
+  for (const [name, P, ground, wide, deck = null] of CASES) for (const up of [true, false]) {
+    const L = planUp({ P, ground, wide, side: 1, body, deck }), H = landings(L, up), foot = (t, i) => [...poseUp(L, t).feet[i]], way = up ? 1 : -1, d = 0.02; assert.equal(H.length, up ? L.n : L.n + 1, name); if (!up) assert.deepEqual(H.slice(-2).map((q) => q.rung), [0, 0], name + ': both feet on the ground'); else assert.deepEqual(H.map((q) => q.rung), H.map((q, i) => i + 1), name);
+    H.forEach((q, i) => { if (i) assert.ok((q.t - H[i - 1].t) * way > 0.02, `${name} ${i}: one after another`); const a = foot(q.t - way * 0.15, q.foot), b = foot(q.t, q.foot), c = foot(q.t + way * d, q.foot); assert.ok(far(a, b) > 0.03, `${name} ${up ? 'up' : 'down'} ${i}: it was on its way, ${far(a, b).toFixed(3)}`); assert.ok(far(b, c) < 0.018, `${name} ${up ? 'up' : 'down'} ${i}: it rests, ${far(b, c).toFixed(3)}`); const y = q.rung === 0 ? L.low : q.rung >= L.n ? L.top[1] : L.rungs[q.rung]; assert.ok(Math.abs(b[1] - y) < 0.03, `${name} ${up ? 'up' : 'down'} ${i}: on rung ${q.rung}, ${b[1].toFixed(2)} ${y.toFixed(2)}`); });
+  }
 });
