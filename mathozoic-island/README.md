@@ -220,7 +220,8 @@ A baby that hatched with you is walked by `babies.js` (next part), and is one of
 One of the systems (`eggs.js`, `G.of.eggs`), over the island's nests (`labs/dino/README.md`, "Nests and eggs"). Every number is in `rules_eggs.js`, most of them stand-ins; the kinds are `labs/dino/eggkinds.js`.
 
 - `eggs.js` what is here and its sign ("Take an egg"), the walk to it, the egg in both arms (you walk slowly and carry nothing else; it cools, "Keep it warm", and is never spoilt), the questions, and what is saved. What a hatching has come to is written down (`born`) the moment the island has made the baby, long
-  before you have seen all of it; whoever hatched with you is made again if it is ever missing (`kept`, `kin`)
+  before you have seen all of it; whoever hatched with you is made again if it is ever missing (`kept`)
+- `hatchery.js` what is written down (the log, whose babies are whose), plain sums with tests: once however often it is told, and whoever is missing is hatched again
 - `incubator.js` the building (`BUILDINGS.incubator`), its lamps, the egg in its bowl, its page of light: warmer or cooler, a girl or a boy, chosen once; `eggtime.js` how an egg cools, is warmed and gets on: its days go by while there is power, and without it it waits
 - `hatch.js` the hatching, `hatchcue.js` its times in seconds, `shell.js` and `shellcut.js` the shell in pieces, `coat.js` the wet coat. The body is the island's own from its first moment
 - `babies.js` a baby at your heels, fed from your low hand, stroked; `heel.js` where it goes: plain sums with tests (never through anybody's legs, off for a look and back at a run). `lift.js` both hands to something low, for all of these

@@ -12,6 +12,7 @@ import { makeHatch } from './hatch.js?v=1';
 import { CUE } from './hatchcue.js?v=1';
 import { makeBabies } from './babies.js?v=1';
 import { makeLogPage } from './logpage.js?v=1';
+import { makeRecord } from './hatchery.js?v=1';
 import { askEgg } from './eggsum.js?v=1';
 import './eggpics.js?v=1';
 import { EGG, BABY } from './rules_eggs.js?v=1';
@@ -20,7 +21,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => 
 
 export async function make(G) {
   const { isle, me, partner, view, carry, gather, sounds, input, scene, ways } = G, S = G.of.stations, tame = G.of.tame?.S, had = G.had || {}, ask = gather.ask, V = new THREE.Vector3(), W = new THREE.Vector3(), L = makeLift(me), play = (n, at, o = {}) => sounds.play(n, { at: at?.clone ? at.clone() : at, ...o }); if (!S || !tame || !isle.nests) return {};
-  const log = had.log || {}, kin = had.kin || {}, missing = { t: 0 }, seen = new Set(had.seen || []), last = had.last || {}; let arms = had.arms || null, J = null, mesh = null, told = !!had.told, looked = 0, warned = 0, given = false, wait = 1.5, tries = 0; const day = () => carry.needs?.day ?? 1, saved = () => G.saved();
+  const R = makeRecord(had), { log, kin } = R, seen = new Set(had.seen || []), last = had.last || {}; let arms = had.arms || null, J = null, mesh = null, told = !!had.told, looked = 0, warned = 0, given = false, wait = 1.5, tries = 0, since = 0; const day = () => carry.needs?.day ?? 1, saved = () => G.saved();
   const name = (k, f) => isle.nests.name(k, f), egg = (kind) => { const q = isle.nests.egg(kind), m = new THREE.Mesh(q.geometry, q.material); m.castShadow = m.receiveShadow = true; m.name = 'egg'; scene.add(m); return m; }, sizeOf = (kind) => ({ wide: EGGS[kind].long * 0.78 + 0.02, thick: EGGS[kind].wide * 0.36 });
   const free = () => S.all('incubator').some((b) => !b.data.egg), standing = () => S.all('incubator').length > 0;
 
@@ -93,15 +94,18 @@ export async function make(G) {
   }
   // (what has come of it is written down the moment the island has made it, long before you have seen all of it: the egg gone, the baby yours, in the log, with a name to begin with. A page shut in between finds it so)
   function born(e) {
-    const token = String(e.token), b = S.all('incubator').find((q) => q.data.egg?.token === token), was = b ? b.data.egg : kin[token] || {}, kind = isle.tame.of(e.id)?.kind || was.kind; if (b) delete b.data.egg; const back = kin[token]; kin[token] = { kind, form: was.form || 0, sex: was.sex ?? 1, grow: back?.grow || 0, name: back?.name || firstName() }; const q = log[kind] ||= { n: 0, names: [], day: day(), form: was.form || 0 }; q.eggs ||= []; if (!q.eggs.includes(token)) { q.eggs.push(token); q.n++; q.names = [...q.names, kin[token].name].slice(-3); }
-    isle.tame.note(e.id, { name: kin[token].name }); isle.tame.order(e.id, 'follow', { who: 0 }); saved();
+    const token = String(e.token), b = S.all('incubator').find((q) => q.data.egg?.token === token), was = b ? b.data.egg : kin[token] || {}; if (b) delete b.data.egg;
+    const q = R.born({ token, kind: isle.tame.of(e.id)?.kind || was.kind, form: was.form || 0, sex: was.sex ?? 1 }, { name: firstName(), day: day() }); isle.tame.note(e.id, { name: q.name }); isle.tame.order(e.id, 'follow', { who: 0 }); saved();
   }
   const firstName = () => { const used = isle.tame.list().map((q) => q.called).concat(Object.values(kin).map((q) => q.name)); return BABY.names.find((n) => !used.includes(n)) || tame.names(0, 1)[0] || 'Bo'; };
   function hatchedAll(id) { J = null; me.moves.look = null; saved(); play('right'); setTimeout(() => { if (G.may() && !carry.open) G.of.tame.page.show(true, { id, name: true }); }, 900); }
   isle.tame.on((e) => { if (e.what === 'hatched') { H.hatched(e); born(e); } });
   // NEVER LOST: whoever hatched with you and is not there (the page was shut in the very second it was made, or worse) is there again, as big as it was
-  function kept(dt) { if (!isle.taming.folk || (missing.t += dt) < 1) return; missing.t = 0; const L0 = isle.tame.list(); for (const m of L0) if (m.egg && m.tame && !log[m.kind]?.eggs?.includes(String(m.egg))) born({ id: m.id, token: m.egg }); /* (it was made, and the page shut before that was heard) */ for (const m of L0) if (m.egg && kin[m.egg]) { const q = kin[m.egg]; q.grow = Math.round((m.grow || 0) * 1000) / 1000; if (m.called) q.name = m.called; } for (const [token, q] of Object.entries(kin)) { if (L0.some((m) => String(m.egg) === token)) { delete missing[token]; continue; } if ((missing[token] = (missing[token] || 0) + 1) < 12) continue; missing[token] = 0; isle.nests.hatch({ token, kind: q.kind, form: q.form, sex: q.sex, grow: q.grow, x: me.pos.x - Math.sin(view.yaw) * 2, z: me.pos.z - Math.cos(view.yaw) * 2, heading: me.heading, who: 0 }); } }
-  B.grown = (m) => { delete kin[m.egg]; carry.word((m.called || m.name) + ' has grown up'); saved(); };
+  function kept(dt) {
+    if (!isle.taming.folk || (since += dt) < 1) return; const L0 = isle.tame.list(); for (const m of R.unheard(L0)) born({ id: m.id, token: m.egg }); R.now(L0);
+    for (const q of R.lost(L0, since)) isle.nests.hatch({ token: q.token, kind: q.kind, form: q.form, sex: q.sex, grow: q.grow, x: me.pos.x - Math.sin(view.yaw) * 2, z: me.pos.z - Math.cos(view.yaw) * 2, heading: me.heading, who: 0 }); since = 0;
+  }
+  B.grown = (m) => { R.grown(m.egg); carry.word((m.called || m.name) + ' has grown up'); saved(); };
 
   // ── your partner ── beside you, clear of your view, watching too
   let spot = null;
@@ -115,8 +119,6 @@ export async function make(G) {
   function near(dt) {
     if ((looked -= dt) > 0) return; looked = 0.5; if (!isle.nests.kept && (day() >= EGG.from || G.address?.get('nests'))) isle.nests.keep(true); const sc = G.scare?.() || 'friendly'; isle.nests.how(sc === 'friendly' ? 'friendly' : 'stern');
     for (const n of isle.nests.near(me.pos.x, me.pos.z, EGG.seen)) if (n.kept && !seen.has(n.id)) { seen.add(n.id); carry.map?.mark?.('nest ' + n.kind, { x: n.x, z: n.z, kind: 'nest', name: n.name + ' nest' }); if (!had.nest) { had.nest = true; carry.word('A ' + n.name + ' nest'); } saved(); }
-    // (the names in the log are the names they have now)
-    const mine = isle.tame.list().filter((m) => m.egg && m.tame); for (const k in log) { const L1 = mine.filter((m) => m.kind === k).map((m) => m.called).filter(Boolean); if (L1.length) log[k].names = L1; }
   }
   for (const n of isle.nests.all) if (seen.has(n.id)) carry.map?.mark?.('nest ' + n.kind, { x: n.x, z: n.z, kind: 'nest', name: (isle.nests.of(n.id)?.name || name(n.kind, 0)) + ' nest', quiet: true });
   function trial(dt) {
@@ -135,6 +137,6 @@ export async function make(G) {
     E, I, B, H, L, page, more, CUE, kin,
     // the view from above is wanted: the pages shut, the question away, the hands let go of. What is in your arms is in your arms, what is in the incubator lies there; an egg that hatches waits for you, or, if it is out of its shell, there is no such view now
     aside() { const some = I.page.open || page.open || !!J || at() || !!B.job; if (I.page.open) I.page.show(false); if (page.open) page.show(false); if (ask.isOpen && (J || B.job)) ask.shut(); if (H.on && !H.held) { H.wait(true); me.moves.look = null; } if (B.job) B.end(); if (J) { if (J.what === 'take' && !arms) leave(); J = null; } return some; }, get holds() { return H.on && H.held; }, above(dt) { I.step(dt); }, get busy() { return I.page.open || page.open; }, keys() { I.page.keys(); page.keys(); }, step, draw(r) { I.page.draw(r); page.draw(r); },
-    plain: () => ({ v: 1, log, kin, seen: [...seen], last, told, nest: !!had.nest, ...(arms ? { arms: { kind: arms.kind, form: arms.form, t: Math.round(arms.t) } } : {}), babies: B.plain() }),
+    plain: () => ({ v: 1, ...R.plain(), seen: [...seen], last, told, nest: !!had.nest, ...(arms ? { arms: { kind: arms.kind, form: arms.form, t: Math.round(arms.t) } } : {}), babies: B.plain() }),
   };
 }
