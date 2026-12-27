@@ -32,6 +32,8 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   const front = new THREE.Scene(), hud = new THREE.Scene(), ask = gather.ask, way = CHOSEN.way, pack = carry.inv, V = new THREE.Vector3(), play = (name, at) => sounds.play(name, at ? { at: at.clone ? at.clone() : at } : {});
   const grade = () => { try { const id = levelHere(player, 'island-tree'); return PLACE_OF.tree.levels.find((l) => l.id === id)?.grade ?? 0; } catch (_) { return 0; } }, sum = makeSum({ grade });
   let goal = null, sign = null, held = false, finger = null, pushT = 0, linger = 0, was = null, soon = null, looked = 0, said = '', left = false, told = false;
+  // (what is put by while you kneel, for the save: the tool that was in your hand, and that you were looking through your own eyes)
+  const put = { own: false, get hand() { return left && was && !carry.hand && count(pack, was) ? was : null; } };
 
   // ── what the lab's making asks of a page ──
   const you = { get x() { return me.pos.x; }, get y() { return me.pos.y; }, get z() { return me.pos.z; }, get yaw() { return me.heading; }, get root() { return me.c.root; }, get c() { return me.c; }, moves: me.moves, grip: carry.grip };
@@ -46,7 +48,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   // (bits.js throws chips of a size for a boulder: these come off a stone in the hand, a third of it)
   function small() { const g = isle.felled?.bits.points.geometry.attributes, now = isle.felled?.bits.points.material.uniforms.bNow.value; if (!g) return; for (let i = 0; i < g.aFrom.count; i++) if (g.aFrom.getW(i) >= now && g.aLook.getW(i) === 2) g.aThrow.setW(i, g.aThrow.getW(i) * 0.35); g.aThrow.needsUpdate = true; }
   const page = {
-    heightAt: floor, mode: () => 'walk', first: () => view.own, walks: () => pushT > 0 && !goal, mapOpen: () => !!carry.map?.open, bare: false, button: false, reset() {}, room: (id) => goesIn(pack, id), stand: (side) => stand(side), eyes(own) { if (view.own !== own) view.turnTo(own); }, sign(S) { sign = S; }, heard: (what, at) => play(what, at),
+    heightAt: floor, mode: () => 'walk', first: () => view.own, walks: () => pushT > 0 && !goal, mapOpen: () => !!carry.map?.open, bare: false, button: false, reset() {}, room: (id) => goesIn(pack, id), stand: (side) => stand(side), eyes(own) { put.own = !own; if (view.own !== own) view.turnTo(own); }, sign(S) { sign = S; }, heard: (what, at) => play(what, at),
     asks: { q: (set, id) => { play('card opens'); still(true); return sum.q(set, id); }, paid: (id) => sum.paid(id), done(id) { still(false); play('card shuts'); sum.done(id); }, left() { still(false); play('card shuts'); }, made: (id) => { sum.made(id); left = false; }, on: { pick: (i, how) => { play(how.right ? 'right' : 'wrong'); } } },
   };
   const K = A.making = makeMaking(A, page); K.set = CHOSEN.set; K.way = way; K.switch(true);
@@ -191,5 +193,5 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
     await later(); did(() => { const a = new Assembly('axe', { order: 34, n: units(of.axe).length }); a.have = units(of.axe).map(() => true); a.update(0, 1); a.group.traverse((o) => { o.visible = true; }); all.add(a.group, K.hands.sample(), figureOf(new Float32Array([0, 0, 0, 0, 1, 0])), new THREE.Mesh(modelOf('stone'), lieMaterial())); }); await later();
     try { await renderer.compileAsync(all, camera, scene); } catch (e) { console.warn('making: not made ready ahead', e); } for (const p of [...renderer.info.programs]) { did(() => p.getUniforms()); } all.traverse((o) => { if (o.isMesh && o.material.isShaderMaterial) o.material.dispose(); }); C.ready = n;
   }
-  const C = { K, L, A, sum, stand, danger, start, open: start, close: shut, keys, get goal() { return goal; }, get up() { return K.up; }, get sign() { return sign; }, ready: null }; ready(); return C;
+  const C = { K, L, A, sum, stand, danger, put, start, open: start, close: shut, keys, get goal() { return goal; }, get up() { return K.up; }, get sign() { return sign; }, ready: null }; ready(); return C;
 }

@@ -1,5 +1,6 @@
 // What an axe takes, what is still wanted, the parts out and the axe in, and what is kept (src/parts.js, src/rules.js make, src/save.js).
 import test from 'node:test'; import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import { RULES } from '../src/rules.js?v=7';
 import { CHOSEN, LOOKS, LOOSE, next, wants, goesIn, back } from '../src/parts.js?v=1';
 import { SETS, units, takeOut, giveBack } from '../../labs/holo-ui/recipes.js?v=1';
@@ -48,4 +49,7 @@ test('the axe that was made is the game\'s stone axe: it cuts what the rules say
 test('the question when you make: about the very parts, at the step the child is on; one put away is the same when you come back, one answered is not asked again till the thing is made', () => {
   assert.equal(stepFor(0), 1); for (let i = 1; i < LADDER.length; i++) { assert.ok(LADDER[i].grade >= LADDER[i - 1].grade); assert.equal(LADDER[stepFor(LADDER[i].grade) - 1].grade, LADDER[i].grade); } assert.equal(stepFor(999), LADDER.length);
   for (const set of 'ABC') for (const id of Object.keys(SETS[set].of)) for (const g of [0, 10, 25, 35, 45, 55, 65, 75]) { const s = makeSum({ grade: () => g }), q = s.q(set, id); assert.equal(q.answers.filter((a) => a === q.right).length, 1, q.key); assert.equal(new Set(q.answers).size, 4, q.key); assert.ok(q.help.length >= 1 && q.lines.length === 2, q.key); assert.equal(s.q(set, id), q); assert.ok(!s.paid(id)); s.done(id); assert.ok(s.paid(id)); s.made(id); assert.ok(!s.paid(id)); assert.notEqual(s.q(set, id), q); }
+});
+test('whatever E can be used on says whose it is: a gate and a planned fence are not taken for something that lies loose', () => {
+  const src = new URL('../src/', import.meta.url); let n = 0; for (const f of readdirSync(src)) for (const m of readFileSync(new URL(f, src), 'utf8').matchAll(/use: true[^}]*\}/g)) { n++; assert.match(m[0], /\bby: \w/, f); } assert.ok(n >= 3);
 });

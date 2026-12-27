@@ -32,8 +32,8 @@ export function makeBuild({ scene, camera, plans, isle, carry, gather, sounds, m
 
   // ── what is here ──
   function here(p, list) {
-    for (const Q of plans.runs) for (const q of Q.pieces) if (q.gate && q.built) { const s = shape(q), d = Math.hypot(s.x - p.x, s.z - p.z); if (d < 4) list.push({ kind: 'gate', id: 'gate' + q.id, ...s, half: Math.max(0, s.half - 0.35), reach: 1.8, last: -0.2, use: true, run: Q, piece: q }); }
-    if (J) return; const n = plans.next([p.x, p.z], R.reach); if (!n) return; const q = n.piece, cost = plans.cost(n.run, q.n), beast = q.ok && taken(q), ready = q.ok && !beast && wood() >= cost; list.push({ kind: 'fence', beast, id: 'line' + plans.runs.indexOf(n.run), ...shape(q), reach: R.reach, last: ready ? 0.15 : 1.6, use: true, hold: !gather.math && ready, run: n.run, piece: q, cost, ready });
+    for (const Q of plans.runs) for (const q of Q.pieces) if (q.gate && q.built) { const s = shape(q), d = Math.hypot(s.x - p.x, s.z - p.z); if (d < 4) list.push({ kind: 'gate', id: 'gate' + q.id, ...s, half: Math.max(0, s.half - 0.35), reach: 1.8, last: -0.2, use: true, run: Q, piece: q, by: B }); }
+    if (J) return; const n = plans.next([p.x, p.z], R.reach); if (!n) return; const q = n.piece, cost = plans.cost(n.run, q.n), beast = q.ok && taken(q), ready = q.ok && !beast && wood() >= cost; list.push({ kind: 'fence', beast, id: 'line' + plans.runs.indexOf(n.run), ...shape(q), reach: R.reach, last: ready ? 0.15 : 1.6, use: true, hold: !gather.math && ready, run: n.run, piece: q, cost, ready, by: B });
   }
   // (through your own eyes a sign at your own feet would be behind them: it is held an arm's length ahead)
   const ahead = (x, z, y) => { if (!view.own || Math.hypot(x - me.pos.x, z - me.pos.z) > 0.9) return up(x, z, y); return up(me.pos.x + Math.sin(view.yaw) * 1.3, me.pos.z + Math.cos(view.yaw) * 1.3, y); };
@@ -79,7 +79,7 @@ export function makeBuild({ scene, camera, plans, isle, carry, gather, sounds, m
   const NONE = { x: 0, y: 0, mag: 0 };
   function off(p, P, far) { const s = shape(p), [m, ux, uz] = inside(s, P.pos.x, P.pos.z, far); return m > 0 ? [P.pos.x + ux * m, P.pos.z + uz * m] : null; }
   function before(dt, o, push) {
-    if (!J) return null; if (J.state === 'ask') { if (push || carry.open) { gather.ask.shut(); return o; } if (gather.ask.isOpen) return { ...o, move: NONE, run: false }; if (J && J.state === 'ask') J = null; return o; }
+    if (!J) return null; if (J.state === 'ask') { if (push || carry.open) { gather.ask.shut(); J = null; return o; } if (gather.ask.isOpen) return { ...o, move: NONE, run: false }; if (J && J.state === 'ask') J = null; return o; }
     if (J.state === 'hold') { const h = gather.held; if (push || carry.open || (!h && ring <= 0)) { gather.ask.ringOff(); hush(); J = null; return o; } if (h) hum ||= sounds.play('ring fills') || { h: null }; else hush(); ring = clamp(ring + (h ? dt / R.hold : -dt * 1.6), 0, 1); gather.ask.fill(ring, { ticks: 12, number: null, word: '' }); if (ring >= 1) { hush(); sounds.play('ring full'); over = 0.35; work(); } return { ...o, move: NONE, run: false }; }
     if (push || carry.open) { if (J.state === 'fly') { put(); } J = null; return o; }
     const p = J.piece, s = J.state !== 'last' && off(p, me, CLEAR); if (s) { const dx = s[0] - me.pos.x, dz = s[1] - me.pos.z; return { ...o, move: { x: 0, y: 1, mag: 0.5 }, run: false, yaw: Math.atan2(dx, dz) }; }
@@ -100,7 +100,7 @@ export function makeBuild({ scene, camera, plans, isle, carry, gather, sounds, m
   }
   const sideAt = (p, q) => Math.sign((p.b[0] - p.a[0]) * (q[1] - p.a[1]) - (p.b[1] - p.a[1]) * (q[0] - p.a[0])), apart = (a, b, p) => { const ex = b[0] - a[0], ez = b[1] - a[1], t = clamp(((p[0] - a[0]) * ex + (p[1] - a[1]) * ez) / (ex * ex + ez * ez || 1), 0, 1); return Math.hypot(p[0] - a[0] - ex * t, p[1] - a[1] - ez * t); };
 
-  return {
+  const B = {
     here, sign, use, before, mate, through: T, get busy() { return !!J; }, get job() { return J; },
     stop() { if (!J) return; if (J.state === 'ask') gather.ask.shut(); else if (J.state === 'hold') { gather.ask.ringOff(); hush(); } else if (J.state === 'fly') put(); J = null; },
     update(dt) {
@@ -109,4 +109,5 @@ export function makeBuild({ scene, camera, plans, isle, carry, gather, sounds, m
       if ((looked -= dt) > 0 || !plans.any) return; looked = LOOKS; const near = plans.runs.some((Q) => Q.pieces.some((p) => !p.built && !p.off && Math.hypot(p.a[0] - me.pos.x, p.a[1] - me.pos.z) < 30)); if (!near) return; const was = plans.runs.map((Q) => Q.pieces.map((p) => (p.ok ? 1 : 0)).join('')).join(); if (!J) plans.look(); const now = plans.runs.map((Q) => Q.pieces.map((p) => (p.ok ? 1 : 0)).join('')).join(); if (now !== was || !seated || Math.hypot(seated[0] - me.pos.x, seated[1] - me.pos.z) > 9) { seated = [me.pos.x, me.pos.z]; redraw(); }
     },
   };
+  return B;
 }

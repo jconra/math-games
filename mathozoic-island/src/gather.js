@@ -130,7 +130,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   }
   function ring(t) { ringOver = 0; ask.count({ at: J.foot, wide: 0, ringUp: () => (view.own ? 1.3 : t.kind === 'tree' ? 2.0 : (t.high || t.height) + 0.35) }); fill(); }
   function fill() { const n = J.swings || 12, part = J.t.kind === 'berries' ? J.into : clamp((J.done + J.into) / n), done = Math.floor(part * n + 1e-6), c = J.chops, num = c ? Math.round(done * c / n) : G.math ? '' : null; J.part = part; ask.fill(part, { ticks: c && c <= 36 ? c : n, number: num, word: c ? (num === 1 ? 'chop' : 'chops') : '' }); }
-  const letGo = () => { if (!J) return; if (ask.isOpen) { ask.shut(); return; } const p = paid.get(J.t.id); if (p) { p.done = J.done; saved(); } if (J.bite) J.bite.to(p ? J.done / J.swings : 0); ask.ringOff(); quiet(); if (grip.busy) grip.stop(); if (bend.on) bend.stop(); stay(J.t); J = null; };
+  const letGo = () => { if (!J) return; if (ask.isOpen) { ask.shut(); if (!J || J.state === 'ask') return; } const p = paid.get(J.t.id); if (p) { p.done = J.done; saved(); } if (J.bite) J.bite.to(p ? J.done / J.swings : 0); ask.ringOff(); quiet(); if (grip.busy) grip.stop(); if (bend.on) bend.stop(); stay(J.t); J = null; };
 
   // ── walking there ── to a place, round the thing itself; then the last of the way as the axe comes up (the feet are stepped to their places by grip.js)
   function toWater(t) {

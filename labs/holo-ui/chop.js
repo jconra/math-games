@@ -61,7 +61,7 @@ export function makeChop(A) {
     if (n - fits) A.drop('wood', n - fits, [t.x + t.dir.x * 0.9, t.z + t.dir.z * 0.9]);
   }
 
-  return { prompt, ring, card, ask, answer: ask.answer, begin, cardClick: ask.click, shut: ask.shut, back: ask.back, help: ask.help, chips, get busy() { return !!busy; }, get tree() { return tree; }, get cardOpen() { return ask.isOpen; }, get chopping() { return !!busy && !busy.fall; },
+  return { prompt, ring, card, ask, answer: ask.answer, begin, cardClick: ask.click, shut() { ask.shut(); if (busy && busy.come) leave(); }, back: ask.back, help: ask.help, chips, get busy() { return !!busy; }, get tree() { return tree; }, get cardOpen() { return ask.isOpen; }, get chopping() { return !!busy && !busy.fall; },
     // (free to walk: on the way to the tree, or the key let go and the axe back at their side)
     get loose() { return !!busy && !busy.fall && (busy.come || !A.people.you.grip.busy); }, get part() { return part; },
     // what the prompt says and where it hangs this frame, or null
