@@ -53,6 +53,8 @@ export const giants = (animals) => { const big = animals.filter((a) => a.kind ==
 export const callIt = (name) => { const n = String(name || '').replace(/ ?Baby$/, ''); return !n || /^Tyranno/.test(n) ? 'T. rex' : n.split(' ')[0]; };
 // what the desk calls it, once there is one, or when no T. rex lives here (null: as letters.js has it)
 export const pictureOf = (name, rexes = true) => (name ? `A picture of ${/^[AEIOU]/.test(callIt(name)) ? 'an' : 'a'} ${callIt(name)}` : rexes ? null : 'A picture of a big hunter');
+// how many trunks stand before a thing `wide` to either side of `to`, seen from `from` (the beast's head counts twice: homejobs.js)
+export const before = (trunks, from, to, wide) => { const dx = to[0] - from[0], dz = to[1] - from[1], d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d; let n = 0; for (const t of trunks) { const x = t.x - from[0], z = t.z - from[1], k = (x * ux + z * uz) / d; if (k > 0.02 && k < 0.98 && Math.abs(x * uz - z * ux) < (t.r || 0.3) + wide * k) n++; } return n; };
 // THE PICTURE OF A BEAST so long, so far off: how wide the eye must be open (degrees, up and down) for it to fill three quarters of the picture's width; part: how much of the screen's height the picture is
 export const frameOf = (long, d, part = 1) => clamp(2 * Math.atan(long * 0.66 / Math.max(d, 1) / 1.6 / part) * 180 / Math.PI, 6, 75);
 // (the sea, not the river that comes down to it, nor a lake: `w` is what the island says of the water there)
