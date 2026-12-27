@@ -29,6 +29,8 @@ and their parts alone.
 ## What is where
 
 - `frame.js` the one border every panel uses (`drawFrame`: cuts and steps, all level, upright or 45 degrees), slots, buttons, tabs
+- `unit.js` how large a point is: everything of light is measured in points, one pixel each in a window of 1280 by 720 and smaller, more in a larger one
+  (`sized(innerWidth, innerHeight)` when the window's size is read, `spotOf(event, canvas)` for every pointer: never the page's own pixels)
 - `type.js` the letters; `holo.js` a panel of light (`Panel`), the light from its emitter (`makeCone`), scan lines, flicker
 - `items.js` the ten things in code, wire and textured (under the pointer each spins as a wave of texture crosses it); `board.js` all ten side by side
 - `inventory.js` the crate and what you carry; `chop.js` the prompt, chopping, the fall; `beam.js` the storage bar and beam (whole logs and
