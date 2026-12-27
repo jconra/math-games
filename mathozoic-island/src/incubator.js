@@ -12,9 +12,9 @@ import { wireOf } from '../../labs/holo-ui/figure.js?v=5';
 import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
 import { file, real, plank, round } from './kinds.js?v=3';
 import { makePage } from './lightpage.js?v=5';
-import { lieOf, likes, left, warmNow, daysWord, kept, dampOf, takes } from './eggtime.js?v=2';
+import { lieOf, likes, left, warmNow, daysWord, kept, dampOf, takes } from './eggtime.js?v=3';
 import { inside } from '../../labs/dino/walk.js?v=5';
-import { INCUBATOR as R, EGG, DAMP } from './rules_eggs.js?v=2';
+import { INCUBATOR as R, EGG, DAMP } from './rules_eggs.js?v=3';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 export function makeIncubator(G, S, E) {

@@ -91,7 +91,8 @@ export async function make(G) {
 
   const more = {
     get busy() { return busy(); }, get arms() { return busy(); }, get lifted() { return busy() && !!W && W.k > 0.25; }, get page() { return false; },
-    here(p, out) { if (J || !bank || bank.gap > R.use || left === null) return; if (left > 0 && !shoal.near) return; const thirst = 100 - carry.vital.drink, at = { x: bank.x - bank.out[0] * 0.55, z: bank.z - bank.out[1] * 0.55 }; out.push({ kind: 'fish', id: 'fish', use: true, by: more, needs: 'spear', x: at.x, z: at.z, r: 0.35, y: bank.level, reach: R.use + 0.6, last: thirst > (carry.hand === 'spear' ? 50 : 25) ? 1.2 : spear() ? 0 : 0.9, hold: left > 0 && spear() }); },
+    here(p, out) { if (J || !bank || bank.gap > R.use || left === null || G.ways?.deck?.at(me) != null) return;          // (on a bridge or the lookout nobody fishes: the place to stand is on the bank)
+      if (left > 0 && !shoal.near) return; const thirst = 100 - carry.vital.drink, at = { x: bank.x - bank.out[0] * 0.55, z: bank.z - bank.out[1] * 0.55 }; out.push({ kind: 'fish', id: 'fish', use: true, by: more, needs: 'spear', x: at.x, z: at.z, r: 0.35, y: bank.level, reach: R.use + 0.6, last: thirst > (carry.hand === 'spear' ? 50 : 25) ? 1.2 : spear() ? 0 : 0.9, hold: left > 0 && spear() }); },
     sign(t, S) { if (!bank) return null; /* (you have just left it) */ S.at = V.set(bank.x, bank.level + 0.55, bank.z).clone(); S.aside = 14; if (!(left > 0)) { S.text = 'No more fish here for now'; S.dull = true; return S; } if (!spear()) { gather.bare?.sign(t, S); return S; } S.text = full() ? FULL : gather.math || input.touch ? 'Fish here' : 'Hold to fish'; if (!gather.math && input.touch && !full()) S.key = 'Hold'; return S; },
     use(t) { if (!(left > 0)) return; if (!spear()) { gather.bare?.use(t); return; } begin(); },
     before(dt, out, push) {

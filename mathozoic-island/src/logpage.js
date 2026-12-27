@@ -10,7 +10,7 @@ import { wireBeast } from './tamepage.js?v=7';
 import { makePage } from './lightpage.js?v=5';
 import { modelFor } from '../../labs/dino/models.js?v=4';
 import { EGGS, KINDS } from '../../labs/dino/eggkinds.js?v=1';
-import { LOG } from './rules_eggs.js?v=2';
+import { LOG } from './rules_eggs.js?v=3';
 
 // A FIGURE AS A SHAPE: small, the lines of a figure of light are finer than the screen's points, and nothing is left of it. So the small ones are shapes: alight when one has hatched; not yet: dark, with a thin edge, plain to see and plainly missing.
 // (the large one that has not hatched is dark the same way)

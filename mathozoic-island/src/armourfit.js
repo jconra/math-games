@@ -19,7 +19,7 @@ export const FIT = {
 };
 const GAP = { chest: 0.012, belt: 0.01, kilt: 0.016, L: 0.006, R: 0.006 };          // (how far inside a plate the cloth is held)
 // the kilt: how much of the way a plate follows straight down as you lean, how quickly it falls back and how soon it is still, how thick a leg is where it is lifted (over the measured cloth)
-const HANG = { follows: 0.8, quick: 11, still: 0.5, spare: 0.012, hinge: 0.855, arms: 0.075, ahead: 0.3, over: 0.03, kick: 0.6, lifted: [0.75, 1.15] };          // (arms: how much further out they hang beside it, radians; ahead: how far the plates beside the front one still look to the side; over: how much further than the thigh under it one can be turned; kick: how fast at most a thigh sends one on, radians a second: they are heavy, and lie on the thigh rather than fly off it; lifted: from how far a thigh is lifted its plates begin to lie along it, and do altogether)
+const HANG = { follows: 0.8, quick: 11, still: 0.5, spare: 0.012, hinge: 0.855, arms: 0.075, ahead: 0.3, over: 0.03, kick: 0.6, lifted: [0.75, 1.15], walled: [5, 0.1] };          // (arms: how much further out they hang beside it, radians; ahead: how far the plates beside the front one still look to the side; over: how much further than the thigh under it one can be turned; kick: how fast at most a thigh sends one on, radians a second: they are heavy, and lie on the thigh rather than fly off it; walled: c.walls 0 to 1, somebody sits between two walls (the canoe): how far the plates at the hips turn their face up, and how much nearer in they lie, metres; lifted: from how far a thigh is lifted its plates begin to lie along it, and do altogether)
 
 // (the leather at the nape is soft, and goes down inside the collar: its lowest hand's breadth is straight there and drawn up a little, instead of standing out through the back of the coat or showing under the throat. Nothing else of the helmet is touched)
 function tuck(g) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const f = 1 - p.getY(i) / 0.14; if (f > 0 && p.getZ(i) < -0.15) { p.setZ(i, p.getZ(i) + 0.085 * Math.min(1, f) * Math.min(1, (-0.15 - p.getZ(i)) / 0.1)); if (p.getY(i) < 0.11) p.setY(i, 0.11 + 0.2 * (p.getY(i) - 0.11)); } } p.needsUpdate = true; }
@@ -120,7 +120,9 @@ export function dressing(c, A, { light = () => {} } = {}) {
       let own = nape ? 1 : 0; if (!nape) for (let j = 0; j < 4; j++) if (g0.attributes.skinIndex.getComponent(i, j) === i0) own += g0.attributes.skinWeight.getComponent(i, j); const f = 1 + (Math.min(1, most / r[2]) - 1) * Math.max(0, Math.min(1, (own - 0.35) / 0.4)); q.set(cx + (q.x - cx) * f, cy + (q.y - cy) * f, cz + (q.z - cz) * f); if (nape && q.z < -0.19) q.z += (-0.19 - q.z) * flat; q.applyMatrix4(to).toArray(P, i * 3); }          // (flat: the leather comes in to the neck there)
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.boundingSphere = g0.boundingSphere; g.boundingBox = g0.boundingBox; skull = { g0, g };
   }
-  function* readying(list) { const want = new Set(PIECES.filter((p) => list.includes(p))); for (const p of want) { make(p); yield; } if (want.has('kilt') && !p0) { yield* skirtSteps(); thick(); yield; p0 = true; near(); yield; } yield* underSteps(want); if (want.has('helmet')) yield* skullSteps(); }
+  function* readying(list) { const want = new Set(PIECES.filter((p) => list.includes(p))); for (const p of want) { make(p); yield; } if (want.has('kilt') && !p0) { yield* skirtSteps(); thick(); yield; p0 = true; near(); yield; } yield* underSteps(want); if (want.has('helmet')) yield* skullSteps(); if (want.has('bracers')) yield* underSteps(new Set(['bracers'])); }
+  // (your own hands and arms, arms.js, take the clothes as they are while f() runs: drawn in under the bracers only. The chest plate is not seen there, and the cloth drawn in under it leaves a jagged end at the shoulder)
+  function sleeves(f) { const g = suit.geometry; suit.geometry = under(new Set(on.has('bracers') ? ['bracers'] : [])); try { f(); } finally { suit.geometry = g; } }
 
   const hairs = () => [].concat(c.meshes.hair || []);
   function wear(list) {
@@ -130,9 +132,9 @@ export function dressing(c, A, { light = () => {} } = {}) {
   }
 
   // ── how the kilt hangs ── each plate falls toward straight down, swings a little, and is never where a leg is
-  const H = M(), Hi = M(), down = V(), A0 = [V(), V()], B0 = [V(), V()], w = V(), pt = V(), seg = V(), up2 = [0, 0], dn = V(), UP = V().set(0, 1, 0), b0 = M(), b1 = M(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), XY = [V().set(1, 0, 0), V().set(-1, 0, 0), V().set(0, 0, 1)], Qt = () => new THREE.Quaternion(), leg2 = [Qt(), Qt()], lap = Qt(), rest2 = ['L', 'R'].map((s) => pos('LowerLeg' + s).sub(pos('UpperLeg' + s)).normalize()); let p0 = false;
+  let wall = 0; const H = M(), Hi = M(), down = V(), A0 = [V(), V()], B0 = [V(), V()], w = V(), pt = V(), seg = V(), up2 = [0, 0], dn = V(), UP = V().set(0, 1, 0), b0 = M(), b1 = M(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), XY = [V().set(1, 0, 0), V().set(-1, 0, 0), V().set(0, 0, 1)], Qt = () => new THREE.Quaternion(), leg2 = [Qt(), Qt()], lap = Qt(), rest2 = ['L', 'R'].map((s) => pos('LowerLeg' + s).sub(pos('UpperLeg' + s)).normalize()); let p0 = false;
   function step(dt, now = false) {
-    if (!on.has('kilt')) return; const hips = at.Hips.b; hips.updateWorldMatrix(true, false); H.multiplyMatrices(hips.matrixWorld, made.kilt[0].userData.hips.matrix); Hi.copy(H).invert(); down.set(0, -1, 0).transformDirection(Hi); if (!p0) { p0 = true; near(); }
+    if (!on.has('kilt')) return; wall = Math.max(0, Math.min(1, c.walls || 0)); const hips = at.Hips.b; hips.updateWorldMatrix(true, false); H.multiplyMatrices(hips.matrixWorld, made.kilt[0].userData.hips.matrix); Hi.copy(H).invert(); down.set(0, -1, 0).transformDirection(Hi); if (!p0) { p0 = true; near(); }
     ['L', 'R'].forEach((s, i) => { const u = at['UpperLeg' + s].b, l = at['LowerLeg' + s].b; u.updateWorldMatrix(true, false); l.updateWorldMatrix(true, false); A0[i].setFromMatrixPosition(u.matrixWorld).applyMatrix4(Hi); B0[i].setFromMatrixPosition(l.matrixWorld).applyMatrix4(Hi); });
     // (how upright the hips are: lying on your back the plates behind lie flat, they don't fall through the bed)
     const upright = Math.max(0, Math.min(1, (-down.y - 0.35) / 0.4));
@@ -144,11 +146,11 @@ export function dressing(c, A, { light = () => {} } = {}) {
       let up = 0.3; for (let i = 0; i < 2; i++) { seg.copy(B0[i]).sub(A0[i]); up = Math.max(up, Math.atan2(seg.dot(p.out), Math.max(0.02, -seg.y)) + HANG.over); }
       if (now) { p.a = to; p.v = 0; } else for (let t = Math.min(0.1, dt); t > 1e-5; t -= 1 / 90) { const h = Math.min(t, 1 / 90); p.v += (HANG.quick * HANG.quick * (to - p.a) - 2 * HANG.still * HANG.quick * p.v) * h; p.a += p.v * h; }
       let a = p.back && sits > 0.5 ? p.a : clear(p, p.a, up); if (a > p.a) { if (p.v < 0) p.v = 0; if (!now && dt > 0) p.v = Math.min(HANG.kick, (a - p.a) / dt * 0.25); p.a = a; }
-      p.b.quaternion.setFromAxisAngle(p.side, -p.a); if (!p.back) { const k = p.lap ? sits : up2[p.leg]; p.b.position.copy(p.at); if (k > 0) { const q = p.lap ? lap : along(p); p.b.quaternion.slerp(q, k); lift(p, q, k); } }
+      p.b.quaternion.setFromAxisAngle(p.side, -p.a); if (!p.back) { const k = p.lap ? sits : up2[p.leg]; p.b.position.copy(p.at); if (k > 0) { const q = p.lap ? lap : along(p); p.b.quaternion.slerp(q, k); lift(p, q, k); if (!p.lap && wall) p.b.position.x -= Math.sign(p.at.x) * HANG.walled[1] * wall * k; } }
     }
   }
   // (down along its thigh, its face to where it looked before, turned up the more the thigh goes out to the side: astride, a plate at the hip comes to lie on top of the thigh, not behind it)
-  const along = (p) => { const u = dn.set(0, 1, 0).applyQuaternion(leg2[p.leg]), n = w.copy(p.out).applyQuaternion(leg2[p.leg]); n.y += 2.5 * Math.abs(u.x); n.addScaledVector(u, -n.dot(u)).normalize(); b1.makeBasis(pt.crossVectors(u, n), u, n); b0.makeBasis(p.side, UP, p.out); return qa.setFromRotationMatrix(b1).multiply(qb.setFromRotationMatrix(b0).invert()); };
+  const along = (p) => { const u = dn.set(0, 1, 0).applyQuaternion(leg2[p.leg]), n = w.copy(p.out).applyQuaternion(leg2[p.leg]); n.y += 2.5 * Math.abs(u.x) + HANG.walled[0] * wall; n.addScaledVector(u, -n.dot(u)).normalize(); b1.makeBasis(pt.crossVectors(u, n), u, n); b0.makeBasis(p.side, UP, p.out); return qa.setFromRotationMatrix(b1).multiply(qb.setFromRotationMatrix(b0).invert()); };
   // (and as far off the thigh as it hung before it: so much further out than its edge at the belt; those on top lie a little nearer)
   const lift = (p, q, k) => { const n = w.copy(Math.abs(p.out.x) > 0.75 ? XY[p.out.x > 0 ? 0 : 1] : XY[2]).applyQuaternion(q); let t = 0; for (const i of p.lap ? [0, 1] : [p.leg]) { pt.copy(p.at).sub(A0[i]); const d = pt.dot(n); pt.applyQuaternion(q); t += (pt.dot(n) - d) / (p.lap ? 2 : 1); } p.b.position.addScaledVector(n, Math.max(-0.02, t) * (Math.abs(p.out.x) > 0.75 ? 1 : 0.55) * k); };
   // (how near each of its places is to each leg as he made it, standing straight: nearer than that is a leg pushing at it)
@@ -159,5 +161,5 @@ export function dressing(c, A, { light = () => {} } = {}) {
   // (where a leg can not be cleared at all, high up at the hinge: where the least of it is in it)
   function clear(p, a, most) { let was = deep(p, a); if (was <= 0) return a; let hi = a, best = a, least = was; while (hi < most) { hi += 0.09; const d = deep(p, hi); if (d <= 0) { let lo = hi - 0.09; for (let i = 0; i < 4; i++) { const m = (lo + hi) / 2; if (deep(p, m) > 0) lo = m; else hi = m; } return hi; } if (d < least - 0.0015) { least = d; best = hi; } } return best; }
 
-  return { c, on, wear, readying, step, plates, thick, place, k, group: (p) => (on.has(p) ? made[p] : []), mats, base, free() { wear([]); for (const g of shapes.values()) if (g !== base.geo) { g.dispose(); } for (const m of Object.values(mats)) m.dispose(); for (const m of made.kilt || []) m.geometry.dispose(); } };
+  return { c, on, wear, readying, sleeves, step, plates, thick, place, k, group: (p) => (on.has(p) ? made[p] : []), mats, base, free() { wear([]); for (const g of shapes.values()) if (g !== base.geo) { g.dispose(); } for (const m of Object.values(mats)) m.dispose(); for (const m of made.kilt || []) m.geometry.dispose(); } };
 }
