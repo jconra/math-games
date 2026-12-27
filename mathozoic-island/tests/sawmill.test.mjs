@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'fs';
 // The sawmill as plain sums: where its log is, what it makes, what it asks, what comes back of it (src/millpose.js, batch.js, stationsum.js): node --test mathozoic-island/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,3 +31,11 @@ test('its question: whole logs from boards wanted, true whatever is wanted, and 
   assert.ok(odd > 20); assert.equal(askBatch({ ...saw, n: 9, have: () => 30 }, { grade: 30 }).id, 'logs'); assert.notEqual(askBatch({ ...recipe('board', 'bench'), n: 9, have: () => 30 }, { grade: 30 }).id, 'logs');
 });
 test('it is worth building: more boards from a log than the bench, and what it takes can be had before it stands', () => { assert.ok(saw.gives > recipe('board', 'bench').gives); assert.equal(BUILDINGS.sawmill.of.board, undefined); assert.equal(BUILDINGS.sawmill.after, 'bench'); assert.ok(BUILDINGS.sawmill.uses <= BUILDINGS.wheel.makes); });
+
+// (two numbers for one file are two copies of it in the page, each with its own state: the lab's saw was fetched into the one and looked for in the other, 2026-12-27. A merge does it without a sign)
+test('no file of the game is asked for with two different numbers', () => {
+  const src = new URL('../src/', import.meta.url), asked = {};
+  for (const f of readdirSync(src).filter((n) => n.endsWith('.js'))) for (const [, m, v] of readFileSync(new URL(f, src), 'utf8').matchAll(/['"]((?:\.{1,2}\/)[\w./-]+\.js)\?v=(\d+)/g)) ((asked[new URL(m, src).pathname.split('/').slice(-2).join('/')] ??= {})[v] ??= []).push(f);
+  assert.ok(Object.keys(asked).length > 40, 'the files were read');
+  assert.deepEqual(Object.entries(asked).filter(([, v]) => Object.keys(v).length > 1), []);
+});
