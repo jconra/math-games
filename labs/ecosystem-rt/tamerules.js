@@ -35,7 +35,7 @@ export const TAME = {
   // told to keep about the lab or to stay, it does not run from a hunter lighter than this share of its own weight
   guard: 0.35,
   // how far before its middle its mouth reaches to food on the ground or in a trough, a share of its length, where nobody has measured it for the food (measured from each kind's real model and its Eat clip); any other: `mouth`
-  // A THROWING NET over it (his words: "catches the little ones that run from you"): seconds it lies there, and one that hunts people; pounds in kg it holds at the most, and at the least (a mouse slips through its meshes);
+  // A THROWING NET over it (for the little ones that run from you): seconds it lies there, and one that hunts people; pounds in kg it holds at the most, and at the least (a mouse slips through its meshes);
   // hand: how much farther than its mouth reaches a hand may be; looks: seconds it looks at the food first; off: metres it runs when it is free
   net: { secs: 20, hunter: 8, most: 600, least: 2, hand: 1.3, looks: [0.8, 1.6], off: 14 },
   mouths: { horned: 0.29, runner: 0.28, plateback: 0.26, clubtail: 0.36, duckbill: 0.3, domehead: 0.21 },
