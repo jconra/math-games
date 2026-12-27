@@ -3,7 +3,7 @@
 // pushed back and runs. It takes no notice of you, your partner or a tame one, and hurts nothing.
 import * as THREE from 'three';
 import { Maker } from '../../labs/holo-ui/items.js?v=5';
-import { real, stones } from './kinds.js?v=2';
+import { real, stones } from './kinds.js?v=3';
 import { hisParts, lit } from './hisparts.js?v=1';
 import { DEFENCE } from './rules_defence.js?v=2';
 

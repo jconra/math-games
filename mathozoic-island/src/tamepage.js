@@ -22,7 +22,7 @@ export function wireBeast(M) {
   B.dispose(); let low = Infinity; for (let i = 1; i < pos.length; i += 3) low = Math.min(low, pos[i]); for (let i = 1; i < pos.length; i += 3) pos[i] -= low; return { group: wireOf(pos), long: long * k, high: high * k };
 }
 // what it is doing, in a word or two
-export const DOING = { come: 'Coming to you', look: 'Watching you', eat: 'Eating', chew: 'Eating', greet: 'Pleased to see you', startled: 'Startled', guard: 'Watching a hunter', stuck: 'Cannot get to you', ride: 'Carrying you' };
+export const DOING = { come: 'Coming to you', look: 'Watching you', eat: 'Eating', chew: 'Eating', greet: 'Pleased to see you', startled: 'Startled', guard: 'Watching a hunter', meets: 'Going to meet a hunter', roars: 'Roaring at a hunter', stuck: 'Cannot get to you', ride: 'Carrying you' };
 export function doingOf(m, plain = '') {
   if (m.asleep || plain === 'asleep') return 'Asleep'; const ph = m.led && m.ph === 'ride' ? '' : m.ph; /* (a baby at your heels is led by the same means, and carries nobody) */ if (ph === 'ride') return DOING.ride; if (m.hurt) return 'Hurt and resting'; if (DOING[ph]) return DOING[ph]; if (m.stuck) return DOING.stuck;
   if (plain === 'eating') return 'Eating'; if (plain === 'drinking') return 'Drinking'; if (m.food < 25) return 'Hungry'; if (m.water < 25) return 'Thirsty'; return m.order === 'follow' ? 'Coming with you' : m.order === 'home' ? 'Keeping to the lab' : 'Staying here';
@@ -45,7 +45,7 @@ export function makeAnimalsPage(G, { S, order, acts = [] }) {
   function ring(g, cx, cy, R) { g.save(); for (const [r, a, lw] of [[1, 1, 2], [0.86, 0.45, 0.8], [0.62, 0.7, 1.2], [1.16, 0.25, 0.8]]) { g.globalAlpha = a; g.beginPath(); g.ellipse(cx, cy, R * r, R * r * 0.24, 0, 0, 7); glow(g, lw, INK.line, 1.1); } g.restore(); }
   const STANDS = { wide: [212, 330, 150], tall: [212, 262, 132] };          // where its figure stands: the middle of its ring, and the ring's half width
   function paint(g) {
-    const w = P.w, h = P.h, m = now(), T0 = tall; drawFrame(g, 0, 0, w, h, { cut: [0, 14, 14, 14], steps: { right: [[60, 130, 5]], bottom: [[110, -110, 6]] }, lit: ['bottom0', 'right0'] }); tabs(g, 0, 0); if (!m) { ['No animals yet.', 'Offer berries to a plant eater', 'till it trusts you.'].forEach((t, i) => write(g, t, w / 2, h / 2 - 24 + i * 28, i ? 13 : 16, { align: 'center', colour: i ? INK.text : INK.hot })); return; }
+    const w = P.w, h = P.h, m = now(), T0 = tall; drawFrame(g, 0, 0, w, h, { cut: [0, 14, 14, 14], steps: { right: [[60, 130, 5]], bottom: [[110, -110, 6]] }, lit: ['bottom0', 'right0'] }); tabs(g, 0, 0); if (!m) { ['No animals yet.', 'Offer berries to a plant eater,', 'or meat to a hunter, till it trusts you.'].forEach((t, i) => write(g, t, w / 2, h / 2 - 24 + i * 28, i ? 13 : 16, { align: 'center', colour: i ? INK.text : INK.hot })); return; }
     const [cx, cy, R] = T0 ? STANDS.tall : STANDS.wide; ring(g, cx, cy, R); const x = T0 ? 22 : 416, W = w - x - 22, bh = A.touch ? 46 : 34;
     if (naming) { names(g, m, x, T0 ? 318 : 34, W, bh); return; }
     // its name, and what it is

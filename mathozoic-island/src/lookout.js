@@ -5,7 +5,7 @@
 // How somebody can stand up there: stops.js W.deck, the one floor of this game that is not the ground's or the lab's: deck.move(pos, dx, dz) -> metres gone, or null: not mine; deck.at(P) -> its height, or null.
 import * as THREE from 'three';
 import { Maker, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=5';
-import { real, round, plank, stones } from './kinds.js?v=2';
+import { real, round, plank, stones } from './kinds.js?v=3';
 import { DEFENCE } from './rules_defence.js?v=2';
 import { toOwn, toWorld, headingOf } from '../../labs/dino/footprint.js?v=1';
 

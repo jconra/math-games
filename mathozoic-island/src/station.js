@@ -16,7 +16,7 @@ import { rowsFor, takes, most, startsAt, coming, lying, recipe, saysOf, needsOf,
 import { askBatch } from './stationsum.js?v=5';
 import { stationOf } from './spot.js?v=3';
 import { many, word } from './say.js?v=4';
-import { CIRC, circSaw } from './kinds.js?v=2';
+import { CIRC, circSaw } from './kinds.js?v=3';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (k) => k * k * (3 - 2 * k), NONE = { x: 0, y: 0, mag: 0 }, cap = (s) => s[0].toUpperCase() + s.slice(1);
 export function makeStation(S) {

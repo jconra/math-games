@@ -2,9 +2,9 @@
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
 import { G, NG } from './traits.js?v=34';
-import { SPECIES, WEAPONS } from './species.js?v=37';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=36';
-import * as C from './costs.js?v=36';
+import { SPECIES, WEAPONS } from './species.js?v=38';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=37';
+import * as C from './costs.js?v=37';
 import { founder } from './genetics.js?v=34';
 import { capsuleOf, inObstacle } from './physics.js?v=36';
 import { hash2 } from './rng.js?v=34';
@@ -19,6 +19,7 @@ export const IDLE = 0, WANDER = 1, GRAZE = 2, TO_WATER = 3, DRINK = 4, REST = 5,
 export class Animal {
   constructor() {
     this.tm = null;   // (what it is to the people who feed it: tame.js; null for an animal nobody ever fed)
+    this.sl = 1;   // (how much of its pace is left to one that is drowsy of a dart: hunters.js)
     this.mi = null; this.miT = 0;   // (what it has in mind about people, while it has: people.js; and from when on it may again)
     this.id = 0; this.k = 0; this.lin = 0; this.sex = 0; this.g = null; this.alive = true; this.gen = 0;
     this.x = 0; this.y = 0; this.h = 0; this.vx = 0; this.vy = 0; this.v = 0; this.cell = 0; this.bank = 0;
