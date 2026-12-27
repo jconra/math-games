@@ -26,7 +26,8 @@ export function makePicking({ scene, camera, ways, lab, isle, carry, sounds, vie
   const going = [], stood = new Map(), V = new THREE.Vector3(); let looked = 0; isle.loose.glint = CHOSEN.lies === 'B';
   // it leaves the ground (it is in the save as taken from this call on, and in the pack as on its way in), its wire standing where it lay until the beam comes for it
   function go(t) {
-    const got = isle.take(t.id, { secs: SECS }); if (!got) return false; const at = new THREE.Vector3(...got.at), T = { m: figureOf(got.lines), at, t: 0, up: false, f: null, from: 1 }; T.m.position.copy(at); scene.add(T.m); going.push(T); const w = stood.get(t.id); if (w) { nothing(w.m); stood.delete(t.id); }
+    const got = t.got ? t.got() : isle.take(t.id, { secs: SECS });          /* (t.got: an old bone, oldbones.js: not the island's own to know) */
+    if (!got) return false; const at = new THREE.Vector3(...got.at), T = { m: figureOf(got.lines), at, t: 0, up: false, f: null, from: 1 }; T.m.position.copy(at); scene.add(T.m); going.push(T); const w = stood.get(t.id); if (w) { nothing(w.m); stood.delete(t.id); }
     sounds.play('taken', { at }); carry.take(got.kind, 1, [[at.x, at.y + 0.02, at.z], [at.x, at.y + 0.02, at.z]], { spread: [0.16, 0.05, 0.16], secs: 0.35, onLift: () => { T.up = true; } }); saved(); return true;
   }
   // THE SPARK over a loose thing is drawn over the leaves, so that it is found; through the lab's walls, a trunk, a boulder or a person it is not to be seen. One with any of them

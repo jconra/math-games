@@ -146,7 +146,7 @@ function roundTo(dt, move) {
   if (opening.step !== 'follow' || up('me') || !(move.mag > 0.3)) { wayRound.forget(); return null; } const a = view.yaw, s = Math.sin(a), c = Math.cos(a), l = Math.hypot(move.x, move.y) || 1, p = flat(me.pos), q = flat(partner.pos), y = me.pos.y;
   return wayRound.step(dt, { p, to: q, wish: [(s * move.y - c * move.x) / l, (c * move.y + s * move.x) / l], goal: guide.done ? q : way.at(Math.max(way.along(...p), way.along(...q))), clear: (m, n) => ways.clear(...m, ...n, y) });
 }
-const feet = makeFeet({ play: (...a) => sounds.step(...a) });
+const feet = makeFeet({ play: (on, o) => { sounds.step(on, o); systems?.of.armour?.stepped(o); } });          // (stepped: the armour's clatter on a running step, armour.js)
 
 // ── 4. the opening's steps, as they come ──
 const SPOKEN = TALK.map((b) => b.line), at3 = { lets: new THREE.Vector3(), door: new THREE.Vector3() }, voice = () => people.headOf(partner, at3.lets); let clock = 0, airIn = 0, going = false, held = 0, steady = 0, lineAt = -1; const log = [];

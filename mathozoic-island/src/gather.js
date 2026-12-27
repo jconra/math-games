@@ -35,7 +35,7 @@ import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=3';
 import { standAt, contact } from './stand.js?v=3';
 import { makeBend } from './bend.js?v=3';
-import { makeArms } from './arms.js?v=1';
+import { makeArms } from './arms.js?v=2';
 import { isSown } from '../../labs/dino/gather.js?v=5';          // (a bush you planted bears more than a wild one: rules_farm.js)
 import { FARM } from './rules_farm.js?v=1';
 import { counting } from './counted.js?v=1';
@@ -333,6 +333,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     get flat() { return G.more.some((m) => m.lifted) ? 0 : 1 - Math.max(grip.w || 0, bend.k); }, stands: standFor_, use() { if (ask.isOpen || J || bend.on || wayOut || others()) return true; return near ? begin(near) : false; }, letGo,
     lying: () => felled.filter((f) => f.n > 0).map((f) => { const p = f.lies ? f.lies.from : f.places ? [f.places[0].x, 0, f.places[0].z] : [f.t.x + 0.9, 0, f.t.z]; return { id: f.id2, n: f.n, x: +p[0].toFixed(2), z: +p[2].toFixed(2), turn: 0 }; }),
     draw(renderer) { if (!ask.card.group.visible && !ask.ring.group.visible) return; const auto = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth(); renderer.render(front, camera); renderer.autoClear = auto; },
+    get arms() { return arms; },          // (armour.js: made again as the bracers go on or come off)
     recast() { arms = makeArms(me.c); arms.make(); grip = carry.grip; },
     // everything drawn once behind the notice
     warm(renderer) { arms.make(); const q = deal({ ...player, levels: {}, skill: {} }, 'tree', { seed: 1 }), f = at(me.pos, 0); f.z -= 3; ask.open({ at: f, up: 1.4, wide: 0.1, q }); ask.count({ at: f, ringUp: 1.4 }); ask.card.open = ask.ring.open = 1; ask.update(0, camera, { W: sizes.W, H: sizes.H }); G.draw(renderer); ask.shut(); ask.ringOff(); for (const P of [ask.card, ask.ring]) { P.open = 0; P.group.visible = false; } },

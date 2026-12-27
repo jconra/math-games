@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { things, inside } from '../../labs/dino/walk.js?v=5';
-import { headingOf } from '../../labs/dino/footprint.js?v=1';
+import { headingOf } from '../../labs/dino/footprint.js?v=2';
 import { BUILDINGS } from './rules_things.js?v=5';
 import { CANOE as R } from './rules_canoe.js?v=1';
 import { runs } from './riverspot.js?v=1';
