@@ -16,7 +16,7 @@ import { makeBabies } from './babies.js?v=7';
 import { makeLogPage } from './logpage.js?v=9';
 import { makeRecord } from './hatchery.js?v=2';
 import { askEgg } from './eggsum.js?v=3';
-import { leads, watched, begins, takes, tells, carriedOff } from './eggturn.js?v=2';
+import { leads, watched, begins, takes, tells, roundIt, carriedOff } from './eggturn.js?v=2';
 import './eggpics.js?v=3';
 import { EGG, BABY, INCUBATOR, DAMP } from './rules_eggs.js?v=3';
 
@@ -70,7 +70,9 @@ export async function make(G) {
   // ── an egg out of its nest ── you step up to the one that is taken next, bend, and lift it to your chest
   function take(n) { const at = isle.nests.next(n.id, me.pos); if (!at) return; const dx = at.x - n.x, dz = at.z - n.z, l = Math.hypot(dx, dz), a = l > 0.05 ? Math.atan2(me.pos.x - at.x, me.pos.z - at.z) : Math.atan2(me.pos.x - n.x, me.pos.z - n.z); J = { what: 'take', n, at, state: 'go', t: 0, spot: { x: at.x + Math.sin(a) * EGG.stand, z: at.z + Math.cos(a) * EGG.stand, heading: wrap(a + Math.PI) }, tool: carry.hand }; if (carry.hand) carry.hold(null); }
   // (walked to a place and turned as you are to stand there: the movement for this frame, or null: you are there)
-  function go(dt, o, s) { const dx = s.x - me.pos.x, dz = s.z - me.pos.z, d = Math.hypot(dx, dz); J.stuck = J.on && Math.hypot(me.pos.x - J.on[0], me.pos.z - J.on[1]) < 0.004 ? (J.stuck || 0) + dt : 0; J.on = [me.pos.x, me.pos.z]; if (!J.there && d > 0.05 && J.t < 6 && !(J.stuck > 0.7)) return { ...o, move: { x: 0, y: 1, mag: clamp((0.22 + d * 2.2) / 2, 0.11, 0.7) }, run: false, yaw: Math.atan2(dx, dz) }; J.there = true; const ok = (Math.abs(wrap(s.heading - me.heading)) < 0.08 && !me.turning?.on && me.speed < 0.1) || J.t > 8; if (!view.own && performance.now() - input.lookedAt > 1200) view.yaw += wrap(s.heading - 0.8 - view.yaw) * (1 - Math.exp(-dt * 2)); else if (view.own) { view.yaw += wrap(s.heading - view.yaw) * (1 - Math.exp(-dt * 5)); view.pitch += (-0.75 - view.pitch) * (1 - Math.exp(-dt * 4)); } return ok ? null : { ...o, move: NONE, run: false, yaw: s.heading, face: s.heading }; }
+  // (and round the incubator, where you stand behind it: eggturn.js)
+  const roomAt = (x, z) => ways.free(x, isle.heightAt(x, z), z, 0.28) && !ways.near(x, z).some((q) => q.id !== J?.b?.id && inside(q, x, z, 0.28)[0] > 0.02);
+  function go(dt, o, s) { const by = J.b && !J.there ? roundIt(J.b, [me.pos.x, me.pos.z], [s.x, s.z], roomAt) : null, dx = (by ? by[0] : s.x) - me.pos.x, dz = (by ? by[1] : s.z) - me.pos.z, d = Math.hypot(dx, dz) + (by ? 0.8 : 0); if (by) J.long = 5; J.stuck = J.on && Math.hypot(me.pos.x - J.on[0], me.pos.z - J.on[1]) < 0.004 ? (J.stuck || 0) + dt : 0; J.on = [me.pos.x, me.pos.z]; if (!J.there && d > 0.05 && J.t < 6 + (J.long || 0) && !(J.stuck > 0.7)) return { ...o, move: { x: 0, y: 1, mag: clamp((0.22 + d * 2.2) / 2, 0.11, 0.7) }, run: false, yaw: Math.atan2(dx, dz) }; J.there = true; const ok = (Math.abs(wrap(s.heading - me.heading)) < 0.08 && !me.turning?.on && me.speed < 0.1) || J.t > 8 + (J.long || 0); if (!view.own && performance.now() - input.lookedAt > 1200) view.yaw += wrap(s.heading - 0.8 - view.yaw) * (1 - Math.exp(-dt * 2)); else if (view.own) { view.yaw += wrap(s.heading - view.yaw) * (1 - Math.exp(-dt * 5)); view.pitch += (-0.75 - view.pitch) * (1 - Math.exp(-dt * 4)); } return ok ? null : { ...o, move: NONE, run: false, yaw: s.heading, face: s.heading }; }
   function before(dt, o, push) {
     if (tame.mount?.on) { if (L.on) L.off(dt); return null; }
     if (B.job) { const r = B.before(dt, o, push); if (!B.hands(dt)) L.off(dt); if (r) return r; }
