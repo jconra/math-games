@@ -23,6 +23,7 @@ import { levelHere } from '../../mathwood-valley/src/levels/model.js';
 import { makeKeys } from './keys.js?v=1';
 
 export const LIST = [
+  ['tellus', () => import('./tellus.js?v=1')],          // (what is sent home, "Tell us", "Is this question confusing?": first, so that every answer is heard)
   ['weather', () => import('./weather.js?v=2')],          // (rain, thunderstorms, and what of them is heard)
   ['stations', () => import('./stations.js?v=4')],
   ['orders', () => import('./orders.js?v=3')],          // (your partner, asked for help)

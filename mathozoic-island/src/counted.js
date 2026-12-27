@@ -11,7 +11,7 @@
 import { record as recordSkill } from '../../mathwood-valley/src/math/skill.js';
 import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
 
-// what the sums alone do not say: a part of a whole, a decimal, a table read, counting by tens. By who asks, and the question's name. (each a STAND-IN, laid beside strands.js's own scales)
+// what the sums alone do not say: a part of a whole, a decimal, a table read, counting by tens. By who asks, and the question's name. (each laid beside strands.js's own scales)
 export const OWN = { 'station:part': ['frac', 40, [['div', 25]]], 'power:part': ['frac', 44, [['div', 29]]], 'egg:tenth': ['frac', 30, [['div', 25]]], 'aim:part': ['dec', 45], 'aim:table': ['number', 14], 'aim:between': ['words', 40, [['add', 24]]], 'home:tens': ['number', 20], 'home:wheels': ['words', 40, [['sub', 19], ['div', 45]]], 'feed:share': ['ratio', 55, [['mul', 36]]], 'station:lasts': ['time', 48, [['div', 45]]], 'egg:hours': ['time', 48, [['long', 42]]] };
 
 const num = (t) => Number(String(t).replace(/,/g, '')), whole = Number.isInteger, bare = (v) => { while (v >= 10 && v % 10 === 0) v /= 10; return v; }, SIGN = { '+': 'add', '−': 'sub', '×': 'mul', '÷': 'div' };

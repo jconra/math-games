@@ -32,16 +32,16 @@ export function paintGames({ g, L, LOOKS, text, fits, area, W, H }, S, st) {
     const day = put(SEVERAL.day, q), sign = !!q.scare; let xs;
     if (tall) {
       const F = Math.min(236, p.w * 0.6), f = F * 0.5, x = p.x + (p.w - F - f - 10) / 2; face(q.me, x, p.y + 20, F, F, 20); face(q.partner, x + F + 10, p.y + 20 + F - f, f, f, 14); const m = p.x + p.w / 2;
-      text(q.name, m, p.y + 326, names, { bold: true, align: 'center' }); g.font = `400 50px sans-serif`; const w = sign ? 112 : 0; text(day, m + w / 2, p.y + 394, 50, { c: L.soft, align: 'center', wide: room - w }); if (sign) { const dw = Math.min(room - w, g.measureText(day).width); drawSign(g, q.scare, m - dw / 2, p.y + 375, 64, L.line, ink); }
-      text(put(SEVERAL.with, { name: q.partner.name }), m, p.y + 456, 42, { c: L.soft, align: 'center', wide: room }); xs = 32;
+      text(q.name, m, p.y + 326, names, { bold: true, align: 'center' }); g.font = `700 60px sans-serif`; const w = sign ? 126 : 0; text(day, m + w / 2, p.y + 397, 60, { bold: true, align: 'center', wide: room - w }); if (sign) { const dw = Math.min(room - w, g.measureText(day).width); drawSign(g, q.scare, m - dw / 2, p.y + 375, 64, L.line, ink); }
+      text(put(SEVERAL.with, { name: q.partner.name }), m, p.y + 460, 42, { c: L.soft, align: 'center', wide: room }); xs = 42;
     } else {
       // (smaller: the two pictures and the sign in one row, the name under them as wide as the card, so that it can be read on a phone)
-      const F = 138, f = 88, x = p.x + 16, y = p.y + 14; face(q.me, x, y, F, F, 16); face(q.partner, x + F + 10, y + F - f, f, f, 12); if (sign) drawSign(g, q.scare, Math.min(p.x + p.w - 56, x + F + f + 72), y + F - 26, 56, L.line, ink);
-      text(q.name, x + 4, p.y + 202, names, { bold: true, wide: room }); text(day, x + 4, p.y + 245, 40, { c: L.soft, wide: room }); xs = 26;
+      const F = 114, f = 76, x = p.x + 16, y = p.y + 14; face(q.me, x, y, F, F, 16); face(q.partner, x + F + 10, y + F - f, f, f, 12); if (sign) drawSign(g, q.scare, Math.min(p.x + p.w - 56, x + F + f + 72), y + F - 26, 52, L.line, ink);
+      text(q.name, x + 4, p.y + 180, names, { bold: true, wide: room }); text(day, x + 4, p.y + 240, 56, { bold: true, wide: room }); xs = 36;
     }
-    // (its x: small to see, and a good deal larger to press)
+    // (its x: a good deal larger to press than to see: an upright phone shows the whole slide not much over three hundred dots wide. The day is as large as it is for the same reason)
     const cx = p.x + p.w - xs - 8, cy = p.y + xs + 8, r = xs * 0.42; if (says) { g.strokeStyle = RED; g.lineWidth = 5; g.beginPath(); g.arc(cx, cy, xs * 0.86, 0, 7); g.stroke(); } g.strokeStyle = says ? RED : L.soft; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx - r, cy - r); g.lineTo(cx + r, cy + r); g.moveTo(cx + r, cy - r); g.lineTo(cx - r, cy + r); g.stroke();
-    area({ x: q.id }, p.x + p.w - 108, p.y, 108, 104); area(i, p.x, p.y, p.w, p.h);
+    area({ x: q.id }, p.x + p.w - 176, p.y, 176, tall ? 160 : 128); area(i, p.x, p.y, p.w, p.h);
   });
   // a new one, or that there is no more room
   const n = S.games.length, p = places[n], on = st.lit === n, m = p.x + p.w / 2, small = S.full ? SEVERAL.full : SEVERAL.fresh, hi = p.h > 300; sheet(p, on, S.full && says ? RED : null, S.full && !on); g.globalAlpha = S.full && !says ? 0.62 : 1;

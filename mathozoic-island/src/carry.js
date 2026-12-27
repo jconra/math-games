@@ -59,8 +59,8 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
   // the person drawn as lines, and their hands as they are built, from another of the same person who is never seen: you have long been standing
   // by now, and grip.js measures a hand as it is made
   // (and again if somebody else is picked after all while the slides are up, C.recast: each body is measured once, for its hands are wrapped round its update)
-  const tools = new THREE.Group(), grips = new Map(); let grip = null, figure = null; tools.name = 'tools'; scene.add(tools);
-  async function measured(as) {
+  const tools = new THREE.Group(), grips = new Map(); let grip = null, figure = null, dressed = ''; tools.name = 'tools'; scene.add(tools);
+  async function measured(as) { dressed = as.suit || '';
     const c = me.c, bare = await makeCrew(lib, as, { far: true }), kept = [];
     if (grips.has(c)) grip = grips.get(c); else {
       for (const [k, b] of Object.entries(c.bones)) { const from = bare.bones[k]; if (!b || !from) continue; kept.push([b, b.position.clone(), b.quaternion.clone()]); b.position.copy(from.position); b.quaternion.copy(from.quaternion); }
@@ -74,7 +74,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
   function hold(id) { if (id && !count(inv, id)) return; S.hand = id; grip.hold(id, (k) => toolMesh(k, metal)); own.dirty(); }
 
   const A = { scene, front, hud, camera, hudCam, W: 1, H: 1, t: 0, drift: 1, inv, vital, on: { bar: true }, film: 0.5, tabs: [['tab:inv', 'Carrying']], gives: rules.gives, share: null, row: () => toolsIn(inv), go() {}, changed: () => told(),
-    people: { get inHand() { return S.hand; }, figure: () => figure }, wristAt: (v) => (view.k > 0.5 ? ownWrist(camera, v) : me.c.bones.WristL.getWorldPosition(v)),
+    people: { get inHand() { return S.hand; }, figure: () => figure, wears: () => (/^field/.test(dressed) ? 'Field clothes' : 'Lab coat') }, wristAt: (v) => (view.k > 0.5 ? ownWrist(camera, v) : me.c.bones.WristL.getWorldPosition(v)),
     pick: (id) => { hold(id && id === S.hand ? null : id); if (S.hand) play('to hand', me.c.bones.WristR.getWorldPosition(new THREE.Vector3())); changed(); }, drop: (id, n) => { const [x, z] = [Math.sin(me.heading), Math.cos(me.heading)]; ground.put(id, n, me.pos.x + x * 0.95, me.pos.z + z * 0.95).fresh = true; changed(); } };
   const own = makeInventory(A), beam = makeBeam(A), needs = makeNeeds({ vital, aDay: rules.aDay, day, on: () => own.dirty() }), hungry = makeHungry(scene), over = new THREE.Vector3();
   const ground = makeGround({ scene, heightAt, take: (id, n, from, more) => take(id, n, from, more), changed: () => changed() });
