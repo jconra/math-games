@@ -61,7 +61,7 @@ export function makeCampfire(D) {
   }
   const drop = (b) => { const r = b.roast; if (!r) return; b.roast = null; r.g.removeFromParent(); r.g.traverse((o) => { if (o.isMesh && o !== r.food && !o.geometry.userData.kept) o.geometry.dispose(); }); r.food.material.dispose(); };
   const now = (b) => { const at = at0(b); return doing(b.data, { wood: S.stores.have('wood', at), food: toRoast((id) => S.stores.have(id, at)), hungry: carry.vital.food < 95 }); };
-  S.kind('fire', { tall: 0.35, round: true, seat: 'middle', reach: 1.1, model, at: begins, step: step1,
+  S.kind('fire', { tall: 0.35, round: true, seat: 'middle', model, at: begins, step: step1,
     sign(b, Q) {
       if (b.roast) { Q.text = 'It is roasting'; Q.dull = true; return; } const w = now(b), f = toRoast((id) => S.stores.have(id, at0(b))); if (w === 'light') Q.text = 'Light the fire'; else if (w === 'wood') Q.text = b.data.on ? 'Put a log on' : 'Lay a log'; else if (w === 'roast') Q.text = 'Roast ' + (f[0] === 'berries' ? 'the berries' : 'the ' + ITEMS[f[0]].name.toLowerCase()); else if (w === 'needs') { Q.text = 'Campfire\nneeds a log'; Q.dull = true; } else { Q.text = 'Campfire\nburns ' + (b.data.w >= 11 ? 'all night' : 'for ' + many2(Math.max(1, Math.round(b.data.w)))); Q.dull = true; }
     },

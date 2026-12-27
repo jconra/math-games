@@ -63,7 +63,7 @@ export function makeLookout(D) {
   const spot = (b) => toWorld(b, 0, LADDER.foot + 0.42), wayOf = (o) => { const y = o.yaw ?? view.yaw, mx = o.move.x, my = o.move.y; return Math.atan2(Math.sin(y) * my - Math.cos(y) * mx, Math.cos(y) * my + Math.sin(y) * mx); }; let rest = 0;
   const more = {
     get busy() { return on.has(me) && on.get(me).dir !== 0; }, get lifted() { return on.has(me); },
-    here(p, out) { if (on.has(me)) return; for (const b of S.all('lookout')) { if (b.up) continue; const [x, z] = spot(b); if (Math.hypot(x - p.x, z - p.z) < 3) out.push({ kind: 'ladder', id: 'ladder' + b.id, x: toWorld(b, 0, LADDER.foot)[0], z: toWorld(b, 0, LADDER.foot)[1], r: 0.15, reach: 1.1, last: 0.1, use: true, by: more, b }); } },
+    here(p, out) { if (on.has(me)) return; for (const b of S.all('lookout')) { if (b.up) continue; const [x, z] = spot(b); if (Math.hypot(x - p.x, z - p.z) < 3) out.push({ kind: 'ladder', id: 'ladder' + b.id, x: toWorld(b, 0, LADDER.foot)[0], z: toWorld(b, 0, LADDER.foot)[1], r: 0.15, reach: 1.5, last: 0.1, use: true, by: more, b }); } },
     sign(t, Q) { const w = toWorld(t.b, 0, LADDER.foot - 0.1); Q.at = V3(w[0], t.b.y + 1.55, w[1]); if (on.get(partner)?.b === t.b && on.get(partner).dir) { Q.text = 'Wait for the ladder'; Q.dull = true; return Q; } Q.text = 'Climb up'; return Q; }, use(t) { if (!on.has(me) && !(on.get(partner)?.b === t.b && on.get(partner).dir)) begin(me, t.b, 1); },
     before(dt, o, push) {
       const R = on.get(me); if (!R) {
