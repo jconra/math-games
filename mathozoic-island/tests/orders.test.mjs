@@ -1,6 +1,6 @@
 // What your partner may take and where they stand (src/jobrules.js), and what can be asked (src/rules_orders.js).
-import test from 'node:test'; import assert from 'node:assert/strict';
-import { choose, watchSpots, tripsFor, sheetAt } from '../src/jobrules.js?v=1'; import { ORDERS, isDark } from '../src/rules_orders.js?v=1'; import { RULES } from '../src/rules.js?v=10'; import { ITEMS } from '../src/goods.js?v=3'; import { LINE_NAMES } from '../src/sounds.js?v=11';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { choose, watchSpots, tripsFor, sheetAt, pour, lentOut, inTheWayOf, huntersAt } from '../src/jobrules.js?v=1'; import { ORDERS, isDark } from '../src/rules_orders.js?v=1'; import { RULES } from '../src/rules.js?v=10'; import { ITEMS } from '../src/goods.js?v=3'; import { store, add, count, room } from '../../labs/holo-ui/logic.js?v=7'; import { LINE_NAMES } from '../src/sounds.js?v=11';
 const T = (id, x, z, more) => ({ id, x, z, r: 0.3, ...more }), at = { from: [0, 0], home: [0, 0] };
 test('the nearest right thing, and of two as near the one nearer home', () => { assert.equal(choose([T('a', 9, 0), T('b', 5, 0), T('c', 0, 7)], at).id, 'b'); assert.equal(choose([T('a', 10, 0), T('b', -10, 0)], { from: [0, 0], home: [-20, 0] }).id, 'b'); assert.equal(choose([], at), null); });
 test('never one too far from the work, one that was given up, or one an animal is at', () => {
@@ -20,4 +20,19 @@ test('the sheet never lies over the face of whoever you talk to, nor over the mi
     const s = sheetAt({ W, T, w, h, sx, sy, px }), L = s.x - w / 2, R = s.x + w / 2, U = s.y - h / 2, D = s.y + h / 2; n++; assert.ok(L >= 0 && R <= W && U >= 0 && D <= T); assert.ok(L >= W / 2 + 60 || R <= W / 2 - 60, 'off the middle'); const face = [sx - 0.12 * px, sy + 0.03 * px, sx + 0.12 * px, sy + 0.3 * px]; if (L < face[2] && R > face[0] && U < face[3] && D > face[1]) bad++; }
   assert.ok(n > 1000 && bad / n < 0.02, `${bad} of ${n} over a face`); const p = sheetAt({ W: 400, T: 860, w: 320, h: 250, sx: 200, sy: 300, px: 180, tall: true }); assert.ok(p.y - 125 > 300 + 0.3 * 180, 'upright: under the face'); assert.ok(p.y + 125 < 860 - 60);
   let a = sheetAt({ W: 1280, T: 720, w: 322, h: 262, sx: 900, sy: 290, px: 100 }); const b = sheetAt({ W: 1280, T: 720, w: 322, h: 262, sx: 900, sy: 280, px: 100, how: a.how, open: true }); assert.equal(a.how, b.how, 'it does not jump about');
+});
+test('what does not go into a crate that filled up meanwhile is still in their hands', () => {
+  const pack = store(100, 12, [['wood', 9]]), box = store(1000, 24), n = room(box, 'wood') - 3; add(box, 'wood', n); assert.equal(room(box, 'wood'), 3); assert.equal(pour(pack, box, 'wood', 9), 3); assert.equal(count(pack, 'wood'), 6); assert.equal(count(box, 'wood'), n + 3); assert.equal(pour(pack, box, 'wood', 9), 0); assert.equal(count(pack, 'wood'), 6);
+});
+test('they are let go of at once: on the way home, when you are down or asleep, and when they are hurt; else never', () => {
+  assert.equal(lentOut({}), false); assert.equal(lentOut({ home: { room: { busy: false, inside: false } }, danger: { holds: false, mate: { down: false } } }), false);
+  for (const of of [{ home: { room: { busy: true } } }, { home: { room: { inside: true } } }, { danger: { holds: true, mate: { down: false } } }, { danger: { holds: false, mate: { down: true } } }]) assert.equal(lentOut(of), true, JSON.stringify(of));
+});
+test('told to wait where a crate is to rise, or on the line of your fence, they are in the way; an arm\'s length off they are not', () => {
+  const b = { x: 10, z: 10, turn: 0, w: 1.2, d: 0.9 }, piece = { a: [0, 20], b: [2, 20] }; assert.ok(inTheWayOf([10, 10], { rising: [b] })); assert.ok(inTheWayOf([10.9, 10], { rising: [b] })); assert.ok(!inTheWayOf([11.3, 10], { rising: [b] })); assert.ok(!inTheWayOf([10, 10], {}));
+  assert.ok(inTheWayOf([1, 20.3], { piece })); assert.ok(!inTheWayOf([1, 20.7], { piece })); assert.ok(!inTheWayOf([3, 20], { piece }));
+});
+test('hunters at the base: told by what danger.js really hands back, under the names it has', () => {
+  assert.equal(huntersAt({}), false); assert.equal(huntersAt({ danger: { here: () => [] } }), false); assert.equal(huntersAt({ danger: { here: () => [{ id: 3 }] } }), true);
+  const src = readFileSync(new URL('../src/danger.js', import.meta.url), 'utf8'), S = src.slice(src.indexOf('const S = {')); for (const has of [/\bhere: \(\) =>/, /\bget holds\(\)/, /\bmate,/]) assert.match(S, has); for (const f of ['orders', 'jobs', 'jobrules']) for (const [, name] of readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8').matchAll(/\bdanger\?\.(\w+)/g)) assert.ok(['here', 'holds', 'mate'].includes(name), f + '.js asks danger.js for ' + name);
 });
