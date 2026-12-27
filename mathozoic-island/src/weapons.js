@@ -14,7 +14,7 @@ import './aimpics.js?v=1';
 import { CAM } from '../../pi-nebula/src/chase.js';
 import { VIEW } from './view.js?v=4';
 import { ARROWS } from './quality.js?v=11';
-import { UNOFFERED } from './batch.js?v=1';
+import { UNOFFERED } from './batch.js?v=2';
 import { toolMesh } from '../../labs/holo-ui/figure.js?v=3';
 import { hisTool, askHis } from '../../labs/holo-ui/histools.js?v=1';
 import { count, take, toolsIn } from '../../labs/holo-ui/logic.js?v=7';

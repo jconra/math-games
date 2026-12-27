@@ -15,7 +15,9 @@ import { POWER } from './rules_power.js?v=1';
 
 // THE HAND CRANK'S SPRING, in seconds it still runs: wound so many seconds further (never over full), and after so many seconds gone by (never under nothing)
 export const FULL = POWER.crank.minutes * 60, wound = (left, secs) => Math.min(FULL, Math.max(0, left || 0) + secs), ran = (left, dt) => Math.max(0, (left || 0) - dt);
-// HOW DARK IT IS outside, 0 day to 1 night, by the island's hour and by how open the sky is (1: clear; 0: a storm's clouds): when the lab's light shows on the ground round it (spill.js)
+// WHAT HOUR IT IS BY THE LIGHT, which in a friendly game is always day (scare.js): what the sun and the dark have to do with asks this, never the island's clock (isle.hour)
+export const sunOf = (isle) => isle.sunHour ?? isle.hour ?? 12;
+// HOW DARK IT IS outside, 0 day to 1 night, by that hour and by how open the sky is (1: clear; 0: a storm's clouds): when the lab's light shows on the ground round it (spill.js)
 export const dark = (h, open = 1) => Math.max(Math.max(0, Math.min(1, 0.55 - Math.sin((h - 6) / 12 * Math.PI) * 2.4)), 0.8 * (1 - open));
 
 export function makeBudget() {

@@ -137,3 +137,7 @@ test('you walk into a fenced yard: a tame one that goes with you comes round to 
   }
 });
 test('by its size: a small one is won with 3 handfuls, a grown Triceratops with 8', () => { for (const [kg, n] of [[300, 3], [440, 3], [7600, 8], [8000, 8], [10000, 8]]) assert.equal(feedsOf({ m: kg }, 'size'), n, kg + ' kg'); });
+test('told to come while it is ridden it goes on being ridden; kept in the saddle and opened again it stays by you, however far off it had been told to stay', () => {
+  const sim = begin(), a = tamed(sim, byLab(sim, 'horned'), 'stay'), from = [a.x, a.y]; let x = a.x, y = a.y, h = a.h; for (let i = 0; i < 90; i++) { let k = 0; while (k++ < 24 && !sim.world.canWalk(x + Math.cos(h) * 1.5, y + Math.sin(h) * 1.5, a)) h += 0.3; x += Math.cos(h) * 1.5; y += Math.sin(h) * 1.5; tellFolk(sim, { people: [[x, y, 3]], ride: { id: a.id, x, y, h, v: 3 }, ...(i === 0 ? { order: { id: a.id, what: 'follow', who: 0 } } : {}) }); sim.runTo(sim.tick + 1); assert.equal(a.tm.ph, 'ride'); }
+  const far = Math.hypot(x - from[0], y - from[1]); assert.ok(far > 40, 'ridden ' + far); const kept = JSON.parse(JSON.stringify(keepFolk(sim))); assert.equal(kept[0].order, 'follow'); const B = begin(1, { tame: kept }, 0), b = B.animals.find((q) => q.id === a.id); let most = 0; for (let i = 0; i < 120 / TICK; i++) { b.water = Math.max(b.water, 0.8); tellFolk(B, { people: [[x, y, 0]] }); B.runTo(B.tick + 1); most = Math.max(most, Math.hypot(b.x - x, b.y - y)); } assert.ok(most < 30, 'it went ' + most + ' m off');
+});

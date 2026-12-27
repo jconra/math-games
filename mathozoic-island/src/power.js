@@ -66,7 +66,9 @@ export async function make(G) {
     if (B.on('lamps') && L.waking?.level('control') > 0.5) { const m = Math.floor((G.isle.hour ?? 0) * 60); if (m !== minute) { minute = m; L.tell(G.isle.hour); } } else minute = -1;
     spill.step(dt); board.step(dt);
   }
-  return Object.assign(P, { keys: () => board.keys(), step, above: () => wheels?.above(), draw: (r) => board.draw(r), plain: () => ({ budget: B.plain(), asked: { day: seen.day, keys: [...seen.keys] }, sent, ...(crank?.plain() || {}) }) });
+  // (P: the board and its question put away, the crank let go of; what was wound into it stays)
+  function aside() { const some = board.busy || !!crank?.job; if (board.busy) board.shut(); if (crank?.job) crank.stop(); return some; }
+  return Object.assign(P, { keys: () => board.keys(), aside, step, above: () => wheels?.above(), draw: (r) => board.draw(r), plain: () => ({ budget: B.plain(), asked: { day: seen.day, keys: [...seen.keys] }, sent, ...(crank?.plain() || {}) }) });
 }
 // (what each building that uses power is called on the board, and its figure: for whoever joins the standing ones)
 export const joins = (id, kind, at) => ({ id, name: BUILDINGS[kind].name, uses: BUILDINGS[kind].uses, look: kind, at });

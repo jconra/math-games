@@ -56,9 +56,9 @@ export function way({ have, need, grade = 0 }, rand) {
 // ── the five jobs ── facts: what was found out there. A number that is not there is asked about in another way, never made up
 export function job(id, F = {}, grade = 0, rand = Math.random) {
   if (id === 'trex') {
-    const L = Math.round(F.long || 12), you = 2; if (grade < 10) return ask({ id, title: 'The T. rex', lines: [`It has 3 toes on one foot and 3 on the other:`, 'how many toes?'], op: 'add', a: 3, b: 3, unit: 'toes' }, rand);
-    if (grade < 20) return ask({ id, title: 'The T. rex', lines: [`This T. rex is ${L} meters long. Lying down, you are ${you}:`, 'how much longer is it?'], op: 'sub', a: L, b: you, unit: 'meters' }, rand);
-    if (grade < 40) { const e = L - L % 2; return ask({ id, title: 'The T. rex', lines: [`This T. rex is ${L % 2 ? 'a bit over ' : ''}${e} meters long. Lying down, you are ${you}:`, 'how many of you in a row?'], op: 'div', a: e, b: you }, rand); }
+    const own = F.long >= 6, it = own ? F.name || 'T. rex' : 'T. rex', L = own ? Math.round(F.long) : 12, you = 2, This = own ? 'This' : 'A grown', title = 'The ' + (F.name || 'T. rex'); if (grade < 10) return ask({ id, title, lines: [`It has 3 toes on one foot and 3 on the other:`, 'how many toes?'], op: 'add', a: 3, b: 3, unit: 'toes' }, rand);
+    if (grade < 20) return ask({ id, title, lines: [`${This} ${it} is ${L} meters long. Lying down, you are ${you}:`, 'how much longer is it?'], op: 'sub', a: L, b: you, unit: 'meters' }, rand);
+    if (grade < 40) { const e = L - L % 2; return ask({ id, title, lines: [`${This} ${it} is ${L % 2 ? 'a bit over ' : ''}${e} meters long. Lying down, you are ${you}:`, 'how many of you in a row?'], op: 'div', a: e, b: you }, rand); }
     return ask({ id, title: 'The T. rex', lines: [`A T. rex weighs 7200 kilograms. You weigh 40:`, 'how many of you weigh as much?'], op: 'div', a: 7200, b: 40 }, rand);
   }
   if (id === 'stone') {

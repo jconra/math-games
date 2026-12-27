@@ -25,7 +25,7 @@ const WHY = { full: 'It is full', afraid: 'It is afraid', asleep: 'It is asleep'
 // WHICH QUESTION for this handful: one of the three hardest kinds no harder than the child's step that the animal has numbers for, never the kind asked last
 export function pickKind(F, grade, last = null, rand = Math.random) { let L = LADDER.filter(([at, k]) => at <= grade && FITS[k](F)).map((q) => q[1]); if (L.length > 1) L = L.filter((k) => k !== last); L = L.slice(-3); return L[Math.floor(rand() * L.length)] || 'ate'; }
 // how many more handfuls till it trusts you
-export const handfulsLeft = (trust, needs) => (trust >= 1 ? 0 : Math.max(1, Math.ceil((1 - trust) * needs - 1e-6)));
+export const handfulsLeft = (trust, needs) => (trust >= 1 ? 0 : Math.max(1, Math.ceil((1 - trust) * needs - 0.02)));          // (its trust comes rounded to three places; the smallest part of a handful is a berry, a sixth)
 export const moreWord = (n) => (n === 1 ? '1 more handful' : n + ' more handfuls');
 // the first name nobody of yours has
 export const freeName = (used, k = 0, L = TAME.names) => { const free = L.filter((n) => !used.includes(n)); return free.length ? free[k % free.length] : L[k % L.length] + ' ' + (used.length + 1); };
@@ -62,7 +62,8 @@ export async function make(G) {
   function order(id, what) { if (!T.order(id, what, what === 'follow' ? { who: 0 } : what === 'home' ? { x: G.lab.x, z: G.lab.z } : {})) return false; const n = nameOf(id) || 'It'; carry.word(what === 'follow' ? n + ' comes with you' : what === 'home' ? n + ' keeps to the lab' : n + ' stays'); G.saved(); return true; }
 
   // ---- feeding ----
-  function start(id) { J = { id, state: gather.math ? 'come' : 'ring', t: 0, k: 0, ring: 0, fed: 0, asked: false, tool: carry.hand, high: 1.1, still: 0, stuck: 0 }; if (J.state === 'come') offer(); else { ask.count({ at: footOf(id), wide: 0, ringUp: () => (view.own ? 1.3 : 1.9) }); ask.fill(0, { ticks: 12, number: null, word: '' }); hum = sounds.play('ring fills'); } }
+  // (hold: the ring first, with the math off. One of yours is fed from the second sign, F or a tap, which nobody holds: at once)
+  function start(id, hold = !gather.math) { J = { id, state: hold ? 'ring' : 'come', t: 0, k: 0, ring: 0, fed: 0, asked: false, tool: carry.hand, high: 1.1, still: 0, stuck: 0 }; if (J.state === 'come') offer(); else { ask.count({ at: footOf(id), wide: 0, ringUp: () => (view.own ? 1.3 : 1.9) }); ask.fill(0, { ticks: 12, number: null, word: '' }); hum = sounds.play('ring fills'); } }
   let hum = null; const hush = () => { hum?.h?.stop?.(0.05); hum = null; };
   const footOf = (id) => { const m = mouthOf(id), x = m ? m[0] : me.pos.x, z = m ? m[2] : me.pos.z; return new THREE.Vector3(x, floor(x, z), z); };
   // (berries in the hand from now on: it takes notice of them as you walk up)
@@ -71,10 +72,11 @@ export async function make(G) {
   function spend(n) { let left = n; carry.inv.slots.forEach((q, i) => { if (left > 0 && q && q.id === 'berries') left -= takeOut(carry.inv, i, left)?.n || 0; }); carry.A.changed(); }
   T.on((e) => {
     if (e.what === 'ate' && T.of(e.id)?.tame) play('chews', over(e.id));
+    if (e.what === 'ate' && e.food === 'hand') spend(e.berries);          // (what it ate is gone, also when you have just let go)
     if (!J || e.id !== J.id) return;
-    if (e.what === 'ate' && e.food === 'hand') { spend(e.berries); J.fed++; J.ate = e.berries; if (!T.of(e.id)?.tame) play('chews', over(e.id)); J.soon = gather.math && !J.asked ? ['ask', TAME.ask] : ['next', TAME.next]; T.wait(true); }
+    if (e.what === 'ate' && e.food === 'hand') { J.fed++; J.ate = e.berries; if (!T.of(e.id)?.tame) play('chews', over(e.id)); J.soon = gather.math && !J.asked ? ['ask', TAME.ask] : ['next', TAME.next]; T.wait(true); }
     else if (e.what === 'tame') moment();
-    else if (e.what === 'full' && J.state !== 'moment') letGo('It is full');
+    else if (e.what === 'full' && J.state !== 'moment') { if (J.state === 'ask' || J.soon?.[0] === 'ask') J.full = true; /* (the question stays till it is answered or put away) */ else letGo('It is full'); }
     else if (e.what === 'startled') letGo('You startled it');
     else if (e.what === 'no way') letGo('It cannot get to you there');
   });
@@ -82,7 +84,7 @@ export async function make(G) {
   // THE QUESTION, while it chews: about this very animal, and what it has just had
   function question() {
     const o = T.offers(me.pos.x, me.pos.z, 30).find((q) => q.id === J.id); if (!o) { next(); return; } const F = factsOf(o, T.of(J.id), { ate: J.ate, have: have() }), grade = G.grade(), kind = pickKind(F, grade, last), q = sumOf(F, { grade, kind }), j = J; j.asked = true; j.state = 'ask'; last = kind; play('card opens');
-    ask.open({ at: footOf(j.id), up: 1.35, wide: 0.8, who: () => (view.own ? null : me.pos), to: { x: me.pos.x, z: me.pos.z }, q, pick: (i, how) => play(how.right ? 'right' : 'wrong'), left: () => { play('card shuts'); if (J === j && j.state === 'ask') letGo(); }, done: () => { play('card shuts'); if (J !== j) return; j.state = 'hold'; j.soon = ['next', 0.3]; G.saved(); } });
+    ask.open({ at: footOf(j.id), up: 1.35, wide: 0.8, who: () => (view.own ? null : me.pos), to: { x: me.pos.x, z: me.pos.z }, q, pick: (i, how) => play(how.right ? 'right' : 'wrong'), left: () => { play('card shuts'); if (J === j && j.state === 'ask') letGo(); }, done: () => { play('card shuts'); if (J !== j) return; if (j.full) { letGo('It is full'); G.saved(); return; } j.state = 'hold'; j.soon = ['next', 0.3]; G.saved(); } });
   }
   // IT TRUSTS YOU: its nose comes to you, your hand to its nose, and it has a name
   function moment() { const id = J.id; J.state = 'moment'; J.t = 0; J.soon = null; if (!T.note(id).name) T.note(id, { name: freeName(used(), id) }); T.wait(true); T.nudge(id, () => { const [fx, fz] = fwd(), [f, r, y] = TAME.pat.nose; return { x: me.pos.x + (fx * f - fz * r) * size, y: me.drawnY + y * size, z: me.pos.z + (fz * f + fx * r) * size }; }, TAME.nose[1]); T.order(id, 'follow', { who: 0 }); G.saved(); play('right'); }
@@ -144,7 +146,7 @@ export async function make(G) {
   // ---- a second thing to do at one of yours: a small sign under the first, F or a tap ----
   const seconds = [], more = [makePrompt(scene), makePrompt(scene)]; let second = [];
   // (what there is to do, by who does it: fed again when it is hungry or hurt; ridden, its pack: mount.js, pack.js push theirs)
-  seconds.push((id) => { const m = T.of(id), o = T.offers(me.pos.x, me.pos.z, 12).find((q) => q.id === id); return m && o && o.may && have() && (m.food < TAME.hungry.food || m.health < TAME.hungry.health) ? { text: 'Offer berries', act: () => start(id) } : null; });
+  seconds.push((id) => { const m = T.of(id), o = T.offers(me.pos.x, me.pos.z, 12).find((q) => q.id === id); return m && o && o.may && have() && (m.food < TAME.hungry.food || m.health < TAME.hungry.health) ? { text: 'Offer berries', act: () => start(id, false) } : null; });
   const CODES = ['KeyF', 'KeyG'], LETTERS = ['F', 'G'];
 
   // ---- the markers over yours ----
@@ -182,7 +184,7 @@ export async function make(G) {
   }
 
   // ---- once it is yours ---- its page says the rest; the first time, which key opens it
-  function hello(id) { if (!had.told) { had.told = true; carry.tell(input.touch ? 'Tap the bag to see your animals' : 'Press I to see your animals'); } }
+  let owed = 0; function hello(id) { if (!had.told) { had.told = true; carry.tell(input.touch ? 'Tap the bag to see your animals' : 'Press I to see your animals'); } }
 
   const S = {
     here, sign, use, before, mate, moment, order, seconds, wake, mouthOf, bodyOf, mine, nameOf, mount: null, get job() { return J; }, get busy() { return !!J || !!S.mount?.on; }, get arms() { return armK > 0.02 || !!S.mount?.hands; }, get lifted() { return !!S.mount?.on; }, over, start, letGo,
@@ -198,12 +200,14 @@ export async function make(G) {
     S, page, mount, pack, get job() { return J; }, get busy() { return parts.some((p) => p.busy); }, order, name: S.name, start, letGo, marks,
     keys() { for (const p of parts) p.keys?.(); second.forEach((q, i) => { if (!carry.open && input.tap(CODES[i])) q.act(); }); },
     step(dt) {
-      if (asked.length) given(dt); catchUp(dt); near = null; for (const p of parts) p.step?.(dt); const g = gather.sign, id = g && g.beast; second = [];
+      if (owed && !J) { hello(owed); owed = 0; } if (asked.length) given(dt); catchUp(dt); near = null; for (const p of parts) p.step?.(dt); const g = gather.sign, id = g && g.beast; second = [];
       if (J && !ask.isOpen && J.state !== 'ring') { const a = T.of(J.id), o = J.state === 'moment' ? null : T.offers(me.pos.x, me.pos.z, 30).find((q) => q.id === J.id), at = over(J.id, 0.34); if (at) gather.sign = J.state === 'moment' ? (J.t > 1.2 ? { key: nameOf(J.id), text: 'trusts you', dull: false, up: 0, aside: 34, at } : null) : o && !o.tame && o.trust > 0 ? { key: String(handfulsLeft(o.trust, o.needs)), text: handfulsLeft(o.trust, o.needs) === 1 ? 'more handful' : 'more handfuls', dull: false, up: 0, aside: 34, at } : null; }
       if (id && T.of(id)?.tame) { near = { beast: id }; for (const f of seconds) { const q = f(id); if (q && second.length < 2) second.push(q); } }
       more.forEach((P, i) => { const q = second[i]; if (q) { P.set(input.touch ? 'Tap' : LETTERS[i], q.text, !!q.dull); P.hang(camera, g.at, g.up || 0, H(), g.aside || 0); V.set(0, -1, 0).applyQuaternion(camera.quaternion); P.panel.group.position.addScaledVector(V, P.panel.group.scale.x * 50 * (i + 1)); } P.panel.show(!!q && !carry.open); P.panel.update(dt); });
       markers(dt);
     },
+    // (P: the page, its pack and your hands let go at once; what it has in its mouth it eats, and pays for. The word about its page is said when you are back)
+    aside() { const some = !!J || page.open || pack.open; if (J) { if (J.state === 'moment') owed = J.id; letGo(); } pack.shut(); if (page.open) page.show(false); return some; },
     draw(r) { for (const p of parts) p.draw?.(r); }, above(dt) { for (const p of parts) p.above?.(dt); },
     plain() { return { v: 1, last, told: !!had.told, rode: mount.told }; },
   };
