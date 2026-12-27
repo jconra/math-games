@@ -20,6 +20,7 @@
 //   G.goal     { x, z, k (0 to 1) } or null: a line of light on the small map from you toward it
 //   G.names    [{ t, at: { x, z }, hot }] on the large one    G.says { left, key, right }: the small words along its foot (key: what mark 1 is; '' for none)
 //   M.know(grid)  a great land that is dark until it is known: maplogic.js seenAt's grid -> its picture (set .needsUpdate when the numbers in the grid have changed). Never called: all of it shows
+//   M.frame({ sees, line, square, base })  another cut of a great land on the large table, at once: how far it shows each way, metres, its lines and squares, and the height that lies on the table (its middle is G.large.mid's); M.layout after it
 //   M.name(i, text, at)  the i-th of G.names says something else, or stands elsewhere; '' for nothing      M.spot(x, z)  where a place comes out on the large one's drawing, [x, y]
 //   M.read(near, far), M.warm(on, camera), M.show(on), M.open, M.drag(points), M.layout(W, H, [x, y] the small one's middle), M.update(dt, camera, yaw, is the small one shown, dots a point)
 import * as THREE from 'three';
@@ -46,7 +47,7 @@ void main() { vP = position; vN = normal; gl_Position = projectionMatrix * model
 #endif`;
 const LF = `varying vec3 vP; varying vec3 vN; uniform vec2 uMid; uniform float uR, uA, uTime, uRound; uniform vec2 uScan;
 #ifdef GRID
-varying vec2 vL; varying float vB; uniform float uFine; uniform vec4 uPlace; ${BELL}
+varying vec2 vL; varying float vB; uniform float uFine; uniform vec3 uEach; uniform vec4 uPlace; ${BELL}
 #endif
 void main() {
   float r = uRound > 0.5 ? distance( vP.xz, uMid ) : max( abs( vP.x - uMid.x ), abs( vP.z - uMid.y ) ); if ( r > uR ) discard;
@@ -68,7 +69,7 @@ void main() {
 #ifdef GRID
   // (where nobody has been there is no land, no shore, no height: only the table's own squares, going out into the dark. The edge of what is known is a soft light that stirs)
   float at = uTime * 0.5, w1 = 9.0 / uR, stir = sin( vP.x * w1 + at + 1.7 * sin( vP.z * w1 * 0.7 - at * 0.8 ) ) * sin( vP.z * w1 * 1.2 - at * 0.9 + 1.3 * sin( vP.x * w1 * 0.8 + at * 0.6 ) ), seen = clamp( vB + 0.55 * stir * vB * ( 1.0 - vB ), 0.0, 1.0 ), know = smoothstep( 0.06, 0.8, seen ), brim = smoothstep( 0.02, 0.2, seen ) * ( 1.0 - smoothstep( 0.2, 0.62, seen ) );
-  gl_FragColor.rgb += ( vec3( 0.03, 0.24, 0.62 ) * wet * 0.62 + vec3( 0.42, 0.82, 1.0 ) * shore * 0.4 ) * uA * edge; gl_FragColor.rgb *= know;
+  gl_FragColor.rgb += ( vec3( 0.03, 0.24, 0.62 ) * wet * 0.62 + vec3( 0.42, 0.82, 1.0 ) * shore * 0.4 ) * uA * edge; gl_FragColor.rgb = ( gl_FragColor.rgb + ( uSquares.x > 1.5 ? vec3( 0.02, 0.10, 0.22 ) * ( uPlace.z > 0.0 ? 0.35 : 0.8 ) * uA * edge : vec3( 0.0 ) ) ) * know;          // (what is known a little brighter, against the dark round it)
   gl_FragColor.rgb += ( vec3( 0.75, 0.95, 1.0 ) * wall * 0.85 + vec3( 0.2, 0.5, 0.75 ) * in1 * 0.3 + vec3( 0.08, 0.32, 0.6 ) * brim * ( 0.2 + 0.12 * stir ) + vec3( 0.10, 0.36, 0.7 ) * ( 1.0 - know ) * ( grid * 0.16 + ring * 0.12 ) * ( 1.0 - smoothstep( uR * 0.25, uR * 0.95, r ) ) ) * uA * edge; gl_FragColor.a = mix( 0.5 * uA * ( 0.35 + 0.65 * edge ), gl_FragColor.a, know );
 #endif
 }`;
@@ -135,7 +136,7 @@ export function makeMap(A, G) {
   const table = (S, round, marked, order) => {
     const u = { uMid: { value: new THREE.Vector2() }, uR: { value: 13 }, uA: { value: 1 }, uRound: { value: round || S.round ? 1 : 0 }, uLift: { value: S.lift ?? 1 }, uPx: { value: 1 }, uTurn: { value: 0 }, uTime: HU.uTime, uScan: HU.uScan, uRim: { value: S.rim ?? 1e-4 }, uSize: { value: new THREE.Vector3(...(S.sizes || [7, 12, 17])) }, uSigns: { value: signPicture() } };
     const defines = { LINE: num(S.line), SQUARE: num(S.square), HIGH: num(S.high) }; let tex = null;
-    if (great) { defines.GRID = ''; tex = new THREE.DataTexture(new Float32Array(1), 1, 1, THREE.RedFormat, THREE.FloatType); tex.needsUpdate = true; const p = G.land.round || OFF; Object.assign(u, { uLand: { value: tex }, uGrid: { value: new THREE.Vector3(1, 1, 0.5) }, uSoft: { value: new THREE.Vector3(S.base || 0, S.rise || 0, S.lift ?? 1) }, uNet: { value: new THREE.Vector2() }, uStep: { value: 1 }, uFine: { value: 1 }, uSeen: { value: blank() }, uSquares: { value: new THREE.Vector3(1, 1, 0.5) }, uPlace: { value: new THREE.Vector4(p.x, p.z, round ? p.r : 0, 0) } }); }
+    if (great) { defines.GRID = ''; defines.LINE = 'uEach.x'; defines.SQUARE = 'uEach.y'; defines.HIGH = 'uEach.z'; tex = new THREE.DataTexture(new Float32Array(1), 1, 1, THREE.RedFormat, THREE.FloatType); tex.needsUpdate = true; const p = G.land.round || OFF; Object.assign(u, { uLand: { value: tex }, uGrid: { value: new THREE.Vector3(1, 1, 0.5) }, uSoft: { value: new THREE.Vector3(S.base || 0, S.rise || 0, S.lift ?? 1) }, uNet: { value: new THREE.Vector2() }, uStep: { value: 1 }, uFine: { value: 1 }, uEach: { value: new THREE.Vector3(S.line, S.square, S.high) }, uSeen: { value: blank() }, uSquares: { value: new THREE.Vector3(1, 1, 0.5) }, uPlace: { value: new THREE.Vector4(p.x, p.z, round ? p.r : 0, 0) } }); }
     const land = new THREE.Mesh(geo || new THREE.BufferGeometry(), new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader: LV, fragmentShader: LF, ...LIGHT, side: THREE.DoubleSide, depthTest: false })), marks = new THREE.Points(marked.g, new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader: MV, fragmentShader: MF, ...LIGHT, depthTest: false })); land.renderOrder = order; marks.renderOrder = order + 1; land.frustumCulled = marks.frustumCulled = false;
     const turn = new THREE.Group(), tip = new THREE.Group(), slide = new THREE.Group(); slide.add(land, marks); turn.add(slide); tip.add(turn); const T = { u, tip, turn, slide, land, has: !great };
     if (great) {
@@ -162,7 +163,7 @@ export function makeMap(A, G) {
     write(g, says.left[t ? 1 : 0], 32, h - 20, t ? 9 : 10.5, { colour: INK.soft }); if (!t) write(g, says.right, w - 32, h - 20, 10.5, { align: 'right', colour: INK.soft }); if (says.key) { const lx = t ? 34 : w / 2 - 88, ly = t ? h - 40 : h - 24; g.beginPath(); g.arc(lx, ly, 5, 0, 7); glow(g, 1.6, '#8ad6ff', 0.6); write(g, says.key, lx + 15, ly + 4, t ? 9 : 10.5, { colour: INK.soft }); }
     // names, each on a line up from its place
     if (!great) for (const q of names) { if (!q.on) continue; const up = q.up; g.beginPath(); g.moveTo(q.x, q.y - 7); g.lineTo(q.x, q.y - up + 10); g.lineTo(q.x + 10, q.y - up); g.lineTo(q.x + 18, q.y - up); g.save(); g.globalAlpha = 0.8; glow(g, 0.9, INK.line, 0.5); g.restore(); write(g, q.t, q.x + 23, q.y - up + 4, t ? 9.5 : 11.5, { colour: q.hot ? '#ffffff' : INK.text, weight: q.hot ? 1.15 : 1 }); } } }); A.hud.add(big.group); big.group.add(full.tip); full.tip.rotation.x = 0.86; full.tip.visible = false; big.speed = 2.8;
-  const names = G.names.map((q) => ({ ...q, off: !q.t, on: false, x: 0, y: 0, up: 28 })), V = new THREE.Vector3(); let nameT = 0;
+  let far = null; const names = G.names.map((q) => ({ ...q, off: !q.t, on: false, x: 0, y: 0, up: 28 })), V = new THREE.Vector3(); let nameT = 0;
   // (over a great land, whose own lines are many and bright, each name is a small panel of its own that goes with its place, with a dark film behind its letters)
   const TAG = { h: 196, foot: 188, x: 10 }, tags = !great ? [] : names.map((q) => { const w = widthOf(q.t, 12.5) + 48, P = new Panel({ s: 1, w, h: TAG.h, depth: false, order: 84, items: false, draw: (g, { w }) => { const m = q.left ? (v) => w - v : (v) => v, x = TAG.x, y = TAG.foot, up = q.at_; g.fillStyle = 'rgba(4, 20, 42, 0.72)'; g.beginPath(); g.moveTo(m(x + 13), y - up - 9); g.lineTo(m(w - 4), y - up - 9); g.lineTo(m(w), y - up - 5); g.lineTo(m(w), y - up + 9); g.lineTo(m(x + 17), y - up + 9); g.lineTo(m(x + 13), y - up + 5); g.fill(); g.beginPath(); g.moveTo(m(x), y - 8); g.lineTo(m(x), y - up + 10); g.lineTo(m(x + 10), y - up); g.lineTo(m(x + 17), y - up); glow(g, 1, INK.line, 0.6); write(g, q.t, q.left ? 4 : x + 22, y - up + 5, 12.5, { colour: q.hot ? '#ffffff' : INK.text, weight: q.hot ? 1.15 : 1 }); } }); q.at_ = 28; P.speed = 7; big.group.add(P.group); return P; });
   // (a name that would run out over the panel's right edge is written to the left of its place: it goes out and comes back there. They come when the panel has risen past them, and are gone before it folds)
@@ -172,6 +173,8 @@ export function makeMap(A, G) {
   // (and where it comes out on the drawing, seen from the front: the table's depth moves a mark up or down on it)
   const spot = (x, z) => { const o = great ? mid : OFF; V.set(x - o.x, over(x, z), z - o.z); full.slide.localToWorld(V); big.group.worldToLocal(V); const k = A.hudFar / (A.hudFar - V.z); return [V.x * k + big.w / 2, big.h / 2 - V.y * k - (big.group.position.y * (k - 1))]; };
   const M = { rim, big, spot,
+    // (close to, the finer of the two grids: the small map's own)
+    frame({ sees, line, square, base = 0 }) { wideSees[0] = wideSees[1] = sees; full.u.uEach.value.set(line, square, G.large.high); full.u.uSoft.value.x = base; if (!mini.has || !full.has) return; far ||= [full.grid, full.u.uLand.value]; const [g, t] = sees < 700 ? [mini.grid, mini.u.uLand.value] : far; full.grid = g; full.u.uLand.value = t; full.u.uGrid.value.set(g.n, g.cell, g.n * g.cell / 2); },
     know(g) { const t = new THREE.DataTexture(g.data, g.n, g.n, THREE.RedFormat); t.needsUpdate = true; mini.know(g, t); full.know(g, t); return t; },
     name(i, text, at = null) { const q = names[i], P = tags[i]; if (at) { if (at !== q.at) q.on = false; q.at = at; } if (!P || q.t === text) return; q.off = !text; if (!text) { q.t = ''; return; } q.t = text; P.size(widthOf(text, 12.5) + 48, TAG.h); P.dirty = true; nameT = 0; },
     mini, full, get open() { return big.want > 0; }, get shown() { return rim.group.visible || big.group.visible; }, show(on) { big.show(on); if (on) { big.dirty = true; nameT = 0; for (const q of names) q.on = false; } }, drag(dx) { spin += dx * 0.006; nameT = 0; },

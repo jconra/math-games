@@ -21,15 +21,18 @@ import { landSteps, marked, beasts, makeMarks, makeBeen, FADE } from './mapland.
 import { landAt } from '../../labs/holo-ui/maplogic.js?v=1';
 
 const LOOK = 0.35, STRAY = 3, SPARE = 9, PIECE = 3, STEP = 2, HERE = 9, OLD = 160, POSTS = 2.4;      // (seconds between two looks at what stands near, or so many metres walked; how much further than the edge is looked; thousandths of a second a frame for reading the land. STEP: metres walked between two looks round at what can be seen; HERE: so near a place you are there; OLD: how far round the lab is known in a save from before the map was dark; POSTS: seconds between two looks at the fences)
+// HOW MUCH THE LARGE ONE SHOWS: what you know of the island, with the dark all round it, so the first of it can be read and the table is no smaller nor larger than what you have seen; the whole island once you have been all over it. [as
+// far as so many metres each way: a line every so many metres up, squares of so many]. LEAST: it never shows less than this
+const CUTS = [[330, 5, 50], [700, 10, 100], [1200, 20, 200], [Infinity, 50, 500]], LEAST = 200;
 const CORNER = { w: 84, up: 74 }, STRIP = 640;       // (half the small map's drawing and a little, points; how wide the page's own strip of help can be, low in the middle: in a window where it would reach the map, the map stands over it; up to 600 wide the strip is at the top: game.css .mi-help)
 export function makeIslandMap({ carry, input, canvas, renderer, view, me, partner, name, isle, out, asking = () => false, place, play = () => {}, had = null, rules = RULES.map }) {
   const A = carry.A, whole = rules.large === 'island', sees = whole ? 1800 : rules.large, marks = makeMarks(), you = { get x() { return me.pos.x; }, get z() { return me.pos.z; }, get yaw() { return me.heading; } }, mate = partner.pos, mid = whole ? { x: 0, z: 0 } : you, far = [sees, sees];
-  const pins = [], posts = [], own = new Map(), wild = makeMarks(); let goal = null, lit = null, been = null, stood = null, fences = 0, pinned = '', over = null, stays = null;
+  const pins = [], posts = [], own = new Map(), wild = makeMarks(); let goal = null, lit = null, been = null, stood = null, fences = 0, pinned = '', over = null, stays = null, cut = whole ? CUTS[CUTS.length - 1].slice(1) : [5, 50];
   const M = makeMap(A, { land: { round: place }, you, partner: mate, marks: marks.list, most: 700, largeMarks: [{ x: place.x, z: place.z, kind: 6 }],
     small: { sees: rules.small, square: 20, line: 2, high: 40, rise: rules.small * 0.11, rim: rules.small * 0.14, sizes: [4.5, 5, 14], beside: 11 },
     large: whole ? { sees: far, round: true, square: 500, line: 50, high: 330, lift: 1.1, base: 0, mid, sizes: [4.5, 5, 15], beside: 13 } : { sees: far, round: true, square: 50, line: 5, high: 90, lift: 1.2, rise: sees * 0.3, mid, sizes: [4.5, 5, 15], beside: 13 },
     pins, get goal() { return goal; },
-    names: [{ t: 'You', at: you, hot: true }, { t: name, at: mate, hot: true }, { t: 'Lab', at: place }, { t: '', at: place, hot: true }], says: { left: whole ? ['500 m squares, a line every 50 m up', '500 m squares'] : ['50 m squares, a line every 5 m up', '50 m squares'], key: '', get right() { return (input.touch ? 'Tap' : 'Click') + ' a mark to find it.  Drag to turn'; }, get shuts() { return input.touch ? '' : 'M'; } } });
+    names: [{ t: 'You', at: you, hot: true }, { t: name, at: mate, hot: true }, { t: 'Lab', at: place }, { t: '', at: place, hot: true }], says: { get left() { return [`${cut[1]} m squares, a line every ${cut[0]} m up`, `${cut[1]} m squares`]; }, key: '', get right() { return (input.touch ? 'Tap' : 'Click') + ' a mark to find it.  Drag to turn'; }, get shuts() { return input.touch ? '' : 'M'; } } });
   let may = false, land = null, steps = null, looked = 0, from = null, touch = null, press = null, last = null;
 
   // ── the land, read out of the island's file a little a frame as soon as there is an island (behind the wait, nearly always), then put on the graphics card ──
@@ -64,7 +67,14 @@ export function makeIslandMap({ carry, input, canvas, renderer, view, me, partne
   }
   // (the page's round buttons are put by while the large one is up: they lie on it, and do nothing then)
   const buttons = (on) => { for (const id of ['eyes', 'bag']) { const b = document.getElementById(id); if (b) b.style.display = on ? '' : 'none'; } };
-  function show(on) { if (on === M.open || (on && !may)) return; if (on) carry.own.show(false); M.show(on); input.enabled = !on; press = null; over = null; buttons(!on); canvas.style.cursor = ''; play(on ? 'inventory opens' : 'inventory shuts'); }
+  function frame() {
+    if (!whole || !been || !land) return; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, base = Infinity; const n = been.n, half = n * been.cell / 2, at = (x, z) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); };
+    const every = (f) => { for (let k = 0; k < been.want.length; k++) if (been.want[k] > 60) f((k % n + 0.5) * been.cell - half, (Math.floor(k / n) + 0.5) * been.cell - half, k); for (const q of [place, me.pos, mate, ...own.values()]) f(q.x, q.z); };
+    every((x, z, k) => { at(x, z); if (k !== undefined) base = Math.min(base, land.wide.high[k]); });
+    const all = land.reach * 1.05, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; let r = 0; const by = (x, z) => { r = Math.max(r, Math.hypot(x - cx, z - cz)); }; every(by); let sees = Math.max(LEAST, r * 1.1 + 35), k = Math.min(1, Math.max(0, (sees - all * 0.8) / (all * 0.2))); sees = Math.min(all, sees); mid.x = cx + (land.mid.x - cx) * k; mid.z = cz + (land.mid.z - cz) * k;
+    const [, line, square] = CUTS.find((c) => sees <= c[0]); cut = [line, square]; M.frame({ sees, line, square, base: sees >= all || !isFinite(base) ? 0 : base }); size();
+  }
+  function show(on) { if (on === M.open || (on && !may)) return; if (on) { carry.own.show(false); frame(); } M.show(on); input.enabled = !on; press = null; over = null; buttons(!on); canvas.style.cursor = ''; play(on ? 'inventory opens' : 'inventory shuts'); }
 
   // ── the keys and the pointer while the large one is up (the rest of the page hears none of them then: input.enabled) ──
   addEventListener('keydown', (e) => {

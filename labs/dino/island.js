@@ -235,7 +235,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     if (isle.ready) await Promise.all(w.sample().map((m) => renderer.compileAsync(m, camera, scene))); return w; } });
   // (slice 5, a plant eater fed until it trusts you: taming.js. In the same lump; an island from before it has none)
   const taming = makeTaming({ L, SPECIES, nameOf: (a) => (a.form ? formName(a.form) : a.sp.name), saved: saved && !store.refused ? saved.tame : null, heightAt, post: (m) => post(m), bodyOf: (id) => bodies.get(id) || null, mouth: makeMouth(stance), work: makeTameWork({ group, heightAt, say: onTrouble }) });
-  const lying = Lying ? Lying.makeLying({ L, land, group, renderer, store, heightAt, options: loose === true ? {} : loose, onTrouble }) : null;
+  const lying = Lying ? Lying.makeLying({ L, land, group, renderer, store, heightAt, options: loose === true ? {} : loose, fences: (x, z, r) => fencing.near(x, z, r), onTrouble }) : null;
   // (the run's way to the hour asked for is not time spent here: the first moment it is there is where the counting begins)
   function islandDays(t) { if (hour != null && t < startTick) clockTop = null; else if (clockTop === null || waiting || until !== null || t < clockTop - TPD) clockTop = t; else if (t > clockTop) { store.tick((t - clockTop) / TPD); clockTop = t; } }
   const readyPlants = (p) => { p.setOn(VIEW.plants); p.setGrass(VIEW.grass); plants = p; felled = makeFelled({ L, plants, group, renderer, store, heightAt, onTrouble }); felled.wants(); berries = gather ? makeBerries({ plants, store, G: felled.G }) : { pick: () => null, update() {}, *ahead() {} }; if (lying) lying.plants(p.planted); };
