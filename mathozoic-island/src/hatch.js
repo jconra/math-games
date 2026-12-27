@@ -11,16 +11,19 @@ import { makeShell } from './shell.js?v=1';
 import { lieOf } from './eggtime.js?v=1';
 import { CUE, stageOf, rock } from './hatchcue.js?v=1';
 import { ghost } from './light.js?v=3';
+import { SHELLED } from './quality.js?v=12';
 import { pickSide, closeBy, places, along, VIEW } from './hatchview.js?v=1';
 import { INCUBATOR as R, BABY } from './rules_eggs.js?v=1';
 
+// (on a small card nothing is cut off at the shell, quality.js shellCut: it is so much smaller in there that its head does not stand out over the egg)
+const SMALL = 0.62;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k, part = (t, a, b) => clamp((t - a) / (b - a)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export function makeHatch(G, { I, L, babies, done }) {
   const { scene, isle, me, sounds, camera, partner, view } = G, V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), play = (n, at, o = {}) => sounds.play(n, { at: at?.clone ? at.clone() : at, ...o }); let J = null, cam = 0, token = 0; const old = [], calls = new Map();
   // the egg as it lay, now in pieces: the very same place and turn
   function shell(b) {
     const e = I.eggOf(b), E = EGGS[e.kind], q = isle.nests.egg(e.kind), at = I.bowl(b, new THREE.Vector3()), you = wrap(I.front(b).heading + Math.PI), ahead = I.ahead(b), shapes = G.ways.near(b.x, b.z), P = pickSide({ yaw: you, front: I.front(b), shapes, own: { x: b.x, z: b.z, r: 0.8 }, ahead }), tall = camera.aspect < 1 ? 1.35 : 1, { yaw, eyes } = closeBy({ at: at.toArray(), ahead, you, side: P.side, shapes, tall }) /* (its hole toward you; where you stand at its side, halfway: the lamps are behind it, and it is seen from before) */, q0 = new THREE.Quaternion().setFromAxisAngle(Y, b.turn * Math.PI / 2).multiply(Q.setFromEuler(new THREE.Euler(lieOf(e.kind), e.roll || 0, 0, 'YXZ'))), back = q0.clone().invert(), out = V.set(Math.sin(yaw), 0, Math.cos(yaw)), up = new THREE.Vector3(0, 1, 0).applyQuaternion(back), front = out.clone().addScaledVector(Y, 0.35).applyQuaternion(back);
-    const S = makeShell(q.geometry, q.material, { long: E.long, wide: E.wide, up: up.toArray(), front: front.toArray() }); S.group.position.copy(at); S.group.quaternion.copy(q0); scene.add(S.group); I.showEgg(b, false); return { S, at, q0, yaw, E, e, you, P, eyes, tall };
+    const S = makeShell(q.geometry, q.material, { long: E.long, wide: E.wide, up: up.toArray(), front: front.toArray(), masks: SHELLED.value }); S.group.position.copy(at); S.group.quaternion.copy(q0); scene.add(S.group); I.showEgg(b, false); return { S, at, q0, yaw, E, e, you, P, eyes, tall, cut: SHELLED.value };
   }
   const tray = (b) => (x, z) => { const y = b.y + R.high + R.rim, dx = x - b.x, dz = z - b.z; const s = Math.sin(b.turn * Math.PI / 2), c = Math.cos(b.turn * Math.PI / 2), u = dx * c - dz * s, w = dx * s + dz * c; return Math.abs(u) < 0.45 && w > -0.36 && w < 0.3 ? y : isle.heightAt(x, z); };
   // ready, and nobody at it: now and then it rocks, and cheeps
@@ -30,7 +33,7 @@ export function makeHatch(G, { I, L, babies, done }) {
   function begin(b) { if (J) return; calls.delete(b); const s = shell(b), e = s.e; J = { b, ...s, t: 0, id: 0, wait: false, hits: new Set(), kind: e.kind, form: e.form, sex: e.sex ?? 1, token: e.token || `${e.kind}-${Date.now().toString(36)}-${++token}`, k: 0, h: s.yaw }; e.token = J.token; }
   // (it comes out: the island makes it, and from then on it is where this says)
   function born() { const p = I.front(J.b); isle.nests.hatch({ token: J.token, kind: J.kind, form: J.form, sex: J.sex, x: mix(J.b.x, p.x, 0.8), z: mix(J.b.z, p.z, 0.8), heading: J.yaw, who: 0 }); }
-  function hatched(id) { const s1 = babies.first(J.kind); J.id = id; J.s1 = s1; J.s0 = s1 * babies.tight(J.kind); J.q = babies.hold(id, { x: J.at.x, y: J.at.y - 0.5, z: J.at.z, h: J.yaw, v: 0, off: true, mood: 'idle', play: { clip: 'Idle', t: 0, k: 1 } }, J.s0); babies.wet(id, 1); babies.inside(id, true); J.off = new THREE.Vector3(0, 0.1, 0.3); /* (its mouth from its place, for each of its own size) */ }
+  function hatched(id) { const s1 = babies.first(J.kind); J.id = id; J.s1 = s1; J.s0 = s1 * babies.tight(J.kind); J.q = babies.hold(id, { x: J.at.x, y: J.at.y - 0.5, z: J.at.z, h: J.yaw, v: 0, off: true, mood: 'idle', play: { clip: 'Idle', t: 0, k: 1 } }, J.s0); babies.wet(id, 1); babies.inside(id, J.cut); J.off = new THREE.Vector3(0, 0.1, 0.3); /* (its mouth from its place, for each of its own size) */ }
   const once = (at, k, f) => { if (J.t >= at && !J.hits.has(k)) { J.hits.add(k); f(); } }, len = (clip) => { const B = isle.bodies.get(J.id)?.body; return B?.M.clips[clip]?.duration || 2; };
 
   function step(dt) {
@@ -51,7 +54,7 @@ export function makeHatch(G, { I, L, babies, done }) {
   }
   // where it is, how it lies, how big it is, moment by moment
   function body(dt, t) {
-    const { q, at, b } = J, B = isle.bodies.get(J.id)?.body, lie = len('LieDown'), out = smooth(part(t, CUE.burst + 0.1, CUE.burst + 1.5)), size = mix(J.s0, J.s1, smooth(part(t, CUE.burst, CUE.burst + 2.6))) * (t < CUE.hole - 0.05 ? 0.03 : 1); /* (its shadow, too, stays in a whole shell; the rest of it is not drawn outside one: S.open) */ babies.size(J.id, size); J.long = babies.hatchLong(J.kind) * size; const low = J.long * E1(J.kind);
+    const { q, at, b } = J, B = isle.bodies.get(J.id)?.body, lie = len('LieDown'), out = smooth(part(t, CUE.burst + 0.1, CUE.burst + 1.5)), size = mix(J.s0 * (J.cut ? 1 : SMALL), J.s1, smooth(part(t, CUE.burst, CUE.burst + 2.6))) * (t < CUE.hole - 0.05 ? 0.03 : 1); /* (its shadow, too, stays in a whole shell; the rest of it is not drawn outside one: S.open) */ babies.size(J.id, size); J.long = babies.hatchLong(J.kind) * size; const low = J.long * E1(J.kind);
     if (t < CUE.lift) {
       // (in the shell: its snout goes to the hole, out of it, back a little, out again. Where its mouth is, is measured from where it was put, not from where it is drawn: its feet may be lifted in between)
       const m = B && isle.taming.mouth.at(B); if (m && J.was && J.put && Math.abs(J.was / size - 1) < 0.5) { W.set(m[0] - J.put.x, m[1] - J.put.y, m[2] - J.put.z).divideScalar(J.was); if (J.near) J.off.lerp(W, 1 - Math.exp(-dt * 8)); else if (t > CUE.hole - 0.04) { J.off.copy(W); J.near = true; } } J.was = size; const sn = smooth(part(t, CUE.snout, CUE.snout + 0.7)), nod = 0.012 * Math.sin((t - CUE.snout) * 5.2) * sn, hole = J.S.hole(V), dir = W.copy(hole).sub(at).normalize(), reach = mix(-0.055, 0.03, sn) * (J.E.wide / 0.16) + nod; hole.addScaledVector(dir, reach);

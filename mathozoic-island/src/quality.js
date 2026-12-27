@@ -29,6 +29,8 @@ export const POWERED = { name: 'wheelFine', label: 'Water wheels', about: 'How f
 export const WAY = { name: 'wayLines', label: 'The way home', about: 'The rooms that were sliced away, drawn in again in light while the way home is open: how far out.', steps: ['near the cut', 'all of them'], values: [17, 40], tiers: [0, 1, 1], step: 1, get value() { return WAY.values[WAY.step]; }, set(s) { WAY.step = Math.max(0, Math.min(1, Math.round(s))); } };
 // (the nights, danger.js: how many come at once. Two are a pack still)
 export const PACK = { name: 'nightPack', label: 'Hunters at the fence', about: 'How many raptors come to the fence at once, at the most. Each is a whole animal close by.', steps: ['two', 'three', 'four'], values: [2, 3, 4], tiers: [0, 1, 2], step: 2, get value() { return PACK.values[PACK.step]; }, set(s) { PACK.step = Math.max(0, Math.min(2, Math.round(s))); } };
+// (an egg that hatches, hatch.js: the hatchling cut off at its shell, by a stencil that is there only while one hatches; without it the hatchling is kept small till the shell is open. Looked at as an egg begins)
+export const SHELLED = { name: 'shellCut', label: 'Hatching', about: 'A hatchling in its egg is drawn only where a piece of the shell has gone.', steps: ['kept small', 'cut at the shell'], values: [false, true], tiers: [0, 1, 1], step: 1, get value() { return SHELLED.values[SHELLED.step]; }, set(s) { SHELLED.step = Math.max(0, Math.min(1, Math.round(s))); } };
 export const DIALS = {
   atTable: as(AT_TABLE),
   // the island's own (labs/dino/dials.js)
@@ -49,6 +51,8 @@ export const DIALS = {
   fenceFine: as(BUILT.fenceFine), fenceFull: as(BUILT.fenceFull), planMarks: as(PLANNED),
   // the stations' fires and smoke
   baseFire: as(FIRES),
+  // the hatching
+  shellCut: as(SHELLED),
   // what lies loose to be picked up, and the glint that runs over it (labs/dino/dials.js BUILT)
   loose: as(BUILT.loose), looseGlint: as(BUILT.looseGlint),
   // the dug earth round what you planted, and the fruit on your trees
@@ -61,7 +65,7 @@ export const DIALS = {
   nightPack: as(PACK),
 };
 // what to give up first: what is missed least at its head
-export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'wayLines', 'wheelFine', 'baseFire', 'looseGlint', 'nightPack', 'rays', 'fenceFine', 'bark', 'soil', 'rain', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'loose', 'garden', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
+export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'wayLines', 'wheelFine', 'baseFire', 'shellCut', 'looseGlint', 'nightPack', 'rays', 'fenceFine', 'bark', 'soil', 'rain', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'loose', 'garden', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
 export const FAST = ['animals'];
 
 // WHEN THE SCENERY MAY CHANGE. now: { white (0 to 1), after (the experiment is over), inControl (you are in the control room), door (0 shut
