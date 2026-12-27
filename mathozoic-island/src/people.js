@@ -9,6 +9,7 @@ import { addMoves, setHold } from '../../pi-nebula/src/moves.js';
 import { handsAt, surfaceAhead } from '../../pi-nebula/src/atwork.js';
 import { offStep } from './follow.js?v=6';
 import { makeTurn, gait } from './steps.js?v=1';
+import { SLOPE, steepOf } from './slope.js?v=1';
 import { CAST, EVERYONE, FACE, recipeOf } from './cast.js?v=7';
 import { RESTS, restHold, makeFingers } from './resting.js?v=1';
 
@@ -107,17 +108,20 @@ export async function makePeople({ lib, scene, walls, places, who, others = true
   // Standing at ease they have their weight on one leg (moves.js THE STANCE, its share M.standNow): that goes first, in `settle` seconds, for it is
   // not worn with M.bed and would be gone between two pictures, a shoe with it; and it comes back by itself when the turn is done. Called away in
   // the middle of a turn, the shoes are let go in `letGo` seconds as they walk off
-  const EASE = { settle: 0.2, letGo: 0.25 }, soft = (u) => u * u * (3 - 2 * u), stance = (M, share, dt) => { M.standNow = 1 + (share - 1) * Math.exp(5 * dt); };      // (moves.js eases it toward 1 once more before it is drawn: allowed for)
+  const EASE = { settle: 0.2, letGo: 0.25, down: 0.16 }, soft = (u) => u * u * (3 - 2 * u), stance = (M, share, dt) => { M.standNow = 1 + (share - 1) * Math.exp(5 * dt); };      // (moves.js eases it toward 1 once more before it is drawn: allowed for)
   function turnOn(dt, P, to) {
     const T = P.turning ||= Object.assign(makeTurn(), { on: false, set: false, k: 0, off: 0, ys: [0, 0] });
     if (!T.on) { T.on = true; T.set = false; T.stood = P.moves.standNow; T.pre = T.stood > 0.02 ? 1 : 0; }
     if (!T.set) {
       if (T.pre > 0) { T.pre = Math.max(0, T.pre - dt / EASE.settle); stance(P.moves, T.stood * soft(T.pre), dt); return; }
-      const h = P.heading, c = Math.cos(h), s = Math.sin(h), own = ['L', 'R'].map((q, i) => { const a = ankle(P, q), x = a.x - P.pos.x, z = a.z - P.pos.z; T.ys[i] = a.y - P.drawnY; return [x * c - z * s, x * s + z * c]; }); T.start(h, own); T.set = true; T.k = 1; T.off = 0;
+      const h = P.heading, c = Math.cos(h), s = Math.sin(h), own = ['L', 'R'].map((q, i) => { const a = ankle(P, q), x = a.x - P.pos.x, z = a.z - P.pos.z; T.ys[i] = a.y - P.drawnY; return [x * c - z * s, x * s + z * c]; });
+      // (how the feet stand when at rest, kept from the last time they did. Stopped in the middle of a stride on a slope they are brought there first, steps.js `home`: a stride's length up a hill is a knee's height, and that knee stayed drawn up, its shoe in the air, for as long as they turned)
+      const eased = P.speed < 0.02 && T.stood > 0.5 && P.clip === STAND; if (eased) P.stands = { of: P.c, own: own.map((q) => [...q]), ys: [...T.ys] }; const w = P.moves.body.w, H = P.stands?.of === P.c ? P.stands : { own: [[w, 0.01], [-w, 0.02]], ys: [0.02, 0.02] }; T.rest = H; T.down = 0; T.start(h, own, !eased && steepOf(P) > SLOPE.back.from ? H.own : null, T.ys.map((y, i) => y - H.ys[i])); T.set = true; T.k = 1; T.off = 0;
       T.bed ||= { crouch: true, hipsStay: true, k: 1, footK: 0, legs: 0, lean: 0, roll: 0, out: 0.12, feet: [new THREE.Vector3(), new THREE.Vector3()], pole: new THREE.Vector3(), toes: [new THREE.Vector3(), new THREE.Vector3()], n: 0, get ahead() { return this.toes[this.n++ & 1]; } };      // (ahead: asked for once a leg, the left first)
     }
     const r = T.step(dt, to), D = T.bed, h = T.from, c = Math.cos(h), s = Math.sin(h); P.heading = r.heading; T.k = r.busy ? 1 : Math.max(0, T.k - dt / 0.2); D.footK = D.legs = T.k; D.n = 0; D.pole.set(Math.sin(P.heading), 0, Math.cos(P.heading));
-    r.feet.forEach((f, i) => { D.feet[i].set(P.pos.x + f.x * c + f.z * s, P.drawnY + T.ys[i] + f.up, P.pos.z - f.x * s + f.z * c); D.toes[i].set(Math.sin(f.heading), 0, Math.cos(f.heading)); if (T.was?.[i] > 0 && f.up === 0) P.landed = true; }); T.was = r.feet.map((f) => f.up); P.moves.bed = D; if (!r.busy && T.k === 0) turnOff(P);
+    const down = T.home ? soft(T.down = Math.min(1, T.down + dt / EASE.down)) : 0;          // (brought home: a shoe still in the air comes to the ground first, wherever it is)
+    r.feet.forEach((f, i) => { D.feet[i].set(P.pos.x + f.x * c + f.z * s, P.drawnY + T.ys[i] + (T.rest.ys[i] - T.ys[i]) * down + f.up, P.pos.z - f.x * s + f.z * c); D.toes[i].set(Math.sin(f.heading), 0, Math.cos(f.heading)); if (T.was?.[i] > 0 && f.up === 0) P.landed = true; }); T.was = r.feet.map((f) => f.up); P.moves.bed = D; if (!r.busy && T.k === 0) turnOff(P);
   }
   const turnOff = (P) => { const T = P.turning; if (!T || !T.on) return; T.on = false; T.stop(); T.was = null; if (T.set && T.k > 0) T.off = 1; else if (T.set) { P.moves.bed = null; P.moves.standNow = 0; } T.set = false; };
   const letGo = (dt, P) => { const T = P.turning; if (!T || T.on || !(T.off > 0)) return; const D = T.bed; T.off = Math.max(0, T.off - dt / EASE.letGo); D.footK = D.legs = T.k * soft(T.off); D.n = 0; D.pole.set(Math.sin(P.heading), 0, Math.cos(P.heading)); if (T.off === 0) { if (P.moves.bed === D) P.moves.bed = null; /* (somebody struck, or bending down, wears their own by now) */ P.moves.standNow = 0; } };
