@@ -5,8 +5,8 @@ import * as THREE from 'three';
 import { modelOf, ItemView } from '../../labs/holo-ui/items.js?v=5';
 import { makeFire } from '../../shared/fire/fire.js';
 import { KINDS, worn } from './kinds.js?v=1';
-import { LAB } from './rules_things.js?v=2';
-import { many, word, list as said } from './say.js?v=1';
+import { LAB } from './rules_things.js?v=3';
+import { many, word, list as said } from './say.js?v=2';
 import { FIRES } from './quality.js?v=11';
 import { works, coming, lying, holding, rowsFor } from './batch.js?v=2';
 

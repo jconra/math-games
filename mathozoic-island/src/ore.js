@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { modelOf, solidMaterial } from '../../labs/holo-ui/items.js?v=5';
 import { bestTool } from '../../labs/holo-ui/logic.js?v=7';
-import { ORE_RULES as R, askedOf } from './rules_ore.js?v=1';
+import { ORE_RULES as R, askedOf } from './rules_ore.js?v=2';
 import { hop, HOP } from './hop.js?v=1';
 
 const COLOUR = { iron: [[0.42, 0.2, 0.12], [0.3, 0.15, 0.1]], copper: [[0.32, 0.5, 0.42], [0.45, 0.45, 0.42]], sulfur: [[0.75, 0.68, 0.35], [0.4, 0.38, 0.33]] }, SIZE = { ore: 0.2, copperore: 0.2, sulfur: 0.17 };

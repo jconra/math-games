@@ -9,10 +9,10 @@ import { drawFrame, drawButton, drawTab, drawSlot, outline, glow, INK } from '..
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { BUILD } from '../../labs/holo-ui/items.js?v=5';
 import { apart, headingOf } from '../../labs/dino/footprint.js?v=1';
-import { BUILDINGS } from './rules_things.js?v=2';
-import { a as an, word } from './say.js?v=1';
+import { BUILDINGS } from './rules_things.js?v=3';
+import { a as an, word } from './say.js?v=2';
 import { lightOf, footOn } from './glow.js?v=1';
-import { reason, snapped, nameOn } from './spot.js?v=1';
+import { reason, snapped, nameOn } from './spot.js?v=2';
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1), WIDE = 250;
 
