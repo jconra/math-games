@@ -19,6 +19,7 @@ import { write, wrap, fitted } from '../../labs/holo-ui/type.js?v=3';
 import { RECIPES } from './rules_things.js?v=4';
 import { KEY } from './save.js?v=8';
 import { mathOf } from './counted.js?v=1';
+import { stepOf } from './step.js?v=1';
 import { makeNote } from './notebox.js?v=1';
 import { tellPlaces } from './setplaces.js?v=1';
 
@@ -47,7 +48,7 @@ export async function make(G) {
   useLook({ cls: 'mifb', jobs: {}, thanks: 'Thanks!' }); FB.context = () => ({ job: job(), rider: rider(), tier: tier(), place: place(), state: place() === 'above' ? 'above' : 'play' }); onRecord(FB.recorded);
   FB.event('session', { device: device(), tier: tier(), w: innerWidth, h: innerHeight, maker: FB.maker() });
   const report = () => { const levels = {}; try { for (const s of stats(G.player)) levels[s.strand] = { pct: s.pct, placed: s.placed, answered: s.answered }; } catch (e) { /* (feedback never gets in the way) */ }
-    return { levels, place: place(), job: job(), tier: tier(), fps: Math.round(fps), device: device(), w: innerWidth, h: innerHeight, day: carry.needs?.day ?? null, risk: G.scare(), math: !!gather.math, spot: { x: Math.round(me.pos.x), z: Math.round(me.pos.z) } }; };
+    return { levels, step: stepOf(G.player), place: place(), job: job(), tier: tier(), fps: Math.round(fps), device: device(), w: innerWidth, h: innerHeight, day: carry.needs?.day ?? null, risk: G.scare(), math: !!gather.math, spot: { x: Math.round(me.pos.x), z: Math.round(me.pos.z) } }; };
 
   // ── what was first made, built, tamed and hatched ── (looked for once a second: whoever makes a thing need not know of this)
   const told = (what, ids) => { const L = first.note(what, ids); for (const id of L) FB.event('first', { what, id, day: carry.needs?.day ?? null }); if (L.length) G.saved(); };

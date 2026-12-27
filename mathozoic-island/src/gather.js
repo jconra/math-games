@@ -38,6 +38,7 @@ import { makeArms } from './arms.js?v=1';
 import { isSown } from '../../labs/dino/gather.js?v=5';          // (a bush you planted bears more than a wild one: rules_farm.js)
 import { FARM } from './rules_farm.js?v=1';
 import { counting } from './counted.js?v=1';
+import { bring } from './step.js?v=1';
 
 // how high over the thing's foot the card hangs, metres; the heights over your feet the axe is swung at (grip.js: lower or higher than these the arms do not go)
 export const UP = { tree: 1.45, stone: 1.0, site: 1.0, berries: 1.0 }, BLOW = { low: 0.4, high: 1.2 };
@@ -124,7 +125,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     J = { t, state: 'come', auto: G.math, time: 0, done: 0, into: 0, wait: REST, seed: seed++ }; if (t.kind === 'berries') J.to = toBush(t); else { J.T = again(t) || standFor_(t); J.to = J.T.spot; }
     const p = paid.get(t.id), foot = at(t, 0); J.foot = foot;
     if (G.math && !p) {
-      let q = dealt.get(t.id); if (!q) { q = deal(player, t.kind === 'site' ? 'ore' : t.kind, { rand: Math.random }); if (t.asks) q = t.asks(q); } dealt.set(t.id, q); J.state = 'ask'; J.q = q; J.wide = t.r; still(true); play('card opens');
+      let q = dealt.get(t.id); if (!q) { bring(player, t.kind === 'site' ? 'ore' : t.kind); q = deal(player, t.kind === 'site' ? 'ore' : t.kind, { rand: Math.random }); if (t.asks) q = t.asks(q); } dealt.set(t.id, q); J.state = 'ask'; J.q = q; J.wide = t.r; still(true); play('card opens');
       ask.open({ at: foot, up: UP[t.kind], wide: J.wide, who: () => (view.own ? null : me.pos), to: { x: J.to[0], z: J.to[1] }, q, pick: (i, how) => { answer(player, q, i, { ms: how.ms, helped: how.helped, now: Date.now() }); saved(); play(how.right ? 'right' : 'wrong'); }, left: () => { still(false); play('card shuts'); if (J && J.q === q) J = null; },
         done: () => { still(false); play('card shuts'); if (!J || J.q !== q) return; dealt.delete(t.id); paid.set(t.id, { swings: q.chops ? swingsFor(q.chops) : null, chops: q.chops, done: 0 }); go(); } });
     } else go();

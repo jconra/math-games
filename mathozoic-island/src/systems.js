@@ -13,13 +13,12 @@
 //   holds        true while the view from above must not open at all: at home, on the way through, waking up
 //   plain()      what of it the save keeps: plain data, small. The next time it is there as G.had
 // G IS WHAT main.js HANDS THEM (its `joined`), and besides: G.had, this system's own part of the save, or null; G.grade(), how far the child is in the math (0 kindergarten, 10 first
-// grade, 20 second ... the step they are on at the trees, read and never moved); G.of, the systems already there, by name; G.keys, what the
+// grade, 20 second ... the one step of the whole game, moved by every answer: step.js); G.of, the systems already there, by name; G.keys, what the
 // keys do, as the page of settings lists it: G.keys.add('Right button', 'aim', { when }) puts a line in (keys.js).
 // WHAT A PERSON CAN USE (a sign at a thing, E, the card, the ring, how you are walked, where your partner stands) goes through gather.js's `more`, as a gate does (build.js):
 //   G.gather.more.push({ use, here, sign, before, update, mate, busy }), each thing it puts in `out` has `use` and `by`, that object itself
 // ONE THAT THROWS is said once, loudly, and left out from then on, with what it last saved kept: the rest of the game goes on.
-import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
-import { levelHere } from '../../mathwood-valley/src/levels/model.js';
+import { stepOf } from './step.js?v=1';
 import { makeKeys } from './keys.js?v=1';
 
 export const LIST = [
@@ -42,7 +41,7 @@ export const LIST = [
 
 export function makeSystems(G, list = LIST) {
   const kept = { ...(G.had || {}) }, on = [], of = {}, frame = () => new Promise((r) => (globalThis.requestAnimationFrame ? requestAnimationFrame(r) : setTimeout(r, 0)));
-  const grade = () => { try { const id = levelHere(G.player, 'island-tree'); return PLACE_OF.tree.levels.find((l) => l.id === id)?.grade ?? 0; } catch (_) { return 0; } };
+  const grade = () => { try { return stepOf(G.player); } catch (_) { return 0; } };
   const out = (s, e) => { const i = on.indexOf(s); if (i >= 0) on.splice(i, 1); console.error(e); G.oops?.(`"${s.name}" stopped: ${e.message || e}`); };
   const each = (what, ...a) => { for (const s of [...on]) if (typeof s.sys[what] === 'function') try { s.sys[what](...a); } catch (e) { out(s, e); } };
   // (what is called on a part has to be something that can be called: a part whose own number or list has one of these names says so the moment it is there, and goes on)

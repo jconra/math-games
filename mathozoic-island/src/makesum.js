@@ -1,6 +1,6 @@
 // WHAT IS ASKED WHEN YOU MAKE SOMETHING: the Hologram UI Lab's draft ladder (labs/holo-ui/making.js: twelve steps, each about the very thing being made), at the step the child is on.
 // This is the one place that asks, so that another ladder, or none, can take its place (rules.js make.asks). Plain, no page (tests/making.test.mjs); the pictures are makepics.js's.
-//   stepFor(grade)          which step: the hardest that is no harder than `grade` (the school guide's scale of the step they are on at the trees: 0 kindergarten, 10 first grade ...)
+//   stepFor(grade)          which step: the hardest that is no harder than `grade` (the school guide's scale of the step they are on, step.js: 0 kindergarten, 10 first grade ...)
 //   const S = makeSum({ grade: () => number })
 //   S.q(set, id)            the question for making that thing. One put away unanswered is the same when you come back
 //   S.done(id), S.paid(id)  answered: it stays answered until the thing is made, whatever comes between (an animal, a walk)        S.made(id)  made: the next one is asked afresh

@@ -23,7 +23,7 @@ test('the first answer counts, once: a second try, the right one after it and th
 test('on the card itself: whoever asked still hears it, the save is told, and Mathwood\'s own questions pass by untouched', () => {
   const P = child(), said = []; let saves = 0, up = null; const card = counting({ open: (o) => { up = o; }, get isOpen() { return !!up; } }, { player: P, saved: () => saves++ }), q = build(), i = q.answers.indexOf(q.right), pick = (k, how) => said.push([k, how.right]);
   card.open({ q, pick }); assert.ok(card.isOpen); up.pick(i, { ms: 2500, helped: false, right: true }); assert.deepEqual(said, [[i, true]]); assert.equal(saves, 1); assert.equal(P.skill.strands.sub.n, 1);
-  const t = deal(P, 'tree', { seed: 3 }), own = (k, how) => answer(P, t, k, { ms: how.ms, now: 5 }), before = P.skill.n; card.open({ q: t, pick: own }); assert.equal(up.pick, own); up.pick(t.answers.indexOf(t.right), { ms: 2000 }); assert.equal(P.skill.n, before + 1, 'once, by its own ladder');
+  const t = deal(P, 'tree', { seed: 3 }), own = (k, how) => answer(P, t, k, { ms: how.ms, now: 5 }), before = P.skill.n; card.open({ q: t, pick: own }); up.pick(t.answers.indexOf(t.right), { ms: 2000 }); assert.equal(P.skill.n, before + 1, 'once, by its own ladder');
   card.open({ q: null, secs: 2 }); assert.equal(up.q, null, 'with the math off a ring: nothing to count'); const odd = { kind: 'station', id: 'x', answers: [1, 2], right: 1, help: [{ sum: 'a riddle' }] }; assert.equal(mathOf(odd), null); card.open({ q: odd, pick }); up.pick(0, { right: true }); assert.equal(said.length, 2);
 });
 test('a child\'s step is one in all three games: what is answered here moves the very level the others read', () => {

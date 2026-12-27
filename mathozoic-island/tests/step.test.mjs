@@ -1,0 +1,33 @@
+// One step for the whole game (src/step.js): a new child who answers right is at sums worth asking within about five questions, whatever they were about; one who misses goes no higher; and it settles where the child is.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
+import { stepOf, finding, heard, bring } from '../src/step.js'; import { counting, mathOf, itself } from '../src/counted.js'; import { asked, GRADES } from './allasked.mjs'; import { deal, answer, fix, PLACE_OF, KINDS } from '../../mathwood-valley/src/math/gathering.js?v=2'; import { stateOf, setLevelAt, levelHere } from '../../mathwood-valley/src/levels/model.js';
+const child = () => fix({ id: 'x', name: 'A', levels: {}, skill: undefined }), seeded = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647), ALL = asked(), GATHER = new Set(['tree', 'stone', 'berry bush', 'ore']), wheres = [...new Set(ALL.map((a) => a.where))].filter((w) => !GATHER.has(w));
+// a game's own card, and whoever asks: a thing gathered from its own ladder, everything else from the step
+function game(P, rand) { let up = null; const card = counting({ open: (o) => { up = o; } }, { player: P }); return (where, knows) => {
+  let q; const kind = { 'berry bush': 'berries' }[where] || where; if (KINDS.includes(kind)) { bring(P, kind); q = deal(P, kind, { rand }); } else { const g = stepOf(P), near = GRADES.filter((x) => x <= g + 0.01).at(-1), L = ALL.filter((a) => a.where === where && a.grade === near); if (!L.length) return null; q = { ...L[Math.floor(rand() * L.length)].q, done: false, missed: 0 }; }
+  const p = mathOf(q)[0].at, ok = knows(p, rand); card.open({ q, pick: (i, how) => { if (itself(q)) answer(P, q, i, { ms: 3000, now: 5 }); } }); up.pick(ok ? q.answers.indexOf(q.right) : q.answers.findIndex((v) => v !== q.right), { ms: 3000 }); return p; }; }
+const EVENING = ['tree', 'tree', 'stone', 'berry bush', 'fence', 'a building', 'a station', 'a station', 'power', 'your partner', 'aiming', 'feeding', 'an egg', 'the garden'];
+
+test('five right answers, whatever they were about: second grade at the least, and third or more as a rule; the first light in the lab is no longer one block after them', () => {
+  let high = 0, low = 0, n = 0; for (const w of [...wheres, ...GATHER].filter((w) => w !== 'ore')) for (let s = 1; s <= 12; s++) { const P = child(), play = game(P, seeded(s * 97 + 5)); let k = 0; while (k < 5 && play(w, () => true) != null) k++; if (k < 5) continue; n++; if (stepOf(P) >= 30) high++; if (stepOf(P) < 20) low++; assert.ok(stepOf(P) >= 10, `${w}, ${s}: ${stepOf(P)}`); } assert.ok(high / n > 0.8, `${high} of ${n}`); assert.ok(low / n < 0.04, `${low} of ${n} (the power board, asked five times running)`);
+  for (let s = 1; s <= 60; s++) { const P = child(), r = seeded(s * 31), play = game(P, r); for (let k = 0; k < 5; k++) play(EVENING[Math.floor(r() * EVENING.length)], () => true); assert.ok(stepOf(P) >= 20, `${s}: ${stepOf(P)}`); }
+  // (the first hour as it was played: two trees, a crate, a boulder; then the light at the desk)
+  for (let s = 1; s <= 30; s++) { const P = child(), play = game(P, seeded(s * 57)); for (const w of ['tree', 'tree', 'a building', 'stone']) play(w, () => true); assert.ok(stepOf(P) >= 20, `the desk, ${s}: ${stepOf(P)}`); }
+});
+test('one who misses goes no higher: always wrong stays at the beginning; and after two misses at a step it is the last one answered right', () => {
+  for (const w of wheres) { const P = child(), play = game(P, seeded(7)); for (let k = 0; k < 8; k++) play(w, () => false); assert.equal(stepOf(P), 0, w); }
+  const P = child(); heard(P, 0, true); heard(P, 8, true); assert.equal(stepOf(P), 20); assert.ok(finding(P)); heard(P, 20, false); assert.equal(stepOf(P), 20, 'asked once more'); heard(P, 20, false); assert.equal(stepOf(P), 10); assert.ok(!finding(P)); heard(P, 12, true); assert.equal(stepOf(P), 11, 'from now on a point for each right one'); heard(P, 12, false); assert.equal(stepOf(P), 7);
+  const Q = child(); heard(Q, 0, true); heard(Q, 8, true); heard(Q, 20, false); heard(Q, 20, true); assert.equal(stepOf(Q), 30, 'a slip does not end it');
+});
+test('what is known already says nothing, and a miss far over them neither', () => { const P = child(); for (const p of [0, 8, 18]) heard(P, p, true); assert.equal(stepOf(P), 30); heard(P, 5, true); assert.equal(stepOf(P), 30); heard(P, 58, false); heard(P, 58, false); assert.equal(stepOf(P), 30); });
+test('it settles where the child is: over an evening the questions are mostly right and not all of them easy', () => {
+  for (const can of [8, 20, 32, 44]) { let sum = 0, right = 0, n = 0; for (let s = 1; s <= 10; s++) { const P = child(), r = seeded(s * 211 + can), play = game(P, r); for (let k = 0; k < 90; k++) { let ok; const p = play(EVENING[Math.floor(r() * EVENING.length)], (p) => (ok = r() < 1 / (1 + Math.exp((p - can - 6) / 4)))); if (p != null && k > 15) { n++; right += ok; } } sum += stepOf(P); } const at = sum / 10; assert.ok(at > can - 14 && at < can + 16, `can ${can}: step ${at}`); assert.ok(right / n > 0.68, `can ${can}: ${(100 * right / n).toFixed(0)} in a hundred right`); }
+});
+test('a tree, a boulder or a bush never asked about before begins from the step, and still looks for itself; one that has settled is left alone', () => {
+  const P = child(); for (const p of [0, 8, 18]) heard(P, p, true); for (const kind of ['tree', 'stone', 'berries']) { bring(P, kind); const g = PLACE_OF[kind].levels.find((l) => l.id === levelHere(P, 'island-' + kind)).grade; assert.ok(g >= 14 && g <= 30, kind + ' ' + g); assert.equal(stateOf(P, 'island-' + kind).placed, false); }
+  const Q = child(); setLevelAt(Q, 'island-stone', 'count10', { placed: true }); for (const p of [0, 8, 18]) heard(Q, p, true); bring(Q, 'stone'); assert.equal(levelHere(Q, 'island-stone'), 'count10'); const R = child(); bring(R, 'tree'); assert.equal(stateOf(R, 'island-tree') ?? null, null, 'nothing is met before it is asked');
+});
+test('an island of before: it goes on from where the trees were, and nothing is moved by looking', () => {
+  const P = child(); setLevelAt(P, 'island-tree', 'across', { placed: true }); const was = JSON.stringify(P); assert.equal(stepOf(P), 23); assert.equal(JSON.stringify(P), was); heard(P, 23, true); assert.equal(stepOf(P), 24); const Q = child(); assert.equal(stepOf(Q), 0); assert.equal(stateOf(Q, 'island') ?? null, null);
+});
+test('every asker goes by the one step', () => { const dir = new URL('../src/', import.meta.url); for (const f of readdirSync(dir).filter((f) => f.endsWith('.js') && f !== 'step.js')) assert.ok(!/levelHere|'island-tree'/.test(readFileSync(new URL(f, dir), 'utf8')), f); });

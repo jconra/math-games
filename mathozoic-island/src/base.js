@@ -10,8 +10,7 @@ import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { makeOver } from '../../labs/holo-ui/over.js?v=5';
 import { count, bestTool, long } from '../../labs/holo-ui/logic.js?v=8';
 import * as THREE from 'three';
-import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
-import { levelHere } from '../../mathwood-valley/src/levels/model.js';
+import { stepOf } from './step.js?v=1';
 import { RULES } from './rules.js?v=10';
 import { makePlans, TIERS, tierOf, eachOf, handy, rankOf, betterOf } from './plans.js?v=4';
 import { makeAbove } from './above.js?v=8';
@@ -26,8 +25,8 @@ export async function makeBase(o) {
   const plans = makePlans({ fence: isle.fence, lab: { x: lab.x, z: lab.z, r: lab.r, door: [lab.x + lab.out[0] * 17, lab.z + lab.out[1] * 17] }, near: () => [me.pos.x, me.pos.z], saved: had });
   const above = makeAbove({ scene, camera, isle: () => isle, look: look || RULES.plan.look, lab, home: () => [me.pos.x, me.pos.z] }), hud = new THREE.Scene(), have = (id) => handy(id, (q) => count(carry.inv, q)); let W = 0, H = 0, on = false, want = 0, fold = 0, tool = null, hot = null, need = plans.need(), secret = new Set(), blocked = '', touched = false;
   const heard = (n, at) => sounds.play(n, at ? { at } : {});
-  // (how far the child has got: the step they are on at the trees, read and never moved: mathwood-valley's levels)
-  const grade = () => { try { const id = levelHere(player, 'island-tree'); return PLACE_OF.tree.levels.find((l) => l.id === id)?.grade ?? 0; } catch (_) { return 0; } };
+  // (how far the child has got: step.js)
+  const grade = () => { try { return stepOf(player); } catch (_) { return 0; } };
 
   // ── whose lines these are, and what the panel says of them (labs/holo-ui/plan.js: a book) ──
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;

@@ -359,6 +359,10 @@ Every post says `game: 'mathozoic-island'` and the build (`shared/gametag.js` re
 question's Help; what those do not say is in its table `OWN`, or the question brings `q.math = [kind, point]`. Mathwood's own gathering questions record themselves. `node tests/allasked.mjs` prints every question the game can ask and
 what it counts as; `tests/counted.test.mjs` fails on one that counts as nothing.
 
+**One step for the whole game** (`step.js`, `G.grade()`): how far the child is, moved by the first answer to every question, whatever it was about. It is a ladder of Mathwood's own levels, a school year a rung: to begin with a
+rung up for each right answer; a miss has the rung asked once more, and missed again it stays at the last one answered right; from then on a point up for a right answer and four down for a miss. A tree, a boulder, a bush and ore
+have ladders of their own (`gathering.js`); each begins from this step. `tests/step.test.mjs` plays whole evenings with it.
+
 ## Planning and building a fence
 
 P, or the Plan tab on what you carry, once the door has been pushed open. Everything stands still (`isle.pause`; hunger, thirst, the hour, growth, animals), the view goes up over the

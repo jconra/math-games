@@ -10,6 +10,7 @@
 // one sum is its own kind, several of one kind are that kind at the hardest of them, and sums of two kinds, one after another, are a word problem with those kinds in it.
 import { record as recordSkill } from '../../mathwood-valley/src/math/skill.js';
 import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
+import { heard } from './step.js?v=1';
 
 // what the sums alone do not say: a part of a whole, a decimal, a table read, counting by tens. By who asks, and the question's name. (each laid beside strands.js's own scales)
 export const OWN = { 'station:part': ['frac', 40, [['div', 25]]], 'power:part': ['frac', 44, [['div', 29]]], 'egg:tenth': ['frac', 30, [['div', 25]]], 'aim:part': ['dec', 45], 'aim:table': ['number', 14], 'aim:between': ['words', 40, [['add', 24]]], 'home:tens': ['number', 20], 'home:wheels': ['words', 40, [['sub', 19], ['div', 45]]], 'feed:share': ['ratio', 55, [['mul', 36]]], 'station:lasts': ['time', 48, [['div', 45]]], 'egg:hours': ['time', 48, [['long', 42]]] };
@@ -48,6 +49,9 @@ export function record(player, q, i, { ms = null, helped = false } = {}, now = D
   // (timed as a sit-down answer is; not once Help has been open: reading it is not slowness)
   if (M) recordSkill(player, M, { right, ms: helped ? null : ms, sitDown: !helped && ms != null, size: Math.max(1, q.help?.length || 1), now }); if (right) q.done = true; else q.missed = (q.missed || 0) + 1; return !!M;
 }
+// (the first answer to any of them, Mathwood's own too, moves the game's one step: step.js)
 export function counting(ask, { player, saved = () => {} }) {
-  const open = ask.open; ask.open = (o) => open(o.q && !itself(o.q) ? { ...o, pick(i, how) { try { if (record(player, o.q, i, how)) saved(); } catch (e) { console.warn('an answer could not be counted', e); } o.pick?.(i, how); } } : o); return ask;
+  const open = ask.open; ask.open = (o) => open(o.q ? { ...o, pick(i, how) {
+    const q = o.q, own = itself(q), first = !q.missed && !q.done && i in q.answers, M = first && mathOf(q), right = q.answers[i] === q.right; try { if (!own) record(player, q, i, how); } catch (e) { console.warn('an answer could not be counted', e); } o.pick?.(i, how); try { if (M) { heard(player, M[0].at, right); saved(); } } catch (e) { console.warn('an answer could not be counted', e); }
+  } } : o); return ask;
 }
