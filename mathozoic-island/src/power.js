@@ -18,6 +18,7 @@ import { makeBoard } from './powerboard.js?v=1';
 import { makeCrank } from './crank.js?v=1';
 import { makeWheels } from './wheels.js?v=1';
 import { makePanels } from './panels.js?v=1';
+import { makeSpill } from './spill.js?v=1';
 
 // (the lab's own that are on the board from the first: the rest come when somebody asks for them, or once the one before has been on)
 const FIRST = ['lamps', 'fabricator', 'message'], SETTLES = 2.5, PANEL = [1.9, 1.5, 7.6];          // SETTLES: seconds after it is opened in which nothing is seen or heard to change (a saved game finds itself); PANEL: the switch box on the control room's wall (plan)
@@ -40,10 +41,12 @@ export async function make(G) {
     makes(m, gone) { const id = m.id ?? m, was = B.made; B.makes(id, gone === null ? null : m); if (B.made !== was) { wait = Math.min(wait, 0.35); board.changed(); } },
     listen(f) { heard.push(f); return () => heard.splice(heard.indexOf(f), 1); },
     // (what was asked today, for the board: never the same twice in a day)
-    get seen() { const d = G.carry.needs?.day ?? 1; if (seen.day !== d) { seen.day = d; seen.keys.clear(); } return seen.keys; }, grade: G.grade, show: lab, get board() { return board; }, get crank() { return crank; }, get wheels() { return wheels; }, get panels() { return panels; },
+    get seen() { const d = G.carry.needs?.day ?? 1; if (seen.day !== d) { seen.day = d; seen.keys.clear(); } return seen.keys; }, grade: G.grade, show: lab, get board() { return board; }, spill, get crank() { return crank; }, get wheels() { return wheels; }, get panels() { return panels; },
     dials: { wheel: () => POWERED.value },          // (quality.js wheelFine)
   };
   const board = makeBoard(G, P);
+
+  const spill = makeSpill({ scene: G.scene, isle: G.isle, at: G.lab, building: L });
 
   // ── what stands ── the three that make power are the stations' kinds (stations.js); all that stand are told to the budget twice a second
   const S = G.of.stations || null, crank = S && makeCrank(G, P, S), wheels = S && makeWheels(G, P, S), panels = S && makePanels(G), MAKERS = {}; let look = 0; const joined = new Set(), names = new Map();
@@ -61,7 +64,7 @@ export async function make(G) {
     // the hum of a lab that is alive, and its clock, which now tells the island's own hour
     hum += ((B.on('lamps') ? 1 : 0) - hum) * (1 - Math.exp(-dt * 1.2)); if (hum > 0.02) G.sounds.keep?.('power-lab', 'lab hums', { at: L.at(V.set(0, 2, 4)).clone(), k: 0.8 * hum });
     if (B.on('lamps') && L.waking?.level('control') > 0.5) { const m = Math.floor((G.isle.hour ?? 0) * 60); if (m !== minute) { minute = m; L.tell(G.isle.hour); } } else minute = -1;
-    board.step(dt);
+    spill.step(dt); board.step(dt);
   }
   return Object.assign(P, { keys: () => board.keys(), step, above: () => wheels?.above(), draw: (r) => board.draw(r), get busy() { return board.busy; }, plain: () => ({ budget: B.plain(), asked: { day: seen.day, keys: [...seen.keys] }, sent, ...(crank?.plain() || {}) }) });
 }
