@@ -38,6 +38,10 @@ export const RIDE = {
   least: 250,
   // how it goes: its own walk, and run flat out this share of its own top speed; how quickly it gets there and stops (m/s each second; bigger ones slower: divided by the cube root of its tonnes)
   run: 0.85, gain: 3, stop: 5, turn: 1.5,
+  // but with Shift held never less than so many times your own sprint (people.js SPRINT), old or young: nobody gets up on something to go slower than on foot. The wild ones keep the simulation's own
+  // speed (a grown Triceratops about 4 m/s at most). legs: and no faster for that than so many times what its run clip was made for at its size, or its legs whirl (grown ones are all under it).
+  // A STAND-IN, until the game's maker has chosen; ?ride=wild: its own speed alone
+  over: 1.2, legs: 1.6,
   // how far before it it looks for a way round a trunk: metres, and so many more for each metre a second
   looks: [1.5, 1.3],
   // your eyes behind it: so many metres farther back for each metre of it, and over

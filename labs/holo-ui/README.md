@@ -34,7 +34,7 @@ and their parts alone.
 - `inventory.js` the crate and what you carry; `chop.js` the prompt, chopping, the fall; `beam.js` the storage bar and beam (whole logs and
   stones of light; berries as round beads, one each)
 - `figure.js` a person drawn as lines, and a tool's mesh; `hungry.js` the hunger sign: both without anything of this page, so a game can ask for them
-- `ask.js` the question on its card at any thing, its Help, and the ring for math off; `askpics.js` its pictures; `questions.js`
+- `ask.js` the question on its card at any thing, its Help, and the ring for math off; `askpics.js` its pictures (a sum gives the true numbers; `onCard` decides what the question's own card shows of them: nothing that is not in its words, never the answer; what is too much to count is a bar in parts. The game's `tests/askpics.test.mjs` holds every question to it); `questions.js`
   the lab's own Questions window. What is asked, the answers and the Help's steps: `mathwood-valley/src/math/gathering.js`
 - `marks.js` the partner's marker, and where the hunger sign hangs here; `map.js` both maps (its sums: `maplogic.js`); `plan.js` the fence and the blue grid
 - `logic.js` the sums, with no drawing in them (tested); `dials.js` every costly effect
