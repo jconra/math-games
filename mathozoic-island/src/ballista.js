@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BUILDINGS } from './rules_things.js?v=5';
-import { BALLISTA as R, AIM } from './rules_weapons.js?v=2';
+import { BALLISTA as R, AIM } from './rules_weapons.js?v=3';
 import { angleFor, aimedAt } from './flight.js?v=2';
 import { tableOf } from './aimsum.js?v=4';
 import { inTheWay } from './follow.js?v=4';
@@ -22,6 +22,8 @@ let file = null; const load = () => (file ||= new GLTFLoader().loadAsync(new URL
 // (the arm turned so far that the string, drawn back by `d`, is as long as it was)
 const turned = (d) => { const n = NOCK.clone().addScaledVector(F, -d); let a = 0, b = 1.2; const at = (q) => TIP.clone().sub(AXLE).applyAxisAngle(U, -q).add(AXLE).distanceTo(n); for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (at(m) > half) a = m; else b = m; } return (a + b) / 2; };
 
+// (how it stands, in words: never a number below nought)
+export const raised = (n) => (n ? `${n > 0 ? 'up' : 'down'} ${Math.abs(n)} ${Math.abs(n) === 1 ? 'degree' : 'degrees'}` : 'level');
 export function makeBallista(G, W) {
   const { me, view, camera, input, carry, gather, sounds, isle, walls, scene } = G; let J = null, boltShape = null; const kind = BUILDINGS.ballista, v1 = V3(), v2 = V3(), Q = new THREE.Quaternion(), T = { animal: null, d: null, right: null, calm: 0, since: 99 };
   const bolt = () => { if (!boltShape) { const g = W.stuck.arrow.clone(), k = LONG / 0.776; g.scale(k * 0.8, k, k * 0.8); g.userData.kept = true; boltShape = g; } return boltShape; };
@@ -101,7 +103,7 @@ export function makeBallista(G, W) {
     step(dt) {
       if (after && (after[0] -= dt) <= 0) { const id = after[1]; after = null; if (id && !J && !carry.S?.hand) carry.hold(id); } if (J && (G.of.danger?.busy || Math.hypot(J.b.x - me.pos.x, J.b.z - me.pos.z) > (J.state === 'man' ? 3 : 7))) stop(); /* (knocked down, or carried off: danger.js has the body then, and `before` above is never asked) */ if (!J || J.state !== 'man') return false; if (T.asking && W.threat()) { T.asking = null; gather.ask.shut(); T.since = 0; } const b = J.b, A = own(b).A; b.data.at = [+A.yaw.toFixed(3), +A.pitch.toFixed(1)]; if (J.wordFor > 0) J.wordFor -= dt; T.since += dt; const a = T.animal, up = Math.round(A.pitch);
       T.calm = a && a.id !== T.shot && W.calm(a) && J.busy <= 0 ? T.calm + dt : 0; if (gather.math && !T.asking && !gather.ask.isOpen && T.calm > AIM.calm && T.since > 20 && T.d > 14 && T.right !== a.id) { T.since = 0; const id = a.id; T.asking = W.ask(a, T.d, (right) => { T.asking = null; T.since = 0; if (right) T.right = id; }); if (!T.asking) T.since = -10; }
-      W.sight.aim({ on: true, ready: J.busy <= 0 && J.off < 0.12, quiet: !!T.asking, far: T.d, per: 0, right: !!T.right && a?.id === T.right, word: J.wordFor > 0 ? J.word : J.busy > 0 || (T.right && a?.id === T.right) ? '' : `up ${up} degrees` }); return true;          // (put right by the answer: its own number says it no more)
+      W.sight.aim({ on: !T.asking, ready: J.busy <= 0 && J.off < 0.12, far: T.d, per: 0, right: !!T.right && a?.id === T.right, word: J.wordFor > 0 ? J.word : '', note: J.wordFor > 0 || J.busy > 0 || (T.right && a?.id === T.right) ? '' : raised(up) }); return true;          // (put right by the answer: its own number says it no more)
     },
   };
 }

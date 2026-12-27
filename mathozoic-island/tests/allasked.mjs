@@ -31,6 +31,7 @@ export function asked() {
     for (const g of ORDERS.gathers) for (const need of [0, 13, 36]) { const load = ORDERS.load[g.id] || 10, want = wanted({ need, load, most: ORDERS.most[g.id] || load * 4 }, grade); put('your partner', grade, askTrips({ name: 'Ruth', id: g.id, want, load }, { grade, rand })); }
     for (const [weapon, n] of [['spear', 1], ['bow', 9], ['rifle', 14], ['gauss', 7], ['ballista', 0]]) for (const d of [12, 34, 47, 82]) for (let i = 0; i < 3; i++) put('aiming', grade, askAim({ weapon, d, n, name: 'raptor' }, { grade, rand }));
     for (const F of [{ n: 1, more: 2, have: 0, deep: 0.4 }, { n: 3, more: 1, have: 3, deep: 1.2 }, { n: 4, more: 2, have: 7, deep: 2.6 }, { n: 5, more: 0, have: 11, deep: 0.8 }]) { const seen = new Set(); for (let i = 0; i < 4; i++) put('fishing', grade, askFish(F, { grade, seen, rand })); }
+    for (const [need, lb, n, name] of [[2, 3900, 5, 'allosaurus'], [4, 8000, 1, 't. rex'], [5, 9300, 9, 'spinosaurus'], [8, 15400, 3, 'giganotosaurus']]) for (let i = 0; i < 6; i++) put('sleeping darts', grade, askAim({ weapon: 'dart', need, lb, n, name, each: 1.5 }, { grade, rand }));
     for (const o of EATERS) for (const [fed, feedings, ate, have] of [[0, 0, 6, 14], [6, 1, 6, 12], [18, 3, 6, 40]]) put('feeding', grade, askFeed(factsOf(o, fed ? { fed, feedings, sitting: fed } : null, { ate, have }), { grade, rand }));
   }
   return out;

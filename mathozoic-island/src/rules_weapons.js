@@ -3,11 +3,12 @@
 // harm: in the points of labs/ecosystem-rt/mindrules.js (a raptor has 40, a Triceratops about 420, a T. rex about 550; under 0.7 of it one runs, under 0.35 it limps off for good).
 //   per       what flies falls 1 m in so many metres: the sum on the card, and the very path it flies (flight.js). 0: it does not fall
 //   reach     metres it can be shot, and still does something;  sure: as far as it is worth trying (the easier questions speak of it)
+//   darts     it takes sleeping darts too, instead of its own ammunition: no harm in them (labs/dino/darts.js how many an animal needs)
 //   ammo      what one shot takes out of the pack, or null: `charge`: so many shots in it, filled at the power board
 export const WEAPONS = {
   spear: { name: 'Spear', way: 'spear', harm: 15, per: 5, reach: 26, sure: 15, thick: 0.03, ammo: null, thrown: true, sound: 'spear', lands: 'arrow lands', zoom: 0.86 },
-  bow: { name: 'Bow', way: 'bow', harm: 20, per: 20, reach: 110, sure: 60, thick: 0.02, ammo: 'arrow', sticks: 'arrow', sound: 'bow', lands: 'arrow lands', zoom: 0.8 },
-  rifle: { name: 'Rifle', way: 'rifle', harm: 62, per: 100, reach: 300, sure: 200, thick: 0.02, ammo: 'round', sound: 'rifle', zoom: 0.55 },
+  bow: { name: 'Bow', way: 'bow', harm: 20, per: 20, reach: 110, sure: 60, thick: 0.02, ammo: 'arrow', darts: 'dart', sticks: 'arrow', sound: 'bow', lands: 'arrow lands', zoom: 0.8 },
+  rifle: { name: 'Rifle', way: 'rifle', harm: 62, per: 100, reach: 300, sure: 200, thick: 0.02, ammo: 'round', darts: 'shortdart', sound: 'rifle', zoom: 0.55 },
   gauss: { name: 'Gauss gun', way: 'gauss', harm: 112, per: 0, reach: 400, sure: 300, thick: 0.05, ammo: null, charge: 12, sound: 'gauss', zoom: 0.55 },
 };
 // a stab with both hands: harm, how far before your middle its point comes (metres), and how far to either side it still meets something
@@ -23,6 +24,7 @@ export const AIM = {
   cone: 0.075, look: 160,                      // (what you aim at: the animal nearest the middle of the sight, so far to a side of it at most (radians) and so far off (metres))
   every: 75, calm: 0.9,                        // (seconds from one question to the next at the least; and it is asked once the sight has been on one that has not seen you for so long)
   ahead: 2.2,                                  // STAND-IN (metres: an arrow or a spear goes so far at most before one that walks, to where it will be; a faster one has to be led by eye)
+  dose: 12,                                    // (seconds from any question to the one about how many darts, which is asked once for each animal, at its first sight with darts in)
   threat: 16, lost: 3,                         // (metres: one that means you, nearer than this, puts the card away; seconds the right answer waits for the animal to come back into the sight)
   frees: 9,                                    // (seconds the weapon stays up by itself after the card, so that the answer can be used)
   touch: 0.2,                                  // (a thumb held on the button so long takes aim; let go before that: a stab, or nothing)
@@ -32,6 +34,6 @@ export const AIM = {
 export const STUCK = { most: [6, 14, 30], reach: 1.7, glint: 7 };
 export const TRAIL = [0, 0.5, 1];
 // how far off a shot is heard by animals and frightens them (metres)
-export const LOUD = { rifle: 60, gauss: 25, ballista: 30 };
+export const LOUD = { rifle: 60, dart: 25, gauss: 25, ballista: 30 };
 // the ballista's own table of angles, painted on its side: how high it is raised for so many metres (round numbers of its true flight, flight.js angleFor)
 export const TABLE = { from: 20, step: 20, to: 120 };

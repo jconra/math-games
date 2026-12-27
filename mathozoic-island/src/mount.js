@@ -10,7 +10,7 @@ import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=8';
 import { Body, MeshoptDecoder } from '../../labs/dino/bodies.js?v=20';
 import { things, inside } from '../../labs/dino/walk.js?v=5';
 import { STAND } from '../../pi-nebula/src/player.js';
-import { SEATS, PACKS, RIDE, TAME } from './rules_tame.js?v=4';
+import { SEATS, PACKS, RIDE, TAME } from './rules_tame.js?v=5';
 import { makeTread } from './tread.js?v=1';
 import { SPRINT } from './people.js?v=10';
 import { planUp, poseUp, ladderOf, landings } from './getup.js?v=2';
@@ -125,6 +125,7 @@ export function makeMount(G, S) {
   const D = { hips: new THREE.Vector3(), feet: [new THREE.Vector3(), new THREE.Vector3()], pole: new THREE.Vector3(), ahead: new THREE.Vector3(), legs: 1, flat: 1 }, HOLD = { hands: [new THREE.Vector3(), new THREE.Vector3()], palms: [new THREE.Vector3(), new THREE.Vector3()], fingers: [new THREE.Vector3(), new THREE.Vector3()], share: [1, 1] }, F0 = new THREE.Matrix4(), F1 = new THREE.Matrix4(), M4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), p0 = new THREE.Vector3(), s0 = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   // (the seat's middle over the ground, level: from the model at rest; ahead and aside where it has been of late as it is drawn, so that your eyes are over your own hips)
   const seatAt = (o) => { const e = R.w.F.seat.elements, s = R.w.body.s, x = R.by ? R.by[0] : e[12] * s, y = e[13] * s, z = R.by ? R.by[1] : e[14] * s, h = R.at.h; return o.set(R.at.x + Math.cos(h) * x + Math.sin(h) * z, isle.heightAt(R.at.x, R.at.z) + y, R.at.z - Math.sin(h) * x + Math.cos(h) * z); };
+  const higher = (dt, on) => { const to = on ? RIDE.lift[0] + RIDE.lift[1] * R.A.long : 0; view.lift = (view.lift || 0) + (to - (view.lift || 0)) * (1 - Math.exp(-dt * 2)); if (!on && view.lift < 0.005) view.lift = 0; };
   function before(dt, o, push) {
     if (!R) return null; const m = T.of(R.id), B = S.bodyOf(R.id) || (m && m.tame && (R.lost = (R.lost || 0) + dt) < 4 ? R.w.body : null); if (S.bodyOf(R.id)) R.lost = 0; if (!m || !m.tame || !B) { if (R.state === 'go') { leave(); return null; } if (R.state !== 'down') { R.to = { x: me.pos.x, z: me.pos.z, h: me.heading }; } done(); return null; } if (B !== R.w.body) { wear(R.id, saddleOf(R.id)); R.w = worn.get(R.id) || R.w; }
     R.t += dt; R.fresh = true; R.A.least = m.hurt ? 0 : R.fast; const riding = R.state === 'on'; if (riding && m.hurt && !R.told) { R.told = true; carry.word((S.nameOf(R.id) || 'It') + ' is badly hurt'); down(); }
@@ -144,7 +145,7 @@ export function makeMount(G, S) {
     // (through your own eyes: a little down at first, so that you see what you sit on and your hands)
     if (view.own && !R.own) view.pitch = R.pose.flat === 1 ? RIDE.eyes[1] : RIDE.eyes[0]; R.own = view.own;
     // (your eyes: farther back behind something this long, coming round behind it as it turns, when you leave them alone)
-    const far = (RIDE.back[0] + RIDE.back[1] * R.A.long) / 2.6; zoom += (far - zoom) * (1 - Math.exp(-dt * 2)); view.far = zoom; if (!view.own && R.at.v > 0.4 && performance.now() - (input.lookedAt || 0) > 1500 && go && Math.abs(mv.x) < 0.3) view.yaw += wrap(h - view.yaw) * (1 - Math.exp(-dt * 1.2));
+    const far = (RIDE.back[0] + RIDE.back[1] * R.A.long) / 2.6; zoom += (far - zoom) * (1 - Math.exp(-dt * 2)); view.far = zoom; higher(dt, 1); if (!view.own && R.at.v > 0.4 && performance.now() - (input.lookedAt || 0) > 1500 && go && Math.abs(mv.x) < 0.3) view.yaw += wrap(h - view.yaw) * (1 - Math.exp(-dt * 1.2));
     return { ...o, move: NONE, run: false, yaw: face, clip: STAND };
   }
   // you walk to its side by the saddle: round its head or its tail first if you are there
@@ -167,7 +168,8 @@ export function makeMount(G, S) {
     const hs = me.moves.body?.hs || 0.86; me.pos.set(D.hips.x, floor(D.hips.x, D.hips.z), D.hips.z); me.heading = turned; me.speed = 0; me.want = 0; me.drawnY = me.pos.y; me.up = Math.max(0, D.hips.y - me.pos.y - hs + (hs - 0.86) * smooth(clamp(t / 0.6)));
     me.moves.bed = { crouch: true, k: Q.wear, footK: Q.wear, lean: Q.lean + RIDE.give.sits * Q.on, roll: 0, hips: D.hips, feet: D.feet, pole: D.pole, out: P.out * (1 - c) + 1.15 * c, ahead: D.ahead, legs: 1, hands: [null, null], arms: 0, chin: Q.chin }; me.moves.hold = HOLD; me.moves.look = null; R.tip = null;
     // (your view comes round to where it looks, a little from above; and goes back to its old place as you come down)
-    if (up1) { const q = 1 - Math.exp(-dt * 2); view.yaw += wrap(h - view.yaw) * q; view.chase.pitch += (RIDE.tilt - view.chase.pitch) * q; } const far = (RIDE.back[0] + RIDE.back[1] * R.A.long) / 2.6; zoom += ((up1 ? far : 1) - zoom) * (1 - Math.exp(-dt * 1.6)); view.far = zoom;
+    // (not while you are still on the ladder: its body would be between you and yourself)
+    if (up1) { const q = (1 - Math.exp(-dt * 3.2)) * smooth(clamp((t / L.secs - 0.45) / 0.3)); view.yaw += wrap(h - view.yaw) * q; view.chase.pitch += (RIDE.tilt - view.chase.pitch) * q; } const far = (RIDE.back[0] + RIDE.back[1] * R.A.long) / 2.6; zoom += ((up1 ? far : 1) - zoom) * (1 - Math.exp(-dt * 1.6)); view.far = zoom; higher(dt, up1 ? 1 : 0);
     return { ...o, move: NONE, run: false, yaw: turned, clip: STAND };
   }
   // (its body is posed for this very picture: the seat as it is now, and you on it. Going up and coming down, so much of it as you are up)
@@ -184,7 +186,7 @@ export function makeMount(G, S) {
     const was = R.was || (R.was = { p: new THREE.Vector3(), q: new THREE.Quaternion() }); if (R.fresh) { R.fresh = false; was.p.copy(r.position); was.q.copy(r.quaternion); } else { r.position.copy(was.p); r.quaternion.copy(was.q); }
     F1.compose(p0, q0, s0); M4.copy(F0).invert().premultiply(F1); r.updateMatrix(); r.matrix.premultiply(M4); r.matrix.decompose(r.position, r.quaternion, r.scale); r.updateMatrixWorld(true); R.sat = [p0.x, p0.y, p0.z];
   }
-  let told = !!G.had?.rode; function hello() { if (told) return; told = true; carry.tell(input.touch ? 'Tap the sign to get down' : 'Shift to run, E to get down'); }
+  let told = !!G.had?.rode; function hello() { if (told) return; told = true; carry.tell(input.touch ? 'Tap the sign to get down' : 'Shift to run, E to get down', { while: () => !!R && R.state === 'on' && !gather.ask?.isOpen }); }
 
   // ── what is offered at its side ── (tame.js: a second sign)
   S.seconds.push((id) => { const w = why(id), item = needs(id); if (w === 'none' || w === 'small' || w === 'far') return null; if (saddleOf(id)) return w === 'hurt' ? null : { text: 'Ride', act: () => up(id) }; return item && holds(item) ? { text: 'Put the saddle on', act: () => put(id) } : null; });
@@ -196,7 +198,7 @@ export function makeMount(G, S) {
     step(dt) {
       // (each of yours that has a saddle wears it, on whatever body it is drawn with just now)
       for (const m of S.mine()) { const s = saddleOf(m.id), w = worn.get(m.id), B = S.bodyOf(m.id); if ((s && B && (!w || w.body !== B)) || (w && !s)) wear(m.id, s); if (w && w.grow && w.t < 1.001) { w.t = Math.min(1.01, w.t + dt / 0.5); const k = smooth(clamp(w.t)); w.grow.scale.setScalar(Math.max(0.01, k)); } if (w && w.ladder) { const on = !!R && R.w === w && (R.state === 'go' || R.state === 'down' || (R.state === 'up' && R.t < R.plan.climb + 0.5)); if (on !== !!w.down) { w.down = on; if (on ? w.let < 0.5 : w.let > 0.5) sounds.play(on ? 'ladder down' : 'ladder up', { at: w.ladder.getWorldPosition(new THREE.Vector3()) }); } w.let = clamp(w.let + (on ? dt / 0.35 : -dt / 0.5)); w.ladder.visible = w.let > 0.01; w.ladder.scale.y = Math.max(0.01, smooth(w.let)); } } for (const [id, w] of worn) if (w.body && w.body !== S.bodyOf(id)) { w.group.removeFromParent(); worn.delete(id); }
-      if (!R) { me.up = 0; if (zoom !== 1 || view.far) { zoom += (1 - zoom) * (1 - Math.exp(-dt * 2)); view.far = zoom; if (Math.abs(zoom - 1) < 0.01) { zoom = 1; view.far = 0; } } return; }
+      if (!R) { me.up = 0; if (view.lift) higher(dt, 0); if (zoom !== 1 || view.far) { zoom += (1 - zoom) * (1 - Math.exp(-dt * 2)); view.far = zoom; if (Math.abs(zoom - 1) < 0.01) { zoom = 1; view.far = 0; } } return; }
       // (standing still, how to get down again; walking, nothing in the picture)
       const e = R.still > 0.6 && R.state === 'on' && !carry.open, at = seatAt(V).clone(); at.y -= 0.35; gather.sign = e ? { key: input.touch ? 'Tap' : 'E', text: 'Get down', dull: false, up: 0, aside: 44 + (view.own ? 0 : 30 * R.A.r), at } : null;
     },

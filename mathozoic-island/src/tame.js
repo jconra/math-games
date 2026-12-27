@@ -11,12 +11,12 @@ import { makeOver } from '../../labs/holo-ui/over.js?v=6';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { ask as sumOf, factsOf, FITS, LADDER } from '../../labs/dino/feedsum.js?v=1';
 import { standAt, wayRound, lengthOf } from './offer.js?v=1';
-import { roomFor } from './stops.js?v=10';
+import { roomFor } from './stops.js?v=11';
 import { pockets } from './pens.js?v=2';
-import { makeMount } from './mount.js?v=5';
+import { makeMount } from './mount.js?v=6';
 import { makeBeastPack } from './beastpack.js?v=5';
-import { makeAnimalsPage } from './tamepage.js?v=5';
-import { TAME } from './rules_tame.js?v=4';
+import { makeAnimalsPage } from './tamepage.js?v=6';
+import { TAME } from './rules_tame.js?v=5';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => t * t * (3 - 2 * t), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, k) => a + (b - a) * k, NONE = { x: 0, y: 0, mag: 0 };
 // where the palm is held: metres to your right of the middle of you, the least and the most height it goes to for a low or a high mouth, your arm (wrist from shoulder, never quite straight), wrist

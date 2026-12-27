@@ -40,7 +40,10 @@ export function pastFaces(faces, x0, z0, x, z, r = BODY) {
   if (!faces.length) return [x, z]; const go = Math.hypot(x - x0, z - z0); let px = x, pz = z;
   for (let q = 0; q < 5; q++) { let moved = false; for (const s of faces) { const [m, ux, uz] = inside(s, px, pz, r); if (m <= 1e-6) continue; const [was, vx, vz] = inside(s, x0, z0, r); if (was <= FACE.in) { px += ux * m; pz += uz * m; moved = true; } else { const on = (px - x0) * vx + (pz - z0) * vz, out = Math.min(was, go * FACE.lets); if (on < out - 1e-6) { px += vx * (out - on); pz += vz * (out - on); moved = true; } } } if (!moved) break; }
   const l = Math.hypot(px - x0, pz - z0), most = go * 1.2 + FACE.in; if (l > most) { px = x0 + (px - x0) * most / l; pz = z0 + (pz - z0) * most / l; }
-  return faces.some((s) => { const m = inside(s, px, pz, r)[0]; return m > FACE.in + 0.01 && m > inside(s, x0, z0, r)[0] + 1e-6; }) ? [x0, z0] : [px, pz];
+  const deeper = (ax, az) => faces.some((s) => { const m = inside(s, ax, az, r)[0]; return m > FACE.in + 0.01 && m > inside(s, x0, z0, r)[0] + 1e-6; }); if (!deeper(px, pz)) return [px, pz];
+  // (one on either side of somebody: let out of the one they would be pushed into the other. Then whatever of their own step takes them no deeper into any is theirs)
+  let dx = x - x0, dz = z - z0; for (let q = 0; q < 3; q++) for (const s of faces) { const [m, ux, uz] = inside(s, x0, z0, r), k = dx * ux + dz * uz; if (m > 0 && k < 0) { dx -= ux * k; dz -= uz * k; } }
+  return deeper(x0 + dx, z0 + dz) ? [x0, z0] : [x0 + dx, z0 + dz];
 }
 export function makeWays({ walls, land }) {
   // (what is near, asked once a frame for each place it is asked of)

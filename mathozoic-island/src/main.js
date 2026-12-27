@@ -38,7 +38,7 @@ import { makePeople, turnTo } from './people.js?v=10';
 import { makeView, VIEW } from './view.js?v=5'; import { CAM } from '../../pi-nebula/src/chase.js'; import { makeTalkView, headingFor } from './talkview.js?v=1';
 import { makeSigns } from './signs.js?v=8';
 import { makeSounds, throughDoor } from './sounds.js?v=14';
-import { makeFeet, surfaceOf } from './feet.js?v=3';
+import { makeFeet, surfaceOf } from './feet.js?v=4';
 import { partOf, makeShade, ghost } from './light.js?v=3';
 import { makeCarry, nameOf } from './carry.js?v=13';
 import { RULES } from './rules.js?v=10';
@@ -106,7 +106,7 @@ for (const [id, n] of listOf('give')) carry.give(id, n);
 const gather = makeGather({ scene, camera, canvas, input, me, partner, view, ways, carry, sounds, isle: () => (lab.S.after ? isle : null), centre: [LANDED.x, LANDED.y, LANDED.z, 13], player: SAVE.player, floor: floorOf, math: Q.has('math') ? Q.get('math') !== '0' : BACK ? BACK.math : true, begun: BACK?.begun, saved: () => saver?.touch() }); gather.signPanel = signs.prompt.panel;
 // THE MAP (map.js): the small round one in a corner from the moment you are out, the large one on M. It stands on carry's own screen of light, and is stepped and drawn there
 import { makeIslandMap } from './map.js?v=8';
-carry.map = makeIslandMap({ carry, input, canvas, renderer, view, me, partner, name: people.name, isle: () => isle, out: () => opening.step === 'out', asking: () => gather.ask.isOpen || !!systems?.busy || gather.more.some((m) => m.page), place: { x: LANDED.x, z: LANDED.z, r: 12.3 }, play: (n) => sounds.play(n), had: BACK && HERE ? BACK.map || 'before' : null });
+carry.map = makeIslandMap({ carry, input, canvas, renderer, view, me, partner, name: people.name, isle: () => isle, out: () => opening.step === 'out', asking: () => gather.ask.isOpen || (!!systems?.busy && !systems.of.weapons?.brief) /* (a stab is over in a moment: the small map stays for it) */ || gather.more.some((m) => m.page), place: { x: LANDED.x, z: LANDED.z, r: 12.3 }, play: (n) => sounds.play(n), had: BACK && HERE ? BACK.map || 'before' : null });
 { const keeps = SAVE.write; SAVE.write = (s) => keeps({ ...s, map: carry.map.plain() }); }          // (what of the island is known: map.js)
 
 // ── 3. where everyone is ──
@@ -181,7 +181,7 @@ function moveDoor() {
 }
 const eyes = () => view.turnTo(!view.own);
 $('eyes').onclick = () => input.press('KeyV'); $('bag').onclick = () => input.press('KeyI');
-input.onPick((p) => { const r = canvas.getBoundingClientRect(); if (carry.pressed(p.x - r.left, p.y - r.top, p.touch) || gather.pressed(p.x - r.left, p.y - r.top, p.touch)) return; if (signs.hit(camera, p.x - r.left, p.y - r.top, W, H, p.touch ? 26 : 6)) input.press('KeyE'); });
+input.onPick((p) => { const r = canvas.getBoundingClientRect(); if (gather.over?.(p.x - r.left, p.y - r.top)) return; /* (the row of your weapons is there: weapons.js) */ if (carry.pressed(p.x - r.left, p.y - r.top, p.touch) || gather.pressed(p.x - r.left, p.y - r.top, p.touch)) return; if (signs.hit(camera, p.x - r.left, p.y - r.top, W, H, p.touch ? 26 : 6)) input.press('KeyE'); });
 document.addEventListener('visibilitychange', () => { if (pushed) isle.pause(document.hidden || (covered && STAGE.on)); if (document.hidden) saver?.now(); }); addEventListener('pagehide', () => saver.now());
 // THE SAVE (save.js): by itself, from the moment you are out. After ?new the word goes out of the address, or the page opened again would begin again
 const plain = () => ({ ...(BACK || {}), inv: carry.pack(), hand: craft?.put.hand || carry.hand, vital: { ...carry.vital }, at: { x: me.pos.x, y: me.pos.y, z: me.pos.z, heading: me.heading, yaw: view.yaw, own: view.own || !!craft?.put.own }, place: LANDED.n, day: carry.needs.day, hour: isle.hour, math: gather.math, door: door.open, lying: [...carry.ground.plain(), ...gather.lying()], begun: gather.begun(), scare: scare(), world: isle.saved ? isle.saved() : (HERE && BACK.world) || null });
@@ -259,6 +259,7 @@ const inView = (x, z) => { const dx = x - camera.position.x, dz = z - camera.pos
 const idle = { t: 0, at: new THREE.Vector3(), kind: '' };
 function idleLook(dt, walking) {
   idle.t -= dt; if (idle.t <= 0) { idle.t = 2 + Math.random() * 4; const near = ways.wading ? isle.near(partner.pos.x, partner.pos.z, 45).animals.sort((a, b) => Math.hypot(a.x - partner.pos.x, a.z - partner.pos.z) - Math.hypot(b.x - partner.pos.x, b.z - partner.pos.z))[0] : null, r = Math.random(); idle.kind = near && r < 0.55 ? 'animal' : r < 0.8 ? 'you' : 'away'; idle.near = near; const a = partner.heading + (Math.random() - 0.5) * 1.6; idle.at.set(partner.pos.x + Math.sin(a) * 12, partner.pos.y + 1.2 + Math.random(), partner.pos.z + Math.cos(a) * 12); }
+  { const h = systems?.of.danger?.heard; if (h) return people.heed(partner, v1.copy(h)); }          // (something at the wall: they look round at it, clawed.js)
   if (walking) return people.heed(partner, null); if (idle.kind === 'animal' && idle.near) idle.at.set(idle.near.x, idle.near.y + idle.near.long * 0.35, idle.near.z); people.heed(partner, idle.kind === 'you' ? whoAt('you') : idle.at);
 }
 // what a person's foot is on

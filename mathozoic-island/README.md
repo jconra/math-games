@@ -250,8 +250,9 @@ part is in `rules_tame.js`, most of them stand-ins. It is one of the systems (`s
 - `tamepage.js` "Animals" in the pack's row of tabs: each as a wire figure of its own model, its numbers, what it is told (`S.acts`), a new name
 - `tread.js` when an animal's feet come down, from the clip it is drawn in, at any speed: the one you ride and a baby at your heels are heard by it. Plain sums with tests
 - `mount.js` the saddles and riding. `steps()` is where it goes, plain sums with tests: its own walk, 0.85 of its own top speed, never where it could not walk, stopped by trunks, walls and fences, and finding its own way round them (`RIDE.looks`). You
+  sit on the saddle as its body is posed for that very picture. The view (`RIDE.back`, `lift`, `tilt`) stands higher than behind you on foot, so that over its hips you see yourself from the waist up; it stays at its side
+  while you climb, and comes round behind as you sit down
 - `getup.js` getting on and off, plain arithmetic: to its side by the saddle, hands on it, a foot up, the leg over behind; a tall one by a rope ladder let down for it. `planUp()`, `poseUp()`, `ladderOf()`; `tests/getup.test.mjs`.
-  sit on the saddle as its body is posed for that very picture
 - `beastpack.js` what it carries: the crates' own board (`crates.js` `S.crate.guest(c)`) with its pack in it, and packs or logs on its back (`LOAD.looks`: at its sides, or one big one on top)
 
 A baby that hatched with you is walked by `babies.js` (next part), and is one of these from the day it has grown.
@@ -282,6 +283,9 @@ One of the systems (`eggs.js`, `G.of.eggs`), over the island's nests (`labs/dino
   a time. A closed ring keeps them out; a gap or an open gate does not. Before dawn they go.
 - **Scary**: that, and in a thunderstorm the big one (`bigone.js`): its steps are felt before it is seen, it goes round, leans on the wall (wood gives after `lean.wood` times, stone holds), and puts its head in where the ball cut the
   building open. It is not always the same one; its name is the one it has in the island's stories.
+- **At the wall** (`clawed.js`; what is drawn: `labs/dino/minding.js`, `fencework.js` `strike`): each time claws strike, the logs there shake, each by itself, and splinters fly on both sides, with the sound on the same frame; in
+  a leap it catches the top and looks over at whoever is inside; a big one's weight bends the logs, and a piece that gives goes over inwards. Your partner looks there, and the screen says where: "Something is at the gate, behind you".
+  Numbers: `rules_danger.js` `clawed`. For a wall struck by anything else: `isle.fence.struck(id, { from: [x, z], k })`.
 - **A blow** (`knock.js`) takes health, pushes you back, and darkens the edges a moment. Under a third of it the edges stay a little dark and you go slower. At none of it you go down, the picture closes, and you wake on the cot
   (`cot.js`), some hours later, with half of it. What was raw lies in your pack where you fell (`leftpack.js`), marked on the map and by a thin light, for as long as it takes. Your partner, hurt, goes down on one knee (`hurtpose.js`) and says so, aloud and on the marker over them, till you help them up; the leaves make way for them as for a thing put down.
 - **Hunting** (`hunted.js`; Adventure and Scary): a small animal brought down is food, one press beside it, more of it the heavier it was (`meat`). What does not fit lies there still. A big one is left to the island.
@@ -384,6 +388,8 @@ P, or the Plan tab on what you carry, once the door has been pushed open. Everyt
 base, and a fence is drawn there: a click a post, the first post again closes the ring, a side may end at the lab's wall or at another fence. P, Esc or Done and the view comes down to the
 very place it left. None of it is asked for till you are out of the door (`main.js` `planning`, one block), and none of it is among the first picture's files.
 
+- **A plan is a drawing, not a lamp.** On foot it is thin lines and a breath of a fill (`labs/holo-ui/plan.js` `WALK`), by night a third of that, and nothing within a step or two of the eye. A piece broken out of a wall that stood leaves
+  a hole: its light comes when you are near it, or planning (`plans.js` `gone`).
 - `base.js` planning: opening and shutting, the pointer, what the panel says (the panel, the lines of light and the snapping are the Hologram UI Lab's, `labs/holo-ui/plan.js`, handed a "book"), taking down
 - `above.js` the view from above, how the jungle makes way for it (`RULES.plan.look`), the marks left in light for each trunk, the blue grid on the real ground
 - `plans.js` the plan itself: runs of posts, what they take, what can stand, the gate every ring has, what a load builds, and all of it as plain data for the save (`plan` in it). `TIERS` there is what a fence
@@ -553,7 +559,9 @@ Animals that do more about people than look up at them.
 - `sight.js` the lines of light while you aim, and the row of what you have. `aimsum.js` the questions (no page needed), `aimpics.js` their pictures
 - What a small animal brought down gives is `hunted.js`; a campfire roasts it (`campfire.js`)
 - `ballista.js` a building like any other (`stations.js`); his model in pieces that move is `assets/built/ballista.glb`, made by one script from the model as he sent it
-- For other systems, `G.of.weapons`: `thrust({ x, y, z }, on)` a stab with both hands at one spot (a fish), never at an animal, on Friendly too; `aiming`; `charge` `{ left, most }` of the gauss gun or null, `fill()`; `stop()`; `ball.job` somebody stands at a ballista
+- Sleeping darts (`dart`, made at the bench, stand-in: a stick, a stone and six berries for four) go in the bow and the rifle instead of their own ammunition. The weapon's own key again, or a press on it in the row, puts them in; once more puts the weapon away, and it has its own in it the next time. While you aim it only changes over. The row shows which is in and how many. It never changes by itself while in your hand. A dart takes no health: where it lands `isle.drowse(id, 1, { from })` is called (labs/dino) in place of `isle.hit`; `isle.drowse(id, 0)` only asks `{ need, has, asleep }`. How many one of that weight needs: `labs/dino/darts.js`, one rule for the page, the questions and the island. The bodies are `dartshape.js`'s: the arrow with a pod on it, a short one for the rifle; both are taken up again as `dart`. Off an animal they spring some 2 m back the way they came, so none lies under one that has lain down. Their sounds are `bow dart`, `rifle dart` and, only in an animal, `dart lands`
+- The question about them (`aimsum.js` `doses`) is asked once for each animal as you first take aim at it awake: how many darts, by its weight (only a meat eater; at a plant eater a dart is not let go). Till then its weight stands over it, afterwards the number; with the math off the number, and "3 of 8" once some are in. One that needs a single dart is no question
+- For other systems, `G.of.weapons`: `thrust({ x, y, z }, on)` a stab with both hands at one spot (a fish), never at an animal, on Friendly too; `aiming`; `charge` `{ left, most }` of the gauss gun or null, `fill()`; `darts` true with darts in what you hold; `stop()`; `ball.job` somebody stands at a ballista
 - To look at it: `?at=out&quick&give=spear:1,bow:1,arrow:20&scare=adventure&built=ballista:4:20`; `&aimkind=above` holds one kind of question (`count`, `marks`, `steps`, `tens`, `left`, `reach`, `above`, `clicks`, `charge`, `cm`, `part`, `table`, `between`)
 ## Your partner, asked for help
 

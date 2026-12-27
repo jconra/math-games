@@ -62,6 +62,10 @@ test('no puddle goes on trembling under the plan', () => {
   const B = src('bigone.js').replace(/^import .*$/gm, '').replace(/export /g, ''), { makeBigOne } = new Function('DANGER', B + '\nreturn { makeBigOne };')(DANGER), said = [], G = { isle: { heightAt: () => 0, weather: { shiver: (k) => said.push(k) } }, sounds: { play() {} }, me: { pos: { x: 0, z: 0 } }, camera: { position: { x: 0, y: 0 }, updateMatrixWorld() {} }, view: { yaw: 0 }, carry: {} };
   const R = makeBigOne(G, { M: {}, runs: () => [], tell() {}, line() {}, safe: () => false, night: () => ({}) }); R.on({ what: 'step', x: 5, z: 0, kg: 6000 }); R.step(0.02); assert.ok(said.at(-1) > 0.5); R.rest(); assert.equal(said.at(-1), 0); const n = said.length; R.rest(); R.step(0.02); assert.equal(said.length, n);
 });
+test('on Friendly nobody stays on the ground: the setting changed, or a game opened, with your partner down, and they are up again; elsewhere they wait for your hand', () => {
+  const does = D.match(/step\(dt\) \{[^\n]*?(if \(mate\.down && [^\n]*?helpUp\(\);)/)?.[1]; assert.ok(does, 'asked at every step'); const run = new Function('mate', 'K', 'scare', 'helpUp', does), up = (down, busy, how) => { let n = 0; run({ down }, { busy }, () => how, () => n++); return n; };
+  assert.equal(up(true, false, 'friendly'), 1); for (const [down, busy, how] of [[false, false, 'friendly'], [true, true, 'friendly'], [true, false, 'adventure'], [true, false, 'scary']]) assert.equal(up(down, busy, how), 0);
+});
 test('your partner, set down by your bed, lets go of their work before the hours go by; and without a partner at work nothing is missed', async () => {
   const at = D.indexOf('  async function slept(how) {'), body = D.slice(at, D.indexOf('\n  }', at) + 4), names = ['G', 'M', 'hour', 'left', 'tell', 'C', 'pass', 'vital', 'mate', 'dirty', 'sounds', 'packed', 'fell'], none = () => {};
   for (const how of ['fell', 'slept']) for (const orders of [true, false]) {

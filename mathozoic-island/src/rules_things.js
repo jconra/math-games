@@ -20,6 +20,7 @@ export const GOODS = {
   arrow: { name: 'Arrow', lb: 0.1, does: 'For the bow.' },
   rifle: { name: 'Rifle', lb: 9, does: 'Shoots cartridges, a long way.', use: 'hold', tool: 'rifle', tier: 1, one: true },
   round: { name: 'Cartridge', lb: 0.1, does: 'For the rifle.' },
+  dart: { name: 'Sleeping dart', lb: 0.1, does: 'Makes a hunter sleep. Bow or rifle.' },          // (his: "the ammo would just be different for Tranquilizer", the same bow or rifle. How many one needs: labs/dino/darts.js)
   saddle: { name: 'Saddle', lb: 10, does: 'For riding an animal that trusts you.' },
   bigsaddle: { name: 'Long-neck saddle', lb: 24, does: 'For riding a long-neck. It has a roof.' },
   circsaw: { name: 'Circular saw', lb: 8, does: 'One cut for a batch. The lab charges it.', one: true },
@@ -43,6 +44,8 @@ export const RECIPES = [
   { id: 'board', at: 'sawmill', of: { wood: 1 }, gives: 3 },
   { id: 'bow', at: 'bench', of: { stick: 2, rope: 1 }, gives: 1 },
   { id: 'arrow', at: 'bench', of: { stick: 1, stone: 1 }, gives: 4 },
+  // (STAND-IN: the berries are boiled down to what makes one sleepy: a berry and a half in each)
+  { id: 'dart', at: 'bench', of: { stick: 1, stone: 1, berries: 6 }, gives: 4 },
   { id: 'saddle', at: 'bench', of: { board: 4, rope: 3 }, gives: 1 },
   { id: 'bigsaddle', at: 'bench', of: { board: 8, rope: 6 }, gives: 1 },
   { id: 'ironaxe', at: 'bench', of: { iron: 2, stick: 1, rope: 1 }, gives: 1 },
