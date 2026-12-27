@@ -10,7 +10,9 @@ export const TAME = {
   // seconds: the ring with the math off; from a mouthful to the question, and to the next handful; how long you walk up to it at most
   ring: 1.2, ask: 0.9, next: 1.0, walk: 9,
   // the moment it trusts you, seconds: in all, and when its nose is at you
-  moment: 5.2, nose: [0.5, 3.6],
+  moment: 5.8, nose: [0.5, 4.4],
+  // the pat: seconds till your hand goes to its nose, and for one slow stroke down and up; where its nose comes to (metres before you, to your right, and up)
+  pat: { from: 1.4, secs: 1.5, nose: [0.47, 0.17, 1.1] },
   // one of yours that is hungry or hurt can be fed again: under these its second sign says so
   hungry: { food: 65, health: 90 },
   // names ready to be tapped (the first one free is offered by itself), and the most letters in one
@@ -28,7 +30,7 @@ export const SEATS = {
 };
 // where its packs hang, by the model: [how far along it, the bone, how wide what stands up along its back is (of its length)]; behind the saddle where there is one
 export const PACKS = {
-  Triceratops: [0.42, 'pelvis'], Stegosaurus: [0.52, 'pelvis', 0.045], Ankylosaurus: [0.45, 'pelvis'], Parasaurolophus: [0.52, 'pelvis'], Corythosaurus: [0.58, 'pelvis'], Edmontosaurus: [0.5, 'pelvis'], Ouranosaurus: [0.6, 'pelvis', 0.04],
+  Triceratops: [0.4, 'pelvis'], Stegosaurus: [0.52, 'pelvis', 0.045], Ankylosaurus: [0.45, 'pelvis'], Parasaurolophus: [0.52, 'pelvis'], Corythosaurus: [0.58, 'pelvis'], Edmontosaurus: [0.5, 'pelvis'], Ouranosaurus: [0.6, 'pelvis', 0.04],
   Gallimimus: [0.58, 'pelvis'], Pachycephalosaurus: [0.48, 'pelvis'], Brachiosaurus: [0.48, 'pelvis'], Diplodocus: [0.48, 'pelvis'], other: [0.5, 'pelvis'],
 };
 export const RIDE = {
@@ -40,6 +42,8 @@ export const RIDE = {
   run: 0.85, gain: 3, stop: 5, turn: 1.5,
   // your eyes behind it: so many metres farther back for each metre of it, and over
   back: [2.6, 0.62], lift: 0.5,
+  // how you sit: how far forward (radians), so much more at a run; and how your body gives: for each metre its back lifts, at most so much, and the spring of your waist
+  give: { sits: 0.05, runs: 0.12, lean: 1.6, most: 0.12, spring: 90, damp: 11 },
 };
 // WHAT IT CARRIES, pounds, by its weight: so much for each of its kg, put to a round number (a Triceratops 400 lb); the least it is worth asking, and the most
 export const LOAD = { per: 0.075, round: 50, least: 50, most: 1500, slots: 12, near: 4.2 };

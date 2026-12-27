@@ -48,8 +48,10 @@ export async function make(G) {
     }
   }
   const over = (id, up = 0.2) => { const m = mouthOf(id); return m ? new THREE.Vector3(m[0], m[1] + up, m[2]) : null; };
+  // (where the sign hangs: at its mouth; and with that out of the picture, for you stand at its side, as far along it as you do see)
+  const seen = (id, t) => { const m = over(id); if (!m) return null; const B = new THREE.Vector3(t.x, floor(t.x, t.z) + 1.3, t.z); for (const k of [0, 0.25, 0.5, 0.75, 1, 1.25]) { const p = m.clone().lerp(B, k); V.copy(p).project(camera); if (V.z < 1 && Math.abs(V.x) < 0.72 && Math.abs(V.y) < 0.85) return p; } return m; };
   function sign(t, Q) {
-    Q.at = over(t.beast) || V.set(t.x, floor(t.x, t.z) + 1.4, t.z).clone(); Q.aside = 30;
+    Q.at = (t.kind === 'yours' ? seen(t.beast, t) : over(t.beast)) || V.set(t.x, floor(t.x, t.z) + 1.4, t.z).clone(); Q.aside = 30;
     if (t.kind === 'why') { Q.text = WHY[t.o.why]; Q.dull = true; return Q; }
     if (t.kind === 'yours') { Q.text = T.of(t.beast)?.order === 'follow' ? 'Stay' : 'Come'; return Q; }
     // (once it has eaten from you, how many more handfuls it wants before it trusts you)
@@ -83,7 +85,7 @@ export async function make(G) {
     ask.open({ at: footOf(j.id), up: 1.35, wide: 0.8, who: () => (view.own ? null : me.pos), to: { x: me.pos.x, z: me.pos.z }, q, pick: (i, how) => play(how.right ? 'right' : 'wrong'), left: () => { play('card shuts'); if (J === j && j.state === 'ask') letGo(); }, done: () => { play('card shuts'); if (J !== j) return; j.state = 'hold'; j.soon = ['next', 0.3]; G.saved(); } });
   }
   // IT TRUSTS YOU: its nose comes to you, your hand to its nose, and it has a name
-  function moment() { const id = J.id; J.state = 'moment'; J.t = 0; J.soon = null; if (!T.note(id).name) T.note(id, { name: freeName(used(), id) }); T.wait(true); T.order(id, 'follow', { who: 0 }); G.saved(); play('right'); }
+  function moment() { const id = J.id; J.state = 'moment'; J.t = 0; J.soon = null; if (!T.note(id).name) T.note(id, { name: freeName(used(), id) }); T.wait(true); T.nudge(id, () => { const [fx, fz] = fwd(), [f, r, y] = TAME.pat.nose; return { x: me.pos.x + (fx * f - fz * r) * size, y: me.drawnY + y * size, z: me.pos.z + (fz * f + fx * r) * size }; }, TAME.nose[1]); T.order(id, 'follow', { who: 0 }); G.saved(); play('right'); }
 
   // ---- your arm ----
   const fwd = () => [Math.sin(me.heading), Math.cos(me.heading)], size = me.c.size || 1, wrist = me.c.bones.WristR; let armK = 0, looks = false;
@@ -95,9 +97,15 @@ export async function make(G) {
     const out = !!J && (J.state === 'hold' || J.state === 'ask' || J.state === 'moment' || (J.state === 'come' && J.gap < J.to + 1.6)), M = me.moves; armK = clamp(armK + (out ? dt : -dt) / ARM.out); const k = smooth(armK), m = J ? mouthOf(J.id) : null;
     if (k > 0.001) {
       const p = plan(J ? J.high : 1.1), [fx, fz] = fwd(); let hx = p.x - p.wx * ARM.palm, hy = p.y - 0.02, hz = p.z - p.wz * ARM.palm, up = [0, 1, 0], fin = [fx, 0.08, fz];
-      // (as its nose comes to you, your hand goes on to it: the palm down on its snout)
-      if (J && J.state === 'moment' && m) { const q = J.pat = clamp((J.pat || 0) + dt * (J.t > 0.9 && J.t < TAME.nose[1] ? 1.8 : -1.8)), s = smooth(q), d = Math.hypot(m[0] - me.pos.x, m[2] - me.pos.z) || 1, r = Math.min(d, 0.62) / d; hx = mix(hx, me.pos.x + (m[0] - me.pos.x) * r - fz * 0.1, s); hz = mix(hz, me.pos.z + (m[2] - me.pos.z) * r + fx * 0.1, s); hy = mix(hy, clamp(m[1] + 0.2 + 0.02 * Math.sin(J.t * 4), me.drawnY + 0.8, me.drawnY + 1.55), s); up = [0, 1 - 1.9 * s, 0.05]; fin = [fx, 0.08 - 0.25 * s, fz]; }
-      HOLDS.hands[1] = [hx, hy - 0.3 * (1 - k), hz]; HOLDS.palms[1] = up; HOLDS.fingers[1] = fin; HOLDS.share[1] = k; setHold(M, HOLDS); M.bow = ARM.lean * k;
+      // THE PAT: the hand comes back to you, its elbow bent, while its nose comes to meet it; then it lies on the skin where the two meet, and strokes it, slowly
+      let elbows = null; if (J && J.state === 'moment') {
+        const b = bodyOf(J.id), mouth = isle.taming.mouth, near = (f, r, y) => [me.pos.x + (fx * f - fz * r) * size, me.drawnY + y * size, me.pos.z + (fz * f + fx * r) * size], r = smooth(clamp(J.t / 0.8)), rest = near(0.33, 0.27, 1.14); hx = mix(hx, rest[0], r); hy = mix(hy, rest[1], r); hz = mix(hz, rest[2], r); const way = (f, s, y) => [fx * f - fz * s, y, fz * f + fx * s], to = (a, c, q) => a.map((v, n) => mix(v, c[n], q)); up = to(up, way(0.8, 0, -0.45), r); fin = to(fin, way(0.45, 0, 0.85), r); elbows = way(-0.35, 0.55, -0.8);
+        if (b && !J.skin && J.t > TAME.pat.from) { const o = near(0.3, 0.2, 1.42), u = near(0.34, 0.2, 1.1); J.skin = [mouth.skin(b, o), mouth.skin(b, u)]; }
+        J.pat = clamp((J.pat || 0) + dt * (J.skin && J.t < TAME.nose[1] - 0.5 ? 1.7 : -1.7)); if (J.skin && J.pat > 0) {
+          const s = smooth(J.pat), A = mouth.spot(b, J.skin[0]), C = mouth.spot(b, J.skin[1]); if (A && C) { const w = 0.5 - 0.5 * Math.cos((J.t - TAME.pat.from) / TAME.pat.secs * 2 * Math.PI), P = to(A, C, w), S0 = near(0.02, 0.2, 1.3), out = [S0[0] - P[0], S0[1] - P[1], S0[2] - P[2]], l = Math.hypot(...out) || 1, n = out.map((v) => v / l), f = way(0.35, 0, 0.94), dot = f[0] * n[0] + f[1] * n[1] + f[2] * n[2], g = f.map((v, k) => v - n[k] * dot), gl = Math.hypot(...g) || 1; const lift = 0.028 + 0.03 * w * (1 - w) * 4 * 0.5; hx = mix(hx, P[0] + n[0] * lift - g[0] / gl * ARM.palm, s); hy = mix(hy, P[1] + n[1] * lift - g[1] / gl * ARM.palm, s); hz = mix(hz, P[2] + n[2] * lift - g[2] / gl * ARM.palm, s); up = to(up, n.map((v) => -v), s); fin = to(fin, g.map((v) => v / gl), s); }
+        }
+      }
+      HOLDS.hands[1] = [hx, hy - 0.3 * (1 - k), hz]; HOLDS.palms[1] = up; HOLDS.fingers[1] = fin; HOLDS.elbows = elbows ? [null, elbows] : null; HOLDS.share[1] = k; setHold(M, HOLDS); M.bow = ARM.lean * k;
     } else if (looks) { M.hold = null; M.bow = 0; }
     if (J && m) { aim.set(...m); M.look = aim; looks = true; } else if (looks && k <= 0.001) { M.look = null; looks = false; }
   }
@@ -175,7 +183,7 @@ export async function make(G) {
   function hello(id) { if (!had.told) { had.told = true; carry.tell(input.touch ? 'Tap the bag to see your animals' : 'Press I to see your animals'); } }
 
   const S = {
-    here, sign, use, before, mate, order, seconds, wake, mouthOf, bodyOf, mine, nameOf, mount: null, get job() { return J; }, get busy() { return !!J || !!S.mount?.on || !!S.pack?.open; }, get arms() { return armK > 0.02 || !!S.mount?.on; }, get lifted() { return !!S.mount?.on; }, over, start, letGo,
+    here, sign, use, before, mate, moment, order, seconds, wake, mouthOf, bodyOf, mine, nameOf, mount: null, get job() { return J; }, get busy() { return !!J || !!S.mount?.on || !!S.pack?.open; }, get arms() { return armK > 0.02 || !!S.mount?.on; }, get lifted() { return !!S.mount?.on; }, over, start, letGo,
     // the names there are to tap for one of yours, and one of them (or typed) given it
     names: (id, n = 6) => { const no = used(); return TAME.names.filter((q) => !no.includes(q)).slice(0, n); }, name(id, text) { const t = String(text || '').replace(/[^\p{L}\p{M} '.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, TAME.longest); if (!t) return false; T.note(id, { name: t }); G.saved(); return true; },
   };
@@ -189,7 +197,7 @@ export async function make(G) {
     keys() { for (const p of parts) p.keys?.(); second.forEach((q, i) => { if (!carry.open && input.tap(CODES[i])) q.act(); }); },
     step(dt) {
       if (asked.length) given(dt); catchUp(dt); near = null; for (const p of parts) p.step?.(dt); const g = gather.sign, id = g && g.beast; second = [];
-      if (J && !ask.isOpen && J.state !== 'ring') { const a = T.of(J.id), o = J.state === 'moment' ? null : T.offers(me.pos.x, me.pos.z, 30).find((q) => q.id === J.id), at = over(J.id, 0.34); if (at) gather.sign = J.state === 'moment' ? (J.t > 1.2 ? { key: nameOf(J.id), text: 'trusts you', dull: false, up: 0, aside: 34, at } : null) : o && !o.tame ? { key: String(handfulsLeft(o.trust, o.needs)), text: handfulsLeft(o.trust, o.needs) === 1 ? 'more handful' : 'more handfuls', dull: false, up: 0, aside: 34, at } : null; }
+      if (J && !ask.isOpen && J.state !== 'ring') { const a = T.of(J.id), o = J.state === 'moment' ? null : T.offers(me.pos.x, me.pos.z, 30).find((q) => q.id === J.id), at = over(J.id, 0.34); if (at) gather.sign = J.state === 'moment' ? (J.t > 1.2 ? { key: nameOf(J.id), text: 'trusts you', dull: false, up: 0, aside: 34, at } : null) : o && !o.tame && o.trust > 0 ? { key: String(handfulsLeft(o.trust, o.needs)), text: handfulsLeft(o.trust, o.needs) === 1 ? 'more handful' : 'more handfuls', dull: false, up: 0, aside: 34, at } : null; }
       if (id && T.of(id)?.tame) { near = { beast: id }; for (const f of seconds) { const q = f(id); if (q && second.length < 2) second.push(q); } }
       more.forEach((P, i) => { const q = second[i]; if (q) { P.set(input.touch ? 'Tap' : LETTERS[i], q.text, !!q.dull); P.hang(camera, g.at, g.up || 0, H(), g.aside || 0); V.set(0, -1, 0).applyQuaternion(camera.quaternion); P.panel.group.position.addScaledVector(V, P.panel.group.scale.x * 50 * (i + 1)); } P.panel.show(!!q && !carry.open); P.panel.update(dt); });
       markers(dt);

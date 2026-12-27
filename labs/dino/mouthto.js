@@ -4,6 +4,7 @@
 //   after stance.hold(B, ...):   mouth.to(B, at, w, chew)    at: { x, y, z }; w: how far the way there its mouth is, 0 to 1 (eased by who calls); chew: { t, k } seconds into its chewing,
 //                                and how hard, 0 to 1; null, 0, null: let go (nothing is done to an animal that was never fed)
 //   mouth.at(B) -> [x, y, z]     where its mouth is now, in the world;     mouth.out(B, high)  how far before the rig's own point its mouth would be, put `high` metres over its feet
+//   mouth.skin(B, [x, y, z]) -> spot     the place on the skin of its head nearest to there (for a hand that pats it);     mouth.spot(B, spot) -> [x, y, z]  where that place is now
 // The bones are given back before the next pose, as keepclear.js does with its own.
 import * as THREE from 'three';
 
@@ -24,7 +25,7 @@ export function makeMouth(stance) {
     const place = (p) => { qa.fromArray(R.q, p.n * 4); v0.set(p.x, p.y, p.z).applyQuaternion(qa); return [R.p[p.n * 3 + 1] + v0.y, R.p[p.n * 3 + 2] + v0.z]; }, first = (ok) => { best = null; bs = -Infinity; for (const p of pts) { if (!ok(p)) continue; const [y, z] = place(p), s = z - 0.35 * y; if (s > bs) { bs = s; best = p; } } return best; };
     // (where there is a jaw, no higher than a little over its tip: a horn reaches further forward than any beak)
     if (first((p) => p.n === jawAt)) { const [jy, jz] = place(best), up = 0.12 * Math.hypot(jy - R.p[head * 3 + 1], jz - R.p[head * 3 + 2]); first((p) => place(p)[0] <= jy + up); } else first(() => true); if (spots.has(B.M || B)) best = spots.get(B.M || B); else spots.set(B.M || B, best); R.nodes.forEach((o, i) => { o.quaternion.copy(posed[i][0]); o.position.copy(posed[i][1]); }); R.bones(); if (!best) { kept.set(B, null); return null; }
-    S = { R, best, jaw: jawAt >= 0 ? R.nodes[jawAt] : null, joints: R.neck.at.map((i) => R.nodes[i]), was: [], on: false, Q: R.neck.at.map(() => new THREE.Quaternion()), G: R.neck.at.map(() => new THREE.Quaternion()), P: R.neck.at.map(() => new THREE.Vector3()), M: new THREE.Vector3(), pos: new THREE.Vector3() };
+    S = { R, best, pts, jaw: jawAt >= 0 ? R.nodes[jawAt] : null, joints: R.neck.at.map((i) => R.nodes[i]), was: [], on: false, Q: R.neck.at.map(() => new THREE.Quaternion()), G: R.neck.at.map(() => new THREE.Quaternion()), P: R.neck.at.map(() => new THREE.Vector3()), M: new THREE.Vector3(), pos: new THREE.Vector3() };
     S.all = S.jaw ? [...S.joints, S.jaw] : S.joints; S.was = S.all.map(() => new THREE.Quaternion()); const pose = B.pose; B.pose = (o) => { back(S); pose.call(B, o); }; kept.set(B, S); return S;
   }
   const back = (S) => { if (!S.on) return; S.on = false; S.all.forEach((b, i) => b.quaternion.copy(S.was[i])); };
@@ -57,6 +58,8 @@ export function makeMouth(stance) {
       R.bent = true;
     },
     at(B) { const S = of(B); if (!S) return null; v1.copy(where(S)).multiplyScalar(B.s).applyQuaternion(B.o.quaternion).add(B.o.position); return [v1.x, v1.y, v1.z]; },
+    skin(B, at) { const S = of(B); if (!S) return null; where(S); v2.fromArray(at).sub(B.o.position).applyQuaternion(qb.copy(B.o.quaternion).invert()).divideScalar(B.s); let near = null, least = Infinity; for (const p of S.pts) { qa.fromArray(S.R.q, p.n * 4); const d = v0.set(p.x, p.y, p.z).applyQuaternion(qa).add(v1.fromArray(S.R.p, p.n * 3)).distanceToSquared(v2); if (d < least) { least = d; near = p; } } return near; },
+    spot(B, p) { const S = of(B); if (!S || !p) return null; where(S); qa.fromArray(S.R.q, p.n * 4); v1.set(p.x, p.y, p.z).applyQuaternion(qa).add(v0.fromArray(S.R.p, p.n * 3)).multiplyScalar(B.s).applyQuaternion(B.o.quaternion).add(B.o.position); return [v1.x, v1.y, v1.z]; },
     // (its neck swung down, or up, from its root as one piece: that far before the rig's own point its mouth is then, `high` metres over its feet; and how high it is as it stands)
     out(B, high) { const S = of(B); if (!S) return null; const m = where(S), i = S.R.neck.at[0] * 3, x0 = S.R.p[i], y0 = S.R.p[i + 1], z0 = S.R.p[i + 2], L = Math.hypot(m.x - x0, m.y - y0, m.z - z0), dy = high / B.s - y0; return (z0 + Math.sqrt(Math.max(0.15 * L * L, L * L - dy * dy))) * B.s; },
     high(B) { const S = of(B); return S ? where(S).y * B.s : null; },

@@ -2,6 +2,7 @@
 // is, its food, water and health as plain numbers, what it is doing, and what it can be told; the others are a tap away. A name is changed here, from ready ones or typed (the keyboard comes up
 // only when the box is tapped, as on the slides). What the animals do is tame.js's and the island's: this file only shows and asks.
 //   const P = makeAnimalsPage(G, { S, order, acts })    P.open  P.show(on)  P.busy  P.keys()  P.step(dt)  P.draw(renderer)    acts: [(id) => null or { text, act, dull }], more it can be told
+import { pounds } from '../../labs/dino/feedsum.js?v=1';
 import * as THREE from 'three';
 import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=4';
 import { drawFrame, drawTab, drawButton, INK, glow } from '../../labs/holo-ui/frame.js?v=1';
@@ -48,7 +49,7 @@ export function makeAnimalsPage(G, { S, order, acts = [] }) {
     const [cx, cy, R] = T0 ? STANDS.tall : STANDS.wide; ring(g, cx, cy, R); const x = T0 ? 22 : 416, W = w - x - 22, bh = A.touch ? 46 : 34;
     if (naming) { names(g, m, x, T0 ? 318 : 34, W, bh); return; }
     // its name, and what it is
-    let y = T0 ? 36 : 48; const name = titleOf(m), S0 = Math.min(22, 22 * (W - 102) / widthOf(name, 22)); write(g, name, x, y, S0, { colour: INK.hot, weight: 1.05 }); button(g, 'name', m.called ? 'Rename' : 'Name it', w - 22 - 84, y - 23, 84, A.touch ? 36 : 28, { does: () => { naming = true; from = 0; P.dirty = true; } }); write(g, 'A' + (/^[AEIOU]/i.test(m.name) ? 'n ' : ' ') + m.name + (m.kg ? ', ' + N(Math.round(m.kg / 10) * 10) + ' kg' : ''), x, y + 24, 11.5, { colour: INK.soft }); write(g, m.says, x, y + (T0 ? 46 : 52), 13, { colour: INK.text });
+    let y = T0 ? 36 : 48; const name = titleOf(m), S0 = Math.min(22, 22 * (W - 102) / widthOf(name, 22)); write(g, name, x, y, S0, { colour: INK.hot, weight: 1.05 }); button(g, 'name', m.called ? 'Rename' : 'Name it', w - 22 - 84, y - 23, 84, A.touch ? 36 : 28, { does: () => { naming = true; from = 0; P.dirty = true; } }); write(g, 'A' + (/^[AEIOU]/i.test(m.name) ? 'n ' : ' ') + m.name + (m.kg ? ', about ' + N(pounds(m.kg)) + ' lb' : ''), x, y + 24, 11.5, { colour: INK.soft }); write(g, m.says, x, y + (T0 ? 46 : 52), 13, { colour: INK.text });
     // plain numbers: food, water, health
     y = T0 ? 326 : 152; [['Food', m.food], ['Water', m.water], ['Health', m.health]].forEach(([n, v], i) => { const px = x + i * W / 3, low = v < 40; write(g, String(Math.round(v)), px, y, 24, { colour: low ? '#ffffff' : INK.hot, weight: low ? 1.4 : 1 }); write(g, n, px, y + 21, 10.5, { colour: INK.soft }); });
     // what it can be told
@@ -75,7 +76,7 @@ export function makeAnimalsPage(G, { S, order, acts = [] }) {
   function layout() { const t = A.W < 700 && A.H > A.W; if (t !== tall) { tall = t; P.size(...(t ? TALL : WIDE)); P.dirty = true; } }
 
   // ── up and away ──
-  function show(on, { id = 0 } = {}) { if (on === open) return; open = on; naming = false; if (on) { if (id) chosen = id; if (carry.own.open) carry.show(false); layout(); read(); pickFigure(); fresh = !root.visible; root.visible = true; } else finish(false); sounds.play(on ? 'inventory opens' : 'inventory shuts'); P.show(on); P.dirty = true; }
+  function show(on, { id = 0 } = {}) { if (on === open) return; open = on; carry.page = on; naming = false; if (on) { if (id) chosen = id; if (carry.own.open) carry.show(false); layout(); read(); pickFigure(); fresh = !root.visible; root.visible = true; } else finish(false); sounds.play(on ? 'inventory opens' : 'inventory shuts'); P.show(on); P.dirty = true; }
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), F3 = new THREE.Vector3(), W3 = new THREE.Vector3(), at3 = new THREE.Vector3(); let last = null;
   function find(x, y, pad = 0) { ndc.set(x / A.W * 2 - 1, 1 - y / A.H * 2); ray.setFromCamera(ndc, camera); const m = P.meet(ray); if (!m) return null; return { r: P.at(m.x, m.y, pad), on: m.x > 0 && m.y > 0 && m.x < P.w && m.y < P.h }; }
   function pressed(x, y, touch) { const h = find(x, y, touch ? 6 : 0); if (h && h.r) { const r = h.r; if (r.tab) { show(false); if (r.tab === 'inv') carry.show(true); else carry.own.click({ tab: r.tab }); } else r.does?.(); } else if (!h || !h.on) show(false); return true; }
