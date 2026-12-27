@@ -100,7 +100,7 @@ export async function make(G) {
   const deals = new Map(), capsule = (b) => { const w = b.w / 2, d = b.d / 2, r = Math.min(w, d); return { x: b.x, z: b.z, r, half: Math.max(w, d) - r, heading: headingOf(b) + (w > d ? Math.PI / 2 : 0) }; };
   const dealt = (b) => { if (!deals.has(b.id) || !holds(deals.get(b.id), (id) => stores.have(id, [b.x, b.z]))) deals.set(b.id, askBuild({ name: b.K.name, of: b.K.of, have: (id) => stores.have(id, [b.x, b.z]) }, { grade: G.grade() })); return deals.get(b.id); };
   const more = {
-    get busy() { return !!J || !!S.page?.on; }, get page() { return !!S.page?.up && carry.A.W < 700; }, get arms() { return S.page?.job?.state === 'work'; }, use(t) { if (t.b.built) { t.b.K.use?.(t.b); return; } begin(t.b); }, stop: () => stop(),
+    get busy() { return !!J || !!S.page?.on; }, get page() { return (!!S.page?.up && (carry.A.W < 700 || carry.A.touch)) || !!S.crate?.up; }, get arms() { return S.page?.job?.state === 'work'; }, use(t) { if (t.b.built) { t.b.K.use?.(t.b); return; } begin(t.b); }, stop: () => stop(),
     here(p, out) { if (J || S.page?.on) return; for (const b of [...recs.values(), ...S.fixed]) { if (!b.K || (b.K.own && !b.built) || Math.hypot(b.x - p.x, b.z - p.z) > 6) continue; if (b.built) { if (b.K.use && !b.up) out.push({ kind: 'station', id: b.id, ...capsule(b), reach: b.K.reach || R.reach, last: 0, use: true, by: more, b }); } else { const ready = Object.keys(load(b.K.of, b.put, stores, [b.x, b.z])).length > 0; out.push({ kind: 'raise', id: b.id, ...capsule(b), reach: R.reach, last: ready ? 0.1 : 1.3, use: true, hold: !gather.math && ready, by: more, b, ready }); } } },
     sign(t, T) {
       const b = t.b, K = b.K, [gap, ux, uz] = sideOf(t, me.pos.x, me.pos.z), d = Math.max(0, gap); T.at = ahead(me.pos.x + ux * d, me.pos.z + uz * d, 1.4); if (b.built) { T.text = K.name; return K.sign ? K.sign(b, T) === false ? null : T : T; } const name = K.name.toLowerCase(); if (full(b)) { T.text = beast(b) ? 'An animal is in the way' : 'Step back a little'; T.dull = true; return T; }
@@ -163,7 +163,7 @@ export async function make(G) {
     cordless(b) { const W = G.of.power; return stores.have('circsaw', [b.x, b.z]) ? !W?.on || W.on('lamps') || W.on('fabricator') : null; },
     // (and why not, in a few words)
     whyOff(b) { const W = G.of.power, n = W?.short?.(b.fixed ? b.kind : b.id) || 0; return n ? `Needs ${n} more power` : W?.wants ? 'Switch it on at the power board' : 'Needs power'; },
-    keys() { S.page?.keys?.(); }, step(dt) { step(dt); S.page?.step?.(dt); S.crate?.step(dt); }, above(dt) { placing.step(dt); step(dt, true); S.page?.above(dt); S.crate?.above(dt); },
+    keys() { S.page?.keys?.(); S.crate?.keys(); }, step(dt) { step(dt); S.page?.step?.(dt); S.crate?.step(dt); }, above(dt) { placing.step(dt); step(dt, true); S.page?.above(dt); S.crate?.above(dt); },
     // P: the page, its question, a crate's hologram, a building being put up
     aside() { const was = !!J || !!S.page?.on || !!S.crate?.up; stop(); S.page?.stop(); S.crate?.away(); return was; }, draw(r) { S.crate?.draw(r); S.page?.draw?.(r); },
     plain: () => ({ next, ...(S.fab && Object.keys(S.fab.data).length ? { fab: S.fab.data } : {}), list: [...recs.values()].map((b) => ({ id: b.id, kind: b.kind, x: +b.x.toFixed(3), z: +b.z.toFixed(3), turn: b.turn, ...(sum(b.put) && !b.built ? { put: b.put } : {}), ...(b.paid ? { paid: 1 } : {}), ...(b.built ? { built: 1 } : {}), ...(Object.keys(b.data).length ? { data: b.data } : {}) })) }),

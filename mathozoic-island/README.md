@@ -370,10 +370,10 @@ P, then the Build tab. What can be built stands there in light with what it take
 puts it down as light. On foot at the light, E: one question about what it takes (or the ring), the things go over, in as many loads as it needs, and it rises out of the light. Nothing is levelled: it stands on
 sills, posts or stones that reach down to the slope (`labs/dino/built.js` `isle.build`: where it can stand, what it stops, the plants kept out).
 
-- `stations.js` the system: what stands or is planned, its life, the stores, the light that carries things; `placing.js` the Build page (`base.js` `hang`), `spot.js` its words and its grid; `kinds.js` the models, `glow.js` a
+- `stations.js` the system: what stands or is planned, its life, the stores, the light that carries things; `placing.js` the Build page (`base.js` `hang`), `spot.js` its words, its grid and its shape on a screen (`pageOf`: never shrunk; where not all kinds fit it has leaves); `kinds.js` the models, `glow.js` a
   thing as light, footprints, the rising; `rules_stations.js` every number nobody has decided
 - `stores.js` `S.stores.have(id, at)`, `.take({ id: n }, at)`, `.put(id, n, at)`: yours first, then the crates that count at `at` (inside the same fence; with none, within 25 m). `S.spend(of, at)` takes and shows it
-- `crates.js` 200 lb each, the hologram over one. `station.js` the page every station shares, `batch.js` its sums, `stationsum.js` the questions; `works.js` the bench, the smelter, the still, the lab's fabricator
+- `crates.js` 200 lb each; E opens one, E again puts all in, Esc or its x shuts it. `cratepage.js` its page, before your eyes and as large as the pack's (an animal's pack too). `station.js` the page every station shares, `batch.js` its sums, `stationsum.js` the questions; `works.js` the bench, the smelter, the still, the lab's fabricator
 
 ### P, and what is open just then
 
