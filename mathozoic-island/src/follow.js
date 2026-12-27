@@ -31,7 +31,8 @@ export function makeFollow({ side = 1 } = {}) {
   const F = { going: false, tracks: [], side, v: 0, lost: 0, stood: 0, aside: null, behind: 0 };
   // (your tracks, kept too while something else says where they walk)
   F.track = (you) => { const T = F.tracks, last = T[T.length - 1]; if (!last || Math.hypot(last[0] - you.x, last[1] - you.z) > FOLLOW.crumb) { T.push([you.x, you.z]); if (T.length > FOLLOW.crumbs) T.shift(); } };
-  F.leap = (dt, far, seen) => { F.behind = far > FAR.off ? F.behind + dt : 0; if (F.behind < FAR.secs) return null; const T = F.tracks, you = T[T.length - 1]; for (let i = T.length - 1; i >= 0; i--) { const d = Math.hypot(T[i][0] - you[0], T[i][1] - you[1]); if (d > FAR.back[1]) break; if (d > FAR.back[0] && !seen(T[i][0], T[i][1])) { F.behind = 0; T.splice(0, i); return [...T[0]]; } } return null; };
+  // (dry: may they be put down there: your tracks run over a lake too, by canoe or on an animal's back)
+  F.leap = (dt, far, seen, dry = () => true) => { F.behind = far > FAR.off ? F.behind + dt : 0; if (F.behind < FAR.secs) return null; const T = F.tracks, you = T[T.length - 1]; for (let i = T.length - 1; i >= 0; i--) { const d = Math.hypot(T[i][0] - you[0], T[i][1] - you[1]); if (d > FAR.back[1]) break; if (d > FAR.back[0] && !seen(T[i][0], T[i][1]) && dry(T[i][0], T[i][1])) { F.behind = 0; T.splice(0, i); return [...T[0]]; } } return null; };
   F.forget = () => { F.tracks.length = 0; F.going = false; F.v = 0; };
   // (by: the big animal you ride, or are getting up on: roundus.js; and whatever they mean to do, the way from the eye to you is kept free)
   F.step = (dt, o) => freeView(o.me, o.by ? beside(F, dt, o) : walk(dt, o), { ...o, keep: F });

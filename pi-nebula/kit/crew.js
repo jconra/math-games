@@ -1105,7 +1105,12 @@ function seatedArms(clips, scene, handScene, rig, moves, S = SEAT, D = DRIVE, AL
   // cuff, the outfit's points riding the wrist, is lifted over the thigh too)
   const cuffs = handScene ? (AL ? armPoints(pointsByBone(scene, (n) => /^Wrist[LR]$/.test(n)), B, { arm: AL.arm, hand: 1 }) : pointsByBone(scene, (n) => /^Wrist[LR]$/.test(n))) : null;
   const v = new THREE.Vector3(), C = 0.015;
-  const at = (P, k, out) => out.set(P.pts[k * 3], P.pts[k * 3 + 1], P.pts[k * 3 + 2]).applyMatrix4(B[P.names[k]].matrixWorld);
+  // (each point's bone and its side looked up once, not at every moment of every clip)
+  const quick = (P) => (P.quick ||= { M: P.names.map((n) => B[n].matrixWorld.elements), side: P.names.map((n) => n.slice(-1)) });
+  const at = (P, k, out) => {
+    const e = quick(P).M[k], x = P.pts[k * 3], y = P.pts[k * 3 + 1], z = P.pts[k * 3 + 2], w = 1 / (e[3] * x + e[7] * y + e[11] * z + e[15]);
+    out.x = (e[0] * x + e[4] * y + e[8] * z + e[12]) * w; out.y = (e[1] * x + e[5] * y + e[9] * z + e[13]) * w; out.z = (e[2] * x + e[6] * y + e[10] * z + e[14]) * w; return out;
+  };
   return clips.map((src, j) => {
     const kind = which[j]; if (!kind) return src;
     const dur = src.duration, interp = src.tracks.filter((t) => B[t.name.split('.')[0]]).map((t) => [B[t.name.split('.')[0]], t.name.split('.')[1], t.createInterpolant()]);
@@ -1127,12 +1132,12 @@ function seatedArms(clips, scene, handScene, rig, moves, S = SEAT, D = DRIVE, AL
       const other = B[(s === 'L' ? 'UpperLegR' : 'UpperLegL')].getWorldPosition(new THREE.Vector3());
       const inward = Math.sign(other.sub(hip).dot(across)) || 1;
       let n = 0; hm.set(0, 0, 0);
-      for (let i = 0; i < hands.names.length; i++) if (hands.names[i].slice(-1) === s) { hm.add(at(hands, i, v).add(fwd)); n++; }
+      const hs = quick(hands).side, ls = quick(legs).side; for (let i = 0; i < hands.names.length; i++) if (hs[i] === s) { hm.add(at(hands, i, v).add(fwd)); n++; }
       if (!n) return q.set(0, 0, 0);
       hm.divideScalar(n).sub(hip);
       const t = hm.dot(ax), x = hm.dot(across);
       let lo = Infinity, hi = -Infinity, top = -Infinity;
-      for (let i = 0; i < legs.names.length; i++) { if (legs.names[i].slice(-1) !== s) continue; at(legs, i, v).sub(hip); if (Math.abs(v.dot(ax) - t) > 0.025) continue; const xq = v.dot(across); if (xq < lo) lo = xq; if (xq > hi) hi = xq; if (v.y > top) top = v.y; }
+      for (let i = 0; i < legs.names.length; i++) { if (ls[i] !== s) continue; at(legs, i, v).sub(hip); if (Math.abs(v.dot(ax) - t) > 0.025) continue; const xq = v.dot(across); if (xq < lo) lo = xq; if (xq > hi) hi = xq; if (v.y > top) top = v.y; }
       if (!(hi > lo)) return q.set(0, 0, 0);
       // (only a hand down at the thigh: one held up off it, clapping, is the clip's own, and from SEAT.near[0] over the
       // thigh's top to SEAT.near[1] it is moved less and less)
@@ -1188,7 +1193,7 @@ function seatedArms(clips, scene, handScene, rig, moves, S = SEAT, D = DRIVE, AL
           for (let pass = 0; pass <= (S.again || 0); pass++) {
             let more = 0;
             for (const P of cuffs ? [hands, fore, cuffs] : [hands, fore]) for (let i = 0; i < P.names.length; i++) {
-              if (P.names[i].slice(-1) !== s) continue;
+              if (quick(P).side[i] !== s) continue;
               at(P, i, v).add(fwd); v.y += lift; const h = top.get(Math.floor(v.x / C) * 4096 + Math.floor(v.z / C));
               if (h && v.y > h[0] && h[1] + S.clear - v.y > more) more = h[1] + S.clear - v.y;
             }
@@ -2685,12 +2690,14 @@ const REACH_MAX = 0.2;          // (metres from the centre: past the chin and th
 const DEG = 180 / Math.PI;
 // (the neck's cut is kept each 2 degrees round the skull's upright axis)
 const binT = (dx, dz) => ((Math.floor((Math.atan2(dx, dz) + Math.PI) / (2 * Math.PI) * RF.nt) % RF.nt) + RF.nt) % RF.nt;
+// (a point to the nearest 0.05 mm, as one whole number: within 3 metres of the middle)
+const pointKey = (x, y, z) => ((Math.round(x * 2e4) + 65536) * 131072 + Math.round(y * 2e4) + 65536) * 131072 + Math.round(z * 2e4) + 65536;
 function* headField(g) {      // (some 60 ms: it stops between its steps, as applyFit does)
   const { ne, na, nt } = RF, R = new Float32Array(ne * na), RA = new Float32Array(ne * na), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   // (the vertices joined where they meet, 0.05 mm apart or less, so the open edges are the head's own, not its texture's
   // seams; an edge is open when one triangle alone has it)
   const joined = new Map(), edges = new Map(), at = [], tris = [];
-  const join = (x, y, z) => { const k = Math.round(x * 2e4) + ',' + Math.round(y * 2e4) + ',' + Math.round(z * 2e4); let i = joined.get(k); if (i == null) { i = at.length; joined.set(k, i); at.push([x, y, z]); } return i; };
+  const join = (x, y, z) => { const k = pointKey(x, y, z); let i = joined.get(k); if (i == null) { i = at.length; joined.set(k, i); at.push([x, y, z]); } return i; };
   g.scene.traverse((o) => {
     if (!o.isSkinnedMesh) return;
     const M = frameOf(o), pos = o.geometry.attributes.position, idx = o.geometry.index, P = new Float32Array(pos.count * 3), J = new Int32Array(pos.count);
@@ -2725,7 +2732,7 @@ function* headField(g) {      // (some 60 ms: it stops between its steps, as app
     const r = Math.hypot(dx, dy, dz); if (r < 1e-6 || r > REACH_MAX) return;
     const e = Math.min(ne - 1, Math.max(0, Math.floor(Math.asin(dy / r) * DEG + 90))), z0 = ((Math.floor(Math.atan2(dx, dz) * DEG + 180) % na) + na) % na, k = e * na + z0;
     if (r > RA[k]) RA[k] = r;
-    if (y > cutW[binT(dx, dz)] + 0.004 && r > R[k]) R[k] = r;
+    if (r > R[k] && y > cutW[binT(dx, dz)] + 0.004) R[k] = r;
   };
   for (let t = 0, t0 = performance.now(); t < tris.length; t += 3) {
     if (performance.now() - t0 > 10) { yield; t0 = performance.now(); }
@@ -2750,8 +2757,8 @@ function sphereFilter(F, k, max) {
   for (let e = 0; e < ne; e++) {
     const cw = Math.min(na >> 1, Math.ceil(k / Math.max(0.02, Math.cos((e + 0.5 - 90) / DEG))));
     for (let z = 0; z < na; z++) {
-      let m = 0, s = 0, n = 0;
-      for (let d = -cw; d <= cw; d++) { const i = e * na + (((z + d) % na) + na) % na; if (max) { if (A[i] > m) m = A[i]; } else { s += A[i]; n += N[i]; } }
+      let m = 0, s = 0, n = 0, q = z - cw; if (q < 0) q += na; const row = e * na, w = 2 * cw + 1;
+      if (max) for (let d = 0; d < w; d++) { if (A[row + q] > m) m = A[row + q]; if (++q === na) q = 0; } else for (let d = 0; d < w; d++) { s += A[row + q]; n += N[row + q]; if (++q === na) q = 0; }
       out[e * na + z] = max ? m : (n ? s / n : 0);
     }
   }
@@ -3012,18 +3019,22 @@ function hugCell(dx, dy, dz, r) {
 }
 // (a grid's values within k cells (wider toward the poles): the largest, the least or the mean of those that have one;
 // NaN where none has)
+// (looked up a row at a time, round the grid by steps and not by a remainder for each cell: the same cells in the same order, so the same numbers)
 function hugFilter(A, k, op) {
-  const { ne, na } = HC, out = new Float32Array(A.length).fill(NaN);
+  const { ne, na } = HC, out = new Float32Array(A.length).fill(NaN), V = new Float32Array(na);
   for (let e = 0; e < ne; e++) {
-    const cw = Math.min(na >> 1, Math.ceil(k / Math.max(0.05, Math.cos(((e + 0.5) * 2 - 90) / DEG))));
+    const cw = Math.min(na >> 1, Math.ceil(k / Math.max(0.05, Math.cos(((e + 0.5) * 2 - 90) / DEG)))), e0 = Math.max(0, e - k), e1 = Math.min(ne - 1, e + k), w = 2 * cw + 1;
+    // (the largest: up and down first, then along)
+    if (op === 'max') {
+      for (let a = 0; a < na; a++) { let m = -Infinity; for (let i = e0 * na + a, n = e1 * na + a; i <= n; i += na) if (A[i] > m) m = A[i]; V[a] = m; }
+      for (let a = 0; a < na; a++) { let m = -Infinity, q = a - cw; if (q < 0) q += na; for (let d = 0; d < w; d++) { if (V[q] > m) m = V[q]; if (++q === na) q = 0; } if (m > -Infinity) out[e * na + a] = m; }
+      continue;
+    }
     for (let a = 0; a < na; a++) {
-      let m = op === 'max' ? -Infinity : Infinity, s = 0, c = 0;
-      for (let de = -k; de <= k; de++) {
-        const ee = e + de; if (ee < 0 || ee >= ne) continue;
-        for (let da = -cw; da <= cw; da++) {
-          const v = A[ee * na + ((((a + da) % na) + na) % na)]; if (v !== v) continue;
-          c++; s += v; if (op === 'max' ? v > m : v < m) m = v;
-        }
+      let m = Infinity, s = 0, c = 0;
+      for (let ee = e0; ee <= e1; ee++) {
+        const row = ee * na; let q = a - cw; if (q < 0) q += na;
+        for (let d = 0; d < w; d++) { const v = A[row + q]; if (++q === na) q = 0; if (v !== v) continue; c++; s += v; if (v < m) m = v; }
       }
       if (c) out[e * na + a] = op === 'mean' ? s / c : m;
     }
@@ -3049,7 +3060,7 @@ function hairlineOf(src, M, cards) {
   const id = new Int32Array(n), at = [], keys = new Map();
   for (let i = 0; i < n; i++) {
     _v.fromBufferAttribute(pos, i).applyMatrix4(M);
-    const k = Math.round(_v.x * 2e4) + ',' + Math.round(_v.y * 2e4) + ',' + Math.round(_v.z * 2e4);
+    const k = pointKey(_v.x, _v.y, _v.z);
     let j = keys.get(k); if (j == null) { j = at.length / 3; keys.set(k, j); at.push(_v.x, _v.y, _v.z); }
     id[i] = j;
   }
@@ -3089,8 +3100,9 @@ function hairlineOf(src, M, cards) {
 // THE EXACT CLEARANCE (the hug's last pass): a head's triangles in its frame in HT_CELL cells; a point's distance to the
 // nearest of them within a cell either way (HT_CELL: anything further counts as HT_CELL)
 const HT_CELL = 0.005; nearestHead.n = new THREE.Vector3(); const _ta = new THREE.Vector3(), _tb = new THREE.Vector3(), _tc = new THREE.Vector3(), _tp = new THREE.Vector3(), _tq = new THREE.Vector3(), _tt = new THREE.Triangle();
+const cellKey = (x, y, z) => ((x + 4096) * 8192 + y + 4096) * 8192 + z + 4096;
 function headTris(g) {
-  const T = [], grid = new Map(), v = new THREE.Vector3(), key = (x, y, z) => x + ',' + y + ',' + z;
+  const T = [], grid = new Map(), v = new THREE.Vector3(), key = cellKey;
   g.scene.traverse((o) => {
     if (!o.isSkinnedMesh) return;
     const M = frameOf(o), P = o.geometry.attributes.position, I = o.geometry.index, n = I ? I.count : P.count, Q = new Float32Array(P.count * 3);
@@ -3111,7 +3123,7 @@ function nearestHead(H, x, y, z) {   // (nearestHead.n: that triangle's outward 
   nearestHead.out = false; nearestHead.found = false;
   _tp.set(x, y, z);
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
-    const L = H.grid.get((cx + i) + ',' + (cy + j) + ',' + (cz + k)); if (!L) continue;
+    const L = H.grid.get(cellKey(cx + i, cy + j, cz + k)); if (!L) continue;
     for (const t of L) {
       if (seen.has(t)) continue; seen.add(t);
       _ta.fromArray(H.T, t * 9); _tb.fromArray(H.T, t * 9 + 3); _tc.fromArray(H.T, t * 9 + 6); _tt.set(_ta, _tb, _tc).closestPointToPoint(_tp, _tq);
@@ -4094,14 +4106,14 @@ export async function makeCrew(lib, recipe, { far = false } = {}) {
   // the arms ease through that rather than jump with it; a pose set at once, update(0), is worn at once.) lib.armsOutOf
   const AO = lib.armsOutOf(R.suit), armQ = {}, rad = THREE.MathUtils.degToRad;
   const armsOf = (name) => (ARMS_KEEP.test(name) ? 0 : !ARMS_MOVE.test(name) ? AO.stand : typeof AO.move === 'number' ? AO.move : AO.move[name] != null ? +AO.move[name] : AO.stand);
-  const armsBy = Object.entries(person.actions).map(([name, a]) => [a, rad(armsOf(name))]);
+  const armsBy = Object.entries(person.actions).map(([name, a]) => [a, rad(armsOf(name)), ARMS_KEEP.test(name) ? 0 : 1]);          // (the last: does c.armsMore count there: radians further out, for somebody who wears something wide round the hips)
   const armsAny = armsBy.some((x) => x[1] !== 0);
   const _d = new THREE.Vector3(), _ax = new THREE.Vector3(), _q = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _rq = new THREE.Quaternion();
   let armsNow = rad(AO.stand);
   function armsOutApply(dt) {
     // (the clips playing, each by its weight: three's own, as the mixer has just mixed the bones)
     let sw = 0, sa = 0;
-    for (const [a, ang] of armsBy) { if (!a.enabled || !a.isScheduled()) continue; const w = a.getEffectiveWeight(); if (w > 0) { sw += w; sa += w * ang; } }
+    for (const [a, ang, wide] of armsBy) { if (!a.enabled || !a.isScheduled()) continue; const w = a.getEffectiveWeight(); if (w > 0) { sw += w; sa += w * (ang + wide * (c.armsMore || 0)); } }
     if (sw > 0) { const to = sa / sw, most = dt > 0 ? ARMS_RATE * dt : Infinity; armsNow += Math.max(-most, Math.min(most, to - armsNow)); }
     person.root.getWorldQuaternion(_rq);
     for (const [s, sg] of [['L', 1], ['R', -1]]) {
@@ -4132,7 +4144,7 @@ export async function makeCrew(lib, recipe, { far = false } = {}) {
     play: (name, o = {}) => person.play(name, { once: ONCE.has(name), ...o }),
     update(dt) {
       // (arms out: the clip's own turn back first, so the mixer, which writes only what changed, never stacks it)
-      if (armsAny) for (const s of ['L', 'R']) if (armQ[s]) bones['UpperArm' + s].quaternion.copy(armQ[s]);
+      if (armsAny || c.armsMore != null) for (const s of ['L', 'R']) if (armQ[s]) bones['UpperArm' + s].quaternion.copy(armQ[s]);
       person.update(dt);
       // each foot at its shin's end (see the top)
       person.root.updateMatrixWorld(true);
@@ -4143,7 +4155,7 @@ export async function makeCrew(lib, recipe, { far = false } = {}) {
         f.position.copy(f.parent.worldToLocal(A));
       }
       person.root.updateMatrixWorld(true);
-      if (armsAny) armsOutApply(dt);
+      if (armsAny || c.armsMore != null) armsOutApply(dt);
       if (visor) visor.userData.visor.vsTime.value += dt;
       if (gaze) gaze.update(dt);
       // (EYELIDS THAT CLOSE: blinking now and then while awake, shut while asleep)

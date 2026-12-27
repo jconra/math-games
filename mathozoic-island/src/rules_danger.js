@@ -17,7 +17,7 @@ export const DANGER = {
   // ---- down, and awake again ----
   down: { knees: 0.7, side: 1.5, shut: 1.3, dark: 1.2, open: 2.2, wake: 50, hours: 3, food: 30 },          // (seconds down to your knees and on your side; the picture closing, dark, and open again; health on waking; hours gone by; food and water are never less than this then)
   // what is raw lies in the pack where you fell; tools, weapons, food and drink stay with you, and of the rest these too
-  stays: ['arrow', 'round', 'saddle', 'bigsaddle'], pack: { reach: 1.9, light: 26, tall: 0.52 },
+  stays: ['arrow', 'round', 'saddle', 'bigsaddle', 'bonehelmet', 'bonechest', 'bonebracers', 'bonekilt'], pack: { reach: 1.9, light: 26, tall: 0.52 },
   // where the cot stands in the control room (the lab's plan: under the window, its foot free of the way to the door), how it is turned, how long it is, how high on it you lie (shares of its height)
   cot: { at: [-0.97, 7.14], turn: Math.PI / 2, long: 1.88, lies: 1, beside: [-0.8, -0.3] },          // (beside: across the room (the lab's plan), from where you stand at the cot to where you stand at the console, which the cot reaches in front of: there the console's sign goes first, `cotLast`)
   // your partner, hurt: under this they sit down; helped up they have so much
