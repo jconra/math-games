@@ -48,6 +48,8 @@ import { makeFencing } from './fencing.js?v=5';
 import { makeBuilt } from './built.js?v=1';
 import { touches } from './footprint.js?v=1';
 import { makeTaming } from './taming.js?v=1';
+import { makeNests } from './nests.js?v=1';
+import { makeNestwork } from './nestwork.js?v=1';
 import { makeMouth } from './mouthto.js?v=1';
 import { makeTameWork } from './tamework.js?v=1';
 import { herdSteps, nearOf } from './firstsight.js?v=4';
@@ -126,7 +128,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   function onMsg(m) {
     if (m.type === 'world') {
       if (m.clock) setClock(m.clock.daySecs / 60, m.clock.dpy);
-      S = m.settings; T = m.table; fencing.began(); building.began(); taming.began();
+      S = m.settings; T = m.table; fencing.began(); building.began(); taming.began(); nesting.began();
       if (engineHere && until !== null) setTimeout(() => { engineHere.sim.runTo(startTick); post({ type: 'pause', on: true }); }, 0);
       // (round eleven: each kind's grown length the engine's own, from the real sizes: animals.js kindLen)
       // (round sixteen: each species' own, with "Each species lives by its own weight and speed": animals.js formLen, its species' real length)
@@ -137,7 +139,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
       sound.setReach(T.callReach);   // (DINO SOUND 3: a hurt cry carries as far as the animal's call)
     } else if (m.type === 'groups') { st.big = m.big; st.groups = m.groups;
     } else if (m.type === 'frame') {
-      taming.told(m.folk, m.tick);
+      taming.told(m.folk, m.tick); nesting.told(m.folk);
       const tick0 = st.tick;
       // (DINO SOUND 1: the calls made since the last frame, for the lab's sound: sound.js decides which are heard)
       if (m.calls && m.calls.length) sound.heard(m.calls, { speed: filmT != null ? 1 : m.speed, jumped: (m.tick - tick0) * TICK, now: soundNow(), place: spotOf });
@@ -161,7 +163,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const at = (b, o, t) => { const p = tracks.at(b, o, t); return [p[0] - L.world / 2, p[1] - L.world / 2]; };
   // (a run from its beginning: at the hour asked for, if one was; `s`: other settings, for another run)
   let herd = null;          // (where the run's herd is set down as it begins, if a page asked for a first sight: findHerd)
-  function run(s = S) { S = s; if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; if (herd) S.world.first = { kind: herd.kind, spots: herd.spots }; if (herd && asked.around !== false) S.world.near = nearOf({ ...clearing, heading: asked.heading }, asked.around); else delete S.world.near; { const up = [...(fencing.starts() || []), ...building.starts()]; if (up.length) S.world.fence = up; else delete S.world.fence; } { const T0 = taming.starts(); delete S.world.tameAt; if (T0) { S.world.tame = T0; if (hour != null && startTick > 0) S.world.tameAt = startTick; } else delete S.world.tame; } waiting = hour != null; until = waiting ? startTick : null; if (waiting && !engineHere) post({ type: 'to', tick: startTick }); post({ type: 'start', settings: S }); post({ type: 'speed', v: st.want }); post({ type: 'pause', on: waiting || wantPaused }); }
+  function run(s = S) { S = s; if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; if (herd) S.world.first = { kind: herd.kind, spots: herd.spots }; if (herd && asked.around !== false) S.world.near = nearOf({ ...clearing, heading: asked.heading }, asked.around); else delete S.world.near; { const up = [...(fencing.starts() || []), ...building.starts()]; if (up.length) S.world.fence = up; else delete S.world.fence; } nesting.starts(); { const T0 = taming.starts(); delete S.world.tameAt; if (T0) { S.world.tame = T0; if (hour != null && startTick > 0) S.world.tameAt = startTick; } else delete S.world.tame; } waiting = hour != null; until = waiting ? startTick : null; if (waiting && !engineHere) post({ type: 'to', tick: startTick }); post({ type: 'start', settings: S }); post({ type: 'speed', v: st.want }); post({ type: 'pause', on: waiting || wantPaused }); }
 
   // ---- the sound (sound.js): every land animal's call and warning, from where it is called, louder the nearer the camera ----
   const sound = makeDinoSound({ kinds: SPECIES.map((sp) => sp.id) });
@@ -236,14 +238,17 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     const { makeFencework } = await import('./fencework.js?v=5'); while (!plants) await nextFrame(); const B = dials.BUILT, w = makeFencework({ L, land, group, flora: plants.flora, fine: B.fenceFine.step, full: B.fenceFull.value, ground: D.ground.value, tier: D.soil.value });
     if (isle.ready) await Promise.all(w.sample().map((m) => renderer.compileAsync(m, camera, scene))); return w; } });
   // (what is built at the base: built.js, isle.build. Solid as the fence's pieces are and told to the simulation with them; in the same lump; its look is the page's own)
-  const building = makeBuilt({ L, saved: saved && !store.refused ? saved.built : null, clearing, near: (x, z, r) => near(x, z, r), heightAt, waterDepthAt, post: (m) => post(m), plants: () => plants });
+  const building = makeBuilt({ L, saved: saved && !store.refused ? saved.built : null, clearing, near: (x, z, r) => near(x, z, r), heightAt, waterDepthAt, post: (m) => post(m), plants: () => plants, also: () => nesting.places().map((q, i) => ({ id: 'nest' + i, x: q.x, z: q.z, turn: 0, w: q.r * 1.7, d: q.r * 1.7, round: true })) });
   // (slice 5, a plant eater fed until it trusts you: taming.js. In the same lump; an island from before it has none)
   const taming = makeTaming({ L, SPECIES, nameOf: (a) => (a.form ? formName(a.form) : a.sp.name), saved: saved && !store.refused ? saved.tame : null, heightAt, post: (m) => post(m), bodyOf: (id) => bodies.get(id) || null, mouth: makeMouth(stance), work: makeTameWork({ group, heightAt, say: onTrouble }) });
+  // (the nests, the eggs in them, and what hatches: nests.js, isle.nests; the simulation's part is labs/ecosystem-rt/eggs.js)
+  const nesting = makeNests({ L, SPECIES, saved: saved && !store.refused ? saved.nests : null, heightAt, post: (m) => post(m), wake: () => taming.wake(), mums: () => taming.api.list().filter((m) => m.mum), nameOf: (kind, form = 0) => { const s = SPECIES.find((q) => q.id === kind); return s.forms ? formName(s.forms[form][0]) : s.name; }, dayNow: () => store.now, changed: () => { if (plants) building.clear(); }, work: makeNestwork({ group, heightAt }),
+    land: { heightAt: (x, z) => L.heightAt(x, z), depthAt: waterDepthAt, sea: L.sea ?? 0, half: L.world / 2, lab: clearing || { x: 0, z: 0 }, around: (x, z, r) => near(x, z, r), ready: () => !!(plants && boulders) } });
   const lying = Lying ? Lying.makeLying({ L, land, group, renderer, store, heightAt, options: loose === true ? {} : loose, fences: (x, z, r) => fencing.near(x, z, r), onTrouble }) : null;
   if (lying) lying.api.bar((x, z, r) => building.api.list().some((b) => touches(b, { x, z, r, heading: 0, half: 0 })));          // (nor does a stick come back inside a building)
   // (the run's way to the hour asked for is not time spent here: the first moment it is there is where the counting begins)
   function islandDays(t) { if (hour != null && t < startTick) clockTop = null; else if (clockTop === null || waiting || until !== null || t < clockTop - TPD) clockTop = t; else if (t > clockTop) { store.tick((t - clockTop) / TPD); clockTop = t; } }
-  const readyPlants = (p) => { p.setOn(VIEW.plants); p.setGrass(VIEW.grass); plants = p; felled = makeFelled({ L, plants, group, renderer, store, heightAt, onTrouble }); felled.held = fencing.covers; fencing.clears(true); felled.wants(); berries = gather ? makeBerries({ plants, store, G: felled.G }) : { pick: () => null, update() {}, *ahead() {} }; if (lying) lying.plants(p.planted); if (building.any) building.clear(); };
+  const readyPlants = (p) => { p.setOn(VIEW.plants); p.setGrass(VIEW.grass); plants = p; felled = makeFelled({ L, plants, group, renderer, store, heightAt, onTrouble }); felled.held = fencing.covers; fencing.clears(true); felled.wants(); berries = gather ? makeBerries({ plants, store, G: felled.G }) : { pick: () => null, update() {}, *ahead() {} }; if (lying) lying.plants(p.planted); if (building.any || nesting.any) building.clear(); };
   const makeBoulderSteps = () => boulderSteps({ L, land, group, flora: plants.flora, store, heightAt, bits: () => felled && felled.bits, seen: D.boulders.value, tier: D.soil.value, ground: D.ground.value });
   // (the first sight: when the plants are in, where a herd can be seen past them from the door; only then does the run begin)
   const asked = firstSight && clearing ? firstSight : null, findHerd = async () => { const h = asked.heading; herd = await work(herdSteps({ L, planted: plants.planted, ground, door: { x: clearing.x + Math.sin(h) * asked.out, z: clearing.z + Math.cos(h) * asked.out, y: clearing.y, heading: h } })); if (start) run(); };
@@ -386,6 +391,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     const watch = D.looks.value; if (watch && clipInfo) { notice.people(filmT == null && st.speed > 10 ? NOBODY : persons, simDt); notice.before(simDt, items, crowd.drivers, watch); }
     const pose = crowd.step(simDt, !clipInfo ? [] : items.filter((a) => a.model).map((a) => (a.shore ? { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, shore: a.shore } : a.swim ? { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, swim: true, turn: a.swim.turn, surf: a.swim.surf, dive: a.swim.dive, hit: a.swim.hit, bite: a.swim.bite }
       : { id: a.id, kind: a.sp.id, model: a.model, state: a.pose, mood: a.mood, v: a.v, x: a.x, z: a.z, s: a.scale, hurt: a.hurt, fly: a.fly })));
+    taming.posed(pose);
     // (one lying low is down on its belly and awake, where the driver has it asleep)
     for (const a of items) if (a.model && !a.fly && !a.swim && !a.shore) { const p = pose.get(a.id); if (p) pose.set(a.id, lieLow.step(a.id, a.low && a.pose === RESTING, a.model, p, simDt)); }
     if (watch) notice.after(pose, simDt);
@@ -470,7 +476,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
       if (!c.sea) stance.dead(c.rec.body, t * TICK, (t - c.from) * TICK / dur);
     }
     dots.end(); if (marks) marks.end(); if (flats) flats.end();
-    drawNests();
+    drawNests(); nesting.update(dt, camera, persons);
     // the light, the sky, the ground, the plants
     applyLight(t, shade || shadeRound(eye)); sky.update(camera, dt);
     seaLook.update(eye, Math.min(1, (lightK.r + lightK.g + lightK.b) / 3 / 1.4), scene.fog, { renderer, dt, dir: sunWay.copy(sun.position).sub(sun.target.position).normalize(), sun, hemi });
@@ -531,7 +537,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     const animals = [];
     for (const a of items) {
       if (Math.hypot(a.x - x, a.z - z) > r + a.len / 2) continue; const [half, br] = capsuleOf(a.len, a.sp.shape.body), rec = bodies.get(a.id), yaw = rec && rec.yaw != null ? rec.yaw : Math.PI / 2 - a.h;
-      animals.push({ id: a.id, kind: a.sp.id, name: a.form ? formName(a.form) : a.sp.name, x: a.x, y: a.y, z: a.z, heading: yaw, long: a.len, wide: 2 * br, half, doing: DOING[a.state], speed: a.v, young: a.young, swims: !!a.swim, meat: !!a.sp.meat, air: a.fly ? Math.max(0, a.y - ground(a.x, a.z)) : 0 });
+      animals.push({ id: a.id, kind: a.sp.id, name: a.form ? formName(a.form) : a.sp.name, x: a.x, y: a.y, z: a.z, heading: yaw, long: a.len, wide: 2 * br, half, doing: DOING[a.state], speed: a.v, young: a.young, swims: !!a.swim, meat: !!a.sp.meat, led: !!a.led, air: a.fly ? Math.max(0, a.y - ground(a.x, a.z)) : 0 });
     }
     if (only === 'animals') return { animals };
     // (the boulders as they are drawn: { id, x, z, r, heading, half, height, top, low, size }; and the pieces of one that was split, till they are taken away)
@@ -540,7 +546,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     // (the berry bushes, and whether each carries ripe berries now; a person walks through a bush)
     const bushes = plants ? plants.bushesNear(x, z, r).map(({ n, ...b }) => ({ id: bushId(n), ...b, berries: store.laden(n) })) : [];
     // (and the pieces of the fences that stand (fence.js bars): { id, x, z, r, heading, half, top, gate, open }; an open gate's posts and its leaf each by itself)
-    return { animals, trunks, boulders: stones, pieces, stumps, fallen, bushes, fences: fencing.near(x, z, r), built: building.near(x, z, r), ...(lying ? { loose: lying.near(x, z, r) } : {}) };
+    return { animals, trunks, boulders: stones, pieces, stumps, fallen, bushes, fences: fencing.near(x, z, r), built: building.near(x, z, r), nests: nesting.near(x, z, r), ...(lying ? { loose: lying.near(x, z, r) } : {}) };
   }
   // FELL A TREE (its id from near(), one with wood: true) the way [dx, dz] (any length): the very tree that stands there tips over, strikes the
   // ground and comes to rest, and its stump stays. -> null (no such tree standing, or not one that gives wood), or what becomes of it:
@@ -622,18 +628,18 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   loaded.catch((e) => onTrouble(e.message || String(e)));
 
   const isle = {
-    group, scene, sun, hemi, L, loaded, frame, people(list) { persons = list || NOBODY; }, near, nearFor, fell, clearFallen, pick, split, take, loose: lying && lying.api, fence: fencing.api, build: building.api, tame: taming.api, saved: () => ({ ...store.saved(), ...fencing.saved(), ...building.saved(), ...taming.saved() }), far: FAR, heightAt, waterDepthAt, waterAt, ground, seabed, waterOver, clearing: L.clearing || null, dials, setTier,
+    group, scene, sun, hemi, L, loaded, frame, people(list) { persons = list || NOBODY; }, near, nearFor, fell, clearFallen, pick, split, take, loose: lying && lying.api, fence: fencing.api, build: building.api, tame: taming.api, nests: nesting.api, saved: () => ({ ...store.saved(), ...fencing.saved(), ...building.saved(), ...taming.saved(), ...nesting.saved() }), far: FAR, heightAt, waterDepthAt, waterAt, ground, seabed, waterOver, clearing: L.clearing || null, dials, setTier,
     get exposure() { return DL.exposure; }, get hour() { return hourAt(simNow()); }, get daylight() { return DL; }, show(on) { group.visible = on; },
     get paused() { return st.paused; }, pause(on) { wantPaused = st.paused = on; if (!waiting) post({ type: 'pause', on }); }, get speed() { return st.want; }, setSpeed(v) { st.want = v; st.speed = v; post({ type: 'speed', v }); },
     sound, get ready() { return !!(models && flats && plants && st.buf && until === null); },
     // (for the lab's page and the rigs)
-    run, post, st, land, sky, seaLook, crowd, bodies, tierOf, drawn, counts, young, nowDoing, swimmers, simNow, at, adultLen, get plants() { return plants; }, get felled() { return felled; }, get berries() { return berries; }, get boulders() { return boulders; }, get fencing() { return fencing; }, get taming() { return taming; }, get models() { return models; }, get flats() { return flats; }, get settings() { return S; }, get stats() { return stats; }, get landTris() { return landTris; }, get plantStats() { return pStats; }, get engine() { return engineHere; }, get herd() { return herd; }, get pose() { return lastPose; }, set fixedHour(v) { fixedHour = v; },
+    run, post, st, land, sky, seaLook, crowd, bodies, tierOf, drawn, counts, young, nowDoing, swimmers, simNow, at, adultLen, get plants() { return plants; }, get felled() { return felled; }, get berries() { return berries; }, get boulders() { return boulders; }, get fencing() { return fencing; }, get taming() { return taming; }, get nesting() { return nesting; }, get models() { return models; }, get flats() { return flats; }, get settings() { return S; }, get stats() { return stats; }, get landTris() { return landTris; }, get plantStats() { return pStats; }, get engine() { return engineHere; }, get herd() { return herd; }, get pose() { return lastPose; }, set fixedHour(v) { fixedHour = v; },
     // (films: the run and the drawing stepped together. film(on); before each frame filmStep(dt); skip(secs) of the run)
     get filming() { return filmT != null; },
     film(on) { if (on) { filmT = simNow() + FILM_LAG; post({ type: 'pause', on: true }); } else filmT = null; },
     filmStep(dt) { if (filmT == null) return; filmT += dt / TICK; if (engineHere) { const sim = engineHere.sim; if (sim.tick < Math.floor(filmT)) { sim.runTo(Math.floor(filmT)); post({ type: 'pause', on: true }); } } },
     skip(secs) { if (engineHere) { const sim = engineHere.sim; sim.runTo(sim.tick + Math.round(secs / TICK)); if (filmT != null) filmT = sim.tick; post({ type: 'pause', on: st.paused || filmT != null }); } },
-    dispose() { for (const off of offs) off(); fencing.dispose(); if (lying) lying.dispose(); taming.dispose(); },
+    dispose() { for (const off of offs) off(); fencing.dispose(); if (lying) lying.dispose(); taming.dispose(); nesting.dispose(); },
   };
   if (start && !asked) run(); else if (start && worker && hour != null) post({ type: 'land' });          // (the run has to wait for the plants: its worker reads the land meanwhile)
   return isle;
