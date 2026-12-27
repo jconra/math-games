@@ -14,7 +14,7 @@
 //   T.beyond(from, dir, want)   his own, standing so close behind him that the view would be in it (or right at its far side), where nothing of it is to be seen: metres to beyond it instead, from where all of it is in the
 //                               picture and he through it; `want` where there is none, or it is longer than that is good for (SEEN.far)
 //   T.front(B)                  its head and neck as solid things: [{ x, z, r, heading, half, from, top }], from and top the heights of its lower and its upper side
-export const SEEN = { left: 0.2, mine: [0.62, 0.7] /* of one that is his own: so much is always left, and what is right before the eye goes only so far */, secs: 0.25, room: 0.16, keep: 0.14, inside: 0.22, stop: 0.55, near: [0.4, 0.95], over: 0.55, under: 0.45, off: 0.42, least: 1.25, clear: 1, far: 7.5, holds: 0.3 /* (he climbs up its side: he is no more hidden by it than that) */ };
+export const SEEN = { left: 0.2, mine: [0.7, 0.7] /* of one that is his own: so much is always left, and what is right before the eye goes only so far */, secs: 0.25, room: 0.16, keep: 0.14, inside: 0.22, stop: 0.55, near: [0.4, 0.95], over: 0.55, under: 0.45, off: 0.42, least: 1.25, clear: 1, far: 7.5, holds: 0.3 /* (he climbs up its side: he is no more hidden by it than that) */ };
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
 // ---- its body ----
