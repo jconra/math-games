@@ -1,7 +1,7 @@
 // Your partner at work, a long time (src/jobs.js, going.js), on made-up ground with a made-up island: they bring what was asked for, again and again, through the gate; they never walk on the spot, never stand still for
 // long with work to do, never go through a trunk or a fence; they build what is planned; and they run home from a hunter and go back to it.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { makeJobs } from '../src/jobs.js?v=1'; import { berriesOf } from '../src/reach.js?v=10'; import { ORDERS as R } from '../src/rules_orders.js?v=1'; import { store, add, count } from '../../labs/holo-ui/logic.js?v=7'; import { step, inside, BODY, things } from '../../labs/dino/walk.js?v=4'; import { toWorld } from '../../labs/dino/footprint.js?v=1';
+import { makeJobs } from '../src/jobs.js?v=1'; import { BUILDINGS } from '../src/rules_things.js?v=3'; import { makePlans } from '../src/plans.js?v=9'; import { makeFencing } from '../../labs/dino/fencing.js?v=5'; import { berriesOf } from '../src/reach.js?v=10'; import { ORDERS as R } from '../src/rules_orders.js?v=1'; import { store, add, count } from '../../labs/holo-ui/logic.js?v=7'; import { step, inside, BODY, things } from '../../labs/dino/walk.js?v=4'; import { toWorld } from '../../labs/dino/footprint.js?v=1';
 const rand = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 class V3 { constructor(x = 0, y = 0, z = 0) { this.set(x, y, z); } set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; } setY(y) { this.y = y; return this; } clone() { return new V3(this.x, this.y, this.z); } copy(v) { return this.set(v.x, v.y, v.z); } toArray() { return [this.x, this.y, this.z]; } }
 const bar = (p, open) => (open ? [] : [{ x: (p.a[0] + p.b[0]) / 2, z: (p.a[1] + p.b[1]) / 2, r: 0.12, heading: Math.atan2(p.b[0] - p.a[0], p.b[1] - p.a[1]), half: Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]) / 2 }]);
@@ -64,3 +64,41 @@ test('the page shut at any moment: every log cut is somewhere in what was saved,
 });
 test('told to wait, they are there when you come back; told to come, it is over at once', () => { const W = world(); W.J.start('wait', { at: [1, 18] }); W.me.pos.set(60, 0, 60); W.run(120); assert.ok(Math.hypot(W.partner.pos.x - 1, W.partner.pos.z - 18) < 1); assert.equal(W.J.doing, R.doing.wait); W.J.stop(); assert.equal(W.J.job, null); assert.equal(W.J.step(0.03, []), false); });
 test('kept, and gone on with: the job, how many are in, and what they carry', () => { const W = world(); W.J.start('gather', { of: wood, want: 40 }); W.run(150); const s = JSON.parse(JSON.stringify(W.J.plain())); assert.equal(s.job.kind, 'gather'); assert.equal(s.job.of, 'wood'); assert.equal(s.job.want, 40); assert.ok(s.job.n > 0 && s.job.n < 40, 'in: ' + s.job.n); const N = world({ logs: s.job.n }); for (const [id, n] of s.pack) add(N.J.pack, id, n); N.J.start('gather', { of: wood, want: s.job.want, n: s.job.n, left: s.job.left }); N.run(1500); assert.equal(count(N.C[0].box, 'wood'), 40); });
+// ── the second review's finds ──
+const show = (s) => Object.fromEntries(s.slots.filter(Boolean).map((q) => [q.id, q.n])), total = (W, id) => W.C.reduce((n, c) => n + count(c.box, id), 0) + count(W.J.pack, id) + count(W.inv, id) + W.heaps.filter((h) => h.id === id).reduce((n, h) => n + h.n, 0);
+function house(kind, boxes) {
+  const W = world({ crates: boxes.map((_, i) => [4 + i * 2, 21]), trees: 10 }), K = { of: BUILDINGS[kind].of, name: kind }, V = () => W.partner.pos.clone(), S = W.G.of.stations; boxes.forEach((o, i) => { for (const k in o) add(W.C[i].box, k, o[k]); });
+  const b = { id: 'b9', x: -6, z: 22, y: 0, turn: 0, w: BUILDINGS[kind].foot[0], d: BUILDINGS[kind].foot[1], tall: 1, built: false, K, put: {}, air: 0, seen: 0, to: (x, y, z, v) => (v || V()).set(-6 + x, y, 22 + z) }; S.recs = new Map([['b9', b]]); S.full = (q) => Object.entries(q.K.of).every(([i, n]) => (q.put[i] || 0) >= n); W.J.start('build'); W.run(400); return { W, b };
+}
+test('a building whose things do not go into one load, or lie in two crates: they bring what they can and come again, till all of it is there', () => {
+  for (const [kind, boxes] of [['smelter', [{ rock: 8, wood: 10 }]], ['smelter', [{ rock: 15, wood: 10 }]], ['crate', [{ wood: 20 }, { rope: 5 }]], ['bench', [{ wood: 20, stone: 10 }, { rope: 5 }]], ['bench', [{ wood: 20, stone: 10, rope: 5 }]]]) { const { W, b } = house(kind, boxes); assert.deepEqual(b.put, BUILDINGS[kind].of, kind + ' ' + JSON.stringify(boxes)); assert.deepEqual(W.ended, ['built']); }
+});
+test('their hands full of big stones, and asked for something else: those go into the crate first, and nothing they pick up is lost', () => {
+  for (const [id, of] of [['stone', R.gathers.find((g) => g.id === 'stone')], ['wood', wood]]) for (const crates of [[[4, 21]], []]) { const W = world({ trees: 60, crates }); for (let i = 0; i < 40; i++) W.L.push({ id: 's' + i, kind: 'stone', x: 20 + (i % 8) * 2, z: 20 + Math.floor(i / 8) * 2, y: 0 }); add(W.J.pack, 'rock', 8); W.J.start('gather', { of, want: 20 }); W.run(900);
+    assert.deepEqual(W.ended, ['enough'], id); assert.equal(total(W, 'rock'), 8, 'the big stones'); assert.ok(total(W, id) >= 20, id + ' ' + total(W, id)); if (id === 'stone') assert.equal(total(W, 'stone') + W.L.filter((q) => q.kind === 'stone').length, 40, 'every stone is somewhere'); if (crates.length) assert.equal(count(W.C[0].box, 'rock'), 8); }
+});
+test('no room for a single one, and nothing to put away: they say so, and do not stoop for ever', () => {
+  const W = world({ trees: 0 }); for (let i = 0; i < 10; i++) W.L.push({ id: 's' + i, kind: 'stone', x: 20 + i, z: 20, y: 0 }); add(W.J.pack, 'berries', 1e4); W.J.start('gather', { of: R.gathers.find((g) => g.id === 'stone'), want: 5 }); W.run(300); assert.equal(W.ended.length, 1); assert.equal(W.L.length, 10);
+});
+test('a wall of logs turned to stone: the old logs go into the crate on the way, and it is done to the end', () => {
+  const W = world({ planned: [...Array(12)].map((_, i) => [[-12 + i * 2, 30], [-10 + i * 2, 30]]), trees: 10, crates: [[4, 21], [8, 21]] }); for (const c of W.C) add(c.box, 'rock', 16); add(W.C[0].box, 'rock', 0); for (const p of W.P) { p.built = true; p.to = 'stone'; } W.G.base.plans.cost = () => ({ id: 'rock', n: 2 }); W.G.base.plans.build = (Q, n) => { const p = Q.pieces[n]; if (!p.to) return false; p.to = null; return { back: { wood: 3 } }; };
+  let extra = 0; W.J.start('build'); W.run(900, () => { if (W.J.job?.state === 'sheds') extra++; }); assert.equal(extra, 0, 'no walk of its own for it: they put them down where they fetch the stones'); assert.equal(W.P.filter((p) => !p.to).length, 12); assert.deepEqual(W.ended, ['built']); assert.equal(total(W, 'wood'), 36); assert.equal(total(W, 'rock'), 8);
+});
+function changed(when, act) {
+  const I = makeFencing({ L: { world: 4000 }, saved: null, clearing: { x: 0, z: 0, r: 12.5, door: [0, 17] }, near: () => ({ trunks: [], boulders: [], pieces: [], fallen: [], stumps: [] }), heightAt: () => 0, waterDepthAt: () => 0, post() {}, draw: async () => ({ recs: new Map(), stand() {}, fall() {}, swing() {}, setFine() {}, setFull() {} }) });
+  const P = makePlans({ fence: I.api, lab: { x: 0, z: 0, r: 12.5, door: [0, 17] } }), W = world({ trees: 0, logs: 36 }); P.choose('palisade'); P.click([-6, 30]); P.click([0, 30]); P.leave(); W.G.base.plans = P; W.J.start('build'); let done = false; W.run(200, () => { if (!done && W.J.job?.state === when) { done = true; act(P); } }); assert.ok(done, when);
+  return { W, P, stands: I.api.runs().map((id) => I.api.run(id)).flatMap((r) => r.pieces.filter((p) => p.built)) };
+}
+test('the plan changed while they are on their way to a piece, or its logs in the air: undone or cleared, nothing goes up, nothing breaks, and the logs are theirs again', () => {
+  for (const when of ['walks', 'lays']) for (const act of [(P) => P.undo(), (P) => { P.undo(); P.undo(); }, (P) => P.clear()]) { const { W, stands } = changed(when, act); assert.equal(stands.length, 0, when); assert.equal(total(W, 'wood'), 36, when); }
+});
+test('another make chosen for it meanwhile: they do not pay for the one and put up the other', () => {
+  for (const when of ['walks', 'lays']) { const { W, stands } = changed(when, (P) => { P.runs[0].look = 'stone'; P.choose('stone'); }); assert.equal(total(W, 'wood'), 36 - 3 * stands.filter((p) => p.look === 'palisade').length, when); assert.equal(stands.filter((p) => p.look === 'stone').length, 0, 'no big stones were there to pay with'); }
+});
+test('let go of in the middle of the swings, and put somewhere else: they walk back to it', () => {
+  const W = world(); W.J.start('gather', { of: wood, want: 10 }); W.run(200, () => {}); const X = world(); X.J.start('gather', { of: wood, want: 10 }); for (let i = 0; i < 9000 && X.J.job.state !== 'work'; i++) { X.J.tick(1 / 30); X.J.step(1 / 30, []); } assert.equal(X.J.job.state, 'work'); X.J.breaks(); assert.equal(X.M.busy, false); assert.equal(X.J.job.state, 'pick'); X.partner.pos.set(0, 0, 15); let was = [0, 15], fast = 0; X.run(400, (t, dt) => { fast = Math.max(fast, Math.hypot(X.partner.pos.x - was[0], X.partner.pos.z - was[1]) / dt); was = [X.partner.pos.x, X.partner.pos.z]; }); assert.ok(fast < 3, 'never faster than a walk: ' + fast); assert.deepEqual(X.ended, ['enough']);
+});
+test('walked off a building\'s ground while they wait, or keep watch: they stay where they are now', () => {
+  const W = world({ trees: 0 }); W.J.start('wait', { at: [1, 18] }); W.run(2); W.partner.pos.set(5, 0, 18); W.J.moved(); W.run(20); assert.ok(Math.hypot(W.partner.pos.x - 5, W.partner.pos.z - 18) < 0.3, 'they went back');
+  const Y = world({ trees: 0 }); Y.J.start('watch'); Y.run(60); const p = Y.partner.pos, x = p.x, z = p.z; p.set(x + 2.5, 0, z + 1); Y.J.moved(); Y.run(20); assert.ok(Math.hypot(p.x - x - 2.5, p.z - z - 1) < 0.3, 'they went back to the old spot');
+});

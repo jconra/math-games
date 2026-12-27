@@ -231,6 +231,8 @@ function partnerStep(dt) {
   if (st === 'dark') { people.walk(dt, partner, null, 0, { face: opening.t > 0.9 ? face(partner, me.pos) : null, others }); people.heed(partner, opening.said || opening.t > 1.4 ? whoAt('you') : v1.copy(places.window.look)); return; }
   // (you lie on the cot, or are waking there: your partner stands by you, whatever else they would do in that room, danger.js)
   { const g = systems?.of.danger?.holds && gather.mate(dt); if (g) { stood4 = 0; turned = null; comes.forget(); inside.forget(); after.track(me.pos); people.walk(dt, partner, g.to, g.v, { face: g.face, others }); people.heed(partner, g.look); return; } }
+  // (hurt, they sit where they were struck till you help them up: no order, doorway or watching place moves them, danger.js)
+  if (st === 'out' && systems?.of.danger?.mate?.down) { stood4 = 0; turned = null; comes.forget(); inside.forget(); after.track(me.pos); people.walk(dt, partner, null, 0, { others }); people.heed(partner, whoAt('you')); return; }
   // (you, back in the control room: your partner comes in with you and stands clear of the door, so that it can be shut)
   const pp = planOf(partner.pos), mp = planOf(me.pos), byIt = ([x, z]) => Math.abs(x) < 1.2 && Math.abs(z - 10) < 1.4, inTheirWay = ([x, z]) => Math.abs(x) < 0.55 && z > 8.8, aside = st === 'out' ? afterYou.step(dt, { you: mp, wish, her: pp }) : null;
   ways.tight = (st === 'out' || st === 'door') && ((inRoom(me.pos) && Math.abs(pp[0]) < 3 && pp[1] < 12.2) || (byIt(mp) && byIt(pp)));
