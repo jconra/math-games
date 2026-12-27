@@ -266,7 +266,8 @@ One of the systems (`eggs.js`, `G.of.eggs`), over the island's nests (`labs/dino
 - **Adventure**: raptors come to the fence about every second night (`nights.js`), and always the first; before there is a fence they only stand off and call that night. They stop at the edge of the trees, go round, try it one at
   a time. A closed ring keeps them out; a gap or an open gate does not. Before dawn they go.
 - **Scary, as a new game's door opens for the first time** (`taken.js` when, where, which way it goes, how he swings: plain numbers; `takenview.js` what is seen of it): a Tyrannosaurus stands before the door with the head
-  researcher hung up in its front teeth by the back of his coat. It rumbles, its head comes round, it looks at you, and it strides off into the trees with him. Walk toward it and it goes sooner. It is the page's own, not the
+  researcher hung up in its front teeth by the back of his coat. It rumbles, its head comes round, it looks at you, and it strides off into the trees with him. You see it through your own eyes as the door
+  opens, and from behind you again a few steps on; the small map and the signs wait till it has gone (`K.quiet`). Walk toward it and it goes sooner. It is the page's own, not the
   simulation's, so it can hurt nobody; it is let go only out of sight. Once, and never from a save. The animals about the door have run off as you land and come back by themselves. `?at=out&scare=scary&boss=1` shows it.
 - **Scary**: that, and in a thunderstorm the big one (`bigone.js`): its steps are felt before it is seen, it goes round, leans on the wall (wood gives after `lean.wood` times, stone holds), and puts its head in where the ball cut the
   building open. It is not always the same one; its name is the one it has in the island's stories.

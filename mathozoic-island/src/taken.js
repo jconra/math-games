@@ -83,7 +83,7 @@ export function along(way, s, step = WAY.step) {
 // ── HE HANGS BY THE BACK OF HIS COAT ──
 // A weight on a line under the teeth, drawn after them wherever they go; and round that line he turns to and fro, back toward how the coat was taken (his back to the jaws). He works at it with his legs, which
 // is what never lets him hang still. long: the line to where his weight is, for the time of a swing; back, down: his weight from where he is held, in his own way of standing: he hangs leaning forward by that
-export const SWING = { long: 0.95, air: 1.5, back: 0.13, down: 0.52, twist: 3.4, turns: 0.7, kick: 1.6, wring: 0.95, wide: 0.3, stops: 30, chin: -0.1 };
+export const SWING = { long: 0.95, air: 1.5, back: 0.13, down: 0.52, twist: 3.4, turns: 0.7, kick: 1.6, wring: 0.95, wide: 0.2, stops: 60, chin: -0.1 };
 export function makeSwing(C = SWING) {
   const b = [0, -C.long, 0], v = [0, 0, 0], p = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, on: false }, S = { d: [0, -1, 0], yaw: 0, spin: 0, lean: Math.atan2(C.back, C.down), out: 0,
     // (h: where he is held, [x, y, z]; face: the way the jaws point; kicks: [ahead, across] how hard he works this moment, about -1..1, in the world)
