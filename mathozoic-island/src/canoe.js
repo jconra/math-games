@@ -38,7 +38,8 @@ export async function make(G) {
     seat(b) { const l = C.lies(land, { x: b.x, z: b.z, h: headed(b) }); return { y: l.y, low: 0.35 }; },
     at(b, obj) { const u = obj.userData.canoe; if (!u.pads) { u.pads = [paddle(1), paddle(2)]; u.tilt.add(...u.pads, lid()); } b.data.home ||= [+b.x.toFixed(2), +b.z.toFixed(2), +b.turn.toFixed(4)]; lay(b, at0(b)); for (const i of [0, 1]) set(u.pads[i], C.put(i ? 1 : -1), HULL.bench[i]); },
     use: (b) => begin(b), sign(b, T) { if (A) return false; T.text = 'Get in'; return T; }, gone(b) { if (A && A.b === b) drop(); }, empty: (b) => (A && A.b === b ? 'Get out first' : null),
-    step(b) { if (!A || A.b !== b) b.obj.visible = Math.hypot(b.x - camera.position.x, b.z - camera.position.z) < 500; },
+    // (a game opened again puts the two of you down where there is room, and may do it in the canoe: out of it, beside it)
+    step(b, dt) { if ((b.fresh = (b.fresh ?? 4) - dt) > 0 && !A) for (const P of [me, partner]) { const at = at0(b), [x, z] = C.own(at, P.pos.x, P.pos.z), s = x < 0 ? -1 : 1; if (Math.abs(x) > HULL.wide + 0.2 || Math.abs(z) > HULL.half + 0.15) continue; const p = [s, -s].map((k) => C.place(at, k * 1.15, clamp(z, -1.6, 1))).sort((a, c) => wet(a) - wet(c))[0]; P.place(V3().set(p[0], isle.heightAt(...p), p[1]), P.heading); } if (!A || A.b !== b) b.obj.visible = Math.hypot(b.x - camera.position.x, b.z - camera.position.z) < 500; },
   });
 
   // ── the places, while one is in your hand in the plan ── (as the water wheels' are found: wheels.js)
