@@ -25,7 +25,7 @@ import { STAND } from '../../pi-nebula/src/player.js';
 import { store, add, count, fits, toolsIn, paceOf, ITEMS } from '../../labs/holo-ui/logic.js?v=8';
 import { makeInventory, ownWrist } from '../../labs/holo-ui/inventory.js?v=10';
 import { makeBeam, fitHud, film } from '../../labs/holo-ui/beam.js?v=10';
-import { makeHungry } from '../../labs/holo-ui/hungry.js?v=7';
+import { makeHungry } from '../../labs/holo-ui/hungry.js?v=8';
 import { figureOf, toolMesh } from '../../labs/holo-ui/figure.js?v=3';
 import { solidMaterial } from '../../labs/holo-ui/items.js?v=5';
 import { Grip } from '../../labs/holo-ui/grip.js?v=4';
@@ -33,10 +33,10 @@ import { Panel } from '../../labs/holo-ui/holo.js?v=5';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { RULES } from './rules.js?v=10';
 import { makeNeeds, slowed, gait } from './needs.js?v=1';
-import { makeGround } from './ground.js?v=6';
+import { makeGround } from './ground.js?v=7';
 import { makeShade } from './light.js?v=3';
 // (picking up and making: the sticks and vines are things of the pack, and the axe looks as it is made, from before the pack is opened: parts.js, made.js)
-import './made.js?v=4';
+import './made.js?v=5';
 
 // how each kind goes up: metres round each place it lifts from, how long n of them take, and how big its lights are
 export const GOES = {
@@ -84,7 +84,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
   // a word of light in the corner
   let say = '', sayFor = 0, wasOpen = false, said = null, lifted = -1, fullIn = 0, wordW = 260; const word = new Panel({ s: 1, w: 260, h: 30, depth: false, order: 74, draw: (g) => { const w = widthOf(say, 14); film(g, 16 + w / 2, 17, w, 26, A.film); write(g, say, 16, 22, 14, { colour: '#ffffff' }); } }); word.speed = 6; hud.add(word.group);
   // and a line of it under the bar, in the middle, larger: which key opens what you carry
-  let key = '', keyFor = 0, keyW = 300; const tell = new Panel({ s: 1, w: 300, h: 34, depth: false, order: 73, draw: (g) => { film(g, keyW / 2, 17, keyW - 60, 30, A.film + 0.12); write(g, key, keyW / 2, 23, 17, { align: 'center', colour: '#ffffff', weight: 1.05 }); } }); tell.speed = 6; hud.add(tell.group);
+  let key = '', keyFor = 0, keyW = 300, during = null; const tell = new Panel({ s: 1, w: 300, h: 34, depth: false, order: 73, draw: (g) => { film(g, keyW / 2, 17, keyW - 60, 30, A.film + 0.12); write(g, key, keyW / 2, 23, 17, { align: 'center', colour: '#ffffff', weight: 1.05 }); } }); tell.speed = 6; hud.add(tell.group);
 
   function take(id, n, from, more = {}) {
     const g = GOES[id] || GOES.other, k = fits(inv, id, n, beam.onWay); if (k > 0) beam.send({ id, n: k, from: placesOf(from), spread: more.spread || g.spread, secs: more.secs ?? Math.min(MOST, g.secs(k)), size: g.size, onRun: more.onRun, done: more.done, onLift: (i, of) => { if (A.t - lifted >= 0.12) { lifted = A.t; play('lifts'); } more.onLift?.(i, of); } });
@@ -98,7 +98,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
   let veil = 1;          // (what goes up the beam while the pack is open goes on, but the bar over it is put by: it lay over the names on the panels, which say the same)
   let shownKey = false, heavy = false; const TELLS = 5.5;
   function hint(isFull = false) {
-    shownKey = true; if (own.open) return; key = (input.touch ? 'Tap the bag to ' : 'Press I to ') + (isFull ? 'drop something' : 'open what you carry'); keyFor = TELLS; const w = Math.ceil(widthOf(key, 17)) + 64; if (w !== keyW) { keyW = w; tell.size(w, 34); stand(); } tell.dirty = true; tell.show(true);
+    shownKey = true; if (own.open) return; key = (input.touch ? 'Tap the bag to ' : 'Press I to ') + (isFull ? 'drop something' : 'open what you carry'); keyFor = TELLS; during = null; const w = Math.ceil(widthOf(key, 17)) + 64; if (w !== keyW) { keyW = w; tell.size(w, 34); stand(); } tell.dirty = true; tell.show(true);
     if (input.touch && typeof document !== 'undefined') document.getElementById('bag')?.animate?.([{ boxShadow: '0 0 0 0 rgba(150, 220, 255, 0.95)' }, { boxShadow: '0 0 0 18px rgba(150, 220, 255, 0)' }], { duration: 1100, iterations: Math.round(TELLS / 1.1) });
   }
   // (the heaviest thing in the pack, tools left out: what there is to put down first)
@@ -115,7 +115,8 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
     // (the word's sheet grows to a longer line, its left end where it was)
     word(text, secs = 1.8) { say = text; sayFor = secs; const w = Math.max(260, Math.ceil(widthOf(text, 14)) + 34); if (w !== wordW) { wordW = w; word.size(w, 30); stand(); } word.dirty = true; word.show(true); },
     // (the line under the bar said for something else that wants a key: craft.js, once all the parts of an axe are in the pack; null: it has been done)
-    tell(text) { if (!text) { keyFor = 0; tell.show(false); return; } key = text; keyFor = 5.5; const w = Math.ceil(widthOf(key, 17)) + 64; if (w !== keyW) { keyW = w; tell.size(w, 34); stand(); } tell.dirty = true; tell.show(true); },
+    // (while: it belongs to something that goes on, as a ride does: it shows while that says so, though your hands are busy with it, and is gone with it)
+    tell(text, { while: goes = null } = {}) { during = goes; if (!text) { keyFor = 0; tell.show(false); return; } key = text; keyFor = 5.5; const w = Math.ceil(widthOf(key, 17)) + 64; if (w !== keyW) { keyW = w; tell.size(w, 34); stand(); } tell.dirty = true; tell.show(true); },
     // (straight into the pack, nothing shown: ?give=)
     give(id, n) { const k = add(inv, id, fits(inv, id, n, beam.onWay)); told(); return k; },
     show(on) { if (on && !S.on) return; own.show(on); },
@@ -135,7 +136,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
       A.t += dt; grip.after(dt, me.speed); if (hour != null) needs.at(hour);
       if (rules.hungry.over === 'partner' && mate) { over.set(mate.x, mate.y + 1.95, mate.z); lintel.set(mate.x, mate.y + 1.8, mate.z); }
       const far = Math.hypot(over.x - me.pos.x, over.z - me.pos.z); hungry.place(camera, A.H, { at: over, lift: 0.12, bob: 0.012 * Math.sin(A.t * 0.9) }); hungry.update(dt, { food: vital.food, on: sign && rules.hungry.over !== 'none' && far < rules.hungry.from && !own.open, at: lintel });
-      if (own.open !== wasOpen) { wasOpen = own.open; if (wasOpen) { shownKey = true; keyFor = 0; tell.show(false); if (heavy) own.choose(heaviest()); heavy = false; } play(wasOpen ? 'inventory opens' : 'inventory shuts'); } own.update(dt, camera); veil += ((own.open ? 0 : 1) - veil) * (1 - Math.exp(-dt * 11)); beam.bar.alpha = veil; beam.update(dt, camera); beam.say.u.uAlpha.value *= veil; if (A.touch !== !!input.touch) { A.touch = !!input.touch; own.dirty(); } const j = beam.job; if (j && j.said && j !== said) { said = j; play('beam lands'); if (j.then) fullIn = 1.45; else if (!shownKey) hint(); } if (fullIn > 0 && (fullIn -= dt) <= 0) { play('full'); hint(true); } ground.update(me, beam.busy); if (sayFor > 0 && (sayFor -= dt) <= 0) word.show(false); word.update(dt); if (keyFor > 0) { const on = C.numbers && !C.hush; /* (not over a question or the count of blows: it waits till they have gone) */ if (on) keyFor -= dt; if (keyFor <= 0) tell.show(false); else if (on !== tell.want > 0) tell.show(on); } tell.update(dt); mouse(); C.map?.update(dt);
+      if (own.open !== wasOpen) { wasOpen = own.open; if (wasOpen) { shownKey = true; keyFor = 0; tell.show(false); if (heavy) own.choose(heaviest()); heavy = false; } play(wasOpen ? 'inventory opens' : 'inventory shuts'); } own.update(dt, camera); veil += ((own.open ? 0 : 1) - veil) * (1 - Math.exp(-dt * 11)); beam.bar.alpha = veil; beam.update(dt, camera); beam.say.u.uAlpha.value *= veil; if (A.touch !== !!input.touch) { A.touch = !!input.touch; own.dirty(); } const j = beam.job; if (j && j.said && j !== said) { said = j; play('beam lands'); if (j.then) fullIn = 1.45; else if (!shownKey) hint(); } if (fullIn > 0 && (fullIn -= dt) <= 0) { play('full'); hint(true); } ground.update(me, beam.busy); if (sayFor > 0 && (sayFor -= dt) <= 0) word.show(false); word.update(dt); if (keyFor > 0) { const on = during ? during() : C.numbers && !C.hush; /* (not over a question or the count of blows: it waits till they have gone) */ if (during && !on) keyFor = 0; if (on) keyFor -= dt; if (keyFor <= 0) tell.show(false); else if (on !== tell.want > 0) tell.show(on); } tell.update(dt); mouse(); C.map?.update(dt);
     },
     // the light on what you hold and on what lies about: part, env as light.js partOf gives them for you
     light(part, o) { shade.set(part, o); const off = !view.bodyShown && !C.seen; if (metal.colorWrite === off) { metal.colorWrite = !off; metal.depthWrite = !off; } },

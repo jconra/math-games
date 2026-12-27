@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { askPlanting, shapeOf, pour, plantOne } from '../src/farmsum.js';
 import { FARM } from '../src/rules_farm.js';
 import { BUILDINGS, GOODS, FROM } from '../src/rules_things.js';
-import { ITEMS } from '../src/goods.js?v=4';
+import { ITEMS } from '../src/goods.js?v=5';
 import { berriesOf, axeAt, restOf } from '../src/reach.js';
 import { DAYS, SOWN, treeId } from '../../labs/dino/gather.js';
 import { BUSH } from '../../labs/dino/planted.js';

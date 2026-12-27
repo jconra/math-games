@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { Maker, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=5';
 import { real, round, stones } from './kinds.js?v=2';
 import { hisParts, lit } from './hisparts.js?v=1';
-import { DEFENCE, SIDES, sideOfLab, atDusk } from './rules_defence.js?v=1';
+import { DEFENCE, SIDES, sideOfLab, atDusk } from './rules_defence.js?v=2';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 // ── the light in the air itself ── a cone of it from a lens, thinning out: one draw, added on; stronger where rain or mist hangs in it. Along +z

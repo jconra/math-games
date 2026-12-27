@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { rowOf, past, glowAt, makeLamps, LAMP, LAMPS } from '../lamps.js?v=1';
+import { rowOf, past, glowAt, makeLamps, LAMP, LAMPS } from '../lamps.js?v=2';
 
 const lamp = { x: 0, y: 2.5, z: 0, reach: 20, power: 20 };
 const wall = (o = {}) => ({ x: 0, z: 5, r: 0.16, heading: Math.PI / 2, half: 6, top: 2, ...o });          // (five metres to +z, along x, its top half a metre under the lamp)

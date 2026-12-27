@@ -4,15 +4,15 @@
 //   lamps          the light at night that falls on things (labs/dino/lamps.js): lamps.put(id, { x, y, z, reach, power, colour, ... }), take(id): a muzzle flash, a torch in a hand
 //   dark()         how dark it is outside, 0 day to 1 night, a storm by day in between          on(fn) -> off     fn({ what: 'alarm', side, H }), ({ what: 'spark', id, piece }), ({ what: 'sonic', b, ids })
 //   live(piece)    is there power in the wire on that piece of fence          high(P)   how high over the ground someone stands (the lookout), or 0
-import { makeLamps } from '../../labs/dino/lamps.js?v=1';
+import { makeLamps } from '../../labs/dino/lamps.js?v=2';
 import { dark as darkAt } from './powersum.js?v=3';
-import { passed } from './rules_defence.js?v=1';
-import { makeCampfire } from './campfire.js?v=3';
-import { makeFloods, makeTowers } from './lights.js?v=2';
-import { makeWire } from './wire.js?v=3';
+import { passed } from './rules_defence.js?v=2';
+import { makeCampfire } from './campfire.js?v=4';
+import { makeFloods, makeTowers } from './lights.js?v=3';
+import { makeWire } from './wire.js?v=4';
 import { makeSwitchOn } from './switchon.js?v=1';
-import { makeLookout } from './lookout.js?v=3';
-import { makeTurrets } from './turret.js?v=2';
+import { makeLookout } from './lookout.js?v=4';
+import { makeTurrets } from './turret.js?v=3';
 import { makeTorch } from './torch.js?v=1';
 import { makeShutIn } from './shutin.js?v=1';
 
