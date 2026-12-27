@@ -23,13 +23,14 @@ export const STANCE = {
   rifle: { chest: -0.72, root: -0.4, low: 0.02, feet: [{ at: [0.09, 0.19], toe: -0.2 }, { at: [-0.09, -0.17], toe: -0.95 }], bend: 0.7, up: 0.36, down: 0.36, head: { tip: 0.3, on: 0.13 } },
   gauss: { chest: -0.62, root: -0.36, low: 0.03, feet: [{ at: [0.1, 0.18], toe: -0.15 }, { at: [-0.1, -0.17], toe: -0.9 }], bend: 0.7, up: 0.38, down: 0.36, head: { tip: 0.26, on: 0.12 } },
 };
+STANCE.ballista = { chest: 0, root: 0, low: 0.07, feet: [{ at: [0.14, 0.13], toe: 0.12 }, { at: [-0.13, -0.2], toe: -0.35 }], bend: 0.35, up: 0.4, down: 0.34, head: { tip: 0, on: 0 } };
 // what happens, in seconds from the moment it is let go (or the stab begins)
 export const TIMES = { bow: { draw: 0.62, nock: 0.55, hold: 0.22 }, spear: { throw: 0.17, over: 0.5 }, thrust: { reach: 0.13, stay: 0.07, back: 0.36 }, rifle: { kick: 0.24, bolt: [0.34, 1.2] }, gauss: { hum: 0.4, kick: 0.26 } };
 const BRACE = 0.262, TIP = 0.503;          // (the bow as he made it: its string's distance from the grip, and its ends, units of the model)
 
 export function makeWield(grip, { ground = () => 0, on = () => {} } = {}) {
   const c = grip.c, B = grip.B, A = { yaw: 0, pitch: 0 }, W = { k: 0, way: null, cur: null, draw: 0, act: null, t: 0, walks: false, on, last: {}, lit: 0, arrow: null, kick: 0, nocked: 0, spent: false }; let was = null, plant = null, dt0 = 0.016;
-  const own = c.person.update; c.person.update = (dt) => { dt0 = dt; own(dt); if (W.k > 0) body(dt); }; const carried = grip.after.bind(grip); grip.after = (dt, moving) => { carried(dt, moving); if (W.k > 0 && grip.id) hands(dt); else rest(); };
+  const own = c.person.update; c.person.update = (dt) => { dt0 = dt; own(dt); if (W.k > 0) body(dt); }; const carried = grip.after.bind(grip); grip.after = (dt, moving) => { carried(dt, moving); if (W.k > 0 && W.cur === 'ballista') held2(); else if (W.k > 0 && grip.id) hands(dt); else rest(); };
   const at = (n, v = V3()) => B[n].getWorldPosition(v), keep = (n) => B[n] && grip.keep(B[n]);
   const spin = (b, q) => { b.parent.getWorldQuaternion(_p); b.quaternion.premultiply(_p).premultiply(q).premultiply(_p.invert()); b.updateWorldMatrix(false, true); }, about = (b, ax, a) => { if (b && Math.abs(a) > 1e-6) spin(b, _q.setFromAxisAngle(ax, a)); };
   const aim = (b, from, to) => spin(b, _q.setFromUnitVectors(from.clone().normalize(), to.clone().normalize())), face = (b, q) => { b.parent.getWorldQuaternion(_p); b.quaternion.copy(_p.invert().multiply(q)); b.updateWorldMatrix(false, true); };
@@ -67,9 +68,9 @@ export function makeWield(grip, { ground = () => 0, on = () => {} } = {}) {
     const ankle = (s) => { const L = B['LowerLeg' + s]; return at('LowerLeg' + s).addScaledVector(V3().setFromMatrixColumn(L.matrixWorld, 1).normalize(), grip.leg.b); }, foot0 = ['L', 'R'].map(ankle), footQ = ['L', 'R'].map((s) => B['Foot' + s].getWorldQuaternion(Q4())); const { F, L, U } = ways(), flat = V3(F.x, 0, F.z).normalize(), th = stab(), to = toss(), kk = kick();
     // (the hips: down a little, into the stab or the throw, back with a shot)
     const legs = W.walks ? 0.25 : 1, total = wrap(A.yaw + S.chest + 0.55 * clamp(to) + 0.2 * clamp(th) - H) * k, hip = clamp(total * 0.3, -0.5, 0.5), rest = total - hip, mid = at('UpperLegL').add(at('UpperLegR')).multiplyScalar(0.5), b = B.Body, p = at('Body').sub(mid).applyAxisAngle(Y, hip).add(mid);
-    p.addScaledVector(Y, -(S.low + 0.06 * clamp(th) + 0.03 * clamp(to)) * k * legs).addScaledVector(flat, (0.13 * th + 0.1 * clamp(to, 0, 1.3) - 0.025 * kk) * k * legs); about(b, Y, hip); b.position.copy(b.parent.worldToLocal(p)); b.updateWorldMatrix(false, true);
+    const st0 = W.stoop || 0; p.addScaledVector(Y, -(S.low + 0.14 * st0 + 0.06 * clamp(th) + 0.03 * clamp(to)) * k * legs).addScaledVector(flat, (0.13 * th + 0.1 * clamp(to, 0, 1.3) - 0.025 * kk + 0.06 * st0) * k * legs); about(b, Y, hip); b.position.copy(b.parent.worldToLocal(p)); b.updateWorldMatrix(false, true);
     // (up the back: the turn, then the rise of the aim, about the aim's own cross way; bent into the stock, or after the spear)
-    const lean = (A.pitch * S.bend - 0.05 - 0.2 * clamp(th) - 0.28 * clamp(to, 0, 1.4) + 0.05 * kk) * k; for (const [n, turn, bend] of [['Hips', 0.12, 0.2], ['Abdomen', 0.28, 0.32], ['Torso', 0.3, 0.28], ['Chest', 0.3, 0.2]]) { about(B[n], Y, rest * turn); about(B[n], L, -lean * bend); }
+    const lean = (A.pitch * S.bend - 0.05 - 0.2 * clamp(th) - 0.28 * clamp(to, 0, 1.4) + 0.05 * kk - 0.62 * st0) * k; for (const [n, turn, bend] of [['Hips', 0.12, 0.2], ['Abdomen', 0.28, 0.32], ['Torso', 0.3, 0.28], ['Chest', 0.3, 0.2]]) { about(B[n], Y, rest * turn); about(B[n], L, -lean * bend); }
     // (the head: its face along the aim, laid over to the stock)
     const hq = B.Head.getWorldQuaternion(Q4()), rq = r.getWorldQuaternion(Q4()), faceNow = V3(0, 0, 1).applyQuaternion(hq.clone().multiply(headRest.clone().invert())); const yawNow = Math.atan2(faceNow.x, faceNow.z), dy = clamp(wrap(A.yaw - yawNow), -1.35, 1.35) * k; about(B.Neck, Y, dy * 0.45); about(B.Head, Y, dy * 0.55);
     const f2 = V3(0, 0, 1).applyQuaternion(B.Head.getWorldQuaternion(Q4()).multiply(headRest.clone().invert())), dp = clamp(A.pitch - Math.asin(clamp(f2.y, -1, 1)), -0.6, 0.6) * k; about(B.Neck, L, -(dp * 0.4 + S.head.on * k)); about(B.Head, L, -dp * 0.6); about(B.Neck, F, S.head.tip * 0.45 * k); about(B.Head, F, S.head.tip * 0.55 * k); void rq; void U;
@@ -98,6 +99,11 @@ export function makeWield(grip, { ground = () => 0, on = () => {} } = {}) {
     if (share <= 0) return; const H = grip.hand[s], R = grip.arm[s], ua = B['UpperArm' + s], la = B['LowerArm' + s], wr = B['Wrist' + s], sh = at('UpperArm' + s), el0 = at('LowerArm' + s), w0 = at('Wrist' + s), q0 = wr.getWorldQuaternion(Q4());
     const fl = f.clone().addScaledVector(h, -f.dot(h)).normalize(); let q = grip.handTurn(H, h, fl, slant), w; const turn = stays ? ease(share * 1.6) : share; if (turn < 1) q = q0.slerp(q, turn); w = P.clone().sub(grip.centre(H, rad).applyQuaternion(q)).addScaledVector(fl, -back); if (share < 1 && !stays) w = w0.lerp(w, share);
     const own = el0.clone().sub(sh).normalize(), pl = own.lerp(pole.clone().normalize(), Math.min(1, share * 1.2)), ik = twoBone(arr(sh), arr(w), arr(pl), R.u, R.f); aim(ua, at('LowerArm' + s).sub(sh), V3().fromArray(ik.mid).sub(sh)); const el = at('LowerArm' + s); aim(la, at('Wrist' + s).sub(el), V3().fromArray(ik.end).sub(el)); grip.wrist(s, q); if (shut > 0) grip.close(s, rad, slant, shut); W.last[s] = { p: w, q, over: sh.distanceTo(w) - R.u - R.f, gap: at('Wrist' + s).distanceTo(w) };
+  }
+  // (both hands on something that stands by itself, the ballista's grips: W.grips [left, right] { p, h, f, side } in the world)
+  function held2() {
+    for (const s of ['L', 'R']) { for (const n of ['UpperArm', 'LowerArm', 'Wrist']) if (!grip.kept.some((q) => q[0] === B[n + s])) keep(n + s); for (const f of grip.hand[s].fingers) f.bones.forEach((b) => b && grip.keep(b)); grip.hand[s].thumb.bones.forEach((b) => b && grip.keep(b)); }
+    const L = W.grips; if (!L) return; W.lastGrips = L; ['L', 'R'].forEach((s, i) => { const g = L[i]; reach(s, g.p, g.h, g.f, 0.024, g.side.clone().multiplyScalar(0.7).addScaledVector(Y, -0.8), ease(W.k * 1.2), { slant: 0.15 }); });
   }
   function hands(dt) {
     const S = st(), id = grip.id, T = TOOLS[id], m = grip.meshes[id]; if (!S || !m) return; const k = ease(W.k), { F, L, U } = ways(), kk = kick(), th = stab(), to = toss(), R = L.clone().negate();

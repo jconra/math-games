@@ -8,6 +8,7 @@ import { makeWield } from './wield.js?v=1';
 import { makeSight } from './sight.js?v=1';
 import { makeStuck } from './stuck.js?v=1';
 import { makeHunt } from './hunt.js?v=1';
+import { makeBallista } from './ballista.js?v=1';
 import { aimedAt, fallAt, step } from './flight.js?v=1';
 import { ask } from './aimsum.js?v=1';
 import './aimpics.js?v=1';
@@ -24,7 +25,8 @@ export async function make(G) {
   const { scene, camera, canvas, input, me, partner, people, view, walls, carry, gather, sounds, isle, address: Q } = G, had = G.had && typeof G.had === 'object' ? G.had : {}; await askHis();
   let W = null, wieldOf = null, held = false, thumb = null, pending = 0, frees = 0, wantHand, sizes = { W: 1, H: 1 }, fov = 0, zoomed = false, was = null, told = had.told || 0, arrow = null, dtNow = 0.016, charge = had.charge ?? 0, flash = null, last = { hand: undefined }, stuckAt = 0;
   const T = { animal: null, d: null, right: null, calm: 0, since: 99, seen: new Set(had.asked || []), word: '', wordFor: 0, aim: new THREE.Vector3(), dir: new THREE.Vector3(), yaw: 0, pitch: 0, fresh: true }, V = new THREE.Vector3(), V2 = new THREE.Vector3(), sight = makeSight(), H = () => sizes.H;
-  const mesh = Object.assign((id) => { const m = toolMesh(id); m.frustumCulled = true; return m; }, { shape: (id) => hisTool(id) });
+  const stuff = toolMesh('arrow'), shape = (id) => (id === 'bolt' ? bolted() : hisTool(id)); let boltG = null; const bolted = () => { if (!boltG) { const k = 1.75 / 0.776; boltG = hisTool('arrow').clone(); boltG.scale(k * 0.8, k, k * 0.8); } return boltG; };
+  const mesh = Object.assign((id) => { const m = id === 'bolt' ? new THREE.Mesh(bolted(), stuff.material) : toolMesh(id); m.frustumCulled = true; return m; }, { shape });
   // (how far a building's own walls let something by: the lab's, near it)
   const L = G.lab, P1 = new THREE.Vector3(), P2 = new THREE.Vector3(), room = (p, way, l) => { if (Math.hypot(p[0] - L.x, p[2] - L.z) > L.r + 3 + l) return l; return walls.reach ? walls.reach(P1.set(...p), P2.set(...way), l) : l; };
   const K = makeStuck({ scene, isle, mesh, reach: room, had: had.stuck, saved: () => G.saved() }); K.most = STUCK.most[1]; const hunt = makeHunt(G, { had: had.bodies });
@@ -43,12 +45,12 @@ export async function make(G) {
 
   // ---- the mouse, and the thumb's button ----
   const at = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  canvas.addEventListener('mousedown', (e) => { if (e.button === 2 && mayAim() && !others()) { held = true; frees = 0; } if (e.button === 0 && (held || frees > 0) && W && W.k > 0) { if (mine()) { gather.pressed(...at(e), false); return; } pending = 1.6; } });
+  canvas.addEventListener('mousedown', (e) => { if (ball.job) { if (e.button === 0 && !gather.ask.isOpen) ball.fire(); return; } if (e.button === 2 && mayAim() && !others()) { held = true; frees = 0; } if (e.button === 0 && (held || frees > 0) && W && W.k > 0) { if (mine()) { gather.pressed(...at(e), false); return; } pending = 1.6; } });
   addEventListener('mouseup', (e) => { if (e.button === 2) held = false; }); addEventListener('blur', () => { held = false; thumb = null; });
   input.onPick((p) => { const r = canvas.getBoundingClientRect(), x = p.x - r.left, y = p.y - r.top, i = sight.over(x, y); if (i >= 0) { pick(sight.list[i]); return; } if (held || frees > 0 || carry.hand !== 'spear' || gather.near || gather.job || carry.open || gather.ask.isOpen || !mayAim()) return; if (p.touch && !ahead(4.2)) return; stab(); });
   const btn = document.createElement('button'), off = document.createElement('button'); btn.className = off.className = 'mi-eyes'; btn.id = 'aim'; off.id = 'aimoff'; btn.innerHTML = EYES; off.innerHTML = CROSS; btn.setAttribute('aria-label', 'Hold to aim, lift to let go'); off.setAttribute('aria-label', 'Put it away'); btn.hidden = off.hidden = true;
   btn.style.cssText = 'bottom:calc(146px + env(safe-area-inset-bottom));touch-action:none'; off.style.cssText = 'bottom:calc(150px + env(safe-area-inset-bottom));right:calc(92px + env(safe-area-inset-right));width:46px;height:46px;pointer-events:none;opacity:.8'; document.body.append(btn, off);
-  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); input.touch = true; try { btn.setPointerCapture(e.pointerId); } catch (_) { /* gone already */ } thumb = { id: e.pointerId, t: 0, x: e.clientX, y: e.clientY, on: false, far: 0 }; });
+  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); if (ball.job) { ball.fire(); return; } input.touch = true; try { btn.setPointerCapture(e.pointerId); } catch (_) { /* gone already */ } thumb = { id: e.pointerId, t: 0, x: e.clientX, y: e.clientY, on: false, far: 0 }; });
   btn.addEventListener('pointermove', (e) => { const q = thumb; if (!q || q.id !== e.pointerId) return; const dx = e.clientX - q.x, dy = e.clientY - q.y; q.x = e.clientX; q.y = e.clientY; q.far += Math.hypot(dx, dy); const z = weapon()?.zoom ?? 1; if (view.own) { view.yaw = wrap(view.yaw - dx * VIEW.turn); view.pitch = clamp(view.pitch - dy * VIEW.tilt, VIEW.down, VIEW.up); } else { view.yaw = wrap(view.yaw - dx * CAM.turn); view.chase.pitch = clamp(view.chase.pitch + dy * CAM.tilt, CAM.pitchMin, CAM.pitchMax); } input.lookedAt = performance.now(); void z; });
   const lifted = (e) => {
     const q = thumb; if (!q || q.id !== e.pointerId) return; thumb = null; if (e.type === 'pointercancel') return; const r = off.getBoundingClientRect(), no = !off.hidden && Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) < 34;
@@ -124,8 +126,14 @@ export async function make(G) {
   };
   gather.more.push(more);
 
+  // ---- the ballista ---- (it stands by itself: stations.js; what it shares with the weapons in the hand)
+  const ball = makeBallista(G, { stuck: Object.assign(K, { arrow: hisTool('arrow'), material: stuff.material }), wield, yours, struck, setting, sight, calm: calmOf,
+    ask(a, d, done) { const q = ask({ weapon: 'ballista', d, name: a.name.toLowerCase() }, { grade: G.grade() }); if (!q) return null; let right = false; const S = Math.sin(view.yaw), C = Math.cos(view.yaw), foot = new THREE.Vector3(me.pos.x + S * 2.3, me.pos.y, me.pos.z + C * 2.3); gather.ask.open({ at: foot, up: 1.5, wide: 0.7, who: () => (view.own ? null : me.pos), to: { x: me.pos.x + S, z: me.pos.z + C }, q, pick: (i, how) => { sounds.play(how.right ? 'right' : 'wrong'); if (how.right) right = true; }, left: () => { sounds.play('card shuts'); done(false); }, done: () => done(right || true) }); sounds.play('card opens'); return { id: a.id }; },
+    partnerIn: (from, dir, l) => { const p = P1.set(partner.pos.x, partner.pos.y + 1.1, partner.pos.z).sub(from), s = p.dot(dir); if (s < 0.2 || s > l + 1.5) return false; const q = p.addScaledVector(dir, -s); return Math.hypot(q.x, q.z) < 0.6 && Math.abs(q.y) < 1.2; } });
+  gather.more.push(ball.more); G.of.stations?.kind('ballista', ball.kind);
+
   const sys = {
-    get busy() { return more.busy; }, get aiming() { return !!W && W.k > 0.5 && !!W.way; }, get charge() { return count(carry.inv, 'gauss') ? { left: charge, most: WEAPONS.gauss.charge } : null; }, fill(n = WEAPONS.gauss.charge) { charge = Math.min(WEAPONS.gauss.charge, charge + n); G.saved(); return charge; }, stop() { held = false; thumb = null; frees = 0; }, K, T, hunt, sight, get W() { return W; }, row, stab,
+    ball, get busy() { return more.busy || !!ball.job; }, get aiming() { return !!W && W.k > 0.5 && !!W.way; }, get charge() { return count(carry.inv, 'gauss') ? { left: charge, most: WEAPONS.gauss.charge } : null; }, fill(n = WEAPONS.gauss.charge) { charge = Math.min(WEAPONS.gauss.charge, charge + n); G.saved(); return charge; }, stop() { held = false; thumb = null; frees = 0; }, K, T, hunt, sight, get W() { return W; }, row, stab,
     set(o) { K.set(o); },
     // the number keys: the best of each kind of tool you have, and the row of them for a moment
     keys() { if (gather.ask.isOpen || carry.open || !carry.S.on || G.craft?.up) return; const L2 = row(); for (let i = 1; i <= 8; i++) if (input.tap('Digit' + i) | input.tap('Numpad' + i)) { pick(L2[i - 1]); showRow(); } },
@@ -135,11 +143,11 @@ export async function make(G) {
       if (T.back > 0 && (T.back -= dt) <= 0 && !carry.hand && count(carry.inv, 'spear')) carry.hold('spear');
       // (weapon in hand for the first times: how it is aimed, said once under the bar)
       if (carry.hand !== last.hand) { last.hand = carry.hand; T.right = null; if (WEAPONS[carry.hand] && told < AIM.tells && setting() !== 'friendly') { told++; carry.tell(input.touch ? 'Hold the round mark to aim, lift to let go' : 'Hold the right button to aim, the left lets go'); } }
-      const show = !!input.touch && mayAim() && document.visibilityState !== 'hidden'; if (btn.hidden === show && !(thumb && !show)) btn.hidden = !show; const cross = !!thumb?.on; if (off.hidden === cross) off.hidden = !cross;
+      const show = !!input.touch && (mayAim() || !!ball.job) && document.visibilityState !== 'hidden'; if (btn.hidden === show && !(thumb && !show)) btn.hidden = !show; const cross = !!thumb?.on; if (off.hidden === cross) off.hidden = !cross;
       const up = !!W && W.k > 0 && W.cur !== 'thrust', w = weapon(), k = up ? ease(W.k) : 0; if (T.wordFor > 0) T.wordFor -= dt; if (up && w && W.way) question(dt); else if (T.asking && !gather.ask.isOpen) T.asking = null;
-      sight.aim({ on: up && !!W.way && W.k > 0.35 && w && !T.threw, ready: !!W?.steady && shots() > 0, far: T.d, per: w?.per || 0, right: !!T.right && T.animal?.id === T.right, word: T.wordFor > 0 ? T.word : '' });
+      if (!ball.step(dt)) sight.aim({ on: up && !!W.way && W.k > 0.35 && w && !T.threw, ready: !!W?.steady && shots() > 0, far: T.d, per: w?.per || 0, right: !!T.right && T.animal?.id === T.right, word: T.wordFor > 0 ? T.word : '' });
       // (nearer behind the shoulder, and a little closer on it; the hand steadier for it)
-      if (k > 0 && w) { if (!zoomed) { fov = camera.fov; zoomed = true; } const z = 1 + (w.zoom - 1) * k; camera.fov = fov * z; camera.updateProjectionMatrix(); view.far = 1 + (AIM.far - 1) * k; CAM.turn = TURN[0] * z; CAM.tilt = TURN[1] * z; VIEW.turn = TURN[2] * z; VIEW.tilt = TURN[3] * z; } else if (zoomed) { zoomed = false; camera.fov = fov; camera.updateProjectionMatrix(); view.far = 1; [CAM.turn, CAM.tilt, VIEW.turn, VIEW.tilt] = TURN; }
+      if (k > 0 && w && !ball.job) { if (!zoomed) { fov = camera.fov; zoomed = true; } const z = 1 + (w.zoom - 1) * k; camera.fov = fov * z; camera.updateProjectionMatrix(); view.far = 1 + (AIM.far - 1) * k; CAM.turn = TURN[0] * z; CAM.tilt = TURN[1] * z; VIEW.turn = TURN[2] * z; VIEW.tilt = TURN[3] * z; } else if (zoomed) { zoomed = false; camera.fov = fov; camera.updateProjectionMatrix(); view.far = 1; [CAM.turn, CAM.tilt, VIEW.turn, VIEW.tilt] = TURN; }
       // (the gauss gun hums and glows before it lets go)
       if (W && W.lit > 0.01) { flash ||= sprite(0x7fd0ff, true); flash.visible = true; W.muzzle(flash.position); flash.scale.setScalar(0.06 + 0.2 * W.lit); flash.material.opacity = W.lit * 0.9; } else if (flash) flash.visible = false;
       for (let i = puffs.length - 1; i >= 0; i--) { const q = puffs[i]; q.t += dt; const u = q.t / q.long; if (u >= 1) { scene.remove(q.s); q.s.material.dispose(); puffs.splice(i, 1); continue; } q.s.scale.setScalar(q.size[0] + (q.size[1] - q.size[0]) * Math.sqrt(u)); q.s.position.y += q.up * dt * (1 - u); q.s.material.opacity = q.k * (1 - u) * (1 - u); }
