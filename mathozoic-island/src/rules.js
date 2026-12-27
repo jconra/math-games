@@ -20,7 +20,8 @@ export const RULES = {
   hungry: { over: 'none', from: 30 },
   // STAND-IN: when the game saves: this long after something changed, this often while you walk about, and how often it says so (seconds; the first
   // time it always does)
-  save: { after: 2, walking: 30, say: 180 },
+  // (games: how many islands are kept side by side, one for each player)
+  save: { after: 2, walking: 30, say: 180, games: 6 },
   // (one more, that is no number: a gathering question's sizes come from the step you are on in the math, mathwood-valley/src/math/gathering.js deal, and
   // never from the tree you stand at; its wood does)
   // STAND-IN: what a tree gives, by how thick it is (metres from its middle to its bark): [this thin, so many logs] to [this thick, so many]
