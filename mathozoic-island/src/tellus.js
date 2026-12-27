@@ -41,7 +41,7 @@ export const MADE = [...new Set(RECIPES.map((r) => r.id))], IDLE = 60;          
 const device = () => { try { const m = Math.min(screen.width, screen.height); return matchMedia('(pointer: coarse)').matches ? (m < 600 ? 'phone' : 'tablet') : 'computer'; } catch (e) { return 'unknown'; } };
 
 export async function make(G) {
-  const { carry, gather, me, governor } = G, ask = gather.ask, first = makeFirsts(G.had); let fps = 0, frames = 0, since = performance.now(), looked = 0, idle = 0, minute = 0, P = null, touch = false;
+  const { carry, gather, me, governor } = G, ask = gather.ask, first = makeFirsts(G.had); let fps = 0, frames = 0, since = performance.now(), looked = 0, idle = 0, minute = performance.now(), P = null, touch = false;
   const tier = () => governor?.pinned || governor?.loadBand || null, list = () => { try { return G.isle.tame.list(); } catch (e) { return []; } }, job = () => ask.q?.kind || null, place = () => (G.of.home?.busy ? 'home' : G.base?.up ? 'above' : G.indoors(me.pos) ? 'lab' : 'island');
   const names = () => [G.who?.me?.name, G.who?.partner?.name, ...list().map((m) => m.called), ...Object.values(G.of.eggs?.log || {}).flatMap((q) => q.names || []), G.of.home?.S?.name].filter(Boolean);
   const rider = () => { try { return numberOf(G.player.id, JSON.parse(localStorage.getItem(KEY))?.riders); } catch (e) { return null; } };
@@ -85,8 +85,8 @@ export async function make(G) {
     step(dt) { count1(dt); }, above(dt) { count1(dt); },
   };
   function count1(dt) {
-    frames++; const t = performance.now(); if (t - since >= 1000) { fps = frames * 1000 / (t - since); frames = 0; since = t; } first.tick(dt); if ((looked -= dt) <= 0) { looked = 1; try { firsts(); } catch (e) { /* (feedback never gets in the way) */ } }
-    if ((minute += dt) >= 60) { minute = 0; if (!document.hidden && fps) FB.event('fps', { fps: Math.round(fps), tier: tier(), job: job() }); } idle = ask.isOpen ? 0 : idle + dt; if (idle > IDLE && FB.job()) FB.jobEnd(); if (tell.up && !ask.helping) tell.fold();
+    frames++; const t = performance.now(); if (t - since >= 1000) { if (t - since < 4000) fps = frames * 1000 / (t - since); /* (longer: the page was away) */ frames = 0; since = t; } first.tick(dt); if ((looked -= dt) <= 0) { looked = 1; try { firsts(); } catch (e) { /* (feedback never gets in the way) */ } }
+    if (t - minute >= 60000) { minute = t; if (!document.hidden && fps) FB.event('fps', { fps: Math.round(fps), tier: tier(), job: job() }); } idle = ask.isOpen ? 0 : idle + dt; if (idle > IDLE && FB.job()) FB.jobEnd(); if (tell.up && !ask.helping) tell.fold();
   }
   return T;
 }
