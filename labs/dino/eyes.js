@@ -4,7 +4,7 @@
 // And THE MOON ON THEIR BACKS: a thin cold edge along the top of the same hunters' outline by night, so that a dark animal is seen against dark leaves at all (moonOn: once for each model, as it is loaded; nothing by day).
 //   const E = makeEyes({ group });   E.begin(night 0..1, camera, high)   each frame;   E.put(body, model, id, up)  an animal's, after its pose is on (up: how much, 0 to 1);   E.done()
 import * as THREE from 'three';
-import { hash01 } from './driver.js?v=7';
+import { hash01 } from './driver.js?v=8';
 
 export const EYES = {
   Deinonychus: [[0.0288, 0.1315, -0.0612], [-0.051, 0.1304, -0.0466]], Coelophysis: [[0.036, 0.1066, -0.0462], [-0.0002, 0.1055, -0.0576]], 'Tyrannosaurus-Smart': [[0.0284, 0.1456, -0.0702], [-0.0373, 0.1434, -0.0718]],
