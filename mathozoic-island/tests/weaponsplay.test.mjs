@@ -69,3 +69,6 @@ test('a stab is known for a short thing, and aiming is not: the small map folds 
 test('the gauss gun fills by the power board, but not while you lie on the cot and wake', o, async () => {
   const danger = { busy: true }, W = await world({ danger, inv: [['gauss', 1]] }), told = []; W.carry.beam.flash = (t) => told.push(t); W.G.of.power = { board: { here: (p, out) => out.push({ x: 0.5, z: 0 }) }, left: () => 9 }; W.G.indoors = () => true; W.run(3, { has: false }); assert.deepEqual(told, []); assert.equal(W.sys.charge.left, 0); danger.busy = false; W.run(3); assert.ok(W.sys.charge.left > 0 && told.length > 0);
 });
+test('the sign over what lies there says what it is and where it hangs (without that the picture stopped, 2026-12-27)', o, async () => {
+  const W = await world({ inv: [['bow', 1]], had: { stuck: [['arrow', 0.3, 0, 0.8, 0, -0.3, 0.95, 0.12], ['arrow', 0.5, 0, 0.8, 0, -0.3, 0.95, 0.12], ['spear', 0.1, 0, 0.9, 0, -0.3, 0.95, 0.12]] } }), out = []; W.more.here(W.me.pos, out); const S = W.more.sign(out[0], { key: 'E', text: '', at: null }); assert.equal(S.text, 'Take the spear and 2 arrows'); assert.ok(S.at && [S.at.x, S.at.y, S.at.z].every(Number.isFinite)); assert.ok(Math.hypot(S.at.x - W.me.pos.x, S.at.z - W.me.pos.z) < 2);
+});
