@@ -2,7 +2,7 @@
 //   hull() -> his canoe at its size, its keel's middle at 0 0 0, its bow toward +z       paddle(seed) -> a Mesh, 0 0 0 its grip, its shaft down along -y, its blade's flat toward z
 //   lid() -> a Mesh nobody sees: it stands in the water's way (the sheets of water are drawn after it and not where it is), a hand under the rim       makeWake(scene, dial) -> { step(dt, at, ...), ring(x, y, z, r), dispose() }
 import * as THREE from 'three';
-import { Maker, CELL as C } from '../../labs/holo-ui/items.js?v=5';
+import { Maker, CELL as C } from '../../labs/holo-ui/items.js?v=6';
 import { file, real } from './kinds.js?v=3';
 import { CANOE as R } from './rules_canoe.js?v=1';
 import { PADDLE, rimAt } from './canoesum.js?v=1';
