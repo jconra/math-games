@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
 import { makeObstacles } from '../../ecosystem-rt/physics.js?v=35';
 import { LANDING, inClearing } from '../clearing.js?v=2';
-import { stoneAt, inStone } from '../rock.js?v=2';
+import { stoneAt, inStone } from '../rock.js?v=3';
 import { SITES, HOLDS, SEAM, withSites, roundsOf, seamOf, carve, makeSites } from '../ore.js?v=1';
 const L0 = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url))), L = withSites(L0), n = L.n, c = L.cell, half = L.world / 2, seams = L.sites.map((s) => seamOf(L, s));
 const cell = (x, z) => Math.floor((z + half) / c) * n + Math.floor((x + half) / c), wet = (k) => (L.kind[k] === 0 ? L.sea - L.height[k] : L.water[k] === L.water[k] ? L.water[k] - L.height[k] : 0), ok = (k) => L.slope[k] <= 40 && wet(k) < 0.8;

@@ -5,7 +5,7 @@
 //   heightOf(pic)                    how high a box it wants in Help      isWide(pic)   a strip under the words, or a square beside them
 // A picture of Help's last step (pic.last) never says the answer: a ? stands where it goes.
 import { glow, outline, INK } from './frame.js?v=1';
-import { write, wrap, widthOf } from './type.js?v=2';
+import { write, wrap, widthOf } from './type.js?v=3';
 import { workOf } from '../../mathwood-valley/src/math/longwork.js';
 
 const HOT = '#ffffff', LIT = 'rgba(150, 222, 255, 0.9)', FAINT = 'rgba(60, 140, 205, 0.2)', DEEP = 'rgba(16, 66, 112, 0.92)';
@@ -21,7 +21,7 @@ const SHAPE = {
   block: (g, x, y, s) => { outline(x - s * 0.39, y - s * 0.39, s * 0.78, s * 0.78, { cut: [s * 0.2, 0, s * 0.2, 0] }).forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); },
   berry: (g, x, y, s) => { g.moveTo(x + s * 0.36, y); g.arc(x, y, s * 0.36, 0, TAU); },
 };
-const FILL = { chop: ['rgba(190, 236, 255, 0.92)', '#bfe9ff'], block: ['rgba(96, 186, 250, 0.72)', '#bfe9ff'], berry: ['rgba(150, 160, 255, 0.8)', '#c4ccff'] };
+const FILL = { chop: ['rgba(190, 236, 255, 0.92)', '#bfe9ff'], block: ['rgba(96, 186, 250, 0.72)', '#bfe9ff'], berry: ['rgba(224, 34, 48, 0.94)', '#ffb4ac'] };
 function things(g, thing, at, s, mode = 'on') {
   if (!at.length) return; const [fill, edge] = FILL[thing] || FILL.block; g.beginPath(); for (const [x, y] of at) (SHAPE[thing] || SHAPE.block)(g, x, y, s);
   if (mode === 'on') { g.fillStyle = fill; g.fill(); glow(g, clamp(s * 0.05, 0.5, 1), edge, 0.7); } else { g.fillStyle = FAINT; g.fill(); g.strokeStyle = 'rgba(88, 170, 230, 0.4)'; g.lineWidth = 0.7; g.stroke(); }

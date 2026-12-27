@@ -2,7 +2,7 @@
 // blow and your partner are gather.js's, as at a boulder; here is what a blow does to the rock, the lumps that come out of the seam and lie before it a moment and go up the beam, and what is known of the places.
 //   systems.js has it as `ore`:  O.sites() what there is and how much is left;  O.found: the ids of the places you have come near;  saved: those (what is dug is the island's own to keep: isle.saved().ore)
 import * as THREE from 'three';
-import { modelOf, solidMaterial } from '../../labs/holo-ui/items.js?v=4';
+import { modelOf, solidMaterial } from '../../labs/holo-ui/items.js?v=5';
 import { bestTool } from '../../labs/holo-ui/logic.js?v=7';
 import { ORE_RULES as R, askedOf } from './rules_ore.js?v=1';
 import { hop, HOP } from './hop.js?v=1';

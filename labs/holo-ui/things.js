@@ -10,11 +10,11 @@
 // THE LOOK. A stick is a dry branch, its bark gone; a vine a green stem with a leaf or two left on it; a stone from the ground is grey, and
 // blue-grey where it has been struck. The same three can be seen in what is made of them.
 import * as THREE from 'three';
-import { Maker, BUILD, HELD, SWAY, T, lash, CELL, ItemView } from './items.js?v=4';
+import { Maker, BUILD, HELD, SWAY, T, lash, CELL, ItemView } from './items.js?v=5';
 import { TOOLS } from './swing.js?v=1';
 import { hisPiece } from './histools.js?v=1';
 import { CARRY } from './grip.js?v=3';
-import { SHADE } from './inventory.js?v=7';
+import { SHADE } from './inventory.js?v=8';
 import { SETS, units } from './recipes.js?v=1';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;

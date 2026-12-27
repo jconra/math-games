@@ -7,7 +7,7 @@
 //        out: held upright only: who has to be left out of the picture (not drawn), because the eye is where they sit or they would be before the face or the screen
 //   viewOfAll({ heads, aspect }), screenFrom(eye, aspect), fromSeat({ who, others, aspect }) -> { eye, yaw, pitch, fov }     everyone together; the screen alone, from a place; from someone's own chair
 //   wayTo(from, to, bodies) -> a way for the eye between two places that comes near nobody: at(k) -> [x, y, z], k 0 to 1; .long
-import { PICTURE } from './screen.js?v=1';
+import { PICTURE } from './screen.js?v=2';
 const R = Math.PI / 180;
 // near, far: metres from the eye to the face; head: what of a person has to be whole in the picture (metres to each side of the middle of the head, over it, under it: the collar);
 // crowd: what it costs that other people's backs fill the picture; rise: how far up the one looked at can look without a stiff neck, radians, and what each more costs; left: what each one left out costs;

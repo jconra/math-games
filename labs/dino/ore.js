@@ -13,7 +13,7 @@
 //   carve(q, eaten)      how deep the seam is eaten back at { a, up (from its middle line) }: the drawing has the same (orework.js)
 //   workAt(S, W, share)  where one stands to it (W: its seam)
 //   makeSites(L, saved)  what is dug: { dig(id, n) -> how many come out, dug(id), left(id), share(id) 0..1, saved() }
-import { shapes, stoneAt, SPAN } from './rock.js?v=2';
+import { shapes, stoneAt, SPAN } from './rock.js?v=3';
 
 export const HOLDS = 400;
 export const ORES = { iron: { gives: 'ore' }, copper: { gives: 'copperore' }, sulfur: { gives: 'sulfur' } };
