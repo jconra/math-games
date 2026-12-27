@@ -4,15 +4,15 @@
 //   const P = makePlacing(S)        S: stations.js        P.on: this page is open       P.held: the one being moved       P.lit(b): the pointer is on it
 //   base.js asks: P.tabs, P.page (its two panels), point, click, press, light, lay(W, H, plan), enter(), leave(), step(dt)
 import * as THREE from 'three';
-import { Panel } from '../../labs/holo-ui/holo.js?v=5';
+import { Panel } from '../../labs/holo-ui/holo.js?v=6';
 import { drawFrame, drawButton, drawTab, drawSlot, outline, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, fitted } from '../../labs/holo-ui/type.js?v=3';
-import { BUILD } from '../../labs/holo-ui/items.js?v=5';
+import { BUILD } from '../../labs/holo-ui/items.js?v=6';
 import { apart, headingOf } from '../../labs/dino/footprint.js?v=1';
 import { BUILDINGS } from './rules_things.js?v=5';
 import { a as an, word } from './say.js?v=4';
 import { waits, inOrder } from './way.js?v=1';
-import { lightOf, footOn } from './glow.js?v=1';
+import { lightOf, footOn } from './glow.js?v=2';
 import { reason, snapped, nameOn, pageOf, TABS } from './spot.js?v=3';
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1), WIDE = 250, PARTS = [1.05, 0.9, 1.45, 0.9];          // (the four buttons in one row: each as wide as its word wants)

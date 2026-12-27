@@ -13,7 +13,7 @@ import { FB } from '../../mathwood-valley/src/feedback.js';
 import { useLook, menuRows, questionOf, sendQuestion, NO_NAMES, SHARE_LINE } from '../../mathwood-valley/src/ui/flag.js';
 import { reportOf } from '../../mathwood-valley/src/helpplan.js';
 import { onRecord, stats } from '../../mathwood-valley/src/math/skill.js';
-import { count } from '../../labs/holo-ui/logic.js?v=8';
+import { count } from '../../labs/holo-ui/logic.js?v=9';
 import { drawFrame, drawButton, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, wrap, fitted } from '../../labs/holo-ui/type.js?v=3';
 import { RECIPES } from './rules_things.js?v=5';

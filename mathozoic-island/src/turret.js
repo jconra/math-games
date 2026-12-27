@@ -2,7 +2,7 @@
 // and near enough it breathes in (its blue lights brighten), and a push of sound goes out: rings in the air, leaves and dust and rain thrown up along the ground as it passes; every hunter in its way is
 // pushed back and runs. It takes no notice of you, your partner or a tame one, and hurts nothing.
 import * as THREE from 'three';
-import { Maker } from '../../labs/holo-ui/items.js?v=5';
+import { Maker } from '../../labs/holo-ui/items.js?v=6';
 import { real, stones } from './kinds.js?v=3';
 import { hisParts, lit } from './hisparts.js?v=1';
 import { DEFENCE } from './rules_defence.js?v=2';

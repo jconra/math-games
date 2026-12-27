@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
-import { store, add } from '../../labs/holo-ui/logic.js?v=8';
+import { store, add } from '../../labs/holo-ui/logic.js?v=9';
 import { ask, KINDS, REACH, FEEDS, LB } from '../src/fishsum.js?v=1';
 import { bankAt, bankStill, makeShoal } from '../src/shoal.js?v=1';
 import { FISH as R } from '../src/rules_fish.js?v=1';

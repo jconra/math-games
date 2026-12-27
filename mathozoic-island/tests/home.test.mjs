@@ -1,7 +1,7 @@
 // THE WAY HOME, its plain half: how far the story has come, what the desk says, what is asked, what is counted. Nothing here has a page.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { sideOf, sentTo, drawnAgain, lets, giants, callIt, pictureOf, isSea, across, frameOf, before, tidy, stepOf, cleanWords, contentOf, herdOf, tallest, treeSize, welcome, through } from '../src/homeplain.js'; import { HOME } from '../src/rules_home.js'; import { LAB } from '../src/rules_things.js';
-import * as SUM from '../src/homesum.js'; import { READY, ANSWER, ALSO, JOBS, GIFTS, LAST, WELCOME, NAMES, STAYING } from '../src/letters.js'; import { has } from '../../labs/holo-ui/type.js'; import { ITEMS } from '../../labs/holo-ui/logic.js?v=8';
+import * as SUM from '../src/homesum.js'; import { READY, ANSWER, ALSO, JOBS, GIFTS, LAST, WELCOME, NAMES, STAYING } from '../src/letters.js'; import { has } from '../../labs/holo-ui/type.js'; import { ITEMS } from '../../labs/holo-ui/logic.js?v=9';
 const G = [0, 1, 2, 3, 4, 5].map((g) => g * 10), rnd = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
 test('the power each thing takes is the rules of the things\' own', () => { assert.equal(HOME.power.message, LAB.message.uses); assert.equal(HOME.power.way, LAB.home.uses); assert.equal(HOME.power.desk, LAB.radio.uses); assert.ok(HOME.power.small < HOME.power.message); });

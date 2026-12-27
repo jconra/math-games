@@ -15,7 +15,7 @@ const sentOut = [], net = { up: true };
 Object.assign(globalThis, { /* (the module's own clock would keep this file from ever ending) */ setInterval: () => 0, window: globalThis, addEventListener() {}, innerWidth: 1280, innerHeight: 720, location: { hostname: 'math-games.jconra.com', search: '' }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, MutationObserver: class { observe() {} }, fetch: (url, o) => { sentOut.push(JSON.parse(o.body)); return Promise.resolve({ ok: true }); },
   document: { body: el('body'), head: el('head'), activeElement: null, hidden: false, createElement: (t) => el(t), getElementById: () => ({}), querySelector: () => null, addEventListener() {} } });
 Object.defineProperty(globalThis, 'navigator', { value: { get onLine() { return net.up; }, webdriver: false }, configurable: true });
-const { make, SENDS } = await import('../src/tellus.js'), { tellPlaces } = await import('../src/setplaces.js'), { wrap } = await import('../../labs/holo-ui/type.js?v=3'), { store } = await import('../../labs/holo-ui/logic.js?v=8'), { asked } = await import('./allasked.mjs'), { SHARE_LINE } = await import('../../mathwood-valley/src/ui/flag.js');
+const { make, SENDS } = await import('../src/tellus.js'), { tellPlaces } = await import('../src/setplaces.js'), { wrap } = await import('../../labs/holo-ui/type.js?v=3'), { store } = await import('../../labs/holo-ui/logic.js?v=9'), { asked } = await import('./allasked.mjs'), { SHARE_LINE } = await import('../../mathwood-valley/src/ui/flag.js');
 
 const Q = asked().filter((a) => a.where === 'a building' || a.where === 'feeding'), one = Q[0].q, two = Q.at(-1).q; assert.notEqual(one.lines[0], two.lines[0]);
 async function game() {

@@ -14,7 +14,7 @@ test('struck down in the middle of a turn on the spot: they sit, in a crouch tha
   for (let i = 0; i < 60; i++) { if (i < 12) P.moves.bed = turn; H.update(1 / 30, true); assert.notEqual(P.moves.bed, turn); assert.ok(P.moves.bed.hips.y > 0); } assert.ok(P.moves.bed.k > 0.99); for (let i = 0; i < 60; i++) H.update(1 / 30, false); assert.equal(P.moves.bed, null); assert.equal(H.on, false);
 });
 test('bending down with a turn not quite over: the same', async () => {
-  const { makeBend } = await import('../src/bend.js?v=2'), { Vector3 } = await import('three'), { P, turn } = await somebody(), B = makeBend(P, () => 0); B.start('pick', new Vector3(0.2, 0.1, 0.5), { times: 1 }); for (let i = 0; i < 400 && B.on; i++) { if (i < 6) P.moves.bed = turn; B.update(1 / 30); if (i < 6) assert.ok(P.moves.bed.hips); } assert.equal(B.on, false); assert.equal(P.moves.bed, null);
+  const { makeBend } = await import('../src/bend.js?v=3'), { Vector3 } = await import('three'), { P, turn } = await somebody(), B = makeBend(P, () => 0); B.start('pick', new Vector3(0.2, 0.1, 0.5), { times: 1 }); for (let i = 0; i < 400 && B.on; i++) { if (i < 6) P.moves.bed = turn; B.update(1 / 30); if (i < 6) assert.ok(P.moves.bed.hips); } assert.equal(B.on, false); assert.equal(P.moves.bed, null);
 });
 test('kneeling: no leg is stretched, the knee is on the ground, the other over its foot, and the head stays over the ferns', async () => {
   const { kneeling } = await import('../src/hurtpose.js?v=4'), { DANGER } = await import('../src/rules_danger.js?v=3'), S = DANGER.mate.kneels, far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);

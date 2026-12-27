@@ -22,12 +22,12 @@
 // come one after another by themselves, each picture counting itself up; every step stays as a line, and pressing a line shows
 // that step again. The last step is left at "= ?": the answer is picked on the card, which stays in reach under it.
 import * as THREE from 'three';
-import { Panel, keepIn } from './holo.js?v=5';
+import { Panel, keepIn } from './holo.js?v=6';
 import { drawFrame, drawButton, outline, glow, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=3';
 import { pxAt } from './prompt.js?v=6';
 import { drawPic, onCard, heightOf, isWide, beside, flow } from './askpics.js?v=4';
-import { hangBeside, ringBeside } from './logic.js?v=8';
+import { hangBeside, ringBeside } from './logic.js?v=9';
 
 const W0 = 372, PAD = 24, SIDE = 336, STUCK = 25, YES = 0.55;
 // how long each part of a step's picture stays before the next, and a step before the next step (seconds; words are read)

@@ -5,8 +5,8 @@
 //   const M = await make(G)      M.at(siteId) -> the miner that stands there, or null      M.all()      numbers: rules_miner.js; sums: minerwork.js; its body: minerbody.js; the question: minersum.js
 //   what the save keeps is in the building's own data: { site, n in the box, t seconds toward the next, paid }
 import * as THREE from 'three';
-import { Maker, T, modelOf, solidMaterial } from '../../labs/holo-ui/items.js?v=5';
-import { add, fits as roomFor } from '../../labs/holo-ui/logic.js?v=8';
+import { Maker, T, modelOf, solidMaterial } from '../../labs/holo-ui/items.js?v=6';
+import { add, fits as roomFor } from '../../labs/holo-ui/logic.js?v=9';
 import { apart } from '../../labs/dino/footprint.js?v=1';
 import { BUILDINGS, RECIPES } from './rules_things.js?v=5';
 import { MINER as R } from './rules_miner.js?v=1';

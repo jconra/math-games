@@ -18,9 +18,9 @@
 // before the last blow. A question answered stays answered for that thing (`paid`), and one put away unanswered is the same when you come back (`dealt`).
 import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
-import { ITEMS, bestTool, swingsFor } from '../../labs/holo-ui/logic.js?v=8';
+import { ITEMS, bestTool, swingsFor } from '../../labs/holo-ui/logic.js?v=9';
 import { makeAsk } from '../../labs/holo-ui/ask.js?v=7';
-import { besideOf, quicken, CUT, WAYS } from '../../labs/holo-ui/swing.js?v=2';
+import { besideOf, quicken, CUT, WAYS } from '../../labs/holo-ui/swing.js?v=3';
 import { piecesOf } from '../../labs/dino/boulders.js?v=7';
 import { shapes as stones } from '../../labs/dino/rock.js?v=3';
 import { inside, BODY } from '../../labs/dino/walk.js?v=5';
@@ -32,8 +32,8 @@ import { turnTo } from './people.js?v=11';
 import { heardTree, heardStone } from './sounds.js?v=14';
 import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, swingsWith, tooThick, axeAt, restOf, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=12';
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=3';
-import { standAt, contact } from './stand.js?v=2';
-import { makeBend } from './bend.js?v=2';
+import { standAt, contact } from './stand.js?v=3';
+import { makeBend } from './bend.js?v=3';
 import { makeArms } from './arms.js?v=1';
 import { isSown } from '../../labs/dino/gather.js?v=5';          // (a bush you planted bears more than a wild one: rules_farm.js)
 import { FARM } from './rules_farm.js?v=1';

@@ -9,7 +9,7 @@
 //     at: the world's height the blow is meant for (a seam's), or null: a little over the middle of it
 //     close: a place no farther than this is walked to for a better view of the blow; every metre beyond it is dear
 //   What comes back is a `tree` for grip.js: a thin one (THIN), just inside the face where the axe meets it.
-import { CUT, WAYS, standFor } from '../../labs/holo-ui/swing.js?v=2';
+import { CUT, WAYS, standFor } from '../../labs/holo-ui/swing.js?v=3';
 
 const THIN = 0.1, TURNS = 40, OUT = [0, 0.3, -0.3, 0.55, -0.55, 0.8, -0.8, 1.05, -1.05], wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const SQUARE = 0.6, SIDE_ON = -1.95, CLEAR = 0.3;          // (radians: how far from square one stands to a wall; radians from the way the view looks to the way you face, so that the swing is seen; metres from the middle of you to the stone's own face)
