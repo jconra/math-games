@@ -16,7 +16,7 @@ import { makeJobs } from './jobs.js?v=1';
 import { makeSheet } from './ordersheet.js?v=1';
 import { askTrips, wanted } from './ordersum.js?v=1';
 import { next, makeHints } from './next.js?v=1';
-import { takeOut, wants } from './stores.js?v=1';
+import { takeOut, wants } from './stores.js?v=2';
 import { wrap } from './reach.js?v=10';
 
 const NONE = { x: 0, y: 0, mag: 0 }, DIGITS = [1, 2, 3, 4, 5, 6], len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -81,7 +81,7 @@ export async function make(G) {
   function facts() {
     const s = S(), has = (id) => count(carry.inv, id) + (s?.boxes() || []).reduce((n, c) => n + count(c.box, id), 0), P = base.plans.all().filter((p) => !p.off), up = P.filter((p) => p.built).length, stands = (k) => !!s?.all(k).length;
     return { axe: owns('axe'), pick: owns('pick'), wood: has('wood'), parts: has('stone') >= 1 && has('stick') >= 1 && has('vine') >= 2, crate: stands('crate'), bench: stands('bench'), smelter: stands('smelter'), planned: P.length > 0, fence: P.length ? up / P.length : 0, ring: base.plans.runs.some((q) => q.closed && q.pieces.length && q.pieces.every((p) => p.built || p.off)),
-      ore: has('ore'), iron: has('iron'), copper: has('copper'), power: G.of.power?.made?.() ?? s?.power?.() ?? 0, radio: !!G.of.home?.power?.running?.(), message: !!G.of.home?.S?.sent, fabricator: (s?.power?.() ?? 0) >= 3, drink: carry.vital.drink, food: carry.vital.food, berries: count(carry.inv, 'berries'), hour: friendly() ? 12 : isle.hour, dark: !friendly() && isDark(isle.hour), friendly: friendly(), far: len([me.pos.x, me.pos.z], J.front) };
+      ore: has('ore'), iron: has('iron'), copper: has('copper'), power: G.of.power?.made?.() ?? s?.power?.() ?? 0, radio: !!G.of.home?.power?.running?.(), message: !!G.of.home?.S?.sent, fabricator: (s?.power?.() ?? 0) >= 3, drink: carry.vital.drink, food: carry.vital.food, berries: count(carry.inv, 'berries'), hour: isle.sunHour ?? isle.hour, dark: isDark(isle.sunHour ?? isle.hour), friendly: friendly(), far: len([me.pos.x, me.pos.z], J.front) };
   }
   // where they go ahead to: the water, a tree, the plan, the base; or null
   function placeFor(go) {

@@ -8,20 +8,20 @@ import { bestTool, store, add, count, room } from '../../labs/holo-ui/logic.js?v
 import { things, inside, BODY } from '../../labs/dino/walk.js?v=4';
 import { toWorld } from '../../labs/dino/footprint.js?v=1';
 import { RULES } from './rules.js?v=10';
-import { WORTH } from './rules_things.js?v=2';
-import { takeOut, wants } from './stores.js?v=1';
+import { WORTH } from './rules_things.js?v=3';
+import { takeOut, wants } from './stores.js?v=2';
 import { tooThick, swingsBy, swingsWith, berriesOf } from './reach.js?v=10';
 import { makeGoing } from './going.js?v=1';
 import { isDark } from './rules_orders.js?v=1';
 import { choose, watchSpots } from './jobrules.js?v=1';
-import { ORE_RULES } from './rules_ore.js?v=1';
-import './goods.js?v=2';
+import { ORE_RULES } from './rules_ore.js?v=2';
+import './goods.js?v=3';
 
 const LANDS = { wood: 'log set', stone: 'stone laid', rock: 'stone laid', ore: 'stone laid' }, len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), numberOf = (id) => +String(id).slice(1), rnd = (a, b) => a + Math.random() * (b - a);
 export function makeJobs(G, { M, R, say, done }) {
   const { isle, people, partner, me, ways, carry, lab, sounds, gather, base } = G, floor = (x, z) => isle.heightAt(x, z), pos = () => [partner.pos.x, partner.pos.z], you = () => [me.pos.x, me.pos.z], S = () => G.of.stations, plans = () => base.plans, play = (n, at) => sounds.play(n, { at }), out = (d, side = 0) => [lab.x + lab.out[0] * d - lab.out[1] * side, lab.z + lab.out[1] * d + lab.out[0] * side], front = out(15.5);
-  // (Friendly: it is always day as it is seen, scare.js)
-  const dark = () => G.scare?.() !== 'friendly' && isDark(isle.hour);
+  // (the hour the light stands at: Friendly, it is always day)
+  const dark = () => isDark(isle.sunHour ?? isle.hour);
   // (a Vector3 of the page's own three.js, without asking for it here: so all of this runs in a test as well)
   const vec = (x = 0, y = 0, z = 0) => partner.pos.clone().set(x, y, z), pack = store(RULES.carry.pounds, 12), V = vec(), E = vec(); let J = null, looks = 0, threat = null, run = null, glance = { t: 0, at: vec(), kind: '' };
 
