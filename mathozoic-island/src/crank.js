@@ -65,7 +65,7 @@ export function makeCrank(G, P, S) {
     // while you are at it: walked to the place, turned to it, and kept there; a push, or E again, lets go
     more: { get busy() { return !!J; }, here() {}, mate, before(dt, o, push) {
       if (!J) return null; if (push || carry.open || input.tap('KeyE') || input.tap('Escape')) { stop(); return o; } const s = spot(J.b), dx = s.x - me.pos.x, dz = s.z - me.pos.z, d = Math.hypot(dx, dz); J.t += dt;
-      if (!view.own && performance.now() - input.lookedAt > 1400) view.yaw += wrap(s.heading - 0.95 - view.yaw) * (1 - Math.exp(-dt * 2)); else if (view.own) { view.yaw += wrap(s.heading - view.yaw) * (1 - Math.exp(-dt * 5)); view.pitch += (-0.42 - view.pitch) * (1 - Math.exp(-dt * 4)); }
+      if (!view.own && performance.now() - input.lookedAt > 1400) view.yaw += wrap(s.heading - (G.camera.aspect < 0.9 ? 0.38 : 0.95) - view.yaw) * (1 - Math.exp(-dt * 2)); else if (view.own) { view.yaw += wrap(s.heading - view.yaw) * (1 - Math.exp(-dt * 5)); view.pitch += (-0.42 - view.pitch) * (1 - Math.exp(-dt * 4)); }
       if (J.state === 'go') { if (d > 0.05 && J.t < 4) return { ...o, move: { x: 0, y: 1, mag: clamp((0.22 + d * 2.4) / 2, 0.11, 0.7) }, run: false, yaw: Math.atan2(dx, dz) }; const ok = Math.abs(wrap(s.heading - me.heading)) < 0.06 && !me.turning?.on && me.speed < 0.1; if (ok) { J.state = 'wind'; J.t = 0; winder().begin(); if (gather.ask.count) gather.ask.count({ at: J.b.to(0, 0, 0, new THREE.Vector3()), wide: 0, ringUp: () => (view.own ? 1.3 : 1.9) }); } return { ...o, move: NONE, run: false, yaw: s.heading, face: ok ? null : s.heading }; }
       return { ...o, move: NONE, run: false };
     } },
