@@ -28,8 +28,8 @@ export function labLit(mat, { share, dark, gone }) {
       .replace('#include <opaque_fragment>', `outgoingLight *= uLabShare;
 { vec3 labN = planDir( inverseTransformDirection( normal, viewMatrix ) ), labV = normalize( cutEye - vLabAt ), labE; vec2 labL = lampsOn( vLabAt, labN, labV ), labC = chargeOn( vLabAt, labN, labV ); labL.x += uLabRooms.x * lampsOn( vLabAt, - labN, labV ).x;
   labE = LAMPRED * labL.x + CHARGEBLUE * labC.x; if ( uLabDark > 0.0 ) labE += uLabDark * ( dayAt( vLabAt, labN ) * DAYLIGHT + uLabRooms.y * mix( uFillLow, uFillSky, 0.5 * labN.y + 0.5 ) );
-  // (a coat with no legs: near-black cloth gave the red room's little light back as nothing at all, and a white coat all of it. In the dark the darkest cloth gives back 4 in a hundred and white a quarter less)
-  vec3 labA = mix( diffuseColor.rgb, max( diffuseColor.rgb * ( 1.0 - 0.25 * smoothstep( 0.4, 0.8, luminance( diffuseColor.rgb ) ) ), 0.04 ), uLabDark );
+  // (a coat with no legs: near-black cloth gave the red room's little light back as nothing at all, and a white coat all of it. In the dark the darkest cloth gives back 5 in a hundred and white a quarter less)
+  vec3 labA = mix( diffuseColor.rgb, max( diffuseColor.rgb * ( 1.0 - 0.25 * smoothstep( 0.4, 0.8, luminance( diffuseColor.rgb ) ) ), 0.055 ), uLabDark );
   outgoingLight += ( labE * BRDF_Lambert( labA ) + ( LAMPRED * labL.y + CHARGEBLUE * labC.y ) * 0.02 ) * uGain; }
 #include <opaque_fragment>`);
     const t = THREE.ShaderChunk.tonemapping_fragment; if (t.includes('airDry')) sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>', t.replace('gl_FragColor.rgb = toneMapping', 'airDry *= 1.0 - uLabDark; gl_FragColor.rgb = toneMapping'));

@@ -13,7 +13,7 @@ import { CAST, EVERYONE, FACE, recipeOf } from './cast.js?v=2';
 import { TABLE } from './chairs.js?v=1';
 
 // (who they all are, by the chairs they sit on: cast.js)
-const LEG_TOP = 0.115;                                // (a wrist over the middle of a thigh it rests on, metres)
+const LEG_TOP = 0.092;                                // (a wrist over the middle of a thigh it rests on, metres)
 export const HEAD = 1.5, sat = (c) => FACE.sits[c.body === 'f' ? 'woman' : 'man'];                  // (how high eyes are over the feet, and over a chair's seat)
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const turnTo = (a, b, most) => { const d = wrap(b - a); return wrap(a + Math.sign(d) * Math.min(Math.abs(d), most)); };

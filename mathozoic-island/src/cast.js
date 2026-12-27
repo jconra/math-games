@@ -13,7 +13,7 @@ import { RULES } from './rules.js?v=8';
 // one the first slide is seen from. The head researcher stands by his screen, for six chairs do not seat seven
 export const CAST = {
   sam: { body: 'man', seat: 7, hands: 'lap', suit: 'fieldResearcherMan', head: 't2', hair: 'crop', colours: { job: 'explorer', hair: '#2e1c12' } },
-  mara: { body: 'woman', seat: 6, hands: 'knees', suit: 'fieldResearcherWoman', head: 't3', hair: 'ponytail', colours: { job: 'explorer', hair: '#3a2115' } },
+  mara: { body: 'woman', seat: 6, hands: 'knees', suit: 'fieldResearcherWoman', head: 't3', hair: 'ponytail', colours: { job: 'explorer', hair: '#2e1c14' } },
   s5: { body: 'woman', seat: 5, hands: 'knees', suit: 'researcherWoman', head: 't7', hair: 'braidcrown', colours: { job: 'explorer', hair: '#17110d' } },
   s4: { body: 'woman', seat: 1, hands: 'knees', suit: 'researcherWoman', head: 't5', hair: 'shortFull', colours: { job: 'explorer', hair: '#a9a49c' } },
   s3: { body: 'man', seat: 2, hands: 'knees', suit: 'researcherMan', head: 't8', hair: 'sidepart', colours: { job: 'explorer', hair: '#2e1f15' } },

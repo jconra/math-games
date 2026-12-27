@@ -13,7 +13,7 @@
 //   T.leave()       the slides are left: every body stands in the scene the group is in by then (the game's), and is moved by the game
 //   T.take(id)      the game's now: { c, moves, step, ... } as people.js sitter gives it
 import * as THREE from 'three';
-import { loadCrew, makeCrew } from '../../pi-nebula/kit/crew.js';
+import { loadCrew, makeCrew, HAIR_MEANS } from '../../pi-nebula/kit/crew.js';
 import { shine } from '../../pi-nebula/src/player.js';
 import { SEATS } from '../../labs/wormhole/places.js?v=3';
 import { labLit } from '../../labs/wormhole/onpeople.js?v=4';
@@ -43,7 +43,7 @@ export function makeTable({ renderer, scene, camera, lab, env, looks: asked, fir
   }
   const drop = (E) => { E.old.c.root.removeFromParent(); E.old.c.dispose(); E.old = null; }, skin = (E) => { const L = looks(E.id); E.worn.tone = L.tone; E.S.c.setColours({ skin: recipeOf(E.id, L).colours.skin }); };
   const T = {
-    group, get lib() { return lib; }, lamps: 1, crew: loadCrew().then((l) => (lib = l)), here: (id) => all.has(id), get given() { return given; },
+    group, get lib() { return lib; }, lamps: 1, crew: loadCrew().then((l) => { l.hairMeans = HAIR_MEANS; return (lib = l); }), here: (id) => all.has(id), get given() { return given; },
     head(id) { const E = all.get(id); return E ? v.copy(E.S.head).applyMatrix4(inv).toArray() : null; },
     look: (id) => all.get(id)?.worn, busy: (id) => { const E = all.get(id); return !!E && (E.busy || !!E.old); },
     wear(id) { const E = all.get(id); if (!E || given) return; const L = looks(id); if (L.tone !== E.worn.tone && same(L, E.worn)) skin(E); dress(E); },

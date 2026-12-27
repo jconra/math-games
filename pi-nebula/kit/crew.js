@@ -297,6 +297,9 @@ export const HAIR_COLOURS = ['#17110d', '#2e1f15', '#4a2f1d', '#6b4127', '#8f5a3
 // the scalp's shade under a hair already did: the strand atlas is grey). HAIR_BY_LIGHT true: every hair; a list: only
 // the hairs named (['pinkSide']: as it was before this). lib.hairByLight, when set, in its place (false: none, the
 // shift for every hair, as at first; the checks' before pictures).
+// HAIR_MEANS: how light a hair's paint really is over its whole surface, where the file's own word for it is wrong: the braided crown's says nearly seven times too much, so
+// whatever colour it is given comes out that much too dark. Only for a page that asks (lib.hairMeans = HAIR_MEANS): Pi Nebula's four people with that hair stay as they are known
+export const HAIR_MEANS = { braidcrown: 0.0255 };
 export const HAIR_BY_LIGHT = true;
 const hairByLight = (lib, id) => { const L = lib.hairByLight === undefined ? HAIR_BY_LIGHT : lib.hairByLight; return L === true || (Array.isArray(L) && L.includes(id)); };
 
@@ -1902,7 +1905,7 @@ vec3 crFreckled(vec3 skin) {
 //     (HAIRLINE.near metres: locks that hang by a cheek lay no paint on it), and never on an ear.
 // in, out: mm; wander: how far the strands move the line, mm; off: metres off the skin that count as hair over it; tone: the paint's share of the hair's colour, dark hair and light; most: the thickest the paint is; strand: mm across a repeat of
 // the fine strands' and the clumps' tiles, and along them
-export const HAIRLINE = { in: 5, out: 3.5, wander: 6, tone: [0.9, 1.45], most: 0.9, near: [0.006, 0.013], off: 0.0012, strand: [7, 45, 30, 70] };
+export const HAIRLINE = { in: 5, out: 3.5, wander: 6, tone: [0.9, 1.45], most: 0.9, near: [0.004, 0.009], off: 0.0012, strand: [7, 45, 30, 70] };
 function softEdged(m) {
   m.alphaToCoverage = true; m.blending = THREE.CustomBlending; m.blendEquation = THREE.AddEquation; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.ZeroFactor;
   m.blendEquationAlpha = THREE.MaxEquation; m.blendSrcAlpha = THREE.OneFactor; m.blendDstAlpha = THREE.OneFactor; return m;
@@ -1947,7 +1950,8 @@ float crHairlineSkin(vec4 h, float az, float el) {
 }`;
 // where a fitted hair covers its head, FW x FH texels as the paint field: r: mm in from its edge (LINE_SPAN); g: how near the skin it lies; b: a hole in it. meshes: [the
 // hair's mesh, , its bind space -> the head's frame]; S: the head's near reach (lib.headField); shell(i, geometry): whether a corner counts (card hair: the shell's)
-export function hairlineField(meshes, field, { cards = false } = {}) {
+// ears: the person's paint field (paintField), whose b says where no paint goes, before and on the ears: there the hair is not thinned out either, or bare skin shows in it
+export function hairlineField(meshes, field, { cards = false, ears = null } = {}) {
   const N = FW * FH, near = new Float32Array(N).fill(Infinity), skin = new Float32Array(N).fill(NaN), v = new THREE.Vector3(), rad = Math.PI / 180;
   const skinAt = (k) => { if (skin[k] === skin[k]) return skin[k]; const el = (90 - Math.floor(k / FW) - 0.5) * rad, az = (k % FW - 179.5) * rad; return (skin[k] = field ? reach(field.S, Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az), 1, true) || 0 : 0); };
   const hit = (j, i, r) => { if (i < 0 || i >= FH) return; const k = i * FW + ((j % FW) + FW) % FW, h = r - skinAt(k); if (h > HAIRLINE.off && h < near[k]) near[k] = h; };
@@ -1977,7 +1981,7 @@ export function hairlineField(meshes, field, { cards = false } = {}) {
   const T = new Uint8Array(N * 4), at = (k) => (out[k] ? -1 : 1) * Math.min(D[k], LINE_SPAN), [n0, n1] = HAIRLINE.near;
   for (let i = 0; i < FH; i++) for (let j = 0; j < FW; j++) {
     const k = i * FW + j; let s = 0, h = 0, c = 0; if (D[k] > LINE_SPAN + 4) { s = at(k); h = H[k] || 1; c = 1; } else for (let y = Math.max(0, i - 1); y <= Math.min(FH - 1, i + 1); y++) for (let x = -1; x <= 1; x++) { const q = y * FW + (j + x + FW) % FW; s += at(q); h += H[q] === H[q] && H[q] < 1 ? H[q] : 1; c++; }
-    T[k * 4] = Math.round(255 * (0.5 + 0.5 * s / c / LINE_SPAN)); T[k * 4 + 1] = Math.round(255 * (1 - sstep(n0, n1, h / c)));
+    T[k * 4] = Math.round(255 * (0.5 + 0.5 * s / c / LINE_SPAN)); T[k * 4 + 1] = Math.round((255 - (ears ? ears[k * 4 + 2] : 0)) * (1 - sstep(n0, n1, h / c)));
     // (a hole: the hair dips under the skin there, a sideburn's middle: painted as under the edge, else it is a bare grey patch in it)
     let o = 0; for (let y = Math.max(0, i - 1); y <= Math.min(FH - 1, i + 1); y++) for (let x = -1; x <= 1; x++) { const q = y * FW + (j + x + FW) % FW; if (!out[q] && near[q] === Infinity) o++; } T[k * 4 + 2] = Math.round(255 * o / 9); T[k * 4 + 3] = 255;
   }
@@ -3919,6 +3923,7 @@ export async function makeCrew(lib, recipe, { far = false } = {}) {
       const plated = kind === 'head' && !!(refsOf.head && refsOf.head.masks && refsOf.head.masks.tex);
       const mat = crewMaterial(own, plated ? 'suit' : kind, refsOf[kind], pt, kind === 'hair' ? atlas : null, kind === 'head' ? freck : null, kind === 'head' && o.geometry.attributes.crLid ? lidsAt : null); o.material = mat; mats.push(mat); meshes[kind] = o;
       if (kind === 'suit' && o.geometry.attributes._tone) mat.defines.CREW_TONE = '';      // (each piece keeps its own tone)
+      if (kind === 'hair' && lib.hairMeans && lib.hairMeans[R.hair]) { const r = mat.userData.crew.crHairRef.value; r.multiplyScalar(lib.hairMeans[R.hair] / (0.2126 * r.r + 0.7152 * r.g + 0.0722 * r.b)); }
       // (A FACE PLATE: the head's own material draws the face, as a visor's is drawn (its expressions, its eye colour);
       // where on the plate and how big from crew.json's head entry `plateFace`; its layout read as the attribute crFace)
       // (EYELIDS: the head's shadow cast as its lids lie)
@@ -4169,7 +4174,7 @@ export async function makeCrew(lib, recipe, { far = false } = {}) {
     // (a hair without a scalp line of its own, the Mathwood long hair and bob, is locks that hang free of the forehead: it has none)
     if (lineTex && sc) {
       const key = R.head + '|' + R.hair + '|' + JSON.stringify(plain ? null : f), kept = lib.hairlines || (lib.hairlines = new Map()); let T = kept.get(key);
-      if (!T) { await turn(); const hf = field || await lib.headField(R.head); await turn(); T = hairlineField(hairFit, hf, { cards }); kept.set(key, T); if (kept.size > 80) kept.delete(kept.keys().next().value); await turn(); }
+      if (!T) { await turn(); const hf = field || await lib.headField(R.head); await turn(); T = hairlineField(hairFit, hf, { cards, ears: painted ? painted.field.image.data : null }); kept.set(key, T); if (kept.size > 80) kept.delete(kept.keys().next().value); await turn(); }
       lineTex.image.data.set(T); lineTex.needsUpdate = true; for (const m of mats) { const u = m.userData.crew; if (u && u.crLineMap) u.crLineMap.value = lineTex; }
     }
     if (c.helmet) c.helmet.cut();
