@@ -24,7 +24,8 @@ import { drain } from './steps.js?v=2';
 export const THICK = {
   stone: { rock: 3.6, cliff: 5, scree: 4, bed: 5, bank: 4.5, boulder: 7, soil: 0.8, sand: 0.4 },
   stick: { under: 2.6, palm: 1 },
-  vine: { damp: 1.4, under: 2.2 },
+  // (damp 1.4 until 2026-12-27: a whole game played through spent a quarter of an hour looking for the ropes of five water wheels, forty vines: 415 to 775 m of walking from one to the next; now 330 to 480)
+  vine: { damp: 2.8, under: 2.2 },
 };
 // (the same table so many times as thick)
 export const thicker = (k, t = THICK) => Object.fromEntries(Object.entries(t).map(([kind, row]) => [kind, Object.fromEntries(Object.entries(row).map(([w, v]) => [w, v * (typeof k === 'number' ? k : k[kind] ?? 1)]))]));

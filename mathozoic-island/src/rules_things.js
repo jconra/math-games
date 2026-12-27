@@ -87,7 +87,7 @@ export const BUILDINGS = {
   sapling: { name: 'Fruit tree', foot: [2, 2], of: { berries: 10, stick: 1 }, does: 'Grows slowly. Fruit for you and for plant eaters.' },
   // (2026-12-27, out of the plan's own words, "Power, from small to big: a hand crank, a water wheel, solar panels": boards and rope, so that it is the first light, before the wheel. It took iron and copper bars, and came after it)
   crank: { name: 'Hand crank', foot: [1, 1], of: { board: 4, rope: 1 }, after: 'bench', makes: 1, by: 'hand', does: 'Wind it up and it makes 1 power for a while.' },
-  // (2 ropes since 2026-12-27, 4 before: about 43 vines lie within a minute of a landing place, three go into a rope, and five such wheels wanted a hundred)
+  // (2 ropes since 2026-12-27, 4 before: about 80 vines lie within 60 m of a landing place, four go into a rope, and five such wheels want forty)
   wheel: { name: 'Water wheel', foot: [3, 2], of: { wood: 10, rope: 2 }, after: 'bench', makes: 4, by: 'river', does: 'Makes 4 power, day and night.' },
   // (2026-12-27, STAND-IN: hollowed out of logs as the game's maker's own canoe is; for the water, once there is a workbench)
   canoe: { name: 'Canoe', foot: [1, 5], of: { wood: 10, rope: 2 }, after: 'bench', does: 'Takes two of you over deep water.' },
