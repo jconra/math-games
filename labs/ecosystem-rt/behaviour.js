@@ -892,7 +892,7 @@ function think(sim, a) {
         if (spreadOn && fam && b.grow >= 1 && b.momRef !== a && a.momRef !== b) { crN++; crX += b.x; crY += b.y; if (d < s1D) { s2 = s1; s2D = s1D; s1 = b; s1D = d; } else if (d < s2D) { s2 = b; s2D = d; } }
         // (a herd mate running from a hunter IT has noticed, and that hunter not far from here either: one that is
         // only running because others ran does not count, or a herd would stampede for ever)
-        if (herds && b.state === FLEE && b.why === 6 && b.threat !== null && b.threat.alive && d < 30 + 100 * g[G.herding] && Math.abs(b.threat.x - x) + Math.abs(b.threat.y - y) < 320) runner = b;
+        if (herds && b.state === FLEE && b.why === 6 && b.threat !== null && b.threat.alive && d < 30 + 100 * g[G.herding] && Math.abs(b.threat.x - x) + Math.abs(b.threat.y - y) < 320 && !(a.tm !== null && a.tm.food && (a.eats & B_MEAT) !== 0 && (b.threat.eats & B_MEAT) === 0) /* (nor carried off its meal by one that runs from a plant eater, below) */) runner = b;
         if (herds && d < 70 && tick - b.hitAt < ST(8) && b.hitBy !== null && b.hitBy.alive && b.hitBy.lin !== a.lin && b.hitBy.state !== FLEE) defend = b.hitBy;
       }
       if (momY && b.momRef === a) { yx += b.x; yy += b.y; yn++; }
@@ -935,6 +935,8 @@ function think(sim, a) {
     }
     // (Mathozoic Island: two that trust the same people are nothing to each other, neither food nor danger, once they have got used to it: hunters.js)
     if (a.tm !== null && b.tm !== null && a.tm.tame && b.tm.tame && tick - Math.max(a.tm.since, b.tm.since) > OURS) continue;
+    // (and a hunter with people's meat before it is not driven from it by a plant eater that only stands about)
+    if (a.tm !== null && a.tm.food && (a.eats & B_MEAT) !== 0 && (b.eats & B_MEAT) === 0 && b.target !== a && d > (a.len + b.len) / 2 + 2) continue;
     // (round twenty-six, "A pack makes a show at a fed mid hunter": a hunter giving way to a raptor pack's show is no danger to a raptor; a hunter counts the raptors making a show at it)
     // (nor, for an eighth of a day after, one that gave way, unless it is after this raptor: it has been seen off and keeps from them)
     if (T.packShow > 0 && a.k === RAPTOR_K && ((b.why === WHY_GAVE_PACK && b.state === FLEE) || (b.sgWin && tick - b.sgT < SHOW_NO && b.target !== a))) continue;
