@@ -8,7 +8,7 @@ import { KINDS, worn } from './kinds.js?v=2';
 import { LAB } from './rules_things.js?v=3';
 import { many, word, list as said } from './say.js?v=2';
 import { FIRES } from './quality.js?v=12';
-import { works, coming, lying, holding } from './batch.js?v=2';
+import { works, coming, lying, holding, rowsFor } from './batch.js?v=2';
 
 const many2 = (n) => (n ? `${n} ${n === 1 ? 'drink' : 'drinks'} of clean water` : 'The water is dripping'), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), V = new THREE.Vector3();
 export function makeSmoke({ n = 20, high = 3.4, wide = 0.55, secs = 5.5 } = {}) {
@@ -22,7 +22,7 @@ function makePile(where, { size = 0.3, across = 0.2, deep = 0.17, high = 0.075 }
 export function joinWorks(S) {
   const { G, R, stores, play } = S, { isle, lab, camera, gather, input, sounds } = G, page = () => S.page, day = () => { const h = isle.sunHour ?? isle.hour ?? 12; return clamp((h - 5) / 2.5) * (1 - clamp((h - 18) / 2.5)); }, px = () => G.carry.A.H / Math.tan(camera.fov * Math.PI / 360) / 2;
   // (one sign for all of them: what is ready first, then the page; what is still to come is said under the name)
-  const signs = { sign(b, T) { const O = b.data.out, n = coming(b.data); if (O) { T.text = 'Take ' + said(O); if (n) T.text += `\n${n} more to come`; return; } T.text = b.K.name; if (!S.powered(b)) { T.text = b.K.name + '\nNeeds power'; } else if (n) T.text += `\n${n} to come`; }, use(b) { if (b.data.out) page().take(b); else page().open(b); }, empty: (b) => holding(b.data) };
+  const signs = { sign(b, T) { const O = b.data.out, n = coming(b.data); if (O) { T.text = 'Take ' + said(O); if (n) T.text += `\n${n} more to come`; return; } T.text = b.K.name; if (!S.powered(b)) { T.text = b.K.name + '\nNeeds power'; } else if (n) T.text += `\n${n} to come`; else if (b.K.makes && !rowsFor(b.K.makes).length) { T.text = b.K.name + '\nNothing to make yet'; T.dull = true; } }, use(b) { if (b.data.out) page().take(b); else page().open(b); }, empty: (b) => holding(b.data) };
   const ready = (b) => (b.data.out ? 1 : 0);
   S.kind('bench', { ...KINDS.bench, ...signs, lamps: [[-0.79, 1.72, -0.43], [0.79, 1.72, -0.43]], makes: 'bench', by: 'hand', spot: [0.02, 0.9, 0.2], stand: [0.05, 0.84] });
 
