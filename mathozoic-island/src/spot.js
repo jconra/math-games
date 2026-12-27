@@ -14,10 +14,10 @@ export function nameOn(name, room) { return { lines: wrap(name, NAME, room).slic
 //   -> { low, small, brief, w, h, cols, rows, leaves, per (kinds on a leaf), cell, high (of a row), pic, top, needs, line, bn (buttons in a row), bh (their height), foot, gap (to the screen's edge) }
 export const TABS = 28, FOOT = 0.46;
 export function pageOf(W, H, n, deep, brief = false) {
-  const low = W < 700 && H > W, small = low || H < 560, top = small ? 10 : 30, line = small ? 17 : 19, needs = brief ? 36 : 28 + line * deep, high = small ? 64 : 72, pic = small ? 40 : 44, gap = small ? 12 : 26, bh = small ? 38 : 34;
+  const low = W < 700 && H > W, small = low || H < 560, top = small ? 10 : 30, line = small ? 17 : 19, needs = brief ? 32 : 31 + line * deep, high = small ? 64 : 72, pic = small ? 40 : 44, gap = small ? 12 : 26, bh = small ? 38 : 34;
   const wide = low ? Math.min(420, W - 24) : Math.min(430, W * (W < 760 ? 0.55 : 0.45)), most = Math.max(low ? 2 : 3, Math.floor((wide - 28) / (low ? 76 : 80))), room = low ? H * FOOT : H - TABS - 22;
   let Z = null; for (let cols = low ? most : 3; cols <= most; cols++) {
-    const w = low ? wide : 28 + 80 * cols, bn = w >= 320 || low ? 4 : 2, foot = 24 + (bn === 4 ? bh : 2 * bh + 6) + 14, fit = Math.max(1, Math.floor((room - top - needs - foot) / high)), all = Math.ceil(n / cols), rows = Math.min(fit, all), per = all <= fit ? cols * rows : Math.max(1, cols * rows - 1);
+    const w = low ? wide : 28 + Math.min(88, Math.floor((wide - 28) / cols)) * cols, bn = w >= 320 || low ? 4 : 2, foot = 24 + (bn === 4 ? bh : 2 * bh + 6) + 14, fit = Math.max(1, Math.floor((room - top - needs - foot) / high)), all = Math.ceil(n / cols), rows = Math.min(fit, all), per = all <= fit ? cols * rows : Math.max(1, cols * rows - 1);
     Z = { low, small, brief, w, h: top + rows * high + needs + foot, cols, rows, per, leaves: Math.max(1, Math.ceil(n / per)), cell: (w - 28) / cols, high, pic, top, needs, line, bn, bh, foot, gap }; if (Z.leaves === 1) break;
   } return small && !brief && Z.rows < 3 && Z.leaves > 1 ? pageOf(W, H, n, deep, true) : Z;
 }
