@@ -7,8 +7,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=7';
-import { MeshoptDecoder } from '../../labs/dino/meshopt_decoder.module.js';
-import { Body } from '../../labs/dino/bodies.js?v=18';
+import { Body, MeshoptDecoder } from '../../labs/dino/bodies.js?v=18';
 import { things, inside } from '../../labs/dino/walk.js?v=3';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { SEATS, PACKS, RIDE, TAME } from './rules_tame.js?v=1';
