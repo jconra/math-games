@@ -16,7 +16,7 @@
 //   isle.scareOff(id, from, why, secs)   it takes fright and goes, away from there, and minds nobody for so long
 //   isle.hunters(x, z, r) -> [{ id, kind, name, x, z, off, mind, health, siege }], the nearest first: every hunter with somebody or the lab in mind
 import { MIND, WORD as WORDS } from '../ecosystem-rt/mindrules.js?v=4';
-import { hash01, BLOW } from './driver.js?v=9';
+import { hash01, BLOW } from './driver.js?v=10';
 import { nameOf as calledOf } from '../ecosystem-rt/story.js?v=34';
 import { capsuleOf } from '../ecosystem-rt/physics.js?v=36';
 

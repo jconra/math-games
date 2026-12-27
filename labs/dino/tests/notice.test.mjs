@@ -1,7 +1,7 @@
 // a plant eater notices a person (notice.js): who, when, for how long, never two together; the driver goes on with what it was at; nothing of it reaches the simulation
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { fileURLToPath } from 'node:url';
-import { makeCrowd, ST } from '../driver.js?v=9';
-import { makeNotice, eatsPlants, pull, reachOf, careOf, LOOK } from '../notice.js?v=5';
+import { makeCrowd, ST } from '../driver.js?v=10';
+import { makeNotice, eatsPlants, pull, reachOf, careOf, LOOK } from '../notice.js?v=6';
 import { DIALS } from '../dials.js?v=7';
 import { SPECIES } from '../../ecosystem-rt/species.js?v=38';
 const clips = JSON.parse(readFileSync(new URL('../models/clips.json', import.meta.url))), info = (m) => clips[m].clips, DT = 1 / 30;

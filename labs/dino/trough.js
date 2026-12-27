@@ -1,7 +1,7 @@
 // A STAND-IN TROUGH (Mathozoic Island, slice 5): a hollowed log lying on two short ones, its bark on, the hollow pale. Loaded only when a page first puts one down (taming.js).
 // Along x: 1.7 m long, its rim half a metre up; the berries lie 0.12 under the rim (taming.js DRAW.rim). One mesh, one drawing of 256 by 256.
 import * as THREE from 'three';
-import { hash01 } from './driver.js?v=9';
+import { hash01 } from './driver.js?v=10';
 export const TROUGH = { long: 1.7, r: 0.3, rim: 0.5, wall: 0.055, deep: 0.2 };
 function skin() {
   // (left half: bark, its furrows running along the log; right half: hewn wood, the cut of a tool across the grain)

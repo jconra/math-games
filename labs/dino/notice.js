@@ -13,7 +13,7 @@
 // over the line it waits for its turn (no two lift their heads together), stops chewing, and goes over to its standing clip, its head up (its feet are in the same
 // place in both, on every rig). It watches for a few seconds, then goes back to what it was at. Each look makes it care a little less, till it is left alone a while.
 // Anything the simulation has it do, a walk, a fright, lying down, ends the look at once: the driver simply plays that.
-import { MOOD, STILL, CYCLES, GAP, hash01, phaseGap, ownSpeed } from './driver.js?v=9';
+import { MOOD, STILL, CYCLES, GAP, hash01, phaseGap, ownSpeed } from './driver.js?v=10';
 export { eatsPlants } from '../ecosystem-rt/firstherd.js?v=8';
 
 // THE NUMBERS, all stand-ins till the game's maker has seen it, in this one place

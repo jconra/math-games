@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { makeCratePage } from './cratepage.js?v=6';
 import { store, weight, count } from '../../labs/holo-ui/logic.js?v=9';
 import { ITEMS } from './goods.js?v=7';
-import { KINDS } from './kinds.js?v=5';
+import { KINDS } from './kinds.js?v=6';
 import { wants } from './stores.js?v=6';
 import { HOLDS, SLOTS, raw, boxOf, listOf, putAll, takeFor, some as over } from './batch.js?v=6';
 import { many } from './say.js?v=6';

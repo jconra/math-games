@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { EGGS, KINDS } from '../../labs/dino/eggkinds.js?v=1';
 import { makeLift } from './lift.js?v=2';
-import { makeIncubator } from './incubator.js?v=10';
+import { makeIncubator } from './incubator.js?v=11';
 import { left, likes, warmNow, warmth, degrees, dampOf, dampOff, pressed } from './eggtime.js?v=4';
 import { makeHatch } from './hatch.js?v=7';
 import { CUE } from './hatchcue.js?v=1';

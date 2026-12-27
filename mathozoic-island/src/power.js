@@ -15,9 +15,9 @@ import { POWER } from './rules_power.js?v=1';
 import { POWERED } from './quality.js?v=18';
 import { makeBudget } from './powersum.js?v=4';
 import { makeBoard } from './powerboard.js?v=8';
-import { makeCrank } from './crank.js?v=8';
+import { makeCrank } from './crank.js?v=9';
 import { makeWheels } from './wheels.js?v=8';
-import { makePanels } from './panels.js?v=8';
+import { makePanels } from './panels.js?v=9';
 import { makeSpill } from './spill.js?v=4';
 
 // (the lab's own that are on the board from the first: the rest come when somebody asks for them, or once the one before has been on)

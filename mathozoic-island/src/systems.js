@@ -24,21 +24,21 @@ import { makeKeys } from './keys.js?v=2';
 export const LIST = [
   ['tellus', () => import('./tellus.js?v=3')],          // (what is sent home, "Tell us", "Is this question confusing?": first, so that every answer is heard)
   ['weather', () => import('./weather.js?v=3')],          // (rain, thunderstorms, and what of them is heard)
-  ['stations', () => import('./stations.js?v=11')],
+  ['stations', () => import('./stations.js?v=12')],
   ['orders', () => import('./orders.js?v=11')],          // (your partner, asked for help)
   ['ore', () => import('./ore.js?v=4')],
   ['tame', () => import('./tame.js?v=12')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
-  ['power', () => import('./power.js?v=11')],
+  ['power', () => import('./power.js?v=12')],
   ['farm', () => import('./farm.js?v=9')],          // berry bushes and fruit trees you plant, and the fruit picked
-  ['miner', () => import('./miner.js?v=7')],          // the robot miner at a place where ore is dug
+  ['miner', () => import('./miner.js?v=8')],          // the robot miner at a place where ore is dug
   ['home', () => import('./home.js?v=12')],                 // the radio desk, the message home, the way there and back
-  ['eggs', () => import('./eggs.js?v=10')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
-  ['ropes', () => import('./ropes.js?v=3')],          // (a lead rope for one of yours, and tying it up; the rope bridge)
+  ['eggs', () => import('./eggs.js?v=11')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
+  ['ropes', () => import('./ropes.js?v=4')],          // (a lead rope for one of yours, and tying it up; the rope bridge)
   ['danger', () => import('./danger.js?v=10')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
   ['weapons', () => import('./weapons.js?v=9')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
   ['fish', () => import('./fish.js?v=5')],          // (fish by the bank of any water, and a spear for them)
-  ['defence', () => import('./defence.js?v=10')],         // what keeps the night off: the campfire, floodlights, the alarm, wire on the walls, the lookout, the turret
-  ['canoe', () => import('./canoe.js?v=5')],          // (over deep water, two of you: after the defence, whose lookout has a floor of its own as this has)
+  ['defence', () => import('./defence.js?v=11')],         // what keeps the night off: the campfire, floodlights, the alarm, wire on the walls, the lookout, the turret
+  ['canoe', () => import('./canoe.js?v=6')],          // (over deep water, two of you: after the defence, whose lookout has a floor of its own as this has)
   ['armour', () => import('./armour.js?v=4')],          // the old skeletons, and the dinosaur armour made of their bones: worn
   ['settings', () => import('./setpage.js?v=9')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
 ];

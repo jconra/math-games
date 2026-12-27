@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
 import { DAYS, SOWN, SEEDLING, VERSION, isSown, fencedOut, makeStore, sownGrowth, sownUp, treeId, bushId, numberOf, stepOf, STEPS } from '../gather.js?v=5';
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
-const { makePlanted, TREE, BUSH } = await import('../planted.js?v=2');
+const { makePlanted, TREE, BUSH } = await import('../planted.js?v=3');
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url)));
 const bush = (S, x = 1) => S.sow({ kind: 'berry', x, z: 2, h: 1.5 }), tree = (S, x = 9) => S.sow({ kind: 'fig', x, z: 2, h: 5.4 });
 

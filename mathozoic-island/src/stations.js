@@ -29,10 +29,10 @@ import { list as said, word, many } from './say.js?v=6';
 import { met } from './way.js?v=3';
 import { lightOf, rising, footOn } from './glow.js?v=4';
 import { makePlacing } from './placing.js?v=7';
-import { makeStation } from './station.js?v=10';
-import { joinWorks } from './works.js?v=9';
-import { joinCrates } from './crates.js?v=9';
-import { KINDS } from './kinds.js?v=5';
+import { makeStation } from './station.js?v=11';
+import { joinWorks } from './works.js?v=10';
+import { joinCrates } from './crates.js?v=10';
+import { KINDS } from './kinds.js?v=6';
 import { going, sleptOn } from './batch.js?v=6';
 import { joinTrough } from './trough.js?v=6';
 

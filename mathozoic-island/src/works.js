@@ -4,10 +4,10 @@
 import * as THREE from 'three';
 import { modelOf, ItemView } from '../../labs/holo-ui/items.js?v=6';
 import { makeFire } from '../../shared/fire/fire.js';
-import { KINDS, worn, file } from './kinds.js?v=5';
+import { KINDS, worn, file } from './kinds.js?v=6';
 import { LAB } from './rules_things.js?v=7';
 import { many, word, list as said } from './say.js?v=6';
-import { joinSawmill } from './sawmill.js?v=5';
+import { joinSawmill } from './sawmill.js?v=6';
 import { FIRES } from './quality.js?v=18';
 import { works, coming, lying, holding, rowsFor } from './batch.js?v=6';
 
