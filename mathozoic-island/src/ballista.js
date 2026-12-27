@@ -34,7 +34,7 @@ export function makeBallista(G, W) {
     const cord = new THREE.MeshStandardMaterial({ color: 0xb79a6a, roughness: 0.95 }), rod = new THREE.CylinderGeometry(0.0055, 0.0055, 1, 6), lines = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(rod, cord); m.castShadow = true; rise.add(m); return m; }), b = new THREE.Mesh(bolt(), W.stuck.material); b.scale.setScalar(1 / K); b.castShadow = true; rise.add(b);
     // (on a slope: a block of wood under each end of its cross that would hang in the air)
     for (const [x, z] of [[0.64, 0], [-0.64, 0], [0, 0.6], [0, -0.66]]) { const low = foot.ground?.(x, z) ?? 0; if (low < -0.03) { const h = 0.04 - low + 0.12, q = new THREE.Mesh(new THREE.BoxGeometry(0.2, h, 0.2), new THREE.MeshStandardMaterial({ color: 0x4d3a27, roughness: 0.95 })); q.position.set(x, 0.04 - h / 2, z); q.castShadow = q.receiveShadow = true; g.add(q); } }
-    const t = table(); t.position.set(-0.36, 0.62, 0.1); t.rotation.set(0, -Math.PI / 2, 0); t.scale.setScalar(1); g.add(his); const post = new THREE.Group(); post.position.set(0, 0, 0); g.add(post); t.position.set(0.36, 0.55, -0.02); t.rotation.set(-0.12, Math.PI / 2, 0); g.add(t); g.userData.b = { his, turn, rise, arms, wind, lines, bolt: b, off, A: { yaw: 0, pitch: 6, wy: 0, wp: 0, draw: 1, wound: 0, bolt: 1 } }; pose(g.userData.b); return g;
+    const t = table(); t.position.set(-0.36, 0.62, 0.1); t.rotation.set(0, -Math.PI / 2, 0); t.scale.setScalar(1); g.add(his); const post = new THREE.Group(); post.position.set(0, 0, 0); g.add(post); t.position.set(0.44, 0.62, -0.12); t.rotation.set(0.3, Math.PI * 0.86, 0, 'YXZ'); /* (turned to whoever stands behind it) */ g.add(t); g.userData.b = { his, turn, rise, arms, wind, lines, bolt: b, off, A: { yaw: 0, pitch: 6, wy: 0, wp: 0, draw: 1, wound: 0, bolt: 1 } }; pose(g.userData.b); return g;
   }
   // everything where it is just now: round and up, the string drawn so far back, the bolt on it
   function pose(q) {
@@ -63,7 +63,7 @@ export function makeBallista(G, W) {
   const more = {
     get busy() { return !!J; }, get arms() { return !!J && J.state === 'man'; }, get lifted() { return !!J && J.state === 'man'; }, here() {}, mate: () => null,
     before(dt, o, push) {
-      if (!J) return null; const b = J.b, q = own(b); if (!q) { stop(); return o; } J.t += dt; if ((push && !T.asking) || carry.open || input.tap('KeyE') || input.tap('Escape') || G.of.danger?.busy) { stop(); return o; }
+      if (!J) return null; const b = J.b, q = own(b); if (!q) { stop(); return o; } J.t += dt; if (push || carry.open) { stop(); return o; }          // (E and Esc: weapons.js keys, first thing each frame)
       const h = heading(b), s = spot(b, h), dx = s.x - me.pos.x, dz = s.z - me.pos.z, d = Math.hypot(dx, dz);
       if (J.state === 'go') {
         // (round it, not through it: to its side first, if it stands between)
@@ -84,7 +84,7 @@ export function makeBallista(G, W) {
     more, kind: kindOf, fire, stop, T, get job() { return J; }, own, heading, spot,
     // each frame, after the camera: the sight, the question
     step(dt) {
-      if (after && (after[0] -= dt) <= 0) { const id = after[1]; after = null; if (id && !J && !carry.S?.hand) carry.hold(id); } if (!J || J.state !== 'man') return false; const b = J.b, A = own(b).A; b.data.at = [+A.yaw.toFixed(3), +A.pitch.toFixed(1)]; if (J.wordFor > 0) J.wordFor -= dt; T.since += dt; const a = T.animal, up = Math.round(A.pitch);
+      if (after && (after[0] -= dt) <= 0) { const id = after[1]; after = null; if (id && !J && !carry.S?.hand) carry.hold(id); } if (J && (G.of.danger?.busy || Math.hypot(J.b.x - me.pos.x, J.b.z - me.pos.z) > (J.state === 'man' ? 3 : 7))) stop(); /* (knocked down, or carried off: danger.js has the body then, and `before` above is never asked) */ if (!J || J.state !== 'man') return false; if (T.asking && W.threat()) { T.asking = null; gather.ask.shut(); T.since = 0; } const b = J.b, A = own(b).A; b.data.at = [+A.yaw.toFixed(3), +A.pitch.toFixed(1)]; if (J.wordFor > 0) J.wordFor -= dt; T.since += dt; const a = T.animal, up = Math.round(A.pitch);
       T.calm = a && a.id !== T.shot && W.calm(a) && J.busy <= 0 ? T.calm + dt : 0; if (gather.math && !T.asking && !gather.ask.isOpen && T.calm > AIM.calm && T.since > 20 && T.d > 14 && T.right !== a.id) { T.since = 0; const id = a.id; T.asking = W.ask(a, T.d, (right) => { T.asking = null; T.since = 0; if (right) T.right = id; }); if (!T.asking) T.since = -10; }
       W.sight.aim({ on: true, ready: J.busy <= 0 && J.off < 0.12, far: T.d, per: 0, right: !!T.right && a?.id === T.right, word: J.wordFor > 0 ? J.word : J.busy > 0 || (T.right && a?.id === T.right) ? '' : `up ${up} degrees` }); return true;          // (put right by the answer: its own number says it no more)
     },
