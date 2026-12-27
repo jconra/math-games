@@ -274,6 +274,7 @@ A meat eater is won over by meat or fish, in place of berries. What it does is t
 - **On Adventure and Scary** it must be asleep first: sleeping darts (`weapons.js`; so many by its weight, `labs/dino/darts.js`), each of which makes it slower, till with the last it lies down by itself (out of the water first).
   It sleeps two minutes. E beside its nose lays the meat there; it smells it, waits till you have stepped back, gets up, eats, looks at you and goes its way. From then on this one never has you in mind, and takes its next
   meals awake: a small one (up to `HUNTER.byHand` kilos) from your hand, as a plant eater its berries (`tame.js`), a big one from the ground before you. So many meals by its weight (raptor 3, the biggest 6), and it is yours.
+  It is that from the last bite, whatever you do then: with the sum put away, or walked off from, or gone before it had eaten, you are told so where you are, and it comes to you (`tame.js` `alone()`, up to `HUNTER.joins` metres).
 - **On Friendly** no dart does anything, and any hunter takes meat or fish from you as it is.
 - **Yours** it has a name, a card, food and water like the others, eats of the meat in the trough (`trough.js`: up to twelve pieces, beside the berries), and hunts nobody of yours. By night it goes to meet what comes to
   the wall, as near as the wall lets it, and roars, and they run. The big ones carry the maker's saddle (`SEATS`); a raptor is too light to be ridden (`RIDE.least`), and a Spinosaurus has its sail where you would sit.
