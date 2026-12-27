@@ -258,6 +258,22 @@ A baby that hatched with you is walked by `babies.js` (next part), and is one of
 
 `?tame=horned,duckbill` in the address: the nearest grown one of each kind is yours from the start, beside you. `__game.systems.of.tame` in the console.
 
+### Meat eaters
+
+A meat eater is won over by meat or fish, in place of berries. What it does is the island's (`labs/ecosystem-rt/hunters.js`, its numbers in `hunterrules.js` `MEAT`), what you do is `hunter.js`, its numbers `rules_tame.js` `HUNTER`.
+
+- **On Adventure and Scary** it must be asleep first: sleeping darts (`weapons.js`; so many by its weight, `labs/dino/darts.js`), each of which makes it slower, till with the last it lies down by itself (out of the water first).
+  It sleeps two minutes. E beside its nose lays the meat there; it smells it, waits till you have stepped back, gets up, eats, looks at you and goes its way. From then on this one never has you in mind, and takes its next
+  meals awake: a small one (up to `HUNTER.byHand` kilos) from your hand, as a plant eater its berries (`tame.js`), a big one from the ground before you. So many meals by its weight (raptor 3, the biggest 6), and it is yours.
+- **On Friendly** no dart does anything, and any hunter takes meat or fish from you as it is.
+- **Yours** it has a name, a card, food and water like the others, eats of the meat in the trough (`trough.js`: up to twelve pieces, beside the berries), and hunts nobody of yours. By night it goes to meet what comes to
+  the wall, as near as the wall lets it, and roars, and they run. The big ones carry the maker's saddle (`SEATS`); a raptor is too light to be ridden (`RIDE.least`), and a Spinosaurus has its sail where you would sit.
+- A raptor out of an egg that hatched with you is one of these from the start.
+- `labs/dino/meatsum.js` the sums: what it has eaten, how many meals still, how many pieces lie there. With the math off none.
+- What a big sleeper lets you hear (`hunter.js` `sleepers()`): its weight as it lies down, and each breath, asked of its own clips.
+
+`__game.isle.drowse(id, n, { from: { x, z } })` puts `n` darts in; with 0 it only tells: `{ need, has, asleep }`, or null for one no dart is for. `__game.isle.tame.own(id)` makes any animal yours.
+
 ## Eggs, the incubator and babies
 
 One of the systems (`eggs.js`, `G.of.eggs`), over the island's nests (`labs/dino/README.md`, "Nests and eggs"). Every number is in `rules_eggs.js`, most of them stand-ins; the kinds are `labs/dino/eggkinds.js`.
@@ -281,7 +297,8 @@ One of the systems (`eggs.js`, `G.of.eggs`), over the island's nests (`labs/dino
 - **Adventure**: raptors come to the fence about every second night (`nights.js`), and always the first; before there is a fence they only stand off and call that night. They stop at the edge of the trees, go round, try it one at
   a time. A closed ring keeps them out; a gap or an open gate does not. Before dawn they go.
 - **Scary**: that, and in a thunderstorm the big one (`bigone.js`): its steps are felt before it is seen, it goes round, leans on the wall (wood gives after `lean.wood` times, stone holds), and puts its head in where the ball cut the
-  building open. It is not always the same one; its name is the one it has in the island's stories.
+  building open. It is not always the same one; its name is the one it has in the island's stories. Once a piece of the wall is broken it comes in by that hole if there is something to see, and goes out by it: one piece a visit, two at the most.
+- **Right beside one** (`mindrules.js` `stalk.beside`, `close`): it turns to you, calls, and springs a few seconds later. What is on its way home goes home, and does not keep you from the cot.
 - **A blow** (`knock.js`) takes health, pushes you back, and darkens the edges a moment. Under a third of it the edges stay a little dark and you go slower. At none of it you go down, the picture closes, and you wake on the cot
   (`cot.js`), some hours later, with half of it. What was raw lies in your pack where you fell (`leftpack.js`), marked on the map and by a thin light, for as long as it takes. Your partner, hurt, goes down on one knee (`hurtpose.js`) and says so, aloud and on the marker over them, till you help them up; the leaves make way for them as for a thing put down.
 - **Hunting** (`hunted.js`; Adventure and Scary): a small animal brought down is food, one press beside it, more of it the heavier it was (`meat`). What does not fit lies there still. A big one is left to the island.
