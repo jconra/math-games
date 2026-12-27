@@ -229,6 +229,8 @@ function partnerStep(dt) {
   }
   people.hold(partner, null);
   if (st === 'dark') { people.walk(dt, partner, null, 0, { face: opening.t > 0.9 ? face(partner, me.pos) : null, others }); people.heed(partner, opening.said || opening.t > 1.4 ? whoAt('you') : v1.copy(places.window.look)); return; }
+  // (you lie on the cot, or are waking there: your partner stands by you, whatever else they would do in that room, danger.js)
+  { const g = systems?.of.danger?.holds && gather.mate(dt); if (g) { stood4 = 0; turned = null; comes.forget(); inside.forget(); after.track(me.pos); people.walk(dt, partner, g.to, g.v, { face: g.face, others }); people.heed(partner, g.look); return; } }
   // (you, back in the control room: your partner comes in with you and stands clear of the door, so that it can be shut)
   const pp = planOf(partner.pos), mp = planOf(me.pos), byIt = ([x, z]) => Math.abs(x) < 1.2 && Math.abs(z - 10) < 1.4, inTheirWay = ([x, z]) => Math.abs(x) < 0.55 && z > 8.8, aside = st === 'out' ? afterYou.step(dt, { you: mp, wish, her: pp }) : null;
   ways.tight = (st === 'out' || st === 'door') && ((inRoom(me.pos) && Math.abs(pp[0]) < 3 && pp[1] < 12.2) || (byIt(mp) && byIt(pp)));
@@ -374,7 +376,7 @@ function light(dt, cam) {
     const w = v1.set(0.4, 0.8, 0.3); sun.target.position.copy(cam.position); sun.position.copy(cam.position).addScaledVector(w.normalize(), 200); lab.exposure(EXPOSURE); lab.dress(hemi); renderer.toneMappingExposure = EXPOSURE; return;
   }
   camera.near = carry.seen ? 0.045 : isle.nearFor(cam.position) /* (your own hands at work pass close by your eyes, and a pick over the shoulder closer still: it is not to be cut open) */; camera.far = isle.far; camera.updateProjectionMatrix();
-  isle.people([me, partner].map((P) => { const [px, pz] = planOf(P.pos); return !lab.indoors(P.pos) || (door.at > 0.5 && Math.abs(px) < 2.2 && pz > 5.8) ? P.pos : null; }));   // (who an animal could see: outside, or in the open doorway)
+  isle.people([me, partner].map((P) => { const [px, pz] = planOf(P.pos); return !lab.indoors(P.pos) || (door.at > 0.5 && Math.abs(px) < 2.2 && pz > 5.8) ? P.pos : null; }), [view.own ? view.yaw : me.heading, partner.heading]);   // (who an animal could see: outside, or in the open doorway; and which way each looks)
   const shows = lightHour(scare(), isle.hour, dt); isle.fixedHour = shows === isle.hour ? null : shows;                     // (Friendly: always day, scare.js; everybody else's hour is isle.hour)
   isle.frame(dt, { person: view.own ? true : [me.pos.x, me.pos.y + 1.1, me.pos.z] }); sun.castShadow = true;
   const e = isle.exposure; renderer.toneMappingExposure = e; lab.exposure(e); sunDirection(shows, { lat: 16, season: 0.3, turn: 35 }, SUN); sunUp = elevationOf(SUN); dayLevel = clamp((sunUp + 6) / 26, 0, 1) * isle.weather.open; lab.day({ sun: SUN, colour: isle.daylight.hemiSky, level: labLevel(SUN.y) * isle.weather.open });

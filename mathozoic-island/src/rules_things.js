@@ -22,11 +22,12 @@ export const GOODS = {
   round: { name: 'Cartridge', lb: 0.1, does: 'For the rifle.' },
   saddle: { name: 'Saddle', lb: 10, does: 'For riding an animal that trusts you.' },
   bigsaddle: { name: 'Long-neck saddle', lb: 24, does: 'For riding a long-neck. It has a roof.' },
+  meat: { name: 'Meat', lb: 2, does: 'Food. It fills you more than berries do.', use: 'food', gives: 25, word: 'Eat' },          // (a small animal brought down: hunted.js)
   gauss: { name: 'Gauss gun', lb: 12, does: 'Runs on the base\'s power.', use: 'hold', tool: 'gauss', tier: 1, one: true },
 };
 export const WORTH = { rock: { stone: 3 } };
 export const FROM = {
-  wood: { of: 'tree', tool: 'axe' }, stone: { of: 'ground' }, stick: { of: 'ground' }, vine: { of: 'ground' }, berries: { of: 'bush' },
+  wood: { of: 'tree', tool: 'axe' }, stone: { of: 'ground' }, stick: { of: 'ground' }, vine: { of: 'ground' }, berries: { of: 'bush' }, meat: { of: 'hunt', tool: 'spear' },
   rock: { of: 'boulder', tool: 'pick' }, ore: { of: 'site', tool: 'pick' }, copperore: { of: 'site', tool: 'pick' }, sulfur: { of: 'site', tool: 'pick' },
 };
 export const RECIPES = [

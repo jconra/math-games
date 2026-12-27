@@ -20,7 +20,7 @@ test('from empty hands everything can be reached, in the order of the machines',
 test('everything there is to gather or make is needed for something', () => {
   const used = new Set([...RECIPES, ...Object.values(BUILDINGS)].flatMap((q) => Object.keys(q.of))); for (const f of Object.values(FENCES)) for (const id of Object.keys(f)) used.add(id); for (const id of [...Object.keys(FROM), ...Object.keys(GOODS)]) assert.ok(used.has(id) || ITEMS[id].use || /arrow|round|saddle/.test(id), id + ' is of no use');
   // (an ore is only ever melted: it is as useful as its bar)
-  for (const id of [...Object.keys(FROM).filter((k) => !['sulfur', 'berries', 'ore', 'copperore'].includes(k)), 'iron', 'copper', 'board', 'rope']) assert.ok([...RECIPES, ...Object.values(BUILDINGS), ...Object.values(FENCES).map((of) => ({ of }))].filter((q) => q.of[id]).length >= 2, id + ' is needed for one thing only');
+  for (const id of [...Object.keys(FROM).filter((k) => !['sulfur', 'berries', 'meat', 'ore', 'copperore'].includes(k)), 'iron', 'copper', 'board', 'rope']) assert.ok([...RECIPES, ...Object.values(BUILDINGS), ...Object.values(FENCES).map((of) => ({ of }))].filter((q) => q.of[id]).length >= 2, id + ' is needed for one thing only');
 });
 test('weights add up: nothing weighs more made than its parts did, and a big stone is worth its three small ones', () => {
   for (const r of RECIPES) assert.ok(ITEMS[r.id].lb * r.gives <= lb(r.of) * 1.34 + 0.01, `${r.id}: ${ITEMS[r.id].lb * r.gives} lb out of ${lb(r.of)} lb`); assert.equal(ITEMS.rock.lb, WORTH.rock.stone * ITEMS.stone.lb);
