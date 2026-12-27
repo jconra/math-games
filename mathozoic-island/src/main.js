@@ -106,7 +106,7 @@ for (const [id, n] of listOf('give')) carry.give(id, n);
 const gather = makeGather({ scene, camera, canvas, input, me, partner, view, ways, carry, sounds, isle: () => (lab.S.after ? isle : null), centre: [LANDED.x, LANDED.y, LANDED.z, 13], player: SAVE.player, floor: floorOf, math: Q.has('math') ? Q.get('math') !== '0' : BACK ? BACK.math : true, begun: BACK?.begun, saved: () => saver?.touch() }); gather.signPanel = signs.prompt.panel;
 // THE MAP (map.js): the small round one in a corner from the moment you are out, the large one on M. It stands on carry's own screen of light, and is stepped and drawn there
 import { makeIslandMap } from './map.js?v=6';
-carry.map = makeIslandMap({ carry, input, canvas, renderer, view, me, partner, name: people.name, isle: () => isle, out: () => opening.step === 'out', asking: () => gather.ask.isOpen, place: { x: LANDED.x, z: LANDED.z, r: 12.3 }, play: (n) => sounds.play(n), had: BACK && HERE ? BACK.map || 'before' : null });
+carry.map = makeIslandMap({ carry, input, canvas, renderer, view, me, partner, name: people.name, isle: () => isle, out: () => opening.step === 'out', asking: () => gather.ask.isOpen || gather.more.some((m) => m.page), place: { x: LANDED.x, z: LANDED.z, r: 12.3 }, play: (n) => sounds.play(n), had: BACK && HERE ? BACK.map || 'before' : null });
 { const keeps = SAVE.write; SAVE.write = (s) => keeps({ ...s, map: carry.map.plain() }); }          // (what of the island is known: map.js)
 
 // ── 3. where everyone is ──
