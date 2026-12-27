@@ -161,6 +161,9 @@ let go and the blows done stay done.
 - **Sounds** are the Sound Lab's, each on the frame its action shows (`sounds.js` `SOUNDS`, its table's own distances): the crack is cut as the
   tree lands, the ring's as the key is let go. The slides have a few of their own (`STAGE.sounds`: made by `start.js` straight after the first picture, never
   before it; `main.js` goes on with the same ones)
+- **Sounds that go on** (`sounds.keep(id, name, { at, k, values: { speed } })`, asked for each frame): a canoe's bottom on the bank and the water along it, a torch, a campfire, the turret's motor, a hanging bridge. `speed`, 0 to 1, is how fast the thing
+  goes at that moment (the flame's flutter, the motor's pitch), so the sound follows the picture and stops with it. A name the lab has no patch for yet is passed over in silence, in `play` and in `keep`
+- **A sound with its weight inside it** is asked for that much earlier: the turret's push 0.19 s before its rings (`turret.js` `DRAWS`), a big animal lying down 0.32 s before its body is on the ground. What is underfoot is `surfaceOf` (`feet.js`): `boards: 'hanging'` is a bridge that gives under you
 
 `__game.gather` in the console: `job` (what you are at), `near` and `sign`, `felled` (what is down and not yet taken), `math` (true, false),
 `stands(thing)` where you would stand for it, `letGo()`.
