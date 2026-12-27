@@ -24,8 +24,8 @@ export const ORDERS = {
   build: { piece: 1.15, clear: 5 },
   // A HINT, now and then, from whoever leads (rules.js who.titles; next.js). DECIDED: "if you choose to be the lab assistant and your partner to be captain or something then they would be more inclined to guide you
   // by asking you to do stuff ... if you picked yourself to be captain and them as a lab assistant then they would be receptive to following orders." `on: false` here switches every hint off.
-  // STAND-IN: seconds of quiet before the first, and between two (a partner above you; one like you: `alike` times as long; one below you never hints, only warns), and how long you go another way before they give up leading
-  hints: { on: true, first: 40, every: 200, alike: 1.8, shows: 7, leads: 9 },
+  // STAND-IN: seconds of quiet before the first, and between two (a partner above you; one like you: `alike` times as long; one below you never hints, only warns), how long after one that you have done as they said (`done`), and how long you go another way before they give up leading; how far off they still lead you to iron, metres
+  hints: { on: true, first: 40, every: 200, done: 75, alike: 1.8, shows: 7, leads: 9, ore: 260 },
   // WHO IS ABOVE WHOM: STAND-IN: captain above all, lab assistant below all, the rest alike
   ranks: { Captain: 3, 'Head researcher': 3, 'Field guide': 2, Doctor: 2, Engineer: 2, Researcher: 2, 'Lab assistant': 1 },
   // SMALL HELP NOBODY ASKS FOR. STAND-IN: `full`: how much of your pack is taken before they put some of it away for you (with a crate this near, metres); `hungry`: your food when they hand you berries, how many

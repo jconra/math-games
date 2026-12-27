@@ -86,11 +86,12 @@ export async function make(G) {
   function placeFor(go) {
     const p = [me.pos.x, me.pos.z]; if (go === 'base') return len(p, J.front) > 8 ? J.front : null; if (go === 'fence') { const n = base.plans.next(p, 200); if (n) { const q = n.piece; return [(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2]; } return null; }
     if (go === 'water') { for (let r = 6; r <= 90; r += 7) for (let k = 0, n = Math.ceil(r * 0.7); k < n; k++) { const a = k / n * 6.2832, w = carry.waterAt?.(p[0] + Math.sin(a) * r, p[1] + Math.cos(a) * r, 0); if (w && w.fresh) return [w.x, w.z]; } return null; }
-    const N = isle.near(p[0], p[1], 45), L = go === 'trees' ? N.trunks.filter((q) => q.wood && !q.young) : go === 'bush' ? N.bushes.filter((q) => q.berries) : []; let best = null, least = 1e9; for (const q of L) { const d = len([q.x, q.z], p); if (d > 6 && d < least) { least = d; best = q; } } return best && [best.x, best.z];
+    if (go === 'ore') { const L = (isle.sites || []).map((q) => isle.site(q.id)).filter((q) => q && q.left > 0 && q.ore === 'iron').map((q) => [q.x + Math.sin(q.heading) * 2.5, q.z + Math.cos(q.heading) * 2.5]).sort((a, b) => len(a, p) - len(b, p))[0]; return L && len(L, p) < R.hints.ore && len(L, p) > 6 ? L : null; }
+    const N = isle.near(p[0], p[1], 45), L = go === 'trees' ? N.trunks.filter((q) => q.wood && !q.young) : go === 'bush' ? N.bushes.filter((q) => q.berries) : go === 'loose' ? (N.loose || []).filter((q) => q.kind === 'stone') : []; let best = null, least = 1e9; for (const q of L) { const d = len([q.x, q.z], p); if (d > 6 && d < least) { least = d; best = q; } } return best && [best.x, best.z];
   }
   // a few steps ahead, and waiting till you come: as long as you do
   function going(dt, others) {
-    const A = ahead, y = [me.pos.x, me.pos.z], p = [partner.pos.x, partner.pos.z], d = len(y, p), left = len(p, A.to), yours = len(y, A.to); A.t += dt; if (yours < A.near - 0.4) { A.near = yours; A.idle = 0; } else A.idle += dt; if (left < 3 || yours < 4 || A.idle > R.hints.leads || A.t > 120 || gather.busy || me.pos.y < -50) { ahead = null; J.going.stop(); return false; }
+    const A = ahead, y = [me.pos.x, me.pos.z], p = [partner.pos.x, partner.pos.z], d = len(y, p), left = len(p, A.to), yours = len(y, A.to); A.t += dt; if (yours < A.near - 0.4) { A.near = yours; A.idle = 0; } else A.idle += dt; if (left < 3 || yours < 4 || A.idle > R.hints.leads || A.t > 180 || gather.busy || me.pos.y < -50) { ahead = null; J.going.stop(); return false; }
     // (no further ahead of you than a few metres)
     const lead = yours - left; if (lead > 5 || d > 8 || (A.idle > 2 && d > 3.5)) { J.idle(dt, others, Math.abs(wrap(Math.atan2(y[0] - p[0], y[1] - p[1]) - partner.heading)) > 0.9 ? Math.atan2(y[0] - p[0], y[1] - p[1]) : null); return true; } if (J.go(dt, others, A.to, { near: 2.5, v: Math.max(1.5, Math.min(3.6, me.speed + 0.3)) }) === 'lost') { ahead = null; return false; } return true;
   }
