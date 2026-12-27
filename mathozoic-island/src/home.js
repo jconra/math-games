@@ -27,7 +27,7 @@ export async function make(G) {
   // ── the power ──
   const given = address.has('power') ? Math.max(0, Math.round(+address.get('power') || 0)) : null, made = () => (G.of.power ? Math.floor(G.of.power.made()) : given || 0);
   // (it has a switch of its own on the power board; whoever comes to it while it is off, and there is power left, switches it on here. With ?power=N it is on from the start)
-  const running = () => (G.of.power ? G.of.power.on('radio') : (given || 0) >= H.power.desk), fits = () => !running() && G.of.power?.short?.('radio') === 0; let tried = given == null;
+  const running = () => (G.of.power ? G.of.power.on('radio') : (given || 0) >= H.power.desk), fits = () => !running() && !!G.of.power?.B.users.has('radio') && G.of.power.short('radio') === 0; let tried = given == null;
   { const T = address.get('home') || '', d = carry.needs.day; if (T) S.door = true; if (/^sent|^job|^free|^open/.test(T)) S.sent ||= { id: 'pizza', text: 'SEND PIZZA', day: d - 1 }; if (/^job|^free|^open/.test(T)) { S.read = true; S.job = T.startsWith('job') ? clamp(+T.slice(4) || 0, 0, JOBS.length) : JOBS.length; } if (T === 'open') S.way = true; }
 
   // ── where things are ── the desk's own directions: `out` from the machine to whoever sits at it, `side` to their right
@@ -91,7 +91,7 @@ export async function make(G) {
     if (g > 0 && t < full) { room.grow(g); if (!J.went) { J.went = true; sounds.say?.('look at that', { at: partner.pos }); sounds.play('message sent', { at: gap, k: 2 }); } }
     // (the ball of light goes over you; then all of it is seen from outside, up in the air: what was sliced away is drawn in again; and back to the desk)
     room.wash(Math.max(0.85 * blink(C.climb + C.over), blink(full))); if (g > C.over && !J.out) { J.out = true; const p = room.pose(); cam.to = { pos: p.pos, look: p.look, what: 'way' }; cam.fresh = true; room.sees('isle'); } if (g > C.over + 0.7 && !J.shot) { J.shot = true; room.outside(); } if (t > full && !J.back) { J.back = true; look('page', new THREE.Vector3(gap.x, eyeAt.y + 0.9, gap.z)); cam.fresh = true; J.t = full; room.sees('home'); }
-    if (t > full + 1.7) { lab.crack(null); room.wash(0); room.open(true); G.saved(); page('way'); }
+    if (t > full + 1.7) { lab.crack(null); room.wash(0); room.open(true); G.of.power?.want?.('home', false); G.saved(); page('way'); }          // (opening it takes the power; that it stays open takes none)
   }
   function send(id, text) { S.sent = { id, text, day: carry.needs.day }; S.read = false; G.saved(); }
 
