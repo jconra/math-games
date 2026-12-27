@@ -342,6 +342,8 @@ export function stepAnimals(sim) {
 }
 // (Mathozoic Island, slice 5: AN ANIMAL SOMEONE FEEDS, tame.js: what it does about people, after its own thinking; a.tm is null for every animal nobody ever fed, and then none of it is asked)
 let folkMind = null, folkAct = null; export function hookFolk(h) { folkMind = h.mind; folkAct = h.act; }
+// (and ANIMALS THAT MIND PEOPLE, people.js: how a hunter, or a plant eater with young, takes someone; sim.minds is null till a page has said how scary the game is, and then none of it is asked)
+let mindOf = null, mindAct = null; export function hookMinds(h) { mindOf = h.mind; mindAct = h.act; }
 function stepOne(sim, a) {
   const tick = sim.tick, el = (tick - a.last) * TICK;
   if (el > 0) { live(sim, a, el); if (a.alive && a.grow < 1) growOn(sim, a, el); }
@@ -349,9 +351,10 @@ function stepOne(sim, a) {
   if (tick >= a.thinkAt) { think(sim, a); a.thought = tick; }
   if (!a.alive) return;
   const folk = a.tm !== null && folkMind(sim, a);
-  const L = folk ? 1 : stepLen(sim, a), next = (Math.floor(tick / L) + 1) * L, dt = (next - tick) * TICK;
+  const minds = sim.minds !== null && !folk && mindOf(sim, a);
+  const L = folk || minds ? 1 : stepLen(sim, a), next = (Math.floor(tick / L) + 1) * L, dt = (next - tick) * TICK;
   a.x0 = a.x; a.y0 = a.y; a.last = tick; a.next = next;
-  SHORT = 0; if (folk && a.tm.on) folkAct(sim, a, dt); else act(sim, a, dt);
+  SHORT = 0; if (minds) mindAct(sim, a, dt); else if (folk && a.tm.on) folkAct(sim, a, dt); else act(sim, a, dt);
   if (!a.alive) return;
   // (round three: a step that ended where it slid along a trunk ends that soon: the next step goes on from there, so a body among
   // trees walks at its pace, round the trunks, and is drawn along each straight piece)

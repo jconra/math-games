@@ -222,10 +222,10 @@ function minding(sim, a, m, near) {
 
 // ---- and the step itself ----
 // (the pace that takes it over this ground at v metres a second: trees and slopes hold a big body back, behaviour.js steer, so it steps out for them)
-function paceFor(sim, a, v) { const w = sim.world, sl = w.slopeAt(a.x, a.y); v /= Math.max(0.4, (sim.S.balance.refuges ? 1 - a.forestK * w.forest[a.cell] : 1) * (sl > 0 ? Math.max(0.35, 1 - sl / 45) : 1)); return v <= a.walk ? Math.max(0.35, v / a.walk) : Math.min(TAME.follow.hard, 1 + (v - a.walk) / Math.max(0.1, a.vtop - a.walk)); }
+export function paceFor(sim, a, v) { const w = sim.world, sl = w.slopeAt(a.x, a.y); v /= Math.max(0.4, (sim.S.balance.refuges ? 1 - a.forestK * w.forest[a.cell] : 1) * (sl > 0 ? Math.max(0.35, 1 - sl / 45) : 1)); return v <= a.walk ? Math.max(0.35, v / a.walk) : Math.min(TAME.follow.hard, 1 + (v - a.walk) / Math.max(0.1, a.vtop - a.walk)); }
 // (it turns where it stands as fast as it turns walking, never at once: a body this size swings round in seconds)
-function round(sim, a, x, y, dt) { const dh = wrap(Math.atan2(y - a.y, x - a.x) - a.h), t = a.turn * 1.5 * dt; if (Math.abs(dh) > 0.03) turnTo(sim, a, wrap(a.h + Math.max(-t, Math.min(t, dh)))); }
-function creep(sim, a, x, y, pace, dt) { const dx = x - a.x, dy = y - a.y, d = Math.hypot(dx, dy); if (d < 0.12) { stop(a); return d; } if (d > 3) return goTo(sim, a, x, y, pace, dt); a.route = null; a.soar = false; steer(sim, a, Math.atan2(dy, dx), Math.min(pace, Math.max(0.4, d / 1.6)), d, dt); return d; }
+export function round(sim, a, x, y, dt) { const dh = wrap(Math.atan2(y - a.y, x - a.x) - a.h), t = a.turn * 1.5 * dt; if (Math.abs(dh) > 0.03) turnTo(sim, a, wrap(a.h + Math.max(-t, Math.min(t, dh)))); }
+export function creep(sim, a, x, y, pace, dt) { const dx = x - a.x, dy = y - a.y, d = Math.hypot(dx, dy); if (d < 0.12) { stop(a); return d; } if (d > 3) return goTo(sim, a, x, y, pace, dt); a.route = null; a.soar = false; steer(sim, a, Math.atan2(dy, dx), Math.min(pace, Math.max(0.4, d / 1.6)), d, dt); return d; }
 function actFolk(sim, a, dt) {
   const m = a.tm, T = TAME;
   switch (m.ph) {
