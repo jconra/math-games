@@ -14,6 +14,7 @@
 //   leaves(id)   how far a gate's leaves have swung this moment, radians (0 shut)        inWay(id, to, x, z, r)   is someone there in the way of its leaves, going from where they are to `to`
 //                (0 shut, 1 or -1 open)        bodies = (piece) => [[x, z, r], ...]   whom a moving leaf stops before (a page sets it; left out: nobody)
 //   prepare(look)   it is about to be planned or built: what its drawing needs is made ready
+//   way(w)       (the lab) how the stones of a stone wall lie: stonework.js WAYS; left out: how they do
 //   looks, look  what a fence can be made of, and the one it is when nobody says (fence.js LOOK)
 // It builds what it is told: whether a piece that cannot stand may be asked for is the page's own rule.
 import { LOOK, LOOKS, GATE, lookOf, piecesOf, canStand, makeFences, solids, bars, turnOf, sweeps } from './fence.js?v=2';
@@ -45,7 +46,7 @@ export function makeFencing({ L, saved = null, clearing = null, near, heightAt, 
   refresh(); if (built.length) for (const p of built) for (const s of solids(p)) told.set(s[0], s);
   const api = {
     looks: LOOKS, look: LOOK,
-    prepare, plan(run) { if (run.look === 'stone') prepare(run.look); const { posts, pieces } = piecesOf(run); return { posts: posts.map(up), pieces: pieces.map((p) => told1(p, run.look || LOOK)) }; },
+    prepare, way(w) { if (w && W) W.setWay(w).catch((e) => onTrouble('The stone wall could not be made: ' + (e.message || e))); return W ? W.way : ''; }, plan(run) { if (run.look === 'stone') prepare(run.look); const { posts, pieces } = piecesOf(run); return { posts: posts.map(up), pieces: pieces.map((p) => told1(p, run.look || LOOK)) }; },
     lay(run) { const r = F.lay(run); if (!r) return null; begin(); return r.id; },
     run(id) { const r = F.runs.get(id); return r ? { id, points: r.points.map((p) => [...p]), closed: r.closed, look: r.look, posts: r.posts.map(up), pieces: r.pieces.map((p) => told1(p, r.look)) } : null; },
     runs: () => [...F.runs.keys()], forget: (id) => F.forget(id),
