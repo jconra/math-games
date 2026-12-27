@@ -60,7 +60,7 @@ import { makeFishing } from './fishing.js?v=1';
 import { makeEyes, moonOn } from './eyes.js?v=2';
 import { makeNests } from './nests.js?v=1';
 import { makeNestwork } from './nestwork.js?v=1';
-import { makeMouth } from './mouthto.js?v=2';
+import { makeMouth } from './mouthto.js?v=3';
 import { makeTameWork } from './tamework.js?v=4';
 import { herdSteps, nearOf } from './firstsight.js?v=4';
 
