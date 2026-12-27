@@ -7,7 +7,9 @@
 // Plain JavaScript, no three.js.
 export function drain(steps) { let r; do r = steps.next(); while (!r.done); return r.value; }
 // (the next frame; where the page is hidden and draws none, a moment)
-export const nextFrame = () => new Promise((go) => { let done = false; const on = () => { if (!done) { done = true; go(); } }; if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(on, 0)); setTimeout(on, 100); });
+// (WAITS.while: a page's own call, true while its picture is wanted for something else: all work done in pieces then waits, and looks again a few hundredths of a second later)
+export const WAITS = { while: null };
+export const nextFrame = () => new Promise((go) => { let done = false; const on = () => { if (done) return; if (WAITS.while?.()) { setTimeout(on, 30); return; } done = true; go(); }; if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(on, 0)); setTimeout(on, 100); });
 export async function gently(steps, { ms = 5, frame = nextFrame, now = () => performance.now(), onStep = null } = {}) {
   let t0 = now(), r;
   for (;;) {

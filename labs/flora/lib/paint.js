@@ -3207,10 +3207,13 @@ function softHeights(heights, si, passes) {
     for (let y = 0; y < H; y++) for (let x = 0; x < SW; x++) heights[y * W + x0 + x] = tmp[y * SW + x];
   }
 }
-export function barkStrips(style = 'real', { before = false } = {}) {
+// (in pieces: each of these is a generator that stops after every strip. run() takes one to its end at a go, which is what the plain names do)
+const run = (steps) => { let r; do r = steps.next(); while (!r.done); return r.value; };
+export const barkStrips = (style, how) => run(stripSteps(style, how)), bakeDepth = (rgba, heights, how) => run(depthSteps(rgba, heights, how));
+function* stripSteps(style = 'real', { before = false } = {}) {
   const W = BARK.w, H = BARK.h, SW = BARK.strip, low = style === 'low', F = barkPainters(SW, H, before), rgba = new Uint8Array(W * H * 4), heights = new Float32Array(W * H).fill(NaN);
   const in0 = before ? 0 : BARK_IN, use = before ? 1 : BARK_USE;
-  BARKS.forEach((name, si) => {
+  for (const [si, name] of BARKS.entries()) {
     const f = F[name], [dl, km] = (!before && BARK_CAL[name]) || [0, 1];
     for (let y = 0; y < H; y++) for (let x = 0; x < SW; x++) {
       let u = ((x + 0.5) / SW - in0) / use; u -= Math.floor(u);
@@ -3218,18 +3221,18 @@ export function barkStrips(style = 'real', { before = false } = {}) {
       const i = y * W + si * SW + x, o = i * 4;
       rgba[o] = c8(low ? 0.25 + Math.round(lum * 4) / 4 * 0.75 : lum); rgba[o + 1] = c8(gr); rgba[o + 2] = 0; rgba[o + 3] = 255; heights[i] = h;
     }
-    if (!before && SOFT[name]) softHeights(heights, si, SOFT[name]);
-  });
+    if (!before && SOFT[name]) softHeights(heights, si, SOFT[name]); yield;
+  }
   return { rgba, heights, width: W, height: H };
 }
 // blue and alpha from the heights: blue the height; alpha how open (the cavity, how shut in a point is by the bark
 // round it, compared at three distances: a pixel, a few, a furrow's width; after TreeGen's bakeCavities, MIT, our own
 // code), set so each strip's average is one half. Neighbours wrap round the strip's repeat. -> per strip { name, height, open, spread }
-export function bakeDepth(rgba, heights, { before = false } = {}) {
+function* depthSteps(rgba, heights, { before = false } = {}) {
   const W = BARK.w, H = BARK.h, SW = BARK.strip, P = Math.round(SW * BARK_USE), stats = [];
   if (before) { for (let i = 0; i < W * H; i++) { rgba[i * 4 + 2] = 0; rgba[i * 4 + 3] = 255; } return stats; }
   const cav = new Float32Array(SW * H), steps = [[1, 0.35, 5], [3, 0.35, 4], [7, 0.3, 3], [13, 0.25, 2]];
-  BARKS.forEach((name, si) => {
+  for (const [si, name] of BARKS.entries()) {
     const x0 = si * SW, gain = 1.6 * (OPEN_GAIN[name] ?? 1), hx = (x, y) => { if (x < 0) x += P; else if (x >= SW) x -= P; return heights[((y + H) % H) * W + x0 + x]; };
     let sum = 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < SW; x++) {
@@ -3249,13 +3252,17 @@ export function bakeDepth(rgba, heights, { before = false } = {}) {
       const i = y * W + x0 + x, o = i * 4, h = heights[i], a = clamp01(0.5 - (cav[y * SW + x] - shift) * gain);
       rgba[o + 2] = c8(h); rgba[o + 3] = c8(a); hs += h; os += a; dev += Math.abs(a - 0.5);
     }
-    stats.push({ name, height: hs / (SW * H), open: os / (SW * H), spread: dev / (SW * H) });
-  });
+    stats.push({ name, height: hs / (SW * H), open: os / (SW * H), spread: dev / (SW * H) }); yield;
+  }
   return stats;
 }
-export function paintBark(style = 'real', { before = false } = {}) {
+// barkAhead(style, how): the same painting done ahead, a strip at a step, by a page that is showing something meanwhile; the next paintBark asked for the same finds it done
+const AHEAD = new Map(), keyOf = (style = 'real', how) => style + (how?.before ? ' before' : '');
+export function* barkAhead(style, how) { AHEAD.set(keyOf(style, how), yield* barkPainting(style, how)); }
+export function paintBark(style, how) { const k = keyOf(style, how), got = AHEAD.get(k); AHEAD.delete(k); return got || run(barkPainting(style, how)); }
+function* barkPainting(style = 'real', { before = false } = {}) {
   const W = BARK.w, H = BARK.h, SW = BARK.strip, { g } = canvasOf(W, H), img = g.createImageData(W, H);
-  const { rgba: plain, heights } = barkStrips(style, { before });
+  const { rgba: plain, heights } = yield* stripSteps(style, { before });
   img.data.set(plain); g.putImageData(img, 0, 0);
   // marks drawn over the top: each strip clipped, laid over the part of the strip the shader reads (squeezed into it) and
   // drawn again a repeat to each side and a height above and below, so a mark that crosses an edge comes back in on the
@@ -3337,7 +3344,7 @@ export function paintBark(style = 'real', { before = false } = {}) {
       if (dg || dr) heights[i] = clamp01(heights[i] + 0.45 * Math.max(0, dg) + 0.3 * dr + (Math.abs(dg) + Math.abs(dr) > 0.04 ? 0.12 : 0));
     }
   }
-  const stats = bakeDepth(rgba, heights, { before });
+  const stats = yield* depthSteps(rgba, heights, { before });
   return { rgba, width: W, height: H, stats };
 }
 

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { SEAM, seamOf } from './ore.js?v=1';
 const f3 = (v) => v.toFixed(3), lin = (h) => `vec3(${[1, 3, 5].map((o) => Math.pow(parseInt(h.slice(o, o + 2), 16) / 255, 2.2).toFixed(4)).join(', ')})`, EAT = 0.5;
 // the colours: 0, 1, 2 the ore's own (dark, plain, the odd bright one), W what it stains the rock, S how strongly, C how much of the rock it covers
-export const TONE = { IRON0: '#3a1f18', IRON1: '#6b3524', IRON2: '#9c6a3a', IRONW: '#8a5c46', IRONS: 0.8, COPPER0: '#3a6b5a', COPPER1: '#7da590', COPPER2: '#4a6d8c', COPPERC: 0.02, COPPERW: '#8fa89a', COPPERS: 0.8, SULFUR0: '#b39a3c', SULFUR1: '#dcd28e', SULFURC: 0.85, SULFURW: '#a89c6c' };
+export const TONE = { IRON0: '#3a1f18', IRON1: '#6b3524', IRON2: '#9c6a3a', IRONW: '#8a5c46', IRONS: 0.8, COPPER0: '#46694a', COPPER1: '#8fab80', COPPER2: '#4f7a80', COPPERC: 0.0, COPPERW: '#94a68a', COPPERS: 0.7, SULFUR0: '#ab9546', SULFUR1: '#dcd28e', SULFURC: 0.85, SULFURW: '#a89c6c' };
 // (the numbers of each kind stand together: how much of the rock the ore covers, how far it stains it, and its colours. None is brighter than the rock it lies on by much: a loud one looks painted on)
 export const colourOf = (TONE) => `{
   float a = vO.x, up = vO.y, l = vOK.z * 0.5, kind = vOK.x, s = vOK.w; vec2 q = vec2(a + s * 3.7, up);

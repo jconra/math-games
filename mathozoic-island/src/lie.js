@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { shapesOf, poseOf, PART } from '../../labs/dino/looseshape.js?v=1';
 
-export const LIES = { stone: [0.19, 0.17, 0.21], stick: [0.92, 0.84, 1.0], vine: [0.76, 0.7, 0.8] };
+export const LIES = { stone: [0.18, 0.12, 0.23], stick: [0.92, 0.84, 1.0], vine: [0.76, 0.7, 0.8] };
 const MOSS = { [PART.rock]: ['#28301a', '#525f30', 0.85], [PART.bark]: ['#2f361c', '#56613a', 0.55] };
 const HUES = { [PART.rock]: ['#4d4a42', '#7d786c'], [PART.bark]: ['#38322a', '#6e6650'], [PART.end]: ['#8a7a5e', '#b7a684'], [PART.stem]: ['#453b24', '#8b8450'], [PART.leaf]: ['#233a1f', '#4f7038'] }, kept = new Map(), A = new THREE.Color(), B = new THREE.Color(), D = new THREE.Color();
 const noise = (x, y, z) => { const s = Math.sin(x * 12.99 + y * 78.23 + z * 37.72) * 43758.55; return s - Math.floor(s); };

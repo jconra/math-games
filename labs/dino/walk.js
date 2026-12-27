@@ -8,9 +8,9 @@
 // `low`: one who walks right at it is never stopped dead, he is let round it (step below).
 export const BODY = 0.3, STUMP = 0.6;
 // Slice 3 puts a built fence's pieces last, rounded bars from post to post with a `top` too; an open gate is its posts and its leaf.
-export function things({ trunks = [], animals = [], boulders = [], pieces = [], fallen = [], stumps = [], fences = [] }) {
+export function things({ trunks = [], animals = [], boulders = [], pieces = [], fallen = [], stumps = [], fences = [], built = [] }) {
   return [...trunks, ...animals.filter((a) => a.air < 2).map((a) => ({ x: a.x, z: a.z, r: a.wide / 2, heading: a.heading, half: a.half })),
-    ...boulders, ...pieces, ...fallen.map((f) => ({ x: f.x, z: f.z, r: f.r, heading: f.heading, half: f.half, top: f.top })), ...stumps.map((s) => ({ x: s.x, z: s.z, r: s.r * STUMP, top: s.top, low: true })), ...fences];
+    ...boulders, ...pieces, ...fallen.map((f) => ({ x: f.x, z: f.z, r: f.r, heading: f.heading, half: f.half, top: f.top })), ...stumps.map((s) => ({ x: s.x, z: s.z, r: s.r * STUMP, top: s.top, low: true })), ...fences, ...built];          // (built: built.js, what stands at the base, bars as a fence's are)
 }
 // (how far (x, z) is inside a shape grown by r, and which way out: [metres, x, z])
 export function inside(s, x, z, r) {

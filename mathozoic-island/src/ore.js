@@ -3,7 +3,7 @@
 //   systems.js has it as `ore`:  O.sites() what there is and how much is left;  O.found: the ids of the places you have come near;  saved: those (what is dug is the island's own to keep: isle.saved().ore)
 import * as THREE from 'three';
 import { modelOf, solidMaterial } from '../../labs/holo-ui/items.js?v=4';
-import { ITEMS, bestTool } from '../../labs/holo-ui/logic.js?v=7';
+import { bestTool } from '../../labs/holo-ui/logic.js?v=7';
 import { ORE_RULES as R, askedOf } from './rules_ore.js?v=1';
 import { hop, HOP } from './hop.js?v=1';
 
@@ -36,11 +36,10 @@ export async function make(G) {
       if (k) carry.take(h.id, k, at, { spread: [0.05, 0.05, 0.05], onRun: (u) => { for (let q = 0; q < at.length; q++) if (!at[q].gone && u * at.length >= q + 0.15) at[q].gone = 0.001; }, done: () => { for (const L of at) L.gone ||= 0.001; } }); else carry.full?.();
       if (left.length) { const L = left[0]; carry.ground.put(h.id, left.length, L.x, L.z); for (const q of left) q.gone ||= 0.001; } heaps.splice(i, 1); G.saved();
     }
-    // (a place you have come near is one you know)
-    if ((looked -= dt) <= 0) { looked = 0.5; for (const s of isle.near(me.pos.x, me.pos.z, R.found).sites || []) if (!found.has(s.id)) { found.add(s.id); G.saved(); } mark(); }
+    // (a place you have come near is one you know, and it is on the map from then on, till there is nothing left in it)
+    if ((looked -= dt) <= 0) { looked = 0.5; for (const s of isle.near(me.pos.x, me.pos.z, R.found).sites || []) if (!found.has(s.id)) { found.add(s.id); mark(s.id, false); G.saved(); if (Math.hypot(partner.pos.x - me.pos.x, partner.pos.z - me.pos.z) < 15) sounds.say?.('look at that', { at: partner.pos }); } for (const id of found) mark(id, true); }
   }
-  // (on the map, once there is one that takes marks: its line drawing where it lies, for good)
-  const marked = new Set(); function mark() { const M = carry.map; if (!M || typeof M.mark !== 'function') return; for (const id of found) { if (marked.has(id)) continue; const s = isle.site(id); if (!s) continue; marked.add(id); M.mark(id, { x: s.x, z: s.z, thing: s.gives, name: ITEMS[s.gives]?.name || s.gives }); } }
+  const marked = new Set(); function mark(id, quiet) { const M = carry.map; if (!M?.mark) return; const s = isle.site(id); if (!s || (s.left > 0) === marked.has(id)) return; if (s.left > 0) { marked.add(id); M.mark(id, { x: s.x + Math.sin(s.heading) * 2, z: s.z + Math.cos(s.heading) * 2, kind: 'ore', name: R.name[s.ore].replace(/^./, (c) => c.toUpperCase()) + (s.ore === 'sulfur' ? '' : ' ore'), quiet }); } else { marked.delete(id); M.unmark(id); } }
   gather.more.push({ here(p, out) { for (const s of isle.near(p.x, p.z, 3.4).sites || []) if (s.left > 0) out.push(thing(s)); }, before: () => null, mate: () => null, update() {}, busy: false });
   return { step, sites: () => isle.sites, found, plain: () => ({ found: [...found] }), loose };
 }
