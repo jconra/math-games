@@ -4,7 +4,7 @@
 // the same parts stacked in one panel. The crate is this lab's; your own serves this lab and the game (mathozoic-island/). What both take is
 // `A`, what the page hands its parts; your own reads of it:
 //   front (a scene drawn over the world), camera, H, t, drift, inv (logic.js store), vital { health, drink, food }
-//   people.inHand (a tool's id or null), people.figure() (figure.js), wristAt(v) (where the light rises from), row() (the ids behind the keys 1 to 5)
+//   people.inHand (a tool's id or null), people.figure() (figure.js), wearing() (what you have on, two words; left out: field clothes), wristAt(v) (where the light rises from), row() (the ids behind the keys 1 to 5)
 //   pick(id) (a tool taken in hand or put away), changed() (what is carried has changed), drop(id, n), go(tab) (a tab pressed)
 //   touch (a thumb presses it: Use and Drop are drawn thumb high)
 //   and, where a page has its own: tabs ([[id, word], ...]; one alone is only a title), gives ({ id: how much one feeds or waters you }),

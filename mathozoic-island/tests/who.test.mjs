@@ -89,3 +89,9 @@ test('where the way out is narrow is said: from every chair it goes through ther
 test('everyone at the table has stood calmly for a moment before their small moves are made: from that the kit reads which way a palm lies', () => {
   const p = readFileSync(new URL('../src/people.js', import.meta.url), 'utf8'); assert.equal(p.split('addMoves(c)').length - 1, 1); assert.match(p, /const standing = \(c\) => \{ c\.play\(STAND, \{ fade: 0 \}\); c\.update\(0\); return addMoves\(c\); \};/);
 });
+// (the screen makes what is thrown on it darker, the darkest most: the pictures are made lighter by as much, never two shades into one, never past white)
+test('a picture is made lighter before it is put on the screen: what is dark by most, white as it was, what cannot be seen left alone', async () => {
+  const { LIT, lighter } = await import('../src/pictures.js'); assert.equal(LIT.length, 256); assert.equal(LIT[0], 0); assert.equal(LIT[255], 255);
+  for (let c = 1; c < 256; c++) { assert.ok(LIT[c] >= LIT[c - 1] && LIT[c] >= c, c + ' -> ' + LIT[c]); assert.ok(LIT[c] - LIT[c - 1] <= 4, 'no step in a shade: ' + c); }
+  assert.ok(LIT[29] / 29 > 1.6 && LIT[200] / 200 < 1.1); assert.deepEqual([...lighter(new Uint8ClampedArray([29, 0, 255, 255, 29, 29, 29, 0]))], [LIT[29], 0, 255, 255, 29, 29, 29, 0]);
+});

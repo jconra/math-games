@@ -2,7 +2,7 @@
 // number keys then know them. Plain data, nothing drawn: how they look is goodslook.js. Asked for before a save is opened (save.js leaves out a thing nobody knows).
 import { ITEMS, ORDER, HANDY } from '../../labs/holo-ui/logic.js?v=8';
 import '../../labs/holo-ui/recipes.js?v=3';
-import { GOODS } from './rules_things.js?v=4';
+import { GOODS } from './rules_things.js?v=5';
 
 for (const [id, I] of Object.entries(GOODS)) {
   if (ITEMS[id]) continue; ITEMS[id] = I; ORDER.splice(I.use ? ORDER.length : ORDER.indexOf('berries'), 0, id); if (I.tool && !HANDY.includes(id)) HANDY.push(id);

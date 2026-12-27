@@ -2,10 +2,10 @@
 // lab's made axe and the game's `axe` one thing by name; here its looks go with the name: its model, its parts, how it is held. Asked for before anything of an axe is drawn (carry.js).
 import { BUILD, HELD } from '../../labs/holo-ui/items.js?v=5';
 import { TOOLS } from '../../labs/holo-ui/swing.js?v=2';
-import { PIECES } from '../../labs/holo-ui/things.js?v=4';
+import { PIECES } from '../../labs/holo-ui/things.js?v=5';
 import { SETS } from '../../labs/holo-ui/recipes.js?v=3';
-import { CHOSEN, LOOKS } from './parts.js?v=4';
-import './goodslook.js?v=4';
+import { CHOSEN, LOOKS } from './parts.js?v=5';
+import './goodslook.js?v=5';
 
 const look = LOOKS[CHOSEN.set];
 PIECES.axe = PIECES[look]; PIECES.axe.forEach((_, i) => { BUILD['axe/' + i] = BUILD[look + '/' + i]; });

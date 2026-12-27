@@ -6,14 +6,14 @@
 import * as THREE from 'three';
 import { EGGS, KINDS } from '../../labs/dino/eggkinds.js?v=1';
 import { makeLift } from './lift.js?v=2';
-import { makeIncubator } from './incubator.js?v=4';
+import { makeIncubator } from './incubator.js?v=5';
 import { left, likes, warmNow, warmth, degrees } from './eggtime.js?v=2';
-import { makeHatch } from './hatch.js?v=3';
+import { makeHatch } from './hatch.js?v=4';
 import { CUE } from './hatchcue.js?v=1';
 import { atLab, doorSpot } from './heel.js?v=3';
 import { inside } from '../../labs/dino/walk.js?v=5';
 import { makeBabies } from './babies.js?v=4';
-import { makeLogPage } from './logpage.js?v=4';
+import { makeLogPage } from './logpage.js?v=5';
 import { makeRecord } from './hatchery.js?v=2';
 import { askEgg } from './eggsum.js?v=2';
 import { leads, watched, begins, takes, carriedOff } from './eggturn.js?v=1';
@@ -135,7 +135,9 @@ export async function make(G) {
   function step(dt) {
     if (!given) trial(dt); near(dt); kept(dt); I.step(dt); page.step(dt); B.step(dt); H.step(dt);
     if (arms) {
-      arms.t += dt * 1; if (!mesh) mesh = egg(arms.kind); const p = L.mid(V), k = smooth(L.k), q = EGGS[arms.kind]; if (J && J.what === 'take' && J.state === 'up') { mesh.position.lerp(p, clamp(J.t / 0.25)); } else if (k > 0.3) mesh.position.copy(p); else mesh.position.copy(L.chest(W)); mesh.rotation.set(0, me.heading, Math.PI / 2 - 0.12, 'YXZ'); mesh.visible = true;
+      // (put down on the cot, and up from it again beside it: the arms are told where the chest is now, and nobody sees the egg while nobody sees you)
+      if (['dark', 'wake', 'up'].includes(G.of?.danger?.K?.on)) hold(dt);
+      arms.t += dt * 1; if (!mesh) mesh = egg(arms.kind); const p = L.mid(V), k = smooth(L.k), q = EGGS[arms.kind]; if (J && J.what === 'take' && J.state === 'up') { mesh.position.lerp(p, clamp(J.t / 0.25)); } else if (k > 0.3) mesh.position.copy(p); else mesh.position.copy(L.chest(W)); mesh.rotation.set(0, me.heading, Math.PI / 2 - 0.12, 'YXZ'); mesh.visible = me.c.root.visible;
       const w = warmth(arms.t); if (w < EGG.cold && (warned -= dt) <= 0) { warned = 45; carry.word('Keep it warm'); }
     }
     for (const b of S.all('incubator')) { const e = b.data.egg; if (!e || left(e) > 0 || e.sex === null) continue; if (!e.told) { e.told = true; if (Math.hypot(b.x - me.pos.x, b.z - me.pos.z) > 6) { carry.tell('An egg is hatching'); cried = true; sounds.say?.('its hatching', { at: () => partner.pos }); } saved(); } /* (close by you see it, and your partner says so as the shell cracks: hatch.js) */ H.ready(b, dt); const f = I.front(b); if (begins({ on: H.on, job: J || B.job, arms, open: carry.open, busy: gather.busy || !!tame.mount?.on, may: G.may(), far: Math.hypot(f.x - me.pos.x, f.z - me.pos.z), speed: me.speed })) { if (carry.hand) carry.hold(null); if (cried) { cried = false; carry.tell(''); } /* (you see it now: the words would wait behind it, and come when it is over) */ H.begin(b); } }

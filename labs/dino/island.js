@@ -21,7 +21,7 @@ import { tableWith } from '../ecosystem-rt/costs.js?v=36';
 import { loadLand } from '../ecosystem-rt/island.js?v=34';
 import { makeDrawClock, makeTracks } from '../ecosystem-rt/drawclock.js?v=34';
 import { installAir, setAir, airOn, noLift } from './air.js?v=3';
-import { installLamps } from './lamps.js?v=1';
+import { installLamps } from './lamps.js?v=2';
 import { makeStormSky } from './stormsky.js?v=2';
 import { makeWeather } from './weather.js?v=2';
 import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } from './daylight.js?v=1';
@@ -36,7 +36,7 @@ import { makeNotice, eatsPlants } from './notice.js?v=4';
 import { pickTiers, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
 import { modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=4';
 import { makeSeaLook } from './sea.js?v=3';
-import { makeDinoSound, SEA_BREATH } from './sound.js?v=11';
+import { makeDinoSound, SEA_BREATH } from './sound.js?v=12';
 import { topSteps, topNow, topPlace, makeBreaches } from './breath.js?v=4';
 import { inClearing } from './clearing.js?v=2';
 import { drain, gently, nextFrame } from './steps.js?v=2';
@@ -49,13 +49,13 @@ import { stonesSteps } from './boulders.js?v=7';
 import { withSites, roundsOf, makeSites, workAt, HOLDS } from './ore.js?v=1';
 import { oreLook } from './orework.js?v=1';
 import * as dials from './dials.js?v=7';
-import { makeFencing } from './fencing.js?v=7';
+import { makeFencing } from './fencing.js?v=8';
 import { makeBuilt } from './built.js?v=2';
 import { makePlanted } from './planted.js?v=1';
 import { makePlantedWork } from './plantedwork.js?v=1';
 import { touches } from './footprint.js?v=1';
-import { makeTaming } from './taming.js?v=4';
-import { makeMinding } from './minding.js?v=1';
+import { makeTaming } from './taming.js?v=5';
+import { makeMinding } from './minding.js?v=2';
 import { makeFishing } from './fishing.js?v=1';
 import { makeEyes, moonOn } from './eyes.js?v=1';
 import { makeNests } from './nests.js?v=1';
@@ -120,10 +120,10 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   let S = settings || settingsWith({}); if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; if (L.sites) S.world.stones = roundsOf(L);
   let post, engineHere = null;
   if (!worker) {
-    const { makeEngine } = await import('../ecosystem-rt/engine.js?v=42');
+    const { makeEngine } = await import('../ecosystem-rt/engine.js?v=43');
     const E = makeEngine((m) => onMsg(m), { budget: 8 }); post = (m) => E.handle(m); engineHere = E;
   } else {
-    const w = hour == null ? new Worker(new URL('../ecosystem-rt/worker.js?v=42', import.meta.url), { type: 'module' }) : new Worker(new URL('./runworker.js?v=9', import.meta.url), { type: 'module' });
+    const w = hour == null ? new Worker(new URL('../ecosystem-rt/worker.js?v=43', import.meta.url), { type: 'module' }) : new Worker(new URL('./runworker.js?v=10', import.meta.url), { type: 'module' });
     w.onmessage = (e) => onMsg(e.data); w.onerror = (e) => onTrouble('The simulation stopped: ' + (e.message || 'could not start'));
     post = (m) => w.postMessage(m);
   }
@@ -246,7 +246,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const store = makeStore({ land: LAND, saved }); if (store.refused) onTrouble('The saved island was left out: it is from ' + store.refused); let clockTop = null;
   // (slice 3, a fence: fencing.js. Saved in the same lump, beside what is gathered; an island from before there were fences has none. Its drawing is asked for when the first is)
   const fencing = makeFencing({ L, saved: saved && !store.refused ? saved.fences : null, clearing, near: (x, z, r) => near(x, z, r), heightAt, waterDepthAt, post: (m) => post(m), onTrouble, bare: (strips, atOnce) => { if (!plants) return false; plants.keepOff(strips, atOnce); return true; }, draw: async () => {
-    const { makeFencework } = await import('./fencework.js?v=7'); while (!plants) await nextFrame(); const B = dials.BUILT, w = makeFencework({ L, land, group, flora: plants.flora, fine: B.fenceFine.step, full: B.fenceFull.value, ground: D.ground.value, tier: D.soil.value });
+    const { makeFencework } = await import('./fencework.js?v=8'); while (!plants) await nextFrame(); const B = dials.BUILT, w = makeFencework({ L, land, group, flora: plants.flora, fine: B.fenceFine.step, full: B.fenceFull.value, ground: D.ground.value, tier: D.soil.value });
     if (isle.ready) await Promise.all(w.sample().map((m) => renderer.compileAsync(m, camera, scene))); return w; } });
   // (what is built at the base: built.js, isle.build. Solid as the fence's pieces are and told to the simulation with them; in the same lump; its look is the page's own)
   const building = makeBuilt({ L, saved: saved && !store.refused ? saved.built : null, clearing, near: (x, z, r) => near(x, z, r), heightAt, waterDepthAt, post: (m) => post(m), plants: () => plants, besides: () => [...planted.feet(), ...nesting.places().map((q, i) => ({ id: 'nest' + i, x: q.x, z: q.z, turn: 0, w: q.r * 1.7, d: q.r * 1.7, round: true }))] });
@@ -258,7 +258,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const mouth = makeMouth(stance), taming = makeTaming({ L, SPECIES, nameOf: (a) => (a.form ? formName(a.form) : a.sp.name), saved: saved && !store.refused ? saved.tame : null, heightAt, post: (m) => post(m), bodyOf: (id) => bodies.get(id) || null, mouth, work: makeTameWork({ group, heightAt, say: onTrouble }) });
   // (animals that mind people, by how scary a page says it is: minding.js. Till it says, nothing is told and nothing changes)
   const fishing = makeFishing({ L, post: (m) => post(m) });          // (the fish in the water, asked after and taken: fishing.js)
-  const minding = makeMinding({ L, SPECIES, nameOf: (a) => (a.form ? formName(a.form) : a.sp.name), heightAt, post: (m) => post(m), bodyOf: (id) => bodies.get(id) || null, mouth });
+  const minding = makeMinding({ L, SPECIES, nameOf: (a) => (a.form ? formName(a.form) : a.sp.name), heightAt, post: (m) => post(m), bodyOf: (id) => bodies.get(id) || null, mouth, wall: (id) => fencing.api.wall(id) });
   const eyes = makeEyes({ group });
   // (the nests, the eggs in them, and what hatches: nests.js, isle.nests; the simulation's part is labs/ecosystem-rt/eggs.js)
   const nesting = makeNests({ L, SPECIES, saved: saved && !store.refused ? saved.nests : null, heightAt, post: (m) => post(m), wake: () => taming.wake(), mums: () => taming.api.list().filter((m) => m.mum), nameOf: (kind, form = 0) => { const s = SPECIES.find((q) => q.id === kind); return s.forms ? formName(s.forms[form][0]) : s.name; }, dayNow: () => store.now, changed: () => { if (plants) building.clear(); }, work: makeNestwork({ group, heightAt }),
@@ -567,7 +567,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     const animals = [];
     for (const a of items) {
       if (Math.hypot(a.x - x, a.z - z) > r + a.len / 2) continue; const [half, br] = capsuleOf(a.len, a.sp.shape.body), rec = bodies.get(a.id), yaw = rec && rec.yaw != null ? rec.yaw : Math.PI / 2 - a.h;
-      animals.push({ id: a.id, kind: a.sp.id, name: a.form ? formName(a.form) : a.sp.name, x: a.x, y: a.y, z: a.z, heading: yaw, long: a.len, wide: 2 * br, half, doing: DOING[a.state], speed: a.v, young: a.young, swims: !!a.swim, meat: !!a.sp.meat, led: !!a.led, air: a.fly ? Math.max(0, a.y - ground(a.x, a.z)) : 0, get front() { return rec && rec.body && rec.body.o.visible && !a.swim ? through.front(rec.body) : []; } });
+      animals.push({ id: a.id, kind: a.sp.id, name: a.form ? formName(a.form) : a.sp.name, x: a.x, y: a.y, z: a.z, heading: yaw, long: a.len, wide: 2 * br, half, doing: DOING[a.state], speed: a.v, young: a.young, swims: !!a.swim, meat: !!a.sp.meat, led: !!a.led, air: a.fly ? Math.max(0, a.y - ground(a.x, a.z)) : 0, kg: Math.round(a.kg), get front() { return rec && rec.body && rec.body.o.visible && !a.swim ? through.front(rec.body) : []; } });
     }
     if (only === 'animals') return { animals };
     // (the boulders as they are drawn: { id, x, z, r, heading, half, height, top, low, size }; and the pieces of one that was split, till they are taken away)
@@ -636,6 +636,8 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     const mods = [...models.values()].map((M) => M.scene); for (const m of mods) m.traverse((o) => { if (o.isMesh) all.push(o); });
     for (const o of all) { const p = o.material.userData.program || o.material; if (made.has(p)) continue; made.add(p);          // (program: those that say they share one)
       bare(o, () => waits.push(renderer.compileAsync(o, camera, scene))); const g = renderer.properties.get(o.material).currentProgram; if (g && !handed.has(g)) { handed.add(g); if (handed.size % 3 === 0) await nextFrame(); } await breathe(); }          // (three new ones a frame: handed over many at once they hold up the browser itself)
+    const glasses = through.glasses(models.values(), (m) => renderer.properties.get(m).currentProgram), asGlass = ([o, m], fn) => { const own = o.material; o.material = m; try { fn(); } finally { o.material = own; } };          // (an animal between him and the camera is seen through: that too is made now)
+    for (const g of glasses) { asGlass(g, () => bare(g[0], () => waits.push(renderer.compileAsync(g[0], camera, scene)))); await nextFrame(); }
     await Promise.all(waits); along(0.6, 'A first look…'); t0 = performance.now();
     const dot1 = new Uint8Array(4), draw = (list, holder) => {
       const lights = [], vis = [], sz = new THREE.Vector4(), tst = renderer.getScissorTest(), au = renderer.shadowMap.autoUpdate, nu = renderer.shadowMap.needsUpdate, cl = camera.layers.mask, cull = list.map((o) => o.frustumCulled); renderer.getScissor(sz);
@@ -653,6 +655,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     // first to be drawn by a program goes alone: that first time is the card's long one, and two of them in one frame are a stop)
     const sets = new Map(), warm = new Set(); for (const o of inGroup) { const p = renderer.properties.get(o.material).currentProgram, q = p && !warm.has(p) ? o : o.userData.look || o; warm.add(p); if (!sets.has(q)) sets.set(q, []); sets.get(q).push(o); }
     for (const list of sets.values()) { draw(list); along(0.6 + 0.3 * ++k / sets.size, 'A first look…'); await breathe(); } for (const m of mods) { const list = []; m.traverse((o) => { if (o.isMesh) list.push(o); }); draw(list, m); await breathe(); }
+    for (const g of glasses) { asGlass(g, () => draw([g[0]], g[2].scene)); await breathe(); }
   }
   const loaded = (async () => {
     if (gentle) {

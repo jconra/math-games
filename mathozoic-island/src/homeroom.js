@@ -11,14 +11,14 @@ import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { SIT, leanOf } from '../../pi-nebula/src/seatsteps.js';
 import { setHold } from '../../pi-nebula/src/moves.js';
-import { settle } from './people.js?v=10';
-import { EVERYONE, CAST, recipeOf } from './cast.js?v=4';
+import { settle } from './people.js?v=11';
+import { EVERYONE, CAST, recipeOf } from './cast.js?v=5';
 import { ghost, makeShade, partOf } from './light.js?v=3';
-import { LOOKS, SHEET } from './slidepaint.js?v=5';
-import { HOME } from './rules_home.js?v=4';
-import { WAY } from './quality.js?v=14';
-import { welcome, sideOf, across as mayCross } from './homeplain.js?v=4';
-import { makeFill, makeFilm, makeShell } from './homelight.js?v=4';
+import { LOOKS, SHEET } from './slidepaint.js?v=6';
+import { HOME } from './rules_home.js?v=5';
+import { WAY } from './quality.js?v=15';
+import { welcome, sideOf, across as mayCross } from './homeplain.js?v=5';
+import { makeFill, makeFilm, makeShell } from './homelight.js?v=5';
 import { Panel } from '../../labs/holo-ui/holo.js?v=5';
 import { drawFrame } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
@@ -37,7 +37,7 @@ export function makeRoom({ G, S, world, front, fill }) {
   // ── everyone ── the five who stayed at home: made one at a time while the way opens, in the chairs they sat in, and up out of them as you come in
   const crowd = []; let making = null; const places = lab.places(), at = P3, heading = lab.heading;
   function gatherCrowd() {
-    return making ||= (async () => { const ids = EVERYONE.filter((id) => id !== people.two.me.id && id !== people.two.partner.id), floor = places.way[0].y; for (const id of ids) { const c = await makeCrew(people.lib, recipeOf(id)); c.root.visible = false; scene.add(c.root); const s = settle(c, id, EVERYONE.indexOf(id), { seats: places.seats, floor, floorAt: (x, z, top, drop) => G.walls.floorAt(x, z, top, drop), at, heading }); s.floor = floor; s.wait = 0.5 + crowd.length * 0.42 + Math.random() * 0.2; const sh = makeShade(c, lab.lit); sh.set(partOf({ inside: true, power: true }), { env: 3, secs: 0 }); crowd.push(s); for (let i = 0; i < 6; i++) await new Promise((r) => requestAnimationFrame(r)); } })().catch((e) => console.error(e));
+    return making ||= (async () => { const ids = EVERYONE.filter((id) => id !== people.two.me.id && id !== people.two.partner.id), floor = places.way[0].y; for (const id of ids) { const c = await makeCrew(people.lib, recipeOf(id)); c.root.visible = false; scene.add(c.root); const s = settle(c, id, EVERYONE.indexOf(id), { seats: places.seats, floor, at, heading }); s.floor = floor; s.wait = 0.5 + crowd.length * 0.42 + Math.random() * 0.2; const sh = makeShade(c, lab.lit); sh.set(partOf({ inside: true, power: true }), { env: 3, secs: 0 }); crowd.push(s); for (let i = 0; i < 6; i++) await new Promise((r) => requestAnimationFrame(r)); } })().catch((e) => console.error(e));
   }
   // (up on their feet they clap, each at a pace of their own; every clap is heard as those two hands meet)
   const CLAP = { after: 0.35, secs: [2, 2.9], pace: [3.2, 4.5], opens: 0.13, meet: 0.034, high: 1.2, ahead: 0.27 }, HANDS = { hands: [[0, 0, 0], [0, 0, 0]], palms: [[-1, 0, 0], [1, 0, 0]], fingers: [[-0.12, 0.72, 0.68], [0.12, 0.72, 0.68]], elbows: [[0.55, -0.75, -0.3], [-0.55, -0.75, -0.3]], share: [1, 1], local: true };

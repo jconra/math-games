@@ -24,7 +24,7 @@ export async function make(G) {
   // (a foot has landed, main.js: running, what you wear clatters on each step, more the more there is of it; walking it is quiet. o.at: whose foot)
   const stepped = (o) => { if (on.size && o.at === me.pos && me.speed > 3) sounds.play('armour steps', { at: me.pos, k: 0.4 + 0.15 * on.size }); };
   // THE PACK'S PAGE (inventory.js): its button, and what the person beside it is said to wear
-  A.worn = on; A.wear = (id) => { wear(id); A.changed(); }; A.wearing = () => (!on.size ? 'Field clothes' : on.size === 1 ? ITEMS[[...on][0]].name : 'Bone armor'); const plainOne = A.people.figure; A.people.figure = () => (on.size && figure) || plainOne();
+  A.worn = on; A.wear = (id) => { wear(id); A.changed(); }; const clothes = A.wearing; A.wearing = () => (!on.size ? clothes?.() : on.size === 1 ? ITEMS[[...on][0]].name : 'Bone armor'); const plainOne = A.people.figure; A.people.figure = () => (on.size && figure) || plainOne();
   // (its own light, the lab's indoors, as the clothes have it: light.js)
   const envNow = () => { for (const [m, b] of me.c.shade?.mats || []) if (b > 0 && 'envMapIntensity' in m) return m.envMapIntensity / b; return 1; };
   const light = (m) => { const c = me.c; if (c.shade) { G.building.lit?.(m, c.labLight); const b = m.envMapIntensity ?? 1; c.shade.mats.set(m, b); m.envMapIntensity = b * envNow(); } };
