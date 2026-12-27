@@ -17,10 +17,10 @@ import { shine } from '../../pi-nebula/src/player.js';
 import { loadCrew } from '../../pi-nebula/kit/crew.js';
 import { makeInput } from '../../shared/input.js';
 import { runRestored } from '../../shared/gfxrestore.js';
-import { makeIsland, prepare, setScene } from '../../labs/dino/island.js?v=15';
+import { makeIsland, prepare, setScene } from '../../labs/dino/island.js?v=16';
 import { sunDirection, elevationOf } from '../../labs/dino/daylight.js?v=1';
 import { on as onIsland } from '../../labs/dino/dials.js?v=6'; import { WAITS as PIECES } from '../../labs/dino/steps.js?v=2';
-import { makeLab, EXPOSURE, dayLevel as labLevel } from '../../labs/wormhole/lab.js?v=6'; import { COUNT } from '../../labs/wormhole/charge.js?v=4';
+import { makeLab, EXPOSURE, dayLevel as labLevel } from '../../labs/wormhole/lab.js?v=7'; import { COUNT } from '../../labs/wormhole/charge.js?v=4';
 import { landing } from './place.js?v=2';
 import { MEMORY, DIALS, TABLES, K, setDials, sceneOf } from './quality.js?v=11';
 import { makeOpening, TIMES } from './opening.js?v=2';
@@ -29,24 +29,24 @@ import { roundOff, makeWay, makeGuide, makeArrive, makeWayRound } from './guide.
 import { makeFollow } from './follow.js?v=4';
 import { makeComes } from './comes.js?v=1';
 import { within, clearOfDoor, makeWatcher, makeStepIn, makeInside, makeAfterYou, through, INSIDE } from './control.js?v=4';
-import { OUT, makeWays, spotNear, roomFor } from './stops.js?v=9';
+import { OUT, makeWays, spotNear, roomFor } from './stops.js?v=10';
 import { makeDoor, offer, DOOR } from './door.js?v=3';
 import { makeHands } from './hand.js?v=1';
 import { makeSlope } from './slope.js?v=1';
 import { setHold } from '../../pi-nebula/src/moves.js';
-import { makePeople, turnTo } from './people.js?v=8';
+import { makePeople, turnTo } from './people.js?v=9';
 import { makeView, VIEW } from './view.js?v=4'; import { CAM } from '../../pi-nebula/src/chase.js'; import { makeTalkView, headingFor } from './talkview.js?v=1';
 import { makeSigns } from './signs.js?v=6';
-import { makeSounds, throughDoor } from './sounds.js?v=10';
+import { makeSounds, throughDoor } from './sounds.js?v=11';
 import { makeFeet, surfaceOf } from './feet.js?v=2';
 import { partOf, makeShade, ghost } from './light.js?v=3';
-import { makeCarry, nameOf } from './carry.js?v=10';
-import { RULES } from './rules.js?v=9';
-import { openSave, makeSaver } from './save.js?v=6';
-import { makeGather } from './gather.js?v=15';
-import { STAGE, MELT } from './stage.js?v=3'; import { makeLight } from './scare.js?v=1'; import { openSettings } from './settings.js?v=1';
+import { makeCarry, nameOf } from './carry.js?v=11';
+import { RULES } from './rules.js?v=10';
+import { openSave, makeSaver } from './save.js?v=7';
+import { makeGather } from './gather.js?v=16';
+import { STAGE, MELT } from './stage.js?v=4'; import { makeLight } from './scare.js?v=2'; import { openSettings } from './settings.js?v=1';
 // (who the two of you are, and up from the table: the start menu's)
-import { CAST, other } from './cast.js?v=3'; import { wayFrom, narrow, aroundTable } from './chairs.js?v=2'; import { makeRising } from './rising.js?v=2';
+import { CAST, other } from './cast.js?v=4'; import { wayFrom, narrow, aroundTable } from './chairs.js?v=2'; import { makeRising } from './rising.js?v=2';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), canvas = $('c'), HOLD = Q.has('hold'), clamp = THREE.MathUtils.clamp;
 const TRY = Q.has('at') && !Q.has('save'), SAVE = openSave({ rules: RULES, fresh: STAGE.fresh || Q.has('at'), you: Q.get('you'), id: STAGE.player }), BACK = SAVE.island, NEW = STAGE.on && !BACK /* (a new game, made behind its slides; a saved one is made behind "Welcome back") */, LANDED = landing(Q.has('place') ? +Q.get('place') : BACK ? BACK.place : Q.has('at') || HOLD ? 0 : null) /* (a new game: anywhere; a rig's: the first) */, words = (t) => { t = t.replace(/…$/, ''); if ($('waitwords').textContent !== t) $('waitwords').textContent = t; };
@@ -105,7 +105,7 @@ for (const [id, n] of listOf('give')) carry.give(id, n);
 // (walk up to a tree, a boulder, a bush, fresh water: gather.js)
 const gather = makeGather({ scene, camera, canvas, input, me, partner, view, ways, carry, sounds, isle: () => (lab.S.after ? isle : null), centre: [LANDED.x, LANDED.y, LANDED.z, 13], player: SAVE.player, floor: floorOf, math: Q.has('math') ? Q.get('math') !== '0' : BACK ? BACK.math : true, begun: BACK?.begun, saved: () => saver?.touch() }); gather.signPanel = signs.prompt.panel;
 // THE MAP (map.js): the small round one in a corner from the moment you are out, the large one on M. It stands on carry's own screen of light, and is stepped and drawn there
-import { makeIslandMap } from './map.js?v=7';
+import { makeIslandMap } from './map.js?v=8';
 carry.map = makeIslandMap({ carry, input, canvas, renderer, view, me, partner, name: people.name, isle: () => isle, out: () => opening.step === 'out', asking: () => gather.ask.isOpen || !!systems?.busy || gather.more.some((m) => m.page), place: { x: LANDED.x, z: LANDED.z, r: 12.3 }, play: (n) => sounds.play(n), had: BACK && HERE ? BACK.map || 'before' : null });
 { const keeps = SAVE.write; SAVE.write = (s) => keeps({ ...s, map: carry.map.plain() }); }          // (what of the island is known: map.js)
 
@@ -273,19 +273,19 @@ let kept = false; const insideOnly = (head, dir, want) => { const z = planOf(hea
 // PLANNING AND BUILDING (base.js: P, the view from above, the fence that goes up): asked for once the door has been pushed open and never before. While it is up nothing else is
 // stepped, so everything stands still. ?plan= hands it lines to begin with (README), ?above= another way for the jungle to look from above
 let base = null, wanted = false; function planning(dt) {
-  if (!wanted && pushed && isleReady && !held && opening.step === 'out') { wanted = true; import('./base.js?v=7').then((m) => m.makeBase({ scene, camera, renderer, canvas, input, carry, gather, signs, sounds, view, ways, me, partner, name: people.name, isle, player: SAVE.player, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] },
-    may: () => opening.step === 'out' && !held && !hands.on && !door.moving, indoors: (p) => lab.indoors(p), saved: () => saver.touch(), had: HERE ? BACK.plan : null, given: Q.get('plan'), look: Q.get('above') })).then((b) => {
+  if (!wanted && pushed && isleReady && !held && opening.step === 'out') { wanted = true; import('./base.js?v=8').then((m) => m.makeBase({ scene, camera, renderer, canvas, input, carry, gather, signs, sounds, view, ways, me, partner, name: people.name, isle, player: SAVE.player, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] },
+    may: () => opening.step === 'out' && !held && !hands.on && !door.moving && !systems?.holds, aside: () => !!systems?.aside(), indoors: (p) => lab.indoors(p), saved: () => saver.touch(), had: HERE ? BACK.plan : null, given: Q.get('plan'), look: Q.get('above') })).then((b) => {
     const drawn = carry.draw, keeps = SAVE.write; carry.draw = (r) => { drawn(r); b.draw(r); }; SAVE.write = (s) => keeps({ ...s, plan: b.plain() }); base = b; (function told() { if (window.__game) window.__game.base = b; else setTimeout(told, 30); })(); }).catch((e) => { console.error(e); oops('The planning could not be opened: ' + (e.message || e)); }); }
   return base ? base.step(dt) : false;
 }
 // PICKING UP AND MAKING (craft.js, loose.js): asked for in the same moment as the planning, and for the same reason never before. first thing each frame: its keys
 let craft = null, asked = false; function crafting() {
-  if (!asked && pushed && isleReady && !held && opening.step === 'out') { asked = true; import('./craft.js?v=2').then((m) => m.makeCraft({ scene, camera, renderer, canvas, input, me, partner, view, ways, carry, gather, sounds, isle, player: SAVE.player, floor: floorOf, lab: { x: LANDED.x, z: LANDED.z, r: 12.5 }, may: () => opening.step === 'out' && !held && !hands.on && !door.moving, saved: () => saver.touch() })).then((c) => { craft = c; (function told() { if (window.__game) window.__game.craft = c; else setTimeout(told, 30); })(); }).catch((e) => { console.error(e); oops('Making could not be opened: ' + (e.message || e)); }); }
+  if (!asked && pushed && isleReady && !held && opening.step === 'out') { asked = true; import('./craft.js?v=3').then((m) => m.makeCraft({ scene, camera, renderer, canvas, input, me, partner, view, ways, carry, gather, sounds, isle, player: SAVE.player, floor: floorOf, lab: { x: LANDED.x, z: LANDED.z, r: 12.5 }, may: () => opening.step === 'out' && !held && !hands.on && !door.moving, saved: () => saver.touch() })).then((c) => { craft = c; (function told() { if (window.__game) window.__game.craft = c; else setTimeout(told, 30); })(); }).catch((e) => { console.error(e); oops('Making could not be opened: ' + (e.message || e)); }); }
   craft?.keys();
 }
 // THE SYSTEMS (systems.js): all that came after the first axe, asked for once the planning and the making are there. first thing each frame: their keys
 let systems = null, called = false; function joined() {
-  if (!called && base && craft) { called = true; import('./systems.js?v=2').then((m) => { const S = m.makeSystems({ scene, camera, renderer, canvas, input, me, partner, people, view, ways, walls, carry, gather, signs, sounds, isle, base, craft, door, opening, building: lab, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, heading: LANDED.heading, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] }, player: SAVE.player, floor: floorOf, planOf, worldOf: P3, indoors: (p) => lab.indoors(p), inRoom, scare, own: OWN, risky, toStart, who: SAVE.who, governor: G, dials: DIALS, address: Q, oops, may: () => opening.step === 'out' && !held && !hands.on && !door.moving, saved: () => saver.touch(), had: HERE ? BACK.more : null });
+  if (!called && base && craft) { called = true; import('./systems.js?v=3').then((m) => { const S = m.makeSystems({ scene, camera, renderer, canvas, input, me, partner, people, view, ways, walls, carry, gather, signs, sounds, isle, base, craft, door, opening, building: lab, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, heading: LANDED.heading, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] }, player: SAVE.player, floor: floorOf, planOf, worldOf: P3, indoors: (p) => lab.indoors(p), inRoom, scare, own: OWN, risky, toStart, who: SAVE.who, governor: G, dials: DIALS, address: Q, oops, may: () => opening.step === 'out' && !held && !hands.on && !door.moving, saved: () => saver.touch(), had: HERE ? BACK.more : null });
     const drawn = carry.draw, keeps = SAVE.write; carry.draw = (r) => { drawn(r); S.draw(r); }; SAVE.write = (s) => keeps({ ...s, more: S.plain() }); systems = S; (function told() { if (window.__game) window.__game.systems = S; else setTimeout(told, 30); })(); return S.load(); }).catch((e) => { console.error(e); oops('The rest of the island could not be opened: ' + (e.message || e)); }); }
   systems?.keys();
 }
@@ -371,7 +371,7 @@ function light(dt, cam) {
   if (!lab.S.after) {
     const w = v1.set(0.4, 0.8, 0.3); sun.target.position.copy(cam.position); sun.position.copy(cam.position).addScaledVector(w.normalize(), 200); lab.exposure(EXPOSURE); lab.dress(hemi); renderer.toneMappingExposure = EXPOSURE; return;
   }
-  camera.near = isle.nearFor(cam.position); camera.far = isle.far; camera.updateProjectionMatrix();
+  camera.near = carry.seen ? 0.045 : isle.nearFor(cam.position) /* (your own hands at work pass close by your eyes, and a pick over the shoulder closer still: it is not to be cut open) */; camera.far = isle.far; camera.updateProjectionMatrix();
   isle.people([me, partner].map((P) => { const [px, pz] = planOf(P.pos); return !lab.indoors(P.pos) || (door.at > 0.5 && Math.abs(px) < 2.2 && pz > 5.8) ? P.pos : null; }));   // (who an animal could see: outside, or in the open doorway)
   const shows = lightHour(scare(), isle.hour, dt); isle.fixedHour = shows === isle.hour ? null : shows;                     // (Friendly: always day, scare.js; everybody else's hour is isle.hour)
   isle.frame(dt, { person: view.own ? true : [me.pos.x, me.pos.y + 1.1, me.pos.z] }); sun.castShadow = true;

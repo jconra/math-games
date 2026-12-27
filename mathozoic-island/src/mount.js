@@ -10,7 +10,7 @@ import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=7';
 import { Body, MeshoptDecoder } from '../../labs/dino/bodies.js?v=19';
 import { things, inside } from '../../labs/dino/walk.js?v=4';
 import { STAND } from '../../pi-nebula/src/player.js';
-import { SEATS, PACKS, RIDE, TAME } from './rules_tame.js?v=1';
+import { SEATS, PACKS, RIDE, TAME } from './rules_tame.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (t) => t * t * (3 - 2 * t), NONE = { x: 0, y: 0, mag: 0 };
 // HIS SADDLES as they lie in their files: `front` the way they face, `seat` where you sit [x, y] (y up), `hold` where the hands go [x, y, half apart], `foot` where the feet are under the seat, `wide`
@@ -142,7 +142,7 @@ export function makeMount(G, S) {
 
   // ── what is offered at its side ── (tame.js: a second sign)
   S.seconds.push((id) => { const w = why(id), item = needs(id); if (w === 'none' || w === 'small' || w === 'far') return null; if (saddleOf(id)) return w === 'hurt' ? null : { text: 'Ride', act: () => up(id) }; return item && holds(item) ? { text: 'Put the saddle on', act: () => put(id) } : null; });
-  S.acts.push((id, m) => { const w = why(id), item = needs(id); if (w === 'none' || w === 'small') return null; const by = m.x != null && Math.hypot(m.x - me.pos.x, m.z - me.pos.z) < 9; if (saddleOf(id)) return { text: 'Saddle off', dull: !by, act: () => off(id) }; return { text: holds(item) ? 'Saddle on' : 'Needs a saddle', dull: !holds(item) || !by, act: () => put(id) }; });
+  S.acts.push((id, m) => { const w = why(id), item = needs(id); if (w === 'none' || w === 'small') return null; const by = m.x != null && Math.hypot(m.x - me.pos.x, m.z - me.pos.z) < 9; if (saddleOf(id)) return { text: 'Take saddle off' + (by ? '' : ' (too far)'), dull: !by, act: () => off(id) }; return { text: holds(item) ? 'Put saddle on' + (by ? '' : ' (too far)') : 'Needs a saddle', dull: !holds(item) || !by, act: () => put(id) }; });
 
   const M = {
     get on() { return R ? R.id : 0; }, get ride() { return R; }, /* (your hands on the saddle seen through your own eyes: while you look about the way it faces) */ get hands() { return !!R && R.k > 0.8 && Math.abs(wrap(view.yaw - R.at.h)) < 0.9; }, put, take: off, up, down, why, needs, saddleOf, fitOf, backOf, worn, before, get told() { return told; },

@@ -14,6 +14,8 @@ export const rowsFor = (at) => RECIPES.filter((r) => r.at === at);
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 export function saysOf(r) { const L = Object.entries(r.of); return { name: ITEMS[r.id]?.name || r.id, line: L.length === 1 ? `${cap(many(L[0][0], L[0][1]))} ${L[0][1] === 1 ? 'makes' : 'make'} ${many(r.id, r.gives)}` : ITEMS[r.id]?.does || '', fire: r.burns ? `${cap(many(r.burns[0], 1))} on the fire is enough for ${r.burns[1]}` : '' }; }
 export const needsOf = (r, lacks) => (Object.keys(lacks).length ? `Needs ${said(lacks, Object.keys(lacks).length > 2 ? ', ' : ' and ')}` : ''), wantsOf = (r, lacks) => (Object.keys(lacks).length ? `${ITEMS[r.id]?.name || r.id} needs ${said(lacks, ', ')}` : '');
+// the figures of what a station makes, in so much room however many there are: as large as they go (big at the most), in one row, and in two or more once they would be under 40 across
+export function cells(n, room, big) { const cols = Math.max(1, Math.min(n, Math.floor((room + 6) / 46))), gap = cols > 5 ? 6 : 8; return { cols, rows: Math.ceil(n / cols), gap, s: Math.min(big, Math.floor((room - gap * (cols - 1)) / cols)) }; }
 // a line of words in so much room: its size, smaller if it must be, never under `least` (tests/batch.test.mjs measures every line there is)
 export const LEAST = 8.5, sizeFor = (text, size, room, least = LEAST) => Math.max(least, Math.min(size, size * room / Math.max(1, widthOf(text, size))));
 // what a batch of n takes, the fuel too (a log melts so many: one begun is one spent)
