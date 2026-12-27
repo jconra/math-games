@@ -14,7 +14,7 @@ import { standAt, late, spotAt, tick, heap } from './minerwork.js?v=1';
 import { askTake } from './minersum.js?v=1';
 import { load, still, makeBody, REST } from './minerbody.js?v=1';
 import { real, plank } from './kinds.js?v=1';
-import { listOf } from './batch.js?v=1';
+import { listOf } from './batch.js?v=2';
 import { hop, HOP } from './hop.js?v=1';
 import { word } from './say.js?v=1';
 
@@ -29,13 +29,16 @@ export async function make(G) {
 
   // ── the thing itself ── as it is placed and as it rises it stands still; once it stands, it lives (minerbody.js)
   function model(foot) {
-    const g = new THREE.Group(), o = still(); o.name = 'standing'; o.position.x = R.aside; g.add(o); const m = new Maker(), s = foot.seed, { x, z, w, d, h } = BOX, low = Math.min(foot.ground(x, z - d / 2), foot.ground(x, z + d / 2), foot.ground(x, z)); // (the box: split boards on two runners that go down to the ground)
-    for (const e of [-1, 1]) { m.at(T(x + e * (w / 2 - 0.1), 0.02 + low / 2, z, 0, Math.PI / 2, 0)); plank(m, 0, 0, 0, d + 0.2, 0.09, 0.13 - low, s + 3 + e); m.end(); for (let i = 0; i < 2; i++) { m.at(T(x + e * w / 2, 0.2 + i * 0.215, z, 0, Math.PI / 2, 0)); m.at(T(0, 0, 0, Math.PI / 2, 0, 0)); plank(m, 0, 0, 0, d + 0.04, 0.2, 0.034, s + 7 + e * 2 + i); m.end(); m.end(); m.at(T(x, 0.2 + i * 0.215, z + e * d / 2, Math.PI / 2, 0, 0)); plank(m, 0, 0, 0, w, 0.2, 0.034, s + 17 + e * 2 + i); m.end(); } }
-    for (let i = 0; i < 4; i++) plank(m, x, 0.1, z + (i - 1.5) * d / 4, w - 0.02, d / 4 - 0.012, 0.03, s + 30 + i); for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { m.at(T(x + i * (w / 2 - 0.035), h / 2 + 0.11, z + j * (d / 2 - 0.035), 0, 0, Math.PI / 2)); plank(m, 0, 0, 0, h, 0.05, 0.05, s + 40 + i * 2 + j); m.end(); }
-    g.add(real(m)); return g;
+    const g = new THREE.Group(), o = still(); o.name = 'standing'; o.position.x = R.aside; g.add(o); const m = new Maker(), s = foot.seed, { w, d, h } = BOX, box = new THREE.Group(); box.name = 'its box';
+    // (split boards on two short runners, its middle on the ground at 0: it lies as the ground there lies)
+    for (const e of [-1, 1]) { m.at(T(e * (w / 2 - 0.1), 0.02, 0, 0, Math.PI / 2, 0)); plank(m, 0, 0, 0, d + 0.2, 0.09, 0.13, s + 3 + e); m.end(); for (let i = 0; i < 2; i++) { m.at(T(e * w / 2, 0.2 + i * 0.215, 0, 0, Math.PI / 2, 0)); m.at(T(0, 0, 0, Math.PI / 2, 0, 0)); plank(m, 0, 0, 0, d + 0.04, 0.2, 0.034, s + 7 + e * 2 + i); m.end(); m.end(); m.at(T(0, 0.2 + i * 0.215, e * d / 2, Math.PI / 2, 0, 0)); plank(m, 0, 0, 0, w, 0.2, 0.034, s + 17 + e * 2 + i); m.end(); } }
+    for (let i = 0; i < 4; i++) plank(m, 0, 0.1, (i - 1.5) * d / 4, w - 0.02, d / 4 - 0.012, 0.03, s + 30 + i); for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { m.at(T(i * (w / 2 - 0.035), h / 2 + 0.11, j * (d / 2 - 0.035), 0, 0, Math.PI / 2)); plank(m, 0, 0, 0, h, 0.05, 0.05, s + 40 + i * 2 + j); m.end(); }
+    box.add(real(m)); g.add(box); lies(box, (x, z) => { const b = foot.b; if (!b) return 0; const q = b.to(x, 0, z, V); return floor(q.x, q.z) - b.y; }); return g;
   }
-  function pile(b, s) { if (b.pile) return; const g = modelOf(s.gives), p = b.pile = new THREE.InstancedMesh(g, solidMaterial(), R.bin), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), k = SIZE[s.gives] || 0.2; heap.slice(0, R.bin).forEach((h, i) => { M.compose(V.set(BOX.x + h.x, 0.115 + h.y, BOX.z + h.z), q.setFromEuler(e.set(...h.turn)), new THREE.Vector3(k, k, k)); p.setMatrixAt(i, M); }); g.userData.kept = true; p.count = 0; p.castShadow = p.receiveShadow = true; p.frustumCulled = false; b.obj.add(p); }
-  const heapAt = (b, i, v = new THREE.Vector3()) => { const h = heap[clamp(i, 0, heap.length - 1)]; return b.to(BOX.x + h.x, 0.115 + h.y, BOX.z + h.z, v); };
+  // (over: how high the ground stands at a place of its square, over the square's own level)
+  const N1 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), lies = (box, over) => { const { x, z, w, d } = BOX, a = over(x - w / 2, z), b = over(x + w / 2, z), c = over(x, z - d / 2), e = over(x, z + d / 2); box.position.set(x, (a + b + c + e) / 4, z); box.quaternion.setFromUnitVectors(UP, N1.set((a - b) / w, 1, (c - e) / d).normalize()); }, boxOf = (b) => b.obj?.getObjectByName('its box') || null, boxLies = (b) => { const o = boxOf(b); if (o) lies(o, (x, z) => { const q = b.to(x, 0, z, V); return floor(q.x, q.z) - b.y; }); };
+  function pile(b, s) { if (b.pile) return; const g = modelOf(s.gives), p = b.pile = new THREE.InstancedMesh(g, solidMaterial(), R.bin), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), k = SIZE[s.gives] || 0.2; heap.slice(0, R.bin).forEach((h, i) => { M.compose(V.set(h.x, 0.115 + h.y, h.z), q.setFromEuler(e.set(...h.turn)), new THREE.Vector3(k, k, k)); p.setMatrixAt(i, M); }); g.userData.kept = true; p.count = 0; p.castShadow = p.receiveShadow = true; p.frustumCulled = false; boxOf(b).add(p); }
+  const heapAt = (b, i, v = new THREE.Vector3()) => { const h = heap[clamp(i, 0, heap.length - 1)]; const o = boxOf(b); return o ? o.localToWorld(v.set(h.x, 0.115 + h.y, h.z)) : b.to(BOX.x + h.x, 0.115 + h.y, BOX.z + h.z, v); };
   function lives(b) {
     if (b.body) return; const M = b.body = makeBody({ ground: floor }), s = site(b); if (s) pile(b, s); const p = b.to(R.aside, 0, 0); Object.assign(M, { x: p.x, z: p.z, tip: null, goal: new THREE.Vector3(), rate: 4, points: REST.points, aim: REST.points, lean: [0, -0.03, 0, 0], want: [0, -0.03, 0, 0], sway: [0, 0], bite: 0, spins: 0, state: 'off', t: 0, last: '', due: 0, seen: 0 });
     M.group.visible = false; scene.add(M.group); pose(b, 0.001); (renderer.compileAsync ? renderer.compileAsync(M.group, camera, scene).catch(() => {}) : Promise.resolve()).then(() => { if (b.body !== M) return; M.group.visible = true; const o = b.obj?.getObjectByName('standing'); if (o) o.visible = false; });
@@ -93,25 +96,27 @@ export async function make(G) {
   // ── it steps on ── the groove has gone on: its square is the next one along the rock, if nothing and nobody is in the way
   function follow(b, s) {
     if (!late(b, s)) return; const q = standAt(s), to = { ...S.foot(b.K, b), ...q }; if (apart(to, me.pos.x, me.pos.z) < 0.5 || apart(to, partner.pos.x, partner.pos.z) < 0.5 || !S.can('miner', q.x, q.z, q.turn, b.id).ok || isle.build.beast(to)) return;
-    isle.build.take(b.id); Object.assign(b, q); isle.build.put(S.foot(b.K, b)); if (b.obj) { const y = S.seatOf(b.K, b); b.y = y.y; b.low = y.low; } G.saved();
+    isle.build.take(b.id); Object.assign(b, q); isle.build.put(S.foot(b.K, b)); if (b.obj) { const y = S.seatOf(b.K, b); b.y = y.y; b.low = y.low; boxLies(b); } G.saved();
   }
 
   function step(dt) {
     for (const b of all()) {
-      const s = site(b); if (!s) continue; b.on = S.powered(b); const k = tick(b.data, dt, { on: b.on, left: s.left }); if (k) { isle.dig(s.id, k); G.saved(); if (b.body) b.body.due += k; } if ((b.looks = (b.looks || 0) - dt) <= 0) { b.looks = 3; follow(b, s); }
+      const s = site(b); if (!s) continue; if (!b.data.ran && !S.powered(b)) G.of.power?.want?.(b.id, true); b.on = S.powered(b); if (b.on && !b.data.ran) { b.data.ran = 1; G.saved(); }          // (built, it begins by itself as soon as there is power for it: the lab's board is far from here. After that it is as somebody switched it)
+      const k = tick(b.data, dt, { on: b.on, left: s.left }); if (k) { isle.dig(s.id, k); G.saved(); if (b.body) b.body.due += k; } if ((b.looks = (b.looks || 0) - dt) <= 0) { b.looks = 3; follow(b, s); }
       if (!b.body || !b.obj) continue; const near = Math.hypot(b.x - camera.position.x, b.z - camera.position.z) < R.near; if (b.pile) b.pile.count = shown(b); if (!near) { b.body.due = 0; continue; } act(b, s, Math.min(dt, 0.05), b.on); pose(b, Math.min(dt, 0.05));
     } lumps(Math.min(dt, 0.05));
   }
 
   // ── its box ──
   const fits = (id) => carry.fits(id, 1) > 0, yours = (b) => (isle.tame?.list?.() || []).filter((m) => m.tame && m.x != null && Math.hypot(m.x - b.x, m.z - b.z) < R.packs), pack = (m) => G.of.tame?.pack?.of?.(m.id) || null, ROOM = (b, id) => yours(b).some((m) => { const p = pack(m); return p && roomFor(p, id, 1) > 0; });
+  const idle = (b, s) => { const W = G.of.power; return !!W && !b.on && s.left > 0 && !W.wants?.(b.id) && !W.short?.(b.id); };          // (switched off by somebody, and there is power for it)
   function sign(b, Q) {
     const s = site(b), n = b.data.n || 0; if (!s) { Q.dull = true; return Q; } const id = s.gives, name = word(id, 2);
     if (n) { if (!fits(id) && !ROOM(b, id)) { Q.text = 'Full: drop something first'; return Q; } Q.text = 'Take the ' + name + (gather.math && !(b.data.paid > 0) ? '' : '\n' + n + (n === 1 ? ' piece' : ' pieces')) + (n >= R.bin ? '\nThe box is full' : ''); return Q; }
-    Q.dull = true; const W = G.of.power, short = W?.short?.(b.id); Q.text = 'Robot miner\n' + (s.left <= 0 ? 'No ore is left here' : b.on ? 'Its box is empty' : short || !W ? 'Needs power' : 'It is switched off'); return Q;
+    if (idle(b, s)) { Q.text = 'Switch it on'; return Q; } Q.dull = true; const short = G.of.power?.short?.(b.id); Q.text = 'Robot miner\n' + (s.left <= 0 ? 'No ore is left here' : b.on ? 'Its box is empty' : short ? `Needs ${short} more power` : 'Needs power'); return Q;
   }
   function use(b) {
-    const s = site(b), n = b.data.n || 0; if (J || !s || !n || carry.beam?.busy) return; if (!fits(s.gives) && !ROOM(b, s.gives)) { carry.room(); return; } if (!gather.math || b.data.paid > 0) { take(b, s); return; }
+    const s = site(b), n = b.data.n || 0; if (J || !s) return; if (!n && idle(b, s)) { G.of.power.want(b.id, true); return; } if (!n || carry.beam?.busy) return; if (!fits(s.gives) && !ROOM(b, s.gives)) { carry.room(); return; } if (!gather.math || b.data.paid > 0) { take(b, s); return; }
     const bar = RECIPES.find((r) => r.at === 'smelter' && r.of[s.gives]), q = askTake({ n, bin: R.bin, id: s.gives, left: s.left, bar: bar ? { id: bar.id, of: bar.of[s.gives] } : null }, { grade: G.grade() }), p = b.to(BOX.x, 0, BOX.z); J = { b, q }; sounds.play('card opens');
     ask.open({ at: new THREE.Vector3(p.x, floor(p.x, p.z), p.z), up: 1.35, wide: 0.7, who: () => (view.own ? null : me.pos), to: { x: me.pos.x, z: me.pos.z }, q, pick: (i, how) => sounds.play(how.right ? 'right' : 'wrong'), left: () => { sounds.play('card shuts'); if (J?.q === q) J = null; }, done: () => { sounds.play('card shuts'); if (J?.q !== q) return; J = null; if (S.recs.get(b.id) !== b) return; b.data.paid = b.data.n || 0; take(b, s); } });
   }

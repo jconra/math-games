@@ -24,13 +24,10 @@ export const LIST = [
   ['weather', () => import('./weather.js?v=2')],          // (rain, thunderstorms, and what of them is heard)
   ['stations', () => import('./stations.js?v=2')],
   ['ore', () => import('./ore.js?v=1')],
-  ['tame', () => import('./tame.js?v=1')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
-  ['power', () => import('./power.js?v=1')],
-  ['farm', () => import('./farm.js?v=1')],          // berry bushes and fruit trees you plant, and the fruit picked
-  ['miner', () => import('./miner.js?v=1')],          // the robot miner at a place where ore is dug
-  ['home', () => import('./home.js?v=1')],                 // the radio desk, the message home, the way there and back
   ['tame', () => import('./tame.js?v=2')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
   ['power', () => import('./power.js?v=2')],
+  ['farm', () => import('./farm.js?v=1')],          // berry bushes and fruit trees you plant, and the fruit picked
+  ['miner', () => import('./miner.js?v=1')],          // the robot miner at a place where ore is dug
   ['home', () => import('./home.js?v=2')],                 // the radio desk, the message home, the way there and back
   ['settings', () => import('./setpage.js?v=1')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
 ];
