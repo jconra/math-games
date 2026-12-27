@@ -1,6 +1,6 @@
 // WHAT SOMEBODY PLANTED (gather.js `sown`, planted.js): it grows by the island's own clock, also while the player is away, is kept in the island's save, bears, is picked and bears again
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
-import { DAYS, SOWN, SEEDLING, VERSION, isSown, makeStore, sownGrowth, sownUp, treeId, bushId, numberOf, stepOf, STEPS } from '../gather.js?v=4';
+import { DAYS, SOWN, SEEDLING, VERSION, isSown, fencedOut, makeStore, sownGrowth, sownUp, treeId, bushId, numberOf, stepOf, STEPS } from '../gather.js?v=4';
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
 const { makePlanted, TREE, BUSH } = await import('../planted.js?v=1');
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url)));
@@ -52,4 +52,7 @@ test('for trying: made older once it is grown, its berries and its fruit are old
 test('where a plant grows: on earth; not in water, on sand or on rock, and it says so', () => {
   const { A } = stand(), said = new Map(); const m = Math.round(Math.sqrt(L.kind.length)); let k = 0; for (let x = -900; x <= 900; x += 13) for (let z = -900; z <= 900; z += 13) { const c = L.cellAt(x, z); if (c < 0) continue; k++; const why = A.can(x, z); if (!said.has(L.kind[c])) said.set(L.kind[c], why); assert.equal(said.get(L.kind[c]), why); }
   assert.ok(k > 500 && m > 10); assert.equal(said.get(2), ''); assert.match(said.get(0), /wet/); if (said.has(1)) assert.match(said.get(1), /sand/);
+});
+test('a bush somebody planted stays where a gate stands, at any distance from it; a wild one there is taken out of the ground', async () => {
+  const { GATE } = await import('../fence.js'); for (const from of [0, 1, 1.2, 1.6, 2]) { const off = from - GATE.wide; assert.equal(fencedOut(812, off, 1.5), true, `a wild one ${from} m from the gate`); for (const n of [0, 7]) assert.equal(fencedOut(SOWN + n, off, 1.5), false, `one you planted ${from} m from the gate`); } assert.equal(fencedOut(812, 2.1 - GATE.wide, 1.5), false);
 });

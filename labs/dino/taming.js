@@ -89,7 +89,7 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
   // before the animals' clips are chosen: what each is at, by the tick that is drawn (t), and the mood it stands in
   function before(list, t, dt) {
     items = list; now += dt;
-    while (wait.length && wait[0].tick <= t + 0.5) { const q = wait.shift(); if (q.what === 'ate') { if (q.food === 'hand' && sat.id === q.id) sat.n += q.berries; const g = q.food === 'hand' ? hand : foods.get(q.food); if (g) g.n = q.left; if (q.food !== 'hand' && g && g.kind === 'heap' && !(g.n > 0)) { foods.delete(q.food); send({ gone: q.food }); } } for (const fn of [...fns]) fn(q); }
+    while (wait.length && wait[0].tick <= t + 0.5) { const q = wait.shift(); if (q.what === 'ate') { if (q.food === 'hand' && sat.id === q.id) sat.n += q.berries; const g = q.food === 'hand' ? hand : foods.get(q.food); if (g) g.n = g.kind === 'trough' ? Math.max(0, g.n - q.berries) : q.left;          /* (a trough may have been filled since that bite) */ if (q.food !== 'hand' && g && g.kind === 'heap' && !(g.n > 0)) { foods.delete(q.food); send({ gone: q.food }); } } for (const fn of [...fns]) fn(q); }
     if (!K.size) return; const byId = new Map(list.map((a) => [a.id, a]));
     // (one with a rider is where the page has it this very frame, whatever the simulation has heard of it yet)
     if (rider) { const a = byId.get(rider.id), q = a && rider.at(); if (q) { a.x = q.x; a.z = q.z; a.y = q.y ?? heightAt(q.x, q.z); a.v = q.v; a.h = Math.atan2(Math.cos(q.h), Math.sin(q.h)); } }

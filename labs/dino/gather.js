@@ -31,6 +31,8 @@ const LOOSE = { stone: 's', stick: 'k', vine: 'v' }; export const looseId = (kin
 export const looseKind = (id) => Object.keys(LOOSE).find((k) => numberOf(id, LOOSE[k]) >= 0) || null;          // ('stone' for 's12', null for any other's name)
 // WHAT SOMEBODY PLANTED (planted.js) is a plant of the forest like the others, with a number of its own from SOWN on: a bush's 'b1000003', a tree's 't1000004'. No tree and no bush of the land's has one so high
 export const SOWN = 1e6, isSown = (n) => n >= SOWN;
+// does a fence keep this plant off its strip: how far its middle is from the strip's edge, and how high it is. What somebody planted stays: only they take it away
+export const fencedOut = (n, off, height) => !isSown(n) && off < Math.min(0.5, height * 0.3);
 export const treeId = (n) => (n >= 0 ? 't' + n : n < -1 ? 'u' + (-2 - n) : null);
 export const numberOf = (id, letter = 't') => (typeof id === 'string' && id[0] === letter && /^\d+$/.test(id.slice(1)) ? +id.slice(1) : -1);
 

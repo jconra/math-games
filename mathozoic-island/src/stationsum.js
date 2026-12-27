@@ -66,3 +66,5 @@ export function askBatch({ id, of, gives = 1, burns = null, n, have = () => 0, t
     slag: () => { const w = need * pounds, g = lb(id) * made; return { lines: [`${many(main, need)} at ${pounds} pounds go in, ${many(id, made)} at ${lb(id)} pounds come out:`, 'how many pounds are left behind?'], right: w - g, unit: 'pounds', pic: { type: 'rows', rows: Math.min(12, n), per, thing: 'block' }, slips: [[w, 'That is all that goes in.'], [g, 'That is what comes out.'], [w + g, 'Take away what comes out.'], [w - g + 10, 'That is ten too many.'], [w - g - 10, 'Ten were missed.']], help: [times(need, pounds, `What goes in: ${need} at ${pounds} pounds.`, false), times(made, lb(id), `What comes out: ${made} at ${lb(id)} pounds.`, false), taken(w, g, 'Take away what comes out.', true)] }; },
   }; return put(k, T, Q[k](), rand);
 }
+// a light set down elsewhere: what it knew of the old place (the robot miner's seam) is forgotten with it
+export function moved(b, to) { Object.assign(b, to); if (b.data) delete b.data.site; return b; }

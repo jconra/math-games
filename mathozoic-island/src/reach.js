@@ -5,6 +5,7 @@
 //        things: [{ kind, id, x, z, r, heading, half }]  (r: half its width, as labs/dino/walk.js has its shapes); shapes: what stands in the way
 //   woodOf(r), rocksOf(size), stonesOf(pieces), berriesOf(height)   what a tree, a boulder (big stones and a few small ones), a bush gives, by its own size and never by the answer
 //   toolFor(thing), rocky(thing)                 the kind of tool it takes: an axe for a tree, a pick for a boulder and for a place where ore is dug (rules.js splits), null for a bush; is it one of those two
+//   restOf(gain, left, me)                       where the berries of a bush lie that found no room in the pack
 //   axeAt(tree)                                 may an axe be put to it: one that gives wood, and none that you planted yourself (the plan takes that away)
 //   tooThick(tree, axe)                         is that trunk too thick for this axe (its id in labs/holo-ui/logic.js ITEMS)
 //   swingsBy(kind, size)                        how many swings with the math off (with it on the question's own count: labs/holo-ui/logic.js swingsFor)
@@ -18,6 +19,8 @@ import { ITEMS } from '../../labs/holo-ui/logic.js?v=7';
 import './goods.js?v=3';
 import { isSown } from '../../labs/dino/gather.js?v=4';
 
+// what of a bush's berries found no room: a heap between you and the bush, or null -> { n, x, z }
+export const restOf = (f, left, me) => (f.bush && left > 0 ? { n: left, x: me.x + (f.places[0][0] - me.x) * 0.5, z: me.z + (f.places[0][2] - me.z) * 0.5 } : null);
 export const axeAt = (t) => !!t.wood && !isSown(+t.id.slice(1));
 export const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), share = (v, [a], [b]) => clamp((v - a) / (b - a)), between = (v, from, to) => Math.round(from[1] + (to[1] - from[1]) * share(v, from, to));

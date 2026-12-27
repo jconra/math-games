@@ -26,7 +26,7 @@ import { drain } from './steps.js?v=2';
 import { barkAhead } from '../flora/lib/paint.js?v=50';
 import { grassSpots, GROUND_STEPS } from './land.js?v=7';
 import { broadSlopes } from './hills.js?v=1';
-import { treeId, givesWood, isSown } from './gather.js?v=4';
+import { treeId, givesWood, isSown, fencedOut } from './gather.js?v=4';
 import { apart } from './footprint.js?v=1';
 import { PX, GRASS_RISE, GRASS_LAY, treeReach, relayTrees, relayGrass, grassNear } from './reach.js?v=2';
 
@@ -178,7 +178,7 @@ export function* plantSteps(L, scene, renderer, { tier = 'normal', clear = false
   const LEAVE = 60, SINK = 0.5, strips = new Map(), sinking = [], BARED = kinds.filter((k) => !TREES.includes(k));
   const offStrip = ([ax, az, bx, bz, r], x, z) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * t, z - az - dz * t) - r; };
   const onStrip = (x, z, more = 0) => { for (const o of strips.values()) if (offStrip(o.s, x, z) < more) return true; return false; };
-  function* onIt(k, a, s) { const m = s[4] + 1, q = (v) => Math.max(0, Math.min(G - 1, Math.floor((v + half) / CELL))); for (let j = q(Math.min(s[1], s[3]) - m); j <= q(Math.max(s[1], s[3]) + m); j++) for (let i = q(Math.min(s[0], s[2]) - m); i <= q(Math.max(s[0], s[2]) + m); i++) for (const t of a.cells.get(j * G + i) || []) if (offStrip(s, a.xyz[t * 4], a.xyz[t * 4 + 2]) < Math.min(0.5, a.xyz[t * 4 + 3] * 0.3)) yield t; }
+  function* onIt(k, a, s) { const m = s[4] + 1, q = (v) => Math.max(0, Math.min(G - 1, Math.floor((v + half) / CELL))); for (let j = q(Math.min(s[1], s[3]) - m); j <= q(Math.max(s[1], s[3]) + m); j++) for (let i = q(Math.min(s[0], s[2]) - m); i <= q(Math.max(s[0], s[2]) + m); i++) for (const t of a.cells.get(j * G + i) || []) if (fencedOut(a.from[t], offStrip(s, a.xyz[t * 4], a.xyz[t * 4 + 2]), a.xyz[t * 4 + 3])) yield t; }
   function keepOff(list, atOnce = false) {
     const want = new Map(list.map((s) => [s.join(), s])); for (const [key, o] of strips) if (!want.has(key)) o.gone = true;
     for (const [key, s] of want) {

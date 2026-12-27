@@ -23,7 +23,7 @@ import { STATIONS as R } from './rules_stations.js?v=1';
 import { makeStores, load, wants } from './stores.js?v=2';
 import { pockets } from './pens.js?v=2';
 import { sideOf } from './reach.js?v=10';
-import { askBuild, holds } from './stationsum.js?v=2';
+import { askBuild, holds, moved } from './stationsum.js?v=2';
 import { list as said, word, many } from './say.js?v=2';
 import { lightOf, rising, footOn } from './glow.js?v=1';
 import { makePlacing } from './placing.js?v=2';
@@ -69,7 +69,7 @@ export async function make(G) {
   // why it cannot stand there: the island's reasons, a fence drawn across it, and the kind's own; [] if it can
   function can(k, x, z, turn, not = null) { const K = kinds.get(k), b = { id: not || 'new', x, z, turn }, q = foot(K, b), r = isle.build.can(q, others(not)), why = r.why.filter((w) => !K.allows?.includes(w)); for (const p of G.base.plans.all()) if (!p.off && !why.includes('fence')) { const n = Math.ceil(Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]) / 0.25); for (let i = 0; i <= n; i++) if (apart(q, p.a[0] + (p.b[0] - p.a[0]) * i / n, p.a[1] + (p.b[1] - p.a[1]) * i / n) < 0.25) { why.push('fence'); break; } } const own = K.can?.(q, not); if (own) why.push({ say: own }); for (const p of isle.planted?.near(x, z, 3) || []) if (apart(q, p.x, p.z) < (p.what === 'bush' ? 0.7 : 0.9)) { why.push({ say: `A ${p.what} grows there` }); break; } return { ok: !why.length, why, ids: r.ids || [] }; }
   function place(k, x, z, turn) { if (!can(k, x, z, turn).ok) return null; const b = rec({ id: 'b' + next++, kind: k, x, z, turn }); dress(b); saved(); return b; }
-  function move(b, x, z, turn) { if (b.built || !can(b.kind, x, z, turn, b.id).ok) return false; undress(b); Object.assign(b, { x, z, turn }); dress(b); saved(); return true; }
+  function move(b, x, z, turn) { if (b.built || !can(b.kind, x, z, turn, b.id).ok) return false; undress(b); moved(b, { x, z, turn }); dress(b); saved(); return true; }
   // (light: what is in it comes back. Built: all it took, and what lies in it; or the reason why not yet, in words)
   function away(b) {
     let back = b.built ? Object.fromEntries(Object.entries(b.K.of).map(([id, n]) => [id, Math.floor(n * R.back)])) : { ...b.put }; if (b.built) { const e = b.K.empty?.(b); if (typeof e === 'string') return e; for (const [id, n] of Object.entries(e || {})) back[id] = (back[id] || 0) + n; delete b.data.out; delete b.data.q; /* (given once: hands still at work on it have nothing more to give) */ } if (J && J.b === b) stop(); if (S.page?.at === b) S.page.stop(); deals.delete(b.id);

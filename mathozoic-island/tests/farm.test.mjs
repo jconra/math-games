@@ -5,7 +5,7 @@ import { askPlanting, shapeOf, pour, plantOne } from '../src/farmsum.js';
 import { FARM } from '../src/rules_farm.js';
 import { BUILDINGS, GOODS, FROM } from '../src/rules_things.js';
 import { ITEMS } from '../src/goods.js?v=2';
-import { berriesOf, axeAt } from '../src/reach.js';
+import { berriesOf, axeAt, restOf } from '../src/reach.js';
 import { DAYS, SOWN, treeId } from '../../labs/dino/gather.js';
 import { BUSH } from '../../labs/dino/planted.js';
 
@@ -39,3 +39,6 @@ test('a bush is in the ground and its berries out of the pack in one step, or ne
   const ok = page(24, true); assert.deepEqual(ok.press(), { id: 'b1', from: ['pack'] }); assert.equal(ok.berries, 14); assert.equal(ok.planted.length, 1); const full = page(24, false); assert.equal(full.press(), null); assert.equal(full.berries, 24, 'no room for a plant, and it is paid for'); const poor = page(4, true); assert.equal(poor.press(), null); assert.equal(poor.planted.length, 0, 'a bush for nothing');
 });
 test('no axe is put to a tree you planted, grown or young; to a wild one it is', () => { assert.equal(axeAt({ id: treeId(812), wood: true }), true); assert.equal(axeAt({ id: treeId(812), wood: false }), false); for (const n of [0, 7]) assert.equal(axeAt({ id: treeId(SOWN + n), wood: true }), false); });
+test('a bush picked with little room in the pack: what does not fit lies between you and it, none is lost; a tree keeps its own', () => {
+  const me = { x: 10, z: 20 }, bush = { bush: true, places: [[11, 1, 20], [11.4, 1, 20.3]] }; for (const room of [0, 4, 23]) { const left = FARM.gives.bush - room, r = restOf(bush, left, me); assert.equal(room + r.n, FARM.gives.bush); assert.ok(r.x > me.x && r.x < 11 && r.z === 20); } assert.equal(restOf(bush, 0, me), null); assert.equal(restOf({ bush: false, places: bush.places }, 5, me), null);
+});

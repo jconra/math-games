@@ -3,9 +3,11 @@ import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { standAt, workIn, late, spotAt, tick, heap } from '../src/minerwork.js';
 import { askTake } from '../src/minersum.js';
 import { MINER as R } from '../src/rules_miner.js';
-import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=2';
+import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=3';
 import { toWorld, toOwn } from '../../labs/dino/footprint.js?v=1';
 import { HOLDS } from '../../labs/dino/ore.js';
+import { moved } from '../src/stationsum.js';
+import { readFileSync } from 'node:fs';
 
 const seeded = (s) => () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
 // (a flat face of rock, `out` metres out of the middle, looking any way; the spot `along` metres on)
@@ -38,4 +40,7 @@ test('the question at its box, at every step and for every load: four different 
     const last = Q.help[Q.help.length - 1]; assert.ok(last.last && /\?$/.test(last.sum), Q.sum + ': ' + last.sum); for (const h of Q.help) assert.ok(!new RegExp('(=|→)\\s*' + Q.right + '\\b').test(h.sum || '') && !new RegExp('(is|are|makes?|left) ' + Q.right + '\\b').test(h.say || ''), Q.sum + ' says it: ' + h.say + ' ' + h.sum);
   }
   assert.ok(asked > 3000); assert.deepEqual([...kinds].sort(), ['bars', 'count', 'lasts', 'less', 'tens', 'till', 'weight']);
+});
+test('its light moved to another seam: it belongs to that one, and to the first no longer', () => {
+  const b = { x: 1, z: 2, turn: 0, data: { site: 'o9' } }; assert.equal(moved(b, { x: 90, z: 60, turn: 1 }), b); assert.deepEqual(b, { x: 90, z: 60, turn: 1, data: {} }); assert.match(readFileSync(new URL('../src/stations.js', import.meta.url), 'utf8'), /function move\(b, x, z, turn\) \{[^\n]*moved\(b, \{ x, z, turn \}\)/, 'and the plan moves a light by it');
 });
