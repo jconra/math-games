@@ -12,10 +12,10 @@ import { DANGER } from './rules_danger.js?v=1';
 import { nowOf } from './nights.js?v=1';
 import { makeKnock } from './knock.js?v=1';
 import { makeCot, loadDanger } from './cot.js?v=1';
-import { makeLeft } from './leftpack.js?v=1';
+import { makeLeft } from './leftpack.js?v=2';
 import { makeBigOne } from './bigone.js?v=1';
-import { PACK } from './quality.js?v=12';
-import { makeHunted } from './hunted.js?v=1';
+import { PACK } from './quality.js?v=13';
+import { makeHunted } from './hunted.js?v=2';
 import { makeHurtPose } from './hurtpose.js?v=1';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NOBODY = { x: 0, y: 0, mag: 0 };

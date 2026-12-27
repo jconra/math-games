@@ -7,7 +7,7 @@
 //   window.__start, for the rigs: { took, deck, P (pick.js), G (picking.js), table, saved, next(), back(), pick(k), where(k), done, frames }
 import { STAGE, MELT } from './stage.js?v=4';
 import { RULES } from './rules.js?v=10';
-import { openSave, SCARES } from './save.js?v=7';
+import { openSave, SCARES } from './save.js?v=8';
 import { EVERYONE } from './cast.js?v=4';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), T = window.__start = { took: {}, frames: [] }, took = (k) => { T.took[k] ??= Math.round(performance.now()); };
@@ -17,16 +17,16 @@ const BARE = Q.has('at') || Q.has('quick') || Q.has('hold'), PLAY = Q.get('play'
 // (as many kept as there is room for: ?new comes to "Welcome back" too, where one can be given up. No address ever takes an island away)
 let SAVE = openSave({ rules: RULES, you: Q.get('you'), id: PLAY }); const NO_ROOM = Q.has('new') && SAVE.full && !BARE; STAGE.fresh = Q.has('new') && !NO_ROOM; if (STAGE.fresh) SAVE = openSave({ rules: RULES, you: Q.get('you'), fresh: true });
 const SAVED = STAGE.saved = !!SAVE.island, KEPT = STAGE.fresh && SAVE.games.length > 0; STAGE.player = SAVED ? SAVE.player.id : null;      // (KEPT: a new game, and others still there)
-took('begun'); if (BARE) { rings(); import('./main.js?v=25'); } else slides().catch((e) => {
+took('begun'); if (BARE) { rings(); import('./main.js?v=26'); } else slides().catch((e) => {
   // (no slides after all: a file did not come, say. The game is made as it is without them, behind the rings; the console says why)
-  console.error(e); if (STAGE.on) return window.__oops?.(e.stack || e.message || e); rings(); import('./main.js?v=25');
+  console.error(e); if (STAGE.on) return window.__oops?.(e.stack || e.message || e); rings(); import('./main.js?v=26');
 });
 function rings() { $('wait').classList.remove('later'); }
 
 async function slides() {
   // (all of it at once: none of these waits for another to be read, nor the saved room for the file that opens it)
   const coming = fetch(new URL('../../labs/wormhole/light/conf.room', import.meta.url)); coming.catch(() => {});
-  const [THREE, { installAir }, { makeOneRoom, openRoom, SEAT, WHOLE }, { makeProjector, PICTURE }, { EXPOSURE }, { landing }, { MEMORY, DIALS, setDials }, { SLIDES: ALL, backFor }, { makeDeck }, { makePainter, SHEET }, { makeMachine }, { YARD }, { makePick }, { makePicking, GOES }, { makePictures }, { installLamps }, saved, several] = await Promise.all([import('three'), import('../../labs/dino/air.js?v=3'), import('../../labs/wormhole/oneroom.js?v=3'), import('../../labs/wormhole/projector.js?v=1'), import('../../labs/wormhole/stand.js?v=1'), import('./place.js?v=2'), import('./quality.js?v=12'), import('./slides.js?v=4'), import('./deck.js?v=3'), import('./slidepaint.js?v=5'), import('./machine.js?v=2'), import('../../labs/wormhole/calm.js?v=3'), import('./pick.js?v=4'), import('./picking.js?v=4'), import('./pictures.js?v=4'), import('../../labs/dino/lamps.js?v=1'), import('../../labs/wormhole/oneroom.js?v=3').then((m) => m.openRoom(coming)), SAVED && SAVE.games.length > 1 ? import('./gamespaint.js?v=1') : null]); took('files');
+  const [THREE, { installAir }, { makeOneRoom, openRoom, SEAT, WHOLE }, { makeProjector, PICTURE }, { EXPOSURE }, { landing }, { MEMORY, DIALS, setDials }, { SLIDES: ALL, backFor }, { makeDeck }, { makePainter, SHEET }, { makeMachine }, { YARD }, { makePick }, { makePicking, GOES }, { makePictures }, { installLamps }, saved, several] = await Promise.all([import('three'), import('../../labs/dino/air.js?v=3'), import('../../labs/wormhole/oneroom.js?v=3'), import('../../labs/wormhole/projector.js?v=1'), import('../../labs/wormhole/stand.js?v=1'), import('./place.js?v=2'), import('./quality.js?v=13'), import('./slides.js?v=4'), import('./deck.js?v=3'), import('./slidepaint.js?v=5'), import('./machine.js?v=2'), import('../../labs/wormhole/calm.js?v=3'), import('./pick.js?v=4'), import('./picking.js?v=4'), import('./pictures.js?v=4'), import('../../labs/dino/lamps.js?v=1'), import('../../labs/wormhole/oneroom.js?v=3').then((m) => m.openRoom(coming)), SAVED && SAVE.games.length > 1 ? import('./gamespaint.js?v=1') : null]); took('files');
   // the page's one renderer, as main.js would make it, and its haze, before any material
   installAir(THREE); installLamps(THREE); const canvas = $('c'), renderer = new THREE.WebGLRenderer({ canvas, antialias: MEMORY.wantAntialias(), powerPreference: 'high-performance', preserveDrawingBuffer: navigator.webdriver === true }); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = EXPOSURE; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; setDials(MEMORY.chooseTier(renderer).tier);
   // the room, standing where the lab will; the same kinds of lamps in its scene as in the game's (island.js setScene), so that the programs made for it serve there too
@@ -118,7 +118,7 @@ async function slides() {
   // hand is still on the slides; then the game. Without them (a file did not come) the choice goes on by the pictures, and main.js makes the two of you
   async function more() {
     if (!SAVED) pictures.first(); openRoom(fetch(WHOLE)).then((all) => STAGE.frame(() => { if (over) return; room.whole(all); G.whole = true; took('whole'); })).catch((e) => console.warn('Mathozoic Island: the rest of the room did not come', e));
-    if (!SAVED) try { const [{ makeTable }, { makeTags }] = await Promise.all([import('./table.js?v=5'), import('./nametags.js?v=1')]); if (!over) { G.tags = makeTags({ parent: room.group }); const N = G.table = STAGE.table = makeTable({ renderer, scene, camera, env: room.env, lab: { matrix: plan, heading: at.heading, y: at.y }, looks: P.look, first: () => P.id, turn: () => new Promise((go) => STAGE.frame(() => setTimeout(go, 0))), onHere: (id) => took('here ' + id) }); await N.all; took('everyone'); } } catch (e) { console.error(e); STAGE.table = null; G.table = false; }
-    import('./main.js?v=25').catch((e) => window.__oops?.(e.stack || e.message || e));
+    if (!SAVED) try { const [{ makeTable }, { makeTags }] = await Promise.all([import('./table.js?v=6'), import('./nametags.js?v=1')]); if (!over) { G.tags = makeTags({ parent: room.group }); const N = G.table = STAGE.table = makeTable({ renderer, scene, camera, env: room.env, lab: { matrix: plan, heading: at.heading, y: at.y }, looks: P.look, first: () => P.id, turn: () => new Promise((go) => STAGE.frame(() => setTimeout(go, 0))), onHere: (id) => took('here ' + id) }); await N.all; took('everyone'); } } catch (e) { console.error(e); STAGE.table = null; G.table = false; }
+    import('./main.js?v=26').catch((e) => window.__oops?.(e.stack || e.message || e));
   }
 }

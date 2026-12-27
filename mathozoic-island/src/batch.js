@@ -3,10 +3,10 @@
 //   undone(data) -> { id: n } what comes back of a batch not finished      some(from, slot, n, to, fit) -> how many went over
 //   takes(r, n) -> { id: n }      most(r, stores, at, room)      works(data, dt, secs) -> [{ id, n }] done      coming(data), lying(data)      putAll(yours, box), takeFor(want, box, yours) -> { id: n } that went
 import { add, count, store, take as takeSlot } from '../../labs/holo-ui/logic.js?v=8';
-import { BUILDINGS, FROM, RECIPES } from './rules_things.js?v=3';
-import { takeOut } from './stores.js?v=2';
-import { ITEMS } from './goods.js?v=3';
-import { many, list as said } from './say.js?v=2';
+import { BUILDINGS, FROM, RECIPES } from './rules_things.js?v=4';
+import { takeOut } from './stores.js?v=3';
+import { ITEMS } from './goods.js?v=4';
+import { many, list as said } from './say.js?v=3';
 import { widthOf } from '../../labs/holo-ui/type.js?v=3';
 
 // (the same thing may be made at two stations, a board at the bench and at the sawmill: `at` says whose)

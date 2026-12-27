@@ -2,7 +2,7 @@
 //   K.ask({ weapon, d, n, name }, { grade, kind, rand })     weapon: rules_weapons.js's id ('ballista' too); d: metres to it; n: arrows, cartridges or shots you have; name: 'raptor'
 //       -> a question with `far`: the distance as it was said (a round number near the true one), or null: nothing here is worth asking at this step
 //   grade: the school guide's scale (0 kindergarten, 10 first grade ... 50 fifth)       tableOf(speed) the ballista's own table of angles: [[20, 3], [40, 5], ...]
-import { step } from './homesum.js?v=2';
+import { step } from './homesum.js?v=3';
 import { WEAPONS, BALLISTA, TABLE } from './rules_weapons.js?v=1';
 import { angleFor } from './flight.js?v=1';
 

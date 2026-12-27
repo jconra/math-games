@@ -9,8 +9,8 @@ import { drawFrame, drawButton, drawTab, drawSlot, outline, glow, INK } from '..
 import { write, widthOf, fitted } from '../../labs/holo-ui/type.js?v=3';
 import { BUILD } from '../../labs/holo-ui/items.js?v=5';
 import { apart, headingOf } from '../../labs/dino/footprint.js?v=1';
-import { BUILDINGS } from './rules_things.js?v=3';
-import { a as an, word } from './say.js?v=2';
+import { BUILDINGS } from './rules_things.js?v=4';
+import { a as an, word } from './say.js?v=3';
 import { lightOf, footOn } from './glow.js?v=1';
 import { reason, snapped, nameOn } from './spot.js?v=2';
 
