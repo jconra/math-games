@@ -10,7 +10,8 @@ export function makeHunted(G, { M, may, tell }) {
     list: L, on(e) { const n = meatOf(e.kg); if (n && may()) { L.push({ id: next++, x: e.x, z: e.z, n, t: performance.now() }); if (L.length > 6) L.shift(); } },
     here(p, out) { for (const q of L) if (performance.now() - q.t > 1600 /* (it has lain down) */ && Math.hypot(q.x - p.x, q.z - p.z) < 5) out.push({ kind: 'meat', id: 'meat ' + q.id, q, x: q.x, z: q.z, r: 0.35, reach: 1.8, last: 0, use: true, by: H }); },
     sign(t, S) { S.text = 'Take the meat'; S.at = new THREE.Vector3(t.q.x, isle.heightAt(t.q.x, t.q.z) + 0.75, t.q.z); return S; },
-    use(t) { const i = L.indexOf(t.q), n = carry.fits('meat', t.q.n); if (i < 0) return; if (!n) { carry.full(); return; } L.splice(i, 1); carry.take('meat', n, [new THREE.Vector3(t.q.x, isle.heightAt(t.q.x, t.q.z) + 0.3, t.q.z)]); M.taken(t.q.x, t.q.z); tell({ what: 'meat', n }); G.saved(); },
+    use(t) { const i = L.indexOf(t.q), n = carry.fits('meat', t.q.n); if (i < 0) return; if (!n) { carry.full(); return; } t.q.n -= n; if (t.q.n <= 0) L.splice(i, 1);          // (what did not fit lies there still)
+      carry.take('meat', n, [new THREE.Vector3(t.q.x, isle.heightAt(t.q.x, t.q.z) + 0.3, t.q.z)]); if (t.q.n <= 0) M.taken(t.q.x, t.q.z); tell({ what: 'meat', n }); G.saved(); },
     before() { return null; }, mate() { return null; }, update() {}, busy: false,
   }; return H;
 }

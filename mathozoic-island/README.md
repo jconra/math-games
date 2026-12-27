@@ -223,7 +223,8 @@ part is in `rules_tame.js`, most of them stand-ins. It is one of the systems (`s
 - **Scary**: that, and in a thunderstorm the big one (`bigone.js`): its steps are felt before it is seen, it goes round, leans on the wall (wood gives after `lean.wood` times, stone holds), and puts its head in where the ball cut the
   building open. It is not always the same one; its name is the one it has in the island's stories.
 - **A blow** (`knock.js`) takes health, pushes you back, and darkens the edges a moment. Under a third of it the edges stay a little dark and you go slower. At none of it you go down, the picture closes, and you wake on the cot
-  (`cot.js`), some hours later, with half of it. What was raw lies in your pack where you fell (`leftpack.js`), marked on the map and by a thin light, for as long as it takes. Your partner, hurt, sits down till you help them up.
+  (`cot.js`), some hours later, with half of it. What was raw lies in your pack where you fell (`leftpack.js`), marked on the map and by a thin light, for as long as it takes. Your partner, hurt, sits down (`hurtpose.js`) till you help them up.
+- **Hunting** (`hunted.js`; Adventure and Scary): a small animal brought down is food, one press beside it, more of it the heavier it was (`meat`). What does not fit lies there still. A big one is left to the island.
 - **Mending** goes by itself while you have eaten and drunk; the cot, by night, passes the hours till morning, if nothing is at the door.
 
 | | |
@@ -232,6 +233,8 @@ part is in `rules_tame.js`, most of them stand-ins. It is one of the systems (`s
 | `G.of.danger.here()`, `safe(p)` | the hunters at the base just now; is that place one where nothing comes |
 | `G.of.danger.hurt(n, { from, push, who })`, `heal(n)` | so much health taken, with a shove; given |
 | `G.of.danger.on(fn)` | `'night'`, `'comes'`, `'hit'`, `'missed'`, `'fell'`, `'woke'`, `'pack'`, `'wall'`, `'goes'` |
+
+The planning view (P) is not to be had while you are down (`holds`). How many come to the fence at once is a dial (`quality.js` `nightPack`: two, three or four).
 
 For trying: `?scare=adventure&hour=20&night=raptors` (`storm`, `quiet`), `&nseed=5` the same nights each time.
 
