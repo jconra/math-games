@@ -13,6 +13,7 @@ import { nowOf } from './nights.js?v=1';
 import { makeKnock } from './knock.js?v=1';
 import { makeCot, loadDanger } from './cot.js?v=1';
 import { makeLeft } from './leftpack.js?v=1';
+import { makeBigOne } from './bigone.js?v=1';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NOBODY = { x: 0, y: 0, mag: 0 };
 // (does the straight way from a to b go through a stretch of fence that stands, or a shut gate? For a blow: none goes through)
@@ -60,17 +61,13 @@ export async function make(G) {
       if (e.who === 0 && G.of.tame?.mount?.on) return; const p = P(e.who).pos, m = M.mouth(e.id) || { x: e.x, z: e.z }, a = M.of(e.id); if ((e.who === 0 && K.busy) || inside(p) || safe(p) || (e.who === 1 && mate.down)) return;
       if (reaches(m, a ? a.len : 3, p) && !through(runs(), a || e, p)) hurt(e.harm, { from: a || e, push: e.push, who: e.who, why: 'animal' }); else { tell({ what: 'missed', who: e.who, id: e.id }); if (e.who === 0) line('that was close', 12); }
     }
-    else if (e.what === 'called' && called) { called.ids = e.ids; if (called.kind === 'storm') { const same = big.id === e.ids[0]; const c = M.of(e.ids[0]); big = { ...(same ? big : {}), id: e.ids[0], name: c ? c.name : 'T. rex', nights: (same ? big.nights || 0 : 0) + 1 }; } }
-    else if (e.what === 'stalk' && (e.who === 0 || e.who === 1)) line('its watching us', 25); else if (e.what === 'crouch') line('look out', 9); else if (e.what === 'edge') line(called && called.day === 1 ? 'did you hear that' : 'get inside', 40); else if (e.what === 'claw') { const y = isle.heightAt(e.x, e.z) + 1.1; sounds.play('claws on wood', { at: { x: e.x, y, z: e.z } }); }
-    else if (e.what === 'leant') lean(e); else if (e.what === 'goes') line('its gone', 60); else if (e.what === 'warn' && Math.hypot((M.of(e.id)?.x ?? 1e9) - me.pos.x, (M.of(e.id)?.z ?? 0) - me.pos.z) < 30) line('look out', 12);
+    else if (e.what === 'called' && called) { called.ids = e.ids; if (called.kind === 'storm') { const same = big.id === e.ids[0]; const c = M.of(e.ids[0]); big = { ...(same ? big : {}), id: e.ids[0], name: c ? c.called : '', kind: c ? c.name : '', nights: (same ? big.nights || 0 : 0) + 1 }; R.back = same; } }
+    else if (e.what === 'stalk' && (e.who === 0 || e.who === 1)) line('its watching us', 25); else if (e.what === 'crouch') line('look out', 9); else if (e.what === 'edge') { if (!(called && called.kind === 'storm')) line(called && called.day === 1 ? 'did you hear that' : 'get inside', 40); else R.on(e); } else if (e.what === 'claw') { const y = isle.heightAt(e.x, e.z) + 1.1; sounds.play('claws on wood', { at: { x: e.x, y, z: e.z } }); }
+    else if (R.on(e)) { /* its steps, its weight, its look over the wall */ } else if (e.what === 'goes') line('its gone', 60); else if (e.what === 'warn' && Math.hypot((M.of(e.id)?.x ?? 1e9) - me.pos.x, (M.of(e.id)?.z ?? 0) - me.pos.z) < 30) line('look out', 12);
   });
   const hour = () => isle.hour; function line(name, every) { if (mate.down || K.busy || (said[name] ?? -1e9) > t - every || (said.any ?? -1e9) > t - 2.5) return; if (sounds.say(name, { at: head })) { said[name] = t; said.any = t; } }
 
-  // ---- the big one leans on the wall: wood gives after so many, stone holds ----
-  const tries = new Map(); function lean(e) {
-    const id = String(e.piece).replace(/[ablm]$/, ''); let p = null, look = ''; for (const r of runs()) for (const q of r.pieces) if (q.id === id) { p = q; look = q.look || r.look || ''; } if (!p) return; const kind = /stone/.test(look) ? 'stone' : /steel|iron|electric/.test(look) ? 'steel' : 'wood', most = C.lean[kind], n = (tries.get(id) || 0) + 1; tries.set(id, n);
-    const at = { x: (p.a[0] + p.b[0]) / 2, y: isle.heightAt(p.a[0], p.a[2]) + 1.4, z: (p.a[2] + p.b[2]) / 2 }, gives = most > 0 && n >= most; tell({ what: 'wall', piece: id, gave: gives, kind }); sounds.play(gives ? 'wood gives' : 'claws on wood', { at, k: gives ? 1 : 0.7 }); if (gives) { tries.delete(id); setTimeout(() => isle.fence.takeDown([id]), 160); }
-  }
+  const R = makeBigOne(G, { M, runs, tell, line, safe, night: () => tonight() });
 
   // ---- down, and awake on the cot ----
   const spot = () => {          // (your head at the end by the wall, your partner at the side of it, and you on your feet between it and the door)
@@ -100,7 +97,7 @@ export async function make(G) {
 
   const S = {
     seed, K, cot, left, get night() { return tonight(); }, here: () => isle.hunters(L.x, L.z, 90), safe, hurt, heal(n) { vital.health = Math.min(100, vital.health + n); dirty(); }, on(fn) { fns.push(fn); return () => fns.splice(fns.indexOf(fn), 1); }, pass, mate, get health() { return vital.health; }, get busy() { return K.busy; }, force(kind) { fixed = kind; called = null; }, sleep: () => K.sleep(),
-    step(dt) { t += dt; safeFor = Math.max(0, safeFor - dt); if (M.setting() !== scare()) M.setting(scare()); if ((look -= dt) <= 0) { look = 0.5; nights(); mend(); } K.edge(vital.health < C.low.under ? C.low.edge * (1 - 0.5 * vital.health / C.low.under) : 0); K.step(dt); cot.step(dt); left.step(dt); },
+    step(dt) { t += dt; safeFor = Math.max(0, safeFor - dt); if (M.setting() !== scare()) M.setting(scare()); if ((look -= dt) <= 0) { look = 0.5; nights(); mend(); } K.edge(vital.health < C.low.under ? C.low.edge * (1 - 0.5 * vital.health / C.low.under) : 0); K.step(dt); cot.step(dt); left.step(dt); R.step(dt); },
     above(dt) { t += dt; if ((look -= dt) <= 0) { look = 0.5; nights(); } },
     plain: () => ({ seed, mate: Math.round(mate.health), mateDown: mate.down, called, big, left: left.plain() }),
   };

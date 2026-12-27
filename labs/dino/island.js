@@ -402,6 +402,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
       : { id: a.id, kind: a.sp.id, model: a.model, state: a.pose, mood: a.mood, v: a.v, x: a.x, z: a.z, s: a.scale, hurt: a.hurt, fly: a.fly })));
     // (one lying low is down on its belly and awake, where the driver has it asleep)
     for (const a of items) if (a.model && !a.fly && !a.swim && !a.shore) { const p = pose.get(a.id); if (p) pose.set(a.id, lieLow.step(a.id, a.low && a.pose === RESTING, a.model, p, simDt)); }
+    if (clipInfo) minding.tread(pose, clipInfo);
     if (watch) notice.after(pose, simDt);
     if (frameNo % 600 === 0) lieLow.keep(new Set(items.map((a) => a.id)));
     // (a flyer's height in the air from the driver, and the circle it skims as it fishes)
