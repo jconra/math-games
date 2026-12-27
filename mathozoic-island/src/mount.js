@@ -52,6 +52,9 @@ export function steps(at, dt, { to = null, push = 0, run = false }, A, { can, sl
   return at;
 }
 
+// which way to look so that the animal beside you is before you and not between: straight at it, or up to so far round from that (radians). -> the way nearest to where you look now, turned to by the shorter way
+export const viewFrom = (yaw, h, side, most = RIDE.beside) => { const at = h - side * Math.PI / 2, d = wrap(yaw - at); return yaw + clamp(d, -most, most) - d; };
+
 export function makeMount(G, S) {
   const { isle, me, carry, gather, input, view, ways, sounds, floor, camera } = G, T = isle.tame, L = isle.L, V = new THREE.Vector3(), play = (n, at, k = 1) => sounds.play(n, { at, k });
   // ── the ground it can walk: the same squares the simulation has ──
@@ -92,7 +95,10 @@ export function makeMount(G, S) {
   let R = null, zoom = 1; const saddleOf = (id) => T.note(id).saddle || null, holds = (item) => count(carry.inv, item) > 0, modelOf = (id) => isle.models?.get(T.of(id)?.model) || S.bodyOf(id)?.M || null;
   function why(id) { const m = T.of(id), M = modelOf(id); if (!M) return 'far'; const F = fitOf(M); if (!F) return 'none'; if ((m.kg || 0) < RIDE.least) return 'small'; if (m.hurt) return 'hurt'; return ''; }
   const needs = (id) => { const M = modelOf(id), F = M && fitOf(M); return F ? F.item : null; };
-  function put(id) { const item = needs(id); if (!item || saddleOf(id) || !holds(item)) return false; for (let i = 0; i < carry.inv.slots.length; i++) { const q = carry.inv.slots[i]; if (q && q.id === item) { takeOut(carry.inv, i, 1); break; } } carry.A.changed(); T.note(id, { saddle: item }); worn.set(id, { body: null, group: new THREE.Group(), fresh: true }); wear(id, item); play('saddle on', S.over?.(id)); G.saved(); return true; }
+  // YOUR VIEW STANDS ON YOUR SIDE OF IT: beside an animal with the eye beyond it, it is between you and your own picture. So the view comes round, no farther than it has to, till you are before it (not while you look about
+  // yourself). As you come to get on, as you get down, and as its saddle goes on. h: the way it faces; side: 1 its left, -1 its right
+  const outside = (dt, h, side, rate = 3) => { if (view.own || performance.now() - (input.lookedAt || 0) < 900) return; view.yaw += (viewFrom(view.yaw, h, side) - view.yaw) * (1 - Math.exp(-dt * rate)); }; let by = null;
+  function put(id) { const item = needs(id); if (!item || saddleOf(id) || !holds(item)) return false; by = { id, t: 1.6 }; for (let i = 0; i < carry.inv.slots.length; i++) { const q = carry.inv.slots[i]; if (q && q.id === item) { takeOut(carry.inv, i, 1); break; } } carry.A.changed(); T.note(id, { saddle: item }); worn.set(id, { body: null, group: new THREE.Group(), fresh: true }); wear(id, item); play('saddle on', S.over?.(id)); G.saved(); return true; }
   function off(id) { const item = saddleOf(id); if (!item || R?.id === id) return false; if (carry.fits(item, 1) < 1) { carry.room(); return false; } T.note(id, { saddle: null }); wear(id, null); carry.give(item, 1); carry.A.changed(); play('saddle on', S.over?.(id)); G.saved(); return true; }
 
   // what your seat is, metres, in the frame of the seat's own middle (z ahead): hips, feet, hands
@@ -128,6 +134,7 @@ export function makeMount(G, S) {
   // (the seat's middle over the ground, level: from the model at rest; ahead and aside where it has been of late as it is drawn, so that your eyes are over your own hips)
   const seatAt = (o) => { const e = R.w.F.seat.elements, s = R.w.body.s, x = R.by ? R.by[0] : e[12] * s, y = e[13] * s, z = R.by ? R.by[1] : e[14] * s, h = R.at.h; return o.set(R.at.x + Math.cos(h) * x + Math.sin(h) * z, isle.heightAt(R.at.x, R.at.z) + y, R.at.z - Math.sin(h) * x + Math.cos(h) * z); };
   const higher = (dt, on) => { const to = on ? Math.max(RIDE.lift[0] + RIDE.lift[1] * R.A.long, (me.up || 0) + RIDE.lift[2] - Math.sin(RIDE.tilt) * (RIDE.back[0] + RIDE.back[1] * R.A.long)) : 0; view.lift = (view.lift || 0) + (to - (view.lift || 0)) * (1 - Math.exp(-dt * 2)); if (!on && view.lift < 0.005) view.lift = 0; };
+  const farOf = () => (RIDE.back[0] + RIDE.back[1] * R.A.long) / 2.6;
   function before(dt, o, push) {
     if (!R) return null; const m = T.of(R.id), B = S.bodyOf(R.id) || (m && m.tame && (R.lost = (R.lost || 0) + dt) < 4 ? R.w.body : null); if (S.bodyOf(R.id)) R.lost = 0; if (!m || !m.tame || !B) { if (R.state === 'go') { leave(); return null; } if (R.state !== 'down') { R.to = { x: me.pos.x, z: me.pos.z, h: me.heading }; } done(); return null; } if (B !== R.w.body) { wear(R.id, saddleOf(R.id)); R.w = worn.get(R.id) || R.w; }
     R.t += dt; R.fresh = true; R.A.least = m.hurt ? 0 : R.fast; const riding = R.state === 'on'; if (riding && m.hurt && !R.told) { R.told = true; carry.word((S.nameOf(R.id) || 'It') + ' is badly hurt'); down(); }
@@ -147,12 +154,12 @@ export function makeMount(G, S) {
     // (through your own eyes: a little down at first, so that you see what you sit on and your hands)
     if (view.own && !R.own) view.pitch = R.pose.flat === 1 ? RIDE.eyes[1] : RIDE.eyes[0]; R.own = view.own;
     // (your eyes: farther back behind something this long, coming round behind it as it turns, when you leave them alone)
-    const far = (RIDE.back[0] + RIDE.back[1] * R.A.long) / 2.6; zoom += (far - zoom) * (1 - Math.exp(-dt * 2)); view.far = zoom; higher(dt, 1); if (!view.own && R.at.v > 0.4 && performance.now() - (input.lookedAt || 0) > 1500 && go && Math.abs(mv.x) < 0.3) view.yaw += wrap(h - view.yaw) * (1 - Math.exp(-dt * 1.2));
+    zoom += (farOf() - zoom) * (1 - Math.exp(-dt * 2)); view.far = zoom; higher(dt, 1); if (!view.own && R.at.v > 0.4 && performance.now() - (input.lookedAt || 0) > 1500 && go && Math.abs(mv.x) < 0.3) view.yaw += wrap(h - view.yaw) * (1 - Math.exp(-dt * 1.2));
     return { ...o, move: NONE, run: false, yaw: face, clip: STAND };
   }
   // you walk to its side by the saddle: round its head or its tail first if you are there
   function walkTo(dt, o) {
-    seatAt(p0); const L = R.plan, s = L.side, [lx, lz] = local(me.pos.x, me.pos.z), clear = Math.abs(L.spot[0]) - 0.12, d = Math.hypot(L.to[0] - me.pos.x, L.to[1] - me.pos.z), [tx, tz] = lx * s >= clear || Math.abs(lz - L.spot[1]) < 0.3 ? L.to : world(s * (Math.abs(L.spot[0]) + 0.2), lz), dx = tx - me.pos.x, dz = tz - me.pos.z;
+    outside(dt, R.at.h, R.plan.side); zoom += (farOf() - zoom) * (1 - Math.exp(-dt * 1.6)); view.far = zoom; seatAt(p0); const L = R.plan, s = L.side, [lx, lz] = local(me.pos.x, me.pos.z), clear = Math.abs(L.spot[0]) - 0.12, d = Math.hypot(L.to[0] - me.pos.x, L.to[1] - me.pos.z), [tx, tz] = lx * s >= clear || Math.abs(lz - L.spot[1]) < 0.3 ? L.to : world(s * (Math.abs(L.spot[0]) + 0.2), lz), dx = tx - me.pos.x, dz = tz - me.pos.z;
     if (d < 0.14 || (R.t > 3.5 && d < 0.8)) { R.state = 'up'; R.t = 0; R.from = { x: me.pos.x - L.to[0] + (L.to[0] - world(...L.spot)[0]), z: me.pos.z - L.to[1] + (L.to[1] - world(...L.spot)[1]), h: me.heading }; return climb(0, o); }
     if (R.t > Math.max(5, R.A.long)) /* (from the nose of the longest it is ten steps) */ { leave(); carry.word('No way to its side'); return null; }
     return { ...o, move: { x: 0, y: 1, mag: clamp(0.22 + Math.hypot(dx, dz) * 0.4, 0.22, 0.7) }, run: false, yaw: Math.atan2(dx, dz) };
@@ -171,7 +178,7 @@ export function makeMount(G, S) {
     me.moves.bed = { crouch: true, k: Q.wear, footK: Q.wear, lean: Q.lean + RIDE.give.sits * Q.on, roll: 0, hips: D.hips, feet: D.feet, pole: D.pole, out: P.out * (1 - c) + 1.15 * c, ahead: D.ahead, legs: 1, hands: [null, null], arms: 0, chin: Q.chin }; me.moves.hold = HOLD; me.moves.look = null; R.tip = null;
     // (your view comes round to where it looks, a little from above; and goes back to its old place as you come down)
     // (not while you are still on the ladder: its body would be between you and yourself)
-    if (up1) { const q = (1 - Math.exp(-dt * 3.2)) * smooth(clamp((t / L.secs - 0.45) / 0.3)); view.yaw += wrap(h - view.yaw) * q; view.chase.pitch += (RIDE.tilt - view.chase.pitch) * q; } const far = (RIDE.back[0] + RIDE.back[1] * R.A.long) / 2.6; zoom += ((up1 ? far : 1) - zoom) * (1 - Math.exp(-dt * 1.6)); view.far = zoom; higher(dt, up1 ? 1 : 0);
+    if (up1) { const q = (1 - Math.exp(-dt * 3.2)) * smooth(clamp((t / L.secs - 0.45) / 0.3)); view.yaw += wrap(h - view.yaw) * q; view.chase.pitch += (RIDE.tilt - view.chase.pitch) * q; if (t / L.secs < 0.45) outside(dt, h, L.side); } else outside(dt, h, L.side, 2.4); /* (and stays as far off till you are most of the way down) */ const off = up1 || t / L.secs > 0.35; zoom += ((off ? farOf() : 1) - zoom) * (1 - Math.exp(-dt * 1.6)); view.far = zoom; higher(dt, off ? 1 : 0);
     return { ...o, move: NONE, run: false, yaw: turned, clip: STAND };
   }
   // (its body is posed for this very picture: the seat as it is now, and you on it. Going up and coming down, so much of it as you are up)
@@ -200,6 +207,7 @@ export function makeMount(G, S) {
     step(dt) {
       // (each of yours that has a saddle wears it, on whatever body it is drawn with just now)
       for (const m of S.mine()) { const s = saddleOf(m.id), w = worn.get(m.id), B = S.bodyOf(m.id); if ((s && B && (!w || w.body !== B)) || (w && !s)) wear(m.id, s); if (w && w.grow && w.t < 1.001) { w.t = Math.min(1.01, w.t + dt / 0.5); const k = smooth(clamp(w.t)); w.grow.scale.setScalar(Math.max(0.01, k)); } if (w && w.ladder) { const on = !!R && R.w === w && (R.state === 'go' || R.state === 'down' || (R.state === 'up' && R.t < R.plan.climb + 0.5)); if (on !== !!w.down) { w.down = on; if (on ? w.let < 0.5 : w.let > 0.5) sounds.play(on ? 'ladder down' : 'ladder up', { at: w.ladder.getWorldPosition(new THREE.Vector3()) }); } w.let = clamp(w.let + (on ? dt / 0.35 : -dt / 0.5)); w.ladder.visible = w.let > 0.01; w.ladder.scale.y = Math.max(0.01, smooth(w.let)); } } for (const [id, w] of worn) if (w.body && w.body !== S.bodyOf(id)) { w.group.removeFromParent(); worn.delete(id); }
+      if (by && !R && me.speed < 0.3 && (by.t -= dt) > 0) { const a = isle.near(me.pos.x, me.pos.z, 8, 'animals').animals.find((q) => q.id === by.id); if (a) { const dx = me.pos.x - a.x, dz = me.pos.z - a.z; outside(dt, a.heading, Math.cos(a.heading) * dx - Math.sin(a.heading) * dz >= 0 ? 1 : -1); } } else by = null;
       if (!R) { me.up = 0; if (view.lift) higher(dt, 0); if (zoom !== 1 || view.far) { zoom += (1 - zoom) * (1 - Math.exp(-dt * 2)); view.far = zoom; if (Math.abs(zoom - 1) < 0.01) { zoom = 1; view.far = 0; } } return; }
       // (standing still, how to get down again; walking, nothing in the picture)
       const e = R.still > 0.6 && R.state === 'on' && !carry.open, at = seatAt(V).clone(); at.y -= 0.35; gather.sign = e ? { key: input.touch ? 'Tap' : 'E', text: 'Get down', dull: false, up: 0, aside: 44 + (view.own ? 0 : 30 * R.A.r), at } : null;

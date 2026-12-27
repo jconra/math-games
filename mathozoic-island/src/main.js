@@ -421,7 +421,7 @@ function light(dt, cam) {
   camera.near = carry.seen ? 0.045 : isle.nearFor(cam.position) /* (your own hands at work pass close by your eyes, and a pick over the shoulder closer still: it is not to be cut open) */; camera.far = isle.far; camera.updateProjectionMatrix();
   isle.people([me, partner].map((P) => { const [px, pz] = planOf(P.pos); return !lab.indoors(P.pos) || (door.at > 0.5 && Math.abs(px) < 2.2 && pz > 5.8) ? P.pos : null; }), [view.own ? view.yaw : me.heading, partner.heading]);   // (who an animal could see: outside, or in the open doorway; and which way each looks)
   const shows = lightHour(scare(), isle.hour, dt); isle.fixedHour = shows === isle.hour ? null : shows;                     // (Friendly: always day, scare.js; everybody else's hour is isle.hour)
-  isle.frame(dt, { person: view.own ? true : [me.pos.x, me.pos.y + (me.up || 0) + 1.1, me.pos.z], mount: ways.skip }); sun.castShadow = true;
+  isle.frame(dt, { person: view.own ? true : [me.pos.x, me.pos.y + (me.up || 0) + 1.1, me.pos.z], mount: ways.skip, seated: systems?.of.tame?.mount?.ride?.state === 'on' }); sun.castShadow = true;
   const e = isle.exposure; renderer.toneMappingExposure = e; lab.exposure(e); sunDirection(shows, { lat: 16, season: 0.3, turn: 35 }, SUN); sunUp = elevationOf(SUN); dayLevel = clamp((sunUp + 6) / 26, 0, 1) * isle.weather.open; lab.day({ sun: SUN, colour: isle.daylight.hemiSky, level: labLevel(SUN.y) * isle.weather.open });
 }
 function peopleLight(dt) {

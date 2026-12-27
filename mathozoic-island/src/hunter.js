@@ -10,6 +10,7 @@ import { modelOf } from '../../labs/holo-ui/items.js?v=6';
 import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=2';
 import { worn } from './kinds.js?v=4';
 import { makeLift } from './lift.js?v=2';
+import { sideOf } from './reach.js?v=14';
 import { HUNTER as R, moreMeals, handfulsLeft } from './rules_tame.js?v=6';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, k) => a + (b - a) * k, NONE = { x: 0, y: 0, mag: 0 };
@@ -31,16 +32,18 @@ export function makeHunter(G, S) {
   function here(p, out) {
     if (J || S.busy || S.pack?.open) return; const any = goods().length > 0; for (const o of T.offers(p.x, p.z, R.near + 3)) {
       if (o.eats !== 'meat' || o.tame) continue; const m = mouthOf(o.id), c = T.of(o.id); if (!m) continue; const off = Math.hypot(m[0] - p.x, m[2] - p.z), t = { id: 'hunter' + o.id, beast: o.id, hunter: true, o, x: m[0], z: m[2], r: 0.35, use: true, by: H };
-      if (c?.asleep && o.why === 'sleeps') { if (off < R.lay) out.push({ ...t, kind: 'lay', reach: R.lay, last: 0.2 }); }
+      if (c?.asleep && o.why === 'sleeps') { if (off < R.lay) out.push({ ...t, kind: 'lay', reach: R.lay, last: any ? -5 : 0.2 }); /* (with food for it in your pack it comes before a stone or a stick at your feet: it does not sleep long. And all along its body, however long it is: whichever end you come to, E walks you round to its nose) */ const a = isle.near(o.x ?? c.x, o.z ?? c.z, 4, 'animals').animals.find((q) => q.id === o.id); if (a) out.push({ ...t, kind: 'lay', x: a.x, z: a.z, r: a.wide / 2, heading: a.heading, half: a.long / 2, reach: R.beside, last: any ? -2 : 1.7, body: true }); }
       else if (any && o.may && big(o) && off < R.near) out.push({ ...t, kind: 'offer', reach: R.near + 1, last: 1.5 });
     }
   }
   const over = (id, up) => S.over(id, up);
   function sign(t, Q) {
-    Q.at = over(t.beast, t.kind === 'lay' ? 0.75 : 0.3) || V.set(t.x, floor(t.x, t.z) + 1, t.z).clone(); Q.aside = 30; const need = t.o.meal || 1, f = food(need);
+    Q.at = t.body ? sideAt(t) : over(t.beast, t.kind === 'lay' ? 0.75 : 0.3) || V.set(t.x, floor(t.x, t.z) + 1, t.z).clone(); Q.aside = 30; const need = t.o.meal || 1, f = food(need);
     if (t.kind === 'lay') { if (!f) { Q.text = 'It is asleep\nIt needs meat or fish'; Q.dull = true; } else Q.text = 'Lay ' + nameFor(f.id) + ' by its nose'; return Q; }
     Q.text = 'Offer ' + nameFor(f?.id) + (t.o.trust > 0 ? '\n' + moreMeals(handfulsLeft(t.o.trust, t.o.needs)) : ''); return Q;
   }
+  // (at its body: over the part of it you stand before)
+  const sideAt = (t) => { const [gap, ux, uz] = sideOf(t, me.pos.x, me.pos.z), x = me.pos.x + ux * (gap + 0.3), z = me.pos.z + uz * (gap + 0.3); return new THREE.Vector3(x, floor(x, z) + 1.3, z); };
   const use = (t) => { if (!J) start(t.beast); };
 
   // ---- the act ---- up to it, both hands to the ground, a few steps back; then it is its turn
@@ -85,7 +88,7 @@ export function makeHunter(G, S) {
       if (J.away || d < 0.16 || (!J.asleep && along < Math.hypot(J.to.x - m[0], J.to.z - m[2]) + 0.1) || (J.stuck > 0.8 && d < 1.1)) { J.state = 'lay'; J.t = 0; const f = Math.hypot(J.P.x - me.pos.x, J.P.z - me.pos.z); if (f > R.arm + 0.35 || f < 0.4) J.P = { x: me.pos.x + Math.sin(to(m[0], m[2])) * R.arm, z: me.pos.z + Math.cos(to(m[0], m[2])) * R.arm }; return still(to(J.P.x, J.P.z)); }
       if (J.stuck > 2.5 || J.t > 20) { letGo('No way to its nose'); return null; }
       // (from behind it: round its head first)
-      if (J.asleep && along < 0.6) { const side = across < 0 ? -1 : 1, w = 1.7; J.stuck = Math.min(J.stuck, 1.5); return walk(m[0] + J.dir[0] * 1.2 - J.dir[1] * side * w, m[2] + J.dir[1] * 1.2 + J.dir[0] * side * w); } look(dt, m); return walk(J.to.x, J.to.z);
+      if (J.asleep && along < 0.6) { const side = J.side ||= across < 0 ? -1 : 1, a = isle.near(me.pos.x, me.pos.z, 12, 'animals').animals.find((q) => q.id === J.id), w = Math.max(1.7, (a ? a.wide / 2 : 0) + R.clear); J.stuck = Math.min(J.stuck, 1.5); if (along < -0.8 && across * side < w - 0.3) return walk(m[0] + J.dir[0] * (along + 0.8) - J.dir[1] * side * (w + 0.2), m[2] + J.dir[1] * (along + 0.8) + J.dir[0] * side * (w + 0.2)); return walk(m[0] + J.dir[0] * 1.2 - J.dir[1] * side * w, m[2] + J.dir[1] * 1.2 + J.dir[0] * side * w); } look(dt, m); return walk(J.to.x, J.to.z);
     }
     if (J.state === 'lay') {
       const e = smooth((J.t - 0.3) / 0.95), g = floor(J.P.x, J.P.z); L.chest(W); const c = { x: mix(W.x, J.P.x, e), y: mix(W.y, g + 0.13, e), z: mix(W.z, J.P.z, e) }; if (J.laid) L.off(dt); else L.to(dt, c, { wide: 0.22, thick: 0.08, look: W.set(J.P.x, g + 0.1, J.P.z) }); look(dt, m);
