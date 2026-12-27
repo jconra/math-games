@@ -142,7 +142,7 @@ export async function make(G) {
   }
   // (over it, with darts in: how many it takes and has; its weight as long as the number is still to be found)
   function doseWord() { const a = T.animal; if (!a || !a.meat || !darted() || T.asking || yours(a.id)) return ''; const q = dose(a); if (q.asleep) return 'asleep'; if (q.has > 0) return `${Math.min(q.has, q.need)} of ${q.need} ${q.need > 1 ? 'darts' : 'dart'}`; return gather.math && q.need > 1 && !T.dosed.has(a.id) ? pounds(a.kg).toLocaleString('en-US') + ' pounds' : many2(q.need); }
-  const many2 = (n) => n + (n > 1 ? ' darts' : ' dart');
+  const many2 = (n) => 'takes ' + n + (n > 1 ? ' darts' : ' dart');
   function over() { T.asking = null; T.asks = null; T.since = 0; if (thumb == null && !held) frees = Math.max(frees, 0.6); }
 
   // ---- what is aimed at ----
