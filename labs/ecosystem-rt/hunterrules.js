@@ -1,9 +1,9 @@
 // THE NUMBERS OF WINNING OVER A MEAT EATER (hunters.js has the rules, and the page reads these too: labs/dino/minding.js, taming.js, feedsum.js). Plain data.
 // ---- STAND-INS, every number of this file, and their one place. What the game's maker has said: "I think possibly any dinosaur could be tamed" ----
 export const MEAT = {
-  // DARTS. enough: one dart is enough for so many pounds of it.  slow: how much of its pace is gone when it is nearly asleep.  holds: seconds after the last dart till they begin to wear off; off: seconds from nearly asleep to wide awake again
+  // DARTS (how many it takes is labs/dino/darts.js's). slow: how much of its pace is gone when it is nearly asleep.  holds: seconds after the last dart till they begin to wear off; off: seconds from nearly asleep to wide awake again
   // stung: seconds it stands and looks when one hits it; goes: metres it walks off after it (fewer the drowsier it is); sleeps: seconds asleep; calm: seconds after it wakes by itself in which it minds nobody
-  dart: { enough: 500, slow: 0.72, holds: 60, off: 120, stung: 1, goes: 12, sleeps: 120, calm: 120 },
+  dart: { slow: 0.72, holds: 60, off: 120, stung: 1, goes: 12, sleeps: 120, calm: 120 },
   // what it eats: `meat` and `fish`; a piece is 2 pounds, and it eats one piece for every `share` pounds it weighs, at the least one. A piece fills no more than this share of all it can hold (a small one: its real worth else)
   goods: ['meat', 'fish'], piece: 0.9, share: 5000, fills: 0.12,
   // how many meals till it is yours, by its weight: so many at `kg`, no more than `most` (a raptor 3, the biggest 6)
@@ -19,6 +19,5 @@ export const MEAT = {
 };
 // what one weighs, as it is said: two figures and noughts (labs/dino/feedsum.js pounds: the same sum)
 export function lbOf(kg) { const lb = kg * 2.20462, u = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, lb))) - 1); return Math.round(lb / u) * u; }
-export const dartsFor = (kg, each = MEAT.dart.enough) => Math.max(1, Math.ceil(lbOf(kg) / each - 1e-9));
 export const piecesOf = (kg) => Math.max(1, Math.round(lbOf(kg) / MEAT.share));
 export const mealsOf = (kg) => { const M = MEAT.meals; return Math.max(1, Math.min(M.most, Math.round(M.feeds * Math.pow(Math.max(0.05, kg / M.kg), M.power)))); };

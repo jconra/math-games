@@ -1,6 +1,6 @@
 // A MEAT EATER THAT COMES TO TRUST YOU (Mathozoic Island). Plain JavaScript, no page (tests/hunters.test.mjs). Like tame.js, whose list of animals that know people it shares, and which does the feeding:
 // this is what is different with one that would hunt you. Every number: hunterrules.js. It is asked for by the page, in tame.js's own message:
-//   { type: 'folk', dart: { id, lb, x, y } }     a sleeping dart that is enough for `lb` pounds has hit it, from x, y
+//   { type: 'folk', dart: { id, n, need, x, y } }     n more sleeping darts are in it (from x, y), and `need` of them put one of its weight to sleep (the page counts that: labs/dino/darts.js)
 // DROWSY, THEN ASLEEP. Each dart makes it slower and its head heavier; it hunts nobody then, and can still be frightened off. With all it needs in it, it lies down (its own way of lying down) and sleeps. The darts wear off when no more come.
 // MEAT BY ITS NOSE (food of the kind 'meat' or 'fish', tame.js's own `food`): it wakes, smells it, eats, looks at you, and goes its way. From then on this very animal knows you: it hunts you never again (people.js), and takes meat
 //   from you awake. By its weight so many meals till it is yours. On Friendly, where nobody is hunted and there are no darts, one takes meat from you as it is.
@@ -16,7 +16,7 @@ import { eatsPlants } from './firstherd.js?v=7';
 import { inObstacle } from './physics.js?v=36';
 import { folkOf, hookMeat, phase, end, nearest, round, say } from './tame.js?v=3';
 import { frighten, dropMind, call } from './people.js?v=2';
-import { MEAT, lbOf, piecesOf, mealsOf } from './hunterrules.js?v=1';
+import { MEAT, piecesOf, mealsOf } from './hunterrules.js?v=1';
 export { MEAT };
 
 export const meaty = (a) => { const sp = SPECIES[a.k]; return !!sp.meat && !sp.sea && !a.flies && !eatsPlants(sp); };
@@ -30,13 +30,13 @@ const foodOf = (a) => Math.min(MEAT.piece * DAYX * PLANT_KCAL * 1.2, MEAT.fills 
 // ---- a dart ----
 function dart(sim, q) {
   const a = sim.animals.find((b) => b.id === q.id), D = MEAT.dart; if (!a || !a.alive || !meaty(a) || friendly(sim) || (a.tm !== null && a.tm.tame)) return;
-  const m = folkOf(sim, a), lb = lbOf(a.m); if (m.slp > 0) return; dropMind(sim, a, D.calm); m.food = 0; m.dz = Math.min(lb, m.dz + (q.lb || D.enough)); m.dzAt = sim.tick; m.lx = q.x ?? a.x + Math.cos(a.h) * 9; m.ly = q.y ?? a.y + Math.sin(a.h) * 9; m.hit = a.hitAt; a.target = null; a.food = null; a.threat = null;
-  const all = m.dz >= lb - 1e-6; say(sim, a, 'dart', { has: m.dz, of: lb, asleep: all });
+  const m = folkOf(sim, a); if (m.slp > 0) return; m.dn = Math.max(1, q.need || 1); dropMind(sim, a, D.calm); m.food = 0; m.dz = Math.min(m.dn, m.dz + (q.n || 1)); m.dzAt = sim.tick; m.lx = q.x ?? a.x + Math.cos(a.h) * 9; m.ly = q.y ?? a.y + Math.sin(a.h) * 9; m.hit = a.hitAt; a.target = null; a.food = null; a.threat = null;
+  const all = m.dz >= m.dn - 1e-6; say(sim, a, 'dart', { has: Math.ceil(m.dz), of: m.dn, asleep: all });
   if (all) { m.slp = sim.tick + secs(D.sleeps); m.woken = 0; phase(sim, a, 'asleep'); say(sim, a, 'asleep'); } else { phase(sim, a, 'stung', D.stung); m.away = false; }
   wake(sim, a);
 }
 // how much of its pace a drowsy one has left
-const paceLeft = (a, m) => (m.dz > 0 ? 1 - MEAT.dart.slow * Math.min(1, m.dz / lbOf(a.m)) : 1);
+const paceLeft = (a, m) => (m.dz > 0 ? 1 - MEAT.dart.slow * Math.min(1, m.dz / m.dn) : 1);
 
 // ---- each step of one that knows people, after its own thinking (tame.js mindFolk): true: it is at this; false: at its own life; undefined: let tame.js say ----
 const free = (sim, a, x, y) => { const w = sim.world, O = w.obstacles; return w.canWalk(x, y, a) && !(O && sim.T.trees > 0 && inObstacle(O, sim.T, x, y, a.h, a.bodyS, a.bodyR, a.m)); };
@@ -46,7 +46,7 @@ const holds = (sim, a, state) => { a.state = state; a.why = WHY_STAYS; a.target 
 function mind(sim, a, m) {
   const D = MEAT.dart, tick = sim.tick, since = tick - a.last, due = m.until && tick >= m.until;
   // (what it was drowsy of wears off, once no more has come for a while)
-  if (m.dz > 0 && !m.slp && tick - m.dzAt > secs(D.holds)) { m.dz = Math.max(0, m.dz - lbOf(a.m) * Math.max(1, since) / secs(D.off)); if (m.dz <= 0) { say(sim, a, 'awake'); if (m.ph === 'drowsy' || m.ph === 'stung') end(sim, a); forget(sim, a, m); if (a.tm === null) return false; } }
+  if (m.dz > 0 && !m.slp && tick - m.dzAt > secs(D.holds)) { m.dz = Math.max(0, m.dz - m.dn * Math.max(1, since) / secs(D.off)); if (m.dz <= 0) { say(sim, a, 'awake'); if (m.ph === 'drowsy' || m.ph === 'stung') end(sim, a); forget(sim, a, m); if (a.tm === null) return false; } }
   a.sl = paceLeft(a, m);
   // ASLEEP. Meat laid by its nose wakes it; so does a blow; and by itself it wakes when its time is up
   if (m.ph === 'asleep') {
@@ -59,7 +59,7 @@ function mind(sim, a, m) {
   // (frightened off while it is drowsy: people.js has it, and it goes as fast as it still can)
   if (m.dz > 0 && a.mi !== null) { if (m.on) { m.on = false; m.ph = ''; } return false; }
   if (a.state === FLEE && (m.ph === 'stung' || m.ph === 'drowsy' || m.ph === 'goes')) { m.on = false; m.ph = ''; return false; }
-  if (m.ph === 'stung') { m.free = false; if (!due) return holds(sim, a, IDLE); const far = D.goes * (1 - m.dz / lbOf(a.m)); if (far > 2 && goes(sim, a, m, far, 25, 'drowsy')) return holds(sim, a, WANDER); phase(sim, a, 'drowsy'); m.free = false; return holds(sim, a, IDLE); }
+  if (m.ph === 'stung') { m.free = false; if (!due) return holds(sim, a, IDLE); const far = D.goes * (1 - m.dz / m.dn); if (far > 2 && goes(sim, a, m, far, 25, 'drowsy')) return holds(sim, a, WANDER); phase(sim, a, 'drowsy'); m.free = false; return holds(sim, a, IDLE); }
   if (m.ph === 'drowsy') { if (m.free && (dist(a, m.sx, m.sy) < 0.8 || due || a.noWayT > tick - 3)) { m.free = false; m.until = 0; m.lx = a.x + Math.cos(a.h) * a.len; m.ly = a.y + Math.sin(a.h) * a.len; } return holds(sim, a, m.free ? WANDER : IDLE); }
   if (m.dz > 0) { phase(sim, a, 'drowsy'); m.free = false; return holds(sim, a, IDLE); }
   if (m.ph === 'goes') { if (due || dist(a, m.sx, m.sy) < 1 || a.noWayT > tick - 3) { end(sim, a); a.miT = tick + secs(m.trust > 0 ? 5 : D.calm); forget(sim, a, m); return false; } return holds(sim, a, WANDER); }
@@ -98,4 +98,4 @@ function act(sim, a, m, dt) {
   if (!MINE.has(m.ph)) return false; const d = m.free ? dist(a, m.sx, m.sy) : 0; if (m.ph === 'asleep' || m.ph === 'rises') { stop(a); return true; }
   if (m.free && d > 0.5) goTo(sim, a, m.sx, m.sy, m.ph === 'meets' ? 1.35 : 0.9, dt); else { stop(a); if (m.ph !== 'drowsy' && Math.abs(wrap(Math.atan2(m.ly - a.y, m.lx - a.x) - a.h)) > 0.05) round(sim, a, m.lx, m.ly, dt); } return true;
 }
-hookMeat({ meaty, takes, foodOf, mealOf: (a) => piecesOf(a.m), mealsOf: (a) => mealsOf(a.m), goods: MEAT.goods, apart: MEAT.apart, dart, mind, act, ate(sim, a, m) { if (!m.tame) m.ate1 = true; }, now: (a, m) => ({ meat: true, dz: Math.round(m.dz), lb: lbOf(a.m), slp: m.slp, byHand: a.m <= MEAT.byHand }) });
+hookMeat({ meaty, takes, foodOf, mealOf: (a) => piecesOf(a.m), mealsOf: (a) => mealsOf(a.m), goods: MEAT.goods, apart: MEAT.apart, dart, mind, act, ate(sim, a, m) { if (!m.tame) m.ate1 = true; }, now: (a, m) => ({ meat: true, dz: Math.ceil(m.dz - 1e-6), dn: m.dn, slp: m.slp, byHand: a.m <= MEAT.byHand }) });

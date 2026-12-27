@@ -60,7 +60,7 @@ export function whyNot(a, sim = null) {
 const newFolk = () => ({ people: [], foods: new Map(), mine: [], lost: [], way: TAME.way, log: [], n: 0, keepAt: -1e9 });
 const say = (sim, a, what, more) => { const F = sim.folk; F.log.push({ n: ++F.n, tick: sim.tick, id: a.id, what, ...more }); if (F.log.length > 60) F.log.shift(); };
 export function folkOf(sim, a) {
-  if (a.tm === null) { a.tm = { trust: 0, tame: false, since: -1e9, knows: false, dz: 0, dzAt: 0, slp: 0, way: meaty(a) ? 'size' : sim.folk.way, ph: '', at: 0, until: 0, on: false, food: 0, feeds: 0, ate: 0, day: -1, k: 0, stops: 0, sx: 0, sy: 0, lx: a.x, ly: a.y, out: TAME.mouth * a.len, had: 0, rest: -1e9, scared: -1e9, hit: a.hitAt, order: '', ox: 0, oy: 0, or: 0, need: '', free: true, met: false, far: false, v: 0, way0: 0, won: 0, best: Infinity, bestAt: 0, off: -1e9, offX: 0, offY: 0, hurt: false, guard: false, foe: null, ride: false, rh: 0, left: TAME.low.left, egg: undefined, mum: null, led: false }; sim.folk.mine.push(a); }
+  if (a.tm === null) { a.tm = { trust: 0, tame: false, since: -1e9, knows: false, dn: 1, dz: 0, dzAt: 0, slp: 0, way: meaty(a) ? 'size' : sim.folk.way, ph: '', at: 0, until: 0, on: false, food: 0, feeds: 0, ate: 0, day: -1, k: 0, stops: 0, sx: 0, sy: 0, lx: a.x, ly: a.y, out: TAME.mouth * a.len, had: 0, rest: -1e9, scared: -1e9, hit: a.hitAt, order: '', ox: 0, oy: 0, or: 0, need: '', free: true, met: false, far: false, v: 0, way0: 0, won: 0, best: Infinity, bestAt: 0, off: -1e9, offX: 0, offY: 0, hurt: false, guard: false, foe: null, ride: false, rh: 0, left: TAME.low.left, egg: undefined, mum: null, led: false }; sim.folk.mine.push(a); }
   return a.tm;
 }
 export function tellFolk(sim, m) {

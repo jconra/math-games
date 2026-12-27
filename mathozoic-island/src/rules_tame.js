@@ -54,3 +54,10 @@ export const RIDE = {
 // WHAT IT CARRIES, pounds, by its weight: so much for each of its kg, put to a round number (a Triceratops 400 lb); the least it is worth asking, and the most
 export const LOAD = { looks: 'sides' /* or 'top': one big one across its back. ?load=top */, per: 0.075, round: 50, least: 50, most: 1500, slots: 12, near: 4.4 /* metres past half its width that its pack stays open: a little more than its sign shows from */, off: 2.4 /* the board rises no farther from you than this */ };
 export const loadOf = (kg) => { const lb = Math.min(LOAD.most, Math.round(kg * LOAD.per / LOAD.round) * LOAD.round); return lb < LOAD.least ? 0 : lb; };
+// A HUNTER WON OVER (hunter.js; what it does itself: labs/ecosystem-rt/hunterrules.js), metres and seconds. goods: what it eats, of what you carry; byHand: up to this weight (kg) it takes it from your hand; near: how near its
+// mouth the sign comes up; lay: at one asleep; nose: laid so far before its nose; stand: laid so far from the mouth of one awake, that does not know you and that nearly trusts you; arm: how far before you your hands lay it; back: steps
+// back from one asleep, from one awake; looks: it looks at you after its first meal; waits: how long you wait for it to come; look: how a piece lies in the world
+export const HUNTER = { goods: ['fish', 'meat'], byHand: 150, near: 14, lay: 5, nose: 0.42, stand: [5, 3.2], arm: 0.62, back: [3.4, 1.6], ask: 0.9, next: 1.2, looks: 4.5, waits: 45, look: { meat: { size: 0.36, lies: 0.26, colour: '#e08a78' }, fish: { size: 0.5, lies: 0.14, colour: '#c8d2d8' } } };
+export const moreMeals = (n) => (n === 1 ? '1 more meal' : n + ' more meals');
+// how many more handfuls, or meals, till it trusts you (its trust comes rounded to three places; the smallest part of a handful is a berry, a sixth)
+export const handfulsLeft = (trust, needs) => (trust >= 1 ? 0 : Math.max(1, Math.ceil((1 - trust) * needs - 0.02)));
