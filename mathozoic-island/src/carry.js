@@ -38,6 +38,9 @@ import { makeShade } from './light.js?v=3';
 // (picking up and making: the sticks and vines are things of the pack, and the axe looks as it is made, from before the pack is opened: parts.js, made.js)
 import './made.js?v=5';
 
+// THE HEAVIEST THING IN THE PACK: what is chosen when it is opened because it is full, so that Drop is there to press. Tools are left out, and what you wear (worn: a Set of ids, armour.js, or nothing)
+export function heaviestOf(slots, worn = null) { let id = null, most = 0; for (const q of slots) if (q && ITEMS[q.id].use !== 'hold' && !worn?.has(q.id) && q.n * ITEMS[q.id].lb > most) { most = q.n * ITEMS[q.id].lb; id = q.id; } return id; }
+
 // how each kind goes up: metres round each place it lifts from, how long n of them take, and how big its lights are
 export const GOES = {
   wood: { spread: [0.24, 0.16, 0.24], secs: (n) => 0.35 + 0.42 * n, size: 0.62 }, stone: { spread: [0.3, 0.2, 0.3], secs: (n) => 0.4 + 0.3 * n, size: 0.4 },
@@ -102,8 +105,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
     shownKey = true; if (own.open) return; key = (input.touch ? 'Tap the bag to ' : 'Press I to ') + (isFull ? 'drop something' : 'open what you carry'); keyFor = TELLS; during = null; const w = Math.ceil(widthOf(key, 17)) + 64; if (w !== keyW) { keyW = w; tell.size(w, 34); stand(); } tell.dirty = true; tell.show(true);
     if (input.touch && typeof document !== 'undefined') document.getElementById('bag')?.animate?.([{ boxShadow: '0 0 0 0 rgba(150, 220, 255, 0.95)' }, { boxShadow: '0 0 0 18px rgba(150, 220, 255, 0)' }], { duration: 1100, iterations: Math.round(TELLS / 1.1) });
   }
-  // (the heaviest thing in the pack, tools left out: what there is to put down first)
-  const heaviest = () => { let id = null, most = 0; for (const q of inv.slots) if (q && ITEMS[q.id].use !== 'hold' && q.n * ITEMS[q.id].lb > most) { most = q.n * ITEMS[q.id].lb; id = q.id; } return id; };
+  const heaviest = () => heaviestOf(inv.slots, A.worn);
   // (the corner word stands a row above the page's own strip of help, `.mi-help` in game.css, which takes the middle of the bottom row)
   const WORD_UP = 76;
   // (its left end is always at the same place: clear of the small round map, if that has this corner: map.js `beside`, how far in it starts and how high at the least)

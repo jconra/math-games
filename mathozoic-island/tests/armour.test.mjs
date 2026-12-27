@@ -44,3 +44,14 @@ test('danger.js asks what is left of an animal\'s blow', () => { assert.match(re
 test('how far out the clothes may be under a plate is read off its table, between its places, and not outside of it', { skip }, async () => {
   const { roomAt } = await import('../src/armourfit.js?v=1'), T = { a: [0, 0, 0], b: [0, 1, 0], rows: 2, dome: 0, cols: 4, d: [100, 100, 100, 100, 300, 300, 300, 300], s: '99999999' }; assert.ok(Math.abs(roomAt(T, 0.05, 0.5, 0)[0] - 0.2) < 1e-6); assert.ok(Math.abs(roomAt(T, 0.05, 0.5, 0)[2] - 0.05) < 1e-6); assert.equal(roomAt(T, 0.05, 1.2, 0), null); assert.equal(roomAt(T, 0.05, -0.1, 0), null);
 });
+test('a full pack opened to put something down: never with what you wear chosen, a spare piece may be', { skip }, async () => {
+  const { heaviestOf } = await import('../src/carry.js'), s = store(100, 12, [['spear', 1], ['axe', 1], ['pick', 1], ['bow', 1], ...IDS.map((id) => [id, 1]), ['arrow', 5], ['berries', 30], ['rope', 4], ['stone', 2]]); assert.ok(s.slots.every((q) => q), 'the pack is not full');
+  assert.equal(heaviestOf(s.slots, new Set(IDS)), 'stone'); assert.equal(heaviestOf(s.slots, new Set()), 'bonechest'); assert.equal(heaviestOf(s.slots), 'bonechest'); assert.equal(heaviestOf(s.slots, new Set(['bonechest'])), 'bonekilt', 'one that is not worn may be put down');
+  const only = store(100, 12, [['axe', 1], ['bonekilt', 1]]); assert.equal(heaviestOf(only.slots, new Set(['bonekilt'])), null); assert.match(readFileSync(new URL('../src/carry.js', import.meta.url), 'utf8'), /heaviestOf\(inv\.slots, A\.worn\)/);
+});
+test('no building is placed on an old skeleton, one beside it is; another station still counts, the one being moved does not', { skip }, async () => {
+  const { besides } = await import('../src/stations.js'), { solidsOf } = await import('../src/oldbones.js?v=1'), { makeBuilt } = await import('../../labs/dino/built.js'), land = { L: { world: 4000 }, near: () => ({ animals: [] }), heightAt: () => 5, waterDepthAt: () => -5, post() {} }, K = { w: 2, d: 1, tall: 1 }, foot = (K, b) => ({ id: b.id, x: b.x, z: b.z, turn: b.turn || 0, ...K });
+  const [x, z, , , long] = BONES.sites[1], build = makeBuilt(land).api, recs = new Map(), can = (x, z, not = null) => build.can(foot(K, { id: not || 'new', x, z }), besides(recs, build.list(), foot, not)); assert.ok(can(x, z).ok, 'nothing is there yet'); for (const q of solidsOf(1)) build.put(q);
+  const r = can(x, z); assert.equal(r.ok, false); assert.deepEqual(r.why, ['building']); assert.ok(r.ids.every((id) => id.startsWith('bones '))); assert.ok(can(x + long + 3, z).ok);
+  const b = { id: 'b1', x: x + 30, z, K, built: true }; recs.set('b1', b); build.put(foot(K, b)); assert.equal(can(x + 30, z).ok, false); assert.ok(can(x + 30.5, z, 'b1').ok, 'one that is moved is in its own way'); recs.set('b2', { id: 'b2', x: x + 40, z, K }); assert.equal(can(x + 40, z).ok, false, 'one that is still of light');
+});
