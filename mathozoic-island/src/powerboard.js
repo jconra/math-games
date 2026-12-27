@@ -8,8 +8,8 @@ import * as THREE from 'three';
 import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=5';
 import { drawFrame, drawButton, glow, outline, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, wrap as lines } from '../../labs/holo-ui/type.js?v=3';
-import { lamp } from './powerpics.js?v=1';
-import { ask as askOf, alike, comma, inWatts, shown, needs } from './powersum.js?v=1';
+import { lamp } from './powerpics.js?v=2';
+import { ask as askOf, alike, comma, inWatts, shown, needs } from './powersum.js?v=2';
 import { POWER } from './rules_power.js?v=1';
 import './powerlook.js?v=1';
 
