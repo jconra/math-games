@@ -8,7 +8,7 @@ export const madeOf = (look) => (/stone/.test(look) ? 'stone' : /steel|iron|elec
 // (how much a step so far off is felt: all of it beside you, a third at a third of the way, nothing beyond)
 export const felt = (d, far = DANGER.step.far) => Math.max(0, 1 - d / far) ** 2;
 export function makeBigOne(G, { M, runs, tell, line, safe, night }) {
-  const { isle, sounds, me, camera, view, carry } = G, tries = new Map(), C = DANGER; let amp = 0, t = 0, since = 9, struck = -99, told = 0;
+  const { isle, sounds, me, camera, view, carry } = G, tries = new Map(), C = DANGER; let amp = 0, t = 0, since = 9, struck = -99, told = 0, wet = 0;
   function lean(e) {
     const id = String(e.piece).replace(/[ablm]$/, ''); let p = null, look = ''; for (const r of runs()) for (const q of r.pieces) if (q.id === id) { p = q; look = q.look || r.look || ''; } if (!p) return;
     const kind = madeOf(look), most = C.lean[kind], n = (tries.get(id) || 0) + 1, at = { x: (p.a[0] + p.b[0]) / 2, y: isle.heightAt(p.a[0], p.a[2]) + 1.4, z: (p.a[2] + p.b[2]) / 2 }, gives = most > 0 && n >= most; tries.set(id, n); tell({ what: 'wall', piece: id, gave: gives, kind });
@@ -25,6 +25,6 @@ export function makeBigOne(G, { M, runs, tell, line, safe, night }) {
       }
       if (e.what === 'head in') { line('stay quiet', 20); return true; } return false;
     },
-    step(dt) { t += dt; since += dt; const s = R.shake; if (s > 0.0004) { camera.position.y += s * Math.sin(since * 46); camera.position.x += s * 0.4 * Math.sin(since * 31 + 1); camera.updateMatrixWorld(); } },
+    step(dt) { t += dt; since += dt; const s = R.shake; if (s > 0.0004) { camera.position.y += s * Math.sin(since * 46); camera.position.x += s * 0.4 * Math.sin(since * 31 + 1); camera.updateMatrixWorld(); } const w = Math.min(1, amp * Math.exp(-since * 2.6) * 1.6); if (isle.weather && isle.weather.shiver && (w > 0.01 || wet)) isle.weather.shiver(wet = w > 0.01 ? w : 0); },
   }; return R;
 }

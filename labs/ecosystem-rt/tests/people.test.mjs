@@ -6,7 +6,9 @@ import { tellMind, mindsNow, ringOf, lifeOf, MIND, WORD } from '../people.js?v=1
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../lands', import.meta.url))), H = L.world / 2, NIGHT = Math.round(TPD * 0.62);
 const K = (id) => SPECIES.findIndex((s) => s.id === id), at = (place) => { const C = LANDING[place]; return { C, x: C.x + H, y: C.z + H, r: 13.5, cut: 1 }; };
 const begin = (seed = 1, place = 0, to = NIGHT) => { const B = at(place), sim = makeSim({ seed, world: { clearing: { x: B.C.x, z: B.C.z, r: 12.5 } } }, { land: L }); sim.runTo(to); return { sim, B }; };
-const fence = (sim, B, { n = 40, R = 19, miss = [] } = {}) => { const put = []; for (let i = 0; i < n; i++) { if (miss.includes(i)) continue; const a = i / n * 2 * Math.PI, b = (i + 1) / n * 2 * Math.PI; put.push(['f1.' .replace('.', '_') + i, B.C.x + Math.cos(a) * R, B.C.z + Math.sin(a) * R, B.C.x + Math.cos(b) * R, B.C.z + Math.sin(b) * R, 0.12, false]); } changeFence(sim, { put }); };
+const fence = (sim, B, { n = 40, R = 19, miss = [] } = {}) => { const put = []; for (let i = 0; i < n; i++) { if (miss.includes(i)) continue; const a = i / n * 2 * Math.PI, b = (i + 1) / n * 2 * Math.PI; put.push(['f1.' + i, B.C.x + Math.cos(a) * R, B.C.z + Math.sin(a) * R, B.C.x + Math.cos(b) * R, B.C.z + Math.sin(b) * R, 0.12, false]); }
+  // (named as the page names them, fence.js and footprint.js: a piece 'f1.12', a building's side 'b3.0'. A smelter well outside the ring is no part of it)
+  put.push(['b3.0', B.C.x + 34, B.C.z - 1, B.C.x + 34, B.C.z + 1, 0.8, false]); changeFence(sim, { put }); };
 const sum = (sim) => { let h = 2166136261; for (const x of sim.pack()) { const v = Math.fround(x) * 1000 | 0; h = Math.imul(h ^ v, 16777619) >>> 0; } return h + ':' + sim.animals.length + ':' + sim.rng.next(); };
 const base = (B) => ({ x: B.x, y: B.y, r: B.r, cut: B.cut }), off = (B, a) => Math.hypot(a.x - B.x, a.y - B.y);
 // (so many seconds; each: what is looked at every half second; gives the log)

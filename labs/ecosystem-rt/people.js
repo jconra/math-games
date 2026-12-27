@@ -166,8 +166,8 @@ function young(sim, a, q) {
 const PLAIN = { slow: 1.2, dash: 4, room: 8, spring: null };
 
 // ---- THE LAB, AND A PACK OR A BIG ONE DRAWN TO IT ----
-// (what is a stretch of fence, and not the side of something built: built.js names those with a dot)
-const stretch = (p) => !p.gap && !String(p.id).includes('.');
+// (what is a stretch of fence, and not the side of something built: the page names a piece 'f1.12' (fence.js), a building's side 'b3.0' (footprint.js))
+const stretch = (p) => !p.gap && /^f\d/.test(p.id);
 const WAYS = 72, wayAt = (th) => ((Math.round(th / (2 * Math.PI) * WAYS) % WAYS) + WAYS) % WAYS;
 // (how far out the fence stands, each of 72 ways round the lab: its outermost piece; where there is none, as its neighbours; none at all: null)
 export function ringOf(sim) {
