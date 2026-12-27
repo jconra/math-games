@@ -46,9 +46,9 @@ renderer.toneMappingExposure = isle.exposure;
 renderer.render(scene, camera);
 ```
 
-- `isle.frame(dt, { person, shade })` draws nothing itself: it puts the animals, plants, ground, light, sky and sounds where they belong for the camera as it stands. `person: true` when the eye is the player's own, `person: [x, y, z]` (his chest) when the camera follows him: a leaf within 1.6 m of the eye (1.1 m with his own eyes), or in the way between the eye and him, draws in to its middle or its stalk till it is gone, and a trunk between the two goes away whole in a quarter of a second (`sight.js`). What stands beside him or beyond him stays, the tree he is chopping too. A camera that follows him is also held 0.3 m over the water he wades in (`frame` moves `camera.position` up; place the camera anew each frame): a lake is drawn from above only. It should still keep out of the ground (`heightAt`). `shade` is the lab's own place for the shadows
+- `isle.frame(dt, { person, shade })` draws nothing itself: it puts the animals, plants, ground, light, sky and sounds where they belong for the camera as it stands. `person: true` when the eye is the player's own, `person: [x, y, z]` (his chest) when the camera follows him: a leaf within 1.6 m of the eye (1.1 m with his own eyes), or in the way between the eye and him, draws in to its middle or its stalk till it is gone, and a trunk between the two goes away whole in a quarter of a second (`sight.js`), and an animal between the two, or round the eye, is seen through as quickly (`seethrough.js`: by its body as it is drawn, a box a bone; `mount`: the id of the one he rides, which stays). `isle.past(head, dir, want)` is how far behind his head a camera may stand before it is in one. What stands beside him or beyond him stays, the tree he is chopping too. A camera that follows him is also held 0.3 m over the water he wades in (`frame` moves `camera.position` up; place the camera anew each frame): a lake is drawn from above only. It should still keep out of the ground (`heightAt`). `shade` is the lab's own place for the shadows
 - `isle.heightAt(x, z)` the drawn ground's height, the clearing in it; `isle.waterDepthAt(x, z)` how deep water stands over it, 0 on dry ground. y is up, metres, the island's middle at 0, 0
-- `isle.near(x, z, r)` (a fourth word, `'animals'`: only those, and quickly) gives `{ animals, trunks, boulders, pieces, stumps, fallen, bushes, fences }` (and `loose`, see "What lies loose") within r metres (an animal as soon as half its length reaches so far). An animal: `id, kind, name, x, y, z, heading` (as `rotation.y`), `long`, `wide`, `half` (its body is a capsule: half this far each way along its heading, half `wide` round), `doing` (words), `speed`, `young`, `swims`, `meat` (it eats meat), `air` (metres off the ground). A trunk: `id, x, z, r, kind, height, wood` (a young one also `young: true` and `grown`, 0 to 1). The rest: "What can be gathered", below
+- `isle.near(x, z, r)` (a fourth word, `'animals'`: only those, and quickly) gives `{ animals, trunks, boulders, pieces, stumps, fallen, bushes, fences }` (and `loose`, see "What lies loose") within r metres (an animal as soon as half its length reaches so far). An animal: `id, kind, name, x, y, z, heading` (as `rotation.y`), `long`, `wide`, `half` (its body is a capsule: half this far each way along its heading, half `wide` round), `front` (its head and neck where they are now, bars of their own with the heights `from` and `top`), `doing` (words), `speed`, `young`, `swims`, `meat` (it eats meat), `air` (metres off the ground). A trunk: `id, x, z, r, kind, height, wood` (a young one also `young: true` and `grown`, 0 to 1). The rest: "What can be gathered", below
 - `walk.js`: `step(x, z, dx, dz, things(isle.near(x, z, 4)))` is a step that slides along trunks, animals, boulders and what lies on the ground, and never ends inside one. A stump and a stone lower than 0.45 m never stop him dead: he is let round them
 - `isle.hour`, `isle.exposure`, `isle.daylight`; `isle.pause(on)`; `isle.setSpeed(1)`; `isle.sound.setOn(v)`, `.setVolume(v)`; `isle.show(on)` the whole island in or out of sight; `isle.setTier(t)` a quality at once, by hand (the lab's buttons: it makes much again in one go)
 - `isle.people([{ x, y, z }, ...])` before `frame`: where each person's feet are, each always at his own place in the list, `null` for one who is not out there. See "They notice you". Never called: the animals take no notice of anyone
@@ -84,6 +84,7 @@ A plant eater that is feeding, drinking or standing notices a person who comes n
 
 **A few more families near** ("a few more plant-eating families begin near the lab"). Beside the herd at the door the run's other families of plant eaters begin nearer too, each a kind of its own, some a minute's walk off, some three, all the way round: `AROUND` in `firstsight.js` (how many, how far, which way round: stand-ins).
 
+- **Room to sleep**: in a run with a `clearing` whatever lies down to sleep walks to the nearest place first where it is clear of the next one from nose to tail (`labs/ecosystem-rt/behaviour.js` `toBed`; `tests/bed.test.mjs`).
 - **Which kind goes where** the simulation says (`labs/ecosystem-rt/firstherd.js` `setDownNear`, `settings.world.near`): every piece of ground that way is weighed for each kind, by its own food there, the way to water, room to stand and how near the run's hunters begin; the best is taken first. No dice, no page work: it is done in the worker, in about a tenth of a second
 - A family the dice have put as near as that stays where it is, and counts as one of them. Where nothing fits, there is one family fewer
 - No animal more or fewer, and nothing holds them there: from the first tick they live as every other animal does
@@ -188,6 +189,17 @@ Seventeen low outcrops of the island's own rock with a seam along the face: seve
 - Nothing grows in the stones nor before the face (`L.bare`, `rock.js` `inStone`)
 - What is dug is in `isle.saved().ore`. The look is `orework.js` (`TONE`: every colour); the stones are drawn, rise and grow finer with the boulders' own dial
 
+## Fish
+
+The simulation keeps the fish of every 20 m of river, lake and inshore sea (`labs/ecosystem-rt/world.js`, `w.amt[FISH]`); its fishing animals live on them. `fishing.js` asks and takes by a message (`fish`: the run is often in a
+worker; `labs/ecosystem-rt/fishing.js` answers), so everything here is what is known just now:
+
+| call | what it does |
+|---|---|
+| `isle.fish.at(x, z)` | how many whole fish may be taken there; `null` while nobody knows yet (it asks, and asks again every few seconds while you go on asking) |
+| `isle.fish.take(x, z)` | one is out of that water; false if there was none. Half of what that water can hold is always left to the animals (`KEEP`) |
+| `isle.fish.saved()`, `restore(list)` | the water somebody fished in, and how much is left there; the page keeps it, for the run itself begins anew with each visit |
+
 ## What lies loose
 
 Stones, sticks and vines lie on the ground, to be picked up: `makeIsland({ loose: true })`, or `{ glint, thick }`. Left out, nothing of it is loaded and the island is as it was. They are not in the person's way and `walk.js` never hears of them.
@@ -240,7 +252,7 @@ Feeding a plant eater until it trusts you. The rules, and every number of them, 
 | | |
 |---|---|
 | `isle.tame.offers(x, z, r)` | who near there could be offered food, the nearest first: `{ id, kind, name, x, z, off, may, why, wants, day, kg, needs, trust, tame }`. `why` not: `'full'`, `'afraid'`, `'asleep'`, `'busy'`, `'meat'`, `'other'` (it eats insects), `'swims'`, `'flies'`, `'water'` (it stands in some), `'far'` (over 26 m from any person). `wants`: how many berries it would eat now. `day`: its food for a day, in berries. `needs`: feedings until it is tame |
-| `isle.tame.hold({ id, berries, at })` | food held out to that one. `at()`, asked each frame, gives the open palm and the way it points: `{ x, y, z, wx, wz }`. Again with more berries: the next handful |
+| `isle.tame.hold({ id, berries, at, soon })` | food held out to that one, a step before its mouth: beside its body it cannot reach it. `soon()` (may be left out) is where the hand will be while you still walk there, `{ x, z, wx, wz }`, else null: the animal stands, turns that way and waits. `at()`, asked each frame, gives the open palm and the way it points: `{ x, y, z, wx, wz }`. Again with more berries: the next handful |
 | `isle.tame.letGo()` | the hand comes back |
 | `isle.tame.putDown({ x, z, berries, id })` | berries on the ground, for that one, or for whoever comes. Gives their id; `takeUp(id)` how many were left |
 | `isle.tame.trough({ x, z, heading })`, `fill(berries)` | a feeding trough there (one), and berries into it. Set down anew, what was in the last one comes along. `trough(null)` takes it away |

@@ -13,35 +13,36 @@
 //   holds        true while the view from above must not open at all: at home, on the way through, waking up
 //   plain()      what of it the save keeps: plain data, small. The next time it is there as G.had
 // G IS WHAT main.js HANDS THEM (its `joined`), and besides: G.had, this system's own part of the save, or null; G.grade(), how far the child is in the math (0 kindergarten, 10 first
-// grade, 20 second ... the step they are on at the trees, read and never moved); G.of, the systems already there, by name; G.keys, what the
+// grade, 20 second ... the one step of the whole game, moved by every answer: step.js); G.of, the systems already there, by name; G.keys, what the
 // keys do, as the page of settings lists it: G.keys.add('Right button', 'aim', { when }) puts a line in (keys.js).
 // WHAT A PERSON CAN USE (a sign at a thing, E, the card, the ring, how you are walked, where your partner stands) goes through gather.js's `more`, as a gate does (build.js):
 //   G.gather.more.push({ use, here, sign, before, update, mate, busy }), each thing it puts in `out` has `use` and `by`, that object itself
 // ONE THAT THROWS is said once, loudly, and left out from then on, with what it last saved kept: the rest of the game goes on.
-import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
-import { levelHere } from '../../mathwood-valley/src/levels/model.js';
+import { stepOf } from './step.js?v=1';
 import { makeKeys } from './keys.js?v=1';
 
 export const LIST = [
+  ['tellus', () => import('./tellus.js?v=1')],          // (what is sent home, "Tell us", "Is this question confusing?": first, so that every answer is heard)
   ['weather', () => import('./weather.js?v=2')],          // (rain, thunderstorms, and what of them is heard)
-  ['stations', () => import('./stations.js?v=5')],
-  ['orders', () => import('./orders.js?v=4')],          // (your partner, asked for help)
+  ['stations', () => import('./stations.js?v=6')],
+  ['orders', () => import('./orders.js?v=5')],          // (your partner, asked for help)
   ['ore', () => import('./ore.js?v=3')],
-  ['tame', () => import('./tame.js?v=5')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
-  ['power', () => import('./power.js?v=5')],
-  ['farm', () => import('./farm.js?v=3')],          // berry bushes and fruit trees you plant, and the fruit picked
-  ['miner', () => import('./miner.js?v=3')],          // the robot miner at a place where ore is dug
-  ['home', () => import('./home.js?v=5')],                 // the radio desk, the message home, the way there and back
-  ['eggs', () => import('./eggs.js?v=4')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
-  ['danger', () => import('./danger.js?v=3')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
-  ['weapons', () => import('./weapons.js?v=3')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
-  ['defence', () => import('./defence.js?v=4')],         // what keeps the night off: the campfire, floodlights, the alarm, wire on the walls, the lookout, the turret
-  ['settings', () => import('./setpage.js?v=3')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
+  ['tame', () => import('./tame.js?v=6')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
+  ['power', () => import('./power.js?v=6')],
+  ['farm', () => import('./farm.js?v=4')],          // berry bushes and fruit trees you plant, and the fruit picked
+  ['miner', () => import('./miner.js?v=4')],          // the robot miner at a place where ore is dug
+  ['home', () => import('./home.js?v=6')],                 // the radio desk, the message home, the way there and back
+  ['eggs', () => import('./eggs.js?v=5')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
+  ['danger', () => import('./danger.js?v=5')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
+  ['weapons', () => import('./weapons.js?v=4')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
+  ['fish', () => import('./fish.js?v=1')],          // (fish by the bank of any water, and a spear for them)
+  ['defence', () => import('./defence.js?v=5')],         // what keeps the night off: the campfire, floodlights, the alarm, wire on the walls, the lookout, the turret
+  ['settings', () => import('./setpage.js?v=4')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
 ];
 
 export function makeSystems(G, list = LIST) {
   const kept = { ...(G.had || {}) }, on = [], of = {}, frame = () => new Promise((r) => (globalThis.requestAnimationFrame ? requestAnimationFrame(r) : setTimeout(r, 0)));
-  const grade = () => { try { const id = levelHere(G.player, 'island-tree'); return PLACE_OF.tree.levels.find((l) => l.id === id)?.grade ?? 0; } catch (_) { return 0; } };
+  const grade = () => { try { return stepOf(G.player); } catch (_) { return 0; } };
   const out = (s, e) => { const i = on.indexOf(s); if (i >= 0) on.splice(i, 1); console.error(e); G.oops?.(`"${s.name}" stopped: ${e.message || e}`); };
   const each = (what, ...a) => { for (const s of [...on]) if (typeof s.sys[what] === 'function') try { s.sys[what](...a); } catch (e) { out(s, e); } };
   // (what is called on a part has to be something that can be called: a part whose own number or list has one of these names says so the moment it is there, and goes on)

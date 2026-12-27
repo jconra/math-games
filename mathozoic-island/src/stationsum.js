@@ -5,9 +5,9 @@
 //   askBatch({ id, of, gives, burns, n, have, title }, { grade, rand })          -> Q         n: how many times over it is made
 //   kindFor(kinds, grade)      the hardest that fits these numbers and is no harder than `grade` (the school guide's scale: 0 kindergarten, 10 first grade, 20 second ... 50 fifth).
 //                              Each table has something at 0 for ANY number: up to 20 are counted one by one, more lie in rows of ten and the rows are counted (tests: no building and no batch up to 99 goes over the child's step)
-import { ITEMS } from './goods.js?v=4';
+import { ITEMS } from './goods.js?v=5';
 import { workOf } from '../../mathwood-valley/src/math/longwork.js';
-import { many, word, much, a as an } from './say.js?v=3';
+import { many, word, much, a as an } from './say.js?v=4';
 
 const range = (n) => Array.from({ length: n }, (_, i) => i), whole = (v) => Number.isInteger(v), lb = (id) => ITEMS[id]?.lb ?? 0, sum = (L) => L.reduce((x, y) => x + y, 0), Cap = (s) => s[0].toUpperCase() + s.slice(1), AGAIN = 'Count them again.';
 // ---- the steps of Help ---- (small ones to count, bigger ones on Mathwood's worked board; the last never says the answer)
@@ -55,12 +55,12 @@ export const holds = (q, have) => !q.had || have(q.had[0]) === q.had[1];
 // ---- a batch ----
 export function askBatch({ id, of, gives = 1, burns = null, n, have = () => 0, title }, { grade = 0, rand = Math.random, kind = null } = {}) {
   const made = n * gives, B = Object.entries(of).sort((x, y) => y[1] - x[1]), [main, per] = B[0], need = n * per, h = have(main), two = B[1], one = word(id, 1), pounds = lb(main), T = title || `Make ${many(id, made)}`;
-  const big = [[made, id], [need, main]].find(([m]) => inTens(m));
+  const big = [[made, id], ...B.map(([m, k]) => [n * k, m])].find(([m]) => inTens(m));
   const K = [[0, 'count', made <= 20], [0, 'tens', made > 20 && !!big], [0, 'goes', need <= 20], [10, 'left', h > need && h <= 20], [10, 'both', !!two && need + n * two[1] <= 20], [20, 'takes', n > 1 && per > 1], [20, 'comes', n > 1 && gives > 1], [30, 'burn', !!burns && n > burns[1] && n <= 60], [30, 'logs', n > 1 && gives > 2 && per === 1 && B.length === 1 && made <= 60], [40, 'heavy', n > 1 && whole(pounds) && pounds > 1 && per > 1], [50, 'slag', n > 1 && whole(pounds) && pounds > 1 && whole(lb(id)) && lb(id) * made < need * pounds && B.length === 1]];
   const k = kind || kindFor(K, grade), Each = gives > 1 ? `${Cap(many(main, per))} ${per === 1 ? 'makes' : 'make'} ${many(id, gives)}` : `Each takes ${many(main, per)}`;
   const Q = {
     count: () => ({ lines: [`These are the ${word(id, 2)} you make:`, `${much(id)}?`], right: made, unit: word(id, made), pic: { type: 'blocks', n: made }, slips: near(made), help: [{ say: 'Touch each one as you count.', sum: '1, 2, 3 ... = ?', last: true, pic: { type: 'counters', mode: 'count', a: made, b: 0, thing: 'block', last: true }, parts: made }] }),
-    tens: () => tens(big[1] === id ? `You make ${many(id, made)}` : `This takes ${many(main, need)}`, big[0]),
+    tens: () => tens(big[1] === id ? `You make ${many(id, made)}` : `This takes ${many(big[1], big[0])}`, big[0]),
     goes: () => ({ lines: [`This is what goes in:`, `${much(main)}?`], right: need, unit: word(main, need), pic: { type: 'blocks', n: need }, slips: near(need), help: [{ say: 'Touch each one as you count.', sum: '1, 2, 3 ... = ?', last: true, pic: { type: 'counters', mode: 'count', a: need, b: 0, thing: 'block', last: true }, parts: need }] }),
     left: () => ({ lines: [`You have ${many(main, h)}. This takes ${need}:`, 'how many are left?'], right: h - need, unit: 'left', pic: { type: 'counters', a: h, b: need, thing: 'block', given: true }, slips: [[h + need, 'That puts them together. What goes in is gone.'], [need, 'Those are the ones that go in.'], ...near(h - need)], help: [taken(h, need, `Take ${need} away from ${h}.`, true)] }),
     both: () => { const q = n * two[1]; return { lines: [`This takes ${many(main, need)} and ${many(two[0], q)}:`, 'how many is that together?'], right: need + q, unit: 'things', pic: { type: 'counters', mode: 'add', a: need, b: q, thing: 'block', given: true }, slips: [[need - q, 'That takes them away. Put them together.'], [need, `Those are only the ${word(main, 2)}.`], ...near(need + q)], help: [added(need, q, `Start at ${need}. Go on ${q} more.`, true)] }; },

@@ -19,7 +19,7 @@
 import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { ITEMS, bestTool, swingsFor } from '../../labs/holo-ui/logic.js?v=8';
-import { makeAsk } from '../../labs/holo-ui/ask.js?v=6';
+import { makeAsk } from '../../labs/holo-ui/ask.js?v=7';
 import { besideOf, CUT, WAYS } from '../../labs/holo-ui/swing.js?v=2';
 import { piecesOf } from '../../labs/dino/boulders.js?v=7';
 import { shapes as stones } from '../../labs/dino/rock.js?v=3';
@@ -27,16 +27,18 @@ import { inside, BODY } from '../../labs/dino/walk.js?v=5';
 import { TRUNK_SHARE } from '../../labs/dino/jungle.js?v=9';
 import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js?v=2';
 import { RULES } from './rules.js?v=10';
-import { GOES } from './carry.js?v=12';
-import { turnTo } from './people.js?v=10';
-import { heardTree, heardStone } from './sounds.js?v=13';
-import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, swingsWith, tooThick, axeAt, restOf, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=11';
+import { GOES } from './carry.js?v=13';
+import { turnTo } from './people.js?v=11';
+import { heardTree, heardStone } from './sounds.js?v=14';
+import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, swingsWith, tooThick, axeAt, restOf, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=12';
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=3';
 import { standAt, contact } from './stand.js?v=2';
 import { makeBend } from './bend.js?v=2';
 import { makeArms } from './arms.js?v=1';
 import { isSown } from '../../labs/dino/gather.js?v=5';          // (a bush you planted bears more than a wild one: rules_farm.js)
 import { FARM } from './rules_farm.js?v=1';
+import { counting } from './counted.js?v=1';
+import { bring } from './step.js?v=1';
 
 // how high over the thing's foot the card hangs, metres; the heights over your feet the axe is swung at (grip.js: lower or higher than these the arms do not go)
 export const UP = { tree: 1.45, stone: 1.0, site: 1.0, berries: 1.0 }, BLOW = { low: 0.4, high: 1.2 };
@@ -48,7 +50,7 @@ const BARK = [0.34, 0.25, 0.16], WOOD = [0.8, 0.62, 0.4], GREY = [0.62, 0.6, 0.5
 // (A PLACE WHERE ORE IS DUG, kind 'site', is ore.js's: it comes by `more`, without `use`, and says what it is itself: { word, gives, face(b, y) as a boulder's, high, blow(edge, how far through), dug(job), asks(question) }.
 // Everything else of the work, the question, the ring, where you stand, the pick and your partner, is the boulder's)
 export function makeGather({ scene, camera, canvas, input, me, partner, view, ways, carry, sounds, isle, centre, player, math = true, floor, begun = [], saved = () => {} }) {
-  const front = new THREE.Scene(), ask = makeAsk(front), bend = makeBend(me, floor), V = new THREE.Vector3(), E = new THREE.Vector3(), key = () => (input.touch ? 'Tap' : 'E');
+  const front = new THREE.Scene(), ask = counting(makeAsk(front), { player, saved: () => saved() }) /* (every answer on it counts in the shared levels) */, bend = makeBend(me, floor), V = new THREE.Vector3(), E = new THREE.Vector3(), key = () => (input.touch ? 'Tap' : 'E');
   let arms = makeArms(me.c), grip = carry.grip;      // (another body while the slides are still up: G.recast)
   const dealt = new Map(), paid = new Map(), felled = [], bites = []; let J = null, near = null, looked = 0, held = false, finger = null, ringOver = 0, sizes = { W: 1, H: 1 }, wayOut = null, seed = 1; try { fix(player); } catch (e) { console.warn('the math levels could not be read', e); }
   for (const { id, ...q } of begun) paid.set(id, q);          // (what you had begun when the page was left: its question is answered, and so many blows are in it)
@@ -74,7 +76,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   const things = { list: [] }; const what = { tree: 'wood', stone: 'rock', berries: 'berries' }, gives = (t) => t.gives || what[t.kind], wayOf = (t) => WAYS[toolFor(t)] || WAYS.axe, full = (id) => carry.fits(id, 1) === 0;
   function signOf(t) {
     if (!t) return null; const touch = input.touch, S = { key: key(), text: '', dull: false, up: 0, aside: 12, at: null };
-    if (t.use) { S.beast = t.beast; return by(t).sign(t, S); }
+    if (t.use) { S.beast = t.beast; const s = by(t).sign(t, S); if (s && !s.at) s.at = E.set(t.x, (t.y ?? floor(t.x, t.z)) + 0.9, t.z).clone(); /* (a part that does not say where: over the thing itself. With none, signs.js stopped every frame) */ return s; }
     if (t.kind === 'left' || t.kind === 'heap') { const id = t.kind === 'left' ? t.f.id2 : t.p.id; S.text = full(id) ? FULL : 'Pick up the ' + (ITEMS[id]?.name || id).toLowerCase(); const s = side(t); S.at = E.set(s[0], floor(s[0], s[1]) + 0.55, s[1]).clone(); return S; }
     if (t.kind === 'water') { S.text = WORD.water; S.at = E.set(t.x, t.level + 0.5, t.z).clone(); return S; }
     const kind = toolFor(t), axe = kind && bestTool(carry.inv, kind); S.text = t.word || WORD[t.kind]; if (tooThick(t, axe)) { S.text = BETTER; S.dull = true; } else if (full(gives(t))) { S.text = FULL; } else if (kind && !axe) { S.text = 'No ' + kind; S.dull = true; } else if (!G.math) { if (touch) S.key = 'Hold'; else S.text = 'Hold to ' + S.text.toLowerCase(); }
@@ -123,7 +125,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     J = { t, state: 'come', auto: G.math, time: 0, done: 0, into: 0, wait: REST, seed: seed++ }; if (t.kind === 'berries') J.to = toBush(t); else { J.T = again(t) || standFor_(t); J.to = J.T.spot; }
     const p = paid.get(t.id), foot = at(t, 0); J.foot = foot;
     if (G.math && !p) {
-      let q = dealt.get(t.id); if (!q) { q = deal(player, t.kind === 'site' ? 'ore' : t.kind, { rand: Math.random }); if (t.asks) q = t.asks(q); } dealt.set(t.id, q); J.state = 'ask'; J.q = q; J.wide = t.r; still(true); play('card opens');
+      let q = dealt.get(t.id); if (!q) { bring(player, t.kind === 'site' ? 'ore' : t.kind); q = deal(player, t.kind === 'site' ? 'ore' : t.kind, { rand: Math.random }); if (t.asks) q = t.asks(q); } dealt.set(t.id, q); J.state = 'ask'; J.q = q; J.wide = t.r; still(true); play('card opens');
       ask.open({ at: foot, up: UP[t.kind], wide: J.wide, who: () => (view.own ? null : me.pos), to: { x: J.to[0], z: J.to[1] }, q, pick: (i, how) => { answer(player, q, i, { ms: how.ms, helped: how.helped, now: Date.now() }); saved(); play(how.right ? 'right' : 'wrong'); }, left: () => { still(false); play('card shuts'); if (J && J.q === q) J = null; },
         done: () => { still(false); play('card shuts'); if (!J || J.q !== q) return; dealt.delete(t.id); paid.set(t.id, { swings: q.chops ? swingsFor(q.chops) : null, chops: q.chops, done: 0 }); go(); } });
     } else go();
@@ -225,9 +227,9 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   function lying(dt) {
     let p = null, far = 9; for (const q of carry.ground.list) { const d = Math.hypot(q.x - me.pos.x, q.z - me.pos.z); if (d < far) { far = d; p = q; } }
     // (eggs.js: a baby of yours at your heels is seen among them as well)
-    for (const m of G.more) { const q = m.lies?.(), d = q && q.y > -1e5 ? Math.hypot(q.x - me.pos.x, q.z - me.pos.z) : 99; if (d < far) { far = d; p = q; } }
+    for (const m of G.more) { const q = m.lies?.(), d = q && q.y > -1e5 ? Math.hypot(q.x - me.pos.x, q.z - me.pos.z) : 99; if (d < far || (q?.first && d < 13)) { far = q.first ? -1 : d; p = q; } }          // (first: your partner, hurt, danger.js: before anything that only lies there)
     if (p === lie.p) lie.k = p ? Math.min(1, lie.k + dt * 2.5) : 0; else if ((lie.k -= dt * 4) <= 0) { lie.k = 0; lie.p = p; }
-    const q = lie.p, F = L()?.plants?.flora; if (F?.setLies) { if (q) F.setLies(q.x - camera.position.x, q.y + 0.15 - camera.position.y, q.z - camera.position.z, 0.75 * ease(lie.k)); else F.setLies(0, 0, 0, 0); }
+    const q = lie.p, F = L()?.plants?.flora; if (F?.setLies) { if (q) F.setLies(q.x - camera.position.x, q.y + 0.15 - camera.position.y, q.z - camera.position.z, (q.wide || 0.75) * ease(lie.k)); else F.setLies(0, 0, 0, 0); }
   }
   // a tree you have begun wears its notch whenever you are near it, also after the page was closed or you were far off
   function open() {

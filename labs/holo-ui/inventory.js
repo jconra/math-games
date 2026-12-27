@@ -4,7 +4,7 @@
 // the same parts stacked in one panel. The crate is this lab's; your own serves this lab and the game (mathozoic-island/). What both take is
 // `A`, what the page hands its parts; your own reads of it:
 //   front (a scene drawn over the world), camera, H, t, drift, inv (logic.js store), vital { health, drink, food }
-//   people.inHand (a tool's id or null), people.figure() (figure.js), wristAt(v) (where the light rises from), row() (the ids behind the keys 1 to 5)
+//   people.inHand (a tool's id or null), people.figure() (figure.js), people.wears() (what you have on, two words; left out: field clothes), wristAt(v) (where the light rises from), row() (the ids behind the keys 1 to 5)
 //   pick(id) (a tool taken in hand or put away), changed() (what is carried has changed), drop(id, n), go(tab) (a tab pressed)
 //   touch (a thumb presses it: Use and Drop are drawn thumb high)
 //   and, where a page has its own: tabs ([[id, word], ...]; one alone is only a title), gives ({ id: how much one feeds or waters you }),
@@ -117,7 +117,7 @@ export function makeInventory(A) {
     const list = [], T = tall, fx = x + (T ? 60 : 88), by = y + (T ? 196 : 352); if (!T) { drawFrame(g, x, y, w, h, { cut: [22, 10, 10, 22], steps: { top: [[60, 150, 6]], left: [[90, 210, 6]], bottom: [[-110, -20, 6]] }, lit: ['left0', 'bottom0'] }); write(g, 'You', x + 20, y + 34, 13, { colour: INK.hot }); }
     g.save(); for (const [r, a] of [[T ? 52 : 74, 0.9], [T ? 42 : 60, 0.5], [T ? 28 : 40, 0.3]]) { g.globalAlpha = a; g.beginPath(); g.ellipse(fx, by, r, r * 0.22, 0, 0, 7); glow(g, a > 0.8 ? 1.5 : 0.9, INK.line, 1); } g.restore();
     const call = (a, b, c, l1, l2) => { g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineTo(...c); g.save(); g.globalAlpha *= 0.8; glow(g, 0.9, INK.line, 0.5); g.restore(); g.beginPath(); g.arc(a[0], a[1], 2, 0, 7); g.fillStyle = INK.hot; g.fill(); write(g, l1, c[0], c[1] - 7, T ? 8 : 9, { align: 'right', colour: INK.soft }); write(g, l2, c[0], c[1] + (T ? 13 : 15), T ? 9 : 10.5, { align: 'right', colour: INK.text }); };
-    const rx = x + w - (T ? 8 : 18); if (T) { call([fx + 12, y + 74], [fx + 26, y + 60], [rx, y + 60], 'Wearing', 'Field clothes'); } else { call([fx + 24, y + 128], [fx + 44, y + 108], [rx, y + 108], 'Wearing', 'Field clothes'); }
+    const rx = x + w - (T ? 8 : 18); if (T) { call([fx + 12, y + 74], [fx + 26, y + 60], [rx, y + 60], 'Wearing', A.people.wears?.() || 'Field clothes'); } else { call([fx + 24, y + 128], [fx + 44, y + 108], [rx, y + 108], 'Wearing', A.people.wears?.() || 'Field clothes'); }
     const S = T ? 50 : 66, sx = rx - S, sy = y + (T ? 104 : 208), id = A.people.inHand; drawSlot(g, sx, sy, S, id ? 'on' : 'empty'); write(g, 'In hand', rx, sy - 8, T ? 8 : 9, { align: 'right', colour: INK.soft }); if (id) { list.push({ key: 'hand', id, x: sx + S / 2, y: sy + S * 0.47, size: S * 0.86, hot: true }); write(g, ITEMS[id].name, rx, sy + S + (T ? 15 : 18), T ? 9 : 10.5, { align: 'right', colour: INK.text }); } else write(g, 'Nothing', rx, sy + S + 16, T ? 9 : 10.5, { align: 'right', colour: INK.soft });
     if (!T) vitalsDown(g, x + 20, y + h - 40, w - 40); return list;
   }

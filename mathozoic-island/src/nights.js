@@ -4,7 +4,7 @@
 //     from, to   hours counted from that day's midnight: 21 is nine in the evening, 25.5 half past one in the night        n   how many
 //   nowOf(seed, day, hour, scare, o)     the night it is just now (after midnight it is still the day before's), with `on`: it is that time, `soon`: within `ahead` hours of it, `over`
 // Friendly has only quiet nights: it is the first line, and nothing after it is asked.
-import { DANGER } from './rules_danger.js?v=1';
+import { DANGER } from './rules_danger.js?v=3';
 const N = DANGER.nights, dice = (seed, day, k) => { let h = (Math.imul((seed >>> 0) + 1, 2654435761) ^ Math.imul(day + 3, 1597334677) ^ Math.imul(k + 5, 374761393)) >>> 0; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0; h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }, mix = ([a, b], t) => a + (b - a) * t;
 const pack = (seed, day, scare) => dice(seed, day, 1) < (N.raptors[scare] || 0);
 export function nightOf(seed, day, scare, { storm = () => null } = {}) {

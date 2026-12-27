@@ -6,9 +6,9 @@ import { Maker, T, CELL as C, modelOf } from '../../labs/holo-ui/items.js?v=5';
 import { ITEMS } from '../../labs/holo-ui/logic.js?v=8';
 import { makeFire } from '../../shared/fire/fire.js';
 import { real, worn } from './kinds.js?v=2';
-import { FIRES } from './quality.js?v=14';
-import { DEFENCE } from './rules_defence.js?v=1';
-import { BUILDINGS } from './rules_things.js?v=4';
+import { FIRES } from './quality.js?v=15';
+import { DEFENCE } from './rules_defence.js?v=2';
+import { BUILDINGS } from './rules_things.js?v=5';
 
 const F = DEFENCE.fire, V = new THREE.Vector3(), TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // (the kinds' one material in another tone: a copy of it keeps the way it reads its picture)
@@ -43,7 +43,7 @@ export function makeCampfire(D) {
   function begins(b, obj) {
     const d = b.data; if (d.w == null) { d.w = F.laid; d.on = 0; } const f = b.fire = makeFire({ width: 0.72, logs: 5, lay: 'tent', lean: 30, thick: 1.15, hot: 1.15, flames: 1.15, sparks: 0.5, quality: FIRES.value, state: d.on ? 'burning' : 'cold', seed: b.obj ? 3 + (+b.id.slice(1) || 1) : 3, patch: false }); f.group.position.y = 0.02; obj.add(f.group); b.k = d.on ? 1 : 0; b.lit = !!d.on; b.t = Math.random() * 9;
   }
-  const crackle = (b) => sounds.keep?.(b.id + 'fire', 'smelter burns', { at: b.to(0, 0.3, 0), k: 0.55 * b.k });
+  const crackle = (b) => sounds.keep?.(b.id + 'fire', 'campfire burns', { at: b.to(0, 0.3, 0), k: b.k });
   function step1(b, dt) {
     const d = b.data; b.t += dt; if (d.on) { d.w -= D.hours; if (d.w <= 0) { d.w = 0; d.on = 0; S.saved(); } } if (!!d.on !== b.lit) { b.lit = !!d.on; if (b.lit) b.fire.set('burning', { catch: 5 }); else b.fire.douse(); }
     b.k = clamp(b.k + (d.on ? dt / 4 : -dt / 18)); b.fire.update(camera); if (b.k > 0.01) crackle(b);

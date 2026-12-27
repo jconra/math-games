@@ -10,21 +10,20 @@
 //   WHERE THERE IS ROOM to kneel: stand(), below. Level enough under you and under the parts, nothing standing there, no water, clear of the lab's walls; else a step or two off
 //   AN ANIMAL big enough to knock you over, coming near, ends the kneeling: the parts are back in the pack (rules.js make.animal)
 import * as THREE from 'three';
-import { makeMaking, AN, nameOf } from '../../labs/holo-ui/make.js?v=6';
+import { makeMaking, AN, nameOf } from '../../labs/holo-ui/make.js?v=7';
 import { Assembly, pieceGeo } from '../../labs/holo-ui/things.js?v=4';
 import { modelOf } from '../../labs/holo-ui/items.js?v=5';
 import { SETS, units, there } from '../../labs/holo-ui/recipes.js?v=3';
 import { ITEMS, count, bestTool } from '../../labs/holo-ui/logic.js?v=8';
 import { askHis } from '../../labs/holo-ui/histools.js?v=1';
 import { STAND } from '../../pi-nebula/src/player.js';
-import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
-import { levelHere } from '../../mathwood-valley/src/levels/model.js';
+import { stepOf } from './step.js?v=1';
 import { RULES } from './rules.js?v=10';
-import { CHOSEN, LOOSE, next, wants, goesIn, back } from './parts.js?v=4';
-import { roomFor } from './stops.js?v=10';
-import { watchFrom } from './reach.js?v=11';
+import { CHOSEN, LOOSE, next, wants, goesIn, back } from './parts.js?v=5';
+import { roomFor } from './stops.js?v=11';
+import { watchFrom } from './reach.js?v=12';
 import { makeSum } from './makesum.js?v=4';
-import { makePicking, figureOf } from './loose.js?v=4';
+import { makePicking, figureOf } from './loose.js?v=5';
 import { lieMaterial } from './lie.js?v=3';
 
 const R = RULES.make, FULL = 'Full: drop something first', TAB = ['tab:make', 'Make'], NONE = { x: 0, y: 0, mag: 0 }, SETTLE = 0.24, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (k) => k * k * (3 - 2 * k);
@@ -33,7 +32,7 @@ const FEET = [[0.155, 0.3], [-0.11, -0.4]], PARTS = [[-0.27, 0.36], [-0.02, 0.57
 
 export async function makeCraft({ scene, camera, renderer, canvas, input, me, partner, view, ways, carry, gather, sounds, isle, player, floor, lab, may, saved = () => {} }) {
   const front = new THREE.Scene(), hud = new THREE.Scene(), ask = gather.ask, way = CHOSEN.way, pack = carry.inv, V = new THREE.Vector3(), play = (name, at) => sounds.play(name, at ? { at: at.clone ? at.clone() : at } : {});
-  const grade = () => { try { const id = levelHere(player, 'island-tree'); return PLACE_OF.tree.levels.find((l) => l.id === id)?.grade ?? 0; } catch (_) { return 0; } }, sum = makeSum({ grade });
+  const grade = () => { try { return stepOf(player); } catch (_) { return 0; } }, sum = makeSum({ grade });
   let goal = null, sign = null, held = false, finger = null, pushT = 0, linger = 0, was = null, soon = null, soonId = null, looked = 0, said = '', left = false, told = false, last = null; const FIRST = ['axe', 'pick', 'spear'], heardOf = new Set();
   // (what is put by while you kneel, for the save: the tool that was in your hand, and that you were looking through your own eyes)
   const put = { own: false, get hand() { return left && was && !carry.hand && count(pack, was) ? was : null; } };
@@ -98,7 +97,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   function shut() { goal = null; K.close(); }
 
   // ── a tree while you carry no axe, a boulder or a place to dig while you carry no pick ──
-  const NEEDS = (t) => (t.kind === 'tree' ? 'axe' : 'pick');
+  const NEEDS = (t) => t.needs || (t.kind === 'tree' ? 'axe' : 'pick');          // (t.needs: another tool, for a thing of somebody else's: the spear for fish, fish.js)
   gather.bare = {
     sign(t, S) { const id = NEEDS(t), n = next(pack, CHOSEN.set, id), made = n.make && goesIn(pack, n.make); if (n.make) { S.text = made ? 'Make ' + AN(nameOf(n.make)) : FULL; S.dull = false; S.key = input.touch ? 'Tap' : 'E'; } else { S.dull = true; S.key = input.touch ? 'Tap' : 'E'; S.text = 'Needs ' + AN(nameOf(id)) + (CHOSEN.tells === 'A' ? (carry.A.W < 560 ? '\n' : ': ') + wants(pack, CHOSEN.set, id) : ''); } },
     use(t) { const n = next(pack, CHOSEN.set, NEEDS(t)); if (!n.make) return; if (!goesIn(pack, n.make)) { carry.room(); return; } start(n.make); },
