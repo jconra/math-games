@@ -1,5 +1,5 @@
 // THE ICON BOARD: all ten things side by side, each a wireframe at rest. Point at one and it answers as it does in a slot.
-import { Panel } from './holo.js?v=7';
+import { Panel } from './holo.js?v=8';
 import { drawFrame, drawSlot, INK } from './frame.js?v=1';
 import { write } from './type.js?v=3';
 import { TEN, ITEMS } from './logic.js?v=9';

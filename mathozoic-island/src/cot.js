@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { makeShade } from './light.js?v=3';
-import { DANGER } from './rules_danger.js?v=5';
+import { DANGER } from './rules_danger.js?v=6';
 
 const load = async (name) => { const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder); return (await L.loadAsync(new URL(`../assets/danger/${name}.glb`, import.meta.url).href)).scene; };
 export async function makeCot(G) {

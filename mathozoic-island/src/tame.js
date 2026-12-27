@@ -6,8 +6,8 @@
 // THE HAND held out is `arm` below (pi-nebula's setHold, as labs/dino/trytame.js has it); through your own eyes your arms are drawn for it (gather.js: `arms`).
 import * as THREE from 'three';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=9';
-import { makePrompt } from '../../labs/holo-ui/prompt.js?v=7';
-import { makeOver } from '../../labs/holo-ui/over.js?v=7';
+import { makePrompt } from '../../labs/holo-ui/prompt.js?v=8';
+import { makeOver } from '../../labs/holo-ui/over.js?v=8';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { ask as sumOf, factsOf, FITS, LADDER } from '../../labs/dino/feedsum.js?v=2';
 import { standAt, wayRound, lengthOf } from './offer.js?v=1';
@@ -15,7 +15,7 @@ import { roomFor } from './stops.js?v=13';
 import { pockets } from './pens.js?v=2';
 import { makeMount } from './mount.js?v=10';
 import { makeBeastPack } from './beastpack.js?v=8';
-import { makeAnimalsPage } from './tamepage.js?v=10';
+import { makeAnimalsPage } from './tamepage.js?v=11';
 import { makeHunter } from './hunter.js?v=4';
 import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=2';
 import { TAME, HUNTER, moreMeals, handfulsLeft } from './rules_tame.js?v=7';

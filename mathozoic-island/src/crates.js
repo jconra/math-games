@@ -5,7 +5,7 @@
 //   S.crate.guest(c)   the same page for a store that is no crate's: an animal's pack (beastpack.js). c: { b, box } as a crate's, and guest: true, reach (metres), name(), changed()
 //   in the save: b.data.box [[id, n], ...]
 import * as THREE from 'three';
-import { makeCratePage } from './cratepage.js?v=5';
+import { makeCratePage } from './cratepage.js?v=6';
 import { store, weight, count } from '../../labs/holo-ui/logic.js?v=9';
 import { ITEMS } from './goods.js?v=7';
 import { KINDS } from './kinds.js?v=5';

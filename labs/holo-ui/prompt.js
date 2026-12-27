@@ -6,7 +6,7 @@
 //                                     just now, it only tells you something, so no key is drawn: a key is shown only where it does something
 //   Q.hang(camera, at, up, H, aside)  each frame: up metres over the point `at`, on a screen H pixels high, `aside` pixels to its right
 import * as THREE from 'three';
-import { Panel, keepIn } from './holo.js?v=7';
+import { Panel, keepIn } from './holo.js?v=8';
 import { drawFrame, outline, glow, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=3';
 

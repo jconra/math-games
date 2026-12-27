@@ -5,10 +5,10 @@
 // (powersum.js ask), never the same twice in a day; with it off, or when all of today's are asked, it is just the switch.
 // YOU STAND at the desk and see it through your own eyes while it is up, whatever your view was, and get your view back after. A step away puts it down, as Esc and its X do.
 import * as THREE from 'three';
-import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=7';
+import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=8';
 import { drawFrame, drawButton, glow, outline, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, wrap as lines } from '../../labs/holo-ui/type.js?v=3';
-import { lowOf, lowWords, SMALL } from '../../labs/holo-ui/low.js?v=3';
+import { lowOf, lowWords, SMALL } from '../../labs/holo-ui/low.js?v=4';
 import { lamp } from './powerpics.js?v=4';
 import { ask as askOf, alike, comma, inWatts, shown, needs } from './powersum.js?v=4';
 import { POWER } from './rules_power.js?v=1';

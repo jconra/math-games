@@ -13,7 +13,7 @@ import { makeWire } from './wire.js?v=8';
 import { makeSwitchOn } from './switchon.js?v=1';
 import { makeLookout } from './lookout.js?v=8';
 import { makeTurrets } from './turret.js?v=7';
-import { makeTorch } from './torch.js?v=3';
+import { makeTorch } from './torch.js?v=4';
 import { makeShutIn } from './shutin.js?v=1';
 
 export async function make(G) {

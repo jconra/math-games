@@ -10,7 +10,7 @@
 //   G.lift(p)   take it    G.update(dt, camera)     G.list: [{ id, x, z, state: 'lying' | 'going' | 'gone' }]
 import * as THREE from 'three';
 import { modelOf, solidMaterial, ItemView } from './items.js?v=6';
-import { LIGHT, HU } from './holo.js?v=7';
+import { LIGHT, HU } from './holo.js?v=8';
 import { heightAt } from './stage.js?v=8';
 import { room } from './logic.js?v=9';
 import { LOOSE } from './spots.js?v=1';

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { loadCrew, makeCrew } from '../../pi-nebula/kit/crew.js';
 import { addMoves } from '../../pi-nebula/src/moves.js';
-import { figureOf, toolMesh } from './figure.js?v=5';
+import { figureOf, toolMesh } from './figure.js?v=6';
 import { heightAt, SPOT } from './stage.js?v=8';
 import { Grip } from './grip.js?v=7';
 import { besideOf } from './swing.js?v=3';

@@ -19,7 +19,7 @@
 import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { ITEMS, bestTool, swingsFor } from '../../labs/holo-ui/logic.js?v=9';
-import { makeAsk } from '../../labs/holo-ui/ask.js?v=9';
+import { makeAsk } from '../../labs/holo-ui/ask.js?v=10';
 import { besideOf, quicken, CUT, WAYS } from '../../labs/holo-ui/swing.js?v=3';
 import { piecesOf } from '../../labs/dino/boulders.js?v=8';
 import { shapes as stones } from '../../labs/dino/rock.js?v=3';
@@ -28,7 +28,7 @@ import { TRUNK_SHARE } from '../../labs/dino/jungle.js?v=10';
 import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js?v=2';
 import { askBush } from './berrysum.js?v=3';
 import { RULES } from './rules.js?v=12';
-import { GOES } from './carry.js?v=17';
+import { GOES } from './carry.js?v=18';
 import { turnTo } from './people.js?v=14';
 import { heardTree, heardStone } from './sounds.js?v=18';
 import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, swingsWith, tooThick, axeAt, restOf, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=14';
