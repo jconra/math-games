@@ -67,8 +67,9 @@ export function makeWatcher() {
 // most they walk, metres a second, to be out of your path when they are before you in it; clear: how near you a way may come that is taken
 // only where nobody is passed (to the door after the flash): more than the arm's length the two of you keep of each other anyway (stops.js
 // OUT.apart, 0.84 m), so that a way they take is one they can walk. In that narrow room there is seldom one while you stand in the middle of
-// it, and then they let you go first
-export const INSIDE = { apart: 0.9, crowds: 0.75, passes: [0.6, 0.36], eyes: 0.45, far: 2.2, crowd: 0.5, again: 0.5, stuck: 1.1, speed: 1.3, ease: 0.9, ms: 3, squeeze: 0.1, slows: 0.5, sees: 0.5, reach: 1.2, hurry: 2.2, clear: 0.95 };
+// it, and then they let you go first; waits: but stand still so many seconds and (A.by, main.js) they go by you as near as the first of
+// `passes`, so that somebody shows you where the door is
+export const INSIDE = { apart: 0.9, crowds: 0.75, passes: [0.6, 0.36], eyes: 0.45, far: 2.2, crowd: 0.5, again: 0.5, stuck: 1.1, speed: 1.3, ease: 0.9, ms: 3, squeeze: 0.1, slows: 0.5, sees: 0.5, reach: 1.2, hurry: 2.2, clear: 0.95, waits: 4 };
 const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 // (how far a point is from the stretch you are on: from where you are to where you will be, `to`)
 const off2 = (q, a, b) => { const vx = b[0] - a[0], vz = b[1] - a[1], L = vx * vx + vz * vz, t = L > 1e-9 ? Math.max(0, Math.min(1, ((q[0] - a[0]) * vx + (q[1] - a[1]) * vz) / L)) : 0; return Math.hypot(q[0] - a[0] - vx * t, q[1] - a[1] - vz * t); };
@@ -85,7 +86,7 @@ export function wayAhead(me, W, i, you, off, to = you) {
 // take keeps that far from you, the stretch it sets out on too, or at least goes no nearer you than they stand now: a way that would is no
 // way, and with one that has come to (you have moved) they stand rather than walk on into you)
 export function makeInside({ spots, path, passes = INSIDE.passes, keeps = false }) {
-  const A = { done: false, spot: null, way: null, i: 0, best: Infinity, held: 0, near: 0, wait: 0, seek: null, was: null, vel: [0, 0], off: 0, gives: false };
+  const A = { done: false, spot: null, way: null, i: 0, best: Infinity, held: 0, near: 0, wait: 0, seek: null, was: null, vel: [0, 0], off: 0, gives: false, by: false };
   const worth = (s, me, you, look) => {                    // (how good a place is: less is better; null: not to be stood in)
     const d = len(s, you); if (d < INSIDE.apart) return null; const a = Math.atan2(s[0] - you[0], s[1] - you[1]), off = Math.abs(Math.atan2(Math.sin(a - look), Math.cos(a - look)));
     return len(s, me) + (off < INSIDE.eyes && d < INSIDE.far ? 4 * (1 - off / INSIDE.eyes) + 1 : 0);
@@ -94,7 +95,7 @@ export function makeInside({ spots, path, passes = INSIDE.passes, keeps = false 
   // takes long to be sure of)
   const choose = (me, you, look, tight) => {
     if (A.seek && A.seek.tight !== tight) A.seek = null;
-    if (!A.seek) { const by = spots.map((s) => [worth(s, me, you, look), s]).filter((q) => q[0] != null).sort((a, b) => a[0] - b[0]); A.seek = { k: 0, plan: null, tight, list: (tight ? passes.slice(1) : passes).flatMap((off) => by.map(([, s]) => [off, s])) }; }
+    if (!A.seek) { const by = spots.map((s) => [worth(s, me, you, look), s]).filter((q) => q[0] != null).sort((a, b) => a[0] - b[0]); A.seek = { k: 0, plan: null, tight, list: (tight ? passes.slice(1) : A.by ? [...passes, INSIDE.passes[0]] : passes).flatMap((off) => by.map(([, s]) => [off, s])) }; }
     const S = A.seek; for (; S.k < S.list.length; S.k++, S.plan = null) {
       const [off, s] = S.list[S.k]; let w = [s]; if (len(s, me) >= 0.12) { S.plan ||= path(me, s, you, off); w = S.plan; if (w && w.step) { if (!w.step(INSIDE.ms)) return null; w = w.way; } }
       if (keeps && w && w.length) { const R = wayAhead(me, w, 0, you, off); if (R.least < Math.min(off, R.here) - 0.02) w = null; }

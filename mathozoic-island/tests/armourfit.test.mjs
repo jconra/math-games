@@ -17,6 +17,13 @@ test('the kilt: walking, its plates hang; sitting, those before and beside a thi
   pose(B, 'Sit_Listen', 1.5); for (const p of D.plates) { if (p.back) continue; const s = 'LR'[p.leg], leg = (s) => c.bones['LowerLeg' + s].getWorldPosition(new T.Vector3()).sub(c.bones['UpperLeg' + s].getWorldPosition(new T.Vector3())).normalize(); if (p.lap) t.copy(leg('L')).add(leg('R')).normalize(); else t.copy(leg(s)); assert.ok(downOf(p).dot(t) > 0.9, p.name + ' lies ' + d.dot(t)); assert.ok(d.y < 0.35, p.name + ' stands up ' + d.y); }
   D.wear([]);
 });
+// (2026-12-27: bent over the incubator on straight legs, the plates behind went in under you as if you sat, and your trousers showed)
+test('bent over something, legs straight, the plates behind stay on the seat', { skip }, async () => {
+  const B = await body(), { T, c, D } = B, q = new T.Quaternion(), hips = c.bones.Hips, d = new T.Vector3(); D.wear(['kilt']); c.play('Stand_Listen', { fade: 0 }); c.update(1 / 30); const at = hips.quaternion.clone(), legs = ['L', 'R'].map((s) => c.bones['UpperLeg' + s]), was = legs.map((b) => b.getWorldQuaternion(new T.Quaternion()));
+  for (const lean of [0.4, 0.8, 1.1]) { hips.quaternion.copy(at); c.root.updateMatrixWorld(true); hips.quaternion.multiply(q.setFromAxisAngle(d.set(1, 0, 0).applyQuaternion(hips.getWorldQuaternion(new T.Quaternion()).invert()), lean)); c.root.updateMatrixWorld(true); legs.forEach((b, i) => { b.parent.getWorldQuaternion(q).invert(); b.quaternion.copy(q.multiply(was[i])); }); c.root.updateMatrixWorld(true); for (let i = 0; i < 45; i++) D.step(1 / 30);
+    for (const p of D.plates) if (p.back) assert.ok(p.a > -0.1, `${p.name} at ${lean}: turned in by ${p.a.toFixed(2)}`); }
+  pose(B, 'Sit_Listen', 1.5); for (const p of D.plates) if (p.back) assert.ok(p.a < -0.9, `sat down ${p.name} is under you: ${p.a.toFixed(2)}`); D.wear([]);
+});
 test('got ready a slice at a time it is the same as at once, and nothing is left to do when it is put on', { skip }, async () => { const { D } = await body(); let n = 0; for (const _ of D.readying(['helmet', 'chest', 'bracers', 'kilt'])) n++; assert.ok(n > 3); const t = performance.now(); D.wear(['helmet', 'chest', 'bracers', 'kilt']); assert.ok(performance.now() - t < 60); assert.equal(D.on.size, 4); D.wear([]); assert.equal(D.on.size, 0); });
 // (bodies of their own, without the sway of moves.js: that is random, and one run of it says nothing. As it was, over 0.1 and kick 3: 0.087 and 0.117)
 test('running, the plates lie on a lifted thigh: they do not fly off past it', { skip }, async () => {

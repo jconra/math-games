@@ -132,20 +132,21 @@ export function dressing(c, A, { light = () => {} } = {}) {
   }
 
   // ── how the kilt hangs ── each plate falls toward straight down, swings a little, and is never where a leg is
-  let wall = 0; const H = M(), Hi = M(), down = V(), A0 = [V(), V()], B0 = [V(), V()], w = V(), pt = V(), seg = V(), up2 = [0, 0], dn = V(), UP = V().set(0, 1, 0), b0 = M(), b1 = M(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), XY = [V().set(1, 0, 0), V().set(-1, 0, 0), V().set(0, 0, 1)], Qt = () => new THREE.Quaternion(), leg2 = [Qt(), Qt()], lap = Qt(), rest2 = ['L', 'R'].map((s) => pos('LowerLeg' + s).sub(pos('UpperLeg' + s)).normalize()); let p0 = false;
+  let wall = 0; const H = M(), Hi = M(), down = V(), A0 = [V(), V()], B0 = [V(), V()], w = V(), pt = V(), seg = V(), up2 = [0, 0], stoop = [0, 0], lifted = (cos) => { const u = Math.max(0, Math.min(1, (Math.acos(Math.max(-1, Math.min(1, cos))) - HANG.lifted[0]) / (HANG.lifted[1] - HANG.lifted[0]))); return u * u * (3 - 2 * u); }, dn = V(), UP = V().set(0, 1, 0), b0 = M(), b1 = M(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), XY = [V().set(1, 0, 0), V().set(-1, 0, 0), V().set(0, 0, 1)], Qt = () => new THREE.Quaternion(), leg2 = [Qt(), Qt()], lap = Qt(), rest2 = ['L', 'R'].map((s) => pos('LowerLeg' + s).sub(pos('UpperLeg' + s)).normalize()); let p0 = false;
   function step(dt, now = false) {
     if (!on.has('kilt')) return; wall = Math.max(0, Math.min(1, c.walls || 0)); const hips = at.Hips.b; hips.updateWorldMatrix(true, false); H.multiplyMatrices(hips.matrixWorld, made.kilt[0].userData.hips.matrix); Hi.copy(H).invert(); down.set(0, -1, 0).transformDirection(Hi); if (!p0) { p0 = true; near(); }
     ['L', 'R'].forEach((s, i) => { const u = at['UpperLeg' + s].b, l = at['LowerLeg' + s].b; u.updateWorldMatrix(true, false); l.updateWorldMatrix(true, false); A0[i].setFromMatrixPosition(u.matrixWorld).applyMatrix4(Hi); B0[i].setFromMatrixPosition(l.matrixWorld).applyMatrix4(Hi); });
     // (how upright the hips are: lying on your back the plates behind lie flat, they don't fall through the bed)
     const upright = Math.max(0, Math.min(1, (-down.y - 0.35) / 0.4));
-    // (sat down, or astride an animal: the plates before and beside a thigh lie along it, wherever it points, and those behind are under you. up2: how far each thigh is lifted, 0 to 1)
-    for (let i = 0; i < 2; i++) { seg.copy(B0[i]).sub(A0[i]).normalize(); const u = Math.max(0, Math.min(1, (Math.acos(Math.max(-1, Math.min(1, -seg.y))) - HANG.lifted[0]) / (HANG.lifted[1] - HANG.lifted[0]))); up2[i] = seg.z > -0.2 ? u * u * (3 - 2 * u) : 0; leg2[i].setFromUnitVectors(rest2[i], seg); } const sits = Math.min(up2[0], up2[1]); lap.slerpQuaternions(leg2[0], leg2[1], 0.5);
+    // (sat down, or astride an animal: the plates before and beside a thigh lie along it, wherever it points, and those behind are under you. up2: how far each thigh is lifted, 0 to 1; stoop: the same, but nothing while it still hangs straight down: bent over
+    // something you stand on straight legs, only your hips are tipped, and the plates behind stay on your seat)
+    for (let i = 0; i < 2; i++) { seg.copy(B0[i]).sub(A0[i]).normalize(); up2[i] = seg.z > -0.2 ? lifted(-seg.y) : 0; stoop[i] = Math.min(up2[i], lifted(seg.dot(down))); leg2[i].setFromUnitVectors(rest2[i], seg); } const sits = Math.min(up2[0], up2[1]), seat = Math.min(stoop[0], stoop[1]); lap.slerpQuaternions(leg2[0], leg2[1], 0.5);
     for (const p of plates) {
-      const lean = Math.atan2(down.dot(p.out), Math.max(0.2, -down.y)); let to = Math.max(-0.03, Math.min(1, lean * HANG.follows * upright)); if (p.back && sits > 0) to = to + (-1.15 - to) * sits;
+      const lean = Math.atan2(down.dot(p.out), Math.max(0.2, -down.y)); let to = Math.max(-0.03, Math.min(1, lean * HANG.follows * upright)); if (p.back && seat > 0) to = to + (-1.15 - to) * seat;
       // (a plate lies along the thigh that lifts it, and never goes past it)
       let up = 0.3; for (let i = 0; i < 2; i++) { seg.copy(B0[i]).sub(A0[i]); up = Math.max(up, Math.atan2(seg.dot(p.out), Math.max(0.02, -seg.y)) + HANG.over); }
       if (now) { p.a = to; p.v = 0; } else for (let t = Math.min(0.1, dt); t > 1e-5; t -= 1 / 90) { const h = Math.min(t, 1 / 90); p.v += (HANG.quick * HANG.quick * (to - p.a) - 2 * HANG.still * HANG.quick * p.v) * h; p.a += p.v * h; }
-      let a = p.back && sits > 0.5 ? p.a : clear(p, p.a, up); if (a > p.a) { if (p.v < 0) p.v = 0; if (!now && dt > 0) p.v = Math.min(HANG.kick, (a - p.a) / dt * 0.25); p.a = a; }
+      let a = p.back && seat > 0.5 ? p.a : clear(p, p.a, up); if (a > p.a) { if (p.v < 0) p.v = 0; if (!now && dt > 0) p.v = Math.min(HANG.kick, (a - p.a) / dt * 0.25); p.a = a; }
       p.b.quaternion.setFromAxisAngle(p.side, -p.a); if (!p.back) { const k = p.lap ? sits : up2[p.leg]; p.b.position.copy(p.at); if (k > 0) { const q = p.lap ? lap : along(p); p.b.quaternion.slerp(q, k); lift(p, q, k); if (!p.lap && wall) p.b.position.x -= Math.sign(p.at.x) * HANG.walled[1] * wall * k; } }
     }
   }

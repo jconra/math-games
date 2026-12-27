@@ -5,6 +5,11 @@ import { kept, left, likes, daysWord, warmth, degrees, lieOf, dampOf, dampOff, p
 const egg = (o = {}) => ({ kind: 'horned', form: 0, sex: 1, warm: 80, gone: 0, turned: 1, ...o });
 test('in your arms it cools down to the air, and no further', () => { assert.equal(warmth(0), 1); assert.equal(warmth(1e6), 0); for (const k of KINDS) { assert.ok(degrees(k, 0) > degrees(k, 100) && degrees(k, 100) > EGG.air); assert.equal(degrees(k, 1e6), EGG.air); assert.ok(degrees(k, 0) < likes(k, 0), k); } });
 test('its days go by with power, and it waits without', () => { const e = egg(); for (let i = 0; i < 4; i++) kept(e, INCUBATOR.day / 4, true); assert.ok(Math.abs(e.gone - 1) < 1e-9); assert.equal(Math.round(e.warm), likes('horned', 1)); kept(e, 9000, false); assert.ok(Math.abs(e.gone - 1) < 1e-9); assert.ok(e.warm < 90 && e.warm >= EGG.air); kept(e, INCUBATOR.day * 30, true); assert.equal(e.gone, EGGS.horned.days); assert.equal(left(e), 0); });
+// (2026-12-27: an egg in the incubator was no older in the morning: only the seconds you were awake for were counted)
+test('a night asleep is part of its days', async () => {
+  const { sleptOn, HOUR } = await import('../src/batch.js?v=6'), { readFileSync } = await import('node:fs'), e = egg(); let was = 21.5; for (let k = 0; k <= 60; k++) { const now = (21.5 + 9 * k / 60) % 24; kept(e, 0.03 + sleptOn(was, now, 0.03), true); was = now; }
+  assert.ok(Math.abs(e.gone - 9 * HOUR / INCUBATOR.day) < 0.002, 'it is ' + e.gone + ' days on'); assert.match(readFileSync(new URL('../src/incubator.js', import.meta.url), 'utf8'), /kept\(e, dt \+ \(S\.slept \|\| 0\)/);
+});
 test('not chosen yet, it is kept from getting cold but does not get on', () => { const e = egg({ sex: null }); kept(e, 5000, true); assert.equal(e.gone, 0); assert.ok(Math.abs(e.warm - (EGGS.horned.likes - INCUBATOR.either)) < 1e-6); });
 test('the warmer is a girl, the cooler a boy', () => { for (const k of KINDS) { assert.ok(likes(k, 1) > likes(k, 0)); assert.equal((likes(k, 1) + likes(k, 0)) / 2, EGGS[k].likes); } });
 test('what it says', () => { assert.equal(daysWord(egg()), 'It hatches in 4 days'); assert.equal(daysWord(egg({ gone: 3 })), 'It hatches in 1 day'); assert.equal(daysWord(egg({ gone: 3.5 })), 'It hatches today'); assert.equal(daysWord(egg({ gone: 4 })), 'It is hatching'); });

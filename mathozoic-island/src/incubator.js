@@ -78,6 +78,6 @@ export function makeIncubator(G, S, E) {
       step(b, dt) { const o = bits(b), e = eggOf(b); if (!o) return; dress(b); const on = power(b); o.k += ((on ? 1 : 0) - o.k) * (1 - Math.exp(-dt * 3)); o.lit.visible = o.k > 0.02; o.lit.children.forEach((q) => { q.material.opacity = (q.isSprite ? 0.85 : 0.5) * o.k; }); if (o.egg) { o.egg.material.emissive?.set('#ff9a3c'); o.egg.material.emissiveIntensity = 0.16 * o.k; o.egg.rotation.y = e.roll || 0; } if (on && Math.hypot(b.x - me.pos.x, b.z - me.pos.z) < 9) sounds.keep?.(b.id, 'incubator hums', { at: b.to(0, 0.4, 0, v).clone() }); },
     },
     // each frame, wherever you are: the eggs in all of them are kept warm, and get on
-    step(dt) { page.step(dt); for (const b of S.all('incubator')) { const e = eggOf(b); if (e && left(e) > 0) kept(e, dt, power(b)); } },
+    step(dt) { page.step(dt); for (const b of S.all('incubator')) { const e = eggOf(b); if (e && left(e) > 0) kept(e, dt + (S.slept || 0) /* (the hours of a night asleep are its own too: stations.js) */, power(b)); } },
   };
 }
