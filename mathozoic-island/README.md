@@ -201,9 +201,9 @@ part is in `rules_tame.js`, most of them stand-ins. It is one of the systems (`s
   running), how many more handfuls, the moment it is yours, its name; "Come" and "Stay" at the one you stand by, with up to two more signs under it (keys F and G: `S.seconds`); the small sign over
   each; one left far behind catches up while nobody sees (never into or out of a yard you are not in)
 - `tamepage.js` "Animals" in the pack's row of tabs: each as a wire figure of its own model, its numbers, what it is told (`S.acts`), a new name
-- `mount.js` the saddles and riding. `steps()` is where it goes, plain sums with tests: its own walk, 0.85 of its own top speed, never where it could not walk, stopped by trunks, walls and fences. You
+- `mount.js` the saddles and riding. `steps()` is where it goes, plain sums with tests: its own walk, 0.85 of its own top speed, never where it could not walk, stopped by trunks, walls and fences, and finding its own way round them (`RIDE.looks`). You
   sit on the saddle as its body is posed for that very picture
-- `beastpack.js` what it carries: the lab's crate board with its pack in it, and packs or logs on its back
+- `beastpack.js` what it carries: the crates' own board (`crates.js` `S.crate.guest(c)`) with its pack in it, and packs or logs on its back (`LOAD.looks`: at its sides, or one big one on top)
 
 `?tame=horned,duckbill` in the address: the nearest grown one of each kind is yours from the start, beside you. `__game.systems.of.tame` in the console.
 
