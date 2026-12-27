@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { count, bestTool, room, add } from '../../labs/holo-ui/logic.js?v=8';
 import { RULES } from './rules.js?v=10';
 import { ORDERS as R, rankOf, isDark } from './rules_orders.js?v=2';
-import { DANGER } from './rules_danger.js?v=1';
+import { DANGER } from './rules_danger.js?v=2';
 import { lentOut, inTheWayOf, huntersAt, pour, hurtOf } from './jobrules.js?v=3';
 import { makeMateWork } from './matework.js?v=3';
 import { makeJobs } from './jobs.js?v=3';
