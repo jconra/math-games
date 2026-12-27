@@ -3,7 +3,7 @@
 // Here is what is plain numbers: when it is so, what happens when, where it stands and which way it goes (tests/taken.test.mjs). What is seen and heard of it: takenview.js.
 //   happens({ scare, fresh, asked })     scare: how scary the island is; fresh: a new game; asked: a page for trying it (?at=out&scare=scary&boss=1)
 //   const T = makeTaken(); T.step(dt, { door, near }) -> what happens on this frame: 'rumbles', 'looks', 'goes'      door: how far it is open, 0..1; near: metres from you to it; T.step_: where it is up to
-//   whereStands({ L, ground, planted, door, half }) -> { x, z, yaw, seen }      half: tan of half the picture's width (a phone held upright sees little to each side: there it stands turned more toward you); yaw: the way it faces, 0 along +z, as a body is drawn; door: { x, y, z, heading }: the middle of the doorway, the floor, the way out of it
+//   whereStands({ L, ground, planted, door }) -> { x, z, yaw, seen }      yaw: the way it faces, 0 along +z, as a body is drawn; door: { x, y, z, heading }: the middle of the doorway, the floor, the way out of it
 //   wayOff({ L, ground, planted, door, from }) -> [[x, z, yaw], ...]      a step of WAY.step metres between each, from where it stands into the trees
 //   makeSwing({ ... })     somebody hung up by the back of his coat: where his weight swings to, and how he turns
 import { hiders, shareSeen, lightFrom, outlineOf } from '../../labs/dino/firstsight.js?v=4';
@@ -11,9 +11,11 @@ import { hiders, shareSeen, lightFrom, outlineOf } from '../../labs/dino/firstsi
 export const TAKEN = {
   who: 's1',          // (cast.js: the head researcher, who stood by his screen as you went off to the control room)
   model: 'Tyrannosaurus-Smart', form: 'Tyrannosaurus',
-  // where it stands: its nose so far from the doorway, metres; what is straight ahead of the doorway is a place so much of its length behind its nose, give or take so many degrees (so near that its head, what hangs from it and its chest fill the doorway, whose edge may take its tail; and so that what is in its mouth
-  // is seen to one side of your own back, and its shoulders to the other); turned from side on by `like` if it can, its head the nearer end (its neck comes round some sixty degrees and no more: so it can look you in the face), and by at most `turned`; the air a trunk leaves its sides
-  from: 9, to: 12, best: 9.5, middle: 0.16, aside: 6, like: 28, turned: 56, room: 0.9, slope: 20,
+  // where it stands: its nose so far from the doorway, metres (best: the nearer to this the better): so near that its head, what hangs from it and its chest fill the doorway, whose edge may take its tail.
+  // middle: straight ahead is a place so much of its length behind its nose, give or take `aside` degrees: then it walks the whole breadth of the doorway as it goes. frame: how far to the side the doorway's
+  // edge is, a metre off. It is turned from side on by `like` if it can, its head the nearer end (its neck comes round some sixty degrees and no more: so it can look you in the face), and by at most `turned`.
+  // room: the air a trunk leaves its sides
+  from: 9, to: 12, best: 9.5, middle: 0.05, aside: 6, frame: 0.5, like: 28, turned: 56, room: 0.9, slope: 20,
   // how high it holds him till it goes, the lip over the ground, metres: air under his shoes, over the plants; no higher over the doorway's floor than `under`, or the top of the doorway takes its head. And the view as the door opens, through your own eyes, till you have gone so many steps (m) or it so many seconds; looks: a look round of your own, and it is not turned for you
   high: 4, under: 3.6, view: { pitch: 0.09, looks: 14, steps: 1.3, after: 6 },
   // when, seconds from the door standing open: your partner says "Where are we?" first (1.9 s)
@@ -44,7 +46,7 @@ const LONG = 0.47, HALF = 1.15;          // (its nose so much of its length ahea
 const trunksOf = (H) => H.filter((p) => p.stem > 0.05);
 // (how much air there is between a body and the nearest trunk: x, z its middle, u its way)
 function airRound(trunks, x, z, ux, uz, half) { let air = 9; for (const p of trunks) { const dx = p.x - x, dz = p.z - z, l = clamp(dx * ux + dz * uz, -half, half), d = Math.hypot(dx - ux * l, dz - uz * l) - p.stem - HALF; if (d < air) air = d; } return air; }
-export function whereStands({ L, ground, planted, door, half = 1, C = TAKEN }) {
+export function whereStands({ L, ground, planted, door, C = TAKEN }) {
   const body = outlineOf(C.form), len = body.len, fx = Math.sin(door.heading), fz = Math.cos(door.heading), at = (f, s) => [door.x + fx * f + fz * s, door.z + fz * f - fx * s], H = hiders({ L, planted, door, far: C.to + len }), trunks = trunksOf(H);
   // (looked for from the doorway, and from where you stand to push it open. What hangs from its mouth counts most, then its head, then the rest of it)
   const eyes = [[...at(0, 0)], [...at(-1.4, 0)]].map(([x, z]) => [x, door.y + 1.6, z]), hung = { len: 1, points: [[0, 3.6], [0, 3], [0, 2.4]] }, head = { len, points: body.head }, rest = { len, points: body.points };
@@ -55,7 +57,7 @@ export function whereStands({ L, ground, planted, door, half = 1, C = TAKEN }) {
     const air = airRound(trunks, x, z, ux, uz, len * 0.46), y = ground(x, z), g0 = ground(nx, nz), g1 = ground(x - ux * len * 0.4, z - uz * len * 0.4); let s = 0; s -= air < C.room ? (C.room - air) * 3 : 0; s -= Math.max(0, L.slope[c] - C.slope) * 0.05 + Math.max(0, Math.abs(g0 - y) - 0.9) + Math.max(0, Math.abs(g1 - y) - 1.2) * 0.6;
     s += 2.2 * seen(hung, nx, nz, 0) + 1.2 * seen(head, x, z, Math.PI / 2 - yaw) + 1.4 * seen(rest, x, z, Math.PI / 2 - yaw) - 0.05 * Math.abs(a) - 0.01 * Math.abs(t - C.like) - 0.14 * Math.abs(d - C.best);
     // (in the picture from the doorway: whatever is past its edge counts against it, what hangs before its nose the most, its tail not at all)
-    const past = (l, k) => { const px = x + ux * l * len - door.x, pz = z + uz * l * len - door.z, f = px * fx + pz * fz + 0.9, w = Math.abs(px * fz - pz * fx); return k * Math.max(0, w / f / half - 0.92); }; s -= past(LONG + 0.05, 4) + past(0.2, 2) + past(0, 0.5); if (s > bs) { bs = s; best = { x, z, yaw, nose: [nx, nz], d, a, t, air, score: s, seen: [seen(hung, nx, nz, 0), seen(head, x, z, Math.PI / 2 - yaw), seen(rest, x, z, Math.PI / 2 - yaw)] }; }
+    const past = (l, k) => { const px = x + ux * l * len - door.x, pz = z + uz * l * len - door.z, f = px * fx + pz * fz + 0.9, w = Math.abs(px * fz - pz * fx); return k * Math.max(0, w / f / C.frame - 0.92); }; s -= past(LONG + 0.05, 4) + past(0.2, 2) + past(0, 0.5); if (s > bs) { bs = s; best = { x, z, yaw, nose: [nx, nz], d, a, t, air, score: s, seen: [seen(hung, nx, nz, 0), seen(head, x, z, Math.PI / 2 - yaw), seen(rest, x, z, Math.PI / 2 - yaw)] }; }
   } return best;
 }
 

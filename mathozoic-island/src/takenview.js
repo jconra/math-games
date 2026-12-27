@@ -27,7 +27,7 @@ const ease = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 -
 
 export async function makeTakenView({ THREE, isle, lib, sounds, camera, view, door, wait = 0, day = () => 1, say = () => null, dress = () => {}, drops = false }) {
   await isle.loaded; const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), L = isle.L, ground = (x, z) => isle.heightAt(x, z), planted = isle.plants.planted, group = new THREE.Group(); group.name = 'taken';
-  const at = whereStands({ L, ground, planted, door, half: Math.tan(camera.fov * Math.PI / 360) * camera.aspect }), way = wayOff({ L, ground, planted, door, from: at });
+  const at = whereStands({ L, ground, planted, door }), way = wayOff({ L, ground, planted, door, from: at });
   const other = drops ? await import('./takendrop.js?v=1') : null, lets = other && other.dropAt({ planted, way, along, nose: 5.9 }); let own = null;          // (the other way it could end, for looking at)
   // ── it ──
   const M = isle.models.get(TAKEN.model), walks = isle.clipsOf(TAKEN.model).Walk[1], runs = isle.clipsOf(TAKEN.model).Run[1], big = 12.3 / M.len, B = new Body(M, big), stance = makeStance({ L, ground, bed: ground }), mouth = makeMouth(stance), skull = B.o.getObjectByName('head'), tread = makeTread(); group.add(B.o); let bite = null;
@@ -48,8 +48,8 @@ export async function makeTakenView({ THREE, isle, lib, sounds, camera, view, do
     const wn = M.clips.Walk.duration, rn = M.clips.Run.duration, idle = { clip: 'Idle', t: clip.idle % M.clips.Idle.duration, w: 1 - go }, u = clip.go / (wn + (rn - wn) * run) % 1, w = { clip: 'Walk', t: u * wn, w: go * (1 - run) }, r = { clip: 'Run', t: u * rn, w: go * run };
     const p = go < 0.001 ? { a: idle } : run < 0.001 ? { a: w, b: idle } : { a: r, b: w, c: idle }; if (go > 0.999 && p.b === idle) delete p.b;
     B.o.position.set(X.x, L.heightAt(X.x, X.z), X.z); B.o.rotation.set(0, X.yaw, 0); B.pose(p); if (!bite) { B.o.updateMatrixWorld(true); bite = biteOf(THREE, B); } stance.hold(B, { id: 7, x: X.x, y: L.heightAt(X.x, X.z), z: X.z, v: X.v }, X.yaw, p, X.t, look);
-    // (held up till it goes, air under his shoes: its neck bent to it, from wherever the clip has it)
-    B.o.updateMatrixWorld(true); if (X.low > 0.002) { const m = mouth.at(B); bite.at(tip, teeth, face); mouth.to(B, { x: m[0], y: m[1] - (tip.y - ground(tip.x, tip.z) - high) * ease(X.low), z: m[2] }, 1); B.o.updateMatrixWorld(true); } bite.at(tip, teeth, face);
+    // (held up till it goes, air under his shoes: its neck bent to it, from wherever the clip has it. Less so as it looks at you: a neck bent up takes the head with it, and it would look over you)
+    B.o.updateMatrixWorld(true); if (X.low > 0.002) { const m = mouth.at(B); bite.at(tip, teeth, face); mouth.to(B, { x: m[0], y: m[1] - (tip.y - ground(tip.x, tip.z) - high) * ease(X.low) * (1 - 0.8 * ease(X.turn)), z: m[2] }, 1); B.o.updateMatrixWorld(true); } bite.at(tip, teeth, face);
   }
   function pose(dt, look) {
     bodyAt(dt, look); sum.t += dt; const hard = hardAt(sum.t), yaw = Math.atan2(face.x, face.z); left.set(face.z, 0, -face.x).normalize(); teeth.addScaledVector(face, -BITE.in); hang.copy(tip).addScaledVector(face, BITE.out);
