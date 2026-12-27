@@ -24,11 +24,11 @@
 //   M.name(i, text, at)  the i-th of G.names says something else, or stands elsewhere; '' for nothing      M.spot(x, z)  where a place comes out on the large one's drawing, [x, y]
 //   M.read(near, far), M.warm(on, camera), M.show(on), M.open, M.drag(points), M.layout(W, H, [x, y] the small one's middle), M.update(dt, camera, yaw, is the small one shown, dots a point)
 import * as THREE from 'three';
-import { Panel, HU, LIGHT } from './holo.js?v=8';
+import { Panel, HU, LIGHT } from './holo.js?v=9';
 import { drawFrame, glow, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=3';
 import { on } from './dials.js?v=2';
-import { WET, SHORE, UP, landAt, seenAt, standing, turnOf, northOf, besideYou, apart, largeOf } from './maplogic.js?v=2';
+import { WET, SHORE, UP, landAt, seenAt, standing, turnOf, northOf, besideYou, apart, largeOf } from './maplogic.js?v=3';
 
 // (a great land read out of its grid: maplogic.js landAt in the graphics card's words. rise: how high it stands over the table at you)
 const BELL = `uniform highp sampler2D uLand; uniform vec3 uGrid, uSoft; vec4 bell( float f ) { float g = 1.0 - f; return vec4( g * g * g, 3.0 * f * f * f - 6.0 * f * f + 4.0, 3.0 * g * g * g - 6.0 * g * g + 4.0, f * f * f ) / 6.0; }

@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { Grip } from '../../labs/holo-ui/grip.js?v=7';
-import { toolMesh } from '../../labs/holo-ui/figure.js?v=6';
+import { toolMesh } from '../../labs/holo-ui/figure.js?v=7';
 import { solidMaterial } from '../../labs/holo-ui/items.js?v=6';
 import { CUT, WAYS } from '../../labs/holo-ui/swing.js?v=3';
 import { inside, BODY } from '../../labs/dino/walk.js?v=5';

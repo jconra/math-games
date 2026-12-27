@@ -9,7 +9,7 @@ import { drawFrame, drawSlot, drawTab, outline, glow, INK } from './frame.js?v=1
 import { write, wrap, widthOf } from './type.js?v=3';
 import { ITEMS } from './logic.js?v=9';
 import { ItemView } from './items.js?v=6';
-import { Assembly } from './things.js?v=10';
+import { Assembly } from './things.js?v=11';
 import { there, units } from './recipes.js?v=6';
 import { lowTabs, lowButton, near, tabRow, overTab } from './low.js?v=4';
 

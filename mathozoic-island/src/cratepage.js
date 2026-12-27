@@ -4,10 +4,10 @@
 //                                         buttons() -> [[act, words, off, key], ...], those under the slots; the x has the act 'shut'
 //   H.P (the panel: regions { id: 'you:0' | 'crate:3', slot, key } or { act }), H.layout(), H.click(region), H.update(dt, camera), H.say(words, seconds)
 import * as THREE from 'three';
-import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=8';
+import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=9';
 import { drawFrame, drawSlot, drawButton, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, fitted } from '../../labs/holo-ui/type.js?v=3';
-import { drawStore } from '../../labs/holo-ui/inventory.js?v=16';
+import { drawStore } from '../../labs/holo-ui/inventory.js?v=17';
 import { ItemView } from '../../labs/holo-ui/items.js?v=6';
 import { move, weight } from '../../labs/holo-ui/logic.js?v=9';
 import { ITEMS } from './goods.js?v=7';

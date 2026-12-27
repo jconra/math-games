@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { count, take as takeOut, ITEMS } from '../../labs/holo-ui/logic.js?v=9';
 import { UNIT } from '../../labs/holo-ui/unit.js?v=1';
-import { Panel } from '../../labs/holo-ui/holo.js?v=8';
+import { Panel } from '../../labs/holo-ui/holo.js?v=9';
 import { drawFrame, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { HOME } from './rules_home.js?v=7';

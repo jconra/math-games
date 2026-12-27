@@ -28,7 +28,7 @@ import { Animal, fitGenes, fitMass, failOf, failOn, endTick, formFor, WANDER, GR
 import { founder, inherit } from './genetics.js?v=34';
 import * as C from './costs.js?v=37';
 import { makeRng } from './rng.js?v=34';
-import { OLD, HUNGER, CAUGHT, REMOVED, inSeason, struckFromSea } from './behaviour.js?v=40';
+import { OLD, HUNGER, CAUGHT, REMOVED, inSeason, struckFromSea } from './behaviour.js?v=41';
 import { tell, EV } from './story.js?v=34';
 import { bandOf } from './runlog.js?v=38';
 import { realLen } from './real.js?v=35';

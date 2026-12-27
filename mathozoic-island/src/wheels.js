@@ -8,7 +8,7 @@ import { POWER } from './rules_power.js?v=1';
 import { makeLamp } from './powerlamp.js?v=1';
 import { dark, sunOf } from './powersum.js?v=4';
 import { sits, finds, runs } from './riverspot.js?v=1';
-import { footOn } from './glow.js?v=4';
+import { footOn } from './glow.js?v=5';
 
 // (the two, in the lab's own settings. flow: how hard it runs, from how much the river falls there)
 export const WHEELS = {

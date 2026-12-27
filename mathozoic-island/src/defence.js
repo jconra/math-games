@@ -9,11 +9,11 @@ import { dark as darkAt } from './powersum.js?v=4';
 import { passed } from './rules_defence.js?v=3';
 import { makeCampfire } from './campfire.js?v=9';
 import { makeFloods, makeTowers } from './lights.js?v=8';
-import { makeWire } from './wire.js?v=9';
+import { makeWire } from './wire.js?v=10';
 import { makeSwitchOn } from './switchon.js?v=1';
 import { makeLookout } from './lookout.js?v=9';
-import { makeTurrets } from './turret.js?v=8';
-import { makeTorch } from './torch.js?v=4';
+import { makeTurrets } from './turret.js?v=9';
+import { makeTorch } from './torch.js?v=5';
 import { makeShutIn } from './shutin.js?v=1';
 
 export async function make(G) {

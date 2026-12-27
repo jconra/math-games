@@ -1,11 +1,11 @@
 // THE THREE RECIPES SIDE BY SIDE (recipes.js SETS): the parts of each first tool as they are picked up, and what they become. A picture of the choice, as
 // board.js is of the ten things: ?board=make, or the Making window.
-import { Panel } from './holo.js?v=8';
+import { Panel } from './holo.js?v=9';
 import { drawFrame, drawSlot, glow, INK } from './frame.js?v=1';
 import { write } from './type.js?v=3';
 import { ITEMS } from './logic.js?v=9';
 import { SETS, units, some } from './recipes.js?v=6';
-import './things.js?v=10';
+import './things.js?v=11';
 
 const S = 92, G = 10, ROW = 176, W = 900;
 export function makeKitBoard({ depth = false, order = 80 } = {}) {

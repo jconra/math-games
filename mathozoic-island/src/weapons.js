@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { WEAPONS, STAB, GAUSS, AIM, STUCK, TRAIL, LOUD, BALLISTA } from './rules_weapons.js?v=4';
 import { makeWield } from './wield.js?v=5';
-import { makeSight } from './sight.js?v=7';
+import { makeSight } from './sight.js?v=8';
 import { makeStuck } from './stuck.js?v=3';
 import { makeNets } from './net.js?v=1';
 import { makeBallista } from './ballista.js?v=8';
@@ -20,7 +20,7 @@ import { CAM } from '../../pi-nebula/src/chase.js';
 import { VIEW } from './view.js?v=6';
 import { ARROWS } from './quality.js?v=18';
 import { UNOFFERED } from './batch.js?v=6';
-import { toolMesh } from '../../labs/holo-ui/figure.js?v=6';
+import { toolMesh } from '../../labs/holo-ui/figure.js?v=7';
 import { UNIT, spotOf, spotAt } from '../../labs/holo-ui/unit.js?v=1';
 import { hisTool, askHis } from '../../labs/holo-ui/histools.js?v=2';
 import { many, word } from './say.js?v=6';

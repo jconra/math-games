@@ -52,7 +52,7 @@ test('a fire taken down gives back the wood still in it, rounded down, not what 
 });
 test('only the biggest hunters reach somebody up on the lookout', { skip }, async () => { const { reachesUp } = await import('../src/danger.js?v=10'); assert.equal(reachesUp(0, 20), true); assert.equal(reachesUp(2.75, 80), false); assert.equal(reachesUp(2.75, 7000), true); });
 async function wireGame(had) {
-  const W = await game(), { makeWire } = await import('../src/wire.js?v=9'), pieces = Array.from({ length: 6 }, (_, n) => ({ id: 'f1.' + n, n, a: [n * 2, 0, 10], b: [n * 2 + 2, 0, 10], look: 'palisade', built: true, gate: false }));
+  const W = await game(), { makeWire } = await import('../src/wire.js?v=10'), pieces = Array.from({ length: 6 }, (_, n) => ({ id: 'f1.' + n, n, a: [n * 2, 0, 10], b: [n * 2 + 2, 0, 10], look: 'palisade', built: true, gate: false }));
   Object.assign(W.isle, { fence: { runs: () => ['f1'], run: () => ({ pieces }) } }); Object.assign(W.G, { scene: new W.THREE.Scene(), camera: { fov: 60 }, base: { plans: { runs: [] }, book: { tools: [] } }, grade: () => 0 }); Object.assign(W.G.gather, { math: true, ask: { isOpen: false } }); W.G.carry.beam = {}; W.me.pos.set(5, 0, 8); W.D.had = had; W.G.of.power = { uses() {}, wants: () => true, want() {}, on: () => true, listen() {} };
   return { ...W, pieces, wire: makeWire(W.D), solid: () => W.G.scene.children.filter((o) => o.name === 'wire') };
 }

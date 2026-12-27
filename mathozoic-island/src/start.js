@@ -18,9 +18,9 @@ const BARE = Q.has('at') || Q.has('quick') || Q.has('hold'), PLAY = Q.get('play'
 // (as many kept as there is room for: ?new comes to "Welcome back" too, where one can be given up. No address ever takes an island away)
 let SAVE = openSave({ rules: RULES, you: Q.get('you'), id: PLAY }); const NO_ROOM = Q.has('new') && SAVE.full && !BARE; STAGE.fresh = Q.has('new') && !NO_ROOM; if (STAGE.fresh) SAVE = openSave({ rules: RULES, you: Q.get('you'), fresh: true });
 const SAVED = STAGE.saved = !!SAVE.island, KEPT = STAGE.fresh && SAVE.games.length > 0; STAGE.player = SAVED ? SAVE.player.id : null;      // (KEPT: a new game, and others still there)
-took('begun'); if (BARE) { rings(); import('./main.js?v=35'); } else slides().catch((e) => {
+took('begun'); if (BARE) { rings(); import('./main.js?v=36'); } else slides().catch((e) => {
   // (no slides after all: a file did not come, say. The game is made as it is without them, behind the rings; the console says why)
-  console.error(e); if (STAGE.on) return window.__oops?.(e.stack || e.message || e); rings(); import('./main.js?v=35');
+  console.error(e); if (STAGE.on) return window.__oops?.(e.stack || e.message || e); rings(); import('./main.js?v=36');
 });
 function rings() { $('wait').classList.remove('later'); }
 
@@ -129,6 +129,6 @@ async function slides() {
     if (!SAVED) try { const [{ makeTable }, { makeTags }] = await Promise.all([import('./table.js?v=14'), import('./nametags.js?v=1')]); if (!over) { G.tags = makeTags({ parent: room.group }); const N = G.table = STAGE.table = makeTable({ renderer, scene, camera, env: room.env, lab: { matrix: plan, heading: at.heading, y: at.y }, looks: P.look, first: () => P.id, turn: () => new Promise((go) => STAGE.frame(() => setTimeout(go, 0))), onHere: (id) => took('here ' + id) }); await N.all; took('everyone'); } } catch (e) { console.error(e); STAGE.table = null; G.table = false; }
     // (all the rest of the code asked for at once, not each file as the one that names it has been read: tools/first.mjs rest. In a new game after the people at the table, whose files are wanted sooner)
     try { for (const f of JSON.parse($('rest').textContent)) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = f; document.head.append(l); } } catch (e) { console.warn('the list of files', e); }
-    import('./main.js?v=35').catch((e) => window.__oops?.(e.stack || e.message || e));
+    import('./main.js?v=36').catch((e) => window.__oops?.(e.stack || e.message || e));
   }
 }

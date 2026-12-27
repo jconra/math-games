@@ -2,10 +2,10 @@
 // a tick with the distance when they are far off and shows as a faint tick through trees; and, when you are hungry, food
 // asked for over the fire pit (hungry.js).
 import * as THREE from 'three';
-import { PARTNER } from './people.js?v=13';
+import { PARTNER } from './people.js?v=14';
 import { heightAt, SPOT } from './stage.js?v=8';
-import { makeOver, FAR } from './over.js?v=8';
-import { makeHungry } from './hungry.js?v=13';
+import { makeOver, FAR } from './over.js?v=9';
+import { makeHungry } from './hungry.js?v=14';
 
 export { FAR };
 
