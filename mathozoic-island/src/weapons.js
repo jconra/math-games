@@ -91,7 +91,7 @@ export async function make(G) {
 
   // ---- let go ---- (the spear's and the gauss gun's sounds begin with the arm and the hum, before it goes: `before` plays them)
   function said(what) {
-    if (what === 'nock' || what === 'ready') return; if (what === 'reach') { reached(); return; } if (what !== 'loose') return; const w = weapon(); if (!w) return; const P = T.aim, d = Math.max(4, T.d ?? 40), up = T.right ? fallAt(w.per, d) : 0, m = W.muzzle(new THREE.Vector3());
+    if (what === 'nock' || what === 'ready') return; if (what === 'bolt') { sounds.play('switch', { at: hand(), k: 0.5 }); return; } /* (borrowed) */ if (what === 'reach') { reached(); return; } if (what !== 'loose') return; const w = weapon(); if (!w) return; const P = T.aim, d = Math.max(4, T.d ?? 40), up = T.right ? fallAt(w.per, d) : 0, m = W.muzzle(new THREE.Vector3());
     if (w.ammo) spend(w.ammo); else if (w.charge) { charge = Math.max(0, charge - 1); G.saved(); }
     if (!w.thrown && w.way !== 'gauss') sounds.play(w.sound, { at: m }); if (w.way === 'rifle' || w.way === 'gauss') { spark(m, w.way === 'gauss'); view.chase.pitch -= 0.03; if (view.own) view.pitch += 0.03; for (const a of isle.near(me.pos.x, me.pos.z, LOUD[w.way], 'animals').animals) if (!a.meat && !yours(a.id)) isle.scareOff(a.id, { x: me.pos.x, z: me.pos.z }, 'shot', 25); }
     K.shoot({ from: m.toArray(), at: [P.x, P.y + up, P.z], per: w.per, d, speed: w.per ? 0 : 420, id: w.thrown ? 'spear' : w.sticks || null, thick: w.thick, fast: !w.sticks && !w.thrown, not: (a) => !!yours(a.id), on: (h) => { if (w.lands) sounds.play(w.lands, { at: V.fromArray(h.at).clone() }); else if (h.what !== 'water') puff(h.at); if (h.what === 'animal') struck(h, { harm: w.harm, push: w.way === 'gauss' ? 1 : 0 }); } });
