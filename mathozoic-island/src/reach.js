@@ -14,7 +14,7 @@
 import { inside } from '../../labs/dino/walk.js?v=4';
 import { RULES } from './rules.js?v=9';
 import { ITEMS } from '../../labs/holo-ui/logic.js?v=7';
-import './goods.js?v=1';
+import './goods.js?v=2';
 
 export const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), share = (v, [a], [b]) => clamp((v - a) / (b - a)), between = (v, from, to) => Math.round(from[1] + (to[1] - from[1]) * share(v, from, to));

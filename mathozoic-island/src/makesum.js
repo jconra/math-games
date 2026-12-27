@@ -4,7 +4,7 @@
 //   const S = makeSum({ grade: () => number })
 //   S.q(set, id)            the question for making that thing. One put away unanswered is the same when you come back
 //   S.done(id), S.paid(id)  answered: it stays answered until the thing is made, whatever comes between (an animal, a walk)        S.made(id)  made: the next one is asked afresh
-import { make, recipe, LADDER } from '../../labs/holo-ui/making.js?v=2';
+import { make, recipe, LADDER } from '../../labs/holo-ui/making.js?v=3';
 
 export const stepFor = (grade) => { let k = 1; LADDER.forEach((s, i) => { if (s.grade <= grade) k = i + 1; }); return k; };
 export function makeSum({ grade = () => 0, rand = Math.random } = {}) {

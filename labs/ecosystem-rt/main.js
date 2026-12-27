@@ -8,7 +8,7 @@ import { makeMenus } from './windows.js?v=34';
 import { makeView, drawBody, skin } from './draw.js?v=38';
 import { makeChart, PLANT_INK, styleFor, plain } from './charts.js?v=34';
 import { el, control, group, row, chip, hoverTips } from './ui.js?v=34';
-import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=36';
+import { CONTROLS, DEFAULTS, settingsWith, getPath, setPath, clone } from './settings.js?v=37';
 import { DOING, STRIDE, CHASE, STALK, FIGHT, kindLen, formCounts, formLine, formShares, formAdult, formLen, formFamily, runK } from './animals.js?v=38';
 import { WHY, CAUSES, WHY_TO_COVER, WHY_LIE_LOW, WHY_LIE_UP, WHY_TO_LIE, WHY_SLIP_AWAY, WHY_LEAVE, WHY_SPREAD, WHY_LEAVE_BODY, WHY_WARY, WHY_JOIN, WHY_EDGE, WHY_HERD_GO, WHY_DARE_LEAVE, WHY_DARE_STAY, WHY_HERD_FOLLOW, WHY_GROUP_UP, WHY_PACK_FIRST, WHY_PACK_WATER, WHY_PACK_BODY, WHY_PACK_WAIT, WHY_PACK_DRINK, WHY_FLED_BACK, WHY_PACK_SHOW, WHY_GAVE_PACK, WHY_TURN_PACK, WHY_LEAVE_TWO, WHY_WITH_SIB, WHY_GATHER, WHY_GATHER_JOIN, WHY_DRIVE, WHY_CATCH, WHY_WADE_IN, WHY_IN_WATER, WHY_BY_WATER, WHY_TOO_DEEP, WHY_COME_OUT, packWords } from './behaviour.js?v=38';
 // (round ten: running for cover and lying low are shown as such, not by the state they use (keeping with the herd, standing))
@@ -20,10 +20,10 @@ const DOING18 = { [WHY_LIE_UP]: 'lying up', [WHY_TO_LIE]: 'going to lie up', [WH
   [WHY_FLED_BACK]: 'going back to its pack', [WHY_PACK_SHOW]: 'making a show with its pack', [WHY_GAVE_PACK]: 'giving way to a raptor pack', [WHY_TURN_PACK]: 'turning on a raptor pack', [WHY_LEAVE_TWO]: 'leaving with a brother or sister', [WHY_WITH_SIB]: 'keeping with its brother or sister', [WHY_GATHER]: 'calling its pack to gather for a hunt', [WHY_GATHER_JOIN]: 'gathering for a hunt', [WHY_DRIVE]: 'running at the herd', [WHY_CATCH]: 'going for the one behind',   // (round twenty-six)
   [WHY_WADE_IN]: 'wading in from a hunter', [WHY_IN_WATER]: 'safe in the water', [WHY_BY_WATER]: 'going back to the water', [WHY_TOO_DEEP]: 'stopping at the deep water', [WHY_COME_OUT]: 'coming out of the water' };   // (round twenty-seven)   // (round twenty-two; round twenty-three; round twenty-five)
 const doingOf = (state, why) => why === WHY_TO_COVER ? 'running for cover' : why === WHY_LIE_LOW ? 'lying low' : DOING18[why] || DOING[state];
-import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=35';
-import { logCsv } from './runlog.js?v=36';
-import { TABLE, tableWith, bodyOf, familyOf, adultMass, meatShare } from './costs.js?v=35';
-import { SPECIES, genesOf, WEAPONS } from './species.js?v=36';
+import { TPD, DPY, TPY, DAY_SECS, TICK, setClock } from './world.js?v=36';
+import { logCsv } from './runlog.js?v=37';
+import { TABLE, tableWith, bodyOf, familyOf, adultMass, meatShare } from './costs.js?v=36';
+import { SPECIES, genesOf, WEAPONS } from './species.js?v=37';
 import { TRAITS, LOOKS, KINDS, NT, NG, G } from './traits.js?v=34';
 import { nameOf, storyLines } from './story.js?v=34';
 

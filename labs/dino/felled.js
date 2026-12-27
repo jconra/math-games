@@ -22,7 +22,7 @@ import { DAYS, WOOD, STEPS, treeId, givesWood, growthAt, stepOf, stepGrowth, stu
 import { cutPlant, HIGHER, stepsUp } from './cut.js?v=3';
 import { makeNotch } from './notch.js?v=2';
 import { planFall } from './fall.js?v=1';
-import { STILL } from './kinds.js?v=6';
+import { STILL } from './kinds.js?v=7';
 import { TRUNK_SHARE } from './jungle.js?v=8';
 import { sizeShare, woodOf } from '../flora/lib/grow.js?v=50';
 import { makeBits } from './bits.js?v=1';

@@ -6,7 +6,7 @@
 //   the stone pick is tied on, the iron one has its iron collar; the first water wheel is spokes and paddles, the sawn one has two rims and buckets
 import './held.js?v=1';
 import { BUILD, HELD, SWAY, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=5';
-import { TOOLS } from '../../labs/holo-ui/swing.js?v=1';
+import { TOOLS } from '../../labs/holo-ui/swing.js?v=2';
 import { SHADE } from '../../labs/holo-ui/inventory.js?v=8';
 import { ITEMS } from './goods.js?v=2';
 import { PIECES } from '../../labs/holo-ui/things.js?v=2';

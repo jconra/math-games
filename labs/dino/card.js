@@ -12,8 +12,8 @@ const DOING18 = { [WHY_LIE_UP]: 'lying up', [WHY_TO_LIE]: 'going to lie up', [WH
   [WHY_PACK_WATER]: 'going to water with its pack', [WHY_PACK_BODY]: 'going to a body with its pack', [WHY_PACK_WAIT]: 'waiting for a pack mate at a body', [WHY_PACK_DRINK]: 'waiting for a pack mate at the water',
   [WHY_FLED_BACK]: 'going back to its pack', [WHY_PACK_SHOW]: 'making a show with its pack', [WHY_GAVE_PACK]: 'giving way to a raptor pack', [WHY_TURN_PACK]: 'turning on a raptor pack', [WHY_LEAVE_TWO]: 'leaving with a brother or sister', [WHY_WITH_SIB]: 'keeping with its brother or sister', [WHY_GATHER]: 'calling its pack to gather for a hunt', [WHY_GATHER_JOIN]: 'gathering for a hunt', [WHY_DRIVE]: 'running at the herd', [WHY_CATCH]: 'going for the one behind',   // (round twenty-six)
   [WHY_WADE_IN]: 'wading in from a hunter', [WHY_IN_WATER]: 'safe in the water', [WHY_BY_WATER]: 'going back to the water', [WHY_TOO_DEEP]: 'stopping at the deep water', [WHY_COME_OUT]: 'coming out of the water' };   // (round twenty-seven)   // (round twenty-two; round twenty-three; round twenty-five)
-import { TPD, DPY, TPY, DAY_SECS } from '../ecosystem-rt/world.js?v=35';
-import { SPECIES, WEAPONS } from '../ecosystem-rt/species.js?v=36';
+import { TPD, DPY, TPY, DAY_SECS } from '../ecosystem-rt/world.js?v=36';
+import { SPECIES, WEAPONS } from '../ecosystem-rt/species.js?v=37';
 import { TRAITS, LOOKS, KINDS, NT, G } from '../ecosystem-rt/traits.js?v=34';
 import { nameOf, storyLines } from '../ecosystem-rt/story.js?v=34';
 

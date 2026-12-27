@@ -20,7 +20,7 @@ import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { ITEMS, bestTool, swingsFor } from '../../labs/holo-ui/logic.js?v=7';
 import { makeAsk } from '../../labs/holo-ui/ask.js?v=4';
-import { besideOf, CUT, WAYS } from '../../labs/holo-ui/swing.js?v=1';
+import { besideOf, CUT, WAYS } from '../../labs/holo-ui/swing.js?v=2';
 import { piecesOf } from '../../labs/dino/boulders.js?v=6';
 import { shapes as stones } from '../../labs/dino/rock.js?v=3';
 import { inside, BODY } from '../../labs/dino/walk.js?v=4';
@@ -32,7 +32,7 @@ import { turnTo } from './people.js?v=8';
 import { heardTree, heardStone } from './sounds.js?v=10';
 import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, swingsWith, tooThick, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=9';
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=3';
-import { standAt, contact } from './stand.js?v=1';
+import { standAt, contact } from './stand.js?v=2';
 import { makeBend } from './bend.js?v=1';
 import { makeArms } from './arms.js?v=1';
 import { isSown } from '../../labs/dino/gather.js?v=4';          // (a bush you planted bears more than a wild one: rules_farm.js)
