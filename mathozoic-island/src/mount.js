@@ -11,6 +11,7 @@ import { Body, MeshoptDecoder } from '../../labs/dino/bodies.js?v=19';
 import { things, inside } from '../../labs/dino/walk.js?v=5';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { SEATS, PACKS, RIDE, TAME } from './rules_tame.js?v=2';
+import { planUp, poseUp, ladderOf } from './getup.js?v=1';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (t) => t * t * (3 - 2 * t), NONE = { x: 0, y: 0, mag: 0 };
 // HIS SADDLES as they lie in their files: `front` the way they face, `seat` where you sit [x, y] (y up), `hold` where the hands go [x, y, half apart], `foot` where the feet are under the seat, `wide`
@@ -69,8 +70,14 @@ export function makeMount(G, S) {
     // (as big as its back is wide where the flaps end; and no bigger than you can sit in)
     const k = clamp(2 * F.wide(W.sinks * W.size[0] * 1.2 / B.s) * B.s / W.wide * F.size, ...W.size); w2.k = k; group.matrixAutoUpdate = false; group.matrix.copy(F.of).multiply(new THREE.Matrix4().makeScale(1 / B.s, 1 / B.s, 1 / B.s)); bone.add(group); worn.set(id, w2);
     const fresh = !!w?.fresh; load(item).then((o) => { const m = o.clone(), g = new THREE.Group(); m.scale.setScalar(k); m.rotation.y = W.front > 0 ? -Math.PI / 2 : Math.PI / 2; m.position.y = -W.sinks * k; g.add(m); group.add(g); g.scale.setScalar(0.01); w2.grow = g; w2.t = fresh ? 0 : 1; }).catch((e) => { console.error(e); G.oops?.('The saddle could not be loaded: ' + (e.message || e)); });
-    if (w) w.fresh = false;
+    if (w) w.fresh = false; const D = ladderFor(w2); if (D) group.add(D);
   }
+  // (how far out its side is under the seat, the saddle's flaps over it: looked up, five centimetres at a time)
+  function sideOf(w) { if (w.side) return w.side; const W = SADDLES[w.item], k = w.k, L = Array.from({ length: 140 }, (_, i) => { const d = i * 0.05; return Math.max(w.F.wide(d / w.body.s) * w.body.s, (0.2 + 0.41 * Math.min(d / k, 0.6)) * k * 0.72) + 0.07; }); return (w.side = (d) => { const f = clamp(d / 0.05, 0, 138.99), i = Math.floor(f); return L[i] + (L[i + 1] - L[i]) * (f - i); }); }
+  const bodyMe = () => me.moves.body || { a: 0.41, b: 0.47, hs: 0.87, u: 0.31, f: 0.27, w: 0.09 }, planOf = (w, side, ground) => { const W = SADDLES[w.item]; return planUp({ P: poseOf(w), ground, rest: -w.F.seat.elements[13] * w.body.s, wide: sideOf(w), side, body: bodyMe(), deck: W.deck ? { wide: W.wide * w.k / 2, y: (W.deck - W.sinks) * w.k } : null }); };
+  // (a rope ladder on each side of one too tall to step up on: it hangs level, whatever way its back slopes)
+  const ROPE = new THREE.MeshStandardMaterial({ color: '#8b7450', roughness: 1 }), RUNG = new THREE.MeshStandardMaterial({ color: '#6a4a2d', roughness: 0.9 }), BAR = new THREE.CylinderGeometry(0.019, 0.019, 0.37, 7).rotateX(Math.PI / 2);
+  function ladderFor(w) { const g = new THREE.Group(); for (const side of [1, -1]) { const D = ladderOf(planOf(w, side, -w.F.seat.elements[13] * w.body.s)); if (!D) return null; for (const z of [0.15, -0.15]) { const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(D.ropes.map((p) => new THREE.Vector3(p[0], p[1], p[2] + z))), D.ropes.length * 2, 0.013, 5), ROPE); m.castShadow = true; m.frustumCulled = false; g.add(m); } for (const p of D.rungs) { const m = new THREE.Mesh(BAR, RUNG); m.position.set(...p); m.castShadow = true; m.frustumCulled = false; g.add(m); } } g.quaternion.setFromRotationMatrix(w.F.seat).invert(); return g; }
 
   // ── on and off ──
   let R = null, zoom = 1; const saddleOf = (id) => T.note(id).saddle || null, holds = (item) => count(carry.inv, item) > 0, modelOf = (id) => isle.models?.get(T.of(id)?.model) || S.bodyOf(id)?.M || null;
@@ -91,11 +98,20 @@ export function makeMount(G, S) {
   function up(id) {
     if (R || !saddleOf(id) || why(id)) return false; wear(id, saddleOf(id)); const w = worn.get(id), m = T.of(id), a = isle.near(m.x, m.z, 1).animals.find((q) => q.id === id); if (!w || !w.body || !a) return false; if (gather.job) gather.letGo(); if (carry.hand) { R = null; carry.hold(null); }
     const A = { walk: m.walk || 1.3, top: m.top || 5, turn: m.turn || 0.6, kg: m.kg || 1000, half: a.half, r: a.wide / 2, long: a.long };
-    R = { id, w, A, at: { x: a.x, z: a.z, h: a.heading, v: 0, w: 0 }, can: canOf(A), t: 0, state: 'up', from: { x: me.pos.x, z: me.pos.z, h: me.heading }, pose: poseOf(w), shapes: [], looked: 0, still: 0, k: 0, room: w.F.seat.elements }; S.last = id; ways.skip = id; zoom = view.far || 1; T.ride(id, () => R && { x: R.at.x, z: R.at.z, h: R.at.h, v: R.at.v }, (B) => settle(B)); T.order(id, 'follow', { who: 0 }); /* (from now on: a game shut in the saddle finds it beside you, not on its way back to where it was told to stay) */ G.saved(); play('to hand', me.pos); return true;
+    R = { id, w, A, at: { x: a.x, z: a.z, h: a.heading, v: 0, w: 0 }, can: canOf(A), t: 0, state: 'go', pose: poseOf(w), shapes: [], looked: 0, still: 0, k: 0 }; const L = beside(); if (!L) { R = null; carry.word('No room to get up here'); return false; } R.plan = L;
+    S.last = id; ways.skip = id; zoom = 1; T.ride(id, () => R && { x: R.at.x, z: R.at.z, h: R.at.h, v: R.at.v }, (B) => settle(B)); T.order(id, 'follow', { who: 0 }); /* (from now on: a game shut in the saddle finds it beside you, not on its way back to where it was told to stay) */ G.saved(); return true;
   }
-  // and down beside it, on ground you can stand on
-  function spot() { const { at, A } = R; let best = null, bd = 1e9; for (const r of [A.r + 0.55, A.r + 1, A.r + 1.8]) for (const s of [1, -1]) for (const f of [0, 0.25, -0.3, 0.6]) { const x = at.x + Math.cos(at.h) * r * s + Math.sin(at.h) * A.half * f, z = at.z - Math.sin(at.h) * r * s + Math.cos(at.h) * A.half * f, d = r + Math.abs(f) * 0.5 + (s < 0 ? 0.1 : 0); if (d >= bd || isle.waterDepthAt(x, z) > 0.9 || ways.near(x, z).some((q) => inside(q, x, z, 0.32)[0] > 0) || !ways.free(x, floor(x, z), z, 0.3)) continue; bd = d; best = { x, z }; } return best; }
-  function down() { if (!R || R.state === 'down') return false; const to = spot(); if (!to) { carry.word('No room to get down here'); return false; } R.state = 'down'; R.t = 0; R.to = { ...to, h: R.at.h }; R.at.v = 0; return true; }
+  // ── beside it ── where you stand to get up and where you come down: by the saddle, on the side you are on if there is room, or else the other; a little farther out or along where something is in the way
+  const local = (x, z) => { const h = R.at.h, dx = x - p0.x, dz = z - p0.z; return [Math.cos(h) * dx - Math.sin(h) * dz, Math.sin(h) * dx + Math.cos(h) * dz]; }, world = (x, z) => { const h = R.at.h; return [p0.x + Math.cos(h) * x + Math.sin(h) * z, p0.z - Math.sin(h) * x + Math.cos(h) * z]; };
+  const roomAt = (x, z) => !(isle.waterDepthAt(x, z) > 0.9) && !ways.near(x, z).some((q) => inside(q, x, z, 0.32)[0] > 0) && ways.free(x, floor(x, z), z, 0.3);
+  function beside() {
+    seatAt(p0); const on = R.state === 'on' ? 1 : local(me.pos.x, me.pos.z)[0] >= 0 ? 1 : -1, skip = ways.skip; ways.skip = R.id; let got = null;
+    for (const side of [on, -on]) { let L = planOf(R.w, side, isle.heightAt(R.at.x, R.at.z) - p0.y), [x, z] = world(...L.spot); L = planOf(R.w, side, floor(x, z) - p0.y); for (const out of [0, 0.3, 0.6]) for (const along of [0, 0.35, -0.35]) if (!got) { const [px, pz] = world(L.spot[0] + side * out, L.spot[1] + along); if (roomAt(px, pz)) got = Object.assign(L, { to: [px, pz], off: [out * side, along] }); } if (got) break; }
+    ways.skip = skip; return got;
+  }
+  // down: it comes to a stand first
+  function down() { if (!R || R.state === 'down') return false; if (R.state === 'go') { leave(); return true; } if (R.state === 'up') return false; if (R.at.v > 0.2) { R.stops = true; return true; } const L = beside(); if (!L) { R.stops = false; carry.word('No room to get down here'); return false; } R.stops = false; R.state = 'down'; R.t = 0; R.plan = L; const h = wrap(R.at.h - L.side * Math.PI / 2); R.to = { x: L.to[0], z: L.to[1], h }; R.at.v = 0; return true; }
+  function leave() { R = null; ways.skip = 0; me.moves.bed = null; me.moves.hold = null; T.ride(0); }
   function done() { const r = R; R = null; ways.skip = 0; me.moves.bed = null; me.moves.hold = null; me.moves.bow = 0; me.place(new THREE.Vector3(r.to.x, floor(r.to.x, r.to.z), r.to.z), r.to.h); T.ride(0); T.order(r.id, 'follow', { who: 0 }); G.saved(); }
 
   // ── before you are walked ── (gather.js) where it goes, and where you sit on it: level, by its own going; settle() puts you on it as it is drawn
@@ -103,39 +119,55 @@ export function makeMount(G, S) {
   // (the seat's middle over the ground, level: from the model at rest; ahead and aside where it has been of late as it is drawn, so that your eyes are over your own hips)
   const seatAt = (o) => { const e = R.w.F.seat.elements, s = R.w.body.s, x = R.by ? R.by[0] : e[12] * s, y = e[13] * s, z = R.by ? R.by[1] : e[14] * s, h = R.at.h; return o.set(R.at.x + Math.cos(h) * x + Math.sin(h) * z, isle.heightAt(R.at.x, R.at.z) + y, R.at.z - Math.sin(h) * x + Math.cos(h) * z); };
   function before(dt, o, push) {
-    if (!R) return null; const m = T.of(R.id), B = S.bodyOf(R.id) || (m && m.tame && (R.lost = (R.lost || 0) + dt) < 4 ? R.w.body : null); if (S.bodyOf(R.id)) R.lost = 0; if (!m || !m.tame || !B) { if (R.state !== 'down') { R.to = { x: me.pos.x, z: me.pos.z, h: me.heading }; } done(); return null; } if (B !== R.w.body) { wear(R.id, saddleOf(R.id)); R.w = worn.get(R.id) || R.w; }
+    if (!R) return null; const m = T.of(R.id), B = S.bodyOf(R.id) || (m && m.tame && (R.lost = (R.lost || 0) + dt) < 4 ? R.w.body : null); if (S.bodyOf(R.id)) R.lost = 0; if (!m || !m.tame || !B) { if (R.state === 'go') { leave(); return null; } if (R.state !== 'down') { R.to = { x: me.pos.x, z: me.pos.z, h: me.heading }; } done(); return null; } if (B !== R.w.body) { wear(R.id, saddleOf(R.id)); R.w = worn.get(R.id) || R.w; }
     R.t += dt; R.fresh = true; const riding = R.state === 'on'; if (riding && m.hurt && !R.told) { R.told = true; carry.word((S.nameOf(R.id) || 'It') + ' is badly hurt'); down(); }
     if ((R.looked -= dt) <= 0) { R.looked = 0.12; R.shapes = round(R.id, R.at.x, R.at.z, R.A); }
-    const mv = o.move, go = riding && mv.mag > 0.08 && !carry.open, f = o.yaw, to = go ? Math.atan2(Math.sin(f) * mv.y - Math.cos(f) * mv.x, Math.cos(f) * mv.y + Math.sin(f) * mv.x) : null; steps(R.at, dt, { to, push: go ? Math.min(1, mv.mag * 1.25) : 0, run: o.run }, R.A, { can: R.can, slope: slopeAt, shapes: R.shapes });
+    const mv = o.move, go = riding && !R.stops && mv.mag > 0.08 && !carry.open, f = o.yaw, to = go ? Math.atan2(Math.sin(f) * mv.y - Math.cos(f) * mv.x, Math.cos(f) * mv.y + Math.sin(f) * mv.x) : null; steps(R.at, dt, { to, push: go ? Math.min(1, mv.mag * 1.25) : 0, run: o.run }, R.A, { can: R.can, slope: slopeAt, shapes: R.shapes });
     R.still = R.at.v < 0.15 && Math.abs(R.at.w || 0) < 0.05 ? R.still + dt : 0; R.went = (R.went || 0) + R.at.v * dt; if (R.at.v > 0.3 && R.went > (R.stride ||= clamp(R.A.long * 0.22, 0.5, 2.2))) { R.went = 0; R.side = -(R.side || 1); if (R.A.kg > 1500) play('heavy step', V.set(R.at.x, isle.heightAt(R.at.x, R.at.z), R.at.z).clone()); }
-    // (how far up into the saddle, or down from it, you are)
-    const u = R.state === 'up' ? clamp(R.t / RIDE.up) : R.state === 'down' ? 1 - clamp(R.t / RIDE.down) : 1, k = R.k = smooth(u); if (R.state === 'up' && u >= 1) { R.state = 'on'; hello(); } if (R.state === 'down' && u <= 0) { done(); return null; }
-    seatAt(p0); const g = R.state === 'down' ? R.to : R.from, hop = Math.sin(k * Math.PI) * 0.35 * (1 - k * 0.5); R.lift = k; const P = R.pose, h = R.at.h, face = k >= 1 ? h : wrap(g.h + wrap(h - g.h) * k), x = g.x + (p0.x - g.x) * k, z = g.z + (p0.z - g.z) * k, gy = floor(g.x, g.z);
+    if (R.state === 'go') return walkTo(dt, o); if (R.state !== 'on') return climb(dt, o); if (R.stops && R.at.v <= 0.2) { down(); if (R.state !== 'on') return climb(0, o); }
+    seatAt(p0); const k = R.k = 1, P = R.pose, h = R.at.h, face = h, x = p0.x, z = p0.z;
     // (your feet's height as the game knows it is the ground's; `up` is how far over it you are drawn)
-    me.pos.set(x, floor(x, z), z); me.heading = face; me.speed = 0; me.want = 0; me.drawnY = me.pos.y; const hipsY = k >= 1 ? p0.y + P.hips[1] : gy + (me.moves.body?.hs || 0.9) + (p0.y + P.hips[1] - gy - (me.moves.body?.hs || 0.9)) * k + hop; me.up = hipsY - 0.86 - me.pos.y + (R.tip ? (R.tip.slow + (R.tip.dy - R.tip.slow) * 0.5) * k : 0);
-    F0.compose(V.set(x, hipsY - P.hips[1], z), q0.setFromAxisAngle(Y, face), s0.set(1, 1, 1)); const put3 = (v, a) => v.set(...a).applyMatrix4(F0); put3(D.hips, P.hips); for (const i of [0, 1]) { put3(D.feet[i], P.feet[i]); put3(HOLD.hands[i], P.hands[i]); HOLD.palms[i].set(...P.palms); HOLD.fingers[i].set(0, -(P.fall || 0.25), 1).applyQuaternion(q0); } D.ahead.set(...P.ahead).applyQuaternion(q0); D.poles = P.out; D.pole.set(...P.pole).applyQuaternion(q0); D.legs = smooth(clamp((k - 0.35) / 0.5)); D.flat = P.flat; const hk = smooth(clamp((k - 0.6) / 0.4)); HOLD.share[0] = HOLD.share[1] = hk;
+    me.pos.set(x, floor(x, z), z); me.heading = face; me.speed = 0; me.want = 0; me.drawnY = me.pos.y; const hipsY = p0.y + P.hips[1]; me.up = hipsY - 0.86 - me.pos.y + (R.tip ? (R.tip.slow + (R.tip.dy - R.tip.slow) * 0.5) * k : 0);
+    F0.compose(V.set(x, hipsY - P.hips[1], z), q0.setFromAxisAngle(Y, face), s0.set(1, 1, 1)); const put3 = (v, a) => v.set(...a).applyMatrix4(F0); put3(D.hips, P.hips); for (const i of [0, 1]) { put3(D.feet[i], P.feet[i]); put3(HOLD.hands[i], P.hands[i]); HOLD.palms[i].set(...P.palms); HOLD.fingers[i].set(0, -(P.fall || 0.25), 1).applyQuaternion(q0); } D.ahead.set(...P.ahead).applyQuaternion(q0); D.poles = P.out; D.pole.set(...P.pole).applyQuaternion(q0); D.legs = 1; HOLD.share[0] = HOLD.share[1] = 1;
     // (the knees out to each side: M.bed has one way for both, a crouch has a side for each; so it is worn as a crouch with no lean)
     const tip = R.tip || (R.tip = { pitch: 0, roll: 0, dy: 0, slow: 0, lag: 0, v: 0 });
     // (you keep upright over a back that tips and rolls, and give at the waist: your shoulders come after your hips on each of its steps, as on a spring)
     { const D0 = Math.min(dt, 0.05); tip.slow += (tip.dy - tip.slow) * (1 - Math.exp(-D0 * 1.2)); const want = clamp((tip.dy - tip.slow) * RIDE.give.lean, -RIDE.give.most, RIDE.give.most); tip.v += ((want - tip.lag) * RIDE.give.spring - tip.v * RIDE.give.damp) * D0; tip.lag += tip.v * D0; }
-    // (sitting low: down along its neck at a run, elbows bent, your head up)
-    const low = (G.address?.get('sit') || RIDE.sit.looks) === 'low', runs = R.at.v > R.A.walk * 1.5, down1 = low ? (runs ? RIDE.sit.low : RIDE.sit.walk) : 0; R.low = (R.low || 0) + (down1 - (R.low || 0)) * (1 - Math.exp(-dt * 3));
-    me.moves.bed = { crouch: true, k: 1, footK: 1, lean: (RIDE.give.sits + (runs ? RIDE.give.runs : 0) + R.low - tip.pitch * 0.85 + tip.lag) * k, roll: -tip.roll * 0.8 * k, hips: D.hips, feet: D.feet, pole: D.pole, out: P.out, ahead: D.ahead, legs: D.legs, hands: [null, null], arms: 0, chin: -0.9 * R.low * k }; me.moves.hold = hk > 0 ? HOLD : null; me.moves.look = null;
+    me.moves.bed = { crouch: true, k: 1, footK: 1, lean: (RIDE.give.sits + (R.at.v > R.A.walk * 1.5 ? RIDE.give.runs : 0) - tip.pitch * 0.85 + tip.lag) * k, roll: -tip.roll * 0.8 * k, hips: D.hips, feet: D.feet, pole: D.pole, out: P.out, ahead: D.ahead, legs: D.legs, hands: [null, null], arms: 0 }; me.moves.hold = HOLD; me.moves.look = null;
     // (through your own eyes: a little down at first, so that you see what you sit on and your hands)
     if (view.own && !R.own) view.pitch = R.pose.flat === 1 ? RIDE.eyes[1] : RIDE.eyes[0]; R.own = view.own;
-    // (getting on, your view comes round to where it looks, a little from above)
-    if (R.state === 'up') { const q = 1 - Math.exp(-dt * 3.5); view.yaw += wrap(h - view.yaw) * q; view.chase.pitch += (RIDE.tilt - view.chase.pitch) * q; }
     // (your eyes: farther back behind something this long, coming round behind it as it turns, when you leave them alone)
-    const far = (RIDE.back[0] + RIDE.back[1] * R.A.long) / 2.6; zoom += ((R.state === 'down' ? 1 : far) - zoom) * (1 - Math.exp(-dt * 2)); view.far = zoom; if (!view.own && R.at.v > 0.4 && performance.now() - (input.lookedAt || 0) > 1500 && go && Math.abs(mv.x) < 0.3) view.yaw += wrap(h - view.yaw) * (1 - Math.exp(-dt * 1.2));
+    const far = (RIDE.back[0] + RIDE.back[1] * R.A.long) / 2.6; zoom += (far - zoom) * (1 - Math.exp(-dt * 2)); view.far = zoom; if (!view.own && R.at.v > 0.4 && performance.now() - (input.lookedAt || 0) > 1500 && go && Math.abs(mv.x) < 0.3) view.yaw += wrap(h - view.yaw) * (1 - Math.exp(-dt * 1.2));
     return { ...o, move: NONE, run: false, yaw: face, clip: STAND };
+  }
+  // you walk to its side by the saddle: round its head or its tail first if you are there
+  function walkTo(dt, o) {
+    seatAt(p0); const L = R.plan, s = L.side, [lx, lz] = local(me.pos.x, me.pos.z), clear = Math.abs(L.spot[0]) - 0.12, d = Math.hypot(L.to[0] - me.pos.x, L.to[1] - me.pos.z), [tx, tz] = lx * s >= clear || Math.abs(lz - L.spot[1]) < 0.3 ? L.to : world(s * (Math.abs(L.spot[0]) + 0.2), lz), dx = tx - me.pos.x, dz = tz - me.pos.z;
+    if (d < 0.14 || (R.t > 3.5 && d < 0.8)) { R.state = 'up'; R.t = 0; R.from = { x: me.pos.x - L.to[0] + (L.to[0] - world(...L.spot)[0]), z: me.pos.z - L.to[1] + (L.to[1] - world(...L.spot)[1]), h: me.heading }; play('to hand', me.pos); return climb(0, o); }
+    if (R.t > 5) { leave(); carry.word('No way to its side'); return null; }
+    return { ...o, move: { x: 0, y: 1, mag: clamp(0.22 + Math.hypot(dx, dz) * 0.4, 0.22, 0.7) }, run: false, yaw: Math.atan2(dx, dz) };
+  }
+  // up into the saddle, or down from it (getup.js): made on the ground beside it, and the more of you is on its back the more you go with it
+  function climb(dt, o) {
+    const L = R.plan, up1 = R.state === 'up', t = up1 ? R.t : L.secs - R.t * 1.08, Q = R.out = poseUp(L, t, R.out), P = R.pose, h = R.at.h; if (up1 && t >= L.secs) { R.state = 'on'; R.k = 1; hello(); } if (!up1 && t <= 0) { done(); return null; }
+    seatAt(p0); F0.compose(p0, q0.setFromAxisAngle(Y, h), s0.set(1, 1, 1)); const put3 = (v, a) => v.set(...a).applyMatrix4(F0), dir = (v, a) => v.set(...a).applyQuaternion(q0).normalize();
+    // (you begin, and end, where you stood, which is not quite where the plan has you)
+    const e = 1 - smooth(clamp(t / 0.45)), ex = up1 ? R.from.x : R.to.x - world(...L.spot)[0], ez = up1 ? R.from.z : R.to.z - world(...L.spot)[1], shift = (v) => { v.x += ex * e; v.z += ez * e; return v; }, turned = wrap(h + Q.turn + (up1 ? wrap(R.from.h - h + L.side * Math.PI / 2) * e : 0));
+    shift(put3(D.hips, Q.hips)); for (const i of [0, 1]) { shift(put3(D.feet[i], Q.feet[i])); put3(HOLD.hands[i], Q.hands[i]); dir(HOLD.palms[i], Q.palms[i]); dir(HOLD.fingers[i], Q.fingers[i]); } R.k = Q.on;
+    const c = Q.knees, sn = Math.sin(turned), cs = Math.cos(turned); D.ahead.set(sn, 0, cs); D.pole.set(sn * (P.pole[2] * (1 - c) + 0.35 * c), P.pole[1] * (1 - c) + 0.35 * c, cs * (P.pole[2] * (1 - c) + 0.35 * c)); D.legs = 1; HOLD.share[0] = HOLD.share[1] = smooth(clamp(t / 0.3));
+    const hs = me.moves.body?.hs || 0.86; me.pos.set(D.hips.x, floor(D.hips.x, D.hips.z), D.hips.z); me.heading = turned; me.speed = 0; me.want = 0; me.drawnY = me.pos.y; me.up = Math.max(0, D.hips.y - me.pos.y - hs + (hs - 0.86) * smooth(clamp(t / 0.6)));
+    me.moves.bed = { crouch: true, k: Q.wear, footK: Q.wear, lean: Q.lean + RIDE.give.sits * Q.on, roll: 0, hips: D.hips, feet: D.feet, pole: D.pole, out: P.out * (1 - c) + 1.15 * c, ahead: D.ahead, legs: 1, hands: [null, null], arms: 0, chin: Q.chin }; me.moves.hold = HOLD; me.moves.look = null; R.tip = null;
+    // (your view comes round to where it looks, a little from above; and goes back to its old place as you come down)
+    if (up1) { const q = 1 - Math.exp(-dt * 2); view.yaw += wrap(h - view.yaw) * q; view.chase.pitch += (RIDE.tilt - view.chase.pitch) * q; } const far = (RIDE.back[0] + RIDE.back[1] * R.A.long) / 2.6; zoom += ((up1 ? far : 1) - zoom) * (1 - Math.exp(-dt * 1.6)); view.far = zoom;
+    return { ...o, move: NONE, run: false, yaw: turned, clip: STAND };
   }
   // (its body is posed for this very picture: the seat as it is now, and you on it. Going up and coming down, so much of it as you are up)
   function settle(B) {
-    if (!R || !R.w || R.w.body !== B) return; const w = R.w, r = me.c.root; B.o.updateMatrixWorld(true); F1.multiplyMatrices(w.bone.matrixWorld, w.F.of).decompose(p0, q0, s0); s0.set(1, 1, 1); const e = F0.elements, k = R.k, qa = new THREE.Quaternion().setFromRotationMatrix(M4.extractRotation(F0));
+    if (!R || !R.w || R.w.body !== B || R.state === 'go') return; const w = R.w, r = me.c.root; B.o.updateMatrixWorld(true); F1.multiplyMatrices(w.bone.matrixWorld, w.F.of).decompose(p0, q0, s0); s0.set(1, 1, 1); const e = F0.elements, k = R.k, qa = new THREE.Quaternion().setFromRotationMatrix(M4.extractRotation(F0));
     // (how its back tips just now, for the next pose of yours: nose down, and over to one side; and how far it is over where it stands at rest)
     { const q = qa.clone().invert().multiply(q0), f = V.set(0, 0, 1).applyQuaternion(q).y, x = V.set(1, 0, 0).applyQuaternion(q).y; if (R.tip) { R.tip.pitch = -Math.asin(clamp(f, -1, 1)); R.tip.roll = Math.asin(clamp(x, -1, 1)); R.tip.dy = p0.y - e[13]; }
       const h = R.at.h, dx = p0.x - R.at.x, dz = p0.z - R.at.z, a = Math.cos(h) * dx - Math.sin(h) * dz, b = Math.sin(h) * dx + Math.cos(h) * dz; if (!R.by) R.by = [a, b]; else if (R.fresh) { R.by[0] += (a - R.by[0]) * 0.08; R.by[1] += (b - R.by[1]) * 0.08; } }
-    if (k < 1) { p0.lerpVectors(V.set(e[12], e[13], e[14]), p0, R.state === 'on' ? 1 : smooth(clamp((k - 0.7) / 0.3))); q0.slerpQuaternions(qa, q0.clone(), smooth(clamp((k - 0.7) / 0.3))); }
+    if (k < 1) { p0.lerpVectors(V.set(e[12], e[13], e[14]), p0, k); q0.slerpQuaternions(qa, q0.clone(), k); }
     // (once for a pose of yours: drawn a second time with none in between, it is from the same pose again)
     const was = R.was || (R.was = { p: new THREE.Vector3(), q: new THREE.Quaternion() }); if (R.fresh) { R.fresh = false; was.p.copy(r.position); was.q.copy(r.quaternion); } else { r.position.copy(was.p); r.quaternion.copy(was.q); }
     F1.compose(p0, q0, s0); M4.copy(F0).invert().premultiply(F1); r.updateMatrix(); r.matrix.premultiply(M4); r.matrix.decompose(r.position, r.quaternion, r.scale); r.updateMatrixWorld(true); R.sat = [p0.x, p0.y, p0.z];
