@@ -40,7 +40,8 @@ export async function make(G) {
   }
 
   // (Friendly has no fighting at all: no weapon is offered; the spear is for fish)
-  if (setting() === 'friendly') for (const [id, w] of Object.entries(WEAPONS)) if (!w.thrown) { UNOFFERED.add(id); if (w.ammo) UNOFFERED.add(w.ammo); }
+  let offered = null; function offer() { const s = setting() !== 'friendly'; if (s === offered) return; offered = s; for (const [id, w] of Object.entries(WEAPONS)) if (!w.thrown) for (const q of [id, w.ammo]) if (q) UNOFFERED[s ? 'delete' : 'add'](q); }
+  offer();
 
   // ---- what you have ----
   const row = () => toolsIn(carry.inv).filter(Boolean);
@@ -166,9 +167,9 @@ export async function make(G) {
     ball, get busy() { return more.busy || !!ball.job; }, get aiming() { return !!W && W.k > 0.5 && !!W.way; }, get charge() { return count(carry.inv, 'gauss') ? { left: charge, most: WEAPONS.gauss.charge } : null; }, fill(n = WEAPONS.gauss.charge) { charge = Math.min(WEAPONS.gauss.charge, charge + n); G.saved(); return charge; }, stop() { held = false; thumb = null; frees = 0; }, K, T, sight, get W() { return W; }, row, stab, thrust,
     set(o) { K.set(o); }, why: whyNot,
     // the number keys: the best of each kind of tool you have, and the row of them for a moment
-    keys() { if (gather.ask.isOpen || carry.open || !carry.S.on || G.craft?.up) return; const L2 = row(); for (let i = 1; i <= 9; i++) if (input.tap('Digit' + i) | input.tap('Numpad' + i)) { pick(L2[i - 1]); showRow(); } },
+    keys() { if (gather.ask.isOpen || carry.numbers === false || carry.open || !carry.S.on || G.craft?.up) return; const L2 = row(); for (let i = 1; i <= 9; i++) if (input.tap('Digit' + i) | input.tap('Numpad' + i)) { pick(L2[i - 1]); showRow(); } },
     step(dt) {
-      const el = canvas, r = el.clientWidth || innerWidth; sizes = { W: r, H: el.clientHeight || innerHeight }; if (T.threw && W && !W.act && W.k <= 0) away();
+      offer(); const el = canvas, r = el.clientWidth || innerWidth; sizes = { W: r, H: el.clientHeight || innerHeight }; if (T.threw && W && !W.act && W.k <= 0) away();
       if (wantHand !== undefined && (!W || W.k <= 0)) { const to = wantHand; wantHand = undefined; carry.hold(to); if (to) sounds.play('to hand', { at: hand() }); G.saved(); showRow(); }
       if (T.back > 0 && (T.back -= dt) <= 0 && !carry.hand && count(carry.inv, 'spear')) carry.hold('spear');
       // (weapon in hand for the first times: how it is aimed, said once under the bar)
