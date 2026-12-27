@@ -4,11 +4,11 @@ export const TAME = {
   // how long it takes till one trusts you: by its size, a small one 3 handfuls, a Triceratops 8
   way: 'size',
   // how near its mouth the sign comes up (metres): for berries, for one of yours, and for why it will not eat just now
-  near: { feed: 8, yours: 3.6, why: 4.5 },
-  // how far from its nose you stop to hold the berries out: while it does not know you, and when it trusts you
-  stand: [3.4, 1.7],
-  // seconds: the ring with the math off; from a mouthful to the question, and to the next handful; how long you walk up to it at most
-  ring: 1.2, ask: 0.9, next: 1.0, walk: 9,
+  near: { feed: 8, yours: 3.6, why: 4.5, beside: 3 },          // (beside: or so near its side, for one so long that its mouth is farther off than that)
+  // metres from its mouth, as it feeds, to your palm when you have come round to its head: while it does not know you, and when it trusts you (it comes that last step to the hand)
+  gap: [0.8, 0.45],
+  // seconds: the ring with the math off; from a mouthful to the question, and to the next handful; how long your hand is out for one that does not come nearer (while it looks at you, twice that)
+  ring: 1.2, ask: 0.9, next: 1.0, comes: 4.5,
   // the moment it trusts you, seconds: in all, and when its nose is at you
   moment: 5.8, nose: [0.5, 4.4],
   // the pat: seconds till your hand goes to its nose, and for one slow stroke down and up; where its nose comes to (metres before you, to your right, and up)
@@ -48,7 +48,9 @@ export const RIDE = {
   // how far before it it looks for a way round a trunk: metres, and so many more for each metre a second
   looks: [1.5, 1.3],
   // your eyes behind it: so many metres farther back for each metre of it, and over
-  back: [2.4, 0.42], tilt: 0.36,          // (and how far down they look from there as you get on, radians)
+  back: [2, 0.27], tilt: 0.35,          // (and how far down they look from there as you get on, radians)
+  // and so much higher than behind you on foot, and so much more for each metre of it: over its hips you see yourself from the waist up, and past yourself the way ahead
+  lift: [0.6, 0.06],
   // through your own eyes: how far down you look to begin with, radians: astride, and in a long-neck's seat
   eyes: [-0.2, -0.08],
   // how you sit: how far forward (radians), so much more at a run; and how your body gives: for each metre its back lifts, at most so much, and the spring of your waist

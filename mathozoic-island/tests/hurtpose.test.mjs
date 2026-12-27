@@ -9,7 +9,7 @@ async function somebody() {
   const turn = { crouch: true, hipsStay: true, k: 1, feet: [new Vector3(), new Vector3()], pole: new Vector3(), get ahead() { return new Vector3(); } }; return { turn, P: { pos: new Vector3(), heading: 0.4, drawnY: 0, c: { size: 1, bones, root: { ...bone(0), position: new Vector3() } }, moves: { body: { a: 0.4, b: 0.4, u: 0.3, f: 0.3 }, bed: turn } } };
 }
 test('struck down in the middle of a turn on the spot: they sit, in a crouch that has hips; helped up, it is taken off', async () => {
-  const { makeHurtPose } = await import('../src/hurtpose.js?v=3'), { P, turn } = await somebody(), H = makeHurtPose(P, () => 0);
+  const { makeHurtPose } = await import('../src/hurtpose.js?v=4'), { P, turn } = await somebody(), H = makeHurtPose(P, () => 0);
   // (the turn goes on being worn for a few pictures: put back each time, as people.js does)
   for (let i = 0; i < 60; i++) { if (i < 12) P.moves.bed = turn; H.update(1 / 30, true); assert.notEqual(P.moves.bed, turn); assert.ok(P.moves.bed.hips.y > 0); } assert.ok(P.moves.bed.k > 0.99); for (let i = 0; i < 60; i++) H.update(1 / 30, false); assert.equal(P.moves.bed, null); assert.equal(H.on, false);
 });
@@ -17,6 +17,6 @@ test('bending down with a turn not quite over: the same', async () => {
   const { makeBend } = await import('../src/bend.js?v=2'), { Vector3 } = await import('three'), { P, turn } = await somebody(), B = makeBend(P, () => 0); B.start('pick', new Vector3(0.2, 0.1, 0.5), { times: 1 }); for (let i = 0; i < 400 && B.on; i++) { if (i < 6) P.moves.bed = turn; B.update(1 / 30); if (i < 6) assert.ok(P.moves.bed.hips); } assert.equal(B.on, false); assert.equal(P.moves.bed, null);
 });
 test('kneeling: no leg is stretched, the knee is on the ground, the other over its foot, and the head stays over the ferns', async () => {
-  const { kneeling } = await import('../src/hurtpose.js?v=3'), { DANGER } = await import('../src/rules_danger.js?v=1'), S = DANGER.mate.kneels, far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  const { kneeling } = await import('../src/hurtpose.js?v=4'), { DANGER } = await import('../src/rules_danger.js?v=3'), S = DANGER.mate.kneels, far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
   for (const body of [{ a: 0.41, b: 0.47 }, { a: 0.44, b: 0.44 }, { a: 0.38, b: 0.43 }]) { const K = kneeling(body, S), hip = [0, K.hip]; assert.ok(Math.abs(far(hip, K.down) - body.a) < 1e-6 && Math.abs(far(K.down, K.back) - body.b) < 1e-6); assert.ok(Math.abs(far(hip, K.up) - body.a) < 1e-6 && Math.abs(K.up[0] - K.front[0]) < 1e-6); assert.ok(K.down[1] < 0.1 && K.back[0] < -0.25 && K.front[0] > 0.3); assert.ok(K.hip > 0.42); }
 });

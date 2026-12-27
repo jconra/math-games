@@ -21,7 +21,7 @@ import { tableWith } from '../ecosystem-rt/costs.js?v=36';
 import { loadLand } from '../ecosystem-rt/island.js?v=34';
 import { makeDrawClock, makeTracks } from '../ecosystem-rt/drawclock.js?v=34';
 import { installAir, setAir, airOn, noLift } from './air.js?v=3';
-import { installLamps } from './lamps.js?v=1';
+import { installLamps } from './lamps.js?v=2';
 import { makeStormSky } from './stormsky.js?v=2';
 import { makeWeather } from './weather.js?v=2';
 import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } from './daylight.js?v=1';
@@ -36,7 +36,7 @@ import { makeNotice, eatsPlants } from './notice.js?v=4';
 import { pickTiers, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
 import { modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=4';
 import { makeSeaLook } from './sea.js?v=3';
-import { makeDinoSound, SEA_BREATH } from './sound.js?v=11';
+import { makeDinoSound, SEA_BREATH } from './sound.js?v=12';
 import { topSteps, topNow, topPlace, makeBreaches } from './breath.js?v=4';
 import { inClearing } from './clearing.js?v=2';
 import { drain, gently, nextFrame } from './steps.js?v=2';
@@ -120,10 +120,10 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   let S = settings || settingsWith({}); if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; if (L.sites) S.world.stones = roundsOf(L);
   let post, engineHere = null;
   if (!worker) {
-    const { makeEngine } = await import('../ecosystem-rt/engine.js?v=42');
+    const { makeEngine } = await import('../ecosystem-rt/engine.js?v=43');
     const E = makeEngine((m) => onMsg(m), { budget: 8 }); post = (m) => E.handle(m); engineHere = E;
   } else {
-    const w = hour == null ? new Worker(new URL('../ecosystem-rt/worker.js?v=42', import.meta.url), { type: 'module' }) : new Worker(new URL('./runworker.js?v=9', import.meta.url), { type: 'module' });
+    const w = hour == null ? new Worker(new URL('../ecosystem-rt/worker.js?v=43', import.meta.url), { type: 'module' }) : new Worker(new URL('./runworker.js?v=10', import.meta.url), { type: 'module' });
     w.onmessage = (e) => onMsg(e.data); w.onerror = (e) => onTrouble('The simulation stopped: ' + (e.message || 'could not start'));
     post = (m) => w.postMessage(m);
   }
@@ -636,6 +636,8 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     const mods = [...models.values()].map((M) => M.scene); for (const m of mods) m.traverse((o) => { if (o.isMesh) all.push(o); });
     for (const o of all) { const p = o.material.userData.program || o.material; if (made.has(p)) continue; made.add(p);          // (program: those that say they share one)
       bare(o, () => waits.push(renderer.compileAsync(o, camera, scene))); const g = renderer.properties.get(o.material).currentProgram; if (g && !handed.has(g)) { handed.add(g); if (handed.size % 3 === 0) await nextFrame(); } await breathe(); }          // (three new ones a frame: handed over many at once they hold up the browser itself)
+    const glasses = through.glasses(models.values(), (m) => renderer.properties.get(m).currentProgram), asGlass = ([o, m], fn) => { const own = o.material; o.material = m; try { fn(); } finally { o.material = own; } };          // (an animal between him and the camera is seen through: that too is made now)
+    for (const g of glasses) { asGlass(g, () => bare(g[0], () => waits.push(renderer.compileAsync(g[0], camera, scene)))); await nextFrame(); }
     await Promise.all(waits); along(0.6, 'A first look…'); t0 = performance.now();
     const dot1 = new Uint8Array(4), draw = (list, holder) => {
       const lights = [], vis = [], sz = new THREE.Vector4(), tst = renderer.getScissorTest(), au = renderer.shadowMap.autoUpdate, nu = renderer.shadowMap.needsUpdate, cl = camera.layers.mask, cull = list.map((o) => o.frustumCulled); renderer.getScissor(sz);
@@ -653,6 +655,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     // first to be drawn by a program goes alone: that first time is the card's long one, and two of them in one frame are a stop)
     const sets = new Map(), warm = new Set(); for (const o of inGroup) { const p = renderer.properties.get(o.material).currentProgram, q = p && !warm.has(p) ? o : o.userData.look || o; warm.add(p); if (!sets.has(q)) sets.set(q, []); sets.get(q).push(o); }
     for (const list of sets.values()) { draw(list); along(0.6 + 0.3 * ++k / sets.size, 'A first look…'); await breathe(); } for (const m of mods) { const list = []; m.traverse((o) => { if (o.isMesh) list.push(o); }); draw(list, m); await breathe(); }
+    for (const g of glasses) { asGlass(g, () => draw([g[0]], g[2].scene)); await breathe(); }
   }
   const loaded = (async () => {
     if (gentle) {

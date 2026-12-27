@@ -7,11 +7,11 @@
 import * as THREE from 'three';
 import { makeCratePage } from './cratepage.js?v=1';
 import { store, weight, count } from '../../labs/holo-ui/logic.js?v=8';
-import { ITEMS } from './goods.js?v=4';
+import { ITEMS } from './goods.js?v=5';
 import { KINDS } from './kinds.js?v=2';
-import { wants } from './stores.js?v=3';
-import { HOLDS, SLOTS, raw, boxOf, listOf, putAll, takeFor, some as over } from './batch.js?v=3';
-import { many } from './say.js?v=3';
+import { wants } from './stores.js?v=4';
+import { HOLDS, SLOTS, raw, boxOf, listOf, putAll, takeFor, some as over } from './batch.js?v=4';
+import { many } from './say.js?v=4';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
