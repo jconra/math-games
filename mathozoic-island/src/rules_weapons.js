@@ -13,6 +13,8 @@ export const WEAPONS = {
 // a stab with both hands: harm, how far before your middle its point comes (metres), and how far to either side it still meets something
 export const STAB = { harm: 15, long: 2.35, wide: 0.55 };
 // two hits send a T. rex limping off for good, three bring it down
+// the gauss gun at the power board ("the gauss gun needs the base's power"): how near you stand, metres; how much power the base must have to spare; seconds for each shot
+export const GAUSS = { near: 2.6, needs: 1, each: 0.55 };          // STAND-INS
 export const BALLISTA = { harm: 195, push: 1.5, per: 0, speed: 46, reach: 150, thick: 0.08, reload: 3.4, low: -4, high: 26, turn: 0.7, raise: 0.3 };
 export const AIM = {
   walk: 1.15,                                  // (metres a second on foot while you aim)

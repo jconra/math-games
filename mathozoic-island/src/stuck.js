@@ -42,8 +42,9 @@ export function makeStuck({ scene, isle, mesh, reach = null, had = [], saved = (
     }
     for (const s of [...stuck]) {
       s.t += dt; if (s.shake > 0) { s.shake = Math.max(0, s.shake - dt / 0.5); place(s); s.mesh.rotateZ(Math.sin(s.t * 70) * 0.03 * s.shake); s.mesh.rotateX(Math.cos(s.t * 63) * 0.02 * s.shake); } if (s.fall) falls(s, dt);
+      if (s.id === 'bolt' && s.t > 60 && !s.sink) s.sink = 1e-3;          // (a ballista's bolt is not picked up: it goes into the ground after a minute)
       if (s.sink) { s.sink += dt / 1.4; s.mesh.position.y -= dt * 0.5; if (s.sink >= 1) { gone(s); continue; } }
-      const d = camera.position.distanceTo(s.mesh.position), u = (s.t + s.at) % 5, on = Math.sin(clamp((u - 3.6) / 0.9) * Math.PI) * clamp((34 - d) / 8) * (s.sink ? 0 : 1); s.glint.visible = on > 0.01; if (on > 0.01) { s.glint.material.opacity = on * 0.85; s.glint.position.copy(s.mesh.position).addScaledVector(V.fromArray(s.way), -s.tip * 0.72); s.glint.scale.setScalar(0.22 + 0.012 * d + 0.12 * on); }
+      const d = camera.position.distanceTo(s.mesh.position), u = (s.t + s.at) % 5, on = Math.sin(clamp((u - 3.6) / 0.9) * Math.PI) * clamp((34 - d) / 8) * (s.sink || s.id === 'bolt' ? 0 : 1); s.glint.visible = on > 0.01; if (on > 0.01) { s.glint.material.opacity = on * 0.85; s.glint.position.copy(s.mesh.position).addScaledVector(V.fromArray(s.way), -s.tip * 0.72); s.glint.scale.setScalar(0.22 + 0.012 * d + 0.12 * on); }
     }
   };
   // (what struck an animal drops from it to the ground beside it, turning over once, and lies there to be taken; in wood and earth it stays as it went in; off a stone it falls)
@@ -53,8 +54,8 @@ export function makeStuck({ scene, isle, mesh, reach = null, had = [], saved = (
   }
   const tipped = (w) => { const v = [w[0], -0.32, w[2]], l = Math.hypot(...v); return v.map((q) => q / l); }, X = new THREE.Vector3(1, 0, 0);
   function falls(s, dt) { const f = s.fall, p = s.mesh.position; f.t += dt; f.v[1] -= 9.8 * dt; p.x += f.v[0] * dt; p.y += f.v[1] * dt; p.z += f.v[2] * dt; s.mesh.rotateOnAxis(X, f.spin * dt); const g = isle.heightAt(p.x, p.z) + 0.03; if (p.y <= g && f.v[1] < 0) { const a = Math.random() * 6.28, e = 0.4, gx = (isle.heightAt(p.x + e, p.z) - isle.heightAt(p.x - e, p.z)) / (2 * e), gz = (isle.heightAt(p.x, p.z + e) - isle.heightAt(p.x, p.z - e)) / (2 * e), w = [Math.sin(a), gx * Math.sin(a) + gz * Math.cos(a), Math.cos(a)], l = Math.hypot(...w); s.way = w.map((v) => v / l); s.p = [p.x + s.way[0] * s.tip, g + s.way[1] * s.tip, p.z + s.way[2] * s.tip]; s.deep = 0; s.fall = null; place(s); saved(); } }
-  K.near = (p, r) => stuck.filter((s) => !s.sink && !s.fall && Math.hypot(s.mesh.position.x - p.x, s.mesh.position.z - p.z) < r && Math.abs(s.mesh.position.y - p.y) < 2.6);
+  K.near = (p, r) => stuck.filter((s) => s.id !== 'bolt' && !s.sink && !s.fall && Math.hypot(s.mesh.position.x - p.x, s.mesh.position.z - p.z) < r && Math.abs(s.mesh.position.y - p.y) < 2.6);
   K.take = (L) => { for (const s of L) gone(s); saved(); }; K.set = (o) => { if (o.most != null) { K.most = o.most; trim(); } if (o.trail != null) K.trail = o.trail; };
-  K.plain = () => stuck.filter((s) => !s.sink && !s.fall).map((s) => [s.id, ...s.p.map((v) => +v.toFixed(2)), ...s.way.map((v) => +v.toFixed(3)), s.deep]);
+  K.plain = () => stuck.filter((s) => s.id !== 'bolt' && !s.sink && !s.fall).map((s) => [s.id, ...s.p.map((v) => +v.toFixed(2)), ...s.way.map((v) => +v.toFixed(3)), s.deep]);
   return K;
 }

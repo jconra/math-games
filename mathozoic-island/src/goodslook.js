@@ -12,7 +12,7 @@ import { ITEMS } from './goods.js?v=2';
 import { PIECES } from '../../labs/holo-ui/things.js?v=2';
 import * as THREE from 'three';
 
-Object.assign(SHADE, { rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', saddle: '#8fc4f0', bigsaddle: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', rifle: '#4a86d8', round: '#a8c8ff', gauss: '#70e0ff' });
+Object.assign(SHADE, { rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', saddle: '#8fc4f0', bigsaddle: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', rifle: '#4a86d8', round: '#a8c8ff', gauss: '#70e0ff', meat: '#7f9fe8' });
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
 
 // ── what they are put together from ──
@@ -54,6 +54,9 @@ BUILD.board = (m) => { m.at(T(0, 0, 0, 0.35, 0.3, 0.12)); for (const [y, a, x] o
 // a saddle: its seat dipped between the arch you hold on to and the roll behind you, its flaps down each side; and a long-neck's: a floor with a rail and a roof on a hoop
 BUILD.saddle = (m) => { m.at(T(0, 0.08, 0, 0.1, 0.5, 0)); const arch = (x, y, w, d) => { const o = [], n = []; for (let i = 0; i <= 6; i++) { const a = -1 + i / 3; o.push(V(x, y - d * a * a, a * w)); n.push(V(x, y - 0.05 - d * a * a, a * w * 0.92)); } return [...o, ...n.reverse()]; }; m.skin([arch(-0.42, 0.1, 0.24, 0.3), arch(-0.2, -0.02, 0.33, 0.42), arch(0.1, -0.03, 0.36, 0.46), arch(0.38, 0.1, 0.3, 0.34)], C.dark, { u: 3, v: 2, eu: 3 }); m.tube([V(-0.38, -0.1, -0.21), V(-0.45, 0.16, -0.14), V(-0.49, 0.32, 0), V(-0.45, 0.16, 0.14), V(-0.38, -0.1, 0.21)], 0.034, 6, C.handle, { u: 1, v: 3, eu: 3, ev: 4 }); rod(m, V(0.44, 0.15, -0.24), V(0.44, 0.15, 0.24), 0.09, 0.09, C.cord, { n: 8, eu: 4 }); m.end(); };
 BUILD.bigsaddle = (m) => { m.at(T(0, -0.05, 0, 0.12, 0.5, 0)); box(m, 0, 0, 0, 0.8, 0.06, 0.74, C.wood); for (const x of [-0.36, 0.36]) for (const z of [-0.33, 0.33]) bar(m, x, 0, z, x, 0.5, z, 0.024, C.wood); box(m, 0, 0.52, 0, 0.84, 0.045, 0.78, C.cord); for (const z of [-0.33, 0.33]) bar(m, -0.36, 0.19, z, 0.36, 0.19, z, 0.018, C.wood); box(m, -0.08, 0.1, 0, 0.2, 0.1, 0.36, C.cord); for (const x of [-0.24, 0.24]) m.tube(Array.from({ length: 7 }, (_, i) => { const a = i / 6 * Math.PI; return V(x, -0.46 + Math.sin(a) * 0.42, Math.cos(a) * 0.4); }), 0.04, 6, C.wood, { u: 1, v: 4, eu: 3, ev: 3 }); m.end(); };
+
+// meat (hunting: hunt.js): a haunch as a cook has it, its bone out of the thin end
+BUILD.meat = (m) => { m.at(T(-0.02, 0.02, 0, 0.2, 0.4, -0.95)); m.lathe([[0.003, -0.4], [0.15, -0.37], [0.245, -0.27], [0.275, -0.12], [0.25, 0.04], [0.175, 0.19], [0.1, 0.29], [0.062, 0.33], [0.003, 0.335]], 12, C.hide, { eu: 3, ev: 4, u: 2, v: 1 }); m.lathe([[0.034, 0.3], [0.03, 0.44], [0.036, 0.5]], 8, C.bone ?? C.stone, { eu: 4 }); for (const x of [-1, 1]) ball(m, x * 0.035, 0.52, 0, 0.05, C.bone ?? C.stone); m.end(); };
 
 // ── tools ── (each upright in its own frame, handle up y from -0.5, its head toward +x, exactly over the model that is in the hand; leaning in its slot)
 const shaft = (m, r, cell = C.handle, y1 = 0.46) => m.tube([V(0, -0.5, 0), V(-0.004, -0.2, 0), V(0.004, 0.12, 0), V(0, y1, 0)], (t) => r * (1.12 - 0.22 * t), 8, cell, { v: 2, eu: 4, ev: 6 });
