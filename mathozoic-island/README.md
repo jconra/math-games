@@ -158,8 +158,8 @@ let go and the blows done stay done.
   another, and answers null when it cannot. They are fetched two at a time once you are out, danger's first. What goes on (rain, a wheel, a fire) is
   kept with `keep(id, name, { at, k, values })` every frame and goes when nobody asks for it any more; a crank and a wheel take a `speed`
 - **Sounds** are the Sound Lab's, each on the frame its action shows (`sounds.js` `SOUNDS`, its table's own distances): the crack is cut as the
-  tree lands, the ring's as the key is let go. The slides have a few of their own (`STAGE.sounds`: made by `start.js` once everyone sits at the table, never before
-  the first picture; `main.js` goes on with the same ones)
+  tree lands, the ring's as the key is let go. The slides have a few of their own (`STAGE.sounds`: made by `start.js` straight after the first picture, never
+  before it; `main.js` goes on with the same ones)
 
 `__game.gather` in the console: `job` (what you are at), `near` and `sign`, `felled` (what is down and not yet taken), `math` (true, false),
 `stands(thing)` where you would stand for it, `letGo()`.

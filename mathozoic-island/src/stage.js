@@ -15,7 +15,7 @@
 //   scare()      how scary: 'friendly', 'adventure' or 'scary' (null: nobody has said)
 //   busy()       true while the picture is wanted for something else (the view on its way to someone, somebody just pressing a key): long work waits a moment
 //   mark(step)   a step of the making is done (deck.js SHARE)
-//   sounds       what is heard (sounds.js), made by the start once everyone sits at the table: the slides' own few, and main.js goes on with the very same. null: not there yet, and nothing is heard
+//   sounds       what is heard (sounds.js), made by the start straight after the first picture: the slides' own few, and main.js goes on with the very same. null: not there yet, and nothing is heard
 //   ready(fn)    everything is made. fn() as the player leaves the last slide: the game begins on that very frame
 //   glide(dt, camera)   the camera's way from the seat to where the game has just put it: call each frame after that; false once it is there
 //   picture      { texture(), uniforms, machine }: what stands on the screen as the slides are left, for the lab's own projector to go on from, and the

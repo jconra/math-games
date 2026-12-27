@@ -120,10 +120,10 @@ async function slides() {
   // ── and what comes after it, one thing at a time ── the pictures of everyone and the rest of the room; the people, made before anything of the game, so that they are there while a
   // hand is still on the slides; then the game. Without them (a file did not come) the choice goes on by the pictures, and main.js makes the two of you
   async function more() {
+    // (what is heard, straight after the first picture: how risky it is to be is the first thing chosen, before anybody sits there. main.js asks for the same two files and goes on with the same sounds)
+    Promise.all([import('./sounds.js?v=11'), import('./settings.js?v=1')]).then(([{ makeSounds }, { openSettings }]) => { STAGE.sounds ||= makeSounds({ you: other(CAST[P.who.partner].body), loud: openSettings().loud }); took('sounds'); }).catch((e) => console.error(e));
     if (!SAVED) pictures.first(); openRoom(fetch(WHOLE)).then((all) => STAGE.frame(() => { if (over) return; room.whole(all); G.whole = true; took('whole'); })).catch((e) => console.warn('Mathozoic Island: the rest of the room did not come', e));
     if (!SAVED) try { const [{ makeTable }, { makeTags }] = await Promise.all([import('./table.js?v=5'), import('./nametags.js?v=1')]); if (!over) { G.tags = makeTags({ parent: room.group }); const N = G.table = STAGE.table = makeTable({ renderer, scene, camera, env: room.env, lab: { matrix: plan, heading: at.heading, y: at.y }, looks: P.look, first: () => P.id, turn: () => new Promise((go) => STAGE.frame(() => setTimeout(go, 0))), onHere: (id) => took('here ' + id) }); await N.all; took('everyone'); } } catch (e) { console.error(e); STAGE.table = null; G.table = false; }
-    // (what is heard, once the picture and the people are there: neither waits for it. main.js asks for the same two files and goes on with the same sounds)
-    Promise.all([import('./sounds.js?v=11'), import('./settings.js?v=1')]).then(([{ makeSounds }, { openSettings }]) => { STAGE.sounds ||= makeSounds({ you: other(CAST[P.who.partner].body), loud: openSettings().loud }); took('sounds'); }).catch((e) => console.error(e));
     import('./main.js?v=25').catch((e) => window.__oops?.(e.stack || e.message || e));
   }
 }
