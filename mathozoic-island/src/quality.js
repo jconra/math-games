@@ -27,7 +27,7 @@ export const DIALS = {
   sharpness: as(ISLAND.sharpness, { from: 1 }),           // (never blurrier than the screen's own dots at 1x)
   shadows: as(ISLAND.shadows), plants: as(ISLAND.plants), grass: as(ISLAND.grass), bark: as(ISLAND.bark), ground: as(ISLAND.ground), soil: as(ISLAND.soil), water: as(ISLAND.water), undergrowth: as(ISLAND.undergrowth),
   reach: as(ISLAND.reach, { from: 1, tiers: [0, 1, 1] }),   // (potato: plants a little less far off; never the bare far woods)
-  clouds: as(ISLAND.clouds, { tiers: [0, 1, 1] }),
+  clouds: as(ISLAND.clouds, { tiers: [0, 1, 1] }), rain: as(ISLAND.rain),           // (rain: nothing at all in dry weather)
   boulders: as(ISLAND.boulders, { from: 1 }),             // (never shown from less far off than on the Dino Lab's own lowest quality)
   looks: as(ISLAND.looks, { from: 1 }),                   // (never quite off: it costs next to nothing)
   animals: as(ISLAND.animals, { tiers: [0, 2, 3] }),      // (the one lane that may turn as you play: all the room there is)
@@ -43,7 +43,7 @@ export const DIALS = {
   loose: as(BUILT.loose), looseGlint: as(BUILT.looseGlint),
 };
 // what to give up first: what is missed least at its head
-export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'looseGlint', 'rays', 'fenceFine', 'bark', 'soil', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'loose', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
+export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'looseGlint', 'rays', 'fenceFine', 'bark', 'soil', 'rain', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'loose', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
 export const FAST = ['animals'];
 
 // WHEN THE SCENERY MAY CHANGE. now: { white (0 to 1), after (the experiment is over), inControl (you are in the control room), door (0 shut

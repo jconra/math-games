@@ -31,6 +31,7 @@ export const DIALS = Object.fromEntries([
   dial('ground', 'Shape of the ground', 'How finely the ground is shaped, and how far off.', [['rough', Q[0]], ['fine', Q[1]], ['fine and further', Q[2]]], [0, 1, 2]),
   dial('soil', 'Ground close up', 'The soil, stones, litter and sand painted on the ground.', [['plain', Q[0]], ['fine', Q[1]], ['deep', Q[2]]], [0, 1, 2]),
   dial('water', 'Sea, rivers and lakes', 'The ripples, the hills mirrored in the water, spray and rings.', [['plain', Q[0]], ['mirrors the hills', Q[1]], ['finest', Q[2]]], [0, 1, 2]),
+  dial('rain', 'Rain', 'How many streaks of rain are drawn, the veils of it further off, the splashes, the mist after it (nothing at all in dry weather). The dark sky, the haze and the lightning are there whatever this says.', [['a little', { streaks: 700, veils: 0, splashes: 0, wisps: 0 }], ['more', { streaks: 2600, veils: 120, splashes: 120, wisps: 20 }], ['all of it', { streaks: 6000, veils: 300, splashes: 260, wisps: 40 }]], [0, 1, 2]),
   dial('clouds', 'Clouds', 'Clouds in the sky (worked out dot by dot).', [['none', 0], ['clouds', 1]], [1, 1, 1]),
 ].map((d) => [d.name, d]));
 // WHAT A PAGE BUILDS ON THE ISLAND has dials of its own (slice 3: a fence, fencework.js), turned with the others by setTier. They stand apart because they are nothing till something is
@@ -41,7 +42,7 @@ export const BUILT = Object.fromEntries([
   dial('loose', 'Loose stones, sticks and vines', 'How far off they come up out of the ground, and how finely they are shaped. They lie in the same places whatever this says.', [['near', { reach: 15, fine: 0 }], ['further', { reach: 26, fine: 1 }], ['far', { reach: 40, fine: 1 }]], [0, 1, 2]),
   dial('looseGlint', 'The glint on them', 'Where a page has the glint on: how far off it is seen.', [['near', 7], ['further', 11], ['far', 14]], [0, 1, 2]),
 ].map((d) => [d.name, d]));
-export const ORDER = ['bark', 'soil', 'animals', 'water', 'boulders', 'grass', 'undergrowth', 'plants', 'shadows', 'reach', 'clouds', 'ground', 'looks', 'sharpness'];
+export const ORDER = ['bark', 'soil', 'rain', 'animals', 'water', 'boulders', 'grass', 'undergrowth', 'plants', 'shadows', 'reach', 'clouds', 'ground', 'looks', 'sharpness'];
 export function on(name, fn) { const d = DIALS[name] || BUILT[name]; (heard[name] ||= []).push(fn); fn(d.value, d.step); return () => { heard[name] = heard[name].filter((f) => f !== fn); }; }
 export const TIERS = Q;
 export function setTier(tier, { keep = [] } = {}) { const i = Math.max(0, TIERS.indexOf(tier)); for (const d of [...Object.values(DIALS), ...Object.values(BUILT)]) if (!keep.includes(d.name)) d.set(d.tiers[i]); }

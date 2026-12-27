@@ -17,6 +17,7 @@
 // here has a saw. The bark is the Flora Library's strips (labs/flora/lib/paint.js), as the island's trees wear them; the cut ends' rings follow kinds.js fellWood; the
 // rope's twist is Mathwood's (labs/buildings/parts.js ropeTexture), worked out in the shader.
 import * as THREE from 'three';
+import { wetThing } from './wet.js?v=1';
 import { LOOKS, GATE, turnOf, railsFor } from './fence.js?v=2';
 import { GROUND_STEPS, morphBand } from './land.js?v=7';
 import { drawnHeight } from './jungle.js?v=7';
@@ -259,7 +260,7 @@ class Pool {
 export function makeFencework({ L, land, group, flora, fine = 1, full = 26, ground = 'normal', tier = 'normal' }) {
   let T = tier === 'potato' ? 0 : 1, clock = 10, Yg = [], on = true, eyeWas = null; const holder = new THREE.Group(); holder.name = 'fence'; group.add(holder);
   const U = { fEye: { value: new THREE.Vector3() }, fBand: { value: new THREE.Vector2(full * 0.72, full) }, fSeats: flora._seats || { value: [0, 1, 2].map(() => new THREE.Vector2(1e8, 1e9)) }, fClock: { value: clock }, fBark: flora.uniforms.uBark }; U.fEyeF = U.fEye;
-  const lit = (near) => { const m = dress(new THREE.MeshLambertMaterial(), { ...U, fNear: { value: near } }, { tier: () => T }); m.userData.program = 'fence'; land.water.seen(m); return m; }, mats = [lit(1), lit(0)], deep = dress(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), { ...U, fNear: { value: 0 } }, { depth: true });
+  const lit = (near) => { const m = dress(new THREE.MeshLambertMaterial(), { ...U, fNear: { value: near } }, { tier: () => T }); m.userData.program = 'fence'; wetThing(m, 0.42); land.water.seen(m); return m; }, mats = [lit(1), lit(0)], deep = dress(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), { ...U, fNear: { value: 0 } }, { depth: true });
   const near = new Pool('fence near', mats[0], NEAR_CAP[fine], holder), far = new Pool('fence far', mats[1], FAR_CAP, holder), Y = new Lay(), recs = new Map(), moving = new Set();
   near.set = (m) => { m.receiveShadow = true; m.userData.look = 'fence'; }; far.set = (m) => { m.receiveShadow = m.castShadow = true; m.customDepthMaterial = deep; m.userData.look = 'fence'; };
   function setGround(t) { Yg = (GROUND_STEPS[t] || GROUND_STEPS.normal).map((s) => drawnHeight(L, s[1])); } setGround(ground);

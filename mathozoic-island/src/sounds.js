@@ -101,6 +101,7 @@ export function makeSounds({ you = 'man', log = false } = {}) {
   }
   let charging = null; const air = { day: null, night: null }, kept = new Map();
   const S = {
+    hush: 1,          // (how much of the animals and of the island's air is heard over the rain: weather.js)
     get heard() { return ready && !!ctx && ctx.state === 'running'; }, get partner() { return partner; },
     play: (name, o = {}) => start(SOUNDS[name], nameOf(SOUNDS[name]), o),
     keep(id, name, { at = null, k = 1, values = null } = {}) { let q = kept.get(id); if (!q) kept.set(id, (q = { v: null })); q.t = performance.now(); if (!q.v && k > 0.001 && S.heard) q.v = start(SOUNDS[name], nameOf(SOUNDS[name]), { at, k, values, held: true }); if (q.v) { q.v.k = k; if (at) q.v.at = at; } return q.v; },
