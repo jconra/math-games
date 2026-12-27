@@ -15,8 +15,9 @@ import { makeTread } from './tread.js?v=1';
 import { planUp, poseUp, ladderOf } from './getup.js?v=1';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (t) => t * t * (3 - 2 * t), NONE = { x: 0, y: 0, mag: 0 };
-// (seconds from the leather's first sound to your weight in it: DINO — INTO THE SADDLE)
-const LANDS = 0.1;
+// (the leather is heard so long before you are all the way down: your weight is in it a tenth of a second into the sound, DINO — INTO THE SADDLE, and you come down softly, the last three
+// centimetres, which the saddle gives, taking the last 0.13 s: getup.js)
+const LANDS = 0.24;
 // HIS SADDLES as they lie in their files: `front` the way they face, `seat` where you sit [x, y] (y up), `hold` where the hands go [x, y, half apart], `foot` where the feet are under the seat, `wide`
 // the back it goes over, `kinds` the item in the pack
 export const SADDLES = {
