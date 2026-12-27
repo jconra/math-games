@@ -261,6 +261,17 @@ sills, posts or stones that reach down to the slope (`labs/dino/built.js` `isle.
 9. Power: `S.powered(b)`: has it what its `uses` asks for (the power board's say, `power.js`; without that system `?power=5` for trying). `makes` in the row counts by itself.
 10. To look at it: `?at=out&quick&built=crank:4:21,crate:0:21:1` stands there from the start (right, out, quarter turns; `crank*` still light), `&give=wood:9`, `&math=0`. `S.all('crank')` are all that stand.
 
+## The radio desk and the way home
+
+`home.js` is one system (a line in `systems.js`); every number is in `rules_home.js`, every word in `letters.js`, both stand-ins till the game's maker says.
+
+- `homeplain.js` what is worked out without a page: how far the story has come (`stepOf`), what the desk's page offers (`contentOf`), the herd, the tallest tree, the slides at home. `homesum.js` its questions.
+- `homepage.js` the page and the slides over the desk; `homelight.js` the crack, the flying words, the ball of light, what was sliced away drawn in light, the skin one walks through; `face.js` who speaks from home.
+- `homejobs.js` the five things home asks for, out on the island; `homegifts.js` what comes back and stands by the lab; `homeroom.js` home itself.
+- The lab runs small by `lab.crack(k)` (`labs/wormhole/lab.js`): its coils lit as far as `k`, never the flash. Home is the same lab, `lab.setAfter(false)`, and back again.
+- For other systems: `G.of.home.S` (its save: `name` is the lab's own name, once it has one), `G.of.home.power.made()`. It asks softly for `G.of.power` (`made`, `on('radio')`, `want('message')`).
+- To look at it: `?power=26` (what the base makes) with `?home=desk`, `sent` (a message sent yesterday), `job:2` (two answers sent), `free` (all five) or `open` (the way open).
+
 ## In the address
 
 `?you=woman` the woman is you, `?q=potato|normal|gaming` pins a tier, `?gov ?govlog ?perf ?auto` the governor's (`shared/GOVERNOR.md`),

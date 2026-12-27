@@ -6,6 +6,7 @@
 //   R.inside    you are at home      R.busy      a step through it, just now      R.before, R.mate   as gather.js asks      R.step(dt), R.keys()
 import * as THREE from 'three';
 import { EXPOSURE } from '../../labs/wormhole/stand.js?v=1';
+import { setDoors } from '../../pi-nebula/kit/layout.js';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { SIT, leanOf } from '../../pi-nebula/src/seatsteps.js';
@@ -55,24 +56,28 @@ export function makeRoom({ G, S, world, front, fill }) {
 
   // ── pictures through the skin ── home as it is seen from here, and the island as it is seen from there; and one of all you have built, from outside, for the big screen
   const eye = new THREE.PerspectiveCamera(60, 1.75, 0.1, 400), pics = {}; const owed = []; let wash = 0, homeSeen = false;
-  function shoot(name, w, h) { const T = pics[name] ||= new THREE.WebGLRenderTarget(w, h, { samples: 0 }); T.texture.colorSpace = THREE.SRGBColorSpace; const was = renderer.getRenderTarget(); eye.aspect = w / h; eye.updateProjectionMatrix(); eye.updateMatrixWorld(); world.visible = false; const s = G.signs.group.visible; G.signs.group.visible = false; renderer.setRenderTarget(T); renderer.clear(); renderer.render(scene, eye); renderer.setRenderTarget(was); world.visible = true; G.signs.group.visible = s; return T; }
-  function read(T) { const w = T.width, h = T.height, px = new Uint8Array(w * h * 4), c = document.createElement('canvas'); renderer.readRenderTargetPixels(T, 0, 0, w, h, px); c.width = w; c.height = h; const g = c.getContext('2d'), I = g.createImageData(w, h); for (let y = 0; y < h; y++) I.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); for (let i = 3; i < I.data.length; i += 4) I.data[i] = 255; g.putImageData(I, 0, 0); return c; }
+  function shoot(name, w, h) { const T = pics[name] ||= new THREE.WebGLRenderTarget(w, h, { samples: 0 }); if (renderer.capabilities.isWebGL2) T.texture.colorSpace = THREE.SRGBColorSpace; T.at = name === 'home' ? EXPOSURE : renderer.toneMappingExposure; const was = renderer.getRenderTarget(); eye.aspect = w / h; eye.updateProjectionMatrix(); eye.updateMatrixWorld(); world.visible = false; const s = G.signs.group.visible; G.signs.group.visible = false; renderer.setRenderTarget(T); renderer.clear(); renderer.render(scene, eye); renderer.setRenderTarget(was); world.visible = true; G.signs.group.visible = s; return T; }
+  // (the picture for the big screen is the screen's own, taken as the view stands out there: no letters of light on it; kept small in the save, for whoever comes home another day)
+  function outside() { world.visible = false; const f = G.signs.group.visible; G.signs.group.visible = false; renderer.render(scene, camera); world.visible = true; G.signs.group.visible = f; const src = renderer.domElement, c = document.createElement('canvas'), a = 1.6, cut = src.width / src.height > a ? [src.height * a, src.height] : [src.width, src.width / a]; c.width = 480; c.height = 300; c.getContext('2d').drawImage(src, (src.width - cut[0]) / 2, (src.height - cut[1]) / 2, ...cut, 0, 0, 480, 300); base = c; S.base = c.toDataURL('image/jpeg', 0.6); }
+  function had() { if (base || !S.base) return; const im = new Image(); im.onload = () => { base ||= im; }; im.src = S.base; }
   // (what stands outside, seen from a little way off, up in the air: the lab and everything round it)
   function pose() { let c = [0, 0], n = 0; for (const p of isle.near(G.lab.x, G.lab.z, 45).pieces || []) { c[0] += p.x; c[1] += p.z; n++; } const L = G.lab, out = n ? Math.atan2(c[0] / n - L.x, c[1] / n - L.z) : L.heading, a = out + 0.62, d = 30, x = L.x + Math.sin(a) * d, z = L.z + Math.cos(a) * d; return { pos: new THREE.Vector3(x, Math.max(isle.heightAt(x, z) + 9, L.y + 11), z), look: new THREE.Vector3(L.x + Math.sin(out) * 2, L.y + 1.6, L.z + Math.cos(out) * 2) }; }
   const from = (p, q, fov, near, far) => { eye.fov = fov; eye.near = near; eye.far = far; eye.position.copy(p); eye.lookAt(q); eye.updateMatrixWorld(); };
-  function outside() { const p = pose(); from(p.pos, p.look, 50, 0.3, isle.far); isle.show(true); lab.look(eye); base = read(shoot('base', 720, 450)); }
   // the two sides of the skin, each as it is seen through it from the other: the jungle past the cut, and the whole room at home with everyone in it
   function ofIsle() { from(P3([0.6, 1.6, -10.4]), P3([0.2, 1.55, -19]), 62, 0.1, isle.far); isle.show(true); lab.look(eye); shoot('isle', 1024, 420); }
-  function ofHome() { const e = [renderer.toneMappingExposure], seen = crowd.map((s) => s.c.root.visible), out = !on; if (out) { lab.setAfter(false); lab.exposure(EXPOSURE); renderer.toneMappingExposure = EXPOSURE; for (const s of crowd) s.c.root.visible = true; } from(P3([1.5, 1.6, -10.6]), P3([0.7, 1.5, -19]), 62, 1.9, 60); isle.show(false); lab.look(eye); shoot('home', 1024, 420); if (out) { lab.setAfter(true); lab.openDoor('machine', true); lab.openDoor('conf', true); lab.exposure(e[0]); renderer.toneMappingExposure = e[0]; crowd.forEach((s, i) => { s.c.root.visible = seen[i]; }); } }
+  function ofHome() { const e = [renderer.toneMappingExposure], doors = lab.built.doors.map((d) => d.t), seen = crowd.map((s) => s.c.root.visible), out = !on; if (out) { lab.setAfter(false); lab.exposure(EXPOSURE); renderer.toneMappingExposure = EXPOSURE; for (const s of crowd) s.c.root.visible = true; } from(P3([1.5, 1.6, -10.6]), P3([0.7, 1.5, -19]), 62, 1.9, 60); isle.show(false); lab.look(eye); shoot('home', 1024, 420); if (out) { lab.setAfter(true); lab.openDoor('machine', true); lab.openDoor('conf', true); lab.built.doors.forEach((d, i) => setDoors([d], doors[i])); lab.exposure(e[0]); renderer.toneMappingExposure = e[0]; crowd.forEach((s, i) => { s.c.root.visible = seen[i]; }); } }
   const took = []; function draw() { const f = owed.shift(); if (!f) return; const t = performance.now(); f(); took.push([f.name, Math.round(performance.now() - t)]); }
 
+  // (each picture was taken in its own light: the lamps of home, or the day it was out there)
+  const seenThrough = () => { const T = on ? pics.isle : pics.home; return { picture: T?.texture || null, gain: T ? T.at / renderer.toneMappingExposure : 1 }; };
+  const humAt = P3([2.2, 1.4, -12.2]).clone();
   // ── through it ──
   const across = () => { const [x, z] = G.planOf(me.pos); return { x, z, zAt: made ? made.film.zAt(clamp(x, -5.9, 5.9), 1.1) : -12.5 }; };
   function go() { busy = { t: 0, to: on ? 'isle' : 'home', x: across().x }; sounds.play('charge', { k: 0.35 }); if (!on) gatherCrowd(); G.saved(); }
   function swap() {
     const to = busy.to, x = clamp(Math.abs(across().x) < 1.35 ? (across().x < 0 ? -1.6 : 1.6) : across().x, -4.6, 4.6), z = made.film.zAt(x, 1.1), s = Math.sign(x) || 1; on = to === 'home'; S.home = on; lab.setAfter(!on);
     const set = (P, a, b) => { const q = P3([a, 0, b]); P.pos.copy(q); P.drawnY = q.y; }; if (on) { set(me, x, z - 0.55); set(partner, x + s * 0.75, z - 0.2); lab.keepShut('conf', true); arrive(); } else { set(me, x, z + 0.6); set(partner, x + s * 0.7, z + 0.35); lab.openDoor('machine', true); lab.openDoor('conf', true); leave(); }
-    made.film.set({ k: 1, picture: (on ? pics.isle : pics.home)?.texture || null }); G.saved();
+    made.film.set({ k: 1, ...seenThrough() }); G.saved();
   }
   function arrive() { S.trips++; for (const s of crowd) { s.c.root.visible = true; } if (S.trips === 1 || !cards) { cards = welcome({ days: Math.max(1, carry.needs.day), pets: names(), picture: !!base }); slidesAt = -1; next(); } else { slidesAt = cards.length - 1; paint(cards[slidesAt]); } }
   function leave() { for (const s of crowd) s.c.root.visible = false; lab.slide(null); }
@@ -83,16 +88,16 @@ export function makeRoom({ G, S, world, front, fill }) {
     get inside() { return on; }, get busy() { return !!busy; }, get cards() { return cards; }, get at() { return slidesAt; }, crowd, next, draw, make, pics, took, get base() { return base; }, prepare: gatherCrowd,
     pose, outside: () => owed.push(outside), through: () => owed.push(ofIsle, ofHome), wash(k) { wash = k; },
     grow(t) { const m = make(); lit = 1; light = 1; reach = t < 1 ? 0 : B.r + ss((t - 1) / (R.grows - 1)) * 17; const r = 0.3 + 15 * Math.max(0, t / 1.6) ** 1.5; m.shell.set({ r, k: clamp(t * 4) * (1 - ss((r - B.r) / 1.5)) }); m.F.set({ r: reach, k: light }); m.film.set({ k: clamp((t - 1.2) * 2) }); },
-    open(fresh) { make(); S.way = true; lit = 1; reach = 40; if (!fresh) light = 0.3; lab.openDoor('conf', true); lab.openDoor('machine', true); made.shell.set({ r: 0, k: 0 }); if (!fresh) owed.push(outside, ofIsle); },
+    open(fresh) { make(); S.way = true; lit = 1; reach = 40; if (!fresh) light = 0.3; lab.openDoor('conf', true); lab.openDoor('machine', true); made.shell.set({ r: 0, k: 0 }); if (!fresh) { had(); owed.push(ofIsle); } },
     // the islanders' save while at home: they are put back before the skin, on the island's side of it
     back() { const x = 2.2, z = make().film.zAt(x, 1.1); for (const [P, a, b] of [[me, x, z + 0.9], [partner, x + 0.7, z + 0.7]]) { const q = P3([a, 0, b]); P.pos.copy(q); P.drawnY = q.y; } S.home = false; },
     before(dt, o) { if (!busy) return null; return { ...o, move: { x: 0, y: 1, mag: 0.5 }, run: false, yaw: heading(busy.to === 'home' ? Math.PI : 0) }; },
     mate(dt) { if (busy) return { to: null, v: 0, face: heading(busy.to === 'home' ? Math.PI : 0), look: null }; if (!on) return null; const [x, z] = G.planOf(me.pos), s = Math.sign(x) || 1, q = P3([clamp(x + (Math.abs(x) > 4 ? -s : s) * 0.95, -5.4, 5.4), 0, clamp(z + 0.35, -18.6, -13)]), d = Math.hypot(q.x - partner.pos.x, q.z - partner.pos.z); return { to: d > 0.5 ? [q.x, q.z] : null, v: d > 0.5 ? Math.min(1.9, 0.4 + d) : 0, face: heading(Math.PI + 0.1), look: at([0, 1.7, -19.5]) }; },
     step(dt) {
       if (S.way && !made) M.open(false); if (!made) return; const { x, z, zAt } = across(), d = Math.abs(z - zAt), room = Math.hypot(me.pos.x - G.lab.x, me.pos.z - G.lab.z) < 60; if (lit && !busy) light += ((on ? 1 : 0.3) - light) * (1 - Math.exp(-dt * 0.7));
-      if (S.way) made.F.set({ r: on ? 0 : reach, k: room ? light : 0 }); if (S.way || on) made.film.set({ k: room ? clamp(light * 3.4) : 0, picture: (on ? pics.isle : pics.home)?.texture || null, push: busy ? ss(busy.t / 0.4) * 0.8 : 0.25 * clamp(1 - d / 2.5) });
+      if (S.way) made.F.set({ r: on ? 0 : reach, k: room ? light : 0 }); if (S.way || on) made.film.set({ k: room ? clamp(light * 3.4) : 0, ...seenThrough(), push: busy ? ss(busy.t / 0.4) * 0.8 : 0.25 * clamp(1 - d / 2.5) });
       if (S.way && !busy && was && Math.abs(x) < 5.95 && Math.abs(me.pos.y - G.lab.y) < 0.6) { const side = on ? -1 : 1; if ((on ? z > zAt - 0.42 : z < zAt + 0.42) && (was[1] - zAt) * side > 0.3) go(); if (!on && d < 6) gatherCrowd(); } was = busy ? null : [x, z];
-      if (S.way && room && !on) sounds.keep('home way', 'lab hums', { at: V.copy(P3([x > 0 ? 2.2 : -2.2, 1.4, -12.2])), k: 0.5 });
+      if (S.way && room && !on) sounds.keep('home way', 'lab hums', { at: humAt, k: 0.5 });
       if (busy) { busy.t += dt; veil = busy.done ? 1 - ss((busy.t - busy.done) / 0.9) : ss(busy.t / 0.38); if (!busy.done && busy.t > 0.42) { swap(); busy.done = busy.t; } if (busy.done && busy.t - busy.done > 0.9) { busy = null; veil = 0; } } over.material.uniforms.uK.value = veil; over.material.uniforms.uT.value += dt; const w = Math.max(veil, wash); over.material.uniforms.uK.value = w; over.visible = w > 0.002; made.names.forEach((p, i) => { p.show(!busy && lit && S.way && (i === 1) === on && d < 9); p.update(dt); });
       if (on) { const E = people.headOf(me, V).clone(); for (const s of crowd) person(s, dt, E); if (!busy || busy.done) { slideT += dt; if (slidesAt >= 0 && slidesAt < cards.length - 1 && slideT > R.slide) next(); if (slideT > 2 && !homeSeen) { homeSeen = true; owed.push(ofHome); } }
         // (nobody walks through anybody)
