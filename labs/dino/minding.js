@@ -1,0 +1,87 @@
+// ANIMALS THAT MIND YOU, as a page asks for it (Mathozoic Island, the nights): isle.minds, isle.hit, isle.scareOff, isle.hunters. The rules, and every number of them, are the simulation's
+// (labs/ecosystem-rt/people.js, mindrules.js MIND); this tells it how scary it is, where people, the lab and what hunters mind are, says back what each animal has in mind, and draws that: which clip it
+// stands or goes in, where it looks, a leap at the fence, a big one's weight against the wall. Places are the land's own metres. README.md, "Animals that mind you". With no setting given nothing is said to the simulation.
+//
+//   isle.minds.setting('friendly' | 'adventure' | 'scary')     from then on the wild takes people so; setting(): what it is now; setting(null): as if there were none
+//   isle.minds.base({ x, z, r, cut, solid })     the lab: nothing comes within r; cut: the heading its open side looks; solid: [[x, z, r], ...] what stands about it that an animal must walk round
+//   isle.minds.call({ kind, n, bold, not })      a pack of so many, or a big one ('tyrant'), is drawn to the lab; bold: false: they stand off and call; not: the id of one that shall not be it;   dismiss(): they go home
+//   isle.minds.add({ x, z, r, kind, force }) -> id     something hunters mind: 'light', 'sound', 'wire' ...: they stop at its edge and go round; force 1: always, less: that share of the times;   move(id, { ... }), remove(id), things()
+//   isle.minds.down(on)                  whoever they are after has fallen: they lose interest (on: true), and mind people again (false)
+//   isle.minds.of(id), list()            what one has in mind: { id, kind, name, x, z, mind, ph, who, siege, health }; mind: 'watching', 'stalking', 'testing', 'warning', 'leaving'
+//   isle.minds.mouth(id) -> { x, y, z }  where the mouth of one is drawn;     isle.minds.head(id): the same
+//   isle.minds.on(fn)                    fn({ what, id, ... }) on the frame it is seen: 'watch', 'sees' (who), 'stalk', 'calls', 'crouch', 'lunge', 'strike' (who, harm, push, x, z), 'warn', 'shove', 'gives way', 'gives up', 'called' (count, ids),
+//                                        'none', 'edge', 'tries' (piece), 'claw' (piece), 'leap' (piece), 'lean' (piece), 'leant' (piece, times), 'through', 'way in', 'head in', 'lit' (by), 'faced' (by), 'goes', 'gone', 'struck' (left), 'falls' (x, z, kg), 'off'
+//   isle.hit(id, { harm, from: { x, z }, push }) -> true if there is such a one     it is struck: it flinches, a light one runs, one badly hurt limps and goes for good; at none it falls, and lies as the wild ones do. No blood
+//   isle.scareOff(id, from, why, secs)   it takes fright and goes, away from there, and minds nobody for so long
+//   isle.hunters(x, z, r) -> [{ id, kind, name, x, z, off, mind, health, siege }], the nearest first: every hunter with somebody or the lab in mind
+import { MIND, WORD as WORDS } from '../ecosystem-rt/mindrules.js?v=1';
+import { hash01 } from './driver.js?v=7';
+
+// what is drawn, and how: a leap at the fence (metres up as a share of its hips' height, metres on, degrees its body comes up), claws on the wood (degrees up), a big one's weight against the wall (metres on, degrees down), and how long a look takes to come round (seconds)
+export const DRAWN = { leap: { up: 0.9, on: 0.35, tip: 26, at: [0.12, 0.62] }, claw: { tip: 17, up: 0.1 }, lean: { on: 0.075, tip: 5 }, strike: { on: 0.12 }, face: 1.5, up: 0.55 };
+const STAND = { watch: 'eyes', stop: 'low', stalk: 'low', crouch: 'low', edge: 'eyes', look: 'smell', circle: 'smell', at: 'eyes', test: 'claw', leap: 'claw', strike: 'claw', over: 'smell', lean: 'eyes', prowl: 'smell', in: 'eyes', head: 'smell', flinch: 'flinch', warn: 'warn', giveway: 'eyes', leave: 'eyes', come: 'eyes', back: 'eyes', off: 'eyes', lunge: 'eyes', shove: 'eyes' };
+const LOOKS = new Set(['watch', 'stop', 'stalk', 'crouch', 'edge', 'at', 'over', 'head', 'warn', 'lunge', 'back', 'circle', 'lean']);
+const clamp = (x) => Math.max(0, Math.min(1, x)), smooth = (x) => { const t = clamp(x); return t * t * (3 - 2 * t); }, DEG = Math.PI / 180;
+
+export function makeMinding({ L, SPECIES, nameOf, heightAt, post, bodyOf, mouth }) {
+  const half = L.world / 2, K = new Map(), fns = [], things = new Map(), people = []; let running = false, scare = null, base = null, F = null, heard = 0, wait = [], items = [], nextId = 1, sinceTold = 9, fallen = false, ways = null;
+  const send = (m) => { if (running && scare !== null) post({ type: 'mind', ...m }); }, sentThing = (t) => ({ id: t.id, x: t.x + half, y: t.z + half, r: t.r, kind: t.kind, force: t.force });
+  // (a heading of the page's, 0 along +z, as an animal's h in the simulation, and the other way about: the same sum)
+  const turned = (h) => Math.atan2(Math.cos(h), Math.sin(h)), baseSent = () => base && { x: base.x + half, y: base.z + half, r: base.r, cut: base.cut === undefined ? undefined : turned(base.cut), solid: (base.solid || []).map((s) => [s[0] + half, s[1] + half, s[2]]) };
+  const all = () => { send({ scare, base: baseSent(), down: fallen }); for (const t of things.values()) send({ thing: sentThing(t) }); };
+  const card = (m) => { const a = items.find((q) => q.id === m.id), sp = SPECIES[m.k], k = K.get(m.id); return { id: m.id, kind: sp.id, name: a ? nameOf(a) : sp.name, x: a ? a.x : m.x, z: a ? a.z : m.z, heading: a ? Math.PI / 2 - a.h : 0, len: a ? a.len : 0, kg: a ? a.kg : 0, ph: (k && k.ph) || m.ph, mind: WORDS[(k && k.ph) || m.ph] || 'watching', who: m.who, siege: m.siege, health: m.health }; };
+  const list = () => (F ? F.mine.filter((m) => !m.over).map(card) : []);
+  const api = {
+    rules: MIND, setting(s) { if (s === undefined) return scare; if (s === scare) return scare; if (s === null) { send({ scare: null, dismiss: true }); scare = null; return null; } scare = s; all(); return scare; },
+    base(b) { if (b) { base = { ...(base || {}), ...b }; send({ base: baseSent() }); } return base; },
+    call({ kind = 'raptor', n = 1, bold = true, not = 0, id = 0 } = {}) { send({ call: { kind, n, bold, not, id } }); }, dismiss() { send({ dismiss: true }); },
+    add({ x, z, r = 6, kind = 'light', force = 1 }) { const t = { id: 'm' + nextId++, x, z, r, kind, force }; things.set(t.id, t); send({ thing: sentThing(t) }); return t.id; },
+    move(id, o) { const t = things.get(id); if (!t) return false; if (Object.keys(o).every((k) => Math.abs(o[k] - t[k]) < 0.3 || o[k] === t[k])) return true; Object.assign(t, o); send({ thing: sentThing(t) }); return true; }, remove(id) { if (things.delete(id)) send({ noThing: id }); }, things: () => [...things.values()].map((t) => ({ ...t })),
+    down(on) { fallen = !!on; send({ down: fallen }); }, list, of: (id) => list().find((m) => m.id === id) || null, words: WORDS,
+    mouth(id) { const r = bodyOf(id), at = r && r.body && r.body.o.visible && mouth ? mouth.at(r.body) : null; if (at) return { x: at[0], y: at[1], z: at[2] }; const a = items.find((q) => q.id === id); return a ? { x: a.x + Math.cos(a.h) * a.len * 0.45, y: a.y + a.len * 0.25, z: a.z + Math.sin(a.h) * a.len * 0.45 } : null; }, head: (id) => api.mouth(id),
+    on(fn) { fns.push(fn); return () => fns.splice(fns.indexOf(fn), 1); },
+  };
+  const there = (id) => items.some((a) => a.id === id && !a.swim);
+  function hit(id, { harm = 10, from = null, push = 0 } = {}) { if (!there(id)) return false; const a = items.find((q) => q.id === id), f = from || { x: a.x, z: a.z }; first(); send({ hit: { id, harm, x: f.x + half, y: f.z + half, push } }); return true; }
+  function scareOff(id, from = null, why = '', secs = 0) { if (!there(id)) return false; const a = items.find((q) => q.id === id), f = from || { x: a.x + Math.cos(a.h), z: a.z + Math.sin(a.h) }; first(); send({ off: { id, x: f.x + half, y: f.z + half, secs, why } }); return true; }
+  function first() { if (scare === null) api.setting('friendly'); }          // (a page that strikes one before it has said how scary it is)
+  const hunters = (x, z, r = 40) => list().map((m) => ({ ...m, off: Math.hypot(m.x - x, m.z - z) })).filter((m) => SPECIES.find((s) => s.id === m.kind).meat && m.off < r).sort((p, q) => p.off - q.off);
+
+  // ---- what the simulation is told of people (index: each keeps his place; `h`: which way he looks, a heading of the page's) ----
+  function tellPeople(L2, facing, dt) {
+    if (!(dt > 0)) return; for (let i = 0; i < Math.max(L2.length, people.length); i++) { const q = L2[i]; if (!q) { people[i] = null; continue; } const p = people[i] || (people[i] = { x: q.x, y: q.y, z: q.z, vx: 0, vz: 0, h: 0 }), vx = (q.x - p.x) / dt, vz = (q.z - p.z) / dt, k = Math.hypot(vx, vz) > 12 ? 0 : 1, w = Math.min(1, dt * 5); p.vx += (vx * k - p.vx) * w; p.vz += (vz * k - p.vz) * w; p.x = q.x; p.y = q.y; p.z = q.z; if (facing && facing[i] !== undefined) p.h = facing[i]; }
+    if (scare === null || (sinceTold += dt) < 0.25) return; sinceTold = 0; send({ people: Array.from(people, (p) => (p ? [p.x + half, p.z + half, p.vx, p.vz, turned(p.h)] : null)) });
+  }
+  // ---- what it says back (island.js onMsg): kept till the drawing has come to that tick ----
+  function heardOf(M, tick) {
+    if (!M) { F = null; return; } F = M; for (const q of M.log) if (q.n > heard) { heard = q.n; wait.push(q); }
+    for (const m of M.mine) { let k = K.get(m.id); if (!k) K.set(m.id, k = { id: m.id, q: [], ph: '', at: 0, until: 0, up: 0, look: null, tip: 0, on: 0 }); const l = k.q.length ? k.q[k.q.length - 1] : k; if (l.ph !== m.ph || l.at !== m.at) k.q.push({ ph: m.ph, at: m.at, until: m.until }); k.m = m; k.seen = tick; }
+    for (const k of K.values()) if (k.seen !== tick && !k.gone) { k.gone = true; k.q.push({ ph: '', at: tick, until: 0 }); } else if (k.seen === tick) k.gone = false;
+  }
+  let items2 = null;
+  // ---- each frame, before the animals' clips are chosen: what each is at by the tick that is drawn (t), and the mood it stands or goes in ----
+  function before(L2, t, dt) {
+    items = L2; while (wait.length && wait[0].tick <= t + 0.5) { const q = wait.shift(); for (const fn of [...fns]) fn(q); } if (!K.size) return; const byId = (items2 = new Map(L2.map((a) => [a.id, a])));
+    for (const k of K.values()) {
+      const a = byId.get(k.id); while (k.q.length && k.q[0].at <= t) { const p = k.q.shift(); k.ph = p.ph; k.at = p.at; k.until = p.until; } if (!a) { if (k.gone) K.delete(k.id); continue; }
+      const ph = k.ph, still = a.v < 0.15, m = k.m; k.t = t; if (!ph) { k.up = clamp(k.up - dt / DRAWN.up); k.tip *= Math.exp(-dt * 6); k.on *= Math.exp(-dt * 6); if (k.gone && k.up <= 0 && !k.q.length) { K.delete(k.id); continue; } a.mi = k; continue; }
+      a.mi = k; const low = ph === 'stalk' || ph === 'circle' || ph === 'in' || ph === 'prowl' || ph === 'head' || ph === 'at'; a.mood = still ? STAND[ph] || 'eyes' : ph === 'lunge' || ph === 'shove' ? 'chase' : low && a.v < (a.len > 5 ? 1.12 : 0.8) ? 'stalk' : 'goes';
+      // (whom it looks at: him, where he is this frame; else the place the simulation has it look at)
+      const p = m.who >= 0 && people[m.who] ? people[m.who] : null, at = LOOKS.has(ph) ? (p ? { x: p.x, y: p.y + DRAWN.face, z: p.z } : { x: m.lx, y: heightAt(m.lx, m.lz) + DRAWN.face, z: m.lz }) : null, far = at ? Math.hypot(at.x - a.x, at.z - a.z) : 0, fk = far > 0.1 ? Math.max(1, a.len * 0.9 / far) : 1;
+      k.up = clamp(k.up + (at && far > 0.5 ? dt : -dt) / DRAWN.up); if (at) { const g = { x: a.x + (at.x - a.x) * fk, y: at.y, z: a.z + (at.z - a.z) * fk }; if (!k.look) k.look = g; else { const s = 1 - Math.exp(-dt * 5); k.look.x += (g.x - k.look.x) * s; k.look.y += (g.y - k.look.y) * s; k.look.z += (g.z - k.look.z) * s; } }
+    }
+    for (const id of [...K.keys()]) if (!K.get(id)) K.delete(id);
+  }
+  const lookOf = (a) => { const k = a.mi; return k && k.look && k.up > 0 ? { x: k.look.x, y: k.look.y, z: k.look.z, up: smooth(k.up) } : null; };
+  // ---- after its pose is on: the leap that falls short, its weight against the wall ----
+  function hold(B, a, dt = 1 / 60) {
+    const k = a.mi; if (!k) return; const s = (k.t - k.at) / 2, F0 = k.F0 ||= { tip: 0, up: 0, on: 0 }, W = { tip: 0, up: 0, on: 0 }, hip = a.len * 0.27; let quick = 5;
+    if (k.ph === 'leap') { const [p, q] = DRAWN.leap.at, u = clamp((s - p) / q); W.up = 4 * u * (1 - u) * DRAWN.leap.up * hip * 1.6; W.on = Math.sin(u * Math.PI) * DRAWN.leap.on; W.tip = -DRAWN.leap.tip * Math.sin(Math.min(1, u * 1.4) * Math.PI * (u < 0.98 ? 0.8 : 0)); quick = 22; }
+    else if (k.ph === 'test') { W.tip = -DRAWN.claw.tip * smooth(s / 0.5) * (0.85 + 0.15 * Math.sin(s * 5.2)); W.up = DRAWN.claw.up * smooth(s / 0.5); W.on = 0.12; }
+    else if (k.ph === 'lean' && k.until) { const T = MIND.lean.secs, u = clamp(s / T); W.on = a.len * DRAWN.lean.on * smooth(u / 0.45) * (u > 0.86 ? smooth((1 - u) / 0.14) : 1) * (1 + 0.06 * Math.sin(s * 9)); W.tip = DRAWN.lean.tip * smooth(u / 0.45) * (1 - smooth((u - 0.86) / 0.14)); quick = 7; }
+    else if (k.ph === 'strike') W.on = a.len * DRAWN.strike.on * Math.sin(clamp(s / 0.7) * Math.PI);
+    const w = 1 - Math.exp(-dt * quick); for (const n in W) F0[n] += (W[n] - F0[n]) * w; if (Math.abs(F0.tip) < 0.05 && Math.abs(F0.on) < 0.003 && Math.abs(F0.up) < 0.003) return;
+    B.o.position.y += F0.up; B.o.position.x += Math.cos(a.h) * F0.on; B.o.position.z += Math.sin(a.h) * F0.on; B.o.rotateX(F0.tip * DEG); if (F0.tip < 0) { const l = a.len * 0.16 * Math.sin(-F0.tip * DEG); B.o.position.y += l * 0.35; }
+  }
+  return { api, hit, scareOff, hunters, told: heardOf, people(L2, dt) { tellPeople(L2, ways, dt); }, set facing(v) { ways = v; }, before, lookOf, hold, began() { running = true; F = null; wait = []; heard = 0; K.clear(); if (scare !== null) all(); }, dispose() { K.clear(); fns.length = 0; }, own: (id, n) => hash01(id, n, 77) };
+}

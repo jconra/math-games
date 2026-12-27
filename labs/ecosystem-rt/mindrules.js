@@ -1,0 +1,41 @@
+// THE NUMBERS OF ANIMALS THAT MIND YOU (people.js has the rules, and the page reads these too: labs/dino/minding.js). Plain data.
+// ---- STAND-INS, every number of this file, and their one place: the game's maker has settled none of them yet. What he has said: "all the dinosaurs being friendly" on Friendly, raptors that test the
+// fence at night on Adventure, "a Tyrannosaurus stalking around your base" in the storms on Scary, and that nobody ever dies ----
+export const MIND = {
+  // WHO MINDS PEOPLE AT ALL, by kind. see: how far off it notices someone (metres); room: nearer than this it gives way when it wants nothing of you; spring: from how near it comes at you, at the most and the least;
+  // slow, sneak: metres a second as it walks up and as it goes low; dash: as it comes at you; harm: what a blow takes of your 100; gap: metres it keeps from a fence it walks along
+  hunters: {
+    raptor: { see: 38, room: 13, spring: [9, 4], slow: 1.35, sneak: 0.62, dash: 6.5, harm: [15, 20], push: 1.1, gap: 2.4, legs: [5, 9], stop: [2, 4.2] },
+    midhunter: { see: 46, room: 18, spring: [12, 6], slow: 1.3, sneak: 0.8, dash: 6, harm: [28, 36], push: 1.7, gap: 3, legs: [6, 11], stop: [2.5, 5] },
+    tyrant: { see: 60, room: 24, spring: [15, 8], slow: 1.2, sneak: 1.05, dash: 5, harm: [60, 60], push: 2.6, gap: 4.4, legs: [9, 15], stop: [4, 8] },
+    // (it lives on fish: it never hunts anyone, and gives way as the others do)
+    fisher: { see: 40, room: 18, spring: null, slow: 1.2, sneak: 0.9, dash: 4, harm: [30, 40], push: 2, gap: 3, legs: [6, 10], stop: [3, 5] },
+  },
+  // which of them hunt people, and when: at night, by day (the hungry ones, this share of them), by how scary it is. A kind left out never does
+  hunts: { friendly: {}, adventure: { raptor: { night: 0.75, day: 0 }, midhunter: { night: 0.5, day: 0 } }, scary: { raptor: { night: 1, day: 0.3 }, midhunter: { night: 0.8, day: 0.25 }, tyrant: { night: 1, day: 0.3 } } },
+  // by day only one whose reserves are under this share is hungry enough; dark: the sun's light (0 to 1) under which it is night
+  hungry: 0.55, dark: 0.32,
+  // A STALK IS READ BEFORE IT IS A HIT: the first look (seconds), the least time from that look to the first time it comes at you, crouched before it does, how long it goes on at the most, and how far you must get away
+  stalk: { look: [3, 5.5], least: 16, crouch: 1.6, most: 170, lose: 75, behind: 0.55, seen: 1.8 },
+  // never two at once, nor one again soon: seconds between two that come at anybody; after a blow it goes off so far (metres) and waits so long
+  turn: { adventure: 14, scary: 9 }, back: { far: [10, 15], wait: [6, 12] },
+  // one that wants nothing of you: it looks so long, gives way so far, and does not mind you again for so long (seconds)
+  calm: { look: [3, 7], off: 26, again: [25, 50] },
+  // PLANT EATERS WITH YOUNG (not on Friendly, not one that is fed or tame): someone nearer than this to a young one, metres; so long a warning (seconds); then a shove, unless you are so far off
+  young: { near: 7, warn: 4.5, clear: 11, dash: 4, harm: [8, 12], push: 1.8, again: 40 },
+  // THE LAB AND ITS FENCE: a pack or a big one drawn there. from: where one that lives far off comes out of the trees (metres from the lab; as far off it is taken home again); edge: where it first stops and looks, past the fence;
+  // look, walk: seconds it stands and metres it goes between stands, round the fence; test: seconds between two that try the fence; tries: at one place; hold: how near the others keep to one another (metres)
+  siege: { from: [105, 140], edge: 15, look: [2, 5.5], walk: [6, 12], test: [16, 30], claw: 3.4, leap: 1.5, tries: 2, hold: 7, open: 21, trot: 3.2, inside: 3 },
+  // the big one leans on the wall: so long each time, seconds between; what gives, and after how many, is the page's (it knows wood from stone)
+  lean: { secs: 3.2, rest: [5, 9], over: [6, 11], head: [7, 12] },
+  // WHAT THEY MIND: a light, a sound, something that stings. force 1: they stop at its edge and go round; less: that share of the times. A tame plant eater so many times their weight, this near, faces them down
+  guard: { near: 15, times: 8, off: 45 },
+  // A BLOW TO ONE OF THEM: how much one can take, in the points of what hits it, by its weight: a raptor of 50 kg has 40, a three-horn about 420, a Tyrannosaurus about 550. under `limps` of it, it limps and goes for good; under
+  // `flees`, or struck at all when it is light, it runs
+  life: { kg: 50, points: 40, power: 0.5 }, limps: 0.35, flees: 0.7, light: 0.12, run: [18, 40],
+  // frightened off: so long, at the least so far
+  off: { secs: 60, far: 45 },
+};
+export const lifeOf = (kg) => MIND.life.points * Math.pow(Math.max(0.5, kg) / MIND.life.kg, MIND.life.power);
+// what it has in mind, by what it is at (people.js, a.mi.ph): the words a page is told
+export const WORD = { watch: 'watching', giveway: 'leaving', stalk: 'stalking', stop: 'stalking', crouch: 'stalking', lunge: 'stalking', strike: 'stalking', back: 'stalking', come: 'watching', edge: 'watching', circle: 'watching', look: 'watching', at: 'testing', test: 'testing', leap: 'testing', over: 'testing', lean: 'testing', off: 'testing', in: 'testing', prowl: 'testing', head: 'testing', leave: 'leaving', flinch: 'leaving', warn: 'warning', shove: 'warning' };

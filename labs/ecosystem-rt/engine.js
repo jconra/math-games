@@ -19,6 +19,7 @@ import { groupsNow } from './herds.js?v=36';
 import { loadLand } from './island.js?v=34';
 import { changeFence } from './fence.js?v=1';
 import { tellFolk, folkNow } from './tame.js?v=2';
+import { tellMind, mindsNow } from './people.js?v=1';
 import { seaDie, seaCard, findAny, addFamily } from './sea.js?v=38';
 // (round fourteen: the species inside its kind an animal is, by name, for a kind that has several; '' for a kind of one)
 const formOf = (a) => { const F = SPECIES[a.k].forms; return F && F.length > 1 ? (F[a.form | 0] || F[0])[0] : ''; };
@@ -105,7 +106,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
     for (let i = 0; i < BN.length; i++) { const q = BN[i]; beach[i * 4] = q.x; beach[i * 4 + 1] = q.y; beach[i * 4 + 2] = q.n; beach[i * 4 + 3] = q.dugAt !== undefined && sim.tick - q.dugAt < 60 ? 1 : 0; }
     // (the animal being watched: everything its card shows, a few times a second)
     let card = null; if (watch && now() - lastCard > 120) { card = cardOf(watch); lastCard = now(); }
-    post({ type: 'frame', tick: sim.tick, speed, paused, rate, light: sim.light, wet: sim.world.wetNow, n: sim.animals.length + (sim.sea ? sim.sea.animals.length : 0), buf, dead, seaDead, beach, nests, news, card, tps: speed * BASE, grounds, calls, hurts, breaths, behind: acc, folk: sim.folk !== null ? folkNow(sim) : null }, [buf.buffer, dead.buffer, seaDead.buffer, beach.buffer, nests.buffer, grounds.buffer, calls.buffer, hurts.buffer, breaths.buffer]);
+    post({ type: 'frame', tick: sim.tick, speed, paused, rate, light: sim.light, wet: sim.world.wetNow, n: sim.animals.length + (sim.sea ? sim.sea.animals.length : 0), buf, dead, seaDead, beach, nests, news, card, tps: speed * BASE, grounds, calls, hurts, breaths, behind: acc, folk: sim.folk !== null ? folkNow(sim) : null, minds: sim.minds !== null ? mindsNow(sim) : null }, [buf.buffer, dead.buffer, seaDead.buffer, beach.buffer, nests.buffer, grounds.buffer, calls.buffer, hurts.buffer, breaths.buffer]);
     lastFrame = now();
   }
   // (round six: the big animals and the herds and packs, about once a second, for the Stories window. A big animal is a grown
@@ -221,6 +222,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
     else if (m.type === 'move') { const a = sim.animals.find((x) => x.id === m.id); if (a && sim.world.canWalk(m.x, m.y, a)) { a.x = m.x; a.y = m.y; a.homeX = m.x; a.homeY = m.y; a.cell = sim.world.cellAt(m.x, m.y); a.bank = sim.world.bank[a.cell]; a.thinkAt = sim.tick; a.x0 = a.x; a.y0 = a.y; a.vx = a.vy = 0; a.last = sim.tick; a.next = sim.tick + 1; sim.nextDue = Math.min(sim.nextDue, a.next); sendFrame(); } }
     else if (m.type === 'fence') changeFence(sim, m);   // (a built fence's pieces put up and taken down, fence.js)
     else if (m.type === 'folk') tellFolk(sim, m);   // (where people are, the food they offer, what a tame one is asked: tame.js)
+    else if (m.type === 'mind') tellMind(sim, m);   // (how scary it is, where people and the lab are, a pack called, a blow to one: people.js)
     else if (m.type === 'sicken') { const a = sim.animals.find((x) => x.id === m.id); if (a) { a.immuneUntil = 0; sicken(sim, a); sim.note('A sickness was started by hand in a ' + sim.lines[a.lin].name); } }
     else if (m.type === 'bench') {
       // (for timing the lab: fill the map to `n` animals, in the starters' shares, and count the steps run in a few seconds)
