@@ -10,12 +10,12 @@ import { SPECIES } from './species.js?v=37';
 import { DAYX, TPD, secs } from './world.js?v=36';
 import { PLANT_KCAL } from './costs.js?v=36';
 import { IDLE, REST, STALK, CHASE, FIGHT, FLEE, FOLLOW, WANDER, CALLING } from './animals.js?v=39';
-import { goTo, stop, wake, WHY_STAYS } from './behaviour.js?v=39';
+import { goTo, stop, wake, WHY_STAYS } from './behaviour.js?v=40';
 import { CALL_GROUND } from './runlog.js?v=37';
 import { eatsPlants } from './firstherd.js?v=7';
 import { inObstacle } from './physics.js?v=36';
-import { folkOf, hookMeat, phase, end, nearest, round, say } from './tame.js?v=3';
-import { frighten, dropMind, call } from './people.js?v=2';
+import { folkOf, hookMeat, phase, end, nearest, round, say } from './tame.js?v=4';
+import { frighten, dropMind, call } from './people.js?v=3';
 import { MEAT, piecesOf, mealsOf } from './hunterrules.js?v=1';
 export { MEAT };
 
