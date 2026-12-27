@@ -75,13 +75,13 @@ export function joinSawmill(W, { goes, signs, day, px }) {
   function draw(b, dt, on = false) {
     const m = b.mill, d = b.data, q = d.q?.length && !(d.t < 0) ? d.q.reduce((s, z) => s + z[1], 0) : 0, t = d.t || 0, P = pose(Math.max(0, t), R.sawmill.secs), runs = on && t >= 0, was = m.a, S = shapes();
     // (the blade goes while there is power and a log; it takes a second to start and to stop)
-    m.v += ((runs ? 1 : 0) - m.v) * (1 - Math.exp(-dt * (runs ? 5 : 2.5))); if (m.v < 0.02 && !runs) m.v = 0; m.a += dt * m.v * TAU / TURN; place(m, m.a, q ? P.x : -FAR); if (runs && P.cuts && down(was, m.a)) play('saw', b.to(0, LIES, Z));
+    m.v += ((runs ? 1 : 0) - m.v) * (1 - Math.exp(-dt * (runs ? 5 : 2.5))); if (m.v < 0.02 && !runs) m.v = 0; m.a += dt * m.v * TAU / TURN; place(m, m.a, q ? P.x : -FAR); if (runs && P.cuts && down(was, m.a)) play('sawmill stroke', b.to(0, LIES, Z));
     const log = q > 0, i = P.i, z = Z - OFFS[i + 1], saw = -P.x; m.log.visible = log && P.board === null; m.cut.visible = m.off.visible = false; m.slab.visible = false; m.A.u.value = m.B.u.value = 9;
     if (log) {
       const at = [P.x, LIES, i || P.load === 1 ? z : 0]; m.log.geometry = S.left[i]; if (P.load < 1) { const [rx, ry, rz] = rackSlot(Math.min(WAITS, q) - 1, m.low[0]), k = P.load; m.log.position.set(rx + (-FAR - rx) * k, ry + (LIES - ry) * k + Math.sin(k * Math.PI) * 0.34, rz + (z - rz) * k); m.log.rotation.x = -(1 - k) * 2.2; } else { m.log.position.set(...at); m.log.rotation.x = 0; }
       if (P.board === null) { if (saw < LONG / 2 && P.load === 1) { m.A.u.value = m.B.u.value = saw; m.cut.visible = m.off.visible = true; m.cut.geometry = S.left[i + 1]; m.off.geometry = S.off[i]; m.cut.position.set(P.x, LIES, z); m.off.position.set(P.x, LIES, z + (OFFS[i] + OFFS[i + 1]) / 2 + KERF); m.off.rotation.set(0, 0, 0); } }
       else { m.A.u.value = 9; m.B.u.value = -9; const have = (d.out?.board || 0) + i, [sx, sy, sz] = stackSlot(have, m.low[1]), k = P.board, z0 = z + (OFFS[i] + OFFS[i + 1]) / 2 + KERF; if (P.slab === null) { m.cut.visible = true; m.cut.geometry = S.left[i + 1]; m.cut.position.set(P.x, LIES, Z - OFFS[i + 1] - (OFFS[i + 2] - OFFS[i + 1]) * P.set); } else { const e = P.slab; m.slab.visible = e < 0.98; m.slab.position.set(FAR, LIES + 0.16 * Math.sin(Math.min(1, e * 1.4) * Math.PI) - (LIES + 0.25) * e * e * e, z - 0.42 * Math.min(1, e * 1.5)); m.slab.rotation.x = -2.4 * e; }
-        if (k < 1) { m.off.visible = true; m.off.geometry = S.off[i]; m.off.position.set(FAR + (sx - FAR) * k, LIES + (sy - LIES) * k * k, z0 + (sz - z0) * k); m.off.rotation.x = UP * Math.min(1, k * 1.25); } else if (m.fell !== i) { m.fell = i; if (runs) play('piece down', b.to(sx, sy, sz)); } }
+        if (k < 1) { m.off.visible = true; m.off.geometry = S.off[i]; m.off.position.set(FAR + (sx - FAR) * k, LIES + (sy - LIES) * k * k, z0 + (sz - z0) * k); m.off.rotation.x = UP * Math.min(1, k * 1.25); } else if (m.fell !== i) { m.fell = i; if (runs) play('board falls', b.to(sx, sy, sz)); } }
       if (P.board === null) m.fell = null;
     }
     // (what lies there: only when it changed)
