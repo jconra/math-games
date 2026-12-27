@@ -60,7 +60,7 @@ export function makeBoard(G, P) {
     for (let i = 0; i < n; i++) { const c = i % per; lamp(g, X + (c + (per === 10 && c > 4 ? gap : 0)) * step, Y + Math.floor(i / per) * step, step * 0.31, i < used); }
   }
   function cells(g, S, items, list, x0, y0, w, h, gap, cols, keys) {
-    const F = tall ? 38 : Math.min(58, h * 0.46), fx = tall ? 29 : 38, tx = tall ? 58 : 76; list.forEach((u, i) => {
+    const F = tall ? 48 : Math.min(62, h * 0.5), fx = tall ? 33 : 40, tx = tall ? 64 : 80; list.forEach((u, i) => {
       const x = x0 + (i % cols) * (w + gap), y = y0 + Math.floor(i / cols) * (h + 12), on = P.on(u.id), waits = !on && P.wants(u.id), short = !on ? P.short(u.id) : 0, can = on || waits || !short, over = S.hit('u:' + i, x, y, w, h, { user: u.id }) || pick === i, blink = (flash.get(u.id) || 0) > 0, by = y + h - 17;
       if (on) { const f = g.createLinearGradient(0, y + h, 0, y); f.addColorStop(0, 'rgba(255, 214, 120, 0.22)'); f.addColorStop(1, 'rgba(255, 214, 120, 0.03)'); shape(g, x, y, w, h, [12, 0, 12, 0]); g.fillStyle = f; g.fill(); }
       drawButton(g, x, y, w, h, over && can ? 'hot' : can ? '' : 'off'); if (keys) write(g, String(i + 1), x - 8, y + h / 2 + 5, 12, { align: 'right', colour: can ? INK.soft : INK.dim });

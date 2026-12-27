@@ -1,0 +1,11 @@
+// A SMALL GLASS LAMP that shows a thing makes power (crank.js, wheels.js, panels.js): dark glass, or lit, with a soft glow round it. No light of its own falls on anything: it costs two small draws.
+//   const l = makeLamp({ r }) -> l.group; l.set(k)   how bright, 0 to 1; it goes there by itself; l.step(dt)
+import * as THREE from 'three';
+let GLOW = null, BALL = null, CAP = null; const glow = () => (GLOW ||= (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), f = g.createRadialGradient(32, 32, 0, 32, 32, 32); f.addColorStop(0, 'rgba(255, 236, 190, 1)'); f.addColorStop(0.18, 'rgba(255, 214, 140, 0.55)'); f.addColorStop(0.5, 'rgba(255, 190, 100, 0.14)'); f.addColorStop(1, 'rgba(255, 180, 90, 0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })());
+const OFF = new THREE.Color(0.055, 0.06, 0.065), ON = new THREE.Color(1.0, 0.84, 0.5);
+export function makeLamp({ r = 0.055 } = {}) {
+  const group = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: OFF.clone() }); BALL ||= new THREE.SphereGeometry(1, 14, 10); CAP ||= new THREE.CylinderGeometry(0.62, 0.8, 0.7, 12); BALL.userData.kept = CAP.userData.kept = true;
+  const ball = new THREE.Mesh(BALL, m), cap = new THREE.Mesh(CAP, new THREE.MeshStandardMaterial({ color: '#4a4d50', roughness: 0.6, metalness: 0.3 })), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 })); ball.scale.setScalar(r); ball.scale.y = r * 1.2; cap.scale.setScalar(r); cap.position.y = -r * 1.25; s.scale.setScalar(r * 11); s.renderOrder = 7; group.add(cap, ball, s); ball.userData.noLight = cap.userData.noLight = true;
+  let k = 0, to = 0; const lay = () => { m.color.copy(OFF).lerp(ON, Math.min(1, k * 1.15)); s.material.opacity = 0.75 * k; s.visible = k > 0.01; }; lay();
+  return { group, get k() { return k; }, set(v, now = false) { to = v; if (now) { k = v; lay(); } }, step(dt) { if (Math.abs(to - k) < 1e-3) return; k += (to - k) * (1 - Math.exp(-dt * 5)); lay(); }, dispose() { m.dispose(); cap.material.dispose(); s.material.dispose(); group.removeFromParent(); } };
+}
