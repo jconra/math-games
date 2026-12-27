@@ -52,9 +52,9 @@ export async function make(G) {
     order = { k, what: g?.id || null }; J.start(k === 'gather' ? 'gather' : k, { of: g, want, at: k === 'wait' ? [partner.pos.x, partner.pos.z] : null }); answer(k === 'gather' ? OK[g.id] : k === 'build' ? 'lets build' : k === 'watch' ? 'ill keep watch' : 'okay'); G.saved(); return true;
   }
   // (another line may be in the air: they say theirs as soon as it is over)
-  const answer = (line) => { soon = soon.filter((q) => !q.answer); if (!say(line)) soon.push({ t: 0.4, answer: true, tries: 6, f: () => !!say(line) }); };
+  const answer = (line, text = null) => { soon = soon.filter((q) => !q.answer); if (!say(line, { text })) soon.push({ t: 0.4, answer: true, tries: 6, f: () => !!say(line, { text }) }); };
   // the job is over by itself: said, and they come back to you; asked for more than there was, they say why
-  function over(how) { const was = order; order = null; if (how === 'enough') answer('we have what we need'); else if (how === 'built') answer(was?.k === 'build' && base.plans.all().some((p) => p.built) ? 'the fence is done' : 'done'); else if (how === 'short') answer('we need more wood'); else if (how === 'full') answer('we have what we need'); else if (how === 'none') answer('done'); G.saved(); }
+  function over(how) { const was = order; order = null; if (how === 'enough') answer('we have what we need'); else if (how === 'built') answer(was?.k === 'build' && base.plans.all().some((p) => p.built) ? 'the fence is done' : 'done'); else if (how === 'short') answer('we dont have enough', 'Not enough to build with.'); else if (how === 'full') answer('we have what we need', 'The crates are full.'); else if (how === 'none') answer('sorry', 'None left near here.'); G.saved(); }
 
   // ── the one sign, near them ── looked at, and you not walking by: the last thing the key is for
   const more = {
