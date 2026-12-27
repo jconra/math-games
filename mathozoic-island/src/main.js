@@ -26,8 +26,8 @@ import { MEMORY, DIALS, TABLES, K, setDials, sceneOf } from './quality.js?v=15';
 import { makeOpening, TIMES } from './opening.js?v=2';
 import { makeMeeting, turnsTo, LATE, TALK, LEAD } from './meeting.js?v=2';
 import { roundOff, makeWay, makeGuide, makeArrive, makeWayRound } from './guide.js?v=3';
-import { makeFollow } from './follow.js?v=4';
-import { makeComes } from './comes.js?v=1';
+import { makeFollow } from './follow.js?v=5';
+import { makeComes } from './comes.js?v=2';
 import { freeView } from './roundus.js?v=1';
 import { within, clearOfDoor, makeWatcher, makeStepIn, makeInside, makeAfterYou, through, INSIDE } from './control.js?v=4';
 import { OUT, makeWays, spotNear, roomFor } from './stops.js?v=11';
@@ -35,7 +35,7 @@ import { makeDoor, offer, DOOR } from './door.js?v=3';
 import { makeHands } from './hand.js?v=1';
 import { makeSlope } from './slope.js?v=1';
 import { setHold } from '../../pi-nebula/src/moves.js';
-import { makePeople, turnTo } from './people.js?v=10';
+import { makePeople, turnTo } from './people.js?v=11';
 import { makeView, VIEW } from './view.js?v=5'; import { CAM } from '../../pi-nebula/src/chase.js'; import { makeTalkView, headingFor } from './talkview.js?v=1';
 import { makeSigns } from './signs.js?v=8';
 import { makeSounds, throughDoor } from './sounds.js?v=14';
@@ -47,7 +47,7 @@ import { openSave, makeSaver } from './save.js?v=9';
 import { makeGather } from './gather.js?v=19';
 import { STAGE, MELT } from './stage.js?v=5'; import { makeLight } from './scare.js?v=2'; import { openSettings } from './settings.js?v=1';
 // (who the two of you are, and up from the table: the start menu's)
-import { CAST, other } from './cast.js?v=4'; import { wayFrom, narrow, aroundTable } from './chairs.js?v=2'; import { makeRising } from './rising.js?v=2';
+import { CAST, other } from './cast.js?v=5'; import { wayFrom, narrow, aroundTable } from './chairs.js?v=2'; import { makeRising } from './rising.js?v=2';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), canvas = $('c'), HOLD = Q.has('hold'), clamp = THREE.MathUtils.clamp;
 const TRY = Q.has('at') && !Q.has('save'), SAVE = openSave({ rules: RULES, fresh: STAGE.fresh || Q.has('at'), you: Q.get('you'), id: STAGE.player }), BACK = SAVE.island, NEW = STAGE.on && !BACK /* (a new game, made behind its slides; a saved one is made behind "Welcome back") */, LANDED = landing(Q.has('place') ? +Q.get('place') : BACK ? BACK.place : Q.has('at') || HOLD ? 0 : null) /* (a new game: anywhere; a rig's: the first) */, words = (t) => { t = t.replace(/…$/, ''); if ($('waitwords').textContent !== t) $('waitwords').textContent = t; };

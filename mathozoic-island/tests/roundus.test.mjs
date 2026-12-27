@@ -1,6 +1,6 @@
 // Your partner keeps out of the way from the eye to you, and off the legs and the ladder of the animal you ride (src/roundus.js, follow.js).
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { freeView, ROUND } from '../src/roundus.js?v=1'; import { makeFollow } from '../src/follow.js?v=4'; import { makeWays } from '../src/stops.js';
+import { freeView, ROUND } from '../src/roundus.js?v=1'; import { makeFollow } from '../src/follow.js?v=5'; import { makeWays } from '../src/stops.js';
 const seg = (a, b, p) => { const dx = b[0] - a[0], dz = b[1] - a[1], k = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(a[0] + dx * k - p[0], a[1] + dz * k - p[1]); };
 const walk = (me, g, dt) => { if (!g) return 0; const l = Math.hypot(g.x - me.x, g.z - me.z), s = Math.min(l, g.v * dt); if (l > 1e-6) { me.x += (g.x - me.x) / l * s; me.z += (g.z - me.z) / l * s; } return s; };
 test('standing between the eye and you as you drink: they step aside at once, by the nearer side, and stand', () => {
