@@ -209,6 +209,7 @@ has been pushed open (`main.js` `crafting`, one block), as the planning is. Ever
   back in the pack; the save counts the parts of a thing under way as in the pack
 - Kneeling: it looks for level, open ground first, a step or two off if need be (`stand`); each foot goes to the ground under it; your partner stands clear and watches; the leaves over the work make way
 - `makesum.js` the one place that asks: the lab's draft ladder at the step the child is on at the trees (only read). An answered question stays answered until the thing is made
+- `turns.js` which question has its turn: the hardest a child is ready for every other time, the two below it in between, never the same numbers again while others were not asked. One for the whole game, `G.turns`: hand it on with `{ grade: G.grade(), turns: G.turns }` (buildings, batches, planting, the miner's box, the wire, orders); by hand a thing keeps its own
 - Its five sounds are asked for by name and passed over till the Sound Lab has them (`sounds.js`). Its dials are `loose` and `looseGlint` in `quality.js`
 
 `__game.craft` in the console: `start()`, `close()`, `K` (the lab's own handle), `danger()`.
@@ -685,5 +686,6 @@ O anywhere, E beside them, by thumb a tap on them or on the marker over them (al
 - `jobs.js` what they do, one step after another: gather, build, watch, wait, run home. `jobrules.js` which tree, which spot, how many trips (plain, tested). `matework.js` their hands: a tool of their own, swings and stoops
 - told to wait outside and hunted, they run home to the lab's own ground, stay till it is over (at night till it is light) and go back to the place; no way home: to you, or away from it (`jobs.js` `flees`, numbers `rules_orders.js` `flee`)
 - `going.js` a long way on foot: found over the land a piece at a time, through gates, never over a fence, a bank or water; round what comes into it. Plain numbers, for anybody who walks by themselves
+- `trek.js` the same for a place far off (over 75 m, up to 460): a rough search in squares of 4 m gives the legs, `going.js` walks each, and the next is looked for while the last is walked. The same calls as `going.js`. With it your partner leads you to iron from every landing place
 - `next.js` one list from empty hands to the message home, and how often it is said. Who leads: `RULES.who.titles` and `rules_orders.js` `ranks`. `hints.on: false` switches every hint off. The first steps, until the first axe, are told by any partner (`FIRST`); wood only with a tree near that your axe goes through, ore only with a pick on you
 - `ordersheet.js` the sheet (its line figures too), `ordersum.js` its questions, `rules_orders.js` every number nobody has decided

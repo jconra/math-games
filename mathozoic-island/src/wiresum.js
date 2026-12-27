@@ -12,9 +12,9 @@ export const wires = (tall = 2, W = DEFENCE.wire) => [...W.high.map((k) => k * t
 // (a piece's id as the simulation says it may end in the letter of its part: a gate's posts and leaf)
 export const pieceOf = (id) => String(id ?? '').replace(/[ablm]$/, '');
 const bars = (n) => `${n} copper ${n === 1 ? 'bar' : 'bars'}`, pcs = (n) => `${n} ${n === 1 ? 'piece' : 'pieces'}`;
-export function askWire({ n, have = 0, wired = 0 }, { grade = 0, rand = Math.random, kind = null } = {}) {
+export function askWire({ n, have = 0, wired = 0 }, { grade = 0, rand = Math.random, kind = null, turns = null } = {}) {
   const all = wired + n, p = powerFor(all), over = all % ELECTRIC, c = n <= 12 ? n : ELECTRIC;
-  const K = [[0, 'count', true], [10, 'more', have < n && have > 0 && n <= 20], [10, 'left', have > n && have <= 20], [10, 'all', wired > 0 && all <= 20], [20, 'pieces', wired > 0 && all <= 100], [20, 'wires', n > 1 && n <= 12], [30, 'power', all > ELECTRIC], [40, 'metres', n > 1 && n <= 40], [50, 'power', all > ELECTRIC && over > 0]], k = kind || kindFor(K, grade);
+  const K = [[0, 'count', true], [10, 'more', have < n && have > 0 && n <= 20], [10, 'left', have > n && have <= 20], [10, 'all', wired > 0 && all <= 20], [20, 'pieces', wired > 0 && all <= 100], [20, 'wires', n > 1 && n <= 12], [30, 'power', all > ELECTRIC], [40, 'metres', n > 1 && n <= 40], [50, 'power', all > ELECTRIC && over > 0]], k = kind || kindFor(K, grade, turns, 'wire', String(n));
   const Q = {
 // (a long side: the first ten of it, so that there is never more to count than fits the card)
     count: () => ({ lines: [c < n ? `Each piece takes 1 copper bar. These are the first ${c}:` : 'Each piece of fence takes 1 copper bar. This is what you wire:', 'how many copper bars?'], right: c, unit: 'copper bars', pic: { type: 'blocks', n: c }, slips: near(c), help: [{ say: 'Touch each one as you count.', sum: '1, 2, 3 ... = ?', last: true, pic: { type: 'counters', mode: 'count', a: c, b: 0, thing: 'block', last: true }, parts: c }] }),

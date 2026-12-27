@@ -13,12 +13,13 @@
 //   holds        true while the view from above must not open at all: at home, on the way through, waking up
 //   plain()      what of it the save keeps: plain data, small. The next time it is there as G.had
 // G IS WHAT main.js HANDS THEM (its `joined`), and besides: G.had, this system's own part of the save, or null; G.grade(), how far the child is in the math (0 kindergarten, 10 first
-// grade, 20 second ... the one step of the whole game, moved by every answer: step.js); G.of, the systems already there, by name; G.keys, what the
+// grade, 20 second ... the one step of the whole game, moved by every answer: step.js); G.turns, which kind of question has its turn (turns.js); G.of, the systems already there, by name; G.keys, what the
 // keys do, as the page of settings lists it: G.keys.add('Right button', 'aim', { when }) puts a line in (keys.js).
 // WHAT A PERSON CAN USE (a sign at a thing, E, the card, the ring, how you are walked, where your partner stands) goes through gather.js's `more`, as a gate does (build.js):
 //   G.gather.more.push({ use, here, sign, before, update, mate, busy }), each thing it puts in `out` has `use` and `by`, that object itself
 // ONE THAT THROWS is said once, loudly, and left out from then on, with what it last saved kept: the rest of the game goes on.
 import { stepOf } from './step.js?v=1';
+import { makeTurns } from './turns.js?v=1';
 import { makeKeys } from './keys.js?v=2';
 
 export const LIST = [
@@ -46,7 +47,7 @@ export const LIST = [
 export const BAD = { most: 3, secs: 5 };
 export function makeSystems(G, list = LIST) {
   const kept = { ...(G.had || {}) }, on = [], of = {}, frame = () => new Promise((r) => (globalThis.requestAnimationFrame ? requestAnimationFrame(r) : setTimeout(r, 0)));
-  const grade = () => { try { return stepOf(G.player); } catch (_) { return 0; } };
+  const grade = () => { try { return stepOf(G.player); } catch (_) { return 0; } }, turns = makeTurns();
   // (a part that throws says so at once; it is taken out of the game when it goes on throwing, three times within some seconds: one bad moment, such as the last piece of a batch, does not take every bench from the island)
   const out = (s, e) => { const t = performance.now(); s.bad = (s.bad || []).filter((q) => t - q < BAD.secs * 1000); s.bad.push(t); console.error(e); const gone = !s.sys || s.bad.length >= BAD.most; if (gone) { const i = on.indexOf(s); if (i >= 0) on.splice(i, 1); } if (gone || !s.told) G.oops?.(`"${s.name}" ${gone ? 'stopped' : 'stumbled'}: ${e.message || e}`); s.told = true; };
   const each = (what, ...a) => { for (const s of [...on]) if (typeof s.sys[what] === 'function') try { s.sys[what](...a); } catch (e) { out(s, e); } };
@@ -58,7 +59,7 @@ export function makeSystems(G, list = LIST) {
     aside() { let some = false; for (const s of [...on]) if (typeof s.sys.aside === 'function') try { some = !!s.sys.aside() || some; } catch (e) { out(s, e); } return some; }, get holds() { return on.some((s) => s.sys.holds); },
     // (one that is not there yet, or that this build does not know, keeps what was saved of it)
     plain() { for (const s of [...on]) if (typeof s.sys.plain === 'function') try { kept[s.name] = s.sys.plain(); } catch (e) { out(s, e); } return { ...kept }; },
-    async load() { for (const [name, get] of list) { if (of.stations || !G.unseen?.()) await frame(); /* (a saved game, behind its slide still: what stands there is not kept waiting) */ try { const m = await get(), sys = await m.make(Object.create(G, { had: { value: kept[name] ?? null }, grade: { value: grade }, of: { value: of }, keys: { value: keys } })); of[name] = sys; named(name, sys); on.push({ name, sys }); } catch (e) { out({ name }, e); } } return S; },
+    async load() { for (const [name, get] of list) { if (of.stations || !G.unseen?.()) await frame(); /* (a saved game, behind its slide still: what stands there is not kept waiting) */ try { const m = await get(), sys = await m.make(Object.create(G, { had: { value: kept[name] ?? null }, grade: { value: grade }, turns: { value: turns }, of: { value: of }, keys: { value: keys } })); of[name] = sys; named(name, sys); on.push({ name, sys }); } catch (e) { out({ name }, e); } } return S; },
   };
   return S;
 }

@@ -117,7 +117,7 @@ export async function make(G) {
   }
   function use(b) {
     const s = site(b), n = b.data.n || 0; if (J || !s) return; if (!n && idle(b, s)) { G.of.power.want(b.id, true); return; } if (!n || carry.beam?.busy) return; if (!fits(s.gives) && !ROOM(b, s.gives)) { carry.room(); return; } if (!gather.math || b.data.paid > 0) { take(b, s); return; }
-    const bar = RECIPES.find((r) => r.at === 'smelter' && r.of[s.gives]), q = askTake({ n, bin: R.bin, id: s.gives, left: s.left, bar: bar ? { id: bar.id, of: bar.of[s.gives] } : null }, { grade: G.grade() }), p = b.to(BOX.x, 0, BOX.z); J = { b, q }; sounds.play('card opens');
+    const bar = RECIPES.find((r) => r.at === 'smelter' && r.of[s.gives]), q = askTake({ n, bin: R.bin, id: s.gives, left: s.left, bar: bar ? { id: bar.id, of: bar.of[s.gives] } : null }, { grade: G.grade(), turns: G.turns }), p = b.to(BOX.x, 0, BOX.z); J = { b, q }; sounds.play('card opens');
     ask.open({ at: new THREE.Vector3(p.x, floor(p.x, p.z), p.z), up: 1.35, wide: 0.7, who: () => (view.own ? null : me.pos), to: { x: me.pos.x, z: me.pos.z }, q, pick: (i, how) => sounds.play(how.right ? 'right' : 'wrong'), left: () => { sounds.play('card shuts'); if (J?.q === q) J = null; }, done: () => { sounds.play('card shuts'); if (J?.q !== q) return; J = null; if (S.recs.get(b.id) !== b) return; b.data.paid = b.data.n || 0; take(b, s); } });
   }
   // (as many as you can carry, from the top of the heap; the others onto the backs of yours that stand by)

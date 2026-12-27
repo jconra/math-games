@@ -5,9 +5,9 @@ import { kindFor, taken, times, shared, near, put } from './stationsum.js?v=7';
 import { word } from './say.js?v=6';
 import { ITEMS } from './goods.js?v=7';
 
-export function askTake({ n, bin = 60, id = 'ore', left = 0, bar = null }, { grade = 0, rand = Math.random, kind = null } = {}) {
+export function askTake({ n, bin = 60, id = 'ore', left = 0, bar = null }, { grade = 0, rand = Math.random, kind = null, turns = null } = {}) {
   const name = word(id, 2), lb = ITEMS[id]?.lb || 0, tens = Math.floor(n / 10), even = bar ? n - n % bar.of : 0, hours = Math.ceil(left / 60), title = 'Take the ' + name;
-  const K = [[0, 'count', n <= 20], [0, 'tens', n > 20], [10, 'less', n > 10], [20, 'till', n < bin && bin - n > 1], [30, 'bars', !!bar && n % bar.of === 0 && n / bar.of > 1], [40, 'weight', n > 1 && lb > 1], [50, 'lasts', left > 60 && left % 60 > 0 && hours <= 12]], k = kind || kindFor(K, grade);
+  const K = [[0, 'count', n <= 20], [0, 'tens', n > 20], [10, 'less', n > 10], [20, 'till', n < bin && bin - n > 1], [30, 'bars', !!bar && n % bar.of === 0 && n / bar.of > 1], [40, 'weight', n > 1 && lb > 1], [50, 'lasts', left > 60 && left % 60 > 0 && hours <= 12]], k = kind || kindFor(K, grade, turns, 'box', `${id} ${n}`);
   const Q = {
     count: () => ({ lines: [`This is the ${name} in the box:`, 'how many pieces?'], right: n, unit: 'pieces', pic: { type: 'blocks', n }, slips: near(n), help: [{ say: 'Touch each one as you count.', sum: '1, 2, 3 ... = ?', last: true, pic: { type: 'counters', mode: 'count', a: n, b: 0, thing: 'block', last: true }, parts: n }] }),
     tens: () => ({ lines: [`The ${name} lies in rows of 10. ${tens} rows are full:`, 'how many is that?'], right: tens * 10, unit: 'pieces', pic: { type: 'rows', rows: tens, per: 10, thing: 'block' }, slips: [[tens * 10 - 10, 'One row was left out.'], [tens * 10 + 10, 'That is one row too many.'], [tens, 'Those are the rows. There are 10 in each.'], [tens + 10, 'Count by tens: 10, 20 ...']], help: [times(tens, 10, 'Count by tens, once for each row.', true)] }),

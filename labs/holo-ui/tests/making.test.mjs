@@ -28,6 +28,7 @@ test('nothing is made heavier than what went into it, and the first axe is an ax
 });
 
 // ── the ladder ──
+const step = (id) => LADDER.findIndex((l) => l.id === id) + 1;
 const PAIRS = Object.entries(SETS).flatMap(([k, S]) => Object.keys(S.of).map((id) => [k + ' ' + id, ...recipe(k, id)]));
 const every = function* () { for (const [what, R, P] of PAIRS) for (let s = 1; s <= STEPS; s++) for (const n of all(s, R, P)) yield [build(s, n, R, P, () => 0.4), R, P, what]; };
 const val = (t) => Function('"use strict"; return (' + t.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-') + ')')();
@@ -45,9 +46,11 @@ test('what a question says of a thing is its recipe, as it stands on the screen'
     if (P) { const m = / a spear takes (\d+)/.exec(t); if (m) assert.ok(P.of.some(([, n]) => n === +m[1]), t); } const f = /1\/(\d+) of/.exec(t); if (f) assert.equal(+f[1], total(R.of)); }
 });
 test('the answers are right, worked out another way', () => {
-  const [R, P] = recipe('C', 'vineaxe'), at = (id, n) => build(LADDER.findIndex((l) => l.id === id) + 1, n, R, P).right; assert.equal(at('parts', {}), 4); assert.equal(at('left', { k: 2 }), 2); assert.equal(at('batch', { n: 3 }), 6); assert.equal(at('all', { n: 5 }), 20); assert.equal(at('share', { v: 12 }), 6); assert.equal(at('oneIn', { n: 24 }), 6); assert.equal(at('both', { x: 4, y: 3 }), 17); assert.equal(at('ratio', { n: 28 }), 14); assert.equal(at('back', { v: 18 }), 36); assert.equal(at('mixed', { n: 8, s: 3 }), 3);
-  for (const [what, r, p] of PAIRS) for (const n of all(8, r, p)) { const pile = store(1e6, 12, r.of.map(([id], i) => [id, n.pile[i]])); let k = 0; while (canMake(pile, r.of)) { for (const id of units(r.of)) takeOut(pile, id); k++; } assert.equal(build(8, n, r, p).right, k, what); }
-  for (const n of all(12, R, P)) { let found = []; for (let s = 0; s <= n.n; s++) if ((n.n - s) * 2 + s * 3 === (n.n - n.s) * 2 + n.s * 3) found.push(s); assert.deepEqual(found, [n.s]); }
+  const [R, P] = recipe('C', 'vineaxe'), at = (id, n) => build(step(id), n, R, P).right; assert.equal(at('parts', {}), 4); assert.equal(at('left', { k: 2 }), 2); assert.equal(at('batch', { n: 3 }), 6); assert.equal(at('all', { n: 5 }), 20); assert.equal(at('share', { v: 12 }), 6); assert.equal(at('oneIn', { n: 24 }), 6); assert.equal(at('both', { x: 4, y: 3 }), 17); assert.equal(at('ratio', { n: 28 }), 14); assert.equal(at('back', { v: 18 }), 36); assert.equal(at('mixed', { n: 8, s: 3 }), 3);
+  for (const [what, r, p] of PAIRS) for (const n of all(step('least'), r, p)) { const pile = store(1e6, 12, r.of.map(([id], i) => [id, n.pile[i]])); let k = 0; while (canMake(pile, r.of)) { for (const id of units(r.of)) takeOut(pile, id); k++; } assert.equal(build(step('least'), n, r, p).right, k, what); }
+  // (what is still missing: with it there are just enough; what is left over: too few for one more)
+  for (const [what, r, p] of PAIRS) { const per = Math.max(...r.of.map((q) => q[1])); for (const n of all(step('short'), r, p)) { const right = build(step('short'), n, r, p).right; assert.equal((n.h + right) / per, n.n, what); assert.ok(n.h % per, 'what is there is no whole number of them'); } for (const n of all(step('over'), r, p)) { const v = +/You have (\d+)/.exec(build(step('over'), n, r, p).text)[1]; assert.equal(build(step('over'), n, r, p).right, Math.floor(v / per), what); assert.ok(v % per > 0); } }
+  for (const n of all(step('mixed'), R, P)) { let found = []; for (let s = 0; s <= n.n; s++) if ((n.n - s) * 2 + s * 3 === (n.n - n.s) * 2 + n.s * 3) found.push(s); assert.deepEqual(found, [n.s]); }
 });
 test('every wrong answer says what was done to get it, short enough for its place on the card', () => {
   for (const [q] of every()) q.answers.forEach((v, i) => { if (v === q.right) assert.equal(q.whys[i], null); else { assert.ok(q.whys[i], q.text + ' ' + v); assert.ok(wrap(q.whys[i], 10.8, 214).length <= 2 || wrap(q.whys[i], 9.6, 216).length <= 3, q.whys[i]); } });
