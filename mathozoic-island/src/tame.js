@@ -148,13 +148,15 @@ export async function make(G) {
   const CODES = ['KeyF', 'KeyG'], LETTERS = ['F', 'G'];
 
   // ---- the markers over yours ----
-  const marks = new Map(), at3 = new THREE.Vector3();
+  const marks = new Map(), at3 = new THREE.Vector3(), says = G.address?.get('hungry') || TAME.hungry.says;
   function markers(dt) {
-    const list = mine().filter((m) => m.x != null).slice(0, TAME.marker.most), seen = new Set();
+    const list = mine().filter((m) => m.x != null).slice(0, TAME.marker.most), seen = new Set(), way = new Map();
+    // (those that stand together, far off, have one between them: the nearest one's)
+    for (const m of list) { const dx = m.x - me.pos.x, dz = m.z - me.pos.z; way.set(m.id, [Math.hypot(dx, dz), Math.atan2(dx, dz)]); } const kept = []; for (const m of [...list].sort((p, q) => way.get(p.id)[0] - way.get(q.id)[0])) { const [d, b] = way.get(m.id), k = marks.get(m.id), with1 = d > TAME.marker.together[0] && kept.some(([e, c]) => e > TAME.marker.dim && Math.abs(Math.atan2(Math.sin(b - c), Math.cos(b - c))) < TAME.marker.together[1] * (k?.with ? 1.4 : 1)); if (k) k.with = with1; if (!with1) kept.push([d, b]); }
     for (const m of list) {
       const name = m.called || m.name; let k = marks.get(m.id); if (k && k.name !== name) { for (const o of [k.M.label.group, k.M.away.group, k.M.tick]) o.removeFromParent(); k = null; } if (!k) marks.set(m.id, k = { name, M: makeOver(G.signs.group, name, { whole: true }), k: 0 }); seen.add(m.id);
       const B = bodyOf(m.id), d = Math.hypot(m.x - me.pos.x, m.z - me.pos.z), top = B && B.o.visible ? B.o.position.y : floor(m.x, m.z), a = isle.near(m.x, m.z, 1).animals.find((q) => q.id === m.id), long = a ? a.long : 4; at3.set(m.x, top + long * 0.42 + 0.35, m.z);
-      const on = !carry.open && !G.base?.up && S.mount?.on !== m.id && !(J && J.id === m.id && J.state !== 'moment') && !(near && near.beast === m.id && !(J && J.state === 'moment')); k.M.update(dt, camera, H(), { at: at3, doing: d < TAME.marker.dim ? '' : m.hurt ? 'hurt' : m.order === 'stay' ? 'staying' : '', on, words: d > 4 || !!J });
+      const on = !k.with && !carry.open && !G.base?.up && S.mount?.on !== m.id && !(J && J.id === m.id && J.state !== 'moment') && !(near && near.beast === m.id && !(J && J.state === 'moment')); k.M.update(dt, camera, H(), { at: at3, doing: d < TAME.marker.dim && says !== 'word' ? '' : m.hurt ? 'hurt' : m.food < TAME.hungry.low && says === 'word' ? 'hungry' : m.order === 'stay' ? 'staying' : '', on, words: d > 4 || !!J });
       // (dim when it is near you: it is there to find it by)
       const dim = d < TAME.marker.dim ? 0.4 : 1; k.k += (dim - k.k) * (1 - Math.exp(-dt * 4)); k.M.tick.children.forEach((q, i) => { q.material.uniforms.uK.value = (i ? 0.9 : 0.32) * k.k; });
     }
