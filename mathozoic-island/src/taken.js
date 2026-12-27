@@ -19,7 +19,7 @@ export const TAKEN = {
   // how high it holds him till it goes, the lip over the ground, metres: air under his shoes, over the plants; no higher over the doorway's floor than `under`, or the top of the doorway takes its head. And the view as the door opens, through your own eyes, till you have gone so many steps (m) or it so many seconds; looks: a look round of your own, and it is not turned for you; closer: how much closer it comes meanwhile, in a wide picture and an upright one
   high: 4, under: 3.6, view: { pitch: 0.09, closer: [1.35, 1.12], looks: 14, steps: 1.3, after: 6 },
   // when, seconds from the door standing open: your partner says "Where are we?" first (1.9 s)
-  open: 0.9, rumble: 1.7, look: 2.9, comes: 2.3, holds: 2, near: 7,          // (comes: how long its head takes to come round to you, slowly: what hangs from it swings enough as it is; near: walk up to within so many metres and it goes at once)
+  open: 0.9, rumble: 1.7, look: 2.9, comes: 2.3, holds: 2, near: 7.8, hasty: 1.2,          // (comes: how long its head takes to come round to you, slowly: what hangs from it swings enough as it is; near: walk up to within so many metres and it goes, hasty: after so short a look)
   // it goes: its own walk, metres a second, and how it comes up to it; and off at a run with somebody at its heels
   walk: 3.1, starts: 1.5, run: 8.5, heels: 8,
   // gone for good: so far off, or, out of sight behind the trees, no nearer than this
@@ -36,7 +36,7 @@ export function makeTaken(C = TAKEN) {
     const out = [], close = near < C.near; if (T.state === 'waits') { if (door < C.open && !(close && door > 0.3)) return out; T.state = 'heard'; T.t = 0; }
     T.t += dt; if (T.state === 'heard' && !T.rumbled && (T.t >= C.rumble || close)) { T.rumbled = true; out.push('rumbles'); }
     if (T.state === 'heard' && (T.t >= C.look || (close && T.rumbled))) { T.state = 'looks'; T.t = 0; out.push('looks'); }
-    else if (T.state === 'looks' && T.t >= (close ? C.comes + 0.5 : C.comes + C.holds)) { T.state = 'goes'; T.t = 0; out.push('goes'); }
+    else if (T.state === 'looks' && T.t >= (close ? C.hasty : C.comes + C.holds)) { T.state = 'goes'; T.t = 0; out.push('goes'); }
     T.look = T.state === 'looks' ? 1 : 0; return out;
   } }; return T;
 }
