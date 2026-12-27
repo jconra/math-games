@@ -12,7 +12,7 @@ import { lead, aimedAt, hidden, fallAt, launch, step } from './flight.js?v=2';
 import { ask } from './aimsum.js?v=4';
 import './aimpics.js?v=2';
 import { dartShape, shortDart } from './dartshape.js?v=1';
-import { RECIPES } from './rules_things.js?v=4';
+import { RECIPES } from './rules_things.js?v=5';
 import { dartsFor } from '../../labs/dino/darts.js?v=1';
 import { pounds } from '../../labs/dino/feedsum.js?v=1';
 import { CAM } from '../../pi-nebula/src/chase.js';
@@ -21,7 +21,7 @@ import { ARROWS } from './quality.js?v=15';
 import { UNOFFERED } from './batch.js?v=4';
 import { toolMesh } from '../../labs/holo-ui/figure.js?v=3';
 import { hisTool, askHis } from '../../labs/holo-ui/histools.js?v=1';
-import { many, word } from './say.js?v=3';
+import { many, word } from './say.js?v=4';
 import { count, take, toolsIn } from '../../labs/holo-ui/logic.js?v=8';
 
 const DART_OF = RECIPES.find((q) => q.id === 'dart'), good = (id) => (id === 'shortdart' ? 'dart' : id) /* (what lies there -> what it is in the pack) */;
