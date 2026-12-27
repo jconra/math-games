@@ -7,12 +7,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Maker, CELL as C, T, lash } from '../../labs/holo-ui/items.js?v=5';
-import { real, plank, round } from './kinds.js?v=2';
+import { real, plank, round } from './kinds.js?v=3';
 import { BUILDINGS } from './rules_things.js?v=5';
 import { POWER } from './rules_power.js?v=1';
 import { makeLamp } from './powerlamp.js?v=1';
 import { makeWinding } from './winding.js?v=1';
-import { FULL, dark, ran, sunOf, wound } from './powersum.js?v=3';
+import { FULL, dark, ran, sunOf, wound } from './powersum.js?v=4';
 
 // (his model at this size; its axle and the middle of its grip in his own units, the angle the grip stands at as he made it)
 const K = 0.95, AXLE = [0.2, 0.4395, -0.0055], GRIP = [0.418, 0.328, -0.1525], ROUND = Math.hypot(GRIP[1], GRIP[2]) * K, A0 = Math.atan2(GRIP[1], GRIP[2]), THICK = 0.043, SIT = 0.17, STAND = [GRIP[0] * K, SIT + 0.56], TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 };
@@ -41,7 +41,7 @@ export function makeCrank(G, P, S) {
   let after = null;
   // YOUR PARTNER AT IT, once asked: walked to its handle, their hands closed on it as yours (their hands are measured from another of the same person, never seen, as carry.js measures yours)
   let keeps = !!P.had?.keeps, J2 = null, W2 = null, measuring = null;
-  function measured() { return (measuring ||= (async () => { const [{ makeCrew }, { recipeOf }, { Grip }] = await Promise.all([import('../../pi-nebula/kit/crew.js'), import('./cast.js?v=4'), import('../../labs/holo-ui/grip.js?v=4')]), two = G.people.two.partner, bare = await makeCrew(G.people.lib, recipeOf(two.id, two), { far: true }), m = G.partner, kept = []; for (const [k, q] of Object.entries(m.c.bones)) { const from = bare.bones[k]; if (!q || !from) continue; kept.push([q, q.position.clone(), q.quaternion.clone()]); q.position.copy(from.position); q.quaternion.copy(from.quaternion); }
+  function measured() { return (measuring ||= (async () => { const [{ makeCrew }, { recipeOf }, { Grip }] = await Promise.all([import('../../pi-nebula/kit/crew.js'), import('./cast.js?v=5'), import('../../labs/holo-ui/grip.js?v=4')]), two = G.people.two.partner, bare = await makeCrew(G.people.lib, recipeOf(two.id, two), { far: true }), m = G.partner, kept = []; for (const [k, q] of Object.entries(m.c.bones)) { const from = bare.bones[k]; if (!q || !from) continue; kept.push([q, q.position.clone(), q.quaternion.clone()]); q.position.copy(from.position); q.quaternion.copy(from.quaternion); }
     const g = new Grip(m.c, { ground: (x, z) => isle.heightAt(x, z), tools: new THREE.Group() }); for (const [q, p, r] of kept) { q.position.copy(p); q.quaternion.copy(r); } m.c.root.updateMatrixWorld(true); bare.dispose(); W2 = makeWinding(m, g, (x, z) => isle.heightAt(x, z)); })().catch((e) => { console.error(e); keeps = false; })); }
   // (the ways off from it that are open: back from it, or back and to a side, the nearest to where they are now)
   let off = null; const ROOM = 0.95; function apart(b, p) { const s = spot(b); let best = null, least = 9; for (const a of [0, 0.7, -0.7, 1.25, -1.25]) { const h = s.heading + Math.PI + a, x = Math.sin(h), z = Math.cos(h), d = Math.hypot(s.x + x * ROOM - p.x, s.z + z * ROOM - p.z) + (J && J.b === b && !a ? 0.5 : 0); if (d < least) { least = d; best = [x, z]; } } return best; }

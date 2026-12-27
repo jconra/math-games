@@ -16,18 +16,21 @@ export const MIND = {
   // by day only one whose reserves are under this share is hungry enough; dark: the sun's light (0 to 1) under which it is night
   hungry: 0.55, dark: 0.32,
   // A STALK IS READ BEFORE IT IS A HIT: the first look (seconds), the least time from that look to the first time it comes at you, crouched before it does, how long it goes on at the most, and how far you must get away
-  stalk: { look: [3, 5.5], least: 16, crouch: 1.6, most: 170, lose: 75, behind: 0.55, seen: 1.8 },
+  // (close: the least, for somebody who stands nearer to it than it would come by itself; beside: so near its side somebody has it leave the wood it is at, metres)
+  stalk: { look: [3, 5.5], least: 16, close: [6, 11], beside: 6, crouch: 1.6, most: 170, lose: 75, behind: 0.55, seen: 1.8 },
   // never two at once, nor one again soon: seconds between two that come at anybody; after a blow it goes off so far (metres) and waits so long
   turn: { adventure: 14, scary: 9 }, back: { far: [10, 15], wait: [6, 12] },
   // one that wants nothing of you: it looks so long, gives way so far, and does not mind you again for so long (seconds)
-  calm: { look: [3, 7], off: 26, again: [25, 50] },
+  calm: { look: [3, 7], off: 26, again: [25, 50], friendly: 0.35 },          // (friendly: on Friendly it gives way only from this share of its `room`)
+  // SOMEBODY IN ITS WAY: a plant eater that walks stops this many metres before them (and a second of its pace more), looks so long, and goes by them with so much room at its side
+  way: { ahead: 3, side: 0.8, look: [1, 2.4], room: 1.7, secs: 25 },
   // PLANT EATERS WITH YOUNG (not on Friendly, not one that is fed or tame): someone nearer than this to a young one, metres; so long a warning (seconds); then a shove, unless you are so far off
   young: { near: 7, warn: 4.5, clear: 11, dash: 4, harm: [8, 12], push: 1.8, again: 40 },
   // THE LAB AND ITS FENCE: a pack or a big one drawn there. from: where one that lives far off comes out of the trees (metres from the lab; as far off it is taken home again); edge: where it first stops and looks, past the fence;
   // look, walk: seconds it stands and metres it goes between stands, round the fence; test: seconds between two that try the fence; tries: at one place; hold: how near the others keep to one another (metres)
   siege: { from: [105, 140], edge: 15, look: [2, 5.5], walk: [6, 12], test: [16, 30], claw: 3.4, leap: 1.5, tries: 2, hold: 7, open: 21, trot: 3.2, inside: 3 },
   // the big one leans on the wall: so long each time, seconds between; what gives, and after how many, is the page's (it knows wood from stone)
-  lean: { secs: 3.2, rest: [5, 9], over: [6, 11], head: [7, 12] },
+  lean: { secs: 3.2, rest: [5, 9], over: [6, 11], head: [7, 12], most: 2 },          // (most: so many pieces it pushes over in one visit, and no more: it comes in by its first hole)
   // WHAT THEY MIND: a light, a sound, something that stings. force 1: they stop at its edge and go round; less: that share of the times. A tame plant eater so many times their weight, this near, faces them down
   guard: { near: 15, times: 8, off: 45 },
   // A BLOW TO ONE OF THEM: how much one can take, in the points of what hits it, by its weight: a raptor of 50 kg has 40, a three-horn about 420, a Tyrannosaurus about 550. under `limps` of it, it limps and goes for good; under

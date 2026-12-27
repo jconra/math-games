@@ -29,7 +29,7 @@ import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js?v
 import { askBush } from './berrysum.js?v=1';
 import { RULES } from './rules.js?v=10';
 import { GOES } from './carry.js?v=13';
-import { turnTo } from './people.js?v=10';
+import { turnTo } from './people.js?v=11';
 import { heardTree, heardStone } from './sounds.js?v=14';
 import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, swingsWith, tooThick, axeAt, restOf, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=12';
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=3';
@@ -38,6 +38,8 @@ import { makeBend } from './bend.js?v=2';
 import { makeArms } from './arms.js?v=1';
 import { isSown } from '../../labs/dino/gather.js?v=5';          // (a bush you planted bears more than a wild one: rules_farm.js)
 import { FARM } from './rules_farm.js?v=1';
+import { counting } from './counted.js?v=1';
+import { bring } from './step.js?v=1';
 
 // how high over the thing's foot the card hangs, metres; the heights over your feet the axe is swung at (grip.js: lower or higher than these the arms do not go)
 export const UP = { tree: 1.45, stone: 1.0, site: 1.0, berries: 1.0 }, BLOW = { low: 0.4, high: 1.2 };
@@ -49,7 +51,7 @@ const BARK = [0.34, 0.25, 0.16], WOOD = [0.8, 0.62, 0.4], GREY = [0.62, 0.6, 0.5
 // (A PLACE WHERE ORE IS DUG, kind 'site', is ore.js's: it comes by `more`, without `use`, and says what it is itself: { word, gives, face(b, y) as a boulder's, high, blow(edge, how far through), dug(job), asks(question) }.
 // Everything else of the work, the question, the ring, where you stand, the pick and your partner, is the boulder's)
 export function makeGather({ scene, camera, canvas, input, me, partner, view, ways, carry, sounds, isle, centre, player, math = true, floor, begun = [], saved = () => {} }) {
-  const front = new THREE.Scene(), ask = makeAsk(front), bend = makeBend(me, floor), V = new THREE.Vector3(), E = new THREE.Vector3(), key = () => (input.touch ? 'Tap' : 'E');
+  const front = new THREE.Scene(), ask = counting(makeAsk(front), { player, saved: () => saved() }) /* (every answer on it counts in the shared levels) */, bend = makeBend(me, floor), V = new THREE.Vector3(), E = new THREE.Vector3(), key = () => (input.touch ? 'Tap' : 'E');
   let arms = makeArms(me.c), grip = carry.grip;      // (another body while the slides are still up: G.recast)
   const dealt = new Map(), paid = new Map(), felled = [], bites = []; let J = null, near = null, looked = 0, held = false, finger = null, ringOver = 0, sizes = { W: 1, H: 1 }, wayOut = null, seed = 1; try { fix(player); } catch (e) { console.warn('the math levels could not be read', e); }
   for (const { id, ...q } of begun) paid.set(id, q);          // (what you had begun when the page was left: its question is answered, and so many blows are in it)
@@ -124,7 +126,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     J = { t, state: 'come', auto: G.math, time: 0, done: 0, into: 0, wait: REST, seed: seed++ }; if (t.kind === 'berries') J.to = toBush(t); else { J.T = again(t) || standFor_(t); J.to = J.T.spot; }
     const p = paid.get(t.id), foot = at(t, 0); J.foot = foot;
     if (G.math && !p) {
-      let q = dealt.get(t.id); if (!q) { q = deal(player, t.kind === 'site' ? 'ore' : t.kind, { rand: Math.random }); if (t.asks) q = t.asks(q); if (t.kind === 'berries') q = askBush(q, { n: bushGives(t.id, t.height) }); } dealt.set(t.id, q); J.state = 'ask'; J.q = q; J.wide = t.r; still(true); play('card opens');
+      let q = dealt.get(t.id); if (!q) { bring(player, t.kind === 'site' ? 'ore' : t.kind); q = deal(player, t.kind === 'site' ? 'ore' : t.kind, { rand: Math.random }); if (t.asks) q = t.asks(q); if (t.kind === 'berries') q = askBush(q, { n: bushGives(t.id, t.height) }); } dealt.set(t.id, q); J.state = 'ask'; J.q = q; J.wide = t.r; still(true); play('card opens');
       ask.open({ at: foot, up: UP[t.kind], wide: J.wide, who: () => (view.own ? null : me.pos), to: { x: J.to[0], z: J.to[1] }, q, pick: (i, how) => { answer(player, q, i, { ms: how.ms, helped: how.helped, now: Date.now() }); saved(); play(how.right ? 'right' : 'wrong'); }, left: () => { still(false); play('card shuts'); if (J && J.q === q) J = null; },
         done: () => { still(false); play('card shuts'); if (!J || J.q !== q) return; dealt.delete(t.id); paid.set(t.id, { swings: q.chops ? swingsFor(q.chops) : null, chops: q.chops, done: 0 }); go(); } });
     } else go();

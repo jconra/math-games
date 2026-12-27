@@ -9,7 +9,7 @@ import { BUILDINGS } from './rules_things.js?v=5';
 import { BALLISTA as R, AIM } from './rules_weapons.js?v=3';
 import { angleFor, aimedAt } from './flight.js?v=2';
 import { tableOf } from './aimsum.js?v=4';
-import { inTheWay } from './follow.js?v=4';
+import { inTheWay } from './follow.js?v=5';
 import { inside } from '../../labs/dino/walk.js?v=5';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (u) => { u = clamp(u); return u * u * (3 - 2 * u); }, V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), DEG = Math.PI / 180, NONE = { x: 0, y: 0, mag: 0 }, Y = V3(0, 1, 0);

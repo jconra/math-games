@@ -14,7 +14,7 @@ import { Maker, BUILD, HELD, SWAY, T, lash, CELL, ItemView } from './items.js?v=
 import { TOOLS } from './swing.js?v=2';
 import { hisPiece } from './histools.js?v=1';
 import { CARRY } from './grip.js?v=4';
-import { SHADE } from './inventory.js?v=10';
+import { SHADE } from './inventory.js?v=11';
 import { SETS, units } from './recipes.js?v=3';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;

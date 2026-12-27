@@ -1,5 +1,6 @@
 // Where a building may go, in words and on the grid: plain sums for placing.js, no page needed. reason(why): what the sign says of isle.build.can's reasons, the first of them.
 import { widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
+import { cells } from './batch.js?v=4';
 
 export const WHY = { water: 'Too deep here', cliff: 'Too steep here', tree: 'A tree is in the way', boulder: 'A boulder is in the way', bush: 'A bush is in the way', fence: 'The fence is in the way', building: 'Too close to the next one', lab: 'Too close to the lab', edge: 'Too far out' };
 export const reason = (why) => { const w = why[0]; return !w ? '' : w.say || WHY[w] || 'It cannot stand here'; };
@@ -27,4 +28,10 @@ export function crateOf(W, H, n = 12) {
   const tall = W < 700 && H > W, small = tall || H < 560, cols = 4, rows = Math.ceil(n / cols), head = 38, tail = 22, gap = tall ? 8 : 10, btn = 40, foot = btn + (tall ? 30 : 12), wide = Math.min(W * 0.98, tall ? 420 : 740), high = H * 0.96;
   const cell = small ? Math.floor(tall ? (wide - 20) / 4 : (wide - gap - 40) / 8) : 86, free = high - gap - foot - (tall ? 2 : 1) * (head + tail), row = small ? Math.max(66, Math.min(80, Math.floor(free / (tall ? 2 * rows : rows)))) : 80, pic = row - 26, bw = 20 + cols * cell, bh = head + rows * row + tail, w = tall ? bw : 2 * bw + gap, h = (tall ? 2 * bh + gap : bh) + gap + foot;
   return { tall, small, k: Math.min(small ? 1 : 1.6, W * (small ? 0.99 : W < 1000 ? 0.96 : 0.8) / w, high / h), w, h, cols, cell, pic, row, head, bw, bh, gap, foot, btn };
+}
+// A STATION'S PAGE'S SHAPE on a low screen, a phone on its side: two halves side by side before your eyes, n things that can be made, `deep` rows of what one takes, `says(room)` lines of words under the
+// figures (two lines have their place in any case, for a mouse that points at another thing). Null on any other screen: there the page stands beside you as station.js lays it   -> { k, w, h, col (a half), head, cells, u (a figure), lines, btn }
+export function stationOf(W, H, n, deep, says) {
+  if (H >= 560 || W <= H) return null; const w = Math.min(738, Math.floor(W * 0.97)), col = (w - 66) / 2, head = 48, btn = 42, C = cells(n, col, 54), text = Math.max(2, says(col)), most = H * 0.97, tail = (u) => 26 + u + 8 + text * 17 + 12, over = head + C.rows * (C.s + 10), u = Math.max(34, Math.min(48, most - over - tail(0), (col - 52 - 34 * deep) / (deep + 1)));
+  const h = Math.ceil(Math.max(over + tail(u), head + 40 + (deep - 1) * 21 + 24 + 60 + btn + 18)); return { k: Math.min(1.25, most / h, W * 0.97 / w), w, h, col, head, cells: C, u, lines: text, btn };
 }
