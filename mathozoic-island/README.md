@@ -154,6 +154,9 @@ you and the thing you work on, never over your head and hands, at every station 
 - **Walk off and it is let go of**, at any moment before the last blow, and you can walk while the tree is still falling. A tree begun keeps its cut and its count, on another day too (`begun` in the save). A question put away is the same one when you come back; one answered is
   not asked again for that thing
 - **A full pack**: what fits goes up, the rest lies where it fell with a sign over it. "Full" shows before you begin if nothing would fit
+- **On a phone on its side** (lower than 560 and wider than high: `lowOf` in `labs/holo-ui/low.js`) what you carry, Make, your animals, the eggs, the settings and "Tell us" each have a shape of their own, as
+  wide as the screen: no word under 9 points, nothing to press under 44, tabs a thumb high and an x to shut it. With the browser's own bar over it (340 high) the parts stand closer before they get smaller.
+  What the thumbs do is a tab of the settings there. A new page beside them (`lightpage.js` `makePage`) paints by `P.low` for that shape; `tests/low.test.mjs` holds the sizes
 - **The first time something is in your pack**, and whenever it is full, a line says which key opens it; opened when full, the heaviest thing is chosen already. What you have just put
   down comes last among the things at hand until you step away from it, so the tree you made room for is still the one E chops
 - **The card hangs beside you and the thing**, over neither; the line, the bar and the help line keep off it, and off each other
@@ -294,10 +297,12 @@ One of the systems (`eggs.js`, `G.of.eggs`), over the island's nests (`labs/dino
 - `eggs.js` what is here and its sign ("Take an egg"), the walk to it, the egg in both arms (you walk slowly and carry nothing else; it cools, "Keep it warm", and is never spoilt), the questions, and what is saved. What a hatching has come to is written down (`born`) the moment the island has made the baby, long
   before you have seen all of it; whoever hatched with you is made again if it is ever missing (`kept`)
 - `hatchery.js` what is written down (the log, whose babies are whose), plain sums with tests: once however often it is told, and whoever is missing is hatched again
-- `incubator.js` the building (`BUILDINGS.incubator`), its lamps, the egg in its bowl, its page of light: warmer or cooler, a girl or a boy, chosen once; `eggtime.js` how an egg cools, is warmed and gets on: its days go by while there is power, and without it it waits
+- `incubator.js` the building (`BUILDINGS.incubator`), its lamps, the egg in its bowl, its page of light: warmer or cooler, a girl or a boy, chosen once; `eggtime.js` how an egg cools, is warmed and gets on: its days go by while there is power, and without it it waits.
+  A dial on the page says how damp the air by the egg is, in percent (`INCUBATOR.damp`), and what its kind likes (`DAMP`, stand-ins): wrong, the egg only takes longer (`paceOf`). An egg of a save from before the dial
+  has no `damp` and lies as damp as it likes
 - `hatch.js` the hatching, `hatchcue.js` its times in seconds, `shell.js` and `shellcut.js` the shell in pieces, `coat.js` the wet coat. The body is the island's own from its first moment
 - `babies.js` a baby at your heels, fed from your low hand, stroked; `heel.js` where it goes: plain sums with tests (never through anybody's legs, off for a look and back at a run). `lift.js` both hands to something low, for all of these
-- `eggsum.js` the sums, `eggpics.js` the picture for how much warmer; at most one question an act, none that changes how much there is, and with the math off none
+- `eggsum.js` the sums, `eggpics.js` the pictures for how much warmer and how much damper; while the dial is wrong the question is about it, and answering sets it; at most one question an act, none that changes how much there is, and with the math off none
 - `logpage.js` "Eggs" in the pack's row of tabs: every kind that can be hatched, dark till one has. `lightpage.js` is a page of light for anybody: frame, tabs, buttons, figures
 
 `?egg=horned:0.9` an egg so far on in the first incubator that is empty (with none, in your arms; 1: it hatches as you come up to it), `?baby=horned:0.2` one so far grown at your heels, `?nests=1` the kept nests from the first day. `&built=incubator:6:22&power=5` puts one up.
@@ -527,7 +532,7 @@ his own, 4.9 m long here (`assets/built/canoe.glb`); the paddles are made in cod
   `labs/ecosystem-rt/people.js`, SHUT IN). `shutin.js`: it is on the map while it is inside, and after 40 s your partner says so once ("check the map", with "A raptor is shut in" over them). A hunter that is hungry for somebody it can get at goes by its own rules first. A raptor of a pack that is walled in as its hole is mended counts too, once the pack is sent home.
   Whoever asks whether a hunter is about (cot, lookout, campfire, tower, turret) asks `free.js`: not one shut in, asleep of a dart, or yours
 - Told to keep watch, your partner climbs the lookout if there is one (`jobs.js` asks `lookout.watch(dt)`); given another order up there they come down first (`orders.js` asks `lookout.down(dt)`)
-- **A floor up in the air** for people to walk on: `ways.deck` (`stops.js`), `{ move(pos, dx, dz), at(P) }`
+- **A floor up in the air** for people to walk on: `ways.deck` (`stops.js`), `{ move(pos, dx, dz), at(P), over(x, z) }`; said again it is one more floor beside the others (the lookout, the rope bridges)
 - The wire is `wire1`, `wire2` ... on the power board, ten pieces each: when there is too little the last goes dark first, and what was behind it is only wood again
 - **Another tool on a fence that stands**, in the panel from above: push `{ id, word(), say(click), at(p), click(p), rows() }` on `G.base.book.tools` (as `wire.js` does)
 - The floodlight, the tower and the turret built by hand start by themselves if there is power for them just then (`switchon.js`), and one that is dark says why (`S.whyOff(b)`: "Switch it on at the power board", "Needs 3 more power")
@@ -608,6 +613,17 @@ tower, `rules_things.js` `alarm`, while it has power), `true` everyone near you,
 - **What nobody has decided** is `rules.js` `map`: how far the small one sees, how much the large one shows, animals on it or not, which corner
 
 `__game.carry.map` in the console: `show(true)`, `open`, `marks.list`, `land`, `M` (the lab's own handle: `M.drag(points)`).
+
+## The ropes
+
+`ropes.js` joins them (`G.of.ropes.lead`, `.bridge`); every number is in `rules_ropes.js`, all of them stand-ins; the plain arithmetic is in `ropesum.js` and `bridgesum.js` (tested), the drawing in `rope.js`.
+
+- **The lead rope** (`lead.js`): beside a tame animal, with a rope in the pack, the third line of its signs is "Lead" (L). The loop goes round its neck, its other end into your left hand, and it walks where you walked, at your pace. Beside a trunk, a fence post or a lookout's leg: "Tie up". At the knot: "Untie", and you have the end again. Beside the led one: "Take the rope off", and the rope is back in the pack: it is never used up. Kept in the animal's own note: `rope: { how: 'lead' | 'tied', x, z, h, knot }`
+- **Going behind you** is `makeLed` (`ropesum.js`): it goes along the way you went, round what stands there, no faster than you, and where it is `deep` it swims slower and you feel the rope. The herd's own mind is out of it meanwhile (`eggs.js` `led`)
+- **A rope between two moving things**: `makeStrand({ n, long })` `.step(dt, a, b, { ground, clear })` gives points `.p` and how hard it pulls, `.pull` (0 to 1); `rope.js` `makeTube(material).lay(p, n)` draws them. `loopOf(M)` fits a ring to an animal's own neck, once for each kind
+- **The rope bridge** (`bridge.js`): "Rope bridge" on the plan's panel (P): a click on each bank, green where it can hang, or why not (`spanOf`). On foot at either end it is hung, with a question first (`askBridge`: about the very numbers it costs). It dips under who is on it, swings with their steps and with the wind; animals do not go on it. "Bridge down", from above, gives all of it back
+- **For trying**: `?give=rope:9,board:24,wood:4`, `?tame=horned`; `__game.systems.of.ropes.lead.start(id)`, `.bridge.lay([x, z], [x, z])` then `.bridge.hang(...)`
+- **For the governor**: `quality.js` `ROPED` (`ropeFine`): how many pieces a rope has; at the least the thin ropes between a bridge's hand ropes and its boards are not drawn
 
 ## Not made yet
 

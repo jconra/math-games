@@ -1,20 +1,20 @@
 // THE INCUBATOR: the game's maker's own model (assets/built/incubator.glb: a light copy, every triangle as he made it, but for its thickness of picture) on a low stand of the boards it takes, so that you look down into it. An egg lies in
-// a bowl of its lid under its two lamps, which are on while it has power. Its page of light: the egg as a figure turning, its kind, how warm it is, the days to go; and, till it is chosen, warmer or cooler: a girl or a boy.
-//   const I = makeIncubator(G, S, E)      S: stations.js; E: { put(b): the egg you carry goes in; turn(b); look(b); arms(): do you carry one; mesh(kind): an egg to draw; busy(): your hands are at something; at(b): one is hatching in it }
+// a bowl of its lid under its two lamps, which are on while it has power. Its page of light: the egg as a figure turning, its kind, how warm it is, the days to go; a dial for how damp the air by it is, and what it likes; and, till it is chosen, warmer or cooler: a girl or a boy.
+//   const I = makeIncubator(G, S, E)      S: stations.js; E: { put(b): the egg you carry goes in; turn(b); look(b); damp(b, by): its dial a press on or back; arms(): do you carry one; mesh(kind): an egg to draw; busy(): your hands are at something; at(b): one is hatching in it }
 //   I.kind    for stations.js kind()      I.eggOf(b)   b.data.egg: { kind, form, sex: null | 1 (a girl) | 0, warm (°F now), gone (days in it, warm), turned (the day it was last turned), asked, token }
 //   I.bowl(b, v)   where the egg's middle lies, in the world      I.front(b)   where you stand at it; I.ahead(b): the way its own front looks      I.page      I.showEgg(b, on)   the egg drawn in its bowl, or not (hatch.js has it then)
 // Without power it only waits, a little cooler: nothing is ever lost.
 import * as THREE from 'three';
 import { Maker } from '../../labs/holo-ui/items.js?v=6';
-import { INK } from '../../labs/holo-ui/frame.js?v=1';
+import { INK, glow as lineOf } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
-import { wireOf } from '../../labs/holo-ui/figure.js?v=4';
+import { wireOf } from '../../labs/holo-ui/figure.js?v=5';
 import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
 import { file, real, plank, round } from './kinds.js?v=3';
 import { makePage } from './lightpage.js?v=5';
-import { lieOf, likes, left, warmNow, daysWord, kept } from './eggtime.js?v=2';
+import { lieOf, likes, left, warmNow, daysWord, kept, dampOf, takes } from './eggtime.js?v=3';
 import { inside } from '../../labs/dino/walk.js?v=5';
-import { INCUBATOR as R, EGG } from './rules_eggs.js?v=2';
+import { INCUBATOR as R, EGG, DAMP } from './rules_eggs.js?v=3';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 export function makeIncubator(G, S, E) {
@@ -41,17 +41,26 @@ export function makeIncubator(G, S, E) {
   // (off, it says why as every station does: how much more power it needs, or where it is switched on)
   const power = (b) => S.powered(b), says = (b, e) => (power(b) ? daysWord(e) : S.whyOff(b));
 
+  // THE DIAL: how damp the air by the egg is, as a bar filled so far, a mark over it where this kind likes it, a button at each end. (what stands under it begins at the height it gives back)
+  function dial(g, e, x, y, W) {
+    const now = dampOf(e), to = DAMP[e.kind], D = R.damp, h = page.touch ? 48 : 40, w = 68, n = String(now), X = x + w + 14, L = W - 2 * w - 28, Y = y + 13 + h / 2, r = 8, px = (v) => X + v / 100 * L, bar = () => { g.beginPath(); g.arc(X, Y, r, 1.5708, 4.7124); g.arc(X + L, Y, r, -1.5708, 1.5708); g.closePath(); };
+    write(g, n, x, y, 22, { colour: INK.hot, weight: 1.1 }); write(g, 'percent damp', x + widthOf(n, 22) + 9, y, 11, { colour: INK.soft }); write(g, now === to ? 'Just right' : `It likes ${to}`, x + W, y, 12.5, { align: 'right', colour: now === to ? INK.hot : INK.text });
+    page.button(g, 'drier', 'Drier', x, y + 13, w, h, { does: () => E.damp(at, -1), size: 12, dull: now <= D.least }); page.button(g, 'damper', 'Damper', x + W - w, y + 13, w, h, { does: () => E.damp(at, 1), size: 12, dull: now >= D.most });
+    bar(); g.fillStyle = 'rgba(16, 66, 112, 0.6)'; g.fill(); g.save(); bar(); g.clip(); g.fillStyle = 'rgba(96, 186, 250, 0.75)'; g.fillRect(X - r, Y - r, px(now) - X + r, 2 * r); g.restore(); bar(); lineOf(g, 1.4, INK.line, 0.9);
+    for (let v = 0; v <= 100; v += 10) { g.beginPath(); g.moveTo(px(v), Y + r + 2); g.lineTo(px(v), Y + r + (v % 50 ? 5 : 9)); lineOf(g, 1, INK.line, 0.5); } g.beginPath(); g.moveTo(px(to), Y - r - 2); g.lineTo(px(to) - 4.5, Y - r - 9); g.lineTo(px(to) + 4.5, Y - r - 9); g.closePath(); g.fillStyle = '#ffffff'; g.fill(); return y + 13 + h + 26;
+  }
+
   // ── its page ──
   let at = null, fig = null, figOf = '', seen = ''; const nameOf = (e) => isle.nests.name(e.kind, e.form);
   const page = makePage(G, {
-    wide: [600, 356], tall: [400, 560],
-    read() { const e = at && eggOf(at); if (!e) { page.show(false); return; } const s = JSON.stringify([e.kind, e.sex, warmNow(e), says(at, e)]); if (s !== seen) { seen = s; page.dirty = true; } if (figOf !== e.kind) { if (fig) fig.removeFromParent(); const g = isle.nests.egg(e.kind).geometry.toNonIndexed(), q = EGGS[e.kind], p = g.attributes.position.array.slice(); for (let i = 0; i < p.length; i++) p[i] /= q.long; for (let i = 1; i < p.length; i += 3) p[i] += 0.5; fig = wireOf([...p]); g.dispose(); page.join(fig); figOf = e.kind; } },
+    wide: [600, 378], tall: [400, 610],
+    read() { const e = at && eggOf(at); if (!e) { page.show(false); return; } const s = JSON.stringify([e.kind, e.sex, warmNow(e), dampOf(e), says(at, e)]); if (s !== seen) { seen = s; page.dirty = true; } if (figOf !== e.kind) { if (fig) fig.removeFromParent(); const g = isle.nests.egg(e.kind).geometry.toNonIndexed(), q = EGGS[e.kind], p = g.attributes.position.array.slice(); for (let i = 0; i < p.length; i++) p[i] /= q.long; for (let i = 1; i < p.length; i += 3) p[i] += 0.5; fig = wireOf([...p]); g.dispose(); page.join(fig); figOf = e.kind; } },
     paint(g) {
       const e = at && eggOf(at); page.frame(g); if (!e) return; const T = page.tall, x = T ? 24 : 290, W = page.w - x - 24, on = power(at); let y = T ? 286 : 54; page.ring(g, T ? 200 : 146, T ? 226 : 268, T ? 84 : 92);
       const title = nameOf(e) + ' egg'; write(g, title, x, y, Math.min(20, 20 * W / widthOf(title, 20)), { colour: INK.hot, weight: 1.05 });
-      [[String(warmNow(e)), 'degrees'], [String(EGGS[e.kind].days - Math.floor(e.gone + 1e-6)), 'days to go']].forEach(([n, t], i) => { write(g, n, x + i * 118, y + 48, 28, { colour: INK.hot, weight: 1.1 }); write(g, t, x + i * 118, y + 70, 11, { colour: INK.soft }); }); y += 104;
-      if (e.sex === null) { write(g, `It likes ${likes(e.kind, 0)} to ${likes(e.kind, 1)} degrees.`, x, y, 12, { colour: INK.text }); const h = page.touch ? 58 : 50, w = (W - 12) / 2; page.button(g, 'girl', 'Warmer:\na girl', x, y + 18, w, h, { does: () => E.choose(at, 1), size: 12.5 }); page.button(g, 'boy', 'Cooler:\na boy', x + w + 12, y + 18, w, h, { does: () => E.choose(at, 0), size: 12.5 }); y += 18 + h + 26; write(g, 'So it is with crocodile eggs.', x, y, 10.5, { colour: INK.soft }); return; }
-      write(g, e.sex ? 'A girl' : 'A boy', x, y, 14, { colour: INK.hot }); const now = says(at, e); write(g, now, x, y + 26, Math.min(13, 13 * W / widthOf(now, 13)), { colour: on ? INK.text : INK.hot }); const far = EGGS[e.kind].real; write(g, 'A real one took', x, y + 66, 11, { colour: INK.soft }); write(g, far + '.', x, y + 85, 11, { colour: INK.soft });
+      [[String(warmNow(e)), 'degrees'], [String(Math.ceil(takes(e) - 1e-6)), 'days to go']].forEach(([n, t], i) => { write(g, n, x + i * 118, y + 48, 28, { colour: INK.hot, weight: 1.1 }); write(g, t, x + i * 118, y + 70, 11, { colour: INK.soft }); }); y = dial(g, e, x, y + 113, W);
+      if (e.sex === null) { write(g, `It likes ${likes(e.kind, 0)} to ${likes(e.kind, 1)} degrees.`, x, y, 12, { colour: INK.text }); const h = page.touch ? 58 : 50, w = (W - 12) / 2; page.button(g, 'girl', 'Warmer:\na girl', x, y + 14, w, h, { does: () => E.choose(at, 1), size: 12.5 }); page.button(g, 'boy', 'Cooler:\na boy', x + w + 12, y + 14, w, h, { does: () => E.choose(at, 0), size: 12.5 }); y += 14 + h + 22; write(g, 'So it is with crocodile eggs.', x, y, 10.5, { colour: INK.soft }); return; }
+      write(g, e.sex ? 'A girl' : 'A boy', x, y, 14, { colour: INK.hot }); const now = says(at, e); write(g, now, x, y + 26, Math.min(13, 13 * W / widthOf(now, 13)), { colour: on ? INK.text : INK.hot }); const far = EGGS[e.kind].real; write(g, 'A real one took', x, y + 62, 11, { colour: INK.soft }); write(g, far + '.', x, y + 81, 11, { colour: INK.soft });
     },
     stood() { if (!fig) return; const T = page.tall; page.stand(fig, T ? 200 : 146, T ? 222 : 264, T ? 168 : 196, page.t * 0.4); },
   });

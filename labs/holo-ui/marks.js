@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { PARTNER } from './people.js?v=10';
 import { heightAt, SPOT } from './stage.js?v=7';
-import { makeOver, FAR } from './over.js?v=6';
+import { makeOver, FAR } from './over.js?v=7';
 import { makeHungry } from './hungry.js?v=9';
 
 export { FAR };

@@ -33,14 +33,17 @@ export function makeArms(c) {
         m.customProgramCacheKey = from.customProgramCacheKey;
         const h = new THREE.BufferGeometry(); for (const k in g.attributes) h.setAttribute(k, g.attributes[k]); for (const k in g.morphAttributes) h.morphAttributes[k] = g.morphAttributes[k]; h.setIndex(idx);
         for (const G of caps.length ? [h, closing(g, caps)] : [h]) {
-          const q = new THREE.SkinnedMesh(G, m); q.name = 'own arms'; q.bind(o.skeleton, o.bindMatrix); q.bindMode = o.bindMode; q.frustumCulled = false; q.castShadow = false; q.receiveShadow = o.receiveShadow; if (o.morphTargetInfluences) { q.morphTargetInfluences = o.morphTargetInfluences; q.morphTargetDictionary = o.morphTargetDictionary; } q.visible = false; o.parent.add(q); q.position.copy(o.position); q.quaternion.copy(o.quaternion); q.scale.copy(o.scale); list.push({ q, from });
+          const q = new THREE.SkinnedMesh(G, m); q.name = 'own arms'; q.bind(o.skeleton, o.bindMatrix); q.bindMode = o.bindMode; q.frustumCulled = false; q.castShadow = false; q.receiveShadow = o.receiveShadow; if (o.morphTargetInfluences) { q.morphTargetInfluences = o.morphTargetInfluences; q.morphTargetDictionary = o.morphTargetDictionary; } q.visible = false; o.parent.add(q); q.position.copy(o.position); q.quaternion.copy(o.quaternion); q.scale.copy(o.scale); list.push({ q, from, of: G === h ? o : null });
         }
       }
     }
   }
-  // (armour.js: a stiff thing worn on the arm goes with it, `ownArm`; and all of it is made again when one goes on or comes off, the sleeve being another under it)
-  const worn = () => { const found = []; c.root.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh && o.userData.ownArm) found.push(o); }); for (const o of found) { const from = o.material, m = from.clone(); m.onBeforeCompile = (sh, r) => { from.onBeforeCompile.call(m, sh, r); if (sh.uniforms.uLabGone) sh.uniforms.uLabGone = { value: 0 }; }; m.customProgramCacheKey = from.customProgramCacheKey; const q = new THREE.Mesh(o.geometry, m); q.name = 'own arms'; q.frustumCulled = false; q.castShadow = false; q.visible = false; o.parent.add(q); q.position.copy(o.position); q.quaternion.copy(o.quaternion); q.scale.copy(o.scale); list.push({ q, from }); } };
-  function again() { if (!list.length) return; for (const { q } of list) q.removeFromParent(); list.length = 0; if (shown) { shown = false; this.show(true); } }
+  // (armour.js: a stiff thing worn on the arm goes with it, `ownArm`. again(): one went on or came off. The arms stay cut as they were, which takes a tenth of a second to do; only the sleeve's points are the clothes' new ones)
+  const worn = () => { const found = []; c.root.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh && o.userData.ownArm) found.push(o); }); for (const o of found) { const from = o.material, m = from.clone(); m.onBeforeCompile = (sh, r) => { from.onBeforeCompile.call(m, sh, r); if (sh.uniforms.uLabGone) sh.uniforms.uLabGone = { value: 0 }; }; m.customProgramCacheKey = from.customProgramCacheKey; const q = new THREE.Mesh(o.geometry, m); q.name = 'own arms'; q.frustumCulled = false; q.castShadow = false; q.visible = false; o.parent.add(q); q.position.copy(o.position); q.quaternion.copy(o.quaternion); q.scale.copy(o.scale); list.push({ q, from, stiff: true }); } };
+  function again() {
+    if (!list.length) return; for (let i = list.length - 1; i >= 0; i--) { const { q, of, stiff } = list[i]; if (stiff) { q.removeFromParent(); q.material.dispose(); list.splice(i, 1); } else if (of) for (const k of ['position', 'skinIndex', 'skinWeight']) if (q.geometry.attributes[k] !== of.geometry.attributes[k]) q.geometry.setAttribute(k, of.geometry.attributes[k]); }
+    worn(); if (shown) { shown = false; this.show(true); }
+  }
   return {
     again,
     get shown() { return shown; }, list,

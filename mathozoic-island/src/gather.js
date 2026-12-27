@@ -19,7 +19,7 @@
 import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { ITEMS, bestTool, swingsFor } from '../../labs/holo-ui/logic.js?v=9';
-import { makeAsk } from '../../labs/holo-ui/ask.js?v=7';
+import { makeAsk } from '../../labs/holo-ui/ask.js?v=8';
 import { besideOf, quicken, CUT, WAYS } from '../../labs/holo-ui/swing.js?v=3';
 import { piecesOf } from '../../labs/dino/boulders.js?v=7';
 import { shapes as stones } from '../../labs/dino/rock.js?v=3';
@@ -183,7 +183,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   // ── before you are walked ──
   const CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad4', 'KeyH', 'Escape'], NONE = { x: 0, y: 0, mag: 0 }; let wasHelp = false;
   function before(dt, { move, run, yaw, on = true }) {
-    aside(ask.isOpen || G.more.some((m) => m.page));
+    aside(ask.isOpen || G.more.some((m) => m.page) || (!!carry.A.low && carry.open) /* (such a page is as wide as the screen, and has an x) */);
     held = input.held('KeyE') || input.held('Enter') || finger != null; if (ask.isOpen) for (const c of CODES) if (input.tap(c)) ask.press(c); carry.numbers = !ask.isOpen; carry.hush = !!ask.ring.want || ask.isOpen || others() || !!carry.asked;          // (asked: the view from above is wanted)
     if (ask.helping !== wasHelp) { wasHelp = ask.helping; if (wasHelp && J) play('help opens'); }
     if (!on || carry.open) letGo(); const push = move.mag > 0.08, out = { move, run, yaw, clip: null, clipSpeed: 1, face: null };

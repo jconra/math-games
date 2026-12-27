@@ -30,14 +30,14 @@ import { makeFollow } from './follow.js?v=6';
 import { makeComes } from './comes.js?v=3';
 import { freeView } from './roundus.js?v=1';
 import { within, clearOfDoor, makeWatcher, makeStepIn, makeInside, makeAfterYou, through, INSIDE } from './control.js?v=4';
-import { OUT, makeWays, spotNear, roomFor } from './stops.js?v=11';
+import { OUT, makeWays, spotNear, roomFor } from './stops.js?v=12';
 import { makeDoor, offer, DOOR } from './door.js?v=3';
 import { makeHands } from './hand.js?v=1';
 import { makeSlope } from './slope.js?v=1';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { makePeople, turnTo } from './people.js?v=12';
 import { makeView, VIEW } from './view.js?v=5'; import { CAM } from '../../pi-nebula/src/chase.js'; import { makeTalkView, headingFor } from './talkview.js?v=1';
-import { makeSigns } from './signs.js?v=8';
+import { makeSigns } from './signs.js?v=9';
 import { makeSounds, throughDoor } from './sounds.js?v=15';
 import { makeFeet, surfaceOf } from './feet.js?v=4';
 import { partOf, makeShade, ghost } from './light.js?v=3';
@@ -278,7 +278,7 @@ function idleLook(dt, walking) {
 }
 // what a person's foot is on
 function under(P) {
-  const up4 = systems?.of.defence?.lookout; if (up4?.stands(P)) return surfaceOf({ boards: true }); if (up4?.climbs(P)) return null;          // (on its ladder, turning to it: nothing underfoot but rungs)
+  const up4 = systems?.of.defence?.lookout; if (up4?.stands(P)) return surfaceOf({ boards: true }); if (systems?.of.ropes?.bridge?.stands(P)) return surfaceOf({ boards: 'hanging' }); if (up4?.climbs(P)) return null;          // (on its ladder, turning to it: nothing underfoot but rungs)
   const inside = lab.indoors(P.pos) || (!lab.S.after); if (inside) return surfaceOf({ inside: true }); const x = P.pos.x, z = P.pos.z, h = isle.heightAt(x, z), r = Math.hypot(x - LANDED.x, z - LANDED.z), up = Math.hypot(isle.heightAt(x + 0.5, z) - h, isle.heightAt(x, z + 0.5) - h) * 2;
   return surfaceOf({ inside: r < 12.3, depth: isle.waterDepthAt(x, z), sand: h < (isle.L.sea ?? 0) + 1.4, bare: r < 14.2 || up > 0.7 });
 }

@@ -67,7 +67,7 @@ export function makeHunter(G, S) {
   function next() {
     if (!J) return; if (J.won) { J.state = 'meet'; J.t = 0; J.stuck = 0; return; }
     if (J.asleep) { const n = handfulsLeft(S.trustOf(J.id), J.needs || 1); J.state = 'looks'; J.t = 0; J.n0 = n; return; }
-    const o = T.offers(me.pos.x, me.pos.z, 30).find((q) => q.id === J.id), f = food(o?.meal || 1); if (!f) { letGo('No meat left'); return; } if (!o || o.wants < 1) { letGo('It is full'); return; } J.good = f.id; J.n = Math.min(o.meal || 1, f.n); J.state = 'come'; J.t = 0; J.stuck = 0; J.P = null; J.laid = 0; J.asked = false; show();
+    const o = T.offers(me.pos.x, me.pos.z, 30).find((q) => q.id === J.id), f = food(o?.meal || 1); if (!f) { letGo('No meat left'); return; } if (!o || o.wants < 1) { letGo('It is full'); return; } J.good = f.id; J.n = Math.min(o.meal || 1, f.n); J.state = 'come'; J.t = 0; J.stuck = 0; J.P = null; J.gap = null; J.away = false; J.laid = 0; J.asked = false; show();
   }
   function question() {
     const o = T.offers(me.pos.x, me.pos.z, 40).find((q) => q.id === J.id), j = J; if (!o) { next(); return; } const F = meatFacts(o, T.of(J.id), { ate: J.ate, have: count(carry.inv, J.good), good: J.good }), q = askMeat(F, { grade: G.grade(), last }); j.asked = true; if (!q) { next(); return; } last = q.id; j.state = 'ask'; play('card opens'); const m = mouthOf(j.id) || [me.pos.x, 0, me.pos.z];
@@ -80,7 +80,9 @@ export function makeHunter(G, S) {
     const walk = (x, z, most = 0.8) => { const d = Math.hypot(x - me.pos.x, z - me.pos.z), on = J.on ||= { x: me.pos.x, z: me.pos.z }; J.stuck = Math.hypot(me.pos.x - on.x, me.pos.z - on.z) > 0.08 ? (J.on = null, 0) : J.stuck + dt; return { ...o, move: { x: 0, y: 1, mag: clamp((0.4 + d * 0.9) / 2, 0.15, most) }, run: false, yaw: to(x, z) }; };
     if (J.state === 'come') {
       if (!J.P && !places()) return still(me.heading); if (!J.asleep) places(); const d = Math.hypot(J.to.x - me.pos.x, J.to.z - me.pos.z), ax = me.pos.x - m[0], az = me.pos.z - m[2], along = ax * J.dir[0] + az * J.dir[1], across = ax * -J.dir[1] + az * J.dir[0];
-      if (d < 0.16 || (!J.asleep && along < Math.hypot(J.to.x - m[0], J.to.z - m[2]) + 0.1) || (J.stuck > 0.8 && d < 1.1)) { J.state = 'lay'; J.t = 0; const f = Math.hypot(J.P.x - me.pos.x, J.P.z - me.pos.z); if (f > R.arm + 0.35 || f < 0.4) J.P = { x: me.pos.x + Math.sin(to(m[0], m[2])) * R.arm, z: me.pos.z + Math.cos(to(m[0], m[2])) * R.arm }; return still(to(J.P.x, J.P.z)); }
+      // (one that is on its way somewhere walks as fast as you go after it: then you lay it down where you are, and it comes back to that)
+      const gap = Math.hypot(ax, az), M = J.gap ||= { t: J.t, gap }; if (!J.asleep && J.t - M.t > R.gains[0]) { J.away = M.gap - gap < R.gains[1] && !(isle.waterDepthAt(me.pos.x, me.pos.z) > 0.3); J.gap = { t: J.t, gap }; }
+      if (J.away || d < 0.16 || (!J.asleep && along < Math.hypot(J.to.x - m[0], J.to.z - m[2]) + 0.1) || (J.stuck > 0.8 && d < 1.1)) { J.state = 'lay'; J.t = 0; const f = Math.hypot(J.P.x - me.pos.x, J.P.z - me.pos.z); if (f > R.arm + 0.35 || f < 0.4) J.P = { x: me.pos.x + Math.sin(to(m[0], m[2])) * R.arm, z: me.pos.z + Math.cos(to(m[0], m[2])) * R.arm }; return still(to(J.P.x, J.P.z)); }
       if (J.stuck > 2.5 || J.t > 20) { letGo('No way to its nose'); return null; }
       // (from behind it: round its head first)
       if (J.asleep && along < 0.6) { const side = across < 0 ? -1 : 1, w = 1.7; J.stuck = Math.min(J.stuck, 1.5); return walk(m[0] + J.dir[0] * 1.2 - J.dir[1] * side * w, m[2] + J.dir[1] * 1.2 + J.dir[0] * side * w); } look(dt, m); return walk(J.to.x, J.to.z);

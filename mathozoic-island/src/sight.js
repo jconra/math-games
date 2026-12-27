@@ -4,7 +4,7 @@
 //   S.row(list, now, { up, secs, has })     has: what is in each, { bow: { id: 'dart', n: 3, says: '3 sleeping darts' } }     the things you have: [id or null, ...], the one in hand; up: standing one over another (over a thumb); list null: away     S.over(x, y) -> which of them is there (canvas dots), or -1
 //   S.update(dt, camera, W, H), S.draw(renderer, camera), S.warm(renderer, camera)
 import * as THREE from 'three';
-import { Panel } from '../../labs/holo-ui/holo.js?v=6';
+import { Panel } from '../../labs/holo-ui/holo.js?v=7';
 import { glow, drawFrame, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { film } from '../../labs/holo-ui/beam.js?v=12';
