@@ -23,6 +23,8 @@ export function makeKnock(G, { spot, slept = () => {} }) {
       if (S && S.ph !== 'hit') return; const dx = me.pos.x - from.x, dz = me.pos.z - from.z, d = Math.hypot(dx, dz) || 1; S = { ph: 'hit', t: 0, x: dx / d, z: dz / d, much: much * H.push, gone: 0, fell }; dark = 1; if (me.held) { me.held = false; me.moves.hold = null; }
     },
     fall() { S = { ph: 'down', t: 0, how: 'fell' }; }, sleep() { if (!S) S = { ph: 'shut', t: 0, how: 'slept' }; },
+    // (in the dark at once: a page that was shut while you were down)
+    wake() { S = { ph: 'shut', t: D.shut * 1.06, how: 'fell' }; },
     // (before you are walked: a step back that you do not take yourself)
     before(dt) {
       if (!S) return null; if (S.ph === 'hit') {

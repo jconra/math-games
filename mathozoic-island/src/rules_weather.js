@@ -5,7 +5,7 @@
 //
 // The game's maker: "If it is on scary then I'd like to go all out with having a thunderstorm at night with a Tyrannosaurus stalking around your base. But if it's a small child playing
 // then it can stay day time with all the dinosaurs being friendly." Friendly: "Always day". Adventure: "Day and night". Scary: "Day and night, thunderstorms".
-import { makeDice, ss, partsOf, wetStep } from '../../labs/dino/weatherrules.js?v=1';
+import { makeDice, ss, partsOf, wetStep } from '../../labs/dino/weatherrules.js?v=2';
 
 // HOW OFTEN. All stand-ins but the thunderstorms by night on scary. An hour of the island is 75 seconds of play
 export const OFTEN = {

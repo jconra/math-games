@@ -185,7 +185,7 @@ Stones, sticks and vines lie on the ground, to be picked up: `makeIsland({ loose
 | `isle.near(x, z, r).loose` | what lies within r metres, nearest first: `{ id, kind, x, y, z, size, turn, shape, of, wet, high }`. `kind` `'stone'`, `'stick'` or `'vine'`; `size` its longest way in metres; `turn` its heading (radians); `shape` which of its kind's shapes; `of` the tree a stick or a hung vine is from; `high` how far its top stands over the ground |
 | `isle.take(id, { secs })` | takes it: it thins out over `secs` (0.35; 0: at once). Gives its shape and its place, as below, with `gone`, a promise. `null`: no such thing lies there |
 | `isle.loose.shape(id)` | the thing as it lies: `{ id, kind, size, at, pos, nor, idx, lines }`. `at` its middle in the world; `pos`, `nor`, `idx` its triangles and `lines` its edges (pairs of points), in metres round `at`, already turned and sloped as it lies: a wire figure is `LineSegments` of `lines` at `at` |
-| `isle.loose.glint = true` | a band of light runs over each thing near the eye every few seconds, each in its own time, and a spark stands over it, seen through grass |
+| `isle.loose.glint = true` | a band of light runs over each thing near the eye every few seconds, each in its own time, and a spark stands over it, seen through leaves close over the thing and hidden by whatever stands more than 2 m before it (an animal, a trunk) |
 | `isle.loose.bar((x, z, r) => bool)` | tell it of what you build: nothing lies and nothing comes back where one of these says something stands (fences and `isle.build`'s buildings it knows by itself). What lay there before stays until you have gone. Gives a call that takes it away again |
 | `isle.loose.show(on)`, `.near(...)`, `.setThick(table)`, `.thick` | in or out of sight; the same list alone; how thick they lie, changed as it runs |
 
@@ -261,6 +261,34 @@ for (const a of isle.tame.list()) if (a.tame && a.need) say(a.name + ' needs ' +
 - **Saved** by `isle.saved()` under `tame`, about 500 letters an animal: who it is, where, its trust, needs and what it was asked. Every island begins with the same animals, so the same one is found again by its number and its genes and set where it was. One that was born since the island began is made again from its genes, age and size: its parents and its scars are lost. The rest of the herd is where a new run puts it. An old save opens as ever, and one without a fed animal says nothing of this
 - **Stand-ins**, each in one place: how it is given, told, how long and what first are the page's own to choose (`trytame.js` for the try page); how many feedings each way takes (`TAME.ways`), what one handful is (`mouthful`, `berry`), distances and seconds (`TAME`); how it is drawn (`taming.js` `DRAW`); the ring (`tamemark.js` `MARK`); the trough (`trough.js`)
 - **`feedsum.js`**: a draft of the sums, plain data in the shape the game's card shows (`factsOf`, `ask`, `LADDER`); with the math off, `RING` seconds of a held ring
+
+## Animals that mind you
+
+What the wild does about people, by how frightening it is asked to be. The rules, and every number of them, are the simulation's (`labs/ecosystem-rt/people.js`, its one table
+`mindrules.js` `MIND`; the ground round the lab, finely, `labground.js`); `minding.js` tells it and draws what comes back, `eyes.js` the eyes that catch the light. **With no setting told a run is the same run, number for number**
+(`tests/people.test.mjs`), and so it is with one told while nobody is out of doors.
+
+- `'friendly'`: nobody is ever hunted, charged or shoved. A big hunter you walk up to turns away. Nothing that is called comes.
+- `'adventure'`: raptors and middle-sized hunters may stalk somebody by night; by day they watch and give way. A mother with a small one looks, stamps and calls first, and only then shoves.
+- `'scary'`: the same by day too, for the hungry ones, now and then; the tyrants as well.
+
+A stalk is read before it is a hit: it stops and looks, comes round behind with its head low and still, stops, calls, crouches, and only then springs. Nothing ever comes onto the lab's own ground.
+
+| | |
+| --- | --- |
+| `isle.minds.setting('adventure')` | from then on; `setting()` what it is |
+| `isle.minds.base({ x, z, r, cut, solid })` | the lab: nothing comes within `r`; `cut` the heading its open side looks, where a big one puts its head in |
+| `isle.people([{ x, z, y }, ...], [heading, ...])` | who there is, each frame, and which way each looks (they come from behind) |
+| `isle.minds.call({ kind, n, bold, not, id })` | a pack (`'raptor'`), or a big one (`'tyrant'`), is drawn to the lab out of the nearest there are: real ones, set down out of sight if they live far off. `bold: false`: they stand off and call. `dismiss()`: home, no hungrier than they came |
+| `isle.minds.add({ x, z, r, kind, force })` -> id | something hunters mind (a light, a fire, a wire): they stop at its edge and go round. `move(id, { ... })`, `remove(id)` |
+| `isle.hunters(x, z, r)` | who is near with somebody or the lab in mind: `{ id, kind, name, called, x, z, off, mind, ph, who, siege, health }`, `mind` `'watching'`, `'stalking'`, `'testing'`, `'leaving'` |
+| `isle.hit(id, { harm, from, push })`, `isle.scareOff(id, from, why, secs)` | it is struck, or takes fright. `lifeOf(kg)`: how much harm an animal takes |
+| `isle.minds.on(fn)` | `fn({ what, id, ... })` on the frame it is seen: `'stalk'`, `'crouch'`, `'strike'` (`who`, `harm`, `push`), `'edge'`, `'claw'`, `'leap'`, `'leant'` (`piece`, `times`), `'way in'`, `'goes'`; of a heavy one `'step'` as each foot comes down; all of them are at the top of `minding.js` |
+| `isle.minds.mouth(id)`, `down(on)`, `taken(x, z)` | where its mouth is drawn; whoever they are after has fallen, and they lose interest; what lay dead there is gone (somebody took it) |
+
+By night their eyes catch the light and the moon lies along their backs (`eyes.js`): the first of them that is seen among dark leaves. `isle.weather.shiver(k)` makes standing water tremble, for a heavy foot.
+
+Whether a blow lands is the page's to say (where the mouth is drawn, what stands between), and so is whether a wall gives: `isle.fence.takeDown`.
 
 ## The weather
 

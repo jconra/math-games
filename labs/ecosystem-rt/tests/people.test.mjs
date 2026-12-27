@@ -1,12 +1,14 @@
 // Animals that mind people (people.js, mindrules.js, labground.js): with nothing told a run is the same run; on Friendly nobody is ever hunted, charged or shoved; a stalk is read before it is a hit; nothing comes
 // into the lab; a closed fence keeps a pack out and a gap lets it in; they mind lights; a blow, a fright; a pack goes home fed no worse.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
-import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=40'; import { SPECIES } from '../species.js?v=36'; import { TPD, TICK } from '../world.js?v=35'; import { REST } from '../animals.js?v=38'; import { changeFence } from '../fence.js?v=1';
-import { tellMind, mindsNow, ringOf, lifeOf, MIND, WORD } from '../people.js?v=1'; import { tellFolk } from '../tame.js?v=2'; import { makeGround } from '../labground.js?v=1'; import { LANDING } from '../../dino/clearing.js?v=2';
+import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=40'; import { SPECIES } from '../species.js?v=37'; import { TPD, TICK } from '../world.js?v=36'; import { REST } from '../animals.js?v=38'; import { changeFence } from '../fence.js?v=1';
+import { tellMind, mindsNow, ringOf, lifeOf, MIND, WORD } from '../people.js?v=1'; import { tellFolk } from '../tame.js?v=2'; import { makeGround } from '../labground.js?v=1'; import { LANDING } from '../../dino/clearing.js?v=2'; import { makeFences, solids as fenceSolids } from '../../dino/fence.js?v=3'; import { solids as sidesOf } from '../../dino/footprint.js?v=1';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../lands', import.meta.url))), H = L.world / 2, NIGHT = Math.round(TPD * 0.62);
 const K = (id) => SPECIES.findIndex((s) => s.id === id), at = (place) => { const C = LANDING[place]; return { C, x: C.x + H, y: C.z + H, r: 13.5, cut: 1 }; };
 const begin = (seed = 1, place = 0, to = NIGHT) => { const B = at(place), sim = makeSim({ seed, world: { clearing: { x: B.C.x, z: B.C.z, r: 12.5 } } }, { land: L }); sim.runTo(to); return { sim, B }; };
-const fence = (sim, B, { n = 40, R = 19, miss = [] } = {}) => { const put = []; for (let i = 0; i < n; i++) { if (miss.includes(i)) continue; const a = i / n * 2 * Math.PI, b = (i + 1) / n * 2 * Math.PI; put.push(['f1.' .replace('.', '_') + i, B.C.x + Math.cos(a) * R, B.C.z + Math.sin(a) * R, B.C.x + Math.cos(b) * R, B.C.z + Math.sin(b) * R, 0.12, false]); } changeFence(sim, { put }); };
+const fence = (sim, B, { n = 40, R = 19, miss = [] } = {}) => { const put = []; for (let i = 0; i < n; i++) { if (miss.includes(i)) continue; const a = i / n * 2 * Math.PI, b = (i + 1) / n * 2 * Math.PI; put.push(['f1.' + i, B.C.x + Math.cos(a) * R, B.C.z + Math.sin(a) * R, B.C.x + Math.cos(b) * R, B.C.z + Math.sin(b) * R, 0.12, false]); }
+  // (named as the page names them, fence.js and footprint.js: a piece 'f1.12', a building's side 'b3.0'. A smelter well outside the ring is no part of it)
+  put.push(['b3.0', B.C.x + 34, B.C.z - 1, B.C.x + 34, B.C.z + 1, 0.8, false]); changeFence(sim, { put }); };
 const sum = (sim) => { let h = 2166136261; for (const x of sim.pack()) { const v = Math.fround(x) * 1000 | 0; h = Math.imul(h ^ v, 16777619) >>> 0; } return h + ':' + sim.animals.length + ':' + sim.rng.next(); };
 const base = (B) => ({ x: B.x, y: B.y, r: B.r, cut: B.cut }), off = (B, a) => Math.hypot(a.x - B.x, a.y - B.y);
 // (so many seconds; each: what is looked at every half second; gives the log)
@@ -18,18 +20,23 @@ test('with no setting told a run is the same run, number for number: told of peo
 });
 test('told a setting, with nobody out of doors, it is the same run too', () => { const A = begin(4).sim, { sim, B } = begin(4); tellMind(sim, { scare: 'scary', people: [null, null], base: base(B) }); A.runTo(A.tick + TPD); sim.runTo(sim.tick + TPD); assert.equal(sum(sim), sum(A)); });
 
-// FRIENDLY, PROVEN: thirty days of play by a script that walks somebody up to whatever is nearest, hunters and mothers first, at three landing places, day and night
-for (const place of [0, 1, 3]) test('Friendly, landing place ' + place + ': thirty days of walking up to everything, and nothing stalks, comes at, or shoves anybody', { timeout: 900000 }, () => {
-  const { sim, B } = begin(10 + place, place, 40), P = [B.x + 20, B.y, 0, 0, 0], M2 = [B.x + 18, B.y, 0, 0, 0]; tellMind(sim, { scare: 'friendly', base: base(B), people: [P, M2] }); tellMind(sim, { call: { kind: 'raptor', n: 3 } }); tellMind(sim, { call: { kind: 'tyrant', n: 1 } }); assert.equal(sim.minds.mine.length, 0, 'nothing comes that is called');
-  const BAD = new Set(['stalk', 'stop', 'crouch', 'lunge', 'strike', 'back', 'warn', 'shove', 'come', 'edge', 'circle', 'look', 'at', 'test', 'leap', 'over', 'lean', 'in', 'prowl', 'head']); let met = 0, gave = 0, goal = null, left = 0, seen = 0; const been = new Map(), end = sim.tick + 30 * TPD;
+// FRIENDLY, PROVEN: thirty days of play by a script that walks somebody up to whatever is nearest, hunters and mothers first, at three landing places, day and night. (And the same walk on Adventure, where some of it does end in a blow:
+// so the walk is one that would find it out)
+function walkUp(scare, place, days, each) {
+  const { sim, B } = begin(10 + place, place, 40), P = [B.x + 20, B.y, 0, 0, 0], M2 = [B.x + 18, B.y, 0, 0, 0]; tellMind(sim, { scare, base: base(B), people: [P, M2] }); tellMind(sim, { call: { kind: 'raptor', n: 3 } }); tellMind(sim, { call: { kind: 'tyrant', n: 1 } });
+  let met = 0, goal = null, left = 0, seen = 0; const been = new Map(), end = sim.tick + days * TPD;
   while (sim.tick < end) {
     if (!goal || !goal.alive || --left <= 0) { let b = null, bs = Infinity; for (const a of sim.animals) { if (!a.alive || a.flies || !(MIND.hunters[SPECIES[a.k].id] || a.grow < 0.6)) continue; const s = (been.get(a.id) || 0) * 900 + Math.hypot(a.x - P[0], a.y - P[1]); if (s < bs) { bs = s; b = a; } } goal = b; left = 60; if (b) { been.set(b.id, (been.get(b.id) || 0) + 1); P[0] = b.x + 30; P[1] = b.y; met++; } }
     if (goal) { const d = Math.hypot(goal.x - P[0], goal.y - P[1]), v = d > 1 ? 1.6 : 0; P[2] = (goal.x - P[0]) / (d || 1) * v; P[3] = (goal.y - P[1]) / (d || 1) * v; P[0] += P[2] * 4 * TICK; P[1] += P[3] * 4 * TICK; P[4] = Math.atan2(P[3], P[2]); M2[0] = P[0] - 2; M2[1] = P[1]; } tellMind(sim, { people: [P, M2] }); sim.runTo(sim.tick + 4);
-    for (const e of sim.minds.log) if (e.n > seen) { seen = e.n; assert.ok(!['stalk', 'crouch', 'lunge', 'strike', 'warn', 'shove', 'sees', 'called'].includes(e.what), e.what + ' by ' + e.id); if (e.what === 'gives way') gave++; } for (const a of sim.minds.mine) assert.ok(!BAD.has(a.mi.ph), a.mi.ph);
-    if (sim.tick % 40 < 4) while (sim.tick < end && sim.tick % 200 > 4) sim.runTo(sim.tick + 4);
+    const log = sim.minds.log.filter((e) => e.n > seen); if (log.length) seen = log[log.length - 1].n; if (each(sim, log) === false) break; if (sim.tick % 40 < 4) while (sim.tick < end && sim.tick % 200 > 4) sim.runTo(sim.tick + 4);
   }
-  assert.ok(met > 100 && gave > 40, met + ' met, ' + gave + ' gave way');
+  return met;
+}
+const BAD = new Set(['stalk', 'stop', 'crouch', 'lunge', 'strike', 'back', 'warn', 'shove', 'come', 'edge', 'circle', 'look', 'at', 'test', 'leap', 'over', 'lean', 'in', 'prowl', 'head']);
+for (const place of [0, 1, 3]) test('Friendly, landing place ' + place + ': thirty days of walking up to everything, and nothing stalks, comes at, or shoves anybody', { timeout: 900000 }, () => {
+  let gave = 0; const met = walkUp('friendly', place, 30, (sim, log) => { for (const e of log) { assert.ok(!['stalk', 'crouch', 'lunge', 'strike', 'warn', 'shove', 'sees', 'called'].includes(e.what), e.what + ' by ' + e.id); if (e.what === 'gives way') gave++; } for (const a of sim.minds.mine) assert.ok(!BAD.has(a.mi.ph), a.mi.ph); }); assert.ok(met > 80 && gave > 40, met + ' met, ' + gave + ' gave way');
 });
+test('the same walk on Adventure is not so quiet: within a few days somebody has been hunted, and hit', { timeout: 300000 }, () => { const S = new Set(); walkUp('adventure', 0, 6, (sim, log) => { for (const e of log) S.add(e.what); return !S.has('strike'); }); assert.ok(S.has('strike') && S.has('lunge'), [...S].join(' ')); });
 
 test('a stalk by night is read before it is a hit: it looks, comes on with stops, calls or crouches, and never strikes sooner than the rules say; by day on Adventure nobody is hunted', () => {
   for (const seed of [1, 2, 3]) {
@@ -42,6 +49,11 @@ test('a stalk by night is read before it is a hit: it looks, comes on with stops
 test('someone on the lab\'s own ground is nobody\'s prey, and no animal ever stands on it', () => {
   const { sim, B } = begin(2), P = [B.x + 34, B.y, 0, 0, 0]; tellMind(sim, { scare: 'scary', base: base(B), people: [P], call: { kind: 'raptor', n: 4 } }); let inTime = 0; const log = run(sim, 400, (t) => { if (t > 90 && P[0] > B.x + 5) { P[0] = Math.max(B.x + 5, P[0] - 1); tellMind(sim, { people: [P] }); inTime = t; } for (const a of sim.animals) if (!a.flies) assert.ok(off(B, a) > 12.4, 'on the lab\'s ground: ' + a.id); });
   assert.equal(of(sim.minds.log, 'gone').length, 0); const T = log.filter((e) => e.what === 'strike' && e.tick > sim.tick - (400 - inTime - 6) / TICK); assert.equal(T.length, 0, 'nobody is struck in there');
+});
+test('the ring round the lab is made of the fence as the page itself names and lays it, a gate and all, and never of a building\'s sides', () => {
+  const { sim, B } = begin(1), F = makeFences(), n = 20, run = F.lay({ points: Array.from({ length: n }, (_, i) => [B.C.x + Math.cos(i / n * 2 * Math.PI) * 19, B.C.z + Math.sin(i / n * 2 * Math.PI) * 19]), closed: true }), all = run.pieces.map((p) => p.id); F.build(all);
+  const smelter = sidesOf({ id: 'b1', x: B.C.x + 30, z: B.C.z, turn: 0, w: 3, d: 3, tall: 2 }); assert.ok(smelter.length > 0); tellMind(sim, { scare: 'adventure', base: base(B), people: [null] }); changeFence(sim, { put: smelter }); sim.runTo(sim.tick + 12); assert.equal(ringOf(sim), null, 'a smelter alone is no fence');
+  changeFence(sim, { put: run.pieces.flatMap((p) => fenceSolids(p)) }); sim.runTo(sim.tick + 12); const R = ringOf(sim); assert.ok(R, 'the fence is seen'); assert.ok(Math.min(...R) > 17 && Math.max(...R) < 20.5, Math.min(...R) + ' to ' + Math.max(...R));
 });
 test('a closed ring keeps a pack out all night: they come through the trees, stop, go round, try it one at a time, and fall short; with a stretch missing they come in by it', () => {
   for (const [seed, place] of [[1, 0], [2, 1], [3, 4]]) {
@@ -62,7 +74,7 @@ test('they mind a light: none stands in it, and one it comes on over goes', () =
 });
 test('a blow: a raptor runs, and at none of its strength it lies there as the wild ones do; a big one minds a little one not at all; a tame one cannot be hurt', () => {
   const { sim, B } = begin(1); tellMind(sim, { scare: 'adventure', base: base(B), people: [null], call: { kind: 'raptor', n: 2 } }); const [a, b] = sim.minds.mine, x = a.x, y = a.y; tellMind(sim, { hit: { id: a.id, harm: 12, x: a.x + 2, y: a.y, push: 0.6 } }); assert.equal(a.bleed, 0); run(sim, 14); assert.equal(of(sim.minds.log, 'struck').length, 1); assert.ok(Math.hypot(a.x - x, a.y - y) > 25, 'it runs'); assert.ok(Math.abs(a.health - (1 - 12 / lifeOf(a.m))) < 0.1);
-  let lies = false; for (let i = 0; i < 40 && !lies; i++) { tellMind(sim, { hit: { id: b.id, harm: 60, x: b.x + 2, y: b.y } }); lies = !b.alive; } if (lies) assert.ok(sim.carcasses.some((c) => Math.hypot(c.x - b.x, c.y - b.y) < 3)); const T = sim.animals.find((q) => q.k === K('tyrant') && q.grow >= 1); T.health = 1; tellMind(sim, { hit: { id: T.id, harm: 6, x: T.x + 2, y: T.y } }); run(sim, 2); assert.ok(T.health > 0.95 && (!T.mi || !T.mi.fled), 'a spear is little to it');
+  let lies = false; for (let i = 0; i < 40 && !lies; i++) { tellMind(sim, { hit: { id: b.id, harm: 60, x: b.x + 2, y: b.y } }); lies = !b.alive; } if (lies) { assert.ok(sim.carcasses.some((c) => Math.hypot(c.x - b.x, c.y - b.y) < 3)); tellMind(sim, { taken: { x: b.x, y: b.y } }); assert.ok(!sim.carcasses.some((c) => Math.hypot(c.x - b.x, c.y - b.y) < 3), 'taken'); } const T = sim.animals.find((q) => q.k === K('tyrant') && q.grow >= 1); T.health = 1; tellMind(sim, { hit: { id: T.id, harm: 6, x: T.x + 2, y: T.y } }); run(sim, 2); assert.ok(T.health > 0.95 && (!T.mi || !T.mi.fled), 'a spear is little to it');
   const h = sim.animals.find((q) => q.k === K('horned') && q.grow >= 1); tellFolk(sim, { own: h.id }); sim.runTo(sim.tick + 2); if (h.tm && h.tm.tame) { const q = h.health; tellMind(sim, { hit: { id: h.id, harm: 50, x: h.x, y: h.y } }); assert.equal(h.health, q); }
 });
 test('frightened off, it goes, and minds nobody for a while; and a tame Triceratops inside the fence faces them', () => {

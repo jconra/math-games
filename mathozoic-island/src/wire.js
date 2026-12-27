@@ -8,7 +8,7 @@ import { Maker, T, CELL as C, BUILD, ItemView } from '../../labs/holo-ui/items.j
 import { LOOKS } from '../../labs/dino/fence.js?v=3';
 import { count } from '../../labs/holo-ui/logic.js?v=7';
 import { real } from './kinds.js?v=1';
-import { sideOf } from './reach.js?v=9';
+import { sideOf } from './reach.js?v=10';
 import { makeFlare } from './lights.js?v=1';
 import { DEFENCE } from './rules_defence.js?v=1';
 import { sections, powerFor, pieceOf, askWire, EACH } from './wiresum.js?v=1';

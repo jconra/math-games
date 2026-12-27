@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/goods.js?v=1';
 import { store, count, weight } from '../../labs/holo-ui/logic.js?v=7';
-import { takes, most, works, coming, lying, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, LEAST } from '../src/batch.js?v=1';
+import { takes, most, works, coming, lying, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, cells, LEAST } from '../src/batch.js?v=1';
 import { widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { makeStores } from '../src/stores.js?v=1';
 import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=1';
@@ -28,4 +28,7 @@ test('where it cannot stand the reason is in words', () => { for (const k of Obj
 // (the page is 348 wide on a computer, 340 on the narrowest phone: 20 left free on each side)
 test('every line of every recipe a station makes fits on the page, on a computer and on a narrow phone, and is never written too small to read', () => {
   for (const r of RECIPES.filter((q) => q.at !== 'hand')) for (const wide of [348, 340]) { const T = saysOf(r), O = needsOf(r, takes(r, 1)), lines = [[T.line, 10, 40], [T.fire, 10, 40], ...(wide > 340 ? [[wantsOf(r, takes(r, 1)), 10, 40]] : []) /* (only a mouse points) */, [T.name, 16, 40], [O, 13, 64]]; for (const [t, size, off] of lines) { const z = sizeFor(t, size, wide - off); assert.ok(widthOf(t, z) <= wide - off + 0.01, `${wide}: "${t}" is ${Math.round(widthOf(t, z))} wide`); assert.ok(z >= LEAST); } }
+});
+test('however many things a station makes, their figures stay on the page and are large enough for a thumb', () => {
+  for (const room of [308, 300, 340]) for (let n = 1; n <= 16; n++) { const C = cells(n, room, 54); assert.ok(C.cols * C.s + (C.cols - 1) * C.gap <= room, `${n} in ${room}`); assert.ok(C.s >= 38, `${n} in ${room}: ${C.s}`); assert.ok(C.cols * C.rows >= n); }
 });

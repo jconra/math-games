@@ -7,12 +7,12 @@
 import './held.js?v=1';
 import { BUILD, HELD, SWAY, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=5';
 import { TOOLS } from '../../labs/holo-ui/swing.js?v=2';
-import { SHADE } from '../../labs/holo-ui/inventory.js?v=8';
+import { SHADE } from '../../labs/holo-ui/inventory.js?v=9';
 import { ITEMS } from './goods.js?v=2';
-import { PIECES } from '../../labs/holo-ui/things.js?v=2';
+import { PIECES } from '../../labs/holo-ui/things.js?v=3';
 import * as THREE from 'three';
 
-Object.assign(SHADE, { rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', saddle: '#8fc4f0', bigsaddle: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', rifle: '#4a86d8', round: '#a8c8ff', gauss: '#70e0ff' });
+Object.assign(SHADE, { rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', saddle: '#8fc4f0', bigsaddle: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', meat: '#9fc6f4', rifle: '#4a86d8', round: '#a8c8ff', gauss: '#70e0ff' });
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
 
 // ── what they are put together from ──
@@ -41,6 +41,8 @@ BUILD.copperore = (m) => {
   m.lump(0.36, 0, C.stone, 31, 0.13, [1.1, 0.95, 1]);
   for (const [x, y, z, r] of [[0.1, 0.22, 0.32, 0.2], [-0.32, 0.02, 0.2, 0.15], [0.36, -0.06, 0.08, 0.16], [-0.16, 0.3, -0.18, 0.17], [0.12, -0.16, -0.36, 0.17], [-0.3, -0.22, -0.16, 0.13], [0.05, -0.26, 0.28, 0.13]]) { m.at(along(V(x, y, z).multiplyScalar(0.86), V(x, y, z).multiplyScalar(2))); m.lathe([[r, -0.02], [r * 0.97, 0.045], [r * 0.7, 0.085], [r * 0.4, 0.105], [0.002, 0.112]], 12, C.green, { eu: 12, u: 1, v: 1 }); m.end(); }
 };
+// meat: a thick piece on its bone, the bone's two knobs at the end
+BUILD.meat = (m) => { m.at(T(-0.1, -0.02, 0, 0, 0, 0.9)); m.lathe([[0.02, -0.46], [0.2, -0.42], [0.31, -0.24], [0.32, -0.04], [0.24, 0.16], [0.12, 0.3], [0.06, 0.34]], 10, C.leather, { eu: 5, u: 2, v: 2 }); m.end(); const a = V(-0.36, 0.17, 0), b = V(-0.6, 0.36, 0); rod(m, a, b, 0.055, 0.05, C.white, { n: 7, eu: 7 }); ball(m, -0.6, 0.44, 0, 0.075, C.white, { n: 7, k: 3 }); ball(m, -0.68, 0.34, 0, 0.075, C.white, { n: 7, k: 3 }); };
 // sulfur: a bunch of pointed crystals
 const crystal = (m, base, dir, r, l, cell, turn = 0) => { m.at(along(base, base.clone().add(dir))); const q = (k, y) => Array.from({ length: 4 }, (_, i) => V(Math.cos(-i / 4 * TAU + turn) * k, y, Math.sin(-i / 4 * TAU + turn) * k * 0.8)); m.skin([q(r * 0.72, 0), q(r, l * 0.45), q(0.001, l)], cell, { flat: true, u: 2 }); m.end(); };
 BUILD.sulfur = (m) => { m.at(T(0, -0.3, 0)); m.lump(0.2, 0, C.stone, 9, 0.14, [1.7, 0.6, 1.4]); m.end(); for (const [x, z, a, b, l, r] of [[0, 0, 0.05, 0.02, 0.78, 0.15], [0.18, 0.05, 0.55, 0.1, 0.6, 0.12], [-0.19, 0.05, -0.55, 0.15, 0.64, 0.12], [0.05, 0.17, 0.12, 0.7, 0.5, 0.11], [-0.05, -0.16, -0.1, -0.7, 0.55, 0.115], [0.24, -0.1, 0.95, -0.35, 0.42, 0.09], [-0.25, 0.14, -0.95, 0.4, 0.38, 0.085]]) crystal(m, V(x, -0.27, z), V(a, 1, b), r, l, C.sulfur, x * 5); };

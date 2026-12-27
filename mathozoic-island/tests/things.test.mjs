@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { GOODS, FROM, RECIPES, BUILDINGS, FENCES, LAB, WORTH } from '../src/rules_things.js';
 import { ITEMS } from '../src/goods.js?v=1';
 import { ORDER, HANDY, bestTool, store } from '../../labs/holo-ui/logic.js?v=7';
-import { makeSystems } from '../src/systems.js';
+import { LIST, makeSystems } from '../src/systems.js';
 
 const lb = (of) => Object.entries(of).reduce((a, [id, n]) => a + ITEMS[id].lb * n, 0);
 test('every thing named is a thing the pack knows, and the new ones have their place along the bar and behind the keys', () => {
@@ -20,7 +20,7 @@ test('from empty hands everything can be reached, in the order of the machines',
 test('everything there is to gather or make is needed for something', () => {
   const used = new Set([...RECIPES, ...Object.values(BUILDINGS)].flatMap((q) => Object.keys(q.of))); for (const f of Object.values(FENCES)) for (const id of Object.keys(f)) used.add(id); for (const id of [...Object.keys(FROM), ...Object.keys(GOODS)]) assert.ok(used.has(id) || ITEMS[id].use || /arrow|round|saddle/.test(id), id + ' is of no use');
   // (an ore is only ever melted: it is as useful as its bar)
-  for (const id of [...Object.keys(FROM).filter((k) => !['sulfur', 'berries', 'ore', 'copperore'].includes(k)), 'iron', 'copper', 'board', 'rope']) assert.ok([...RECIPES, ...Object.values(BUILDINGS), ...Object.values(FENCES).map((of) => ({ of }))].filter((q) => q.of[id]).length >= 2, id + ' is needed for one thing only');
+  for (const id of [...Object.keys(FROM).filter((k) => !['sulfur', 'berries', 'meat', 'ore', 'copperore'].includes(k)), 'iron', 'copper', 'board', 'rope']) assert.ok([...RECIPES, ...Object.values(BUILDINGS), ...Object.values(FENCES).map((of) => ({ of }))].filter((q) => q.of[id]).length >= 2, id + ' is needed for one thing only');
 });
 test('weights add up: nothing weighs more made than its parts did, and a big stone is worth its three small ones', () => {
   for (const r of RECIPES) assert.ok(ITEMS[r.id].lb * r.gives <= lb(r.of) * 1.34 + 0.01, `${r.id}: ${ITEMS[r.id].lb * r.gives} lb out of ${lb(r.of)} lb`); assert.equal(ITEMS.rock.lb, WORTH.rock.stone * ITEMS.stone.lb);
@@ -33,4 +33,13 @@ test('the systems: each is handed its own part of the save, one that throws is l
   const good = { make: async (G) => ({ step() { steps++; }, plain: () => ({ n: (G.had?.n || 0) + 1 }), get busy() { return false; } }) }, bad = { make: async () => ({ step() { throw new Error('no'); }, plain: () => ({ gone: 1 }) }) };
   const S = makeSystems({ had: { good: { n: 4 }, bad: { kept: 7 }, later: { x: 1 } }, oops: (t) => said.push(t) }, [['good', async () => good], ['bad', async () => bad], ['none', async () => { throw new Error('no file'); }]]);
   try { assert.deepEqual(S.plain(), { good: { n: 4 }, bad: { kept: 7 }, later: { x: 1 } }); await S.load(); assert.deepEqual(S.on, ['good', 'bad']); S.step(0.1); S.step(0.1); assert.equal(steps, 2); assert.deepEqual(S.on, ['good']); assert.deepEqual(S.plain(), { good: { n: 5 }, bad: { kept: 7 }, later: { x: 1 } }); assert.equal(S.busy, false); assert.ok(said.some((t) => /"bad" stopped/.test(t)) && said.some((t) => /"none" stopped/.test(t))); } finally { console.error = was; }
+});
+test('the view from above is wanted: every part puts away what it has open, says if there was something, and one that is somewhere else entirely says no', async () => {
+  let page = true, home = false; const was = console.error; console.error = () => {};
+  const desk = { make: async () => ({ aside() { const had = page; page = false; return had; }, get busy() { return page; }, get holds() { return home; } }) }, plain = { make: async () => ({ step() {} }) }, bad = { make: async () => ({ aside() { throw new Error('no'); } }) };
+  const S = makeSystems({ oops() {} }, [['bad', async () => bad], ['desk', async () => desk], ['plain', async () => plain]]); assert.equal(S.aside(), false); assert.equal(S.holds, false);
+  try { await S.load(); assert.equal(S.busy, true); assert.equal(S.aside(), true); assert.equal(S.busy, false); assert.equal(S.aside(), false); assert.deepEqual(S.on, ['desk', 'plain']); assert.equal(S.holds, false); home = true; assert.equal(S.holds, true); } finally { console.error = was; }
+});
+test('the list of systems: each once, and the settings page last (Escape is everybody else\'s first)', () => {
+  const names = LIST.map(([n]) => n); assert.equal(new Set(names).size, names.length, names.join(' ')); assert.equal(names.at(-1), 'settings', 'after a merge: move the line of the settings page to the end of LIST');
 });

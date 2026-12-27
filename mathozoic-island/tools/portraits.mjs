@@ -6,7 +6,7 @@ import { spawnSync } from 'child_process'; import { createRequire } from 'module
 import { RULES } from '../src/rules.js'; import { CAST } from '../src/cast.js';
 const ME = fileURLToPath(import.meta.url), GAME = path.resolve(path.dirname(ME), '..'), ROOT = path.resolve(GAME, '..'), PW = process.env.PW || path.join(os.homedir(), 'pw'), OUT = GAME + '/assets/who';
 // what the pictures were made from, kept beside them
-export const madeOf = () => { const R = RULES.who; return { pick: R.pick, heads: R.heads, hairs: R.hairs, tones: R.tones, cast: Object.fromEntries(R.pick.map((id) => { const { suit, head, hair, others, colours } = CAST[id]; return [id, { suit, head, hair, others, colours }]; })) }; };
+export const madeOf = () => { const R = RULES.who; return { pick: R.pick, heads: R.heads, hairs: R.hairs, tones: R.tones, cast: Object.fromEntries(R.pick.map((id) => { const { suit, head, hair, colours } = CAST[id]; return [id, { suit, head, hair, colours }]; })) }; };
 if (process.argv[1] === ME) {
   const only = process.argv.slice(2); for (const id of only) if (!RULES.who.pick.includes(id)) { console.error('nobody to be picked is called ' + id); process.exit(2); }
   if (!process.env.WHO_LOCKED) { const lock = PW + '/.chrome.lock', a = ['-n', '10', process.execPath, ME, ...only], has = existsSync(lock); process.exit(spawnSync(has ? 'flock' : 'nice', has ? [lock, 'timeout', '230', 'nice', ...a] : a, { stdio: 'inherit', env: { ...process.env, WHO_LOCKED: '1' } }).status ?? 1); }
@@ -16,11 +16,11 @@ if (process.argv[1] === ME) {
   await new Promise((go) => server.listen(0, '127.0.0.1', go));
   const need = createRequire(PW + '/x.js'), { chromium } = need('playwright'), browser = await chromium.launch(existsSync(PW + '/_gpu.cjs') ? need('./_gpu.cjs').launchOpts() : {}); let bad = 0;
   try {
-    const p = await browser.newPage({ viewport: { width: 640, height: 640 } }), t0 = Date.now(); p.on('pageerror', (e) => { bad++; console.log('  WRONG  ' + e.message); });
+    const p = await browser.newPage({ viewport: { width: 1240, height: 1240 } }), t0 = Date.now(); p.on('pageerror', (e) => { bad++; console.log('  WRONG  ' + e.message); });
     await p.goto(`http://127.0.0.1:${server.address().port}/mathozoic-island/?new&place=0&math=1`); await p.waitForFunction(() => window.__start?.took.everyone || document.getElementById('oops'), null, { timeout: 90000 });
     await p.evaluate(async () => {
       const THREE = await import('three'), url = (n) => performance.getEntriesByType('resource').map((e) => e.name).find((u) => u.includes(n)), [K, C, P, L, S, O, M, PL] = await Promise.all([import('/pi-nebula/kit/crew.js'), import(url('/src/cast.js')), import(url('/src/people.js')), import(url('/src/light.js')), import('/pi-nebula/src/player.js'), import(url('/wormhole/onpeople.js')), import(url('/src/pictures.js')), import(url('/wormhole/places.js'))]);
-      const T = __start.table, { renderer, scene, room } = __start, cam = new THREE.PerspectiveCamera(16.5, 1, 0.1, 30), N = 600, grab = document.createElement('canvas'); grab.width = grab.height = N; const g = grab.getContext('2d', { willReadFrequently: true }), at = room.group.matrixWorld, heading = room.group.rotation.y, y = room.group.position.y;
+      const T = __start.table, { renderer, scene, room } = __start, cam = new THREE.PerspectiveCamera(16.5, 1, 0.1, 30), N = 1200, grab = document.createElement('canvas'); grab.width = grab.height = N; const g = grab.getContext('2d', { willReadFrequently: true }), at = room.group.matrixWorld, heading = room.group.rotation.y, y = room.group.position.y;
       const seats = PL.SEATS.map((s) => ({ at: new THREE.Vector3(...s.at).applyMatrix4(at), heading: s.heading + heading })), one = document.createElement('canvas'), CELL = one.width = one.height = M.CELL, h = one.getContext('2d');
       const shoot = (white) => { scene.background = new THREE.Color(white ? 0xffffff : 0x000000); room.lamps(0.9); room.within(renderer, () => renderer.render(scene, cam)); g.clearRect(0, 0, N, N); g.drawImage(renderer.domElement, 0, 0, N, N); return g.getImageData(0, 0, N, N); };
       async function person(id, look) { const c = await K.makeCrew(T.lib, C.recipeOf(id, look)), s = P.settle(c, id, 0, { seats, floor: y, floorAt: () => y, at: (q) => new THREE.Vector3(...q).applyMatrix4(at), heading: (q) => q + heading }); S.shine(c, room.env); L.makeShade(c, O.labLit); c.shade.set({ share: 0.9, dark: 0 }, { env: 3, secs: 0 }); scene.add(c.root); if (renderer.compileAsync) await renderer.compileAsync(c.root, cam, scene); return s; }

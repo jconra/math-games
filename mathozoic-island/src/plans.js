@@ -125,7 +125,8 @@ export function makePlans({ fence, lab = null, near = () => [0, 0], saved = null
   // the nearest piece still to build, one that can stand if there is one in reach: { run, piece, far }
   function next(p, reach = 2.4) { let best = null, least = Infinity; for (const R of runs) if (R !== now || R.points.length > 1) for (const q of R.pieces) if (left(q)) { const d = far(q, p); if (d > reach) continue; const w = d + (q.ok ? 0 : 10); if (w < least) { least = w; best = { run: R, piece: q, far: d }; } } return best; }
   // where the wood came to its end: the piece that would have been next, though it is farther along the line than you reach, for as long as you stand where you stood. ran: { run, piece, x, z } (build.js)
-  function halted(ran, [x, z]) { return ran && runs.includes(ran.run) && ran.run.pieces.includes(ran.piece) && left(ran.piece) && ran.piece.ok && Math.hypot(ran.x - x, ran.z - z) <= 1.6 ? { run: ran.run, piece: ran.piece, away: true } : null; }
+  // (the pieces are made anew at every look: it is known again by its place in the line)
+  function halted(ran, [x, z]) { if (!ran || !runs.includes(ran.run) || Math.hypot(ran.x - x, ran.z - z) > 1.6) return null; const piece = ran.run.pieces.find((q) => q.bay === ran.piece.bay); return piece && left(piece) && piece.ok ? { run: ran.run, piece, away: true } : null; }
   // and the one after it: on along the line the way it goes, then back past where it began. dir: the way it is going (1 or -1), from: the number it began at
   function after({ run: R, piece, dir, from }) {
     const n = R.pieces.length, ring = R.pieces.length > 2 && R.pieces[n - 1].pb === 0, step = (i, d) => { const k = i + d; return ring ? (k + n) % n : k < 0 || k >= n ? -1 : k; }, ready = (i) => i >= 0 && left(R.pieces[i]) && R.pieces[i].ok;

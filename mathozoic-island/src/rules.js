@@ -20,7 +20,8 @@ export const RULES = {
   hungry: { over: 'none', from: 30 },
   // STAND-IN: when the game saves: this long after something changed, this often while you walk about, and how often it says so (seconds; the first
   // time it always does)
-  save: { after: 2, walking: 30, say: 180 },
+  // (games: how many islands are kept side by side, one for each player)
+  save: { after: 2, walking: 30, say: 180, games: 6 },
   // (one more, that is no number: a gathering question's sizes come from the step you are on in the math, mathwood-valley/src/math/gathering.js deal, and
   // never from the tree you stand at; its wood does)
   // STAND-IN: what a tree gives, by how thick it is (metres from its middle to its bark): [this thin, so many logs] to [this thick, so many]
@@ -110,9 +111,9 @@ export const RULES = {
     titles: { sam: 'Field guide', mara: 'Captain', s4: 'Doctor', s3: 'Engineer', s5: 'Lab assistant', s1: 'Head researcher', s2: 'Researcher' },
     // STAND-IN: what can be changed about someone. tones: the crew kit's own eight (kit/crew.js SKIN_TONES), none of which comes out white, the
     // darkest two a little lighter than the kit's, whose faces can't be made out in this room; heads and hairs: the kit's that fit that body, each one looked at close to (left out:
-    // q_short and q_bob, which shine like plastic and show a pale patch at the parting; shortHairToSide, which ends in a straight line over a bare neck: seen from behind, as you are all game, a cap). Not the colour of the hair, and not the clothes: not asked for
+    // q_short and q_bob, which shine like plastic and show a pale patch at the parting; shortHairToSide, which ends in a straight line over a bare neck: seen from behind, as you are all game, a cap; wavy, whose outline is a folded sheet's and which stands off the temples and ears). Not the colour of the hair, and not the clothes: not asked for
     tones: ['#f2d3bd', '#e8bf9f', '#d9a37f', '#c48a62', '#a66d45', '#86522f', '#70432a', '#58351f'],
     heads: { man: ['t2', 't1', 't6', 't10', 't8'], woman: ['t3', 't11', 'captain', 't7', 't5'] },
-    hairs: { man: ['crop', 'sidepart', 'curlyShort', 'afro', 'coil', 'buzz'], woman: ['ponytail', 'shortFull', 'braidcrown', 'wavy', 'curlyHead', 'afro', 'q_long'] },
+    hairs: { man: ['crop', 'sidepart', 'curlyShort', 'afro', 'coil', 'buzz'], woman: ['ponytail', 'shortFull', 'braidcrown', 'curlyHead', 'afro', 'q_long'] },
   },
 };

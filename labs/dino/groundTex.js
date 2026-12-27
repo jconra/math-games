@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { ratioTile, meadowTile, paintSand, paintStrata, paintNoise, packTiles, RATIO } from './groundPaint.js?v=1';
 import { looks } from './land.js?v=7';
-import { WET, WET_GLSL, RAIN_GLSL } from './wet.js?v=1';
+import { WET, WET_GLSL, RAIN_GLSL } from './wet.js?v=2';
 
 // each tile's size on the ground in metres (the two copies are read at this and at 0.87 of it, turned)
 export const TILE = { meadow: 2.6, dirt: 3.3, litter: 2.9, stone: 5.0, sand: 2.3, strataW: 11, strataH: 7, noise: 211, mid: 37, fine: 0.7, pebble: 1.3 };
@@ -185,7 +185,7 @@ const FRAG_NORMAL = `
   if (gSoak > 0.0) {
     vec3 wV = normalize(vViewPosition), wN = normal; float rough = 1.0;
   #if GROUND_TIER > 0
-    if (gPool > 0.0) { vec2 rg = uWet.y > 0.0 ? rainRings(vGW.xz, length(vViewPosition) * 0.0011 / max(0.1, abs(wV.y))) : vec2(0.0); wN = normalize(mix(normal, (viewMatrix * vec4(normalize(vec3(-rg.x, 1.0, -rg.y)), 0.0)).xyz, gPool)); normal = wN; rough = 1.0 - gPool; }
+    if (gPool > 0.0) { vec2 rg = uWet.y > 0.0 ? rainRings(vGW.xz, length(vViewPosition) * 0.0011 / max(0.1, abs(wV.y))) : vec2(0.0); if (uStep > 0.0) rg += uStep * 0.3 * vec2(sin(vGW.x * 43.0 + 11.0 * vGW.z + uWet.z * 47.0), sin(vGW.z * 39.0 - 9.0 * vGW.x - uWet.z * 43.0)); wN = normalize(mix(normal, (viewMatrix * vec4(normalize(vec3(-rg.x, 1.0, -rg.y)), 0.0)).xyz, gPool)); normal = wN; rough = 1.0 - gPool; }
   #endif
     totalEmissiveRadiance += gSoak * uWetSky * wetShine(dot(wN, wV), rough) * mix(0.95, 0.75, rough);
   }

@@ -90,8 +90,12 @@ picture for more than a second: the flora library's bark (about 2.7 s in), the p
 - **The number on the last slide** is a guess between two steps (`deck.js` `far`), at the pace this machine has shown so far; the steps' shares of the whole
   are `SHARE` there
 - **A saved game** opens on the same room with a slide of its own, "Welcome back": Continue, or New game. Its island is made meanwhile; as soon as it is, the white
-  of the experiment takes you to it (`start.js` `whiten`). New game opens the page again with `?new=again`, which is taken out of the address at once: the old game is
-  only written over by the new one's first save, and until then opening the page once more, or going back from the first slide, has "Welcome back" again
+  of the experiment takes you to it (`start.js` `whiten`). New game opens the page again with `?new=again`, which is taken out of the address at once; until the new game is saved for
+  the first time, opening the page once more, or going back from the first slide, has "Welcome back" again. Nobody's island is ever written over
+- **More than one saved game**: the same slide with a card for each (`slides.js` `backFor`, drawn by `gamespaint.js`): who you are and who goes with you, the name, the day, the sign of how
+  risky it is; the one played last is first and lit, and is the one whose island is made meanwhile. Another card opens the page again with `?play=<their id>` (out of the address at once), and goes
+  straight on to "Opening the way back". The small x of a card, or Delete, asks "Give up Sam's island?" on the card itself; only a press on that gives it up. Six are kept (`rules.js` `save.games`): then
+  "New game" says so, and `?new` comes to this slide too
 - **`?at=`, `?quick` and `?hold` have no slides**: `main.js` at once, behind the turning rings. When the island and the rooms are ready and
   the pictures come quickly the wait lifts (`behindTheWait`), on a slow machine 20 seconds after the rooms are ready all the same
 
@@ -209,6 +213,31 @@ part is in `rules_tame.js`, most of them stand-ins. It is one of the systems (`s
 
 `?tame=horned,duckbill` in the address: the nearest grown one of each kind is yours from the start, beside you. `__game.systems.of.tame` in the console.
 
+## The nights, and being hurt
+
+`danger.js`, by how frightening it was asked to be on the slides (`scare.js`). Every number is a stand-in in `rules_danger.js`. What the animals do about people is the island's (`labs/dino/README.md`, "Animals that mind you").
+
+- **Friendly**: nothing hunts, nothing comes, no animal ever takes a point of health (`labs/ecosystem-rt/tests/people.test.mjs`: thirty days of walking up to everything, at three landing places).
+- **Adventure**: raptors come to the fence about every second night (`nights.js`), and always the first; before there is a fence they only stand off and call that night. They stop at the edge of the trees, go round, try it one at
+  a time. A closed ring keeps them out; a gap or an open gate does not. Before dawn they go.
+- **Scary**: that, and in a thunderstorm the big one (`bigone.js`): its steps are felt before it is seen, it goes round, leans on the wall (wood gives after `lean.wood` times, stone holds), and puts its head in where the ball cut the
+  building open. It is not always the same one; its name is the one it has in the island's stories.
+- **A blow** (`knock.js`) takes health, pushes you back, and darkens the edges a moment. Under a third of it the edges stay a little dark and you go slower. At none of it you go down, the picture closes, and you wake on the cot
+  (`cot.js`), some hours later, with half of it. What was raw lies in your pack where you fell (`leftpack.js`), marked on the map and by a thin light, for as long as it takes. Your partner, hurt, sits down (`hurtpose.js`) till you help them up.
+- **Hunting** (`hunted.js`; Adventure and Scary): a small animal brought down is food, one press beside it, more of it the heavier it was (`meat`). What does not fit lies there still. A big one is left to the island.
+- **Mending** goes by itself while you have eaten and drunk; the cot, by night, passes the hours till morning, if nothing is at the door.
+
+| | |
+| --- | --- |
+| `G.of.danger.night` | what tonight brings, known by day already: `{ kind: 'quiet' \| 'raptors' \| 'storm', from, to, n, day, on, soon, over, name }`, hours from the evening's own midnight |
+| `G.of.danger.here()`, `safe(p)` | the hunters at the base just now; is that place one where nothing comes |
+| `G.of.danger.hurt(n, { from, push, who })`, `heal(n)` | so much health taken, with a shove; given |
+| `G.of.danger.on(fn)` | `'night'`, `'comes'`, `'hit'`, `'missed'`, `'fell'`, `'woke'`, `'pack'`, `'wall'`, `'goes'` |
+
+The planning view (P) is not to be had while you are down (`holds`). How many come to the fence at once is a dial (`quality.js` `nightPack`: two, three or four).
+
+For trying: `?scare=adventure&hour=20&night=raptors` (`storm`, `quiet`), `&nseed=5` the same nights each time.
+
 ## What you carry: the calls
 
 `__game.carry` in the console, `carry` in `main.js` (`makeCarry`). Things are the Hologram UI Lab's, by its names (`labs/holo-ui/logic.js`
@@ -242,16 +271,27 @@ more things than that, one light is several), `done()` all of it is in.
 
 ## The save
 
-By itself: 2 s after something changes, now and then as you walk, and as the page is left; from the moment you are out of the opening. One
-player, in this browser, under the key `mathozoic.players` (`shared/players.js`). Opened again you are where you were, at that hour, with your
-partner beside you. `?new` begins again from the conference table (the first save after it writes over the old island; how a child does at
-the math is kept). A save that can't be read is put by under `mathozoic.players.broken` and a new game begins.
+By itself: 2 s after something changes, now and then as you walk, and as the page is left; from the moment you are out of the opening. An island for
+each player, side by side in this browser, under the key `mathozoic.players` (`shared/players.js`). Opened again you are where you were, at that hour, with your
+partner beside you. `?new` begins a new game beside the others, with math of its own; no address ever empties the list or writes over an island. Two may have the same name
+(each has an id). A list that can't be read is put by under `mathozoic.players.broken` and a new game begins; one island in it that can't be read stays in the list as it
+is and the others open. `save.js` `openSave({ rules, fresh, you, id })` has `games`, `full`, `giveUp(id)`; `tests/players.test.mjs` has one, two, six and seven of them, damaged ones, old ones, and a browser that
+keeps nothing.
 
 The player's own fields: `levels`, `skill`, `start` are **the math's**, kept and never read here
 (`mathwood-valley/src/math/gathering.js` fills and uses them: take the player from `SAVE.player`, change it, and call `saver.touch()`).
 `player.island` is this game's: `{ v, inv, hand, vital, at, place, day, hour, math, door, lying, world }`, each said in `save.js`.
 **`world` is the island's own**: `isle.saved()` is asked for it at each save, if there is such a call, and it is handed back as it was with
 `makeIsland({ saved })`.
+
+## The settings
+
+From the gear in the corner of what you carry, and by Escape when nothing else is open: `setpage.js`, one system (the last line in `systems.js`), a page of light like the pack's. Every line is one press and
+done at once. `settings.js` keeps what belongs to this browser, under `mathozoic.settings`: how loud (`G.own.loud`: `sounds.js` and the island's calls go by it), how quickly the view turns and whether
+up and down are turned over (`own.turned(look)`, `main.js`), whether the tools stay on the screen (`toolbar.js`: small at the lower edge, the numbers beside them, never where a sign hangs; off to begin with).
+**Picture** is the governor's (`G.governor.pin`). **How risky it is** belongs to the island: `G.risky('friendly')` changes it from that moment on, so **ask `G.scare()` each time and never keep it**: made Friendly
+in the middle of a night, it is day in five seconds (`scare.js` `makeLight`) and a storm is gone in about as many (`weather.js`). **To the start** saves first; if the browser keeps nothing it stays and says so.
+`__game.systems.of.settings` in the console: `show(true)`, `page`, `bar`. Its lines are laid out in `places()`, held apart by `tests/settings.test.mjs`. No switch for the math questions: `?math=0`, as the game's maker wants it.
 
 ## Planning and building a fence
 
@@ -286,6 +326,12 @@ sills, posts or stones that reach down to the slope (`labs/dino/built.js` `isle.
   thing as light, footprints, the rising; `rules_stations.js` every number nobody has decided
 - `stores.js` `S.stores.have(id, at)`, `.take({ id: n }, at)`, `.put(id, n, at)`: yours first, then the crates that count at `at` (inside the same fence; with none, within 25 m). `S.spend(of, at)` takes and shows it
 - `crates.js` 200 lb each, the hologram over one. `station.js` the page every station shares, `batch.js` its sums, `stationsum.js` the questions; `works.js` the bench, the smelter, the still, the lab's fabricator
+
+### P, and what is open just then
+
+P (or the pack's Plan) asks every part to step aside before the view rises: `aside()` on what a part's `make(G)` gives back shuts its page, puts its question away, lets go of the hands, at once; what was paid for is finished or
+given back; it gives `true` if there was something open, which then has 0.3 s to fold. After it the part's `busy` has to be over: the view never rises under a page or a question, and what cannot be let go is waited for, 4 s at most, then
+P is forgotten. `holds` is `true` while there must be no view from above at all (at home, on the way through, waking up). In the saddle the view rises at once (`lifted`): the animal stands still with the island.
 
 ### Adding a building
 
@@ -352,7 +398,7 @@ now and then, and a rainy night once in a few. Scary: those showers, and a thund
 `?place=0`, `1`, `2` ... asks for one landing place (`labs/dino/clearing.js` `LANDING`; without it a new game lands anywhere, and one opened by `?at=` or `?hold` at the first). For the rigs: `?hold` (no loop: `__game.step(dt)`, `__game.draw()`), `?worker=0` (the animals on the
 page itself, for films), `?at=follow|window|dark|door|out` (nothing is saved, unless `?save=1` is there too), `?hour=`, `?quick` (no slides, and no talk).
 `?look=B|C` the slides in another look; `?scare=friendly|adventure|scary`. `window.__start` in the console: `next()`, `back()`, `pick(k)`, `done`, `took` (when each step came, ms).
-`?new` begins again. For trying: `?give=wood:4,berries:20` you have those besides; `?take=wood:4,stone:3,berries:24` those come up the beam from
+`?new` begins a new game beside the others. For trying: `?give=wood:4,berries:20` you have those besides; `?take=wood:4,stone:3,berries:24` those come up the beam from
 the ground in front of you once you are out; `?food=20`, `?drink=30`; `?math=0` a ring to hold in place of the questions (kept in the save).
 `?plan=-7:11,-8:24,8:24,7:11` a fence is planned already: posts in metres right of the lab's middle and out from it toward the door's side; `,c` at the end closes the ring, `;` begins another line. `?stones=fitted|slabs|blocks` how the stones of a stone wall lie. `?above=sunk|light|plain`
 another way for the jungle to look from above.
@@ -404,5 +450,5 @@ tower, `rules_things.js` `alarm`, while it has power), `true` everyone near you,
 
 ## Not made yet
 
-Anything made but the first axe, anything built but a fence of logs or stones, animals that do more about people than look up at them.
+Anything made but the first axe, anything built but a fence of logs or stones.
 Animals that do more about people than look up at them.
