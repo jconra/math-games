@@ -1,6 +1,7 @@
 // THE NUMBERS NOBODY HAS DECIDED YET. Every one is a stand-in until the game's maker says; each is read from here and from nowhere else, so an
 // answer is a change of one line (tests/carry.test.mjs holds that). What a thing weighs, and what hunger does to a walk, are the Hologram UI
 // Lab's own, which he has seen: labs/holo-ui/logic.js (ITEMS, HUNGRY, pace).
+// A system with many numbers of its own keeps them in a file beside this one, rules_<its name>.js, read from here (RULES.<its name>): the same rule holds for it.
 export const RULES = {
   // DECIDED 2026-12-25 ("A: as now: about 20 logs"): how much you can carry (the lab's): pounds, and how many kinds of thing side by side
   carry: { pounds: 100, slots: 12 },
@@ -24,7 +25,7 @@ export const RULES = {
   // never from the tree you stand at; its wood does)
   // STAND-IN: what a tree gives, by how thick it is (metres from its middle to its bark): [this thin, so many logs] to [this thick, so many]
   wood: { thin: [0.15, 2], thick: [1.0, 8] },
-  // STAND-IN: the thickest trunk each axe goes through, in metres from its middle to its bark (an axe not named here cuts any). The game's maker, 2026-12-25: "a stone
+  // DECIDED 2026-12-26 ("B: as now: up to the middle tree. About half the trees where you land can be cut"): the thickest trunk each axe goes through, in metres from its middle to its bark (an axe not named here cuts any). The game's maker, 2026-12-25: "a stone
   // axe only cuts thin trees, and a thick one needs a better axe". A question's numbers have nothing to do with it: they fit the player
   cuts: { axe: 0.35 },
   // STAND-IN: what a boulder gives: so many stones for each piece it breaks into (the island's own number of pieces, by its size). One smaller than `least`
@@ -42,19 +43,20 @@ export const RULES = {
   // STAND-IN: "Drink" shows by fresh water only once you have room for this much of a drink (0 to 100)
   thirsty: 5,
   // STAND-IN: the map (map.js). small: how far from you the small round one sees, metres; large: what the large one shows: the whole 'island', or the land so many metres
-  // round you; animals: are the animals near you marked on the small one; corner: where the small one is, with keys and by touch ('left' or 'right', low down)
+  // round you (DECIDED 2026-12-26, "C: it fills in as you walk: dark at first, and each place you have been to stays on it": to be built); animals: are the animals near you
+  // marked on the small one (DECIDED 2026-12-26: "A: as now: none on the map; you find them with your eyes and ears", "It seems like this could be an upgrade you can get"); corner: where the small one is, with keys and by touch ('left' or 'right', low down)
   map: { small: 45, large: 'island', animals: false, corner: { keys: 'left', touch: 'right' } },
   // PLANNING AND BUILDING A FENCE (base.js, above.js, build.js, fencesum.js): all of it stands in this one entry
   plan: {
-    // STAND-IN: how the jungle looks from above while you plan: 'sunk' (the tall trees sink away, their trunks and crowns left as lines of light), 'light' (the whole island
+    // DECIDED 2026-12-26 ("A: as now: the tall trees sink out of the way, and a ring of light stays where each trunk stands"): how the jungle looks from above while you plan: 'sunk' (the tall trees sink away, their trunks and crowns left as lines of light), 'light' (the whole island
     // dimmed, and all that matters drawn in light), or 'plain' (nothing done)
     look: 'sunk',
-    // STAND-IN: how a fence gets built: you bring wood to the line, and the pieces go up one after another from where you stand, as far as it goes. reach: metres from the line;
+    // DECIDED 2026-12-26 ("A: as now: one piece after another from where you stand, as far as your wood goes"): how a fence gets built: you bring wood to the line, and the pieces go up one after another from where you stand, as far as it goes. reach: metres from the line;
     // hold: seconds the key is held with the math off; secs: a piece every so many seconds
     reach: 2.4, hold: 1.4, secs: 0.95,
     // STAND-IN: what a wood fence takes: logs only (a log makes 2 posts or 3 rails, the Hologram UI Lab's sum: plans.js); its rope is left out, for there is no way to make rope yet
     rope: false,
-    // STAND-IN: what the question at a fence asks, by how far the child has got (the school guide's scale of their step at the trees: 0 kindergarten, 10 first grade, 20 second): the
+    // DECIDED 2026-12-26 ("A: all five, in this order (as now)"): what the question at a fence asks, by how far the child has got (the school guide's scale of their step at the trees: 0 kindergarten, 10 first grade, 20 second): the
     // posts of one side counted, two sides added, all the sides added, posts from a length at one every 2 m, logs from posts and rails (fencesum.js)
     ladder: [[0, 'posts'], [8, 'two'], [18, 'all'], [23, 'length'], [36, 'logs']],
     // STAND-IN: how much of its wood a side gives back when it is taken down: all of it
@@ -65,17 +67,17 @@ export const RULES = {
   // ── WHAT YOU PICK UP AND WHAT YOU MAKE OF IT (parts.js, made.js, loose.js, craft.js, makesum.js): all of it stands in this one entry. Each letter is one of the choices
   // the game's maker has been shown (the Hologram UI Lab's "Making" window has them side by side); the word in the address that tries another is said with it ──
   make: {
-    // STAND-IN: how a thing on the ground shows that it can be taken (?lies=): 'A' by its sign only, once you stand by it; 'B' a glint of light runs over it now and then; 'C' its wire
+    // DECIDED 2026-12-26 ("B: a glint of light runs over it every few seconds"): how a thing on the ground shows that it can be taken (?lies=): 'A' by its sign only, once you stand by it; 'B' a glint of light runs over it now and then; 'C' its wire
     // rises off it as you come near
     lies: 'B',
-    // STAND-IN: what E does at it (?pick=): 'A' you step up, bend down and touch it, and it goes up the beam; 'B' it goes up the beam at once and you keep walking
+    // DECIDED 2026-12-26 ("B: it goes up the beam at once, and you can keep walking"): what E does at it (?pick=): 'A' you step up, bend down and touch it, and it goes up the beam; 'B' it goes up the beam at once and you keep walking
     pick: 'B',
-    // STAND-IN: what the first axe is made of (?made=): 'A' two stones make a sharp stone for your fist, and that, a stick and two vines an axe; 'B' a stone and a stick;
+    // DECIDED 2026-12-26 ("C: one stone, one stick and two vines to tie it"): what the first axe is made of (?made=): 'A' two stones make a sharp stone for your fist, and that, a stick and two vines an axe; 'B' a stone and a stick;
     // 'C' a stone, a stick and two vines (labs/holo-ui/recipes.js SETS)
     set: 'C',
-    // STAND-IN: how making looks (?make=): 'A' on the screen, a page beside what you carry; 'B' with your hands, down on one knee; 'C' out of the air
+    // DECIDED 2026-12-26 ("B: with your hands: you kneel, lay the parts on the ground, set the stone and wind the vines round it"): how making looks (?make=): 'A' on the screen, a page beside what you carry; 'B' with your hands, down on one knee; 'C' out of the air
     way: 'B',
-    // STAND-IN: what is asked when you make something: 'A' the Hologram UI Lab's draft ladder (labs/holo-ui/making.js), at the step the child is on at the trees. makesum.js is
+    // DECIDED 2026-12-26 ("A: yes, like these"): what is asked when you make something: 'A' the Hologram UI Lab's draft ladder (labs/holo-ui/making.js), at the step the child is on at the trees. makesum.js is
     // the one place that asks it
     asks: 'A',
     // STAND-IN: what a tree or a boulder says while you carry no axe (?tells=): 'A' that it needs an axe, and what the axe still wants; 'B' "Needs an axe" and no more; 'C' "Needs an axe" and over
@@ -94,7 +96,7 @@ export const RULES = {
   },
   // ── WHO YOU ARE AND WHO IS WITH YOU (the slides' two picking pages: cast.js has the people, pick.js the rules, pickpaint.js the page) ──
   who: {
-    // STAND-IN: who at the table can be picked, in the order the arrows go: round it. The head researcher (s1) and the one who reports (s2) speak in the test in
+    // DECIDED 2026-12-26 ("A: as now: those two stay behind and cannot be picked"): who at the table can be picked, in the order the arrows go: round it. The head researcher (s1) and the one who reports (s2) speak in the test in
     // voices of their own and stay behind
     pick: ['sam', 'mara', 's5', 's4', 's3'],
     // STAND-IN: their names before anyone changes them ("Mara and Sam can be defaults", the game's maker said), the names ready to be tapped, and the most letters in one
