@@ -1,6 +1,6 @@
 // Your animals, the plain rules of them (src/tame.js, src/rules_tame.js), with no page.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { TAME, HUNTER, handfulsLeft } from '../src/rules_tame.js?v=5'; import { factsOf, LADDER, FITS } from '../../labs/dino/feedsum.js?v=1'; import { cleanName } from '../src/cast.js?v=4';
+import { TAME, HUNTER, handfulsLeft } from '../src/rules_tame.js?v=5'; import { factsOf, LADDER, FITS } from '../../labs/dino/feedsum.js?v=1'; import { cleanName } from '../src/cast.js?v=5';
 // (tame.js stands on three.js, which node has not: its plain calls are read out of it)
 const src = fs.readFileSync(new URL('../src/tame.js', import.meta.url), 'utf8'), pure = (name) => { const i = src.indexOf('export function ' + name) >= 0 ? src.indexOf('export function ' + name) : src.indexOf('export const ' + name); assert.ok(i >= 0, name); return src.slice(i, src.indexOf('\n', i)).replace('export ', ''); };
 const { pickKind, moreWord, freeName } = new Function('LADDER', 'FITS', 'TAME', ['pickKind', 'moreWord', 'freeName'].map(pure).join('\n') + '\nreturn { pickKind, moreWord, freeName };')(LADDER, FITS, TAME);

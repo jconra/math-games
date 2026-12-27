@@ -53,7 +53,9 @@ export function makeShoal(R, rand = Math.random, deepAt = () => 1, heightAt = nu
     call() { if (!P || (called && called.near)) return; let least = 9; called = null; for (const f of L) if (f.near) { const d = Math.hypot(f.x - P.x, f.z - P.z); if (d < least) { least = d; called = f; } } if (called) { called.to = goal(); called.wait = 0; } }, let() { if (called) called.wait = rnd(0.3, 1); called = null; extra = 0; point = null; }, set point(q) { point = q; },
     fright(secs = 0) { off = Math.max(off, 0.01 + secs); if (L.some((f) => f.near && f.state === 'by')) S.darts++; for (const f of L) if (f.state !== 'off') away(f, rnd(...R.off)); else f.wait = Math.max(f.wait, rnd(...R.off)); called = null; },
     taken() { const f = called; if (!f) return null; L.splice(L.indexOf(f), 1); called = null; return f; },
-    go(n) { for (const f of L.filter((q) => q.near && q !== called).slice(0, n)) away(f, 14); }, more(n) { extra = n; want += n; for (let i = 0; i < n; i++) add().wait = 0.5 + i * 0.5; },
+    // (a card is up that speaks of the `n` there are by the bank: no more come while it is, and those still on their way go off again. go: so many of them swim off, and stay off)
+    only(n) { want = n; let over = L.filter((q) => q.state !== 'off').length - n; for (const f of L.filter((q) => q.state !== 'off' && !q.near)) if (over-- > 0) away(f, 99); },
+    go(n) { want = Math.max(1, want - n); for (const f of L.filter((q) => q.near && q !== called).slice(0, n)) away(f, 14); }, more(n) { extra = n; want += n; for (let i = 0; i < n; i++) add().wait = 0.5 + i * 0.5; },
     step(dt, you = null) {
       if (!P) return; if (you && !you.still) { const d = Math.hypot(you.x - P.x, you.z - P.z); if (d < 6 && (you.speed > R.runs || (you.wet > R.deep.feet + 0.06 && you.speed > R.wades))) S.fright(0.3); } off = Math.max(0, off - dt);
       for (let i = L.length; i--;) {
