@@ -9,7 +9,7 @@
 //   make(step, R, S, { rand, last }) -> Q, just as gathering.js make gives it: lines, answers, whys, right, pic, help
 //   (a step that a recipe has no numbers for is asked at the nearest step below that it has)
 // The pictures: askpics.js's own, and the parts as small shapes of light (makepics.js).
-import { SETS, ONE, MANY, some, total, units } from './recipes.js?v=3';
+import { SETS, ONE, MANY, some, total, units } from './recipes.js?v=4';
 import { workOf } from '../../mathwood-valley/src/math/longwork.js';
 
 const T = '×', D = '÷', M = '−', SIGN = { mul: T, div: D, add: '+', sub: M };

@@ -10,10 +10,10 @@
 //      most, tags, rings       how many posts and rails, lengths and corners it can show at once (left out: this lab's own)
 //      book                    whose lines these are, and what is said of them. Left out: one line of at most 14 posts, as here (makeLine, below, says what one has)
 import * as THREE from 'three';
-import { Panel, HU, LIGHT } from './holo.js?v=5';
+import { Panel, HU, LIGHT } from './holo.js?v=6';
 import { drawFrame, drawButton, glow, outline, INK } from './frame.js?v=1';
 import { write, widthOf, fitted } from './type.js?v=3';
-import { fence, sides, long, postsAlong, snap } from './logic.js?v=8';
+import { fence, sides, long, postsAlong, snap } from './logic.js?v=9';
 
 const UP = 1.25, RAILS = [0.35, 0.75, 1.12], metres = (v) => v.toFixed(1) + ' m';
 // how a piece of light is shown: standing in the plan; the side at the pointer, not yet put down; one that cannot stand where it is, a deeper blue and broken;

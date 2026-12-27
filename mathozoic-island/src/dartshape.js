@@ -2,7 +2,7 @@
 // material (items.js CELL). Plain geometry; how it looks as a thing of light in the pack is goodslook.js's.
 //   dartShape(arrow) -> geometry      arrow: histools.js hisTool('arrow')          shortDart() -> geometry
 import * as THREE from 'three';
-import { CELL } from '../../labs/holo-ui/items.js?v=5';
+import { CELL } from '../../labs/holo-ui/items.js?v=6';
 
 const ball = (r, tall, y, n = 10, k = 7) => new THREE.LatheGeometry(Array.from({ length: k + 1 }, (_, j) => { const t = -Math.PI / 2 + j / k * Math.PI; return new THREE.Vector2(Math.max(0.0005, Math.cos(t) * r), y + Math.sin(t) * r * tall); }), n);
 const turned = (profile, n = 8) => new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), n), at = (g, x, z) => { g.translate(x, 0, z); return g; };

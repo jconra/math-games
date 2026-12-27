@@ -7,8 +7,8 @@
 import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { makeFish } from '../../mathwood-valley/labs/fishing/fish.js';
-import { count } from '../../labs/holo-ui/logic.js?v=8';
-import { ONE, MANY } from '../../labs/holo-ui/recipes.js?v=3';
+import { count } from '../../labs/holo-ui/logic.js?v=9';
+import { ONE, MANY } from '../../labs/holo-ui/recipes.js?v=4';
 import { ITEMS } from './goods.js?v=5';
 import { FISH as R } from './rules_fish.js?v=1';
 import { SHOAL } from './quality.js?v=15';

@@ -12,10 +12,10 @@
 import * as THREE from 'three';
 import { makeMaking, AN, nameOf } from '../../labs/holo-ui/make.js?v=7';
 import { Assembly, pieceGeo } from '../../labs/holo-ui/things.js?v=5';
-import { modelOf } from '../../labs/holo-ui/items.js?v=5';
-import { SETS, units, there } from '../../labs/holo-ui/recipes.js?v=3';
-import { ITEMS, count, bestTool } from '../../labs/holo-ui/logic.js?v=8';
-import { askHis } from '../../labs/holo-ui/histools.js?v=1';
+import { modelOf } from '../../labs/holo-ui/items.js?v=6';
+import { SETS, units, there } from '../../labs/holo-ui/recipes.js?v=4';
+import { ITEMS, count, bestTool } from '../../labs/holo-ui/logic.js?v=9';
+import { askHis } from '../../labs/holo-ui/histools.js?v=2';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { stepOf } from './step.js?v=1';
 import { RULES } from './rules.js?v=10';

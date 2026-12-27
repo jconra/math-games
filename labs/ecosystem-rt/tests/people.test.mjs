@@ -2,7 +2,7 @@
 // into the lab; a closed fence keeps a pack out and a gap lets it in; they mind lights; a blow, a fright; a pack goes home fed no worse.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
 import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=43'; import { SPECIES } from '../species.js?v=38'; import { TPD, TICK } from '../world.js?v=37'; import { REST } from '../animals.js?v=40'; import { changeFence } from '../fence.js?v=1';
-import { tellMind, mindsNow, ringOf, lifeOf, MIND, WORD } from '../people.js?v=3'; import { tellFolk } from '../tame.js?v=4'; import { makeGround } from '../labground.js?v=1'; import { LANDING } from '../../dino/clearing.js?v=2'; import { makeFences, solids as fenceSolids } from '../../dino/fence.js?v=5'; import { solids as sidesOf } from '../../dino/footprint.js?v=1';
+import { tellMind, mindsNow, ringOf, lifeOf, MIND, WORD } from '../people.js?v=3'; import { tellFolk } from '../tame.js?v=4'; import { makeGround } from '../labground.js?v=1'; import { LANDING } from '../../dino/clearing.js?v=2'; import { makeFences, solids as fenceSolids } from '../../dino/fence.js?v=6'; import { solids as sidesOf } from '../../dino/footprint.js?v=1';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../lands', import.meta.url))), H = L.world / 2, NIGHT = Math.round(TPD * 0.62);
 const K = (id) => SPECIES.findIndex((s) => s.id === id), at = (place) => { const C = LANDING[place]; return { C, x: C.x + H, y: C.z + H, r: 13.5, cut: 1 }; };
 const begin = (seed = 1, place = 0, to = NIGHT) => { const B = at(place), sim = makeSim({ seed, world: { clearing: { x: B.C.x, z: B.C.z, r: 12.5 } } }, { land: L }); sim.runTo(to); return { sim, B }; };
@@ -169,6 +169,12 @@ test('one that is sent home goes home: none stands for long at the edge of the f
   for (const [place, seed, at2] of [[0, 1, 130], [1, 5, 70], [2, 1, 200], [4, 5, 330]]) {
     const { sim, B } = begin(seed, place); fence(sim, B, { n: 50, R: 24 }); tellMind(sim, { scare: 'adventure', base: base(B), people: [[B.x + 30, B.y, 0, 0, 0]], call: { kind: 'raptor', n: 3 } }); run(sim, at2); tellMind(sim, { people: [[B.x, B.y, 0, 0, 0]], dismiss: true }); const still = new Map(); let most = 0, t = 0;
     run(sim, 300, (s) => { t = s; for (const a of sim.minds.mine) { const k = a.mi && a.v < 0.15 ? (still.get(a.id) || 0) + TICK : 0; still.set(a.id, k); most = Math.max(most, k); } return sim.minds.mine.some((a) => a.mi && a.mi.siege); }); assert.ok(most < 30, `place ${place}: one stood ${most} s`); assert.ok(t < 260, 'home after ' + t);
+  }
+});
+test('one that is hit, or frightened, on its way home goes on home: it does not turn back to the fence', { timeout: 300000 }, () => {
+  for (const [seed, m] of [[1, { hit: { harm: 15 } }], [2, { hit: { harm: 10 } }], [4, { hit: { harm: 20 } }], [1, { off: { secs: 20 } }]]) {
+    const { sim, B } = begin(seed), w = `seed ${seed}, ${JSON.stringify(m)}`; fence(sim, B, { n: 50, R: 24 }); tellMind(sim, { scare: 'adventure', base: base(B), people: [[B.x, B.y, 0, 0, 0]], call: { kind: 'raptor', n: 2 } }); run(sim, 120); tellMind(sim, { dismiss: true }); run(sim, 3); const a = sim.minds.mine.find((q) => q.mi && q.mi.ph === 'leave'); assert.ok(a, w); const [k] = Object.keys(m);
+    tellMind(sim, { [k]: { ...m[k], id: a.id, x: a.x + 2, y: a.y } }); assert.equal(a.mi.ph, 'flinch', w + ': it minds it'); let t = 0; const log = run(sim, 200, (s) => { t = s; return !!(a.mi && a.mi.siege); }); assert.ok(t < 120, `${w}: home after ${t}`); for (const what of ['at', 'test', 'leap', 'claw']) assert.equal(of(log, what, a.id).length, 0, w + ': ' + what);
   }
 });
 test('somebody who goes right up to a big one is turned to, called at and sprung at, on its way, at the wall or in the open; it never has its back to him for long', () => {

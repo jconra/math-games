@@ -19,10 +19,10 @@ import { CAM } from '../../pi-nebula/src/chase.js';
 import { VIEW } from './view.js?v=5';
 import { ARROWS } from './quality.js?v=15';
 import { UNOFFERED } from './batch.js?v=4';
-import { toolMesh } from '../../labs/holo-ui/figure.js?v=3';
-import { hisTool, askHis } from '../../labs/holo-ui/histools.js?v=1';
+import { toolMesh } from '../../labs/holo-ui/figure.js?v=4';
+import { hisTool, askHis } from '../../labs/holo-ui/histools.js?v=2';
 import { many, word } from './say.js?v=4';
-import { count, take, toolsIn } from '../../labs/holo-ui/logic.js?v=8';
+import { count, take, toolsIn } from '../../labs/holo-ui/logic.js?v=9';
 
 const DART_OF = RECIPES.find((q) => q.id === 'dart'), good = (id) => (id === 'shortdart' ? 'dart' : id) /* (what lies there -> what it is in the pack) */;
 const baseFov = () => (innerWidth < innerHeight ? 80 : 66) /* (main.js fitted) */, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (u) => { u = clamp(u); return u * u * (3 - 2 * u); }, NONE = { x: 0, y: 0, mag: 0 }, TURN = [CAM.turn, CAM.tilt, VIEW.turn, VIEW.tilt], BESIDE = [VIEW.side[0], VIEW.lift[0]];

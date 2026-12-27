@@ -17,16 +17,17 @@
 //                                 game: "Is this question confusing?", mathozoic-island/src/tellus.js). None: Help is as it was      K.picked   what was picked so far, in order
 //   K.count({ at, wide, ringUp }), K.fill(part, { ticks, number, word }), K.ringOff()   a ring the page fills itself (a tree, a
 //                                 blow at a time)
+//   K.you = () -> { x, y, z } | null        the feet of whoever works, for every ring: it hangs beside them and the thing, never over their head and hands (logic.js ringBeside). null: nobody seen; unset: as asked
 // THE HELP. It opens only when asked for (Help, or H) and closes by its X, Esc, H or Help again; it costs nothing. Its steps
 // come one after another by themselves, each picture counting itself up; every step stays as a line, and pressing a line shows
 // that step again. The last step is left at "= ?": the answer is picked on the card, which stays in reach under it.
 import * as THREE from 'three';
-import { Panel, keepIn } from './holo.js?v=5';
+import { Panel, keepIn } from './holo.js?v=6';
 import { drawFrame, drawButton, outline, glow, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=3';
 import { pxAt } from './prompt.js?v=6';
 import { drawPic, onCard, heightOf, isWide, beside, flow } from './askpics.js?v=4';
-import { hangBeside } from './logic.js?v=8';
+import { hangBeside, ringBeside } from './logic.js?v=9';
 
 const W0 = 372, PAD = 24, SIDE = 336, STUCK = 25, YES = 0.55;
 // how long each part of a step's picture stays before the next, and a step before the next step (seconds; words are read)
@@ -110,6 +111,14 @@ export function makeAsk(parent) {
     if (!G.side) G.side = (w && G.to ? place(G.to.x - w.x, G.to.z - w.z) : place(0, 0)).side; const o = place(0, 0, G.side), k = 1 - Math.exp(-dt * 7), fit = w ? o.fit : 1, at = o.at - (w ? 0 : G.side * wide / 2 * (o.fit - 1));
     G.fit = G.fit == null ? fit : G.fit + (fit - G.fit) * k; G.off = G.off == null ? at : G.off + (at - G.off) * k; return G.off;
   }
+  // (the ring: V is where it is asked for, R the way to the right; eased, so that it never leaps from one side to the other)
+  function ringAside(A, camera, s, dt) {
+    C1.copy(V).applyMatrix4(camera.matrixWorldInverse); const d = Math.max(0.3, -C1.z), t = Math.tan(camera.fov * Math.PI / 360), w = K.you?.() || null; let who = null; if (w) { C2.set(w.x, w.y + 1.86, w.z).applyMatrix4(camera.matrixWorldInverse); if (C2.z < -0.4) { const k = d / -C2.z; who = { x: C2.x * k, wide: 0.42 * k, top: C2.y * k }; } }
+    const o = ringBeside({ x: C1.x, y: C1.y, wide: A.wide || 0, r: 60 * s, who, most: t * camera.aspect * d - 74 * s, side: A.side || 0 }), k = A.side ? 1 - Math.exp(-dt * 9) : 1; A.side = o.side; A.x = A.x == null ? o.x - C1.x : A.x + (o.x - C1.x - A.x) * k; A.y = A.y == null ? o.up : A.y + (o.up - A.y) * k;
+    // (through your own eyes, looking up or down at the work: still on the screen, and over what stands in its lower corners)
+    const own = w ? 0 : Math.max(-0.25 * t * d, Math.min(t * d - 100 * s, C1.y)) - C1.y;
+    ring.group.position.copy(V).addScaledVector(R, A.x).addScaledVector(U.set(0, 1, 0).applyQuaternion(camera.quaternion), A.y + own);
+  }
   function update(dt, camera, { W, H, held = false, touch: t = false, top = 0, tall = W < 700, sway = 0 }) {
     if (t !== touch) { touch = t; card.dirty = ring.dirty = true; } const short = !tall && H < 480; if (short !== wideWay) { wideWay = short; if (J && J.q && card.want) relay(); }
     if (J && J.q && card.want) {
@@ -124,13 +133,14 @@ export function makeAsk(parent) {
       card.group.quaternion.copy(camera.quaternion); card.group.scale.setScalar(s); if (!tall) { whole(card, camera, s * (short ? 1 : 1.09), W, H, top); /* (a little more than its size: turned, its near edge comes out) */ if (!short) card.group.rotateY(-0.12 * G.side); }
     }
     if (J && !J.q && !F.own && ring.want) { const was = F.part; F.part = Math.max(0, Math.min(1, F.part + (held ? dt / J.secs : -dt * 0.9))); if (F.part !== was) ring.dirty = true; F.idle = held || F.part > 0 ? 0 : F.idle + dt; if (F.part >= 1) { const j = J; J = null; ring.show(false); j.done?.(); } else if (F.idle > 0.25) shut(); }
-    const A = ringAt; if (A && ring.group.visible) { const up = typeof A.ringUp === 'function' ? A.ringUp() : A.ringUp; V.set(A.at.x, A.at.y + (up ?? A.up ?? 1.4), A.at.z); const s = pxAt(camera, V, H) * 1.05; R.set(1, 0, 0).applyQuaternion(camera.quaternion); ring.group.position.copy(V).addScaledVector(R, (A.wide || 0) + 74 * s); keepIn(ring, camera, s); ring.group.quaternion.copy(camera.quaternion); ring.group.scale.setScalar(s); }
+    const A = ringAt; if (A && ring.group.visible) { const up = typeof A.ringUp === 'function' ? A.ringUp() : A.ringUp; V.set(A.at.x, A.at.y + (up ?? A.up ?? 1.4), A.at.z); const s = pxAt(camera, V, H) * 1.05; R.set(1, 0, 0).applyQuaternion(camera.quaternion); ringAside(A, camera, s, dt); keepIn(ring, camera, s); ring.group.quaternion.copy(camera.quaternion); ring.group.scale.setScalar(s); }
     if (!card.want) card.dirty = false;                                     // (it folds away as it last was)
     card.update(dt); ring.update(dt);
   }
-  return { card, ring, open, update, answer, shut, back, count(o) { ringAt = o; Object.assign(F, { part: 0, number: null, word: '', own: true }); ring.dirty = true; ring.show(true); }, fill(part, o) { F.part = Math.max(0, Math.min(1, part)); Object.assign(F, o); ring.dirty = true; }, ringOff() { ring.show(false); F.own = false; },
+  const K = { card, ring, open, update, answer, shut, back, you: null, count(o) { ringAt = { ...o }; Object.assign(F, { part: 0, number: null, word: '', own: true }); ring.dirty = true; ring.show(true); }, fill(part, o) { F.part = Math.max(0, Math.min(1, part)); Object.assign(F, o); ring.dirty = true; }, ringOff() { ring.show(false); F.own = false; },
     help: () => toggle(), get tell() { return tell; }, set tell(t) { tell = t; if (J && J.q && card.want) relay(); }, get picked() { return tried.slice(); },
     click(r) { if (r.tell || r.note) tell?.act(r); else if (r.answer != null) answer(r.answer); else if (r.step != null) stepTo(r.step, true); else if (r.act === 'help') toggle(); else if (r.act === 'unhelp') toggle(false); else if (r.act === 'on') hurry(); else if (r.act === 'shut') shut(); },
     press(code) { if (!card.want) return false; const n = /^(?:Digit|Numpad)([1-4])$/.exec(code); if (n) { answer(+n[1] - 1); return true; } if (code === 'KeyH') { toggle(); return true; } if (code === 'Escape') { back(); return true; } return false; },
     get isOpen() { return card.want > 0; }, get helping() { return !!help; }, get helpAt() { return help && { ...help }; }, get q() { return J && J.q; }, get part() { return F.part; }, get touch() { return touch; } };
+  return K;
 }

@@ -4,9 +4,9 @@
 //   makeTorch(D) -> { step(dt), plain(), power }   power: its light as strong as this instead (null: as the rules say), for trying          D: defence.js's { G, lamps, dark() }
 // What it does next, second by second, and its sums: torchsum.js, plain.
 import * as THREE from 'three';
-import { toolMesh } from '../../labs/holo-ui/figure.js?v=3';
-import { TOOLS } from '../../labs/holo-ui/swing.js?v=2';
-import { count } from '../../labs/holo-ui/logic.js?v=8';
+import { toolMesh } from '../../labs/holo-ui/figure.js?v=4';
+import { TOOLS } from '../../labs/holo-ui/swing.js?v=3';
+import { count } from '../../labs/holo-ui/logic.js?v=9';
 import { makeFire, FIRE_U } from '../../shared/fire/fire.js';
 import { FIRES } from './quality.js?v=15';
 import { DEFENCE } from './rules_defence.js?v=2';

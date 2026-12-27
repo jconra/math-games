@@ -1,6 +1,6 @@
 // HOW THE GAME'S NEW TOOLS ARE HELD: the numbers of labs/holo-ui/swing.js TOOLS for each of them (there: what each number is), after the game's maker's own models. Plain, nothing drawn (tests/ore.test.mjs swings the
 // pick by them); goodslook.js draws them, labs/holo-ui/histools.js has his models in the same frames.
-import { TOOLS } from '../../labs/holo-ui/swing.js?v=2';
+import { TOOLS } from '../../labs/holo-ui/swing.js?v=3';
 
 // (Nobody has said how large they are, and one thing decided it: his hafts are stout, and a hand must be able to close round one, so his picks and his hatchet are two feet
 // long in the hand and no more. The gauss gun is held by its own grip: its frame is turned so that the grip is the handle and the muzzle where a blade would be)

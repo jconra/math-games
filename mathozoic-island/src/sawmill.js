@@ -2,7 +2,7 @@
 // wheel with a crank pin; every cut ends with a board that falls onto the stack; the logs still to come lie at its other end. Forged: iron straps and rivets on wood. It saws by itself while it has power.
 // Where the log is at any moment is millpose.js. Its front is +z: the logs at your left, the boards at your right.
 import * as THREE from 'three';
-import { Maker, T, CELL as C, BUILD } from '../../labs/holo-ui/items.js?v=5';
+import { Maker, T, CELL as C, BUILD } from '../../labs/holo-ui/items.js?v=6';
 import { plank, round, real, stones, worn } from './kinds.js?v=3';
 import { pose, down, LONG, FAR } from './millpose.js?v=1';
 

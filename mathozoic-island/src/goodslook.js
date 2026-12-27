@@ -4,9 +4,9 @@
 //   BUILDLOOK[id]      a small drawing of light for each building (rules_things.js BUILDINGS), made the same way: new ItemView(id), or `id` handed to a Panel's items, as with any thing
 //   TOLD APART AS LINES, for whoever can't read yet: iron ore has lumps on it, copper ore rings, sulfur is all points; an iron bar is a plain bar, a copper one has its wire wound round it;
 //   the stone pick is tied on, the iron one has its iron collar; the first water wheel is spokes and paddles, the sawn one has two rims and buckets
-import './held.js?v=1';
-import { BUILD, HELD, SWAY, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=5';
-import { TOOLS } from '../../labs/holo-ui/swing.js?v=2';
+import './held.js?v=2';
+import { BUILD, HELD, SWAY, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=6';
+import { TOOLS } from '../../labs/holo-ui/swing.js?v=3';
 import { SHADE } from '../../labs/holo-ui/inventory.js?v=11';
 import { ITEMS } from './goods.js?v=5';
 import { PIECES } from '../../labs/holo-ui/things.js?v=5';

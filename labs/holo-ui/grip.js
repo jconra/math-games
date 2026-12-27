@@ -14,7 +14,7 @@
 // the handle on the way.
 import * as THREE from 'three';
 import { twoBone } from '../../pi-nebula/src/onbed.js';
-import { TOOLS, CUT, wayOf, plan, poseAt, progress, standFor, handleAt, wrapFinger, ease } from './swing.js?v=2';
+import { TOOLS, CUT, wayOf, plan, poseAt, progress, standFor, handleAt, wrapFinger, ease } from './swing.js?v=3';
 
 const LOW = 0.57;                                  // (metres over the ground: the arms reach a notch this high with the hips where swing.js has them)
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q4 = () => new THREE.Quaternion(), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), arr = (v) => [v.x, v.y, v.z], damp = (a, b, k, dt) => b + (a - b) * Math.exp(-k * dt);
@@ -74,7 +74,7 @@ export class Grip {
   get into() { const J = this.job; return J && J.go ? progress(J.plan, J.t).into : 0; }
   before(dt) {
     // (the tool wanted, taken in or put away: the hand opens and closes; never while both hands are on it)
-    const on = this.want && this.want === this.id; if (!this.job || on || !this.id || !this.job.t) { this.g = clamp(this.g + (on ? dt : -dt) / 0.3); if (this.g <= 0 && this.id !== this.want) this.id = this.want; }
+    const on = this.want && this.want === this.id; if (!this.job || on || !this.id || !this.job.t) { this.g = clamp(this.g + (on ? dt : -dt) / (this.quick || 0.3)); if (this.g <= 0 && this.id !== this.want) this.id = this.want; }
     const J = this.job; let hit = 0; if (J) {
       const P = J.plan, last = P[P.length - 1], s = P[Math.min(J.n, P.length - 1)], done = J.n >= P.length, falling = J.t >= s.down && J.t < s.bite;
       // (let go: a blow already coming down lands; one being drawn slows and is eased back; the last is pulled free first, and sooner when let go)
