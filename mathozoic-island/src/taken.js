@@ -104,9 +104,12 @@ export function makeSwing(C = SWING) {
     } }; return S;
 }
 // HOW HE WORKS: his feet and his hands about him, in his own way of standing (left +, up +, ahead +), t seconds in; hard: 0..1 how hard he goes at it. B: his own measures (moves.js M.body)
-export const WORKS = { legs: 1.75, arms: 0.95, thigh: [0.3, 0.62], knee: [0.5, 0.55], rest: 0.45 };
+// (grab: how often a hand goes up behind his neck, for how long, and where to, from its own shoulder's height)      -> { legs, arms, grab: how far each hand is up there, 0..1 }
+export const WORKS = { legs: 1.75, arms: 0.95, thigh: [0.3, 0.62], knee: [0.5, 0.55], rest: 0.45, grab: { every: 5.2, secs: 2.1, at: [0.17, 0.25, -0.1] } };
 export const hardAt = (t) => clamp(0.62 + 0.3 * Math.sin(t * 0.83 + 1) + 0.22 * Math.sin(t * 2.17), WORKS.rest, 1);
 export function limbs(t, hard, B, C = WORKS) {
-  const legs = [0, 1].map((i) => { const u = t * 2 * Math.PI * C.legs + i * Math.PI, th = C.thigh[0] + C.thigh[1] * hard * Math.sin(u), kn = C.knee[0] + C.knee[1] * hard * (1 + Math.cos(u + 0.5)), sg = i ? -1 : 1, out = 0.05 + 0.03 * Math.sin(u * 0.5 + i); return [sg * (B.w + out), -Math.cos(th) * B.a - Math.cos(th - kn) * B.b, Math.sin(th) * B.a + Math.sin(th - kn) * B.b]; });
-  const arms = [0, 1].map((i) => { const u = t * 2 * Math.PI * C.arms + i * 2.6, sg = i ? -1 : 1, r = 0.1 + 0.13 * hard; return [sg * (0.39 + 0.05 * Math.cos(u) * hard), 0.02 + r * Math.sin(u) * 1.25, 0.13 + r * Math.cos(u)]; }); return { legs, arms };
+  // (kicking, not running: neither leg keeps time with the other, now one harder, now the other. And a hand goes up behind his neck for what holds him, one and then the other)
+  const soft = (x) => { const s = clamp(x, 0, 1); return s * s * (3 - 2 * s); }, grab = [0, 1].map((i) => { const u = (((t / C.grab.every + i * 0.5) % 1) + 1) % 1 * C.grab.every; return soft(u / 0.45) * soft((C.grab.secs - u) / 0.45); });
+  const legs = [0, 1].map((i) => { const u = t * 2 * Math.PI * C.legs * (i ? 0.79 : 1) + i * Math.PI, own = 0.72 + 0.28 * Math.sin(t * 1.9 + i * 2.4), th = C.thigh[0] + C.thigh[1] * hard * own * Math.sin(u), kn = C.knee[0] + C.knee[1] * hard * (1 + Math.cos(u + 0.5)), sg = i ? -1 : 1, out = 0.07 + 0.05 * Math.sin(u * 0.5 + i); return [sg * (B.w + out), -Math.cos(th) * B.a - Math.cos(th - kn) * B.b, Math.sin(th) * B.a + Math.sin(th - kn) * B.b]; });
+  const arms = [0, 1].map((i) => { const u = t * 2 * Math.PI * C.arms + i * 2.6, sg = i ? -1 : 1, r = 0.1 + 0.13 * hard, row = [0.39 + 0.05 * Math.cos(u) * hard, 0.02 + r * Math.sin(u) * 1.25, 0.13 + r * Math.cos(u)], p = row.map((v, k) => v + (C.grab.at[k] - v) * grab[i]); p[0] = sg * (p[0] + 0.12 * Math.sin(Math.PI * grab[i])); return p; }); return { legs, arms, grab };
 }

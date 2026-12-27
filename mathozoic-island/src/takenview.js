@@ -21,8 +21,8 @@ import { makeTread } from './tread.js?v=1';
 import { TAKEN, makeTaken, whereStands, wayOff, along, makeSwing, limbs, hardAt } from './taken.js?v=1';
 
 // (the bite: how far in behind the tip of its jaw the cloth is held, and how far up over the lip, behind the upper teeth, how far before the snout's tip he hangs down, how far under the teeth his collar is; the coat: how wide what is held is, how far
-// round it the cloth is drawn up, and how much of his shoulders goes with it; metres. shake: how much the picture shivers right beside it)
-const BITE = { in: 0.01, up: 0.07, out: 0.16, drop: 0.3 }, COAT = { hold: 0.08, tent: 0.14, yoke: 0.32, share: 0.2 }, SHAKE = { far: 60, much: 0.035 };
+// round it the cloth is drawn up, and how much of his shoulders goes with it; metres. hung: how far his shoulders are pulled up and his head pushed forward, rad. shake: how much the picture shivers right beside it)
+const BITE = { in: 0.01, up: 0.07, out: 0.16, drop: 0.3 }, COAT = { hold: 0.08, tent: 0.17, yoke: 0.42, share: 0.3 }, HUNG = { shoulders: 0.38, head: 0.2 }, SHAKE = { far: 60, much: 0.035 };
 const ease = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
 
 export async function makeTakenView({ THREE, renderer, scene, isle, lib, sounds, camera, view, door, wait = 0, day = () => 1, say = () => null, dress = () => {}, drops = false }) {
@@ -35,6 +35,8 @@ export async function makeTakenView({ THREE, renderer, scene, isle, lib, sounds,
   const X = { x: at.x, z: at.z, yaw: at.yaw, s: 0, v: 0, t: 0, turn: 0, low: 1 }, clip = { idle: 0.7, go: 0 };
   // ── him ──
   const c = await makeCrew(lib, recipeOf(TAKEN.who)), moves = addMoves(c); dress(c); const shade = makeShade(c); c.play('Stand_Listen', { fade: 0 }); c.setExpression('surprised'); c.root.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); group.add(c.root); c.update(0); c.root.updateMatrixWorld(true);
+  const slung = ['ShoulderL', 'ShoulderR', 'Neck'].map((k) => { let o = null; c.root.traverse((p) => { if (p.isBone && p.name.replace(/[._]/g, '') === k) o = p; }); return o && { o, k, q: o.quaternion.clone(), on: false }; }).filter(Boolean);          // (hung by his coat: his shoulders up at his ears, his head pushed forward)
+  const sling = () => { for (const s of slung) { s.q.copy(s.o.quaternion); s.on = true; const by = s.k === 'Neck' ? HUNG.head : s.k === 'ShoulderL' ? HUNG.shoulders : -HUNG.shoulders; s.o.parent.getWorldQuaternion(q1); s.o.getWorldQuaternion(q2).premultiply(Q.setFromAxisAngle(s.k === 'Neck' ? left : ahead, by)); s.o.quaternion.copy(q1.invert().multiply(q2)); s.o.updateMatrixWorld(true); } }, unsling = () => { for (const s of slung) if (s.on) { s.o.quaternion.copy(s.q); s.on = false; } };
   const coat = coatOf(THREE, c), swing = makeSwing(), sum = { t: 0 };
   moves.bed = { hips: V(0, 1, 0), feet: [V(), V()], pole: V(), ahead: V(), legs: 1, flat: 0, point: 0.35, hands: [V(), V()], elbows: [V(), V()], fingers: [V(), V()], palms: [V(), V()], arms: 1 };
   const T = makeTaken(), Q = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), a = V(), b = V(), tip = V(), teeth = V(), face = V(), hang = V(), left = V(), up = V(), ahead = V(), hips = V(0, 1, 0), DOWN = V(0, -1, 0); let eyeAt = null, amp = 0, since = 9, wet = 0, unsaid = -1, hidden = 0;
@@ -57,12 +59,12 @@ export async function makeTakenView({ THREE, renderer, scene, isle, lib, sounds,
   function pose(dt, look) {
     bodyAt(dt, look); sum.t += dt; const hard = hardAt(sum.t), yaw = Math.atan2(face.x, face.z); left.set(face.z, 0, -face.x).normalize(); teeth.addScaledVector(face, -BITE.in); teeth.y += BITE.up; hang.copy(tip).addScaledVector(face, BITE.out);
     const u = sum.t * 2 * Math.PI, S = swing.step(dt, [hang.x, hang.y, hang.z], yaw, [Math.sin(u * 0.87) * hard, Math.sin(u * 0.71 + 1) * hard * 0.8], (Math.sin(u * 0.29) + 0.7 * Math.sin(u * 0.71 + 2)) * hard);
-    if (own) { own.step(dt); coat.draw(null); return; }
+    unsling(); if (own) { own.step(dt); coat.draw(null); return; }
     // (his weight under where he is held: leaning forward in his coat, swung out as the line is, turned as he has turned)
     Q.setFromUnitVectors(DOWN, a.fromArray(S.d)).multiply(q1.setFromAxisAngle(b.set(0, 1, 0), S.yaw)).multiply(q2.setFromAxisAngle(b.set(1, 0, 0), S.lean)); c.root.quaternion.copy(Q); left.set(1, 0, 0).applyQuaternion(Q); up.set(0, 1, 0).applyQuaternion(Q); ahead.set(0, 0, 1).applyQuaternion(Q);
     const D = moves.bed, W = limbs(sum.t, hard, moves.body), put = (v, [l, h, f], from) => v.copy(from).addScaledVector(left, l).addScaledVector(up, h).addScaledVector(ahead, f); D.hips.copy(hips); D.pole.copy(ahead); D.ahead.copy(ahead);
-    for (const i of [0, 1]) { const sg = i ? -1 : 1; put(D.feet[i], W.legs[i], hips); a.copy(hips).addScaledVector(up, 0.47).addScaledVector(left, sg * 0.18); put(D.hands[i], [W.arms[i][0] - sg * 0.18, W.arms[i][1], W.arms[i][2]], a); D.elbows[i].copy(left).multiplyScalar(sg).addScaledVector(up, -0.7).addScaledVector(ahead, -0.35); D.fingers[i].copy(ahead).addScaledVector(left, sg * 0.35).addScaledVector(up, 0.3).normalize(); D.palms[i].copy(up).negate(); }
-    moves.look = eyeAt; if (eyeAt) c.lookAt?.(eyeAt); c.update(dt); c.root.updateMatrixWorld(true);
+    for (const i of [0, 1]) { const sg = i ? -1 : 1; put(D.feet[i], W.legs[i], hips); a.copy(hips).addScaledVector(up, 0.47).addScaledVector(left, sg * 0.18); put(D.hands[i], [W.arms[i][0] - sg * 0.18, W.arms[i][1], W.arms[i][2]], a); D.elbows[i].copy(left).multiplyScalar(sg).addScaledVector(up, -0.7).addScaledVector(ahead, -0.35); D.fingers[i].copy(ahead).addScaledVector(left, sg * 0.35).addScaledVector(up, 0.3).normalize(); D.palms[i].copy(up).negate(); const g = W.grab[i]; if (g > 0) { D.elbows[i].lerp(a.copy(left).multiplyScalar(sg * 0.8).addScaledVector(up, 0.75).addScaledVector(ahead, 0.45), g); D.fingers[i].lerp(a.copy(up).addScaledVector(left, -sg * 0.5).addScaledVector(ahead, -0.5), g).normalize(); D.palms[i].lerp(a.copy(left).multiplyScalar(-sg).addScaledVector(ahead, 0.2), g).normalize(); } }
+    moves.look = eyeAt; if (eyeAt) c.lookAt?.(eyeAt); c.update(dt); c.root.updateMatrixWorld(true); sling(); c.root.updateMatrixWorld(true);
     // (and all of him moved so that his collar is where it is held: as far under the teeth as the cloth is drawn)
     coat.collar(a); b.copy(hang).addScaledVector(b.clone().fromArray(S.d), BITE.drop).sub(a); c.root.position.add(b); hips.add(b); c.root.updateMatrixWorld(true); coat.draw(teeth, left);
   }
