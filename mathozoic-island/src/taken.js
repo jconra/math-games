@@ -83,16 +83,18 @@ export function along(way, s, step = WAY.step) {
 // ── HE HANGS BY THE BACK OF HIS COAT ──
 // A weight on a line under the teeth, drawn after them wherever they go; and round that line he turns to and fro, back toward how the coat was taken (his back to the jaws). He works at it with his legs, which
 // is what never lets him hang still. long: the line to where his weight is, for the time of a swing; back, down: his weight from where he is held, in his own way of standing: he hangs leaning forward by that
-export const SWING = { long: 0.95, air: 1.5, back: 0.13, down: 0.52, twist: 3.4, turns: 0.7, kick: 1.6, wring: 0.95, most: 1.15 };
+export const SWING = { long: 0.95, air: 1.5, back: 0.13, down: 0.52, twist: 3.4, turns: 0.7, kick: 1.6, wring: 0.95, wide: 0.45, stops: 14, chin: -0.1 };
 export function makeSwing(C = SWING) {
-  const b = [0, -C.long, 0], v = [0, 0, 0], p = { x: 0, y: 0, z: 0, on: false }, S = { d: [0, -1, 0], yaw: 0, spin: 0, lean: Math.atan2(C.back, C.down), out: 0,
+  const b = [0, -C.long, 0], v = [0, 0, 0], p = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, on: false }, S = { d: [0, -1, 0], yaw: 0, spin: 0, lean: Math.atan2(C.back, C.down), out: 0,
     // (h: where he is held, [x, y, z]; face: the way the jaws point; kicks: [ahead, across] how hard he works this moment, about -1..1, in the world)
+    // (wide: swung out further than this, his coat and his arms take the go out of it; chin: he cannot swing back through the jaw that holds him, but comes up against it)
     step(dt, h, face, kicks = [0, 0], wring = 0) {
-      if (!p.on) { Object.assign(p, { x: h[0], y: h[1], z: h[2], on: true }); S.yaw = face; } const n = Math.max(1, Math.ceil(dt / 0.008)), e = dt / n, from = [p.x, p.y, p.z];
+      if (!p.on) { Object.assign(p, { x: h[0], y: h[1], z: h[2], on: true }); S.yaw = face; } if (dt > 0) { p.vx = (h[0] - p.x) / dt; p.vy = (h[1] - p.y) / dt; p.vz = (h[2] - p.z) / dt; } const n = Math.max(1, Math.ceil(dt / 0.008)), e = dt / n, from = [p.x, p.y, p.z], fx = Math.sin(face), fz = Math.cos(face);
       for (let i = 1; i <= n && dt > 0; i++) {
         const q = [0, 1, 2].map((k) => from[k] + (h[k] - from[k]) * i / n);
         // (the weight stays where it is as the teeth move on, falls, and is drawn back onto its line)
-        const at = [p.x + b[0], p.y + b[1], p.z + b[2]]; v[0] += (kicks[0] * C.kick - v[0] * C.air) * e; v[1] += (-9.81 - v[1] * C.air) * e; v[2] += (kicks[1] * C.kick - v[2] * C.air) * e; const to = at.map((a, k) => a + v[k] * e), r = to.map((a, k) => a - q[k]), l = Math.hypot(...r) || 1, on = r.map((a, k) => q[k] + a / l * C.long);
+        const at = [p.x + b[0], p.y + b[1], p.z + b[2]], air = C.air + C.stops * Math.max(0, Math.acos(clamp(-b[1] / C.long, -1, 1)) - C.wide), far = C.chin * C.long - (b[0] * fx + b[2] * fz), on1 = (v[0] - p.vx) * fx + (v[2] - p.vz) * fz, push = far > 0 ? far * 90 - Math.min(0, on1) * 9 : 0;
+        v[0] += (kicks[0] * C.kick - (v[0] - p.vx) * air + push * fx) * e; v[1] += (-9.81 - (v[1] - p.vy) * air) * e; v[2] += (kicks[1] * C.kick - (v[2] - p.vz) * air + push * fz) * e; const to = at.map((a, k) => a + v[k] * e), r = to.map((a, k) => a - q[k]), l = Math.hypot(...r) || 1, on = r.map((a, k) => q[k] + a / l * C.long);
         for (const k of [0, 1, 2]) v[k] = (on[k] - at[k]) / e; p.x = q[0]; p.y = q[1]; p.z = q[2]; for (const k of [0, 1, 2]) b[k] = on[k] - q[k];
         S.spin += (C.twist * wrap(face - S.yaw) - C.turns * S.spin + wring * C.wring) * e; S.yaw += S.spin * e;
       }
