@@ -87,12 +87,20 @@ test('with raptors at the fence, or one after you, your partner gives no hints a
 test('at night the sign before the console is the console\'s, and beside the cot it is the cot\'s, whichever was up before', () => {
   const desk = { kind: 'power', id: 'power', x: 0, z: 6.95, r: 0.12, heading: Math.PI / 2, half: 1.15, reach: POWER.board.reach, last: 0.3 }, cot = (x) => ({ kind: 'cot', id: 'cot', x: DANGER.cot.at[0], z: DANGER.cot.at[1], r: 0.42, reach: 1.7, last: cotLast(x) });
   const seen = (x, z, yaw = Math.PI, was = null) => inFront({ me: { x, z }, yaw, things: [desk, cot(x)], was })?.kind;
-  for (const x of [-0.3, -0.15, 0, 0.3, 0.8]) for (const z of [7.6, 7.72, 7.9, 8.05]) assert.equal(seen(x, z), 'power', `before the console at ${x}, ${z}`);
-  for (const x of [-1.7, -1.3, -0.97, -0.75]) for (const z of [7.75, 7.9, 8.1]) for (const was of [null, desk]) assert.equal(seen(x, z, Math.PI, was), 'cot', `beside the cot at ${x}, ${z}`);
+  // (as near as the cot lets you: it is 0.74 m wide, its front 0.37 m from its middle)
+  for (const x of [-0.15, 0, 0.15, 0.3, 0.55, 0.8]) for (const z of [7.6, 7.72, 7.86, 7.95, 8.05]) if (x > 0.36 || z > DANGER.cot.at[1] + 0.6) assert.equal(seen(x, z), 'power', `before the console at ${x}, ${z}`);
+  for (const x of [-1.5, -1.2, -0.97, -0.75]) for (const z of [7.86, 7.95, 8.1]) for (const was of [null, desk]) assert.equal(seen(x, z, Math.PI, was), 'cot', `beside the cot at ${x}, ${z}`);
   // (from the console's middle, turned to the cot)
-  const to = (x, z) => Math.atan2(DANGER.cot.at[0] - x, DANGER.cot.at[1] - z); for (const [x, z] of [[0.1, 8.3], [-0.2, 7.95], [0, 7.72], [-0.3, 8.2]]) for (const was of [null, desk]) assert.equal(seen(x, z, to(x, z), was), 'cot', `turned to the cot at ${x}, ${z}`);
-  assert.equal(seen(0, 7.72, Math.atan2(-0.97, -0.58)), 'cot'); for (const x of [0, 0.3]) assert.equal(seen(x, 7.8, Math.PI, cot(x)), 'power', 'walked over from the cot');
+  const to = (x, z) => Math.atan2(DANGER.cot.at[0] - x, DANGER.cot.at[1] - z); for (const [x, z] of [[0.1, 8.3], [-0.2, 7.95], [0, 7.86], [-0.3, 8.2], [0.5, 8.2]]) for (const was of [null, desk]) assert.equal(seen(x, z, to(x, z), was), 'cot', `turned to the cot at ${x}, ${z}`);
+  for (const x of [0, 0.3]) assert.equal(seen(x, 7.86, Math.PI, cot(x)), 'power', 'walked over from the cot');
 });
 test('look out is said when it is meant for you: you are the one it is after, or you stand beside your partner; not when it is after them, far off, and you are in the lab', () => {
   const meant = new Function(line(D, 'meantForYou') + '\nreturn meantForYou;')(); assert.equal(meant(0, 50, false), true); assert.equal(meant(1, 6, false), true); assert.equal(meant(1, 35, false), false); assert.equal(meant(1, 6, true), false); assert.equal(meant(-1, 2, false), false); assert.match(D, /e\.what === 'crouch'\) \{ if \(meant\(e\.who\)\) line\('look out'/);
+});
+// (found on 2026-12-27: its head end stood 15 cm inside the wall, its long side in the console's cabinet, and one end plate of the console came up through the cloth)
+test('the cot stands clear of the wall, of the console and of the desk, with room to walk by, and its lamp hangs over the pillow', () => {
+  const { at: [x, z], long, lamp } = DANGER.cot, wide = 0.74, x0 = x - long / 2, x1 = x + long / 2, z0 = z - wide / 2, z1 = z + wide / 2, C = fs.readFileSync(new URL('../../labs/wormhole/rooms/control.js', import.meta.url), 'utf8');
+  const [, back] = C.match(/P\('labConsole', 0, ([\d.]+), N, 'window'\)/), [, front] = C.match(/p\.slab\('white', -hl, hl, 0\.1, 0\.66, 0\.02, ([\d.]+), /), [, under, end] = C.match(/p\.slab\('white2', s \* hl - 0\.03, s \* hl \+ 0\.03, 0, ([\d.]+), 0, ([\d.]+), /), [, dx, dz] = C.match(/P\('desk', (-[\d.]+), ([\d.]+), W\)/);
+  assert.ok(x0 >= lamp.wall, `its head end is ${(lamp.wall - x0).toFixed(3)} m inside the wall`); assert.ok(z0 > +back + Math.max(+front, +end), 'in the console'); assert.ok(+under > 0.48, 'the console\'s end comes down on it'); assert.ok(z1 < +dz - 0.7 - 0.2, 'against the desk'); assert.ok(x1 < 0.3, 'before the console\'s middle and right there is room to stand');
+  const pillow = x - long * 0.4; assert.ok(Math.abs(lamp.wall + lamp.arm - pillow) < 0.15 && lamp.up > 1 && lamp.up < 1.3);
 });

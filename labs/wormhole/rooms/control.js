@@ -22,7 +22,8 @@ export const views = {
 function lowConsole(p, v, { THREE, SCREEN_RECT }) {
   const hl = 1.35;
   p.slab('white', -hl, hl, 0.1, 0.66, 0.02, 0.4, { r: 0.012, cell: 0.7 }); p.slab('black', -hl + 0.03, hl - 0.03, 0, 0.1, 0.04, 0.36, { r: 0.01, cell: 1 });
-  for (const s of [-1, 1]) p.slab('white2', s * hl - 0.03, s * hl + 0.03, 0, 0.712, 0, 0.62, { r: 0.012 });
+  // (its two ends: whole under the top, and cut back to the cabinet under that, for whoever sits at it, or for what is pushed in under it: a cot in the game)
+  for (const s of [-1, 1]) { p.slab('white2', s * hl - 0.03, s * hl + 0.03, 0, 0.52, 0, 0.405, { r: 0.012 }); p.slab('white2', s * hl - 0.03, s * hl + 0.03, 0.52, 0.712, 0, 0.62, { r: 0.012 }); }
   p.slab('black', -hl, hl, 0.66, 0.7, 0.02, 0.66, { r: 0.008, cell: 0.8 });
   const tilt = -1.05, c = Math.cos(tilt), s = Math.sin(tilt), at = (y, z) => [0.8 + y * c - z * s, 0.32 + y * s + z * c];
   p.box('black', [2 * hl - 0.08, 0.56, 0.05], [0, 0.8, 0.32], [tilt, 0, 0], { r: 0.012, cell: 0.8 });

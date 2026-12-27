@@ -115,7 +115,7 @@ uniform vec4 uBedAt; uniform vec4 uBedBy; uniform float uBedHigh;
 vec3 bedOn( vec3 p, vec3 n ) {
   if ( uBedAt.w <= 0.0 || p.x < ${ROOM.x[0].toFixed(1)} || p.x > ${ROOM.x[1].toFixed(1)} || p.z < ${ROOM.z[0].toFixed(1)} || p.z > ${ROOM.z[1].toFixed(1)} ) return vec3( 0.0 );
   vec3 to = uBedAt.xyz - p; float d2 = dot( to, to ); to /= sqrt( d2 ) + 1e-4;
-  float k = uBedAt.w * smoothstep( - 0.6, 0.25, to.y ) * ( 0.12 + 0.88 * max( 0.0, dot( n, to ) ) ) / ( d2 + 0.12 );
+  float k = uBedAt.w * smoothstep( 0.1, 0.75, to.y ) * ( 0.1 + 0.9 * max( 0.0, dot( n, to ) ) ) / ( d2 + 0.35 );
   // (the bed's own shadow under it: where the way up to the lamp goes through it)
   if ( p.y < uBedHigh - 0.02 ) { vec2 q = mix( p.xz, uBedAt.xz, ( uBedHigh - p.y ) / ( uBedAt.y - p.y ) ), b = abs( q - uBedBy.xy ) - uBedBy.zw; k *= smoothstep( - 0.04, 0.05, max( b.x, b.y ) ); }
   return k * vec3( 1.0, 0.83, 0.6 );
