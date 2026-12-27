@@ -10,15 +10,15 @@ import { makeRound } from './round.js?v=1';
 import { inside } from '../../labs/dino/walk.js?v=4';
 import { beside } from './pens.js?v=2';
 
-// cell: metres between two places looked at; side: how far off a trunk the way goes; up, down: metres of climb and of drop for each metre along; deep: water; greedy: how much rather toward it than about; most: places
-// looked at before it is given up; a: how many of them at a time, and ms: again in the same frame while it took less than this, four times at the most; held: seconds of getting nowhere; tries: ways looked for before it is given up
-export const GO = { cell: 1, side: 0.45, up: 0.8, down: 0.75, deep: 0.55, greedy: 1.3, most: 9000, a: 30, ms: 1, reach: 140, held: 0.55, tries: 6, tile: 9, round: 7.5 };
+// cell: metres between two places looked at; side: how far off a trunk the way goes; up, down: metres of climb and of drop for each metre along; deep: water; greedy: how much rather toward it than about (more so the farther it is: a long way need not be the shortest); most: places
+// looked at before it is given up; a: how many of them at a time, and ms: again in the same frame while it took less than this, six times at the most; held: seconds of getting nowhere; tries: ways looked for before it is given up
+export const GO = { cell: 1, side: 0.45, up: 0.8, down: 0.75, deep: 0.55, greedy: 1.3, most: 9000, a: 30, ms: 1.4, reach: 140, held: 0.55, tries: 6, tile: 9, round: 7.5 };
 const now = () => performance.now(), len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
 const seg = ([ax, az], [bx, bz], x, z) => { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l)); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
 
 // THE LOOKING: over the whole way at once, in squares; what is asked of the land is kept as long as the search lasts
 export function makeLook({ land, shapes, walls = () => [], gates = () => [], lab = null, R = GO }) {
-  const S = { on: false, n: 0 }, h = R.cell / 2; let tiles, points, open, best, from, o, to, bars, W, D, near, done;
+  const S = { on: false, n: 0 }, h = R.cell / 2; let tiles, points, open, best, from, o, to, bars, W, D, near, done, greedy = R.greedy;
   const tile = (x, z) => { const i = Math.floor(x / R.tile), j = Math.floor(z / R.tile), k = i + ':' + j; let t = tiles.get(k); if (!t) { t = shapes((i + 0.5) * R.tile, (j + 0.5) * R.tile, R.tile * 0.71 + 1.6); tiles.set(k, t); } return t; };
   // the ground's height where someone can stand, or NaN
   function stands(x, z, side = R.side) {
@@ -39,17 +39,17 @@ export function makeLook({ land, shapes, walls = () => [], gates = () => [], lab
   const high = (i, j, x, z) => { const v = point(i, j); return v === v ? v : loose(x, z) && land.waterDepthAt(x, z) < R.deep ? land.heightAt(x, z) : NaN; };
   const steps = (i, j, I, J) => { const [x, z] = at(i, j), [X, Z] = at(I, J), l = Math.hypot(X - x, Z - z) / 2, a = high(i * 2, j * 2, x, z), m = high(i + I, j + J, (x + X) / 2, (z + Z) / 2), b = high(I * 2, J * 2, X, Z); return a === a && m === m && b === b && slope(a, m, l) && slope(m, b, l); };
   // straight there, felt every third of a metre
-  function free(a, b) { const l = len(a, b), n = Math.max(1, Math.ceil(l / 0.35)); let h0 = land.heightAt(a[0], a[1]); for (let i = 1; i <= n; i++) { const [x, z] = lerp(a, b, i / n); let v = stands(x, z); if (v !== v) { if (!loose(x, z)) return false; v = land.heightAt(x, z); } if (!slope(h0, v, l / n)) return false; h0 = v; } return true; }
+  function free(a, b) { const l = len(a, b), n = Math.max(1, Math.ceil(l / 0.35)); let h0 = land.heightAt(a[0], a[1]); for (let i = 1; i <= n; i++) { const [x, z] = lerp(a, b, i / n); let v = stands(x, z); if (v !== v) { if (!loose(x, z) || !(land.waterDepthAt(x, z) < R.deep)) return false; v = land.heightAt(x, z); } if (!slope(h0, v, l / n)) return false; h0 = v; } return true; }
   let ports = [];
   Object.assign(S, {
-    begin(a, b, { near: q = 0, bars: B = [] } = {}) { tiles = new Map(); points = new Map(); o = [...a]; to = [...b]; near = q; bars = B; W = walls().map((p) => ({ a: p.a, b: p.b })); D = gates(); ports = D.flatMap((p) => { const [m, n] = beside([p.a, p.b], 1.15); return [{ p, a: m, b: n }, { p, a: n, b: m }]; }); open = []; best = new Map([[key(0, 0), 0]]); from = new Map(); done = new Set(); S.n = 0; S.on = true; push(guess(0, 0), 0, 0); },
+    begin(a, b, { near: q = 0, bars: B = [] } = {}) { tiles = new Map(); points = new Map(); o = [...a]; to = [...b]; near = q; bars = B; W = walls().map((p) => ({ a: p.a, b: p.b })); D = gates(); ports = D.flatMap((p) => { const [m, n] = beside([p.a, p.b], 1.15); return [{ p, a: m, b: n }, { p, a: n, b: m }]; }); open = []; best = new Map([[key(0, 0), 0]]); from = new Map(); done = new Set(); S.n = 0; S.on = true; greedy = R.greedy + Math.min(1, guess(0, 0) / 70); push(guess(0, 0), 0, 0); },
     // -> null still looking, false: none, or [{ at: [x, z], gate: the piece gone through on the way to it }, ...]
     work(many = R.a) {
       if (!S.on) return false; let end = null;
       while (many-- > 0) {
         if (!open.length || S.n > R.most) { S.on = false; return false; } const [, i, j] = pop(), k0 = key(i, j), g = best.get(k0); if (done.has(k0)) continue; done.add(k0); S.n++;
         if (left(i, j) <= Math.max(near, R.cell * 1.45) && (left(i, j) <= near || free(at(i, j), to))) { end = [i, j]; break; }
-        const go = (I, J, c, port) => { if (Math.hypot(I, J) * R.cell > R.reach) return; const v = g + c, k = key(I, J); if (v >= (best.get(k) ?? Infinity) - 1e-6) return; if (!port && !steps(i, j, I, J)) return; best.set(k, v); from.set(k, [i, j, port || null]); push(v + guess(I, J) * R.greedy, I, J); };
+        const go = (I, J, c, port) => { if (Math.hypot(I, J) * R.cell > R.reach) return; const v = g + c, k = key(I, J); if (v >= (best.get(k) ?? Infinity) - 1e-6) return; if (!port && !steps(i, j, I, J)) return; best.set(k, v); from.set(k, [i, j, port || null]); push(v + guess(I, J) * greedy, I, J); };
         for (let q = 0; q < 8; q++) { const a = [1, 1, 0, -1, -1, -1, 0, 1][q], b = [0, 1, 1, 1, 0, -1, -1, -1][q]; go(i + a, j + b, Math.hypot(a, b) * R.cell, null); }
         // (a gate near by: through it, to the square nearest its other side)
         if (ports.length) { const p = at(i, j); for (const q of ports) if (len(p, q.a) < 0.75 * R.cell + 0.2) go(Math.round((q.b[0] - o[0]) / R.cell), Math.round((q.b[1] - o[1]) / R.cell), len(q.a, q.b) + 1.5, q); }
@@ -75,7 +75,7 @@ export function makeGoing({ land, shapes, walls = () => [], gates = () => [], cl
       t += dt; const NO = { to: null, v: 0, face: null }; if (!goal || G.state === 'lost') return NO; if (!T && len(me, goal) <= near) { G.state = 'there'; way = null; return NO; } if (G.state === 'there') G.state = way ? 'walks' : 'looks';
       // (at a gate: whoever knows how sees them through)
       if (T) { const g = T.step(dt); if (g) return g; T = null; i++; fresh(); }
-      if (!way) { if (!look.on) { look.begin(me, goal, { near: near > 0.5 ? near : 0, bars }); G.looks++; } let w = look.work(); for (let k = 0, s = now(); w === null && k < 3 && now() - s < R.ms; k++) w = look.work(); if (w === null) return { ...NO, face: tries ? null : Math.atan2(goal[0] - me[0], goal[1] - me[1]) }; if (!w) { if (bars.length) { bars = []; tries++; if (tries < R.tries) return NO; } G.state = 'lost'; return NO; } way = w; i = 0; aim = 0; eyes = 0; detour = null; G.state = 'walks'; fresh(); }
+      if (!way) { if (!look.on) { look.begin(me, goal, { near: near > 0.5 ? near : 0, bars }); G.looks++; } let w = look.work(); for (let k = 0, s = now(); w === null && k < 5 && now() - s < R.ms; k++) w = look.work(); if (w === null) return { ...NO, face: tries ? null : Math.atan2(goal[0] - me[0], goal[1] - me[1]) }; if (!w) { if (bars.length) { bars = []; tries++; if (tries < R.tries) return NO; } G.state = 'lost'; return NO; } way = w; i = 0; aim = 0; eyes = 0; detour = null; G.state = 'walks'; fresh(); }
       // (held up on it: round what has come there, a few metres on; and if there is no way round, another way altogether)
       if (round.on) { const w = round.work(); if (w === null) return NO; if (w) { detour = w; G.rounds++; fresh(); } else again(me); }
       if (!way) return NO; if (detour) { while (detour.length && len(me, detour[0]) < 0.18) detour.shift(); if (!detour.length) { detour = null; eyes = 0; fresh(); } }
@@ -83,7 +83,7 @@ export function makeGoing({ land, shapes, walls = () => [], gates = () => [], cl
       if (w.gate && through) { T = through(w.gate, w.at); return NO; }
       if (way[i + 1]?.gate && len(me, w.at) < 0.3) { i++; if (through) { T = through(way[i].gate, way[i].at); return T.step(dt) || NO; } }
       // (as far along it as they can see to walk straight)
-      if ((eyes -= dt) <= 0) { eyes = 0.25; aim = i; for (let k = i + 1; k < Math.min(way.length, i + 6) && !way[k].gate && len(me, way[k].at) < 13; k++) if (clear(me[0], me[1], ...way[k].at)) aim = k; } if (aim > i && !detour) { i = aim; } const to = detour ? detour[0] : way[i].at, last = !detour && i === way.length - 1, d = len(me, to);
+      if ((eyes -= dt) <= 0) { eyes = 0.25; aim = i; for (let k = i + 1; k < Math.min(way.length, i + 6) && !way[k].gate && len(me, way[k].at) < 13; k++) if (clear(me[0], me[1], ...way[k].at) && look.free(me, way[k].at)) aim = k; } if (aim > i && !detour) { i = aim; } const to = detour ? detour[0] : way[i].at, last = !detour && i === way.length - 1, d = len(me, to);
       if (last && d < 0.05) { G.state = 'there'; return NO; }
       const pace = last ? Math.min(v, 0.35 + d * 1.6) : detour ? Math.min(v, 1.9) : v; if (stuck(dt, me, pace, turning)) { bar(me, to); return NO; } return { to, v: pace, face: null };
     },
