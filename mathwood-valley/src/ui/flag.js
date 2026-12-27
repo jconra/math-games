@@ -169,6 +169,8 @@ export function questionNow(job = null) {
 export const questionOf = (el, info = null) => gather(el, typeof info === 'function' ? info() : info);
 // a question's report, sent as the old chip's mark was (src/feedback.js: kind 'question')
 export const sendQuestion = (data) => FB.send('question', data);
+// (did a note not go? No connection, or the server asked for a pause: then it stays in its box, and that is said. A test rig's browser posts nothing, and hears nothing of it)
+export const notSent = (went) => went === false && !FB.state().quiet, NOT_SENT = 'No connection just now. Your note is still here.';
 
 // a build site's question card (src/buildsite.js opens a lab's builder in a .bsite overlay; its card is #question,
 // or #card at the dock)
@@ -250,7 +252,7 @@ export function menuRows({ report = () => ({}) } = {}) {
     if (!text) { area.focus(); return; }
     let r = {}; try { r = report() || {}; } catch (e) { r = { report: 'could not be made: ' + e.message }; }
     // (nothing went out: the words stay in the box. A test rig's browser never sends anything, and is told so by `quiet`)
-    if (FB.send(maker ? 'note' : 'tell', { text, ...r }) === false && !FB.state().quiet) { what.textContent = 'No connection just now. Your note is still here.'; what.className = 'bmfb-what'; return; }
+    if (notSent(FB.send(maker ? 'note' : 'tell', { text, ...r }))) { what.textContent = NOT_SENT; what.className = 'bmfb-what'; return; }
     area.value = '';
     what.textContent = 'Sent, thank you!'; what.className = 'bmfb-what bmfb-sent';
     setTimeout(() => { if (what.isConnected) { what.textContent = 'Where you are in the game is sent with it.'; what.className = 'bmfb-what'; } }, 4000);

@@ -27,7 +27,7 @@
 //   H.isOpen(), H.look(name), H.state() (for rigs), H.dispose()
 
 import { sectionsFor, reportOf, clockText, sumIn } from '../helpplan.js';
-import { NO_NAMES, hush, ensureCss as ensureFbCss, sendQuestion } from './flag.js';
+import { NO_NAMES, NOT_SENT, notSent, hush, ensureCss as ensureFbCss, sendQuestion } from './flag.js';
 import { HOB_FACE } from './hud.js';
 
 export const HELPQ = { look: 'pulse', keys: ['Slash', 'NumpadDivide'], keyLabel: '?' };
@@ -223,7 +223,8 @@ export function makeHelpMenu({ host = () => null, context = () => ({}), onOpen =
     if (form) {
       const area = form.querySelector('textarea'), what = form.querySelector('.bmq-what');
       form.querySelector('[data-bmfb-send]').addEventListener('click', () => {
-        sendQuestion(reportOf({ q: c.q, job: c.job, summary: c.summary, build: c.build, note: area.value, place: c.place, tier: c.tier }));
+        const went = sendQuestion(reportOf({ q: c.q, job: c.job, summary: c.summary, build: c.build, note: area.value, place: c.place, tier: c.tier }));
+        if (notSent(went)) { what.textContent = NOT_SENT; what.classList.remove('bmq-sent'); return; }
         sent = (sent || 0) + 1;
         area.value = ''; what.textContent = 'Sent, thank you!'; what.classList.add('bmq-sent');
       });

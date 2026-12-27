@@ -35,11 +35,11 @@
 //   jobWords(runs) -> the thumbs chip's words for each job and run;   runId(id) -> 'run-mining'
 //   TELL: tellFoot() the crew screen's foot button, openTell(root) its sheet;   SHARE_INTRO the Grown-ups corner's line
 import { FB } from '../../mathwood-valley/src/feedback.js';
-import { useLook, rateJob, menuRows, NO_NAMES, hush, questionOf, sendQuestion } from '../../mathwood-valley/src/ui/flag.js';
+import { useLook, rateJob, menuRows, NO_NAMES, NOT_SENT, notSent, hush, questionOf, sendQuestion } from '../../mathwood-valley/src/ui/flag.js';
 import { reportOf } from '../../mathwood-valley/src/helpplan.js';
 import { onRecord, stats as skillStats } from '../../mathwood-valley/src/math/skill.js';
 
-export { FB, NO_NAMES };
+export { FB, NO_NAMES, NOT_SENT };
 
 // ── THE WORDS ───────────────────────────────────────────────────────────────────────────────────────────────────
 // "Did you like ...?" on the thumbs chip, for each station job, and for each run (its name in the runs' table)
@@ -88,9 +88,9 @@ export function cardInfo(q, job, level = null) {
     strand: o.own ? o.own.strand ?? null : null, pct: o.own && Number.isFinite(o.own.at) ? o.own.at : null, step: lv, hint: o.tip || null };
 }
 // sent as Mathwood's help menu sends its question: kind 'question', via 'help', the note as typed (an empty box sends
-// the mark alone)
+// the mark alone). -> false when it did not go (no connection): the note stays in its box then
 export function flagReport(el, info, note = '') {
-  try { return sendQuestion(reportOf({ q: questionOf(el, info), job: info && info.job, note })); } catch (e) { return false; }
+  try { return !notSent(sendQuestion(reportOf({ q: questionOf(el, info), job: info && info.job, note }))); } catch (e) { return false; }
 }
 
 // ── THE GAME, AS THE POSTS SEE IT ────────────────────────────────────────────────────────────────────────────────
