@@ -10,7 +10,7 @@ function page() {
 }
 const one = (id, name, ph = 'shut') => ({ id, name, ph, x: 3, z: 4 });
 test('it is on the map while it is inside, on its way out too, and not after; others with something in mind are not', () => {
-  const w = page(); w.L = [one(7, 'Raptor'), one(9, 'Raptor', 'stalk')]; w.run(2); assert.deepEqual([...w.map.keys()], ['shut 7']); assert.equal(w.map.get('shut 7').name, 'Raptor shut in'); assert.equal(w.map.get('shut 7').quiet, true); w.L = [one(7, 'Raptor', 'out')]; w.run(2); assert.equal(w.map.size, 1); w.L = []; w.run(2); assert.equal(w.map.size, 0);
+  const w = page(); w.L = [one(7, 'Raptor'), one(9, 'Raptor', 'stalk')]; w.run(2); assert.deepEqual([...w.map.keys()], ['shut 7']); assert.equal(w.map.get('shut 7').name, 'Raptor shut in'); assert.equal(w.map.get('shut 7').quiet, true); assert.equal(w.map.get('shut 7').kind, 'tame'); w.L = [one(7, 'Raptor', 'out')]; w.run(2); assert.equal(w.map.size, 1); w.L = []; w.run(2); assert.equal(w.map.size, 0);
 });
 test('your partner says so once, after a while, not at once, and not while you are busy; again only for another, or when it is shut in anew', () => {
   const w = page(); w.L = [one(7, 'Raptor')]; w.run(R.after - 3); assert.equal(w.said.length, 0); w.G.carry.open = true; w.run(10); assert.equal(w.said.length, 0); w.G.carry.open = false; w.G.sounds.saying = 'okay'; w.run(5); assert.equal(w.said.length, 0); w.G.sounds.saying = null; w.run(200); assert.deepEqual(w.said, [['check the map', 'A raptor is shut in']]);
