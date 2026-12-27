@@ -58,7 +58,7 @@ test('whoever the view rests with is drawn whole, the one whose own chair it has
   for (const a of SHAPES) for (const id of R.pick) { const V = viewOf({ who: who(id), others: posts(id), aspect: a }), H = headAt(id), d = Math.hypot(V.eye[0] - H[0], V.eye[1] - H[1], V.eye[2] - H[2]); assert.equal(seenFrom(d, 0), 1, `${id} at ${a.toFixed(2)}: ${d.toFixed(2)} m off`); }
   assert.ok(SEEN.gone[0] <= LOOKS_BEST.near);                                                   // (no view of someone is nearer than that)
   assert.equal(seenFrom(0.3, 1), 0); assert.equal(seenFrom(SEEN.own[1], 1), 0); assert.equal(seenFrom(SEEN.own[0], 1), 1);      // (just out of their own eyes: not until it is well off)
-  assert.ok(seenFrom(1.2, 1) < 1 && seenFrom(1.2, 0.5) > seenFrom(1.2, 1) && seenFrom(1.2, 0) === 1); assert.ok(SEEN.mine > 0.3 && SEEN.mine <= 1.2);     // (it gives way while the view is on its way, not long after it has come to rest)
+  assert.ok(seenFrom(1.05, 1) < 1 && seenFrom(1.05, 0.5) > seenFrom(1.05, 1) && seenFrom(1.05, 0) === 1); assert.ok(SEEN.mine > 0.3 && SEEN.mine <= 1.2);     // (it gives way while the view is on its way, not long after it has come to rest)
 });
 test('no way from one to the next goes through anyone', () => {
   const a = 16 / 9, V = Object.fromEntries(R.pick.map((id) => [id, viewOf({ who: who(id), others: posts(id), aspect: a })])), all = viewOfAll({ heads: R.pick.map(headAt), aspect: a }), seat = screenFrom(SEAT.eye, a);

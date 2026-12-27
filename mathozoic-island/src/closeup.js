@@ -18,7 +18,7 @@ const { x: PX, y: PY, z: PZ } = PICTURE, clamp = (v, a, b) => Math.max(a, Math.m
 // where someone else's head is); own: the same for the one whose own eyes the view has just been, so that it is well out of their head before they are seen. That gives
 // way within `mine` seconds of the view having left their chair: a view of them may come to rest nearer than own[0] (held upright it does, and from their own chair it
 // goes straight there), and resting, they have to be whole.
-export const SEEN = { gone: [0.75, 0.5], own: [1.5, 1.05], mine: 0.9 };
+export const SEEN = { gone: [0.75, 0.5], own: [1.18, 0.95], mine: 0.6 };
 //   seenFrom(metres, mine) -> 0 (not drawn) to 1 (whole)        mine: 1 as the view leaves their chair, 0 once SEEN.mine seconds have gone by
 export const seenFrom = (d, mine = 0) => { const far = SEEN.gone[0] + (SEEN.own[0] - SEEN.gone[0]) * mine, close = SEEN.gone[1] + (SEEN.own[1] - SEEN.gone[1]) * mine; return clamp((d - close) / (far - close), 0, 1); };
 // someone's body, as an upright post with a head on it: how near a line from a to b comes to it, less its own size (under nought: it goes through them)
