@@ -1,8 +1,8 @@
 // Every question of the game counts in the shared levels (src/counted.js): each kind the game can ask has its kind of math, at a point that is no wild guess; it is recorded once, by its first answer; the
 // questions of Mathwood's own ladders record themselves and are not counted a second time; and what is counted reaches the play data as in the other two games.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
-import { mathOf, sumOf, record, counting, itself, OWN } from '../src/counted.js?v=1'; import { asked, GRADES } from './allasked.mjs';
-import { STRANDS, onRecord, levelOf } from '../../mathwood-valley/src/math/skill.js'; import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js?v=2'; import { askBuild } from '../src/stationsum.js?v=3';
+import { mathOf, sumOf, record, counting, itself, OWN } from '../src/counted.js'; import { asked, GRADES } from './allasked.mjs';
+import { STRANDS, onRecord, levelOf } from '../../mathwood-valley/src/math/skill.js'; import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js'; import { askBuild } from '../src/stationsum.js';
 const ALL = asked(), IDS = new Set(STRANDS.map((s) => s.id)), name = ({ where, q, grade }) => `${where} ${q.id} at ${grade}: ${q.text}`, build = (h = 2) => askBuild({ name: 'Workbench', of: { wood: 6, stone: 4, rope: 2 }, have: () => h }, { grade: 10 }), child = () => fix({ name: 'A', levels: {}, skill: undefined });
 
 test('every question the game can ask has a kind of math, and a point on it the child is near: never more than three school years over the step it is asked at', () => {

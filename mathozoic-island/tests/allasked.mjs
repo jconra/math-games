@@ -1,9 +1,9 @@
 // EVERY QUESTION THE GAME CAN ASK, dealt by the very modules that ask them, with numbers as they come in play: asked() -> [{ where, grade, q }]. For tests/counted.test.mjs; and
 //   node mathozoic-island/tests/allasked.mjs        prints the table: who asks, at which step, which question, what it counts as, and one of them in words
-import { askBuild, askBatch } from '../src/stationsum.js?v=3'; import { BUILDINGS, RECIPES, LAB } from '../src/rules_things.js?v=4'; import { ask as askFence, leftOf } from '../src/fencesum.js?v=7'; import { makePlans } from '../src/plans.js?v=4'; import { makeFencing } from '../../labs/dino/fencing.js?v=7';
-import { ask as askPower, makeBudget } from '../src/powersum.js?v=2'; import * as HOME from '../src/homesum.js?v=4'; import { askEgg, askBaby } from '../src/eggsum.js?v=1'; import { askPlanting } from '../src/farmsum.js'; import { askTake } from '../src/minersum.js'; import { askWire } from '../src/wiresum.js';
-import { askTrips, wanted } from '../src/ordersum.js'; import { ORDERS } from '../src/rules_orders.js'; import { ask as askAim } from '../src/aimsum.js'; import { makeSum } from '../src/makesum.js'; import { SETS } from '../../labs/holo-ui/recipes.js?v=3'; import { factsOf, ask as askFeed } from '../../labs/dino/feedsum.js?v=1';
-import { KINDS, PLACE_OF, make } from '../../mathwood-valley/src/math/gathering.js?v=2'; import { mathOf } from '../src/counted.js';
+import { askBuild, askBatch } from '../src/stationsum.js'; import { BUILDINGS, RECIPES, LAB } from '../src/rules_things.js'; import { ask as askFence, leftOf } from '../src/fencesum.js'; import { makePlans } from '../src/plans.js'; import { makeFencing } from '../../labs/dino/fencing.js';
+import { ask as askPower, makeBudget } from '../src/powersum.js'; import * as HOME from '../src/homesum.js'; import { askEgg, askBaby } from '../src/eggsum.js'; import { askPlanting } from '../src/farmsum.js'; import { askTake } from '../src/minersum.js'; import { askWire } from '../src/wiresum.js';
+import { askTrips, wanted } from '../src/ordersum.js'; import { ORDERS } from '../src/rules_orders.js'; import { ask as askAim } from '../src/aimsum.js'; import { makeSum } from '../src/makesum.js'; import { SETS } from '../../labs/holo-ui/recipes.js'; import { factsOf, ask as askFeed } from '../../labs/dino/feedsum.js';
+import { KINDS, PLACE_OF, make } from '../../mathwood-valley/src/math/gathering.js'; import { mathOf } from '../src/counted.js';
 
 export const GRADES = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60];
 const some = (n, f) => Array.from({ length: n }, (_, i) => f(i)), seeded = (s = 7) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
