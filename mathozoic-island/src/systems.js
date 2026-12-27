@@ -24,6 +24,7 @@ export const LIST = [
   ['tame', () => import('./tame.js?v=1')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
   ['power', () => import('./power.js?v=1')],
   ['home', () => import('./home.js?v=1')],                 // the radio desk, the message home, the way there and back
+  ['danger', () => import('./danger.js?v=1')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
 ];
 
 export function makeSystems(G, list = LIST) {

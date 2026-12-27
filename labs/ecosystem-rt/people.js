@@ -45,7 +45,7 @@ export function tellMind(sim, m) {
 }
 
 // ---- what it has in mind: one record an animal, while it has someone in mind (a.mi), let go when it is over ----
-function begin(sim, a, ph, s = 0) { const M = sim.minds; if (a.mi === null) { a.mi = { ph: '', at: sim.tick, until: 0, k: Math.floor(sim.tick / 7) % 9973, who: -1, first: sim.tick, sx: a.x, sy: a.y, lx: a.x + Math.cos(a.h) * 9, ly: a.y + Math.sin(a.h) * 9, v: 0, run: false, side: own(a, sim.tick, 3) < 0.5 ? -1 : 1, siege: false, bold: true, blows: 0, home: null, e0: 0, w0: 0, th: 0, piece: null, tries: 0, shy: -1e9, went: 0, met: false, legX: a.x, legY: a.y, leg: 6, best: Infinity, bestAt: sim.tick, inside: -1, wary: -1e9, mvAt: sim.tick, gx: 0, gy: 0 }; M.mine.push(a); } phase(sim, a, ph, s); return a.mi; }
+function begin(sim, a, ph, s = 0) { const M = sim.minds; if (a.mi === null) { a.mi = { ph: '', at: sim.tick, until: 0, k: Math.floor(sim.tick / 7) % 9973, who: -1, first: sim.tick, sx: a.x, sy: a.y, lx: a.x + Math.cos(a.h) * 9, ly: a.y + Math.sin(a.h) * 9, v: 0, run: false, side: own(a, sim.tick, 3) < 0.5 ? -1 : 1, siege: false, bold: true, blows: 0, home: null, e0: 0, w0: 0, th: 0, piece: null, tries: 0, shy: -1e9, went: 0, met: false, legX: a.x, legY: a.y, leg: 6, best: Infinity, bestAt: sim.tick, inside: -1, wary: -1e9, mvAt: sim.tick, gx: 0, gy: 0, frights: 0, scared: -1e9 }; M.mine.push(a); } phase(sim, a, ph, s); return a.mi; }
 function phase(sim, a, ph, s = 0) { const q = a.mi; if (q.ph !== ph) { q.ph = ph; q.at = sim.tick; q.best = Infinity; q.bestAt = sim.tick; } q.until = s ? sim.tick + Math.max(1, secs(s)) : 0; a.route = null; wake(sim, a); }
 function done(sim, a, again = 0) { const M = sim.minds, i = M.mine.indexOf(a); if (i >= 0) M.mine.splice(i, 1); a.mi = null; a.miT = sim.tick + secs(again); a.state = IDLE; a.why = 0; a.target = null; a.food = null; a.route = null; a.thinkAt = sim.tick; stop(a); wake(sim, a); }
 // (no way there, or held by a trunk or another's flank: it has not moved for a while though it means to)
@@ -100,7 +100,8 @@ function notices(sim, a, h) {
 function away(sim, a, x, y, far) { const w = sim.world, th = Math.atan2(a.y - y, a.x - x); for (const t of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4]) for (const k of [1, 0.55]) { const px = a.x + Math.cos(th + t) * far * k, py = a.y + Math.sin(th + t) * far * k; if (w.canWalk(px, py, a) && canGet(sim, a, px, py) && !minded(sim, a, px, py)) return [px, py]; } return null; }
 function calm(sim, a, q, h) {
   const M = sim.minds, C = MIND.calm, tick = sim.tick, due = q.until && tick >= q.until;
-  if (q.ph === 'flinch') { q.v = 0; if (!due) return; const g = away(sim, a, q.lx, q.ly, q.far || MIND.off.far); if (!g) { done(sim, a, 30); return; } go(q, g[0], g[1], q.fast || h.dash); phase(sim, a, q.siege ? 'leave' : 'giveway', q.offSecs || MIND.off.secs); q.fled = true; return; }
+  if (q.ph === 'flinch') { q.v = 0; if (!due) return; const g = away(sim, a, q.lx, q.ly, q.far || MIND.off.far); if (!g) { done(sim, a, 30); return; } // (one of a pack at the lab comes back when it has got over it, unless it is badly hurt or this was the third time)
+    q.fled = true; go(q, g[0], g[1], q.fast || h.dash); if (!q.siege) phase(sim, a, 'giveway', q.offSecs || MIND.off.secs); else if (a.health < MIND.limps || ++q.frights > MIND.off.most) homeward(sim, a); else { q.scared = tick + secs(q.offSecs || MIND.off.secs); q.piece = null; phase(sim, a, 'off', 14); } return; }
   if (q.ph === 'leave') { leaving(sim, a, q, h); return; }
   const b = M.scare === null ? null : nearest(M, a.x, a.y);
   if (q.ph === 'watch') {
@@ -164,11 +165,13 @@ function young(sim, a, q) {
 const PLAIN = { slow: 1.2, dash: 4, room: 8, spring: null };
 
 // ---- THE LAB, AND A PACK OR A BIG ONE DRAWN TO IT ----
+// (what is a stretch of fence, and not the side of something built: built.js names those with a dot)
+const stretch = (p) => !p.gap && !String(p.id).includes('.');
 const WAYS = 72, wayAt = (th) => ((Math.round(th / (2 * Math.PI) * WAYS) % WAYS) + WAYS) % WAYS;
 // (how far out the fence stands, each of 72 ways round the lab: its outermost piece; where there is none, as its neighbours; none at all: null)
 export function ringOf(sim) {
   const M = sim.minds, F = sim.world.fence, B = M.base; if (M.ringAt > sim.tick - secs(5) && M.ringN === (F ? F.size : 0) && M.ringAt > 0) return M.ring; M.ringAt = sim.tick; M.ringN = F ? F.size : 0; M.ring = null; if (!F || !B) return null;
-  const R = new Float32Array(WAYS); let n = 0; for (const p of F.pieces.values()) { if (Math.min(Math.hypot(p.ax - B.x, p.ay - B.y), Math.hypot(p.bx - B.x, p.by - B.y)) > 80) continue; const l = Math.hypot(p.bx - p.ax, p.by - p.ay), m = Math.max(1, Math.ceil(l / 0.7)); for (let i = 0; i <= m; i++) { const x = p.ax + (p.bx - p.ax) * i / m - B.x, y = p.ay + (p.by - p.ay) * i / m - B.y, k = wayAt(Math.atan2(y, x)), d = Math.hypot(x, y) + p.w; if (d > R[k]) { if (!R[k]) n++; R[k] = d; } } }
+  const R = new Float32Array(WAYS); let n = 0; for (const p of F.pieces.values()) { if (!stretch(p) || Math.min(Math.hypot(p.ax - B.x, p.ay - B.y), Math.hypot(p.bx - B.x, p.by - B.y)) > 80) continue; const l = Math.hypot(p.bx - p.ax, p.by - p.ay), m = Math.max(1, Math.ceil(l / 0.7)); for (let i = 0; i <= m; i++) { const x = p.ax + (p.bx - p.ax) * i / m - B.x, y = p.ay + (p.by - p.ay) * i / m - B.y, k = wayAt(Math.atan2(y, x)), d = Math.hypot(x, y) + p.w; if (d > R[k]) { if (!R[k]) n++; R[k] = d; } } }
   if (!n) return null; const out = Float32Array.from(R); for (let k = 0; k < WAYS; k++) if (!R[k]) { let v = 0; for (let j = 1; j <= WAYS / 2 && !v; j++) v = Math.max(R[(k + j) % WAYS], R[(k - j + WAYS) % WAYS]); out[k] = v; } return (M.ring = out);
 }
 // (room for its body there, not among the trunks)
@@ -201,7 +204,7 @@ function leaving(sim, a, q, h) {
 function siege(sim, a, q, h) {
   const M = sim.minds, B = M.base, Z = MIND.siege, L = MIND.lean, tick = sim.tick, due = q.until && tick >= q.until, ph = q.ph, big = a.m > 1000, bodies = a.bodyS + a.bodyR; if (!B || !M.scare || M.scare === 'friendly') return homeward(sim, a);
   // (someone out here with them: the fence does not matter then. And inside with them, once they are in)
-  if (q.bold && ph !== 'come' && ph !== 'leap' && ph !== 'test' && ph !== 'lean' && ph !== 'over') { const p = prey(sim, a, h, 0.8); if (p) { if (q.who !== p.i || tick - q.last > secs(60)) q.first = tick; q.last = tick; q.who = p.i; q.leg = 0; q.v = 0; look(q, p.p[0], p.p[1]); phase(sim, a, 'stop', from(h.stop, a, 7)); say(sim, a, 'sees', { who: p.i }); return; } }
+  if (q.bold && tick > q.scared && ph !== 'come' && ph !== 'leap' && ph !== 'test' && ph !== 'lean' && ph !== 'over') { const p = prey(sim, a, h, 0.8); if (p) { if (q.who !== p.i || tick - q.last > secs(60)) q.first = tick; q.last = tick; q.who = p.i; q.leg = 0; q.v = 0; look(q, p.p[0], p.p[1]); phase(sim, a, 'stop', from(h.stop, a, 7)); say(sim, a, 'sees', { who: p.i }); return; } }
   if (minded(sim, a, a.x, a.y, -0.3) && ph !== 'off') { const t = minded(sim, a, a.x, a.y, -0.3), g = away(sim, a, t.x, t.y, t.r); say(sim, a, 'lit', { by: t.id }); if (g) { go(q, g[0], g[1], h.slow * 1.8); q.piece = null; phase(sim, a, 'off', 8); return; } }
   if (tick > q.shy) { const g = faced(sim, a); if (g) { q.shy = tick + secs(MIND.guard.off); say(sim, a, 'faced', { by: g.id }); const w = away(sim, a, g.x, g.y, MIND.guard.near + 6); if (w) { go(q, w[0], w[1], h.slow * 1.8); q.piece = null; phase(sim, a, 'off', 9); return; } } }
   const face = () => { const b = nearest(M, a.x, a.y); if (b && b.d < 40) look(q, b.p[0], b.p[1]); else look(q, B.x, B.y); }, stand = (s) => { q.v = 0; face(); phase(sim, a, 'look', s); };
@@ -209,7 +212,7 @@ function siege(sim, a, q, h) {
     case 'come': { const at = q.goal || (q.goal = placeAt(sim, a, q.th, Z.edge)); if (!at) { q.th += 0.4 * q.side; q.goal = null; if (tick - q.at > secs(20)) homeward(sim, a); return; } const d = dist(a, at[0], at[1]); go(q, at[0], at[1], d > 40 ? (big ? h.slow * 1.6 : Z.trot) : h.slow); if (d < 2.5 || stuck(sim, a) || tick - q.at > secs(big ? 150 : 110)) { q.v = 0; q.goal = null; face(); phase(sim, a, 'edge', 4 + 4 * own(a, q.k++, 24)); say(sim, a, 'edge'); if (!M.mine.some((b) => b !== a && b.mi && b.mi.rung > tick - secs(25))) { q.rung = tick; call(sim, a, CALL_GROUND); } } return; }
     case 'edge': face(); q.v = 0; if (due) round1(sim, a, q, h); return;
     case 'circle': { const s = q.quick ? h.slow : big ? h.sneak : nearest(M, a.x, a.y)?.d < 26 ? h.sneak : h.slow; q.v = s; const far = Math.hypot(a.x - q.legX, a.y - q.legY); if (dist(a, q.sx, q.sy) < 1 || far > q.leg || stuck(sim, a) || tick - q.at > secs(30)) stand(from(big ? h.stop : Z.look, a, 25)); return; }
-    case 'look': { q.v = 0; if (q.nod !== q.at) { q.nod = q.at; face(); } if (!due) return; if (q.bold && tick > q.shy) { const wall = between2(sim, a), w = wall || sim.world.fence !== null ? wayIn(sim, a) : wayIn(sim, a); if (w && !(big && q.headed)) { go(q, w[0], w[1], wall ? h.slow : h.sneak); phase(sim, a, 'in', 70); say(sim, a, 'way in'); return; } if (!w && ringOf(sim) && tick - M.testAt > secs(from(Z.test, a, 26)) && !M.mine.some((b) => b !== a && b.mi && ['at', 'test', 'leap', 'over', 'lean'].includes(b.mi.ph)) && tryAt(sim, a, q, h)) return; } round1(sim, a, q, h); return; }
+    case 'look': { q.v = 0; if (q.nod !== q.at) { q.nod = q.at; face(); } if (!due) return; if (tick < q.scared) { stand(3 + 3 * own(a, q.k++, 38)); return; } if (q.bold && tick > q.shy) { const wall = between2(sim, a), w = wall || sim.world.fence !== null ? wayIn(sim, a) : wayIn(sim, a); if (w && !(big && q.headed)) { go(q, w[0], w[1], wall ? h.slow : h.sneak); phase(sim, a, 'in', 70); say(sim, a, 'way in'); return; } if (!w && ringOf(sim) && tick - M.testAt > secs(from(Z.test, a, 26)) && !M.mine.some((b) => b !== a && b.mi && ['at', 'test', 'leap', 'over', 'lean'].includes(b.mi.ph)) && tryAt(sim, a, q, h)) return; } round1(sim, a, q, h); return; }
     // (up to the fence, square to it)
     case 'at': { const P = piece(sim, q); if (!P) { stand(2); return; } if (dist(a, q.sx, q.sy) < 0.35 || (due && dist(a, q.sx, q.sy) < 1.2)) { q.v = 0; look(q, a.x + q.nx * -9, a.y + q.ny * -9); if (Math.abs(wrap(Math.atan2(-q.ny, -q.nx) - a.h)) > 0.25 && !due) return; if (big) phase(sim, a, 'over', from(L.over, a, 27)); else { phase(sim, a, 'test', Z.claw); say(sim, a, 'claw', { piece: P.id, x: P.x, y: P.y }); } } else if (due) { M.testAt = tick; q.piece = null; stand(2); } return; }
     case 'test': q.v = 0; if (due) { if (++q.tries >= Z.tries || own(a, q.k++, 28) < 0.45) { phase(sim, a, 'leap', Z.leap); say(sim, a, 'leap', { piece: q.piece }); } else { phase(sim, a, 'test', Z.claw); q.at = tick; say(sim, a, 'claw', { piece: q.piece, x: piece(sim, q)?.x, y: piece(sim, q)?.y }); } } return;
@@ -236,7 +239,7 @@ function round1(sim, a, q, h) {
 // (the piece it is at: its middle; null once it is down)
 const piece = (sim, q) => { const F = sim.world.fence, p = F && F.pieces.get(q.piece); return p && !p.gap ? { id: p.id, x: (p.ax + p.bx) / 2, y: (p.ay + p.by) / 2, w: p.w, p } : null; };
 function tryAt(sim, a, q, h) {
-  const F = sim.world.fence, B = sim.minds.base, L = []; for (const p of F.pieces.values()) { if (p.gap) continue; const l = Math.hypot(p.bx - p.ax, p.by - p.ay); if (l < 0.8) continue; const x = (p.ax + p.bx) / 2, y = (p.ay + p.by) / 2, d = dist(a, x, y); if (d < 14 + a.len / 2 && Math.hypot(x - B.x, y - B.y) < 80) L.push([d, p, x, y, l]); }
+  const F = sim.world.fence, B = sim.minds.base, L = []; for (const p of F.pieces.values()) { if (!stretch(p)) continue; const l = Math.hypot(p.bx - p.ax, p.by - p.ay); if (l < 0.8) continue; const x = (p.ax + p.bx) / 2, y = (p.ay + p.by) / 2, d = dist(a, x, y); if (d < 14 + a.len / 2 && Math.hypot(x - B.x, y - B.y) < 80) L.push([d, p, x, y, l]); }
   L.sort((m, n) => m[0] - n[0]); for (const [, p, x, y, l] of L.slice(0, 5)) { let nx = -(p.by - p.ay) / l, ny = (p.bx - p.ax) / l; if (nx * (a.x - x) + ny * (a.y - y) < 0) { nx = -nx; ny = -ny; } const r = p.w + a.bodyS + a.bodyR + 0.14, sx = x + nx * r, sy = y + ny * r; if (!sim.world.canWalk(sx, sy, a) || !canGet(sim, a, sx, sy) || minded(sim, a, sx, sy) || F.crosses(a.x, a.y, sx, sy)) continue; q.piece = p.id; q.nx = nx; q.ny = ny; q.tries = 0; q.pause = false; sim.minds.testAt = sim.tick; go(q, sx, sy, a.m > 1000 ? h.sneak : h.slow); phase(sim, a, 'at', 16); say(sim, a, 'tries', { piece: p.id, x, y }); return true; }
   return false;
 }
@@ -250,21 +253,21 @@ function struck(sim, a, m) {
   if (sim.hurtLog !== undefined) sim.hurtLog.push(a.x, a.y, a.k, a.m, a.id); if (a.health < MIND.limps) { a.leg = Math.max(a.leg, 8); } wake(sim, a);
   const runs = a.health < MIND.flees || (was > a.health && a.m < 400) || m.harm / life > MIND.light * 2, q = a.mi || begin(sim, a, 'flinch', 0.8);
   if (m.push && a.m < 400) { const d = dist(a, m.x, m.y) || 1, k = Math.min(1.2, m.push), x = a.x + (a.x - m.x) / d * k, y = a.y + (a.y - m.y) / d * k; if (sim.world.canWalk(x, y, a) && !(sim.world.fence !== null && sim.world.fence.crosses(a.x, a.y, x, y))) { a.x = x; a.y = y; } }
-  if (runs) { q.v = 0; look(q, m.x, m.y); q.far = 60; q.fast = a.health < MIND.limps ? HUNT[a.k]?.slow || 1.2 : HUNT[a.k]?.dash || 4; q.fled = true; q.offSecs = MIND.off.secs; if (q.siege && a.health < MIND.limps) q.bold = false; phase(sim, a, 'flinch', 0.8); } else if (q.ph === 'flinch') { look(q, m.x, m.y); }
+  if (runs) { q.v = 0; look(q, m.x, m.y); q.far = 60; q.fast = a.health < MIND.limps ? HUNT[a.k]?.slow || 1.2 : HUNT[a.k]?.dash || 4; q.fled = true; q.offSecs = MIND.off.secs; if (q.siege && a.health < MIND.limps) q.bold = false; phase(sim, a, 'flinch', 0.8); } else if (q.ph === 'flinch') { look(q, m.x, m.y); q.hunts = false; phase(sim, a, 'watch', 3); }
 }
 function frighten(sim, a, m) { if (a.tm !== null && a.tm.tame) return; const q = a.mi || begin(sim, a, 'flinch', 0.5); q.v = 0; look(q, m.x, m.y); q.far = MIND.off.far; q.offSecs = m.secs || MIND.off.secs; q.fast = HUNT[a.k]?.dash || 4; q.fled = true; q.shy = sim.tick + secs(q.offSecs); say(sim, a, 'off', { why: m.why || '' }); phase(sim, a, 'flinch', 0.5); }
 
 // ---- and the step itself ----
 // (near the lab it goes by the fine ground: straight there when the way is open, else from corner to corner; far off as every animal goes)
 function walk(sim, a, q, dt) {
-  const G = groundOf(sim, a), pace = paceFor(sim, a, q.v); if (G === null || !G.inside(a.x, a.y)) { creep(sim, a, q.sx, q.sy, pace, dt); return; }
+  const G = groundOf(sim, a), pace = q.v < a.walk * 0.35 ? q.v / a.walk : paceFor(sim, a, q.v); if (G === null || !G.inside(a.x, a.y)) { creep(sim, a, q.sx, q.sy, pace, dt); return; }
   let x = q.sx, y = q.sy; if (!G.inside(x, y)) { const B = sim.minds.base, th = Math.atan2(y - a.y, x - a.x); if (G.clear(a.x, a.y, a.x + Math.cos(th) * 6, a.y + Math.sin(th) * 6)) { creep(sim, a, x, y, pace, dt); return; } const o = Math.atan2(y - B.y, x - B.x); let e = null; for (let k = 0; k < 24 && !e; k++) { const t = o + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.13, px = B.x + Math.cos(t) * (SPAN - 4), py = B.y + Math.sin(t) * (SPAN - 4); if (G.room(px, py) && G.of(px, py) === G.of(a.x, a.y)) e = [px, py]; } if (!e) { a.noWayT = sim.tick; stop(a); return; } x = e[0]; y = e[1]; }
   if (dist(a, x, y) < 0.6 || G.clear(a.x, a.y, x, y)) { q.way = null; straight(sim, a, x, y, pace, dt); return; }
   if (!q.way || q.wayN !== sim.minds.sigN || Math.hypot(q.wx - x, q.wy - y) > 0.8 || sim.tick - q.wayAt > secs(12)) { q.way = G.way(a.x, a.y, x, y); q.wx = x; q.wy = y; q.wayN = sim.minds.sigN; q.wayAt = sim.tick; q.wayK = 0; if (!q.way) { a.noWayT = sim.tick; stop(a); return; } }
   while (q.wayK < q.way.length - 1 && (dist(a, q.way[q.wayK][0], q.way[q.wayK][1]) < 0.7 || G.clear(a.x, a.y, q.way[q.wayK + 1][0], q.way[q.wayK + 1][1]))) q.wayK++;
   const p = q.way[q.wayK]; straight(sim, a, p[0], p[1], pace, dt);
 }
-function straight(sim, a, x, y, pace, dt) { const d = dist(a, x, y); if (d < 0.1) { stop(a); return; } a.route = null; a.soar = false; steer(sim, a, Math.atan2(y - a.y, x - a.x), Math.min(pace, Math.max(0.35, d / 1.2)), d, dt); }
+function straight(sim, a, x, y, pace, dt) { const d = dist(a, x, y); if (d < 0.1) { stop(a); return; } a.route = null; a.soar = false; steer(sim, a, Math.atan2(y - a.y, x - a.x), Math.min(pace, Math.max(0.3, d / 1.2)), d, dt); }
 function actPeople(sim, a, dt) { const q = a.mi; if (q.v > 0 && dist(a, q.sx, q.sy) > 0.15) { walk(sim, a, q, dt); return; } stop(a); if (dist(a, q.lx, q.ly) > 0.4 * a.len) round(sim, a, q.lx, q.ly, dt); }
 hookMinds({ mind: mindPeople, act: actPeople });
 
