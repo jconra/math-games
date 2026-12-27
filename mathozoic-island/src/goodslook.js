@@ -8,6 +8,7 @@ import { BUILD, HELD, SWAY, T, CELL as C, lash } from '../../labs/holo-ui/items.
 import { TOOLS } from '../../labs/holo-ui/swing.js?v=1';
 import { SHADE } from '../../labs/holo-ui/inventory.js?v=7';
 import { ITEMS } from './goods.js?v=1';
+import { PIECES } from '../../labs/holo-ui/things.js?v=1';
 import * as THREE from 'three';
 
 Object.assign(SHADE, { rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', rifle: '#4a86d8', round: '#a8c8ff', gauss: '#70e0ff' });
@@ -144,6 +145,15 @@ Object.assign(TOOLS, {
   rifle: { k: 1.12, mid: straight(-0.012), edge: [-0.04, 0.5], back: -0.06, high: 0.1, low: -0.2, carry: 0.02, thick: () => 0.026 },
   gauss: { k: 0.98, turned: true, mid: [[-0.245, -0.2], [-0.225, -0.14], [-0.21, -0.1], [-0.19, -0.03]], edge: [0.5, 0.05], back: -0.5, high: -0.06, low: -0.15, carry: -0.115, thick: () => 0.028 },
 });
+// (the spear: as his two sticks are; a rope is held by nobody, but it is made in the hand: a ring of turns, a unit a metre, the hand where the ring's side is)
+Object.assign(TOOLS.spear, { mid: straight(0.006), thick: () => 0.026 });
+TOOLS.rope = { k: 1, mid: straight(), edge: [0.3, 0], back: 0, high: 0.1, low: 0, carry: 0, thick: () => 0.028 };
+// ── put together by hand ── (labs/holo-ui/makehands.js HOW): the parts of each, in the order of its recipe's units
+PIECES.pick = PICKPARTS;
+const RING = 0.15, turnOf = (i) => (m) => { const pts = []; for (let j = 0; j <= 40; j++) { const a = j / 40 * TAU, b = (i + j / 40) * Math.PI / 2 + 0.8, r = RING + 0.0125 * Math.cos(b); pts.push(V(RING - Math.cos(a) * r, Math.sin(a) * r, 0.0125 * Math.sin(b))); } m.tube(pts, 0.011, 6, C.rope, { u: 1, v: 14, eu: 3, ev: 5 }); };
+PIECES.rope = [0, 1, 2, 3].map(turnOf);
+for (const id of ['pick', 'rope']) PIECES[id].forEach((f, i) => { BUILD[id + '/' + i] = (m) => f(m, null); });
+HELD.spear = (m) => { for (const f of PIECES.spear) f(m, TOOLS.spear); };
 Object.assign(HELD, { pick: (m) => stonepick(m, 1), ironpick, ironaxe, bow, rifle, gauss: (m) => { m.at(T(0, 0, 0, 0, 0, -Math.PI / 2)); gauss(m); m.end(); } });
 for (const id of ['pick', 'ironpick', 'bow', 'arrow', 'rifle', 'gauss', 'ballista']) SWAY.add(id);
 // (a thing nobody has drawn yet)

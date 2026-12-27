@@ -15,7 +15,7 @@ const pack = (list = []) => store(RULES.carry.pounds, RULES.carry.slots, list), 
 test('a new game begins with an empty pack', () => { assert.deepEqual(RULES.start, []); assert.equal(weight(pack(RULES.start)), 0); });
 test('each choice is one letter in the rules, and only what has a use can be made', () => {
   for (const k of ['lies', 'pick', 'set', 'way', 'tells']) assert.ok('ABC'.includes(RULES.make[k]), k); assert.deepEqual(CHOSEN, { lies: RULES.make.lies, pick: RULES.make.pick, set: RULES.make.set, way: RULES.make.way, tells: RULES.make.tells });
-  for (const k of 'ABC') { assert.ok(SETS[k].of.axe, k); for (const id of Object.keys(SETS[k].of)) { assert.ok(RULES.make.things.includes(id), id); assert.ok(ITEMS[id]); } assert.ok(SETS[k].of[SETS[k].first]); assert.ok(!SETS[k].of.spear && !SETS[k].of[LOOKS[k]]); }
+  for (const k of 'ABC') { assert.ok(SETS[k].of.axe, k); for (const id of Object.keys(SETS[k].of)) { assert.ok(RULES.make.things.includes(id), id); assert.ok(ITEMS[id]); } assert.ok(SETS[k].of[SETS[k].first]); for (const id of ['pick', 'spear', 'rope']) assert.ok(SETS[k].of[id], id); assert.ok(!SETS[k].of[LOOKS[k]]); }
   for (const id of LOOSE) assert.ok(ITEMS[id] && ORDER.includes(id));
 });
 test('what is still wanted, in few words', () => {

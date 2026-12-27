@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { Maker, BUILD, HELD, SWAY, T, lash, CELL, ItemView } from './items.js?v=4';
 import { TOOLS } from './swing.js?v=1';
+import { hisPiece } from './histools.js?v=1';
 import { CARRY } from './grip.js?v=3';
 import { SHADE } from './inventory.js?v=7';
 import { SETS, units } from './recipes.js?v=1';
@@ -50,8 +51,9 @@ export const PIECES = {
   wedgeaxe: [(m) => { m.at(T(0, 0.33, 0)); blade(m, CELT, 2, 3); m.end(); }, (m, h) => branch(m, MIDS.wedgeaxe, (t) => (h ? slim(h)(t) : stout(t)) + 0.026 * Math.exp(-Math.pow((t - 0.86) / 0.11, 2)))],
   vineaxe: [(m) => { m.at(T(0, 0.33, 0)); blade(m, HEAD, 2, 21); m.end(); }, (m, h) => branch(m, MIDS.vineaxe, h ? slim(h) : stout),
     (m) => { crossed(m, 0.33, 0.075, 0.056, 1); leaf(m, 0.05, 0.42, 0.05, 0.6, 0.5, 0.1, 0.026); }, (m, h) => { coils(m, 0.2, h ? 0.034 : 0.043, 3, 2); leaf(m, 0.03, 0.2, 0.03, -0.7, -0.4, 0.11, 0.028); }],
-  spear: [(m) => { m.skin([[0.45, 0.028, 0.016], [0.5, 0.066, 0.026], [0.58, 0.058, 0.022], [0.7, 0.032, 0.013], [0.79, 0.002, 0.002]].map(([y, w, d]) => [V(w, y, 0), V(w * 0.35, y, -d), V(-w * 0.35, y, -d), V(-w, y, 0), V(-w * 0.35, y, d), V(w * 0.35, y, d)]), CELL.flint, { flat: true }); }, shaft(-0.62, -0.02, 1), shaft(-0.12, 0.46, -1),
-    (m) => coils(m, 0.43, 0.029, 3, 4), (m) => coils(m, -0.03, 0.03, 2, 5), (m) => coils(m, -0.11, 0.03, 2, 6)],
+  // (two sticks, the one with the head on it first; a vine binds the head, two the sticks where they meet)
+  spear: [(m) => { m.skin([[0.49, 0.022, 0.014], [0.53, 0.056, 0.024], [0.6, 0.047, 0.02], [0.69, 0.026, 0.012], [0.766, 0.002, 0.002]].map(([y, w, d]) => [V(w, y, 0), V(w * 0.35, y, -d), V(-w * 0.35, y, -d), V(-w, y, 0), V(-w * 0.35, y, d), V(w * 0.35, y, d)]), CELL.flint, { flat: true }); }, shaft(-0.083, 0.5, -1), shaft(-0.55, -0.02, 1),
+    (m) => coils(m, 0.48, 0.032, 3, 4), (m) => coils(m, 0, 0.032, 2, 5), (m) => coils(m, -0.11, 0.032, 2, 6)],
 };
 // (set A's axe has the sharp stone for its head: the same head)
 const whole = (id) => (m, h) => { for (const f of PIECES[id]) f(m, h); };
@@ -78,7 +80,8 @@ Object.assign(CARRY, { wedgeaxe: CARRY.axe, vineaxe: CARRY.axe, handaxe: { upper
 for (const id of ['handaxe', 'wedgeaxe', 'vineaxe']) { HELD[id] = (m) => whole(id)(m, TOOLS[id]); SWAY.add(id); } SWAY.add('stick');
 const geos = {};
 // (a part as a real thing, metres, where it sits in the tool: the tool's own middle line at x 0)
-export function pieceGeo(id, i) { const key = id + '/' + i; if (geos[key]) return geos[key]; const m = new Maker(), k = TOOLS[id].k; PIECES[id][i](m, TOOLS[id]); const g = m.build(1), s = g.userData.scale * k, c = g.userData.mid; g.scale(s, s, s); g.translate(c.x * k, c.y * k, c.z * k); return (geos[key] = g); }
+// (the game's maker's own where he made one and it has come: histools.js)
+export function pieceGeo(id, i) { const his = hisPiece(id, i); if (his) return his; const key = id + '/' + i; if (geos[key]) return geos[key]; const m = new Maker(), k = TOOLS[id].k; PIECES[id][i](m, TOOLS[id]); const g = m.build(1), s = g.userData.scale * k, c = g.userData.mid; g.scale(s, s, s); g.translate(c.x * k, c.y * k, c.z * k); return (geos[key] = g); }
 
 // ── A THING AS ITS PARTS ── each in the thing's own frame, turned and filled together
 class Piece extends ItemView {

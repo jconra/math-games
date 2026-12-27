@@ -11,6 +11,8 @@
 import { SETS, canMake, some, takeOut } from '../../labs/holo-ui/recipes.js?v=1';
 import { ITEMS, count, room, store } from '../../labs/holo-ui/logic.js?v=7';
 import { RULES } from './rules.js?v=8';
+import { RECIPES } from './rules_things.js?v=1';
+import './goods.js?v=1';
 
 const M = RULES.make, Q = new URLSearchParams(globalThis.location?.search || ''), letter = (word, had, of = 'ABC') => { const v = (Q.get(word) || '').toUpperCase(); return v.length === 1 && of.includes(v) ? v : had; };
 export const CHOSEN = { lies: letter('lies', M.lies), pick: letter('pick', M.pick, 'AB'), set: letter('made', M.set), way: letter('make', M.way), tells: letter('tells', M.tells) };
@@ -19,6 +21,8 @@ export const LOOSE = ['stone', 'stick', 'vine'];          // (what lies about: l
 for (const k in SETS) {
   const own = (id) => (id === LOOKS[k] ? 'axe' : id), S = SETS[k]; S.first = own(S.first);
   S.of = Object.fromEntries(Object.entries(S.of).map(([id, R]) => [own(id), R]).filter(([id]) => M.things.includes(id)));
+  // (and what else the game makes by hand, from its own table: rules_things.js)
+  for (const q of RECIPES) if (q.at === 'hand' && !S.of[q.id] && M.things.includes(q.id)) S.of[q.id] = Object.entries(q.of);
 }
 if (M.sharp != null) { Object.assign(ITEMS.handaxe, { tool: 'axe', tier: 0 }); RULES.cuts.handaxe = M.sharp; }
 

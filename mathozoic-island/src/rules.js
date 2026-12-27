@@ -83,8 +83,8 @@ export const RULES = {
     // STAND-IN: what a tree or a boulder says while you carry no axe (?tells=): 'A' that it needs an axe, and what the axe still wants; 'B' "Needs an axe" and no more; 'C' "Needs an axe" and over
     // it the axe's own wire, the parts you have bright and the others faint
     tells: 'A',
-    // what can be made: only what has a use. (The lab has a spear too: 'spear' here puts it on the list)
-    things: ['handaxe', 'axe'],
+    // what is made with your hands, wherever you kneel: only what has a use. (What each takes: rules_things.js RECIPES, but the axe, which is the lab's)
+    things: ['handaxe', 'axe', 'pick', 'spear', 'rope'],
     // STAND-IN: the thickest trunk the sharp stone of set A goes through, as `cuts` says it for an axe; null: none, and it splits nothing either
     sharp: null,
     // STAND-IN: the key that starts making wherever you stand; by touch it is "Make" beside "Carrying" in your pack. (A tree's or a boulder's own sign offers it too, once you have the parts)
