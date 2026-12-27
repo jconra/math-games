@@ -12,8 +12,8 @@ import { WORTH } from './rules_things.js?v=4';
 import { takeOut, wants } from './stores.js?v=3';
 import { tooThick, swingsBy, swingsWith, berriesOf } from './reach.js?v=11';
 import { makeGoing } from './going.js?v=1';
-import { isDark } from './rules_orders.js?v=1';
-import { choose, watchSpots, pour } from './jobrules.js?v=2';
+import { isDark } from './rules_orders.js?v=2';
+import { choose, watchSpots, pour } from './jobrules.js?v=3';
 import { ORE_RULES } from './rules_ore.js?v=2';
 import './goods.js?v=4';
 

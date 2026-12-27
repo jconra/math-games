@@ -3,17 +3,17 @@
 // after you: aimsum.js. What a hit does is the simulation's (isle.hit). A small animal brought down is food: hunted.js. The ballista: ballista.js. Every number: rules_weapons.js. Not on Friendly: there nothing is aimed at anybody.
 // For others, at G.of.weapons:   aiming   up and aimed just now      charge   { left, most } shots in the gauss gun, or null      fill()   filled at the power board      stop()   put it away
 import * as THREE from 'three';
-import { WEAPONS, STAB, GAUSS, AIM, STUCK, TRAIL, LOUD, BALLISTA } from './rules_weapons.js?v=1';
+import { WEAPONS, STAB, GAUSS, AIM, STUCK, TRAIL, LOUD, BALLISTA } from './rules_weapons.js?v=2';
 import { makeWield } from './wield.js?v=1';
 import { makeSight } from './sight.js?v=1';
-import { makeStuck } from './stuck.js?v=1';
-import { makeBallista } from './ballista.js?v=1';
-import { lead, aimedAt, hidden, fallAt, launch, step } from './flight.js?v=1';
-import { ask } from './aimsum.js?v=1';
+import { makeStuck } from './stuck.js?v=2';
+import { makeBallista } from './ballista.js?v=2';
+import { lead, aimedAt, hidden, fallAt, launch, step } from './flight.js?v=2';
+import { ask } from './aimsum.js?v=2';
 import './aimpics.js?v=1';
 import { CAM } from '../../pi-nebula/src/chase.js';
 import { VIEW } from './view.js?v=4';
-import { ARROWS } from './quality.js?v=13';
+import { ARROWS } from './quality.js?v=14';
 import { UNOFFERED } from './batch.js?v=3';
 import { toolMesh } from '../../labs/holo-ui/figure.js?v=3';
 import { hisTool, askHis } from '../../labs/holo-ui/histools.js?v=1';

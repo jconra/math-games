@@ -4,11 +4,11 @@
 import * as THREE from 'three';
 import { INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
-import { wireBeast } from './tamepage.js?v=3';
-import { makePage } from './lightpage.js?v=2';
+import { wireBeast } from './tamepage.js?v=4';
+import { makePage } from './lightpage.js?v=3';
 import { modelFor } from '../../labs/dino/models.js?v=4';
 import { EGGS, KINDS } from '../../labs/dino/eggkinds.js?v=1';
-import { LOG } from './rules_eggs.js?v=1';
+import { LOG } from './rules_eggs.js?v=2';
 
 const comma = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
 export const doneWord = (log) => { const n = KINDS.filter((k) => log[k]).length; return n + ' of ' + KINDS.length + ' hatched'; };

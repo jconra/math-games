@@ -11,9 +11,9 @@ import { makeOver } from '../../labs/holo-ui/over.js?v=5';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { ask as sumOf, factsOf, FITS, LADDER } from '../../labs/dino/feedsum.js?v=1';
 import { pockets } from './pens.js?v=2';
-import { makeMount } from './mount.js?v=3';
+import { makeMount } from './mount.js?v=4';
 import { makeBeastPack } from './beastpack.js?v=3';
-import { makeAnimalsPage } from './tamepage.js?v=3';
+import { makeAnimalsPage } from './tamepage.js?v=4';
 import { TAME } from './rules_tame.js?v=3';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => t * t * (3 - 2 * t), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, k) => a + (b - a) * k, NONE = { x: 0, y: 0, mag: 0 };
