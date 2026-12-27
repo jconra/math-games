@@ -2,14 +2,15 @@
 // them out, and it comes and eats from your hand. The question for the handful is on the card while it chews (labs/dino/feedsum.js: its own numbers); with the math off the ring fills first.
 // How far it trusts you is seen: it comes sooner, you stand nearer, and the sign says how many more handfuls. Then it is yours: it puts its nose to you, has a name, and goes with you.
 // What the animal does is the island's (isle.tame: labs/dino/taming.js); every number here is rules_tame.js's.
-//   the system (systems.js): keys(), step(dt), draw(r), busy, plain()      and for the others: S.of('t12'?) none; G.of.tame.job, .page, .mount
-// THE HAND held out, and your own eyes on it: hand.js would be the lab's axe hand; this one is `arm` below (pi-nebula's setHold, as labs/dino/trytame.js has it).
+//   the system (systems.js): keys(), step(dt), draw(r), busy, plain()      its page of all of yours: tamepage.js
+// THE HAND held out is `arm` below (pi-nebula's setHold, as labs/dino/trytame.js has it); through your own eyes your arms are drawn for it (gather.js: `arms`).
 import * as THREE from 'three';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=7';
 import { makePrompt } from '../../labs/holo-ui/prompt.js?v=4';
 import { makeOver } from '../../labs/holo-ui/over.js?v=4';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { ask as sumOf, factsOf, FITS, LADDER } from '../../labs/dino/feedsum.js?v=1';
+import { makeAnimalsPage } from './tamepage.js?v=1';
 import { TAME } from './rules_tame.js?v=1';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => t * t * (3 - 2 * t), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, k) => a + (b - a) * k, NONE = { x: 0, y: 0, mag: 0 };
@@ -159,9 +160,9 @@ export async function make(G) {
   };
   gather.more.push(S);
 
-  const parts = [];
+  const acts = [], page = makeAnimalsPage(G, { S, order, acts }), parts = [page]; S.page = page; S.acts = acts;
   return {
-    S, get job() { return J; }, get busy() { return parts.some((p) => p.busy); }, order, name: S.name, start, letGo, marks,
+    S, page, get job() { return J; }, get busy() { return parts.some((p) => p.busy); }, order, name: S.name, start, letGo, marks,
     keys() { for (const p of parts) p.keys?.(); second.forEach((q, i) => { if (!carry.open && input.tap(CODES[i])) q.act(); }); },
     step(dt) {
       near = null; for (const p of parts) p.step?.(dt); const g = gather.sign, id = g && g.beast; second = [];

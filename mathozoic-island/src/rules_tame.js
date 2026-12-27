@@ -20,3 +20,19 @@ export const TAME = {
   // going with you: farther behind than this, and out of your sight for so many seconds, it has caught up when you look again (as your partner does); where: so far behind you
   behind: { far: 55, secs: 12, at: [16, 26] },
 };
+// WHERE A SADDLE SITS, by the model it is drawn with: `at` how far along it from the tail's tip to the nose (0..1), `bone` the bone it goes with, `size` how much bigger than for a pony; `big`: the
+// long-necks' own. Not here: no saddle goes on it (a Stegosaurus has its plates, an Ouranosaurus its sail)
+export const SEATS = {
+  Triceratops: { at: 0.56, bone: 'chest' }, Ankylosaurus: { at: 0.6, bone: 'chest' }, Parasaurolophus: { at: 0.64, bone: 'chest' }, Corythosaurus: { at: 0.7, bone: 'chest' }, Edmontosaurus: { at: 0.64, bone: 'chest' },
+  Gallimimus: { at: 0.68, bone: 'pelvis' }, Pachycephalosaurus: { at: 0.6, bone: 'pelvis' }, Brachiosaurus: { at: 0.62, bone: 'chest', big: true }, Diplodocus: { at: 0.6, bone: 'chest', big: true },
+};
+export const RIDE = {
+  // it carries you once it is this heavy (kg), and not badly hurt
+  least: 250,
+  // seconds: up into the saddle, and down; how near you stand to do it
+  up: 1.1, down: 0.9,
+  // how it goes: its own walk, and run flat out this share of its own top speed; how quickly it gets there and stops (m/s each second; bigger ones slower: divided by the cube root of its tonnes)
+  run: 0.85, gain: 3, stop: 5, turn: 1.5,
+  // your eyes behind it: so many metres farther back for each metre of it, and over
+  back: [2.6, 0.62], lift: 0.5,
+};
