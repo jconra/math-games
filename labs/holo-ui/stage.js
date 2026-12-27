@@ -6,7 +6,7 @@ import { makeCloudSky } from '../../pi-nebula/src/planet/cloudSky.js';
 import { Flora } from '../flora/lib/flora.js?v=55';
 import { makeFire, FIRE_U } from '../../shared/fire/fire.js?v=1';
 import { on } from './dials.js?v=2';
-import { CUT } from './swing.js?v=1';
+import { CUT } from './swing.js?v=2';
 import { solidMaterial, logModel, modelOf } from './items.js?v=5';
 import { outline } from './frame.js?v=1';
 

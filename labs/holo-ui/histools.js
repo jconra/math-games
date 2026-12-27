@@ -7,7 +7,7 @@
 //   whenHis(f)           f() as they come
 import * as THREE from 'three';
 import { CELL, hisSheet } from './items.js?v=5';
-import { TOOLS } from './swing.js?v=1';
+import { TOOLS } from './swing.js?v=2';
 
 const read = {}, made = {}, waiting = []; let asked = null;
 // (which are held as he made them: the spear in the hand is the one you made, its head his)

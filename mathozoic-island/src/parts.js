@@ -8,7 +8,7 @@
 //   wants(inv, set, id)   what is still wanted for it, in few words: '1 stone, 1 stick, 2 vines'; '1 more vine' once you have one
 //   goesIn(inv, id)   is there room for the made thing once its parts are out of the pack
 //   back(pack, took)  a pack ([[id, n], ...]) with the parts put back that a making under way has taken out: what the save keeps, so that a page shut in the middle loses nothing
-import { SETS, canMake, some, takeOut } from '../../labs/holo-ui/recipes.js?v=1';
+import { SETS, canMake, some, takeOut } from '../../labs/holo-ui/recipes.js?v=2';
 import { ITEMS, count, room, store } from '../../labs/holo-ui/logic.js?v=7';
 import { RULES } from './rules.js?v=9';
 import { RECIPES } from './rules_things.js?v=2';

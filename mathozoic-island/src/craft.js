@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { makeMaking, AN, nameOf } from '../../labs/holo-ui/make.js?v=3';
 import { Assembly, pieceGeo } from '../../labs/holo-ui/things.js?v=2';
 import { modelOf } from '../../labs/holo-ui/items.js?v=5';
-import { SETS, units, there } from '../../labs/holo-ui/recipes.js?v=1';
+import { SETS, units, there } from '../../labs/holo-ui/recipes.js?v=2';
 import { ITEMS, count, bestTool } from '../../labs/holo-ui/logic.js?v=7';
 import { askHis } from '../../labs/holo-ui/histools.js?v=1';
 import { STAND } from '../../pi-nebula/src/player.js';
@@ -23,7 +23,7 @@ import { RULES } from './rules.js?v=9';
 import { CHOSEN, LOOSE, next, wants, goesIn, back } from './parts.js?v=2';
 import { roomFor } from './stops.js?v=9';
 import { watchFrom } from './reach.js?v=9';
-import { makeSum } from './makesum.js?v=1';
+import { makeSum } from './makesum.js?v=2';
 import { makePicking, figureOf } from './loose.js?v=2';
 import { lieMaterial } from './lie.js?v=2';
 
