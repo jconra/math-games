@@ -134,7 +134,9 @@ trunk goes up the beam and the stump stays. With the math off you hold the key w
 let go and the blows done stay done.
 
 - **What a thing gives is by its own size**, never by the answer nor by whether the math is on
-- **A stone axe cuts only thin trees** (`rules.js` `cuts`); at a thicker one the sign says "Needs a better axe"
+- **A stone axe cuts only thin trees** (`rules.js` `cuts`); at a thicker one the sign says "Needs a better axe". An iron axe cuts any tree, in half the swings
+- **A boulder takes a pick** (`rules.js` `splits`), swung as one: over the shoulder and down, the point into the stone (`labs/holo-ui/swing.js` `WAYS`). It gives big stones and a few small ones. With no pick
+  the sign says what one takes ("Needs a pick: 2 stones, 1 stick, 2 vines")
 - **Walk off and it is let go of**, at any moment before the last blow, and you can walk while the tree is still falling. A tree begun keeps its cut and its count, on another day too (`begun` in the save). A question put away is the same one when you come back; one answered is
   not asked again for that thing
 - **A full pack**: what fits goes up, the rest lies where it fell with a sign over it. "Full" shows before you begin if nothing would fit
@@ -174,6 +176,22 @@ has been pushed open (`main.js` `crafting`, one block), as the planning is. Ever
 
 `__game.craft` in the console: `start()`, `close()`, `K` (the lab's own handle), `danger()`.
 
+### What else is made by hand
+
+An axe, a pick, a spear and a rope, all down on one knee: the page "Make" beside "Carrying" shows each with its parts, and C with the pack shut makes the last one again or the first that can be made. The
+tools are the game's maker's own models (`labs/holo-ui/histools.js`); how each is held is `held.js`, how each looks as a wire in a slot `goodslook.js`.
+
+## Digging ore
+
+There are places on the island where iron, copper and sulfur are dug (`labs/dino/README.md`, "Where ore is dug"): iron a few minutes' walk from wherever the lab came down, copper further, sulfur further still.
+With a pick the sign says "Dig iron". The question, the walk to the end of the seam that is being worked, the pick's blow and your partner are `gather.js`'s, as at a boulder; `ore.js` has what a blow does to
+the rock, the lumps that fall out of the seam (`hop.js`) and go up the beam once they lie, and the places you have come near, which are on the map from then on. What does not fit stays as a heap.
+
+- A stone pick gives 4 lumps a time, an iron one 8 in half the swings (`rules_ore.js`); a place holds 400 (`labs/dino/ore.js` `HOLDS`). All stand-ins
+- The seam is eaten back a little each time and never grows again; the island keeps it (`isle.saved().ore`)
+- Something else that digs (a machine) calls `isle.dig(id, n)` and throws its own lumps
+
+`__game.systems.of.ore` in the console: `sites()`, `found`.
 ## Animals that trust you
 
 A plant eater is fed from your hand till it trusts you; then it is yours for good. The rules are the simulation's and the island's (`labs/dino/README.md`, "Taming"); every number of the game's own

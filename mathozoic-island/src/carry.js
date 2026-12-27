@@ -41,6 +41,7 @@ import './made.js?v=2';
 // how each kind goes up: metres round each place it lifts from, how long n of them take, and how big its lights are
 export const GOES = {
   wood: { spread: [0.24, 0.16, 0.24], secs: (n) => 0.35 + 0.42 * n, size: 0.62 }, stone: { spread: [0.3, 0.2, 0.3], secs: (n) => 0.4 + 0.3 * n, size: 0.4 },
+  rock: { spread: [0.4, 0.3, 0.4], secs: (n) => 0.5 + 0.5 * n, size: 0.6 }, ore: { spread: [0.22, 0.12, 0.22], secs: (n) => 0.4 + 0.3 * n, size: 0.36 }, copperore: { spread: [0.22, 0.12, 0.22], secs: (n) => 0.4 + 0.3 * n, size: 0.36 }, sulfur: { spread: [0.22, 0.12, 0.22], secs: (n) => 0.4 + 0.25 * n, size: 0.32 },
   berries: { spread: [0.6, 0.45, 0.6], secs: (n) => 0.9 + 0.045 * n }, other: { spread: [0.3, 0.2, 0.3], secs: (n) => 0.4 + 0.25 * n, size: 0.4 },
 };
 const MOST = 4.5;                                   // (no taking lasts longer, seconds)
