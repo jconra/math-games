@@ -26,7 +26,7 @@
 import * as THREE from 'three';
 import { builtPiece, expand, compact } from '../../pi-nebula/kit/layout.js';
 import { sideOf } from './plan.js?v=5';
-import { calm, OUT, CALM } from './calm.js?v=2';
+import { calm, OUT, CALM, WAKE, WAKE_GLSL, WAKE_HEAD, MODEL_UP, awake } from './calm.js?v=2';
 import { dayUniforms, DAY_GLSL } from './daylight.js?v=2';
 import { cutLamps, lampUniforms, batteryGlass, LAMP_GLSL } from './emergency.js?v=4';
 import { U as KU } from '../../pi-nebula/kit/materials.js';
@@ -159,7 +159,7 @@ ${mat.map ? `    // (the maker's models: their own face covers what is solid; a 
       f = f.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   if ( cutOn ) { normal = normalize( ( viewMatrix * ( uToWorld * vec4( cutN, 0.0 ) ) ).xyz ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.40, 0.41, 0.43 ), CUT_PLAIN ); roughnessFactor = 0.5; metalnessFactor *= 0.5; }`);
       if (mat.map) f = f.replace('#include <opaque_fragment>', `if ( cutBack ) outgoingLight = ${HOLLOW} * uGain;\n#include <opaque_fragment>`).replace('void main() {', 'bool cutBack = false;\nvoid main() {');
-      f = f.replace('mix( 1.0, vAO, uAOStrength )', '( cutOn ? 1.0 : mix( 1.0, vAO, uAOStrength ) )');
+      f = f.replace(MODEL_UP, ''); f = f.replace('mix( 1.0, vAO, uAOStrength )', '( cutOn ? 1.0 : mix( 1.0, vAO, uAOStrength ) )');
       f = f.replace(/vDirectionalShadowCoord\[ i \]/g, 'cutShadow( vDirectionalShadowCoord[ i ], directionalShadowMatrix[ i ] )').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  if ( cutOn ) totalEmissiveRadiance = vec3( 0.0 );').replace('#include <common>', `#include <common>
 #define CUT_PLAIN ${mat.map ? '0.86' : '0.5'}`);      // (a part with a picture on it: plain metal inside, not its picture)
     }
@@ -179,10 +179,11 @@ export function cutDepth() {
 function capMaterial(day) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, metalness: 0.1, side: THREE.BackSide }); plain(m);
   m.onBeforeCompile = (sh) => {
-    uniforms(sh); cutLights(sh, day); dayUniforms(sh); lampUniforms(sh, OUT); sh.uniforms.uSkin = BALL.skin; sh.uniforms.uBakeGain = KU.bakeGain;
+    uniforms(sh); cutLights(sh, day); dayUniforms(sh); lampUniforms(sh, OUT); if (day) Object.assign(sh.uniforms, WAKE); sh.uniforms.uSkin = BALL.skin; sh.uniforms.uBakeGain = KU.bakeGain;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
 attribute vec4 iLo; attribute vec4 iHi; attribute vec3 iCol; attribute vec3 iLit; varying vec3 vCutW; varying vec4 vLo; varying vec4 vHi; varying vec3 vCol; varying vec3 vLit;`)
-      .replace('#include <begin_vertex>', 'vec3 transformed = mix( iLo.xyz - 0.002, iHi.xyz + 0.002, position + 0.5 ); vLo = iLo; vHi = iHi; vCol = iCol; vLit = iLit; vCutW = transformed;');
+      .replace('#include <begin_vertex>', 'vec3 transformed = mix( iLo.xyz - 0.002, iHi.xyz + 0.002, position + 0.5 ); vLo = iLo; vHi = iHi; vCol = iCol; vLit = iLit; vCutW = transformed;' + (day ? ' vWake = wakeAt( mix( iLo.xyz, iHi.xyz, 0.5 ) );' : ''));
+    if (day) sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying float vWake;\n${WAKE_GLSL}`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 ${HEAD}
 uniform mat4 projectionMatrix; uniform mat4 modelViewMatrix; uniform float uSkin; uniform float uBakeGain; varying vec4 vLo; varying vec4 vHi; varying vec3 vCol; varying vec3 vLit; float cutIn = 0.0;
@@ -215,8 +216,9 @@ ${SHADE_HEAD}`).replace('void main() {', `void main() {
       .replace('#include <normal_fragment_maps>', `normal = normalize( ( viewMatrix * ( uToWorld * vec4( cutN, 0.0 ) ) ).xyz ); if ( cutIn > 0.0 ) { roughnessFactor = 0.9; metalnessFactor = 0.0; }`)
       // (the light its own part has: the lamps' as the part's corners have it, and the day)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse += vLit * uBakeGain * BRDF_Lambert( material.diffuseColor );')
-      .replace('#include <opaque_fragment>', `${day ? 'outgoingLight += ( dayAt( cutP, cutN ) * DAYLIGHT + lampsAt( cutP, cutN ) ) * BRDF_Lambert( material.diffuseColor );\n' : ''}if ( cutIn > 8.0 ) outgoingLight = mix( vec3( 0.036, 0.034, 0.031 ), vec3( 0.017, 0.016, 0.015 ), cutIn - 9.0 );\n${CALM}`);
+      .replace('#include <opaque_fragment>', `${day ? 'outgoingLight += ( dayAt( cutP, cutN ) * DAYLIGHT + ( 1.0 - vWake ) * lampsAt( cutP, cutN ) ) * BRDF_Lambert( material.diffuseColor );\n' : ''}if ( cutIn > 8.0 ) outgoingLight = mix( vec3( 0.036, 0.034, 0.031 ), vec3( 0.017, 0.016, 0.015 ), cutIn - 9.0 );\n${CALM}`);
   };
+  if (day) { const was = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { was(sh, r); sh.fragmentShader = awake(sh.fragmentShader).replace('#include <common>', `#include <common>\n${WAKE_HEAD}`); }; }
   m.customProgramCacheKey = () => 'cutcap' + (day ? 'd' : ''); return m;
 }
 
@@ -247,6 +249,7 @@ ${SHADE_HEAD}`).replace('void main() {', `void main() {
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse += uLit * uBakeGain * BRDF_Lambert( material.diffuseColor );')
       .replace('#include <opaque_fragment>', `outgoingLight += dayAt( cutP, cutN ) * DAYLIGHT * BRDF_Lambert( material.diffuseColor );\nif ( hollow ) outgoingLight = ${HOLLOW};\n${CALM}`);
   };
+  { const was = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { was(sh, r); Object.assign(sh.uniforms, WAKE); sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying float vWake;\n${WAKE_GLSL}`).replace(worldOf, worldOf + '\nvWake = wakeAt( vCutW );'); sh.fragmentShader = awake(sh.fragmentShader).replace('#include <common>', `#include <common>\n${WAKE_HEAD}`); }; }
   m.customProgramCacheKey = () => 'cutface'; return m;
 }
 // the light on a part: the middle of what its corners have (every fourth corner is enough)

@@ -98,7 +98,8 @@ export function makeCharge({ THREE, held, face, screens = () => {} }) {
   const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3)); cg.setAttribute('color', new THREE.BufferAttribute(cc, 3)); cg.setIndex(ci); const clock = new THREE.Mesh(cg, held(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))); clock.name = 'countdown'; clock.renderOrder = 5;
   let said = ''; function say(words, hold) { const key = words + hold; if (key === said) return false; said = key; S.forEach((s, i) => { const on = s.word ? hold : s.place == null || face.lit(words.replace(/:/g, '')[s.place], s.seg), c = s.word ? face.colours.word : face.colours.clock; for (let q = 0; q < 4; q++) for (let j = 0; j < 3; j++) cc[i * 12 + q * 3 + j] = on ? c[j] : 0; }); cg.attributes.color.needsUpdate = true; return true; }
   say(HELD, true);
-  const E = { group: [glow, clock], glow, clock, done: 0, toGo: null, from: 0, light: 1, reading: HELD,
+  const E = { group: [glow, clock], glow, clock, say, done: 0, toGo: null, from: 0, light: 1, reading: HELD,
+    mute: false,                                            // (after the experiment the machine runs without a countdown: the clock and the screens are left as they are: lab.js crack)
     // (what glows in the gap, the bead and its arcs: how large. 1, or less where something else stands there: lab.js crack)
     bead(k) { u.uBead.value = k; },
     // how many seconds to the flash; null: held
@@ -107,10 +108,10 @@ export function makeCharge({ THREE, held, face, screens = () => {} }) {
     step(dt, time) {
       const want = doneAt(E.toGo), was = E.light; E.done = want >= E.done && E.toGo != null ? want : E.done + (want - E.done) * (1 - Math.exp(-dt / CHARGE.ease)); if (want === 0 && E.done < 0.004) E.done = 0;
       u.uDone.value = E.done; u.uT.value = time % 1000; const hum = 1 + 0.07 * Math.sin(time * 37) + 0.05 * Math.sin(time * 23.3); LIT.value.x = lightAt(E.done) * (E.done > 0 ? hum : 0); if (E.done === 0) LIT.value.x = 0; LIT.value.z = time;
-      E.light = 1 - (1 - CHARGE.dim) * E.done ** 1.5 * (1 + 0.12 * Math.sin(time * 37)); const r = readAt(E.toGo, E.from); if (r !== E.reading || (E.toGo == null) !== E.idle) { E.reading = r; E.idle = E.toGo == null; say(r, E.idle); if (E.toGo == null || E.toGo <= CHARGE.secs + 0.05) screens(r, E.idle, E.done); }
+      E.light = 1 - (1 - CHARGE.dim) * E.done ** 1.5 * (1 + 0.12 * Math.sin(time * 37)); const r = readAt(E.toGo, E.from); if (!E.mute && (r !== E.reading || (E.toGo == null) !== E.idle)) { E.reading = r; E.idle = E.toGo == null; say(r, E.idle); if (E.toGo == null || E.toGo <= CHARGE.secs + 0.05) screens(r, E.idle, E.done); }
       return Math.abs(was - E.light) > 1e-4;
     },
-    show({ machine, control, power }) { glow.visible = power && machine && E.done > 0; clock.visible = power && control; },
+    show({ machine, control }) { glow.visible = machine && E.done > 0; clock.visible = control; },
   };
   E.idle = true; return E;
 }

@@ -4,12 +4,12 @@
 //   joinCrates(S)      S: stations.js. It makes the kind 'crate', S.boxes() (each { b, box }: its building and its store), S.changed(crate), S.lit(crate), and S.crate, the hologram: open, shut, up
 //   in the save: b.data.box [[id, n], ...]
 import * as THREE from 'three';
-import { makeCrate } from '../../labs/holo-ui/inventory.js?v=7';
-import { Panel } from '../../labs/holo-ui/holo.js?v=4';
+import { makeCrate } from '../../labs/holo-ui/inventory.js?v=8';
+import { Panel } from '../../labs/holo-ui/holo.js?v=5';
 import { drawFrame, drawButton, INK } from '../../labs/holo-ui/frame.js?v=1';
-import { write } from '../../labs/holo-ui/type.js?v=2';
+import { write } from '../../labs/holo-ui/type.js?v=3';
 import { store, add, take as takeSlot, weight, count } from '../../labs/holo-ui/logic.js?v=7';
-import { ITEMS } from './goods.js?v=1';
+import { ITEMS } from './goods.js?v=2';
 import { KINDS } from './kinds.js?v=1';
 import { wants } from './stores.js?v=1';
 import { HOLDS, SLOTS, raw, boxOf, listOf, putAll, takeFor } from './batch.js?v=1';

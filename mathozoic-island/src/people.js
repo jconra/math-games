@@ -9,8 +9,8 @@ import { addMoves, setHold } from '../../pi-nebula/src/moves.js';
 import { handsAt, surfaceAhead } from '../../pi-nebula/src/atwork.js';
 import { offStep } from './follow.js?v=4';
 import { makeTurn, gait } from './steps.js?v=1';
-import { CAST, EVERYONE, FACE, recipeOf } from './cast.js?v=2';
-import { TABLE } from './chairs.js?v=1';
+import { CAST, EVERYONE, FACE, recipeOf } from './cast.js?v=3';
+import { TABLE } from './chairs.js?v=2';
 
 // (who they all are, by the chairs they sit on: cast.js)
 export const HEAD = 1.5, sat = (c) => FACE.sits[c.body === 'f' ? 'woman' : 'man'];                  // (how high eyes are over the feet, and over a chair's seat)

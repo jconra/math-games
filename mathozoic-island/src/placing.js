@@ -4,12 +4,12 @@
 //   const P = makePlacing(S)        S: stations.js        P.on: this page is open       P.held: the one being moved       P.lit(b): the pointer is on it
 //   base.js asks: P.tabs, P.page (its two panels), point, click, press, light, lay(W, H, plan), enter(), leave(), step(dt)
 import * as THREE from 'three';
-import { Panel } from '../../labs/holo-ui/holo.js?v=4';
+import { Panel } from '../../labs/holo-ui/holo.js?v=5';
 import { drawFrame, drawButton, drawTab, drawSlot, outline, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
-import { write, widthOf, wrap } from '../../labs/holo-ui/type.js?v=2';
-import { BUILD } from '../../labs/holo-ui/items.js?v=4';
+import { write, widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
+import { BUILD } from '../../labs/holo-ui/items.js?v=5';
 import { apart, headingOf } from '../../labs/dino/footprint.js?v=1';
-import { BUILDINGS } from './rules_things.js?v=1';
+import { BUILDINGS } from './rules_things.js?v=2';
 import { a as an, word } from './say.js?v=1';
 import { lightOf, footOn } from './glow.js?v=1';
 import { reason, snapped } from './spot.js?v=1';

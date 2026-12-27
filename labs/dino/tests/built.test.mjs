@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { canStand, corners, apart, overlap, solids, bars, off, plain, read, seatOf, toOwn, toWorld } from '../footprint.js?v=1';
 import { makeBuilt } from '../built.js?v=1';
-import { things, inside, step } from '../walk.js?v=3';
+import { things, inside, step } from '../walk.js?v=4';
 
 const none = () => ({ trunks: [], animals: [], boulders: [], pieces: [], fallen: [], bushes: [], fences: [], built: [] }), flat = { heightAt: () => 5, depthAt: () => 0, around: none, half: 200 }, bench = { id: 'b1', x: 10, z: 20, turn: 0, w: 2, d: 1, tall: 0.9 };
 test('a footprint turns in quarters about its middle', () => {

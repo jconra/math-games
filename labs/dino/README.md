@@ -172,7 +172,7 @@ Stones, sticks and vines lie on the ground, to be picked up: `makeIsland({ loose
 | `isle.take(id, { secs })` | takes it: it thins out over `secs` (0.35; 0: at once). Gives its shape and its place, as below, with `gone`, a promise. `null`: no such thing lies there |
 | `isle.loose.shape(id)` | the thing as it lies: `{ id, kind, size, at, pos, nor, idx, lines }`. `at` its middle in the world; `pos`, `nor`, `idx` its triangles and `lines` its edges (pairs of points), in metres round `at`, already turned and sloped as it lies: a wire figure is `LineSegments` of `lines` at `at` |
 | `isle.loose.glint = true` | a band of light runs over each thing near the eye every few seconds, each in its own time, and a spark stands over it, seen through grass |
-| `isle.loose.bar((x, z, r) => bool)` | tell it of what you build: nothing lies and nothing comes back where one of these says something stands (fences it knows by itself). What lay there before stays until you have gone. Gives a call that takes it away again |
+| `isle.loose.bar((x, z, r) => bool)` | tell it of what you build: nothing lies and nothing comes back where one of these says something stands (fences and `isle.build`'s buildings it knows by itself). What lay there before stays until you have gone. Gives a call that takes it away again |
 | `isle.loose.show(on)`, `.near(...)`, `.setThick(table)`, `.thick` | in or out of sight; the same list alone; how thick they lie, changed as it runs |
 
 ```js
@@ -187,19 +187,22 @@ if (h) { beam(h.lines, h.at); await h.gone; pack.add(h.kind); }
 
 ## Fences
 
-A wood fence, put up a piece at a time along a line of points. The posts stand exactly where the plan in light draws them (`labs/holo-ui/logic.js` `postsAlong`, the one sum). Until a piece is built nothing of it is drawn, and until a line is laid none of the code that draws fences is loaded.
+A fence, put up a piece at a time along a line of points. The posts stand exactly where the plan in light draws them (`labs/holo-ui/logic.js` `postsAlong`, the one sum). Until a piece is built nothing of it is drawn, and until a line is laid none of the code that draws fences is loaded.
 
 ```js
-const id = isle.fence.lay({ points: [[x, z], ...], closed: true, gates: [4], look: 'rails' });   // the line is known; nothing stands
-isle.fence.build(ids);  isle.fence.takeDown(ids);          // pieces go up and come down, any of them, in any order
+const id = isle.fence.lay({ points: [[x, z], ...], closed: true, gates: [[4, 2]], look: 'palisade' });   // a gate at bay 4, two bays wide (or 4 by itself: one); the line is known; nothing stands
+isle.fence.build(ids);  isle.fence.takeDown(ids);  isle.fence.remake(ids, 'stone');          // pieces go up and come down, any of them, in any order; or are made of something else where they stand
 isle.fence.open(pieceId, [me.x, me.z]);  isle.fence.shut(pieceId);     // a gate; it opens away from who stands there
 ```
 
 - **`plan(run)`**: what a line would make, nothing kept: `{ posts, pieces }`. **`run(id)`**: a laid one with its pieces, **`runs()`** the ids, **`forget(id)`** lets one go of which nothing stands
 - **A piece**: `id` (`'f1.12'`), `n` along the line, `a` and `b` (the feet of its two posts, `[x, y, z]`), `gate`, `built`, `open`, and `ok`, `why`, `ids`: whether it can stand there; what is against it (`'water'` over the knee, `'cliff'`, `'tree'`, `'boulder'`, `'lab'`, `'edge'`); and the trees and boulders in its way, named as `near()` names them, for the game to have cleared with `fell` and `split`. `build` builds what it is told: whether a piece that is not `ok` may be asked for is the game's rule
 - **What stands in the way of a person**: `near(x, z, r).fences`; hand it on, `things({ ...near, fences })` in `walk.js`. An open gate is its two posts and its leaf, where the leaf is drawn
+- **Its looks** (`fence.js` `LOOKS`): `palisade`, a wall of whole logs cut to points, nine to a piece, what a fence is when nobody says; `stone`, big stones laid dry with a tall one stood on end where two pieces meet (`stonework.js`, by the Stone Lab's `stonewall.js`, made when `prepare('stone')` or a plan first asks; `WAYS` there are three ways to lay them, `way(w)` or `?stones=` changes it); `rails` and `wattle`, the first two, for old saves and this lab. All of them go into the same two meshes
+- **Nothing grows where it stands**, nor in a gateway: ferns, bushes and grass sink as a piece is set down on them (`plants.keepOff`), a stump there stays a stump (`felled.held`); the ground is planted again once the fence is gone and you are far off
+- **A gate and who is in it**: `bodies = (piece) => [[x, z, r], ...]`, set by a page, stops a leaf before anybody; `inWay(id, to, x, z, r)` says whether they are
 - **The animals** are kept out by the simulation itself (`labs/ecosystem-rt/fence.js`): they walk along it, their way-finding goes round it and through what is open. `STOPS` there says whom a wood fence stops: everybody on foot. Fliers go over
-- **An animal inside a ring as it closes** stays inside, and lives as long as there is water and food in there. An open gate lets out who fits through it: small animals and the middling ones; the big ones need two pieces out
+- **An animal inside a ring as it closes** stays inside, and lives as long as there is water and food in there. An open gate two pieces wide lets everybody out; one a single piece wide only the small and the middling
 - **Saved** with everything else by `isle.saved()`; a save from before there were fences opens as ever, and one without a fence says nothing of fences
 - **Stand-ins**, each in one place: which look when nobody says, and how high each is (`fence.js` `LOOK`, `LOOKS`); a gate's width (`GATE`); where a piece cannot stand (`GROUND`); whom it stops (`STOPS`)
 - **Its two dials** are `BUILT` in `dials.js`: `fenceFine` (how much rope, bark and roundness close by) and `fenceFull` (how far off a fence is drawn so). They stand apart from `DIALS` because every entry there must be in the game's own table: a game that builds fences hands these two to its governor as well
