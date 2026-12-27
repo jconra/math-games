@@ -1,6 +1,6 @@
 // The governor's tables for the game (src/quality.js): every dial of the three labs in them once, all let go at potato, and when the scenery may
 // change. The patches the game plays are there, and every file is asked for with the number its own lab gives it (tools/tags.mjs).
-import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'fs';
+import { STATIONS } from '../src/rules_stations.js?v=1'; import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'fs';
 import { DIALS, ORDER, TABLES, FAST, HIDDEN, sceneOf, setDials, K } from '../src/quality.js';
 import { DIALS as ISLAND } from '../../labs/dino/dials.js?v=7'; import { DIALS as LAB } from '../../labs/wormhole/dials.js?v=3'; import { DIALS as HOLO } from '../../labs/holo-ui/dials.js?v=2';
 import { SOUNDS, UNDERFOOT, heardTree, heardStone } from '../src/sounds.js'; import { PATCH_PRESETS, clipsOf } from '../../labs/dino/audio/patch.js?v=9';
@@ -30,9 +30,10 @@ test('every lab\'s file is asked for with its own lab\'s number, and every file 
 test('what is asked for by name is there; and the slides, the stations, your animals and the way home ask for their own sounds', () => {
   const dir = new URL('../src/', import.meta.url), read = (f) => readFileSync(new URL(f, dir), 'utf8').replace(/^\s*\/\/.*$/gm, '');
   for (const f of readdirSync(dir)) if (f.endsWith('.js') && f !== 'sounds.js') for (const m of read(f).matchAll(/sounds\??\.(?:play\(|keep(?:\?\.)?\([^,']*(?:'[^']*')?[^,']*, )'([^']+)'/g)) assert.ok(SOUNDS[m[1]], `${f}: ${m[1]}`);
-  const asks = { 'picking.js': ['looks over', 'tick'], 'start.js': ['white rises'], 'placing.js': ['light set'], 'works.js': ['still drips'], 'tame.js': ['berries taken', 'nose stroked'], 'mount.js': ['mounts', 'riding'], 'home.js': ['tear hums', 'tear shuts'], 'homegifts.js': ['bell', 'ball'], 'homeroom.js': ['chair', 'claps'], 'incubator.js': ['incubator hums'], 'babies.js': ['little feet'], 'hatch.js': ['shakes itself'], 'miner.js': ['drill grinds', 'robot steps', 'ore in box'] };
+  const asks = { 'picking.js': ['looks over', 'tick'], 'start.js': ['white rises'], 'placing.js': ['light set'], 'works.js': ['still drips'], 'tame.js': ['berries taken', 'nose stroked'], 'mount.js': ['mounts', 'riding'], 'home.js': ['tear hums', 'tear shuts'], 'homegifts.js': ['bell', 'ball'], 'homeroom.js': ['chair', 'claps'], 'incubator.js': ['incubator hums'], 'babies.js': ['little feet'], 'hatch.js': ['shakes itself'], 'miner.js': ['drill grinds', 'robot steps', 'ore in box'], 'sawmill.js': ['sawmill stroke', 'board falls'], 'station.js': ['circular saw'] };
   for (const [f, names] of Object.entries(asks)) for (const n of names) assert.ok(SOUNDS[n] && read(f).includes(`'${n}'`), `${f}: ${n}`);
   for (const n of ['friendly', 'adventure', 'scary']) assert.ok(SOUNDS['risk ' + n], n); assert.ok(read('start.js').includes("'risk '"));
+  assert.equal(STATIONS.bench.cord, 2.3, 'the circular saw is one sound, made as long as its cut: another length asks for another sound');
 });
 test('no browser speech, no second player of sounds, and nobody named', () => {
   const dir = new URL('../src/', import.meta.url); for (const f of readdirSync(dir)) { const s = readFileSync(new URL(f, dir), 'utf8'); assert.ok(!/speechSynthesis|SpeechSynthesisUtterance|createOscillator/.test(s), f); if (f !== 'sounds.js') assert.ok(!/AudioContext|patch\.js/.test(s), f); assert.ok(!/pi-nebula\/src\/(sound|footsteps)\.js['"]/.test(s.replace(/\/\/.*$/gm, '')), f); }
