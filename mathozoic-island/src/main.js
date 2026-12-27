@@ -37,7 +37,7 @@ import { makeSlope } from './slope.js?v=1';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { makePeople, turnTo } from './people.js?v=12';
 import { makeView, VIEW } from './view.js?v=5'; import { CAM } from '../../pi-nebula/src/chase.js'; import { makeTalkView, headingFor } from './talkview.js?v=1';
-import { makeSigns } from './signs.js?v=8';
+import { makeSigns } from './signs.js?v=9';
 import { makeSounds, throughDoor } from './sounds.js?v=15';
 import { makeFeet, surfaceOf } from './feet.js?v=4';
 import { partOf, makeShade, ghost } from './light.js?v=3';

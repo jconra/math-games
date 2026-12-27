@@ -5,7 +5,7 @@
 //   J.comes(dt, { gift, t, secs, from, to })  the parcel out of the crack      J.give(gift, fresh)  it stands in the world from now on      J.step(dt, step), J.draw(renderer)
 import * as THREE from 'three';
 import { count, take as takeOut, ITEMS } from '../../labs/holo-ui/logic.js?v=9';
-import { Panel } from '../../labs/holo-ui/holo.js?v=6';
+import { Panel } from '../../labs/holo-ui/holo.js?v=7';
 import { drawFrame, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { HOME } from './rules_home.js?v=6';

@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { solidMaterial, toolModel, PX } from './items.js?v=6';
-import { HU, LIGHT } from './holo.js?v=6';
+import { HU, LIGHT } from './holo.js?v=7';
 import { hisTool, whenHis } from './histools.js?v=2';
 
 // (the game's maker's own model of it where there is one and it has come, histools.js; one held before that changes as it comes)

@@ -19,7 +19,7 @@ import { HOME } from './rules_home.js?v=6';
 import { WAY } from './quality.js?v=16';
 import { welcome, sideOf, across as mayCross } from './homeplain.js?v=6';
 import { makeFill, makeFilm, makeShell } from './homelight.js?v=6';
-import { Panel } from '../../labs/holo-ui/holo.js?v=6';
+import { Panel } from '../../labs/holo-ui/holo.js?v=7';
 import { drawFrame } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 

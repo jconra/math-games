@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lowOf, lowWords, packLow, hang, SMALL, THUMB, EDGE } from '../../labs/holo-ui/low.js?v=1';
 import { widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
-import { places, tellPlaces, lay } from '../src/setplaces.js?v=2';
+import { places, tellPlaces, lay } from '../src/setplaces.js?v=3';
 import { SENDS } from '../src/tellus.js';
 
 const SIDE = [[915, 412], [915, 340], [851, 393], [932, 430], [844, 390], [800, 360], [740, 360], [667, 375], [1180, 500]];

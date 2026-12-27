@@ -11,7 +11,7 @@
 //     in; then: a word said after "+4 wood" (why the rest stayed). B.onWay: what is still in the air, [{ id, n }]; B.flash(word)
 //   Used by this lab and by the game (mathozoic-island/). A: scene, hud, hudCam, W, H, inv, on.bar, changed(), film
 import * as THREE from 'three';
-import { Panel, HU, LIGHT, HASH } from './holo.js?v=6';
+import { Panel, HU, LIGHT, HASH } from './holo.js?v=7';
 import { drawFrame, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=3';
 import { drawStore, segsOf } from './inventory.js?v=12';
