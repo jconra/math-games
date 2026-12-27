@@ -28,12 +28,12 @@ const FINE = [
   { sides: 8, rings: 3, rope: 12, across: 3, ends: true, rods: 17 },
   { sides: 11, rings: 4, rope: 16, across: 3, ends: true, rods: 20 },
 ], PLAIN = { sides: 5, rings: 1, rope: 0, across: 0, ends: false, rods: 0 };
-const DEEP = 0.55, FAR_CAP = [340, 780], NEAR_CAP = [[1000, 3900], [1480, 5700], [2100, 8400]], AHEAD = 3, A_FRAME = 2, DROP = 0.42, UP_SECS = 1.35, DOWN_SECS = 0.7;
+const DEEP = 0.55, FAR_CAP = [340, 780], NEAR_CAP = [[1400, 3900], [1480, 5700], [2100, 8400]], AHEAD = 3, A_FRAME = 2, DROP = 0.42, UP_SECS = 1.35, DOWN_SECS = 0.7;
 // the woods: the island's own trunks (kinds.js WOOD), young ones, their bark a little lighter: [strip, dark, light, how many times the strip goes round: a thin log's plates are small]
 const WOODS = [['smooth', '#3a332a', '#7f735f', 1], ['smooth', '#3d392f', '#8b8069', 1], ['plates', '#2b221a', '#6b5743', 2], ['smooth', '#2f2920', '#695c49', 1], ['plates', '#33291e', '#7c6850', 2]].map(([s, a, b, m]) => [barkIndex(s), hex(a), hex(b), m]);
 const PALE = [hex('#7a5a42'), hex('#b8966a')], GREYED = hex('#8f8a7e'), RODS = [['#463a29', '#83704f'], ['#3b3425', '#71674a'], ['#4d3e2c', '#8f785a'], ['#37321f', '#66643f'], ['#443a30', '#867864']].map(([a, b]) => [barkIndex('smooth'), hex(a), hex(b), 1]), ROPE = [hex('#54452f'), hex('#a68f66')];
 function hex(h) { return [1, 3, 5].map((o) => parseInt(h.slice(o, o + 2), 16)); }
-const BARK = 0, SAWN = 1, CORD = 2, HEWN = 3, WOVEN = 4;
+const BARK = 0, SAWN = 1, CORD = 2, HEWN = 3, WOVEN = 4, STONE = 5, BIG = 0.62;          // (STONE: stonework.js lays it; BIG: how big a stone is, metres)
 const hash = (a, b) => { let h = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const mix = (a, b, t) => a + (b - a) * t, norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
@@ -124,6 +124,11 @@ const LOOK = {
     const s = seedOf(p, 7), r = 0.05, w = R, y = up + (p.n % 2 ? 0.055 : -0.055), at = (d) => [p.a[0] + t[0] * d + N[0] * (w + r + 0.012), gy(d) + y, p.a[1] + t[2] * d + N[2] * (w + r + 0.012)]; Y.wait = LOGS.pole; Y.wear(woodFor(s), lightOf(s)); Y.log(at(-0.16), at(l + 0.16), r, r * 0.9, q, s, { ends: [q.ends, q.ends], foot, bow: 0.004 });
     for (const [i, k] of [[0, 0.02], [1, 0.36], [2, 0.68]]) { const d = l * k + 0.02; Y.lash([p.a[0] + t[0] * d, gy(d) + y, p.a[1] + t[2] * d], t, N, w * 0.96, r, q, foot, LOGS.rope + 0.1 * i); }
   },
+  // big stones laid dry, course on course, wider at the foot, with a taller one stood on end where two pieces meet (stonework.js; until that is there, nothing)
+  stone(B) {
+    if (!B.stones) return; const { piece: p } = B, { t } = frameOf(p), corner = (o) => { if (!o) return false; const f = frameOf(o).t; return Math.abs(f[0] * t[0] + f[2] * t[2]) < 0.94; };
+    own(B, (at, s, e) => B.stones.standing(B, at, s, corner(B.sides[e]) ? { hx: 0.42, hz: 0.42 } : {})); B.stones.wall(B, B.ends);
+  },
   // thin branches woven in and out of stakes, row on row
   wattle(B) {
     const { Y, q, piece: p } = B, { l, t, n } = frameOf(p), foot = footOf(B), tall = LOOKS.wattle.tall, m = Math.max(2, Math.round(l / 0.4)), g = Array.from({ length: m + 1 }, (_, j) => B.g(p.a[0] + t[0] * l * j / m, p.a[1] + t[2] * l * j / m));
@@ -153,7 +158,7 @@ function weave(B, m, high, low, at, n, wait, pad) {
 // the middle, the second hung on the second post. It is laid in two halves, a post and its leaf each (B.half 0 or 1), each in a place of its own in the mesh, for both would not go into one
 function gate(B) {
   const { Y, q, piece: p } = B, look = LOOKS[B.look].gate || B.look, tall = LOOKS[look].tall, foot = footOf(B), { l: whole } = frameOf(p), rp = postOf(p), two = p.bays > 1, h = two ? B.half : 0, A = h ? p.b : p.a, l = two ? whole / 2 : whole, turned = h ? -B.turn : B.turn, side = h ? -1 : 1;
-  if (LOOKS[B.look].tier === 'wood') own(B, (at, s, e) => { if (!two || e === h) post(B, at, s, rp, tall + 0.34 + 0.06 * hash(s, 3), look === 'rails' ? 0 : 0.24); });
+  own(B, (at, s, e) => { if (two && e !== h) return; if (LOOKS[B.look].tier === 'wood') post(B, at, s, rp, tall + 0.34 + 0.06 * hash(s, 3), look === 'rails' ? 0 : 0.24); else if (B.stones) B.stones.standing(B, at, s, { hx: 0.25, hz: 0.29, tall: tall + 0.3 }); });
   const c = Math.cos(turned), s = Math.sin(turned), f = frameOf(p).t.map((v) => v * side), t = [f[0] * c - f[2] * s, 0, f[0] * s + f[2] * c], n = [-t[2] * side, 0, t[0] * side], from = rp + 0.05, to = two ? l - 0.015 : l - rp - 0.05, long = to - from, ga = B.g(...A), end = [A[0] + t[0] * l, A[1] + t[2] * l], gb = Math.max(B.g(...end), ga - 0.5), clear = 0.09, at = (d, y, off = 0) => [A[0] + t[0] * d + n[0] * off, mix(ga, gb, d / l) + y, A[1] + t[2] * d + n[2] * off], S = (k) => seedOf(p, 900 + h * 60 + k);
   const bar = (a, b, r, k, wait, pt = 0) => { Y.wait = wait; Y.wear(woodFor(S(k)), lightOf(S(k))); Y.log(a, b, r, r * 0.9, q, S(k), { ends: [q.ends, q.ends || !!pt], foot, bow: 0.004, point: pt }); };
   if (look === 'palisade') {
@@ -215,6 +220,14 @@ vec3 fenceColour() {
     float a = (vFU.x + 1.0) * 1.5, t = fract(a), n = floor(a), full = sqrt(max(0.0, 1.0 - (2.0 * t - 1.0) * (2.0 * t - 1.0))), px = fwidth(a), tw = fract(vFU.y / 0.021 + t * 0.9 + n * 0.37), fade = 1.0 - smoothstep(0.25, 0.7, fwidth(vFU.y / 0.021)); col = mix(vFA, vFB, 0.35 + 0.65 * full) * mix(1.0, 0.3 + 0.7 * full, 1.0 - smoothstep(0.3, 0.9, px)) * (1.0 - 0.45 * fade * smoothstep(0.6, 0.95, tw)) * (0.8 + 0.4 * fN(vec2(vFU.y * 60.0, n * 7.0)));
   } else if (kind < 3.5) {          // hewn with an axe: long pale grain, a chop's edge across it here and there
     vec2 q = vec2(vFU.x * 0.6, vFU.y); float g = fN(vec2(q.x * 26.0 + vFU.w * 90.0, q.y * 7.0)), h = fN(vec2(q.x * 3.0, q.y * 24.0 + vFU.w * 50.0)); col = mix(vFA, vFB, 0.45 + 0.55 * g) * (0.9 + 0.22 * smoothstep(0.4, 0.75, h)); col *= mix(1.0, 0.8, smoothstep(0.75, 1.0, abs(vFU.x)));
+  } else if (kind > 4.5) {          // stone: worn limestone, a bed or two in it, lichen in huddles, its edges dark where the next one lies on it. Its height, for the light on it, out of the same grain
+    vec2 q = vFU.xy, w = q * vec2(1.0, 1.25); float a = fN(w * 3.1), b = fN(w * 9.0 + 4.0), c = fN(w * 34.0 + 9.0), wide = max(fwidth(q.x), fwidth(q.y)), fine = 1.0 - smoothstep(0.012, 0.05, wide), bed = smoothstep(0.78, 1.0, abs(sin((q.y * 11.0 + 1.7 * a + 0.5 * b) * 3.14159))) * smoothstep(0.4, 0.75, fN(w * 1.7 + 21.0));
+    col = vFA * (0.78 + 0.32 * a + 0.16 * b + 0.2 * (c - 0.5) * fine); col *= 1.0 - 0.22 * bed; col = mix(col, col * vec3(1.16, 0.98, 0.76), 0.55 * smoothstep(0.6, 0.85, fN(w * 2.3 + 33.0)));
+    float li = smoothstep(0.62, 0.8, fN(w * 1.9 + 51.0)) * smoothstep(0.5, 0.62, fN(w * 21.0 + 3.0) * 0.8 + 0.2 * b); col = mix(col, mix(vec3(0.33, 0.35, 0.27), vec3(0.42, 0.34, 0.16), step(0.86, fN(w * 1.1 + 70.0))), 0.5 * li);
+    float band = max(min(0.045, 0.6 * vFK.y / 200.0), 0.004), e = 1.0 - clamp(vFU.w / band, 0.0, 1.0); col *= 1.0 - 0.45 * e * e; col = mix(col, col * vec3(0.72, 0.86, 0.6), 0.6 * (1.0 - smoothstep(0.1, 0.9, vFU.z + 0.5 * a)));
+#if FENCE_TIER > 0
+    float high = (0.55 * b + 0.3 * c * fine + 0.35 * a - 0.3 * bed) * 0.016 * (1.0 - smoothstep(4.0, 22.0, distance(vFW, fEyeF))); fRelief = vec2(dFdx(high), dFdy(high));
+#endif
   } else {          // woven, far off
     float y = vFU.y, row = floor(y), t = fract(y), w = 1.0 - smoothstep(0.35, 0.9, fwidth(y)), s = sin((vFU.x + mod(row, 2.0)) * 3.14159 + 1.5708), full = sqrt(max(0.0, 1.0 - (2.0 * t - 1.0) * (2.0 * t - 1.0))); col = mix(vFA, vFB, 0.3 + 0.55 * fH(vec2(row, floor(vFW.x + vFW.z)))) * mix(0.62, (0.3 + 0.7 * full) * (0.72 + 0.28 * s), w);
   }
@@ -266,6 +279,9 @@ export function makeFencework({ L, land, group, flora, fine = 1, full = 26, grou
   const lit = (near) => { const m = dress(new THREE.MeshLambertMaterial(), { ...U, fNear: { value: near } }, { tier: () => T }); m.userData.program = 'fence'; land.water.seen(m); return m; }, mats = [lit(1), lit(0)], deep = dress(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), { ...U, fNear: { value: 0 } }, { depth: true });
   const near = new Pool('fence near', mats[0], NEAR_CAP[fine], holder), far = new Pool('fence far', mats[1], FAR_CAP, holder), Y = new Lay(), recs = new Map(), moving = new Set();
   near.set = (m) => { m.receiveShadow = true; m.userData.look = 'fence'; }; far.set = (m) => { m.receiveShadow = m.castShadow = true; m.customDepthMaterial = deep; m.userData.look = 'fence'; };
+  // (the walls of stone, made when one is first planned or stands: until they are there a piece of one is known and nothing of it is drawn)
+  let stones = null, making = null; const idle = () => new Promise((ok) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(ok, { timeout: 120 }) : setTimeout(ok, 0)));
+  const quarry = () => (making ||= import('./stonework.js?v=1').then((m) => m.makeStones({ size: BIG, breathe: idle })).then((s) => { stones = s; for (const [p, r] of recs) if (r.look === 'stone') draw(p); }));
   function setGround(t) { Yg = (GROUND_STEPS[t] || GROUND_STEPS.normal).map((s) => drawnHeight(L, s[1])); } setGround(ground);
   // (one piece laid out: its own things by its own moment, a post it shares by the first of the two)
   function lay(p, q, half = 0) {
@@ -275,7 +291,7 @@ export function makeFencework({ L, land, group, flora, fine = 1, full = 26, grou
     const alive = (o) => o && o.born > 0, g = (o) => alive(o) && o.p.gate; let at0 = r.born, at1 = r.born;
     if (p.gate) { if (g(a)) at0 = null; if (r.born < 0 && g(b)) at1 = null; }
     else { if (g(a) ? a.set : r.born < 0 && alive(a)) at0 = null; else if (alive(a) && !g(a)) at0 = Math.min(at0, a.born); if (g(b) ? b.set : alive(b)) at1 = null; }
-    const near4 = new Map(), G = (x, z) => { const k = Math.round(x * 8) * 100003 + Math.round(z * 8); let h = near4.get(k); if (h === undefined) near4.set(k, h = Yg[0](Math.round(x * 8) / 8, Math.round(z * 8) / 8)); return h; }, B = { Y, q, g: G, piece: p, own: [at0, at1], born: r.born, turn: r.turn, look: r.look, half };
+    const near4 = new Map(), G = (x, z) => { const k = Math.round(x * 8) * 100003 + Math.round(z * 8); let h = near4.get(k); if (h === undefined) near4.set(k, h = Yg[0](Math.round(x * 8) / 8, Math.round(z * 8) / 8)); return h; }, B = { Y, q, g: G, piece: p, own: [at0, at1], born: r.born, turn: r.turn, look: r.look, half, stones, sides: [run.closed ? run.pieces[(p.n - 1 + n) % n] : run.pieces[p.n - 1], run.closed ? run.pieces[(p.n + 1) % n] : run.pieces[p.n + 1]].map((o) => (o === p ? null : o)), ends: [a, b].map((o) => !alive(o) || !!o.p.gate) };
     if (p.gate) gate(B); else LOOK[r.look](B);
     for (let i = 0; i < Y.n; i++) { const x = Y.P[i * 3], z = Y.P[i * 3 + 2]; if (!i || i % 5 === 0) { let was = Yg[0](x, z); for (let k = 0; k < 3; k++) { const h = k + 1 < Yg.length ? Yg[k + 1](x, z) : was; seatNow[k] = h - was; was = h; } } Y.S.set(seatNow, i * 3); }
     return Y;
@@ -283,7 +299,7 @@ export function makeFencework({ L, land, group, flora, fine = 1, full = 26, grou
   const seatNow = [0, 0, 0], beside = (p) => { const L2 = p.run.pieces, n = L2.length, out = []; for (const d of [-1, 1]) { const o = p.run.closed ? L2[(p.n + d + n) % n] : L2[p.n + d]; if (o && o !== p && recs.has(o)) out.push(o); } return out; };
   // (a wide gate's second half has a place of its own: its key there is this twin of the piece)
   const twin = (p) => (p.gate && p.bays > 1 ? (p.twin ||= { p }) : null), putIn = (pool, p, q) => { pool.put(p, lay(p, q)); const o = twin(p); if (o) pool.put(o, lay(p, q, 1)); }, dropFrom = (pool, p) => { pool.drop(p); if (p.twin) pool.drop(p.twin); };
-  function draw(p) { putIn(far, p, PLAIN); if (near.used.has(p)) putIn(near, p, FINE[fine]); }
+  function draw(p) { if (recs.get(p).look === 'stone' && !stones) quarry(); putIn(far, p, PLAIN); if (near.used.has(p)) putIn(near, p, FINE[fine]); }
   const W = {
     holder, U, get busy() { return moving.size > 0; }, get size() { return recs.size; }, get clock() { return clock; }, recs,
     stand(p, { secs = UP_SECS } = {}) { const was = recs.get(p); if (was && was.born > 0) return; recs.set(p, { p, look: lookOf(p), born: secs > 0 ? clock : 0.001, turn: turnOf(p), v: 0, done: 0, set: !(secs > 0) }); if (secs > 0) moving.add(p); draw(p); for (const o of beside(p)) draw(o); },
@@ -310,6 +326,8 @@ export function makeFencework({ L, land, group, flora, fine = 1, full = 26, grou
       if (want.length) { want.sort((a, b) => a[0] - b[0]); for (const [d, p] of want) { if (left-- <= 0 && (most !== undefined || d > R)) break; putIn(near, p, FINE[fine]); laid++; } }
       near.send(); far.send(); for (const q of [near, far]) if (q.mesh) q.mesh.visible = on && q.used.size > 0; return want.length - laid;
     },
+    // (what a look needs made before it can be drawn: asked for as soon as somebody plans one)
+    prepare: (look) => (look === 'stone' ? quarry() : Promise.resolve()),
     // the dials: how fine, how far in full
     setFine(k) { k = Math.max(0, Math.min(FINE.length - 1, k)); if (k === fine) return; fine = k; const L2 = [...near.used.keys()].filter((p) => recs.has(p)); near.empty(); near.v = NEAR_CAP[fine][0]; near.k = NEAR_CAP[fine][1]; for (const p of L2) putIn(near, p, FINE[fine]); },
     setFull(m) { U.fBand.value.set(m * 0.72, m); eyeWas = null; },

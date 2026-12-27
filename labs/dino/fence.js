@@ -25,7 +25,7 @@ export const LOOKS = {
   rails: { tier: 'wood', name: 'Posts and three rails', tall: 1.25, half: 0.12 },
   palisade: { tier: 'wood', name: 'Pointed logs', tall: 2.3, half: 0.16 },
   wattle: { tier: 'wood', name: 'Woven branches', tall: 1.5, half: 0.09 },
-  stone: { tier: 'stone', name: 'Big stones', tall: 2.0, half: 0.36, gate: 'palisade' },
+  stone: { tier: 'stone', name: 'Big stones', tall: 2.0, half: 0.36, post: 0.27, gate: 'palisade' },
 };
 export const lookOf = (p) => p.look || p.run.look;
 //   LOGS: when a piece of a wall of logs goes up: its first log, the last, its pole, the rope round that, seconds after the piece was asked for (a log is down `lands` after its own moment); how thick
@@ -45,7 +45,7 @@ export function railsFor(tall) {
 //   GATE: DECIDED 2026-12-26 ("B: two pieces wide: a Triceratops can walk through"): how many bays a new gate takes, and the least it may be from post to post for that, metres (the biggest
 //   animals are 2.5 m wide to the way-finder, labs/ecosystem-rt/world.js CLS); wide: how far a leaf swings, radians; secs: about how long that takes
 export const GATE = { post: 0.13, stout: 0.17, leaf: 0.05, wide: 1.62, secs: 1.1, bays: 2, least: 3 };
-export const postOf = (p) => (p.bays > 1 ? GATE.stout : GATE.post);          // (how thick its two posts are, to a side: a wide one's carry more)
+export const postOf = (p) => LOOKS[lookOf(p)]?.post || (p.bays > 1 ? GATE.stout : GATE.post);          // (how thick its two posts are, to a side: a wide one's carry more)
 //   GROUND: where a piece cannot stand: water over the knee; ground that rises more than this for each metre along (a cliff: steeper than a person
 //   climbs, mathozoic-island/src/stops.js OUT.steep); how near the lab's wall its middle line may come, however thick it is (a wall of stones ends IN that wall); and how far clear of a trunk or a boulder its middle line must be, on top of its own half thickness
 export const GROUND = { knee: 0.5, steep: 1.15, clear: 0.05, lab: 0.15 };
@@ -134,9 +134,11 @@ export function solids(p, turn = turnOf(p)) {
   const [ax, az] = p.a, [bx, bz] = p.b, h = LOOKS[lookOf(p)].half; if (!p.gate || !p.open) return [[p.id, ax, az, bx, bz, p.gate ? postOf(p) : h, false]];
   return [[p.id + 'a', ax, az, ax, az, postOf(p), false], [p.id + 'b', bx, bz, bx, bz, postOf(p), false], ...leavesOf(p, turn).map(([q, e], i) => [p.id + (i ? 'm' : 'l'), ...q, ...e, GATE.leaf, false]), [p.id, ax, az, bx, bz, 0, true]];
 }
-// for someone on foot (walk.js things): rounded bars, with the height of their tops. top(x, z): the ground's height
+// for someone on foot (walk.js things): rounded bars, with the height of their tops. ground(x, z): the ground's height. wall: nobody sees over it, and so neither does the view behind you (it stays on your
+// side of it: mathozoic-island/src/behind.js pastFence)
+const SIGHT = 1.6;
 export function bars(p, ground, turn = turnOf(p)) {
-  const L = LOOKS[lookOf(p)], bar = (a, b, r, more) => { const dx = b[0] - a[0], dz = b[1] - a[1], half = Math.hypot(dx, dz) / 2; return { id: p.id, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, r, heading: Math.atan2(dx, dz), half, top: Math.max(ground(a[0], a[1]), ground(b[0], b[1])) + L.tall, ...more }; };
+  const L = LOOKS[lookOf(p)], wall = L.tall > SIGHT, bar = (a, b, r, more) => { const dx = b[0] - a[0], dz = b[1] - a[1], half = Math.hypot(dx, dz) / 2; return { id: p.id, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, r, heading: Math.atan2(dx, dz), half, top: Math.max(ground(a[0], a[1]), ground(b[0], b[1])) + L.tall, ...(wall ? { wall } : {}), ...more }; };
   if (!p.gate) return [bar(p.a, p.b, L.half)]; const g = { gate: true, open: p.open !== 0 }; if (!turn) return [bar(p.a, p.b, postOf(p), g)];
   return [bar(p.a, p.a, postOf(p), g), bar(p.b, p.b, postOf(p), g), ...leavesOf(p, turn).map(([q, e]) => bar(q, e, GATE.leaf, g))];
 }

@@ -13,12 +13,13 @@
 //   remake(ids, look)   those pieces are of another look from now on: one that stands is made over where it stands (a wall of logs one of stones), one that does not goes up so
 //   leaves(id)   how far a gate's leaves have swung this moment, radians (0 shut)        inWay(id, to, x, z, r)   is someone there in the way of its leaves, going from where they are to `to`
 //                (0 shut, 1 or -1 open)        bodies = (piece) => [[x, z, r], ...]   whom a moving leaf stops before (a page sets it; left out: nobody)
+//   prepare(look)   it is about to be planned or built: what its drawing needs is made ready
 //   looks, look  what a fence can be made of, and the one it is when nobody says (fence.js LOOK)
 // It builds what it is told: whether a piece that cannot stand may be asked for is the page's own rule.
 import { LOOK, LOOKS, GATE, lookOf, piecesOf, canStand, makeFences, solids, bars, turnOf, sweeps } from './fence.js?v=2';
 import { BUILT, on as onDial } from './dials.js?v=5';
 
-export function makeFencing({ L, saved = null, clearing = null, near, heightAt, waterDepthAt, post, draw, onTrouble = () => {} }) {
+export function makeFencing({ L, saved = null, clearing = null, near, heightAt, waterDepthAt, post, draw, bare = null, onTrouble = () => {} }) {
   const F = makeFences({ saved }), told = new Map(), offs = []; let W = null, coming = null, running = false, built = [];
   // what is in the way of a piece: what stands there now; a tree lying felled counts as a row of rounds along it. A stump, and the young tree that grows
   // out of it, can be taken away by nobody: told apart, and in the way of nothing
@@ -26,6 +27,9 @@ export function makeFencing({ L, saved = null, clearing = null, near, heightAt, 
     return { trunks: [...n.trunks.filter((t) => !t.young), ...n.fallen.flatMap(along)], boulders: [...n.boulders, ...n.pieces.map((p) => ({ ...p, id: p.of || p.id }))], stumps: n.stumps }; };
   const land = { heightAt, depthAt: waterDepthAt, lab: clearing && { x: clearing.x, z: clearing.z, r: clearing.r }, half: L.world / 2 - 2, around };
   const up = ([x, z]) => [x, heightAt(x, z), z], told1 = (p, look) => ({ id: p.id || null, n: p.n, bay: p.bay, bays: p.bays, a: up(p.a), b: up(p.b), gate: p.gate, look: p.look || look, built: !!p.built, open: !!p.open, ...canStand(p, land, p.look || look) });
+  // NOTHING GROWS WHERE IT STANDS: the strips of ground it covers, [ax, az, bx, bz, r], a gateway's as wide as its leaves swing (bare: island.js hands them to the plants); and is a spot one of those (covers)
+  const strip = (p) => [...p.a, ...p.b, p.gate ? GATE.wide : LOOKS[lookOf(p)].half + 0.25], off = ([ax, az, bx, bz, r], x, z) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * t, z - az - dz * t) - r; };
+  let bared = null; const clears = (atOnce = false) => { if (bare && bared !== built) { bared = built; bare(built.map(strip), atOnce); } };
   function refresh() { built = []; for (const r of F.runs.values()) for (const p of r.pieces) if (p.built) built.push(p); }
   // THE RUN IS TOLD what changed since it was last told: only once it has begun; what stands as it begins goes with its settings (S.world.fence)
   function tell() {
@@ -34,13 +38,14 @@ export function makeFencing({ L, saved = null, clearing = null, near, heightAt, 
   }
   // THE DRAWING, made when the first run is laid, so its shaders are ready before the first piece stands. As a saved island loads, a piece at a time with a breath between (`breathe`, `eye`:
   // island.js), then whatever was built or taken down meanwhile
+  const prepare = (look) => { if (LOOKS[look]?.tier === 'stone') begin().then(() => W && W.prepare(look)).catch((e) => onTrouble('The stone wall could not be made: ' + (e.message || e))); };
   const begin = ({ breathe = null, eye = null } = {}) => (coming ||= (async () => {
-    const w = await draw(); if (breathe) { for (const p of [...built]) { w.stand(p, { secs: 0 }); await breathe(); } if (eye) while (w.update(0, eye, 1) > 0) await breathe(); }
+    const w = await draw(); if (built.some((p) => lookOf(p) === 'stone')) await w.prepare('stone'); if (breathe) { for (const p of [...built]) { w.stand(p, { secs: 0 }); await breathe(); } if (eye) while (w.update(0, eye, 1) > 0) await breathe(); }
     for (const p of built) w.stand(p, { secs: 0 }); for (const p of [...w.recs.keys()]) if (!p.built) w.fall(p); W = w; W.held = (p, from, to) => !!api.bodies && api.bodies(p).some(([x, z, r]) => sweeps(p, from, to, x, z, r)); offs.push(onDial('fenceFine', (v, s) => W.setFine(s)), onDial('fenceFull', (v) => W.setFull(v))); return W; })().catch((e) => { onTrouble('The fence could not be drawn: ' + (e.message || e)); }));
   refresh(); if (built.length) for (const p of built) for (const s of solids(p)) told.set(s[0], s);
   const api = {
     looks: LOOKS, look: LOOK,
-    plan(run) { const { posts, pieces } = piecesOf(run); return { posts: posts.map(up), pieces: pieces.map((p) => told1(p, run.look || LOOK)) }; },
+    prepare, plan(run) { if (run.look === 'stone') prepare(run.look); const { posts, pieces } = piecesOf(run); return { posts: posts.map(up), pieces: pieces.map((p) => told1(p, run.look || LOOK)) }; },
     lay(run) { const r = F.lay(run); if (!r) return null; begin(); return r.id; },
     run(id) { const r = F.runs.get(id); return r ? { id, points: r.points.map((p) => [...p]), closed: r.closed, look: r.look, posts: r.posts.map(up), pieces: r.pieces.map((p) => told1(p, r.look)) } : null; },
     runs: () => [...F.runs.keys()], forget: (id) => F.forget(id),
@@ -59,7 +64,8 @@ export function makeFencing({ L, saved = null, clearing = null, near, heightAt, 
     near(x, z, r) { const out = []; for (const p of built) if (Math.abs((p.a[0] + p.b[0]) / 2 - x) < r + 3.5 && Math.abs((p.a[1] + p.b[1]) / 2 - z) < r + 3.5) out.push(...bars(p, heightAt, W ? W.turn(p) : turnOf(p))); return out; },
     // (as a run begins: what stands, for its settings; told of the rest from the moment its world is there)
     starts() { running = false; told.clear(); const all = built.flatMap((p) => solids(p)); for (const s of all) told.set(s[0], s); return all.length ? all : null; }, began() { running = true; tell(); },
-    update(dt, eye) { if (W) W.update(dt, eye); }, lookOf, seat(t) { if (W) W.seat(t); }, setTier(t) { if (W) W.setTier(t); },
+    covers: (x, z, r = 0.6) => built.some((p) => off(strip(p), x, z) < r), clears,
+    update(dt, eye) { clears(); if (W) W.update(dt, eye); }, lookOf, seat(t) { if (W) W.seat(t); }, setTier(t) { if (W) W.setTier(t); },
     saved: () => (F.runs.size ? { fences: F.saved() } : {}), dispose() { for (const off of offs) off(); if (W) W.dispose(); },
   };
 }
