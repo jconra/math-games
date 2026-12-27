@@ -41,3 +41,14 @@ test('what the worker loads holds no three.js (a worker has no import map), and 
   const seen = new Set(), walk = (f) => { if (seen.has(f)) return; seen.add(f); const s = fs.readFileSync(f, 'utf8'); for (const m of s.matchAll(/(?:^|\n)\s*(?:import|export)[^'"\n;]*?from\s*'([^']+)'|import\('([^']+)'\)/g)) { const q = m[1] || m[2]; if (q.startsWith('node:')) continue; assert.ok(q.startsWith('.'), q + ' in ' + f); walk(path.join(path.dirname(f), q.split('?')[0])); } }; walk(path.join(HERE, '../aheadworker.js')); assert.ok(seen.size > 15);
   const jobs = [...fs.readFileSync(path.join(HERE, '../aheadworker.js'), 'utf8').matchAll(/^ {2}async (\w+)\(/gm)].map((m) => m[1]); for (const f of ['island.js', 'plants.js', 'terrain.js']) for (const m of fs.readFileSync(path.join(HERE, '..', f), 'utf8').matchAll(/away\.ask\('(\w+)'/g)) assert.ok(jobs.includes(m[1]), m[1]); for (const j of NEEDS_LAND) assert.ok(jobs.includes(j), j);
 });
+test('every plant the workers are asked for is one the page takes in: the two that are asked for twice (once for the stands, once for the grass) as well', () => {
+  const src = fs.readFileSync(path.join(HERE, '../plants.js'), 'utf8'), one = (re) => { const m = re.exec(src); assert.ok(m, String(re)); return m[1]; };
+  const grownAs = new Function('return ' + one(/const grownAs = (.*?);\n/))(), carpet = ['tuftShort', 'tuftTall', 'longGrass', 'weedBroad', 'groundFern']; for (const id of carpet) assert.ok(src.includes("'" + id + "'"), id);
+  // (asked as libraryAway asks: the stands with their seeds, then the grass without)
+  const asked = [...KINDS.map((k, i) => grownAs(k, 3 + i)), ...carpet.map((id) => grownAs(id, undefined))]; assert.equal(new Set(asked).size, asked.length); assert.ok(KINDS.includes('groundFern') && KINDS.includes('longGrass'));
+  assert.match(src, /grown\.set\(grownAs\(id, o\.seed\), \{ o, got:/); assert.match(src, /away\?\.grown\.get\(grownAs\(id, seed\)\)/); assert.match(src, /yield came\(SAME\[k\] \|\| k, o\.seed\)/); assert.match(src, /of CARPET\) \{ yield came\(id\);/);
+});
+test('the models\' files are let go one by one as the animals are made, and what the workers made once the plants stand', () => {
+  assert.match(fs.readFileSync(path.join(HERE, '../bodies.js'), 'utf8'), /f = files\.get\(n\); files\.delete\(n\);[^\n]*await make\(n, f\)/);
+  const isle = fs.readFileSync(path.join(HERE, '../island.js'), 'utf8'), i = isle.indexOf("readyPlants(await work(makePlantSteps(), 480"); assert.ok(i > 0); assert.match(isle.slice(i, i + 200), /asides = null;/);
+});

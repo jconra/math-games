@@ -444,7 +444,7 @@ function drawHeld(dt) {
 }
 
 // ── 8. everything drawn once behind the notice, then begin ──
-words('Turning on the lights'); await ready4; mark('programs'); await leaves; if (OVER) await islandComing; if (STAGE.on) await shaded(); step(0); let litFor = null; const first = () => { if (litFor !== lab.S.after || !STAGE.on) { litFor = lab.S.after; light(0, camera); isle?.show(false); } renderer.render(scene, camera); }; if (STAGE.on) await lab.warmSoon(first, slice); else lab.warm(first); const tryAll = () => { carry.warm(renderer, () => renderer.render(scene, camera)); gather.warm(renderer); }; if (STAGE.on) { await rehearse(renderer, tryAll); await known(renderer, turn); } tryAll(); mark('warm');
+words('Turning on the lights'); await ready4; mark('programs'); await leaves; await islandComing; /* (what is drawn from here on looks outside: on a slow line the lab, the people and the pack are there before the land is) */ if (STAGE.on) await shaded(); step(0); let litFor = null; const first = () => { if (litFor !== lab.S.after || !STAGE.on) { litFor = lab.S.after; light(0, camera); isle?.show(false); } renderer.render(scene, camera); }; if (STAGE.on) await lab.warmSoon(first, slice); else lab.warm(first); const tryAll = () => { carry.warm(renderer, () => renderer.render(scene, camera)); gather.warm(renderer); }; if (STAGE.on) { await rehearse(renderer, tryAll); await known(renderer, turn); } tryAll(); mark('warm');
 const from = Q.get('at'); if (from) await takeUpAt(from); else if (BACK) await goOn();
 function frame() { return STAGE.on ? turn() : new Promise((r) => requestAnimationFrame(r)); }      // (behind slides: what is drawn here must never come after their own picture)
 async function takeUpAt(where) {

@@ -55,3 +55,7 @@ test('the number on the last slide goes on between one step and the next, at thi
   // (twice as slow a machine: half as fast)
   const a = deck(), b = deck(); a.mark('land', 6); b.mark('land', 12); assert.ok(a.far(6.5) - 0.3 > 1.9 * (b.far(12.5) - 0.3)); D.done(); assert.equal(D.far(1), 1);
 });
+test('nothing outside is drawn before the land is there: a new game waits for it as a saved one does (on a slow line the lab, the people and the pack are ready first)', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), a = main.indexOf('await leaves; await islandComing;'), b = main.indexOf('await lab.warmSoon(first'), c = main.indexOf('isle.nearFor('); assert.ok(a > 0 && b > a, 'waited for, then drawn'); assert.ok(c > 0, 'the light asks the island');
+  assert.doesNotMatch(main.slice(a, b), /if \(OVER\) await islandComing/);
+});

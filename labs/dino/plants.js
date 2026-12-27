@@ -64,8 +64,8 @@ export function* librarySteps(L, renderer, { tier = 'normal', clear = false, for
   const flora = new IslandFlora({ plants: ids, recipes, renderer, scale, barkDepth: bark, damp: DAMP, landLight: true, clear, art });
   // (DINO VIEW 3: each copy, whole or its picture, takes the sun as the hillside it stands on does)
   { const B = broadSlopes(L), map = new THREE.DataTexture(B.data, B.size, B.size, THREE.RGBAFormat, THREE.UnsignedByteType); map.magFilter = map.minFilter = THREE.LinearFilter; map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping; map.generateMipmaps = false; map.needsUpdate = true; flora.setLand({ map, world: L.world }); } yield;
-  const hold = [], bakes = [], came = (id) => { const g = away?.grown.get(id); return g ? g.got.then((v) => { if (v) flora.hand(id, g.o, v); }) : null; }; if (ahead) {
-    for (const k of KINDS) { yield came(SAME[k] || k); const o = standOf(k, q), g = flora.geometry(k, { quality: o.quality, seed: o.seed }); bakes.push(flora.bakesSoon(g, o.far, o.quality)); g.dispose(); yield; }
+  const hold = [], bakes = [], came = (id, seed) => { const g = away?.grown.get(grownAs(id, seed)); return g ? g.got.then((v) => { if (v) flora.hand(id, g.o, v); }) : null; }; if (ahead) {
+    for (const k of KINDS) { const o = standOf(k, q); yield came(SAME[k] || k, o.seed); const g = flora.geometry(k, { quality: o.quality, seed: o.seed }); bakes.push(flora.bakesSoon(g, o.far, o.quality)); g.dispose(); yield; }
     yield Promise.all(bakes).then(() => known(renderer, nextFrame));
     for (const k of KINDS) { const o = standOf(k, q); hold.push(flora.stand(k, 1, { ...o, gone: 1e9, shadow: false })); yield; }
     for (const [id] of CARPET) { yield came(id); flora.geometry(id, { quality: tuftOf(id, tier) }).dispose(); yield; }
@@ -77,9 +77,11 @@ const wantedOf = (tier) => { const ids = [...new Set([...KINDS, 'ivyClimbing', .
 export function libraryAway(away, { tier = 'normal', form = tier, bark = BARK_DEPTH[tier] || 2 } = {}) {
   const { ids, recipes, scale } = wantedOf(tier), q = FORM[form] || FORM.normal, all = { ...RECIPE, ...recipes }, names = [...new Set(ids.flatMap((id) => cellsOf(all[id])))], uv = packCells(names, scale).uv, grown = new Map();
   const pics = Promise.all([away.ask('bark', { style: 'real', how: { before: !bark } }), away.ask('atlas', { style: 'real', names, scale })]);
-  const grow = (id, o) => { const r = all[id], v = r.wears && all[r.wears]; if (!r.bareOf) grown.set(id, { o, got: away.ask('grow', { recipe: r, worn: v ? { id: v.id, leaf: v.leaf } : null, seed: o.seed, quality: o.quality, uv }) }); };
+  const grow = (id, o) => { const r = all[id], v = r.wears && all[r.wears]; if (!r.bareOf) grown.set(grownAs(id, o.seed), { o, got: away.ask('grow', { recipe: r, worn: v ? { id: v.id, leaf: v.leaf } : null, seed: o.seed, quality: o.quality, uv }) }); };
   for (const k of KINDS) { const o = standOf(k, q); grow(k, { quality: o.quality, seed: o.seed }); } for (const [id] of CARPET) grow(id, { quality: tuftOf(id, tier) }); return { pics, grown };
 }
+// (by its seed too: the ground fern and the long grass are asked for twice, once for the stands and once for the grass round the eye)
+const grownAs = (id, seed) => id + '|' + (seed ?? '');
 const SAME = { berryBare: 'berry' }, standOf = (k, q) => ({ quality: q.whole, far: SMALL_FAR[k] || q.far, seed: 3 + KINDS.indexOf(SAME[k] || k) }), tuftOf = (id, tier) => (tier === 'gaming' && TUFTS.includes(id) ? 'normal' : 'potato');
 // (plantSteps: the same work a piece at a time, steps.js. clear: leaves make way before the eye when setClear says (kinds.js))
 export const makePlants = (L, scene, renderer, how) => drain(plantSteps(L, scene, renderer, how));

@@ -50,7 +50,7 @@ export async function loadModels(names, base, { lambert = false, onEach = () => 
   };
   if (!breathe) { await Promise.all(names.map((n) => make(n))); return out; }
   // (three at a time: most of a model's making is its pictures being unpacked elsewhere, which went one after another; and handed back in the order asked for, whichever is there first)
-  files ||= modelFiles(names, base); const line = names.slice(); await Promise.all([0, 1, 2].map(async () => { while (line.length) { const n = line.shift(); await make(n, files.get(n)); await breathe(); } }));
+  files ||= modelFiles(names, base); const line = names.slice(); await Promise.all([0, 1, 2].map(async () => { while (line.length) { const n = line.shift(), f = files.get(n); files.delete(n); /* (36 MB in all: let go one by one, as each animal is made) */ await make(n, f); await breathe(); } }));
   return new Map(names.map((n) => [n, out.get(n)]));
 }
 
