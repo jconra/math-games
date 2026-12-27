@@ -110,7 +110,8 @@ export function airOf(e) { const k = Math.max(0, Math.min(1, (6 - e) / 12)); ret
 export const throughDoor = (inside, door) => (inside ? 0.22 + 0.78 * Math.min(1, door * 1.4) : 1);
 
 const VOLUME = 0.8;
-export function makeSounds({ you = 'man', log = false, loud = 1 } = {}) {
+// (back: a game that goes on: nothing is tried out before you are there, while everything else is being made)
+export function makeSounds({ you = 'man', log = false, loud = 1, back = false } = {}) {
   let partner = you === 'man' ? 'WOMAN' : 'MAN'; const nameOf = (S) => (typeof S.patch === 'function' ? S.patch(partner) : S.patch);
   let E = null, ctx = null, master = null, echoIn = null, ready = false, waking = false; const live = new Set(), said = [], ears = { x: 0, y: 0, z: 0, rx: 1, ry: 0, rz: 0 }, missing = new Set();
   // (the engine's own code is fetched as the page loads; its context only at the first touch)
@@ -126,6 +127,7 @@ export function makeSounds({ you = 'man', log = false, loud = 1 } = {}) {
     const mute = ctx.createGain(); mute.gain.value = 0; mute.connect(master);
     // (what is only heard out on the island waits until you are out: its first makings are short, one every seventh frame)
     const warm = async (list) => { for (const n of list) for (let i = 0; i < 4; i++) { await new Promise((go) => setTimeout(go, outside ? 110 : 60)); if (has(n)) E.playPatch(ctx, null, mute, null, E.PATCH_PRESETS[n], null, {})?.stop?.(0.01); } }, outdoors = new Set(Object.values(SOUNDS).filter((q) => q.wild).map(nameOf));
+    for (let i = 0; back && !outside && i < 200; i++) await new Promise((go) => setTimeout(go, 200));
     await warm(['DINO — STEP FLOOR', 'DINO — DOOR SLIDES', 'DINO — EXPERIMENT CHARGE', 'DINO — DOOR PUSHED OPEN', 'DINO — DOOR PULLED SHUT', 'DINO — AIR DAY', 'DINO — AIR NIGHT', 'DINO — EXPERIMENT FLASH', 'DINO — EXPERIMENT POWER FAILS', ...[...later].filter((n) => !lines.has(n) && !outdoors.has(n))]);
     while (!outside) await new Promise((go) => setTimeout(go, 500)); await warm(outdoors);
   }

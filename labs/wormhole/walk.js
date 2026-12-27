@@ -6,6 +6,8 @@
 //          work ([{ D, box, id }]), shade, fine: triangles that cast the lab's shadow (lab.js), the big things and the small, stats }
 import * as THREE from 'three';
 import { wallsAhead } from '../../pi-nebula/src/walls.js';
+import { Voxels } from '../../pi-nebula/kit/bake.js';
+import { floorsFrom } from './voxelwork.js?v=1';
 import { PLAN, sideOf } from './plan.js?v=5';
 import { MODEL_MATS, cutFace } from './models.js?v=2';
 import { clipPart, faceOf, insideOf } from './clip.js?v=1';
@@ -60,9 +62,26 @@ export async function walkShapes({ built, cutter, ball = null }) {
   // (A CAMERA'S LINE IS FELT BY A PART ONLY FROM INSIDE ITS VOXELS' BOX, walls.js: two corners far off, one deep under the ground and one
   // high over the roof, make that box reach round the lab, for a person outside with the lab between them and the camera)
   const B = new THREE.Box3(); for (const g of solid) { g.computeBoundingBox(); B.union(g.boundingBox); } const [a, b] = [B.min.clone().sub(new THREE.Vector3(12, 6, 12)), B.max.clone().add(new THREE.Vector3(12, 6, 12))], ends = soup([a, b].flatMap((v) => [...v.toArray(), ...v.toArray(), ...v.toArray()]));
-  const ahead = await wallsAhead({ zones: [...solid, ends].map((g, i) => ({ id: 'v' + i, merged: { glass: g } })) }), feet = await floorsOf(up);
+  const [away, feet] = await Promise.all([voxelsAway([...solid, ends]), floorsOf(up)]), ahead = away || await wallsAhead({ zones: [...solid, ends].map((g, i) => ({ id: 'v' + i, merged: { glass: g } })) });
   const tris = (L) => L.reduce((n, g) => n + (g.index ? g.index.count : g.attributes.position.count) / 3, 0);
   return { part: { solid, up, voxels: ahead.station, floors: feet, doors: doors.map(({ D, box }) => ({ D, box })) }, doors, shade, fine, stats: { clipMs: Math.round(tC - t0), voxelMs: Math.round(performance.now() - tC), tris: tris(solid), shade: tris(shade), fine: tris(fine), voxelMB: +(ahead.station.bytes / 1048576).toFixed(1) } };
 }
-// (the floors, a little at a time: wallsAhead makes a set's floors from what it is given as floor)
-async function floorsOf(up) { const zones = up.map((g, i) => ({ id: 'f' + i, merged: { solid: g } })); return (await wallsAhead({ zones }, { voxel: 1 })).F0; }
+// (the voxels and the floors made by a worker, voxelworker.js, let go when it has nothing more to make; null where there is none, or it fails: then they are made here)
+let W = null, jobs = 0; const asked = new Map();
+function ask(what) {
+  if (typeof Worker === 'undefined') return Promise.resolve(null);
+  return new Promise((go) => {
+    const id = ++jobs, over = (out) => { if (!asked.delete(id)) return; if (!asked.size) { W?.terminate(); W = null; } go(out); }; asked.set(id, over);
+    try {
+      if (!W) { W = new Worker(new URL('./voxelworker.js?v=1', import.meta.url), { type: 'module' }); W.onmessage = ({ data }) => { if (data.trouble) console.warn('wormhole lab: ' + data.trouble); asked.get(data.id)?.(data.out || null); }; W.onerror = (e) => { e.preventDefault?.(); for (const f of [...asked.values()]) f(null); }; }
+      W.postMessage({ id, ...what });
+    } catch (e) { over(null); }
+  });
+}
+const plain = (geos) => geos.map((g) => ({ p: g.attributes.position.array, ix: g.index ? g.index.array : null }));
+async function voxelsAway(geos, size = 0.1) {
+  const box = new THREE.Box3(); for (const g of geos) { g.computeBoundingBox(); box.union(g.boundingBox); } const V = new Voxels(box, size), out = await ask({ what: { size, min: V.min.toArray(), n: [V.nx, V.ny, V.nz], lists: plain(geos) } });
+  if (!out) return null; V.brick = out.brick; V.pool = out.pool; V.used = out.used; return { station: V };
+}
+// (the floors: made here, wallsAhead makes a set's floors from what it is given as floor)
+async function floorsOf(up) { const out = await ask({ floors: plain(up) }); if (out) return floorsFrom(out); const zones = up.map((g, i) => ({ id: 'f' + i, merged: { solid: g } })); return (await wallsAhead({ zones }, { voxel: 1 })).F0; }

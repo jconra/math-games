@@ -94,6 +94,7 @@ export function makeRoom({ G, S, world, front, fill }) {
   let warm = null, isWarm = false; const frame = () => new Promise((r) => requestAnimationFrame(r));
   function ready() {
     return warm ||= (async () => {
+      await lab.whole?.();          // (a saved game: the building as it was before the ball, main.js OVER)
       const seen = new Set(), done = new Set(); async function all(root) {
         const ones = []; root.traverse((o) => { if (!o.isMesh && !o.isPoints && !o.isLine) return; const k = [].concat(o.material).map((m) => m.uuid).join() + (o.isInstancedMesh ? 'i' : '') + (o.isSkinnedMesh ? 's' : ''); if (!seen.has(k)) { seen.add(k); ones.push(o); } });
         for (const o of ones) {

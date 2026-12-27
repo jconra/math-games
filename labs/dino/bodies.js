@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from './meshopt_decoder.module.js'; export { MeshoptDecoder };          // (for whoever opens a model beside these: one copy of it)
-import { drain } from './steps.js?v=2';
+import { drain, nextFrame } from './steps.js?v=2';
+import { known, programs } from './gpuwait.js?v=1';
 
 // ---- the models ----
 // A model re-made since it was first served carries a version on its address, so a returning visitor's browser fetches
@@ -28,7 +29,9 @@ export const MODEL_VERSION = { Archelon: 2, Ankylosaurus: 4, Gallimimus: 9, Gall
 export const modelVersion = (name) => (MODEL_VERSION[name] ? '?v=' + MODEL_VERSION[name] : '');
 // (`breathe`: handed a function that waits for the next frame when this one has had enough (island.js), the models are fetched together and
 // made one after another with room for frames between, else all at once)
-export async function loadModels(names, base, { lambert = false, onEach = () => {}, breathe = null } = {}) {
+// (modelFiles: their files asked for, by name: called early, they come over the line while something else is being made: `files`)
+export function modelFiles(names, base) { const files = new Map(names.map((n) => [n, fetch(base + n + '.glb' + modelVersion(n)).then((r) => { if (!r.ok) throw new Error(n + ': ' + r.status); return r.arrayBuffer(); })])); for (const f of files.values()) f.catch(() => {}); return files; }
+export async function loadModels(names, base, { lambert = false, onEach = () => {}, breathe = null, files = null } = {}) {
   // (round eleven: the Models Lab's small copies are meshopt-packed; three r0.158's own decoder, copied beside the page)
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), out = new Map();
   const make = async (name, file = null) => {
@@ -46,9 +49,9 @@ export async function loadModels(names, base, { lambert = false, onEach = () => 
     onEach(name);
   };
   if (!breathe) { await Promise.all(names.map((n) => make(n))); return out; }
-  const files = names.map((n) => fetch(base + n + '.glb' + modelVersion(n)).then((r) => { if (!r.ok) throw new Error(n + ': ' + r.status); return r.arrayBuffer(); })); for (const f of files) f.catch(() => {});
-  for (let i = 0; i < names.length; i++) { await make(names[i], files[i]); await breathe(); }
-  return out;
+  // (three at a time: most of a model's making is its pictures being unpacked elsewhere, which went one after another; and handed back in the order asked for, whichever is there first)
+  files ||= modelFiles(names, base); const line = names.slice(); await Promise.all([0, 1, 2].map(async () => { while (line.length) { const n = line.shift(), f = files.get(n); files.delete(n); /* (36 MB in all: let go one by one, as each animal is made) */ await make(n, f); await breathe(); } }));
+  return new Map(names.map((n) => [n, out.get(n)]));
 }
 
 // ---- one animal's rig ----
@@ -120,6 +123,8 @@ export function* flatSteps(renderer, models, { cell = 64, cap = 600 } = {}) {
   const mine = () => { oldT = renderer.getRenderTarget(); renderer.getClearColor(oldC); oldA = renderer.getClearAlpha(); oldTM = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); };
   const back = () => { renderer.setRenderTarget(oldT); renderer.setClearColor(oldC, oldA); renderer.toneMapping = oldTM; };
   mine(); renderer.clear(); back();
+  // (the two or three programs all of them are drawn by, asked for ahead and waited for: at its first use the page stands still till the card has made it)
+  { const list = []; for (const M of models.values()) M.scene.traverse((o) => { if (o.isMesh) list.push(o); }); mine(); let got; try { got = programs(renderer, list, cam, scene, rt); } finally { back(); } yield got.then(() => known(renderer, nextFrame)).catch(() => {}); }
   for (let row = 0; row < names.length; row++) {
     const name = names[row]; yield; mine();
     const M = models.get(name), body = new Body(M, 1); body.pose({ a: { clip: 'Idle', t: 0.3, w: 1 } }); scene.add(body.o); body.o.updateMatrixWorld(true);

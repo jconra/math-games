@@ -299,9 +299,12 @@ export function makeWater({ L, sky, forest, tier = 'normal', made = null }) {
   const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const skyMesh = new THREE.Mesh(tri, skyMat); skyMesh.frustumCulled = false; const skyScene = new THREE.Scene(), skyCam = new THREE.Camera(); skyScene.add(skyMesh);
   let rt = null, rtSize = 0;
+  function mirror() {
+    if (rtSize !== MIRROR[t]) { if (rt) rt.dispose(); rtSize = MIRROR[t]; rt = new THREE.WebGLRenderTarget(rtSize, rtSize, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: false, stencilBuffer: false }); U.wSky.value = rt.texture; U.wSkySize.value = rtSize; }
+  }
   function mirrorSky(renderer, eye) {
     webgl2 = renderer.capabilities.isWebGL2;
-    if (rtSize !== MIRROR[t]) { if (rt) rt.dispose(); rtSize = MIRROR[t]; rt = new THREE.WebGLRenderTarget(rtSize, rtSize, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: false, stencilBuffer: false }); U.wSky.value = rt.texture; U.wSkySize.value = rtSize; }
+    mirror();
     skyMat.uniforms.wEye.value.copy(eye); const was = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
     renderer.setRenderTarget(rt); renderer.render(skyScene, skyCam); renderer.setRenderTarget(was); renderer.shadowMap.autoUpdate = sh;
   }
@@ -326,6 +329,8 @@ export function makeWater({ L, sky, forest, tier = 'normal', made = null }) {
   const c1 = new THREE.Color();
   return {
     uniforms: U, seen, glsl: THROUGH_GLSL + SHORE_GLSL,
+    // (the program that sky is drawn by, asked for ahead: a long one, and the first picture stood still for it)
+    ahead(renderer) { mirror(); const was = renderer.getRenderTarget(); renderer.setRenderTarget(rt); try { return renderer.compileAsync(skyScene, skyCam); } finally { renderer.setRenderTarget(was); } },
     sea: () => sheet({}, { side: THREE.DoubleSide }),
     fresh(geo) { const a = freshAttributes(L, geo.attributes.position.array); geo.setAttribute('wDepth', new THREE.BufferAttribute(a.depth, 1)); geo.setAttribute('wFlow', new THREE.BufferAttribute(a.flow, 3)); return sheet({ FRESH: '' }, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); },
     // each frame: dir the way to the sun, or by night the moon; sun and hemi the page's lights (their colour and strength)

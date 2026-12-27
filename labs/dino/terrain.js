@@ -51,14 +51,17 @@ function morphLook(m, rockK, { hole = null, seat = null } = {}) {
 // (DINO GROUND 1: `renderer` given and `textured` on, the ground wears groundTex.js's texture; `?ground=0` leaves it plain)
 // (groundSteps: the same work a piece at a time, steps.js. L with a clearing in it (clearing.js inClearing): the ground is drawn cleared)
 export const makeGround = (L, scene, how) => drain(groundSteps(L, scene, how));
-export function* groundSteps(L, scene, { tier = 'normal', soil = tier, sea: waterTier = tier, shadows = true, renderer = null, textured = true, sky = {}, apart = false, breathe = null } = {}) {
+export const groundAway = (away) => ({ water: Promise.all(['top', 'bed', 'ripples'].map((k) => away.ask(k))), tiles: away.ask('tiles', { base: new URL('./ground/', import.meta.url).href }) });          // (asked of the workers, ahead.js)
+export function* groundSteps(L, scene, { tier = 'normal', soil = tier, sea: waterTier = tier, shadows = true, renderer = null, textured = true, sky = {}, apart = false, breathe = null, away = null } = {}) {
   const C = looks(), forest = forestCount(L), per = Math.ceil(L.n / CHUNK), pieces = [];
   const CL = L.clearing || null, HOLE = CL ? CL.r + EASE + 0.5 : 0;
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   // (`apart`: the water's three pictures made a piece at a time)
-  const made = apart ? { top: yield* topSteps(L, forest), bed: yield* depthSteps(L), ripples: yield* rippleSteps(256) } : null;
-  const water = makeWater({ L, sky, forest, tier: waterTier, made }); yield;
-  const look = renderer && textured ? makeGroundLook({ renderer, tier: soil, sea: L.sea, water, ...(breathe ? { breathe } : {}) }) : null, maps = look ? groundMaps(L, forest) : undefined;
+  // (`away`: groundAway below, a worker's: the very same three pictures and the ground's tiles made there; whatever does not come is made here)
+  let made = null; if (away) yield away.water.then(([top, bed, ripples]) => { if (top && bed && ripples) made = { top, bed, ripples }; });
+  if (!made && apart) made = { top: yield* topSteps(L, forest), bed: yield* depthSteps(L), ripples: yield* rippleSteps(256) };
+  const water = makeWater({ L, sky, forest, tier: waterTier, made }); if (away && renderer) water.ahead(renderer).catch(() => {}); yield;
+  const look = renderer && textured ? makeGroundLook({ renderer, tier: soil, sea: L.sea, water, tiles: away?.tiles, ...(breathe ? { breathe } : {}) }) : null, maps = look ? groundMaps(L, forest) : undefined;
   if (look) look.dress(mat);
   // (the rock's tone and variance now: main.js's two dials, setRock below)
   const rock = { ...ROCK }, rockK = { value: new THREE.Vector2(rock.tone, rock.vary) };

@@ -40,6 +40,11 @@ test('the first picture needs little: none of the island, of the rest of the lab
   assert.ok(F.files.length <= 60, F.files.length + ' files'); assert.ok(F.bytes < 700e3, Math.round(F.bytes / 1000) + ' KB of code');
   const start = readFileSync(new URL('../src/start.js', import.meta.url), 'utf8'); assert.ok(start.indexOf("took('shown')") < start.lastIndexOf("import('./main.js")); assert.ok(start.indexOf("took('shown')") < start.lastIndexOf("import('./table.js")); assert.match(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), /src="src\/start\.js\?v=\d+"/);
 });
+test('index.html has the rest of the code in one list, asked for together after the first picture; nothing twice', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), has = JSON.parse(/<script type="application\/json" id="rest">(.*?)<\/script>/.exec(html)[1]), start = readFileSync(new URL('../src/start.js', import.meta.url), 'utf8');
+  for (const f of ['src/main.js', 'src/table.js', 'src/sounds.js', '../labs/dino/island.js', '../labs/wormhole/lab.js', '../pi-nebula/kit/crew.js']) assert.ok(has.some((q) => q.split('?')[0] === f), f); assert.equal(new Set(has.map((q) => q.split('?')[0])).size, has.length);
+  for (const f of first().files) assert.ok(!has.some((q) => 'mathozoic-island/' + q.split('?')[0] === f), f); assert.ok(start.indexOf("$('rest')") > 0 && start.indexOf("$('rest')") < start.lastIndexOf("import('./main.js"));
+});
 test('index.html names every file the first picture needs, with its number (node mathozoic-island/tools/tags.mjs writes it there)', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'); assert.equal(fresh(html), html); assert.ok(html.indexOf('importmap') < html.indexOf('modulepreload'), 'a browser takes no import map once a script has been asked for');
 });
@@ -49,4 +54,8 @@ test('the number on the last slide goes on between one step and the next, at thi
   for (const [k, v] of Object.entries(SHARE)) { D.mark(k, t); assert.ok(D.far(t) >= was); assert.equal(+D.far(t).toFixed(6), v); const next = all.find((x) => x > v) ?? 1; for (let i = 0; i < 400; i++) { const f = D.far(t + i / 10); assert.ok(f >= was && f < next, k); was = f; } t += 2; }
   // (twice as slow a machine: half as fast)
   const a = deck(), b = deck(); a.mark('land', 6); b.mark('land', 12); assert.ok(a.far(6.5) - 0.3 > 1.9 * (b.far(12.5) - 0.3)); D.done(); assert.equal(D.far(1), 1);
+});
+test('nothing outside is drawn before the land is there: a new game waits for it as a saved one does (on a slow line the lab, the people and the pack are ready first)', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), a = main.indexOf('await leaves; await islandComing;'), b = main.indexOf('await lab.warmSoon(first'), c = main.indexOf('isle.nearFor('); assert.ok(a > 0 && b > a, 'waited for, then drawn'); assert.ok(c > 0, 'the light asks the island');
+  assert.doesNotMatch(main.slice(a, b), /if \(OVER\) await islandComing/);
 });
