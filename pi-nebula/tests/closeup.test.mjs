@@ -36,3 +36,10 @@ test('the four researchers stand at ease: the elbow a little bent, the arms no w
   const L = JSON.parse(readFileSync(url('../assets/crew/crew.json'), 'utf8')).parts.suit; for (const id of ['researcherMan', 'researcherWoman', 'fieldResearcherMan', 'fieldResearcherWoman']) { const E = L.find((s) => s.id === id); assert.ok(E.calm.lower[1] - E.calm.upper[1] >= 15, id); assert.ok(E.armsOut <= 12, id + ' stands with the arms ' + E.armsOut + ' out'); assert.ok(E.armsOut - E.armsOutMove.Walk <= 10, id); }
   assert.match(KIT, /calmStand\(clips, g\.scene, \{ \.\.\.C0, [^;]*\.\.\.\(E0\.calm \|\| \{\}\) \}/);
 });
+test('with the weight on one leg the hip stays under the women\'s lab coat: the trousers there are moved by the thigh no more than the cloth over them', () => {
+  const S = suit('researcherWoman'), leg = /^(Upper|Lower)Leg/, coat = [], legs = []; for (let i = 0; i < S.n; i++) { const [x, y, z] = S.at(i); if (y < 1.0 || y > 1.12 || Math.abs(x) < 0.11 || Math.abs(x) > 0.24 || Math.abs(z) > 0.07) continue; const light = (S.tone[i * 4 + 1] / 255) ** 2; (light > 0.4 ? coat : light < 0.12 ? legs : []).push([x, y, z, S.share(i, leg)]); }
+  assert.ok(coat.length > 20 && legs.length > 5, coat.length + ' ' + legs.length); let worst = 0; for (const p of legs) { let d = 9, near = null; for (const q of coat) { const e = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); if (e < d) { d = e; near = q; } } if (d < 0.05) worst = Math.max(worst, p[3] - near[3]); } assert.ok(worst < 0.3, 'by ' + worst.toFixed(2) + ' more');
+});
+test('hair cut short goes behind the ears, not over them like a helmet\'s flaps', () => {
+  const H = JSON.parse(readFileSync(url('../assets/crew/crew.json'), 'utf8')).parts.hair; for (const id of ['crop', 'sidepart', 'ponytail', 'coil']) assert.equal(H.find((h) => h.id === id).fit.behind, true, id); assert.ok(H.find((h) => h.id === 'crop').fit.fringe <= 3);
+});
