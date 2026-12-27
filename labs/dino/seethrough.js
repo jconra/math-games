@@ -3,6 +3,9 @@
 //   const T = makeSeeThrough()
 //   T.wear(M)                   as the model is loaded: its materials learn to be seen through
 //   T.glasses(models, keyOf)    the same materials as glass, one for each kind of programme ([mesh, material, model]): to be made and drawn once as the island is, so that none is made in play (island.js firstLook)
+//   T.hanging(o)                what a page will hang on bodies (a saddle, packs), one mesh for each of its materials as it is and one as glass: to be made ready as well (island.js `hangs`)
+//                               Whatever hangs on a body goes with it, hung on a bone or named in its B.hung (a Set: a rope round its neck, drawn beside it): the same share, the same softness, there and back. Only what
+//                               somebody sits on stays as it is while they sit there: the page says which that is, `userData.sat = true` on it (hungOn)
 //   T.update(dt, bodies, eye, him)      each frame: bodies [{ B, id, x, y, z, len, up, fed }] (bodies.js Body; up: he sits on it; fed: it eats from his hand, and is not to vanish before him: only from inside), eye { x, y, z }, him [x, y, z] his chest, or null: his own eyes.
 //                               An animal between the two, or round the eye, is seen through: a share of it (SEEN.left) stays, softly there and softly back; and what is right before the eye goes, that no horn fills the picture
 //   T.past(from, dir, want)     how much of `want` metres behind somebody's head the view may use, so that it does not stand in an animal: just before the one it would stand in. One that is wholly between is no matter: it is
@@ -52,27 +55,42 @@ function wearOn(m) {
   const k0 = 'seen|' + (own ? key.call(m) : String(prev)); m.customProgramCacheKey = () => k0; m.needsUpdate = true;
 }
 function glassOf(own, shape = false) { const m = own.clone(); m.onBeforeCompile = own.onBeforeCompile; m.customProgramCacheKey = own.customProgramCacheKey; m.transparent = true; m.side = 0; m.depthWrite = shape; m.colorWrite = !shape; return m; }          // (side 0: three.js FrontSide: from inside it there is nothing of its skin to look through)
+// WHAT HANGS ON A BODY: each mesh under it, or named beside it, that is no skin of its own: [{ mesh, sat }], sat: somebody can sit on it
+export function hungOn(B) {
+  const skins = new Set(B.meshes), out = [], walk = (o, sat) => { if (skins.has(o) || o.userData?.shape) return; sat ||= !!o.userData?.sat; if (o.isMesh) out.push({ mesh: o, sat }); for (const c of o.children || []) walk(c, sat); };
+  for (const o of B.o.children || []) walk(o, false); for (const o of B.hung || []) walk(o, false); return out;
+}
+// (its own material is left as it was made: the copy alone learns to be seen through. It keeps the sides it is drawn from, in one go: a cloth is seen from below too)
+function hungGlass(own, shape = false) { const side = own.side, c = own.clone(); c.onBeforeCompile = own.onBeforeCompile; if (Object.prototype.hasOwnProperty.call(own, 'customProgramCacheKey')) c.customProgramCacheKey = own.customProgramCacheKey; if (!own.userData.seen) wearOn(c); c.transparent = true; c.forceSinglePass = true; c.side = side; c.depthWrite = shape; c.colorWrite = !shape; return c; }
+const each = (m, f) => (Array.isArray(m) ? m.map(f) : f(m)), list = (m) => [].concat(m);
 const LATE = 5;          // (after the water, before the marks of light)
 export function makeSeeThrough() {
   const kept = new WeakMap(), on = new Map(); let all = [], was = false;
   const partsIn = (B) => { let K = kept.get(B); if (!K) { const bones = new Map(); B.o.traverse((o) => { if (o.isBone) bones.set(o.name, o); }); K = partsOf(B.M).map((p) => ({ p, b: bones.get(p.bone) })).filter((q) => q.b); kept.set(B, K); } return K; };
-  const off = (S) => { for (const w of S.mats) { if (w.mesh.material === w.mine) w.mesh.material = w.own; w.mesh.renderOrder = w.order; w.shape.removeFromParent(); w.shape.material.dispose(); w.mine.dispose(); } S.mats = []; };
+  const bare = (w) => { if (w.mesh.material === w.mine) w.mesh.material = w.own; w.mesh.renderOrder = w.order; w.shape.removeFromParent(); for (const m of [...list(w.shape.material), ...list(w.mine)]) m.dispose(); }, off = (S) => { S.mats.forEach(bare); S.mats = []; };
+  // (what hangs on it as glass: its shape goes with it, wherever it is moved to)
+  function glaze(S, { mesh, sat }) { const own = mesh.material, mine = each(own, (m) => hungGlass(m)), shape = mesh.clone(false); shape.material = each(own, (m) => hungGlass(m, true)); shape.userData = { shape: true }; shape.position.set(0, 0, 0); shape.quaternion.set(0, 0, 0, 1); shape.scale.set(1, 1, 1); shape.matrixAutoUpdate = true; shape.visible = true; shape.castShadow = false; shape.renderOrder = LATE; S.mats.push({ mesh, own, mine, shape, order: mesh.renderOrder, hung: true, sat }); mesh.add(shape); mesh.material = mine; mesh.renderOrder = LATE + 0.1; }
   function show(S) {
-    const left = 1 - (1 - SEEN.left) * S.k * S.k * (3 - 2 * S.k); if (left >= 1 && S.n <= 0) { if (S.mats.length) off(S); return; }
-    if (!S.mats.length) for (const mesh of S.B.meshes) { const own = mesh.material; if (!own || !own.userData.seen) continue; const mine = glassOf(own), shape = mesh.clone(false); shape.material = glassOf(own, true); shape.castShadow = false; shape.renderOrder = LATE; S.mats.push({ mesh, own, mine, shape, order: mesh.renderOrder }); mesh.parent.add(shape); mesh.material = mine; mesh.renderOrder = LATE + 0.1; }
-    for (const { own, mine } of S.mats) { mine.userData.seen[0] = left; mine.userData.seen[1] = S.n; if (own.color) mine.color.copy(own.color); if (own.roughness !== undefined) mine.roughness = own.roughness; }          // (its hide wet in the rain, as the others')
+    const share = (k) => 1 - (1 - SEEN.left) * k * k * (3 - 2 * k), left = share(S.k), hung = left >= 1 && S.n <= 0 ? [] : hungOn(S.B).filter((h) => !h.sat || S.sat < 1), here = new Set(hung.map((h) => h.mesh)); if (left >= 1 && S.n <= 0) { if (S.mats.length) off(S); return; }
+    // (what was taken off it, or is sat on by now, is as it was; what was hung on it meanwhile goes with it)
+    S.mats = S.mats.filter((w) => { if (!w.hung || here.has(w.mesh)) return true; bare(w); return false; });
+    if (!S.mats.length) for (const mesh of S.B.meshes) { const own = mesh.material; if (!own || !own.userData.seen) continue; const mine = glassOf(own), shape = mesh.clone(false); shape.material = glassOf(own, true); shape.userData = { shape: true }; shape.castShadow = false; shape.renderOrder = LATE; S.mats.push({ mesh, own, mine, shape, order: mesh.renderOrder }); mesh.parent.add(shape); mesh.material = mine; mesh.renderOrder = LATE + 0.1; }
+    const has = new Set(S.mats.map((w) => w.mesh)); for (const h of hung) if (!has.has(h.mesh) && h.mesh.material) glaze(S, h);
+    for (const { mesh, shape, mine, sat } of S.mats.filter((w) => w.hung)) { const u = sat ? 1 - S.sat : 1; for (const m of list(mine)) { m.userData.seen[0] = share(S.k * u); m.userData.seen[1] = S.n * u; } if (shape.geometry !== mesh.geometry) shape.geometry = mesh.geometry; }
+    for (const { own, mine, hung: h } of S.mats) { if (h) continue; mine.userData.seen[0] = left; mine.userData.seen[1] = S.n; if (own.color) mine.color.copy(own.color); if (own.roughness !== undefined) mine.roughness = own.roughness; }          // (its hide wet in the rain, as the others')
   }
   const T = {
     wear(M) { M.scene.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) wearOn(m); }); },
     glasses(models, keyOf) { const seen = new Set(), out = []; for (const M of models) M.scene.traverse((o) => { if (!o.isMesh || !o.material.userData?.seen) return; const k = keyOf(o.material); if (seen.has(k)) return; seen.add(k); out.push([o, glassOf(o.material), M]); }); return out; },
+    hanging(o) { const seen = new Set(), out = []; o.traverse((q) => { if (!q.isMesh) return; for (const m of list(q.material)) { if (seen.has(m)) continue; seen.add(m); for (const g of [m, hungGlass(m)]) { const c = q.clone(false); c.material = g; c.visible = true; out.push(c); } } }); return out; },
     update(dt, bodies, eye, him) {
       all = bodies; const e = [eye.x, eye.y, eye.z], step = Math.max(0, dt) / SEEN.secs, held = new Set(), to = him ? [[0, 0], [SEEN.over, 0], [-SEEN.under, 0]].map(([h]) => { const d = [him[0] - e[0], him[1] + h - e[1], him[2] - e[2]], l = Math.hypot(...d) || 1, k = Math.max(0, l - SEEN.stop) / l; return [e[0] + d[0] * k, e[1] + d[1] * k, e[2] + d[2] * k]; }) : [];
       for (const a of bodies) {
         const reach = him ? Math.hypot(him[0] - e[0], him[2] - e[2]) : 0; if (Math.hypot(a.x - e[0], a.z - e[2]) > a.len * 0.75 + reach + 1.5) continue; let S = on.get(a.B), far = Infinity, hides = false; const more = S && S.hides ? SEEN.keep : 0;
         for (const { p, b } of partsIn(a.B)) { const m = b.matrixWorld.elements; far = Math.min(far, farFrom(p, m, e)); if (!hides && him && !a.up && !a.fed) for (const c of to) { const g = through(p, m, e, c, SEEN.room + more); if (g && g[1] > 0 && g[0] < 1) { hides = true; break; } } }
-        const inIt = far < SEEN.inside + more, near = far < SEEN.near[1] + 0.3; if (!hides && !inIt && !near) continue; if (!S) on.set(a.B, S = { B: a.B, k: 0, n: 0, mats: [], hides: false }); held.add(S); S.hides = hides || inIt; S.k = clamp(S.k + (S.hides ? step : -step), 0, 1); S.n = clamp(S.n + (near ? step : -step), 0, 1); show(S);
+        const inIt = far < SEEN.inside + more, near = far < SEEN.near[1] + 0.3; if (!hides && !inIt && !near) continue; if (!S) on.set(a.B, S = { B: a.B, k: 0, n: 0, mats: [], hides: false, up: !!a.up, sat: a.up ? 1 : 0 }); held.add(S); S.up = !!a.up; S.sat = clamp(S.sat + (S.up ? step : -step), 0, 1); S.hides = hides || inIt; S.k = clamp(S.k + (S.hides ? step : -step), 0, 1); S.n = clamp(S.n + (near ? step : -step), 0, 1); show(S);
       }
-      for (const S of on.values()) if (!held.has(S)) { S.hides = false; S.k = Math.max(0, S.k - step); S.n = Math.max(0, S.n - step); show(S); if (S.k <= 0 && S.n <= 0) on.delete(S.B); }
+      for (const S of on.values()) if (!held.has(S)) { S.hides = false; S.sat = clamp(S.sat + (S.up ? step : -step), 0, 1); S.k = Math.max(0, S.k - step); S.n = Math.max(0, S.n - step); show(S); if (S.k <= 0 && S.n <= 0) on.delete(S.B); }
       return on;
     },
     past(from, dir, want) {
