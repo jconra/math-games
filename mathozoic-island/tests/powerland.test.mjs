@@ -10,6 +10,8 @@ import { PICKS } from '../src/place.js';
 import { sits, offers, runs } from '../src/riverspot.js';
 import { POWER } from '../src/rules_power.js';
 import { BUILDINGS } from '../src/rules_things.js';
+import { shownHour } from '../src/scare.js';
+import { dark, sunOf } from '../src/powersum.js';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../labs/ecosystem-rt/lands', import.meta.url)));
 // (the water's level between the land's squares, as labs/dino/island.js waterOver has it)
 const over = (x, z) => { const n = L.n, fx = (x + L.world / 2) / L.cell - 0.5, fz = (z + L.world / 2) / L.cell - 0.5, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, c = j * n + i; let s = 0, k = 0; for (const [q, w] of [[(1 - u) * (1 - v), L.water[c]], [u * (1 - v), L.water[c + 1]], [(1 - u) * v, L.water[c + n]], [u * v, L.water[c + n + 1]]]) if (w === w) { s += q; k += q * w; } return Math.max(L.sea, s > 1e-6 ? k / s : -1e9); };
@@ -32,3 +34,11 @@ test('the panels\' hours: the sun is up, and no storm', () => {
 });
 test('his two models are there, light, and the crank\'s handle is a piece of its own', () => { for (const f of ['crank', 'solar']) { const b = fs.readFileSync(new URL(`../assets/built/${f}.glb`, import.meta.url)); assert.ok(b.length < 700 * 1024, f + ' ' + b.length); const j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()); if (f === 'crank') assert.deepEqual(j.nodes.map((n) => n.name).filter((n) => n === 'body' || n === 'handle').sort(), ['body', 'handle']); } });
 test('what makes power and what uses it is the table\'s: 1, 4, 10 and 2', () => { assert.deepEqual(['crank', 'wheel', 'goodwheel', 'solar'].map((k) => BUILDINGS[k].makes), [1, 4, 10, 2]); const power = fs.readFileSync(new URL('../src/power.js', import.meta.url), 'utf8'); assert.ok(!/makes: \d/.test(power), 'no number of its own'); });
+test('in a friendly game, where it is always day, the panels never go dark and no lamp glows as if it were night; in the others they rest by night', () => {
+  const src = (f) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), shines = new Function('POWER', 'return ' + src('panels.js').match(/export const shines = (.+);\n/)[1])(POWER);
+  // (as island.js has it: hour is the clock, sunHour the hour the light stands at, which main.js sets by scare.js)
+  const isle = (scare, hour) => { const shown = shownHour(scare, hour), fixed = shown === hour ? null : shown; return { hour, sunHour: fixed ?? hour }; }; let rests = 0;
+  for (let h = 0; h < 24; h += 0.25) { const a = isle('friendly', h), b = isle('adventure', h); assert.ok(shines(sunOf(a)), `friendly, ${h} by the clock`); assert.equal(dark(sunOf(a)), 0, `friendly, ${h} by the clock`); if (!shines(sunOf(b))) rests++; } assert.ok(rests > 40 && rests < 60, String(rests));
+  assert.equal(sunOf({ hour: 21 }), 21); assert.match(fs.readFileSync(new URL('../../labs/dino/island.js', import.meta.url), 'utf8'), /get sunHour\(\) \{ return fixedHour \?\? hourAt\(simNow\(\)\); \}/);
+  for (const f of ['panels.js', 'spill.js', 'crank.js', 'wheels.js', 'works.js']) assert.ok(!/(?<!sunHour \?\? )isle\.hour/.test(src(f)), f + ' asks the clock where it means the light');
+});
