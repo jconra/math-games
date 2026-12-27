@@ -19,8 +19,8 @@ import { MIND, WORD as WORDS } from '../ecosystem-rt/mindrules.js?v=1';
 import { hash01 } from './driver.js?v=8';
 import { nameOf as calledOf } from '../ecosystem-rt/story.js?v=34';
 
-// what is drawn, and how: a leap at the fence (metres up as a share of its hips' height, metres on, degrees its body comes up), claws on the wood (degrees up), a big one's weight against the wall (metres on, degrees down), and how long a look takes to come round (seconds)
-export const DRAWN = { leap: { up: 0.9, on: 0.35, tip: 26, at: [0.12, 0.62] }, claw: { tip: 17, up: 0.1 }, lean: { on: 0.075, tip: 5 }, strike: { on: 0.12 }, face: 1.5, up: 0.55, heavy: 1500 };
+// what is drawn, and how: a leap at the fence (metres up as a share of its hips' height: enough that somebody inside a wall of logs sees its head and its eyes over the points for a moment, metres on, degrees its body comes up), claws on the wood (degrees up), a big one's weight against the wall (metres on, degrees down), and how long a look takes to come round (seconds)
+export const DRAWN = { leap: { up: 1.08, on: 0.35, tip: 26, at: [0.12, 0.62] }, claw: { tip: 17, up: 0.1 }, lean: { on: 0.075, tip: 5 }, strike: { on: 0.12 }, face: 1.5, up: 0.55, heavy: 1500 };
 const STAND = { watch: 'eyes', stop: 'low', stalk: 'low', crouch: 'low', edge: 'eyes', look: 'smell', circle: 'smell', at: 'eyes', test: 'claw', leap: 'claw', strike: 'claw', over: 'smell', lean: 'eyes', prowl: 'smell', in: 'eyes', head: 'smell', flinch: 'flinch', warn: 'warn', giveway: 'eyes', leave: 'eyes', come: 'eyes', back: 'eyes', off: 'eyes', lunge: 'eyes', shove: 'eyes' };
 const LOOKS = new Set(['watch', 'stop', 'stalk', 'crouch', 'edge', 'at', 'over', 'head', 'warn', 'lunge', 'back', 'circle', 'lean']);
 const clamp = (x) => Math.max(0, Math.min(1, x)), smooth = (x) => { const t = clamp(x); return t * t * (3 - 2 * t); }, DEG = Math.PI / 180;
