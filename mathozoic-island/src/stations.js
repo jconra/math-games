@@ -15,7 +15,7 @@
 // A BUILDING'S LIFE: light with its footprint on the ground -> what it takes goes in, in as many loads as it needs, each counted at once -> everyone steps off, it rises out of the light -> it stands.
 import * as THREE from 'three';
 import { ItemView } from '../../labs/holo-ui/items.js?v=6';
-import { add } from '../../labs/holo-ui/logic.js?v=9';
+import { add, count } from '../../labs/holo-ui/logic.js?v=9';
 import { known, programs } from '../../labs/dino/gpuwait.js?v=1';
 import { apart, toOwn, toWorld, headingOf } from '../../labs/dino/footprint.js?v=2';
 import { inside } from '../../labs/dino/walk.js?v=5';
@@ -160,7 +160,12 @@ export async function make(G) {
   }
   // what this island has given you so far (once in your hands, a crate, or something that stands): what the Build page shows bright (way.js)
   const had = new Set(G.had?.met || []); let counted = 0, clock = null; const note = (L) => { for (const q of L) if (q) had.add(q.id || q); }, tally = () => { note(carry.inv.slots); for (const c of S.boxes()) note(c.box.slots); for (const b of recs.values()) if (b.built && b.K) note(Object.keys(b.K.of || {})); };
-  function step(dt, high = false) { if ((counted -= dt) <= 0) { counted = 0.5; tally(); } flights(dt); for (let i = soon.length; i--;) if ((soon[i][0] -= dt) <= 0) soon.splice(i, 1)[0][1](); if (over > 0 && (over -= dt) <= 0) gather.ask.ringOff(); if (J && J.state === 'last' && (J.t += dt) > 0.35) J = null; for (const b of recs.values()) one(b, dt, high); if (!high) for (const b of S.fixed) b.K.step?.(b, dt); }
+  // THE KEY FOR THE PLAN, told once there are logs enough in your pack for a first crate, or your partner has spoken of building (S.tells(), orders.js), and once more some minutes later; never again when you have been up there
+  const plan = { told: 0, wait: 3, seen: !!(G.had?.list || []).length }; function planKey(dt) {
+    if (plan.told >= 2 || plan.seen) return; if (G.base.open || recs.size || G.base.plans.runs.length) { plan.seen = true; return; } if (count(carry.inv, 'wood') < BUILDINGS.crate.of.wood && !plan.asked) return;
+    if ((plan.wait -= dt) > 0 || carry.telling || carry.open || carry.beam.busy || sounds.saying || gather.busy || !G.may() || G.indoors(me.pos)) return; plan.told++; plan.asked = false; plan.wait = 240; carry.tell(input.touch ? 'Tap the bag, then Plan' : 'Press P to build');
+  }
+  function step(dt, high = false) { if ((counted -= dt) <= 0) { counted = 0.5; tally(); if (!high) planKey(0.5); } flights(dt); for (let i = soon.length; i--;) if ((soon[i][0] -= dt) <= 0) soon.splice(i, 1)[0][1](); if (over > 0 && (over -= dt) <= 0) gather.ask.ringOff(); if (J && J.state === 'last' && (J.t += dt) > 0.35) J = null; for (const b of recs.values()) one(b, dt, high); if (!high) for (const b of S.fixed) b.K.step?.(b, dt); }
 
   S = {
     G, R, kind, kinds, recs, stores, all, can, place, move, away, fly, give, spend, crates, foot, full, dress, yard: (x, z) => yardOf([x, z]), spent(b) { recs.delete(b.id); undress(b); saved(); }, make1, lay, seatOf: seat, page: null, has: (id) => all(id).length > 0 || !!LAB[id], got() { tally(); return met(had, S.has); }, boxes: () => [], changed() {}, get job() { return J; }, get busy() { return !!S.page?.on; }, get stands() { return !unseen && ![...recs.values()].some((b) => b.built && !b.obj && near(b, 90)); }, saved, play, oops, more,
@@ -174,6 +179,8 @@ export async function make(G) {
     whyOff(b) { const W = G.of.power, n = W?.short?.(b.fixed ? b.kind : b.id) || 0; return n ? `Needs ${n} more power` : W?.wants ? 'Switch it on at the power board' : 'Needs power'; },
     // (S.slept: the seconds more than dt that went by on the island in this frame while your eyes were shut: whatever works by itself adds them to its own)
     slept: 0, keys() { S.page?.keys?.(); S.crate?.keys(); }, step(dt) { const h = isle.hour ?? null; S.slept = G.of.danger?.holds ? sleptOn(clock, h, dt) : 0; clock = h; step(dt); S.page?.step?.(dt); S.crate?.step(dt); }, above(dt) { placing.step(dt); step(dt, true); S.page?.above(dt); S.crate?.above(dt); },
+    // (your partner has just spoken of building something: the key for it comes after the words, if you have never used it)
+    tells() { if (!plan.seen) { plan.asked = true; plan.wait = Math.min(plan.wait, 1); } },
     // P: the page, its question, a crate's hologram, a building being put up
     aside() { const was = !!J || !!S.page?.on || !!S.crate?.up; stop(); S.page?.stop(); S.crate?.away(); return was; }, draw(r) { S.crate?.draw(r); S.page?.draw?.(r); },
     plain: () => ({ next, ...(had.size ? { met: [...had] } : {}), ...(S.fab && Object.keys(S.fab.data).length ? { fab: S.fab.data } : {}), list: [...recs.values()].map((b) => ({ id: b.id, kind: b.kind, x: +b.x.toFixed(3), z: +b.z.toFixed(3), turn: b.turn, ...(sum(b.put) && !b.built ? { put: b.put } : {}), ...(b.paid ? { paid: 1 } : {}), ...(b.built ? { built: 1 } : {}), ...(Object.keys(b.data).length ? { data: b.data } : {}) })) }),

@@ -33,3 +33,18 @@ test('no tree near that your axe goes through: wood is not proposed; nor ore wit
   const says = (f) => { const H = makeHints({ R: ORDERS.hints, rand: rand(4) }), out = new Set(); for (let t = 0; t < 1200; t += 0.1) { const h = H.step(0.1, () => f, { above: 1 }); if (h) out.add(h.id); } return [...out]; }, wood = { ...start, axe: true }, ore = { ...wood, wood: 9, crate: true, planned: true, ring: true, fence: 1, bench: true, pick: true, smelter: true };
   assert.deepEqual(says({ ...wood, trees: false }), []); assert.deepEqual(says({ ...wood, trees: true }), ['wood']); assert.equal(next(ore).id, 'ore'); assert.deepEqual(says({ ...ore, digs: false }), []); assert.deepEqual(says({ ...ore, digs: true }), ['ore']);
 });
+// (a first evening, 2026-12-27: from dusk to the raptors at the lab all that was said was "Let's gather wood", in the dark, and nobody ever said that the night can be slept through)
+test('after dark they say that it is time to sleep: soon, no more than twice a night, one below you once; and nobody is sent for wood or ore', () => {
+  const day = { ...start, axe: true, crate: true, planned: true, trees: true, digs: true }, dusk = { ...day, dark: true, hour: 20 };
+  const night = (above, f = dusk) => { const H = makeHints({ R: ORDERS.hints, rand: rand(11) }), out = []; for (let t = 0; t < 1500; t += 0.1) { const h = H.step(0.1, () => (t < 60 ? day : f), { above }); if (h) out.push([t, h.id, h.line]); } return out; };
+  const c = night(1).filter((h) => h[1] === 'night'); assert.equal(c.length, ORDERS.hints.beds); assert.ok(c[0][0] > 60 && c[0][0] < 60 + ORDERS.hints.soon + 65, 'said ' + (c[0][0] - 60) + ' s after dark'); assert.ok(LINE_NAMES.includes(c[0][2]));
+  assert.equal(night(-1).filter((h) => h[1] === 'night').length, 1); assert.equal(night(1, { ...dusk, friendly: true }).some((h) => h[1] === 'night'), false);
+  // (the next night it is said again)
+  { const H = makeHints({ R: ORDERS.hints, rand: rand(2) }); let n = 0; for (let t = 0; t < 6000; t += 0.1) { const h = H.step(0.1, () => (t % 3000 < 1500 ? day : dusk), { above: 1 }); if (h?.id === 'night') n++; } assert.equal(n, 2 * ORDERS.hints.beds); }
+  const poor = { ...start, axe: true, trees: true, dark: true, hour: 22 }, says = (f) => { const H = makeHints({ R: ORDERS.hints, rand: rand(6) }), out = new Set(); for (let t = 0; t < 2400; t += 0.1) { const h = H.step(0.1, () => f, { above: 1 }); if (h) out.add(h.id); } return [...out]; };
+  assert.deepEqual(says(poor), ['night']); assert.deepEqual(says({ ...poor, dark: false, hour: 10 }), ['wood']); assert.ok(says({ ...poor, friendly: true }).includes('wood')); assert.equal(says({ ...day, ring: true, bench: true, pick: true, smelter: true, dark: true }).includes('ore'), false);
+});
+test('what is said of a fence that is not done is what it wants: wood, stones or iron; and with all of it in the pack, to go on', () => {
+  const f = { ...start, axe: true, crate: true, planned: true, fence: 0.3 }, says = (lacks) => { const H = makeHints({ R: ORDERS.hints, rand: rand(8) }), out = new Set(); for (let t = 0; t < 2400; t += 0.1) { const h = H.step(0.1, () => ({ ...f, lacks }), { above: 1 }); if (h) out.add(h.line); } return [...out]; };
+  assert.deepEqual(says('wood'), ['we need more wood']); assert.deepEqual(says('stone'), ['we need more stone']); assert.deepEqual(says('iron'), ['we need more ore']); assert.deepEqual(says(null), ['lets build']);
+});

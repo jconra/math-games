@@ -367,13 +367,15 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     const w = waterOver(p.x, p.z), wet = w > L.sea ? wetShare / 0.4 : (L.sea - land.heightAt(p.x, p.z)) / 0.25, k = Math.max(0, Math.min(1, wet)), need = w + SHEET + OVER - p.y; if (k > 0 && need > 0) p.y += need * k * k * (3 - 2 * k);
   }
   const frustum = new THREE.Frustum(), projM = new THREE.Matrix4(), sphere = new THREE.Sphere();
+  let fedLast = null; const SPRINGS = new Set(['lunge', 'strike', 'shove']);          // (the one he fed last, and when; what a hunter is at as it springs at somebody: both stay to be seen between him and the view)
   let lastT = null, frameNo = 0, items = [], lastPose = null, stats = { full: 0, mid: 0, flat: 0, dot: 0, off: 0 }, pStats = null, landTris = 0;
   const STEP_TINT = [null, new THREE.Color(0.6, 0.8, 1.6), new THREE.Color(1.6, 1.0, 0.5)];
   // dt: seconds since the last. now: the wall clock (ms). shade: the lab's own place for the shadows (applyLight). person: [x, y, z], the
   // one the camera follows (his chest): leaves between the eye and him draw in, and the camera is held over the water he wades in; true: the eye is his own. (Made with `person`)
   // The camera is the page's, placed already (and not inside another moving thing: its position is the eye's in the world)
   // mount: the id of the animal he rides, or climbs onto: any other that comes between is seen through (seethrough.js), that one only from inside, once he is `seated`
-  function frame(dt, { now = performance.now(), shade = null, person: him = null, mount = null, seated = true } = {}) {
+  // keeps: ids of animals the page speaks of just now (a sign's, a sight's): they are never seen through to nothing
+  function frame(dt, { now = performance.now(), shade = null, person: him = null, mount = null, seated = true, keeps = [] } = {}) {
     if (!frameNo++ && gentle) group.visible = true; if (waiting && until === null) { waiting = false; post({ type: 'pause', on: wantPaused }); }
     const t = simNow(), b = st.buf, n = b ? st.n : 0;
     // (DINO SOUND 4: the run's seconds this frame covers, for the drawn turn: none paused, all of a skip or a new run)
@@ -490,7 +492,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
       // (ECOSYSTEM RT28: marks and dots stay on the water's surface over an animal standing in it, where they are seen)
       if (marks && tr !== OFF) marks.drawn(a, a.swim || a.fly ? a.y : a.top, pxAt(list[idx].d), hl);
     });
-    eyes.done(); if (person) { bulks.length = 0; const H = taming.api.held; for (const a of items) { const B = bodies.get(a.id)?.body; if (B && B.o.visible && !a.swim && (!a.led || a.led.after) /* (a baby at your heels is not; one that comes behind you on a rope is) */) bulks.push({ B, id: a.id, x: a.x, y: a.y, z: a.z, len: a.len, up: a.id === mount || a.rode, sits: a.id === mount ? seated : !!a.rode, mine: taming.api.yours(a.id), fed: !!H && !H.soon && H.id === a.id }); } through.update(dt, bulks, eye, Array.isArray(him) ? him : null); }
+    eyes.done(); if (person) { bulks.length = 0; const H = taming.api.held; if (H && !H.soon) fedLast = { id: H.id, at: now }; for (const a of items) { const B = bodies.get(a.id)?.body; if (B && B.o.visible && !a.swim && (!a.led || a.led.after) /* (a baby at your heels is not; one that comes behind you on a rope is) */) bulks.push({ B, id: a.id, x: a.x, y: a.y, z: a.z, len: a.len, up: a.id === mount || a.rode, sits: a.id === mount ? seated : !!a.rode, mine: taming.api.yours(a.id), keeps: keeps.includes(a.id) || (!!a.mi && SPRINGS.has(a.mi.ph)) || (!!fedLast && fedLast.id === a.id && now - fedLast.at < 60000 && Array.isArray(him) && Math.hypot(a.x - him[0], a.z - him[2]) < a.len * 0.75 + 4), fed: !!H && !H.soon && H.id === a.id }); } through.update(dt, bulks, eye, Array.isArray(him) ? him : null); }
     standIns.count = si; standIns.instanceMatrix.needsUpdate = true; if (standIns.instanceColor) standIns.instanceColor.needsUpdate = true;
     // (bodies not drawn for a while are let go; an animal gone near a carcass lies there dead)
     const alive = new Set(items.map((a) => a.id));

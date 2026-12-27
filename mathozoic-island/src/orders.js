@@ -17,7 +17,8 @@ import { makeMateWork } from './matework.js?v=8';
 import { makeJobs } from './jobs.js?v=7';
 import { makeSheet } from './ordersheet.js?v=8';
 import { askTrips, wanted } from './ordersum.js?v=6';
-import { next, makeHints } from './next.js?v=2';
+import { next, makeHints, BUILDS } from './next.js?v=2';
+import { handy } from './plans.js?v=7';
 import { takeOut, wants } from './stores.js?v=6';
 import { wrap, tooThick } from './reach.js?v=14';
 
@@ -37,7 +38,7 @@ export async function make(G) {
     return R.asks.map(([id, word]) => ({ id, word, draws: id, dull: id === 'build' && !planned() && !light() ? 'nothing planned' : id === 'come' && !order ? 'with you now' : '' }));
   }
   function open(sub = null) { if (!may()) return; row = sub; H.show(cells(sub), sub === 'gather' ? 'Gather what?' : name()); play('card opens'); }
-  const shut = (quiet = false) => { if (!H.open) return; H.show(null); row = null; if (!quiet) play('card shuts'); }, may = () => (!G.may || G.may()) && !carry.open && !gather.job && !gather.ask.isOpen && !asking && !base.open && !G.craft?.up && !(G.of.stations?.busy);
+  const shut = (quiet = false) => { if (!H.open) return; H.show(null); row = null; if (!quiet) play('card shuts'); }, may = () => (!G.may || G.may()) && !carry.open && !gather.job && !gather.ask.isOpen && !asking && !base.open && !G.craft?.up && !(G.of.stations?.busy) && !G.of.home?.room?.inside /* (at home nobody is sent anywhere) */;
   function press(id) {
     const c = H.cells?.find((q) => q.id === id); if (!c || c.dull) return; if (id === 'back') { row = null; H.show(cells(), name()); play('switch'); return; } if (id === 'gather') { row = 'gather'; H.show(cells('gather'), 'Gather what?'); play('switch'); return; }
     shut(true); play('switch'); const [k, what] = id.split(':'); ask(k, what);
@@ -88,7 +89,7 @@ export async function make(G) {
   function facts() {
     const s = S(), has = (id) => count(carry.inv, id) + (s?.boxes() || []).reduce((n, c) => n + count(c.box, id), 0), P = base.plans.all().filter((p) => !p.off), up = P.filter((p) => p.built).length, stands = (k) => !!s?.all(k).length;
     return { axe: owns('axe'), pick: owns('pick'), wood: has('wood'), get trees() { return !!trees(0); }, digs: !!bestTool(carry.inv, 'pick'), parts: has('stone') >= 1 && has('stick') >= 1 && has('vine') >= 2, crate: stands('crate'), bench: stands('bench'), smelter: stands('smelter'), planned: P.length > 0, fence: P.length ? up / P.length : 0, ring: base.plans.runs.some((q) => q.closed && q.pieces.length && q.pieces.every((p) => p.built || p.off)),
-      ore: has('ore'), iron: has('iron'), copper: has('copper'), power: G.of.power?.made?.() ?? s?.power?.() ?? 0, radio: !!G.of.home?.power?.running?.(), message: !!G.of.home?.S?.sent, fabricator: (s?.power?.() ?? 0) >= 3, drink: carry.vital.drink, food: carry.vital.food, berries: count(carry.inv, 'berries'), hour: isle.sunHour ?? isle.hour, dark: isDark(isle.sunHour ?? isle.hour), friendly: friendly(), far: len([me.pos.x, me.pos.z], J.front) };
+      ore: has('ore'), iron: has('iron'), copper: has('copper'), power: G.of.power?.made?.() ?? s?.power?.() ?? 0, radio: !!G.of.home?.power?.running?.(), message: !!G.of.home?.S?.sent, get lacks() { const L = base.plans.need?.().left.of || {}, id = ['wood', 'rock', 'iron'].find((q) => (L[q] || 0) > handy(q, has)); return id ? { rock: 'stone' }[id] || id : null; }, fabricator: (s?.power?.() ?? 0) >= 3, drink: carry.vital.drink, food: carry.vital.food, berries: count(carry.inv, 'berries'), hour: isle.sunHour ?? isle.hour, dark: isDark(isle.sunHour ?? isle.hour), friendly: friendly(), far: len([me.pos.x, me.pos.z], J.front) };
   }
   // (the trees near you that the best axe you have on you goes through, the nearest first)
   const trees = (from) => { const axe = bestTool(carry.inv, 'axe'), x = me.pos.x, z = me.pos.z, off = (q) => Math.hypot(q.x - x, q.z - z); if (!axe) return null; for (const r of [45, R.hints.wood]) { const q = isle.near(x, z, r).trunks.filter((q) => q.wood && !q.young && off(q) >= from && off(q) < r && !tooThick({ kind: 'tree', r: q.r }, axe)).sort((a, b) => off(a) - off(b))[0]; if (q) return [q.x, q.z]; } return null; };
@@ -159,7 +160,7 @@ export async function make(G) {
     step(dt) {
       t += dt; lent(0); M.late(dt); J.tick(dt); for (let i = soon.length; i--;) { const q = soon[i]; if ((q.t -= dt) > 0) continue; if (q.f() || --q.tries <= 0) soon.splice(i, 1); else q.t = 0.5; } if (says && (says.t -= dt) <= 0) says = null; if (called && (called.t -= dt) <= 0) called = null;
       if (H.open || H.panel.group.visible) { if (H.open) carry.numbers = false; const W = innerWidth, T = innerHeight; size = { W, H: T }; H.update(dt, { W, H: T, at: V.set(partner.pos.x, partner.drawnY + 1.86, partner.pos.z), touch: input.touch, tall: W < 700 }); if (H.open && !G.may()) shut(true); if (!H.open && hovering) { hovering = false; canvas.style.cursor = ''; } }
-      if (!G.may()) return; helps(dt); const busy = !!(away || gather.busy || H.open || asking || carry.open || order || carrying || ahead || G.indoors(me.pos) || hunters() || sounds.saying || len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 14), h = hints.step(dt, facts, { above, busy }); if (h) { say(h.line, { text: h.text }); const to = above > 0 && h.go ? placeFor(h.go) : null; if (to) { ahead = { to, close: h.go === 'water' ? 0.8 : 2.6, text: h.text, t: -1.5, idle: -3, near: len([me.pos.x, me.pos.z], to) }; } }
+      if (!G.may()) return; helps(dt); const busy = !!(away || gather.busy || H.open || asking || carry.open || order || carrying || ahead || G.indoors(me.pos) || hunters() || sounds.saying || len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 14), h = hints.step(dt, facts, { above, busy }); if (h) { say(h.line, { text: h.text }); if (BUILDS.has(h.id)) S()?.tells?.(); const to = above > 0 && h.go ? placeFor(h.go) : null; if (to) { ahead = { to, close: h.go === 'water' ? 0.8 : 2.6, text: h.text, t: -1.5, idle: -3, near: len([me.pos.x, me.pos.z], to) }; } }
     },
     draw(r) { H.draw(r); },
     plain: () => ({ ...(order ? { order } : {}), ...J.plain() }),

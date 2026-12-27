@@ -41,6 +41,8 @@ export function makeSheet({ camera, name, way = 'A' }) {
     }); P.items(items);
   } }); P.speed = 4.5; front.add(P.group);
   const fit = () => { const n = (cells || was || []).length, rows = Math.ceil(n / cols), c = Math.min(cols, n); const w = SIDE * 2 + c * C() + (c - 1) * GAP, h = top0() + rows * HIGH + (rows - 1) * (keys ? 18 : GAP) + FOOT; if (P.w !== w || P.h !== h) P.size(w, h); P.dirty = true; };
+  // (before the eyes as they are at that moment. Once more as it is drawn: in the room by the way home the view is held off the skin after everything else has been told, homeroom.js hold)
+  let put = null; const hang = () => { if (!put) return; const [W, T, s] = put, d = 3, half = Math.tan(camera.fov * Math.PI / 360) * d, g = P.group; g.position.set((at[0] / W * 2 - 1) * half * camera.aspect, (1 - at[1] / T * 2) * half, -d).applyMatrix4(camera.matrixWorld); g.quaternion.copy(camera.quaternion); g.scale.setScalar(2 * half / T * s); g.updateMatrixWorld(true); };
   const H = {
     front, panel: P, get open() { return !!cells; }, get cells() { return cells; }, at: () => at, box: () => [at[0] - P.w * size[0] / 2, at[1] - P.h * size[0] / 2, P.w * size[0], P.h * size[0]],
     show(list, says = title) { if (list && !cells) how = ''; if (list) was = cells = list; else cells = null; title = says; P.setHot(null); if (list) fit(); P.show(!!list); },
@@ -51,9 +53,9 @@ export function makeSheet({ camera, name, way = 'A' }) {
         const s = Math.min(low ? 0.8 * Math.max(1, T / 760) : tall ? 1.15 : Math.max(1, Math.min(1.6, T / 760)), (W - 16) / P.w), w = P.w * s, h = P.h * s, q = V.copy(over).project(camera), seen = q.z < 1 && Math.abs(q.x) < 1.1, sx = (q.x + 1) / 2 * W, sy = (1 - q.y) / 2 * T; size = [s];
         const px = T / (2 * Math.tan(camera.fov * Math.PI / 360) * Math.max(0.5, camera.position.distanceTo(over))), to = sheetAt({ W, T, w, h, sx, sy, px, seen, tall, low: touch && T < 520, how, open: P.open > 0.05 }); let { x, y } = to; how = to.how;
         if (low) { x = W / 2; y = T - h / 2 - (tall ? 150 : 96) * Math.max(1, T / 760); } if (P.open < 0.05 || !at[2]) at = [x, y, 1]; else { const e = 1 - Math.exp(-dt * 7); at[0] += (x - at[0]) * e; at[1] += (y - at[1]) * e; }
-        const d = 3, half = Math.tan(camera.fov * Math.PI / 360) * d, g = P.group; g.position.set((at[0] / W * 2 - 1) * half * camera.aspect, (1 - at[1] / T * 2) * half, -d).applyMatrix4(camera.matrixWorld); g.quaternion.copy(camera.quaternion); g.scale.setScalar(2 * half / T * s); g.updateMatrixWorld(true);
+        put = [W, T, s]; hang();
       } else at = [at[0], at[1], 0]; P.update(dt); }, meet(x, y, W, T) { ndc.set(x / W * 2 - 1, 1 - y / T * 2); ray.setFromCamera(ndc, camera); return P.meet(ray); },
     hit(x, y, W, T, pad = 0) { const m = cells && H.meet(x, y, W, T), r = m && P.at(m.x, m.y, pad); return r ? r.id : null; }, over(x, y, W, T) { const m = cells && H.meet(x, y, W, T); return !!m && m.x > -4 && m.y > -4 && m.x < P.w + 4 && m.y < P.h + 4; },
-    hot(id) { P.setHot(id); }, name(n) { title = n; P.dirty = true; }, draw(R) { if (!P.group.visible) return; const auto = R.autoClear; R.autoClear = false; R.clearDepth(); R.render(front, camera); R.autoClear = auto; },
+    hot(id) { P.setHot(id); }, name(n) { title = n; P.dirty = true; }, draw(R) { if (!P.group.visible) return; hang(); const auto = R.autoClear; R.autoClear = false; R.clearDepth(); R.render(front, camera); R.autoClear = auto; },
   }; title = name; return H;
 }

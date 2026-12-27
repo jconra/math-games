@@ -11,7 +11,7 @@ import { ITEMS } from './logic.js?v=9';
 import { ItemView } from './items.js?v=6';
 import { Assembly } from './things.js?v=9';
 import { there, units } from './recipes.js?v=6';
-import { lowTabs, lowButton, near, tabRow } from './low.js?v=3';
+import { lowTabs, lowButton, near, tabRow, overTab } from './low.js?v=3';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (k) => k * k * (3 - 2 * k), cap = (t) => t[0].toUpperCase() + t.slice(1);
 export const TAB = ['tab:make', 'Make'], STEP = 0.42, FLIGHT = 0.6, FILL = 0.55;
@@ -30,15 +30,15 @@ export function makeScreen(X) {
   const nudge = () => { if (big) big.asm.pieces.forEach((p, i) => { if (!big.asm.have[i]) big.asm.flash[i] = 1; }); };
 
   // ── the page ──
-  const tabs = (g, C, x, y) => { const row = tabRow(A.tabs.map((s) => s[1]), C.w - x); A.tabs.forEach(([id, t], i) => { const { w, text } = row[i], q = x + row[i].x, on = id === TAB[0], hot = C.hit(id, q, y - 24, w - 12, 26, { tab: id.slice(4) }); drawTab(g, q, y - 24, w, 24, on); write(g, t, x + text, y - 7, 12, { colour: on || hot ? INK.hot : INK.soft }); }); };
+  const tabs = (g, C, x, y) => { const row = tabRow(A.tabs.map((s) => s[1]), C.w - x); A.tabs.forEach(([id, t], i) => { const { w, text } = row[i], q = x + row[i].x, on = id === TAB[0], up = overTab(A), hot = C.hit(id, q, y - 24 - up, w - 12, 26 + up, { tab: id.slice(4) }); drawTab(g, q, y - 24, w, 24, on); write(g, t, x + text, y - 7, 12, { colour: on || hot ? INK.hot : INK.soft }); }); };
   const body = (g, C) => was[0](g, C);
   function rows(g, C, list, x, y, w, room) {
     const L = X.list, h = Math.min(tall() ? 104 : 132, room / L.length), S = Math.min(h - 22, 96); L.forEach((id, i) => {
       const y0 = y + i * h, can = X.can(id), hot = C.hit('make:' + id, x, y0, w, h - 10, { make: id }), on = id === X.chosen, U = units(X.recipe(id).of), have = there(A.inv, X.recipe(id).of);
       if (on || hot) { g.save(); drawFrame(g, x, y0, w, h - 10, { cut: [14, 6, 14, 6], inner: 0, grid: 0, film: hot ? 0.75 : 0.5, line: hot ? 1.7 : 1.1 }); g.restore(); } drawSlot(g, x + 8, y0 + (h - 10 - S) / 2, S, hot ? 'hot' : on ? 'on' : 'full'); list.push({ key: 'thing' + i, id, x: x + 8 + S / 2, y: y0 + (h - 10) / 2 - S * 0.03, size: S * 0.88, hot: hot && can, dim: !can });
       // (its name on the first line, what is missing at the line's end, and the parts under both: a part drawn over a name and nobody could read it)
-      const tx = x + S + 24, room = w - S - 38, low = h < 74, t = write(g, cap(ITEMS[id].name), tx, y0 + (low ? 26 : 23), 14, { colour: can ? INK.hot : INK.text }), lack = can ? '' : X.lack(id); if (lack) write(g, lack, tx + room, y0 + (low ? 26 : 23), Math.min(10.5, 10.5 * (room - t - 12) / Math.max(1, widthOf(lack, 10.5))), { align: 'right', colour: INK.soft });
-      const u = Math.min(tall() ? 44 : 50, (room - (U.length - 1) * 4) / U.length, low ? 99 : h - 46), uy = y0 + h - (low ? 22 : 16) - u; U.forEach((q, j) => { const ux = tx + j * (u + 4); at[id + j] = [ux + u / 2, uy + u * 0.47]; drawSlot(g, ux, uy, u, have[j] ? 'full' : 'empty'); list.push({ key: 'part' + i + ':' + j, id: q, x: ux + u / 2, y: uy + u * 0.47, size: u * 0.86, hot: have[j], dim: !have[j] }); }); });
+      const tx = x + S + 24, room = w - S - 38, low = h < 74, line = y0 + (low ? 17 : 23), t = write(g, cap(ITEMS[id].name), tx, line, 14, { colour: can ? INK.hot : INK.text }), lack = can ? '' : X.lack(id); if (lack) write(g, lack, tx + room, line, Math.min(10.5, 10.5 * (room - t - 12) / Math.max(1, widthOf(lack, 10.5))), { align: 'right', colour: INK.soft });
+      const u = Math.min(tall() ? 44 : 50, (room - (U.length - 1) * 4) / U.length, h - (low ? 37 : 46)), uy = y0 + h - (low ? 13 : 16) - u; U.forEach((q, j) => { const ux = tx + j * (u + 4); at[id + j] = [ux + u / 2, uy + u * 0.47]; drawSlot(g, ux, uy, u, have[j] ? 'full' : 'empty'); list.push({ key: 'part' + i + ':' + j, id: q, x: ux + u / 2, y: uy + u * 0.47, size: u * 0.86, hot: have[j], dim: !have[j] }); }); });
     return y + L.length * h;
   }
   // the ring of light it turns over, and the sign: what pressing does, or what is missing

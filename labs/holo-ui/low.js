@@ -41,6 +41,8 @@ export function lowTabs(g, P, Z, list, on, { shut = null, gear = null } = {}) {
   if (shut) { const hot = P.hit('shut', Z.w - 54, y, 54, h, shut), cx = Z.w - 25, cy = y + h / 2; g.beginPath(); g.moveTo(cx - 8, cy - 8); g.lineTo(cx + 8, cy + 8); g.moveTo(cx + 8, cy - 8); g.lineTo(cx - 8, cy + 8); glow(g, 1.9, hot ? '#ffffff' : INK.hot, 0.9); }
   return Z.w - ends;                     // (where the gear begins, if the page has one: it draws it)
 }
+// (how far over such a tab a thumb may come down and still have pressed it: there is nothing over them, and beside the page a tap shuts it)
+export const overTab = (A) => (A.touch ? 22 : 0);
 export function tabRow(words, room = Infinity) {
   const long = words.map((t) => widthOf(t, 12)), air = Math.max(16, Math.min(32, (room - 28 - long.reduce((a, b) => a + b, 0)) / words.length)); let x = 0;
   return long.map((l) => { const q = { x, w: l + air + 14, text: x + 14 - (32 - air) * 0.35 }; x += l + air; return q; });

@@ -414,6 +414,8 @@ function* allSteps() {
   scene.add(own); sun.castShadow = true; shadeOnly(); sun.castShadow = casts; scene.remove(own); for (const q of own.children) { q.material.dispose(); q.dispose?.(); } renderer.shadowMap.needsUpdate = true; for (const q of [...renderer.info.programs]) { q.getUniforms(); if (STAGE.on && performance.now() - stepAt > 8) yield; }
 }
 const persons = { t: 0 };
+// (the animals that are spoken of just now: the one a sign is about, the one in the sight of what you aim with. They stay to be seen, however near the view they stand)
+const inTalk = [], talkOf = () => { inTalk.length = 0; const a = gather.near?.beast, W = systems?.of.weapons, b = W?.aiming ? W.T?.animal?.id : null; if (a != null) inTalk.push(a); if (b != null) inTalk.push(b); return inTalk; };
 function light(dt, cam) {
   if (!lab.S.after) {
     const w = v1.set(0.4, 0.8, 0.3); sun.target.position.copy(cam.position); sun.position.copy(cam.position).addScaledVector(w.normalize(), 200); lab.exposure(EXPOSURE); lab.dress(hemi); renderer.toneMappingExposure = EXPOSURE; return;
@@ -421,7 +423,7 @@ function light(dt, cam) {
   camera.near = carry.seen ? 0.045 : isle.nearFor(cam.position) /* (your own hands at work pass close by your eyes, and a pick over the shoulder closer still: it is not to be cut open) */; camera.far = isle.far; camera.updateProjectionMatrix();
   isle.people([me, partner].map((P) => { const [px, pz] = planOf(P.pos); return !lab.indoors(P.pos) || (door.at > 0.5 && Math.abs(px) < 2.2 && pz > 5.8) ? P.pos : null; }), [view.own ? view.yaw : me.heading, partner.heading]);   // (who an animal could see: outside, or in the open doorway; and which way each looks)
   const shows = lightHour(scare(), isle.hour, dt); isle.fixedHour = shows === isle.hour ? null : shows;                     // (Friendly: always day, scare.js; everybody else's hour is isle.hour)
-  isle.frame(dt, { person: view.own ? true : [me.pos.x, me.pos.y + (me.up || 0) + 1.1, me.pos.z], mount: ways.skip, seated: systems?.of.tame?.mount?.ride?.state === 'on' }); sun.castShadow = true;
+  isle.frame(dt, { person: view.own ? true : [me.pos.x, me.pos.y + (me.up || 0) + 1.1, me.pos.z], mount: ways.skip, seated: systems?.of.tame?.mount?.ride?.state === 'on', keeps: talkOf() }); sun.castShadow = true;
   const e = isle.exposure; renderer.toneMappingExposure = e; lab.exposure(e); sunDirection(shows, { lat: 16, season: 0.3, turn: 35 }, SUN); sunUp = elevationOf(SUN); dayLevel = clamp((sunUp + 6) / 26, 0, 1) * isle.weather.open; lab.day({ sun: SUN, colour: isle.daylight.hemiSky, level: labLevel(SUN.y) * isle.weather.open });
 }
 function peopleLight(dt) {

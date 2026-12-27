@@ -24,7 +24,7 @@ export function makePlacing(S) {
 
   // ── the panel's page ──
   function sayOf() { if (saidT > 0) return said; const K = pick && kinds.get(pick); if (tool === 'away') return click() + ' what is to go'; if (held) return 'Now where it goes'; if (K) return needs(K) || (now && !now.ok ? reason(now.why) : at ? click() + ' to put it down' : waits(K, S.got(), S.has) || 'Now where it goes'); if (hot) return hot.built ? hot.K.name : click() + ' to move it'; return [...recs.values()].some((b) => !b.built) ? 'Pick one, or ' + click().toLowerCase() + ' one to move it' : 'Pick what to build'; }
-  const tabs = new Panel({ w: WIDE, h: 28, depth: false, order: 75, items: false, draw: (g, P) => { let x = 10; for (const [id, t] of [['fence', 'Fence'], ['build', 'Build']]) { const w = widthOf(t, 12) + 46, open = (id === 'build') === on, h = !open && P.hit('tab:' + id, x, 0, w - 12, 28, { act: 'tab:' + id }); drawTab(g, x, 3, w, 25, open); write(g, t, x + 15, 20, 12, { colour: open || h ? INK.hot : INK.soft }); x += w - 13; } } });
+  const tabs = new Panel({ w: WIDE, h: 28, depth: false, order: 75, items: false, draw: (g, P) => { let x = 10; for (const [id, t] of [['fence', 'Fence'], ['build', 'Build']]) { const w = widthOf(t, 12) + 46, open = (id === 'build') === on, up = input.touch ? 14 : 0 /* (for a thumb: over them there is nothing) */, h = !open && P.hit('tab:' + id, x, -up, w - 12, 28 + up, { act: 'tab:' + id }); drawTab(g, x, 3, w, 25, open); write(g, t, x + 15, 20, 12, { colour: open || h ? INK.hot : INK.soft }); x += w - 13; } } });
   const page = new Panel({ s: 1, w: WIDE, h: 400, depth: false, order: 74, draw: (g, P) => {
     const w = P.w, h = P.h, got = S.got(), all = inOrder(shown(), got, S.has), n = Z.cols, c = Z.cell, H = Z.high, s = Z.pic, list = []; leaf = Math.min(leaf, Z.leaves - 1); const L = all.slice(leaf * Z.per, (leaf + 1) * Z.per); drawFrame(g, 0, 0, w, h, { cut: [0, 12, 18, 12], steps: { left: [[h * 0.3, h * 0.55, 6]], bottom: [[-120, -24, 6]] }, lit: ['left0', 'bottom0'], film: 0.72 }); if (!Z.small) write(g, 'Paused', w - 18, 22, 9, { align: 'right', colour: INK.soft });
     const y0 = Z.top, under = (t, x, y, colour) => { const T = nameOn(t, c - 4); T.lines.forEach((q, j) => write(g, q, x, y + s + 11 + j * 11, T.size, { align: 'center', colour })); }; L.forEach((K, i) => { const x = 14 + (i % n) * c, y = y0 + Math.floor(i / n) * H, dim = !!waits(K, got, S.has), h2 = P.hit('kind:' + K.id, x, y, c - 3, H - 3, { act: 'kind:' + K.id }), mineIt = pick === K.id, sx = x + (c - s) / 2 - 1; drawSlot(g, sx, y, s, mineIt || h2 ? (h2 ? 'hot' : 'on') : dim ? 'empty' : 'full'); list.push({ key: K.id, id: K.look || (BUILD[K.id] ? K.id : 'crate'), x: sx + s / 2, y: y + s * 0.5, size: s * 0.82, hot: mineIt || h2, dim: dim && !mineIt }); under(K.short || K.name, sx + s / 2, y, mineIt || h2 ? '#ffffff' : dim ? INK.dim : INK.text); });
@@ -58,8 +58,8 @@ export function makePlacing(S) {
     point(p, s) { snap = !!s; hot = p && (tool === 'away' || (!pick && !held)) ? over(p) : null; putAt(p); look(); },
     click(p, touch) {
       const b = over(p); if (tool === 'away') { if (!b) { const q = isle.planted?.near(p[0], p[1], 0.3).sort((m, n) => Math.hypot(m.x - p[0], m.z - p[1]) - Math.hypot(n.x - p[0], n.z - p[1]))[0]; if (q && isle.planted.take(q.id)) { heard('piece down'); G.saved(); look(); } return; } const no = S.away(b); if (no) tell(no); else { heard('piece down'); tool = recs.size ? tool : null; hot = null; } look(); return; }
-      if (held) { putAt(p); if (S.move(held, at[0], at[1], turn)) { heard('light set'); held = null; hang(null); at = null; } look(); return; }
-      if (pick) { const K = kinds.get(pick); if (needs(K)) return; if (b && !b.built && touch) { turnIt(b); return; } putAt(p); if (S.place(pick, at[0], at[1], turn)) heard('light set'); look(); return; }
+      if (held) { putAt(p); if (S.move(held, at[0], at[1], turn)) { heard('light set'); held = null; hang(null); at = null; } else why(held.kind, held.id); look(); return; }
+      if (pick) { const K = kinds.get(pick); if (needs(K)) return; if (b && !b.built && touch) { turnIt(b); return; } putAt(p); if (S.place(pick, at[0], at[1], turn)) { heard('light set'); at = null; tell('It is planned here'); } else why(pick); look(); return; }
       if (b && !b.built) { held = b; turn = b.turn; hot = null; heard('lifts'); hang(b.kind); look(); }
     },
     press(id) {
@@ -75,6 +75,9 @@ export function makePlacing(S) {
   };
   function turnIt(b) { const t = (b.turn + 1) % 4; if (S.can(b.kind, b.x, b.z, t, b.id).ok && S.move(b, b.x, b.z, t)) heard('light set'); else tell('No room to turn it'); look(); }
   function tell(t) { said = t; saidT = 2.4; page.dirty = true; }
+  // (it cannot stand there: the reason stays on the page for a moment. A thumb is gone from the place as soon as it has tapped it, and takes the sign beside it along)
+  // (put down, the next one hangs from the pointer again as soon as that moves: in the same place it would only be told that there is no room)
+  function why(kind, not = null) { const q = S.can(kind, at[0], at[1], turn, not); tell(q.ok ? 'It does not fit there' : reason(q.why)); }
   // (what is by the lab counts for what you have, wherever the pointer is)
   S.placeAt = (p) => p || [G.lab.x, G.lab.z];
   addEventListener('keydown', (e) => { if (!on || !base.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.code !== 'KeyR') return; e.preventDefault(); P.turn(); });

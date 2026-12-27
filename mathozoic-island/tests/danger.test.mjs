@@ -90,6 +90,7 @@ test('at night the sign before the console is the console\'s, and beside the cot
   for (const x of [-0.3, -0.15, 0, 0.3, 0.8]) for (const z of [7.6, 7.72, 7.9, 8.05]) assert.equal(seen(x, z), 'power', `before the console at ${x}, ${z}`);
   for (const x of [-1.7, -1.3, -0.97, -0.75]) for (const z of [7.75, 7.9, 8.1]) for (const was of [null, desk]) assert.equal(seen(x, z, Math.PI, was), 'cot', `beside the cot at ${x}, ${z}`);
   // (from the console's middle, turned to the cot)
+  const to = (x, z) => Math.atan2(DANGER.cot.at[0] - x, DANGER.cot.at[1] - z); for (const [x, z] of [[0.1, 8.3], [-0.2, 7.95], [0, 7.72], [-0.3, 8.2]]) for (const was of [null, desk]) assert.equal(seen(x, z, to(x, z), was), 'cot', `turned to the cot at ${x}, ${z}`);
   assert.equal(seen(0, 7.72, Math.atan2(-0.97, -0.58)), 'cot'); for (const x of [0, 0.3]) assert.equal(seen(x, 7.8, Math.PI, cot(x)), 'power', 'walked over from the cot');
 });
 test('look out is said when it is meant for you: you are the one it is after, or you stand beside your partner; not when it is after them, far off, and you are in the lab', () => {

@@ -141,5 +141,7 @@ export function makeCone({ depth = true, order = 18, soft = 1 } = {}) {
 }
 
 // a sign kept whole on the screen, however near its edge the thing it belongs to is (s: its metres a pixel)
+// (from the sides, and from the top: beside a big animal, on a low screen, its name stood half out of the picture)
 const IN = new THREE.Vector3(), RT = new THREE.Vector3();
-export function keepIn(P, camera, s) { IN.copy(P.group.position).applyMatrix4(camera.matrixWorldInverse); if (IN.z > -0.3) return; const hw = -IN.z * Math.tan(camera.fov * Math.PI / 360) * camera.aspect, most = hw - (P.w / 2 + 12) * s; if (Math.abs(IN.x) < Math.max(hw * 1.15, hw + P.w / 2 * s) /* (any of it to be seen: then all of it) */) P.group.position.addScaledVector(RT.set(1, 0, 0).applyQuaternion(camera.quaternion), Math.max(-most, Math.min(most, IN.x)) - IN.x); }
+export function keepIn(P, camera, s) { IN.copy(P.group.position).applyMatrix4(camera.matrixWorldInverse); if (IN.z > -0.3) return; const hw = -IN.z * Math.tan(camera.fov * Math.PI / 360) * camera.aspect, most = hw - (P.w / 2 + 12) * s; if (Math.abs(IN.x) < Math.max(hw * 1.15, hw + P.w / 2 * s) /* (any of it to be seen: then all of it) */) P.group.position.addScaledVector(RT.set(1, 0, 0).applyQuaternion(camera.quaternion), Math.max(-most, Math.min(most, IN.x)) - IN.x);
+  const hh = -IN.z * Math.tan(camera.fov * Math.PI / 360), top = hh - (P.h / 2 + 8) * s; if (IN.y > top && IN.y < Math.max(hh * 1.15, hh + P.h / 2 * s)) P.group.position.addScaledVector(RT.set(0, 1, 0).applyQuaternion(camera.quaternion), top - IN.y); }

@@ -50,7 +50,7 @@ export function herdOf(animals, { least = HOME.jobs.herd.least, wide = HOME.jobs
 // THE BIG HUNTER HOME WANTS A PICTURE OF: a T. rex, or the other giant that lives here, grown or young; and on an island that has neither, the largest hunters there are. Home cannot ask for one that is not there
 export const giants = (animals) => { const big = animals.filter((a) => a.kind === 'tyrant'); return big.length ? big : animals.filter((a) => a.kind === 'midhunter' || a.kind === 'fisher'); };
 // what it is called in a few letters
-export const callIt = (name) => { const n = String(name || '').replace(/ ?Baby$/, ''); return !n || /^Tyranno/.test(n) ? 'T. rex' : n.split(' ')[0]; };
+export const callIt = (name) => { const n = String(name || '').replace(/ ?Baby$/, ''); return !n || /^T(yranno|\. rex)/.test(n) ? 'T. rex' : n.split(' ')[0]; };
 // what the desk calls it, once there is one, or when no T. rex lives here (null: as letters.js has it)
 export const pictureOf = (name, rexes = true) => (name ? `A picture of ${/^[AEIOU]/.test(callIt(name)) ? 'an' : 'a'} ${callIt(name)}` : rexes ? null : 'A picture of a big hunter');
 // how many trunks stand before a thing `wide` to either side of `to`, seen from `from` (the beast's head counts twice: homejobs.js)

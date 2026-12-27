@@ -4,7 +4,7 @@
 //        thumb: true: a line of the thumbs' list instead (the two lists are never both there)      after: the key of the line it stands behind
 //   G.keys.lines(touch) -> [[key, does], ...]      as it is now
 // It is the list only: what a key does is done where it is asked for. tools: how many of what you carry the number keys reach (carry.js A.row)
-export const MOUSE = [['W A S D', 'walk'], ['Shift', 'run'], ['Drag', 'look round'], ['Wheel', 'near or far'], ['V', 'your own eyes'], ['E', 'use a thing'], ['O', 'your partner'], ['I', 'your pack'], ['C', 'make'], ['M', 'map'], ['P', 'plan a fence'], ['1', 'tools'], ['Esc', 'this page']];
+export const MOUSE = [['W A S D', 'walk'], ['Shift', 'run'], ['Drag', 'look round'], ['Wheel', 'near or far'], ['V', 'your own eyes'], ['E', 'use a thing'], ['O', 'your partner'], ['I', 'your pack'], ['C', 'make'], ['M', 'map'], ['P', 'plan and build'], ['1', 'tools'], ['Esc', 'this page']];
 export const THUMBS = [['Left thumb', 'walk, farther out: run'], ['Right thumb', 'look round'], ['Two fingers', 'near or far'], ['Tap a sign', 'do what it says'], ['Tap their name', 'your partner']];
 export function makeKeys({ tools = () => 5 } = {}) {
   const row = (thumb) => ([key, does]) => ({ key: key === '1' ? () => (tools() > 1 ? '1 to ' + tools() : '1') : key, does, thumb, when: null }), list = [...MOUSE.map(row(false)), ...THUMBS.map(row(true))], say = (v) => String(typeof v === 'function' ? v() : v);

@@ -14,6 +14,7 @@ import { Panel, HU, LIGHT } from './holo.js?v=7';
 import { drawFrame, drawButton, glow, outline, INK } from './frame.js?v=1';
 import { write, widthOf, fitted } from './type.js?v=3';
 import { fence, sides, long, postsAlong, snap } from './logic.js?v=9';
+import { lowButton } from './low.js?v=3';
 
 const UP = 1.25, RAILS = [0.35, 0.75, 1.12], metres = (v) => v.toFixed(1) + ' m';
 // how a piece of light is shown: standing in the plan; the side at the pointer, not yet put down; one that cannot stand where it is, a deeper blue and broken;
@@ -73,9 +74,18 @@ export function makePlan(A, G) {
   const tags = Array.from({ length: G.tags || 14 }, () => { const T = { text: '' }; T.P = new Panel({ w: 74, h: 26, depth: false, order: 34, draw: (g, P) => { drawFrame(g, 0, 0, P.w, P.h, { cut: [8, 0, 8, 0], inner: 0, grid: 0, line: 1, film: 0.62 }); write(g, T.text, P.w / 2, 18, 11, { align: 'center', colour: INK.hot }); } }); T.P.speed = 9; A.scene.add(T.P.group); return T; });
   const panel = new Panel({ s: 1, w: 250, h: 330, depth: false, order: 74, draw }); A.hud.add(panel.group); panel.speed = 3.5;
   const snapping = () => tick || S.shift, lines = (F, n) => Math.ceil(F.buttons.length / n);
+  // (on a phone on its side: three buttons in a row, each for a thumb, and what stands over them closer together)
+  let low = false; const LOW = { w: 332, n: 3, high: 46, step: 52, top: 66, row: 19, foot: 12 }, lowHigh = (F) => LOW.top + F.rows.length * LOW.row + 14 + LOW.foot + lines(F, LOW.n) * LOW.step;
+  function drawLow(g, P) {
+    const w = P.w, h = P.h, F = book.face(false), n = LOW.n, bw = (w - 40 - (n - 1) * 8) / n, by = h - LOW.foot - lines(F, n) * LOW.step; drawFrame(g, 0, 0, w, h, { cut: [18, 12, 18, 12], steps: { top: [[16, 130, 7]], left: [[h * 0.3, h * 0.55, 6]], bottom: [[-120, -24, 6]] }, lit: ['top0', 'left0', 'bottom0'], film: 0.72 });
+    write(g, F.title, 20, 30, 14, { colour: INK.hot }); write(g, F.long + ' long', w - 20, 30, 14, { align: 'right', colour: '#ffffff', weight: 1.05 }); write(g, F.heads[0], w - 82, 48, 10, { align: 'right', colour: INK.soft }); write(g, F.heads[1], w - 20, 48, 10, { align: 'right', colour: INK.soft });
+    F.rows.forEach(([t, a, b, short], i) => { const y = LOW.top + i * LOW.row; write(g, t, 20, y, 12, { colour: INK.text }); if (a != null) write(g, String(a), w - 82, y, 13, { align: 'right', colour: INK.hot }); if (b != null) { write(g, String(b), w - 20, y, 13, { align: 'right', colour: short ? '#ffffff' : INK.soft, weight: short ? 1.35 : 1 }); if (short) { g.beginPath(); outline(w - 46, y - 14, 31, 18, { cut: [5, 0, 5, 0] }).forEach((p, k) => (k ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); glow(g, 1, '#ffffff', 0.5); } } });
+    write(g, F.say, 20, LOW.top + F.rows.length * LOW.row + 6, fitted(F.say, 11.5, w - 40), { colour: INK.text });
+    F.buttons.forEach(([id, t, state], i) => { const bx = 20 + (i % n) * (bw + 8), yy = by + Math.floor(i / n) * LOW.step, off = state === 'off'; lowButton(g, P, id, id === 'snap' ? '' : t, bx, yy, bw, LOW.high, { act: id, dull: off, on: state === 'on' }); if (id === 'snap') { g.beginPath(); outline(bx + 14, yy + 16, 14, 14, { cut: [3, 0, 3, 0] }).forEach((p, k) => (k ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); glow(g, 1, INK.hot, 0.5); if (snapping()) { g.fillStyle = '#dff4ff'; g.fill(); } write(g, t, bx + 37, yy + 28, 12, { colour: INK.hot }); } });
+  }
   // (its rows and its buttons as many as the book has; held upright on a phone it is a low wide one, its buttons a line or two under it)
   function draw(g, P) {
-    const w = P.w, h = P.h, F = book.face(tall); drawFrame(g, 0, 0, w, h, { cut: [18, 12, 18, 12], steps: { top: [[16, 130, 7]], left: [[h * 0.3, h * 0.55, 6]], bottom: [[-120, -24, 6]] }, lit: ['top0', 'left0', 'bottom0'], film: 0.72 });
+    if (low) { drawLow(g, P); return; } const w = P.w, h = P.h, F = book.face(tall); drawFrame(g, 0, 0, w, h, { cut: [18, 12, 18, 12], steps: { top: [[16, 130, 7]], left: [[h * 0.3, h * 0.55, 6]], bottom: [[-120, -24, 6]] }, lit: ['top0', 'left0', 'bottom0'], film: 0.72 });
     const T = tall, y0 = T ? 30 : 34, n = T ? F.across || 4 : 2, deep = T ? 48 + (lines(F, n) - 1) * 38 : 12 + lines(F, n) * 40; write(g, F.title, 20, y0, 14, { colour: INK.hot }); if (!T) write(g, 'Paused', w - 20, y0, 10, { align: 'right', colour: INK.soft }); write(g, F.long, 20, y0 + (T ? 34 : 42), T ? 21 : 25, { colour: '#ffffff', weight: 1.05 }); if (!T) write(g, 'long', w - 20, y0 + 42, 11, { align: 'right', colour: INK.soft });
     const rx = T ? 210 : 20, ry = T ? 34 : 118, rw = T ? w - 230 : w - 40, rh = T ? 17 : 24; if (!T) { write(g, F.heads[0], rx + rw - 62, ry - 22, 9, { align: 'right', colour: INK.soft }); write(g, F.heads[1], rx + rw, ry - 22, 9, { align: 'right', colour: INK.soft }); }
     F.rows.forEach(([n, a, b, short], i) => { const y = ry + i * rh; write(g, n, rx, y, T ? 10 : 12, { colour: INK.text }); if (a != null) write(g, String(a), rx + rw - (T ? 42 : 62), y, T ? 11 : 13, { align: 'right', colour: INK.hot }); if (b != null) { write(g, String(b), rx + rw, y, T ? 11 : 13, { align: 'right', colour: short ? '#ffffff' : INK.soft, weight: short ? 1.35 : 1 }); if (short) { g.beginPath(); outline(rx + rw - 26, y - (T ? 14 : 17), 31, T ? 18 : 22, { cut: [5, 0, 5, 0] }).forEach((p, k) => (k ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); glow(g, 1, '#ffffff', 0.5); } } });
@@ -115,7 +125,7 @@ export function makePlan(A, G) {
     point(x, z) { raw = x == null ? null : [x, z]; const p = raw && at(raw); book.point(p, snapping()); if (raw) G.grid.uAt.value.set(...(book.closed ? raw : p)); build(); },
     click(x, z) { book.click(at([x, z]), !!A.touch, snapping()); build(); },
     press(id) { if (id === 'snap') api.tick = !tick; else if (id === 'done') { A.go('walk'); return; } else book.press(id); build(); },
-    layout(W, H, top) { const F = book.face(W < 700); tall = W < 700; if (tall) panel.size(Math.min(420, W - 24), 140 + 38 * lines(F, F.across || 4)); else panel.size(250, 154 + F.rows.length * 24 + 40 * lines(F, 2)); panel.group.position.set(tall ? 0 : W / 2 - 125 - 26, tall ? -H / 2 + panel.h / 2 + 46 : H / 2 - top - panel.h / 2 - 22, 0); panel.dirty = true; },
+    layout(W, H, top) { const F = book.face(W < 700); tall = W < 700; low = !tall && H < 560 && !!A.touch; if (low) panel.size(LOW.w, lowHigh(F)); else if (tall) panel.size(Math.min(420, W - 24), 140 + 38 * lines(F, F.across || 4)); else panel.size(250, 154 + F.rows.length * 24 + 40 * lines(F, 2)); panel.group.position.set(tall ? 0 : W / 2 - panel.w / 2 - 26, tall ? -H / 2 + panel.h / 2 + 46 : H / 2 - top - panel.h / 2 - 22, 0); panel.dirty = true; },
     update(dt, camera, H) { grid += ((on && snapping() ? 1 : 0) - grid) * (1 - Math.exp(-dt * (on && snapping() ? 3.6 : 9))); if (grid < 0.004) grid = 0; G.grid.uGrid.value = grid; const up = D.set(0, 1, 0).applyQuaternion(camera.quaternion).clone();
       for (const T of tags) { T.P.show(!!T.at); if (T.at && T.P.group.visible) { const g = T.P.group; g.position.set(T.at[0], heightAt(...T.at) + UP, T.at[1]); const s = 2 * camera.position.distanceTo(g.position) * Math.tan(camera.fov * Math.PI / 360) / H; g.position.addScaledVector(up, 18 * s); g.scale.setScalar(s); g.quaternion.copy(camera.quaternion); } T.P.update(dt); } panel.update(dt); } };
   build(); return api;

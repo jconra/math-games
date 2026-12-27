@@ -16,7 +16,7 @@ import { drawFrame, drawSlot, drawButton, drawTab, glow, INK } from './frame.js?
 import { write, wrap, widthOf } from './type.js?v=3';
 import { ITEMS, weight, segments, move, take, count, hungerWord, thirstWord } from './logic.js?v=9';
 import { ItemView } from './items.js?v=6';
-import { hang, lowTabs, near, packLow, SMALL, tabRow } from './low.js?v=3';
+import { hang, lowTabs, near, packLow, SMALL, tabRow, overTab } from './low.js?v=3';
 
 // one blue family: each kind of thing its own shade along the storage bar
 export const SHADE = { wood: '#8adcff', stone: '#3f86de', ore: '#2b5bc2', hide: '#58bce8', rope: '#b4ecff', fibre: '#2d74c4', berries: '#77a9ff', skin: '#46cdea', spear: '#2c97d4', axe: '#93bdf6', ironaxe: '#5f8be6' };
@@ -136,7 +136,7 @@ export function makeInventory(A) {
     L.forEach(([n, v], i) => { const low = v < 40, a = { colour: low ? '#ffffff' : INK.hot, weight: low ? 1.5 : 1 }, b = { colour: low ? INK.hot : INK.soft }; if (rows) { const py = y - 15 + i * 20; write(g, num(v), x + 34, py, 14, { ...a, align: 'right' }); write(g, n, x + 42, py, 11, b); } else { write(g, num(v), px, y + 8, 16, a); write(g, n, px, y + 25, SMALL, b); px += R[i] + gap; } });
   };
   const TABS = A.tabs || [['tab:inv', 'Carrying'], ['tab:map', 'Map'], ['tab:plan', 'Plan']];
-  const tabs = (g, P, x, y) => { const row = tabRow(TABS.map((q) => q[1]), P.w - x); TABS.forEach(([id, t], i) => { const { w, text } = row[i], at = x + row[i].x, hot = TABS.length > 1 && P.hit(id, at, y - 24, w - 12, 26, { tab: id.slice(4) }); drawTab(g, at, y - 24, w, 24, !i); write(g, t, x + text, y - 7, 12, { colour: !i || hot ? INK.hot : INK.soft }); }); };
+  const tabs = (g, P, x, y) => { const row = tabRow(TABS.map((q) => q[1]), P.w - x); TABS.forEach(([id, t], i) => { const { w, text } = row[i], at = x + row[i].x, up = overTab(A), hot = TABS.length > 1 && P.hit(id, at, y - 24 - up, w - 12, 26 + up, { tab: id.slice(4) }); drawTab(g, at, y - 24, w, 24, !i); write(g, t, x + text, y - 7, 12, { colour: !i || hot ? INK.hot : INK.soft }); }); };
   function grid(g, P, list, x, y, w, cols, S) { slots(g, P, list, 'inv', A.inv, x, y, cols, S, 5, { chosen }); }
   function row(g, P, list, x, y, S) { const n = A.row().length; if (n > 5) S = Math.floor((5 * (S + 6)) / n) - 6;  /* (more than five: as wide together as five) */ write(g, 'Tools', x, y - 8, 10, { colour: INK.soft }); toolRow(g, P, list, x + (tall ? 0 : 0), y, S, A); }
   function middle(g, P) {
@@ -154,7 +154,7 @@ export function makeInventory(A) {
     const u = can && !held && P.hit('use', bx, by, bw, bh, { act: 'use' }), d = P.hit('drop', bx + bw + 10, by, bw, bh, { act: 'drop' }); drawButton(g, bx, by, bw, bh, !can || held ? 'off' : u ? 'hot' : ''); const say = held ? 'In hand' : word; write(g, say, bx + bw / 2, by + bh / 2 + 6, Math.min(12, 12 * (bw - 14) / widthOf(say, 12)), { align: 'center', colour: !can || held ? INK.dim : INK.hot }); drawButton(g, bx + bw + 10, by, bw, bh, d ? 'hot' : ''); write(g, 'Drop', bx + bw * 1.5 + 10, by + bh / 2 + 6, 12, { align: 'center', colour: INK.hot });
   }
   function detail(g, P, x, y, w, h) {
-    const q = A.inv.slots[chosen], list = [], T = tall; if (!T) drawFrame(g, x, y, w, h, { cut: [10, 22, 22, 10], steps: { top: [[-150, -60, 6]], right: [[90, 210, 6]], bottom: [[20, 110, 6]] }, lit: ['right0', 'top0'] }); if (A.gear) T ? gear(g, P, P.w - 24, 20, 10, 48, 40) : gear(g, P, x + w - 30, y + 28, 10, 44, 40); if (!q) { write(g, 'Nothing chosen', x + 20, y + 40, 13, { colour: INK.dim }); return list; }
+    const q = A.inv.slots[chosen], list = [], T = tall; if (!T) drawFrame(g, x, y, w, h, { cut: [10, 22, 22, 10], steps: { top: [[-150, -60, 6]], right: [[90, 210, 6]], bottom: [[20, 110, 6]] }, lit: ['right0', 'top0'] }); if (A.gear) T ? gear(g, P, P.w - 24, 20, 10, A.touch ? 58 : 48, A.touch ? 54 : 40) : gear(g, P, x + w - 30, y + 28, 10, 44, 40); if (!q) { write(g, 'Nothing chosen', x + 20, y + 40, 13, { colour: INK.dim }); return list; }
     const I = ITEMS[q.id], cx = T ? x + 58 : x + w / 2, cy = T ? y + 88 : y + 176, R = T ? 46 : 78, tx = T ? x + 122 : x + 20, name = T ? Math.min(15, 15 * (w - 128) / widthOf(I.name, 15)) : Math.min(18, 18 * (w - 40) / widthOf(I.name, 18)); write(g, I.name, tx, y + (T ? 24 : 40), name, { colour: INK.hot, weight: 1.05 }); write(g, q.n > 1 ? q.n + ' of them, ' + lbs(q.n * I.lb) + ' lb' : lbs(I.lb) + ' lb', tx, y + (T ? 42 : 62), T ? 9.5 : 11, { colour: INK.soft });
     // the ring of light it turns over
     pool(g, cx, cy, R);

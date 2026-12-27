@@ -26,7 +26,7 @@ export const ORDERS = {
   // by asking you to do stuff ... if you picked yourself to be captain and them as a lab assistant then they would be receptive to following orders." `on: false` here switches every hint off.
   // STAND-IN: seconds of quiet before the first, and between two (a partner above you; one like you: `alike` times as long; one below you never hints, only warns), how long after one that you have done as they said (`done`), and how long you go another way before they give up leading; how far off they still lead you to iron, and to a tree your axe goes through, metres.
   // The very first steps, till the first axe is made, are told by any partner, one below you too (next.js FIRST)
-  hints: { on: true, first: 17, every: 200, done: 75, alike: 1.8, shows: 7, leads: 9, ore: 260, wood: 60 },
+  hints: { on: true, first: 17, every: 200, done: 75, alike: 1.8, shows: 7, leads: 9, ore: 260, wood: 60, beds: 2, soon: 25 },
   // WHO IS ABOVE WHOM: STAND-IN: captain above all, lab assistant below all, the rest alike
   ranks: { Captain: 3, 'Head researcher': 3, 'Field guide': 2, Doctor: 2, Engineer: 2, Researcher: 2, 'Lab assistant': 1 },
   // STAND-IN: this near, metres, they stop what they are at and turn to you while you ask
