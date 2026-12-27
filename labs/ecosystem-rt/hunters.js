@@ -52,6 +52,8 @@ function mind(sim, a, m) {
   if (m.ph === 'asleep') {
     if (a.hitAt > m.hit) { m.hit = a.hitAt; up(sim, a, m, false); return holds(sim, a, IDLE); }
     if (!m.woken) for (const f of sim.folk.foods.values()) if (f.n > 0 && MEAT.goods.includes(f.good) && f.kind !== 'trough' && (!f.forId || f.forId === a.id) && dist(a, f.x, f.y) < a.len / 2 + MEAT.nose) { m.woken = tick + secs(MEAT.smells); m.lx = f.x; m.ly = f.y; say(sim, a, 'smells'); break; }
+    // (it lies there till whoever laid it has stepped back from its nose, or has stood there long enough)
+    if (m.woken && tick >= m.woken && tick < m.woken + secs(MEAT.waits)) { const p = nearest(sim.folk, a.x + Math.cos(a.h) * a.len / 2, a.y + Math.sin(a.h) * a.len / 2); if (p && p.d < MEAT.steps) { m.free = false; m.on = true; return holds(sim, a, REST); } }
     if (m.woken ? tick >= m.woken : tick >= m.slp) { up(sim, a, m, !!m.woken); return holds(sim, a, IDLE); }
     m.free = false; m.on = true; return holds(sim, a, REST);
   }

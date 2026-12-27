@@ -27,11 +27,14 @@ export const TAME = {
 export const SEATS = {
   Triceratops: { at: 0.56, bone: 'chest' }, Ankylosaurus: { at: 0.6, bone: 'chest' }, Parasaurolophus: { at: 0.64, bone: 'chest' }, Corythosaurus: { at: 0.7, bone: 'chest' }, Edmontosaurus: { at: 0.64, bone: 'chest' },
   Gallimimus: { at: 0.68, bone: 'pelvis' }, Pachycephalosaurus: { at: 0.6, bone: 'pelvis' }, Brachiosaurus: { at: 0.62, bone: 'chest', big: true }, Diplodocus: { at: 0.6, bone: 'chest', big: true },
+  // (the big hunters: just before the hips, where a back that goes on two legs moves least. A Spinosaurus has its sail; raptors are too light to carry you, RIDE.least)
+  'Tyrannosaurus-Smart': { at: 0.62, bone: 'pelvis' }, Giganotosaurus: { at: 0.62, bone: 'pelvis' }, Allosaurus: { at: 0.62, bone: 'pelvis' }, Albertosaurus: { at: 0.62, bone: 'pelvis' }, Carnotaurus: { at: 0.62, bone: 'pelvis' }, Ceratosaurus: { at: 0.62, bone: 'pelvis' },
 };
 // where its packs hang, by the model: [how far along it, the bone, how wide what stands up along its back is (of its length)]; behind the saddle where there is one
 export const PACKS = {
   Triceratops: [0.4, 'pelvis'], Stegosaurus: [0.52, 'pelvis', 0.045], Ankylosaurus: [0.45, 'pelvis'], Parasaurolophus: [0.52, 'pelvis'], Corythosaurus: [0.58, 'pelvis'], Edmontosaurus: [0.5, 'pelvis'], Ouranosaurus: [0.6, 'pelvis', 0.04],
-  Gallimimus: [0.58, 'pelvis'], Pachycephalosaurus: [0.48, 'pelvis'], Brachiosaurus: [0.48, 'pelvis'], Diplodocus: [0.48, 'pelvis'], other: [0.5, 'pelvis'],
+  Gallimimus: [0.58, 'pelvis'], Pachycephalosaurus: [0.48, 'pelvis'], Brachiosaurus: [0.48, 'pelvis'], Diplodocus: [0.48, 'pelvis'],
+  'Tyrannosaurus-Smart': [0.53, 'pelvis'], Giganotosaurus: [0.53, 'pelvis'], Allosaurus: [0.53, 'pelvis'], Albertosaurus: [0.53, 'pelvis'], Carnotaurus: [0.53, 'pelvis'], Ceratosaurus: [0.53, 'pelvis'], Spinosaurus: [0.5, 'pelvis', 0.04], other: [0.5, 'pelvis'],
 };
 export const RIDE = {
   // it carries you once it is this heavy (kg), and not badly hurt

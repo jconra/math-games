@@ -51,7 +51,7 @@ const PRESSED = new Set([FLEE, STALK, CHASE, FIGHT, COURT, GUARD, RIVAL, SHOW, B
 export const pressed = (a) => PRESSED.has(a.state) || (a.state === HERD && AFRAID.has(a.why));
 // (a hunter: only one that knows you, or any on Friendly, which the run knows: hunters.js)
 export function whyNot(a, sim = null) {
-  const sp = SPECIES[a.k]; if (sp.sea) return 'swims'; if (a.flies) return 'flies'; if (!eatsPlants(sp)) { if (!sp.meat) return 'other'; if (!meaty(a) || !meat.takes(sim, a)) return 'meat'; if (a.tm !== null) { if (a.tm.slp > 0 || a.tm.ph === 'rises') return 'sleeps'; if (a.tm.dz > 0) return 'drowsy'; if (a.tm.ph === 'meets' || a.tm.ph === 'roars') return 'busy'; } }
+  const sp = SPECIES[a.k]; if (sp.sea) return 'swims'; if (a.flies) return 'flies'; if (!eatsPlants(sp)) { if (!sp.meat) return 'other'; if (!meaty(a)) return 'meat'; if (a.tm !== null) { if (a.tm.slp > 0 || a.tm.ph === 'rises') return 'sleeps'; if (a.tm.dz > 0) return 'drowsy'; if (a.tm.ph === 'meets' || a.tm.ph === 'roars') return 'busy'; } if (!meat.takes(sim, a)) return 'meat'; }
   if (a.state === FLEE || (a.state === HERD && AFRAID.has(a.why))) return 'afraid'; if (pressed(a)) return 'busy'; if (a.state === REST && !(a.tm !== null && a.tm.on)) return 'asleep'; if (a.inW > 0) return 'water'; if (a.water < TAME.thirst[0]) return 'thirsty';
   return wantsOf(a) < 1 ? 'full' : '';
 }

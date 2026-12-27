@@ -9,7 +9,8 @@ export const MEAT = {
   // how many meals till it is yours, by its weight: so many at `kg`, no more than `most` (a raptor 3, the biggest 6)
   meals: { kg: 50, feeds: 3, power: 0.14, most: 6 },
   // laid by its nose while it sleeps, metres from its mouth; seconds it smells it before it gets up; seconds on its feet before it goes to it; looks: at you, when it has eaten; and so far it goes its way then, and lets be for so long
-  nose: 4, smells: 1.6, rises: 3.4, looks: 4, away: 18, rest: 25,
+  // (steps: it does not get up while somebody is nearer than this to its nose, metres; but no longer than waits, seconds)
+  nose: 4, smells: 1.6, steps: 2.4, waits: 8, rises: 3.4, looks: 4, away: 18, rest: 25,
   // awake, by hand up to this weight (kg), and laid on the ground before a heavier one; how near you may stand to what lies there
   byHand: 150, apart: 1.1,
   // one of yours on guard: what it goes to meet, metres from it (its weight at least this share of theirs), from how near it roars, how long a roar is, and when its roar is out; how far that carries; seconds till it would again; how long they stay away
