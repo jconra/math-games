@@ -7,7 +7,7 @@ import { takes, most, works, coming, lying, recipe, rowsFor, putAll, takeFor, bo
 import { widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { makeStores } from '../src/stores.js?v=1';
 import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=1';
-import { snapped, reason, WHY } from '../src/spot.js?v=1';
+import { snapped, reason, WHY, nameOn } from '../src/spot.js?v=1';
 
 const S = (mine, ...boxes) => makeStores({ yours: store(100, 12, mine), crates: () => boxes.map((l) => ({ box: store(200, 12, l) })) }), iron = recipe('iron'), board = recipe('board');
 test('a batch takes its things so many times over, and the fuel by the log: one begun is one spent', () => { const [id, n] = Object.entries(iron.of)[0], per = iron.burns[1]; assert.equal(takes(iron, 3)[id], 3 * n); assert.equal(takes(iron, per).wood, 1); assert.equal(takes(iron, per + 1).wood, 2); assert.deepEqual(takes(board, 4), { wood: 4 }); });
@@ -44,3 +44,4 @@ test('what is on its way up the beam keeps its room: nothing taken out of a crat
   const air = [{ id: 'wood', n: 12 }], y = store(100, 12, []), c = boxOf({ box: [['iron', 12]] }), fit = (id, n) => fits(y, id, n, air), m = some(c, 0, 12, y, fit); assert.ok(m > 0 && m < 12); assert.equal(count(y, 'iron'), m); assert.equal(count(c, 'iron'), 12 - m); assert.equal(add(y, 'wood', 12), 12);
   const y2 = store(100, 12, []), c2 = boxOf({ box: [['stone', 20]] }), out = takeFor({ stone: 20 }, c2, y2, (id, n) => fits(y2, id, n, air)); assert.equal(count(y2, 'stone') + count(c2, 'stone'), 20); assert.equal(out.stone || 0, count(y2, 'stone')); assert.equal(add(y2, 'wood', 12), 12);
 });
+test('every building\'s name stands whole under its figure on the Build page and touches no other', () => { const room = (250 - 28) / 3 - 6; for (const b of Object.values(BUILDINGS)) { const T = nameOn(b.name, room); assert.equal(T.lines.join(' '), b.name); assert.ok(T.lines.length < 3); for (const t of T.lines) assert.ok(widthOf(t, T.size) <= room, t); } });
