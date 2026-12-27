@@ -6,7 +6,7 @@
 //   units(recipe) -> ['stone', 'stick', 'vine', 'vine']                   one by one, as they are shown and flown
 //   takeOut(store, id) -> true if there was one, and one is gone          giveBack(store, list)
 // The new things join the lab's own tables (logic.js ITEMS, ORDER, HANDY), so the slots, the bar and the beam know them.
-import { ITEMS, ORDER, HANDY, count, add, take } from './logic.js?v=8';
+import { ITEMS, ORDER, HANDY, count, add, take } from './logic.js?v=9';
 
 export const NEW = {
   stick: { name: 'Stick', lb: 0.5, does: 'A handle, or part of a spear.' },
@@ -34,7 +34,7 @@ export const there = (s, R) => R.flatMap(([id, n]) => { const have = count(s, id
 export function takeOut(s, id) { const i = s.slots.findIndex((q) => q && q.id === id); return i >= 0 && !!take(s, i, 1); }
 export const giveBack = (s, list) => { for (const id of list) add(s, id, 1); };
 // several of a thing in plain words
-export const MANY = { stone: 'stones', stick: 'sticks', vine: 'vines', handaxe: 'sharp stones', part: 'parts', axe: 'axes', spear: 'spears', pick: 'picks', rope: 'ropes' };
+export const MANY = { stone: 'stones', stick: 'sticks', vine: 'vines', handaxe: 'sharp stones', part: 'parts', axe: 'axes', spear: 'spears', pick: 'picks', rope: 'ropes', torch: 'torches' };
 export const ONE = { handaxe: 'sharp stone', wedgeaxe: 'axe', vineaxe: 'axe', spear: 'spear' };
 export const some = (n, id) => `${n} ${n === 1 ? ONE[id] || id : MANY[id] || id}`;
 export { ITEMS };

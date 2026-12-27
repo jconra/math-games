@@ -3,9 +3,9 @@
 //                                                                              within `room` of it; keep: so many of them, the nearest to `base`, are left alone; ok(t): anything else asked of it
 //   watchSpots({ lab, out, gates, height, free, from, to })                    [[x, z, the way they face], ...] the best first: beside a gate that stands, inside; else the highest ground round the lab
 //   loadOf(id, R), tripsFor(want, load)
-import { count, room, add } from '../../labs/holo-ui/logic.js?v=8';
+import { count, room, add } from '../../labs/holo-ui/logic.js?v=9';
 import { takeOut } from './stores.js?v=4';
-import { apart } from '../../labs/dino/footprint.js?v=1';
+import { apart } from '../../labs/dino/footprint.js?v=2';
 const len = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
 export function choose(things, { from, home, far = 60, bad = new Set(), animals = [], room = 3.5, keep = 0, base = home, ok = () => true }) {
   const left = keep ? new Set([...things].sort((a, b) => len(a.x, a.z, ...base) - len(b.x, b.z, ...base)).slice(0, keep).map((t) => t.id)) : null;

@@ -26,7 +26,7 @@ export const LIST = [
   ['weather', () => import('./weather.js?v=2')],          // (rain, thunderstorms, and what of them is heard)
   ['stations', () => import('./stations.js?v=6')],
   ['orders', () => import('./orders.js?v=5')],          // (your partner, asked for help)
-  ['ore', () => import('./ore.js?v=3')],
+  ['ore', () => import('./ore.js?v=4')],
   ['tame', () => import('./tame.js?v=6')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
   ['power', () => import('./power.js?v=6')],
   ['farm', () => import('./farm.js?v=4')],          // berry bushes and fruit trees you plant, and the fruit picked
@@ -37,6 +37,8 @@ export const LIST = [
   ['weapons', () => import('./weapons.js?v=4')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
   ['fish', () => import('./fish.js?v=1')],          // (fish by the bank of any water, and a spear for them)
   ['defence', () => import('./defence.js?v=5')],         // what keeps the night off: the campfire, floodlights, the alarm, wire on the walls, the lookout, the turret
+  ['canoe', () => import('./canoe.js?v=1')],          // (over deep water, two of you: after the defence, whose lookout has a floor of its own as this has)
+  ['armour', () => import('./armour.js?v=1')],          // the old skeletons, and the dinosaur armour made of their bones: worn
   ['settings', () => import('./setpage.js?v=4')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
 ];
 

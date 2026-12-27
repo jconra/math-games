@@ -4,10 +4,11 @@
 //   makeLookout(D) -> { step(dt), mate(dt), high(P): metres over the ground someone stands, or 0, up(P): the lookout they are on, stands(P): on its boards, climbs(P): on its ladder, no foot on the ground }
 // How somebody can stand up there: stops.js W.deck, the one floor of this game that is not the ground's or the lab's: deck.move(pos, dx, dz) -> metres gone, or null: not mine; deck.at(P) -> its height, or null.
 import * as THREE from 'three';
-import { Maker, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=5';
+import { Maker, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=6';
 import { real, round, plank, stones } from './kinds.js?v=3';
 import { DEFENCE } from './rules_defence.js?v=2';
-import { toOwn, toWorld, headingOf } from '../../labs/dino/footprint.js?v=1';
+import { toOwn, toWorld, headingOf } from '../../labs/dino/footprint.js?v=2';
+import { about } from './free.js?v=1';
 
 const K = DEFENCE.lookout, V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 };
 // the ladder: its foot out in front, its top in the gap of the rail; a rung every so many metres
@@ -85,7 +86,7 @@ export function makeLookout(D) {
   G.gather.more.push(more);
 
   // ── your partner keeps watch ── on a night when something hunts, or while the tower's alarm goes, if you are on the ground near by; and whenever they are told to (told: jobs.js `watch`), wherever you are
-  let ask = 0; const hunted = () => { const N = G.of.danger?.night; return (N?.on && N.kind !== 'quiet') || (isle.hunters?.(G.lab.x, G.lab.z, 60) || []).length > 0; };
+  let ask = 0; const hunted = () => { const N = G.of.danger?.night; return (N?.on && N.kind !== 'quiet') || about(isle, isle.hunters?.(G.lab.x, G.lab.z, 60)).length > 0; };
   const moves = (R, dt) => { const wait = R.dir < 0 && Math.abs(wrap(face(R.b) - partner.heading)) > 0.4; if (wait) { place(R); return { to: null, v: 0, face: face(R.b), look: null }; } if (!goes(R, dt)) { watch = null; ask = 6; return null; } return { to: null, v: 0, face: face(R.b), look: null }; };
   // (wanted elsewhere while they are up there: down its ladder first; null: they are on the ground)
   const TOP = [0, climbAt(1)[0]], walks = (R, [x, z], v) => { place(R); pose(R, 0); return { to: toWorld(R.b, x, z), v, face: null, look: null }; };

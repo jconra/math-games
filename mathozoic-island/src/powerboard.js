@@ -5,13 +5,13 @@
 // (powersum.js ask), never the same twice in a day; with it off, or when all of today's are asked, it is just the switch.
 // YOU STAND at the desk and see it through your own eyes while it is up, whatever your view was, and get your view back after. A step away puts it down, as Esc and its X do.
 import * as THREE from 'three';
-import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=5';
+import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=6';
 import { drawFrame, drawButton, glow, outline, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, wrap as lines } from '../../labs/holo-ui/type.js?v=3';
 import { lamp } from './powerpics.js?v=4';
 import { ask as askOf, alike, comma, inWatts, shown, needs } from './powersum.js?v=4';
 import { POWER } from './rules_power.js?v=1';
-import './powerlook.js?v=1';
+import './powerlook.js?v=2';
 
 // (the lab's plan, metres: the desk's edge and its top, where you stand at it, where the sheet stands, your partner's place)
 const DESK = { x: 0, z: 6.95, half: 1.15, top: 0.86 }, STAND = [0, 7.72], SHEET = [0, 1.5, 6.62], BESIDE = [-1.15, 8.35], NONE = { x: 0, y: 0, mag: 0 };

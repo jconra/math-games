@@ -26,13 +26,21 @@ export const GOODS = {
   circsaw: { name: 'Circular saw', lb: 8, does: 'One cut for a batch. The lab charges it.', one: true },
   fig: { name: 'Fig', lb: 0.2, does: 'Food for you, and for plant eaters.', use: 'food', gives: 10, word: 'Eat' },
   meat: { name: 'Meat', lb: 2, does: 'Food. It fills you more than berries do.', use: 'food', gives: 25, word: 'Eat' },          // (a small animal brought down: hunted.js)
+  // (held in the LEFT hand, beside whatever is in the right one: torch.js. Two of them, and your partner takes one)
+  torch: { name: 'Torch', lb: 1, does: 'Light in your left hand. Hunters keep off it a little.', use: 'hold', tool: 'torch', tier: 1, left: true },
   fish: { name: 'Fish', lb: 2.5, does: 'Food. It fills you more than berries do.', use: 'food', gives: 25, word: 'Eat' },          // (out of the river, the lakes and the sea's shallows, with a spear: fish.js. 2½ lb and 25: ten for each pound, as its question says. STAND-IN)
+  // (THE DINOSAUR ARMOUR: worn, not held: armour.js. What a piece is good for is rules_armour.js: its line on the card goes by how scary the game is)
+  bone: { name: 'Old bone', lb: 2, does: 'Armor is made of these.' },
+  bonehelmet: { name: 'Bone helmet', lb: 5, does: 'To wear.', use: 'wear', word: 'Wear', one: true },
+  bonechest: { name: 'Chest plate', lb: 12, does: 'To wear.', use: 'wear', word: 'Wear', one: true },
+  bonebracers: { name: 'Bone bracers', lb: 4, does: 'To wear.', use: 'wear', word: 'Wear', one: true },
+  bonekilt: { name: 'Bone kilt', lb: 8, does: 'To wear.', use: 'wear', word: 'Wear', one: true },
   gauss: { name: 'Gauss gun', lb: 12, does: 'Runs on the base\'s power.', use: 'hold', tool: 'gauss', tier: 1, one: true },
 };
 export const WORTH = { rock: { stone: 3 } };
 export const FROM = {
   wood: { of: 'tree', tool: 'axe' }, stone: { of: 'ground' }, stick: { of: 'ground' }, vine: { of: 'ground' }, berries: { of: 'bush' }, fig: { of: 'fruit tree' }, meat: { of: 'hunt', tool: 'spear' }, fish: { of: 'water', tool: 'spear' },
-  rock: { of: 'boulder', tool: 'pick' }, ore: { of: 'site', tool: 'pick' }, copperore: { of: 'site', tool: 'pick' }, sulfur: { of: 'site', tool: 'pick' },
+  bone: { of: 'old skeleton' }, rock: { of: 'boulder', tool: 'pick' }, ore: { of: 'site', tool: 'pick' }, copperore: { of: 'site', tool: 'pick' }, sulfur: { of: 'site', tool: 'pick' },
 };
 export const RECIPES = [
   // (the first axe is the Hologram UI Lab's set C, recipes.js; it is here so that the tree is whole, and a test holds the two together)
@@ -40,6 +48,8 @@ export const RECIPES = [
   { id: 'pick', at: 'hand', of: { stone: 2, stick: 1, vine: 2 }, gives: 1 },
   { id: 'spear', at: 'hand', of: { stone: 1, stick: 2, vine: 3 }, gives: 1 },
   { id: 'rope', at: 'hand', of: { vine: 4 }, gives: 1 },
+  // (STAND-IN: one stick, its end wound with two vines)
+  { id: 'torch', at: 'hand', of: { stick: 1, vine: 2 }, gives: 1 },
   { id: 'board', at: 'bench', of: { wood: 1 }, gives: 2 },
   { id: 'board', at: 'sawmill', of: { wood: 1 }, gives: 3 },
   { id: 'bow', at: 'bench', of: { stick: 2, rope: 1 }, gives: 1 },
@@ -50,6 +60,10 @@ export const RECIPES = [
   { id: 'bigsaddle', at: 'bench', of: { board: 8, rope: 6 }, gives: 1 },
   { id: 'ironaxe', at: 'bench', of: { iron: 2, stick: 1, rope: 1 }, gives: 1 },
   { id: 'ironpick', at: 'bench', of: { iron: 3, stick: 1, rope: 1 }, gives: 1 },
+  { id: 'bonehelmet', at: 'bench', of: { bone: 4, rope: 1 }, gives: 1 },
+  { id: 'bonechest', at: 'bench', of: { bone: 8, rope: 2 }, gives: 1 },
+  { id: 'bonebracers', at: 'bench', of: { bone: 4, rope: 1 }, gives: 1 },
+  { id: 'bonekilt', at: 'bench', of: { bone: 6, rope: 2 }, gives: 1 },
   { id: 'iron', at: 'smelter', of: { ore: 2 }, gives: 1, burns: ['wood', 4] },
   { id: 'copper', at: 'smelter', of: { copperore: 2 }, gives: 1, burns: ['wood', 4] },
   { id: 'round', at: 'fabricator', of: { copper: 1, sulfur: 1 }, gives: 10 },
@@ -72,6 +86,8 @@ export const BUILDINGS = {
   crank: { name: 'Hand crank', foot: [1, 1], of: { board: 4, rope: 1 }, after: 'bench', makes: 1, by: 'hand', does: 'Wind it up and it makes 1 power for a while.' },
   // (2 ropes since 2026-12-27, 4 before: about 43 vines lie within a minute of a landing place, three go into a rope, and five such wheels wanted a hundred)
   wheel: { name: 'Water wheel', foot: [3, 2], of: { wood: 10, rope: 2 }, after: 'bench', makes: 4, by: 'river', does: 'Makes 4 power, day and night.' },
+  // (2026-12-27, STAND-IN: hollowed out of logs as the game's maker's own canoe is; for the water, once there is a workbench)
+  canoe: { name: 'Canoe', foot: [1, 5], of: { wood: 10, rope: 2 }, after: 'bench', does: 'Takes two of you over deep water.' },
   sawmill: { name: 'Sawmill', foot: [3, 1.5], of: { wood: 8, iron: 4, rope: 2 }, after: 'bench', uses: 2, does: 'Saws logs by itself: 3 boards from each.' },
   goodwheel: { name: 'Sawn water wheel', short: 'Sawn wheel', foot: [3, 2], of: { board: 40, iron: 6 }, after: 'bench', makes: 10, by: 'river', does: 'Makes 10 power, day and night.' },
   solar: { name: 'Solar panel', foot: [2, 1.5], of: { iron: 2, copper: 3 }, after: 'fabricator', makes: 2, by: 'day', does: 'Makes 2 power while the sun is up.' },

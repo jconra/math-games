@@ -5,7 +5,7 @@
 //   the system (systems.js): keys(), step(dt), draw(r), busy, plain()      its page of all of yours: tamepage.js
 // THE HAND held out is `arm` below (pi-nebula's setHold, as labs/dino/trytame.js has it); through your own eyes your arms are drawn for it (gather.js: `arms`).
 import * as THREE from 'three';
-import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=8';
+import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=9';
 import { makePrompt } from '../../labs/holo-ui/prompt.js?v=6';
 import { makeOver } from '../../labs/holo-ui/over.js?v=6';
 import { setHold } from '../../pi-nebula/src/moves.js';
@@ -83,8 +83,10 @@ export async function make(G) {
   const beastOf = (id) => isle.near(me.pos.x, me.pos.z, Math.max(TAME.near.feed, HUNTER.near) + 6).animals.find((q) => q.id === id) || null, room = roomFor(ways, isle);
   function seek() {
     const b = beastOf(J.id), a = T.of(J.id), s = me.c.size || 1; if (!b) return false; const reach = plan(J.high).far, was = [me.pos.x, me.pos.z]; J.from = { x: b.x, z: b.z }; J.seen = J.t;
-    const tried = [], ok = (x, z) => room(x, z) && Math.abs(isle.heightAt(x, z) - isle.heightAt(b.x, b.z)) < 1.6 && !tried.some((q) => Math.hypot(q[0] - x, q[1] - z) < 0.05);
-    for (let k = 0; k < 4; k++) { const P = standAt(b, { out: T.reach(J.id, J.high), gap: mix(...TAME.gap, a ? a.trust : 0), reach, side: ARM.side * s, me: me.pos, ok }); if (!P) break; const way = wayRound(b, was, [P.x, P.z], (ax, az, bx, bz) => ways.clear(ax, az, bx, bz)); if (way) { J.place = P; J.way = way; J.last = 4 + J.t + lengthOf(was, way) / 1.1; J.on = null; J.stuck = 0; return true; } tried.push([P.x, P.z]); }
+    const tried = [], ok = (x, z) => room(x, z) && Math.abs(isle.heightAt(x, z) - isle.heightAt(b.x, b.z)) < Math.max(1.6, b.long * 0.12) && !tried.some((q) => Math.hypot(q[0] - x, q[1] - z) < 0.05);
+    const at = (out) => standAt(b, { out, gap: mix(...TAME.gap, a ? a.trust : 0), reach, side: ARM.side * s, me: me.pos, ok });
+    // (first as on level ground, then for the ground there: from above, a long neck comes down to a hand nearer by)
+    for (let k = 0; k < 4; k++) { let P = at(T.reach(J.id, J.high)); if (P) P = at(T.reach(J.id, J.high, P.palm)) || P; if (!P) break; const way = wayRound(b, was, [P.x, P.z], (ax, az, bx, bz) => ways.clear(ax, az, bx, bz)); if (way) { J.place = P; J.way = way; J.last = 4 + J.t + lengthOf(was, way) / 1.1; J.on = null; J.stuck = 0; return true; } tried.push([P.x, P.z]); }
     return false;
   }
   function letGo(word = '') { if (!J) return; const j = J; J = null; if (ask.isOpen) ask.shut(); ask.ringOff(); hush(); T.letGo(); if (word) carry.word(word); if (j.tool && !carry.hand && count(carry.inv, j.tool)) carry.hold(j.tool); }
@@ -161,7 +163,7 @@ export async function make(G) {
     // once more, for it may have turned away, or stand too near you
     if (J.state === 'hold' && !J.soon) {
       if (a && (a.ph === 'eat' || a.ph === 'chew')) { J.idle = 0; J.low = null; } else { if (J.low == null || d < J.low - 0.15) { J.low = d; J.idle = 0; } J.idle += dt * (a && ['look', 'come', 'stop'].includes(a.ph) ? 0.5 : 1); }
-      if (J.idle > (why && !(a && a.ph) ? 1 : TAME.comes)) {
+      if (J.idle > (a && a.ph ? TAME.comes : why ? 1 : TAME.comes * (J.again ? 0.5 : 1))) {          // (one that has taken no notice of you twice: sooner)
         if (why || d > 12 || J.again) { letGo(d > 14 ? 'It has gone' : WHY[why] || notNow(beastOf(J.id)?.doing)); return null; }
         J.again = true; J.state = 'come'; J.t = J.tries = 0; if (!seek()) { letGo(NO_WAY); return null; }
       }
@@ -239,7 +241,7 @@ export async function make(G) {
     keys() { for (const p of parts) p.keys?.(); second.forEach((q, i) => { if (!carry.open && input.tap(CODES[i])) q.act(); }); },
     step(dt) {
       if (owed && !J) { hello(owed); owed = 0; } if (asked.length) given(dt); catchUp(dt); near = null; for (const p of parts) p.step?.(dt); const g = gather.sign, id = g && g.beast; second = [];
-      if (J && !ask.isOpen && J.state !== 'ring') { const a = T.of(J.id), o = J.state === 'moment' ? null : T.offers(me.pos.x, me.pos.z, 30).find((q) => q.id === J.id), at = over(J.id, 0.34); if (at) gather.sign = J.state === 'moment' ? (J.t > 1.2 ? { key: nameOf(J.id), text: 'trusts you', dull: false, up: 0, aside: 34, at } : null) : o && !o.tame && o.trust > 0 ? { key: String(handfulsLeft(o.trust, o.needs)), text: (handfulsLeft(o.trust, o.needs) === 1 ? 'more handful' : 'more handfuls').replace('handful', o.eats === 'meat' ? 'meal' : 'handful'), dull: false, up: 0, aside: 34, at } : null; }
+      if (J && !ask.isOpen && J.state !== 'ring' && J.soon?.[0] !== 'ask' /* (the question that comes may be this very number) */) { const a = T.of(J.id), o = J.state === 'moment' ? null : T.offers(me.pos.x, me.pos.z, 30).find((q) => q.id === J.id), at = over(J.id, 0.34); if (at) gather.sign = J.state === 'moment' ? (J.t > 1.2 ? { key: '', text: (nameOf(J.id) || 'It') + ' trusts you', dull: false, up: 0, aside: 34, at } : null) : o && !o.tame && o.trust > 0 ? { key: '', text: (o.eats === 'meat' ? moreMeals : moreWord)(handfulsLeft(o.trust, o.needs)), dull: false, up: 0, aside: 34, at } : null; }
       if (id && T.of(id)?.tame) { near = { beast: id }; for (const f of seconds) { const q = f(id); if (q && second.length < 2) second.push(q); } }
       more.forEach((P, i) => { const q = second[i]; if (q) { P.set(input.touch ? 'Tap' : LETTERS[i], q.text, !!q.dull); P.hang(camera, g.at, g.up || 0, H(), g.aside || 0); V.set(0, -1, 0).applyQuaternion(camera.quaternion); P.panel.group.position.addScaledVector(V, P.panel.group.scale.x * 50 * (i + 1)); } P.panel.show(!!q && !carry.open); P.panel.update(dt); });
       markers(dt);

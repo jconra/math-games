@@ -19,10 +19,10 @@ import { CAM } from '../../pi-nebula/src/chase.js';
 import { VIEW } from './view.js?v=5';
 import { ARROWS } from './quality.js?v=15';
 import { UNOFFERED } from './batch.js?v=4';
-import { toolMesh } from '../../labs/holo-ui/figure.js?v=3';
-import { hisTool, askHis } from '../../labs/holo-ui/histools.js?v=1';
+import { toolMesh } from '../../labs/holo-ui/figure.js?v=4';
+import { hisTool, askHis } from '../../labs/holo-ui/histools.js?v=2';
 import { many, word } from './say.js?v=4';
-import { count, take, toolsIn } from '../../labs/holo-ui/logic.js?v=8';
+import { count, take, toolsIn } from '../../labs/holo-ui/logic.js?v=9';
 
 const DART_OF = RECIPES.find((q) => q.id === 'dart'), good = (id) => (id === 'shortdart' ? 'dart' : id) /* (what lies there -> what it is in the pack) */;
 const baseFov = () => (innerWidth < innerHeight ? 80 : 66) /* (main.js fitted) */, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (u) => { u = clamp(u); return u * u * (3 - 2 * u); }, NONE = { x: 0, y: 0, mag: 0 }, TURN = [CAM.turn, CAM.tilt, VIEW.turn, VIEW.tilt], BESIDE = [VIEW.side[0], VIEW.lift[0]];
@@ -132,7 +132,7 @@ export async function make(G) {
   // (an animal near that means you: a hunter creeping up, one that warns you off its young. The card goes away for it, whatever is in the sight)
   const threat = () => (isle.minds.list?.() || []).some((q) => (q.mind === 'stalking' || q.mind === 'testing' || q.mind === 'warning') && Math.hypot(q.x - me.pos.x, q.z - me.pos.z) < AIM.threat && !yours(q.id)) && !G.of.danger?.safe?.(me.pos);
   const drop = () => { if (T.asking && gather.ask.isOpen) gather.ask.shut(); T.asking = null; };
-  const calmOf = (a) => { if (!a || a.speed > 1.8 || yours(a.id)) return false; if (G.of.danger?.safe?.(me.pos)) return true; const m = isle.minds.of(a.id); if (m && !IDLE.test(m.mind)) return false; return !isle.hunters(me.pos.x, me.pos.z, 30).some((q) => q.id !== a.id && !IDLE.test(q.mind)); }, IDLE = /^(watching|leaving)$/;
+  const calmOf = (a) => { if (!a || a.speed > 1.8 || yours(a.id)) return false; if (G.of.danger?.safe?.(me.pos)) return true; const m = isle.minds.of(a.id); if (m && !IDLE.test(m.mind)) return false; return !isle.hunters(me.pos.x, me.pos.z, 30).some((q) => q.id !== a.id && !IDLE.test(q.mind)); }, IDLE = /^(watching|leaving|shut in)$/;
   function question(dt) {
     T.since += dt; const a = T.animal, w = weapon(); T.calm = a && W.steady && !T.pushed && calmOf(a) && a.id !== T.shotAt ? T.calm + dt : 0; if (hurt()) { T.calm = 0; return; }
     if (!gather.math || T.asking || gather.ask.isOpen || T.calm < AIM.calm || !shots()) return; let q = null;

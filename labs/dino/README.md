@@ -240,7 +240,7 @@ isle.fence.open(pieceId, [me.x, me.z]);  isle.fence.shut(pieceId);     // a gate
 - **Nothing grows where it stands**, nor in a gateway: ferns, bushes and grass sink as a piece is set down on them (`plants.keepOff`), a stump there stays a stump (`felled.held`); the ground is planted again once the fence is gone and you are far off
 - **A gate and who is in it**: `bodies = (piece) => [[x, z, r], ...]`, set by a page, stops a leaf before anybody; `inWay(id, to, x, z, r)` says whether they are
 - **The animals** are kept out by the simulation itself (`labs/ecosystem-rt/fence.js`): they walk along it, their way-finding goes round it and through what is open. `STOPS` there says whom a wood fence stops: everybody on foot. Fliers go over
-- **An animal inside a ring as it closes** stays inside, and lives as long as there is water and food in there. An open gate two pieces wide lets everybody out; one a single piece wide only the small and the middling
+- **An animal inside a ring as it closes** stays inside, and lives as long as there is water and food in there. An open gate two pieces wide lets everybody out; one a single piece wide only the small and the middling. If the ring is round the lab and animals mind people (below), it walks along the wall and leaves by the first way out on its own feet; one in a ring elsewhere only finds it by chance
 - **Saved** with everything else by `isle.saved()`; a save from before there were fences opens as ever, and one without a fence says nothing of fences
 - **Stand-ins**, each in one place: which look when nobody says, and how high each is (`fence.js` `LOOK`, `LOOKS`); a gate's width (`GATE`); where a piece cannot stand (`GROUND`); whom it stops (`STOPS`)
 - **Its two dials** are `BUILT` in `dials.js`: `fenceFine` (how much rope, bark and roundness close by) and `fenceFull` (how far off a fence is drawn so). They stand apart from `DIALS` because every entry there must be in the game's own table: a game that builds fences hands these two to its governor as well
@@ -303,11 +303,13 @@ for (const a of isle.tame.list()) if (a.tame && a.need) say(a.name + ' needs ' +
 
 What the wild does about people, by how frightening it is asked to be. The rules, and every number of them, are the simulation's (`labs/ecosystem-rt/people.js`, its one table
 `mindrules.js` `MIND`; the ground round the lab, finely, `labground.js`); `minding.js` tells it and draws what comes back, `eyes.js` the eyes that catch the light. **With no setting told a run is the same run, number for number**
-(`tests/people.test.mjs`), and so it is with one told while nobody is out of doors.
+(`tests/people.test.mjs`), and so it is with one told while nobody is out of doors and nothing is shut in.
 
 - `'friendly'`: nobody is ever hunted, charged or shoved. A big hunter you walk up to turns away. Nothing that is called comes.
 - `'adventure'`: raptors and middle-sized hunters may stalk somebody by night; by day they watch and give way. A mother with a small one looks, stamps and calls first, and only then shoves.
 - `'scary'`: the same by day too, for the hungry ones, now and then; the tyrants as well.
+
+**Shut in**: one that is inside a closed ring round the lab (within 45 m of it), plant eater or hunter, none that is tame: `mind` `'shut in'`, `ph` `'shut'`, then `'out'` on its way through the gate; `'shut in'`, `'way out'`, `'let out'` are said by `on`. It never starves or goes thirsty for it: a plant eater gets hungry down to `MIND.shut.food` of its reserves, so that it can still be won over, and no further. One of a siege that is walled in on its way home is told the same (`ph` `'shut'`, `siege` false), and goes home once there is a way out.
 
 A stalk is read before it is a hit: it stops and looks, comes round behind with its head low and still, stops, calls, crouches, and only then springs. Nothing ever comes onto the lab's own ground.
 

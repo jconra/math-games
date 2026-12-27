@@ -9,7 +9,7 @@
 //   make(step, R, S, { rand, last }) -> Q, just as gathering.js make gives it: lines, answers, whys, right, pic, help
 //   (a step that a recipe has no numbers for is asked at the nearest step below that it has)
 // The pictures: askpics.js's own, and the parts as small shapes of light (makepics.js).
-import { SETS, ONE, some, total, units } from './recipes.js?v=3';
+import { SETS, ONE, MANY, some, total, units } from './recipes.js?v=4';
 import { workOf } from '../../mathwood-valley/src/math/longwork.js';
 
 const T = '×', D = '÷', M = '−', SIGN = { mul: T, div: D, add: '+', sub: M };
@@ -30,7 +30,7 @@ const show = (say, sum, pic, parts = 1) => ({ say, sum, pic, parts, last: false 
 const COUNT = 'Count them once more.';
 
 // ── the words of a recipe ──
-const name = (R, n = 1) => { const w = ONE[R.id] || R.id; return n === 1 ? w : w === 'sharp stone' ? 'sharp stones' : w + 's'; };
+const name = (R, n = 1) => { const w = ONE[R.id] || R.id; return n === 1 ? w : w === 'sharp stone' ? 'sharp stones' : MANY[w] || w + 's'; };
 const list = (R) => and(R.of.map(([id, n]) => some(n, id)));
 const takes = (R) => `${cap(a(name(R)))} takes ${list(R)}.`;
 // the part there is most of, the one the questions about several are asked about; and how many of it one thing takes

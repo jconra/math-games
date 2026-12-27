@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { DEFENCE, SIDES, sideOfLab, passed, atDusk } from '../src/rules_defence.js?v=2';
 import { BUILDINGS, ELECTRIC, FENCES } from '../src/rules_things.js?v=5';
 import { sections, powerFor, pieceOf, askWire, wires, WIRES } from '../src/wiresum.js?v=4';
-import { LOOKS, bars } from '../../labs/dino/fence.js?v=5';
+import { LOOKS, bars } from '../../labs/dino/fence.js?v=6';
 import { makeFencing } from '../../labs/dino/fencing.js?v=8';
 import { makePlans, eachOf, rankOf, betterOf } from '../src/plans.js?v=5';
 

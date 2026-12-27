@@ -8,7 +8,7 @@
 // The order each frame: the person's own update (this body() is laid on it), then grip.after(), which this wraps. Numbers: a stance is metres and radians in the frame of the aim, x to the LEFT, y up, z ahead.
 import * as THREE from 'three';
 import { twoBone } from '../../pi-nebula/src/onbed.js';
-import { TOOLS, handleAt } from '../../labs/holo-ui/swing.js?v=2';
+import { TOOLS, handleAt } from '../../labs/holo-ui/swing.js?v=3';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q4 = () => new THREE.Quaternion(), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (u) => { u = clamp(u); return u * u * (3 - 2 * u); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), arr = (v) => [v.x, v.y, v.z], mix = (a, b, k) => a + (b - a) * k;
 const Y = V3(0, 1, 0), _q = Q4(), _p = Q4(), _m = new THREE.Matrix4();

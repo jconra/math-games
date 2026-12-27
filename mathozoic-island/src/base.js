@@ -4,11 +4,11 @@
 //   const B = await makeBase({ ... })     B.step(dt) -> true: this frame was planning, nothing else is to be stepped     B.draw(renderer)  after everything else
 //   B.open, B.toggle(), B.plans, B.plan (the screen), B.above, B.build, B.plain() for the save
 import { makePlan, SHADE } from '../../labs/holo-ui/plan.js?v=12';
-import { Panel, HU, LIGHT } from '../../labs/holo-ui/holo.js?v=5';
+import { Panel, HU, LIGHT } from '../../labs/holo-ui/holo.js?v=6';
 import { drawFrame, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { makeOver } from '../../labs/holo-ui/over.js?v=6';
-import { count, bestTool, long } from '../../labs/holo-ui/logic.js?v=8';
+import { count, bestTool, long } from '../../labs/holo-ui/logic.js?v=9';
 import * as THREE from 'three';
 import { stepOf } from './step.js?v=1';
 import { RULES } from './rules.js?v=10';

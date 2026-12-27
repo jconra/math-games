@@ -1,6 +1,6 @@
 // HOW THE GAME'S NEW TOOLS ARE HELD: the numbers of labs/holo-ui/swing.js TOOLS for each of them (there: what each number is), after the game's maker's own models. Plain, nothing drawn (tests/ore.test.mjs swings the
 // pick by them); goodslook.js draws them, labs/holo-ui/histools.js has his models in the same frames.
-import { TOOLS } from '../../labs/holo-ui/swing.js?v=2';
+import { TOOLS } from '../../labs/holo-ui/swing.js?v=3';
 
 // (Nobody has said how large they are, and one thing decided it: his hafts are stout, and a hand must be able to close round one, so his picks and his hatchet are two feet
 // long in the hand and no more. The gauss gun is held by its own grip: its frame is turned so that the grip is the handle and the muzzle where a blade would be)
@@ -15,4 +15,6 @@ Object.assign(TOOLS, {
 });
 // (the spear: as his two sticks are; a rope is held by nobody, but it is made in the hand: a ring of turns, a unit a metre, the hand where the ring's side is)
 Object.assign(TOOLS.spear, { mid: straight(0.006), thick: () => 0.026 });
+// (a torch, held in the left hand: as long as a stick is; low: where the left hand has it while it is made, carry: while it is carried, set: right under its head, as it is put in the ground)
+TOOLS.torch = { k: 1.05, mid: straight(), edge: [0, 0.5], back: 0, high: 0.1, low: -0.24, carry: -0.2, set: 0.27, thick: () => 0.0195 };
 TOOLS.rope = { k: 1, mid: straight(), edge: [0.3, 0], back: 0, high: 0.1, low: 0, carry: 0, thick: () => 0.028 };

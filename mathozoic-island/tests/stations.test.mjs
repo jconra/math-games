@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/goods.js?v=5';
-import { store, count, weight } from '../../labs/holo-ui/logic.js?v=8';
+import { store, count, weight } from '../../labs/holo-ui/logic.js?v=9';
 import { makeStores, load, wants } from '../src/stores.js?v=4';
 import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=5';
 

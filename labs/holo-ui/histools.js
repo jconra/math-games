@@ -6,8 +6,8 @@
 //                        his: his stone spear is short and stout, so it has a second of his sticks under the first, and his binding again where the two meet
 //   whenHis(f)           f() as they come
 import * as THREE from 'three';
-import { CELL, hisSheet } from './items.js?v=5';
-import { TOOLS } from './swing.js?v=2';
+import { CELL, hisSheet } from './items.js?v=6';
+import { TOOLS } from './swing.js?v=3';
 
 const read = {}, made = {}, waiting = []; let asked = null;
 // (which are held as he made them: the spear in the hand is the one you made, its head his)

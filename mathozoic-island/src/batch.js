@@ -1,8 +1,8 @@
 // A BATCH, as plain sums, no page needed: what it takes, how many can be made, what a station that works by itself has done in so many seconds; and what goes over between you and a crate.
 // station.js and works.js draw it, crates.js the crates.
-//   undone(data) -> { id: n } what comes back of a batch not finished      some(from, slot, n, to, fit) -> how many went over
+//   sleptOn(was, now, dt) -> seconds the stations have worked on while you slept      undone(data) -> { id: n } what comes back of a batch not finished      some(from, slot, n, to, fit) -> how many went over
 //   takes(r, n) -> { id: n }      most(r, stores, at, room)      works(data, dt, secs) -> [{ id, n }] done      coming(data), lying(data)      putAll(yours, box), takeFor(want, box, yours) -> { id: n } that went
-import { add, count, store, take as takeSlot } from '../../labs/holo-ui/logic.js?v=8';
+import { add, count, store, take as takeSlot } from '../../labs/holo-ui/logic.js?v=9';
 import { BUILDINGS, FROM, RECIPES } from './rules_things.js?v=5';
 import { takeOut } from './stores.js?v=4';
 import { ITEMS } from './goods.js?v=5';
@@ -25,9 +25,14 @@ export const LEAST = 8.5, sizeFor = (text, size, room, least = LEAST) => Math.ma
 // what a batch of n takes, the fuel too (a log melts so many: one begun is one spent)
 export function takes(r, n) { const T = Object.fromEntries(Object.entries(r.of).map(([id, m]) => [id, m * n])); if (r.burns) T[r.burns[0]] = (T[r.burns[0]] || 0) + Math.ceil(n * r.gives / r.burns[1]); return T; }
 // how many times over it can be made: as the stores allow, and as there is room for in the station (room: things)
+// how many the dial stands at when a page is opened first: four, or as many as there is enough for; of a thing to wear, one
+export const startsAt = (r, can) => Math.min(ITEMS[r.id]?.use === 'wear' ? 1 : 4, Math.max(1, can));
 export function most(r, stores, at, room = Infinity) { let lo = 0, hi = Math.min(99, Math.floor(room / r.gives)); while (lo < hi) { const m = (lo + hi + 1) >> 1; if (Object.keys(stores.lacks(takes(r, m), at)).length) hi = m - 1; else lo = m; } return lo; }
 // the station by itself: dt seconds on. -> [{ id, n }] what was done in them
 export function works(d, dt, secs, at = null) { const out = []; let left = dt; while (d.q?.length && left > 0) { const need = secs - (d.t || 0); if (left < need) { d.t = (d.t || 0) + left; break; } left -= need; d.t = 0; const q = d.q[0], r = recipe(q[0], at); if (r) { d.out = d.out || {}; d.out[r.id] = (d.out[r.id] || 0) + r.gives; out.push({ id: r.id, n: r.gives }); } if (--q[1] <= 0) d.q.shift(); } if (!d.q?.length) { delete d.q; delete d.t; } return out; }
+// (the hours you lay asleep, or were down: the island's clock has run on ahead of yours, and what works by itself has worked on all the while. was, now: the island's hours. -> the seconds that are more than your own dt; an
+// hour of the island is so many seconds: labs/ecosystem-rt's clock)
+export const HOUR = 75, sleptOn = (was, now, dt) => { if (was == null || now == null) return 0; const d = (((now - was) % 24) + 24) % 24; return d > 18 ? 0 : Math.max(0, d * HOUR - dt); };
 export const coming = (d, at = null) => (d.q || []).reduce((s, q) => s + q[1] * (recipe(q[0], at)?.gives || 1), 0), lying = (d) => Object.values(d.out || {}).reduce((s, n) => s + n, 0);
 
 // is it at work by itself (a queue, or the still's log on the fire)? Then it goes on however far away you are, after a save is opened too

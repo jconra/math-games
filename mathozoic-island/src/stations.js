@@ -14,9 +14,9 @@
 //   S.page.open(b, …)  the page of light every station shares (station.js)      S.draws()  power in use now, S.power()  the units free (?power=5 for trying, else the power system's)
 // A BUILDING'S LIFE: light with its footprint on the ground -> what it takes goes in, in as many loads as it needs, each counted at once -> everyone steps off, it rises out of the light -> it stands.
 import * as THREE from 'three';
-import { ItemView } from '../../labs/holo-ui/items.js?v=5';
-import { add } from '../../labs/holo-ui/logic.js?v=8';
-import { apart, toOwn, toWorld, headingOf } from '../../labs/dino/footprint.js?v=1';
+import { ItemView } from '../../labs/holo-ui/items.js?v=6';
+import { add } from '../../labs/holo-ui/logic.js?v=9';
+import { apart, toOwn, toWorld, headingOf } from '../../labs/dino/footprint.js?v=2';
 import { inside } from '../../labs/dino/walk.js?v=5';
 import { BUILDINGS, LAB } from './rules_things.js?v=5';
 import { STATIONS as R } from './rules_stations.js?v=2';
@@ -26,13 +26,13 @@ import { sideOf } from './reach.js?v=12';
 import { askBuild, holds, moved } from './stationsum.js?v=5';
 import { list as said, word, many } from './say.js?v=4';
 import { met } from './way.js?v=1';
-import { lightOf, rising, footOn } from './glow.js?v=1';
+import { lightOf, rising, footOn } from './glow.js?v=2';
 import { makePlacing } from './placing.js?v=4';
 import { makeStation } from './station.js?v=6';
 import { joinWorks } from './works.js?v=5';
 import { joinCrates } from './crates.js?v=4';
 import { KINDS } from './kinds.js?v=3';
-import { going } from './batch.js?v=4';
+import { going, sleptOn } from './batch.js?v=4';
 import { joinTrough } from './trough.js?v=4';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), sum = (o) => Object.values(o).reduce((s, n) => s + n, 0), NONE = { x: 0, y: 0, mag: 0 }, CLEAR = 0.62, LANDS = { wood: 'log set', board: 'log set', stick: 'log set', stone: 'stone laid', rock: 'stone laid', rope: 'vine wound', vine: 'vine wound' };
@@ -153,7 +153,7 @@ export async function make(G) {
     if (!high && full(b) && !b.air && apart(b, me.pos.x, me.pos.z) > 0.42 && apart(b, partner.pos.x, partner.pos.z) > 0.42 && !beast(b)) raise(b);
   }
   // what this island has given you so far (once in your hands, a crate, or something that stands): what the Build page shows bright (way.js)
-  const had = new Set(G.had?.met || []); let counted = 0; const note = (L) => { for (const q of L) if (q) had.add(q.id || q); }, tally = () => { note(carry.inv.slots); for (const c of S.boxes()) note(c.box.slots); for (const b of recs.values()) if (b.built && b.K) note(Object.keys(b.K.of || {})); };
+  const had = new Set(G.had?.met || []); let counted = 0, clock = null; const note = (L) => { for (const q of L) if (q) had.add(q.id || q); }, tally = () => { note(carry.inv.slots); for (const c of S.boxes()) note(c.box.slots); for (const b of recs.values()) if (b.built && b.K) note(Object.keys(b.K.of || {})); };
   function step(dt, high = false) { if ((counted -= dt) <= 0) { counted = 0.5; tally(); } flights(dt); for (let i = soon.length; i--;) if ((soon[i][0] -= dt) <= 0) soon.splice(i, 1)[0][1](); if (over > 0 && (over -= dt) <= 0) gather.ask.ringOff(); if (J && J.state === 'last' && (J.t += dt) > 0.35) J = null; for (const b of recs.values()) one(b, dt, high); if (!high) for (const b of S.fixed) b.K.step?.(b, dt); }
 
   S = {
@@ -166,7 +166,8 @@ export async function make(G) {
     cordless(b) { const W = G.of.power; return stores.have('circsaw', [b.x, b.z]) ? !W?.on || W.on('lamps') || W.on('fabricator') : null; },
     // (and why not, in a few words)
     whyOff(b) { const W = G.of.power, n = W?.short?.(b.fixed ? b.kind : b.id) || 0; return n ? `Needs ${n} more power` : W?.wants ? 'Switch it on at the power board' : 'Needs power'; },
-    keys() { S.page?.keys?.(); S.crate?.keys(); }, step(dt) { step(dt); S.page?.step?.(dt); S.crate?.step(dt); }, above(dt) { placing.step(dt); step(dt, true); S.page?.above(dt); S.crate?.above(dt); },
+    // (S.slept: the seconds more than dt that went by on the island in this frame while your eyes were shut: whatever works by itself adds them to its own)
+    slept: 0, keys() { S.page?.keys?.(); S.crate?.keys(); }, step(dt) { const h = isle.hour ?? null; S.slept = G.of.danger?.holds ? sleptOn(clock, h, dt) : 0; clock = h; step(dt); S.page?.step?.(dt); S.crate?.step(dt); }, above(dt) { placing.step(dt); step(dt, true); S.page?.above(dt); S.crate?.above(dt); },
     // P: the page, its question, a crate's hologram, a building being put up
     aside() { const was = !!J || !!S.page?.on || !!S.crate?.up; stop(); S.page?.stop(); S.crate?.away(); return was; }, draw(r) { S.crate?.draw(r); S.page?.draw?.(r); },
     plain: () => ({ next, ...(had.size ? { met: [...had] } : {}), ...(S.fab && Object.keys(S.fab.data).length ? { fab: S.fab.data } : {}), list: [...recs.values()].map((b) => ({ id: b.id, kind: b.kind, x: +b.x.toFixed(3), z: +b.z.toFixed(3), turn: b.turn, ...(sum(b.put) && !b.built ? { put: b.put } : {}), ...(b.paid ? { paid: 1 } : {}), ...(b.built ? { built: 1 } : {}), ...(Object.keys(b.data).length ? { data: b.data } : {}) })) }),

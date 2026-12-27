@@ -26,7 +26,7 @@ import { makeStormSky } from './stormsky.js?v=2';
 import { makeWeather } from './weather.js?v=2';
 import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } from './daylight.js?v=1';
 import { groundSteps, groundAt, seabedAt } from './terrain.js?v=14';
-import { plantSteps, librarySteps, FORM, LAWN } from './plants.js?v=55';
+import { plantSteps, librarySteps, FORM, LAWN } from './plants.js?v=56';
 import { loadModels, Body, flatSteps, makeDots, standInGeometry } from './bodies.js?v=20';
 import { makeCrowd } from './driver.js?v=9';
 import { turnStep, mostTurn, wrap } from './turn.js?v=11';
@@ -50,17 +50,17 @@ import { withSites, roundsOf, makeSites, workAt, HOLDS } from './ore.js?v=1';
 import { oreLook } from './orework.js?v=1';
 import * as dials from './dials.js?v=7';
 import { makeFencing } from './fencing.js?v=8';
-import { makeBuilt } from './built.js?v=2';
+import { makeBuilt } from './built.js?v=3';
 import { makePlanted } from './planted.js?v=2';
 import { makePlantedWork } from './plantedwork.js?v=2';
-import { touches } from './footprint.js?v=1';
+import { touches } from './footprint.js?v=2';
 import { makeTaming } from './taming.js?v=5';
 import { makeMinding } from './minding.js?v=2';
 import { makeFishing } from './fishing.js?v=1';
 import { makeEyes, moonOn } from './eyes.js?v=2';
 import { makeNests } from './nests.js?v=1';
 import { makeNestwork } from './nestwork.js?v=1';
-import { makeMouth } from './mouthto.js?v=2';
+import { makeMouth } from './mouthto.js?v=3';
 import { makeTameWork } from './tamework.js?v=4';
 import { herdSteps, nearOf } from './firstsight.js?v=4';
 
@@ -480,7 +480,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
       // (ECOSYSTEM RT28: marks and dots stay on the water's surface over an animal standing in it, where they are seen)
       if (marks && tr !== OFF) marks.drawn(a, a.swim || a.fly ? a.y : a.top, pxAt(list[idx].d), hl);
     });
-    eyes.done(); if (person) { bulks.length = 0; for (const a of items) { const B = bodies.get(a.id)?.body; if (B && B.o.visible && !a.swim && !a.led) bulks.push({ B, id: a.id, x: a.x, y: a.y, z: a.z, len: a.len, up: a.id === mount || a.rode }); } through.update(dt, bulks, eye, Array.isArray(him) ? him : null); }
+    eyes.done(); if (person) { bulks.length = 0; const H = taming.api.held; for (const a of items) { const B = bodies.get(a.id)?.body; if (B && B.o.visible && !a.swim && !a.led) bulks.push({ B, id: a.id, x: a.x, y: a.y, z: a.z, len: a.len, up: a.id === mount || a.rode, fed: !!H && !H.soon && H.id === a.id }); } through.update(dt, bulks, eye, Array.isArray(him) ? him : null); }
     standIns.count = si; standIns.instanceMatrix.needsUpdate = true; if (standIns.instanceColor) standIns.instanceColor.needsUpdate = true;
     // (bodies not drawn for a while are let go; an animal gone near a carcass lies there dead)
     const alive = new Set(items.map((a) => a.id));
