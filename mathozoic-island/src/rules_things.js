@@ -26,11 +26,12 @@ export const GOODS = {
   circsaw: { name: 'Circular saw', lb: 8, does: 'One cut for a batch. The lab charges it.', one: true },
   fig: { name: 'Fig', lb: 0.2, does: 'Food for you, and for plant eaters.', use: 'food', gives: 10, word: 'Eat' },
   meat: { name: 'Meat', lb: 2, does: 'Food. It fills you more than berries do.', use: 'food', gives: 25, word: 'Eat' },          // (a small animal brought down: hunted.js)
+  fish: { name: 'Fish', lb: 2.5, does: 'Food. It fills you more than berries do.', use: 'food', gives: 25, word: 'Eat' },          // (out of the river, the lakes and the sea's shallows, with a spear: fish.js. 2½ lb and 25: ten for each pound, as its question says. STAND-IN)
   gauss: { name: 'Gauss gun', lb: 12, does: 'Runs on the base\'s power.', use: 'hold', tool: 'gauss', tier: 1, one: true },
 };
 export const WORTH = { rock: { stone: 3 } };
 export const FROM = {
-  wood: { of: 'tree', tool: 'axe' }, stone: { of: 'ground' }, stick: { of: 'ground' }, vine: { of: 'ground' }, berries: { of: 'bush' }, fig: { of: 'fruit tree' }, meat: { of: 'hunt', tool: 'spear' },
+  wood: { of: 'tree', tool: 'axe' }, stone: { of: 'ground' }, stick: { of: 'ground' }, vine: { of: 'ground' }, berries: { of: 'bush' }, fig: { of: 'fruit tree' }, meat: { of: 'hunt', tool: 'spear' }, fish: { of: 'water', tool: 'spear' },
   rock: { of: 'boulder', tool: 'pick' }, ore: { of: 'site', tool: 'pick' }, copperore: { of: 'site', tool: 'pick' }, sulfur: { of: 'site', tool: 'pick' },
 };
 export const RECIPES = [
