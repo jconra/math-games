@@ -38,7 +38,7 @@ import { makePeople, turnTo } from './people.js?v=10';
 import { makeView, VIEW } from './view.js?v=5'; import { CAM } from '../../pi-nebula/src/chase.js'; import { makeTalkView, headingFor } from './talkview.js?v=1';
 import { makeSigns } from './signs.js?v=8';
 import { makeSounds, throughDoor } from './sounds.js?v=14';
-import { makeFeet, surfaceOf } from './feet.js?v=3';
+import { makeFeet, surfaceOf } from './feet.js?v=4';
 import { partOf, makeShade, ghost } from './light.js?v=3';
 import { makeCarry, nameOf } from './carry.js?v=13';
 import { RULES } from './rules.js?v=10';
