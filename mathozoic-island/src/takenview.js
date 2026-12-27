@@ -91,7 +91,8 @@ export async function makeTakenView({ THREE, renderer, scene, isle, lib, sounds,
   function frames(dt, look, me) {
     if (G.over || K.done) return; if (!G.begun) { if (X.t < wait || !(K.open > 0.02)) return; G.begun = { x: me.x, z: me.z }; if (!view.own) { G.mine = true; view.turnTo(true); } }
     if (G.mine && !view.own) { G.mine = false; G.looked = 1e9; }          // (you have changed it yourself)
-    if (Math.hypot(me.x - G.begun.x, me.z - G.begun.z) > TAKEN.view.steps || (T.state === 'goes' && T.t > TAKEN.view.after)) { G.over = true; if (G.mine) view.turnTo(false); return; }
+    G.wide = Math.max(G.wide || 0, K.open);          // (and from behind you again when the door is shut on it)
+    if ((G.wide > 0.9 && K.open < 0.3) || Math.hypot(me.x - G.begun.x, me.z - G.begun.z) > TAKEN.view.steps || (T.state === 'goes' && T.t > TAKEN.view.after)) { G.over = true; if (G.mine) view.turnTo(false); return; }
     const part = camera.aspect > 1 ? 0.3 : 0.12;          // (how far from what is in its mouth to the middle of it: an upright picture has room for its head and him)
     G.looked += Math.abs(look.dx) + Math.abs(look.dy); if (G.looked > TAKEN.view.looks) return; const q = 1 - Math.exp(-dt * 2.6), w = Math.atan2(tip.x + (X.x - tip.x) * part - me.x, tip.z + (X.z - tip.z) * part - me.z) - view.yaw; view.yaw += Math.atan2(Math.sin(w), Math.cos(w)) * q; if (view.own) view.pitch += (TAKEN.view.pitch - view.pitch) * q;
   }
