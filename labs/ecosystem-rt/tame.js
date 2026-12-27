@@ -5,6 +5,7 @@
 //   food: { id, kind, x, y, n, forId, wx, wy, out }   food there is: 'hand' (held out), 'heap' (put down) or 'trough'; n berries of it; for that one
 //                                  animal alone (0: whichever comes); wx, wy the way the hand points (the side it is taken from); out: how far that animal's mouth is
 //                                  from its middle as it feeds, when the page knows its model (else MOUTH of its length)
+//                                  soon: true: whoever holds it is still walking to that place: it stands and turns to it, and does not come yet
 //   gone: id                       that food is no longer there
 //   order: { id, what, x, y, r }   a tame one: 'follow' (x, y left out: the nearest person), 'stay' (about x, y; left out: where it is), 'home' (about x, y, r metres round)
 //   way: 'sitting'                 how long it takes (TAME.ways)
@@ -62,7 +63,7 @@ export function folkOf(sim, a) {
 export function tellFolk(sim, m) {
   const F = sim.folk || (sim.folk = newFolk());
   if (m.people) F.people = m.people; if (m.way && TAME.ways[m.way]) { F.way = m.way; for (const a of F.mine) if (!a.tm.tame) a.tm.way = m.way; }
-  if (m.food) { const was = F.foods.get(m.food.id), f = { forId: 0, wx: 0, wy: 0, out: 0, ...was, ...m.food }; f.by = was ? was.by : null; F.foods.set(f.id, f); }
+  if (m.food) { const was = F.foods.get(m.food.id), f = { forId: 0, wx: 0, wy: 0, out: 0, ...was, ...m.food }; f.by = was ? was.by : null; F.foods.set(f.id, f); if (!was && f.kind === 'hand' && f.forId) { const a = F.mine.find((b) => b.id === f.forId); if (a) a.tm.rest = -1e9; } }          // (a hand held out anew: whatever it had given up on before was another place)
   if (m.gone !== undefined) F.foods.delete(m.gone); if (m.eggs && eggs !== null) eggs.tell(sim, m.eggs);
   if (m.order) { const a = sim.animals.find((b) => b.id === m.order.id); if (a && a.tm !== null && a.tm.tame) { const t = a.tm; t.order = m.order.what; t.who = m.order.who ?? null; t.ox = m.order.x ?? a.x; t.oy = m.order.y ?? a.y; t.or = m.order.r || (t.order === 'home' ? TAME.home.r : TAME.stay.r); t.met = false; t.off = -1e9; F.kept = -1; /* (told back at once with what is kept: a game saved right after knows it) */ if (t.on && !t.food) end(sim, a); wake(sim, a); } }
   if (m.ride) { const q = m.ride, a = F.mine.find((b) => b.id === q.id); if (a && a.alive && a.tm.tame) { const t = a.tm; if (q.off) { if (t.ride) { t.ride = false; end(sim, a); F.kept = -1; } } else { t.ride = true; t.sx = q.x; t.sy = q.y; t.rh = q.h; t.v = q.v; } wake(sim, a); } }
@@ -173,8 +174,9 @@ function feeding(sim, a, m, f, near) {
   const over = f ? m.out - Math.hypot(a.x - f.x, a.y - f.y) : 0, by = gap - Math.abs(over) < 0.1, ready = gap < 0.16 || (by && over > 0 && over < T.close * a.len), stays = gap < 0.35 || ready;
   if (f && by && over >= T.close * a.len && (m.ph === 'come' || m.ph === 'eat')) { phase(sim, a, 'ask', from(T.ask, a, 9)); return; }
   switch (m.ph) {
-    case 'look': case 'stop': if (due && (turned < 0.6 || tick - m.at > secs(T.turns))) phase(sim, a, 'come'); break;          // (held from turning by a trunk beside it: walking turns it)
+    case 'look': case 'stop': if (due && !(f && f.soon) && (turned < 0.6 || tick - m.at > secs(T.turns))) phase(sim, a, 'come'); break;          // (held from turning by a trunk beside it: walking turns it)
     case 'come': {
+      if (f && f.soon) { phase(sim, a, 'look', T.look[0]); break; }
       if (tick - m.at > secs(90)) { m.rest = tick + secs(30); say(sim, a, 'no way'); end(sim, a); break; }          // (first: one that cannot turn to the food either gives up)
       if (ready || (gap < 1.2 && tick - m.at > secs(20))) { if (turned > 0.2) break; if (f && f.n > 0) phase(sim, a, 'eat', T.eat); else phase(sim, a, 'ask', from(T.ask, a, 3)); break; }
       // (its stops, by how far it has still to go: fewer the more it trusts)
@@ -190,7 +192,7 @@ function feeding(sim, a, m, f, near) {
       if (f && f.kind === 'trough' && m.had >= T.visit) { m.rest = tick + secs(from(T.again, a, 7)); end(sim, a); break; }
       if (wantsOf(a) < 1) { say(sim, a, 'full'); m.rest = tick + secs(60); end(sim, a); break; }
       if (f && f.n > 0) phase(sim, a, stays ? 'eat' : 'come', stays ? T.eat : 0); else phase(sim, a, 'ask', f ? from(T.ask, a, 8) : 3); break;
-    case 'ask': if (f && f.n > 0 && !(by && over >= T.close * a.len)) { phase(sim, a, stays ? 'eat' : 'come', stays ? T.eat : 0); break; } if (near && !f) { m.lx = near.p[0]; m.ly = near.p[1]; } if (due && !(f && f.keep && tick - m.at < secs(T.patient))) { m.rest = tick + secs(4); end(sim, a); } break;          // (keep: the hand is still held out, empty for the moment)
+    case 'ask': if (f && f.n > 0 && !f.soon && !(by && over >= T.close * a.len)) { phase(sim, a, stays ? 'eat' : 'come', stays ? T.eat : 0); break; } if (near && !f) { m.lx = near.p[0]; m.ly = near.p[1]; } if (due && !(f && (f.keep || f.soon) && tick - m.at < secs(T.patient))) { m.rest = tick + secs(4); end(sim, a); } break;          // (keep: the hand is still held out, empty for the moment)
     case 'startled': if (m.far ? due : gap < 1.5 || due) { m.rest = tick + secs(2); if (m.until && !m.far) { m.far = true; m.sx = a.x; m.sy = a.y; m.until = tick + secs(4); } else { m.far = false; end(sim, a); } } break;
   }
   if (m.ph !== 'come' && m.ph !== 'stop') m.way0 = 0;
