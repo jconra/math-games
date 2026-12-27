@@ -86,7 +86,7 @@ export function makeBallista(G, W) {
     step(dt) {
       if (after && (after[0] -= dt) <= 0) { const id = after[1]; after = null; if (id && !J && !carry.S?.hand) carry.hold(id); } if (J && (G.of.danger?.busy || Math.hypot(J.b.x - me.pos.x, J.b.z - me.pos.z) > (J.state === 'man' ? 3 : 7))) stop(); /* (knocked down, or carried off: danger.js has the body then, and `before` above is never asked) */ if (!J || J.state !== 'man') return false; if (T.asking && W.threat()) { T.asking = null; gather.ask.shut(); T.since = 0; } const b = J.b, A = own(b).A; b.data.at = [+A.yaw.toFixed(3), +A.pitch.toFixed(1)]; if (J.wordFor > 0) J.wordFor -= dt; T.since += dt; const a = T.animal, up = Math.round(A.pitch);
       T.calm = a && a.id !== T.shot && W.calm(a) && J.busy <= 0 ? T.calm + dt : 0; if (gather.math && !T.asking && !gather.ask.isOpen && T.calm > AIM.calm && T.since > 20 && T.d > 14 && T.right !== a.id) { T.since = 0; const id = a.id; T.asking = W.ask(a, T.d, (right) => { T.asking = null; T.since = 0; if (right) T.right = id; }); if (!T.asking) T.since = -10; }
-      W.sight.aim({ on: true, ready: J.busy <= 0 && J.off < 0.12, far: T.d, per: 0, right: !!T.right && a?.id === T.right, word: J.wordFor > 0 ? J.word : J.busy > 0 || (T.right && a?.id === T.right) ? '' : `up ${up} degrees` }); return true;          // (put right by the answer: its own number says it no more)
+      W.sight.aim({ on: true, ready: J.busy <= 0 && J.off < 0.12, quiet: !!T.asking, far: T.d, per: 0, right: !!T.right && a?.id === T.right, word: J.wordFor > 0 ? J.word : J.busy > 0 || (T.right && a?.id === T.right) ? '' : `up ${up} degrees` }); return true;          // (put right by the answer: its own number says it no more)
     },
   };
 }
