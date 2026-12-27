@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { store, add, weight } from '../../labs/holo-ui/logic.js?v=8';
 import { listOf } from './batch.js?v=3';
 import { ITEMS } from './goods.js?v=4';
-import { LOAD, loadOf } from './rules_tame.js?v=2';
+import { LOAD, loadOf } from './rules_tame.js?v=3';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => t * t * (3 - 2 * t);
 export function packOf(list, lb) { const s = store(lb, LOAD.slots); for (const [id, n] of list || []) if (ITEMS[id]) add(s, id, n); return s; }
