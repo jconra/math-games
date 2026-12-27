@@ -44,8 +44,7 @@ export const SOUNDS = {
   // digging, and what is made and built (ore.js, stations.js): blows and knocks where they fall; what goes on (`keep`) is a fire, a machine
   dig: { patch: 'DINO — PICK IN ROCK', ...wild(5, 120) }, 'ore loose': { patch: 'DINO — ORE COMES LOOSE', ...wild(4, 60) }, 'stone laid': { patch: 'DINO — STONE LAID', ...wild(4, 70) }, 'log set': { patch: 'DINO — LOG SET', ...wild(4, 90) }, 'thing rises': { patch: 'DINO — BUILDING RISES', ...wild(5, 60) },
   'bench knock': { patch: 'DINO — BENCH KNOCK', ...wild(4, 60) }, saw: { patch: 'DINO — SAW STROKE', ...wild(4, 60) }, 'crate opens': { patch: 'DINO — CRATE OPENS', ...wild(2, 20) }, 'crate shuts': { patch: 'DINO — CRATE SHUTS', ...wild(2, 20) },
-  'smelter burns': { patch: 'DINO — SMELTER BURNS', ...going(3, 45) }, 'bar done': { patch: 'DINO — BAR DONE', ...wild(3, 40) },
-  prints: { patch: 'DINO — FABRICATOR PRINTS', ...going(2, 25) }, printed: { patch: 'DINO — THING PRINTED', ...wild(2, 25) },
+  'smelter burns': { patch: 'DINO — SMELTER BURNS', ...going(3, 45) }, 'bar done': { patch: 'DINO — BAR DONE', ...wild(3, 40) }, prints: { patch: 'DINO — FABRICATOR PRINTS', ...going(2, 25) }, printed: { patch: 'DINO — THING PRINTED', ...wild(2, 25) },
   'light set': { patch: 'DINO — LIGHT SET', ...light, tone: true, wild: true }, 'still drips': { patch: 'DINO — STILL DRIPS', ...going(4, 18) }, 'incubator hums': { patch: 'DINO — INCUBATOR HUMS', ...going(1.5, 9) },
   // (sawn: the mill's blade at each stroke down, half a turn of its wheel long; a board onto its stack; the lab's saw, one whole cut of rules_stations.js bench.cord)
   'sawmill stroke': { patch: 'DINO — SAWMILL STROKE', ...wild(6, 80) }, 'board falls': { patch: 'DINO — BOARD FALLS', ...wild(5, 60) }, 'circular saw': { patch: 'DINO — CIRCULAR SAW', ...wild(4, 80) },
