@@ -4,11 +4,11 @@
 // For others, at G.of.weapons:   aiming   up and aimed just now      charge   { left, most } shots in the gauss gun, or null      fill()   filled at the power board      stop()   put it away
 import * as THREE from 'three';
 import { WEAPONS, STAB, GAUSS, AIM, STUCK, TRAIL, LOUD, BALLISTA } from './rules_weapons.js?v=4';
-import { makeWield } from './wield.js?v=4';
+import { makeWield } from './wield.js?v=5';
 import { makeSight } from './sight.js?v=7';
 import { makeStuck } from './stuck.js?v=3';
 import { makeNets } from './net.js?v=1';
-import { makeBallista } from './ballista.js?v=7';
+import { makeBallista } from './ballista.js?v=8';
 import { lead, aimedAt, hidden, fallAt, launch, step } from './flight.js?v=2';
 import { ask } from './aimsum.js?v=7';
 import './aimpics.js?v=4';

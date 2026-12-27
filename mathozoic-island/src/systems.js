@@ -35,8 +35,8 @@ export const LIST = [
   ['eggs', () => import('./eggs.js?v=11')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
   ['ropes', () => import('./ropes.js?v=4')],          // (a lead rope for one of yours, and tying it up; the rope bridge)
   ['danger', () => import('./danger.js?v=10')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
-  ['weapons', () => import('./weapons.js?v=9')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
-  ['fish', () => import('./fish.js?v=5')],          // (fish by the bank of any water, and a spear for them)
+  ['weapons', () => import('./weapons.js?v=10')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
+  ['fish', () => import('./fish.js?v=6')],          // (fish by the bank of any water, and a spear for them)
   ['defence', () => import('./defence.js?v=11')],         // what keeps the night off: the campfire, floodlights, the alarm, wire on the walls, the lookout, the turret
   ['canoe', () => import('./canoe.js?v=6')],          // (over deep water, two of you: after the defence, whose lookout has a floor of its own as this has)
   ['armour', () => import('./armour.js?v=4')],          // the old skeletons, and the dinosaur armour made of their bones: worn
