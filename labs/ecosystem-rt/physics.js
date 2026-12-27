@@ -66,13 +66,15 @@ export function clearingPosts({ r }) {
   for (let q = R, gap = POST_R * 0.5; q > 0; q -= POST_R * 1.4, gap = POST_R * 1.2) { const n = Math.max(3, Math.ceil(2 * Math.PI * q / gap)); for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI; out.push([Math.cos(a) * q, Math.sin(a) * q]); } }
   out.push([0, 0]); return out;
 }
-export function makeObstacles(L, clearing = null) {
+// (`stones`: more of them than the land file has, [[x, z, size across], ...] in the land's own metres: those of a place where ore is dug, labs/dino/ore.js)
+export function makeObstacles(L, clearing = null, stones = null) {
   const posts = clearing ? clearingPosts(clearing) : [], gone = (px, pz, pr) => clearing !== null && Math.hypot(px - clearing.x, pz - clearing.z) < clearing.r + CLEAR_PLANT + pr;
-  const half = L.world / 2, T = L.trees, B = L.boulders, nt = T.length / 6, nb = B.length / 5, n = nt + nb + posts.length;
+  const half = L.world / 2, T = L.trees, B = L.boulders, nt = T.length / 6, nb = B.length / 5, more = stones || [], n = nt + nb + posts.length + more.length;
   const x = new Float32Array(n), y = new Float32Array(n), r = new Float32Array(n), kind = new Uint8Array(n), tall = new Float32Array(n);
   let k = 0;
   for (let i = 0; i < nt; i++) { if (T[i * 6 + 4] < 0.02 || gone(T[i * 6], T[i * 6 + 1], 0)) continue; x[k] = T[i * 6] + half; y[k] = T[i * 6 + 1] + half; r[k] = T[i * 6 + 4]; tall[k] = T[i * 6 + 3]; kind[k] = 0; k++; }
   for (let i = 0; i < nb; i++) { if (gone(B[i * 5], B[i * 5 + 1], B[i * 5 + 3] * 0.42)) continue; x[k] = B[i * 5] + half; y[k] = B[i * 5 + 1] + half; r[k] = B[i * 5 + 3] * 0.42; tall[k] = B[i * 5 + 3]; kind[k] = 1; k++; }
+  for (const [px, pz, size] of more) { if (gone(px, pz, size * 0.42)) continue; x[k] = px + half; y[k] = pz + half; r[k] = size * 0.42; tall[k] = size; kind[k] = 1; k++; }
   for (const [px, pz] of posts) { x[k] = clearing.x + px + half; y[k] = clearing.z + pz + half; r[k] = POST_R; tall[k] = POST_TALL; kind[k] = 1; k++; }
   const gw = Math.ceil(L.world / OB), cnt = new Int32Array(gw * gw + 1);
   const at = (i) => Math.max(0, Math.min(gw - 1, (y[i] / OB) | 0)) * gw + Math.max(0, Math.min(gw - 1, (x[i] / OB) | 0));

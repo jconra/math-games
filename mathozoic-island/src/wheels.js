@@ -3,7 +3,7 @@
 // (riverspot.js). Nothing is dug and no pond is made. In the plan the good places along the rivers near by are marked in light, and the wheel goes to the nearest by itself.
 // No wires: a small lamp on its frame says it is joined to the lab, however far off that is.
 import * as THREE from 'three';
-import { BUILDINGS } from './rules_things.js?v=1';
+import { BUILDINGS } from './rules_things.js?v=2';
 import { POWER } from './rules_power.js?v=1';
 import { makeLamp } from './powerlamp.js?v=1';
 import { dark } from './powersum.js?v=1';

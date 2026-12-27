@@ -3,7 +3,7 @@
 // rest of the lab is asked for (oneroom.js) in the very same materials: three.js then makes their programs once for both.
 import { daylight } from './daylight.js?v=2';
 import { lamplight } from './emergency.js?v=4';
-import { chargelight } from './charge.js?v=3';
+import { chargelight } from './charge.js?v=4';
 import { U as KU } from '../../pi-nebula/kit/materials.js';
 import { Color } from 'three';
 import { STAND_GLSL, standUniforms, pageLights, plain } from './stand.js?v=1';
