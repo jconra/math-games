@@ -66,7 +66,7 @@ export function makeHatch(G, { I, L, babies, done }) {
     q.off = false; q.y = undefined; const [, ups] = CUE.legs.reduce(([a, v], [b2, w2]) => (t >= b2 ? [b2, w2] : [a, v]), [0, 1]), next = CUE.legs.find(([b2]) => b2 > t), prev = [...CUE.legs].reverse().find(([b2]) => b2 <= t) || [CUE.ground, 1], v = next ? mix(prev[1], next[1], smooth(part(t, prev[0], next[0]))) : ups; const shake = part(t, CUE.shake, CUE.shake + 1.5); babies.wet(J.id, mix(1, 0.55, shake));
     if (shake > 0 && shake < 1) q.play = { clip: 'Shake', t: len('Shake') * shake, k: smooth(Math.min(shake * 6, (1 - shake) * 6, 1)) }; else if (v > 0.02) q.play = { clip: 'LieDown', t: lie * 0.96 * v, k: next || v > 0.3 ? 1 : v / 0.3 }; else q.play = null; q.look = { x: me.pos.x, y: me.pos.y + 1.5, z: me.pos.z };
   }
-  const E1 = (kind) => babies.tall(kind);
+  const E1 = (kind) => babies.lies(kind);
   function end() { const j = J; J = null; old.push({ S: j.S, b: j.b, t: 0 }); babies.free(j.id); done(j.id); }
 
   // ── how it is seen ── close by your shoulder while it is in the shell; from the side as you lift it down; then your own eyes' place again
