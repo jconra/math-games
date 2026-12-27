@@ -12,10 +12,11 @@ import { BUILDINGS } from './rules_things.js?v=1';
 import { POWER } from './rules_power.js?v=1';
 import { makeLamp } from './powerlamp.js?v=1';
 import { makeWinding } from './winding.js?v=1';
+import { FULL, ran, wound } from './powersum.js?v=1';
 
 // (his model at this size; its axle and the middle of its grip in his own units, the angle the grip stands at as he made it)
 const K = 0.95, AXLE = [0.2, 0.4395, -0.0055], GRIP = [0.418, 0.328, -0.1525], ROUND = Math.hypot(GRIP[1], GRIP[2]) * K, A0 = Math.atan2(GRIP[1], GRIP[2]), THICK = 0.043, SIT = 0.17, STAND = [GRIP[0] * K, SIT + 0.56], TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 };
-const R = POWER.crank, FULL = R.minutes * 60, UP = R.axle - AXLE[1] * K;
+const R = POWER.crank, UP = R.axle - AXLE[1] * K;
 let file = null; const load = () => (file ||= new GLTFLoader().loadAsync(new URL('../assets/built/crank.glb?v=1', import.meta.url).href).then((g) => { const M = {}; g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (!o.isMesh) return; const h = /handle/.test(o.name) || /handle/.test(o.parent?.name || ''); o.geometry.userData.kept = true; o.material.roughness = 0.75; if (o.material.map) o.material.map.anisotropy = 4; M[h ? 'handle' : 'body'] = o; }); return (file.M = M); }));
 
 export function makeCrank(G, P, S) {
@@ -53,7 +54,7 @@ export function makeCrank(G, P, S) {
     const a = A0 + angle(b); W2.before(dt, { u: Math.cos(a), v: Math.sin(a) }, b.to(-0.1, 1.0, SIT, new THREE.Vector3()));
   } let mateAt = null;
   // (a turn of the handle: seconds put in; what is over full is not lost, it is simply full)
-  function fill(b, secs) { const was = left(b); b.data.left = Math.min(FULL, was + secs); return b.data.left >= FULL; }
+  function fill(b, secs) { b.data.left = wound(left(b), secs); return b.data.left >= FULL; }
   const C1 = {
     get job() { return J; }, get winding() { return W; }, get mateWinding() { return W2; }, get keeps() { return keeps; }, keep(on) { keeps = !!on; if (keeps) measured(); G.saved(); }, plain: () => (keeps ? { keeps } : null), wind, stop, spot, gripAt, fill: (b, secs) => fill(b, secs * FULL / R.wind), low: () => S.all('crank').sort((a, b) => left(a) - left(b)).find((b) => left(b) < FULL * 0.5) || null,
     makes: (b) => (left(b) > 0 ? { makes: kind.makes, note: mins(left(b)) + ' left' } : { makes: 0, note: 'Needs winding' }),
@@ -73,7 +74,7 @@ export function makeCrank(G, P, S) {
       } },
     // each frame, wherever you are: it runs down; and your hands on the handle
     step(dt) {
-      for (const b of S.all('crank')) if (b.data.left > 0 && !(J && J.b === b && J.state === 'wind') && !(J2 && J2.b === b && J2.state === 'wind')) { b.data.left = Math.max(0, b.data.left - dt); if (!b.data.left) { delete b.data.left; G.saved(); } }
+      for (const b of S.all('crank')) if (b.data.left > 0 && !(J && J.b === b && J.state === 'wind') && !(J2 && J2.b === b && J2.state === 'wind')) { b.data.left = ran(b.data.left, dt); if (!b.data.left) { delete b.data.left; G.saved(); } }
       if (after && (after[0] -= dt) <= 0) { const id = after[1]; after = null; if (!J && !carry.S?.hand) carry.hold(id); }
       mateStep(dt); if (!W || !W.on) return; const b = J && J.b || C1.last; C1.last = b; if (!b) return; if (J && J.state === 'wind' && W.held) { J.speed = Math.min(1, (J.speed || 0) + dt / 0.5); b.turned = wrap(angle(b) + dt * TAU / R.turn * J.speed); if (fill(b, dt * J.speed * FULL / R.wind)) { G.sounds.play('switch', { at: b.to(-0.3, 1.2, 0.2).clone() }); stop(); } const n = Math.round(left(b) / 60); gather.ask.fill?.(left(b) / FULL, { ticks: R.minutes, number: n, word: n === 1 ? 'minute' : 'minutes' }); if (arm(b)) arm(b).arm.rotation.x = -b.turned; }
       const a = A0 + angle(b); W.before(dt, { u: Math.cos(a), v: Math.sin(a) }, b.to(-0.1, 1.0, SIT, W3)); hands = b;

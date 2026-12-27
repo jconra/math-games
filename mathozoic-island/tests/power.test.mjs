@@ -1,7 +1,7 @@
 // THE POWER SUMS: what is made, what is used, what goes off when it is too little and what comes back; and the board's questions, every one with the numbers of the board it is asked at.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBudget, ask, alike, needs, shown } from '../src/powersum.js';
+import { makeBudget, ask, alike, needs, shown, FULL, wound, ran, dark } from '../src/powersum.js';
 import { BUILDINGS, LAB, ELECTRIC } from '../src/rules_things.js';
 import { POWER } from '../src/rules_power.js';
 
@@ -65,4 +65,11 @@ test('no harder than the child\'s step', () => {
 });
 test('the table: the lab can be brought to life with the crank and the wheels in it', () => {
   assert.ok(BUILDINGS.crank.makes >= LAB.lamps.uses, 'the crank carries the lights'); assert.ok(BUILDINGS.wheel.makes >= LAB.fabricator.uses, 'one wheel carries the fabricator'); assert.ok(ELECTRIC > 0); for (const b of Object.values(BUILDINGS)) for (const k of ['makes', 'uses']) assert.ok(b[k] == null || (Number.isInteger(b[k]) && b[k] > 0));
+});
+test('the crank runs down and stops at nothing, and is never wound over full', () => {
+  assert.equal(FULL, POWER.crank.minutes * 60); let s = wound(undefined, 40); assert.equal(s, 40); assert.equal(wound(s, 1e6), FULL); s = ran(s, 39.5); assert.equal(s, 0.5); assert.equal(ran(s, 3), 0); assert.equal(ran(undefined, 1), 0);
+  let n = 0; for (s = FULL; s > 0; s = ran(s, 1)) n++; assert.equal(n, FULL); for (s = 0, n = 0; s < FULL; s = wound(s, FULL / POWER.crank.wind)) n++; assert.equal(n, POWER.crank.wind);
+});
+test('the lab lights the ground round it by night and in a storm, and not by day', () => {
+  for (const h of [9, 12, 15]) assert.equal(dark(h), 0, h + ' o\'clock'); for (const h of [0, 3, 19.5, 23]) assert.equal(dark(h), 1, h + ' o\'clock'); assert.ok(dark(6) > 0.3 && dark(6) < 0.9); assert.ok(dark(12, 0) > 0.5); assert.equal(dark(12, 1), 0);
 });
