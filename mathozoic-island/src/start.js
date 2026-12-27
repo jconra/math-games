@@ -38,10 +38,10 @@ async function slides() {
   // who you are and who is with you: the rules of it, everyone's pictures, and the view that goes up to them
   const P = makePick({ rules: RULES.who, had: SAVE.who }), pictures = makePictures({ onHere: () => { came++; } }), G = makePicking({ P, rules: RULES.who, deck, camera, matrix: room.group.matrixWorld, seat: SEAT.eye, next: () => on(), back: () => back(), keys: !touch }), words = { day: SAVE.island?.day };
   const state = () => ({ chosen: deck.chosen, lit: deck.lit, fixed: deck.isFixed(), share: deck.far(performance.now() / 1000), ready: deck.ready, nr: deck.i + 1, of: SAVED ? 0 : SLIDES.length, back: deck.canBack || home() || !!(deck.slide.picks && P.page !== 'all'), touch, look, words, pick: deck.slide.picks ? { ...G.state(), picture: pictures.get } : null });
-  // (another slide comes over the old one; the same slide with something changed on it, at once and a little)
+  // (another slide comes over the old one; the same slide with something changed on it, at once and a little; the number that counts, at once)
   function paint(first = false) {
-    const s = state(), as = JSON.stringify([deck.i, s.lit, s.fixed, deck.slide.waits ? [Math.floor(s.share * 100), s.ready] : 0, touch, s.pick ? [P.version, P.page, s.pick.beside, s.pick.there, s.pick.tall, s.pick.typing, s.pick.tab, s.pick.keys, came] : 0, s.back]); if (as === drawnAs || (beam.mixing && !first)) return; const same = drawnAs && JSON.parse(drawnAs)[0] === deck.i; drawnAs = as; up = 1 - up;
-    areas = painter.paint(sheets[up].c, deck.slide, s); sheets[up].t.needsUpdate = true; beam.show(sheets[up].t, { secs: first ? 0 : same ? 0.12 : MELT }); lastPaint = performance.now();
+    const s = state(), as = JSON.stringify([deck.i, s.lit, s.fixed, deck.slide.waits ? [Math.floor(s.share * 100), s.ready] : 0, touch, s.pick ? [P.version, P.page, s.pick.beside, s.pick.there, s.pick.tall, s.pick.typing, s.pick.tab, s.pick.keys, came] : 0, s.back]); if (as === drawnAs || (beam.mixing && !first)) return; const was = drawnAs && JSON.parse(drawnAs), same = was && was[0] === deck.i, count = same && !s.ready && was[3] && was[3][0] !== Math.floor(s.share * 100); drawnAs = as; up = 1 - up;
+    areas = painter.paint(sheets[up].c, deck.slide, s); sheets[up].t.needsUpdate = true; beam.show(sheets[up].t, { secs: first || count ? 0 : same ? 0.12 : MELT }); lastPaint = performance.now();
   }
 
   // ── where it is seen from ── picking.js has the view: your seat, looking at the screen, as near as shows all of the picture whatever the window's shape; up to people, and back
