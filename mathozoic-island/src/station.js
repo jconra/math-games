@@ -13,8 +13,8 @@ import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { ItemView } from '../../labs/holo-ui/items.js?v=5';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { rowsFor, takes, most, coming, lying, recipe, saysOf, needsOf, wantsOf, sizeFor, cells } from './batch.js?v=2';
-import { askBatch } from './stationsum.js?v=1';
-import { many, word } from './say.js?v=1';
+import { askBatch } from './stationsum.js?v=2';
+import { many, word } from './say.js?v=2';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (k) => k * k * (3 - 2 * k), NONE = { x: 0, y: 0, mag: 0 }, cap = (s) => s[0].toUpperCase() + s.slice(1);
 export function makeStation(S) {
@@ -49,22 +49,26 @@ export function makeStation(S) {
   function open(q, i = null) { if (J || !q) return; b = q; L = rowsFor(q.K.makes); if (!L.length) return; pick = clamp(i ?? memory.get(q.id) ?? Math.max(0, L.findIndex((z) => most(z, stores, at(), room(q)) > 0)), 0, L.length - 1); n = 1; set(memory.get(q.id + r().id) || Math.min(4, Math.max(1, top()))); up = true; carry.show?.(false); layout(); P.dirty = true; P.show(true); play('card opens'); }
   function shut() { if (!up) return; up = false; drag = finger = null; P.show(false); P.setHot(null); play('card shuts'); if (J && J.state === 'hold') { gather.ask.ringOff(); hush(); J = null; } }
   const hush = () => { hum?.h?.stop?.(0.05); hum = null; };
+  // (the question put away for good: the page does not come back. One already answered right counts, and the work begins)
+  let off = false; const letAsk = () => { off = true; gather.ask.shut(); off = false; if (J && J.state === 'ask') J = null; };
+  // everything that is open goes, at once: the view from above is wanted, or the station is taken down. What was paid for is made and given
+  function stop() { if (J && J.state === 'ask') letAsk(); if (J && J.state === 'work') finish(); shut(); if (over > 0) { over = 0; gather.ask.ringOff(); } }
 
   // ── make them ──
   function go() {
     if (!up || J || lack()) { if (up && !J) play('wrong'); return; } const X = r(), q = b, k = n; memory.set(b.id + X.id, n); J = { b: q, r: X, n: k, state: 'ask', t: 0 }; const f = q.to(...(q.K.spot || [0, 0.9, 0]), new THREE.Vector3()), foot = new THREE.Vector3((f.x + me.pos.x) / 2, me.pos.y, (f.z + me.pos.z) / 2);
-    if (gather.math) { up = false; P.show(false); const Q = J.q = askBatch({ ...X, n: k, have: (id) => stores.have(id, at()) }, { grade: G.grade() }); play('card opens'); gather.ask.open({ at: foot, up: 1.35, wide: 0.75, who: () => (view.own ? null : me.pos), to: { x: me.pos.x, z: me.pos.z }, q: Q, pick: (i, how) => play(how.right ? 'right' : 'wrong'), left: () => { play('card shuts'); if (J && J.q === Q) { J = null; open(q, L.indexOf(X)); } }, done: () => { play('card shuts'); if (J && J.q === Q) start(); } }); }
+    if (gather.math) { up = false; P.show(false); const Q = J.q = askBatch({ ...X, n: k, have: (id) => stores.have(id, at()) }, { grade: G.grade() }); play('card opens'); gather.ask.open({ at: foot, up: 1.35, wide: 0.75, who: () => (view.own ? null : me.pos), to: { x: me.pos.x, z: me.pos.z }, q: Q, pick: (i, how) => play(how.right ? 'right' : 'wrong'), left: () => { play('card shuts'); if (J && J.q === Q) { J = null; if (!off) open(q, L.indexOf(X)); } }, done: () => { play('card shuts'); if (J && J.q === Q) start(); } }); }
     else { J.state = 'hold'; ring = 0; gather.ask.count({ at: foot, wide: 0, ringUp: () => (view.own ? 1.3 : 1.9) }); gather.ask.fill(0, { ticks: 12, number: null, word: '' }); hum = play('ring fills'); }
   }
   function start() {
     const { r: X, n: k } = J, q = J.b; up = false; P.show(false); const L2 = S.spend(takes(X, k), [q.x, q.z]); if (!L2) { J = null; return; } const spot = q.to(...(q.K.spot || [0, 0.9, 0]), new THREE.Vector3()), last = S.fly(L2, () => spot.clone().add(V.set((Math.random() - 0.5) * 0.3, 0.05, (Math.random() - 0.5) * 0.15)), { each: (id, m, v) => play('part laid', v) });
-    if (q.K.by === 'time') { const d = q.data; (d.q = d.q || []).push([X.id, k]); if (d.t == null) d.t = -last; J = null; S.saved(); return; }
+    if (q.K.by === 'time') { const d = q.data; (d.q = d.q || []).push([X.id, k, k]); if (d.t == null) d.t = -last; J = null; S.saved(); return; }
     // (what your hands are at is yours already: were the page put away now, it is in the save as made)
-    q.data.out = q.data.out || {}; q.data.out[X.id] = (q.data.out[X.id] || 0) + k * X.gives; S.saved(); const sawn = R.bench.sawn.includes(X.id), B = R.bench; Object.assign(J, { state: 'work', t: -Math.max(0.2, last), sawn, times: sawn ? B.strokes : B.blows, each: sawn ? B.each : B.every, hit: 0, v: new ItemView(X.id, { order: 24 }) }); J.v.size = 0.42; J.v.group.position.copy(spot); J.v.group.position.y += 0.08; J.v.group.visible = false; scene.add(J.v.group);
+    q.data.out = q.data.out || {}; q.data.out[X.id] = (q.data.out[X.id] || 0) + k * X.gives; S.saved(); const sawn = R.bench.sawn.includes(X.id), B = R.bench; Object.assign(J, { state: 'work', t: -Math.max(0.2, last), sawn, times: sawn ? B.strokes : B.blows, each: sawn ? B.each : B.every, hit: 0, tool: carry.S?.hand || null, v: new ItemView(X.id, { order: 24 }) }); J.v.size = 0.42; J.v.group.position.copy(spot); J.v.group.position.y += 0.08; J.v.group.visible = false; scene.add(J.v.group); if (J.tool) carry.hold(null);          // (what you had in your hand is put by while the hammer is in it)
   }
   // what is ready goes up the beam
   function take(q) { const O = q.data.out; if (!O) return; delete q.data.out; const s = q.to(...(q.K.gives || q.K.spot || [0, 0.9, 0]), new THREE.Vector3()).toArray(); for (const [id, m] of Object.entries(O)) S.give(id, m, [s], [q.x, q.z]); S.saved(); }
-  function finish() { const j = J; J = null; j.v.group.removeFromParent(); j.v.dispose(); letTool(j); me.moves.hold = null; me.moves.bow = 0; if (j.b.data.out) { play('made', j.v.group.position.clone()); take(j.b); } }
+  function finish() { const j = J; J = null; j.v.group.removeFromParent(); j.v.dispose(); letTool(j); me.moves.hold = null; me.moves.bow = 0; if (j.tool) carry.hold(j.tool); if (j.b.data.out) { play('made', j.v.group.position.clone()); take(j.b); } }
 
   // ── your hands at the work ── the hammer up and down, or the saw to and fro, the other hand on the piece
   const HOLD = { hands: [[0, 0, 0], [0, 0, 0]], palms: [[0, -1, 0], [0, 0, 0]], fingers: [[0, 0, 0], [0, 0, 0]], elbows: [[0, 0, 0], [0, 0, 0]], share: [1, 1] };
@@ -84,7 +88,7 @@ export function makeStation(S) {
   const P0 = () => { const q = J ? J.b : b, s = q.K.stand || [0, (q.d || 1) / 2 + 0.34]; return [q.to(s[0], 0, s[1], new THREE.Vector3()), q.turn * Math.PI / 2 + Math.PI]; };
   function before(dt, o, push) {
     carry.numbers = carry.numbers && !up; const walks = push && !(input.held('ArrowLeft') || input.held('ArrowRight') || input.held('ArrowUp') || input.held('ArrowDown')); if (!up && !J) return null; if (!walks) aside(dt, J ? J.b : b);
-    if (J && J.state === 'ask') { if (walks || carry.open) { J = null; gather.ask.shut(); return o; } if (gather.ask.isOpen) return { ...o, move: NONE, run: false }; if (J && J.state === 'ask') J = null; return o; }
+    if (J && J.state === 'ask') { if (walks || carry.open) { letAsk(); return o; } if (gather.ask.isOpen) return { ...o, move: NONE, run: false }; if (J && J.state === 'ask') J = null; return o; }
     if (J && J.state === 'hold') { const h = gather.held || finger != null; if (walks || carry.open || (!h && ring <= 0)) { gather.ask.ringOff(); hush(); J = null; return walks ? null : { ...o, move: NONE, run: false }; } if (h) hum ||= play('ring fills') || { h: null }; else hush(); ring = clamp(ring + (h ? dt / R.hold : -dt * 1.6), 0, 1); gather.ask.fill(ring, { ticks: 12, number: null, word: '' }); if (ring >= 1) { hush(); play('ring full'); over = 0.35; start(); } return { ...o, move: NONE, run: false, yaw: face(), face: turned() }; }
     // (hands at the work: you stand where it is done from, turned to it. A push lets go: it is made all the same)
     if (J) { if (walks) { finish(); return null; } const [p, yaw] = P0(), dx = p.x - me.pos.x, dz = p.z - me.pos.z, d = Math.hypot(dx, dz); J.walk = (J.walk || 0) + dt; if (!J.at && d > 0.08 && J.walk < 3) { J.t = Math.min(J.t, -0.65); return { ...o, move: { x: 0, y: 1, mag: clamp((0.25 + d * 2.4) / 2, 0.12, 0.7) }, run: false, yaw: Math.atan2(dx, dz) }; } const ok = Math.abs(wrap(yaw - me.heading)) < 0.12 && !me.turning?.on && me.speed < 0.15; if (!J.at && !ok) J.t = Math.min(J.t, -0.65); J.at ||= ok; return { ...o, move: NONE, run: false, yaw, face: ok && !me.turning?.on ? null : yaw }; }
@@ -116,7 +120,7 @@ export function makeStation(S) {
   canvas.addEventListener('wheel', (e) => { if (!up || J) return; e.preventDefault(); e.stopImmediatePropagation(); turn(e.deltaY < 0 ? 1 : -1); }, { capture: true, passive: false });
 
   const A = {
-    P, get over() { return over_; }, set over(v) { over_ = !!v; }, open, shut, before, keys, step, take, makes: (q) => rowsFor(q.K.makes), get up() { return up; }, get on() { return up || !!J; }, get open_() { return up; }, get job() { return J; }, get n() { return n; }, get row() { return r(); }, go, turn, choose,
+    P, get over() { return over_; }, set over(v) { over_ = !!v; }, open, shut, stop, above(dt) { cone.group.visible = false; P.update(dt); }, before, keys, step, take, makes: (q) => rowsFor(q.K.makes), get up() { return up; }, get on() { return up || !!J; }, get open_() { return up; }, get job() { return J; }, get n() { return n; }, get row() { return r(); }, get at() { return J ? J.b : up ? b : null; }, go, turn, choose,
     draw(R3) { if (!P.group.visible) return; const auto = R3.autoClear; R3.autoClear = false; R3.clearDepth(); R3.render(hud, carry.hudCam); R3.autoClear = auto; },
     recipe, mate() { return J || up ? S.watch(J ? J.b : b) : null; },
   };

@@ -1,11 +1,12 @@
 // A BATCH, as plain sums, no page needed: what it takes, how many can be made, what a station that works by itself has done in so many seconds; and what goes over between you and a crate.
 // station.js and works.js draw it, crates.js the crates.
+//   undone(data) -> { id: n } what comes back of a batch not finished      some(from, slot, n, to, fit) -> how many went over
 //   takes(r, n) -> { id: n }      most(r, stores, at, room)      works(data, dt, secs) -> [{ id, n }] done      coming(data), lying(data)      putAll(yours, box), takeFor(want, box, yours) -> { id: n } that went
-import { add, count, store } from '../../labs/holo-ui/logic.js?v=7';
-import { BUILDINGS, FROM, RECIPES } from './rules_things.js?v=2';
-import { takeOut } from './stores.js?v=1';
-import { ITEMS } from './goods.js?v=2';
-import { many, list as said } from './say.js?v=1';
+import { add, count, store, take as takeSlot } from '../../labs/holo-ui/logic.js?v=7';
+import { BUILDINGS, FROM, RECIPES } from './rules_things.js?v=3';
+import { takeOut } from './stores.js?v=2';
+import { ITEMS } from './goods.js?v=3';
+import { many, list as said } from './say.js?v=2';
 import { widthOf } from '../../labs/holo-ui/type.js?v=3';
 
 export const recipe = (id) => RECIPES.find((r) => r.id === id);
@@ -26,7 +27,18 @@ export function most(r, stores, at, room = Infinity) { let lo = 0, hi = Math.min
 export function works(d, dt, secs) { const out = []; let left = dt; while (d.q?.length && left > 0) { const need = secs - (d.t || 0); if (left < need) { d.t = (d.t || 0) + left; break; } left -= need; d.t = 0; const q = d.q[0], r = recipe(q[0]); if (r) { d.out = d.out || {}; d.out[r.id] = (d.out[r.id] || 0) + r.gives; out.push({ id: r.id, n: r.gives }); } if (--q[1] <= 0) d.q.shift(); } if (!d.q?.length) { delete d.q; delete d.t; } return out; }
 export const coming = (d) => (d.q || []).reduce((s, q) => s + q[1] * (recipe(q[0])?.gives || 1), 0), lying = (d) => Object.values(d.out || {}).reduce((s, n) => s + n, 0);
 
+// what is still to come when the station is taken down: the things for it, and the logs no part of which has burned (one begun is one spent). q: [id, how many are left, of how many]
+export function undone(d) {
+  const back = {}, put = (id, n) => { if (n > 0) back[id] = (back[id] || 0) + n; };
+  (d.q || []).forEach(([id, left, of = left], i) => { const r = recipe(id); if (!r) return; for (const [k, m] of Object.entries(r.of)) put(k, m * left); if (r.burns) { const logs = (n) => Math.ceil(n * r.gives / r.burns[1]), lit = of - left + (i === 0 && d.t > 0 ? 1 : 0); put(r.burns[0], logs(of) - logs(lit)); } });
+  return back;
+}
+// all that a station taken down has in it: what lies ready and what comes back
+export function holding(d) { const all = undone(d); for (const [id, n] of Object.entries(d.out || {})) all[id] = (all[id] || 0) + n; return all; }
+
 // ── the crates ──
+// (fit(id, n): how many of n there is room for. For what you carry it must be carry.fits, which counts what is still on its way up the beam: that room is promised)
+const any = (id, n) => n;
 export const HOLDS = BUILDINGS.crate.holds || 200, SLOTS = 12;
 // the raw things: what comes out of the ground, off a tree, out of the smelter or the saw, not a tool and not food for the way
 export const raw = (id) => (!!FROM[id] && id !== 'berries') || ['iron', 'copper', 'board', 'rope', 'fibre', 'hide'].includes(id);
@@ -34,4 +46,6 @@ export const boxOf = (data) => store(HOLDS, SLOTS, data.box || []), listOf = (bo
 // all the raw things of one store into another: { id: n } that went
 export function putAll(from, to) { const out = {}; for (const id of new Set(from.slots.filter((q) => q && raw(q.id)).map((q) => q.id))) { const m = add(to, id, count(from, id)); if (m) { takeOut(from, id, m); out[id] = m; } } return out; }
 // what the nearest planned building still wants, out of a crate into what you carry, as much as there is and as much as you can lift: { id: n }
-export function takeFor(want, from, to) { const out = {}; for (const [id, n] of Object.entries(want)) { const k = Math.min(Math.max(0, n - count(to, id)), count(from, id)), m = k ? add(to, id, k) : 0; if (m) { takeOut(from, id, m); out[id] = m; } } return out; }
+export function takeFor(want, from, to, fit = any) { const out = {}; for (const [id, n] of Object.entries(want)) { const k = Math.min(Math.max(0, n - count(to, id)), count(from, id)), m = k ? add(to, id, fit(id, k)) : 0; if (m) { takeOut(from, id, m); out[id] = m; } } return out; }
+// n out of one slot of a store into another
+export function some(from, slot, n, to, fit = any) { const q = from.slots[slot], m = q ? add(to, q.id, fit(q.id, Math.min(n, q.n))) : 0; if (m) takeSlot(from, slot, m); return m; }

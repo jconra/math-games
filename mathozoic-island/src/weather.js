@@ -29,6 +29,8 @@ export async function make(G) {
       asked = Math.max(0, asked - dt); pushed = Math.max(0, Math.min(1, pushed + dt / (asked > 0 ? 45 : -60))); const e = pushed * pushed * (3 - 2 * pushed), want = Math.max(k.s, e), q = Math.max(k.q, e > 0.05 ? 1 : 0);
       // (never quicker than a sky can turn, whatever the hour does: only when the game is opened is it there at once)
       if (first) { first = false; s = want; W.wet = fixed ? (fixed[0] > 0.5 ? 1 : 0) : Math.max(wetAt(seed, day(), h, scare()), num(had.wet, 0)); } else s += Math.max(-dt / (calms > 0 ? 5 : 60), Math.min(dt / 40, want - s)); W.put(s, q);
+      // (at home, through the way there: none of it is heard, and the sky turns on for when you are back)
+      if (G.building?.S.after === false) { claps.length = 0; return; }
       // THE EARS: the rain all round, or on the roof; the wind in the gusts; each thunder when its sound has come
       const P = W.now, inside = G.indoors(G.camera.position), door = Math.min(1, G.door.at * 1.4), out = inside ? 0.18 + 0.5 * door : 1, rain = Math.pow(P.rain, 0.7), wind = P.storm * (0.35 + 0.65 * W.gust);
       if (rain * out > 0.01) sounds.keep('weather rain', 'rain', { k: rain * out }); if (inside && rain > 0.01) sounds.keep('weather roof', 'rain on roof', { k: rain * 0.7 }); if (wind * out > 0.02) sounds.keep('weather wind', 'storm wind', { k: wind * out });
