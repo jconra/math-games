@@ -556,14 +556,15 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // as circles (plants.js trunksNear), the young ones that grow where one was felled among them (young: true, grown: 0..1, wood: false). `stumps`:
   // { id, x, z, r, height }; `fallen`: trees lying felled, not yet taken away: { id, x, z, r, heading, half, from, to }. An animal: its id; kind (the simulation's: 'raptor') and name ('Deinonychus'); x, y, z its middle on the
   // ground; heading, its turn as a three.js rotation.y (it faces sin(heading), cos(heading) in x, z); long, nose to tail; wide, its body;
-  // half: its body is as a capsule, half this far each way along its heading and half `wide` round (tail and neck are left out); doing, in
+  // half: its body is as a capsule, half this far each way along its heading and half `wide` round (tail and neck are left out); front: its head and neck as
+  // they are now, bars of their own: [{ x, z, r, heading, half, from, top }], from and top the heights of their lower and upper sides (seethrough.js); doing, in
   // words; speed in m/s; young, swims, air (metres off the ground, a flyer's)
   // (only: 'animals': nothing but those is looked up)
   function near(x, z, r, only) {
     const animals = [];
     for (const a of items) {
       if (Math.hypot(a.x - x, a.z - z) > r + a.len / 2) continue; const [half, br] = capsuleOf(a.len, a.sp.shape.body), rec = bodies.get(a.id), yaw = rec && rec.yaw != null ? rec.yaw : Math.PI / 2 - a.h;
-      animals.push({ id: a.id, kind: a.sp.id, name: a.form ? formName(a.form) : a.sp.name, x: a.x, y: a.y, z: a.z, heading: yaw, long: a.len, wide: 2 * br, half, doing: DOING[a.state], speed: a.v, young: a.young, swims: !!a.swim, meat: !!a.sp.meat, led: !!a.led, air: a.fly ? Math.max(0, a.y - ground(a.x, a.z)) : 0 });
+      animals.push({ id: a.id, kind: a.sp.id, name: a.form ? formName(a.form) : a.sp.name, x: a.x, y: a.y, z: a.z, heading: yaw, long: a.len, wide: 2 * br, half, doing: DOING[a.state], speed: a.v, young: a.young, swims: !!a.swim, meat: !!a.sp.meat, led: !!a.led, air: a.fly ? Math.max(0, a.y - ground(a.x, a.z)) : 0, get front() { return rec && rec.body && rec.body.o.visible && !a.swim ? through.front(rec.body) : []; } });
     }
     if (only === 'animals') return { animals };
     // (the boulders as they are drawn: { id, x, z, r, heading, half, height, top, low, size }; and the pieces of one that was split, till they are taken away)

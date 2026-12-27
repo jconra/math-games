@@ -44,7 +44,7 @@ need no page, each with its tests:
 - `behind.js` how far behind you the view may stand: in and out like something with weight, never at once. An animal that comes between you and it, or round it, is seen through (`labs/dino/seethrough.js`: a fifth of it stays, a
   quarter of a second there and back), and the view stands before one it would be in (`ways.past`); only one close behind your back is seen through from inside, so that you stay in the picture
 - `steps.js` turning on the spot with steps, and walk or jog by the speed; `slope.js` feet on sloping ground; `hand.js` your hands to the door
-- `stops.js` what stops a walker outdoors: trunks, stumps, felled trees, boulders and their pieces, animals, water past the waist, ground too steep (felt over a stride ahead), and
+- `stops.js` what stops a walker outdoors: trunks, stumps, felled trees, boulders and their pieces, animals and their heads (`pastFaces`: along a cheek, never into a face), water past the waist, ground too steep (felt over a stride ahead), and
   indoors a bar at the height of your head; what the view behind you comes in for (never a trunk); and the arm's length you and your partner
   keep between you (`bodies`)
 - `door.js` the door by hand and when its sign is shown, `light.js` people in the light of the room
