@@ -69,7 +69,7 @@ export const BUILDINGS = {
   // (2 ropes since 2026-12-27, 4 before: about 43 vines lie within a minute of a landing place, three go into a rope, and five such wheels wanted a hundred)
   wheel: { name: 'Water wheel', foot: [3, 2], of: { wood: 10, rope: 2 }, after: 'bench', makes: 4, by: 'river', does: 'Makes 4 power, day and night.' },
   sawmill: { name: 'Sawmill', foot: [3, 1.5], of: { wood: 8, iron: 4, rope: 2 }, after: 'bench', uses: 2, does: 'Saws logs by itself: 3 boards from each.' },
-  goodwheel: { name: 'Sawn water wheel', foot: [3, 2], of: { board: 40, iron: 6 }, after: 'bench', makes: 10, by: 'river', does: 'Makes 10 power, day and night.' },
+  goodwheel: { name: 'Sawn water wheel', short: 'Sawn wheel', foot: [3, 2], of: { board: 40, iron: 6 }, after: 'bench', makes: 10, by: 'river', does: 'Makes 10 power, day and night.' },
   solar: { name: 'Solar panel', foot: [2, 1.5], of: { iron: 2, copper: 3 }, after: 'fabricator', makes: 2, by: 'day', does: 'Makes 2 power while the sun is up.' },
   floodlight: { name: 'Floodlight', foot: [1, 1], of: { iron: 1, copper: 2 }, after: 'fabricator', uses: 1, does: 'Hunters do not like the light.' },
   alarm: { name: 'Sensor tower', foot: [1.6, 1.6], of: { iron: 2, copper: 2 }, after: 'fabricator', uses: 1, does: 'Sounds an alarm when a hunter comes near.' },
