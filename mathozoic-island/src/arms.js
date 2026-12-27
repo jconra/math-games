@@ -21,7 +21,7 @@ function closing(g, caps) {
 export function makeArms(c) {
   const list = []; let shown = false;
   function make() {
-    const found = []; c.root.traverse((o) => { if (o.isSkinnedMesh) found.push(o); });
+    worn(); const found = []; c.root.traverse((o) => { if (o.isSkinnedMesh) found.push(o); });
     for (const o of found) {
       const g = o.geometry, S = g.attributes.skinIndex, W = g.attributes.skinWeight, names = o.skeleton.bones.map((b) => BELOW.test(b.name)), I = g.index ? g.index.array : null; if (!S || !W || !I) continue;
       const own = new Uint8Array(S.count); for (let i = 0; i < S.count; i++) { let k = 0; for (let j = 0; j < 4; j++) if (names[S.getComponent(i, j)]) k += W.getComponent(i, j); own[i] = k > 0.6 ? 1 : 0; }
@@ -38,7 +38,11 @@ export function makeArms(c) {
       }
     }
   }
+  // (armour.js: a stiff thing worn on the arm goes with it, `ownArm`; and all of it is made again when one goes on or comes off, the sleeve being another under it)
+  const worn = () => { const found = []; c.root.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh && o.userData.ownArm) found.push(o); }); for (const o of found) { const from = o.material, m = from.clone(); m.onBeforeCompile = (sh, r) => { from.onBeforeCompile.call(m, sh, r); if (sh.uniforms.uLabGone) sh.uniforms.uLabGone = { value: 0 }; }; m.customProgramCacheKey = from.customProgramCacheKey; const q = new THREE.Mesh(o.geometry, m); q.name = 'own arms'; q.frustumCulled = false; q.castShadow = false; q.visible = false; o.parent.add(q); q.position.copy(o.position); q.quaternion.copy(o.quaternion); q.scale.copy(o.scale); list.push({ q, from }); } };
+  function again() { if (!list.length) return; for (const { q } of list) q.removeFromParent(); list.length = 0; if (shown) { shown = false; this.show(true); } }
   return {
+    again,
     get shown() { return shown; }, list,
     // (made the first time, behind the loading notice; the light on them is what falls on the rest of you)
     make() { if (!list.length) make(); },

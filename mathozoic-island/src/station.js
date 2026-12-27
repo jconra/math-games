@@ -12,7 +12,7 @@ import { drawFrame, drawButton, drawSlot, outline, glow, INK } from '../../labs/
 import { write, widthOf, wrap as lines } from '../../labs/holo-ui/type.js?v=3';
 import { ItemView } from '../../labs/holo-ui/items.js?v=6';
 import { setHold } from '../../pi-nebula/src/moves.js';
-import { rowsFor, takes, most, coming, lying, recipe, saysOf, needsOf, wantsOf, sizeFor, cells, pulled } from './batch.js?v=4';
+import { rowsFor, takes, most, startsAt, coming, lying, recipe, saysOf, needsOf, wantsOf, sizeFor, cells, pulled } from './batch.js?v=4';
 import { askBatch } from './stationsum.js?v=5';
 import { stationOf } from './spot.js?v=3';
 import { many, word } from './say.js?v=4';
@@ -66,8 +66,8 @@ export function makeStation(S) {
     tall = W < 700; const w = wide(), C = cells(L.length || 1, w - 40, tall ? 50 : 54), h = 54 + C.rows * (C.s + 14) - 14 + 28 + 12 + (tall ? 44 : 50) + 18 + 10 + 30 + (fires() ? 16 : 0) + rowsMost() * 19 + 60 + 38 + 16; if (P.w !== w || P.h !== h) P.size(w, h); const k = Math.min(1, (carry.A.H - (tall ? 90 : 40)) / h); P.group.scale.setScalar(k); if (tall) P.group.position.set(0, -carry.A.H / 2 + h * k / 2 + 18, 0); else if (over_) { b.to(0, b.K.tall * 0.8, 0, V).project(camera); const A = carry.A, kk = k * 0.86; P.group.scale.setScalar(kk); P.group.position.set(clamp(V.x * A.W / 2, -A.W / 2 + w * kk / 2 + 12, A.W / 2 - w * kk / 2 - 12), Math.min(V.y * A.H / 2 + h * kk / 2 + 10, A.H / 2 - h * kk / 2 - 12), 0); } else P.group.position.set(Math.min(carry.A.W / 2 - w * k / 2 - 28, 150 + w * k / 2), 0, 0); }
 
   // ── open and shut ──
-  const set = (k) => { n = clamp(k, 1, Math.max(1, top())); P.dirty = true; }, choose = (i) => { if (i === pick || !L[i]) return; pick = i; memory.set(b.id, pick); n = 1; set(memory.get(b.id + L[i].id) || Math.min(4, Math.max(1, top()))); play('piece down'); };
-  function open(q, i = null) { if (J || !q) return; b = q; L = rowsFor(q.K.makes); if (!L.length) return; pick = clamp(i ?? memory.get(q.id) ?? Math.max(0, L.findIndex((z) => most(z, stores, at(), room(q)) > 0)), 0, L.length - 1); n = 1; set(memory.get(q.id + r().id) || Math.min(4, Math.max(1, top()))); up = true; carry.show?.(false); layout(); P.dirty = true; P.show(true); play('card opens'); }
+  const set = (k) => { n = clamp(k, 1, Math.max(1, top())); P.dirty = true; }, choose = (i) => { if (i === pick || !L[i]) return; pick = i; memory.set(b.id, pick); n = 1; set(memory.get(b.id + L[i].id) || startsAt(r(), top())); play('piece down'); };
+  function open(q, i = null) { if (J || !q) return; b = q; L = rowsFor(q.K.makes); if (!L.length) return; pick = clamp(i ?? memory.get(q.id) ?? Math.max(0, L.findIndex((z) => most(z, stores, at(), room(q)) > 0)), 0, L.length - 1); n = 1; set(memory.get(q.id + r().id) || startsAt(r(), top())); up = true; carry.show?.(false); layout(); P.dirty = true; P.show(true); play('card opens'); }
   function shut() { if (!up) return; up = false; drag = finger = null; P.show(false); P.setHot(null); play('card shuts'); if (J && J.state === 'hold') { gather.ask.ringOff(); hush(); J = null; } }
   const hush = () => { hum?.h?.stop?.(0.05); hum = null; };
   // (the question put away for good: the page does not come back. One already answered right counts, and the work begins)
