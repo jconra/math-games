@@ -41,4 +41,4 @@ export const LOUD = { rifle: 60, dart: 25, gauss: 25, ballista: 30 };
 export const TABLE = { from: 20, step: 20, to: 120 };
 // the throwing net over an animal (net.js). STAND-INS, metres and seconds: `comes` the last of its way takes, to over the middle of the back, `clear` above it; `side` its middle may be to a side of an animal and still come down over it, not higher than
 // `high` over its back; `beside` how near it falls beside one that then has it over it; `shakes` a big one takes to shake it off; `reach` you take it up from the ground, `off` from an animal; `seen` how far off it still moves; `deep` water you pull it in from
-export const OVER = { side: 0.75, beside: 1.5, high: 1.5, comes: 0.26, clear: 0.42, shakes: 1.6, reach: 1.5, off: 2.2, seen: 70, deep: 0.8 };
+export const OVER = { side: 0.75, beside: 1.9, high: 1.5, comes: 0.26, clear: 0.42, shakes: 1.6, reach: 1.5, off: 2.2, seen: 70, deep: 0.8 };
