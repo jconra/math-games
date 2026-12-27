@@ -17,7 +17,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { packBake } from '../../pi-nebula/kit/bakefile.js';
-import { makeLab, lid, EXPOSURE } from './lab.js?v=7';
+import { makeLab, lid, EXPOSURE } from './lab.js?v=8';
 import { MODEL_MATS } from './models.js?v=2';
 import { PLAN, FLASH, walkAt, walkTimes, flashAt, radiusAt, floorShare, whole } from './plan.js?v=5';
 import { ROOMS } from './rooms/index.js?v=8';

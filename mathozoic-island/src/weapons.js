@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { WEAPONS, STAB, GAUSS, AIM, STUCK, TRAIL, LOUD, BALLISTA } from './rules_weapons.js?v=3';
 import { makeWield } from './wield.js?v=3';
-import { makeSight } from './sight.js?v=4';
+import { makeSight } from './sight.js?v=5';
 import { makeStuck } from './stuck.js?v=3';
 import { makeBallista } from './ballista.js?v=6';
 import { lead, aimedAt, hidden, fallAt, launch, step } from './flight.js?v=2';

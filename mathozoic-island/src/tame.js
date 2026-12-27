@@ -13,9 +13,9 @@ import { ask as sumOf, factsOf, FITS, LADDER } from '../../labs/dino/feedsum.js?
 import { standAt, wayRound, lengthOf } from './offer.js?v=1';
 import { roomFor } from './stops.js?v=12';
 import { pockets } from './pens.js?v=2';
-import { makeMount } from './mount.js?v=8';
+import { makeMount } from './mount.js?v=9';
 import { makeBeastPack } from './beastpack.js?v=7';
-import { makeAnimalsPage } from './tamepage.js?v=8';
+import { makeAnimalsPage } from './tamepage.js?v=9';
 import { makeHunter } from './hunter.js?v=2';
 import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=1';
 import { TAME, HUNTER, moreMeals, handfulsLeft } from './rules_tame.js?v=6';

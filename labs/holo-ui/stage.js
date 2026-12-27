@@ -3,8 +3,8 @@
 // felled. All sizes are metres; the trees' trunks are as thick as their questions say (their radius in inches).
 import * as THREE from 'three';
 import { makeCloudSky } from '../../pi-nebula/src/planet/cloudSky.js';
-import { Flora } from '../flora/lib/flora.js?v=55';
-import { makeFire, FIRE_U } from '../../shared/fire/fire.js?v=1';
+import { Flora } from '../flora/lib/flora.js?v=56';
+import { makeFire, FIRE_U } from '../../shared/fire/fire.js?v=2';
 import { on } from './dials.js?v=2';
 import { CUT } from './swing.js?v=3';
 import { solidMaterial, logModel, modelOf } from './items.js?v=6';

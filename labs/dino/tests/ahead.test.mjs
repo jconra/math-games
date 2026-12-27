@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import fs
 import { crackArt } from '../../../shared/fire/cracks.js?v=1';
 import { makeAhead, lanesFor, LAND, NEEDS_LAND } from '../ahead.js?v=1';
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
-import { plantJungle, handed, KINDS } from '../jungle.js?v=9';
+import { plantJungle, handed, KINDS } from '../jungle.js?v=10';
 import { inClearing, LANDING } from '../clearing.js?v=2';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), L0 = await loadLand('dino-island-seed7', path.join(HERE, '../../ecosystem-rt/lands')), L = inClearing(L0, { ...LANDING[0], r: 12.5 });
 const tick = () => new Promise((go) => setTimeout(go, 1));

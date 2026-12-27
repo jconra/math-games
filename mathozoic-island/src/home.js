@@ -13,11 +13,11 @@ import { READY, ANSWER, ALSO, JOBS, GIFTS, LAST, STAYING, NAMES } from './letter
 import * as SUM from './homesum.js?v=7';
 import { tidy, stepOf, cleanWords, contentOf, sentTo, drawnAgain, lets } from './homeplain.js?v=6';
 import { makeDesk } from './homepage.js?v=5';
-import { lowOf } from '../../labs/holo-ui/low.js?v=2';
+import { lowOf } from '../../labs/holo-ui/low.js?v=3';
 import { tick, makeWave, makeTear, makeWords } from './homelight.js?v=6';
-import { makeFace } from './face.js?v=6';
+import { makeFace } from './face.js?v=7';
 import { makeJobs } from './homejobs.js?v=6';
-import { makeRoom } from './homeroom.js?v=7';
+import { makeRoom } from './homeroom.js?v=8';
 import { has } from '../../labs/holo-ui/type.js?v=3';
 import { SCREEN } from '../../labs/wormhole/onpeople.js?v=6';
 

@@ -13,7 +13,7 @@
 //   palm       the library's, its dead fronds a duller brown
 //   treeFern, banana, bamboo, cycad, horsetail, groundFern, elephantEar: the library's as they are
 import { wetPlant } from './wet.js?v=2';
-import { Flora } from '../flora/lib/flora.js?v=55';
+import { Flora } from '../flora/lib/flora.js?v=56';
 import { RECIPE } from '../flora/lib/recipes.js?v=49';          // (the same tag flora.js imports it by: one copy)
 import { woodOf } from '../flora/lib/grow.js?v=50';
 import { barkIndex } from '../flora/lib/cells.js?v=50';

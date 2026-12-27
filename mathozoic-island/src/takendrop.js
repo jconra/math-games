@@ -2,7 +2,7 @@
 //   dropAt({ planted, way, along, nose }) -> { s, x, z }     how far along its way it lets go, and the bush
 //   const F = makeDrop({ THREE, c, moves, ground, spot, door, v })     from then on he is his own: F.step(dt), F.done
 import { makeHurtPose } from './hurtpose.js?v=6';
-import { limbs } from './taken.js?v=1';
+import { limbs } from './taken.js?v=2';
 
 const BUSHES = ['groundFern', 'elephantEar', 'figBush', 'berry', 'cycad'], ease = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
 export function dropAt({ planted, way, along, nose, from = 4.5, to = 15 }) {

@@ -15,7 +15,7 @@
 //   (water: DINO SEA 1, water.js's: the sea's floor and the sea's edge drawn from its sums; without it neither)
 // `?ground=0` in the address leaves the ground plain (terrain.js does not dress it), to compare.
 import * as THREE from 'three';
-import { tileSteps, PHOTOS, RATIO } from './groundPaint.js?v=1';
+import { tileSteps, PHOTOS, RATIO } from './groundPaint.js?v=2';
 import { looks } from './land.js?v=7';
 import { WET, WET_GLSL, RAIN_GLSL } from './wet.js?v=2';
 

@@ -11,7 +11,7 @@ import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { SIT, leanOf } from '../../pi-nebula/src/seatsteps.js';
 import { setHold } from '../../pi-nebula/src/moves.js';
-import { settle } from './people.js?v=12';
+import { settle } from './people.js?v=13';
 import { EVERYONE, CAST, recipeOf } from './cast.js?v=6';
 import { ghost, makeShade, partOf } from './light.js?v=3';
 import { LOOKS, SHEET } from './slidepaint.js?v=7';

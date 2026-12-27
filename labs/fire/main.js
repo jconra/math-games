@@ -9,7 +9,7 @@
 //   ?view=close|three|camp|walk|far|above   ?quality=potato|normal|gaming   ?count=1|6   ?pause (the clock stands still
 //   until __fire.advance(seconds): for pictures)   ?closed (no windows open)   any setting by name
 import * as THREE from 'three';
-import { makeFire, FIRE_SIZES, FIRE_DEFAULTS, FIRE_U, setFireClock, fireLevels, warmTouch, setWarmth } from '../../shared/fire/fire.js?v=1';
+import { makeFire, FIRE_SIZES, FIRE_DEFAULTS, FIRE_U, setFireClock, fireLevels, warmTouch, setWarmth } from '../../shared/fire/fire.js?v=2';
 import { rockGeometry } from './lib/rock.js?v=1';
 import { makeRubbleTexture } from './lib/stonetex.js?v=1';
 import { makeMenus } from './windows.js?v=1';

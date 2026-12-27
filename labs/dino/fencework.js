@@ -21,7 +21,7 @@ import * as THREE from 'three';
 import { wetThing } from './wet.js?v=2';
 import { LOOKS, GATE, LOGS, logsIn, postOf, lookOf, turnOf, railsFor } from './fence.js?v=6';
 import { GROUND_STEPS, morphBand } from './land.js?v=7';
-import { drawnHeight } from './jungle.js?v=9';
+import { drawnHeight } from './jungle.js?v=10';
 import { barkIndex } from '../flora/lib/cells.js?v=50';
 
 // how finely the near mesh is made, by the dial's step (dials.js fenceFine); and the far one, always the same
