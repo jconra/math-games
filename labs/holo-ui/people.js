@@ -6,8 +6,8 @@ import { loadCrew, makeCrew } from '../../pi-nebula/kit/crew.js';
 import { addMoves } from '../../pi-nebula/src/moves.js';
 import { figureOf, toolMesh } from './figure.js?v=3';
 import { heightAt, SPOT } from './stage.js?v=6';
-import { Grip } from './grip.js?v=3';
-import { besideOf } from './swing.js?v=1';
+import { Grip } from './grip.js?v=4';
+import { besideOf } from './swing.js?v=2';
 
 // (?you=woman: the woman is you and the man the partner, to try everything on the other skeleton)
 const MAN = { suit: 'fieldResearcherMan', head: 't2', hair: 'crop', colours: { job: 'explorer' } }, WOMAN = { suit: 'fieldResearcherWoman', head: 't3', hair: 'ponytail', colours: { job: 'explorer' } }, swap = new URLSearchParams(location.search).get('you') === 'woman', WHO = swap ? { you: WOMAN, partner: MAN } : { you: MAN, partner: WOMAN };

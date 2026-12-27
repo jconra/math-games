@@ -11,11 +11,11 @@
 // blue-grey where it has been struck. The same three can be seen in what is made of them.
 import * as THREE from 'three';
 import { Maker, BUILD, HELD, SWAY, T, lash, CELL, ItemView } from './items.js?v=5';
-import { TOOLS } from './swing.js?v=1';
+import { TOOLS } from './swing.js?v=2';
 import { hisPiece } from './histools.js?v=1';
-import { CARRY } from './grip.js?v=3';
+import { CARRY } from './grip.js?v=4';
 import { SHADE } from './inventory.js?v=8';
-import { SETS, units } from './recipes.js?v=1';
+import { SETS, units } from './recipes.js?v=2';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
 const rnd = (s) => { let a = s >>> 0; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; };
