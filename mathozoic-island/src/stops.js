@@ -6,8 +6,8 @@
 //   stops at an animal and at a boulder; W.behind(x, z): the shapes of those; W.ground(x, z): the land's height; W.wading(x, z): how deep the water stands (m); W.clear(ax, az, bx, bz): could someone walk straight there
 import { step, things, inside, BODY, STUMP } from '../../labs/dino/walk.js?v=5';
 // head: heights over the feet a head is felt at, and its half width; aside: how far to the side a way round something small is looked for, nearest first; apart: middles, metres, that two people keep between them (squeeze: pushed at for `pushed` seconds; your partner past you in a doorway: `slips`, after `lets`; leading the way, after `circles` of trying to get round you, and at last by `thin`: you in the very middle of a doorway);
-// waist: metres of water that stop you; slow: how much of your pace is left at that depth; steep: metres up for each metre along
-export const OUT = { waist: 1.0, slow: 0.45, steep: 1.15, bank: 2, stride: 0.3, brush: 0.05, round: 4, tall: 0.45, apart: 0.84, squeeze: 0.5, pushed: 1.4, circles: 2.6, lets: 0.4, slips: 0.34, thin: 0.3, aside: [0.12, 0.24, 0.36, 0.48, 0.6, 0.72], head: [1.56, 1.7], brow: 0.16 };
+// indoors: the highest step up on the lab's own floor, metres (the walls' own: pi-nebula/src/walls.js BODY.stepUp); waist: metres of water that stop you; slow: how much of your pace is left at that depth; steep: metres up for each metre along
+export const OUT = { indoors: 0.36, waist: 1.0, slow: 0.45, steep: 1.15, bank: 2, stride: 0.3, brush: 0.05, round: 4, tall: 0.45, apart: 0.84, squeeze: 0.5, pushed: 1.4, circles: 2.6, lets: 0.4, slips: 0.34, thin: 0.3, aside: [0.12, 0.24, 0.36, 0.48, 0.6, 0.72], head: [1.56, 1.7], brow: 0.16 };
 export const paceIn = (depth) => 1 - (1 - OUT.slow) * Math.max(0, Math.min(1, (depth - 0.08) / (OUT.waist - 0.08)));
 // may a step end here? from, to: [x, z]; both read off the land
 export function mayStand(land, x0, z0, x, z) {
@@ -108,9 +108,9 @@ export function makeWays({ walls, land, indoors = () => false }) {
     }
     return 0;
   };
-  // (from the lab's own floor to the lab's own floor it is for the walls to say what is too high to step onto (pi-nebula/src/walls.js BODY.stepUp), as it was in the yard: the pipes and the cables that lie across the machine
-  // room are walked over. Asked as a bank is, a rise of 10 cm in one step was too steep, and nobody ever got round to the radio desk. Up from the ground onto a floor, and on the ground, it is the land's rule)
-  const may = (L, y, x0, z0, x, z) => (indoors(x0, z0) && indoors(x, z)) || mayStand(outsideOf(L, walls, y), x0, z0, x, z);
+  // (from the lab's own floor to the lab's own floor a step up is a step up, as it was in the yard: the pipes and the cables that lie across the machine room are walked over. Asked as a bank is, a rise of 10 cm in one step
+  // was too steep, and nobody got round to the radio desk (tests/todesk.test.mjs). From the ground onto a floor, and on the ground, it is the land's rule)
+  const may = (L, y, x0, z0, x, z) => { if (!indoors(x0, z0) || !indoors(x, z)) return mayStand(outsideOf(L, walls, y), x0, z0, x, z); const a = walls.floorAt(x0, z0, y + 0.6, 1.6), b = walls.floorAt(x, z, y + 0.6, 1.6); return a != null && b != null && b - a <= OUT.indoors; };
   // (indoors the lab's floor is what is stood on, not the land under it)
   const outsideOf = (L, w, y) => ({ waterDepthAt: L.waterDepthAt, heightAt: (x, z) => w.floorAt(x, z, y + 0.6, 1.6) ?? L.heightAt(x, z), ground: L.heightAt });
   // (walls and doors by themselves: the view weighs trunks and people its own way, behind.js)
