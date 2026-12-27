@@ -26,5 +26,7 @@ export function makeBigOne(G, { M, runs, tell, line, safe, night }) {
       if (e.what === 'head in') { line('stay quiet', 20); return true; } return false;
     },
     step(dt) { t += dt; since += dt; const s = R.shake; if (s > 0.0004) { camera.position.y += s * Math.sin(since * 46); camera.position.x += s * 0.4 * Math.sin(since * 31 + 1); camera.updateMatrixWorld(); } const w = Math.min(1, amp * Math.exp(-since * 2.6) * 1.6); if (isle.weather && isle.weather.shiver && (w > 0.01 || wet)) isle.weather.shiver(wet = w > 0.01 ? w : 0); },
+    // (nobody is on foot: no trembling is left standing in the puddles under the plan)
+    rest() { amp = 0; if (wet) { wet = 0; isle.weather?.shiver?.(0); } },
   }; return R;
 }

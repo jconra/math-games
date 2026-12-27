@@ -127,7 +127,7 @@ export async function make(G) {
   }
 
   const O = {
-    M, jobs: J, sheet: H, hints, ask, open, shut, facts, next: () => next(facts()), get now() { return order; }, get asking() { return asking; }, above, get flat() { return M.flat; }, get busy() { return H.open; },
+    M, jobs: J, sheet: H, hints, ask, open, shut, facts, next: () => next(facts()), get now() { return order; }, get asking() { return asking; }, rank: above, get flat() { return M.flat; }, get busy() { return H.open; },
     // (P: the sheet folds, a question is put away unanswered; what they are at goes on)
     aside() { const some = H.open || !!asking; if (H.open) shut(true); if (asking) { gather.ask.shut(); asking = null; } return some; },
     // (over their head: what they say, while they say it in words; else what they are doing)

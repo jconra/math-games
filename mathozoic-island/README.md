@@ -198,6 +198,31 @@ the rock, the lumps that fall out of the seam (`hop.js`) and go up the beam once
 - Something else that digs (a machine) calls `isle.dig(id, n)` and throws its own lumps
 
 `__game.systems.of.ore` in the console: `sites()`, `found`.
+## The robot miner
+
+The game's maker's robot, set to a place where ore is dug (`miner.js`). From the plan it goes to the rock by itself; or, with all it takes on you, at the seam: "Set up the robot miner". It is a building like
+any other (a row in `rules_things.js`, 2 of the base's power), but it lives: spot after spot on the seam, a rest, a look at you, a shuffle of its feet, never in the same order.
+
+- **One piece a minute** while it has power, into the box beside it, 60 at the most (`rules_miner.js`); then it waits. It takes them out of the island's own seam (`isle.dig`), so the groove grows, and once that has
+  gone on by half a metre it steps after it and brings its box along (`minerwork.js`: plain sums, `tests/miner.test.mjs`). It digs on while you are elsewhere on the island; its picture stops 70 m off
+- **The box**: one question for a box (`minersum.js`), then all you can carry goes up; one of yours standing within 9 m takes what you can't in its pack
+- **Its body** is `minerbody.js`: one mesh with 17 moving parts (`_PART` in `assets/built/miner.glb`, a light copy, every triangle as he made it), the arm and the legs worked out from where the drill and the
+  feet are to be, so any place on the seam and any slope will do. The mud on its legs is the material's, thick below, splashes above
+- **Power**: built, it begins by itself as soon as there is power for it, as the lab's board is far from here; after that it is as somebody switched it, at the board or at it ("Switch it on")
+- Where it stands you don't dig yourself (`ore.js` asks `G.of.miner?.at(id)`). In the console `__game.systems.of.miner`: `all()`, `at(siteId)`, `take(b, site)`; `b.data.t = 59` and the next piece is a second away
+
+## The garden
+
+Berry bushes and fruit trees you plant (`farm.js`); what grows is the island's own plant from then on (`labs/dino/README.md`, "What somebody planted").
+
+- **From above** they are placed as light like any building; near one that is there the next goes to its place in the row by itself. On foot, "Plant the bushes": one question for all that stand together
+  (`farmsum.js`), and you go from light to light, kneel and press the berries in. **With no plan**: with 10 berries on you, standing still on open ground by the base, "Plant a bush"; at one that grows, "Plant one beside it"
+- A bush bears after an hour of play and every half hour then, twice what a wild one gives; a tree is grown in two hours and bears figs on its trunk. How long still is on its sign. Numbers: `rules_farm.js`, `labs/dino/gather.js` `DAYS`
+- **The trough** (`trough.js`): "Fill it" pours in all it holds (60) from your pack or a crate; your own plant eaters come to it when they are hungry, and so do wild ones no fence keeps out.
+  No berry is lost: poured in it is in it on that very step, taken away it gives back what lies in it (`tests/trough.test.mjs`)
+- **Taking away**: the plan's "Take away" takes a plant too. No axe is put to a tree you planted
+- For trying: `?planted=bush:4:21:0.5,tree:9:24:3` stands there, planted so many of the island's days ago (right of the lab's middle, out from it, age); `isle.planted.age(id, days)` in the console
+
 ## Animals that trust you
 
 A plant eater is fed from your hand till it trusts you; then it is yours for good. The rules are the simulation's and the island's (`labs/dino/README.md`, "Taming"); every number of the game's own
@@ -291,7 +316,10 @@ done at once. `settings.js` keeps what belongs to this browser, under `mathozoic
 up and down are turned over (`own.turned(look)`, `main.js`), whether the tools stay on the screen (`toolbar.js`: small at the lower edge, the numbers beside them, never where a sign hangs; off to begin with).
 **Picture** is the governor's (`G.governor.pin`). **How risky it is** belongs to the island: `G.risky('friendly')` changes it from that moment on, so **ask `G.scare()` each time and never keep it**: made Friendly
 in the middle of a night, it is day in five seconds (`scare.js` `makeLight`) and a storm is gone in about as many (`weather.js`). **To the start** saves first; if the browser keeps nothing it stays and says so.
-`__game.systems.of.settings` in the console: `show(true)`, `page`, `bar`. Its lines are laid out in `places()`, held apart by `tests/settings.test.mjs`. No switch for the math questions: `?math=0`, as the game's maker wants it.
+`__game.systems.of.settings` in the console: `show(true)`, `page`, `bar`. Its lines are laid out in `setplaces.js`, held apart by `tests/settings.test.mjs`. No switch for the math questions: `?math=0`, as the game's maker wants it.
+
+**What the keys do** is a list any part of the game adds to (`keys.js`; every system has it as `G.keys`): `const off = G.keys.add('Right button', 'aim', { when: () => ['adventure', 'scary'].includes(G.scare()) })` puts a line in before
+the last one, `off()` takes it out; `thumb: true` is a line of the thumbs' list, `after: 'E'` says where. `when` is asked each time. The number keys' line goes by how long `carry.A.row()` is. Sixteen lines fit, wide, upright and by thumb.
 
 ## Planning and building a fence
 
@@ -391,6 +419,7 @@ the ground in front of you once you are out; `?food=20`, `?drink=30`; `?math=0` 
 `?plan=-7:11,-8:24,8:24,7:11` a fence is planned already: posts in metres right of the lab's middle and out from it toward the door's side; `,c` at the end closes the ring, `;` begins another line. `?stones=fitted|slabs|blocks` how the stones of a stone wall lie. `?above=sunk|light|plain`
 another way for the jungle to look from above.
 `?built=bench:4:21,crate:0:21:1` stands by the lab from the start (`bench*`: still light), `?power=5` that much power is free.
+`?planted=bush:4:21:0.5,tree:9:24:3` planted there so many of the island's days ago.
 `?make=A|B|C` the first axe made on the screen, with your hands, out of the air; `?made=A|B|C` what it is made of (two stones for a sharp stone and then a handle; a stone and a stick; a stone, a stick and two
 vines); `?lies=A|B|C` how a loose thing shows (its sign, a glint, its wire); `?pick=A|B` you bend down to it, or it goes up as you walk; `?tells=A|B|C` what a tree says while you have no axe
 (what an axe still wants; "Needs an axe" and no more; that, with the axe in light over it). `?give=axe:1` starts you with one.

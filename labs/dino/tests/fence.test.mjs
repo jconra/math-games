@@ -4,10 +4,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fence, postsAlong, sides } from '../../holo-ui/logic.js?v=7';
 import { LOOK, LOOKS, LIGHT, railsFor, GATE, GROUND, piecesOf, canStand, makeFences, solids, bars, leafEnd, leavesOf, sweeps, lookOf, postOf, turnOf } from '../fence.js?v=3';
-import { makeFencing } from '../fencing.js?v=5';
+import { makeFencing } from '../fencing.js?v=6';
 import { things, step, BODY } from '../walk.js?v=4';
-import { makeStore } from '../gather.js?v=4';
-import { BUILT, DIALS, setTier } from '../dials.js?v=6';
+import { makeStore } from '../gather.js?v=5';
+import { BUILT, DIALS, setTier } from '../dials.js?v=7';
 import { readFileSync } from 'node:fs';
 
 const RING = [[0, 0], [11, 0], [13.4, 9], [2, 12.2]], LINE = [[0, 0], [7, 0], [7, 5.5]];
