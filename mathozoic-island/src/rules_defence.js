@@ -7,7 +7,7 @@ export const DEFENCE = {
   // ---- the campfire ---- (an hour of the island is 75 seconds: the two logs it is built with burn from nine in the evening to nine in the morning)
   fire: {
     log: 6, most: 24, laid: 12, low: 6,                                   // hours a log burns; the most that will go on; what it begins with; from when on it asks for wood first
-    light: { reach: 10, power: 34, colour: [1, 0.46, 0.14], up: 0.62 },    // how far its light falls (metres), how bright, its colour, how high over the ground it is
+    light: { reach: 11, power: 85, colour: [1, 0.46, 0.14], up: 0.95 },    // how far its light falls (metres), how bright, its colour, how high over the ground it is
     keeps: 7,                                                              // hunters do not come nearer than so many metres
     roast: { secs: 5, times: 2, berries: 5 },                             // something on a stick over it: so long, and it feeds so many times as much; berries go on so many at once
     sits: { from: 18.6, to: 23.5, near: 9, seat: 1.45 },                    // your partner sits down at it between these hours while you are so near; how far from its middle
@@ -15,7 +15,7 @@ export const DEFENCE = {
   // ---- the floodlight ----
   flood: {
     tall: 4.4, tilt: 0.4,                                                  // metres from the ground to its lamp; how far down it looks (radians: its middle meets the ground some ten metres out)
-    light: { reach: 30, power: 620, colour: [1, 0.93, 0.8], half: 0.46, soft: 0.3 },
+    light: { reach: 30, power: 500, colour: [1, 0.93, 0.8], half: 0.46, soft: 0.3 },
     pools: [[5.5, 4], [12.5, 7]],                                           // where hunters will not go: [metres out in front of it, how wide round there]
     beam: { long: 13, dry: 0.055, wet: 0.17 },                              // the light in the air itself: so far, so strong in clear air and in rain
   },

@@ -9,7 +9,7 @@ async function somebody() {
   const turn = { crouch: true, hipsStay: true, k: 1, feet: [new Vector3(), new Vector3()], pole: new Vector3(), get ahead() { return new Vector3(); } }; return { turn, P: { pos: new Vector3(), heading: 0.4, drawnY: 0, c: { size: 1, bones, root: { ...bone(0), position: new Vector3() } }, moves: { body: { a: 0.4, b: 0.4, u: 0.3, f: 0.3 }, bed: turn } } };
 }
 test('struck down in the middle of a turn on the spot: they sit, in a crouch that has hips; helped up, it is taken off', async () => {
-  const { makeHurtPose } = await import('../src/hurtpose.js?v=2'), { P, turn } = await somebody(), H = makeHurtPose(P, () => 0);
+  const { makeHurtPose } = await import('../src/hurtpose.js?v=3'), { P, turn } = await somebody(), H = makeHurtPose(P, () => 0);
   // (the turn goes on being worn for a few pictures: put back each time, as people.js does)
   for (let i = 0; i < 60; i++) { if (i < 12) P.moves.bed = turn; H.update(1 / 30, true); assert.notEqual(P.moves.bed, turn); assert.ok(P.moves.bed.hips.y > 0); } assert.ok(P.moves.bed.k > 0.99); for (let i = 0; i < 60; i++) H.update(1 / 30, false); assert.equal(P.moves.bed, null); assert.equal(H.on, false);
 });
