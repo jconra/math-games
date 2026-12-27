@@ -1,4 +1,4 @@
-// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs dino, from the Sound Lab at commit 3e3745e. Change the engine (engine.js) or a sound (sounds/dino.js) there and sync again.
+// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs dino, from the Sound Lab at commit b633d2d. Change the engine (engine.js) or a sound (sounds/dino.js) there and sync again.
 // engine.js — the Sound Lab's modular patch engine, and only the engine: no sounds are written here. The sounds
 // are plain data in sounds/, one file per project; patch.js puts the two together for the lab's pages, and
 // tools/sync.mjs makes each game's copy from them (README: "Using the engine in a game").
@@ -7930,7 +7930,7 @@ export const PATCH_PRESETS = {
     { id: 'sum', type: 'gain', name: 'all of it', gain: 1 },
     { id: 'top', type: 'filter', name: 'top end off', ftype: 'lowpass', freq: 9000, Q: 0.3 },
     { id: 'air', type: 'send', name: 'air', gain: 0.03 },
-    { id: 'out', type: 'out', name: 'output', gain: 0.25 },
+    { id: 'out', type: 'out', name: 'output', gain: 0.5 },
   ], cables: [
     { from: 'n', to: 'ti-f' }, { from: 'ti-f', to: 'ti-g' }, { from: 'ti-e', to: 'ti-g', port: 'gain' }, { from: 'ti-g', to: 'sum' },
     { from: 'n2', to: 'hi-f' }, { from: 'hi-f', to: 'hi-g' }, { from: 'hi-e', to: 'hi-g', port: 'gain' }, { from: 'hi-g', to: 'hi-a' }, { from: 'sp', to: 'hi-a', port: 'gain' }, { from: 'hi-a', to: 'sum' },
