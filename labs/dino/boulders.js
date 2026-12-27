@@ -9,10 +9,10 @@
 import * as THREE from 'three';
 import { wetThing } from './wet.js?v=2';
 import { shapes, shapeSteps, SHAPES, LEVELS, stoneSteps, footOf, breakSteps, Tumble } from './rock.js?v=3';
-import { rockId } from './gather.js?v=4';
+import { rockId } from './gather.js?v=5';
 import { colours, SHADE_GLSL } from '../erosion/rocklook.js?v=1';
 import { noiseOf, GROUND_STEPS } from './land.js?v=7';
-import { drawnHeight } from './jungle.js?v=8';
+import { drawnHeight } from './jungle.js?v=9';
 import { drain } from './steps.js?v=2';
 
 const LEVEL_PX = [0, 32, 100, 330], BAND = 1.5;          // (a stone this many pixels long is drawn at each fineness; it slides to the coarser between that and BAND times it)

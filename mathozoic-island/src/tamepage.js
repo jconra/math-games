@@ -76,7 +76,7 @@ export function makeAnimalsPage(G, { S, order, acts = [] }) {
   function layout() { const t = A.W < 700 && A.H > A.W; if (t !== tall) { tall = t; P.size(...(t ? TALL : WIDE)); P.dirty = true; } }
 
   // ── up and away ──
-  function show(on, { id = 0 } = {}) { if (on === open) return; open = on; carry.page = on; naming = false; if (on) { if (id) chosen = id; if (carry.own.open) carry.show(false); layout(); read(); pickFigure(); fresh = !root.visible; root.visible = true; } else finish(false); sounds.play(on ? 'inventory opens' : 'inventory shuts'); P.show(on); P.dirty = true; }
+  function show(on, { id = 0, name = false } = {}) { if (on === open) return; open = on; carry.page = on; naming = on && name; from = 0; /* (name: straight to its name: a baby just hatched, eggs.js) */ if (on) { if (id) chosen = id; if (carry.own.open) carry.show(false); layout(); read(); pickFigure(); fresh = !root.visible; root.visible = true; } else finish(false); sounds.play(on ? 'inventory opens' : 'inventory shuts'); P.show(on); P.dirty = true; }
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), F3 = new THREE.Vector3(), W3 = new THREE.Vector3(), at3 = new THREE.Vector3(); let last = null;
   function find(x, y, pad = 0) { ndc.set(x / A.W * 2 - 1, 1 - y / A.H * 2); ray.setFromCamera(ndc, camera); const m = P.meet(ray); if (!m) return null; return { r: P.at(m.x, m.y, pad), on: m.x > 0 && m.y > 0 && m.x < P.w && m.y < P.h }; }
   function pressed(x, y, touch) { const h = find(x, y, touch ? 6 : 0); if (h && h.r) { const r = h.r; if (r.tab) { show(false); if (r.tab === 'inv') carry.show(true); else carry.own.click({ tab: r.tab }); } else r.does?.(); } else if (!h || !h.on) show(false); return true; }

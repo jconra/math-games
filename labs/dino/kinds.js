@@ -220,6 +220,29 @@ export class IslandFlora extends Flora {
     for (const k in at) { const z = at[k], m = add[k].length; if (m !== add.position.length / 3 * z.itemSize) throw new Error('kinds.js: a plant has a list the berries do not know: ' + k); const o = new z.array.constructor(z.array.length + m); o.set(z.array); o.set(add[k], z.array.length); g.setAttribute(k, new THREE.BufferAttribute(o, z.itemSize, z.normalized)); }
     g.setIndex(new THREE.BufferAttribute(new (n0 + add.position.length / 3 > 65535 ? Uint32Array : Uint16Array)(keep), 1)); g.userData.berriesFrom = from; g.userData.plant = { ...g.userData.plant, triangles: keep.length / 3, vertices: g.attributes.position.count, bunches: list.length }; return g;
   }
+  // FRUIT ON A TREE'S OWN WOOD (planted.js): bunches of round ones on the trunk and the lower limbs of a kind as it is grown here, between `low` and `high` metres up (all in the kind's own metres): a shape of their own,
+  // drawn over the tree by its gathered material as a bush's berries are (each corner knows its fruit's middle, so it grows where it hangs, and takes the wind with the bark it hangs on). -> parts shapes: [{ geometry, spots }], a
+  // bunch in each in turn
+  fruitOf(id, opts, { a, b, r, bunches, of, low, high }, parts = 1) {
+    const g = this.geometry(id, opts), at = g.attributes, P = at.position.array, W = at.aWind.array, n0 = at.position.count, wood = woodOf(this.recipeOf(id), { seed: opts.seed }).filter((w) => w.level <= 2), sites = [], got = []; let seed = 11; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+    for (const w of wood) for (let i = 0; i + 1 < w.pts.length; i++) { const p = w.pts[i], q = w.pts[i + 1], long = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]), m = Math.max(1, Math.ceil(long / (r * 5))); for (let j = 0; j < m; j++) { const t = (j + 0.5) / m, c = p.map((v, e) => v + (q[e] - v) * t), R = w.rad[i] + (w.rad[i + 1] - w.rad[i]) * t; if (c[1] < low || c[1] > high || R < r * 0.9) continue; for (let k = 0; k < 3; k++) sites.push({ c, R, d: q.map((v, e) => (v - p[e]) / (long || 1)), a: rnd() * 6.2832 }); } }
+    // (spread out: each the furthest from those there are; and each on the bark, at the side of the wood or under it)
+    const spot = (s) => { const u = Math.abs(s.d[1]) > 0.8 ? [Math.cos(s.a), 0, Math.sin(s.a)] : (() => { const x = [s.d[2], 0, -s.d[0]], l = Math.hypot(...x) || 1; const k = Math.sin(s.a) < 0 ? -1 : 1, h = -0.25 - 0.5 * Math.abs(Math.cos(s.a)); const v = [x[0] / l * k, h, x[2] / l * k], z = Math.hypot(...v); return v.map((q) => q / z); })(); return { at: s.c.map((v, e) => v + u[e] * s.R * 0.96), u }; };
+    const list = sites.map(spot); while (got.length < bunches && list.length) { let best = -1, far = -1; list.forEach((s, i) => { let d = got.length ? 1e9 : rnd(); for (const o of got) d = Math.min(d, Math.hypot(...s.at.map((v, e) => v - o.at[e]))); if (d > far) { far = d; best = i; } }); if (!(far > 0)) break; got.push(list.splice(best, 1)[0]); }
+    const B = BALL.fine, A0 = hex(a), B0 = hex(b), skin = barkIndex('flesh') * 16 + 8, norm = at.normal.normalized, out = Array.from({ length: parts }, () => ({ add: Object.fromEntries(Object.keys(at).map((k) => [k, []])), idx: [], spots: [] }));
+    got.forEach((s, n) => {
+      const O = out[n % parts], add = O.add, put = []; O.spots.push(s.at); let near = 0, least = Infinity; for (let i = 0; i < n0; i++) { if (W[i * 4 + 3] < 64) continue; const d = (P[i * 3] - s.at[0]) ** 2 + (P[i * 3 + 1] - s.at[1]) ** 2 + (P[i * 3 + 2] - s.at[2]) ** 2; if (d < least) { least = d; near = i; } }
+      for (let j = 0; j < of; j++) for (let t = 0; t < 16; t++) { const out1 = r * (0.7 + 1.6 * rnd()), p = [s.u[0] * out1 + (rnd() - 0.5) * 3.6 * r, s.u[1] * out1 - rnd() * 2.2 * r, s.u[2] * out1 + (rnd() - 0.5) * 3.6 * r]; if (put.every((q) => Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) > 1.75 * r)) { put.push(p); break; } }
+      for (const p of put) {
+        const z = r * (0.8 + 0.35 * rnd()), o = add.position.length / 3, tone = 0.8 + 0.35 * rnd(), mid = s.at.map((v, e) => v + p[e]);
+        // (a fig: a ball drawn out to a neck at its top)
+        for (const v of B.v) { const neck = v[1] > 0 ? 1 - 0.42 * v[1] : 1; add.position.push(mid[0] + v[0] * z * neck, mid[1] + v[1] * z * (v[1] > 0 ? 1.35 : 0.95), mid[2] + v[2] * z * neck); add.normal.push(...v.map((x) => (norm ? Math.round(x * 127) : x))); add.uv.push(skin + v[0] * 0.02, 0.31 + v[2] * 0.02); add.aCard.push(...mid); add.aFace.push(0, 0, 0);
+          add.aColA.push(...A0.map((x) => x * tone), 235); add.aColB.push(...B0.map((x) => x * tone), 90); add.aColC.push(...B0, 0); add.aWind.push(0, W[near * 4 + 1], W[near * 4 + 2], BERRY); for (const k of ['aBendA', 'aBendB']) if (at[k]) for (let e = 0; e < at[k].itemSize; e++) add[k].push(at[k].array[near * at[k].itemSize + e]); }
+        for (const f of B.f) O.idx.push(o + f);
+      }
+    });
+    return out.map(({ add, idx, spots }) => { const q = new THREE.BufferGeometry(); for (const k in at) { const m = add[k].length, z = at[k]; if (m !== add.position.length / 3 * z.itemSize) throw new Error('kinds.js: a plant has a list the fruit does not know: ' + k); q.setAttribute(k, new THREE.BufferAttribute(new z.array.constructor(add[k]), z.itemSize, z.normalized)); } q.setIndex(idx); q.userData = { ...g.userData }; return { geometry: q, spots }; });
+  }
   // a bush's berries alone (only), or the bush without them: the same corners, other triangles
   berriesOf(g, only = true) { const i = g.index.array, f = g.userData.berriesFrom, o = only ? i.slice(f) : i.slice(0, f); g.setIndex(new THREE.BufferAttribute(o, 1)); g.userData.plant = { ...g.userData.plant, triangles: o.length / 3 }; return g; }
   _join(g, v) {

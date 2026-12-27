@@ -4,7 +4,7 @@
 //   const TL = makeTameLab({ THREE, isle, scene, camera, canvas, C, me, keys, menus, renderer })
 //   each frame TL.frame(dt, free) -> null: the page's own walker and camera (free: the lab's camera is out on its own);   else what isle.frame's `person` is to be: this file has walked and looked
 //   E: what the sign at the animal says (TL.use() -> true: it was used);   V: through his own eyes, or from behind his shoulder
-import { things, step } from './walk.js?v=4';
+import { things, step } from './walk.js?v=5';
 
 // THE GAME'S CAMERA, as mathozoic-island/src/view.js has it (over Pi Nebula's chase.js): eyes' height; how far to the side behind the shoulder; radians a dragged point; its field of view, and a tall screen's
 const VIEW = { eye: 1.62, side: 0.4, turn: 0.0044, tilt: 0.0038, up: 1.35, down: -1.35, glide: 0.35, ahead: -0.16, fov: 66, tall: 80 };

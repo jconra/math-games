@@ -1,6 +1,6 @@
 // What a page asks and is told about feeding an animal (taming.js), with no page: the real rules of the simulation behind it, the messages between them as the island passes them on, and the lump it is saved in.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
-import { makeTaming } from '../taming.js?v=2'; import { makeSim } from '../../ecosystem-rt/sim.js?v=40'; import { loadLand } from '../../ecosystem-rt/island.js?v=34'; import { SPECIES } from '../../ecosystem-rt/species.js?v=37'; import { tellFolk, folkNow, whyNot } from '../../ecosystem-rt/tame.js?v=2'; import { LANDING } from '../clearing.js?v=2';
+import { makeTaming } from '../taming.js?v=3'; import { makeSim } from '../../ecosystem-rt/sim.js?v=41'; import { loadLand } from '../../ecosystem-rt/island.js?v=34'; import { SPECIES } from '../../ecosystem-rt/species.js?v=37'; import { tellFolk, folkNow, whyNot } from '../../ecosystem-rt/tame.js?v=3'; import { LANDING } from '../clearing.js?v=2';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url))), H = L.world / 2, C = LANDING[0];
 // (a small island: the simulation, and the page's part of it told and heard as island.js does it)
 function island({ saved = null, seed = 1, at = 300, hour = 0 } = {}) {
@@ -26,7 +26,7 @@ test('from the hand: the next handful each time, what it did said once and on it
 });
 test('put down, a trough, taken up again; what lies about is told with how many are left', () => {
   const I = island(), t = I.T.api, a = first(I), p = meet(I, a), id = t.putDown({ x: p.x, z: p.z, berries: 6, id: a.id }); assert.equal(t.foods()[0].berries, 6); I.step(1); assert.ok(I.sim.folk.foods.has(id)); assert.equal(t.takeUp(id), 6); assert.deepEqual(t.foods(), []); I.step(1); assert.ok(!I.sim.folk.foods.has(id));
-  const tr = t.trough({ x: C.x + 16, z: C.z }); assert.equal(t.fill(24), 24); assert.equal(t.foods().find((f) => f.id === tr).berries, 24); I.step(1); assert.equal(I.sim.folk.foods.get(tr).n, 24); t.trough(null); assert.deepEqual(t.foods(), []); assert.equal(t.fill(5), 0);
+  const tr = t.trough({ x: C.x + 16, z: C.z }); assert.equal(t.fill(24), 24); assert.equal(t.foods().find((f) => f.id === tr).berries, 24); I.step(1); assert.equal(I.sim.folk.foods.get(tr).n, 24); t.trough({ x: C.x + 17, z: C.z }); assert.equal(t.foods().find((f) => f.kind === 'trough').berries, 24, 'set down anew, its berries come along'); t.trough(null); assert.deepEqual(t.foods(), []); assert.equal(t.fill(5), 0);
 });
 test('saved and opened again: the tame one is there, with its trust, its order and its three numbers, and the berries that lay about; a save from before today opens with none', () => {
   const I = island(), a = first(I), p = meet(I, a), t = I.T.api; t.on((e) => { if (e.what === 'ate') t.hold({ id: a.id, berries: 6, at: p.palm }); }); t.hold({ id: a.id, berries: 6, at: p.palm }); for (let i = 0; i < 180 && !I.said.some((e) => e.what === 'tame'); i++) I.step(1); t.letGo(); t.order(a.id, 'home', { x: C.x, z: C.z }); t.trough({ x: C.x + 16, z: C.z, berries: 12 }); t.way('size'); I.step(20);
