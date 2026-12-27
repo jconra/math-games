@@ -26,7 +26,7 @@
 //   each frame: B.step(id, top)                -> true on the frame top goes from at or under 0 to over it (top: metres over
 //                                                 the sea's surface, or null when not in its Surface clip: then it forgets)
 //   B.forget(id)
-import { drain } from './steps.js?v=1';
+import { drain } from './steps.js?v=2';
 export const SURFACE = 'Surface';
 export const LEAST_W = 0.5;   // (the Surface clip at least this much of the pose: in its fade-in the clip before still rules)
 

@@ -4,9 +4,9 @@
 //   BUILDLOOK[id]      a small drawing of light for each building (rules_things.js BUILDINGS), made the same way: new ItemView(id), or `id` handed to a Panel's items, as with any thing
 //   TOLD APART AS LINES, for whoever can't read yet: iron ore has lumps on it, copper ore rings, sulfur is all points; an iron bar is a plain bar, a copper one has its wire wound round it;
 //   the stone pick is tied on, the iron one has its iron collar; the first water wheel is spokes and paddles, the sawn one has two rims and buckets
-import { BUILD, HELD, SWAY, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=4';
-import { SHADE } from '../../labs/holo-ui/inventory.js?v=7';
-import { ITEMS } from './goods.js?v=1';
+import { BUILD, HELD, SWAY, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=5';
+import { SHADE } from '../../labs/holo-ui/inventory.js?v=8';
+import { ITEMS } from './goods.js?v=2';
 import * as THREE from 'three';
 
 Object.assign(SHADE, { rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', saddle: '#8fc4f0', bigsaddle: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', rifle: '#4a86d8', round: '#a8c8ff', gauss: '#70e0ff' });

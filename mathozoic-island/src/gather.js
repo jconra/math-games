@@ -19,18 +19,18 @@
 import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { bestTool, swingsFor } from '../../labs/holo-ui/logic.js?v=7';
-import { makeAsk } from '../../labs/holo-ui/ask.js?v=3';
+import { makeAsk } from '../../labs/holo-ui/ask.js?v=4';
 import { besideOf, CUT } from '../../labs/holo-ui/swing.js?v=1';
-import { piecesOf } from '../../labs/dino/boulders.js?v=5';
-import { shapes as stones } from '../../labs/dino/rock.js?v=2';
-import { inside, BODY } from '../../labs/dino/walk.js?v=3';
-import { TRUNK_SHARE } from '../../labs/dino/jungle.js?v=7';
+import { piecesOf } from '../../labs/dino/boulders.js?v=6';
+import { shapes as stones } from '../../labs/dino/rock.js?v=3';
+import { inside, BODY } from '../../labs/dino/walk.js?v=4';
+import { TRUNK_SHARE } from '../../labs/dino/jungle.js?v=8';
 import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js?v=2';
-import { RULES } from './rules.js?v=8';
-import { GOES } from './carry.js?v=9';
-import { turnTo } from './people.js?v=7';
-import { heardTree, heardStone } from './sounds.js?v=9';
-import { inFront, woodOf, stonesOf, berriesOf, swingsBy, tooThick, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=8';
+import { RULES } from './rules.js?v=9';
+import { GOES } from './carry.js?v=10';
+import { turnTo } from './people.js?v=8';
+import { heardTree, heardStone } from './sounds.js?v=10';
+import { inFront, woodOf, stonesOf, berriesOf, swingsBy, tooThick, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=9';
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=3';
 import { standAt, contact } from './stand.js?v=1';
 import { makeBend } from './bend.js?v=1';
@@ -163,8 +163,8 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   // ── before you are walked ──
   const CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad4', 'KeyH', 'Escape'], NONE = { x: 0, y: 0, mag: 0 }; let wasHelp = false;
   function before(dt, { move, run, yaw, on = true }) {
-    aside(ask.isOpen);
-    held = input.held('KeyE') || input.held('Enter') || finger != null; if (ask.isOpen) for (const c of CODES) if (input.tap(c)) ask.press(c); carry.numbers = !ask.isOpen; carry.hush = !!ask.ring.want; if (ask.helping !== wasHelp) { wasHelp = ask.helping; if (wasHelp && J) play('help opens'); }
+    aside(ask.isOpen || G.more.some((m) => m.page));
+    held = input.held('KeyE') || input.held('Enter') || finger != null; if (ask.isOpen) for (const c of CODES) if (input.tap(c)) ask.press(c); carry.numbers = !ask.isOpen; carry.hush = !!ask.ring.want || ask.isOpen || others(); if (ask.helping !== wasHelp) { wasHelp = ask.helping; if (wasHelp && J) play('help opens'); }
     if (!on || carry.open) letGo(); const push = move.mag > 0.08, out = { move, run, yaw, clip: null, clipSpeed: 1, face: null };
     if (bend.on) { const said = bend.update(dt); if (said) bent(said); if (bend.on) { if (push) { bend.stop(); if (J) letGo(); } me.heading = J?.to ? turnTo(me.heading, J.to[2], 5 * dt) : me.heading; return { ...out, move: NONE, run: false, clip: STAND }; } }
     // (an axe at work: the feet are planted, so nothing walks till it is back at the side; a push lets go of it)

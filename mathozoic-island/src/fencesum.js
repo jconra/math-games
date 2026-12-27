@@ -1,68 +1,98 @@
 // THE FENCE'S OWN QUESTION: one small ladder of sums, each about the very fence in front of the child, with that fence's own numbers. A stand-in, kept in this one file (and its
 // row in rules.js, plan.ladder) so that a full ladder in the shared math can take its place. Plain arithmetic, no page (tests/fencesum.test.mjs); the pictures are fencepics.js's.
-//   kindOf(R, grade)              which kind of sum: the hardest that is no harder than `grade` (the school guide's scale of mathwood-valley's levels: 0 kindergarten, 10 first grade ...)
-//                                 and that this fence has numbers for: 'posts' | 'two' | 'all' | 'length' | 'logs'
-//   ask(R, { grade, n, rand })    -> Q, as labs/holo-ui/ask.js shows one (mathwood-valley/src/math/gathering.js has the same shape); n: the piece you stand at
-//   hides(runs, grade)            what the panel must not show till it is answered: Set of 'length' | 'posts' | 'logs'
+// DECIDED 2026-12-26 ("A: all five, in this order"): count the posts, put two sides together, the whole length, the posts of a length, the logs of a length.
+// EACH LOAD IS ASKED ABOUT WHAT IS STILL TO BE BUILT, so its numbers are new each time, and nothing is asked of a fence twice: every question has a key ('all:14,16,14'), which the run keeps (plans.js
+// R.asked). When the kind a child is at has nothing new to ask of this fence an easier kind is asked, and when there is none the next piece just goes up.
+//   ask(R, { grade, n, rand, wood })   -> Q, as labs/holo-ui/ask.js shows one (mathwood-valley/src/math/gathering.js has the same shape), or null: nothing new to ask. n: the piece you stand at; wood: what you have brought
+//   kindOf(R, grade)                   which kind that is        hides(runs, grade)   what the panel must not show till it is answered: Set of 'length' | 'logs'
+//   leftOf(R)                          what is still to build, stretch by stretch: [{ side, long, bays, pieces: [1, 1, 2] (how many bays each is), posts, ns }]
 // R: a run of plans.js. Lengths are asked only where they are whole metres (as the blue grid makes them); a fence drawn by hand is counted in its pieces, from post to post.
 import { sides, long, postsAlong } from '../../labs/holo-ui/logic.js?v=7';
 import { workOf } from '../../mathwood-valley/src/math/longwork.js';
-import { used, MAKES } from './plans.js?v=1';
-import { RULES } from './rules.js?v=8';
+import { eachOf } from './plans.js?v=2';
+import { RULES } from './rules.js?v=9';
 
-const range = (n) => Array.from({ length: n }, (_, i) => i), whole = (v) => Math.abs(v - Math.round(v)) < 0.011, add = (L) => L.reduce((a, b) => a + b, 0), COUNT = 'Count them again.';
-// its sides, each with its length, its posts, and which pieces it has
+const range = (n) => Array.from({ length: n }, (_, i) => i), whole = (v) => Math.abs(v - Math.round(v)) < 0.011, even = (v) => whole(v) && Math.round(v) % 2 === 0, add = (L) => L.reduce((a, b) => a + b, 0), AGAIN = 'Add them again.';
+const NAME = { wood: ['log', 'logs'], rock: ['big stone', 'big stones'] }, plural = (n, [one, many]) => `${n} ${n === 1 ? one : many}`;
+// (what is counted where two pieces meet)
+const POST = { palisade: 'tall posts', stone: 'tall stones', rails: 'posts' }, postOf = (q) => POST[q.of] || 'posts', oneOf = (q) => postOf(q).replace(/s$/, '');
+export const nameOf = (id, n = 2) => (NAME[id] || [id, id])[n === 1 ? 0 : 1];
+// its sides, each with its length, its posts, and which bays it has
 export function sidesOf(R) { let k = 0; return sides(R.points, R.closed).filter((s) => long(s) >= 0.05).map((s) => { const m = postsAlong(s).length - 1, q = { long: long(s), pieces: m, posts: m + 1, from: k }; k += m; return q; }); }
-const FITS = {
-  posts: (S) => S.some((s) => s.posts >= 3 && s.posts <= 20), two: (S) => S.length > 1, all: (S) => S.length > 2 && S.length < 7,
-  length: (S) => S.some((s) => whole(s.long) && Math.round(s.long) % 2 === 0 && s.long > 3), logs: (S) => add(S.map((s) => s.pieces)) > 1,
-};
-export function kindOf(R, grade, ladder = RULES.plan.ladder) { const S = sidesOf(R); let kind = null; for (const [at, k] of ladder) if (at <= grade && FITS[k](S)) kind = k; return kind || (S.length > 1 ? 'two' : 'posts'); }
-export function hides(runs, grade) {
-  const out = new Set(); for (const R of runs) { if (R.paid || R.points.length < 2 || !R.pieces.some((p) => !p.built && !p.off)) continue; const k = kindOf(R, grade), S = sidesOf(R); if (k === 'all' || (k === 'two' && S.length === 2)) out.add('length'); if (k === 'logs') out.add('logs'); if ((k === 'posts' || k === 'length') && S.length === 1) out.add('posts'); } return out;
+const toDo = (p) => (!p.built && !p.off) || !!p.to;
+export function leftOf(R) {
+  const S = sidesOf(R), out = []; S.forEach((s, side) => { let q = null; for (const p of R.pieces) { if (p.bay < s.from || p.bay >= s.from + s.pieces) continue; if (!toDo(p)) { q = null; continue; } if (!q) out.push(q = { side, long: 0, bays: 0, pieces: [], posts: 1, ns: [], of: p.to || p.look }); q.long += s.long * p.bays / s.pieces; q.bays += p.bays; q.pieces.push(p.bays); q.posts++; q.ns.push(p.n); } }); return out;
 }
 // a sum to count when it is small, else on Mathwood's worked board (as gathering.js does it)
 function added(a, b, say, last, unit = '') {
   const sum = `${a} + ${b} = ${last ? '?' : a + b + unit}`; if (a + b <= 20) return { say, sum, last, pic: { type: 'counters', mode: 'add', a, b, thing: 'block', last }, parts: 2 };
   const W = workOf({ op: 'add', a, b }); return { say, sum, last, pic: { type: 'board', sum: { op: 'add', a, b }, last }, parts: W.steps.length, says: W.steps.map((s, i) => (last && i === W.steps.length - 1 ? s.ask : `${s.ask} ${s.answer}`)) };
 }
-function shared(n, by, say, unit) { const got = n / by; if (got <= 12) return { say, sum: `${n} ÷ ${by} = ${got}${unit}`, last: false, pic: { type: 'rows', rows: got, per: by, thing: 'block', find: 'rows' }, parts: got }; const W = workOf({ op: 'div', a: n, b: by }); return { say, sum: `${n} ÷ ${by} = ${got}${unit}`, last: false, pic: { type: 'board', sum: { op: 'div', a: n, b: by } }, parts: W.steps.length, says: W.steps.map((s) => `${s.ask} ${s.answer}`) }; }
+function board(op, a, b, say, sign, unit, last) { const W = workOf({ op, a, b }), got = op === 'mul' ? a * b : a / b; return { say, sum: `${a} ${sign} ${b} = ${last ? '?' : got + unit}`, last, pic: { type: 'board', sum: { op, a, b }, last }, parts: W.steps.length, says: W.steps.map((s, i) => (last && i === W.steps.length - 1 ? s.ask : `${s.ask} ${s.answer}`)) }; }
+function shared(n, by, say, unit, last = false) { const got = n / by; if (got <= 12) return { say, sum: `${n} ÷ ${by} = ${last ? '?' : got + unit}`, last, pic: { type: 'rows', rows: got, per: by, thing: 'block', find: 'rows', last }, parts: got }; return board('div', n, by, say, '÷', unit, last); }
+function times(n, by, say, unit, last = true) { return n <= 12 ? { say, sum: `${n} × ${by} = ${last ? '?' : n * by + unit}`, last, pic: { type: 'rows', rows: n, per: by, thing: 'block', last }, parts: n } : board('mul', n, by, say, '×', unit, last); }
 
-const MAKE = {
-  posts(S, at) {
-    const s = S[at] && FITS.posts([S[at]]) ? S[at] : S.find((q) => FITS.posts([q])) || S[0], n = s.posts, pic = { type: 'fence', posts: n }; return { lines: ['This is one side of your fence:', 'how many posts?'], right: n, unit: 'posts', pic,
-      slips: [[n - 1, 'Those are the gaps. There is a post at both ends.'], [n + 1, `One too many. ${COUNT}`], [n - 2, `Two were missed. ${COUNT}`], [n + 2, `Two too many. ${COUNT}`], [n * 3, 'Those are the rails and more. Count the posts.']], help: [{ say: 'Count every post, end to end.', sum: `1, 2, 3 ... = ?`, last: true, pic: { ...pic, last: true, high: 84 }, parts: n }] };
+// ── the five kinds ── each gives what it can ask of this fence now, the likeliest first: [{ key, lines, right, unit, pic, slips, help }]. L: the stretches still to build, the one you stand at first
+const pic = (q, more = {}) => ({ type: 'fence', posts: q.posts, pieces: q.pieces, look: q.of, ...more });
+// the fence from above: its corners, each side's number, and which sides are spoken of
+const above = (R, says) => { const S = sidesOf(R); return { type: 'plan', points: R.points.map((p) => [...p]), closed: R.closed, lit: range(S.length).filter((i) => says.has(i)), says: S.map((_, i) => says.get(i) || '') }; };
+const COUNT = {
+  posts(R, L, C) {
+    return L.filter((q) => q.posts >= 3 && q.posts <= 20).map((q) => { const n = q.posts; return { key: `posts:${q.side}:${n}`, lines: [q.pieces.length === C.sides[q.side].pieces ? 'This is one side of your fence:' : 'This much of one side is still to build:', `how many ${postOf(q)}?`], right: n, unit: postOf(q).split(' ').pop(), pic: pic(q),
+      slips: [[n - 1, 'Those are the gaps. Count both ends.'], [n + 1, 'One too many. Count again.'], [n - 2, 'Two were missed. Count again.'], [n + 2, 'Two too many. Count again.'], [n + 3, 'Count the tall ones only.']], help: [{ say: `Count every ${oneOf(q)}, end to end.`, sum: '1, 2, 3 ... = ?', last: true, pic: pic(q, { last: true, high: 84 }), parts: n }] }; });
   },
-  // (two sides that meet, the one you stand at one of them)
-  two(S, at, R) {
-    const j = at + 1 < S.length ? at + 1 : at - 1, m = S.every((s) => whole(s.long)), of = (s) => (m ? Math.round(s.long) : s.pieces), a = of(S[Math.min(at, j)]), b = of(S[Math.max(at, j)]), [hi, lo] = a >= b ? [a, b] : [b, a], u = m ? ' m' : '', pic = plan(S, R, [Math.min(at, j), Math.max(at, j)], of, u);
-    return { lines: m ? [`One side is ${a} m long, the next is ${b} m:`, 'how long are the two together?'] : [`One side takes ${a} pieces, the next takes ${b}:`, 'how many pieces for the two?'], right: a + b, unit: m ? 'm' : 'pieces', pic,
-      slips: [[a + b + 1, `One too many. ${COUNT}`], [a + b - 1, `One was missed. ${COUNT}`], [hi - lo, 'That takes them away. Put them together.'], [hi, 'That is only one side.'], [a + b + 2, `Two too many. ${COUNT}`], [a + b + 10, 'That is ten too many.']], help: [added(hi, lo, `Start at ${hi}. Go on ${lo} more.`, true)] };
+  // (two sides that are still to build; or, when only one is, what stands of the fence and what is to come)
+  two(R, L, C) {
+    const out = [], one = (key, lines, a, b, P, less) => { const [hi, lo] = a >= b ? [a, b] : [b, a]; out.push({ key, lines, right: a + b, unit: C.m ? 'm' : 'pieces', pic: P, slips: [[a + b + 1, `One too many. ${AGAIN}`], [a + b - 1, `One too few. ${AGAIN}`], [hi - lo, 'That takes them away. Put them together.'], [hi, less], [a + b + 2, `Two too many. ${AGAIN}`], [a + b + 10, 'That is ten too many.']], help: [added(hi, lo, `Start at ${hi}. Go on ${lo} more.`, true)] }); };
+    const T = [...C.bySide]; for (let i = 0; i < T.length; i++) for (const j of [i + 1, i - 1, i + 2]) { if (!T[i] || !T[j] || out.length > 6) continue; const [x, y] = i < j ? [T[i], T[j]] : [T[j], T[i]], a = C.of(x[1]), b = C.of(y[1]), P = above(R, new Map([[x[0], a + C.u], [y[0], b + C.u]])); one(`two:${Math.min(a, b)}+${Math.max(a, b)}`, C.m ? [`One side is ${a} m long, another is ${b} m:`, 'how long are the two together?'] : [`One side takes ${a} pieces, post to post. Another takes ${b}:`, 'how many pieces for the two?'], a, b, P, 'That is only one side.'); }
+    if (C.stands > 0 && C.left > 0) one(`grown:${C.stands}+${C.left}`, C.m ? [`${C.stands} m of your fence stands. ${C.left} m is still to build:`, 'how long will it be?'] : [`${C.stands} pieces of your fence stand. ${C.left} are still to build:`, 'how many pieces will it have?'], C.stands, C.left, { type: 'fence', part: [C.stands, C.left], u: C.u, look: L[0].of }, 'That is only one part of it.'); return out;
   },
-  all(S, at, R) {
-    const m = S.every((s) => whole(s.long)), L = S.map((s) => (m ? Math.round(s.long) : s.pieces)), u = m ? ' m' : '', sum = add(L), n = L.length, list = L.slice(0, -1).map((v) => v + u).join(', ') + ' and ' + L[n - 1] + u, help = []; let so = L[0];
-    for (let i = 1; i < n; i++) { const last = i === n - 1, pic = { ...plan(S, R, range(i + 1), (s) => (m ? Math.round(s.long) : s.pieces), u), last, high: 118 }; help.push({ say: i === 1 ? 'Go round it, a side at a time.' : last ? 'And the last side.' : 'Add the next side.', sum: `${so} + ${L[i]} = ${last ? '?' : so + L[i] + u}`, last, pic, parts: 1 }); so += L[i]; }
-    return { lines: m ? [`The sides are ${list}:`, 'how long is the whole fence?'] : [`The sides take ${list} pieces:`, 'how many pieces in the whole fence?'], right: sum, unit: m ? 'm' : 'pieces', pic: plan(S, R, range(n), (s) => (m ? Math.round(s.long) : s.pieces), u),
-      slips: [[sum - L[n - 1], 'The last side was left out.'], [sum - L[0], 'The first side was left out.'], [sum + 1, 'That is one too many. Add them again.'], [sum - 1, 'One was missed. Add them again.'], [sum + 10, 'That is ten too many.'], [L[0] + L[1], 'That is only two of the sides.']], help };
+  all(R, L, C) {
+    const T = [...C.bySide]; if (T.length < 3 || T.length > 6) return []; const N = T.map(([, q]) => C.of(q)), sum = add(N), n = N.length, u = C.u, list = N.slice(0, -1).map((v) => v + u).join(', ') + ' and ' + N[n - 1] + u, upTo = (k) => above(R, new Map(T.slice(0, k).map(([i], j) => [i, N[j] + u]))), help = [], part = C.stands > 0; let so = N[0];
+    for (let i = 1; i < n; i++) { const last = i === n - 1; help.push({ say: i === 1 ? 'Go round it, a side at a time.' : last ? 'And the last side.' : 'Add the next side.', sum: `${so} + ${N[i]} = ${last ? '?' : so + N[i] + u}`, last, pic: { ...upTo(i + 1), last, high: 118 }, parts: 1 }); so += N[i]; }
+    return [{ key: `all:${N.join('+')}`, lines: C.m ? [part ? `Still to build: ${list}.` : `The sides are ${list}:`, part ? 'How long is that together?' : 'how long is the whole fence?'] : [part ? `Still to build: ${list} pieces, post to post.` : `The sides take ${list} pieces, post to post:`, part ? 'How many pieces together?' : 'how many pieces in the whole fence?'], right: sum, unit: C.m ? 'm' : 'pieces', pic: upTo(n),
+      slips: [[sum - N[n - 1], 'The last side was left out.'], [sum - N[0], 'The first side was left out.'], [sum + 1, `One too many. ${AGAIN}`], [sum - 1, `One too few. ${AGAIN}`], [sum + 10, 'That is ten too many.'], [N[0] + N[1], 'That is only two of the sides.']], help }];
   },
-  length(S, at) {
-    const ok = (q) => q && FITS.length([q]), s = ok(S[at]) ? S[at] : S.find(ok), L = Math.round(s.long), n = L / 2 + 1, pic = { type: 'fence', posts: n, long: L }; return { lines: [`This side is ${L} m long, with a post every 2 m:`, 'how many posts?'], right: n, unit: 'posts', pic,
-      slips: [[n - 1, 'Those are the gaps. There is a post at both ends.'], [L, 'Those are the metres. A post comes every 2 m.'], [n + 1, 'That is one too many.'], [L + 1, 'That is a post every metre.'], [n - 2, 'Two were missed.'], [2 * L, 'Share the length out, 2 m to a gap.']],
-      help: [{ say: 'A gap every 2 m. How many gaps?', sum: `${L} ÷ 2 = ${n - 1} gaps`, last: false, pic: { type: 'fence', posts: n, long: L, gaps: true, high: 84 }, parts: n - 1 }, { say: 'A post at the start, and one after every gap.', sum: `${n - 1} + 1 = ?`, last: true, pic: { type: 'fence', posts: n, last: true, high: 84 }, parts: n }] };
+  // (a side with a wide gate in it has no post in the gate's middle: not one to be reckoned so)
+  length(R, L) {
+    const out = [], plain = L.filter((q) => q.bays < 21 && even(q.long) && Math.round(q.long) === 2 * q.bays && q.pieces.every((b) => b === 1));
+    for (const q of plain) if (q.bays > 1) { const M = Math.round(q.long), n = q.posts, P = (o) => pic(q, o); out.push({ key: `length:${M}`, lines: [`${M} m of one side is still to build, with a ${oneOf(q)} every 2 m:`, `how many ${postOf(q)}?`], right: n, unit: postOf(q).split(' ').pop(), pic: P({ long: M }),
+      slips: [[n - 1, 'Those are the gaps. Count both ends.'], [M, 'Those are the metres. One is every 2 m.'], [n + 1, 'That is one too many.'], [M + 1, 'That is one every metre.'], [n - 2, 'Two were missed.'], [2 * M, 'Share the length out, 2 m to a gap.']],
+      help: [{ say: 'A gap every 2 m. How many gaps?', sum: `${M} ÷ 2 = ${n - 1} gaps`, last: false, pic: P({ long: M, gaps: true, high: 84 }), parts: n - 1 }, { say: 'One at the start, and one after every gap.', sum: `${n - 1} + 1 = ?`, last: true, pic: P({ last: true, high: 84 }), parts: n }] }); }
+    // (and the other way about)
+    for (const q of plain) if (q.bays > 1) { const M = Math.round(q.long), n = q.bays; out.push({ key: `metres:${n}`, lines: [`${n} gaps of one side are still to build, 2 m each:`, 'how long is that?'], right: M, unit: 'm', pic: pic(q, { gaps: true }), slips: [[n, 'Those are the gaps. Each is 2 m long.'], [n + 2, 'That adds the 2. Each gap is 2 m.'], [M + 2, 'That is one gap too many.'], [M - 2, 'That is one gap too few.'], [2 * q.posts, 'Those are the posts. Count the gaps between them.']], help: [times(n, 2, `${n} gaps, 2 m each.`, ' m')] }); }
+    return out;
   },
-  logs(S, at, R) {
-    const U = used(R.pieces, (p) => !p.off), P = U.posts, A = U.rails, a = Math.ceil(P / MAKES.posts), b = A / MAKES.rails, n = U.logs, odd = P % 2, help = [];
-    help.push(odd ? { ...shared(P + 1, 2, `${P} posts, 2 from a log. The last log gives one to spare.`, ' logs'), sum: `${P + 1} ÷ 2 = ${a} logs` } : shared(P, 2, `${P} posts, 2 from a log.`, ' logs'), shared(A, 3, `${A} rails, 3 from a log.`, ' logs'), added(Math.max(a, b), Math.min(a, b), 'Put the logs for the posts and the rails together.', true));
-    return { lines: [`Your fence takes ${P} posts and ${A} rails. A log makes 2 posts or 3 rails:`, 'how many logs?'], right: n, unit: 'logs', pic: { type: 'fence', posts: Math.min(P, 7), makes: true },
-      slips: [[b, 'Those are the logs for the rails. The posts need some too.'], [a, 'Those are the logs for the posts. The rails need some too.'], [n + 1, 'That is one log too many.'], [n - 1, odd ? 'The odd post needs a log too.' : 'That is one log short.'], [P + A, 'One log makes more than one of them.'], [P + b, 'A log makes 2 posts, not 1.']], help };
+  logs(R, L, C) {
+    const out = [], of = L[0].of; if (of === 'rails' || L.some((q) => q.of !== of)) return out; const { id, n: k } = eachOf(of), many = nameOf(id), takes = `Each 2 metres takes ${k} ${many}.`, P = { type: 'fence', posts: 2, pieces: [1], look: of, takes: k, id };
+    const slips = (n, b) => [[b, `Those are the pieces. Each takes ${k} ${many}.`], [2 * b, 'Those are the metres.'], [n + k, 'That is for 2 metres too many.'], [n - k, 'That is for 2 metres too few.'], [2 * b * k, `That is ${k} for every metre. It is ${k} for 2.`], [b + k, `That adds them. It is ${k} for each piece.`]];
+    if (C.m && even(C.left) && C.left > 2 && C.left === 2 * C.bays) { const M = C.left, b = M / 2, n = b * k; out.push({ key: `${id}:${M}`, all: true, lines: [`${M} metres are still to build. ${takes}`, `How many ${many} is that?`], right: n, unit: many, pic: P, slips: slips(n, b), help: [shared(M, 2, `${M} metres, 2 to a piece.`, ' pieces'), times(b, k, `${b} pieces, ${k} ${many} each.`, '')] }); }
+    // (what this load will build)
+    if (C.m) { const b = Math.min(C.bays, Math.floor(C.has / k)), w = b * k; if (b > 1) out.push({ key: `${id}>${w}`, lines: [takes, `How many metres will ${w} ${many} build?`], right: 2 * b, unit: 'm', pic: P, slips: [[b, `Those are the pieces. Each is 2 metres.`], [w, `Those are the ${many}.`], [2 * b + 2, 'That is one piece too many.'], [2 * b - 2, 'That is one piece too few.'], [4 * b + 2, 'That is more than they will build.']], help: [shared(w, k, `${w} ${many}, ${k} to a piece.`, ' pieces'), times(b, 2, `${b} pieces, 2 metres each.`, ' m')] }); }
+    // (drawn by hand: its pieces are not 2 m, so they are counted, from post to post, on a side with no wide gate)
+    for (const q of L) if (q.bays > 1 && q.pieces.every((b) => b === 1)) { const b = q.bays, n = b * k; if (C.m) continue; out.push({ key: `${id}:${b}p`, lines: [`One side has ${b} pieces still to build, post to post. Each takes ${k} ${many}.`, `How many ${many} for that side?`], right: n, unit: many, pic: { ...P, plain: true }, slips: slips(n, b).filter(([, t]) => !/metre/.test(t)).concat([[n + k, 'That is one piece too many.'], [n - k, 'That is one piece too few.']]), help: [times(b, k, `${b} pieces, ${k} ${many} each.`, '')] }); }
+    return out;
   },
 };
-// the fence from above: its corners, each side's number, and which sides are spoken of
-const plan = (S, R, lit, of, unit) => ({ type: 'plan', points: R.points.map((p) => [...p]), closed: R.closed, lit, says: S.map((s) => of(s) + unit) });
+// what the kinds need to know of the whole of it: which side has how much still to do, in metres if they are all whole, else in pieces
+function facts(R, L, wood) {
+  const S = sidesOf(R), bySide = new Map(); for (const q of L) { const b = bySide.get(q.side) || { long: 0, bays: 0 }; b.long += q.long; b.bays += q.bays; bySide.set(q.side, b); } const m = [...bySide.values()].every((q) => whole(q.long)) && S.every((s) => whole(s.long)), of = (q) => (m ? Math.round(q.long) : q.bays), up = R.pieces.filter((p) => p.built && !p.to), left = add([...bySide.values()].map(of)), stood = add(up.map((p) => S.reduce((v, s) => (p.bay >= s.from && p.bay < s.from + s.pieces ? s.long * p.bays / s.pieces : v), 0)));
+  return { sides: S, bySide, m, of, u: m ? ' m' : '', left, bays: add(L.map((q) => q.bays)), stands: m ? (whole(stood) ? Math.round(stood) : 0) : add(up.map((p) => p.bays)), has: wood };
+}
+// the next question for this fence: of the hardest kind the child is at that has something new to ask, else of an easier one
+function pick(R, { grade = 0, n = 0, wood = 0, kind = null, ladder = RULES.plan.ladder } = {}) {
+  let L = leftOf(R); if (!L.length) return null; const k = L.findIndex((q) => q.ns.includes(n)); if (k > 0) L = [L[k], ...L.filter((_, i) => i !== k)]; const C = facts(R, L, wood), done = new Set(R.asked || []);
+  for (const id of kind ? [kind] : ladder.filter(([at]) => at <= grade).map((q) => q[1]).reverse()) { const q = COUNT[id](R, L, C).find((o) => !done.has(o.key)); if (q) return { ...q, id }; } if (kind) return null;
+  // (a fence too short for what a beginner counts: the next kind up, never a big step)
+  for (const [at, id] of ladder) { if (at <= grade || at > Math.max(grade, 8)) continue; const q = COUNT[id](R, L, C).find((o) => !done.has(o.key)); if (q) return { ...q, id }; } return null;
+}
+export const kindOf = (R, grade, o = {}) => pick(R, { grade, ...o })?.id || null;
+export function hides(runs, grade, wood = 0) { const out = new Set(); for (const R of runs) { if (R.paid || R.points.length < 2) continue; const q = pick(R, { grade, wood }); if (!q) continue; if (q.unit === 'm') out.add('length'); if (q.id === 'logs' || q.id === 'length') out.add('logs'); if (q.id === 'logs' && q.unit === 'm') out.delete('logs'); } return out; }
 
-export function ask(R, { grade = 0, n = 0, rand = Math.random, kind = null } = {}) {
-  const S = sidesOf(R), id = kind || kindOf(R, grade), at = Math.max(0, S.findIndex((s) => n >= s.from && n < s.from + s.pieces)), q = MAKE[id](S, at, R), seen = new Set([q.right]), four = [[q.right, null]];
+export function ask(R, { grade = 0, n = 0, rand = Math.random, kind = null, wood = 0 } = {}) {
+  const q = pick(R, { grade, n, wood, kind }); if (!q) return null; const seen = new Set([q.right]), four = [[q.right, null]];
   for (const [v, why] of [...q.slips, ...range(8).map((i) => [q.right + 3 + i, 'That is too many.'])]) { if (four.length > 3) break; if (!Number.isInteger(v) || v <= 0 || seen.has(v)) continue; seen.add(v); four.push([v, why]); }
   for (let i = four.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [four[i], four[j]] = [four[j], four[i]]; }
-  return { kind: 'fence', id, title: 'Build the fence', lines: q.lines, text: q.lines.join(' '), unit: q.unit, right: q.right, answers: four.map((a) => a[0]), whys: four.map((a) => a[1]), chops: null, pic: q.pic, help: q.help };
+  return { kind: 'fence', id: q.id, key: q.key, title: 'Build the fence', lines: q.lines, text: q.lines.join(' '), unit: q.unit, right: q.right, answers: four.map((a) => a[0]), whys: four.map((a) => a[1]), chops: null, pic: q.pic, help: q.help };
 }
+export { plural };

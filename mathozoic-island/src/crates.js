@@ -5,12 +5,12 @@
 //   S.crate.guest(c)   the same hologram for a store that is no crate's: an animal's pack (beastpack.js). c: { b, box } as a crate's, and guest: true, reach (metres), name(), changed()
 //   in the save: b.data.box [[id, n], ...]
 import * as THREE from 'three';
-import { makeCrate } from '../../labs/holo-ui/inventory.js?v=7';
-import { Panel } from '../../labs/holo-ui/holo.js?v=4';
+import { makeCrate } from '../../labs/holo-ui/inventory.js?v=8';
+import { Panel } from '../../labs/holo-ui/holo.js?v=5';
 import { drawFrame, drawButton, INK } from '../../labs/holo-ui/frame.js?v=1';
-import { write } from '../../labs/holo-ui/type.js?v=2';
+import { write } from '../../labs/holo-ui/type.js?v=3';
 import { store, add, take as takeSlot, weight, count } from '../../labs/holo-ui/logic.js?v=7';
-import { ITEMS } from './goods.js?v=1';
+import { ITEMS } from './goods.js?v=2';
 import { KINDS } from './kinds.js?v=1';
 import { wants } from './stores.js?v=1';
 import { HOLDS, SLOTS, raw, boxOf, listOf, putAll, takeFor } from './batch.js?v=1';
