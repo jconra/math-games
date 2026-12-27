@@ -23,6 +23,7 @@ export const LIST = [
   ['ore', () => import('./ore.js?v=1')],
   ['tame', () => import('./tame.js?v=1')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
   ['power', () => import('./power.js?v=1')],
+  ['farm', () => import('./farm.js?v=1')],          // berry bushes and fruit trees you plant, and the fruit picked
   ['home', () => import('./home.js?v=1')],                 // the radio desk, the message home, the way there and back
 ];
 

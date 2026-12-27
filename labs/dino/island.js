@@ -50,6 +50,7 @@ import * as dials from './dials.js?v=5';
 import { makeFencing } from './fencing.js?v=5';
 import { makeBuilt } from './built.js?v=1';
 import { makePlanted } from './planted.js?v=1';
+import { makePlantedWork } from './plantedwork.js?v=1';
 import { touches } from './footprint.js?v=1';
 import { makeTaming } from './taming.js?v=2';
 import { makeMouth } from './mouthto.js?v=2';
@@ -242,7 +243,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // (what is built at the base: built.js, isle.build. Solid as the fence's pieces are and told to the simulation with them; in the same lump; its look is the page's own)
   const building = makeBuilt({ L, saved: saved && !store.refused ? saved.built : null, clearing, near: (x, z, r) => near(x, z, r), heightAt, waterDepthAt, post: (m) => post(m), plants: () => plants, besides: () => planted.feet() });
   // (what somebody planted: planted.js, isle.planted. In the store with what is gathered, and in its lump)
-  const planted = makePlanted({ L, store, group, heightAt, plants: () => plants, felled: () => felled, onChange: () => building.clear() });
+  const planted = makePlanted({ L, store, heightAt, plants: () => plants, felled: () => felled, work: makePlantedWork({ store, group, heightAt, plants: () => plants, felled: () => felled }), onChange: () => building.clear() });
   // (slice 6, places where ore is dug: ore.js. In the same lump; an island from before it has every seam whole)
   const sites = L.sites ? makeSites(L, saved && !store.refused ? saved.ore : null) : null, seams = sites ? oreLook(L) : null; if (sites) L.sites.forEach((s, k) => seams.set(k, sites.share(s.id), true));
   // (slice 5, a plant eater fed until it trusts you: taming.js. In the same lump; an island from before it has none)

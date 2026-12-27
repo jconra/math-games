@@ -35,6 +35,8 @@ import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=3';
 import { standAt, contact } from './stand.js?v=1';
 import { makeBend } from './bend.js?v=1';
 import { makeArms } from './arms.js?v=1';
+import { isSown } from '../../labs/dino/gather.js?v=4';          // (a bush you planted bears more than a wild one: rules_farm.js)
+import { FARM } from './rules_farm.js?v=1';
 
 // how high over the thing's foot the card hangs, metres; the heights over your feet the axe is swung at (grip.js: lower or higher than these the arms do not go)
 export const UP = { tree: 1.45, stone: 1.0, site: 1.0, berries: 1.0 }, BLOW = { low: 0.4, high: 1.2 };
@@ -199,7 +201,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     if (t.kind === 'water') { if (said === 'up') { J.drinking?.h?.stop?.(0.06); J.drinking = play('drink', hand); } if (said === 'sip' && !J.drunk) { J.drunk = true; carry.drink(); } if (said === 'done') { stay(t); J = null; } return; }
     if (said === 'dip' && G.math && !J.got) pick(); if (said === 'done') { if (!J.got) letGo(); else { stay(t); J = null; } }
   }
-  function pick() { const t = J.t, b = L().pick(t.id); J.got = true; paid.delete(t.id); if (!b) return; const n = berriesOf(b.height), f = [], y = b.height, hand = me.c.bones.WristL.getWorldPosition(V.set(0, 0, 0)).toArray(); play('picked', V.clone()); const own = L().berries.hang?.(numberOf(t.id), Math.min(n, carry.fits('berries', n)), hand); if (own) { gain({ id: t.id, id2: 'berries', n, places: own, bush: true, of: numberOf(t.id), spread: [0.07, 0.07, 0.07] }); saved(); return; } for (let i = 0; i < 5; i++) { const a = J.to[2] + Math.PI + (i - 2) * 0.55; f.push([b.x + Math.sin(a) * t.r * 0.7, b.y + y * (0.5 + 0.09 * ((i * 3) % 5)), b.z + Math.cos(a) * t.r * 0.7]); } gain({ id: t.id, id2: 'berries', n, places: f, bush: true }); saved(); }
+  function pick() { const t = J.t, b = L().pick(t.id); J.got = true; paid.delete(t.id); if (!b) return; const n = isSown(numberOf(t.id)) ? FARM.gives.bush : berriesOf(b.height), f = [], y = b.height, hand = me.c.bones.WristL.getWorldPosition(V.set(0, 0, 0)).toArray(); play('picked', V.clone()); const own = L().berries.hang?.(numberOf(t.id), Math.min(n, carry.fits('berries', n)), hand); if (own) { gain({ id: t.id, id2: 'berries', n, places: own, bush: true, of: numberOf(t.id), spread: [0.07, 0.07, 0.07] }); saved(); return; } for (let i = 0; i < 5; i++) { const a = J.to[2] + Math.PI + (i - 2) * 0.55; f.push([b.x + Math.sin(a) * t.r * 0.7, b.y + y * (0.5 + 0.09 * ((i * 3) % 5)), b.z + Math.cos(a) * t.r * 0.7]); } gain({ id: t.id, id2: 'berries', n, places: f, bush: true }); saved(); }
 
   // ── each frame, once the axe is where it is ──
   function update(dt, { W = 1, H = 1, tall = W < 700 } = {}) {
