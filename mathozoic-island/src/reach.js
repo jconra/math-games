@@ -13,11 +13,11 @@
 //   fallWay({ ... })                            the way a tree is sent over: away from you, never on anyone, clear of the lab, the animals and other trunks if it can
 //   watchFrom({ ... })                          where your partner stands to watch: out of its way, out of your view of it, near where they are now
 //   offBoots(piece, at)                        a rolling piece of stone is stopped at someone's boots
-import { inside } from '../../labs/dino/walk.js?v=4';
+import { inside } from '../../labs/dino/walk.js?v=5';
 import { RULES } from './rules.js?v=10';
 import { ITEMS } from '../../labs/holo-ui/logic.js?v=7';
 import './goods.js?v=3';
-import { isSown } from '../../labs/dino/gather.js?v=4';
+import { isSown } from '../../labs/dino/gather.js?v=5';
 
 // what of a bush's berries found no room: a heap between you and the bush, or null -> { n, x, z }
 export const restOf = (f, left, me) => (f.bush && left > 0 ? { n: left, x: me.x + (f.places[0][0] - me.x) * 0.5, z: me.z + (f.places[0][2] - me.z) * 0.5 } : null);

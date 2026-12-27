@@ -3,7 +3,7 @@
 //   pickSide({ yaw, front: { x, z }, shapes, own })  -> { side: 1 | -1, turn, dir: [x, z], heading, spot: [x, z], eye: [x, z], cost }      yaw: the way the incubator's front looks; front: where you stand; own: { x, z, r } the incubator (not in its own way)
 //   places(P, { at: [x, y, z], ground, tall })     -> [{ eye, to }, ...four]
 //   along(t, CUE)                                  -> [a, b, c], how far on from each to the next
-import { inside } from '../../labs/dino/walk.js?v=4';
+import { inside } from '../../labs/dino/walk.js?v=5';
 
 // how far to the side of straight ahead the eye goes for the last two, nearest to the best first; metres: the spot before you, the eye from there
 export const VIEW = { turns: [0.5, 0.25, 0.8, 0, 1.1, -0.3], spot: 0.5, wide: 1.55, close: 0.95, egg: 0.5, whole: 0.64 };

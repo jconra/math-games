@@ -17,7 +17,7 @@ import * as THREE from 'three';
 import { ItemView } from '../../labs/holo-ui/items.js?v=5';
 import { add } from '../../labs/holo-ui/logic.js?v=7';
 import { apart, toOwn, toWorld, headingOf } from '../../labs/dino/footprint.js?v=1';
-import { inside } from '../../labs/dino/walk.js?v=4';
+import { inside } from '../../labs/dino/walk.js?v=5';
 import { BUILDINGS, LAB } from './rules_things.js?v=3';
 import { STATIONS as R } from './rules_stations.js?v=1';
 import { makeStores, load, wants } from './stores.js?v=2';

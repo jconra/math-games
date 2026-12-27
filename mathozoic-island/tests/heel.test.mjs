@@ -1,6 +1,6 @@
 // A baby at your heels (src/heel.js): beside you walking and running, never in your legs nor through a trunk, never far behind, out of the way of one who walks at it; it runs in bursts, lies down when you stand long, and stays when told.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { makeHeel, HEEL } from '../src/heel.js?v=1'; import { inside } from '../../labs/dino/walk.js?v=4';
+import { makeHeel, HEEL } from '../src/heel.js?v=1'; import { inside } from '../../labs/dino/walk.js?v=5';
 const dice = (s = 1) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; }, DT = 1 / 60;
 function go(H, you, secs, each = () => {}, more = {}) { for (let t = 0; t < secs; t += DT) { each(t); you.x += Math.sin(you.heading) * you.speed * DT; you.z += Math.cos(you.heading) * you.speed * DT; const q = H.step(DT, { you, people: [you, ...(more.people || [])], shapes: more.shapes || [], stay: more.stay, call: more.call }); more.seen?.(q, t); } }
 

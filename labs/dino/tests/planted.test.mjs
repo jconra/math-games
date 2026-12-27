@@ -1,6 +1,6 @@
 // WHAT SOMEBODY PLANTED (gather.js `sown`, planted.js): it grows by the island's own clock, also while the player is away, is kept in the island's save, bears, is picked and bears again
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
-import { DAYS, SOWN, SEEDLING, VERSION, isSown, fencedOut, makeStore, sownGrowth, sownUp, treeId, bushId, numberOf, stepOf, STEPS } from '../gather.js?v=4';
+import { DAYS, SOWN, SEEDLING, VERSION, isSown, fencedOut, makeStore, sownGrowth, sownUp, treeId, bushId, numberOf, stepOf, STEPS } from '../gather.js?v=5';
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
 const { makePlanted, TREE, BUSH } = await import('../planted.js?v=1');
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url)));

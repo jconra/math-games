@@ -2,8 +2,8 @@
 //   const W = makePlantedWork({ store, group, heightAt, plants, felled })      W.changed() something was planted or dug up      W.update(dt, camera)
 //   W.beds(yes) a row's earth is one strip        W.places(s) where each bunch hangs on a tree (plants.js spot), in the world      W.going(n, secs) its fruit goes, a part at a time      W.gone(n) the tree is no more
 import * as THREE from 'three';
-import { sownUp } from './gather.js?v=4';
-import { on } from './dials.js?v=6';
+import { sownUp } from './gather.js?v=5';
+import { on } from './dials.js?v=7';
 import { hash01 } from './driver.js?v=8';
 import { Batch } from './felled.js?v=9';
 import { TREE, FRUIT } from './planted.js?v=1';

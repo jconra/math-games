@@ -7,7 +7,7 @@
 //   can(x, z)         is it ground a plant grows in: '' or why not, in words          near(x, z, r), list(), get(id)   what stands planted: { id, what, x, y, z, height, r, grown (0..1), ripe (0..1: its berries
 //                     or its fruit), days (of the island's, till it bears) }            pick(id)   a tree's ripe fruit -> { id, x, y, z, height, places: [[x, y, z], ...] } where each bunch hung, or null (a bush: isle.pick)
 // How the dug earth and the fruit are drawn is plantedwork.js; this file is plain data (tests/planted.test.mjs).
-import { DAYS, isSown, bushId, treeId } from './gather.js?v=4';
+import { DAYS, isSown, bushId, treeId } from './gather.js?v=5';
 import { hash01 } from './driver.js?v=8';
 
 // THE FRUIT TREE is the island's spreading fig, kept small as an orchard's is (metres; the wild ones stand 11 to 19). A sycamore fig bears on its trunk and its big limbs, in bunches, not out among its leaves: so its
