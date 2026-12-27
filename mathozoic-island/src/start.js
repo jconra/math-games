@@ -40,7 +40,7 @@ async function slides() {
   const state = () => ({ chosen: deck.chosen, lit: deck.lit, fixed: deck.isFixed(), share: deck.far(performance.now() / 1000), ready: deck.ready, nr: deck.i + 1, of: SAVED ? 0 : SLIDES.length, back: deck.canBack || home() || !!(deck.slide.picks && P.page !== 'all'), touch, look, words, pick: deck.slide.picks ? { ...G.state(), picture: pictures.get } : null });
   // (another slide comes over the old one; the same slide with something changed on it, at once and a little; the number that counts, at once)
   function paint(first = false) {
-    const s = state(), as = JSON.stringify([deck.i, s.lit, s.fixed, deck.slide.waits ? [Math.floor(s.share * 100), s.ready] : 0, touch, s.pick ? [P.version, P.page, s.pick.beside, s.pick.there, s.pick.tall, s.pick.typing, s.pick.tab, s.pick.keys, came] : 0, s.back]); if (as === drawnAs || (beam.mixing && !first)) return; const was = drawnAs && JSON.parse(drawnAs), same = was && was[0] === deck.i, count = same && !s.ready && was[3] && was[3][0] !== Math.floor(s.share * 100); drawnAs = as; up = 1 - up;
+    const s = state(), as = JSON.stringify([deck.i, s.lit, s.fixed, deck.slide.waits ? [Math.floor(s.share * 100), s.ready] : 0, touch, s.pick ? [P.version, P.page, s.pick.beside, s.pick.there, s.pick.coming, s.pick.tall, s.pick.typing, s.pick.tab, s.pick.keys, came] : 0, s.back]); if (as === drawnAs || (beam.mixing && !first)) return; const was = drawnAs && JSON.parse(drawnAs), same = was && was[0] === deck.i, count = same && !s.ready && was[3] && was[3][0] !== Math.floor(s.share * 100); drawnAs = as; up = 1 - up;
     areas = painter.paint(sheets[up].c, deck.slide, s); sheets[up].t.needsUpdate = true; beam.show(sheets[up].t, { secs: first || count ? 0 : same ? 0.12 : MELT }); lastPaint = performance.now();
   }
 
@@ -54,7 +54,7 @@ async function slides() {
   function loop(now) {
     if (over) return; requestAnimationFrame(loop); const gap = last ? now - last : 16; last = now; T.frames.push([Math.round(now), +gap.toFixed(1), deck.i, beam.mixing ? 1 : 0]); if (T.frames.length > 20000) T.frames.shift();
     if (holding()) held += gap / 1000; else { held = 0; for (const fn of queue.splice(0)) try { fn(now); } catch (e) { reportError(e); } if (over) return; } settle();
-    const dt = Math.min(0.05, gap / 1000), S = deck.slide; fit(); G.view(dt, W, H); room.lamps(G.lamps); paint(); sides.show(!!S.picks && P.page !== 'names' && (G.table === false || !!STAGE.table?.here(P.id))); beam.step(dt, gap / 1000); machine.show(!!S.machine); machine.charge(S.waits ? deck.far(now / 1000) : null); machine.step(dt, gap / 1000); draw(); if (deck.left && !SAVED) leave(); else if (deck.left) whiten(gap / 1000); else if (S.goes && deck.ready && !beam.mixing) on();
+    const dt = Math.min(0.05, gap / 1000), S = deck.slide; fit(); G.view(dt, W, H); room.lamps(G.lamps); paint(); sides.show(!!S.picks && P.page !== 'names' && (G.table === false || !!STAGE.table?.here(P.id))); beam.step(dt, gap / 1000); machine.show(!!S.machine); machine.charge(S.waits ? deck.far(now / 1000) : null); if (machine.open || S.machine) machine.seenFrom(v.copy(camera.position).applyMatrix4(inv).toArray()); machine.step(dt, gap / 1000); draw(); if (deck.left && !SAVED) leave(); else if (deck.left) whiten(gap / 1000); else if (S.goes && deck.ready && !beam.mixing) on();
   }
 
   // ── gone through: keys, the mouse, a thumb ──
