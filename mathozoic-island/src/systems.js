@@ -36,8 +36,6 @@ export const LIST = [
   ['danger', () => import('./danger.js?v=2')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
   ['weapons', () => import('./weapons.js?v=1')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
   ['fish', () => import('./fish.js?v=1')],          // (fish by the bank of any water, and a spear for them)
-  ['defence', () => import('./defence.js?v=1')],         // what keeps the night off: the campfire, floodlights, the alarm, wire on the walls, the lookout, the turret
-  ['settings', () => import('./setpage.js?v=1')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
   ['defence', () => import('./defence.js?v=2')],         // what keeps the night off: the campfire, floodlights, the alarm, wire on the walls, the lookout, the turret
   ['settings', () => import('./setpage.js?v=2')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
 ];

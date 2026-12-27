@@ -8,11 +8,11 @@ import { store, add } from '../../labs/holo-ui/logic.js?v=8';
 import { ask, KINDS, REACH, FEEDS, LB } from '../src/fishsum.js?v=1';
 import { bankAt, makeShoal } from '../src/shoal.js?v=1';
 import { FISH as R } from '../src/rules_fish.js?v=1';
-import { ITEMS } from '../src/goods.js?v=3';
+import { ITEMS } from '../src/goods.js?v=4';
 import { makeFishing, FISH_KG } from '../../labs/dino/fishing.js?v=1';
 import { tellFish, squareAt, KEEP } from '../../labs/ecosystem-rt/fishing.js?v=1';
 import { loadLand } from '../../labs/ecosystem-rt/island.js?v=34';
-import { makeSim } from '../../labs/ecosystem-rt/sim.js?v=41';
+import { makeSim } from '../../labs/ecosystem-rt/sim.js?v=42';
 import { FISH, CELL, TPD } from '../../labs/ecosystem-rt/world.js?v=36';
 import { LANDING } from '../../labs/dino/clearing.js?v=2';
 
