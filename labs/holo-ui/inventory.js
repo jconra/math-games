@@ -73,20 +73,20 @@ export function makeCrate(A) {
   function draw(g) {
     const list = [], bx = tall ? 0 : boxW + 34, by = tall ? boxH + 16 : 0;
     drawFrame(g, 0, 0, boxW, boxH, { cut: [16, 10, 10, 16], steps: { top: [[18, 128, 7]], left: [[70, 150, 5]], bottom: [[-120, -26, -6]] }, lit: ['top0', 'left0'] }); drawFrame(g, bx, by, boxW, boxH, { cut: [10, 16, 16, 10], steps: { top: [[-128, -18, 7]], right: [[70, 150, 5]], bottom: [[26, 120, -6]] }, lit: ['top0', 'right0'] });
-    write(g, 'You carry', 18, 28, 13, { colour: INK.hot }); write(g, 'Crate', bx + boxW - 18, by + 28, 13, { colour: INK.hot, align: 'right' });
+    write(g, 'You carry', 18, 28, 13, { colour: INK.hot }); write(g, A.boxName || 'Crate', bx + boxW - 18, by + 28, 13, { colour: INK.hot, align: 'right' });
     slots(g, P, list, 'you', A.inv, 16, 40, cols, S, 5); slots(g, P, list, 'crate', A.box, bx + 16, by + 40, cols, S, 5);
     heft(g, 18, boxH - 32, boxW - 36, A.inv); heft(g, bx + 18, by + boxH - 32, boxW - 36, A.box);
     if (!tall) { g.beginPath(); g.moveTo(boxW + 5, boxH / 2 - 34); g.lineTo(boxW + 17, boxH / 2 - 22); g.lineTo(boxW + 17, boxH / 2 + 22); g.lineTo(boxW + 29, boxH / 2 + 34); glow(g, 1, INK.line, 0.6); }
     const y = tall ? 2 * boxH + 26 : boxH + 16; drawFrame(g, tall ? 0 : 60, y, tall ? boxW : P.w - 120, 52, { cut: [12, 12, 20, 20], steps: { bottom: [[60, -60, 5]] }, lit: ['bottom0'], inner: 0 });
     const hot = P.hot && P.hot.split(':'), q = hot && (hot[0] === 'you' ? A.inv : A.box).slots[+hot[1]], w = tall ? boxW - 32 : P.w - 170, vx = tall ? 18 : 88;
-    if (noteT > 0) write(g, note, P.w / 2, y + 32, 13, { align: 'center', colour: '#ffffff' }); else if (q) { const I = ITEMS[q.id], a = write(g, I.name, vx, y + 32, 14, { colour: INK.hot }); write(g, lbs(I.lb) === '0.3' ? '4 to a pound' : I.lb < 1 ? Math.round(1 / I.lb) + ' to a pound' : I.lb + ' lb each', vx + a + 16, y + 32, 11, { colour: INK.soft }); write(g, hot[0] === 'you' ? (tall ? 'Tap: into the crate' : 'Click: into the crate') : (tall ? 'Tap: take it' : 'Click: take it'), vx + w, y + 32, 11, { align: 'right', colour: INK.text }); } else vitals(g, vx, y + 8, w, A.vital, tall);
+    if (noteT > 0) write(g, note, P.w / 2, y + 32, 13, { align: 'center', colour: '#ffffff' }); else if (q) { const I = ITEMS[q.id], a = write(g, I.name, vx, y + 32, 14, { colour: INK.hot }); write(g, lbs(I.lb) === '0.3' ? '4 to a pound' : I.lb < 1 ? Math.round(1 / I.lb) + ' to a pound' : I.lb + ' lb each', vx + a + 16, y + 32, 11, { colour: INK.soft }); write(g, hot[0] === 'you' ? (tall ? 'Tap: ' : 'Click: ') + (A.boxName ? 'into its pack' : 'into the crate') : (tall ? 'Tap: take it' : 'Click: take it'), vx + w, y + 32, 11, { align: 'right', colour: INK.text }); } else vitals(g, vx, y + 8, w, A.vital, tall);
     P.items(list);
   }
   function click(r) {
     if (r.slot == null) return; const mine = r.key === 'you', from = mine ? A.inv : A.box, to = mine ? A.box : A.inv, q = from.slots[r.slot]; if (!q) return; const n0 = q.n, m = move(from, to, r.slot);
     if (m.n) { const j = to.slots.findIndex((s) => s && s.id === m.id), other = mine ? 'crate:' : 'you:', v = P.views.get(r.id); // (the thing itself flies across: to its new slot, or into the stack that was there)
       if (v && !P.views.has(other + j) && !m.left) { P.views.delete(r.id); P.views.set(other + j, v); v.hot = false; } else if (v) { const f = new ItemView(m.id, { order: P.order + 2 }); f.size = v.size; f.group.position.copy(v.group.position); P.group.add(f.group); flying.push({ v: f, key: other + j, t: 0, from: v.group.position.clone() }); } }
-    if (m.left) { note = m.n ? 'Only ' + m.n + ' of ' + n0 + ' fit' : (mine ? 'The crate is full' : 'Too heavy: ' + lbs(weight(A.inv)) + ' of ' + A.inv.limit + ' lb'); noteT = 1.8; } P.hot = null; P.dirty = true; A.changed();
+    if (m.left) { note = m.n ? 'Only ' + m.n + ' of ' + n0 + ' fit' : (mine ? (A.boxName ? 'It can carry no more' : 'The crate is full') : 'Too heavy: ' + lbs(weight(A.inv)) + ' of ' + A.inv.limit + ' lb'); noteT = 1.8; } P.hot = null; P.dirty = true; A.changed();
   }
   const up = new THREE.Vector3(); let yaw = null;
   return { P, layout, click, get open() { return P.want > 0; },

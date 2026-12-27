@@ -23,6 +23,8 @@ export const PLANNED = { name: 'planMarks', label: 'Trees in light while you pla
 export const FIRES = { name: 'baseFire', label: 'Fire and smoke at the base', about: 'The coals and flames in the smelter and under the still, and the smoke over them.', steps: ['coals, a little smoke', 'flames and smoke'], values: ['potato', 'normal'], tiers: [0, 1, 1], step: 1, get value() { return FIRES.values[FIRES.step]; }, set(s) { FIRES.step = Math.max(0, Math.min(1, Math.round(s))); } };
 // (the start menu's own, table.js: how near someone at the table must be, metres, to be drawn with all their triangles, not with the crew kit's far copies)
 const AT_TABLE = { name: 'atTable', label: 'People at the table', about: 'How finely the people round the conference table are drawn when they are further off', steps: ['plain further off', 'whole'], values: [1.9, Infinity], tiers: [0, 1, 1], step: 1, get value() { return AT_TABLE.values[AT_TABLE.step]; }, set(s) { AT_TABLE.step = Math.max(0, Math.min(1, s)); } };
+// (the base's power, power.js: how finely the next water wheel is made; the ones that stand stay as they are)
+export const POWERED = { name: 'wheelFine', label: 'Water wheels', about: 'How finely a water wheel is made: the rope and the pegs on it.', steps: ['plain', 'whole'], values: ['potato', 'normal'], tiers: [0, 1, 1], step: 1, get value() { return POWERED.values[POWERED.step]; }, set(s) { POWERED.step = Math.max(0, Math.min(1, Math.round(s))); } };
 export const DIALS = {
   atTable: as(AT_TABLE),
   // the island's own (labs/dino/dials.js)
@@ -45,9 +47,11 @@ export const DIALS = {
   baseFire: as(FIRES),
   // what lies loose to be picked up, and the glint that runs over it (labs/dino/dials.js BUILT)
   loose: as(BUILT.loose), looseGlint: as(BUILT.looseGlint),
+  // the base's power
+  wheelFine: as(POWERED),
 };
 // what to give up first: what is missed least at its head
-export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'baseFire', 'looseGlint', 'rays', 'fenceFine', 'bark', 'soil', 'rain', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'loose', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
+export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'wheelFine', 'baseFire', 'looseGlint', 'rays', 'fenceFine', 'bark', 'soil', 'rain', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'loose', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
 export const FAST = ['animals'];
 
 // WHEN THE SCENERY MAY CHANGE. now: { white (0 to 1), after (the experiment is over), inControl (you are in the control room), door (0 shut

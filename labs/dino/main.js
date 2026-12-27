@@ -18,7 +18,7 @@ import { makeMenus } from '../ecosystem-rt/windows.js?v=34';
 import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=34';
 import { makeChart, PLANT_INK, styleFor } from '../ecosystem-rt/charts.js?v=34';
 import { settingsWith, CONTROLS, getPath, setPath } from '../ecosystem-rt/settings.js?v=36';
-import { STRIDE, DOING, formCounts, formLine } from '../ecosystem-rt/animals.js?v=37';
+import { STRIDE, DOING, formCounts, formLine } from '../ecosystem-rt/animals.js?v=38';
 import { formName } from '../ecosystem-rt/real.js?v=35';
 import { TPD, DPY, TPY, TICK, timeOfDay } from '../ecosystem-rt/world.js?v=35';
 import { SPECIES } from '../ecosystem-rt/species.js?v=36';
@@ -31,7 +31,7 @@ import { makeIsland, prepare } from './island.js?v=15';
 import { Body, makeMarks } from './bodies.js?v=19';
 import { BUDGET } from './lod.js?v=1';
 import { KIND_COLOUR } from './models.js?v=4';
-import { showCard, groupWord } from './card.js?v=27';
+import { showCard, groupWord } from './card.js?v=28';
 import { LIMITS as SOUND_LIMITS } from './sound.js?v=9';
 
 const Q = new URLSearchParams(location.search);
