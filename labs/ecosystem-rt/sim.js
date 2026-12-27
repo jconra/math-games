@@ -10,17 +10,18 @@ import { tableWith, familyOf, adultMass } from './costs.js?v=36';
 import { makeTally, logColumns, logYear } from './runlog.js?v=37';
 import { SPECIES, genesOf } from './species.js?v=37';
 import { G } from './traits.js?v=34';
-import { populate, fitGenes, pack, STRIDE } from './animals.js?v=38';
-import { makeGrid, rates, stepAnimals, groundsDay, roomDay, stuckWatch, lowNow } from './behaviour.js?v=38';
-import { healthDay } from './health.js?v=38';
+import { populate, fitGenes, pack, STRIDE } from './animals.js?v=39';
+import { makeGrid, rates, stepAnimals, groundsDay, roomDay, stuckWatch, lowNow } from './behaviour.js?v=39';
+import { healthDay } from './health.js?v=39';
 import { yearly } from './lineage.js?v=37';
 import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=36';
 import { placeBreeding, breedingDay } from './breeding.js?v=37';
-import { makeSea, stepSea } from './sea.js?v=38';
+import { makeSea, stepSea } from './sea.js?v=39';
 import { formName } from './real.js?v=35';
-import { setDownHerd, setDownNear } from './firstherd.js?v=6';
+import { setDownHerd, setDownNear } from './firstherd.js?v=7';
 import { startFence } from './fence.js?v=1';
-import { stepFolk, startFolk } from './tame.js?v=2';
+import { stepFolk, startFolk } from './tame.js?v=3';
+import { stepMinds } from './people.js?v=1';
 import './eggs.js?v=1';          // (nests, eggs, babies: it hooks itself into tame.js)
 
 // (the charts' samples: twice a day; the plants regrow five times a day; the scent fades ten times a day: ticks, from the clock)
@@ -77,6 +78,8 @@ export function makeSim(over, { land = null } = {}) {
     events: [], eventN: 0,
     // (what a page has told of people, the food they offer, and the animals they have fed: tame.js; null till it does)
     folk: null, tameAt: 0,
+    // (how scary the game is, where people and the lab are, and which animals have them in mind: people.js; null till a page says)
+    minds: null,
     // every species there has been in this run: the ones it started with, and any that split off later
     lines: [],
     // what the charts draw: one sample every SAMPLE steps
@@ -119,6 +122,7 @@ export function makeSim(over, { land = null } = {}) {
     // (scent fades: to half in `scentHalf` hours, sooner in the rains)
     if (t % se === 0) sim.world.fadeScent(Math.pow(0.5, se / (sim.T.scentHalf / 24 * TPD) * (1 + sim.T.scentRain * sim.world.wetNow)));
     if (sim.folk !== null) stepFolk(sim);
+    if (sim.minds !== null) stepMinds(sim);
     stepAnimals(sim);
     if (sim.sea) stepSea(sim);   // (round twelve: the sea's swimmers, after the land's, on their own steps and dice)
     if (t % ld === ld - 1) healthDay(sim);

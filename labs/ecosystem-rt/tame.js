@@ -20,9 +20,9 @@
 import { SPECIES } from './species.js?v=37';
 import { TICK, TPD, TPY, DAYX, secs } from './world.js?v=36';
 import { PLANT_KCAL } from './costs.js?v=36';
-import { makeAnimal, fitGenes, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, COURT, FOLLOW, HERD, GUARD, RIVAL, SHOW, BOUT, CALLING } from './animals.js?v=38';
-import { goTo, steer, turnTo, stop, gain, wake, speedFor, hookFolk, CAUSES, WHY_STAND, WHY_BEHIND, WHY_STAND_WITH, WHY_TO_MOTHER, WHY_BETWEEN, WHY_HELD_OUT, WHY_FED, WHY_STARTLED, WHY_WITH_YOU, WHY_STAYS } from './behaviour.js?v=38';
-import { eatsPlants } from './firstherd.js?v=6';
+import { makeAnimal, fitGenes, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, COURT, FOLLOW, HERD, GUARD, RIVAL, SHOW, BOUT, CALLING } from './animals.js?v=39';
+import { goTo, steer, turnTo, stop, gain, wake, speedFor, hookFolk, CAUSES, WHY_STAND, WHY_BEHIND, WHY_STAND_WITH, WHY_TO_MOTHER, WHY_BETWEEN, WHY_HELD_OUT, WHY_FED, WHY_STARTLED, WHY_WITH_YOU, WHY_STAYS } from './behaviour.js?v=39';
+import { eatsPlants } from './firstherd.js?v=7';
 import { inObstacle } from './physics.js?v=36';
 import { TAME } from './tamerules.js?v=2';          // (every number, the stand-ins)
 export { TAME };
@@ -223,10 +223,10 @@ function minding(sim, a, m, near) {
 
 // ---- and the step itself ----
 // (the pace that takes it over this ground at v metres a second: trees and slopes hold a big body back, behaviour.js steer, so it steps out for them)
-function paceFor(sim, a, v) { const w = sim.world, sl = w.slopeAt(a.x, a.y); v /= Math.max(0.4, (sim.S.balance.refuges ? 1 - a.forestK * w.forest[a.cell] : 1) * (sl > 0 ? Math.max(0.35, 1 - sl / 45) : 1)); return v <= a.walk ? Math.max(0.35, v / a.walk) : Math.min(TAME.follow.hard, 1 + (v - a.walk) / Math.max(0.1, a.vtop - a.walk)); }
+export function paceFor(sim, a, v) { const w = sim.world, sl = w.slopeAt(a.x, a.y); v /= Math.max(0.4, (sim.S.balance.refuges ? 1 - a.forestK * w.forest[a.cell] : 1) * (sl > 0 ? Math.max(0.35, 1 - sl / 45) : 1)); return v <= a.walk ? Math.max(0.35, v / a.walk) : Math.min(TAME.follow.hard, 1 + (v - a.walk) / Math.max(0.1, a.vtop - a.walk)); }
 // (it turns where it stands as fast as it turns walking, never at once: a body this size swings round in seconds)
-function round(sim, a, x, y, dt) { const dh = wrap(Math.atan2(y - a.y, x - a.x) - a.h), t = a.turn * 1.5 * dt; if (Math.abs(dh) > 0.03) turnTo(sim, a, wrap(a.h + Math.max(-t, Math.min(t, dh)))); }
-function creep(sim, a, x, y, pace, dt) { const dx = x - a.x, dy = y - a.y, d = Math.hypot(dx, dy); if (d < 0.12) { stop(a); return d; } if (d > 3) return goTo(sim, a, x, y, pace, dt); a.route = null; a.soar = false; steer(sim, a, Math.atan2(dy, dx), Math.min(pace, Math.max(0.4, d / 1.6)), d, dt); return d; }
+export function round(sim, a, x, y, dt) { const dh = wrap(Math.atan2(y - a.y, x - a.x) - a.h), t = a.turn * 1.5 * dt; if (Math.abs(dh) > 0.03) turnTo(sim, a, wrap(a.h + Math.max(-t, Math.min(t, dh)))); }
+export function creep(sim, a, x, y, pace, dt) { const dx = x - a.x, dy = y - a.y, d = Math.hypot(dx, dy); if (d < 0.12) { stop(a); return d; } if (d > 3) return goTo(sim, a, x, y, pace, dt); a.route = null; a.soar = false; steer(sim, a, Math.atan2(dy, dx), Math.min(pace, Math.max(0.4, d / 1.6)), d, dt); return d; }
 function actFolk(sim, a, dt) {
   const m = a.tm, T = TAME; if (eggs !== null && eggs.act(sim, a, m, dt)) return;          // (eggs.js)
   switch (m.ph) {
@@ -240,7 +240,7 @@ function actFolk(sim, a, dt) {
 }
 hookFolk({ mind: mindFolk, act: actFolk });
 // (nests, eggs and babies are eggs.js's, which sim.js asks for: it is handed what it needs of this file and hands back its own part)
-let eggs = null; export function hookEggs(h) { eggs = h; } export { phase, end, nearest, round, put, say };
+let eggs = null; export function hookEggs(h) { eggs = h; } export { phase, end, nearest, put, say };
 
 // ---- what is told back ----
 const R3 = (x) => Math.round(x * 1000) / 1000;
