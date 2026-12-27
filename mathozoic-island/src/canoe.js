@@ -16,6 +16,7 @@ import { sunOf } from './powersum.js?v=3';
 import { footOn } from './glow.js?v=1';
 import { gripOf } from './mategrip.js?v=1';
 import { WAKE } from './quality.js?v=14';
+import { makeDrops } from './drops.js?v=1';
 import { hull, lid, load, makeWake, paddle } from './canoelook.js?v=1';
 import * as C from './canoesum.js?v=1';
 
@@ -86,13 +87,13 @@ export async function make(G) {
   const lieNow = (dt, quick = 7) => { const l = A.lie = C.lies(land, A.at), k = A.y == null ? 1 : 1 - Math.exp(-dt * quick); A.y += (l.y - A.y) * k; A.nose += (l.nose - A.nose) * k; A.tips = (A.tips ?? l.tips) + (l.tips - (A.tips ?? l.tips)) * k; return l; };
   function rocks(dt, lean = 0) { const w = isle.weather?.now || {}, s = clamp(Math.max((w.wind || 0) * 0.8, w.s || 0)), a = mix(...R.rock, s) * A.lie.free, t = A.clock += dt; const to = lean + a * (Math.sin(t * 1.5) + 0.6 * Math.sin(t * 2.33 + 1)), d = Math.min(dt, 0.05); A.rollv += ((to - A.roll) * 16 - A.rollv * 2.6) * d; A.roll += A.rollv * d; A.heave = a * 0.9 * Math.sin(t * 1.17); A.y += (A.heave - (A.heaved || 0)); A.heaved = A.heave; A.nose += (a * 0.45 * Math.sin(t * 1.31 + 2)) * d; }
   function before(dt, o, push) {
-    if (!A) return null; carry.numbers = false; A.t += dt; const T = A.at; if ((A.looked = (A.looked || 0) - dt) <= 0) { A.looked = 0.2; round(); } if (S.recs.get(A.b.id) !== A.b || !A.b.obj) { drop(); return null; }
+    if (!A) return null; carry.numbers = false; A.t += dt; A.dt = dt; const T = A.at; if ((A.looked = (A.looked || 0) - dt) <= 0) { A.looked = 0.2; round(); } if (S.recs.get(A.b.id) !== A.b || !A.b.obj) { drop(); return null; }
     // (taken away out of it by something else, home by the light say: it lies at the last bank)
     if (A.was && Math.hypot(me.pos.x - A.was[0], me.pos.z - A.was[1]) > 6) { A.at = at0(A.b); A.was = null; drop(); return null; } if (A.was) { A.was[0] = me.pos.x; A.was[1] = me.pos.z; } else A.was = [me.pos.x, me.pos.z];
     if (A.state === 'go') return walkTo(dt, o, push); if (A.state === 'shove' || A.state === 'haul') return shove(dt, o, push); if (A.state === 'turn') { lieNow(dt); rocks(dt); frame(); const d = Math.abs(wrap(T.h - me.heading)); if (d < 0.12 || A.t > 2) { A.state = 'in'; A.t = 0; const p = spotAt(A.s, HULL.bench[0]); A.off = { p: [me.pos.x, me.pos.z], x: me.pos.x - p[0], z: me.pos.z - p[1], wear: 1 }; } return { ...o, move: NONE, run: false, yaw: T.h, face: T.h }; }
     const still = { ...o, move: NONE, run: false, yaw: T.h, clip: STAND };
-    if (A.state === 'in') { const v = clamp(A.t / R.steps); lieNow(dt); if (v > 0.3 && !A.rocked) { A.rocked = true; A.rollv += -A.s * 0.32; play('part laid', V3().set(T.x, A.y + 0.4, T.z), 0.7); } rocks(dt); frame(); A.off.wear = ease(A.t / 0.25); steps(me, 0, v, A.s, A.off); follow(dt); if (v >= 1) { A.state = 'on'; A.t = 0; hello(); } return still; }
-    if (A.state === 'out') { const v = 1 - clamp(A.t / (R.steps * 0.92)); lieNow(dt); if (v < 0.72 && !A.rocked) { A.rocked = true; A.rollv += A.s * 0.3; } rocks(dt); frame(); A.off.wear = clamp(v / 0.08); steps(me, 0, v, A.s, A.off); set(paddles(A.b)[0], C.between(C.put(-1), C.atRest(A.p.side), clamp((v - 0.9) / 0.1)), HULL.bench[0]); if (v <= 0) landed(); return still; }
+    if (A.state === 'in') { const v = clamp(A.t / R.steps); lieNow(dt); if (v > 0.4 && !A.rocked) { A.rocked = true; A.rollv += -A.s * 0.32; } treads(A, v, 1, HULL.bench[0]); rocks(dt); frame(); A.off.wear = ease(A.t / 0.25); steps(me, 0, v, A.s, A.off); follow(dt); if (v >= 1) { A.state = 'on'; A.t = 0; hello(); } return still; }
+    if (A.state === 'out') { const v = 1 - clamp(A.t / (R.steps * 0.92)); lieNow(dt); if (v < 0.72 && !A.rocked) { A.rocked = true; A.rollv += A.s * 0.3; } grounds(A, v, me); rocks(dt); frame(); A.off.wear = clamp(v / 0.08); steps(me, 0, v, A.s, A.off); set(paddles(A.b)[0], C.between(C.put(-1), C.atRest(A.p.side), clamp((v - 0.9) / 0.1)), HULL.bench[0]); if (v <= 0) landed(); return still; }
     if (A.state === 'wait') { lieNow(dt); rocks(dt); frame(); zoomTo(1, dt); return { ...o, move: NONE, run: false, yaw: me.heading }; }          // (you stand by it, your partner climbs out)
     // ── paddling ──
     const mv = o.move, can = !carry.open && !A.stops && A.take >= 1, x = Math.abs(mv.x) < 0.22 ? 0 : mv.x, y = Math.abs(mv.y) < 0.22 ? 0 : mv.y, m = Math.max(1e-6, Math.hypot(x, y)), k = Math.min(1, mv.mag * 1.25) * (x && y ? 1.25 : 1), want = can && mv.mag > 0.08 ? { go: clamp(y / m * k, -1, 1), turn: clamp(-x / m * k, -1, 1), hurry: o.run } : { go: 0, turn: 0, hurry: false }, M = A.mate, both = M && M.state === 'on' && M.take >= 1, waits = M && (M.state === 'come' || M.state === 'in');
@@ -100,13 +101,26 @@ export async function make(G) {
     if (waits && M.state === 'come') { A.pushT = want.go || want.turn ? (A.pushT || 0) + dt : 0; if (A.t > R.waits || (A.pushT > 1.4 && Math.hypot(partner.pos.x - T.x, partner.pos.z - T.z) > 5)) A.mate = null; } if (A.take < 1) A.take = Math.min(1, A.take + dt / 0.8); const now = waits ? { go: 0, turn: 0, hurry: false } : want;
     const u0 = [A.p.dips, M?.p.dips], list = [{ p: A.p, pull: C.strokes(A.p, dt, now), share: both ? R.both / 2 : 1 }]; if (both) list.push({ p: M.p, pull: C.strokes(M.p, dt, now), share: R.both / 2 }); if (M && M.state === 'on' && M.take < 1) M.take = Math.min(1, M.take + dt / 0.8);
     const f = C.force(list, now); if (A.stops) f.on -= T.v * 1.6; if (!waits) { const d = Math.min(dt, 0.1), n = Math.max(1, Math.ceil(d / 0.034)); for (let i = 0; i < n; i++) C.goes(T, d / n, f, land, hits); } else T.v = T.w = 0; const l = lieNow(dt, 5); rocks(dt, list.reduce((s, q) => s - q.p.side * q.pull * R.leans, 0)); frame();
-    sit(me, 0, A.p, A.take); wetted(u0); follow(dt); const own = isle.fog; void own; if (view.own && !eyed) view.pitch = -0.3; eyed = view.own;
+    sit(me, 0, A.p, A.take); wetted(u0); hums(); follow(dt); const own = isle.fog; void own; if (view.own && !eyed) view.pitch = -0.3; eyed = view.own;
     // the view goes round with it; and comes round behind it, when you leave it alone
     const turned = wrap(T.h - (A.h0 ?? T.h)); A.h0 = T.h; view.yaw += turned; if (performance.now() - (input.lookedAt || 0) > 1500 && (Math.abs(T.v) > 0.25 || Math.abs(T.w) > 0.1)) view.yaw += wrap(T.h - view.yaw) * (1 - Math.exp(-dt * (view.own ? 1.6 : 1.1)));
     if (A.stops && Math.abs(T.v) < 0.2) { A.stops = false; leave(); } shore(dt, l); return { ...still, yaw: T.h };
   }
-  // the first dip of each blade: heard, and a ring on the water
-  function wetted(u0) { for (const [i, p, P] of [[0, A.p, me], [1, A.mate?.p, partner]]) { if (!p || p.dips === u0[i] || u0[i] == null) continue; const q = body(P).paddle, a = C.onIt(q, PADDLE.blade), v = into(V3(), [a[0], a[1], a[2] + HULL.bench[i]]); v.y = land.over(v.x, v.z); play('paddle dips', v.clone(), i ? 0.55 : 0.85); (wake ||= makeWake(scene, () => WAKE.value)).ring(v.x, v.y, v.z, 0.42); A.drip = [i, 0.5]; } }
+  // EACH ON ITS FRAME: the blade goes in (a ring, a few drops), comes out again and drips, and knocks on the edge now and then; a foot set down in it, or on the bank
+  const wash = () => (wake ||= makeWake(scene, () => WAKE.value)), wets = () => (drops ||= makeDrops(scene, { most: 40 })), blade = (P, i, m = PADDLE.blade) => { const a = C.onIt(body(P).paddle, m); return into(V3(), [a[0], a[1], a[2] + HULL.bench[i]]); };
+  function wetted(u0) {
+    for (const [i, p, P] of [[0, A.p, me], [1, A.mate?.p, partner]]) {
+      if (!p || u0[i] == null) continue; const k = i ? 0.55 : 0.85, h = p.heard || (p.heard = { out: true, over: true, drip: 0, last: false });
+      if (p.dips !== u0[i]) { const v = blade(P, i); v.y = land.over(v.x, v.z); play('paddle dips', v.clone(), k); wash().ring(v.x, v.y, v.z, 0.42); wets().burst([v.x, v.y, v.z], 5, { up: 1.1, out: 0.4, size: 0.008 }); h.out = false; }
+      if (!h.out && (p.state !== 'stroke' || p.u >= C.OUT)) { h.out = true; h.drip = 0.55; play('paddle lifts', blade(P, i), k); h.last = !h.last && Math.random() < 0.2; if (h.last) play('paddle knocks', blade(P, i, 0.75), 0.6); }
+      if (p.state !== 'over') h.over = false; else if (!h.over && p.k > 0.35) { h.over = true; if (Math.random() < 1 / 3) play('paddle knocks', blade(P, i, 0.9), 0.6); }
+      if (h.drip > 0) { h.drip -= A.dt; if ((h.next = (h.next || 0) - A.dt) <= 0) { h.next = 0.08; const v = blade(P, i, PADDLE.blade + PADDLE.tip[0]), y = land.over(v.x, v.z); if (v.y > y + 0.05) wets().fall([v.x, v.y, v.z], 1, y); } }
+    }
+  }
+  function treads(q, v, k, z) { for (const [n, at] of [[1, 0.4], [2, 0.76]]) if (v >= at && (q.trod || 0) < n) { q.trod = n; play('into canoe', into(V3(), [0, 0.1, z + 0.3]), k); } }
+  function grounds(q, v, P) { for (const [n, at] of [[1, 0.48], [2, 0.1]]) if (v <= at && (q.trod || 0) < n) { q.trod = n; P.landed = true; } }
+  // (the water along its hull, all the while; and its nose running up on a bank, once each time)
+  function hums() { const T = A.at, v = Math.abs(T.v); sounds.keep('canoe runs', 'canoe runs', { at: V3().set(T.x, A.y + 0.2, T.z), values: { speed: clamp(v / 1.6) } }); if (A.lie.free > 0.95) A.up = false; else if (!A.up && (T.dry || 0) > 0.01) { A.up = true; if (A.vWas > 0.25) play('canoe lands', into(V3(), [0, 0.1, HULL.half * 0.95 * (T.v < 0 ? -1 : 1)]), Math.max(0.35, Math.min(1, A.vWas / 1.2))); } A.vWas = v; }
   const zoomTo = (f, dt) => { zoom += (f - zoom) * (1 - Math.exp(-dt * 1.6)); view.far = zoom; }, follow = (dt) => { zoomTo(A.state === 'out' ? 1 : R.far, dt); if (A.state === 'in') { const q = 1 - Math.exp(-dt * 1.8); view.yaw += wrap(A.at.h - view.yaw) * q; view.chase.pitch += (R.tilt - view.chase.pitch) * q; A.h0 = A.at.h; } };
   // you walk to beside its back bench: round its end first if you are on the other side
   function walkTo(dt, o, push) {
@@ -118,11 +132,11 @@ export async function make(G) {
   function shove(dt, o, push) {
     const T = A.at, g = A.go, haul = A.state === 'haul', way = haul ? A.pull : A.way, h = way > 0 ? T.h : wrap(T.h + Math.PI), fx = Math.sin(h), fz = Math.cos(h), l = clamp((me.pos.x - g.px) * fx + (me.pos.z - g.pz) * fz, g.l, A.far); g.stuck = l > g.l + 0.15 * R.walks * dt ? 0 : (g.stuck || 0) + dt; g.l = l; const done = l >= A.far - 0.02 || (g.k >= 1 && g.stuck > 1) || A.t > 12; g.k = clamp(g.k + (done ? -dt : dt) / 0.45);
     T.x = g.x + fx * l; T.z = g.z + fz * l; lieNow(dt, 9); rocks(dt); frame(); A.b.obj.updateMatrixWorld(true); if (g.k > 0) shoving(me, g.k, way); else { undo(me); if (haul) { finish(); return null; } A.state = 'turn'; A.t = 0; return { ...o, move: NONE, run: false, yaw: h }; }
-    if (!done && !g.heard && l > 0.05) { g.heard = true; play('log set', V3().set(T.x, A.y, T.z), 0.5); } const off = (me.pos.x - g.px) * fz - (me.pos.z - g.pz) * fx; return { ...o, move: done || g.k < 0.6 ? NONE : { x: 0, y: 1, mag: R.walks / 1.6 / 1.25 }, run: false, yaw: wrap(h - clamp(off * 1.5, -0.4, 0.4)) };
+    const pace = (l - (g.was ?? l)) / Math.max(dt, 1e-3); g.was = l; if (l > 0.01 && !done && A.lie.free < 0.95) sounds.keep('canoe scrapes', 'canoe scrapes', { at: into(V3(), [0, 0, -HULL.half * 0.7 * (haul ? -way : way)]), values: { speed: clamp(pace / R.walks) } }); const off = (me.pos.x - g.px) * fz - (me.pos.z - g.pz) * fx; return { ...o, move: done || g.k < 0.6 ? NONE : { x: 0, y: 1, mag: R.walks / 1.6 / 1.25 }, run: false, yaw: wrap(h - clamp(off * 1.5, -0.4, 0.4)) };
   }
   // ── out of it ──
   const bank = () => C.stepOut(land, A.at, HULL.bench[0], free);
-  function leave() { const q = bank(); if (!q) { carry.word('Paddle to a bank to get out'); return false; } A.state = 'out'; A.t = 0; A.rocked = false; A.s = q.s; A.at.v = A.at.w = 0; A.off = { p: [q.x, q.z], x: 0, z: 0, wear: 1 }; if (A.mate && A.mate.state === 'come') A.mate = null; return true; }
+  function leave() { const q = bank(); if (!q) { carry.word('Paddle to a bank to get out'); return false; } A.state = 'out'; A.t = 0; A.rocked = false; A.trod = 0; A.s = q.s; A.at.v = A.at.w = 0; A.off = { p: [q.x, q.z], x: 0, z: 0, wear: 1 }; if (A.mate && A.mate.state === 'come') A.mate = null; return true; }
   function landed() { const p = A.off.p; undo(me); me.pos.set(p[0], isle.heightAt(...p), p[1]); me.heading = A.at.h; me.drawnY = me.pos.y; me.moves.standNow = 0; A.state = 'wait'; A.t = 0; }
   // (both out, it is pulled up till it lies half on the land)
   function haul() {
@@ -130,7 +144,7 @@ export async function make(G) {
     if (!best) { finish(); return; } A.state = 'haul'; A.t = 0; [A.pull, A.far] = best; A.go = { x: T.x, z: T.z, px: me.pos.x, pz: me.pos.z, k: 0, l: 0 };
   }
   function finish() { if (A.mate && A.mate.state === 'on' && !A.hauled) { A.hauled = true; A.state = 'wait'; A.t = 0; undo(me); return; } if (A.mate && ['on', 'in', 'out'].includes(A.mate.state)) undo(partner); const a = A; A = null; undo(me); lay(a.b, a.at); for (const i of [0, 1]) set(paddles(a.b)[i], C.put(i ? 1 : -1), HULL.bench[i]); a.b.data.day = day(); if (a.tool) after = [0.4, a.tool]; play('log set', V3().set(a.b.x, a.b.y, a.b.z), 0.4); G.saved(); }
-  let shoreT = 0, hunt = null, safe = null;
+  let drops = null, shoreT = 0, hunt = null, safe = null;
   // (every moment or so: the nearest bank it could lie at, for the save, so that a game shut out on the lake begins there again)
   function shore(dt) { if (hunt) { const t0 = performance.now(); while (performance.now() - t0 < 1.2) { const q = hunt.next(); if (q.done) { hunt = null; break; } if (q.value) { const b = A.b, v = q.value; for (const s of [1, -1]) { const p = C.place(v, s * 1.1, HULL.bench[0]); if (C.wet(land, ...p) < 0.6 && free(...p)) { safe = { x: p[0], z: p[1], heading: v.h }; b.x = v.x; b.z = v.z; b.turn = wrap(v.h) / Q; break; } } hunt = null; break; } } return; } if ((shoreT -= dt) > 0) return; shoreT = 2.5; hunt = C.finds(land, A.at.x, A.at.z, 60, { ways: 8, most: 1, kept }); }
 
@@ -146,9 +160,9 @@ export async function make(G) {
       const to = spotAt(M.s, z), d = Math.hypot(to[0] - P.pos.x, to[1] - P.pos.z); let p = to; if (lx * M.s < 0.7 && d > 0.3) p = C.place(T, (Math.abs(lz) < Math.abs(end) - 0.15 && lx * M.s < 0.3 ? -M.s : M.s) * 1.2, end); if (p !== to && deep(p) > R.mateDeep) p = C.place(T, 0, end + back * 1.6);
       if (d < 0.07 && P.speed < 0.15) { if (Math.abs(wrap(T.h - P.heading)) < 0.14 && !P.turning?.on) { M.state = 'in'; M.t = 0; const q = spotAt(M.s, z); M.off = { p: [P.pos.x, P.pos.z], x: P.pos.x - q[0], z: P.pos.z - q[1], wear: 1 }; } else return { to: null, v: 0, face: T.h, look: null }; } else return { to: d > 0.05 ? p : null, v: Math.min(1.9, 0.25 + d * 1.4), face: T.h, look: d > 1 ? null : V3().set(T.x, A.y + 0.7, T.z) };
     }
-    if (M.state === 'in') { const v = clamp(M.t / (R.steps * 1.06)); M.off.wear = ease(M.t / 0.25); if (v > 0.3 && !M.rocked) { M.rocked = true; A.rollv += -M.s * 0.32; } steps(P, 1, v, M.s, M.off); if (v >= 1) { M.state = 'on'; M.take = 0; } return { to: null, v: 0, face: null, look: null }; }
-    if (M.state === 'on') { if ((A.state === 'out' && A.t > R.steps * 0.45) || A.state === 'wait') { const q = C.stepOut(land, T, z, free) || deepOut(z, A.hauled ? 1.1 : R.mateDeep); if (q) { M.state = 'out'; M.t = 0; M.s = q.s; M.off = { p: [q.x, q.z], x: 0, z: 0, wear: 1 }; } } if (A.state !== 'on') { M.p.state = 'rest'; } sit(P, 1, M.p, M.take); return { to: null, v: 0, face: null, look: null }; }
-    if (M.state === 'out') { const v = 1 - clamp(M.t / R.steps); M.off.wear = clamp(v / 0.08); steps(P, 1, v, M.s, M.off); set(paddles(A.b)[1], C.between(C.put(1), C.atRest(M.p.side), clamp((v - 0.9) / 0.1)), z); if (v <= 0) { undo(P); P.pos.set(M.off.p[0], isle.heightAt(...M.off.p), M.off.p[1]); P.drawnY = P.pos.y; P.moves.standNow = 0; M.state = 'off'; } return { to: null, v: 0, face: null, look: null }; }
+    if (M.state === 'in') { const v = clamp(M.t / (R.steps * 1.06)); M.off.wear = ease(M.t / 0.25); if (v > 0.4 && !M.rocked) { M.rocked = true; A.rollv += -M.s * 0.32; } treads(M, v, 0.7, z); steps(P, 1, v, M.s, M.off); if (v >= 1) { M.state = 'on'; M.take = 0; } return { to: null, v: 0, face: null, look: null }; }
+    if (M.state === 'on') { if ((A.state === 'out' && A.t > R.steps * 0.45) || A.state === 'wait') { const q = C.stepOut(land, T, z, free) || deepOut(z, A.hauled ? 1.1 : R.mateDeep); if (q) { M.state = 'out'; M.t = 0; M.trod = 0; M.s = q.s; M.off = { p: [q.x, q.z], x: 0, z: 0, wear: 1 }; } } if (A.state !== 'on') { M.p.state = 'rest'; } sit(P, 1, M.p, M.take); return { to: null, v: 0, face: null, look: null }; }
+    if (M.state === 'out') { const v = 1 - clamp(M.t / R.steps); grounds(M, v, P); M.off.wear = clamp(v / 0.08); steps(P, 1, v, M.s, M.off); set(paddles(A.b)[1], C.between(C.put(1), C.atRest(M.p.side), clamp((v - 0.9) / 0.1)), z); if (v <= 0) { undo(P); P.pos.set(M.off.p[0], isle.heightAt(...M.off.p), M.off.p[1]); P.drawnY = P.pos.y; P.moves.standNow = 0; M.state = 'off'; } return { to: null, v: 0, face: null, look: null }; }
     return { to: null, v: 0, face: Math.atan2(me.pos.x - P.pos.x, me.pos.z - P.pos.z), look: null };
   }
   // (the front bench over deeper water than yours: they get out all the same, up to the thighs; deeper than that, you pull it up first with them in it)
@@ -174,7 +188,7 @@ export async function make(G) {
       if (from) clear(); if (after && (after[0] -= dt) <= 0) { const id = after[1]; after = null; if (!A && !carry.S?.hand) carry.hold(id); } home(dt);
       if (A && A.state === 'wait') { const m = A.mate?.state; if (!m || m === 'off' || m === 'come' || (m === 'on' && A.t > (A.hauled ? 6 : 1.2)) || A.t > 9) haul(); }
       if (A && A.state === 'on') { if (A.take > 0) hold(me, carry.grip, 0, dt); } if (A?.mate?.state === 'on') hold(partner, mateGrip, 1, dt);
-      if (wake || (A && A.state === 'on')) { wake ||= makeWake(scene, () => WAKE.value); const T = A && A.state === 'on' ? A.at : null, lvl = T ? land.over(T.x, T.z) : 0; wake.step(dt, T && Math.abs(T.v) > 0.3 && A.lie.free > 0.5 ? T : null, lvl, clamp(Math.sin((sunOf(isle) - 6) / 12 * Math.PI) * 2.2) * (0.4 + 0.6 * (isle.weather?.open ?? 1))); }
+      if (wake || (A && A.state === 'on')) { wake ||= makeWake(scene, () => WAKE.value); const T = A && A.state === 'on' ? A.at : null, lvl = T ? land.over(T.x, T.z) : 0; drops?.step(dt); wake.step(dt, T && Math.abs(T.v) > 0.3 && A.lie.free > 0.5 ? T : null, lvl, clamp(Math.sin((sunOf(isle) - 6) / 12 * Math.PI) * 2.2) * (0.4 + 0.6 * (isle.weather?.open ?? 1))); }
       if (!A) { if (zoom !== 1) { zoom += (1 - zoom) * (1 - Math.exp(-dt * 2)); view.far = zoom; if (Math.abs(zoom - 1) < 0.01) { zoom = 1; view.far = 0; } } return; }
       // (what E does, when it can be done and you have slowed; nothing else is in the picture)
       const T = A.at; if ((A.bankT = (A.bankT || 0) - dt) <= 0) { A.bankT = 0.25; A.bank = A.state === 'on' && Math.abs(T.v) < 0.9 && A.t > 1 && !(A.mate && A.mate.state !== 'on') ? bank() : null; } const b = A.state === 'on' && !A.stops && !carry.open ? A.bank : null; gather.sign = b ? { key: input.touch ? 'Tap' : 'E', text: 'Get out', dull: false, up: 0, aside: 30, at: V3().set(b.x, isle.heightAt(b.x, b.z) + b.deep + 0.9, b.z) } : null;
