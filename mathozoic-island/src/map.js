@@ -16,7 +16,7 @@
 //     had: plain() of another day; 'before': a save from before the map was dark; null: a new game
 //     isle(): the island, or null while there is none     out(): are you out (or have you been)     asking(): is a question's card up     place: { x, z, r } the lab
 import { makeMap, signOf } from '../../labs/holo-ui/map.js?v=9';
-import { RULES } from './rules.js?v=9';
+import { RULES } from './rules.js?v=10';
 import { landSteps, marked, beasts, makeMarks, makeBeen, FADE } from './mapland.js?v=3';
 import { landAt } from '../../labs/holo-ui/maplogic.js?v=2';
 
@@ -100,7 +100,7 @@ export function makeIslandMap({ carry, input, canvas, renderer, view, me, partne
     unmark(id) { const q = own.get(id); if (q) q.gone = true; if (stays === id) stays = null; }, go(id) { stays = id && placeOf(id) ? id : null; }, get going() { return stays; }, get list() { return [...own].filter(([, q]) => !q.gone).map(([id, q]) => ({ id, x: q.tx, z: q.tz, kind: q.kind, name: q.name })); },
     get been() { return been; }, plain: () => (been ? been.plain() : had && had !== 'before' ? had : null),
     // (your partner is somebody else, or called something else, from now on)
-    named: (t) => M.name(1, t),
+    named: (t) => { name = t; M.name(1, t); },         // (kept: says(), above, writes it again with how far off they are)
     M, marks, show, you, beside: [0, 0], get open() { return M.open; }, get shown() { return M.shown; }, get land() { return land; }, size,
     // before you are walked: M
     before() { may = out(); if (!may) { if (M.open) show(false); return; } if (input.tap('KeyM')) show(true); },

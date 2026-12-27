@@ -43,9 +43,9 @@ export const RIDE = {
   // how far before it it looks for a way round a trunk: metres, and so many more for each metre a second
   looks: [1.5, 1.3],
   // your eyes behind it: so many metres farther back for each metre of it, and over
-  back: [2.6, 0.62], lift: 0.5,
+  back: [2.4, 0.42], tilt: 0.36,          // (and how far down they look from there as you get on, radians)
   // through your own eyes: how far down you look to begin with, radians: astride, and in a long-neck's seat
-  eyes: [-0.3, -0.08],
+  eyes: [-0.2, -0.08],
   // how you sit: how far forward (radians), so much more at a run; and how your body gives: for each metre its back lifts, at most so much, and the spring of your waist
   give: { sits: 0.1, runs: 0.12, lean: 1.6, most: 0.12, spring: 90, damp: 11 },
 };

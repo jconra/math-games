@@ -33,7 +33,7 @@ import * as THREE from 'three';
 import { SKY_GLSL } from './stormsky.js?v=1';
 import { makeStirs, MOST, STIR_GLSL } from './stir.js?v=2';
 import { makeSpray } from './spray.js?v=2';
-import { WET, WET_GLSL, RAIN_GLSL } from './wet.js?v=1';
+import { WET, WET_GLSL, RAIN_GLSL } from './wet.js?v=2';
 import { depthMap, topMap, freshAttributes, rippleTile, SEA_WATER, FRESH_WATER, BED, NEAR_LO, NEAR_HI, DEEPEST, SHORE, SLOPE, SLOPE2 } from './waterland.js?v=4';
 
 const TIER_NO = { potato: 0, normal: 1, gaming: 2 }, TIERS = ['potato', 'normal', 'gaming'], MIRROR = [128, 256, 512];

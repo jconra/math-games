@@ -11,7 +11,7 @@ import { chunkArrays, waterArrays, treesNear, grassSpots, forestCount, looks, CH
 import { MODELS, modelFor, drawScale, allModelNames, FLYERS, SWIMMERS, RIGS_AS_THEY_WERE } from '../models.js';
 import { SIZES } from '../../dino-models/sizes.js?v=2';
 import { DOING } from '../../ecosystem-rt/animals.js?v=38';
-import { SPECIES } from '../../ecosystem-rt/species.js?v=36';
+import { SPECIES } from '../../ecosystem-rt/species.js?v=37';
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));

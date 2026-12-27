@@ -6,10 +6,10 @@
 //   the stone pick is tied on, the iron one has its iron collar; the first water wheel is spokes and paddles, the sawn one has two rims and buckets
 import './held.js?v=1';
 import { BUILD, HELD, SWAY, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=5';
-import { TOOLS } from '../../labs/holo-ui/swing.js?v=1';
-import { SHADE } from '../../labs/holo-ui/inventory.js?v=8';
+import { TOOLS } from '../../labs/holo-ui/swing.js?v=2';
+import { SHADE } from '../../labs/holo-ui/inventory.js?v=9';
 import { ITEMS } from './goods.js?v=2';
-import { PIECES } from '../../labs/holo-ui/things.js?v=2';
+import { PIECES } from '../../labs/holo-ui/things.js?v=3';
 import * as THREE from 'three';
 
 Object.assign(SHADE, { rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', saddle: '#8fc4f0', bigsaddle: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', rifle: '#4a86d8', round: '#a8c8ff', gauss: '#70e0ff' });

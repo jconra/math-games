@@ -14,10 +14,10 @@
 //   W.lamp(name, { x, y, z, reach, colour })  a lamp the falling rain is seen in, the four nearest of them (a floodlight, a fire): reach metres, colour { r, g, b } as light; null: out
 //   W.ready                   a promise: the rain's programs are made (a rig waits for it)
 import * as THREE from 'three';
-import { DARK, THICK_NIGHT, makeWeatherRules, underClouds, gustAt, boltPath, makeDice, ss, KINDS } from './weatherrules.js?v=1';
-import { WET, STORM } from './wet.js?v=1';
-import { hazeShares, HAZE } from './air.js?v=2';
-import * as dials from './dials.js?v=5';
+import { DARK, THICK_NIGHT, makeWeatherRules, underClouds, gustAt, boltPath, makeDice, ss, KINDS } from './weatherrules.js?v=2';
+import { WET, STORM } from './wet.js?v=2';
+import { hazeShares, HAZE } from './air.js?v=3';
+import * as dials from './dials.js?v=6';
 export { KINDS };
 const FLASH = new THREE.Color(0.6, 0.76, 1.0), CLOUD = 850, ROOF_N = 96, ROOF_WIDE = 48;
 
@@ -33,7 +33,7 @@ export function makeWeather({ L, group, sky, renderer, camera, scene, heightAt, 
   }
   const off = dials.DIALS.rain ? dials.on('rain', (v) => { drops = v; work?.set(v); }) : () => {};
   // (the rain itself, asked for when there is a first cloud: its programs are made then, a good while before a drop falls)
-  function fetchRain() { return coming ||= import('./rainwork.js?v=1').then(async (m) => { const R = m.makeRainwork({ roof, heightAt, waterDepthAt, trunks }); R.set(drops); await R.ready(renderer, camera, scene); group.add(R.group); work = R; }).catch((e) => { onTrouble('The rain could not be drawn: ' + (e.message || e)); }); }
+  function fetchRain() { return coming ||= import('./rainwork.js?v=2').then(async (m) => { const R = m.makeRainwork({ roof, heightAt, waterDepthAt, trunks }); R.set(drops); await R.ready(renderer, camera, scene); group.add(R.group); work = R; }).catch((e) => { onTrouble('The rain could not be drawn: ' + (e.message || e)); }); }
   function struck(b) {
     const x = eye.x + b.x, z = eye.z + b.z, y = Math.max(L.sea, heightAt(x, z)), said = { x, z, km: b.km, secs: b.secs, near: b.near }, dice = makeDice(b.seed), high = CLOUD + 250 * dice();
     bolt.way.set(b.x, (b.near ? 0.45 : 0.3) * high + y - eye.y, b.z).normalize(); bolt.k = b.near ? 1 : 0.62 / (1 + (b.km / 3.2) ** 2); bolt.seen = b.near || dice() < 0.5;

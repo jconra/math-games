@@ -41,3 +41,4 @@ test('pushed one way through jungle it finds its own way round the trunks, a sma
     const q = { x: 0, z: 0, h: 2.5, v: 0 }; for (let i = 0; i < 40 * 60; i++) { const near = T.filter((t) => Math.hypot(t.x - q.x, t.z - q.z) < A.half + A.r + 6); steps(q, 1 / 60, { to: 0, push: 1 }, A, { can: all, shapes: near }); if (i % 20 === 0) for (const t of near) assert.ok(inside(t, q.x, q.z, A.r)[0] < 0.05, 'through a trunk'); } assert.ok(q.z > 30, `${A.kg} ${seed}: ${q.z}`);
   }
 });
+test('its pack is offered on its page only from where its board stays open', () => { const src = fs.readFileSync(new URL('../src/beastpack.js', import.meta.url), 'utf8'); assert.match(src, /reach: LOAD\.near/); assert.match(src, /nearIt = [^\n]*< LOAD\.near - 0\.2/); assert.match(src, /S\.acts\.push\([^\n]*nearIt\(id\)/); });

@@ -13,7 +13,7 @@ export const HOME = {
   // HOW IT IS LOOKED AT: the eye over the desk, metres; page: how far before it and how high the light stands, metres a point of it; low: how high one looks; fov: of the page, a slide, the crack; the second of each: a phone held upright
   view: { eye: 1.62, page: 1.25, high: 1.74, low: 1.56, s: 0.0021, sheet: [0.0019, 0.00172], fov: { page: [62, 70], slide: [58, 70], crack: [34, 58], way: [50, 74], tear: [22, 40], home: [60, 78] }, words: 2.2, secs: 0.9 },
   // the desk's own screens on it and on the two of you (labs/wormhole/onpeople.js SCREEN): how strong, how much more as it calls, and where: out from the desk's middle, to the right, up
-  glow: { k: 1.1, call: 0.7, at: [0.12, 0, 1.3] },
+  glow: { k: 2.6, call: 1.4, at: [0.12, 0, 1.3] },
   // the machine room's own door, on the side away from the control room
   door: { at: [0, -6], reach: 2.2, open: 0.5 },
   // an answer comes the next morning, from this hour on

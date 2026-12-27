@@ -20,19 +20,19 @@ import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { ITEMS, bestTool, swingsFor } from '../../labs/holo-ui/logic.js?v=7';
 import { makeAsk } from '../../labs/holo-ui/ask.js?v=4';
-import { besideOf, CUT, WAYS } from '../../labs/holo-ui/swing.js?v=1';
-import { piecesOf } from '../../labs/dino/boulders.js?v=6';
+import { besideOf, CUT, WAYS } from '../../labs/holo-ui/swing.js?v=2';
+import { piecesOf } from '../../labs/dino/boulders.js?v=7';
 import { shapes as stones } from '../../labs/dino/rock.js?v=3';
 import { inside, BODY } from '../../labs/dino/walk.js?v=4';
 import { TRUNK_SHARE } from '../../labs/dino/jungle.js?v=8';
 import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js?v=2';
-import { RULES } from './rules.js?v=9';
-import { GOES } from './carry.js?v=10';
-import { turnTo } from './people.js?v=8';
-import { heardTree, heardStone } from './sounds.js?v=10';
-import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, swingsWith, tooThick, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=9';
+import { RULES } from './rules.js?v=10';
+import { GOES } from './carry.js?v=11';
+import { turnTo } from './people.js?v=9';
+import { heardTree, heardStone } from './sounds.js?v=11';
+import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, swingsWith, tooThick, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=10';
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=3';
-import { standAt, contact } from './stand.js?v=1';
+import { standAt, contact } from './stand.js?v=2';
 import { makeBend } from './bend.js?v=1';
 import { makeArms } from './arms.js?v=1';
 
@@ -299,7 +299,9 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   const kept = () => [...paid].map(([id, p]) => ({ id, ...p, done: J && J.t.id === id ? J.done : p.done })).filter((q) => q.chops || q.swings || q.done > 0);
   const G = {
     math, ask, bend, front, begun: kept, sign: null, signPanel: null, felled, bites, before, update, mate, pressed, more: [], get held() { return held; }, get job() { return J; }, get near() { return near; }, get things() { return things.list; },
-    get busy() { return !!J || grip.busy || bend.on || !!wayOut || others(); }, get working() { return grip.busy; },
+    get busy() { return !!J || grip.busy || bend.on || !!wayOut || others(); },
+    // (busy with something the view from above has to wait for: being carried by one of your animals is not, it stands still with the island)
+    get tied() { return !!J || grip.busy || bend.on || !!wayOut || G.more.some((m) => m.busy && !m.lifted); }, get working() { return grip.busy; },
     // (1: your legs are laid on sloping ground by slope.js; 0: the axe's swing or the crouch has the feet on it already)
     get flat() { return G.more.some((m) => m.lifted) ? 0 : 1 - Math.max(grip.w || 0, bend.k); }, stands: standFor_, use() { if (ask.isOpen || J || bend.on || wayOut || others()) return true; return near ? begin(near) : false; }, letGo,
     lying: () => felled.filter((f) => f.n > 0).map((f) => { const p = f.lies ? f.lies.from : f.places ? [f.places[0].x, 0, f.places[0].z] : [f.t.x + 0.9, 0, f.t.z]; return { id: f.id2, n: f.n, x: +p[0].toFixed(2), z: +p[2].toFixed(2), turn: 0 }; }),
