@@ -25,7 +25,7 @@ import { landing } from './place.js?v=2';
 import { MEMORY, DIALS, TABLES, K, setDials, sceneOf } from './quality.js?v=10';
 import { makeOpening, TIMES } from './opening.js?v=2';
 import { makeMeeting, turnsTo, LATE, TALK, LEAD } from './meeting.js?v=2';
-import { roundOff, makeWay, makeGuide, makeArrive } from './guide.js?v=2';
+import { roundOff, makeWay, makeGuide, makeArrive, makeWayRound } from './guide.js?v=2';
 import { makeFollow } from './follow.js?v=4';
 import { makeComes } from './comes.js?v=1';
 import { within, clearOfDoor, makeWatcher, makeStepIn, makeInside, makeAfterYou, through, INSIDE } from './control.js?v=4';
@@ -46,7 +46,7 @@ import { openSave, makeSaver } from './save.js?v=5';
 import { makeGather } from './gather.js?v=14';
 import { STAGE, MELT } from './stage.js?v=2';
 // (who the two of you are, and up from the table: the start menu's)
-import { CAST, other } from './cast.js?v=2'; import { wayFrom, narrow } from './chairs.js?v=1'; import { makeRising } from './rising.js?v=1';
+import { CAST, other } from './cast.js?v=2'; import { wayFrom, narrow, aroundTable } from './chairs.js?v=1'; import { makeRising } from './rising.js?v=1';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), canvas = $('c'), HOLD = Q.has('hold'), clamp = THREE.MathUtils.clamp;
 const TRY = Q.has('at') && !Q.has('save'), SAVE = openSave({ rules: RULES, fresh: Q.has('new') || Q.has('at'), you: Q.get('you') }), BACK = SAVE.island, LANDED = landing(Q.has('place') ? +Q.get('place') : BACK ? BACK.place : Q.has('at') || HOLD ? 0 : null) /* (a new game: anywhere; a rig's: the first) */, words = (t) => { t = t.replace(/…$/, ''); if ($('waitwords').textContent !== t) $('waitwords').textContent = t; };
@@ -123,6 +123,14 @@ const beside = places.window.beside.map((q) => { const [x, z] = planOf(q); retur
 // (the same, worked out a few thousandths of a second at a time: with you in the doorway there may be none, and that takes long to find out)
 const seekTo = (a, b, clearOf, off) => { const y = places.window.at.y, P = walls.plan(new THREE.Vector3(a[0], y, a[1]), new THREE.Vector3(b[0], y, b[1]), { most: 2000, avoid: (x, z) => Math.hypot(x - clearOf[0], z - clearOf[1]) < off }); return { step: (ms) => P.step(ms), get way() { return P.way && !P.way.short ? P.way.map(flat) : null; } }; };
 const arrive = makeArrive({ spots: [...beside, flat(P3([0.05, 0, 8.35])), flat(byDoor)], path: wayTo, there: (p) => clearOfDoor(planOf({ x: p[0], y: 0, z: p[1] })) }), watcher = makeWatcher(), stepIn = makeStepIn(), comes = makeComes({ follow: after, clear: (ax, az, bx, bz) => ways.clear(ax, az, bx, bz, floorOf(ax, az)) }), inside = makeInside({ spots: [...byDoors, ...beside], path: seekTo }), toDoor = makeInside({ spots: byDoors, path: seekTo, passes: [INSIDE.clear], keeps: true });
+// (TO YOUR PARTNER, WHATEVER STANDS BETWEEN: the table with its chairs is one smooth shape to walk along (chairs.js, stops.js W.round), and pushed on toward them while something
+// holds you up you are walked round it: guide.js makeWayRound)
+ways.round = aroundTable(places.seats.map((s) => ({ at: planOf(s.at), heading: s.heading - LANDED.heading }))).map(([x, z]) => flat(P3([x, 0, z])));
+const wayRound = makeWayRound({ plan: (a, b) => { const y = places.window.at.y, P = walls.plan(new THREE.Vector3(a[0], y, a[1]), new THREE.Vector3(b[0], y, b[1]), { most: 2000 }); return { step: (ms) => P.step(ms), get way() { return P.way ? P.way.map(flat) : null; } }; } });
+function roundTo(dt, move) {
+  if (opening.step !== 'follow' || up('me') || !(move.mag > 0.3)) { wayRound.forget(); return null; } const a = view.yaw, s = Math.sin(a), c = Math.cos(a), l = Math.hypot(move.x, move.y) || 1, p = flat(me.pos), q = flat(partner.pos), y = me.pos.y;
+  return wayRound.step(dt, { p, to: q, wish: [(s * move.y - c * move.x) / l, (c * move.y + s * move.x) / l], goal: guide.done ? q : way.at(Math.max(way.along(...p), way.along(...q))), clear: (m, n) => ways.clear(...m, ...n, y) });
+}
 const roomLight = lab.sets.rooms.solid.envMap, shades = new Map(people.all.map((c) => [c, makeShade(c, lab.lit)])); for (const c of people.all) shine(c, roomLight);
 const meeting = makeMeeting({ lineSecs: (n) => sounds.secs(n) }), opening = makeOpening({ talkSecs: Q.has('quick') ? 1 : meeting.secs, lead: LEAD }), feet = makeFeet({ play: sounds.step });
 
@@ -280,7 +288,7 @@ function step(dt, ext = null) {
   if (view.own && !gather.busy && !hands.on && !stepIn.to && !(move.mag > 0.08)) me.heading = turnTo(me.heading, view.yaw, 7 * dt);
   // (stopped in the control room's doorway: the last two steps in are taken for you, control.js)
   const goIn = stepIn.step(dt, { p: planOf(me.pos), moving: move.mag > 0.08, wanted: opening.step === 'follow' && arrive.done && !here });
-  carry.before(dt, lab.S.after && opening.after('door') && !held);
+  carry.before(dt, lab.S.after && opening.after('door') && !held); const led = roundTo(dt, move); if (led) { go.move = { x: 0, y: 1, mag: move.mag }; go.yaw = Math.atan2(led[0], led[1]); }
   if (up('me')) { if (covered) RISE.me.sit(dt, { look: null, do: null }); else RISE.me.up(dt, { look: whoAt('s1') || whoAt('partner'), others }); } else if (hands.on) atDoor(dt, move); else if (goIn) people.walk(dt, me, flat(P3([goIn[0], 0, goIn[1]])), 1.25, { others }); else { if (me.held) { me.held = false; me.moves.hold = null; } if (go.face != null) people.walk(dt, me, null, 0, { face: go.face, others }); else { if (me.turning?.on) { if (go.move.mag > 0.08) people.turnOff(me); else people.turnOn(dt, me, me.heading); } people.letGo(dt, me); me.update(dt, { move: carry.push(go.move), run: go.run, yaw: go.yaw, others, ...carry.gait(go.run), ...(go.clip ? { clip: go.clip, clipSpeed: go.clipSpeed } : null) }); people.pace(me); } } walked += me.speed * dt; if (!up('me')) people.heed(me, null);
   if (opening.step === 'talk') { talk(dt); } else if (people.seated.length) talk(dt);
   partnerStep(dt);
