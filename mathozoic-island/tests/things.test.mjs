@@ -40,6 +40,13 @@ test('the view from above is wanted: every part puts away what it has open, says
   const S = makeSystems({ oops() {} }, [['bad', async () => bad], ['desk', async () => desk], ['plain', async () => plain]]); assert.equal(S.aside(), false); assert.equal(S.holds, false);
   try { await S.load(); assert.equal(S.busy, true); assert.equal(S.aside(), true); assert.equal(S.busy, false); assert.equal(S.aside(), false); assert.deepEqual(S.on, ['desk', 'plain']); assert.equal(S.holds, false); home = true; assert.equal(S.holds, true); } finally { console.error = was; }
 });
+test('a part whose own number has the name of something that is called (the partner\'s "above": who outranks whom) says so at once, and goes on', async () => {
+  const said = [], was = console.error; console.error = (t) => said.push(String(t)); let steps = 0;
+  try {
+    const S = makeSystems({ oops() {} }, [['orders', async () => ({ make: async () => ({ above: 1, step() { steps++; } }) })], ['good', async () => ({ make: async () => ({ above() { steps += 10; }, plain: () => 3 }) })]]);
+    await S.load(); assert.equal(said.length, 1); assert.match(said[0], /"orders" has a "above"/); S.above(0.1); S.step(0.1); assert.deepEqual(S.on, ['orders', 'good']); assert.equal(steps, 11); assert.equal(S.plain().good, 3); assert.equal(said.length, 1);
+  } finally { console.error = was; }
+});
 test('the list of systems: each once, and the settings page last (Escape is everybody else\'s first)', () => {
   const names = LIST.map(([n]) => n); assert.equal(new Set(names).size, names.length, names.join(' ')); assert.equal(names.at(-1), 'settings', 'after a merge: move the line of the settings page to the end of LIST');
 });
