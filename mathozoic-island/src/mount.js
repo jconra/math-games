@@ -151,7 +151,7 @@ export function makeMount(G, S) {
   function walkTo(dt, o) {
     seatAt(p0); const L = R.plan, s = L.side, [lx, lz] = local(me.pos.x, me.pos.z), clear = Math.abs(L.spot[0]) - 0.12, d = Math.hypot(L.to[0] - me.pos.x, L.to[1] - me.pos.z), [tx, tz] = lx * s >= clear || Math.abs(lz - L.spot[1]) < 0.3 ? L.to : world(s * (Math.abs(L.spot[0]) + 0.2), lz), dx = tx - me.pos.x, dz = tz - me.pos.z;
     if (d < 0.14 || (R.t > 3.5 && d < 0.8)) { R.state = 'up'; R.t = 0; R.from = { x: me.pos.x - L.to[0] + (L.to[0] - world(...L.spot)[0]), z: me.pos.z - L.to[1] + (L.to[1] - world(...L.spot)[1]), h: me.heading }; return climb(0, o); }
-    if (R.t > 5) { leave(); carry.word('No way to its side'); return null; }
+    if (R.t > Math.max(5, R.A.long)) /* (from the nose of the longest it is ten steps) */ { leave(); carry.word('No way to its side'); return null; }
     return { ...o, move: { x: 0, y: 1, mag: clamp(0.22 + Math.hypot(dx, dz) * 0.4, 0.22, 0.7) }, run: false, yaw: Math.atan2(dx, dz) };
   }
   // up into the saddle, or down from it (getup.js): made on the ground beside it, and the more of you is on its back the more you go with it
