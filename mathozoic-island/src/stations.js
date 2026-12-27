@@ -30,7 +30,7 @@ import { makePlacing } from './placing.js?v=2';
 import { makeStation } from './station.js?v=2';
 import { joinWorks } from './works.js?v=2';
 import { joinCrates } from './crates.js?v=2';
-import { KINDS } from './kinds.js?v=1';
+import { KINDS } from './kinds.js?v=2';
 import { joinTrough } from './trough.js?v=1';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), sum = (o) => Object.values(o).reduce((s, n) => s + n, 0), NONE = { x: 0, y: 0, mag: 0 }, CLEAR = 0.62, LANDS = { wood: 'log set', board: 'log set', stick: 'log set', stone: 'stone laid', rock: 'stone laid', rope: 'vine wound', vine: 'vine wound' };

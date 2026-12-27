@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { sownUp } from './gather.js?v=4';
 import { on } from './dials.js?v=6';
-import { hash01 } from './driver.js?v=7';
+import { hash01 } from './driver.js?v=8';
 import { Batch } from './felled.js?v=9';
 import { TREE, FRUIT } from './planted.js?v=1';
 

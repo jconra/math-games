@@ -23,12 +23,14 @@ import { levelHere } from '../../mathwood-valley/src/levels/model.js';
 export const LIST = [
   ['weather', () => import('./weather.js?v=2')],          // (rain, thunderstorms, and what of them is heard)
   ['stations', () => import('./stations.js?v=2')],
+  ['orders', () => import('./orders.js?v=1')],          // (your partner, asked for help)
   ['ore', () => import('./ore.js?v=2')],
   ['tame', () => import('./tame.js?v=2')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
   ['power', () => import('./power.js?v=2')],
   ['farm', () => import('./farm.js?v=1')],          // berry bushes and fruit trees you plant, and the fruit picked
   ['miner', () => import('./miner.js?v=1')],          // the robot miner at a place where ore is dug
   ['home', () => import('./home.js?v=2')],                 // the radio desk, the message home, the way there and back
+  ['danger', () => import('./danger.js?v=1')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
   ['settings', () => import('./setpage.js?v=1')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
 ];
 
