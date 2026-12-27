@@ -198,6 +198,20 @@ the rock, the lumps that fall out of the seam (`hop.js`) and go up the beam once
 - Something else that digs (a machine) calls `isle.dig(id, n)` and throws its own lumps
 
 `__game.systems.of.ore` in the console: `sites()`, `found`.
+
+## Fishing
+
+By the bank of any river, lake or sea that has fish, three to six of them hang and turn under the surface (`shoal.js`), off as you run or splash in, back as you stand still. How many there are is the
+island's own (`labs/dino/README.md`, "Fish"): what you take is out of that very water and grows again there; the island's animals are always left half (`KEEP`), and then the sign says "No more fish here for now".
+With a spear it says "Fish here"; without one what a spear wants. E: you walk to the water's edge, the question (or the ring) comes up, one fish comes to the point, and the thrust is WEAPONS' own (`wield.js`,
+lent by `weapons.js` `lend`). The splash and the fish on the point are the frame the spear is longest (`W.on('reach')`); from that frame it is out of the water and yours, also if the page is shut then.
+
+- `fish.js` the part; `shoal.js` where one stands (`bankAt`) and how they swim (`makeShoal`), `fishsum.js` the questions, `fishpics.js` their pictures in the Help: all but the first need no page
+- Every number is in `rules_fish.js`, stand-ins; a fish weighs 2.5 lb and feeds 25 (`rules_things.js`): ten for a pound, as the questions say
+- On Friendly the spear is called a fishing spear, and fish are all it is for: `weapons.js` aims nothing there
+- The dial `fishSeen` (`quality.js`): three, four or six are seen
+- For trying: `?give=spear:1`, `?fishkind=count|come|go|feeds|want|weigh|pounds|rate|reach` a question of that kind. `__game.systems.of.fish` in the console: `bank`, `left`, `shoal`, `job`
+
 ## Animals that trust you
 
 A plant eater is fed from your hand till it trusts you; then it is yours for good. The rules are the simulation's and the island's (`labs/dino/README.md`, "Taming"); every number of the game's own

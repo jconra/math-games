@@ -18,7 +18,7 @@ import './fishpics.js?v=1';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (u) => { u = clamp(u); return u * u * (3 - 2 * u); }, NONE = { x: 0, y: 0, mag: 0 }, FULL = 'Full: drop something first';
 // (how far the point goes from where it is held ready to where it is at the end of the thrust: along the aim, up from it, to the left of it; measured on both bodies)
-const GOES = { on: 0.6, up: 0.1, left: 0.08 }, TURN = -0.42, REST = 1.2;
+const GOES = { on: 0.6, up: 0.1, left: 0.08 }, TURN = -0.42, REST = 1.2, STEEP = -1.2;          // (steeper than anything else is aimed: a bank is above its water)
 
 export async function make(G) {
   const { scene, camera, input, me, partner, view, carry, gather, sounds, isle, floor } = G, had = G.had && typeof G.had === 'object' ? G.had : {}, V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q4 = new THREE.Quaternion(), group = new THREE.Group(); group.name = 'fish'; scene.add(group);
@@ -98,7 +98,7 @@ export async function make(G) {
         return { ...out, move: NONE, run: false, yaw: me.heading, clip: STAND };
       }
       // held ready over the water in both hands, its point where the thrust will bring it to the right depth; the fish nearest comes there
-      const want = J.state === 'lift' ? 0.42 : J.aim ?? -0.62; J.pitch += (want - J.pitch) * (1 - Math.exp(-dt * (J.state === 'lift' ? 5.5 : 7))); W.way = J.state === 'down' ? null : 'thrust'; W.look(J.yaw, J.pitch); me.heading = wrap(me.heading + wrap(J.yaw + TURN * ease(W.k * 1.3) - me.heading) * (1 - Math.exp(-dt * 8))); W.step(dt);
+      const want = J.state === 'lift' ? 0.42 : J.aim ?? -0.62; J.pitch += (want - J.pitch) * (1 - Math.exp(-dt * (J.state === 'lift' ? 5.5 : 7))); W.way = J.state === 'down' ? null : 'thrust'; W.look(J.yaw, J.pitch); W.aim.pitch = J.pitch; me.heading = wrap(me.heading + wrap(J.yaw + TURN * ease(W.k * 1.3) - me.heading) * (1 - Math.exp(-dt * 8))); W.step(dt);
       return { ...out, move: NONE, run: false, yaw: me.heading, clip: STAND, face: null };
     },
     mate() {
@@ -113,7 +113,7 @@ export async function make(G) {
   function work(dt) {
     if (!J) return; last = J; if (J.state === 'come') { if (!J.q) hold(dt); return; } const b = J.b;
     if (J.state === 'ready') {
-      if (W.k > 0.75 && !W.act) { const g = ahead(V); J.guess = g.toArray(); const err = b.level - R.under - g.y; J.aim = clamp((J.aim ?? -0.62) + err * Math.min(1, dt * 3.2), -0.9, -0.2); if (depthAt(g.x, g.z) > 0.2) shoal.point = [g.x, g.z]; J.set = Math.abs(err) < 0.05 ? (J.set || 0) + dt : 0; } shoal.call(); if (!J.q) hold(dt);
+      if (W.k > 0.75 && !W.act) { const g = ahead(V); J.guess = g.toArray(); const err = b.level - R.under - g.y; J.aim = clamp((J.aim ?? -0.62) + err * Math.min(1, dt * 3.2), STEEP, -0.2); if (depthAt(g.x, g.z) > 0.2) shoal.point = [g.x, g.z]; J.set = Math.abs(err) < 0.05 || J.aim <= STEEP && g.y < b.level - 0.03 || J.t > 6 ? (J.set || 0) + dt : 0; } shoal.call(); if (!J.q) hold(dt);
       if (!J) return; J.wait = J.ok && J.full !== false ? (J.wait || 0) + dt : 0; if (J.ok && J.full !== false && W.steady && J.set > 0.12 && (shoal.there || J.wait > 5)) { if (!shoal.called) { letGo(); return; } if (W.thrust()) { J.state = 'thrust'; J.t = 0; quiet(); if (!J.q) { gather.ask.ringOff(); } } }
       return;
     }

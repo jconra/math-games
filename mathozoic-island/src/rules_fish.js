@@ -5,7 +5,7 @@ export const FISH = {
   use: 2.3,                      // how near you must be to where one stands to fish, metres
   out: 1.3,                      // how far out from your feet the spear goes into the water, metres
   deep: { least: 0.26, feet: 0.14 },     // water a fish can be in; and how deep you stand in it yourself at the most, metres
-  high: 0.6,                     // a bank higher over the water than this is too high to reach down from
+  high: 0.3,                     // a bank higher over the water than this is too high to reach down from
   under: 0.17,                   // how far under the surface the one lies that the spear goes to
   runs: 2.4, wades: 0.35,        // walking faster than this near them, or through water faster than that, and they are off
   off: [2.2, 4.5],               // seconds of quiet till each comes back, one sooner and one later
