@@ -30,7 +30,7 @@ export const FIRST = { man: 'sam', woman: 'mara' };
 export const other = (body) => (body === 'man' ? 'woman' : 'man');
 
 // (a head whose skin as made is not one a person has: the captain's was painted as pink as a sunburn. The colour it wears here when no other is picked, its hands with it)
-export const SKIN_OF = { captain: '#d09c89' };
+export const SKIN_OF = { captain: '#d09f86' };
 export function recipeOf(id, look = {}, R = RULES.who) {
   const C = CAST[id], tone = R.tones[look?.tone], head = look?.head || C.head, own = SKIN_OF[head]; return { suit: C.suit, head, hair: look?.hair || C.hair, colours: { ...C.colours, ...(own ? { ownSkin: own } : {}), ...(tone ? { skin: tone } : {}) } };
 }
