@@ -398,7 +398,7 @@ sills, posts or stones that reach down to the slope (`labs/dino/built.js` `isle.
 - `way.js` which building comes when (`WAY`: a new kind needs its place in it), and which are bright on the Build page: what is made of things this island has already given you (`S.got()`), or of what can
   be made of them; the others stand behind, dim, and say what they wait for
 - `stores.js` `S.stores.have(id, at)`, `.take({ id: n }, at)`, `.put(id, n, at)`: yours first, then the crates that count at `at` (inside the same fence; with none, within 25 m). `S.spend(of, at)` takes and shows it
-- `crates.js` 200 lb each; E opens one, E again puts all in, Esc or its x shuts it. `cratepage.js` its page, before your eyes and as large as the pack's (an animal's pack too). `station.js` the page every station shares, `batch.js` its sums, `stationsum.js` the questions; `works.js` the bench, the smelter, the still, the lab's fabricator
+- `crates.js` 200 lb each; E opens one, E again puts all in, Esc or its x shuts it. `cratepage.js` its page, before your eyes and as large as the pack's (an animal's pack too). `station.js` the page every station shares (beside you; on a phone on its side before your eyes, `spot.js` `stationOf`), `batch.js` its sums, `stationsum.js` the questions; `works.js` the bench, the smelter, the still, the lab's fabricator
 
 ### P, and what is open just then
 
