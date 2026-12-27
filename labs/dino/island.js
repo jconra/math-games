@@ -53,7 +53,7 @@ import { makeBuilt } from './built.js?v=2';
 import { makePlanted } from './planted.js?v=1';
 import { makePlantedWork } from './plantedwork.js?v=1';
 import { touches } from './footprint.js?v=1';
-import { makeTaming } from './taming.js?v=3';
+import { makeTaming } from './taming.js?v=4';
 import { makeMinding } from './minding.js?v=1';
 import { makeFishing } from './fishing.js?v=1';
 import { makeEyes, moonOn } from './eyes.js?v=1';
@@ -669,7 +669,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     pass(hours, v = 500) { const to = Math.round(st.tick + hours / 24 * TPD); st.want = 1; post({ type: 'speed', v, to }); return to; }, get tick() { return st.tick; },
     sound, get ready() { return !!(models && flats && plants && st.buf && until === null); },
     // (for the lab's page and the rigs)
-    run, post, st, land, sky, seaLook, crowd, bodies, tierOf, drawn, counts, young, nowDoing, swimmers, simNow, at, adultLen, get plants() { return plants; }, get felled() { return felled; }, get berries() { return berries; }, get boulders() { return boulders; }, get fencing() { return fencing; }, get taming() { return taming; }, get nesting() { return nesting; }, get models() { return models; }, get flats() { return flats; }, get settings() { return S; }, get stats() { return stats; }, get landTris() { return landTris; }, get plantStats() { return pStats; }, get engine() { return engineHere; }, get herd() { return herd; }, get pose() { return lastPose; }, set fixedHour(v) { fixedHour = v; },
+    run, post, st, land, sky, seaLook, crowd, bodies, tierOf, drawn, counts, young, nowDoing, swimmers, simNow, at, adultLen, get plants() { return plants; }, get felled() { return felled; }, get berries() { return berries; }, get boulders() { return boulders; }, get fencing() { return fencing; }, get taming() { return taming; }, get nesting() { return nesting; }, get models() { return models; }, clipsOf /* (a model's clips: seconds, and metres a second of its walk and run as made, for each metre of size) */, get flats() { return flats; }, get settings() { return S; }, get stats() { return stats; }, get landTris() { return landTris; }, get plantStats() { return pStats; }, get engine() { return engineHere; }, get herd() { return herd; }, get pose() { return lastPose; }, set fixedHour(v) { fixedHour = v; },
     // (films: the run and the drawing stepped together. film(on); before each frame filmStep(dt); skip(secs) of the run)
     get filming() { return filmT != null; },
     film(on) { if (on) { filmT = simNow() + FILM_LAG; post({ type: 'pause', on: true }); } else filmT = null; },

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { Panel } from '../../labs/holo-ui/holo.js?v=5';
 import { drawFrame, drawButton, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
-import { sheetAt } from './jobrules.js?v=2';
+import { sheetAt } from './jobrules.js?v=3';
 import './goodslook.js?v=4';
 
 const CELL = 92, HIGH = 90, GAP = 6, SIDE = 14, FOOT = 12, TAU = Math.PI * 2;

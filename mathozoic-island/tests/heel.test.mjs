@@ -1,6 +1,6 @@
 // A baby at your heels (src/heel.js): beside you walking and running, never in your legs nor through a trunk, never far behind, out of the way of one who walks at it; it runs in bursts, lies down when you stand long, and stays when told.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { makeHeel, HEEL } from '../src/heel.js?v=1'; import { inside } from '../../labs/dino/walk.js?v=5';
+import { makeHeel, HEEL, DOOR, atLab, doorSpot } from '../src/heel.js?v=2'; import { inside } from '../../labs/dino/walk.js?v=5';
 const dice = (s = 1) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; }, DT = 1 / 60;
 function go(H, you, secs, each = () => {}, more = {}) { for (let t = 0; t < secs; t += DT) { each(t); you.x += Math.sin(you.heading) * you.speed * DT; you.z += Math.cos(you.heading) * you.speed * DT; const q = H.step(DT, { you, people: [you, ...(more.people || [])], shapes: more.shapes || [], stay: more.stay, call: more.call }); more.seen?.(q, t); } }
 
@@ -21,4 +21,17 @@ test('its speed is what it covers, so that its feet do not slide', () => { const
 test('set down right before your feet it moves off to its own distance bit by bit, not in one frame', () => {
   const H = makeHeel({ x: 0, z: 0.36, size: { long: 0.5, wide: 0.18 }, rand: () => 0.5 }), you = { x: 0, z: 0, heading: 0, speed: 0 }; H.leap(0, 0.36, 1.5); let x = 0, z = 0.36, most = 0, d = 0; for (let i = 0; i < 90; i++) { const o = H.step(1 / 30, { you }); most = Math.max(most, Math.hypot(o.x - x, o.z - z)); x = o.x; z = o.z; d = Math.hypot(x, z); }
   assert.ok(most < 0.05, 'a step of ' + most); assert.ok(d > HEEL.legs, 'still at ' + d);
+});
+test('it does not come into the lab: it waits beside the door, two of them on either side, lies down there, and is at your heels again as you come out', () => {
+  for (const turn of [0, 2.07, -1.3]) for (const [long, wide] of [[0.5, 0.15], [2.2, 0.8]]) for (const n of [0, 1]) {
+    const lab = { x: 40, z: -7, r: 12.5, out: [Math.sin(turn), Math.cos(turn)] }, on = (r, s = 0) => ({ x: lab.x + lab.out[0] * r + lab.out[1] * s, z: lab.z + lab.out[1] * r - lab.out[0] * s }), wall = { x: lab.x, z: lab.z, r: lab.r }, H = makeHeel({ ...on(18, 1), size: { long, wide }, rand: dice(5 + n) }), you = { ...on(17), heading: turn + Math.PI, speed: 1.6 }; let q = null, least = 99, lay = false;
+    const step = (secs) => { for (let t = 0; t < secs; t += DT) { you.x += Math.sin(you.heading) * you.speed * DT; you.z += Math.cos(you.heading) * you.speed * DT; const waits = atLab(lab, you); q = H.step(DT, { you: waits ? doorSpot(lab, n) : you, people: [you], shapes: [wall], waits }); least = Math.min(least, Math.hypot(q.x - lab.x, q.z - lab.z)); lay ||= waits && q.mood === 'rest'; } };
+    step(8); you.speed = 0; step(45); const w = doorSpot(lab, n), side = Math.abs((q.x - lab.x) * lab.out[1] - (q.z - lab.z) * lab.out[0]); assert.ok(atLab(lab, you)); assert.ok(least >= lab.r, `in the lab: ${least}`); assert.ok(Math.hypot(q.x - w.x, q.z - w.z) < 0.6, 'at its place'); assert.ok(lay, 'lies down there'); assert.ok(side > 0.9, 'not in the way of the door: ' + side);
+    you.heading = turn; you.speed = 1.6; step(9); assert.ok(!atLab(lab, you) && Math.hypot(q.x - you.x, q.z - you.z) < 3.2, 'comes with you again');
+  }
+  const lab = { x: 0, z: 0, r: 12.5, out: [0, 1] }, a = doorSpot(lab, 0), b = doorSpot(lab, 1); assert.ok(a.x > DOOR.side - 0.01 && b.x < -DOOR.side + 0.01 && !atLab(lab, a));
+});
+test('held on a spot, or going to and fro before a wall, it says that it makes nothing, however much it wants to come; free, it makes its way', () => {
+  for (const [how, bar] of [['held', (a, b) => [a, b]], ['to and fro', (() => { let n = 0; return (a, b) => [a + (n++ % 2 ? 0.06 : -0.06), b]; })()]]) { const H = makeHeel({ x: 0, z: 0, rand: dice(4) }), you = { x: 0, z: 9, heading: 0, speed: 0 }; for (let t = 0; t < 4; t += DT) H.step(DT, { you, people: [you], bar }); assert.ok(H.at.going && H.at.v > 1, how + ': it wants to come'); assert.ok(H.at.made < 0.3, how + ': ' + H.at.made); }
+  const H = makeHeel({ x: 0, z: 0, rand: dice(4) }), you = { x: 0, z: 9, heading: 0, speed: 4 }; go(H, you, 4); assert.ok(H.at.made > 2, 'free: ' + H.at.made); H.leap(5, 5); assert.ok(H.at.made > 1, 'set down elsewhere it begins anew');
 });

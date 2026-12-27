@@ -2,7 +2,7 @@
 // a bowl of its lid under its two lamps, which are on while it has power. Its page of light: the egg as a figure turning, its kind, how warm it is, the days to go; and, till it is chosen, warmer or cooler: a girl or a boy.
 //   const I = makeIncubator(G, S, E)      S: stations.js; E: { put(b): the egg you carry goes in; turn(b); look(b); arms(): do you carry one; mesh(kind): an egg to draw; busy(): your hands are at something; at(b): one is hatching in it }
 //   I.kind    for stations.js kind()      I.eggOf(b)   b.data.egg: { kind, form, sex: null | 1 (a girl) | 0, warm (°F now), gone (days in it, warm), turned (the day it was last turned), asked, token }
-//   I.bowl(b, v)   where the egg's middle lies, in the world      I.front(b)   where you stand at it      I.page      I.showEgg(b, on)   the egg drawn in its bowl, or not (hatch.js has it then)
+//   I.bowl(b, v)   where the egg's middle lies, in the world      I.front(b)   where you stand at it; I.ahead(b): the way its own front looks      I.page      I.showEgg(b, on)   the egg drawn in its bowl, or not (hatch.js has it then)
 // Without power it only waits, a little cooler: nothing is ever lost.
 import * as THREE from 'three';
 import { Maker } from '../../labs/holo-ui/items.js?v=5';
@@ -11,10 +11,10 @@ import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { wireOf } from '../../labs/holo-ui/figure.js?v=3';
 import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
 import { file, real, plank, round } from './kinds.js?v=2';
-import { makePage } from './lightpage.js?v=2';
-import { lieOf, likes, left, warmNow, daysWord, kept } from './eggtime.js?v=1';
+import { makePage } from './lightpage.js?v=3';
+import { lieOf, likes, left, warmNow, daysWord, kept } from './eggtime.js?v=2';
 import { inside } from '../../labs/dino/walk.js?v=5';
-import { INCUBATOR as R, EGG } from './rules_eggs.js?v=1';
+import { INCUBATOR as R, EGG } from './rules_eggs.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 export function makeIncubator(G, S, E) {
@@ -36,6 +36,7 @@ export function makeIncubator(G, S, E) {
     const was = fronts.get(b.id); if (was && (was.at > performance.now() - 3000 || Math.hypot(b.x - me.pos.x, b.z - me.pos.z) < 2.6)) return was; const L = G.ways.near(b.x, b.z).filter((s) => !s.low && Math.hypot(s.x - b.x, s.z - b.z) > 0.75), e = b.to(R.bowl[0], 0, R.bowl[2], V3(0, 0, 0)); let got = null;
     for (const [u, w] of SPOTS) { const p = b.to(u, 0, w, V3(0, 0, 0)), q = { x: p.x, z: p.z, heading: Math.atan2(e.x - p.x, e.z - p.z), at: performance.now() }; got ||= q; if (!L.some((s) => inside(s, q.x, q.z, 0.36)[0] > 0)) { got = q; break; } } fronts.set(b.id, got); return got;
   }
+  const ahead = (b) => { const a = b.to(0, 0, 0, V3(0, 0, 0)).clone(), q = b.to(0, 0, 1, V3(0, 0, 0)); return Math.atan2(q.x - a.x, q.z - a.z); };          // (the way its own front looks)
   function dress(b) { const o = bits(b), e = eggOf(b); if (!o) return; if (o.egg && (!e || o.of !== e.kind || o.hid)) { o.egg.removeFromParent(); o.egg = null; } if (e && !o.egg && !o.hid) { const q = isle.nests.egg(e.kind), n = new THREE.Mesh(q.geometry, q.material.clone()); n.castShadow = n.receiveShadow = true; const p = bowl(b, v), a = b.obj.worldToLocal(p.clone()); n.position.copy(a); n.rotation.set(lieOf(e.kind), 0, 0, 'YXZ'); n.rotation.y = e.roll || 0; b.obj.add(n); o.egg = n; o.of = e.kind; } }
   const power = (b) => S.powered(b);
 
@@ -55,7 +56,7 @@ export function makeIncubator(G, S, E) {
   });
 
   return {
-    eggOf, bowl, front, page, power, bits, dress, showEgg(b, on) { const o = bits(b); if (o) { o.hid = !on; dress(b); } }, look(b) { at = b; page.show(true); }, get at() { return at; },
+    eggOf, bowl, front, ahead, page, power, bits, dress, showEgg(b, on) { const o = bits(b); if (o) { o.hid = !on; dress(b); } }, look(b) { at = b; page.show(true); }, get at() { return at; },
     kind: {
       tall: 1.25, load, model, reach: 1.5, at: (b) => dress(b), empty: (b) => (eggOf(b) || E.at(b) ? 'There is an egg in it' : null),
       sign(b, Q) {

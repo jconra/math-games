@@ -6,9 +6,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BUILDINGS } from './rules_things.js?v=4';
-import { BALLISTA as R, AIM } from './rules_weapons.js?v=1';
-import { angleFor, aimedAt } from './flight.js?v=1';
-import { tableOf } from './aimsum.js?v=1';
+import { BALLISTA as R, AIM } from './rules_weapons.js?v=2';
+import { angleFor, aimedAt } from './flight.js?v=2';
+import { tableOf } from './aimsum.js?v=2';
+import { inTheWay } from './follow.js?v=4';
+import { inside } from '../../labs/dino/walk.js?v=5';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (u) => { u = clamp(u); return u * u * (3 - 2 * u); }, V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), DEG = Math.PI / 180, NONE = { x: 0, y: 0, mag: 0 }, Y = V3(0, 1, 0);
 // in his model's own units, its front toward -z: how large it is here (metres for one of them), how far it is raised as he made it, where it is hung, its arms' own axles, the string's ends and its middle, the bolt's way, the windlass's axle and its grips
@@ -26,7 +28,7 @@ export function makeBallista(G, W) {
   function table() {
     const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d'), L = tableOf(); g.fillStyle = '#5b452f'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 60; i++) { g.strokeStyle = `rgba(${i % 2 ? 30 : 120},${i % 2 ? 20 : 90},${i % 2 ? 10 : 60},.16)`; g.beginPath(); const y = (i * 37) % 256; g.moveTo(0, y); g.bezierCurveTo(80, y + 5, 160, y - 5, 256, y + (i % 5) - 2); g.stroke(); }
     g.fillStyle = '#e9e2cf'; g.strokeStyle = 'rgba(233,226,207,.7)'; g.lineWidth = 3; g.textBaseline = 'middle'; g.font = '700 27px "Trebuchet MS", Verdana, sans-serif'; L.forEach(([d, a], i) => { const y = 30 + i * 39; g.textAlign = 'right'; g.fillText(d + ' m', 122, y); g.fillText(a + '\u00b0', 226, y); if (i) { g.beginPath(); g.moveTo(22, y - 20); g.lineTo(234, y - 20); g.stroke(); } }); g.beginPath(); g.moveTo(146, 12); g.lineTo(146, 244); g.stroke(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    const side = new THREE.MeshStandardMaterial({ color: 0x4d3a27, roughness: 0.9 }), m = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.025), [side, side, side, side, new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }), side]); m.castShadow = true; return m;
+    const side = new THREE.MeshStandardMaterial({ color: 0x4d3a27, roughness: 0.9 }), m = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.025), ((m) => [side, side, side, side, m, m])(new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }))); /* (on both faces: the ballista comes round, the board does not) */ m.castShadow = true; return m;
   }
   function model(foot = {}) {
     const g = new THREE.Group(), his = new THREE.Group(), turn = new THREE.Group(), rise = new THREE.Group(), M = file.M, off = HUNG.clone().negate(); his.scale.setScalar(K); his.rotation.y = Math.PI; his.add(copy(M.stand), turn); turn.position.set(0, HUNG.y, 0); rise.position.set(0, 0, HUNG.z); turn.add(rise); const head = copy(M.head); head.position.copy(off); rise.add(head);
@@ -46,7 +48,7 @@ export function makeBallista(G, W) {
   const place = (b, v, out) => { const q = own(b); b.obj.updateWorldMatrix(true, true); return q.rise.localToWorld(out.copy(v).add(q.off)); }, wayOf = (b, out) => { const h = heading(b), p = own(b).A.pitch * DEG; return out.set(Math.sin(h) * Math.cos(p), Math.sin(p), Math.cos(h) * Math.cos(p)); };
   // ---- at it ----
   const spot = (b, h = heading(b)) => ({ x: b.x - Math.sin(h) * STAND, z: b.z - Math.cos(h) * STAND });
-  function use(b) { if (J) { stop(); return; } if (W.setting() === 'friendly' || !own(b)) return; J = { b, state: 'go', t: 0, tool: carry.S?.hand || null, busy: 0 }; if (J.tool) carry.hold(null); }
+  function use(b) { if (J) { stop(); return; } place2 = null; if (W.setting() === 'friendly' || !own(b)) return; J = { b, state: 'go', t: 0, tool: carry.S?.hand || null, busy: 0 }; if (J.tool) carry.hold(null); }
   function stop() { if (!J) return; const j = J; J = null; W.wield().way = null; W.sight.aim({ on: false }); T.right = null; T.animal = null; if (T.asking) { T.asking = null; gather.ask.shut(); } G.saved(); after = [0.45, j.tool]; }
   let after = null;
   function fire() {
@@ -60,8 +62,16 @@ export function makeBallista(G, W) {
     const got = aimedAt(N, eye, way, { cone: 0.09, look: 150, drop: (d) => (T.right ? 0 : d * Math.tan((angleFor(d, R.speed) ?? 30) * DEG)), seen: W.seen }); T.animal = got ? got.animal : null; const from = place(b, NOCK, v2); T.d = got ? Math.hypot(got.mid[0] - from.x, got.mid[2] - from.z) : null; T.up = got ? got.mid[1] - from.y : 0; if (T.right && (!T.animal || T.animal.id !== T.right)) { if ((T.lost = (T.lost || 0) + dt) > 1.5) T.right = null; } else T.lost = 0;
     let yaw = Math.atan2(way[0], way[2]), pitch = Math.asin(way[1]) / DEG; if (got) { const t = got.d, px = eye[0] + way[0] * t, pz = eye[2] + way[2] * t; yaw = Math.atan2(px - b.x, pz - b.z); if (T.right === got.animal.id) { yaw = Math.atan2(got.mid[0] - b.x, got.mid[2] - b.z); pitch = angleFor(T.d, R.speed, T.up) ?? pitch; } } return [yaw, clamp(pitch, R.low, R.high)];
   }
+  // your partner meanwhile: beside it, about level with you, watching what you aim at; never before the bolt, and never between the camera (it stands further back here) and you. As it comes round they come round with it
+  let place2 = null; function beside(b) {
+    const P = G.partner.pos, h = heading(b), s = spot(b, h), sh = G.ways?.near?.(b.x, b.z) || [], eye = view.own ? null : { eye: [camera.position.x, camera.position.z], yaw: view.yaw };
+    const good = (x, z, k = 1) => { const a = Math.abs(wrap(Math.atan2(x - b.x, z - b.z) - h)); return a > 0.85 / k && Math.hypot(x - b.x, z - b.z) > 1.45 / k && Math.hypot(x - s.x, z - s.z) > 1.1 / k && !(eye && inTheWay(eye, s, x, z, 1 / k)) && sh.every((q) => inside(q, x, z, 0.35)[0] <= 0) && !(isle.waterDepthAt(x, z) > 0.6); };
+    if (place2 && !good(...place2, 1.15)) place2 = null;
+    if (!place2) { let best = 1e9; if (good(P.x, P.z) && Math.hypot(P.x - b.x, P.z - b.z) < 3.4) place2 = [P.x, P.z]; else for (const a of [1.2, 1.5, 1.8, 1.0, 2.1]) for (const k of [1, -1]) for (const r of [2, 2.5, 3.1]) { const x = b.x + Math.sin(h + a * k) * r, z = b.z + Math.cos(h + a * k) * r, d = Math.hypot(x - P.x, z - P.z); if (d < best && good(x, z)) { best = d; place2 = [x, z]; } } }
+    if (!place2) return null; const d = Math.hypot(place2[0] - P.x, place2[1] - P.z), t = T.animal; return { to: d > 0.25 ? place2 : null, v: d > 0.25 ? Math.min(d > 5 ? 4 : 2, 0.5 + d * 1.3) : 0, face: h, look: d > 1 ? null : t ? V3(t.x, (t.y || 0) + 1, t.z) : V3(b.x + Math.sin(h) * 12, P.y + 1.5, b.z + Math.cos(h) * 12) };
+  }
   const more = {
-    get busy() { return !!J; }, get arms() { return !!J && J.state === 'man'; }, get lifted() { return !!J && J.state === 'man'; }, here() {}, mate: () => null,
+    get busy() { return !!J; }, get arms() { return !!J && J.state === 'man'; }, get lifted() { return !!J && J.state === 'man'; }, here() {}, mate: () => (J ? beside(J.b) : null),
     before(dt, o, push) {
       if (!J) return null; const b = J.b, q = own(b); if (!q) { stop(); return o; } J.t += dt; if (push || carry.open) { stop(); return o; }          // (E and Esc: weapons.js keys, first thing each frame)
       const h = heading(b), s = spot(b, h), dx = s.x - me.pos.x, dz = s.z - me.pos.z, d = Math.hypot(dx, dz);

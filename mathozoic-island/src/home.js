@@ -8,15 +8,15 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ghost, makeShade, partOf } from './light.js?v=3';
-import { HOME } from './rules_home.js?v=3';
+import { HOME } from './rules_home.js?v=4';
 import { READY, ANSWER, ALSO, JOBS, GIFTS, LAST, STAYING, NAMES } from './letters.js?v=2';
-import * as SUM from './homesum.js?v=3';
-import { tidy, stepOf, cleanWords, contentOf, sentTo, drawnAgain, lets } from './homeplain.js?v=3';
+import * as SUM from './homesum.js?v=4';
+import { tidy, stepOf, cleanWords, contentOf, sentTo, drawnAgain, lets } from './homeplain.js?v=4';
 import { makeDesk } from './homepage.js?v=2';
-import { tick, makeWave, makeTear, makeWords } from './homelight.js?v=3';
-import { makeFace } from './face.js?v=3';
-import { makeJobs } from './homejobs.js?v=3';
-import { makeRoom } from './homeroom.js?v=3';
+import { tick, makeWave, makeTear, makeWords } from './homelight.js?v=4';
+import { makeFace } from './face.js?v=4';
+import { makeJobs } from './homejobs.js?v=4';
+import { makeRoom } from './homeroom.js?v=4';
 import { has } from '../../labs/holo-ui/type.js?v=3';
 import { SCREEN } from '../../labs/wormhole/onpeople.js?v=6';
 

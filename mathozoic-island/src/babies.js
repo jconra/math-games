@@ -2,18 +2,18 @@
 // the lab with you, lying down against you when you stand long; to you at a run when something that hunts is near. You crouch to feed it from your hand and to stroke it. Its growing is the simulation's own, by its food; the page only
 // makes a newborn small enough to have been in its egg, and lets it out to its true size over its first day. Grown past a baby's size it goes with you as any animal of yours does (tame.js).
 //   const B = makeBabies(G, { S, L, home() })      S: tame.js's; L: lift.js's
-//   B.hold(id, q, size)  hatch.js has it: it is where q says      B.size(id, k)      B.wet(id, k)      B.free(id)  at your heels from now on      B.list      B.get(id)      B.first(kind), B.tight(kind), B.hatchLong(kind), B.tall(kind), B.lies(kind)   how small, how long, how tall
+//   B.hold(id, q, size)  hatch.js has it: it is where q says      B.size(id, k)      B.wet(id, k)      B.inside(id, on)  in its shell (coat.js)      B.free(id)  at your heels from now on      B.list      B.get(id)      B.first(kind), B.tight(kind), B.hatchLong(kind), B.tall(kind), B.lies(kind)   how small, how long, how tall
 //   B.feed(id), B.stroke(id), B.job, B.before(dt, o, push), B.hands(dt), B.step(dt), B.plain()
 import * as THREE from 'three';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=8';
 import { pounds } from '../../labs/dino/feedsum.js?v=1';
 import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
-import { makeHeel } from './heel.js?v=1';
+import { makeHeel, atLab, doorSpot } from './heel.js?v=2';
 import { makeTread } from './tread.js?v=1';
 import { askBaby } from './eggsum.js?v=1';
-import { makeCoat } from './coat.js?v=1';
+import { makeCoat } from './coat.js?v=2';
 import { makeAges } from './hatchery.js?v=1';
-import { BABY, SIZES } from './rules_eggs.js?v=1';
+import { BABY, SIZES } from './rules_eggs.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 };
 export const isBaby = (m) => !!m && /Baby$/.test(m.model || 'Baby');
@@ -45,17 +45,20 @@ export function makeBabies(G, { S, L, had = {}, last = {} }) {
     hand(dt);
   }
   function walk(r, dt, n) {
-    const m = T.of(r.id), busy = J && J.id === r.id, stay = m?.order === 'stay', goes = m?.order === 'home', you = goes ? home() : { x: me.pos.x, z: me.pos.z, heading: me.heading, speed: me.speed }, mate = { x: partner.pos.x, z: partner.pos.z, heading: partner.heading, speed: partner.speed }, people = [{ x: me.pos.x, z: me.pos.z, heading: me.heading, speed: me.speed }, mate], H = r.H, at = H.at;
-    if (n && !busy) { you.heading += n % 2 ? 0.9 : -0.9; } for (const o of K.values()) if (o !== r) people.push({ x: o.q.x, z: o.q.z, heading: o.q.h, speed: 0 });
-    const d = Math.hypot(at.x - you.x, at.z - you.z), inLab = nearLab(at.x, at.z), shapes = ways.near(at.x, at.z);
+    const m = T.of(r.id), busy = J && J.id === r.id, stay = m?.order === 'stay', goes = m?.order === 'home', waits = !stay && !busy && atLab(G.lab, me.pos), you = waits ? doorSpot(G.lab, n) : goes ? home() : { x: me.pos.x, z: me.pos.z, heading: me.heading, speed: me.speed }, mate = { x: partner.pos.x, z: partner.pos.z, heading: partner.heading, speed: partner.speed }, people = [{ x: me.pos.x, z: me.pos.z, heading: me.heading, speed: me.speed }, mate], H = r.H, at = H.at;
+    if (n && !busy && !waits) { you.heading += n % 2 ? 0.9 : -0.9; } for (const o of K.values()) if (o !== r) people.push({ x: o.q.x, z: o.q.z, heading: o.q.h, speed: 0 });
+    const d = Math.hypot(at.x - you.x, at.z - you.z), inLab = nearLab(at.x, at.z), shapes = [...ways.near(at.x, at.z), { x: G.lab.x, z: G.lab.z, r: G.lab.r }];
+    // (it does not come in: whoever was in there when the game was left stands at the door. And it is glad as you come out: a cheep, and right up to you)
+    if (atLab({ ...G.lab, r: G.lab.r - 1.2 }, at)) { const w = doorSpot(G.lab, n); H.leap(w.x, w.z, w.heading + Math.PI); r.pos.set(w.x, G.floor(w.x, w.z), w.z); }
+    if (waits) r.waited = (r.waited || 0) + dt; else { if (r.waited > 6 && d < 14) { r.glad = 3; play('baby', V.set(at.x, r.pos.y + 0.3, at.z)); } r.waited = 0; } r.glad = Math.max(0, (r.glad || 0) - dt);
     // (the first steps: slow, and it sits down now and then)
     r.feet = Math.max(0, r.feet - dt); H.top = r.feet > 0 ? 0.7 : 5; const sits = r.feet > 0 && Math.sin(r.feet * 0.8) > 0.93;
-    const o = H.step(dt, { you, people, shapes, stay: (stay && !busy) || sits, call: busy || (afraid && !stay), bar: inLab ? bar(r) : null }); const q = r.q; q.x = o.x; q.z = o.z; q.h = o.h; q.v = r.feet > 0 ? Math.min(o.v, 0.8) : o.v; q.mood = afraid ? 'idle' : o.mood; q.off = false;
+    const o = H.step(dt, { you, people, shapes, stay: (stay && !busy) || sits, call: busy || (!waits && ((afraid && !stay) || r.glad > 0)), waits, bar: inLab ? bar(r) : null }); const q = r.q; q.x = o.x; q.z = o.z; q.h = o.h; q.v = r.feet > 0 ? Math.min(o.v, 0.8) : o.v; q.mood = afraid ? 'idle' : o.mood; q.off = false;
     // (on the lab's floor, on the ground, or its back out of the water)
     if (inLab) q.y = r.pos.y = G.floor(q.x, q.z); else { const h = isle.heightAt(q.x, q.z), w = isle.waterDepthAt(q.x, q.z), up = Math.max(0, w - (r.long || 0.5) * 0.2); q.y = up > 0 ? h + up : undefined; r.pos.set(q.x, h, q.z); }
-    q.look = !busy && d < 3 && you.speed < 0.3 && q.mood !== 'rest' ? { x: me.pos.x, y: me.pos.y + 1.45, z: me.pos.z } : null; if (!busy) q.play = null;
+    q.look = !busy && (waits ? Math.hypot(at.x - me.pos.x, at.z - me.pos.z) < 6 : d < 3 && you.speed < 0.3) && q.mood !== 'rest' ? { x: me.pos.x, y: me.pos.y + 1.45, z: me.pos.z } : null; if (!busy) q.play = null;
     // (held up by a door, a fence, deep water, or left far behind: when you do not see it, it is where you were a moment ago)
-    const lost = !stay && !goes && (d > BABY.far || (d > 4.5 && at.v < 0.3)); r.far = lost ? r.far + dt : 0; if (r.far > (d > BABY.far ? 1.5 : 5) && trail.length > 4) { const t = trail.find((p) => Math.hypot(p[0] - me.pos.x, p[1] - me.pos.z) > 1.3 && !sees(p[0], p[2] + 0.2, p[1])) || (d > BABY.far && [me.pos.x - Math.sin(view.yaw) * 5, me.pos.z - Math.cos(view.yaw) * 5]); if (t && !sees(at.x, isle.heightAt(at.x, at.z) + 0.2, at.z)) { H.leap(t[0], t[1], me.heading); r.pos.set(t[0], me.pos.y, t[1]); r.far = 0; } }
+    const lost = !stay && !goes && (d > BABY.far || (d > 4.5 && at.made < 0.3)) /* (what it made, not what it wants: held by a wall it wants 5 and makes nothing) */; r.far = lost ? r.far + dt : 0; if (r.far > (d > BABY.far ? 1.5 : 5) && trail.length > 4) { const t = (waits ? [[you.x, you.z, me.pos.y]] : trail).find((p) => (waits || (Math.hypot(p[0] - me.pos.x, p[1] - me.pos.z) > 1.3 && !atLab(G.lab, { x: p[0], z: p[1] }))) && !sees(p[0], p[2] + 0.2, p[1])) || (!waits && d > BABY.far && !atLab(G.lab, { x: me.pos.x - Math.sin(view.yaw) * 5, z: me.pos.z - Math.cos(view.yaw) * 5 }) && [me.pos.x - Math.sin(view.yaw) * 5, me.pos.z - Math.cos(view.yaw) * 5]); if (t && !sees(at.x, isle.heightAt(at.x, at.z) + 0.2, at.z)) { H.leap(t[0], t[1], me.heading); r.pos.set(t[0], me.pos.y, t[1]); r.far = 0; } }
   }
 
   // ── fed from your hand, and stroked ── it comes right up before you, and you go down to it
@@ -85,7 +88,7 @@ export function makeBabies(G, { S, L, had = {}, last = {} }) {
 
   const B = {
     first, tight: (kind) => SIZES[kind].tight, hatchLong: (kind) => SIZES[kind].long, tall: (kind) => SIZES[kind].tall, lies: (kind) => SIZES[kind].lies, list: K, get: (id) => K.get(id), get job() { return J; }, get afraid() { return afraid; }, get shown() { return shown; }, feed: (id) => begin('feed', id), stroke: (id) => begin('stroke', id), end, step, grown: null,
-    hold(id, q, k) { const r = K.get(id) || start(id, q); r.q = q; r.held = true; r.age = 0; T.small(id, k); T.lead(id, () => r.q); return q; }, size(id, k) { T.small(id, k); }, wet(id, k) { const r = K.get(id); if (r) r.wet = k; }, free(id) { const r = K.get(id); if (!r) return; r.held = false; r.age = 0; r.feet = BABY.feet; r.H.leap(r.q.x, r.q.z, r.q.h); r.pos.set(r.q.x, isle.heightAt(r.q.x, r.q.z), r.q.z); r.q.play = null; r.q.off = false; r.q.y = undefined; r.was = 0; },
+    hold(id, q, k) { const r = K.get(id) || start(id, q); r.q = q; r.held = true; r.age = 0; T.small(id, k); T.lead(id, () => r.q); return q; }, size(id, k) { T.small(id, k); }, wet(id, k) { const r = K.get(id); if (r) r.wet = k; }, inside(id, on) { K.get(id)?.coat.inside(on); }, free(id) { const r = K.get(id); if (!r) return; r.held = false; r.age = 0; r.feet = BABY.feet; r.H.leap(r.q.x, r.q.z, r.q.h); r.pos.set(r.q.x, isle.heightAt(r.q.x, r.q.z), r.q.z); r.q.play = null; r.q.off = false; r.q.y = undefined; r.was = 0; },
     // before you are walked: you stand, turned to it, while you are at it
     before(dt, o, push) { if (!J) return null; if (push || carry.open || input.tap('Escape')) { end(); return null; } const r = K.get(J.id); if (!r) return null; const yaw = Math.atan2(r.q.x - me.pos.x, r.q.z - me.pos.z), turn = J.state === 'come' && J.t < 0.6 && Math.abs(wrap(yaw - me.heading)) > 0.5; look(dt, yaw); return { ...o, move: NONE, run: false, yaw: me.heading, face: turn || me.turning?.on ? yaw : null }; },
     // your hands: the left held low under its nose; the right along its back

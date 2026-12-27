@@ -10,6 +10,8 @@ export function makeAges(had = {}) {
   const old = new Map(Object.entries(had || {}).filter(([k]) => !/^\d+$/.test(k)));          // (by numbers they were kept at first)
   return { of: (token) => old.get(String(token)), plain(list) { for (const { egg, age, was } of list) if (egg) old.set(String(egg), { age, ...(was ? { was } : {}) }); return Object.fromEntries(old); }, drop(token) { old.delete(String(token)); } };
 }
+// WHAT STANDS ON THE LOG'S PAGE: every kind small in its own place, always, the chosen one too; and the chosen one large besides. lit: one has hatched
+export const standing = (kinds, log, chosen) => [...kinds.map((kind, i) => ({ kind, big: false, place: i, lit: !!log[kind] })), ...(kinds.includes(chosen) ? [{ kind: chosen, big: true, place: -1, lit: !!log[chosen] }] : [])];
 export const PATIENCE = 12;
 export function makeRecord(had = {}) {
   const log = had.log || {}, kin = had.kin || {}, gone = new Map(), is = (list, token) => list.some((m) => String(m.egg) === token);

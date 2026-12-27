@@ -24,20 +24,20 @@ import { makeKeys } from './keys.js?v=1';
 
 export const LIST = [
   ['weather', () => import('./weather.js?v=2')],          // (rain, thunderstorms, and what of them is heard)
-  ['stations', () => import('./stations.js?v=3')],
-  ['orders', () => import('./orders.js?v=2')],          // (your partner, asked for help)
+  ['stations', () => import('./stations.js?v=4')],
+  ['orders', () => import('./orders.js?v=3')],          // (your partner, asked for help)
   ['ore', () => import('./ore.js?v=3')],
-  ['tame', () => import('./tame.js?v=3')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
-  ['power', () => import('./power.js?v=3')],
+  ['tame', () => import('./tame.js?v=4')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
+  ['power', () => import('./power.js?v=4')],
   ['farm', () => import('./farm.js?v=2')],          // berry bushes and fruit trees you plant, and the fruit picked
   ['miner', () => import('./miner.js?v=2')],          // the robot miner at a place where ore is dug
-  ['home', () => import('./home.js?v=3')],                 // the radio desk, the message home, the way there and back
-  ['eggs', () => import('./eggs.js?v=2')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
-  ['danger', () => import('./danger.js?v=2')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
-  ['weapons', () => import('./weapons.js?v=1')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
+  ['home', () => import('./home.js?v=4')],                 // the radio desk, the message home, the way there and back
+  ['eggs', () => import('./eggs.js?v=3')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
+  ['danger', () => import('./danger.js?v=3')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
+  ['weapons', () => import('./weapons.js?v=2')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
   ['fish', () => import('./fish.js?v=1')],          // (fish by the bank of any water, and a spear for them)
-  ['defence', () => import('./defence.js?v=2')],         // what keeps the night off: the campfire, floodlights, the alarm, wire on the walls, the lookout, the turret
-  ['settings', () => import('./setpage.js?v=2')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
+  ['defence', () => import('./defence.js?v=3')],         // what keeps the night off: the campfire, floodlights, the alarm, wire on the walls, the lookout, the turret
+  ['settings', () => import('./setpage.js?v=3')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
 ];
 
 export function makeSystems(G, list = LIST) {
