@@ -25,12 +25,18 @@ export const GOODS = {
   circsaw: { name: 'Circular saw', lb: 8, does: 'One cut for a batch. The lab charges it.', one: true },
   fig: { name: 'Fig', lb: 0.2, does: 'Food for you, and for plant eaters.', use: 'food', gives: 10, word: 'Eat' },
   meat: { name: 'Meat', lb: 2, does: 'Food. It fills you more than berries do.', use: 'food', gives: 25, word: 'Eat' },          // (a small animal brought down: hunted.js)
+  // (THE DINOSAUR ARMOUR: worn, not held: armour.js. What a piece is good for is rules_armour.js: its line on the card goes by how scary the game is)
+  bone: { name: 'Old bone', lb: 2, does: 'Armor is made of these.' },
+  bonehelmet: { name: 'Bone helmet', lb: 5, does: 'To wear.', use: 'wear', word: 'Wear', one: true },
+  bonechest: { name: 'Chest plate', lb: 12, does: 'To wear.', use: 'wear', word: 'Wear', one: true },
+  bonebracers: { name: 'Bone bracers', lb: 4, does: 'To wear.', use: 'wear', word: 'Wear', one: true },
+  bonekilt: { name: 'Bone kilt', lb: 8, does: 'To wear.', use: 'wear', word: 'Wear', one: true },
   gauss: { name: 'Gauss gun', lb: 12, does: 'Runs on the base\'s power.', use: 'hold', tool: 'gauss', tier: 1, one: true },
 };
 export const WORTH = { rock: { stone: 3 } };
 export const FROM = {
   wood: { of: 'tree', tool: 'axe' }, stone: { of: 'ground' }, stick: { of: 'ground' }, vine: { of: 'ground' }, berries: { of: 'bush' }, fig: { of: 'fruit tree' }, meat: { of: 'hunt', tool: 'spear' },
-  rock: { of: 'boulder', tool: 'pick' }, ore: { of: 'site', tool: 'pick' }, copperore: { of: 'site', tool: 'pick' }, sulfur: { of: 'site', tool: 'pick' },
+  bone: { of: 'old skeleton' }, rock: { of: 'boulder', tool: 'pick' }, ore: { of: 'site', tool: 'pick' }, copperore: { of: 'site', tool: 'pick' }, sulfur: { of: 'site', tool: 'pick' },
 };
 export const RECIPES = [
   // (the first axe is the Hologram UI Lab's set C, recipes.js; it is here so that the tree is whole, and a test holds the two together)
@@ -46,6 +52,10 @@ export const RECIPES = [
   { id: 'bigsaddle', at: 'bench', of: { board: 8, rope: 6 }, gives: 1 },
   { id: 'ironaxe', at: 'bench', of: { iron: 2, stick: 1, rope: 1 }, gives: 1 },
   { id: 'ironpick', at: 'bench', of: { iron: 3, stick: 1, rope: 1 }, gives: 1 },
+  { id: 'bonehelmet', at: 'bench', of: { bone: 4, rope: 1 }, gives: 1 },
+  { id: 'bonechest', at: 'bench', of: { bone: 8, rope: 2 }, gives: 1 },
+  { id: 'bonebracers', at: 'bench', of: { bone: 4, rope: 1 }, gives: 1 },
+  { id: 'bonekilt', at: 'bench', of: { bone: 6, rope: 2 }, gives: 1 },
   { id: 'iron', at: 'smelter', of: { ore: 2 }, gives: 1, burns: ['wood', 4] },
   { id: 'copper', at: 'smelter', of: { copperore: 2 }, gives: 1, burns: ['wood', 4] },
   { id: 'round', at: 'fabricator', of: { copper: 1, sulfur: 1 }, gives: 10 },

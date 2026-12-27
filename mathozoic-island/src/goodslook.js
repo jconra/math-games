@@ -12,7 +12,7 @@ import { ITEMS } from './goods.js?v=4';
 import { PIECES } from '../../labs/holo-ui/things.js?v=4';
 import * as THREE from 'three';
 
-Object.assign(SHADE, { fig: '#86b4ff', rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', saddle: '#8fc4f0', bigsaddle: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', meat: '#9fc6f4', rifle: '#4a86d8', round: '#a8c8ff', circsaw: '#a6d0f4', gauss: '#70e0ff' });
+Object.assign(SHADE, { bone: '#d4e6ff', bonehelmet: '#c2dcff', bonechest: '#aecdf6', bonebracers: '#b8d6fa', bonekilt: '#9cc0ee', fig: '#86b4ff', rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', saddle: '#8fc4f0', bigsaddle: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', meat: '#9fc6f4', rifle: '#4a86d8', round: '#a8c8ff', circsaw: '#a6d0f4', gauss: '#70e0ff' });
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
 
 // ── what they are put together from ──
@@ -60,6 +60,27 @@ BUILD.circsaw = (m) => { m.at(T(0, -0.02, 0, 0.12, 0.45, 0)); const ring = (r, z
 // a saddle: its seat dipped between the arch you hold on to and the roll behind you, its flaps down each side; and a long-neck's: a floor with a rail and a roof on a hoop
 BUILD.saddle = (m) => { m.at(T(0, 0.08, 0, 0.1, 0.5, 0)); const arch = (x, y, w, d) => { const o = [], n = []; for (let i = 0; i <= 6; i++) { const a = -1 + i / 3; o.push(V(x, y - d * a * a, a * w)); n.push(V(x, y - 0.05 - d * a * a, a * w * 0.92)); } return [...o, ...n.reverse()]; }; m.skin([arch(-0.42, 0.1, 0.24, 0.3), arch(-0.2, -0.02, 0.33, 0.42), arch(0.1, -0.03, 0.36, 0.46), arch(0.38, 0.1, 0.3, 0.34)], C.dark, { u: 3, v: 2, eu: 3 }); m.tube([V(-0.38, -0.1, -0.21), V(-0.45, 0.16, -0.14), V(-0.49, 0.32, 0), V(-0.45, 0.16, 0.14), V(-0.38, -0.1, 0.21)], 0.034, 6, C.handle, { u: 1, v: 3, eu: 3, ev: 4 }); rod(m, V(0.44, 0.15, -0.24), V(0.44, 0.15, 0.24), 0.09, 0.09, C.cord, { n: 8, eu: 4 }); m.end(); };
 BUILD.bigsaddle = (m) => { m.at(T(0, -0.05, 0, 0.12, 0.5, 0)); box(m, 0, 0, 0, 0.8, 0.06, 0.74, C.wood); for (const x of [-0.36, 0.36]) for (const z of [-0.33, 0.33]) bar(m, x, 0, z, x, 0.5, z, 0.024, C.wood); box(m, 0, 0.52, 0, 0.84, 0.045, 0.78, C.cord); for (const z of [-0.33, 0.33]) bar(m, -0.36, 0.19, z, 0.36, 0.19, z, 0.018, C.wood); box(m, -0.08, 0.1, 0, 0.2, 0.1, 0.36, C.cord); for (const x of [-0.24, 0.24]) m.tube(Array.from({ length: 7 }, (_, i) => { const a = i / 6 * Math.PI; return V(x, -0.46 + Math.sin(a) * 0.42, Math.cos(a) * 0.4); }), 0.04, 6, C.wood, { u: 1, v: 4, eu: 3, ev: 3 }); m.end(); };
+
+// ── the dinosaur armour ── (drawn after the game's maker's own four pieces, armourfit.js, line by line: the skull with its open jaw, the ridge down the breast, spikes down the arms, eight plates on a belt)
+const spike = (m, a, b, r, cell = C.white) => rod(m, a, b, r, 0.002, cell, { n: 6, eu: 3, caps: false }), oval = (w, d, y, n = 14, z = 0) => Array.from({ length: n }, (_, i) => V(Math.sin(-i / n * TAU) * w, y, Math.cos(-i / n * TAU) * d + z));
+BUILD.bone = (m) => { m.at(T(0, 0, 0, 0.15, 0.4, 0.75)); m.lathe([[0.1, -0.4], [0.07, -0.25], [0.058, 0], [0.068, 0.25], [0.1, 0.4]], 9, C.white, { eu: 3, ev: 2, u: 1, v: 2 }); for (const s of [-1, 1]) for (const q of [-1, 1]) ball(m, q * 0.085, s * 0.44, 0, 0.1, C.white, { n: 8, k: 4 }); m.end(); };
+BUILD.bonehelmet = (m) => {
+  m.at(T(0, 0, 0, 0.1, 0.62, 0)); m.skin([oval(0.27, 0.27, -0.06, 14, -0.1), oval(0.29, 0.31, 0.1, 14, -0.08), oval(0.25, 0.28, 0.24, 14, -0.08), oval(0.13, 0.17, 0.33, 14, -0.08), oval(0.01, 0.01, 0.35, 14, -0.08)], C.white, { eu: 2, u: 3, v: 2 });
+  const jaw = (w, y0, y1, z) => [V(-w, y0, z), V(w, y0, z), V(w * 0.75, y1, z), V(-w * 0.75, y1, z)].reverse(); m.skin([jaw(0.25, 0.05, 0.27, 0.06), jaw(0.2, 0.05, 0.24, 0.28), jaw(0.13, 0.07, 0.2, 0.46), jaw(0.07, 0.1, 0.15, 0.53)], C.white, { flat: true, u: 2, v: 2 });
+  for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) spike(m, V(s * (0.23 - 0.035 * i), 0.07, 0.1 + 0.1 * i), V(s * (0.22 - 0.035 * i), -0.05, 0.11 + 0.1 * i), 0.026); m.at(T(s * 0.25, -0.2, 0.02, 0, s * 0.2, 0)); slab(m, foot(0.05, 0.16), -0.2, foot(0.06, 0.26), 0.16, C.leather); m.end(); }
+  for (let i = 0; i < 6; i++) { const a = 0.25 + i * 0.36, y = Math.cos(a) * 0.36, z = -0.08 - Math.sin(a) * 0.3; for (const s of i > 1 ? [-0.1, 0.1] : [0]) spike(m, V(s, y, z), V(s * 1.9, y + Math.cos(a + 0.4) * 0.22, z - Math.sin(a + 0.4) * 0.24), 0.055, C.dark); } m.end();
+};
+BUILD.bonechest = (m) => {
+  m.at(T(0, 0, 0, 0.08, 0.35, 0)); m.skin([oval(0.29, 0.2, -0.42, 18), oval(0.3, 0.22, -0.25, 18), oval(0.35, 0.26, -0.02, 18), oval(0.35, 0.25, 0.12, 18)], C.leather, { eu: 3, u: 4, v: 3 });
+  for (const s of [-1, 1]) m.tube([V(s * 0.22, 0.1, 0.22), V(s * 0.24, 0.3, 0.16), V(s * 0.24, 0.42, 0), V(s * 0.24, 0.3, -0.16), V(s * 0.22, 0.1, -0.22)], 0.045, 6, C.leather, { u: 1, v: 3, eu: 3 });
+  for (let i = 0; i < 5; i++) { const y = 0.24 - i * 0.14, w = [0.2, 0.26, 0.26, 0.2, 0.12][i], z = 0.24 + [0, 0.05, 0.06, 0.03, 0][i], a = V(-w, y + 0.06, z - 0.07), b = V(0, y - 0.05, z + 0.05), c = V(w, y + 0.06, z - 0.07), d = V(0, y - 0.2, z + 0.03), e = V(-w, y - 0.06, z - 0.07), f = V(w, y - 0.06, z - 0.07); m.quad(e, d, b, a, C.white); m.quad(d, f, c, b, C.white); }
+  for (const s of [-1, 1]) spike(m, V(s * 0.2, 0.3, 0.2), V(s * 0.12, 0.13, 0.3), 0.035); m.end();
+};
+BUILD.bonebracers = (m) => { for (const s of [-1, 1]) { m.at(T(s * 0.24, 0, 0, 0.05, s * 0.3, s * -0.12)); m.skin([oval(0.11, 0.11, -0.42), oval(0.12, 0.12, -0.15), oval(0.15, 0.15, 0.2), oval(0.17, 0.17, 0.4)], C.leather, { eu: 3, u: 2, v: 3 }); for (let i = 0; i < 4; i++) { const y = -0.3 + i * 0.2, r = 0.11 + i * 0.013; spike(m, V(s * r, y, 0.02), V(s * (r + 0.13), y + 0.17, 0.03), 0.045); } m.end(); } };
+BUILD.bonekilt = (m) => {
+  m.at(T(0, 0, 0, 0.12, 0.3, 0)); m.skin([oval(0.29, 0.24, 0.3, 18), oval(0.29, 0.24, 0.42, 18)], C.leather, { eu: 3, u: 5, v: 1 }); m.at(T(0, 0.36, 0.26)); slab(m, foot(0.2, 0.05), -0.08, foot(0.2, 0.05), 0.08, C.brass); m.end();
+  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, w = i % 2 ? 0.13 : 0.1; m.at(T(Math.sin(a) * 0.27, 0.32, Math.cos(a) * 0.23, 0, a, 0)); m.at(T(0, 0, 0, -0.28, 0, 0)); const L = [[w * 0.7, 0], [w, -0.3], [w * 1.12, -0.6], [0.02, -0.72]]; for (let j = 0; j < 3; j++) { const [p, y] = L[j], [q, z] = L[j + 1]; m.quad(V(-q, z, 0), V(q, z, 0), V(p, y, 0), V(-p, y, 0), i % 2 ? C.hide : C.white); m.quad(V(q, z, -0.02), V(-q, z, -0.02), V(-p, y, -0.02), V(p, y, -0.02), C.hide); } if (i % 2) for (const y of [-0.15, -0.33, -0.5]) spike(m, V(0, y, 0), V(0, y - 0.13, 0.09), 0.03); m.end(); m.end(); } m.end();
+};
 
 // ── tools ── (each upright in its own frame, handle up y from -0.5, its head toward +x, exactly over the model that is in the hand; leaning in its slot)
 const shaft = (m, r, cell = C.handle, y1 = 0.46) => m.tube([V(0, -0.5, 0), V(-0.004, -0.2, 0), V(0.004, 0.12, 0), V(0, y1, 0)], (t) => r * (1.12 - 0.22 * t), 8, cell, { v: 2, eu: 4, ev: 6 });
