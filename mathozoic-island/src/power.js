@@ -41,7 +41,7 @@ export async function make(G) {
     makes(m, gone) { const id = m.id ?? m, was = B.made; B.makes(id, gone === null ? null : m); if (B.made !== was) { wait = Math.min(wait, 0.35); board.changed(); } },
     listen(f) { heard.push(f); return () => heard.splice(heard.indexOf(f), 1); },
     // (what was asked today, for the board: never the same twice in a day)
-    get seen() { const d = G.carry.needs?.day ?? 1; if (seen.day !== d) { seen.day = d; seen.keys.clear(); } return seen.keys; }, grade: G.grade, show: lab, get board() { return board; }, spill, get crank() { return crank; }, get wheels() { return wheels; }, get panels() { return panels; },
+    get seen() { const d = G.carry.needs?.day ?? 1; if (seen.day !== d) { seen.day = d; seen.keys.clear(); } return seen.keys; }, grade: G.grade, show: lab, get board() { return board; }, get busy() { return board.busy; }, get spill() { return spill; }, get crank() { return crank; }, get wheels() { return wheels; }, get panels() { return panels; },
     dials: { wheel: () => POWERED.value },          // (quality.js wheelFine)
   };
   const board = makeBoard(G, P);
@@ -66,7 +66,7 @@ export async function make(G) {
     if (B.on('lamps') && L.waking?.level('control') > 0.5) { const m = Math.floor((G.isle.hour ?? 0) * 60); if (m !== minute) { minute = m; L.tell(G.isle.hour); } } else minute = -1;
     spill.step(dt); board.step(dt);
   }
-  return Object.assign(P, { keys: () => board.keys(), step, above: () => wheels?.above(), draw: (r) => board.draw(r), get busy() { return board.busy; }, plain: () => ({ budget: B.plain(), asked: { day: seen.day, keys: [...seen.keys] }, sent, ...(crank?.plain() || {}) }) });
+  return Object.assign(P, { keys: () => board.keys(), step, above: () => wheels?.above(), draw: (r) => board.draw(r), plain: () => ({ budget: B.plain(), asked: { day: seen.day, keys: [...seen.keys] }, sent, ...(crank?.plain() || {}) }) });
 }
 // (what each building that uses power is called on the board, and its figure: for whoever joins the standing ones)
 export const joins = (id, kind, at) => ({ id, name: BUILDINGS[kind].name, uses: BUILDINGS[kind].uses, look: kind, at });

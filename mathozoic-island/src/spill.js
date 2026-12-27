@@ -14,5 +14,5 @@ export function makeSpill({ scene, isle, at, building }) {
   const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 1; mesh.visible = false; scene.add(mesh);
   // (what each stretch of the edge gives: the room just inside it)
   function read() { let s = 0; for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2; own[i] = Math.max(...[1.2, 3].map((d) => building.awake(V.set(at.x + Math.sin(a) * (at.r - d), at.y + 1, at.z + Math.cos(a) * (at.r - d))) || 0)); s += own[i]; } if (Math.abs(s - lit) < 1e-3) return; lit = s; for (let i = 0; i <= N; i++) { const w = (own[i] * 2 + own[(i + 1) % N] + own[(i + N - 1) % N] + own[(i + 2) % N] + own[(i + N - 2) % N]) / 6; for (let j = 0; j <= M; j++) K[i * (M + 1) + j] = w * fall[j]; } g.attributes.aK.needsUpdate = true; }
-  return { mesh, step(dt) { const k = dark(isle.hour ?? 12); mesh.visible = k > 0.01 && lit !== 0; u.uK.value = k * SPILL.k; if ((t -= dt) <= 0 || building.waking?.busy) { t = 0.5; read(); mesh.visible = k > 0.01 && lit > 0; } } };
+  return { mesh, step(dt) { const k = Math.max(dark(isle.hour ?? 12), 0.8 * (1 - (isle.weather?.open ?? 1))); mesh.visible = k > 0.01 && lit !== 0; u.uK.value = k * SPILL.k; if ((t -= dt) <= 0 || building.waking?.busy) { t = 0.5; read(); mesh.visible = k > 0.01 && lit > 0; } } };
 }
