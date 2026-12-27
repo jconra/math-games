@@ -5,6 +5,8 @@
 //   M.K the lab's making, M.L the picking up, M.open(id), M.close()
 // Everything else it does from outside, so that what it joins need not know of it: it is one of gather.js's `more` (what E does, what holds you still, where your partner stands),
 // and it goes on after the pack's, the view's and the gathering's own frames.
+//   WHAT IS MADE: C begins the last thing you made or chose, if all of it is there; else the first of the axe, the pick and the spear that can be made and that you have not; else it kneels to the
+//   first you have not, its parts faint. With the pack open C, or its second tab, is the page of all that can be made by hand, with what is missing (makescreen.js); a press there begins it
 //   WHERE THERE IS ROOM to kneel: stand(), below. Level enough under you and under the parts, nothing standing there, no water, clear of the lab's walls; else a step or two off
 //   AN ANIMAL big enough to knock you over, coming near, ends the kneeling: the parts are back in the pack (rules.js make.animal)
 import * as THREE from 'three';
@@ -12,7 +14,8 @@ import { makeMaking, AN, nameOf } from '../../labs/holo-ui/make.js?v=3';
 import { Assembly, pieceGeo } from '../../labs/holo-ui/things.js?v=2';
 import { modelOf } from '../../labs/holo-ui/items.js?v=5';
 import { SETS, units, there } from '../../labs/holo-ui/recipes.js?v=1';
-import { count } from '../../labs/holo-ui/logic.js?v=7';
+import { ITEMS, count, bestTool } from '../../labs/holo-ui/logic.js?v=7';
+import { askHis } from '../../labs/holo-ui/histools.js?v=1';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
 import { levelHere } from '../../mathwood-valley/src/levels/model.js';
@@ -31,7 +34,7 @@ const FEET = [[0.155, 0.3], [-0.11, -0.4]], PARTS = [[-0.27, 0.36], [-0.02, 0.57
 export async function makeCraft({ scene, camera, renderer, canvas, input, me, partner, view, ways, carry, gather, sounds, isle, player, floor, lab, may, saved = () => {} }) {
   const front = new THREE.Scene(), hud = new THREE.Scene(), ask = gather.ask, way = CHOSEN.way, pack = carry.inv, V = new THREE.Vector3(), play = (name, at) => sounds.play(name, at ? { at: at.clone ? at.clone() : at } : {});
   const grade = () => { try { const id = levelHere(player, 'island-tree'); return PLACE_OF.tree.levels.find((l) => l.id === id)?.grade ?? 0; } catch (_) { return 0; } }, sum = makeSum({ grade });
-  let goal = null, sign = null, held = false, finger = null, pushT = 0, linger = 0, was = null, soon = null, looked = 0, said = '', left = false, told = false;
+  let goal = null, sign = null, held = false, finger = null, pushT = 0, linger = 0, was = null, soon = null, soonId = null, looked = 0, said = '', left = false, told = false, last = null; const FIRST = ['axe', 'pick', 'spear'], heardOf = new Set();
   // (what is put by while you kneel, for the save: the tool that was in your hand, and that you were looking through your own eyes)
   const put = { own: false, get hand() { return left && was && !carry.hand && count(pack, was) ? was : null; } };
 
@@ -49,13 +52,16 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   function small() { const g = isle.felled?.bits.points.geometry.attributes, now = isle.felled?.bits.points.material.uniforms.bNow.value; if (!g) return; for (let i = 0; i < g.aFrom.count; i++) if (g.aFrom.getW(i) >= now && g.aLook.getW(i) === 2) g.aThrow.setW(i, g.aThrow.getW(i) * 0.35); g.aThrow.needsUpdate = true; }
   const page = {
     heightAt: floor, mode: () => 'walk', first: () => view.own, walks: () => pushT > 0 && !goal, mapOpen: () => !!carry.map?.open, bare: false, button: false, reset() {}, room: (id) => goesIn(pack, id), stand: (side) => stand(side), eyes(own) { put.own = !own; if (view.own !== own) view.turnTo(own); }, sign(S) { sign = S; }, heard: (what, at) => play(what, at),
-    asks: { q: (set, id) => { play('card opens'); still(true); return sum.q(set, id); }, paid: (id) => sum.paid(id), done(id) { still(false); play('card shuts'); sum.done(id); }, left() { still(false); play('card shuts'); }, made: (id) => { sum.made(id); left = false; }, on: { pick: (i, how) => { play(how.right ? 'right' : 'wrong'); } } },
+    asks: { q: (set, id) => { play('card opens'); still(true); return sum.q(set, id); }, paid: (id) => sum.paid(id), done(id) { still(false); play('card shuts'); sum.done(id); }, left() { still(false); play('card shuts'); }, made: (id) => { sum.made(id); left = ITEMS[id]?.use !== 'hold'; /* (a rope goes up into the wrist: what was in your hand is in it again) */ }, on: { pick: (i, how) => { play(how.right ? 'right' : 'wrong'); } } },
   };
   const K = A.making = makeMaking(A, page); K.set = CHOSEN.set; K.way = way; K.switch(true);
   // (the game's eyes have whoever you are in the middle of the picture, the lab's further left: with the question up they go to the right, so that its card stands beside the wire and not on it)
   K.ways.B.leanAsk = [0.45, 0.4, -0.08, -0.38];
   // ("Make", beside "Carrying", in every way of making: way A's own page, or the pack put away and down to it. By touch it is the way in)
-  if (way !== 'A') { carry.A.tabs.splice(1, 0, TAB); const click = carry.own.click; carry.own.click = (r) => { if (r.tab === 'make') { carry.show(false); soon = 0.5; return; } click(r); }; }
+  if (way !== 'A') { carry.A.tabs.splice(1, 0, TAB); const click = carry.own.click; carry.own.click = (r) => { if (r.tab === 'make') { list(); return; } if (page1() && (r.make || r.go)) { pressedOn(r.make || K.chosen); return; } click(r); }; }
+  // the page of what can be made: turned to, and what a press on it does: it is begun, down on the ground, or what is missing is shown
+  const page1 = () => way !== 'A' && carry.own.open && K.ways.A.page, list = () => { const id = fit(last) || FIRST.map(fit).find(Boolean); if (id) K.X.choose(id); K.ways.A.turn(true); };
+  function pressedOn(id) { const same = K.chosen === id; K.X.choose(id); if (K.X.can(id)) { carry.show(false); soon = 0.5; soonId = id; } else { if (same) K.ways.A.nudge(); carry.own.dirty(); if (!K.X.lack(id)) carry.word(FULL, 2.4); } }
 
   const hands = K.hands, working = () => hands.busy || !!hands.hand.R.air;          // (the hand on its way to the thing in the air is at work too)
 
@@ -81,18 +87,21 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   // ── animals ── one that could knock you over, by how near its side is
   function danger() { for (const a of isle.near(me.pos.x, me.pos.z, R.animal.near + 14).animals) if (a.long >= R.animal.long && a.air < 2 && clears({ x: a.x, z: a.z, heading: a.heading, half: a.half, r: a.wide / 2 }, me.pos.x, me.pos.z) < R.animal.near) return a; return null; }
 
+  // ── what C makes ── (one that can be made now and is not carried already, or null; a thing made of another that is made first gives that other)
+  const fit = (id) => (id && SETS[CHOSEN.set].of[id] && !(ITEMS[id]?.one && count(pack, id)) ? next(pack, CHOSEN.set, id).make : null), without = () => FIRST.find((id) => !count(pack, id)) || 'rope';
   // ── begun and put away ──
   const idle = () => !K.up && !working() && !goal;
   function start(id = null) {
     if (!idle() || !may() || gather.busy || ask.isOpen) return false; if (way === 'B' && danger()) { carry.word('An animal is near', 2.4); return false; }
-    was = carry.hand; left = true; if (told) { told = false; carry.tell(null); } const n = next(pack); K.at(id && SETS[CHOSEN.set].of[id] ? id : n.make || (count(pack, 'axe') ? null : 'axe')); return true;
+    was = carry.hand; left = true; if (told) { told = false; carry.tell(null); } const it = id && SETS[CHOSEN.set].of[id] ? id : fit(last) || FIRST.map(fit).find(Boolean) || without(); last = it; K.at(it); return true;
   }
   function shut() { goal = null; K.close(); }
 
-  // ── a tree or a boulder while you carry no axe ──
+  // ── a tree while you carry no axe, a boulder or a place to dig while you carry no pick ──
+  const NEEDS = (t) => (t.kind === 'tree' ? 'axe' : 'pick');
   gather.bare = {
-    sign(t, S) { const n = next(pack), made = n.make && goesIn(pack, n.make); if (n.make) { S.text = made ? 'Make ' + AN(nameOf(n.make)) : FULL; S.dull = false; S.key = input.touch ? 'Tap' : 'E'; } else { S.dull = true; S.key = input.touch ? 'Tap' : 'E'; S.text = CHOSEN.tells === 'A' ? 'Needs an axe' + (carry.A.W < 560 ? '\n' : ': ') + wants(pack) : 'Needs an axe'; } },
-    use(t) { const n = next(pack); if (!n.make) return; if (!goesIn(pack, n.make)) { carry.room(); return; } start(n.make); },
+    sign(t, S) { const id = NEEDS(t), n = next(pack, CHOSEN.set, id), made = n.make && goesIn(pack, n.make); if (n.make) { S.text = made ? 'Make ' + AN(nameOf(n.make)) : FULL; S.dull = false; S.key = input.touch ? 'Tap' : 'E'; } else { S.dull = true; S.key = input.touch ? 'Tap' : 'E'; S.text = 'Needs ' + AN(nameOf(id)) + (CHOSEN.tells === 'A' ? (carry.A.W < 560 ? '\n' : ': ') + wants(pack, CHOSEN.set, id) : ''); } },
+    use(t) { const n = next(pack, CHOSEN.set, NEEDS(t)); if (!n.make) return; if (!goesIn(pack, n.make)) { carry.room(); return; } start(n.make); },
   };
 
   // ── picking up ──
@@ -112,8 +121,8 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   }
   const more = {
     get busy() { return !!goal || working() || K.up; }, use() {}, here(p, out) {
-      // (with no axe, what lies there to be taken comes before the tree or the boulder it lies at: the axe is made of it)
-      if (!count(pack, 'axe') && !next(pack).make) for (const t of out) if (t.kind === 'tree' || t.kind === 'stone') t.last = 0.45;
+      // (with no axe or no pick, what lies there to be taken comes before the tree or the boulder it lies at: the tool is made of it)
+      for (const t of out) if ((t.kind === 'tree' || t.kind === 'stone' || t.kind === 'site') && !bestTool(pack, NEEDS(t)) && !next(pack, CHOSEN.set, NEEDS(t)).make) t.last = 0.45;
     },
     before(dt, o, push) {
       pushT = push ? pushT + dt : 0; const live = K.up || working() || hands.airK > 0; if (live) linger = 0.4; if (live || (linger -= dt) > 0) K.before(dt); if (!live && !goal) return null;
@@ -139,7 +148,8 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
 
   // ── the keys, before anything else has them ──
   function keys() {
-    if (input.tap(R.key)) { if (K.up || goal) shut(); else if (may() && !carry.map?.open && (way === 'A' || !carry.open)) start(); }
+    if (input.tap(R.key)) { if (K.up || goal) shut(); else if (may() && !carry.map?.open) { if (way === 'A' || !carry.open) start(); else if (page1()) pressedOn(K.chosen); else list(); } }
+    if (page1() && !K.up) { if (input.tap('KeyE') | input.tap('Enter')) pressedOn(K.chosen); for (const k of ['ArrowDown', 'ArrowUp', 'KeyS', 'KeyW']) if (input.tap(k)) K.ways.A.press(k); }
     if (!K.up) return; const go = input.tap('KeyE') | input.tap('Enter'); if (go && !K.asking && !K.job && gather.math) K.start(); if (way !== 'A') input.tap('KeyV');          // (down on one knee the view stands behind you: V waits till you are up)
     if (K.asking) return; if (way !== 'A' && !carry.open && input.tap('Escape')) { shut(); return; } if (K.job && way === 'A' && input.tap('Escape')) { shut(); return; } if (K.X.list.length > 1) for (let i = 1; i <= K.X.list.length; i++) if (input.tap('Digit' + i) | input.tap('Numpad' + i)) K.press('Digit' + i);
   }
@@ -150,13 +160,13 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   // (the eyes behind you come down and nearer with you, but never into the ground, nor where there is no room for them)
   camera.rotation.reorder('YXZ'); const P0 = new THREE.Vector3(), seen = view.update; view.update = (dt, o) => { seen(dt, o); if (way !== 'B') { K.look(dt, camera); return; } P0.copy(camera.position); const p0 = camera.rotation.x; K.look(dt, camera); const k = clamp((view.back - 1.5) / 0.9) * (1 - view.k); if (k < 1) { camera.position.lerpVectors(P0, V.copy(camera.position), k); camera.rotation.x = p0 + (camera.rotation.x - p0) * k; } const y = floor(camera.position.x, camera.position.z) + 0.3; if (camera.position.y < y) camera.position.y = y; };
   let clearK = 0; const work = new THREE.Vector3(); const update = gather.update; gather.update = (dt, o) => {
-    update(dt, o); held = gather.held || finger != null; if (soon != null && (soon -= dt) <= 0) { soon = null; start(); }
+    update(dt, o); held = gather.held || finger != null; if (soon != null && (soon -= dt) <= 0) { soon = null; start(soonId); soonId = null; }
     K.update(dt, camera, held && !gather.math); L.update(dt); if (sign && !gather.job && !ask.isOpen) gather.sign = { at: sign.at, up: sign.up + (A.tall ? 0.3 : 0), aside: sign.aside, key: input.touch && !gather.math && sign.ok ? 'Hold' : input.touch ? 'Tap' : 'E', text: sign.ok ? (gather.math || input.touch ? 'Make ' : 'Hold to make ') + AN(nameOf(sign.id)) : sign.lack || FULL, dull: !sign.ok && !!sign.lack };
     // (the same for what is to be made as for the tool it takes: what you had in your hand is in it again if you made nothing)
     if (left && idle()) { left = false; if (was && !carry.hand && count(pack, was)) carry.hold(was); }
     if ((looked -= dt) <= 0) { looked = 0.25; if (way === 'B' && (K.up || goal) && !K.hands.given && danger()) { shut(); carry.word('An animal is near', 2.4); }
       // (all of it in the pack for the first time: the key that makes something of it, where the pack's own key is told)
-      const n = next(pack).make, all = n && !count(pack, 'axe') && !carry.beam.busy ? n : ''; if (all !== said) { said = all; if (all && idle() && !carry.open) { told = true; carry.tell(input.touch ? 'Tap the bag, then Make' : 'Press C to make ' + AN(nameOf(all))); } } }
+      const n = FIRST.map(fit).find(Boolean), all = n && !carry.beam.busy ? n : ''; if (all !== said) { said = all; if (all && idle() && !carry.open && (all === 'axe' || !heardOf.has(all))) { heardOf.add(all); last = all; told = true; carry.tell(input.touch ? 'Tap the bag, then Make' : 'Press C to make ' + AN(nameOf(all))); } } }
     // (the leaves over the work make way for the eyes, as they do over what you put down)
     clearK = clamp(clearK + (K.hands.P && K.hands.P.want ? dt / 0.6 : -dt / 0.5)); const F = isle.plants?.flora; if (clearK > 0 && F?.setLies) { if (K.hands.P) work.set(...((q) => [q[0], me.pos.y + 0.25, q[1]])(at(me.pos.x, me.pos.z, me.heading, [-0.1, 0.25]))); F.setLies(work.x - camera.position.x, work.y - camera.position.y, work.z - camera.position.z, 1.15 * ease(clearK)); }
     hologram(dt);
@@ -183,12 +193,12 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
 
   // the third way of telling what an axe takes: its wire over the sign, what you have of it bright
   let holo = null, holoK = 0; function hologram(dt) {
-    if (CHOSEN.tells !== 'C') return; const n = gather.near, on = !!n && (n.kind === 'tree' || n.kind === 'stone') && !count(pack, 'axe') && !next(pack).make && idle(); holoK = clamp(holoK + (on ? dt / 0.4 : -dt / 0.3)); if (!holoK) { if (holo) { holo.group.removeFromParent(); holo.dispose(); holo = null; } return; }
+    if (CHOSEN.tells !== 'C') return; const n = gather.near, on = !!n && n.kind === 'tree' && !count(pack, 'axe') && !next(pack).make && idle(); holoK = clamp(holoK + (on ? dt / 0.4 : -dt / 0.3)); if (!holoK) { if (holo) { holo.group.removeFromParent(); holo.dispose(); holo = null; } return; }
     const of = SETS[CHOSEN.set].of.axe; if (!holo) { holo = new Assembly('axe', { order: 34, n: units(of).length, depth: false }); scene.add(holo.group); } holo.have = there(pack, of); holo.size = 0.85 * ease(holoK); holo.dim = 2.8; if (gather.sign) holo.group.position.copy(gather.sign.at).add(V.set(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(0.5)).setY(gather.sign.at.y + 0.5); holo.group.rotation.set(0, Math.atan2(camera.position.x - holo.group.position.x, camera.position.z - holo.group.position.z) + 0.4 * Math.sin(carry.A.t * 0.8), -0.3, 'YXZ'); holo.update(dt, ease(holoK));
   }
   // MADE READY a little at a time, while you are still by the door: every shape the work needs, and the programs that draw it, so that nothing stops the picture when you first kneel
   const later = () => new Promise((go) => setTimeout(go, 60)); async function ready() {
-    const n = { t: 0, worst: 0 }, did = (f) => { const t = performance.now(), r = f(), d = performance.now() - t; n.t += d; n.worst = Math.max(n.worst, d); return r; }, of = SETS[CHOSEN.set].of;
+    const n = { t: 0, worst: 0 }, did = (f) => { const t = performance.now(), r = f(), d = performance.now() - t; n.t += d; n.worst = Math.max(n.worst, d); return r; }, of = SETS[CHOSEN.set].of; await askHis();          // (the game's maker's own tools, half a megabyte: first, so that the pieces made ready are his)
     for (const id of [...LOOSE, ...Object.keys(of)]) { await later(); did(() => modelOf(id)); } const all = new THREE.Group(); for (const id in of) for (let i = 0; i < units(of[id]).length; i++) { await later(); did(() => pieceGeo(id, i)); }
     await later(); did(() => { const a = new Assembly('axe', { order: 34, n: units(of.axe).length }); a.have = units(of.axe).map(() => true); a.update(0, 1); a.group.traverse((o) => { o.visible = true; }); all.add(a.group, K.hands.sample(), figureOf(new Float32Array([0, 0, 0, 0, 1, 0])), new THREE.Mesh(modelOf('stone'), lieMaterial())); }); await later();
     try { await renderer.compileAsync(all, camera, scene); } catch (e) { console.warn('making: not made ready ahead', e); } for (const p of [...renderer.info.programs]) { did(() => p.getUniforms()); } all.traverse((o) => { if (o.isMesh && o.material.isShaderMaterial) o.material.dispose(); }); C.ready = n;

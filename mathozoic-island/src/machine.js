@@ -6,8 +6,8 @@
 //   M.show(on)  it comes and goes in a third of a second;   M.charge(k)  how many of its coils are lit, 0 to 1 (null: all, quietly)
 //   M.seenFrom([x, y, z])  where it is looked at from, in the plan      M.step(dt), M.open (0 to 1), M.dispose()
 import * as THREE from 'three';
-import { COILS, WHEN, GAP } from '../../labs/wormhole/charge.js?v=3';
-import { STANDS, standsFor } from './screen.js?v=1';
+import { COILS, WHEN, GAP } from '../../labs/wormhole/charge.js?v=4';
+import { STANDS, standsFor } from './screen.js?v=2';
 export function makeMachine() {
   const P = [], N = [], A = [], I = []; const add = (g, coil) => { const p = g.attributes.position, n = g.attributes.normal, o = P.length / 3; for (let i = 0; i < p.count; i++) { P.push(p.getX(i), p.getY(i) - GAP[1], p.getZ(i)); N.push(n.getX(i), n.getY(i), n.getZ(i)); A.push(coil); } for (let i = 0; i < g.index.count; i++) I.push(o + g.index.getX(i)); g.dispose(); };
   const ring = (r, tube, y, coil, seg = 56, sides = 5) => add(new THREE.TorusGeometry(r, tube, sides, seg).rotateX(Math.PI / 2).translate(0, y, 0), coil), bar = (r, h, x, y, z, coil) => add(new THREE.CylinderGeometry(r, r, h, 5, 1, true).translate(x, y, z), coil);

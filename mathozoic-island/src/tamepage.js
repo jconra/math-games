@@ -4,12 +4,12 @@
 //   const P = makeAnimalsPage(G, { S, order, acts })    P.open  P.show(on)  P.busy  P.keys()  P.step(dt)  P.draw(renderer)    acts: [(id) => null or { text, act, dull }], more it can be told
 import { pounds } from '../../labs/dino/feedsum.js?v=1';
 import * as THREE from 'three';
-import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=4';
+import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=5';
 import { drawFrame, drawTab, drawButton, INK, glow } from '../../labs/holo-ui/frame.js?v=1';
-import { write, widthOf } from '../../labs/holo-ui/type.js?v=2';
-import { fit } from '../../labs/holo-ui/inventory.js?v=7';
-import { wireOf } from '../../labs/holo-ui/figure.js?v=2';
-import { Body } from '../../labs/dino/bodies.js?v=18';
+import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
+import { fit } from '../../labs/holo-ui/inventory.js?v=8';
+import { wireOf } from '../../labs/holo-ui/figure.js?v=3';
+import { Body } from '../../labs/dino/bodies.js?v=19';
 import { TAME } from './rules_tame.js?v=1';
 
 const TAB = ['tab:animals', 'Animals'], WIDE = [712, 432], TALL = [424, 640];

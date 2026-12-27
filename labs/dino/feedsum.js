@@ -6,7 +6,7 @@
 //   ask(F, { grade, rand, kind }) -> Q { kind: 'feed', id, title, lines, text, unit, right, answers (4), whys, pic, help: [{ say, sum, pic, parts, last, says }] }
 //   LADDER, RING                  a stand-in each: from which grade each kind is asked;  with the math off: seconds the same moment's ring is held
 import { workOf } from '../../mathwood-valley/src/math/longwork.js';
-import { TAME } from '../ecosystem-rt/tamerules.js?v=1';
+import { TAME } from '../ecosystem-rt/tamerules.js?v=2';
 
 export const LADDER = [[0, 'ate'], [8, 'left'], [15, 'more'], [24, 'full'], [28, 'times'], [33, 'handfuls'], [40, 'week'], [58, 'share']], RING = 1.2;
 const whole = (v) => Number.isInteger(v) && v > 0, COUNT = 'Count them again.', N = (v) => v.toLocaleString('en-US'), M = '−';

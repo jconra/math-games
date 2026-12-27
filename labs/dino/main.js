@@ -18,7 +18,7 @@ import { makeMenus } from '../ecosystem-rt/windows.js?v=34';
 import { el, chip, row, group, control, hoverTips } from '../ecosystem-rt/ui.js?v=34';
 import { makeChart, PLANT_INK, styleFor } from '../ecosystem-rt/charts.js?v=34';
 import { settingsWith, CONTROLS, getPath, setPath } from '../ecosystem-rt/settings.js?v=36';
-import { STRIDE, DOING, formCounts, formLine } from '../ecosystem-rt/animals.js?v=37';
+import { STRIDE, DOING, formCounts, formLine } from '../ecosystem-rt/animals.js?v=38';
 import { formName } from '../ecosystem-rt/real.js?v=35';
 import { TPD, DPY, TPY, TICK, timeOfDay } from '../ecosystem-rt/world.js?v=35';
 import { SPECIES } from '../ecosystem-rt/species.js?v=36';
@@ -31,7 +31,7 @@ import { makeIsland, prepare } from './island.js?v=15';
 import { Body, makeMarks } from './bodies.js?v=19';
 import { BUDGET } from './lod.js?v=1';
 import { KIND_COLOUR } from './models.js?v=4';
-import { showCard, groupWord } from './card.js?v=27';
+import { showCard, groupWord } from './card.js?v=28';
 import { LIMITS as SOUND_LIMITS } from './sound.js?v=9';
 
 const Q = new URLSearchParams(location.search);
@@ -100,6 +100,7 @@ const isle = await makeIsland({ renderer, scene, camera, tier, settings: S, work
   onProgress: (_, words) => say(words), onTrouble: (t) => window.__oops(t), onMessage: (m) => heard(m) });
 const { L, land, ground, seabed, sound, sun, st, post, simNow, at, drawn, counts, young, nowDoing } = isle;
 if (Q.get('speed')) isle.setSpeed(+Q.get('speed'));
+if (['cloudy', 'rain', 'storm'].includes(Q.get('weather'))) isle.weather.want(Q.get('weather'), 0);          // (?weather=storm: open in it)
 
 let H = null, card = null, was = [false, st.speed];
 function heard(m) {
@@ -177,8 +178,11 @@ builders.clock = (body) => {
   sp.append(row(...speedChips())); syncClock();
   const dials = [], now = el('div', 'cw-sum'), sunB = chip('', '', () => { sunFollows = !sunFollows; followSun(); sync(); });
   const light = group('The light', true, 'The sun and the sky.'); light.append(row(sunB), ...AIR_DIALS.map((d) => { const [r, s] = control(d, { get: (k) => (k === 'haze' ? HAZE.amount : k === 'shade' ? SHADE.depth : land.rock[k]), set: (k, v) => { if (k === 'haze') HAZE.amount = v; else if (k === 'shade') SHADE.depth = v; else land.setRock(k, v); }, changed: () => {} }); dials.push(s); return r; }));
-  body.append(sp, now, light);
-  const sync = () => { sunB.textContent = sunFollows ? 'The sun follows the run\'s day' : 'Always mid-morning'; sunB.classList.toggle('on', sunFollows); sunB.title = 'On: the sun rises, crosses the sky and sets with the run\'s own day (30 minutes), and nights are dark blue. Off: always mid-morning light, whatever the run\'s hour.'; };
+  // (the weather: weather.js; it goes over in a minute and a half, or at once with the one switch)
+  let atOnce = false; const wx = group('The weather', true, 'It goes over slowly, as weather does: the sky closes, the wind gets up, the rain comes, and the ground stays wet a while when it is over.'), KIND = { clear: ['Clear', 'The island in fair weather.'], cloudy: ['Cloudy', 'The sky closed over, and dry.'], rain: ['Rain', 'A steady rain, with no thunder in it.'], storm: ['Storm', 'A thunderstorm: hard rain, gusts, lightning, dark.'] };
+  const kinds = Object.entries(KIND).map(([k, [t, about]]) => [k, chip(t, about, () => { isle.weather.want(k, atOnce ? 0 : 90); sync(); })]), quick = chip('At once', 'On: the weather is there the moment it is chosen. Off: it goes over in a minute and a half.', () => { atOnce = !atOnce; sync(); }), boltB = chip('Lightning now', 'One bolt, near by. Not oftener than every few seconds.', () => isle.weather.strike(true)); wx.append(row(...kinds.map((k) => k[1])), row(quick, boltB));
+  body.append(sp, now, light, wx);
+  const sync = () => { for (const [k, b] of kinds) b.classList.toggle('on', isle.weather.kind === k); quick.classList.toggle('on', atOnce); sunB.textContent = sunFollows ? 'The sun follows the run\'s day' : 'Always mid-morning'; sunB.classList.toggle('on', sunFollows); sunB.title = 'On: the sun rises, crosses the sky and sets with the run\'s own day (30 minutes), and nights are dark blue. Off: always mid-morning light, whatever the run\'s hour.'; };
   refreshers.clock = () => { sync(); dials.forEach((s) => s()); const t = simNow(), y = Math.floor(t / TPY) + 1, d = Math.floor(t / TPD) % DPY + 1, h = (6 + timeOfDay(t) * 24) % 24; now.textContent = 'Year ' + y + ', day ' + d + ' of ' + DPY + ', ' + String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0') + (st.paused ? ' (paused)' : st.speed ? ' at ' + st.speed + '×' : ' as fast as it will go') + '. A day lasts ' + Math.round(TPD * TICK / 60) + ' minutes at 1×; a year is ' + DPY + ' days.'; };
 };
 

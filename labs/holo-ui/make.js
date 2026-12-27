@@ -48,7 +48,7 @@ export function makeMaking(A, page) {
   const list = () => Object.keys(SETS[set].of), recipe = (id = chosen) => ({ id, of: SETS[set].of[id] });
   const X = { A, page, hands, loose, get list() { return list(); }, get chosen() { return chosen; }, get job() { return job; }, get asking() { return asking; }, recipe, get set() { return set; }, get way() { return way; }, get busy() { return !!job || asking; },
     can: (id = chosen) => !!id && canMake(A.inv, recipe(id).of) && (!page.room || page.room(id, recipe(id).of)), heard, lack: (id = chosen) => lackWords(A.inv, recipe(id).of), start, cancel, close,
-    verb: () => (A.math ? 'Make ' : 'Hold to make ') + AN(nameOf(chosen)),
+    verb: () => (A.math || way !== 'A' ? 'Make ' : 'Hold to make ') + AN(nameOf(chosen)),
     choose(id) { if (chosen === id || job || asking) return; chosen = id; ways[way].chose?.(); choices.panel.dirty = true; }, get choices() { return choices; } };
   // (the first thing that can be made; else the first that is not made yet)
   const first = () => list().find((id) => X.can(id) && !count(A.inv, id)) || list().find((id) => !count(A.inv, id)) || list()[0];
