@@ -2,7 +2,7 @@
 //   { type: 'flight', per, far, by, last, cm, count }     from you to it along the ground (count: the marks are counted, over them), a mark every `per` (or `by`) metres; per: the arrow's own way, bent, under the straight line, with what it has fallen at each mark
 //   { type: 'reach', far, sure, part }             how far it is good to and how far it is, one over the other        { type: 'angles', table, on, and, last }   the table of angles, and one line of it lit
 //   things to count: 'arrow'
-import { DRAW, SHAPE, FILL } from '../../labs/holo-ui/askpics.js?v=3';
+import { DRAW, SHAPE, FILL } from '../../labs/holo-ui/askpics.js?v=4';
 import { glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write } from '../../labs/holo-ui/type.js?v=3';
 

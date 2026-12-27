@@ -4,7 +4,7 @@
 //   askWire({ n, have, wired, left }, { grade, rand, kind }) -> Q, as labs/holo-ui/ask.js shows one     n: pieces still to wire; have: copper bars; wired: pieces that have it
 import { ELECTRIC, FENCES } from './rules_things.js?v=4';
 import { DEFENCE } from './rules_defence.js?v=1';
-import { put, near, added, taken, times, shared, kindFor } from './stationsum.js?v=3';
+import { put, near, added, taken, times, shared, kindFor } from './stationsum.js?v=4';
 export const EACH = FENCES.electric.copper, WIRES = 3, LONG = 2;
 export const sections = (ids, by = ELECTRIC) => { const out = []; for (let i = 0; i < ids.length; i += by) out.push(ids.slice(i, i + by)); return out; }, powerFor = (n, by = ELECTRIC) => Math.ceil(n / by);
 // (how high its three wires run on a fence so tall: two on its face, and one over its top, which you see from inside too)
