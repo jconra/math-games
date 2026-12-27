@@ -12,7 +12,7 @@ import { ITEMS } from './goods.js?v=4';
 import { PIECES } from '../../labs/holo-ui/things.js?v=4';
 import * as THREE from 'three';
 
-Object.assign(SHADE, { fig: '#86b4ff', rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', saddle: '#8fc4f0', bigsaddle: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', meat: '#9fc6f4', rifle: '#4a86d8', round: '#a8c8ff', circsaw: '#a6d0f4', gauss: '#70e0ff', torch: '#9ad0ff' });
+Object.assign(SHADE, { fig: '#86b4ff', rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', saddle: '#8fc4f0', bigsaddle: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', meat: '#9fc6f4', fish: '#6fd0ea', rifle: '#4a86d8', round: '#a8c8ff', circsaw: '#a6d0f4', gauss: '#70e0ff', torch: '#9ad0ff' });
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
 
 // ── what they are put together from ──
@@ -43,6 +43,14 @@ BUILD.copperore = (m) => {
 };
 // meat: a thick piece on its bone, the bone's two knobs at the end
 BUILD.meat = (m) => { m.at(T(-0.1, -0.02, 0, 0, 0, 0.9)); m.lathe([[0.02, -0.46], [0.2, -0.42], [0.31, -0.24], [0.32, -0.04], [0.24, 0.16], [0.12, 0.3], [0.06, 0.34]], 10, C.leather, { eu: 5, u: 2, v: 2 }); m.end(); const a = V(-0.36, 0.17, 0), b = V(-0.6, 0.36, 0); rod(m, a, b, 0.055, 0.05, C.white, { n: 7, eu: 7 }); ball(m, -0.6, 0.44, 0, 0.075, C.white, { n: 7, k: 3 }); ball(m, -0.68, 0.34, 0, 0.075, C.white, { n: 7, k: 3 }); };
+// fish: nose to the left, a deep body that comes to a point, its tail in two lobes, a fin on its back and one under it, an eye and the line of its gill
+BUILD.fish = (m) => {
+  m.at(T(0, 0, 0, 0, 0, 0.12)); const P0 = [[-0.7, 0.012, 0.01, -0.02], [-0.64, 0.07, 0.045, -0.015], [-0.52, 0.14, 0.085, 0], [-0.32, 0.205, 0.115, 0.01], [-0.06, 0.21, 0.11, 0.01], [0.2, 0.15, 0.078, 0], [0.42, 0.08, 0.042, 0], [0.54, 0.055, 0.02, 0]];
+  m.skin(P0.map(([x, h, w, y]) => Array.from({ length: 12 }, (_, i) => V(x, y + Math.cos(i / 12 * TAU) * h, Math.sin(i / 12 * TAU) * w))), C.flint, { eu: 3, u: 2, v: 2 });
+  const fin = (...q) => { for (const z of [0.012, -0.012]) { const L = q.map(([x, y]) => V(x, y, z)); if (z < 0) L.reverse(); m.quad(L[0], L[1], L[2], L[3], C.leather); } };
+  fin([0.5, 0.045], [0.56, 0], [0.68, 0.02], [0.8, 0.24]); fin([0.56, 0], [0.5, -0.045], [0.8, -0.24], [0.68, -0.02]); fin([-0.3, 0.2], [0.16, 0.15], [0.12, 0.23], [-0.12, 0.34]); fin([0.22, -0.13], [0.02, -0.18], [0.12, -0.3], [0.24, -0.23]);
+  for (const s of [1, -1]) { ball(m, -0.54, 0.045, 0.078 * s, 0.024, C.white, { n: 7, k: 3 }); m.tube([V(-0.41, 0.15, 0.052 * s), V(-0.37, 0.02, 0.112 * s), V(-0.41, -0.12, 0.06 * s)], 0.008, 5, C.white, { eu: 5, ev: 9 }); } m.end();
+};
 // sulfur: a bunch of pointed crystals
 const crystal = (m, base, dir, r, l, cell, turn = 0) => { m.at(along(base, base.clone().add(dir))); const q = (k, y) => Array.from({ length: 4 }, (_, i) => V(Math.cos(-i / 4 * TAU + turn) * k, y, Math.sin(-i / 4 * TAU + turn) * k * 0.8)); m.skin([q(r * 0.72, 0), q(r, l * 0.45), q(0.001, l)], cell, { flat: true, u: 2 }); m.end(); };
 BUILD.sulfur = (m) => { m.at(T(0, -0.3, 0)); m.lump(0.2, 0, C.stone, 9, 0.14, [1.7, 0.6, 1.4]); m.end(); for (const [x, z, a, b, l, r] of [[0, 0, 0.05, 0.02, 0.78, 0.15], [0.18, 0.05, 0.55, 0.1, 0.6, 0.12], [-0.19, 0.05, -0.55, 0.15, 0.64, 0.12], [0.05, 0.17, 0.12, 0.7, 0.5, 0.11], [-0.05, -0.16, -0.1, -0.7, 0.55, 0.115], [0.24, -0.1, 0.95, -0.35, 0.42, 0.09], [-0.25, 0.14, -0.95, 0.4, 0.38, 0.085]]) crystal(m, V(x, -0.27, z), V(a, 1, b), r, l, C.sulfur, x * 5); };
@@ -164,6 +172,6 @@ BUILD.torch = lean((m) => { for (const f of PIECES.torch) f(m, null); }, -0.6); 
 for (const id of ['pick', 'rope', 'torch']) PIECES[id].forEach((f, i) => { BUILD[id + '/' + i] = (m) => f(m, null); });
 HELD.spear = (m) => { for (const f of PIECES.spear) f(m, TOOLS.spear); };
 Object.assign(HELD, { pick: (m) => stonepick(m, 1), ironpick, ironaxe, bow, rifle, gauss: (m) => { m.at(T(0, 0, 0, 0, 0, -Math.PI / 2)); gauss(m); m.end(); } });
-for (const id of ['pick', 'ironpick', 'bow', 'arrow', 'rifle', 'gauss', 'ballista', 'torch']) SWAY.add(id);
+for (const id of ['pick', 'ironpick', 'bow', 'arrow', 'rifle', 'gauss', 'ballista', 'fish', 'torch']) SWAY.add(id);
 // (a thing nobody has drawn yet)
 for (const id in ITEMS) BUILD[id] ||= (m) => { box(m, 0, 0, 0, 0.6, 0.5, 0.6, C.wood); }

@@ -9,7 +9,7 @@ import { modelOf, logModel, solidMaterial } from '../../labs/holo-ui/items.js?v=
 import { lieOf, lieMaterial, LIES } from './lie.js?v=3';
 
 const SIZE = { stone: 0.34, ore: 0.34, berries: 0.22, fig: 0.2, fibre: 0.4, spear: 1.6, axe: 0.7, ironaxe: 0.7, skin: 0.42, hide: 0.7, rope: 0.42,
-  rock: 0.52, copperore: 0.34, sulfur: 0.3, iron: 0.42, copper: 0.42, board: 0.95, round: 0.1, pick: 0.68, ironpick: 0.72, bow: 1.12, arrow: 0.7, rifle: 1.12, gauss: 0.98, meat: 0.36 }, FLAT = ['spear', 'hide', 'axe', 'ironaxe', 'pick', 'ironpick', 'bow', 'arrow', 'rifle', 'gauss', 'board'], REACH = 1.5;          // (stones, sticks and vines lie as the island's own loose ones do: lie.js)
+  rock: 0.52, copperore: 0.34, sulfur: 0.3, iron: 0.42, copper: 0.42, board: 0.95, round: 0.1, pick: 0.68, ironpick: 0.72, bow: 1.12, arrow: 0.7, rifle: 1.12, gauss: 0.98, meat: 0.36, fish: 0.46 }, FLAT = ['spear', 'hide', 'axe', 'ironaxe', 'pick', 'ironpick', 'bow', 'arrow', 'rifle', 'gauss', 'board'], REACH = 1.5;          // (stones, sticks and vines lie as the island's own loose ones do: lie.js)
 export function makeGround({ scene, heightAt, take, changed = () => {} }) {
   const list = [], group = new THREE.Group(); let LOG = null; group.name = 'put down'; scene.add(group);
   function build(p) {

@@ -41,9 +41,10 @@ need no page, each with its tests:
   unseen, they go on from your own tracks)
 - `control.js` the control room and its door (after you: your partner steps out of a doorway you mean to go through) round the test: when you are "in to watch" (anywhere in the room), what your partner does while it charges
   (`through`), and how they come in with you afterwards so that the door can be shut. The charge itself is the lab's: `labs/wormhole/charge.js`
-- `behind.js` how far behind you the view may stand: in and out like something with weight, never at once
+- `behind.js` how far behind you the view may stand: in and out like something with weight, never at once. An animal that comes between you and it, or round it, is seen through (`labs/dino/seethrough.js`: a fifth of it stays, a
+  quarter of a second there and back), and the view stands before one it would be in (`ways.past`); only one close behind your back is seen through from inside, so that you stay in the picture
 - `steps.js` turning on the spot with steps, and walk or jog by the speed; `slope.js` feet on sloping ground; `hand.js` your hands to the door
-- `stops.js` what stops a walker outdoors: trunks, stumps, felled trees, boulders and their pieces, animals, water past the waist, ground too steep (felt over a stride ahead), and
+- `stops.js` what stops a walker outdoors: trunks, stumps, felled trees, boulders and their pieces, animals and their heads (`pastFaces`: along a cheek, never into a face), water past the waist, ground too steep (felt over a stride ahead), and
   indoors a bar at the height of your head; what the view behind you comes in for (never a trunk); and the arm's length you and your partner
   keep between you (`bodies`)
 - `door.js` the door by hand and when its sign is shown, `light.js` people in the light of the room
@@ -199,6 +200,20 @@ the rock, the lumps that fall out of the seam (`hop.js`) and go up the beam once
 - Something else that digs (a machine) calls `isle.dig(id, n)` and throws its own lumps
 
 `__game.systems.of.ore` in the console: `sites()`, `found`.
+
+## Fishing
+
+By the bank of any river, lake or sea that has fish, three to six of them hang and turn under the surface (`shoal.js`), off as you run or splash in, back as you stand still. How many there are is the
+island's own (`labs/dino/README.md`, "Fish"): what you take is out of that very water and grows again there; the island's animals are always left half (`KEEP`), and then the sign says "No more fish here for now".
+With a spear it says "Fish here"; without one what a spear wants. E: you walk to the water's edge, the question (or the ring) comes up, one fish comes to the point, and the thrust is WEAPONS' own (`wield.js`,
+lent by `weapons.js` `lend`). The splash and the fish on the point are the frame the spear is longest (`W.on('reach')`); from that frame it is out of the water and yours, also if the page is shut then.
+
+- `fish.js` the part; `shoal.js` where one stands (`bankAt`) and how they swim (`makeShoal`), `fishsum.js` the questions, `fishpics.js` their pictures in the Help: all but the first need no page. `drops.js` the drops of a small splash; the rings are the water's own (`stirUp`)
+- While it lasts the view goes a little round to one side and higher (`SEEN`), so that your own back does not hide the catch, and back again after it
+- Every number is in `rules_fish.js`, stand-ins; a fish weighs 2.5 lb and feeds 25 (`rules_things.js`): ten for a pound, as the questions say
+- On Friendly the spear is called a fishing spear, and fish are all it is for: `weapons.js` aims nothing there
+- The dial `fishSeen` (`quality.js`): three, four or six are seen
+- For trying: `?give=spear:1`, `?fishkind=count|come|go|feeds|want|weigh|pounds|rate|reach` a question of that kind. `__game.systems.of.fish` in the console: `bank`, `left`, `shoal`, `job`
 ## The robot miner
 
 The game's maker's robot, set to a place where ore is dug (`miner.js`). From the plan it goes to the rock by itself; or, with all it takes on you, at the seam: "Set up the robot miner". It is a building like
@@ -268,7 +283,7 @@ One of the systems (`eggs.js`, `G.of.eggs`), over the island's nests (`labs/dino
 - **Scary**: that, and in a thunderstorm the big one (`bigone.js`): its steps are felt before it is seen, it goes round, leans on the wall (wood gives after `lean.wood` times, stone holds), and puts its head in where the ball cut the
   building open. It is not always the same one; its name is the one it has in the island's stories.
 - **A blow** (`knock.js`) takes health, pushes you back, and darkens the edges a moment. Under a third of it the edges stay a little dark and you go slower. At none of it you go down, the picture closes, and you wake on the cot
-  (`cot.js`), some hours later, with half of it. What was raw lies in your pack where you fell (`leftpack.js`), marked on the map and by a thin light, for as long as it takes. Your partner, hurt, sits down (`hurtpose.js`) till you help them up.
+  (`cot.js`), some hours later, with half of it. What was raw lies in your pack where you fell (`leftpack.js`), marked on the map and by a thin light, for as long as it takes. Your partner, hurt, goes down on one knee (`hurtpose.js`) and says so, aloud and on the marker over them, till you help them up; the leaves make way for them as for a thing put down.
 - **Hunting** (`hunted.js`; Adventure and Scary): a small animal brought down is food, one press beside it, more of it the heavier it was (`meat`). What does not fit lies there still. A big one is left to the island.
 - **Mending** goes by itself while you have eaten and drunk; the cot, by night, passes the hours till morning, if nothing is at the door.
 

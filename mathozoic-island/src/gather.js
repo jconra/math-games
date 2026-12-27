@@ -74,7 +74,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   const things = { list: [] }; const what = { tree: 'wood', stone: 'rock', berries: 'berries' }, gives = (t) => t.gives || what[t.kind], wayOf = (t) => WAYS[toolFor(t)] || WAYS.axe, full = (id) => carry.fits(id, 1) === 0;
   function signOf(t) {
     if (!t) return null; const touch = input.touch, S = { key: key(), text: '', dull: false, up: 0, aside: 12, at: null };
-    if (t.use) { S.beast = t.beast; return by(t).sign(t, S); }
+    if (t.use) { S.beast = t.beast; const s = by(t).sign(t, S); if (s && !s.at) s.at = E.set(t.x, (t.y ?? floor(t.x, t.z)) + 0.9, t.z).clone(); /* (a part that does not say where: over the thing itself. With none, signs.js stopped every frame) */ return s; }
     if (t.kind === 'left' || t.kind === 'heap') { const id = t.kind === 'left' ? t.f.id2 : t.p.id; S.text = full(id) ? FULL : 'Pick up the ' + (ITEMS[id]?.name || id).toLowerCase(); const s = side(t); S.at = E.set(s[0], floor(s[0], s[1]) + 0.55, s[1]).clone(); return S; }
     if (t.kind === 'water') { S.text = WORD.water; S.at = E.set(t.x, t.level + 0.5, t.z).clone(); return S; }
     const kind = toolFor(t), axe = kind && bestTool(carry.inv, kind); S.text = t.word || WORD[t.kind]; if (tooThick(t, axe)) { S.text = BETTER; S.dull = true; } else if (full(gives(t))) { S.text = FULL; } else if (kind && !axe) { S.text = 'No ' + kind; S.dull = true; } else if (!G.math) { if (touch) S.key = 'Hold'; else S.text = 'Hold to ' + S.text.toLowerCase(); }
@@ -225,9 +225,9 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   function lying(dt) {
     let p = null, far = 9; for (const q of carry.ground.list) { const d = Math.hypot(q.x - me.pos.x, q.z - me.pos.z); if (d < far) { far = d; p = q; } }
     // (eggs.js: a baby of yours at your heels is seen among them as well)
-    for (const m of G.more) { const q = m.lies?.(), d = q && q.y > -1e5 ? Math.hypot(q.x - me.pos.x, q.z - me.pos.z) : 99; if (d < far) { far = d; p = q; } }
+    for (const m of G.more) { const q = m.lies?.(), d = q && q.y > -1e5 ? Math.hypot(q.x - me.pos.x, q.z - me.pos.z) : 99; if (d < far || (q?.first && d < 13)) { far = q.first ? -1 : d; p = q; } }          // (first: your partner, hurt, danger.js: before anything that only lies there)
     if (p === lie.p) lie.k = p ? Math.min(1, lie.k + dt * 2.5) : 0; else if ((lie.k -= dt * 4) <= 0) { lie.k = 0; lie.p = p; }
-    const q = lie.p, F = L()?.plants?.flora; if (F?.setLies) { if (q) F.setLies(q.x - camera.position.x, q.y + 0.15 - camera.position.y, q.z - camera.position.z, 0.75 * ease(lie.k)); else F.setLies(0, 0, 0, 0); }
+    const q = lie.p, F = L()?.plants?.flora; if (F?.setLies) { if (q) F.setLies(q.x - camera.position.x, q.y + 0.15 - camera.position.y, q.z - camera.position.z, (q.wide || 0.75) * ease(lie.k)); else F.setLies(0, 0, 0, 0); }
   }
   // a tree you have begun wears its notch whenever you are near it, also after the page was closed or you were far off
   function open() {

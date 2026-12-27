@@ -50,7 +50,7 @@ export function makeTorch(D) {
   // ── one of them, this frame ──
   function one(o, P, grip, now, dt, own) {
     const s = o.s; let at = null; if (s.how === 'hand' && now.busy) { at = now.may && now.plant !== false ? spotBy(P) : null; now.plant = !!at; } else now.plant = true; now.off = Math.hypot(o.ground.x - P.pos.x, o.ground.z - P.pos.z);
-    const say = turn(s, now, dt); if (say === 'set' && at) plant(o, P, at); if (say === 'lit') { o.fresh = true; sounds.play('to hand', { at: P.c.bones.WristL.getWorldPosition(V3()) }); }
+    const say = turn(s, now, dt); if (say === 'set' && at) plant(o, P, at); if (say === 'lit') o.fresh = true; if (say === 'out' && s.life > 0.3) sounds.play('torch out', { at: o.tip });
     // (just made: it is taken from where the hands had it)
     if (own && carry.S.from) { const f = carry.S.from; carry.S.from = null; o.from = { p: f.p, q: f.q, t: 0 }; Object.assign(s, { how: 'hand', g: 1, u: 0, share: 1, life: 0 }); o.fresh = true; }
     const there = s.g > 0; o.mesh.visible = false; if (!there) { dark(o, own); return; } o.t += dt;
@@ -68,15 +68,14 @@ export function makeTorch(D) {
   }
   // ── its fire, and its light ──
   function burn(o, P, s, size, dt, own, eyes) {
-    const W = isle.weather, rain = (W?.now?.rain || 0) * (P === me && G.indoors?.(me.pos) ? 0 : 1); o.wet += (rain - o.wet) * (1 - Math.exp(-dt / 1.6)); const r = inRain(o.wet), f = o.fire, on = s.life > 0; if (on !== o.burns) { o.burns = on; f.set(on ? 'burning' : 'cold'); }
+    const W = isle.weather, rain = (W?.now?.rain || 0) * (P === me && G.indoors?.(me.pos) ? 0 : 1); o.wet += (rain - o.wet) * (1 - Math.exp(-dt / 1.6)); const r = inRain(o.wet), f = o.fire, on = s.life > 0; if (on !== o.burns) { o.burns = on; f.set(on ? 'burning' : 'cold'); if (on) sounds.play('torch lit', { at: o.tip }); }
     f.group.visible = on; f.group.position.copy(o.tip); f.group.quaternion.copy(o.q); f.group.scale.setScalar(size * (eyes ? 0.8 : 1)); f.glow.scale.setScalar(Math.max(0.02, ease(s.life) * r.flame * (1 + 0.5 * Math.max(0, Math.sin(s.life * Math.PI))))); f.update(camera);
     const w = s.u >= 1 ? 0 : 1, back = 0.42; o.wind.value.copy(FIRE_U.uWind.value); o.wind.value.x -= o.v.x * back * w; o.wind.value.y -= o.v.z * back * w; const wl = o.wind.value.length(); if (wl > 1.5) o.wind.value.multiplyScalar(1.5 / wl);
     // (through your own eyes the light is where your hand would have it, whichever way you look; else at the flame, a little to the side it is seen from: right over its own stick it would leave the side you see black)
     const k = ease(s.life) * flicker(o.t) * r.light * (0.1 + 0.9 * D.dark()); if (eyes) { const { left, on: a } = frame(me); o.lamp.copy(me.pos).setY(me.drawnY + 1.55).addScaledVector(left, 0.36).addScaledVector(a, 0.5); } else { const cx = camera.position.x - o.tip.x, cz = camera.position.z - o.tip.z, d = 0.22 / Math.max(0.5, Math.hypot(cx, cz)); o.lamp.set(o.tip.x + cx * d, o.tip.y + 0.08 * size, o.tip.z + cz * d); } const id = own ? 'torch' : 'torch2', p = o.lamp;
-    if (k > 0.01) { lamps.put(id, { x: p.x, y: p.y, z: p.z, reach: L.reach, power: api.power ?? L.power, colour: L.colour, skip: 0.3 }).k = k; W?.lamp?.(id, { x: p.x, y: p.y, z: p.z, reach: 3.4, colour: { r: 1.0 * k, g: 0.46 * k, b: 0.15 * k } }); sounds.keep?.(id, 'smelter burns', { at: o.tip, k: 0.2 * s.life }); } else lamps.take(id);
+    if (k > 0.01) { lamps.put(id, { x: p.x, y: p.y, z: p.z, reach: L.reach, power: api.power ?? L.power, colour: L.colour, skip: 0.3 }).k = k; W?.lamp?.(id, { x: p.x, y: p.y, z: p.z, reach: 3.4, colour: { r: 1.0 * k, g: 0.46 * k, b: 0.15 * k } }); sounds.keep?.(id, 'torch burns', { at: o.tip, k: (own ? 1 : 0.7) * s.life, values: { speed: Math.max(s.u >= 1 ? 0 : clamp((P.speed || 0) / 5), W?.now?.storm > 0.5 ? 0.5 : 0) } }); } else lamps.take(id);
     // (a drop in it now and then, and it hisses)
-    if (o.wet > 0.12 && s.life >= 1 && (o.hiss -= dt * (0.4 + 0.6 * o.wet)) <= 0) { o.hiss = F.rain.hiss[0] + Math.random() * (F.rain.hiss[1] - F.rain.hiss[0]); o.hissing = 0.55; }
-    if (o.hissing > 0) { o.hissing -= dt; sounds.keep?.(id + ' hisses', 'torch hisses', { at: o.tip, k: 0.5 * Math.sin(Math.PI * clamp(o.hissing / 0.55)) }); }
+    if (o.wet > 0.12 && s.life >= 1 && (o.hiss -= dt * (0.4 + 0.6 * o.wet)) <= 0) { o.hiss = F.rain.hiss[0] + Math.random() * (F.rain.hiss[1] - F.rain.hiss[0]); sounds.play('drop in fire', { at: o.tip }); }
     if (s.life > 0.4 && isle.minds) { if (o.mind == null) o.mind = isle.minds.add({ x: p.x, z: p.z, r: F.keeps.r, kind: 'torch', force: F.keeps.force }); else isle.minds.move(o.mind, { x: p.x, z: p.z }); } else unmind(o);
   }
   const unmind = (o) => { if (o.mind != null) { isle.minds.remove(o.mind); o.mind = null; } };

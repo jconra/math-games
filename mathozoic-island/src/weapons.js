@@ -144,7 +144,7 @@ export async function make(G) {
     mate: () => null,
     before(dt, out, push) {
       // (at the ballista the body is its own: ballista.js. Let go of it, the arms come down as you walk off)
-      dtNow = dt; T.ran = true; T.pushed = push; if (ball.job) return null; if (mine() && (push || threat())) { drop(); over(); } if (W && W.cur === 'ballista' && W.k > 0) { W.way = null; W.walks = true; W.step(dt); T.fresh = true; return null; }
+      dtNow = dt; T.ran = true; T.pushed = push; if (ball.job || lent) return null; if (mine() && (push || threat())) { drop(); over(); } if (W && W.cur === 'ballista' && W.k > 0) { W.way = null; W.walks = true; W.step(dt); T.fresh = true; return null; }
       if (thumb && !thumb.on && (thumb.t += dt) >= AIM.touch && mayAim()) { thumb.on = true; frees = 0; } if (frees > 0) frees -= dt; if (pending > 0) pending -= dt;
       const stabbing = W && W.act?.id === 'thrust', ok = mayAim() && !wantHand, want = ok && (held || thumb?.on || frees > 0 || mine() || (W && W.act)); if (!want && !W) return null; if (!W && !want) return null; wield();
       const w = weapon(); if (!stabbing) W.way = want && w && !(T.threw) ? w.way : null; W.own = !!view.own; if (W.way === 'bow') W.arrows = count(carry.inv, 'arrow'); if (!W.way && !W.act && W.k <= 0) { T.fresh = true; return null; }
@@ -158,7 +158,7 @@ export async function make(G) {
     },
     update() {},
   };
-  gather.more.push(more);
+  gather.more.push(more); let lent = false;          // (the spear and its hold lent to somebody else for a while: fish.js, who steps it by himself; nothing is aimed at any animal then)
 
   // ---- the ballista ---- (it stands by itself: stations.js; what it shares with the weapons in the hand)
   const ball = makeBallista(G, { stuck: Object.assign(K, { arrow: hisTool('arrow'), material: stuff.material }), wield, yours, struck, setting, sight, calm: calmOf,
@@ -173,7 +173,7 @@ export async function make(G) {
   // what the keys do, in the settings
   const may = () => setting() !== 'friendly'; G.keys?.add('Right button', 'aim', { when: may }); G.keys?.add('Left button', 'let go', { when: may }); G.keys?.add('Round mark, held', 'aim, lift: let go', { thumb: true, when: may });
   const sys = {
-    ball, get busy() { return more.busy || !!ball.job; }, get aiming() { return !!W && W.k > 0.5 && !!W.way; }, get charge() { return count(carry.inv, 'gauss') ? { left: charge, most: WEAPONS.gauss.charge } : null; }, fill(n = WEAPONS.gauss.charge) { charge = Math.min(WEAPONS.gauss.charge, charge + n); G.saved(); return charge; }, stop, aside, K, T, sight, get W() { return W; }, row, stab, thrust,
+    ball, get busy() { return more.busy || !!ball.job; }, get aiming() { return !!W && W.k > 0.5 && !!W.way; }, get charge() { return count(carry.inv, 'gauss') ? { left: charge, most: WEAPONS.gauss.charge } : null; }, fill(n = WEAPONS.gauss.charge) { charge = Math.min(WEAPONS.gauss.charge, charge + n); G.saved(); return charge; }, stop, aside, K, T, sight, get W() { return W; }, row, stab, thrust, lend(f) { lent = !!f; const w = wield(); w.on = f || said; w.way = null; return w; },
     set(o) { K.set(o); }, why: whyNot,
     // the number keys: the best of each kind of tool you have, and the row of them for a moment
     keys() { if (ball.job && !gather.ask.isOpen && (input.tap('KeyE') | input.tap('Enter') | input.tap('Escape'))) { ball.stop(); return; } if (gather.ask.isOpen || carry.numbers === false || carry.open || !carry.S.on || G.craft?.up) return; const L2 = row(); for (let i = 1; i <= 9; i++) if (input.tap('Digit' + i) | input.tap('Numpad' + i)) { pick(L2[i - 1]); showRow(); } },
