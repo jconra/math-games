@@ -17,13 +17,13 @@ test('only the animals may change while you play; the scenery at two moments, bo
   for (const o of [{ after: false }, { inControl: false }, { door: 0.01 }, { eyeIn: false }]) assert.equal(sceneOf({ ...shut, ...o }), 'play', JSON.stringify(o));
 });
 test('every sound the game plays is in the dinosaur project\'s copy of the Sound Lab (the gathering\'s, once it is made), and every recording it needs is there', () => {
-  const names = [...Object.values(SOUNDS).flatMap((S) => (typeof S.patch === 'function' ? ['MAN', 'WOMAN'].map(S.patch) : [S.patch])), ...Object.values(UNDERFOOT)]; assert.equal(new Set(names).size, 58);
-  // the gathering's and the light's: every one of them is there, and a knob the Sound Lab made is one the game turns
-  const later = new Set(Object.values(SOUNDS).filter((S) => S.later && !S.voice).map((S) => S.patch)); assert.equal(later.size, 35); const planned = new Set(['PLAN OPENS', 'PLAN SHUTS', 'POST MARKED', 'RING CLOSES', 'POST SET', 'RAIL LAID', 'GATE OPENS', 'GATE SHUTS', 'PIECE DOWN', 'PICKED UP', 'PART LAID DOWN', 'STONE SET', 'VINE WOUND', 'THING MADE'].map((n) => 'DINO — ' + n)), owed = [...planned].filter((n) => !PATCH_PRESETS[n]); assert.ok([...planned].every((n) => later.has(n)));      // (the fence's, and the making's: passed over by the game till the Sound Lab has them)
+  const names = new Set([...Object.values(SOUNDS).flatMap((S) => (typeof S.patch === 'function' ? ['MAN', 'WOMAN'].map(S.patch) : [S.patch])), ...Object.values(UNDERFOOT)]), later = new Set(Object.values(SOUNDS).filter((S) => S.later).map((S) => S.patch));
+  // (a name marked `later` may come before its patch: the game passes it over till then. Those that are there stay there: 53 of them on 2026-12-27)
+  for (const n of names) assert.ok(PATCH_PRESETS[n] || later.has(n) || Object.values(SOUNDS).some((S) => S.voice && typeof S.patch === 'function' && ['MAN', 'WOMAN'].map(S.patch).includes(n)), n); assert.ok([...names].filter((n) => PATCH_PRESETS[n]).length >= 53, 'a sound that was there is gone');
   // (the ten lines of the opening: all of them, or none while the copy is older than they are)
-  const lines = Object.values(SOUNDS).filter((S) => S.voice).flatMap((S) => (typeof S.patch === 'function' ? ['MAN', 'WOMAN'].map(S.patch) : [S.patch])), got = lines.filter((n) => PATCH_PRESETS[n]); assert.equal(lines.length, 10); assert.ok(got.length === 0 || got.length === 10, got.join());
-  for (const n of names) assert.ok(PATCH_PRESETS[n] || (!got.length && lines.includes(n)) || owed.includes(n), n); for (const n of got) assert.ok(clipsOf(PATCH_PRESETS[n]).length, n);
-  for (const S of Object.values(SOUNDS)) if (S.later && !S.voice && !owed.includes(S.patch)) { const knob = (id) => PATCH_PRESETS[S.patch].nodes.some((q) => q.id === id); assert.equal(!!S.tone, knob('tone'), S.patch); assert.equal(S.g, 1, S.patch); }
+  const lines = Object.values(SOUNDS).filter((S) => S.voice).flatMap((S) => (typeof S.patch === 'function' ? ['MAN', 'WOMAN'].map(S.patch) : [S.patch])), got = lines.filter((n) => PATCH_PRESETS[n]); assert.ok(lines.length >= 10 && got.length >= 10); for (const n of got) assert.ok(clipsOf(PATCH_PRESETS[n]).length, n);
+  // (a knob the Sound Lab made is one the game turns; what goes on loops)
+  for (const S of Object.values(SOUNDS)) if (S.later && !S.voice && PATCH_PRESETS[S.patch]) { const knob = (id) => PATCH_PRESETS[S.patch].nodes.some((q) => q.id === id); assert.equal(!!S.tone, knob('tone'), S.patch); assert.equal(S.g, 1, S.patch); if (S.goes) assert.equal(PATCH_PRESETS[S.patch].kind, 'engine', S.patch + ' goes on, so it must loop'); }
   assert.deepEqual([heardTree(5), heardTree(16), heardTree(40)], [0, 0.5, 1]); assert.ok(Math.abs(heardStone(2.5) - 0.3) < 1e-9 && Math.abs(heardStone(5) - 0.6) < 1e-9);
 });
 test('every lab\'s file is asked for with its own lab\'s number, and every file of the game with one', () => { assert.deepEqual(strangers(), []); });
