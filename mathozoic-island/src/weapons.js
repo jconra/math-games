@@ -98,7 +98,7 @@ export async function make(G) {
 
   // (?sight=C: the way it will fly, as dots of light, to where it comes down)
   let path = null; function drawPath(on) {
-    if (SIGHT !== 'C') return; const w = weapon(); if (!path) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(26 * 3), 3)); path = new THREE.Points(g, new THREE.PointsMaterial({ map: dot, color: 0xbfe6ff, size: 7, sizeAttenuation: false, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending })); path.frustumCulled = false; scene.add(path); }
+    if (sight.way !== 'C') { if (path) path.visible = false; return; } const w = weapon(); if (!path) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(26 * 3), 3)); path = new THREE.Points(g, new THREE.PointsMaterial({ map: dot, color: 0xbfe6ff, size: 7, sizeAttenuation: false, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending })); path.frustumCulled = false; scene.add(path); }
     path.visible = !!on && !!w && w.per > 0 && !T.threw; if (!path.visible) return; const m = W.muzzle(V), d = Math.max(4, T.d ?? 40), up = T.right ? fallAt(w.per, d) : 0, F = launch({ from: m.toArray(), at: [T.aim.x, T.aim.y + up, T.aim.z], per: w.per, d }), a = path.geometry.attributes.position; let n = 0; for (let i = 0; i < 26 && n < 26; i++) { const s = (i + 1) / 26 * Math.min(1.25 * d, 70) / Math.hypot(F.v[0], F.v[2]), y = F.p[1] + F.v[1] * s - F.g * s * s / 2, x = F.p[0] + F.v[0] * s, z = F.p[2] + F.v[2] * s; if (y < isle.heightAt(x, z)) break; a.setXYZ(n++, x, y, z); } path.geometry.setDrawRange(0, n); a.needsUpdate = true;
   }
 

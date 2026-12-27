@@ -28,10 +28,12 @@ export function makeBallista(G, W) {
     g.fillStyle = '#e9e2cf'; g.strokeStyle = 'rgba(233,226,207,.7)'; g.lineWidth = 3; g.textBaseline = 'middle'; g.font = '700 27px "Trebuchet MS", Verdana, sans-serif'; L.forEach(([d, a], i) => { const y = 30 + i * 39; g.textAlign = 'right'; g.fillText(d + ' m', 122, y); g.fillText(a + '\u00b0', 226, y); if (i) { g.beginPath(); g.moveTo(22, y - 20); g.lineTo(234, y - 20); g.stroke(); } }); g.beginPath(); g.moveTo(146, 12); g.lineTo(146, 244); g.stroke(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     const side = new THREE.MeshStandardMaterial({ color: 0x4d3a27, roughness: 0.9 }), m = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.025), [side, side, side, side, new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }), side]); m.castShadow = true; return m;
   }
-  function model() {
+  function model(foot = {}) {
     const g = new THREE.Group(), his = new THREE.Group(), turn = new THREE.Group(), rise = new THREE.Group(), M = file.M, off = HUNG.clone().negate(); his.scale.setScalar(K); his.rotation.y = Math.PI; his.add(copy(M.stand), turn); turn.position.set(0, HUNG.y, 0); rise.position.set(0, 0, HUNG.z); turn.add(rise); const head = copy(M.head); head.position.copy(off); rise.add(head);
     const arms = ['armL', 'armR'].map((n, i) => { const a = new THREE.Group(), m = copy(M[n]), x = AXLE.clone(); if (i) x.x = -x.x; a.position.copy(x).add(off); m.position.copy(x).negate(); a.add(m); rise.add(a); return a; }), wind = new THREE.Group(), w = copy(M.windlass); wind.position.copy(WIND).add(off); w.position.copy(WIND).negate(); wind.add(w); rise.add(wind);
     const cord = new THREE.MeshStandardMaterial({ color: 0xb79a6a, roughness: 0.95 }), rod = new THREE.CylinderGeometry(0.0055, 0.0055, 1, 6), lines = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(rod, cord); m.castShadow = true; rise.add(m); return m; }), b = new THREE.Mesh(bolt(), W.stuck.material); b.scale.setScalar(1 / K); b.castShadow = true; rise.add(b);
+    // (on a slope: a block of wood under each end of its cross that would hang in the air)
+    for (const [x, z] of [[0.64, 0], [-0.64, 0], [0, 0.6], [0, -0.66]]) { const low = foot.ground?.(x, z) ?? 0; if (low < -0.03) { const h = 0.04 - low + 0.12, q = new THREE.Mesh(new THREE.BoxGeometry(0.2, h, 0.2), new THREE.MeshStandardMaterial({ color: 0x4d3a27, roughness: 0.95 })); q.position.set(x, 0.04 - h / 2, z); q.castShadow = q.receiveShadow = true; g.add(q); } }
     const t = table(); t.position.set(-0.36, 0.62, 0.1); t.rotation.set(0, -Math.PI / 2, 0); t.scale.setScalar(1); g.add(his); const post = new THREE.Group(); post.position.set(0, 0, 0); g.add(post); t.position.set(0.36, 0.55, -0.02); t.rotation.set(-0.12, Math.PI / 2, 0); g.add(t); g.userData.b = { his, turn, rise, arms, wind, lines, bolt: b, off, A: { yaw: 0, pitch: 6, wy: 0, wp: 0, draw: 1, wound: 0, bolt: 1 } }; pose(g.userData.b); return g;
   }
   // everything where it is just now: round and up, the string drawn so far back, the bolt on it
@@ -77,7 +79,7 @@ export function makeBallista(G, W) {
       return { ...o, move: NONE, run: false, yaw: me.heading, clip: 'Stand_Listen', clipSpeed: 1, face: null };
     },
   };
-  const kindOf = { tall: 1.85, reach: 1.7, load, model, use, get placed() { return W.setting() !== 'friendly'; }, at(b) { const q = own(b); if (Array.isArray(b.data.at)) [q.A.yaw, q.A.pitch] = b.data.at; pose(q); }, gone(b) { if (J && J.b === b) stop(); }, sign(b, S) { if (J) return false; if (W.setting() === 'friendly') { S.text = kind.name; S.dull = true; return S; } S.text = 'Aim the ballista'; return S; }, step() {} };
+  const kindOf = { tall: 1.85, reach: 1.7, solid: [0.9, 0.9], load, model, use, get placed() { return W.setting() !== 'friendly'; }, at(b) { const q = own(b); if (Array.isArray(b.data.at)) [q.A.yaw, q.A.pitch] = b.data.at; pose(q); }, gone(b) { if (J && J.b === b) stop(); }, sign(b, S) { if (J) return false; if (W.setting() === 'friendly') { S.text = kind.name; S.dull = true; return S; } S.text = 'Aim the ballista'; return S; }, step() {} };
   return {
     more, kind: kindOf, fire, stop, T, get job() { return J; }, own, heading, spot,
     // each frame, after the camera: the sight, the question
