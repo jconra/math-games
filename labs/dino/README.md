@@ -188,6 +188,17 @@ Seventeen low outcrops of the island's own rock with a seam along the face: seve
 - Nothing grows in the stones nor before the face (`L.bare`, `rock.js` `inStone`)
 - What is dug is in `isle.saved().ore`. The look is `orework.js` (`TONE`: every colour); the stones are drawn, rise and grow finer with the boulders' own dial
 
+## Fish
+
+The simulation keeps the fish of every 20 m of river, lake and inshore sea (`labs/ecosystem-rt/world.js`, `w.amt[FISH]`); its fishing animals live on them. `fishing.js` asks and takes by a message (`fish`: the run is often in a
+worker; `labs/ecosystem-rt/fishing.js` answers), so everything here is what is known just now:
+
+| call | what it does |
+|---|---|
+| `isle.fish.at(x, z)` | how many whole fish may be taken there; `null` while nobody knows yet (it asks, and asks again every few seconds while you go on asking) |
+| `isle.fish.take(x, z)` | one is out of that water; false if there was none. Half of what that water can hold is always left to the animals (`KEEP`) |
+| `isle.fish.saved()`, `restore(list)` | the water somebody fished in, and how much is left there; the page keeps it, for the run itself begins anew with each visit |
+
 ## What lies loose
 
 Stones, sticks and vines lie on the ground, to be picked up: `makeIsland({ loose: true })`, or `{ glint, thick }`. Left out, nothing of it is loaded and the island is as it was. They are not in the person's way and `walk.js` never hears of them.
