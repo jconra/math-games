@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { makeFish } from '../../mathwood-valley/labs/fishing/fish.js';
-import { count } from '../../labs/holo-ui/logic.js?v=9';
+import { count, bestTool } from '../../labs/holo-ui/logic.js?v=9';
 import { ONE, MANY } from '../../labs/holo-ui/recipes.js?v=6';
 import { ITEMS } from './goods.js?v=7';
 import { FISH as R } from './rules_fish.js?v=1';
@@ -52,8 +52,8 @@ export async function make(G) {
   function look() {
     if (J) return; const I = me.pos; bank = isle.fish && !G.indoors(I) ? bankStill(bank, I, { depthAt, heightAt: floor }, R) : null; left = bank ? isle.fish.at(bank.x, bank.z) : null;
     if (bank && left === null) { shoal.to(null); return; } shoal.to(bank && left > 0 ? bank : null, bank ? Math.min(SHOAL.value, left) : 0);
-    // (the first time: your partner says so)
-    if (!told && shoal.near > 1 && bank.gap < 5 && Math.hypot(partner.pos.x - I.x, partner.pos.z - I.z) < 14) { told = true; sounds.say?.('lets go fishing', { at: partner.pos }); G.saved(); }
+    // (the first time: your partner says so; not before there is something to fish with, or you could eat and have an axe to make a spear by)
+    if (!told && (spear() || (carry.vital.food < R.speaks && bestTool(carry.inv, 'axe'))) && shoal.near > 1 && bank.gap < 5 && Math.hypot(partner.pos.x - I.x, partner.pos.z - I.z) < 14) { told = true; sounds.say?.('lets go fishing', { at: partner.pos }); G.saved(); }
   }
   const full = () => carry.fits('fish', 1) === 0, spear = () => count(carry.inv, 'spear') > 0, busy = () => !!J;
 

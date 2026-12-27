@@ -26,8 +26,8 @@ export const DANGER = {
   homeward: 60,
   // ---- mending ---- (points an hour of the island, when food and water are over `fed`; asleep on the cot)
   mend: { hour: 5, fed: 35, asleep: 22 },
-  // the cot: a press on it from this hour to that one passes the night, to this hour, if nothing hunts near the door
-  sleep: { from: 19, till: 5, wakes: 6.4, near: 45 },
+  // the cot: a press on it from this hour to that one passes the night, to this hour, if nothing hunts right at the lab: `near` metres from its middle (its wall is at 12.5), on Scary `scary`. What only watches from the trees keeps nobody awake: nothing gets at you in there
+  sleep: { from: 19, till: 5, wakes: 6.4, near: 19, scary: 30 },
   // ---- the big one at the wall ----
   // how many times it leans on a piece before it gives, by what the fence is made of; 0: it holds
   lean: { wood: 2, stone: 0, steel: 0 },
@@ -42,4 +42,6 @@ export const DANGER = {
 };
 // how long the cot's sign waits behind another's (reach.js `last`), by where across the room you stand (the lab's plan): beside it hardly at all, before the console long enough for the console's own to go first
 // (no longer than that: turned to the cot from there, it is the cot's. At 0.8 the first night's sign was 'Power' wherever one looked)
+// does this hunter outside keep you from lying down? (one on its way home does not) L: the lab's middle; scare: the setting
+export const keepsAwake = (m, L, scare) => m.ph !== 'leave' && Math.hypot(m.x - L.x, m.z - L.z) < (scare === 'scary' ? DANGER.sleep.scary : DANGER.sleep.near);
 export const cotLast = (x, [a, b] = DANGER.cot.beside) => 0.2 + 0.25 * Math.max(0, Math.min(1, (x - a) / (b - a)));

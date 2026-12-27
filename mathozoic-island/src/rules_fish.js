@@ -1,6 +1,7 @@
 // FISHING, THE NUMBERS: plain data. All of it a STAND-IN until the game's maker says, but for what is his own: the food on Friendly is "Gathered, farmed, fished". What a fish weighs and how much it feeds
 // you: rules_things.js GOODS.fish (2½ lb, 25: ten for each pound, so the sums on the card are true); how many fish there are, and how fast they come again, is the island's own simulation (labs/ecosystem-rt/fishing.js).
 export const FISH = {
+  speaks: 65,                    // your food under this, and an axe on you: your partner speaks of fishing at the first bank with fish; with a spear in your pack: whatever your food is
   look: 9,                       // how near a bank must be for its fish to be seen, metres
   use: 2.3,                      // how near you must be to where one stands to fish, metres
   out: 1.3,                      // how far out from your feet the spear goes into the water, metres

@@ -1,7 +1,7 @@
 // THE POWER SUMS: what is made, what is used, what goes off when it is too little and what comes back; and the board's questions, every one with the numbers of the board it is asked at.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBudget, ask, alike, needs, shown, FULL, wound, ran, dark } from '../src/powersum.js';
+import { makeBudget, ask, alike, needs, shown, shortOf, FULL, wound, ran, dark } from '../src/powersum.js';
 import { BUILDINGS, LAB, ELECTRIC, RECIPES } from '../src/rules_things.js';
 import { POWER } from '../src/rules_power.js';
 
@@ -12,6 +12,11 @@ test('what fits goes on, what does not says how much is missing and is left alon
   const B = set({ wheel: 4 }, LABS); assert.equal(B.left, 4); assert.ok(B.want('fabricator')); assert.equal(B.left, 1); assert.equal(B.why('message'), 19); assert.equal(B.want('message'), false); assert.ok(!B.wants('message')); assert.equal(needs(B.why('message')), 'Needs 19 more');
   assert.ok(B.want('lamps')); assert.equal(B.left, 0); assert.equal(B.why('radio'), 1); assert.equal(B.want('fabricator', false), true); assert.equal(B.left, 3); assert.ok(!B.on('fabricator'));
   assert.equal(B.why('nothing at all'), 'none'); assert.equal(B.want('nothing at all'), false);
+});
+// (2026-12-27: twenty made, the lights and the desk on, and the board said "Needs 2 more" while the radio desk itself would have sent the message)
+test('a message goes when the base MAKES enough, whatever else is on; everything else must fit beside what is on', () => {
+  const D = { ...LABS, message: LABS.message }, B = set({ wheel: 4, wheel2: 4, wheel3: 4, wheel4: 4 }, D, ['lamps', 'radio']); B.uses('message', { name: 'Wormhole: a message', uses: 20, desk: true }); assert.equal(shortOf(B, 'message'), 4); B.makes('wheel5', { kind: 'wheel', name: 'Water wheel', makes: 4 }); assert.equal(B.left, 18); assert.equal(shortOf(B, 'message'), 0);
+  B.uses('home', { name: 'Wormhole: the way home', uses: 50, desk: true }); assert.equal(shortOf(B, 'home'), 30); B.uses('turret', { name: 'Sonic turret', uses: 19 }); assert.equal(shortOf(B, 'turret'), 1); assert.equal(shortOf(B, 'lamps'), 0, 'it is on'); assert.equal(shortOf(B, 'nothing at all'), 0);
 });
 test('too little: one at a time, the last switched on first, and never more than it must', () => {
   const B = set({ wheel: 4, solar: 2, solar2: 2 }, { lamps: 1, fabricator: 3, incubator: 1, turret: 3 }, ['lamps', 'fabricator', 'incubator', 'turret']); assert.equal(B.left, 0); assert.equal(B.step(), null);

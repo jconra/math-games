@@ -47,6 +47,9 @@ export function makeBudget() {
   };
   return B;
 }
+// HOW MUCH MORE POWER A THING NEEDS, or 0: beside all that is on already. What is sent from the radio desk (`desk`: the wormhole's two) has no switch, and all the base makes goes into it for that moment
+// (rules_home.js): it lacks only what the base MAKES too little, whatever else is on
+export const shortOf = (B, id) => { const u = B.users.get(id); if (u?.desk) return Math.max(0, u.uses - B.made); const w = B.why(id); return typeof w === 'number' ? w : 0; };
 
 // ---- how it is said ----
 const range = (n) => Array.from({ length: n }, (_, i) => i), whole = Number.isInteger, low = (s) => s[0].toLowerCase() + s.slice(1), AGAIN = 'Count them again.', many = (n, s) => `${n} ${low(s)}${n === 1 ? '' : 's'}`;

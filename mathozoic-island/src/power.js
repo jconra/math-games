@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { BUILDINGS, LAB } from './rules_things.js?v=7';
 import { POWER } from './rules_power.js?v=1';
 import { POWERED } from './quality.js?v=18';
-import { makeBudget } from './powersum.js?v=4';
+import { makeBudget, shortOf } from './powersum.js?v=4';
 import { makeBoard } from './powerboard.js?v=9';
 import { makeCrank } from './crank.js?v=9';
 import { makeWheels } from './wheels.js?v=9';
@@ -25,7 +25,8 @@ const FIRST = ['lamps', 'fabricator', 'message'], SETTLES = 2.5, PANEL = [1.9, 1
 
 export async function make(G) {
   const B = makeBudget(), had = G.had || {}, heard = [], L = G.building, at = new Map(), V = new THREE.Vector3(); let t = 0, wait = 0, sent = !!had.sent, hum = 0, minute = -1;
-  const lab = (id) => { if (!B.users.has(id) && LAB[id]) B.uses(id, { name: LAB[id].name, uses: LAB[id].uses, look: 'lab:' + id }); };
+  // (desk: sent from the radio desk, not switched on here: powersum.js shortOf)
+  const lab = (id) => { if (!B.users.has(id) && LAB[id]) B.uses(id, { name: LAB[id].name, uses: LAB[id].uses, look: 'lab:' + id, desk: id === 'message' || id === 'home' }); };
   for (const id of FIRST) lab(id); B.load(had.budget); const seen = { day: had.asked?.day ?? 0, keys: new Set(Array.isArray(had.asked?.keys) ? had.asked.keys : []) };
   { const n = Math.floor(+(G.address?.get('power') ?? 0)); if (n > 0) B.makes('try', { kind: 'battery', name: 'Battery', makes: n, look: 'lab:battery' }); }
   const quiet = () => t < SETTLES, box = () => L.at(V.set(...PANEL)).clone(), sound = (name, p) => { if (!quiet()) G.sounds.play(name, p ? { at: p } : {}); };
@@ -35,7 +36,7 @@ export async function make(G) {
     if (id === 'message' && on) { sent = true; lab('home'); } for (const f of heard) try { f(id, on, why); } catch (e) { console.error(e); } board.changed();
   }
   const P = {
-    had, B, left: () => B.left, made: () => B.made, used: () => B.used, on: (id) => B.on(id), wants: (id) => B.wants(id), short: (id) => { const w = B.why(id); return typeof w === 'number' ? w : 0; },
+    had, B, left: () => B.left, made: () => B.made, used: () => B.used, on: (id) => B.on(id), wants: (id) => B.wants(id), short: (id) => shortOf(B, id),
     want(id, yes = true) { const was = B.on(id), ok = B.want(id, yes); if (ok) { if (was !== B.on(id)) tell(id, B.on(id), 'switch'); board.changed(); G.saved(); wait = 0.4; } return ok; },
     uses(u, gone) { const id = u.id ?? u; if (gone === null) { const was = B.on(id); B.uses(id, null); at.delete(id); if (was) tell(id, false, 'gone'); } else { B.uses(id, u); if (u.at) at.set(id, u.at); } board.changed(); },
     makes(m, gone) { const id = m.id ?? m, was = B.made; B.makes(id, gone === null ? null : m); if (B.made !== was) { wait = Math.min(wait, 0.35); board.changed(); } },
@@ -58,7 +59,7 @@ export async function make(G) {
   if (S) stands();
 
   function step(dt) {
-    t += dt; if (S) { if ((look -= dt) <= 0) { look = 0.5; stands(); } crank.step(dt); crank.late(dt); panels.step(dt); } if (G.of.home) lab('radio'); if (sent) lab('home');
+    t += dt; if (S) { if ((look -= dt) <= 0) { look = 0.5; stands(); } crank.step(dt); crank.late(dt); panels.step(dt); } if (G.of.home) lab('radio'); if (!sent && G.of.home?.S?.sent) sent = true; if (sent) lab('home');
     if (quiet()) { if (B.settle() || t === dt) { L.power(B.on('lamps'), { now: true }); L.machine?.(B.on('fabricator'), true); board.changed(); } }
     else if ((wait -= dt) <= 0) { const e = B.step(); if (e) { wait = e.on ? POWER.comes : POWER.drops; tell(e.id, e.on, e.on ? 'back' : 'short'); } else wait = 0.15; }
     // the hum of a lab that is alive, and its clock, which now tells the island's own hour
