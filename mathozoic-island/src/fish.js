@@ -26,7 +26,8 @@ export const TINT = { under: [1.8, 1.6, 2.2], out: [1.55, 1.45, 2.0] };
 
 export async function make(G) {
   const { scene, camera, input, me, partner, view, carry, gather, sounds, isle, floor } = G, had = G.had && typeof G.had === 'object' ? G.had : {}, V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q4 = new THREE.Quaternion(), group = new THREE.Group(); group.name = 'fish'; scene.add(group);
-  const depthAt = isle.waterDepthAt, shoal = makeShoal(R, Math.random, depthAt, floor), bodies = new Map(), seen = new Set(Array.isArray(had.asked) ? had.asked : []), weapons = () => G.of.weapons; let bank = null, left = null, looked = 0, J = null, W = null, told = !!had.told, named = null, tip = null;
+  // (the water as it is drawn: by a fall its sheet goes down sooner than its own level does, and a fish would hang in the air over it)
+  const depthAt = isle.fish?.sheet ? (x, z) => Math.max(0, isle.fish.sheet(x, z) - floor(x, z)) : isle.waterDepthAt, shoal = makeShoal(R, Math.random, depthAt, floor), bodies = new Map(), seen = new Set(Array.isArray(had.asked) ? had.asked : []), weapons = () => G.of.weapons; let bank = null, left = null, looked = 0, J = null, W = null, told = !!had.told, named = null, tip = null;
   isle.fish?.restore(had.low); if (had.lying && Number.isFinite(had.lying.x) && Number.isFinite(had.lying.z)) carry.ground.put('fish', 1, had.lying.x, had.lying.z);          // (it was on the point as the page was shut: it lies on the bank)
 
   // ── the spear's name ── on Friendly it is a fishing spear, on the page of what can be made, in the pack and on the sign
@@ -76,7 +77,7 @@ export async function make(G) {
 
   // THE THRUST: at its longest, on that very frame, the water breaks and the fish is on the point; it is out of that water from then on, and yours
   function reached(what) {
-    if (what !== 'reach' || !J || J.fish) return; const p = point(V).clone(); J.log = { was: J.guess, is: p.toArray() }; const got = isle.fish.take(J.b.x, J.b.z); splash(p.x, J.b.level, p.z); left = got ? left - 1 : 0; if (!got || !shoal.called) { shoal.fright(0.6); J.miss = true; return; }
+    if (what !== 'reach' || !J || J.fish) return; const p = point(V).clone(); J.log = { was: J.guess, is: p.toArray() }; const got = !!shoal.called && isle.fish.take(J.b.x, J.b.z); splash(p.x, J.b.level, p.z); left = got ? left - 1 : shoal.called ? 0 : left; if (!got) { shoal.fright(0.6); J.miss = true; return; }
     J.fish = shoal.taken(); J.t = 0; shoal.fright(1.2); G.saved();
   }
   function hang(dt) {

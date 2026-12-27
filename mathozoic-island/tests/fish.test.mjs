@@ -69,6 +69,8 @@ test('the page and the run: asked, told, taken one by one till there are no more
   const make = (sim, saved) => { let t = 0; const F = makeFishing({ L, now: () => t, post: (m) => { const at = tellFish(sim, m); F.told(at); } }); F.api.restore(saved); F.began(); return { F: F.api, on: (s) => { t += s; } }; };
   const sim = begin(), [x, y, c] = wet(sim.world), p = [x - H, y - H], A = make(sim); A.F.at(...p); let n = 0; assert.ok(A.F.at(...p) >= 6); while (A.F.at(...p) > 0) { assert.ok(A.F.take(...p)); n++; } assert.ok(n >= 6 && n < 30, n + ' fish'); assert.equal(A.F.take(...p), false); const kept = JSON.parse(JSON.stringify(A.F.saved())); assert.equal(kept.length, 1);
   const again = begin(), B = make(again, kept); assert.ok(Math.abs(again.world.amt[FISH][c] - kept[0][2]) < 0.1); assert.equal(B.F.at(...p), 0, 'still none there'); assert.deepEqual(B.F.saved(), kept); days(again, 3); B.on(9); B.F.at(...p); assert.ok(B.F.at(...p) >= 2, 'and some again days later');
+  // (saved half way down: as many as there were, none lost by rounding)
+  for (const take of [1, 2, 3, 4, 5]) { const one = begin(), C1 = make(one); C1.F.at(...p); for (let i = 0; i < take; i++) C1.F.take(...p); const had = C1.F.at(...p), list = JSON.parse(JSON.stringify(C1.F.saved())), C2 = make(begin(), list); C2.F.at(...p); if (list.length) assert.equal(C2.F.at(...p), had, 'after ' + take); }
   for (const bad of [undefined, null, 4, 'x', [], [[1]], [[1, 2, 'a']], [null]]) { const Q = make(begin(), bad); assert.deepEqual(Q.F.saved(), []); }
 });
 test('nothing is ever aimed at an animal with it on Friendly, and the spear is on offer there', () => {
@@ -102,4 +104,17 @@ test('no fish is ever lost or counted twice: shut the page, or put everything as
 test('a full pack is said before anything is done; no spear, and the sign says what it wants; fished down, "No more fish here for now"; an odd save opens', async () => {
   const f = await bankWith({ room: 0 }); f.run(9); assert.equal(f.sign(), 'Full: drop something first'); f.press(); assert.equal(f.out.said, 'room'); assert.equal(f.S.job, null); const n = await bankWith({ stock: 0 }); n.run(4); assert.equal(n.sign(), 'No more fish here for now'); n.press(); assert.equal(n.S.job, null);
   for (const had of [null, 4, 'x', [], { low: 3, lying: 7, asked: 'q' }]) assert.equal((await bankWith({ had })).out.ground.length, 0); assert.equal((await bankWith({ had: { lying: { x: 5, z: 0 } } })).out.ground.length, 1);
+});
+test('on the real land no fish hangs over the water as it is drawn, at a fall and down a slope too (its sheet goes down sooner than the water\'s own level), and one always comes to the spear', async () => {
+  const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../labs/ecosystem-rt/lands', import.meta.url))), { waterArrays } = await import('../../labs/dino/land.js?v=7'), { joinStreams } = await import('../../labs/dino/waterland.js?v=4');
+  const { sheet } = makeFishing({ L, post() {} }).api, heightAt = (x, z) => L.heightAt(x, z), depthAt = (x, z) => Math.max(0, sheet(x, z) - heightAt(x, z)), A = waterArrays(L), cell = (v) => Math.floor((v + L.world / 2) / L.cell - 0.5 + 1e-4), sq = new Map(); joinStreams(L, A);
+  // (the drawn water's own triangles, by their square)
+  for (let o = 0; o < A.index.length; o += 3) { const v = [0, 1, 2].map((q) => A.index[o + q] * 3), k = cell(Math.min(...v.map((q) => A.pos[q + 2]))) * L.n + cell(Math.min(...v.map((q) => A.pos[q]))); if (!sq.has(k)) sq.set(k, []); sq.get(k).push(v.map((q) => [A.pos[q], A.pos[q + 1], A.pos[q + 2]])); }
+  const drawn = (x, z) => { for (const [a, b, c] of sq.get(cell(z - 1e-4 * L.cell) * L.n + cell(x - 1e-4 * L.cell)) || []) { const D = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]), p = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / D, q = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / D; if (p >= -1e-3 && q >= -1e-3 && p + q <= 1.001) return Math.max(L.sea, a[1] * p + b[1] * q + c[1] * (1 - p - q)); } return L.sea; };
+  const rand = seq(7), dt = 1 / 30; let banks = 0, over = 0;
+  for (let t = 0; t < 200000 && banks < 30; t++) {
+    const p = { x: (rand() - 0.5) * L.world * 0.8, z: (rand() - 0.5) * L.world * 0.8 }; if (depthAt(p.x, p.z) > 0 || heightAt(p.x, p.z) < L.sea + 1) continue; const b = bankAt(p, { depthAt, heightAt }, R); if (!b || b.gap > R.use) continue; banks++;
+    const S = makeShoal(R, rand, depthAt, heightAt), you = { x: b.stand[0], z: b.stand[1], speed: 0, wet: 0 }; S.to(b, 4); let came = false; for (let i = 0; i < 26 / dt && !came; i++) { if (i > 14 / dt) S.call(); S.step(dt, you); came = i > 14 / dt && S.there; for (const f of S.list) if (f.k > 0.05) over = Math.max(over, b.level + (f.slope || 0) - f.under + 0.05 - drawn(f.x, f.z)); } assert.ok(came, `one comes at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
+  }
+  assert.equal(banks, 30); assert.ok(over < 0.02, 'over the water by ' + over);
 });
