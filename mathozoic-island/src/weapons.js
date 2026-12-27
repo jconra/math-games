@@ -101,7 +101,7 @@ export async function make(G) {
     sounds.play('spear', { at: hand() }); const F = [Math.sin(T.stab), 0, Math.cos(T.stab)], from = [me.pos.x, me.pos.y + 1.12, me.pos.z], f = { p: from, v: [F[0] * STAB.long, -0.12, F[2] * STAB.long], g: 0, r: STAB.wide * 0.5, far: 0, t: 0 }, N = K.world({ p: from, v: [0, 0, 0] }, 1); N.animals = N.animals.filter((a) => !yours(a.id)); const h = step(f, 1, { ...N, ground: (x, z) => isle.heightAt(x, z) - 0.6 }); if (h && h.what === 'animal') struck(h, { harm: STAB.harm, push: 0.6 });
   }
   const hand = () => me.c.bones.WristR.getWorldPosition(new THREE.Vector3()), yours = (id) => (isle.tame?.list?.() || []).find((q) => q.id === id && (q.tame || q.trust > 0)) || null;
-  // (a sleeping dart takes no health: how many are in it, and whether it sleeps, is the island's to say: isle.drowse, minding.js. need: how many one of its weight takes)
+  // (a sleeping dart takes no health: how many are in it, and whether it sleeps, is the island's to say: isle.drowse, minding.js. Plant eaters are won with food: a dart is not let go at one. need: how many one of its weight takes)
   const dose = (a) => { const q = T.dose, now = performance.now(); if (q && q.id === a.id && now - q.t < 250) return q; const g = isle.drowse?.(a.id, 0, { from: { x: me.pos.x, z: me.pos.z } }) || null; return (T.dose = { id: a.id, t: now, need: g?.need || dartsFor(a.kg || 1), has: g?.has || 0, asleep: !!g?.asleep }); };
   function pricked(h) { if (yours(h.id)) return; isle.drowse?.(h.id, 1, { from: { x: me.pos.x, z: me.pos.z } }); T.dose = null; }
   function struck(h, { harm, push = 0, from = me.pos }) { const y = yours(h.id); if (y) return; isle.hit(h.id, { harm, from: { x: from.x, z: from.z }, push }); }
@@ -135,13 +135,13 @@ export async function make(G) {
     T.since += dt; const a = T.animal, w = weapon(); T.calm = a && W.steady && !T.pushed && calmOf(a) && a.id !== T.shotAt ? T.calm + dt : 0; if (hurt()) { T.calm = 0; return; }
     if (!gather.math || T.asking || gather.ask.isOpen || T.calm < AIM.calm || !shots()) return; let q = null;
     // (with darts in: how many this one takes, by its weight; once for each animal, as you first take aim at it awake, and before any other)
-    if (darted() && !T.dosed.has(a.id)) { const D2 = dose(a); if (D2.need < 2 || D2.asleep || D2.has) T.dosed.add(a.id); else if (T.since >= AIM.dose) { q = ask({ weapon: 'dart', need: D2.need, lb: pounds(a.kg), n: shots(), each: DART_OF.of.berries / DART_OF.gives, name: a.name.toLowerCase() }, { grade: G.grade(), seen: T.seen, kind: Q.get('aimkind') || null }); if (!q) T.dosed.add(a.id); } }
+    if (darted() && a.meat && !T.dosed.has(a.id)) { const D2 = dose(a); if (D2.need < 2 || D2.asleep || D2.has) T.dosed.add(a.id); else if (T.since >= AIM.dose) { q = ask({ weapon: 'dart', need: D2.need, lb: pounds(a.kg), n: shots(), each: DART_OF.of.berries / DART_OF.gives, name: a.name.toLowerCase() }, { grade: G.grade(), seen: T.seen, kind: Q.get('aimkind') || null }); if (!q) T.dosed.add(a.id); } }
     if (!q) { if (T.since < AIM.every) return; q = ask({ weapon: carry.hand, d: T.d, n: darted() ? 0 : w.ammo || w.charge ? shots() : 0, name: a.name.toLowerCase() }, { grade: G.grade(), seen: T.seen, kind: Q.get('aimkind') || null }); if (!q) { T.since = AIM.every - 20; return; } } else T.asks = a.id;
     T.asking = { id: a.id }; T.since = 0; const S = Math.sin(T.yaw), C = Math.cos(T.yaw), foot = new THREE.Vector3(me.pos.x + S * 2.3, me.pos.y, me.pos.z + C * 2.3);
     gather.ask.open({ at: foot, up: 1.5, wide: 0.5, who: () => (view.own ? null : me.pos), to: { x: me.pos.x + S, z: me.pos.z + C }, q, pick: (i, how) => { sounds.play(how.right ? 'right' : 'wrong'); if (how.right) T.right = a.id; }, left: () => { sounds.play('card shuts'); over(); }, done: () => { T.right = a.id; if (T.asks === a.id) T.dosed.add(a.id); over(); frees = AIM.frees; } }); sounds.play('card opens');
   }
   // (over it, with darts in: how many it takes and has; its weight as long as the number is still to be found)
-  function doseWord() { const a = T.animal; if (!a || !darted() || T.asking || yours(a.id)) return ''; const q = dose(a); if (q.asleep) return 'asleep'; if (q.has > 0) return `${Math.min(q.has, q.need)} of ${q.need} ${q.need > 1 ? 'darts' : 'dart'}`; return gather.math && q.need > 1 && !T.dosed.has(a.id) ? pounds(a.kg).toLocaleString('en-US') + ' pounds' : many2(q.need); }
+  function doseWord() { const a = T.animal; if (!a || !a.meat || !darted() || T.asking || yours(a.id)) return ''; const q = dose(a); if (q.asleep) return 'asleep'; if (q.has > 0) return `${Math.min(q.has, q.need)} of ${q.need} ${q.need > 1 ? 'darts' : 'dart'}`; return gather.math && q.need > 1 && !T.dosed.has(a.id) ? pounds(a.kg).toLocaleString('en-US') + ' pounds' : many2(q.need); }
   const many2 = (n) => n + (n > 1 ? ' darts' : ' dart');
   function over() { T.asking = null; T.asks = null; T.since = 0; if (thumb == null && !held) frees = Math.max(frees, 0.6); }
 
@@ -157,7 +157,7 @@ export async function make(G) {
     if (T.fresh) { T.yaw = yaw; T.pitch = pitch; T.fresh = false; } else { const k = 1 - Math.exp(-dtNow * 22); T.yaw = wrap(T.yaw + wrap(yaw - T.yaw) * k); T.pitch += (pitch - T.pitch) * k; }
   }
   // (what it will not be let go at: an animal of your own, or your partner in the way)
-  function no() { if (T.animal && yours(T.animal.id)) return `Not at ${yours(T.animal.id).name}`; const a = W.muzzle(V), dir = V2.copy(T.aim).sub(a), l = dir.length(); dir.normalize(); const p = P1.set(partner.pos.x, partner.pos.y + 1.1, partner.pos.z).sub(a), s = p.dot(dir); if (s > 0.2 && s < l + 1.5) { const q = p.addScaledVector(dir, -s); if (Math.hypot(q.x, q.z) < 0.55 && Math.abs(q.y) < 1.2) return 'Your partner is in the way'; } return null; }
+  function no() { if (T.animal && yours(T.animal.id)) return `Not at ${yours(T.animal.id).name}`; if (T.animal && darted() && !T.animal.meat) return 'Only for meat eaters'; const a = W.muzzle(V), dir = V2.copy(T.aim).sub(a), l = dir.length(); dir.normalize(); const p = P1.set(partner.pos.x, partner.pos.y + 1.1, partner.pos.z).sub(a), s = p.dot(dir); if (s > 0.2 && s < l + 1.5) { const q = p.addScaledVector(dir, -s); if (Math.hypot(q.x, q.z) < 0.55 && Math.abs(q.y) < 1.2) return 'Your partner is in the way'; } return null; }
 
   // ---- how you are walked while you aim, and stand ----
   const more = {
