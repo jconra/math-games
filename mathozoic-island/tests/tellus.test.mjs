@@ -14,7 +14,7 @@ test('the question on the card as it is sent: what was asked, the choices, what 
   assert.equal(cardInfo(null), null); const r = reportOf({ q: cardInfo(asked()[0].q), job: 'tree', note: 'too long' }); assert.equal(r.note, 'too long'); assert.equal(r.via, 'help');
 });
 test('the first of each thing is told once, ever; what an old game already had is written down and not told as new', () => {
-  const N = makeFirsts(null, 5); assert.deepEqual(N.note('made', ['axe']), []); N.tick(6); assert.deepEqual(N.note('made', ['axe', 'pick', 'pick']), ['pick']); assert.deepEqual(N.note('made', ['axe', 'pick']), []); assert.deepEqual(N.note('tamed', ['horned']), ['horned']);
+  const N = makeFirsts(null, 5); assert.deepEqual(N.note('made', ['axe']), []); assert.equal(N.plain(), null, 'saved so early it would take the rest of an old game for new'); N.tick(6); assert.deepEqual(N.note('made', ['axe', 'pick', 'pick']), ['pick']); assert.deepEqual(N.note('made', ['axe', 'pick']), []); assert.deepEqual(N.note('tamed', ['horned']), ['horned']);
   const M = makeFirsts({ v: 1, first: JSON.parse(JSON.stringify(N.plain())) }); assert.deepEqual(M.note('made', ['axe', 'pick', 'rope']), ['rope']); assert.deepEqual(M.note('tamed', ['horned', 'longneck']), ['longneck']); assert.deepEqual(makeFirsts({ first: { made: 'x' } }).note('made', ['axe']), ['axe']); assert.ok(MADE.includes('axe') && MADE.includes('rope') && MADE.length > 10);
 });
 test('which of the family\'s games: a number by when it was begun, whoever played last', () => {

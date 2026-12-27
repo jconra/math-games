@@ -24,14 +24,15 @@ export function makeNote(form, changed = () => {}) {
   // (unseen, but there: a box that is not on the page takes no letters. Nothing on it can be pressed but by us)
   Object.assign(form.style, { position: 'fixed', left: '0', top: '0', width: '1px', height: '1px', padding: '0', border: '0', overflow: 'visible', opacity: '0', pointerEvents: 'none' }); form.setAttribute('aria-label', 'Note'); document.body.append(form);
   for (const t of ['input', 'focus', 'blur', 'keyup', 'select']) area.addEventListener(t, () => changed()); document.addEventListener('selectionchange', () => { if (N.on) changed(); });
+  const take = () => { try { area.focus({ preventScroll: true }); } catch (e) { /* (no page) */ } }; area.addEventListener('blur', () => { if (at && performance.now() - at < 600) setTimeout(() => { if (at) take(); }, 0); });
   const N = {
     area, form, get text() { return area.value; }, get on() { return document.activeElement === area; },
     // (a tap's own mouse events come after it and would take the keys away again: it is given them once more)
-    press() { const go = () => { try { area.focus({ preventScroll: true }); } catch (e) { /* (no page) */ } }; go(); at = performance.now(); setTimeout(() => { if (at && !N.on) go(); changed(); }, 60); changed(); },
+    press() { at = performance.now(); take(); changed(); },
     leave() { at = 0; if (N.on) area.blur(); changed(); }, clear() { area.value = ''; changed(); },
     draw(g, P, { x, y, w, h }, { id = 'note', does, act, size = 12, empty = '' } = {}) {
       const hot = P.hit(id, x, y, w, h, does ? { does } : { act, note: true }), on = N.on, step = size * 1.62, X = x + 13, L = linesOf(area.value, size, w - 26), most = Math.max(1, Math.floor((h - 14) / step)), i = area.selectionEnd ?? area.value.length, c = where(L, i), top = Math.max(0, Math.min(L.length - most, on ? c.line - most + 1 : L.length - most));
-      drawFrame(g, x, y, w, h, { cut: 9, inner: 0, grid: 0, film: on || hot ? 0.85 : 0.5, line: on ? 2 : 1.2 }); if (!area.value && !on) { write(g, empty, X, y + 10 + size, size, { colour: INK.soft }); return; }
+      drawFrame(g, x, y, w, h, { cut: 9, inner: 0, grid: 0, film: on || hot ? 0.85 : 0.5, line: on ? 2 : 1.2 }); if (!area.value && !on) { linesOf(empty, size, w - 34).forEach((q, k) => write(g, q.t, X, y + 10 + size + k * step, size, { colour: INK.soft })); return; }
       L.slice(top, top + most).forEach((q, k) => write(g, q.t, X, y + 10 + size + k * step, size, { colour: '#ffffff' })); if (!on) return;
       const cx = X + widthOf(L[c.line].t.slice(0, c.n), size) + (c.n ? size * 0.3 : 0), cy = y + 10 + size + (c.line - top) * step; g.beginPath(); g.moveTo(cx, cy + 2); g.lineTo(cx, cy - size * 1.35 - 1); glow(g, 1.4, '#ffffff', 0.9);
     },

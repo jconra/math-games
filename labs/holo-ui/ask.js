@@ -46,7 +46,7 @@ export function makeAsk(parent) {
     if (show && box) { L.box = [W0 - PAD - box[0] + 6, 46, box[0], box[1]]; y = Math.max(y, 46 + box[1] + 14); } if (open && !two) y += 2; else y += 3;
     for (const t of flow(q.lines[1], S + 0.8, W0 - 2 * PAD)) { L.words.push([t, y, 1]); y += step + 1; }
     y -= S; if (show && strip) { L.box = [PAD, y + 4, W0 - 2 * PAD, 78]; y += 90; } else y += 8;
-    if (open) { const hw = two ? SIDE : W0 - 24, tw = hw - 30, rows = q.help.map((s) => flow(s.say, 10.8, tw - (s === q.help[0] ? 22 : 0)).length), n = q.help.length, list = Math.max(...rows.map((r) => r * 18 + 24)) + (n - 1) * 18, pic = Math.max(...q.help.map((s) => heightOf(s.pic))), hh = 22 + list + pic + 16 + (tell ? FOOT : 0); L.help = { x: two ? W0 + 10 : 12, y: two ? 14 : y, w: hw, h: hh, tw, pic }; if (!two) y += hh + 12; }
+    if (open) { const hw = two ? SIDE : W0 - 24, tw = hw - 30, rows = q.help.map((s) => flow(s.say, 10.8, tw - (s === q.help[0] ? 22 : 0)).length), n = q.help.length, list = Math.max(...rows.map((r) => r * 18 + 24)) + (n - 1) * 18, pic = Math.max(...q.help.map((s) => heightOf(s.pic))), hh = Math.max(tell ? 196 : 0, 22 + list + pic + 16 + (tell ? FOOT : 0)); L.help = { x: two ? W0 + 10 : 12, y: two ? 14 : y, w: hw, h: hh, tw, pic }; if (!two) y += hh + 12; }
     L.answers = y; y += 40 * 2 + 10; L.foot = y + 5; L.h = y + 54; L.w = W0; if (two) { L.w = W0 + 10 + SIDE + 14; L.h = Math.max(L.h, L.help.h + 28); L.help.pic = Math.min(200, L.help.pic + L.h - 28 - L.help.h); L.help.h = L.h - 28; } return L;
   }
   function relay() { plan = layout(); if (Math.abs(card.w - plan.w) > 0.5 || Math.abs(card.h - plan.h) > 0.5) card.size(plan.w, plan.h); card.dirty = true; }
@@ -72,7 +72,7 @@ export function makeAsk(parent) {
       if (i > H.top) return; const now = i === H.i, y0 = y - 14; if (!now) { const hot = C.hit('step:' + i, B.x + 4, y0, B.w - (i ? 8 : 40), 18, { step: i }); write(g, s.sum, X, y, 10.8, { colour: hot ? '#ffffff' : INK.soft }); y += 18; return; }
       for (const t of flow(s.say, 10.8, B.tw - (i ? 0 : 22))) { write(g, t, X, y, 10.8, { colour: INK.text }); y += 18; } write(g, s.sum, X, y + 4, 13.5, { colour: '#ffffff', weight: 1.12 }); y += 24; });
     // (the picture: pressed, it hurries on)
-    const s = steps[H.i], foot = tell ? FOOT : 0, py = B.y + B.h - B.pic - 10 - foot; if (tell) { const hot = C.hit('tell', B.x + 6, B.y + B.h - foot - 6, B.w - 12, foot + 4, { act: 'tell', tell: true }); write(g, tell.line, X, B.y + B.h - 11, 9.5, { colour: hot ? '#ffffff' : INK.soft }); } C.hit('pic', B.x + 6, py, B.w - 12, B.pic, { act: 'on' }); const at = drawPic(g, s.pic, B.x + 14, py, B.w - 28, B.pic, H.k); if (s.pic.type === 'board' && s.says) beside(g, s.says[H.k - 1], at, py + B.pic / 2 - 6, B.x + B.w - 16 - at);
+    const s = steps[H.i], foot = tell ? FOOT : 0, py = B.y + B.h - B.pic - 10 - foot; if (tell) { const hot = C.hit('tell', B.x + 6, B.y + B.h - foot - 14, B.w - 12, foot + 12, { act: 'tell', tell: true }); write(g, tell.line, X, B.y + B.h - 11, 9.5, { colour: hot ? '#ffffff' : INK.soft }); } C.hit('pic', B.x + 6, py, B.w - 12, B.pic, { act: 'on' }); const at = drawPic(g, s.pic, B.x + 14, py, B.w - 28, B.pic, H.k); if (s.pic.type === 'board' && s.says) beside(g, s.says[H.k - 1], at, py + B.pic / 2 - 6, B.x + B.w - 16 - at);
     cross(g, B.x + B.w - 18, B.y + 18, C.hit('unhelp', B.x + B.w - 36, B.y + 1, 34, 34, { act: 'unhelp' }));
   }
 
