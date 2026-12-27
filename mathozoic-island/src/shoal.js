@@ -16,6 +16,8 @@ export function bankAt(p, { depthAt, heightAt }, R, look = null) {
   let best = null; for (const turn of look === null ? [0, 0.35, -0.35, 0.7, -0.7] : [0, 0.35, -0.35, 0.7, -0.7].sort((a, b) => Math.abs(Math.cos(look - a0 - a)) * 0.6 + Math.abs(a) * 0.25 - Math.abs(Math.cos(look - a0 - b)) * 0.6 - Math.abs(b) * 0.25)) {
     const yaw = a0 + turn, dx = Math.sin(yaw), dz = Math.cos(yaw);
     for (let s = -1.4; s <= 1.2 && !best; s += 0.1) { const x = e[0] + dx * s, z = e[1] + dz * s, w = depthAt(x, z), X = x + dx * R.out, Z = z + dz * R.out, d = depthAt(X, Z); if (w > R.deep.feet || d < R.deep.least || depthAt(x + dx * (R.out - 0.45), z + dz * (R.out - 0.45)) < 0.1) continue; const level = heightAt(X, Z) + d, high = heightAt(x, z) - level; if (high > R.high || high < -0.2) continue;          // (a water higher than the ground beside it is a fall's)
+      // (and room to hang still: where the water goes down over stones there is none)
+      let room = 0; for (const r of [0.9, 1.6]) for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, u = X + Math.sin(a) * r, v = Z + Math.cos(a) * r, w = depthAt(u, v); if (w >= R.deep.least && Math.abs(heightAt(u, v) + w - level) <= R.step) room++; } if (room < 5) continue;
       best = { x: X, z: Z, stand: [x, z], yaw: wrap(yaw), out: [dx, dz], level, depth: d }; } if (best) break;
   }
   if (!best) return null; best.gap = Math.hypot(best.stand[0] - p.x, best.stand[1] - p.z); return best;

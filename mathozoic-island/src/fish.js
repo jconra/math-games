@@ -58,7 +58,7 @@ export async function make(G) {
 
   // ── the job ──
   function begin() {
-    if (J || !bank || !weapons()?.lend) return; if (full()) { carry.room(); return; } const b = bankAt(me.pos, { depthAt, heightAt: floor }, R, view.own ? null : view.yaw) || bank; if (!(left > 0)) return; bank = b; shoal.to(b, Math.min(SHOAL.value, left));
+    if (J || !bank || !weapons()?.lend) return; if (full()) { carry.room(); return; } let b = bankAt(me.pos, { depthAt, heightAt: floor }, R, view.own ? null : view.yaw); if (!(left > 0)) return; if (b && Math.abs(b.level - bank.level) <= R.step) bank = b; else b = bank; shoal.to(b, Math.min(SHOAL.value, left));
     if (carry.hand !== 'spear') { carry.hold('spear'); sounds.play('to hand', { at: me.c.bones.WristR.getWorldPosition(V).clone() }); }
     J = { state: 'come', b, t: 0, still: 0, on: [me.pos.x, me.pos.z, 0], auto: gather.math, into: 0, rest: REST, ok: !gather.math, yaw: b.yaw, pitch: -0.6, fish: null }; const foot = { x: b.x, y: b.level, z: b.z };
     if (gather.math) {
