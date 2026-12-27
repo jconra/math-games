@@ -11,7 +11,7 @@ import { fit } from '../../labs/holo-ui/inventory.js?v=10';
 
 export function makePage(G, { wide = [712, 432], tall = [424, 640], paint, tab = null, at = 1, read = () => {}, stood = () => {}, shown = () => {}, cone: beam = true }) {
   const { carry, camera, sounds, input } = G, A = carry.A, scene = new THREE.Scene(), root = new THREE.Group(); scene.add(root); let open = false, up = null, look = 0, fresh = true, last = null;
-  const N = new Panel({ w: 10, h: 10, draw: (g) => paint(g, P), depth: false, order: 40, items: false }), cone = makeCone({ depth: false, order: 38, soft: 0.8 }); root.add(N.group); scene.add(cone.group); root.visible = false;
+  const N = new Panel({ w: 10, h: 10, s: 1 /* (left out, a panel is a 500th of its size: the page was up, and nobody saw it) */, draw: (g) => paint(g, P), depth: false, order: 40, items: false }), cone = makeCone({ depth: false, order: 38, soft: 0.8 }); root.add(N.group); scene.add(cone.group); root.visible = false;
   if (tab) { A.tabs.splice(at, 0, tab); const name = tab[0].slice(4), click0 = carry.own.click; carry.own.click = (r) => { if (r.tab === name) { carry.show(false); show(true); return; } click0(r); }; }
   const pressed0 = carry.pressed; carry.pressed = (x, y, touch) => (open ? pressed(x, y, touch) : pressed0.call(carry, x, y, touch)); const isOpen = Object.getOwnPropertyDescriptor(carry, 'open').get; Object.defineProperty(carry, 'open', { configurable: true, get: () => open || isOpen.call(carry) });
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), F3 = new THREE.Vector3(), W3 = new THREE.Vector3(), at3 = new THREE.Vector3(), sized = () => { const t = A.W < 700 && A.H > A.W; if (t !== up) { up = t; N.size(...(t ? tall : wide)); N.dirty = true; } };
