@@ -30,3 +30,11 @@ test('the names on the large map: three in one place are read one above another,
 test('the graphics card reads the land by the same sum as this file', () => {
   const s = readFileSync(new URL('../map.js', import.meta.url), 'utf8'); assert.ok(s.includes('3.0 * f * f * f - 6.0 * f * f + 4.0') && s.includes('3.0 * g * g * g - 6.0 * g * g + 4.0')); assert.ok(!/from '\.\/(stage|people|main)\.js/.test(s), 'the map asks for nothing of this page');
 });
+test('a name in any letters a phone can type is drawn: ours with their marks, other writings in the browser\'s own; never a question mark for them', async () => {
+  const { has, strokes, widthOf } = await import('../type.js'); const q = strokes('?');
+  for (const n of ['Zoë', 'Zoe\u0308', 'Søren', 'Łucja', 'Åsa', 'Nguyễn', 'İpek', 'François', 'Ærø', 'Jiří', 'Đức', 'Þór', 'Şule']) for (const c of n.normalize('NFC')) { assert.ok(has(c), `${n}: ${c}`); assert.notDeepEqual(strokes(c), q, c); }
+  // (a mark over a letter leaves it as wide as it was; an i loses its dot under one)
+  assert.equal(widthOf('Zoë', 10), widthOf('Zoe', 10)); assert.equal(strokes('í').length, 2); assert.ok(Math.max(...strokes('Å').flat().map((p) => p[1])) > 6.5); assert.ok(Math.min(...strokes('ç').flat().map((p) => p[1])) < -1);
+  for (const n of ['Мила', 'さくら', 'مريم']) { assert.ok(!has(n[0]), n); assert.ok(widthOf(n, 10) > widthOf('I', 10)); } assert.ok(widthOf('I am Мила', 10) > widthOf('I am ', 10));
+  assert.equal(widthOf('', 10), 0);
+});
