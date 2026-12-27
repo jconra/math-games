@@ -37,11 +37,11 @@ export function makePainter({ make }) {
     if (S.picks) paintPick({ g, L, LOOKS, text, fits, area, W, H, FONT }, S, st);
     else if (S.choices) {
       // (a card for each: its sign above, what it is called, and in a few words what it means)
-      const n = S.choices.length, gap = 32, side = n > 2 ? 56 : 150, w = (W - 2 * side - gap * (n - 1)) / n, y = 168, h = 540, word = (s) => s.replace(/\{(\w+)\}/g, (_, k) => st.words?.[k] ?? ''); text(big, side + 8, 124, 92, { bold: true, wide: S.aside ? 900 : W - 2 * side }); if (S.aside) text(S.aside, W - side - 8, 122, 46, { c: L.soft, align: 'right', wide: 600 });
+      const n = S.choices.length, gap = 32, side = n > 2 ? 56 : 150, w = (W - 2 * side - gap * (n - 1)) / n, y = 160, h = 494, word = (s) => s.replace(/\{(\w+)\}/g, (_, k) => st.words?.[k] ?? ''); text(big, side + 8, 124, 92, { bold: true, wide: S.aside ? 900 : W - 2 * side }); if (S.aside) text(S.aside, W - side - 8, 122, 46, { c: L.soft, align: 'right', wide: 600 });
       const bigs = fits(S.choices.map((c) => c.big), 88, w - 60, true), smalls = fits(S.choices.flatMap((c) => c.small.map(word)), 56, w - 50);
       S.choices.forEach((c, i) => {
         const x = side + i * (w + gap), on = i === st.lit, own = L === LOOKS.B ? L.line : c.colour || L.line; g.globalAlpha = st.fixed && !on ? 0.4 : 1; g.fillStyle = L === LOOKS.B ? (on ? '#ffffff' : 'rgba(255,255,255,.72)') : 'rgba(4,18,32,.82)'; g.beginPath(); g.roundRect(x, y, w, h, 26); g.fill(); g.fillStyle = on ? L.cardOn : L.card; g.fill(); g.strokeStyle = on ? (c.colour && L !== LOOKS.B ? c.colour : L.hot) : L.line; g.lineWidth = on ? 9 : 3; g.stroke();
-        const tall = c.small.length; drawSign(g, c.sign, x + w / 2, y + 138, 206, on || c.colour ? own : L.line, L === LOOKS.B ? '#ffffff' : 'rgba(6,26,44,.96)'); text(c.big, x + w / 2, y + 326, bigs, { bold: true, align: 'center' }); c.small.forEach((s, j) => text(word(s), x + w / 2, y + 396 + j * 56 - (tall > 2 ? 8 : 0), smalls, { c: L.soft, align: 'center' })); g.globalAlpha = 1; if (!st.fixed || on) area(i, x, y, w, h);
+        const tall = c.small.length; drawSign(g, c.sign, x + w / 2, y + 122, 190, on || c.colour ? own : L.line, L === LOOKS.B ? '#ffffff' : 'rgba(6,26,44,.96)'); text(c.big, x + w / 2, y + 294, bigs, { bold: true, align: 'center' }); c.small.forEach((s, j) => text(word(s), x + w / 2, y + 362 + j * 53 - (tall > 2 ? 5 : 0), smalls, { c: L.soft, align: 'center' })); g.globalAlpha = 1; if (!st.fixed || on) area(i, x, y, w, h);
       });
     } else if (S.steps) {
       text(big, left, 176, 112, { bold: true });
