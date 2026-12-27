@@ -3,17 +3,19 @@
 //   N.p                               its places, x, y, z after another;  N.edges: [a, b] after another: the ropes between them, the rim's first (N.rim of them)
 //   N.open(c, way, t, turn)           in the air: its middle, the way it flies ([x, y, z]), seconds since it left the hand
 //   N.let(way), N.above(caps)         let go there: it falls by itself; and nothing of it lower than the back it comes down on
+//   N.stout(cap)                      a round thing thinner than its meshes, made thick enough to hold it up
 //   N.lay(x, z, ground)               lying flat about there, a little ruffled
 //   N.step(dt, { ground(x, z), caps, hold, push, wind }) -> how far it moved, metres a second at the most        caps: round things it lies on and never goes through: { a, b, ra, rb } (moving: it goes along with them)
-//                                     hold: where its middle is kept ([x, y, z]), or null;  push: [x, z] metres a second a second, off what it lies on
+//                                     hold: where its middle is kept ([x, y, z], the top of a back: no lower than that), or null;  push: [x, z] metres a second a second, off what it lies on
 //   N.middle(out)                     its middle
 export const NET = { r: 2.3, thick: 0.0105, rim: 0.019 };
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export function makeNet({ n = 17, r = NET.r } = {}) {
-  const N = n * n, p = new Float64Array(N * 3), q = new Float64Array(N * 3), flat = new Float64Array(N * 2), hi = new Float64Array(N), hx = new Float64Array(N).fill(1e9), hz = new Float64Array(N), tops = new Uint8Array(N).fill(1), rim = [], net = [], mid = (N - 1) / 2; const H = 1 / 90; let rest = 0, seed = 1, base = [], calm = 0;
+  const N = n * n, p = new Float64Array(N * 3), q = new Float64Array(N * 3), flat = new Float64Array(N * 2), hi = new Float64Array(N), hx = new Float64Array(N).fill(1e9), hz = new Float64Array(N), tops = new Uint8Array(N).fill(1), rim = [], net = [], mid = (N - 1) / 2; const H = 1 / 90; let rest = 0, seed = 1, base = [], calm = 0; const core = [];
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   // (a square of meshes drawn out round: no mesh much larger than the next, and a rim that is a ring)
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const u = i / (n - 1) * 2 - 1, v = j / (n - 1) * 2 - 1, k = j * n + i; flat[k * 2] = u * Math.sqrt(1 - v * v / 2) * r; flat[k * 2 + 1] = v * Math.sqrt(1 - u * u / 2) * r; }
+  for (let k = 0; k < N; k++) if (Math.hypot(flat[k * 2], flat[k * 2 + 1]) < 0.75) core.push(k);
   for (let i = 0; i + 1 < n; i++) rim.push(i, i + 1, (n - 1) * n + i, (n - 1) * n + i + 1, i * n, (i + 1) * n, i * n + n - 1, (i + 1) * n + n - 1);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; if (i + 1 < n && j > 0 && j < n - 1) net.push(k, k + 1); if (j + 1 < n && i > 0 && i < n - 1) net.push(k, k + n); }
   const edges = Uint16Array.from([...rim, ...net]), E = edges.length / 2, long = new Float64Array(E), heavy = new Float64Array(N).fill(1); for (let e = 0; e < E; e++) { const a = edges[e * 2] * 2, b = edges[e * 2 + 1] * 2; long[e] = Math.hypot(flat[a] - flat[b], flat[a + 1] - flat[b + 1]); } for (const k of rim) heavy[k] = 0.45;          // (its rim is the heavier rope: moved less by the rest of it than it moves them)
@@ -45,6 +47,8 @@ export function makeNet({ n = 17, r = NET.r } = {}) {
     },
     // (from here on it falls by itself, as fast as it flew)
     let(way) { for (let j = 0; j < N; j++) for (let k = 0; k < 3; k++) q[j * 3 + k] = p[j * 3 + k] - way[k] * (k === 1 ? 0.5 : 0.35) * H; rest = calm = 0; },
+    // (a small body would slip between its places, which are all that is felt: what holds it up is never thinner than its meshes, and its top is where the body's own is)
+    stout(c) { for (const [e, k] of [[c.a, 'ra'], [c.b, 'rb']]) { const least = 1.5 * r / (n - 1); if (c[k] < least) { e[1] -= least - c[k]; c[k] = least; } } return c; },
     // (nothing of it lower than what is under it: it comes down from above, whole)
     above(caps) { for (let i = 0; i < N; i++) { const j = i * 3; for (const c of caps) { const bx = c.b[0] - c.a[0], bz = c.b[2] - c.a[2], L = bx * bx + bz * bz, t = L > 1e-9 ? clamp(((p[j] - c.a[0]) * bx + (p[j + 2] - c.a[2]) * bz) / L) : 0, rr = c.ra + (c.rb - c.ra) * t + 0.02, x = p[j] - c.a[0] - bx * t, z = p[j + 2] - c.a[2] - bz * t, d = rr * rr - x * x - z * z; if (d <= 0) continue; const y = c.a[1] + (c.b[1] - c.a[1]) * t + Math.sqrt(d), up = y - p[j + 1]; if (up > 0) { p[j + 1] += up; q[j + 1] += up; } } tops[i] = 1; } },
     lay(x, z, ground) { seed = 7 + Math.abs(Math.round(x * 31 + z * 17)); for (let i = 0; i < N; i++) { const j = i * 3, X = x + flat[i * 2] * 0.8 + (rnd() - 0.5) * 0.12, Z = z + flat[i * 2 + 1] * 0.8 + (rnd() - 0.5) * 0.12; p[j] = q[j] = X; p[j + 2] = q[j + 2] = Z; p[j + 1] = q[j + 1] = ground(X, Z) + 0.03 + rnd() * 0.09; } },
@@ -58,9 +62,11 @@ export function makeNet({ n = 17, r = NET.r } = {}) {
       for (; m > 0; m--) {
         const u = 1 - (m - 1) / steps;
         for (let j = 0; j < N * 3; j++) { const g = j % 3 === 1, v = clamp((p[j] - q[j]) * damp, -0.11, 0.11); q[j] = p[j]; p[j] += v - (g ? 9.8 * H * H : 0) + (push && !g ? push[j % 3 ? 1 : 0] * H * H : 0); }
-        if (hold) for (const [i, w] of [[mid, 0.5], [mid - 1, 0.3], [mid + 1, 0.3], [mid - n, 0.3], [mid + n, 0.3]]) { const j = i * 3; for (let k = 0; k < 3; k += 2) p[j + k] += (hold[k] - p[j + k]) * w * (i === mid ? 0.6 : 0.12); }
+        if (hold) { for (let k = 0; k < 3; k += 2) p[mid * 3 + k] += clamp((hold[k] - p[mid * 3 + k]) * 0.3, -0.02, 0.02); for (const i of core) tops[i] = 1; }
         for (let it = 0; it < 7; it++) { if (caps.length && (it === 2 || it === 4)) solid(u, steps, push, tug, false); for (let e = 0; e < E; e++) { const a = edges[e * 2], b = edges[e * 2 + 1], A = a * 3, B = b * 3, x = p[B] - p[A], y = p[B + 1] - p[A + 1], z = p[B + 2] - p[A + 2], l = Math.hypot(x, y, z) || 1e-9, d = l - long[e]; if (d < 0 && d > -long[e] * 0.45) continue; /* (rope: it does not stretch; pushed together it only slackens) */ const k = (d < 0 ? (d + long[e] * 0.45) * 0.3 : d) / l / (heavy[a] + heavy[b]), wa = k * heavy[a], wb = k * heavy[b]; p[A] += x * wa; p[A + 1] += y * wa; p[A + 2] += z * wa; p[B] -= x * wb; p[B + 1] -= y * wb; p[B + 2] -= z * wb; } }
         solid(u, steps, push, tug, true);
+        // (its middle never slips in beside the body and draws the rest after it)
+        if (hold && p[mid * 3 + 1] < hold[1]) { const up = Math.min(0.03, hold[1] - p[mid * 3 + 1]); p[mid * 3 + 1] += up; q[mid * 3 + 1] += up; }
       }
       for (const c of caps) { c.a0 = [...c.a]; c.b0 = [...c.b]; } for (let j = 0; j < N * 3; j++) far = Math.max(far, Math.abs(p[j] - q[j])); return (S.v = far / H);
     }, v: 1,

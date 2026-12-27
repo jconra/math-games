@@ -65,7 +65,7 @@ export function makeNets(G, had = [], { K }) {
   });
 
   // ---- each frame ----
-  let caps = null; function capsOf(n) { const B = bodyOf(n.id); if (!B) return (n.caps = null); const L = linesOf(B); if (n.caps && n.caps.length === L.length) n.caps.forEach((c, i) => { c.a = L[i].a; c.b = L[i].b; }); else n.caps = L; return n.caps; }
+  let caps = null; function capsOf(n) { const B = bodyOf(n.id); if (!B) return (n.caps = null); const L = linesOf(B); for (const c of L) if (!c.slim) n.N.stout(c); if (n.caps && n.caps.length === L.length) n.caps.forEach((c, i) => { c.a = L[i].a; c.b = L[i].b; c.ra = L[i].ra; c.rb = L[i].rb; }); else n.caps = L; return n.caps; }
   function step(dt) {
     if (!(dt > 0)) return;
     for (const n of [...list]) {
@@ -81,7 +81,7 @@ export function makeNets(G, had = [], { K }) {
       const L = n.s === 'over' || n.s === 'slide' || n.s === 'off' ? capsOf(n) : null; let hold = null, push = null, tug = 0;
       // (the last of its way: over the middle of its back, also when that one has just begun to run; and there it is let go)
       if (n.down) { const D = n.down, k = (D.t += dt) / OVER.comes, c = L && L[0], w = ease(k), p = c ? c.a.map((v, i) => { const m = v * 0.45 + c.b[i] * 0.55 + (i === 1 ? c.ra + OVER.clear : 0), q = D.p[i] + D.v[i] * D.t; return q + (m - q) * (i === 1 ? ease(k * 1.9) : w); }) : D.p; if (c && k < 1) { n.turn += dt * 2.6; N.open(p, D.v, n.air + D.t, n.turn); n.m.lay(); n.x = p[0]; n.z = p[2]; continue; } n.down = null; N.let(D.v.map((v) => v * 0.4)); if (L) N.above(L); play('net lands', at(n)); }
-      if (n.s === 'over') { if (L) hold = L[0].a.map((v, i) => (v * 0.45 + L[0].b[i] * 0.55)); if (T.under(n.id)) n.held = true; if (n.held ? !T.under(n.id) : n.t > 5) { n.s = 'off'; n.t = 0; } tug = T.tug(n.id); if (tug > 0.6 && !(n.tugged > 0)) { n.tugged = 0.5; play('net tugs', at(n)); play('rope tight', at(n), { k: 0.45 }); } n.tugged -= dt; }
+      if (n.s === 'over') { if (L) hold = L[0].a.map((v, i) => v * 0.45 + L[0].b[i] * 0.55 + (i === 1 ? L[0].ra - 0.02 : 0)); if (T.under(n.id)) n.held = true; if (n.held ? !T.under(n.id) : n.t > 5) { n.s = 'off'; n.t = 0; } tug = T.tug(n.id); if (tug > 0.6 && !(n.tugged > 0)) { n.tugged = 0.5; play('net tugs', at(n)); play('rope tight', at(n), { k: 0.45 }); } n.tugged -= dt; }
       else if (n.s === 'slide' && L) { const a = beastOf(n.id, n), h = a ? a.heading : 0; if (n.t > OVER.shakes) push = [Math.cos(h) * 11 * n.side, -Math.sin(h) * 11 * n.side]; } else if (n.s === 'off') push = [0, 0];
       N.step(dt, { ground, caps: L || [], hold, push, tug: tug > 0.3 ? tug * 0.05 : 0 }); n.m.lay(); const q = N.middle(); n.x = q[0]; n.z = q[2];
       // (off the animal, it lies there till it is still)

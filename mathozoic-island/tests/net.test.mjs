@@ -15,3 +15,7 @@ test('on bare ground it lies flat and still; off a back too broad for it, it sli
   const M = makeNet({ n: 11 }), big = { a: [-1.5, 1.9, 0], b: [1.5, 1.9, 0], ra: 0.9, rb: 0.9 }; M.open([0, 3.4, 0], [0, -1, 1], 1); M.let([0, -1, 1]); for (let i = 0; i < 260; i++) M.step(1 / 60, { ground: level, caps: [big], push: [0, 9] }); let high = 0; for (let i = 0; i < M.count; i++) high = Math.max(high, at(M, i)[1]); assert.ok(high < 0.7, 'still on it: ' + high); assert.ok(M.middle()[2] > 0.8);
 });
 test('gathered in, all of it is in the hand', () => { const N = makeNet({ n: 11 }); N.lay(0, 0, level); N.take(); N.gather([1, 1, 1], 1); for (let i = 0; i < N.count; i++) assert.ok(Math.hypot(at(N, i)[0] - 1, at(N, i)[1] - 1, at(N, i)[2] - 1) < 0.2); assert.equal(NET.r, N.r); });
+test('over a body thinner than its meshes, a raptor lying there, it lies on its back too and not under it', () => {
+  for (const n of [11, 17]) for (const x of [0, 0.07, 0.15]) { const N = makeNet({ n }); N.open([x, 1, 0], [0, -1, 4], 0.6, 1); const body = N.stout({ a: [0, 0.16, -0.4], b: [0, 0.18, 0.4], ra: 0.13, rb: 0.12 }); N.let([0, -1, 1]); N.above([body]); for (let i = 0; i < 200; i++) N.step(1 / 60, { ground: level, caps: [body], hold: [0, 0.3, 0] });
+    const y = N.middle()[1]; assert.ok(y > 0.2 && y < 0.36, `its middle is at ${y}`); const on = Array.from({ length: N.count }, (_, i) => at(N, i)).filter((P) => Math.abs(P[2]) < 0.4 && P[1] > 0.2).length; assert.ok(on >= (n > 11 ? 3 : 1), on + ' places on its back'); }
+});
