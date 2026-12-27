@@ -19,6 +19,8 @@ export const MEMORY = memoryFor({ rungs: 'mathozoic.governor', choice: 'mathozoi
 const as = (d, { from = 0, tiers = d.tiers.map((t) => Math.max(0, t - from)) } = {}) => ({ name: d.name, label: d.label, about: d.about, steps: d.steps.slice(from), values: d.values.slice(from), tiers, get step() { return d.step - from; }, get value() { return d.value; }, set: (s) => d.set(s + from) });
 // (the planning view's own: from how far off the middle of the picture the sunk trees are left as light)
 export const PLANNED = { name: 'planMarks', label: 'Trees in light while you plan', about: 'The trees that make way while you plan a fence from above: how far out each is left standing as lines of light.', steps: ['near', 'all'], values: [36, 72], tiers: [0, 1, 1], step: 1, get value() { return PLANNED.values[PLANNED.step]; }, set(s) { PLANNED.step = Math.max(0, Math.min(1, Math.round(s))); } };
+// (what burns at the base, works.js: a fire is made once, with so many logs and flames; the smoke follows at once)
+export const FIRES = { name: 'baseFire', label: 'Fire and smoke at the base', about: 'The coals and flames in the smelter and under the still, and the smoke over them.', steps: ['coals, a little smoke', 'flames and smoke'], values: ['potato', 'normal'], tiers: [0, 1, 1], step: 1, get value() { return FIRES.values[FIRES.step]; }, set(s) { FIRES.step = Math.max(0, Math.min(1, Math.round(s))); } };
 // (the start menu's own, table.js: how near someone at the table must be, metres, to be drawn with all their triangles, not with the crew kit's far copies)
 const AT_TABLE = { name: 'atTable', label: 'People at the table', about: 'How finely the people round the conference table are drawn when they are further off', steps: ['plain further off', 'whole'], values: [1.9, Infinity], tiers: [0, 1, 1], step: 1, get value() { return AT_TABLE.values[AT_TABLE.step]; }, set(s) { AT_TABLE.step = Math.max(0, Math.min(1, s)); } };
 export const DIALS = {
@@ -39,11 +41,13 @@ export const DIALS = {
   beam: as(HOLO.beam), rays: as(HOLO.rays), turning: as(HOLO.turning), relief: as(HOLO.relief), flicker: as(HOLO.flicker), scan: as(HOLO.scan), grid: as(HOLO.grid), writing: as(HOLO.writing),
   // what is planned and built: the fences' own two (labs/dino/dials.js BUILT), and the view from above
   fenceFine: as(BUILT.fenceFine), fenceFull: as(BUILT.fenceFull), planMarks: as(PLANNED),
+  // the stations' fires and smoke
+  baseFire: as(FIRES),
   // what lies loose to be picked up, and the glint that runs over it (labs/dino/dials.js BUILT)
   loose: as(BUILT.loose), looseGlint: as(BUILT.looseGlint),
 };
 // what to give up first: what is missed least at its head
-export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'looseGlint', 'rays', 'fenceFine', 'bark', 'soil', 'rain', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'loose', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
+export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'baseFire', 'looseGlint', 'rays', 'fenceFine', 'bark', 'soil', 'rain', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'loose', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
 export const FAST = ['animals'];
 
 // WHEN THE SCENERY MAY CHANGE. now: { white (0 to 1), after (the experiment is over), inControl (you are in the control room), door (0 shut

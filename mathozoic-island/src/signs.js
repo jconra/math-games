@@ -8,7 +8,7 @@ import { makeOver } from '../../labs/holo-ui/over.js?v=4';
 export function makeSigns({ scene, name }) {
   const group = new THREE.Group(); group.name = 'signs'; scene.add(group); const prompt = makePrompt(group), over = makeOver(group, name, { whole: true }), ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), at = new THREE.Vector3(); let t = 0;
   return {
-    group, prompt, over,
+    group, prompt, over, named: (n) => over.named(n),
     // each frame. H: the picture's height in points; use: { at, up, key, text, dull (nothing to do just now), aside (pixels to its right) } or null; partner: { at, doing, on, words (its name can be seen from here) }
     update(dt, camera, H, { use = null, partner = null } = {}) {
       t += dt; HU.uTime.value += dt; if (use) { prompt.set(use.key, use.text, !!use.dull); prompt.hang(camera, use.at, use.up || 0, H, use.aside || 0); } prompt.panel.show(!!use); prompt.panel.update(dt);

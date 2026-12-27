@@ -11,9 +11,10 @@
 // (a boulder that is split is gone for good)
 // grown, and the stump with it: the game's maker, of how long a felled tree takes to grow back (2026-12-25): "B: quicker: about 1 hour of play" (it was 8
 // days, about 4 hours, with the stump standing half a day: the same growth, four times as fast). berries is still a stand-in
-// (slice 4) stone, stick, vine: one picked up off the ground lies there again this long after. Not decided yet, so a stand-in: never (Infinity). With a number of days here
-// one comes back where it lay, once nobody is near enough to see it come
-export const DAYS = { stump: 0.125, grown: 2, berries: 1, stone: Infinity, stick: Infinity, vine: Infinity };
+// (slice 4) stone, stick, vine: one picked up off the ground lies there again this long after. The game's maker (2026-12-26): "B: sticks and vines come back after a few days, stones
+// never do". How many "a few" are is a stand-in: 3 (an hour and a half of play). One comes back where it lay, once nobody is near enough to see it come (loosework.js), and not where a
+// fence or a building stands by then (lying.js)
+export const DAYS = { stump: 0.125, grown: 2, berries: 1, stone: Infinity, stick: 3, vine: 3 };
 
 // WHICH TREES GIVE WOOD: those with one trunk of real wood. A clump of bamboo, a banana, a tree fern and a horsetail are stems and leaves:
 // they stand in a walker's way and cannot be felled.

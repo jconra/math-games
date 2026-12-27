@@ -19,6 +19,7 @@ import { levelHere } from '../../mathwood-valley/src/levels/model.js';
 
 export const LIST = [
   ['weather', () => import('./weather.js?v=1')],          // (rain, thunderstorms, and what of them is heard)
+  ['stations', () => import('./stations.js?v=1')],
 ];
 
 export function makeSystems(G, list = LIST) {

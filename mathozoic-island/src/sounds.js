@@ -89,7 +89,7 @@ export const throughDoor = (inside, door) => (inside ? 0.22 + 0.78 * Math.min(1,
 
 const VOLUME = 0.8;
 export function makeSounds({ you = 'man', log = false } = {}) {
-  const partner = you === 'man' ? 'WOMAN' : 'MAN', nameOf = (S) => (typeof S.patch === 'function' ? S.patch(partner) : S.patch);
+  let partner = you === 'man' ? 'WOMAN' : 'MAN'; const nameOf = (S) => (typeof S.patch === 'function' ? S.patch(partner) : S.patch);
   let E = null, ctx = null, master = null, echoIn = null, ready = false, waking = false; const live = new Set(), said = [], ears = { x: 0, y: 0, z: 0, rx: 1, ry: 0, rz: 0 }, missing = new Set();
   // (the engine's own code is fetched as the page loads; its context only at the first touch)
   const engine = import(PATCH_FILE).then((m) => { E = m; return m; }, (e) => { console.error('sounds: the engine did not load', e); return null; });
@@ -132,6 +132,8 @@ export function makeSounds({ you = 'man', log = false } = {}) {
   const S = {
     hush: 1,          // (how much of the animals and of the island's air is heard over the rain: weather.js)
     get heard() { return ready && !!ctx && ctx.state === 'running'; }, get partner() { return partner; },
+    // (somebody else goes with you after all, picked on the slides: they speak in their own voice, and its lines are had now)
+    goesWith(you) { const was = partner; partner = you === 'man' ? 'WOMAN' : 'MAN'; if (partner !== was && ready) for (const q of Object.values(SOUNDS)) if (typeof q.patch === 'function' && has(nameOf(q))) E.loadPatchClips(ctx, E.PATCH_PRESETS[nameOf(q)]); },
     play: (name, o = {}) => start(SOUNDS[name], nameOf(SOUNDS[name]), o),
     keep(id, name, { at = null, k = 1, values = null } = {}) { let q = kept.get(id); if (!q) kept.set(id, (q = { v: null })); q.t = performance.now(); if (!q.v && k > 0.001 && S.heard) q.v = start(SOUNDS[name], nameOf(SOUNDS[name]), { at, k, values, held: true }); if (q.v) { q.v.k = k; if (at) q.v.at = at; const now = (q.v.now ||= { ...(values || {}) }); for (const id in values || {}) if (Math.abs(values[id] - now[id]) > 0.004 || now[id] == null) { now[id] = values[id]; q.v.h?.setValue?.(id, now[id]); } } return q.v; },
     say(name, { at = null, k = 1 } = {}) {

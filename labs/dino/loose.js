@@ -29,7 +29,10 @@ export const THICK = {
 // (the same table so many times as thick)
 export const thicker = (k, t = THICK) => Object.fromEntries(Object.entries(t).map(([kind, row]) => [kind, Object.fromEntries(Object.entries(row).map(([w, v]) => [w, v * (typeof k === 'number' ? k : k[kind] ?? 1)]))]));
 // HOW BIG THEY ARE, metres along the longest side, least to most (a hand is 0.19 long, a fist 0.1 across)
-export const SIZE = { stone: [0.14, 0.24], stick: [0.74, 1.12], vine: [0.62, 0.9] };
+// (stones, the game's maker, 2026-12-26: "I think a variety would be good. But they could be different categories. Big rocks for walls, small rocks for axes." These are the small ones, from a fist to a head, all of them
+// what one hand can lift; the big ones are the boulders. BIG: which grounds have more of the larger ones, under 1, and which of the smaller, over 1: broken rock under a cliff, cobbles in a stream)
+const BIG = { cliff: 0.75, boulder: 0.75, rock: 0.95, scree: 1, soil: 1.35, bank: 1.5, bed: 1.35, sand: 1.8 };
+export const SIZE = { stone: [0.1, 0.27], stick: [0.74, 1.12], vine: [0.62, 0.9] };
 export const KINDS3 = ['stone', 'stick', 'vine'], SHAPES = { stone: 8, stick: 6, vine: 4 };          // (how many shapes each has: looseshape.js)
 
 export const WADE = 0.6;          // (metres of water: up to a person's knees and a little; nothing lies deeper)
@@ -42,6 +45,12 @@ const DEG = Math.PI / 180, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, 
 // (0..1 for a number and a purpose, by whole numbers: the same on every machine)
 export function lot(n, k) { let h = Math.imul(n | 0, 374761393) ^ Math.imul(k, 1274126177) ^ 0x5bd1e995; h = Math.imul(h ^ (h >>> 15), 2246822519); h = Math.imul(h ^ (h >>> 13), 3266489917); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 function vnoise(x, y, k) { const i = Math.floor(x), j = Math.floor(y), u = ease(0, 1, x - i), v = ease(0, 1, y - j), h = (a, b) => lot(Math.imul(a, 73856093) ^ Math.imul(b, 19349663), k); return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v; }
+
+// WHETHER ONE IS LAID OUT TO BE SEEN, of those that lie near the eye. gone: taken, and its days not over; barred: something built stands there; here: it is laid out already; near: it would be seen to
+// come. held (a Set of names) keeps those that are not there but were, or are not let be: such a one comes only when nobody is near, and what lay there first stays until you have gone
+export function laysOut(held, id, { gone, barred, here, near }) { if (gone || (barred && !here)) { held.add(id); return false; } if (held.has(id)) { if (near) return false; held.delete(id); } return true; }
+// (is a spot r metres round on a bar of a fence: a capsule on the ground, as walk.js has them: { x, z, r, heading, half })
+export function onBar(q, x, z, r) { const s = Math.sin(q.heading || 0), c = Math.cos(q.heading || 0), dx = x - q.x, dz = z - q.z, h = q.half || 0, k = Math.max(-h, Math.min(h, dx * s + dz * c)); return Math.hypot(dx - s * k, dz - c * k) < r + q.r; }
 
 // WHERE SOMEBODY CAN GET TO on foot: the land's biggest stretch of joined walkable squares (eight ways); every landing place is on it (clearing.js)
 export function* stretchSteps(L) {
@@ -104,7 +113,7 @@ export function* looseSteps({ L, planted, thick = THICK }) {
     const p = spot('stone', x, z, 0.2, q); if (!p) return null; const [v, by] = stony(p, x, z); if (own1 >= v * EVERY * EVERY / 100) return null;
     // (worn round by a stream, broken flat below a cliff and on bare rock: looseshape.js's even shapes are flat slabs, its odd ones round)
     const flat = { bed: 0.12, bank: 0.2, sand: 0.2, soil: 0.45, boulder: 0.6, rock: 0.7, scree: 0.75, cliff: 0.75 }[by], shape = Math.floor(lot(q, 72) * 4) * 2 + (lot(q, 75) < flat ? 0 : 1);
-    return make('stone', q, x, z, p, { size: long('stone', lot(q, 4) ** 1.35), shape, deep: 0.16 + 0.26 * lot(q, 5), on: by });
+    return make('stone', q, x, z, p, { size: long('stone', lot(q, 4) ** BIG[by]), shape, deep: 0.16 + 0.26 * lot(q, 5), on: by });
   }
   function stick(q) {
     const t = Math.floor(q / SLOTS), o = t * 6; if (o >= T.length) return null; const kd = lie.kind[t]; if (kd === 255 || !woody[kd]) return null;
