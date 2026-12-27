@@ -19,13 +19,15 @@ export const FIT = {
 };
 const GAP = { chest: 0.012, belt: 0.01, kilt: 0.016, L: 0.006, R: 0.006 };          // (how far inside a plate the cloth is held)
 // the kilt: how much of the way a plate follows straight down as you lean, how quickly it falls back and how soon it is still, how thick a leg is where it is lifted (over the measured cloth)
-const HANG = { follows: 0.8, quick: 11, still: 0.5, spare: 0.012, hinge: 0.855, arms: 0.075, ahead: 0.3, over: 0.1 };          // (arms: how much further out they hang beside it, radians; ahead: how far the plates beside the front one still look to the side; over: how much further than the thigh under it one can be turned)
+const HANG = { follows: 0.8, quick: 11, still: 0.5, spare: 0.012, hinge: 0.855, arms: 0.075, ahead: 0.3, over: 0.1, lifted: [0.75, 1.15] };          // (arms: how much further out they hang beside it, radians; ahead: how far the plates beside the front one still look to the side; over: how much further than the thigh under it one can be turned; lifted: from how far a thigh is lifted its plates begin to lie along it, and do altogether)
 
+// (the leather at the nape is soft, and goes down inside the collar: its lowest hand's breadth hangs straight there instead of standing out through the back of the coat. Nothing else of the helmet is touched)
+function tuck(g) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const f = 1 - p.getY(i) / 0.14; if (f > 0 && p.getZ(i) < -0.15) p.setZ(i, p.getZ(i) + 0.085 * Math.min(1, f) * Math.min(1, (-0.15 - p.getZ(i)) / 0.1)); } p.needsUpdate = true; }
 let asked = null;
 export function loadArmour() {
   if (asked) return asked; const at = (f) => new URL('../assets/armour/' + f, import.meta.url).href, get = async () => {
     const [inside, ...G] = await Promise.all([fetch(at('inside.json?v=1')).then((r) => r.json()), ...PIECES.map((p) => new GLTFLoader().loadAsync(at(p + '.glb?v=1')))]), out = { inside, geo: {}, mat: {} };
-    PIECES.forEach((p, i) => { const parts = {}; G[i].scene.updateMatrixWorld(true); G[i].scene.traverse((o) => { if (o.isMesh) { parts[o.name] = plain(o); out.mat[p] ||= o.material; } }); out.geo[p] = parts; const m = out.mat[p]; if (m.map) m.map.anisotropy = 4; m.roughness = 0.82; m.metalness = 0; m.side = THREE.DoubleSide; }); return out;
+    PIECES.forEach((p, i) => { const parts = {}; G[i].scene.updateMatrixWorld(true); G[i].scene.traverse((o) => { if (o.isMesh) { parts[o.name] = plain(o); out.mat[p] ||= o.material; } }); out.geo[p] = parts; if (p === 'helmet') Object.values(parts).forEach(tuck); const m = out.mat[p]; if (m.map) m.map.anisotropy = 4; m.roughness = 0.82; m.metalness = 0; m.side = THREE.DoubleSide; }); return out;
   }; asked = get(); asked.catch(() => { asked = null; }); return asked;
 }
 // (stored small: back to plain numbers in his own units)
@@ -70,7 +72,7 @@ export function dressing(c, A, { light = () => {} } = {}) {
       if (!plate) continue; const y = V().set(0, HANG.hinge, 0).applyMatrix4(P0).y; let X = 0, Z = 0, q = 0, low = 9; for (let i = 0; i < m; i++) { const h = P[(at0 + i) * 3 + 1]; low = Math.min(low, h); if (Math.abs(h - y) < 0.03) { X += P[(at0 + i) * 3]; Z += P[(at0 + i) * 3 + 2]; q++; } } const c0 = V().setFromMatrixPosition(P0), hx = X / q, hz = Z / q, out = V().set(hx - c0.x, 0, hz - c0.z).normalize(); if (out.z > 0.3 && Math.abs(out.x) > 0.2) { out.x *= HANG.ahead; out.normalize(); }          // (the two beside the front one go up with the thigh, forward, not out to the side)
       // (of its inner side, a few places down its length and across it: what a leg would come up against, [across, down, out] from the hinge)
       const side = V().set(out.z, 0, -out.x), cell = new Map(); for (let i = 0; i < m; i++) { v.set(P[(at0 + i) * 3] - hx, P[(at0 + i) * 3 + 1] - y, P[(at0 + i) * 3 + 2] - hz); const s = v.dot(side), d = -v.y, u = v.dot(out); if (d < 0.05) continue; const key = Math.round(s / 0.07) + ',' + Math.round(d / 0.08), w = cell.get(key); if (!w || u < w[2]) cell.set(key, [s, d, u]); }
-      const b = new THREE.Bone(); b.name = 'kilt ' + n; b.position.set(hx, y, hz); hips.add(b); bones.push(b); inv.push(M().makeTranslation(-hx, -y, -hz)); plates.push({ b, at: V().set(hx, y, hz), out, side, touch: [...cell.values()].filter((q) => q[1] > 0.1), a: 0, v: 0, back: out.z < -0.3, lap: out.z > 0.9, name: n });
+      const b = new THREE.Bone(); b.name = 'kilt ' + n; b.position.set(hx, y, hz); hips.add(b); bones.push(b); inv.push(M().makeTranslation(-hx, -y, -hz)); plates.push({ b, at: V().set(hx, y, hz), out, side, touch: [...cell.values()].filter((q) => q[1] > 0.1), a: 0, v: 0, back: out.z < -0.3, lap: out.z > 0.9, leg: hx > 0 ? 0 : 1, name: n });
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); g.setIndex(I);
     const m = mesh(g, 'kilt', 'kilt', true); m.bind(new THREE.Skeleton(bones, inv), M()); m.userData.hips = hips; return m;
@@ -98,13 +100,13 @@ export function dressing(c, A, { light = () => {} } = {}) {
   // (so much of a point given to one bone, what it had made smaller by as much; the least of its four makes way)
   function give(I, W, i, own, f) { let j = -1, least = 9, slot = 0; for (let q = 0; q < 4; q++) { W[i * 4 + q] *= 1 - f; if (I[i * 4 + q] === own && j < 0) j = q; if (W[i * 4 + q] < least) { least = W[i * 4 + q]; slot = q; } } if (j < 0) { j = slot; I[i * 4 + j] = own; W[i * 4 + j] = 0; } W[i * 4 + j] += f; let s = 0; for (let q = 0; q < 4; q++) s += W[i * 4 + q]; for (let q = 0; q < 4; q++) W[i * 4 + q] /= s; }
 
-  // the head under the helmet: only where bone and leather lie on it, and never the face
+  // the head under the helmet: only where bone and leather lie on it, and never the face, nor the neck, which goes on down into the collar
   let skull = null; function under2() {
     const o = c.meshes.head; if (!o) return; if (!on.has('helmet')) { if (skull && o.geometry === skull.g) o.geometry = skull.g0; return; } if (skull && skull.g === o.geometry) return; whole(skullSteps()); o.geometry = skull.g;
   }
   function* skullSteps() {
     const o = c.meshes.head; if (!o || (skull && (skull.g0 === o.geometry || skull.g === o.geometry))) return; const g0 = o.geometry, g = new THREE.BufferGeometry(), i0 = o.skeleton.bones.findIndex((b) => b.name === 'Head'), T = A.inside.helmet, to = o.skeleton.boneInverses[i0].clone().invert().multiply(at.Head.inv).multiply(scaleOf).multiply(place('helmet')), back = to.clone().invert(), v = V(), q = V(); for (const n in g0.attributes) g.setAttribute(n, g0.attributes[n]); for (const n in g0.morphAttributes) g.morphAttributes[n] = g0.morphAttributes[n]; g.morphTargetsRelative = g0.morphTargetsRelative; g.setIndex(g0.index); for (const u of g0.groups) g.addGroup(u.start, u.count, u.materialIndex); g.setDrawRange(g0.drawRange.start, g0.drawRange.count); Object.assign(g.userData, g0.userData);
-    const n = g0.attributes.position.count, P = new Float32Array(n * 3); for (let i = 0; i < n; i++) { if (i % 4000 === 3999) yield; v.fromBufferAttribute(g0.attributes.position, i).toArray(P, i * 3); q.copy(v).applyMatrix4(back); const r = roomAt(T, q.x, q.y, q.z); if (!r || r[1] < 0.5 || r[2] <= r[0] - 0.02) continue; const f = Math.max(0.05, r[0] - 0.02) / r[2], t = Math.max(0, Math.min(1, (q.y - T.a[1]) / (T.b[1] - T.a[1]))), cx = T.a[0], cy = T.a[1] + (T.b[1] - T.a[1]) * t, cz = T.a[2] + (T.b[2] - T.a[2]) * t; q.set(cx + (q.x - cx) * f, cy + (q.y - cy) * f, cz + (q.z - cz) * f).applyMatrix4(to).toArray(P, i * 3); }
+    const n = g0.attributes.position.count, P = new Float32Array(n * 3); for (let i = 0; i < n; i++) { if (i % 4000 === 3999) yield; v.fromBufferAttribute(g0.attributes.position, i).toArray(P, i * 3); q.copy(v).applyMatrix4(back); const r = roomAt(T, q.x, q.y, q.z); if (!r || r[1] < 0.5 || r[2] <= r[0] - 0.045) continue; let own = 0; for (let j = 0; j < 4; j++) if (g0.attributes.skinIndex.getComponent(i, j) === i0) own += g0.attributes.skinWeight.getComponent(i, j); const f = 1 + (Math.max(0.05, r[0] - 0.045) / r[2] - 1) * Math.max(0, Math.min(1, (own - 0.35) / 0.4)), t = Math.max(0, Math.min(1, (q.y - T.a[1]) / (T.b[1] - T.a[1]))), cx = T.a[0], cy = T.a[1] + (T.b[1] - T.a[1]) * t, cz = T.a[2] + (T.b[2] - T.a[2]) * t; q.set(cx + (q.x - cx) * f, cy + (q.y - cy) * f, cz + (q.z - cz) * f).applyMatrix4(to).toArray(P, i * 3); }
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.boundingSphere = g0.boundingSphere; g.boundingBox = g0.boundingBox; skull = { g0, g };
   }
   function* readying(list) { const want = new Set(PIECES.filter((p) => list.includes(p))); for (const p of want) { make(p); yield; } if (want.has('kilt') && !p0) { thick(); yield; p0 = true; near(); yield; } yield* underSteps(want); if (want.has('helmet')) yield* skullSteps(); }
@@ -117,21 +119,25 @@ export function dressing(c, A, { light = () => {} } = {}) {
   }
 
   // ── how the kilt hangs ── each plate falls toward straight down, swings a little, and is never where a leg is
-  const H = M(), Hi = M(), down = V(), A0 = [V(), V()], B0 = [V(), V()], w = V(), pt = V(), seg = V(); let p0 = false;
+  const H = M(), Hi = M(), down = V(), A0 = [V(), V()], B0 = [V(), V()], w = V(), pt = V(), seg = V(), up2 = [0, 0], XY = [V().set(1, 0, 0), V().set(-1, 0, 0), V().set(0, 0, 1)], Qt = () => new THREE.Quaternion(), leg2 = [Qt(), Qt()], lap = Qt(), rest2 = ['L', 'R'].map((s) => pos('LowerLeg' + s).sub(pos('UpperLeg' + s)).normalize()); let p0 = false;
   function step(dt, now = false) {
     if (!on.has('kilt')) return; const hips = at.Hips.b; hips.updateWorldMatrix(true, false); H.multiplyMatrices(hips.matrixWorld, made.kilt[0].userData.hips.matrix); Hi.copy(H).invert(); down.set(0, -1, 0).transformDirection(Hi); if (!p0) { p0 = true; near(); }
     ['L', 'R'].forEach((s, i) => { const u = at['UpperLeg' + s].b, l = at['LowerLeg' + s].b; u.updateWorldMatrix(true, false); l.updateWorldMatrix(true, false); A0[i].setFromMatrixPosition(u.matrixWorld).applyMatrix4(Hi); B0[i].setFromMatrixPosition(l.matrixWorld).applyMatrix4(Hi); });
     // (how upright the hips are: lying on your back the plates behind lie flat, they don't fall through the bed)
-    const upright = Math.max(0, Math.min(1, (-down.y - 0.35) / 0.4)), sit = Math.min(...[0, 1].map((i) => { seg.copy(B0[i]).sub(A0[i]).normalize(); return seg.z; })), sits = Math.max(0, Math.min(1, (sit - 0.6) / 0.3));
+    const upright = Math.max(0, Math.min(1, (-down.y - 0.35) / 0.4));
+    // (sat down, or astride an animal: the plates before and beside a thigh lie along it, wherever it points, and those behind are under you. up2: how far each thigh is lifted, 0 to 1)
+    for (let i = 0; i < 2; i++) { seg.copy(B0[i]).sub(A0[i]).normalize(); const u = Math.max(0, Math.min(1, (Math.acos(Math.max(-1, Math.min(1, -seg.y))) - HANG.lifted[0]) / (HANG.lifted[1] - HANG.lifted[0]))); up2[i] = seg.z > -0.2 ? u * u * (3 - 2 * u) : 0; leg2[i].setFromUnitVectors(rest2[i], seg); } const sits = Math.min(up2[0], up2[1]); lap.slerpQuaternions(leg2[0], leg2[1], 0.5);
     for (const p of plates) {
       const lean = Math.atan2(down.dot(p.out), Math.max(0.2, -down.y)); let to = Math.max(-0.03, Math.min(1, lean * HANG.follows * upright)); if (p.back && sits > 0) to = to + (-1.15 - to) * sits;
-      // (a plate lies along the thigh that lifts it, and never goes past it; in your lap as you sit)
-      let up = 0.3; for (let i = 0; i < 2; i++) { seg.copy(B0[i]).sub(A0[i]); up = Math.max(up, Math.atan2(seg.dot(p.out), Math.max(0.02, -seg.y)) + HANG.over); } if (p.lap && sits > 0) to = to + (up - to) * sits;
+      // (a plate lies along the thigh that lifts it, and never goes past it)
+      let up = 0.3; for (let i = 0; i < 2; i++) { seg.copy(B0[i]).sub(A0[i]); up = Math.max(up, Math.atan2(seg.dot(p.out), Math.max(0.02, -seg.y)) + HANG.over); }
       if (now) { p.a = to; p.v = 0; } else for (let t = Math.min(0.1, dt); t > 1e-5; t -= 1 / 90) { const h = Math.min(t, 1 / 90); p.v += (HANG.quick * HANG.quick * (to - p.a) - 2 * HANG.still * HANG.quick * p.v) * h; p.a += p.v * h; }
       let a = p.back && sits > 0.5 ? p.a : clear(p, p.a, up); if (a > p.a) { if (p.v < 0) p.v = 0; if (!now && dt > 0) p.v = Math.min(3, (a - p.a) / dt * 0.25); p.a = a; }
-      p.b.quaternion.setFromAxisAngle(p.side, -p.a);
+      p.b.quaternion.setFromAxisAngle(p.side, -p.a); if (!p.back) { const k = p.lap ? sits : up2[p.leg]; p.b.position.copy(p.at); if (k > 0) { const q = p.lap ? lap : leg2[p.leg]; p.b.quaternion.slerp(q, k); lift(p, q, k); } }
     }
   }
+  // (and as far off the thigh as it hung before it: so much further out than its edge at the belt; those on top lie a little nearer)
+  const lift = (p, q, k) => { const n = w.copy(Math.abs(p.out.x) > 0.75 ? XY[p.out.x > 0 ? 0 : 1] : XY[2]).applyQuaternion(q); let t = 0; for (const i of p.lap ? [0, 1] : [p.leg]) { pt.copy(p.at).sub(A0[i]); const d = pt.dot(n); pt.applyQuaternion(q); t += (pt.dot(n) - d) / (p.lap ? 2 : 1); } p.b.position.addScaledVector(n, Math.max(-0.02, t) * (Math.abs(p.out.x) > 0.75 ? 1 : 0.55) * k); };
   // (how near each of its places is to each leg as he made it, standing straight: nearer than that is a leg pushing at it)
   const near = () => { for (const p of plates) for (const q of p.touch) for (const [i, s] of [[0, 'L'], [1, 'R']]) { const a = pos('UpperLeg' + s), b = pos('LowerLeg' + s).sub(a); pt.copy(p.at).addScaledVector(p.side, q[0]).addScaledVector(p.out, q[2]); pt.y -= q[1]; const t = Math.max(0, Math.min(1.12, w.copy(pt).sub(a).dot(b) / b.lengthSq())); q[3 + i] = Math.min(thick()[i][Math.min(2, Math.floor(t * 3))] + HANG.spare, w.addScaledVector(b, -t).length() - 0.004); } };
   // (the least it has to be turned out from there for none of its places to lie in a leg)
