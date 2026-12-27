@@ -32,7 +32,8 @@ export async function make(G) {
   const L = G.lab, P1 = new THREE.Vector3(), P2 = new THREE.Vector3(), room = (p, way, l) => { if (Math.hypot(p[0] - L.x, p[2] - L.z) > L.r + 3 + l) return l; return walls.reach ? walls.reach(P1.set(...p), P2.set(...way), l) : l; };
   const K = makeStuck({ scene, isle, mesh, reach: room, had: had.stuck, saved: () => G.saved() }); let fine = -1;
   const setting = () => G.scare() || 'friendly', weapon = () => WEAPONS[carry.hand] || null, mount = () => G.of.tame?.mount?.on, hurt = () => G.of.danger?.busy, inside = () => G.indoors(me.pos);
-  const mayAim = () => !!weapon() && setting() !== 'friendly' && carry.S.on && !carry.open && !inside() && !mount() && !hurt() && !gather.job && !gather.bend?.on && !(gather.grip?.busy) && !carry.grip.busy && !gather.more.some((m) => m !== more && m.busy) && !G.craft?.up;
+  // (why you cannot aim just now, in a word for whoever looks for it in the console, `why()`; '' when you can)
+  const whyNot = () => (!weapon() ? 'nothing in hand' : setting() === 'friendly' ? 'friendly' : !carry.S.on || carry.open ? 'the pack' : inside() ? 'indoors' : mount() ? 'riding' : hurt() ? 'hurt' : gather.job || gather.bend?.on || carry.grip.busy ? 'at work' : gather.more.some((m) => m !== more && m.busy) ? 'busy with ' + gather.more.findIndex((m) => m !== more && m.busy) : G.craft?.up ? 'making' : ''), mayAim = () => !whyNot();
   const mine = () => gather.ask.isOpen && T.asking, others = () => gather.ask.isOpen && !T.asking;
   function wield() {
     if (wieldOf === me.c && W) return W; W = makeWield(carry.grip, { ground: (x, z) => isle.heightAt(x, z), on: said }); wieldOf = me.c; arrow = mesh('arrow'); arrow.visible = false; arrow.frustumCulled = false; carry.tools.add(arrow); W.arrow = arrow; return W;
@@ -156,7 +157,7 @@ export async function make(G) {
 
   const sys = {
     ball, get busy() { return more.busy || !!ball.job; }, get aiming() { return !!W && W.k > 0.5 && !!W.way; }, get charge() { return count(carry.inv, 'gauss') ? { left: charge, most: WEAPONS.gauss.charge } : null; }, fill(n = WEAPONS.gauss.charge) { charge = Math.min(WEAPONS.gauss.charge, charge + n); G.saved(); return charge; }, stop() { held = false; thumb = null; frees = 0; }, K, T, sight, get W() { return W; }, row, stab,
-    set(o) { K.set(o); },
+    set(o) { K.set(o); }, why: whyNot,
     // the number keys: the best of each kind of tool you have, and the row of them for a moment
     keys() { if (gather.ask.isOpen || carry.open || !carry.S.on || G.craft?.up) return; const L2 = row(); for (let i = 1; i <= 8; i++) if (input.tap('Digit' + i) | input.tap('Numpad' + i)) { pick(L2[i - 1]); showRow(); } },
     step(dt) {
