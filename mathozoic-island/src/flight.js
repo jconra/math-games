@@ -53,9 +53,15 @@ export function step(F, dt, W) {
 }
 export function angleFor(d, speed, up = 0) { const v2 = speed * speed, k = v2 * v2 - G * (G * d * d + 2 * up * v2); return k < 0 ? null : Math.atan((v2 - Math.sqrt(k)) / (G * d)) * 180 / Math.PI; }
 // what is aimed at: of the animals, the one nearest the middle of the sight (eye, way: where the picture's middle looks), so far to a side of it at most. drop(d): how far above it the sight is meant to stand
-export function aimedAt(animals, eye, way, { cone = 0.075, look = 160, drop = () => 0 } = {}) {
-  let best = null, least = 1; for (const a of animals) {
+// (one behind the lab or a hill is not: seen(a) says so, asked of the nearest first)
+export function aimedAt(animals, eye, way, { cone = 0.075, look = 160, drop = () => 0, seen = null } = {}) {
+  const L = []; for (const a of animals) {
     const S = (a.shape ||= shapeOf(a)), w = sub(S.mid, eye), d = len(w); if (d > look || d < 0.6 || dot(w, way) <= 0) continue; const flat = Math.hypot(w[0], w[2]) || 1e-6, side = Math.atan2(w[0], w[2]) - Math.atan2(way[0], way[2]), h = Math.abs(Math.atan2(Math.sin(side), Math.cos(side))), v = Math.atan2(way[1], Math.hypot(way[0], way[2])) - Math.atan2(w[1], flat), big = (S.thick + a.half * 0.6) / d, tall = S.thick / d, fall = Math.atan2(drop(d), d);
-    const oh = Math.max(0, h - big) / cone, ov = (v > 0 ? Math.max(0, v - tall - fall * 1.4) : Math.max(0, -v - tall)) / cone, q = Math.hypot(oh, ov) + d * 1e-4; if (q < least) { least = q; best = { animal: a, d, mid: S.mid }; }
-  } return best;
+    const oh = Math.max(0, h - big) / cone, ov = (v > 0 ? Math.max(0, v - tall - fall * 1.4) : Math.max(0, -v - tall)) / cone, q = Math.hypot(oh, ov) + d * 1e-4; if (q < 1) L.push({ q, animal: a, d, mid: S.mid });
+  } L.sort((a, b) => a.q - b.q); for (const { q, ...got } of L) if (!seen || seen(got.animal)) return got; return null;
+}
+// what hides an animal from an eye: 'building' (room: how far a way is free, main.js walls.reach) or 'ground' (a hill). Its back is looked for, so that one behind a hump is seen as long as any of it is
+export function hidden(eye, a, { ground, room = null }) {
+  const S = (a.shape ||= shapeOf(a)), to = [S.mid[0], S.mid[1] + S.thick * 0.7, S.mid[2]], way = sub(to, eye), l = len(way) || 1; if (room && room(eye, way.map((v) => v / l), l) < l - 0.3) return 'building';
+  const n = Math.ceil(l / 2.5); for (let i = 1; i < n; i++) { const p = add(eye, way, i / n); if (p[1] < ground(p[0], p[2]) - 0.15) return 'ground'; } return null;
 }
