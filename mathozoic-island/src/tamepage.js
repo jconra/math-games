@@ -103,7 +103,7 @@ export function makeAnimalsPage(G, { S, order, acts = [] }) {
   root.visible = false;
   return {
     get open() { return open; }, get busy() { return open; }, show, panel: P, get chosen() { return chosen; }, find,
-    keys() { if (!open) return; if (input.tap('Escape') | input.tap('KeyI') | input.tap('Tab')) { if (naming) { finish(false); naming = false; P.dirty = true; } else show(false); } },
+    keys() { if (!open) return; if (input.tap('Escape') | input.tap('KeyI') | input.tap('Tab')) { if (naming) { finish(false); naming = false; P.dirty = true; } else show(false); } else if (!naming && input.tap('KeyM')) { show(false); input.press('KeyM'); /* (the map in its place, not over it) */ } },
     step(dt) {
       if (!root.visible) return; if (open && !G.may()) show(false); if (!P.group.visible && !open) { root.visible = false; cone.set(W3, P); return; } layout(); if (open && (look -= dt) <= 0) { look = 0.3; read(); if (!fig) pickFigure(); }
       const D = 1.15, s1 = fit(camera, D, tall ? P.w + 20 : 250 + 372 + 262 + 40, tall ? P.h + 40 : 480, ...(tall ? [0.93, 0.8] : [0.8, 0.74])); camera.getWorldDirection(F3); W3.copy(camera.position).addScaledVector(F3, D); W3.y += 0.006 * Math.sin(A.t * 1.3) - (tall ? 0 : 0.012); let s = s1; if (low) { W3.y += 0.012 - 0.003 * Math.sin(A.t * 1.3); s = hang(W3, camera, D, low, A.H); } const k = fresh ? 1 : 1 - Math.exp(-dt * 13); root.position.lerp(W3, k); root.quaternion.slerp(camera.quaternion, k); root.scale.setScalar(s); P.group.scale.setScalar(1); fresh = false;

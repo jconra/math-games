@@ -16,6 +16,12 @@ test('a sign near any edge comes in whole, and one as low as the map stands besi
   }
   EDGE.left = EDGE.right = null;
 });
+// (by thumb, upright, 2026-12-27: "Tap | Take the stone", the first sign of the game, was wider than the room between the small map and the screen's left edge, and the T of "Tap" was cut off)
+test('a sign wider than the room beside the map is drawn a little smaller there, whole, clear of the map, and not by a jump; higher up it has its whole size', o, async () => {
+  const { THREE } = await world({}), { keepIn, EDGE } = await ask('labs/holo-ui/holo.js'), W = 412, H = 915, cam = new THREE.PerspectiveCamera(66, W / H, 0.05, 500); cam.updateMatrixWorld(); const t = Math.tan(cam.fov * Math.PI / 360), d = 5, s = 2 * d * t / H, wide = 134, top = 650; EDGE.left = EDGE.top = null; EDGE.right = [wide, top / H]; EDGE.tall = H;
+  let was = null; for (let y = top - 160; y < H - 60; y += 1) { const P = { w: 280, h: 40, group: { position: new THREE.Vector3((200 / W * 2 - 1) * d * t * W / H, (1 - y / H * 2) * d * t, -d) } }, k = keepIn(P, cam, s), X = (P.group.position.x / (d * t * W / H) + 1) / 2 * W, half = 140 * k;
+    assert.ok(k >= 0.72 && k <= 1); assert.ok(X - half > 7, `at ${y} cut off at the left: ${(X - half).toFixed(0)}`); if (y - 20 * k > top) assert.ok(X + half < W - wide + 1, `at ${y} under the map: ${(X + half).toFixed(0)}`); if (y < top - 140) assert.equal(k, 1); if (was != null) assert.ok(Math.abs(k - was) < 0.03, 'a jump at ' + y); was = k; } assert.ok(was < 0.97); EDGE.right = null; EDGE.tall = 0;
+});
 test('the game says where its map is, on both sides', () => { const m = readFileSync(new URL('../src/map.js', import.meta.url), 'utf8'); assert.match(m, /EDGE\.left = EDGE\.right = null; EDGE\[side === 'left' \? 'left' : 'right'\] = \[/); });
 test('while the storage bar is up a name that would lie under it hangs below it, and comes down as softly as the bar comes', o, async () => {
   const { THREE } = await world({}), { keepIn, EDGE } = await ask('labs/holo-ui/holo.js'), W = 915, H = 412, cam = new THREE.PerspectiveCamera(66, W / H, 0.05, 500); cam.updateMatrixWorld(); const t = Math.tan(cam.fov * Math.PI / 360), d = 5, s = 2 * d * t / H;

@@ -16,6 +16,13 @@ test('the answer comes the next morning, not in the same hour and not in the nig
   assert.equal(stepOf({ ...S, read: true }, { day: 3, hour: 9 }), 'job', 'read once, it is never waited for again'); assert.equal(stepOf({ ...S, read: true, job: JOBS.length }, { day: 9, hour: 9 }), 'free');
 });
 
+// (a child's game played through, 2026-12-27: on Friendly "Listen again in the morning", and no morning came: the sun never sets there and the bed is not offered)
+test('where it is always day the answer comes the same day, after a while, and nobody is told to wait for a morning', () => {
+  const S = tidy({ sent: { id: 'ok', text: 'WE ARE OK', day: 3, hour: 22.4 } }), at = (day, hour) => stepOf(S, { day, hour, light: true }), page = (light) => contentOf({ page: 'main', step: 'waiting', light, have: 20, sent: S.sent.text, letters: [] }).lines.join(' ');
+  assert.equal(at(3, 23), 'waiting'); assert.equal(at(4, 1), 'waiting'); assert.equal(at(4, 2.5), 'calling'); assert.ok(HOME.answers.light * 75 <= 360, 'minutes of play, not half an hour'); assert.doesNotMatch(page(true), /morning|night|tomorrow/); assert.match(page(false), /morning/);
+  assert.equal(stepOf(tidy({ sent: { id: 'ok', text: 'WE ARE OK', day: 3 } }), { day: 3, hour: 9, light: true }), 'calling', 'one sent before the hour was kept');
+});
+
 test('a message of one\'s own is letters the light can write, and not too long', () => {
   assert.equal(cleanWords('hello mom'), 'HELLO MOM'); assert.equal(cleanWords('  Grüße, José'), 'GRUE, JOSE'.replace('GRUE', cleanWords('Grüße')) ); assert.ok(cleanWords('x'.repeat(80)).length <= HOME.longest); for (const c of cleanWords('We found 3 eggs! <b>&\u{1F995}')) assert.ok(has(c), c); assert.equal(cleanWords('\u{1F995}'), '');
   for (const r of [...READY.map((q) => q.text), ...JOBS.map((j) => j.word)]) { assert.equal(cleanWords(r), r); }
@@ -84,7 +91,7 @@ test('a phone turned at the desk: only what is up is drawn again, and nothing ov
 
 test('a page shut in the middle of it loses nothing: the picture, each thing they sent, the message, the name board', () => {
   const S = tidy({ sent: { id: 'ok', text: 'WE ARE OK', day: 2 }, read: true, job: 0, gifts: [] }); assert.deepEqual(S.gifts, ['photo']); assert.deepEqual(sentTo({ read: false, job: 0, gifts: [] }), []); assert.deepEqual(sentTo({ read: true, job: 5, gifts: ['ball'] }).sort(), ['photo', ...JOBS.map((j) => j.gift)].sort());
-  const src = readFileSync(new URL('../src/home.js', import.meta.url), 'utf8'), say = src.slice(src.indexOf('const say = '), src.indexOf('function named')), read = src.slice(src.indexOf('read = () => slides('), src.indexOf('again = (id)')), rise = src.slice(src.indexOf('function rise()'), src.indexOf('function page('));
+  const src = readFileSync(new URL('../src/home.js', import.meta.url), 'utf8'), say = src.slice(src.indexOf('const say = '), src.indexOf('function named')), read = src.slice(src.indexOf('read = () => {'), src.indexOf('again = (id)')), rise = src.slice(src.indexOf('function rise()'), src.indexOf('function page('));
   assert.ok(say.indexOf('send(id, text)') < say.indexOf('crack('), 'the message is written down before it flies'); assert.ok(read.indexOf('sentTo(S)') > 0 && read.indexOf('sentTo(S)') < read.indexOf('G.saved()'), 'the picture is written down with the answer read'); assert.match(rise, /S\.stays && !jobs\.gifts\.made\.board/);
 });
 

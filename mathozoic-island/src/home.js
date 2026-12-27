@@ -24,7 +24,7 @@ import { SCREEN } from '../../labs/wormhole/onpeople.js?v=7';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 export async function make(G) {
-  const { scene, camera, canvas, input, me, partner, people, view, ways, walls, carry, gather, sounds, building: lab, address, floor } = G, H = HOME, P3 = G.worldOf, touch = () => !!input.touch, upright = () => innerWidth < innerHeight, day = () => ({ day: carry.needs.day, hour: G.isle.hour });
+  const { scene, camera, canvas, input, me, partner, people, view, ways, walls, carry, gather, sounds, building: lab, address, floor } = G, H = HOME, P3 = G.worldOf, touch = () => !!input.touch, upright = () => innerWidth < innerHeight, day = () => ({ day: carry.needs.day, hour: G.isle.hour, light: G.scare?.() === 'friendly' /* (always day) */ });
   const S = tidy(G.had), front = new THREE.Scene(), world = new THREE.Group(); world.name = 'the way home'; scene.add(world);
   // ── the power ──
   const given = address.has('power') ? Math.max(0, Math.round(+address.get('power') || 0)) : null, made = () => (G.of.power ? Math.floor(G.of.power.made()) : given || 0);
@@ -65,7 +65,7 @@ export async function make(G) {
   // ── what is going on ── J: { kind: 'page' | 'slides' | 'crack' | ... }, or null: you are your own
   let J = null, typing = null, quiet = 0; const fill = (t) => String(t).replace(/\{(\w+)\}/g, (_, k) => ({ me: people.two.me.name, mate: people.name, base: S.name || 'New Lab', way: H.power.way })[k] ?? ''), older = () => !gather.math || G.grade() >= 20;
   const step = () => stepOf(S, day()), letters = () => [{ id: 'first', text: 'The first answer' }, ...JOBS.slice(0, S.job).map((j) => ({ id: j.id, text: j.ask.big.replace(/[?,].*$/, '') })), ...(S.stays ? [{ id: 'stays', text: 'You are staying' }] : [])];
-  const state = () => ({ page: J?.page || 'main', step: step(), have: made(), job: JOBS[S.job]?.id, does: jobs.does(), ready: !!jobs.done(), sent: S.sent?.text, wayOpen: S.way, name: S.name, typed: typing, letters: letters() });
+  const state = () => ({ page: J?.page || 'main', step: step(), light: day().light, have: made(), job: JOBS[S.job]?.id, does: jobs.does(), ready: !!jobs.done(), sent: S.sent?.text, wayOpen: S.way, name: S.name, typed: typing, letters: letters() });
   const showPage = () => { over().show(contentOf(state())); }, showSlide = () => { const s = J.list[J.i]; over().paint({ slide: s, nr: J.i + 1, of: J.list.length, old: older(), words: fill, picture: s.picture || null }); face?.show(!!s.face); };
   function sit(kind, more = {}) { over(); const was = J; J = { kind, t: 0, ...more }; if (!was) { view.yaw = faces; cam.on = true; canvas.style.cursor = ''; } return J; }
   function rise() { if (J?.kind === 'ask') gather.ask.shut(); J = null; typing = null; box?.blur(); desks?.hide(); face?.show(false); cam.on = false; canvas.style.cursor = ''; if (S.stays && !jobs.gifts.made.board) jobs.gifts.board(true); G.saved(); }
@@ -96,7 +96,7 @@ export async function make(G) {
     room.wash(Math.max(0.85 * blink(C.climb + C.over), blink(full))); if (g > C.over && !J.out) { J.out = true; const p = room.pose(); cam.to = { pos: p.pos, look: p.look, what: 'way' }; cam.fresh = true; room.sees('isle'); } if (g > C.over + 0.7 && !J.shot) { J.shot = true; room.outside(); } if (t > full && !J.back) { J.back = true; look('page', new THREE.Vector3(gap.x, eyeAt.y + 0.9, gap.z)); cam.fresh = true; J.t = full; room.sees('home'); }
     if (t > full + 1.7) { lab.crack(null); room.wash(0); room.open(true); G.of.power?.want?.('home', false); G.saved(); page('way'); }          // (opening it takes the power; that it stays open takes none)
   }
-  function send(id, text) { S.sent = { id, text, day: carry.needs.day }; S.read = false; G.saved(); }
+  function send(id, text) { S.sent = { id, text, day: carry.needs.day, hour: G.isle.hour }; S.read = false; G.saved(); }
 
   // a small message with what they asked for: it goes, their thanks come, with something in a parcel; then the next thing they ask for
   function reply() {
@@ -114,7 +114,7 @@ export async function make(G) {
   const say = (id, text) => question(sumFor(H.power.message, 'The message', 'Send the message'), () => { send(id, text); crack({ words: text, then: () => { page(); quiet = 2.6; } }); });
   // staying: the lab gets its name, and a board with it by the way in. (It can have another name later: only the board is new then)
   function named(t) { const first = !S.stays; S.name = t; S.stays = true; G.saved(); const put = () => { jobs.gifts.board(true); page('main'); }; first ? slides(STAYING, () => crack({ words: null, gift: 'board', then: put })) : put(); }
-  const answer = () => ANSWER.map((s) => (s.also ? ALSO[S.sent?.id] || ALSO.own : s)), read = () => slides([...answer(), { ...JOBS[0].ask, face: true }], () => { S.read = true; S.gifts = sentTo(S); G.saved(); crack({ words: null, gift: 'photo', then: () => { jobs.give('photo', true); slides([{ big: GIFTS.photo.name, lines: [GIFTS.photo.does], picture: jobs.gifts.photo }], () => page()); } }); }), again = (id) => { const j = JOBS.find((q) => q.id === id), list = id === 'first' ? answer() : id === 'stays' ? STAYING : j ? [j.ask, j.thanks] : null; if (list) slides(list.map((s) => ({ ...s, face: true })), () => page('letters')); };
+  const answer = () => ANSWER.map((s) => (s.also ? ALSO[S.sent?.id] || ALSO.own : s)), read = () => { jobs.gifts.ahead(() => { if (J?.kind === 'slides' && J.list[J.i].picture) showSlide(); }); slides([...answer(), { ...JOBS[0].ask, face: true }], () => { S.read = true; S.gifts = sentTo(S); G.saved(); crack({ words: null, gift: 'photo', then: () => { jobs.give('photo', true); slides([{ big: GIFTS.photo.name, lines: [GIFTS.photo.does], picture: jobs.gifts.photo }], () => page()); } }); }); }, again = (id) => { const j = JOBS.find((q) => q.id === id), list = id === 'first' ? answer() : id === 'stays' ? STAYING : j ? [j.ask, j.thanks] : null; if (list) slides(list.map((s) => ({ ...s, face: true })), () => page('letters')); };
   function use(t) {
     if (t.job || t.gift) return jobs.use(t);          // (what they asked for, out on the island, and what they sent)
     if (t.kind === 'home door') { S.door = true; lab.openDoor('machine', true); sounds.play('pushed', { at: V.copy(doorAt).setY(doorAt.y + 1.1).clone() }); G.saved(); return; }

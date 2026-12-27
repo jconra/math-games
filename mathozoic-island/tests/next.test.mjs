@@ -1,15 +1,15 @@
 // What comes next (src/next.js): one plain list from empty hands to the message home, and how often it is said, and by whom.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { next, first, STEPS, URGENT, makeHints } from '../src/next.js?v=4'; import { ORDERS, rankOf } from '../src/rules_orders.js?v=6'; import { RULES } from '../src/rules.js?v=12'; import { LINE_NAMES } from '../src/sounds.js?v=18';
-const rand = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647), start = { axe: false, pick: false, parts: false, wood: 0, crate: false, bench: false, smelter: false, planned: false, fence: 0, ring: false, ore: 0, iron: 0, copper: 0, power: 0, radio: false, message: false, fabricator: false, drink: 90, food: 90, berries: 0, hour: 9, dark: false, far: 5 };
-test('from nothing to the message home: each step done brings the one after it, in order, and at the end there is nothing left to say', () => {
-  const does = { parts: { parts: true }, axe: { axe: true }, wood: { wood: 12 }, crate: { crate: true }, plan: { planned: true }, fence: { fence: 1, ring: true }, bench: { bench: true }, pick: { pick: true }, smelter: { smelter: true }, ore: { iron: 4 }, power: { power: 1 }, fabricator: { power: 4 }, radio: { radio: true }, message: { message: true } };
+const rand = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647), start = { axe: false, pick: false, parts: false, wood: 0, crate: false, bench: false, smelter: false, planned: false, fence: 0, ring: false, ore: 0, iron: 0, copper: 0, power: 0, radio: false, message: false, fabricator: false, friends: 0, incubator: false, egg: false, way: false, drink: 90, food: 90, berries: 0, hour: 9, dark: false, far: 5 };
+test('from nothing to the message home, and on to the way home: each step done brings the one after it, in order, and at the end there is nothing left to say', () => {
+  const does = { parts: { parts: true }, axe: { axe: true }, wood: { wood: 12 }, crate: { crate: true }, plan: { planned: true }, fence: { fence: 1, ring: true }, bench: { bench: true }, pick: { pick: true }, friend: { friends: 1 }, smelter: { smelter: true }, ore: { ore: 2 }, power: { power: 1 }, fabricator: { power: 4 }, radio: { radio: true }, message: { message: true }, iron: { iron: 8 }, incubator: { incubator: true }, egg: { egg: true }, way: { way: true } };
   let f = { ...start }; const seen = []; for (let i = 0; i < 40; i++) { const s = next(f); if (!s) break; assert.ok(!seen.includes(s.id), 'twice: ' + s.id); seen.push(s.id); f = { ...f, ...does[s.id] }; } assert.deepEqual(seen, STEPS.map((s) => s.id)); assert.equal(next(f), null);
 });
 test('what cannot wait comes first: thirst, hunger, the dark far from home, dusk with no fence', () => {
   assert.equal(next({ ...start, drink: 20 }).id, 'water'); assert.equal(next({ ...start, food: 20 }).id, 'food'); assert.equal(next({ ...start, food: 20, berries: 3 }).id, 'eat'); assert.equal(next({ ...start, dark: true, far: 200 }).id, 'home'); assert.equal(next({ ...start, axe: true, hour: 18 }).id, 'dusk'); assert.notEqual(next({ ...start, axe: true, hour: 18, fence: 1, ring: true }).id, 'dusk');
 });
-const powered = { ...start, axe: true, wood: 12, crate: true, bench: true, pick: true, smelter: true, ore: 3, iron: 2, power: 4 };
+const powered = { ...start, axe: true, wood: 12, crate: true, bench: true, pick: true, friends: 1, smelter: true, ore: 3, iron: 2, power: 4 };
 test('where nothing hunts nobody asks for a fence; elsewhere after the first power, for a whole ring is half an hour of work; and at dusk, once there is wood for some of it', () => {
   assert.equal(next({ ...powered, friendly: true, power: 1 }).id, 'fabricator'); assert.equal(next(powered).id, 'plan'); assert.equal(next({ ...start, axe: true, crate: true }).id, 'bench');
   const dusk = URGENT.find((s) => s.id === 'dusk'), said = (f) => dusk.lines.filter((l) => !l[2] || l[2](f)).map((l) => l[0]); assert.deepEqual(said({ ...start, axe: true, hour: 18, wood: 2 }), ['its getting dark']); assert.equal(said({ ...start, axe: true, hour: 18, wood: 12 }).length, 2);
@@ -34,7 +34,7 @@ test('the very first steps are told by anybody, one below you too, and soon; wit
   assert.equal(first({ ...start, drink: 5 }).id, 'parts'); assert.equal(first({ ...start, axe: true }), null);
 });
 test('no tree near that your axe goes through: wood is not proposed; nor ore with no pick on you', () => {
-  const says = (f) => { const H = makeHints({ R: ORDERS.hints, rand: rand(4) }), out = new Set(); for (let t = 0; t < 1200; t += 0.1) { const h = H.step(0.1, () => f, { above: 1 }); if (h) out.add(h.id); } return [...out]; }, wood = { ...start, axe: true }, ore = { ...wood, wood: 9, crate: true, planned: true, ring: true, fence: 1, bench: true, pick: true, smelter: true };
+  const says = (f) => { const H = makeHints({ R: ORDERS.hints, rand: rand(4) }), out = new Set(); for (let t = 0; t < 1200; t += 0.1) { const h = H.step(0.1, () => f, { above: 1 }); if (h) out.add(h.id); } return [...out]; }, wood = { ...start, axe: true }, ore = { ...wood, wood: 9, crate: true, planned: true, ring: true, fence: 1, bench: true, pick: true, friends: 1, smelter: true };
   assert.deepEqual(says({ ...wood, trees: false }), []); assert.deepEqual(says({ ...wood, trees: true }), ['wood']); assert.equal(next(ore).id, 'ore'); assert.deepEqual(says({ ...ore, digs: false }), ['power']); assert.deepEqual(says({ ...ore, digs: true }), ['ore', 'power']);
 });
 // (a first evening, 2026-12-27: from dusk to the raptors at the lab all that was said was "Let's gather wood", in the dark, and nobody ever said that the night can be slept through)
@@ -51,6 +51,14 @@ test('after dark they say that it is time to sleep: soon, no more than twice a n
 test('what is said of a fence that is not done is what it wants: wood, stones or iron; and with all of it in the pack, to go on', () => {
   const f = { ...powered, planned: true, fence: 0.3 }, says = (lacks) => { const H = makeHints({ R: ORDERS.hints, rand: rand(8) }), out = new Set(); for (let t = 0; t < 2400; t += 0.1) { const h = H.step(0.1, () => ({ ...f, lacks }), { above: 1 }); if (h?.id === 'fence') out.add(h.line); } return [...out]; };
   assert.deepEqual(says('wood'), ['we need more wood']); assert.deepEqual(says('stone'), ['we need more stone']); assert.deepEqual(says('iron'), ['we need more ore']); assert.deepEqual(says(null), ['lets build']);
+});
+
+test('with the message sent they do not fall silent: iron, the incubator, a nest, the way home, turn about and seldom; nobody is sent for iron without a pick, nor to a nest in the dark; and an animal to feed is spoken of early', () => {
+  const run = (f, secs = 7200) => { const H = makeHints({ R: ORDERS.hints, rand: rand(17) }), out = []; for (let t = 0; t < secs; t += 0.1) { const h = H.step(0.1, () => f, { above: 1 }); if (h) out.push([t, h.id, h.go]); } return out; }, ids = (L) => [...new Set(L.map((h) => h[1]))];
+  const sent = { ...powered, iron: 0, ring: true, planned: true, fence: 1, radio: true, message: true, digs: true, hour: 10 }, a = run(sent); assert.deepEqual(ids(a), ['iron', 'incubator', 'way']); assert.ok(a.length >= 8 && a.length <= 24, a.length + ' in two hours'); for (let i = 1; i < a.length; i++) assert.ok(a[i][0] - a[i - 1][0] > 120); assert.ok(a.slice(6).some((h) => h[1] === 'iron'), 'and round again');
+  assert.deepEqual(ids(run({ ...sent, digs: false })), ['incubator', 'way']); assert.deepEqual(ids(run({ ...sent, incubator: true })), ['egg', 'way']); assert.ok(run({ ...sent, incubator: true }).some((h) => h[2] === 'nest')); assert.ok(!ids(run({ ...sent, incubator: true, dark: true, hour: 22 })).includes('egg'));
+  assert.deepEqual(run({ ...sent, incubator: true, egg: true, way: true }), [], 'all of it done: nothing left to say');
+  const early = { ...start, axe: true, wood: 9, crate: true, bench: true, pick: true, digs: true, hour: 10 }, words = (f) => { const H = makeHints({ R: ORDERS.hints, rand: rand(5) }); for (let t = 0; t < 400; t += 0.1) { const h = H.step(0.1, () => f, { above: 1 }); if (h) return h.line; } return null; }; assert.equal(next(early).id, 'friend'); assert.equal(words(early), 'lets pick berries'); assert.equal(words({ ...early, berries: 9 }), 'lets feed the dinosaurs'); assert.equal(next({ ...early, friends: 1 }).id, 'smelter');
 });
 
 // (whole games played through, 2026-12-27: one followed every word and built a ring of 195 logs from the fifth minute to the thirty-fifth, before a pick or a smelter; one went their own way and heard "Let's build a fence" again and again)

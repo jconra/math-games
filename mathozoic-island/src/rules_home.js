@@ -16,8 +16,8 @@ export const HOME = {
   glow: { k: 2.6, call: 1.4, at: [0.12, 0, 1.3] },
   // the machine room's own door, on the side away from the control room
   door: { at: [0, -6], reach: 2.2, open: 0.5 },
-  // an answer comes the next morning, from this hour on
-  answers: { days: 1, from: 6 },
+  // an answer comes the next morning, from this hour on; where it is always day (Friendly: no evening is seen and nobody sleeps) after so many of the island's hours, 75 seconds each
+  answers: { days: 1, from: 6, light: 4 },
   // THE CRACK, seconds: the light climbs; the tear opens; the letters go in, one after another; it holds; it snaps shut; the light sinks. most: how far the machine is charged (1 is the
   // experiment itself, and its flash: never again). tear: how high it is, metres (as wide as a hand); gift: something small comes back out of it
   crack: { climb: 4.2, opens: 0.55, first: 0.5, letter: 0.13, flies: 1.25, holds: 0.7, snap: 0.22, sinks: 1.6, most: 0.56, tear: 0.44, gift: 2.2 },

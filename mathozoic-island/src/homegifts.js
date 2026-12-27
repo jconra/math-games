@@ -21,12 +21,14 @@ export function makeGifts({ G, S, world }) {
   const rising = []; const rise = (g, tall, fresh) => { if (!fresh) return; rising.push({ g, y: g.position.y, tall, t: 0 }); g.position.y -= tall; };
   const wood = () => std({ color: '#6b523a', roughness: 0.95 }), post = (key, x, z, r, h) => walls.add(key, { solid: [new THREE.CylinderGeometry(r, r, h, 8).translate(x, floor(x, z) + h / 2, z)], up: [], when: () => building.S.after });
 
+  // (whose faces are in it: fetched while the slides are read, so that the picture is whole when it is first shown)
+  let all = null, printed = null; const faces = () => (all ||= new Promise((yes, no) => { const im = new Image(); im.onload = () => yes(im); im.onerror = () => { all = null; no(new Error('the picture of them all')); }; im.src = new URL('../assets/who/all.webp', import.meta.url).href; }));
   const make = {
     // ── the picture of them all ── in a frame, on the desk
     photo() {
       const g = new THREE.Group(), D = HOME.desk, sn = Math.sin(D.turn), cs = Math.cos(D.turn), [o, r] = R.photo.at; const face = canvas(360, 240, (c, w, h) => { c.fillStyle = '#c9d6e2'; c.fillRect(0, 0, w, h); const q = c.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#dfe8f0'); q.addColorStop(1, '#8ea2b4'); c.fillStyle = q; c.fillRect(0, 0, w, h); });
       const pic = std({ map: face, roughness: 0.35 }); put(g, new THREE.BoxGeometry(0.27, 0.19, 0.014), std({ color: '#54606c', metalness: 0.5, roughness: 0.4 })); put(g, new THREE.PlaneGeometry(0.246, 0.164), pic, 0, 0, 0.0075); for (const m of g.children) m.castShadow = m.receiveShadow = false;
-      const im = new Image(); im.onload = () => { const c = face.image.getContext('2d'); who(im).forEach(([sx, sy, sw, sh], i) => { const back = i % 2, w = back ? 92 : 104, h = w * sh / sw; c.drawImage(im, sx, sy, sw, sh, 180 + (i - 2) * 64 - w / 2, back ? 66 : 92, w, h); }); face.needsUpdate = true; }; im.src = new URL('../assets/who/all.webp', import.meta.url).href;
+      faces().then((im) => { const c = face.image.getContext('2d'); who(im).forEach(([sx, sy, sw, sh], i) => { const back = i % 2, w = back ? 92 : 104, h = w * sh / sw; c.drawImage(im, sx, sy, sw, sh, 180 + (i - 2) * 64 - w / 2, back ? 66 : 92, w, h); }); face.needsUpdate = true; printed?.(); }, () => {});
       g.position.copy(G.worldOf([D.at[0] + sn * o + cs * r, R.photo.at[2], D.at[1] + cs * o - sn * r])); g.rotation.set(-0.16, building.heading(D.turn + R.photo.turn), 0, 'YXZ'); makeShade({ root: g }, building.lit).set({ share: 0, dark: 1 }, { env: 0.5, secs: 0 }); pic.emissive = new THREE.Color(0.16, 0.16, 0.16); pic.emissiveMap = face; world.add(g); here.photo = { g, pic: face.image }; return g;
     },
     // ── paint ── over the wood of every fence there is and will be, brushed on: the bark shows through a little (fencework.js's own material, asked for softly: without it nothing happens)
@@ -78,7 +80,7 @@ export function makeGifts({ G, S, world }) {
   function flutter(dt) { if (!leaf?.visible) return; const u = leaf.userData; u.t += dt; const k = clamp(u.t / 2.4), hx = me.pos.x, hz = me.pos.z, a = Math.atan2(u.x - hx, u.z - hz); leaf.position.set(hx + Math.sin(a) * 0.55 + Math.sin(u.t * 3.1) * 0.35 * (1 - k), u.y + 1.25 + (1 - k) * 4.2, hz + Math.cos(a) * 0.55 + Math.cos(u.t * 2.6) * 0.3 * (1 - k)); leaf.rotation.set(0.6 + Math.sin(u.t * 4) * 0.8 * (1 - k), u.t * 1.7, Math.cos(u.t * 3.3) * 0.7 * (1 - k)); leaf.scale.setScalar(u.t > 2.8 ? Math.max(0.001, 1 - (u.t - 2.8) * 3) : 1); if (u.t > 3.2) leaf.visible = false; }
 
   return {
-    made: here, get photo() { return here.photo?.pic || null; }, get ball() { return here.ball; }, leaf: fall,
+    made: here, get photo() { return here.photo?.pic || null; }, /* (fetched ahead; and told when it is drawn) */ ahead(fn) { printed = fn; faces().catch(() => {}); }, get ball() { return here.ball; }, leaf: fall,
     stand(gift, fresh) { if (here[gift] || !make[gift]) return; here[gift] = true; try { const g = make[gift](fresh); if (here[gift] === true) here[gift] = { g }; } catch (e) { console.error(e); } },
     here(p, out, owner) { const b = here.bell; if (!b?.at || Math.hypot(p.x - b.at.x, p.z - b.at.z) > 2) return false; out.push({ kind: 'home gift', id: 'bell', gift: 'bell', x: b.at.x, z: b.at.z, r: 0.45, reach: 1.3, last: 0.1, use: true, by: owner }); return true; },
     sign(t, s) { s.text = 'Ring the bell'; s.at = W.copy(here.bell.at).setY(here.bell.at.y + 0.75).clone(); return s; },
