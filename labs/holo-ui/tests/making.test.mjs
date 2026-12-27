@@ -9,7 +9,7 @@ import { seeded, workOf } from '../../../mathwood-valley/src/math/longwork.js';
 import { PLACES } from '../../../mathwood-valley/src/levels/places.js';
 globalThis.Path2D = class { constructor() { this.p = []; } moveTo(x, y) { this.p.push([x, y]); } lineTo(x, y) { this.p.push([x, y]); } };
 const { LADDER, STEPS, recipe, all, fits, build, make } = await import('../making.js?v=9');
-await import('../makepics.js?v=7');
+await import('../makepics.js?v=8');
 const { drawPic, heightOf, isWide, flow } = await import('../askpics.js?v=4');
 
 // ── what a thing is made of ──
