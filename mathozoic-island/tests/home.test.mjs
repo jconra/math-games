@@ -1,6 +1,6 @@
 // THE WAY HOME, its plain half: how far the story has come, what the desk says, what is asked, what is counted. Nothing here has a page.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { sideOf, tidy, stepOf, cleanWords, contentOf, herdOf, tallest, treeSize, welcome, through } from '../src/homeplain.js'; import { HOME } from '../src/rules_home.js'; import { LAB } from '../src/rules_things.js';
+import { sideOf, sentTo, drawnAgain, lets, tidy, stepOf, cleanWords, contentOf, herdOf, tallest, treeSize, welcome, through } from '../src/homeplain.js'; import { HOME } from '../src/rules_home.js'; import { LAB } from '../src/rules_things.js';
 import * as SUM from '../src/homesum.js'; import { READY, ANSWER, ALSO, JOBS, GIFTS, LAST, WELCOME, NAMES, STAYING } from '../src/letters.js'; import { has } from '../../labs/holo-ui/type.js'; import { ITEMS } from '../../labs/holo-ui/logic.js?v=7';
 const G = [0, 1, 2, 3, 4, 5].map((g) => g * 10), rnd = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
@@ -8,7 +8,7 @@ test('the power each thing takes is the rules of the things\' own', () => { asse
 
 test('a save made of anything at all can be gone on with', () => {
   for (const bad of [null, undefined, 7, 'x', [], { sent: 'yes', job: 'many', gifts: 'all', name: 5 }, { sent: {}, job: 99, read: true }, { job: 3, read: true }]) { const S = tidy(bad); assert.ok(S.job >= 0 && S.job <= JOBS.length); assert.ok(Array.isArray(S.gifts)); assert.equal(typeof S.name, 'string'); }
-  assert.equal(tidy({ job: 3, read: true }).job, 0, 'nobody has asked for anything while nothing was sent'); const S = tidy({ sent: { id: 'ok', text: 'WE ARE OK', day: 4 }, read: true, job: 2, way: true, name: 'Fern Base', stays: true, gifts: ['paint', 3] }), T = tidy(JSON.parse(JSON.stringify(S))); assert.deepEqual(T, S); assert.deepEqual(S.gifts, ['paint']);
+  assert.equal(tidy({ job: 3, read: true }).job, 0, 'nobody has asked for anything while nothing was sent'); const S = tidy({ sent: { id: 'ok', text: 'WE ARE OK', day: 4 }, read: true, job: 2, way: true, name: 'Fern Base', stays: true, gifts: ['paint', 3] }), T = tidy(JSON.parse(JSON.stringify(S))); assert.deepEqual(T, S); assert.deepEqual([...S.gifts].sort(), ['ball', 'paint', 'photo'], 'what home has sent by now is there, the picture that was lost with a page shut too');
 });
 
 test('the answer comes the next morning, not in the same hour and not in the night', () => {
@@ -75,4 +75,32 @@ test('what home asks for and what it sent is used where it is: only the desk ope
   const src = readFileSync(new URL('../src/home.js', import.meta.url), 'utf8'), use = src.slice(src.indexOf('  function use(t) {'), src.indexOf('// ── words of your own ──')), first = use.split('\n')[1]; assert.match(first, /t\.job \|\| t\.gift\) return jobs\.use\(t\)/); assert.ok(use.indexOf('jobs.use(t)') < use.indexOf('page()'), 'before anything of the desk');
   // (and every kind of thing the jobs and the gifts put before you says which of the two it is)
   for (const f of ['homejobs.js', 'homegifts.js']) for (const m of readFileSync(new URL('../src/' + f, import.meta.url), 'utf8').matchAll(/out\.push\(\{([^}]*)\}/g)) assert.match(m[1], /\b(job|gift): /, f);
+});
+
+test('a phone turned at the desk: only what is up is drawn again, and nothing over a question or while the machine runs', () => {
+  assert.deepEqual(['slides', 'page', 'ask', 'crack', 'way', undefined].map(drawnAgain), ['slide', 'page', null, null, null, null]);
+  const src = readFileSync(new URL('../src/home.js', import.meta.url), 'utf8'), over = src.slice(src.indexOf('const over = () =>'), src.indexOf('let face = null')); assert.match(over, /drawnAgain\(J\?\.kind\)/); assert.ok(!/was\.(slide|content)/.test(over), 'by what is up, not by what the last page still remembers');
+});
+
+test('a page shut in the middle of it loses nothing: the picture, each thing they sent, the message, the name board', () => {
+  const S = tidy({ sent: { id: 'ok', text: 'WE ARE OK', day: 2 }, read: true, job: 0, gifts: [] }); assert.deepEqual(S.gifts, ['photo']); assert.deepEqual(sentTo({ read: false, job: 0, gifts: [] }), []); assert.deepEqual(sentTo({ read: true, job: 5, gifts: ['ball'] }).sort(), ['photo', ...JOBS.map((j) => j.gift)].sort());
+  const src = readFileSync(new URL('../src/home.js', import.meta.url), 'utf8'), say = src.slice(src.indexOf('const say = '), src.indexOf('function named')), read = src.slice(src.indexOf('read = () => slides('), src.indexOf('again = (id)')), rise = src.slice(src.indexOf('function rise()'), src.indexOf('function page('));
+  assert.ok(say.indexOf('send(id, text)') < say.indexOf('crack('), 'the message is written down before it flies'); assert.ok(read.indexOf('sentTo(S)') > 0 && read.indexOf('sentTo(S)') < read.indexOf('G.saved()'), 'the picture is written down with the answer read'); assert.match(rise, /S\.stays && !jobs\.gifts\.made\.board/);
+});
+
+test('the machine that ran as the page was shut does not go on taking power', async () => {
+  const { makeBudget } = await import('../src/powersum.js'), run = () => { const B = makeBudget(); B.makes('w', { kind: 'wheel', name: 'Wheel', makes: 22 }); B.uses('lamps', { name: 'Lab lights', uses: 1 }); B.uses('message', { name: 'A message', uses: 20 }); return B; }, A = run(); A.want('lamps', true); A.want('message', true); const kept = JSON.parse(JSON.stringify(A.plain())), C = run(); C.load(kept); C.settle(); assert.ok(C.on('message'), 'the save has it on'); for (const id of ['message', 'home']) C.want(id, false); assert.ok(!C.on('message') && C.on('lamps')); assert.equal(C.left, 21);
+  const src = readFileSync(new URL('../src/home.js', import.meta.url), 'utf8'), made = src.slice(src.indexOf('const room = makeRoom('), src.indexOf('const home = {')); assert.match(made, /for \(const id of \['message', 'home'\]\) G\.of\.power\?\.want\?\.\(id, false\)/);
+});
+
+test('the lab put back to the island has its lamps as the power board has them, each time', () => {
+  const src = readFileSync(new URL('../src/homeroom.js', import.meta.url), 'utf8'); assert.equal((src.match(/lab\.setAfter\(/g) || []).length, 1, 'in one place only'); assert.match(src, /function before\(yes\) \{ lab\.setAfter\(!yes\); if \(!yes && G\.of\.power\?\.on\('lamps'\)\) lab\.power\(true, \{ now: true \}\); \}/);
+});
+
+test('P puts the desk away, and waits for what cannot be: the machine running, the step through, home', () => {
+  assert.equal(lets(), 'none'); for (const kind of ['page', 'slides', 'ask']) assert.equal(lets({ kind }), 'shut'); for (const q of [{ kind: 'crack' }, { kind: 'way' }, { inside: true }, { crossing: true }, { kind: 'page', inside: true }]) assert.equal(lets(q), 'hold');
+});
+
+test('no rain at home: the weather is not asked for while the lab is as it was before', () => {
+  const src = readFileSync(new URL('../src/weather.js', import.meta.url), 'utf8'), at = src.indexOf('if (!G.building.S.after)'); assert.ok(at > 0 && at < src.indexOf("sounds.keep('weather roof'") && at < src.indexOf("sounds.keep('weather rain'") && at > src.indexOf('W.put(s, q)'));
 });

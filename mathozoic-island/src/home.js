@@ -11,7 +11,7 @@ import { ghost, makeShade, partOf } from './light.js?v=3';
 import { HOME } from './rules_home.js?v=2';
 import { READY, ANSWER, ALSO, JOBS, GIFTS, LAST, STAYING, NAMES } from './letters.js?v=1';
 import * as SUM from './homesum.js?v=2';
-import { tidy, stepOf, cleanWords, contentOf } from './homeplain.js?v=2';
+import { tidy, stepOf, cleanWords, contentOf, sentTo, drawnAgain, lets } from './homeplain.js?v=2';
 import { makeDesk } from './homepage.js?v=2';
 import { tick, makeWave, makeTear, makeWords } from './homelight.js?v=2';
 import { makeFace } from './face.js?v=2';
@@ -28,7 +28,7 @@ export async function make(G) {
   const given = address.has('power') ? Math.max(0, Math.round(+address.get('power') || 0)) : null, made = () => (G.of.power ? Math.floor(G.of.power.made()) : given || 0);
   // (it has a switch of its own on the power board; whoever comes to it while it is off, and there is power left, switches it on here. With ?power=N it is on from the start)
   const running = () => (G.of.power ? G.of.power.on('radio') : (given || 0) >= H.power.desk), fits = () => !running() && !!G.of.power?.B.users.has('radio') && G.of.power.short('radio') === 0; let tried = given == null;
-  { const T = address.get('home') || '', d = carry.needs.day; if (T) S.door = true; if (/^sent|^job|^free|^open/.test(T)) S.sent ||= { id: 'pizza', text: 'SEND PIZZA', day: d - 1 }; if (/^job|^free|^open/.test(T)) { S.read = true; S.job = T.startsWith('job') ? clamp(+T.slice(4) || 0, 0, JOBS.length) : JOBS.length; } if (T === 'open') S.way = true; }
+  { const T = address.get('home') || '', d = carry.needs.day; if (T) S.door = true; if (/^sent|^job|^free|^open/.test(T)) S.sent ||= { id: 'pizza', text: 'SEND PIZZA', day: d - 1 }; if (/^job|^free|^open/.test(T)) { S.read = true; S.job = T.startsWith('job') ? clamp(+T.slice(4) || 0, 0, JOBS.length) : JOBS.length; } if (T === 'open') S.way = true; S.gifts = sentTo(S); }
 
   // ── where things are ── the desk's own directions: `out` from the machine to whoever sits at it, `side` to their right
   const D = H.desk, sn = Math.sin(D.turn), cs = Math.cos(D.turn), plan = (o, r, y = 0) => P3([D.at[0] + sn * o + cs * r, y, D.at[1] + cs * o - sn * r]), deskAt = plan(0, 0), standAt = plan(D.stand, 0), mateAt = plan(...[D.mate[1], D.mate[0]]), faces = lab.heading(D.turn + Math.PI), gap = P3([0, 3.5, 0]), eyeAt = plan(D.stand, 0, H.view.eye), lightAt = plan(D.stand - H.view.page, 0, H.view.high), doorAt = P3([H.door.at[0], 0, H.door.at[1] - 0.1]);
@@ -44,7 +44,7 @@ export async function make(G) {
   if (S.door) lab.openDoor('machine', true);
 
   // ── what stands over it ──
-  let desks = null, shape = ''; const over = () => { const k = `${upright()}${touch()}`; if (k === shape) return desks; shape = k; const was = desks; desks = makeDesk({ tall: upright(), touch: touch() }); for (const p of [desks.page, desks.sheet]) { p.group.position.copy(lightAt); p.group.quaternion.copy(toward(eyeAt, lightAt)); front.add(p.group); } desks.page.group.scale.setScalar(H.view.s); desks.sheet.group.scale.setScalar(H.view.sheet[upright() ? 1 : 0]); if (was) { const c = was.content, sl = was.slide; was.dispose(); if (J) { if (sl) showSlide(); else if (c) showPage(); } } if (face) seat(); return desks; };
+  let desks = null, shape = ''; const over = () => { const k = `${upright()}${touch()}`; if (k === shape) return desks; shape = k; const was = desks; desks = makeDesk({ tall: upright(), touch: touch() }); for (const p of [desks.page, desks.sheet]) { p.group.position.copy(lightAt); p.group.quaternion.copy(toward(eyeAt, lightAt)); front.add(p.group); } desks.page.group.scale.setScalar(H.view.s); desks.sheet.group.scale.setScalar(H.view.sheet[upright() ? 1 : 0]); if (was) { was.dispose(); const up = drawnAgain(J?.kind); if (up === 'slide') showSlide(); else if (up === 'page') showPage(); } if (face) seat(); return desks; };
   let face = null, facing = null; const seat = () => { const u = upright(); face.place(lightAt.clone().addScaledVector(RIGHT, u ? 0 : 0.45).setY(lightAt.y - 1.56 + (u ? 0.52 : -0.02)).lerp(eyeAt.clone().setY(lightAt.y - 1.56 + (u ? 0.52 : -0.02)), 0.09), lab.heading(D.turn) - (u ? 0 : 0.2)); };
   const comeFace = () => facing ||= makeFace({ lib: people.lib }).then((f) => { face = f; front.add(f.group); seat(); if (J?.kind === 'slides') f.show(!!J.list[J.i].face); return f; }, (e) => { console.error(e); });
 
@@ -65,7 +65,7 @@ export async function make(G) {
   const state = () => ({ page: J?.page || 'main', step: step(), have: made(), job: JOBS[S.job]?.id, ready: !!jobs.done(), sent: S.sent?.text, wayOpen: S.way, name: S.name, typed: typing, letters: letters() });
   const showPage = () => { over().show(contentOf(state())); }, showSlide = () => { const s = J.list[J.i]; over().paint({ slide: s, nr: J.i + 1, of: J.list.length, old: older(), words: fill, picture: s.picture || null }); face?.show(!!s.face); };
   function sit(kind, more = {}) { over(); const was = J; J = { kind, t: 0, ...more }; if (!was) { view.yaw = faces; cam.on = true; canvas.style.cursor = ''; } return J; }
-  function rise() { if (J?.kind === 'ask') gather.ask.shut(); J = null; typing = null; box?.blur(); desks?.hide(); face?.show(false); cam.on = false; canvas.style.cursor = ''; G.saved(); }
+  function rise() { if (J?.kind === 'ask') gather.ask.shut(); J = null; typing = null; box?.blur(); desks?.hide(); face?.show(false); cam.on = false; canvas.style.cursor = ''; if (S.stays && !jobs.gifts.made.board) jobs.gifts.board(true); G.saved(); }
   function page(name = 'main') { sit('page', { page: name }); look('page'); face?.show(false); showPage(); }
   function slides(list, then) { sit('slides', { list, i: 0, then }); look('slide'); if (list.some((s) => s.face)) comeFace(); sounds.play('card opens'); showSlide(); }
   function on() { if (room.inside && !J) return room.next(); if (J?.kind !== 'slides' || J.t < 0.35) return; J.t = 0; sounds.play('card opens'); if (J.i < J.list.length - 1) { J.i++; showSlide(); } else { const then = J.then; face?.show(false); then ? then() : rise(); } }
@@ -108,10 +108,10 @@ export async function make(G) {
     if (id === 'open') return question(SUM.way({ have: made(), need: H.power.way, grade: G.grade() }), openWay); if (id === 'stay') return page('names'); if (a === 'name') return named(NAMES[+b]);
     if (a === 'say') { const r = READY.find((q) => q.id === b); return say(r.id, r.text); } if (a === 'read') return again(b);
   }
-  const say = (id, text) => question(sumFor(H.power.message, 'The message', 'Send the message'), () => crack({ words: text, then: () => { send(id, text); page(); quiet = 2.6; } }));
+  const say = (id, text) => question(sumFor(H.power.message, 'The message', 'Send the message'), () => { send(id, text); crack({ words: text, then: () => { page(); quiet = 2.6; } }); });
   // staying: the lab gets its name, and a board with it by the way in. (It can have another name later: only the board is new then)
   function named(t) { const first = !S.stays; S.name = t; S.stays = true; G.saved(); const put = () => { jobs.gifts.board(true); page('main'); }; first ? slides(STAYING, () => crack({ words: null, gift: 'board', then: put })) : put(); }
-  const answer = () => ANSWER.map((s) => (s.also ? ALSO[S.sent?.id] || ALSO.own : s)), read = () => slides([...answer(), { ...JOBS[0].ask, face: true }], () => { S.read = true; G.saved(); crack({ words: null, gift: 'photo', then: () => { jobs.give('photo', true); slides([{ big: GIFTS.photo.name, lines: [GIFTS.photo.does], picture: jobs.gifts.photo }], () => page()); } }); }), again = (id) => { const j = JOBS.find((q) => q.id === id), list = id === 'first' ? answer() : id === 'stays' ? STAYING : j ? [j.ask, j.thanks] : null; if (list) slides(list.map((s) => ({ ...s, face: true })), () => page('letters')); };
+  const answer = () => ANSWER.map((s) => (s.also ? ALSO[S.sent?.id] || ALSO.own : s)), read = () => slides([...answer(), { ...JOBS[0].ask, face: true }], () => { S.read = true; S.gifts = sentTo(S); G.saved(); crack({ words: null, gift: 'photo', then: () => { jobs.give('photo', true); slides([{ big: GIFTS.photo.name, lines: [GIFTS.photo.does], picture: jobs.gifts.photo }], () => page()); } }); }), again = (id) => { const j = JOBS.find((q) => q.id === id), list = id === 'first' ? answer() : id === 'stays' ? STAYING : j ? [j.ask, j.thanks] : null; if (list) slides(list.map((s) => ({ ...s, face: true })), () => page('letters')); };
   function use(t) {
     if (t.job || t.gift) return jobs.use(t);          // (what they asked for, out on the island, and what they sent)
     if (t.kind === 'home door') { S.door = true; lab.openDoor('machine', true); sounds.play('pushed', { at: V.copy(doorAt).setY(doorAt.y + 1.1).clone() }); G.saved(); return; }
@@ -145,6 +145,8 @@ export async function make(G) {
     mate(dt) { const q = room.mate(dt); if (q) return q; if (!J) return null; const d = Math.hypot(mateAt.x - partner.pos.x, mateAt.z - partner.pos.z); if (d > 0.2 && d < 9) return { to: [mateAt.x, mateAt.z], v: Math.min(2, 0.5 + d * 1.3), face: faces, look: null }; return { to: null, v: 0, face: faces, look: J.kind === 'crack' || J.kind === 'way' ? gap : lightAt }; },
   };
   const room = makeRoom({ G, S, world, front, fill }); jobs.gifts.board(false); gather.more.push(M);
+  // (a page shut while the machine ran left it switched on, and it took its power from then on for nothing: with a game that is opened the machine is always still)
+  for (const id of ['message', 'home']) G.of.power?.want?.(id, false);
 
   let called = 0, blink = 0; const home = {
     glow: 1, S, room, jobs, get busy() { return !!J || room.busy || room.inside; }, get at() { return J; }, page, press, use, power: { made, running }, desks: () => desks, cam, tear, step: null, crack, lab,
@@ -161,6 +163,9 @@ export async function make(G) {
       if (shape && `${upright()}${touch()}` !== shape) over(); jobs.step(dt, s); room.step(dt); desks?.update(dt); face?.step(dt, { look: eyeAt, speak: J?.kind === 'slides' && J.t < 3.4 }); eye(dt); room.shots(); if (cam.k > 0 && gather.ask.card.group.visible) gather.ask.update(0, camera, { W: innerWidth, H: innerHeight, touch: touch(), top: upright() ? 56 : 0 });
     },
     draw(r) { jobs.draw(r); if (!jobs.busyPrint() && !room.veiled() && (!desks || !(desks.page.group.visible || desks.sheet.group.visible || face?.group.visible))) return; const a = r.autoClear; r.autoClear = false; r.clearDepth(); r.render(front, camera); r.autoClear = a; },
+    // the view from above is wanted (P): a page, a slide, a question here is put away at once, and the view is behind you again; while the machine runs, on the way through and at home there is none (holds)
+    get holds() { return lets({ kind: J?.kind, inside: room.inside, crossing: room.busy }) === 'hold'; },
+    aside() { if (lets({ kind: J?.kind, inside: room.inside, crossing: room.busy }) !== 'shut') return false; rise(); cam.k = 0; cam.fresh = true; camera.fov = baseFov(); camera.updateProjectionMatrix(); ghost(me.c, view.body); return true; },
     plain: () => ({ ...S }),
   };
   return home;

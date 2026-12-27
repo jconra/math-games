@@ -7,8 +7,14 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), str = (v, n) => 
 // what the save had of it, made into something this build can go on with
 export function tidy(o) {
   const q = o && typeof o === 'object' ? o : {}, n = (v, m = 1e6) => (Number.isFinite(v) ? clamp(Math.round(v), 0, m) : 0), S = { door: !!q.door, sent: null, read: !!q.read, job: n(q.job, JOBS.length), found: q.found && typeof q.found === 'object' ? q.found : null, way: !!q.way, stays: !!q.stays, name: str(q.name, HOME.nameLongest), trips: n(q.trips), home: !!q.home, spots: q.spots && typeof q.spots === 'object' ? q.spots : {}, treeDay: Number.isFinite(q.treeDay) ? q.treeDay : undefined, pic: str(q.pic, 40000), base: str(q.base, 60000), asked: str(q.asked, 40), gifts: Array.isArray(q.gifts) ? q.gifts.filter((g) => typeof g === 'string') : [] };
-  if (q.sent && typeof q.sent === 'object') S.sent = { id: str(q.sent.id, 12) || 'own', text: str(q.sent.text, HOME.longest), day: n(q.sent.day) }; if (!S.sent) { S.read = false; S.job = 0; S.found = null; } if (!S.read) S.job = 0; return S;
+  if (q.sent && typeof q.sent === 'object') S.sent = { id: str(q.sent.id, 12) || 'own', text: str(q.sent.text, HOME.longest), day: n(q.sent.day) }; if (!S.sent) { S.read = false; S.job = 0; S.found = null; } if (!S.read) S.job = 0; S.gifts = sentTo(S); return S;
 }
+// everything home has sent by now, whatever became of the moment it came in: the picture once their first answer is read, one thing for each answer sent (a page shut in those seconds loses none of it)
+export const sentTo = (S) => [...new Set([...S.gifts, ...(S.read ? ['photo'] : []), ...JOBS.slice(0, S.job).map((j) => j.gift)])];
+// what is drawn again when the window has another shape (a phone turned): the slides or the page, if that is what is up. Over a question, and while the machine runs, nothing is
+export const drawnAgain = (kind) => (kind === 'slides' ? 'slide' : kind === 'page' ? 'page' : null);
+// what the view from above (P) may do about what is up here: 'none' nothing is, 'shut' it can be put away, 'hold' it must be waited for: the machine runs, or you are on the way through, or at home
+export const lets = ({ kind = null, inside = false, crossing = false } = {}) => (inside || crossing || kind === 'crack' || kind === 'way' ? 'hold' : kind ? 'shut' : 'none');
 // how far the story has come: 'quiet' (nothing sent), 'waiting', 'calling' (there is an answer nobody has read), 'job' (they have asked for something), 'free'
 export function stepOf(S, { day, hour }) { if (!S.sent) return 'quiet'; if (!S.read) { const d = day - S.sent.day; return d > HOME.answers.days || (d === HOME.answers.days && hour >= HOME.answers.from) ? 'calling' : 'waiting'; } return S.job < JOBS.length ? 'job' : 'free'; }
 // a message as it can be written in light: big letters, and only such as the holograms have
