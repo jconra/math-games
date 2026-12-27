@@ -7,8 +7,8 @@ import * as THREE from 'three';
 import { launch, step } from './flight.js?v=1';
 
 const Y = new THREE.Vector3(0, 1, 0), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), GOLD = new THREE.Color(1.0, 0.93, 0.74);
-export function makeStuck({ scene, isle, mesh, reach = null, had = [], saved = () => {} }) {
-  const flying = [], stuck = [], V = new THREE.Vector3(), Q = new THREE.Quaternion(), K = { most: 14, trail: 1, flying, stuck };
+export function makeStuck({ scene, isle, mesh, reach = null, had = [], most = 14, saved = () => {} }) {
+  const flying = [], stuck = [], V = new THREE.Vector3(), Q = new THREE.Quaternion(), K = { most, trail: 1, flying, stuck };
   // the line behind what flies: one strip each, turned to the eye
   const lineGeo = new THREE.BufferGeometry(); lineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, -0.5, 0, 0, 0.5, 0, 0, -0.5, 1, 0, 0.5, 1]), 3)); lineGeo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 1, 0, 1, 1]), 2)); lineGeo.setIndex([0, 2, 1, 1, 2, 3]);
   const lineMat = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uK: { value: 1 }, uC: { value: new THREE.Color(0.86, 0.93, 1) } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }', fragmentShader: 'varying vec2 vUv; uniform float uK; uniform vec3 uC; void main() { float a = vUv.x * vUv.x * ( 1.0 - abs( vUv.y * 2.0 - 1.0 ) ) * uK; gl_FragColor = vec4( uC, a ); }' });
@@ -55,6 +55,7 @@ export function makeStuck({ scene, isle, mesh, reach = null, had = [], saved = (
   const tipped = (w) => { const v = [w[0], -0.32, w[2]], l = Math.hypot(...v); return v.map((q) => q / l); }, X = new THREE.Vector3(1, 0, 0);
   function falls(s, dt) { const f = s.fall, p = s.mesh.position; f.t += dt; f.v[1] -= 9.8 * dt; p.x += f.v[0] * dt; p.y += f.v[1] * dt; p.z += f.v[2] * dt; s.mesh.rotateOnAxis(X, f.spin * dt); const g = isle.heightAt(p.x, p.z) + 0.03; if (p.y <= g && f.v[1] < 0) { const a = Math.random() * 6.28, e = 0.4, gx = (isle.heightAt(p.x + e, p.z) - isle.heightAt(p.x - e, p.z)) / (2 * e), gz = (isle.heightAt(p.x, p.z + e) - isle.heightAt(p.x, p.z - e)) / (2 * e), w = [Math.sin(a), gx * Math.sin(a) + gz * Math.cos(a), Math.cos(a)], l = Math.hypot(...w); s.way = w.map((v) => v / l); s.p = [p.x + s.way[0] * s.tip, g + s.way[1] * s.tip, p.z + s.way[2] * s.tip]; s.deep = 0; s.fall = null; place(s); saved(); } }
   K.near = (p, r) => stuck.filter((s) => s.id !== 'bolt' && !s.sink && !s.fall && Math.hypot(s.mesh.position.x - p.x, s.mesh.position.z - p.z) < r && Math.abs(s.mesh.position.y - p.y) < 2.6);
+  K.there = (L) => L.filter((s) => stuck.includes(s) && !s.sink);
   K.take = (L) => { for (const s of L) gone(s); saved(); }; K.set = (o) => { if (o.most != null) { K.most = o.most; trim(); } if (o.trail != null) K.trail = o.trail; };
   K.plain = () => stuck.filter((s) => s.id !== 'bolt' && !s.sink && !s.fall).map((s) => [s.id, ...s.p.map((v) => +v.toFixed(2)), ...s.way.map((v) => +v.toFixed(3)), s.deep]);
   return K;

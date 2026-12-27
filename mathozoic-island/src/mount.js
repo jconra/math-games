@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=7';
 import { Body, MeshoptDecoder } from '../../labs/dino/bodies.js?v=19';
-import { things, inside } from '../../labs/dino/walk.js?v=4';
+import { things, inside } from '../../labs/dino/walk.js?v=5';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { SEATS, PACKS, RIDE, TAME } from './rules_tame.js?v=2';
 
@@ -85,7 +85,7 @@ export function makeMount(G, S) {
     if (W.deck) { const dy = (W.deck - W.sinks) * k; return { hips: [0, y + 0.1, fz], feet: [[0.13, dy + 0.09, fz + body.a * 0.95], [-0.13, dy + 0.09, fz + body.a * 0.95]], pole: [0, 0.9, 1], out: 0, ahead: [0, 0, 1], hands: [[0.17, y + 0.22, fz + 0.32], [-0.17, y + 0.22, fz + 0.32]], palms: [0, -1, 0], flat: 1 }; }
     // (astride: the knees out over the flaps, the shins down its sides, clear of its skin)
     const down = Math.min(leg * 0.62, 0.58), wide = (d) => Math.max(w.F.wide(d / w.body.s) * w.body.s, (0.2 + 0.46 * d / k * 0.9) * k * 0.72) + 0.07, fx = Math.min(wide(down), leg * 0.78);
-    return { hips: [0, y + 0.035, fz], feet: [[fx, y + 0.09 - down, fz + 0.2], [-fx, y + 0.09 - down, fz + 0.2]], pole: [0, 0.4, 1], out: 0.9, ahead: [0, 0, 1], hands: [[W.hold[2] * k, (W.hold[1] - W.sinks) * k, Math.abs(W.hold[0]) * k], [-W.hold[2] * k, (W.hold[1] - W.sinks) * k, Math.abs(W.hold[0]) * k]], palms: [0, -1, 0], flat: 0.7 };
+    return { hips: [0, y + 0.035, fz], feet: [[fx, y + 0.09 - down, fz + 0.2], [-fx, y + 0.09 - down, fz + 0.2]], pole: [0, 0.4, 1], out: 0.9, ahead: [0, 0, 1], /* (your palms on its front: the wrist, which is what is put somewhere, a hand's length behind that and a little over it) */ hands: [1, -1].map((q) => [q * W.hold[2] * k, (W.hold[1] - W.sinks) * k + 0.05, Math.abs(W.hold[0]) * k - 0.09]), palms: [0, -1, 0], fall: 0.55, flat: 0.7 };
   }
   // up into the saddle, from beside it
   function up(id) {
@@ -113,12 +113,14 @@ export function makeMount(G, S) {
     seatAt(p0); const g = R.state === 'down' ? R.to : R.from, hop = Math.sin(k * Math.PI) * 0.35 * (1 - k * 0.5); R.lift = k; const P = R.pose, h = R.at.h, face = k >= 1 ? h : wrap(g.h + wrap(h - g.h) * k), x = g.x + (p0.x - g.x) * k, z = g.z + (p0.z - g.z) * k, gy = floor(g.x, g.z);
     // (your feet's height as the game knows it is the ground's; `up` is how far over it you are drawn)
     me.pos.set(x, floor(x, z), z); me.heading = face; me.speed = 0; me.want = 0; me.drawnY = me.pos.y; const hipsY = k >= 1 ? p0.y + P.hips[1] : gy + (me.moves.body?.hs || 0.9) + (p0.y + P.hips[1] - gy - (me.moves.body?.hs || 0.9)) * k + hop; me.up = hipsY - 0.86 - me.pos.y + (R.tip ? (R.tip.slow + (R.tip.dy - R.tip.slow) * 0.5) * k : 0);
-    F0.compose(V.set(x, hipsY - P.hips[1], z), q0.setFromAxisAngle(Y, face), s0.set(1, 1, 1)); const put3 = (v, a) => v.set(...a).applyMatrix4(F0); put3(D.hips, P.hips); for (const i of [0, 1]) { put3(D.feet[i], P.feet[i]); put3(HOLD.hands[i], P.hands[i]); HOLD.palms[i].set(...P.palms); HOLD.fingers[i].set(0, -0.25, 1).applyQuaternion(q0); } D.ahead.set(...P.ahead).applyQuaternion(q0); D.poles = P.out; D.pole.set(...P.pole).applyQuaternion(q0); D.legs = smooth(clamp((k - 0.35) / 0.5)); D.flat = P.flat; const hk = smooth(clamp((k - 0.6) / 0.4)); HOLD.share[0] = HOLD.share[1] = hk;
+    F0.compose(V.set(x, hipsY - P.hips[1], z), q0.setFromAxisAngle(Y, face), s0.set(1, 1, 1)); const put3 = (v, a) => v.set(...a).applyMatrix4(F0); put3(D.hips, P.hips); for (const i of [0, 1]) { put3(D.feet[i], P.feet[i]); put3(HOLD.hands[i], P.hands[i]); HOLD.palms[i].set(...P.palms); HOLD.fingers[i].set(0, -(P.fall || 0.25), 1).applyQuaternion(q0); } D.ahead.set(...P.ahead).applyQuaternion(q0); D.poles = P.out; D.pole.set(...P.pole).applyQuaternion(q0); D.legs = smooth(clamp((k - 0.35) / 0.5)); D.flat = P.flat; const hk = smooth(clamp((k - 0.6) / 0.4)); HOLD.share[0] = HOLD.share[1] = hk;
     // (the knees out to each side: M.bed has one way for both, a crouch has a side for each; so it is worn as a crouch with no lean)
     const tip = R.tip || (R.tip = { pitch: 0, roll: 0, dy: 0, slow: 0, lag: 0, v: 0 });
     // (you keep upright over a back that tips and rolls, and give at the waist: your shoulders come after your hips on each of its steps, as on a spring)
     { const D0 = Math.min(dt, 0.05); tip.slow += (tip.dy - tip.slow) * (1 - Math.exp(-D0 * 1.2)); const want = clamp((tip.dy - tip.slow) * RIDE.give.lean, -RIDE.give.most, RIDE.give.most); tip.v += ((want - tip.lag) * RIDE.give.spring - tip.v * RIDE.give.damp) * D0; tip.lag += tip.v * D0; }
-    me.moves.bed = { crouch: true, k: 1, footK: 1, lean: (RIDE.give.sits + (R.at.v > R.A.walk * 1.5 ? RIDE.give.runs : 0) - tip.pitch * 0.85 + tip.lag) * k, roll: -tip.roll * 0.8 * k, hips: D.hips, feet: D.feet, pole: D.pole, out: P.out, ahead: D.ahead, legs: D.legs, hands: [null, null], arms: 0 }; me.moves.hold = hk > 0 ? HOLD : null; me.moves.look = null;
+    // (sitting low: down along its neck at a run, elbows bent, your head up)
+    const low = (G.address?.get('sit') || RIDE.sit.looks) === 'low', runs = R.at.v > R.A.walk * 1.5, down1 = low ? (runs ? RIDE.sit.low : RIDE.sit.walk) : 0; R.low = (R.low || 0) + (down1 - (R.low || 0)) * (1 - Math.exp(-dt * 3));
+    me.moves.bed = { crouch: true, k: 1, footK: 1, lean: (RIDE.give.sits + (runs ? RIDE.give.runs : 0) + R.low - tip.pitch * 0.85 + tip.lag) * k, roll: -tip.roll * 0.8 * k, hips: D.hips, feet: D.feet, pole: D.pole, out: P.out, ahead: D.ahead, legs: D.legs, hands: [null, null], arms: 0, chin: -0.9 * R.low * k }; me.moves.hold = hk > 0 ? HOLD : null; me.moves.look = null;
     // (through your own eyes: a little down at first, so that you see what you sit on and your hands)
     if (view.own && !R.own) view.pitch = R.pose.flat === 1 ? RIDE.eyes[1] : RIDE.eyes[0]; R.own = view.own;
     // (getting on, your view comes round to where it looks, a little from above)

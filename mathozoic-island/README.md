@@ -211,6 +211,30 @@ lent by `weapons.js` `lend`). The splash and the fish on the point are the frame
 - On Friendly the spear is called a fishing spear, and fish are all it is for: `weapons.js` aims nothing there
 - The dial `fishSeen` (`quality.js`): three, four or six are seen
 - For trying: `?give=spear:1`, `?fishkind=count|come|go|feeds|want|weigh|pounds|rate|reach` a question of that kind. `__game.systems.of.fish` in the console: `bank`, `left`, `shoal`, `job`
+## The robot miner
+
+The game's maker's robot, set to a place where ore is dug (`miner.js`). From the plan it goes to the rock by itself; or, with all it takes on you, at the seam: "Set up the robot miner". It is a building like
+any other (a row in `rules_things.js`, 2 of the base's power), but it lives: spot after spot on the seam, a rest, a look at you, a shuffle of its feet, never in the same order.
+
+- **One piece a minute** while it has power, into the box beside it, 60 at the most (`rules_miner.js`); then it waits. It takes them out of the island's own seam (`isle.dig`), so the groove grows, and once that has
+  gone on by half a metre it steps after it and brings its box along (`minerwork.js`: plain sums, `tests/miner.test.mjs`). It digs on while you are elsewhere on the island; its picture stops 70 m off
+- **The box**: one question for a box (`minersum.js`), then all you can carry goes up; one of yours standing within 9 m takes what you can't in its pack
+- **Its body** is `minerbody.js`: one mesh with 17 moving parts (`_PART` in `assets/built/miner.glb`, a light copy, every triangle as he made it), the arm and the legs worked out from where the drill and the
+  feet are to be, so any place on the seam and any slope will do. The mud on its legs is the material's, thick below, splashes above
+- **Power**: built, it begins by itself as soon as there is power for it, as the lab's board is far from here; after that it is as somebody switched it, at the board or at it ("Switch it on")
+- Where it stands you don't dig yourself (`ore.js` asks `G.of.miner?.at(id)`). In the console `__game.systems.of.miner`: `all()`, `at(siteId)`, `take(b, site)`; `b.data.t = 59` and the next piece is a second away
+
+## The garden
+
+Berry bushes and fruit trees you plant (`farm.js`); what grows is the island's own plant from then on (`labs/dino/README.md`, "What somebody planted").
+
+- **From above** they are placed as light like any building; near one that is there the next goes to its place in the row by itself. On foot, "Plant the bushes": one question for all that stand together
+  (`farmsum.js`), and you go from light to light, kneel and press the berries in. **With no plan**: with 10 berries on you, standing still on open ground by the base, "Plant a bush"; at one that grows, "Plant one beside it"
+- A bush bears after an hour of play and every half hour then, twice what a wild one gives; a tree is grown in two hours and bears figs on its trunk. How long still is on its sign. Numbers: `rules_farm.js`, `labs/dino/gather.js` `DAYS`
+- **The trough** (`trough.js`): "Fill it" pours in all it holds (60) from your pack or a crate; your own plant eaters come to it when they are hungry, and so do wild ones no fence keeps out.
+  No berry is lost: poured in it is in it on that very step, taken away it gives back what lies in it (`tests/trough.test.mjs`)
+- **Taking away**: the plan's "Take away" takes a plant too. No axe is put to a tree you planted
+- For trying: `?planted=bush:4:21:0.5,tree:9:24:3` stands there, planted so many of the island's days ago (right of the lab's middle, out from it, age); `isle.planted.age(id, days)` in the console
 
 ## Animals that trust you
 
@@ -225,8 +249,25 @@ part is in `rules_tame.js`, most of them stand-ins. It is one of the systems (`s
   sit on the saddle as its body is posed for that very picture
 - `beastpack.js` what it carries: the crates' own board (`crates.js` `S.crate.guest(c)`) with its pack in it, and packs or logs on its back (`LOAD.looks`: at its sides, or one big one on top)
 
+A baby that hatched with you is walked by `babies.js` (next part), and is one of these from the day it has grown.
+
 `?tame=horned,duckbill` in the address: the nearest grown one of each kind is yours from the start, beside you. `__game.systems.of.tame` in the console.
 
+## Eggs, the incubator and babies
+
+One of the systems (`eggs.js`, `G.of.eggs`), over the island's nests (`labs/dino/README.md`, "Nests and eggs"). Every number is in `rules_eggs.js`, most of them stand-ins; the kinds are `labs/dino/eggkinds.js`.
+
+- `eggs.js` what is here and its sign ("Take an egg"), the walk to it, the egg in both arms (you walk slowly and carry nothing else; it cools, "Keep it warm", and is never spoilt), the questions, and what is saved. What a hatching has come to is written down (`born`) the moment the island has made the baby, long
+  before you have seen all of it; whoever hatched with you is made again if it is ever missing (`kept`)
+- `hatchery.js` what is written down (the log, whose babies are whose), plain sums with tests: once however often it is told, and whoever is missing is hatched again
+- `incubator.js` the building (`BUILDINGS.incubator`), its lamps, the egg in its bowl, its page of light: warmer or cooler, a girl or a boy, chosen once; `eggtime.js` how an egg cools, is warmed and gets on: its days go by while there is power, and without it it waits
+- `hatch.js` the hatching, `hatchcue.js` its times in seconds, `shell.js` and `shellcut.js` the shell in pieces, `coat.js` the wet coat. The body is the island's own from its first moment
+- `babies.js` a baby at your heels, fed from your low hand, stroked; `heel.js` where it goes: plain sums with tests (never through anybody's legs, off for a look and back at a run). `lift.js` both hands to something low, for all of these
+- `eggsum.js` the sums, `eggpics.js` the picture for how much warmer; at most one question an act, none that changes how much there is, and with the math off none
+- `logpage.js` "Eggs" in the pack's row of tabs: every kind that can be hatched, dark till one has. `lightpage.js` is a page of light for anybody: frame, tabs, buttons, figures
+
+`?egg=horned:0.9` an egg so far on in the first incubator that is empty (with none, in your arms; 1: it hatches as you come up to it), `?baby=horned:0.2` one so far grown at your heels, `?nests=1` the kept nests from the first day. `&built=incubator:6:22&power=5` puts one up.
+`__game.systems.of.eggs` in the console.
 ## The nights, and being hurt
 
 `danger.js`, by how frightening it was asked to be on the slides (`scare.js`). Every number is a stand-in in `rules_danger.js`. What the animals do about people is the island's (`labs/dino/README.md`, "Animals that mind you").
@@ -305,7 +346,10 @@ done at once. `settings.js` keeps what belongs to this browser, under `mathozoic
 up and down are turned over (`own.turned(look)`, `main.js`), whether the tools stay on the screen (`toolbar.js`: small at the lower edge, the numbers beside them, never where a sign hangs; off to begin with).
 **Picture** is the governor's (`G.governor.pin`). **How risky it is** belongs to the island: `G.risky('friendly')` changes it from that moment on, so **ask `G.scare()` each time and never keep it**: made Friendly
 in the middle of a night, it is day in five seconds (`scare.js` `makeLight`) and a storm is gone in about as many (`weather.js`). **To the start** saves first; if the browser keeps nothing it stays and says so.
-`__game.systems.of.settings` in the console: `show(true)`, `page`, `bar`. Its lines are laid out in `places()`, held apart by `tests/settings.test.mjs`. No switch for the math questions: `?math=0`, as the game's maker wants it.
+`__game.systems.of.settings` in the console: `show(true)`, `page`, `bar`. Its lines are laid out in `setplaces.js`, held apart by `tests/settings.test.mjs`. No switch for the math questions: `?math=0`, as the game's maker wants it.
+
+**What the keys do** is a list any part of the game adds to (`keys.js`; every system has it as `G.keys`): `const off = G.keys.add('Right button', 'aim', { when: () => ['adventure', 'scary'].includes(G.scare()) })` puts a line in before
+the last one, `off()` takes it out; `thumb: true` is a line of the thumbs' list, `after: 'E'` says where. `when` is asked each time. The number keys' line goes by how long `carry.A.row()` is. Sixteen lines fit, wide, upright and by thumb.
 
 ## Planning and building a fence
 
@@ -405,6 +449,7 @@ the ground in front of you once you are out; `?food=20`, `?drink=30`; `?math=0` 
 `?plan=-7:11,-8:24,8:24,7:11` a fence is planned already: posts in metres right of the lab's middle and out from it toward the door's side; `,c` at the end closes the ring, `;` begins another line. `?stones=fitted|slabs|blocks` how the stones of a stone wall lie. `?above=sunk|light|plain`
 another way for the jungle to look from above.
 `?built=bench:4:21,crate:0:21:1` stands by the lab from the start (`bench*`: still light), `?power=5` that much power is free.
+`?planted=bush:4:21:0.5,tree:9:24:3` planted there so many of the island's days ago.
 `?make=A|B|C` the first axe made on the screen, with your hands, out of the air; `?made=A|B|C` what it is made of (two stones for a sharp stone and then a handle; a stone and a stick; a stone, a stick and two
 vines); `?lies=A|B|C` how a loose thing shows (its sign, a glint, its wire); `?pick=A|B` you bend down to it, or it goes up as you walk; `?tells=A|B|C` what a tree says while you have no axe
 (what an axe still wants; "Needs an axe" and no more; that, with the axe in light over it). `?give=axe:1` starts you with one.
@@ -455,6 +500,16 @@ tower, `rules_things.js` `alarm`, while it has power), `true` everyone near you,
 Anything made but the first axe, anything built but a fence of logs or stones.
 Animals that do more about people than look up at them.
 
+## Weapons
+
+`weapons.js` is one system (a line in `systems.js`); every number is in `rules_weapons.js`, stand-ins till the game's maker says. On Friendly nothing is aimed at anybody and no weapon is offered (`batch.js` `UNOFFERED`).
+- `wield.js` how the body holds and moves them, laid over the grip (`labs/holo-ui/grip.js`): bow, spear raised and thrown, the stab, rifle and its bolt, gauss gun, the ballista's two grips. `STANCE` where feet, chest and head go, `TIMES` how long each move takes
+- `flight.js` what flies, as plain sums: it falls exactly 1 m in so many metres, as its question says. `stuck.js` what stays where it struck, the glint, the trail. What it does to an animal is `isle.hit` (`labs/dino/minding.js`)
+- `sight.js` the lines of light while you aim, and the row of what you have. `aimsum.js` the questions (no page needed), `aimpics.js` their pictures
+- What a small animal brought down gives is `hunted.js`; a campfire roasts it (`campfire.js`)
+- `ballista.js` a building like any other (`stations.js`); his model in pieces that move is `assets/built/ballista.glb`, made by one script from the model as he sent it
+- For other systems, `G.of.weapons`: `thrust({ x, y, z }, on)` a stab with both hands at one spot (a fish), never at an animal, on Friendly too; `aiming`; `charge` `{ left, most }` of the gauss gun or null, `fill()`; `stop()`; `ball.job` somebody stands at a ballista
+- To look at it: `?at=out&quick&give=spear:1,bow:1,arrow:20&scare=adventure&built=ballista:4:20`; `&aimkind=above` holds one kind of question (`count`, `steps`, `tens`, `left`, `reach`, `above`, `clicks`, `charge`, `cm`, `part`, `table`, `between`)
 ## Your partner, asked for help
 
 O anywhere, E beside them, or a tap on the marker over them: a small sheet of light with what can be asked. They answer aloud and go, with their own hands, until told otherwise; the marker says what they are at.
@@ -464,13 +519,3 @@ O anywhere, E beside them, or a tap on the marker over them: a small sheet of li
 - `going.js` a long way on foot: found over the land a piece at a time, through gates, never over a fence, a bank or water; round what comes into it. Plain numbers, for anybody who walks by themselves
 - `next.js` one list from empty hands to the message home, and how often it is said. Who leads: `RULES.who.titles` and `rules_orders.js` `ranks`. `hints.on: false` switches every hint off
 - `ordersheet.js` the sheet (its line figures too), `ordersum.js` its questions, `rules_orders.js` every number nobody has decided
-## Weapons
-
-`weapons.js` is one system (a line in `systems.js`); every number is in `rules_weapons.js`, stand-ins till the game's maker says. On Friendly nothing is aimed at anybody and no weapon is offered (`batch.js` `UNOFFERED`).
-- `wield.js` how the body holds and moves them, laid over the grip (`labs/holo-ui/grip.js`): bow, spear raised and thrown, the stab, rifle and its bolt, gauss gun, the ballista's two grips. `STANCE` where feet, chest and head go, `TIMES` how long each move takes
-- `flight.js` what flies, as plain sums: it falls exactly 1 m in so many metres, as its question says. `stuck.js` what stays where it struck, the glint, the trail. What it does to an animal is `isle.hit` (`labs/dino/minding.js`)
-- `sight.js` the lines of light while you aim, and the row of what you have. `aimsum.js` the questions (no page needed), `aimpics.js` their pictures
-- What a small animal brought down gives is `hunted.js`; a campfire roasts it (`campfire.js`)
-- `ballista.js` a building like any other (`stations.js`); his model in pieces that move is `assets/built/ballista.glb`, made by one script from the model as he sent it
-- For other systems, `G.of.weapons`: `aiming`; `charge` `{ left, most }` of the gauss gun or null, `fill()`; `stop()`; `ball.job` somebody stands at a ballista
-- To look at it: `?at=out&quick&give=spear:1,bow:1,arrow:20&scare=adventure&built=ballista:4:20`; `&aimkind=above` holds one kind of question (`count`, `steps`, `tens`, `left`, `reach`, `above`, `clicks`, `charge`, `cm`, `part`, `table`, `between`)

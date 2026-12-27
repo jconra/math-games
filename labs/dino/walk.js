@@ -6,11 +6,11 @@
 // Slice 2 puts what can be gathered after them, each with `top`, the height of its top in the world: boulders, fallen trees, and stumps. A STUMP is
 // knee high and he can see over it, so it must not feel like a wall nobody can see: it is less wide to his feet than it is drawn (STUMP), and
 // `low`: one who walks right at it is never stopped dead, he is let round it (step below).
-export const BODY = 0.3, STUMP = 0.6;
+export const BODY = 0.3, STUMP = 0.6, EGGS_IN = 0.6;
 // Slice 3 puts a built fence's pieces last, rounded bars from post to post with a `top` too; an open gate is its posts and its leaf.
-export function things({ trunks = [], animals = [], boulders = [], pieces = [], fallen = [], stumps = [], fences = [], built = [] }) {
+export function things({ trunks = [], animals = [], boulders = [], pieces = [], fallen = [], stumps = [], fences = [], built = [], nests = [] }) {
   return [...trunks, ...animals.filter((a) => a.air < 2).map((a) => ({ x: a.x, z: a.z, r: a.wide / 2, heading: a.heading, half: a.half })),
-    ...boulders, ...pieces, ...fallen.map((f) => ({ x: f.x, z: f.z, r: f.r, heading: f.heading, half: f.half, top: f.top })), ...stumps.map((s) => ({ x: s.x, z: s.z, r: s.r * STUMP, top: s.top, low: true })), ...fences, ...built];          // (built: built.js, what stands at the base, bars as a fence's are)
+    ...boulders, ...pieces, ...fallen.map((f) => ({ x: f.x, z: f.z, r: f.r, heading: f.heading, half: f.half, top: f.top })), ...stumps.map((s) => ({ x: s.x, z: s.z, r: s.r * STUMP, top: s.top, low: true })), ...fences, ...nests.map((n) => ({ x: n.x, z: n.z, r: n.r * EGGS_IN, top: n.y + 0.2 })) /* (nests.js: the middle of one, where its eggs lie; its rim is walked on) */, ...built];          // (built: built.js, what stands at the base, bars as a fence's are)
 }
 // (how far (x, z) is inside a shape grown by r, and which way out: [metres, x, z])
 export function inside(s, x, z, r) {

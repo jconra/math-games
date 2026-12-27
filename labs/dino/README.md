@@ -162,6 +162,18 @@ localStorage.setItem('island', JSON.stringify(isle.saved()));
 - **Where the bushes are**: `jungle.js` `BERRY`: in the lowland woods one thicket to about 34 m, and five round each of the first three landing places, and round whichever other one the lab stands at, 24 to 75 m off, on ground that can be walked. Never in a clearing
 - **The boulders** are the land file's, where they were always (the animals have gone round them all along; after one is split they still go round where it stood). `?berries=2` or `3` in the address shows the two other bushes that were tried
 
+## What somebody planted
+
+`isle.planted` (`planted.js`): berry bushes and fruit trees put in the ground by a page, and from then on the island's own plants. They come up out of dug earth and go through the plant library's own shapes for
+their age, as the young tree on a stump does (`felled.js`), and once grown the forest draws them, near and far. All by the island's clock, in its save, also while you are away.
+
+- `put('bush' | 'tree', x, z)` -> its id, or null; `can(x, z)` '' or why nothing grows there; `take(id)`; `near(x, z, r)`, `list()`, `get(id)`: `{ id, what, x, y, z, height, r, grown, ripe, days }` (days: till it bears);
+  `pick(id)` a tree's ripe fruit -> where each bunch hung (a bush: `isle.pick`, as any); `age(id, days)` for trying: as if planted so long ago. `isle.near()` has them as `planted`
+- How long: `gather.js` `DAYS` `bush`, `tree`, `fruit`, `berries`. How they are saved: `sown`. Their numbers begin at a million (`SOWN`), so none is mistaken for one of the land file's
+- The fruit tree is the island's fig kept as small as an orchard's, and bears on its trunk and big limbs as a sycamore fig does: within reach of somebody on foot
+- The dug earth round each and the fruit are `plantedwork.js`, one mesh each for all; from how far off they are drawn is the dial `garden`. What is stored for it: spare copies in `plants.js` `ROOM` (160 bushes, 40 trees)
+- The animals of the run don't know them: nothing eats a garden, fenced or not
+
 ## Where ore is dug
 
 Seventeen low outcrops of the island's own rock with a seam along the face: seven of iron, five of copper, five of sulfur (`ore.js` `SITES`, found by the rule in `tools/ore_sites.mjs`). From every place a new game may land there is iron 150 to 330 metres' walk off, copper further and sulfur further still. They are there unless `makeIsland({ ore: false })`.
@@ -242,7 +254,7 @@ Feeding a plant eater until it trusts you. The rules, and every number of them, 
 | `isle.tame.hold({ id, berries, at })` | food held out to that one. `at()`, asked each frame, gives the open palm and the way it points: `{ x, y, z, wx, wz }`. Again with more berries: the next handful |
 | `isle.tame.letGo()` | the hand comes back |
 | `isle.tame.putDown({ x, z, berries, id })` | berries on the ground, for that one, or for whoever comes. Gives their id; `takeUp(id)` how many were left |
-| `isle.tame.trough({ x, z, heading })`, `fill(berries)` | a feeding trough there (one), and berries into it. `trough(null)` takes it away |
+| `isle.tame.trough({ x, z, heading })`, `fill(berries)` | a feeding trough there (one), and berries into it. Set down anew, what was in the last one comes along. `trough(null)` takes it away |
 | `isle.tame.foods()` | what lies about: `{ id, kind, x, z, heading, berries, by }` |
 | `isle.tame.of(id)`, `list()` | an animal that has been fed, and all of them: `{ id, kind, name, called, model, kg, walk, top, turn, trust, tame, doing, order, need, stuck, wants, food, water, health, fed, feedings, needs, x, z }`. `trust` is 0 to 1; `food`, `water` and `health` are whole numbers, 0 to 100, 100 the best |
 | `isle.tame.order(id, what, { x, z, r, who })` | a tame one: `'follow'` (it goes with the person whose place in the `isle.people` list is `who`; without `who`, with whoever is nearest), `'stay'` (where it is now), `'home'` (it lives within `r` metres of x, z and comes to meet you there). `false`: it is not tame |
@@ -273,6 +285,16 @@ for (const a of isle.tame.list()) if (a.tame && a.need) say(a.name + ' needs ' +
 - **Stand-ins**, each in one place: how it is given, told, how long and what first are the page's own to choose (`trytame.js` for the try page); how many feedings each way takes (`TAME.ways`), what one handful is (`mouthful`, `berry`), distances and seconds (`TAME`); how it is drawn (`taming.js` `DRAW`); the ring (`tamemark.js` `MARK`); the trough (`trough.js`)
 - **`feedsum.js`**: a draft of the sums, plain data in the shape the game's card shows (`factsOf`, `ask`, `LADDER`); with the math off, `RING` seconds of a held ring
 
+## Nests and eggs
+
+`isle.nests`: the nests on the ground, and the eggs in them; and a baby that hatched with somebody, walked by the page. The simulation's side is `labs/ecosystem-rt/eggs.js`, and like taming nothing of it runs until a page asks: a run with nobody taking eggs is the same run, row for row (`labs/ecosystem-rt/tests/eggs.test.mjs`).
+
+- **Two sorts of nest**, drawn and told of alike. Those the wild lay as the island lives, near people: their eggs hatch there by themselves. And, from `isle.nests.keep(true)` on, one of each kind kept by the island itself, each at its own place for good (`settle`: level, dry, off trunks, stones, ore and buildings, to be walked to straight from the lab): the wild lay few, and in some weeks only. A stand-in. An egg taken out of a kept nest is laid again after `AGAIN` days
+- `near(x, z, r)`, also as `isle.near(x, z, r).nests`: `{ id, kind, name, x, y, z, r, eggs, may, kept, mum, days }`. `may`: one can be taken; `STAY` always lie on. `next(id)` where the egg lies that is taken next, `take(id)` that egg out of it, `egg(kind)` the look of one, `{ geometry, material }`
+- `how('friendly' | 'stern')`: a grown one keeps about each nest somebody is near to. Friendly, she stands and watches. Stern, she comes back when somebody is at the nest, calls, and walks at them a few steps, and no more (`MUM` in the simulation's file: every distance and second)
+- `hatch({ token, kind, form, sex, x, z, heading, who, grow })`: an egg somebody kept warm has hatched. `isle.tame.on` tells `{ what: 'hatched', id, token }`; it is tame from its first breath (`isle.tame.list()`, `egg`: the token). `feed(id, n)` berries from a low hand; `meal` in its card: how many it would eat now
+- `isle.tame.lead(id, at)`: a baby at somebody's heels. `at()`, asked each frame, gives `{ x, z, h, v, y, mood, play, off, look }`, and its body is posed for that. As many as there are. `lead(id)`: its own again. `isle.tame.small(id, k)`: drawn k times its size, for its first day
+- `eggkinds.js` is the table: how long and wide an egg of each kind is, its form, colour and spots, how many lie in a nest, bare or under heaped leaves, how long they take and how warm they like it, each with what it was taken from. `nestwork.js` draws them; `nests.js` has the rules and runs without a page (`tests/nests.test.mjs`)
 ## Animals that mind you
 
 What the wild does about people, by how frightening it is asked to be. The rules, and every number of them, are the simulation's (`labs/ecosystem-rt/people.js`, its one table

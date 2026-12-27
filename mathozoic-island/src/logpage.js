@@ -1,0 +1,35 @@
+// THE HATCHERY LOG: "Eggs" beside "Animals" on what you carry. Every kind that can be hatched as a small figure of light, dark until one has hatched with you; the chosen one large, with its name, what it weighs and eats, one true thing
+// about it, and who hatched.
+//   const L = makeLogPage(G, { log })      log: { [kind]: { n: how many hatched, names: [...], day: the first, form } }      a page of lightpage.js: show, keys, step, draw
+import * as THREE from 'three';
+import { INK } from '../../labs/holo-ui/frame.js?v=1';
+import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
+import { wireBeast } from './tamepage.js?v=2';
+import { makePage } from './lightpage.js?v=1';
+import { modelFor } from '../../labs/dino/models.js?v=4';
+import { EGGS, KINDS } from '../../labs/dino/eggkinds.js?v=1';
+import { LOG } from './rules_eggs.js?v=1';
+
+const comma = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
+export const doneWord = (log) => { const n = KINDS.filter((k) => log[k]).length; return n + ' of ' + KINDS.length + ' hatched'; };
+export function makeLogPage(G, { log }) {
+  let chosen = KINDS[0], seen = '', due = 0; const small = new Map(), { isle } = G, nameOf = (k) => isle.nests.name(k, log[k]?.form || 0), CELL = { wide: [22, 40, 84, 116, 4], tall: [20, 34, 77, 92, 5] }, BIG = { wide: [540, 214, 104, 168], tall: [212, 384, 84, 120] };
+  const place = (i, tall) => { const [x, y, w, h, n] = CELL[tall ? 'tall' : 'wide']; return [x + (i % n) * w, y + Math.floor(i / n) * h, w, h]; };
+  const P = makePage(G, {
+    wide: [712, 432], tall: [424, 640], tab: ['tab:eggs', 'Eggs'], at: 2,
+    read() { const s = JSON.stringify([log, chosen]); if (s !== seen) { seen = s; P.dirty = true; } },
+    shown(on) { if (on) { const L = KINDS.filter((k) => log[k]); if (!log[chosen] && L.length) chosen = L[L.length - 1]; } },
+    paint(g) {
+      P.frame(g); P.tabs(g); const T = P.tall; KINDS.forEach((k, i) => { const [x, y, w, h] = place(i, T), got = !!log[k]; P.button(g, 'k' + k, '', x + 3, y, w - 6, h - 8, { on: k === chosen, does: () => { chosen = k; P.dirty = true; } }); P.ring(g, x + w / 2, y + h - 34, w * 0.34, got ? 0.8 : 0.25); });
+      const x = T ? 22 : 384, W = P.w - x - 22, q = log[chosen], F = LOG[chosen]; let y = T ? 440 : 258; const [bx, by, bR] = BIG[T ? 'tall' : 'wide']; const name = nameOf(chosen), S = Math.min(21, 21 * W / widthOf(name, 21)); P.ring(g, bx, by, bR, q ? 1 : 0.35); write(g, name, x, y, S, { colour: q ? INK.hot : INK.soft, weight: 1.05 }); write(g, doneWord(log), 22, T ? 240 : 410, 12, { colour: INK.text });
+      if (!q) { ['Not hatched yet.', 'Look for its nest.'].forEach((t, i) => write(g, t, x, y + 32 + i * 24, 13, { colour: INK.text })); return; }
+      const rows = [['Weighs', comma(F.weighs) + ' lb'], ['Eats', F.eats]]; rows.forEach(([a, b], i) => { write(g, a, x, y + 30 + i * 23, 12, { colour: INK.soft }); write(g, b, x + 74, y + 30 + i * 23, 13, { colour: INK.hot }); }); F.fact.forEach((t, i) => write(g, t, x, y + 86 + i * 21, 13, { colour: INK.text })); const who = q.names.filter(Boolean).slice(-3); write(g, who.length ? 'Yours: ' + who.join(', ') : q.n + ' hatched', x, y + 86 + F.fact.length * 21 + 10, 12, { colour: INK.soft });
+    },
+    // (one figure made in a while, so that the page comes up at once)
+    stood(dt) {
+      const T = P.tall; if ((due -= dt) <= 0) { const k = [chosen, ...KINDS].find((q) => !small.has(q)); if (k) { due = 0.07; const M = isle.models?.get(modelFor(k, 0.1, nameOf(k))); if (M) { const F = wireBeast(M); P.join(F.group); small.set(k, F); } else small.set(k, null); } }
+      KINDS.forEach((k, i) => { const F = small.get(k); if (!F) return; const [x, y, w, h] = place(i, T), got = !!log[k], on = k === chosen, [bx, by, bR, bh] = BIG[T ? 'tall' : 'wide'], R = on ? bR : w * 0.36, s = on ? Math.min(1.9 * R / F.long, bh / F.high) : Math.min(1.9 * R / F.long, (h - 48) / F.high); if (on) P.stand(F.group, bx, by, s, 0.9 + P.t * 0.3, { k: got ? 1 : 0.22 }); else P.stand(F.group, x + w / 2, y + h - 34, s, 0.8 + (got ? P.t * 0.3 : 0), { k: got ? 1 : 0.2 }); });
+    },
+  });
+  return Object.assign(P, { choose(k) { if (EGGS[k]) { chosen = k; P.dirty = true; } }, get chosen() { return chosen; }, figures: small });
+}
