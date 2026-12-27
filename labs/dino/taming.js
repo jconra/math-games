@@ -6,7 +6,7 @@
 //                         'busy', 'meat', 'other' (it eats insects), 'swims', 'flies', 'water', 'far' (out of its notice); wants: how many berries it would eat now; day: how many are its food for a day
 //   hold({ id, berries, at })   food held out to that one: at() -> { x, y, z, wx, wz }: the palm, and the way it points, asked each frame; berries: how many lie in the hand. Again with more: the next handful
 //                         soon() -> { x, z, wx, wz } or null: you are still walking to where the palm will be: it stands, turns to that place and watches you, and comes once soon() is null
-//                         (at() with bare: true: nothing is drawn in the hand yet).  reach(id, high): how far before its middle its mouth is as it eats from a palm so high, metres
+//                         (at() with bare: true: nothing is drawn in the hand yet).  reach(id, high, at): how far before its middle its mouth is as it eats from a palm so high over the ground at { x, z }, metres
 //   letGo()               the hand comes back
 //   putDown({ x, z, berries, id }) -> 'h1'       berries on the ground, for that one or whoever comes;   takeUp('h1') -> how many were left
 //   trough({ x, z, heading }) , fill(berries)    a trough there (one), and berries into it;   trough(null): taken away
@@ -30,7 +30,7 @@ import { hash01, MOOD } from './driver.js?v=8';
 
 // what is drawn, and how: seconds its head takes to a hand (and per metre of its length; `low` times that to the ground), how high the food lies over the ground, a berry's size;
 // room: metres its mouth keeps to the side of whoever it stands before while it is not eating, when it is nearer to them than `over`;  level: it looks at a face as if it were at least so far from its head;  mark: the mark of light hangs so high over its feet, a share of its length and metres;  beside: it keeps its head up with someone so near before it, metres past half its length
-export const DRAW = { reach: 0.75, perMetre: 0.055, back: 0.9, low: 1.4, heap: 0.07, rim: 0.42, berry: 0.028, face: 1.55, up: 0.7, bend: 0.99, room: 0.8, over: 1.7, level: 7, mark: [0.42, 0.4], beside: 2.5 };
+export const DRAW = { reach: 0.75, perMetre: 0.055, back: 0.9, low: 1.4, heap: 0.07, rim: 0.42, berry: 0.028, face: 1.55, up: 0.7, room: 0.8, over: 1.7, level: 7, mark: [0.42, 0.4], beside: 2.5 };
 export const DOES = { look: 'looking at what you hold', come: 'coming to you', stop: 'stopped, watching you', eat: 'eating', chew: 'chewing', ask: 'waiting for more', startled: 'startled', waits: 'waiting for you to step back', follow: 'coming along', home: 'going back to the lab', greet: 'come to meet you', stay: 'going back to its place' };
 const NONE = {}, clamp = (x) => Math.max(0, Math.min(1, x)), smooth = (x) => { const t = clamp(x); return t * t * (3 - 2 * t); };
 
@@ -42,7 +42,8 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
   const foodSent = (f) => ({ ...(f.id === 'hand' ? { keep: !!(hand && hand.keep), soon: !!f.soon } : {}), id: f.id, kind: f.kind, x: f.x + half, y: f.z + half, n: f.n, forId: f.forId || 0, wx: f.wx || 0, wy: f.wz || 0, out: f.out || 0 });
   // (what lay about when the game was saved: put back as the run begins)
   if (saved) for (const f of saved.foods || []) { foods.set(f.id, { ...f }); nextId = Math.max(nextId, 1 + (+String(f.id).slice(1) || 0)); if (f.kind === 'trough') trough = foods.get(f.id); awake = true; } if (keep.length) awake = true;
-  const outFor = (id, high) => { const r = bodyOf(id), B = r && r.body; if (!B || !B.o.visible) return 0; const o = mouth.out(B, high); return o > 0 ? o * DRAW.bend : 0; };          // (a little nearer than its neck stretched straight)
+  // (how far before it its mouth is with food `high` metres over the ground at `at`: that is lower for it if it stands above that place; and no farther than its neck bends to there)
+  const outFor = (id, high, at = null) => { const r = bodyOf(id), B = r && r.body; if (!B || !B.o.visible) return 0; const h = at && mouth.over ? mouth.over(B, [at.x, heightAt(at.x, at.z) + high, at.z]) : high, o = mouth.out(B, h, true); return o > 0 ? o : 0; };
 
   // ---- what a page asks ----
   const near = (id) => (F && F.round.find((q) => q.id === id)) || null, mine = (id) => (F && F.mine.find((q) => q.id === id)) || null;
@@ -54,8 +55,8 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
   const card = (m) => { const a = items.find((q) => q.id === m.id), n = near(m.id), sp = SPECIES[m.k]; return { id: m.id, kind: sp.id, name: a ? nameOf(a) : sp.name, model: a ? a.model : null, kg: a ? Math.round(a.kg) : null, trust: m.trust, tame: m.tame, called: (notes.get(m.id) || NONE).name || '', ph: m.ph, doing: DOES[m.ph] || '', order: m.order, led: leads.has(m.id), need: m.need, stuck: m.stuck, wants: n ? n.wants : null, food: Math.round((1 - m.hunger) * 100), water: Math.round(m.water * 100), health: Math.round(m.health * 100), hurt: !!m.hurt, guard: !!m.guard, grow: m.grow, egg: m.egg, mum: m.mum, meal: m.meal, walk: m.walk, top: m.top, turn: m.turn, fed: m.ate, sitting: sat.id === m.id ? sat.n : 0, feedings: m.feeds, x: a ? a.x : null, z: a ? a.z : null, at: m.food }; };
   const api = {
     ways: TAME.ways, does: DOES, rules: TAME, offers: (x, z, r) => offers(x, z, r), of: (id) => { const m = mine(id); return m ? card(m) : null; }, list: () => (F ? F.mine.map(card) : []), get lost() { return F ? F.lost.map((q) => ({ ...q, name: SPECIES[q.k].name })) : []; },
-    hold({ id = 0, berries = TAME.mouthful, at, soon = null }) { wake(); const p = at(), fresh = !hand || hand.id !== id; if (hand && fresh) api.letGo(); if (fresh) sat = { id, n: 0 }; hand = { ...(hand || {}), key: 'hand', id, at, soon, n: berries, first: berries, out: hand && hand.out ? hand.out : 0 }; hand.out = hand.out || outFor(id, p.y - heightAt(p.x, p.z)); handSent = null; tellHand(true); },
-    reach(id, high) { const a = items.find((q) => q.id === id); return outFor(id, high) || (a ? (TAME.mouths[a.sp.id] ?? TAME.mouth) * a.len : 0); },
+    hold({ id = 0, berries = TAME.mouthful, at, soon = null }) { wake(); const p = at(), fresh = !hand || hand.id !== id; if (hand && fresh) api.letGo(); if (fresh) sat = { id, n: 0 }; hand = { ...(hand || {}), key: 'hand', id, at, soon, n: berries, first: berries, out: hand && hand.out ? hand.out : 0 }; hand.out = hand.out || outFor(id, p.y - heightAt(p.x, p.z), (soon && soon()) || p); handSent = null; tellHand(true); },
+    reach(id, high, at = null) { const a = items.find((q) => q.id === id); return outFor(id, high, at) || (a ? (TAME.mouths[a.sp.id] ?? TAME.mouth) * a.len : 0); },
     letGo() { if (!hand) return; hand = null; handSent = null; send({ gone: 'hand' }); },
     wait(on) { if (!hand || !!hand.keep === !!on) return; hand.keep = !!on; send({ food: { id: 'hand', keep: !!on } }); },
     nudge(id, at, secs = 2.5) { const k = K.get(id); if (k) k.nudge = { at, t: secs }; return !!k; },
@@ -66,7 +67,7 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
     lead(id, at = null) { if (at && mine(id)?.tame) { if (!leads.has(id)) send({ eggs: { led: { id, on: true } } }); leads.set(id, at); return true; } if (leads.delete(id)) { send({ ride: { id, off: true } }); send({ eggs: { led: { id, on: false } } }); } return false; }, led: (id) => leads.has(id), small(id, k) { if (k >= 1) young.delete(id); else young.set(id, k); },
     bring(id, x, z) { const m = mine(id); if (!m || !m.tame || (rider && rider.id === id)) return false; send({ bring: { id, x: x + half, y: z + half } }); return true; },
     get held() { return hand ? { id: hand.id, berries: hand.n } : null; },
-    putDown({ x, z, berries = TAME.mouthful, id = 0 }) { wake(); const f = { id: 'h' + nextId++, kind: 'heap', x, z, n: berries, first: berries, forId: id, out: id ? outFor(id, DRAW.heap) : 0 }; foods.set(f.id, f); send({ food: foodSent(f) }); return f.id; },
+    putDown({ x, z, berries = TAME.mouthful, id = 0 }) { wake(); const f = { id: 'h' + nextId++, kind: 'heap', x, z, n: berries, first: berries, forId: id, out: id ? outFor(id, DRAW.heap, { x, z }) : 0 }; foods.set(f.id, f); send({ food: foodSent(f) }); return f.id; },
     takeUp(id) { const f = foods.get(id); if (!f) return 0; foods.delete(id); if (trough === f) trough = null; send({ gone: id }); return f.n; },
     trough(at) { wake(); let had = 0; if (trough) { had = api.takeUp(trough.id); trough = null; } if (!at) return null; trough = { id: 't' + nextId++, kind: 'trough', x: at.x, z: at.z, heading: at.heading || 0, n: at.berries ?? had, first: 60 }; foods.set(trough.id, trough); send({ food: foodSent(trough) }); return trough.id; },
     fill(n) { if (!trough) return 0; trough.n += n; send({ food: foodSent(trough) }); return trough.n; },

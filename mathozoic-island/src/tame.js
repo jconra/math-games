@@ -79,8 +79,10 @@ export async function make(G) {
   const beastOf = (id) => isle.near(me.pos.x, me.pos.z, TAME.near.feed + 6).animals.find((q) => q.id === id) || null, room = roomFor(ways, isle);
   function seek() {
     const b = beastOf(J.id), a = T.of(J.id), s = me.c.size || 1; if (!b) return false; const reach = plan(J.high).far, was = [me.pos.x, me.pos.z]; J.from = { x: b.x, z: b.z }; J.seen = J.t;
-    const tried = [], ok = (x, z) => room(x, z) && Math.abs(isle.heightAt(x, z) - isle.heightAt(b.x, b.z)) < 1.6 && !tried.some((q) => Math.hypot(q[0] - x, q[1] - z) < 0.05);
-    for (let k = 0; k < 4; k++) { const P = standAt(b, { out: T.reach(J.id, J.high), gap: mix(...TAME.gap, a ? a.trust : 0), reach, side: ARM.side * s, me: me.pos, ok }); if (!P) break; const way = wayRound(b, was, [P.x, P.z], (ax, az, bx, bz) => ways.clear(ax, az, bx, bz)); if (way) { J.place = P; J.way = way; J.last = 4 + J.t + lengthOf(was, way) / 1.1; J.on = null; J.stuck = 0; return true; } tried.push([P.x, P.z]); }
+    const tried = [], ok = (x, z) => room(x, z) && Math.abs(isle.heightAt(x, z) - isle.heightAt(b.x, b.z)) < Math.max(1.6, b.long * 0.12) && !tried.some((q) => Math.hypot(q[0] - x, q[1] - z) < 0.05);
+    const at = (out) => standAt(b, { out, gap: mix(...TAME.gap, a ? a.trust : 0), reach, side: ARM.side * s, me: me.pos, ok });
+    // (first as on level ground, then for the ground there: from above, a long neck comes down to a hand nearer by)
+    for (let k = 0; k < 4; k++) { let P = at(T.reach(J.id, J.high)); if (P) P = at(T.reach(J.id, J.high, P.palm)) || P; if (!P) break; const way = wayRound(b, was, [P.x, P.z], (ax, az, bx, bz) => ways.clear(ax, az, bx, bz)); if (way) { J.place = P; J.way = way; J.last = 4 + J.t + lengthOf(was, way) / 1.1; J.on = null; J.stuck = 0; return true; } tried.push([P.x, P.z]); }
     return false;
   }
   function letGo(word = '') { if (!J) return; const j = J; J = null; if (ask.isOpen) ask.shut(); ask.ringOff(); hush(); T.letGo(); if (word) carry.word(word); if (j.tool && !carry.hand && count(carry.inv, j.tool)) carry.hold(j.tool); }
