@@ -1361,6 +1361,7 @@ function crewMaterial(src, kind, part, paint, atlas, freckles = null, lids = nul
     }
     if (PT) sh.vertexShader = 'uniform mat4 crHeadFrame; varying vec3 vCrHead; varying vec3 vCrHeadN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
   vCrHead = (crHeadFrame * vec4(position, 1.0)).xyz; vCrHeadN = mat3(crHeadFrame) * normal;`);
+    if ('CREW_TONE' in m.defines) { sh.vertexShader = 'attribute vec2 _tone; varying vec2 vCrTone;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vCrTone = _tone;'); sh.fragmentShader = 'varying vec2 vCrTone;\n' + sh.fragmentShader; }
     if (HL) sh.vertexShader = 'uniform mat4 crHeadFrame; varying vec3 vCrHead;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
   vCrHead = (crHeadFrame * vec4(position, 1.0)).xyz;`);
     if (FK) sh.vertexShader = 'uniform mat4 crFrecFrame; varying vec3 vCrFrec;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -1421,6 +1422,14 @@ vec3 crShift(vec3 c, vec3 to, vec3 ref, float m) { return max(c + (to - ref) * m
   #endif
 #endif
 #ifdef USE_MAP
+  #ifdef CREW_TONE
+  {
+    // (EACH PIECE KEEPS ITS OWN TONE: a dark piece of the suit's picture lying beside a white one takes white in along its seams in the picture's
+    // smaller copies, scratches down the trousers from a few metres off: held within how dark and how light this very piece is inside (_tone: its
+    // light's square root, worked out when the suit's file was made))
+    float crL0 = max(crLum(diffuseColor.rgb), 1e-4); diffuseColor.rgb *= min(clamp(crL0, vCrTone.x * vCrTone.x, vCrTone.y * vCrTone.y) / crL0, 6.0);
+  }
+  #endif
   #if defined(CREW_SUIT) && defined(CREW_MASKTEX)
   {
     vec4 crM = texture2D(crMaskMap, vMapUv);
@@ -3904,6 +3913,7 @@ export async function makeCrew(lib, recipe, { far = false } = {}) {
       // they lie on the body's. Captain Vega's helmet is packed without them and is drawn as it was.)
       const plated = kind === 'head' && !!(refsOf.head && refsOf.head.masks && refsOf.head.masks.tex);
       const mat = crewMaterial(own, plated ? 'suit' : kind, refsOf[kind], pt, kind === 'hair' ? atlas : null, kind === 'head' ? freck : null, kind === 'head' && o.geometry.attributes.crLid ? lidsAt : null); o.material = mat; mats.push(mat); meshes[kind] = o;
+      if (kind === 'suit' && o.geometry.attributes._tone) mat.defines.CREW_TONE = '';      // (each piece keeps its own tone)
       // (A FACE PLATE: the head's own material draws the face, as a visor's is drawn (its expressions, its eye colour);
       // where on the plate and how big from crew.json's head entry `plateFace`; its layout read as the attribute crFace)
       // (EYELIDS: the head's shadow cast as its lids lie)
