@@ -25,6 +25,7 @@ test('one between you and the view is seen through in a quarter of a second, and
 test('its head alone between you and the view is enough; the one you ride is only seen through from inside; and through your own eyes nothing is', () => {
   const T = makeSeeThrough(), a = animal(2.35, -1.4, -Math.PI / 2); T.wear(a.M); for (let i = 0; i < 20; i++) T.update(1 / 60, [a], eye, him); assert.equal(share(T, a), 1);
   const up = { ...animal(0, -1.3, Math.PI / 2), up: true }; T.wear(up.M); for (let i = 0; i < 20; i++) T.update(1 / 60, [up], eye, him); assert.equal(share(T, up), 0); for (let i = 0; i < 20; i++) T.update(1 / 60, [up], { x: 0, y: 1.5, z: -1.3 }, him); assert.equal(share(T, up), 1);
+  const fed = { ...animal(0, -1.3, Math.PI / 2), fed: true }; T.wear(fed.M); for (let i = 0; i < 20; i++) T.update(1 / 60, [fed], eye, him); assert.equal(share(T, fed), 0, 'one that eats from his hand stays'); for (let i = 0; i < 20; i++) T.update(1 / 60, [fed], { x: 0, y: 1.5, z: -1.3 }, him); assert.equal(share(T, fed), 1);
   const b = animal(0, 1.6, Math.PI / 2); T.wear(b.M); for (let i = 0; i < 20; i++) T.update(1 / 60, [b], { x: 0, y: 1.6, z: 0 }, null); assert.equal(share(T, b), 0);
 });
 test('the view does not stand in one: before it, or beyond all of it; only with one close behind his back it stays where it is and sees through it', () => {

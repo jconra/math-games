@@ -66,7 +66,7 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
     // (nests, eggs, babies)
     lead(id, at = null) { if (at && mine(id)?.tame) { if (!leads.has(id)) send({ eggs: { led: { id, on: true } } }); leads.set(id, at); return true; } if (leads.delete(id)) { send({ ride: { id, off: true } }); send({ eggs: { led: { id, on: false } } }); } return false; }, led: (id) => leads.has(id), small(id, k) { if (k >= 1) young.delete(id); else young.set(id, k); },
     bring(id, x, z) { const m = mine(id); if (!m || !m.tame || (rider && rider.id === id)) return false; send({ bring: { id, x: x + half, y: z + half } }); return true; },
-    get held() { return hand ? { id: hand.id, berries: hand.n } : null; },
+    get held() { return hand ? { id: hand.id, berries: hand.n, ...(hand.soon && hand.soon() ? { soon: true } : {}) } : null; },
     putDown({ x, z, berries = TAME.mouthful, id = 0 }) { wake(); const f = { id: 'h' + nextId++, kind: 'heap', x, z, n: berries, first: berries, forId: id, out: id ? outFor(id, DRAW.heap, { x, z }) : 0 }; foods.set(f.id, f); send({ food: foodSent(f) }); return f.id; },
     takeUp(id) { const f = foods.get(id); if (!f) return 0; foods.delete(id); if (trough === f) trough = null; send({ gone: id }); return f.n; },
     trough(at) { wake(); let had = 0; if (trough) { had = api.takeUp(trough.id); trough = null; } if (!at) return null; trough = { id: 't' + nextId++, kind: 'trough', x: at.x, z: at.z, heading: at.heading || 0, n: at.berries ?? had, first: 60 }; foods.set(trough.id, trough); send({ food: foodSent(trough) }); return trough.id; },
