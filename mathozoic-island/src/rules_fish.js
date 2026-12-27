@@ -9,6 +9,7 @@ export const FISH = {
   under: 0.17,                   // how far under the surface the one lies that the spear goes to
   runs: 2.4, wades: 0.35,        // walking faster than this near them, or through water faster than that, and they are off
   off: [2.2, 4.5],               // seconds of quiet till each comes back, one sooner and one later
+  rises: [2.5, 7],               // seconds from one of them touching the surface to the next
   hold: 2.2,                     // with the math off: seconds the key is held
   shown: 0.75,                   // how long the fish is looked at on the point before it goes up the light
   long: [0.42, 0.6],             // how long they are, metres

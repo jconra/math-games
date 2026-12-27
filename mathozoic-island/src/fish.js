@@ -18,11 +18,11 @@ import { ask } from './fishsum.js?v=1';
 import './fishpics.js?v=1';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (u) => { u = clamp(u); return u * u * (3 - 2 * u); }, NONE = { x: 0, y: 0, mag: 0 }, FULL = 'Full: drop something first';
-// (how far the point goes from where it is held ready to where it is at the end of the thrust: along the aim, up from it, to the left of it; measured on both bodies)
-const GOES = { on: 0.86, up: 0.39, left: 0.08 }, TURN = -0.42, REST = 1.2, STEEP = -1.2;          // (steeper than anything else is aimed: a bank is above its water)
+// (how far the point goes from where it is held ready to where it is at the end of the thrust: along the aim, up from it, to the left of it; measured. SEEN: from how far round your side the view shows it, at the least and the most, and from how high)
+const GOES = { on: 0.86, up: 0.39, left: 0.08 }, TURN = -0.42, REST = 1.2, SEEN = [0.62, 1.25, 0.46], STEEP = -1.2;          // (steeper than anything else is aimed: a bank is above its water)
 
-// (Mathwood's bass is a strong green: here it is a plain grey-green, a little darker in the water than out of it)
-export const TINT = { under: [1.5, 1.25, 1.9], out: [2.0, 1.55, 2.6] };
+// (Mathwood's bass is a strong green: here it is a plain grey-green; lighter under the water than out of it, or on a river's dark bed nobody would see it)
+export const TINT = { under: [1.8, 1.6, 2.2], out: [1.55, 1.45, 2.0] };
 
 export async function make(G) {
   const { scene, camera, input, me, partner, view, carry, gather, sounds, isle, floor } = G, had = G.had && typeof G.had === 'object' ? G.had : {}, V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q4 = new THREE.Quaternion(), group = new THREE.Group(); group.name = 'fish'; scene.add(group);
@@ -40,6 +40,8 @@ export async function make(G) {
     for (const f of shoal.list) { if (f.k <= 0.01) { const b = bodies.get(f); if (b) b.root.visible = false; continue; } const b = drawn(f), y = (shoal.place?.level ?? 0) - f.under, l = f.long * 0.42; b.root.visible = true; b.root.position.set(f.x + Math.sin(f.h) * l, y, f.z + Math.cos(f.h) * l); b.root.rotation.set(0, f.h, clamp((f.bend || 0) * -0.05, -0.25, 0.25)); b.root.scale.setScalar(Math.max(0.05, ease(f.k))); b.wiggle = clamp(0.22 + f.v * 0.45 + Math.abs(f.bend || 0) * 0.08, 0.15, 0.9); b.speed = 3.2 + Math.min(9, f.v * 5); b.update(dt); }
     for (const f of [...bodies.keys()]) if (!shoal.list.includes(f) && f !== J?.fish) drop(f);
   }
+  // (now and then one of them touches the surface: small rings on the water, which are seen from farther off than the fish itself)
+  let rise = 2; function rises(dt) { if (J || (rise -= dt) > 0) return; rise = R.rises[0] + Math.random() * (R.rises[1] - R.rises[0]); const L = shoal.list.filter((f) => f.near), f = L[Math.floor(Math.random() * L.length)]; if (!f || !shoal.place) return; isle.land?.water?.stirUp?.('fish' + nth++, f.x, f.z, 0.6, camera.position.distanceTo(V2.set(f.x, shoal.place.level, f.z))); }
   // (where the spear goes in and the fish comes out: drops, the water's own rings, and one thin line of light round it that is seen by any light)
   const drops = makeDrops(scene), rings = [], ringG = new THREE.RingGeometry(0.965, 1, 48).rotateX(-Math.PI / 2); function ring(x, y, z, size) { const m = new THREE.Mesh(ringG, new THREE.MeshBasicMaterial({ color: 0xdfeef2, transparent: true, opacity: 0, depthWrite: false })); m.position.set(x, y + 0.012, z); m.renderOrder = 3; scene.add(m); rings.push({ m, t: 0, size }); }
   function spread(dt) { drops.step(dt); for (let i = rings.length; i--;) { const q = rings[i]; q.t += dt; const u = q.t / 1.1; if (u >= 1) { scene.remove(q.m); q.m.material.dispose(); rings.splice(i, 1); continue; } q.m.scale.setScalar(0.06 + q.size * Math.sqrt(u)); q.m.material.opacity = 0.3 * (1 - u) * (1 - u) * clamp(0.2 + (isle.sun?.intensity ?? 3) / 3, 0.2, 1); } }
@@ -128,8 +130,12 @@ export async function make(G) {
   // (the math off: the ring fills while the key is held, once the spear is up; let go, it empties and the spear goes down)
   function hold(dt) { const up = W && W.k > 0.6; J.full = J.into >= 1; if (J.full) return; if (gather.held) { J.rest = REST; if (up) { sound ||= sounds.play('ring fills') || { h: null }; J.into = Math.min(1, J.into + dt / R.hold); if (J.into >= 1) { quiet(); sounds.play('ring full'); J.full = true; } } } else { quiet(); J.into = Math.max(0, J.into - dt * 0.9); if ((J.rest -= dt) <= 0) { letGo(); return; } } fill(); }
 
-  // (through your own eyes: down to the water, and up with the fish, unless you look elsewhere yourself)
-  function eyes(dt) { if (!view.own || !J || J.state === 'come' || performance.now() - input.lookedAt < 700) return; const p = J.fish ? point(V) : V.set(J.b.x, J.b.level, J.b.z), dx = p.x - me.pos.x, dz = p.z - me.pos.z, k = 1 - Math.exp(-dt * 3.5), up = clamp(Math.atan2(p.y - me.pos.y - 1.62, Math.max(0.3, Math.hypot(dx, dz))) * 0.72, -1.1, 0.7); view.yaw += wrap(Math.atan2(dx, dz) - view.yaw) * k; view.pitch += (up - view.pitch) * k; }
+  // (the view, unless you look round yourself: through your own eyes down to the water and up with the fish; from behind, round to one side of you and a little higher, or your own back would hide all of it)
+  function eyes(dt) {
+    if (!J || performance.now() - input.lookedAt < 700) return;
+    if (!view.own) { const c = view.chase, off = wrap(view.yaw - J.yaw), k = 1 - Math.exp(-dt * 2.4); if (!c) return; J.side ||= off < 0 ? -1 : 1; if (Math.abs(off) < SEEN[0] || Math.abs(off) > SEEN[1]) view.yaw += wrap(J.yaw + J.side * (SEEN[0] + 0.12) - view.yaw) * k; if (c.pitch < SEEN[2]) c.pitch += (SEEN[2] - c.pitch) * k; return; }
+    if (J.state === 'come') return; const p = J.fish ? point(V) : V.set(J.b.x, J.b.level, J.b.z), dx = p.x - me.pos.x, dz = p.z - me.pos.z, k = 1 - Math.exp(-dt * 3.5), up = clamp(Math.atan2(p.y - me.pos.y - 1.62, Math.max(0.3, Math.hypot(dx, dz))) * 0.72, -1.1, 0.7); view.yaw += wrap(Math.atan2(dx, dz) - view.yaw) * k; view.pitch += (up - view.pitch) * k;
+  }
 
   return {
     shoal, get bank() { return bank; }, get left() { return left; }, get job() { return J; }, get W() { return W; }, rings, begin, look, get busy() { return !!J && !!(J.fish || J.q); },
@@ -137,7 +143,7 @@ export async function make(G) {
     aside() { if (!J) return false; if (J.fish) { const f = J.fish; give(); J = null; drop(f); shoal.let(); } else letGo(); if (J) { J = null; } W && (W.act = null); down(); return true; },
     step(dt) {
       name(); if ((looked -= dt) <= 0) { looked = 0.5; look(); }
-      work(dt); shoal.step(dt, { x: me.pos.x, z: me.pos.z, speed: me.speed, wet: Math.max(0, depthAt(me.pos.x, me.pos.z)), still: !!J }); swim(dt); spread(dt); eyes(dt); if (lowering && !J && W && W.k <= 0) given();
+      work(dt); shoal.step(dt, { x: me.pos.x, z: me.pos.z, speed: me.speed, wet: Math.max(0, depthAt(me.pos.x, me.pos.z)), still: !!J }); swim(dt); rises(dt); spread(dt); eyes(dt); if (lowering && !J && W && W.k <= 0) given();
     },
     plain: () => ({ told, asked: [...seen], low: isle.fish?.saved() || [], ...(J && J.fish && !J.sent ? { lying: { x: +J.b.stand[0].toFixed(2), z: +J.b.stand[1].toFixed(2) } } : {}) }),
   };
