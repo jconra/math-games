@@ -38,6 +38,13 @@ export const lentOut = (of) => !!(of.home?.room?.busy || of.home?.room?.inside |
 export const hurtOf = (of) => !!of.danger?.mate?.down;
 // is something after you, or at the fence? (danger.js near; one that only looks up as you pass, or goes, does not count. Then nobody leads you anywhere, and no hint is said)
 export const huntersAt = (of) => !!of.danger?.near;
+// Leading you somewhere (orders.js): do you come along? A: { close, near, idle, t, most }, yours, left: metres you and they have to go still, apart: between you, both: you walk and so do they (you are on a way that leads round something),
+// hands: yours are at something. -> 'there', 'over' (you do not come), 'waits', 'goes', or 'hands': you are at something longer, and they are with you as at any other time; when it is done they lead on
+export function led(A, { yours, left, apart, both = false, hands = false }, dt, R) {
+  A.t += dt; A.hands = hands ? (A.hands || 0) + dt : 0; if (yours < A.near - 0.4 || (apart < 8 && both)) { A.near = Math.min(A.near, yours); A.idle = 0; } else A.idle += hands ? dt * R.hands : dt;
+  if (yours < A.close || (left < A.close && yours < A.close + 1.8)) return 'there'; if (A.idle > R.leads || A.t > A.most) return 'over'; if (A.hands > R.short) return 'hands';
+  return hands || yours - left > 5 || apart > 8 || (A.idle > 2 && apart > 3.5) ? 'waits' : 'goes';          // (no further ahead of you than a few metres)
+}
 // do they stand where something is to rise: on the ground of a building that has all it needs, or on the line of the piece of fence you put up? (the distances at which stations.js and build.js walk them off it)
 export function inTheWayOf([x, z], { piece = null, rising = [], ground = 0.62, line = 0.6 } = {}) {
   if (piece?.a) { const [ax, az] = piece.a, dx = piece.b[0] - ax, dz = piece.b[1] - az, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - ax - dx * u, z - az - dz * u) < line) return true; } return rising.some((b) => apart(b, x, z) < ground);

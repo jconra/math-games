@@ -24,10 +24,10 @@ export const ORDERS = {
   build: { piece: 1.15, clear: 5 },
   // A HINT, now and then, from whoever leads (rules.js who.titles; next.js). DECIDED: "if you choose to be the lab assistant and your partner to be captain or something then they would be more inclined to guide you
   // by asking you to do stuff ... if you picked yourself to be captain and them as a lab assistant then they would be receptive to following orders." `on: false` here switches every hint off.
-  // STAND-IN: seconds of quiet before the first, and between two (a partner above you; one like you: `alike` times as long; one below you never hints, only warns), how long after one that you have done as they said (`done`), and how long you go another way before they give up leading; how far off they still lead you to iron, and to a tree your axe goes through, metres.
+  // STAND-IN: seconds of quiet before the first, and between two (a partner above you; one like you: `alike` times as long; one below you never hints, only warns), how long after one that you have done as they said (`done`), and how long you go another way before they give up leading (`hands`: while yours are at something, a vine or a tree by the way, it counts so much of that; after `short` seconds of it they come and stand by you, and lead on when it is done); how far off they still lead you to iron, and to a tree your axe goes through, metres.
   // The very first steps, till the first axe is made, are told by any partner, one below you too (next.js FIRST)
   // (often: a step said so often in vain makes way for the one after it; slower, slowest: each hint nothing came of makes the quiet so many times as long, up to so much)
-  hints: { on: true, first: 17, every: 200, done: 75, alike: 1.8, shows: 7, leads: 9, ore: 340, wood: 60, beds: 2, soon: 25, often: 2, slower: 1.2, slowest: 2 },
+  hints: { on: true, first: 17, every: 200, done: 75, alike: 1.8, shows: 7, leads: 9, hands: 0.2, short: 3, ore: 340, wood: 60, beds: 2, soon: 25, often: 2, slower: 1.2, slowest: 2 },
   // WHO IS ABOVE WHOM: STAND-IN: captain above all, lab assistant below all, the rest alike
   ranks: { Captain: 3, 'Head researcher': 3, 'Field guide': 2, Doctor: 2, Engineer: 2, Researcher: 2, 'Lab assistant': 1 },
   // STAND-IN: this near, metres, they stop what they are at and turn to you while you ask

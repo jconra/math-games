@@ -42,6 +42,7 @@ import { isSown } from '../../labs/dino/gather.js?v=5';          // (a bush you 
 import { FARM } from './rules_farm.js?v=1';
 import { counting } from './counted.js?v=1';
 import { bring } from './step.js?v=1';
+import { makeHold } from './holdsign.js?v=1';
 
 // how high over the thing's foot the card hangs, metres; the heights over your feet the axe is swung at (grip.js: lower or higher than these the arms do not go)
 export const UP = { tree: 1.45, stone: 1.0, site: 1.0, berries: 1.0 }, BLOW = { low: 0.4, high: 1.2 };
@@ -59,7 +60,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   const front = new THREE.Scene(), ask = counting(makeAsk(front), { player, saved: () => saved() }) /* (every answer on it counts in the shared levels) */, bend = makeBend(me, floor), V = new THREE.Vector3(), E = new THREE.Vector3(), key = () => (input.touch ? 'Tap' : 'E');
   ask.you = () => (view.own ? null : me.pos);          // (every ring hangs beside you, never over your own head and hands)
   let arms = makeArms(me.c), grip = carry.grip;      // (another body while the slides are still up: G.recast)
-  const dealt = new Map(), paid = new Map(), felled = [], bites = []; let J = null, near = null, looked = 0, held = false, finger = null, ringOver = 0, sizes = { W: 1, H: 1 }, wayOut = null, seed = 1; try { fix(player); } catch (e) { console.warn('the math levels could not be read', e); }
+  const dealt = new Map(), paid = new Map(), felled = [], bites = []; let J = null, near = null, looked = 0, held = false, ringOver = 0, sizes = { W: 1, H: 1 }, wayOut = null, seed = 1; const press = makeHold({ use: () => { if (!J && near) G.use(); }, drags: (e) => input.drags?.(e) }); try { fix(player); } catch (e) { console.warn('the math levels could not be read', e); }
   for (const { id, ...q } of begun) paid.set(id, q);          // (what you had begun when the page was left: its question is answered, and so many blows are in it)
   const at = (t, up = 1) => V.set(t.x, (t.y ?? floor(t.x, t.z)) + up, t.z).clone(), play = (name, where, size) => sounds.play(name, { at: where, values: size == null ? null : { size } });
   // (whether the island stands still while a question is up: rules.js pauses)
@@ -186,7 +187,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   const CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad4', 'KeyH', 'Escape'], NONE = { x: 0, y: 0, mag: 0 }; let wasHelp = false;
   function before(dt, { move, run, yaw, on = true }) {
     aside(ask.isOpen || G.more.some((m) => m.page) || (!!carry.A.low && carry.open) /* (such a page is as wide as the screen, and has an x) */);
-    held = input.held('KeyE') || input.held('Enter') || finger != null; if (ask.isOpen) for (const c of CODES) if (input.tap(c)) ask.press(c); carry.numbers = !ask.isOpen; carry.hush = !!ask.ring.want || ask.isOpen || others() || !!carry.asked;          // (asked: the view from above is wanted)
+    press.step(dt); held = input.held('KeyE') || input.held('Enter') || press.on; if (ask.isOpen) for (const c of CODES) if (input.tap(c)) ask.press(c); carry.numbers = !ask.isOpen; carry.hush = !!ask.ring.want || ask.isOpen || others() || !!carry.asked;          // (asked: the view from above is wanted)
     if (ask.helping !== wasHelp) { wasHelp = ask.helping; if (wasHelp && J) play('help opens'); }
     if (!on || carry.open) letGo(); const push = move.mag > 0.08, out = { move, run, yaw, clip: null, clipSpeed: 1, face: null };
     grip.quick = J && J.T ? TO_HAND : 0;
@@ -320,9 +321,9 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), aim = (x, y) => { ndc.set(x / sizes.W * 2 - 1, 1 - y / sizes.H * 2); ray.setFromCamera(ndc, camera); return ray; };
   const on = (P, x, y, pad) => { const m = P.meet(aim(x, y)); return m && m.x > -pad && m.y > -pad && m.x < P.w + pad && m.y < P.h + pad ? m : null; }; let last = null, hot = false;
   function pressed(x, y, touch) { if (!ask.isOpen) return false; const m = on(ask.card, x, y, 0); if (!m) return false; const r = ask.card.at(m.x, m.y, touch ? 6 : 0); if (r) ask.click(r); return true; }
-  // (before input.js sees it: a thumb on the ring is not the thumb that walks)
-  canvas.addEventListener('pointerdown', (e) => { if (G.math || finger != null || carry.open || e.button === 2 /* (that one takes aim, also over a sign) */) return; const [x, y] = spotOf(e, canvas), pad = e.pointerType === 'touch' ? 26 : 6; if (!((G.sign && !G.sign.dull && near && (what[near.kind] || near.hold) && G.signPanel && on(G.signPanel, x, y, pad)) || ((J || others()) && ask.ring.group.visible && on(ask.ring, x, y, pad)))) return; e.stopImmediatePropagation(); e.preventDefault(); if (e.pointerType === 'touch') input.touch = true; finger = e.pointerId; try { canvas.setPointerCapture(finger); } catch (_) { /* gone already */ } if (!J && near) G.use(); }, true);
-  for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(k, (e) => { if (e.pointerId === finger) finger = null; }, true); canvas.addEventListener('pointermove', (e) => { last = e.pointerType === 'touch' ? null : e; }); canvas.addEventListener('pointerleave', () => { last = null; });
+  // (before input.js sees it: a thumb on the ring is not the thumb that walks; and what turns out to be a look round is given to it: holdsign.js)
+  canvas.addEventListener('pointerdown', (e) => { if (G.math || press.on || carry.open || e.button === 2 /* (that one takes aim, also over a sign) */) return; const [x, y] = spotOf(e, canvas), pad = e.pointerType === 'touch' ? 26 : 6; if (!((G.sign && !G.sign.dull && near && (what[near.kind] || near.hold) && G.signPanel && on(G.signPanel, x, y, pad)) || ((J || others()) && ask.ring.group.visible && on(ask.ring, x, y, pad)))) return; e.stopImmediatePropagation(); e.preventDefault(); if (e.pointerType === 'touch') input.touch = true; press.down(e, !!J || !near); try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* gone already */ } }, true);
+  for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(k, (e) => press.up(e, k !== 'pointerup'), true); canvas.addEventListener('pointermove', (e) => { press.move(e); last = e.pointerType === 'touch' ? null : e; }); canvas.addEventListener('pointerleave', () => { last = null; });
   function mouse() { if (!ask.isOpen && !hot) return; const m = ask.isOpen && last && !last.buttons ? on(ask.card, ...spotOf(last, canvas), 0) : null, r = m && ask.card.at(m.x, m.y); ask.card.setHot(r ? r.id : null); hot = !!r; canvas.style.cursor = hot ? 'pointer' : ''; }
 
   // (for the save: every tree and stone begun, and how far: { id, swings, chops, done, b, side }; the one you are at as it is this moment)

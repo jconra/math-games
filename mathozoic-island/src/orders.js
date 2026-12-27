@@ -14,7 +14,7 @@ import { PAGES } from '../../labs/holo-ui/holo.js?v=10';
 import { RULES } from './rules.js?v=12';
 import { ORDERS as R, rankOf, isDark } from './rules_orders.js?v=6';
 import { DANGER } from './rules_danger.js?v=8';
-import { lentOut, inTheWayOf, huntersAt, pour, hurtOf, onBody } from './jobrules.js?v=7';
+import { lentOut, inTheWayOf, huntersAt, led, pour, hurtOf, onBody } from './jobrules.js?v=7';
 import { makeMateWork } from './matework.js?v=12';
 import { makeJobs } from './jobs.js?v=9';
 import { makeSheet } from './ordersheet.js?v=11';
@@ -107,10 +107,11 @@ export async function make(G) {
   // (not while something hunts at the base: looked at twice a second)
   let hunts = false, huntsAt = -1; const hunters = () => { if (t >= huntsAt) { huntsAt = t + 0.5; hunts = huntersAt(G.of); } return hunts; };
   function going(dt, others) {
-    if (hunters()) { ahead = null; J.going.stop(); return false; }
-    const A = ahead, y = [me.pos.x, me.pos.z], p = [partner.pos.x, partner.pos.z], d = len(y, p), left = len(p, A.to), yours = len(y, A.to); A.t += dt; /* (you come: you are nearer, or you walk where they walk, on a way that leads round something) */ if (yours < A.near - 0.4 || (d < 8 && me.speed > 0.6 && partner.speed > 0.6)) { A.near = Math.min(A.near, yours); A.idle = 0; } else A.idle += dt; if ((left < A.close && yours < A.close + 1.8) || yours < A.close || A.idle > R.hints.leads || A.t > A.most || gather.busy || me.pos.y < -50) { ahead = null; J.going.stop(); return false; }
-    // (no further ahead of you than a few metres)
-    const lead = yours - left; if (lead > 5 || d > 8 || (A.idle > 2 && d > 3.5)) { J.idle(dt, others, Math.abs(wrap(Math.atan2(y[0] - p[0], y[1] - p[1]) - partner.heading)) > 0.9 ? Math.atan2(y[0] - p[0], y[1] - p[1]) : null); return true; } if (J.go(dt, others, A.to, { near: A.close - 0.2, v: Math.max(1.5, Math.min(3.6, me.speed + 0.3)) }) === 'lost') { ahead = null; return false; } return true;
+    if (hunters() || me.pos.y < -50) { ahead = null; J.going.stop(); return false; }
+    const A = ahead, y = [me.pos.x, me.pos.z], p = [partner.pos.x, partner.pos.z], how = led(A, { yours: len(y, A.to), left: len(p, A.to), apart: len(y, p), both: me.speed > 0.6 && partner.speed > 0.6, hands: gather.busy }, dt, R.hints);
+    if (how !== 'waits' && how !== 'goes') { if (how !== 'hands') ahead = null; J.going.stop(); return false; }
+    if (how === 'waits') { const w = Math.atan2(y[0] - p[0], y[1] - p[1]); J.idle(dt, others, Math.abs(wrap(w - partner.heading)) > 0.9 ? w : null); return true; }
+    if (J.go(dt, others, A.to, { near: A.close - 0.2, v: Math.max(1.5, Math.min(3.6, me.speed + 0.3)) }) === 'lost') { ahead = null; return false; } return true;
   }
 
   // ── small help nobody asked for ── a full pack: some of it over to them as light, to the crate, and back; hungry: berries

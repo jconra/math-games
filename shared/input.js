@@ -23,6 +23,8 @@
 //                   click just beside it still counts (its outline on screen, padded a few pixels: more for a finger).
 //                   Returns a function that takes it away again; I.removeTarget(object) does too
 //     I.pickAt(x, y) the target under a point on the page (client pixels), or null
+//     I.drags(e)    a press that something drawn over the view took for itself, and that turns out to be the start of a look round:
+//                   from this pointer event on it drags the view (and is no click when it is let go)
 //     I.camera      the camera picks are worked out through (set it any time)
 //     I.enabled     false while a panel is open over the game: everything held is let go, nothing is read
 //     I.touch       true once the page has been touched (the game can show its touch buttons)
@@ -141,6 +143,7 @@ export function makeInput(canvas, { camera = null, stick: stickLook = null } = {
       if (p.moved > DRAG_PX && !p.pinch) { look.dx += dx; look.dy += dy; I.lookedAt = performance.now(); I.dragging = true; }
     }
   }
+  I.drags = (e) => { if (enabled) ptrs.set(e.pointerId, { mode: 'look', x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: DRAG_PX + 1, t0: performance.now(), touch: e.pointerType !== 'mouse', button: e.button }); };
   function onUp(e) {
     const p = ptrs.get(e.pointerId); if (!p) return;
     ptrs.delete(e.pointerId);
