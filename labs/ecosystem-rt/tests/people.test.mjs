@@ -2,7 +2,7 @@
 // into the lab; a closed fence keeps a pack out and a gap lets it in; they mind lights; a blow, a fright; a pack goes home fed no worse.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
 import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=46'; import { SPECIES } from '../species.js?v=38'; import { TPD, TICK } from '../world.js?v=37'; import { REST } from '../animals.js?v=40'; import { changeFence } from '../fence.js?v=1';
-import { tellMind, mindsNow, ringOf, lifeOf, MIND, WORD } from '../people.js?v=5'; import { tellFolk } from '../tame.js?v=5'; import { makeGround } from '../labground.js?v=2'; import { LANDING } from '../../dino/clearing.js?v=2'; import { makeFences, solids as fenceSolids } from '../../dino/fence.js?v=6'; import { solids as sidesOf } from '../../dino/footprint.js?v=2';
+import { tellMind, mindsNow, ringOf, lifeOf, MIND, WORD } from '../people.js?v=5'; import { tellFolk } from '../tame.js?v=5'; import { makeGround } from '../labground.js?v=2'; import { overlapCircle } from '../physics.js?v=36'; import { LANDING } from '../../dino/clearing.js?v=2'; import { makeFences, solids as fenceSolids } from '../../dino/fence.js?v=6'; import { solids as sidesOf } from '../../dino/footprint.js?v=2';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../lands', import.meta.url))), H = L.world / 2, NIGHT = Math.round(TPD * 0.62);
 const K = (id) => SPECIES.findIndex((s) => s.id === id), at = (place) => { const C = LANDING[place]; return { C, x: C.x + H, y: C.z + H, r: 13.5, cut: 1 }; };
 const begin = (seed = 1, place = 0, to = NIGHT) => { const B = at(place), sim = makeSim({ seed, world: { clearing: { x: B.C.x, z: B.C.z, r: 12.5 } } }, { land: L }); sim.runTo(to); return { sim, B }; };
@@ -189,4 +189,26 @@ test('a big one that has broken a hole comes in by it when somebody is at home, 
     const { sim, B } = begin(seed, place); fence(sim, B, { n, R }); tellMind(sim, { scare: 'scary', base: base(B), people: [[B.x, B.y, 0, 0, 0]], call: { kind: 'tyrant', n: 1 } }); const a = sim.minds.mine[0]; let gone = 0, seen = 0, inn = false, out = false;
     const go = (secs) => run(sim, secs, () => { for (const e of sim.minds.log) if (e.n > seen) { seen = e.n; if (e.what === 'leant' && e.times >= 2) { gone++; changeFence(sim, { take: [e.piece] }); } } if (off(B, a) < R - a.bodyS) inn = true; if (inn && off(B, a) > R + a.bodyS) out = true; return !!a.mi; }); go(420); assert.ok(inn, `place ${place}: it came in`); tellMind(sim, { dismiss: true }); go(260); assert.ok(out, 'and out'); assert.equal(a.mi, null, 'home'); assert.ok(gone <= 2, gone + ' pieces'); pieces += gone;
   } assert.ok(pieces <= 6, pieces + ' pieces in four visits');
+});
+
+// ITS BODY AND SOMEBODY'S: so many are sprung at, out in the open; each step's straight line is looked at every twentieth of a second, as the page draws it, till it is well off again
+// (in: how deep its trunk went into anybody by its own step, metres; round: how far round him it came out, radians)
+function springs(kind, n, { v = 0, two = false, wall = false } = {}) {
+  const { sim, B } = begin(3), out = [], A = () => sim.animals.filter((a) => a.k === K(kind) && a.alive && a.grow >= 1 && a.mi === null && a.health > 0.6 && a.tm === null && !(a.inW > 0) && sim.tick > a.miT); tellMind(sim, { scare: 'scary', base: base(B), people: [null, null] }); let walls = 0;
+  for (let c = 0; c < n * 8 && out.length < n; c++) {
+    const L2 = A(); if (!L2.length) { sim.runTo(sim.tick + 60); continue; } const a0 = L2[c % L2.length], far = a0.len * 0.5 + 13; let P = null; for (let i = 0; i < 12 && !P; i++) { const w = c * 2.4 + i * 0.52, x = a0.x + Math.cos(w) * far, y = a0.y + Math.sin(w) * far; if (sim.world.canWalk(x, y, { m: 50, flies: false, inW: 0 }) && Math.hypot(x - B.x, y - B.y) > 60 && sim.world.stretchAt(x, y, a0.m) === sim.world.stretchAt(a0.x, a0.y, a0.m)) P = [x, y, w]; } if (!P) continue;
+    const me = [P[0], P[1], 0, 0, P[2] + Math.PI], mate = two ? [P[0] + Math.sin(P[2]) * 1.9, P[1] - Math.cos(P[2]) * 1.9, 0, 0, me[4]] : null, all = two ? [me, mate] : [me]; if (wall) { const W = [P[0] + Math.cos(P[2]) * 0.6 - H, P[1] + Math.sin(P[2]) * 0.6 - H], put = []; for (let i = -4; i < 4; i++) put.push([`f${10 + walls}.${i + 4}`, W[0] - Math.sin(P[2]) * i * 2, W[1] + Math.cos(P[2]) * i * 2, W[0] - Math.sin(P[2]) * (i + 1) * 2, W[1] + Math.cos(P[2]) * (i + 1) * 2, 0.12, false]); walls++; changeFence(sim, { put }); }
+    let one = null, a = null; run(sim, 100, (t, log) => {
+      const S = of(log, 'lunge')[0]; if (!one && of(log, 'crouch').length && v) { me[2] = Math.cos(c) * v; me[3] = Math.sin(c) * v; } if (one) for (let f = 1; f <= 10; f++) { const x = a.x0 + (a.x - a.x0) * f / 10, y = a.y0 + (a.y - a.y0) * f / 10; for (const p of all) one.in = Math.max(one.in, overlapCircle(x, y, a.h, a.bodyS, a.bodyR, p[0], p[1], 0.25)); }
+      if (!one && S) { a = sim.animals.find((q) => q.id === S.id); one = { in: 0, th: null, round: 0, struck: false, who: S.who, end: t + 9 }; } if (!one) { me[0] += me[2] * TICK; me[1] += me[3] * TICK; tellMind(sim, { people: [me, mate] }); return; }
+      const q = all[one.who] || me, w = Math.atan2(a.y - q[1], a.x - q[0]); one.th ??= w; if (of(log, 'strike', a.id).length && !one.struck) { one.struck = true; me[2] = me[3] = 0; one.end = t + 6; } me[0] += me[2] * TICK; me[1] += me[3] * TICK; tellMind(sim, { people: [me, mate] });          // (a blow stops him where he is)
+      if (one.struck && Math.hypot(a.x - q[0], a.y - q[1]) > a.len) one.round = Math.abs(Math.atan2(Math.sin(w - one.th), Math.cos(w - one.th))); return t < one.end;
+    }); if (one) out.push(one); tellMind(sim, { people: [null, null], dismiss: true }); if (wall) changeFence(sim, { take: Array.from({ length: 8 }, (_, i) => `f${9 + walls}.${i}`) }); sim.runTo(sim.tick + 6);
+  } return out;
+}
+test('a spring ends with its chest before you: its body is never in yours, nor in your partner\'s, and it strikes as it did', { timeout: 300000 }, () => {
+  for (const [name, kind, n, o] of [['standing', 'raptor', 16, {}], ['walking', 'raptor', 12, { v: 1.6 }], ['two of you', 'raptor', 12, { two: true }], ['a wall behind you', 'raptor', 8, { wall: true }], ['a big one', 'midhunter', 6, {}]]) {
+    const S = springs(kind, n, o); assert.ok(S.length >= n * 0.75, `${name}: ${S.length} sprang`); const bad = S.filter((s) => s.in > 0.06); assert.equal(bad.length, 0, `${name}: ${bad.length} of ${S.length} had their body in somebody's, by up to ${Math.max(...S.map((s) => s.in)).toFixed(2)} m`); assert.ok(S.filter((s) => s.struck).length >= S.length * (n > 6 ? 0.75 : 0.5), `${name}: ${S.filter((s) => s.struck).length} of ${S.length} struck`);
+    if (!o.v && !o.two) assert.ok(S.filter((s) => s.round > 2.2).length <= 1, `${name}: they went off on the side they came from: ${S.map((s) => s.round.toFixed(1)).join(' ')}`);
+  }
 });
