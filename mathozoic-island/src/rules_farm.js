@@ -9,4 +9,7 @@ export const FARM = {
   stand: 0.6, presses: 2,              // metres you stand from it; how often your hand goes to the ground
   hold: 1.1,                           // math off: seconds the key is held
   still: 1.4, says: 6, by: 24,         // with the berries for a bush on you, standing still so many seconds on open ground, inside your fence or so many metres from the lab's door: "Plant a bush", for so many seconds
+  trough: 60,                          // berries the feeding trough holds, as many as are drawn in it (a horned one eats six at a mouthful)
+  // what each kind likes best, { horned: 'fig' }: nobody has said yet, so berries are for all of them and nothing reads this line. The simulation counts its food in berries (labs/ecosystem-rt/tamerules.js)
+  likes: {},
 };

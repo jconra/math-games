@@ -1,6 +1,7 @@
 // The garden's own questions and numbers (farmsum.js, rules_farm.js): node --test mathozoic-island/tests/farm.test.mjs
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { askPlanting, shapeOf } from '../src/farmsum.js';
+import { readFileSync } from 'node:fs';
+import { askPlanting, shapeOf, pour } from '../src/farmsum.js';
 import { FARM } from '../src/rules_farm.js';
 import { BUILDINGS, GOODS, FROM } from '../src/rules_things.js';
 import { ITEMS } from '../src/goods.js?v=2';
@@ -27,4 +28,9 @@ test('every question, at every step and for every planting: four different answe
 test('the garden is worth it: a bush gives back what it took in its first day, more than a wild one, and the island and the table agree on how long it takes', () => {
   for (const h of BUSH.tall) assert.ok(FARM.gives.bush > berriesOf(h)); assert.ok(FARM.gives.bush > BUILDINGS.bush.of.berries); assert.equal(FARM.minutes * (DAYS.bush + DAYS.berries), 60); assert.ok(FARM.row > BUILDINGS.bush.foot[0], 'bushes in a row do not stand in one another');
   assert.ok(GOODS.fig && FROM.fig && ITEMS.fig.use === 'food' && ITEMS.fig.gives > ITEMS.berries.gives);
+});
+
+test('the trough takes all you have up to what it holds and never more, and it holds what the island draws in it', () => {
+  assert.equal(pour(24, 0), 24); assert.equal(pour(200, 0), FARM.trough); assert.equal(pour(24, FARM.trough - 5), 5); assert.equal(pour(24, FARM.trough), 0); assert.equal(pour(24, FARM.trough + 9), 0); assert.equal(pour(0, 10), 0); assert.equal(pour(3.7, 0), 3);
+  const drawn = /BERRY = \{[^}]*trough: (\d+)/.exec(readFileSync(new URL('../../labs/dino/tamework.js', import.meta.url), 'utf8')); assert.equal(+drawn[1], FARM.trough);
 });

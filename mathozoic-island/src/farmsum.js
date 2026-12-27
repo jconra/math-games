@@ -4,6 +4,7 @@
 //   shapeOf([[x, z], ...], step) -> { rows, cols } if they stand in whole rows, else { rows: 0, cols: 0 }
 import { kindFor, taken, times, shared, near, put } from './stationsum.js?v=1';
 import { a as an } from './say.js?v=1';
+import { FARM } from './rules_farm.js?v=1';
 
 export function shapeOf(at, step) {
   const none = { rows: 0, cols: 0 }, lines = (i) => { const v = at.map((p) => p[i]).sort((a, b) => a - b), out = []; for (const q of v) if (!out.length || q - out[out.length - 1] > step * 0.4) out.push(q); return out; }, X = lines(0), Z = lines(1); if (X.length < 2 || Z.length < 2 || X.length * Z.length !== at.length) return none;
@@ -26,3 +27,5 @@ export function askPlanting({ what = 'bush', n, rows = 0, cols = 0, each = { ber
   };
   return { ...put(k, title, Q[k](), rand), sum: k };
 }
+// how many berries go into the trough now, of so many you have, with so many in it already
+export const pour = (have, has) => Math.max(0, Math.min(Math.floor(have), FARM.trough - has));

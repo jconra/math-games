@@ -26,11 +26,11 @@ import { sideOf } from './reach.js?v=9';
 import { askBuild } from './stationsum.js?v=1';
 import { list as said, word, many } from './say.js?v=1';
 import { lightOf, rising, footOn } from './glow.js?v=1';
-import { KINDS } from './kinds.js?v=1';
 import { makePlacing } from './placing.js?v=1';
 import { makeStation } from './station.js?v=1';
 import { joinWorks } from './works.js?v=1';
 import { joinCrates } from './crates.js?v=1';
+import { joinTrough } from './trough.js?v=1';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), sum = (o) => Object.values(o).reduce((s, n) => s + n, 0), NONE = { x: 0, y: 0, mag: 0 }, CLEAR = 0.62, LANDS = { wood: 'log set', board: 'log set', stick: 'log set', stone: 'stone laid', rock: 'stone laid', rope: 'vine wound', vine: 'vine wound' };
 export async function make(G) {
@@ -160,7 +160,7 @@ export async function make(G) {
   const placing = S.placing = makePlacing(S);
   // the first kinds
   joinCrates(S); S.page = makeStation(S); joinWorks(S);
-  const tame = () => isle.tame; kind('trough', { ...KINDS.trough, can: () => (all('trough').length ? 'You have a trough' : null), at(b, obj) { if (!tame()?.trough) return; tame().trough({ x: b.x, z: b.z, heading: headingOf(b) }); obj.visible = false; }, gone() { tame()?.trough?.(null); }, sign(b, T) { const n = stores.have('berries', [b.x, b.z]); T.text = n ? 'Put berries in' : 'Needs berries'; T.dull = !n; }, use(b) { const n = Math.min(10, stores.have('berries', [b.x, b.z])); if (!n) return; const L = spend({ berries: n }, [b.x, b.z]); if (L) fly(L, () => b.to((Math.random() - 0.5) * 1.1, 0.42, 0), { done: () => { tame()?.fill?.(n); play('part laid', b.to(0, 0.4, 0)); } }); } });
+  joinTrough(S);
   // (what was saved: buildings the island knows and this does not are taken down, and the other way round put up: the two are saved together, but a page may be shut between)
   if (G.had) { next = G.had.next || 1; for (const q of G.had.list || []) rec(q); } for (const q of isle.build.list()) { const b = recs.get(q.id); if (!b || !b.built) isle.build.take(q.id); }
   // (for trying: ?built=bench:4:21,crate:0:21:1 stands there from the start; right of the lab's middle, out from it toward the door's side, quarter turns; `bench*` only as light)
