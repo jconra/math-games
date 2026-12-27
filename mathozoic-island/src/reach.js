@@ -17,7 +17,7 @@ import { inside } from '../../labs/dino/walk.js?v=4';
 import { RULES } from './rules.js?v=10';
 import { ITEMS } from '../../labs/holo-ui/logic.js?v=7';
 import './goods.js?v=3';
-import { isSown } from '../../labs/dino/gather.js?v=4';
+import { isSown } from '../../labs/dino/gather.js?v=5';
 
 // what of a bush's berries found no room: a heap between you and the bush, or null -> { n, x, z }
 export const restOf = (f, left, me) => (f.bush && left > 0 ? { n: left, x: me.x + (f.places[0][0] - me.x) * 0.5, z: me.z + (f.places[0][2] - me.z) * 0.5 } : null);

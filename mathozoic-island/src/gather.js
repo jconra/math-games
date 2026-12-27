@@ -24,7 +24,7 @@ import { besideOf, CUT, WAYS } from '../../labs/holo-ui/swing.js?v=2';
 import { piecesOf } from '../../labs/dino/boulders.js?v=7';
 import { shapes as stones } from '../../labs/dino/rock.js?v=3';
 import { inside, BODY } from '../../labs/dino/walk.js?v=4';
-import { TRUNK_SHARE } from '../../labs/dino/jungle.js?v=8';
+import { TRUNK_SHARE } from '../../labs/dino/jungle.js?v=9';
 import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js?v=2';
 import { RULES } from './rules.js?v=10';
 import { GOES } from './carry.js?v=11';
@@ -35,7 +35,7 @@ import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=3';
 import { standAt, contact } from './stand.js?v=2';
 import { makeBend } from './bend.js?v=1';
 import { makeArms } from './arms.js?v=1';
-import { isSown } from '../../labs/dino/gather.js?v=4';          // (a bush you planted bears more than a wild one: rules_farm.js)
+import { isSown } from '../../labs/dino/gather.js?v=5';          // (a bush you planted bears more than a wild one: rules_farm.js)
 import { FARM } from './rules_farm.js?v=1';
 
 // how high over the thing's foot the card hangs, metres; the heights over your feet the axe is swung at (grip.js: lower or higher than these the arms do not go)
