@@ -1557,7 +1557,7 @@ vec3 crShift(vec3 c, vec3 to, vec3 ref, float m) { return max(c + (to - ref) * m
 #endif`);
     if (PB) sh.fragmentShader = 'varying vec3 vCrRadial; uniform float crBend;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   normal = normalize(mix(normal, normalize(vCrRadial + 1e-6), crBend));`);
-    if (kind === 'hair' && !SL && m.map) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', SKY_SHEEN('crLum(sampledDiffuseColor.rgb) / max(crLum(crHairRef), 1e-4)') + '\n#include <opaque_fragment>');
+    if (kind === 'hair' && !SL && m.map) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', SKY_SHEEN('crLum(sampledDiffuseColor.rgb) / max(crLum(crHairRef), 1e-4)', 2, 0.35) + '\n#include <opaque_fragment>');
     if (SL) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + STRAND_NORMAL)
       .replace('#include <opaque_fragment>', STRAND_LIGHT + '\n#include <opaque_fragment>');
   };
@@ -1577,11 +1577,11 @@ vec3 crShift(vec3 c, vec3 to, vec3 ref, float m) { return max(c + (to - ref) * m
 // cast through a cut-out depth material (c.meshes.hair.customDepthMaterial).
 // (2026-12-27: about half as strong, and lit by the head's own roundness more than by each card's facing: one side of a parting shone and the other was black, with a straight line between)
 // THE SKY IN DARK HAIR (2026-12-27): out of doors in the shade, with no lamp on it, dark hair gave back nothing at all, a flat black cut-out. Real black hair gives back a little of whatever light is
-// round it: this share of it, more on the light strands than the dark. (Beside a fair hair's own colour it is next to nothing)
+// round it: this share of it, more on the light strands than the dark (hair modelled in one piece has its shadows painted in, deep ones: twice as much, and some of it in the shadows too). (Beside a fair hair's own colour it is next to nothing)
 export const HAIR_SKY = 0.007;
-const SKY_SHEEN = (grain) => `
+const SKY_SHEEN = (grain, k = 1, least = 0) => `
 #if defined( RE_IndirectDiffuse )
-  { float crGr = clamp(${grain}, 0.0, 2.0); outgoingLight += irradiance * RECIPROCAL_PI * ${HAIR_SKY.toFixed(4)} * crGr * crGr; }
+  { float crGr = clamp(${grain}, 0.0, 2.0); outgoingLight += irradiance * RECIPROCAL_PI * ${(HAIR_SKY * k).toFixed(4)} * mix( ${least.toFixed(2)}, 1.0, crGr * crGr ); }
 #endif`;
 export const HAIR_SPEC = { shift1: -0.04, shift2: 0.06, exp1: 60.0, exp2: 14.0, spec1: 0.022, spec2: 0.3 };
 // THE HAIR'S UNDERSIDE (2026-11-10; the game's maker, of Sol's side part: "the dark line at the top of his forehead that
