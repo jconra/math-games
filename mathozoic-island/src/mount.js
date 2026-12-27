@@ -100,8 +100,8 @@ export function makeMount(G, S) {
 
   // ── before you are walked ── (gather.js) where it goes, and where you sit on it: level, by its own going; settle() puts you on it as it is drawn
   const D = { hips: new THREE.Vector3(), feet: [new THREE.Vector3(), new THREE.Vector3()], pole: new THREE.Vector3(), ahead: new THREE.Vector3(), legs: 1, flat: 1 }, HOLD = { hands: [new THREE.Vector3(), new THREE.Vector3()], palms: [new THREE.Vector3(), new THREE.Vector3()], fingers: [new THREE.Vector3(), new THREE.Vector3()], share: [1, 1] }, F0 = new THREE.Matrix4(), F1 = new THREE.Matrix4(), M4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), p0 = new THREE.Vector3(), s0 = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
-  // (the seat's middle over the ground, level: from the model at rest)
-  const seatAt = (o) => { const e = R.w.F.seat.elements, s = R.w.body.s, x = e[12] * s, y = e[13] * s, z = e[14] * s, h = R.at.h; return o.set(R.at.x + Math.cos(h) * x + Math.sin(h) * z, isle.heightAt(R.at.x, R.at.z) + y, R.at.z - Math.sin(h) * x + Math.cos(h) * z); };
+  // (the seat's middle over the ground, level: from the model at rest; ahead and aside where it has been of late as it is drawn, so that your eyes are over your own hips)
+  const seatAt = (o) => { const e = R.w.F.seat.elements, s = R.w.body.s, x = R.by ? R.by[0] : e[12] * s, y = e[13] * s, z = R.by ? R.by[1] : e[14] * s, h = R.at.h; return o.set(R.at.x + Math.cos(h) * x + Math.sin(h) * z, isle.heightAt(R.at.x, R.at.z) + y, R.at.z - Math.sin(h) * x + Math.cos(h) * z); };
   function before(dt, o, push) {
     if (!R) return null; const m = T.of(R.id), B = S.bodyOf(R.id) || (m && m.tame && (R.lost = (R.lost || 0) + dt) < 4 ? R.w.body : null); if (S.bodyOf(R.id)) R.lost = 0; if (!m || !m.tame || !B) { if (R.state !== 'down') { R.to = { x: me.pos.x, z: me.pos.z, h: me.heading }; } done(); return null; } if (B !== R.w.body) { wear(R.id, saddleOf(R.id)); R.w = worn.get(R.id) || R.w; }
     R.t += dt; R.fresh = true; const riding = R.state === 'on'; if (riding && m.hurt && !R.told) { R.told = true; carry.word((S.nameOf(R.id) || 'It') + ' is badly hurt'); down(); }
@@ -112,7 +112,7 @@ export function makeMount(G, S) {
     const u = R.state === 'up' ? clamp(R.t / RIDE.up) : R.state === 'down' ? 1 - clamp(R.t / RIDE.down) : 1, k = R.k = smooth(u); if (R.state === 'up' && u >= 1) { R.state = 'on'; hello(); } if (R.state === 'down' && u <= 0) { done(); return null; }
     seatAt(p0); const g = R.state === 'down' ? R.to : R.from, hop = Math.sin(k * Math.PI) * 0.35 * (1 - k * 0.5); R.lift = k; const P = R.pose, h = R.at.h, face = k >= 1 ? h : wrap(g.h + wrap(h - g.h) * k), x = g.x + (p0.x - g.x) * k, z = g.z + (p0.z - g.z) * k, gy = floor(g.x, g.z);
     // (your feet's height as the game knows it is the ground's; `up` is how far over it you are drawn)
-    me.pos.set(x, floor(x, z), z); me.heading = face; me.speed = 0; me.want = 0; me.drawnY = me.pos.y; const hipsY = k >= 1 ? p0.y + P.hips[1] : gy + (me.moves.body?.hs || 0.9) + (p0.y + P.hips[1] - gy - (me.moves.body?.hs || 0.9)) * k + hop; me.up = hipsY - 0.86 - me.pos.y + (R.tip ? (R.tip.dy - R.tip.slow) * 0.5 * k : 0);
+    me.pos.set(x, floor(x, z), z); me.heading = face; me.speed = 0; me.want = 0; me.drawnY = me.pos.y; const hipsY = k >= 1 ? p0.y + P.hips[1] : gy + (me.moves.body?.hs || 0.9) + (p0.y + P.hips[1] - gy - (me.moves.body?.hs || 0.9)) * k + hop; me.up = hipsY - 0.86 - me.pos.y + (R.tip ? (R.tip.slow + (R.tip.dy - R.tip.slow) * 0.5) * k : 0);
     F0.compose(V.set(x, hipsY - P.hips[1], z), q0.setFromAxisAngle(Y, face), s0.set(1, 1, 1)); const put3 = (v, a) => v.set(...a).applyMatrix4(F0); put3(D.hips, P.hips); for (const i of [0, 1]) { put3(D.feet[i], P.feet[i]); put3(HOLD.hands[i], P.hands[i]); HOLD.palms[i].set(...P.palms); HOLD.fingers[i].set(0, -0.25, 1).applyQuaternion(q0); } D.ahead.set(...P.ahead).applyQuaternion(q0); D.poles = P.out; D.pole.set(...P.pole).applyQuaternion(q0); D.legs = smooth(clamp((k - 0.35) / 0.5)); D.flat = P.flat; const hk = smooth(clamp((k - 0.6) / 0.4)); HOLD.share[0] = HOLD.share[1] = hk;
     // (the knees out to each side: M.bed has one way for both, a crouch has a side for each; so it is worn as a crouch with no lean)
     const tip = R.tip || (R.tip = { pitch: 0, roll: 0, dy: 0, slow: 0, lag: 0, v: 0 });
@@ -121,6 +121,8 @@ export function makeMount(G, S) {
     me.moves.bed = { crouch: true, k: 1, footK: 1, lean: (RIDE.give.sits + (R.at.v > R.A.walk * 1.5 ? RIDE.give.runs : 0) - tip.pitch * 0.85 + tip.lag) * k, roll: -tip.roll * 0.8 * k, hips: D.hips, feet: D.feet, pole: D.pole, out: P.out, ahead: D.ahead, legs: D.legs, hands: [null, null], arms: 0 }; me.moves.hold = hk > 0 ? HOLD : null; me.moves.look = null;
     // (through your own eyes: a little down at first, so that you see what you sit on and your hands)
     if (view.own && !R.own) view.pitch = R.pose.flat === 1 ? RIDE.eyes[1] : RIDE.eyes[0]; R.own = view.own;
+    // (getting on, your view comes round to where it looks, a little from above)
+    if (R.state === 'up') { const q = 1 - Math.exp(-dt * 3.5); view.yaw += wrap(h - view.yaw) * q; view.chase.pitch += (RIDE.tilt - view.chase.pitch) * q; }
     // (your eyes: farther back behind something this long, coming round behind it as it turns, when you leave them alone)
     const far = (RIDE.back[0] + RIDE.back[1] * R.A.long) / 2.6; zoom += ((R.state === 'down' ? 1 : far) - zoom) * (1 - Math.exp(-dt * 2)); view.far = zoom; if (!view.own && R.at.v > 0.4 && performance.now() - (input.lookedAt || 0) > 1500 && go && Math.abs(mv.x) < 0.3) view.yaw += wrap(h - view.yaw) * (1 - Math.exp(-dt * 1.2));
     return { ...o, move: NONE, run: false, yaw: face, clip: STAND };
@@ -129,7 +131,8 @@ export function makeMount(G, S) {
   function settle(B) {
     if (!R || !R.w || R.w.body !== B) return; const w = R.w, r = me.c.root; B.o.updateMatrixWorld(true); F1.multiplyMatrices(w.bone.matrixWorld, w.F.of).decompose(p0, q0, s0); s0.set(1, 1, 1); const e = F0.elements, k = R.k, qa = new THREE.Quaternion().setFromRotationMatrix(M4.extractRotation(F0));
     // (how its back tips just now, for the next pose of yours: nose down, and over to one side; and how far it is over where it stands at rest)
-    { const q = qa.clone().invert().multiply(q0), f = V.set(0, 0, 1).applyQuaternion(q).y, x = V.set(1, 0, 0).applyQuaternion(q).y; if (R.tip) { R.tip.pitch = -Math.asin(clamp(f, -1, 1)); R.tip.roll = Math.asin(clamp(x, -1, 1)); R.tip.dy = p0.y - e[13]; } }
+    { const q = qa.clone().invert().multiply(q0), f = V.set(0, 0, 1).applyQuaternion(q).y, x = V.set(1, 0, 0).applyQuaternion(q).y; if (R.tip) { R.tip.pitch = -Math.asin(clamp(f, -1, 1)); R.tip.roll = Math.asin(clamp(x, -1, 1)); R.tip.dy = p0.y - e[13]; }
+      const h = R.at.h, dx = p0.x - R.at.x, dz = p0.z - R.at.z, a = Math.cos(h) * dx - Math.sin(h) * dz, b = Math.sin(h) * dx + Math.cos(h) * dz; if (!R.by) R.by = [a, b]; else if (R.fresh) { R.by[0] += (a - R.by[0]) * 0.08; R.by[1] += (b - R.by[1]) * 0.08; } }
     if (k < 1) { p0.lerpVectors(V.set(e[12], e[13], e[14]), p0, R.state === 'on' ? 1 : smooth(clamp((k - 0.7) / 0.3))); q0.slerpQuaternions(qa, q0.clone(), smooth(clamp((k - 0.7) / 0.3))); }
     // (once for a pose of yours: drawn a second time with none in between, it is from the same pose again)
     const was = R.was || (R.was = { p: new THREE.Vector3(), q: new THREE.Quaternion() }); if (R.fresh) { R.fresh = false; was.p.copy(r.position); was.q.copy(r.quaternion); } else { r.position.copy(was.p); r.quaternion.copy(was.q); }
@@ -142,7 +145,7 @@ export function makeMount(G, S) {
   S.acts.push((id, m) => { const w = why(id), item = needs(id); if (w === 'none' || w === 'small') return null; const by = m.x != null && Math.hypot(m.x - me.pos.x, m.z - me.pos.z) < 9; if (saddleOf(id)) return { text: 'Saddle off', dull: !by, act: () => off(id) }; return { text: holds(item) ? 'Saddle on' : 'Needs a saddle', dull: !holds(item) || !by, act: () => put(id) }; });
 
   const M = {
-    get on() { return R ? R.id : 0; }, get ride() { return R; }, put, take: off, up, down, why, needs, saddleOf, fitOf, backOf, worn, before, get told() { return told; },
+    get on() { return R ? R.id : 0; }, get ride() { return R; }, /* (your hands on the saddle seen through your own eyes: while you look about the way it faces) */ get hands() { return !!R && R.k > 0.8 && Math.abs(wrap(view.yaw - R.at.h)) < 0.9; }, put, take: off, up, down, why, needs, saddleOf, fitOf, backOf, worn, before, get told() { return told; },
     keys() { if (R && !carry.open && R.state === 'on' && input.tap('KeyE')) down(); },
     step(dt) {
       // (each of yours that has a saddle wears it, on whatever body it is drawn with just now)
