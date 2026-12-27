@@ -23,7 +23,7 @@ const VERT = `attribute vec3 aBary; varying vec3 vB, vN, vE; varying float vY;
 void main() { vB = aBary; vec4 w = modelMatrix * vec4( position, 1.0 ); vY = w.y; vN = normalMatrix * normal; vec4 e = viewMatrix * w; vE = -e.xyz; gl_Position = projectionMatrix * e; }`;
 const FRAG = `varying vec3 vB, vN, vE; varying float vY; uniform float uTime, uK, uTop, uFill, uLow, uHigh, uBroken; uniform vec3 uDeep, uPale;
 void main() {
-  if ( vY < uTop ) discard; vec3 w = vB / max( fwidth( vB ), vec3( 1e-5 ) ); float q = min( min( w.x, w.y ), w.z ), line = 1.0 - smoothstep( 0.45, 1.5, q ), rim = pow( 1.0 - abs( dot( normalize( vN ), normalize( vE ) ) ), 2.0 );
+  if ( vY < uTop ) discard; vec3 w = vB / max( fwidth( vB ), vec3( 1e-5 ) ); float q = min( min( w.x, w.y ), w.z ), wide = max( fwidth( vB.x ), max( fwidth( vB.y ), fwidth( vB.z ) ) ), line = ( 1.0 - smoothstep( 0.45, 1.5, q ) ) * ( 1.0 - 0.8 * smoothstep( 0.12, 0.6, wide ) ), rim = pow( 1.0 - abs( dot( normalize( vN ), normalize( vE ) ) ), 2.0 );
   float h = ( vY - uLow ) / max( 0.01, uHigh - uLow ), there = uFill > 0.001 ? 1.0 - smoothstep( uFill - 0.02, uFill + 0.02, h ) : 0.0, run = exp( -pow( ( fract( uTime * 0.22 ) * 1.5 - 0.2 - h ) * 7.0, 2.0 ) ), front = exp( -max( 0.0, vY - uTop ) * 16.0 ) * step( -900.0, uTop );
   if ( uBroken > 0.5 && fract( ( vY + dot( vE, vec3( 0.7, 0.0, 0.0 ) ) ) * 9.0 ) > 0.62 ) line = 0.0;
   float k = ( line * ( 0.62 + 0.3 * there ) + rim * 0.12 + 0.035 + there * 0.14 + run * ( 0.08 + line * 0.3 ) ) * uK + front * ( 0.35 + line );
@@ -35,7 +35,7 @@ function setter(u, group) { return ({ k, hue, fill, top }) => { if (k != null) {
 export function lightOf(object, { order = 12, depth = true } = {}) {
   const u = uniforms(), group = new THREE.Group(), mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG, ...LIGHT, side: THREE.DoubleSide, depthTest: depth, extensions: { derivatives: true } }); object.updateMatrixWorld(true); const inv = object.matrixWorld.clone().invert(), M = new THREE.Matrix4();
   object.traverse((o) => { if (!o.isMesh || o.userData.noLight) return; const m = new THREE.Mesh(lined(o.geometry), mat); M.multiplyMatrices(inv, o.matrixWorld); M.decompose(m.position, m.quaternion, m.scale); m.renderOrder = order; group.add(m); });
-  const box = new THREE.Box3(), F = { group, u, mat, set: setter(u, group), seat(y, tall) { u.uLow.value = y; u.uHigh.value = y + tall; }, dispose() { mat.dispose(); group.removeFromParent(); } }; void box; return F;
+  const F = { group, u, mat, set: setter(u, group), seat(y, tall) { u.uLow.value = y; u.uHigh.value = y + tall; }, dispose() { mat.dispose(); group.removeFromParent(); } }; return F;
 }
 
 // the thing itself, as much of it as has come: each of its materials once more, cut off at R.top
