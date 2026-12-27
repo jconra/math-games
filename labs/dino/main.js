@@ -31,7 +31,7 @@ import { makeIsland, prepare } from './island.js?v=20';
 import { Body, makeMarks } from './bodies.js?v=20';
 import { BUDGET } from './lod.js?v=1';
 import { KIND_COLOUR } from './models.js?v=4';
-import { showCard, groupWord } from './card.js?v=29';
+import { showCard, groupWord } from './card.js?v=30';
 import { LIMITS as SOUND_LIMITS } from './sound.js?v=12';
 
 const Q = new URLSearchParams(location.search);

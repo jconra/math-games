@@ -54,7 +54,7 @@ import { makeBuilt } from './built.js?v=2';
 import { makePlanted } from './planted.js?v=1';
 import { makePlantedWork } from './plantedwork.js?v=1';
 import { touches } from './footprint.js?v=1';
-import { makeTaming } from './taming.js?v=4';
+import { makeTaming } from './taming.js?v=5';
 import { makeMinding } from './minding.js?v=1';
 import { makeFishing } from './fishing.js?v=1';
 import { makeEyes, moonOn } from './eyes.js?v=1';
@@ -636,6 +636,8 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     const mods = [...models.values()].map((M) => M.scene); for (const m of mods) m.traverse((o) => { if (o.isMesh) all.push(o); });
     for (const o of all) { const p = o.material.userData.program || o.material; if (made.has(p)) continue; made.add(p);          // (program: those that say they share one)
       bare(o, () => waits.push(renderer.compileAsync(o, camera, scene))); const g = renderer.properties.get(o.material).currentProgram; if (g && !handed.has(g)) { handed.add(g); if (handed.size % 3 === 0) await nextFrame(); } await breathe(); }          // (three new ones a frame: handed over many at once they hold up the browser itself)
+    const glasses = through.glasses(models.values(), (m) => renderer.properties.get(m).currentProgram), asGlass = ([o, m], fn) => { const own = o.material; o.material = m; try { fn(); } finally { o.material = own; } };          // (an animal between him and the camera is seen through: that too is made now)
+    for (const g of glasses) { asGlass(g, () => bare(g[0], () => waits.push(renderer.compileAsync(g[0], camera, scene)))); await nextFrame(); }
     await Promise.all(waits); along(0.6, 'A first look…'); t0 = performance.now();
     const dot1 = new Uint8Array(4), draw = (list, holder) => {
       const lights = [], vis = [], sz = new THREE.Vector4(), tst = renderer.getScissorTest(), au = renderer.shadowMap.autoUpdate, nu = renderer.shadowMap.needsUpdate, cl = camera.layers.mask, cull = list.map((o) => o.frustumCulled); renderer.getScissor(sz);
@@ -653,6 +655,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     // first to be drawn by a program goes alone: that first time is the card's long one, and two of them in one frame are a stop)
     const sets = new Map(), warm = new Set(); for (const o of inGroup) { const p = renderer.properties.get(o.material).currentProgram, q = p && !warm.has(p) ? o : o.userData.look || o; warm.add(p); if (!sets.has(q)) sets.set(q, []); sets.get(q).push(o); }
     for (const list of sets.values()) { draw(list); along(0.6 + 0.3 * ++k / sets.size, 'A first look…'); await breathe(); } for (const m of mods) { const list = []; m.traverse((o) => { if (o.isMesh) list.push(o); }); draw(list, m); await breathe(); }
+    for (const g of glasses) { asGlass(g, () => draw([g[0]], g[2].scene)); await breathe(); }
   }
   const loaded = (async () => {
     if (gentle) {

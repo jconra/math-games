@@ -12,7 +12,7 @@ import { ITEMS } from '../src/goods.js?v=5';
 import { makeFishing, FISH_KG } from '../../labs/dino/fishing.js?v=1';
 import { tellFish, squareAt, KEEP } from '../../labs/ecosystem-rt/fishing.js?v=1';
 import { loadLand } from '../../labs/ecosystem-rt/island.js?v=34';
-import { makeSim } from '../../labs/ecosystem-rt/sim.js?v=42';
+import { makeSim } from '../../labs/ecosystem-rt/sim.js?v=43';
 import { FISH, CELL, TPD } from '../../labs/ecosystem-rt/world.js?v=36';
 import { LANDING } from '../../labs/dino/clearing.js?v=2';
 
