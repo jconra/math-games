@@ -21,12 +21,12 @@
 import * as THREE from 'three';
 import { IslandFlora, VARIED } from './kinds.js?v=6';
 import { islandRecipes, ISLAND_LEAVES } from './leaves.js?v=3';
-import { KINDS, TREES, TRUNK_SHARE, jungleSteps, floorSpots, drawnHeight } from './jungle.js?v=7';
-import { drain } from './steps.js?v=1';
+import { KINDS, TREES, TRUNK_SHARE, jungleSteps, floorSpots, drawnHeight } from './jungle.js?v=8';
+import { drain } from './steps.js?v=2';
 import { barkAhead } from '../flora/lib/paint.js?v=50';
 import { grassSpots, GROUND_STEPS } from './land.js?v=7';
 import { broadSlopes } from './hills.js?v=1';
-import { treeId, givesWood } from './gather.js?v=3';
+import { treeId, givesWood } from './gather.js?v=4';
 import { apart } from './footprint.js?v=1';
 import { PX, GRASS_RISE, GRASS_LAY, treeReach, relayTrees, relayGrass, grassNear } from './reach.js?v=2';
 

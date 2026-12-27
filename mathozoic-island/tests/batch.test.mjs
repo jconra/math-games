@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import '../src/goods.js?v=1';
 import { store, count, weight } from '../../labs/holo-ui/logic.js?v=7';
 import { takes, most, works, coming, lying, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, LEAST } from '../src/batch.js?v=1';
-import { widthOf } from '../../labs/holo-ui/type.js?v=2';
+import { widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { makeStores } from '../src/stores.js?v=1';
 import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=1';
 import { snapped, reason, WHY } from '../src/spot.js?v=1';

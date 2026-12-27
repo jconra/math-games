@@ -31,7 +31,7 @@ test('from then on they are animals like any other: the same run every time, the
 });
 
 // ---- a few more families near a place (world.near) ----
-import { setDownNear, eatsPlants, NEAR } from '../firstherd.js?v=5'; import { nearOf, AROUND, FIRST } from '../../dino/firstsight.js?v=3';
+import { setDownNear, eatsPlants, NEAR } from '../firstherd.js?v=5'; import { nearOf, AROUND, FIRST } from '../../dino/firstsight.js?v=4';
 const place = (C) => ({ x: C.x, z: C.z, r: 12.5 }), start = (seed, C, near) => makeSim({ seed, world: { clearing: place(C), ...(near ? { near } : {}) } }, { land: L }), PLACES = LANDING.map((C, i) => [i, C]);
 test('a few families near: at every landing place, plant eaters only, each of another kind, not the door\'s, on their own food and water; nobody more or fewer, nobody else moved, no dice', () => {
   for (const [i, C] of PLACES) { const a = start(1, C), b = start(1, C), G = setDownNear(b, nearOf(C)), ids = new Set(G.filter((g) => !g.stays).flatMap((g) => g.animals.map((q) => q.id))), most = Math.max(...AROUND.map((f) => f.to));

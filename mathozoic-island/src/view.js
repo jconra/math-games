@@ -2,7 +2,7 @@
 // never jumps), or through your own eyes. V changes it at any time, indoors and out; the change is a short glide.
 import * as THREE from 'three';
 import { makeChase, CAM } from '../../pi-nebula/src/chase.js';
-import { pastThings, pastWalls, pastGround, pastFence, riseBy, FENCE, makeEase } from './behind.js?v=1';
+import { pastThings, pastWalls, pastGround, pastFence, riseBy, FENCE, makeEase } from './behind.js?v=2';
 // eye: over the feet, metres; side: to the right of you (or to the left, where there is no room), near and far: the closer behind you it has to
 // stand, as in a small room, the further to the side and the higher, so that you are never in the way of your own view; close: how near and far
 // that is; gone: you are drawn whole down to the first of these distances and not at all at the second; tilt, turn: radians a dragged point;
