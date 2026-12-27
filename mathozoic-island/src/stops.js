@@ -25,6 +25,13 @@ export function lineTo(s, from, dir, len) {
   const n = Math.ceil(len / 0.1); for (let i = 1; i <= n; i++) { const t = len * i / n; if (s.top != null && from.y + dir.y * t > s.top) continue; if (inside(s, from.x + dir.x * t, from.z + dir.z * t, 0.12)[0] > 0) return len * (i - 1) / n; }
   return len;
 }
+// ALONG SOMETHING SMOOTH: a step from (x, z) that would end inside `poly` (a shape with no hollows, its corners in order) goes along its edge instead: [dx, dz]. Someone
+// inside it already is let out, never further in
+export function alongside(poly, x, z, dx, dz) {
+  const into = (px, pz) => { let best = null; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], ex = b[0] - a[0], ez = b[1] - a[1], l = Math.hypot(ex, ez) || 1, d = (ex * (pz - a[1]) - ez * (px - a[0])) / l; if (!best || d < best.d) best = { d, nx: ez / l, nz: -ex / l }; } return best; };
+  const to = into(x + dx, z + dz); if (!(to.d > 0)) return [dx, dz]; const was = into(x, z);
+  if (was.d > 0.02) { const k = Math.min(0, dx * was.nx + dz * was.nz), out = Math.min(was.d, Math.hypot(dx, dz) * 0.7); return [dx + was.nx * (out - k), dz + was.nz * (out - k)]; } return [dx + to.nx * to.d, dz + to.nz * to.d];
+}
 export function makeWays({ walls, land }) {
   // (what is near, asked once a frame for each place it is asked of)
   let kept = []; const near = (L, x, z) => { for (const k of kept) if (Math.hypot(k.x - x, k.z - z) < 1.5) return k; const n = L.near(x, z, OUT.round + 3), s = things(n); n.animals.filter((a) => a.air < 2).forEach((a, i) => { s[n.trunks.length + i].top = a.y + Math.max(0.3, a.long * OUT.tall); }); const k = { x, z, shapes: s, sight: s.slice(n.trunks.length).filter((q) => !q.low) }; kept.push(k); return k; };
@@ -62,11 +69,12 @@ export function makeWays({ walls, land }) {
       pos.set(x0, y0, z0); walls.move(pos, -uz * s * l * 0.8, ux * s * l * 0.8, r, doorsOpen); ducks(pos, x0, y0, z0, -uz * s * l * 0.8, ux * s * l * 0.8, r, doorsOpen); return;
     }
   };
-  W.apart = () => (squeeze ? OUT.squeeze : OUT.apart);
+  // (W.round: the table with its chairs as one smooth shape in the world, chairs.js aroundTable: you go along it, never in between two chairs. Only before the experiment: null after it)
+  W.round = null; W.apart = () => (squeeze ? OUT.squeeze : OUT.apart);
   W.near = (x, z) => { const L = land(); return L ? near(L, x, z).shapes : []; };
   W.wading = (x, z) => { const L = land(); return L ? Math.max(0, L.waterDepthAt(x, z)) : 0; };
   W.move = (pos, dx, dz, r, doorsOpen) => {
-    const L = land(), x0 = pos.x, z0 = pos.z, y0 = pos.y; if (!L) { walls.move(pos, dx, dz, r, doorsOpen); ducks(pos, x0, y0, z0, dx, dz, r, doorsOpen); roundIt(pos, x0, y0, z0, dx, dz, r, doorsOpen); const got = Math.hypot(pos.x - x0, pos.z - z0); kindly(pos, x0, y0, z0, r, doorsOpen); return Math.min(got, Math.hypot(pos.x - x0, pos.z - z0)); }
+    const L = land(), x0 = pos.x, z0 = pos.z, y0 = pos.y; if (!L && W.round && pos === W.bodies[0]) [dx, dz] = alongside(W.round, x0, z0, dx, dz); if (!L) { walls.move(pos, dx, dz, r, doorsOpen); ducks(pos, x0, y0, z0, dx, dz, r, doorsOpen); roundIt(pos, x0, y0, z0, dx, dz, r, doorsOpen); const got = Math.hypot(pos.x - x0, pos.z - z0); kindly(pos, x0, y0, z0, r, doorsOpen); return Math.min(got, Math.hypot(pos.x - x0, pos.z - z0)); }
     const k = paceIn(L.waterDepthAt(x0, z0)); dx *= k; dz *= k;
     const [x, z] = step(x0, z0, dx, dz, near(L, x0, z0).shapes), fl = walls.floorAt(x0, z0, y0 + 0.5, 1.3), onFloor = fl != null && Math.abs(fl - y0) < 0.15;
     // (the whole step; if water or a slope stops it, its two halves one at a time, so a walker slides along a bank)
