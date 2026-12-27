@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { Maker, T, CELL as C, BUILD, ItemView } from '../../labs/holo-ui/items.js?v=5';
 import { LOOKS } from '../../labs/dino/fence.js?v=5';
 import { count } from '../../labs/holo-ui/logic.js?v=8';
-import { real } from './kinds.js?v=2';
+import { real } from './kinds.js?v=3';
 import { sideOf } from './reach.js?v=12';
 import { makeFlare } from './lights.js?v=3';
 import { DEFENCE } from './rules_defence.js?v=2';

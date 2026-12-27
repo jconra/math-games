@@ -4,21 +4,21 @@
 // nothing happens, so fast-forward costs only what the animals do. The same seed and settings always give the same run,
 // stepped tick by tick at 1x or skipped through at the fastest, watched or not (the tests check it).
 import { makeRng } from './rng.js?v=34';
-import { makeWorld, TPD, TPY, lightAt, heatAt, setClock } from './world.js?v=36';
-import { settingsWith } from './settings.js?v=37';
-import { tableWith, familyOf, adultMass } from './costs.js?v=36';
-import { makeTally, logColumns, logYear } from './runlog.js?v=37';
-import { SPECIES, genesOf } from './species.js?v=37';
+import { makeWorld, TPD, TPY, lightAt, heatAt, setClock } from './world.js?v=37';
+import { settingsWith } from './settings.js?v=38';
+import { tableWith, familyOf, adultMass } from './costs.js?v=37';
+import { makeTally, logColumns, logYear } from './runlog.js?v=38';
+import { SPECIES, genesOf } from './species.js?v=38';
 import { G } from './traits.js?v=34';
-import { populate, fitGenes, pack, STRIDE } from './animals.js?v=39';
+import { populate, fitGenes, pack, STRIDE } from './animals.js?v=40';
 import { makeGrid, rates, stepAnimals, groundsDay, roomDay, stuckWatch, lowNow } from './behaviour.js?v=40';
 import { healthDay } from './health.js?v=40';
-import { yearly } from './lineage.js?v=37';
-import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=36';
-import { placeBreeding, breedingDay } from './breeding.js?v=37';
+import { yearly } from './lineage.js?v=38';
+import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=37';
+import { placeBreeding, breedingDay } from './breeding.js?v=38';
 import { makeSea, stepSea } from './sea.js?v=40';
 import { formName } from './real.js?v=35';
-import { setDownHerd, setDownNear } from './firstherd.js?v=7';
+import { setDownHerd, setDownNear } from './firstherd.js?v=8';
 import { startFence } from './fence.js?v=1';
 import { stepFolk, startFolk } from './tame.js?v=4';
 import { stepMinds } from './people.js?v=3';

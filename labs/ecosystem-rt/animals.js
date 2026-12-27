@@ -2,9 +2,9 @@
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
 import { G, NG } from './traits.js?v=34';
-import { SPECIES, WEAPONS } from './species.js?v=37';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=36';
-import * as C from './costs.js?v=36';
+import { SPECIES, WEAPONS } from './species.js?v=38';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=37';
+import * as C from './costs.js?v=37';
 import { founder } from './genetics.js?v=34';
 import { capsuleOf, inObstacle } from './physics.js?v=36';
 import { hash2 } from './rng.js?v=34';

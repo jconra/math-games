@@ -4,7 +4,7 @@
 //   tellFish(sim, { take: [x, y, kg] })                 so much out of the square there, never under what is left for the animals
 //   tellFish(sim, { left: [[x, y, kg], ...] })          a game opened again: no more than so much is in the square there (what had been taken stays taken)
 // KEEP: people leave the half of what the water can hold, so that no fisher goes hungry for them, and so that it grows back soon (it grows fastest half full)
-import { FISH, CELL } from './world.js?v=36';
+import { FISH, CELL } from './world.js?v=37';
 export const KEEP = 0.5;          // STAND-IN
 export function squareAt(w, x, y) {
   const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL); let best = -1, least = Infinity;

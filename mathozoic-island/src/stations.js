@@ -31,7 +31,7 @@ import { makePlacing } from './placing.js?v=4';
 import { makeStation } from './station.js?v=6';
 import { joinWorks } from './works.js?v=5';
 import { joinCrates } from './crates.js?v=4';
-import { KINDS } from './kinds.js?v=2';
+import { KINDS } from './kinds.js?v=3';
 import { going } from './batch.js?v=4';
 import { joinTrough } from './trough.js?v=4';
 
