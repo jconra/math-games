@@ -36,7 +36,7 @@ const LAST = 'gl_FragColor = vec4(col * uTint, a);', LEAN = 'gust = clamp(along 
 export function wetPlant(m) {
   const pic = !m.fragmentShader.includes('uniform vec3 uSoil');
   m.fragmentShader = only(only(m.fragmentShader, LAST, `if (uWet.x > 0.0) { float wood = ${pic ? '1.0 - leaf' : 'bark'}, nv = abs(dot(N, V)); col = wetDark(col, mix(0.2, 0.42, wood)); vec3 H = normalize(V + uSunDir); float up = 0.35 + 0.65 * clamp(N.y, 0.0, 1.0);
-    col += uWet.x * (uWetSky * wetShine(nv, mix(0.88, 1.0, wood)) * up * (0.25 + 0.75 * ao) + uSunCol * uWet.w * (0.3 * pow(max(dot(N, H), 0.0), 34.0)) * ao); }
+    col += uWet.x * (uWetSky * mix(0.62, 0.9, wood) * wetShine(nv, mix(0.93, 1.0, wood)) * up * (0.25 + 0.75 * ao) + uSunCol * uWet.w * (0.07 * pow(max(dot(N, H), 0.0), 60.0)) * ao); }
   ` + LAST), '#include <common>', '#include <common>\n' + WET_GLSL);
   if (m.vertexShader.includes(LEAN)) { m.vertexShader = only(only(m.vertexShader, LEAN, LEAN + ' if (uStorm.x > 0.0) gust = mix(gust, stormGust(p, d), uStorm.x);'), 'vec3 floraWind(vec2 p) {', GUST_GLSL + 'vec3 floraWind(vec2 p) {'); m.uniforms.uStorm = STORM.uStorm; }
   m.uniforms.uWet = WET.uWet; m.uniforms.uWetSky = WET.uWetSky; return m;

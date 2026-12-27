@@ -204,7 +204,7 @@ void main() {
   stirred(p, px, (1.0 + 4.0 * smoothstep(0.35, 0.85, V.y)) * (1.0 + 2.0 * (1.0 - smoothstep(0.25, 0.7, wLight.g))), g, splash, crest);
 #endif
   // RAIN ON IT (weather.js): each drop's ring near by; further off, where they are smaller than a pixel, a rougher, duller water
-  if (uWet.y > 0.0) { g += rainRings(vP.xz, px) * uWet.y; var += 0.006 * uWet.y * (0.35 + 0.65 * smoothstep(0.02, 0.12, px)); }
+  if (uWet.y > 0.0) { g += rainRings(vP.xz, px) * (2.6 * min(1.0, uWet.y * 1.5)); var += 0.006 * uWet.y * (0.35 + 0.65 * smoothstep(0.02, 0.12, px)); }
   #ifdef FRESH
   float flat_ = 0.5 * k; var += 0.0004;
   #else

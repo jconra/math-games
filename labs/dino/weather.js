@@ -38,7 +38,7 @@ export function makeWeather({ L, group, sky, renderer, camera, scene, heightAt, 
     const x = eye.x + b.x, z = eye.z + b.z, y = Math.max(L.sea, heightAt(x, z)), said = { x, z, km: b.km, secs: b.secs, near: b.near }, dice = makeDice(b.seed), high = CLOUD + 250 * dice();
     bolt.way.set(b.x, (b.near ? 0.45 : 0.3) * high + y - eye.y, b.z).normalize(); bolt.k = b.near ? 1 : 0.62 / (1 + (b.km / 3.2) ** 2); bolt.seen = b.near || dice() < 0.5;
     if (work) { const lines = bolt.seen ? boltPath(dice, { high, tx: 0, tz: 0, branches: b.near ? 9 : 6, steps: b.near ? 7 : 6 }) : null, off2 = 260 * (dice() - 0.5); if (lines) for (const l of lines) { const lean = (h) => off2 * (h / high) ** 2; l[0] += lean(l[1]); l[3] += lean(l[4]); }
-      const share = hazeShares([b.x, 300, b.z], eye.y, L.sea, HAZE.amount * P.thick)[1]; work.bolt(lines, [x, y, z], b.near ? 1.1 : 1.6, (b.near ? 7 : 4) * Math.max(0.25, 1 - 0.8 * share)); }
+      const share = hazeShares([b.x, 300, b.z], eye.y, L.sea, HAZE.amount * P.thick)[1]; work.bolt(lines, [x, y, z], b.near ? 0.5 : 0.9, (b.near ? 8 : 4) * Math.max(0.25, 1 - 0.8 * share)); }
     for (const fn of [...heard]) fn(said);
   }
   const W = {

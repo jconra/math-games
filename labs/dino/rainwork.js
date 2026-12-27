@@ -83,7 +83,7 @@ void main() { if (vA <= 0.0) discard; vec2 q = vQ * vec2(1.6, 1.1) + vN * 40.0; 
 }`;
 const BOLT_V = `attribute vec3 aTo; attribute vec3 aLook; uniform float rPx, rWide; varying float vS, vK, vHalo;
 void main() { vec3 a = (modelViewMatrix * vec4(position, 1.0)).xyz, b = (modelViewMatrix * vec4(aTo, 1.0)).xyz; vS = aLook.x; vK = aLook.z; vHalo = 0.0; if (a.z > -1.0 || b.z > -1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  float e = abs(aLook.y) - 1.0; vHalo = step(aLook.y, 0.0); vec3 m = mix(a, b, e), d = normalize(b - a), side = normalize(cross(d, m)); float w = vHalo > 0.5 ? rWide * 14.0 * (0.4 + 0.6 * vK) : max(rWide * (0.35 + 0.65 * vK), rPx * -m.z * 1.5); m += side * vS * w + d * (e * 2.0 - 1.0) * w * 0.35; gl_Position = projectionMatrix * vec4(m, 1.0); }`;
+  float e = abs(aLook.y) - 1.0; vHalo = step(aLook.y, 0.0); vec3 m = mix(a, b, e), d = normalize(b - a), side = normalize(cross(d, m)); float w = vHalo > 0.5 ? rWide * 40.0 * (0.4 + 0.6 * vK) : max(rWide * (0.35 + 0.65 * vK), rPx * -m.z * 1.5); m += side * vS * w + d * (e * 2.0 - 1.0) * w * 0.35; gl_Position = projectionMatrix * vec4(m, 1.0); }`;
 const BOLT_F = `uniform vec3 rCol; uniform float rLit; varying float vS, vK, vHalo;
 void main() { float q = 1.0 - abs(vS), a = vHalo > 0.5 ? q * q * q * 0.05 * vK : smoothstep(0.0, 0.7, q) * (0.25 + 0.75 * vK); vec3 c = (vHalo > 0.5 ? vec3(0.42, 0.52, 1.0) : vec3(0.92, 0.95, 1.0)) * rCol * a * rLit; if (c.b < 0.002) discard; gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
@@ -117,13 +117,15 @@ export function makeRainwork({ roof, heightAt, waterDepthAt, trunks = () => [] }
   const lit = { value: 0 }, wide = { value: 1 }, col = { value: new THREE.Color(1, 1, 1) }, bolt = new THREE.Mesh(bg, mat(BOLT_V, BOLT_F, { rLit: lit, rWide: wide, rCol: col }, { blending: THREE.AdditiveBlending })); bolt.name = 'bolt'; bolt.frustumCulled = false; bolt.visible = false; bolt.renderOrder = 7; group.add(bolt);
   let how = { streaks: 0, veils: 0, splashes: 0, wisps: 0 }, next = 0, owed = 0, drips = 0, wisp = 0, trees = [], treesAt = 0, now = 0, lastSplash = -9, was = null, pace = new THREE.Vector3(); const size = new THREE.Vector2();
   function splash(x, z, fall, big) {
-    const r = roof.topAt(x, z), y = Math.max(heightAt(x, z), r ?? -1e9); if (r == null && waterDepthAt(x, z) > 0.02) return; if (r != null && fall) return;
+    const r = roof.topAt(x, z), deep = r == null ? waterDepthAt(x, z) : 0, y = deep > 0.02 ? heightAt(x, z) + deep : Math.max(heightAt(x, z), r ?? -1e9); if (r != null && fall) return; if (deep > 0.02) big *= 0.8;
     const i = next; next = (next + 1) % SPLASHES; sFrom.array.set([x, y + 0.012, z, now + rnd() * 0.02], i * 4); sOwn.array.set([big, fall, rnd()], i * 3); lastSplash = now + 1; sFrom.needsUpdate = sOwn.needsUpdate = true;
   }
   const R = {
     group, meshes: { streaks, veils, splashes, wisps, bolt }, get busy() { return group.children.some((o) => o.visible); },
     // (each program made, and each thing drawn once on one dot of the screen, so that the first drop is a frame like any other)
-    async ready(renderer, camera, scene) { const was = group.children.map((o) => o.visible); for (const o of group.children) o.visible = true; await renderer.compileAsync(group, camera, scene); group.children.forEach((o, i) => { o.visible = was[i]; }); },
+    async ready(renderer, camera, scene) { const was = group.children.map((o) => o.visible); for (const o of group.children) o.visible = true; await renderer.compileAsync(group, camera, scene);
+      for (const o of group.children) o.visible = true; const dot = new THREE.WebGLRenderTarget(1, 1), had = renderer.getRenderTarget(), sh = renderer.shadowMap, auto = sh.autoUpdate, due = sh.needsUpdate; for (const [g, n] of [[streaks.geometry, 1], [veils.geometry, 1]]) g.instanceCount = n; sh.autoUpdate = sh.needsUpdate = false; renderer.setRenderTarget(dot); renderer.render(group, camera); renderer.setRenderTarget(had); sh.autoUpdate = auto; sh.needsUpdate = due; dot.dispose();
+      group.children.forEach((o, i) => { o.visible = was[i]; }); },
     set(v) { how = v; },
     // each frame. P: weatherrules.js parts; wet; vel: how the rain goes (m a second); light: its colour; lamps: [{ x, y, z, reach, colour }]; dry: nothing of it is seen (under water)
     update({ dt, P, wet, vel, light, camera, renderer, lamps, dry = false, gusts = 0, flash = 0, mist = 0, night = 0 }) {

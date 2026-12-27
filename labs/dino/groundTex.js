@@ -156,7 +156,7 @@ const FRAG_COLOUR = `
   if (uWet.x > 0.0) {
     gSoak = uWet.x * smoothstep(-0.1, 0.3, gAbove); vec3 wetC = wetDark(diffuseColor.rgb, 0.46 - 0.12 * vGMix.y - 0.06 * wS); 
   #if GROUND_TIER > 0
-    float lies = gN.g * 0.5 + gM.a * 0.42 + 0.16 * (1.0 - gH) + 0.05 * gM.r; gPool = smoothstep(0.955, 0.988, gn.y) * smoothstep(0.62, 0.68, lies + 0.1 * (gSoak - 1.0)) * smoothstep(0.45, 1.0, gSoak) * (1.0 - 0.85 * wS) * (1.0 - 0.6 * wF) * (1.0 - smoothstep(60.0, 160.0, gDist));
+    float lies = gN.g * 0.5 + gM.a * 0.42 + 0.16 * (1.0 - gH) + 0.05 * gM.r; gPool = smoothstep(0.955, 0.988, gn.y) * smoothstep(0.645, 0.7, lies + 0.1 * (gSoak - 1.0)) * smoothstep(0.45, 1.0, gSoak) * (1.0 - 0.85 * wS) * (1.0 - 0.6 * wF) * (1.0 - smoothstep(35.0, 110.0, gDist));
     wetC = mix(wetC, wetC * vec3(0.42, 0.4, 0.36), gPool); gRelief *= 1.0 - gPool;
   #endif
     diffuseColor.rgb = mix(diffuseColor.rgb, wetC, step(0.001, gSoak));
@@ -186,7 +186,7 @@ const FRAG_NORMAL = `
   #if GROUND_TIER > 0
     if (gPool > 0.0) { vec2 rg = uWet.y > 0.0 ? rainRings(vGW.xz, length(vViewPosition) * 0.0011 / max(0.1, abs(wV.y))) : vec2(0.0); wN = normalize(mix(normal, (viewMatrix * vec4(normalize(vec3(-rg.x, 1.0, -rg.y)), 0.0)).xyz, gPool)); normal = wN; rough = 1.0 - gPool; }
   #endif
-    totalEmissiveRadiance += gSoak * uWetSky * wetShine(dot(wN, wV), rough) * mix(1.4, 0.8, rough);
+    totalEmissiveRadiance += gSoak * uWetSky * wetShine(dot(wN, wV), rough) * mix(0.95, 0.75, rough);
   }
 #ifdef WATER_SHORE
   // (the light under water comes from all over the surface: seen from above, one steep side of the floor never shines out alone)

@@ -103,7 +103,7 @@ export function makeWeatherRules({ seed = 1, s = 0, q = 0, wet = 0 } = {}) {
 
 // THE LIGHT UNDER THE CLOUDS: the day's light (daylight.js's own curve, untouched) gone over to what comes through them: colours as { r, g, b } in light. night: 0 .. 1
 // DARK: how much of the light is left in a full storm by day, and by night
-export const DARK = { day: 0.4, night: 0.3 };
+export const DARK = { day: 0.4, night: 0.4 };
 const GREY = { r: 0.93, g: 1.0, b: 1.0 }, lum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 const toward = (c, l, tint, k) => { c.r = mix(c.r, l * tint.r, k); c.g = mix(c.g, l * tint.g, k); c.b = mix(c.b, l * tint.b, k); }, times = (c, k) => { c.r *= k; c.g *= k; c.b *= k; };
 export function underClouds(DL, P, night = 0) {
