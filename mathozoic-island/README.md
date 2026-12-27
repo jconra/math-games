@@ -56,6 +56,7 @@ need no page, each with its tests:
   at random; a saved game where it was made
 - `carry.js` what you carry: the inventory, the tool in your hand, the bar and the beam, and the calls below; `ground.js` what you put down
 - `gather.js` gathering: the sign, the card or the ring, the walk to where you work, the blows, the fall, the taking, your partner standing clear.
+- `holdsign.js` a press on a sign that says "Hold": the work, or the start of a look round (the sign stands where a hand goes to turn the view)
   `reach.js` its rules as plain sums (what is in front of you, what a thing gives, which way a tree goes over), `bite.js` how deep
   the notch in the trunk is at each blow (the island cuts it), `stand.js` where to stand at a boulder: clear of it, an axe's reach from its face, `bend.js` the stoop to water and bush, `arms.js` your own hands seen through your own eyes
 - `needs.js` food and water by the island's clock, and a hungry or thirsty walk (slower under 25 of either; the word, "Hungry" or "Thirsty", stands beside its number with what you carry)
@@ -686,7 +687,6 @@ O anywhere, E beside them, by thumb a tap on them or on the marker over them (al
 - `jobs.js` what they do, one step after another: gather, build, watch, wait, run home. `jobrules.js` which tree, which spot, how many trips (plain, tested). `matework.js` their hands: a tool of their own, swings and stoops
 - told to wait outside and hunted, they run home to the lab's own ground, stay till it is over (at night till it is light) and go back to the place; no way home: to you, or away from it (`jobs.js` `flees`, numbers `rules_orders.js` `flee`)
 - `going.js` a long way on foot: found over the land a piece at a time, through gates, never over a fence, a bank or water; round what comes into it. Plain numbers, for anybody who walks by themselves
-- `holdsign.js` a press on a sign that says "Hold": the work, or the start of a look round (the sign stands where a hand goes to turn the view)
 - `trek.js` the same for a place far off (over 75 m, up to 460): a rough search in squares of 4 m gives the legs, `going.js` walks each, and the next is looked for while the last is walked. The same calls as `going.js`. With it your partner leads you to iron from every landing place. While your hands are at something they wait, and lead on when it is done (`jobrules.js` `led`)
 - `next.js` one list from empty hands to the message home, and how often it is said. Who leads: `RULES.who.titles` and `rules_orders.js` `ranks`. `hints.on: false` switches every hint off. The first steps, until the first axe, are told by any partner (`FIRST`); wood only with a tree near that your axe goes through, ore only with a pick on you
 - `ordersheet.js` the sheet (its line figures too), `ordersum.js` its questions, `rules_orders.js` every number nobody has decided
