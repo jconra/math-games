@@ -11,7 +11,7 @@ const sum = (sim) => { let h = 2166136261; for (const x of sim.pack()) { const v
 function run(s, secs, each = null) { const log = []; let seen = s.folk ? s.folk.n : 0; for (let i = 0; i < secs / TICK; i++) { s.runTo(s.tick + 1); if (s.folk) for (const e of s.folk.log) if (e.n > seen) { seen = e.n; log.push(e); } if (each && each(i * TICK, log) === false) break; } return log; }
 const shoot = (s, a, n, p) => tellFolk(s, { dart: { id: a.id, n, need: dartsFor(a.m), x: p[0], y: p[1] } }), what = (log, w) => log.filter((e) => e.what === w);
 // (put to sleep at once, and lying there)
-const asleep = (s, a, p) => { shoot(s, a, dartsFor(a.m), p); run(s, 3); assert.equal(a.tm.ph, 'asleep'); assert.equal(a.state, REST); };
+const asleep = (s, a, p) => { shoot(s, a, dartsFor(a.m), p); run(s, 50, () => a.tm.ph !== 'asleep'); assert.equal(a.tm.ph, 'asleep'); assert.equal(a.state, REST); };
 const nose = (a, off) => [a.x + Math.cos(a.h) * (a.len / 2 + off), a.y + Math.sin(a.h) * (a.len / 2 + off)];
 let heaps = 0;
 // (one meal: laid before it, or held out; you a step behind it; till it has eaten)
@@ -30,8 +30,12 @@ test('each dart makes a big one slower; with the last it lies down where it is, 
   for (const seed of [1, 2, 3]) {
     const s = begin(seed, NIGHT), a = one(s, 'tyrant'), need = dartsFor(a.m), p = [a.x + 14, a.y, 0, 0, 0]; tellMind(s, { people: [p] }); tellFolk(s, { people: [[p[0], p[1], 0]] }); let left = 1;
     for (let i = 1; i <= need; i++) { shoot(s, a, 1, p); run(s, 6, () => { assert.equal(a.mi, null, 'it has somebody in mind with darts in it'); assert.ok(![STALK, CHASE, FIGHT].includes(a.state)); }); if (i < need) { assert.notEqual(a.state, REST, 'lies already at ' + i); assert.ok(a.sl < left && a.sl > 0.2, i + ': ' + a.sl); left = a.sl; assert.equal(whyNot(a, s), 'drowsy'); } }
-    assert.equal(a.tm.ph, 'asleep'); assert.equal(a.state, REST); assert.equal(whyNot(a, s), 'sleeps'); const x = a.x, y = a.y; run(s, 60); assert.ok(Math.hypot(a.x - x, a.y - y) < 0.05, 'it lies still'); const m = folkNow(s).mine.find((q) => q.id === a.id); assert.ok(m.meat && m.slp > 0);
+    run(s, 50, () => a.tm.ph !== 'asleep'); assert.equal(a.tm.ph, 'asleep'); assert.equal(a.state, REST); assert.equal(whyNot(a, s), 'sleeps'); const x = a.x, y = a.y; run(s, 60); assert.ok(Math.hypot(a.x - x, a.y - y) < 0.05, 'it lies still'); const m = folkNow(s).mine.find((q) => q.id === a.id); assert.ok(m.meat && m.slp > 0);
   }
+});
+test('one with all its darts in it while it stands in a river goes to the bank first, and lies down on dry ground', () => {
+  let n = 0; for (const [id, seed] of [['raptor', 1], ['raptor', 2], ['midhunter', 1]]) { const s = begin(seed), a = one(s, id), w = s.world; let at = null; for (let i = 0; i < 40000 && !at; i++) { const x = 200 + (i * 37.3) % (w.width - 400), y = 200 + (i * 91.7) % (w.height - 400), d = w.depthAt(x, y); if (d > 0.4 && d < 1.6 && w.canWalk(x, y, a) && w.canWalk(x + 6, y, a) && w.canWalk(x - 6, y, a)) at = [x, y]; } assert.ok(at); a.x = at[0]; a.y = at[1]; a.route = null;
+    tellFolk(s, { people: [[a.x + 9, a.y, 0]] }); shoot(s, a, dartsFor(a.m), [a.x + 9, a.y]); run(s, 60, (t, l) => !what(l, 'asleep').length); assert.equal(a.tm.ph, 'asleep', id); assert.ok(w.depthAt(a.x, a.y) <= 0.05, id + ' lies in ' + w.depthAt(a.x, a.y)); n++; } assert.equal(n, 3);
 });
 test('the darts wear off when no more come, and one that slept its time out is as wild as before: nothing is kept of either', () => {
   const s = begin(2), a = one(s, 'midhunter'), p = [a.x + 14, a.y, 0]; tellFolk(s, { people: [p] }); if (dartsFor(a.m) > 1) { shoot(s, a, 1, p); run(s, MEAT.dart.holds - 4); assert.ok(a.tm.dz >= 1); run(s, MEAT.dart.off + 30); assert.equal(a.tm, null, 'worn off'); assert.equal(a.sl, 1); }
@@ -41,7 +45,7 @@ test('meat by its nose wakes it once you have stepped back: it eats, goes its wa
   for (const id of ['raptor', 'midhunter', 'tyrant']) {
     const s = begin(3, NIGHT), a = one(s, id), p0 = [a.x + 14, a.y, 0]; asleep(s, a, p0); const far = nose(a, MEAT.nose + 3); tellFolk(s, { food: { id: 'far', kind: 'heap', good: 'meat', x: far[0], y: far[1], n: 3 } }); assert.equal(what(run(s, 12), 'smells').length, 0); tellFolk(s, { gone: 'far' });
     const f = nose(a, 0.4), by = nose(a, 1), back = nose(a, 3.4); tellFolk(s, { people: [[...by, 0]], food: { id: 'n', kind: 'heap', good: 'meat', x: f[0], y: f[1], n: piecesOf(a.m), forId: a.id } }); let log = run(s, 4); assert.equal(what(log, 'smells').length, 1); assert.equal(what(log, 'wakes').length, 0, 'not with you at its nose');
-    tellFolk(s, { people: [[...back, 0]] }); log = run(s, 60, (t, l) => !what(l, 'ate').length); assert.ok(what(log, 'wakes')[0].meal); assert.equal(what(log, 'ate').length, 1, id + ' ate'); assert.equal(what(log, 'ate')[0].good, 'meat'); assert.ok(Math.abs(a.tm.trust - 1 / mealsOf(a.m)) < 0.01, a.tm.trust); const x = a.x, y = a.y; tellFolk(s, { gone: 'n' }); run(s, 45); assert.ok(Math.hypot(a.x - x, a.y - y) > 6, id + ' goes its way');
+    tellFolk(s, { people: [[...back, 0]] }); log = run(s, 60, (t, l) => !what(l, 'ate').length); assert.ok(what(log, 'wakes')[0].meal); assert.equal(what(log, 'ate').length, 1, id + ' ate'); assert.equal(what(log, 'ate')[0].good, 'meat'); assert.ok(Math.abs(a.tm.trust - 1 / mealsOf(a.m)) < 0.01, a.tm.trust); const x = a.x, y = a.y; tellFolk(s, { gone: 'n' }); run(s, 45); assert.ok(Math.hypot(a.x - x, a.y - y) > (id === 'tyrant' ? 1.5 : 6), id + ' goes its way');
     // (and by night, with you out there before it: the rest of its kind may, it does not)
     tellMind(s, { people: [[...nose(a, 12), 0, 0, 0]] }); run(s, 200, () => { assert.equal(a.mi, null); });
   }

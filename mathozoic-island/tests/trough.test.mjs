@@ -6,9 +6,9 @@ import { makeTaming } from '../../labs/dino/taming.js?v=4'; import { loadLand } 
 
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../labs/ecosystem-rt/lands', import.meta.url)));
 // (a page: the pack, the island's part, one trough at a place; what flies is held here till `land` is called: a page shut before that never calls it)
-function page({ berries = 0, saved = null } = {}) {
-  const T = makeTaming({ L, SPECIES, nameOf: (a) => a.sp.name, saved, heightAt: () => 5, post() {}, bodyOf: () => null, mouth: { at: () => [0, 1, 0], out: () => 0, high: () => 1, to() {} } }), pack = { berries }, air = []; let K = null, saves = 0;
-  const S = { recs: new Map(), G: { isle: { tame: T.api } }, all: () => [], kind: (id, k) => { K = k; }, stores: { have: () => pack.berries }, spend(of) { if (pack.berries < of.berries) return null; pack.berries -= of.berries; return [{ id: 'berries', n: of.berries, from: null }]; }, fly: (list, to, o) => air.push(o), saved: () => saves++, play() {} };
+function page({ berries = 0, meat = 0, saved = null } = {}) {
+  const T = makeTaming({ L, SPECIES, nameOf: (a) => a.sp.name, saved, heightAt: () => 5, post() {}, bodyOf: () => null, mouth: { at: () => [0, 1, 0], out: () => 0, high: () => 1, to() {} } }), pack = { berries, meat }, air = []; let K = null, saves = 0;
+  const S = { recs: new Map(), G: { isle: { tame: T.api } }, all: () => [], kind: (id, k) => { K = k; }, stores: { have: (g) => pack[g] || 0 }, spend(of) { const [g, n] = Object.entries(of)[0]; if (pack[g] < n) return null; pack[g] -= n; return [{ id: g, n, from: null }]; }, fly: (list, to, o) => air.push(o), saved: () => saves++, play() {} };
   joinTrough(S, { tall: 0.5 }); const b = { x: 20, z: 30, turn: 1, to: () => ({}) }, obj = { visible: true };
   return { T, S, get K() { return K; }, b, obj, pack, in: () => inIt(S.G.isle), stands: () => K.at(b, obj), press: () => K.use(b), land() { for (const o of air.splice(0)) o.done(); }, get saves() { return saves; }, sign: () => K.sign(b, {}).text, shut: () => ({ berries: pack.berries, saved: JSON.parse(JSON.stringify(T.saved())).tame || null }) };
 }
@@ -30,4 +30,7 @@ test('one trough only: a second is refused while the first is still light; and o
 });
 test('filled between a bite and the picture of it: what was poured in is in it, less that bite, and so in the save', () => {
   const P = page({ berries: 200 }); P.stands(); P.T.api.fill(12); const id = P.T.api.foods()[0].id; P.T.told({ log: [{ n: 1, what: 'ate', id: 7, food: id, berries: 6, left: 6, tick: 10 }], mine: [], foods: [], lost: [] }, 10); P.press(); assert.equal(P.pack.berries, 152); assert.equal(P.in(), 60); P.T.before([], 10, 0.5); assert.equal(P.in(), 54); assert.equal(P.pack.berries + P.in() + 6, 200 + 12); const again = page(P.shut()); again.stands(); assert.equal(again.in(), 54);
+});
+test('meat goes in it beside the berries, for a hunter of yours; opened again both are there, and taken away both come back', () => {
+  const P = page({ berries: 10, meat: 5 }); P.stands(); P.press(); assert.equal(P.in(), 10); assert.equal(P.sign(), 'Put in meat'); P.press(); assert.equal(P.pack.meat, 0); assert.equal(inIt(P.S.G.isle, 'meat'), 5); const Q = page(P.shut()); Q.stands(); assert.equal(Q.in(), 10); assert.equal(inIt(Q.S.G.isle, 'meat'), 5); assert.deepEqual(Q.K.empty(Q.b), { berries: 10, meat: 5 }); Q.K.gone(Q.b); assert.deepEqual(Q.T.api.foods(), []);
 });

@@ -32,16 +32,20 @@ function dart(sim, q) {
   const a = sim.animals.find((b) => b.id === q.id), D = MEAT.dart; if (!a || !a.alive || !meaty(a) || friendly(sim) || (a.tm !== null && a.tm.tame)) return;
   const m = folkOf(sim, a); if (m.slp > 0) return; m.dn = Math.max(1, q.need || 1); dropMind(sim, a, D.calm); m.food = 0; m.dz = Math.min(m.dn, m.dz + (q.n || 1)); m.dzAt = sim.tick; m.lx = q.x ?? a.x + Math.cos(a.h) * 9; m.ly = q.y ?? a.y + Math.sin(a.h) * 9; m.hit = a.hitAt; a.target = null; a.food = null; a.threat = null;
   const all = m.dz >= m.dn - 1e-6; say(sim, a, 'dart', { has: Math.ceil(m.dz), of: m.dn, asleep: all });
-  if (all) { m.slp = sim.tick + secs(D.sleeps); m.woken = 0; phase(sim, a, 'asleep'); say(sim, a, 'asleep'); } else { phase(sim, a, 'stung', D.stung); m.away = false; }
+  // (in the water it goes to the bank first, and lies down there)
+  const bank = all && !m.dry ? dry(sim, a) : null; if (m.dry && all) { /* on its way there */ } else if (bank) { m.dry = true; phase(sim, a, 'drowsy', 45); m.sx = bank[0]; m.sy = bank[1]; m.free = true; } else if (all) lies(sim, a, m); else { phase(sim, a, 'stung', D.stung); m.away = false; }
   wake(sim, a);
 }
+function lies(sim, a, m) { m.dry = false; m.dzAt = sim.tick; m.slp = sim.tick + secs(MEAT.dart.sleeps); m.woken = 0; phase(sim, a, 'asleep'); say(sim, a, 'asleep'); }
+// (the nearest dry ground for one that stands in water, or null: it is dry where it is, or none is near)
+function dry(sim, a) { const w = sim.world, wet = (x, y) => w.depthAt(x, y) > 0.05, r = a.bodyS + 0.6, all = (x, y) => !wet(x, y) && !wet(x + r, y) && !wet(x - r, y) && !wet(x, y + r) && !wet(x, y - r); if (all(a.x, a.y)) return null; for (let d = 2; d < 40; d += 2) for (let i = 0; i < 16; i++) { const th = a.h + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8, x = a.x + Math.cos(th) * d, y = a.y + Math.sin(th) * d; if (all(x, y) && free(sim, a, x, y)) return [x, y]; } return null; }
 // how much of its pace a drowsy one has left
 const paceLeft = (a, m) => (m.dz > 0 ? 1 - MEAT.dart.slow * Math.min(1, m.dz / m.dn) : 1);
 
 // ---- each step of one that knows people, after its own thinking (tame.js mindFolk): true: it is at this; false: at its own life; undefined: let tame.js say ----
 const free = (sim, a, x, y) => { const w = sim.world, O = w.obstacles; return w.canWalk(x, y, a) && !(O && sim.T.trees > 0 && inObstacle(O, sim.T, x, y, a.h, a.bodyS, a.bodyR, a.m)); };
 function off(sim, a, x, y, far) { const th = Math.atan2(a.y - y, a.x - x); for (const t of [0, 0.5, -0.5, 1.1, -1.1, 1.8, -1.8]) for (const k of [1, 0.6, 0.3]) { const px = a.x + Math.cos(th + t) * far * k, py = a.y + Math.sin(th + t) * far * k; if (free(sim, a, px, py)) return [px, py]; } return null; }
-function goes(sim, a, m, far, secs_, ph = 'goes') { const p = nearest(sim.folk, a.x, a.y), g = off(sim, a, p ? p.p[0] : m.lx, p ? p.p[1] : m.ly, far); if (!g) { end(sim, a); return false; } phase(sim, a, ph, secs_); m.sx = g[0]; m.sy = g[1]; m.free = true; return true; }
+function goes(sim, a, m, far, secs_, ph = 'goes') { const p = nearest(sim.folk, a.x, a.y), g = off(sim, a, p ? p.p[0] : m.lx, p ? p.p[1] : m.ly, far); if (!g) { end(sim, a); return false; } phase(sim, a, ph, secs_); m.sx = g[0]; m.sy = g[1]; m.gx = a.x; m.gy = a.y; m.gAt = sim.tick; m.goN = 0; m.free = true; return true; }
 const holds = (sim, a, state) => { a.state = state; a.why = WHY_STAYS; a.target = null; a.food = null; a.thinkAt = Math.max(a.thinkAt, sim.tick + secs(2)); return true; };
 function mind(sim, a, m) {
   const D = MEAT.dart, tick = sim.tick, since = tick - a.last, due = m.until && tick >= m.until;
@@ -62,8 +66,11 @@ function mind(sim, a, m) {
   if (m.dz > 0 && a.mi !== null) { if (m.on) { m.on = false; m.ph = ''; } return false; }
   if (a.state === FLEE && (m.ph === 'stung' || m.ph === 'drowsy' || m.ph === 'goes')) { m.on = false; m.ph = ''; return false; }
   if (m.ph === 'stung') { m.free = false; if (!due) return holds(sim, a, IDLE); const far = D.goes * (1 - m.dz / m.dn); if (far > 2 && goes(sim, a, m, far, 25, 'drowsy')) return holds(sim, a, WANDER); phase(sim, a, 'drowsy'); m.free = false; return holds(sim, a, IDLE); }
-  if (m.ph === 'drowsy') { if (m.free && (dist(a, m.sx, m.sy) < 0.8 || due || a.noWayT > tick - 3)) { m.free = false; m.until = 0; m.lx = a.x + Math.cos(a.h) * a.len; m.ly = a.y + Math.sin(a.h) * a.len; } return holds(sim, a, m.free ? WANDER : IDLE); }
+  if (m.dry && m.ph !== 'drowsy') m.dry = false; if (m.dry) { m.dzAt = tick; if (dist(a, m.sx, m.sy) < 0.8 || due || a.noWayT > tick - 3) { lies(sim, a, m); return holds(sim, a, REST); } return holds(sim, a, WANDER); }
+  if (m.ph === 'drowsy') { if (m.free && (dist(a, m.sx, m.sy) < 0.8 || due || a.noWayT > tick - 3)) { m.free = false; m.until = 0; m.lx = a.x + Math.cos(a.h) * a.len; m.ly = a.y + Math.sin(a.h) * a.len; } if (!m.free && m.dz >= m.dn - 1e-6) { lies(sim, a, m); return holds(sim, a, REST); } return holds(sim, a, m.free ? WANDER : IDLE); }
   if (m.dz > 0) { phase(sim, a, 'drowsy'); m.free = false; return holds(sim, a, IDLE); }
+  // (held up among trunks: another way)
+  if (m.ph === 'goes' && dist(a, m.gx, m.gy) > 1) { m.gx = a.x; m.gy = a.y; m.gAt = tick; } else if (m.ph === 'goes' && !due && tick - m.gAt > secs(3) && m.goN < 6) { m.gAt = tick; const th = a.h + (++m.goN % 2 ? 1 : -1) * (0.9 + 0.4 * m.goN), x = a.x + Math.cos(th) * 12, y = a.y + Math.sin(th) * 12; if (free(sim, a, x, y)) { m.sx = x; m.sy = y; a.route = null; a.noWayT = -1e9; return holds(sim, a, WANDER); } }
   if (m.ph === 'goes') { if (due || dist(a, m.sx, m.sy) < 1 || a.noWayT > tick - 3) { end(sim, a); a.miT = tick + secs(m.trust > 0 ? 5 : D.calm); forget(sim, a, m); return false; } return holds(sim, a, WANDER); }
   // (a wild one that knows you, done with its meal: it goes its way)
   if (!m.tame && m.ate1 && !m.on) { m.ate1 = false; m.rest = tick + secs(MEAT.rest); if (goes(sim, a, m, MEAT.away, 25)) return holds(sim, a, WANDER); }
@@ -98,6 +105,6 @@ function guards(sim, a, m, tick, due) {
 const MINE = new Set(['stung', 'drowsy', 'asleep', 'rises', 'goes', 'meets', 'roars']);
 function act(sim, a, m, dt) {
   if (!MINE.has(m.ph)) return false; const d = m.free ? dist(a, m.sx, m.sy) : 0; if (m.ph === 'asleep' || m.ph === 'rises') { stop(a); return true; }
-  if (m.free && d > 0.5) goTo(sim, a, m.sx, m.sy, m.ph === 'meets' ? 1.35 : 0.9, dt); else { stop(a); if (m.ph !== 'drowsy' && Math.abs(wrap(Math.atan2(m.ly - a.y, m.lx - a.x) - a.h)) > 0.05) round(sim, a, m.lx, m.ly, dt); } return true;
+  if (m.free && d > 0.5) goTo(sim, a, m.sx, m.sy, m.ph === 'meets' ? 1.35 : m.dry ? Math.max(0.9, 0.55 / Math.max(0.1, a.sl) / Math.max(0.3, a.walk)) : 0.9, dt); else { stop(a); if (m.ph !== 'drowsy' && Math.abs(wrap(Math.atan2(m.ly - a.y, m.lx - a.x) - a.h)) > 0.05) round(sim, a, m.lx, m.ly, dt); } return true;
 }
 hookMeat({ meaty, takes, foodOf, mealOf: (a) => piecesOf(a.m), mealsOf: (a) => mealsOf(a.m), goods: MEAT.goods, apart: MEAT.apart, dart, mind, act, ate(sim, a, m) { if (!m.tame) m.ate1 = true; }, now: (a, m) => ({ meat: true, dz: Math.ceil(m.dz - 1e-6), dn: m.dn, slp: m.slp, byHand: a.m <= MEAT.byHand }) });
