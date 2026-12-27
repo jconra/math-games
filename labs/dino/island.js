@@ -52,6 +52,7 @@ import { makeBuilt } from './built.js?v=1';
 import { touches } from './footprint.js?v=1';
 import { makeTaming } from './taming.js?v=2';
 import { makeMinding } from './minding.js?v=1';
+import { makeEyes } from './eyes.js?v=1';
 import { makeMouth } from './mouthto.js?v=2';
 import { makeTameWork } from './tamework.js?v=2';
 import { herdSteps, nearOf } from './firstsight.js?v=4';
@@ -247,6 +248,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const mouth = makeMouth(stance), taming = makeTaming({ L, SPECIES, nameOf: (a) => (a.form ? formName(a.form) : a.sp.name), saved: saved && !store.refused ? saved.tame : null, heightAt, post: (m) => post(m), bodyOf: (id) => bodies.get(id) || null, mouth, work: makeTameWork({ group, heightAt, say: onTrouble }) });
   // (animals that mind people, by how scary a page says it is: minding.js. Till it says, nothing is told and nothing changes)
   const minding = makeMinding({ L, SPECIES, nameOf: (a) => (a.form ? formName(a.form) : a.sp.name), heightAt, post: (m) => post(m), bodyOf: (id) => bodies.get(id) || null, mouth });
+  const eyes = makeEyes({ group });
   const lying = Lying ? Lying.makeLying({ L, land, group, renderer, store, heightAt, options: loose === true ? {} : loose, fences: (x, z, r) => fencing.near(x, z, r), onTrouble }) : null;
   if (lying) lying.api.bar((x, z, r) => building.api.list().some((b) => touches(b, { x, z, r, heading: 0, half: 0 })));          // (nor does a stick come back inside a building)
   // (the run's way to the hour asked for is not time spent here: the first moment it is there is where the counting begins)
@@ -394,7 +396,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     // (DINO VIEW 4: none till the clips' list is in: an animal first met before it kept a made-up one, Idle alone, for good, and a sea
     // animal so met never played Surface: it came up for air with no breath heard and no ring)
     if (clipInfo) for (const a of items) if (a.model && !a.fly && !a.swim && !a.shore) lieLow.goes(a.id, a.low && a.pose === RESTING, a.v, crowd.drivers.get(a.id));
-    taming.people(persons, simDt); taming.before(items, t, simDt); minding.people(persons, simDt); minding.before(items, t, simDt);
+    taming.people(persons, simDt); taming.before(items, t, simDt); minding.people(persons, simDt); minding.before(items, t, simDt); eyes.begin(DL.stars, camera, renderer.domElement.height, dt);
     const watch = D.looks.value; if (watch && clipInfo) { notice.people(filmT == null && st.speed > 10 ? NOBODY : persons, simDt); notice.before(simDt, items, crowd.drivers, watch); }
     const pose = crowd.step(simDt, !clipInfo ? [] : items.filter((a) => a.model).map((a) => (a.shore ? { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, shore: a.shore } : a.swim ? { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, swim: true, turn: a.swim.turn, surf: a.swim.surf, dive: a.swim.dive, hit: a.swim.hit, bite: a.swim.bite }
       : { id: a.id, kind: a.sp.id, model: a.model, state: a.pose, mood: a.mood, v: a.v, x: a.x, z: a.z, s: a.scale, hurt: a.hurt, fly: a.fly })));
@@ -446,7 +448,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
         B.o.position.set(a.x, a.y, a.z); if (a.swim) { B.o.rotation.order = 'YXZ'; B.o.rotation.set(a.swim.pitch, yaw, a.swim.roll); } else B.o.rotation.set(0, yaw, 0); const sc = a.scale; if (B.s !== sc) { B.s = sc; B.o.scale.setScalar(sc); }
         const p = pose.get(a.id);
         if (p && (tr === FULL || (frameNo + a.id) % every === 0 || frameNo - rec.posed > every)) { B.pose(p); rec.posed = frameNo; }
-        if (!a.swim) { stance.hold(B, a, yaw, p, t * TICK, (a.mi && minding.lookOf(a)) || (a.tm && taming.lookOf(a)) || (watch ? notice.of(a.id) : null)); if (a.tm) taming.hold(B, a); if (a.mi) minding.hold(B, a, dt); }
+        if (!a.swim) { stance.hold(B, a, yaw, p, t * TICK, (a.mi && minding.lookOf(a)) || (a.tm && taming.lookOf(a)) || (watch ? notice.of(a.id) : null)); if (a.tm) taming.hold(B, a); if (a.mi) { minding.hold(B, a, dt); eyes.put(B, a.model, a.id, a.mi.up); } }
         B.castShadow(tr === FULL && VIEW.shadows);
         if (VIEW.steps) tintBody(rec, tr); else if (rec.tinted) tintBody(rec, FULL);
         tr === FULL ? stats.full++ : stats.mid++;
@@ -461,7 +463,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
       // (ECOSYSTEM RT28: marks and dots stay on the water's surface over an animal standing in it, where they are seen)
       if (marks && tr !== OFF) marks.drawn(a, a.swim || a.fly ? a.y : a.top, pxAt(list[idx].d), hl);
     });
-    standIns.count = si; standIns.instanceMatrix.needsUpdate = true; if (standIns.instanceColor) standIns.instanceColor.needsUpdate = true;
+    eyes.done(); standIns.count = si; standIns.instanceMatrix.needsUpdate = true; if (standIns.instanceColor) standIns.instanceColor.needsUpdate = true;
     // (bodies not drawn for a while are let go; an animal gone near a carcass lies there dead)
     const alive = new Set(items.map((a) => a.id));
     for (const [id, rec] of bodies) {
@@ -656,7 +658,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     film(on) { if (on) { filmT = simNow() + FILM_LAG; post({ type: 'pause', on: true }); } else filmT = null; },
     filmStep(dt) { if (filmT == null) return; filmT += dt / TICK; if (engineHere) { const sim = engineHere.sim; if (sim.tick < Math.floor(filmT)) { sim.runTo(Math.floor(filmT)); post({ type: 'pause', on: true }); } } },
     skip(secs) { if (engineHere) { const sim = engineHere.sim; sim.runTo(sim.tick + Math.round(secs / TICK)); if (filmT != null) filmT = sim.tick; post({ type: 'pause', on: st.paused || filmT != null }); } },
-    dispose() { for (const off of offs) off(); fencing.dispose(); if (lying) lying.dispose(); taming.dispose(); minding.dispose(); weather.dispose(); },
+    dispose() { for (const off of offs) off(); fencing.dispose(); if (lying) lying.dispose(); taming.dispose(); minding.dispose(); eyes.dispose(); weather.dispose(); },
   };
   if (start && !asked) run(); else if (start && worker && hour != null) post({ type: 'land' });          // (the run has to wait for the plants: its worker reads the land meanwhile)
   return isle;
