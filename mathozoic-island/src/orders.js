@@ -25,7 +25,7 @@ export async function make(G) {
   const { scene, camera, canvas, input, me, partner, people, view, carry, gather, sounds, isle, base, signs, lab } = G, had = G.had || {}, at = new THREE.Vector3(), V = new THREE.Vector3(), name = () => people.name || partner.name || 'Your partner', titles = RULES.who.titles, above = Math.sign(rankOf(titles[partner.id]) - rankOf(titles[me.id])), S = () => G.of.stations, play = (n, o) => sounds.play(n, o);
   let row = null, says = null, order = null, asking = null, ahead = null, called = null, t = 0, size = { W: 1, H: 1 }, helped = 20, soon = [], carrying = null, away = false;
   const say = (line, o = {}) => { const r = sounds.say?.(line, { at: () => people.headOf(partner, at) }); if (r || o.text) { says = { line, text: o.text || null, t: o.text ? Math.max(R.hints.shows, 2) : r?.secs || 1.5 }; } return r; };
-  const M = makeMateWork(G), J = makeJobs(G, { M, R, say, done: over }), H = makeSheet({ camera, name: name() }), hints = makeHints({ R: R.hints });
+  const M = makeMateWork(G), J = makeJobs(G, { M, R, say, done: over }), H = makeSheet({ camera, name: name(), way: G.address?.get?.('ask') || 'A' }), hints = makeHints({ R: R.hints });
 
   // ── what can be asked, now ──
   const owns = (tool) => !!bestTool(carry.inv, tool) || (S()?.boxes() || []).some((c) => bestTool(c.box, tool)), planned = () => base.plans.all().some((p) => !p.off && (!p.built || p.to)), light = () => [...(S()?.recs.values() || [])].some((b) => !b.built && b.K);

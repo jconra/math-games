@@ -25,7 +25,8 @@ export const FIGURES = {
   watch(g) { g.moveTo(-18, 0); g.quadraticCurveTo(0, -17, 18, 0); g.quadraticCurveTo(0, 17, -18, 0); g.moveTo(6, 0); g.arc(0, 0, 6, 0, TAU); line(g, -13, -13, -17, -18); line(g, 0, -15, 0, -21); line(g, 13, -13, 17, -18); },
   back(g) { line(g, 10, 0, -10, 0); line(g, -3, -7, -10, 0, -3, 7); },
 };
-export function makeSheet({ camera, name }) {
+// (way B, ?ask=B, for him to compare: a row along the bottom, over what you carry)
+export function makeSheet({ camera, name, way = 'A' }) {
   const front = new THREE.Scene(); let cells = null, was = null, cols = 5, keys = true, title = '', V = new THREE.Vector3(), ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), at = [0, 0], size = [1, 1];
   const top0 = () => (keys ? 46 : 32), place = (i) => [SIDE + (i % cols) * (CELL + GAP), top0() + Math.floor(i / cols) * (HIGH + (keys ? 18 : GAP))];
   const P = new Panel({ w: 480, h: 130, order: 74, depth: false, draw(g, P) {
@@ -43,10 +44,10 @@ export function makeSheet({ camera, name }) {
     show(list, says = title) { if (list) was = cells = list; else cells = null; title = says; P.setHot(null); if (list) fit(); P.show(!!list); },
     // where it hangs: points of the screen. Beside them on the side they stand to, clear of the middle; upright: along the top
     update(dt, { W, H: T, at: over, touch = false, tall = W < 700, top = 60 }) {
-      const c = tall || (cells || was || []).length > 5 ? 3 : 5, k = !touch; if (c !== cols || k !== keys) { cols = c; keys = k; if (cells) fit(); } if (P.group.visible) {
-        const s = Math.min(tall ? 1.15 : Math.max(1, Math.min(1.6, T / 760)), (W - 16) / P.w), w = P.w * s, h = P.h * s, q = V.copy(over).project(camera), seen = q.z < 1 && Math.abs(q.x) < 1.1, sx = (q.x + 1) / 2 * W, sy = (1 - q.y) / 2 * T; size = [s];
+      const low = way === 'B', c = low ? (tall ? 3 : 6) : tall || (cells || was || []).length > 5 ? 3 : 5, k = !touch; if (c !== cols || k !== keys) { cols = c; keys = k; if (cells) fit(); } if (P.group.visible) {
+        const s = Math.min(low ? 0.8 * Math.max(1, T / 760) : tall ? 1.15 : Math.max(1, Math.min(1.6, T / 760)), (W - 16) / P.w), w = P.w * s, h = P.h * s, q = V.copy(over).project(camera), seen = q.z < 1 && Math.abs(q.x) < 1.1, sx = (q.x + 1) / 2 * W, sy = (1 - q.y) / 2 * T; size = [s];
         let x = W / 2, y = top + h / 2 + 34; if (!tall) { const right = !seen || sx >= W * 0.5, near = W * 0.62 + w / 2, far = W - w / 2 - 14, free = seen ? Math.abs(sx - W / 2) + w / 2 + 34 : near - W / 2; x = Math.min(Math.max(near - W / 2, free), Math.max(0, far - W / 2)); x = W / 2 + (right ? x : -x); y = Math.max(h / 2 + top + 20, Math.min(T * 0.56 - h / 2 + 40, seen ? sy : T * 0.34)); }
-        if (P.open < 0.05 || !at[2]) at = [x, y, 1]; else { const e = 1 - Math.exp(-dt * 7); at[0] += (x - at[0]) * e; at[1] += (y - at[1]) * e; }
+        if (low) { x = W / 2; y = T - h / 2 - (tall ? 150 : 96) * Math.max(1, T / 760); } if (P.open < 0.05 || !at[2]) at = [x, y, 1]; else { const e = 1 - Math.exp(-dt * 7); at[0] += (x - at[0]) * e; at[1] += (y - at[1]) * e; }
         const d = 3, half = Math.tan(camera.fov * Math.PI / 360) * d, g = P.group; g.position.set((at[0] / W * 2 - 1) * half * camera.aspect, (1 - at[1] / T * 2) * half, -d).applyMatrix4(camera.matrixWorld); g.quaternion.copy(camera.quaternion); g.scale.setScalar(2 * half / T * s); g.updateMatrixWorld(true);
       } else at = [at[0], at[1], 0]; P.update(dt); }, meet(x, y, W, T) { ndc.set(x / W * 2 - 1, 1 - y / T * 2); ray.setFromCamera(ndc, camera); return P.meet(ray); },
     hit(x, y, W, T, pad = 0) { const m = cells && H.meet(x, y, W, T), r = m && P.at(m.x, m.y, pad); return r ? r.id : null; }, over(x, y, W, T) { const m = cells && H.meet(x, y, W, T); return !!m && m.x > -4 && m.y > -4 && m.x < P.w + 4 && m.y < P.h + 4; },
