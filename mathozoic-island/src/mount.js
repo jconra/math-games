@@ -21,6 +21,14 @@ export const SADDLES = {
   saddle: { file: 'Saddle', front: -1, seat: [-0.03, 0.385], hold: [-0.4, 0.61, 0.1], wide: 0.56, sinks: 0.27, size: [0.95, 1.35] },
   bigsaddle: { file: 'LongNeckSaddle', front: 1, seat: [0.13, 0.575], deck: 0.505, wide: 0.54, sinks: 0.36, size: [2, 8] },
 };
+// ITS FEET, BY ITS BACK as it is drawn (y: how high, metres): true on the frame it has sunk and turns up again, which is when feet have come down and taken its weight. By this it is heard to
+// tread, at a walk and at a run, whatever its size and its clip. What is less than a third of its usual rise and fall is no step (a wobble at the top of one), nor is a second within 0.16 s
+export function treads(S, y, dt) {
+  S.since = (S.since ?? 1) + dt; if (S.low == null) { S.low = S.high = y; S.down = true; S.usual = 0; return false; } S.usual *= Math.exp(-dt * 0.35);
+  if (!S.down) { if (y > S.high) S.high = y; else if (y < S.high - Math.max(0.002, S.usual * 0.08)) { S.down = true; S.low = y; } return false; }
+  if (y < S.low) S.low = y; const fell = S.high - S.low; if (y < S.low + Math.max(0.002, S.usual * 0.05)) return false; S.down = false; S.high = y;
+  if (fell < Math.max(0.008, S.usual * 0.33) || S.since < 0.16) return false; S.usual = Math.max(S.usual, Math.min(fell, 0.5)); S.since = 0; return true;
+}
 // ONE STEP OF IT: at { x, z, h, v }, the way it is pushed (a heading, or null) and how hard (0..1), what it is { walk, top, turn, kg, half, r }, and what is round it. Plain arithmetic
 // (tests/mount.test.mjs). can(x, z): could it stand there; shapes: what stands in its way, as walk.js has them.
 export function steps(at, dt, { to = null, push = 0, run = false }, A, { can, slope = () => 0, shapes = [] }) {
@@ -109,7 +117,7 @@ export function makeMount(G, S) {
     R.t += dt; R.fresh = true; const riding = R.state === 'on'; if (riding && m.hurt && !R.told) { R.told = true; carry.word((S.nameOf(R.id) || 'It') + ' is badly hurt'); down(); }
     if ((R.looked -= dt) <= 0) { R.looked = 0.12; R.shapes = round(R.id, R.at.x, R.at.z, R.A); }
     const mv = o.move, go = riding && mv.mag > 0.08 && !carry.open, f = o.yaw, to = go ? Math.atan2(Math.sin(f) * mv.y - Math.cos(f) * mv.x, Math.cos(f) * mv.y + Math.sin(f) * mv.x) : null; steps(R.at, dt, { to, push: go ? Math.min(1, mv.mag * 1.25) : 0, run: o.run }, R.A, { can: R.can, slope: slopeAt, shapes: R.shapes });
-    R.still = R.at.v < 0.15 && Math.abs(R.at.w || 0) < 0.05 ? R.still + dt : 0; R.went = (R.went || 0) + R.at.v * dt; if (R.at.v > 0.3 && R.went > (R.stride ||= clamp(R.A.long * 0.22, 0.5, 2.2))) { R.went = 0; R.side = -(R.side || 1); play('riding', me.pos); if (R.A.kg > 1500) play('heavy step', V.set(R.at.x, isle.heightAt(R.at.x, R.at.z), R.at.z).clone()); }
+    R.still = R.at.v < 0.15 && Math.abs(R.at.w || 0) < 0.05 ? R.still + dt : 0; if (R.tip && treads(R.treads ||= {}, R.tip.dy, dt) && R.at.v > 0.3) { play('riding', me.pos); if (R.A.kg > 1500) play('heavy step', V.set(R.at.x, isle.heightAt(R.at.x, R.at.z), R.at.z).clone()); }
     // (how far up into the saddle, or down from it, you are)
     const u = R.state === 'up' ? clamp(R.t / RIDE.up) : R.state === 'down' ? 1 - clamp(R.t / RIDE.down) : 1, k = R.k = smooth(u); if (R.state === 'up' && u >= 1) { R.state = 'on'; hello(); } if (R.state === 'down' && u <= 0) { done(); return null; }
     seatAt(p0); if (R.state === 'up' && !R.landed && R.t >= RIDE.up - LANDS) { R.landed = true; play('mounts', p0.clone()); } const g = R.state === 'down' ? R.to : R.from, hop = Math.sin(k * Math.PI) * 0.35 * (1 - k * 0.5); R.lift = k; const P = R.pose, h = R.at.h, face = k >= 1 ? h : wrap(g.h + wrap(h - g.h) * k), x = g.x + (p0.x - g.x) * k, z = g.z + (p0.z - g.z) * k, gy = floor(g.x, g.z);
