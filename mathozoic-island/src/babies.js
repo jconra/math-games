@@ -37,6 +37,8 @@ export function makeBabies(G, { S, L, had = {}, last = {} }) {
     }
     const l = trail[trail.length - 1]; if (!l || Math.hypot(l[0] - me.pos.x, l[1] - me.pos.z) > 0.7) { trail.push([me.pos.x, me.pos.z, me.pos.y]); if (trail.length > 14) trail.shift(); }
     let i = 0; for (const r of K.values()) { r.age += dt; if (r.wet > 0 || r.coated) { r.coat.wear(isle.bodies.get(r.id)?.body, r.wet); r.coated = r.wet > 0; if (!r.held) r.wet = Math.max(0, r.wet - dt / BABY.dries); } if (r.held) continue; sized(r); walk(r, dt, i++); }
+    // (the one nearest to you is seen among the ferns: gather.js asks for it, `lies`)
+    { let far = 1e9; shown.y = -1e6; for (const r of K.values()) { const d = Math.hypot(r.q.x - me.pos.x, r.q.z - me.pos.z); if (d < far && d < 9) { far = d; shown.x = r.q.x; shown.z = r.q.z; shown.y = r.q.y ?? isle.heightAt(r.q.x, r.q.z); } } }
     hand(dt);
   }
   function walk(r, dt, n) {
@@ -56,7 +58,7 @@ export function makeBabies(G, { S, L, had = {}, last = {} }) {
   // ── fed from your hand, and stroked ── it comes right up before you, and you go down to it
   function begin(what, id) { if (J || !K.has(id)) return; J = { what, id, state: 'come', t: 0, k: 0, tool: carry.hand, asked: false }; if (carry.hand) carry.hold(null); if (what === 'feed') { J.n = Math.min(BABY.handful, T.of(id).meal || 0, berries()); if (!J.n) { J = null; return; } J.wants = T.of(id).meal; } }
   function end() { if (!J) return; const j = J, r = K.get(j.id); J = null; if (r) r.q.play = null; if (ask.isOpen) ask.shut(); T.nudge(j.id, null, 0); for (const b of j.balls || []) b.removeFromParent(); if (j.tool && !carry.hand && count(carry.inv, j.tool)) carry.hold(j.tool); }
-  const low = new THREE.Vector3(), ball = { g: null, m: null };
+  const low = new THREE.Vector3(), shown = { x: 0, y: -1e6, z: 0 }, ball = { g: null, m: null };
   // (the berries that lie in the hand)
   function balls(n) { ball.g ||= new THREE.SphereGeometry(0.0085, 8, 6); ball.m ||= new THREE.MeshStandardMaterial({ color: '#3a2f78', roughness: 0.5 }); return Array.from({ length: n }, (_, i) => { const b = new THREE.Mesh(ball.g, ball.m); b.userData.at = [((i % 3) - 1) * 0.017 + (i > 2 ? 0.008 : 0), 0.014, (Math.floor(i / 3) - 0.4) * 0.018]; b.visible = false; scene.add(b); return b; }); }
   function hand(dt) {
@@ -79,7 +81,7 @@ export function makeBabies(G, { S, L, had = {}, last = {} }) {
   function question(r) { const m = T.of(J.id), lb = Math.max(2, m.kg ? pounds(m.kg) : 20), F = { name: m.called || m.name, wants: Math.max(2, Math.min(20, J.wants)), given: J.n, lb, was: r.was && r.was < lb ? r.was : 0, meals: 2 }, q = askBaby(F, { grade: G.grade(), last: last.baby }), j = J; last.baby = q.id; play('card opens'); ask.open({ at: V.set(r.q.x, isle.heightAt(r.q.x, r.q.z), r.q.z).clone(), up: 1.3, wide: 0.7, who: () => (view.own ? null : me.pos), to: { x: me.pos.x, z: me.pos.z }, q, pick: (i, how) => play(how.right ? 'right' : 'wrong'), left: () => { play('card shuts'); if (J === j) end(); }, done: () => { play('card shuts'); if (J === j) { j.t = Math.max(j.t, BABY.eats - 0.8); } } }); }
 
   const B = {
-    first, tight: (kind) => SIZES[kind].tight, hatchLong: (kind) => SIZES[kind].long, tall: (kind) => SIZES[kind].tall, lies: (kind) => SIZES[kind].lies, list: K, get: (id) => K.get(id), get job() { return J; }, get afraid() { return afraid; }, feed: (id) => begin('feed', id), stroke: (id) => begin('stroke', id), end, step, grown: null,
+    first, tight: (kind) => SIZES[kind].tight, hatchLong: (kind) => SIZES[kind].long, tall: (kind) => SIZES[kind].tall, lies: (kind) => SIZES[kind].lies, list: K, get: (id) => K.get(id), get job() { return J; }, get afraid() { return afraid; }, get shown() { return shown; }, feed: (id) => begin('feed', id), stroke: (id) => begin('stroke', id), end, step, grown: null,
     hold(id, q, k) { const r = K.get(id) || start(id, q); r.q = q; r.held = true; r.age = 0; T.small(id, k); T.lead(id, () => r.q); return q; }, size(id, k) { T.small(id, k); }, wet(id, k) { const r = K.get(id); if (r) r.wet = k; }, free(id) { const r = K.get(id); if (!r) return; r.held = false; r.age = 0; r.feet = BABY.feet; r.H.leap(r.q.x, r.q.z, r.q.h); r.pos.set(r.q.x, isle.heightAt(r.q.x, r.q.z), r.q.z); r.q.play = null; r.q.off = false; r.q.y = undefined; r.was = 0; },
     // before you are walked: you stand, turned to it, while you are at it
     before(dt, o, push) { if (!J) return null; if (push || carry.open || input.tap('Escape')) { end(); return null; } const r = K.get(J.id); if (!r) return null; const yaw = Math.atan2(r.q.x - me.pos.x, r.q.z - me.pos.z), turn = J.state === 'come' && J.t < 0.6 && Math.abs(wrap(yaw - me.heading)) > 0.5; look(dt, yaw); return { ...o, move: NONE, run: false, yaw: me.heading, face: turn || me.turning?.on ? yaw : null }; },

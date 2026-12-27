@@ -13,6 +13,7 @@ import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
 import { file, real, plank, round } from './kinds.js?v=2';
 import { makePage } from './lightpage.js?v=1';
 import { lieOf, likes, left, warmNow, daysWord, kept } from './eggtime.js?v=1';
+import { inside } from '../../labs/dino/walk.js?v=4';
 import { INCUBATOR as R, EGG } from './rules_eggs.js?v=1';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -29,7 +30,12 @@ export function makeIncubator(G, S, E) {
     g.add(real(m), o, lit); g.userData.inc = { lit, k: 0, egg: null }; return g;
   }
   const bits = (b) => b.obj?.userData.inc, bowl = (b, out = V3(0, 0, 0)) => { const e = eggOf(b), [x, y, z] = R.bowl, q = e && EGGS[e.kind], tall = q ? q.long * Math.cos(lieOf(e.kind)) * 0.5 + q.wide * 0.5 * Math.sin(lieOf(e.kind)) : 0.1; return b.to(x, UP + y + Math.max(0.045, tall * 0.94), z, out); };
-  const front = (b) => { const p = b.to(R.bowl[0], 0, EGG.front, V3(0, 0, 0)); return { x: p.x, z: p.z, heading: wrap(b.turn * Math.PI / 2 + Math.PI) }; };
+  // (where you stand at it: before it; where a trunk or a rock is in the way there, a little to the side of that, or at the side of it that is free. Looked for anew only while you are away from it)
+  const fronts = new Map(), SPOTS = [[R.bowl[0], EGG.front], [0.3, EGG.front], [-0.36, EGG.front], [EGG.front + 0.08, R.bowl[2]], [-EGG.front - 0.08, R.bowl[2]], [R.bowl[0], -EGG.front]];
+  function front(b) {
+    const was = fronts.get(b.id); if (was && (was.at > performance.now() - 3000 || Math.hypot(b.x - me.pos.x, b.z - me.pos.z) < 2.6)) return was; const L = G.ways.near(b.x, b.z).filter((s) => !s.low && Math.hypot(s.x - b.x, s.z - b.z) > 0.75), e = b.to(R.bowl[0], 0, R.bowl[2], V3(0, 0, 0)); let got = null;
+    for (const [u, w] of SPOTS) { const p = b.to(u, 0, w, V3(0, 0, 0)), q = { x: p.x, z: p.z, heading: Math.atan2(e.x - p.x, e.z - p.z), at: performance.now() }; got ||= q; if (!L.some((s) => inside(s, q.x, q.z, 0.36)[0] > 0)) { got = q; break; } } fronts.set(b.id, got); return got;
+  }
   function dress(b) { const o = bits(b), e = eggOf(b); if (!o) return; if (o.egg && (!e || o.of !== e.kind || o.hid)) { o.egg.removeFromParent(); o.egg = null; } if (e && !o.egg && !o.hid) { const q = isle.nests.egg(e.kind), n = new THREE.Mesh(q.geometry, q.material.clone()); n.castShadow = n.receiveShadow = true; const p = bowl(b, v), a = b.obj.worldToLocal(p.clone()); n.position.copy(a); n.rotation.set(lieOf(e.kind), 0, 0, 'YXZ'); n.rotation.y = e.roll || 0; b.obj.add(n); o.egg = n; o.of = e.kind; } }
   const power = (b) => S.powered(b);
 

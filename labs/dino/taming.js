@@ -109,7 +109,7 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
       // (standing, it looks at your face, and levelly: at a thing so near and low its head would sink and its horns point at you)
       const face = nearestTo(a.x, a.z), looks = still && k.ph && !['eat', 'chew', 'home', 'stay'].includes(k.ph), fd = face ? Math.max(0.1, Math.hypot(face.x - a.x, face.z - a.z)) : 0, fk = Math.max(1, (len * 0.5 + DRAW.level) / (fd || 1)), at = looks && face ? { x: a.x + (face.x - a.x) * fk, y: face.y + DRAW.face, z: a.z + (face.z - a.z) * fk } : null;
       k.up = clamp(k.up + (at ? dt : -dt) / DRAW.up); if (at) k.look = k.look ? mixTo(k.look, at, dt) : { ...at }; else if (k.up <= 0) k.look = null;
-      { const by = still && a.pose !== 5 && face && fd < len * 0.5 + 3.5; k.face = by ? face : k.in > 0 ? k.face : null; k.in = clamp((k.in || 0) + (by ? dt : -dt) / 0.8); }          // (5: asleep)
+      { const by = still && !a.led /* (a baby at your heels, or in your arms: so small that a step aside of `room` would wring its neck) */ && a.pose !== 5 && face && fd < len * 0.5 + 3.5; k.face = by ? face : k.in > 0 ? k.face : null; k.in = clamp((k.in || 0) + (by ? dt : -dt) / 0.8); }          // (5: asleep)
       a.tm = k; if (k.ph && !['startled', 'home', 'stay', 'ride', 'warn', 'nears', 'comes'].includes(k.ph)) a.mood = still && k.ph === 'eat' && spot && !spot.hand ? 'heap' : 'hand';
       // (and one that knows you, at its own idling right beside you: it does not put its nose, and its horns, down to the ground through you)
       else if (a.led) { a.mood = a.led.mood || 'idle'; if (a.led.look) { k.look = { ...a.led.look }; k.up = 1; } }
