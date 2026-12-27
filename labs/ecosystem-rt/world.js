@@ -13,7 +13,7 @@
 // year's are settings of a run (setClock, from sim.js); every module reads them through these live bindings.
 // Nothing here knows about animals: they read and eat the amounts.
 import { hash2 } from './rng.js?v=34';
-import { makeObstacles, CLEAR_WALK, blocks, findFine, waysOf, leastTo, nearestTo, octileOf, piecesOf, alongPieces } from './physics.js?v=35';
+import { makeObstacles, CLEAR_WALK, blocks, findFine, waysOf, leastTo, nearestTo, octileOf, piecesOf, alongPieces } from './physics.js?v=36';
 import { makeWade } from './wade.js?v=34';
 import { makeFence } from './fence.js?v=1';
 

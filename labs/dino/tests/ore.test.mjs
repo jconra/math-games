@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
-import { makeObstacles } from '../../ecosystem-rt/physics.js?v=35';
+import { makeObstacles } from '../../ecosystem-rt/physics.js?v=36';
 import { LANDING, inClearing } from '../clearing.js?v=2';
 import { stoneAt, inStone } from '../rock.js?v=3';
 import { SITES, HOLDS, SEAM, withSites, roundsOf, seamOf, carve, makeSites } from '../ore.js?v=1';

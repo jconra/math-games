@@ -35,7 +35,7 @@ need no page, each with its tests:
   speaker's mouth as their turn begins; the turn lasts as long as the line and a breath. The number each clock shows in the last seconds goes by the
   spoken "three, two, one" (`COUNT` in `labs/wormhole/charge.js`: the word's moments in that recording; a new recording needs its own)
 - `start.js` the page's first script, `stage.js` what it hands to `main.js`; `slides.js` **every slide and every word on them, a plain list** (a saved game's too);
-  `deck.js` their rules (what is chosen, when the last may be left), `slidepaint.js` how they look, `risksigns.js` the safety briefing's signs in lines, `machine.js` the machine in light beside them
+  `deck.js` their rules (what is chosen, when the last may be left), `slidepaint.js` how they look, `risksigns.js` the safety briefing's signs in lines, `machine.js` the machine in light beside them (`screen.js` `standsFor`: on the line from the eye to the slide's glow, so it stands round it from every chair)
 - `guide.js` your partner showing the way, `follow.js` your partner coming with you (and standing where they are not in the middle of what
   you see: `inTheWay`), `comes.js` so that they are never left behind (held up, they look for another way with `round.js`; far behind and
   unseen, they go on from your own tracks)
@@ -86,7 +86,7 @@ picture for more than a second: the flora library's bark (about 2.7 s in), the p
   island's): two and a half seconds on end at most
 - `?you=man|woman` (who is offered first: Sam or Mara), `?math=0` and `?scare=friendly|adventure|scary` are where the choices start from
 - **How scary it is** is asked once, on the safety briefing, and kept in the save (`scare`; `main.js` `scare()` and `__game.plain().scare` say it). Friendly: it is
-  always day (`scare.js` `shownHour`: the sun swings between eight and four, and the island's own clock runs on). The other two change nothing yet
+  always day (`scare.js` `shownHour`: the sun swings between eight and four, and the island's own clock runs on). The weather goes by it too ("The weather", below); nothing hunts you by it yet
 - **The number on the last slide** is a guess between two steps (`deck.js` `far`), at the pace this machine has shown so far; the steps' shares of the whole
   are `SHARE` there
 - **A saved game** opens on the same room with a slide of its own, "Welcome back": Continue, or New game. Its island is made meanwhile; as soon as it is, the white
@@ -106,7 +106,9 @@ partner, the same way: two presses and both are picked. Before they have come in
   changed are `rules.js` `who`**
 - `pick.js` the picking itself; `pickpaint.js` its page on the screen
 - `closeup.js` where the view stands for someone, worked out for any window's shape: the whole screen and their face in the picture, nobody before either, other people's backs out of the middle of it (held upright: those in the way are not drawn); and the way there
-- `chairs.js` how each chair is got up from
+- `tagplaces.js` where each name goes: over its person, or moved aside with a thin line down to them where it would lie on another name, on the screen, on a face or across
+  somebody who has none (who could be taken for them)
+- `chairs.js` how each chair is got up from; up from it you turn to the two who speak, and look at whoever says something till your first step
 
 and with a page: `picking.js` the view, the keys, the mouse, the thumb; `table.js` the people, made right after the first picture, before anything else of the game (all seven
 are there about six seconds after it, and the rest of the game is made some five seconds later than if it went first), and handed to the game as they are; `pictures.js` everyone's photograph, shown until they are there; `rising.js` you, and later your partner,
@@ -201,9 +203,9 @@ part is in `rules_tame.js`, most of them stand-ins. It is one of the systems (`s
   running), how many more handfuls, the moment it is yours, its name; "Come" and "Stay" at the one you stand by, with up to two more signs under it (keys F and G: `S.seconds`); the small sign over
   each; one left far behind catches up while nobody sees (never into or out of a yard you are not in)
 - `tamepage.js` "Animals" in the pack's row of tabs: each as a wire figure of its own model, its numbers, what it is told (`S.acts`), a new name
-- `mount.js` the saddles and riding. `steps()` is where it goes, plain sums with tests: its own walk, 0.85 of its own top speed, never where it could not walk, stopped by trunks, walls and fences. You
+- `mount.js` the saddles and riding. `steps()` is where it goes, plain sums with tests: its own walk, 0.85 of its own top speed, never where it could not walk, stopped by trunks, walls and fences, and finding its own way round them (`RIDE.looks`). You
   sit on the saddle as its body is posed for that very picture
-- `beastpack.js` what it carries: the lab's crate board with its pack in it, and packs or logs on its back
+- `beastpack.js` what it carries: the crates' own board (`crates.js` `S.crate.guest(c)`) with its pack in it, and packs or logs on its back (`LOAD.looks`: at its sides, or one big one on top)
 
 `?tame=horned,duckbill` in the address: the nearest grown one of each kind is yours from the start, beside you. `__game.systems.of.tame` in the console.
 

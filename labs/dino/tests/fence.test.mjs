@@ -7,7 +7,7 @@ import { LOOK, LOOKS, LIGHT, railsFor, GATE, GROUND, piecesOf, canStand, makeFen
 import { makeFencing } from '../fencing.js?v=5';
 import { things, step, BODY } from '../walk.js?v=4';
 import { makeStore } from '../gather.js?v=4';
-import { BUILT, DIALS, setTier } from '../dials.js?v=5';
+import { BUILT, DIALS, setTier } from '../dials.js?v=6';
 import { readFileSync } from 'node:fs';
 
 const RING = [[0, 0], [11, 0], [13.4, 9], [2, 12.2]], LINE = [[0, 0], [7, 0], [7, 5.5]];
