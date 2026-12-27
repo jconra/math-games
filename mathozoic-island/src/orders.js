@@ -23,7 +23,7 @@ const NONE = { x: 0, y: 0, mag: 0 }, DIGITS = [1, 2, 3, 4, 5, 6], len = (a, b) =
 const OK = { wood: 'lets gather wood', stone: 'lets gather stone', stick: 'okay', berries: 'lets pick berries', ore: 'lets gather ore' };
 export async function make(G) {
   const { scene, camera, canvas, input, me, partner, people, view, carry, gather, sounds, isle, base, signs, lab } = G, had = G.had || {}, at = new THREE.Vector3(), V = new THREE.Vector3(), name = () => people.name || partner.name || 'Your partner', titles = RULES.who.titles, above = Math.sign(rankOf(titles[partner.id]) - rankOf(titles[me.id])), S = () => G.of.stations, play = (n, o) => sounds.play(n, o);
-  let row = null, says = null, order = null, asking = null, ahead = null, called = null, t = 0, size = { W: 1, H: 1 }, helped = 20, soon = [], carrying = null, away = false;
+  let row = null, says = null, order = null, asking = null, ahead = null, called = null, t = 0, size = { W: 1, H: 1 }, helped = 20, soon = [], carrying = null, away = false, turns = false;
   const say = (line, o = {}) => { const r = sounds.say?.(line, { at: () => people.headOf(partner, at) }); if (r || o.text) { says = { line, text: o.text || null, t: o.text ? Math.max(R.hints.shows, 2) : r?.secs || 1.5 }; } return r; };
   const M = makeMateWork(G), J = makeJobs(G, { M, R, say, done: over }), H = makeSheet({ camera, name: name(), way: G.address?.get?.('ask') || 'A' }), hints = makeHints({ R: R.hints });
 
@@ -86,15 +86,15 @@ export async function make(G) {
   // where they go ahead to: the water, a tree, the plan, the base; or null
   function placeFor(go) {
     const p = [me.pos.x, me.pos.z]; if (go === 'base') return len(p, J.front) > 8 ? J.front : null; if (go === 'fence') { const n = base.plans.next(p, 200); if (n) { const q = n.piece; return [(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2]; } return null; }
-    if (go === 'water') { for (let r = 6; r <= 90; r += 7) for (let k = 0, n = Math.ceil(r * 0.7); k < n; k++) { const a = k / n * 6.2832, w = carry.waterAt?.(p[0] + Math.sin(a) * r, p[1] + Math.cos(a) * r, 0); if (w && w.fresh) return [w.x, w.z]; } return null; }
+    if (go === 'water') { for (let r = 6; r <= 90; r += 7) for (let k = 0, n = Math.ceil(r * 0.7); k < n; k++) { const a = k / n * 6.2832, w = carry.waterAt?.(p[0] + Math.sin(a) * r, p[1] + Math.cos(a) * r, 0); if (!w || !w.fresh) continue; for (let d = 0; d < r; d += 0.5) { const x = p[0] + Math.sin(a) * d, z = p[1] + Math.cos(a) * d; if (carry.waterAt(x, z, 0)?.fresh) return [x - Math.sin(a) * 0.5, z - Math.cos(a) * 0.5]; } return [w.x, w.z]; } return null; }
     if (go === 'ore') { const L = (isle.sites || []).map((q) => isle.site(q.id)).filter((q) => q && q.left > 0 && q.ore === 'iron').map((q) => [q.x + Math.sin(q.heading) * 2.5, q.z + Math.cos(q.heading) * 2.5]).sort((a, b) => len(a, p) - len(b, p))[0]; return L && len(L, p) < R.hints.ore && len(L, p) > 6 ? L : null; }
     const N = isle.near(p[0], p[1], 45), L = go === 'trees' ? N.trunks.filter((q) => q.wood && !q.young) : go === 'bush' ? N.bushes.filter((q) => q.berries) : go === 'loose' ? (N.loose || []).filter((q) => q.kind === 'stone') : []; let best = null, least = 1e9; for (const q of L) { const d = len([q.x, q.z], p); if (d > 6 && d < least) { least = d; best = q; } } return best && [best.x, best.z];
   }
   // a few steps ahead, and waiting till you come: as long as you do
   function going(dt, others) {
-    const A = ahead, y = [me.pos.x, me.pos.z], p = [partner.pos.x, partner.pos.z], d = len(y, p), left = len(p, A.to), yours = len(y, A.to); A.t += dt; if (yours < A.near - 0.4) { A.near = yours; A.idle = 0; } else A.idle += dt; if (left < 3 || yours < 4 || A.idle > R.hints.leads || A.t > 180 || gather.busy || me.pos.y < -50) { ahead = null; J.going.stop(); return false; }
+    const A = ahead, y = [me.pos.x, me.pos.z], p = [partner.pos.x, partner.pos.z], d = len(y, p), left = len(p, A.to), yours = len(y, A.to); A.t += dt; if (yours < A.near - 0.4) { A.near = yours; A.idle = 0; } else A.idle += dt; if ((left < A.close && yours < A.close + 1.8) || yours < A.close || A.idle > R.hints.leads || A.t > 180 || gather.busy || me.pos.y < -50) { ahead = null; J.going.stop(); return false; }
     // (no further ahead of you than a few metres)
-    const lead = yours - left; if (lead > 5 || d > 8 || (A.idle > 2 && d > 3.5)) { J.idle(dt, others, Math.abs(wrap(Math.atan2(y[0] - p[0], y[1] - p[1]) - partner.heading)) > 0.9 ? Math.atan2(y[0] - p[0], y[1] - p[1]) : null); return true; } if (J.go(dt, others, A.to, { near: 2.5, v: Math.max(1.5, Math.min(3.6, me.speed + 0.3)) }) === 'lost') { ahead = null; return false; } return true;
+    const lead = yours - left; if (lead > 5 || d > 8 || (A.idle > 2 && d > 3.5)) { J.idle(dt, others, Math.abs(wrap(Math.atan2(y[0] - p[0], y[1] - p[1]) - partner.heading)) > 0.9 ? Math.atan2(y[0] - p[0], y[1] - p[1]) : null); return true; } if (J.go(dt, others, A.to, { near: A.close - 0.2, v: Math.max(1.5, Math.min(3.6, me.speed + 0.3)) }) === 'lost') { ahead = null; return false; } return true;
   }
 
   // ── small help nobody asked for ── a full pack: some of it over to them as light, to the crate, and back; hungry: berries
@@ -126,12 +126,14 @@ export async function make(G) {
     leads(dt, others) {
       // (on the way home or back, and there: the two of you go together, home.js)
       if (G.of.home?.room?.busy || G.of.home?.room?.inside) { if (!away) { away = true; J.breaks(); carrying = ahead = null; } return false; } away = false;
+      // (asked something: they stand, turn to you and look at you till it is said; a swing under way is finished first, and nobody stands to talk while they run from something)
+      if ((H.open || asking) && !M.busy && !J.running && len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) < R.talks) { const w = Math.atan2(me.pos.x - partner.pos.x, me.pos.z - partner.pos.z); if (Math.abs(wrap(w - partner.heading)) > 0.5) turns = true; else if (Math.abs(wrap(w - partner.heading)) < 0.08) turns = false; J.idle(dt, others, turns ? w : null, true); return true; } turns = false;
       if (order || J.job) return J.step(dt, others); if (M.busy) return M.step(dt, others); if (carrying) return carries(dt, others); if (ahead && G.may()) return going(dt, others); return false;
     },
     step(dt) {
       t += dt; M.late(dt); J.tick(dt); for (let i = soon.length; i--;) { const q = soon[i]; if ((q.t -= dt) > 0) continue; if (q.f() || --q.tries <= 0) soon.splice(i, 1); else q.t = 0.5; } if (says && (says.t -= dt) <= 0) says = null; if (called && (called.t -= dt) <= 0) called = null;
       if (H.open || H.panel.group.visible) { if (H.open) carry.numbers = false; const W = innerWidth, T = innerHeight; size = { W, H: T }; H.update(dt, { W, H: T, at: V.set(partner.pos.x, partner.drawnY + 1.86, partner.pos.z), touch: input.touch, tall: W < 700 }); if (H.open && !G.may()) shut(true); if (!H.open && hovering) { hovering = false; canvas.style.cursor = ''; } }
-      if (!G.may()) return; helps(dt); const busy = !!(gather.busy || H.open || asking || carry.open || order || carrying || ahead || G.indoors(me.pos) || G.of.danger?.near || sounds.saying || len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 14), h = hints.step(dt, facts, { above, busy }); if (h) { say(h.line, { text: h.text }); const to = above > 0 && h.go ? placeFor(h.go) : null; if (to) { ahead = { to, text: h.text, t: -1.5, idle: -3, near: len([me.pos.x, me.pos.z], to) }; } }
+      if (!G.may()) return; helps(dt); const busy = !!(gather.busy || H.open || asking || carry.open || order || carrying || ahead || G.indoors(me.pos) || G.of.danger?.near || sounds.saying || len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 14), h = hints.step(dt, facts, { above, busy }); if (h) { say(h.line, { text: h.text }); const to = above > 0 && h.go ? placeFor(h.go) : null; if (to) { ahead = { to, close: h.go === 'water' ? 0.8 : 2.6, text: h.text, t: -1.5, idle: -3, near: len([me.pos.x, me.pos.z], to) }; } }
     },
     draw(r) { H.draw(r); },
     plain: () => ({ ...(order ? { order } : {}), ...J.plain() }),

@@ -28,6 +28,8 @@ export const ORDERS = {
   hints: { on: true, first: 40, every: 200, done: 75, alike: 1.8, shows: 7, leads: 9, ore: 260 },
   // WHO IS ABOVE WHOM: STAND-IN: captain above all, lab assistant below all, the rest alike
   ranks: { Captain: 3, 'Head researcher': 3, 'Field guide': 2, Doctor: 2, Engineer: 2, Researcher: 2, 'Lab assistant': 1 },
+  // STAND-IN: this near, metres, they stop what they are at and turn to you while you ask
+  talks: 7,
   // SMALL HELP NOBODY ASKS FOR. STAND-IN: `full`: how much of your pack is taken before they put some of it away for you (with a crate this near, metres); `hungry`: your food when they hand you berries, how many
   helps: { full: 0.94, crate: 30, hungry: 25, hands: 5, every: 40 },
   // the marker over them says what they are doing: these words
