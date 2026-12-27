@@ -272,7 +272,7 @@ carry.map.go('ore 12');          // the line of light toward it; go(null): none.
 Kinds: `ore`, `crate`, `nest`, `pack` (where yours lies), `tame`, `building`, `tower`, and `spot` for anything else.
 
 **Dinosaurs are not on it**, until something in the game turns them on ("It seems like this could be an upgrade you can get"): `carry.map.animals = [{ x, z, r }, ...]` shows those within r metres of each such place (the sensor
-tower, `rules_things.js` `alarm`, while it has power), `true` everyone near you, `false` none. What eats plants is a dot, what eats meat a barbed point
+tower, `rules_things.js` `alarm`, while it has power), `true` everyone near you, `false` none. What eats plants is a small ring, what eats meat a barbed point
 - **What nobody has decided** is `rules.js` `map`: how far the small one sees, how much the large one shows, animals on it or not, which corner
 
 `__game.carry.map` in the console: `show(true)`, `open`, `marks.list`, `land`, `M` (the lab's own handle: `M.drag(points)`).

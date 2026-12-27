@@ -18,7 +18,7 @@
 //              7 an animal, 8 a tree that can be felled where there is only room for a dot
 //   G.pins     more marks for both maps, a page's own (a great land): [{ x, z, kind, on }], read afresh each frame. kinds 10 a fence's post, and from 20 the small line drawings, SIGNS below by name
 //   G.goal     { x, z, k (0 to 1) } or null: a line of light on the small map from you toward it
-//   G.names    [{ t, at: { x, z }, hot }] on the large one    G.says { left, key, right }: the small words along its foot (key: what mark 1 is; '' for none)
+//   G.names    [{ t, at: { x, z }, hot }] on the large one    G.says { left, key, right, short (instead of right, where it is narrow) }: the small words along its foot (key: what mark 1 is; '' for none)
 //   M.know(grid)  a great land that is dark until it is known: maplogic.js seenAt's grid -> its picture (set .needsUpdate when the numbers in the grid have changed). Never called: all of it shows
 //   M.frame({ sees, line, square, base })  another cut of a great land on the large table, at once: how far it shows each way, metres, its lines and squares, and the height that lies on the table (its middle is G.large.mid's); M.layout after it
 //   M.name(i, text, at)  the i-th of G.names says something else, or stands elsewhere; '' for nothing      M.spot(x, z)  where a place comes out on the large one's drawing, [x, y]
@@ -78,6 +78,11 @@ const MV = `attribute float aKind, aOn; varying float vK; varying float vIn; uni
 #ifdef GRID
 ${BELL}
 #endif
+#ifdef GRID
+#define ANIMAL 0.8
+#else
+#define ANIMAL 0.6
+#endif
 void main() { vK = aKind; vIn = aOn * ( uRound > 0.5 ? clamp( ( uR * 0.97 - distance( position.xz, uMid ) ) / uRim, 0.0, 1.0 ) : 1.0 );
 #ifdef GRID
   // (trees come up as the land under them does; what is yours, and what has been marked, is always there)
@@ -86,12 +91,18 @@ void main() { vK = aKind; vIn = aOn * ( uRound > 0.5 ? clamp( ( uR * 0.97 - dist
 #else
   gl_Position = projectionMatrix * modelViewMatrix * vec4( position.x, position.y * uLift, position.z, 1.0 );
 #endif
-  gl_PointSize = uPx * ( aKind > 19.5 ? uSize.z * 1.7 : aKind > 9.5 ? uSize.x * 0.85 : aKind > 8.5 ? uSize.z * 0.72 : aKind < 0.5 ? uSize.x : aKind < 1.5 || aKind > 7.5 ? uSize.y : aKind > 6.5 ? uSize.z * 0.6 : aKind > 5.5 ? uSize.z * 1.5 : uSize.z ); }`;
+  gl_PointSize = uPx * ( aKind > 19.5 ? uSize.z * 1.7 : aKind > 9.5 ? uSize.x * 0.85 : aKind > 8.5 ? uSize.z * 0.72 : aKind < 0.5 ? uSize.x : aKind < 1.5 || aKind > 7.5 ? uSize.y : aKind > 6.5 ? uSize.z * ANIMAL : aKind > 5.5 ? uSize.z * 1.5 : uSize.z ); }`;
 const MF = `varying float vK, vIn; uniform float uTurn, uA; uniform sampler2D uSigns; float box( vec2 p, float r ) { vec2 d = abs( p ); return max( max( d.x, d.y ), ( d.x + d.y ) * 0.72 ) - r; }
 void main() {
   if ( vIn < 0.004 ) discard;
   if ( vK > 19.5 ) { float n = floor( vK - 19.5 ); vec2 t = texture2D( uSigns, ( gl_PointCoord + vec2( mod( n, 4.0 ), floor( n / 4.0 ) ) ) / vec2( 4.0, 2.0 ) ).rg; if ( t.r + t.g < 0.01 ) discard; gl_FragColor = vec4( mix( vec3( 0.25, 0.68, 1.0 ), vec3( 0.93, 0.99, 1.0 ), t.r ) * max( t.r, t.g * 0.3 ), max( t.r, t.g * 0.75 ) ) * uA * vIn; return; }
-  vec2 p = gl_PointCoord * 2.0 - 1.0; p.y = -p.y; float d; if ( vK > 9.5 ) d = length( p ) - 0.7; else if ( vK > 8.5 ) { p.y += 0.12; d = max( abs( p.x ) * 0.95 + p.y * 0.5 - 0.4, -p.y - 0.5 ); d = max( d, -( abs( p.x ) * 1.2 + p.y * 0.9 + 0.12 ) ); } else if ( vK > 7.5 ) d = length( p ) - 0.62; else if ( vK > 6.5 ) d = length( p ) - 0.6; else if ( vK > 5.5 ) d = abs( length( p ) - 0.78 ) - 0.07; else if ( vK > 4.5 ) { float c = cos( uTurn ), s = sin( uTurn ); p = vec2( c * p.x - s * p.y, s * p.x + c * p.y ); d = max( abs( p.x ) * 1.5 + p.y * 0.72 - 0.62, -( abs( p.x ) * 0.8 + p.y * 1.0 ) - 0.42 ); }
+  vec2 p = gl_PointCoord * 2.0 - 1.0; p.y = -p.y; float d; if ( vK > 9.5 ) d = length( p ) - 0.7; else if ( vK > 8.5 ) { p.y += 0.12; d = max( abs( p.x ) * 0.95 + p.y * 0.5 - 0.4, -p.y - 0.5 ); d = max( d, -( abs( p.x ) * 1.2 + p.y * 0.9 + 0.12 ) ); } else if ( vK > 7.5 ) d = length( p ) - 0.62; else if ( vK > 6.5 )
+#ifdef GRID
+    d = abs( length( p * vec2( 0.8, 1.2 ) ) - 0.56 ) - 0.17;          // (an animal among trees that are dots: a small ring, longer than high)
+#else
+    d = length( p ) - 0.6;
+#endif
+  else if ( vK > 5.5 ) d = abs( length( p ) - 0.78 ) - 0.07; else if ( vK > 4.5 ) { float c = cos( uTurn ), s = sin( uTurn ); p = vec2( c * p.x - s * p.y, s * p.x + c * p.y ); d = max( abs( p.x ) * 1.5 + p.y * 0.72 - 0.62, -( abs( p.x ) * 0.8 + p.y * 1.0 ) - 0.42 ); }
   else if ( vK > 3.5 ) d = abs( abs( p.x ) + abs( p.y ) - 0.62 ) - 0.14; else if ( vK > 2.5 ) d = max( abs( p.x ) * 1.25 + p.y * 0.62 - 0.44, -p.y - 0.6 ); else if ( vK > 1.5 ) d = abs( box( p, 0.62 ) ) - 0.13; else if ( vK > 0.5 ) d = min( abs( length( p ) - 0.62 ) - 0.14, length( p ) - 0.2 ); else d = length( p ) - 0.45;
   float w = fwidth( p.x ), a = 1.0 - smoothstep( 0.0, w * 1.6, d ); if ( a < 0.02 ) discard; vec3 c = vK < 0.5 ? vec3( 0.24, 0.62, 0.95 ) * 0.75 : vK < 1.5 || ( vK > 6.5 && vK < 9.5 ) ? vec3( 0.45, 0.82, 1.0 ) : vec3( 0.93, 0.99, 1.0 ); gl_FragColor = vec4( c * a, a * ( vK < 0.5 ? 0.4 : 0.9 ) ) * uA * vIn; }`;
 
@@ -160,14 +171,14 @@ export function makeMap(A, G) {
   // ── the large one ──
   const mid = G.large.mid || OFF, wideSees = G.large.sees, full = table(G.large, false, whole, 81), says = G.says; full.u.uR.value = wideSees[0]; full.at?.(mid.x, mid.z); let spin = 0.0; const big = new Panel({ s: 1, w: 900, h: 560, depth: false, order: 80, draw: (g, P) => {
     const w = P.w, h = P.h, t = w < 560; drawFrame(g, 0, 0, w, h, { cut: [26, 14, 26, 14], steps: { top: [[34, 210, 8]], left: [[h * 0.3, h * 0.6, 7]], right: [[h * 0.36, h * 0.66, 7]], bottom: [[w * 0.3, w * 0.7, 7]] }, lit: ['top0', 'left0', 'right0', 'bottom0'], film: 0.8 }); write(g, 'Map', 32, 38, 18, { colour: INK.hot }); const x = P.hit('shut', w - 62, 12, 48, 42, { act: 'shut' }); g.beginPath(); g.moveTo(w - 46, 24); g.lineTo(w - 30, 40); g.moveTo(w - 30, 24); g.lineTo(w - 46, 40); glow(g, 1.6, x ? '#ffffff' : INK.soft, 0.6); if (!t) write(g, says.shuts ?? 'M', w - 76, 38, 12, { colour: INK.dim, align: 'right' });
-    write(g, says.left[t ? 1 : 0], 32, h - 20, t ? 9 : 10.5, { colour: INK.soft }); if (!t) write(g, says.right, w - 32, h - 20, 10.5, { align: 'right', colour: INK.soft }); if (says.key) { const lx = t ? 34 : w / 2 - 88, ly = t ? h - 40 : h - 24; g.beginPath(); g.arc(lx, ly, 5, 0, 7); glow(g, 1.6, '#8ad6ff', 0.6); write(g, says.key, lx + 15, ly + 4, t ? 9 : 10.5, { colour: INK.soft }); }
+    write(g, says.left[t ? 1 : 0], 32, h - 20, t ? 9 : 10.5, { colour: INK.soft }); if (!t || says.short) write(g, t ? says.short : says.right, w - 32, h - 20, t ? 9 : 10.5, { align: 'right', colour: INK.soft }); if (says.key) { const lx = t ? 34 : w / 2 - 88, ly = t ? h - 40 : h - 24; g.beginPath(); g.arc(lx, ly, 5, 0, 7); glow(g, 1.6, '#8ad6ff', 0.6); write(g, says.key, lx + 15, ly + 4, t ? 9 : 10.5, { colour: INK.soft }); }
     // names, each on a line up from its place
     if (!great) for (const q of names) { if (!q.on) continue; const up = q.up; g.beginPath(); g.moveTo(q.x, q.y - 7); g.lineTo(q.x, q.y - up + 10); g.lineTo(q.x + 10, q.y - up); g.lineTo(q.x + 18, q.y - up); g.save(); g.globalAlpha = 0.8; glow(g, 0.9, INK.line, 0.5); g.restore(); write(g, q.t, q.x + 23, q.y - up + 4, t ? 9.5 : 11.5, { colour: q.hot ? '#ffffff' : INK.text, weight: q.hot ? 1.15 : 1 }); } } }); A.hud.add(big.group); big.group.add(full.tip); full.tip.rotation.x = 0.86; full.tip.visible = false; big.speed = 2.8;
   let far = null; const names = G.names.map((q) => ({ ...q, off: !q.t, on: false, x: 0, y: 0, up: 28 })), V = new THREE.Vector3(); let nameT = 0;
   // (over a great land, whose own lines are many and bright, each name is a small panel of its own that goes with its place, with a dark film behind its letters)
   const TAG = { h: 196, foot: 188, x: 10 }, tags = !great ? [] : names.map((q) => { const w = widthOf(q.t, 12.5) + 48, P = new Panel({ s: 1, w, h: TAG.h, depth: false, order: 84, items: false, draw: (g, { w }) => { const m = q.left ? (v) => w - v : (v) => v, x = TAG.x, y = TAG.foot, up = q.at_; g.fillStyle = 'rgba(4, 20, 42, 0.72)'; g.beginPath(); g.moveTo(m(x + 13), y - up - 9); g.lineTo(m(w - 4), y - up - 9); g.lineTo(m(w), y - up - 5); g.lineTo(m(w), y - up + 9); g.lineTo(m(x + 17), y - up + 9); g.lineTo(m(x + 13), y - up + 5); g.fill(); g.beginPath(); g.moveTo(m(x), y - 8); g.lineTo(m(x), y - up + 10); g.lineTo(m(x + 10), y - up); g.lineTo(m(x + 17), y - up); glow(g, 1, INK.line, 0.6); write(g, q.t, q.left ? 4 : x + 22, y - up + 5, 12.5, { colour: q.hot ? '#ffffff' : INK.text, weight: q.hot ? 1.15 : 1 }); } }); q.at_ = 28; P.speed = 7; big.group.add(P.group); return P; });
   // (a name that would run out over the panel's right edge is written to the left of its place: it goes out and comes back there. They come when the panel has risen past them, and are gone before it folds)
-  const hang = (dt) => tags.forEach((P, i) => { const q = names[i], over = q.x + P.w - TAG.x, side = q.left ? over > big.w - 30 : over > big.w - 4, turns = side !== !!q.left; if (turns && (P.open < 0.02 || big.open < 0.4)) { q.left = side; P.dirty = true; } const d = q.up - q.at_; if (d) { q.at_ = Math.abs(d) < 0.6 || !dt || big.open < 0.4 ? q.up : q.at_ + d * (1 - Math.exp(-dt * 12)); P.dirty = true; } P.group.position.set(q.x - big.w / 2 + (P.w / 2 - TAG.x) * (q.left ? -1 : 1), big.h / 2 - q.y + TAG.foot - TAG.h / 2, 24); P.show(!q.off && q.on && big.want > 0 && big.open > 0.55 && side === !!q.left); P.update(dt); });
+  const hang = (dt) => tags.forEach((P, i) => { const q = names[i], over = q.x + P.w - TAG.x, side = q.left ? over > big.w - 30 : over > big.w - 4, turns = side !== !!q.left; if (turns && (P.open < 0.02 || big.open < 0.4)) { q.left = side; P.dirty = true; } const d = q.up - q.at_; if (d) { q.at_ = Math.abs(d) < 0.6 || !dt || big.open < 0.4 || P.open < 0.05 ? q.up : q.at_ + d * (1 - Math.exp(-dt * 12)); P.dirty = true; } P.group.position.set(q.x - big.w / 2 + (P.w / 2 - TAG.x) * (q.left ? -1 : 1), big.h / 2 - q.y + TAG.foot - TAG.h / 2, 24); P.show(!q.off && q.on && big.want > 0 && big.open > 0.55 && side === !!q.left); P.update(dt); });
   // (a place on the large table: how high the land stands there)
   const over = (x, z) => (great ? (full.grid ? risen(landAt(full.grid, x, z)[0], full.u.uSoft.value) * (full.known ? standing(seenAt(full.known, x, z)) : 1) : 0) : (high(x, z) + 0.5) * full.u.uLift.value);
   // (and where it comes out on the drawing, seen from the front: the table's depth moves a mark up or down on it)

@@ -37,8 +37,13 @@ export function landsAt(x, z, you, yaw) { const a = turnOf(yaw), dx = x - you.x,
 export function besideYou(p, you, room) { const dx = p.x - you.x, dz = p.z - you.z, d = Math.max(1e-3, Math.hypot(dx, dz)), k = (d ** 4 + room ** 4) ** 0.25 / d; return [you.x + dx * k, you.z + dz * k]; }
 
 // THE NAMES, each on a line up from its place, higher until it is clear of the others and of the others' marks. names: [{ x, y (its place on the drawing), t }]
-// wide(t): how wide its letters are. byPlace: the furthest back first, else as they come, so that none changes places with another while the map is turned. A name whose `left` is true is written to the left of its place.
+// wide(t): how wide its letters are. byPlace: the furthest back first, else in the turn they had, from the right (inTurn), so that none changes places with another over a hair's breadth. A name whose `left` is true is written to the left of its place.
 // Sets each one's `up`
 export function apart(names, wide, byPlace = true) {
-  const put = []; for (const q of byPlace ? names.slice().sort((a, b) => a.y - b.y) : names) { const w = wide(q.t) + 34, x0 = q.left ? q.x - w : q.x, a = x0 + (q.left ? 0 : 8), b = x0 + w - (q.left ? 8 : 0); q.up = 28; while (q.up < 160 && (put.some((p) => Math.abs(p.y - (q.y - q.up)) < 19 && x0 < p.x + p.w && p.x < x0 + w) || names.some((p) => p !== q && Math.abs(p.y - (q.y - q.up)) < 17 && a < p.x + 10 && p.x - 10 < b))) q.up += 6; put.push({ x: x0, y: q.y - q.up, w }); }
+  const put = []; for (const q of byPlace ? names.slice().sort((a, b) => a.y - b.y) : inTurn(names)) { const w = wide(q.t) + 34, x0 = q.left ? q.x - w : q.x, a = x0 + (q.left ? 0 : 8), b = x0 + w - (q.left ? 8 : 0); q.up = 28; while (q.up < 160 && (put.some((p) => Math.abs(p.y - (q.y - q.up)) < 19 && x0 < p.x + p.w && p.x < x0 + w || (!byPlace && a + 6 < p.at && p.at < b && p.y - 8 < q.y - q.up && q.y - q.up < p.foot + 4)) || names.some((p) => p !== q && Math.abs(p.y - (q.y - q.up)) < 17 && a < p.x + 10 && p.x - 10 < b))) q.up += 6; put.push({ x: x0, y: q.y - q.up, w, at: q.x, foot: q.y }); }
+}
+// (as they come: the one furthest right is put first and the others go over it, so that no line up goes through another's letters; two change turns only when they are clearly past one another)
+function inTurn(names) {
+  const L = names.slice().sort((a, b) => (a.nth ?? 1e9) - (b.nth ?? 1e9)), after = (a, b) => (!!a.left !== !!b.left ? a.left : a.left ? a.x > b.x + 12 : b.x > a.x + 12);
+  for (let n = L.length; n > 0; n--) for (let i = 0; i + 1 < L.length; i++) if (after(L[i], L[i + 1])) [L[i], L[i + 1]] = [L[i + 1], L[i]]; L.forEach((q, i) => { q.nth = i; }); return L;
 }

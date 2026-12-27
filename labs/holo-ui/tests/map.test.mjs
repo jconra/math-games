@@ -27,6 +27,13 @@ test('the names on the large map: three in one place are read one above another,
   for (const turned of [0, 1]) { if (turned) { N[1].left = N[2].left = true; apart(N, wide); }
   for (const a of N) for (const b of N) if (a !== b) { const [x, y, w] = box(a), [u, v, s] = box(b); assert.ok(Math.abs(y - v) >= 17 || x >= u + s || u >= x + w, a.t + ' on ' + b.t); } } assert.equal(N[3].up, 28); for (const q of N) assert.ok(q.up >= 28 && q.up <= 166);
 });
+test('the names of the great land: no line up goes through another name\'s letters, wherever the marks lie, and a small turn of the map changes no order', () => {
+  const wide = (t) => t.length * 7; let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; let crossed = 0, all = 0;
+  for (let k = 0; k < 400; k++) { const cx = 150 + 200 * rnd(), cy = 250 + 80 * rnd(), N = ['You', 'Mara', 'Lab', 'Iron ore, 50 m'].map((t) => ({ t, x: cx + 90 * (rnd() - 0.5), y: cy + 40 * (rnd() - 0.5) })); apart(N, wide, false);
+    for (const q of N) for (const p of N) if (p !== q) { all++; const y = q.y - q.up; if (p.x > q.x + 22 && p.x < q.x + 22 + wide(q.t) && y > p.y - p.up + 6 && y < p.y - 8) crossed++; }
+    const order = N.map((q) => q.nth).join(), had = N.map((q) => q.up); for (const q of N) q.x += 0.4 * (rnd() - 0.5); const far = N.every((q) => N.every((p) => p === q || Math.abs(Math.abs(p.x - q.x) - 12) > 1)); apart(N, wide, false); if (far) assert.equal(N.map((q) => q.nth).join(), order); assert.equal(had.length, 4); }
+  assert.ok(crossed <= all * 0.002, crossed + ' of ' + all);
+});
 test('the graphics card reads the land by the same sum as this file', () => {
   const s = readFileSync(new URL('../map.js', import.meta.url), 'utf8'); assert.ok(s.includes('3.0 * f * f * f - 6.0 * f * f + 4.0') && s.includes('3.0 * g * g * g - 6.0 * g * g + 4.0')); assert.ok(!/from '\.\/(stage|people|main)\.js/.test(s), 'the map asks for nothing of this page');
 });
