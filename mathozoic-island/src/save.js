@@ -1,7 +1,11 @@
-// THE SAVE: one player's island, kept in the browser by shared/players.js under a key of this game's own. Plain data and the tidy-up of it, no page
-// (tests/save.test.mjs).
-//   const B = openSave({ rules, fresh, you })     rules: rules.js; fresh: ?new. B.player: the player as shared/players.js keeps them; B.island: what is below, or null
-//                                          for a new game. It never throws: a save that can't be read is put by, and a new game begins
+// THE SAVES: an island for each player, side by side (the game's maker: "one save per player name"), kept in the browser by shared/players.js under a key of this game's own. Plain
+// data and the tidy-up of it, no page (tests/save.test.mjs, tests/players.test.mjs).
+//   const B = openSave({ rules, fresh, you, id })     rules: rules.js; fresh: a new game, always a player of its own beside the others: nobody's island is ever written over;
+//                                          id: whose game (B.games has them), else the one played last. B.player: the player as shared/players.js keeps them; B.island: what is
+//                                          below, or null for a new game. It never throws: a save that can't be read is put by, and a new game begins
+//   B.games                                everyone's games that can be gone back to, the last played first: [{ id, name, day, scare, me, partner }] (me, partner: cast.js tidyTwo's)
+//   B.full                                 as many as are kept (rules.js save.games): a new one waits till one is given up. Nothing already kept is ever dropped for being too many
+//   B.giveUp(id)                           that game is gone, for good -> true if the browser really did
 //   B.write(island)                        keep it -> true if the browser really did
 //   const S = makeSaver({ save, times, say })   when: S.start(back) from here on (back: it is a saved game gone on with), S.touch() something changed, S.tick(dt, moved) each frame, S.now() (leaving the page)
 // WHAT IS KEPT. The player's own top level is shared: name, look, and `levels`, `skill` and `start`, THE MATH'S OWN (the gathering round's: how well
@@ -18,7 +22,7 @@
 //           makeIsland({ saved }). This file keeps it and knows nothing of what is in it
 import { makeStore } from '../../shared/players.js';
 import { ITEMS } from './goods.js?v=2';
-import { CAST, tidyTwo } from './cast.js?v=3';
+import { CAST, tidyTwo } from './cast.js?v=4';
 
 export const KEY = 'mathozoic.players', FORM = 1, SCARES = ['friendly', 'adventure', 'scary'];
 const num = (v, d, a = -Infinity, b = Infinity) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d), whole = (v, d, a, b) => Math.round(num(v, d, a, b)), obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -36,17 +40,22 @@ export function tidy(s, rules) {
     lying: (Array.isArray(s.lying) ? s.lying : []).filter((q) => obj(q) && things([q]).length && num(q.x, null) != null && num(q.z, null) != null).map((q) => ({ id: q.id, n: Math.floor(q.n), x: q.x, z: q.z, turn: num(q.turn, 0) })), world: obj(s.world) ? s.world : null, begun: (Array.isArray(s.begun) ? s.begun : []).filter((q) => obj(q) && /^[a-z]\d+$/.test(q.id)).map(started) };
 }
 // (a store of the game's kind; the tests and the gathering round use the same)
-export const playerStore = (rules, key = KEY) => makeStore({ key, version: 1, game: 'Mathozoic Island', fix: (p) => { const s = tidy(p.island, rules); if (s) p.island = s; else if (p.island) { p.islandBroken = p.island; delete p.island; } return p; } });
+export const playerStore = (rules, key = KEY) => makeStore({ key, version: 1, max: rules.save?.games ?? 6, game: 'Mathozoic Island', fix: (p) => { const s = tidy(p.island, rules); if (s) p.island = s; else if (p.island) { p.islandBroken = p.island; delete p.island; } return p; } });
 
-export function openSave({ rules, fresh = false, you = null, key = KEY } = {}) {
-  let store = null, player = null; try { store = playerStore(rules, key); player = store.load()[0] || store.make('Player', {}); } catch (e) { console.warn('Mathozoic Island: the save could not be opened; a new game begins', e); }
+// WHO SOMEBODY IS AND WHO IS WITH THEM, their names, titles and looks (cast.js tidyTwo): as saved, in player.look { you, me, partner }; a save of before there was a choice has only `you`, 'man' or 'woman'
+const twoOf = (p, rules, you = null) => tidyTwo(p.island ? p.look : null, you || (p.island && !obj(p.look?.me) ? (p.look?.you === 'woman' ? 'woman' : 'man') : null), rules.who);
+export function openSave({ rules, fresh = false, you = null, key = KEY, id = null } = {}) {
+  let store = null, player = null, all = []; try { store = playerStore(rules, key); all = store.load(); } catch (e) { console.warn('Mathozoic Island: the saves could not be opened; a new game begins', e); }
+  // (whoever has no island, for it could not be read, is taken for the new game only if there is nobody else: their math goes on, and nobody gets another child's)
+  const kept = all.filter((p) => p.island); player = (!fresh && (kept.find((p) => p.id === id) || kept[0])) || (kept.length ? null : all[0]) || null;
+  try { player ||= store?.make('Player', {}); } catch (e) { console.warn('Mathozoic Island: a new player could not be made', e); }
   player ||= { id: 'here', name: 'Player', look: {} };      // (there is always one to play with, kept or not)
-  const island = fresh ? null : player.island || null;
-  const B = { store, island, get player() { return player; }, get works() { try { return !!store && store.works(); } catch (e) { return false; } },
-    // WHO YOU ARE AND WHO IS WITH YOU, their names, titles and looks (cast.js tidyTwo): as saved, in player.look { you, me, partner }; a save of before there was a choice has
-    // only `you`, 'man' or 'woman'; ?you= asks for one of those two bodies. B.you: which of them you are
-    who: tidyTwo(island ? player.look : null, you || (island && !obj(player.look?.me) ? (player.look?.you === 'woman' ? 'woman' : 'man') : null), rules.who), get you() { return CAST[B.who.me.id].body; },
-    write(next) { try { if (!store) return false; player.look = { ...(obj(player.look) ? player.look : {}), you: B.you, me: { ...B.who.me }, partner: { ...B.who.partner } }; player.island = { ...next, v: Math.max(FORM, next.v || 0) }; player.last = Date.now(); return !!store.save(player); } catch (e) { console.warn('Mathozoic Island: not saved', e); return false; } } };
+  const island = fresh ? null : player.island || null, card = (p) => { const w = twoOf(p, rules); return { id: p.id, name: w.me.name, day: p.island.day, scare: p.island.scare, me: w.me, partner: w.partner }; };
+  const B = { store, island, games: kept.map(card), get full() { return B.games.length >= (store?.max ?? 6); }, get player() { return player; }, get works() { try { return !!store && store.works(); } catch (e) { return false; } },
+    // (?you= asks for one of two bodies, whoever is saved. B.you: which of them you are)
+    who: twoOf(island ? player : {}, rules, you), get you() { return CAST[B.who.me.id].body; },
+    giveUp(gone) { if (!store || !B.games.some((g) => g.id === gone)) return false; const ok = store.remove(gone); B.games = B.games.filter((g) => g.id !== gone); return ok; },
+    write(next) { try { if (!store) return false; player.name = B.who.me.name || player.name; player.look = { ...(obj(player.look) ? player.look : {}), you: B.you, me: { ...B.who.me }, partner: { ...B.who.partner } }; player.island = { ...next, v: Math.max(FORM, next.v || 0) }; player.last = Date.now(); return !!store.save(player); } catch (e) { console.warn('Mathozoic Island: not saved', e); return false; } } };
   return B;
 }
 

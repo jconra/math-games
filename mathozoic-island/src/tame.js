@@ -11,10 +11,10 @@ import { makeOver } from '../../labs/holo-ui/over.js?v=5';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { ask as sumOf, factsOf, FITS, LADDER } from '../../labs/dino/feedsum.js?v=1';
 import { pockets } from './pens.js?v=2';
-import { makeMount } from './mount.js?v=1';
-import { makeBeastPack } from './beastpack.js?v=1';
-import { makeAnimalsPage } from './tamepage.js?v=1';
-import { TAME } from './rules_tame.js?v=1';
+import { makeMount } from './mount.js?v=2';
+import { makeBeastPack } from './beastpack.js?v=2';
+import { makeAnimalsPage } from './tamepage.js?v=2';
+import { TAME } from './rules_tame.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => t * t * (3 - 2 * t), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, k) => a + (b - a) * k, NONE = { x: 0, y: 0, mag: 0 };
 // where the palm is held: metres to your right of the middle of you, the least and the most height it goes to for a low or a high mouth, your arm (wrist from shoulder, never quite straight), wrist
@@ -193,7 +193,7 @@ export async function make(G) {
   // (a second sign tapped)
   const pressed0 = carry.pressed, ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); carry.pressed = (x, y, touch) => { if (!carry.open && second.length) { ndc.set(x / carry.A.W * 2 - 1, 1 - y / carry.A.H * 2); ray.setFromCamera(ndc, camera); for (const [i, Q] of more.entries()) { const m = second[i] && Q.panel.meet(ray); if (m && m.x > -6 && m.y > -8 && m.x < Q.panel.w + 6 && m.y < Q.panel.h + 8) { second[i].act(); return true; } } } return pressed0.call(carry, x, y, touch); };
 
-  const acts = [], page = makeAnimalsPage(G, { S, order, acts }), parts = [page]; S.page = page; S.acts = acts; const mount = S.mount = makeMount(G, S); parts.push(mount); const pack = S.pack = makeBeastPack(G, S); parts.push(pack);
+  const acts = [], page = makeAnimalsPage(G, { S, order, acts }), parts = [page]; S.herd = page; /* (not `page`: this is one of gather.more, where that says a page is up just now) */ S.acts = acts; const mount = S.mount = makeMount(G, S); parts.push(mount); const pack = S.pack = makeBeastPack(G, S); parts.push(pack);
   return {
     S, page, mount, pack, get job() { return J; }, get busy() { return parts.some((p) => p.busy); }, order, name: S.name, start, letGo, marks,
     keys() { for (const p of parts) p.keys?.(); second.forEach((q, i) => { if (!carry.open && input.tap(CODES[i])) q.act(); }); },

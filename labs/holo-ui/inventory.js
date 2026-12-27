@@ -8,7 +8,7 @@
 //   pick(id) (a tool taken in hand or put away), changed() (what is carried has changed), drop(id, n), go(tab) (a tab pressed)
 //   touch (a thumb presses it: Use and Drop are drawn thumb high)
 //   and, where a page has its own: tabs ([[id, word], ...]; one alone is only a title), gives ({ id: how much one feeds or waters you }),
-//   share ([wide, high], how much of the view it may fill)
+//   share ([wide, high], how much of the view it may fill), gear (true: a small gear in the frame's upper corner; pressed it answers { gear: true } to `click`, which the page takes for itself)
 import * as THREE from 'three';
 import { Panel, makeCone } from './holo.js?v=5';
 import { drawFrame, drawSlot, drawButton, drawTab, glow, INK } from './frame.js?v=1';
@@ -136,8 +136,10 @@ export function makeInventory(A) {
     const list = [], w = P.w, h = P.h; drawFrame(g, 0, 0, w, h, { cut: [0, 14, 14, 14], steps: { right: [[60, 130, 5]], bottom: [[110, -110, 6]] }, lit: ['bottom0'] }); tabs(g, P, 0, 0);
     grid(g, P, list, 18, 20, w, 4, 80); heft(g, 20, 298, w - 40, A.inv); row(g, P, list, 26, 352, 58); P.items(list);
   }
+  // a gear, in the lines' own light: a ring, its middle, and eight teeth
+  function gear(g, P, x, y, r, w, h) { const hot = P.hit('gear', x - w / 2, y - h / 2, w, h, { gear: true, tip: 'Settings' }); g.save(); if (!hot) g.globalAlpha *= 0.8; g.beginPath(); for (let i = 0; i < 32; i++) { const a = (i + 0.5) / 32 * 2 * Math.PI, q = i % 4 < 2 ? r : r * 0.74; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); glow(g, 1.2, hot ? '#ffffff' : INK.line, 0.7); g.beginPath(); g.arc(x, y, r * 0.32, 0, 7); glow(g, 1.1, hot ? '#ffffff' : INK.line, 0.6); g.restore(); }
   function detail(g, P, x, y, w, h) {
-    const q = A.inv.slots[chosen], list = [], T = tall; if (!T) drawFrame(g, x, y, w, h, { cut: [10, 22, 22, 10], steps: { top: [[-150, -60, 6]], right: [[90, 210, 6]], bottom: [[20, 110, 6]] }, lit: ['right0', 'top0'] }); if (!q) { write(g, 'Nothing chosen', x + 20, y + 40, 13, { colour: INK.dim }); return list; }
+    const q = A.inv.slots[chosen], list = [], T = tall; if (!T) drawFrame(g, x, y, w, h, { cut: [10, 22, 22, 10], steps: { top: [[-150, -60, 6]], right: [[90, 210, 6]], bottom: [[20, 110, 6]] }, lit: ['right0', 'top0'] }); if (A.gear) T ? gear(g, P, P.w - 24, 20, 10, 48, 40) : gear(g, P, x + w - 30, y + 28, 10, 44, 40); if (!q) { write(g, 'Nothing chosen', x + 20, y + 40, 13, { colour: INK.dim }); return list; }
     const I = ITEMS[q.id], cx = T ? x + 58 : x + w / 2, cy = T ? y + 88 : y + 176, R = T ? 46 : 78, tx = T ? x + 122 : x + 20; write(g, I.name, tx, y + (T ? 24 : 40), T ? 15 : 18, { colour: INK.hot, weight: 1.05 }); write(g, q.n > 1 ? q.n + ' of them, ' + lbs(q.n * I.lb) + ' lb' : lbs(I.lb) + ' lb', tx, y + (T ? 42 : 62), T ? 9.5 : 11, { colour: INK.soft });
     // the ring of light it turns over
     g.save(); for (const [r, a, lw] of [[1, 1, 2], [0.86, 0.45, 0.8], [0.62, 0.7, 1.2], [1.2, 0.25, 0.8]]) { g.globalAlpha = a; g.beginPath(); g.ellipse(cx, cy + R * 0.86, R * r, R * r * 0.24, 0, 0, 7); glow(g, lw, INK.line, 1.1); } g.globalAlpha = 1; const G = g.createLinearGradient(0, cy + R * 0.9, 0, cy - R * 0.6); G.addColorStop(0, 'rgba(80, 180, 250, 0.32)'); G.addColorStop(1, 'rgba(80, 180, 250, 0)'); g.fillStyle = G; g.beginPath(); g.moveTo(cx - R, cy + R * 0.86); g.lineTo(cx - R * 0.8, cy - R * 0.6); g.lineTo(cx + R * 0.8, cy - R * 0.6); g.lineTo(cx + R, cy + R * 0.86); g.ellipse(cx, cy + R * 0.86, R, R * 0.24, 0, 0, Math.PI); g.fill(); g.restore();

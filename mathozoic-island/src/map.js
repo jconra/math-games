@@ -16,7 +16,7 @@
 //     had: plain() of another day; 'before': a save from before the map was dark; null: a new game
 //     isle(): the island, or null while there is none     out(): are you out (or have you been)     asking(): is a question's card up     place: { x, z, r } the lab
 import { makeMap, signOf } from '../../labs/holo-ui/map.js?v=9';
-import { RULES } from './rules.js?v=9';
+import { RULES } from './rules.js?v=10';
 import { landSteps, marked, beasts, makeMarks, makeBeen, FADE } from './mapland.js?v=3';
 import { landAt } from '../../labs/holo-ui/maplogic.js?v=2';
 

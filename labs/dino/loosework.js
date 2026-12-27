@@ -7,7 +7,7 @@
 //   W.update(dt, camera);  W.near(x, z, r);  W.take(id, { secs });  W.shape(id);  W.setGlint(on);  W.setReach(m);  W.seat();  W.relay()
 // Its shaders read the picture of corners by number (gl_VertexID, texelFetch): WebGL2, as three.js 0.158 asks for by itself.
 import * as THREE from 'three';
-import { wetThing } from './wet.js?v=1';
+import { wetThing } from './wet.js?v=2';
 import { shapesOf, poseOf, shapeOf } from './looseshape.js?v=2';
 import { KINDS3, laysOut } from './loose.js?v=2';
 import { looseKind, numberOf } from './gather.js?v=4';
@@ -146,11 +146,14 @@ function picture(S) {
   const n = S.n, A = new Float32Array(n * S.list.length * 3 * 4); S.list.forEach((w, s) => { for (let i = 0; i < n; i++) { const o = (s * 3 * n + i) * 4, a = o + n * 4, b = a + n * 4; for (let c = 0; c < 3; c++) { A[o + c] = w.pos[i * 3 + c]; A[a + c] = w.nor[i * 3 + c]; } A[o + 3] = w.ao[i]; A[a + 3] = w.part[i]; A[b] = w.uv[i * 2]; A[b + 1] = w.uv[i * 2 + 1]; } });
   const t = new THREE.DataTexture(A, n, S.list.length * 3, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t;
 }
-// THE SPARK that stands over a thing as the band goes by, so it is found over the ferns and the grass: a small star of so many dots, all of them in one draw
-const sparkMaterial = (U) => new THREE.ShaderMaterial({ uniforms: { lEye: U.lEye, lClock: U.lClock, lGlint: U.lGlint, lPx: { value: 0.001 } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false, fog: false,
+// THE SPARK that stands over a thing as the band goes by, so it is found over the ferns and the grass: a small star of so many dots, all of them in one draw. It is tried against what is
+// before it as if it stood THROUGH metres nearer: leaves close over the thing do not hide it, an animal, a trunk or a wall farther before it does
+const THROUGH = 2;
+const sparkMaterial = (U) => new THREE.ShaderMaterial({ uniforms: { lEye: U.lEye, lClock: U.lClock, lGlint: U.lGlint, lPx: { value: 0.001 } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false, fog: false,
   vertexShader: `attribute vec4 sAt; attribute float sBeat; uniform vec3 lEye; uniform float lClock, lGlint, lPx; varying vec2 vU; varying float vK;
 void main() { float d = distance(sAt.xyz, lEye), t = fract(lClock / ${GLINT.every.toFixed(2)} + sBeat) * ${GLINT.every.toFixed(2)}, q = (t - 0.5) * 4.2, s = exp(-q * q); vK = s * clamp((lGlint - d) / 2.0, 0.0, 1.0); vU = position.xy * 2.0; vec4 e = viewMatrix * vec4(sAt.xyz + vec3(0.0, 0.1 + sAt.w * 0.16, 0.0), 1.0);
-  float a = 0.5 * (t - 0.5), z = vK > 0.02 ? -e.z * lPx * (${GLINT.px[0].toFixed(1)} + ${GLINT.px[1].toFixed(1)} * clamp(1.0 - d / 8.0, 0.0, 1.0)) * (0.55 + 0.45 * s) : 0.0; e.xy += mat2(cos(a), sin(a), -sin(a), cos(a)) * position.xy * z; gl_Position = projectionMatrix * e; }`,
+  float a = 0.5 * (t - 0.5), z = vK > 0.02 ? -e.z * lPx * (${GLINT.px[0].toFixed(1)} + ${GLINT.px[1].toFixed(1)} * clamp(1.0 - d / 8.0, 0.0, 1.0)) * (0.55 + 0.45 * s) : 0.0; e.xy += mat2(cos(a), sin(a), -sin(a), cos(a)) * position.xy * z; gl_Position = projectionMatrix * e;
+  float far = length(e.xyz); vec4 n = projectionMatrix * vec4(e.xyz * (1.0 - min(${THROUGH.toFixed(1)}, 0.6 * far) / max(far, 0.001)), 1.0); gl_Position.z = n.z / n.w * gl_Position.w; }`,
   fragmentShader: `varying vec2 vU; varying float vK; void main() { vec2 a = abs(vU); float d = length(vU), core = exp(-d * d * 60.0), arm = exp(-a.y * 42.0) * pow(max(0.0, 1.0 - a.x), 3.0) + exp(-a.x * 42.0) * pow(max(0.0, 1.0 - a.y), 3.0), halo = exp(-d * d * 7.0) * 0.16 * smoothstep(1.0, 0.7, d), k = (core * 1.2 + arm * 0.9 + halo) * vK; gl_FragColor = vec4(mix(vec3(0.25, 0.66, 1.0), vec3(1.0), clamp(core + arm * 0.5, 0.0, 1.0)) * k, k * 0.35); }` });
 // THE SHADE UNDER A THING where it meets the ground, which no sun's shadow gives it in a wood: a soft dark patch on the ground, all of them in one draw
 const shadeMaterial = (U) => new THREE.ShaderMaterial({ uniforms: { lEye: U.lEye, lRise: U.lRise }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, toneMapped: false, fog: false,
