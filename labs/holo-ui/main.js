@@ -25,13 +25,13 @@ import { makeLoose } from './ground.js?v=3';
 import { makePeople, PARTNER } from './people.js?v=8';
 import { makeWalk } from './walk.js?v=10';
 import { makeCrate, makeInventory, toolRow, ownWrist } from './inventory.js?v=10';
-import { makeChop, makePiles } from './chop.js?v=12';
+import { makeChop, makePiles } from './chop.js?v=13';
 import { makeAsks } from './questions.js?v=1';
 import { makeBeam, fitHud } from './beam.js?v=10';
-import { makeMarks } from './marks.js?v=13';
+import { makeMarks } from './marks.js?v=14';
 import { makeMap } from './map.js?v=9';
 import { makePlan } from './plan.js?v=11';
-import { makeMaking } from './make.js?v=6';
+import { makeMaking } from './make.js?v=7';
 import { makeKitBoard } from './kitboard.js?v=4';
 import { store, count, weight, hungerWord, thirstWord, bestTool, toolsIn } from './logic.js?v=8';
 
