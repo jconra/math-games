@@ -258,7 +258,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const mouth = makeMouth(stance), taming = makeTaming({ L, SPECIES, nameOf: (a) => (a.form ? formName(a.form) : a.sp.name), saved: saved && !store.refused ? saved.tame : null, heightAt, post: (m) => post(m), bodyOf: (id) => bodies.get(id) || null, mouth, work: makeTameWork({ group, heightAt, say: onTrouble }) });
   // (animals that mind people, by how scary a page says it is: minding.js. Till it says, nothing is told and nothing changes)
   const fishing = makeFishing({ L, post: (m) => post(m) });          // (the fish in the water, asked after and taken: fishing.js)
-  const minding = makeMinding({ L, SPECIES, nameOf: (a) => (a.form ? formName(a.form) : a.sp.name), heightAt, post: (m) => post(m), bodyOf: (id) => bodies.get(id) || null, mouth });
+  const minding = makeMinding({ L, SPECIES, nameOf: (a) => (a.form ? formName(a.form) : a.sp.name), heightAt, post: (m) => post(m), bodyOf: (id) => bodies.get(id) || null, mouth, wall: (id) => fencing.api.wall(id) });
   const eyes = makeEyes({ group });
   // (the nests, the eggs in them, and what hatches: nests.js, isle.nests; the simulation's part is labs/ecosystem-rt/eggs.js)
   const nesting = makeNests({ L, SPECIES, saved: saved && !store.refused ? saved.nests : null, heightAt, post: (m) => post(m), wake: () => taming.wake(), mums: () => taming.api.list().filter((m) => m.mum), nameOf: (kind, form = 0) => { const s = SPECIES.find((q) => q.id === kind); return s.forms ? formName(s.forms[form][0]) : s.name; }, dayNow: () => store.now, changed: () => { if (plants) building.clear(); }, work: makeNestwork({ group, heightAt }),

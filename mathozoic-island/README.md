@@ -283,6 +283,9 @@ One of the systems (`eggs.js`, `G.of.eggs`), over the island's nests (`labs/dino
   a time. A closed ring keeps them out; a gap or an open gate does not. Before dawn they go.
 - **Scary**: that, and in a thunderstorm the big one (`bigone.js`): its steps are felt before it is seen, it goes round, leans on the wall (wood gives after `lean.wood` times, stone holds), and puts its head in where the ball cut the
   building open. It is not always the same one; its name is the one it has in the island's stories.
+- **At the wall** (`clawed.js`; what is drawn: `labs/dino/minding.js`, `fencework.js` `strike`): each time claws strike, the logs there shake, each by itself, and splinters fly on both sides, with the sound on the same frame; in
+  a leap it catches the top and looks over at whoever is inside; a big one's weight bends the logs, and a piece that gives goes over inwards. Your partner looks there, and the screen says where: "Something is at the gate, behind you".
+  Numbers: `rules_danger.js` `clawed`. For a wall struck by anything else: `isle.fence.struck(id, { from: [x, z], k })`.
 - **A blow** (`knock.js`) takes health, pushes you back, and darkens the edges a moment. Under a third of it the edges stay a little dark and you go slower. At none of it you go down, the picture closes, and you wake on the cot
   (`cot.js`), some hours later, with half of it. What was raw lies in your pack where you fell (`leftpack.js`), marked on the map and by a thin light, for as long as it takes. Your partner, hurt, goes down on one knee (`hurtpose.js`) and says so, aloud and on the marker over them, till you help them up; the leaves make way for them as for a thing put down.
 - **Hunting** (`hunted.js`; Adventure and Scary): a small animal brought down is food, one press beside it, more of it the heavier it was (`meat`). What does not fit lies there still. A big one is left to the island.

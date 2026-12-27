@@ -6,6 +6,7 @@
 //   W.stand(piece, { secs })   it goes up (secs 0: it was there already)        W.fall(piece)   it is taken down
 //   W.swing(piece)             its leaf goes over to where piece.open says       W.turn(piece)   how far it has swung now, radians
 //   W.update(dt, eye)          each frame; W.busy: something is still moving
+//   W.strike({ x, z, nx, nz, k, hold, reach, only })   something strikes it there, that way: the logs knock and shake, k metres at their tops; hold: it is leant on for so many seconds and springs back; only: that piece and no other
 //
 // HOW IT IS DRAWN: two meshes and one material, whatever the looks and however long the fence. The FAR one holds every piece in few corners, and
 // throws the sun's shadow for both. The NEAR one holds the pieces round the eye in full (rope, cut ends, rounder logs), in as many places as are in use: a
@@ -35,6 +36,7 @@ const DEEP = 0.55, FAR_CAP = [600, 1500], NEAR_CAP = [[1400, 5400], [1900, 8100]
 const WOODS = [['smooth', '#3a332a', '#7f735f', 1], ['smooth', '#3d392f', '#8b8069', 1], ['plates', '#2b221a', '#6b5743', 2], ['smooth', '#2f2920', '#695c49', 1], ['plates', '#33291e', '#7c6850', 2]].map(([s, a, b, m]) => [barkIndex(s), hex(a), hex(b), m]);
 const PALE = [hex('#7a5a42'), hex('#b8966a')], GREYED = hex('#8f8a7e'), RODS = [['#463a29', '#83704f'], ['#3b3425', '#71674a'], ['#4d3e2c', '#8f785a'], ['#37321f', '#66643f'], ['#443a30', '#867864']].map(([a, b]) => [barkIndex('smooth'), hex(a), hex(b), 1]), ROPE = [hex('#54452f'), hex('#a68f66')];
 function hex(h) { return [1, 3, 5].map((o) => parseInt(h.slice(o, o + 2), 16)); }
+const HITS = 3;          // (so many blows are drawn at once: the oldest gives way)
 const BARK = 0, SAWN = 1, CORD = 2, HEWN = 3, WOVEN = 4, STONE = 5, IRON = 6;          // (STONE: stonework.js lays it)
 const hash = (a, b) => { let h = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const mix = (a, b, t) => a + (b - a) * t, norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -196,12 +198,21 @@ function gate(B) {
 
 // ---- the shader ----
 const VERT = `
-attribute vec4 fUv, fKind, fA, fB, fPiece; attribute vec3 fSeat; uniform vec3 fEye; uniform vec2 fBand, fSeats[3]; uniform float fClock, fNear;
+attribute vec4 fUv, fKind, fA, fB, fPiece; attribute vec3 fSeat; uniform vec3 fEye; uniform vec2 fBand, fSeats[3]; uniform float fClock, fNear, fStruck; uniform vec4 fHit[${HITS}], fPush[${HITS}];
 varying vec4 vFU, vFK; varying vec3 vFA, vFB, vFW; varying vec2 vFG; vec3 fAt;
 void fenceSet() {
   float far = distance(fPiece.xy, fEye.xz), born = abs(fPiece.z), k = fPiece.z >= 0.0 ? clamp((fClock - born - fPiece.w) / 0.3, 0.0, 1.0) : 1.0 - clamp((fClock - born - 0.35 * max(0.0, 1.1 - fPiece.w)) / 0.28, 0.0, 1.0), cord = fKind.x == ${CORD}.0 ? 1.0 : 0.0;
   float swap = smoothstep(fBand.x, fBand.y, far), gone = fNear > 0.5 ? swap : 1.0 - swap; fAt = position; vFW = position;
   fAt.y += (1.0 - cord) * (1.0 - k * k) * ${DROP} + fSeat.x * smoothstep(fSeats[0].x, fSeats[0].y, far) + fSeat.y * smoothstep(fSeats[1].x, fSeats[1].y, far) + fSeat.z * smoothstep(fSeats[2].x, fSeats[2].y, far);
+  // (struck: every log knocks and rings by itself, most at its top, and comes to rest; leant on: pressed over slowly, held trembling, and let go. Stones do not move; a rope goes with its logs)
+  if (fStruck > 0.5 && fKind.x != ${STONE}.0) {
+    float mine = cord > 0.5 ? 0.5 : fract(fPiece.w * 37.7 + dot(fPiece.xy, vec2(0.31, 0.17))), high = max(0.0, fUv.z) / 2.3, give = (fKind.x == ${IRON}.0 ? 0.35 : 1.0) * high * sqrt(high);
+    for (int i = 0; i < ${HITS}; i++) {
+      vec4 h = fHit[i], p = fPush[i]; float t = fClock - h.z - (p.z > 0.0 ? 0.0 : 0.05 * mine), s = 0.0; if (h.w <= 0.0 || t < 0.0 || t > p.z + 1.5) continue;
+      if (p.z > 0.0) s = t < p.z ? smoothstep(0.0, p.z * 0.52, t) * (0.94 + 0.06 * mine + 0.03 * sin(t * 31.0 + mine * 6.0)) : exp(-4.5 * (t - p.z)) * cos((t - p.z) * (17.0 + 5.0 * mine)); else s = sin(t * (44.0 + 15.0 * mine)) * exp(-4.4 * t) * (0.65 + 0.7 * mine);
+      s *= h.w * give * (p.w < 0.0 ? 1.0 - step(0.05, distance(fPiece.xy, h.xy)) : 1.0 - smoothstep(0.3 * p.w, p.w, distance(position.xz, h.xy))); fAt.xz += p.xy * s; fAt.y -= s * s * 0.5 / max(fUv.z, 0.6);
+    }
+  }
   vFU = fUv; vFK = fKind; vFA = pow(fA.rgb, vec3(2.2)); vFB = pow(fB.rgb, vec3(2.2)); vFG = vec2(gone, k);
 #ifndef FENCE_DEPTH
   if (gone >= 1.0) fAt = vec3(0.0);
@@ -298,8 +309,8 @@ class Pool {
 }
 
 export function makeFencework({ L, land, group, flora, fine = 1, full = 26, ground = 'normal', tier = 'normal' }) {
-  let T = tier === 'potato' ? 0 : 1, clock = 10, Yg = [], on = true, eyeWas = null; const holder = new THREE.Group(); holder.name = 'fence'; group.add(holder);
-  const U = { fEye: { value: new THREE.Vector3() }, fBand: { value: new THREE.Vector2(full * 0.72, full) }, fSeats: flora._seats || { value: [0, 1, 2].map(() => new THREE.Vector2(1e8, 1e9)) }, fClock: { value: clock }, fBark: flora.uniforms.uBark }; U.fEyeF = U.fEye;
+  let T = tier === 'potato' ? 0 : 1, clock = 10, nextHit = 0, still = 0, Yg = [], on = true, eyeWas = null; const holder = new THREE.Group(); holder.name = 'fence'; group.add(holder);
+  const U = { fEye: { value: new THREE.Vector3() }, fBand: { value: new THREE.Vector2(full * 0.72, full) }, fSeats: flora._seats || { value: [0, 1, 2].map(() => new THREE.Vector2(1e8, 1e9)) }, fClock: { value: clock }, fStruck: { value: 0 }, fHit: { value: Array.from({ length: HITS }, () => new THREE.Vector4(0, 0, -99, 0)) }, fPush: { value: Array.from({ length: HITS }, () => new THREE.Vector4(1, 0, 0, 1)) }, fBark: flora.uniforms.uBark }; U.fEyeF = U.fEye;
   const lit = (near) => { const m = dress(new THREE.MeshLambertMaterial(), { ...U, fNear: { value: near } }, { tier: () => T }); m.userData.program = 'fence'; wetThing(m, 0.42); land.water.seen(m); return m; }, mats = [lit(1), lit(0)], deep = dress(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), { ...U, fNear: { value: 0 } }, { depth: true });
   const near = new Pool('fence near', mats[0], NEAR_CAP[fine], holder), far = new Pool('fence far', mats[1], FAR_CAP, holder), Y = new Lay(), recs = new Map(), moving = new Set();
   near.set = (m) => { m.receiveShadow = true; m.userData.look = 'fence'; }; far.set = (m) => { m.receiveShadow = m.castShadow = true; m.customDepthMaterial = deep; m.userData.look = 'fence'; };
@@ -334,10 +345,11 @@ export function makeFencework({ L, land, group, flora, fine = 1, full = 26, grou
       const r = recs.get(p); if (!r || r.born < 0) return; if (r.look === lookOf(p)) return; const old = { ...p, twin: null, look: r.look }; dropFrom(far, p); dropFrom(near, p); recs.delete(p); moving.delete(p);
       recs.set(old, { ...r, p: old, born: -clock, done: clock + DOWN_SECS }); moving.add(old); draw(old); W.stand(p); recs.get(p).turn = r.turn;
     },
+    strike({ x, z, nx = 0, nz = 1, k = 0.05, hold = 0, reach = 1.7, only = false }) { nextHit = (nextHit + 1) % HITS; U.fHit.value[nextHit].set(x, z, clock, k); U.fPush.value[nextHit].set(nx, nz, hold, only ? -1 : reach); U.fStruck.value = 1; still = Math.max(still, clock + hold + 1.6); }, get shaking() { return U.fStruck.value > 0; },
     swing(p) { if (recs.has(p)) moving.add(p); }, turn: (p) => { const r = recs.get(p); return r ? r.turn : turnOf(p); },
     // (`most`: no more than so many pieces laid in full now, for a page still loading; -> how many are waiting)
     update(dt, eye, most) {
-      clock += Math.max(0, Math.min(0.1, dt)); U.fClock.value = clock; U.fEye.value.copy(eye); if (!recs.size) return 0;
+      clock += Math.max(0, Math.min(0.1, dt)); U.fClock.value = clock; if (U.fStruck.value && clock > still) U.fStruck.value = 0; U.fEye.value.copy(eye); if (!recs.size) return 0;
       for (const p of [...moving]) {
         const r = recs.get(p); if (!r) { moving.delete(p); continue; } if (r.born < 0) { if (clock > r.done) { moving.delete(p); recs.delete(p); dropFrom(far, p); dropFrom(near, p); } continue; }
         if (!r.set && clock - r.born > 0.4) { r.set = true; if (p.gate) for (const o of beside(p)) draw(o); }
