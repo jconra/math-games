@@ -19,6 +19,7 @@ There is no build step and nothing is copied: the game is three labs in one scen
 | `labs/holo-ui/logic.js`, `inventory.js`, `figure.js`, `beam.js`, `hungry.js`, `grip.js` | things and weights, the inventory, you as lines, the storage bar and its beam, "Hungry", a tool in a closed hand |
 | `labs/holo-ui/ask.js`, `swing.js` | the question's card, the ring for math off, where an axe's blow goes |
 | `mathwood-valley/src/math/gathering.js` | the questions, at each player's own step, and what becomes of an answer |
+| `berrysum.js` | the question at a berry bush, about that very bush: its own number of berries, on a branch, branch by branch, picked, not ripe, shared out (the step is still `gathering.js`'s; `tests/berrysum.test.mjs`) |
 | `pi-nebula/src/pets/petpose.js` | the stoop: a hand to the water, a hand in a bush |
 | `shared/players.js` | the save |
 | `pi-nebula/kit/crew.js`, `src/player.js`, `chase.js`, `walls.js`, `moves.js` | the people, their walking, the camera behind you |

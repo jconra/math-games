@@ -7,8 +7,12 @@ registerHooks({ load(url, ctx, next) { const r = next(url, ctx); if (!/\/holo-ui
 globalThis.Path2D ||= class { moveTo() {} lineTo() {} };
 const { drawPic, onCard, isWide, heightOf } = await import('../../labs/holo-ui/askpics.js?v=4'), { SETS } = await import('../../labs/holo-ui/recipes.js?v=4'); await import('../../labs/holo-ui/makepics.js?v=5'); await import('../src/aimpics.js?v=3'); await import('../src/fencepics.js?v=6'); await import('../src/eggpics.js?v=2'); await import('../src/powerpics.js?v=4');
 const Egg = await import('../src/eggsum.js?v=2'), Farm = await import('../src/farmsum.js?v=4'), Miner = await import('../src/minersum.js?v=4'), Station = await import('../src/stationsum.js?v=5'), Power = await import('../src/powersum.js?v=4'), Wire = await import('../src/wiresum.js?v=4'), Order = await import('../src/ordersum.js?v=4');
+<<<<<<< ours
 const Bridge = await import('../src/bridgesum.js?v=1');
 const Fence = await import('../src/fencesum.js?v=8'), Aim = await import('../src/aimsum.js?v=4'), Home = await import('../src/homesum.js?v=6'), Feed = await import('../../labs/dino/feedsum.js?v=1'), Make = await import('../../labs/holo-ui/making.js?v=6'), Gather = await import('../../mathwood-valley/src/math/gathering.js?v=2');
+=======
+const Fence = await import('../src/fencesum.js?v=8'), Aim = await import('../src/aimsum.js?v=4'), Home = await import('../src/homesum.js?v=6'), Feed = await import('../../labs/dino/feedsum.js?v=1'), Make = await import('../../labs/holo-ui/making.js?v=6'), Gather = await import('../../mathwood-valley/src/math/gathering.js?v=2'), Berry = await import('../src/berrysum.js?v=1');
+>>>>>>> theirs
 const { EGGS, KINDS } = await import('../../labs/dino/eggkinds.js?v=1'), { BUILDINGS, RECIPES, LAB } = await import('../src/rules_things.js?v=5'), { ORDERS } = await import('../src/rules_orders.js?v=3'), { MINER } = await import('../src/rules_miner.js?v=1'), { FARM } = await import('../src/rules_farm.js?v=1'), { makePlans } = await import('../src/plans.js?v=5'), { makeFencing } = await import('../../labs/dino/fencing.js?v=8');
 
 const { dartsFor } = await import('../../labs/dino/darts.js?v=1');
@@ -36,6 +40,7 @@ function* every() {
   const F = (o, c, m) => Feed.factsOf({ name: 'Triceratops', kg: 5480, day: 66, wants: 546, ...o }, c && { fed: c[0], feedings: c[1], sitting: c[2] ?? c[0] }, { ate: m[0], have: m[1] }), small = { name: 'Gallimimus', kg: 420, day: 8, wants: 17 };
   for (const f of [F({}, [18, 3], [6, 42]), F({}, [6, 1], [6, 12]), F({}, [96, 16, 12], [6, 42]), F({}, [240, 40], [6, 180]), F(small, [6, 1], [6, 24]), F({ ...small, wants: 2 }, [14, 3], [2, 60]), F({ name: 'long-neck', kg: 21900, day: 82, wants: 955 }, [30, 5], [6, 90]), F({ kg: 9000, day: 97, wants: 0 }, null, [3, 1]), F({ name: 'Edmontosaurus', kg: 2500, day: 33, wants: 280 }, [12, 2], [6, 30])]) for (const [, kind] of Feed.LADDER) if (Feed.FITS[kind](f)) yield ['feed', Feed.ask(f, { kind, rand })];
   for (const [set, S] of Object.entries(SETS)) for (const id of Object.keys(S.of)) { const [R, P] = Make.recipe(set, id); for (let s = 1; s <= Make.STEPS; s++) if (Make.fits(s, R, P)) for (const n of Make.all(s, R, P)) yield ['make', Make.build(s, n, R, P, rand)]; }
+  for (let s = 1; s <= Gather.PLACE_OF.berries.levels.length; s++) for (let n = 8; n <= 24; n++) for (const kind of [null, ...(Berry.KINDS_AT[Gather.PLACE_OF.berries.levels[s - 1].id] || [])]) for (let i = 0; i < 3; i++) { const q = Gather.make('berries', s, { rand }); let got = null; try { got = Berry.askBush(q, { n, rand, kind }); } catch (e) { throw new Error(q.id + ' ' + kind + ' ' + n + ': ' + e.stack); } yield ['berry', got]; }
   for (const k of Gather.KINDS) for (let s = 1; Gather.PLACE_OF[k] && s <= 12; s++) { let L; try { L = Gather.all(k, s); } catch { break; } for (const n of L || []) yield ['gather', Gather.build(k, s, n, rand)]; }
 }
 // ── what is written on a picture, and what stands in the words ──
