@@ -13,6 +13,7 @@ import { CUE } from './hatchcue.js?v=1';
 import { makeBabies } from './babies.js?v=1';
 import { makeLogPage } from './logpage.js?v=1';
 import { askEgg } from './eggsum.js?v=1';
+import './eggpics.js?v=1';
 import { EGG, BABY } from './rules_eggs.js?v=1';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 };
