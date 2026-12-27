@@ -1,8 +1,8 @@
 // ECOSYSTEM RT29: an animal lying low is drawn down on its belly with its head up: down and up by the driver's own LieDown, no jump between frames.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeLieLow } from '../lielow.js?v=3';
-import { makeCrowd, ST } from '../driver.js?v=8';
+import { makeLieLow } from '../lielow.js?v=4';
+import { makeCrowd, ST } from '../driver.js?v=9';
 const CLIPS = { Idle: [4], LookAround: [5], Walk: [1, 1.2], Run: [0.7, 4], Eat: [3], Sniff: [4, 0.1], LieDown: [2], Sleep: [4], Curl: [4], Stalk: [2, 0.4] }, info = () => CLIPS, DT = 1 / 30;
 // (how much of a pose each clip is, asleep and lying-down apart; LieDown also by how far down it is)
 const parts = (p) => { const o = { up: 0, asleep: 0, down: 0 }; for (const q of p.b ? [p.a, p.b] : [p.a]) { if (q.clip === 'LieDown') { const k = q.t / 2; o.down += q.w * k; o.up += q.w * (1 - k); } else if (q.clip === 'Sleep' || q.clip === 'Curl') o.asleep += q.w; else o.up += q.w; } return o; };

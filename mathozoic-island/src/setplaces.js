@@ -19,3 +19,8 @@ export function lay(L, q, cols, widthOf) {
   const size = Math.min(11.5, step * 0.62, (q.w - cols * 10 - (cols - 1) * 14) / all), rest = q.w - all * size - cols * 10, xs = []; let x = q.x; col.forEach((_, c) => { xs.push([x, x + wide(c, 0) * size + 10]); x += (wide(c, 0) + wide(c, 1)) * size + 10 + (cols > 1 ? Math.max(14, Math.min(40, rest / (cols - 1))) : 0); });
   return { size, step, at: L.map((_, i) => { const [a, b] = xs[Math.floor(i / rows)]; return { x: a, kx: b, y: q.y + (i % rows) * step + size + 2 }; }) };
 }
+// "Tell us", the page beside it (tellus.js): the note's box high up, where a phone's keyboard does not lie over it; Send; and the switch, with what is sent and what is not. As large as the page of settings is, or a phone's upright one a little shorter
+export function tellPlaces(tall, touch) {
+  const [w, h] = tall ? TALL : WIDE, bh = touch ? 46 : 34, x = tall ? 18 : 22, W = tall ? w - 36 : 350, y0 = tall ? 38 : 34, box = tall ? 170 : h - y0 - bh - 58, names = y0 + box + 10, sy = names + 24, R = tall ? { x, w: W } : { x: 398, w: w - 398 - 22 }, top = tall ? sy + bh + 26 : y0 - 4;
+  return { size: [w, h], note: { x, y: y0, w: W, h: box }, names: { x, y: names, w: W, h: 14 }, send: { x, y: sy, w: 110, h: bh }, what: { x: x + 124, y: sy, w: W - 124, h: bh }, ask: { x: R.x, y: top, w: R.w - (tall ? 0 : 50), h: 40 }, share: { x: R.x, y: top + 40, w: R.w, h: bh }, about: { x: R.x, y: top + 40 + bh + 12, w: R.w, h: 80 }, shut: { x: w - (touch ? 48 : 40), y: 0, w: touch ? 48 : 40, h: touch ? 38 : 30 } };
+}

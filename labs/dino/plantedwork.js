@@ -4,9 +4,9 @@
 import * as THREE from 'three';
 import { sownUp } from './gather.js?v=5';
 import { on } from './dials.js?v=7';
-import { hash01 } from './driver.js?v=8';
+import { hash01 } from './driver.js?v=9';
 import { Batch } from './felled.js?v=9';
-import { TREE, FRUIT } from './planted.js?v=1';
+import { TREE, FRUIT } from './planted.js?v=2';
 
 // (the dug earth round one: how wide, how high, metres; points round it)
 const EARTH = { berry: 0.62, tree: 0.8, high: 0.09, rings: [0, 0.34, 0.66, 0.86, 1], round: 18 };
