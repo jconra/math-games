@@ -33,6 +33,7 @@ export const LIST = [
   ['miner', () => import('./miner.js?v=3')],          // the robot miner at a place where ore is dug
   ['home', () => import('./home.js?v=5')],                 // the radio desk, the message home, the way there and back
   ['eggs', () => import('./eggs.js?v=4')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
+  ['ropes', () => import('./ropes.js?v=1')],          // (a lead rope for one of yours, and tying it up; the rope bridge)
   ['danger', () => import('./danger.js?v=4')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
   ['weapons', () => import('./weapons.js?v=3')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
   ['fish', () => import('./fish.js?v=1')],          // (fish by the bank of any water, and a spear for them)
