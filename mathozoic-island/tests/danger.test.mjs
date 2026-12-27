@@ -1,5 +1,5 @@
 // The nights and what can happen to you, the plain rules of them: src/nights.js, src/rules_danger.js, and what of danger.js, leftpack.js and knock.js asks for no page. How animals take people: labs/ecosystem-rt/tests/people.test.mjs.
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 import { DANGER } from '../src/rules_danger.js?v=1'; import { nightOf, nowOf } from '../src/nights.js?v=1'; import { ITEMS } from '../src/goods.js?v=2'; import { MIND } from '../../labs/ecosystem-rt/mindrules.js?v=1';
 const src = (f) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), D = src('danger.js'), P = src('leftpack.js'), line = (s, name) => { const i = Math.max(s.indexOf('export const ' + name), s.indexOf('export function ' + name)); assert.ok(i >= 0, name); return s.slice(i, s.indexOf('\n', i)).replace('export ', ''); };
 const { through, reaches } = new Function(line(D, 'through') + '\n' + line(D, 'reaches') + '\nreturn { through, reaches };')(), { isRaw, rawOf } = new Function('ITEMS', 'DANGER', line(P, 'isRaw') + '\n' + line(P, 'rawOf') + '\nreturn { isRaw, rawOf };')(ITEMS, DANGER);
@@ -36,9 +36,12 @@ test('meat that does not all fit: what is taken is taken once, the rest lies the
 test('no system stands in the list twice (two branches come together line by line, and then tame, power and home ran double)', () => {
   const S = src('systems.js'), names = [...S.slice(S.indexOf('export const LIST')).matchAll(/^  \['(\w+)', \(\) => import/gm)].map((m) => m[1]); assert.ok(names.length >= 8 && names.includes('danger')); assert.deepEqual(names, [...new Set(names)]);
 });
-test('while your eyes are shut three hours are three hours, on a slow machine too: never more than a third of an hour past, and in a few seconds', () => {
-  const { paceOf } = new Function(line(D, 'paceOf') + '\nreturn { paceOf };')(); assert.match(D, /isle\.setSpeed\(paceOf\(left\)\)/);
-  for (const frame of [0.017, 0.1, 0.4]) for (const h of [3, 11]) { let left = h, secs = 0; while (left > 0.05 && secs < 20) { left -= paceOf(left) * frame / 75; secs += frame; } assert.ok(left > -0.34, frame + ': ' + left); assert.ok(secs < 7, frame + ': ' + secs + ' s'); }
+test('while your eyes are shut three hours are three hours to the step, however slow the page is; and then the island goes on at its own pace', () => {
+  assert.match(D, /const to = isle\.pass\(h\)/); const lab = new URL('../../labs/ecosystem-rt/', import.meta.url).href;
+  // (in a program of its own: an engine runs on for ever)
+  const code = `const { makeEngine } = await import('${lab}engine.js?v=41'), { TPD } = await import('${lab}world.js?v=36'), { settingsWith } = await import('${lab}settings.js?v=37'); const E = makeEngine(() => {}), wait = (ms) => new Promise((r) => setTimeout(r, ms)); E.handle({ type: 'start', settings: settingsWith({}) }); while (!E.sim) await wait(20);
+    const to = E.sim.tick + Math.round(3 / 24 * TPD); E.handle({ type: 'speed', v: 500, to }); const t0 = Date.now(); while (E.sim.tick < to && Date.now() - t0 < 20000) await wait(20); const got = E.sim.tick - to; await wait(700); console.log(JSON.stringify({ got, after: E.sim.tick - to })); process.exit(0);`;
+  const r = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', code], { timeout: 40000, stdio: ['ignore', 'pipe', 'ignore'] })); assert.ok(r.got >= 0, 'it gets there'); assert.ok(r.after <= 4, r.after + ' steps past it after 0.7 s at its own pace');
 });
 test('from the blow that takes the last of it the picture is not yours, and no second blow in that moment picks you up again', () => { const K = src('knock.js'); assert.match(K, /get busy\(\) \{ return !!S && \(S\.ph !== 'hit' \|\| S\.fell\); \}/); assert.match(K, /push\(from, much = 1, fell = false\) \{\s+if \(K\.busy\) return;/); });
 test('a blow and the cot take your hands off everything, before the pack is laid down: every part lets go, a question left open is put away, one that throws keeps no other from it, and the page of settings stays', () => {
