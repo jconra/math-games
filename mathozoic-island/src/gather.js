@@ -19,18 +19,18 @@
 import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { bestTool, swingsFor } from '../../labs/holo-ui/logic.js?v=7';
-import { makeAsk } from '../../labs/holo-ui/ask.js?v=3';
+import { makeAsk } from '../../labs/holo-ui/ask.js?v=4';
 import { besideOf, CUT } from '../../labs/holo-ui/swing.js?v=1';
-import { piecesOf } from '../../labs/dino/boulders.js?v=5';
-import { shapes as stones } from '../../labs/dino/rock.js?v=2';
-import { inside, BODY } from '../../labs/dino/walk.js?v=3';
-import { TRUNK_SHARE } from '../../labs/dino/jungle.js?v=7';
+import { piecesOf } from '../../labs/dino/boulders.js?v=6';
+import { shapes as stones } from '../../labs/dino/rock.js?v=3';
+import { inside, BODY } from '../../labs/dino/walk.js?v=4';
+import { TRUNK_SHARE } from '../../labs/dino/jungle.js?v=8';
 import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js?v=2';
-import { RULES } from './rules.js?v=8';
-import { GOES } from './carry.js?v=9';
-import { turnTo } from './people.js?v=7';
-import { heardTree, heardStone } from './sounds.js?v=9';
-import { inFront, woodOf, stonesOf, berriesOf, swingsBy, tooThick, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=8';
+import { RULES } from './rules.js?v=9';
+import { GOES } from './carry.js?v=10';
+import { turnTo } from './people.js?v=8';
+import { heardTree, heardStone } from './sounds.js?v=10';
+import { inFront, woodOf, stonesOf, berriesOf, swingsBy, tooThick, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=9';
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=3';
 import { standAt, contact } from './stand.js?v=1';
 import { makeBend } from './bend.js?v=1';
@@ -70,7 +70,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   const things = { list: [] }; const what = { tree: 'wood', stone: 'stone', berries: 'berries' }, full = (id) => carry.fits(id, 1) === 0;
   function signOf(t) {
     if (!t) return null; const touch = input.touch, S = { key: key(), text: '', dull: false, up: 0, aside: 12, at: null };
-    if (t.use) return by(t).sign(t, S);
+    if (t.use) { S.beast = t.beast; return by(t).sign(t, S); }
     if (t.kind === 'left' || t.kind === 'heap') { const id = t.kind === 'left' ? t.f.id2 : t.p.id; S.text = full(id) ? FULL : 'Pick up the ' + id.replace('ironaxe', 'iron axe').replace('axe', t.p?.id === 'axe' ? 'stone axe' : 'axe'); const s = side(t); S.at = E.set(s[0], floor(s[0], s[1]) + 0.55, s[1]).clone(); return S; }
     if (t.kind === 'water') { S.text = WORD.water; S.at = E.set(t.x, t.level + 0.5, t.z).clone(); return S; }
     const axe = bestTool(carry.inv, RULES.splits); S.text = WORD[t.kind]; if (tooThick(t, axe)) { S.text = BETTER; S.dull = true; } else if (full(what[t.kind])) { S.text = FULL; } else if (t.kind !== 'berries' && !axe) { S.text = 'No axe'; S.dull = true; } else if (!G.math) { if (touch) S.key = 'Hold'; else S.text = 'Hold to ' + S.text.toLowerCase(); }
@@ -205,7 +205,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     lying(dt);
     // the sign
     if ((looked -= dt) <= 0) { looked = LOOK; things.list = J || others() ? [] : here(); } const free = !J && !others() && !carry.open && !bend.on && !grip.busy && !wayOut && me.speed < 1.9; near = free ? inFront({ me: me.pos, yaw: view.yaw, things: things.list, shapes: ways.near(me.pos.x, me.pos.z), was: near }) : null; G.sign = signOf(near);
-    view.over = grip.busy; carry.seen = view.own && !view.bodyShown && (grip.busy || bend.on); arms.show(carry.seen); ask.update(dt, camera, { W, H, held: false, touch: input.touch, top: tall ? 64 : 0, tall }); mouse();
+    view.over = grip.busy; carry.seen = view.own && !view.bodyShown && (grip.busy || bend.on || G.more.some((m) => m.arms)); arms.show(carry.seen); ask.update(dt, camera, { W, H, held: false, touch: input.touch, top: tall ? 64 : 0, tall }); mouse();
     // (through your own eyes, unless you look elsewhere yourself: the head goes up to the question, down to the work, and after the tree as it goes over)
     if (view.own && performance.now() - input.lookedAt > 700) {
       let p = null, much = 0.72; if (wayOut && wayOut.h.state === 'falling') { const t = wayOut.t, o = falling(wayOut); p = [t.x + o[0], floor(t.x, t.z) + 1.5 + o[1], t.z + o[2]]; much = 0.6; } else if (J && J.T && J.state === 'work') p = [J.T.x + Math.sin(J.T.side) * J.T.radius, J.T.high, J.T.z + Math.cos(J.T.side) * J.T.radius]; else if (J && J.state === 'ask' && J.there) p = [J.t.x, me.pos.y + 1.45, J.t.z];
@@ -293,7 +293,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     math, ask, bend, front, begun: kept, sign: null, signPanel: null, felled, bites, before, update, mate, pressed, more: [], get held() { return held; }, get job() { return J; }, get near() { return near; }, get things() { return things.list; },
     get busy() { return !!J || grip.busy || bend.on || !!wayOut || others(); }, get working() { return grip.busy; },
     // (1: your legs are laid on sloping ground by slope.js; 0: the axe's swing or the crouch has the feet on it already)
-    get flat() { return 1 - Math.max(grip.w || 0, bend.k); }, stands: standFor_, use() { if (ask.isOpen || J || bend.on || wayOut || others()) return true; return near ? begin(near) : false; }, letGo,
+    get flat() { return G.more.some((m) => m.lifted) ? 0 : 1 - Math.max(grip.w || 0, bend.k); }, stands: standFor_, use() { if (ask.isOpen || J || bend.on || wayOut || others()) return true; return near ? begin(near) : false; }, letGo,
     lying: () => felled.filter((f) => f.n > 0).map((f) => { const p = f.lies ? f.lies.from : f.places ? [f.places[0].x, 0, f.places[0].z] : [f.t.x + 0.9, 0, f.t.z]; return { id: f.id2, n: f.n, x: +p[0].toFixed(2), z: +p[2].toFixed(2), turn: 0 }; }),
     draw(renderer) { if (!ask.card.group.visible && !ask.ring.group.visible) return; const auto = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth(); renderer.render(front, camera); renderer.autoClear = auto; },
     recast() { arms = makeArms(me.c); arms.make(); grip = carry.grip; },

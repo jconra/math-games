@@ -17,7 +17,7 @@
 import { G } from './traits.js?v=34';
 import { SPECIES, WEAPONS } from './species.js?v=36';
 import { TPD, TPY, DPY, CELL, DEEP, FORD, POND, LOW, SHRUB, LAYER_CAP, FISH, dayOfYear, TICK, DAY_SECS, DAYX, secs } from './world.js?v=35';
-import { makeAnimal, fitMass, fitGenes, formShares, formFamily, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=37';
+import { makeAnimal, fitMass, fitGenes, formShares, formFamily, failOf, failOn, endTick, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, FEED, COURT, FOLLOW, HERD, GUARD, TO_FOOD, CROSS, SEEK, RIVAL, FISHING, SHOW, BOUT, CALLING } from './animals.js?v=38';
 import { inherit, distance } from './genetics.js?v=34';
 import { overlap, overlapCircle, OB } from './physics.js?v=35';
 import { SWIM } from './wade.js?v=34';
@@ -3690,6 +3690,11 @@ export function die(sim, a, cause) {
   // (round thirteen: a turtle or a hatchling on the sand struck down by a land hunter dies by the sea's rules (its own kind's numbers), its
   // body on the land (sea.js))
   if (a.sea === true) return sim.sea ? sim.sea.dieAshore(a, cause) : null;
+  // (Mathozoic Island: AN ANIMAL THAT TRUSTS SOMEONE IS NOT KILLED, for in that game nobody dies: it is left weak, and what was on it leaves it alone for a while, as one spared below. tame.js: it limps to its friend and mends)
+  if (a.tm !== null && a.tm.tame && cause !== REMOVED) {
+    a.health = Math.max(a.health, a.tm.left); a.bleed = 0; a.wound = 0; a.sick = 0;
+    for (const h of sim.animals) if (h.alive && h.target === a && (h.state === STALK || h.state === CHASE || h.state === FIGHT)) { h.state = IDLE; h.target = null; h.nwRef = a; h.nwUntil = sim.tick + TPD / 4; h.thinkAt = sim.tick; stop(h); wake(sim, h); } return null;
+  }
   // ("FEWER MEANS LESS DEATH": a kind below its usual numbers is spared some of its deaths; the animal is left weak but alive)
   // (round seven: "Less death on the full-size land too" at 0 keeps the hand to land smaller than the full size)
   // (round three, "Fewer of one sex, less death": a sex below half its kind's family counts as few for its own deaths, so the last

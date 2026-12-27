@@ -3,11 +3,12 @@
 // of a page's own is asked for here.
 //   figureOf(c) -> a group 1.8 m tall, its feet at 0; c: a crew kit person made with { far: true } (their far triangles are the
 //                  lines), as they stand just now. It takes some tens of milliseconds: make it once
+//   wireOf(corners) -> the same group for any body, from its triangles' corners ([x, y, z, ...], standing on 0, no taller than 2)
 //   toolMesh(id, material) -> 'axe', 'ironaxe' or 'spear' at its true size, its handle along y (Grip.hold's `make`)
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { solidMaterial, toolModel, PX } from './items.js?v=4';
-import { HU, LIGHT } from './holo.js?v=4';
+import { solidMaterial, toolModel, PX } from './items.js?v=5';
+import { HU, LIGHT } from './holo.js?v=5';
 
 export const toolMesh = (id, material = solidMaterial()) => { const m = new THREE.Mesh(toolModel(id), material); m.castShadow = true; m.frustumCulled = false; return m; };
 
@@ -25,7 +26,11 @@ export function figureOf(c) {
   c.root.traverse((o) => { if (!o.isMesh || !o.visible) return; const g = o.geometry, ix = g.index, n = ix ? ix.count : g.attributes.position.count, m = inv.clone().multiply(o.matrixWorld), start = g.drawRange.start, end = Math.min(n, start + g.drawRange.count), at = g.attributes.position;
     const all = new Float32Array(at.count * 3); for (let i = 0; i < at.count; i++) { v.fromBufferAttribute(at, i); if (o.isSkinnedMesh) o.applyBoneTransform(i, v); v.applyMatrix4(m); v.toArray(all, i * 3); }
     for (let i = start; i < end; i++) { const k = (ix ? ix.getX(i) : i) * 3; pos.push(all[k], all[k + 1], all[k + 2]); } });
-  c.setFar(false); let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g = mergeVertices(g, 0.0015); g.computeVertexNormals(); g = g.toNonIndexed(); const n = g.attributes.position.count, b = new Float32Array(n * 3); for (let i = 0; i < n; i++) b[i * 3 + i % 3] = 1; g.setAttribute('aBary', new THREE.BufferAttribute(b, 3));
+  c.setFar(false); return wireOf(pos);
+}
+// (the same light for any other body: its triangles, three corners each, standing on 0 and no taller than 2)
+export function wireOf(pos) {
+  let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g = mergeVertices(g, 0.0015); g.computeVertexNormals(); g = g.toNonIndexed(); const n = g.attributes.position.count, b = new Float32Array(n * 3); for (let i = 0; i < n; i++) b[i * 3 + i % 3] = 1; g.setAttribute('aBary', new THREE.BufferAttribute(b, 3));
   const u = { uAlpha: { value: 1 }, uOpen: { value: 1 }, uPx: PX, uTime: HU.uTime, uScan: HU.uScan }, group = new THREE.Group(), first = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true })), body = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, vertexShader: FV, fragmentShader: FF, ...LIGHT, depthFunc: THREE.LessEqualDepth }));
   first.renderOrder = 1; body.renderOrder = 2; first.frustumCulled = body.frustumCulled = false; group.add(first, body); group.userData = { u, first, body, triangles: n / 3 }; return group;
 }

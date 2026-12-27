@@ -5,9 +5,9 @@
 //   Q.set(key, text, dull)            'E' or 'Tap', and what it does (a line end in it: a second line, for a narrow screen); dull: nothing to do just now
 //   Q.hang(camera, at, up, H, aside)  each frame: up metres over the point `at`, on a screen H pixels high, `aside` pixels to its right
 import * as THREE from 'three';
-import { Panel, keepIn } from './holo.js?v=4';
+import { Panel, keepIn } from './holo.js?v=5';
 import { drawFrame, outline, glow, INK } from './frame.js?v=1';
-import { write, widthOf } from './type.js?v=2';
+import { write, widthOf } from './type.js?v=3';
 
 // (metres to a pixel of the screen, at a point)
 export const pxAt = (camera, p, H) => 2 * camera.position.distanceTo(p) * Math.tan(camera.fov * Math.PI / 360) / H;

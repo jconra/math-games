@@ -16,12 +16,12 @@ import * as THREE from 'three';
 import { loadCrew, makeCrew } from '../../pi-nebula/kit/crew.js';
 import { shine } from '../../pi-nebula/src/player.js';
 import { SEATS } from '../../labs/wormhole/places.js?v=3';
-import { labLit } from '../../labs/wormhole/onpeople.js?v=4';
-import { CAST, EVERYONE, faceOf, recipeOf } from './cast.js?v=2';
-import { settle, tableTop } from './people.js?v=7';
+import { labLit } from '../../labs/wormhole/onpeople.js?v=5';
+import { CAST, EVERYONE, faceOf, recipeOf } from './cast.js?v=3';
+import { settle, tableTop } from './people.js?v=8';
 import { makeShade, ghost } from './light.js?v=3';
-import { DIALS } from './quality.js?v=10';
-import { SEEN, seenFrom } from './closeup.js?v=1';
+import { DIALS } from './quality.js?v=11';
+import { SEEN, seenFrom } from './closeup.js?v=2';
 // seconds: come: someone new to the table is seen coming; change: another head or hair over the last; off: the last one going. (How near the eye may be to someone who is drawn: closeup.js SEEN)
 export const COMES = { come: 0.7, change: 0.22, off: 0.12 };
 const ss = (t) => t * t * (3 - 2 * t), same = (a, b) => a.head === b.head && a.hair === b.hair;

@@ -24,11 +24,11 @@
 import { SPECIES } from './species.js?v=36';
 import { G } from './traits.js?v=34';
 import { TPD, TPY, CELL, TICK, DAY_SECS, DAYX, FISH, secs } from './world.js?v=35';
-import { Animal, fitGenes, fitMass, failOf, failOn, endTick, formFor, WANDER, GRAZE, REST, FLEE, CHASE, FEED, COURT, FOLLOW, FISHING, BREATHE } from './animals.js?v=37';
+import { Animal, fitGenes, fitMass, failOf, failOn, endTick, formFor, WANDER, GRAZE, REST, FLEE, CHASE, FEED, COURT, FOLLOW, FISHING, BREATHE } from './animals.js?v=38';
 import { founder, inherit } from './genetics.js?v=34';
 import * as C from './costs.js?v=35';
 import { makeRng } from './rng.js?v=34';
-import { OLD, HUNGER, CAUGHT, REMOVED, inSeason, struckFromSea } from './behaviour.js?v=37';
+import { OLD, HUNGER, CAUGHT, REMOVED, inSeason, struckFromSea } from './behaviour.js?v=38';
 import { tell, EV } from './story.js?v=34';
 import { bandOf } from './runlog.js?v=36';
 import { realLen } from './real.js?v=35';

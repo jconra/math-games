@@ -20,6 +20,8 @@ export const GOODS = {
   arrow: { name: 'Arrow', lb: 0.1, does: 'For the bow.' },
   rifle: { name: 'Rifle', lb: 9, does: 'Shoots cartridges, a long way.', use: 'hold', tool: 'rifle', tier: 1, one: true },
   round: { name: 'Cartridge', lb: 0.1, does: 'For the rifle.' },
+  saddle: { name: 'Saddle', lb: 10, does: 'For riding an animal that trusts you.' },
+  bigsaddle: { name: 'Long-neck saddle', lb: 24, does: 'For riding a long-neck. It has a roof.' },
   gauss: { name: 'Gauss gun', lb: 12, does: 'Runs on the base\'s power.', use: 'hold', tool: 'gauss', tier: 1, one: true },
 };
 export const WORTH = { rock: { stone: 3 } };
@@ -36,6 +38,8 @@ export const RECIPES = [
   { id: 'board', at: 'bench', of: { wood: 1 }, gives: 2 },
   { id: 'bow', at: 'bench', of: { stick: 2, rope: 1 }, gives: 1 },
   { id: 'arrow', at: 'bench', of: { stick: 1, stone: 1 }, gives: 4 },
+  { id: 'saddle', at: 'bench', of: { board: 4, rope: 3 }, gives: 1 },
+  { id: 'bigsaddle', at: 'bench', of: { board: 8, rope: 6 }, gives: 1 },
   { id: 'ironaxe', at: 'bench', of: { iron: 2, stick: 1, rope: 1 }, gives: 1 },
   { id: 'ironpick', at: 'bench', of: { iron: 3, stick: 1, rope: 1 }, gives: 1 },
   { id: 'iron', at: 'smelter', of: { ore: 2 }, gives: 1, burns: ['wood', 4] },

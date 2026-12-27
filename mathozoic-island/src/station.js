@@ -7,10 +7,10 @@
 //     done lies there until taken: b.data.q [[recipe, how many are still to come], ...], b.data.out { id: n }, b.data.t seconds into the one under way         uses  units of power while it works
 //     spot    where the thing is while it is made, in the building's own metres
 import * as THREE from 'three';
-import { Panel, HU, makeCone } from '../../labs/holo-ui/holo.js?v=4';
+import { Panel, HU, makeCone } from '../../labs/holo-ui/holo.js?v=5';
 import { drawFrame, drawButton, drawSlot, outline, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
-import { write, widthOf } from '../../labs/holo-ui/type.js?v=2';
-import { ItemView } from '../../labs/holo-ui/items.js?v=4';
+import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
+import { ItemView } from '../../labs/holo-ui/items.js?v=5';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { rowsFor, takes, most, coming, lying, recipe, saysOf, needsOf, wantsOf, sizeFor } from './batch.js?v=1';
 import { askBatch } from './stationsum.js?v=1';

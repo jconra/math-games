@@ -9,8 +9,8 @@
 //   fallWay({ ... })                            the way a tree is sent over: away from you, never on anyone, clear of the lab, the animals and other trunks if it can
 //   watchFrom({ ... })                          where your partner stands to watch: out of its way, out of your view of it, near where they are now
 //   offBoots(piece, at)                        a rolling piece of stone is stopped at someone's boots
-import { inside } from '../../labs/dino/walk.js?v=3';
-import { RULES } from './rules.js?v=8';
+import { inside } from '../../labs/dino/walk.js?v=4';
+import { RULES } from './rules.js?v=9';
 
 export const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), share = (v, [a], [b]) => clamp((v - a) / (b - a)), between = (v, from, to) => Math.round(from[1] + (to[1] - from[1]) * share(v, from, to));

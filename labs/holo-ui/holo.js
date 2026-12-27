@@ -10,7 +10,7 @@
 //   const C = makeCone()   C.set(from, panel) each frame: the light from an emitter (a point in the world) to the panel
 import * as THREE from 'three';
 import { on } from './dials.js?v=2';
-import { ItemView } from './items.js?v=4';
+import { ItemView } from './items.js?v=5';
 
 // what every hologram shares: the clock, and the dials' numbers
 export const HU = { uTime: { value: 0 }, uScan: { value: new THREE.Vector2(1, 1) }, uFlick: { value: 0.5 }, uDay: { value: 1 }, uRays: { value: 1 } };
@@ -142,4 +142,4 @@ export function makeCone({ depth = true, order = 18, soft = 1 } = {}) {
 
 // a sign kept whole on the screen, however near its edge the thing it belongs to is (s: its metres a pixel)
 const IN = new THREE.Vector3(), RT = new THREE.Vector3();
-export function keepIn(P, camera, s) { IN.copy(P.group.position).applyMatrix4(camera.matrixWorldInverse); if (IN.z > -0.3) return; const hw = -IN.z * Math.tan(camera.fov * Math.PI / 360) * camera.aspect, most = hw - (P.w / 2 + 12) * s; if (Math.abs(IN.x) < hw * 1.15) P.group.position.addScaledVector(RT.set(1, 0, 0).applyQuaternion(camera.quaternion), Math.max(-most, Math.min(most, IN.x)) - IN.x); }
+export function keepIn(P, camera, s) { IN.copy(P.group.position).applyMatrix4(camera.matrixWorldInverse); if (IN.z > -0.3) return; const hw = -IN.z * Math.tan(camera.fov * Math.PI / 360) * camera.aspect, most = hw - (P.w / 2 + 12) * s; if (Math.abs(IN.x) < Math.max(hw * 1.15, hw + P.w / 2 * s) /* (any of it to be seen: then all of it) */) P.group.position.addScaledVector(RT.set(1, 0, 0).applyQuaternion(camera.quaternion), Math.max(-most, Math.min(most, IN.x)) - IN.x); }
