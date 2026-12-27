@@ -200,5 +200,5 @@ export function* boulderSteps({ L, land, group, flora, store, heightAt, bits = (
   }
   // (the pieces' own program made ready with the first look: one stands by, unseen)
   if (!ore) rig();
-  return { update, near, split, clear, seat, list, stats, meshes, broken, holder, setSeen(v) { want = { ...v }; }, setTier(t) { const k = t === 'potato' ? 0 : 1; if (k === T) return; T = k; for (const m of [...mats, ...pool.map((p) => p.mesh.material)]) m.needsUpdate = true; }, show(v) { on = v; holder.visible = v; }, get material() { return mats[0]; } };
+  return { update, near, split, clear, seat, list, stats, meshes, broken, holder, setSeen(v) { want = { ...v }; }, setTier(t) { const k = t === 'potato' ? 0 : 1; if (k === T) return; T = k; for (const m of [...mats, ...pool.map((p) => p.mesh.material)]) m.needsUpdate = true; }, show(v) { on = v; holder.visible = v; }, mats, get material() { return mats[0]; } };
 }
