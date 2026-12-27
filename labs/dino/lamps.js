@@ -83,7 +83,8 @@ export function makeLamps({ isle, more = null, built = null }) {
   const around = (q) => { const N = isle.near(q.x, q.z, q.reach); return { walls: [...N.fences.filter((f) => !f.seen), ...(built ? built(N.built) : N.built), ...(more ? more(q) : [])], trunks: [...N.trunks, ...N.boulders] }; };
   const row = (q) => { q.row = rowOf(shade ? around(q) : {}, q, q.row || undefined); q.old = 0; q.age = age; q.put = true; };
   const L = {
-    get lit() { return lit; }, all, get many() { return n; },
+    get lit() { return lit; }, all, gain: 1,          // (gain: all of them brighter or dimmer at once, for trying)
+    get many() { return n; },
     put(id, o) { const q = all.get(id) || { id, k: 1, up: 0, row: null, old: 1e9, colour: [1, 1, 1], power: 10, reach: 10, soft: 0.15 }, moved = q.row && (Math.hypot((o.x ?? q.x) - q.x, (o.y ?? q.y) - q.y, (o.z ?? q.z) - q.z) > 0.05 || (o.reach ?? q.reach) > q.reach + 0.5); Object.assign(q, o); if (moved) q.age = -1; all.set(id, q); return q; },
     take(id) { all.delete(id); }, dim(id, k) { const q = all.get(id); if (q) q.k = k; }, stale() { age++; },
     at: (x, y, z) => { let s = 0; for (const q of all.values()) if (q.k > 0) s += glowAt(q, x, y, z); return s; },
@@ -95,7 +96,7 @@ export function makeLamps({ isle, more = null, built = null }) {
       const next = []; for (const q of on) { const i = slots.indexOf(q); if (i >= 0) next[i] = q; } for (const q of on) if (!next.includes(q)) { let i = 0; while (next[i]) i++; next[i] = q; q.put = true; } slots = next.filter(Boolean); if (slots.some((q, i) => next[i] !== q)) for (const q of slots) q.put = true;
       // (its shadows: at once for a new one, else one a frame, now and then: gates swing, trees fall)
       let one = false, up = false; for (const q of slots) { if (!q.row || q.age < 0) row(q); else if (!one && (q.age !== age || q.old > LAMP.again)) { row(q); one = true; } }
-      slots.forEach((q, i) => { if (want.includes(q) && on.includes(q)) q.up = Math.min(1, q.up + dt / LAMP.comes); if (q.put) { LAMPS.walls.image.data.set(q.row, i * LAMP.rays * 4); q.put = false; up = true; } const o = 4 + i * 12, p = q.power * q.k * q.up, c = q.colour, D = q.dir, l = D ? Math.hypot(...D) || 1 : 1; A[o] = q.x; A[o + 1] = q.y; A[o + 2] = q.z; A[o + 3] = q.reach; A[o + 4] = c[0] * p; A[o + 5] = c[1] * p; A[o + 6] = c[2] * p; if (q.half) { const e = Math.cos(q.half + (q.soft || 0.15)); A[o + 7] = Math.max(1e-3, Math.cos(q.half) - e); A[o + 8] = D[0] / l; A[o + 9] = D[1] / l; A[o + 10] = D[2] / l; A[o + 11] = e; } else { A[o + 7] = 1; A[o + 11] = -2; } });
+      slots.forEach((q, i) => { if (want.includes(q) && on.includes(q)) q.up = Math.min(1, q.up + dt / LAMP.comes); if (q.put) { LAMPS.walls.image.data.set(q.row, i * LAMP.rays * 4); q.put = false; up = true; } const o = 4 + i * 12, p = q.power * q.k * q.up * L.gain, c = q.colour, D = q.dir, l = D ? Math.hypot(...D) || 1 : 1; A[o] = q.x; A[o + 1] = q.y; A[o + 2] = q.z; A[o + 3] = q.reach; A[o + 4] = c[0] * p; A[o + 5] = c[1] * p; A[o + 6] = c[2] * p; if (q.half) { const e = Math.cos(q.half + (q.soft || 0.15)); A[o + 7] = Math.max(1e-3, Math.cos(q.half) - e); A[o + 8] = D[0] / l; A[o + 9] = D[1] / l; A[o + 10] = D[2] / l; A[o + 11] = e; } else { A[o + 7] = 1; A[o + 11] = -2; } });
       if (up) LAMPS.walls.needsUpdate = true; lit = A[0] = slots.length;
     },
     dispose() { off(); all.clear(); slots = []; A[0] = 0; },
