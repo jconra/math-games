@@ -13,10 +13,10 @@
 // land; a stick or a hung vine: a tree and which of its pieces), and each spot its own number between 0 and 1: something lies there if that is under what the
 // table below says for that ground. So nothing hangs on the quality, on the clearing cut or on how somebody walked there; and a thicker table only adds: it
 // never moves a thing, nor gives it another name.
-import { WOOD, looseId } from './gather.js?v=3';
-import { KINDS, drawnHeight } from './jungle.js?v=7';
-import { inStone, SPAN } from './rock.js?v=2';
-import { drain } from './steps.js?v=1';
+import { WOOD, looseId } from './gather.js?v=4';
+import { KINDS, drawnHeight } from './jungle.js?v=8';
+import { inStone, SPAN } from './rock.js?v=3';
+import { drain } from './steps.js?v=2';
 
 // THE ONE PLACE FOR HOW THICK EACH LIES. Stand-ins, to be changed here (or handed to makeIsland({ loose: { thick } })).
 //   stones and trailing vines: how many in 100 square metres (ten steps by ten) of such ground;   under: how many under one tree 14 m tall, more under a taller

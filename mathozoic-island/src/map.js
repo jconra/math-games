@@ -15,10 +15,10 @@
 //     A.animals                false; true: every dinosaur near you is on both; or a list of { x, z, r }: those within r metres of such a place (a tower that listens). What eats meat has a shape of its own
 //     had: plain() of another day; 'before': a save from before the map was dark; null: a new game
 //     isle(): the island, or null while there is none     out(): are you out (or have you been)     asking(): is a question's card up     place: { x, z, r } the lab
-import { makeMap, signOf } from '../../labs/holo-ui/map.js?v=8';
-import { RULES } from './rules.js?v=8';
-import { landSteps, marked, beasts, makeMarks, makeBeen, FADE } from './mapland.js?v=2';
-import { landAt } from '../../labs/holo-ui/maplogic.js?v=1';
+import { makeMap, signOf } from '../../labs/holo-ui/map.js?v=9';
+import { RULES } from './rules.js?v=9';
+import { landSteps, marked, beasts, makeMarks, makeBeen, FADE } from './mapland.js?v=3';
+import { landAt } from '../../labs/holo-ui/maplogic.js?v=2';
 
 const LOOK = 0.35, STRAY = 3, SPARE = 9, PIECE = 3, STEP = 2, HERE = 9, OLD = 160, POSTS = 2.4;      // (seconds between two looks at what stands near, or so many metres walked; how much further than the edge is looked; thousandths of a second a frame for reading the land. STEP: metres walked between two looks round at what can be seen; HERE: so near a place you are there; OLD: how far round the lab is known in a save from before the map was dark; POSTS: seconds between two looks at the fences)
 // HOW MUCH THE LARGE ONE SHOWS: what you know of the island, with the dark all round it, so the first of it can be read and the table is no smaller nor larger than what you have seen; the whole island once you have been all over it. [as
@@ -100,13 +100,13 @@ export function makeIslandMap({ carry, input, canvas, renderer, view, me, partne
     unmark(id) { const q = own.get(id); if (q) q.gone = true; if (stays === id) stays = null; }, go(id) { stays = id && placeOf(id) ? id : null; }, get going() { return stays; }, get list() { return [...own].filter(([, q]) => !q.gone).map(([id, q]) => ({ id, x: q.tx, z: q.tz, kind: q.kind, name: q.name })); },
     get been() { return been; }, plain: () => (been ? been.plain() : had && had !== 'before' ? had : null),
     // (your partner is somebody else, or called something else, from now on)
-    named: (t) => M.name(1, t),
+    named: (t) => { name = t; M.name(1, t); },         // (kept: says(), above, writes it again with how far off they are)
     M, marks, show, you, beside: [0, 0], get open() { return M.open; }, get shown() { return M.shown; }, get land() { return land; }, size,
     // before you are walked: M
     before() { may = out(); if (!may) { if (M.open) show(false); return; } if (input.tap('KeyM')) show(true); },
     // after you are walked and the camera is placed
     update(dt) {
-      read(); if (input.touch !== touch) carry.size(A.W, A.H); round(dt); if (may) { look(dt); marks.step(dt); wild.step(dt); pin(dt); lead(dt); } if (M.open) says(); M.update(dt, A.camera, view.yaw + Math.PI, may && !!land && !carry.own.open && !asking(), renderer.getPixelRatio()); if (last || hot) hover();
+      read(); if (input.touch !== touch) carry.size(A.W, A.H); round(dt); if (may) { look(dt); marks.step(dt); wild.step(dt); pin(dt); lead(dt); } if (M.open) says(); M.update(dt, A.camera, view.yaw + Math.PI, may && !!land && !carry.own.open && !carry.page /* (your animals' page, and an animal's pack: tamepage.js, beastpack.js) */ && !asking(), renderer.getPixelRatio()); if (last || hot) hover();
     },
     // a press at a point of the canvas (the page's own: input.js): true if it was the small map's
     pressed(x, y, t) { if (M.open) return true; if (!may || !M.rim.want || M.rim.open < 0.6) return false; const m = spot(M.rim, x, y); if (!m || !inRim(m, t ? 8 : 2)) return false; show(true); return true; },

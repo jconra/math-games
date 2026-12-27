@@ -3,11 +3,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fence, postsAlong, sides } from '../../holo-ui/logic.js?v=7';
-import { LOOK, LOOKS, LIGHT, railsFor, GATE, GROUND, piecesOf, canStand, makeFences, solids, bars, leafEnd, turnOf } from '../fence.js?v=2';
-import { makeFencing } from '../fencing.js?v=4';
-import { things, step, BODY } from '../walk.js?v=3';
-import { makeStore } from '../gather.js?v=3';
-import { BUILT, DIALS, setTier } from '../dials.js?v=5';
+import { LOOK, LOOKS, LIGHT, railsFor, GATE, GROUND, piecesOf, canStand, makeFences, solids, bars, leafEnd, leavesOf, sweeps, lookOf, postOf, turnOf } from '../fence.js?v=3';
+import { makeFencing } from '../fencing.js?v=5';
+import { things, step, BODY } from '../walk.js?v=4';
+import { makeStore } from '../gather.js?v=4';
+import { BUILT, DIALS, setTier } from '../dials.js?v=6';
 import { readFileSync } from 'node:fs';
 
 const RING = [[0, 0], [11, 0], [13.4, 9], [2, 12.2]], LINE = [[0, 0], [7, 0], [7, 5.5]];
@@ -19,7 +19,7 @@ test('the posts stand post for post where the plan in light has them, and there 
     const light = sides(points, closed).filter((s) => Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]) >= 0.05).flatMap((s) => postsAlong(s)); for (const q of light) assert.ok(posts.some((w) => Math.hypot(w[0] - q[0], w[1] - q[1]) < 0.05)); for (const w of posts) assert.ok(light.some((q) => Math.hypot(w[0] - q[0], w[1] - q[1]) < 1e-9));
     for (const [i, q] of pieces.entries()) { assert.equal(q.n, i); assert.ok(Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]) <= 2 + 1e-6); if (i) assert.equal(q.pa, pieces[i - 1].pb); } if (closed && points.length > 2) assert.equal(pieces[pieces.length - 1].pb, 0);
   }
-  assert.deepEqual(piecesOf({ points: LINE, gates: [2] }).pieces.filter((q) => q.gate).map((q) => q.n), [2]); assert.deepEqual(piecesOf({ points: [[1, 1]] }).pieces, []); assert.ok(LOOKS[LOOK].tier === 'wood');
+  assert.deepEqual(piecesOf({ points: LINE, gates: [2] }).pieces.filter((q) => q.gate).map((q) => q.n), [2]); assert.deepEqual(piecesOf({ points: [[1, 1]] }).pieces, []); assert.equal(LOOK, 'palisade'); assert.equal(LOOKS[LOOK].tier, 'wood'); assert.ok(LOOKS[LOOK].tall > 2, 'nobody sees over it');
 });
 
 test('a piece says whether it can stand, and why not, and what is in its way', () => {
@@ -32,6 +32,7 @@ test('a piece says whether it can stand, and why not, and what is in its way', (
   assert.deepEqual(has({ around: one({ boulders: [{ id: 'r3', x: 2.5, z: 0.5, r: 1 }], trunks: [{ id: 't1', x: 0.2, z: 0, r: 0.1 }] }) }), { ok: false, why: ['tree', 'boulder'], ids: ['t1', 'r3'], stumps: [] });
   assert.deepEqual(has({ around: one({ stumps: [{ id: 't9', x: 1, z: 0, r: 0.3 }] }) }), { ok: true, why: [], ids: [], stumps: ['t9'] });
   assert.deepEqual(has({ lab: { x: 1, z: 12, r: 12.5 } }).why, ['lab']); assert.ok(has({ lab: { x: 1, z: 13, r: 12.5 } }).ok); assert.deepEqual(has({ half: 1.5 }).why, ['edge']);
+  for (const look of Object.keys(LOOKS)) assert.ok(canStand({ a: [0, 12.68], b: [0.4, 14.6] }, flat({ lab: { x: 0, z: 0, r: 12.5 } }), look).ok, look + ': a wall however thick ends at the lab\'s own');
 });
 
 test('pieces go up in any order, a few at a time, and come down again; a gate opens only when it stands', () => {
@@ -52,7 +53,7 @@ const side = (saved = null, told = []) => { const F = makeFencing({ L: { world: 
 test('a page plans, lays and builds; the run is told of what changed, once it has begun; and the saved lump of an island with no fence is as it was', () => {
   const told = [], F = side(null, told), A = F.api; assert.deepEqual(F.saved(), {}); assert.equal(F.starts(), null); F.began(); assert.equal(told.length, 0); assert.deepEqual(A.runs(), []);
   const P = A.plan({ points: [[0, 0], [12, 0]] }); assert.deepEqual(P.pieces.map((q) => [q.ok, q.why, q.ids, q.stumps]), [[true, [], [], []], [false, ['tree'], ['t2'], []], [true, [], [], ['t5']], [true, [], [], []], [false, ['tree'], ['t6'], []], [true, [], [], []]].map((q, i) => (i === 4 ? q : q))); assert.deepEqual(P.posts[2], [4, 10.4, 0]); assert.deepEqual(F.saved(), {});
-  const id = A.lay({ points: [[0, 0], [12, 0]], gates: [3] }); assert.equal(told.length, 0); assert.deepEqual(A.build([id + '.0', id + '.3']), ['f1.0', 'f1.3']); assert.deepEqual(told.pop(), { type: 'fence', put: [['f1.0', 0, 0, 2, 0, LOOKS.rails.half, false], ['f1.3', 6, 0, 8, 0, GATE.post, false]], take: [] });
+  const id = A.lay({ points: [[0, 0], [12, 0]], gates: [3] }); assert.equal(told.length, 0); assert.deepEqual(A.build([id + '.0', id + '.3']), ['f1.0', 'f1.3']); assert.deepEqual(told.pop(), { type: 'fence', put: [['f1.0', 0, 0, 2, 0, LOOKS[LOOK].half, false], ['f1.3', 6, 0, 8, 0, GATE.post, false]], take: [] });
   assert.ok(A.open('f1.3', [7, 2])); const m = told.pop(); assert.deepEqual(m.take, ['f1.3']); assert.equal(m.put.length, 4); assert.ok(m.put.find((s) => s[0] === 'f1.3')[6], 'the way through keeps the gate\'s own name'); assert.ok(m.put.find((s) => s[0] === 'f1.3l')[4] < -1.9, 'it swings away from who opens it'); assert.equal(A.open('f1.3', [7, 2]), false); assert.ok(A.shut('f1.3')); assert.equal(told.pop().put.length, 1);
   assert.deepEqual(A.takeDown([id + '.0']), ['f1.0']); assert.deepEqual(told.pop(), { type: 'fence', put: [], take: ['f1.0'] }); assert.ok(A.run(id).pieces[3].built && !A.run(id).pieces[0].built);
   // (another run begins with what stands in its settings, and is told of nothing twice; what is built before it is there waits)
@@ -91,4 +92,31 @@ test('the rails are where the plan in light has them, and follow the fence\'s he
   const m = readFileSync(new URL('../../holo-ui/plan.js', import.meta.url), 'utf8').match(/const UP = ([\d.]+), RAILS = (\[[^\]]+\])/); assert.ok(m, 'plan.js says it another way now'); assert.deepEqual([+m[1], JSON.parse(m[2])], [LIGHT.tall, LIGHT.rails]);
 assert.deepEqual(railsFor(LIGHT.tall), LIGHT.rails);
   for (const t of [1, 1.25, 1.5, 1.8, 2.2, 3]) { const r = railsFor(t), gaps = r.slice(1).map((h, i) => h - r[i]); assert.ok(r.at(-1) < t && r.at(-1) > t * 0.85, `the top rail of a fence ${t} m tall is at ${r.at(-1)}`); assert.ok(Math.max(r[0], ...gaps) < 0.5 && Math.min(...gaps) > 0.25, `rails of ${t}: ${r}`); }
+});
+
+const WIDE = { points: [[0, 0], [12, 0]], gates: [[2, 2]] };
+test('a gate two pieces wide is one piece over two bays, with no post in its middle and two leaves that meet there; where a side has no room for it, it is a gate of one', () => {
+  const { posts, pieces } = piecesOf(WIDE); assert.deepEqual(pieces.map((p) => [p.n, p.bay, p.bays, p.gate]), [[0, 0, 1, false], [1, 1, 1, false], [2, 2, 2, true], [3, 4, 1, false], [4, 5, 1, false]]); assert.equal(posts.length, 6); assert.deepEqual([pieces[2].a, pieces[2].b], [[4, 0], [8, 0]]);
+  assert.deepEqual(piecesOf({ ...WIDE, gates: [[5, 2]] }).pieces.at(-1), { ...piecesOf({ ...WIDE, gates: [5] }).pieces.at(-1) }, 'at the end of a side'); assert.equal(GATE.bays, 2); const q = { ...pieces[2], id: 'f1.2', run: { look: LOOK }, open: 1 };
+  assert.deepEqual(leavesOf(q, 0).map((l) => l[1].map((v) => +v.toFixed(6) + 0)), [[6, 0], [6, 0]], 'shut, they meet'); for (const [h, e] of leavesOf(q, turnOf(q))) { assert.ok(Math.abs(Math.hypot(e[0] - h[0], e[1] - h[1]) - 2) < 1e-9); assert.ok(e[1] > 1.9, 'both to the same side'); }
+  assert.deepEqual(solids(q).map((s) => s[0]), ['f1.2a', 'f1.2b', 'f1.2l', 'f1.2m', 'f1.2']); assert.equal(bars(q, () => 0).length, 4); assert.deepEqual(solids({ ...q, open: 0 }), [['f1.2', 4, 0, 8, 0, GATE.stout, false]]);
+  // the biggest animal there is goes through it (labs/ecosystem-rt/world.js CLS: 1.25 to a side), post to post and leaf to leaf
+  const free = 4 - 2 * postOf(q), leaves = leavesOf(q, turnOf(q)).map((l) => l[1][0]); assert.ok(free > 2.5 && leaves[1] - leaves[0] > 2.5, `${free} between the posts, ${leaves[1] - leaves[0]} between the leaves`);
+});
+test('a wide gate, its leaf open, and a piece made of something else are saved and come back; and a gate is moved with the rest standing as it stood', () => {
+  const F = makeFences(), r = F.lay(WIDE); F.build(['f1.0', 'f1.2', 'f1.5']); F.swing('f1.2', -1); assert.deepEqual(F.remake(['f1.0', 'f1.1', 'f1.0'], 'stone').map((p) => p.id), ['f1.0', 'f1.1']); const kept = JSON.parse(JSON.stringify(F.saved())), G = makeFences({ saved: kept }), bare = (S) => S.runs.get('f1').pieces.map((p) => [p.id, p.bay, p.bays, p.gate, p.built, p.open, lookOf(p)]); assert.deepEqual(bare(G), bare(F)); assert.deepEqual(G.saved(), kept); assert.deepEqual(kept[0].w, [2]);
+  assert.equal(F.regate('f1', [[3, 2]]), false, 'the gate stands'); const first = r.pieces[0]; F.takeDown(['f1.2']); assert.equal(F.regate('f1', [[3, 2]]), true); assert.deepEqual(r.pieces.map((p) => [p.id, p.bays, p.gate, p.built]), [['f1.0', 1, false, true], ['f1.1', 1, false, false], ['f1.2', 1, false, false], ['f1.3', 2, true, false], ['f1.5', 1, false, true]]); assert.equal(r.pieces[0], first); assert.equal(F.piece('f1.4'), null); assert.equal(lookOf(r.pieces[1]), 'stone');
+  // (a save from before there were wide gates says nothing of them, and opens as it was)
+  assert.deepEqual(makeFences({ saved: [{ n: 1, p: [0, 0, 8, 0], c: 0, k: 'rails', g: [1], b: [0, 4], o: [1, 1] }] }).runs.get('f1').pieces.map((p) => [p.bays, p.gate, p.built, p.open, lookOf(p)]), [[1, false, true, 0, 'rails'], [1, true, true, 1, 'rails'], [1, false, true, 0, 'rails'], [1, false, true, 0, 'rails']]);
+});
+test('who is in the way of a gate\'s leaves: in the doorway and where they swing through, not outside it', () => {
+  const q = { ...piecesOf(WIDE).pieces[2], id: 'f1.2', run: { look: LOOK }, open: 1 }, w = GATE.wide; assert.ok(sweeps(q, w, 0, 6, 0)); assert.ok(sweeps(q, w, 0, 5, 1.2)); assert.ok(!sweeps(q, w, 0, 6, 3.1)); assert.ok(!sweeps(q, w, 0, 6, -0.8), 'on the side they do not swing to'); assert.ok(sweeps(q, w, 0, 6, -0.8, 1.25), 'but a big animal there is'); assert.ok(!sweeps(q, 0, -w, 5, 1.2));
+});
+test('a leaf that swings stops before whoever stands in its way, and goes on when they have gone', async () => {
+  let who = []; const recs = new Map(), W = { recs, turn: () => 1, stand(p) { recs.set(p, 1); }, fall() {}, swing() {}, setFine() {}, setFull() {} }, F = makeFencing({ L: { world: 4000 }, near: () => ({ trunks: [], fallen: [], boulders: [], pieces: [], stumps: [] }), heightAt: () => 5, waterDepthAt: () => 0, post() {}, draw: async () => W }); const id = F.api.lay(WIDE); F.api.build([id + '.2']); await F.begin(); const p = [...recs.keys()][0];
+  assert.equal(W.held(p, 1, 0.9), false, 'nobody asked'); F.api.bodies = () => who; assert.equal(W.held(p, 1, 0.9), false); who = [[5, 1.6, 0.35]]; assert.equal(W.held(p, 1.1, 0.9), true); assert.equal(F.api.inWay(id + '.2', 0, 5, 1.2), true); assert.equal(F.api.inWay(id + '.2', 0, 5, -3), false);
+});
+test('a piece does not go up through what is built there, and stands beside it', () => {
+  const land = { heightAt: () => 5, depthAt: () => 0, half: 100, around: () => ({ trunks: [], boulders: [], stumps: [], built: [{ x: 4, z: 0.9, r: 0.2, heading: Math.PI / 2, half: 1.5, top: 7 }] }) };
+  assert.deepEqual(canStand({ a: [4, 0], b: [4, 2] }, land), { ok: false, why: ['building'], ids: [], stumps: [] }); assert.ok(!canStand({ a: [2, 0], b: [4, 1.6] }, land).ok); assert.ok(canStand({ a: [2, 0], b: [4, 0] }, land).ok);
 });

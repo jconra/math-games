@@ -13,7 +13,7 @@
 // year's are settings of a run (setClock, from sim.js); every module reads them through these live bindings.
 // Nothing here knows about animals: they read and eat the amounts.
 import { hash2 } from './rng.js?v=34';
-import { makeObstacles, CLEAR_WALK, blocks, findFine, waysOf, leastTo, nearestTo, octileOf, piecesOf, alongPieces } from './physics.js?v=35';
+import { makeObstacles, CLEAR_WALK, blocks, findFine, waysOf, leastTo, nearestTo, octileOf, piecesOf, alongPieces } from './physics.js?v=36';
 import { makeWade } from './wade.js?v=34';
 import { makeFence } from './fence.js?v=1';
 
@@ -66,7 +66,7 @@ export function heatAt(tick, seasons = 1) {
 // (canWalk): not the sea, not a lake, not ground too steep for its weight; slopes slow it and cost it (slopeAt).
 export const SEA_BLUE = [34, 70, 112];
 export function makeWorld(seed, S, land = null, T = null) {
-  const isl = land ? sampleIsland(land, T, S.clearing || null) : null;
+  const isl = land ? sampleIsland(land, T, S.clearing || null, S.stones || null) : null;
   const W = isl ? isl.W : S.w, H = isl ? isl.H : S.h, N = W * H;
   // (THE SCALE, round six: the same land feeds this share of the animals. Its plants hold less and grow back slower, each by
   // the square root of the scale (at a quarter: half as much in a grown patch, regrowing at half the speed), and a run
@@ -271,7 +271,7 @@ export function makeWorld(seed, S, land = null, T = null) {
 
 // (the island on the lab's 20 m cells: each sampled from the land file's fine cells under it)
 const inClearing = (c, x, y) => (x - c.x) * (x - c.x) + (y - c.y) * (y - c.y) < c.r * c.r;
-function sampleIsland(L, TT, clearing = null) {
+function sampleIsland(L, TT, clearing = null, stones = null) {
   const fc = L.cell, fn = L.n, W = Math.ceil(L.world / CELL), H = W, N = W * H, half = L.world / 2;
   const type = new Uint8Array(N), nod = new Uint8Array(N), soilQ = new Float32Array(N), soil = new Float32Array(N * 2), forest = new Float32Array(N), hgt = new Float32Array(N), shade = new Float32Array(N);
   const K = L.kind, S = L.slope;
@@ -366,7 +366,7 @@ function sampleIsland(L, TT, clearing = null) {
   // findFine). A cell is closed to a size of body where it cannot stand (the sea, a lake, ground too steep) and where a trunk it
   // cannot walk through, or a boulder, comes nearer the cell's middle than the body's half width: a big body's way goes between
   // the trunks where there is room for it, a small one's almost anywhere. Round one: cells of two fine cells, no trees)
-  const O = TT && TT.trees > 0 ? makeObstacles(L, clearing) : null, masks = new Map();
+  const O = TT && TT.trees > 0 ? makeObstacles(L, clearing, stones) : null, masks = new Map();
   const CLS = [{ lim: 42, kg: 5, r: 0.3 }, { lim: 38, kg: 100, r: 0.55 }, { lim: 35, kg: 1000, r: 1.25 }];
   const maskFor = (cls) => { let m = masks.get(cls); if (m) return m; const C = CLS[cls], N = fn * fn; m = new Uint8Array(N);
     for (let f = 0; f < N; f++) m[f] = K[f] !== 0 && K[f] !== 6 && S[f] <= C.lim ? 1 : 0;

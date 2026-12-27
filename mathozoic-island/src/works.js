@@ -2,12 +2,12 @@
 // station.js's; here is what is seen of the work: the coals, the smoke, the bars that lie on the sill, what is drawn in light in the fabricator's chamber. And smoke, for anybody:
 //   const M = makeSmoke({ n, high, wide }) -> M.group; M.step(dt, on, shade)      one draw of soft puffs going up from its foot; on: 0 to 1; shade: how light the day is (0 to 1)
 import * as THREE from 'three';
-import { modelOf, ItemView } from '../../labs/holo-ui/items.js?v=4';
+import { modelOf, ItemView } from '../../labs/holo-ui/items.js?v=5';
 import { makeFire } from '../../shared/fire/fire.js';
 import { KINDS, worn } from './kinds.js?v=1';
-import { LAB } from './rules_things.js?v=1';
+import { LAB } from './rules_things.js?v=2';
 import { many, word, list as said } from './say.js?v=1';
-import { FIRES } from './quality.js?v=10';
+import { FIRES } from './quality.js?v=11';
 import { works, coming, lying } from './batch.js?v=1';
 
 const many2 = (n) => (n ? `${n} ${n === 1 ? 'drink' : 'drinks'} of clean water` : 'The water is dripping'), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), V = new THREE.Vector3();

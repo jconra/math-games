@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { PALE, DARK, LIGHT, ROCK, HIGH, MOST, SHADE_GLSL, colours, rockNoise, rockField, paleness, shade, noiseMap } from '../../erosion/rocklook.js?v=1';
 import { PRESETS, settingsFor } from '../../erosion/presets.js';
 import { LOOK, looks, chunkArrays, morphArrays, forestCount, cellColour, rockTone, noiseOf } from '../land.js?v=7';
-import { shoreGround } from '../waterland.js?v=3';
+import { shoreGround } from '../waterland.js?v=4';
 import { loadLand } from '../../ecosystem-rt/island.js';
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8'), hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url)));

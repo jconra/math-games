@@ -2,11 +2,11 @@
 // out each one's body from its genes by the cost rules (costs.js): how much it weighs, burns, how fast it runs, how
 // far it senses. What animals DO is behaviour.js; what goes wrong with them is health.js.
 import { G, NG } from './traits.js?v=34';
-import { SPECIES, WEAPONS } from './species.js?v=36';
-import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=35';
-import * as C from './costs.js?v=35';
+import { SPECIES, WEAPONS } from './species.js?v=37';
+import { FOODS, TPD, TPY, LAND, POND, CELL, DAY_SECS, DAYX, secs } from './world.js?v=36';
+import * as C from './costs.js?v=36';
 import { founder } from './genetics.js?v=34';
-import { capsuleOf, inObstacle } from './physics.js?v=35';
+import { capsuleOf, inObstacle } from './physics.js?v=36';
 import { hash2 } from './rng.js?v=34';
 import { lengthOf, kgShare, legShare } from './real.js?v=35';
 
@@ -135,7 +135,7 @@ export const endTick = (sim, a) => a.endK * a.lifeSteps + sim.T.oldLate * TPD;
 // kind no longer fails from its first year. How far into its old age it is runs from 0 to 1 evenly, and its body fails with it)
 export const failOn = (T) => T.oldShare > 0 || T.oldFail > 0;
 export function failOf(sim, a) {
-  const T = sim.T; if (!failOn(T) || a.grow < 1) return 0;
+  const T = sim.T; if (!failOn(T) || a.grow < 1 || (a.tm !== null && a.tm.tame)) return 0;          // (one that trusts someone does not fail with age: tame.js)
   const end = endTick(sim, a), W = T.oldShare > 0 ? T.oldShare * end : T.oldFail * TPD, left = end - (sim.tick - a.born);
   return left >= W ? 0 : left <= 0 ? 1 : 1 - left / W;
 }

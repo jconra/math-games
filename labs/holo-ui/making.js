@@ -9,7 +9,7 @@
 //   make(step, R, S, { rand, last }) -> Q, just as gathering.js make gives it: lines, answers, whys, right, pic, help
 //   (a step that a recipe has no numbers for is asked at the nearest step below that it has)
 // The pictures: askpics.js's own, and the parts as small shapes of light (makepics.js).
-import { SETS, ONE, some, total, units } from './recipes.js?v=1';
+import { SETS, ONE, some, total, units } from './recipes.js?v=2';
 import { workOf } from '../../mathwood-valley/src/math/longwork.js';
 
 const T = '×', D = '÷', M = '−', SIGN = { mul: T, div: D, add: '+', sub: M };
@@ -48,7 +48,11 @@ const batch = ({ n }, R) => { const [id, per] = most(R), right = n * per, w = so
 const isMany = (R) => R.of.length > 1;
 
 export const LADDER = [
-  S('parts', 'Counting the parts', 3, 'add', [['number', 4]], () => [{}], (_, R) => { const t = total(R.of); if (!isMany(R)) { const [id, n] = R.of[0]; return { lines: [`${cap(a(name(R)))} takes one stone to shape and one to strike it with.`, 'How many stones is that?'], right: n, unit: 'stones', slips: wrongs(n), pic: kit(R), help: [{ say: 'One to shape, then one more.', sum: '1 + 1 = ?', last: true, pic: { type: 'tally', of: R.of, upto: 2, from: 1, last: true }, parts: 1 }] }; }
+  S('parts', 'Counting the parts', 3, 'add', [['number', 4]], (R) => (isMany(R) || total(R.of) < 3 ? [{}] : range(1, R.of[0][1] - 1).reverse().map((k) => ({ k }))), ({ k }, R) => { const t = total(R.of);
+    // (all of one kind, as a rope's vines are: some in the hand, how many more)
+    if (k) { const [id, n] = R.of[0], w = some(2, id).slice(2); return { lines: [`${cap(a(name(R)))} takes ${some(n, id)}. You have ${k} in your hand.`, `How many more ${w} does it take?`], right: n - k, unit: w, slips: [[n, 'That is all of them. Some are in your hand.'], [k, 'That is how many are in your hand.'], ...wrongs(n - k)], pic: kit(R, { in: k }),
+      help: [{ say: `Leave out the ${k === 1 ? 'one that is' : k + ' that are'} in your hand. Count the rest.`, sum: `${n} ${M} ${k} = ?`, last: true, pic: { type: 'tally', of: R.of, upto: n, from: k, skip: k, last: true }, parts: n - k }] }; }
+    if (!isMany(R)) { const [id, n] = R.of[0]; return { lines: [`${cap(a(name(R)))} takes one stone to shape and one to strike it with.`, 'How many stones is that?'], right: n, unit: 'stones', slips: wrongs(n), pic: kit(R), help: [{ say: 'One to shape, then one more.', sum: '1 + 1 = ?', last: true, pic: { type: 'tally', of: R.of, upto: 2, from: 1, last: true }, parts: 1 }] }; }
     return { lines: [takes(R), 'How many parts is that?'], right: t, unit: 'parts', slips: wrongs(t, R.of.length !== t ? [[R.of.length, `That is how many kinds. ${cap(some(most(R)[1], most(R)[0]))} go in.`]] : []), pic: kit(R), help: adding(R, true) }; }),
   S('left', 'What is still to go in', 7, 'sub', [], (R) => (isMany(R) && total(R.of) > 2 ? range(1, R.of.length - 1).reverse().map((k) => ({ k })) : []), ({ k }, R) => { const t = total(R.of), got = R.of.slice(0, k), n = total(got), w = and(got.map(([id, c]) => (c > 1 ? some(c, id) : ONE[id] || id))); return { lines: [`${cap(a(name(R)))} takes ${t} parts. You put the ${w} in first.`, 'How many parts are still to go in?'], right: t - n, unit: 'parts',
     slips: [[t, 'That is all of them. Some are in.'], ...(n !== t - n ? [[n, n === 1 ? 'That is the one that is in.' : 'That is how many are in.']] : []), [t - n + 1, `One too many. ${COUNT}`], [t - n - 1, `One was missed. ${COUNT}`], [t + n, 'That adds the ones that are in.'], [t - n + 2, `Two too many. ${COUNT}`]],

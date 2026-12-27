@@ -6,8 +6,8 @@
 //   shapeOf(t, heightAt)      the thing itself, for a page: { at: [x, y, z], pos, nor, idx, lines }, in metres from `at`, turned as it lies. lines: pairs of corners, few and telling
 // A STONE is one of the island's own boulders made small (rock.js shapes: the even ones slabs of level beds, the odd ones worn lumps). A STICK is a dead branch, a little crooked, thicker
 // at one end, broken at both, with the stub of a twig or two. A VINE is one long stem let fall: a loop or two over itself, its end trailing off, a few leaves left on it.
-import { shapes, noise3 } from './rock.js?v=2';
-import { SHAPES } from './loose.js?v=1';
+import { shapes, noise3 } from './rock.js?v=3';
+import { SHAPES } from './loose.js?v=2';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };

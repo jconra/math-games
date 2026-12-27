@@ -6,7 +6,7 @@ export const TAME = {
   // one feeding: so many berries, each so many kg; it wants none with its reserves above `full` (where a grazing one stops by itself)
   mouthful: 6, berry: 0.045, full: 0.985,
   // HOW LONG IT TAKES. sitting: so many feedings, one after another. days: one feeding a day counts, on so many days. size: more feedings the heavier it is
-  way: 'sitting', ways: { sitting: { feeds: 5 }, days: { days: 3 }, size: { kg: 100, feeds: 2, power: 0.35, most: 12 } },
+  way: 'sitting', ways: { sitting: { feeds: 5 }, days: { days: 3 }, size: { kg: 100, feeds: 2, power: 0.31, most: 12 } },
   // someone who runs at it (faster than `fast` m/s, within `near` metres) while it is thinking about food startles it: so much trust gone, `off` metres away, not again for `again` seconds.
   // hurt by a hunter with someone it was beginning to trust within `by` metres: so much gone. Trust does not fade by itself (`fade`, a day of the island's); a tame one stays tame
   scare: { fast: 2.6, near: 13, lose: 0.1, off: 9, again: 6 }, hurt: { by: 40, lose: 0.25 }, fade: 0,
@@ -26,4 +26,14 @@ export const TAME = {
   home: { r: 26, greet: 20, long: [5, 9] }, stay: { r: 7 },
   // its own needs come first: it goes off to drink, or to graze, below the first, until the second (shares)
   thirst: [0.4, 0.95], hunger: [0.35, 0.5],
+  // seconds it tries to turn to food before it comes all the same (a trunk may be beside it);   giving up on a place it cannot get to: with no step nearer for `after` seconds, for `rest` seconds, or till you have moved `moved` metres
+  // patient: how long it waits, looking at you, at a hand still held out with nothing in it
+  patient: 120, turns: 12, give: { after: 90, rest: 120, moved: 3 },
+  // NOBODY DIES, nor does one that trusts you. age: it never gets older than this share of its life.  low: health under which it is badly hurt (it limps, and comes to you), and from which it is well again;  left: what a hunter leaves
+  // it with where it would have killed a wild one.  mend: health back in a day on its feet (lying down twice that), and with each handful from you
+  age: 0.5, low: { hurt: 0.3, well: 0.6, left: 0.12 }, mend: { day: 0.5, handful: 0.06 },
+  // told to keep about the lab or to stay, it does not run from a hunter lighter than this share of its own weight
+  guard: 0.35,
+  // how far before its middle its mouth reaches to food on the ground or in a trough, a share of its length, where nobody has measured it for the food (measured from each kind's real model and its Eat clip); any other: `mouth`
+  mouths: { horned: 0.29, runner: 0.28, plateback: 0.26, clubtail: 0.36, duckbill: 0.3, domehead: 0.21 },
 };

@@ -5,12 +5,12 @@
 import * as THREE from 'three';
 import { CHUNK, chunkArrays, waterArrays, forestCount, looks, groundMaps, morphArrays, morphBand, heightIn, lookIn, GROUND_STEPS } from './land.js?v=7';
 import { EASE } from './clearing.js?v=2';
-import { drain } from './steps.js?v=1';
-import { topSteps, depthSteps, rippleSteps } from './waterland.js?v=3';
+import { drain } from './steps.js?v=2';
+import { topSteps, depthSteps, rippleSteps } from './waterland.js?v=4';
 import { SHADE_GLSL, ROCK } from '../erosion/rocklook.js?v=1';
-import { makeGroundLook } from './groundTex.js?v=8';
-import { makeWater } from './water.js?v=4';
-import { shoreGround, joinStreams, sinkBanks } from './waterland.js?v=3';
+import { makeGroundLook } from './groundTex.js?v=9';
+import { makeWater } from './water.js?v=5';
+import { shoreGround, joinStreams, sinkBanks } from './waterland.js?v=4';
 
 // (DINO SEA 1: the sea's floor and its swimmers take the water's colour by their own depth, in their own shaders (water.js), and the
 // surface is one sheet over them. Pieces of sea floor deeper than HIDE_UNDER are drawn only when the camera is under the water; from

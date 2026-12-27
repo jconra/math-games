@@ -4,23 +4,23 @@
 // nothing happens, so fast-forward costs only what the animals do. The same seed and settings always give the same run,
 // stepped tick by tick at 1x or skipped through at the fastest, watched or not (the tests check it).
 import { makeRng } from './rng.js?v=34';
-import { makeWorld, TPD, TPY, lightAt, heatAt, setClock } from './world.js?v=35';
-import { settingsWith } from './settings.js?v=36';
-import { tableWith, familyOf, adultMass } from './costs.js?v=35';
-import { makeTally, logColumns, logYear } from './runlog.js?v=36';
-import { SPECIES, genesOf } from './species.js?v=36';
+import { makeWorld, TPD, TPY, lightAt, heatAt, setClock } from './world.js?v=36';
+import { settingsWith } from './settings.js?v=37';
+import { tableWith, familyOf, adultMass } from './costs.js?v=36';
+import { makeTally, logColumns, logYear } from './runlog.js?v=37';
+import { SPECIES, genesOf } from './species.js?v=37';
 import { G } from './traits.js?v=34';
-import { populate, fitGenes, pack, STRIDE } from './animals.js?v=37';
-import { makeGrid, rates, stepAnimals, groundsDay, roomDay, stuckWatch, lowNow } from './behaviour.js?v=37';
-import { healthDay } from './health.js?v=37';
-import { yearly } from './lineage.js?v=36';
-import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=35';
-import { placeBreeding, breedingDay } from './breeding.js?v=36';
-import { makeSea, stepSea } from './sea.js?v=37';
+import { populate, fitGenes, pack, STRIDE } from './animals.js?v=38';
+import { makeGrid, rates, stepAnimals, groundsDay, roomDay, stuckWatch, lowNow } from './behaviour.js?v=38';
+import { healthDay } from './health.js?v=38';
+import { yearly } from './lineage.js?v=37';
+import { makeHerdWatch, watchHerds, EVERY as HERD_EVERY } from './herds.js?v=36';
+import { placeBreeding, breedingDay } from './breeding.js?v=37';
+import { makeSea, stepSea } from './sea.js?v=38';
 import { formName } from './real.js?v=35';
-import { setDownHerd, setDownNear } from './firstherd.js?v=5';
+import { setDownHerd, setDownNear } from './firstherd.js?v=6';
 import { startFence } from './fence.js?v=1';
-import { stepFolk, startFolk } from './tame.js?v=1';
+import { stepFolk, startFolk } from './tame.js?v=2';
 
 // (the charts' samples: twice a day; the plants regrow five times a day; the scent fades ten times a day: ticks, from the clock)
 const sampleEvery = () => TPD / 2, growEvery = () => TPD / 5, scentEvery = () => TPD / 10, lifeDay = () => Math.round(TPY / 20);
@@ -75,7 +75,7 @@ export function makeSim(over, { land = null } = {}) {
     // the last few things worth telling (the page shows them as they happen)
     events: [], eventN: 0,
     // (what a page has told of people, the food they offer, and the animals they have fed: tame.js; null till it does)
-    folk: null,
+    folk: null, tameAt: 0,
     // every species there has been in this run: the ones it started with, and any that split off later
     lines: [],
     // what the charts draw: one sample every SAMPLE steps
@@ -131,6 +131,8 @@ export function makeSim(over, { land = null } = {}) {
   // (on to tick `end`: only the ticks on which an animal steps or the land has a turn are worked; the rest are skipped, which
   // changes nothing, so a run is the same whether it is stepped tick by tick or skipped through)
   sim.runTo = (end) => {
+    // (animals of a saved game that are to be set down at the hour it was saved at: the run gets there first, tame.js startFolk)
+    if (sim.tameAt > 0 && end >= sim.tameAt) { const at = sim.tameAt; sim.tameAt = 0; if (sim.tick < at) sim.runTo(at); startFolk(sim, sim.S.world.tame); }
     const ge = growEvery(), se = scentEvery(), ld = lifeDay(), he = 2 * TPD, sa = sampleEvery(), cv = Math.round(TPD / 10);
     const next = (t, p, off = 0) => { const r = ((t - off) % p + p) % p; return r === 0 ? t : t + p - r; };
     while (sim.tick < end) {
@@ -159,6 +161,6 @@ export function makeSim(over, { land = null } = {}) {
   sim.log.kinds = sim.lines.map((l) => l.k); sim.log.cols = logColumns(sim.log.kinds);
   yearly(sim);   // (year 0: where every species starts)
   // (the animals that trusted someone in a saved game, found again: tame.js; asked for by nobody else)
-  if (S.world.tame) startFolk(sim, S.world.tame);
+  if (S.world.tame) { if (S.world.tameAt > 0) sim.tameAt = S.world.tameAt; else startFolk(sim, S.world.tame); }
   return sim;
 }

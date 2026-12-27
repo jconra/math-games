@@ -35,7 +35,7 @@ need no page, each with its tests:
   speaker's mouth as their turn begins; the turn lasts as long as the line and a breath. The number each clock shows in the last seconds goes by the
   spoken "three, two, one" (`COUNT` in `labs/wormhole/charge.js`: the word's moments in that recording; a new recording needs its own)
 - `start.js` the page's first script, `stage.js` what it hands to `main.js`; `slides.js` **every slide and every word on them, a plain list** (a saved game's too);
-  `deck.js` their rules (what is chosen, when the last may be left), `slidepaint.js` how they look, `risksigns.js` the safety briefing's signs in lines, `machine.js` the machine in light beside them
+  `deck.js` their rules (what is chosen, when the last may be left), `slidepaint.js` how they look, `risksigns.js` the safety briefing's signs in lines, `machine.js` the machine in light beside them (`screen.js` `standsFor`: on the line from the eye to the slide's glow, so it stands round it from every chair)
 - `guide.js` your partner showing the way, `follow.js` your partner coming with you (and standing where they are not in the middle of what
   you see: `inTheWay`), `comes.js` so that they are never left behind (held up, they look for another way with `round.js`; far behind and
   unseen, they go on from your own tracks)
@@ -86,7 +86,7 @@ picture for more than a second: the flora library's bark (about 2.7 s in), the p
   island's): two and a half seconds on end at most
 - `?you=man|woman` (who is offered first: Sam or Mara), `?math=0` and `?scare=friendly|adventure|scary` are where the choices start from
 - **How scary it is** is asked once, on the safety briefing, and kept in the save (`scare`; `main.js` `scare()` and `__game.plain().scare` say it). Friendly: it is
-  always day (`scare.js` `shownHour`: the sun swings between eight and four, and the island's own clock runs on). The other two change nothing yet
+  always day (`scare.js` `shownHour`: the sun swings between eight and four, and the island's own clock runs on). The weather goes by it too ("The weather", below); nothing hunts you by it yet
 - **The number on the last slide** is a guess between two steps (`deck.js` `far`), at the pace this machine has shown so far; the steps' shares of the whole
   are `SHARE` there
 - **A saved game** opens on the same room with a slide of its own, "Welcome back": Continue, or New game. Its island is made meanwhile; as soon as it is, the white
@@ -106,7 +106,9 @@ partner, the same way: two presses and both are picked. Before they have come in
   changed are `rules.js` `who`**
 - `pick.js` the picking itself; `pickpaint.js` its page on the screen
 - `closeup.js` where the view stands for someone, worked out for any window's shape: the whole screen and their face in the picture, nobody before either, other people's backs out of the middle of it (held upright: those in the way are not drawn); and the way there
-- `chairs.js` how each chair is got up from
+- `tagplaces.js` where each name goes: over its person, or moved aside with a thin line down to them where it would lie on another name, on the screen, on a face or across
+  somebody who has none (who could be taken for them)
+- `chairs.js` how each chair is got up from; up from it you turn to the two who speak, and look at whoever says something till your first step
 
 and with a page: `picking.js` the view, the keys, the mouse, the thumb; `table.js` the people, made right after the first picture, before anything else of the game (all seven
 are there about six seconds after it, and the rest of the game is made some five seconds later than if it went first), and handed to the game as they are; `pictures.js` everyone's photograph, shown until they are there; `rising.js` you, and later your partner,
@@ -134,7 +136,9 @@ trunk goes up the beam and the stump stays. With the math off you hold the key w
 let go and the blows done stay done.
 
 - **What a thing gives is by its own size**, never by the answer nor by whether the math is on
-- **A stone axe cuts only thin trees** (`rules.js` `cuts`); at a thicker one the sign says "Needs a better axe"
+- **A stone axe cuts only thin trees** (`rules.js` `cuts`); at a thicker one the sign says "Needs a better axe". An iron axe cuts any tree, in half the swings
+- **A boulder takes a pick** (`rules.js` `splits`), swung as one: over the shoulder and down, the point into the stone (`labs/holo-ui/swing.js` `WAYS`). It gives big stones and a few small ones. With no pick
+  the sign says what one takes ("Needs a pick: 2 stones, 1 stick, 2 vines")
 - **Walk off and it is let go of**, at any moment before the last blow, and you can walk while the tree is still falling. A tree begun keeps its cut and its count, on another day too (`begun` in the save). A question put away is the same one when you come back; one answered is
   not asked again for that thing
 - **A full pack**: what fits goes up, the rest lies where it fell with a sign over it. "Full" shows before you begin if nothing would fit
@@ -146,6 +150,9 @@ let go and the blows done stay done.
   first three landing places) has no sign
 - **What is still lying when the page is shut** is there as logs or stones by the stump when it is opened again: the island keeps the stump, not
   the trunk
+- **Your partner's lines** are recordings, by a short name (`sounds.js` `LINES`): `say('look out', { at })` plays one from their mouth, never over
+  another, and answers null when it cannot. They are fetched two at a time once you are out, danger's first. What goes on (rain, a wheel, a fire) is
+  kept with `keep(id, name, { at, k, values })` every frame and goes when nobody asks for it any more; a crank and a wheel take a `speed`
 - **Sounds** are the Sound Lab's, each on the frame its action shows (`sounds.js` `SOUNDS`, its table's own distances): the crack is cut as the
   tree lands, the ring's as the key is let go
 
@@ -170,6 +177,37 @@ has been pushed open (`main.js` `crafting`, one block), as the planning is. Ever
 - Its five sounds are asked for by name and passed over till the Sound Lab has them (`sounds.js`). Its dials are `loose` and `looseGlint` in `quality.js`
 
 `__game.craft` in the console: `start()`, `close()`, `K` (the lab's own handle), `danger()`.
+
+### What else is made by hand
+
+An axe, a pick, a spear and a rope, all down on one knee: the page "Make" beside "Carrying" shows each with its parts, and C with the pack shut makes the last one again or the first that can be made. The
+tools are the game's maker's own models (`labs/holo-ui/histools.js`); how each is held is `held.js`, how each looks as a wire in a slot `goodslook.js`.
+
+## Digging ore
+
+There are places on the island where iron, copper and sulfur are dug (`labs/dino/README.md`, "Where ore is dug"): iron a few minutes' walk from wherever the lab came down, copper further, sulfur further still.
+With a pick the sign says "Dig iron". The question, the walk to the end of the seam that is being worked, the pick's blow and your partner are `gather.js`'s, as at a boulder; `ore.js` has what a blow does to
+the rock, the lumps that fall out of the seam (`hop.js`) and go up the beam once they lie, and the places you have come near, which are on the map from then on. What does not fit stays as a heap.
+
+- A stone pick gives 4 lumps a time, an iron one 8 in half the swings (`rules_ore.js`); a place holds 400 (`labs/dino/ore.js` `HOLDS`). All stand-ins
+- The seam is eaten back a little each time and never grows again; the island keeps it (`isle.saved().ore`)
+- Something else that digs (a machine) calls `isle.dig(id, n)` and throws its own lumps
+
+`__game.systems.of.ore` in the console: `sites()`, `found`.
+## Animals that trust you
+
+A plant eater is fed from your hand till it trusts you; then it is yours for good. The rules are the simulation's and the island's (`labs/dino/README.md`, "Taming"); every number of the game's own
+part is in `rules_tame.js`, most of them stand-ins. It is one of the systems (`systems.js`, `G.of.tame`); `S` below is `tame.js`'s own handle, given to the others.
+
+- `tame.js` feeding: the sign ("Offer berries"), the walk to where a hand can reach, the hand, the question for each handful (`labs/dino/feedsum.js`, by `gather.ask`; never the same kind twice
+  running), how many more handfuls, the moment it is yours, its name; "Come" and "Stay" at the one you stand by, with up to two more signs under it (keys F and G: `S.seconds`); the small sign over
+  each; one left far behind catches up while nobody sees (never into or out of a yard you are not in)
+- `tamepage.js` "Animals" in the pack's row of tabs: each as a wire figure of its own model, its numbers, what it is told (`S.acts`), a new name
+- `mount.js` the saddles and riding. `steps()` is where it goes, plain sums with tests: its own walk, 0.85 of its own top speed, never where it could not walk, stopped by trunks, walls and fences, and finding its own way round them (`RIDE.looks`). You
+  sit on the saddle as its body is posed for that very picture
+- `beastpack.js` what it carries: the crates' own board (`crates.js` `S.crate.guest(c)`) with its pack in it, and packs or logs on its back (`LOAD.looks`: at its sides, or one big one on top)
+
+`?tame=horned,duckbill` in the address: the nearest grown one of each kind is yours from the start, beside you. `__game.systems.of.tame` in the console.
 
 ## What you carry: the calls
 
@@ -223,15 +261,19 @@ very place it left. None of it is asked for till you are out of the door (`main.
 
 - `base.js` planning: opening and shutting, the pointer, what the panel says (the panel, the lines of light and the snapping are the Hologram UI Lab's, `labs/holo-ui/plan.js`, handed a "book"), taking down
 - `above.js` the view from above, how the jungle makes way for it (`RULES.plan.look`), the marks left in light for each trunk, the blue grid on the real ground
-- `plans.js` the plan itself: runs of posts, what they take, what can stand, the gate every ring has, what a load of wood builds, and all of it as plain data for the save (`plan` in it). `pens.js`: what
-  a set of fences shuts in, and the way through them
-- `build.js` on foot: the sign (Build, Hold to build, "A piece takes 2 logs", "A tree is in the way", Open, Shut), the card or the ring, the logs over to the line, one piece after another. It is one of `gather.more`: whoever
-  else has something to use in the world hands gather.js the same six calls. `through.js`: your partner through a gate by themselves
-- `fencesum.js` the fence's question, by how far the child has got (`RULES.plan.ladder`), `fencepics.js` its two pictures. The step at the trees is only read; nothing is recorded in the shared levels
+- `plans.js` the plan itself: runs of posts, what they take, what can stand, the gate every ring has, what a load builds, and all of it as plain data for the save (`plan` in it). `TIERS` there is what a fence
+  can be made of (a wall of pointed logs, one of big stones; the costs are `rules_things.js` `FENCES`): a tier more is a line there, a look in `labs/dino/fence.js` `LOOKS` and `fencework.js`, and one in
+  `labs/holo-ui/plan.js` `LOOK_OF`. What stands can be made of the next one where it stands (`P.better`). `pens.js`: what a set of fences shuts in, and the way through them
+- `build.js` on foot: the sign (Build, Hold to build, "46 more logs to finish it", "A tree is in the way", Open, Shut), the card or the ring, the logs over to the line, one piece after another. It is one of `gather.more`:
+  whoever else has something to use in the world hands gather.js the same six calls. `through.js`: your partner through a gate by themselves. `gates.js`: a gate never shuts through anybody, it waits
+- `fencesum.js` the fence's question, by how far the child has got (`RULES.plan.ladder`): always about what is still to be built and with what you carry, none asked twice; `fencepics.js` its two pictures. The step at the trees is only read; nothing is recorded in the shared levels
+
+A gate is two pieces wide (a Triceratops walks through); a ring gets one where the ground is free on both sides, and says so in the plan where there is no such place. An old save's gates of one piece stay.
+Nobody sees over a wall of logs, and so neither does the view behind you: `behind.js` `pastFence` keeps it on your side, and lifts it over your head when your back is to the wall.
 
 The fence in the world is the island's own (`isle.fence`, `labs/dino/README.md`). What it costs: `fenceFine`, `fenceFull` and `planMarks` in `quality.js`.
 
-Its nine sounds are the Sound Lab's (`sounds.js`, the two lines under "planning and building a fence"): the plan opening and shutting, a post marked, the ring closing (all round you), a post set, a rail laid,
+A log and a big stone have sounds of their own as they land (`'log set'`, `'stone laid'`; the post's until those are there). Its nine sounds are the Sound Lab's (`sounds.js`, the two lines under "planning and building a fence"): the plan opening and shutting, a post marked, the ring closing (all round you), a post set, a rail laid,
 a piece taken down, the gate opening and shutting (from where it happens). A gate turned round in the middle of its swing still knocks at the first swing's moment: not mended.
 
 ## The base: buildings, crates, stations
@@ -258,8 +300,38 @@ sills, posts or stones that reach down to the slope (`labs/dino/built.js` `isle.
 6. `b.data` is yours, plain and small: it is in the save (`S.saved()` when it changed). `b.to(x, y, z)` a place of its own in the world, `b.turn` quarter turns, `b.obj` the model.
 7. It makes things: rows in `RECIPES` with `at: 'mine'`, then `makes: 'mine', by: 'hand'` (you put the blows in) or `by: 'time'`, `spot: [x, y, z]` where the thing is made, and `use: (b) => S.page.open(b)`. The page, the question, the stores are done.
 8. Things over as light: `S.fly(S.spend(of, [b.x, b.z]), () => b.to(0, 1, 0), { done })`. What comes out: `S.give(id, n, [[x, y, z]], [b.x, b.z])`: up your beam, else a crate, else the ground.
-9. Power: `S.powered(b)`: has it what its `uses` asks for (the power board's say, `power.js`; without that system `?power=5` for trying). `makes` in the row counts by itself.
+9. Power: `S.powered(b)`: has it what its `uses` asks for (the power board's say, `power.js`; without that system `?power=5` for trying). `makes` in the row counts by itself (power.js: "Power", below).
 10. To look at it: `?at=out&quick&built=crank:4:21,crate:0:21:1` stands there from the start (right, out, quarter turns; `crank*` still light), `&give=wood:9`, `&math=0`. `S.all('crank')` are all that stand.
+
+## Power: what the base makes and uses
+`src/power.js` is one budget for the whole base (`powersum.js`: whole numbers, 1 = 100 watts) and `powerboard.js` the board it is switched at, at the console under the control room's window. No wires.
+- **Something that needs power** asks `G.of.power?.on(id)` each frame, or when it is about to do something. Its number is its row's `uses` in `rules_things.js` `BUILDINGS` (or `LAB`), never its own
+- **A building with `uses`** is on the board by itself from the moment it stands, by its own id: ask `G.of.power?.on(b.id)`. The lab's own go by their names: `on('lamps')`, `on('fabricator')`, `on('message')`, `on('home')`, `on('fence')`, `on('radio')`
+- **Something that is no building**: `G.of.power?.uses({ id, name, uses, look, at })`, and `uses(id, null)` when it is gone (`look`: the name of its figure in light; `at`: where its switch is heard)
+- **To light up or go dark on the very frame**: `G.of.power?.listen((id, on, why) => {})`; why: `switch`, `short` (too little: the last one switched on goes first, one at a time), `back`
+- **Another thing that makes power**: `G.of.power?.makes({ id, kind, name, makes, note })`, told again whenever that changes; `note` is what its row says while it makes nothing ("Dark: no sun")
+- **A few whole sections of one thing** (the electric fence): one `uses` a section, each its own id, and they drop out one after another by themselves
+- **Not joined yet, or the page is older**: the `?.` gives undefined, that is: no power. `left()`, `made()`, `used()`, `short(id)` are numbers; `want(id, true)` switches as the board does and is refused when it does not fit
+- **What makes it**: `crank.js` (wound by hand, `winding.js`), `wheels.js` (in a river: where it can stand is `riverspot.js`), `panels.js` (while the sun is up). The numbers of their own are `rules_power.js`
+- **For trying**: `?power=5` puts a battery of 5 on the board; `__game.systems.of.power` is all of it
+## The radio desk and the way home
+
+`home.js` is one system (a line in `systems.js`); every number is in `rules_home.js`, every word in `letters.js`, both stand-ins till the game's maker says.
+
+- `homeplain.js` what is worked out without a page: how far the story has come (`stepOf`), what the desk's page offers (`contentOf`), the herd, the tallest tree, the slides at home. `homesum.js` its questions.
+- `homepage.js` the page and the slides over the desk; `homelight.js` the crack, the flying words, the ball of light, what was sliced away drawn in light, the skin one walks through; `face.js` who speaks from home.
+- `homejobs.js` the five things home asks for, out on the island; `homegifts.js` what comes back and stands by the lab; `homeroom.js` home itself.
+- The lab runs small by `lab.crack(k)` (`labs/wormhole/lab.js`): its coils lit as far as `k`, never the flash. Home is the same lab, `lab.setAfter(false)`, and back again.
+- For other systems: `G.of.home.S` (its save: `name` is the lab's own name, once it has one), `G.of.home.power.made()`. It asks softly for `G.of.power` (`made`, `on('radio')`, `want('message')`).
+- To look at it: `?power=26` (what the base makes) with `?home=desk`, `sent` (a message sent yesterday), `job:2` (two answers sent), `free` (all five) or `open` (the way open).
+
+## The weather
+
+`weather.js` is one system (`G.of.weather`); when it rains is in `rules_weather.js`, by the game's own number and the day, so the same game has the same weather again. Friendly: a cloud now and then. Adventure: showers
+now and then, and a rainy night once in a few. Scary: those showers, and a thunderstorm most nights, gathering at dusk and over by dawn. How often, and the hours, are stand-ins.
+- `storm(secs)` a thunderstorm now, for that long; `now`, `kind`, `wet`; `onBolt(fn)`; `lamp(name, { x, y, z, reach, colour } | null)` for a lamp the rain is seen falling in; `at(day, hour)` what is planned
+- What is heard: rain, rain on the roof when you are under it, wind, and thunder as long after its flash as it is far off. The animals and the island's own air are quieter in the rain (`sounds.hush`)
+- In the address: `?weather=clear|cloudy|rain|storm` holds it there, `?wseed=5` another game's weather. Saved: the game's number, the storm that was asked for, how wet things are
 
 ## In the address
 
@@ -269,7 +341,7 @@ page itself, for films), `?at=follow|window|dark|door|out` (nothing is saved, un
 `?look=B|C` the slides in another look; `?scare=friendly|adventure|scary`. `window.__start` in the console: `next()`, `back()`, `pick(k)`, `done`, `took` (when each step came, ms).
 `?new` begins again. For trying: `?give=wood:4,berries:20` you have those besides; `?take=wood:4,stone:3,berries:24` those come up the beam from
 the ground in front of you once you are out; `?food=20`, `?drink=30`; `?math=0` a ring to hold in place of the questions (kept in the save).
-`?plan=-7:11,-8:24,8:24,7:11` a fence is planned already: posts in metres right of the lab's middle and out from it toward the door's side; `,c` at the end closes the ring, `;` begins another line. `?above=sunk|light|plain`
+`?plan=-7:11,-8:24,8:24,7:11` a fence is planned already: posts in metres right of the lab's middle and out from it toward the door's side; `,c` at the end closes the ring, `;` begins another line. `?stones=fitted|slabs|blocks` how the stones of a stone wall lie. `?above=sunk|light|plain`
 another way for the jungle to look from above.
 `?built=bench:4:21,crate:0:21:1` stands by the lab from the start (`bench*`: still light), `?power=5` that much power is free.
 `?make=A|B|C` the first axe made on the screen, with your hands, out of the air; `?made=A|B|C` what it is made of (two stones for a sharp stone and then a handle; a stone and a stick; a stone, a stick and two
@@ -319,4 +391,5 @@ tower, `rules_things.js` `alarm`, while it has power), `true` everyone near you,
 
 ## Not made yet
 
+Anything made but the first axe, anything built but a fence of logs or stones, animals that do more about people than look up at them.
 Animals that do more about people than look up at them.

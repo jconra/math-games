@@ -3,57 +3,66 @@
 // stands there as light, and build.js puts the wood into it. main.js asks for this file once you are out, never before.
 //   const B = await makeBase({ ... })     B.step(dt) -> true: this frame was planning, nothing else is to be stepped     B.draw(renderer)  after everything else
 //   B.open, B.toggle(), B.plans, B.plan (the screen), B.above, B.build, B.plain() for the save
-import { makePlan, SHADE } from '../../labs/holo-ui/plan.js?v=8';
-import { Panel, HU } from '../../labs/holo-ui/holo.js?v=4';
+import { makePlan, SHADE } from '../../labs/holo-ui/plan.js?v=9';
+import { Panel, HU, LIGHT } from '../../labs/holo-ui/holo.js?v=5';
 import { drawFrame, INK } from '../../labs/holo-ui/frame.js?v=1';
-import { write, widthOf } from '../../labs/holo-ui/type.js?v=2';
-import { makeOver } from '../../labs/holo-ui/over.js?v=4';
+import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
+import { makeOver } from '../../labs/holo-ui/over.js?v=5';
 import { count, bestTool, long } from '../../labs/holo-ui/logic.js?v=7';
 import * as THREE from 'three';
 import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
 import { levelHere } from '../../mathwood-valley/src/levels/model.js';
-import { RULES } from './rules.js?v=8';
-import { makePlans } from './plans.js?v=1';
-import { makeAbove } from './above.js?v=4';
-import { makeBuild } from './build.js?v=5';
-import { hides } from './fencesum.js?v=4';
-import { tooThick } from './reach.js?v=8';
+import { RULES } from './rules.js?v=9';
+import { makePlans, TIERS, tierOf, eachOf, handy } from './plans.js?v=2';
+import { makeAbove } from './above.js?v=5';
+import { makeBuild } from './build.js?v=6';
+import { hides, nameOf } from './fencesum.js?v=5';
+import { tooThick } from './reach.js?v=9';
 import { ghost } from './light.js?v=3';
 
-const DRAG = { mouse: 5, touch: 11 }, TAP = 600, WAIT = 4, TAGS = 5, GATES = 4, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), metres = (v) => v.toFixed(1) + ' m', frame = () => new Promise((r) => requestAnimationFrame(r));
+const DRAG = { mouse: 5, touch: 11 }, TAP = 600, WAIT = 4, TAGS = 5, GATES = 5, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), metres = (v) => v.toFixed(1) + ' m', frame = () => new Promise((r) => requestAnimationFrame(r));
 export async function makeBase(o) {
   const { scene, camera, renderer, canvas, input, carry, gather, signs, sounds, view, me, partner, name, isle, lab, may, indoors, player, saved = () => {}, had = null, given = null, look = null } = o;
   const plans = makePlans({ fence: isle.fence, lab: { x: lab.x, z: lab.z, r: lab.r, door: [lab.x + lab.out[0] * 17, lab.z + lab.out[1] * 17] }, near: () => [me.pos.x, me.pos.z], saved: had });
-  const above = makeAbove({ scene, camera, isle: () => isle, look: look || RULES.plan.look, lab, home: () => [me.pos.x, me.pos.z] }), hud = new THREE.Scene(), wood = () => count(carry.inv, 'wood'); let W = 0, H = 0, on = false, want = 0, tool = null, hot = null, need = plans.need(), secret = new Set(), blocked = '', touched = false;
+  const above = makeAbove({ scene, camera, isle: () => isle, look: look || RULES.plan.look, lab, home: () => [me.pos.x, me.pos.z] }), hud = new THREE.Scene(), have = (id) => handy(id, (q) => count(carry.inv, q)); let W = 0, H = 0, on = false, want = 0, tool = null, hot = null, need = plans.need(), secret = new Set(), blocked = '', touched = false;
   const heard = (n, at) => sounds.play(n, at ? { at } : {});
   // (how far the child has got: the step they are on at the trees, read and never moved: mathwood-valley's levels)
   const grade = () => { try { const id = levelHere(player, 'island-tree'); return PLACE_OF.tree.levels.find((l) => l.id === id)?.grade ?? 0; } catch (_) { return 0; } };
 
   // ── whose lines these are, and what the panel says of them (labs/holo-ui/plan.js: a book) ──
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  // (what there is too little of for all of it: [[id, how many more], ...])
+  const short = () => Object.entries(need.left.of).map(([id, n]) => [id, n - have(id)]).filter((q) => q[1] > 0);
   function sayOf() {
-    if (tool === 'gate') return (input.touch ? 'Tap' : 'Click') + ' where the gate goes'; if (tool === 'down') return (input.touch ? 'Tap' : 'Click') + ' the side to take down'; const click = input.touch ? 'Tap' : 'Click', bad = blockers(), no = bad.filter((b) => b.no), trees = bad.filter((b) => b.kind === 'tree').length, stones = bad.length - trees;
+    const click = input.touch ? 'Tap' : 'Click'; if (tool === 'gate') return click + ' where the gate goes'; if (tool === 'down') return click + ' the side to take down'; if (tool === 'better') return click + ' a side for stone'; const bad = blockers(), no = bad.filter((b) => b.no), trees = bad.filter((b) => b.kind === 'tree').length, stones = bad.length - trees;
+    if (plans.said === 'small') return 'Small gate: no big animals'; if (plans.said === 'none') return 'Make it bigger, for a gate';
     if (no.length) return no[0].kind === 'tree' ? (no[0].wood ? 'Too thick: move the post' : "Can't cut it: move the post") : 'Too big: move the post'; if (bad.length) return [trees && plural(trees, 'tree', 'trees'), stones && plural(stones, 'boulder', 'boulders')].filter(Boolean).join(', ') + ' in the way';
-    if (need.barred.length) { const w = need.barred[0].why[0]; return w === 'water' ? 'Too deep for a post' : w === 'cliff' ? 'Too steep for a fence' : 'No fence can stand there'; }
-    if (!plans.any) return click + ' where a post goes'; if (plans.now) return plans.now.points.length < 2 ? 'Now the next post' : plans.now.points.length > 2 && plans.cursor?.first ? click + ' to close the ring' : 'Next post, or Done'; if (!need.left.pieces) return 'All of it is built'; const less = need.left.logs - wood(); return secret.has('logs') ? 'Bring wood to it to build' : less > 0 ? plural(less, 'more log', 'more logs') + ' to gather' : 'You have all it takes';
+    if (need.barred.length) { const w = need.barred[0].why[0]; return w === 'water' ? 'Too deep for a post' : w === 'cliff' ? 'Too steep for a fence' : w === 'building' ? 'A building is in the way' : 'No fence can stand there'; }
+    if (!plans.any) return click + ' where a post goes'; if (plans.now) return plans.now.points.length < 2 ? 'Now the next post' : plans.now.points.length > 2 && plans.cursor?.first ? click + ' to close the ring' : 'Next post, or Done'; if (!need.left.pieces) return 'All of it is built'; const [m] = short(); return secret.has('logs') ? `Bring ${nameOf(Object.keys(need.left.of)[0])} to it to build` : m ? `${plural(m[1], 'more ' + nameOf(m[0], 1), 'more ' + nameOf(m[0]))} to gather` : 'You have all it takes';
   }
   const book = {
     get closed() { return false; }, get points() { return plans.now ? plans.now.points : []; }, get need() { return need; },
-    point(p) { if (tool) { plans.point(null); const t = p && plans.at(p, tool === 'gate' ? (q) => !q.built && !q.gate : (q) => q.built); hot = t ? { run: t.run, ns: tool === 'gate' ? [t.piece.n] : plans.side(t.run, t.piece.n).filter((n) => t.run.pieces[n].built) } : null; return; } hot = null; plans.point(p, input.touch); },
+    point(p) { if (tool) { plans.point(null); const t = p && plans.at(p, tool === 'gate' ? (q) => !q.built && !q.gate : tool === 'better' ? can : (q) => q.built); hot = t ? { run: t.run, ns: tool === 'gate' ? plans.gateAt(t.run, t.piece.n, p)?.ns || [] : plans.side(t.run, t.piece.n).filter((n) => tool === 'down' ? t.run.pieces[n].built : can(t.run.pieces[n])) } : null; return; } hot = null; plans.point(p, input.touch); },
     click(p, touch) {
-      if (tool === 'gate') { const t = plans.at(p, (q) => !q.built && !q.gate); if (t && plans.gate(t.run, t.piece.n)) { heard('post marked'); tool = null; hot = null; saved(); } return; }
+      if (tool === 'gate') { const t = plans.at(p, (q) => !q.built && !q.gate); if (t && plans.gate(t.run, t.piece.n, p)) { heard('post marked'); tool = null; hot = null; saved(); } return; }
+      if (tool === 'better') { const t = plans.at(p, can); if (t && plans.better(t.run, t.piece.n, BEST).length) { heard('post marked'); hot = null; if (!some(can)) tool = null; } saved(); return; }
       if (tool === 'down') { const t = plans.at(p, (q) => q.built); if (t) takeDown(t); return; }
       const did = plans.click(p, { touch }); if (did === 'ring') heard('ring closes'); else if (did === 'post') heard('post marked'); if (did) saved();
     },
-    press(id) { if (id === 'gate' || id === 'down') { tool = tool === id ? null : id; hot = null; plans.point(null); } else { tool = hot = null; if (id === 'undo') plans.undo(); else if (id === 'clear') plans.clear(); saved(); } },
-    light() { need = plans.need(); secret = gather.math ? hides(plans.runs, grade()) : new Set(); if (on) mark(); return plans.light(SHADE, hot); },
-    face(tall) {
-      const left = need.left, less = left.logs > wood(), some = need.built.pieces > 0, rows = [['Posts', secret.has('posts') ? '?' : left.posts, null], ['Rails', left.rails, null], ['Logs', secret.has('logs') ? '?' : left.logs, wood(), less && !secret.has('logs')]]; if (some) rows.unshift(['Built', metres(plans.all().filter((p) => p.built).reduce((s, p) => s + long([p.a, p.b]), 0)), null]);
-      const B = [['snap', 'Snap'], ['undo', 'Undo', plans.canUndo ? '' : 'off'], ['clear', 'Clear', plans.canClear ? '' : 'off'], ['gate', 'Gate', tool === 'gate' ? 'on' : need.left.pieces ? '' : 'off']]; if (some) B.push(['down', 'Take down', tool === 'down' ? 'on' : '']); B.push(['done', 'Done']); return { title: 'Wood fence', long: secret.has('length') ? '? m' : metres(need.length), heads: ['need', 'have'], rows, say: sayOf(), buttons: B, across: 3 };
+    press(id) { if (id.startsWith('tier:')) { tool = hot = null; plans.choose(id.slice(5)); saved(); } else if (id === 'gate' || id === 'down' || id === 'better') { tool = tool === id ? null : id; hot = null; plans.point(null); } else { tool = hot = null; if (id === 'undo') plans.undo(); else if (id === 'clear') plans.clear(); saved(); } },
+    light() { need = plans.need(); secret = gather.math ? hides(plans.runs, grade(), have('wood')) : new Set(); if (on) mark(); return plans.light(SHADE, hot); },
+    // THE PANEL'S OWN LIST: rows of [name, need, have, short], buttons of [id, word, 'off' | 'on' | '']. What the fence is made of comes first; whoever adds something of their own puts it in here
+    face() {
+      const left = need.left.of, ids = Object.keys(left), stands = need.built.pieces > 0, each = eachOf(plans.made), rows = []; if (stands) rows.push(['Built', metres(need.built.length), null]); rows.push(['Each 2 m', each.n, null]);
+      for (const id of ids.length ? ids : [each.id]) { const n = left[id] || 0, hide = secret.has('logs'); rows.push([capital(nameOf(id)), hide ? '?' : n, have(id), n > have(id) && !hide]); }
+      const B = [...TIERS.map((t) => ['tier:' + t.look, t.word, plans.made === t.look ? 'on' : '']), ['gate', 'Gate', tool === 'gate' ? 'on' : need.left.pieces ? '' : 'off'], ['snap', 'Snap'], ['undo', 'Undo', plans.canUndo ? '' : 'off'], ['clear', 'Clear', plans.canClear ? '' : 'off']]; if (stands) B.push(['down', 'Take down', tool === 'down' ? 'on' : '']); if (some(can)) B.push(['better', 'To stone', tool === 'better' ? 'on' : '']); B.push(['done', 'Done']);
+      return { title: tierOf(plans.made).title, long: secret.has('length') ? '? m' : metres(need.length), heads: ['need', 'have'], rows, say: sayOf(), buttons: B, across: 3 };
     },
   };
+  // (what stands and could be made of something better: labs/dino/fence.js LOOKS tier, in TIERS' order)
+  const BEST = TIERS[TIERS.length - 1].look, can = (q) => q.built && q.look !== BEST && q.look !== 'rails' && !q.to, some = (f) => plans.runs.some((R) => R.pieces.some(f)), capital = (t) => t[0].toUpperCase() + t.slice(1);
   await frame();          // (made a part at a time: you are walking out of the door meanwhile)
-  let hung = null, second = null; const A = { scene, hud, get touch() { return input.touch; }, go() { shut(); } }, plan = makePlan(A, { heightAt: (x, z) => isle.heightAt(x, z), grid: above.grid, have: (id) => count(carry.inv, id), most: 2600, tags: 28, rings: 160, book: {
+  let hung = null, second = null; const A = { scene, hud, get touch() { return input.touch; }, go() { shut(); } }, plan = makePlan(A, { heightAt: (x, z) => isle.heightAt(x, z), grid: above.grid, have, most: 2600, tags: 28, rings: 160, book: {
     // ── THE PANEL'S SECOND PAGE, "Build" (placing.js, hung in by stations.js once it is there): while it is open the pointer, the panel and what is said are its; the fences drawn stay to be seen ──
     get closed() { return book.closed; }, get points() { return second ? [] : book.points; }, get need() { return need; }, point(p, s) { (second || book).point(p, s ?? input.touch); }, click(p, t, s) { (second || book).click(p, t, s); }, face: (tall) => book.face(tall),
     press(id) { if (!id.startsWith('tab:')) { (second || book).press(id); return; } if (second) second.leave(); tool = hot = null; plans.point(null); second = hung && id === 'tab:build' ? hung : null; if (second) second.enter(); else blocked = '-'; heard('post marked'); },
@@ -62,33 +71,37 @@ export async function makeBase(o) {
 
   // ── what is in the way ── each marked where it stands, and said: this tree, this boulder, and whether you can clear it
   function blockers() {
-    const ids = new Set(need.barred.flatMap((p) => p.ids || [])), out = []; if (!ids.size) return out; const axe = bestTool(carry.inv, 'axe') || 'axe', look = (q, kind) => { if (!ids.has(q.id) || out.some((b) => b.id === q.id)) return; const no = kind === 'tree' ? !q.wood || tooThick({ kind: 'tree', r: q.r }, axe) : q.size != null && (q.size < RULES.stone.least || q.size > RULES.stone.most); out.push({ id: q.id, kind, no, x: q.x, z: q.z, wood: q.wood !== false }); };
+    const ids = new Set(need.barred.flatMap((p) => p.ids || [])), out = []; if (!ids.size) return out; const axe = bestTool(carry.inv, 'axe') || 'axe', look = (q, kind) => { if (!ids.has(q.id) || out.some((b) => b.id === q.id)) return; const no = kind === 'tree' ? !q.wood || tooThick({ kind: 'tree', r: q.r }, axe) : q.site || (q.size != null && (q.size < RULES.stone.least || q.size > RULES.stone.most)); out.push({ id: q.id, kind, no, x: q.x, z: q.z, wood: q.wood !== false }); };
     for (const p of need.barred) { if (!(p.ids || []).some((id) => !out.some((b) => b.id === id))) continue; const N = isle.near((p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2, 6); for (const t of N.trunks) look(t, 'tree'); for (const t of N.fallen) look({ ...t, wood: true, r: 0 }, 'tree'); for (const b of N.boulders) look(b, 'boulder'); }
     return out;
   }
   const tags = Array.from({ length: TAGS + GATES }, () => { const T = { text: '', at: null }; T.P = new Panel({ w: 170, h: 26, depth: false, order: 36, draw: (g, P) => { drawFrame(g, 0, 0, P.w, P.h, { cut: [8, 0, 8, 0], inner: 0, grid: 0, line: 1.1, film: 0.72 }); write(g, T.text, P.w / 2, 18, 11, { align: 'center', colour: '#ffffff' }); } }); T.P.speed = 6; above.group.add(T.P.group); return T; });
+  // THE LAB'S OWN PLACE from above: a ring of light at the foot of its wall, broken at its door, and the word there. Its roof hides both, and a fence that ends at its wall seemed to end on the roof
+  const foot = new THREE.Mesh(new THREE.RingGeometry(lab.r + 0.06, lab.r + 0.3, 120, 1, 0, Math.PI * 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { uK: above.U.uK, uDoor: { value: new THREE.Vector2(...lab.out) } }, ...LIGHT, depthTest: false, vertexShader: 'varying vec2 vD; void main() { vD = normalize( position.xz ); gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }', fragmentShader: 'uniform float uK; uniform vec2 uDoor; varying vec2 vD; void main() { float d = dot( vD, uDoor ); if ( d > 0.9925 ) discard; float k = uK * mix( 0.42, 1.0, step( 0.9885, d ) ); gl_FragColor = vec4( vec3( 0.55, 0.86, 1.0 ) * k, k * 0.6 ); }' })); foot.position.set(lab.x, lab.y + 0.12, lab.z); foot.renderOrder = 11; foot.visible = false; above.group.add(foot);
+  const doorAt = [lab.x + lab.out[0] * (lab.r + 0.6), lab.z + lab.out[1] * (lab.r + 0.6)]; { const T = tags[TAGS + GATES - 1]; T.text = 'Door'; T.at = doorAt; T.P.size(58, 26); }
   function mark() {
     // (a gate from above is a line like the rest: it says what it is)
-    { const L = plans.all().filter((p) => p.gate && !p.off).slice(0, GATES); for (let i = 0; i < GATES; i++) { const T = tags[TAGS + i], p = L[i]; T.at = p ? [(p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2] : null; T.text ||= 'Gate'; if (T.P.w !== 58) T.P.size(58, 26); } }
+    { const L = plans.all().filter((p) => p.gate && !p.off).slice(0, GATES - 1); for (let i = 0; i < GATES - 1; i++) { const T = tags[TAGS + i], p = L[i]; T.at = p ? [(p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2] : null; T.text ||= 'Gate'; if (T.P.w !== 58) T.P.size(58, 26); } }
     const L = blockers(), key = L.map((b) => b.id + (b.no ? '!' : '')).join(); if (key === blocked) return; blocked = key; above.bar(L); const [cx, cz] = [above.S.x, above.S.z], near = L.sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz));
     tags.slice(0, TAGS).forEach((T, i) => { const b = near[i]; T.at = b ? [b.x, b.z] : null; if (!b) return; const t = b.kind === 'tree' ? (!b.wood ? 'Cannot be cut' : b.no ? 'Too thick for your axe' : 'Tree in the way') : b.no ? 'Too big to split' : 'Boulder in the way'; if (t !== T.text) { T.text = t; T.P.size(widthOf(t, 11) + 30, 26); T.P.dirty = true; } });
   }
 
-  // ── taking down ── a built side, its logs back up the beam; what does not fit lies there
+  // ── taking down ── a built side, its logs (or its stones) back up the beam; what does not fit lies there
   function takeDown(t) {
-    const { logs, pieces, at } = plans.down(t.run, t.piece.n); if (!pieces.length) return; hot = null; if (!plans.runs.some((R) => R.pieces.some((p) => p.built))) tool = null; const back = Math.floor(logs * RULES.plan.back), y = (x, z) => isle.heightAt(x, z) + 0.6, spots = at.map(([x, z]) => [x, y(x, z), z]); pieces.forEach((n, i) => later(i * 0.09, () => heard('piece down', new THREE.Vector3(...spots[i]))));
-    if (back) { const { left } = carry.take('wood', back, spots, { spread: [1.4, 0.4, 1.4], secs: Math.min(3, 0.4 + back * 0.16) }); if (left) { const m = at[at.length >> 1]; carry.ground.put('wood', left, m[0], m[1]); } } saved();
+    const { back, pieces, at } = plans.down(t.run, t.piece.n); if (!pieces.length) return; hot = null; if (!some((p) => p.built)) tool = null; const y = (x, z) => isle.heightAt(x, z) + 0.6, spots = at.map(([x, z]) => [x, y(x, z), z]); pieces.forEach((n, i) => later(i * 0.09, () => heard('piece down', new THREE.Vector3(...spots[i]))));
+    for (const id in back) { const n = Math.floor(back[id] * RULES.plan.back); if (!n) continue; const { left } = carry.take(id, n, spots, { spread: [1.4, 0.4, 1.4], secs: Math.min(3, 0.4 + n * 0.16) }); if (left) { const m = at[at.length >> 1]; carry.ground.put(id, left, m[0], m[1]); } } saved();
   }
   const soon = []; const later = (s, f) => soon.push([s, f]);
 
   // ── up and down ──
-  let still = 0, readied = false; function firstFence() { readied = true; const [x, z] = [lab.x + lab.out[0] * 20, lab.z + lab.out[1] * 20], id = isle.fence.lay({ points: [[x, z], [x + 2, z]] }); if (id) isle.fence.forget(id); }
+  let still = 0, readied = false, folding = 0;          // (folding: what you carry folds away as the eye rises, for its board hung in the air for as long as you planned)
+  function firstFence() { readied = true; const [x, z] = [lab.x + lab.out[0] * 20, lab.z + lab.out[1] * 20], id = isle.fence.lay({ points: [[x, z], [x + 2, z]] }); if (id) isle.fence.forget(id); }
   const buttons = (v) => { for (const id of ['eyes', 'bag']) { const b = document.getElementById(id); if (b) b.style.display = v ? '' : 'none'; } };
   function begin() {
-    want = 0; on = true; touched = false; gather.letGo(); gather.sign = null; carry.show(false); carry.map?.show(false); input.enabled = false; isle.pause(true); plans.look(); blocked = '-'; tool = hot = null; buttons(false); document.getElementById('help')?.classList.remove('on');
+    want = 0; on = true; touched = false; folding = 1.2; gather.letGo(); gather.sign = null; carry.show(false); carry.map?.show(false); input.enabled = false; isle.pause(true); plans.look(); blocked = '-'; tool = hot = null; buttons(false); document.getElementById('help')?.classList.remove('on');
     const inside = indoors(camera.position) || indoors(me.pos), d = lab.out, out = inside ? [lab.x + d[0] * 15.5, lab.y + 2.6, lab.z + d[1] * 15.5] : null; fit(true); above.go(true, { yaw: view.yaw, out }); plan.show(true); heard('plan opens');
   }
-  function shut() { if (!on) return; on = false; tool = hot = null; second?.leave(); second = null; plans.leave(); plan.show(false); above.bar([]); for (const T of tags) T.at = null; above.go(false); ptr.clear(); canvas.style.cursor = ''; heard('plan shuts'); saved(); }
+  function shut() { if (!on) return; on = false; tool = hot = null; second?.leave(); second = null; plans.leave(); plan.show(false); above.bar([]); for (const T of tags) if (T.text !== 'Door') T.at = null; above.go(false); ptr.clear(); canvas.style.cursor = ''; heard('plan shuts'); saved(); }
   function landed() { input.enabled = true; buttons(true); isle.pause(document.hidden); plan.build(); }
   document.addEventListener('visibilitychange', () => { if (on || above.k > 0) isle.pause(true); });          // (the page's own listener, before this one, lets the island go on when you come back to it)
   function fit(force = false) { if (!force && W === carry.A.W && H === carry.A.H && touched === input.touch) return; W = carry.A.W; H = carry.A.H; touched = input.touch; plan.layout(W, H, 0); { const P = plan.panel, k = W < 700 ? 1 : Math.min(1, (H - 20) / (P.h + 12)); P.group.scale.setScalar(k); if (k < 1) P.group.position.set(W / 2 - (125 + 14) * k - 8, 0, 0); } hung?.lay(W, H, plan); above.size(W, H, W < 700 ? ((second ? second.page.h + 28 : plan.panel.h) + 46) / 2 / H : 0); }
@@ -116,8 +129,15 @@ export async function makeBase(o) {
   addEventListener('keydown', (e) => { if (!on || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Shift') { plan.shift = true; was = ''; return; } if (e.repeat) return; if (e.code === 'KeyP' || e.code === 'Escape') { shut(); e.preventDefault(); e.stopImmediatePropagation(); } else if (e.code === 'Tab') e.preventDefault(); });
   addEventListener('keyup', (e) => { if (e.key === 'Shift') { plan.shift = false; was = ''; } }); addEventListener('blur', () => { plan.shift = false; ptr.clear(); });
 
+  // (words over one another: the ones that matter most stay, each next one goes up or down the picture till it is clear, as far as three lines; a length with no room at all is left out)
+  const put0 = [], C0 = new THREE.Vector3(), UP0 = new THREE.Vector3(); function apart(list, px) {
+    put0.length = 0; UP0.set(0, 1, 0).applyQuaternion(camera.quaternion); for (const P of list) {
+      const g = P.group; if (!g.visible) continue; C0.copy(g.position).project(camera); const x = C0.x * W / 2, y = C0.y * H / 2, w = (P.w || 60) / 2 + 3, h = (P.h || 26) / 2 + 2, hits = (dy) => put0.some((q) => Math.abs(q[0] - x) < q[2] + w && Math.abs(q[1] - y - dy) < q[3] + h), dy = [0, 30, -30, 60, -60, 90].find((d) => !hits(d)); if (dy === undefined) { g.visible = false; continue; } if (dy) g.position.addScaledVector(UP0, dy * g.scale.x); put0.push([x, y + dy, w, h]);
+    }
+  }
+
   // ── on foot ── and how it is all told each frame
-  const build = makeBuild({ ...o, plans, grade, redraw: () => plan.build(), floor: (x, z) => isle.heightAt(x, z) }); gather.more.push(build); carry.A.tabs.push(['tab:plan', 'Plan']); carry.A.go = (t) => { if (t === 'plan') B.toggle(); };
+  const build = makeBuild({ ...o, plans, grade, name, redraw: () => plan.build(), floor: (x, z) => isle.heightAt(x, z) }); gather.more.push(build); carry.A.tabs.push(['tab:plan', 'Plan']); carry.A.go = (t) => { if (t === 'plan') B.toggle(); };
   const you = makeOver(above.group, 'You', { whole: true }), head = new THREE.Vector3(), at = new THREE.Vector3(); let t = 0;
   const B = {
     plans, plan, above, build, book, get open() { return on; }, get up() { return on || above.k > 0; }, get tool() { return tool; }, get need() { return need; }, plain: () => plans.plain(), hud,
@@ -131,12 +151,13 @@ export async function makeBase(o) {
       t += dt; HU.uTime.value += dt; fit(); if (!above.step(dt)) { landed(); return true; } head.set(me.pos.x, me.drawnY + 1.5, me.pos.z); view.body = clamp((camera.position.distanceTo(head) - 0.4) / 0.25, 0, 1); ghost(me.c, view.body);
       // (the fence's own drawing, made ready the first time you stand up here with all of it still: the first piece you build then comes with no hitch)
       if (on && above.k === 1 && (still += dt) > 0.4 && !readied) firstFence();
-      if (on) hover(); plan.wires.material.uniforms.uK.value = 0.9 + 0.35 * above.k; plan.wires.material.depthTest = above.k < 0.6; plan.update(dt, camera, H); const px = 2 * Math.tan(camera.fov * Math.PI / 360) / H; for (const T of tags) { T.P.show(!!T.at && on); if (T.P.group.visible && T.at) { const g = T.P.group; g.position.set(T.at[0], isle.heightAt(...T.at) + 1.6, T.at[1]); const s = px * camera.position.distanceTo(g.position); g.quaternion.copy(camera.quaternion); g.scale.setScalar(s); g.position.addScaledVector(at.set(0, 1, 0).applyQuaternion(camera.quaternion), (T.text === 'Gate' ? -30 : 40) * s); } T.P.update(dt); }
+      if (on) hover(); plan.wires.material.uniforms.uK.value = 0.9 + 0.35 * above.k; plan.wires.material.depthTest = above.k < 0.6; plan.update(dt, camera, H); const px = 2 * Math.tan(camera.fov * Math.PI / 360) / H; for (const T of tags) { T.P.show(!!T.at && on); if (T.P.group.visible && T.at) { const g = T.P.group; g.position.set(T.at[0], isle.heightAt(...T.at) + 1.6, T.at[1]); const s = px * camera.position.distanceTo(g.position); g.quaternion.copy(camera.quaternion); g.scale.setScalar(s); g.position.addScaledVector(at.set(0, 1, 0).applyQuaternion(camera.quaternion), (T.text === 'Gate' ? -30 : T.text === 'Door' ? 0 : 40) * s); } T.P.update(dt); } foot.visible = above.k > 0.3;
       const show = on && above.k > 0.6; you.update(dt, camera, H, { at: at.set(me.pos.x, me.drawnY + 2, me.pos.z), on: show, close: true }); signs.over.update(dt, camera, H, { at: at.set(partner.pos.x, partner.drawnY + 2, partner.pos.z), on: show, close: true });
       // (two names over one another: yours goes above your partner's)
       if (show) { const a = you.label.group, b = signs.over.label.group, s = a.scale.x, d = at.copy(a.position).sub(b.position); if (d.length() < 74 * s && signs.over.label.group.visible) a.position.addScaledVector(head.set(0, 1, 0).applyQuaternion(camera.quaternion), 31 * s); }
+      if (on) apart([signs.over.label, you.label, ...tags.slice(TAGS).reverse().map((T) => T.P), ...tags.slice(0, TAGS).map((T) => T.P), ...plan.tags.map((T) => T.P)], px);
       signs.prompt.panel.show(false); signs.prompt.panel.update(dt);
-      carry.map?.M.update(dt, camera, view.yaw + Math.PI, false, renderer.getPixelRatio()); carry.beam.update(dt, camera); sounds.update(camera); return true;
+      carry.map?.M.update(dt, camera, view.yaw + Math.PI, false, renderer.getPixelRatio()); if (folding > 0 && (folding -= dt) > 0) carry.own.update(dt, camera); carry.beam.update(dt, camera); sounds.update(camera); return true;
     },
     hang(o) { hung = o; }, draw(R) { if (!plan.panel.group.visible && !pages().some((P) => P.group.visible)) return; const auto = R.autoClear; R.autoClear = false; R.clearDepth(); R.render(hud, carry.hudCam); R.autoClear = auto; },
     // (made ready where nobody sees it: its programs, and the first of each drawing)

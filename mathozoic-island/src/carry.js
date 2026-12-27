@@ -23,24 +23,25 @@ import * as THREE from 'three';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { store, add, count, fits, toolsIn, paceOf, ITEMS } from '../../labs/holo-ui/logic.js?v=7';
-import { makeInventory, ownWrist } from '../../labs/holo-ui/inventory.js?v=7';
-import { makeBeam, fitHud, film } from '../../labs/holo-ui/beam.js?v=7';
-import { makeHungry } from '../../labs/holo-ui/hungry.js?v=4';
-import { figureOf, toolMesh } from '../../labs/holo-ui/figure.js?v=2';
-import { solidMaterial } from '../../labs/holo-ui/items.js?v=4';
-import { Grip } from '../../labs/holo-ui/grip.js?v=3';
-import { Panel } from '../../labs/holo-ui/holo.js?v=4';
-import { write, widthOf } from '../../labs/holo-ui/type.js?v=2';
-import { RULES } from './rules.js?v=8';
+import { makeInventory, ownWrist } from '../../labs/holo-ui/inventory.js?v=8';
+import { makeBeam, fitHud, film } from '../../labs/holo-ui/beam.js?v=8';
+import { makeHungry } from '../../labs/holo-ui/hungry.js?v=5';
+import { figureOf, toolMesh } from '../../labs/holo-ui/figure.js?v=3';
+import { solidMaterial } from '../../labs/holo-ui/items.js?v=5';
+import { Grip } from '../../labs/holo-ui/grip.js?v=4';
+import { Panel } from '../../labs/holo-ui/holo.js?v=5';
+import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
+import { RULES } from './rules.js?v=9';
 import { makeNeeds, slowed, gait } from './needs.js?v=1';
-import { makeGround } from './ground.js?v=3';
+import { makeGround } from './ground.js?v=4';
 import { makeShade } from './light.js?v=3';
 // (picking up and making: the sticks and vines are things of the pack, and the axe looks as it is made, from before the pack is opened: parts.js, made.js)
-import './made.js?v=1';
+import './made.js?v=2';
 
 // how each kind goes up: metres round each place it lifts from, how long n of them take, and how big its lights are
 export const GOES = {
   wood: { spread: [0.24, 0.16, 0.24], secs: (n) => 0.35 + 0.42 * n, size: 0.62 }, stone: { spread: [0.3, 0.2, 0.3], secs: (n) => 0.4 + 0.3 * n, size: 0.4 },
+  rock: { spread: [0.4, 0.3, 0.4], secs: (n) => 0.5 + 0.5 * n, size: 0.6 }, ore: { spread: [0.22, 0.12, 0.22], secs: (n) => 0.4 + 0.3 * n, size: 0.36 }, copperore: { spread: [0.22, 0.12, 0.22], secs: (n) => 0.4 + 0.3 * n, size: 0.36 }, sulfur: { spread: [0.22, 0.12, 0.22], secs: (n) => 0.4 + 0.25 * n, size: 0.32 },
   berries: { spread: [0.6, 0.45, 0.6], secs: (n) => 0.9 + 0.045 * n }, other: { spread: [0.3, 0.2, 0.3], secs: (n) => 0.4 + 0.25 * n, size: 0.4 },
 };
 const MOST = 4.5;                                   // (no taking lasts longer, seconds)

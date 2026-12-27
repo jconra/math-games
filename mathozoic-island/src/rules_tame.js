@@ -1,0 +1,54 @@
+// YOUR ANIMALS, IN THE GAME: every number of tame.js and what goes with it (tamepage.js, mount.js, pack.js), plain data. What the animal itself does about people is the simulation's
+// (labs/ecosystem-rt/tamerules.js). All of it is a STAND-IN till the game's maker says, but for what is marked as his.
+export const TAME = {
+  // how long it takes till one trusts you: by its size, a small one 3 handfuls, a Triceratops 8
+  way: 'size',
+  // how near its mouth the sign comes up (metres): for berries, for one of yours, and for why it will not eat just now
+  near: { feed: 8, yours: 3.6, why: 4.5 },
+  // how far from its nose you stop to hold the berries out: while it does not know you, and when it trusts you
+  stand: [3.4, 1.7],
+  // seconds: the ring with the math off; from a mouthful to the question, and to the next handful; how long you walk up to it at most
+  ring: 1.2, ask: 0.9, next: 1.0, walk: 9,
+  // the moment it trusts you, seconds: in all, and when its nose is at you
+  moment: 5.8, nose: [0.5, 4.4],
+  // the pat: seconds till your hand goes to its nose, and for one slow stroke down and up; where its nose comes to (metres before you, to your right, and up)
+  pat: { from: 1.4, secs: 1.5, nose: [0.47, 0.17, 1.1] },
+  // one of yours that is hungry or hurt can be fed again: under these its second sign says so
+  hungry: { food: 65, health: 90, low: 35, says: 'page' },          // (says: how a hungry one tells you: 'page', on its page and by the sign at it; 'word', "hungry" over it in the world too. ?hungry=word)
+  // names ready to be tapped (the first one free is offered by itself), and the most letters in one
+  names: ['Clover', 'Pebble', 'Juniper', 'Biscuit', 'Thunder', 'Fern', 'Acorn', 'Bramble', 'Maple', 'Boulder', 'Pickle', 'Tumble', 'Sunny', 'Moss', 'Nugget', 'Willow', 'Rocky', 'Hazel', 'Copper', 'Dusty'], longest: 12,
+  // the marker over one of yours: from so far off its name goes and only the tick is left (over.js has that), and dim nearer than this
+  marker: { dim: 7, most: 6, together: [14, 0.16] },          // (together: farther off than this, and nearer to another's direction than this (radians): one marker for both)
+  // going with you: farther behind than this, and out of your sight for so many seconds, it has caught up when you look again (as your partner does); where: so far behind you
+  behind: { far: 55, secs: 12, at: [16, 26] },
+};
+// WHERE A SADDLE SITS, by the model it is drawn with: `at` how far along it from the tail's tip to the nose (0..1), `bone` the bone it goes with, `size` how much bigger than for a pony; `big`: the
+// long-necks' own. Not here: no saddle goes on it (a Stegosaurus has its plates, an Ouranosaurus its sail)
+export const SEATS = {
+  Triceratops: { at: 0.56, bone: 'chest' }, Ankylosaurus: { at: 0.6, bone: 'chest' }, Parasaurolophus: { at: 0.64, bone: 'chest' }, Corythosaurus: { at: 0.7, bone: 'chest' }, Edmontosaurus: { at: 0.64, bone: 'chest' },
+  Gallimimus: { at: 0.68, bone: 'pelvis' }, Pachycephalosaurus: { at: 0.6, bone: 'pelvis' }, Brachiosaurus: { at: 0.62, bone: 'chest', big: true }, Diplodocus: { at: 0.6, bone: 'chest', big: true },
+};
+// where its packs hang, by the model: [how far along it, the bone, how wide what stands up along its back is (of its length)]; behind the saddle where there is one
+export const PACKS = {
+  Triceratops: [0.4, 'pelvis'], Stegosaurus: [0.52, 'pelvis', 0.045], Ankylosaurus: [0.45, 'pelvis'], Parasaurolophus: [0.52, 'pelvis'], Corythosaurus: [0.58, 'pelvis'], Edmontosaurus: [0.5, 'pelvis'], Ouranosaurus: [0.6, 'pelvis', 0.04],
+  Gallimimus: [0.58, 'pelvis'], Pachycephalosaurus: [0.48, 'pelvis'], Brachiosaurus: [0.48, 'pelvis'], Diplodocus: [0.48, 'pelvis'], other: [0.5, 'pelvis'],
+};
+export const RIDE = {
+  // it carries you once it is this heavy (kg), and not badly hurt
+  least: 250,
+  // seconds: up into the saddle, and down; how near you stand to do it
+  up: 1.1, down: 0.9,
+  // how it goes: its own walk, and run flat out this share of its own top speed; how quickly it gets there and stops (m/s each second; bigger ones slower: divided by the cube root of its tonnes)
+  run: 0.85, gain: 3, stop: 5, turn: 1.5,
+  // how far before it it looks for a way round a trunk: metres, and so many more for each metre a second
+  looks: [1.5, 1.3],
+  // your eyes behind it: so many metres farther back for each metre of it, and over
+  back: [2.4, 0.42], tilt: 0.36,          // (and how far down they look from there as you get on, radians)
+  // through your own eyes: how far down you look to begin with, radians: astride, and in a long-neck's seat
+  eyes: [-0.3, -0.08],
+  // how you sit: how far forward (radians), so much more at a run; and how your body gives: for each metre its back lifts, at most so much, and the spring of your waist
+  give: { sits: 0.1, runs: 0.12, lean: 1.6, most: 0.12, spring: 90, damp: 11 },
+};
+// WHAT IT CARRIES, pounds, by its weight: so much for each of its kg, put to a round number (a Triceratops 400 lb); the least it is worth asking, and the most
+export const LOAD = { looks: 'sides' /* or 'top': one big one across its back. ?load=top */, per: 0.075, round: 50, least: 50, most: 1500, slots: 12, near: 3.4 };
+export const loadOf = (kg) => { const lb = Math.min(LOAD.most, Math.round(kg * LOAD.per / LOAD.round) * LOAD.round); return lb < LOAD.least ? 0 : lb; };
