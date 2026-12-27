@@ -4,7 +4,7 @@
 //   put(b)         { id, x, z, turn, w, d, tall, round } stands from now on -> true          take(id)   it is gone, and the plants come back
 //   can(b)         could it stand there: { ok, why: [...], ids } (footprint.js); by the time it is built also `animal`: one is in the way (beast(b))
 //   seat(b)        { y, low } the height it sits level at, and how far the ground falls away under it          list()   all of them       get(id)
-import { canStand, bars, solids, seatOf, touches, plain, read } from './footprint.js?v=1';
+import { canStand, bars, solids, seatOf, touches, plain, read } from './footprint.js?v=2';
 
 export function makeBuilt({ L, saved = null, clearing = null, near, heightAt, waterDepthAt, post, plants = () => null, besides = () => [] }) {
   const B = new Map(), told = new Map(); let running = false; if (Array.isArray(saved)) for (const q of saved) { const b = read(q); if (b) B.set(b.id, b); }

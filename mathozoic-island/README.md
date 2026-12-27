@@ -168,6 +168,9 @@ you and the thing you work on, never over your head and hands, at every station 
 - **Sounds** are the Sound Lab's, each on the frame its action shows (`sounds.js` `SOUNDS`, its table's own distances): the crack is cut as the
   tree lands, the ring's as the key is let go. The slides have a few of their own (`STAGE.sounds`: made by `start.js` straight after the first picture, never
   before it; `main.js` goes on with the same ones)
+- **Sounds that go on** (`sounds.keep(id, name, { at, k, values: { speed } })`, asked for each frame): a canoe's bottom on the bank and the water along it, a torch, a campfire, the turret's motor, a hanging bridge. `speed`, 0 to 1, is how fast the thing
+  goes at that moment (the flame's flutter, the motor's pitch), so the sound follows the picture and stops with it. A name the lab has no patch for yet is passed over in silence, in `play` and in `keep`
+- **A sound with its weight inside it** is asked for that much earlier: the turret's push 0.19 s before its rings (`turret.js` `DRAWS`), a big animal lying down 0.32 s before its body is on the ground. What is underfoot is `surfaceOf` (`feet.js`): `boards: 'hanging'` is a bridge that gives under you
 
 `__game.gather` in the console: `job` (what you are at), `near` and `sign`, `felled` (what is down and not yet taken), `math` (true, false),
 `stands(thing)` where you would stand for it, `letGo()`.
@@ -258,7 +261,8 @@ part is in `rules_tame.js`, most of them stand-ins. It is one of the systems (`s
 - `tread.js` when an animal's feet come down, from the clip it is drawn in, at any speed: the one you ride and a baby at your heels are heard by it. Plain sums with tests
 - `mount.js` the saddles and riding. `steps()` is where it goes, plain sums with tests: its own walk, 0.85 of its own top speed, never where it could not walk, stopped by trunks, walls and fences, and finding its own way round them (`RIDE.looks`). You
   sit on the saddle as its body is posed for that very picture. The view (`RIDE.back`, `lift`, `tilt`) stands higher than behind you on foot, so that over its hips you see yourself from the waist up; it stays at its side
-  while you climb, and comes round behind as you sit down
+  while you climb, and comes round behind as you sit down. On a tall one it stands as high as your own head (the last of `lift`). A long-neck's saddle stands on an arch that is not in the middle of its model
+  (`SADDLES` `arch`): the arch goes over the backbone, by its width over the back (`girth`), and `SEATS` says where along the back all four of its feet are on the skin
 - `getup.js` getting on and off, plain arithmetic: to its side by the saddle, hands on it, a foot up, the leg over behind; a tall one by a rope ladder let down for it. `planUp()`, `poseUp()`, `ladderOf()`; `tests/getup.test.mjs`.
 - `beastpack.js` what it carries: the crates' own board (`crates.js` `S.crate.guest(c)`) with its pack in it, and packs or logs on its back (`LOAD.looks`: at its sides, or one big one on top)
 
@@ -273,6 +277,7 @@ A meat eater is won over by meat or fish, in place of berries. What it does is t
 - **On Adventure and Scary** it must be asleep first: sleeping darts (`weapons.js`; so many by its weight, `labs/dino/darts.js`), each of which makes it slower, till with the last it lies down by itself (out of the water first).
   It sleeps two minutes. E beside its nose lays the meat there; it smells it, waits till you have stepped back, gets up, eats, looks at you and goes its way. From then on this one never has you in mind, and takes its next
   meals awake: a small one (up to `HUNTER.byHand` kilos) from your hand, as a plant eater its berries (`tame.js`), a big one from the ground before you. So many meals by its weight (raptor 3, the biggest 6), and it is yours.
+  It is that from the last bite, whatever you do then: with the sum put away, or walked off from, or gone before it had eaten, you are told so where you are, and it comes to you (`tame.js` `alone()`, up to `HUNTER.joins` metres).
 - **On Friendly** no dart does anything, and any hunter takes meat or fish from you as it is.
 - **Yours** it has a name, a card, food and water like the others, eats of the meat in the trough (`trough.js`: up to twelve pieces, beside the berries), and hunts nobody of yours. By night it goes to meet what comes to
   the wall, as near as the wall lets it, and roars, and they run. The big ones carry the maker's saddle (`SEATS`); a raptor is too light to be ridden (`RIDE.least`), and a Spinosaurus has its sail where you would sit.
@@ -482,6 +487,27 @@ P is forgotten. `holds` is `true` while there must be no view from above at all 
 - **Is it light?** is `sunOf(isle)` (`powersum.js`; `isle.sunHour`), never `isle.hour`: in a friendly game it is always day while the clock runs on
 - **For trying**: `?power=5` puts a battery of 5 on the board; `__game.systems.of.power` is all of it
 
+## The canoe
+
+The way over water too deep to wade, for one who has no big animal yet: `src/canoe.js` (the act, a line in `systems.js`), `canoesum.js` (every sum of it, no three.js: `tests/canoe.test.mjs`), `canoelook.js` (what is seen), `rules_canoe.js` (its numbers). The model is
+his own, 4.9 m long here (`assets/built/canoe.glb`); the paddles are made in code.
+
+- **It is a building that moves**: `BUILDINGS.canoe`, placed in the plan at a marked bank (`finds`: its stern on the land, its bow in water deep enough, and on a piece of water worth it: no puddles, `wide`), built, saved and taken down as every other. While you are out in it
+  its footprint is taken out (`isle.build`), and what is saved is the nearest bank it could lie at, with you beside it (`C.ashore`, asked by main's save): a page shut out on the lake opens there. `b.turn` may be any part of a quarter turn: nothing else in the table is.
+- **The act** (`gather.more`: `before`, `mate`): `go` (you walk to beside the back bench) → `shove` (both hands on the rim, as far as `shove()` says) → `in` (`stepIn`: a leg, the other, sit) → `on` → `out` → `wait` (your partner too) → `haul` (pulled up). E at a bank gets out; `stepOut` says where.
+- **It goes by its strokes**: `strokes(p, dt, want)` is one paddler's paddle (three a side, `outer` side in a turn), `force()` what the pulls do, `goes()` one step on the water (the bed, the banks, trees through `hits`, the river, the sea's edge). Two paddlers have a time of their own each.
+- **Hands**: `paddleOf(p)` is the paddle's place from the middle of its bench; both people's hands are closed on it after everybody is drawn (`labs/holo-ui/grip.js` `reach`), your partner's by `mategrip.js` (the hand crank uses the same).
+- **No lake in it**: `lid()` under the rim writes only depth, before the water is drawn. Any hull that floats can use it.
+- `ways.deck` is wrapped: who sits in it stands on its floor, not on the lake's bed. Nothing in the water harms you (`danger.js` asks `C.on`, `C.aboard`), nobody works while aboard (`orders.js`).
+- **The ground holds it softly** (`goes`): an end may ride up a bank, never its middle; wedged at both ends, each stroke that does not push further up works it a little looser (`strain`), so it cannot jam (the test tries). In a turn at a bank whoever paddles pushes off from it.
+- **Your partner** waits on the bank till you sit, comes along the shallower side, never deeper than `mateDeep`, and stays ashore where there is no such way; out again where the front bench lies deep, you pull it up with them in it first.
+- **Sounds** each on its frame: `wetted` (dips, lifts, knocks), `treads`, `grounds`, `hums`, `shove`. What the first stroke draws is made ready while you walk to it (`ready`).
+- **Aboard, your partner is the canoe's**: `foremost` puts it before every other part in `gather.more` while they are in it, so neither the lookout nor a fire calls them off the bench. `main.js` lets them come to their bench through your view (`roundus.js` `freeView` keeps them out of it everywhere else).
+- **Nothing is dropped out there** (`keepsPack`): it would sink to where nobody can wade, so the pack keeps it and says so. A steep bank says to go along it (`noBank`).
+- A partner left on the bank comes after you as ever, but is put down only on dry land (`follow.js` `leap`'s `dry`): your tracks run over the lake.
+- The dial `canoeWake` (`quality.js`): the lines behind it; the rings of the paddles stay.
+- To look at it: `?at=out&quick&give=wood:10,rope:2&built=bench:4:21`, or from the console `S.place('canoe', x, z, turn)` at one of `canoesum.js` `finds()`; `__game.systems.of.canoe.trip` is the trip you are on.
+
 ## What keeps the night off the base
 `defence.js` is one system (`G.of.defence`); its numbers are `rules_defence.js`, what each costs is `rules_things.js`. All of it works before anybody has power only as far as the fire goes.
 - `campfire.js` stones, logs, a stick with food over it, where your partner sits; `lights.js` the floodlight and the sensor tower; `wire.js` the wire on a piece of fence that stands, its sum `wiresum.js`;
@@ -596,6 +622,18 @@ Animals that do more about people than look up at them.
 - The question about them (`aimsum.js` `doses`) is asked once for each animal as you first take aim at it awake: how many darts, by its weight (only a meat eater; at a plant eater a dart is not let go). Till then its weight stands over it, afterwards the number; with the math off the number, and "3 of 8" once some are in. One that needs a single dart is no question
 - For other systems, `G.of.weapons`: `thrust({ x, y, z }, on)` a stab with both hands at one spot (a fish), never at an animal, on Friendly too; `aiming`; `charge` `{ left, most }` of the gauss gun or null, `fill()`; `darts` true with darts in what you hold; `stop()`; `ball.job` somebody stands at a ballista
 - To look at it: `?at=out&quick&give=spear:1,bow:1,arrow:20&scare=adventure&built=ballista:4:20`; `&aimkind=above` holds one kind of question (`count`, `marks`, `steps`, `tens`, `left`, `reach`, `above`, `clicks`, `charge`, `cm`, `part`, `table`, `between`)
+## Old bones, and armour made of them
+
+One system, `armour.js` (a line in `systems.js`); every number is in `rules_armour.js`, stand-ins till the game's maker says.
+- `oldbones.js` skeletons long dead, half sunk, moss at their edges, single bones around each. Where they lie is a list made by rule, never by hand: `node mathozoic-island/tools/bone_sites.mjs` (two or three within a few minutes' walk of each landing place,
+  in the clear, 1.5 m over the sea, off the paths of the lab). Loaded only when you come near one. The single bones are picked up by `loose.js` like stones; what is taken is in the save
+- Helmet, chest plate, bracers, kilt are goods like any others (`rules_things.js`: `use: 'wear'`), made at the bench. **What you wear stays in its slot**: it weighs what it weighs, and anything no longer with you is no longer worn. `G.of.armour`: `on` a Set of ids, `wear(id)` on or off, `takes(who)` what is left of a blow (1 with nothing on)
+- `armourfit.js` puts his plates on a crew kit body, any of the five and any head: `const D = dressing(c, await loadArmour())`, `D.readying(list)` a generator that gets it ready a slice at a time, `D.wear(list)`, `D.step(dt)` each frame while the kilt is on.
+  Plates stay stiff: each goes with one bone; the kilt's eight hang from their upper edge, are pushed by the thighs, and lie along a thigh that is lifted (sitting, riding). The cloth under a plate is drawn in, a lab coat's skirt is tucked up behind the belt, the hair goes while the helmet is on. Numbers for the fit: `FIT`, `HANG`
+- What the pack says beside "Wearing" comes from one place, the page's `A.wearing()`: `carry.js` says field clothes or lab coat, `armour.js` puts its own over it while something is on
+- `assets/armour/*.glb` his models, made smaller, not changed; `inside.json` how much room each has inside
+- To look at it: `?at=out&quick&give=bonehelmet:1,bonechest:1,bonebracers:1,bonekilt:1`, then I and Wear; `?give=bone:22,rope:6&built=bench:4:21` to make it
+
 ## Your partner, asked for help
 
 O anywhere, E beside them, by thumb a tap on them or on the marker over them (always there on a touch screen, outside; hurt and near, the tap helps them up): a small sheet of light with what can be asked. They answer aloud and go, with their own hands, until told otherwise; the marker says what they are at.

@@ -204,13 +204,13 @@ void fenceSet() {
   float far = distance(fPiece.xy, fEye.xz), born = abs(fPiece.z), k = fPiece.z >= 0.0 ? clamp((fClock - born - fPiece.w) / 0.3, 0.0, 1.0) : 1.0 - clamp((fClock - born - 0.35 * max(0.0, 1.1 - fPiece.w)) / 0.28, 0.0, 1.0), cord = fKind.x == ${CORD}.0 ? 1.0 : 0.0;
   float swap = smoothstep(fBand.x, fBand.y, far), gone = fNear > 0.5 ? swap : 1.0 - swap; fAt = position; vFW = position;
   fAt.y += (1.0 - cord) * (1.0 - k * k) * ${DROP} + fSeat.x * smoothstep(fSeats[0].x, fSeats[0].y, far) + fSeat.y * smoothstep(fSeats[1].x, fSeats[1].y, far) + fSeat.z * smoothstep(fSeats[2].x, fSeats[2].y, far);
-  // (struck: every log knocks and rings by itself, most at its top, and comes to rest; leant on: pressed over slowly, held trembling, and let go. Stones do not move; a rope goes with its logs)
+  // (struck: every log knocks and rings by itself, to and fro and from side to side (that is what is seen of it from straight in front), most at its top, and comes to rest; leant on: pressed over slowly, held trembling, and let go. Stones do not move; a rope goes with its logs)
   if (fStruck > 0.5 && fKind.x != ${STONE}.0) {
     float mine = cord > 0.5 ? 0.5 : fract(fPiece.w * 37.7 + dot(fPiece.xy, vec2(0.31, 0.17))), high = max(0.0, fUv.z) / 2.3, give = (fKind.x == ${IRON}.0 ? 0.35 : 1.0) * high * sqrt(high);
     for (int i = 0; i < ${HITS}; i++) {
       vec4 h = fHit[i], p = fPush[i]; float t = fClock - h.z - (p.z > 0.0 ? 0.0 : 0.05 * mine), s = 0.0; if (h.w <= 0.0 || t < 0.0 || t > p.z + 1.5) continue;
       if (p.z > 0.0) s = t < p.z ? smoothstep(0.0, p.z * 0.52, t) * (0.94 + 0.06 * mine + 0.03 * sin(t * 31.0 + mine * 6.0)) : exp(-4.5 * (t - p.z)) * cos((t - p.z) * (17.0 + 5.0 * mine)); else s = sin(t * (44.0 + 15.0 * mine)) * exp(-4.4 * t) * (0.65 + 0.7 * mine);
-      s *= h.w * give * (p.w < 0.0 ? 1.0 - step(0.05, distance(fPiece.xy, h.xy)) : 1.0 - smoothstep(0.3 * p.w, p.w, distance(position.xz, h.xy))); fAt.xz += p.xy * s; fAt.y -= s * s * 0.5 / max(fUv.z, 0.6);
+      float hard = h.w * give * (p.w < 0.0 ? 1.0 - step(0.05, distance(fPiece.xy, h.xy)) : 1.0 - smoothstep(0.3 * p.w, p.w, distance(position.xz, h.xy))); if (p.z <= 0.0) fAt.xz += vec2(-p.y, p.x) * (1.0 - cord) * hard * (mine > 0.5 ? 0.8 : -0.8) * sin(t * (36.0 + 17.0 * fract(mine * 7.3))) * exp(-4.4 * t); s *= hard; fAt.xz += p.xy * s; fAt.y -= s * s * 0.5 / max(fUv.z, 0.6);
     }
   }
   vFU = fUv; vFK = fKind; vFA = pow(fA.rgb, vec3(2.2)); vFB = pow(fB.rgb, vec3(2.2)); vFG = vec2(gone, k);

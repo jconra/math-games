@@ -13,7 +13,7 @@ export const corners = (b, grow = 0) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map
 // how far (X, Z) is from the footprint's side: under 0 inside it
 export function apart(b, X, Z) { const [x, z] = toOwn(b, X, Z), dx = Math.abs(x) - b.w / 2, dz = Math.abs(z) - b.d / 2; return dx > 0 || dz > 0 ? Math.hypot(Math.max(0, dx), Math.max(0, dz)) : Math.max(dx, dz); }
 // (quarter turns: two footprints are two boxes along the same lines)
-const box = (b) => { const t = b.turn % 2 ? [b.d, b.w] : [b.w, b.d]; return [b.x - t[0] / 2, b.z - t[1] / 2, b.x + t[0] / 2, b.z + t[1] / 2]; };
+const box = (b) => { if (!Number.isInteger(b.turn || 0)) { const c = corners(b), X = c.map((p) => p[0]), Z = c.map((p) => p[1]); return [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)]; } /* (one that was left lying at any angle: the canoe) */ const t = b.turn % 2 ? [b.d, b.w] : [b.w, b.d]; return [b.x - t[0] / 2, b.z - t[1] / 2, b.x + t[0] / 2, b.z + t[1] / 2]; };
 export function overlap(a, b, gap = 0) { const A = box(a), B = box(b); return A[0] < B[2] + gap && B[0] < A[2] + gap && A[1] < B[3] + gap && B[1] < A[3] + gap; }
 const grid = (b, f) => { const n = Math.max(2, Math.ceil(b.w / 0.5)), m = Math.max(2, Math.ceil(b.d / 0.5)); for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) f(...toWorld(b, (i / n - 0.5) * b.w, (j / m - 0.5) * b.d)); };
 export function seatOf(b, ground) { let hi = -Infinity, lo = Infinity; grid(b, (x, z) => { const y = ground(x, z); hi = Math.max(hi, y); lo = Math.min(lo, y); }); return { y: hi, low: hi - lo }; }

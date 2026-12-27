@@ -6,7 +6,7 @@
 //   J.stop()                          J.doing  the words over them          J.pack  what they carry: a store (labs/holo-ui/logic.js)          J.plain()
 import { bestTool, store, add, count, room } from '../../labs/holo-ui/logic.js?v=9';
 import { things, inside, BODY } from '../../labs/dino/walk.js?v=5';
-import { toWorld } from '../../labs/dino/footprint.js?v=1';
+import { toWorld } from '../../labs/dino/footprint.js?v=2';
 import { RULES } from './rules.js?v=10';
 import { WORTH } from './rules_things.js?v=5';
 import { takeOut, wants } from './stores.js?v=4';
