@@ -4,10 +4,10 @@
 //   G.of.armour:  on (a Set of the pack's ids)      wear(id) on, or off again      stepped({ at }) a foot has landed      takes(who) what is left of a blow, 0 to 1 (danger.js)      D  how it sits on you (armourfit.js), once there is something to wear
 // Nothing of it is asked for till there is a piece in the pack.
 import * as THREE from 'three';
-import { count } from '../../labs/holo-ui/logic.js?v=8';
-import { wireOf } from '../../labs/holo-ui/figure.js?v=3';
+import { count } from '../../labs/holo-ui/logic.js?v=9';
+import { wireOf } from '../../labs/holo-ui/figure.js?v=4';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
-import { ITEMS } from './goods.js?v=4';
+import { ITEMS } from './goods.js?v=5';
 import { ARMOUR, leftOf } from './rules_armour.js?v=1';
 import { loadArmour, dressing } from './armourfit.js?v=1';
 import { makeOldBones } from './oldbones.js?v=1';

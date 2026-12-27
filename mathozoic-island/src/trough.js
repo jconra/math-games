@@ -3,7 +3,7 @@
 //   inIt(isle): how many lie in it          joinTrough(S, look)   look: how it looks and stands (kinds.js KINDS.trough), handed in, so that this file runs in a test with no page (tests/trough.test.mjs)
 // MEAT AND FISH go into it too, for the hunters of yours: E puts in what there is the least of in it, of what you have (each lies there as a heap of its own: taming.js fill(n, good)); up to MEATS pieces of each.
 // NOTHING IS LOST: what is poured is in it on the very step it leaves the pack (the light flies after, and only shows it); opened again, what was left in it is there; taken away, it comes back to you.
-import { headingOf } from '../../labs/dino/footprint.js?v=1';
+import { headingOf } from '../../labs/dino/footprint.js?v=2';
 import { FARM as R } from './rules_farm.js?v=1';
 import { pour } from './farmsum.js?v=4';
 

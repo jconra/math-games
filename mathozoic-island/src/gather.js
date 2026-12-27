@@ -35,7 +35,7 @@ import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=3';
 import { standAt, contact } from './stand.js?v=3';
 import { makeBend } from './bend.js?v=3';
-import { makeArms } from './arms.js?v=1';
+import { makeArms } from './arms.js?v=2';
 import { isSown } from '../../labs/dino/gather.js?v=5';          // (a bush you planted bears more than a wild one: rules_farm.js)
 import { FARM } from './rules_farm.js?v=1';
 import { counting } from './counted.js?v=1';
