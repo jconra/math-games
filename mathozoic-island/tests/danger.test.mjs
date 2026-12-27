@@ -72,5 +72,5 @@ test('your partner, set down by your bed, lets go of their work before the hours
 });
 test('with raptors at the fence, or one after you, your partner gives no hints about stones; one that only looks up, or goes, does not silence them', () => {
   const { afterYou } = new Function(line(D, 'afterYou') + '\nreturn { afterYou };')(); assert.equal(afterYou([]), false); assert.equal(afterYou([{ mind: 'watching', siege: false }]), false); assert.equal(afterYou([{ mind: 'leaving', siege: true }]), false);
-  for (const m of [{ mind: 'watching', siege: true }, { mind: 'stalking' }, { mind: 'testing', siege: true }]) assert.equal(afterYou([{ mind: 'watching' }, m]), true); assert.match(D, /get near\(\) \{ return near; \}/); assert.match(src('orders.js'), /G\.of\.danger\?\.near/, 'orders.js asks it');
+  for (const m of [{ mind: 'watching', siege: true }, { mind: 'stalking' }, { mind: 'testing', siege: true }]) assert.equal(afterYou([{ mind: 'watching' }, m]), true); assert.match(D, /get near\(\) \{ return near; \}/); assert.match(src('jobrules.js'), /of\.danger\?\.near/, 'your partner asks it'); assert.match(src('orders.js'), /huntersAt\(G\.of\)/);
 });

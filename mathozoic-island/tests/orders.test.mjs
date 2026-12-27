@@ -33,6 +33,6 @@ test('told to wait where a crate is to rise, or on the line of your fence, they 
   assert.ok(inTheWayOf([1, 20.3], { piece })); assert.ok(!inTheWayOf([1, 20.7], { piece })); assert.ok(!inTheWayOf([3, 20], { piece }));
 });
 test('hunters at the base: told by what danger.js really hands back, under the names it has', () => {
-  assert.equal(huntersAt({}), false); assert.equal(huntersAt({ danger: { here: () => [] } }), false); assert.equal(huntersAt({ danger: { here: () => [{ id: 3 }] } }), true);
-  const src = readFileSync(new URL('../src/danger.js', import.meta.url), 'utf8'), S = src.slice(src.indexOf('const S = {')); for (const has of [/\bhere: \(\) =>/, /\bget holds\(\)/, /\bmate,/]) assert.match(S, has); for (const f of ['orders', 'jobs', 'jobrules']) for (const [, name] of readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8').matchAll(/\bdanger\?\.(\w+)/g)) assert.ok(['here', 'holds', 'mate'].includes(name), f + '.js asks danger.js for ' + name);
+  assert.equal(huntersAt({}), false); assert.equal(huntersAt({ danger: { near: false } }), false); assert.equal(huntersAt({ danger: { near: true } }), true);
+  const src = readFileSync(new URL('../src/danger.js', import.meta.url), 'utf8'), S = src.slice(src.indexOf('const S = {')); for (const has of [/\bget near\(\)/, /\bget holds\(\)/, /\bmate,/]) assert.match(S, has); for (const f of ['orders', 'jobs', 'jobrules']) for (const [, name] of readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8').matchAll(/\bdanger\?\.(\w+)/g)) assert.ok(['near', 'holds', 'mate'].includes(name), f + '.js asks danger.js for ' + name);
 });

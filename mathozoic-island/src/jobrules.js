@@ -33,8 +33,8 @@ export function sheetAt({ W, T, w, h, sx, sy, px, seen = true, tall = false, how
 export function pour(from, to, id, n = Infinity) { const m = Math.min(n, count(from, id), room(to, id)); return m > 0 ? add(to, id, takeOut(from, id, m)) : 0; }
 // is your partner not to be had just now? of: what the systems gave back (G.of). On the way home and back you go together; while you are down or asleep they are by you; hurt, they sit till you help them up
 export const lentOut = (of) => !!(of.home?.room?.busy || of.home?.room?.inside || of.danger?.holds || of.danger?.mate?.down);
-// is something hunting at the base? (danger.js here: then nobody leads you anywhere, and no hint is said)
-export const huntersAt = (of) => (of.danger?.here?.() || []).length > 0;
+// is something after you, or at the fence? (danger.js near; one that only looks up as you pass, or goes, does not count. Then nobody leads you anywhere, and no hint is said)
+export const huntersAt = (of) => !!of.danger?.near;
 // do they stand where something is to rise: on the ground of a building that has all it needs, or on the line of the piece of fence you put up? (the distances at which stations.js and build.js walk them off it)
 export function inTheWayOf([x, z], { piece = null, rising = [], ground = 0.62, line = 0.6 } = {}) {
   if (piece?.a) { const [ax, az] = piece.a, dx = piece.b[0] - ax, dz = piece.b[1] - az, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - ax - dx * u, z - az - dz * u) < line) return true; } return rising.some((b) => apart(b, x, z) < ground);
