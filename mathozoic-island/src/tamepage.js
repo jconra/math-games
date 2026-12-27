@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=5';
 import { drawFrame, drawTab, drawButton, INK, glow } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
-import { fit } from '../../labs/holo-ui/inventory.js?v=10';
+import { fit } from '../../labs/holo-ui/inventory.js?v=11';
 import { wireOf } from '../../labs/holo-ui/figure.js?v=3';
 import { Body } from '../../labs/dino/bodies.js?v=20';
 import { TAME } from './rules_tame.js?v=5';

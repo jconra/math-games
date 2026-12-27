@@ -11,7 +11,7 @@
 //   AN ANIMAL big enough to knock you over, coming near, ends the kneeling: the parts are back in the pack (rules.js make.animal)
 import * as THREE from 'three';
 import { makeMaking, AN, nameOf } from '../../labs/holo-ui/make.js?v=7';
-import { Assembly, pieceGeo } from '../../labs/holo-ui/things.js?v=4';
+import { Assembly, pieceGeo } from '../../labs/holo-ui/things.js?v=5';
 import { modelOf } from '../../labs/holo-ui/items.js?v=5';
 import { SETS, units, there } from '../../labs/holo-ui/recipes.js?v=3';
 import { ITEMS, count, bestTool } from '../../labs/holo-ui/logic.js?v=8';
@@ -22,7 +22,7 @@ import { RULES } from './rules.js?v=10';
 import { CHOSEN, LOOSE, next, wants, goesIn, back } from './parts.js?v=5';
 import { roomFor } from './stops.js?v=11';
 import { watchFrom } from './reach.js?v=12';
-import { makeSum } from './makesum.js?v=4';
+import { makeSum } from './makesum.js?v=5';
 import { makePicking, figureOf } from './loose.js?v=5';
 import { lieMaterial } from './lie.js?v=3';
 

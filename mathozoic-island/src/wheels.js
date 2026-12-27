@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { BUILDINGS } from './rules_things.js?v=5';
 import { POWER } from './rules_power.js?v=1';
 import { makeLamp } from './powerlamp.js?v=1';
-import { dark, sunOf } from './powersum.js?v=3';
+import { dark, sunOf } from './powersum.js?v=4';
 import { sits, finds, runs } from './riverspot.js?v=1';
 import { footOn } from './glow.js?v=1';
 

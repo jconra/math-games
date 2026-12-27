@@ -19,7 +19,7 @@ import { hides, nameOf } from './fencesum.js?v=8';
 import { tooThick } from './reach.js?v=12';
 import { ghost } from './light.js?v=3';
 import { aside as beside, edgeOf } from './names.js?v=1';
-import { dark } from './powersum.js?v=3';
+import { dark } from './powersum.js?v=4';
 
 const DRAG = { mouse: 5, touch: 11 }, TAP = 600, WAIT = 4, FOLD = 0.3, TAGS = 5, GATES = 5, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), metres = (v) => v.toFixed(1) + ' m', frame = () => new Promise((r) => requestAnimationFrame(r));
 export async function makeBase(o) {
