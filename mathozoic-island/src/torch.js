@@ -1,7 +1,7 @@
 // THE TORCH (defence.js joins it; its numbers rules_defence.js `torch`): a stick with its end wound with two vines, made by hand and held in the LEFT hand beside whatever the right one holds, for the first
 // nights, before there is a lamp. Its number key takes it out, burning, and puts it away. While both hands work (axe, pick, bow, a page) it stands in the ground beside you and burns there; free again, you
 // take it up, or, if you have walked off, it comes to your hand by itself. It lights what is near (labs/dino/lamps.js), hunters keep off it a little, rain makes it smaller and hiss, and it never burns down.
-//   makeTorch(D) -> { step(dt), plain() }          D: defence.js's { G, lamps, dark() }
+//   makeTorch(D) -> { step(dt), plain(), power }   power: its light as strong as this instead (null: as the rules say), for trying          D: defence.js's { G, lamps, dark() }
 // What it does next, second by second, and its sums: torchsum.js, plain.
 import * as THREE from 'three';
 import { toolMesh } from '../../labs/holo-ui/figure.js?v=3';
@@ -71,9 +71,9 @@ export function makeTorch(D) {
     const W = isle.weather, rain = (W?.now?.rain || 0) * (P === me && G.indoors?.(me.pos) ? 0 : 1); o.wet += (rain - o.wet) * (1 - Math.exp(-dt / 1.6)); const r = inRain(o.wet), f = o.fire, on = s.life > 0; if (on !== o.burns) { o.burns = on; f.set(on ? 'burning' : 'cold'); }
     f.group.visible = on; f.group.position.copy(o.tip); f.group.quaternion.copy(o.q); f.group.scale.setScalar(size * (eyes ? 0.8 : 1)); f.glow.scale.setScalar(Math.max(0.02, ease(s.life) * r.flame * (1 + 0.5 * Math.max(0, Math.sin(s.life * Math.PI))))); f.update(camera);
     const w = s.u >= 1 ? 0 : 1, back = 0.42; o.wind.value.copy(FIRE_U.uWind.value); o.wind.value.x -= o.v.x * back * w; o.wind.value.y -= o.v.z * back * w; const wl = o.wind.value.length(); if (wl > 1.5) o.wind.value.multiplyScalar(1.5 / wl);
-    // (the light is where your hand would have it, whichever way you look)
-    const k = ease(s.life) * flicker(o.t) * r.light * (0.1 + 0.9 * D.dark()); if (eyes) { const { left, on: a } = frame(me); o.lamp.copy(me.pos).setY(me.drawnY + 1.55).addScaledVector(left, 0.36).addScaledVector(a, 0.5); } else o.lamp.copy(o.tip).setY(o.tip.y + 0.1 * size); const id = own ? 'torch' : 'torch2', p = o.lamp;
-    if (k > 0.01) { lamps.put(id, { x: p.x, y: p.y, z: p.z, reach: L.reach, power: L.power, colour: L.colour, skip: 0.3 }).k = k; W?.lamp?.(id, { x: p.x, y: p.y, z: p.z, reach: 3.4, colour: { r: 1.0 * k, g: 0.46 * k, b: 0.15 * k } }); sounds.keep?.(id, 'smelter burns', { at: o.tip, k: 0.2 * s.life }); } else lamps.take(id);
+    // (through your own eyes the light is where your hand would have it, whichever way you look; else at the flame, a little to the side it is seen from: right over its own stick it would leave the side you see black)
+    const k = ease(s.life) * flicker(o.t) * r.light * (0.1 + 0.9 * D.dark()); if (eyes) { const { left, on: a } = frame(me); o.lamp.copy(me.pos).setY(me.drawnY + 1.55).addScaledVector(left, 0.36).addScaledVector(a, 0.5); } else { const cx = camera.position.x - o.tip.x, cz = camera.position.z - o.tip.z, d = 0.22 / Math.max(0.5, Math.hypot(cx, cz)); o.lamp.set(o.tip.x + cx * d, o.tip.y + 0.08 * size, o.tip.z + cz * d); } const id = own ? 'torch' : 'torch2', p = o.lamp;
+    if (k > 0.01) { lamps.put(id, { x: p.x, y: p.y, z: p.z, reach: L.reach, power: api.power ?? L.power, colour: L.colour, skip: 0.3 }).k = k; W?.lamp?.(id, { x: p.x, y: p.y, z: p.z, reach: 3.4, colour: { r: 1.0 * k, g: 0.46 * k, b: 0.15 * k } }); sounds.keep?.(id, 'smelter burns', { at: o.tip, k: 0.2 * s.life }); } else lamps.take(id);
     // (a drop in it now and then, and it hisses)
     if (o.wet > 0.12 && s.life >= 1 && (o.hiss -= dt * (0.4 + 0.6 * o.wet)) <= 0) { o.hiss = F.rain.hiss[0] + Math.random() * (F.rain.hiss[1] - F.rain.hiss[0]); o.hissing = 0.55; }
     if (o.hissing > 0) { o.hissing -= dt; sounds.keep?.(id + ' hisses', 'torch hisses', { at: o.tip, k: 0.5 * Math.sin(Math.PI * clamp(o.hissing / 0.55)) }); }
@@ -92,10 +92,11 @@ export function makeTorch(D) {
     const k = D.dark(); mateLit = mateLit ? k > F.dusk[1] : k > F.dusk[0]; mate = mateLit && !!carry.left && mine.s.g > 0 && count(carry.inv, 'torch') >= F.mate; if (!mate && !theirs) return; const M = G.of.orders?.M; if (!M) return; if (!M.able) { if (!coming) { coming = true; M.ready().catch(() => { coming = false; }); } return; }
     theirs ||= makeOne(scene, 11); const p = partner, bed = p.moves.bed, busy = M.busy || !!M.held || (p.moves.hold?.hands?.[0] && (p.moves.hold.share?.[0] ?? 1) > 0.02) || !!(bed && (p.low || 0) > 0); one(theirs, p, M.grip, { want: mate, may: !G.indoors?.(p.pos) && !p.gone && isle.waterDepthAt(p.pos.x, p.pos.z) < 1.1 && !(bed && !bed.crouch), busy, quick: false, plant: false }, dt, false);
   }
-  return {
-    mine, get theirs() { return theirs; }, get lit() { return mine.s.life > 0.5; },
+  const api = {
+    power: null, mine, get theirs() { return theirs; }, get lit() { return mine.s.life > 0.5; },
     step(dt) { carry.grip.waits = first; one(mine, me, carry.grip, { want: !!carry.left, may: !away(), busy: both(), quick: aimed() }, dt, true); partners(dt); },
     above() { for (const o of [mine, theirs]) if (o) { o.mesh.visible = o.s.g > 0; } },
     plain: () => ({ torch: !!carry.left }),
   };
+  return api;
 }

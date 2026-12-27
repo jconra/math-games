@@ -16,7 +16,7 @@ export const DEFENCE = {
   // a wild animal inside a closed ring (shutin.js): looked for so often; said by your partner after so many seconds inside, and shown over them so long
   shut: { looks: 1, after: 40, says: 5 },
   torch: {
-    light: { reach: 8, power: 18, colour: [1, 0.48, 0.16] },                // a good half of a campfire's light, going with you
+    light: { reach: 8.5, power: 27, colour: [1, 0.48, 0.16] },              // most of a campfire's light (34), going with you
     rain: { light: 0.68, flame: 0.56, hiss: [1.6, 4.2] },                    // so much of its light and of its flame are left in the hardest rain; seconds between two hisses then
     keeps: { r: 4.5, force: 0.5 },                                           // hunters keep so far off it, and only so much of the time (a campfire: 7, always)
     grows: 0.3, catches: 0.7, out: 0.22,                                     // seconds: out of the fist and back; until it burns full; until it is out

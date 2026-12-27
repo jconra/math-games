@@ -125,3 +125,7 @@ test('a hunter shut in that hungers for somebody it can get at goes by its own r
   const { sim, B } = begin(1), a = sim.animals.find((q) => q.k === K('raptor') && q.alive && q.grow >= 1); a.x = a.x0 = B.x + 18.5; a.y = a.y0 = B.y + 1; a.cell = sim.world.cellAt(a.x, a.y); a.route = null; changeFence(sim, { put: closed(B) }); tellMind(sim, { scare: 'scary', base: base(B), people: [null] }); assert.equal(of(run(sim, 20), 'shut in').length, 1);
   tellMind(sim, { people: [[B.x - 17, B.y, 0, 0, 0]] }); assert.ok(of(run(sim, 60), 'sees', a.id).length > 0, 'it sees them');
 });
+test('a gate the widest ones fit through lets them through wherever it stands in the ring, and one too narrow for them nowhere', () => {
+  for (const [wide, all] of [[3.2, true], [2, false]]) for (let k = 0; k < 40; k++) { const R = 24, n = Math.round(2 * Math.PI * R / wide), pieces = new Map(), t = k * 0.157; for (let i = 0; i < n; i++) { const p = t + i / n * 2 * Math.PI, q = t + (i + 1) / n * 2 * Math.PI; pieces.set(i, { ax: Math.cos(p) * R, ay: Math.sin(p) * R, bx: Math.cos(q) * R, by: Math.sin(q) * R, w: 0.12, gap: i === 0 }); }
+    const G = makeGround({ x: 0, y: 0, r: 13.5 }, 1.2, () => true, { pieces }), a = t + Math.PI + 0.3, one = [Math.cos(a) * 19, Math.sin(a) * 19]; assert.equal(G.of(...one) === G.out, all, wide + ' m, ' + k); if (all) { const W = G.way(...one, Math.cos(t) * 32, Math.sin(t) * 32); assert.ok(W && W.length > 1); } }
+});

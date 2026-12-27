@@ -185,7 +185,7 @@ has been pushed open (`main.js` `crafting`, one block), as the planning is. Ever
 
 ### What else is made by hand
 
-An axe, a pick, a spear and a rope, all down on one knee: the page "Make" beside "Carrying" shows each with its parts, and C with the pack shut makes the last one again or the first that can be made. The
+An axe, a pick, a spear, a rope and a torch, all down on one knee: the page "Make" beside "Carrying" shows each with its parts, and C with the pack shut makes the last one again or the first that can be made. The
 tools are the game's maker's own models (`labs/holo-ui/histools.js`); how each is held is `held.js`, how each looks as a wire in a slot `goodslook.js`.
 
 ## Digging ore
@@ -417,6 +417,12 @@ P is forgotten. `holds` is `true` while there must be no view from above at all 
 - **A light at night** that falls on ground, plants, walls, people and rain, and stops at a wall: `G.of.defence?.lamps.put(id, { x, y, z, reach, power, colour, dir, half })`, `take(id)`, `q.k` its strength each frame
   (`labs/dino/lamps.js`). No light of three.js is added, so no program is made again; how many at once is the dial `lamps` (2, 4, 6), the ones nearest the eye
 - `on(fn)`: `{ what: 'alarm', side, H }`, `{ what: 'spark', id, piece }`, `{ what: 'sonic', b, ids }`. `live(piece)`: has the wire there power. `high(P)`: how high over the ground somebody stands on the lookout, or 0
+- **The torch** (`torch.js`; what it does second by second and its sums, plain, `torchsum.js`): one stick, two vines, by hand. It is held in the LEFT hand (`carry.left`, `people.inLeft`), so the right hand's tool stays where it is; its number
+  key takes it out burning and puts it away. While both hands work (axe, pick, bow, making, a page) it stands in the ground beside you, and the axe waits for that (`grip.waits`); then it is taken up again, or comes to you once you have walked off. Another
+  thing that needs the left hand: it asks `carry.grip.busy`, `moves.hold` and `gather.more[].arms`, `both()` there. Not indoors, riding, hurt or in deep water. Hunters keep 4.5 m off it half of the time. Your partner carries a second one by night. Its light is
+  one of the `lamps`; a lamp that is carried has its shadows worked out again every 10 cm, at most some 16 times a second
+- **A wild animal inside when the wall closes** walks along it, stops, looks out, calls, keeps off people, grows no hungrier than it was, and leaves by the first gate that is open and wide enough for it, or where a piece is down (the simulation's:
+  `labs/ecosystem-rt/people.js`, SHUT IN). `shutin.js`: it is on the map while it is inside, and after 40 s your partner says so once ("check the map", with "A raptor is shut in" over them). A hunter that is hungry for somebody it can get at goes by its own rules first
 - Told to keep watch, your partner climbs the lookout if there is one (`jobs.js` asks `lookout.watch(dt)`); given another order up there they come down first (`orders.js` asks `lookout.down(dt)`)
 - **A floor up in the air** for people to walk on: `ways.deck` (`stops.js`), `{ move(pos, dx, dz), at(P) }`
 - The wire is `wire1`, `wire2` ... on the power board, ten pieces each: when there is too little the last goes dark first, and what was behind it is only wood again
