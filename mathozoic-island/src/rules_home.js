@@ -14,8 +14,8 @@ export const HOME = {
   view: { eye: 1.62, page: 1.25, high: 1.74, low: 1.56, s: 0.0021, sheet: [0.0019, 0.00172], face: [-0.02, 0.34], cut: [1.22, 1.455], fov: { page: [62, 70], slide: [58, 70], crack: [34, 58], way: [50, 74], tear: [22, 40], home: [60, 78] }, words: 2.2, secs: 0.9 },
   // the desk's own screens on it and on the two of you (labs/wormhole/onpeople.js SCREEN): how strong, how much more as it calls, and where: out from the desk's middle, to the right, up
   glow: { k: 2.6, call: 1.4, at: [0.12, 0, 1.3] },
-  // the machine room's own door, on the side away from the control room
-  door: { at: [0, -6], reach: 2.2, open: 0.5 },
+  // the machine room's own door, on the side away from the control room, in the hall behind it. That hall is open at both ends, where the lab was cut: hall: how far out on either side somebody stands before an end of it, the line down its middle, and how far to a side of the door one waits
+  door: { at: [0, -6], reach: 2.2, open: 0.5, hall: { out: 12.6, z: -8.1, by: 1.3 } },
   // an answer comes the next morning, from this hour on; where it is always day (Friendly: no evening is seen and nobody sleeps) after so many of the island's hours, 75 seconds each
   answers: { days: 1, from: 6, light: 4 },
   // THE CRACK, seconds: the light climbs; the tear opens; the letters go in, one after another; it holds; it snaps shut; the light sinks. most: how far the machine is charged (1 is the

@@ -11,7 +11,7 @@ import { ghost, makeShade, partOf } from './light.js?v=3';
 import { HOME } from './rules_home.js?v=8';
 import { READY, ANSWER, ALSO, JOBS, GIFTS, LAST, STAYING, NAMES } from './letters.js?v=2';
 import * as SUM from './homesum.js?v=9';
-import { tidy, stepOf, cleanWords, contentOf, sentTo, drawnAgain, lets } from './homeplain.js?v=9';
+import { tidy, stepOf, cleanWords, contentOf, sentTo, drawnAgain, lets, waysIn } from './homeplain.js?v=9';
 import { makeDesk } from './homepage.js?v=9';
 import { lowOf } from '../../labs/holo-ui/low.js?v=4';
 import { UNIT } from '../../labs/holo-ui/unit.js?v=1';
@@ -152,6 +152,8 @@ export async function make(G) {
   for (const id of ['message', 'home']) G.of.power?.want?.(id, false);
 
   let called = 0, blink = 0; const home = {
+    // (home calls and nobody has answered; the way to the desk for somebody out there, orders.js; is its door open)
+    get calls() { return step() === 'calling' && running(); }, get asks() { return step() === 'job'; }, waysIn: () => waysIn(G.planOf(me.pos)).map((w) => [w.end, w.by].map(([x, z]) => { const q = P3([x, 0, z]); return [q.x, q.z]; })), get doorOpen() { return S.door; },
     glow: 1, S, room, jobs, get busy() { return !!J || room.busy || room.inside; }, get at() { return J; }, page, press, use, power: { made, running }, desks: () => desks, cam, tear, step: null, crack, lab,
     keys() {
       if (room.inside && !J) { if (input.tap('KeyE') | input.tap('Enter') | input.tap('Space')) room.next(); for (const k of ['KeyB', 'KeyM']) input.tap(k); return; } if (!J) return; const go = input.tap('KeyE') | input.tap('Enter') | input.tap('Space'), out = input.tap('Escape'); if (J.kind === 'ask') return; for (const k of ['KeyV', 'KeyI', 'KeyM', 'KeyP', 'KeyB', 'Tab']) input.tap(k); if (J.kind === 'crack' || J.kind === 'way') return;

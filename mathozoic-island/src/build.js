@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { add } from '../../labs/holo-ui/logic.js?v=9';
 import { ItemView } from '../../labs/holo-ui/items.js?v=6';
-import { inside } from '../../labs/dino/walk.js?v=5';
+import { inside, still, things } from '../../labs/dino/walk.js?v=5';
 import { RULES } from './rules.js?v=12';
 import { sideOf } from './reach.js?v=15';
 import { SPRINT } from './people.js?v=16';
@@ -33,7 +33,7 @@ const halfOf = (p) => MADE[p.to || p.look]?.half || 0.12, shape = (p, r = 0.08) 
 
 export function makeBuild({ scene, camera, plans, isle, carry, gather, sounds, me, partner, view, ways, input, lab, indoors, grade, redraw, floor, name = null, saved = () => {} }) {
   let stores = makeStores({ yours: carry.inv }); const R = RULES.plan, have = (id, p) => handy(id, (q) => stores.have(q, mid(p))), dealt = new Map(), soon = [], V = new THREE.Vector3(), up = (x, z, h) => new THREE.Vector3(x, floor(x, z) + h, z), play = (n, x, z, h = 0.6) => sounds.play(n, { at: up(x, z, h) }), swung = new Map(); let J = null, looked = 0, seated = null, ring = 0, over = 0, ran = null;
-  const wet = (x, z) => isle.waterDepthAt(x, z) > 0.9, out = [lab.x + lab.out[0] * 14.6, lab.z + lab.out[1] * 14.6], shapesBy = (a, b) => { const r = Math.hypot(a[0] - b[0], a[1] - b[1]) / 2 + 8, N = isle.near((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, r); return [...N.trunks, ...N.boulders, ...N.fallen]; };
+  const wet = (x, z) => isle.waterDepthAt(x, z) > 0.9, out = [lab.x + lab.out[0] * 14.6, lab.z + lab.out[1] * 14.6], shapesBy = (a, b) => { const r = Math.hypot(a[0] - b[0], a[1] - b[1]) / 2 + 8, N = isle.near((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, r); return [...still(N), ...things({ animals: N.animals.filter((q) => !q.led || q.roped) })]; };
   const gates = makeGates({ isle: () => isle, people: () => [[me.pos.x, me.pos.z, 0.35], [partner.pos.x, partner.pos.z, 0.35]], played: (n, p) => swing(p.id, n, ...mid(p)), changed: () => { plans.look(); saved(); } });
   const T = makeThrough({ gates, isle: () => isle, plans, partner, target: () => (indoors(me.pos) ? out : [me.pos.x, me.pos.z]), shapes: shapesBy, lab: { x: lab.x, z: lab.z, r: lab.r - 0.2 }, wet, top: SPRINT });
   // (a gate turned round in the middle of its swing: the sound of the swing that was is cut off, or its knock would come with nothing shutting)

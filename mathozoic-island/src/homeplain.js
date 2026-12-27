@@ -40,6 +40,8 @@ export function contentOf(S) {
   const J = JOBS.find((j) => j.id === S.job); return S.ready ? { title: 'Home is waiting', big: S.does || J.does, done: true, nums: needs(N.small, 'this message needs'), lines: [], options: [opt('send', J.there, more(N.small) > 0), ...rest] } : { title: 'Home asks', big: S.does || J.does, lines: J.ask.lines, options: rest };
 }
 
+// THE WAY TO THE DESK ON FOOT for somebody at (x, z) outside, in the plan's metres: round to the nearer end of the hall behind the machine room, and down it to the door. -> [{ end, by }, the same by the other end]
+export const waysIn = ([x], { out, z, by } = HOME.door.hall) => (x < 0 ? [-1, 1] : [1, -1]).map((k) => ({ end: [k * out, z], by: [k * by, z] }));
 // (those that live on plants)
 const EATS = new Set(['runner', 'horned', 'longneck', 'clubtail', 'plateback', 'duckbill', 'domehead']);
 // the largest group of one kind among these, those within `wide` of the nearest of it: { name, list }, or null (plain: tests/home.test.mjs)

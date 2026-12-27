@@ -33,7 +33,7 @@ export function lipRows(S, heightAt, n) {
 // a sheet from rows of points
 function sheet(g, rows, extra = null) {
   const m = rows[0].length, P = [], ix = [], E = []; rows.forEach((r, i) => r.forEach((p, k) => { P.push(...p.slice(0, 3)); if (extra) E.push(...p.slice(3)); if (i && k) { const v = i * m + k; ix.push(v - m - 1, v - 1, v - m, v - m, v - 1, v); } }));
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); if (extra) g.setAttribute(extra, new THREE.Float32BufferAttribute(E, rows[0][0].length - 3)); g.setIndex(ix); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); if (extra) g.setAttribute(extra, new THREE.Float32BufferAttribute(E, rows[0][0].length - 3)); g.setIndex(ix); g.deleteAttribute('normal') /* (three.js works the new ones out into the old list, however long that was: with other steps of `labEdge` the list was too short, and the graphics card drew none of it) */; g.computeVertexNormals(); g.computeBoundingSphere(); return g;
 }
 const SOIL = 'vec3( 0.105, 0.068, 0.04 )';
 function ground(mat, head, colour) {

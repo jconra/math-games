@@ -5,7 +5,7 @@
 //   J.step(dt, others) -> true        they were walked, or worked, this frame; false: not theirs now (still inside the lab with the door shut: they follow you as ever)
 //   J.stop()                          J.doing  the words over them          J.pack  what they carry: a store (labs/holo-ui/logic.js)          J.plain()
 import { bestTool, store, add, count, room } from '../../labs/holo-ui/logic.js?v=9';
-import { things, inside, BODY } from '../../labs/dino/walk.js?v=5';
+import { still as standing, inside, BODY } from '../../labs/dino/walk.js?v=5';
 import { toWorld } from '../../labs/dino/footprint.js?v=2';
 import { RULES } from './rules.js?v=12';
 import { WORTH } from './rules_things.js?v=8';
@@ -27,7 +27,7 @@ export function makeJobs(G, { M, R, say, done }) {
   const vec = (x = 0, y = 0, z = 0) => partner.pos.clone().set(x, y, z), pack = store(RULES.carry.pounds, 12), V = vec(), E = vec(); let J = null, looks = 0, threat = null, run = null, glance = { t: 0, at: vec(), kind: '' };
 
   // ── on their feet ──
-  const still = (x, z, r) => { const N = isle.near(x, z, r); return things({ ...N, animals: [], fences: [] }); }, gateOf = (id) => isle.fence.run(String(id).split('.')[0])?.pieces.find((q) => q.id === id);
+  const still = (x, z, r) => standing(isle.near(x, z, r)), gateOf = (id) => isle.fence.run(String(id).split('.')[0])?.pieces.find((q) => q.id === id);
   // (a gate: opened if it is shut, gone through, and left as it was: through.js has the same for when they follow you)
   function through(piece, far) {
     const g = base.build?.gates, now = gateOf(piece.id), shut = !!now && !now.open, m = () => V.set((piece.a[0] + piece.b[0]) / 2, 0, (piece.a[1] + piece.b[1]) / 2).setY(floor(V.x, V.z) + 0.9).clone(); let t = 0; if (shut) { if (g) g.open(piece, pos()); else { isle.fence.open(piece.id, pos()); play('gate opens', m()); } plans().look(); }

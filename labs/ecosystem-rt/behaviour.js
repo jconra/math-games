@@ -1034,7 +1034,8 @@ function think(sim, a) {
     // wide as far ahead as it will walk before it next looks about)
     // (KEEP NEAR THE THREE-HORNS, round seven: a smaller plant eater that keeps by them does not give a plant eater that is not
     // fighting a wide berth: the three-horns stand against hunters, not against it)
-    else if (T.berth > 0 && b !== prevT && itsHit > 0.08 && itsHit > myHit * 1.3 && b.g[G.boldness] > 0.5 && !(smallPE && T.mingle > 0 && (b.eats & B_MEAT) === 0 && b.state !== FIGHT) && (b.grow >= 1 || b.m > a.m * 2)) {
+    // (nor does any plant eater to a TAME one that goes about with a person (tame.js): with your own Triceratops coming along behind you a small one ran from the berries in your hand, in eleven herds of fourteen)
+    else if (T.berth > 0 && b !== prevT && !(b.tm !== null && b.tm.tame && b.state !== FIGHT && ((a.eats | b.eats) & B_MEAT) === 0) && itsHit > 0.08 && itsHit > myHit * 1.3 && b.g[G.boldness] > 0.5 && !(smallPE && T.mingle > 0 && (b.eats & B_MEAT) === 0 && b.state !== FIGHT) && (b.grow >= 1 || b.m > a.m * 2)) {
       const berth = TURN_AT * (1 + (T.berth - 1) * g[G.caution] * (1 - 0.4 * g[G.boldness]) * (1 - 0.7 * K)), ahead = a.v * 8;
       if (d < berth + ahead && d < shunD) { shunD = d; a.shun = b; a.shunR = berth; }
       if (d < berth) { const u = 0.25 + 0.4 * (1 - d / berth); if (u > threatU) { threatU = u; threat = b; threatD = d; turned = true; keepClear = false; } }

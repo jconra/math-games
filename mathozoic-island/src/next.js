@@ -3,9 +3,11 @@
 //   const H = makeHints({ R })       R: rules_orders.js ORDERS.hints
 //   (`free`: one can well do without it. Said `often` times in vain, or not to be done just now, what comes after it is said instead, till each of them has had its turn; and the quiet between two grows as long as nothing of it is done: whoever plays their own way is left to it)
 //   H.step(dt, f (or a call that gives it), { above, busy }) -> { id, line, text, go } | null       once each time something is to be said. above: they lead (1), are like you (0), or follow (-1: only the very first steps, FIRST); busy: either of you is at something
-// A HINT is a line that was recorded (`line`, a name of sounds.js LINES) and the few words shown over them (and, third, when that way of saying it is true: left out, always); `go`: where they go ahead to, if you come ('water', 'trees', 'loose', 'ore', 'fence', 'bush', 'base'), or null.
+// A HINT is a line that was recorded (`line`, a name of sounds.js LINES) and the few words shown over them (and, third, when that way of saying it is true: left out, always); `go`: where they go ahead to, if you come ('water', 'trees', 'loose', 'ore', 'fence', 'bush', 'base', 'friend', 'nest', 'desk'), or null.
 // f, all plain: { axe, pick, wood, parts: stones, sticks and vines enough for a tool; crate, bench, smelter, planned: a fence is drawn, fence: 0 to 1 of it stands, ring: one is closed, lacks: what the rest of it still wants that you have not got: 'wood', 'stone', 'iron' or null; ore, iron, copper; fabricator;
-//   power, radio, message; friends: how many animals are yours; incubator, egg: one stands, and one was ever in it or hatched; way: the way home was opened; trees, digs: is there a tree near that your best axe goes through, have you a pick on you (false: that step is not proposed; not told: it is); drink, food, berries; hour, dark; friendly: nothing hunts here, so no fence is needed; far: metres from the base }
+//   power, radio, message; friends: how many animals are yours; incubator, egg: one stands, and one was ever in it or hatched; way: the way home was opened; calls: home calls on the radio and nobody has answered yet; read: their first answer has been read (false: nothing is said of the way home yet); asked: they have asked for something that is not done yet; trees, digs: is there a tree near that your best axe goes through, have you a pick on you (false: that step is not proposed; not told: it is); drink, food, berries; hour, dark; friendly: nothing hunts here, so no fence is needed; far: metres from the base }
+import { HOME } from './rules_home.js?v=8';
+const NEEDS = HOME.power;
 export const URGENT = [
   { id: 'water', on: (f) => f.drink < 38, lines: [['we should find water', 'We should find water.'], ['lets get water', "Let's get water."]], go: 'water' },
   { id: 'eat', on: (f) => f.food < 32 && f.berries > 0, lines: [['lets eat', "Let's eat."]], go: null },
@@ -32,13 +34,16 @@ export const STEPS = [
   { id: 'plan', free: true, done: (f) => f.planned || f.ring || f.friendly, lines: [['lets build a fence', "Let's build a small fence."]], go: 'base' },
   { id: 'fence', free: true, done: (f) => !f.planned || f.ring || f.fence >= 1, lines: [['we need more wood', 'The fence needs more wood.', (f) => f.lacks === 'wood'], ['we need more stone', 'The wall needs more stones.', (f) => f.lacks === 'stone'], ['we need more ore', 'The fence needs more iron.', (f) => f.lacks === 'iron'], ['lets build', "Let's go on with the fence.", (f) => !f.lacks]], go: 'fence' },
   { id: 'fabricator', free: true, done: (f) => f.power >= 3 || f.power < 1, lines: [['we need more power', 'The fabricator needs more power.']], go: null },
-  { id: 'radio', free: true, done: (f) => f.radio || f.power < 1, lines: [['come with me', 'The radio might work now.']], go: null },
-  { id: 'message', done: (f) => f.message, lines: [['we need more power', 'A message home takes 20 power.']], go: null },
+  // (to the desk they go ahead of you: it stands in the machine room, whose door is in the hall behind it, round the lab. A player who was told of the radio stood at the control room's window, saw it glow, and found no way to it)
+  { id: 'radio', free: true, done: (f) => f.radio || f.power < 1, lines: [['come with me', 'Come. The radio might work now.']], go: 'desk' },
+  { id: 'message', done: (f) => f.message, lines: [['we need more power', `A message home takes ${NEEDS.message} power.`, (f) => f.power < NEEDS.message], ['come with me', 'Come. We can send a message home.', (f) => f.power >= NEEDS.message]], go: (f) => (f.power >= NEEDS.message ? 'desk' : null) },
+  { id: 'answer', done: (f) => !f.calls, lines: [['come with me', 'Come. The radio is calling.']], go: 'desk' },
+  { id: 'asked', free: true, done: (f) => !f.asked, lines: [['lets go', "Let's do what home asked for."]], go: null },
   // (and after that, all of it to be left as well as done. Whole games played through, 2026-12-27: with the message sent the list was at its end, a partner who had led till then said nothing more, and iron and the incubator were never spoken of again)
   { id: 'iron', free: true, can: (f) => f.digs !== false && !out(f), done: (f) => f.iron >= 4 || f.incubator, lines: [['we need more ore', 'We need more iron.'], ['lets gather ore', "Let's look for iron."]], go: 'ore' },
   { id: 'incubator', free: true, done: (f) => f.incubator, lines: [['lets build', 'An incubator would hatch an egg.']], go: 'base' },
   { id: 'egg', free: true, can: (f) => !out(f), done: (f) => !f.incubator || f.egg, lines: [['come with me', "Come. Let's find a nest."]], go: 'nest' },
-  { id: 'way', free: true, done: (f) => f.way, lines: [['we need more power', 'The way home takes 50 power.']], go: null },
+  { id: 'way', free: true, can: (f) => f.read !== false, done: (f) => f.way, lines: [['we need more power', `The way home takes ${NEEDS.way} power.`, (f) => f.power < NEEDS.way], ['come with me', 'Come. We can open the way home.', (f) => f.power >= NEEDS.way]], go: (f) => (f.power >= NEEDS.way ? 'desk' : null) },
 ];
 // (the one everything before it leads to: said as often as the others, and then from the first again)
 const GOAL = 'message';
@@ -64,7 +69,7 @@ export function makeHints({ R, rand = Math.random }) {
       if (asked && (looks -= dt) <= 0) { looks = 3; F(); if (!stillOn(asked, now)) { asked = null; slow = 1; H.left = Math.min(H.left, Math.max(0, R.done - since)); } }
       if ((H.left -= dt) > 0) return null; if (busy) { H.left = Math.max(0, H.left); return null; }
       // (never the same words twice running, but after a long while: another way of saying it, or what comes after it, or nothing for now)
-      const s = F(), L = s && !(s.can && !s.can(now)) ? s.lines.filter((l) => (!l[2] || l[2](now)) && (l[0] + l[1] !== H.last || since > R.every * slow * 1.6)) : []; if (!L.length) { H.left = R.every * 0.25; return null; } const [line, text] = L[H.said ? Math.floor(rand() * L.length) : 0]; H.last = line + text; H.said++; since = 0; if (s === bed) beds++; if (asked) slow = Math.min(R.slowest, slow * R.slower); asked = s.id; told.set(s.id, (told.get(s.id) || 0) + 1); H.left = R.every * (above > 0 || !now.axe ? 1 : R.alike) * slow * (0.8 + 0.4 * rand()); return { id: s.id, line, text, go: s.go };
+      const s = F(), L = s && !(s.can && !s.can(now)) ? s.lines.filter((l) => (!l[2] || l[2](now)) && (l[0] + l[1] !== H.last || since > R.every * slow * 1.6)) : []; if (!L.length) { H.left = R.every * 0.25; return null; } const [line, text] = L[H.said ? Math.floor(rand() * L.length) : 0]; H.last = line + text; H.said++; since = 0; if (s === bed) beds++; if (asked) slow = Math.min(R.slowest, slow * R.slower); asked = s.id; told.set(s.id, (told.get(s.id) || 0) + 1); H.left = R.every * (above > 0 || !now.axe ? 1 : R.alike) * slow * (0.8 + 0.4 * rand()); return { id: s.id, line, text, go: typeof s.go === 'function' ? s.go(now) : s.go };
     },
   };
   return H;

@@ -2,7 +2,7 @@
 // message home had put you at the radio desk; whoever walked there was stopped by a pipe 30 cm high on one side of the machine and by a cable of 10 cm on the other. Left out where three.js is not on this machine (weaponsworld.mjs)
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs'; import { normalize } from 'node:path';
 import { world, there } from './weaponsworld.mjs'; import { HOME } from '../src/rules_home.js'; import { OUT } from '../src/stops.js';
-const no = there ? false : 'no three.js here', S = 0.2, R = 0.28; let K = null;
+const no = there ? false : 'no three.js here', S = 0.2, R = 0.28, PLAN_R = 12.5; let K = null;
 async function lab() {
   if (K) return K; await world({ inv: [] });          // (its stand-in page)
   // (each file with the number the lab and the game ask for it with)
@@ -27,6 +27,10 @@ test('in at the machine room\'s door and on foot to the radio desk, and your par
   // (over the pipes: they are there still, and stepped onto)
   assert.ok([...got.values()].some((y) => y > 0.2 && y < 0.36), 'no pipe is walked over');
 });
+test('the way your partner leads: from outside, at either end of the hall behind the machine room, straight down it to the door', { skip: no }, async () => {
+  const { THREE, ways } = await lab(), { waysIn } = await import('../src/homeplain.js' + readFileSync(new URL('../src/home.js', import.meta.url), 'utf8').match(/homeplain\.js(\?v=\d+)/)[1]); assert.ok(waysIn([-3, 12])[0].end[0] < 0 && waysIn([3, 12])[0].end[0] > 0 && waysIn([3, 12])[1].end[0] < 0, 'the nearer end first');
+  for (const { end, by } of waysIn([5, 5])) { assert.ok(Math.hypot(...end) > PLAN_R + 1.5, 'its end is outside, clear of the lab\'s wall'); const c = new THREE.Vector3(end[0], 0, end[1]); let n = 0; for (; n < 900 && Math.hypot(by[0] - c.x, by[1] - c.z) > 0.3; n++) { const d = Math.hypot(by[0] - c.x, by[1] - c.z); ways.move(c, (by[0] - c.x) / d * 0.05, (by[1] - c.z) / d * 0.05, R); } assert.ok(n < 300, `from ${end}: stopped at ${c.x.toFixed(1)}, ${c.z.toFixed(1)}`); assert.ok(Math.hypot(c.x - HOME.door.at[0], c.z - HOME.door.at[1]) < HOME.door.reach + 0.6, 'and the door is by them'); }
+});
 test('on the lab\'s own floor the game stops you nowhere the lab\'s own walls would not, but for a bar at the height of the eyes', { skip: no }, async () => {
   const { from, ways, walls, THREE } = await lab(), all = from(walls, 0, -5, ROOM), got = from(ways, 0, -5, ROOM); let lost = 0, bare = 0;
   for (const [k, y] of all) if (!got.has(k)) { lost++; const [x, z] = k.split(',').map((v) => v * S); if (![1.56, 1.7].some((h) => [[0, 0], [0.24, 0], [-0.24, 0], [0, 0.24], [0, -0.24], [0.17, 0.17], [-0.17, 0.17], [0.17, -0.17], [-0.17, -0.17]].some(([a, b]) => walls.solidAt(x + a, y + h, z + b)))) bare++; }
@@ -36,4 +40,10 @@ test('and what is too high to step onto stays so, for a walker and for whoever l
   const { BODY } = await lab(); assert.equal(OUT.indoors, BODY.stepUp); const { makeWays } = await import('../src/stops.js');
   const step = (h) => ({ floorAt: (x, z, top, drop) => { const f = z > 1 ? h : 0; return f <= top && f >= top - drop ? f : z > 1 && h > top ? null : 0; }, free: () => true, solidAt: () => false, move(p, dx, dz) { p.x += dx; p.z += dz; p.y = this.floorAt(p.x, p.z, p.y + 0.36, 9) ?? p.y; return Math.hypot(dx, dz); } }), land = { near: () => ({ trunks: [], animals: [], boulders: [] }), waterDepthAt: () => 0, heightAt: () => 0 };
   for (const [h, inside, may] of [[0.1, true, true], [0.3, true, true], [0.45, true, false], [0.65, true, false], [0.1, false, true], [0.45, false, false]]) { const W = makeWays({ walls: step(h), land: () => land, indoors: () => inside }); assert.equal(W.clear(0, 0, 0, 2, 0), may, `${h} m up, ${inside ? 'indoors' : 'outside'}`); }
+});
+test('the torn earth round the lab stays to be drawn however finely it is laid, coarser and finer again', { skip: no }, async () => {
+  // (with the picture's quality going up by itself its list of normals kept the old, shorter length: the graphics card drew none of it from then on, and said so three times a frame)
+  await world({ inv: [] }); const num = (f, what) => readFileSync(new URL('../../labs/wormhole/' + f, import.meta.url), 'utf8').match(new RegExp(what + '\\.js(\\?v=\\d+)'))[1], { makeFooting } = await import('../../labs/wormhole/footing.js' + num('lab.js', 'footing')), { DIALS } = await import('../../labs/wormhole/dials.js' + num('footing.js', 'dials')), { PLAN } = await import('../../labs/wormhole/plan.js' + num('lab.js', 'plan'));
+  const F = makeFooting(), had = DIALS.labEdge.step, whole = () => [F.lip, F.earth, F.band].map((m) => { const A = m.geometry.attributes, n = A.position.count; for (const k in A) assert.equal(A[k].count, n, `${m.name}: ${k}`); assert.ok(A.normal && m.geometry.index.array.every((i) => i < n), m.name); return n; });
+  DIALS.labEdge.set(0); F.lay({ ...PLAN.sphere }, (x, z) => 0.1 * Math.sin(x * 0.3) + 0.05 * z / 12); const rough = whole(); DIALS.labEdge.set(1); const fine = whole(); assert.ok(fine.every((n, i) => n > rough[i])); DIALS.labEdge.set(0); assert.deepEqual(whole(), rough); DIALS.labEdge.set(had);
 });
