@@ -8,11 +8,11 @@
 //   O.next()  what is sensible now (next.js), for whoever wants it        in the save: { order, pack, job }
 // ORDERS ARE ONLY AS LONG AS YOU SAY: 'come' ends any of them. Told in the lab, they begin once they can get out of the door.
 import * as THREE from 'three';
-import { count, bestTool, room, add } from '../../labs/holo-ui/logic.js?v=8';
+import { count, bestTool, room, add } from '../../labs/holo-ui/logic.js?v=9';
 import { RULES } from './rules.js?v=10';
 import { ORDERS as R, rankOf, isDark } from './rules_orders.js?v=3';
 import { DANGER } from './rules_danger.js?v=3';
-import { lentOut, inTheWayOf, huntersAt, pour, hurtOf } from './jobrules.js?v=4';
+import { lentOut, inTheWayOf, huntersAt, pour, hurtOf, onBody } from './jobrules.js?v=4';
 import { makeMateWork } from './matework.js?v=4';
 import { makeJobs } from './jobs.js?v=4';
 import { makeSheet } from './ordersheet.js?v=4';
@@ -76,7 +76,11 @@ export async function make(G) {
   // ── the pointer ── a press on the sheet, or on the marker over them (that is how a thumb asks from anywhere); before input.js has it
   const where = (e) => { const b = canvas.getBoundingClientRect(); size = { W: b.width, H: b.height }; return [e.clientX - b.left, e.clientY - b.top]; }, ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   function onMarker(x, y, pad) { const { W, H: T } = size; for (const P of [signs.over.label, signs.over.away]) { if (!P.group.visible) continue; ndc.set(x / W * 2 - 1, 1 - y / T * 2); ray.setFromCamera(ndc, camera); const m = P.meet(ray); if (m && m.x > -pad && m.y > -pad && m.x < P.w + pad && m.y < P.h + pad) return true; } return false; }
-  canvas.addEventListener('pointerdown', (e) => { if (carry.open || base.open) return; const [x, y] = where(e), touch = e.pointerType === 'touch', eat = () => { e.stopImmediatePropagation(); e.preventDefault(); if (touch) input.touch = true; }; if (H.open) { if (H.over(x, y, size.W, size.H)) { eat(); const id = H.hit(x, y, size.W, size.H, touch ? 5 : 0); if (id) press(id); } else shut(); return; } if (onMarker(x, y, touch ? 16 : 4) && may()) { eat(); open(); } }, true);
+  // (a thumb asks by the marker, or by a tap on your partner themselves: there is no key O on a phone, and beside you they have no sign. Hurt, and near: that helps them up)
+  const HEAD = new THREE.Vector3(), FEET = new THREE.Vector3(); let tapped = null; const onThem = (x, y) => { FEET.copy(partner.pos).setY(partner.drawnY).project(camera); HEAD.copy(partner.pos).setY(partner.drawnY + (hurtOf(G.of) ? 1.3 : 1.85)).project(camera); return camera.position.distanceTo(partner.pos) < R.taps.far && onBody(x, y, FEET, HEAD, size); };
+  const asks = () => { if (hurtOf(G.of)) { if (len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) < R.taps.help) G.of.danger.help(); return; } open(); };
+  canvas.addEventListener('pointerup', (e) => { const q = tapped; tapped = null; if (!q || q.id !== e.pointerId || performance.now() - q.t > R.taps.ms || H.open || !may()) return; const [x, y] = where(e); if (Math.hypot(x - q.x, y - q.y) < R.taps.px && onThem(x, y)) { e.stopImmediatePropagation(); asks(); } }, true);
+  canvas.addEventListener('pointerdown', (e) => { if (carry.open || base.open) return; const [x, y] = where(e), touch = e.pointerType === 'touch', eat = () => { e.stopImmediatePropagation(); e.preventDefault(); if (touch) input.touch = true; }; if (H.open) { if (H.over(x, y, size.W, size.H)) { eat(); const id = H.hit(x, y, size.W, size.H, touch ? 5 : 0); if (id) press(id); } else shut(); return; } tapped = null; if (onMarker(x, y, touch ? 16 : 4) && may()) { eat(); asks(); } else if (touch && !signs.hit?.(camera, x, y, size.W, size.H, 10)) tapped = { id: e.pointerId, x, y, t: performance.now() }; }, true);
   canvas.addEventListener('pointermove', (e) => { if (!H.open || e.pointerType === 'touch') return; const [x, y] = where(e), id = H.hit(x, y, size.W, size.H); H.hot(id); hovering = !!id; canvas.style.cursor = id ? 'pointer' : ''; }); let hovering = false;
 
   // ── what is so just now, for the next sensible thing ──

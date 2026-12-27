@@ -4,8 +4,8 @@
 // The sensor tower: the game maker's own model (assets/built/sensor.glb), its head going round. A hunter within 40 metres: the head turns to it, its lamp is on it, the alarm sounds, and a word of light says
 // from which side; while it has power every animal round it is on the map.
 import * as THREE from 'three';
-import { Maker, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=5';
-import { real, round, stones } from './kinds.js?v=2';
+import { Maker, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=6';
+import { real, round, stones } from './kinds.js?v=3';
 import { hisParts, lit } from './hisparts.js?v=1';
 import { DEFENCE, SIDES, sideOfLab, atDusk } from './rules_defence.js?v=2';
 

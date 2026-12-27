@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeSwitchOn } from '../src/switchon.js?v=1';
-import { makeBudget } from '../src/powersum.js?v=3';
+import { makeBudget } from '../src/powersum.js?v=4';
 function base(makes) {
   const B = makeBudget(), stand = { floodlight: [], alarm: [], turret: [], smelter: [] }; B.makes('try', { makes }); const P = { B, on: B.on, wants: B.wants, want: (id, yes) => B.want(id, yes) }, step = makeSwitchOn({ all: (k) => stand[k].filter((b) => b.built), power: () => P });
   return { B, stand, put(k, id, uses, onBoard = true) { stand[k].push({ id, built: true }); if (onBoard) B.uses(id, { uses }); }, run: (s) => { for (let i = 0; i < s * 20; i++) step(0.05); } };

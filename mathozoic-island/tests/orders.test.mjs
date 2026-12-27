@@ -1,6 +1,6 @@
 // What your partner may take and where they stand (src/jobrules.js), and what can be asked (src/rules_orders.js).
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { choose, watchSpots, tripsFor, sheetAt, pour, lentOut, inTheWayOf, huntersAt, hurtOf } from '../src/jobrules.js?v=4'; import { ORDERS, isDark } from '../src/rules_orders.js?v=3'; import { RULES } from '../src/rules.js?v=10'; import { ITEMS } from '../src/goods.js?v=5'; import { store, add, count, room } from '../../labs/holo-ui/logic.js?v=8'; import { LINE_NAMES } from '../src/sounds.js?v=14';
+import { choose, watchSpots, tripsFor, sheetAt, pour, lentOut, inTheWayOf, huntersAt, hurtOf, onBody } from '../src/jobrules.js?v=4'; import { ORDERS, isDark } from '../src/rules_orders.js?v=3'; import { RULES } from '../src/rules.js?v=10'; import { ITEMS } from '../src/goods.js?v=5'; import { store, add, count, room } from '../../labs/holo-ui/logic.js?v=9'; import { LINE_NAMES } from '../src/sounds.js?v=14';
 const T = (id, x, z, more) => ({ id, x, z, r: 0.3, ...more }), at = { from: [0, 0], home: [0, 0] };
 test('the nearest right thing, and of two as near the one nearer home', () => { assert.equal(choose([T('a', 9, 0), T('b', 5, 0), T('c', 0, 7)], at).id, 'b'); assert.equal(choose([T('a', 10, 0), T('b', -10, 0)], { from: [0, 0], home: [-20, 0] }).id, 'b'); assert.equal(choose([], at), null); });
 test('never one too far from the work, one that was given up, or one an animal is at', () => {
@@ -42,4 +42,14 @@ test('hurt: the marker over them says so, whatever they had been asked', () => {
   const src = readFileSync(new URL('../src/orders.js', import.meta.url), 'utf8'); assert.match(src, /get doing\(\) \{ return hurtOf\(G\.of\) \? R\.doing\.hurt :/); assert.match(src, /get speaks\(\) \{ return hurtOf\(G\.of\) \|\|/);
   // (and no hint, and no small help, comes from somebody who is hurt)
   assert.match(src, /const busy = !!\(away \|\|/); assert.match(src, /\(helped -= dt\) > 0 \|\| away \|\|/); assert.match(src, /if \(hurtOf\(G\.of\)\) \{ says = called = null; soon\.length = 0; \}/);
+});
+test('a thumb on your partner asks them; beside them, over them or behind you it does not', () => {
+  const S = { W: 400, H: 860 }, head = { x: 0.2, y: 0.3, z: 0.9 }, feet = { x: 0.2, y: -0.3, z: 0.9 }, X = 240, top = 301, foot = 559; for (const [x, y, on] of [[X, 430, true], [X + 20, top + 10, true], [X, foot, true], [X + 60, 430, false], [X, top - 30, false], [X, foot + 30, false]]) assert.equal(onBody(x, y, feet, head, S), on, `${x} ${y}`);
+  assert.equal(onBody(X, 430, { ...feet, z: 1.2 }, { ...head, z: 1.2 }, S), false);
+  // (far off they are small, a thumb is not)
+  assert.equal(onBody(X + 20, 430, { x: 0.2, y: -0.02, z: 0.9 }, { x: 0.2, y: 0.02, z: 0.9 }, S), true);
+});
+test('by thumb: the sheet is clear of the round buttons, upright and on its side, and on its side it does not lie over them', () => {
+  const over = (s, w, h, x, y, r) => Math.hypot(Math.max(s.x - w / 2 - x, 0, x - s.x - w / 2), Math.max(s.y - h / 2 - y, 0, y - s.y - h / 2)) < r, up = sheetAt({ W: 400, T: 860, w: 364, h: 262, sx: 120, sy: 370, px: 180, tall: true }); assert.ok(!over(up, 364, 262, 357, 750, 27)); assert.ok(up.y - 131 > 370 + 0.35 * 180);
+  for (const [W, T] of [[860, 400], [740, 360]]) for (const sx of [120, 300, 500, 590, 700]) { const s = sheetAt({ W, T, w: 318, h: 236, sx, sy: 150, px: 120, low: true }); for (const y of [T - 109, T - 45]) assert.ok(!over(s, 318, 236, W - 41, y, 27), `${W} ${sx}`); assert.ok(s.x - 159 >= 0 && s.y - 118 >= 0 && s.y + 118 <= T); assert.ok(sx < W / 2 ? s.x - 159 > sx + 30 : s.x + 159 < sx - 30, `over them: ${W} ${sx} ${s.x}`); }
 });

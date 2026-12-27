@@ -1,6 +1,7 @@
 // THE PICTURES FOR THE QUESTIONS AT THE SIGHT (aimsum.js), drawn in light on the card: they join labs/holo-ui/askpics.js's own when this is loaded, as the fence's do (fencepics.js).
 //   { type: 'flight', per, far, by, last, cm, count }     from you to it along the ground (count: the marks are counted, over them), a mark every `per` (or `by`) metres; per: the arrow's own way, bent, under the straight line, with what it has fallen at each mark
 //   { type: 'reach', far, sure, part }             how far it is good to and how far it is, one over the other        { type: 'angles', table, on, and, last }   the table of angles, and one line of it lit
+//   { type: 'weigh', lb, per, n, last }           how heavy it is as a bar, cut where each dart's share of it ends; the last piece not full where it does not come out even
 //   things to count: 'arrow'
 import { DRAW, SHAPE, FILL } from '../../labs/holo-ui/askpics.js?v=4';
 import { glow, INK } from '../../labs/holo-ui/frame.js?v=1';
@@ -26,6 +27,11 @@ DRAW.flight = (g, p, x, y, w, h, k) => {
 DRAW.reach = (g, p, x, y, w, h) => {
   const m = Math.max(p.far, p.sure), W = w - 72, X = x + 8, bar = (v, Y, on, t) => { const l = W * v / m; g.beginPath(); g.rect(X, Y, l, 13); g.fillStyle = on ? 'rgba(96, 186, 250, 0.45)' : 'rgba(40, 120, 190, 0.3)'; g.fill(); glow(g, 1.2, INK.line, 0.6); write(g, t, X + l + 8, Y + 11, 10, { colour: '#ffffff' }); };
   bar(p.sure, y + 12, false, p.sure + ' m'); bar(p.far, y + 36, true, p.far + ' m'); if (p.part) { g.beginPath(); for (let i = 1; i < 4; i++) { g.moveTo(X + W * i / 4, y + 12); g.lineTo(X + W * i / 4, y + 25); } glow(g, 1, INK.soft, 0.5); return; } const a = X + W * Math.min(p.far, p.sure) / m, b = X + W, Y = p.far < p.sure ? y + 50 : y + 26; line(g, [[a, Y - 14], [a, Y + 14]], 1, INK.soft, 0.4); if (p.far !== p.sure) say(g, '?', (a + b) / 2, (p.far < p.sure ? y + 47 : y + 23), 10);
+};
+DRAW.weigh = (g, p, x, y, w, h, k) => {
+  const all = p.n * p.per, W = w - 40, X = x + 20, at = (v) => X + W * v / all, Y = y + 24, H = 20, done = k == null ? 0 : Math.min(p.n, k), S = (v) => v.toLocaleString('en-US'); g.beginPath(); g.rect(X, Y, W * p.lb / all, H); g.fillStyle = 'rgba(40, 120, 190, 0.35)'; g.fill(); glow(g, 1.2, INK.line, 0.6);
+  if (done) { g.beginPath(); g.rect(X, Y, Math.min(at(done * p.per), at(p.lb)) - X, H); g.fillStyle = 'rgba(96, 186, 250, 0.45)'; g.fill(); } for (let i = 1; i <= p.n; i++) { const on = i <= done, q = at(i * p.per); if (i > 1 && k == null) break; line(g, [[q, Y - 5], [q, Y + H + 5]], on || i === 1 ? 1.5 : 1, on ? HOT : INK.soft, on || i === 1 ? 0.8 : 0.3); }
+  say(g, S(p.lb) + ' pounds', X + W * p.lb / all / 2, Y - 9, 9.5); if (k == null) { say(g, S(p.per), (X + at(p.per)) / 2, Y + H + 14, 8.2, { colour: INK.soft }); if (W / p.n > 44) say(g, '1 dart', (X + at(p.per)) / 2, Y + 13.5, 8.4, { colour: '#ffffff' }); } else for (let i = 1; i <= done; i++) say(g, i === p.n && p.last ? '?' : i, at((i - 0.5) * p.per), Y + H + 14, 8.6);
 };
 DRAW.angles = (g, p, x, y, w, h) => {
   const n = p.table.length, r = Math.min(15.5, (h - 4) / n), X = x + 14, bx = x + w - 92, by = y + h - 10, on = p.table.find((q) => q[0] === p.on); p.table.forEach(([d, a], i) => { const Y = y + r * (i + 0.8), lit = d === p.on || d === p.and; if (lit) { g.beginPath(); g.rect(X - 8, Y - r * 0.74, 128, r); g.fillStyle = 'rgba(96, 186, 250, 0.35)'; g.fill(); } write(g, d + ' m', X + 38, Y, r * 0.6, { align: 'right', colour: lit ? '#ffffff' : INK.soft }); write(g, lit && p.last ? '?' : a + ' degrees', X + 56, Y, r * 0.6, { colour: lit ? '#ffffff' : INK.text }); });

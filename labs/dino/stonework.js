@@ -7,7 +7,7 @@
 //   S.wall(B)           one piece laid: B as in fencework.js. Its ends lie inside the standing stones
 //   S.standing(B, at, seed, { hx, hz, tall, wait })   one tall stone stood on end: they stand where two pieces meet, higher than the wall, and are what is counted
 import { buildStoneWall, SHAPES, PALETTES } from '../../mathwood-valley/labs/stone/stonewall.js';
-import { COURSES } from './fence.js?v=5';
+import { COURSES } from './fence.js?v=6';
 
 export const STONE = 5, WALL = { low: -0.35, high: 1.9, foot: 0.7, crown: 0.46, cap: 0.22, pieces: 4, core: [116, 112, 102] };
 // how the stones are laid: size, irregularity: the Stone Lab's; grown: the whole piece laid out that much smaller and drawn so much larger; wide: its lengths drawn out so much more; worn: how much of each side

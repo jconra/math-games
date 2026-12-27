@@ -5,7 +5,7 @@
 //   B.hold(id, q, size)  hatch.js has it: it is where q says      B.size(id, k)      B.wet(id, k)      B.inside(id, on)  in its shell (coat.js)      B.free(id)  at your heels from now on      B.list      B.get(id)      B.first(kind), B.tight(kind), B.hatchLong(kind), B.tall(kind), B.lies(kind)   how small, how long, how tall
 //   B.feed(id), B.stroke(id), B.job, B.before(dt, o, push), B.hands(dt), B.step(dt), B.plain()
 import * as THREE from 'three';
-import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=8';
+import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=9';
 import { pounds } from '../../labs/dino/feedsum.js?v=1';
 import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
 import { makeHeel, atLab, doorSpot } from './heel.js?v=3';

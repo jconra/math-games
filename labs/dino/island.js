@@ -11,13 +11,13 @@
 // THE PAGE OWNS the renderer (its size, sharpness, tone curve and exposure), the camera and the one sun (its own can be handed in);
 // this piece never sets any of the renderer's settings.
 import * as THREE from 'three';
-import { settingsWith } from '../ecosystem-rt/settings.js?v=37';
-import { STRIDE, DOING, formLen, formAdult } from '../ecosystem-rt/animals.js?v=39';
+import { settingsWith } from '../ecosystem-rt/settings.js?v=38';
+import { STRIDE, DOING, formLen, formAdult } from '../ecosystem-rt/animals.js?v=40';
 import { formName } from '../ecosystem-rt/real.js?v=35';
-import { TPD, TICK, setClock, timeOfDay } from '../ecosystem-rt/world.js?v=36';
-import { SPECIES } from '../ecosystem-rt/species.js?v=37';
+import { TPD, TICK, setClock, timeOfDay } from '../ecosystem-rt/world.js?v=37';
+import { SPECIES } from '../ecosystem-rt/species.js?v=38';
 import { capsuleOf } from '../ecosystem-rt/physics.js?v=36';
-import { tableWith } from '../ecosystem-rt/costs.js?v=36';
+import { tableWith } from '../ecosystem-rt/costs.js?v=37';
 import { loadLand } from '../ecosystem-rt/island.js?v=34';
 import { makeDrawClock, makeTracks } from '../ecosystem-rt/drawclock.js?v=34';
 import { installAir, setAir, airOn, noLift } from './air.js?v=3';
@@ -28,11 +28,11 @@ import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } fro
 import { groundSteps, groundAt, seabedAt } from './terrain.js?v=14';
 import { plantSteps, librarySteps, FORM, LAWN } from './plants.js?v=55';
 import { loadModels, Body, flatSteps, makeDots, standInGeometry } from './bodies.js?v=20';
-import { makeCrowd } from './driver.js?v=8';
-import { turnStep, mostTurn, wrap } from './turn.js?v=10';
-import { makeLieLow } from './lielow.js?v=3';
+import { makeCrowd } from './driver.js?v=9';
+import { turnStep, mostTurn, wrap } from './turn.js?v=11';
+import { makeLieLow } from './lielow.js?v=4';
 import { makeStance } from './keepclear.js?v=2';
-import { makeNotice, eatsPlants } from './notice.js?v=4';
+import { makeNotice, eatsPlants } from './notice.js?v=5';
 import { pickTiers, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
 import { modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=4';
 import { makeSeaLook } from './sea.js?v=3';
@@ -49,19 +49,19 @@ import { stonesSteps } from './boulders.js?v=7';
 import { withSites, roundsOf, makeSites, workAt, HOLDS } from './ore.js?v=1';
 import { oreLook } from './orework.js?v=1';
 import * as dials from './dials.js?v=7';
-import { makeFencing } from './fencing.js?v=7';
+import { makeFencing } from './fencing.js?v=8';
 import { makeBuilt } from './built.js?v=2';
-import { makePlanted } from './planted.js?v=1';
-import { makePlantedWork } from './plantedwork.js?v=1';
+import { makePlanted } from './planted.js?v=2';
+import { makePlantedWork } from './plantedwork.js?v=2';
 import { touches } from './footprint.js?v=1';
 import { makeTaming } from './taming.js?v=5';
-import { makeMinding } from './minding.js?v=1';
+import { makeMinding } from './minding.js?v=2';
 import { makeFishing } from './fishing.js?v=1';
-import { makeEyes, moonOn } from './eyes.js?v=1';
+import { makeEyes, moonOn } from './eyes.js?v=2';
 import { makeNests } from './nests.js?v=1';
 import { makeNestwork } from './nestwork.js?v=1';
-import { makeMouth } from './mouthto.js?v=2';
-import { makeTameWork } from './tamework.js?v=3';
+import { makeMouth } from './mouthto.js?v=3';
+import { makeTameWork } from './tamework.js?v=4';
 import { herdSteps, nearOf } from './firstsight.js?v=4';
 
 export { inClearing, levelFor, LANDING } from './clearing.js?v=2';
@@ -246,7 +246,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const store = makeStore({ land: LAND, saved }); if (store.refused) onTrouble('The saved island was left out: it is from ' + store.refused); let clockTop = null;
   // (slice 3, a fence: fencing.js. Saved in the same lump, beside what is gathered; an island from before there were fences has none. Its drawing is asked for when the first is)
   const fencing = makeFencing({ L, saved: saved && !store.refused ? saved.fences : null, clearing, near: (x, z, r) => near(x, z, r), heightAt, waterDepthAt, post: (m) => post(m), onTrouble, bare: (strips, atOnce) => { if (!plants) return false; plants.keepOff(strips, atOnce); return true; }, draw: async () => {
-    const { makeFencework } = await import('./fencework.js?v=7'); while (!plants) await nextFrame(); const B = dials.BUILT, w = makeFencework({ L, land, group, flora: plants.flora, fine: B.fenceFine.step, full: B.fenceFull.value, ground: D.ground.value, tier: D.soil.value });
+    const { makeFencework } = await import('./fencework.js?v=8'); while (!plants) await nextFrame(); const B = dials.BUILT, w = makeFencework({ L, land, group, flora: plants.flora, fine: B.fenceFine.step, full: B.fenceFull.value, ground: D.ground.value, tier: D.soil.value });
     if (isle.ready) await Promise.all(w.sample().map((m) => renderer.compileAsync(m, camera, scene))); return w; } });
   // (what is built at the base: built.js, isle.build. Solid as the fence's pieces are and told to the simulation with them; in the same lump; its look is the page's own)
   const building = makeBuilt({ L, saved: saved && !store.refused ? saved.built : null, clearing, near: (x, z, r) => near(x, z, r), heightAt, waterDepthAt, post: (m) => post(m), plants: () => plants, besides: () => [...planted.feet(), ...nesting.places().map((q, i) => ({ id: 'nest' + i, x: q.x, z: q.z, turn: 0, w: q.r * 1.7, d: q.r * 1.7, round: true }))] });
@@ -258,7 +258,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const mouth = makeMouth(stance), taming = makeTaming({ L, SPECIES, nameOf: (a) => (a.form ? formName(a.form) : a.sp.name), saved: saved && !store.refused ? saved.tame : null, heightAt, post: (m) => post(m), bodyOf: (id) => bodies.get(id) || null, mouth, work: makeTameWork({ group, heightAt, say: onTrouble }) });
   // (animals that mind people, by how scary a page says it is: minding.js. Till it says, nothing is told and nothing changes)
   const fishing = makeFishing({ L, post: (m) => post(m) });          // (the fish in the water, asked after and taken: fishing.js)
-  const minding = makeMinding({ L, SPECIES, nameOf: (a) => (a.form ? formName(a.form) : a.sp.name), heightAt, post: (m) => post(m), bodyOf: (id) => bodies.get(id) || null, mouth });
+  const minding = makeMinding({ L, SPECIES, nameOf: (a) => (a.form ? formName(a.form) : a.sp.name), heightAt, post: (m) => post(m), bodyOf: (id) => bodies.get(id) || null, mouth, wall: (id) => fencing.api.wall(id) });
   const eyes = makeEyes({ group });
   // (the nests, the eggs in them, and what hatches: nests.js, isle.nests; the simulation's part is labs/ecosystem-rt/eggs.js)
   const nesting = makeNests({ L, SPECIES, saved: saved && !store.refused ? saved.nests : null, heightAt, post: (m) => post(m), wake: () => taming.wake(), mums: () => taming.api.list().filter((m) => m.mum), nameOf: (kind, form = 0) => { const s = SPECIES.find((q) => q.id === kind); return s.forms ? formName(s.forms[form][0]) : s.name; }, dayNow: () => store.now, changed: () => { if (plants) building.clear(); }, work: makeNestwork({ group, heightAt }),
@@ -480,7 +480,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
       // (ECOSYSTEM RT28: marks and dots stay on the water's surface over an animal standing in it, where they are seen)
       if (marks && tr !== OFF) marks.drawn(a, a.swim || a.fly ? a.y : a.top, pxAt(list[idx].d), hl);
     });
-    eyes.done(); if (person) { bulks.length = 0; for (const a of items) { const B = bodies.get(a.id)?.body; if (B && B.o.visible && !a.swim && !a.led) bulks.push({ B, id: a.id, x: a.x, y: a.y, z: a.z, len: a.len, up: a.id === mount || a.rode }); } through.update(dt, bulks, eye, Array.isArray(him) ? him : null); }
+    eyes.done(); if (person) { bulks.length = 0; const H = taming.api.held; for (const a of items) { const B = bodies.get(a.id)?.body; if (B && B.o.visible && !a.swim && !a.led) bulks.push({ B, id: a.id, x: a.x, y: a.y, z: a.z, len: a.len, up: a.id === mount || a.rode, fed: !!H && !H.soon && H.id === a.id }); } through.update(dt, bulks, eye, Array.isArray(him) ? him : null); }
     standIns.count = si; standIns.instanceMatrix.needsUpdate = true; if (standIns.instanceColor) standIns.instanceColor.needsUpdate = true;
     // (bodies not drawn for a while are let go; an animal gone near a carcass lies there dead)
     const alive = new Set(items.map((a) => a.id));
@@ -567,7 +567,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     const animals = [];
     for (const a of items) {
       if (Math.hypot(a.x - x, a.z - z) > r + a.len / 2) continue; const [half, br] = capsuleOf(a.len, a.sp.shape.body), rec = bodies.get(a.id), yaw = rec && rec.yaw != null ? rec.yaw : Math.PI / 2 - a.h;
-      animals.push({ id: a.id, kind: a.sp.id, name: a.form ? formName(a.form) : a.sp.name, x: a.x, y: a.y, z: a.z, heading: yaw, long: a.len, wide: 2 * br, half, doing: DOING[a.state], speed: a.v, young: a.young, swims: !!a.swim, meat: !!a.sp.meat, led: !!a.led, air: a.fly ? Math.max(0, a.y - ground(a.x, a.z)) : 0, get front() { return rec && rec.body && rec.body.o.visible && !a.swim ? through.front(rec.body) : []; } });
+      animals.push({ id: a.id, kind: a.sp.id, name: a.form ? formName(a.form) : a.sp.name, x: a.x, y: a.y, z: a.z, heading: yaw, long: a.len, wide: 2 * br, half, doing: DOING[a.state], speed: a.v, young: a.young, swims: !!a.swim, meat: !!a.sp.meat, led: !!a.led, air: a.fly ? Math.max(0, a.y - ground(a.x, a.z)) : 0, kg: Math.round(a.kg), get front() { return rec && rec.body && rec.body.o.visible && !a.swim ? through.front(rec.body) : []; } });
     }
     if (only === 'animals') return { animals };
     // (the boulders as they are drawn: { id, x, z, r, heading, half, height, top, low, size }; and the pieces of one that was split, till they are taken away)
@@ -669,7 +669,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   loaded.catch((e) => onTrouble(e.message || String(e)));
 
   const isle = {
-    group, scene, sun, hemi, L, loaded, frame, people(list, ways = null) { persons = list || NOBODY; minding.facing = ways; }, near, nearFor, through, past: through.past /* (how far behind somebody's head a view may stand before it is in an animal: seethrough.js) */, fell, clearFallen, pick, split, take, site, dig, get sites() { return L.sites ? L.sites.map((s) => site(s.id)).filter(Boolean) : []; }, loose: lying && lying.api, fence: fencing.api, build: building.api, planted: planted.api, tame: taming.api, nests: nesting.api, minds: minding.api, hit: minding.hit, scareOff: minding.scareOff, hunters: minding.hunters, fish: fishing.api, weather, saved: () => ({ ...store.saved(), ...fencing.saved(), ...building.saved(), ...taming.saved(), ...nesting.saved(), ...(sites ? { ore: sites.saved() } : {}) }), far: FAR, heightAt, waterDepthAt, waterAt, ground, seabed, waterOver, clearing: L.clearing || null, dials, setTier,
+    group, scene, sun, hemi, L, loaded, frame, people(list, ways = null) { persons = list || NOBODY; minding.facing = ways; }, drowse: (id, n = 1, o = {}) => taming.drowse(id, n, o, minding.api.setting() === 'friendly'), near, nearFor, through, past: through.past /* (how far behind somebody's head a view may stand before it is in an animal: seethrough.js) */, fell, clearFallen, pick, split, take, site, dig, get sites() { return L.sites ? L.sites.map((s) => site(s.id)).filter(Boolean) : []; }, loose: lying && lying.api, fence: fencing.api, build: building.api, planted: planted.api, tame: taming.api, nests: nesting.api, minds: minding.api, hit: minding.hit, scareOff: minding.scareOff, hunters: minding.hunters, fish: fishing.api, weather, saved: () => ({ ...store.saved(), ...fencing.saved(), ...building.saved(), ...taming.saved(), ...nesting.saved(), ...(sites ? { ore: sites.saved() } : {}) }), far: FAR, heightAt, waterDepthAt, waterAt, ground, seabed, waterOver, clearing: L.clearing || null, dials, setTier,
     get exposure() { return DL.exposure; }, get hour() { return hourAt(simNow()); }, get sunHour() { return fixedHour ?? hourAt(simNow()); } /* (the hour the light stands at: whoever asks whether it is day or dark asks this one; `hour` is the clock) */, get daylight() { return DL; }, show(on) { group.visible = on; },
     get paused() { return st.paused; }, pause(on) { wantPaused = st.paused = on; if (!waiting) post({ type: 'pause', on }); }, get speed() { return st.want; }, setSpeed(v) { st.want = v; st.speed = v; post({ type: 'speed', v }); },
     // (so many hours at once, and then on at 1x by itself, not a step later: hours slept. Gives the tick it ends at; `tick` is where the run is)

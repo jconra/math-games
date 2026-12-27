@@ -14,8 +14,8 @@
 //   S.page.open(b, …)  the page of light every station shares (station.js)      S.draws()  power in use now, S.power()  the units free (?power=5 for trying, else the power system's)
 // A BUILDING'S LIFE: light with its footprint on the ground -> what it takes goes in, in as many loads as it needs, each counted at once -> everyone steps off, it rises out of the light -> it stands.
 import * as THREE from 'three';
-import { ItemView } from '../../labs/holo-ui/items.js?v=5';
-import { add } from '../../labs/holo-ui/logic.js?v=8';
+import { ItemView } from '../../labs/holo-ui/items.js?v=6';
+import { add } from '../../labs/holo-ui/logic.js?v=9';
 import { apart, toOwn, toWorld, headingOf } from '../../labs/dino/footprint.js?v=1';
 import { inside } from '../../labs/dino/walk.js?v=5';
 import { BUILDINGS, LAB } from './rules_things.js?v=5';
@@ -26,12 +26,12 @@ import { sideOf } from './reach.js?v=12';
 import { askBuild, holds, moved } from './stationsum.js?v=5';
 import { list as said, word, many } from './say.js?v=4';
 import { met } from './way.js?v=1';
-import { lightOf, rising, footOn } from './glow.js?v=1';
+import { lightOf, rising, footOn } from './glow.js?v=2';
 import { makePlacing } from './placing.js?v=4';
 import { makeStation } from './station.js?v=6';
 import { joinWorks } from './works.js?v=5';
 import { joinCrates } from './crates.js?v=4';
-import { KINDS } from './kinds.js?v=2';
+import { KINDS } from './kinds.js?v=3';
 import { going } from './batch.js?v=4';
 import { joinTrough } from './trough.js?v=4';
 

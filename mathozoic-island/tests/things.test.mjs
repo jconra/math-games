@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GOODS, FROM, RECIPES, BUILDINGS, FENCES, LAB, WORTH } from '../src/rules_things.js';
 import { ITEMS } from '../src/goods.js?v=5';
-import { ORDER, HANDY, bestTool, store } from '../../labs/holo-ui/logic.js?v=8';
+import { ORDER, HANDY, bestTool, store } from '../../labs/holo-ui/logic.js?v=9';
 import { LIST, makeSystems } from '../src/systems.js';
 
 const lb = (of) => Object.entries(of).reduce((a, [id, n]) => a + ITEMS[id].lb * n, 0);
@@ -18,7 +18,7 @@ test('from empty hands everything can be reached, in the order of the machines',
   for (const id of [...Object.keys(FROM), ...RECIPES.map((r) => r.id), ...Object.keys(GOODS)]) assert.ok(have.has(id), id + ' can never be had'); for (const id of Object.keys(BUILDINGS)) assert.ok(stands.has(id), id + ' can never be built'); assert.ok(order.indexOf('bench') < order.indexOf('crank'));
 });
 test('everything there is to gather or make is needed for something', () => {
-  const used = new Set([...RECIPES, ...Object.values(BUILDINGS)].flatMap((q) => Object.keys(q.of))); for (const f of Object.values(FENCES)) for (const id of Object.keys(f)) used.add(id); for (const id of [...Object.keys(FROM), ...Object.keys(GOODS)]) assert.ok(used.has(id) || ITEMS[id].use || /arrow|round|saddle|circsaw/.test(id), id + ' is of no use');
+  const used = new Set([...RECIPES, ...Object.values(BUILDINGS)].flatMap((q) => Object.keys(q.of))); for (const f of Object.values(FENCES)) for (const id of Object.keys(f)) used.add(id); for (const id of [...Object.keys(FROM), ...Object.keys(GOODS)]) assert.ok(used.has(id) || ITEMS[id].use || /arrow|round|dart|saddle|circsaw/.test(id), id + ' is of no use');
   // (an ore is only ever melted: it is as useful as its bar)
   for (const id of [...Object.keys(FROM).filter((k) => !['sulfur', 'berries', 'fig', 'meat', 'ore', 'copperore', 'fish'].includes(k)), 'iron', 'copper', 'board', 'rope']) assert.ok([...RECIPES, ...Object.values(BUILDINGS), ...Object.values(FENCES).map((of) => ({ of }))].filter((q) => q.of[id]).length >= 2, id + ' is needed for one thing only');
 });

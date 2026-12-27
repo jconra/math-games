@@ -13,11 +13,13 @@
 //   remake(ids, look)   those pieces are of another look from now on: one that stands is made over where it stands (a wall of logs one of stones), one that does not goes up so
 //   leaves(id)   how far a gate's leaves have swung this moment, radians (0 shut)        inWay(id, to, x, z, r)   is someone there in the way of its leaves, going from where they are to `to`
 //                (0 shut, 1 or -1 open)        bodies = (piece) => [[x, z, r], ...]   whom a moving leaf stops before (a page sets it; left out: nobody)
+//   wall(id)     a piece that stands: { a, b (its posts' feet), look, gate, tall }, or null        struck(id, { from: [x, z], k, hold, topple })   something out there strikes it (its logs shake, k metres at
+//                their tops), leans on it for `hold` seconds, or has it over (topple: said just before it is taken down) -> { at: [x, y, z] the ground at its middle there, n: [x, z] the way the blow goes, look, gate, tall }
 //   prepare(look)   it is about to be planned or built: what its drawing needs is made ready
 //   way(w)       (the lab) how the stones of a stone wall lie: stonework.js WAYS; left out: how they do
 //   looks, look  what a fence can be made of, and the one it is when nobody says (fence.js LOOK)
 // It builds what it is told: whether a piece that cannot stand may be asked for is the page's own rule.
-import { LOOK, LOOKS, GATE, lookOf, piecesOf, canStand, makeFences, solids, bars, turnOf, sweeps } from './fence.js?v=5';
+import { LOOK, LOOKS, GATE, lookOf, piecesOf, canStand, makeFences, solids, bars, turnOf, sweeps } from './fence.js?v=6';
 import { BUILT, on as onDial } from './dials.js?v=7';
 
 export function makeFencing({ L, saved = null, clearing = null, near, heightAt, waterDepthAt, post, draw, bare = null, onTrouble = () => {} }) {
@@ -57,6 +59,11 @@ export function makeFencing({ L, saved = null, clearing = null, near, heightAt, 
     remake(ids, look) { const now = F.remake([].concat(ids), look), up = now.filter((p) => p.built); if (up.length) { refresh(); tell(); if (W) for (const p of up) W.change(p); else begin(); } return now.map((p) => p.id); },
     open(id, from = null) { const p = F.piece(id); if (!p) return false; const side = from ? (p.b[0] - p.a[0]) * (from[1] - p.a[1]) - (p.b[1] - p.a[1]) * (from[0] - p.a[0]) : -1; return swing(id, side > 0 ? -1 : 1); },
     shut: (id) => swing(id, 0), bodies: null,
+    wall(id) { const p = F.piece(String(id).replace(/[ablm]$/, '')); return p && p.built ? { id: p.id, a: up(p.a), b: up(p.b), look: lookOf(p), gate: !!p.gate, tall: LOOKS[lookOf(p)].tall } : null; },
+    struck(id, { from, k = 0.05, hold = 0, topple = 0 } = {}) {
+      const w = api.wall(id); if (!w) return null; const [ax, ay, az] = w.a, dx = w.b[0] - ax, dz = w.b[2] - az, l = Math.hypot(dx, dz) || 1, F0 = from || [ax, az], u = Math.max(0.12, Math.min(0.88, ((F0[0] - ax) * dx + (F0[1] - az) * dz) / (l * l))), x = ax + dx * u, z = az + dz * u, side = (F0[0] - x) * -dz + (F0[1] - z) * dx > 0 ? -1 : 1, n = [-dz / l * side, dx / l * side];
+      if (W) W.strike(topple ? { x: (ax + w.b[0]) / 2, z: (az + w.b[2]) / 2, nx: n[0], nz: n[1], k: topple, hold: 1.2, only: true } : { x, z, nx: n[0], nz: n[1], k, hold }); return { ...w, at: [x, heightAt(x, z), z], n };
+    },
     leaves: (id) => { const p = F.piece(id); return !p ? 0 : W ? W.turn(p) : turnOf(p); }, inWay(id, to, x, z, r = 0.35) { const p = F.piece(id); return !!p && sweeps(p, W ? W.turn(p) : turnOf(p), (Math.sign(to) || 0) * GATE.wide, x, z, r); },
   };
   function swing(id, to) { const p = F.swing(id, to); if (!p) return false; tell(); if (W) W.swing(p); return true; }

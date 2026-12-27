@@ -59,6 +59,8 @@ export function plan(n, seed = 1, { PACE } = AXE) {
   for (let i = 0; i < n; i++) { const v = 0.93 + 0.14 * R(), back = (i ? PACE.back : PACE.first) * v, down = PACE.down * (0.95 + 0.1 * R()), from = t, top = from + back, fall = top + PACE.hang * (0.6 + 0.9 * R()), bite = fall + down; out.push({ from, top, down: fall, bite, high: ((i % 2 ? 1 : -1) * (0.35 + 0.65 * R())) * 0.02, wide: (R() - 0.5) * 0.09, first: !i }); t = bite + PACE.stuck; }
   return out;
 }
+// (the first blow drawn quicker, k of its time, and all the others so much sooner: a page that wants it to land soon after the key)
+export function quicken(plan, k = 0.8) { const f = plan[0], cut = (f.bite - f.from) * (1 - k); for (const q of ['top', 'down', 'bite']) f[q] = f.from + (f[q] - f.from) * k; for (const b of plan.slice(1)) for (const q of ['from', 'top', 'down', 'bite']) b[q] -= cut; return plan; }
 // WHERE TO STAND SO THAT THE BLOW IS SEEN: the bearing from the trunk, given the bearing the view is from (`sight`) and theirs now
 // (`from`). The axe comes round from their right, so the view should have them on its left, their right side to it: BESIDE is
 // how far round from the view (radians), the nearest of it to where they are, so it is a sidestep. Then, one after another,

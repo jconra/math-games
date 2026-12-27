@@ -2,12 +2,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ITEMS } from '../src/goods.js?v=5';
-import { store, count, weight, fits, add } from '../../labs/holo-ui/logic.js?v=8';
+import { store, count, weight, fits, add } from '../../labs/holo-ui/logic.js?v=9';
 import { takes, most, works, coming, lying, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, cells, LEAST, undone, holding, some, going, pulled } from '../src/batch.js?v=4';
-import { widthOf } from '../../labs/holo-ui/type.js?v=3';
+import { widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
 import { makeStores } from '../src/stores.js?v=4';
 import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=5';
-import { snapped, reason, WHY, nameOn, pageOf, crateOf, TABS } from '../src/spot.js?v=3';
+import { snapped, reason, WHY, nameOn, pageOf, crateOf, stationOf, TABS } from '../src/spot.js?v=3';
 
 const S = (mine, ...boxes) => makeStores({ yours: store(100, 12, mine), crates: () => boxes.map((l) => ({ box: store(200, 12, l) })) }), iron = recipe('iron'), board = recipe('board');
 test('a batch takes its things so many times over, and the fuel by the log: one begun is one spent', () => { const [id, n] = Object.entries(iron.of)[0], per = iron.burns[1]; assert.equal(takes(iron, 3)[id], 3 * n); assert.equal(takes(iron, per).wood, 1); assert.equal(takes(iron, per + 1).wood, 2); assert.deepEqual(takes(board, 4), { wood: 4 }); });
@@ -56,6 +56,12 @@ test('the Build page fits every screen at its full size: names 9 high and whole,
 test('the crate\'s page fits every screen: names 9 high and whole under every thing there is, slots for a thumb, as wide as the pack\'s own page', () => {
   for (const [W, H] of SCREENS) { const Z = crateOf(W, H), at = `${W}x${H}`; assert.ok(Z.w * Z.k <= W && Z.h * Z.k <= H * 0.97, at + ' is too large'); assert.ok(Math.min(Z.cell - 2, Z.row - 2, Z.head, Z.btn) * Z.k > 37.9, at); assert.ok(9 * Z.k >= 8.9, `${at}: names ${9 * Z.k}`); if (!Z.small && W > 1000) assert.ok(Z.w * Z.k >= W * 0.6, at);
     for (const I of Object.values(ITEMS)) { const T = nameOn(I.name, Z.cell - 2); assert.equal(T.lines.join(' '), I.name); for (const t of T.lines) assert.ok(widthOf(t, T.size) <= Z.cell - 2, `${at}: ${t}`); } }
+});
+test("a station's page on a phone on its side: before your eyes, all of it on the screen, words 9 high at least, everything pressed for a thumb; and on any other screen as it was, beside you", () => {
+  for (const at of ['bench', 'smelter', 'fabricator', 'sawmill']) { const L = rowsFor(at), deep = Math.max(...L.map((q) => Object.keys(takes(q, 1)).length)), says = (room) => Math.max(...L.map((q) => { const T = saysOf(q); return [T.line + '. The saw has no charge', T.fire].filter(Boolean).flatMap((t) => wrap(t, 11, room)).length; })); assert.ok(L.length, at);
+    for (const [W, H] of SCREENS) { const Z = stationOf(W, H, L.length, deep, says), is = `${at} ${W}x${H}`; if (H >= 560 || W < H) { assert.equal(Z, null, is); continue; }
+      assert.ok(Z.w * Z.k <= W && Z.h * Z.k <= H * 0.971, `${is} is too large: ${Z.w * Z.k}x${Z.h * Z.k}`); assert.ok(9.5 * Z.k >= 9, `${is}: words ${9.5 * Z.k}`); assert.ok(Math.min(Z.cells.s + 4, Z.btn, 42) * Z.k >= 38, is); assert.ok(Z.cells.cols * Z.cells.s + (Z.cells.cols - 1) * Z.cells.gap <= Z.col, is);
+      for (const q of L) { const n = Object.keys(q.of).length, no = needsOf(q, takes(q, 1)); assert.ok(n * (Z.u + 34) + 52 + Z.u <= Z.col, `${is}: the figures of ${q.id} go over`); assert.ok(wrap(no, 11, Z.col - 24).length <= 2, `${is}: ${no}`); assert.ok(wrap(wantsOf(q, takes(q, 1)), 11, Z.col).length <= Z.lines, `${is}: ${wantsOf(q, takes(q, 1))}`); } } }
 });
 // (2026-12-27: opened again, a still whose log was burning stood still until you came near it: only a queue was asked for)
 test('a station at work goes on far away too: a queue, or a log on the still\'s fire', () => { assert.equal(going({ q: [['iron', 2, 2]] }), true); assert.equal(going({ w: 6, t: 3 }), true); for (const d of [{}, { q: [] }, { w: 0 }, { out: { iron: 3 } }]) assert.equal(going(d), false, JSON.stringify(d)); });

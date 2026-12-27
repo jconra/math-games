@@ -1,6 +1,6 @@
 // What a page asks and is told about feeding an animal (taming.js), with no page: the real rules of the simulation behind it, the messages between them as the island passes them on, and the lump it is saved in.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
-import { makeTaming } from '../taming.js?v=5'; import { makeSim } from '../../ecosystem-rt/sim.js?v=43'; import { loadLand } from '../../ecosystem-rt/island.js?v=34'; import { SPECIES } from '../../ecosystem-rt/species.js?v=37'; import { tellFolk, folkNow, whyNot } from '../../ecosystem-rt/tame.js?v=4'; import { LANDING } from '../clearing.js?v=2';
+import { makeTaming } from '../taming.js?v=5'; import { makeSim } from '../../ecosystem-rt/sim.js?v=43'; import { loadLand } from '../../ecosystem-rt/island.js?v=34'; import { SPECIES } from '../../ecosystem-rt/species.js?v=38'; import { tellFolk, folkNow, whyNot } from '../../ecosystem-rt/tame.js?v=4'; import { LANDING } from '../clearing.js?v=2';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url))), H = L.world / 2, C = LANDING[0];
 // (a small island: the simulation, and the page's part of it told and heard as island.js does it)
 function island({ saved = null, seed = 1, at = 300, hour = 0 } = {}) {
@@ -50,4 +50,9 @@ test('for a game\'s page: an empty hand held out keeps it waiting, what the page
 test('a card says of a baby that the page walks that it is led, whatever the simulation calls that: it carries nobody', () => {
   const I = island(); I.you = { x: 0, y: 5, z: 0 }; I.T.api.list(); I.sim && tellFolk(I.sim, { eggs: { hatch: { token: 'led-1', kind: 'horned', form: 0, sex: 1, x: C.x + H + 20, y: C.z + H, who: 0, grow: 0.1 } } }); I.step(6);
   const m = I.T.api.list().find((c) => c.egg === 'led-1'); assert.ok(m && m.tame, 'it is yours'); assert.equal(m.led, false); assert.ok(I.T.api.lead(m.id, () => ({ x: C.x + 20, z: C.z, h: 0, v: 0 }))); I.step(3); const c = I.T.api.of(m.id); assert.equal(c.ph, 'ride'); assert.equal(c.led, true); I.T.api.lead(m.id); I.step(3); assert.equal(I.T.api.of(m.id).led, false);
+});
+test('it looks at you; but while you still walk round to its head, to where you will stand', () => {
+  const I = island(), a = first(I), p = meet(I, a), at = { x: p.x, z: p.z }, side = a.h + Math.PI / 2, mid = { x: a.x - H, z: a.y - H }; let on = null; I.you = { x: mid.x + Math.cos(side) * 2.5, y: 5, z: mid.z + Math.sin(side) * 2.5 };
+  const you = I.you, off = (q) => { const L = I.items(); I.T.before(L, I.sim.tick, 0.5); const it = L.find((o) => o.id === a.id), l = I.T.lookOf(it); assert.ok(l, 'it looks at something'); const d = Math.atan2(l.z - it.z, l.x - it.x) - Math.atan2(q.z - it.z, q.x - it.x); return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); };
+  I.T.api.offers(p.x, p.z, 60); I.step(2); I.T.api.hold({ id: a.id, berries: 6, at: p.palm, soon: () => on && { ...on, wx: 1, wz: 0 } }); I.step(1.5); assert.ok(off(you) < 0.2, 'at you, when you walk nowhere: ' + off(you)); on = at; I.step(4); assert.ok(off(at) < 0.1, 'to the place: ' + off(at)); assert.ok(off(you) > 0.8);
 });

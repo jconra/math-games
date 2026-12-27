@@ -19,6 +19,7 @@ There is no build step and nothing is copied: the game is three labs in one scen
 | `labs/holo-ui/logic.js`, `inventory.js`, `figure.js`, `beam.js`, `hungry.js`, `grip.js` | things and weights, the inventory, you as lines, the storage bar and its beam, "Hungry", a tool in a closed hand |
 | `labs/holo-ui/ask.js`, `swing.js` | the question's card, the ring for math off, where an axe's blow goes |
 | `mathwood-valley/src/math/gathering.js` | the questions, at each player's own step, and what becomes of an answer |
+| `berrysum.js` | the question at a berry bush, about that very bush: its own number of berries, on a branch, branch by branch, picked, not ripe, shared out (the step is still `gathering.js`'s; `tests/berrysum.test.mjs`) |
 | `pi-nebula/src/pets/petpose.js` | the stoop: a hand to the water, a hand in a bush |
 | `shared/players.js` | the save |
 | `pi-nebula/kit/crew.js`, `src/player.js`, `chase.js`, `walls.js`, `moves.js` | the people, their walking, the camera behind you |
@@ -38,7 +39,7 @@ need no page, each with its tests:
   `deck.js` their rules (what is chosen, when the last may be left), `slidepaint.js` how they look, `risksigns.js` the safety briefing's signs in lines, `machine.js` the machine in light beside them (`screen.js` `standsFor`: on the line from the eye to the slide's glow, so it stands round it from every chair)
 - `guide.js` your partner showing the way, `follow.js` your partner coming with you (and standing where they are not in the middle of what
   you see: `inTheWay`), `comes.js` so that they are never left behind (held up, they look for another way with `round.js`; far behind and
-  unseen, they go on from your own tracks)
+  unseen, they go on from your own tracks); `roundus.js` where they do not go: through the legs or the ladder of the animal you ride (`beside`), and between the view and you (`freeView`: if they are there, out by the quickest way)
 - `control.js` the control room and its door (after you: your partner steps out of a doorway you mean to go through) round the test: when you are "in to watch" (anywhere in the room), what your partner does while it charges
   (`through`), and how they come in with you afterwards so that the door can be shut. The charge itself is the lab's: `labs/wormhole/charge.js`
 - `behind.js` how far behind you the view may stand: in and out like something with weight, never at once. An animal that comes between you and it, or round it, is seen through (`labs/dino/seethrough.js`: a fifth of it stays, a
@@ -95,7 +96,7 @@ picture for more than a second: the flora library's bark (about 2.7 s in), the p
   the first time, opening the page once more, or going back from the first slide, has "Welcome back" again. Nobody's island is ever written over
 - **More than one saved game**: the same slide with a card for each (`slides.js` `backFor`, drawn by `gamespaint.js`): who you are and who goes with you, the name, the day, the sign of how
   risky it is; the one played last is first and lit, and is the one whose island is made meanwhile. Another card opens the page again with `?play=<their id>` (out of the address at once), and goes
-  straight on to "Opening the way back". The small x of a card, or Delete, asks "Give up Sam's island?" on the card itself; only a press on that gives it up. Six are kept (`rules.js` `save.games`): then
+  straight on to "Opening the way back". The small x of a card, or Delete, asks "Give up Sam's island?" over them all, with two buttons, Give it up and Keep it. Held upright the cards lie two and two in the middle of the sheet and the view goes nearer, to just them (`gamespaint.js` MIDDLE). Six are kept (`rules.js` `save.games`): then
   "New game" says so, and `?new` comes to this slide too
 - **`?at=`, `?quick` and `?hold` have no slides**: `main.js` at once, behind the turning rings. When the island and the rooms are ready and
   the pictures come quickly the wait lifts (`behindTheWait`), on a slow machine 20 seconds after the rooms are ready all the same
@@ -114,9 +115,11 @@ partner, the same way: two presses and both are picked. Before they have come in
 - `tagplaces.js` where each name goes: over its person, or moved aside with a thin line down to them where it would lie on another name, on the screen, on a face or across
   somebody who has none (who could be taken for them)
 - `chairs.js` how each chair is got up from; up from it you turn to the two who speak, and look at whoever says something till your first step
+- `resting.js` how the hands lie of everybody who sits there: in the lap and on the legs (the table is out of reach), the fingers bent, each in a way of their own; a test keeps any two apart.
+  Somebody new at the table needs their own there
 
 and with a page: `picking.js` the view, the keys, the mouse, the thumb; `table.js` the people, made right after the first picture, before anything else of the game (all seven
-are there about six seconds after it, and the rest of the game is made some five seconds later than if it went first), and handed to the game as they are; `pictures.js` everyone's photograph, shown until they are there; `rising.js` you, and later your partner,
+are there about six seconds after it, and the rest of the game is made some five seconds later than if it went first), and handed to the game as they are; `pictures.js` everyone's photograph, shown until they are there, and made lighter before it is put on the screen, which takes light away (brown hair came out black); `rising.js` you, and later your partner,
 up out of the chair.
 
 **The photographs** (`assets/who/`) are made by `node mathozoic-island/tools/portraits.mjs` from the very same people: again whenever `rules.js` `who`, `cast.js` or the crew
@@ -139,6 +142,10 @@ from behind your shoulder, and the question opens on a card beside the thing. No
 away. A wrong answer is another try. The right one sets you swinging, one heavy swing for each three chops; the tree falls away from you, its
 trunk goes up the beam and the stump stays. With the math off you hold the key while a ring fills, and the rest is the same;
 let go and the blows done stay done.
+From the key to the first blow is about a second and a quarter: the last step, the turn and the tool going up are one movement (`gather.js`
+`LUNGE`, `QUICK`, `NEAR_BY`), and at a stone a place close by is taken before a better view of the blow (`stand.js` `close`). The ring stands beside
+you and the thing you work on, never over your head and hands, at every station too (`ask.you`, `ringBeside` in `labs/holo-ui/logic.js`). A hint
+("Press C to make a spear") is never said in the place of a sign: at the foot of the screen then, or on a narrow one when the sign has gone.
 
 - **What a thing gives is by its own size**, never by the answer nor by whether the math is on
 - **A stone axe cuts only thin trees** (`rules.js` `cuts`); at a thicker one the sign says "Needs a better axe". An iron axe cuts any tree, in half the swings
@@ -262,6 +269,22 @@ A baby that hatched with you is walked by `babies.js` (next part), and is one of
 
 `?tame=horned,duckbill` in the address: the nearest grown one of each kind is yours from the start, beside you. `__game.systems.of.tame` in the console.
 
+### Meat eaters
+
+A meat eater is won over by meat or fish, in place of berries. What it does is the island's (`labs/ecosystem-rt/hunters.js`, its numbers in `hunterrules.js` `MEAT`), what you do is `hunter.js`, its numbers `rules_tame.js` `HUNTER`.
+
+- **On Adventure and Scary** it must be asleep first: sleeping darts (`weapons.js`; so many by its weight, `labs/dino/darts.js`), each of which makes it slower, till with the last it lies down by itself (out of the water first).
+  It sleeps two minutes. E beside its nose lays the meat there; it smells it, waits till you have stepped back, gets up, eats, looks at you and goes its way. From then on this one never has you in mind, and takes its next
+  meals awake: a small one (up to `HUNTER.byHand` kilos) from your hand, as a plant eater its berries (`tame.js`), a big one from the ground before you. So many meals by its weight (raptor 3, the biggest 6), and it is yours.
+- **On Friendly** no dart does anything, and any hunter takes meat or fish from you as it is.
+- **Yours** it has a name, a card, food and water like the others, eats of the meat in the trough (`trough.js`: up to twelve pieces, beside the berries), and hunts nobody of yours. By night it goes to meet what comes to
+  the wall, as near as the wall lets it, and roars, and they run. The big ones carry the maker's saddle (`SEATS`); a raptor is too light to be ridden (`RIDE.least`), and a Spinosaurus has its sail where you would sit.
+- A raptor out of an egg that hatched with you is one of these from the start.
+- `labs/dino/meatsum.js` the sums: what it has eaten, how many meals still, how many pieces lie there. With the math off none.
+- What a big sleeper lets you hear (`hunter.js` `sleepers()`): its weight as it lies down, and each breath, asked of its own clips.
+
+`__game.isle.drowse(id, n, { from: { x, z } })` puts `n` darts in; with 0 it only tells: `{ need, has, asleep }`, or null for one no dart is for. `__game.isle.tame.own(id)` makes any animal yours.
+
 ## Eggs, the incubator and babies
 
 One of the systems (`eggs.js`, `G.of.eggs`), over the island's nests (`labs/dino/README.md`, "Nests and eggs"). Every number is in `rules_eggs.js`, most of them stand-ins; the kinds are `labs/dino/eggkinds.js`.
@@ -285,7 +308,12 @@ One of the systems (`eggs.js`, `G.of.eggs`), over the island's nests (`labs/dino
 - **Adventure**: raptors come to the fence about every second night (`nights.js`), and always the first; before there is a fence they only stand off and call that night. They stop at the edge of the trees, go round, try it one at
   a time. A closed ring keeps them out; a gap or an open gate does not. Before dawn they go.
 - **Scary**: that, and in a thunderstorm the big one (`bigone.js`): its steps are felt before it is seen, it goes round, leans on the wall (wood gives after `lean.wood` times, stone holds), and puts its head in where the ball cut the
+  building open. It is not always the same one; its name is the one it has in the island's stories. Once a piece of the wall is broken it comes in by that hole if there is something to see, and goes out by it: one piece a visit, two at the most.
+- **Right beside one** (`mindrules.js` `stalk.beside`, `close`): it turns to you, calls, and springs a few seconds later. What is on its way home goes home, and does not keep you from the cot.
   building open. It is not always the same one; its name is the one it has in the island's stories.
+- **At the wall** (`clawed.js`; what is drawn: `labs/dino/minding.js`, `fencework.js` `strike`): each time claws strike, the logs there shake, each by itself, and splinters fly on both sides, with the sound on the same frame; in
+  a leap it catches the top and looks over at whoever is inside; a big one's weight bends the logs, and a piece that gives goes over inwards. Your partner looks there, and the screen says where: "Something is at the gate, behind you".
+  Numbers: `rules_danger.js` `clawed`. For a wall struck by anything else: `isle.fence.struck(id, { from: [x, z], k })`.
 - **A blow** (`knock.js`) takes health, pushes you back, and darkens the edges a moment. Under a third of it the edges stay a little dark and you go slower. At none of it you go down, the picture closes, and you wake on the cot
   (`cot.js`), some hours later, with half of it. What was raw lies in your pack where you fell (`leftpack.js`), marked on the map and by a thin light, for as long as it takes. Your partner, hurt, goes down on one knee (`hurtpose.js`) and says so, aloud and on the marker over them, till you help them up; the leaves make way for them as for a thing put down.
 - **Hunting** (`hunted.js`; Adventure and Scary): a small animal brought down is food, one press beside it, more of it the heavier it was (`meat`). What does not fit lies there still. A big one is left to the island.
@@ -360,12 +388,37 @@ in the middle of a night, it is day in five seconds (`scare.js` `makeLight`) and
 **What the keys do** is a list any part of the game adds to (`keys.js`; every system has it as `G.keys`): `const off = G.keys.add('Right button', 'aim', { when: () => ['adventure', 'scary'].includes(G.scare()) })` puts a line in before
 the last one, `off()` takes it out; `thumb: true` is a line of the thumbs' list, `after: 'E'` says where. `when` is asked each time. The number keys' line goes by how long `carry.A.row()` is. Sixteen lines fit, wide, upright and by thumb.
 
+## What is sent home, and "Tell us"
+
+As Pi Nebula and Mathwood Valley do it, with their own pieces: `tellus.js`, one system (the first line in `systems.js`, so that every answer is heard), imports Mathwood's feedback module, note box, share switch, words and
+report of a question, and copies none. Ask for them as it does, without a number: `feedback.js?v=1` would be a second module that nobody listens to.
+
+- **Sent by a press**: a note from "Tell us" (the second tab of the settings page: `setpage.js` shows it, `tellus.js` paints it) with where you are and the levels; the question on the card with "Is this question confusing?" at the
+  foot of its Help (`K.tell` in `labs/holo-ui/ask.js`), with a note or without.
+- **Sent while the switch "Share play data" is on** (it starts as in the other games): the session, each answer (kind of math, its point, right or not, how long), a level change, the first of each thing made, built, tamed and hatched
+  and the message home (`first`: which thing, which day), the frame rate once a minute.
+- **Never sent**: a name. Questions can have one in them (an animal's, your partner's): `nameless` takes it out. A new thing that is sent must not carry one either.
+- **A rig's browser sends nothing** unless the address has `?fbsend`; then stop it before it leaves (`rigs/night/tellus/kit.cjs`). `?maker` makes it "Maker's note" on that device.
+
+Every post says `game: 'mathozoic-island'` and the build (`shared/gametag.js` reads the number of `src/start.js`). A box to write in on a page of light: `notebox.js`.
+
+**Every question counts, once.** All cards go through `gather.ask`, and `counted.js` stands in front of it: the first pick of each question goes into the shared levels under its kind of math. It reads the kind from the sums in the
+question's Help; what those do not say is in its table `OWN`, or the question brings `q.math = [kind, point]`. Mathwood's own gathering questions record themselves. `node tests/allasked.mjs` prints every question the game can ask and
+what it counts as; `tests/counted.test.mjs` fails on one that counts as nothing.
+
+**One step for the whole game** (`step.js`, `G.grade()`): how far the child is, moved by the first answer to every question, whatever it was about. It is a ladder of Mathwood's own levels, a school year a rung: to begin with a
+rung up for each right answer; a miss has the rung asked once more, and missed again it stays at the last one answered right; from then on a point up for a right answer and four down for a miss. A tree, a boulder, a bush and ore
+have ladders of their own (`gathering.js`); each begins from this step. `tests/step.test.mjs` plays whole evenings with it.
+
 ## Planning and building a fence
 
 P, or the Plan tab on what you carry, once the door has been pushed open. Everything stands still (`isle.pause`; hunger, thirst, the hour, growth, animals), the view goes up over the
 base, and a fence is drawn there: a click a post, the first post again closes the ring, a side may end at the lab's wall or at another fence. P, Esc or Done and the view comes down to the
 very place it left. None of it is asked for till you are out of the door (`main.js` `planning`, one block), and none of it is among the first picture's files.
 
+- **A plan is a drawing, not a lamp.** On foot it is thin lines and a breath of a fill (`labs/holo-ui/plan.js` `WALK`), by night a third of that, and nothing within a step or two of the eye. A piece broken out of a wall that stood leaves
+  a hole: its light comes when you are near it, or planning (`plans.js` `gone`).
+- `names.js` where the names lie from above: outside the yard you build in, with a thin line to their place; with a building in the hand there are none. Why it does not fit stands at the foot of the screen (`placing.js`)
 - `base.js` planning: opening and shutting, the pointer, what the panel says (the panel, the lines of light and the snapping are the Hologram UI Lab's, `labs/holo-ui/plan.js`, handed a "book"), taking down
 - `above.js` the view from above, how the jungle makes way for it (`RULES.plan.look`), the marks left in light for each trunk, the blue grid on the real ground
 - `plans.js` the plan itself: runs of posts, what they take, what can stand, the gate every ring has, what a load builds, and all of it as plain data for the save (`plan` in it). `TIERS` there is what a fence
@@ -394,7 +447,7 @@ sills, posts or stones that reach down to the slope (`labs/dino/built.js` `isle.
 - `way.js` which building comes when (`WAY`: a new kind needs its place in it), and which are bright on the Build page: what is made of things this island has already given you (`S.got()`), or of what can
   be made of them; the others stand behind, dim, and say what they wait for
 - `stores.js` `S.stores.have(id, at)`, `.take({ id: n }, at)`, `.put(id, n, at)`: yours first, then the crates that count at `at` (inside the same fence; with none, within 25 m). `S.spend(of, at)` takes and shows it
-- `crates.js` 200 lb each; E opens one, E again puts all in, Esc or its x shuts it. `cratepage.js` its page, before your eyes and as large as the pack's (an animal's pack too). `station.js` the page every station shares, `batch.js` its sums, `stationsum.js` the questions; `works.js` the bench, the smelter, the still, the lab's fabricator
+- `crates.js` 200 lb each; E opens one, E again puts all in, Esc or its x shuts it. `cratepage.js` its page, before your eyes and as large as the pack's (an animal's pack too). `station.js` the page every station shares (beside you; on a phone on its side before your eyes, `spot.js` `stationOf`), `batch.js` its sums, `stationsum.js` the questions; `works.js` the bench, the smelter, the still, the lab's fabricator
 
 ### P, and what is open just then
 
@@ -535,11 +588,13 @@ Animals that do more about people than look up at them.
 - `sight.js` the lines of light while you aim, and the row of what you have. `aimsum.js` the questions (no page needed), `aimpics.js` their pictures
 - What a small animal brought down gives is `hunted.js`; a campfire roasts it (`campfire.js`)
 - `ballista.js` a building like any other (`stations.js`); his model in pieces that move is `assets/built/ballista.glb`, made by one script from the model as he sent it
-- For other systems, `G.of.weapons`: `thrust({ x, y, z }, on)` a stab with both hands at one spot (a fish), never at an animal, on Friendly too; `aiming`; `charge` `{ left, most }` of the gauss gun or null, `fill()`; `stop()`; `ball.job` somebody stands at a ballista
+- Sleeping darts (`dart`, made at the bench, stand-in: a stick, a stone and six berries for four) go in the bow and the rifle instead of their own ammunition. The weapon's own key again, or a press on it in the row, puts them in; once more puts the weapon away, and it has its own in it the next time. While you aim it only changes over. The row shows which is in and how many. It never changes by itself while in your hand. A dart takes no health: where it lands `isle.drowse(id, 1, { from })` is called (labs/dino) in place of `isle.hit`; `isle.drowse(id, 0)` only asks `{ need, has, asleep }`. How many one of that weight needs: `labs/dino/darts.js`, one rule for the page, the questions and the island. The bodies are `dartshape.js`'s: the arrow with a pod on it, a short one for the rifle; both are taken up again as `dart`. Off an animal they spring some 2 m back the way they came, so none lies under one that has lain down. Their sounds are `bow dart`, `rifle dart` and, only in an animal, `dart lands`
+- The question about them (`aimsum.js` `doses`) is asked once for each animal as you first take aim at it awake: how many darts, by its weight (only a meat eater; at a plant eater a dart is not let go). Till then its weight stands over it, afterwards the number; with the math off the number, and "3 of 8" once some are in. One that needs a single dart is no question
+- For other systems, `G.of.weapons`: `thrust({ x, y, z }, on)` a stab with both hands at one spot (a fish), never at an animal, on Friendly too; `aiming`; `charge` `{ left, most }` of the gauss gun or null, `fill()`; `darts` true with darts in what you hold; `stop()`; `ball.job` somebody stands at a ballista
 - To look at it: `?at=out&quick&give=spear:1,bow:1,arrow:20&scare=adventure&built=ballista:4:20`; `&aimkind=above` holds one kind of question (`count`, `marks`, `steps`, `tens`, `left`, `reach`, `above`, `clicks`, `charge`, `cm`, `part`, `table`, `between`)
 ## Your partner, asked for help
 
-O anywhere, E beside them, or a tap on the marker over them: a small sheet of light with what can be asked. They answer aloud and go, with their own hands, until told otherwise; the marker says what they are at.
+O anywhere, E beside them, by thumb a tap on them or on the marker over them (always there on a touch screen, outside; hurt and near, the tap helps them up): a small sheet of light with what can be asked. They answer aloud and go, with their own hands, until told otherwise; the marker says what they are at.
 
 - `orders.js` the system: the sheet, the sign, the question before a load, the hints, the small help nobody asks for. `G.of.orders.calls('look out', { text })` for whoever sees something first; `.doing`, `.now`, `.next()`
 - `jobs.js` what they do, one step after another: gather, build, watch, wait, run home. `jobrules.js` which tree, which spot, how many trips (plain, tested). `matework.js` their hands: a tool of their own, swings and stoops

@@ -1,8 +1,8 @@
 // Animals that mind people (people.js, mindrules.js, labground.js): with nothing told a run is the same run; on Friendly nobody is ever hunted, charged or shoved; a stalk is read before it is a hit; nothing comes
 // into the lab; a closed fence keeps a pack out and a gap lets it in; they mind lights; a blow, a fright; a pack goes home fed no worse.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
-import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=43'; import { SPECIES } from '../species.js?v=37'; import { TPD, TICK } from '../world.js?v=36'; import { REST } from '../animals.js?v=39'; import { changeFence } from '../fence.js?v=1';
-import { tellMind, mindsNow, ringOf, lifeOf, MIND, WORD } from '../people.js?v=3'; import { tellFolk } from '../tame.js?v=4'; import { makeGround } from '../labground.js?v=1'; import { LANDING } from '../../dino/clearing.js?v=2'; import { makeFences, solids as fenceSolids } from '../../dino/fence.js?v=5'; import { solids as sidesOf } from '../../dino/footprint.js?v=1';
+import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=43'; import { SPECIES } from '../species.js?v=38'; import { TPD, TICK } from '../world.js?v=37'; import { REST } from '../animals.js?v=40'; import { changeFence } from '../fence.js?v=1';
+import { tellMind, mindsNow, ringOf, lifeOf, MIND, WORD } from '../people.js?v=3'; import { tellFolk } from '../tame.js?v=4'; import { makeGround } from '../labground.js?v=1'; import { LANDING } from '../../dino/clearing.js?v=2'; import { makeFences, solids as fenceSolids } from '../../dino/fence.js?v=6'; import { solids as sidesOf } from '../../dino/footprint.js?v=1';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../lands', import.meta.url))), H = L.world / 2, NIGHT = Math.round(TPD * 0.62);
 const K = (id) => SPECIES.findIndex((s) => s.id === id), at = (place) => { const C = LANDING[place]; return { C, x: C.x + H, y: C.z + H, r: 13.5, cut: 1 }; };
 const begin = (seed = 1, place = 0, to = NIGHT) => { const B = at(place), sim = makeSim({ seed, world: { clearing: { x: B.C.x, z: B.C.z, r: 12.5 } } }, { land: L }); sim.runTo(to); return { sim, B }; };
@@ -77,6 +77,22 @@ test('whatever claws at the wood or leans on it stands square before that piece,
     assert.ok(tried >= 2, kind + ' ' + seed + ' tried ' + tried); assert.ok(worst < 0.32, `${kind}, seed ${seed}: ${(worst * 57.3).toFixed(0)} degrees askew`);
   }
 });
+test('a plant eater on its way does not walk through somebody who stands there: it stops, looks, goes round and on; on Friendly as on Adventure (one that flees, or is pushed by another, may still)', { timeout: 300000 }, () => {
+  const big = new Set(['horned', 'plateback', 'clubtail', 'duckbill', 'longneck']); let n = 0, went = 0, saw = 0; const bad = [];
+  for (const [seed, place, scare] of [[3, 0, 'friendly'], [5, 1, 'adventure'], [8, 2, 'friendly'], [11, 0, 'scary'], [12, 1, 'friendly']]) { const { sim, B } = begin(seed, place, Math.round(TPD * 0.2)); tellMind(sim, { scare, base: base(B), people: [null, null] });
+    for (let k = 0; k < 60; k++) { sim.runTo(sim.tick + 30); const a = sim.animals.find((q, i) => i % 5 === k % 5 && q.alive && big.has(SPECIES[q.k].id) && q.grow > 0.9 && q.v > 0.5 && q.mi === null && off(B, q) > 40); if (!a) continue; const r = a.bodyS + a.bodyR + 3 + (k % 3) * 2, x = a.x + Math.cos(a.h) * r, y = a.y + Math.sin(a.h) * r; if (!sim.world.canWalk(x, y, a)) continue; n++; const x0 = a.x, y0 = a.y; let deep = 0;
+      for (let t = 0; t < 80 && a.alive; t++) { tellMind(sim, { people: [[x, y, 0, 0, 0], null] }); sim.runTo(sim.tick + 1); if (a.mi) { saw++; assert.ok(!a.mi.way || Array.isArray(a.mi.way), 'the way it goes by is a way, or nothing: ' + a.mi.way); } const dx = x - a.x, dy = y - a.y, u = Math.max(-a.bodyS, Math.min(a.bodyS, dx * Math.cos(a.h) + dy * Math.sin(a.h))); deep = Math.max(deep, a.bodyR - Math.hypot(dx - u * Math.cos(a.h), dy - u * Math.sin(a.h))); }
+      if (deep > 0.15) bad.push(`${SPECIES[a.k].id}, seed ${seed}: ${deep.toFixed(2)} m`); if (Math.hypot(a.x - x0, a.y - y0) > 4) went++; tellMind(sim, { people: [null, null] }); } }
+  assert.ok(n >= 25 && saw > 0, 'tried ' + n); assert.ok(bad.length <= n * 0.08, `${bad.length} of ${n} into somebody: ` + bad.join('; ')); assert.ok(went > n * 0.6, `${went} of ${n} went on`);
+});
+test('the same close by the lab, on the fine ground there, with and without a fence: an animal set down there and made to walk', { timeout: 300000 }, () => {
+  const big = new Set(['horned', 'plateback', 'clubtail', 'duckbill']); let n = 0, saw = 0; const bad = [];
+  for (const [seed, place, ring] of [[3, 0, false], [4, 0, true], [5, 1, false], [6, 2, true]]) { const { sim, B } = begin(seed, place, Math.round(TPD * 0.2)); if (ring) fence(sim, B, { R: 30, miss: [3, 4, 5] }); tellMind(sim, { scare: 'adventure', base: base(B), people: [null, null] });
+    for (let k = 0; k < 40; k++) { sim.runTo(sim.tick + 20); const a = sim.animals.find((q, i) => i % 5 === k % 5 && q.alive && big.has(SPECIES[q.k].id) && q.grow > 0.9 && q.mi === null); if (!a) continue; const w = k * 0.9, px = B.x + Math.cos(w) * 23, py = B.y + Math.sin(w) * 23; if (!sim.world.canWalk(px, py, a)) continue; a.x = px; a.y = py; a.h = w + 1.57; a.cell = sim.world.cellAt(px, py); a.x0 = px; a.y0 = py; a.last = sim.tick; a.next = sim.tick + 1; a.route = null; a.v = a.walk;
+      const r = a.bodyS + a.bodyR + 3, x = a.x + Math.cos(a.h) * r, y = a.y + Math.sin(a.h) * r; if (!sim.world.canWalk(x, y, a)) continue; n++; let deep = 0; for (let t = 0; t < 80 && a.alive; t++) { tellMind(sim, { people: [[x, y, 0, 0, 0], null] }); sim.runTo(sim.tick + 1); if (a.mi) { saw++; assert.ok(!a.mi.way || Array.isArray(a.mi.way), 'the way it goes by is a way, or nothing: ' + a.mi.way); } const dx = x - a.x, dy = y - a.y, u = Math.max(-a.bodyS, Math.min(a.bodyS, dx * Math.cos(a.h) + dy * Math.sin(a.h))); deep = Math.max(deep, a.bodyR - Math.hypot(dx - u * Math.cos(a.h), dy - u * Math.sin(a.h))); }
+      if (deep > 0.15) bad.push(`${SPECIES[a.k].id}, seed ${seed}: ${deep.toFixed(2)} m`); tellMind(sim, { people: [null, null] }); } }
+  assert.ok(n >= 25 && saw > 50, 'tried ' + n + ', took somebody in ' + saw); assert.ok(bad.length <= n * 0.08, `${bad.length} of ${n} into somebody: ` + bad.join('; '));
+});
 test('they mind a light: none stands in it, and one it comes on over goes', () => {
   const { sim, B } = begin(1); fence(sim, B); tellMind(sim, { scare: 'adventure', base: base(B), people: [null], thing: { id: 'l', x: B.x + 24, y: B.y, r: 13, kind: 'light', force: 1 }, call: { kind: 'raptor', n: 3 } }); let lit = 0; run(sim, 400, (t) => { if (t > 60) for (const a of sim.minds.mine) if (Math.hypot(a.x - B.x - 24, a.y - B.y) < 12) lit++; }); assert.ok(lit < 30, 'half seconds in the light: ' + lit);
   const a = sim.minds.mine[0]; tellMind(sim, { thing: { id: 'k', x: a.x, y: a.y, r: 8, kind: 'light', force: 1 } }); const x = a.x, y = a.y, log = run(sim, 12); assert.ok(of(log, 'lit').length >= 1 && Math.hypot(a.x - x, a.y - y) > 5); tellMind(sim, { noThing: 'k' }); assert.equal(sim.minds.things.size, 1);
@@ -96,4 +112,29 @@ test('a mother with a small one warns first, and only then shoves; not on Friend
 test('the ground round the lab: a ring makes an inside, a gap joins it, and a way goes by the gap', () => {
   const B = { x: 100, y: 100, r: 13.5 }, piece = (i, n = 40, R = 20) => { const a = i / n * 2 * Math.PI, b = (i + 1) / n * 2 * Math.PI; return { ax: B.x + Math.cos(a) * R, ay: B.y + Math.sin(a) * R, bx: B.x + Math.cos(b) * R, by: B.y + Math.sin(b) * R, w: 0.12, gap: false }; }, F = (miss) => ({ pieces: new Map(Array.from({ length: 40 }, (_, i) => [i, piece(i)]).filter(([i]) => !miss.includes(i))), crosses: () => false });
   const shut = makeGround(B, 0.4, () => true, F([])), open = makeGround(B, 0.4, () => true, F([20])); assert.notEqual(shut.of(116.5, 100), shut.out); assert.equal(open.of(116.5, 100), open.out); assert.equal(shut.way(130, 100, 116.5, 100), null); const W = open.way(130, 100, 116.5, 100), len = W.reduce((s, p, i) => s + Math.hypot(p[0] - (i ? W[i - 1][0] : 130), p[1] - (i ? W[i - 1][1] : 100)), 0); assert.ok(len > 80 && len < 140, 'round to the gap: ' + len); for (const s of Object.values(WORD)) assert.ok(s);
+});
+test('one that is sent home goes home: none stands for long at the edge of the fine ground, or anywhere, on its way', { timeout: 300000 }, () => {
+  for (const [place, seed, at2] of [[0, 1, 130], [1, 5, 70], [2, 1, 200], [4, 5, 330]]) {
+    const { sim, B } = begin(seed, place); fence(sim, B, { n: 50, R: 24 }); tellMind(sim, { scare: 'adventure', base: base(B), people: [[B.x + 30, B.y, 0, 0, 0]], call: { kind: 'raptor', n: 3 } }); run(sim, at2); tellMind(sim, { people: [[B.x, B.y, 0, 0, 0]], dismiss: true }); const still = new Map(); let most = 0, t = 0;
+    run(sim, 300, (s) => { t = s; for (const a of sim.minds.mine) { const k = a.mi && a.v < 0.15 ? (still.get(a.id) || 0) + TICK : 0; still.set(a.id, k); most = Math.max(most, k); } return sim.minds.mine.some((a) => a.mi && a.mi.siege); }); assert.ok(most < 30, `place ${place}: one stood ${most} s`); assert.ok(t < 260, 'home after ' + t);
+  }
+});
+test('one that is hit, or frightened, on its way home goes on home: it does not turn back to the fence', { timeout: 300000 }, () => {
+  for (const [seed, m] of [[1, { hit: { harm: 15 } }], [2, { hit: { harm: 10 } }], [4, { hit: { harm: 20 } }], [1, { off: { secs: 20 } }]]) {
+    const { sim, B } = begin(seed), w = `seed ${seed}, ${JSON.stringify(m)}`; fence(sim, B, { n: 50, R: 24 }); tellMind(sim, { scare: 'adventure', base: base(B), people: [[B.x, B.y, 0, 0, 0]], call: { kind: 'raptor', n: 2 } }); run(sim, 120); tellMind(sim, { dismiss: true }); run(sim, 3); const a = sim.minds.mine.find((q) => q.mi && q.mi.ph === 'leave'); assert.ok(a, w); const [k] = Object.keys(m);
+    tellMind(sim, { [k]: { ...m[k], id: a.id, x: a.x + 2, y: a.y } }); assert.equal(a.mi.ph, 'flinch', w + ': it minds it'); let t = 0; const log = run(sim, 200, (s) => { t = s; return !!(a.mi && a.mi.siege); }); assert.ok(t < 120, `${w}: home after ${t}`); for (const what of ['at', 'test', 'leap', 'claw']) assert.equal(of(log, what, a.id).length, 0, w + ': ' + what);
+  }
+});
+test('somebody who goes right up to a big one is turned to, called at and sprung at, on its way, at the wall or in the open; it never has its back to him for long', () => {
+  for (const [place, seed, at2] of [[0, 1, 80], [0, 2, 160], [1, 1, 80], [1, 5, 160]]) {
+    const { sim, B } = begin(seed, place); fence(sim, B, { n: 50, R: 24 }); tellMind(sim, { scare: 'scary', base: base(B), people: [[B.x, B.y, 0, 0, 0]], call: { kind: 'tyrant', n: 1 } }); run(sim, at2); const a = sim.minds.mine[0], th = Math.atan2(a.y - B.y, a.x - B.x), P = [a.x + Math.cos(th) * 5, a.y + Math.sin(th) * 5, 0, 0, th]; let back = 0, hit = null;
+    const log = run(sim, 60, (t, l) => { tellMind(sim, { people: [P] }); if (Math.abs(Math.atan2(Math.sin(Math.atan2(P[1] - a.y, P[0] - a.x) - a.h), Math.cos(Math.atan2(P[1] - a.y, P[0] - a.x) - a.h))) > 1.2) back += TICK; if (of(l, 'strike').length) { hit = t; return false; } }); assert.ok(hit !== null && hit > MIND.stalk.close[0] && hit < 25, 'struck at ' + hit); assert.ok(back < 18, 'its back to him ' + back);          // (four seconds; more where a trunk is in its way as it turns)
+    assert.ok(of(log, 'calls').length + of(log, 'crouch').length >= 1);
+  }
+});
+test('a big one that has broken a hole comes in by it when somebody is at home, and goes out by it again: one piece, two at the most', { timeout: 300000 }, () => {
+  let pieces = 0; for (const [place, seed, R, n] of [[0, 1, 24, 50], [1, 1, 24, 50], [0, 5, 20, 60], [4, 5, 27, 95]]) {
+    const { sim, B } = begin(seed, place); fence(sim, B, { n, R }); tellMind(sim, { scare: 'scary', base: base(B), people: [[B.x, B.y, 0, 0, 0]], call: { kind: 'tyrant', n: 1 } }); const a = sim.minds.mine[0]; let gone = 0, seen = 0, inn = false, out = false;
+    const go = (secs) => run(sim, secs, () => { for (const e of sim.minds.log) if (e.n > seen) { seen = e.n; if (e.what === 'leant' && e.times >= 2) { gone++; changeFence(sim, { take: [e.piece] }); } } if (off(B, a) < R - a.bodyS) inn = true; if (inn && off(B, a) > R + a.bodyS) out = true; return !!a.mi; }); go(420); assert.ok(inn, `place ${place}: it came in`); tellMind(sim, { dismiss: true }); go(260); assert.ok(out, 'and out'); assert.equal(a.mi, null, 'home'); assert.ok(gone <= 2, gone + ' pieces'); pieces += gone;
+  } assert.ok(pieces <= 6, pieces + ' pieces in four visits');
 });

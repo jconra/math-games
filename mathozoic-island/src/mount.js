@@ -6,13 +6,13 @@
 //   M.keys(), M.before(dt, o, push), M.step(dt)
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=8';
+import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=9';
 import { Body, MeshoptDecoder } from '../../labs/dino/bodies.js?v=20';
 import { things, inside } from '../../labs/dino/walk.js?v=5';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { SEATS, PACKS, RIDE, TAME } from './rules_tame.js?v=5';
 import { makeTread } from './tread.js?v=1';
-import { SPRINT } from './people.js?v=10';
+import { SPRINT } from './people.js?v=11';
 import { planUp, poseUp, ladderOf, landings } from './getup.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (t) => t * t * (3 - 2 * t), NONE = { x: 0, y: 0, mag: 0 };
@@ -62,15 +62,15 @@ export function makeMount(G, S) {
   const loads = {}, load = (item) => (loads[item] ||= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(`../models/${SADDLES[item].file}.glb`, import.meta.url).href).then((g) => { const o = g.scene; o.traverse((q) => { if (q.isMesh) { q.castShadow = true; q.frustumCulled = false; } }); return o; }).catch((e) => { delete loads[item]; throw e; }));
   // (a place on its back: `at` along it, going with `bone`; rim: past what stands up along its middle, plates or a sail. -> { of: the place seen from the bone, seat: from the model, wide(down): how
   // far its side is from the middle there, so much under the top }, in the model's own measure)
-  const places = new Map(), skins = new Map(); function placeOf(M, at, boneName, rim = 0) {
-    const key = M.name + at + boneName; if (places.has(key)) return places.get(key); let K = skins.get(M.name);
+  const places = new Map(), skins = new Map(); function placeOf(M, at, boneName, rim = 0, tip = 0, low = 0) {          // (tip: so much farther forward than its back slopes there, radians; low: so much deeper, share of its length)
+    const key = M.name + at + boneName + tip + low; if (places.has(key)) return places.get(key); let K = skins.get(M.name);
     if (!K) { const B = new Body(M, 1), pts = [], bones = {}, v = new THREE.Vector3(); B.pose({ a: { clip: 'Idle', t: 0.4, w: 1 } }); B.o.updateMatrixWorld(true); let z0 = 1e9, z1 = -1e9; for (const o of B.meshes) { const q = o.geometry.attributes.position; for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i); if (o.isSkinnedMesh) o.applyBoneTransform(i, v); v.applyMatrix4(o.matrixWorld); pts.push([v.x, v.y, v.z]); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); } } B.o.traverse((o) => { if (o.isBone) bones[o.name] = o.matrixWorld.clone().invert(); }); B.dispose(); skins.set(M.name, K = { pts, bones, z0, long: z1 - z0 }); }
     // (the top of its back at a place along it, and the middle of it there: tails and necks swing)
     const { long } = K, slice = (z) => { let l = K.pts.filter((p) => Math.abs(p[2] - z) < long * 0.025); const low = Math.min(...l.map((p) => p[1])), high = Math.max(...l.map((p) => p[1])), body = l.filter((p) => p[1] > low + (high - low) * 0.3 && p[1] < low + (high - low) * 0.75), mid = body.length ? (Math.max(...body.map((p) => p[0])) + Math.min(...body.map((p) => p[0]))) / 2 : 0; if (rim) l = l.filter((p) => Math.abs(p[0] - mid) > rim * long); return { l, mid, top: Math.max(...l.map((p) => p[1])) }; }, z = K.z0 + long * at, a = slice(z), f = slice(z + long * 0.05), b = slice(z - long * 0.05), bone = K.bones[boneName]; let F = null;
-    if (bone && a.l.length && f.l.length && b.l.length) { const tilt = Math.atan2(f.top - b.top, long * 0.1), seat = new THREE.Matrix4().makeRotationX(-tilt * 0.8).setPosition(a.mid, (a.top + (f.top + b.top) / 2) / 2, z), wide = (down) => { let m = 0; for (const p of a.l) if (p[1] > a.top - down) m = Math.max(m, Math.abs(p[0] - a.mid)); return m; }; F = { of: bone.clone().multiply(seat), seat, bone: boneName, wide, z }; }
+    if (bone && a.l.length && f.l.length && b.l.length) { const tilt = Math.atan2(f.top - b.top, long * 0.1), seat = new THREE.Matrix4().makeRotationX(-tilt * 0.8 + tip).setPosition(a.mid, (a.top + (f.top + b.top) / 2) / 2 - low * long, z), wide = (down) => { let m = 0; for (const p of a.l) if (p[1] > a.top - down) m = Math.max(m, Math.abs(p[0] - a.mid)); return m; }; F = { of: bone.clone().multiply(seat), seat, bone: boneName, wide, z }; }
     places.set(key, F); return F;
   }
-  const fitOf = (M) => { const Q = SEATS[M.name], F = Q && placeOf(M, Q.at, Q.bone); return F ? (F.item ||= Q.big ? 'bigsaddle' : 'saddle', F.size ||= Q.size || 1, F) : null; }, backOf = (M) => { const [at, bone, rim] = PACKS[M.name] || PACKS.other; return placeOf(M, at, bone, rim); };
+  const fitOf = (M) => { const Q = SEATS[M.name], F = Q && placeOf(M, Q.at, Q.bone, 0, Q.tip, Q.low); return F ? (F.item ||= Q.big ? 'bigsaddle' : 'saddle', F.size ||= Q.size || 1, F) : null; }, backOf = (M) => { const [at, bone, rim] = PACKS[M.name] || PACKS.other; return placeOf(M, at, bone, rim); };
   const worn = new Map();          // id -> { body, group, item }
   function wear(id, item) {
     const B = S.bodyOf(id), w = worn.get(id); if (w && (w.body !== B || w.item !== item || !item)) { w.group.removeFromParent(); worn.delete(id); } if (!item || !B || worn.has(id)) return; const F = fitOf(B.M); if (!F) return; let bone = null; B.o.traverse((o) => { if (o.isBone && o.name === F.bone) bone = o; }); const group = new THREE.Group(), W = SADDLES[item], w2 = { body: B, item, group, F, bone };
@@ -152,7 +152,7 @@ export function makeMount(G, S) {
   function walkTo(dt, o) {
     seatAt(p0); const L = R.plan, s = L.side, [lx, lz] = local(me.pos.x, me.pos.z), clear = Math.abs(L.spot[0]) - 0.12, d = Math.hypot(L.to[0] - me.pos.x, L.to[1] - me.pos.z), [tx, tz] = lx * s >= clear || Math.abs(lz - L.spot[1]) < 0.3 ? L.to : world(s * (Math.abs(L.spot[0]) + 0.2), lz), dx = tx - me.pos.x, dz = tz - me.pos.z;
     if (d < 0.14 || (R.t > 3.5 && d < 0.8)) { R.state = 'up'; R.t = 0; R.from = { x: me.pos.x - L.to[0] + (L.to[0] - world(...L.spot)[0]), z: me.pos.z - L.to[1] + (L.to[1] - world(...L.spot)[1]), h: me.heading }; return climb(0, o); }
-    if (R.t > 5) { leave(); carry.word('No way to its side'); return null; }
+    if (R.t > Math.max(5, R.A.long)) /* (from the nose of the longest it is ten steps) */ { leave(); carry.word('No way to its side'); return null; }
     return { ...o, move: { x: 0, y: 1, mag: clamp(0.22 + Math.hypot(dx, dz) * 0.4, 0.22, 0.7) }, run: false, yaw: Math.atan2(dx, dz) };
   }
   // up into the saddle, or down from it (getup.js): made on the ground beside it, and the more of you is on its back the more you go with it

@@ -15,6 +15,7 @@ import { makeCot, loadDanger } from './cot.js?v=3';
 import { makeLeft } from './leftpack.js?v=4';
 import { makeBigOne } from './bigone.js?v=3';
 import { PACK } from './quality.js?v=15';
+import { makeClawed } from './clawed.js?v=1';
 import { makeHunted } from './hunted.js?v=4';
 import { makeHurtPose } from './hurtpose.js?v=4';
 
@@ -80,12 +81,12 @@ export async function make(G) {
       if (reaches(m, a ? a.len : 3, p) && reachesUp(G.of.defence?.high(P(e.who)) || 0, a?.kg || 0) && !through(runs(), a || e, p)) hurt(e.harm, { from: a || e, push: e.push, who: e.who, why: 'animal' }); else { tell({ what: 'missed', who: e.who, id: e.id }); if (e.who === 0) line('that was close', 12); }
     }
     else if (e.what === 'called' && called) { called.ids = e.ids; if (called.kind === 'storm') { const same = big.id === e.ids[0]; const c = M.of(e.ids[0]); big = { ...(same ? big : {}), id: e.ids[0], name: c ? c.called : '', kind: c ? c.name : '', nights: (same ? big.nights || 0 : 0) + 1 }; R.back = same; } }
-    else if (e.what === 'stalk' && (e.who === 0 || e.who === 1)) line('its watching us', 25); else if (e.what === 'crouch') line('look out', 9); else if (e.what === 'edge') { if (!(called && called.kind === 'storm')) line(called && called.day === 1 ? 'did you hear that' : 'get inside', 40); else R.on(e); } else if (e.what === 'claw') { const y = isle.heightAt(e.x, e.z) + 1.1; sounds.play('claws on wood', { at: { x: e.x, y, z: e.z } }); }
+    else if (e.what === 'stalk' && (e.who === 0 || e.who === 1)) line('its watching us', 25); else if (e.what === 'crouch') line('look out', 9); else if (e.what === 'edge') { if (!(called && called.kind === 'storm')) line(called && called.day === 1 ? 'did you hear that' : 'get inside', 40); else R.on(e); } else if (W.on(e)) { /* claws on the wall, a leap at it, a weight against it */ }
     else if (R.on(e)) { /* its steps, its weight, its look over the wall */ } else if (e.what === 'falls') hunted.on(e); else if (e.what === 'goes') line('its gone', 60); else if (e.what === 'warn' && Math.hypot((M.of(e.id)?.x ?? 1e9) - me.pos.x, (M.of(e.id)?.z ?? 0) - me.pos.z) < 30) line('look out', 12);
   });
   const hour = () => isle.hour; function line(name, every) { if (mate.down || K.busy || (said[name] ?? -1e9) > t - every || (said.any ?? -1e9) > t - 2.5) return; if (sounds.say(name, { at: head })) { said[name] = t; said.any = t; } }
 
-  const R = makeBigOne(G, { M, runs, tell, line, safe, night: () => tonight() });
+  const W = makeClawed(G, { M, line }), R = makeBigOne(G, { M, runs, tell, line, safe, night: () => tonight(), gives: W.gives });
 
   // ---- down, and awake on the cot ----
   const spot = () => {          // (your head at the end by the wall, your partner at the side of it, and you on your feet between it and the door)
@@ -111,7 +112,7 @@ export async function make(G) {
   const sat = makeHurtPose(partner, G.floor), low = { x: 0, y: 0, z: 0, wide: C.mate.seen, first: true }, J = {
     here(p, out) { if (K.busy) return; if (mate.down) out.push({ kind: 'mate', id: 'mate', x: partner.pos.x, z: partner.pos.z, r: 0.3, reach: 1.9, last: 0, use: true, by: J }); if (bedtime() && Math.hypot(cot.at.x - p.x, cot.at.z - p.z) < 3) out.push({ kind: 'cot', id: 'cot', x: cot.at.x, z: cot.at.z, r: 0.42, reach: 1.7, last: cotLast(G.planOf(p)[0]), use: true, by: J }); },
     sign(q, B) { if (q.kind === 'cot') { const no = J.why(); B.text = no || 'Sleep till morning'; B.dull = !!no; B.at = cot.at.clone().setY(cot.at.y + 0.95); return B; } B.text = 'Help up'; B.at = partner.pos.clone().setY(partner.pos.y + 1.35); return B; },
-    why: () => (S.here().some((m) => Math.hypot(m.x - L.x, m.z - L.z) < C.sleep.near) ? 'Not with something outside' : ''),
+    why: () => (S.here().some((m) => m.ph !== 'leave' && Math.hypot(m.x - L.x, m.z - L.z) < C.sleep.near) ? 'Not with something outside' : ''),          // (what is on its way home does not keep you awake)
     lies: () => (mate.down ? Object.assign(low, { x: partner.pos.x, y: partner.pos.y + 0.45, z: partner.pos.z }) : null) /* (the leaves round them make way, gather.js lying) */,
     use(q) { if (q.kind === 'cot') { if (!J.why()) lieDown(); return; } helpUp(); },
     before(dt, o) { const k = K.before(dt); if (k) return { ...o, ...k }; if (vital.health < C.low.under && !G.of.tame?.mount?.on) { o.move = { ...o.move, mag: Math.max(o.move.mag > 0.08 ? 0.1 : 0, o.move.mag * C.low.slow) }; if (vital.health < C.low.under * 0.5) o.run = false; } return null; },
@@ -124,8 +125,8 @@ export async function make(G) {
   if (had.fell) { fell = true; K.wake(); }
 
   const S = {
-    get holds() { return K.busy; }, /* (something is after you, or at the fence: no small talk now, orders.js) */ get near() { return near; }, seed, K, cot, left, hunted, get night() { return tonight(); }, here: () => isle.hunters(L.x, L.z, 90), safe, hurt, /* (metres the marker over your partner comes down with them) */ get sinks() { return C.mate.sinks * sat.k; }, kneel, help: helpUp, heal(n) { vital.health = Math.min(100, vital.health + n); dirty(); }, on(fn) { fns.push(fn); return () => fns.splice(fns.indexOf(fn), 1); }, pass, mate, get health() { return vital.health; }, get busy() { return K.busy; }, force(kind) { fixed = kind; called = null; }, sleep: () => lieDown(),
-    step(dt) { t += dt; safeFor = Math.max(0, safeFor - dt); if (M.setting() !== scare()) M.setting(scare()); if ((look -= dt) <= 0) { look = 0.5; if (!K.busy) nights(); mend(); near = afterYou(isle.hunters(me.pos.x, me.pos.z, 70)); } K.edge(vital.health < C.low.under ? C.low.edge * (1 - 0.5 * vital.health / C.low.under) : 0); K.step(dt); kneel(dt); knelt = false; cries(dt); cot.step(dt); left.step(dt); R.step(dt); },
+    get holds() { return K.busy; }, /* (something is after you, or at the fence: no small talk now, orders.js) */ get near() { return near; }, /* (what your partner looks round at: something at the wall. main.js) */ get heard() { return W.heard; }, seed, K, cot, left, hunted, get night() { return tonight(); }, here: () => isle.hunters(L.x, L.z, 90), safe, hurt, /* (metres the marker over your partner comes down with them) */ get sinks() { return C.mate.sinks * sat.k; }, kneel, help: helpUp, heal(n) { vital.health = Math.min(100, vital.health + n); dirty(); }, on(fn) { fns.push(fn); return () => fns.splice(fns.indexOf(fn), 1); }, pass, mate, get health() { return vital.health; }, get busy() { return K.busy; }, force(kind) { fixed = kind; called = null; }, sleep: () => lieDown(),
+    step(dt) { t += dt; safeFor = Math.max(0, safeFor - dt); if (mate.down && !K.busy && scare() === 'friendly') helpUp(); /* (the setting was changed, or the game opened, with them on the ground: nobody is hurt there) */ if (M.setting() !== scare()) M.setting(scare()); if ((look -= dt) <= 0) { look = 0.5; if (!K.busy) nights(); mend(); near = afterYou(isle.hunters(me.pos.x, me.pos.z, 70)); } K.edge(vital.health < C.low.under ? C.low.edge * (1 - 0.5 * vital.health / C.low.under) : 0); K.step(dt); kneel(dt); knelt = false; cries(dt); cot.step(dt); left.step(dt); W.step(dt); R.step(dt); },
     above(dt) { t += dt; K.clear(dt); R.rest(); if ((look -= dt) <= 0) { look = 0.5; nights(); } },
     plain: () => ({ seed, mate: Math.round(mate.health), mateDown: mate.down, big, left: left.plain(), fell, meat: hunted.plain() }),
   };

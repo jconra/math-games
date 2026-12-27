@@ -3,7 +3,7 @@
 //   const T = makeSeeThrough()
 //   T.wear(M)                   as the model is loaded: its materials learn to be seen through
 //   T.glasses(models, keyOf)    the same materials as glass, one for each kind of programme ([mesh, material, model]): to be made and drawn once as the island is, so that none is made in play (island.js firstLook)
-//   T.update(dt, bodies, eye, him)      each frame: bodies [{ B, id, x, y, z, len, up }] (bodies.js Body; up: he sits on it), eye { x, y, z }, him [x, y, z] his chest, or null: his own eyes.
+//   T.update(dt, bodies, eye, him)      each frame: bodies [{ B, id, x, y, z, len, up, fed }] (bodies.js Body; up: he sits on it; fed: it eats from his hand, and is not to vanish before him: only from inside), eye { x, y, z }, him [x, y, z] his chest, or null: his own eyes.
 //                               An animal between the two, or round the eye, is seen through: a share of it (SEEN.left) stays, softly there and softly back; and what is right before the eye goes, that no horn fills the picture
 //   T.past(from, dir, want)     how much of `want` metres behind somebody's head the view may use, so that it does not stand in an animal: just before the one it would stand in. One that is wholly between is no matter: it is
 //                               seen through; nor is one so close behind him (SEEN.least) that the view would be in his own neck: from inside it is seen through as well, and he stays in the picture
@@ -69,7 +69,7 @@ export function makeSeeThrough() {
       all = bodies; const e = [eye.x, eye.y, eye.z], step = Math.max(0, dt) / SEEN.secs, held = new Set(), to = him ? [[0, 0], [SEEN.over, 0], [-SEEN.under, 0]].map(([h]) => { const d = [him[0] - e[0], him[1] + h - e[1], him[2] - e[2]], l = Math.hypot(...d) || 1, k = Math.max(0, l - SEEN.stop) / l; return [e[0] + d[0] * k, e[1] + d[1] * k, e[2] + d[2] * k]; }) : [];
       for (const a of bodies) {
         const reach = him ? Math.hypot(him[0] - e[0], him[2] - e[2]) : 0; if (Math.hypot(a.x - e[0], a.z - e[2]) > a.len * 0.75 + reach + 1.5) continue; let S = on.get(a.B), far = Infinity, hides = false; const more = S && S.hides ? SEEN.keep : 0;
-        for (const { p, b } of partsIn(a.B)) { const m = b.matrixWorld.elements; far = Math.min(far, farFrom(p, m, e)); if (!hides && him && !a.up) for (const c of to) { const g = through(p, m, e, c, SEEN.room + more); if (g && g[1] > 0 && g[0] < 1) { hides = true; break; } } }
+        for (const { p, b } of partsIn(a.B)) { const m = b.matrixWorld.elements; far = Math.min(far, farFrom(p, m, e)); if (!hides && him && !a.up && !a.fed) for (const c of to) { const g = through(p, m, e, c, SEEN.room + more); if (g && g[1] > 0 && g[0] < 1) { hides = true; break; } } }
         const inIt = far < SEEN.inside + more, near = far < SEEN.near[1] + 0.3; if (!hides && !inIt && !near) continue; if (!S) on.set(a.B, S = { B: a.B, k: 0, n: 0, mats: [], hides: false }); held.add(S); S.hides = hides || inIt; S.k = clamp(S.k + (S.hides ? step : -step), 0, 1); S.n = clamp(S.n + (near ? step : -step), 0, 1); show(S);
       }
       for (const S of on.values()) if (!held.has(S)) { S.hides = false; S.k = Math.max(0, S.k - step); S.n = Math.max(0, S.n - step); show(S); if (S.k <= 0 && S.n <= 0) on.delete(S.B); }

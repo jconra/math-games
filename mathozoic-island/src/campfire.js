@@ -2,10 +2,10 @@
 // whoever stands by it (labs/dino/lamps.js), hunters keep out of its light, two logs burn the night through, food on a stick over it feeds you twice as much, and in the evening your partner sits down at it.
 //   makeCampfire(D) -> { step(dt), mate(dt), fires(): those that burn }          D: defence.js's { G, S, lamps, dark(), hours }
 import * as THREE from 'three';
-import { Maker, T, CELL as C, modelOf } from '../../labs/holo-ui/items.js?v=5';
-import { ITEMS } from '../../labs/holo-ui/logic.js?v=8';
+import { Maker, T, CELL as C, modelOf } from '../../labs/holo-ui/items.js?v=6';
+import { ITEMS } from '../../labs/holo-ui/logic.js?v=9';
 import { makeFire } from '../../shared/fire/fire.js';
-import { real, worn } from './kinds.js?v=2';
+import { real, worn } from './kinds.js?v=3';
 import { FIRES } from './quality.js?v=15';
 import { DEFENCE } from './rules_defence.js?v=2';
 import { BUILDINGS } from './rules_things.js?v=5';
