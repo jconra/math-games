@@ -63,3 +63,15 @@ test('what is to hang on them is made ready ahead: each of its materials once as
   const T = makeSeeThrough(), q = laden(0, -1.3, Math.PI / 2), L = T.hanging(new Thing('all', null, [q.saddle, q.packs])); assert.equal(L.length, 2 * 5, 'wood, two of cloth, rope, hide'); const keys = new Set(L.filter((m) => m.material.transparent).map((m) => m.material.customProgramCacheKey())); assert.equal(L.filter((m) => m.material.transparent).length, 5); assert.deepEqual([...keys].length, 1);
   q.body.add(q.saddle); T.wear(q.a.M); for (let i = 0; i < 5; i++) T.update(1 / 60, [q.a], eye, him); for (const m of meshesOf(q)) for (const g of [].concat(m.material)) assert.ok(keys.has(g.customProgramCacheKey()), m.name);
 });
+test('one of his own is always plainly there: more is left of it, between him and the view and right before the eye', () => {
+  const T = makeSeeThrough(), a = { ...animal(0, -1.3, Math.PI / 2), mine: true }, w = animal(0, -1.3, Math.PI / 2); T.wear(a.M); T.wear(w.M); for (const e of [eye, { x: 0, y: 1.5, z: -1.3 }]) { for (let i = 0; i < 40; i++) T.update(1 / 60, [a, w], e, him); const [left, near] = a.B.meshes[0].material.userData.seen; assert.ok(left > 0.5 && left < 0.8, 'and he is seen through it: ' + left); assert.ok(left * (1 - near) > 0.15 && near < 1, 'before the eye: ' + near); assert.ok(w.B.meshes[0].material.userData.seen[0] < 0.3, 'a wild one as before'); }
+});
+test('getting on or off: till he sits in the saddle it is seen through with its animal, as any other', () => {
+  const T = makeSeeThrough(), q = laden(0, -1.3, Math.PI / 2); q.body.add(q.saddle); T.wear(q.a.M); const a = q.a, seen = () => [].concat(q.saddle.kids?.[0]?.material || meshesOf(q).map((m) => m.material)[0])[0].userData.seen?.[0] ?? 1; Object.assign(a, { up: true, sits: false, mine: true }); for (let i = 0; i < 40; i++) T.update(1 / 60, [a], eye, him); assert.equal(share(T, a), 1); assert.ok(Math.abs(seen() - SEEN.mine[0]) < 0.01, 'its saddle too: ' + seen());
+  a.sits = true; for (let i = 0; i < 40; i++) T.update(1 / 60, [a], eye, him); assert.equal(share(T, a), 0); assert.equal(seen(), 1, 'whole again as he sits');
+});
+test('his own close at his back: the view stands beyond it, from where it is all in the picture; a wild one, one he rides, one far behind or too long for that changes nothing', () => {
+  const T = makeSeeThrough(), at0 = (z, more = {}, h = Math.PI / 2) => { const a = { ...animal(0, z, h), mine: true, ...more }; T.wear(a.M); T.update(1 / 60, [a], eye, him); return T.beyond({ x: 0, y: 1.5, z: 0 }, { x: 0, y: 0, z: -1 }, 2.6); };
+  const d = at0(-1.4); assert.ok(d > 2 + 0.9 && d < 3.4, 'beyond its far side: ' + d); assert.equal(at0(-1.4, { mine: false }), 2.6); assert.equal(at0(-1.4, { up: true }), 2.6); assert.equal(at0(-3.5), 2.6, 'the view stands before that one'); assert.equal(at0(1.4), 2.6, 'before him');
+  for (let z = -1.2; z > -1.7; z -= 0.02) { const w = at0(z); assert.ok(w >= 2.6 && w < 3.8); }
+});

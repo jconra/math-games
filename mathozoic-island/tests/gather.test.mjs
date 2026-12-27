@@ -69,3 +69,11 @@ test('an arm cut from a coat is closed where it was cut, and only there', () => 
   const all = [], N = 8; for (let r = 0; r < 3; r++) for (let i = 0; i < N; i++) { const p = r * N + i, q = r * N + (i + 1) % N; all.push(p, q, p + N, q, q + N, p + N); } const own = all.slice(0, 2 * N * 6), caps = capsOf(all, own, (i) => i);
   assert.equal(caps.length, (N - 2) * 3); assert.ok(caps.every((i) => i >= 16 && i < 24)); assert.equal(capsOf(all, all, (i) => i).length, 0);
 });
+test('a sleeping hunter has its sign from behind it: its own body does not hide its mouth; another animal, or a trunk, does', () => {
+  const mouth = { kind: 'lay', id: 'hunter7', beast: 7, x: 0, z: 4, r: 0.35, reach: 5 }, body = { x: 0, z: 2, r: 0.6, heading: 0, half: 1, beast: 7 }; assert.equal(inFront({ me, yaw: 0, things: [mouth], shapes: [body] }), mouth); assert.equal(inFront({ me, yaw: 0, things: [mouth], shapes: [{ ...body, beast: 8 }] }), null); assert.equal(inFront({ me, yaw: 0, things: [mouth], shapes: [{ x: 0, z: 2, r: 0.3 }] }), null);
+});
+test('a loose thing right at your feet keeps its sign behind your heels too; one a step behind you, or a tree there, has none', () => {
+  const stick = (z, id = 's1', more = {}) => ({ kind: 'loose', what: 'stick', use: true, id, x: 0.05, z, r: 0.1, ...more }); for (const yaw of [0, 1.5, 3.1, -2]) assert.ok(inFront({ me, yaw, things: [stick(-0.3)] }), 'looking ' + yaw); assert.equal(inFront({ me, yaw: 0, things: [stick(-0.9)] }), null); assert.equal(inFront({ me, yaw: 0, things: [stick(-0.3, 'rope1', { what: undefined, beast: 1 })] }), null); assert.equal(inFront({ me, yaw: 0, things: [tree(0, -0.6)] }), null);
+  // (walking over a floor full of them: each has the sign once, one after the other, and none comes back to it)
+  for (const gap of [0.25, 0.5, 0.8, 1.6]) { const all = Array.from({ length: 14 }, (_, i) => ({ kind: 'loose', what: 'stick', use: true, id: 's' + i, x: 0.25 * Math.sin(i * 2.3), z: 1 + i * gap, r: 0.1 })), had = []; let was = null; for (let z = 0; z < 3 + 14 * gap; z += 0.025) { was = inFront({ me: { x: 0, z }, yaw: 0.04 * Math.sin(z * 9), things: all, was }); if (was && had[had.length - 1] !== was.id) had.push(was.id); } assert.equal(new Set(had).size, had.length, gap + ' m: ' + had); assert.ok(had.length > 5); }
+});

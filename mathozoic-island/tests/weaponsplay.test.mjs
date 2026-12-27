@@ -75,3 +75,7 @@ test('the sign over what lies there says what it is and where it hangs (without 
 test('walking with the bow drawn you stop at your own fence as you do without it', o, async () => {
   const far = async (wall) => { const W = await world({ wall }); W.carry.hold('bow'); W.run(0.4); W.mouse('mousedown', 2); W.run(1); W.view.yaw += Math.PI; for (let i = 0; i < 12; i++) W.run(0.5, { push: true }); assert.ok(W.sys.W.k > 0.9, 'still aiming'); return W.me.pos.z; }, free = await far(0); assert.ok(free > 3, 'walked ' + free); const z = await far(1.5); assert.ok(z <= 1.5 && z > 1.3, 'to the fence ' + z);
 });
+test('how to aim is said when you take the weapon yourself, not when it comes back to your hand after something else; and never over a line that is still up', o, async () => {
+  const W = await world({ inv: [['bow', 1], ['arrow', 9]] }), told = []; let up = ''; W.carry.tell = (t) => { told.push(t); up = t; }; Object.defineProperty(W.carry, 'telling', { get: () => !!up }); W.run(0.2); W.carry.hold('bow'); W.run(0.5); assert.deepEqual(told, [], 'given back'); W.carry.hold(null); W.run(0.1);
+  up = 'It knows you now'; const i = W.sys.row().indexOf('bow') + 1; W.tap('Digit' + i); W.run(1); assert.equal(W.carry.hand, 'bow'); assert.deepEqual(told, [], 'the other is still being read'); up = ''; W.run(0.1); assert.equal(told.length, 1); assert.match(told[0], /aim/); up = ''; W.run(1); assert.equal(told.length, 1, 'once');
+});

@@ -76,11 +76,11 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
   // (the tool's own copy of the lab's one material: it takes the lab's light indoors as you do (lit: the lab's own), and not drawn while you look through your own eyes)
   const sheet = solidMaterial(), metal = sheet.clone(); metal.onBeforeCompile = sheet.onBeforeCompile; const shade = makeShade({ root: { traverse: (f) => f({ isMesh: true, material: metal }) } }, lit);
   // (what is held in the left hand leaves the right one as it is: asked for again it is put away; from: just made, it is kept)
-  function hold(id, from = null) { if (id && !count(inv, id)) return; if (ITEMS[id]?.left) { S.left = S.left === id && !from ? null : id; S.from = from; own.dirty(); return; } S.hand = id; grip.hold(id, (k) => toolMesh(k, metal)); own.dirty(); }
+  function hold(id, from = null) { if (id && !count(inv, id)) return; if (ITEMS[id]?.left) { S.left = S.left === id && !from ? null : id; S.from = from; own.dirty(); return; } S.hand = id; if (id && from) S.took = id; grip.hold(id, (k) => toolMesh(k, metal)); own.dirty(); }
 
   const A = { scene, front, hud, camera, hudCam, W: 1, H: 1, t: 0, drift: 1, inv, vital, on: { bar: true }, film: 0.5, tabs: [['tab:inv', 'Carrying']], gives: rules.gives, share: null, row: () => toolsIn(inv), go() {}, changed: () => told(),
     people: { get inHand() { return S.hand; }, get inLeft() { return S.left; }, figure: () => figure }, wearing: () => (/^field/.test(dressed) ? 'Field clothes' : 'Lab coat'), wristAt: (v) => (view.k > 0.5 ? ownWrist(camera, v) : me.c.bones.WristL.getWorldPosition(v)),
-    pick: (id) => { if (ITEMS[id]?.left) { hold(id); changed(); return; } hold(id && id === S.hand ? null : id); if (S.hand) play('to hand', me.c.bones.WristR.getWorldPosition(new THREE.Vector3())); changed(); }, drop: (id, n) => { const [x, z] = [Math.sin(me.heading), Math.cos(me.heading)]; ground.put(id, n, me.pos.x + x * 0.95, me.pos.z + z * 0.95).fresh = true; changed(); } };
+    pick: (id) => { if (ITEMS[id]?.left) { hold(id); changed(); return; } hold(id && id === S.hand ? null : id); S.took = S.hand; if (S.hand) play('to hand', me.c.bones.WristR.getWorldPosition(new THREE.Vector3())); changed(); }, drop: (id, n) => { const [x, z] = [Math.sin(me.heading), Math.cos(me.heading)]; ground.put(id, n, me.pos.x + x * 0.95, me.pos.z + z * 0.95).fresh = true; changed(); } };
   const own = makeInventory(A), beam = makeBeam(A), needs = makeNeeds({ vital, aDay: rules.aDay, day, on: () => own.dirty() }), hungry = makeHungry(scene), over = new THREE.Vector3();
   const ground = makeGround({ scene, heightAt, take: (id, n, from, more) => take(id, n, from, more), changed: () => changed() });
   // (out in front of what the ball left, clear of the wall, what hangs from the ceiling there and the roof's edge; its light comes from over the door)
@@ -104,7 +104,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
   // (never in one place with a sign, a ring or a card of the world, gather.js hung: said at the foot of the screen then; on a narrow one, where the foot is the thumbs', it waits till they are gone. One that belongs to a ride is always said at the foot: under the bar it lay over whoever rides a long-neck)
   let low = false, met1 = false; const LOW = 84;
   function hint(isFull = false) {
-    shownKey = true; if (own.open) return; key = (input.touch ? 'Tap the bag to ' : 'Press I to ') + (isFull ? 'drop something' : 'open what you carry'); keyFor = TELLS; during = null; const w = Math.ceil(widthOf(key, 17)) + 64; if (w !== keyW) { keyW = w; tell.size(w, 34); stand(); } tell.dirty = true; tell.show(true);
+    if (!isFull && keyFor > 0) return; /* (another line is still being read: the next thing that comes in says it) */ shownKey = true; if (own.open) return; key = (input.touch ? 'Tap the bag to ' : 'Press I to ') + (isFull ? 'drop something' : 'open what you carry'); keyFor = TELLS; during = null; const w = Math.ceil(widthOf(key, 17)) + 64; if (w !== keyW) { keyW = w; tell.size(w, 34); stand(); } tell.dirty = true; tell.show(true);
     if (input.touch && typeof document !== 'undefined') document.getElementById('bag')?.animate?.([{ boxShadow: '0 0 0 0 rgba(150, 220, 255, 0.95)' }, { boxShadow: '0 0 0 18px rgba(150, 220, 255, 0)' }], { duration: 1100, iterations: Math.round(TELLS / 1.1) });
   }
   const heaviest = () => heaviestOf(inv.slots, A.worn);
@@ -121,6 +121,8 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
     word(text, secs = 1.8) { say = text; sayFor = secs; const w = Math.max(260, Math.ceil(widthOf(text, 14)) + 34); if (w !== wordW) { wordW = w; word.size(w, 30); stand(); } word.dirty = true; word.show(true); },
     // (the line under the bar said for something else that wants a key: craft.js, once all the parts of an axe are in the pack; null: it has been done)
     // (while: it belongs to something that goes on, as a ride does: it shows while that says so, though your hands are busy with it, and is gone with it)
+    // (telling: a line is still up, or waits for its turn. Whoever only has a hint to give waits till it is gone: weapons.js, craft.js)
+    get telling() { return keyFor > 0; },
     tell(text, { while: goes = null } = {}) { during = goes; if (!text) { keyFor = 0; tell.show(false); return; } key = text; keyFor = 5.5; const w = Math.ceil(widthOf(key, 17)) + 64; if (w !== keyW) { keyW = w; tell.size(w, 34); stand(); } tell.dirty = true; tell.show(true); },
     // (straight into the pack, nothing shown: ?give=)
     give(id, n) { const k = add(inv, id, fits(inv, id, n, beam.onWay)); told(); return k; },

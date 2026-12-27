@@ -115,7 +115,7 @@ export function makeWays({ walls, land }) {
   // (never a trunk: the island takes one that stands between you and the view away whole, labs/dino/sight.js; and over a stump one sees)
   W.behind = (x, z, more = 0) => { const L = land(); return L ? near(L, x, z, more)[L.past ? 'view' : 'sight'] : []; };          // (more: metres farther round, for a view that stands farther back: riding)
   // (nor an animal: one between you and the view is seen through, and the view only does not stand in one, by its body as it is drawn: labs/dino/seethrough.js)
-  W.past = (head, dir, want) => land()?.past?.(head, dir, want) ?? want;
+  W.past = (head, dir, want) => land()?.past?.(head, dir, want) ?? want; W.beyond = (head, dir, want) => land()?.beyond?.(head, dir, want) ?? want;          // (beyond: your own, close at your back: from its far side)
   W.ground = (x, z) => { const L = land(); return L ? L.heightAt(x, z) : -Infinity; };
   W.reach = (from, dir, len) => { let t = walls.reach(from, dir, len); const L = land(); if (!L) return t; for (const s of near(L, from.x, from.z).sight) t = Math.min(t, lineTo(s, from, dir, t)); return t; };
   // (a stump is as wide here as it is drawn, though your own feet get by with less: who looks for a way goes round it, not through its edge)

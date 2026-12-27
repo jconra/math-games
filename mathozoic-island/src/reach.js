@@ -36,7 +36,8 @@ export const swingsWith = (n, tool, R = RULES.swings) => (ITEMS[tool]?.tier >= 2
 
 // reach: metres from the middle of you to its side; turn: how far round from where you look (radians) its nearer side may be; keep: how much nearer another must be to take
 // the sign from the one that has it, and how much farther off that one may go before it is let go
-export const SEE = { reach: 1.4, turn: 1.05, keep: 0.3, more: 0.25 };
+// at: a loose thing (its `what`: loose.js, not somebody on a rope: lead.js) no farther from you than this lies at your feet, and has its sign whichever way you look
+export const SEE = { reach: 1.4, turn: 1.05, keep: 0.3, more: 0.25, at: 0.4 };
 // how far its side is from (x, z), and which way: [metres (under 0: inside it), the unit way toward it]
 export function sideOf(t, x, z) { const [m, ox, oz] = inside(t, x, z, 0); return [-m, -ox, -oz]; }
 const same = (a, b) => Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.z - b.z) < 1e-6;
@@ -45,10 +46,11 @@ export function inFront({ me, yaw, things, shapes = [], was = null, S = SEE }) {
   for (const t of things) {
     const on = was && was.kind === t.kind && was.id === t.id, [gap, ux, uz] = sideOf(t, me.x, me.z); if (gap > (t.reach ?? S.reach) + (on ? S.more : 0)) continue;
     // (how far round its nearer side is: a wide thing beside you is looked at sooner than a thin one. Water you stand in is all round you)
-    const wide = Math.atan2(t.r, Math.max(0.2, gap + t.r)), off = gap < 0.05 && t.kind === 'water' ? 0 : Math.max(0, Math.abs(wrap(Math.atan2(ux, uz) - yaw)) - wide); if (off > S.turn + (on ? 0.2 : 0)) continue;
+    const wide = Math.atan2(t.r, Math.max(0.2, gap + t.r)), off = gap < 0.05 && t.kind === 'water' ? 0 : Math.max(0, Math.abs(wrap(Math.atan2(ux, uz) - yaw)) - wide); if (off > S.turn + (on ? 0.2 : 0) && !(t.kind === 'loose' && t.what && gap < S.at + (on ? 0.1 : 0))) continue;
     // (t.past: the fence it is a piece of, 'f1.': what stands of it does not hide the piece beside it, whose nearest point is in the end of a thick wall: build.js)
     // (s.face: an animal's head or neck, stops.js. It stops you, and hides nothing: seen from the front, its own head is before all the rest of it)
-    if (gap > 0.3 && shapes.some((s) => !s.face && !same(s, t) && !(t.past && String(s.id).startsWith(t.past)) && between2(s, me.x, me.z, me.x + ux * gap, me.z + uz * gap))) continue;
+    // (nor does the rest of an animal hide what of it you can use: its mouth from behind its hips)
+    if (gap > 0.3 && shapes.some((s) => !s.face && !(t.beast != null && s.beast === t.beast) && !same(s, t) && !(t.past && String(s.id).startsWith(t.past)) && between2(s, me.x, me.z, me.x + ux * gap, me.z + uz * gap))) continue;
     const far = Math.max(0, gap) + 0.7 * off + (t.last || 0) - (on ? S.keep : 0); if (far < least) { least = far; best = t; }
   }
   return best;

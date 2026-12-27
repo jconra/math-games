@@ -51,6 +51,8 @@ export const RIDE = {
   looks: [1.5, 1.3],
   // your eyes behind it: so many metres farther back for each metre of it, and over
   back: [2, 0.27], tilt: 0.35,          // (and how far down they look from there as you get on, radians)
+  // beside it, getting on or down: your eyes are on your side of it, and look no farther past it than this (radians from straight at it)
+  beside: 0.7,
   // and so much higher than behind you on foot, and so much more for each metre of it: over its hips you see yourself from the waist up, and past yourself the way ahead
   // (the last: on a tall one the view is as high as your own head and so much over it, metres: lower, and your head is over the picture's upper edge; higher, and a long-neck's saddle hides you with its roof)
   lift: [0.6, 0.06, 0.15],
@@ -65,7 +67,7 @@ export const loadOf = (kg) => { const lb = Math.min(LOAD.most, Math.round(kg * L
 // A HUNTER WON OVER (hunter.js; what it does itself: labs/ecosystem-rt/hunterrules.js), metres and seconds. goods: what it eats, of what you carry; byHand: up to this weight (kg) it takes it from your hand; near: how near its
 // mouth the sign comes up; lay: at one asleep; nose: laid so far before its nose; stand: laid so far from the mouth of one awake, that does not know you and that nearly trusts you; arm: how far before you your hands lay it; back: steps
 // back from one asleep, from one awake; looks: it looks at you after its first meal; waits: how long you wait for it to come; look: how a piece lies in the world
-export const HUNTER = { goods: ['fish', 'meat'], byHand: 150, near: 14, lay: 5, nose: 0.42, stand: [5, 3.2], arm: 0.62, back: [3.4, 1.6], ask: 0.9, next: 1.2, looks: 4.5, gains: [2.5, 1] /* (going after one awake: in so many seconds you must have come so much nearer) */, waits: 45, joins: 60 /* (it comes to you when it is yours, from so near) */, /* what is heard of a sleeper: from so many kilos up; its LieDown and Sleep clips at these seconds */ heavy: 300, lands: 1.4, breathes: [1.6, 3.6], look: { meat: { size: 0.36, lies: 0.26, colour: '#e08a78' }, fish: { size: 0.5, lies: 0.14, colour: '#c8d2d8' } } };
+export const HUNTER = { goods: ['fish', 'meat'], byHand: 150, near: 14, lay: 5, beside: 1.8 /* or so near its body, wherever along it */, clear: 0.95 /* so far from its side you walk round it */, nose: 0.42, stand: [5, 3.2], arm: 0.62, back: [3.4, 1.6], ask: 0.9, next: 1.2, looks: 4.5, gains: [2.5, 1] /* (going after one awake: in so many seconds you must have come so much nearer) */, waits: 45, joins: 60 /* (it comes to you when it is yours, from so near) */, /* what is heard of a sleeper: from so many kilos up; its LieDown and Sleep clips at these seconds */ heavy: 300, lands: 1.4, breathes: [1.6, 3.6], look: { meat: { size: 0.36, lies: 0.26, colour: '#e08a78' }, fish: { size: 0.5, lies: 0.14, colour: '#c8d2d8' } } };
 export const moreMeals = (n) => (n === 1 ? '1 more meal' : n + ' more meals');
 // how many more handfuls, or meals, till it trusts you (its trust comes rounded to three places; the smallest part of a handful is a berry, a sixth)
 export const handfulsLeft = (trust, needs) => (trust >= 1 ? 0 : Math.max(1, Math.ceil((1 - trust) * needs - 0.02)));

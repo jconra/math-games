@@ -6,12 +6,15 @@
 //   T.hanging(o)                what a page will hang on bodies (a saddle, packs), one mesh for each of its materials as it is and one as glass: to be made ready as well (island.js `hangs`)
 //                               Whatever hangs on a body goes with it, hung on a bone or named in its B.hung (a Set: a rope round its neck, drawn beside it): the same share, the same softness, there and back. Only what
 //                               somebody sits on stays as it is while they sit there: the page says which that is, `userData.sat = true` on it (hungOn)
-//   T.update(dt, bodies, eye, him)      each frame: bodies [{ B, id, x, y, z, len, up, fed }] (bodies.js Body; up: he sits on it; fed: it eats from his hand, and is not to vanish before him: only from inside), eye { x, y, z }, him [x, y, z] his chest, or null: his own eyes.
+//   T.update(dt, bodies, eye, him)      each frame: bodies [{ B, id, x, y, z, len, up, sits, mine, fed }] (bodies.js Body; up: he rides it, or is getting on or off; sits: he is in the saddle by now (left out: as `up`), till then it is seen
+//                               through as any other and its saddle with it; mine: his own, and never gone from his picture (SEEN.mine); fed: it eats from his hand, and is not to vanish before him: only from inside), eye { x, y, z }, him [x, y, z] his chest, or null: his own eyes.
 //                               An animal between the two, or round the eye, is seen through: a share of it (SEEN.left) stays, softly there and softly back; and what is right before the eye goes, that no horn fills the picture
 //   T.past(from, dir, want)     how much of `want` metres behind somebody's head the view may use, so that it does not stand in an animal: just before the one it would stand in. One that is wholly between is no matter: it is
 //                               seen through; nor is one so close behind him (SEEN.least) that the view would be in his own neck: from inside it is seen through as well, and he stays in the picture
+//   T.beyond(from, dir, want)   his own, standing so close behind him that the view would be in it (or right at its far side), where nothing of it is to be seen: metres to beyond it instead, from where all of it is in the
+//                               picture and he through it; `want` where there is none, or it is longer than that is good for (SEEN.far)
 //   T.front(B)                  its head and neck as solid things: [{ x, z, r, heading, half, from, top }], from and top the heights of its lower and its upper side
-export const SEEN = { left: 0.2, secs: 0.25, room: 0.16, keep: 0.14, inside: 0.22, stop: 0.55, near: [0.4, 0.95], over: 0.55, under: 0.45, off: 0.42, least: 1.25 };
+export const SEEN = { left: 0.2, mine: [0.62, 0.7] /* of one that is his own: so much is always left, and what is right before the eye goes only so far */, secs: 0.25, room: 0.16, keep: 0.14, inside: 0.22, stop: 0.55, near: [0.4, 0.95], over: 0.55, under: 0.45, off: 0.42, least: 1.25, clear: 1, far: 7.5, holds: 0.3 /* (he climbs up its side: he is no more hidden by it than that) */ };
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
 // ---- its body ----
@@ -65,19 +68,19 @@ function hungGlass(own, shape = false) { const side = own.side, c = own.clone();
 const each = (m, f) => (Array.isArray(m) ? m.map(f) : f(m)), list = (m) => [].concat(m);
 const LATE = 5;          // (after the water, before the marks of light)
 export function makeSeeThrough() {
-  const kept = new WeakMap(), on = new Map(); let all = [], was = false;
+  const kept = new WeakMap(), on = new Map(); let all = [], was = false, out = false;
   const partsIn = (B) => { let K = kept.get(B); if (!K) { const bones = new Map(); B.o.traverse((o) => { if (o.isBone) bones.set(o.name, o); }); K = partsOf(B.M).map((p) => ({ p, b: bones.get(p.bone) })).filter((q) => q.b); kept.set(B, K); } return K; };
   const bare = (w) => { if (w.mesh.material === w.mine) w.mesh.material = w.own; w.mesh.renderOrder = w.order; w.shape.removeFromParent(); for (const m of [...list(w.shape.material), ...list(w.mine)]) m.dispose(); }, off = (S) => { S.mats.forEach(bare); S.mats = []; };
   // (what hangs on it as glass: its shape goes with it, wherever it is moved to)
   function glaze(S, { mesh, sat }) { const own = mesh.material, mine = each(own, (m) => hungGlass(m)), shape = mesh.clone(false); shape.material = each(own, (m) => hungGlass(m, true)); shape.userData = { shape: true }; shape.position.set(0, 0, 0); shape.quaternion.set(0, 0, 0, 1); shape.scale.set(1, 1, 1); shape.matrixAutoUpdate = true; shape.visible = true; shape.castShadow = false; shape.renderOrder = LATE; S.mats.push({ mesh, own, mine, shape, order: mesh.renderOrder, hung: true, sat }); mesh.add(shape); mesh.material = mine; mesh.renderOrder = LATE + 0.1; }
   function show(S) {
-    const share = (k) => 1 - (1 - SEEN.left) * k * k * (3 - 2 * k), left = share(S.k), hung = left >= 1 && S.n <= 0 ? [] : hungOn(S.B).filter((h) => !h.sat || S.sat < 1), here = new Set(hung.map((h) => h.mesh)); if (left >= 1 && S.n <= 0) { if (S.mats.length) off(S); return; }
+    const share = (k) => 1 - (1 - (S.mine ? SEEN.mine[0] : SEEN.left)) * k * k * (3 - 2 * k), near = S.n * (S.mine ? SEEN.mine[1] : 1), left = share(S.k), hung = left >= 1 && S.n <= 0 ? [] : hungOn(S.B).filter((h) => !h.sat || S.sat < 1), here = new Set(hung.map((h) => h.mesh)); if (left >= 1 && S.n <= 0) { if (S.mats.length) off(S); return; }
     // (what was taken off it, or is sat on by now, is as it was; what was hung on it meanwhile goes with it)
     S.mats = S.mats.filter((w) => { if (!w.hung || here.has(w.mesh)) return true; bare(w); return false; });
     if (!S.mats.length) for (const mesh of S.B.meshes) { const own = mesh.material; if (!own || !own.userData.seen) continue; const mine = glassOf(own), shape = mesh.clone(false); shape.material = glassOf(own, true); shape.userData = { shape: true }; shape.castShadow = false; shape.renderOrder = LATE; S.mats.push({ mesh, own, mine, shape, order: mesh.renderOrder }); mesh.parent.add(shape); mesh.material = mine; mesh.renderOrder = LATE + 0.1; }
     const has = new Set(S.mats.map((w) => w.mesh)); for (const h of hung) if (!has.has(h.mesh) && h.mesh.material) glaze(S, h);
-    for (const { mesh, shape, mine, sat } of S.mats.filter((w) => w.hung)) { const u = sat ? 1 - S.sat : 1; for (const m of list(mine)) { m.userData.seen[0] = share(S.k * u); m.userData.seen[1] = S.n * u; } if (shape.geometry !== mesh.geometry) shape.geometry = mesh.geometry; }
-    for (const { own, mine, hung: h } of S.mats) { if (h) continue; mine.userData.seen[0] = left; mine.userData.seen[1] = S.n; if (own.color) mine.color.copy(own.color); if (own.roughness !== undefined) mine.roughness = own.roughness; }          // (its hide wet in the rain, as the others')
+    for (const { mesh, shape, mine, sat } of S.mats.filter((w) => w.hung)) { const u = sat ? 1 - S.sat : 1; for (const m of list(mine)) { m.userData.seen[0] = share(S.k * u); m.userData.seen[1] = near * u; } if (shape.geometry !== mesh.geometry) shape.geometry = mesh.geometry; }
+    for (const { own, mine, hung: h } of S.mats) { if (h) continue; mine.userData.seen[0] = left; mine.userData.seen[1] = near; if (own.color) mine.color.copy(own.color); if (own.roughness !== undefined) mine.roughness = own.roughness; }          // (its hide wet in the rain, as the others')
   }
   const T = {
     wear(M) { M.scene.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) wearOn(m); }); },
@@ -86,9 +89,9 @@ export function makeSeeThrough() {
     update(dt, bodies, eye, him) {
       all = bodies; const e = [eye.x, eye.y, eye.z], step = Math.max(0, dt) / SEEN.secs, held = new Set(), to = him ? [[0, 0], [SEEN.over, 0], [-SEEN.under, 0]].map(([h]) => { const d = [him[0] - e[0], him[1] + h - e[1], him[2] - e[2]], l = Math.hypot(...d) || 1, k = Math.max(0, l - SEEN.stop) / l; return [e[0] + d[0] * k, e[1] + d[1] * k, e[2] + d[2] * k]; }) : [];
       for (const a of bodies) {
-        const reach = him ? Math.hypot(him[0] - e[0], him[2] - e[2]) : 0; if (Math.hypot(a.x - e[0], a.z - e[2]) > a.len * 0.75 + reach + 1.5) continue; let S = on.get(a.B), far = Infinity, hides = false; const more = S && S.hides ? SEEN.keep : 0;
-        for (const { p, b } of partsIn(a.B)) { const m = b.matrixWorld.elements; far = Math.min(far, farFrom(p, m, e)); if (!hides && him && !a.up && !a.fed) for (const c of to) { const g = through(p, m, e, c, SEEN.room + more); if (g && g[1] > 0 && g[0] < 1) { hides = true; break; } } }
-        const inIt = far < SEEN.inside + more, near = far < SEEN.near[1] + 0.3; if (!hides && !inIt && !near) continue; if (!S) on.set(a.B, S = { B: a.B, k: 0, n: 0, mats: [], hides: false, up: !!a.up, sat: a.up ? 1 : 0 }); held.add(S); S.up = !!a.up; S.sat = clamp(S.sat + (S.up ? step : -step), 0, 1); S.hides = hides || inIt; S.k = clamp(S.k + (S.hides ? step : -step), 0, 1); S.n = clamp(S.n + (near ? step : -step), 0, 1); show(S);
+        const reach = him ? Math.hypot(him[0] - e[0], him[2] - e[2]) : 0; if (Math.hypot(a.x - e[0], a.z - e[2]) > a.len * 0.75 + reach + 1.5) continue; const seat = !!(a.sits ?? a.up); let S = on.get(a.B), far = Infinity, hides = false; const more = S && S.hides ? SEEN.keep : 0;
+        for (const { p, b } of partsIn(a.B)) { const m = b.matrixWorld.elements; far = Math.min(far, farFrom(p, m, e)); if (!hides && him && !seat && !a.fed) for (const c of a.up ? to.slice(0, 1) : to) { const g = through(p, m, e, c, a.up ? more - SEEN.holds : SEEN.room + more); if (g && g[1] > 0 && g[0] < 1) { hides = true; break; } } }
+        const inIt = far < SEEN.inside + more, near = far < SEEN.near[1] + 0.3; if (!hides && !inIt && !near) continue; if (!S) on.set(a.B, S = { B: a.B, k: 0, n: 0, mats: [], hides: false, up: seat, sat: seat ? 1 : 0 }); held.add(S); S.up = seat; S.mine = !!a.mine; S.sat = clamp(S.sat + (S.up ? step : -step), 0, 1); S.hides = hides || inIt; S.k = clamp(S.k + (S.hides ? step : -step), 0, 1); S.n = clamp(S.n + (near ? step : -step), 0, 1); show(S);
       }
       for (const S of on.values()) if (!held.has(S)) { S.hides = false; S.sat = clamp(S.sat + (S.up ? step : -step), 0, 1); S.k = Math.max(0, S.k - step); S.n = Math.max(0, S.n - step); show(S); if (S.k <= 0 && S.n <= 0) on.delete(S.B); }
       return on;
@@ -101,6 +104,14 @@ export function makeSeeThrough() {
         let g0 = null, g1 = 0; const see = () => { if (g0 !== null && W > g0 && W < g1 + (was ? SEEN.keep : 0) && g0 > SEEN.least - (was ? SEEN.keep : 0)) { W = g0; stands = true; } }; for (const [p, r] of L) { if (g0 !== null && p <= g1) { g1 = Math.max(g1, r); continue; } see(); g0 = p; g1 = r; } see();
       }
       was = stands; return Math.min(want, W);
+    },
+    beyond(from, dir, want) {
+      let W = want; const a = [from.x, from.y, from.z], c = [a[0] + dir.x, a[1] + dir.y, a[2] + dir.z];
+      for (const q of all) {
+        if (!q.mine || q.up || Math.hypot(q.x - a[0], q.z - a[2]) > q.len * 0.75 + want + 1) continue; const L = []; for (const { p, b } of partsIn(q.B)) { const g = through(p, b.matrixWorld.elements, a, c, SEEN.off * 0.5); if (g && g[1] > 0) L.push(g); } L.sort((p, r) => p[0] - r[0]); if (!L.length || L[0][0] > SEEN.least + (out ? SEEN.keep : -SEEN.keep)) continue;
+        let g1 = L[0][1]; for (const [p, r] of L) if (p <= g1 + 0.3) g1 = Math.max(g1, r); if (g1 + SEEN.clear > W && g1 + SEEN.clear < SEEN.far) W = g1 + SEEN.clear;
+      }
+      out = W > want; return W;
     },
     front(B) { return partsIn(B).filter((q) => q.p.front).map((q) => barOf(q.p, q.b.matrixWorld.elements)); },
     get seen() { return on; },
