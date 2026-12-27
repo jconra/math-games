@@ -30,7 +30,7 @@ export async function make(G) {
   const light = (m) => { const c = me.c; if (c.shade) { G.building.lit?.(m, c.labLight); const b = m.envMapIntensity ?? 1; c.shade.mats.set(m, b); m.envMapIntensity = b * envNow(); } };
   // PUT ON, a little a frame, so that no picture waits for it: the pieces' models (once), the clothes drawn in under them, the lines of the figure; then all of it in one picture
   function* dress(want) {
-    const list = want ? want.split(',') : []; if (list.length || D) { D ||= dressing(me.c, models, { light }); yield* D.readying(list); D.wear(list); const arms = gather.arms; for (const m of Object.values(D.mats)) m.colorWrite = m.depthWrite = !me.c.isGhost; arms?.again?.(); yield; } worn = want;
+    const list = want ? want.split(',') : []; if (list.length || D) { D ||= dressing(me.c, models, { light }); yield* D.readying(list); D.wear(list); const arms = gather.arms; for (const m of Object.values(D.mats)) m.colorWrite = m.depthWrite = !me.c.isGhost; if (arms?.again) D.sleeves(() => arms.again()); yield; } worn = want;
   }
   function* lines(want) {
     const list = want ? want.split(',') : []; if (!list.length) { drawn = want; return; } while (!bare) { if (bare === null) { bare = undefined; makeCrew(people.lib, people.recipe, { far: true }).then((c) => { c.play(STAND, { fade: 0 }); c.update(0.4); bare = { c, D: dressing(c, models) }; }).catch((e) => { console.error(e); bare = false; }); } if (bare === false) { drawn = want; return; } yield; }
