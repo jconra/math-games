@@ -36,10 +36,10 @@ test('on its back: a trunk stops it or it slides by, and it never gets into one;
 test('a saddle is for models there are, and his two are both used', () => { const names = Object.values(MODELS).flatMap((F) => Object.values(F).map((m) => m.grown)); for (const k of Object.keys(SEATS)) assert.ok(names.includes(k), k); assert.ok(Object.values(SEATS).some((s) => s.big) && Object.values(SEATS).some((s) => !s.big)); });
 
 // ---- what it carries ----
-import { loadOf, LOAD } from '../src/rules_tame.js?v=5'; import { weight } from '../../labs/holo-ui/logic.js?v=8'; import { listOf } from '../src/batch.js?v=4';
+import { loadOf, LOAD } from '../src/rules_tame.js?v=5'; import { weight } from '../../labs/holo-ui/logic.js?v=9'; import { listOf } from '../src/batch.js?v=4';
 test('what it carries goes by its weight, a round number of pounds; a small one carries nothing', () => { assert.equal(loadOf(5500), 400); assert.equal(loadOf(30), 0); for (let kg = 0; kg < 40000; kg += 130) { const lb = loadOf(kg); assert.ok(lb % LOAD.round === 0 && lb <= LOAD.most && lb >= loadOf(kg - 130)); } });
 test('its pack is kept with it as a short list, and is the same pack when the game is opened again', async () => {
-  const src = fs.readFileSync(new URL('../src/beastpack.js', import.meta.url), 'utf8'), at = src.indexOf('export function packOf'), { store, add } = await import('../../labs/holo-ui/logic.js?v=8'), { ITEMS } = await import('../src/goods.js?v=5'); const packOf = new Function('store', 'add', 'ITEMS', 'LOAD', src.slice(at, src.indexOf('\n', at)).replace('export ', '') + '\nreturn packOf;')(store, add, ITEMS, LOAD);
+  const src = fs.readFileSync(new URL('../src/beastpack.js', import.meta.url), 'utf8'), at = src.indexOf('export function packOf'), { store, add } = await import('../../labs/holo-ui/logic.js?v=9'), { ITEMS } = await import('../src/goods.js?v=5'); const packOf = new Function('store', 'add', 'ITEMS', 'LOAD', src.slice(at, src.indexOf('\n', at)).replace('export ', '') + '\nreturn packOf;')(store, add, ITEMS, LOAD);
   const a = packOf([['wood', 12], ['berries', 40], ['no such thing', 3]], 400), L = JSON.parse(JSON.stringify(listOf(a))), b = packOf(L, 400); assert.equal(weight(a), weight(b)); assert.ok(weight(a) > 0 && weight(a) <= 400); assert.ok(!L.some((q) => q[0] === 'no such thing')); assert.ok(weight(packOf([['wood', 500]], 400)) <= 400);
 });
 test('pushed one way through jungle it finds its own way round the trunks, a small one and a Triceratops, and never through one', () => {

@@ -10,10 +10,10 @@
 //   T.name, T.paint(g, P, { tall, touch, button }), T.size(tall, touch), T.opened(touch), T.away()      its page in the page of settings (setpage.js)
 //   T.state()      what the module says of itself, for the rigs      ?fbsend, ?maker, ?maker=0: the module's own
 import { FB } from '../../mathwood-valley/src/feedback.js';
-import { useLook, menuRows, questionOf, sendQuestion, NO_NAMES } from '../../mathwood-valley/src/ui/flag.js';
+import { useLook, menuRows, questionOf, sendQuestion, NO_NAMES, SHARE_LINE } from '../../mathwood-valley/src/ui/flag.js';
 import { reportOf } from '../../mathwood-valley/src/helpplan.js';
 import { onRecord, stats } from '../../mathwood-valley/src/math/skill.js';
-import { count } from '../../labs/holo-ui/logic.js?v=8';
+import { count } from '../../labs/holo-ui/logic.js?v=9';
 import { drawFrame, drawButton, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, wrap, fitted } from '../../labs/holo-ui/type.js?v=3';
 import { RECIPES } from './rules_things.js?v=5';
@@ -30,6 +30,8 @@ export function nameless(text, names) { let s = String(text ?? ''); for (const n
 export function cardInfo(q, picked = [], names = []) {
   if (!q) return null; const M = mathOf(q)?.[0], N = (t) => nameless(t, names); return { job: q.kind || null, text: N([q.title + ':', ...q.lines].join(' ')), choices: q.answers.map(String), right: String(q.right), picked: picked.map(String), strand: M?.strand ?? null, pct: M?.at ?? null, step: q.id || null, hint: N(q.help?.at(-1)?.say || '') || null };
 }
+// what the switch says it sends: the words of the other games, and what only this one sends
+export const SENDS = SHARE_LINE.replace(/ No names\.$/, ' Also what is first made, built, tamed and hatched. No names.');
 // THE FIRST of each thing: note(what, list of ids) -> those never seen before. For so many seconds of a save that has none of this yet, what is already there is only written down: it was made before
 export function makeFirsts(had, quiet = 20) {
   const seen = {}; for (const [k, L] of Object.entries(had?.first || {})) if (Array.isArray(L)) seen[k] = new Set(L.map(String)); let left = had?.first ? 0 : quiet;
@@ -59,27 +61,28 @@ export async function make(G) {
 
   // ── "Is this question confusing?", at the foot of the card's Help (labs/holo-ui/ask.js K.tell) ──
   const formOf = () => { const f = document.createElement('div'); f.dataset.bmfbForm = '1'; f.innerHTML = '<textarea maxlength="300" data-bmfb-type="1" aria-label="Is this question confusing?"></textarea><button type="button" data-bmfb-send="1">Send</button>'; return f; };
-  let held = null, sent = false, mine = null; const about = () => cardInfo(ask.q, ask.picked, names()), redraw = () => { ask.card.dirty = true; };
-  const note = () => { if (mine) return mine; const f = formOf(); mine = makeNote(f, redraw); mine.area.addEventListener('input', () => { sent = false; if (!mine.text.trim()) held = null; else held ||= about(); }); f.querySelector('button').addEventListener('click', send); return mine; };
+  // (held: the question as it was when the note was begun, of: the card it was on. Begun at one card and not sent, it is not another card's note)
+  let held = null, of = null, sent = false, failed = false, mine = null; const about = () => cardInfo(ask.q, ask.picked, names()), redraw = () => { ask.card.dirty = true; };
+  const note = () => { if (mine) return mine; const f = formOf(); mine = makeNote(f, redraw); mine.area.addEventListener('input', () => { sent = failed = false; if (!mine.text.trim()) held = of = null; else if (!held) { held = about(); of = ask.q; } }); f.querySelector('button').addEventListener('click', send); return mine; };
   // (an empty box sends the mark alone, as the other games' do)
-  function send() { const info = held || about(); if (!info) return; try { sendQuestion(reportOf({ q: questionOf(null, info), job: info.job, note: mine.text })); } catch (e) { /* */ } mine.clear(); mine.leave(); held = null; sent = true; G.sounds.play('to hand'); redraw(); }
+  function send() { const info = held || about(); if (!info) return; let went = false; try { went = sendQuestion(reportOf({ q: questionOf(null, info), job: info.job, note: mine.text })); } catch (e) { /* */ } if (went === false && !FB.state().quiet) { failed = true; redraw(); return; } mine.clear(); mine.leave(); held = of = null; sent = true; failed = false; G.sounds.play('to hand'); redraw(); }
   const tell = ask.tell = { up: false, line: 'Is this question confusing?',
-    act(r) { if (r.act === 'tell') { tell.up = true; sent = false; note(); if (!ask.touch) mine.press(); } else if (r.act === 'untell') tell.fold(); else if (r.act === 'note') mine.press(); else if (r.act === 'send') send(); redraw(); }, fold() { if (!tell.up) return false; tell.up = false; mine?.leave(); redraw(); return true; },
+    act(r) { if (r.act === 'tell') { tell.up = true; sent = failed = false; note(); if (held && of !== ask.q) { mine.clear(); held = of = null; } if (!ask.touch) mine.press(); } else if (r.act === 'untell') tell.fold(); else if (r.act === 'note') mine.press(); else if (r.act === 'send') send(); redraw(); }, fold() { if (!tell.up) return false; tell.up = false; mine?.leave(); redraw(); return true; },
     draw(g, C, B) {
       const x = B.x + 15, w = B.w - 30, bh = ask.touch ? 38 : 32, bw = 84, y = B.y + 22, by = B.y + B.h - bh - 13; write(g, tell.line, x, y, 11.5, { colour: INK.hot }); note().draw(g, C, { x, y: y + 13, w, h: by - y - 50 }, { act: 'note', id: 'note', size: 12, empty: 'What is hard to understand?' }); write(g, NO_NAMES, x, by - 15, 9.5, { colour: INK.soft });
-      drawButton(g, x, by, bw, bh, sent ? 'off' : C.hit('send', x, by, bw, bh, { act: 'send', tell: true }) ? 'hot' : ''); write(g, 'Send', x + bw / 2, by + bh / 2 + 5, 12.5, { align: 'center', colour: sent ? INK.dim : '#ffffff' }); const t = sent ? 'Sent, thank you!' : 'The question is sent with it.'; write(g, t, x + bw + 12, by + bh / 2 + 4, fitted(t, 10, w - bw - 12), { colour: sent ? '#ffffff' : INK.text });
+      drawButton(g, x, by, bw, bh, sent ? 'off' : C.hit('send', x, by, bw, bh, { act: 'send', tell: true }) ? 'hot' : ''); write(g, 'Send', x + bw / 2, by + bh / 2 + 5, 12.5, { align: 'center', colour: sent ? INK.dim : '#ffffff' }); const t = sent ? 'Sent, thank you!' : failed ? 'No connection just now.' + (mine.text.trim() ? ' Your note is still here.' : '') : 'The question is sent with it.'; write(g, t, x + bw + 12, by + bh / 2 + 4, fitted(t, 10, w - bw - 12), { colour: sent ? '#ffffff' : INK.text });
     } };
 
   // ── "Tell us", a page beside the settings ── (Mathwood's own rows, unseen: the box takes the letters, its Send and its switch are pressed for us, and its words are drawn)
   let rows = null, box = null; const lines = () => { P && (P.dirty = true); };
-  function made() { if (rows) return rows; const [, form, share] = menuRows({ report }); form.hidden = false; share.hidden = true; document.body.append(share); box = makeNote(form, lines); rows = { form, share, what: form.querySelector('.bmfb-what'), send: form.querySelector('[data-bmfb-send]'), about: share.querySelector('small').textContent, empty: box.area.placeholder }; new MutationObserver(lines).observe(rows.what, { childList: true, characterData: true, subtree: true }); return rows; }
+  function made() { if (rows) return rows; const [, form, share] = menuRows({ report }); form.hidden = false; share.hidden = true; document.body.append(share); box = makeNote(form, lines); rows = { form, share, what: form.querySelector('.bmfb-what'), send: form.querySelector('[data-bmfb-send]'), empty: box.area.placeholder }; new MutationObserver(lines).observe(rows.what, { childList: true, characterData: true, subtree: true }); return rows; }
   const T = {
     name: FB.maker() ? "Maker's note" : 'Tell us', size: (tall, t) => tellPlaces(tall, t).size, opened(t) { made(); if (!t) box.press(); }, away() { box?.leave(); }, get writing() { return !!box?.on; }, report, state: () => ({ ...FB.state(), job: job(), fps: Math.round(fps), first: first.plain() }), names, FB,
     paint(g, panel, { tall, touch: t, button }) {
       P = panel; const R = made(), Q = tellPlaces(tall, t), on = FB.sharing(), done = /thank/.test(R.what.textContent); box.draw(g, P, Q.note, { does: () => box.press(), size: 12.5, empty: R.empty }); write(g, NO_NAMES, Q.names.x, Q.names.y + 10, 10, { colour: INK.soft });
-      button(g, 'send', 'Send', Q.send.x, Q.send.y, Q.send.w, Q.send.h, false, () => { const had = box.text.trim(); R.send.click(); if (had) { box.leave(); G.sounds.play('to hand'); } P.dirty = true; }); wrap(R.what.textContent, 10.5, Q.what.w).slice(0, 2).forEach((s, i, L) => write(g, s, Q.what.x, Q.what.y + Q.what.h / 2 + 5 - (L.length - 1) * 9 + i * 18, 10.5, { colour: done ? '#ffffff' : INK.text }));
+      button(g, 'send', 'Send', Q.send.x, Q.send.y, Q.send.w, Q.send.h, false, () => { const had = box.text.trim(); R.send.click(); if (had && !box.text.trim()) { box.leave(); G.sounds.play('to hand'); } P.dirty = true; }); wrap(R.what.textContent, 10.5, Q.what.w).slice(0, 2).forEach((s, i, L) => write(g, s, Q.what.x, Q.what.y + Q.what.h / 2 + 5 - (L.length - 1) * 9 + i * 18, 10.5, { colour: done ? '#ffffff' : INK.text }));
       wrap('Share play data to help make the game better', 11, Q.ask.w).slice(0, 2).forEach((s, i, L) => write(g, s, Q.ask.x, Q.ask.y + Q.ask.h - 10 - (L.length - 1 - i) * 18, 11, { colour: INK.soft })); const half = (Q.share.w - 6) / 2, turn = (v) => () => { if (FB.sharing() !== v) R.share.click(); G.sounds.play('to hand'); P.dirty = true; };
-      button(g, 'share1', 'On', Q.share.x, Q.share.y, half, Q.share.h, on, turn(true)); button(g, 'share0', 'Off', Q.share.x + half + 6, Q.share.y, half, Q.share.h, !on, turn(false)); wrap(R.about, 10.5, Q.about.w).forEach((s, i) => write(g, s, Q.about.x, Q.about.y + 10.5 + i * 17.5, 10.5, { colour: INK.text }));
+      button(g, 'share1', 'On', Q.share.x, Q.share.y, half, Q.share.h, on, turn(true)); button(g, 'share0', 'Off', Q.share.x + half + 6, Q.share.y, half, Q.share.h, !on, turn(false)); wrap(SENDS, 10.5, Q.about.w).forEach((s, i) => write(g, s, Q.about.x, Q.about.y + 10.5 + i * 17.5, 10.5, { colour: INK.text }));
     },
     plain: () => { const f = first.plain(); return { v: 1, ...(f ? { first: f } : {}) }; },
     step(dt) { count1(dt); }, above(dt) { count1(dt); },

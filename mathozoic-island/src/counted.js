@@ -52,6 +52,6 @@ export function record(player, q, i, { ms = null, helped = false } = {}, now = D
 // (the first answer to any of them, Mathwood's own too, moves the game's one step: step.js)
 export function counting(ask, { player, saved = () => {} }) {
   const open = ask.open; ask.open = (o) => open(o.q ? { ...o, pick(i, how) {
-    const q = o.q, own = itself(q), first = !q.missed && !q.done && i in q.answers, M = first && mathOf(q), right = q.answers[i] === q.right; try { if (!own) record(player, q, i, how); } catch (e) { console.warn('an answer could not be counted', e); } o.pick?.(i, how); try { if (M) { heard(player, M[0].at, right); saved(); } } catch (e) { console.warn('an answer could not be counted', e); }
+    const q = o.q, own = itself(q), first = !q.missed && !q.done && i in q.answers, M = first && mathOf(q), right = q.answers[i] === q.right; try { if (!own) record(player, q, i, how); } catch (e) { console.warn('an answer could not be counted', e); } o.pick?.(i, how); try { if (M) { heard(player, M[0].at, right, { helped: !!how?.helped }); saved(); } } catch (e) { console.warn('an answer could not be counted', e); }
   } } : o); return ask;
 }

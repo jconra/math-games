@@ -24,7 +24,7 @@
 //   M.name(i, text, at)  the i-th of G.names says something else, or stands elsewhere; '' for nothing      M.spot(x, z)  where a place comes out on the large one's drawing, [x, y]
 //   M.read(near, far), M.warm(on, camera), M.show(on), M.open, M.drag(points), M.layout(W, H, [x, y] the small one's middle), M.update(dt, camera, yaw, is the small one shown, dots a point)
 import * as THREE from 'three';
-import { Panel, HU, LIGHT } from './holo.js?v=5';
+import { Panel, HU, LIGHT } from './holo.js?v=6';
 import { drawFrame, glow, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=3';
 import { on } from './dials.js?v=2';

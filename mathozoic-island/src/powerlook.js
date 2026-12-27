@@ -1,6 +1,6 @@
 // THE LAB'S OWN THINGS AS FIGURES OF LIGHT for the power board (powerboard.js): what the ball left standing and is dark till there is power for it. Made as goodslook.js makes the buildings':
 // new ItemView('lab:lamps'), or the name handed to a Panel's items. lab:lamps, lab:fabricator, lab:radio, lab:message, lab:home; lab:fence (a stretch of wire); lab:battery (?power=, for trying)
-import { BUILD, T, CELL as C } from '../../labs/holo-ui/items.js?v=5';
+import { BUILD, T, CELL as C } from '../../labs/holo-ui/items.js?v=6';
 import * as THREE from 'three';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2, UP = V(0, 1, 0);
 const box = (m, x, y, z, w, h, d, cell) => { const c = (y1) => [V(x - w / 2, y1, z + d / 2), V(x + w / 2, y1, z + d / 2), V(x + w / 2, y1, z - d / 2), V(x - w / 2, y1, z - d / 2)], a = c(y - h / 2), b = c(y + h / 2); for (let i = 0; i < 4; i++) { const k = (i + 1) % 4; m.quad(a[i], a[k], b[k], b[i], cell); } m.quad(b[0], b[1], b[2], b[3], cell); m.quad(a[3], a[2], a[1], a[0], cell); };

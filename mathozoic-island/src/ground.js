@@ -5,7 +5,7 @@
 //   G.near(x, z)            the heap within reach, or null; G.lift(p): it is picked up, as much as fits
 //   G.less(p, n)            so many of it are gone, taken by somebody else (your partner: jobs.js)
 import * as THREE from 'three';
-import { modelOf, logModel, solidMaterial } from '../../labs/holo-ui/items.js?v=5';
+import { modelOf, logModel, solidMaterial } from '../../labs/holo-ui/items.js?v=6';
 import { lieOf, lieMaterial, LIES } from './lie.js?v=3';
 
 const SIZE = { stone: 0.34, ore: 0.34, berries: 0.22, fig: 0.2, fibre: 0.4, spear: 1.6, axe: 0.7, ironaxe: 0.7, skin: 0.42, hide: 0.7, rope: 0.42,

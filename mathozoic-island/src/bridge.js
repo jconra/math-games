@@ -4,10 +4,10 @@
 //   makeBridge(G, had) -> { list, step(dt), above(dt), plain(), aside(), busy, stands(P): on its boards, lay(A, B): planned there (for a try page), build(r) }
 // How somebody stands on it: stops.js W.deck, as the lookout's floor: deck.move(pos, dx, dz) -> metres gone, or null: not mine; deck.at(P) -> its height there; deck.over(x, z) -> the same for a place, or null.
 import * as THREE from 'three';
-import { Maker, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=5';
-import { count } from '../../labs/holo-ui/logic.js?v=8';
+import { Maker, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=6';
+import { count } from '../../labs/holo-ui/logic.js?v=9';
 import { inside } from '../../labs/dino/walk.js?v=5';
-import { real, round, plank } from './kinds.js?v=2';
+import { real, round, plank } from './kinds.js?v=3';
 import { makeTube, ropeStuff } from './rope.js?v=1';
 import { spanOf, place, own, lineAt, dipAt, askBridge, STEPS } from './bridgesum.js?v=1';
 import { ROPES } from './rules_ropes.js?v=1';

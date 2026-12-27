@@ -1,0 +1,28 @@
+// A hunter's last meal (src/hunter.js, src/tame.js), with no page: it is yours from the moment it has eaten it, whatever you do then: told, with a name, and at your heels.
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import { HUNTER, TAME, handfulsLeft, moreMeals } from '../src/rules_tame.js?v=5'; import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=1';
+const read = (n) => fs.readFileSync(new URL('../src/' + n, import.meta.url), 'utf8'), src = read('hunter.js'), tame = read('tame.js'), cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return s.slice(i, j); };
+// (both are read out of their files, which stand on three.js, and run with a stand-in for all they ask)
+function world({ kg = 7000, eats = 'meat', off = 4, math = true } = {}) {
+  const log = [], notes = {}, w = { on: [], card: null, row: { id: 7, name: 'Tyrannosaurus', kg, eats, meal: 3, needs: 6, trust: 0.834, wants: 9, x: 0, z: off, tame: false } }, V3 = class { set() { return this; } }, me = { pos: { x: 0, y: 0, z: 0 }, heading: 0, c: {} };
+  const T = { on: (f) => w.on.push(f), offers: (x, z, r) => (Math.hypot(w.row.x - x, w.row.z - z) <= r ? [w.row] : []), of: (id) => (id === 7 ? { ...w.row, called: notes.name || '', fed: 15, asleep: false } : null), note: (id, d) => { if (d) Object.assign(notes, d); return notes; }, order: (id, what) => { log.push('order ' + what); return true; }, wait() {}, nudge() {} }, B = { o: { position: { x: 0, z: off + 5 } }, s: 1 };
+  const ask = { get isOpen() { return !!w.card; }, shut() { const c = w.card; w.card = null; c?.left?.(); }, open(o) { w.card = o; } }, carry = { hand: null, hold() {}, word: (t) => log.push(t), tell: (t) => log.push(t), inv: { slots: [{ id: 'meat', n: 20 }] }, A: { changed() {} } };
+  const G = { isle: { tame: T, waterDepthAt: () => 0, bodies: new Map(), near: () => ({ animals: [] }) }, me, partner: { pos: { x: 0, z: -2 } }, view: { yaw: 0, own: false }, carry, gather: { ask, math, more: [] }, sounds: { play: () => null }, input: {}, scene: { add() {} }, floor: () => 0, ways: { free: () => true }, grade: () => 0, saved: () => log.push('saved') };
+  const S = { job: null, mouthOf: () => [0, 1, w.row.z], bodyOf: () => B, trustOf: () => w.row.trust, nameOf: () => notes.name || '', trusts: (id) => { log.push('nose'); S.joins(id); }, before: () => null };
+  Object.assign(S, new Function('T', 'G', 'TAME', 'freeName', 'used', 'nameOf', 'carry', 'play', 'let owed = 0;\n' + cut(tame, '  function joins(id)', '  function moment()') + '\nreturn { joins, alone };')(T, G, TAME, () => 'Rex', () => [], S.nameOf, carry, () => {}));
+  const env = { THREE: { Vector3: V3, Mesh: class {} }, count: () => 20, takeOut: () => null, meatFacts, askMeat, makeLift: () => ({ on: false, low: false, off() {}, chest() {}, to() {} }), R: HUNTER, moreMeals, handfulsLeft, clamp: (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap: (a) => a, mix: (a, b, k) => a + (b - a) * k, smooth: (t) => t, NONE: { x: 0, y: 0, mag: 0 }, lookOf: () => null };
+  const H = new Function(...Object.keys(env), src.slice(src.indexOf('export function makeHunter')).replace('export ', '') + '\nreturn makeHunter;')(...Object.values(env))(G, S); const tell = (e) => { for (const f of w.on) f({ id: 7, ...e }); }, go = (secs, push = false) => { for (let t = 0; t < secs; t += 0.1) H.before(0.1, {}, push); };
+  const last = () => { w.row.trust = 1; w.row.tame = true; tell({ what: 'ate', berries: 3 }); tell({ what: 'tame' }); }; return { H, S, w, log, notes, me, last, go, tell };
+}
+const lies = (q) => { assert.ok(q.H.start(7)); q.H.job.state = 'watch'; }, won = (q, how) => { assert.equal(q.notes.name, 'Rex', how); assert.ok(q.log.includes('order follow'), how); assert.ok(q.log.includes('saved'), how); assert.equal(q.log.filter((t) => t === 'Rex trusts you').length, 1, how + ': ' + q.log); assert.equal(q.H.job, null, how); };
+test('the sum after the last meal put away, or walked away from, or your page opened over it: it is yours, and you are told', () => {
+  { const q = world(); lies(q); q.last(); q.go(1.2); assert.ok(q.w.card, 'the card is up'); q.w.card.left(); q.w.card = null; won(q, 'put away'); } { const q = world(); lies(q); q.last(); q.go(1.2); q.go(0.1, true); won(q, 'walked off'); assert.equal(q.w.card, null); }
+  { const q = world(); lies(q); q.last(); q.H.aside(); won(q, 'the page'); } { const q = world({ math: false }); lies(q); q.last(); q.go(0.2, true); won(q, 'with no sums'); }
+});
+test('gone before it had eaten: told from where you are, when it can still find you; one far off, or one that eats plants, is not this part\'s', () => {
+  { const q = world({ off: 25 }); q.last(); won(q, 'gone'); } { const q = world({ off: 200 }); q.last(); assert.deepEqual(q.log, []); } { const q = world({ eats: null }); q.last(); assert.deepEqual(q.log, []); } { const q = world(); q.S.job = { id: 7 }; q.last(); assert.deepEqual(q.log, [], 'fed from the hand: tame.js has it'); }
+});
+test('stayed for: the sum, up to its head, its nose to your hand; told once, and not twice; and before the last meal nothing of it', () => {
+  const q = world({ off: 1 }); lies(q); q.last(); q.go(1.2); const c = q.w.card; q.w.card = null; c.done(); q.go(1); assert.equal(q.log.filter((t) => t === 'nose').length, 1); assert.ok(!q.log.includes('Rex trusts you')); assert.equal(q.notes.name, 'Rex');
+  const p = world(); lies(p); p.w.row.trust = 0.667; p.tell({ what: 'ate', berries: 3 }); p.go(1.2); p.w.card.left(); assert.equal(p.H.job, null); assert.ok(!p.log.includes('order follow')); assert.equal(p.notes.name, undefined);
+});

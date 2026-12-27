@@ -6,7 +6,7 @@
 // What is on a rope is written the moment the key is pressed; the hands that do it are only seen after. It is kept with the animal's own notes (labs/dino/taming.js note), which go with it from one opening of the game to
 // the next, for its number does not.
 import * as THREE from 'three';
-import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=8';
+import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=9';
 import { inside } from '../../labs/dino/walk.js?v=5';
 import { toWorld } from '../../labs/dino/footprint.js?v=1';
 import { atLab, doorSpot } from './heel.js?v=3';

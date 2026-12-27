@@ -54,6 +54,8 @@ export const CYCLES = {
   hand: { Idle: [1, 2, 5] }, heap: { Eat: [1, 3, 6] },
   // (and one that has people in mind: minding.js. eyes: it stands and looks, its head still; smell: it noses about; low: a stalk held; claw: at the fence, or a blow; warn: a mother before her young)
   eyes: { Idle: [1, 2, 5] }, smell: { LookAround: [3, 1, 1], Sniff: [2, 1, 1.5], Idle: [2, 1, 1.5] }, low: { Stalk: [1, 1, 3], Idle: [0.01, 1, 1] }, claw: { Attack: [1, 3, 6] }, flinch: { Hurt: [1, 1, 1] }, warn: { Threat: [3, 1, 1], Roar: [1, 1, 1] }, goes: { Idle: [1, 1, 2] },
+  // (a hunter won over: taming.js. heavy: it stands, drowsy, its head hanging; roars: at what comes to the lab)
+  heavy: { Idle: [1, 2, 5] }, roars: { Roar: [1, 1, 1] },
   // (round twelve: a swimmer at the top for air plays Surface (stepSwim); a land animal is never in this state)
   breathe: { Idle: [1, 1, 2] },
 };
