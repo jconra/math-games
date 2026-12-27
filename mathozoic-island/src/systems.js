@@ -34,11 +34,9 @@ export const LIST = [
   ['home', () => import('./home.js?v=5')],                 // the radio desk, the message home, the way there and back
   ['eggs', () => import('./eggs.js?v=4')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
   ['danger', () => import('./danger.js?v=3')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
-  ['weapons', () => import('./weapons.js?v=2')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
-  ['defence', () => import('./defence.js?v=3')],         // what keeps the night off: the campfire, floodlights, the alarm, wire on the walls, the lookout, the turret
-  ['armour', () => import('./armour.js?v=1')],          // the old skeletons, and the dinosaur armour made of their bones: worn
   ['weapons', () => import('./weapons.js?v=3')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
   ['defence', () => import('./defence.js?v=4')],         // what keeps the night off: the campfire, floodlights, the alarm, wire on the walls, the lookout, the turret
+  ['armour', () => import('./armour.js?v=1')],          // the old skeletons, and the dinosaur armour made of their bones: worn
   ['settings', () => import('./setpage.js?v=3')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
 ];
 
