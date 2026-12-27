@@ -225,9 +225,9 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   function lying(dt) {
     let p = null, far = 9; for (const q of carry.ground.list) { const d = Math.hypot(q.x - me.pos.x, q.z - me.pos.z); if (d < far) { far = d; p = q; } }
     // (eggs.js: a baby of yours at your heels is seen among them as well)
-    for (const m of G.more) { const q = m.lies?.(), d = q && q.y > -1e5 ? Math.hypot(q.x - me.pos.x, q.z - me.pos.z) : 99; if (d < far) { far = d; p = q; } }
+    for (const m of G.more) { const q = m.lies?.(), d = q && q.y > -1e5 ? Math.hypot(q.x - me.pos.x, q.z - me.pos.z) : 99; if (d < far || (q?.first && d < 13)) { far = q.first ? -1 : d; p = q; } }          // (first: your partner, hurt, danger.js: before anything that only lies there)
     if (p === lie.p) lie.k = p ? Math.min(1, lie.k + dt * 2.5) : 0; else if ((lie.k -= dt * 4) <= 0) { lie.k = 0; lie.p = p; }
-    const q = lie.p, F = L()?.plants?.flora; if (F?.setLies) { if (q) F.setLies(q.x - camera.position.x, q.y + 0.15 - camera.position.y, q.z - camera.position.z, 0.75 * ease(lie.k)); else F.setLies(0, 0, 0, 0); }
+    const q = lie.p, F = L()?.plants?.flora; if (F?.setLies) { if (q) F.setLies(q.x - camera.position.x, q.y + 0.15 - camera.position.y, q.z - camera.position.z, (q.wide || 0.75) * ease(lie.k)); else F.setLies(0, 0, 0, 0); }
   }
   // a tree you have begun wears its notch whenever you are near it, also after the page was closed or you were far off
   function open() {
