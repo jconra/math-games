@@ -17,7 +17,7 @@ import { ARROWS } from './quality.js?v=12';
 import { UNOFFERED } from './batch.js?v=2';
 import { toolMesh } from '../../labs/holo-ui/figure.js?v=3';
 import { hisTool, askHis } from '../../labs/holo-ui/histools.js?v=1';
-import { count, take, toolsIn } from '../../labs/holo-ui/logic.js?v=7';
+import { count, take, toolsIn } from '../../labs/holo-ui/logic.js?v=8';
 
 const baseFov = () => (innerWidth < innerHeight ? 80 : 66) /* (main.js fitted) */, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (u) => { u = clamp(u); return u * u * (3 - 2 * u); }, NONE = { x: 0, y: 0, mag: 0 }, TURN = [CAM.turn, CAM.tilt, VIEW.turn, VIEW.tilt];
 const EYES = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.2"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></svg>', CROSS = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -174,7 +174,7 @@ export async function make(G) {
     ball, get busy() { return more.busy || !!ball.job; }, get aiming() { return !!W && W.k > 0.5 && !!W.way; }, get charge() { return count(carry.inv, 'gauss') ? { left: charge, most: WEAPONS.gauss.charge } : null; }, fill(n = WEAPONS.gauss.charge) { charge = Math.min(WEAPONS.gauss.charge, charge + n); G.saved(); return charge; }, stop, aside, K, T, sight, get W() { return W; }, row, stab, thrust, lend(f) { lent = !!f; const w = wield(); w.on = f || said; w.way = null; return w; },
     set(o) { K.set(o); }, why: whyNot,
     // the number keys: the best of each kind of tool you have, and the row of them for a moment
-    keys() { if (ball.job && !gather.ask.isOpen && (input.tap('KeyE') | input.tap('Escape'))) { ball.stop(); return; } if (gather.ask.isOpen || carry.numbers === false || carry.open || !carry.S.on || G.craft?.up) return; const L2 = row(); for (let i = 1; i <= 9; i++) if (input.tap('Digit' + i) | input.tap('Numpad' + i)) { pick(L2[i - 1]); showRow(); } },
+    keys() { if (ball.job && !gather.ask.isOpen && (input.tap('KeyE') | input.tap('Enter') | input.tap('Escape'))) { ball.stop(); return; } if (gather.ask.isOpen || carry.numbers === false || carry.open || !carry.S.on || G.craft?.up) return; const L2 = row(); for (let i = 1; i <= 9; i++) if (input.tap('Digit' + i) | input.tap('Numpad' + i)) { pick(L2[i - 1]); showRow(); } },
     step(dt) {
       offer(); if (!T.ran && W && (W.k > 0 || W.act)) { W.way = null; W.step(dt); T.fresh = true; } T.ran = false;          // (somebody else has your body: knocked down, riding. The weapon comes down all the same)
       const el = canvas, r = el.clientWidth || innerWidth; sizes = { W: r, H: el.clientHeight || innerHeight }; if (T.threw && W && !W.act && W.k <= 0) away();
@@ -193,7 +193,7 @@ export async function make(G) {
       if (fine !== ARROWS.step) { fine = ARROWS.step; K.set({ most: STUCK.most[fine], trail: TRAIL[fine] }); } drinks(dt); drawPath(up && !!W?.way && W.steady); K.update(dt, camera); sight.update(dt, camera, sizes.W, sizes.H); void people; void was; void stuckAt;
     },
     draw(r) { sight.draw(r, camera); },
-    plain: () => ({ told, charge, stuck: K.plain(), asked: [...T.seen] }),
+    plain: () => ({ told, charge, stuck: K.plain(T.threw) /* (a spear just thrown is still counted in the pack till the arm is down) */, asked: [...T.seen] }),
   };
   return sys;
 }

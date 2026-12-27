@@ -15,7 +15,7 @@ import { Panel, HU, LIGHT, HASH } from './holo.js?v=5';
 import { drawFrame, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=3';
 import { drawStore, segsOf } from './inventory.js?v=9';
-import { ITEMS, ORDER, count, add } from './logic.js?v=7';
+import { ITEMS, ORDER, count, add } from './logic.js?v=8';
 import { DIALS, on } from './dials.js?v=2';
 import { ItemView } from './items.js?v=5';
 

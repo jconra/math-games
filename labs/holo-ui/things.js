@@ -15,7 +15,7 @@ import { TOOLS } from './swing.js?v=2';
 import { hisPiece } from './histools.js?v=1';
 import { CARRY } from './grip.js?v=4';
 import { SHADE } from './inventory.js?v=9';
-import { SETS, units } from './recipes.js?v=2';
+import { SETS, units } from './recipes.js?v=3';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
 const rnd = (s) => { let a = s >>> 0; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; };

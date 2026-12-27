@@ -18,15 +18,17 @@
 // that stands: a piece costs what that sum goes up by when it is added. Building it all takes to the log what the plan said, and taking it down gives the same back.
 // A RING NEVER CLOSES WITHOUT A GATE: after every change the ground is looked over (pens.js pockets), and ground that nobody could walk out of gets a gate, two pieces wide where two in line are free
 // (else one, and it is said), in the place nearest to the lab's door. A gate drawn is a way through whether it stands yet or not, so nothing built from such a plan can shut anybody in.
-import { sides, long, postsAlong, BAY } from '../../labs/holo-ui/logic.js?v=7';
-import { GATE } from '../../labs/dino/fence.js?v=3';
+import { sides, long, postsAlong, BAY } from '../../labs/holo-ui/logic.js?v=8';
+import { GATE } from '../../labs/dino/fence.js?v=4';
 import { pockets, gateFor, GATE_LEAST } from './pens.js?v=2';
 import { FENCES, WORTH } from './rules_things.js?v=3';
 
 export const MAKES = { posts: 2, rails: 3, bay: 3 };          // (rails: of a log; and the rails of one bay: logic.js fence, held together by a test)
 export const REACH = { first: 0.7, touch: 1.1, post: 0.7, least: 0.3, corners: 40, runs: 24, wall: [11, 14.5], on: 1.1, asked: 40 };      // (metres: how near the first post closes a ring, by touch; how near another post is taken; the shortest side; where round the lab's middle a post goes to its wall; how near a bay the pointer is on it)
 // what a player can choose to build of, in the panel's order: { look, tier (rules_things.js FENCES), word on its button, title of the panel }
-export const TIERS = [{ look: 'palisade', tier: 'wood', word: 'Logs', title: 'Log wall' }, { look: 'stone', tier: 'stone', word: 'Stones', title: 'Stone wall' }];
+export const TIERS = [{ look: 'palisade', tier: 'wood', word: 'Logs', title: 'Log wall' }, { look: 'stone', tier: 'stone', word: 'Stones', title: 'Stone wall' }, { look: 'iron', tier: 'metal', word: 'Iron', title: 'Iron fence' }];
+// (how good a wall of it is, one over the other: a fence of rails is not on the list. `better`: what a side that stands can be made over into while you plan in `made`: that, or stone)
+export const rankOf = (look) => TIERS.findIndex((t) => t.look === look), betterOf = (made) => (rankOf(made) > 0 ? made : 'stone');
 export const tierOf = (look) => TIERS.find((t) => t.look === look) || { look, tier: 'wood', word: 'Rails', title: 'Rail fence' };
 // (what one piece of a tier takes: { id, n })
 export const eachOf = (look) => { const [id, n] = Object.entries(FENCES[tierOf(look).tier])[0]; return { id, n }; };

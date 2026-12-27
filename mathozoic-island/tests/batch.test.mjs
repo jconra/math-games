@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/goods.js?v=1';
-import { store, count, weight, fits, add } from '../../labs/holo-ui/logic.js?v=7';
-import { takes, most, works, coming, lying, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, cells, LEAST, undone, holding, some } from '../src/batch.js?v=1';
+import { store, count, weight, fits, add } from '../../labs/holo-ui/logic.js?v=8';
+import { takes, most, works, coming, lying, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, cells, LEAST, undone, holding, some, going } from '../src/batch.js?v=1';
 import { widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { makeStores } from '../src/stores.js?v=1';
 import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=1';
@@ -27,7 +27,7 @@ test('snapped, its edges lie on whole metres, turned or not', () => { for (const
 test('where it cannot stand the reason is in words', () => { for (const k of Object.keys(WHY)) assert.ok(reason([k]).length > 4); assert.equal(reason([]), ''); assert.equal(reason([{ say: 'You have a trough' }]), 'You have a trough'); });
 // (the page is 348 wide on a computer, 340 on the narrowest phone: 20 left free on each side)
 test('every line of every recipe a station makes fits on the page, on a computer and on a narrow phone, and is never written too small to read', () => {
-  for (const r of RECIPES.filter((q) => q.at !== 'hand')) for (const wide of [348, 340]) { const T = saysOf(r), O = needsOf(r, takes(r, 1)), lines = [[T.line, 10, 40], [T.fire, 10, 40], ...(wide > 340 ? [[wantsOf(r, takes(r, 1)), 10, 40]] : []) /* (only a mouse points) */, [T.name, 16, 40], [O, 13, 64]]; for (const [t, size, off] of lines) { const z = sizeFor(t, size, wide - off); assert.ok(widthOf(t, z) <= wide - off + 0.01, `${wide}: "${t}" is ${Math.round(widthOf(t, z))} wide`); assert.ok(z >= LEAST); } }
+  for (const r of RECIPES.filter((q) => q.at !== 'hand')) for (const wide of [348, 340]) { const T = saysOf(r), O = needsOf(r, takes(r, 1)), lines = [[T.line, 10, 40], ...(r.id === 'board' && r.at === 'bench' ? [[T.line + ', all in one cut', 10, 40], [T.line + '. The saw has no charge', 10, 40]] : []), [T.fire, 10, 40], ...(wide > 340 ? [[wantsOf(r, takes(r, 1)), 10, 40]] : []) /* (only a mouse points) */, [T.name, 16, 40], [O, 13, 64]]; for (const [t, size, off] of lines) { const z = sizeFor(t, size, wide - off); assert.ok(widthOf(t, z) <= wide - off + 0.01, `${wide}: "${t}" is ${Math.round(widthOf(t, z))} wide`); assert.ok(z >= LEAST); } }
 });
 test('however many things a station makes, their figures stay on the page and are large enough for a thumb', () => {
   for (const room of [308, 300, 340]) for (let n = 1; n <= 16; n++) { const C = cells(n, room, 54); assert.ok(C.cols * C.s + (C.cols - 1) * C.gap <= room, `${n} in ${room}`); assert.ok(C.s >= 38, `${n} in ${room}: ${C.s}`); assert.ok(C.cols * C.rows >= n); }
@@ -45,3 +45,5 @@ test('what is on its way up the beam keeps its room: nothing taken out of a crat
   const y2 = store(100, 12, []), c2 = boxOf({ box: [['stone', 20]] }), out = takeFor({ stone: 20 }, c2, y2, (id, n) => fits(y2, id, n, air)); assert.equal(count(y2, 'stone') + count(c2, 'stone'), 20); assert.equal(out.stone || 0, count(y2, 'stone')); assert.equal(add(y2, 'wood', 12), 12);
 });
 test('every building\'s name stands whole under its figure on the Build page and touches no other', () => { const room = (250 - 28) / 3 - 6; for (const b of Object.values(BUILDINGS)) { const T = nameOn(b.name, room); assert.equal(T.lines.join(' '), b.name); assert.ok(T.lines.length < 3); for (const t of T.lines) assert.ok(widthOf(t, T.size) <= room, t); } });
+// (2026-12-27: opened again, a still whose log was burning stood still until you came near it: only a queue was asked for)
+test('a station at work goes on far away too: a queue, or a log on the still\'s fire', () => { assert.equal(going({ q: [['iron', 2, 2]] }), true); assert.equal(going({ w: 6, t: 3 }), true); for (const d of [{}, { q: [] }, { w: 0 }, { out: { iron: 3 } }]) assert.equal(going(d), false, JSON.stringify(d)); });

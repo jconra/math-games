@@ -20,4 +20,7 @@ test('done as they said: what comes after it is said sooner, but not within a mi
   const run = (doneAt) => { let t = 0, f = start; const H = makeHints({ R: ORDERS.hints, rand: rand(3) }), out = []; for (; t < 900; t += 0.1) { if (t > doneAt && f === start) f = { ...start, axe: true }; const h = H.step(0.1, () => f, { above: 1 }); if (h) out.push([t, h.id]); } return out; };
   const a = run(60), b = run(1e9); assert.equal(a[0][1], 'parts'); assert.equal(a[1][1], 'wood'); assert.ok(a[1][0] - a[0][0] > 60 && a[1][0] - a[0][0] < 90, a[1][0] - a[0][0]); assert.ok(b[1][0] - b[0][0] > 150);
 });
+test('a step with only one way of saying it is not said once and never again: after a long while they say it anew', () => {
+  const f = { ...start, axe: true, crate: true }, H = makeHints({ R: ORDERS.hints, rand: rand(5) }), at = []; for (let t = 0; t < 1500; t += 0.1) if (H.step(0.1, () => f, { above: 1 })) at.push(t); assert.equal(next(f).id, 'plan'); assert.ok(at.length >= 3 && at.length <= 5, at.join()); for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] > 300);
+});
 test('who is above whom: captain, then the rest, then the lab assistant; every title that can be picked has a place', () => { const T = RULES.who.titles; assert.ok(rankOf('Captain') > rankOf('Doctor') && rankOf('Doctor') === rankOf('Engineer') && rankOf('Doctor') === rankOf('Field guide') && rankOf('Doctor') > rankOf('Lab assistant')); for (const id of RULES.who.pick) assert.ok(T[id] in ORDERS.ranks, T[id]); });

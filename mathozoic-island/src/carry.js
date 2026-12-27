@@ -22,7 +22,7 @@
 import * as THREE from 'three';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { STAND } from '../../pi-nebula/src/player.js';
-import { store, add, count, fits, toolsIn, paceOf, ITEMS } from '../../labs/holo-ui/logic.js?v=7';
+import { store, add, count, fits, toolsIn, paceOf, ITEMS } from '../../labs/holo-ui/logic.js?v=8';
 import { makeInventory, ownWrist } from '../../labs/holo-ui/inventory.js?v=9';
 import { makeBeam, fitHud, film } from '../../labs/holo-ui/beam.js?v=9';
 import { makeHungry } from '../../labs/holo-ui/hungry.js?v=6';

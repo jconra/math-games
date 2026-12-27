@@ -39,8 +39,8 @@ export function makeHints({ R, rand = Math.random }) {
       // (what they asked for is done: what comes after it is said sooner, but never straight away)
       if (asked && (looks -= dt) <= 0) { looks = 3; if (F()?.id !== asked) { asked = null; H.left = Math.min(H.left, Math.max(0, R.done - since)); } }
       if ((H.left -= dt) > 0) return null; if (busy) { H.left = Math.max(0, H.left); return null; }
-      // (never the same words twice running: another way of saying it, or what comes after it, or nothing for now)
-      const s = F(), L = s ? s.lines.filter((l) => l[0] + l[1] !== H.last) : []; if (!L.length) { H.left = R.every * 0.25; return null; } const [line, text] = L[Math.floor(rand() * L.length)]; H.last = line + text; H.said++; since = 0; asked = s.id; H.left = R.every * (above > 0 ? 1 : R.alike) * (0.8 + 0.4 * rand()); return { id: s.id, line, text, go: s.go };
+      // (never the same words twice running, but after a long while: another way of saying it, or what comes after it, or nothing for now)
+      const s = F(), L = s ? s.lines.filter((l) => l[0] + l[1] !== H.last || since > R.every * 1.6) : []; if (!L.length) { H.left = R.every * 0.25; return null; } const [line, text] = L[Math.floor(rand() * L.length)]; H.last = line + text; H.said++; since = 0; asked = s.id; H.left = R.every * (above > 0 ? 1 : R.alike) * (0.8 + 0.4 * rand()); return { id: s.id, line, text, go: s.go };
     },
   };
   return H;

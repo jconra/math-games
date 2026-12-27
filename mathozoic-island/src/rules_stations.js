@@ -8,8 +8,9 @@ export const STATIONS = {
   rise: 1.9,           // seconds a building takes to go from light to the thing itself
   back: 1,             // of what a building took, the share you get when it is taken down
   hold: 1.1,           // math off: seconds the key is held
-  bench: { blows: 4, every: 0.62, sawn: ['board'], strokes: 6, each: 0.5 },          // at the workbench: so many blows for a batch, however many it makes, and seconds between them; what is sawn by hand instead (a hand saw's strokes)
+  bench: { blows: 4, every: 0.62, sawn: ['board'], strokes: 6, each: 0.5, cord: 2.3 },          // at the workbench: so many blows for a batch, however many it makes, and seconds between them; what is sawn by hand instead (a hand saw's strokes; or the lab's circular saw in one go, so many seconds)
   smelter: { secs: 20, waits: 12 },          // seconds a bar; so many bars lie there waiting at the most, the ones on their way counted
+  sawmill: { secs: 8, waits: 60 },           // seconds a log, three boards each; so many boards lie there at the most
   fabricator: { secs: 4, waits: 40 },        // seconds a printing (a printing may be ten cartridges)
   still: { secs: 45, waits: 6 },             // seconds for a drink of clean water, and how many it keeps
   shut: 3.2,           // metres from a station at which its page goes away by itself

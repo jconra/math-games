@@ -13,14 +13,14 @@ import * as THREE from 'three';
 import { Panel, HU, LIGHT } from './holo.js?v=5';
 import { drawFrame, drawButton, glow, outline, INK } from './frame.js?v=1';
 import { write, widthOf, fitted } from './type.js?v=3';
-import { fence, sides, long, postsAlong, snap } from './logic.js?v=7';
+import { fence, sides, long, postsAlong, snap } from './logic.js?v=8';
 
 const UP = 1.25, RAILS = [0.35, 0.75, 1.12], metres = (v) => v.toFixed(1) + ' m';
 // how a piece of light is shown: standing in the plan; the side at the pointer, not yet put down; one that cannot stand where it is, a deeper blue and broken;
 // one the pointer is on; and what is built already, a bright line along its top
 export const SHADE = { plan: 0, next: 1, barred: 2, lit: 3, stands: 4 };
 // how a fence of each look is drawn in light, as it will stand there: how tall, and of what (left out: posts and three rails, this lab's own). The game's (labs/dino/fence.js LOOKS says how tall each is)
-export const LOOK_OF = { palisade: { tall: 2.3, post: 2.5, logs: 9 }, stone: { tall: 1.85, post: 2.15, rows: 4 } };
+export const LOOK_OF = { palisade: { tall: 2.3, post: 2.5, logs: 9 }, stone: { tall: 1.85, post: 2.15, rows: 4 }, iron: { tall: 2.1, post: 2.4, bars: 0.165 } };
 
 // THIS LAB'S BOOK: one line of posts. A book has
 //   point(p, snapped)   the pointer over the ground there, or null       click(p, touch)   a post put down there         press(id)   a button of the panel (Snap and Done are the panel's own)
@@ -83,10 +83,11 @@ export function makePlan(A, G) {
     // (a log stood at a place, turned as its line runs)
     const log = (x, z, tall, wide, n, q = ONE) => { if (m >= MOST) return; logs.setMatrixAt(m, M4.compose(V.set(x, heightAt(x, z) + tall / 2, z), q, P0.set(wide, tall, wide))); freshL.setX(m++, n); }, turned = (a, c) => Q.setFromAxisAngle(X1.set(0, 1, 0), -Math.atan2(c[1] - a[1], c[0] - a[0]));
     const lines = new Map(); for (const [a, c] of L.bays) for (const p of [a, c]) if (!lines.has(key(p))) lines.set(key(p), [a, c]);
-    for (const p of L.posts) { const id = key(p); if (seen.has(id)) continue; seen.set(id, 1); const K = logs && LOOK_OF[p[3]], s = lines.get(id); if (K && K.logs) { log(p[0], p[1], K.post, 0.3, p[2], s ? turned(...s) : ONE); continue; } const h = K ? K.post : UP, w = K ? 0.42 : 0.13; put(k++, V.set(p[0], heightAt(p[0], p[1]) + h / 2, p[1]), s && K ? turned(...s) : Q.identity(), P0.set(w, h, w), p[2]); }
+    for (const p of L.posts) { const id = key(p); if (seen.has(id)) continue; seen.set(id, 1); const K = logs && LOOK_OF[p[3]], s = lines.get(id); if (K && K.logs) { log(p[0], p[1], K.post, 0.3, p[2], s ? turned(...s) : ONE); continue; } const h = K ? K.post : UP, w = K ? 0.42 : 0.13; put(k++, V.set(p[0], heightAt(p[0], p[1]) + h / 2, p[1]), s && K ? turned(...s) : Q.identity(), P0.set(K && K.bars ? 0.13 : w, h, K && K.bars ? 0.13 : w), p[2]); }
     for (const [a, c, n, gate, look, bays = 1] of L.bays) {
       const K = logs && LOOK_OF[look], at = (t) => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t], l = Math.hypot(c[0] - a[0], c[1] - a[1]), ya = heightAt(a[0], a[1]), yc = heightAt(c[0], c[1]), y = (t) => ya + (yc - ya) * t;
       if (K && !gate && K.logs) { const w = l - 0.3, j = Math.max(1, Math.round(w / 0.215)), q = turned(a, c).clone(); for (let i = 0; i < j; i++) { const p = at((0.15 + w * (i + 0.5) / j) / l); log(p[0], p[1], K.tall + 0.2 * (rough(...p) - 0.5), w / j * 0.9, n, q); } continue; }
+      if (K && !gate && K.bars) { for (const r of [0.34, 1.78]) bar(a, ya + r, c, yc + r, 0.05, 0.03, n); const j = Math.max(2, Math.round(l / K.bars / 2)); for (let i = 1; i < j; i++) { const p = at(i / j); put(k++, V.set(p[0], heightAt(p[0], p[1]) + K.tall / 2, p[1]), Q.identity(), P0.set(0.035, K.tall, 0.035), n); } continue; }
       if (K && !gate) { const h = K.tall / K.rows, q = turned(a, c).clone(); for (let r = 0; r < K.rows; r++) { const j = Math.max(1, Math.round(l / 0.62)), e = r % 2 ? 0.5 : 0; for (let i = 0; i < j + (e ? 1 : 0); i++) { const t0 = Math.max(0.1 / l, (i - e) / j), t1 = Math.min(1 - 0.1 / l, (i + 1 - e) / j); if (t1 - t0 < 0.04) continue; const t = (t0 + t1) / 2, p = at(t); put(k++, V.set(p[0], heightAt(p[0], p[1]) + h * (r + 0.5), p[1]), q, P0.set((t1 - t0) * l * 0.94, h * 0.9, 0.5 - 0.05 * r), n); } } continue; }
       if (!gate) { for (const r of RAILS) bar(a, ya + r, c, yc + r, 0.07, 0.05, n); continue; }
       // (a gate: a leaf, or two that meet in the middle, each a frame and its brace; as tall as the fence it is in)
