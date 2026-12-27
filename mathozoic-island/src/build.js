@@ -53,7 +53,7 @@ export function makeBuild({ scene, camera, plans, isle, carry, gather, sounds, m
   const WAITING = () => ({ you: 'Step clear of the gate', partner: `Waits for ${typeof name === 'function' ? name(partner) || 'your partner' : name || 'your partner'}`, animal: 'Waits for the animal' });
   function sign(t, S) {
     const [gap, ux, uz] = sideOf(t, me.pos.x, me.pos.z), d = Math.max(0, gap), x = me.pos.x + ux * d, z = me.pos.z + uz * d; if (t.kind === 'gate') { const now = isleOf(t), w = now && gates.waits(now.id); S.text = w ? WAITING()[w] : now && now.open ? 'Shut' : 'Open'; S.at = ahead(t.x, t.z, 1.35); return S; }
-    const go = t.piece.to ? 'Make it stone' : 'Build'; S.at = ahead(x, z, 1.45); if (!t.piece.ok) { S.text = WHY[t.piece.why?.[0]] || 'No fence can stand here'; S.dull = true; } else if (t.beast) { S.text = 'An animal is in the way'; S.dull = true; } else if (!t.ready) { S.text = lacks(t); S.dull = true; } else if (gather.math) S.text = go; else if (input.touch) { S.key = 'Hold'; S.text = go; } else S.text = 'Hold to ' + go.toLowerCase(); return S;
+    const go = t.piece.to ? (t.piece.to === 'iron' ? 'Make it iron' : 'Make it stone') : 'Build'; S.at = ahead(x, z, 1.45); if (!t.piece.ok) { S.text = WHY[t.piece.why?.[0]] || 'No fence can stand here'; S.dull = true; } else if (t.beast) { S.text = 'An animal is in the way'; S.dull = true; } else if (!t.ready) { S.text = lacks(t); S.dull = true; } else if (gather.math) S.text = go; else if (input.touch) { S.key = 'Hold'; S.text = go; } else S.text = 'Hold to ' + go.toLowerCase(); return S;
   }
   const isleOf = (t) => isle.fence.run(t.piece.id.split('.')[0])?.pieces.find((q) => q.id === t.piece.id);
   function use(t) {
@@ -83,7 +83,7 @@ export function makeBuild({ scene, camera, plans, isle, carry, gather, sounds, m
   // WHAT A PIECE SOUNDS LIKE as it goes up, [when, sound, how high] on the very moments its drawing has (labs/dino/fence.js LOGS, COURSES): a wall of logs a thud for each third of it, then its pole;
   // a gate its two posts and its leaves; stones a course at a time; a fence of rails as it always was. (A sound not made yet: the nearest there is)
   const heard = (n, or) => (sounds.secs?.(n) == null ? or : n), says = (p) => {
-    const of = p.to || p.look, t = p.gate ? [[POSTS, 'post set', 0.5], ...LEAF.map((s, i) => [s, 'rail laid', 0.4 + 0.35 * i])] : of === 'palisade' ? [...[1, 2, 3].map((i) => [LOGS.first + (LOGS.last - LOGS.first) * i / 3 + LOGS.lands * 0.9, heard('log set', 'post set'), 0.3]), [LOGS.pole + LOGS.lands * 0.9, 'rail laid', 1.5]] : of === 'stone' ? [] : [[POSTS, 'post set', 0.5], ...RAILS.map((s, i) => [s, 'rail laid', 0.4 + 0.35 * i])];
+    const of = p.to || p.look, t = p.gate ? [[POSTS, 'post set', 0.5], ...LEAF.map((s, i) => [s, 'rail laid', 0.4 + 0.35 * i])] : of === 'palisade' ? [...[1, 2, 3].map((i) => [LOGS.first + (LOGS.last - LOGS.first) * i / 3 + LOGS.lands * 0.9, heard('log set', 'post set'), 0.3]), [LOGS.pole + LOGS.lands * 0.9, 'rail laid', 1.5]] : of === 'stone' ? [] : of === 'iron' ? [[POSTS, 'post set', 0.5], ...[0.35, 0.62, 0.95].map((s, i) => [s, heard('part laid', 'rail laid'), 0.4 + 0.6 * i])] : [[POSTS, 'post set', 0.5], ...RAILS.map((s, i) => [s, 'rail laid', 0.4 + 0.35 * i])];
     return of === 'stone' ? [...Array.from({ length: COURSES.n }, (_, i) => [COURSES.at(i) + COURSES.lands, heard('stone laid', 'post set'), 0.3 + 0.45 * i]), ...t] : t;
   };
   function put() {

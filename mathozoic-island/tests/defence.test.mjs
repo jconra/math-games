@@ -5,7 +5,9 @@ import fs from 'node:fs';
 import { DEFENCE, SIDES, sideOfLab, passed, atDusk } from '../src/rules_defence.js?v=1';
 import { BUILDINGS, ELECTRIC, FENCES } from '../src/rules_things.js?v=2';
 import { sections, powerFor, pieceOf, askWire, WIRES } from '../src/wiresum.js?v=1';
-import { LOOKS } from '../../labs/dino/fence.js?v=3';
+import { LOOKS, bars } from '../../labs/dino/fence.js?v=3';
+import { makeFencing } from '../../labs/dino/fencing.js?v=5';
+import { makePlans, eachOf, rankOf, betterOf } from '../src/plans.js?v=2';
 
 const src = (f) => fs.readFileSync(new URL('../src/' + f + '.js', import.meta.url), 'utf8');
 // (what a file that draws exports as plain sums, read out of it without three.js)
@@ -35,11 +37,17 @@ test('the wire: ten pieces a section, one power each, in the order it was put up
   const L = Array.from({ length: 23 }, (_, i) => 'f1.' + i), S = sections(L); assert.deepEqual(S.map((s) => s.length), [10, 10, 3]); assert.equal(S[1][0], 'f1.10'); for (const n of [1, 10, 11, 23, 40]) assert.equal(sections(Array(n).fill('x')).length, powerFor(n)); assert.equal(powerFor(40), 4); assert.equal(ELECTRIC, 10); assert.equal(FENCES.electric.copper, 1);
   assert.equal(pieceOf('f1.12a'), 'f1.12'); assert.equal(pieceOf('f1.12'), 'f1.12'); assert.equal(pieceOf(null), '');
 });
-test('the wires hang on every kind of wall they can be put on: none over its top', () => { for (const k of ['palisade', 'stone']) assert.ok(Math.max(...DEFENCE.wire.high) < LOOKS[k].tall, k); });
+test('the wires hang on every kind of wall they can be put on: none over its top', () => { for (const k of ['palisade', 'stone', 'iron']) assert.ok(Math.max(...DEFENCE.wire.high) < LOOKS[k].tall, k); });
 test('a question about this very wire at every step, its answer right and among four different ones', () => {
   let r = 7; const rand = () => ((r = (r * 16807) % 2147483647) / 2147483647), kinds = new Set(); for (const grade of [0, 10, 20, 30, 40, 50]) for (const n of [1, 2, 7, 10, 14, 34, 60]) for (const have of [1, 5, 18, 70]) for (const wired of [0, 3, 10, 26]) {
     const q = askWire({ n, have, wired }, { grade, rand }); kinds.add(q.id); assert.ok(q.answers.includes(q.right) && new Set(q.answers).size === 4 && q.answers.every((a) => a > 0), JSON.stringify([q.id, q.answers, n, have, wired])); const all = n + wired; assert.equal(q.right, { count: n <= 12 ? n : 10, more: n - have, left: have - n, all, pieces: all, wires: n * WIRES, power: Math.ceil(all / 10), metres: n * 2 * WIRES }[q.id]); if (grade < 30) assert.ok(!['power', 'metres'].includes(q.id)); if (grade === 0) assert.equal(q.id, 'count'); assert.ok(q.help.length && q.help[q.help.length - 1].last); }
   for (const k of ['count', 'more', 'left', 'wires', 'power', 'metres', 'pieces']) assert.ok(kinds.has(k), k);
+});
+test('an iron fence: two bars of iron a piece, better than stone, seen through, and a wall can be made over into it', () => {
+  assert.deepEqual(eachOf('iron'), { id: 'iron', n: FENCES.metal.iron }); assert.equal(FENCES.metal.iron, 2); assert.ok(rankOf('palisade') < rankOf('stone') && rankOf('stone') < rankOf('iron')); assert.equal(rankOf('rails'), -1); assert.equal(betterOf('palisade'), 'stone'); assert.equal(betterOf('stone'), 'stone'); assert.equal(betterOf('iron'), 'iron');
+  const run = (look) => ({ look, no: 1, pieces: [] }), one = (look) => bars({ id: 'f1.0', a: [0, 0], b: [2, 0], run: run(look) }, () => 0, 0)[0]; assert.ok(one('palisade').wall && !one('palisade').seen); assert.ok(!one('iron').wall && one('iron').seen);
+  const I = makeFencing({ L: { world: 4000 }, saved: null, clearing: { x: 0, z: 0, r: 12.5 }, near: () => ({ trunks: [], boulders: [], pieces: [], fallen: [], stumps: [] }), heightAt: () => 5, waterDepthAt: () => 0, post() {}, draw: async () => ({ recs: new Map(), stand() {}, fall() {}, change() {}, swing() {} }) }), P = makePlans({ fence: I.api, lab: null });
+  P.click([40, 40]); P.click([48, 40]); P.click([48, 40]); const R = P.runs[0]; for (let i = 0; i < 4; i++) assert.ok(P.build(R, i)); P.choose('iron'); assert.equal(P.better(R, 0, 'iron').length, 4); assert.deepEqual(P.need().left.of, { iron: 8 }); assert.deepEqual(P.build(R, 0).back, { wood: 3 }); assert.equal(R.pieces[0].look, 'iron');
 });
 test('the lookout is higher than a pointed wall, and its ladder comes out on its boards', () => {
   const K = DEFENCE.lookout; assert.ok(K.floor > 2.54, 'over the points'); const LADDER = take('lookout', 'LADDER', { K }), climbAt = take('lookout', 'climbAt', { K, LADDER, clamp, ss }), onBoards = take('lookout', 'onBoards', { K, LADDER, clamp }); const [z0, y0] = climbAt(0), [z1, y1] = climbAt(1); assert.equal(y0, 0); assert.ok(z0 > K.deep / 2 + 0.5); assert.ok(Math.abs(y1 - K.floor) < 1e-9); assert.deepEqual(onBoards(0, z1).slice(0, 2), [0, z1]);

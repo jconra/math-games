@@ -80,7 +80,7 @@ export function glowAt(q, x, y, z) {
 
 export function makeLamps({ isle, more = null, built = null }) {
   const all = new Map(), A = LAMPS.all; let slots = [], n = LAMP.most, shade = true, age = 0, lit = 0; const off = onDial('lamps', (v) => { n = v.n; shade = v.shade; age++; });
-  const around = (q) => { const N = isle.near(q.x, q.z, q.reach); return { walls: [...N.fences, ...(built ? built(N.built) : N.built), ...(more ? more(q) : [])], trunks: [...N.trunks, ...N.boulders] }; };
+  const around = (q) => { const N = isle.near(q.x, q.z, q.reach); return { walls: [...N.fences.filter((f) => !f.seen), ...(built ? built(N.built) : N.built), ...(more ? more(q) : [])], trunks: [...N.trunks, ...N.boulders] }; };
   const row = (q) => { q.row = rowOf(shade ? around(q) : {}, q, q.row || undefined); q.old = 0; q.age = age; q.put = true; };
   const L = {
     get lit() { return lit; }, all, get many() { return n; },

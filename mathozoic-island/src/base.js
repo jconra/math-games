@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
 import { levelHere } from '../../mathwood-valley/src/levels/model.js';
 import { RULES } from './rules.js?v=9';
-import { makePlans, TIERS, tierOf, eachOf, handy } from './plans.js?v=2';
+import { makePlans, TIERS, tierOf, eachOf, handy, rankOf, betterOf } from './plans.js?v=2';
 import { makeAbove } from './above.js?v=5';
 import { makeBuild } from './build.js?v=6';
 import { hides, nameOf } from './fencesum.js?v=5';
@@ -34,7 +34,7 @@ export async function makeBase(o) {
   // (what there is too little of for all of it: [[id, how many more], ...])
   const short = () => Object.entries(need.left.of).map(([id, n]) => [id, n - have(id)]).filter((q) => q[1] > 0);
   function sayOf() {
-    const click = input.touch ? 'Tap' : 'Click', own = mine(); if (own) return own.say(click); if (tool === 'gate') return click + ' where the gate goes'; if (tool === 'down') return click + ' the side to take down'; if (tool === 'better') return click + ' a side for stone'; const bad = blockers(), no = bad.filter((b) => b.no), trees = bad.filter((b) => b.kind === 'tree').length, stones = bad.length - trees;
+    const click = input.touch ? 'Tap' : 'Click', own = mine(); if (own) return own.say(click); if (tool === 'gate') return click + ' where the gate goes'; if (tool === 'down') return click + ' the side to take down'; if (tool === 'better') return click + (best() === 'iron' ? ' a side for iron' : ' a side for stone'); const bad = blockers(), no = bad.filter((b) => b.no), trees = bad.filter((b) => b.kind === 'tree').length, stones = bad.length - trees;
     if (plans.said === 'small') return 'Small gate: no big animals'; if (plans.said === 'none') return 'Make it bigger, for a gate';
     if (no.length) return no[0].kind === 'tree' ? (no[0].wood ? 'Too thick: move the post' : "Can't cut it: move the post") : 'Too big: move the post'; if (bad.length) return [trees && plural(trees, 'tree', 'trees'), stones && plural(stones, 'boulder', 'boulders')].filter(Boolean).join(', ') + ' in the way';
     if (need.barred.length) { const w = need.barred[0].why[0]; return w === 'water' ? 'Too deep for a post' : w === 'cliff' ? 'Too steep for a fence' : w === 'building' ? 'A building is in the way' : 'No fence can stand there'; }
@@ -48,7 +48,7 @@ export async function makeBase(o) {
     click(p, touch) {
       const own = mine(); if (own) { if (own.click(p)) { heard('post marked'); hot = null; saved(); } return; }
       if (tool === 'gate') { const t = plans.at(p, (q) => !q.built && !q.gate); if (t && plans.gate(t.run, t.piece.n, p)) { heard('post marked'); tool = null; hot = null; saved(); } return; }
-      if (tool === 'better') { const t = plans.at(p, can); if (t && plans.better(t.run, t.piece.n, BEST).length) { heard('post marked'); hot = null; if (!some(can)) tool = null; } saved(); return; }
+      if (tool === 'better') { const t = plans.at(p, can); if (t && plans.better(t.run, t.piece.n, best()).length) { heard('post marked'); hot = null; if (!some(can)) tool = null; } saved(); return; }
       if (tool === 'down') { const t = plans.at(p, (q) => q.built); if (t) takeDown(t); return; }
       const did = plans.click(p, { touch }); if (did === 'ring') heard('ring closes'); else if (did === 'post') heard('post marked'); if (did) saved();
     },
@@ -58,12 +58,12 @@ export async function makeBase(o) {
     face() {
       const left = need.left.of, ids = Object.keys(left), stands = need.built.pieces > 0, each = eachOf(plans.made), rows = []; if (stands) rows.push(['Built', metres(need.built.length), null]); rows.push(['Each 2 m', each.n, null]);
       for (const id of ids.length ? ids : [each.id]) { const n = left[id] || 0, hide = secret.has('logs'); rows.push([capital(nameOf(id)), hide ? '?' : n, have(id), n > have(id) && !hide]); }
-      const B = [...TIERS.map((t) => ['tier:' + t.look, t.word, plans.made === t.look ? 'on' : '']), ['gate', 'Gate', tool === 'gate' ? 'on' : need.left.pieces ? '' : 'off'], ['snap', 'Snap'], ['undo', 'Undo', plans.canUndo ? '' : 'off'], ['clear', 'Clear', plans.canClear ? '' : 'off']]; if (stands) B.push(['down', 'Take down', tool === 'down' ? 'on' : '']); if (some(can)) B.push(['better', 'To stone', tool === 'better' ? 'on' : '']); for (const q of tools) { const w = q.word(); if (w) { B.push([q.id, w, tool === q.id ? 'on' : '']); if (tool === q.id && q.rows) rows.push(...q.rows()); } } B.push(['done', 'Done']);
+      const B = [...TIERS.map((t) => ['tier:' + t.look, t.word, plans.made === t.look ? 'on' : '']), ['gate', 'Gate', tool === 'gate' ? 'on' : need.left.pieces ? '' : 'off'], ['snap', 'Snap'], ['undo', 'Undo', plans.canUndo ? '' : 'off'], ['clear', 'Clear', plans.canClear ? '' : 'off']]; if (stands) B.push(['down', 'Take down', tool === 'down' ? 'on' : '']); if (some(can)) B.push(['better', best() === 'iron' ? 'To iron' : 'To stone', tool === 'better' ? 'on' : '']); for (const q of tools) { const w = q.word(); if (w) { B.push([q.id, w, tool === q.id ? 'on' : '']); if (tool === q.id && q.rows) rows.push(...q.rows()); } } B.push(['done', 'Done']);
       return { title: tierOf(plans.made).title, long: secret.has('length') ? '? m' : metres(need.length), heads: ['need', 'have'], rows, say: sayOf(), buttons: B, across: 3 };
     },
   };
   // (what stands and could be made of something better: labs/dino/fence.js LOOKS tier, in TIERS' order)
-  const BEST = TIERS[TIERS.length - 1].look, can = (q) => q.built && q.look !== BEST && q.look !== 'rails' && !q.to, some = (f) => plans.runs.some((R) => R.pieces.some(f)), capital = (t) => t[0].toUpperCase() + t.slice(1);
+  const best = () => betterOf(plans.made), can = (q) => q.built && q.look !== 'rails' && rankOf(q.look) < rankOf(best()) && !q.to, some = (f) => plans.runs.some((R) => R.pieces.some(f)), capital = (t) => t[0].toUpperCase() + t.slice(1);
   await frame();          // (made a part at a time: you are walking out of the door meanwhile)
   let hung = null, second = null; const A = { scene, hud, get touch() { return input.touch; }, go() { shut(); } }, plan = makePlan(A, { heightAt: (x, z) => isle.heightAt(x, z), grid: above.grid, have, most: 2600, tags: 28, rings: 160, book: {
     // ── THE PANEL'S SECOND PAGE, "Build" (placing.js, hung in by stations.js once it is there): while it is open the pointer, the panel and what is said are its; the fences drawn stay to be seen ──

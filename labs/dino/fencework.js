@@ -35,7 +35,7 @@ const DEEP = 0.55, FAR_CAP = [600, 1500], NEAR_CAP = [[1400, 5400], [1900, 8100]
 const WOODS = [['smooth', '#3a332a', '#7f735f', 1], ['smooth', '#3d392f', '#8b8069', 1], ['plates', '#2b221a', '#6b5743', 2], ['smooth', '#2f2920', '#695c49', 1], ['plates', '#33291e', '#7c6850', 2]].map(([s, a, b, m]) => [barkIndex(s), hex(a), hex(b), m]);
 const PALE = [hex('#7a5a42'), hex('#b8966a')], GREYED = hex('#8f8a7e'), RODS = [['#463a29', '#83704f'], ['#3b3425', '#71674a'], ['#4d3e2c', '#8f785a'], ['#37321f', '#66643f'], ['#443a30', '#867864']].map(([a, b]) => [barkIndex('smooth'), hex(a), hex(b), 1]), ROPE = [hex('#54452f'), hex('#a68f66')];
 function hex(h) { return [1, 3, 5].map((o) => parseInt(h.slice(o, o + 2), 16)); }
-const BARK = 0, SAWN = 1, CORD = 2, HEWN = 3, WOVEN = 4, STONE = 5;          // (STONE: stonework.js lays it)
+const BARK = 0, SAWN = 1, CORD = 2, HEWN = 3, WOVEN = 4, STONE = 5, IRON = 6;          // (STONE: stonework.js lays it)
 const hash = (a, b) => { let h = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const mix = (a, b, t) => a + (b - a) * t, norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
@@ -103,6 +103,10 @@ const footOf = (B) => (x, y, z) => y - B.g(x, z);
 const woodFor = (seed) => WOODS[Math.floor(hash(seed, 21) * WOODS.length)], lightOf = (seed) => 0.84 + 0.34 * hash(seed, 22);
 function post(B, [x, z], seed, r, tall, point = 0) { const { Y, q } = B, g = B.g(x, z), top = g + tall; Y.wear(woodFor(seed), lightOf(seed)); Y.log([x, g - DEEP, z], [x + (hash(seed, 31) - 0.5) * 0.03, top - point, z + (hash(seed, 32) - 0.5) * 0.03], r * 1.06, r * 0.94, q, seed, { ends: [false, true], foot: footOf(B), bow: 0.006, point: point && q.sides > 5 ? point : point * 0.999 }); }
 const own = (B, f) => { const Y = B.Y; for (const e of [0, 1]) if (B.own[e]) { Y.born = B.own[e]; Y.wait = 0; f(e ? B.piece.b : B.piece.a, postSeed(B.piece, e), e); } Y.born = B.born; };
+// (iron: how far apart the bars are, how high the flat ones; near black, warm where rust has begun and paler where the hammer fell. `wood`: back to what the rest is)
+const IRONS = { apart: 0.165, rails: [0.34, 1.78], dark: hex('#33322f'), pale: hex('#6d6a64'), tip: [hex('#55534e'), hex('#8d8a83')] };
+function iron(Y, s) { Y.wear([0, IRONS.dark, IRONS.pale, 1], 0.9 + 0.24 * hash(s, 22)); Y.kind = IRON; Y.pale = IRONS.tip; } function wood(Y) { Y.kind = BARK; Y.pale = PALE; }
+function ironPost(B, [x, z], s, r, tall) { const { Y, q } = B, g = B.g(x, z), foot = footOf(B), f = { ...q, sides: q.sides > 5 ? 8 : 5, rings: 1 }; iron(Y, s); Y.log([x, g - DEEP, z], [x, g + tall - 0.09, z], r, r, f, s, { ends: [false, true], foot, bow: 0, point: 0.09 }); if (q.rope) for (const y of [0.04, tall - 0.2]) Y.log([x, g + y, z], [x, g + y + 0.07, z], r * 1.34, r * 1.34, f, s + 1, { ends: [false, false], foot, bow: 0 }); wood(Y); }
 const LOOK = {
   // posts, and three rails lashed on, the pieces turn about on the two sides of their posts, so each rail runs on past its post beside the next one's
   rails(B) {
@@ -130,6 +134,13 @@ const LOOK = {
   stone(B) {
     if (!B.stones) return; const { piece: p } = B, { t } = frameOf(p), corner = (o) => { if (!o) return false; const f = frameOf(o).t; return Math.abs(f[0] * t[0] + f[2] * t[2]) < 0.94; };
     own(B, (at, s, e) => B.stones.standing(B, at, s, corner(B.sides[e]) ? { hx: 0.46, hz: 0.46 } : {})); B.stones.wall(B);
+  },
+  // iron: square-shouldered posts, two flat bars from post to post, and upright bars drawn out to a point, each with its own hammer marks; the bars go through the flat ones, a collar beaten on where they cross
+  iron(B) {
+    const { Y, q, piece: p } = B, { l, t } = frameOf(p), foot = footOf(B), tall = LOOKS.iron.tall, ga = B.g(...p.a), gb = B.g(...p.b), at = (d, y) => [p.a[0] + t[0] * d, mix(ga, gb, d / l) + y, p.a[1] + t[2] * d];
+    own(B, (at0, s) => ironPost(B, at0, s, LOOKS.iron.post * 0.72, tall + 0.2)); const m = Math.max(2, Math.round(l / IRONS.apart)), bars = { ...q, sides: q.sides > 5 ? 6 : 4, rings: 1 };
+    for (let i = 1; i < m; i++) { const s = seedOf(p, i * 17 + 5), d = l * i / m, g = B.g(p.a[0] + t[0] * d, p.a[1] + t[2] * d); Y.wait = 0.1 + 0.55 * i / m; iron(Y, s); Y.log([p.a[0] + t[0] * d, g - 0.3, p.a[1] + t[2] * d], [p.a[0] + t[0] * d, g + tall - 0.16 + 0.02 * (hash(s, 2) - 0.5), p.a[1] + t[2] * d], 0.0175, 0.016, bars, s, { ends: [false, true], foot, bow: 0.003, point: 0.15 }); wood(Y); }
+    for (const [k, y] of IRONS.rails.entries()) { const s = seedOf(p, 3 + k); Y.wait = 0.75 + 0.12 * k; iron(Y, s); Y.log(at(0, y), at(l, y), 0.027, 0.027, bars, s, { ends: [false, false], foot, bow: 0.002 }); if (q.rope) for (let i = 1; i < m; i++) { const d = l * i / m; Y.log(at(d, y - 0.035), at(d, y + 0.035), 0.034, 0.034, bars, s, { ends: [false, false], foot, bow: 0 }); } wood(Y); }
   },
   // thin branches woven in and out of stakes, row on row
   wattle(B) {
@@ -161,10 +172,15 @@ function weave(B, m, high, low, at, n, wait, pad) {
 // (run.how, to be looked at only, not walked through: 'one' long leaf on the first post, or one that 'slides' along the wall)
 function gate(B) {
   const { Y, piece: p } = B, how = (p.bays > 1 && p.run.how) || 'two', q = how === 'two' || B.q.rings === 1 ? B.q : FINE[0], look = LOOKS[B.look].gate || B.look, tall = LOOKS[look].tall, foot = footOf(B), { l: whole } = frameOf(p), rp = postOf(p), two = p.bays > 1, pair = two && how === 'two', h = two ? B.half : 0, A = h ? p.b : p.a, l = pair ? whole / 2 : whole, slid = how === 'slides' ? Math.abs(B.turn) / GATE.wide * (whole - 0.5) : 0, turned = how === 'slides' ? 0 : h ? -B.turn : B.turn, side = h ? -1 : 1;
-  own(B, (at, s, e) => { if (two && e !== h) return; if (LOOKS[B.look].tier === 'wood') post(B, at, s, rp, tall + 0.34 + 0.06 * hash(s, 3), look === 'rails' ? 0 : 0.24); else if (B.stones) B.stones.standing(B, at, s, { hx: 0.25, hz: 0.29, tall: tall + 0.3 }); });
+  own(B, (at, s, e) => { if (two && e !== h) return; if (B.look === 'iron') ironPost(B, at, s, rp, tall + 0.34); else if (LOOKS[B.look].tier === 'wood') post(B, at, s, rp, tall + 0.34 + 0.06 * hash(s, 3), look === 'rails' ? 0 : 0.24); else if (B.stones) B.stones.standing(B, at, s, { hx: 0.25, hz: 0.29, tall: tall + 0.3 }); });
   const c = Math.cos(turned), s = Math.sin(turned), f = frameOf(p).t.map((v) => v * side), t = [f[0] * c - f[2] * s, 0, f[0] * s + f[2] * c], n = [-t[2] * side, 0, t[0] * side], from = rp + 0.05, to = pair ? l - 0.015 : l - rp - 0.05, long = to - from, ga = B.g(...A), end = [A[0] + t[0] * l, A[1] + t[2] * l], gb = Math.max(B.g(...end), ga - 0.5), clear = 0.09, at = (d, y, off = 0) => { d -= slid; if (how === 'slides') off += 0.36; return [A[0] + t[0] * d + n[0] * off, mix(ga, gb, d / l) + y, A[1] + t[2] * d + n[2] * off]; }, S = (k) => seedOf(p, 900 + h * 60 + k);
   if (h && !pair) return;
   const bar = (a, b, r, k, wait, pt = 0) => { Y.wait = wait; Y.wear(woodFor(S(k)), lightOf(S(k))); Y.log(a, b, r, r * 0.9, q, S(k), { ends: [q.ends, q.ends || !!pt], foot, bow: 0.004, point: pt }); };
+  // (iron: a frame, its upright bars, one flat bar from corner to corner; hung on two rings beaten round the post)
+  if (look === 'iron') {
+    const f = { ...q, sides: q.sides > 5 ? 6 : 4, rings: 1 }, rod = (a, b, r, k, wait, pt = 0) => { Y.wait = wait; iron(Y, S(k)); Y.log(a, b, r, r, f, S(k), { ends: [false, !!pt], foot, bow: 0.001, point: pt }); wood(Y); }, m = Math.max(3, Math.round(long / (pair || q.rings > 1 ? IRONS.apart : 0.3))), hi = tall - 0.2;
+    for (const [i, y] of [clear + 0.06, 1.0, hi - 0.08].entries()) rod(at(from, y), at(to, y), 0.026, 10 + i, 0.7); for (const [i, d] of [from, to].entries()) rod(at(d, clear), at(d, hi), 0.03, 20 + i, 0.35); for (let i = 1; i < m; i++) rod(at(from + long * i / m, clear + 0.05), at(from + long * i / m, hi), 0.016, 30 + i, 0.4 + 0.25 * i / m, 0.13); rod(at(from, clear + 0.08, 0.03), at(to, hi - 0.1, 0.03), 0.02, 60, 0.8); for (const y of [0.42, tall - 0.42]) rod([A[0], ga + y - 0.05, A[1]], [A[0], ga + y + 0.05, A[1]], rp * 1.3, 70, 0.9); return;
+  }
   if (look === 'palisade') {
     const m = Math.max(3, Math.round(long / (pair || q.rings > 1 ? 0.19 : 0.36))), r = long / m / 2; for (let i = 0; i < m; i++) { const d = from + r + i * 2 * r, k = 0.15 + 0.05 * hash(S(i), 8); bar(at(d, clear + 0.03 * hash(S(i), 7)), at(d, tall - 0.12 - k + 0.12 * hash(S(i), 9)), r * 1.03, i, 0.25 + 0.4 * i / m, k); }
     for (const [i, y] of [[0, 0.5], [1, 1.6]]) { bar(at(from - 0.02, y, r + 0.045), at(to - 0.01, y, r + 0.045), 0.05, 40 + i, 0.7); for (let k = 0; k < m; k += 2) Y.band(at(from + r + k * 2 * r, y), t, n, r, 0.05, k % 4 ? 1 : -1, q, foot, 0.9 + 0.03 * k, 0.018); }
@@ -224,6 +240,8 @@ vec3 fenceColour() {
     float a = (vFU.x + 1.0) * 1.5, t = fract(a), n = floor(a), full = sqrt(max(0.0, 1.0 - (2.0 * t - 1.0) * (2.0 * t - 1.0))), px = fwidth(a), tw = fract(vFU.y / 0.021 + t * 0.9 + n * 0.37), fade = 1.0 - smoothstep(0.25, 0.7, fwidth(vFU.y / 0.021)); col = mix(vFA, vFB, 0.35 + 0.65 * full) * mix(1.0, 0.3 + 0.7 * full, 1.0 - smoothstep(0.3, 0.9, px)) * (1.0 - 0.45 * fade * smoothstep(0.6, 0.95, tw)) * (0.8 + 0.4 * fN(vec2(vFU.y * 60.0, n * 7.0)));
   } else if (kind < 3.5) {          // hewn with an axe: long pale grain, a chop's edge across it here and there
     vec2 q = vec2(vFU.x * 0.6, vFU.y); float g = fN(vec2(q.x * 26.0 + vFU.w * 90.0, q.y * 7.0)), h = fN(vec2(q.x * 3.0, q.y * 24.0 + vFU.w * 50.0)); col = mix(vFA, vFB, 0.45 + 0.55 * g) * (0.9 + 0.22 * smoothstep(0.4, 0.75, h)); col *= mix(1.0, 0.8, smoothstep(0.75, 1.0, abs(vFU.x)));
+  } else if (kind > 5.5) {          // iron from a forge: near black, a paler grain where the hammer fell, rust in its hollows and at its foot
+    float a = fN(vFW.xz * 23.0 + vFW.y * vec2(9.0, 13.0)), b = fN(vec2(vFU.x * 9.0, vFU.y * 160.0) + vFW.xz * 3.0), c = fN(vFW.xz * 61.0 + vFW.y * 47.0), near = 1.0 - smoothstep(6.0, 20.0, distance(vFW, fEyeF)); col = mix(vFA, vFB, 0.18 + 0.5 * mix(0.5, a * a, near) + 0.3 * near * smoothstep(0.55, 0.85, b)); col = mix(col, vec3(0.115, 0.045, 0.017) * (0.6 + 0.8 * c), 0.75 * smoothstep(0.6, 0.85, 0.7 * a + 0.3 * c + 0.4 * (1.0 - smoothstep(0.1, 0.7, vFU.z))));
   } else if (kind > 4.5) {          // stone: worn limestone, a bed or two in it, lichen in huddles, its edges dark where the next one lies on it. Its height, for the light on it, out of the same grain
     vec2 q = vFU.xy, w = q * vec2(1.0, 1.25); float a = fN(w * 3.1), b = fN(w * 9.0 + 4.0), c = fN(w * 34.0 + 9.0), wide = max(fwidth(q.x), fwidth(q.y)), fine = 1.0 - smoothstep(0.012, 0.05, wide), bed = smoothstep(0.78, 1.0, abs(sin((q.y * 11.0 + 1.7 * a + 0.5 * b) * 3.14159))) * smoothstep(0.4, 0.75, fN(w * 1.7 + 21.0));
     col = vFA * (0.78 + 0.32 * a + 0.16 * b + 0.2 * (c - 0.5) * fine); col *= 1.0 - 0.22 * bed; col = mix(col, col * vec3(1.16, 0.98, 0.76), 0.55 * smoothstep(0.6, 0.85, fN(w * 2.3 + 33.0)));
