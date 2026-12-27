@@ -44,7 +44,7 @@ export async function make(G) {
 
   // ── what is here, its sign, the key ──
   const more = {
-    get busy() { return !!J || at() || !!B.job; }, get page() { return I.page.open; }, get arms() { return L.k > 0.02; }, get lifted() { return L.low; },
+    get busy() { return !!J || at() || !!B.job; }, get page() { return I.page.open; }, get arms() { return L.k > 0.02 && !H.filmed; }, get lifted() { return L.low; },
     here(p, out) {
       if (J || at() || B.job || tame.mount?.on) return;
       if (!arms) for (const n of isle.nests.near(p.x, p.z, EGG.reach + 1)) { const far = Math.hypot(n.x - p.x, n.z - p.z); if (far < n.r + EGG.reach) out.push({ kind: 'nest', id: 'nest' + n.id, nest: n, x: n.x, z: n.z, r: 0.3, reach: n.r + EGG.reach, last: 0.4, use: true, by: more }); }
