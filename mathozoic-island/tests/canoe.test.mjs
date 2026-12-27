@@ -48,3 +48,28 @@ test('met by a steep bank it says to go along it, from the front, behind and the
 test('the words that are said in it, and those that are not: how to paddle while you sit there, never that it is too deep to wade', () => {
   const src = (f) => fs.readFileSync(fileURLToPath(new URL('../src/' + f, import.meta.url)), 'utf8'); assert.match(src('canoe.js'), /thumb paddles[^\n]*while: \(\) => !!A && A\.state === 'on'/); const wades = src('main.js').split('\n').find((l) => l.startsWith('function wades')); assert.match(wades, /!systems\?\.of\.canoe\?\.on/);
 });
+// ── a rope bridge over the water ── its boards run along x at z 0, from bank to bank
+const { spanOf, lowAt } = await import('../src/bridgesum.js'), river = (up) => ({ ground: (x) => (Math.abs(x) < 6 ? -3 : up), over: (x) => (Math.abs(x) < 6 ? 0 : -1e9) }), boards = [{ id: 'b1low0', x: 0, z: 0, r: 0.58, half: 90, heading: Math.PI / 2 }];
+function sails(at, secs, want, { land0 = pool, low = boards, L = C.makeLow(), anew = false, each = null } = {}) { const p = C.paddler(1); let bars = L.stops(low, at, anew), hard = 0; for (let k = 0; k < secs * 60; k++) { if (k % 12 === 0) bars = L.stops(low, at); const v = at.v; C.softly(at, D, bars); C.goes(at, D, C.force([{ p, pull: C.strokes(p, D, want), share: R.both }], want), land0, (x, z, h) => C.deepIn(bars, x, z, h)); hard = Math.max(hard, Math.abs(v) - Math.abs(at.v)); each?.(at); } return { at, hard, L }; }
+test('a bridge hangs too low where its boards are under the heads of who sits in it, and not over a deep river bed', () => {
+  const S = spanOf(river(0.4), [-6.8, 0], [6.8, 0]), [q] = lowAt(S, R.under); assert.ok(S.ok, S.say); assert.equal(lowAt(S, R.under).length, 1); assert.ok(q[0] === 0 && q[1] === S.long, 'all of it: ' + q); const H = spanOf(river(2.4), [-6.8, 0], [6.8, 0]); assert.ok(H.ok, H.say); assert.deepEqual(lowAt(H, R.under), []);
+  // (one that comes near the water only in its middle: there and nowhere else)
+  const M = spanOf(river(1.7), [-6.8, 0], [6.8, 0]), m = lowAt(M, R.under); assert.equal(m.length, 1); assert.ok(m[0][0] > 1 && m[0][1] < M.long - 1, 'from ' + m[0]);
+  assert.ok(R.under > C.SIT + 0.86 - R.draft, 'over a sitting person');
+});
+test('it stops the canoe before its boards, softly; and any other key takes it away again', () => {
+  for (const [h, go, hurry] of [[0, 1, false], [0, 1, true], [0.6, 1, true], [-0.9, 1, false], [Math.PI, -1, true]]) {
+    const r = sails({ x: 0, z: -12, h, v: 0, w: 0 }, 30, { go, turn: 0, hurry }, { each: (at) => assert.ok(C.deepIn(boards, at.x, at.z, at.h) < 0.03, `in the boards at ${at.z.toFixed(2)}`) }); assert.ok(r.at.z < -0.9, 'before it: ' + r.at.z); if (Math.abs(h) < 0.01) assert.ok(r.at.z > -3.4 && Math.abs(r.at.v) < 0.2, `and close by: ${r.at.z.toFixed(2)}`); assert.ok(r.hard < 0.15, `no knock: ${r.hard.toFixed(2)} m/s in a frame`);
+    const z = r.at.z, b = sails({ ...r.at }, 6, { go: -go, turn: 0, hurry: false }, { L: r.L }); assert.ok(Math.hypot(b.at.x - r.at.x, b.at.z - z) > 1.5, 'back from it'); for (const turn of [1, -1]) { const t = sails({ ...r.at }, 6, { go: 0, turn, hurry: false }, { L: r.L }); assert.ok(Math.abs(C.wrap(t.at.h - r.at.h)) > 0.5, `turned by ${C.wrap(t.at.h - r.at.h).toFixed(2)} from ${h}`); }
+  }
+});
+test('one that lies under it already leaves it either way, and is stopped when it comes back', () => {
+  for (const z of [-2, -1, 0, 0.7, 2]) for (const h of [0, 0.5, Math.PI / 2]) for (const go of [1, -1]) {
+    const L = C.makeLow(), a = sails({ x: 0, z, h, v: 0, w: 0 }, 3, { go, turn: 0, hurry: false }, { L, anew: true }); assert.ok(Math.hypot(a.at.x, a.at.z - z) > 1.2, `from ${z}, ${h}: it went ${Math.hypot(a.at.x, a.at.z - z).toFixed(2)}`); if (h !== 0) continue;
+    const b = sails(a.at, 9, { go, turn: 0, hurry: false }, { L }); assert.ok(C.deepIn(boards, b.at.x, b.at.z, 0) < 0.01, 'out of it'); const c = sails(b.at, 30, { go: -go, turn: 0, hurry: false }, { L }); assert.ok(C.deepIn(boards, c.at.x, c.at.z, c.at.h) < 0.03 && Math.sign(c.at.z) === Math.sign(b.at.z), 'and not through it again');
+  }
+});
+test('carried against it by the river, whichever way it lies, it can still be paddled off', () => {
+  const runs = { ...pool, runs: () => ({ x: 0, z: 1, falls: 0.02 }) };
+  for (const h of [0, 0.7, Math.PI / 2, 2.4, Math.PI, -Math.PI / 2, -0.7]) { const r = sails({ x: 0, z: -7, h, v: 0, w: 0 }, 25, { go: 0, turn: 0, hurry: false }, { land0: runs }); assert.ok(r.at.z < -0.9 && r.at.z > -3.6, `${h}: it lies against it at ${r.at.z.toFixed(2)}`); let got = false; for (const want of [{ go: 1, turn: 0 }, { go: -1, turn: 0 }, { go: 0, turn: 1 }, { go: 0, turn: -1 }]) { const q = sails({ ...r.at }, 5, { ...want, hurry: false }, { L: r.L, land0: runs }); got ||= Math.hypot(q.at.x - r.at.x, q.at.z - r.at.z) > 1 || Math.abs(C.wrap(q.at.h - r.at.h)) > 0.4; } assert.ok(got, 'no key moves it at ' + h); }
+});

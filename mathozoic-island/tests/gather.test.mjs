@@ -69,3 +69,8 @@ test('an arm cut from a coat is closed where it was cut, and only there', () => 
   const all = [], N = 8; for (let r = 0; r < 3; r++) for (let i = 0; i < N; i++) { const p = r * N + i, q = r * N + (i + 1) % N; all.push(p, q, p + N, q, q + N, p + N); } const own = all.slice(0, 2 * N * 6), caps = capsOf(all, own, (i) => i);
   assert.equal(caps.length, (N - 2) * 3); assert.ok(caps.every((i) => i >= 16 && i < 24)); assert.equal(capsOf(all, all, (i) => i).length, 0);
 });
+test('a canoe you have just stepped out of has its sign whichever way you look, and before the fish; a few steps off it is the fish again', () => {
+  const canoe = { kind: 'station', id: 'b1', x: 0, z: 0, r: 0.5, half: 1.95, heading: 0, reach: 1.6, beside: 0.8, last: 0 }, fish = (x, z, last) => ({ kind: 'fish', id: 'fish', x, z, r: 0.35, reach: 3.6, last }), at = (x, yaw, f) => inFront({ me: { x, z: 0 }, yaw, things: [canoe, f] })?.kind;
+  for (let yaw = -3; yaw <= 3; yaw += 0.5) { assert.equal(at(0.8, yaw, fish(1.6, 0.4, 3)), 'station', 'looking ' + yaw); assert.equal(at(-1.2, yaw, fish(-2, 0, 3)), 'station'); }
+  assert.equal(at(0.8, Math.PI / 2, fish(1.6, 0, 0)), 'fish', 'the spear in your hand'); assert.equal(at(3.4, Math.PI / 2, fish(4.2, 0, 0.9)), 'fish'); assert.equal(at(1.9, Math.PI / 2, fish(2.7, 0, 3)), 'fish', 'turned away from it, two steps off');
+});

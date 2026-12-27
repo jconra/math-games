@@ -3,6 +3,7 @@
 //                         water there or -1e9, blocked(x, z, r): true where a tree or anything else stands }; say: why not. B is as far as it was pointed at, and the bridge goes that way, a whole number of times 2 m long
 //   place(S, s, t) -> [x, z]      own(S, x, z) -> [s, t]      metres along it from its first posts and to the side of its middle        lineAt(S, s) -> the height of its boards with nobody on it; before 0 and past `long` the steps up to it
 //   dipAt(S, s, at, much) -> how far it is pressed down at s by someone at `at`
+//   lowAt(S, top) -> [[from, to], ...] metres along it, from its first posts to its last, where its boards hang lower than `top`, a height in the world: whoever sits in a boat there does not pass (canoe.js)
 //   askBridge({ long, n, of, have }, { grade, rand, kind }) -> Q, as labs/holo-ui/ask.js shows one
 import { ROPES } from './rules_ropes.js?v=1';
 const R = ROPES.bridge, whole = Number.isInteger, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -12,6 +13,7 @@ export const place = (S, s, t = 0) => { const ux = (S.b[0] - S.a[0]) / S.long, u
 export const own = (S, x, z) => { const ux = (S.b[0] - S.a[0]) / S.long, uz = (S.b[2] - S.a[2]) / S.long, dx = x - S.a[0], dz = z - S.a[2]; return [dx * ux + dz * uz, dx * uz - dz * ux]; };
 export function lineAt(S, s) { const ya = S.a[1] + S.e, yb = S.b[1] + S.e; if (s < 0) return ya + (S.ga - ya) * clamp(-s / STEPS); if (s > S.long) return yb + (S.gb - yb) * clamp((s - S.long) / STEPS); const u = s / S.long; return ya + (yb - ya) * u - S.sag * 4 * u * (1 - u); }
 export function dipAt(S, s, at, much) { if (s <= 0 || s >= S.long || at <= 0 || at >= S.long) return 0; const u = s / S.long, a = at / S.long; return much * 4 * a * (1 - a) * (u < a ? u / a : (1 - u) / (1 - a)); }
+export function lowAt(S, top) { const out = [], n = Math.ceil(S.long / 0.25); let from = null; for (let i = 0; i <= n; i++) { const s = S.long * i / n, low = lineAt(S, s) - 0.05 < top; if (low && from === null) from = s; if (from !== null && (!low || i === n)) { out.push([from, low ? s : S.long * (i - 1) / n]); from = null; } } return out; }
 export function spanOf(land, A, B) {
   const d = Math.hypot(B[0] - A[0], B[1] - A[1]); if (d < 0.6) return null; const long = Math.max(2, Math.ceil(d / R.each - 0.05) * R.each), n = long / R.each, ux = (B[0] - A[0]) / d, uz = (B[1] - A[1]) / d, C = [A[0] + ux * long, A[1] + uz * long], ga = land.ground(...A), gb = land.ground(...C);
   const S = { ok: false, say: '', a: [A[0], ga, A[1]], b: [C[0], gb, C[1]], long, n, e: 0.15, sag: Math.min(0.6, long * R.sags), of: costOf(long), ga: land.ground(A[0] - ux * STEPS, A[1] - uz * STEPS), gb: land.ground(C[0] + ux * STEPS, C[1] + uz * STEPS) }, no = (say) => { S.say = say; return S; };
