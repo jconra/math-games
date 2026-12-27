@@ -46,9 +46,12 @@ const batch = ({ n }, R) => { const [id, per] = most(R), right = n * per, w = so
   slips: [[n + per, `That adds. It is ${per} for every ${name(R)}.`], [right - per, `One ${name(R)} was missed.`], [right + per, `That is one ${name(R)} too many.`], [n, `That is one each. ${cap(a(name(R)))} takes ${per}.`], [right + 1, `One too many. Count by ${per}s.`], [right - 1, `One short. Count by ${per}s.`]],
   pic: kit(R, { mark: id }), help: [worked('mul', n, per, { say: `${per} ${w} for every ${name(R)}. A row for each: count by ${per}s.`, thing: id, last: true })] }; };
 const isMany = (R) => R.of.length > 1;
+// (two of its kinds together: else whoever is still counting gets the one same sum for every axe they make)
+const pairs = (R) => (R.of.length < 3 ? [] : R.of.flatMap((_, i) => range(i + 1, R.of.length - 1).map((j) => ({ i, j }))));
 
 export const LADDER = [
-  S('parts', 'Counting the parts', 3, 'add', [['number', 4]], (R) => (isMany(R) || total(R.of) < 3 ? [{}] : range(1, R.of[0][1] - 1).reverse().map((k) => ({ k }))), ({ k }, R) => { const t = total(R.of);
+  S('parts', 'Counting the parts', 3, 'add', [['number', 4]], (R) => (isMany(R) ? [{}, ...pairs(R)] : total(R.of) < 3 ? [{}] : range(1, R.of[0][1] - 1).reverse().map((k) => ({ k }))), ({ k, i, j }, R) => { const t = total(R.of);
+    if (j) { const two = [R.of[i], R.of[j]], n = total(two), w = and(two.map(([id, c]) => 'the ' + (c > 1 ? some(c, id).replace(/^\d+ /, '') : ONE[id] || id))); return { lines: [takes(R), `How many parts are ${w} together?`], right: n, unit: 'parts', slips: [[t, `That is all of them. Count only ${w}.`], ...wrongs(n)], pic: kit(R, { mark: two.map((q) => q[0]) }), help: adding({ of: two }, true) }; }
     // (all of one kind, as a rope's vines are: some in the hand, how many more)
     if (k) { const [id, n] = R.of[0], w = some(2, id).slice(2); return { lines: [`${cap(a(name(R)))} takes ${some(n, id)}. You have ${k} in your hand.`, `How many more ${w} does it take?`], right: n - k, unit: w, slips: [[n, 'That is all of them. Some are in your hand.'], [k, 'That is how many are in your hand.'], ...wrongs(n - k)], pic: kit(R, { in: k, plain: true }),
       help: [{ say: `Leave out the ${k === 1 ? 'one that is' : k + ' that are'} in your hand. Count the rest.`, sum: `${n} ${M} ${k} = ?`, last: true, pic: { type: 'tally', of: R.of, upto: n, from: k, skip: k, last: true }, parts: n - k }] }; }
