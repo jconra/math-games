@@ -10,19 +10,12 @@ import { drawFrame, drawButton, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write } from '../../labs/holo-ui/type.js?v=2';
 import { store, add, take as takeSlot, weight, count } from '../../labs/holo-ui/logic.js?v=7';
 import { ITEMS } from './goods.js?v=1';
-import { BUILDINGS, FROM } from './rules_things.js?v=1';
 import { KINDS } from './kinds.js?v=1';
-import { wants, takeOut } from './stores.js?v=1';
+import { wants } from './stores.js?v=1';
+import { HOLDS, SLOTS, raw, boxOf, listOf, putAll, takeFor } from './batch.js?v=1';
 import { many } from './say.js?v=1';
 
-const HOLDS = BUILDINGS.crate.holds || 200, SLOTS = 12, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-// the raw things: what comes out of the ground, off a tree, out of the smelter or the saw, not a tool and not food for the way
-export const raw = (id) => (!!FROM[id] && id !== 'berries') || ['iron', 'copper', 'board', 'rope', 'fibre', 'hide'].includes(id);
-export const boxOf = (data) => store(HOLDS, SLOTS, data.box || []), listOf = (box) => box.slots.filter(Boolean).map((q) => [q.id, q.n]);
-// all the raw things of one store into another: { id: n } that went
-export function putAll(from, to) { const out = {}; for (const id of new Set(from.slots.filter((q) => q && raw(q.id)).map((q) => q.id))) { const m = add(to, id, count(from, id)); if (m) { takeOut(from, id, m); out[id] = m; } } return out; }
-// what the nearest planned building still wants, out of a crate into what you carry, as much as there is and as much as you can lift: { id: n }
-export function takeFor(want, from, to) { const out = {}; for (const [id, n] of Object.entries(want)) { const k = Math.min(Math.max(0, n - count(to, id)), count(from, id)), m = k ? add(to, id, k) : 0; if (m) { takeOut(from, id, m); out[id] = m; } } return out; }
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function joinCrates(S) {
   const { G, play } = S, { carry, camera, canvas, input, me, view, gather } = G, boxes = new Map(), front = new THREE.Scene(), lens = { material: { emissiveIntensity: 0 } }, emitter = new THREE.Vector3(); let cur = null, wait = 0, drag = null, mouse = null, note = '', noteT = 0, asked = false, put = null;

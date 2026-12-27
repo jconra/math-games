@@ -12,11 +12,8 @@ import { apart, headingOf } from '../../labs/dino/footprint.js?v=1';
 import { BUILDINGS } from './rules_things.js?v=1';
 import { a as an, word } from './say.js?v=1';
 import { lightOf, footOn } from './glow.js?v=1';
+import { reason, snapped } from './spot.js?v=1';
 
-export const WHY = { water: 'Too deep here', cliff: 'Too steep here', tree: 'A tree is in the way', boulder: 'A boulder is in the way', bush: 'A bush is in the way', fence: 'The fence is in the way', building: 'Too close to the next one', lab: 'Too close to the lab', edge: 'Too far out' };
-export const reason = (why) => { const w = why[0]; return !w ? '' : w.say || WHY[w] || 'It cannot stand here'; };
-// the middle of a footprint so that its edges lie on whole metres
-export function snapped(w, d, turn, [x, z]) { const [a, b] = turn % 2 ? [d, w] : [w, d], on = (v, s) => (Math.round(s) % 2 ? Math.floor(v) + 0.5 : Math.round(v)); return [on(x, a), on(z, b)]; }
 const cap = (s) => s[0].toUpperCase() + s.slice(1), WIDE = 250;
 
 export function makePlacing(S) {

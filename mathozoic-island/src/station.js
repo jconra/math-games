@@ -12,28 +12,19 @@ import { drawFrame, drawButton, drawSlot, outline, glow, INK } from '../../labs/
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=2';
 import { ItemView } from '../../labs/holo-ui/items.js?v=4';
 import { setHold } from '../../pi-nebula/src/moves.js';
-import { RECIPES } from './rules_things.js?v=1';
+import { rowsFor, takes, most, coming, lying, recipe } from './batch.js?v=1';
 import { ITEMS } from './goods.js?v=1';
 import { askBatch } from './stationsum.js?v=1';
 import { many, word, list as said } from './say.js?v=1';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (k) => k * k * (3 - 2 * k), NONE = { x: 0, y: 0, mag: 0 }, cap = (s) => s[0].toUpperCase() + s.slice(1);
-export const rowsFor = (at) => RECIPES.filter((r) => r.at === at);
-// what a batch of n takes, the fuel too (a log melts so many: one begun is one spent)
-export function takes(r, n) { const T = Object.fromEntries(Object.entries(r.of).map(([id, m]) => [id, m * n])); if (r.burns) T[r.burns[0]] = (T[r.burns[0]] || 0) + Math.ceil(n * r.gives / r.burns[1]); return T; }
-// how many times over it can be made: as the stores allow, and as there is room for in the station (room: things)
-export function most(r, stores, at, room = Infinity) { let lo = 0, hi = Math.min(99, Math.floor(room / r.gives)); while (lo < hi) { const m = (lo + hi + 1) >> 1; if (Object.keys(stores.lacks(takes(r, m), at)).length) hi = m - 1; else lo = m; } return lo; }
-// the station by itself: dt seconds on. -> [{ id, n }] what was done in them
-export function works(d, dt, secs, kindsOf) { const out = []; let left = dt; while (d.q?.length && left > 0) { const need = secs - (d.t || 0); if (left < need) { d.t = (d.t || 0) + left; break; } left -= need; d.t = 0; const q = d.q[0], r = kindsOf(q[0]); if (r) { d.out = d.out || {}; d.out[r.id] = (d.out[r.id] || 0) + r.gives; out.push({ id: r.id, n: r.gives }); } if (--q[1] <= 0) d.q.shift(); } if (!d.q?.length) { delete d.q; delete d.t; } return out; }
-export const coming = (d) => (d.q || []).reduce((s, q) => s + q[1] * (RECIPES.find((r) => r.id === q[0])?.gives || 1), 0), lying = (d) => Object.values(d.out || {}).reduce((s, n) => s + n, 0);
-
 export function makeStation(S) {
   const { G, R, stores } = S, { carry, gather, input, me, view, camera, canvas, scene } = G, hud = new THREE.Scene(), play = S.play, V = new THREE.Vector3(), W3 = new THREE.Vector3(); let b = null, up = false, L = [], pick = 0, n = 1, roll = 0, J = null, ring = 0, over = 0, finger = null, drag = null, tall = false, hum = null, tK = 0;
   const memory = new Map(), at = () => [b.x, b.z], r = () => L[pick], secs = (q) => R[q.kind]?.secs ?? 10, room = (q) => (q.K.by === 'time' ? (R[q.kind]?.waits ?? 12) - coming(q.data) - lying(q.data) : Infinity), top = () => (r() ? most(r(), stores, at(), room(b)) : 0), power = () => S.powered(b);
-  const recipe = (id) => RECIPES.find((q) => q.id === id);
 
   // ── what it says ──
   function lack() { if (b.K.uses && !power()) return 'Needs power'; if (room(b) < r().gives) return 'It is full: take what is ready'; const M = stores.lacks(takes(r(), 1), at()); return Object.keys(M).length ? 'Needs ' + said(Object.fromEntries(Object.entries(M))) : null; }
+  const over_ = G.address?.get('page') === 'B';          // (?page=B, to choose by: it stands over the station itself and not beside it)
   const wide = () => (tall ? Math.min(420, carry.A.W - 20) : 348);
   const P = new Panel({ w: 348, h: 420, depth: false, order: 74, draw: (g, P) => {
     if (!b || !r()) return; const w = P.w, h = P.h, X = r(), list = [], no = lack(), m = top(), hush = gather.math; drawFrame(g, 0, 0, w, h, { cut: [18, 12, 18, 12], steps: { top: [[18, 140, 7]], right: [[h * 0.3, h * 0.56, 6]], bottom: [[-130, -26, 6]] }, lit: ['top0', 'right0', 'bottom0'], film: 0.74 });
@@ -51,7 +42,7 @@ export function makeStation(S) {
     const off = !!no, bh = 38, hot = !off && P.hit('go', 20, y, w - 40, bh, { act: 'go' }), t = off ? no : `Make ${many(X.id, n * X.gives)}`, key = input.touch ? (gather.math ? '' : 'Hold') : 'E'; drawButton(g, 20, y, w - 40, bh, off ? 'off' : hot ? 'hot' : ''); const tw = widthOf(t, 13), kw = !off && key ? widthOf(key, 11) + 18 : 0, x1 = w / 2 - (tw + kw) / 2; if (kw) { g.beginPath(); outline(x1, y + 9, kw - 8, 20, { cut: [5, 0, 5, 0] }).forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); g.fillStyle = 'rgba(110, 200, 255, 0.35)'; g.fill(); glow(g, 1, '#bfe9ff', 0.7); write(g, key, x1 + (kw - 8) / 2, y + 23, 11, { align: 'center', colour: '#ffffff' }); } write(g, t, x1 + kw, y + 24, off && tw > w - 60 ? 10 : 13, { colour: off ? INK.soft : '#ffffff' });
     P.items(list); } }); P.speed = 3.6; hud.add(P.group); const cone = makeCone({ depth: false, order: 60, soft: 0.7 }); hud.add(cone.group);
   const rowsMost = () => Math.max(1, ...L.map((q) => Object.keys(takes(q, 1)).length));
-  function layout() { tall = carry.A.W < 700; const s = tall ? 50 : 54, w = wide(), h = 54 + s + 28 + 12 + (tall ? 44 : 50) + 18 + 10 + 30 + rowsMost() * 19 + 60 + 38 + 16; if (P.w !== w || P.h !== h) P.size(w, h); const k = Math.min(1, (carry.A.H - (tall ? 90 : 40)) / h); P.group.scale.setScalar(k); if (tall) P.group.position.set(0, -carry.A.H / 2 + h * k / 2 + 18, 0); else P.group.position.set(Math.min(carry.A.W / 2 - w * k / 2 - 28, 150 + w * k / 2), 0, 0); }
+  function layout() { tall = carry.A.W < 700; const s = tall ? 50 : 54, w = wide(), h = 54 + s + 28 + 12 + (tall ? 44 : 50) + 18 + 10 + 30 + rowsMost() * 19 + 60 + 38 + 16; if (P.w !== w || P.h !== h) P.size(w, h); const k = Math.min(1, (carry.A.H - (tall ? 90 : 40)) / h); P.group.scale.setScalar(k); if (tall) P.group.position.set(0, -carry.A.H / 2 + h * k / 2 + 18, 0); else if (over_) { b.to(0, b.K.tall * 0.8, 0, V).project(camera); const A = carry.A, kk = k * 0.86; P.group.scale.setScalar(kk); P.group.position.set(clamp(V.x * A.W / 2, -A.W / 2 + w * kk / 2 + 12, A.W / 2 - w * kk / 2 - 12), Math.min(V.y * A.H / 2 + h * kk / 2 + 10, A.H / 2 - h * kk / 2 - 12), 0); } else P.group.position.set(Math.min(carry.A.W / 2 - w * k / 2 - 28, 150 + w * k / 2), 0, 0); }
 
   // ── open and shut ──
   const set = (k) => { n = clamp(k, 1, Math.max(1, top())); P.dirty = true; }, choose = (i) => { if (i === pick || !L[i]) return; pick = i; memory.set(b.id, pick); n = 1; set(memory.get(b.id + L[i].id) || Math.min(4, Math.max(1, top()))); play('piece down'); };
