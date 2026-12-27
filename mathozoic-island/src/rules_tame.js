@@ -26,7 +26,7 @@ export const TAME = {
 // long-necks' own. Not here: no saddle goes on it (a Stegosaurus has its plates, an Ouranosaurus its sail)
 export const SEATS = {
   Triceratops: { at: 0.56, bone: 'chest' }, Ankylosaurus: { at: 0.6, bone: 'chest' }, Parasaurolophus: { at: 0.64, bone: 'chest' }, Corythosaurus: { at: 0.7, bone: 'chest' }, Edmontosaurus: { at: 0.64, bone: 'chest' },
-  Gallimimus: { at: 0.68, bone: 'pelvis' }, Pachycephalosaurus: { at: 0.6, bone: 'pelvis' }, Brachiosaurus: { at: 0.62, bone: 'chest', big: true }, Diplodocus: { at: 0.6, bone: 'chest', big: true },
+  Gallimimus: { at: 0.68, bone: 'pelvis' }, Pachycephalosaurus: { at: 0.6, bone: 'pelvis' }, Brachiosaurus: { at: 0.66, bone: 'chest', tip: 0.1, size: 0.95, big: true }, Diplodocus: { at: 0.64, bone: 'chest', tip: -0.05, size: 0.8, big: true },          // (all four feet of the arch on its skin, within 3 cm)
   // (the big hunters: just before the hips, where a back that goes on two legs moves least. A Spinosaurus has its sail; raptors are too light to carry you, RIDE.least)
 // tip: so much farther forward than its back slopes there (radians), low: so much deeper (share of its length), that the front of the skirt lies on it
   'Tyrannosaurus-Smart': { at: 0.62, bone: 'pelvis', tip: 0.1, low: 0.004 }, Giganotosaurus: { at: 0.62, bone: 'pelvis', tip: 0.08, low: 0.004 }, Allosaurus: { at: 0.62, bone: 'pelvis', tip: 0.16, low: 0.018 }, Albertosaurus: { at: 0.62, bone: 'pelvis', tip: 0.16, low: 0.018 },
@@ -52,7 +52,8 @@ export const RIDE = {
   // your eyes behind it: so many metres farther back for each metre of it, and over
   back: [2, 0.27], tilt: 0.35,          // (and how far down they look from there as you get on, radians)
   // and so much higher than behind you on foot, and so much more for each metre of it: over its hips you see yourself from the waist up, and past yourself the way ahead
-  lift: [0.6, 0.06],
+  // (the last: on a tall one the view is as high as your own head and so much over it, metres: lower, and your head is over the picture's upper edge; higher, and a long-neck's saddle hides you with its roof)
+  lift: [0.6, 0.06, 0.15],
   // through your own eyes: how far down you look to begin with, radians: astride, and in a long-neck's seat
   eyes: [-0.2, -0.08],
   // how you sit: how far forward (radians), so much more at a run; and how your body gives: for each metre its back lifts, at most so much, and the spring of your waist

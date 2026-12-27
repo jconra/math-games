@@ -37,6 +37,7 @@ export const PACE = { lean: 0.2, perMetre: 0.008, up: 0.07, back: 0.22, near: 0.
 // the most a joint bends, up and down, and the most a whole neck or tail does (radians)
 export const BEND = { neck: { up: 21 * DEG, down: 11 * DEG, most: 60 * DEG, least: 30 * DEG }, tail: { up: 9 * DEG, down: 6 * DEG, most: 55 * DEG, least: 35 * DEG } };
 export const SETTLE = 0.6;     // how fast a standing animal is set to the ground's new height when the ground is drawn anew under it (metres a second)
+export const JUMP = { by: 1.5, speed: 25 };     // farther from one picture to the next than so many metres and this speed: it has not walked there, it was set down there, and stands as the ground there is at once
 export const HELP = 25 * DEG;   // the most the body turns to help a neck or a tail that cannot bend far enough
 // how far a neck turns to look, radians: at most so much a joint, the head's own twice that, and all together; the same up and down; how much it rises as it
 // looks; and how long it takes to come round (seconds: from + a metre of its length, at most)
@@ -108,7 +109,7 @@ class Rig {
     this.mine = [...new Set([...this.neck.at, ...this.tail.at, this.hips.length ? this.pelvis : -1])].filter((i) => i >= 0).map((i) => nodes[i]).concat(this.hips); this.kept = new Float64Array(this.mine.length * 4);
     // (how long each is, stretched out)
     for (const X of [this.neck, this.tail]) { let l = 0; for (let i = 1; i < X.at.length; i++) l += nodes[X.at[i]].position.length(); X.long = l + X.pts.reduce((m, f) => (f.j === X.at.length - 1 && nodes[X.at[f.j]] === nodes[f.n] ? Math.max(m, Math.hypot(f.x, f.y, f.z)) : m), 0); }
-    this.lean = { pitch: 0, roll: 0, lift: 0, along: 0, side: 0, help: 0 }; this.ease = {}; for (const q in this.lean) this.ease[q] = { x: 0, v: 0 }; this.back = 0; this.help = 0; this.bow = 0; this.bowed = { x: 0, v: 0 }; this.fresh = true; this.first = true; this.wait = 0; this.now = null; this.bent = false; this.afloat = 0; this.gap = 0;
+    this.lean = { pitch: 0, roll: 0, lift: 0, along: 0, side: 0, help: 0 }; this.ease = {}; for (const q in this.lean) this.ease[q] = { x: 0, v: 0 }; this.back = 0; this.help = 0; this.bow = 0; this.bowed = { x: 0, v: 0 }; this.fresh = true; this.first = true; this.wait = 0; this.now = null; this.bent = false; this.afloat = 0; this.gap = 0; this.x = this.z = NaN;
     this.keep();
     // (from now on the clip's own values go back on before each new pose is worked out, and are kept again after it)
     const pose = B.pose; B.pose = (o) => { this.give(); pose.call(B, o); this.keep(); this.fresh = true; };
@@ -236,7 +237,7 @@ export function makeStance({ L, ground = L.heightAt, bed }) {
   function bend(R, X) { if (Math.abs(X.phi) < 1e-4) return; for (let i = 0; i < X.at.length; i++) twist(R, R.nodes[X.at[i]], R.up[X.at[i]], X.ax, X.w[i] * X.phi); R.bent = true; }
 
   function set(R, B, a, yaw, now, lying, down, look = null) {
-    let dt = R.now === null ? Infinity : now - R.now; if (dt < 0 || dt > 1) { dt = Infinity; R.first = true; } R.now = now; R.wait += dt;
+    let dt = R.now === null ? Infinity : now - R.now; if (dt < 0 || dt > 1 || Math.hypot(a.x - R.x, a.z - R.z) > JUMP.by + JUMP.speed * dt) { dt = Infinity; R.first = true; } R.now = now; R.x = a.x; R.z = a.z; R.wait += dt;
     // (the bends go on a pose once: a rig posed every few frames is bent as often)
     const fresh = R.fresh || dt === Infinity; if (fresh) { R.give(); R.bones(); R.bow = follow(R.bowed, onGround(lowest(R, R.neck) * B.s, 3 * airOf(R, B)), R.first ? Infinity : R.wait, PACE.near); }
     lean(R, B, a, yaw, dt, lying, down); if (!fresh) return; if (look || R.aim) aim(R, B, look, R.first ? Infinity : R.wait);

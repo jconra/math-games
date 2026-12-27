@@ -6,7 +6,7 @@
 import { BUILDINGS, RECIPES, FROM } from './rules_things.js?v=5';
 import { a, word } from './say.js?v=4';
 
-export const WAY = ['crate', 'bench', 'trough', 'fire', 'crank', 'smelter', 'still', 'bush', 'sapling', 'lookout', 'wheel', 'sawmill', 'goodwheel', 'solar', 'floodlight', 'alarm', 'ballista', 'turret', 'incubator', 'miner'];
+export const WAY = ['crate', 'bench', 'trough', 'fire', 'crank', 'smelter', 'still', 'bush', 'sapling', 'canoe', 'lookout', 'wheel', 'sawmill', 'goodwheel', 'solar', 'floodlight', 'alarm', 'ballista', 'turret', 'incubator', 'miner'];
 const cap = (s) => s[0].toUpperCase() + s.slice(1), place = (id) => (BUILDINGS[id]?.name || id).toLowerCase();
 
 export function met(had, stands) {
