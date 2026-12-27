@@ -46,7 +46,7 @@ export function makePlacing(S) {
   async function hang(id) { if (ghost && ghost.id === id) return; ghost?.drop(); ghost = null; if (!id) return; const K = kinds.get(id), M = ghost = { id, K, light: null, foot: null, drop() { M.gone = true; M.light?.dispose(); M.foot?.dispose(); } }; try { await K.load?.(); if (M.gone) return; const o = K.model({ ground: () => 0, seed: 7 }); M.light = lightOf(o); M.foot = footOn({ x: 0, z: 0, turn: 0, w: K.w, d: K.d }, (x, z) => isle.heightAt(x, z)); G.scene.add(M.light.group, M.foot.group); M.light.set({ k: 0 }); M.foot.set({ k: 0 }); M.key = ''; } catch (e) { S.oops('It could not be drawn', e); } }
   const showing = () => { const K = kinds.get(held ? held.kind : pick); return K && !needs(K) && tool !== 'away' && at ? K : null; };
   function look() { const K = showing(); now = K ? S.can(K.id, at[0], at[1], turn, held?.id) : null; base.above.bar(now && now.ids.length ? now.ids.map((id) => ({ id, kind: now.why[0], no: false })) : []); dirty(); }
-  function putAt(p) { const K = kinds.get(held ? held.kind : pick); at = p && K && snap ? snapped(K.w, K.d, turn, p) : p; }
+  function putAt(p) { const K = kinds.get(held ? held.kind : pick); at = p && K && snap ? snapped(K.w, K.d, turn, p) : p; const o = p && K?.snaps?.(p); if (o) { at = [o.x, o.z]; turn = o.turn; } }
 
   const P = {
     tabs, page, get on() { return on; }, get held() { return held; }, lit: (b) => on && hot === b, get pick() { return pick; }, get turnNow() { return turn; }, get now() { return now; },

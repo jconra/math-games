@@ -20,7 +20,7 @@ import { many, word, list as said } from './say.js?v=1';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (k) => k * k * (3 - 2 * k), NONE = { x: 0, y: 0, mag: 0 }, cap = (s) => s[0].toUpperCase() + s.slice(1);
 export function makeStation(S) {
   const { G, R, stores } = S, { carry, gather, input, me, view, camera, canvas, scene } = G, hud = new THREE.Scene(), play = S.play, V = new THREE.Vector3(), W3 = new THREE.Vector3(); let b = null, up = false, L = [], pick = 0, n = 1, roll = 0, J = null, ring = 0, over = 0, finger = null, drag = null, tall = false, hum = null, tK = 0;
-  const memory = new Map(), at = () => [b.x, b.z], r = () => L[pick], secs = (q) => R[q.kind]?.secs ?? 10, room = (q) => (q.K.by === 'time' ? (R[q.kind]?.waits ?? 12) - coming(q.data) - lying(q.data) : Infinity), top = () => (r() ? most(r(), stores, at(), room(b)) : 0), power = () => S.power() >= (b.K.uses || 0) || S.draws(b) > 0;
+  const memory = new Map(), at = () => [b.x, b.z], r = () => L[pick], secs = (q) => R[q.kind]?.secs ?? 10, room = (q) => (q.K.by === 'time' ? (R[q.kind]?.waits ?? 12) - coming(q.data) - lying(q.data) : Infinity), top = () => (r() ? most(r(), stores, at(), room(b)) : 0), power = () => S.powered(b);
 
   // ── what it says ──
   function lack() { if (b.K.uses && !power()) return 'Needs power'; if (room(b) < r().gives) return 'It is full: take what is ready'; const M = stores.lacks(takes(r(), 1), at()); return Object.keys(M).length ? 'Needs ' + said(Object.fromEntries(Object.entries(M))) : null; }

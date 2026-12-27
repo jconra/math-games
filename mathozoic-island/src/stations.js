@@ -5,6 +5,8 @@
 //     load()         what has to be fetched before model() can be called, a promise          tall, round: how high it is; round: animals and people go round it as round a drum
 //     at(b, obj)     it stands: just built, or there when the game is opened: lamps, fires, what it does from now on          step(b, dt)    each frame while it stands
 //     sign(b, S)     what its sign says: S.text, S.dull, S.key; false: no sign now          use(b)    E at it (or a tap)          both left out: nothing to use
+//     seat(b)        { y, low }: the level it sits at, where that is not the ground's (a water wheel: the river's)          allows: ['water', 'cliff']  what else would keep it from standing there and does not
+//     snaps(p)       while it hangs from the pointer: the good place near there, { x, z, turn }, or null (a water wheel: along the river)
 //     gone(b)        it is taken down          empty(b)    why it cannot be yet, in words ("Empty it first"), or what else comes back with it: { id: n }          can(b)    why it cannot be placed there
 //   b: { id, kind, x, z, turn, y (the level it sits at), low, obj, built, data }          b.data is the kind's own, plain and small: it is in the save          b.to(x, y, z) -> a place of its own in the world
 //   S.all(kind) what stands of a kind      S.stores.have/take/put(…, at) yours and the crates'      S.fly(list, to) things going over as light      S.give(id, n, from, at) up the beam, else crates, else the ground
@@ -48,7 +50,7 @@ export async function make(G) {
   const full = (b) => !Object.keys(wants(b.K.of, b.put)).length, all = (k) => [...recs.values()].filter((b) => b.built && b.kind === k);
 
   // ── how it looks ── made the first time you are near, or above it. The light is drawn from the very thing that will stand there
-  const seat = (K, b) => { const s = isle.build.seat(foot(K, b)); return K.seat === 'middle' ? { y: floor(b.x, b.z), low: 0.1 } : s; }, seatOf = (b) => { const s = seat(b.K, b); b.y = s.y; b.low = s.low; };
+  const seat = (K, b) => { if (typeof K.seat === 'function') return K.seat(b); const s = isle.build.seat(foot(K, b)); return K.seat === 'middle' ? { y: floor(b.x, b.z), low: 0.1 } : s; }, seatOf = (b) => { const s = seat(b.K, b); b.y = s.y; b.low = s.low; };
   const make1 = (K, b) => K.model({ ground: (x, z) => { const p = toWorld(b, x, z); return Math.min(0, floor(p[0], p[1]) - b.y); }, seed: (+String(b.id).slice(1) || 7) * 13 + 5, b }), lay = (o, b) => { o.position.set(b.x, b.y, b.z); o.rotation.y = headingOf(b); o.updateMatrixWorld(true); };
   const drop = (o) => { if (!o) return; o.removeFromParent(); o.traverse((q) => { if (q.isMesh && !q.geometry.userData.kept) q.geometry.dispose(); }); };
   async function dress(b) {
@@ -60,7 +62,7 @@ export async function make(G) {
   // ── placed, moved, taken away ── (placing.js, from above)
   const others = (not) => [...recs.values()].filter((b) => b.K && b.id !== not).map((b) => foot(b.K, b));
   // why it cannot stand there: the island's reasons, a fence drawn across it, and the kind's own; [] if it can
-  function can(k, x, z, turn, not = null) { const K = kinds.get(k), b = { id: not || 'new', x, z, turn }, q = foot(K, b), r = isle.build.can(q, others(not)), why = [...r.why]; for (const p of G.base.plans.all()) if (!p.off && !why.includes('fence')) { const n = Math.ceil(Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]) / 0.25); for (let i = 0; i <= n; i++) if (apart(q, p.a[0] + (p.b[0] - p.a[0]) * i / n, p.a[1] + (p.b[1] - p.a[1]) * i / n) < 0.25) { why.push('fence'); break; } } const own = K.can?.(q); if (own) why.push({ say: own }); return { ok: !why.length, why, ids: r.ids || [] }; }
+  function can(k, x, z, turn, not = null) { const K = kinds.get(k), b = { id: not || 'new', x, z, turn }, q = foot(K, b), r = isle.build.can(q, others(not)), why = r.why.filter((w) => !K.allows?.includes(w)); for (const p of G.base.plans.all()) if (!p.off && !why.includes('fence')) { const n = Math.ceil(Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]) / 0.25); for (let i = 0; i <= n; i++) if (apart(q, p.a[0] + (p.b[0] - p.a[0]) * i / n, p.a[1] + (p.b[1] - p.a[1]) * i / n) < 0.25) { why.push('fence'); break; } } const own = K.can?.(q); if (own) why.push({ say: own }); return { ok: !why.length, why, ids: r.ids || [] }; }
   function place(k, x, z, turn) { if (!can(k, x, z, turn).ok) return null; const b = rec({ id: 'b' + next++, kind: k, x, z, turn }); dress(b); saved(); return b; }
   function move(b, x, z, turn) { if (b.built || !can(b.kind, x, z, turn, b.id).ok) return false; undress(b); Object.assign(b, { x, z, turn }); dress(b); saved(); return true; }
   // (light: what is in it comes back. Built: all it took, and what lies in it; or the reason why not yet, in words)
@@ -144,6 +146,8 @@ export async function make(G) {
     G, R, kind, kinds, recs, stores, all, can, place, move, away, fly, give, spend, crates, foot, full, dress, make1, lay, seatOf: seat, page: null, has: (id) => all(id).length > 0 || !!LAB[id], boxes: () => [], changed() {}, get job() { return J; }, get busy() { return !!S.page?.open; }, saved, play, oops, more,
     // POWER: the units free now. Another system's (G.of.power.left()); ?power=5 for trying; none: 0
     power() { const t = G.address?.get('power'); const w = G.of.power?.left?.(); return w ?? (t == null ? 0 : Math.max(0, +t - S.draws())); }, draws: (b = null) => [...recs.values(), ...S.fixed].reduce((t, q) => t + ((!b || q === b) && q.built && q.K?.uses && q.data.runs ? q.K.uses : 0), 0), fixed: [], kept: G.had, watch,
+    // (has it power: switched on at the power board, power.js; without that system, as many units free as it uses)
+    powered(b) { const W = G.of.power; return !b.K.uses || (W?.on ? W.on(b.fixed ? b.kind : b.id) : S.power() >= b.K.uses || S.draws(b) > 0); },
     keys() { S.page?.keys?.(); }, step(dt) { step(dt); S.page?.step?.(dt); S.crate?.step(dt); }, above(dt) { placing.step(dt); step(dt, true); }, draw(r) { S.crate?.draw(r); S.page?.draw?.(r); },
     plain: () => ({ next, ...(S.fab && Object.keys(S.fab.data).length ? { fab: S.fab.data } : {}), list: [...recs.values()].map((b) => ({ id: b.id, kind: b.kind, x: +b.x.toFixed(3), z: +b.z.toFixed(3), turn: b.turn, ...(sum(b.put) && !b.built ? { put: b.put } : {}), ...(b.paid ? { paid: 1 } : {}), ...(b.built ? { built: 1 } : {}), ...(Object.keys(b.data).length ? { data: b.data } : {}) })) }),
   };
