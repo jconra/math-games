@@ -159,6 +159,21 @@ has been pushed open (`main.js` `crafting`, one block), as the planning is. Ever
 
 `__game.craft` in the console: `start()`, `close()`, `K` (the lab's own handle), `danger()`.
 
+## Animals that trust you
+
+A plant eater is fed from your hand till it trusts you; then it is yours for good. The rules are the simulation's and the island's (`labs/dino/README.md`, "Taming"); every number of the game's own
+part is in `rules_tame.js`, most of them stand-ins. It is one of the systems (`systems.js`, `G.of.tame`); `S` below is `tame.js`'s own handle, given to the others.
+
+- `tame.js` feeding: the sign ("Offer berries"), the walk to where a hand can reach, the hand, the question for each handful (`labs/dino/feedsum.js`, by `gather.ask`; never the same kind twice
+  running), how many more handfuls, the moment it is yours, its name; "Come" and "Stay" at the one you stand by, with up to two more signs under it (keys F and G: `S.seconds`); the small sign over
+  each; one left far behind catches up while nobody sees (never into or out of a yard you are not in)
+- `tamepage.js` "Animals" in the pack's row of tabs: each as a wire figure of its own model, its numbers, what it is told (`S.acts`), a new name
+- `mount.js` the saddles and riding. `steps()` is where it goes, plain sums with tests: its own walk, 0.85 of its own top speed, never where it could not walk, stopped by trunks, walls and fences. You
+  sit on the saddle as its body is posed for that very picture
+- `beastpack.js` what it carries: the lab's crate board with its pack in it, and packs or logs on its back
+
+`?tame=horned,duckbill` in the address: the nearest grown one of each kind is yours from the start, beside you. `__game.systems.of.tame` in the console.
+
 ## What you carry: the calls
 
 `__game.carry` in the console, `carry` in `main.js` (`makeCarry`). Things are the Hologram UI Lab's, by its names (`labs/holo-ui/logic.js`
