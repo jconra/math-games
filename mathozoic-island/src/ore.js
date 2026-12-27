@@ -40,6 +40,6 @@ export async function make(G) {
     if ((looked -= dt) <= 0) { looked = 0.5; for (const s of isle.near(me.pos.x, me.pos.z, R.found).sites || []) if (!found.has(s.id)) { found.add(s.id); mark(s.id, false); G.saved(); if (Math.hypot(partner.pos.x - me.pos.x, partner.pos.z - me.pos.z) < 15) sounds.say?.('look at that', { at: partner.pos }); } for (const id of found) mark(id, true); }
   }
   const marked = new Set(); function mark(id, quiet) { const M = carry.map; if (!M?.mark) return; const s = isle.site(id); if (!s || (s.left > 0) === marked.has(id)) return; if (s.left > 0) { marked.add(id); M.mark(id, { x: s.x + Math.sin(s.heading) * 2, z: s.z + Math.cos(s.heading) * 2, kind: 'ore', name: R.name[s.ore].replace(/^./, (c) => c.toUpperCase()) + (s.ore === 'sulfur' ? '' : ' ore'), quiet }); } else { marked.delete(id); M.unmark(id); } }
-  gather.more.push({ here(p, out) { for (const s of isle.near(p.x, p.z, 3.4).sites || []) if (s.left > 0) out.push(thing(s)); }, before: () => null, mate: () => null, update() {}, busy: false });
+  gather.more.push({ here(p, out) { for (const s of isle.near(p.x, p.z, 3.4).sites || []) if (s.left > 0 && !G.of.miner?.at?.(s.id)) out.push(thing(s)); }, before: () => null, mate: () => null, update() {}, busy: false });
   return { step, sites: () => isle.sites, found, plain: () => ({ found: [...found] }), loose };
 }
