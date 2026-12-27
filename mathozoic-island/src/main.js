@@ -103,7 +103,7 @@ words('Building the rooms'); const lab = await makeLab({ renderer, scene, sun, a
 // (the graphics card's programs begun now, while the people are made)
 const ready4 = STAGE.on ? readied() : renderer.compileAsync(scene, camera), crew = await crewComing; mark('crew');
 const walls = makeWalls({ zones: [], doors: [] }, { ground: lab.groundAt }); lab.join(walls);
-const ways = makeWays({ walls, land: () => (lab.S.after ? isle : null) }), places = lab.places();
+const ways = makeWays({ walls, land: () => (lab.S.after ? isle : null), indoors: (x, z) => lab.indoors({ x, y: LANDED.y, z }) }), places = lab.places();
 words('Letting everyone in'); const people = await makePeople({ lib: crew, scene, walls: ways, places, who: NEW ? async () => (SAVE.who = await STAGE.chosen() || SAVE.who) : SAVE.who, others: !BACK, turn: STAGE.on ? slice : null, table: STAGE.table, at: (p) => lab.at(p), heading: (h) => lab.heading(h) }), { me, partner } = people; if (NEW) sounds.goesWith(voices().you); ways.bodies = [me.pos, partner.pos]; mark('people');
 const signs = makeSigns({ scene, name: people.name }), view = makeView({ camera, ways }), door = makeDoor(), leaf = lab.built.doors.find((d) => Math.hypot(d.at[0] - 0, d.at[1] - 10) < 0.6) || null;
 TABLES.follow(G);

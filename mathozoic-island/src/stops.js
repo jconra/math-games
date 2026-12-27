@@ -1,7 +1,7 @@
 // WHAT STOPS A WALKER, indoors and out: the lab's walls, doors and furniture (pi-nebula/src/walls.js, as the station's), the trunks and
 // the animals, the boulders and their pieces, trees lying felled and stumps (labs/dino/walk.js: a stump lets you round it), water deeper
 // than the waist and ground too steep. Plain arithmetic, no page (tests/stops.test.mjs).
-//   const W = makeWays({ walls, land })   land(): the island, or null while the lab is still in its yard: { near(x, z, r), waterDepthAt, heightAt }
+//   const W = makeWays({ walls, land, indoors })   land(): the island, or null while the lab is still in its yard: { near(x, z, r), waterDepthAt, heightAt }; indoors(x, z): is that the lab's own floor?
 //   W: the walls as they are, but W.move(pos, dx, dz, r) meets the things outside too, and W.reach(from, dir, len) (a camera's line)
 //   stops at an animal and at a boulder; W.behind(x, z): the shapes of those; W.ground(x, z): the land's height; W.wading(x, z): how deep the water stands (m); W.clear(ax, az, bx, bz): could someone walk straight there
 import { step, things, inside, BODY, STUMP } from '../../labs/dino/walk.js?v=5';
@@ -45,7 +45,7 @@ export function pastFaces(faces, x0, z0, x, z, r = BODY) {
   let dx = x - x0, dz = z - z0; for (let q = 0; q < 3; q++) for (const s of faces) { const [m, ux, uz] = inside(s, x0, z0, r), k = dx * ux + dz * uz; if (m > 0 && k < 0) { dx -= ux * k; dz -= uz * k; } }
   return deeper(x0 + dx, z0 + dz) ? [x0, z0] : [x0 + dx, z0 + dz];
 }
-export function makeWays({ walls, land }) {
+export function makeWays({ walls, land, indoors = () => false }) {
   // (what is near, asked once a frame for each place it is asked of)
   let kept = []; const near = (L, x, z, more = 0) => { for (const k of kept) if (k.more === more && Math.hypot(k.x - x, k.z - z) < 1.5) return k; const n = L.near(x, z, OUT.round + 3 + more), own = W.skip ? n.animals.filter((a) => a.id === W.skip) : [], ridden = own.length ? { solid: things({ animals: own }), faces: facesOf(own) } : null; n.animals = n.animals.filter((a) => a.id !== W.skip && (!a.led || a.roped)); /* (the one you ride: mount.js; a baby at your heels gets out of your way by itself: heel.js. One on a rope is as solid as any: lead.js) */ const s = things(n); n.animals.filter((a) => a.air < 2).forEach((a, i) => { s[n.trunks.length + i].top = a.y + Math.max(0.3, a.long * OUT.tall); s[n.trunks.length + i].beast = a.id; }); for (const f of W.stands) s.push(...f(x, z)); const faces = facesOf(n.animals).concat(W.also ? W.also() : []), k = { x, z, more, ridden, solid: s, faces, shapes: faces.length ? s.concat(faces) : s, sight: s.slice(n.trunks.length).filter((q) => !q.low), view: s.slice(n.trunks.length + n.animals.filter((a) => a.air < 2).length).filter((q) => !q.low) }; kept.push(k); return k; };
   const W = Object.create(walls); W.stands = [];
@@ -61,7 +61,7 @@ export function makeWays({ walls, land }) {
   W.tight = false; W.leads = false; let sec = 0; const mate = { held: 0, by: false, thin: false, idle: 0, side: 0, turned: 0, pushed: 0 };
   W.bodies = []; let pushed = 0, squeeze = false, idle = 0, side = 0, turned = 0; W.tick = (dt) => { sec = dt; mate.idle += dt; if (mate.idle > 0.4) mate.held = mate.side = mate.turned = mate.pushed = 0; else mate.pushed += dt; if (mate.by && (!(W.tight || W.leads) || mate.idle > 0.5 || (W.bodies.length > 1 && Math.hypot(W.bodies[0].x - W.bodies[1].x, W.bodies[0].z - W.bodies[1].z) >= OUT.apart + 0.05))) mate.by = mate.thin = false; idle += dt; if (idle > 0.4) { pushed = 0; side = 0; turned = 0; } if (squeeze && (idle > 0.5 || (W.bodies.length > 1 && Math.hypot(W.bodies[0].x - W.bodies[1].x, W.bodies[0].z - W.bodies[1].z) >= OUT.apart + 0.2))) squeeze = false; };
   const kindly = (pos, x0, y0, z0, r, doorsOpen) => {
-    const fits = (x, z) => { const L = land(), f = walls.floorAt(x, z, y0 + 0.5, 1.3); return f != null && walls.free(x, f, z, r, doorsOpen) && (!L || (mayStand(outsideOf(L, walls, y0), x0, z0, x, z) && !near(L, x, z).shapes.some((s) => inside(s, x, z, BODY)[0] > 0.02))) ? f : null; };
+    const fits = (x, z) => { const L = land(), f = walls.floorAt(x, z, y0 + 0.5, 1.3); return f != null && walls.free(x, f, z, r, doorsOpen) && (!L || (may(L, y0, x0, z0, x, z) && !near(L, x, z).shapes.some((s) => inside(s, x, z, BODY)[0] > 0.02))) ? f : null; };
     for (const o of W.bodies) {
       if (o === pos || Math.abs(o.y - pos.y) > 1.7 || !W.bodies.includes(pos)) continue; const you = pos === W.bodies[0], least = you ? (squeeze ? OUT.squeeze : OUT.apart) : mate.by ? (mate.thin ? OUT.thin : OUT.slips) : OUT.apart, d1 = Math.hypot(pos.x - o.x, pos.z - o.z), d0 = Math.hypot(x0 - o.x, z0 - o.z); if (d1 >= least || d1 >= d0 - 1e-6) continue;
       // (round them: along the circle that far about them, the way the step already leans; someone walking straight at them, to a side of their own)
@@ -103,11 +103,14 @@ export function makeWays({ walls, land }) {
       let got = walls.move(pos, ax, az, r, doorsOpen); ducks(pos, x0, y0, z0, ax, az, r, doorsOpen);
       // (on the lab's own floor, walking on: round a chair, or off the jamb and in at a door, as before there was a land outside)
       if (onFloor && ax === x - x0 && az === z - z0) { roundIt(pos, x0, y0, z0, ax, az, r, doorsOpen); got = Math.max(got, Math.hypot(pos.x - x0, pos.z - z0)); }
-      if (mayStand(outsideOf(L, walls, y0), x0, z0, pos.x, pos.z)) { kindly(pos, x0, y0, z0, r, doorsOpen); return Math.min(got, Math.hypot(pos.x - x0, pos.z - z0)); }
+      if (may(L, y0, x0, z0, pos.x, pos.z)) { kindly(pos, x0, y0, z0, r, doorsOpen); return Math.min(got, Math.hypot(pos.x - x0, pos.z - z0)); }
       pos.set(x0, y0, z0);
     }
     return 0;
   };
+  // (from the lab's own floor to the lab's own floor it is for the walls to say what is too high to step onto (pi-nebula/src/walls.js BODY.stepUp), as it was in the yard: the pipes and the cables that lie across the machine
+  // room are walked over. Asked as a bank is, a rise of 10 cm in one step was too steep, and nobody ever got round to the radio desk. Up from the ground onto a floor, and on the ground, it is the land's rule)
+  const may = (L, y, x0, z0, x, z) => (indoors(x0, z0) && indoors(x, z)) || mayStand(outsideOf(L, walls, y), x0, z0, x, z);
   // (indoors the lab's floor is what is stood on, not the land under it)
   const outsideOf = (L, w, y) => ({ waterDepthAt: L.waterDepthAt, heightAt: (x, z) => w.floorAt(x, z, y + 0.6, 1.6) ?? L.heightAt(x, z), ground: L.heightAt });
   // (walls and doors by themselves: the view weighs trunks and people its own way, behind.js)
@@ -128,7 +131,7 @@ export function makeWays({ walls, land }) {
     for (let i = 1; i <= n; i++) {
       const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, up = W.deck?.over(x, z); if (up != null && Math.abs(up - (f ?? 0)) < 0.9) { f = up; px = x; pz = z; continue; } const g = walls.floorAt(x, z, (f ?? 0) + 0.7, 1.6);
       if (g == null || !walls.free(x, g, z)) return false; f = g;
-      if (L) { if (L.waterDepthAt(x, z) > OUT.waist * 0.8 || !mayStand(outsideOf(L, walls, g), px, pz, x, z)) return false; if (shapes.some((s) => inside(s, x, z, BODY)[0] > OUT.brush || (s.low && !s.id && rooted(s, x, z) > Math.max(OUT.brush, rooted(s, ax, az))))) return false; }
+      if (L) { if (L.waterDepthAt(x, z) > OUT.waist * 0.8 || !may(L, g, px, pz, x, z)) return false; if (shapes.some((s) => inside(s, x, z, BODY)[0] > OUT.brush || (s.low && !s.id && rooted(s, x, z) > Math.max(OUT.brush, rooted(s, ax, az))))) return false; }
       px = x; pz = z;
     }
     return true;
