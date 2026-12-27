@@ -19,7 +19,7 @@ export function makeBeastPack(G, S) {
   function of(id) { let p = packs.get(id); if (p) return p; const at = new THREE.Vector3(), box = packOf(T.note(id).load, can(id) || LOAD.least); packs.set(id, p = { guest: true, box, reach: LOAD.near, flash: 0, name: () => name(id), changed() { const L = listOf(box); T.note(id, { load: L.length ? L : null }); }, b: { id: 'beast' + id, built: true, data: {}, get x() { return side(id, at).x; }, get z() { return at.z; }, to(x, y, z, out = new THREE.Vector3()) { side(id, out).y += y; return out; } } }); return p; }
   const nearIt = (id) => { const m = T.of(id); if (!m || m.x == null) return false; const b = of(id).b; return Math.hypot(b.x - me.pos.x, b.z - me.pos.z) < LOAD.near - 0.2; };          // (from farther off the board would shut again at once)
   const open = () => { const c = C(); return !!c && c.up && !!c.at?.guest; };
-  function show(id) { if (!C() || !can(id)) return false; if (S.page?.open) S.page.show(false); C().guest(of(id)); return true; }
+  function show(id) { if (!C() || !can(id)) return false; if (S.herd?.open) S.herd.show(false); C().guest(of(id)); return true; }
   function shut() { if (open()) C().shut(); }
 
   // ── on its back ── two packs, or logs: made in code, in the maker's saddle's own colours; as full as they are
