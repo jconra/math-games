@@ -26,7 +26,8 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => 
 // where the palm is held: metres to your right of the middle of you, the least and the most height it goes to for a low or a high mouth, your arm (wrist from shoulder, never quite straight), wrist
 // to palm, how high your shoulder is, how you lean, seconds till it is out
 export const ARM = { side: 0.35, high: [0.98, 1.2], arm: 0.53, palm: 0.085, shoulder: 1.4, lean: 0.17, out: 0.8 };
-const WHY = { full: 'It is full', afraid: 'It is afraid', asleep: 'It is asleep', thirsty: 'It is thirsty', water: 'It is in the water', busy: 'It is busy' };
+// (afraid: and what helps. Whoever ran up to a small one five minutes long was only ever told that it was afraid)
+const WHY = { full: 'It is full', afraid: 'It is afraid. Walk slowly', asleep: 'It is asleep', thirsty: 'It is thirsty', water: 'It is in the water', busy: 'It is busy' };
 // (why it has not come though nothing of that is so)
 export const notNow = (doing = '') => (/graz|eat|leaves/.test(doing) ? 'It is busy eating' : /drink/.test(doing) ? 'It is drinking' : 'It does not want any just now');
 
@@ -63,7 +64,7 @@ export async function make(G) {
   const seen = (id, t) => { const m = over(id); if (!m) return null; const B = new THREE.Vector3(t.x, floor(t.x, t.z) + 1.3, t.z); for (const k of [0, 0.25, 0.5, 0.75, 1, 1.25]) { const p = m.clone().lerp(B, k); V.copy(p).project(camera); if (V.z < 1 && Math.abs(V.x) < 0.72 && Math.abs(V.y) < 0.85) return p; } return m; };
   function sign(t, Q) {
     Q.at = seen(t.beast, t) || V.set(t.x, floor(t.x, t.z) + 1.4, t.z).clone(); Q.aside = 30;
-    if (t.kind === 'why') { Q.text = WHY[t.o.why]; Q.dull = true; return Q; }
+    if (t.kind === 'why') { Q.text = WHY[t.o.why].replace('. ', '\n'); Q.dull = true; return Q; }
     if (t.kind === 'yours') { Q.text = T.of(t.beast)?.order === 'follow' ? 'Stay' : 'Come'; return Q; }
     // (once it has eaten from you, how many more handfuls it wants before it trusts you)
     const meat = t.o.eats === 'meat', what = meat ? S.hunter.name(S.hunter.food(t.o.meal)?.id) : 'berries', left = handfulsLeft(t.o.trust, t.o.needs), more = t.o.trust > 0 ? '\n' + (meat ? moreMeals(left) : moreWord(left)) : ''; if (gather.math) Q.text = 'Offer ' + what + more; else if (input.touch) { Q.key = 'Hold'; Q.text = 'Offer ' + what + more; } else Q.text = 'Hold to offer ' + what + more; return Q;

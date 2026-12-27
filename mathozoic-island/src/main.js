@@ -202,7 +202,8 @@ function moveDoor() {
 }
 const eyes = () => view.turnTo(!view.own);
 $('eyes').onclick = () => input.press('KeyV'); $('bag').onclick = () => input.press('KeyI');
-input.onPick((p) => { const [x, y] = spotAt(p.x, p.y, canvas); if (gather.over?.(x, y)) return; /* (the row of your weapons is there: weapons.js) */ if (carry.pressed(x, y, p.touch) || gather.pressed(x, y, p.touch)) return; if (signs.hit(camera, x, y, W, H, p.touch ? 26 : 6)) input.press('KeyE'); });
+// (a slow finger too, and one that shakes a little: "Wind it" pressed for a second did nothing at all. It was the same button all the while)
+const tapped = (p) => { const [x, y] = spotAt(p.x, p.y, canvas); if (gather.over?.(x, y)) return; /* (the row of your weapons is there: weapons.js) */ if (carry.pressed(x, y, p.touch) || gather.pressed(x, y, p.touch)) return; if (signs.hit(camera, x, y, W, H, p.touch ? 26 : 6)) input.press('KeyE'); }; input.onPick(tapped); input.onSlow?.(tapped);
 document.addEventListener('visibilitychange', () => { rests(); if (document.hidden) saver?.now(); }); addEventListener('pagehide', () => saver.now());
 // THE SAVE (save.js): by itself, from the moment you are out. After ?new the word goes out of the address, or the page opened again would begin again
 const plain = () => ({ ...(BACK || {}), inv: carry.pack(), hand: craft?.put.hand || carry.hand, left: carry.left, vital: { ...carry.vital }, at: { x: me.pos.x, y: me.pos.y, z: me.pos.z, heading: me.heading, yaw: view.yaw, own: (view.own && !taken?.lends) || !!craft?.put.own, ...(systems?.of.canoe?.ashore || {}) /* (out in the canoe: on the nearest bank, where it lies then) */ }, place: LANDED.n, day: carry.needs.day, hour: isle.hour, math: gather.math, door: door.open, lying: [...carry.ground.plain(), ...gather.lying()], begun: gather.begun(), scare: scare(), world: isle.saved ? isle.saved() : (HERE && BACK.world) || null });

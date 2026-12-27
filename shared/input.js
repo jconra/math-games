@@ -19,6 +19,7 @@
 //                   registered target under the pointer ({ object, data, point, distance }) or null. Take them with
 //                   I.pick.shift(); only the last 8 are kept
 //     I.onPick(fn)  fn(pick) as each click lands, as well as the queue; returns a function that stops it
+//     I.onSlow(fn)  fn({ x, y, touch, time }) for a finger that stayed too long, or shook too much, for a tap: nothing in the world is picked by it, but a button that lay under it all the while may well take it (a small child presses slowly)
 //     I.addTarget(object, data)  something a click can pick (a steer, a bandit): its meshes are tested exactly, and a
 //                   click just beside it still counts (its outline on screen, padded a few pixels: more for a finger).
 //                   Returns a function that takes it away again; I.removeTarget(object) does too
@@ -41,6 +42,7 @@ const MOVE_KEYS = {
 };
 const DRAG_PX = 6;            // a press that moves less than this is a click, not a drag (pixels)
 const TAP_MS = 450;           // ... and a touch held longer than this isn't a tap
+const SHAKE_PX = 22;          // a finger that goes no farther than this has not been anywhere (I.onSlow)
 const STICK_R = 56;           // the thumb stick's reach in pixels; past 92% of it is "run"
 const STICK_SIDE = 0.42;      // the left part of the screen (a fraction of its width) where a thumb makes a stick
 const PAD_MOUSE = 10, PAD_TOUCH = 26;   // how far beside a target's outline a click still picks it (pixels)
@@ -53,7 +55,7 @@ export function makeInput(canvas, { camera = null, stick: stickLook = null } = {
   const look = { dx: 0, dy: 0 };
   let zoom = 0;
   const targets = new Map();              // object -> data
-  const listeners = new Set();
+  const listeners = new Set(), slow = new Set();
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   const I = {
     // (touch is also true from the start on a phone or tablet, so its buttons and words show before the first touch)
@@ -152,7 +154,9 @@ export function makeInput(canvas, { camera = null, stick: stickLook = null } = {
     if (![...ptrs.values()].some((q) => q.mode === 'look' && q.moved > DRAG_PX)) I.dragging = false;
     // a click: pressed and let go without dragging (a tap: quickly, too); the left mouse button only
     const quick = !p.touch || performance.now() - p.t0 < TAP_MS;
-    if (enabled && e.type === 'pointerup' && p.moved <= DRAG_PX && quick && !p.pinch && (p.touch || p.button === 0)) addPick(e.clientX, e.clientY, p.touch);
+    if (!enabled || e.type !== 'pointerup' || p.pinch) return;
+    if (p.moved <= DRAG_PX && quick && (p.touch || p.button === 0)) addPick(e.clientX, e.clientY, p.touch);
+    else if (p.touch && p.moved <= SHAKE_PX) for (const fn of slow) { try { fn({ x: p.x0, y: p.y0, touch: true, time: performance.now() }); } catch (err) { console.error(err); } }
   }
   function onWheel(e) {
     if (!enabled) return; e.preventDefault();
@@ -169,6 +173,7 @@ export function makeInput(canvas, { camera = null, stick: stickLook = null } = {
   I.addTarget = (object, data = object) => { targets.set(object, data); return () => targets.delete(object); };
   I.removeTarget = (object) => targets.delete(object);
   I.onPick = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
+  I.onSlow = (fn) => { slow.add(fn); return () => slow.delete(fn); };
   const _box = new THREE.Box3(), _v = new THREE.Vector3(), _c = new THREE.Vector3();
   I.pickAt = (x, y, touch = false) => {
     const cam = I.camera; if (!cam || !targets.size) return null;
@@ -227,7 +232,7 @@ export function makeInput(canvas, { camera = null, stick: stickLook = null } = {
     canvas.removeEventListener('pointerup', onUp); canvas.removeEventListener('pointercancel', onUp);
     canvas.removeEventListener('lostpointercapture', onUp); canvas.removeEventListener('wheel', onWheel);
     canvas.removeEventListener('contextmenu', noMenu);
-    if (stick.el) stick.el.remove(); targets.clear(); listeners.clear();
+    if (stick.el) stick.el.remove(); targets.clear(); listeners.clear(); slow.clear();
   };
   return I;
 }

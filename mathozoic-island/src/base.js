@@ -27,8 +27,11 @@ export async function makeBase(o) {
   const frame = () => (o.unseen?.() ? Promise.resolve() : nextFrame());          // (a part at a time only while somebody looks on: behind the slide of a saved game what you built waits for this)
   const { scene, camera, renderer, canvas, input, carry, gather, signs, sounds, view, me, partner, name, isle, lab, may, indoors, player, saved = () => {}, aside = () => false, had = null, given = null, look = null } = o;
   const plans = makePlans({ fence: isle.fence, lab: { x: lab.x, z: lab.z, r: lab.r, door: [lab.x + lab.out[0] * 17, lab.z + lab.out[1] * 17] }, near: () => [me.pos.x, me.pos.z], saved: had });
-  const above = makeAbove({ scene, camera, isle: () => isle, look: look || RULES.plan.look, lab, home: () => [me.pos.x, me.pos.z] }), hud = new THREE.Scene(), have = (id) => handy(id, (q) => count(carry.inv, q)); let W = 0, H = 0, on = false, want = 0, fold = 0, tool = null, hot = null, need = plans.need(), secret = new Set(), blocked = '', touched = false;
+  const above = makeAbove({ scene, camera, isle: () => isle, look: look || RULES.plan.look, lab, home: () => [me.pos.x, me.pos.z] }), hud = new THREE.Scene(); let W = 0, H = 0, on = false, want = 0, fold = 0, tool = null, hot = null, need = plans.need(), secret = new Set(), blocked = '', touched = false;
   const heard = (n, at) => sounds.play(n, at ? { at } : {});
+  // WHAT THERE IS FOR IT: what you carry, and what lies in the crates that count for a piece still to build (as build.js takes it; stations.js hands the crates over: B.stores). Twenty logs lay in the crate beside the fence and the page said "45 more logs to gather"
+  let stores = null, lie = [], lieAt = -9; const crates = () => { if (!stores?.crates) return lie; const now = performance.now(); if (now - lieAt > 500) { lieAt = now; const P = plans.all().filter((p) => !p.off && (!p.built || p.to)), k = Math.ceil(P.length / 30) || 1, L = new Set(); for (let i = 0; i < P.length; i += k) for (const c of stores.crates([(P[i].a[0] + P[i].b[0]) / 2, (P[i].a[1] + P[i].b[1]) / 2])) L.add(c); lie = [...L]; } return lie; };
+  const have = (id) => handy(id, (q) => crates().reduce((n, c) => n + count(c.box, q), count(carry.inv, q)));
   // (how far the child has got: step.js)
   const grade = () => { try { return stepOf(player); } catch (_) { return 0; } };
 
@@ -56,7 +59,7 @@ export async function makeBase(o) {
       const did = plans.click(p, { touch }); if (did === 'ring') heard('ring closes'); else if (did === 'post') heard('post marked'); if (did) saved();
     },
     press(id) { if (id.startsWith('tier:')) { tool = hot = null; plans.choose(id.slice(5)); saved(); } else if (id === 'gate' || id === 'down' || id === 'better' || tools.some((q) => q.id === id)) { tool = tool === id ? null : id; hot = null; plans.point(null); } else { tool = hot = null; if (id === 'undo') plans.undo(); else if (id === 'clear') plans.clear(); saved(); } },
-    light() { need = plans.need(); secret = gather.math ? hides(plans.runs, grade(), have('wood')) : new Set(); if (on) mark(); return plans.light(SHADE, hot); },
+    light() { need = plans.need(); lieAt = -9; secret = gather.math ? hides(plans.runs, grade(), have('wood')) : new Set(); if (on) mark(); return plans.light(SHADE, hot); },
     // THE PANEL'S OWN LIST: rows of [name, need, have, short], buttons of [id, word, 'off' | 'on' | '']. What the fence is made of comes first; whoever adds something of their own puts it in here
     face() {
       const left = need.left.of, ids = Object.keys(left), stands = need.built.pieces > 0, each = eachOf(plans.made), rows = []; if (stands) rows.push(['Built', metres(need.built.length), null]); rows.push(['Each 2 m', each.n, null]);
@@ -170,7 +173,7 @@ export async function makeBase(o) {
       signs.prompt.panel.show(false); signs.prompt.panel.update(dt);
       carry.map?.M.update(dt, camera, view.yaw + Math.PI, false, renderer.getPixelRatio()); if (folding > 0 && (folding -= dt) > 0) carry.own.update(dt, camera); carry.beam.update(dt, camera); sounds.update(camera); return true;
     },
-    hang(o) { hung = o; }, draw(R) { if (!plan.panel.group.visible && !pages().some((P) => P.group.visible)) return; const auto = R.autoClear; R.autoClear = false; R.clearDepth(); R.render(hud, carry.hudCam); R.autoClear = auto; },
+    hang(o) { hung = o; }, set stores(s) { stores = build.stores = s; lieAt = -9; }, draw(R) { if (!plan.panel.group.visible && !pages().some((P) => P.group.visible)) return; const auto = R.autoClear; R.autoClear = false; R.clearDepth(); R.render(hud, carry.hudCam); R.autoClear = auto; },
     // (made ready where nobody sees it: its programs, and the first of each drawing)
     async warm() { fit(true); let i = 0; for (const P of [plan.panel, you.label, ...tags.map((T) => T.P)]) { P.draw(); renderer.initTexture(P.tex); if (P === plan.panel || ++i % 3 === 0) await frame(); } while (!above.warm(true)) await frame(); for (const T of tags) T.P.group.visible = true; const seen = [plan.panel.group, ...tags.map((T) => T.P.group)]; try { await renderer.compileAsync(above.group, camera, scene); await renderer.compileAsync(hud, carry.hudCam); } catch (_) { /* made at its first use */ } if (!B.up) above.warm(false); for (const g of seen) if (!B.up) g.visible = false; },
   };

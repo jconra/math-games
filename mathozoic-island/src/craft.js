@@ -168,7 +168,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
     if (left && idle()) { left = false; if (was && !carry.hand && count(pack, was)) carry.hold(was); }
     if ((looked -= dt) <= 0) { looked = 0.25; if (way === 'B' && (K.up || goal) && !K.hands.given && danger()) { shut(); carry.word('An animal is near', 2.4); }
       // (all of it in the pack for the first time: the key that makes something of it, where the pack's own key is told)
-      const n = nextUp(), all = n && !carry.beam.busy ? n : ''; if (all !== said && !(all && (carry.telling || carry.open))) { said = all; if (all && idle() && !carry.open && (all === 'axe' || !heardOf.has(all))) { heardOf.add(all); last = all; told = true; carry.tell(input.touch ? 'Tap the bag, then Make' : 'Press C to make ' + AN(nameOf(all))); } } }
+      const n = nextUp(), all = n && !carry.beam.busy ? n : ''; if (all !== said && !(all && (carry.telling || carry.open || (way === 'B' && danger()) /* (nor while C would only say that an animal is near) */))) { said = all; if (all && idle() && !carry.open && (all === 'axe' || !heardOf.has(all))) { heardOf.add(all); last = all; told = true; carry.tell(input.touch ? 'Tap the bag, then Make' : 'Press C to make ' + AN(nameOf(all))); } } }
     // (the leaves over the work make way for the eyes, as they do over what you put down)
     clearK = clamp(clearK + (K.hands.P && K.hands.P.want ? dt / 0.6 : -dt / 0.5)); const F = isle.plants?.flora; if (clearK > 0 && F?.setLies) { if (K.hands.P) work.set(...((q) => [q[0], me.pos.y + 0.25, q[1]])(at(me.pos.x, me.pos.z, me.heading, [-0.1, 0.25]))); F.setLies(work.x - camera.position.x, work.y - camera.position.y, work.z - camera.position.z, 1.15 * ease(clearK)); }
     hologram(dt);
