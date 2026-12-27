@@ -466,6 +466,7 @@ export async function loadCrew({ dir = CREW_DIR, people = PEOPLE_DIR, smoothHair
         const C0 = lib.calm || CALM; let cl = calmStand(clips, g.scene, { ...C0, ...((C0[body]) || {}), ...(E0.calm || {}) }, moves, rig);      // (calm: the outfit's own, crew.json: AT EASE)
         await turn();
         cl = relaxFingers(cl, g.scene, rig, moves, has('fingers') ? lib.fingers : FINGERS);
+        if (E0.hands === 'rest') cl = restingHands(cl, g.scene, rig, moves);      // (THE HAND AT REST: an outfit's own, crew.json)
         await turn();
         cl = seatedArms(cl, g.scene, hg ? hg.scene : null, rig, moves, has('seat') ? lib.seat : SEAT, has('drive') ? lib.drive : DRIVE, AL);
         await turn();
@@ -947,6 +948,37 @@ function relaxFingers(clips, scene, rig, moves, F = FINGERS) {
     const out = src.clone(); out.tracks = tracks; out.userData = { ...(src.userData || {}), fingers: true };
     return out;
   });
+}
+// THE HAND AT REST (2026-12-27): the hands of these clips have their fingers fanned out, the tips 4 cm apart where the knuckles are 2.5, like a shop window dummy's, and seen from behind one's own
+// shoulder that hand is in the picture all the time. An outfit that says `hands: 'rest'` (crew.json) has its own in the clips named here: the fingers side by side, their tips `apart` of the
+// knuckles' distance, each a little more bent than the one before it (degrees at the knuckle, the middle joint, the last), the thumb lying forward beside the first finger; running, a loose half
+// fist. All of it from the hand as built (its bones and which side the thumb is on), so any hand part takes it. What holds, reaches or pushes sets its own fingers after the clip, as before
+export const REST_HAND = {
+  still: { clips: /^(Stand_Listen|Walk)$/, apart: 0.6, bend: { Index: [8, 10, 5], Middle: [9, 13, 6], Ring: [11, 16, 8], Pinky: [13, 18, 9] }, thumb: { along: 0.85, side: 0.012, palm: 0.013, bend: 6 } },
+  run: { clips: /^Run/, apart: 0.76, bend: { Index: [54, 74, 34], Middle: [58, 78, 36], Ring: [62, 80, 37], Pinky: [64, 80, 38] }, thumb: { along: 1, side: 0.004, palm: 0.018, bend: 16 } },
+};
+function restingHands(clips, scene, rig, moves, R = REST_HAND) {
+  const bare = bareBones(scene); if (!bare) return clips; const { B, holder } = bare, V3 = () => new THREE.Vector3(), Q4 = () => new THREE.Quaternion(), rad = THREE.MathUtils.degToRad;
+  if (moves) for (const [n, v] of Object.entries(moves)) if (B[n]) B[n].position.add(v);
+  if (rig && rig.hand) for (const [b, v] of Object.entries(rig.dstRest || {})) { const X = B[clean(b)]; if (X && HAND_BONE.test(b)) X.position.fromArray(v); }
+  holder.updateMatrixWorld(true); const W = (n) => B[n].getWorldPosition(V3()), WQ = (n) => B[n].getWorldQuaternion(Q4()), about = (ax, a) => Q4().setFromAxisAngle(ax, a);
+  const hand = (H) => { const out = {};
+    for (const s of ['L', 'R']) {
+      const F = ['Index', 'Middle', 'Ring', 'Pinky']; if (F.some((f) => [1, 2, 3, 4].some((k) => !B[f + k + s])) || !B['Thumb3' + s]) continue;
+      // (along the hand, across it toward the first finger, out of the palm: the side the thumb is on)
+      const kn = F.map((f) => W(f + '2' + s)), y = W('Middle4' + s).sub(kn[1]).normalize(), a = kn[0].clone().sub(kn[3]); a.addScaledVector(y, -a.dot(y)).normalize(); const p = a.clone().cross(y).normalize(), mid = kn.reduce((q, v) => q.add(v), V3()).multiplyScalar(0.25); if (p.dot(W('Thumb3' + s).sub(mid)) < 0) p.negate();
+      const at = kn.map((v) => v.clone().sub(kn[1]).dot(a)), gap = (at[0] - at[3]) / 3 * H.apart, want = [gap, 0, -gap, -gap * 1.95], bone2 = {}, turned = {};
+      F.forEach((f, i) => {
+        const tip = W(f + '4' + s), L = tip.distanceTo(kn[i]) + 0.02, d = tip.clone().sub(kn[i]); d.addScaledVector(p, -d.dot(p)).normalize(); const t = y.clone().addScaledVector(a, Math.max(-0.5, Math.min(0.5, (want[i] - at[i]) / L))).normalize();
+        const fan = about(p, Math.atan2(d.clone().cross(t).dot(p), d.dot(t))), ax = t.clone().cross(p).normalize(); let parent = WQ(f + '1' + s), sum = 0, pos = kn[i].clone();
+        [2, 3, 4].forEach((k, j) => { const n = f + k + s; sum += H.bend[f][j]; const w = about(ax, rad(sum)).multiply(fan).multiply(WQ(n)); out[n] = parent.clone().invert().multiply(w); if (i === 0) turned[k] = pos.clone(); if (k < 4) pos.add(W(f + (k + 1) + s).sub(W(n)).applyQuaternion(about(ax, rad(sum)).multiply(fan))); parent = w; }); bone2[f] = ax;
+      });
+      // (the thumb turned at its root, at most 50 degrees, so that its tip lies beside the first finger, a little on the palm's side; its two other joints bent a little)
+      const T1 = 'Thumb1' + s, T2 = 'Thumb2' + s, T3 = 'Thumb3' + s, root = W(T1), end = W(T3).add(W(T3).sub(W(T2)).normalize().multiplyScalar(0.024)), goal = turned[2].clone().lerp(turned[3], H.thumb.along).addScaledVector(a, H.thumb.side).addScaledVector(p, H.thumb.palm), q = Q4().setFromUnitVectors(end.clone().sub(root).normalize(), goal.clone().sub(root).normalize()), ang = 2 * Math.acos(Math.min(1, Math.abs(q.w))); if (ang > rad(50)) q.slerp(Q4(), 1 - rad(50) / ang);
+      const tx = W(T3).sub(W(T2)).normalize().applyQuaternion(q), ta = tx.clone().cross(a.clone().negate().add(p).normalize()).normalize(); let parent = B[T1].parent.getWorldQuaternion(Q4()); [T1, T2, T3].forEach((n, i) => { const w = about(ta, rad(H.thumb.bend * i)).multiply(q).multiply(WQ(n)); out[n] = parent.clone().invert().multiply(w); parent = w; });
+    }
+    return out; };
+  return clips.map((c) => { const H = Object.values(R).find((h) => h.clips.test(c.name)); if (!H) return c; const Q = hand(H), out = c.clone(); out.tracks = c.tracks.filter((t) => !(t.name.endsWith('.quaternion') && Q[t.name.split('.')[0]])); for (const [n, q] of Object.entries(Q)) out.tracks.push(new THREE.QuaternionKeyframeTrack(n + '.quaternion', [0, c.duration], [...q.toArray(), ...q.toArray()])); out.userData = { ...(c.userData || {}), hands: true }; return out; });
 }
 // THE HANDS ON THE THIGHS, SITTING; ON A WHEEL, DRIVING (2026-11-17; the game's maker, of the sitting and driving
 // clips: "The sitting ones are really bad because the hands just go right through the thighs", "The driving all need to
@@ -2565,6 +2597,7 @@ function setColours(mats, { job, uniform, skin, hair, eyes, freckles } = {}) {
 //                     on than TUCK_CLEAR, and none moves outward. Long hair is drawn in down to the jaw line and less
 //                     below it (not at all 4 cm under it), so tails and long ends keep hanging as made.
 //   behind            true: short hair goes BEHIND THE EARS (below)
+//   temple            [[d, el], [d, el]]: in front of the ear the hair ends on this slant (d: degrees before the ear, el: elevation from the skull's middle), tapering to a point at the ear
 //   fringe            degrees a loose card in front may hang below the edge of the hair under it (none: as made)
 //   tuckRamp          metres over which the tuck comes in, down to tuckStart (2 cm unless given: a round shape wants more)
 //   tuckStart         metres below the hair's top where the tuck is full; above that it fades out over 2 cm (0: full
@@ -2607,7 +2640,7 @@ export function fitFor(f, head, hl, hug0 = HUG_DEFAULT) {
     scale: (o.scale == null ? 1 : +o.scale) * (d.scale == null ? 1 : +d.scale),
     dims: [0, 1, 2].map((i) => v3(H.dims, i, 1) * v3(o.dims, i, 1) * v3(d.dims, i, 1)),
     turn: ang('turn'), tilt: ang('tilt'), lean: ang('lean'),
-    tuck: placed ? 0 : Math.min(TUCK_MAX, Math.max(0, (+o.tuck || 0) + (+d.tuck || 0))), tuckStart: Math.max(0, (+o.tuckStart || 0) + (+d.tuckStart || 0)), tuckRamp: +o.tuckRamp || +d.tuckRamp || TUCK_RAMP, behind: !!(o.behind || d.behind), fringe: o.fringe ?? d.fringe ?? null,
+    tuck: placed ? 0 : Math.min(TUCK_MAX, Math.max(0, (+o.tuck || 0) + (+d.tuck || 0))), tuckStart: Math.max(0, (+o.tuckStart || 0) + (+d.tuckStart || 0)), tuckRamp: +o.tuckRamp || +d.tuckRamp || TUCK_RAMP, behind: !!(o.behind || d.behind), fringe: o.fringe ?? d.fringe ?? null, temple: o.temple || d.temple || null,
     hug: placed ? 0 : Math.min(HUG_MAX, Math.max(0, (o.hug == null ? hug0 : +o.hug || 0) + (+d.hug || 0))),
     hugGap: Math.max(0, (o.hugGap == null ? HUG_GAP : +o.hugGap || 0) + (+d.hugGap || 0)), placed, resolved: true,
     // (the head's own share, apart: applyFit fades it out below the jaw, as the tuck fades)
@@ -2883,6 +2916,12 @@ function* applyFit(dst, src, M, fit, field, hug) {
     for (let i = 0; i < n; i++) if (uvS.getY(i) > 0.76) { const [a, e] = at(i), k = Math.floor((a + 180) / 5) % 72; E[k] = Math.min(E[k], e); } const E2 = E.map((_, k) => { let q = 0, c = 0; for (let j = -1; j <= 1; j++) { const v = E[(k + j + 72) % 72]; if (v < 99) { q += v; c++; } } return c ? q / c : -99; });
     for (let i = 0; i < n; i++) { if (uvS.getY(i) > 0.76) continue; const [a, e, r] = at(i); if (Math.abs(a) > 62) continue; const least = E2[Math.floor((a + 180) / 5) % 72] - fit.fringe; if (e >= least) continue; const dir = (el) => [Math.cos(el / DEG) * Math.sin(a / DEG), Math.sin(el / DEG), Math.cos(el / DEG) * Math.cos(a / DEG)], o1 = dir(e), o2 = dir(least), S1 = reach(field.S, ...o1, 1, true), S2 = reach(field.S, ...o2, 1, true); const rr = S1 > 0 && S2 > 0 ? S2 + Math.max(0.0015, r - S1) : r; for (let k = 0; k < 3; k++) F[i * 3 + k] = SKULL[k] + o2[k] * rr; }
   }
+  // THE TEMPLE (2026-12-27; the game's maker, of such an edge: "it looks really choppy"): in front of the ear a harvested hair was cut off level, a square step with a torn edge. Whatever hangs under the slant is drawn up to it
+  if (fit.temple && field && hug && hug.ears) { const [[d0, e0], [d1, e1]] = fit.temple; for (let i = 0; i < n; i++) {
+    const x = F[i * 3] - SKULL[0], y = F[i * 3 + 1] - SKULL[1], z = F[i * 3 + 2] - SKULL[2], r = Math.hypot(x, y, z); if (r < 1e-4) continue; const E = hug.ears[x >= 0 ? 'L' : 'R']; if (!E || !E.tab || !E.tab.length) continue; const a = Math.atan2(x, z) * DEG, d = E.tab[0][0] - Math.abs(a); if (d < d1 || d > d0 + 20) continue;
+    const e = Math.asin(Math.max(-1, Math.min(1, y / r))) * DEG, least = e1 + (e0 - e1) * (d - d1) / (d0 - d1); if (e >= least) continue; const dir = (el) => [Math.cos(el / DEG) * Math.sin(a / DEG), Math.sin(el / DEG), Math.cos(el / DEG) * Math.cos(a / DEG)], o1 = dir(e), o2 = dir(least), S1 = reach(field.S, ...o1, 1, true), S2 = reach(field.S, ...o2, 1, true); if (!(S1 > 0 && S2 > 0)) continue;
+    // (toward the brow, where the hair's own edge lies higher, what is drawn up would be a thread by itself on the skin: there it goes under the skin)
+    const rr = d > (d0 + d1) / 2 ? S2 - 0.003 : S2 + Math.max(0.0015, Math.min(0.008, r - S1)); for (let k = 0; k < 3; k++) F[i * 3 + k] = SKULL[k] + o2[k] * rr; stats.tucked++; } }
   // BEHIND THE EARS (2026-12-27): everything above keeps the hair clear of the whole head, its ears with it, so hair cut short stood out over each ear like a helmet's flap. A hair whose fit
   // says `behind` is drawn in to the skull over the ears and a little round them, most of what it stands off the skin (EAR_IN): the ear comes out through it, as a short cut's does
   if (fit.behind && field && hug && hug.ears) for (let i = 0; i < n; i++) {
