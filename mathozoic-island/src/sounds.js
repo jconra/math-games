@@ -71,6 +71,8 @@ export const SOUNDS = {
   'armour on': { patch: 'DINO — ARMOUR ON', ...wild(3, 20) }, 'armour off': { patch: 'DINO — ARMOUR OFF', ...wild(3, 20) }, 'armour steps': { patch: 'DINO — ARMOUR STEPS', ...wild(3, 18) }, 'blow on bone': { patch: 'DINO — BLOW ON BONE', ...wild(5, 50) },
   // sleeping darts (weapons.js), and the hunter they put to sleep: it lies down (its weight at 0.32 s), and one breath of its sleep (2 s: asked for each time its head begins to rise)
   'bow dart': { patch: 'DINO — DART FROM BOW', ...wild(4, 50) }, 'rifle dart': { patch: 'DINO — DART FROM RIFLE', ...wild(5, 80) }, 'dart lands': { patch: 'DINO — DART GOES IN', ...wild(5, 60) }, 'big one lies down': { patch: 'DINO — BIG BODY DOWN', ...wild(9, 90) }, 'breath asleep': { patch: 'DINO — BREATH ASLEEP', ...wild(4, 32) },
+  // the sonic turret's head going round (turret.js; values: { speed }), standing still to aim; and the rope ladder at a tall animal's side (mount.js: down in 0.35 s, up in 0.5)
+  'turret turns': { patch: 'DINO — TURRET TURNS', ...going(4, 45) }, 'turret aims': { patch: 'DINO — TURRET AIMS', ...wild(5, 60) }, 'ladder down': { patch: 'DINO — ROPE LADDER DOWN', ...wild(4, 30) }, 'ladder up': { patch: 'DINO — ROPE LADDER UP', ...wild(4, 30) },
   day: { patch: 'DINO — AIR DAY', g: 1, echo: 0 }, night: { patch: 'DINO — AIR NIGHT', g: 1, echo: 0 },
 };
 // WHAT YOUR PARTNER CAN SAY (S.say): the line bank the game's maker approved and the thirty after it, recorded in both voices, by what they are for (a name's own words, and when it was meant; empty: the words
