@@ -7,7 +7,7 @@ export const DEFENCE = {
   // ---- the campfire ---- (an hour of the island is 75 seconds: the two logs it is built with burn from nine in the evening to nine in the morning)
   fire: {
     log: 6, most: 24, laid: 12, low: 6,                                   // hours a log burns; the most that will go on; what it begins with; from when on it asks for wood first
-    light: { reach: 10, power: 34, colour: [1, 0.46, 0.14], up: 0.62 },    // how far its light falls (metres), how bright, its colour, how high over the ground it is
+    light: { reach: 10, power: 34, colour: [1, 0.46, 0.14], up: 0.9 },    // how far its light falls (metres), how bright, its colour, how high over the ground it is
     keeps: 7,                                                              // hunters do not come nearer than so many metres
     roast: { secs: 5, times: 2, berries: 5 },                             // something on a stick over it: so long, and it feeds so many times as much; berries go on so many at once
     sits: { from: 18.6, to: 23.5, near: 9, seat: 1.45 },                    // your partner sits down at it between these hours while you are so near; how far from its middle
