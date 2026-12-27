@@ -146,6 +146,9 @@ let go and the blows done stay done.
   first three landing places) has no sign
 - **What is still lying when the page is shut** is there as logs or stones by the stump when it is opened again: the island keeps the stump, not
   the trunk
+- **Your partner's lines** are recordings, by a short name (`sounds.js` `LINES`): `say('look out', { at })` plays one from their mouth, never over
+  another, and answers null when it cannot. They are fetched two at a time once you are out, danger's first. What goes on (rain, a wheel, a fire) is
+  kept with `keep(id, name, { at, k, values })` every frame and goes when nobody asks for it any more; a crank and a wheel take a `speed`
 - **Sounds** are the Sound Lab's, each on the frame its action shows (`sounds.js` `SOUNDS`, its table's own distances): the crack is cut as the
   tree lands, the ring's as the key is let go
 
