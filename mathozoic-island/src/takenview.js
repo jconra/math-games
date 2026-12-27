@@ -1,5 +1,5 @@
 // THE SCARY START, as it is seen and heard: the Tyrannosaurus before the door with the head researcher hung up in its front teeth by the back of his coat (taken.js: when, where, which way it goes, how he swings).
-//   const K = await makeTakenView({ THREE, isle, lib, sounds, camera, door, day, say, dress })      made under the white, as you land
+//   const K = await makeTakenView({ THREE, renderer, scene, isle, lib, sounds, camera, door, day, say, dress })      made under the white, as you land
 //      door: { x, y, z, heading }: the middle of the doorway, its floor, the way out of it; day(): how light it is out, 0..1; say(line): your partner says one of theirs; dress(c): the room's light put on a person as on the others
 //   K.frames(dt, look, move)      before the view moves: through your own eyes as the door opens, for the doorway would hide it from behind you, and round to it; yours from your first look round, and from behind you again a few steps on
 //   K.step(dt, { door, you, eye })      once a frame, after the view has moved (it shakes the picture a little as its feet come down)      K.done: it is over, and everything of it let go
@@ -25,7 +25,7 @@ import { TAKEN, makeTaken, whereStands, wayOff, along, makeSwing, limbs, hardAt 
 const BITE = { in: 0.01, up: 0.07, out: 0.16, drop: 0.3 }, COAT = { hold: 0.08, tent: 0.14, yoke: 0.32, share: 0.2 }, SHAKE = { far: 60, much: 0.035 };
 const ease = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
 
-export async function makeTakenView({ THREE, isle, lib, sounds, camera, view, door, wait = 0, day = () => 1, say = () => null, dress = () => {}, drops = false }) {
+export async function makeTakenView({ THREE, renderer, scene, isle, lib, sounds, camera, view, door, wait = 0, day = () => 1, say = () => null, dress = () => {}, drops = false }) {
   await isle.loaded; const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), L = isle.L, ground = (x, z) => isle.heightAt(x, z), planted = isle.plants.planted, group = new THREE.Group(); group.name = 'taken';
   const at = whereStands({ L, ground, planted, door }), way = wayOff({ L, ground, planted, door, from: at });
   const other = drops ? await import('./takendrop.js?v=1') : null, lets = other && other.dropAt({ planted, way, along, nose: 5.9 }); let own = null;          // (the other way it could end, for looking at)
@@ -39,7 +39,10 @@ export async function makeTakenView({ THREE, isle, lib, sounds, camera, view, do
   moves.bed = { hips: V(0, 1, 0), feet: [V(), V()], pole: V(), ahead: V(), legs: 1, flat: 0, point: 0.35, hands: [V(), V()], elbows: [V(), V()], fingers: [V(), V()], palms: [V(), V()], arms: 1 };
   const T = makeTaken(), Q = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), a = V(), b = V(), tip = V(), teeth = V(), face = V(), hang = V(), left = V(), up = V(), ahead = V(), hips = V(0, 1, 0), DOWN = V(0, -1, 0); let eyeAt = null, amp = 0, since = 9, wet = 0, unsaid = -1, hidden = 0;
   const K = { group, B, c, at, way, T, X, swing, coat, frames, open: 0, done: false, quiet: true, tip, teeth, get shake() { return amp * Math.exp(-since * 7) * SHAKE.much; }, step, dispose };
-  isle.group.add(group); pose(0, null); pose(0.02, null);
+  group.visible = false; isle.group.add(group); pose(0, null); pose(0.02, null);
+  // (its pictures and its programs sent to the graphics card while the power is out, a few at a time, and only then in anyone's sight: else the first look at it stands still for a second or two)
+  { const maps = new Set(), turn = () => new Promise((r) => setTimeout(r, 30)); group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k in m) if (m[k] && m[k].isTexture && m[k].image && !m[k].isRenderTargetTexture) maps.add(m[k]); }); for (const t of maps) { renderer.initTexture(t); await turn(); }
+    try { await renderer.compileAsync(group, camera, scene); } catch (e) { console.warn('the scary start: not made ready ahead', e); } for (const p of [...renderer.info.programs]) p.getUniforms(); group.visible = true; }
   // (the animals about it have seen it long before you do: they run now, while the power is out, and the door opens on an empty clearing, with their heads up further off)
   const scared = new Set(), scare = (from, r) => { for (const q of isle.near(from.x, from.z, r).animals) if (!q.young && !scared.has(q.id) && scared.size < 40) { scared.add(q.id); isle.scareOff(q.id, { x: from.x, z: from.z }, '', TAKEN.herd.secs); } }; let soon = 0.4;
 

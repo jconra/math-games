@@ -165,7 +165,7 @@ let quietAt = -1; function quietly(v) { v = Math.min(1, Math.round(v * 20) / 20 
 // THE SCARY START (taken.js: when, where; takenview.js): on Scary, as a new game's door opens for the first time, somebody was left outside. Never from a save. ?at=out&scare=scary&boss=1 shows it
 let taken = null; const headIn = new THREE.Vector3(); function leftOutside() {
   if (!happens({ scare: scare(), fresh: NEW, asked: TRY && Q.has('boss') })) return; const d = places.door.at;
-  import('./takenview.js?v=1').then((m) => m.makeTakenView({ THREE, isle, lib: crew, sounds, camera, view, wait: TRY && !Q.has('hold') && Q.get('at') === 'out' ? 6 : 0, door: { x: d.x, y: d.y, z: d.z, heading: LANDED.heading }, day: () => dayLevel, say: (n) => sounds.say(n, { at: voice }), dress: (c) => shine(c, roomLight), drops: Q.get('boss') === '2' })).then((k) => { taken = k; if (!pushed) isle.pause(document.hidden); }).catch((e) => console.error('the scary start: ', e));
+  import('./takenview.js?v=1').then((m) => m.makeTakenView({ THREE, renderer, scene, isle, lib: crew, sounds, camera, view, wait: TRY && !Q.has('hold') && Q.get('at') === 'out' ? 6 : 0, door: { x: d.x, y: d.y, z: d.z, heading: LANDED.heading }, day: () => dayLevel, say: (n) => sounds.say(n, { at: voice }), dress: (c) => shine(c, roomLight), drops: Q.get('boss') === '2' })).then((k) => { taken = k; if (!pushed) isle.pause(document.hidden); }).catch((e) => console.error('the scary start: ', e));
 }
 // ── 5. what you can do ──
 let offered = null; const doorAt = places.door.at.clone(), doorSign = new THREE.Vector3();
@@ -190,7 +190,7 @@ input.onPick((p) => { const r = canvas.getBoundingClientRect(); if (carry.presse
 document.addEventListener('visibilitychange', () => { if (pushed) isle.pause(document.hidden || (covered && STAGE.on)); if (document.hidden) saver?.now(); }); addEventListener('pagehide', () => saver.now());
 // THE SAVE (save.js): by itself, from the moment you are out. After ?new the word goes out of the address, or the page opened again would begin again
 const plain = () => ({ ...(BACK || {}), inv: carry.pack(), hand: craft?.put.hand || carry.hand, vital: { ...carry.vital }, at: { x: me.pos.x, y: me.pos.y, z: me.pos.z, heading: me.heading, yaw: view.yaw, own: view.own || !!craft?.put.own }, place: LANDED.n, day: carry.needs.day, hour: isle.hour, math: gather.math, door: door.open, lying: [...carry.ground.plain(), ...gather.lying()], begun: gather.begun(), scare: scare(), world: isle.saved ? isle.saved() : (HERE && BACK.world) || null });
-saver = makeSaver({ times: RULES.save, say: (kept) => carry.word(kept ? 'Saved' : 'This browser does not save'), save: () => { const kept = SAVE.write(plain()); if (kept && Q.has('new')) { const u = new URL(location.href); u.searchParams.delete('new'); history.replaceState(null, '', u); Q.delete('new'); } return kept; } });
+saver = makeSaver({ times: RULES.save, say: (kept) => { if (!(kept && taken?.quiet)) carry.word(kept ? 'Saved' : 'This browser does not save'); }, save: () => { const kept = SAVE.write(plain()); if (kept && Q.has('new')) { const u = new URL(location.href); u.searchParams.delete('new'); history.replaceState(null, '', u); Q.delete('new'); } return kept; } });
 // (the keys, said quietly till you have walked a little; nothing is said of them again)
 let walked = 0, deep = 0, helps = ''; const TOO_DEEP = 'Too deep to wade';
 // (the same quiet line where the water stops you: while you still try, and a moment after)

@@ -150,7 +150,7 @@ export function makeSounds({ you = 'man', log = false, loud = 1 } = {}) {
     keep(id, name, { at = null, k = 1, values = null } = {}) { let q = kept.get(id); if (!q) kept.set(id, (q = { v: null })); q.t = performance.now(); if (!q.v && k > 0.001 && S.heard) q.v = start(SOUNDS[name], nameOf(SOUNDS[name]), { at, k, values, held: true }); if (q.v) { q.v.k = k; if (at) q.v.at = at; const now = (q.v.now ||= { ...(values || {}) }); for (const id in values || {}) if (Math.abs(values[id] - now[id]) > 0.004 || now[id] == null) { now[id] = values[id]; q.v.h?.setValue?.(id, now[id]); } } return q.v; },
     say(name, { at = null, k = 1 } = {}) {
       if (!LINE_NAMES.includes(name)) { if (!missing.has(name)) { missing.add(name); console.error('sounds: no such line: ' + name); } return null; } const patch = linePatch(name, partner); if (!S.heard || !has(patch) || talking()) return null;
-      const P = E.PATCH_PRESETS[patch], b = E.clipBuffer(E.clipsOf(P)[0]); if (!b) { const i = queue.indexOf(name); if (i >= 0) queue.splice(i, 1); if (outside) E.loadPatchClips(ctx, P); else queue.unshift(name); return null; }
+      const P = E.PATCH_PRESETS[patch], b = E.clipBuffer(E.clipsOf(P)[0]); if (!b) { const i = queue.indexOf(name); if (i >= 0) queue.splice(i, 1); E.loadPatchClips(ctx, P); return null; }          // (asked for from inside the door too: the scary start)
       const v = start(spoken, patch, { at, k }); if (!v) return null; speaking = { name, secs: b.duration, v }; return { name, secs: b.duration };
     },
     get saying() { return speaking ? speaking.name : null; }, get LINES() { return LINES; },
