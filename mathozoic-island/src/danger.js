@@ -14,6 +14,7 @@ import { makeKnock } from './knock.js?v=1';
 import { makeCot, loadDanger } from './cot.js?v=1';
 import { makeLeft } from './leftpack.js?v=1';
 import { makeBigOne } from './bigone.js?v=1';
+import { PACK } from './quality.js?v=11';
 import { makeHunted } from './hunted.js?v=1';
 import { makeHurtPose } from './hurtpose.js?v=1';
 
@@ -44,7 +45,7 @@ export async function make(G) {
     const n = tonight(), key = n.day + n.kind; if (n.soon && lastNight !== key) { lastNight = key; tell({ what: 'night', ...n }); }
     if (n.soon && !called && n.kind !== 'quiet') {
       // (never the first night before there is a fence: then they only call and watch)
-      if (n.kind === 'raptors') M.call({ kind: 'raptor', n: n.n, bold: fenced() || n.day > 1 }); else { const other = big.id && dice(n.day) < C.nights.storm.other; M.call({ kind: 'tyrant', n: 1, bold: true, id: big.id && !other ? big.id : 0, not: other ? big.id : 0 }); }
+      if (n.kind === 'raptors') M.call({ kind: 'raptor', n: Math.min(n.n, PACK.value), bold: fenced() || n.day > 1 }); else { const other = big.id && dice(n.day) < C.nights.storm.other; M.call({ kind: 'tyrant', n: 1, bold: true, id: big.id && !other ? big.id : 0, not: other ? big.id : 0 }); }
       called = { day: n.day, kind: n.kind, at: n.h }; G.saved(); tell({ what: 'comes', ...n });
     } else if (called && (!n.soon || called.day !== n.day)) { M.dismiss(); tell({ what: 'goes', ...called }); called = null; G.saved(); }
   }
