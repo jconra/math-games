@@ -77,14 +77,17 @@ export function makeLookout(D) {
   };
   G.gather.more.push(more);
 
-  // ── your partner keeps watch ── on a night when something hunts, or while the tower's alarm goes, if you are on the ground near by
+  // ── your partner keeps watch ── on a night when something hunts, or while the tower's alarm goes, if you are on the ground near by; and whenever they are told to (told: jobs.js `watch`), wherever you are
   let ask = 0; const hunted = () => { const N = G.of.danger?.night; return (N?.on && N.kind !== 'quiet') || (isle.hunters?.(G.lab.x, G.lab.z, 60) || []).length > 0; };
-  function mate(dt) {
-    const R = on.get(partner); if (R) R.asked = 0; const far = Math.hypot(me.pos.x - G.lab.x, me.pos.z - G.lab.z) > 45; if (!R) {
-      if ((ask -= dt) > 0 && !watch) return null; ask = 1; if (!hunted() || far || G.of.danger?.mate?.down) { watch = null; return null; } const b = S.all('lookout').find((q) => !q.up && on.get(me)?.b !== q); if (!b) { watch = null; return null; } watch = b; const to = spot(b), d = Math.hypot(to[0] - partner.pos.x, to[1] - partner.pos.z); watchT += dt; if (d > 60 || watchT > 40) { watch = null; watchT = 0; ask = 30; return null; } if (d > 0.25) return { to, v: Math.min(3.2, 0.6 + d), face: null, look: null }; watchT = 0; if (Math.abs(wrap(face(b) - partner.heading)) > 0.25) return { to: null, v: 0, face: face(b), look: null }; begin(partner, b, 1); sounds.say?.('ill keep watch', { at: () => G.people.headOf(partner, V3(0, 0, 0)) }); return { to: null, v: 0, face: face(b), look: null };
+  const moves = (R, dt) => { const wait = R.dir < 0 && Math.abs(wrap(face(R.b) - partner.heading)) > 0.4; if (wait) { place(R); return { to: null, v: 0, face: face(R.b), look: null }; } if (!goes(R, dt)) { watch = null; ask = 6; return null; } return { to: null, v: 0, face: face(R.b), look: null }; };
+  // (wanted elsewhere while they are up there: down its ladder first; null: they are on the ground)
+  function down(dt) { const R = on.get(partner); if (!R) return null; R.asked = 0; if (R.dir >= 0) { if (!R.dir) R.k = 1; R.dir = -1; } return moves(R, dt); }
+  function mate(dt, told = false) {
+    const R = on.get(partner); if (R) R.asked = 0; const far = !told && Math.hypot(me.pos.x - G.lab.x, me.pos.z - G.lab.z) > 45, hunts = told || hunted(); if (!R) {
+      if ((ask -= dt) > 0 && !watch) return null; ask = 1; if (!hunts || far || G.of.danger?.mate?.down) { watch = null; return null; } const b = S.all('lookout').find((q) => !q.up && on.get(me)?.b !== q); if (!b) { watch = null; return null; } watch = b; const to = spot(b), d = Math.hypot(to[0] - partner.pos.x, to[1] - partner.pos.z); watchT += dt; if ((d > 60 || watchT > 40) && !told) { watch = null; watchT = 0; ask = 30; return null; } if (d > 0.25) return { to, v: Math.min(3.2, 0.6 + d), face: null, look: null }; watchT = 0; if (Math.abs(wrap(face(b) - partner.heading)) > 0.25) return { to: null, v: 0, face: face(b), look: null }; begin(partner, b, 1); if (!told) sounds.say?.('ill keep watch', { at: () => G.people.headOf(partner, V3(0, 0, 0)) }); return { to: null, v: 0, face: face(b), look: null };
     }
-    if (!S.recs.has(R.b.id)) { leave(R); return null; } if (R.dir === 0 && (far || !hunted())) { R.calm = (R.calm || 0) + dt; if (far || R.calm > 12) { R.dir = -1; R.k = 1; } } else R.calm = 0;
-    if (R.dir) { const wait = R.dir < 0 && Math.abs(wrap(face(R.b) - partner.heading)) > 0.4; if (wait) { place(R); return { to: null, v: 0, face: face(R.b), look: null }; } if (!goes(R, dt)) { watch = null; ask = 6; return null; } return { to: null, v: 0, face: face(R.b), look: null }; }
+    if (!S.recs.has(R.b.id)) { leave(R); return null; } if (R.dir === 0 && (far || !hunts)) { R.calm = (R.calm || 0) + dt; if (far || R.calm > 12) { R.dir = -1; R.k = 1; } } else R.calm = 0;
+    if (R.dir) return moves(R, dt);
     // (up there: at the rail, looking where something moves, or out all round)
     place(R); pose(R, dt); const L = isle.hunters?.(R.P.pos.x, R.P.pos.z, 60) || [], q = L[0]; R.turn = (R.turn || 0) - dt; if (q) R.face = Math.atan2(q.x - partner.pos.x, q.z - partner.pos.z); else if (R.turn <= 0) { R.turn = 5 + Math.random() * 5; R.face = Math.atan2(partner.pos.x - G.lab.x, partner.pos.z - G.lab.z) + (Math.random() - 0.5) * 2.4; }
     return { to: null, v: 0, face: R.face, look: q ? V3(q.x, isle.heightAt(q.x, q.z) + 0.8, q.z) : null };
@@ -92,5 +95,5 @@ export function makeLookout(D) {
   let watch = null, watchT = 0;
   S.kind('lookout', { tall: H + K.rail + 0.15, model, gone(b) { for (const R of [...on.values()]) if (R.b === b) leave(R); }, empty: (b) => ([...on.values()].some((R) => R.b === b) ? 'Somebody is up there' : {}), legs: () => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [i * HW, j * HD]) });
   // (called away while they are up there: down the ladder first)
-  return { step(dt) { const R = on.get(partner); if (R && (R.asked = (R.asked || 0) + dt) > 0.6) { if (R.dir >= 0) { R.dir = -1; R.k = Math.min(R.k, 1); } goes(R, dt); } }, mate, high: (P) => { const R = on.get(P); return R ? R.y - isle.heightAt(P.pos.x, P.pos.z) : 0; }, up: (P) => on.get(P)?.b || null, on, begin };
+  return { step(dt) { const R = on.get(partner); if (R && (R.asked = (R.asked || 0) + dt) > 0.6) { if (R.dir >= 0) { R.dir = -1; R.k = Math.min(R.k, 1); } goes(R, dt); } }, mate, down, watch: (dt) => mate(dt, true), cannot() { watch = null; ask = 30; }, high: (P) => { const R = on.get(P); return R ? R.y - isle.heightAt(P.pos.x, P.pos.z) : 0; }, up: (P) => on.get(P)?.b || null, on, begin };
 }

@@ -14,7 +14,7 @@
 // Plain sums, tested with no page: rowOf(shapes, lamp), past(row, dx, dy, dz), glowAt(lamp, x, y, z). No three.js import: installLamps is handed it.
 import { BUILT, on as onDial } from './dials.js?v=6';
 
-export const LAMP = { most: 6, rays: 512, bias: 0.3, edge: 0.12, near: 0.06, again: 2.5, comes: 0.5, far: 130, high: 200 };
+export const LAMP = { most: 6, rays: 512, bias: 0.3, edge: 0.12, near: 0.06, again: 2.5, comes: 0.5, far: 130, high: 200, full: 4 };
 const TAU = Math.PI * 2, f = (v) => (Number.isInteger(v) ? v + '.0' : String(v)), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 // what every shader reads: [how many, 0, 0, 0], and for each: [x, y, z, reach], [r, g, b, soft], [way x, y, z, cos of the half angle (-2: all round)]
 export const LAMPS = { all: new Float32Array(4 * (1 + 3 * LAMP.most)), walls: null };
@@ -47,7 +47,8 @@ vec3 lampLight(vec3 p, vec3 n, float soft) {
     float e = q / (A.w * A.w), w = 1.0 - e * e, face = -dot(n, l), k = c * w * w / (q + ${f(LAMP.near)} * A.w * A.w) * mix(max(face, 0.0), 0.3 + 0.7 * abs(face), soft); if (k * max(B.r, B.g) < 0.002) continue;
     sum += B.rgb * k * lampClear(i, d);
   }
-  return sum;
+  // (close to a lamp it does not burn out to white, as an eye would not see it so: what is dim stays as it is)
+  float m = max(sum.r, max(sum.g, sum.b)) / ${f(LAMP.full)}; return sum / sqrt(1.0 + m * m);
 }
 #endif`;
 
