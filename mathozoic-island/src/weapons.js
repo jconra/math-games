@@ -44,6 +44,8 @@ export async function make(G) {
 
   // ---- what you have ----
   const row = () => toolsIn(carry.inv, 8).filter(Boolean);
+  // (thrown: out of the pack and the hand, on the very frame the arm is down)
+  function away() { T.threw = false; if (W) W.gone = true; spend('spear'); if (!count(carry.inv, 'spear')) carry.hold(null); }
   function pick(id) { if (!id) return; const to = id === carry.hand ? null : id; if (W && W.k > 0) { held = false; thumb = null; wantHand = to; W.way = null; return; } carry.hold(to); if (to) sounds.play('to hand', { at: me.c.bones.WristR.getWorldPosition(new THREE.Vector3()) }); G.saved(); }
   function shots() { const w = weapon(); return !w ? 0 : w.ammo ? count(carry.inv, w.ammo) : w.charge ? charge : 1; }
   const countOf = (w) => { if (!w || !(w.ammo || w.charge)) return ''; const n = shots(), s = w.ammo === 'arrow' ? 'arrow' : w.ammo ? 'cartridge' : 'shot'; return n + ' ' + s + (n === 1 ? '' : 's'); };
@@ -143,7 +145,7 @@ export async function make(G) {
       // (walked slowly any way, the eyes on it: the legs forward or back, whichever turns the back least)
       let go = move.mag > 0.12 && !stabbing && !(W.act?.id === 'spear') && !mine(), clip = 'Stand_Listen', speed = 1; W.walks = go && W.k > 0.3; let to = T.yaw + ({ bow: -0.62, spear: -0.5, thrust: -0.42, rifle: -0.4, gauss: -0.36 }[W.cur] ?? 0) * ease(W.k * 1.3);
       if (go) { const s = Math.sin(out.yaw), c = Math.cos(out.yaw), dx = s * move.y - c * move.x, dz = c * move.y + s * move.x, l = Math.hypot(dx, dz) || 1, v = AIM.walk * Math.min(1, move.mag * 1.2), dir = Math.atan2(dx, dz), off2 = wrap(dir - T.yaw), back = off2 > 0.85 || off2 < -2.2; walls.move(a, dx / l * v * dt, dz / l * v * dt); to = back ? dir + Math.PI : dir; clip = 'Walk'; speed = (back ? -1 : 1) * clamp(v / me.c.stride.Walk, 0.5, 1.4); }
-      me.heading = wrap(me.heading + wrap(to - me.heading) * (1 - Math.exp(-dt * (go ? 9 : 7)))); W.step(dt); return { ...out, move: NONE, run: false, yaw: me.heading, clip, clipSpeed: speed, face: null };
+      me.heading = wrap(me.heading + wrap(to - me.heading) * (1 - Math.exp(-dt * (go ? 9 : 7)))); W.step(dt); if (T.threw && !W.act && W.k <= 0) away(); return { ...out, move: NONE, run: false, yaw: me.heading, clip, clipSpeed: speed, face: null };
     },
     update() {},
   };
@@ -161,7 +163,7 @@ export async function make(G) {
     // the number keys: the best of each kind of tool you have, and the row of them for a moment
     keys() { if (gather.ask.isOpen || carry.open || !carry.S.on || G.craft?.up) return; const L2 = row(); for (let i = 1; i <= 8; i++) if (input.tap('Digit' + i) | input.tap('Numpad' + i)) { pick(L2[i - 1]); showRow(); } },
     step(dt) {
-      const el = canvas, r = el.clientWidth || innerWidth; sizes = { W: r, H: el.clientHeight || innerHeight }; if (T.threw && W && !W.act && W.k <= 0) { T.threw = false; spend('spear'); if (!count(carry.inv, 'spear')) carry.hold(null); }
+      const el = canvas, r = el.clientWidth || innerWidth; sizes = { W: r, H: el.clientHeight || innerHeight }; if (T.threw && W && !W.act && W.k <= 0) away();
       if (wantHand !== undefined && (!W || W.k <= 0)) { const to = wantHand; wantHand = undefined; carry.hold(to); if (to) sounds.play('to hand', { at: hand() }); G.saved(); showRow(); }
       if (T.back > 0 && (T.back -= dt) <= 0 && !carry.hand && count(carry.inv, 'spear')) carry.hold('spear');
       // (weapon in hand for the first times: how it is aimed, said once under the bar)

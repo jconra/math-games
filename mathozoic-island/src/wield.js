@@ -30,7 +30,7 @@ const BRACE = 0.262, TIP = 0.503;          // (the bow as he made it: its string
 
 export function makeWield(grip, { ground = () => 0, on = () => {} } = {}) {
   const c = grip.c, B = grip.B, A = { yaw: 0, pitch: 0 }, W = { k: 0, way: null, cur: null, draw: 0, act: null, t: 0, walks: false, on, last: {}, lit: 0, arrow: null, kick: 0, nocked: 0, spent: false }; let was = null, plant = null, dt0 = 0.016;
-  const own = c.person.update; c.person.update = (dt) => { dt0 = dt; own(dt); if (W.k > 0) body(dt); }; const carried = grip.after.bind(grip); grip.after = (dt, moving) => { carried(dt, moving); if (W.k > 0 && W.cur === 'ballista') held2(); else if (W.k > 0 && grip.id) hands(dt); else rest(); };
+  const own = c.person.update; c.person.update = (dt) => { dt0 = dt; own(dt); if (W.k > 0) body(dt); }; const carried = grip.after.bind(grip); grip.after = (dt, moving) => { carried(dt, moving); if (W.k > 0 && W.cur === 'ballista') held2(); else if (W.k > 0 && grip.id) hands(dt); else rest(); if (W.gone && grip.meshes.spear) grip.meshes.spear.visible = false; };
   const at = (n, v = V3()) => B[n].getWorldPosition(v), keep = (n) => B[n] && grip.keep(B[n]);
   const spin = (b, q) => { b.parent.getWorldQuaternion(_p); b.quaternion.premultiply(_p).premultiply(q).premultiply(_p.invert()); b.updateWorldMatrix(false, true); }, about = (b, ax, a) => { if (b && Math.abs(a) > 1e-6) spin(b, _q.setFromAxisAngle(ax, a)); };
   const aim = (b, from, to) => spin(b, _q.setFromUnitVectors(from.clone().normalize(), to.clone().normalize())), face = (b, q) => { b.parent.getWorldQuaternion(_p); b.quaternion.copy(_p.invert().multiply(q)); b.updateWorldMatrix(false, true); };
@@ -40,6 +40,7 @@ export function makeWield(grip, { ground = () => 0, on = () => {} } = {}) {
 
   // ── the clock ── before the person is updated (weapons.js): what is wanted, what is under way
   W.step = (dt) => {
+    if (W.gone) { if (grip.id !== 'spear' || grip.g <= 0.03) W.gone = false; else if (grip.want === 'spear') grip.g = Math.max(0, grip.g - dt * 2 / 0.3); }   // (thrown: the empty hand opens, and only then does the next one grow in it)
     if (W.way && W.k <= 0) { W.cur = W.way; W.act = null; W.draw = 0; W.nocked = 0; W.spent = false; W.lit = 0; plant = null; }
     if (W.cur && W.way && W.way !== W.cur && !W.act) { W.cur = W.way; } if (!W.cur) return; const S = st(), up = !!W.way || !!W.act; W.k = clamp(W.k + (up ? dt / S.up : -dt / S.down)); if (W.k <= 0) { W.cur = null; W.act = null; plant = null; return; }
     if (W.act) { const a = W.act, t0 = a.t; a.t += dt; const past = (q) => t0 < q && a.t >= q;
@@ -58,7 +59,7 @@ export function makeWield(grip, { ground = () => 0, on = () => {} } = {}) {
   // (how far into the stab: 0 drawn back, 1 at its longest; and its little draw before it)
   const stab = () => { const a = W.act; if (!a || a.id !== 'thrust') return 0; const t = a.t, T = TIMES.thrust; return t < 0 ? -0.25 * ease((t + 0.16) / 0.16) : t < T.reach ? mix(-0.25, 1, Math.pow(t / T.reach, 1.6)) : t < T.reach + T.stay ? 1 : 1 - ease((t - T.reach - T.stay) / T.back); };
   // (the throw: 0 cocked, 1 let go, on past it to 1.6 as the arm follows through)
-  const toss = () => { const a = W.act; if (!a || a.id !== 'spear') return 0; const T = TIMES.spear; return a.t < T.throw ? Math.pow(a.t / T.throw, 1.7) : 1 + 0.6 * ease((a.t - T.throw) / (T.over - T.throw)); };
+  const toss = () => { const a = W.act; if (!a || a.id !== 'spear') return W.spent && W.cur === 'spear' ? 1.6 : 0; /* (thrown: the arm comes down from where the throw left it) */ const T = TIMES.spear; return a.t < T.throw ? Math.pow(a.t / T.throw, 1.7) : 1 + 0.6 * ease((a.t - T.throw) / (T.over - T.throw)); };
   const kick = () => { const a = W.act; if (!a) return 0; const t = a.id === 'rifle' ? a.t : a.id === 'gauss' ? a.t - TIMES.gauss.hum : -1, T = a.id === 'rifle' ? TIMES.rifle.kick : TIMES.gauss.kick; return t < 0 || t > T ? 0 : t < 0.035 ? t / 0.035 : 1 - ease((t - 0.035) / (T - 0.035)); };
 
   // ── the body ── turned side-on, the head along the aim, the feet planted
