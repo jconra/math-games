@@ -4,7 +4,7 @@
 //                                         buttons() -> [[act, words, off, key], ...], those under the slots; the x has the act 'shut'
 //   H.P (the panel: regions { id: 'you:0' | 'crate:3', slot, key } or { act }), H.layout(), H.click(region), H.update(dt, camera), H.say(words, seconds)
 import * as THREE from 'three';
-import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=9';
+import { Panel, PAGES, makeCone } from '../../labs/holo-ui/holo.js?v=9';
 import { drawFrame, drawSlot, drawButton, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, fitted } from '../../labs/holo-ui/type.js?v=3';
 import { drawStore } from '../../labs/holo-ui/inventory.js?v=17';
@@ -48,6 +48,7 @@ export function makeCratePage(A, buttons) {
     if (m.n) { const j = to.slots.findIndex((s) => s && s.id === m.id), other = mine ? 'crate:' : 'you:', v = P.views.get(r.id); if (v && !P.views.has(other + j) && !m.left) { P.views.delete(r.id); P.views.set(other + j, v); v.hot = false; } else if (v) { const f = new ItemView(m.id, { order: P.order + 2 }); f.size = v.size; f.group.position.copy(v.group.position); P.group.add(f.group); flying.push({ v: f, key: other + j, t: 0, from: v.group.position.clone() }); } }
     if (m.left) say(m.n ? 'Only ' + m.n + ' of ' + n0 + ' fit' : mine ? (A.boxName ? 'It can carry no more' : 'The crate is full') : 'Too heavy to carry more'); P.hot = null; P.dirty = true; A.changed();
   }
+  PAGES.set('crate', () => P.want > 0);
   return { P, layout, click, say, get open() { return P.want > 0; }, get shape() { return Z; }, show(on) { if (on) { fresh = !P.group.visible; note = ''; noteT = 0; } P.show(on); P.dirty = true; },
     update(dt, camera) {
       if (noteT > 0 && (noteT -= dt) <= 0) { note = ''; P.dirty = true; }

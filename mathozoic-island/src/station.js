@@ -7,7 +7,7 @@
 //     done lies there until taken: b.data.q [[recipe, how many are still to come], ...], b.data.out { id: n }, b.data.t seconds into the one under way         uses  units of power while it works
 //     spot    where the thing is while it is made, in the building's own metres
 import * as THREE from 'three';
-import { Panel, HU, makeCone } from '../../labs/holo-ui/holo.js?v=9';
+import { Panel, HU, PAGES, makeCone } from '../../labs/holo-ui/holo.js?v=9';
 import { spotOf as overAt } from '../../labs/holo-ui/unit.js?v=1';
 import { drawFrame, drawButton, drawSlot, outline, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, wrap as lines } from '../../labs/holo-ui/type.js?v=3';
@@ -158,6 +158,7 @@ export function makeStation(S) {
   for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(k, (e) => { if (e.pointerId === finger) finger = null; if (!drag || e.pointerId !== drag.id) return; e.stopImmediatePropagation(); const d = drag; drag = null; if (k !== 'pointerup' || !up || !d.r) return; const [x, y] = spotOf(e), h = on(x, y, 6), a = d.r.act; if (!h || !h.r || h.r.id !== d.r.id) return; if (a === 'shut') shut(); else if (a.startsWith('make:')) choose(+a.slice(5)); else if (a === 'go') { if (gather.math) go(); } else if (a === 'dial' && d.moved < 8) turn(h.m[0] < midX - 20 ? -1 : h.m[0] > midX + 20 ? 1 : 0); }, true);
   canvas.addEventListener('wheel', (e) => { if (!up || J) return; e.preventDefault(); e.stopImmediatePropagation(); turn(e.deltaY < 0 ? 1 : -1); }, { capture: true, passive: false });
 
+  PAGES.set('station', () => (up ? [P.group.position.x, P.group.position.y, P.w / 2 * P.group.scale.x, P.h / 2 * P.group.scale.y] : null));
   const A = {
     P, get over() { return over_; }, set over(v) { over_ = !!v; }, open, shut, stop, above(dt) { cone.group.visible = false; P.update(dt); }, before, keys, step, take, makes: (q) => rowsFor(q.K.makes), get up() { return up; }, get on() { return up || !!J; }, get open_() { return up; }, get job() { return J; }, get n() { return n; }, get row() { return r(); }, get at() { return J ? J.b : up ? b : null; }, go, turn, choose,
     draw(R3) { if (!P.group.visible) return; const auto = R3.autoClear; R3.autoClear = false; R3.clearDepth(); R3.render(hud, carry.hudCam); R3.autoClear = auto; },

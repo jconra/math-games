@@ -20,6 +20,7 @@ import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { ITEMS, bestTool, swingsFor } from '../../labs/holo-ui/logic.js?v=9';
 import { spotOf } from '../../labs/holo-ui/unit.js?v=1';
+import { PAGES } from '../../labs/holo-ui/holo.js?v=9';
 import { makeAsk } from '../../labs/holo-ui/ask.js?v=11';
 import { besideOf, quicken, CUT, WAYS } from '../../labs/holo-ui/swing.js?v=3';
 import { piecesOf } from '../../labs/dino/boulders.js?v=8';
@@ -241,6 +242,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     }
   }
   // where a panel of light in the world lies on the screen: [x, y, half its width, half its height], pixels from the middle, y up; null: nowhere
+  PAGES.set('question', () => (ask.isOpen ? hungAt(ask.card) : null));
   function hungAt(P) { if (!P.group.visible) return null; const v = P.group.getWorldPosition(E).applyMatrix4(camera.matrixWorldInverse); if (v.z > -0.2) return null; const k = sizes.H / (2 * -v.z * Math.tan(camera.fov * Math.PI / 360)), s = P.group.scale.x * k; return [v.x * k, v.y * k, P.w / 2 * s, P.h / 2 * s]; }
   // what you have put down is seen among the ferns: the leaves between it and the eye make way, as they do for you (labs/dino/kinds.js setLies); one heap at a time, the nearest
   const lie = { p: null, k: 0 };

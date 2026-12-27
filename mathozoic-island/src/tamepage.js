@@ -4,7 +4,7 @@
 //   const P = makeAnimalsPage(G, { S, order, acts })    P.open  P.show(on)  P.busy  P.keys()  P.step(dt)  P.draw(renderer)    acts: [(id) => null or { text, act, dull }], more it can be told
 import { pounds } from '../../labs/dino/feedsum.js?v=2';
 import * as THREE from 'three';
-import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=9';
+import { Panel, PAGES, makeCone } from '../../labs/holo-ui/holo.js?v=9';
 import { spotOf } from '../../labs/holo-ui/unit.js?v=1';
 import { drawFrame, drawTab, drawButton, INK, glow } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
@@ -94,6 +94,7 @@ export function makeAnimalsPage(G, { S, order, acts = [] }) {
   function layout() { const t = A.W < 700 && A.H > A.W, Z = A.low || null, [w, h] = Z ? [Z.w, Z.h] : t ? TALL : WIDE; tall = t; low = Z; if (P.w !== w || P.h !== h) { P.size(w, h, Z?.lift || 0); P.dirty = true; } }
 
   // ── up and away ──
+  PAGES.set('tamepage', () => open);
   function show(on, { id = 0, name = false } = {}) { if (on === open) return; open = on; carry.page = on; naming = on && name; from = 0; /* (name: straight to its name: a baby just hatched, eggs.js) */ if (on) { if (id) chosen = id; if (carry.own.open) carry.show(false); layout(); read(); pickFigure(); fresh = !root.visible; root.visible = true; } else finish(false); sounds.play(on ? 'inventory opens' : 'inventory shuts'); P.show(on); P.dirty = true; }
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), F3 = new THREE.Vector3(), W3 = new THREE.Vector3(), at3 = new THREE.Vector3(); let last = null;
   function find(x, y, pad = 0) { ndc.set(x / A.W * 2 - 1, 1 - y / A.H * 2); ray.setFromCamera(ndc, camera); const m = P.meet(ray); if (!m) return null; return { r: P.at(m.x, m.y, pad), on: m.x > 0 && m.y > 0 && m.x < P.w && m.y < P.h }; }

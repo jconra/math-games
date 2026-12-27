@@ -148,6 +148,10 @@ const IN = new THREE.Vector3(), RT = new THREE.Vector3(), soft = (k) => { k = Ma
 // what a page has in its screen's own corners (the small map, a thumb's buttons): [how many pixels wide, from how far down the screen (0 to 1)], or null. A sign that hangs as low as that stands beside it, not under it
 // top: what lies across the middle of its top just now (the storage bar): [half as wide, how far down it comes, pixels], or null. A sign that would be under it hangs below it.   tall: how many pixels high the screen is
 export const EDGE = { left: null, right: null, top: null, tall: 0 };
+// THE PAGES THAT ARE UP: each says so itself, asked whenever it matters: who -> () => its box [x, y, half as wide, half as high] in points from the screen's middle, y up; true: all of the screen; or nothing: it is not up. What only
+// says where somebody is (over.js) is not read through a page
+export const PAGES = new Map();
+export function covered(x, y, wide = 0, high = 0) { for (const f of PAGES.values()) { const b = f(); if (b === true || (b && Math.abs(x - b[0]) < wide + b[2] && Math.abs(y - b[1]) < high + b[3])) return true; } return false; }
 export function keepIn(P, camera, s) {
   IN.copy(P.group.position).applyMatrix4(camera.matrixWorldInverse); if (IN.z > -0.3) return; const hh = -IN.z * Math.tan(camera.fov * Math.PI / 360), hw = hh * camera.aspect, px = EDGE.tall ? 2 * hh / EDGE.tall : s, wide = P.w / 2 * s, high = P.h / 2 * s, T = EDGE.top;
   const air = (e, low) => (e ? 12 * s + (e[0] * px - 4 * s) * soft((low - e[1] + 0.08) / 0.08) : 12 * s), seenAcross = Math.abs(IN.x) < Math.max(hw * 1.15, hw + wide), seenUp = IN.y < Math.max(hh * 1.15, hh + high);

@@ -7,7 +7,7 @@
 //     ('' for the name alone); close: the words whatever the distance; up: metres higher up the screen (to clear another sign);
 //     bob: metres it drifts just now; words: false for the tick alone      M.named(name): somebody else, or called something else, from now on
 import * as THREE from 'three';
-import { Panel, LIGHT, keepIn } from './holo.js?v=9';
+import { Panel, LIGHT, keepIn, covered } from './holo.js?v=9';
 import { drawFrame, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=3';
 import { pxAt } from './prompt.js?v=9';
@@ -22,12 +22,15 @@ export function makeOver(parent, name, { whole = false } = {}) {
   const mk = (k, depth) => { const m = new THREE.Mesh(shape, new THREE.ShaderMaterial({ uniforms: { uK: { value: k } }, ...LIGHT, side: THREE.DoubleSide, depthTest: depth, vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }', fragmentShader: 'uniform float uK; void main() { gl_FragColor = vec4( vec3( 0.55, 0.86, 1.0 ) * uK, uK * 0.6 ); }' })); m.renderOrder = 32; return m; };
   const tick = new THREE.Group(); tick.add(mk(0.32, false), mk(0.9, true)); parent.add(tick);
   const V = new THREE.Vector3(), D = new THREE.Vector3();
+  // (never read through a page that is up: g: what hangs there, so many of its own points wide and high)
+  const hidden = (g, camera, H, s, w, h) => { D.copy(g.position).applyMatrix4(camera.matrixWorldInverse); if (D.z > -0.2) return false; const k = H / (-2 * D.z * Math.tan(camera.fov * Math.PI / 360)); return covered(D.x * k, D.y * k, w / 2 * s * k, h / 2 * s * k); };
   return { label, away, tick, named(n) { if (n === name) return; name = n; doing = null; label.dirty = true; },
     update(dt, camera, H, { at, doing: does = '', on = true, close = false, up = 0, bob = 0, words = true }) {
       V.copy(at); const s = pxAt(camera, V, H), d = camera.position.distanceTo(V), near = d < FAR || close; V.addScaledVector(D.set(0, 1, 0).applyQuaternion(camera.quaternion), up * s);
       tick.visible = on; tick.position.copy(V); tick.quaternion.copy(camera.quaternion); tick.scale.setScalar(s * (near ? 1 : 1.25)); tick.position.y += bob;
-      if (does !== doing) { doing = does; tall = doing ? 46 : 30; label.size(Math.max(doing ? 96 : 30 + widthOf(name, 12.5), doing ? widthOf(doing, 9.5) + 30 : 0), tall); label.dirty = true; } label.show(on && near && words); label.group.quaternion.copy(camera.quaternion); label.group.scale.setScalar(s); label.group.position.copy(V).addScaledVector(D.set(0, 1, 0).applyQuaternion(camera.quaternion), (21 + tall / 2) * s);
-      const t = Math.round(d) + ' m'; if (t !== far) { far = t; away.dirty = true; } away.show(on && !near); away.group.quaternion.copy(camera.quaternion); away.group.scale.setScalar(s); away.group.position.copy(V).addScaledVector(D, 27 * s); keepIn(label, camera, s);
+      if (does !== doing) { doing = does; tall = doing ? 46 : 30; label.size(Math.max(doing ? 96 : 30 + widthOf(name, 12.5), doing ? widthOf(doing, 9.5) + 30 : 0), tall); label.dirty = true; } label.group.quaternion.copy(camera.quaternion); label.group.scale.setScalar(s); label.group.position.copy(V).addScaledVector(D.set(0, 1, 0).applyQuaternion(camera.quaternion), (21 + tall / 2) * s);
+      const t = Math.round(d) + ' m'; if (t !== far) { far = t; away.dirty = true; } away.group.quaternion.copy(camera.quaternion); away.group.scale.setScalar(s); away.group.position.copy(V).addScaledVector(D, 27 * s); keepIn(label, camera, s);
+      label.show(on && near && words && !hidden(label.group, camera, H, s, label.w, label.h)); away.show(on && !near && !hidden(away.group, camera, H, s, away.w, away.h)); if (on) tick.visible = !hidden(tick, camera, H, s, 18, 14);
       label.update(dt); away.update(dt);
     } };
 }

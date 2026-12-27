@@ -5,7 +5,7 @@
 //     set P.dirty when what it shows has changed; stood(dt) each frame: put the figures (P.stand(figure, cx, cy, big, turn)); shown(on): it came up, or went
 //   P.show(on), P.open, P.keys(), P.step(dt), P.draw(renderer)
 import * as THREE from 'three';
-import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=9';
+import { Panel, PAGES, makeCone } from '../../labs/holo-ui/holo.js?v=9';
 import { spotOf } from '../../labs/holo-ui/unit.js?v=1';
 import { drawFrame, drawTab, drawButton, INK, glow } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
@@ -22,6 +22,7 @@ export function makePage(G, { wide = [712, 432], tall = [424, 640], paint, tab =
   function pressed(x, y, touch) { const h = find(x, y, touch ? 6 : 0); if (h && h.r) { const r = h.r; if (r.tab) { show(false); if (r.tab === 'inv') carry.show(true); else carry.own.click({ tab: r.tab }); } else r.does?.(); } else if (!h || !h.on) show(false); return true; }
   function show(on) { if (on === open) return; open = on; if (tab) carry.page = on; if (on) { if (carry.own.open) carry.show(false); sized(); read(); fresh = !root.visible; root.visible = true; } sounds.play(on ? 'inventory opens' : 'inventory shuts'); N.show(on); N.dirty = true; shown(on); }
   G.canvas.addEventListener('pointermove', (e) => { last = e.pointerType === 'touch' ? null : e; });
+  PAGES.set(N, () => open);
   const P = {
     panel: N, find, show, get open() { return open; }, get up() { return root.visible; }, get w() { return N.w; }, get h() { return N.h; }, get tall() { return up; }, get low() { return low && low.top ? low : null; }, get touch() { return A.touch; }, set dirty(v) { if (v) N.dirty = true; }, frame(g, o = {}) { if (P.low) { drawFrame(g, 0, 0, N.w, N.h, { cut: [0, 14, 14, 14], steps: { bottom: [[110, -110, 6]] }, lit: ['bottom0'], film: 0.72, ...o }); return; } drawFrame(g, 0, 0, N.w, N.h, { cut: [0, 14, 14, 14], steps: { right: [[60, 130, 5]], bottom: [[110, -110, 6]] }, lit: ['bottom0', 'right0'], ...o }); },
     tabs(g) { if (P.low) { lowTabs(g, N, low, A.tabs.map(([id, t]) => [id, t, { tab: id.slice(4) }]), tab[0], { shut: { does: () => show(false) } }); return; } const row = tabRow(A.tabs.map((q) => q[1]), N.w); A.tabs.forEach(([id, t], i) => { const { x, w, text } = row[i], on = !!tab && id === tab[0], up = overTab(A), hot = !on && N.hit(id, x, -24 - up, w - 12, 26 + up, { tab: id.slice(4) }); drawTab(g, x, -24, w, 24, on); write(g, t, text, -7, 12, { colour: on || hot ? INK.hot : INK.soft }); }); },
