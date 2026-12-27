@@ -36,13 +36,14 @@ export function makeWheels(G, P, S) {
   let shaded = -1; function shade() { const h = isle.hour ?? 12, k = 0.06 + 0.94 * Math.max(0, Math.min(1, Math.sin((h - 6) / 12 * Math.PI) * 2.2)) * (0.4 + 0.6 * (isle.weather?.open ?? 1)); if (Math.abs(k - shaded) < 0.01) return; shaded = k; lib.shared().WU.uLight.value.setRGB(k, k, k * (1.15 - 0.15 * k)); }
 
   // ── the places, while one is in your hand in the plan ── looked for round the middle of what you see, again as that moves on
-  let spots = [], marks = [], from = null, for_ = null, seek = null, mark = null; const near = (id, p) => { let best = null, least = 5; for (const s of spots) { const d = Math.hypot(s.x - p[0], s.z - p[1]); if (d < least) { least = d; best = s; } } return for_ === id ? best : null; };
+  let spots = [], marks = [], from = null, for_ = null, seek = null, mark = null, stood = 0; const near = (id, p) => { let best = null, least = 5; for (const s of spots) { const d = Math.hypot(s.x - p[0], s.z - p[1]); if (d < least) { least = d; best = s; } } return for_ === id ? best : null; };
   function clear() { for (const m of marks) m.dispose(); marks = []; spots = []; from = null; for_ = seek = null; }
   // (all of them at once take a tenth of a second: three thousandths a frame, and the nearest come up first)
   function look() { if (!seek) return; const t0 = performance.now(); while (performance.now() - t0 < 3) { const q = seek.next(); if (q.done) { seek = null; return; } if (q.value) { spots.push(q.value); marks.push(mark(q.value)); } } }
   function above() {
-    const L = S.placing, id = L?.on && G.base.open ? (L.held?.kind || L.pick) : null; if (!id || !WHEELS[id]) { if (for_) clear(); return; } const c = G.base.above.S, x = c?.x ?? me.pos.x, z = c?.z ?? me.pos.z; if (for_ === id && Math.hypot(x - from[0], z - from[1]) < 35) { look(); return; }
-    clear(); for_ = id; from = [x, z]; const [w, d] = BUILDINGS[id].foot; seek = finds({ ...land, may: (q) => S.can(id, q.x, q.z, q.turn, L.held?.id).ok }, x, z, POWER.wheel.looks, { w, d, most: 14 }); mark = (s) => { const f = footOn({ x: s.x, z: s.z, turn: s.turn, w, d }, (a, b) => Math.max(isle.heightAt(a, b), land.over(a, b))); f.set({ k: 0.8, hue: 'fits' }); scene.add(f.group); return f; }; look();
+    const L = S.placing, id = L?.on && G.base.open ? (L.held?.kind || L.pick) : null; if (!id || !WHEELS[id]) { if (for_) clear(); return; } const c = G.base.above.S, x = c?.x ?? me.pos.x, z = c?.z ?? me.pos.z; if (for_ === id && stood === S.recs.size && Math.hypot(x - from[0], z - from[1]) < 35) { look(); return; }
+    clear(); for_ = id; from = [x, z]; stood = S.recs.size;          // (put down or taken away: the places are others now)
+     const [w, d] = BUILDINGS[id].foot; seek = finds({ ...land, may: (q) => S.can(id, q.x, q.z, q.turn, L.held?.id).ok }, x, z, POWER.wheel.looks, { w, d, most: 14 }); mark = (s) => { const f = footOn({ x: s.x, z: s.z, turn: s.turn, w, d }, (a, b) => Math.max(isle.heightAt(a, b), land.over(a, b))); f.set({ k: 0.8, hue: 'fits' }); scene.add(f.group); return f; }; look();
   }
   return { land, kind, above, clear, get spots() { return spots; }, makes: (b) => ({ makes: BUILDINGS[b.kind].makes, note: '' }) };
 }
