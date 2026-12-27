@@ -24,7 +24,8 @@ export const RULES = {
   // (one more, that is no number: a gathering question's sizes come from the step you are on in the math, mathwood-valley/src/math/gathering.js deal, and
   // never from the tree you stand at; its wood does)
   // STAND-IN: what a tree gives, by how thick it is (metres from its middle to its bark): [this thin, so many logs] to [this thick, so many]
-  wood: { thin: [0.15, 2], thick: [1.0, 8] },
+  // (2 to 8 until 2026-12-27; a trunk half a metre through and fifteen metres tall is five or six logs, and a wall round the lab has to be an afternoon's work and not a week's)
+  wood: { thin: [0.15, 3], thick: [1.0, 12] },
   // DECIDED 2026-12-26 ("B: as now: up to the middle tree. About half the trees where you land can be cut"): the thickest trunk each axe goes through, in metres from its middle to its bark (an axe not named here cuts any). The game's maker, 2026-12-25: "a stone
   // axe only cuts thin trees, and a thick one needs a better axe". A question's numbers have nothing to do with it: they fit the player
   cuts: { axe: 0.35 },
@@ -38,14 +39,17 @@ export const RULES = {
   // STAND-IN: how many swings with the math off, by how thick the tree is, and by the boulder's size (metres); with the math on it is the question's own count for a tree.
   // berries: seconds the key is held at a bush
   swings: { tree: { small: [0.15, 3], big: [0.8, 6] }, stone: { small: [2, 3], big: [9, 5] }, berries: 1.4 },
+  // STAND-IN: how scary a new game is unless somebody says otherwise on the safety briefing: 'friendly', 'adventure' or 'scary' (save.js SCARES)
+  scare: 'adventure',
   // STAND-IN: does the island stand still while a question is up
   pauses: false,
   // STAND-IN: "Drink" shows by fresh water only once you have room for this much of a drink (0 to 100)
   thirsty: 5,
   // STAND-IN: the map (map.js). small: how far from you the small round one sees, metres; large: what the large one shows: the whole 'island', or the land so many metres
-  // round you (DECIDED 2026-12-26, "C: it fills in as you walk: dark at first, and each place you have been to stays on it": to be built); animals: are the animals near you
-  // marked on the small one (DECIDED 2026-12-26: "A: as now: none on the map; you find them with your eyes and ears", "It seems like this could be an upgrade you can get"); corner: where the small one is, with keys and by touch ('left' or 'right', low down)
-  map: { small: 45, large: 'island', animals: false, corner: { keys: 'left', touch: 'right' } },
+  // round you (DECIDED 2026-12-26, "C: it fills in as you walk: dark at first, and each place you have been to stays on it"); animals: are the animals near you
+  // marked on the small one (DECIDED 2026-12-26: "A: as now: none on the map; you find them with your eyes and ears", "It seems like this could be an upgrade you can get"); corner: where the small one is, with keys and by touch ('left' or 'right', low down).
+  // seen: STAND-IN: what of the island is known from where you stand: round: metres, all of it near you and less and less out to there; high: so many times as far over what lies lower, from high open ground
+  map: { small: 45, large: 'island', seen: { round: 75, high: 3 }, animals: false, corner: { keys: 'left', touch: 'right' } },
   // PLANNING AND BUILDING A FENCE (base.js, above.js, build.js, fencesum.js): all of it stands in this one entry
   plan: {
     // DECIDED 2026-12-26 ("A: as now: the tall trees sink out of the way, and a ring of light stays where each trunk stands"): how the jungle looks from above while you plan: 'sunk' (the tall trees sink away, their trunks and crowns left as lines of light), 'light' (the whole island
@@ -101,8 +105,9 @@ export const RULES = {
     pick: ['sam', 'mara', 's5', 's4', 's3'],
     // STAND-IN: their names before anyone changes them ("Mara and Sam can be defaults", the game's maker said), the names ready to be tapped, and the most letters in one
     names: { sam: 'Sam', mara: 'Mara', s3: 'Leo', s4: 'Ruth', s5: 'Nia' }, ready: { man: ['Sam', 'Leo', 'Max', 'Ben', 'Kai', 'Eli', 'Omar'], woman: ['Mara', 'Nia', 'Ruth', 'Zoe', 'Ivy', 'Lena', 'Ada', 'June'] }, longest: 12,
-    // STAND-IN: the titles, the three the game's maker named, by who has which, and their order from the lowest up. Kept with a person and saved; nothing in the game reads the order yet
-    titles: { sam: 'Lab assistant', mara: 'Captain', s3: 'Captain', s4: 'Head researcher', s5: 'Lab assistant', s1: 'Head researcher', s2: 'Lab assistant' }, rank: ['Lab assistant', 'Captain', 'Head researcher'],
+    // DECIDED 2026-12-26 ("a longer list, one each: field guide, captain, doctor, engineer, lab assistant"). STAND-IN: who has which, by how each looks: the two in field clothes are the
+    // guide and the captain, the oldest of those in lab coats the doctor. Nobody changes a title by picking; nothing in the game reads them yet
+    titles: { sam: 'Field guide', mara: 'Captain', s4: 'Doctor', s3: 'Engineer', s5: 'Lab assistant', s1: 'Head researcher', s2: 'Researcher' },
     // STAND-IN: what can be changed about someone. tones: the crew kit's own eight (kit/crew.js SKIN_TONES), none of which comes out white, the
     // darkest two a little lighter than the kit's, whose faces can't be made out in this room; heads and hairs: the kit's that fit that body, each one looked at close to (left out:
     // q_short and q_bob, which shine like plastic and show a pale patch at the parting; shortHairToSide, which ends in a straight line over a bare neck: seen from behind, as you are all game, a cap). Not the colour of the hair, and not the clothes: not asked for

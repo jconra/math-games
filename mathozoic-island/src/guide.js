@@ -69,3 +69,22 @@ export function makeArrive({ spots, path, there = () => true }) {
   };
   return A;
 }
+// HELD UP ON YOUR WAY TO THEM: you walk straight at your partner while they lead, and something is between you (the table, the wall beside a door): after a moment of getting
+// nowhere you are walked round it, for as long as you go on pushing toward them, and no longer than it is in the way. Let the key go, or turn off, and it is yours again at once.
+//   makeWayRound({ plan })     plan(from, to) -> { step(ms) -> done, way: [[x, z], ...] or null }
+//   .step(dt, { p: [x, z], wish: the way you push, a unit, or null, to: where they are, goal: where to go for them, clear(a, b): could you walk straight there }) -> null, or the way to go, a unit
+// far: metres you should have got in `after` seconds of walking; toward: radians off them that still count as going to them; near: this near them nothing is done; stuck: seconds without getting on
+export const HELD = { after: 0.6, far: 0.35, toward: 0.9, near: 1.5, corner: 0.25, stuck: 1.5, ms: 2 };
+export function makeWayRound({ plan }) {
+  const R = { way: null, i: 0, seek: null, at: null, t: 0, best: Infinity, held: 0 }; R.forget = () => { R.way = R.seek = R.at = null; R.t = R.held = 0; };
+  R.step = (dt, { p, wish, to, goal, clear = () => false }) => {
+    const d = len(p, to); if (!wish || d < HELD.near || (wish[0] * (to[0] - p[0]) + wish[1] * (to[1] - p[1])) / d < Math.cos(HELD.toward)) { R.forget(); return null; }
+    if (R.way) {
+      while (R.i < R.way.length && len(p, R.way[R.i]) < HELD.corner) { R.i++; R.best = Infinity; } if (R.i >= R.way.length || clear(p, to)) { R.forget(); return null; }
+      const q = R.way[R.i], l = len(p, q); if (l < R.best - 0.03) { R.best = l; R.held = 0; } else if ((R.held += dt) > HELD.stuck) { R.forget(); return null; } return [(q[0] - p[0]) / l, (q[1] - p[1]) / l];
+    }
+    R.t += dt; if (!R.at || len(p, R.at) > HELD.far) { R.at = [...p]; R.t = 0; R.seek = null; } if (R.t < HELD.after) return null;
+    R.seek ||= plan(p, goal); if (R.seek.step(HELD.ms)) { const w = R.seek.way; R.forget(); if (w && w.length) { R.way = w; R.i = 0; R.best = Infinity; } } return null;
+  };
+  return R;
+}

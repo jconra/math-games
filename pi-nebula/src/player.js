@@ -134,7 +134,8 @@ export async function makePlayer({ lib, recipe, walls, scene, low = false, made 
   };
   // (each body's own small moves, made once: addMoves wraps the body's own update)
   const movesOf = new WeakMap([[c, P.moves]]);
-  P.wear = (c2) => { if (c2 === c) return; c = c2; P.c = c2; if (!movesOf.has(c2)) movesOf.set(c2, addMoves(c2)); P.moves = movesOf.get(c2); P.clip = c2.person.curName || P.clip; };
+  // (moves: that body's own small moves, if it has them already: they are wrapped round its update once and no more)
+  P.wear = (c2, moves = null) => { if (c2 === c) return; c = c2; P.c = c2; if (!movesOf.has(c2)) movesOf.set(c2, moves || addMoves(c2)); P.moves = movesOf.get(c2); P.clip = c2.person.curName || P.clip; };
   P.dispose = () => { if (c.root.parent) c.root.parent.remove(c.root); c.dispose(); };
   return P;
 }

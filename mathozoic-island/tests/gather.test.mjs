@@ -23,8 +23,8 @@ test('between two things nearly as near it does not flicker: the one that has th
   { const t = tree(0, 1.5), heap = { kind: 'heap', id: 'h', x: 0.1, z: 0.9, r: 0.25 }; assert.equal(inFront({ me, yaw: 0, things: [t, heap] }), heap); const fresh = { ...heap, last: 3 }; assert.equal(inFront({ me, yaw: 0, things: [t, fresh] }), t); assert.equal(inFront({ me, yaw: 0, things: [fresh] }), fresh); }
   const edge = tree(0, SEE.reach + 0.3 + 0.1); assert.equal(inFront({ me, yaw: 0, things: [edge] }), null); assert.equal(inFront({ me, yaw: 0, things: [edge], was: edge }), edge);
 });
-test('what a thing gives is by its own size: a thin tree 2, the thickest 8; a bush a handful or two; a boulder by its pieces', () => {
-  assert.equal(woodOf(0.1), 2); assert.equal(woodOf(1.2), 8); let last = 0; for (let r = 0.1; r < 1.3; r += 0.05) { const n = woodOf(r); assert.ok(n >= last && Number.isInteger(n)); last = n; }
+test('what a thing gives is by its own size: a thin tree 3, the thickest 12; a bush a handful or two; a boulder by its pieces', () => {
+  assert.equal(woodOf(0.1), 3); assert.equal(woodOf(1.2), 12); let last = 0; for (let r = 0.1; r < 1.3; r += 0.05) { const n = woodOf(r); assert.ok(n >= last && Number.isInteger(n)); last = n; }
   assert.equal(berriesOf(1.1), 8); assert.equal(berriesOf(1.7), 16); assert.equal(stonesOf(6), 6); assert.equal(stonesOf(0), 1); for (const k of ['tree', 'stone']) assert.ok(swingsBy(k, 0) >= 2 && swingsBy(k, 99) <= 6);
 });
 test('a stone axe cuts only thin trees; a better one cuts any; and a boulder or a bush is never too thick', () => {

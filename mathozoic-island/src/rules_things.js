@@ -48,6 +48,7 @@ export const BUILDINGS = {
   crate: { name: 'Crate', foot: [1, 0.8], of: { wood: 3, rope: 1 }, holds: 200, does: 'Holds 200 pounds. What is made at the base is made from every crate in it.' },
   bench: { name: 'Workbench', foot: [2, 1], of: { wood: 6, stone: 4, rope: 2 }, does: 'Boards, bows, iron tools.' },
   smelter: { name: 'Smelter', foot: [2, 2], of: { rock: 8, wood: 2 }, does: 'Melts ore into bars. Burns wood.' },
+  still: { name: 'Still', foot: [1.5, 1.5], of: { stone: 6, wood: 2, vine: 4 }, does: 'Clean water at the base.' },
   trough: { name: 'Trough', foot: [2, 1], of: { wood: 3 }, does: 'Food for the animals you tame.' },
   bush: { name: 'Berry bush', foot: [1.5, 1.5], of: { berries: 10 }, does: 'Berries by the lab, once it has grown.' },
   sapling: { name: 'Fruit tree', foot: [2, 2], of: { berries: 10, stick: 1 }, does: 'Grows slowly. Fruit for you and for plant eaters.' },
@@ -62,7 +63,9 @@ export const BUILDINGS = {
   incubator: { name: 'Incubator', foot: [1, 1], of: { iron: 4, copper: 4, board: 2 }, after: 'fabricator', uses: 1, does: 'Keeps an egg warm until it hatches.' },
   miner: { name: 'Robot miner', foot: [2, 2], of: { iron: 8, copper: 6 }, after: 'fabricator', uses: 2, does: 'Digs at an ore site by itself, for days.' },
 };
-export const FENCES = { wood: { wood: 4 }, stone: { rock: 4 }, metal: { iron: 3 }, electric: { copper: 1 } };          // (electric: wire on a piece that stands; ELECTRIC pieces use one power)
+// (weighed on 2026-12-27 against all the rest: a ring of 40 pieces of pointed logs is 120 logs, some 28 thin trees; at 4 a piece it was 60 trees, four times the work of the message home. Nine pointed logs stand in
+// a piece: each log you bring is cut in three)
+export const FENCES = { wood: { wood: 3 }, stone: { rock: 3 }, metal: { iron: 2 }, electric: { copper: 1 } };          // (electric: wire on a piece that stands; ELECTRIC pieces use one power)
 export const ELECTRIC = 10;
 // (what the ball left standing: dark until there is power for it. message, home: the wormhole's own two)
 export const LAB = { lamps: { name: 'Lab lights', uses: 1 }, fabricator: { name: 'Fabricator', uses: 3 }, radio: { name: 'Radio desk', uses: 1 }, message: { name: 'Wormhole: a message', uses: 20 }, home: { name: 'Wormhole: the way home', uses: 50 } };
