@@ -3,6 +3,9 @@
 //                                                                              within `room` of it; keep: so many of them, the nearest to `base`, are left alone; ok(t): anything else asked of it
 //   watchSpots({ lab, out, gates, height, free, from, to })                    [[x, z, the way they face], ...] the best first: beside a gate that stands, inside; else the highest ground round the lab
 //   loadOf(id, R), tripsFor(want, load)
+import { count, room, add } from '../../labs/holo-ui/logic.js?v=7';
+import { takeOut } from './stores.js?v=2';
+import { apart } from '../../labs/dino/footprint.js?v=1';
 const len = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
 export function choose(things, { from, home, far = 60, bad = new Set(), animals = [], room = 3.5, keep = 0, base = home, ok = () => true }) {
   const left = keep ? new Set([...things].sort((a, b) => len(a.x, a.z, ...base) - len(b.x, b.z, ...base)).slice(0, keep).map((t) => t.id)) : null;
@@ -25,4 +28,14 @@ export function sheetAt({ W, T, w, h, sx, sy, px, seen = true, tall = false, how
   const can = seen ? { beside: side <= far + slack('beside') && side - w / 2 >= W * 0.11, above: sy - 14 - h >= 12 - slack('above'), below: true } : { away: true }, m = can[how] ? how : can.beside ? 'beside' : can.above ? 'above' : can.below ? 'below' : 'away';
   // (under the chin only while neither of the others will do)
   const to = m === 'below' && (can.beside || can.above) ? (can.beside ? 'beside' : 'above') : m, y = to === 'beside' ? sy + 0.35 * px : to === 'above' ? sy - 14 - h / 2 : to === 'below' ? sy + 0.42 * px + h / 2 : T * 0.34; return { x: half + (right ? 1 : -1) * (to === 'beside' ? side : off), y: Math.max(h / 2 + 12, Math.min(T - h / 2 - 90, y)), how: to };
+}
+// from one store into another: as much of it as is there and there is room for; what does not go in stays where it was. Gives how much went over
+export function pour(from, to, id, n = Infinity) { const m = Math.min(n, count(from, id), room(to, id)); return m > 0 ? add(to, id, takeOut(from, id, m)) : 0; }
+// is your partner not to be had just now? of: what the systems gave back (G.of). On the way home and back you go together; while you are down or asleep they are by you; hurt, they sit till you help them up
+export const lentOut = (of) => !!(of.home?.room?.busy || of.home?.room?.inside || of.danger?.holds || of.danger?.mate?.down);
+// is something after you, or at the fence? (danger.js near; one that only looks up as you pass, or goes, does not count. Then nobody leads you anywhere, and no hint is said)
+export const huntersAt = (of) => !!of.danger?.near;
+// do they stand where something is to rise: on the ground of a building that has all it needs, or on the line of the piece of fence you put up? (the distances at which stations.js and build.js walk them off it)
+export function inTheWayOf([x, z], { piece = null, rising = [], ground = 0.62, line = 0.6 } = {}) {
+  if (piece?.a) { const [ax, az] = piece.a, dx = piece.b[0] - ax, dz = piece.b[1] - az, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - ax - dx * u, z - az - dz * u) < line) return true; } return rising.some((b) => apart(b, x, z) < ground);
 }

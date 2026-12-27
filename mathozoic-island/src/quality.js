@@ -55,6 +55,8 @@ export const DIALS = {
   shellCut: as(SHELLED),
   // what lies loose to be picked up, and the glint that runs over it (labs/dino/dials.js BUILT)
   loose: as(BUILT.loose), looseGlint: as(BUILT.looseGlint),
+  // lamps at night: how many really light what is round them (labs/dino/lamps.js)
+  lamps: as(BUILT.lamps),
   // the dug earth round what you planted, and the fruit on your trees
   garden: as(BUILT.garden),
   // the base's power
@@ -65,7 +67,7 @@ export const DIALS = {
   nightPack: as(PACK),
 };
 // what to give up first: what is missed least at its head
-export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'wayLines', 'wheelFine', 'baseFire', 'shellCut', 'looseGlint', 'nightPack', 'rays', 'fenceFine', 'bark', 'soil', 'rain', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'loose', 'garden', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
+export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'wayLines', 'wheelFine', 'baseFire', 'shellCut', 'looseGlint', 'nightPack', 'rays', 'fenceFine', 'bark', 'soil', 'rain', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'loose', 'garden', 'lamps', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
 export const FAST = ['animals'];
 
 // WHEN THE SCENERY MAY CHANGE. now: { white (0 to 1), after (the experiment is over), inControl (you are in the control room), door (0 shut

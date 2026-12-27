@@ -13,9 +13,9 @@ import { eachOf } from './plans.js?v=3';
 import { RULES } from './rules.js?v=10';
 
 const range = (n) => Array.from({ length: n }, (_, i) => i), whole = (v) => Math.abs(v - Math.round(v)) < 0.011, even = (v) => whole(v) && Math.round(v) % 2 === 0, add = (L) => L.reduce((a, b) => a + b, 0), AGAIN = 'Add them again.';
-const NAME = { wood: ['log', 'logs'], rock: ['big stone', 'big stones'] }, plural = (n, [one, many]) => `${n} ${n === 1 ? one : many}`;
+const NAME = { wood: ['log', 'logs'], rock: ['big stone', 'big stones'], iron: ['iron bar', 'iron bars'] }, plural = (n, [one, many]) => `${n} ${n === 1 ? one : many}`;
 // (what is counted where two pieces meet)
-const POST = { palisade: 'tall posts', stone: 'tall stones', rails: 'posts' }, postOf = (q) => POST[q.of] || 'posts', oneOf = (q) => postOf(q).replace(/s$/, '');
+const POST = { palisade: 'tall posts', stone: 'tall stones', iron: 'tall posts', rails: 'posts' }, postOf = (q) => POST[q.of] || 'posts', oneOf = (q) => postOf(q).replace(/s$/, '');
 export const nameOf = (id, n = 2) => (NAME[id] || [id, id])[n === 1 ? 0 : 1];
 // its sides, each with its length, its posts, and which bays it has
 export function sidesOf(R) { let k = 0; return sides(R.points, R.closed).filter((s) => long(s) >= 0.05).map((s) => { const m = postsAlong(s).length - 1, q = { long: long(s), pieces: m, posts: m + 1, from: k }; k += m; return q; }); }
