@@ -60,7 +60,7 @@ export function makePicking({ P, rules, deck, camera, matrix, seat, next, back, 
     state: () => ({ P, beside: G.beside, there: P.near || G.there, coming: G.table !== false && !(T() && here(P.id)), tall: W < H, typing, tab, keys: usesKeys }),
     key(e) {
       sync(); quiet = 0; usesKeys = true; const k = e.code, D = /^(?:Digit|Numpad)([1-9])$/.exec(k), d = e.shiftKey ? -1 : 1; if (e.repeat) return /^(Arrow|Space|Enter)/.test(k);
-      if (P.page === 'names') { if (D) { const n = P.names()[D[1] - 1]; if (n) P.name(n); } else if (/^(Escape|Backspace|Space|Enter|NumpadEnter|KeyN)$/.test(k)) P.out(); else return false; return true; }
+      if (P.page === 'names') { if (D) { const n = P.names()[D[1] - 1]; if (n) P.name(n); } else if (/^\p{L}$/u.test(e.key)) type(e.key); /* (at a desk a name is simply typed: its first letter opens the box) */ else if (/^(Escape|Backspace|Space|Enter|NumpadEnter)$/.test(k)) P.out(); else { if (/^(Dead|Process)$/.test(e.key)) type(); return false; } return true; }
       if (/^(Space|Enter|NumpadEnter|PageDown)$/.test(k)) take(); else if (/^(Backspace|PageUp|Escape)$/.test(k)) out(); else if (T() && !here(P.id)) return true;      // (nobody to be seen yet: the keys wait for them)
       else if (/^(ArrowRight|KeyD)$/.test(k)) P.step(1); else if (/^(ArrowLeft|KeyA)$/.test(k)) P.step(-1); else if (/^(ArrowUp|KeyW)$/.test(k)) { if (!P.near) P.go(P.id); } else if (/^(ArrowDown|KeyS)$/.test(k)) { if (P.near && W >= H) P.out(); }
       else if (D) { const id = P.list()[D[1] - 1]; if (id) P.go(id); } else if (k === 'KeyC') dress('tone', d); else if (k === 'KeyF') dress('head', d); else if (k === 'KeyH') dress('hair', d); else if (k === 'KeyN') { if (!P.near) P.go(P.id); P.openNames(); } else return false; return true;
@@ -74,11 +74,11 @@ export function makePicking({ P, rules, deck, camera, matrix, seat, next, back, 
   };
   const sync = () => { if (deck.slide.picks) P.begin(deck.slide.picks); }, out = () => { if (typing != null) return finish(false); if ((P.page === 'one' && W < H && can()) || !P.out()) { back(); sync(); } }, take = (sure = false) => { if (!sure && !G.there) return; if (P.page === 'names') P.out(); next(); sync(); };
   const worn = () => { heard('tick'); return T()?.wear(P.id); }, dress = (what, d) => { if (!P.near) P.go(P.id); tab = what; P.change(what, d); worn(); };
-  // ── the name typed ── the box on the screen is a picture: a field of the page's own, that nobody sees, takes the letters; it is given them only by a press on that box
-  let box = null; function type() {
+  // ── the name typed ── the box on the screen is a picture: a field of the page's own, that nobody sees, takes the letters; it is given them only by a press on that box, or by the first letter typed on a keyboard
+  let box = null; function type(first = '') {
     if (!box) { box = document.createElement('input'); Object.assign(box, { type: 'text', autocomplete: 'off', spellcheck: false, maxLength: rules.longest, className: 'mi-typed', enterKeyHint: 'done' }); box.setAttribute('aria-label', 'Name'); box.setAttribute('autocapitalize', 'words'); document.body.append(box);
       box.addEventListener('input', () => { typing = box.value; P.version++; }); box.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); }); box.addEventListener('blur', () => { if (typing != null) finish(typing.trim() !== ''); }); }
-    if (typing == null) { typing = ''; box.value = ''; } P.version++; box.focus({ preventScroll: true });
+    if (typing == null) { typing = first; box.value = first; } P.version++; box.focus({ preventScroll: true });
   }
   function finish(keep) { if (typing == null) return; const s = typing; typing = null; P.version++; box?.blur(); if (keep) P.name(s); }
   // (who looks where: the one gone up to at whoever is looking; the others at the screen, and now and then at each other)
