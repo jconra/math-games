@@ -251,8 +251,28 @@ in the opening, and folds away while what you carry, a question's card or the la
   `carry.js`'s screen of light as `carry.map`
 - **The land** is the island's own grid of heights, handed once to the graphics card (`mapland.js` `landSteps`, a little each frame behind the
   wait); the drawing reads it there. How finely is the dial `relief` (potato, normal, gaming)
+- **Dark where you have not been** (`mapland.js` `makeBeen`): a number for each 20 m square of the land, all of it close round you, less and less out to `seen.round` metres, and further over what lies lower from
+  high open ground (`seen.high`). The light runs out from you, and the land rises out of the flat with it; where nobody has been there is only the table's faint grid. It is in the save as `map`, a line of a few
+  hundred letters. A save from before that opens with the land round the lab and round your fences known
+- **The large one shows what you know**, with dark round it, so its squares and height lines are finer at first (`map.js` `CUTS`; its corner says what they are); the whole island once you have been all over it
 - **What is marked** (`mapland.js` `marked`): trees dim, those you can fell now brighter, stumps dim, the lab as its ring, your partner a
-  diamond (kept a little beside your arrow, or the two would lie on each other). Sea, rivers and lakes are flat blue
+  diamond (kept a little beside your arrow, or the two would lie on each other). Sea, rivers and lakes are flat blue. The lab, your fences, your partner and the animals you have tamed
+  (`isle.tame.list()`) are on both maps wherever you are
+- **Pointing at a mark** on the large one says its name and how far off it is; a press on it, the lab or your partner too, and the small one points the way with a line of light until you are there (a second press: no more)
+
+**Marks for any part of the game** (each a small line drawing in light, `labs/holo-ui/map.js` `SIGNS`):
+
+```js
+carry.map.mark('ore 12', { x, z, kind: 'ore', name: 'Iron ore' });   // there from now on; the same id again moves or renames it. A new one plays 'place found', once
+carry.map.mark('ore 12', { x, z, kind: 'ore', name: 'Iron ore', quiet: true });   // as a saved game is opened: the map keeps no marks, whose they are puts them back
+carry.map.unmark('ore 12');      // it fades
+carry.map.go('ore 12');          // the line of light toward it; go(null): none. 'lab' and 'partner' are marks too
+```
+
+Kinds: `ore`, `crate`, `nest`, `pack` (where yours lies), `tame`, `building`, `tower`, and `spot` for anything else.
+
+**Dinosaurs are not on it**, until something in the game turns them on ("It seems like this could be an upgrade you can get"): `carry.map.animals = [{ x, z, r }, ...]` shows those within r metres of each such place (the sensor
+tower, `rules_things.js` `alarm`, while it has power), `true` everyone near you, `false` none. What eats plants is a dot, what eats meat a barbed point
 - **What nobody has decided** is `rules.js` `map`: how far the small one sees, how much the large one shows, animals on it or not, which corner
 
 `__game.carry.map` in the console: `show(true)`, `open`, `marks.list`, `land`, `M` (the lab's own handle: `M.drag(points)`).
