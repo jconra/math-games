@@ -351,7 +351,7 @@ function step(dt, ext = null) {
   // (someone standing outdoors is kept on the ground as it is drawn just now: it is drawn finer near you and coarser far off)
   if (lab.S.after) for (const P of [me, partner]) if (Math.hypot(P.pos.x - LANDED.x, P.pos.z - LANDED.z) > 13.5) { const y = ways.deck?.at(P) ?? isle.heightAt(P.pos.x, P.pos.z); if (P.speed < 0.05 || Math.abs(y - P.pos.y) > 0.7) P.pos.y = y; }
   // (their feet where the ground slopes: slope.js. By the lab it is level)
-  if (lab.S.after && !held) for (const P of [me, partner]) slope.on(dt, P, clamp((Math.hypot(P.pos.x - LANDED.x, P.pos.z - LANDED.z) - 12.6) / 1.2, 0, 1) * (P === me ? gather.flat : ways.deck?.at(P) != null ? 0 : systems?.of.orders?.flat ?? 1));
+  if (lab.S.after && !held) for (const P of [me, partner]) slope.on(dt, P, clamp((Math.hypot(P.pos.x - LANDED.x, P.pos.z - LANDED.z) - 12.6) / 1.2, 0, 1) * (P === me ? gather.flat : ways.deck?.at(P) != null ? 0 : systems?.of.orders?.flat ?? 1), P !== me || !gather.busy);
   // the door by hand
   if (leaf && lab.S.after) { leaf.speed = 1e3; leaf.hold = door.step(dt); }
   const stood = RISE.me ? RISE.me.seen(dt) : me.pos; turnToTalk(dt, stood, look, move); taken?.frames(dt, look, me.pos);
