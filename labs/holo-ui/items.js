@@ -13,7 +13,11 @@ import { TOOLS } from './swing.js?v=1';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
 const rnd = (s) => { let a = s >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
-export const CELL = { bark: 0, rings: 1, handle: 2, stone: 3, flint: 4, steel: 5, fibre: 6, berry: 7, leaf: 8, hide: 9, leather: 10, rope: 11, ore: 12, rust: 13, cord: 14, wood: 15 };
+export const CELL = { bark: 0, rings: 1, handle: 2, stone: 3, flint: 4, steel: 5, fibre: 6, berry: 7, leaf: 8, hide: 9, leather: 10, rope: 11, ore: 12, rust: 13, cord: 14, wood: 15,
+  // (what the island's ore, machines and guns are made of: copper as metal and as green ore, sulfur, a solar cell, fire, the lab's white and its black, brass)
+  copper: 16, green: 17, sulfur: 18, panel: 19, ember: 20, white: 21, dark: 22, brass: 23, his: 24 };
+// (the sheet is four pictures wide and six high. `his` and over: not one of them but the game's maker's own sheet for his tools, histools.js, its uv as he made it)
+export const HIS_SHEET = { value: null };
 
 // ── building ──
 class Maker {
@@ -124,11 +128,11 @@ export const logModel = (len, r, seed) => { const m = new Maker(); log(m, len, r
 
 export { Maker, BUILD, HELD, SWAY, T, lash };          // (a file of its own may add a thing: things.js)
 
-// ── the pictures: one sheet of 16, painted here ──
+// ── the pictures: one sheet of 24, painted here ──
 let sheet = null;
 export function atlas() {
   if (sheet) return sheet;
-  const S = 256, c = document.createElement('canvas'); c.width = c.height = S * 4; const g = c.getContext('2d'), R = rnd(77), r = (a, b) => a + (b - a) * R();
+  const S = 256, c = document.createElement('canvas'); c.width = S * 4; c.height = S * 6; const g = c.getContext('2d'), R = rnd(77), r = (a, b) => a + (b - a) * R();
   const cell = (id, paint) => { g.save(); g.translate((id % 4) * S, Math.floor(id / 4) * S); g.beginPath(); g.rect(0, 0, S, S); g.clip(); paint(); g.restore(); };
   const base = (col) => { g.fillStyle = col; g.fillRect(0, 0, S, S); }, hsl = (h, s, l, a = 1) => `hsla(${h}, ${s}%, ${l}%, ${a})`;
   const specks = (n, a, b, col) => { for (let i = 0; i < n; i++) { g.fillStyle = col(); const q = r(a, b); g.beginPath(); g.ellipse(r(0, S), r(0, S), q, q * r(0.5, 1), r(0, 3), 0, TAU); g.fill(); } };
@@ -149,16 +153,28 @@ export function atlas() {
   cell(CELL.rope, () => twist('#a48a5a', '#c3a872', 32)); cell(CELL.cord, () => twist('#b69c6c', '#d4bd8c', 16));
   cell(CELL.ore, () => { base('#5a4c46'); specks(700, 1, 6, () => hsl(r(8, 26), r(6, 26), r(18, 44), 0.45)); specks(40, 4, 14, () => 'rgba(168,86,44,.4)'); });
   cell(CELL.rust, () => { base('#a6562c'); specks(500, 1, 7, () => hsl(r(12, 30), r(40, 66), r(22, 54), 0.45)); specks(60, 1, 4, () => 'rgba(255,214,170,.5)'); });
+  cell(CELL.copper, () => { base('#b8693f'); grain(180, () => hsl(r(14, 26), r(44, 62), r(38, 66), 0.3), 1, 0.5, 1.6); specks(40, 2, 10, () => 'rgba(70,120,96,.22)'); });
+  cell(CELL.green, () => { base('#2f7d63'); for (let q = 0; q < 9; q++) { const x = r(0, S), y = r(0, S); for (let k = r(30, 70); k > 3; k -= r(4, 8)) { g.strokeStyle = hsl(r(150, 178), r(38, 62), r(22, 56), 0.7); g.lineWidth = r(2, 5); g.beginPath(); g.ellipse(x, y, k, k * 0.8, q, 0, TAU); g.stroke(); } } specks(260, 1, 5, () => hsl(r(155, 200), r(30, 60), r(24, 60), 0.4)); });
+  cell(CELL.sulfur, () => { base('#d8c23a'); specks(420, 1, 9, () => hsl(r(48, 58), r(60, 86), r(42, 76), 0.4)); specks(40, 2, 7, () => 'rgba(120,96,40,.35)'); });
+  cell(CELL.panel, () => { base('#16285c'); g.strokeStyle = 'rgba(190,212,240,.75)'; g.lineWidth = 3; for (let q = 0; q <= S; q += S / 4) { g.beginPath(); g.moveTo(q, 0); g.lineTo(q, S); g.moveTo(0, q); g.lineTo(S, q); g.stroke(); } g.lineWidth = 1; for (let q = 0; q < S; q += 10) { g.strokeStyle = 'rgba(120,150,220,.3)'; g.beginPath(); g.moveTo(0, q); g.lineTo(S, q); g.stroke(); } });
+  cell(CELL.ember, () => { const G = g.createRadialGradient(128, 150, 6, 128, 128, 170); G.addColorStop(0, '#ffe7a0'); G.addColorStop(0.4, '#ff9a2e'); G.addColorStop(1, '#a72c08'); g.fillStyle = G; g.fillRect(0, 0, S, S); specks(90, 2, 12, () => hsl(r(12, 44), 95, r(40, 70), 0.35)); });
+  cell(CELL.white, () => { base('#c9ccca'); specks(260, 1, 5, () => hsl(r(30, 210), 4, r(56, 90), 0.3)); g.strokeStyle = 'rgba(60,66,72,.55)'; g.lineWidth = 3; g.strokeRect(14, 14, S - 28, S - 28); });
+  cell(CELL.dark, () => { base('#33383c'); specks(300, 1, 6, () => hsl(r(190, 220), 6, r(14, 38), 0.35)); });
+  cell(CELL.brass, () => { base('#c39a45'); grain(160, () => hsl(r(38, 48), r(44, 62), r(38, 68), 0.3), 1, 0.5, 1.6); });
   sheet = new THREE.CanvasTexture(c); sheet.colorSpace = THREE.NoColorSpace; sheet.anisotropy = 4; sheet.flipY = false; return sheet;
 }
-const CELL_UV = `vec2 cellUv( vec2 uv, float cell ) { vec2 f = 0.02 + 0.96 * fract( uv ); return ( vec2( mod( cell + 0.5, 4.0 ) - 0.5, floor( ( cell + 0.5 ) / 4.0 ) ) + f ) / 4.0; }`;
+const CELL_UV = `vec2 cellUv( vec2 uv, float cell ) { vec2 f = 0.02 + 0.96 * fract( uv ); return ( vec2( mod( cell + 0.5, 4.0 ) - 0.5, floor( ( cell + 0.5 ) / 4.0 ) ) + f ) / vec2( 4.0, 6.0 ); }
+// (a point of a thing: its picture on the sheet; or on his own sheet, plain)
+vec3 cellAt( vec2 uv, float cell ) { if ( cell > 23.5 ) return textureGrad( uHis, uv, dFdx( uv ), dFdy( uv ) ).rgb; return textureGrad( uSheet, cellUv( uv, cell ), dFdx( uv ) * vec2( 0.24, 0.16 ), dFdy( uv ) * vec2( 0.24, 0.16 ) ).rgb; }`;
+// (until his sheet is there, the colour of a haft)
+export function hisSheet(tex) { if (tex) HIS_SHEET.value = tex; if (!HIS_SHEET.value) { HIS_SHEET.value = new THREE.DataTexture(new Uint8Array([112, 84, 58, 255]), 1, 1); HIS_SHEET.value.needsUpdate = true; } return HIS_SHEET; }
 // a lit thing lying in the world, wearing the same sheet
 let solid = null;
 export function solidMaterial() {
   if (solid) return solid; const m = solid = new THREE.MeshStandardMaterial({ roughness: 0.86, metalness: 0 });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uSheet = { value: atlas() }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCell; varying float vCell; varying vec2 vIt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCell = aCell; vIt = uv;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uSheet; varying float vCell; varying vec2 vIt;\n${CELL_UV}`).replace('#include <map_fragment>', 'vec3 it = textureGrad( uSheet, cellUv( vIt, vCell ), dFdx( vIt ) * 0.24, dFdy( vIt ) * 0.24 ).rgb; diffuseColor.rgb *= pow( it, vec3( 2.2 ) );');
+    sh.uniforms.uSheet = { value: atlas() }; sh.uniforms.uHis = hisSheet(); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCell; varying float vCell; varying vec2 vIt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCell = aCell; vIt = uv;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uSheet, uHis; varying float vCell; varying vec2 vIt;\n${CELL_UV}`).replace('#include <map_fragment>', 'vec3 it = cellAt( vIt, vCell ); diffuseColor.rgb *= pow( it, vec3( 2.2 ) );');
   }; return m;
 }
 
@@ -166,14 +182,14 @@ export function solidMaterial() {
 let TURN = 1; on('turning', (v) => { TURN = v; });
 const VS = `attribute float aCell; attribute vec3 aBary; varying vec3 vB, vN, vE; varying vec2 vU; varying float vC, vS;
 void main() { vB = aBary; vU = uv; vC = aCell; vS = dot( position, normalize( vec3( 0.42, 1.0, 0.18 ) ) ) + 0.5; vN = normalMatrix * normal; vec4 e = modelViewMatrix * vec4( position, 1.0 ); vE = -e.xyz; gl_Position = projectionMatrix * e; }`;
-const HEAD = `varying vec3 vB, vN, vE; varying vec2 vU; varying float vC, vS; uniform float uFront, uAlpha, uPx; uniform sampler2D uSheet;`;
+const HEAD = `varying vec3 vB, vN, vE; varying vec2 vU; varying float vC, vS; uniform float uFront, uAlpha, uPx; uniform sampler2D uSheet, uHis;`;
 const SOLID = `${HEAD} ${CELL_UV}
 void main() {
   if ( vS > uFront * 1.08 - 0.04 || uAlpha < 0.01 ) discard;
   vec3 n = normalize( vN ), e = normalize( vE ); if ( ! gl_FrontFacing ) n = -n;
-  vec3 t = textureGrad( uSheet, cellUv( vU, vC ), dFdx( vU ) * 0.24, dFdy( vU ) * 0.24 ).rgb;
+  vec3 t = cellAt( vU, vC );
   vec3 l = normalize( vec3( -0.45, 0.75, 0.62 ) ); float d = max( dot( n, l ), 0.0 ), s = pow( max( dot( n, normalize( l + e ) ), 0.0 ), 38.0 );
-  float shine = abs( vC - 7.0 ) < 0.5 ? 0.6 : abs( vC - 5.0 ) < 0.5 ? 0.6 : abs( vC - 4.0 ) < 0.5 ? 0.32 : 0.07, rim = pow( 1.0 - abs( dot( n, e ) ), 3.0 );
+  float shine = abs( vC - 7.0 ) < 0.5 || abs( vC - 16.0 ) < 0.5 || abs( vC - 23.0 ) < 0.5 ? 0.6 : abs( vC - 5.0 ) < 0.5 ? 0.6 : abs( vC - 4.0 ) < 0.5 ? 0.32 : 0.07, rim = pow( 1.0 - abs( dot( n, e ) ), 3.0 );
   vec3 c = t * ( 0.42 + 0.95 * d + 0.12 * n.y ) + s * shine + vec3( 0.25, 0.62, 1.0 ) * rim * 0.42;
   gl_FragColor = vec4( c, 1.0 ) * uAlpha;
 }`;
@@ -194,7 +210,7 @@ const ease = (t) => t * t * (3 - 2 * t);
 export class ItemView {
   constructor(id, { order = 22, depth = true } = {}) {
     this.id = id; this.group = new THREE.Group(); this.spin = new THREE.Group(); this.group.add(this.spin); const g = modelOf(id);
-    this.u = { uFront: { value: 0 }, uAlpha: { value: 1 }, uDim: { value: 1 }, uPx: PX, uSheet: { value: atlas() } };
+    this.u = { uFront: { value: 0 }, uAlpha: { value: 1 }, uDim: { value: 1 }, uPx: PX, uSheet: { value: atlas() }, uHis: hisSheet() };
     this.solid = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: VS, fragmentShader: SOLID, ...PRE, depthWrite: true, depthTest: true })); this.wire = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: VS, fragmentShader: WIRE, ...PRE, depthWrite: false, depthTest: true }));
     this.solid.renderOrder = order; this.wire.renderOrder = order + 1; this.solid.frustumCulled = this.wire.frustumCulled = false; this.spin.add(this.solid, this.wire);
     this.k = 0; this.turn = (id.length * 1.7) % 6; this.hot = false; this.size = 1; this.goalSize = null; this.goal = null; this.lively = 0; this.dim = 1; this.was = false; this.whirl = 0;
