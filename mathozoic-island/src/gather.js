@@ -299,7 +299,9 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   const kept = () => [...paid].map(([id, p]) => ({ id, ...p, done: J && J.t.id === id ? J.done : p.done })).filter((q) => q.chops || q.swings || q.done > 0);
   const G = {
     math, ask, bend, front, begun: kept, sign: null, signPanel: null, felled, bites, before, update, mate, pressed, more: [], get held() { return held; }, get job() { return J; }, get near() { return near; }, get things() { return things.list; },
-    get busy() { return !!J || grip.busy || bend.on || !!wayOut || others(); }, get working() { return grip.busy; },
+    get busy() { return !!J || grip.busy || bend.on || !!wayOut || others(); },
+    // (busy with something the view from above has to wait for: being carried by one of your animals is not, it stands still with the island)
+    get tied() { return !!J || grip.busy || bend.on || !!wayOut || G.more.some((m) => m.busy && !m.lifted); }, get working() { return grip.busy; },
     // (1: your legs are laid on sloping ground by slope.js; 0: the axe's swing or the crouch has the feet on it already)
     get flat() { return G.more.some((m) => m.lifted) ? 0 : 1 - Math.max(grip.w || 0, bend.k); }, stands: standFor_, use() { if (ask.isOpen || J || bend.on || wayOut || others()) return true; return near ? begin(near) : false; }, letGo,
     lying: () => felled.filter((f) => f.n > 0).map((f) => { const p = f.lies ? f.lies.from : f.places ? [f.places[0].x, 0, f.places[0].z] : [f.t.x + 0.9, 0, f.t.z]; return { id: f.id2, n: f.n, x: +p[0].toFixed(2), z: +p[2].toFixed(2), turn: 0 }; }),
