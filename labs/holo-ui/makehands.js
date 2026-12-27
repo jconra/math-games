@@ -40,6 +40,8 @@ export const HOW = {
   pick: { low: -0.24, joint: 0.35, seat: 0.35, off: [0.14, 0.02], wind: [[0.35, 0.16], [-0.33, 0.115]], slide: [1, -0.33, 0.36], turn: { h: [0.8, 0.3, 0.45], e: [-0.35, 0.93, 0] }, up: 0.2 },
   // (a torch: no stone. The right hand takes both vines up as the left takes the stick, and the left keeps what is made: `left`)
   torch: { low: -0.24, joint: 0.4, seat: 0.4, off: [0, 0], wind: [[0.41, 0.115], [0.34, 0.11]], up: 0.18, left: true },
+  // (a net: the same work as a rope, with four ropes: two up in each hand, laid round into a ring and knotted into one another as they go)
+  net: { low: 0, joint: 0, coil: 0.15, lies: { rope: [[0.17, 0.05, 0.42], [-0.18, 0.05, 0.42], [0.08, 0.05, 0.62], [-0.4, 0.05, 0.54]] }, at: { joint: [0.02, 0.8, 0.44], h: [0.05, 0.95, 0.3], e: [-0.8, -0.05, 0.6] }, up: 0 },
   rope: { low: 0, joint: 0, coil: 0.15, lies: { vine: [[0.15, 0.05, 0.42], [-0.16, 0.05, 0.42], [0.06, 0.05, 0.56], [-0.34, 0.05, 0.5]] }, at: { joint: [0.02, 0.8, 0.44], h: [0.05, 0.95, 0.3], e: [-0.8, -0.05, 0.6] }, up: 0 },
 };
 export const howOf = (id) => HOW[id] || HOW.axe;
@@ -105,7 +107,7 @@ export function makeHands(A, { heightAt, heard = () => {} }) {
   const GREEN = new THREE.MeshStandardMaterial({ color: 0x6d7a35, roughness: 0.9 });
   // THE WORK, second by second: when each hand goes down, comes up, joins, winds; what goes in when
   function line(w) {
-    const L = { in: [] }, stones = w.parts.filter((p) => p.id === 'stone' || p.id === 'handaxe'), vines = w.parts.filter((p) => p.id === 'vine'); L.grab = 0.62; L.shut = 0.74; L.up = 1.34; L.dips = [];
+    const L = { in: [] }, stones = w.parts.filter((p) => p.id === 'stone' || p.id === 'handaxe'), vines = w.parts.filter((p) => p.id === 'vine' || p.id === 'rope'); L.grab = 0.62; L.shut = 0.74; L.up = 1.34; L.dips = [];
     if (w.coil) { let t = L.up + 0.1; L.wind = vines.map((p) => { const q = { p, a: t, b: t + 0.92 }; t += 0.92; L.in.push([t - 0.1, p.i]); return q; }); L.turn = t + 0.1; L.end = t + 0.7; return L; }
     if (!w.stick) { L.hits = [1.62, 1.98, 2.34, 2.7, 3.06]; L.in.push([L.hits[1], 0], [L.hits[4], 1]); L.shape = [L.hits[0], L.hits[4]]; L.turn = 3.3; L.end = 3.85; return L; }
     for (const p of w.parts) if (p.id === 'stick') L.in.push([L.up, p.i]);
@@ -129,7 +131,7 @@ export function makeHands(A, { heightAt, heard = () => {} }) {
 
   // ── one moment of the work ──
   function show(t, dt) {
-    const L = W.line, w = W, T = w.T, H = hand, tool = toolAt(t), done = t >= L.end; const stones = w.parts.filter((p) => p.id === 'stone' || p.id === 'handaxe'), a = stones[0], b = stones[1], vines = w.parts.filter((p) => p.id === 'vine');
+    const L = W.line, w = W, T = w.T, H = hand, tool = toolAt(t), done = t >= L.end; const stones = w.parts.filter((p) => p.id === 'stone' || p.id === 'handaxe'), a = stones[0], b = stones[1], vines = w.parts.filter((p) => p.id === 'vine' || p.id === 'rope');
     const thumbLeft = way([1, 0.05, 0.1]), thumbUp = way([0.3, 0.94, 0.05]), fwd = way([0, -0.3, 1]), Qdown = basis(fwd, thumbLeft), Qup = basis(fwd, thumbUp), axis = V3(0, 1, 0).applyQuaternion(tool.q), blade = V3(1, 0, 0).applyQuaternion(tool.q);
     // (how far down the body goes: both hands to the ground first, the right again for the vines)
     P.rWant = Math.max(seg(t, 0, L.grab * 0.85) * (1 - seg(t, L.shut + 0.14, L.up + 0.12)), ...L.dips.map((d) => seg(t, d.down, d.at - 0.04) * (1 - seg(t, d.shut + 0.12, d.up + 0.12)) * 0.98)); P.r = P.rWant; toolAt(t);

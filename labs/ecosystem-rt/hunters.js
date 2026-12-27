@@ -15,7 +15,7 @@ import { CALL_GROUND } from './runlog.js?v=38';
 import { eatsPlants } from './firstherd.js?v=8';
 import { inObstacle } from './physics.js?v=36';
 import { folkOf, hookMeat, phase, end, nearest, round, say } from './tame.js?v=4';
-import { frighten, dropMind, call } from './people.js?v=4';
+import { frighten, dropMind, call, hunts } from './people.js?v=4';
 import { MEAT, piecesOf, mealsOf } from './hunterrules.js?v=1';
 export { MEAT };
 
@@ -79,7 +79,7 @@ function mind(sim, a, m) {
   if (HUNTS.has(a.state) && a.target !== null && !(a.target.target === a && HUNTS.has(a.target.state)) && ((a.target.tm !== null && a.target.tm.tame) || (m.order && m.need !== 'food'))) { a.state = IDLE; a.target = null; a.food = null; a.why = 0; a.thinkAt = tick + secs(5); }
   return m.ride || m.led || m.food || m.hurt ? undefined : guards(sim, a, m, tick, due);
 }
-function up(sim, a, m, meal) { m.slp = 0; m.dz = 0; a.sl = 1; m.fed1 = meal; m.knows ||= meal; m.hit = a.hitAt; phase(sim, a, 'rises', MEAT.rises); say(sim, a, 'wakes', { meal }); a.miT = sim.tick + secs(MEAT.dart.calm); }
+function up(sim, a, m, meal, net = false) { m.slp = 0; m.dz = 0; a.sl = 1; m.fed1 = meal; m.knows ||= meal; m.hit = a.hitAt; phase(sim, a, 'rises', MEAT.rises); if (!net) say(sim, a, 'wakes', { meal }); a.miT = sim.tick + secs(MEAT.dart.calm); }
 // (nothing is left in it, and it was never fed: as wild as before, and nothing is kept of it)
 function forget(sim, a, m) { a.sl = 1; if (m.tame || m.trust > 0 || m.knows || m.food || m.dz > 0 || m.slp || m.mum) return; const F = sim.folk, i = F.mine.indexOf(a); if (i >= 0) F.mine.splice(i, 1); a.tm = null; }
 
@@ -107,4 +107,4 @@ function act(sim, a, m, dt) {
   if (!MINE.has(m.ph)) return false; const d = m.free ? dist(a, m.sx, m.sy) : 0; if (m.ph === 'asleep' || m.ph === 'rises') { stop(a); return true; }
   if (m.free && d > 0.5) goTo(sim, a, m.sx, m.sy, m.ph === 'meets' ? 1.35 : m.dry ? Math.max(0.9, 0.55 / Math.max(0.1, a.sl) / Math.max(0.3, a.walk)) : 0.9, dt); else { stop(a); if (m.ph !== 'drowsy' && Math.abs(wrap(Math.atan2(m.ly - a.y, m.lx - a.x) - a.h)) > 0.05) round(sim, a, m.lx, m.ly, dt); } return true;
 }
-hookMeat({ meaty, takes, foodOf, mealOf: (a) => piecesOf(a.m), mealsOf: (a) => mealsOf(a.m), goods: MEAT.goods, apart: MEAT.apart, dart, mind, act, ate(sim, a, m) { if (!m.tame) m.ate1 = true; }, now: (a, m) => ({ meat: true, dz: Math.ceil(m.dz - 1e-6), dn: m.dn, slp: m.slp, byHand: a.m <= MEAT.byHand }) });
+hookMeat({ hunts, calms: (sim, a) => { dropMind(sim, a, MEAT.dart.calm); }, rises: (sim, a, m) => up(sim, a, m, false, true) /* (out of a net: it did not sleep) */, meaty, takes, foodOf, mealOf: (a) => piecesOf(a.m), mealsOf: (a) => mealsOf(a.m), goods: MEAT.goods, apart: MEAT.apart, dart, mind, act, ate(sim, a, m) { if (!m.tame) m.ate1 = true; }, now: (a, m) => ({ meat: true, dz: Math.ceil(m.dz - 1e-6), dn: m.dn, slp: m.slp, byHand: a.m <= MEAT.byHand }) });

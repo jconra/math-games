@@ -7,6 +7,8 @@
 //   ammo      what one shot takes out of the pack, or null: `charge`: so many shots in it, filled at the power board
 export const WEAPONS = {
   spear: { name: 'Spear', way: 'spear', harm: 15, per: 5, reach: 26, sure: 15, thick: 0.03, ammo: null, thrown: true, sound: 'spear', lands: 'arrow lands', zoom: 0.86 },
+  // (no weapon at all, and there on Friendly too: held, aimed and thrown as the spear is. aimed: it goes where you look, its fall is thought of by itself. net.js)
+  net: { name: 'Throwing net', way: 'spear', harm: 0, per: 3.4, reach: 13, sure: 9, thick: 0.12, ammo: null, thrown: true, net: true, aimed: true, sound: 'spear', zoom: 0.92 },
   bow: { name: 'Bow', way: 'bow', harm: 20, per: 20, reach: 110, sure: 60, thick: 0.02, ammo: 'arrow', darts: 'dart', sticks: 'arrow', sound: 'bow', lands: 'arrow lands', zoom: 0.8 },
   rifle: { name: 'Rifle', way: 'rifle', harm: 62, per: 100, reach: 300, sure: 200, thick: 0.02, ammo: 'round', darts: 'shortdart', sound: 'rifle', zoom: 0.55 },
   gauss: { name: 'Gauss gun', way: 'gauss', harm: 112, per: 0, reach: 400, sure: 300, thick: 0.05, ammo: null, charge: 12, sound: 'gauss', zoom: 0.55 },

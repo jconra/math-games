@@ -23,10 +23,12 @@
 //   foods()               what lies about: [{ id, kind, x, z, heading, berries, by }]
 //   of(id), list()        an animal that has been fed, all of them: { id, kind, name, model (the file it is drawn with), kg, trust, tame, ph, doing, order, need, stuck, wants, food, water, health (each 0 to 100), fed (berries), sitting (berries from your hand since you held it out), feedings, needs (feedings in all), x, z, at }
 //   order(id, what, { x, z, r, who })     a tame one: 'follow' (who: the place in isle.people's list of the one it goes with; without it, whoever is nearest), 'stay' (where it is), 'home' (about x, z)
+//   net(id, on)           your net is over it, or is taken off (true: it was told). holds(a): whether a net holds one of its weight: '' or 'big', 'small', 'yours', 'no' (it swims or flies); under(id): the seconds it still lies there, 0: not in a net
 //   way(k), ways          how long it takes: 'sitting', 'days', 'size'
 //   tell(k), look(id)     how one can tell: 'nothing' but what it does, or 'light': a small mark of light over the one you look at (look(id), each frame)
 //   on(fn)                fn({ what, id, ... }), on the frame it is seen: 'come', 'eat', 'ate' (berries, food, left), 'trust' (trust), 'tame', 'full', 'startled', 'no way', 'lost' (cause)
 import { TAME } from '../ecosystem-rt/tamerules.js?v=2';
+import { TICK } from '../ecosystem-rt/world.js?v=37';
 import { dartsFor } from './darts.js?v=1';
 import { eatsPlants } from './notice.js?v=5';
 import { hash01, MOOD } from './driver.js?v=9';
@@ -34,7 +36,7 @@ import { hash01, MOOD } from './driver.js?v=9';
 // what is drawn, and how: seconds its head takes to a hand (and per metre of its length; `low` times that to the ground), how high the food lies over the ground, a berry's size;
 // room: metres its mouth keeps to the side of whoever it stands before while it is not eating, when it is nearer to them than `over`;  level: it looks at a face as if it were at least so far from its head;  mark: the mark of light hangs so high over its feet, a share of its length and metres;  beside: it keeps its head up with someone so near before it, metres past half its length
 export const DRAW = { reach: 0.75, perMetre: 0.055, back: 0.9, low: 1.4, heap: 0.07, rim: 0.42, berry: 0.028, face: 1.55, up: 0.7, room: 0.8, over: 1.7, level: 7, mark: [0.42, 0.4], beside: 2.5 };
-export const DOES = { look: 'looking at what you hold', come: 'coming to you', stop: 'stopped, watching you', eat: 'eating', chew: 'chewing', ask: 'waiting for more', startled: 'startled', waits: 'waiting for you to step back', follow: 'coming along', home: 'going back to the lab', greet: 'come to meet you', stay: 'going back to its place', stung: 'drowsy', drowsy: 'drowsy', asleep: 'asleep', rises: 'waking up', goes: 'going its way', meets: 'going to meet a hunter', roars: 'roaring at a hunter' };
+export const DOES = { look: 'looking at what you hold', come: 'coming to you', stop: 'stopped, watching you', eat: 'eating', chew: 'chewing', ask: 'waiting for more', startled: 'startled', waits: 'waiting for you to step back', follow: 'coming along', home: 'going back to the lab', greet: 'come to meet you', stay: 'going back to its place', stung: 'drowsy', drowsy: 'drowsy', asleep: 'asleep', rises: 'waking up', goes: 'going its way', meets: 'going to meet a hunter', roars: 'roaring at a hunter', net: 'under your net' };
 // (a hunter's own doings, hunters.js: what it stands in, and what it looks at then: the place the simulation says, or its own feet)
 const HUNTER = { stung: ['flinch', 'at'], drowsy: ['heavy', 'low'], asleep: ['rest', ''], rises: ['hand', ''], goes: ['', ''], meets: ['', 'at'], roars: ['roars', 'at'] };
 const NONE = {}, clamp = (x) => Math.max(0, Math.min(1, x)), smooth = (x) => { const t = clamp(x); return t * t * (3 - 2 * t); };
@@ -67,6 +69,7 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
     nudge(id, at, secs = 2.5) { const k = K.get(id); if (k) k.nudge = { at, t: secs }; return !!k; },
     note(id, data) { if (data) { notes.set(id, { ...(notes.get(id) || {}), ...data }); for (const k in notes.get(id)) if (notes.get(id)[k] == null) delete notes.get(id)[k]; } return notes.get(id) || {}; },
     own(id) { wake(); send({ own: id }); },
+    net(id, on = true) { wake(); send({ net: { id, ...(on ? null : { off: true }) } }); return running; }, holds(a) { const sp = SPECIES[a.k] || SPECIES.find((s) => s.id === a.kind) || NONE, kg = a.kg || 0; return mine(a.id)?.tame ? 'yours' : sp.sea || sp.flies || a.swim || a.water ? 'no' : kg > TAME.net.most ? 'big' : kg < TAME.net.least ? 'small' : ''; }, under: (id) => { const k = K.get(id); return k && k.net ? Math.max(0.1, (k.net - k.t) * TICK) : 0; }, tug: (id) => K.get(id)?.tug || 0,
     ride(id, at = null, after = null) { if (rider && rider.id !== id) send({ ride: { id: rider.id, off: true } }); rider = id && mine(id)?.tame ? { id, at, after } : null; sinceRide = 9; return !!rider; }, get ridden() { return rider ? rider.id : 0; },
     // (nests, eggs, babies)
     lead(id, at = null, { graze } = {}) { if (at && mine(id)?.tame) { if (!leads.has(id) || graze !== undefined) send({ eggs: { led: { id, on: true, graze: graze || 0 } } }); leads.set(id, at); return true; } if (leads.delete(id)) { send({ ride: { id, off: true } }); send({ eggs: { led: { id, on: false } } }); } return false; }, led: (id) => leads.has(id), small(id, k) { if (k >= 1) young.delete(id); else young.set(id, k); },
@@ -92,7 +95,7 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
   // ---- what it says back (island.js onMsg): kept till the drawing has come to that tick ----
   function heardOf(folk, tick) {
     if (!folk) return; F = folk; if (folk.keep) keep = folk.keep; for (const q of folk.log) if (q.n > heard) { heard = q.n; wait.push(q); if (q.what === 'back' && notes.has(q.was)) { notes.set(q.id, notes.get(q.was)); notes.delete(q.was); } }
-    for (const m of folk.mine) { let k = K.get(m.id); if (!k) K.set(m.id, k = { id: m.id, q: [], ph: '', at: 0, food: 0, u: 0, up: 0, chew: 0, ct: 0, look: null, spot: null, seen: 0 }); const l = k.q.length ? k.q[k.q.length - 1] : k; if (l.ph !== m.ph || l.at !== m.at) k.q.push({ ph: m.ph, at: m.at, until: m.until, food: m.food }); k.m = m; k.seen = tick; }
+    for (const m of folk.mine) { let k = K.get(m.id); if (!k) K.set(m.id, k = { id: m.id, q: [], ph: '', at: 0, food: 0, u: 0, up: 0, chew: 0, ct: 0, look: null, spot: null, seen: 0 }); const l = k.q.length ? k.q[k.q.length - 1] : k; if (l.ph !== m.ph || l.at !== m.at || !l.net !== !m.net) k.q.push({ ph: m.ph, at: m.at, until: m.until, food: m.food, net: m.net || 0 }); else l.net = m.net || 0; k.m = m; k.seen = tick; }
     for (const f of folk.foods) { const g = f.id === 'hand' ? hand : foods.get(f.id); if (g && !wait.some((q) => q.what === 'ate' && q.food === f.id)) g.sim = f.n; }
   }
 
@@ -109,7 +112,7 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
     for (const [id, k] of young) { const a = byId.get(id); if (a) { a.scale *= k; a.len *= k; } } for (const [id, at] of leads) { const a = byId.get(id), q = a && at(); if (q) { a.x = q.x; a.z = q.z; a.y = q.y ?? heightAt(q.x, q.z); a.v = q.v; a.h = Math.atan2(Math.cos(q.h), Math.sin(q.h)); a.led = q; } }
     for (const k of K.values()) {
       const a = byId.get(k.id); if (!a) { if (k.seen < t - 60) K.delete(k.id); continue; }
-      while (k.q.length && k.q[0].at <= t) { const p = k.q.shift(); k.ph = p.ph; k.at = p.at; k.until = p.until; k.food = p.food || k.food; k.ct = p.ph === 'chew' ? 0 : k.ct; }
+      while (k.q.length && k.q[0].at <= t) { const p = k.q.shift(); k.ph = p.ph; k.at = p.at; k.until = p.until; k.food = p.food || k.food; k.net = p.net || 0; k.ct = p.ph === 'chew' ? 0 : k.ct; }
       if (k.nudge && (k.nudge.t -= dt) <= 0) k.nudge = null;
       const still = a.v < 0.15, nose = k.nudge && still ? k.nudge.at() : null, eats = (k.ph === 'eat' && still) || !!nose, len = a.len; k.t = t; const spot = nose || (k.food && spotOf(k.food)); if (spot) k.spot = spot;
       // (the head goes down or out to the food in its own time, and comes up again a little slower; it chews with its head up)
@@ -120,7 +123,8 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
       const face = nearestTo(a.x, a.z), goes = hand && hand.id === k.id && hand.soon ? hand.soon() : null, to = goes ? { x: goes.x, y: heightAt(goes.x, goes.z), z: goes.z } : face, H = HUNTER[k.ph], looks = still && k.ph && !H && !['eat', 'chew', 'home', 'stay'].includes(k.ph), fd = face ? Math.max(0.1, Math.hypot(face.x - a.x, face.z - a.z)) : 0, fk = to ? Math.max(1, (len * 0.5 + DRAW.level) / Math.max(0.1, Math.hypot(to.x - a.x, to.z - a.z))) : 1, at = looks && to ? { x: a.x + (to.x - a.x) * fk, y: to.y + DRAW.face, z: a.z + (to.z - a.z) * fk } : H ? hunterLooks(H[1], k, a, t) : null;
       k.up = clamp(k.up + (at ? dt : -dt) / DRAW.up); if (at) k.look = k.look ? mixTo(k.look, at, dt) : { ...at }; else if (k.up <= 0) k.look = null;
       { const by = still && !a.led /* (a baby at your heels, or in your arms: so small that a step aside of `room` would wring its neck) */ && a.pose !== 5 && face && fd < len * 0.5 + 3.5; k.face = by ? face : k.in > 0 ? k.face : null; k.in = clamp((k.in || 0) + (by ? dt : -dt) / 0.8); }          // (5: asleep)
-      a.tm = k; if (H) { if (H[0] && (still || H[0] === 'rest')) a.mood = H[0]; }
+      // (under a net it lies on its belly, awake, whatever it is at: island.js, lielow.js)
+      a.tm = k; if (k.net) { a.mood = 'rest'; a.low = true; const left = (k.net - t) * TICK, long = left > 6 ? 2.3 : 1.25, u = ((now + hash01(a.id, 5, 3) * long) % long) / (left > 6 ? 0.9 : 0.8), to = !['look', 'eat', 'chew'].includes(k.ph) && a.pose === 5 && u < 1 ? Math.sin(u * Math.PI) : 0; k.tug = (k.tug || 0) + (to - (k.tug || 0)) * Math.min(1, dt * 12); } else if (k.tug) k.tug = 0; if (k.net) { /* tugged at: hold(), below */ } else if (H) { if (H[0] && (still || H[0] === 'rest')) a.mood = H[0]; }
       else if (k.ph && !['startled', 'home', 'stay', 'ride', 'warn', 'nears', 'comes'].includes(k.ph)) a.mood = still && k.ph === 'eat' && spot && !spot.hand ? 'heap' : 'hand';
       // (and one that knows you, at its own idling right beside you: it does not put its nose, and its horns, down to the ground through you)
       else if (a.led) { a.mood = a.led.mood || 'idle'; if (a.led.look) { k.look = { ...a.led.look }; k.up = 1; } }
@@ -134,7 +138,8 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
   const lookOf = (a) => { const k = a.tm; return k && k.look && k.up > 0 ? { x: k.look.x, y: k.look.y, z: k.look.z, up: smooth(k.up) } : null; };
   // (after the pose is on and the ground is kept clear of)
   function hold(B, a) {
-    const k = a.tm; if (!k) return; const s = k.spot, w = smooth(k.u); mouth.to(B, null, 0, null); let at = null, how = w;
+    const k = a.tm; if (!k) return; if (k.tug > 0.01) { B.o.rotation.z += 0.15 * k.tug * Math.sin(now * 12); B.o.rotation.y += 0.09 * k.tug * Math.sin(now * 7.7 + 1); B.o.rotation.x -= 0.05 * k.tug * (1 + Math.sin(now * 12 + 1.4)); B.o.position.y += 0.012 * a.len * k.tug; B.o.updateMatrixWorld(true); }          // (under a net it throws itself from side to side, and lies still between)
+    const s = k.spot, w = smooth(k.u); mouth.to(B, null, 0, null); let at = null, how = w;
     // (between two mouthfuls it swings its head aside, out of your face, to the side the hand was on, and back to the hand to eat. Drawn straight back its head would fold down, horns first)
     if (k.face && k.in > 0) { const m = mouth.at(B), f = k.face, dx = a.x - f.x, dz = a.z - f.z, d = Math.hypot(dx, dz) || 1, off = m ? ((m[0] - f.x) * dx + (m[2] - f.z) * dz) / d : 9, sx = -dz / d, sz = dx / d; if (m && off < DRAW.over) { if (!k.side) { const q = s || { x: m[0], z: m[2] }, l = (q.x - f.x) * sx + (q.z - f.z) * sz; k.side = l < 0 ? -1 : 1; } const lat = ((m[0] - f.x) * sx + (m[2] - f.z) * sz) * k.side, go = Math.max(0, DRAW.room - lat) * smooth(k.in) * smooth((DRAW.over - off) / 0.5) * k.side; if (go) { at = { x: m[0] + sx * go, y: m[1] + 0.12 * Math.abs(go), z: m[2] + sz * go }; how = 1; } } } else k.side = 0;
     if (s && w > 0) { const y = s.y + (k.nib ? 0.018 * Math.sin(k.ct * 6.1) : 0); at = at ? { x: at.x + (s.x - at.x) * w, y: at.y + (y - at.y) * w, z: at.z + (s.z - at.z) * w } : { x: s.x, y, z: s.z }; }

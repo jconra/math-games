@@ -51,7 +51,7 @@ export async function make(G) {
     for (const o of T.offers(p.x, p.z, HUNTER.near + 3)) {
       // (a hunter takes meat or fish, a small one from your hand; a big one, and one asleep: hunter.js)
       const eats = o.eats === 'meat', n = eats ? raw && !S.hunter.big(o) : berries, far = eats ? HUNTER.near : TAME.near.feed; if (!eats && !o.tame && o.off > TAME.near.feed + 3 + 6) continue;
-      const a = N.find((q) => q.id === o.id), m = a && mouthOf(o.id); if (!a || !m) continue; if (T.led?.(o.id)) continue; /* (a baby at your heels has signs of its own: eggs.js) */ const off = Math.hypot(m[0] - p.x, m[2] - p.z), beside = !eats && besideOf(a, p) < TAME.near.beside /* (a long-neck's side is farther from its mouth than you hold a hand out) */, t = { id: 'beast' + o.id, beast: o.id, o, x: a.x, z: a.z, r: Math.max(0.3, a.wide / 2) + 0.4 /* (a little round it: it has moved since the ways' own shape of it was taken, and would stand in its own way) */, heading: a.heading, half: Math.max(0, a.half * 0.9), use: true, by: S };
+      const a = N.find((q) => q.id === o.id), m = a && mouthOf(o.id); if (!a || !m) continue; if (T.led?.(o.id) || (o.tame && T.under?.(o.id))) continue; /* (first the net comes off it: net.js) */ /* (a baby at your heels has signs of its own: eggs.js) */ const off = Math.hypot(m[0] - p.x, m[2] - p.z), beside = !eats && besideOf(a, p) < TAME.near.beside /* (a long-neck's side is farther from its mouth than you hold a hand out) */, t = { id: 'beast' + o.id, beast: o.id, o, x: a.x, z: a.z, r: Math.max(0.3, a.wide / 2) + 0.4 /* (a little round it: it has moved since the ways' own shape of it was taken, and would stand in its own way) */, heading: a.heading, half: Math.max(0, a.half * 0.9), use: true, by: S };
       if (o.tame) { if (Math.min(off, Math.hypot(a.x - p.x, a.z - p.z) - a.long / 2) < TAME.near.yours) out.push({ ...t, kind: 'yours', reach: TAME.near.yours, last: 0.3 }); }
       else if (n && o.may) { if (off < far || beside) out.push({ ...t, kind: 'feed', reach: far + 2, last: 1.6, hold: !gather.math }); }
       else if (n && WHY[o.why] && (off < TAME.near.why || beside)) out.push({ ...t, kind: 'why', reach: TAME.near.why, last: 2.2 });
@@ -84,7 +84,7 @@ export async function make(G) {
   function seek() {
     const b = beastOf(J.id), a = T.of(J.id), s = me.c.size || 1; if (!b) return false; const reach = plan(J.high).far, was = [me.pos.x, me.pos.z]; J.from = { x: b.x, z: b.z }; J.seen = J.t;
     const tried = [], ok = (x, z) => room(x, z) && Math.abs(isle.heightAt(x, z) - isle.heightAt(b.x, b.z)) < Math.max(1.6, b.long * 0.12) && !tried.some((q) => Math.hypot(q[0] - x, q[1] - z) < 0.05);
-    const at = (out) => standAt(b, { out, gap: mix(...TAME.gap, a ? a.trust : 0), reach, side: ARM.side * s, me: me.pos, ok });
+    const at = (out) => standAt(b, { out, gap: T.under?.(J.id) ? 0.1 /* (under a net it cannot come to you) */ : mix(...TAME.gap, a ? a.trust : 0), reach, side: ARM.side * s, me: me.pos, ok });
     // (first as on level ground, then for the ground there: from above, a long neck comes down to a hand nearer by)
     for (let k = 0; k < 4; k++) { let P = at(T.reach(J.id, J.high)); if (P) P = at(T.reach(J.id, J.high, P.palm)) || P; if (!P) break; const way = wayRound(b, was, [P.x, P.z], (ax, az, bx, bz) => ways.clear(ax, az, bx, bz)); if (way) { J.place = P; J.way = way; J.last = 4 + J.t + lengthOf(was, way) / 1.1; J.on = null; J.stuck = 0; return true; } tried.push([P.x, P.z]); }
     return false;
