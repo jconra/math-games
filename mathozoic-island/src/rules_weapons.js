@@ -22,6 +22,7 @@ export const AIM = {
   far: 0.62,                                   // (how near behind you the camera comes: a share of its distance on foot)
   cone: 0.075, look: 160,                      // (what you aim at: the animal nearest the middle of the sight, so far to a side of it at most (radians) and so far off (metres))
   every: 75, calm: 0.9,                        // (seconds from one question to the next at the least; and it is asked once the sight has been on one that has not seen you for so long)
+  ahead: 2.2,                                  // STAND-IN (metres: an arrow or a spear goes so far at most before one that walks, to where it will be; a faster one has to be led by eye)
   threat: 16, lost: 3,                         // (metres: one that means you, nearer than this, puts the card away; seconds the right answer waits for the animal to come back into the sight)
   frees: 9,                                    // (seconds the weapon stays up by itself after the card, so that the answer can be used)
   touch: 0.2,                                  // (a thumb held on the button so long takes aim; let go before that: a stab, or nothing)
