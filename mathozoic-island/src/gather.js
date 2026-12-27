@@ -30,11 +30,13 @@ import { RULES } from './rules.js?v=10';
 import { GOES } from './carry.js?v=11';
 import { turnTo } from './people.js?v=9';
 import { heardTree, heardStone } from './sounds.js?v=11';
-import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, swingsWith, tooThick, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=10';
+import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, swingsWith, tooThick, axeAt, restOf, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=10';
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=3';
 import { standAt, contact } from './stand.js?v=2';
 import { makeBend } from './bend.js?v=1';
 import { makeArms } from './arms.js?v=1';
+import { isSown } from '../../labs/dino/gather.js?v=4';          // (a bush you planted bears more than a wild one: rules_farm.js)
+import { FARM } from './rules_farm.js?v=1';
 
 // how high over the thing's foot the card hangs, metres; the heights over your feet the axe is swung at (grip.js: lower or higher than these the arms do not go)
 export const UP = { tree: 1.45, stone: 1.0, site: 1.0, berries: 1.0 }, BLOW = { low: 0.4, high: 1.2 };
@@ -59,7 +61,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   function here() {
     const I = L(), p = me.pos, out = []; if (!I) return out; const N = I.near(p.x, p.z, 3.2);
     // (a very great palm is cut higher than an axe is swung: about one tree in a hundred, and it is left alone)
-    for (const t of N.trunks) if (t.wood && tooHigh(t) < 0.12) out.push({ kind: 'tree', id: t.id, x: t.x, z: t.z, r: t.r, height: t.height, of: t.kind });
+    for (const t of N.trunks) if (axeAt(t) && tooHigh(t) < 0.12) out.push({ kind: 'tree', id: t.id, x: t.x, z: t.z, r: t.r, height: t.height, of: t.kind });
     for (const b of N.boulders) if (!b.site && b.size >= RULES.stone.least && b.size <= RULES.stone.most) out.push({ kind: 'stone', id: b.id, x: b.x, z: b.z, r: b.r, heading: b.heading, half: b.half, size: b.size, high: b.height });
     for (const b of N.bushes) if (b.berries) out.push({ kind: 'berries', id: b.id, x: b.x, z: b.z, y: b.y, r: b.r, height: b.height, reach: 1.1 });
     if (100 - carry.vital.drink >= RULES.thirsty) { const w = carry.fresh(1.3); if (w) out.push({ kind: 'water', id: 'water', x: w.x, z: w.z, y: w.level, level: w.level, r: 0.15, reach: 1.3, last: 0.4 }); }
@@ -199,7 +201,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     if (t.kind === 'water') { if (said === 'up') { J.drinking?.h?.stop?.(0.06); J.drinking = play('drink', hand); } if (said === 'sip' && !J.drunk) { J.drunk = true; carry.drink(); } if (said === 'done') { stay(t); J = null; } return; }
     if (said === 'dip' && G.math && !J.got) pick(); if (said === 'done') { if (!J.got) letGo(); else { stay(t); J = null; } }
   }
-  function pick() { const t = J.t, b = L().pick(t.id); J.got = true; paid.delete(t.id); if (!b) return; const n = berriesOf(b.height), f = [], y = b.height, hand = me.c.bones.WristL.getWorldPosition(V.set(0, 0, 0)).toArray(); play('picked', V.clone()); const own = L().berries.hang?.(numberOf(t.id), Math.min(n, carry.fits('berries', n)), hand); if (own) { gain({ id: t.id, id2: 'berries', n, places: own, bush: true, of: numberOf(t.id), spread: [0.07, 0.07, 0.07] }); saved(); return; } for (let i = 0; i < 5; i++) { const a = J.to[2] + Math.PI + (i - 2) * 0.55; f.push([b.x + Math.sin(a) * t.r * 0.7, b.y + y * (0.5 + 0.09 * ((i * 3) % 5)), b.z + Math.cos(a) * t.r * 0.7]); } gain({ id: t.id, id2: 'berries', n, places: f, bush: true }); saved(); }
+  function pick() { const t = J.t, b = L().pick(t.id); J.got = true; paid.delete(t.id); if (!b) return; const n = isSown(numberOf(t.id)) ? FARM.gives.bush : berriesOf(b.height), f = [], y = b.height, hand = me.c.bones.WristL.getWorldPosition(V.set(0, 0, 0)).toArray(); play('picked', V.clone()); const own = L().berries.hang?.(numberOf(t.id), Math.min(n, carry.fits('berries', n)), hand); if (own) { gain({ id: t.id, id2: 'berries', n, places: own, bush: true, of: numberOf(t.id), spread: [0.07, 0.07, 0.07] }); saved(); return; } for (let i = 0; i < 5; i++) { const a = J.to[2] + Math.PI + (i - 2) * 0.55; f.push([b.x + Math.sin(a) * t.r * 0.7, b.y + y * (0.5 + 0.09 * ((i * 3) % 5)), b.z + Math.cos(a) * t.r * 0.7]); } gain({ id: t.id, id2: 'berries', n, places: f, bush: true }); saved(); }
 
   // ── each frame, once the axe is where it is ──
   function update(dt, { W = 1, H = 1, tall = W < 700 } = {}) {
@@ -267,8 +269,9 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   const restful = (T) => T && T.t > 0.9 && (T.t > 2.4 || T.pieces.every((p) => Math.hypot(...p.v) < 0.55 && Math.hypot(...p.w) * p.r < 0.7));
   // up the beam, as much as fits; the rest is still there, whole, to come back for
   function gain(f) {
-    const n = f.n, k = Math.min(n, carry.fits(f.id2, n)), secs = Math.min(4.5, GOES[f.id2].secs(k)); if (!k) { carry.full(); return; }
-    let begun = false; const { left } = carry.take(f.id2, n, f.places, { spread: f.spread, onRun: (u) => { if (f.spread) L().berries.leave(f.of, u >= 1 ? 1 : Math.min(0.999, u + 0.12 / secs)); if (!begun) { begun = true; if (!f.n && !f.bush && !(f.with && f.with.n)) { if (f.h.clear) f.h.clear(secs); else L().clearFallen(f.id, secs); } } if (f.bite && !f.n) f.bite.gone(1 - clamp(u * 1.6)); }, }); f.n = f.bush ? 0 : left; saved();
+    const lay = (left) => { const r = restOf(f, left, me.pos); if (r) carry.ground.put(f.id2, r.n, r.x, r.z); };          // (a bush is bare from here on: what does not fit lies there)
+    const n = f.n, k = Math.min(n, carry.fits(f.id2, n)), secs = Math.min(4.5, GOES[f.id2].secs(k)); if (!k) { carry.full(); lay(n); if (f.bush) saved(); return; }
+    let begun = false; const { left } = carry.take(f.id2, n, f.places, { spread: f.spread, onRun: (u) => { if (f.spread) L().berries.leave(f.of, u >= 1 ? 1 : Math.min(0.999, u + 0.12 / secs)); if (!begun) { begun = true; if (!f.n && !f.bush && !(f.with && f.with.n)) { if (f.h.clear) f.h.clear(secs); else L().clearFallen(f.id, secs); } } if (f.bite && !f.n) f.bite.gone(1 - clamp(u * 1.6)); }, }); lay(left); f.n = f.bush ? 0 : left; saved();
   }
 
   // ── your partner ── clear of what you are at and out of your view of it, to watch; and there till you walk on, or till it is long over
