@@ -131,3 +131,8 @@ test('a game saved at home finds the way open again: that its skin is made is no
 test('a trunk before the beast is seen to be before it, one beside or behind it is not', () => {
   assert.equal(before([{ x: 0.2, z: 10, r: 0.3 }], [0, 0], [0, 20], 1), 1); assert.equal(before([{ x: 3, z: 10, r: 0.3 }, { x: 0, z: 24, r: 0.3 }, { x: 0, z: -2, r: 0.3 }], [0, 0], [0, 20], 1), 0);
 });
+
+test('the can of paint finds the fences: by the calls the island gives, and by the line of their own shader it is put into', () => {
+  const src = readFileSync(new URL('../src/homegifts.js', import.meta.url), 'utf8'), isle = readFileSync(new URL('../../labs/dino/island.js', import.meta.url), 'utf8'), api = readFileSync(new URL('../../labs/dino/fencing.js', import.meta.url), 'utf8'), work = readFileSync(new URL('../../labs/dino/fencework.js', import.meta.url), 'utf8');
+  assert.ok(!/isle\.fencing/.test(src), 'the island has no such name'); assert.match(src, /isle\.fence\?\.runs\(\)\.length/); assert.match(isle, /fence: fencing\.api/); assert.match(api, /runs: \(\) => \[/); const line = src.match(/const a = '([^']+)';/)[1]; assert.ok(work.includes(line)); assert.match(work, /customProgramCacheKey = \(\) => 'fence' \+/);
+});
