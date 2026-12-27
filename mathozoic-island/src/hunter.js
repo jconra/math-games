@@ -100,8 +100,20 @@ export function makeHunter(G, S) {
     look(dt, m); return still(to(m[0], m[2]));
   }
   // (what you hold lies between your palms, as they are drawn)
-  function step() { if (!J || !(J.state === 'come' || J.state === 'lay') || J.laid) { for (const q of held) q.visible = false; return; } if (J.state === 'come' && !(L.on)) return; const K = lookOf(J.good); if (!K) return; L.mid(W); for (let i = 0; i < J.n && i < held.length; i++) { const q = held[i]; q.visible = L.k > 0.5; q.position.set(W.x, W.y + K.size * K.lies * 0.5 + (i - (J.n - 1) / 2) * 0.05, W.z); q.rotation.set(0, me.heading + (i - 1) * 0.5, 0); } }
+  function step() { sleepers(); if (!J || !(J.state === 'come' || J.state === 'lay') || J.laid) { for (const q of held) q.visible = false; return; } if (J.state === 'come' && !(L.on)) return; const K = lookOf(J.good); if (!K) return; L.mid(W); for (let i = 0; i < J.n && i < held.length; i++) { const q = held[i]; q.visible = L.k > 0.5; q.position.set(W.x, W.y + K.size * K.lies * 0.5 + (i - (J.n - 1) / 2) * 0.05, W.z); q.rotation.set(0, me.heading + (i - 1) * 0.5, 0); } }
   function look(dt, m) { if (performance.now() - (input.lookedAt || 0) < 900) return; const k = 1 - Math.exp(-dt * 2.2), yaw = Math.atan2(m[0] - me.pos.x, m[2] - me.pos.z), d = wrap(yaw - view.yaw), keep = 0.5; if (view.own) { view.yaw += d * k; const far = Math.max(0.6, Math.hypot(m[0] - me.pos.x, m[2] - me.pos.z)), to = clamp(Math.atan2(m[1] - me.pos.y - 1.62, far), -0.9, 0.45); view.pitch += (to - view.pitch) * k; } else if (Math.abs(d) > keep) view.yaw += (d - Math.sign(d) * keep) * k; }
+  // ---- what a big sleeper lets you hear ---- (any of them, of a dart or by itself) the brush and its weight as it lies down, and each breath as its head begins to rise: asked of its own clips, so they
+  // are heard with what is seen
+  const heard = new Map(), past = (a, b, t) => b >= t && (a < t || b < a);
+  function sleepers() {
+    for (const [id, rec] of isle.bodies) {
+      const B = rec.body; if (!B?.o.visible) { heard.delete(id); continue; } let q = heard.get(id); const D = B.actions.get('LieDown'), Z = B.actions.get('Sleep'), down = D?.enabled && D.getEffectiveWeight() > 0.4 ? D.time : null, rest = Z?.enabled && Z.getEffectiveWeight() > 0.4 ? Z.time : null; if (down === null && rest === null) { if (q) heard.delete(id); continue; }
+      if (!q) heard.set(id, q = { down, rest, kg: T.of(id)?.kg ?? isle.near(B.o.position.x, B.o.position.z, 3, 'animals').animals.find((a) => a.id === id)?.kg ?? 0 }); if (q.kg < R.heavy) continue; const k = clamp(0.6 + 0.4 * Math.log(q.kg / 1000) / Math.log(3), 0.2, 1);
+      if (down !== null && q.down !== null && down > q.down && past(q.down, down, R.lands)) sounds.play('big one lies down', { at: B.o.position.clone(), k });
+      if (rest !== null && q.rest !== null) for (const t of R.breathes) if (past(q.rest, rest, t)) { const m = mouthOf(id); sounds.play('breath asleep', { at: m ? new THREE.Vector3(...m) : B.o.position.clone(), k: Math.max(0.35, k) }); }
+      q.down = down; q.rest = rest;
+    }
+  }
   // your partner keeps behind you, and watches it
   function mate() { if (!J) { P = null; return null; } const m = mouthOf(J.id); if (!m) return null; const at = V.set(...m), face = Math.atan2(m[0] - partner.pos.x, m[2] - partner.pos.z); if (!P && J.dir) { for (const s of [1, -1]) { const e = J.asleep ? R.back[0] + 1 : R.stand[0] + 2.5, x = m[0] + J.dir[0] * e - J.dir[1] * s * 1.6, z = m[2] + J.dir[1] * e + J.dir[0] * s * 1.6; if (ways.free(x, floor(x, z), z, 0.35) && !(isle.waterDepthAt(x, z) > 0.5)) { P = [x, z]; break; } } } if (P) { const d = Math.hypot(P[0] - partner.pos.x, P[1] - partner.pos.z); if (d > 0.4) return { to: P, v: Math.min(1.8, 0.4 + d), face, look: d > 1 ? null : at }; } return { to: null, v: 0, face, look: at }; }
 
