@@ -27,6 +27,8 @@ export function makePicking({ P, rules, deck, camera, matrix, seat, next, back, 
     if (S.picks) { if (!can()) return cur ? null : seen('seat', () => screenFrom(seat, asp)); if (up && !P.near && here(P.id)) { if (quiet < GOES.quiet) return null; P.go(P.id, { chosen: false }); }
       // (the table with everyone, from the moment the one who is offered sits there: the others are seen coming)
       if (P.near) return here(P.id) ? nearTo(P.id, asp) : null; return here(P.id) ? seen('all', () => { const all = heads(); return viewOfAll({ heads: rules.pick.map((id) => all.find((o) => o.id === id).head), aspect: asp }); }) : null; }
+    // (several islands kept, and the window held upright: near enough to the cards to read them; they lie in the middle of the sheet then, gamespaint.js)
+    if (S.games && up && G.cards) return seen('cards', () => screenFrom(seat, asp, G.cards), null, 'sam');
     // (the slides after them are watched from your own chair, through your own eyes)
     if (S.id === 'title' || !can() || !here(me) || (me === 'sam' && cur?.key === 'seat')) return seen('seat', () => screenFrom(seat, asp)); return chairOf(me, asp);
   }
