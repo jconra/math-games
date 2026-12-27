@@ -3,11 +3,11 @@ export const ORDERS = {
   // DECIDED (2026-12-26): "You could ask them to help or offer to help them with various tasks." What can be asked, in the sheet's order, with the word on it; the orders are "gather, build, keep watch"
   asks: [['come', 'Come with me'], ['wait', 'Wait here'], ['gather', 'Gather'], ['build', 'Build'], ['watch', 'Keep watch']],
   // (Gather, then what: its word, the things it is, what it needs to hand; `mine`: only while there is somewhere to dig it, ore.js)
-  gathers: [{ id: 'wood', word: 'Wood', shows: 'wood', of: ['wood'], tool: 'axe' }, { id: 'stone', word: 'Stones', shows: 'stone', of: ['stone'] }, { id: 'stick', word: 'Sticks, vines', shows: 'stick', of: ['stick', 'vine'] }, { id: 'berries', word: 'Berries', shows: 'berries', of: ['berries'] }, { id: 'ore', word: 'Ore', shows: 'ore', of: ['ore'], tool: 'pick', mine: true }],
+  gathers: [{ id: 'wood', word: 'Wood', shows: 'wood', of: ['wood'], tool: 'axe' }, { id: 'stone', word: 'Stones', shows: 'stone', of: ['stone'] }, { id: 'stick', word: 'Sticks, vines', shows: 'stick', of: ['stick', 'vine'] }, { id: 'berries', word: 'Berries', shows: 'berries', of: ['berries'] }, { id: 'ore', word: 'Ore', shows: 'ore', of: ['ore', 'copperore', 'sulfur'], tool: 'pick' }],
   // STAND-IN: how many of a thing they bring in one trip (half of what you can carry, 50 pounds of logs), and how many of it is asked for at a time when nothing at the base says how many are needed
-  load: { wood: 10, stone: 10, stick: 10, vine: 10, berries: 20, ore: 5 }, most: { wood: 40, stone: 30, stick: 20, vine: 20, berries: 40, ore: 20 },
-  // STAND-IN: how far from the base, or from where they were asked, they look for it, metres; how near an animal may be to where they work (a plant eater; and one that eats meat: `flee`)
-  far: 60, room: 3.5,
+  load: { wood: 10, stone: 10, stick: 10, vine: 10, berries: 20, ore: 5, copperore: 5, sulfur: 5 }, most: { wood: 40, stone: 30, stick: 20, vine: 20, berries: 40, ore: 20, copperore: 20, sulfur: 20 },
+  // STAND-IN: how far from the base, or from where they were asked, they look for it, metres; how near an animal may be to where they work (a plant eater; and one that eats meat: `flee`); and how far off a place with ore may be that you have found
+  far: 60, room: 3.5, mine: 170,
   // STAND-IN: they have an axe like the best of yours (their own never shows in your pack); how many swings more or fewer than you would take
   swings: 0,
   // STAND-IN: berry bushes left alone for you, the nearest ones to the base

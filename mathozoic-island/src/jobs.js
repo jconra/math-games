@@ -10,10 +10,11 @@ import { toWorld } from '../../labs/dino/footprint.js?v=1';
 import { RULES } from './rules.js?v=9';
 import { WORTH } from './rules_things.js?v=2';
 import { takeOut, wants } from './stores.js?v=1';
-import { tooThick, swingsBy, berriesOf } from './reach.js?v=9';
+import { tooThick, swingsBy, swingsWith, berriesOf } from './reach.js?v=9';
 import { makeGoing } from './going.js?v=1';
 import { isDark } from './rules_orders.js?v=1';
 import { choose, watchSpots } from './jobrules.js?v=1';
+import { ORE_RULES } from './rules_ore.js?v=1';
 import './goods.js?v=2';
 
 const LANDS = { wood: 'log set', stone: 'stone laid', rock: 'stone laid', ore: 'stone laid' }, len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), numberOf = (id) => +String(id).slice(1), rnd = (a, b) => a + Math.random() * (b - a);
@@ -51,11 +52,15 @@ export function makeJobs(G, { M, R, say, done }) {
   const holds = (ids) => ids.reduce((n, id) => n + count(pack, id), 0), wrist = (s = 'R') => partner.c.bones['Wrist' + s].getWorldPosition(vec()), faceTo = (x, z) => Math.atan2(x - partner.pos.x, z - partner.pos.z), into = (id, n) => { const m = add(pack, id, n); return m; };
 
   // ── gathering ──
-  const axe = () => bestTool(carry.inv, RULES.splits) || bestTool(carry.inv, 'axe');
+  const boxes = (tool) => (S()?.boxes() || []).map((c) => bestTool(c.box, tool)).find(Boolean), axe = () => bestTool(carry.inv, RULES.splits) || bestTool(carry.inv, 'axe') || boxes('axe'), pick = () => bestTool(carry.inv, 'pick') || boxes('pick') || 'pick';
+  // (a seam as ore.js hands it to whoever stands before it)
+  const seam = (id) => { const s = isle.site?.(id); if (!s) return null; const out = []; for (const m of gather.more || []) if (m.here) m.here({ x: s.x + Math.sin(s.heading) * 1.5, z: s.z + Math.cos(s.heading) * 1.5 }, out); return out.find((t) => t.kind === 'site' && t.id === id) || null; };
   // the nearest right one they may take: not one you are at or have begun, none in the way of a plan (its stump would stand there), none an animal is at, none that could not be got to
   function find() {
     const p = pos(), at = J.at, of = J.of.of, tool = axe(), mine = gather.job?.t?.id, begun = new Set((gather.begun?.() || []).filter((q) => q.done > 0).map((q) => q.id)), tooHigh = (t) => { const s = isle.felled?.spotOf(numberOf(t.id)); return !s || s.y + isle.felled.upOf(s) - floor(t.x, t.z) - 1.2 > 0.1; };
     for (const q of J.left) { const h = carry.ground.list.find((k) => k.id === q.id && !k.going && k.n > 0 && len([k.x, k.z], [q.x, q.z]) < 1); if (h && of.includes(h.id) && !J.bad.has('h' + h.x)) return { kind: 'heap', id: 'h' + h.x, x: h.x, z: h.z, h }; }
+    // (ore: at the places you have found, however far they are, as long as there is any in them)
+    if (J.of.id === 'ore') { const L = [...(G.of.ore?.found || [])].map((id) => isle.site(id)).filter((q) => q && q.left > 0 && q.id !== mine), A = L.length ? isle.near(p[0], p[1], 60, 'animals').animals.filter((a) => a.air < 2) : [], t = choose(L.map((q) => ({ id: q.id, x: q.x + Math.sin(q.heading), z: q.z + Math.cos(q.heading), r: 0.6 })), { from: p, home: at, far: R.mine, bad: J.bad, animals: A, room: R.room }), q = t && seam(t.id); return q ? { ...q, kind: 'site' } : null; }
     for (const r of [15, 32, 60]) {
       const N = isle.near(p[0], p[1], r), L = []; if (of[0] === 'wood') { for (const t of N.trunks) if (t.wood && !t.young && t.id !== mine && !begun.has(t.id)) L.push({ kind: 'tree', id: t.id, x: t.x, z: t.z, r: t.r, height: t.height, of: t.kind }); } else if (of[0] === 'berries') { for (const b of N.bushes) if (b.berries && b.id !== mine) L.push({ kind: 'bush', id: b.id, x: b.x, z: b.z, y: b.y, r: b.r, height: b.height }); } else for (const q of N.loose || []) if (of.includes(q.kind)) L.push({ kind: 'loose', id: q.id, x: q.x, z: q.z, y: q.y, r: 0.1, of: q.kind });
       const t = choose(L, { from: p, home: at, far: R.far, bad: J.bad, animals: N.animals.filter((a) => a.air < 2), room: R.room, keep: of[0] === 'berries' ? R.leaves : 0, base: front, ok: (t) => (t.kind !== 'tree' || (!tooThick(t, tool) && !tooHigh(t))) && !plans().all().some((q) => !q.built && !q.off && onLine(q, t.x, t.z, t.r + 0.5)) && (t.kind === 'tree' || len([t.x, t.z], you()) > 1.6) }); if (t) return t;
@@ -65,18 +70,21 @@ export function makeJobs(G, { M, R, say, done }) {
   const G1 = {
     pick(dt, o) {
       if (J.dusk || J.over || !more()) { J.state = holds(J.of.of) ? 'home' : 'end'; idle(dt, o); return; } if ((J.t -= dt) > 0) { idle(dt, o); return; } const t = find(); if (!t) { J.none = true; J.state = holds(J.of.of) ? 'home' : 'end'; idle(dt, o); return; }
-      J.thing = t; J.T = null; if (t.kind === 'tree') { if (!M.able) { idle(dt, o); return; } M.hold(axe() || 'axe'); J.T = M.stand(t, pos()); if (!J.T) { J.bad.add(t.id); J.t = 0.05; idle(dt, o); return; } J.to = J.T.spot; } else { M.hold(null); const a = Math.atan2(partner.pos.x - t.x, partner.pos.z - t.z), d = t.kind === 'bush' ? t.r * 0.72 + 0.36 : t.kind === 'heap' ? 0.75 : 0.42; J.to = null; for (const k of [0, 0.5, -0.5, 1, -1, 1.7, -1.7, 2.4, -2.4, 3.1]) { const x = t.x + Math.sin(a + k) * d, z = t.z + Math.cos(a + k) * d; if (free(x, z, BODY - 0.02)) { J.to = [x, z, a + k + Math.PI]; break; } } if (!J.to) { J.bad.add(t.id); J.t = 0.05; idle(dt, o); return; } }
+      J.thing = t; J.T = null; if (t.kind === 'tree') { if (!M.able) { idle(dt, o); return; } M.hold(axe() || 'axe'); J.T = M.stand(t, pos()); if (!J.T) { J.bad.add(t.id); J.t = 0.05; idle(dt, o); return; } J.to = J.T.spot; } else if (t.kind === 'site') { if (!M.able) { idle(dt, o); return; } M.hold(pick()); J.T = M.face(t); if (!J.T) { J.bad.add(t.id); J.t = 0.05; idle(dt, o); return; } J.to = J.T.spot; } else { M.hold(null); const a = Math.atan2(partner.pos.x - t.x, partner.pos.z - t.z), d = t.kind === 'bush' ? t.r * 0.72 + 0.36 : t.kind === 'heap' ? 0.75 : 0.42; J.to = null; for (const k of [0, 0.5, -0.5, 1, -1, 1.7, -1.7, 2.4, -2.4, 3.1]) { const x = t.x + Math.sin(a + k) * d, z = t.z + Math.cos(a + k) * d; if (free(x, z, BODY - 0.02)) { J.to = [x, z, a + k + Math.PI]; break; } } if (!J.to) { J.bad.add(t.id); J.t = 0.05; idle(dt, o); return; } }
       J.state = 'go'; idle(dt, o);
     },
     go(dt, o) {
       const t = J.thing; if (gather.job?.t?.id === t.id) { J.state = 'pick'; J.t = 0; return idle(dt, o); }
-      const w = go(dt, o, J.to, { v: len(pos(), J.to) > 6 && !holds(J.of.of) ? R.pace.out : 1.6, face: J.to[2], look: t.kind === 'tree' ? V.set(J.T.x, J.T.high, J.T.z) : null }); if (w === 'lost') { J.bad.add(t.id); J.state = 'pick'; J.t = 0.1; } if (w !== 'there' || partner.turning?.on || Math.abs(Math.atan2(Math.sin(J.to[2] - partner.heading), Math.cos(J.to[2] - partner.heading))) > 0.35) return;
-      if (t.kind === 'tree') { if (!isle.near(t.x, t.z, 1).trunks.some((q) => q.id === t.id)) { J.state = 'pick'; J.t = 0.2; return; } J.state = 'work'; M.chop(t, J.T, swingsBy('tree', t.r) + R.swings, { fallen: (f) => { if (!f) { J.state = 'pick'; J.t = 0.3; return; } J.fall = f; J.state = 'falls'; J.t = 0; if (len(you(), [t.x, t.z]) < 13) say('look out'); } }); }
+      const w = go(dt, o, J.to, { v: len(pos(), J.to) > 6 && !holds(J.of.of) ? R.pace.out : 1.6, face: J.to[2], look: J.T ? V.set(J.T.x, J.T.high, J.T.z) : null }); if (w === 'lost') { J.bad.add(t.id); J.state = 'pick'; J.t = 0.1; } if (w !== 'there' || partner.turning?.on || Math.abs(Math.atan2(Math.sin(J.to[2] - partner.heading), Math.cos(J.to[2] - partner.heading))) > 0.35) return;
+      if (t.kind === 'tree') { if (!isle.near(t.x, t.z, 1).trunks.some((q) => q.id === t.id)) { J.state = 'pick'; J.t = 0.2; return; } J.state = 'work'; M.chop(t, J.T, swingsWith(swingsBy('tree', t.r), axe()) + R.swings, { fallen: (f) => { if (!f) { J.state = 'pick'; J.t = 0.3; return; } J.fall = f; J.state = 'falls'; J.t = 0; if (len(you(), [t.x, t.z]) < 13) say('look out'); } }); }
+      // (the seam: the pick's blows; at the last so many lumps come away, and go over to them)
+      else if (t.kind === 'site') { J.state = 'work'; M.chop(t, J.T, swingsWith(swingsBy('site', t.size || 0), pick()), { fallen: (T) => { const n = isle.dig(t.id, Math.min(ORE_RULES.each[pick()] || 4, Math.max(1, more()))), x = T.x + Math.sin(T.side) * (T.radius + 0.25), z = T.z + Math.cos(T.side) * (T.radius + 0.25); J.state = 'lumps'; J.t = 0.4; if (!n) return; play('ore loose', vec(x, T.high, z)); const m = into(t.gives, n); if (m) J.t = fly(Array.from({ length: m }, () => ({ id: t.gives, n: 1, from: [x + rnd(-0.2, 0.2), T.high - rnd(0, 0.3), z + rnd(-0.2, 0.2)] }))) + 0.4; if (n > m) carry.ground.put(t.gives, n - m, x + Math.sin(T.side) * 0.5, z + Math.cos(T.side) * 0.5); G.saved(); } }); }
       else if (t.kind === 'heap') { const n = Math.min(t.h.n, more()); J.state = 'work'; M.bent('pick', { x: t.x, y: floor(t.x, t.z) + 0.15, z: t.z }, { times: 1, dip: () => { const m = into(t.h.id, Math.min(n, t.h.n)); if (!m) return; carry.ground.less(t.h, m); fly([{ id: t.h.id, n: m, from: [t.x, floor(t.x, t.z) + 0.2, t.z] }]); G.saved(); }, done: () => { J.state = 'pick'; J.t = 0.4; if (!carry.ground.list.includes(t.h)) J.left = J.left.filter((q) => len([q.x, q.z], [t.x, t.z]) > 1); } }); }
       else if (t.kind === 'bush') { const b = J.to[2] + Math.PI, r = t.r * 0.62; J.state = 'work'; M.bent('pick', { x: t.x + Math.sin(b) * r, y: t.y + clamp(t.height * 0.6, 0.5, 1.05), z: t.z + Math.cos(b) * r }, { times: 2, dip: (hand) => { const q = isle.pick(t.id); if (!q) return; const n = Math.min(berriesOf(q.height), more()); play('picked', hand); into('berries', n); fly([{ id: 'berries', n, from: hand.toArray() }]); G.saved(); }, done: () => { J.state = 'pick'; J.t = 0.3; } }); }
       else { J.state = 'work'; M.bent('pick', { x: t.x, y: t.y + 0.04, z: t.z }, { times: 1, dip: (hand) => { const q = isle.take(t.id, { secs: 0.25 }); if (!q) return; play('taken', hand); into(q.kind, 1); fly([{ id: q.kind, n: 1, from: q.at }]); G.saved(); }, done: () => { J.state = 'pick'; J.t = 0.15; } }); }
     },
     work(dt, o) { idle(dt, o); },
+    lumps(dt, o) { walk(dt, o, null, 0, { face: J.to[2] }); if ((J.t -= dt) <= 0) { J.state = 'pick'; J.t = 0.2; } },
     // (it goes over: they watch it; then its logs go over to them, as many as they can take, and what is left lies there for the next trip)
     falls(dt, o) {
       const f = J.fall; J.t += f.landed ? dt : 0; walk(dt, o, null, 0, { look: M.top(f) }); if (f.over) { J.state = 'pick'; return; } if (!f.lies || J.t < 0.7) return; const { from: a, to: b } = f.lies, n = Math.min(f.n, Math.max(more(), 0)), m = n ? into('wood', n) : 0, at = (k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k + 0.15, a[2] + (b[2] - a[2]) * k], rest = f.n - m, secs = Math.min(3.2, 0.5 + m * 0.2);

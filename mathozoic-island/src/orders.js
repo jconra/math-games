@@ -30,7 +30,7 @@ export async function make(G) {
   // ── what can be asked, now ──
   const owns = (tool) => !!bestTool(carry.inv, tool) || (S()?.boxes() || []).some((c) => bestTool(c.box, tool)), planned = () => base.plans.all().some((p) => !p.off && (!p.built || p.to)), light = () => [...(S()?.recs.values() || [])].some((b) => !b.built && b.K);
   function cells(sub = null) {
-    if (sub === 'gather') return [...R.gathers.filter((g) => !g.mine || G.of.ore?.digs).map((g) => ({ id: 'gather:' + g.id, word: g.word, item: g.shows, dull: g.tool && !owns(g.tool) ? `needs ${g.tool === 'axe' ? 'an axe' : 'a pick'}` : '' })), { id: 'back', word: 'Back', draws: 'back' }];
+    if (sub === 'gather') return [...R.gathers.filter((g) => g.id !== 'ore' || G.of.ore).map((g) => ({ id: 'gather:' + g.id, word: g.word, item: g.shows, dull: g.tool && !owns(g.tool) ? `needs ${g.tool === 'axe' ? 'an axe' : 'a pick'}` : g.id === 'ore' && !G.of.ore.found.size ? 'none found yet' : '' })), { id: 'back', word: 'Back', draws: 'back' }];
     return R.asks.map(([id, word]) => ({ id, word, draws: id, dull: id === 'build' && !planned() && !light() ? 'nothing planned' : id === 'come' && !order ? 'with you now' : '' }));
   }
   function open(sub = null) { if (!may()) return; row = sub; H.show(cells(sub), sub === 'gather' ? 'Gather what?' : name()); play('card opens'); }
@@ -80,7 +80,7 @@ export async function make(G) {
   function facts() {
     const s = S(), has = (id) => count(carry.inv, id) + (s?.boxes() || []).reduce((n, c) => n + count(c.box, id), 0), P = base.plans.all().filter((p) => !p.off), up = P.filter((p) => p.built).length, stands = (k) => !!s?.all(k).length;
     return { axe: owns('axe'), pick: owns('pick'), wood: has('wood'), parts: has('stone') >= 1 && has('stick') >= 1 && has('vine') >= 2, crate: stands('crate'), bench: stands('bench'), smelter: stands('smelter'), planned: P.length > 0, fence: P.length ? up / P.length : 0, ring: base.plans.runs.some((q) => q.closed && q.pieces.length && q.pieces.every((p) => p.built || p.off)),
-      ore: has('ore'), iron: has('iron'), copper: has('copper'), power: G.of.power?.made?.() ?? s?.power?.() ?? 0, radio: !!G.of.home?.power?.running?.(), message: !!G.of.home?.S?.asked, fabricator: (s?.power?.() ?? 0) >= 3, drink: carry.vital.drink, food: carry.vital.food, berries: count(carry.inv, 'berries'), hour: isle.hour, dark: isDark(isle.hour), far: len([me.pos.x, me.pos.z], J.front) };
+      ore: has('ore'), iron: has('iron'), copper: has('copper'), power: G.of.power?.made?.() ?? s?.power?.() ?? 0, radio: !!G.of.home?.power?.running?.(), message: !!G.of.home?.S?.sent, fabricator: (s?.power?.() ?? 0) >= 3, drink: carry.vital.drink, food: carry.vital.food, berries: count(carry.inv, 'berries'), hour: isle.hour, dark: isDark(isle.hour), far: len([me.pos.x, me.pos.z], J.front) };
   }
   // where they go ahead to: the water, a tree, the plan, the base; or null
   function placeFor(go) {
