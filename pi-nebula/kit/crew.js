@@ -955,6 +955,8 @@ function relaxFingers(clips, scene, rig, moves, F = FINGERS) {
 // fist. All of it from the hand as built (its bones and which side the thumb is on), so any hand part takes it. What holds, reaches or pushes sets its own fingers after the clip, as before
 export const REST_HAND = {
   still: { clips: /^(Stand_Listen|Walk)$/, apart: 0.6, bend: { Index: [8, 10, 5], Middle: [9, 13, 6], Ring: [11, 16, 8], Pinky: [13, 18, 9] }, thumb: { along: 0.85, side: 0.012, palm: 0.013, bend: 6 } },
+  // (in a chair the hands lie on the thighs: side by side and only a little bent, or the tips would hold them up off the cloth)
+  sit: { clips: /^Sit_Listen$/, apart: 0.55, bend: { Index: [3, 8, 4], Middle: [4, 9, 5], Ring: [5, 11, 6], Pinky: [6, 12, 7] }, thumb: { along: 0.7, side: 0.02, palm: 0.006, bend: 5 } },
   run: { clips: /^Run/, apart: 0.76, bend: { Index: [54, 74, 34], Middle: [58, 78, 36], Ring: [62, 80, 37], Pinky: [64, 80, 38] }, thumb: { along: 1, side: 0.004, palm: 0.018, bend: 16 } },
 };
 function restingHands(clips, scene, rig, moves, R = REST_HAND) {
@@ -1557,7 +1559,7 @@ vec3 crShift(vec3 c, vec3 to, vec3 ref, float m) { return max(c + (to - ref) * m
 #endif`);
     if (PB) sh.fragmentShader = 'varying vec3 vCrRadial; uniform float crBend;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   normal = normalize(mix(normal, normalize(vCrRadial + 1e-6), crBend));`);
-    if (kind === 'hair' && !SL && m.map) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', SKY_SHEEN('crLum(sampledDiffuseColor.rgb) / max(crLum(crHairRef), 1e-4)') + '\n#include <opaque_fragment>');
+    if (kind === 'hair' && !SL && m.map) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', SKY_SHEEN('crLum(sampledDiffuseColor.rgb) / max(crLum(crHairRef), 1e-4)', 3, 0.35) + '\n#include <opaque_fragment>');
     if (SL) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + STRAND_NORMAL)
       .replace('#include <opaque_fragment>', STRAND_LIGHT + '\n#include <opaque_fragment>');
   };
@@ -1577,11 +1579,12 @@ vec3 crShift(vec3 c, vec3 to, vec3 ref, float m) { return max(c + (to - ref) * m
 // cast through a cut-out depth material (c.meshes.hair.customDepthMaterial).
 // (2026-12-27: about half as strong, and lit by the head's own roundness more than by each card's facing: one side of a parting shone and the other was black, with a straight line between)
 // THE SKY IN DARK HAIR (2026-12-27): out of doors in the shade, with no lamp on it, dark hair gave back nothing at all, a flat black cut-out. Real black hair gives back a little of whatever light is
-// round it: this share of it, more on the light strands than the dark. (Beside a fair hair's own colour it is next to nothing)
-export const HAIR_SKY = 0.007;
-const SKY_SHEEN = (grain) => `
+// round it: this share of it, more on the light strands than the dark (hair modelled in one piece has its shadows painted in, deep ones: twice as much, and some of it in the shadows too). (Beside a fair hair's own colour it is next to nothing)
+// (half of what looked right in the shade: at noon the light strands of a brown side part came out a dusty grey, lighter than a dark face under them)
+export const HAIR_SKY = 0.0035;
+const SKY_SHEEN = (grain, k = 1, least = 0) => `
 #if defined( RE_IndirectDiffuse )
-  { float crGr = clamp(${grain}, 0.0, 2.0); outgoingLight += irradiance * RECIPROCAL_PI * ${HAIR_SKY.toFixed(4)} * crGr * crGr; }
+  { float crGr = clamp(${grain}, 0.0, 1.4); outgoingLight += irradiance * RECIPROCAL_PI * ${(HAIR_SKY * k).toFixed(4)} * mix( ${least.toFixed(2)}, 1.0, crGr * crGr ); }
 #endif`;
 export const HAIR_SPEC = { shift1: -0.04, shift2: 0.06, exp1: 60.0, exp2: 14.0, spec1: 0.022, spec2: 0.3 };
 // THE HAIR'S UNDERSIDE (2026-11-10; the game's maker, of Sol's side part: "the dark line at the top of his forehead that
@@ -2546,9 +2549,14 @@ function applyFace(bones, rig, values = {}) {
   }
 }
 
-function setColours(mats, { job, uniform, skin, hair, eyes, freckles } = {}) {
+// ownSkin: what a head's own skin is to look like where it is not as it should be (given with the recipe, not picked by anyone): worn as it is given, by the head and the hands, while no `skin` is picked;
+// its ears, nose and cheeks keep half of what sets them off from the rest
+const OWN_SKIN_HUE = 0.5;
+function setColours(mats, { job, uniform, skin, ownSkin, hair, eyes, freckles } = {}) {
   for (const m of mats) {
-    if (m.userData.eye) { const e = m.userData.eye; e.crIris.value.copy(eyes ? lin(eyes) : e.crIrisOwn.value); }
+    if (m.userData.eye) { const e = m.userData.eye; e.crIris.value.copy(eyes ? lin(eyes) : e.crIrisOwn.value); const white = e.crScleraOwn || (e.crScleraOwn = e.crSclera.value.clone());
+      // (on dark skin the whites a fifth less light: as bright as on a light one they stood out of the face like lamps)
+      e.crSclera.value.copy(white).multiplyScalar(skin ? 0.8 + 0.2 * Math.min(1, lumOf(lin(skin)) / 0.25) : 1); }
     const u = m.userData.crew; if (!u) continue;
     // (a suit that keeps its own colours takes no job's: its marks, lines and panels as made)
     const J = (!m.userData.crewOwnColours && JOBS[job]) || JOBS.explorer;
@@ -2556,9 +2564,9 @@ function setColours(mats, { job, uniform, skin, hair, eyes, freckles } = {}) {
     u.crWhites.value.copy(uniform ? lin(uniform) : u.crWhitesRef.value);
     // (hands with no skin tone given take the head's own skin, so they match the face: m.userData.crewSkinOf; a tone
     // given comes out as THE SKIN'S LIMITS let it on the head, and the hands wear that same colour: skinTone)
-    u.crSkinLook.value.set(SKIN_LIMIT.shine, SKIN_LIMIT.shineMost, skin ? SKIN_LIMIT.hue : 1);
-    u.crSkin.value.copy(skin ? skinTone(lin(skin), m.userData.crewSkinHead || u.crSkinRef.value) : m.userData.crewSkinOf || u.crSkinRef.value);
-    if (skin && m.userData.crewHand) u.crSkin.value.multiplyScalar(SKIN_LIMIT.hands);
+    u.crSkinLook.value.set(SKIN_LIMIT.shine, SKIN_LIMIT.shineMost, skin ? SKIN_LIMIT.hue : ownSkin ? OWN_SKIN_HUE : 1);
+    u.crSkin.value.copy(skin ? skinTone(lin(skin), m.userData.crewSkinHead || u.crSkinRef.value) : ownSkin && (m.userData.crewSkinHead !== undefined) ? lin(ownSkin) : m.userData.crewSkinOf || u.crSkinRef.value);
+    if ((skin || ownSkin) && m.userData.crewHand) u.crSkin.value.multiplyScalar(SKIN_LIMIT.hands);
     u.crHair.value.copy(hair ? lin(hair) : u.crHairRef.value); u.crHairOwn.value = hair ? 0 : 1;
     // (FRECKLES: on a head made with them, shown or not)
     if (u.crFreckles) u.crFreckles.value = +freckles > 0 ? 1 : 0;
@@ -2598,7 +2606,7 @@ function setColours(mats, { job, uniform, skin, hair, eyes, freckles } = {}) {
 //                     below it (not at all 4 cm under it), so tails and long ends keep hanging as made.
 //   behind            true: short hair goes BEHIND THE EARS (below)
 //   temple            [[d, el], [d, el]]: in front of the ear the hair ends on this slant (d: degrees before the ear, el: elevation from the skull's middle), tapering to a point at the ear
-//   fringe            degrees a loose card in front may hang below the edge of the hair under it (none: as made)
+//   fringe            degrees a loose card in front may hang below the edge of the hair under it (none: as made; under 0: it ends so far inside that edge, and no skin shows between its strands)
 //   tuckRamp          metres over which the tuck comes in, down to tuckStart (2 cm unless given: a round shape wants more)
 //   tuckStart         metres below the hair's top where the tuck is full; above that it fades out over 2 cm (0: full
 //                     all over)
@@ -2640,7 +2648,7 @@ export function fitFor(f, head, hl, hug0 = HUG_DEFAULT) {
     scale: (o.scale == null ? 1 : +o.scale) * (d.scale == null ? 1 : +d.scale),
     dims: [0, 1, 2].map((i) => v3(H.dims, i, 1) * v3(o.dims, i, 1) * v3(d.dims, i, 1)),
     turn: ang('turn'), tilt: ang('tilt'), lean: ang('lean'),
-    tuck: placed ? 0 : Math.min(TUCK_MAX, Math.max(0, (+o.tuck || 0) + (+d.tuck || 0))), tuckStart: Math.max(0, (+o.tuckStart || 0) + (+d.tuckStart || 0)), tuckRamp: +o.tuckRamp || +d.tuckRamp || TUCK_RAMP, behind: !!(o.behind || d.behind), fringe: o.fringe ?? d.fringe ?? null, temple: o.temple || d.temple || null,
+    tuck: placed ? 0 : Math.min(TUCK_MAX, Math.max(0, (+o.tuck || 0) + (+d.tuck || 0))), tuckStart: Math.max(0, (+o.tuckStart || 0) + (+d.tuckStart || 0)), tuckRamp: +o.tuckRamp || +d.tuckRamp || TUCK_RAMP, behind: !!(o.behind || d.behind), fringe: d.fringe ?? o.fringe ?? null, temple: o.temple || d.temple || null,
     hug: placed ? 0 : Math.min(HUG_MAX, Math.max(0, (o.hug == null ? hug0 : +o.hug || 0) + (+d.hug || 0))),
     hugGap: Math.max(0, (o.hugGap == null ? HUG_GAP : +o.hugGap || 0) + (+d.hugGap || 0)), placed, resolved: true,
     // (the head's own share, apart: applyFit fades it out below the jaw, as the tuck fades)

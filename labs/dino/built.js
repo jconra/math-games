@@ -10,7 +10,7 @@ export function makeBuilt({ L, saved = null, clearing = null, near, heightAt, wa
   const B = new Map(), told = new Map(); let running = false; if (Array.isArray(saved)) for (const q of saved) { const b = read(q); if (b) B.set(b.id, b); }
   const list = () => [...B.values()], land = { heightAt, depthAt: waterDepthAt, lab: clearing && { x: clearing.x, z: clearing.z, r: clearing.r }, half: L.world / 2 - 2, around: near };
   function tell() { if (!running) return; const now = new Map(list().flatMap(solids).map((s) => [s[0], s])), put = [], take = []; for (const [id, s] of now) if (!told.has(id)) { put.push(s); told.set(id, s); } for (const id of [...told.keys()]) if (!now.has(id)) { take.push(id); told.delete(id); } if (put.length || take.length) post({ type: 'fence', put, take }); }
-  const clear = () => plants()?.keepOut?.([...list(), ...besides()]);          // (besides: what else nothing low grows through, the dug earth round what somebody planted)
+  const clear = () => plants()?.keepOut?.([...list(), ...besides()]);          // (besides: what else nothing low grows through, the dug earth round what somebody planted, and the nests)
   const api = {
     can: (b, others = list()) => canStand(b, { ...land, others }), beast: (b) => near(b.x, b.z, Math.hypot(b.w, b.d) / 2 + 1).animals.some((a) => a.air < 2 && touches(b, { x: a.x, z: a.z, r: a.wide / 2, heading: a.heading, half: a.half }, 0.15)),
     put(b) { if (B.has(b.id)) return false; B.set(b.id, { id: b.id, x: b.x, z: b.z, turn: b.turn || 0, w: b.w, d: b.d, tall: b.tall, round: !!b.round }); tell(); clear(); return true; }, take(id) { if (!B.delete(id)) return false; tell(); clear(); return true; },

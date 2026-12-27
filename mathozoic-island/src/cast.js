@@ -29,8 +29,10 @@ export function faceOf(id, seats) { const C = CAST[id], s = C.stand ? { at: [C.s
 export const FIRST = { man: 'sam', woman: 'mara' };
 export const other = (body) => (body === 'man' ? 'woman' : 'man');
 
+// (a head whose skin as made is not one a person has: the captain's was painted as pink as a sunburn. The colour it wears here when no other is picked, its hands with it)
+export const SKIN_OF = { captain: '#d09f86' };
 export function recipeOf(id, look = {}, R = RULES.who) {
-  const C = CAST[id], tone = R.tones[look?.tone]; return { suit: C.suit, head: look?.head || C.head, hair: look?.hair || C.hair, colours: { ...C.colours, ...(tone ? { skin: tone } : {}) } };
+  const C = CAST[id], tone = R.tones[look?.tone], head = look?.head || C.head, own = SKIN_OF[head]; return { suit: C.suit, head, hair: look?.hair || C.hair, colours: { ...C.colours, ...(own ? { ownSkin: own } : {}), ...(tone ? { skin: tone } : {}) } };
 }
 // (a head as made has a skin of its own: the nearest of the tones to it, for the mark on the page, and for another face to be given)
 export const OWN = { t1: 4, t2: 5, t3: 3, t4: 3, t5: 3, t6: 3, t7: 3, t8: 4, t9: 4, t10: 3, t11: 2, crew1: 3, captain: 2 };

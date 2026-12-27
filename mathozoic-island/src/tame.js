@@ -41,7 +41,7 @@ export async function make(G) {
   function here(p, out) {
     if (J || S.mount?.on || S.pack?.open) return; const n = have(), tame = mine(); if (!n && !tame.length) return; wake(); const N = isle.near(p.x, p.z, TAME.near.feed + 6).animals;
     for (const o of T.offers(p.x, p.z, TAME.near.feed + 3)) {
-      const a = N.find((q) => q.id === o.id), m = a && mouthOf(o.id); if (!a || !m) continue; const off = Math.hypot(m[0] - p.x, m[2] - p.z), t = { id: 'beast' + o.id, beast: o.id, o, x: a.x, z: a.z, r: Math.max(0.3, a.wide / 2) + 0.4 /* (a little round it: it has moved since the ways' own shape of it was taken, and would stand in its own way) */, heading: a.heading, half: Math.max(0, a.half * 0.9), use: true, by: S };
+      const a = N.find((q) => q.id === o.id), m = a && mouthOf(o.id); if (!a || !m) continue; if (T.led?.(o.id)) continue; /* (a baby at your heels has signs of its own: eggs.js) */ const off = Math.hypot(m[0] - p.x, m[2] - p.z), t = { id: 'beast' + o.id, beast: o.id, o, x: a.x, z: a.z, r: Math.max(0.3, a.wide / 2) + 0.4 /* (a little round it: it has moved since the ways' own shape of it was taken, and would stand in its own way) */, heading: a.heading, half: Math.max(0, a.half * 0.9), use: true, by: S };
       if (o.tame) { if (Math.min(off, Math.hypot(a.x - p.x, a.z - p.z) - a.long / 2) < TAME.near.yours) out.push({ ...t, kind: 'yours', reach: TAME.near.yours, last: 0.3 }); }
       else if (n && o.may) { if (off < TAME.near.feed) out.push({ ...t, kind: 'feed', reach: TAME.near.feed + 2, last: 1.6, hold: !gather.math }); }
       else if (n && WHY[o.why] && off < TAME.near.why) out.push({ ...t, kind: 'why', reach: TAME.near.why, last: 2.2 });
@@ -146,13 +146,13 @@ export async function make(G) {
   // ---- a second thing to do at one of yours: a small sign under the first, F or a tap ----
   const seconds = [], more = [makePrompt(scene), makePrompt(scene)]; let second = [];
   // (what there is to do, by who does it: fed again when it is hungry or hurt; ridden, its pack: mount.js, pack.js push theirs)
-  seconds.push((id) => { const m = T.of(id), o = T.offers(me.pos.x, me.pos.z, 12).find((q) => q.id === id); return m && o && o.may && have() && (m.food < TAME.hungry.food || m.health < TAME.hungry.health) ? { text: 'Offer berries', act: () => start(id, false) } : null; });
+  seconds.push((id) => { if (T.led?.(id)) return null; const m = T.of(id), o = T.offers(me.pos.x, me.pos.z, 12).find((q) => q.id === id); return m && o && o.may && have() && (m.food < TAME.hungry.food || m.health < TAME.hungry.health) ? { text: 'Offer berries', act: () => start(id, false) } : null; });
   const CODES = ['KeyF', 'KeyG'], LETTERS = ['F', 'G'];
 
   // ---- the markers over yours ----
   const marks = new Map(), at3 = new THREE.Vector3(), says = () => G.address?.get('hungry') || TAME.hungry.says;
   function markers(dt) {
-    const list = mine().filter((m) => m.x != null).slice(0, TAME.marker.most), seen = new Set(), way = new Map();
+    const list = mine().filter((m) => m.x != null && !S.unsigned?.(m.id)).slice(0, TAME.marker.most), seen = new Set(), way = new Map();
     // (those that stand together, far off, have one between them: the nearest one's)
     for (const m of list) { const dx = m.x - me.pos.x, dz = m.z - me.pos.z; way.set(m.id, [Math.hypot(dx, dz), Math.atan2(dx, dz)]); } const kept = []; for (const m of [...list].sort((p, q) => way.get(p.id)[0] - way.get(q.id)[0])) { const [d, b] = way.get(m.id), k = marks.get(m.id), with1 = d > TAME.marker.together[0] && kept.some(([e, c]) => e > TAME.marker.dim && Math.abs(Math.atan2(Math.sin(b - c), Math.cos(b - c))) < TAME.marker.together[1] * (k?.with ? 1.4 : 1)); if (k) k.with = with1; if (!with1) kept.push([d, b]); }
     for (const m of list) {
@@ -169,7 +169,7 @@ export async function make(G) {
   // no way to you: that one is where it is, and its page says so
   const behind = new Map(); let looked = 0; const sees = (x, y, z) => { V.set(x, y, z).project(camera); return V.z < 1 && Math.abs(V.x) < 1.1 && Math.abs(V.y) < 1.2; };
   function catchUp(dt) {
-    if ((looked -= dt) > 0) return; looked = 0.5; for (const m of mine()) { const d = m.x == null ? 0 : Math.hypot(m.x - me.pos.x, m.z - me.pos.z), off = m.order === 'follow' && !m.stuck && !m.hurt && d > TAME.behind.far && !(d < 90 && sees(m.x, floor(m.x, m.z) + 1.5, m.z)) && S.mount.on !== m.id; const t = off ? (behind.get(m.id) || 0) + 0.5 : 0; behind.set(m.id, t); if (t < TAME.behind.secs) continue; behind.set(m.id, TAME.behind.secs - 1.5);
+    if ((looked -= dt) > 0) return; looked = 0.5; for (const m of mine()) { const d = m.x == null ? 0 : Math.hypot(m.x - me.pos.x, m.z - me.pos.z), off = m.order === 'follow' && !T.led?.(m.id) && !m.stuck && !m.hurt && d > TAME.behind.far && !(d < 90 && sees(m.x, floor(m.x, m.z) + 1.5, m.z)) && S.mount.on !== m.id; const t = off ? (behind.get(m.id) || 0) + 0.5 : 0; behind.set(m.id, t); if (t < TAME.behind.secs) continue; behind.set(m.id, TAME.behind.secs - 1.5);
       // (a different place behind you each try, till there is room for it there)
       const w = view.yaw + Math.PI + (Math.random() - 0.5) * 1.4, r = mix(...TAME.behind.at, Math.random()) + (S.mount.on ? 6 : 0), x = me.pos.x + Math.sin(w) * r, z = me.pos.z + Math.cos(w) * r; if (!sees(x, floor(x, z) + 1.5, z) && shutIn(m) === shutIn({ x, z })) T.bring(m.id, x, z); }
   }
