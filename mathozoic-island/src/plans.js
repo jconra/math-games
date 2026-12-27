@@ -21,7 +21,7 @@
 import { sides, long, postsAlong, BAY } from '../../labs/holo-ui/logic.js?v=8';
 import { GATE } from '../../labs/dino/fence.js?v=5';
 import { pockets, gateFor, GATE_LEAST } from './pens.js?v=2';
-import { FENCES, WORTH } from './rules_things.js?v=4';
+import { FENCES, WORTH } from './rules_things.js?v=5';
 
 export const MAKES = { posts: 2, rails: 3, bay: 3 };          // (rails: of a log; and the rails of one bay: logic.js fence, held together by a test)
 export const REACH = { first: 0.7, touch: 1.1, post: 0.7, least: 0.3, corners: 40, runs: 24, wall: [11, 14.5], on: 1.1, asked: 40 };      // (metres: how near the first post closes a ring, by touch; how near another post is taken; the shortest side; where round the lab's middle a post goes to its wall; how near a bay the pointer is on it)
@@ -43,13 +43,14 @@ export function bill(pieces, has, look = (p) => p.look) {
 }
 
 export function makePlans({ fence, lab = null, near = () => [0, 0], saved = null }) {
-  const runs = []; let now = null, cursor = null, made = TIERS[0].look, fresh = null, said = ''; const one = (points = []) => ({ points, closed: false, look: made, gates: [], off: new Set(), to: new Map(), id: null, paid: false, asked: [], pieces: [] });
+  const runs = []; let now = null, cursor = null, made = TIERS[0].look, fresh = null, said = ''; const one = (points = []) => ({ points, closed: false, look: made, gates: [], off: new Set(), gone: new Set(), to: new Map(), id: null, paid: false, asked: [], pieces: [] });
 
   // ── what the island says of it ──
   const planOf = (R) => ({ points: R.points, closed: R.closed, gates: R.gates, look: R.look });
   function look(R) {
     if (R.points.length < 2) { R.pieces = []; return R; } const L = (R.id ? fence.run(R.id) : fence.plan(planOf(R))).pieces, n = L.length, ring = R.closed && R.points.length > 2 && n > 2;
-    R.pieces = L.map((q, i) => { const to = q.built && R.to.get(q.bay); return { n: i, bay: q.bay, bays: q.bays, id: q.id, a: flat(q.a), b: flat(q.b), pa: i, pb: ring && i === n - 1 ? 0 : i + 1, gate: q.gate, look: q.look, to: to && to !== q.look ? to : null, built: q.built, open: q.open, ok: q.ok || q.built, why: q.why, ids: q.ids, off: !q.built && R.off.has(q.bay) }; }); return R;
+    const stood = new Set(R.pieces.filter((p) => p.built).map((p) => p.bay)); for (const q of L) if (q.built) R.gone.delete(q.bay); else if (stood.has(q.bay)) R.gone.add(q.bay);          // (it stood, and nobody here took it down: broken out)
+    R.pieces = L.map((q, i) => { const to = q.built && R.to.get(q.bay); return { n: i, bay: q.bay, bays: q.bays, id: q.id, a: flat(q.a), b: flat(q.b), pa: i, pb: ring && i === n - 1 ? 0 : i + 1, gate: q.gate, look: q.look, to: to && to !== q.look ? to : null, built: q.built, open: q.open, ok: q.ok || q.built, why: q.why, ids: q.ids, off: !q.built && R.off.has(q.bay), gone: R.gone.has(q.bay) }; }); return R;
   }
   // (still to do: a piece that is light, or one that stands and is to be made of something better)
   const wanted = (p) => !p.off, built = (p) => p.built, light1 = (p) => !p.built && !p.off, left = (p) => light1(p) || !!p.to;
@@ -116,7 +117,7 @@ export function makePlans({ fence, lab = null, near = () => [0, 0], saved = null
   function side(R, n) { const S = sides(R.points, R.closed).filter((s) => long(s) >= 0.05), at = R.pieces[n] ? R.pieces[n].bay : -1; let k = 0; for (const s of S) { const m = postsAlong(s).length - 1; if (at < k + m) return R.pieces.filter((p) => p.bay >= k && p.bay < k + m).map((p) => p.n); k += m; } return [n]; }
   function better(R, n, l) { fence.prepare?.(l); const L = side(R, n).map((i) => R.pieces[i]).filter((p) => p.built && p.look !== l), off = L.length > 0 && L.every((p) => p.to === l); for (const p of L) if (off) R.to.delete(p.bay); else R.to.set(p.bay, l); look(R); if (L.length) R.paid = false; return off ? [] : L.map((p) => p.n); }
   function down(R, n) {
-    const L = side(R, n).map((i) => R.pieces[i]).filter(built); if (!L.length) return { back: {}, pieces: [], at: [] }; const was = bill(R.pieces, built).of; for (const p of L) R.to.delete(p.bay); fence.takeDown(L.map((p) => p.id)); look(R); const is = bill(R.pieces, built).of, back = {}; for (const id in was) add(back, id, was[id] - (is[id] || 0)); R.paid = false;
+    const L = side(R, n).map((i) => R.pieces[i]).filter(built); if (!L.length) return { back: {}, pieces: [], at: [] }; const was = bill(R.pieces, built).of; for (const p of L) R.to.delete(p.bay); fence.takeDown(L.map((p) => p.id)); R.pieces = []; look(R); const is = bill(R.pieces, built).of, back = {}; for (const id in was) add(back, id, was[id] - (is[id] || 0)); R.paid = false;
     if (!R.pieces.some(built)) { const l = new Set(R.pieces.map((p) => p.look)); if (l.size === 1) R.look = [...l][0]; fence.forget(R.id); R.id = null; look(R); } return { back, pieces: L.map((p) => p.n), at: L.map((p) => [(p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2]) };
   }
 
@@ -155,14 +156,14 @@ export function makePlans({ fence, lab = null, near = () => [0, 0], saved = null
   }
   // (what one run still takes: { wood: 12, rock: 3 })
   function owes(R) { const a = bill(R.pieces, wanted).of, b = bill(R.pieces, built).of, out = {}; for (const id in a) add(out, id, a[id] - (b[id] || 0)); for (const p of R.pieces) if (p.to) { const c = eachOf(p.to); add(out, c.id, c.n * p.bays); } return out; }
-  // what is to be seen of it in light (labs/holo-ui/plan.js light()): shades: { plan, next, barred, lit }. hot: { run, ns } the pieces the pointer is on
+  // what is to be seen of it in light (labs/holo-ui/plan.js light()): shades: { plan, next, barred, lit, gone (it stood and was broken out) }. hot: { run, ns } the pieces the pointer is on
   let ghost = null; function point(p, touch = false) { cursor = p && now ? aim(p, touch) : p ? { ...aim(p, touch) } : null; if (cursor && !cursor.p) cursor = null; ghost = null; if (cursor && now && !cursor.last && now.points.length && long([now.points[now.points.length - 1], cursor.p]) >= REACH.least) { const s = [now.points[now.points.length - 1], cursor.p], q = fence.plan({ points: s, look: now.look }).pieces, m = now.pieces.length, m1 = m ? now.pieces[m - 1].bay + now.pieces[m - 1].bays : 0; ghost = { side: s, pieces: q.map((o, i) => ({ n: m + i, bay: m1 + i, bays: 1, look: o.look, to: null, a: flat(o.a), b: flat(o.b), pa: m + i, pb: cursor.first && i === q.length - 1 ? 0 : m + i + 1, gate: false, built: false, ok: o.ok, why: o.why, ids: o.ids, off: false })) }; } return cursor; }
   // bays: [a, b, shade, gate, look, bays]; posts: [x, z, shade, look]; stands: [a, b, gate, look, open] what is built already, for the view from above to show where it is
   function light(shade, hot = null) {
     const posts = [], bays = [], corners = [], S = [], up = [], stands = new Set(), key = (p) => p[0].toFixed(2) + ',' + p[1].toFixed(2); for (const R of runs) for (const p of R.pieces) if (p.built) { stands.add(key(p.a)); stands.add(key(p.b)); up.push([p.a, p.b, p.gate, p.look, p.open]); }
     const show = (p, k, l = p.look) => { for (const q of [p.a, p.b]) if (p.gate || p.to || !stands.has(key(q))) posts.push([q[0], q[1], k, l]); bays.push([p.a, p.b, k, p.gate, l, p.bays]); };
     for (const R of runs) {
-      const lit = (p) => hot && hot.run === R && hot.ns.includes(p.n); for (const p of R.pieces) if (light1(p)) show(p, lit(p) ? shade.lit : p.ok ? shade.plan : shade.barred); else if (p.to) show(p, lit(p) ? shade.lit : shade.plan, p.to); else if (p.built && lit(p)) bays.push([p.a, p.b, shade.lit, p.gate, p.look, p.bays]);
+      const lit = (p) => hot && hot.run === R && hot.ns.includes(p.n); for (const p of R.pieces) if (light1(p)) show(p, lit(p) ? shade.lit : !p.ok ? shade.barred : p.gone ? shade.gone ?? shade.plan : shade.plan); else if (p.to) show(p, lit(p) ? shade.lit : shade.plan, p.to); else if (p.built && lit(p)) bays.push([p.a, p.b, shade.lit, p.gate, p.look, p.bays]);
       if (R.points.length < 2) { const p = R.points[0]; if (!stands.has(key(p))) posts.push([p[0], p[1], shade.plan, R.look]); corners.push(p); }
       let k = 0; for (const s of sides(R.points, R.closed)) { if (long(s) < 0.05) continue; const m = postsAlong(s).length - 1, L = R.pieces.filter((p) => p.bay >= k && p.bay < k + m); k += m; if (!L.some(wanted)) continue; S.push(s); if (L.some(left)) corners.push(...s); }
     }
@@ -170,14 +171,14 @@ export function makePlans({ fence, lab = null, near = () => [0, 0], saved = null
     return { posts, bays, corners, sides: S, stands: up };
   }
 
-  // ── kept ── [{ p: points flat, c: closed, k: its look, g: gates one bay wide, w: the wide ones, o: bays off, u: [bay, look, ...] to be made better, i: the island's run, q: its question is answered, a: what
+  // ── kept ── [{ p: points flat, c: closed, k: its look, g: gates one bay wide, w: the wide ones, o: bays off, b: bays broken out, u: [bay, look, ...] to be made better, i: the island's run, q: its question is answered, a: what
   // was asked of it }], n: which is being drawn, t: what is chosen. (Another day's: no k is a fence of rails if it stands, and s: [[bay, a run of its own], ...] is a gate moved after building had begun)
-  const plain = () => ({ runs: runs.map((R) => { const G = (k) => R.pieces.filter((p) => p.gate && p.bays === k).map((p) => p.bay), w = G(2); return { p: R.points.flat().map((v) => Math.round(v * 1000) / 1000), c: R.closed ? 1 : 0, k: R.look, g: G(1), ...(w.length ? { w } : {}), o: [...R.off], ...(R.to.size ? { u: [...R.to].flat() } : {}), i: R.id, q: R.paid ? 1 : 0, ...(R.asked.length ? { a: R.asked } : {}) }; }), n: now ? runs.indexOf(now) : null, t: made });
+  const plain = () => ({ runs: runs.map((R) => { const G = (k) => R.pieces.filter((p) => p.gate && p.bays === k).map((p) => p.bay), w = G(2); return { p: R.points.flat().map((v) => Math.round(v * 1000) / 1000), c: R.closed ? 1 : 0, k: R.look, g: G(1), ...(w.length ? { w } : {}), o: [...R.off], ...(R.to.size ? { u: [...R.to].flat() } : {}), i: R.id, q: R.paid ? 1 : 0, ...(R.gone.size ? { b: [...R.gone] } : {}), ...(R.asked.length ? { a: R.asked } : {}) }; }), n: now ? runs.indexOf(now) : null, t: made });
   function open(s) {
     const known = new Set(fence.runs()), taken = new Set(), looks = fence.looks || {}; if (s && TIERS.some((t) => t.look === s.t)) made = s.t;
     for (const q of (s && Array.isArray(s.runs) ? s.runs : []).slice(0, REACH.runs)) {
       const R = one([]); if (!q || !Array.isArray(q.p)) continue; for (let i = 0; i + 1 < q.p.length && R.points.length < REACH.corners + 1; i += 2) if ([q.p[i], q.p[i + 1]].every((v) => Number.isFinite(v) && Math.abs(v) < 1e5)) R.points.push([q.p[i], q.p[i + 1]]); if (!R.points.length) continue;
-      R.closed = !!q.c && R.points.length > 2; const list = (l) => (Array.isArray(l) ? l.filter((n) => Number.isInteger(n) && n >= 0) : []); R.off = new Set(list(q.o)); R.paid = !!q.q; if (Array.isArray(q.a)) R.asked = q.a.filter((t) => typeof t === 'string').slice(-REACH.asked); if (looks[q.k]) R.look = q.k; const base = known.has(q.i) && !taken.has(q.i) ? fence.run(q.i) : null, wide = list(q.w).map((n) => [n, 2]); let G = [...list(q.g).map((n) => [n, 1]), ...wide];
+      R.closed = !!q.c && R.points.length > 2; const list = (l) => (Array.isArray(l) ? l.filter((n) => Number.isInteger(n) && n >= 0) : []); R.off = new Set(list(q.o)); R.gone = new Set(list(q.b)); R.paid = !!q.q; if (Array.isArray(q.a)) R.asked = q.a.filter((t) => typeof t === 'string').slice(-REACH.asked); if (looks[q.k]) R.look = q.k; const base = known.has(q.i) && !taken.has(q.i) ? fence.run(q.i) : null, wide = list(q.w).map((n) => [n, 2]); let G = [...list(q.g).map((n) => [n, 1]), ...wide];
       // (the island's own is what stands: where the two do not agree the plan gives way)
       if (base && base.closed === R.closed && base.points.length === R.points.length && base.points.every((p, i) => same(p, R.points[i], 0.02))) {
         R.id = q.i; R.points = base.points.map((p) => [...p]); R.look = base.look; taken.add(q.i); G = base.pieces.filter((p) => p.gate).map((p) => [p.bay, p.bays]); if (Array.isArray(q.u)) for (let i = 0; i + 1 < q.u.length; i += 2) if (Number.isInteger(q.u[i]) && looks[q.u[i + 1]]) R.to.set(q.u[i], q.u[i + 1]);

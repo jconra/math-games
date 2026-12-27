@@ -15,6 +15,7 @@ const near2 = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) <= e, a + ' is not '
 test('not a thing on the far side of another: a trunk in the way hides it', () => {
   const bush = { kind: 'berries', id: 'b1', x: 0, z: 2, r: 0.7 }, trunk = { x: 0, z: 0.8, r: 0.25 }; assert.equal(inFront({ me, yaw: 0, things: [bush] }), bush); assert.equal(inFront({ me, yaw: 0, things: [bush], shapes: [trunk] }), null);
   assert.equal(inFront({ me, yaw: 0, things: [bush], shapes: [{ x: 0, z: 2, r: 0.7 }] }), bush, 'its own shape is not in its way');
+  const horned = { kind: 'animal', id: 7, x: 0, z: 3.2, r: 0.9, reach: 3 }, face = { x: 0, z: 1.3, r: 0.45, heading: 0, half: 0.4, face: true }; assert.equal(inFront({ me, yaw: 0, things: [horned], shapes: [{ x: 0, z: 3.2, r: 0.9 }, face] }), horned, 'nor its own head, when it faces you'); assert.equal(inFront({ me, yaw: 0, things: [horned], shapes: [{ ...face, face: false }] }), null);
 });
 test('between two things nearly as near it does not flicker: the one that has the sign keeps it till the other is clearly nearer', () => {
   const a = tree(-0.6, 1.3, 0.3, 'a'), b = tree(0.6, 1.3, 0.3, 'b'); let was = null, changes = 0; for (let i = 0; i < 200; i++) { const t = inFront({ me: { x: 0.02 * Math.sin(i), z: 0 }, yaw: 0.03 * Math.sin(i * 1.7), things: [a, b], was }); if (was && t.id !== was.id) changes++; was = t; } assert.equal(changes, 0);

@@ -9,9 +9,9 @@ import { STAND } from '../../pi-nebula/src/player.js';
 import { makeFish } from '../../mathwood-valley/labs/fishing/fish.js';
 import { count } from '../../labs/holo-ui/logic.js?v=8';
 import { ONE, MANY } from '../../labs/holo-ui/recipes.js?v=3';
-import { ITEMS } from './goods.js?v=4';
+import { ITEMS } from './goods.js?v=5';
 import { FISH as R } from './rules_fish.js?v=1';
-import { SHOAL } from './quality.js?v=14';
+import { SHOAL } from './quality.js?v=15';
 import { bankAt, bankStill, makeShoal } from './shoal.js?v=1';
 import { makeDrops } from './drops.js?v=1';
 import { ask } from './fishsum.js?v=1';
@@ -59,11 +59,12 @@ export async function make(G) {
 
   // ── the job ──
   function begin() {
-    if (J || !bank || !weapons()?.lend) return; if (full()) { carry.room(); return; } let b = bankAt(me.pos, { depthAt, heightAt: floor }, R, view.own ? null : view.yaw); if (!(left > 0)) return; if (b && Math.abs(b.level - bank.level) <= R.step) bank = b; else b = bank; shoal.to(b, Math.min(SHOAL.value, left));
+    if (J || !bank || !weapons()?.lend) return; if (full()) { carry.room(); return; } let b = bankAt(me.pos, { depthAt, heightAt: floor }, R, view.own ? null : view.yaw); if (!(left > 0)) return; const there = b && Math.abs(b.level - bank.level) <= R.step ? isle.fish.at(b.x, b.z) : 0; if (there > 0) { bank = b; left = there; } else b = bank;          // (turned the way you look, if there are fish to take there: it may be other water, and fished down)
+    shoal.to(b, Math.min(SHOAL.value, left));
     if (carry.hand !== 'spear') { carry.hold('spear'); sounds.play('to hand', { at: me.c.bones.WristR.getWorldPosition(V).clone() }); }
     J = { state: 'come', b, t: 0, still: 0, on: [me.pos.x, me.pos.z, 0], auto: gather.math, into: 0, rest: REST, ok: !gather.math, yaw: b.yaw, pitch: -0.6, fish: null }; const foot = { x: b.x, y: b.level, z: b.z };
     if (gather.math) {
-      const n = Math.max(1, Math.min(left, shoal.near || 1)), q = ask({ n, more: Math.min(2, left - n), have: count(carry.inv, 'fish'), deep: depthAt(b.stand[0] + b.out[0] * 1.83, b.stand[1] + b.out[1] * 1.83) }, { grade: G.grade(), seen, kind: G.address.get('fishkind') || null }); if (q.go) shoal.go(q.go); if (q.come) shoal.more(q.come); J.q = q; sounds.play('card opens');
+      const n = Math.max(1, Math.min(left, shoal.near || 1)), q = ask({ n, more: Math.min(2, left - n), have: count(carry.inv, 'fish'), deep: depthAt(b.stand[0] + b.out[0] * 1.83, b.stand[1] + b.out[1] * 1.83) }, { grade: G.grade(), seen, kind: G.address.get('fishkind') || null }); shoal.only(n); if (q.go) shoal.go(q.go); if (q.come) shoal.more(q.come); J.q = q; sounds.play('card opens');
       gather.ask.open({ at: foot, up: 1.35, wide: 0.75, who: () => (view.own ? null : me.pos), to: { x: b.stand[0], z: b.stand[1] }, q, pick: (i, how) => sounds.play(how.right ? 'right' : 'wrong'), left: () => { sounds.play('card shuts'); if (J && J.q === q && !J.ok) letGo(); }, done: () => { sounds.play('card shuts'); if (J && J.q === q) J.ok = true; } });
     } else { gather.ask.count({ at: foot, wide: 0, ringUp: () => (view.own ? 0.9 : 1.15) }); fill(); }
   }
@@ -91,7 +92,7 @@ export async function make(G) {
   const more = {
     get busy() { return busy(); }, get arms() { return busy(); }, get lifted() { return busy() && !!W && W.k > 0.25; }, get page() { return false; },
     here(p, out) { if (J || !bank || bank.gap > R.use || left === null) return; if (left > 0 && !shoal.near) return; const thirst = 100 - carry.vital.drink, at = { x: bank.x - bank.out[0] * 0.55, z: bank.z - bank.out[1] * 0.55 }; out.push({ kind: 'fish', id: 'fish', use: true, by: more, needs: 'spear', x: at.x, z: at.z, r: 0.35, y: bank.level, reach: R.use + 0.6, last: thirst > (carry.hand === 'spear' ? 50 : 25) ? 1.2 : spear() ? 0 : 0.9, hold: left > 0 && spear() }); },
-    sign(t, S) { S.at = V.set(bank.x, bank.level + 0.55, bank.z).clone(); S.aside = 14; if (!(left > 0)) { S.text = 'No more fish here for now'; S.dull = true; return S; } if (!spear()) { gather.bare?.sign(t, S); return S; } S.text = full() ? FULL : gather.math || input.touch ? 'Fish here' : 'Hold to fish'; if (!gather.math && input.touch && !full()) S.key = 'Hold'; return S; },
+    sign(t, S) { if (!bank) return null; /* (you have just left it) */ S.at = V.set(bank.x, bank.level + 0.55, bank.z).clone(); S.aside = 14; if (!(left > 0)) { S.text = 'No more fish here for now'; S.dull = true; return S; } if (!spear()) { gather.bare?.sign(t, S); return S; } S.text = full() ? FULL : gather.math || input.touch ? 'Fish here' : 'Hold to fish'; if (!gather.math && input.touch && !full()) S.key = 'Hold'; return S; },
     use(t) { if (!(left > 0)) return; if (!spear()) { gather.bare?.use(t); return; } begin(); },
     before(dt, out, push) {
       if (!J && !lowering) return null;

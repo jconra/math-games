@@ -20,14 +20,14 @@ import { matched } from './things.js?v=4';
 import './makepics.js?v=4';
 import { make, recipe as pair, STEPS, LADDER } from './making.js?v=5';
 import { makeHands } from './makehands.js?v=5';
-import { makePrompt } from './prompt.js?v=5';
-import { makeScreen } from './makescreen.js?v=4';
+import { makePrompt } from './prompt.js?v=6';
+import { makeScreen } from './makescreen.js?v=5';
 import { makeGround } from './makeground.js?v=2';
 import { makeAir } from './makeair.js?v=4';
 import { Panel, keepIn } from './holo.js?v=5';
 import { drawFrame, drawSlot, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=3';
-import { pxAt } from './prompt.js?v=5';
+import { pxAt } from './prompt.js?v=6';
 
 export const nameOf = (id) => ONE[id] || id, AN = (w) => (/^[aeiou]/.test(w) ? 'an ' : 'a ') + w;
 export const WAYS = { A: 'On the screen', B: 'With your hands', C: 'Out of the air' };

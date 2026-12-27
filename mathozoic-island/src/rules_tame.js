@@ -45,7 +45,9 @@ export const RIDE = {
   // how far before it it looks for a way round a trunk: metres, and so many more for each metre a second
   looks: [1.5, 1.3],
   // your eyes behind it: so many metres farther back for each metre of it, and over
-  back: [2.4, 0.42], tilt: 0.36,          // (and how far down they look from there as you get on, radians)
+  back: [2, 0.27], tilt: 0.35,          // (and how far down they look from there as you get on, radians)
+  // and so much higher than behind you on foot, and so much more for each metre of it: over its hips you see yourself from the waist up, and past yourself the way ahead
+  lift: [0.6, 0.06],
   // through your own eyes: how far down you look to begin with, radians: astride, and in a long-neck's seat
   eyes: [-0.2, -0.08],
   // how you sit: how far forward (radians), so much more at a run; and how your body gives: for each metre its back lifts, at most so much, and the spring of your waist

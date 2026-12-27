@@ -1,6 +1,6 @@
 // Your animals, the plain rules of them (src/tame.js, src/rules_tame.js), with no page.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { TAME } from '../src/rules_tame.js?v=4'; import { factsOf, LADDER, FITS } from '../../labs/dino/feedsum.js?v=1'; import { cleanName } from '../src/cast.js?v=4';
+import { TAME } from '../src/rules_tame.js?v=5'; import { factsOf, LADDER, FITS } from '../../labs/dino/feedsum.js?v=1'; import { cleanName } from '../src/cast.js?v=4';
 // (tame.js stands on three.js, which node has not: its plain calls are read out of it)
 const src = fs.readFileSync(new URL('../src/tame.js', import.meta.url), 'utf8'), pure = (name) => { const i = src.indexOf('export function ' + name) >= 0 ? src.indexOf('export function ' + name) : src.indexOf('export const ' + name); assert.ok(i >= 0, name); return src.slice(i, src.indexOf('\n', i)).replace('export ', ''); };
 const { pickKind, handfulsLeft, moreWord, freeName } = new Function('LADDER', 'FITS', 'TAME', ['pickKind', 'handfulsLeft', 'moreWord', 'freeName'].map(pure).join('\n') + '\nreturn { pickKind, handfulsLeft, moreWord, freeName };')(LADDER, FITS, TAME);
@@ -14,7 +14,7 @@ test('how many more handfuls: counted down one by one, and never none while it d
 test('a name is offered by itself, never one that another of yours has', () => { const used = []; for (let i = 0; i < TAME.names.length + 3; i++) { const n = freeName(used, i * 7); assert.ok(!used.includes(n), n); assert.equal(cleanName(n), n); used.push(n); } assert.equal(new Set(TAME.names).size, TAME.names.length); assert.ok(TAME.names.every((n) => n.length <= TAME.longest)); });
 
 // ---- riding: where it goes (src/mount.js steps) ----
-import { inside } from '../../labs/dino/walk.js?v=5'; import { RIDE, SEATS } from '../src/rules_tame.js?v=4'; import { MODELS } from '../../labs/dino/models.js?v=4'; import { SIZES as MODELSIZE } from '../../labs/dino-models/sizes.js?v=2';
+import { inside } from '../../labs/dino/walk.js?v=5'; import { RIDE, SEATS } from '../src/rules_tame.js?v=5'; import { MODELS } from '../../labs/dino/models.js?v=4'; import { SIZES as MODELSIZE } from '../../labs/dino-models/sizes.js?v=2';
 const ride = fs.readFileSync(new URL('../src/mount.js', import.meta.url), 'utf8'), from = ride.indexOf('export function steps'), steps = new Function('RIDE', 'inside', 'clamp', 'wrap', ride.slice(from, ride.indexOf('\n}\n', from) + 2).replace('export ', '') + '\nreturn steps;')(RIDE, inside, (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), (a) => Math.atan2(Math.sin(a), Math.cos(a)));
 const TRI = { walk: 1.3, top: 7, turn: 0.55, kg: 5500, half: 0.9, r: 1.0 }, SMALL = { walk: 1.4, top: 14, turn: 1.1, kg: 440, half: 0.6, r: 0.35 }, all = () => true, go = (at, secs, o, A, w = {}) => { for (let i = 0; i < secs * 60; i++) steps(at, 1 / 60, o, A, { can: all, ...w }); return at; };
 test('on its back: its own walk, its own run, a big one slower to turn and to stop than a small one, and it stands still when you leave it alone', () => {
@@ -36,10 +36,10 @@ test('on its back: a trunk stops it or it slides by, and it never gets into one;
 test('a saddle is for models there are, and his two are both used', () => { const names = Object.values(MODELS).flatMap((F) => Object.values(F).map((m) => m.grown)); for (const k of Object.keys(SEATS)) assert.ok(names.includes(k), k); assert.ok(Object.values(SEATS).some((s) => s.big) && Object.values(SEATS).some((s) => !s.big)); });
 
 // ---- what it carries ----
-import { loadOf, LOAD } from '../src/rules_tame.js?v=4'; import { weight } from '../../labs/holo-ui/logic.js?v=8'; import { listOf } from '../src/batch.js?v=3';
+import { loadOf, LOAD } from '../src/rules_tame.js?v=5'; import { weight } from '../../labs/holo-ui/logic.js?v=8'; import { listOf } from '../src/batch.js?v=4';
 test('what it carries goes by its weight, a round number of pounds; a small one carries nothing', () => { assert.equal(loadOf(5500), 400); assert.equal(loadOf(30), 0); for (let kg = 0; kg < 40000; kg += 130) { const lb = loadOf(kg); assert.ok(lb % LOAD.round === 0 && lb <= LOAD.most && lb >= loadOf(kg - 130)); } });
 test('its pack is kept with it as a short list, and is the same pack when the game is opened again', async () => {
-  const src = fs.readFileSync(new URL('../src/beastpack.js', import.meta.url), 'utf8'), at = src.indexOf('export function packOf'), { store, add } = await import('../../labs/holo-ui/logic.js?v=8'), { ITEMS } = await import('../src/goods.js?v=4'); const packOf = new Function('store', 'add', 'ITEMS', 'LOAD', src.slice(at, src.indexOf('\n', at)).replace('export ', '') + '\nreturn packOf;')(store, add, ITEMS, LOAD);
+  const src = fs.readFileSync(new URL('../src/beastpack.js', import.meta.url), 'utf8'), at = src.indexOf('export function packOf'), { store, add } = await import('../../labs/holo-ui/logic.js?v=8'), { ITEMS } = await import('../src/goods.js?v=5'); const packOf = new Function('store', 'add', 'ITEMS', 'LOAD', src.slice(at, src.indexOf('\n', at)).replace('export ', '') + '\nreturn packOf;')(store, add, ITEMS, LOAD);
   const a = packOf([['wood', 12], ['berries', 40], ['no such thing', 3]], 400), L = JSON.parse(JSON.stringify(listOf(a))), b = packOf(L, 400); assert.equal(weight(a), weight(b)); assert.ok(weight(a) > 0 && weight(a) <= 400); assert.ok(!L.some((q) => q[0] === 'no such thing')); assert.ok(weight(packOf([['wood', 500]], 400)) <= 400);
 });
 test('pushed one way through jungle it finds its own way round the trunks, a small one and a Triceratops, and never through one', () => {
@@ -48,7 +48,7 @@ test('pushed one way through jungle it finds its own way round the trunks, a sma
     const q = { x: 0, z: 0, h: 2.5, v: 0 }; for (let i = 0; i < 40 * 60; i++) { const near = T.filter((t) => Math.hypot(t.x - q.x, t.z - q.z) < A.half + A.r + 6); steps(q, 1 / 60, { to: 0, push: 1 }, A, { can: all, shapes: near }); if (i % 20 === 0) for (const t of near) assert.ok(inside(t, q.x, q.z, A.r)[0] < 0.05, 'through a trunk'); } assert.ok(q.z > 30, `${A.kg} ${seed}: ${q.z}`);
   }
 });
-import { inFront } from '../src/reach.js?v=11'; import { capsuleOf } from '../../labs/ecosystem-rt/physics.js?v=36'; import { SPECIES } from '../../labs/ecosystem-rt/species.js?v=37';
+import { inFront } from '../src/reach.js?v=12'; import { capsuleOf } from '../../labs/ecosystem-rt/physics.js?v=36'; import { SPECIES } from '../../labs/ecosystem-rt/species.js?v=37';
 test('its pack stays open wherever its sign shows: at its head, at its side, small and huge', () => {
   const src = fs.readFileSync(new URL('../src/beastpack.js', import.meta.url), 'utf8'), line = (n) => { const i = src.indexOf('export const ' + n); assert.ok(i >= 0, n); return src.slice(i, src.indexOf('\n', i)).replace('export ', ''); }, { packReach, flank } = new Function('LOAD', 'clamp', line('packReach') + '\n' + line('flank') + '\nreturn { packReach, flank };')(LOAD, (v, a, b) => Math.max(a, Math.min(b, v)));
   for (const kind of ['horned', 'clubtail', 'longneck', 'runner', 'duckbill']) { const sp = SPECIES.find((q) => q.id === kind); assert.ok(sp, kind); for (const len of [2, 4, 6.5, 8, 12, 20, 26]) { const [half, r] = capsuleOf(len, sp.shape.body), a = { half, wide: r * 2 }; let shown = 0;
