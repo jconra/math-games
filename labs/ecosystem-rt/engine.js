@@ -1,7 +1,7 @@
 // THE ENGINE ROOM: runs the simulation at the speed asked for and sends the page what it needs to draw: the animals a
 // few dozen times a second, the land's picture and the charts' new samples a few times a second. It lives in a
 // background worker (worker.js), so drawing never waits on it; the page can also run it itself (?worker=0).
-//   the page sends: start {settings}, speed {v}, pause {on}, set {path, value}, ...
+//   the page sends: start {settings}, speed {v, to}, pause {on}, set {path, value}, ...
 //   it answers:     world, frame, land, hist
 import { makeSim } from './sim.js?v=41';
 import { CELL } from './world.js?v=36';
@@ -41,7 +41,7 @@ export function momentsOf(L) {
 }
 
 export function makeEngine(post, { budget = 14 } = {}) {
-  let sim = null, speed = 1, paused = false, acc = 0, last = 0, lastFrame = 0, lastLand = 0, lastHist = 0, histSent = 0;
+  let sim = null, speed = 1, until = Infinity, paused = false, acc = 0, last = 0, lastFrame = 0, lastLand = 0, lastHist = 0, histSent = 0;
   let lastGroups = 0, groupOf = new Map(), groupList = [];
   let rate = 0, rateT = 0, rateN = 0, running = false, newsSent = 0, traitSent = [], logSent = 0, watch = null, lastCard = 0, showScent = false, callSent = 0;
   const now = () => performance.now();
@@ -55,7 +55,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
     const my = ++starting; let land = null, note = '';
     try { land = await loadLand(settings.world && settings.world.land !== undefined ? settings.world.land : 'dino-island-seed7'); } catch (e) { note = 'The island\'s land file could not be read (' + e.message + '): this run is on the lab\'s own land.'; }
     if (my !== starting) return;
-    sim = makeSim(settings, { land }); sim.hurtLog = []; sim.breathLog = []; if (note) sim.note(note); histSent = 0; newsSent = 0; traitSent = []; logSent = 0; watch = null; acc = 0; last = now(); callSent = 0;
+    sim = makeSim(settings, { land }); sim.hurtLog = []; sim.breathLog = []; if (note) sim.note(note); histSent = 0; newsSent = 0; traitSent = []; logSent = 0; watch = null; acc = 0; until = Infinity; last = now(); callSent = 0;
     const w = sim.world;
     post({ type: 'world', W: w.W, H: w.H, cell: CELL, width: w.width, height: w.height, kind: w.type.slice(), fordRows: w.fordRows, seed: sim.seed, settings: sim.S, table: sim.T, breeding: sim.breeding.map((g) => ({ k: g.k, x: g.x, y: g.y, r: g.r, bank: g.bank })),
       clock: { tick: TICK, tpd: TPD, dpy: DPY, tpy: TPY, daySecs: DAY_SECS }, island: w.island ? w.islandInfo : null,
@@ -184,7 +184,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
       if (speed === 0) { while (now() - t0 < budget) { const s0 = sim.tick; sim.runTo(s0 + 240); did += sim.tick - s0; } }
       else {
         acc += (t0 - last) * speed * BASE / 1000; if (acc > speed * BASE) acc = speed * BASE;   // (never more than a second behind)
-        while (acc >= 1 && now() - t0 < budget) { const n = Math.min(Math.floor(acc), 240), s0 = sim.tick; sim.runTo(s0 + n); acc -= n; did += n; }
+        while (acc >= 1 && now() - t0 < budget) { const n = Math.min(Math.floor(acc), 240, Math.max(1, until - sim.tick)), s0 = sim.tick; sim.runTo(s0 + n); acc -= n; did += n; if (sim.tick >= until) { speed = 1; until = Infinity; acc = 0; } }
       }
     }
     last = t0; rateN += did;
@@ -198,7 +198,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
   }
   const handle = (m) => {
     if (m.type === 'start') start(m.settings);
-    else if (m.type === 'speed') { speed = m.v; acc = 0; }
+    else if (m.type === 'speed') { speed = m.v; until = Number.isFinite(m.to) && sim && m.to > sim.tick ? m.to : Infinity; acc = 0; }          // (to: at that tick, and not one later, it goes on at 1x by itself, however slow the page is)
     else if (m.type === 'pause') { paused = !!m.on; last = now(); if (sim) sendFrame(); }
     else if (!sim) return;
     else if (m.type === 'set') { setPath(sim.S, m.path, m.value); }
