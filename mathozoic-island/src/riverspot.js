@@ -19,9 +19,10 @@ export function sits(land, q) {
   let bank = false; for (const s of [-1, 1]) for (let b = q.d / 2; b <= q.d / 2 + R.bank && !bank; b += 0.25) { const [x, z] = place(q, h, 0, s * b); if (land.wet(x, z) < 0.05) bank = true; } if (!bank) return no('Too far from the bank', at);
   if (Math.abs(Math.sin(off)) > Math.sin(Q / 2) + 0.03) return no('Turn it the way the water runs', at); return { ok: true, say: null, ...at };
 }
-export function offers(land, x, z, r, { w = 3, d = 2, most = 24 } = {}) {
+//   finds(...) the same, one try after another (yields a good place or null): for whoever cannot wait a tenth of a second for all of them (wheels.js)
+export function offers(land, x, z, r, o) { return [...finds(land, x, z, r, o)].filter(Boolean); }
+export function* finds(land, x, z, r, { w = 3, d = 2, most = 24 } = {}) {
   const c = land.L.cell, half = land.L.world / 2, out = [], i0 = Math.round((x + half) / c - 0.5), j0 = Math.round((z + half) / c - 0.5), m = Math.ceil(r / c);
   for (let j = -m; j <= m; j++) for (let i = -m; i <= m; i++) { const a = i0 + i, b = j0 + j; if (a < 1 || b < 1 || a >= land.L.n - 1 || b >= land.L.n - 1 || land.L.kind[b * land.L.n + a] !== 5) continue; const X = (a + 0.5) * c - half, Z = (b + 0.5) * c - half, D = Math.hypot(X - x, Z - z); if (D <= r) out.push([D, X, Z]); }
-  out.sort((p, q) => p[0] - q[0]); const got = []; for (const [D, X, Z] of out) { const f = runs(land, X, Z); if (!f) continue; let best = null; for (const s of [0, 1.2, -1.2, 2.2, -2.2, 3.2, -3.2]) { const q = { x: X - f.z * s, z: Z + f.x * s, turn: 0, w, d }, a = sits(land, q); if (a.turn == null) continue; q.turn = a.turn; if (got.some((g) => Math.hypot(g.x - q.x, g.z - q.z) < 5.5)) continue; const b = sits(land, q); if (b.ok && (!land.may || land.may(q))) { best = { x: q.x, z: q.z, turn: q.turn, falls: b.falls, level: b.level, far: D }; break; } } if (best) { got.push(best); if (got.length >= most) break; } }
-  return got;
+  out.sort((p, q) => p[0] - q[0]); const got = []; for (const [D, X, Z] of out) { const f = runs(land, X, Z); if (!f) { yield null; continue; } let best = null; for (const s of [0, 1.2, -1.2, 2.2, -2.2, 3.2, -3.2]) { const q = { x: X - f.z * s, z: Z + f.x * s, turn: 0, w, d }, a = sits(land, q); if (a.turn == null) continue; q.turn = a.turn; if (got.some((g) => Math.hypot(g.x - q.x, g.z - q.z) < 5.5)) continue; const b = sits(land, q); if (b.ok && (!land.may || land.may(q))) { best = { x: q.x, z: q.z, turn: q.turn, falls: b.falls, level: b.level, far: D }; break; } } if (best) { got.push(best); yield best; if (got.length >= most) return; } else yield null; }
 }
