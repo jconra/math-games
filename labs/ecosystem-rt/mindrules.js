@@ -21,7 +21,7 @@ export const MIND = {
   // never two at once, nor one again soon: seconds between two that come at anybody; after a blow it goes off so far (metres) and waits so long
   turn: { adventure: 14, scary: 9 }, back: { far: [10, 15], wait: [6, 12] },
   // one that wants nothing of you: it looks so long, gives way so far, and does not mind you again for so long (seconds)
-  calm: { look: [3, 7], off: 26, again: [25, 50] },
+  calm: { look: [3, 7], off: 26, again: [25, 50], friendly: 0.35 },          // (friendly: on Friendly it gives way only from this share of its `room`)
   // SOMEBODY IN ITS WAY: a plant eater that walks stops this many metres before them (and a second of its pace more), looks so long, and goes by them with so much room at its side
   way: { ahead: 3, side: 0.8, look: [1, 2.4], room: 1.7, secs: 25 },
   // PLANT EATERS WITH YOUNG (not on Friendly, not one that is fed or tame): someone nearer than this to a young one, metres; so long a warning (seconds); then a shove, unless you are so far off

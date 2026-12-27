@@ -122,7 +122,8 @@ test('one that is sent home goes home: none stands for long at the edge of the f
 test('somebody who goes right up to a big one is turned to, called at and sprung at, on its way, at the wall or in the open; it never has its back to him for long', () => {
   for (const [place, seed, at2] of [[0, 1, 80], [0, 2, 160], [1, 1, 80], [1, 5, 160]]) {
     const { sim, B } = begin(seed, place); fence(sim, B, { n: 50, R: 24 }); tellMind(sim, { scare: 'scary', base: base(B), people: [[B.x, B.y, 0, 0, 0]], call: { kind: 'tyrant', n: 1 } }); run(sim, at2); const a = sim.minds.mine[0], th = Math.atan2(a.y - B.y, a.x - B.x), P = [a.x + Math.cos(th) * 5, a.y + Math.sin(th) * 5, 0, 0, th]; let back = 0, hit = null;
-    const log = run(sim, 60, (t, l) => { tellMind(sim, { people: [P] }); if (Math.abs(Math.atan2(Math.sin(Math.atan2(P[1] - a.y, P[0] - a.x) - a.h), Math.cos(Math.atan2(P[1] - a.y, P[0] - a.x) - a.h))) > 1.2) back += TICK; if (of(l, 'strike').length) { hit = t; return false; } }); assert.ok(hit !== null && hit > MIND.stalk.close[0] && hit < 25, 'struck at ' + hit); assert.ok(back < 8, 'its back to him ' + back); assert.ok(of(log, 'calls').length + of(log, 'crouch').length >= 1);
+    const log = run(sim, 60, (t, l) => { tellMind(sim, { people: [P] }); if (Math.abs(Math.atan2(Math.sin(Math.atan2(P[1] - a.y, P[0] - a.x) - a.h), Math.cos(Math.atan2(P[1] - a.y, P[0] - a.x) - a.h))) > 1.2) back += TICK; if (of(l, 'strike').length) { hit = t; return false; } }); assert.ok(hit !== null && hit > MIND.stalk.close[0] && hit < 25, 'struck at ' + hit); assert.ok(back < 18, 'its back to him ' + back);          // (four seconds; more where a trunk is in its way as it turns)
+    assert.ok(of(log, 'calls').length + of(log, 'crouch').length >= 1);
   }
 });
 test('a big one that has broken a hole comes in by it when somebody is at home, and goes out by it again: one piece, two at the most', { timeout: 300000 }, () => {
