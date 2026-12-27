@@ -21,8 +21,8 @@ import { formName } from './real.js?v=35';
 import { setDownHerd, setDownNear } from './firstherd.js?v=8';
 import { startFence } from './fence.js?v=1';
 import { stepFolk, startFolk } from './tame.js?v=5';
-import { stepMinds } from './people.js?v=5';
-import './hunters.js?v=3';          // (a meat eater won over: so too)
+import { stepMinds } from './people.js?v=6';
+import './hunters.js?v=4';          // (a meat eater won over: so too)
 import './eggs.js?v=4';          // (nests, eggs, babies: it hooks itself into tame.js)
 
 // (the charts' samples: twice a day; the plants regrow five times a day; the scent fades ten times a day: ticks, from the clock)

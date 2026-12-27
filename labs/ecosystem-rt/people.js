@@ -21,7 +21,7 @@ import { inObstacle } from './physics.js?v=36';
 import { CALL_GROUND, CALL_WARNING } from './runlog.js?v=38';
 import { paceFor, creep, round } from './tame.js?v=5';
 import { makeGround, SPAN } from './labground.js?v=2';
-import { MIND, WORD, lifeOf } from './mindrules.js?v=3';
+import { MIND, WORD, lifeOf } from './mindrules.js?v=4';
 import { MEAT } from './hunterrules.js?v=1';
 export { MIND, WORD, lifeOf };
 
