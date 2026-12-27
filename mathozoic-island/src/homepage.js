@@ -3,10 +3,10 @@
 //   contentOf(S) -> { title, big, nums: [{ n, label, hot }], lines, options: [{ id, text, off }], keys }
 //       S: { page: 'main' | 'pick' | 'way' | 'letters' | 'names', step, have, job, ready, sent, days, wayOpen, name, typed, letters }
 //   const D = makeDesk({ tall })    D.page, D.sheet: holo.js Panels     D.show(content), D.slide(slide, { nr, of, old, words, picture })
-import { Panel } from '../../labs/holo-ui/holo.js?v=6';
+import { Panel } from '../../labs/holo-ui/holo.js?v=7';
 import { drawFrame, drawButton, outline, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
-import { LOOKS, SHEET } from './slidepaint.js?v=6';
+import { LOOKS, SHEET } from './slidepaint.js?v=7';
 
 // ── drawn ── everything goes one under another, so that one drawing serves a wide screen and a phone held upright
 export function makeDesk({ tall = false, touch = false } = {}) {

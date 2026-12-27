@@ -10,14 +10,14 @@
 // EVERYTHING THAT STANDS is joined by itself: a building whose row in rules_things.js BUILDINGS has `uses` is on the board from the moment it is built, by its own id (ask G.of.power?.on(b.id)); one with
 // `makes` counts for what crank.js, wheels.js or panels.js says it makes just now, however far from the lab it stands, seen or not.
 import * as THREE from 'three';
-import { BUILDINGS, LAB } from './rules_things.js?v=5';
+import { BUILDINGS, LAB } from './rules_things.js?v=6';
 import { POWER } from './rules_power.js?v=1';
-import { POWERED } from './quality.js?v=15';
+import { POWERED } from './quality.js?v=16';
 import { makeBudget } from './powersum.js?v=4';
-import { makeBoard } from './powerboard.js?v=4';
-import { makeCrank } from './crank.js?v=5';
-import { makeWheels } from './wheels.js?v=5';
-import { makePanels } from './panels.js?v=5';
+import { makeBoard } from './powerboard.js?v=5';
+import { makeCrank } from './crank.js?v=6';
+import { makeWheels } from './wheels.js?v=6';
+import { makePanels } from './panels.js?v=6';
 import { makeSpill } from './spill.js?v=4';
 
 // (the lab's own that are on the board from the first: the rest come when somebody asks for them, or once the one before has been on)

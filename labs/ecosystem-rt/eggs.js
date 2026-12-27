@@ -4,7 +4,7 @@
 //                                      how: 'friendly' (she only stands and watches), or 'stern' (with someone at the nest she comes back to it, calls, and walks at them a few steps, no more)
 //   take: { x, y }                     one egg out of a nest laid in the run itself, never one of its last `LEFT`
 //   hatch: { token, kind, form, sex, x, y, h }   an egg you kept warm has hatched: a baby of that kind, of the size the run's own hatch at, tame from its first breath
-//   led: { id, on }                    a baby at somebody's heels (the page walks it, tame.js ride): it drinks as it goes along
+//   led: { id, on, graze }                    a baby at somebody's heels (the page walks it, tame.js ride): it drinks as it goes along
 //   feed: { id, n }                    n berries from somebody's low hand, eaten there and then
 // and it says, in each frame, with all else that tame.js says (folkNow): nests: [{ x, y, n, k, form, days }] those laid in the run within SEEN metres of a person
 // With none of this asked for no animal is asked anything here and no number is drawn: a run is the same run. A baby that hatched with you does not count in its kind's numbers (behaviour.js crowdOf): the wild lay as many eggs as ever.
@@ -35,7 +35,7 @@ export function tellEggs(sim, m) {
   if (m.watch) { const by = new Map(m.watch.map((q) => [q.id, q])); for (const a of [...F.mine]) if (a.tm.mum) { const q = by.get(a.tm.mum.id); if (q) { a.tm.mum.how = q.how; by.delete(q.id); } else let_(sim, a); } for (const q of by.values()) bind(sim, q); }
   if (m.take) { let best = null, bd = 3; for (const q of sim.nests) { const d = Math.hypot(q.x - m.take.x, q.y - m.take.y); if (q.alive && q.n > LEFT && d < bd) { bd = d; best = q; } } if (best) { best.n--; say(sim, { id: 0 }, 'egg', { x: best.x, y: best.y, left: best.n }); } }
   if (m.hatch) hatch(sim, m.hatch);
-  if (m.led) { const a = F.mine.find((b) => b.id === m.led.id); if (a && a.tm.tame) { a.tm.led = !!m.led.on; wake(sim, a); } }
+  if (m.led) { const a = F.mine.find((b) => b.id === m.led.id); if (a && a.tm.tame) { a.tm.led = !!m.led.on; a.tm.grazes = m.led.on ? m.led.graze || 0 : 0; wake(sim, a); } }
   if (m.feed) { const a = F.mine.find((b) => b.id === m.feed.id); if (a && a.alive && a.tm.tame) { wake(sim, a); const one = snack(a), n = Math.max(0, Math.round(m.feed.n)); a.energy = Math.min(Math.max(a.energy, LED.full * a.eMax), a.energy + n * one); a.tm.ate += n; a.tm.feeds++; say(sim, a, 'fed', { berries: n, food: Math.round(a.energy / a.eMax * 1000) / 1000 }); } }
 }
 // (one that eats meat has no berries: what it is given is worth to it what the berries are to a plant eater of its weight. A hatched hunter catches insects and lizards by itself, so it is only a treat)
@@ -68,7 +68,7 @@ function let_(sim, a) { const F = sim.folk, t = a.tm, i = F.mine.indexOf(a); if 
 
 // WHAT SHE DOES, after her own thinking (tame.js mindFolk). What presses her comes first, and food held out to her; else true: she is at this; false: at her own life; undefined: let tame.js say
 function mind(sim, a, m) {
-  const q = m.mum, tick = sim.tick, F = sim.folk; if (m.led && a.water < LED.water) a.water = LED.water; if (m.led) { const least = SPECIES[a.k].id === LED.hunter ? LED.hunts : LED.food; if (a.energy < least * a.eMax) a.energy = least * a.eMax; } if (!q || m.food || m.tame) return undefined;
+  const q = m.mum, tick = sim.tick, F = sim.folk; if (m.led && a.water < LED.water) a.water = LED.water; if (m.led) { const least = SPECIES[a.k].id === LED.hunter ? LED.hunts : LED.food; if (a.energy < least * a.eMax) a.energy = least * a.eMax; if (m.grazes > 0 && a.energy < LED.full * a.eMax) a.energy = Math.min(LED.full * a.eMax, a.energy + m.grazes * a.eMax * 24 * (tick - a.last) / TPD); } if (!q || m.food || m.tame) return undefined;
   const leave = () => { if (m.on) end(sim, a); q.step = ''; return false; }; if ((pressed(a) && !(m.on && m.ph === 'warn' && a.state === SHOW)) || a.inW > 0) { m.on = false; m.ph = ''; q.step = ''; return false; } if (a.water < 0.35) q.dry = true; else if (a.water > 0.9) q.dry = false; if (q.dry) return leave();
   const p = nearest(F, q.x, q.y), pd = p ? p.d : Infinity, home = Math.hypot(a.x - q.x, a.y - q.y), me = p ? Math.hypot(p.p[0] - a.x, p.p[1] - a.y) : Infinity, nose = a.len / 2;
   const at = (ph, s = 0) => { if (m.ph !== ph) phase(sim, a, ph, s); if (p) { m.lx = p.p[0]; m.ly = p.p[1]; } a.thinkAt = Math.min(a.thinkAt, tick + secs(2)); a.target = null; a.food = null; return true; };

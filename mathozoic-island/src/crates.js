@@ -5,13 +5,13 @@
 //   S.crate.guest(c)   the same page for a store that is no crate's: an animal's pack (beastpack.js). c: { b, box } as a crate's, and guest: true, reach (metres), name(), changed()
 //   in the save: b.data.box [[id, n], ...]
 import * as THREE from 'three';
-import { makeCratePage } from './cratepage.js?v=1';
+import { makeCratePage } from './cratepage.js?v=2';
 import { store, weight, count } from '../../labs/holo-ui/logic.js?v=9';
-import { ITEMS } from './goods.js?v=5';
+import { ITEMS } from './goods.js?v=6';
 import { KINDS } from './kinds.js?v=3';
-import { wants } from './stores.js?v=4';
-import { HOLDS, SLOTS, raw, boxOf, listOf, putAll, takeFor, some as over } from './batch.js?v=4';
-import { many } from './say.js?v=4';
+import { wants } from './stores.js?v=5';
+import { HOLDS, SLOTS, raw, boxOf, listOf, putAll, takeFor, some as over } from './batch.js?v=5';
+import { many } from './say.js?v=5';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 

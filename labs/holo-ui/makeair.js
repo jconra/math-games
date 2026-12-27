@@ -3,14 +3,14 @@
 // into the wire, each filling its own part. The right hand takes it out of the air, and the tree is there to be cut.
 //   (a fabricator: the same wire over its bed, the beam from its own store)
 import * as THREE from 'three';
-import { HU, LIGHT, HASH } from './holo.js?v=6';
+import { HU, LIGHT, HASH } from './holo.js?v=7';
 import { ItemView } from './items.js?v=6';
-import { Assembly } from './things.js?v=5';
+import { Assembly } from './things.js?v=6';
 import { TOOLS } from './swing.js?v=3';
-import { segsOf } from './inventory.js?v=11';
+import { segsOf } from './inventory.js?v=12';
 import { widthOf } from './type.js?v=3';
 import { ITEMS } from './logic.js?v=9';
-import { units, there } from './recipes.js?v=4';
+import { units, there } from './recipes.js?v=5';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (k) => k * k * (3 - 2 * k);
 export const STEP = 0.5, FLIGHT = 0.85, FILL = 0.5;

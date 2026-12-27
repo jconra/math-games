@@ -37,6 +37,8 @@ export const SHOAL = { name: 'fishSeen', label: 'Fish by the bank', about: 'How 
 export const PACK = { name: 'nightPack', label: 'Hunters at the fence', about: 'How many raptors come to the fence at once, at the most. Each is a whole animal close by.', steps: ['two', 'three', 'four'], values: [2, 3, 4], tiers: [0, 1, 2], step: 2, get value() { return PACK.values[PACK.step]; }, set(s) { PACK.step = Math.max(0, Math.min(2, Math.round(s))); } };
 // (an egg that hatches, hatch.js: the hatchling cut off at its shell, by a stencil that is there only while one hatches; without it the hatchling is kept small till the shell is open. Looked at as an egg begins)
 export const SHELLED = { name: 'shellCut', label: 'Hatching', about: 'A hatchling in its egg is drawn only where a piece of the shell has gone.', steps: ['kept small', 'cut at the shell'], values: [false, true], tiers: [0, 1, 1], step: 1, get value() { return SHELLED.values[SHELLED.step]; }, set(s) { SHELLED.step = Math.max(0, Math.min(1, Math.round(s))); } };
+// (a rope that hangs, lead.js, bridge.js: how many pieces it bends in, and on the coarse step the bridge's thin ropes are left out)
+export const ROPED = { name: 'ropeFine', label: 'Ropes', about: 'In how many pieces a rope bends as it hangs; on the plain step a rope bridge has no thin ropes in its sides.', steps: ['plain', 'whole'], values: [14, 24], tiers: [0, 1, 1], step: 1, get value() { return ROPED.values[ROPED.step]; }, set(s) { ROPED.step = Math.max(0, Math.min(1, Math.round(s))); } };
 export const DIALS = {
   atTable: as(AT_TABLE),
   // the island's own (labs/dino/dials.js)
@@ -67,6 +69,8 @@ export const DIALS = {
   garden: as(BUILT.garden),
   // the base's power
   wheelFine: as(POWERED), arrowsStay: as(ARROWS),
+  // ropes that hang
+  ropeFine: as(ROPED),
   // the water's fish
   fishSeen: as(SHOAL),
   // the way home
@@ -75,7 +79,7 @@ export const DIALS = {
   nightPack: as(PACK),
 };
 // what to give up first: what is missed least at its head
-export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'wayLines', 'canoeWake', 'wheelFine', 'arrowsStay', 'fishSeen', 'baseFire', 'shellCut', 'looseGlint', 'nightPack', 'rays', 'fenceFine', 'bark', 'soil', 'rain', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'loose', 'garden', 'lamps', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
+export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'wayLines', 'canoeWake', 'wheelFine', 'arrowsStay', 'ropeFine', 'fishSeen', 'baseFire', 'shellCut', 'looseGlint', 'nightPack', 'rays', 'fenceFine', 'bark', 'soil', 'rain', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'loose', 'garden', 'lamps', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
 export const FAST = ['animals'];
 
 // WHEN THE SCENERY MAY CHANGE. now: { white (0 to 1), after (the experiment is over), inControl (you are in the control room), door (0 shut
