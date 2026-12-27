@@ -12,11 +12,12 @@ export function launch({ from, at, per = 0, d = 40, speed = 0, r = 0.02 }) {
   const w = sub(at, from), l = len(w) || 1, way = w.map((v) => v / l), flat = Math.max(0.2, Math.hypot(way[0], way[2])), v = per ? speedFor(per, d) / flat : speed || 380;
   return { p: [...from], v: way.map((q) => q * v), g: per || speed ? G : 0, r, far: 0, t: 0, from: [...from] };
 }
-// how high an animal's middle is over its feet, how thick it is, and where its neck goes: from its length (labs/dino/island.js near() gives the body's own half length and width); by kind, for those built otherwise
-const HIGH = { triceratops: 0.2, ankylosaurus: 0.14, stegosaurus: 0.2, diplodocus: 0.13, apatosaurus: 0.15, brachiosaurus: 0.24 };
+// how high an animal's middle is over its feet, how thick it is (half), and how high it carries its head, all as shares of its length, measured on the models themselves (each kind's by the word of near() in
+// labs/dino/island.js, which gives the body's own half length and width); a swimmer and a flyer in the air are where near() says they are
+const BUILT = { horned: [0.34, 0.17, 0.32], clubtail: [0.31, 0.17, 0.3], plateback: [0.36, 0.2, 0.2], longneck: [0.2, 0.09, 0.45], runner: [0.43, 0.07, 0.7], raptor: [0.3, 0.05, 0.42], tyrant: [0.26, 0.075, 0.34], midhunter: [0.26, 0.065, 0.32], fisher: [0.3, 0.12, 0.35], duckbill: [0.3, 0.11, 0.38], domehead: [0.41, 0.12, 0.6], eggthief: [0.46, 0.1, 0.75], scavenger: [0.33, 0.07, 0.55], mammal: [0.26, 0.13, 0.4] }, OTHER = [0.28, 0.1, 0.4];
 export function shapeOf(a) {
-  const high = (HIGH[a.kind] ?? 0.215) * a.long, thick = Math.max(0.09, a.wide * 0.62), s = Math.sin(a.heading), c = Math.cos(a.heading), h = Math.max(0.05, a.half), y = a.y + high;
-  const m = a.mouth || { x: a.x + s * a.long * 0.42, y: a.y + high * 1.35, z: a.z + c * a.long * 0.42 };
+  const [up, fat, hd] = a.swims || a.air > 0.4 ? [0, 0.08, 0] : BUILT[a.kind] || OTHER, high = up * a.long, thick = Math.max(0.09, (fat * a.long + a.wide / 2) / 2), s = Math.sin(a.heading), c = Math.cos(a.heading), h = Math.max(0.05, a.half), y = a.y + high;
+  const m = a.mouth || { x: a.x + s * a.long * 0.42, y: a.y + hd * a.long, z: a.z + c * a.long * 0.42 };
   return { mid: [a.x, y, a.z], high, thick, parts: [[[a.x - s * h, y, a.z - c * h], [a.x + s * h, y, a.z + c * h], thick], [[a.x + s * h, y, a.z + c * h], [m.x, m.y, m.z], Math.max(0.06, thick * 0.5)], [[a.x - s * h, y, a.z - c * h], [a.x - s * a.long * 0.36, y, a.z - c * a.long * 0.36], Math.max(0.05, thick * 0.42)]] };
 }
 // where two stretches a-b and c-d come nearest: [how far along the first (0..1), how far apart]

@@ -14,7 +14,7 @@ test('aimed the right way above it, it hits; aimed straight at it from afar, it 
   const R = raptor(0, 40, 1), mid = shapeOf(R).mid, W = { ...flat, animals: [R] }, up = (m) => launch({ from: [0, 1.5, 0], at: [0, mid[1] + m, 40], per: 20, d: 40 }); assert.equal(fly(up(2), W).what, 'animal'); assert.equal(fly(up(0), W).what, 'ground'); assert.equal(fly(up(4), W).what, 'ground');
 });
 test('nothing hits through a tree, a wall, a stone or a shut gate; an open one lets it by', () => {
-  const go = (more) => fly(launch({ from: [0, 1.2, 0], at: [0, 1.2, 30] }), { ...flat, animals: [{ ...raptor(0, 20), y: 0.5 }], ...more }).what; assert.equal(go({}), 'animal'); assert.equal(go({ trunks: [{ id: 5, x: 0.1, z: 10, r: 0.3, height: 12 }] }), 'tree'); assert.equal(go({ boulders: [{ id: 'r1', x: 0, z: 8, r: 1.2, height: 2 }] }), 'stone');
+  const go = (more) => fly(launch({ from: [0, 1.2, 0], at: [0, 1.2, 30] }), { ...flat, animals: [{ ...raptor(0, 20), y: 0.24 }], ...more }).what; assert.equal(go({}), 'animal'); assert.equal(go({ trunks: [{ id: 5, x: 0.1, z: 10, r: 0.3, height: 12 }] }), 'tree'); assert.equal(go({ boulders: [{ id: 'r1', x: 0, z: 8, r: 1.2, height: 2 }] }), 'stone');
   const wall = { id: 'f', x: 0, z: 12, heading: Math.PI / 2, half: 1.5, r: 0.12, top: 2.4 }; assert.equal(go({ walls: [wall] }), 'wall'); assert.equal(go({ walls: [{ ...wall, open: true }] }), 'animal'); assert.equal(go({ walls: [{ ...wall, x: 5 }] }), 'animal'); assert.equal(go({ room: (p, w, l) => (p[2] + l > 5 ? Math.max(0, 5 - p[2]) : l) }), 'wall');
   assert.equal(fly(launch({ from: [0, 1.2, 0], at: [0, 0, 6], per: 20, d: 6 }), { ...flat, water: (x, z) => (z > 3 ? 0.8 : 0) }).what, 'water');
 });
