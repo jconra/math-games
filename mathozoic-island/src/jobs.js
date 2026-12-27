@@ -147,7 +147,7 @@ export function makeJobs(G, { M, R, say, done }) {
 
   // ── keeping watch ── at the gate, inside it, or where the land by the base lies highest; looking round, and calling what comes
   // (is there a lookout: up there, lookout.js)
-  const high = (dt, o) => { const Q = G.of.defence?.lookout, g = Q?.watch(dt); if (!g) return false; if (g.to) { if (go(dt, o, g.to, { near: 0.2, v: len(pos(), g.to) > 7 ? R.pace.out : 1.6 }) === 'lost') Q.cannot(); } else { if (W.goal) W.stop(); walk(dt, o, null, 0, { face: g.face, look: g.look }); } if ((J.look = (J.look || 0) - dt) <= 0) { J.look = 0.5; watchful(); } J.state = 'pick'; return true; };
+  const high = (dt, o) => { const Q = G.of.defence?.lookout, g = Q?.watch(dt); if (!g) return false; if (g.to && !Q.up(partner)) { if (go(dt, o, g.to, { near: 0.2, v: len(pos(), g.to) > 7 ? R.pace.out : 1.6 }) === 'lost') Q.cannot(); } else { if (W.goal) W.stop(); walk(dt, o, g.to, g.v, { face: g.face, look: g.look }); } if ((J.look = (J.look || 0) - dt) <= 0) { J.look = 0.5; watchful(); } J.state = 'pick'; return true; };
   const T1 = {
     pick(dt, o) { if (high(dt, o)) return; idle(dt, o); const L = watchSpots({ lab, out: lab.out, gates: plans().all().filter((p) => p.gate && p.built), height: floor, free, from: R.watch.from, to: R.watch.to }); J.spots = L; J.k = 0; J.state = 'go'; },
     go(dt, o) { if (high(dt, o)) return; const s = J.spots[J.k]; if (!s) { J.spots = [[...pos(), partner.heading]]; J.k = 0; J.state = 'looks'; return idle(dt, o); } const w = go(dt, o, s, { near: 0.25, v: len(pos(), s) > 7 ? R.pace.out : 1.6, face: s[2] }); if (w === 'lost') J.k++; if (w === 'there') { J.state = 'looks'; J.t = 0; } },

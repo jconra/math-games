@@ -20,6 +20,9 @@ export const feeds = (id, n, R = F.roast) => Math.round((ITEMS[id].gives || 5) *
 // what one press at it does now: 'light' | 'wood' | 'roast' | 'needs' (a log, and there is none) | 'burns' (nothing to do). d: its own { w: hours of wood, on }
 export function doing(d, { wood = 0, food = null, hungry = true } = {}) { const w = d.w || 0; if (!d.on) return w > 0 ? 'light' : wood ? 'wood' : 'needs'; if (w < F.low && wood) return 'wood'; if (food && hungry) return 'roast'; if (w <= F.most - F.log && wood) return 'wood'; return 'burns'; }
 
+// the logs still in it: what a fire taken down gives back of its wood, whatever it was built with
+export const logsIn = (d) => Math.floor((d.w || 0) / F.log);
+
 // a stone off a field: round where it has rolled, with a flat or two, no edge sharp
 const BALL = new THREE.IcosahedronGeometry(1, 2).attributes.position;
 function fieldStone(m, r, seed, sq) {
@@ -48,16 +51,17 @@ export function makeCampfire(D) {
     const L = F.light, t = b.t, flick = 1 + 0.07 * Math.sin(t * 9.1) + 0.06 * Math.sin(t * 5.3 + 1) + 0.05 * Math.sin(t * 14.7 + 2), k = b.k * flick * (0.72 + 0.28 * clamp((d.w || 0) / F.low)) * (0.12 + 0.88 * D.dark());
     if (b.k > 0.01) { b.to(0, L.up, 0, V); const q = lamps.put(b.id, { x: V.x, y: V.y, z: V.z, reach: L.reach, power: L.power, colour: L.colour, skip: 0.75 }); q.k = k; isle.weather?.lamp?.(b.id, { x: V.x, y: V.y + 0.6, z: V.z, reach: 5, colour: { r: 1.1 * k, g: 0.5 * k, b: 0.16 * k } }); } else if (lamps.all.has(b.id)) { lamps.take(b.id); isle.weather?.lamp?.(b.id, null); }
     if (d.on && b.k > 0.3 && b.minds == null && isle.minds) b.minds = isle.minds.add({ x: b.x, z: b.z, r: F.keeps, kind: 'fire' }); else if (!d.on && b.minds != null) { isle.minds.remove(b.minds); b.minds = null; }
-    if (b.roast) roasts(b, dt);
+    if (b.roast) roasts(b, dt); else if (d.roast) { if (ITEMS[d.roast[0]]?.use === 'food') roast(b, d.roast, true); else delete d.roast; }
   }
   // food over it: on a green stick set in between two stones, turning; done, it goes up to you and is eaten
-  function roast(b, [id, n]) {
-    const L = S.spend({ [id]: n }, at0(b)); if (!L) return; const g = new THREE.Group(), a = Math.atan2(me.pos.x - b.x, me.pos.z - b.z) - (b.obj.rotation.y || 0), m = new Maker(); m.tube([new THREE.Vector3(0, 0.05, 0.62), new THREE.Vector3(0, 0.32, 0.3), new THREE.Vector3(0, 0.46, 0.0), new THREE.Vector3(0, 0.49, -0.12)], (t) => 0.014 - 0.006 * t, 6, C.bark, { v: 4, eu: 2 }); g.add(real(m)); g.rotation.y = a;
-    const food = new THREE.Mesh(modelOf(id), tinted('#b4bccb')); food.scale.setScalar(id === 'berries' ? 0.2 : 0.3); food.position.set(0, 0.48, -0.03); food.castShadow = true; g.add(food); g.visible = false; b.obj.add(g); b.roast = { t: 0, id, n, g, food, on: false }; S.fly(L, () => b.to(0, 0.48, 0), { done: () => { if (b.roast) { b.roast.on = true; g.visible = true; } } });
+  // (it is written down in the fire's own data as it is paid for: a page shut meanwhile has it there again)
+  function roast(b, [id, n], again = false) {
+    const L = again ? [] : S.spend({ [id]: n }, at0(b)); if (!L) return; b.data.roast = [id, n]; const g = new THREE.Group(), a = Math.atan2(me.pos.x - b.x, me.pos.z - b.z) - (b.obj.rotation.y || 0), m = new Maker(); m.tube([new THREE.Vector3(0, 0.05, 0.62), new THREE.Vector3(0, 0.32, 0.3), new THREE.Vector3(0, 0.46, 0.0), new THREE.Vector3(0, 0.49, -0.12)], (t) => 0.014 - 0.006 * t, 6, C.bark, { v: 4, eu: 2 }); g.add(real(m)); g.rotation.y = a;
+    const food = new THREE.Mesh(modelOf(id), tinted('#b4bccb')); food.scale.setScalar(id === 'berries' ? 0.2 : 0.3); food.position.set(0, 0.48, -0.03); food.castShadow = true; g.add(food); g.visible = false; b.obj.add(g); b.roast = { t: 0, id, n, g, food, on: false }; const hung = () => { if (b.roast) { b.roast.on = true; g.visible = true; } }; if (again) hung(); else { S.fly(L, () => b.to(0, 0.48, 0), { done: hung }); S.saved(); }
   }
   function roasts(b, dt) {
-    const r = b.roast; if (!r.on) return; r.t += dt; r.food.rotation.y += dt * 0.9; const k = clamp(r.t / F.roast.secs); r.food.material.color.setRGB(0.71 - 0.3 * k, 0.74 - 0.42 * k, 0.8 - 0.55 * k); if (k < 1) return; const n = feeds(r.id, r.n), at = b.to(0, 0.5, 0); drop(b);
-    const near = Math.hypot(me.pos.x - b.x, me.pos.z - b.z) < 6; if (near) { S.fly([{ id: r.id, n: 1, from: at }], () => me.pos.clone().setY(me.pos.y + 1.45), { done: () => { const v = carry.vital, was = v.food; v.food = Math.min(100, v.food + n); carry.word('Food ' + Math.round(v.food)); carry.A.changed(); sounds.play('eat', {}); G.saved(); return was; } }); } else S.give(r.id, r.n, [at.toArray()], at0(b));
+    const r = b.roast; if (!r.on) return; r.t += dt; r.food.rotation.y += dt * 0.9; const k = clamp(r.t / F.roast.secs); r.food.material.color.setRGB(0.71 - 0.3 * k, 0.74 - 0.42 * k, 0.8 - 0.55 * k); if (k < 1) return; const n = feeds(r.id, r.n), at = b.to(0, 0.5, 0); drop(b); delete b.data.roast;
+    const near = Math.hypot(me.pos.x - b.x, me.pos.z - b.z) < 6; if (near) { const v = carry.vital; v.food = Math.min(100, v.food + n); S.fly([{ id: r.id, n: 1, from: at }], () => me.pos.clone().setY(me.pos.y + 1.45), { done: () => { carry.word('Food ' + Math.round(v.food)); carry.A.changed(); sounds.play('eat', {}); } }); S.saved(); G.saved(); } else S.give(r.id, r.n, [at.toArray()], at0(b));
   }
   const drop = (b) => { const r = b.roast; if (!r) return; b.roast = null; r.g.removeFromParent(); r.g.traverse((o) => { if (o.isMesh && o !== r.food && !o.geometry.userData.kept) o.geometry.dispose(); }); r.food.material.dispose(); };
   const now = (b) => { const at = at0(b); return doing(b.data, { wood: S.stores.have('wood', at), food: toRoast((id) => S.stores.have(id, at)), hungry: carry.vital.food < 95 }); };
@@ -66,9 +70,9 @@ export function makeCampfire(D) {
       if (b.roast) { Q.text = 'It is roasting'; Q.dull = true; return; } const w = now(b), f = toRoast((id) => S.stores.have(id, at0(b))); if (w === 'light') Q.text = 'Light the fire'; else if (w === 'wood') Q.text = b.data.on ? 'Put a log on' : 'Lay a log'; else if (w === 'roast') Q.text = 'Roast ' + (f[0] === 'berries' ? 'the berries' : 'the ' + ITEMS[f[0]].name.toLowerCase()); else if (w === 'needs') { Q.text = 'Campfire\nneeds a log'; Q.dull = true; } else { Q.text = 'Campfire\nburns ' + (b.data.w >= 11 ? 'all night' : 'for ' + many2(Math.max(1, Math.round(b.data.w)))); Q.dull = true; }
     },
     use(b) {
-      if (b.roast) return; const w = now(b), d = b.data; if (w === 'light') { d.on = 1; sounds.play('stone laid', { at: b.to(0, 0.2, 0) }); S.saved(); } else if (w === 'wood') { const L = S.spend({ wood: 1 }, at0(b)); if (L) S.fly(L, () => b.to(0, 0.2, 0), { done: () => { sounds.play('log set', { at: b.to(0, 0.2, 0) }); d.w = Math.min(F.most, (d.w || 0) + F.log); S.saved(); } }); } else if (w === 'roast') roast(b, toRoast((id) => S.stores.have(id, at0(b))));
+      if (b.roast) return; const w = now(b), d = b.data; if (w === 'light') { d.on = 1; sounds.play('stone laid', { at: b.to(0, 0.2, 0) }); S.saved(); } else if (w === 'wood') { const L = S.spend({ wood: 1 }, at0(b)); if (L) { d.w = Math.min(F.most, (d.w || 0) + F.log); S.fly(L, () => b.to(0, 0.2, 0), { done: () => sounds.play('log set', { at: b.to(0, 0.2, 0) }) }); S.saved(); } } else if (w === 'roast') roast(b, toRoast((id) => S.stores.have(id, at0(b))));
     },
-    gone(b) { b.fire?.dispose(); drop(b); lamps.take(b.id); isle.weather?.lamp?.(b.id, null); if (b.minds != null) isle.minds.remove(b.minds); b.minds = null; }, empty: (b) => (b.roast ? 'Something is roasting on it' : {}) });
+    gone(b) { b.fire?.dispose(); drop(b); lamps.take(b.id); isle.weather?.lamp?.(b.id, null); if (b.minds != null) isle.minds.remove(b.minds); b.minds = null; }, empty: (b) => (b.roast ? 'Something is roasting on it' : { wood: logsIn(b.data) - BUILDINGS.fire.of.wood }) });
   const many2 = (n) => `${n} more ${n === 1 ? 'hour' : 'hours'}`;
 
   // ── the evening ── your partner sits down at the fire while you are near it and nothing else is asked of them: on the side where they see you and the fire
