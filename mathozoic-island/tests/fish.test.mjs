@@ -86,7 +86,7 @@ test('the page and the run: asked, told, taken one by one till there are no more
   for (const bad of [undefined, null, 4, 'x', [], [[1]], [[1, 2, 'a']], [null]]) { const Q = make(begin(), bad); assert.deepEqual(Q.F.saved(), []); }
 });
 test('nothing is ever aimed at an animal with it on Friendly, and the spear is on offer there', () => {
-  const W = readFileSync(new URL('../src/weapons.js', import.meta.url), 'utf8'), F = readFileSync(new URL('../src/fish.js', import.meta.url), 'utf8'); assert.match(W, /setting\(\) === 'friendly' \? 'friendly'/); assert.match(W, /if \(!w\.thrown\) for \(const q of \[id, w\.ammo\]\) if \(q\) UNOFFERED/); assert.ok(!/isle\.hit|scareOff/.test(F)); assert.match(F, /Fishing spear/);
+  const W = readFileSync(new URL('../src/weapons.js', import.meta.url), 'utf8'), F = readFileSync(new URL('../src/fish.js', import.meta.url), 'utf8'); assert.match(W, /setting\(\) === 'friendly' \? 'friendly'/); assert.match(W, /if \(!w\.thrown\) for \(const q of \[id, w\.ammo[^\]]*\]\) if \(q\) UNOFFERED/); assert.ok(!/isle\.hit|scareOff/.test(F)); assert.match(F, /Fishing spear/);
 });
 
 // (fish.js itself, with nothing drawn: three.js is a few plain sums, the fish's body, the page's hands and the spear are stand-ins; the bank and the water are the river above)

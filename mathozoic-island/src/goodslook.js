@@ -12,7 +12,7 @@ import { ITEMS } from './goods.js?v=5';
 import { PIECES } from '../../labs/holo-ui/things.js?v=4';
 import * as THREE from 'three';
 
-Object.assign(SHADE, { fig: '#86b4ff', rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', saddle: '#8fc4f0', bigsaddle: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', meat: '#9fc6f4', fish: '#6fd0ea', rifle: '#4a86d8', round: '#a8c8ff', circsaw: '#a6d0f4', gauss: '#70e0ff' });
+Object.assign(SHADE, { fig: '#86b4ff', rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', saddle: '#8fc4f0', bigsaddle: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', dart: '#9a9cf6', meat: '#9fc6f4', fish: '#6fd0ea', rifle: '#4a86d8', round: '#a8c8ff', circsaw: '#a6d0f4', gauss: '#70e0ff' });
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
 
 // ── what they are put together from ──
@@ -95,6 +95,8 @@ const BOW = [[0.25, -0.5], [0.13, -0.38], [0.02, -0.22], [-0.012, 0], [0.02, 0.2
 const bow = (m) => { m.tube(BOW.map(([x, y]) => V(x, y, 0)), (t) => 0.012 + 0.026 * Math.sin(Math.PI * t) ** 1.3, 7, C.handle, { v: 3, eu: 4, ev: 9 }); m.tube([V(0.235, -0.48, 0), V(0.235, 0, 0), V(0.235, 0.48, 0)], 0.0055, 4, C.cord, { eu: 1, ev: 9 }); lash(m, 0, 0.043, 4, C.leather, 0.045); m.at(T(0.235, -0.48, 0)); m.end(); };
 // an arrow: a head, a shaft, three feathers
 const arrow = (m, k = 1) => { m.tube([V(0, -0.5, 0), V(0, 0, 0), V(0, 0.34, 0)], 0.015 * k, 6, C.wood, { v: 4, eu: 3, ev: 9 }); m.skin([[0.3, 0.02, 0.02], [0.32, 0.075, 0.022], [0.5, 0.001, 0.001]].map(([y, w, d]) => [V(w, y, 0), V(0, y, -d), V(-w, y, 0), V(0, y, d)]), C.flint, { flat: true }); for (let i = 0; i < 3; i++) { m.at(T(0, 0, 0, 0, i * TAU / 3 + 0.5, 0)); const q = [V(0.012, -0.24, 0), V(0.012, -0.47, 0), V(0.1, -0.52, 0), V(0.1, -0.33, 0)]; m.quad(q[0], q[1], q[2], q[3], C.white); m.quad(q[3], q[2], q[1], q[0], C.white, undefined, null, [1, 1, 1, 1]); m.end(); } };
+// (a sleeping dart: an arrow with a round pod on it behind the head, hung with a cord round either end: the round thing is what tells it apart)
+const dart = (m) => { arrow(m, 1.2); ball(m, 0, 0.13, 0, 0.105, C.berry, { n: 10, k: 6, eu: 2, ev: 2, tall: 1.35 }); lash(m, -0.04, 0.03, 2, C.cord, 0.03); lash(m, 0.285, 0.03, 2, C.cord, 0.03); };
 // a gun lies along y, its muzzle up, what hangs under it toward +x: a side cut out of a board, so thick
 const cutout = (m, pts, d, cell) => { const n = pts.length, area = pts.reduce((a, p, i) => { const q = pts[(i + 1) % n]; return a + p[0] * q[1] - q[0] * p[1]; }, 0), S = area < 0 ? pts.slice().reverse() : pts, tris = THREE.ShapeUtils.triangulateShape(S.map(([x, y]) => new THREE.Vector2(x, y)), []); for (const [i, j, k] of tris) { const side = (a, b) => ((a + 1) % n === b || (b + 1) % n === a ? 0 : 1), no = [side(j, k), side(k, i), side(i, j)], q = [i, j, k].map((v) => S[v]), U = q.map(([x, y]) => [x * 2 + 0.5, y * 2 + 0.5]); m.tri(q.map(([x, y]) => V(x, y, d / 2)), U, cell, no); m.tri([q[2], q[1], q[0]].map(([x, y]) => V(x, y, -d / 2)), [U[2], U[1], U[0]], cell, [no[2], no[1], no[0]]); } S.forEach(([x, y], i) => { const [a, b] = S[(i + 1) % n]; m.quad(V(x, y, d / 2), V(x, y, -d / 2), V(a, b, -d / 2), V(a, b, d / 2), cell); }); };
 const rifle = (m) => {
@@ -105,7 +107,7 @@ const gauss = (m) => {
   cutout(m, [[-0.02, -0.5], [0.12, -0.5], [0.12, -0.45], [0.02, -0.3], [0.02, -0.2], [0.15, -0.26], [0.17, -0.2], [0.04, -0.12], [0.04, -0.09], [0.18, -0.1], [0.18, -0.02], [0.04, 0.0], [0.03, 0.12], [-0.09, 0.12], [-0.1, -0.24], [-0.05, -0.32]], 0.08, C.dark);
   rod(m, V(-0.04, 0.1, 0), V(-0.04, 0.5, 0), 0.03, 0.03, C.steel, { n: 6, eu: 3 }); for (let i = 0; i < 4; i++) { m.at(T(-0.04, 0.17 + i * 0.08, 0)); m.lathe([[0.03, -0.022], [0.068, -0.022], [0.068, 0.022], [0.03, 0.022]], 10, C.copper, { eu: 5 }); m.end(); } box(m, -0.04, 0.485, 0, 0.12, 0.03, 0.09, C.dark); rod(m, V(-0.165, -0.22, 0), V(-0.165, -0.02, 0), 0.032, 0.04, C.dark, { n: 8, eu: 4 }); box(m, -0.12, -0.12, 0, 0.05, 0.05, 0.03, C.dark);
 };
-Object.assign(BUILD, { pick: lean(stonepick, -0.35), ironpick: lean(ironpick, -0.35), ironaxe: lean(ironaxe, -0.6), bow: lean(bow, -0.35), arrow: lean((m) => arrow(m, 1.2), -0.75), rifle: lean(rifle, -1.15), gauss: lean(gauss, -1.2) });
+Object.assign(BUILD, { pick: lean(stonepick, -0.35), ironpick: lean(ironpick, -0.35), ironaxe: lean(ironaxe, -0.6), bow: lean(bow, -0.35), arrow: lean((m) => arrow(m, 1.2), -0.75), dart: lean(dart, -0.75), rifle: lean(rifle, -1.15), gauss: lean(gauss, -1.2) });
 // a cartridge: its rim, its case, its shoulder, its bullet; three of them
 BUILD.round = (m) => { for (const [x, z, y] of [[-0.27, -0.06, 0], [0.02, 0.1, 0], [0.3, -0.05, 0]]) { m.at(T(x, y, z)); m.lathe([[0.002, -0.5], [0.125, -0.5], [0.125, -0.46], [0.105, -0.445], [0.105, -0.42], [0.118, -0.41], [0.108, 0.13], [0.07, 0.2], [0.07, 0.27]], 10, C.brass, { eu: 5 }); m.lathe([[0.07, 0.27], [0.068, 0.36], [0.045, 0.47], [0.002, 0.54]], 10, C.copper, { eu: 5 }); m.end(); } };
 
@@ -167,6 +169,6 @@ PIECES.rope = [0, 1, 2, 3].map(turnOf);
 for (const id of ['pick', 'rope']) PIECES[id].forEach((f, i) => { BUILD[id + '/' + i] = (m) => f(m, null); });
 HELD.spear = (m) => { for (const f of PIECES.spear) f(m, TOOLS.spear); };
 Object.assign(HELD, { pick: (m) => stonepick(m, 1), ironpick, ironaxe, bow, rifle, gauss: (m) => { m.at(T(0, 0, 0, 0, 0, -Math.PI / 2)); gauss(m); m.end(); } });
-for (const id of ['pick', 'ironpick', 'bow', 'arrow', 'rifle', 'gauss', 'ballista', 'fish']) SWAY.add(id);
+for (const id of ['pick', 'ironpick', 'bow', 'arrow', 'dart', 'rifle', 'gauss', 'ballista', 'fish']) SWAY.add(id);
 // (a thing nobody has drawn yet)
 for (const id in ITEMS) BUILD[id] ||= (m) => { box(m, 0, 0, 0, 0.6, 0.5, 0.6, C.wood); }
