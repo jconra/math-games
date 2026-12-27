@@ -67,7 +67,7 @@ export async function makeStones({ way: name = WAY, breathe = async () => {} } =
   const way = WAYS[name] || WAYS[WAY], { size, irregularity } = way;
   // (the first walls of all are small ones: the code warms up on them, so that no piece takes longer than a picture may)
   for (let i = 0; i < 6; i++) { buildStoneWall({ shape: 'islandSmall', style: 'mortared', size: 0.2, seed: i + 1, palette: 'island' }); await breathe(); }
-  const made = []; for (let i = 0; i < WALL.pieces; i++) { now = way; const seed = 11 + i * 3, W = buildStoneWall({ shape: 'islandWall', style: 'mortared', size, seed, irregularity, joint: 0, palette: 'island', colourMix: 0.6 }); made.push([rounded(W, way, seed), rounded(W, way, seed, true)]); await breathe(); }
+  const made = []; for (let i = 0; i < WALL.pieces; i++) { now = way; const seed = 11 + i * 3, W = buildStoneWall({ shape: 'islandWall', style: 'mortared', size, seed, irregularity, joint: 0, palette: 'island', colourMix: 0.6 }); await breathe(); made.push([rounded(W, way, seed), rounded(W, way, seed, true)]); await breathe(); }
   return {
     way: name, made, wall(B) {
       const { Y, q, piece: p } = B, l = Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]) || 1, tx = (p.b[0] - p.a[0]) / l, tz = (p.b[1] - p.a[1]) / l, seed = p.run.no * 7919 + p.n * 211, W = made[Math.floor(hash(seed, 71) * made.length)][q.stones ? 0 : 1], flip = hash(seed, 72) < 0.5 ? -1 : 1, mx = (p.a[0] + p.b[0]) / 2, mz = (p.a[1] + p.b[1]) / 2, kx = l / 2, far = q.rings === 1, kind = Y.kind;
