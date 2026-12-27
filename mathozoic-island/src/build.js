@@ -19,8 +19,8 @@ import { makeThrough } from './through.js?v=2';
 import { makeGates } from './gates.js?v=1';
 import { handy } from './plans.js?v=3';
 import { WORTH } from './rules_things.js?v=3';
-import { LOOKS as MADE, LOGS, COURSES } from '../../labs/dino/fence.js?v=3';
-import './fencepics.js?v=2';
+import { LOOKS as MADE, LOGS, COURSES } from '../../labs/dino/fence.js?v=4';
+import './fencepics.js?v=3';
 import './goodslook.js?v=3';
 
 // a piece's own moments (labs/dino/fencework.js: a post is down 0.3 s after it is asked for, the rails after it, the topmost last), seconds; FLY: a log's way over to it; CLEAR: how far off its line everyone

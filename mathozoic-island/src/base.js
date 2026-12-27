@@ -3,7 +3,7 @@
 // stands there as light, and build.js puts the wood into it. main.js asks for this file once you are out, never before.
 //   const B = await makeBase({ ... })     B.step(dt) -> true: this frame was planning, nothing else is to be stepped     B.draw(renderer)  after everything else
 //   B.open, B.toggle(), B.plans, B.plan (the screen), B.above, B.build, B.plain() for the save
-import { makePlan, SHADE } from '../../labs/holo-ui/plan.js?v=9';
+import { makePlan, SHADE } from '../../labs/holo-ui/plan.js?v=10';
 import { Panel, HU, LIGHT } from '../../labs/holo-ui/holo.js?v=5';
 import { drawFrame, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
