@@ -20,9 +20,9 @@ import { felt } from './bigone.js?v=1';
 import { makeTread } from './tread.js?v=1';
 import { TAKEN, makeTaken, whereStands, wayOff, along, makeSwing, limbs, hardAt } from './taken.js?v=1';
 
-// (the bite: how far in behind the tip of its snout the cloth is held, how far before the snout's tip he hangs down, how far under the teeth his collar is; the coat: how wide what is held is, how far
+// (the bite: how far in behind the tip of its jaw the cloth is held, and how far up over the lip, behind the upper teeth, how far before the snout's tip he hangs down, how far under the teeth his collar is; the coat: how wide what is held is, how far
 // round it the cloth is drawn up, and how much of his shoulders goes with it; metres. shake: how much the picture shivers right beside it)
-const BITE = { in: 0.1, out: 0.16, drop: 0.3 }, COAT = { hold: 0.08, tent: 0.14, yoke: 0.32, share: 0.2 }, SHAKE = { far: 60, much: 0.035 };
+const BITE = { in: 0.01, up: 0.07, out: 0.16, drop: 0.3 }, COAT = { hold: 0.08, tent: 0.14, yoke: 0.32, share: 0.2 }, SHAKE = { far: 60, much: 0.035 };
 const ease = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
 
 export async function makeTakenView({ THREE, isle, lib, sounds, camera, view, door, wait = 0, day = () => 1, say = () => null, dress = () => {}, drops = false }) {
@@ -52,7 +52,7 @@ export async function makeTakenView({ THREE, isle, lib, sounds, camera, view, do
     B.o.updateMatrixWorld(true); if (X.low > 0.002) { const m = mouth.at(B); bite.at(tip, teeth, face); mouth.to(B, { x: m[0], y: m[1] - (tip.y - ground(tip.x, tip.z) - high) * ease(X.low) * (1 - 0.8 * ease(X.turn)), z: m[2] }, 1); B.o.updateMatrixWorld(true); } bite.at(tip, teeth, face);
   }
   function pose(dt, look) {
-    bodyAt(dt, look); sum.t += dt; const hard = hardAt(sum.t), yaw = Math.atan2(face.x, face.z); left.set(face.z, 0, -face.x).normalize(); teeth.addScaledVector(face, -BITE.in); hang.copy(tip).addScaledVector(face, BITE.out);
+    bodyAt(dt, look); sum.t += dt; const hard = hardAt(sum.t), yaw = Math.atan2(face.x, face.z); left.set(face.z, 0, -face.x).normalize(); teeth.addScaledVector(face, -BITE.in); teeth.y += BITE.up; hang.copy(tip).addScaledVector(face, BITE.out);
     const u = sum.t * 2 * Math.PI, S = swing.step(dt, [hang.x, hang.y, hang.z], yaw, [Math.sin(u * 0.87) * hard, Math.sin(u * 0.71 + 1) * hard * 0.8], (Math.sin(u * 0.29) + 0.7 * Math.sin(u * 0.71 + 2)) * hard);
     if (own) { own.step(dt); coat.draw(null); return; }
     // (his weight under where he is held: leaning forward in his coat, swung out as the line is, turned as he has turned)
@@ -64,7 +64,7 @@ export async function makeTakenView({ THREE, isle, lib, sounds, camera, view, do
     coat.collar(a); b.copy(hang).addScaledVector(b.clone().fromArray(S.d), BITE.drop).sub(a); c.root.position.add(b); hips.add(b); c.root.updateMatrixWorld(true); coat.draw(teeth, left);
   }
   function step(dt, { door: open = 0, you, eye = null }) {
-    if (K.done) return; const off = Math.hypot(you.x - tip.x, you.z - tip.z), all = Math.hypot(you.x - X.x, you.z - X.z); X.t += dt; since += dt; K.open = open;
+    if (K.done) return; nearer(dt); const off = Math.hypot(you.x - tip.x, you.z - tip.z), all = Math.hypot(you.x - X.x, you.z - X.z); X.t += dt; since += dt; K.open = open;
     for (const e of T.step(dt, { door: X.t < wait ? 0 : open, near: Math.min(off, all) })) { if (e === 'rumbles') sounds.play('big hunter rumbles', { at: () => tip, k: 0.8 }); if (e === 'goes') unsaid = 0; }
     if (T.state === 'goes') { const want = all < TAKEN.heels && T.t > 1.5 ? TAKEN.run : TAKEN.walk; X.v += Math.max(-3 * dt, Math.min(dt * (want > TAKEN.walk ? 3.2 : TAKEN.walk / TAKEN.starts), want - X.v)); X.s += X.v * dt; const [x, z, h] = along(way, X.s); X.x = x; X.z = z; X.yaw = h; if (lets && !own && X.s >= lets.s) own = K.own = other.makeDrop({ THREE, c, moves, ground, spot: lets, door }); }
     X.low = Math.max(0, X.low - (T.state === 'goes' ? dt / 2.5 : 0)); X.turn = Math.max(0, Math.min(1, X.turn + (T.look ? dt : -dt) / TAKEN.comes)); eyeAt = eye || you; let see = null;
@@ -94,7 +94,8 @@ export async function makeTakenView({ THREE, isle, lib, sounds, camera, view, do
   let asked = 0, was = true; const P = new THREE.Frustum(), m4 = new THREE.Matrix4();
   function seen() { if (X.t - asked < 0.2) return was; asked = X.t; P.setFromProjectionMatrix(m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); return (was = [[0.45, 3.5], [0.2, 3], [0, 3.4], [-0.2, 2.6], [-0.42, 2.6], [0.47, 2.2]].some(([l, h]) => { a.set(X.x + Math.sin(X.yaw) * 12.3 * l, B.o.position.y + h, X.z + Math.cos(X.yaw) * 12.3 * l); return P.containsPoint(a) && clear(camera.position, a); })); }
   function clear(p, q) { const d = p.distanceTo(q); for (let s = 3; s < d - 1; s += 3) { const f = s / d, x = p.x + (q.x - p.x) * f, z = p.z + (q.z - p.z) * f; if (ground(x, z) > p.y + (q.y - p.y) * f) return false; } const r = d / 2 + 1; return !isle.plants.trunksNear((p.x + q.x) / 2, (p.z + q.z) / 2, r).some((t) => { const u = ((t.x - p.x) * (q.x - p.x) + (t.z - p.z) * (q.z - p.z)) / (d * d); return u > 0.05 && u < 0.97 && Math.hypot(p.x + (q.x - p.x) * u - t.x, p.z + (q.z - p.z) * u - t.z) < t.r; }); }
-  function dispose() { if (K.done) return; K.done = true; K.quiet = false; if (G.mine && !G.over) view.turnTo(false); if (wet) isle.weather?.shiver?.(0); group.removeFromParent(); B.dispose(); coat.dispose(); c.dispose?.(); }
+  let closer = 1; function nearer(dt) { const want = G.begun && !G.over && view.own && G.looked <= TAKEN.view.looks ? TAKEN.view.closer[camera.aspect > 1 ? 0 : 1] : 1; if (closer === want && want === 1) return; closer += (want - closer) * (1 - Math.exp(-dt * 1.5)); if (want === 1 && closer < 1.002) closer = 1; camera.zoom = closer; camera.updateProjectionMatrix(); }
+  function dispose() { if (K.done) return; if (closer !== 1) { closer = camera.zoom = 1; camera.updateProjectionMatrix(); } K.done = true; K.quiet = false; if (G.mine && !G.over) view.turnTo(false); if (wet) isle.weather?.shiver?.(0); group.removeFromParent(); B.dispose(); coat.dispose(); c.dispose?.(); }
   return K;
 }
 

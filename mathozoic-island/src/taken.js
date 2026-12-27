@@ -16,8 +16,8 @@ export const TAKEN = {
   // edge is, a metre off. It is turned from side on by `like` if it can, its head the nearer end (its neck comes round some sixty degrees and no more: so it can look you in the face), and by at most `turned`.
   // room: the air a trunk leaves its sides
   from: 9, to: 12, best: 9.5, middle: 0.05, aside: 6, frame: 0.5, like: 28, turned: 56, room: 0.9, slope: 20,
-  // how high it holds him till it goes, the lip over the ground, metres: air under his shoes, over the plants; no higher over the doorway's floor than `under`, or the top of the doorway takes its head. And the view as the door opens, through your own eyes, till you have gone so many steps (m) or it so many seconds; looks: a look round of your own, and it is not turned for you
-  high: 4, under: 3.6, view: { pitch: 0.09, looks: 14, steps: 1.3, after: 6 },
+  // how high it holds him till it goes, the lip over the ground, metres: air under his shoes, over the plants; no higher over the doorway's floor than `under`, or the top of the doorway takes its head. And the view as the door opens, through your own eyes, till you have gone so many steps (m) or it so many seconds; looks: a look round of your own, and it is not turned for you; closer: how much closer it comes meanwhile, in a wide picture and an upright one
+  high: 4, under: 3.6, view: { pitch: 0.09, closer: [1.35, 1.12], looks: 14, steps: 1.3, after: 6 },
   // when, seconds from the door standing open: your partner says "Where are we?" first (1.9 s)
   open: 0.9, rumble: 1.7, look: 2.9, comes: 2.3, holds: 2, near: 7,          // (comes: how long its head takes to come round to you, slowly: what hangs from it swings enough as it is; near: walk up to within so many metres and it goes at once)
   // it goes: its own walk, metres a second, and how it comes up to it; and off at a run with somebody at its heels
