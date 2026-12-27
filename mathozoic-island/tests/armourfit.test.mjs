@@ -18,3 +18,16 @@ test('the kilt: walking, its plates hang; sitting, those before and beside a thi
   D.wear([]);
 });
 test('got ready a slice at a time it is the same as at once, and nothing is left to do when it is put on', { skip }, async () => { const { D } = await body(); let n = 0; for (const _ of D.readying(['helmet', 'chest', 'bracers', 'kilt'])) n++; assert.ok(n > 3); const t = performance.now(); D.wear(['helmet', 'chest', 'bracers', 'kilt']); assert.ok(performance.now() - t < 60); assert.equal(D.on.size, 4); D.wear([]); assert.equal(D.on.size, 0); });
+// (bodies of their own, without the sway of moves.js: that is random, and one run of it says nothing. As it was, over 0.1 and kick 3: 0.087 and 0.117)
+test('running, the plates lie on a lifted thigh: they do not fly off past it', { skip }, async () => {
+  const { T, F, A } = await body(), K = await ask('pi-nebula/kit/crew.js'), R = await ask('mathozoic-island/src/cast.js'), lib = await K.loadCrew(), d = new T.Vector3(), t = new T.Vector3(), q = new T.Quaternion(), ang = (y) => Math.acos(Math.max(-1, Math.min(1, -y)));
+  for (const [who, most] of [['sam', 0.05], ['s3', 0.085]]) { const c = await K.makeCrew(lib, R.recipeOf(who)); c.play('Stand_Listen', { fade: 0 }); c.update(0); c.root.updateMatrixWorld(true); const D = F.dressing(c, A); D.wear(['kilt']); c.play('Run', { fade: 0 }); c.person.cur.time = 0; let past = -9, lifted = 0;
+    for (let i = 0; i < 180; i++) { c.update(1 / 60); c.root.updateMatrixWorld(true); D.step(1 / 60); c.root.updateMatrixWorld(true); if (i < 60) continue; const thigh = Math.max(...['L', 'R'].map((s) => ang(c.bones['LowerLeg' + s].getWorldPosition(d).sub(c.bones['UpperLeg' + s].getWorldPosition(t)).normalize().y))); lifted = Math.max(lifted, thigh); for (const p of D.plates) if (!p.back) past = Math.max(past, ang(d.set(0, -1, 0).applyQuaternion(p.b.getWorldQuaternion(q)).y) - thigh); }
+    assert.ok(lifted > 0.9, who + ' lifts no thigh: ' + lifted); assert.ok(past < most, who + ': a plate goes past the thigh by ' + past); D.wear([]); }
+});
+test('a lab coat is tucked up under the kilt: nothing of its skirt is left below the belt, the trousers stay as they are; field clothes have no skirt and keep every point', { skip }, async () => {
+  const { T, F, A } = await body(), K = await ask('pi-nebula/kit/crew.js'), R = await ask('mathozoic-island/src/cast.js'), lib = await K.loadCrew();
+  for (const [who, coat] of [['s3', true], ['s4', true], ['mara', false]]) { const c = await K.makeCrew(lib, R.recipeOf(who)); c.play('Stand_Listen', { fade: 0 }); c.update(0); c.root.updateMatrixWorld(true); const o = [].concat(c.meshes.suit)[0], a = o.geometry.attributes.position, D = F.dressing(c, A); D.wear(['kilt']); const b = o.geometry.attributes.position; assert.notEqual(a, b); assert.equal(a.count, b.count);
+    let moved = 0, feet = 0; for (let i = 0; i < a.count; i++) { const dy = b.getY(i) - a.getY(i); if (dy > 0.06) { moved++; assert.ok(b.getY(i) > 0, who + ': a point only came up to ' + b.getY(i)); } if (a.getY(i) < -0.4 && Math.abs(dy) > 1e-6) feet++; }
+    assert.equal(feet, 0, who + ': the trousers moved'); assert.ok(coat ? moved > 60 : moved === 0, who + ': ' + moved + ' points tucked up'); D.wear([]); assert.equal(o.geometry.attributes.position, a); }
+});
