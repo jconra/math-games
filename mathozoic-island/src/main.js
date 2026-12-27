@@ -165,7 +165,7 @@ let quietAt = -1; function quietly(v) { v = Math.min(1, Math.round(v * 20) / 20 
 // THE SCARY START (taken.js: when, where; takenview.js): on Scary, as a new game's door opens for the first time, somebody was left outside. Never from a save. ?at=out&scare=scary&boss=1 shows it
 let taken = null; const headIn = new THREE.Vector3(); function leftOutside() {
   if (!happens({ scare: scare(), fresh: NEW, asked: TRY && Q.has('boss') })) return; const d = places.door.at;
-  import('./takenview.js?v=1').then((m) => m.makeTakenView({ THREE, isle, lib: crew, sounds, camera, door: { x: d.x, y: d.y, z: d.z, heading: LANDED.heading }, day: () => dayLevel, say: (n) => sounds.say(n, { at: voice }), dress: (c) => shine(c, roomLight) })).then((k) => { taken = k; if (!pushed) isle.pause(document.hidden); }).catch((e) => console.error('the scary start: ', e));
+  import('./takenview.js?v=1').then((m) => m.makeTakenView({ THREE, isle, lib: crew, sounds, camera, view, wait: TRY && !Q.has('hold') && Q.get('at') === 'out' ? 6 : 0, door: { x: d.x, y: d.y, z: d.z, heading: LANDED.heading }, day: () => dayLevel, say: (n) => sounds.say(n, { at: voice }), dress: (c) => shine(c, roomLight), drops: Q.get('boss') === '2' })).then((k) => { taken = k; if (!pushed) isle.pause(document.hidden); }).catch((e) => console.error('the scary start: ', e));
 }
 // ── 5. what you can do ──
 let offered = null; const doorAt = places.door.at.clone(), doorSign = new THREE.Vector3();
@@ -334,7 +334,7 @@ function step(dt, ext = null) {
   if (lab.S.after && !held) for (const P of [me, partner]) slope.on(dt, P, clamp((Math.hypot(P.pos.x - LANDED.x, P.pos.z - LANDED.z) - 12.6) / 1.2, 0, 1) * (P === me ? gather.flat : ways.deck?.at(P) != null ? 0 : systems?.of.orders?.flat ?? 1));
   // the door by hand
   if (leaf && lab.S.after) { leaf.speed = 1e3; leaf.hold = door.step(dt); }
-  const stood = RISE.me ? RISE.me.seen(dt) : me.pos; turnToTalk(dt, stood, look, move);
+  const stood = RISE.me ? RISE.me.seen(dt) : me.pos; turnToTalk(dt, stood, look, move); taken?.frames(dt, look, me.pos);
   view.update(dt, { feet: stood, y: me.drawnY + (me.up || 0), heading: up('me') ? RISE.me.faces : me.heading, speed: gather.busy || up('me') ? 0 : me.speed, look, zoom, people: [partner.pos], limit: shutting > 0 ? insideOnly : null }); ghost(me.c, view.body);
   // the lab's own things and the experiment (under the white it stands still until the island has been drawn a few times: hold)
   const was = lab.S.after, w = held ? 0 : dt; white = lab.update(w, { eye: camera.position, people: going ? [me.pos, partner.pos] : [me.pos] }); if (!was && lab.S.after) landed(); if (white > 0 && !lab.S.after && !DO.flashed) { DO.flashed = true; sounds.cut(); sounds.play('flash'); }
