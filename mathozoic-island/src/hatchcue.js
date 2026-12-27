@@ -1,4 +1,4 @@
-// WHEN WHAT HAPPENS as an egg hatches (hatch.js), seconds from the first knock: plain data and sums (tests/hatch.test.mjs). STAND-INS, but for their order: it rocks, cracks, a piece falls, a snout, it is out, it looks at you
+// WHEN WHAT HAPPENS as an egg hatches (hatch.js), seconds from the first knock: plain data and sums (tests/hatch.test.mjs). Set by eye, and free to change but for their order: it rocks, cracks, a piece falls, a snout, it is out, it looks at you
 export const CUE = {
   // pushes from inside: when each is, and how hard
   rocks: [[0.5, 0.6], [2.3, 0.85], [4.1, 1], [5.7, 0.8], [7.0, 1.1]],
