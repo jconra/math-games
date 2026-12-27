@@ -45,7 +45,7 @@ import { makeCarry, nameOf } from './carry.js?v=15';
 import { RULES } from './rules.js?v=11';
 import { openSave, makeSaver } from './save.js?v=10';
 import { makeGather } from './gather.js?v=21';
-import { STAGE, MELT } from './stage.js?v=5'; import { makeLight } from './scare.js?v=2'; import { TAKEN, happens, islandRests } from './taken.js?v=1'; import { openSettings } from './settings.js?v=1';
+import { STAGE, MELT } from './stage.js?v=5'; import { makeLight } from './scare.js?v=2'; import { TAKEN, happens, islandRests, tooLate } from './taken.js?v=1'; import { openSettings } from './settings.js?v=1';
 // (who the two of you are, and up from the table: the start menu's)
 import { CAST, other } from './cast.js?v=6'; import { wayFrom, narrow, aroundTable } from './chairs.js?v=2'; import { makeRising } from './rising.js?v=2';
 
@@ -166,7 +166,7 @@ let quietAt = -1; function quietly(v) { v = Math.min(1, Math.round(v * 20) / 20 
 // THE SCARY START (taken.js: when, where; takenview.js): on Scary, as a new game's door opens for the first time, somebody was left outside. Never from a save. ?at=out&scare=scary&boss=1 shows it
 let taken = null; const headIn = new THREE.Vector3(); function leftOutside() {
   if (!happens({ scare: scare(), fresh: NEW, asked: TRY && Q.has('boss') })) return; const d = places.door.at;
-  import('./takenview.js?v=1').then((m) => m.makeTakenView({ THREE, renderer, scene, isle, lib: crew, sounds, camera, view, wait: TRY && !Q.has('hold') && Q.get('at') === 'out' ? 6 : 0, door: { x: d.x, y: d.y, z: d.z, heading: LANDED.heading }, day: () => dayLevel, say: (n) => sounds.say(n, { at: voice, now: true }), dress: (c) => shine(c, roomLight), drops: Q.get('boss') === '2' })).then((k) => { taken = k; ways.also = () => (taken ? taken.solid : []); rests(); }).catch((e) => console.error('the scary start: ', e));
+  import('./takenview.js?v=1').then((m) => m.makeTakenView({ THREE, renderer, scene, isle, lib: crew, sounds, camera, view, wait: TRY && !Q.has('hold') && Q.get('at') === 'out' ? 6 : 0, door: { x: d.x, y: d.y, z: d.z, heading: LANDED.heading }, day: () => dayLevel, say: (n) => sounds.say(n, { at: voice, now: true }), dress: (c) => shine(c, roomLight), drops: Q.get('boss') === '2' })).then((k) => { if (tooLate({ pushed, asked: TRY && Q.has('boss') })) { k.dispose(); return; } taken = k; ways.also = () => (taken ? taken.solid : []); rests(); }).catch((e) => console.error('the scary start: ', e));
 }
 // (the island goes on for a moment before the door is pushed, for its animals to run off, and rests again. Made Friendly, or anything but Scary, in the middle of it: gone at once. flat: the pack or a page is open; above: the plan)
 let ran = 0; const rests = () => { if (isle) isle.pause(islandRests({ pushed, hidden: document.hidden, covered: covered && STAGE.on, taken: !!taken, ran })); };

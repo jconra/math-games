@@ -2,6 +2,7 @@
 // pretty spicy if there was a trex standing there with your boss in its mouth." Only on Scary, only as a new game's door opens for the first time, once; never from a save. It cannot hurt anybody.
 // Here is what is plain numbers: when it is so, what happens when, where it stands and which way it goes (tests/taken.test.mjs). What is seen and heard of it: takenview.js.
 //   happens({ scare, fresh, asked })     scare: how scary the island is; fresh: a new game; asked: a page for trying it (?at=out&scare=scary&boss=1)
+//   tooLate({ pushed, asked })     it was ready only after the door had been pushed: then it is not begun
 //   const T = makeTaken(); T.step(dt, { door, near }) -> what happens on this frame: 'rumbles', 'looks', 'goes'      door: how far it is open, 0..1; near: metres from you to it; T.step_: where it is up to
 //   whereStands({ L, ground, planted, door }) -> { x, z, yaw, seen }      yaw: the way it faces, 0 along +z, as a body is drawn; door: { x, y, z, heading }: the middle of the doorway, the floor, the way out of it
 //   wayOff({ L, ground, planted, door, from }) -> [[x, z, yaw], ...]      a step of WAY.step metres between each, from where it stands into the trees
@@ -36,6 +37,8 @@ export function frightFrom(q, X) {
   const w = [0.6 * h[0] + 0.4 * u[0], 0.6 * h[1] + 0.4 * u[1]], n = Math.hypot(...w); return { x: q.x - w[0] / n * 10, z: q.z - w[1] / n * 10 };
 }
 export const happens = ({ scare = null, fresh = false, asked = false } = {}) => scare === 'scary' && (fresh || asked);
+// (made only after the door was pushed, on a slow machine: it would appear out of nothing before somebody who stands outside, so it is left out)
+export const tooLate = ({ pushed = false, asked = false } = {}) => pushed && !asked;
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), DEG = Math.PI / 180, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // WHAT HAPPENS WHEN. It waits for the door for as long as you like; from then on it all happens whether you stay in, shut the door again or look away

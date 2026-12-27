@@ -1,7 +1,7 @@
 // the scary start (src/taken.js): when it is so, what happens when, where it stands before the door at every landing place and that its way off is past every trunk, and how he hangs
-import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url'; import { readFileSync } from 'node:fs';
 import { loadLand } from '../../labs/ecosystem-rt/island.js?v=34'; import { inClearing, LANDING } from '../../labs/dino/clearing.js?v=2'; import { plantJungle, drawnHeight } from '../../labs/dino/jungle.js?v=9'; import { hiders, lightFrom } from '../../labs/dino/firstsight.js?v=4'; import { PICKS } from '../src/place.js';
-import { wayOn, paceOf, makeGone, solidOf, closerBy, islandRests, TAKEN, WAY, frightFrom, happens, makeTaken, whereStands, wayOff, along, makeSwing, SWING, limbs, hardAt } from '../src/taken.js?v=1';
+import { wayOn, paceOf, makeGone, solidOf, closerBy, islandRests, TAKEN, WAY, frightFrom, happens, tooLate, makeTaken, whereStands, wayOff, along, makeSwing, SWING, limbs, hardAt } from '../src/taken.js?v=1';
 import { pastFaces } from '../src/stops.js'; import { inside, BODY } from '../../labs/dino/walk.js?v=5';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../labs/ecosystem-rt/lands', import.meta.url))), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), DEG = Math.PI / 180;
 const places = PICKS.map((n) => { const C = { ...LANDING[n], r: 12.5 }, K = inClearing(L, C), h = C.heading; return { n, L: K, planted: plantJungle(K, { step: 1, more: 1 }), ground: drawnHeight(K, 1), door: { x: C.x + Math.sin(h) * 10, z: C.z + Math.cos(h) * 10, y: C.y, heading: h } }; });
@@ -9,6 +9,10 @@ const places = PICKS.map((n) => { const C = { ...LANDING[n], r: 12.5 }, K = inCl
 test('only on Scary, only in a new game, never from a save', () => {
   for (const scare of ['friendly', 'adventure', null, undefined, 'scary']) for (const fresh of [true, false]) assert.equal(happens({ scare, fresh }), scare === 'scary' && fresh);
   assert.equal(happens({ scare: 'scary', fresh: false, asked: true }), true); assert.equal(happens({ scare: 'friendly', asked: true }), false); assert.equal(happens(), false);
+});
+test('ready only after the door was pushed (a slow machine): it is not begun, for it would appear out of nothing; the page for trying it, whose door is open from the start, has it all the same', () => {
+  assert.equal(tooLate({ pushed: false }), false); assert.equal(tooLate({ pushed: true }), true); assert.equal(tooLate({ pushed: true, asked: true }), false); assert.equal(tooLate(), false);
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), i = main.indexOf('m.makeTakenView({'); assert.match(main.slice(i, i + 900), /if \(tooLate\(\{ pushed, asked: [^\n]*\}\)\) \{ k\.dispose\(\); return; \} taken = k;/);
 });
 const run = (see, secs = 30) => { const T = makeTaken(), got = []; for (let t = 0; t < secs; t += 0.05) for (const e of T.step(0.05, see(t, T))) got.push([e, t]); return { T, got, when: Object.fromEntries(got) }; };
 test('it waits for the door; then it rumbles, looks at you for two seconds, and goes: each once, whether the door is shut again or not', () => {
