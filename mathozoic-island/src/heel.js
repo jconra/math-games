@@ -3,6 +3,7 @@
 //   const H = makeHeel({ x, z, h, size, top, rand })      size: { long, wide } metres      top: how fast it runs, m/s
 //   H.step(dt, { you: { x, z, heading, speed }, people: [{ x, z }], shapes: [walk.js shapes near it], stay, call, bar }) -> { x, z, h, v, mood }
 //     bar(x0, z0, x, z) -> [x, z]: walls it may be stopped by        stay: it is to keep where it is        call: come right up to your feet        mood: 'idle', 'rest' (lying down, then asleep)
+//   H.at.made            how fast it really came along in the last second, m/s: next to nothing when something holds it, however much it wants to come
 //   H.leap(x, z, h)       set down elsewhere (you left it far behind, and nobody saw)
 // NOBODY IS WALKED THROUGH: it keeps `legs` from the middle of every person, steps out of the way of one who comes at it, and goes round trunks and all else that stands (inside, below).
 //   atLab(lab, p), doorSpot(lab, n)     A SMALL ONE DOES NOT COME INTO THE LAB (its rooms are small, and it soon is not): while you are in there it waits beside the door, the second on the other side; lab: { x, z, r, out: [x, z] }
@@ -16,13 +17,13 @@ export const atLab = (lab, p) => Math.hypot(p.x - lab.x, p.z - lab.z) < lab.r + 
 export function doorSpot(lab, n = 0) { const [a, b] = lab.out, r = lab.r + DOOR.out, k = (n % 2 ? -1 : 1) * (DOOR.side + DOOR.apart * Math.floor(n / 2)); return { x: lab.x + a * r + b * k, z: lab.z + b * r - a * k, heading: Math.atan2(-a, -b), speed: 0 }; }
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function makeHeel({ x = 0, z = 0, h = 0, size = { long: 0.5, wide: 0.15 }, top = 4.5, rand = Math.random } = {}) {
-  let own = 9; const S = { x, z, h, v: 0, side: 1, going: false, gap: 0.8, still: 0, lies: 20, roam: null, roamIn: 6, mood: 'idle', stuck: 0 }; const r = () => size.wide / 2 + 0.06;
+  let own = 9; const S = { x, z, h, v: 0, side: 1, going: false, gap: 0.8, still: 0, lies: 20, roam: null, roamIn: 6, mood: 'idle', stuck: 0, made: 9 }; let mark = [x, z, 0]; const r = () => size.wide / 2 + 0.06;
   const again = () => { S.gap = HEEL.start[0] + (HEEL.start[1] - HEEL.start[0]) * rand(); S.lies = HEEL.lies[0] + (HEEL.lies[1] - HEEL.lies[0]) * rand(); };
   again();
   // (a step ended inside a trunk or somebody's legs is put beside it instead)
   function clear(px, pz, people, shapes) { for (let k = 0; k < 4; k++) { let moved = false; for (const s of shapes) { const [m, ux, uz] = inside(s, px, pz, r()); if (m > 1e-6) { px += ux * m; pz += uz * m; moved = true; } } for (const p of people) { const dx = px - p.x, dz = pz - p.z, d = Math.hypot(dx, dz), least = Math.min(own, HEEL.legs + r() * 0.5); if (d < least) { const ux = d > 1e-4 ? dx / d : 1, uz = d > 1e-4 ? dz / d : 0; px = p.x + ux * least; pz = p.z + uz * least; moved = true; } } if (!moved) break; } return [px, pz]; }
   return {
-    get at() { return S; }, set size(q) { size = q; }, set top(v) { top = v; }, leap(px, pz, ph = S.h) { S.x = px; S.z = pz; S.h = ph; S.v = 0; S.going = false; S.roam = null; own = 0; },
+    get at() { return S; }, set size(q) { size = q; }, set top(v) { top = v; }, leap(px, pz, ph = S.h) { S.x = px; S.z = pz; S.h = ph; S.v = 0; S.going = false; S.roam = null; own = 0; S.made = 9; mark = [px, pz, 0]; },
     step(dt, { you, people = [you], shapes = [], stay = false, call = false, bar = null, waits = false }) {
       // (set down close against somebody: it moves off to its own distance by and by, never in one frame)
       if (own < 1) { let d = 9; for (const p of people) d = Math.min(d, Math.hypot(S.x - p.x, S.z - p.z)); own = Math.max(own + 0.45 * dt, Math.min(d, 1)); }
@@ -43,6 +44,8 @@ export function makeHeel({ x = 0, z = 0, h = 0, size = { long: 0.5, wide: 0.15 }
       const x0 = S.x, z0 = S.z; [S.x, S.z] = clear(S.x + Math.sin(S.h) * S.v * dt, S.z + Math.cos(S.h) * S.v * dt, people, shapes); const went = Math.hypot(S.x - x0, S.z - z0) / dt;
       // (held by something: along it, by the side it is nearer to)
       if (S.going && S.v > 0.5 && went < S.v * 0.35) { S.stuck += dt; if (S.stuck > 0.15) { S.side = -S.side; const a = S.h + (S.turnBy ||= rand() < 0.5 ? 1 : -1) * 1.3; [S.x, S.z] = clear(S.x + Math.sin(a) * S.v * dt, S.z + Math.cos(a) * S.v * dt, people, shapes); } } else { S.stuck = 0; S.turnBy = 0; } if (bar) [S.x, S.z] = bar(x0, z0, S.x, S.z);
+      // (made: how fast it really came along, over the last second, from where it was to where it is. v is only how fast it goes; one held on a spot by a wall, or stepping to and fro before it, has v and makes nothing)
+      if ((mark[2] += dt) >= 1) { S.made = Math.hypot(S.x - mark[0], S.z - mark[1]) / mark[2]; mark = [S.x, S.z, 0]; }
       const v = Math.hypot(S.x - x0, S.z - z0) / dt; S.still = you.speed < 0.25 || stay ? S.still + dt : 0; S.mood = !S.going && v < 0.1 && (S.still > S.lies || (stay && S.still > 4)) ? 'rest' : 'idle'; return { x: S.x, z: S.z, h: S.h, v: Math.min(v, S.v + 0.4), mood: S.mood };
     },
   };

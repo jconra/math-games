@@ -8,7 +8,7 @@
 //   makeFilm(ball)              the ball's own skin where one walks through it: S.set({ k, picture })
 import * as THREE from 'three';
 import { strokes, widthOf } from '../../labs/holo-ui/type.js?v=3';
-import { HOME } from './rules_home.js?v=3';
+import { HOME } from './rules_home.js?v=4';
 
 const ADD = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide };
 const END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';

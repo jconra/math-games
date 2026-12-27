@@ -7,7 +7,7 @@
 import { makeLamps } from '../../labs/dino/lamps.js?v=1';
 import { dark as darkAt } from './powersum.js?v=2';
 import { passed } from './rules_defence.js?v=1';
-import { makeCampfire } from './campfire.js?v=2';
+import { makeCampfire } from './campfire.js?v=3';
 import { makeFloods, makeTowers } from './lights.js?v=1';
 import { makeWire } from './wire.js?v=2';
 import { makeLookout } from './lookout.js?v=2';

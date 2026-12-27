@@ -4,7 +4,7 @@
 //   K.shoot({ from, at, per, d, speed, id (what stays: 'arrow', 'spear', or null), thick, on(hit) })     let go; on(): what it met, on the frame it is seen
 //   K.near(p, r) -> those within r; K.take(L) they are lifted out (gone); K.most = n, K.trail = 0..1       K.update(dt, camera)       K.plain()
 import * as THREE from 'three';
-import { launch, step } from './flight.js?v=1';
+import { launch, step } from './flight.js?v=2';
 
 const Y = new THREE.Vector3(0, 1, 0), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), GOLD = new THREE.Color(1.0, 0.93, 0.74);
 export function makeStuck({ scene, isle, mesh, reach = null, had = [], most = 14, saved = () => {} }) {
