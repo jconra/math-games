@@ -14,7 +14,7 @@ import { SCREEN_RECT } from '../../pi-nebula/kit/tex.js';
 import './lean.js?v=1';
 import { smoothLetters, paintScreens } from './signs.js?v=6';
 import { labLit } from './onpeople.js?v=4';
-import { makeCharge, LIT } from './charge.js?v=3';
+import { makeCharge, LIT, CHARGE } from './charge.js?v=3';
 import { clockFace } from './rooms/control.js?v=4';
 import { contentsOf } from './parts.js?v=11';
 import { loadModels, modelMaterials, glowing, MODEL_MATS } from './models.js?v=2';
@@ -170,7 +170,7 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
     eyeP.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(STAND.uToPlan.value); PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(root.matrixWorld);
     drawn = seen({ eye: eyeP, pm: PM.elements, ball: S.after ? S.ball : null, roof: S.roof && !all, shut: shutDoor });
     const R = drawn.rooms; for (const z of built.zones) { const [kind, id] = z.id.split(':'); z.group.visible = kind === 'under' ? S.lift : kind === 'top' && !onRoof ? false : OUTSIDE.has(kind) ? drawn.out && (kind === 'front' || !drawn.yard) : kind === 'door' ? R.has(id) || R.has('hall') : R.has(id || kind); }
-    charge.show({ machine: R.has('machine') && !S.after, control: R.has('control'), power: powered }); projector.group.visible = powered && R.has('conf');
+    charge.show({ machine: R.has('machine') && (!S.after || charge.done > 0), control: R.has('control') && powered && !S.after, power: powered || (S.after && charge.done > 0) }); projector.group.visible = powered && R.has('conf');
     cutter.group.visible = drawn.out; for (const q of pools) q.m.visible = q.open && drawn.out;
     // (where no opening shows the outside, there is none: no sky, no ground, no sun, so not one dot of it gets in at a seam)
     if (hosted) { world.sky.mesh.visible = world.ground.visible = drawn.out && !S.after; footing.group.visible = world.bit.visible = drawn.out && S.after && !S.lift; }
@@ -214,7 +214,7 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
 
   // ── before and after, for a game ──
   function setAfter(after) {
-    if (S.after !== after) { S.after = after; asked.clear(); kept.clear(); charge.set(null); charge.step(9, 0); if (hosted) setDoors(built.doors, 0); }
+    if (S.after !== after) { S.after = after; asked.clear(); kept.clear(); cracked = null; charge.bead(1); charge.set(null); charge.step(9, 0); if (hosted) setDoors(built.doors, 0); }
     if (!after) S.lift = false; show(); if (joined) join(); around(after);
   }
   const experiment = makeExperiment({ swap: () => setAfter(true) });
@@ -234,7 +234,10 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
     // each frame of a game: the things that move by themselves, the experiment, the doors. eye: the camera's place, people: everybody's feet (the world's)
     update(dt, { eye, people = [] }) { lab.clock(dt, eye); experiment.step(dt); moveDoors(people.map((p, i) => (feet[i] ||= new THREE.Vector3()).copy(p).applyMatrix4(STAND.uToPlan.value)), dt); return experiment.white; },
     // the machine charges: seconds still to the flash (5 and less: it climbs; a little more: the clock is run down to them), or null: held. Told each frame
-    charge(toFlash = null) { charge.set(S.after ? null : toFlash); }, get charged() { return charge.done; }, get reading() { return charge.reading; }, get lamps() { return charge.light; },
+    charge(toFlash = null) { if (cracked == null) charge.set(S.after ? null : toFlash); }, get charged() { return charge.done; }, get reading() { return charge.reading; }, get lamps() { return charge.light; },
+    // A CRACK IN IT, after the experiment (the island's message home, mathozoic-island/src/home.js): the same machine run small on what power there is: its coils lit as far as k, 0 to 1 (short of 1: there is no flash);
+    // null: off, and what glows sinks away. Its clock and the screens stay dark. bead: how large the light in the gap is
+    crack(k = null, bead = 0.3) { cracked = k; if (k != null) charge.bead(bead); charge.set(k == null ? null : CHARGE.secs * (1 - Math.max(0, Math.min(0.95, k)))); },
     // what the conference room's projector shows: a texture, over the last in so many seconds, or null: the countdown again. dim(k): the rooms' lamps, 1 to LOW
     projector, slide(texture = null, secs = 0.6) { projector.show(texture || kitTextures().screen.map, texture ? { secs } : { ...COUNT, secs }); }, get low() { return low; }, dim(k) { k = Math.max(LOW, Math.min(1, k)); if (k === low) return; low = k; if (powered) SETS.rooms.glow.color.setScalar(glassAt(low)); lightIn(); },
     clock(dt, eye) { KU.time.value += dt; projector.step(dt); if (charge.step(dt, KU.time.value)) lightIn(); if (hosted && S.after) return; eye0.position.copy(eye).applyMatrix4(STAND.uToPlan.value); world.sky.update(eye0, dt); },      // (the kit's screens, the clouds, the dome round the eye)
@@ -274,7 +277,7 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
       draw(); shadowsDue = true;
     },
   };
-  const feet = [];
+  const feet = []; let cracked = null;
   on('labMirror', (v) => { mirror = v; if (ready) { probes(); show(); } });
   on('labYard', (v) => { const L = world.sun; L.castShadow = v > 0; if (v && L.shadow.mapSize.x !== v) { L.shadow.mapSize.setScalar(v); L.shadow.map?.dispose(); L.shadow.map = null; } shadowsDue = true; });
   on('labLamps', (v) => { LIGHT.lit.value = v; });

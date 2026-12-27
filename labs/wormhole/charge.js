@@ -78,15 +78,15 @@ export function makeCharge({ THREE, held, face, screens = () => {} }) {
   // (a lamp: a small bar of light on a post's outer face)
   for (let q = 0; q < 4; q++) for (let i = 0; i < LAMPS; i++) { const a = q / 4 * Math.PI * 2 + Math.PI / 4, g = new THREE.BoxGeometry(0.012, 0.09, 0.15).rotateY(-a), r = 2.05 + 0.128; add(g.translate(Math.cos(a) * r, 0.95 + i * 0.64, Math.sin(a) * r), AMBER, WHEN.lamp(i), 0); }
   const geo = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', P, 3], ['normal', N, 3], ['color', C, 3], ['aCharge', A, 3]]) geo.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); geo.setIndex(I);
-  const u = { uDone: { value: 0 }, uT: { value: 0 } }, mat = held(Object.assign(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), {
+  const u = { uDone: { value: 0 }, uT: { value: 0 }, uBead: { value: 1 } }, mat = held(Object.assign(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), {
     onBeforeCompile(sh) {
       Object.assign(sh.uniforms, u);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 aCharge; uniform float uDone; uniform float uT; varying float vOn; varying float vRim; varying float vKind;`)
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 aCharge; uniform float uDone; uniform float uT; uniform float uBead; varying float vOn; varying float vRim; varying float vKind;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
   vKind = aCharge.y; float on = smoothstep( aCharge.x, aCharge.x + 0.07, uDone ); vOn = on * ( 0.55 + 0.75 * uDone * uDone );
   if ( vKind > 0.5 && vKind < 1.5 ) vOn *= 0.8 + 0.2 * sin( uT * 11.0 + aCharge.z );
-  if ( vKind > 1.5 && vKind < 2.5 ) { float g = 0.5 + 1.5 * uDone * uDone + 0.05 * sin( uT * 31.0 ) * uDone; transformed = vec3( 0.0, ${f3(GAP[1])}, 0.0 ) + ( transformed - vec3( 0.0, ${f3(GAP[1])}, 0.0 ) ) * g; vOn = on * ( 0.35 + 0.9 * uDone ); }
-  if ( vKind > 2.5 && vKind < 3.5 ) { float y = transformed.y - ${f3(GAP[1])}, w = on * 0.12 * ( 1.0 - y * y / 0.52 ); transformed.x += w * ( sin( y * 9.0 + uT * 27.0 + aCharge.z ) + 0.6 * sin( y * 23.0 - uT * 41.0 + aCharge.z * 3.0 ) ); transformed.z += w * ( sin( y * 11.0 - uT * 33.0 + aCharge.z * 2.0 ) + 0.5 * sin( y * 19.0 + uT * 37.0 ) ); vOn = on * ( 0.7 + 0.5 * sin( uT * 53.0 + aCharge.z * 5.0 ) ); }
+  if ( vKind > 1.5 && vKind < 2.5 ) { float g = 0.5 + 1.5 * uDone * uDone + 0.05 * sin( uT * 31.0 ) * uDone; g *= uBead; transformed = vec3( 0.0, ${f3(GAP[1])}, 0.0 ) + ( transformed - vec3( 0.0, ${f3(GAP[1])}, 0.0 ) ) * g; vOn = on * ( 0.35 + 0.9 * uDone ); }
+  if ( vKind > 2.5 && vKind < 3.5 ) { float y = transformed.y - ${f3(GAP[1])}, w = on * 0.12 * ( 1.0 - y * y / 0.52 ); transformed.x += w * ( sin( y * 9.0 + uT * 27.0 + aCharge.z ) + 0.6 * sin( y * 23.0 - uT * 41.0 + aCharge.z * 3.0 ) ); transformed.z += w * ( sin( y * 11.0 - uT * 33.0 + aCharge.z * 2.0 ) + 0.5 * sin( y * 19.0 + uT * 37.0 ) ); vOn = on * ( 0.7 + 0.5 * sin( uT * 53.0 + aCharge.z * 5.0 ) ) * uBead; }
   if ( vKind > 3.5 ) vOn = on * ( 0.12 + 1.1 * pow( max( 0.0, 0.5 + 0.5 * sin( uT * ( 9.0 + 9.0 * uDone ) + aCharge.z ) ), 5.0 ) ) * ( 0.5 + 0.5 * uDone );
   vRim = abs( normalize( normalMatrix * normal ).z );`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOn; varying float vRim; varying float vKind;')
@@ -99,6 +99,8 @@ export function makeCharge({ THREE, held, face, screens = () => {} }) {
   let said = ''; function say(words, hold) { const key = words + hold; if (key === said) return false; said = key; S.forEach((s, i) => { const on = s.word ? hold : s.place == null || face.lit(words.replace(/:/g, '')[s.place], s.seg), c = s.word ? face.colours.word : face.colours.clock; for (let q = 0; q < 4; q++) for (let j = 0; j < 3; j++) cc[i * 12 + q * 3 + j] = on ? c[j] : 0; }); cg.attributes.color.needsUpdate = true; return true; }
   say(HELD, true);
   const E = { group: [glow, clock], glow, clock, done: 0, toGo: null, from: 0, light: 1, reading: HELD,
+    // (what glows in the gap, the bead and its arcs: how large. 1, or less where something else stands there: lab.js crack)
+    bead(k) { u.uBead.value = k; },
     // how many seconds to the flash; null: held
     set(t) { if (t != null && E.toGo == null) E.from = Math.max(t, CHARGE.secs); E.toGo = t; },
     // each frame: -> does the light of the rooms want telling (E.light: what is left of their lamps)

@@ -1,0 +1,28 @@
+// THE WAY HOME'S OWN NUMBERS (home.js): plain data, no page. What each thing takes of the base's power is rules_things.js LAB's (the message 20, the way home 50, the desk 1). Every
+// number here is a STAND-IN till the game's maker says, but the two he has said: the message home "needs power for the wormhole generator, not a big antenna; the radio desk is the
+// console", and "I like the way everything is sliced around the sphere".
+import { LAB } from './rules_things.js?v=1';
+export const HOME = {
+  // the power each thing takes: all the base makes goes into the machine while it is open, so it is what the base MAKES that has to be enough, whatever else is switched on
+  power: { desk: LAB.radio.uses, message: LAB.message.uses, small: 5, way: LAB.home.uses },
+  watts: 100,                                                // one power, for the older child's sums (rules_things.js)
+  // THE DESK, in the plan's metres (labs/wormhole/plan.js): in the machine room, just outside the yellow line and beside the window, so that it is seen from the control room too; you look over
+  // it at the machine, between two of its posts. size: metres a unit of the model (one unit is its
+  // width); turn: the way whoever sits at it looks from is `turn` + half a turn; stand: how far from its middle you stand; mate: your partner, beside you; reach: from how far the sign shows
+  desk: { at: [1.74, 4.11], turn: 0.4, size: 1.7, stand: 0.98, mate: [1.25, 0.75], reach: 1.9, half: [0.85, 0.42] },
+  // HOW IT IS LOOKED AT: the eye over the desk, metres; page: how far before it and how high the light stands, metres a point of it; low: how high one looks; fov: of the page, a slide, the crack; the second of each: a phone held upright
+  view: { eye: 1.62, page: 1.25, high: 1.74, low: 1.56, s: 0.0021, sheet: [0.0019, 0.00172], fov: { page: [62, 70], slide: [58, 70], crack: [34, 58] }, words: 2.2, secs: 0.9 },
+  // the machine room's own door, on the side away from the control room
+  door: { at: [0, -6], reach: 2.2, open: 0.5 },
+  // an answer comes the next morning, from this hour on
+  answers: { days: 1, from: 6 },
+  // THE CRACK, seconds: the light climbs; the tear opens; the letters go in, one after another; it holds; it snaps shut; the light sinks. most: how far the machine is charged (1 is the
+  // experiment itself, and its flash: never again). tear: how high it is, metres (a hand); gift: something small comes back out of it
+  crack: { climb: 4.2, opens: 0.55, first: 0.5, letter: 0.13, flies: 1.25, holds: 0.7, snap: 0.22, sinks: 1.6, most: 0.56, tear: 0.24, gift: 2.2 },
+  // THE WAY HOME, seconds: the light climbs higher and slower; the ball of light grows from the gap to where the lab was cut; it stays. most: as above
+  way: { climb: 6.5, most: 0.86, grows: 3.2, through: 1.1 },
+  // how long a message of your own may be, and a name for the base
+  longest: 22, nameLongest: 18,
+  // what is asked for: how near, metres
+  jobs: { trex: { see: 90, near: 6 }, stone: { n: 3 }, leaf: { from: 30, to: 230, reach: 1.6 }, sea: { up: 1.1, near: 5 }, herd: { least: 3, see: 60, wide: 45 } },
+};
