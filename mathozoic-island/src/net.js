@@ -8,8 +8,8 @@
 import * as THREE from 'three';
 import { makeNet, NET } from './netsum.js?v=1';
 import { launch, step as fly, speedFor } from './flight.js?v=2';
-import { ropeStuff } from './rope.js?v=1';
-import { NETTED } from './quality.js?v=16';
+import { ropeStuff } from './rope.js?v=2';
+import { NETTED } from './quality.js?v=17';
 import { OVER } from './rules_weapons.js?v=3';
 import { count } from '../../labs/holo-ui/logic.js?v=9';
 
