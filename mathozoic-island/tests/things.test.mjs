@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GOODS, FROM, RECIPES, BUILDINGS, FENCES, LAB, WORTH } from '../src/rules_things.js';
 import { ITEMS } from '../src/goods.js?v=1';
-import { ORDER, HANDY, bestTool, store } from '../../labs/holo-ui/logic.js?v=7';
+import { ORDER, HANDY, bestTool, store } from '../../labs/holo-ui/logic.js?v=8';
 import { LIST, makeSystems } from '../src/systems.js';
 
 const lb = (of) => Object.entries(of).reduce((a, [id, n]) => a + ITEMS[id].lb * n, 0);

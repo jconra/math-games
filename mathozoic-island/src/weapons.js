@@ -17,7 +17,7 @@ import { ARROWS } from './quality.js?v=12';
 import { UNOFFERED } from './batch.js?v=2';
 import { toolMesh } from '../../labs/holo-ui/figure.js?v=3';
 import { hisTool, askHis } from '../../labs/holo-ui/histools.js?v=1';
-import { count, take, toolsIn } from '../../labs/holo-ui/logic.js?v=7';
+import { count, take, toolsIn } from '../../labs/holo-ui/logic.js?v=8';
 
 const baseFov = () => (innerWidth < innerHeight ? 80 : 66) /* (main.js fitted) */, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (u) => { u = clamp(u); return u * u * (3 - 2 * u); }, NONE = { x: 0, y: 0, mag: 0 }, TURN = [CAM.turn, CAM.tilt, VIEW.turn, VIEW.tilt], BESIDE = [VIEW.side[0], VIEW.lift[0]];
 const EYES = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.2"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></svg>', CROSS = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';

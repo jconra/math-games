@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/goods.js?v=1';
-import { store, count, weight, fits, add } from '../../labs/holo-ui/logic.js?v=7';
+import { store, count, weight, fits, add } from '../../labs/holo-ui/logic.js?v=8';
 import { takes, most, works, coming, lying, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, cells, LEAST, undone, holding, some, going } from '../src/batch.js?v=1';
 import { widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { makeStores } from '../src/stores.js?v=1';

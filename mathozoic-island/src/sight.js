@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { Panel } from '../../labs/holo-ui/holo.js?v=5';
 import { glow, drawFrame, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write } from '../../labs/holo-ui/type.js?v=3';
-import { ITEMS } from '../../labs/holo-ui/logic.js?v=7';
+import { ITEMS } from '../../labs/holo-ui/logic.js?v=8';
 
 const SIZE = 260, MID = SIZE / 2, BOX = 62;
 // way (?sight=): 'A' the dot, its marks a metre apart and how far it is; 'B' a ring and nothing written; 'C' A's dot, and the way it will fly drawn in light out in the world (weapons.js)

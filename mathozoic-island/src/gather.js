@@ -18,8 +18,8 @@
 // before the last blow. A question answered stays answered for that thing (`paid`), and one put away unanswered is the same when you come back (`dealt`).
 import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
-import { ITEMS, bestTool, swingsFor } from '../../labs/holo-ui/logic.js?v=7';
-import { makeAsk } from '../../labs/holo-ui/ask.js?v=4';
+import { ITEMS, bestTool, swingsFor } from '../../labs/holo-ui/logic.js?v=8';
+import { makeAsk } from '../../labs/holo-ui/ask.js?v=5';
 import { besideOf, CUT, WAYS } from '../../labs/holo-ui/swing.js?v=2';
 import { piecesOf } from '../../labs/dino/boulders.js?v=7';
 import { shapes as stones } from '../../labs/dino/rock.js?v=3';

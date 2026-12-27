@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { modelOf, solidMaterial, ItemView } from './items.js?v=5';
 import { LIGHT, HU } from './holo.js?v=5';
 import { heightAt } from './stage.js?v=6';
-import { room } from './logic.js?v=7';
+import { room } from './logic.js?v=8';
 import { LOOSE } from './spots.js?v=1';
 import { on as dial } from './dials.js?v=2';
 

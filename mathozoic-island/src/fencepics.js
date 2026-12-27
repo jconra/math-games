@@ -7,7 +7,7 @@
 import { DRAW } from '../../labs/holo-ui/askpics.js?v=3';
 import { glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write } from '../../labs/holo-ui/type.js?v=3';
-import { sides, long, postsAlong } from '../../labs/holo-ui/logic.js?v=7';
+import { sides, long, postsAlong } from '../../labs/holo-ui/logic.js?v=8';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), line = (g, pts, w, c = INK.line, k = 0.7) => { g.beginPath(); pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); glow(g, w, c, k); }, say = (g, t, x, y, s, o = {}) => write(g, String(t), x, y, s, { align: 'center', colour: '#ffffff', ...o });
 const MID = 'rgba(52, 122, 186, 0.6)', TALL = 'rgba(96, 186, 250, 0.85)', LIT = 'rgba(190, 236, 255, 0.95)';

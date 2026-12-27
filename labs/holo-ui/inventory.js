@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { Panel, makeCone } from './holo.js?v=5';
 import { drawFrame, drawSlot, drawButton, drawTab, glow, INK } from './frame.js?v=1';
 import { write, wrap, widthOf } from './type.js?v=3';
-import { ITEMS, weight, segments, move, take, count, hungerWord, thirstWord } from './logic.js?v=7';
+import { ITEMS, weight, segments, move, take, count, hungerWord, thirstWord } from './logic.js?v=8';
 import { ItemView } from './items.js?v=5';
 
 // one blue family: each kind of thing its own shade along the storage bar

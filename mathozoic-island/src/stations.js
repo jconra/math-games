@@ -15,7 +15,7 @@
 // A BUILDING'S LIFE: light with its footprint on the ground -> what it takes goes in, in as many loads as it needs, each counted at once -> everyone steps off, it rises out of the light -> it stands.
 import * as THREE from 'three';
 import { ItemView } from '../../labs/holo-ui/items.js?v=5';
-import { add } from '../../labs/holo-ui/logic.js?v=7';
+import { add } from '../../labs/holo-ui/logic.js?v=8';
 import { apart, toOwn, toWorld, headingOf } from '../../labs/dino/footprint.js?v=1';
 import { inside } from '../../labs/dino/walk.js?v=5';
 import { BUILDINGS, LAB } from './rules_things.js?v=3';

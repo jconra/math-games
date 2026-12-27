@@ -7,7 +7,7 @@
 //   gather.js asks it (gather.more): B.here(p, out) what is here to use, B.sign(t, S), B.use(t), B.before(dt, out, push), B.mate(dt), B.busy        B.update(dt) each frame on foot; B.stop()
 // THE SUM is plans.js's: a piece costs what the fence's own sum goes up by, so the wood that goes is the wood the plan said, to the log.
 import * as THREE from 'three';
-import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=7';
+import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=8';
 import { ItemView } from '../../labs/holo-ui/items.js?v=5';
 import { inside } from '../../labs/dino/walk.js?v=5';
 import { RULES } from './rules.js?v=10';
