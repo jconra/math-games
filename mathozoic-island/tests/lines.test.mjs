@@ -1,6 +1,6 @@
 // What your partner can say, and what goes on (src/sounds.js: LINES, say, keep). The sounds are played into a stand-in of the browser's audio that remembers what it was asked for.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, statSync } from 'fs';
-import { SOUNDS, LINES, LINE_NAMES, linePatch, makeSounds } from '../src/sounds.js'; import { PATCH_PRESETS, clipsOf } from '../../labs/dino/audio/patch.js?v=12';
+import { SOUNDS, LINES, LINE_NAMES, linePatch, makeSounds } from '../src/sounds.js'; import { HUSH } from '../src/rules_weather.js'; import { PATCH_PRESETS, clipsOf } from '../../labs/dino/audio/patch.js?v=12';
 
 test('every line is there in both voices, one recording each, and each short name stands once', () => {
   assert.equal(new Set(LINE_NAMES).size, LINE_NAMES.length); assert.ok(LINE_NAMES.length >= 92); for (const g of ['danger', 'start', 'food', 'base', 'dinosaurs', 'night', 'leads', 'story', 'jobs', 'no words']) assert.ok(LINES[g], g); assert.equal(Object.keys(LINES)[0], 'danger', 'fetched first');
@@ -29,5 +29,8 @@ test('no line is fetched before you are out; then two at a time; one is said at 
   // what goes on: comes in from silence, its loudness and its knob follow while it plays, and it goes when nobody asks for it any more
   const v = S.keep('w', 'wheel turns', { at, k: 1, values: { speed: 0.5 } }); assert.ok(v || !PATCH_PRESETS[SOUNDS['wheel turns'].patch]);
   if (v) { assert.equal(v.g.gain.value, 0, 'from silence'); S.update(camera); assert.ok(v.g.gain.value > 0.5); let turned = null; const set = v.h.setValue; v.h.setValue = (id, x) => { turned = [id, x]; set(id, x); }; S.keep('w', 'wheel turns', { at, k: 0.5, values: { speed: 0.9 } }); assert.deepEqual(turned, ['speed', 0.9]); turned = null; S.keep('w', 'wheel turns', { at, k: 0.5, values: { speed: 0.9 } }); assert.equal(turned, null, 'only when it changes'); await wait(400); S.update(camera); assert.ok(!S.state().said.slice(-1)[0] || S.state().live === 0 || !v.h.playing); }
-  setTimeout(() => process.exit(process.exitCode || 0), 100).unref?.();
+  // a first way out into a storm: the rain hushes the open air to HUSH, and the lines are fetched all the same; as much of it heard on a dry day is a door ajar, and nothing is
+  try { const R = makeSounds({ you: 'woman' }), his = () => fetched.filter((f) => f === 'man_look_out.mp3').length; await R.engine; wakers.pointerdown(); assert.ok(await until(() => R.heard)); await wait(30); R.air(HUSH, 30); await wait(30); assert.equal(his(), 0, 'a door ajar'); R.hush = HUSH; R.air(HUSH * 0.5, 30); await wait(30); assert.equal(his(), 0, 'a door ajar in the rain'); R.air(HUSH, 30); await wait(30); assert.equal(his(), 1, 'out in the rain');
+  for (let i = 0; i < 400 && !R.say('look out', { at }); i++) { while (later.length) later.shift()(); await wait(2); } assert.equal(R.saying, 'look out', 'and it is said'); } finally { /* (also when it fails: what still waits to be out would keep it going) */
+  setTimeout(() => process.exit(process.exitCode || 0), 100).unref?.(); }
 });
