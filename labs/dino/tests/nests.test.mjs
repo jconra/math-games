@@ -6,8 +6,8 @@ const none = { trunks: [], boulders: [], fallen: [], stumps: [], bushes: [], fen
 const flat = (more = {}) => ({ heightAt: () => 20, depthAt: () => 0, sea: 0, half: 1000, lab: { x: 10, z: -20 }, around: () => none, ready: () => true, ...more });
 const make = (land = flat(), saved = null) => { const sent = []; let day = 1; const N = makeNests({ L: { world: 2000 }, SPECIES, land, saved, heightAt: land.heightAt, post: (m) => sent.push(m), dayNow: () => day }); N.began(); return { N, sent, day: (d) => { day = d; }, run: (n = 60, people = [], dt = 0.1) => { for (let i = 0; i < n; i++) N.update(dt, null, people); } }; };
 
-test('every plant eater of the island and one hunter has its eggs, true to size, and enough of them that some always stay', () => {
-  const eaters = SPECIES.filter((s) => !s.meat && !s.sea && !['mammal', 'flyer', 'scavenger', 'fisher'].includes(s.id)).map((s) => s.id); for (const id of eaters) assert.ok(EGGS[id], id + ' has no egg'); assert.equal(KINDS.filter((k) => SPECIES.find((s) => s.id === k).meat).join(), 'raptor');
+test('every plant eater of the island, the egg thief and one hunter have their eggs, true to size, and enough of them that some always stay', () => {
+  const eaters = SPECIES.filter((s) => !s.meat && !s.sea && !['mammal', 'flyer', 'scavenger', 'fisher'].includes(s.id)).map((s) => s.id); for (const id of eaters) assert.ok(EGGS[id], id + ' has no egg'); assert.equal(KINDS.filter((k) => SPECIES.find((s) => s.id === k).meat).join(), 'eggthief,raptor');
   assert.equal(STAY, LEFT); for (const k of KINDS) { const E = EGGS[k]; assert.ok(E.long >= E.wide && E.long < 0.4 && E.wide > 0.05 && E.eggs > STAY + 2, k); assert.ok(E.likes >= 86 && E.likes <= 100, k); assert.ok(E.days >= 2 && E.days <= 4); if (E.form === 'long') assert.ok(E.long > 2 * E.wide); assert.ok(girth(E.form, 0.45) > 0.95 && girth(E.form, 0) === 0); }
 });
 test('one kept nest of each kind, apart, off trunks and water and the lab, near enough to find; none before the page asks', () => {
