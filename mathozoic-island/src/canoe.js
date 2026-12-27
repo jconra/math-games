@@ -12,7 +12,7 @@ import { headingOf } from '../../labs/dino/footprint.js?v=1';
 import { BUILDINGS } from './rules_things.js?v=5';
 import { CANOE as R } from './rules_canoe.js?v=1';
 import { runs } from './riverspot.js?v=1';
-import { sunOf } from './powersum.js?v=3';
+import { sunOf } from './powersum.js?v=4';
 import { footOn } from './glow.js?v=1';
 import { gripOf } from './mategrip.js?v=1';
 import { WAKE } from './quality.js?v=15';
@@ -193,7 +193,7 @@ export async function make(G) {
       if (wake || (A && A.state === 'on')) { wake ||= makeWake(scene, () => WAKE.value); const T = A && A.state === 'on' ? A.at : null, lvl = T ? land.over(T.x, T.z) : 0; drops?.step(dt); wake.step(dt, T && Math.abs(T.v) > 0.3 && A.lie.free > 0.5 ? T : null, lvl, clamp(Math.sin((sunOf(isle) - 6) / 12 * Math.PI) * 2.2) * (0.4 + 0.6 * (isle.weather?.open ?? 1))); }
       if (!A) { if (zoom !== 1) { zoom += (1 - zoom) * (1 - Math.exp(-dt * 2)); view.far = zoom; if (Math.abs(zoom - 1) < 0.01) { zoom = 1; view.far = 0; } } return; }
       // (what E does, when it can be done and you have slowed; nothing else is in the picture)
-      const T = A.at; if ((A.bankT = (A.bankT || 0) - dt) <= 0) { A.bankT = 0.25; A.bank = A.state === 'on' && Math.abs(T.v) < 0.9 && A.t > 1 && !(A.mate && A.mate.state !== 'on') ? bank() : null; } const b = A.state === 'on' && !A.stops && !carry.open ? A.bank : null; gather.sign = b ? { key: input.touch ? 'Tap' : 'E', text: 'Get out', dull: false, up: 0, aside: 30, at: V3().set(b.x, isle.heightAt(b.x, b.z) + b.deep + 0.9, b.z) } : null;
+      const T = A.at; if ((A.bankT = (A.bankT || 0) - dt) <= 0) { A.bankT = 0.25; A.bank = A.state === 'on' && Math.abs(T.v) < 0.9 && A.t > 1 && !(A.mate && A.mate.state !== 'on') ? bank() : null; } const b = A.state === 'on' && !A.stops && !carry.open ? A.bank : null; /* (it hangs outwards on the bank's side, never over whoever paddles) */ const left = b && V3().setFromMatrixColumn(camera.matrixWorld, 0).dot(V3().set(b.x - me.pos.x, 0, b.z - me.pos.z)) < 0; gather.sign = b ? { key: input.touch ? 'Tap' : 'E', text: 'Get out', dull: false, up: 0, aside: left ? -30 - (gather.signPanel?.w || 150) : 30, at: V3().set(b.x, isle.heightAt(b.x, b.z) + b.deep + 0.9, b.z) } : null;
     },
     plain: () => (told ? { told } : null),
   };
