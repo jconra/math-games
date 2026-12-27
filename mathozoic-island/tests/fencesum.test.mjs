@@ -1,7 +1,7 @@
 // The fence's own question (src/fencesum.js): its numbers are the real fence's, its right answer is right, each wrong one says why, Help comes to the answer, no question is asked of a fence twice, its words
 // fit the card, and the panel keeps to itself what is being asked.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { ask, kindOf, hides, sidesOf, leftOf } from '../src/fencesum.js'; import { makePlans, eachOf } from '../src/plans.js?v=1'; import { sides, long } from '../../labs/holo-ui/logic.js?v=7'; import { RULES } from '../src/rules.js?v=8'; import { makeFencing } from '../../labs/dino/fencing.js?v=4'; import { flow } from '../../labs/holo-ui/askpics.js?v=2'; import { has } from '../../labs/holo-ui/type.js?v=2';
+import { ask, kindOf, hides, sidesOf, leftOf, lacksOf } from '../src/fencesum.js'; import { makePlans, eachOf } from '../src/plans.js?v=1'; import { sides, long } from '../../labs/holo-ui/logic.js?v=7'; import { RULES } from '../src/rules.js?v=8'; import { makeFencing } from '../../labs/dino/fencing.js?v=4'; import { flow } from '../../labs/holo-ui/askpics.js?v=2'; import { has } from '../../labs/holo-ui/type.js?v=2';
 
 const isle = () => makeFencing({ L: { world: 4000 }, saved: null, clearing: { x: 200, z: 200, r: 12.5 }, near: () => ({ trunks: [], boulders: [], pieces: [], fallen: [], stumps: [] }), heightAt: () => 5, waterDepthAt: () => 0, post() {}, draw: async () => ({ recs: new Map(), stand() {}, fall() {}, swing() {}, change() {}, setFine() {}, setFull() {} }) }).api;
 const planOf = (points, closed, look = null) => { const P = makePlans({ fence: isle(), lab: { x: 200, z: 200, r: 12.5, door: [200, 217] } }); if (look) P.choose(look); for (const p of points) P.click(p); if (closed) P.click(points[0]); return P; }, runOf = (...a) => planOf(...a).runs[0];
@@ -45,4 +45,9 @@ test('what a wrong answer is told is true of it, and nobody who adds metres is t
 test('a fence of rails that is gone on with is asked about too, never about logs it does not take', () => { const R = runOf(...SHAPES.ring); for (const p of R.pieces) p.look = 'rails'; for (const g of [0, 10, 20, 30, 70]) { const q = ask(R, { grade: g }); assert.ok(q && q.id !== 'logs', String(g)); } });
 test('the panel keeps back the number that is asked, till it is answered', () => {
   assert.deepEqual([...hides([ring], 20)], ['length']); assert.deepEqual([...hides([ring], 58)], ['logs']); assert.deepEqual([...hides([line], 0)], []); assert.deepEqual([...hides([Object.assign(runOf(...SHAPES.ring), { paid: true })], 58)], []);
+});
+test('what is missing is said where the fence stands: all it still wants, less what you carry; and never the very number the question asks', () => {
+  const R = runOf(...SHAPES.line), o = { cost: { id: 'wood', n: 3 }, owes: { wood: 15 }, have: 1, math: false }; assert.equal(lacksOf(R, o), '14 more logs to finish it'); assert.equal(lacksOf(R, { ...o, owes: { wood: 3 }, have: 2 }), '1 more log to finish it');
+  assert.equal(lacksOf(R, { ...o, cost: { id: 'rock', n: 6 }, bays: 2, owes: { rock: 9 } }), '8 more big stones to finish it');
+  let kept = 0; for (const [name, Q] of all()) for (let g = 0; g <= 80; g += 4) { const t = lacksOf(Q, { ...o, bays: 1, grade: g, math: true }), secret = hides([Q], g, 0).has('logs'); if (secret) { kept++; assert.equal(t, '2 metres takes 3 logs', name); } else assert.equal(t, '14 more logs to finish it', name); } assert.ok(kept > 0);
 });

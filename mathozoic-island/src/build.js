@@ -13,7 +13,7 @@ import { inside } from '../../labs/dino/walk.js?v=3';
 import { RULES } from './rules.js?v=8';
 import { sideOf } from './reach.js?v=8';
 import { SPRINT } from './people.js?v=7';
-import { ask as askOf, hides, nameOf } from './fencesum.js?v=4';
+import { ask as askOf, lacksOf } from './fencesum.js?v=4';
 import { beside } from './pens.js?v=1';
 import { makeThrough } from './through.js?v=1';
 import { makeGates } from './gates.js?v=1';
@@ -47,7 +47,7 @@ export function makeBuild({ scene, camera, plans, isle, carry, gather, sounds, m
   // (through your own eyes a sign at your own feet would be behind them: it is held an arm's length ahead)
   const ahead = (x, z, y) => { if (!view.own || Math.hypot(x - me.pos.x, z - me.pos.z) > 0.9) return up(x, z, y); return up(me.pos.x + Math.sin(view.yaw) * 1.3, me.pos.z + Math.cos(view.yaw) * 1.3, y); };
   // what is missing, said where the fence is: all that this fence still wants; or, while that is the very thing a question is going to ask, what the next piece takes
-  function lacks(t) { const { id, n } = t.cost, all = plans.owes(t.run)[id] || n, more = Math.max(1, all - have(id)); return gather.math && hides([t.run], grade(), have('wood')).has('logs') ? `2 metres takes ${n / t.piece.bays} ${nameOf(id)}` : `${more} more ${nameOf(id, more)} to finish it`; }
+  const lacks = (t) => lacksOf(t.run, { cost: t.cost, bays: t.piece.bays, owes: plans.owes(t.run), have: have(t.cost.id), grade: grade(), wood: have('wood'), math: gather.math });
   const WAITING = () => ({ you: 'Step clear of the gate', partner: `Waits for ${typeof name === 'function' ? name(partner) || 'your partner' : name || 'your partner'}`, animal: 'Waits for the animal' });
   function sign(t, S) {
     const [gap, ux, uz] = sideOf(t, me.pos.x, me.pos.z), d = Math.max(0, gap), x = me.pos.x + ux * d, z = me.pos.z + uz * d; if (t.kind === 'gate') { const now = isleOf(t), w = now && gates.waits(now.id); S.text = w ? WAITING()[w] : now && now.open ? 'Shut' : 'Open'; S.at = ahead(t.x, t.z, 1.35); return S; }
