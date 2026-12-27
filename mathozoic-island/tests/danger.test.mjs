@@ -1,6 +1,6 @@
 // The nights and what can happen to you, the plain rules of them: src/nights.js, src/rules_danger.js, and what of danger.js, leftpack.js and knock.js asks for no page. How animals take people: labs/ecosystem-rt/tests/people.test.mjs.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
-import { DANGER } from '../src/rules_danger.js?v=1'; import { nightOf, nowOf } from '../src/nights.js?v=1'; import { ITEMS } from '../src/goods.js?v=3'; import { MIND } from '../../labs/ecosystem-rt/mindrules.js?v=1';
+import { DANGER } from '../src/rules_danger.js?v=1'; import { nightOf, nowOf } from '../src/nights.js?v=1'; import { ITEMS } from '../src/goods.js?v=4'; import { MIND } from '../../labs/ecosystem-rt/mindrules.js?v=1';
 const src = (f) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), D = src('danger.js'), P = src('leftpack.js'), line = (s, name) => { const i = Math.max(s.indexOf('export const ' + name), s.indexOf('export function ' + name)); assert.ok(i >= 0, name); return s.slice(i, s.indexOf('\n', i)).replace('export ', ''); };
 const { through, reaches } = new Function(line(D, 'through') + '\n' + line(D, 'reaches') + '\nreturn { through, reaches };')(), { isRaw, rawOf } = new Function('ITEMS', 'DANGER', line(P, 'isRaw') + '\n' + line(P, 'rawOf') + '\nreturn { isRaw, rawOf };')(ITEMS, DANGER);
 
