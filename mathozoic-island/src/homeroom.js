@@ -15,6 +15,7 @@ import { EVERYONE, CAST, recipeOf } from './cast.js?v=3';
 import { ghost, makeShade, partOf } from './light.js?v=3';
 import { LOOKS, SHEET } from './slidepaint.js?v=4';
 import { HOME } from './rules_home.js?v=1';
+import { WAY } from './quality.js?v=11';
 import { welcome, sideOf } from './homeplain.js?v=1';
 import { makeFill, makeFilm, makeShell } from './homelight.js?v=1';
 import { Panel } from '../../labs/holo-ui/holo.js?v=5';
@@ -120,7 +121,7 @@ export function makeRoom({ G, S, world, front, fill }) {
       if (S.way && !made) M.open(false); if (!made) return; if (first && (first.t += dt) > R.first.secs) first = null; const { x, z, zAt } = across(), d = Math.abs(z - zAt), room = Math.hypot(me.pos.x - G.lab.x, me.pos.z - G.lab.z) < 60; if (lit && !busy) light += ((on ? 1 : 0.3) - light) * (1 - Math.exp(-dt * 0.7));
       // (the skin and its letters only for an eye on the same side of it as you are: just through it the view is still behind it, and would see nothing but its back)
       const [cx, cz] = G.planOf(camera.position), inner = cz > made.film.zAt(clamp(cx, -5.9, 5.9), 1.4); faced += ((inner !== on ? 1 : 0) - faced) * (1 - Math.exp(-dt * 14));
-      hold(dt); if (S.way) made.F.set({ r: on ? 0 : reach, k: room ? light : 0 }); if (S.way || on) made.film.set({ k: room ? clamp(light * 3.4) * faced : 0, ...seenThrough(), push: busy ? ss(busy.t / 0.4) * 0.8 : 0.25 * clamp(1 - d / 2.5) });
+      hold(dt); if (S.way) made.F.set({ r: on ? 0 : Math.min(reach, WAY.value), k: room ? light : 0 }); if (S.way || on) made.film.set({ k: room ? clamp(light * 3.4) * faced : 0, ...seenThrough(), push: busy ? ss(busy.t / 0.4) * 0.8 : 0.25 * clamp(1 - d / 2.5) });
       if (S.way && !busy && was && Math.abs(x) < 5.95 && Math.abs(me.pos.y - G.lab.y) < 0.6) { const side = on ? -1 : 1; if ((on ? z > zAt - 0.42 : z < zAt + 0.42) && (was[1] - zAt) * side > 0.3) go(); if (!on && d < 6) gatherCrowd(); } was = busy ? null : [x, z];
       if (S.way && room && !on) sounds.keep('home way', 'lab hums', { at: humAt, k: 0.5 });
       if (busy) { busy.t += dt; veil = busy.done ? 1 - ss((busy.t - busy.done) / 0.9) : ss(busy.t / 0.38); if (!busy.done && busy.t > 0.42) { timed(swap); busy.done = busy.t; } if (busy.done && busy.t - busy.done > 0.9) { busy = null; veil = 0; } } over.material.uniforms.uK.value = veil; over.material.uniforms.uT.value += dt; const w = Math.max(veil, wash); over.material.uniforms.uK.value = w; over.visible = w > 0.002; 
