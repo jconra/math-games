@@ -2546,7 +2546,10 @@ function applyFace(bones, rig, values = {}) {
   }
 }
 
-function setColours(mats, { job, uniform, skin, hair, eyes, freckles } = {}) {
+// ownSkin: what a head's own skin is to look like where it is not as it should be (given with the recipe, not picked by anyone): worn as it is given, by the head and the hands, while no `skin` is picked;
+// its ears, nose and cheeks keep half of what sets them off from the rest
+const OWN_SKIN_HUE = 0.5;
+function setColours(mats, { job, uniform, skin, ownSkin, hair, eyes, freckles } = {}) {
   for (const m of mats) {
     if (m.userData.eye) { const e = m.userData.eye; e.crIris.value.copy(eyes ? lin(eyes) : e.crIrisOwn.value); }
     const u = m.userData.crew; if (!u) continue;
@@ -2556,9 +2559,9 @@ function setColours(mats, { job, uniform, skin, hair, eyes, freckles } = {}) {
     u.crWhites.value.copy(uniform ? lin(uniform) : u.crWhitesRef.value);
     // (hands with no skin tone given take the head's own skin, so they match the face: m.userData.crewSkinOf; a tone
     // given comes out as THE SKIN'S LIMITS let it on the head, and the hands wear that same colour: skinTone)
-    u.crSkinLook.value.set(SKIN_LIMIT.shine, SKIN_LIMIT.shineMost, skin ? SKIN_LIMIT.hue : 1);
-    u.crSkin.value.copy(skin ? skinTone(lin(skin), m.userData.crewSkinHead || u.crSkinRef.value) : m.userData.crewSkinOf || u.crSkinRef.value);
-    if (skin && m.userData.crewHand) u.crSkin.value.multiplyScalar(SKIN_LIMIT.hands);
+    u.crSkinLook.value.set(SKIN_LIMIT.shine, SKIN_LIMIT.shineMost, skin ? SKIN_LIMIT.hue : ownSkin ? OWN_SKIN_HUE : 1);
+    u.crSkin.value.copy(skin ? skinTone(lin(skin), m.userData.crewSkinHead || u.crSkinRef.value) : ownSkin && (m.userData.crewSkinHead !== undefined) ? lin(ownSkin) : m.userData.crewSkinOf || u.crSkinRef.value);
+    if ((skin || ownSkin) && m.userData.crewHand) u.crSkin.value.multiplyScalar(SKIN_LIMIT.hands);
     u.crHair.value.copy(hair ? lin(hair) : u.crHairRef.value); u.crHairOwn.value = hair ? 0 : 1;
     // (FRECKLES: on a head made with them, shown or not)
     if (u.crFreckles) u.crFreckles.value = +freckles > 0 ? 1 : 0;
