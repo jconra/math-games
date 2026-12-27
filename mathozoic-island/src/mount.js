@@ -12,6 +12,7 @@ import { things, inside } from '../../labs/dino/walk.js?v=5';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { SEATS, PACKS, RIDE, TAME } from './rules_tame.js?v=3';
 import { makeTread } from './tread.js?v=1';
+import { SPRINT } from './people.js?v=10';
 import { planUp, poseUp, ladderOf } from './getup.js?v=1';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (t) => t * t * (3 - 2 * t), NONE = { x: 0, y: 0, mag: 0 };
@@ -25,8 +26,10 @@ export const SADDLES = {
 };
 // ONE STEP OF IT: at { x, z, h, v }, the way it is pushed (a heading, or null) and how hard (0..1), what it is { walk, top, turn, kg, half, r }, and what is round it. Plain arithmetic
 // (tests/mount.test.mjs). can(x, z): could it stand there; shapes: what stands in its way, as walk.js has them.
+// how fast it runs under you at the least: legs, the metres a second its run clip was made for at its size
+export const leastRun = (legs, sprint) => Math.min(sprint * RIDE.over, legs > 0 ? legs * RIDE.legs : Infinity);
 export function steps(at, dt, { to = null, push = 0, run = false }, A, { can, slope = () => 0, shapes = [] }) {
-  const slow = Math.cbrt(Math.max(1, A.kg / 1000)), want = to == null ? 0 : (run ? Math.max(A.walk, A.top * RIDE.run) : A.walk) * push, turn = A.turn * RIDE.turn;
+  const slow = Math.cbrt(Math.max(1, A.kg / 1000)), want = to == null ? 0 : (run ? Math.max(A.walk, A.top * RIDE.run, A.least || 0) : A.walk) * push, turn = A.turn * RIDE.turn;
   // (it finds its own way round a trunk or a rock before it, as it does when it is wild: the nearest way to yours that is free as far as it looks, on the side it has begun on)
   if (to == null) { at.off = 0; at.soon = 0; } else if ((at.soon = (at.soon || 0) - dt) <= 0) { at.soon = 0.12; const far = A.half + A.r + RIDE.looks[0] + at.v * RIDE.looks[1], n = Math.ceil(far / (A.r * 0.8)), s = at.off < 0 ? -1 : 1, free = (h) => { const sx = Math.sin(h), cz = Math.cos(h); for (let i = 1; i <= n; i++) { const l = far * i / n, x = at.x + sx * l, z = at.z + cz * l; for (const q of shapes) if (inside(q, x, z, A.r + 0.08)[0] > 0 && !(l < A.half + A.r && inside(q, at.x, at.z, A.r + A.half)[0] <= 0)) return false; } return true; }; let off = 0; if (!free(to)) { off = null; at.jam = at.v < 0.2 ? (at.jam || 0) + 1 : 0; for (let k = at.jam > 8 ? 4 : 1; k <= 9 && off == null; k++) for (const m of at.jam > 8 ? [-s, s] : [s, -s]) if (free(to + m * k * 0.3)) { off = m * k * 0.3; break; } } at.off = off ?? at.off ?? 0; }
   const d = to == null ? 0 : wrap(to + (at.off || 0) - at.h);
@@ -100,8 +103,8 @@ export function makeMount(G, S) {
   // up into the saddle, from beside it
   function up(id) {
     if (R || !saddleOf(id) || why(id)) return false; wear(id, saddleOf(id)); const w = worn.get(id), m = T.of(id), a = isle.near(m.x, m.z, 1).animals.find((q) => q.id === id); if (!w || !w.body || !a) return false; if (gather.job) gather.letGo(); if (carry.hand) { R = null; carry.hold(null); }
-    const A = { walk: m.walk || 1.3, top: m.top || 5, turn: m.turn || 0.6, kg: m.kg || 1000, half: a.half, r: a.wide / 2, long: a.long };
-    R = { id, w, A, at: { x: a.x, z: a.z, h: a.heading, v: 0, w: 0 }, can: canOf(A), t: 0, state: 'go', pose: poseOf(w), shapes: [], looked: 0, still: 0, k: 0 }; const L = beside(); if (!L) { R = null; carry.word('No room to get up here'); return false; } R.plan = L;
+    const A = { walk: m.walk || 1.3, top: m.top || 5, turn: m.turn || 0.6, kg: m.kg || 1000, half: a.half, r: a.wide / 2, long: a.long }, fast = G.address?.get('ride') === 'wild' ? 0 : leastRun((isle.clipsOf?.(w.body.M.name).Run?.[1] || 0) * w.body.s, SPRINT);
+    R = { id, w, A, fast, at: { x: a.x, z: a.z, h: a.heading, v: 0, w: 0 }, can: canOf(A), t: 0, state: 'go', pose: poseOf(w), shapes: [], looked: 0, still: 0, k: 0 }; const L = beside(); if (!L) { R = null; carry.word('No room to get up here'); return false; } R.plan = L;
     S.last = id; ways.skip = id; zoom = 1; T.ride(id, () => R && { x: R.at.x, z: R.at.z, h: R.at.h, v: R.at.v }, (B) => settle(B)); T.order(id, 'follow', { who: 0 }); /* (from now on: a game shut in the saddle finds it beside you, not on its way back to where it was told to stay) */ G.saved(); return true;
   }
   // ── beside it ── where you stand to get up and where you come down: by the saddle, on the side you are on if there is room, or else the other; a little farther out or along where something is in the way
@@ -123,7 +126,7 @@ export function makeMount(G, S) {
   const seatAt = (o) => { const e = R.w.F.seat.elements, s = R.w.body.s, x = R.by ? R.by[0] : e[12] * s, y = e[13] * s, z = R.by ? R.by[1] : e[14] * s, h = R.at.h; return o.set(R.at.x + Math.cos(h) * x + Math.sin(h) * z, isle.heightAt(R.at.x, R.at.z) + y, R.at.z - Math.sin(h) * x + Math.cos(h) * z); };
   function before(dt, o, push) {
     if (!R) return null; const m = T.of(R.id), B = S.bodyOf(R.id) || (m && m.tame && (R.lost = (R.lost || 0) + dt) < 4 ? R.w.body : null); if (S.bodyOf(R.id)) R.lost = 0; if (!m || !m.tame || !B) { if (R.state === 'go') { leave(); return null; } if (R.state !== 'down') { R.to = { x: me.pos.x, z: me.pos.z, h: me.heading }; } done(); return null; } if (B !== R.w.body) { wear(R.id, saddleOf(R.id)); R.w = worn.get(R.id) || R.w; }
-    R.t += dt; R.fresh = true; const riding = R.state === 'on'; if (riding && m.hurt && !R.told) { R.told = true; carry.word((S.nameOf(R.id) || 'It') + ' is badly hurt'); down(); }
+    R.t += dt; R.fresh = true; R.A.least = m.hurt ? 0 : R.fast; const riding = R.state === 'on'; if (riding && m.hurt && !R.told) { R.told = true; carry.word((S.nameOf(R.id) || 'It') + ' is badly hurt'); down(); }
     if ((R.looked -= dt) <= 0) { R.looked = 0.12; R.shapes = round(R.id, R.at.x, R.at.z, R.A); }
     const mv = o.move, go = riding && !R.stops && mv.mag > 0.08 && !carry.open, f = o.yaw, to = go ? Math.atan2(Math.sin(f) * mv.y - Math.cos(f) * mv.x, Math.cos(f) * mv.y + Math.sin(f) * mv.x) : null; steps(R.at, dt, { to, push: go ? Math.min(1, mv.mag * 1.25) : 0, run: o.run }, R.A, { can: R.can, slope: slopeAt, shapes: R.shapes });
     R.still = R.at.v < 0.15 && Math.abs(R.at.w || 0) < 0.05 ? R.still + dt : 0;
