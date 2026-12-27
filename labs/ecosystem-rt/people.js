@@ -157,7 +157,7 @@ function stalking(sim, a, q, h) {
   if (minded(sim, a, p[0], p[1], -1)) { if (q.wary < 0) q.wary = tick; if (tick - q.wary > secs(25)) return lost(sim, a, q); } else q.wary = -1;
   // (does he look its way? then it stands still longer: it is seen)
   const seen = d < 30 && Math.abs(wrap(Math.atan2(a.y - p[1], a.x - p[0]) - p[4])) < 0.6;
-  if (ph === 'crouch') { q.v = 0; if (due) { phase(sim, a, 'lunge', 3.5); say(sim, a, 'lunge', { who: q.who }); } return; }
+  if (ph === 'crouch') { q.v = 0; if (due) { phase(sim, a, 'lunge', Math.max(3.5, 0.5 + (d - bitesAt(a)) / (h.dash * 0.55))); /* (from far off it has the time that way takes, a tree or two in it) */ say(sim, a, 'lunge', { who: q.who }); } return; }
   const close = d - body * 0.45 < h.spring[1] && !seenWay(sim, a, p), turn = secs(MIND.turn[M.scare] || 8), may = q.wary < 0 && tick - q.first > secs(close ? S.close[0] + (S.close[1] - S.close[0]) * own(a, q.first % 9973, 44) : S.least) && tick - M.lungeAt > turn && !M.mine.some((b) => b !== a && b.mi && (b.mi.ph === 'crouch' || b.mi.ph === 'lunge' || b.mi.ph === 'strike'));
   if (may && d - body * 0.45 < h.spring[0] && Math.abs(wrap(Math.atan2(p[1] - a.y, p[0] - a.x) - a.h)) < 0.5 && !seenWay(sim, a, p)) { q.v = 0; M.lungeAt = tick; phase(sim, a, 'crouch', S.crouch); say(sim, a, 'crouch', { who: q.who, seen }); return; }
   // (somebody nearer than it would come by itself: it does not walk off to its own distance, its back to him. It turns to him where it stands, calls once, and springs when it may)
@@ -382,9 +382,11 @@ function byHim(sim, a, q) {
 }
 
 // ---- and the step itself ----
+// (a spring is its dash (mindrules.js), whatever its own legs and the thicket: for those few steps it has it in it. Held to what it keeps up on a walk, most of a T. rex's springs were a trot, and out of time metres before him)
+const SPRING = 60;
 // (near the lab it goes by the fine ground: straight there when the way is open, else from corner to corner; far off as every animal goes)
 function walk(sim, a, q, dt) {
-  const G = groundOf(sim, a), pace = q.v < a.walk * 0.35 ? q.v / a.walk : paceFor(sim, a, q.v); if (G === null || !G.inside(a.x, a.y)) { creep(sim, a, q.sx, q.sy, pace, dt); return; }
+  const G = groundOf(sim, a), pace = q.v < a.walk * 0.35 ? q.v / a.walk : q.ph === 'lunge' ? paceFor(sim, a, q.v, SPRING) : paceFor(sim, a, q.v); if (G === null || !G.inside(a.x, a.y)) { creep(sim, a, q.sx, q.sy, pace, dt); return; }
   let x = q.sx, y = q.sy; if (!G.inside(x, y)) { const B = sim.minds.base, th = Math.atan2(y - a.y, x - a.x); if (G.clear(a.x, a.y, a.x + Math.cos(th) * 6, a.y + Math.sin(th) * 6)) { creep(sim, a, x, y, pace, dt); return; } const o = Math.atan2(y - B.y, x - B.x); let e = null; for (let k = 0; k < 24 && !e; k++) { const t = o + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.13, px = B.x + Math.cos(t) * (SPAN - 4), py = B.y + Math.sin(t) * (SPAN - 4); if (G.room(px, py) && G.of(px, py) === G.of(a.x, a.y)) e = [px, py]; } if (!e) { a.noWayT = sim.tick; stop(a); return; } /* (at the edge of the fine ground already: on from there as every animal goes. It stood there for good) */ if (dist(a, e[0], e[1]) < 1.5 || dist(a, B.x, B.y) > SPAN - 5) { creep(sim, a, q.sx, q.sy, pace, dt); return; } x = e[0]; y = e[1]; }
   if (dist(a, x, y) < 0.6 || G.clear(a.x, a.y, x, y)) { q.way = null; straight(sim, a, x, y, pace, dt); return; }
   if (!q.way || q.wayN !== sim.minds.sigN || Math.hypot(q.wx - x, q.wy - y) > 0.8 || sim.tick - q.wayAt > secs(12)) { q.way = G.way(a.x, a.y, x, y); q.wx = x; q.wy = y; q.wayN = sim.minds.sigN; q.wayAt = sim.tick; q.wayK = 0; if (!q.way) { a.noWayT = sim.tick; stop(a); return; } }

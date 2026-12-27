@@ -201,7 +201,7 @@ function springs(kind, n, { v = 0, two = false, wall = false } = {}) {
     let one = null, a = null; run(sim, 100, (t, log) => {
       const S = of(log, 'lunge')[0]; if (!one && of(log, 'crouch').length && v) { me[2] = Math.cos(c) * v; me[3] = Math.sin(c) * v; } if (one) for (let f = 1; f <= 10; f++) { const x = a.x0 + (a.x - a.x0) * f / 10, y = a.y0 + (a.y - a.y0) * f / 10; for (const p of all) one.in = Math.max(one.in, overlapCircle(x, y, a.h, a.bodyS, a.bodyR, p[0], p[1], 0.25)); }
       if (!one && S) { a = sim.animals.find((q) => q.id === S.id); one = { in: 0, th: null, round: 0, struck: false, who: S.who, end: t + 9 }; } if (!one) { me[0] += me[2] * TICK; me[1] += me[3] * TICK; tellMind(sim, { people: [me, mate] }); return; }
-      const q = all[one.who] || me, w = Math.atan2(a.y - q[1], a.x - q[0]); one.th ??= w; if (of(log, 'strike', a.id).length && !one.struck) { one.struck = true; me[2] = me[3] = 0; one.end = t + 6; } me[0] += me[2] * TICK; me[1] += me[3] * TICK; tellMind(sim, { people: [me, mate] });          // (a blow stops him where he is)
+      const q = all[one.who] || me, w = Math.atan2(a.y - q[1], a.x - q[0]); one.th ??= w; if (!one.struck) one.v = Math.max(one.v || 0, a.v); if (of(log, 'strike', a.id).length && !one.struck) { one.struck = true; me[2] = me[3] = 0; one.end = t + 6; } me[0] += me[2] * TICK; me[1] += me[3] * TICK; tellMind(sim, { people: [me, mate] });          // (a blow stops him where he is)
       if (one.struck && Math.hypot(a.x - q[0], a.y - q[1]) > a.len) one.round = Math.abs(Math.atan2(Math.sin(w - one.th), Math.cos(w - one.th))); return t < one.end;
     }); if (one) out.push(one); tellMind(sim, { people: [null, null], dismiss: true }); if (wall) changeFence(sim, { take: Array.from({ length: 8 }, (_, i) => `f${9 + walls}.${i}`) }); sim.runTo(sim.tick + 6);
   } return out;
@@ -211,4 +211,7 @@ test('a spring ends with its chest before you: its body is never in yours, nor i
     const S = springs(kind, n, o); assert.ok(S.length >= n * 0.75, `${name}: ${S.length} sprang`); const bad = S.filter((s) => s.in > 0.06); assert.equal(bad.length, 0, `${name}: ${bad.length} of ${S.length} had their body in somebody's, by up to ${Math.max(...S.map((s) => s.in)).toFixed(2)} m`); assert.ok(S.filter((s) => s.struck).length >= S.length * (n > 6 ? 0.75 : 0.5), `${name}: ${S.filter((s) => s.struck).length} of ${S.length} struck`);
     if (!o.v && !o.two) assert.ok(S.filter((s) => s.round > 2.2).length <= 1, `${name}: they went off on the side they came from: ${S.map((s) => s.round.toFixed(1)).join(' ')}`);
   }
+});
+test('a T. rex that springs comes at its dash, through a thicket and up a hill too, whatever its own legs (most of its springs were a trot, and out of time metres before you)', { timeout: 300000 }, () => {
+  const S = springs('tyrant', 12), D = MIND.hunters.tyrant.dash, slow = S.filter((s) => s.v < D * 0.9).length; assert.ok(S.length >= 9, S.length + ' sprang'); assert.ok(slow <= S.length * 0.2, `${slow} of ${S.length} never came to its dash: ${S.map((s) => s.v.toFixed(1)).join(' ')}`); assert.ok(S.filter((s) => s.struck).length >= S.length * 0.75, 'most got to him'); assert.equal(S.filter((s) => s.in > 0.06).length, 0, 'and none had its body in his');
 });
