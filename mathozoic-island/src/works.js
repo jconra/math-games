@@ -5,11 +5,11 @@ import * as THREE from 'three';
 import { modelOf, ItemView } from '../../labs/holo-ui/items.js?v=6';
 import { makeFire } from '../../shared/fire/fire.js';
 import { KINDS, worn, file } from './kinds.js?v=3';
-import { LAB } from './rules_things.js?v=5';
-import { many, word, list as said } from './say.js?v=4';
+import { LAB } from './rules_things.js?v=6';
+import { many, word, list as said } from './say.js?v=5';
 import { joinSawmill } from './sawmill.js?v=3';
-import { FIRES } from './quality.js?v=15';
-import { works, coming, lying, holding, rowsFor } from './batch.js?v=4';
+import { FIRES } from './quality.js?v=16';
+import { works, coming, lying, holding, rowsFor } from './batch.js?v=5';
 
 const many2 = (n) => (n ? `${n} ${n === 1 ? 'drink' : 'drinks'} of clean water` : 'The water is dripping'), POT = [0.38, 0.4, 0.66] /* (the still's jar, which its water drips into) */, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), V = new THREE.Vector3();
 export function makeSmoke({ n = 20, high = 3.4, wide = 0.55, secs = 5.5 } = {}) {
@@ -29,7 +29,7 @@ export function joinWorks(S) {
   S.kind('bench', { ...KINDS.bench, ...signs, lamps: [[-0.79, 1.72, -0.43], [0.79, 1.72, -0.43]], makes: 'bench', by: 'hand', spot: [0.02, 0.9, 0.2], stand: [0.05, 0.84] });
 
   // ── what works by itself ── its time goes on while you are anywhere on the island (not while you plan, or the page is away)
-  function goes(b, dt, secs, sound, done, where) { const on = !!b.data.q?.length && S.powered(b); if (b.K.uses) { if (on) b.data.runs = 1; else delete b.data.runs; } if (!on) return false; const got = works(b.data, dt, secs, b.K.makes); if (sound && Math.hypot(b.x - G.me.pos.x, b.z - G.me.pos.z) < 40) sounds.keep?.(b.id + sound, sound, { at: b.to(...where), k: 0.8 }); if (got.length) { if (done) play(done, b.to(...where)); S.saved(); } if (!b.data.q) { delete b.data.runs; if (b.K.uses) S.saved(); } return true; }
+  function goes(b, dt, secs, sound, done, where) { const on = !!b.data.q?.length && S.powered(b); if (b.K.uses) { if (on) b.data.runs = 1; else delete b.data.runs; } if (!on) return false; const got = works(b.data, dt + (S.slept || 0), secs, b.K.makes); if (sound && Math.hypot(b.x - G.me.pos.x, b.z - G.me.pos.z) < 40) sounds.keep?.(b.id + sound, sound, { at: b.to(...where), k: 0.8 }); if (got.length) { if (done) play(done, b.to(...where)); S.saved(); } if (!b.data.q) { delete b.data.runs; if (b.K.uses) S.saved(); } return true; }
   const MOUTH = [0, 0.34, 0.6], LIP = [0.0, 0.36, 0.9];
   S.kind('smelter', { ...KINDS.smelter, ...signs, lamps: [[-0.34, 1.74, 0], [0.34, 1.74, 0], [0, 1.74, -0.34], [0, 1.74, 0.34]], makes: 'smelter', by: 'time', spot: MOUTH, gives: LIP,
     at(b, o) { const f = b.fire = makeFire({ width: 0.62, logs: 7, lay: 'heap', hot: 1.1, flames: 0.5, sparks: 0.3, quality: FIRES.value, state: b.data.q ? 'burning' : 'cold', patch: false }); f.group.position.set(0, MOUTH[1] - 0.04, MOUTH[2] - 0.1); f.group.visible = !!b.data.q; const s = b.smoke = makeSmoke(); s.group.position.set(0, 1.78, 0); b.pile = makePile(LIP); b.pile.set(b.data.out); o.add(f.group, s.group, b.pile.group); b.hot = b.data.q ? 1 : 0; b.lay = ready(b); },
@@ -42,7 +42,7 @@ export function joinWorks(S) {
   // ── the still ── a log on its fire makes so many drinks of clean water, one after another; they stand in it until somebody drinks them
   S.kind('still', { ...KINDS.still, lens: 1,
     at(b, o) { const f = b.fire = makeFire({ width: 0.5, logs: 5, lay: 'heap', hot: 1, flames: 0.6, sparks: 0.3, quality: FIRES.value, state: b.data.w ? 'burning' : 'cold', patch: false }); f.group.position.set(0, 0.04, 0); f.group.visible = !!b.data.w; o.add(f.group); b.lit = !!b.data.w; b.out = 0; },
-    step(b, dt) { const d = b.data, Q = R.still, heat = b.obj.userData.heat; if (d.w) { d.t = (d.t || 0) + dt; if (d.t >= Q.secs) { d.t = 0; d.full = (d.full || 0) + 1; if (--d.w <= 0) { delete d.w; delete d.t; } S.saved(); } if (d.w && !(d.t < 0)) { sounds.keep?.(b.id + 'fire', 'smelter burns', { at: b.to(0, 0.2, 0), k: 0.35 }); sounds.keep?.(b.id + 'drips', 'still drips', { at: b.to(...POT) }); } } const lit = !!d.w && !(d.t < 0); if (lit !== b.lit) { b.lit = lit; if (b.lit) { b.fire.group.visible = true; b.fire.set('burning', { catch: 3 }); } else { b.fire.douse(); b.out = 30; } } if (!b.lit && b.fire.group.visible && (b.out -= dt) <= 0) b.fire.group.visible = false; if (heat) heat.value += ((d.w ? 1 : 0) - heat.value) * (1 - Math.exp(-dt * 0.6)); b.fire.update(camera); },
+    step(b, dt) { const d = b.data, Q = R.still, heat = b.obj.userData.heat; if (d.w) { d.t = (d.t || 0) + dt + (S.slept || 0); if (d.t >= Q.secs) { while (d.w && d.t >= Q.secs) { d.t -= Q.secs; d.full = (d.full || 0) + 1; if (--d.w <= 0) { delete d.w; delete d.t; } } S.saved(); } if (d.w && !(d.t < 0)) { sounds.keep?.(b.id + 'fire', 'smelter burns', { at: b.to(0, 0.2, 0), k: 0.35 }); sounds.keep?.(b.id + 'drips', 'still drips', { at: b.to(...POT) }); } } const lit = !!d.w && !(d.t < 0); if (lit !== b.lit) { b.lit = lit; if (b.lit) { b.fire.group.visible = true; b.fire.set('burning', { catch: 3 }); } else { b.fire.douse(); b.out = 30; } } if (!b.lit && b.fire.group.visible && (b.out -= dt) <= 0) b.fire.group.visible = false; if (heat) heat.value += ((d.w ? 1 : 0) - heat.value) * (1 - Math.exp(-dt * 0.6)); b.fire.update(camera); },
     sign(b, T) { const d = b.data, at = [b.x, b.z], thirst = 100 - G.carry.vital.drink >= 5; if (d.full && thirst) { T.text = 'Drink'; return; } if (d.w) { T.text = `Still\n${many2(d.full || 0)}`; T.dull = true; return; } if (d.full) { T.text = `Still\n${many2(d.full)}`; T.dull = true; return; } T.text = 'Put a log on the fire'; if (stores.have('wood', at) < 1) { T.text = 'Still\nneeds 1 log for the fire'; T.dull = true; } },
     use(b) { const d = b.data, at = [b.x, b.z]; if (d.full && 100 - G.carry.vital.drink >= 5) { if (--d.full <= 0) delete d.full; G.carry.drink(true); play('drink', b.to(0, 0.9, 0)); S.saved(); return; } if (d.w || d.full) return; const L = S.spend({ wood: 1 }, at); if (!L) return; d.w = R.still.waits; d.t = -R.fly; S.saved(); S.fly(L, () => b.to(0, 0.15, 0), { done: () => play('log set', b.to(0, 0.1, 0)) }); },          // (paid and lit in one: the fire catches when the log is there)
     empty: (b) => (b.data.w === R.still.waits && !(b.data.t > 0) ? { wood: 1 } : {}),

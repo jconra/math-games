@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { count } from '../../labs/holo-ui/logic.js?v=9';
 import { wireOf } from '../../labs/holo-ui/figure.js?v=4';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
-import { ITEMS } from './goods.js?v=5';
+import { ITEMS } from './goods.js?v=6';
 import { ARMOUR, leftOf } from './rules_armour.js?v=1';
 import { loadArmour, dressing } from './armourfit.js?v=1';
 import { makeOldBones } from './oldbones.js?v=1';

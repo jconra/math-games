@@ -4,7 +4,7 @@
 //   way({ have, need, grade })      the way home's own                  job(id, facts, grade)         the five jobs', from what was really found out there
 //   short(have, need) -> how much is missing, 0 if nothing
 import { workOf } from '../../mathwood-valley/src/math/longwork.js';
-import { HOME } from './rules_home.js?v=5';
+import { HOME } from './rules_home.js?v=6';
 
 const SIGN = { mul: '×', div: '÷', add: '+', sub: '−' }, DO = { mul: (a, b) => a * b, div: (a, b) => a / b, add: (a, b) => a + b, sub: (a, b) => a - b };
 export const short = (have, need) => Math.max(0, need - have);

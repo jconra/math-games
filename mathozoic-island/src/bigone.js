@@ -2,8 +2,8 @@
 // building open, and can come no further. The game's maker: "I'd like to go all out with having a thunderstorm at night with a Tyrannosaurus stalking around your base."; "I don't even think it always has to be the
 // same T-Rex." Where it goes and when it leans is the simulation's (people.js); here is what of that is heard, felt and broken. The numbers: rules_danger.js `lean`, `step`.
 //   const R = makeBigOne(G, { M, runs, tell, line, safe, night, gives })      R.on(e) -> true if that event of isle.minds was its      R.step(dt)  after the view has moved      R.back  it has been here before      R.shake  how much the picture shivers now, metres
-import { DANGER } from './rules_danger.js?v=3';
-import { madeOf } from './clawed.js?v=1';
+import { DANGER } from './rules_danger.js?v=4';
+import { madeOf } from './clawed.js?v=2';
 
 // (how much a step so far off is felt: all of it beside you, a third at a third of the way, nothing beyond)
 export const felt = (d, far = DANGER.step.far) => Math.max(0, 1 - d / far) ** 2;

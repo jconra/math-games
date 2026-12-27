@@ -10,14 +10,14 @@
 // are right), and put back by nobody: the coat is this one's alone. Where the teeth are is asked each time of the head and the jaw as they are drawn (biteOf below: the front of its
 // mouth, found in the model's own skin), and its neck is bent to hold him lower by labs/dino/mouthto.js; never a place worked out beforehand.
 import { Body } from '../../labs/dino/bodies.js?v=20';
-import { makeStance } from '../../labs/dino/keepclear.js?v=2';
+import { makeStance } from '../../labs/dino/keepclear.js?v=3';
 import { makeMouth } from '../../labs/dino/mouthto.js?v=3';
 import { drawScale } from '../../labs/dino/models.js?v=4';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { addMoves } from '../../pi-nebula/src/moves.js';
-import { recipeOf } from './cast.js?v=5';
+import { recipeOf } from './cast.js?v=6';
 import { makeShade } from './light.js?v=3';
-import { felt } from './bigone.js?v=3';
+import { felt } from './bigone.js?v=4';
 import { makeTread } from './tread.js?v=1';
 import { TAKEN, WAY, makeTaken, whereStands, wayOff, wayOn, along, makeSwing, limbs, hardAt, frightFrom, paceOf, makeGone, solidOf, closerBy } from './taken.js?v=1';
 

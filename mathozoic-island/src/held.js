@@ -15,4 +15,6 @@ Object.assign(TOOLS, {
 });
 // (the spear: as his two sticks are; a rope is held by nobody, but it is made in the hand: a ring of turns, a unit a metre, the hand where the ring's side is)
 Object.assign(TOOLS.spear, { mid: straight(0.006), thick: () => 0.026 });
+// (a torch, held in the left hand: as long as a stick is; low: where the left hand has it while it is made, carry: while it is carried, set: right under its head, as it is put in the ground)
+TOOLS.torch = { k: 1.05, mid: straight(), edge: [0, 0.5], back: 0, high: 0.1, low: -0.24, carry: -0.2, set: 0.27, thick: () => 0.0195 };
 TOOLS.rope = { k: 1, mid: straight(), edge: [0.3, 0], back: 0, high: 0.1, low: 0, carry: 0, thick: () => 0.028 };

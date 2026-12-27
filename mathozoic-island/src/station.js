@@ -12,10 +12,10 @@ import { drawFrame, drawButton, drawSlot, outline, glow, INK } from '../../labs/
 import { write, widthOf, wrap as lines } from '../../labs/holo-ui/type.js?v=3';
 import { ItemView } from '../../labs/holo-ui/items.js?v=6';
 import { setHold } from '../../pi-nebula/src/moves.js';
-import { rowsFor, takes, most, startsAt, coming, lying, recipe, saysOf, needsOf, wantsOf, sizeFor, cells, pulled } from './batch.js?v=4';
-import { askBatch } from './stationsum.js?v=5';
-import { stationOf } from './spot.js?v=3';
-import { many, word } from './say.js?v=4';
+import { rowsFor, takes, most, startsAt, coming, lying, recipe, saysOf, needsOf, wantsOf, sizeFor, cells, pulled } from './batch.js?v=5';
+import { askBatch } from './stationsum.js?v=6';
+import { stationOf } from './spot.js?v=4';
+import { many, word } from './say.js?v=5';
 import { CIRC, circSaw } from './kinds.js?v=3';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (k) => k * k * (3 - 2 * k), NONE = { x: 0, y: 0, mag: 0 }, cap = (s) => s[0].toUpperCase() + s.slice(1);

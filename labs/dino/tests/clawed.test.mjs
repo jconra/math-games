@@ -1,7 +1,7 @@
 // Something at the wall (minding.js, fencing.js, fencework.js): a leap brings its head over the points whatever its size and the wall's, its claws are told of on the frame they strike, and a piece that is
 // struck says where and which way.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { makeMinding, DRAWN } from '../minding.js?v=2'; import { makeFencing } from '../fencing.js?v=8'; import { LOOKS } from '../fence.js?v=6'; import { MIND } from '../../ecosystem-rt/mindrules.js?v=2';
+import { makeMinding, DRAWN } from '../minding.js?v=3'; import { makeFencing } from '../fencing.js?v=8'; import { LOOKS } from '../fence.js?v=6'; import { MIND } from '../../ecosystem-rt/mindrules.js?v=3';
 
 const fences = () => makeFencing({ L: { world: 4000 }, near: () => ({ trunks: [], fallen: [], boulders: [], pieces: [], stumps: [] }), heightAt: (x) => 10 + x * 0.1, waterDepthAt: () => 0, post() {}, draw: () => new Promise(() => {}) });
 test('a piece that is struck says where, and which way the blow goes: away from whatever strikes it, on either side; one that does not stand says nothing', () => {
