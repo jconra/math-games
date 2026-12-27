@@ -8,15 +8,15 @@
 //   on(fn)         fn({ what, ... }): 'night' (what tonight brings, as it begins), 'comes', 'hit' (n, who), 'missed', 'fell', 'woke', 'pack' (taken back), 'wall' (piece, gave), 'goes'
 //   pass(hours)    so many hours go by at once (behind closed eyes: say so with K.sleep, or it is seen)
 import * as THREE from 'three';
-import { cotLast, DANGER } from './rules_danger.js?v=2';
-import { nowOf } from './nights.js?v=2';
-import { makeKnock } from './knock.js?v=2';
-import { makeCot, loadDanger } from './cot.js?v=2';
-import { makeLeft } from './leftpack.js?v=3';
-import { makeBigOne } from './bigone.js?v=2';
-import { PACK } from './quality.js?v=14';
-import { makeHunted } from './hunted.js?v=3';
-import { makeHurtPose } from './hurtpose.js?v=3';
+import { cotLast, DANGER } from './rules_danger.js?v=3';
+import { nowOf } from './nights.js?v=3';
+import { makeKnock } from './knock.js?v=3';
+import { makeCot, loadDanger } from './cot.js?v=3';
+import { makeLeft } from './leftpack.js?v=4';
+import { makeBigOne } from './bigone.js?v=3';
+import { PACK } from './quality.js?v=15';
+import { makeHunted } from './hunted.js?v=4';
+import { makeHurtPose } from './hurtpose.js?v=4';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NOBODY = { x: 0, y: 0, mag: 0 };
 // (does the straight way from a to b go through a stretch of fence that stands, or a shut gate? For a blow: none goes through)

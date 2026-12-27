@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WAY, met, ready, waits, inOrder, whence } from '../src/way.js?v=1';
-import { BUILDINGS, LAB } from '../src/rules_things.js?v=4';
+import { BUILDINGS, LAB } from '../src/rules_things.js?v=5';
 import { widthOf } from '../../labs/holo-ui/type.js?v=3';
 
 const KINDS = Object.entries(BUILDINGS).map(([id, K]) => ({ id, ...K })), at = (had, ...stands) => { const S = (id) => stands.includes(id) || !!LAB[id], got = met(new Set(had), S); return { S, got, bright: KINDS.filter((K) => ready(K, got, S)).map((K) => K.id).sort(), list: inOrder(KINDS, got, S).map((K) => K.id) }; };

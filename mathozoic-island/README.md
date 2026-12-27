@@ -244,7 +244,7 @@ Berry bushes and fruit trees you plant (`farm.js`); what grows is the island's o
 A plant eater is fed from your hand till it trusts you; then it is yours for good. The rules are the simulation's and the island's (`labs/dino/README.md`, "Taming"); every number of the game's own
 part is in `rules_tame.js`, most of them stand-ins. It is one of the systems (`systems.js`, `G.of.tame`); `S` below is `tame.js`'s own handle, given to the others.
 
-- `tame.js` feeding: the sign ("Offer berries"), the walk to where a hand can reach, the hand, the question for each handful (`labs/dino/feedsum.js`, by `gather.ask`; never the same kind twice
+- `tame.js` feeding: the sign ("Offer berries", at any side of the animal), the walk round it to its head by yourself (`offer.js` `standAt`, `wayRound`: a step before its mouth, never through the animal), the hand, the word when it does not come (`rules_tame.js` `comes`: 4.5 seconds in which it gets no nearer, tried twice), the question for each handful (`labs/dino/feedsum.js`, by `gather.ask`; never the same kind twice
   running), how many more handfuls, the moment it is yours, its name; "Come" and "Stay" at the one you stand by, with up to two more signs under it (keys F and G: `S.seconds`); the small sign over
   each; one left far behind catches up while nobody sees (never into or out of a yard you are not in)
 - `tamepage.js` "Animals" in the pack's row of tabs: each as a wire figure of its own model, its numbers, what it is told (`S.acts`), a new name

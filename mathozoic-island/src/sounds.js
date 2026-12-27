@@ -12,7 +12,7 @@
 //   S.update(camera)                          each frame: the ears
 //   S.step(surface, { at, k, values })        one foot landing (feet.js)
 //   S.heard                                   can anything be heard yet;  S.state() for the rigs: what was played, when
-export const PATCH_FILE = '../../labs/dino/audio/patch.js?v=11';
+export const PATCH_FILE = '../../labs/dino/audio/patch.js?v=12';
 // near: heard whole within so many metres, then softer as near / distance to the power `off`; far: nothing past it; g: how loud (an animal's
 // call beside you is 1); echo: how much of the room's or the open air's echo it keeps
 const spoken = { g: 1, near: 4, far: 40, off: 1, echo: 0.35, later: true, voice: true }; const FOOT = { g: 0.56, near: 3, far: 14, off: 1, echo: 0.25 }, pushed = { g: 1, near: 2, far: 25, off: 1.3, echo: 0.35 };
@@ -69,6 +69,12 @@ export const SOUNDS = {
   'torch lit': { patch: 'DINO — TORCH LIT', ...wild(3, 30) }, 'torch out': { patch: 'DINO — TORCH OUT', ...wild(3, 25) }, 'drop in fire': { patch: 'DINO — DROP IN FIRE', ...wild(2, 16) }, 'torch burns': { patch: 'DINO — TORCH BURNS', ...going(2, 18) }, 'campfire burns': { patch: 'DINO — CAMPFIRE BURNS', ...going(3, 45) },
   // the dinosaur armour (armour.js): put on, taken off, its clatter on a running step, a blow that lands on it (danger.js)
   'armour on': { patch: 'DINO — ARMOUR ON', ...wild(3, 20) }, 'armour off': { patch: 'DINO — ARMOUR OFF', ...wild(3, 20) }, 'armour steps': { patch: 'DINO — ARMOUR STEPS', ...wild(3, 18) }, 'blow on bone': { patch: 'DINO — BLOW ON BONE', ...wild(5, 50) },
+  // sleeping darts (weapons.js), and the hunter they put to sleep: it lies down (its weight at 0.32 s), and one breath of its sleep (2 s: asked for each time its head begins to rise)
+  'bow dart': { patch: 'DINO — DART FROM BOW', ...wild(4, 50) }, 'rifle dart': { patch: 'DINO — DART FROM RIFLE', ...wild(5, 80) }, 'dart lands': { patch: 'DINO — DART GOES IN', ...wild(5, 60) }, 'big one lies down': { patch: 'DINO — BIG BODY DOWN', ...wild(9, 90) }, 'breath asleep': { patch: 'DINO — BREATH ASLEEP', ...wild(4, 32) },
+  // the sonic turret's head going round (turret.js; values: { speed }), standing still to aim; and the rope ladder at a tall animal's side (mount.js: down in 0.35 s, up in 0.5)
+  'turret turns': { patch: 'DINO — TURRET TURNS', ...going(4, 45) }, 'turret aims': { patch: 'DINO — TURRET AIMS', ...wild(5, 60) }, 'ladder down': { patch: 'DINO — ROPE LADDER DOWN', ...wild(4, 30) }, 'ladder up': { patch: 'DINO — ROPE LADDER UP', ...wild(4, 30) },
+  // ropes (ropes.js): one comes straight; a knot tied (0.9 s, drawn tight at 0.72), and loosed (0.7 s); a hanging bridge as it swings (values: { speed }, 0 still to 1). A foot on its boards: UNDERFOOT.planks
+  'rope tight': { patch: 'DINO — ROPE TIGHT', ...wild(3, 30) }, 'knot tied': { patch: 'DINO — KNOT TIED', ...wild(3, 22) }, 'knot loosed': { patch: 'DINO — KNOT LOOSED', ...wild(3, 22) }, 'bridge creaks': { patch: 'DINO — BRIDGE CREAKS', ...going(4, 40) },
   day: { patch: 'DINO — AIR DAY', g: 1, echo: 0 }, night: { patch: 'DINO — AIR NIGHT', g: 1, echo: 0 },
 };
 // WHAT YOUR PARTNER CAN SAY (S.say): the line bank the game's maker approved and the thirty after it, recorded in both voices, by what they are for (a name's own words, and when it was meant; empty: the words
@@ -94,7 +100,7 @@ export const LINE_NAMES = Object.values(LINES).flatMap((g) => Object.keys(g)), l
 // how big a thing sounds, 0 to 1: a tree by its height (a thin palm 0, 16 m a half, 30 m and over 1), a boulder by its width (a metre 0.1, five 0.6)
 export const heardTree = (h) => (h < 16 ? Math.max(0, (h - 6) / 20) : Math.min(1, 0.5 + (h - 16) / 28)), heardStone = (m) => Math.min(1, 0.12 * m);
 // what is underfoot (feet.js surfaceOf) -> the step's patch
-export const UNDERFOOT = { metal: 'DINO — STEP FLOOR', dirt: 'DINO — STEP EARTH', grass: 'DINO — STEP GRASS', sand: 'DINO — STEP SAND', splash: 'DINO — STEP WADING', wood: 'DINO — STEP BOARDS' };
+export const UNDERFOOT = { metal: 'DINO — STEP FLOOR', dirt: 'DINO — STEP EARTH', grass: 'DINO — STEP GRASS', sand: 'DINO — STEP SAND', splash: 'DINO — STEP WADING', wood: 'DINO — STEP BOARDS', planks: 'DINO — STEP HANGING BOARDS' };
 // how loud a thing is, d metres off
 export const loudAt = (S, d) => (S.far == null ? S.g : d >= S.far ? 0 : S.g * Math.min(1, (S.near / Math.max(d, 1e-3)) ** S.off) * Math.min(1, (S.far - d) / (S.far * 0.25)));
 // THE AIR BY THE SUN'S HEIGHT e (degrees), not by the clock: all day's from 6 up, half and half as it sets, all night's from 6 below
