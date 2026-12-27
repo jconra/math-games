@@ -2,21 +2,22 @@
 // rings behind white letters). What is on the page is worked out by contentOf, plain data (tests/home.test.mjs); how it looks is below it.
 //   contentOf(S) -> { title, big, nums: [{ n, label, hot }], lines, options: [{ id, text, off }], keys }
 //       S: { page: 'main' | 'pick' | 'way' | 'letters' | 'names', step, have, job, ready, sent, days, wayOpen, name, typed, letters }
-//   const D = makeDesk({ tall })    D.page, D.sheet: holo.js Panels     D.show(content), D.slide(slide, { nr, of, old, words, picture })
+//   const D = makeDesk({ tall, touch, low })    low: null, or on a phone on its side { w, h, k } (labs/holo-ui/low.js lowOf) and { W, H: the screen, at, up, s: where the middle of the screen is, which way is up, metres to one of its points }:
+//       the desk's page is as wide as that screen lets it, in the middle of it, and at its top while a keyboard is up      D.page, D.sheet: holo.js Panels     D.show(content), D.slide(slide, { nr, of, old, words, picture })
 import { Panel } from '../../labs/holo-ui/holo.js?v=7';
 import { drawFrame, drawButton, outline, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
 import { LOOKS, SHEET } from './slidepaint.js?v=7';
 
 // ── drawn ── everything goes one under another, so that one drawing serves a wide screen and a phone held upright
-export function makeDesk({ tall = false, touch = false } = {}) {
-  const W = tall ? 330 : 470, PAD = tall ? 20 : 26; let C = null, hotKey = 0, S = null, O = {};
+export function makeDesk({ tall = false, touch = false, low = null } = {}) {
+  const W = low ? Math.min(620, low.w - 60) : tall ? 330 : 470, PAD = tall ? 20 : 26; let C = null, hotKey = 0, S = null, O = {};
   const parts = (c) => {
     const L = [], b = tall ? 19 : 24, w = W - 2 * PAD; let y = 52; for (const t of c.big ? wrap(c.big, b, w) : []) { y += b; L.push(['big', t, y]); y += b * 0.62; } if (c.done) L[0].push(true);
     if (c.typed != null) { L.push(['box', c.typed, y + 4]); y += 62; } if (c.sent) { L.push(['sent', c.sent, y + 22]); y += 40; }
     if (c.nums?.length) { L.push(['nums', c.nums, y + 6]); y += tall ? 92 : 88; } for (const l of c.lines || []) for (const t of wrap(l, 12.5, w)) { y += 15; L.push(['line', t, y]); y += 7; }
     // (what one can press: side by side where there is room)
-    const two = !tall && c.options.length > 1, bw = two ? (w - 14 - (touch ? 0 : 44)) / 2 : w - (touch ? 0 : 22), bh = 38; if (c.options.length) y += 12; c.options.forEach((o, i) => { const k = touch ? 0 : 22, x = PAD + k + (two ? (i % 2) * (bw + 14 + k) : 0), Y = y + (two ? Math.floor(i / 2) : i) * (bh + 10); L.push(['opt', o, Y, x, bw, bh, i]); }); if (c.options.length) y += Math.ceil(c.options.length / (two ? 2 : 1)) * (bh + 10) - 10; return { L, h: y + 26 };
+    const n = c.options.length, cols = tall || n < 2 ? 1 : !low || n === 2 || n === 4 || c.options.some((o) => widthOf(o.text, 11) > (w - 28) / 3 - (touch ? 18 : 40)) ? 2 : 3, bw = (w - (cols - 1) * 14 - cols * (touch ? 0 : 22)) / cols, bh = low ? 46 : 38; if (c.options.length) y += 12; c.options.forEach((o, i) => { const k = touch ? 0 : 22, x = PAD + k + (i % cols) * (bw + 14 + k), Y = y + Math.floor(i / cols) * (bh + 10); L.push(['opt', o, Y, x, bw, bh, i]); }); if (c.options.length) y += Math.ceil(n / cols) * (bh + 10) - 10; return { L, h: y + 26 };
   };
   const page = new Panel({ w: W, h: 200, depth: false, order: 40, items: false, draw: (g, P) => {
     if (!C) return; const { L, h } = parts(C); drawFrame(g, 0, 0, W, h, { cut: [20, 12, 20, 12], steps: { top: [[20, 150, 7]], right: [[-90, -24, 5]], bottom: [[-140, -26, 6]] }, lit: ['top0', 'right0'], film: 0.74 }); write(g, C.title, PAD, 32, 13, { colour: INK.soft });
@@ -42,9 +43,11 @@ export function makeDesk({ tall = false, touch = false } = {}) {
     g.font = `400 ${tall ? 15 : 16}px ${FONT}`; g.fillStyle = L.soft; g.textAlign = 'left'; const goes = (touch ? 'Tap to go on' : 'Click, or press E') + (of > 1 ? `      ${nr} / ${of}` : ''); g.fillText(goes, left, SH - 20); P.hit('on', 0, 0, SW, SH, { on: true });
   } }); sheet.speed = 2.8;
 
+  // (on a phone on its side: as large as the page of a whole screen's height is there, or as fits)
+  const hang = (h) => { const most = low.H * 0.97 / (h + 8), k = Math.min(most, low.W * 0.97 / W, Math.max(1, low.k)); page.group.scale.setScalar(k * low.s); page.group.position.copy(low.at).addScaledVector(low.up, (C.typed != null ? (low.H * 0.97 / k - h) / 2 : 4) * k * low.s); };
   const D = {
-    page, sheet, tall, get content() { return C; }, get slide() { return says && says.slide; },
-    show(c) { const key = JSON.stringify(c); if (key === O.key && page.want) return; O.key = key; C = c; hotKey = 0; const h = Math.round(parts(c).h); if (Math.abs(h - page.h) > 0.5) page.size(W, h); page.dirty = true; page.show(true); sheet.show(false); },
+    page, sheet, tall, low, get content() { return C; }, get slide() { return says && says.slide; },
+    show(c) { const key = JSON.stringify(c); if (key === O.key && page.want) return; O.key = key; C = c; hotKey = 0; const h = Math.round(parts(c).h); if (Math.abs(h - page.h) > 0.5) page.size(W, h); if (low) hang(h); page.dirty = true; page.show(true); sheet.show(false); },
     paint(o) { says = o; sheet.dirty = true; sheet.show(true); page.show(false); }, hide() { page.show(false); sheet.show(false); },
     // (the one the arrow keys are on)
     move(d) { if (!C?.options.length) return; const n = C.options.length; let k = hotKey || (d > 0 ? 0 : n + 1); for (let i = 0; i < n; i++) { k = ((k - 1 + d + n) % n) + 1; if (!C.options[k - 1].off) break; } hotKey = k; page.dirty = true; }, get lit() { return C?.options[hotKey - 1]?.off ? null : C?.options[hotKey - 1]?.id || null; }, pick: (n) => { const o = C?.options[n - 1]; return o && !o.off ? o.id : null; },
