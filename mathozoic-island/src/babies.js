@@ -5,10 +5,11 @@
 //   B.hold(id, q, size)  hatch.js has it: it is where q says      B.size(id, k)      B.wet(id, k)      B.free(id)  at your heels from now on      B.list      B.get(id)      B.first(kind), B.tight(kind), B.hatchLong(kind), B.tall(kind), B.lies(kind)   how small, how long, how tall
 //   B.feed(id), B.stroke(id), B.job, B.before(dt, o, push), B.hands(dt), B.step(dt), B.plain()
 import * as THREE from 'three';
-import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=7';
+import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=8';
 import { pounds } from '../../labs/dino/feedsum.js?v=1';
 import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
 import { makeHeel } from './heel.js?v=1';
+import { makeTread } from './tread.js?v=1';
 import { askBaby } from './eggsum.js?v=1';
 import { makeCoat } from './coat.js?v=1';
 import { makeAges } from './hatchery.js?v=1';
@@ -36,7 +37,9 @@ export function makeBabies(G, { S, L, had = {}, last = {} }) {
       spoke -= 0.4; const h = [...K.values()].find((r) => r.hungry && !r.held && Math.hypot(r.q.x - me.pos.x, r.q.z - me.pos.z) < 6); if (h && spoke <= 0 && !J && !ask.isOpen) { spoke = 75; play('baby', V.set(h.q.x, h.q.y ?? isle.heightAt(h.q.x, h.q.z), h.q.z)); if (berries()) sounds.say?.('its hungry', { at: () => partner.pos }); }
     }
     const l = trail[trail.length - 1]; if (!l || Math.hypot(l[0] - me.pos.x, l[1] - me.pos.z) > 0.7) { trail.push([me.pos.x, me.pos.z, me.pos.y]); if (trail.length > 14) trail.shift(); }
-    let i = 0; for (const r of K.values()) { r.age += dt; if (r.wet > 0 || r.coated) { r.coat.wear(isle.bodies.get(r.id)?.body, r.wet); r.coated = r.wet > 0; if (!r.held) r.wet = Math.max(0, r.wet - dt / BABY.dries); } if (r.held) continue; sized(r); walk(r, dt, i++); }
+    let i = 0; for (const r of K.values()) { r.age += dt; if (r.wet > 0 || r.coated) { r.coat.wear(isle.bodies.get(r.id)?.body, r.wet); r.coated = r.wet > 0; if (!r.held) r.wet = Math.max(0, r.wet - dt / BABY.dries); } if (r.held) continue; sized(r); walk(r, dt, i++);
+      // (its little feet, each as it comes down)
+      for (const k of (r.tread ||= makeTread())(isle.bodies.get(r.id)?.body)) if (r.q.v > 0.15 && Math.hypot(r.q.x - me.pos.x, r.q.z - me.pos.z) < 10) play('little feet', V.set(r.q.x, r.q.y ?? isle.heightAt(r.q.x, r.q.z), r.q.z), { k: 0.8 * k }); }
     // (the one nearest to you is seen among the ferns: gather.js asks for it, `lies`)
     { let far = 1e9; shown.y = -1e6; for (const r of K.values()) { const d = Math.hypot(r.q.x - me.pos.x, r.q.z - me.pos.z); if (d < far && d < 9) { far = d; shown.x = r.q.x; shown.z = r.q.z; shown.y = r.q.y ?? isle.heightAt(r.q.x, r.q.z); } } }
     hand(dt);

@@ -123,7 +123,7 @@ export async function makePeople({ lib, scene, walls, places, who, others = true
     r.feet.forEach((f, i) => { D.feet[i].set(P.pos.x + f.x * c + f.z * s, P.drawnY + T.ys[i] + f.up, P.pos.z - f.x * s + f.z * c); D.toes[i].set(Math.sin(f.heading), 0, Math.cos(f.heading)); if (T.was?.[i] > 0 && f.up === 0) P.landed = true; }); T.was = r.feet.map((f) => f.up); P.moves.bed = D; if (!r.busy && T.k === 0) turnOff(P);
   }
   const turnOff = (P) => { const T = P.turning; if (!T || !T.on) return; T.on = false; T.stop(); T.was = null; if (T.set && T.k > 0) T.off = 1; else if (T.set) { P.moves.bed = null; P.moves.standNow = 0; } T.set = false; };
-  const letGo = (dt, P) => { const T = P.turning; if (!T || T.on || !(T.off > 0)) return; const D = T.bed; T.off = Math.max(0, T.off - dt / EASE.letGo); D.footK = D.legs = T.k * soft(T.off); D.n = 0; D.pole.set(Math.sin(P.heading), 0, Math.cos(P.heading)); if (T.off === 0) { P.moves.bed = null; P.moves.standNow = 0; } };
+  const letGo = (dt, P) => { const T = P.turning; if (!T || T.on || !(T.off > 0)) return; const D = T.bed; T.off = Math.max(0, T.off - dt / EASE.letGo); D.footK = D.legs = T.k * soft(T.off); D.n = 0; D.pole.set(Math.sin(P.heading), 0, Math.cos(P.heading)); if (T.off === 0) { if (P.moves.bed === D) P.moves.bed = null; /* (somebody struck, or bending down, wears their own by now) */ P.moves.standNow = 0; } };
   const People = {
     legs, turnOn, turnOff, letGo,
     lib, me, partner, seated, two, name: partner.name, recipe: recipeOf(two.me.id, two.me), all: [me.c, partner.c, ...seated.map((s) => s.c)], heed, headOf,

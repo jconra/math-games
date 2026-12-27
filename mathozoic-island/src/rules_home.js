@@ -1,7 +1,7 @@
 // THE WAY HOME'S OWN NUMBERS (home.js): plain data, no page. What each thing takes of the base's power is rules_things.js LAB's (the message 20, the way home 50, the desk 1). Every
 // number here is a STAND-IN till the game's maker says, and so is every word in letters.js (what home answers, asks for and sends: the first answer is his to write). Decided are the two things he has said: the message home "needs power for the wormhole generator, not a big antenna; the radio desk is the
 // console", and "I like the way everything is sliced around the sphere".
-import { LAB } from './rules_things.js?v=3';
+import { LAB } from './rules_things.js?v=4';
 export const HOME = {
   // the power each thing takes: all the base makes goes into the machine while it is open, so it is what the base MAKES that has to be enough, whatever else is switched on
   power: { desk: LAB.radio.uses, message: LAB.message.uses, small: 5, way: LAB.home.uses },
@@ -10,8 +10,8 @@ export const HOME = {
   // it at the machine, between two of its posts. size: metres a unit of the model (one unit is its
   // width); turn: the way whoever sits at it looks from is `turn` + half a turn; stand: how far from its middle you stand; mate: your partner, beside you; reach: from how far the sign shows
   desk: { at: [1.74, 4.11], turn: 0.4, size: 1.7, stand: 0.98, mate: [1.25, 0.75], reach: 1.9, half: [0.85, 0.42] },
-  // HOW IT IS LOOKED AT: the eye over the desk, metres; page: how far before it and how high the light stands, metres a point of it; low: how high one looks; fov: of the page, a slide, the crack; the second of each: a phone held upright
-  view: { eye: 1.62, page: 1.25, high: 1.74, low: 1.56, s: 0.0021, sheet: [0.0019, 0.00172], fov: { page: [62, 70], slide: [58, 70], crack: [34, 58], way: [50, 74], tear: [22, 40], home: [60, 78] }, words: 2.2, secs: 0.9 },
+  // HOW IT IS LOOKED AT: the eye over the desk, metres; page: how far before it and how high the light stands, metres a point of it; low: how high one looks; face: how high the head researcher stands beside a slide, or over it; cut: how high over his feet he begins to be seen (over a slide: at its upper edge, so that nothing of him lies on the words); fov: of the page, a slide, the crack; the second of each: a phone held upright
+  view: { eye: 1.62, page: 1.25, high: 1.74, low: 1.56, s: 0.0021, sheet: [0.0019, 0.00172], face: [-0.02, 0.34], cut: [1.22, 1.455], fov: { page: [62, 70], slide: [58, 70], crack: [34, 58], way: [50, 74], tear: [22, 40], home: [60, 78] }, words: 2.2, secs: 0.9 },
   // the desk's own screens on it and on the two of you (labs/wormhole/onpeople.js SCREEN): how strong, how much more as it calls, and where: out from the desk's middle, to the right, up
   glow: { k: 2.6, call: 1.4, at: [0.12, 0, 1.3] },
   // the machine room's own door, on the side away from the control room

@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GOODS, FROM, RECIPES, BUILDINGS, FENCES, LAB, WORTH } from '../src/rules_things.js';
-import { ITEMS } from '../src/goods.js?v=1';
-import { ORDER, HANDY, bestTool, store } from '../../labs/holo-ui/logic.js?v=7';
+import { ITEMS } from '../src/goods.js?v=4';
+import { ORDER, HANDY, bestTool, store } from '../../labs/holo-ui/logic.js?v=8';
 import { LIST, makeSystems } from '../src/systems.js';
 
 const lb = (of) => Object.entries(of).reduce((a, [id, n]) => a + ITEMS[id].lb * n, 0);
@@ -49,4 +49,8 @@ test('a part whose own number has the name of something that is called (the part
 });
 test('the list of systems: each once, and the settings page last (Escape is everybody else\'s first)', () => {
   const names = LIST.map(([n]) => n); assert.equal(new Set(names).size, names.length, names.join(' ')); assert.equal(names.at(-1), 'settings', 'after a merge: move the line of the settings page to the end of LIST');
+});
+test('every thing that can lie in the pack has its colour in the bar of weight: one without it, and a saved game with it in the pack did not open', async () => {
+  const { readFileSync } = await import('node:fs'), { ITEMS: ALL } = await import('../src/goods.js?v=4'), has = new Set(); for (const f of ['../../labs/holo-ui/inventory.js', '../../labs/holo-ui/things.js', '../src/goodslook.js']) { const m = /(?:SHADE = |assign\(SHADE, )\{([^}]*)\}/.exec(readFileSync(new URL(f, import.meta.url), 'utf8')); assert.ok(m, f); for (const [, id] of m[1].matchAll(/(\w+): '#[0-9a-f]{6}'/g)) has.add(id); }
+  assert.deepEqual(Object.keys(ALL).filter((id) => !has.has(id)), []);
 });

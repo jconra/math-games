@@ -12,7 +12,7 @@
 //   S.update(camera)                          each frame: the ears
 //   S.step(surface, { at, k, values })        one foot landing (feet.js)
 //   S.heard                                   can anything be heard yet;  S.state() for the rigs: what was played, when
-export const PATCH_FILE = '../../labs/dino/audio/patch.js?v=9';
+export const PATCH_FILE = '../../labs/dino/audio/patch.js?v=10';
 // near: heard whole within so many metres, then softer as near / distance to the power `off`; far: nothing past it; g: how loud (an animal's
 // call beside you is 1); echo: how much of the room's or the open air's echo it keeps
 const spoken = { g: 1, near: 4, far: 40, off: 1, echo: 0.35, later: true, voice: true }; const FOOT = { g: 0.56, near: 3, far: 14, off: 1, echo: 0.25 }, pushed = { g: 1, near: 2, far: 25, off: 1.3, echo: 0.35 };
@@ -34,6 +34,8 @@ export const SOUNDS = {
   'card opens': { patch: 'DINO — CARD OPENS', ...light }, 'card shuts': { patch: 'DINO — CARD SHUTS', ...light }, right: { patch: 'DINO — ANSWER RIGHT', ...light }, wrong: { patch: 'DINO — ANSWER WRONG', ...light }, 'help opens': { patch: 'DINO — HELP OPENS', ...light },
   'ring fills': { patch: 'DINO — RING FILLS', ...light }, 'ring full': { patch: 'DINO — RING FULL', ...light }, lifts: { patch: 'DINO — BEAM LIFTS', ...light, tone: true }, 'beam lands': { patch: 'DINO — BEAM LANDS', ...light }, full: { patch: 'DINO — PACK FULL', ...light },
   'inventory opens': { patch: 'DINO — INVENTORY OPENS', ...light }, 'inventory shuts': { patch: 'DINO — INVENTORY SHUTS', ...light },
+  // the slides (start.js, picking.js): the view goes over to somebody at the table, something small of theirs is changed, how risky it is to be (the third is the weather's far thunder), and the white of the way back into a saved game
+  'looks over': { patch: 'DINO — VIEW GOES OVER', ...light, tone: true }, tick: { patch: 'DINO — CHOICE TICKS', ...light, tone: true }, 'risk friendly': { patch: 'DINO — RISK FRIENDLY', ...light }, 'risk adventure': { patch: 'DINO — RISK ADVENTURE', ...light, tone: true }, 'risk scary': { patch: 'DINO — THUNDER FAR', ...light, tone: true }, 'white rises': { patch: 'DINO — WHITE RISES', ...light },
   // planning and building a fence (base.js, build.js, through.js). A piece is taken down from the plan's view, some 40 m up, so it carries further than what is done by hand
   'plan opens': { patch: 'DINO — PLAN OPENS', ...light }, 'plan shuts': { patch: 'DINO — PLAN SHUTS', ...light }, 'post marked': { patch: 'DINO — POST MARKED', ...light, tone: true }, 'ring closes': { patch: 'DINO — RING CLOSES', ...light },
   'post set': { patch: 'DINO — POST SET', ...hand(4, 90) }, 'rail laid': { patch: 'DINO — RAIL LAID', ...hand(4, 70) }, 'piece down': { patch: 'DINO — PIECE DOWN', ...hand(20, 160) }, 'gate opens': { patch: 'DINO — GATE OPENS', ...hand(4, 60) }, 'gate shuts': { patch: 'DINO — GATE SHUTS', ...hand(4, 60) },
@@ -43,6 +45,11 @@ export const SOUNDS = {
   dig: { patch: 'DINO — PICK IN ROCK', ...wild(5, 120) }, 'ore loose': { patch: 'DINO — ORE COMES LOOSE', ...wild(4, 60) }, 'stone laid': { patch: 'DINO — STONE LAID', ...wild(4, 70) }, 'log set': { patch: 'DINO — LOG SET', ...wild(4, 90) }, 'thing rises': { patch: 'DINO — BUILDING RISES', ...wild(5, 60) },
   'bench knock': { patch: 'DINO — BENCH KNOCK', ...wild(4, 60) }, saw: { patch: 'DINO — SAW STROKE', ...wild(4, 60) }, 'crate opens': { patch: 'DINO — CRATE OPENS', ...wild(2, 20) }, 'crate shuts': { patch: 'DINO — CRATE SHUTS', ...wild(2, 20) },
   'smelter burns': { patch: 'DINO — SMELTER BURNS', ...going(3, 45) }, 'bar done': { patch: 'DINO — BAR DONE', ...wild(3, 40) }, prints: { patch: 'DINO — FABRICATOR PRINTS', ...going(2, 25) }, printed: { patch: 'DINO — THING PRINTED', ...wild(2, 25) },
+  'light set': { patch: 'DINO — LIGHT SET', ...light, tone: true, wild: true }, 'still drips': { patch: 'DINO — STILL DRIPS', ...going(4, 18) }, 'incubator hums': { patch: 'DINO — INCUBATOR HUMS', ...going(1.5, 9) },
+  // (sawn: the mill's blade at each stroke down, half a turn of its wheel long; a board onto its stack; the lab's saw, one whole cut of rules_stations.js bench.cord)
+  'sawmill stroke': { patch: 'DINO — SAWMILL STROKE', ...wild(6, 80) }, 'board falls': { patch: 'DINO — BOARD FALLS', ...wild(5, 60) }, 'circular saw': { patch: 'DINO — CIRCULAR SAW', ...wild(4, 80) },
+  // the robot at the ore
+  'drill grinds': { patch: 'DINO — DRILL GRINDS', ...going(3, 60) }, 'robot steps': { patch: 'DINO — ROBOT STEPS', ...wild(3, 25) }, 'ore in box': { patch: 'DINO — ORE IN BOX', ...wild(3, 30) },
   // power (power.js): the crank and the wheel where they turn, the lab coming back
   crank: { patch: 'DINO — CRANK TURNS', ...going(2, 30) }, 'wheel turns': { patch: 'DINO — WATER WHEEL', ...going(5, 80) }, 'power on': { patch: 'DINO — POWER COMES ON', g: 1, echo: 0.3, later: true, wild: true }, 'power off': { patch: 'DINO — POWER GOES OFF', g: 1, echo: 0.3, later: true, wild: true }, switch: { patch: 'DINO — SWITCH', ...wild(2, 15) }, 'lab hums': { patch: 'DINO — LAB HUMS', ...going(3, 18) },
   // the weather (weather.js): all round; the rain on the roof is what is heard of it inside
@@ -53,6 +60,8 @@ export const SOUNDS = {
   spear: { patch: 'DINO — SPEAR THRUST', ...wild(3, 40) }, bow: { patch: 'DINO — BOW SHOT', ...wild(3, 50) }, 'arrow lands': { patch: 'DINO — ARROW LANDS', ...wild(4, 60) }, rifle: { patch: 'DINO — RIFLE SHOT', ...wild(14, 500) }, gauss: { patch: 'DINO — GAUSS SHOT', ...wild(12, 400) }, ballista: { patch: 'DINO — BALLISTA SHOT', ...wild(8, 220) }, sonic: { patch: 'DINO — SONIC PUSH', ...wild(12, 260) },
   // your animals, the nests, the message home
   'saddle on': { patch: 'DINO — SADDLE ON', ...wild(2, 20) }, chews: { patch: 'DINO — BIG CHEW', ...wild(3, 30) }, 'egg taken': { patch: 'DINO — EGG TAKEN', ...wild(2, 15) }, 'egg cracks': { patch: 'DINO — EGG CRACKS', ...wild(2, 20) }, baby: { patch: 'DINO — BABY PEEPS', ...wild(3, 40) },
+  'berries taken': { patch: 'DINO — BERRIES FROM THE HAND', ...wild(3, 20) }, 'nose stroked': { patch: 'DINO — NOSE STROKED', ...wild(3, 20) }, mounts: { patch: 'DINO — INTO THE SADDLE', ...wild(4, 30) }, riding: { patch: 'DINO — RIDING STEP', ...wild(6, 25) }, 'fish speared': { patch: 'DINO — SPEAR IN WATER', ...wild(4, 30) }, 'fish dart off': { patch: 'DINO — FISH DART OFF', ...wild(3, 12) }, 'little feet': { patch: 'DINO — LITTLE FEET', ...wild(2, 10) }, 'shakes itself': { patch: 'DINO — SHAKES AND SNEEZES', ...wild(3, 25) },
+  'tear hums': { patch: 'DINO — TEAR HUMS', ...going(8, 40) }, 'tear shuts': { patch: 'DINO — TEAR SHUTS', ...wild(8, 60) }, bell: { patch: 'DINO — BELL', ...wild(8, 260) }, ball: { patch: 'DINO — BALL KICKED', ...wild(4, 50) }, chair: { patch: 'DINO — CHAIR PUSHED BACK', ...wild(6, 30) }, claps: { patch: 'DINO — HANDS CLAP', ...wild(6, 40) },
   radio: { patch: 'DINO — RADIO STATIC', ...going(2, 14) }, 'message sent': { patch: 'DINO — MESSAGE SENT', ...wild(3, 25) }, 'place found': { patch: 'DINO — PLACE FOUND', ...light, wild: true },
   day: { patch: 'DINO — AIR DAY', g: 1, echo: 0 }, night: { patch: 'DINO — AIR NIGHT', g: 1, echo: 0 },
 };
@@ -112,6 +121,7 @@ export function makeSounds({ you = 'man', log = false, loud = 1 } = {}) {
   function fetchLines() { while (outside && ready && fetching < 2 && queue.length) { const P = E.PATCH_PRESETS[linePatch(queue.shift(), partner)]; if (!P) continue; fetching++; E.loadPatchClips(ctx, P).then(() => { fetching--; setTimeout(fetchLines, 120); }); } }
   const talking = () => { for (const v of live) if (v.S.voice) return true; return false; };
   if (typeof addEventListener === 'function') for (const ev of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(ev, wake, { capture: true, passive: true });
+  if (globalThis.navigator?.userActivation?.hasBeenActive) wake();          // (made after the page was first touched, on the slides: nobody need press a second time)
   const place = (v, first) => {
     const { S, at } = v, d = at ? Math.hypot(at.x - ears.x, at.y - ears.y, at.z - ears.z) : 0, g = v.k * (at ? loudAt(S, d) : S.g), side = at && d > 0.3 ? Math.max(-1, Math.min(1, ((at.x - ears.x) * ears.rx + (at.y - ears.y) * ears.ry + (at.z - ears.z) * ears.rz) / d)) * Math.min(1, d / 1.5) : 0;
     const t = ctx.currentTime; if (first) { v.g.gain.value = g; if (v.e) v.e.gain.value = Math.sqrt(g) * S.echo; if (v.p) v.p.pan.value = side * 0.8; } else { v.g.gain.setTargetAtTime(g, t, 0.05); if (v.e) v.e.gain.setTargetAtTime(Math.sqrt(g) * S.echo, t, 0.05); if (v.p) v.p.pan.setTargetAtTime(side * 0.8, t, 0.05); }

@@ -1,13 +1,13 @@
 // A batch at a station, a crate's things going over, a building on the grid: plain sums (src/batch.js, src/spot.js): node --test mathozoic-island/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import '../src/goods.js?v=1';
-import { store, count, weight, fits, add } from '../../labs/holo-ui/logic.js?v=7';
-import { takes, most, works, coming, lying, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, cells, LEAST, undone, holding, some, going, pulled } from '../src/batch.js?v=1';
+import '../src/goods.js?v=4';
+import { store, count, weight, fits, add } from '../../labs/holo-ui/logic.js?v=8';
+import { takes, most, works, coming, lying, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, cells, LEAST, undone, holding, some, going, pulled } from '../src/batch.js?v=3';
 import { widthOf } from '../../labs/holo-ui/type.js?v=3';
-import { makeStores } from '../src/stores.js?v=1';
-import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=1';
-import { snapped, reason, WHY, nameOn } from '../src/spot.js?v=1';
+import { makeStores } from '../src/stores.js?v=3';
+import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=4';
+import { snapped, reason, WHY, nameOn } from '../src/spot.js?v=2';
 
 const S = (mine, ...boxes) => makeStores({ yours: store(100, 12, mine), crates: () => boxes.map((l) => ({ box: store(200, 12, l) })) }), iron = recipe('iron'), board = recipe('board');
 test('a batch takes its things so many times over, and the fuel by the log: one begun is one spent', () => { const [id, n] = Object.entries(iron.of)[0], per = iron.burns[1]; assert.equal(takes(iron, 3)[id], 3 * n); assert.equal(takes(iron, per).wood, 1); assert.equal(takes(iron, per + 1).wood, 2); assert.deepEqual(takes(board, 4), { wood: 4 }); });

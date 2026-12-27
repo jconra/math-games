@@ -2,16 +2,18 @@
 // station.js and works.js draw it, crates.js the crates.
 //   undone(data) -> { id: n } what comes back of a batch not finished      some(from, slot, n, to, fit) -> how many went over
 //   takes(r, n) -> { id: n }      most(r, stores, at, room)      works(data, dt, secs) -> [{ id, n }] done      coming(data), lying(data)      putAll(yours, box), takeFor(want, box, yours) -> { id: n } that went
-import { add, count, store, take as takeSlot } from '../../labs/holo-ui/logic.js?v=7';
-import { BUILDINGS, FROM, RECIPES } from './rules_things.js?v=3';
-import { takeOut } from './stores.js?v=2';
-import { ITEMS } from './goods.js?v=3';
-import { many, list as said } from './say.js?v=2';
+import { add, count, store, take as takeSlot } from '../../labs/holo-ui/logic.js?v=8';
+import { BUILDINGS, FROM, RECIPES } from './rules_things.js?v=4';
+import { takeOut } from './stores.js?v=3';
+import { ITEMS } from './goods.js?v=4';
+import { many, list as said } from './say.js?v=3';
 import { widthOf } from '../../labs/holo-ui/type.js?v=3';
 
 // (the same thing may be made at two stations, a board at the bench and at the sawmill: `at` says whose)
 export const recipe = (id, at = null) => RECIPES.find((r) => r.id === id && (!at || r.at === at));
-export const rowsFor = (at) => RECIPES.filter((r) => r.at === at);
+// (WEAPONS: what is not offered in this game: on Friendly no bow, arrow, rifle, cartridge or gauss gun. weapons.js puts them in)
+export const UNOFFERED = new Set();
+export const rowsFor = (at) => RECIPES.filter((r) => r.at === at && !UNOFFERED.has(r.id));
 // what the page says of a recipe: its name, what it makes of what (or what the thing is good for), what its fire takes, what it wants ('' when nothing). Each fits on one line of the page
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 export function saysOf(r) { const L = Object.entries(r.of); return { name: ITEMS[r.id]?.name || r.id, line: L.length === 1 ? `${cap(many(L[0][0], L[0][1]))} ${L[0][1] === 1 ? 'makes' : 'make'} ${many(r.id, r.gives)}` : ITEMS[r.id]?.does || '', fire: r.burns ? `${cap(many(r.burns[0], 1))} on the fire is enough for ${r.burns[1]}` : '' }; }

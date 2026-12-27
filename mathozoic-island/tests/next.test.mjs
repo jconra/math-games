@@ -1,6 +1,6 @@
 // What comes next (src/next.js): one plain list from empty hands to the message home, and how often it is said, and by whom.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { next, STEPS, URGENT, makeHints } from '../src/next.js?v=1'; import { ORDERS, rankOf } from '../src/rules_orders.js?v=1'; import { RULES } from '../src/rules.js?v=10'; import { LINE_NAMES } from '../src/sounds.js?v=11';
+import { next, STEPS, URGENT, makeHints } from '../src/next.js?v=1'; import { ORDERS, rankOf } from '../src/rules_orders.js?v=1'; import { RULES } from '../src/rules.js?v=10'; import { LINE_NAMES } from '../src/sounds.js?v=12';
 const rand = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647), start = { axe: false, pick: false, parts: false, wood: 0, crate: false, bench: false, smelter: false, planned: false, fence: 0, ring: false, ore: 0, iron: 0, copper: 0, power: 0, radio: false, message: false, fabricator: false, drink: 90, food: 90, berries: 0, hour: 9, dark: false, far: 5 };
 test('from nothing to the message home: each step done brings the one after it, in order, and at the end there is nothing left to say', () => {
   const does = { parts: { parts: true }, axe: { axe: true }, wood: { wood: 12 }, crate: { crate: true }, plan: { planned: true }, fence: { fence: 1, ring: true }, bench: { bench: true }, pick: { pick: true }, smelter: { smelter: true }, ore: { iron: 4 }, power: { power: 1 }, fabricator: { power: 4 }, radio: { radio: true }, message: { message: true } };
@@ -19,5 +19,8 @@ test('a captain hints now and then, never twice the same running, never while yo
 test('done as they said: what comes after it is said sooner, but not within a minute; not done: the long quiet', () => {
   const run = (doneAt) => { let t = 0, f = start; const H = makeHints({ R: ORDERS.hints, rand: rand(3) }), out = []; for (; t < 900; t += 0.1) { if (t > doneAt && f === start) f = { ...start, axe: true }; const h = H.step(0.1, () => f, { above: 1 }); if (h) out.push([t, h.id]); } return out; };
   const a = run(60), b = run(1e9); assert.equal(a[0][1], 'parts'); assert.equal(a[1][1], 'wood'); assert.ok(a[1][0] - a[0][0] > 60 && a[1][0] - a[0][0] < 90, a[1][0] - a[0][0]); assert.ok(b[1][0] - b[0][0] > 150);
+});
+test('a step with only one way of saying it is not said once and never again: after a long while they say it anew', () => {
+  const f = { ...start, axe: true, crate: true }, H = makeHints({ R: ORDERS.hints, rand: rand(5) }), at = []; for (let t = 0; t < 1500; t += 0.1) if (H.step(0.1, () => f, { above: 1 })) at.push(t); assert.equal(next(f).id, 'plan'); assert.ok(at.length >= 3 && at.length <= 5, at.join()); for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] > 300);
 });
 test('who is above whom: captain, then the rest, then the lab assistant; every title that can be picked has a place', () => { const T = RULES.who.titles; assert.ok(rankOf('Captain') > rankOf('Doctor') && rankOf('Doctor') === rankOf('Engineer') && rankOf('Doctor') === rankOf('Field guide') && rankOf('Doctor') > rankOf('Lab assistant')); for (const id of RULES.who.pick) assert.ok(T[id] in ORDERS.ranks, T[id]); });

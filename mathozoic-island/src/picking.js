@@ -2,7 +2,7 @@
 // two slides that ask who you are and who is with you. The rules of picking are pick.js's, the page on the screen pickpaint.js's, where the view stands closeup.js's, the people
 // table.js's; start.js owns the picture and calls this each frame. The game's maker: "you could click on a left and right arrow or click on a different person and it would zoom up
 // on them and the projector screen would have customization options on it".
-//   const G = makePicking({ P, deck, camera, matrix, heading, next, back })     next(), back(): on to the next slide, back to the one before
+//   const G = makePicking({ P, deck, camera, matrix, heading, next, back, heard })     next(), back(): on to the next slide, back to the one before; heard(name, o): a sound of sounds.js
 //   G.table (table.js, once it is asked for; false: there will be nobody, a file did not come: the choice goes on by the pictures), G.whole (true once the whole room can be seen: until then
 //   the view stays on its seat), G.tags (nametags.js, once it is there: the names over their heads)
 //   G.view(dt, W, H)    the camera, for this frame       G.moving, G.beside: the one on the page is seen beside the screen      G.quiet: seconds since anybody pressed anything here
@@ -16,7 +16,7 @@ import { PICTURE } from './screen.js?v=2';
 // lamps are while its people are looked at, and for the slides (oneroom.js LOW); seen: so much of the way there, and who is there has been seen
 export const GOES = { least: 0.85, metre: 0.3, most: 1.9, quiet: 0.8, lamps: [0.86, 0.56], seen: 0.6 };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (t) => t * t * t * (t * (t * 6 - 15) + 10);
-export function makePicking({ P, rules, deck, camera, matrix, seat, next, back, keys = true }) {
+export function makePicking({ P, rules, deck, camera, matrix, seat, next, back, keys = true, heard = () => {} }) {
   const turnBy = new THREE.Quaternion().setFromRotationMatrix(matrix), E = new THREE.Euler(0, 0, 0, 'YXZ'), q = new THREE.Quaternion(), w3 = new THREE.Vector3(), eyeW = new THREE.Vector3(), screenAt = new THREE.Vector3((PICTURE.x[0] + PICTURE.x[1]) / 2, (PICTURE.y[0] + PICTURE.y[1]) / 2, PICTURE.z).applyMatrix4(matrix);
   let cur = null, now = null, go = null, asked = '', W = 0, H = 0, quiet = 9, lamps = GOES.lamps[1], tab = 'hair', typing = null, usesKeys = keys, clock = 0;
   const T = () => G.table, here = (id) => !!T()?.here(id), can = () => G.whole && !!T(), heads = (...no) => T().posts(...no).map((o) => (o.id ? { ...o, head: leansBack(CAST[o.id], o.head, o.faces) } : o)), body = (id) => { const { head, faces } = heads().find((o) => o.id === id); return { head, faces }; };
@@ -43,7 +43,7 @@ export function makePicking({ P, rules, deck, camera, matrix, seat, next, back, 
       if (resized && cur) { if (to) { cur = to; now = state(cur); go = null; } } else if (to && to !== cur && (!cur || sig !== asked || quiet >= GOES.quiet)) {
         if (!cur) now = state(to); else {
           // (a new way from wherever it is and however fast it goes: the speed it had is let run out)
-          const own = [cur.own, to.own], posts = T() ? heads(...own.filter(Boolean)) : [], way = wayTo(now.eye, to.eye, posts), secs = clamp(GOES.least + way.long * GOES.metre, GOES.least, GOES.most); go = { t: 0, secs, way, from: state(now), to, had: go?.v || [0, 0, 0, 0, 0, 0] };
+          const own = [cur.own, to.own], posts = T() ? heads(...own.filter(Boolean)) : [], way = wayTo(now.eye, to.eye, posts), secs = clamp(GOES.least + way.long * GOES.metre, GOES.least, GOES.most); go = { t: 0, secs, way, from: state(now), to, had: go?.v || [0, 0, 0, 0, 0, 0] }; if (deck.slide.picks && (to.near || cur.near)) heard('looks over', { k: to.near ? 1 : 0.6 });
         } cur = to;
       }
       asked = sig;
@@ -73,7 +73,7 @@ export function makePicking({ P, rules, deck, camera, matrix, seat, next, back, 
     pick(id) { sync(); if (!P.go(id, { up: false })) return false; take(true); return true; }, step(d) { quiet = 0; P.step(d); }, thumb(on) { usesKeys = !on; }, close() { finish(false); box?.remove(); box = null; },
   };
   const sync = () => { if (deck.slide.picks) P.begin(deck.slide.picks); }, out = () => { if (typing != null) return finish(false); if ((P.page === 'one' && W < H && can()) || !P.out()) { back(); sync(); } }, take = (sure = false) => { if (!sure && !G.there) return; if (P.page === 'names') P.out(); next(); sync(); };
-  const worn = () => T()?.wear(P.id), dress = (what, d) => { if (!P.near) P.go(P.id); tab = what; P.change(what, d); worn(); };
+  const worn = () => { heard('tick'); return T()?.wear(P.id); }, dress = (what, d) => { if (!P.near) P.go(P.id); tab = what; P.change(what, d); worn(); };
   // ── the name typed ── the box on the screen is a picture: a field of the page's own, that nobody sees, takes the letters; it is given them only by a press on that box
   let box = null; function type() {
     if (!box) { box = document.createElement('input'); Object.assign(box, { type: 'text', autocomplete: 'off', spellcheck: false, maxLength: rules.longest, className: 'mi-typed', enterKeyHint: 'done' }); box.setAttribute('aria-label', 'Name'); box.setAttribute('autocapitalize', 'words'); document.body.append(box);

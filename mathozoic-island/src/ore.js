@@ -3,7 +3,7 @@
 //   systems.js has it as `ore`:  O.sites() what there is and how much is left;  O.found: the ids of the places you have come near;  saved: those, and the lumps still in the air or lying before the seam (what is dug is the island's own to keep: isle.saved().ore)
 import * as THREE from 'three';
 import { modelOf, solidMaterial } from '../../labs/holo-ui/items.js?v=5';
-import { bestTool } from '../../labs/holo-ui/logic.js?v=7';
+import { bestTool } from '../../labs/holo-ui/logic.js?v=8';
 import { ORE_RULES as R, askedOf } from './rules_ore.js?v=2';
 import { hop, HOP } from './hop.js?v=1';
 

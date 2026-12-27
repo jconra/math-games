@@ -15,24 +15,24 @@
 // A BUILDING'S LIFE: light with its footprint on the ground -> what it takes goes in, in as many loads as it needs, each counted at once -> everyone steps off, it rises out of the light -> it stands.
 import * as THREE from 'three';
 import { ItemView } from '../../labs/holo-ui/items.js?v=5';
-import { add } from '../../labs/holo-ui/logic.js?v=7';
+import { add } from '../../labs/holo-ui/logic.js?v=8';
 import { apart, toOwn, toWorld, headingOf } from '../../labs/dino/footprint.js?v=1';
 import { inside } from '../../labs/dino/walk.js?v=5';
-import { BUILDINGS, LAB } from './rules_things.js?v=3';
-import { STATIONS as R } from './rules_stations.js?v=1';
-import { makeStores, load, wants } from './stores.js?v=2';
+import { BUILDINGS, LAB } from './rules_things.js?v=4';
+import { STATIONS as R } from './rules_stations.js?v=2';
+import { makeStores, load, wants } from './stores.js?v=3';
 import { pockets } from './pens.js?v=2';
-import { sideOf } from './reach.js?v=10';
-import { askBuild, holds, moved } from './stationsum.js?v=2';
-import { list as said, word, many } from './say.js?v=2';
+import { sideOf } from './reach.js?v=11';
+import { askBuild, holds, moved } from './stationsum.js?v=3';
+import { list as said, word, many } from './say.js?v=3';
 import { lightOf, rising, footOn } from './glow.js?v=1';
-import { makePlacing } from './placing.js?v=2';
-import { makeStation } from './station.js?v=2';
-import { joinWorks } from './works.js?v=2';
-import { joinCrates } from './crates.js?v=2';
+import { makePlacing } from './placing.js?v=3';
+import { makeStation } from './station.js?v=3';
+import { joinWorks } from './works.js?v=3';
+import { joinCrates } from './crates.js?v=3';
 import { KINDS } from './kinds.js?v=2';
-import { going } from './batch.js?v=2';
-import { joinTrough } from './trough.js?v=1';
+import { going } from './batch.js?v=3';
+import { joinTrough } from './trough.js?v=2';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), sum = (o) => Object.values(o).reduce((s, n) => s + n, 0), NONE = { x: 0, y: 0, mag: 0 }, CLEAR = 0.62, LANDS = { wood: 'log set', board: 'log set', stick: 'log set', stone: 'stone laid', rock: 'stone laid', rope: 'vine wound', vine: 'vine wound' };
 export async function make(G) {
@@ -47,12 +47,14 @@ export async function make(G) {
 
   // ── the kinds, and what is built of them ──
   const foot = (K, b) => ({ id: b.id, x: b.x, z: b.z, turn: b.turn || 0, w: K.w, d: K.d, tall: K.tall || 1, round: !!K.round });
+  // (WEAPONS: `solid` [wide, deep] in a kind: what stands in one's way, where that is less than the ground it takes: a ballista is stepped up to between its feet)
+  const solid = (K, b) => (K.solid ? { ...foot(K, b), w: K.solid[0], d: K.solid[1] } : foot(K, b));
   let tries = null;          // (?built=, below: a kind that a later system brings stands there from then on)
   function kind(id, spec = {}) { const B = { ...BUILDINGS[id], ...spec }, K = { ...B, id, w: B.foot[0], d: B.foot[1], tall: B.tall || 1 }; kinds.set(id, K); for (const b of recs.values()) if (b.kind === id) join(b, K); tries?.(id); return K; }
   // (on the map; and nothing that lies loose is laid out, or comes back, where one stands)
   const mark = (b, quiet = false) => carry.map?.mark?.(b.id, { x: b.x, z: b.z, kind: b.kind === 'crate' ? 'crate' : 'building', name: b.K.name, quiet });
   isle.loose?.bar?.((x, z, r) => { for (const b of recs.values()) if (b.built && b.K && apart(b, x, z) < (r || 0)) return true; return false; });
-  function join(b, K) { b.K = K; Object.assign(b, { w: K.w, d: K.d, tall: K.tall, round: !!K.round }); if (b.built) { if (!isle.build.get(b.id)) isle.build.put(foot(K, b)); mark(b, true); } }
+  function join(b, K) { b.K = K; Object.assign(b, { w: K.w, d: K.d, tall: K.tall, round: !!K.round }); if (b.built) { if (!isle.build.get(b.id)) isle.build.put(solid(K, b)); mark(b, true); } }
   function rec(q) { const b = { id: q.id, kind: q.kind, x: q.x, z: q.z, turn: q.turn || 0, put: q.put || {}, paid: !!q.paid, built: !!q.built, data: q.data || {}, obj: null, light: null, mark: null, y: 0, low: 0, seen: 0, air: 0, to(x, y, z, v = new THREE.Vector3()) { const p = toWorld(b, x, z); return v.set(p[0], b.y + y, p[1]); } }; b.seen = sum(b.put); recs.set(b.id, b); const K = kinds.get(b.kind); if (K) join(b, K); return b; }
   const full = (b) => !Object.keys(wants(b.K.of, b.put)).length, all = (k) => [...recs.values()].filter((b) => b.built && b.kind === k);
 
@@ -139,7 +141,7 @@ export async function make(G) {
   }
 
   // ── each frame ──
-  function raise(b) { ready(b); b.built = true; b.paid = false; isle.build.put(foot(b.K, b)); mark(b); b.rise = grows ? 0.6 : 0; b.up.top = b.y - b.low - 0.05; scene.add(b.obj); play('thing rises', b.to(0, 0.5, 0)); saved(); }
+  function raise(b) { ready(b); b.built = true; b.paid = false; isle.build.put(solid(b.K, b)); mark(b); b.rise = grows ? 0.6 : 0; b.up.top = b.y - b.low - 0.05; scene.add(b.obj); play('thing rises', b.to(0, 0.5, 0)); saved(); }
   // (?raise=B, to choose by: it stands already as high as what has been brought, light above that, and goes the rest of the way when all is in)
   const grows = G.address?.get('raise') === 'B';
   function one(b, dt, high) {

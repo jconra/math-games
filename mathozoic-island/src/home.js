@@ -8,15 +8,15 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ghost, makeShade, partOf } from './light.js?v=3';
-import { HOME } from './rules_home.js?v=2';
+import { HOME } from './rules_home.js?v=3';
 import { READY, ANSWER, ALSO, JOBS, GIFTS, LAST, STAYING, NAMES } from './letters.js?v=2';
-import * as SUM from './homesum.js?v=2';
-import { tidy, stepOf, cleanWords, contentOf, sentTo, drawnAgain, lets } from './homeplain.js?v=2';
+import * as SUM from './homesum.js?v=3';
+import { tidy, stepOf, cleanWords, contentOf, sentTo, drawnAgain, lets } from './homeplain.js?v=3';
 import { makeDesk } from './homepage.js?v=2';
-import { tick, makeWave, makeTear, makeWords } from './homelight.js?v=2';
-import { makeFace } from './face.js?v=2';
-import { makeJobs } from './homejobs.js?v=2';
-import { makeRoom } from './homeroom.js?v=2';
+import { tick, makeWave, makeTear, makeWords } from './homelight.js?v=3';
+import { makeFace } from './face.js?v=3';
+import { makeJobs } from './homejobs.js?v=3';
+import { makeRoom } from './homeroom.js?v=3';
 import { has } from '../../labs/holo-ui/type.js?v=3';
 import { SCREEN } from '../../labs/wormhole/onpeople.js?v=6';
 
@@ -45,7 +45,7 @@ export async function make(G) {
 
   // ── what stands over it ──
   let desks = null, shape = ''; const over = () => { const k = `${upright()}${touch()}`; if (k === shape) return desks; shape = k; const was = desks; desks = makeDesk({ tall: upright(), touch: touch() }); for (const p of [desks.page, desks.sheet]) { p.group.position.copy(lightAt); p.group.quaternion.copy(toward(eyeAt, lightAt)); front.add(p.group); } desks.page.group.scale.setScalar(H.view.s); desks.sheet.group.scale.setScalar(H.view.sheet[upright() ? 1 : 0]); if (was) { was.dispose(); const up = drawnAgain(J?.kind); if (up === 'slide') showSlide(); else if (up === 'page') showPage(); } if (face) seat(); return desks; };
-  let face = null, facing = null; const seat = () => { const u = upright(); face.place(lightAt.clone().addScaledVector(RIGHT, u ? 0 : 0.45).setY(lightAt.y - 1.56 + (u ? 0.52 : -0.02)).lerp(eyeAt.clone().setY(lightAt.y - 1.56 + (u ? 0.52 : -0.02)), 0.09), lab.heading(D.turn) - (u ? 0 : 0.2)); };
+  let face = null, facing = null; const seat = () => { const u = upright(); face.place(lightAt.clone().addScaledVector(RIGHT, u ? 0 : 0.45).setY(lightAt.y - 1.56 + H.view.face[u ? 1 : 0]).lerp(eyeAt.clone().setY(lightAt.y - 1.56 + H.view.face[u ? 1 : 0]), 0.09), lab.heading(D.turn) - (u ? 0 : 0.2), H.view.cut[u ? 1 : 0]); };
   const comeFace = () => facing ||= makeFace({ lib: people.lib }).then((f) => { face = f; front.add(f.group); seat(); if (J?.kind === 'slides') f.show(!!J.list[J.i].face); return f; }, (e) => { console.error(e); });
 
   // ── the view ── it glides over to the desk and back; while it is there it is ours
@@ -81,7 +81,7 @@ export async function make(G) {
   function cracks(dt) {
     const C = J.C, W = J.W, t = J.t, open = C.climb, go = open + C.first, away = go + (W ? W.secs : 0), shut = away + J.tail, end = shut + C.snap + C.sinks; if (W) { W.come(clamp((t - 0.4) / 0.9)); W.run(t - go); }
     const k = t < shut ? C.most * (0.12 * ss(t / 0.8) + 0.88 * ss(t / C.climb)) : C.most * (1 - ss((t - shut) / C.sinks)); lab.crack(k, 0); J.open = t < open ? 0 : t < shut ? ss((t - open) / C.opens) * (1 + 0.05 * Math.sin(t * 23)) : 1 - ss((t - shut) / C.snap); J.snap = t > shut + C.snap * 0.6 ? clamp((t - shut - C.snap * 0.6) / 0.6) : 0; tear.set(J); tear.face(camera); if (t > (W ? go + 0.55 : open - 0.5) && t < shut) { cam.to.what = 'tear'; look('tear', tearLook); } else if (t > shut + 0.8 && cam.to.what === 'tear') look('crack', J.aim);
-    if (t > open - 0.1) { sounds.keep('home hums', 'lab hums', { at: gap, k: t < shut ? 1 : 0.3 }); if (J.hum) { sounds.stop(J.hum, 0.8); J.hum = null; } } if (W && t > go && !J.went) { J.went = true; sounds.play('message sent', { at: gap, k: 1.6 }); } if (t > open + 0.35 && !J.said) { J.said = true; sounds.say?.('look at that', { at: partner.pos }); } if (t > shut && !J.shut) { J.shut = true; sounds.play('switch', { at: gap, k: 2 }); sounds.play('power off', { k: 0.6 }); }
+    if (t > open - 0.1) { sounds.keep('home hums', 'tear hums', { at: gap, k: clamp(J.open) }); if (J.hum) { sounds.stop(J.hum, 0.8); J.hum = null; } } if (W && t > go && !J.went) { J.went = true; sounds.play('message sent', { at: gap, k: 1.6 }); } if (t > open + 0.35 && !J.said) { J.said = true; sounds.say?.('look at that', { at: partner.pos }); } if (t > shut && !J.shut) { J.shut = true; sounds.play('power off', { k: 0.6 }); } if (J.snap && !J.cracked) { J.cracked = true; sounds.play('tear shuts', { at: gap }); }
     if (J.gift) jobs.comes(dt, { gift: J.gift, t: t - away, secs: C.gift, from: tear.mesh.position, to: V2.copy(eyeAt).lerp(gap, 0.24) }); if (t >= end) { lab.crack(null); tear.set({}); W?.dispose(); if (W) G.of.power?.want?.('message', false); const then = J.then; J.W = null; then(); }
   }
   // THE WAY HOME: the same machine, higher; and this time the light does not stop at the gap
