@@ -45,7 +45,7 @@ test('names in any letters, and long ones, are kept', () => { on(shelf()); for (
 
 // ── the slide ──
 import { backFor, BACK, SLIDES } from '../src/slides.js'; import { placesFor, paintGames } from '../src/gamespaint.js'; import { makeDeck } from '../src/deck.js'; import { spotNear, roomFor } from '../src/stops.js';
-const games = (n, name = 'Ada') => Array.from({ length: n }, (_, i) => ({ id: 'k' + i, name: i ? 'Ben ' + i : name, day: i + 1, scare: ['friendly', 'adventure', 'scary', null][i % 4], me: { id: 'sam', name, look: {} }, partner: { id: 'mara', name: 'Mara', look: {} } }));
+const games = (n, name = 'Ada') => Array.from({ length: n }, (_, i) => ({ id: 'k' + i, name: i ? 'Ben ' + i : name, day: i + 1, scare: ['friendly', 'adventure', 'scary', null][i % 4], me: { id: 'sam', name, head: 't2', hair: 'crop', tone: null }, partner: { id: 'mara', name: 'Mara', head: 't3', hair: 'ponytail', tone: null } }));
 test('one game: the slide as the game\'s maker chose it; several: a card for each, the going after it, and a new one last', () => {
   assert.deepEqual(backFor(games(1)), BACK); const S = backFor(games(3)); assert.equal(S.length, 2); assert.equal(S[1], BACK[1]); assert.deepEqual(S[0].choices.map((c) => c.value), ['k0', 'k1', 'k2', 'new']); const D = makeDeck({ slides: S, had: { go: 'k0' } }); assert.equal(D.lit, 0); D.point(2); assert.equal(D.chosen.go, 'k2'); assert.equal(backFor(games(9))[0].choices.length, 8);
   // (one given up while it is up: the same show goes on with those left)
@@ -58,6 +58,13 @@ globalThis.Path2D ||= class { moveTo() {} lineTo() {} closePath() {} };
 test('every card can be pressed, and its x before it; the question takes the card\'s place, with a way out; a full shelf says so', () => {
   for (const n of [2, 3, 6, 7]) { const S = backFor(games(n), n >= 6)[0]; let K = pen(); paintGames(K.tools(), S, { lit: 0, games: { sure: null, says: false, picture: () => null } }); const at = (a) => K.areas.find((q) => a[0] >= q.x && a[0] <= q.x + q.w && a[1] >= q.y && a[1] <= q.y + q.h)?.k, P = placesFor(n); for (let i = 0; i < n; i++) { assert.equal(at([P[i].x + P[i].w * 0.3, P[i].y + P[i].h * 0.6]), i); assert.deepEqual(at([P[i].x + P[i].w - 40, P[i].y + 40]), { x: 'k' + i }); } assert.equal(at([P[n].x + 40, P[n].y + 90]), n); for (const w of ['Ada', 'Day 1', 'New game']) assert.ok(K.said.some((q) => q.s === w), `${n} ${w}`); assert.equal(K.said.some((q) => q.s === 'Six are kept.'), n >= 6);
     K = pen(); paintGames(K.tools(), S, { lit: 1, games: { sure: { id: 'k1', lit: 'keep' }, says: false, picture: () => null } }); assert.ok(K.areas.some((q) => q.k.give === 'k1') && K.areas.some((q) => q.k.keep === 'k1')); assert.ok(!K.areas.some((q) => q.k === 1), 'the island is not opened by a slip'); assert.ok(K.said.some((q) => q.s === "Ben 1's island?")); }
+});
+// (as the page does it: games from real saves, their faces asked for from the real pictures. Two games kept used to stop the start: the slide asked for a look that no save has)
+test('two children with real saves: the slide finds the face of each and of who goes with them', async () => {
+  const s = on(shelf()), asked = []; begins('Ada', 3, 'friendly'); const B = openSave({ rules: RULES, fresh: true }), { tidyTwo } = await import('../src/cast.js'), T = tidyTwo(null, null, RULES.who); B.who = { me: { ...T.partner, name: 'Ben', tone: 5 }, partner: T.me }; assert.equal(B.write(land(7, 'scary')), true);
+  globalThis.Image = class { set src(v) { asked.push(v.split('/').at(-1)); } }; globalThis.document = { createElement: () => ({ getContext: () => ({}) }) }; const { makePictures } = await import('../src/pictures.js'), pics = makePictures(), G = openSave({ rules: RULES }).games; assert.equal(G.length, 2); assert.equal(s.m.size, 1);
+  for (const sure of [null, { id: G[1].id, lit: 'keep' }]) { const K = pen(); paintGames(K.tools(), backFor(G)[0], { lit: 0, games: { sure, says: false, picture: pics.get } }); for (const w of sure ? ['Ben'] : ['Ada', 'Ben', 'with ' + G[0].partner.name]) assert.ok(K.said.some((q) => q.s === w), w); }
+  assert.deepEqual([...new Set(asked)].sort(), ['all.webp', `${T.partner.id}_${T.partner.head}.webp`]);
 });
 // ── a game saved in the control room ── (a chair's seat is a floor with room over it: your partner stood in it)
 test('whoever is put down indoors stands on the floor, never on a chair or a desk', () => {
