@@ -70,6 +70,8 @@ test('a wall it cannot clear asks for more than the neck can do, and no more tha
 test('the island gives it the ground as it is drawn, on dry land and under the water, and asks it after every pose, swimmers left out', async () => {
   const src = (await import('node:fs')).readFileSync(new URL('../island.js', import.meta.url), 'utf8'), at = (s) => { assert.equal(src.split(s).length, 2, 'once: ' + s); return src.indexOf(s); };
   assert.match(src, /const heightAt = \(x, z\) => land\.heightAt\(x, z\)/); at('makeStance({ L, ground: heightAt, bed: (x, z, hip) => Math.max(heightAt(x, z), waterOver(x, z) - FLOAT * hip) })');
-  const place = at('B.o.position.set(a.x, a.y, a.z); if (a.swim)'), pose = at('B.pose(p); rec.posed = frameNo;'), hold = at('if (!a.swim) { stance.hold(B, a, yaw, p, t * TICK, (a.tm && taming.lookOf(a)) || (watch ? notice.of(a.id) : null));'); assert.ok(place < pose && pose < hold && hold - pose < 120, 'put in its place, posed, then stood');
+  const place = at('B.o.position.set(a.x, a.y, a.z); if (a.swim)'), pose = at('B.pose(p); rec.posed = frameNo;'), hold = at('if (!a.swim) { const off = !!(a.led && a.led.off);'); assert.ok(place < pose && pose < hold && hold - pose < 120, 'put in its place, posed, then stood');
+  // (a hatchling in its shell or in somebody's arms has no ground under it: it is held as a flyer in the air is; everything else as it is; and whoever has it look somewhere is asked in this order)
+  at('stance.hold(B, off ? { ...a, fly: true } : a, yaw, off && p ? { ...p, alt: 1 } : p, t * TICK, (a.mi && minding.lookOf(a)) || (a.tm && taming.lookOf(a)) || (watch ? notice.of(a.id) : null));');
   const die = at('c.rec.body.pose({ a: { clip: die,'), dead = at('if (!c.sea) stance.dead('); assert.ok(die < dead);
 });

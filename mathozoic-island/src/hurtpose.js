@@ -14,7 +14,8 @@ export function makeHurtPose(P, floor = () => P.pos.y) {
   return {
     get on() { return !!F; },
     update(dt, down) {
-      if (!down && !F) return; const M = P.moves; if (!F) F = measure(); t += dt; k = clamp(k + (down ? dt / S.down : -dt / S.up)); if (!down && k <= 0) { M.bed = null; M.hold = null; F = null; return; }
+      if (!down && !F) return; const M = P.moves; if (!F) { F = measure(); F.x = P.pos.x; F.z = P.pos.z; } const mx = P.pos.x - F.x, mz = P.pos.z - F.z; if (mx || mz) { for (const f of F.feet) { f.x += mx; f.z += mz; } F.x = P.pos.x; F.z = P.pos.z; }          // (moved while they sit: their feet go with them, no leg is stretched)
+      t += dt; k = clamp(k + (down ? dt / S.down : -dt / S.up)); if (!down && k <= 0) { M.bed = null; M.hold = null; F = null; return; }
       const e = ease(k), fx = Math.sin(P.heading), fz = Math.cos(P.heading), lx = fz, lz = -fx, size = P.c.size || 1, breath = Math.sin(t * 2.3) * 0.5 + 0.5, lean = S.lean + 0.05 * breath, D = M.bed && M.bed.crouch ? M.bed : (M.bed = { crouch: true, hips: V(), feet: [V(), V()], pole: V(), ahead: V() }), y0 = P.drawnY;
       D.k = e; D.footK = 1; D.legs = Math.min(1, e * 4); D.lean = lean * 0.75; D.curl = lean * 0.3 * e; D.roll = 0; D.hips.set(P.pos.x - fx * S.back * size, y0 + F.hs * (S.high + 0.012 * breath), P.pos.z - fz * S.back * size); for (let i = 0; i < 2; i++) D.feet[i].copy(F.feet[i]); D.pole.set(fx, 0, fz); D.ahead.set(fx, 0, fz); D.out = [0.14, 0.3];
       const hand = (s) => { const a = S.hand; return [P.pos.x + fx * a[2] * size + lx * s * a[0] * size, y0 + (a[1] + 0.012 * breath) * size, P.pos.z + fz * a[2] * size + lz * s * a[0] * size]; }, h = ease(clamp(k * 1.6 - 0.6));
