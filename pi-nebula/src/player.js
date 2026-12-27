@@ -50,7 +50,8 @@ export async function makePlayer({ lib, recipe, walls, scene, low = false, made 
   // the other now and then; a hold of the hands, on Cargo's forklift its wheel: src/cargodrive.js)
   if (!made) { c.play(STAND, { fade: 0 }); c.update(0); }
   const P = { c, pos: new THREE.Vector3(), heading: 0, speed: 0, want: 0, drawnY: 0, clip: made ? c.person.curName : STAND, side: 0, sideAim: 0, moves: made ? made.moves : addMoves(c) };
-  const play = (name, speed = 1) => { if (P.clip !== name) { c.play(name, { fade: 0.25, speed }); P.clip = name; } else c.play(name, { speed }); };
+  // (P.quick: so much quicker than the ground goes by, for shorter steps up a hill: mathozoic-island/src/slope.js. Left out: 1)
+  const play = (name, speed = 1) => { if (P.quick > 1 && /^(Walk|Run)$/.test(name)) speed *= P.quick; if (P.clip !== name) { c.play(name, { fade: 0.25, speed }); P.clip = name; } else c.play(name, { speed }); };
 
   P.place = (feet, heading = 0) => {
     P.pos.copy(feet); P.drawnY = feet.y; P.heading = heading; P.speed = 0; P.want = 0; P.side = 0; P.sideAim = 0;
