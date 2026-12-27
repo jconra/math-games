@@ -41,3 +41,11 @@ test('what is known of the land: smooth between its squares, nothing off its edg
   const data = new Uint8Array(144); for (let j = 0; j < 12; j++) for (let i = 0; i < 6; i++) data[j * 12 + i] = 255; const G = { n: 12, cell: 20, data }; near(seenAt(G, -50, 0), 1); near(seenAt(G, 50, 0), 0); near(seenAt(G, 0, 0), 0.5, 1e-9); near(seenAt(G, -500, 0), 0); let was = 1; for (let x = -50; x < 50; x++) { const v = seenAt(G, x, 5); assert.ok(v <= was + 1e-9 && was - v < 0.05); was = v; }
   assert.equal(standing(0), 0); assert.equal(standing(1), 1); const s = readFileSync(new URL('../map.js', import.meta.url), 'utf8'); assert.ok(/if \( n < 2 \) return 1\.0;/.test(s), 'a page that never says what is known shows all of it');
 });
+test('a name in any letters a phone can type is drawn: ours with their marks, other writings in the browser\'s own; never a question mark for them', async () => {
+  const { has, strokes, widthOf } = await import('../type.js'); const q = strokes('?');
+  for (const n of ['Zoë', 'Zoe\u0308', 'Søren', 'Łucja', 'Åsa', 'Nguyễn', 'İpek', 'François', 'Ærø', 'Jiří', 'Đức', 'Þór', 'Şule']) for (const c of n.normalize('NFC')) { assert.ok(has(c), `${n}: ${c}`); assert.notDeepEqual(strokes(c), q, c); }
+  // (a mark over a letter leaves it as wide as it was; an i loses its dot under one)
+  assert.equal(widthOf('Zoë', 10), widthOf('Zoe', 10)); assert.equal(strokes('í').length, 2); assert.ok(Math.max(...strokes('Å').flat().map((p) => p[1])) > 6.5); assert.ok(Math.min(...strokes('ç').flat().map((p) => p[1])) < -1);
+  for (const n of ['Мила', 'さくら', 'مريم']) { assert.ok(!has(n[0]), n); assert.ok(widthOf(n, 10) > widthOf('I', 10)); } assert.ok(widthOf('I am Мила', 10) > widthOf('I am ', 10));
+  assert.equal(widthOf('', 10), 0);
+});

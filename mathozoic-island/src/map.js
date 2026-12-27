@@ -99,6 +99,8 @@ export function makeIslandMap({ carry, input, canvas, renderer, view, me, partne
     mark(id, { x, z, kind = 'spot', name = '', quiet = false }) { const q = own.get(id), mine = /^tame /.test(id); if (q && !q.gone) { q.tx = x; q.tz = z; q.kind = signOf(kind); if (name) q.name = name; return; } own.set(id, { x, z, tx: x, tz: z, kind: signOf(kind), name: name || 'Place', on: 0, mine }); if (!quiet && may) play('place found'); },
     unmark(id) { const q = own.get(id); if (q) q.gone = true; if (stays === id) stays = null; }, go(id) { stays = id && placeOf(id) ? id : null; }, get going() { return stays; }, get list() { return [...own].filter(([, q]) => !q.gone).map(([id, q]) => ({ id, x: q.tx, z: q.tz, kind: q.kind, name: q.name })); },
     get been() { return been; }, plain: () => (been ? been.plain() : had && had !== 'before' ? had : null),
+    // (your partner is somebody else, or called something else, from now on)
+    named: (t) => M.name(1, t),
     M, marks, show, you, beside: [0, 0], get open() { return M.open; }, get shown() { return M.shown; }, get land() { return land; }, size,
     // before you are walked: M
     before() { may = out(); if (!may) { if (M.open) show(false); return; } if (input.tap('KeyM')) show(true); },

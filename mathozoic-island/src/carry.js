@@ -57,10 +57,17 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
   const inv = store(rules.carry.pounds, rules.carry.slots, had || rules.start), vital = { ...rules.numbers, ...(numbers || {}) }, told = () => { own.dirty(); if (S.hand && !count(inv, S.hand)) hold(null); changed(); };
   // the person drawn as lines, and their hands as they are built, from another of the same person who is never seen: you have long been standing
   // by now, and grip.js measures a hand as it is made
-  const bare = await makeCrew(lib, recipe, { far: true }), kept = [], tools = new THREE.Group(); tools.name = 'tools'; scene.add(tools);
-  for (const [k, b] of Object.entries(me.c.bones)) { const from = bare.bones[k]; if (!b || !from) continue; kept.push([b, b.position.clone(), b.quaternion.clone()]); b.position.copy(from.position); b.quaternion.copy(from.quaternion); }
-  const grip = new Grip(me.c, { ground: heightAt, tools }); for (const [b, p, q] of kept) { b.position.copy(p); b.quaternion.copy(q); } me.c.root.updateMatrixWorld(true);
-  bare.play(STAND, { fade: 0 }); bare.update(0.4); const figure = figureOf(bare); bare.dispose();
+  // (and again if somebody else is picked after all while the slides are up, C.recast: each body is measured once, for its hands are wrapped round its update)
+  const tools = new THREE.Group(), grips = new Map(); let grip = null, figure = null; tools.name = 'tools'; scene.add(tools);
+  async function measured(as) {
+    const c = me.c, bare = await makeCrew(lib, as, { far: true }), kept = [];
+    if (grips.has(c)) grip = grips.get(c); else {
+      for (const [k, b] of Object.entries(c.bones)) { const from = bare.bones[k]; if (!b || !from) continue; kept.push([b, b.position.clone(), b.quaternion.clone()]); b.position.copy(from.position); b.quaternion.copy(from.quaternion); }
+      grips.set(c, grip = new Grip(c, { ground: heightAt, tools })); for (const [b, p, q] of kept) { b.position.copy(p); b.quaternion.copy(q); } c.root.updateMatrixWorld(true);
+    }
+    bare.play(STAND, { fade: 0 }); bare.update(0.4); figure = figureOf(bare); bare.dispose();
+  }
+  await measured(recipe);
   // (the tool's own copy of the lab's one material: it takes the lab's light indoors as you do (lit: the lab's own), and not drawn while you look through your own eyes)
   const sheet = solidMaterial(), metal = sheet.clone(); metal.onBeforeCompile = sheet.onBeforeCompile; const shade = makeShade({ root: { traverse: (f) => f({ isMesh: true, material: metal }) } }, lit);
   function hold(id) { if (id && !count(inv, id)) return; S.hand = id; grip.hold(id, (k) => toolMesh(k, metal)); own.dirty(); }
@@ -99,7 +106,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
   // (its left end is always at the same place: clear of the small round map, if that has this corner: map.js `beside`, how far in it starts and how high at the least)
   const stand = () => { const [x, y] = C.map?.beside || [0, 0]; word.group.position.set(-A.W / 2 + 20 + x + wordW / 2, -A.H / 2 + Math.max(WORD_UP, y), 0); tell.group.position.set(0, beam.bar.group.position.y - 98, 0); tell.group.scale.setScalar(Math.min(1, (A.W - 12) / keyW)); };          // (on a phone held upright it is written a little smaller, so that all of it is in the picture)
   const C = {
-    inv, vital, needs, own, beam, grip, tools, ground, hungry, over, A, front, hud, hudCam, S, take, hold, full, room() { if (S.on && !own.open) { heavy = true; own.show(true); } }, waterAt: null, map: null, numbers: true, hush: false, hits: 0, seen: false,
+    inv, vital, needs, own, beam, get grip() { return grip; }, async recast(as) { await measured(as); }, tools, ground, hungry, over, A, front, hud, hudCam, S, take, hold, full, room() { if (S.on && !own.open) { heavy = true; own.show(true); } }, waterAt: null, map: null, numbers: true, hush: false, hits: 0, seen: false,
     fits: (id, n) => fits(inv, id, n, beam.onWay), get hand() { return S.hand; }, get open() { return own.open || !!C.map?.open; }, get slow() { return paceOf(vital); },
     fresh(reach = 1.6) { const w = C.waterAt?.(me.pos.x, me.pos.z, reach); return w && w.fresh ? w : null; },
     drink() { if (!C.fresh()) return 0; const got = needs.drink(rules.fresh); if (got > 0) { C.word('Drink ' + Math.round(vital.drink)); changed(); } return got; },
