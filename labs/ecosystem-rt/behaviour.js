@@ -23,6 +23,7 @@ import { overlap, overlapCircle, OB } from './physics.js?v=36';
 import { SWIM } from './wade.js?v=34';
 import { hipOf, realLen } from './real.js?v=35';
 import * as PH from './physics.js?v=36';
+import { MEAT } from './hunterrules.js?v=1';
 import { clutchOf, massAt , waterFromFood, leafWater, browseWater, drinkRate, PLANT_KCAL } from './costs.js?v=36';
 import { groundOf, GROUND_R } from './breeding.js?v=37';
 import { tell, EV } from './story.js?v=34';
@@ -341,7 +342,7 @@ export function stepAnimals(sim) {
   sim.nextDue = nd;
 }
 // (Mathozoic Island, slice 5: AN ANIMAL SOMEONE FEEDS, tame.js: what it does about people, after its own thinking; a.tm is null for every animal nobody ever fed, and then none of it is asked)
-let folkMind = null, folkAct = null; export function hookFolk(h) { folkMind = h.mind; folkAct = h.act; }
+const OURS = secs(MEAT.shy); let folkMind = null, folkAct = null; export function hookFolk(h) { folkMind = h.mind; folkAct = h.act; }
 // (and ANIMALS THAT MIND PEOPLE, people.js: how a hunter, or a plant eater with young, takes someone; sim.minds is null till a page has said how scary the game is, and then none of it is asked)
 let mindOf = null, mindAct = null; export function hookMinds(h) { mindOf = h.mind; mindAct = h.act; }
 function stepOne(sim, a) {
@@ -435,7 +436,7 @@ function stepLen(sim, a) {
 // (round eleven: a flyer going farther than SOAR_D (15 m) at less than a flat-out pace goes by air, at SOAR of the way from its walk to
 // its top speed, soaring: no harder a metre than walking, and never out of breath (a Pteranodon's wings carried it far for little))
 const SOAR_D = 15, SOAR = 0.5;
-export function speedFor(sim, a, pace) { if (a.soar && pace < FLAT) return Math.max(a.walk * Math.min(1, pace), a.walk + (a.vtop - a.walk) * SOAR) * a.slow; if (pace > 1 + EASY && a.wind <= 0.02) pace = 1 + EASY; return (pace <= 1 ? a.walk * pace : a.walk + ((a.runK !== 1 && pace <= 1 + EASY ? a.vtop / a.runK : a.vtop) - a.walk) * (pace - 1)) * a.slow; }   // (round seventeen: a kind given a faster flat-out run trots as before: the first try made its every trip faster and hungrier)
+export function speedFor(sim, a, pace) { if (a.soar && pace < FLAT) return Math.max(a.walk * Math.min(1, pace), a.walk + (a.vtop - a.walk) * SOAR) * a.slow * a.sl; if (pace > 1 + EASY && a.wind <= 0.02) pace = 1 + EASY; return (pace <= 1 ? a.walk * pace : a.walk + ((a.runK !== 1 && pace <= 1 + EASY ? a.vtop / a.runK : a.vtop) - a.walk) * (pace - 1)) * a.slow * a.sl; }   // (round seventeen: a kind given a faster flat-out run trots as before: the first try made its every trip faster and hungrier)
 
 // ---- its needs rise, its body burns: everything the `dt` seconds since its last step did ----
 function live(sim, a, dt) {
@@ -932,6 +933,8 @@ function think(sim, a) {
       }
       continue;
     }
+    // (Mathozoic Island: two that trust the same people are nothing to each other, neither food nor danger, once they have got used to it: hunters.js)
+    if (a.tm !== null && b.tm !== null && a.tm.tame && b.tm.tame && tick - Math.max(a.tm.since, b.tm.since) > OURS) continue;
     // (round twenty-six, "A pack makes a show at a fed mid hunter": a hunter giving way to a raptor pack's show is no danger to a raptor; a hunter counts the raptors making a show at it)
     // (nor, for an eighth of a day after, one that gave way, unless it is after this raptor: it has been seen off and keeps from them)
     if (T.packShow > 0 && a.k === RAPTOR_K && ((b.why === WHY_GAVE_PACK && b.state === FLEE) || (b.sgWin && tick - b.sgT < SHOW_NO && b.target !== a))) continue;

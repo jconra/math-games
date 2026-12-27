@@ -22,6 +22,7 @@ import { setDownHerd, setDownNear } from './firstherd.js?v=7';
 import { startFence } from './fence.js?v=1';
 import { stepFolk, startFolk } from './tame.js?v=3';
 import { stepMinds } from './people.js?v=2';
+import './hunters.js?v=1';          // (a meat eater won over: so too)
 import './eggs.js?v=1';          // (nests, eggs, babies: it hooks itself into tame.js)
 
 // (the charts' samples: twice a day; the plants regrow five times a day; the scent fades ten times a day: ticks, from the clock)

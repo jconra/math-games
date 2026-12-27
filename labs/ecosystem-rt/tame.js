@@ -33,21 +33,25 @@ const smooth = (x) => { const t = x < 0 ? 0 : x > 1 ? 1 : x; return t * t * (3 -
 const own = (a, n, salt) => { const s = Math.sin(a.id * 12.9898 + n * 78.233 + salt * 37.719) * 43758.5453; return s - Math.floor(s); }, from = ([p, q], a, salt) => p + (q - p) * own(a, a.tm.k++, salt);
 
 // ---- hunger: what a berry is to it, by the simulation's own mouthful rule, and how many it would still eat ----
-export const berryFood = (a) => TAME.berry * DAYX * PLANT_KCAL * 0.9 * a.digest;           // (as shrubs are to it: behaviour.js eatHere)
-export const wantsOf = (a) => Math.max(0, Math.floor((TAME.full - a.energy / a.eMax) * a.eMax / berryFood(a)));
+// (one that eats meat has no berries: a piece of meat, and how many a meal is to it and how many meals till it is yours, are hunters.js's)
+let meat = null; export function hookMeat(h) { meat = h; } const meaty = (a) => meat !== null && a.k !== undefined && meat.meaty(a);
+export const mealOf = (a) => (meaty(a) ? meat.mealOf(a) : TAME.mouthful), goodFor = (a, good) => (meaty(a) ? meat.goods.includes(good) : !meat || !meat.goods.includes(good));
+export const berryFood = (a) => meaty(a) ? meat.foodOf(a) : TAME.berry * DAYX * PLANT_KCAL * 0.9 * a.digest;           // (as shrubs are to it: behaviour.js eatHere)
+export const wantsOf = (a) => Math.max(meaty(a) && !(a.tm !== null && a.tm.tame) ? meat.mealOf(a) : 0, Math.floor((TAME.full - a.energy / a.eMax) * a.eMax / berryFood(a)));          // (a wild hunter eats whenever there is meat)
 export const dayOf = (a) => Math.max(1, Math.round(a.restSec * TPD * TICK / berryFood(a)));   // (berries that would feed it for a day, lying still)
 // how much one feeding moves its trust, by how long it is to take
 export function gainOf(a, m, day) {
   const W = TAME.ways[m.way] || TAME.ways.sitting; if (m.way === 'days') return Math.max(0, 1 / W.days - (m.day === day ? (m.won ?? 1 / W.days) : 0));          // (what is left of today's share)
   return 1 / feedsOf(a, m.way);
 }
-export const feedsOf = (a, way) => { const W = TAME.ways[way] || TAME.ways.sitting; return way === 'size' ? Math.max(1, Math.min(W.most, Math.round(W.feeds * Math.pow(Math.max(0.2, a.m / W.kg), W.power)))) : way === 'days' ? W.days : W.feeds; };
+export const feedsOf = (a, way) => { if (meaty(a)) return meat.mealsOf(a); const W = TAME.ways[way] || TAME.ways.sitting; return way === 'size' ? Math.max(1, Math.min(W.most, Math.round(W.feeds * Math.pow(Math.max(0.2, a.m / W.kg), W.power)))) : way === 'days' ? W.days : W.feeds; };
 
 // ---- who could be offered food just now, and why not ----
 const PRESSED = new Set([FLEE, STALK, CHASE, FIGHT, COURT, GUARD, RIVAL, SHOW, BOUT, CALLING]), AFRAID = new Set([WHY_STAND, WHY_BEHIND, WHY_STAND_WITH, WHY_TO_MOTHER, WHY_BETWEEN]);
 export const pressed = (a) => PRESSED.has(a.state) || (a.state === HERD && AFRAID.has(a.why));
-export function whyNot(a) {
-  const sp = SPECIES[a.k]; if (sp.sea) return 'swims'; if (a.flies) return 'flies'; if (!eatsPlants(sp)) return sp.meat ? 'meat' : 'other';
+// (a hunter: only one that knows you, or any on Friendly, which the run knows: hunters.js)
+export function whyNot(a, sim = null) {
+  const sp = SPECIES[a.k]; if (sp.sea) return 'swims'; if (a.flies) return 'flies'; if (!eatsPlants(sp)) { if (!sp.meat) return 'other'; if (!meaty(a) || !meat.takes(sim, a)) return 'meat'; if (a.tm !== null) { if (a.tm.slp > 0 || a.tm.ph === 'rises') return 'sleeps'; if (a.tm.dz > 0) return 'drowsy'; if (a.tm.ph === 'meets' || a.tm.ph === 'roars') return 'busy'; } }
   if (a.state === FLEE || (a.state === HERD && AFRAID.has(a.why))) return 'afraid'; if (pressed(a)) return 'busy'; if (a.state === REST && !(a.tm !== null && a.tm.on)) return 'asleep'; if (a.inW > 0) return 'water'; if (a.water < TAME.thirst[0]) return 'thirsty';
   return wantsOf(a) < 1 ? 'full' : '';
 }
@@ -56,17 +60,18 @@ export function whyNot(a) {
 const newFolk = () => ({ people: [], foods: new Map(), mine: [], lost: [], way: TAME.way, log: [], n: 0, keepAt: -1e9 });
 const say = (sim, a, what, more) => { const F = sim.folk; F.log.push({ n: ++F.n, tick: sim.tick, id: a.id, what, ...more }); if (F.log.length > 60) F.log.shift(); };
 export function folkOf(sim, a) {
-  if (a.tm === null) { a.tm = { trust: 0, tame: false, way: sim.folk.way, ph: '', at: 0, until: 0, on: false, food: 0, feeds: 0, ate: 0, day: -1, k: 0, stops: 0, sx: 0, sy: 0, lx: a.x, ly: a.y, out: TAME.mouth * a.len, had: 0, rest: -1e9, scared: -1e9, hit: a.hitAt, order: '', ox: 0, oy: 0, or: 0, need: '', free: true, met: false, far: false, v: 0, way0: 0, won: 0, best: Infinity, bestAt: 0, off: -1e9, offX: 0, offY: 0, hurt: false, guard: false, foe: null, ride: false, rh: 0, left: TAME.low.left, egg: undefined, mum: null, led: false }; sim.folk.mine.push(a); }
+  if (a.tm === null) { a.tm = { trust: 0, tame: false, since: -1e9, knows: false, dz: 0, dzAt: 0, slp: 0, way: meaty(a) ? 'size' : sim.folk.way, ph: '', at: 0, until: 0, on: false, food: 0, feeds: 0, ate: 0, day: -1, k: 0, stops: 0, sx: 0, sy: 0, lx: a.x, ly: a.y, out: TAME.mouth * a.len, had: 0, rest: -1e9, scared: -1e9, hit: a.hitAt, order: '', ox: 0, oy: 0, or: 0, need: '', free: true, met: false, far: false, v: 0, way0: 0, won: 0, best: Infinity, bestAt: 0, off: -1e9, offX: 0, offY: 0, hurt: false, guard: false, foe: null, ride: false, rh: 0, left: TAME.low.left, egg: undefined, mum: null, led: false }; sim.folk.mine.push(a); }
   return a.tm;
 }
 export function tellFolk(sim, m) {
   const F = sim.folk || (sim.folk = newFolk());
-  if (m.people) F.people = m.people; if (m.way && TAME.ways[m.way]) { F.way = m.way; for (const a of F.mine) if (!a.tm.tame) a.tm.way = m.way; }
-  if (m.food) { const was = F.foods.get(m.food.id), f = { forId: 0, wx: 0, wy: 0, out: 0, ...was, ...m.food }; f.by = was ? was.by : null; F.foods.set(f.id, f); }
+  if (m.people) F.people = m.people; if (m.way && TAME.ways[m.way]) { F.way = m.way; for (const a of F.mine) if (!a.tm.tame && !meaty(a)) a.tm.way = m.way; }
+  if (m.food) { const was = F.foods.get(m.food.id), f = { forId: 0, wx: 0, wy: 0, out: 0, good: 'berries', ...was, ...m.food }; f.by = was ? was.by : null; F.foods.set(f.id, f); }
   if (m.gone !== undefined) F.foods.delete(m.gone); if (m.eggs && eggs !== null) eggs.tell(sim, m.eggs);
   if (m.order) { const a = sim.animals.find((b) => b.id === m.order.id); if (a && a.tm !== null && a.tm.tame) { const t = a.tm; t.order = m.order.what; t.who = m.order.who ?? null; t.ox = m.order.x ?? a.x; t.oy = m.order.y ?? a.y; t.or = m.order.r || (t.order === 'home' ? TAME.home.r : TAME.stay.r); t.met = false; t.off = -1e9; F.kept = -1; /* (told back at once with what is kept: a game saved right after knows it) */ if (t.on && !t.food) end(sim, a); wake(sim, a); } }
   if (m.ride) { const q = m.ride, a = F.mine.find((b) => b.id === q.id); if (a && a.alive && a.tm.tame) { const t = a.tm; if (q.off) { if (t.ride) { t.ride = false; end(sim, a); F.kept = -1; } } else { t.ride = true; t.sx = q.x; t.sy = q.y; t.rh = q.h; t.v = q.v; } wake(sim, a); } }
-  if (m.own) { const a = sim.animals.find((b) => b.id === m.own); if (a && a.alive && !SPECIES[a.k].meat) { const t = folkOf(sim, a); t.trust = 1; t.tame = true; F.kept = -1; say(sim, a, 'own'); } }          // (for a try page, or an address of a game's: yours at once)
+  if (m.dart && meat !== null) meat.dart(sim, m.dart);
+  if (m.own) { const a = sim.animals.find((b) => b.id === m.own); if (a && a.alive && (!SPECIES[a.k].meat || meaty(a))) { const t = folkOf(sim, a); t.trust = 1; t.tame = true; F.kept = -1; say(sim, a, 'own'); } }          // (for a try page, or an address of a game's: yours at once)
   if (m.bring) { const a = F.mine.find((b) => b.id === m.bring.id), O = sim.world.obstacles, { x, y } = m.bring; if (a && a.alive && a.tm.tame && sim.world.canWalk(x, y, a) && !(O && sim.T.trees > 0 && inObstacle(O, sim.T, x, y, a.h, a.bodyS, a.bodyR, a.m)) && labAt(sim, a, x, y) <= 0) { wake(sim, a); put(sim, a, x, y, a.h); a.route = null; say(sim, a, 'brought'); } }
 }
 // (a body set down at a place: where it is, where it came from and the square it stands on)
@@ -88,7 +93,7 @@ export function stepFolk(sim) {
 }
 // (how far before its middle its mouth is at its food, for food nobody has measured it for)
 export const mouthOf = (a) => (TAME.mouths[SPECIES[a.k].id] ?? TAME.mouth) * a.len;
-const free = (sim, a, f) => whyNot(a) === '' && !(a.tm !== null && a.tm.ride) && (a.tm === null || ((a.tm.food === 0 || !a.tm.on) && a.tm.ph !== 'startled' && sim.tick - a.tm.rest > 0 && sim.tick - a.tm.scared > secs(TAME.scare.again)));
+const free = (sim, a, f) => whyNot(a, sim) === '' && goodFor(a, f.good) && !(a.tm !== null && a.tm.ride) && (a.tm === null || ((a.tm.food === 0 || !a.tm.on) && a.tm.ph !== 'startled' && sim.tick - a.tm.rest > 0 && sim.tick - a.tm.scared > secs(TAME.scare.again)));
 function notices(sim, a, f) { const m = folkOf(sim, a); f.by = a; m.food = f.id; m.out = f.out > 0 ? f.out : mouthOf(a); m.had = 0; m.stops = 0; m.lx = f.x; m.ly = f.y; phase(sim, a, 'look', from(TAME.look, a, 1) * (m.tame ? 0.4 : 1)); wake(sim, a); }
 function phase(sim, a, ph, s = 0) { const m = a.tm; if (m.ph !== ph) { m.ph = ph; m.at = sim.tick; } m.until = s ? sim.tick + Math.max(1, secs(s)) : 0; m.on = ph !== ''; a.route = null; if (ph === 'come' || ph === 'eat' || ph === 'startled') say(sim, a, ph); }
 // (done with it: back to what it would do by itself)
@@ -104,12 +109,13 @@ let PX = 0, PY = 0; const shortOf = (sim, a, p) => { const s = standOf(a); if (p
 const waitsOff = (sim, m, p) => sim.tick < m.off && Math.hypot(p.p[0] - m.offX, p.p[1] - m.offY) < TAME.give.moved;
 const stuckFor = (sim, m, ph, left) => { if (m.ph !== ph || left < m.best - 1) { m.best = left; m.bestAt = sim.tick; } return sim.tick - m.bestAt > secs(TAME.give.after); };
 const mend = (a, k) => { if (a.tm.tame && a.health < 1) a.health = Math.min(1, a.health + k); };
-function move(sim, a, by) { const m = a.tm, was = m.trust; m.trust = Math.max(0, Math.min(1, was + by)); if (m.trust > 0.999) m.trust = 1; if (m.trust >= 1 && !m.tame) { m.tame = true; say(sim, a, 'tame'); } else if (m.trust !== was) say(sim, a, 'trust', { trust: m.trust }); }
+function move(sim, a, by) { const m = a.tm, was = m.trust; m.trust = Math.max(0, Math.min(1, was + by)); if (m.trust > 0.999) m.trust = 1; if (m.trust >= 1 && !m.tame) { m.tame = true; m.since = sim.tick; say(sim, a, 'tame'); } else if (m.trust !== was) say(sim, a, 'trust', { trust: m.trust }); }
 
 // ---- each step of an animal that has been fed, after its own thinking (behaviour.js stepOne): what it does about people, if nothing presses ----
 function mindFolk(sim, a) {
   const F = sim.folk, m = a.tm, tick = sim.tick, T = TAME, was = m.on; if (F === null) return false;
   if (eggs !== null) { const s = eggs.mind(sim, a, m); if (s !== undefined) return s; }          // (a mother at her nest, a baby at your heels: eggs.js)
+  if (meaty(a)) { const s = meat.mind(sim, a, m); if (s !== undefined) return s; }          // (drowsy, asleep, on its way, on guard: hunters.js)
   if (T.fade > 0 && !m.tame && m.trust > 0) m.trust = Math.max(0, m.trust - T.fade * (tick - a.last) / TPD);
   const near = nearest(F, a.x, a.y); if (m.tame) cared(sim, a, m);
   // (ridden: it goes where its rider has it go, and nothing else has it)
@@ -166,7 +172,7 @@ function feeding(sim, a, m, f, near) {
     let ang = Math.atan2(a.y - f.y, a.x - f.x); if (f.wx || f.wy) { const w = Math.atan2(f.wy, f.wx), off = wrap(ang - w), most = m.ph === 'eat' || m.ph === 'chew' || m.ph === 'ask' ? 1.3 : 0.7; ang = w + Math.max(-most, Math.min(most, off)); }
     const turn = m.ph === 'eat' || m.ph === 'chew' || m.ph === 'ask' ? 0 : sideOf(sim, a, m, f, ang); if (turn === null) { m.rest = tick + secs(30); say(sim, a, 'no way'); end(sim, a); return; } ang += turn; m.sx = f.x + Math.cos(ang) * m.out; m.sy = f.y + Math.sin(ang) * m.out;
     // (people too near to food that lies there: it stands and waits for them to step back)
-    if (f.kind !== 'hand' && m.ph !== 'chew') { const p = nearest(sim.folk, f.x, f.y), room = apartOf(m, f); if (p && p.d < room * (m.ph === 'eat' ? 0.5 : 1)) { if (m.ph !== 'waits') phase(sim, a, 'waits'); m.lx = p.p[0]; m.ly = p.p[1]; return; } if (m.ph === 'waits') phase(sim, a, 'stop', from(T.stop, a, 2)); }
+    if (f.kind !== 'hand' && m.ph !== 'chew') { const p = nearest(sim.folk, f.x, f.y), room = meaty(a) && f.kind !== 'trough' ? meat.apart : apartOf(m, f); if (p && p.d < room * (m.ph === 'eat' ? 0.5 : 1)) { if (m.ph !== 'waits') phase(sim, a, 'waits'); m.lx = p.p[0]; m.ly = p.p[1]; return; } if (m.ph === 'waits') phase(sim, a, 'stop', from(T.stop, a, 2)); }
   }
   const gap = Math.hypot(m.sx - a.x, m.sy - a.y), turned = Math.abs(wrap(Math.atan2(m.ly - a.y, m.lx - a.x) - a.h));
   // (near enough to eat: its mouth reaches the food. A little too near is near enough: it draws its head in, and does not turn round to back away)
@@ -183,13 +189,13 @@ function feeding(sim, a, m, f, near) {
     }
     case 'eat': {
       if (!f || !(f.n > 0)) { phase(sim, a, 'ask', from(T.ask, a, 5)); break; } if (gap > 1.6 && !ready) { phase(sim, a, 'come'); break; } if (!due) break;
-      const n = Math.min(T.mouthful, f.n, wantsOf(a)); if (n < 1) { say(sim, a, 'full'); m.rest = tick + secs(60); end(sim, a); break; }
-      f.n -= n; gain(sim, a, n * berryFood(a), 0); m.ate += n; m.feeds++; m.had++; const day = Math.floor(tick / TPD), part = Math.min(1, n / T.mouthful), won = m.tame ? 0 : m.way === 'days' ? Math.min(gainOf(a, m, day), part / T.ways.days.days) : gainOf(a, m, day) * part; if (m.day !== day) m.won = 0; m.won += won; mend(a, T.mend.handful * part); say(sim, a, 'ate', { berries: n, food: f.id, left: f.n }); if (won > 0) move(sim, a, won); m.day = day; phase(sim, a, 'chew', from(T.chew, a, 6)); break;
+      const full = mealOf(a), n = Math.min(full, f.n, wantsOf(a)); if (n < 1) { say(sim, a, 'full'); m.rest = tick + secs(60); end(sim, a); break; }
+      f.n -= n; gain(sim, a, n * berryFood(a), 0); m.ate += n; m.feeds++; m.had++; const day = Math.floor(tick / TPD), part = Math.min(1, n / full), won = m.tame ? 0 : m.way === 'days' ? Math.min(gainOf(a, m, day), part / T.ways.days.days) : gainOf(a, m, day) * part; if (m.day !== day) m.won = 0; m.won += won; mend(a, T.mend.handful * part); say(sim, a, 'ate', { berries: n, food: f.id, left: f.n, good: f.good }); if (meaty(a)) meat.ate(sim, a, m); if (won > 0) move(sim, a, won); m.day = day; phase(sim, a, 'chew', from(T.chew, a, 6)); break;
     }
     case 'chew': if (!due) break;
       if (f && f.kind === 'trough' && m.had >= T.visit) { m.rest = tick + secs(from(T.again, a, 7)); end(sim, a); break; }
       if (wantsOf(a) < 1) { say(sim, a, 'full'); m.rest = tick + secs(60); end(sim, a); break; }
-      if (f && f.n > 0) phase(sim, a, stays ? 'eat' : 'come', stays ? T.eat : 0); else phase(sim, a, 'ask', f ? from(T.ask, a, 8) : 3); break;
+      if (f && f.n > 0) phase(sim, a, stays ? 'eat' : 'come', stays ? T.eat : 0); else phase(sim, a, 'ask', f || (meaty(a) && m.feeds > 1) ? from(T.ask, a, 8) : 3); break;
     case 'ask': if (f && f.n > 0 && !(by && over >= T.close * a.len)) { phase(sim, a, stays ? 'eat' : 'come', stays ? T.eat : 0); break; } if (near && !f) { m.lx = near.p[0]; m.ly = near.p[1]; } if (due && !(f && f.keep && tick - m.at < secs(T.patient))) { m.rest = tick + secs(4); end(sim, a); } break;          // (keep: the hand is still held out, empty for the moment)
     case 'startled': if (m.far ? due : gap < 1.5 || due) { m.rest = tick + secs(2); if (m.until && !m.far) { m.far = true; m.sx = a.x; m.sy = a.y; m.until = tick + secs(4); } else { m.far = false; end(sim, a); } } break;
   }
@@ -228,7 +234,7 @@ export function paceFor(sim, a, v) { const w = sim.world, sl = w.slopeAt(a.x, a.
 export function round(sim, a, x, y, dt) { const dh = wrap(Math.atan2(y - a.y, x - a.x) - a.h), t = a.turn * 1.5 * dt; if (Math.abs(dh) > 0.03) turnTo(sim, a, wrap(a.h + Math.max(-t, Math.min(t, dh)))); }
 export function creep(sim, a, x, y, pace, dt) { const dx = x - a.x, dy = y - a.y, d = Math.hypot(dx, dy); if (d < 0.12) { stop(a); return d; } if (d > 3) return goTo(sim, a, x, y, pace, dt); a.route = null; a.soar = false; steer(sim, a, Math.atan2(dy, dx), Math.min(pace, Math.max(0.4, d / 1.6)), d, dt); return d; }
 function actFolk(sim, a, dt) {
-  const m = a.tm, T = TAME; if (eggs !== null && eggs.act(sim, a, m, dt)) return;          // (eggs.js)
+  const m = a.tm, T = TAME; if (eggs !== null && eggs.act(sim, a, m, dt)) return; if (meat !== null && meat.act(sim, a, m, dt)) return;          // (eggs.js, hunters.js)
   switch (m.ph) {
     case 'ride': { const w = sim.world; a.x = m.sx; a.y = m.sy; a.h = m.rh; a.cell = w.cellAt(a.x, a.y); a.bank = w.bank[a.cell]; break; }
     case 'come': if (Math.hypot(m.sx - a.x, m.sy - a.y) < 0.16 || (Math.hypot(m.lx - a.x, m.ly - a.y) < m.out && Math.hypot(m.sx - a.x, m.sy - a.y) < TAME.close * a.len)) { stop(a); round(sim, a, m.lx, m.ly, dt); } else creep(sim, a, m.sx, m.sy, paceFor(sim, a, a.walk * (T.pace[0] + (T.pace[1] - T.pace[0]) * m.trust)), dt); break;
@@ -245,9 +251,9 @@ let eggs = null; export function hookEggs(h) { eggs = h; } export { phase, end, 
 // ---- what is told back ----
 const R3 = (x) => Math.round(x * 1000) / 1000;
 export function folkNow(sim) {
-  const F = sim.folk, w = sim.world.width / 2, ROUND = 26, mine = F.mine.filter((a) => a.alive).map((a) => { const m = a.tm; return { id: a.id, k: a.k, form: a.form, trust: R3(m.trust), tame: m.tame, way: m.way, ph: m.ph, at: m.at, until: m.until, food: m.food, order: m.order, need: m.need, feeds: m.feeds, ate: m.ate, free: m.free, hurt: m.hurt, guard: m.guard, lx: m.lx - w, lz: m.ly - w, hunger: R3(1 - a.energy / a.eMax), water: R3(a.water), health: R3(a.health), grow: R3(a.grow), egg: m.egg, meal: m.egg && eggs !== null ? eggs.meal(a) : undefined, mum: m.mum ? m.mum.id : undefined, stuck: m.on && m.free && a.noWayT > sim.tick - secs(12), walk: R3(a.walk), top: R3(a.vtop), turn: R3(a.turn) }; });
-  const round = []; for (const a of sim.animals) { if (!a.alive || SPECIES[a.k].sea) continue; const p = nearest(F, a.x, a.y); if (!p || p.d > ROUND + a.len / 2) continue; round.push({ id: a.id, k: a.k, off: R3(p.d), why: whyNot(a), wants: SPECIES[a.k].meat ? 0 : wantsOf(a), day: dayOf(a), kg: Math.round(a.m), feeds: feedsOf(a, a.tm ? a.tm.way : F.way) }); }
-  const out = { mine, round, foods: [...F.foods.values()].map((f) => ({ id: f.id, kind: f.kind, n: f.n, by: f.by ? f.by.id : 0 })), log: F.log.slice(-20), way: F.way, lost: F.lost.slice(-10), ...(eggs !== null ? eggs.told(sim) : null) };
+  const F = sim.folk, w = sim.world.width / 2, ROUND = 26, mine = F.mine.filter((a) => a.alive).map((a) => { const m = a.tm; return { id: a.id, k: a.k, form: a.form, trust: R3(m.trust), tame: m.tame, way: m.way, ph: m.ph, at: m.at, until: m.until, food: m.food, order: m.order, need: m.need, feeds: m.feeds, ate: m.ate, free: m.free, hurt: m.hurt, guard: m.guard, lx: m.lx - w, lz: m.ly - w, hunger: R3(1 - a.energy / a.eMax), water: R3(a.water), health: R3(a.health), grow: R3(a.grow), egg: m.egg, meal: m.egg && eggs !== null ? eggs.meal(a) : undefined, mum: m.mum ? m.mum.id : undefined, stuck: m.on && m.free && a.noWayT > sim.tick - secs(12), walk: R3(a.walk), top: R3(a.vtop), turn: R3(a.turn), ...(meaty(a) ? meat.now(a, m) : null) }; });
+  const round = []; for (const a of sim.animals) { if (!a.alive || SPECIES[a.k].sea) continue; const p = nearest(F, a.x, a.y); if (!p || p.d > ROUND + a.len / 2) continue; round.push({ id: a.id, k: a.k, off: R3(p.d), why: whyNot(a, sim), wants: SPECIES[a.k].meat && !meaty(a) ? 0 : wantsOf(a), ...(meaty(a) ? { eats: 'meat', meal: mealOf(a) } : null), day: dayOf(a), kg: Math.round(a.m), feeds: feedsOf(a, a.tm ? a.tm.way : F.way) }); }
+  const out = { mine, round, foods: [...F.foods.values()].map((f) => ({ id: f.id, kind: f.kind, good: f.good, n: f.n, by: f.by ? f.by.id : 0 })), log: F.log.slice(-20), way: F.way, lost: F.lost.slice(-10), ...(eggs !== null ? eggs.told(sim) : null) };
   if (!sim.tameAt && (sim.tick - F.keepAt >= secs(5) || F.kept !== F.n)) { F.keepAt = sim.tick; F.kept = F.n; out.keep = keepFolk(sim); } return out;
 }
 // what is kept of the animals that know you, for a saved game: who each is (its number, kind, sex, genes: every run begins with the same animals, so the same one is there again), where, how it is

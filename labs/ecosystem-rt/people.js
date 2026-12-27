@@ -22,6 +22,7 @@ import { CALL_GROUND, CALL_WARNING } from './runlog.js?v=37';
 import { paceFor, creep, round } from './tame.js?v=3';
 import { makeGround, SPAN } from './labground.js?v=1';
 import { MIND, WORD, lifeOf } from './mindrules.js?v=1';
+import { MEAT } from './hunterrules.js?v=1';
 export { MIND, WORD, lifeOf };
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), dist = (a, x, y) => Math.hypot(a.x - x, a.y - y);
@@ -55,7 +56,7 @@ const go = (q, x, y, v) => { q.sx = x; q.sy = y; q.v = v; }, look = (q, x, y) =>
 
 // ---- every tick there is a setting, before the animals step: whoever is near someone, or at the fence, is not asleep to it for the length of a step ----
 export function stepMinds(sim) {
-  const M = sim.minds; for (let i = M.mine.length - 1; i >= 0; i--) { const a = M.mine[i]; if (!a.alive) { M.mine.splice(i, 1); continue; } if (a.next > sim.tick + 1) wake(sim, a); }
+  const M = sim.minds; for (let i = M.mine.length - 1; i >= 0; i--) { const a = M.mine[i]; if (!a.alive) { M.mine.splice(i, 1); continue; } if (a.tm !== null && a.tm.on) { done(sim, a); continue; } /* (food held out to it, or a dart in it: it has nobody else in mind now) */ if (a.next > sim.tick + 1) wake(sim, a); }
   if (M.scare === null || sim.tick % 4) return; for (const p of M.people) if (p) for (const a of sim.animals) { const h = HUNT[a.k]; if (a.mi !== null || a.next <= sim.tick + 1 || (h === null && !PLANT[a.k])) continue; const d = dist(a, p[0], p[1]); if (d < (h ? (a.state === REST ? h.room : h.see) : 14) + a.len / 2) wake(sim, a); }
 }
 
@@ -72,11 +73,11 @@ function groundOf(sim, a) {
 const canGet = (sim, a, x, y) => { const w = sim.world, G = groundOf(sim, a); if (G !== null && (G.inside(x, y) || G.inside(a.x, a.y))) { const g = G.of(x, y); return g !== 0 && g === G.of(a.x, a.y); } if (w.fence === null || w.fence.size === 0) return true; return w.stretchAt(x, y, a.m) === w.stretchAt(a.x, a.y, a.m); };
 const prey = (sim, a, h, far = 1) => { const M = sim.minds; if (M.down || !h.spring) return null; const b = nearest(M, a.x, a.y, (p) => !safe(M, p) && canGet(sim, a, p[0], p[1])); return b && b.d < h.see * far + a.len / 2 ? b : null; };
 // (does this one hunt people, just now: THE ONE LINE that a hunt begins by. By the setting, the hour, how hungry it is, and its own number for the day)
-export function wants(sim, a) { const H = MIND.hunts[sim.minds.scare], k = H && H[SPECIES[a.k].id]; if (!k || a.grow < GROWN || a.health < 0.5) return false; const n = night(sim); return own(a, Math.floor(sim.tick / TPD) * 2 + (n ? 1 : 0), 11) < (n ? k.night : k.day) && (n || a.energy < MIND.hungry * a.eMax); }
+export function wants(sim, a) { const H = MIND.hunts[sim.minds.scare], k = H && H[SPECIES[a.k].id]; if (!k || a.grow < GROWN || a.health < 0.5 || (a.tm !== null && (a.tm.trust > 0 || a.tm.knows || a.tm.tame || a.tm.dz > 0))) return false; /* (nor one that knows people, or is drowsy: hunters.js) */ const n = night(sim); return own(a, Math.floor(sim.tick / TPD) * 2 + (n ? 1 : 0), 11) < (n ? k.night : k.day) && (n || a.energy < MIND.hungry * a.eMax); }
 // (something it minds at that place: the thing itself, or null)
 const minded = (sim, a, x, y, more = 0) => { for (const t of sim.minds.things.values()) if (Math.hypot(t.x - x, t.y - y) < t.r + more && ((t.force ?? 1) >= 1 || own(a, Math.floor(sim.tick / secs(20)), 13) < t.force)) return t; return null; };
 // (a tame one, big enough, near enough: it faces them, and they give way)
-const faced = (sim, a) => { const F = sim.folk, G = MIND.guard; if (F === null) return null; for (const b of F.mine) if (b.alive && b.tm.tame && !b.tm.hurt && b.grow >= 1 && b.m > a.m * G.times && dist(b, a.x, a.y) < G.near + (a.len + b.len) / 2) return b; return null; };
+const faced = (sim, a) => { const F = sim.folk, G = MIND.guard; if (F === null) return null; for (const b of F.mine) if (b.alive && b.tm.tame && !b.tm.hurt && b.grow >= 1 && b.m > a.m * (SPECIES[b.k].meat ? 1 : G.times) && dist(b, a.x, a.y) < (SPECIES[b.k].meat ? MEAT.near : G.near) + (a.len + b.len) / 2) return b; return null; };
 function call(sim, a, why) { sim.calls.push({ x: a.x, y: a.y, k: a.k, lin: a.lin, why, r: sim.T.callReach * Math.pow(Math.max(0.05, a.m) / 1000, 0.3), tick: sim.tick, id: a.id }); sim.callN++; if (sim.calls.length > 300) sim.calls.splice(0, sim.calls.length - 200); }          // (heard by people: no other animal goes by it)
 
 // ---- each step of an animal, after its own thinking (behaviour.js stepOne): does it mind someone, and what does it do about it ----
@@ -92,7 +93,7 @@ function mindPeople(sim, a) {
 }
 // a hunter that sees someone
 function notices(sim, a, h) {
-  const M = sim.minds; if (a.grow < 0.6 || (a.tm !== null && (a.tm.tame || a.tm.on))) return false; const b = nearest(M, a.x, a.y); if (!b || b.d > h.see + a.len / 2) return false; const near = b.d < h.room + a.len / 2;
+  const M = sim.minds; if (a.grow < 0.6 || (a.tm !== null && (a.tm.tame || a.tm.on || a.tm.trust > 0 || a.tm.knows || a.tm.dz > 0))) return false; const b = nearest(M, a.x, a.y); if (!b || b.d > h.see + a.len / 2) return false; const near = b.d < h.room + a.len / 2;
   if (a.state === REST && !near) return false; if ((BUSY.has(a.state) || a.state === FLEE) && b.d > h.room * 0.6 + a.len / 2) return false;
   const p = h.spring && wants(sim, a) ? prey(sim, a, h) : null; if (!p && !near && M.scare === 'friendly') return false; const q = begin(sim, a, 'watch', from(p ? MIND.stalk.look : MIND.calm.look, a, 1)); q.who = (p || b).i; q.hunts = !!p; look(q, (p || b).p[0], (p || b).p[1]); say(sim, a, p ? 'sees' : 'watch', { who: q.who }); return true;
 }
@@ -249,14 +250,18 @@ function stepOff(sim, a, q, h, far) { sim.minds.testAt = sim.tick; const x = a.x
 // ---- A BLOW TO ONE OF THEM, and one frightened off ----
 // (it flinches; a light one runs, and one that has had enough; under a third of its strength it limps, and goes for good. At none it falls, and lies as the wild ones do)
 function struck(sim, a, m) {
-  if (a.tm !== null && a.tm.tame) return; const life = lifeOf(a.m), was = a.health; a.health -= Math.max(0, m.harm) / life; a.hitAt = sim.tick; a.hitBy = null; say(sim, a, 'struck', { left: Math.max(0, a.health), harm: m.harm });
+  if (a.tm !== null && a.tm.tame) return; if (a.tm === null || !a.tm.slp) lets(a); const life = lifeOf(a.m), was = a.health; a.health -= Math.max(0, m.harm) / life; a.hitAt = sim.tick; a.hitBy = null; say(sim, a, 'struck', { left: Math.max(0, a.health), harm: m.harm });
   if (a.health <= 0) { const q = a.mi || begin(sim, a, 'flinch'); q.felled = true; if (q.siege) { q.siege = false; } die(sim, a, CAUGHT); if (!a.alive) say(sim, a, 'falls', { x: a.x, y: a.y, kg: a.m }); return; }
   if (sim.hurtLog !== undefined) sim.hurtLog.push(a.x, a.y, a.k, a.m, a.id); if (a.health < MIND.limps) { a.leg = Math.max(a.leg, 8); } wake(sim, a);
   const runs = a.health < MIND.flees || (was > a.health && a.m < 400) || m.harm / life > MIND.light * 2, q = a.mi || begin(sim, a, 'flinch', 0.8);
   if (m.push && a.m < 400) { const d = dist(a, m.x, m.y) || 1, k = Math.min(1.2, m.push), x = a.x + (a.x - m.x) / d * k, y = a.y + (a.y - m.y) / d * k; if (sim.world.canWalk(x, y, a) && !(sim.world.fence !== null && sim.world.fence.crosses(a.x, a.y, x, y))) { a.x = x; a.y = y; } }
   if (runs) { q.v = 0; look(q, m.x, m.y); q.far = 60; q.fast = a.health < MIND.limps ? HUNT[a.k]?.slow || 1.2 : HUNT[a.k]?.dash || 4; q.fled = true; q.offSecs = MIND.off.secs; if (q.siege && a.health < MIND.limps) q.bold = false; phase(sim, a, 'flinch', 0.8); } else if (q.ph === 'flinch') { look(q, m.x, m.y); q.hunts = false; phase(sim, a, 'watch', 3); }
 }
-function frighten(sim, a, m) { if (a.tm !== null && a.tm.tame) return; const q = a.mi || begin(sim, a, 'flinch', 0.5); q.v = 0; look(q, m.x, m.y); q.far = MIND.off.far; q.offSecs = m.secs || MIND.off.secs; q.fast = HUNT[a.k]?.dash || 4; q.fled = true; q.shy = sim.tick + secs(q.offSecs); say(sim, a, 'off', { why: m.why || '' }); phase(sim, a, 'flinch', 0.5); }
+const lets = (a) => { const m = a.tm; if (m === null) return true; if (m.tame || m.slp > 0) return false; if (m.dz > 0) { m.on = false; m.ph = ''; } return true; };          // (a drowsy one can still be frightened off; one asleep hears nothing)
+function frighten(sim, a, m) { if (!lets(a)) return; const q = a.mi || begin(sim, a, 'flinch', 0.5); q.v = 0; look(q, m.x, m.y); q.far = MIND.off.far; q.offSecs = m.secs || MIND.off.secs; q.fast = HUNT[a.k]?.dash || 4; q.fled = true; q.shy = sim.tick + secs(q.offSecs); say(sim, a, 'off', { why: m.why || '' }); phase(sim, a, 'flinch', 0.5); }
+
+// (nothing in mind any more, and nobody minded for so long)
+export function dropMind(sim, a, again = 0) { if (a.mi !== null) done(sim, a, again); else a.miT = sim.tick + secs(again); } export { frighten, call };
 
 // ---- and the step itself ----
 // (near the lab it goes by the fine ground: straight there when the way is open, else from corner to corner; far off as every animal goes)
