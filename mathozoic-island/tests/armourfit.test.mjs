@@ -31,3 +31,10 @@ test('a lab coat is tucked up under the kilt: nothing of its skirt is left below
     let moved = 0, feet = 0; for (let i = 0; i < a.count; i++) { const dy = b.getY(i) - a.getY(i); if (dy > 0.06) { moved++; assert.ok(b.getY(i) > 0, who + ': a point only came up to ' + b.getY(i)); } if (a.getY(i) < -0.4 && Math.abs(dy) > 1e-6) feet++; }
     assert.equal(feet, 0, who + ': the trousers moved'); assert.ok(coat ? moved > 60 : moved === 0, who + ': ' + moved + ' points tucked up'); D.wear([]); assert.equal(o.geometry.attributes.position, a); }
 });
+test('your own arms: cut once and not again as a piece goes on or off, their sleeves drawn in under the bracers alone, the bracers on them and off them', { skip }, async () => {
+  const { A, F } = await body(), K = await ask('pi-nebula/kit/crew.js'), R = await ask('mathozoic-island/src/cast.js'), { makeArms } = await ask('mathozoic-island/src/arms.js'), lib = await K.loadCrew(), c = await K.makeCrew(lib, R.recipeOf('sam')); c.play('Stand_Listen', { fade: 0 }); c.update(0); c.root.updateMatrixWorld(true);
+  const suit = [].concat(c.meshes.suit)[0], bare = suit.geometry, arms = makeArms(c), D = F.dressing(c, A); arms.make(); const meshes = arms.list.map((e) => e.q), cut = meshes.map((q) => q.geometry.index), sleeve = arms.list.find((e) => e.of === suit).q, put = (L) => { D.wear(L); const g = suit.geometry; D.sleeves(() => arms.again()); assert.equal(suit.geometry, g, 'the clothes were not put back'); };
+  put(['chest', 'kilt']); assert.equal(sleeve.geometry.attributes.position, bare.attributes.position, 'the chest plate reaches into the sleeve'); assert.equal(arms.list.length, meshes.length);
+  put(['helmet', 'chest', 'bracers', 'kilt']); assert.notEqual(sleeve.geometry.attributes.position, bare.attributes.position); assert.ok(arms.list.length > meshes.length, 'no bracers on them'); assert.ok(meshes.every((q, i) => q.parent && q.geometry.index === cut[i]), 'cut again');
+  put([]); assert.equal(sleeve.geometry.attributes.position, bare.attributes.position); assert.deepEqual(arms.list.map((e) => e.q), meshes);
+});
