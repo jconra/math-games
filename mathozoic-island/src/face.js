@@ -3,7 +3,7 @@
 //   const F = await makeFace({ lib, id: 's1' })    F.group; F.show(on), F.place(feet, heading, cut) (cut: how high over the feet the light begins), F.step(dt, { look, speak }): look: a point of the world
 import * as THREE from 'three';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
-import { HU, LIGHT } from '../../labs/holo-ui/holo.js?v=9';
+import { HU, LIGHT } from '../../labs/holo-ui/holo.js?v=10';
 import { recipeOf } from './cast.js?v=7';
 import { stander } from './people.js?v=16';
 

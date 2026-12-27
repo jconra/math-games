@@ -3,11 +3,11 @@
 //   const H = makeSheet({ camera, name })      H.show(cells | null)      cells: [{ id, word, draws: 'come' | 'wait' | 'gather' | 'build' | 'watch' | 'back' | null, item: a thing's id | null, dull: '' | why not }]
 //   H.update(dt, { W, H, at: over their head (the world's), touch, tall })      H.hit(x, y) -> a cell's id or null      H.over(x, y) -> true on the sheet at all      H.hot(id)      H.draw(renderer)      H.open
 import * as THREE from 'three';
-import { Panel } from '../../labs/holo-ui/holo.js?v=9';
+import { Panel } from '../../labs/holo-ui/holo.js?v=10';
 import { drawFrame, drawButton, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
-import { sheetAt } from './jobrules.js?v=6';
-import './goodslook.js?v=11';
+import { sheetAt } from './jobrules.js?v=7';
+import './goodslook.js?v=12';
 
 const CELL = 92, HIGH = 90, GAP = 6, SIDE = 14, FOOT = 12, TAU = Math.PI * 2;
 // the figures, each in a square of 48 round its middle (0, 0), y down: strokes of light

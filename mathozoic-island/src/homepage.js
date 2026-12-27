@@ -4,7 +4,7 @@
 //       S: { page: 'main' | 'pick' | 'way' | 'letters' | 'names', step, have, job, ready, sent, days, wayOpen, name, typed, letters }
 //   const D = makeDesk({ tall, touch, low })    low: null, or on a phone on its side { w, h, k } (labs/holo-ui/low.js lowOf) and { W, H: the screen, at, up, s: where the middle of the screen is, which way is up, metres to one of its points }:
 //       the desk's page is as wide as that screen lets it, in the middle of it, and at its top while a keyboard is up      D.page, D.sheet: holo.js Panels     D.show(content), D.slide(slide, { nr, of, old, words, picture })
-import { Panel } from '../../labs/holo-ui/holo.js?v=9';
+import { Panel } from '../../labs/holo-ui/holo.js?v=10';
 import { drawFrame, drawButton, outline, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
 import { LOOKS, SHEET } from './slidepaint.js?v=8';

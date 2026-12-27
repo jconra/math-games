@@ -3,8 +3,8 @@
 //       -> a question; `come`: so many of them come only now, `go`: so many swim off as it is asked (the water shows it: fish.js)
 //   grade: the school guide's scale (0 kindergarten, 10 first grade ... 50 fifth)
 // TRUE OF THE GAME: a fish is 2½ lb and feeds you 25, ten for each pound (GOODS.fish); 3 ft out and 4 ft down from your hand is where the spear goes in; a longer reach only where the water is as deep as that
-import { step } from './homesum.js?v=8';
-import { GOODS } from './rules_things.js?v=7';
+import { step } from './homesum.js?v=9';
+import { GOODS } from './rules_things.js?v=8';
 
 export const LB = GOODS.fish.lb, FEEDS = GOODS.fish.gives, HALF = '2½';
 // (feet out and down from the hand, the reach, and how deep the water must be there, metres)

@@ -2,7 +2,7 @@
 // ground and the lab count, what stands there does not), then leg by leg as going.js does it, round trunks and through gates. A place near by is a plain way. The same calls and the same states as
 // makeGoing's. Plain numbers, no page (tests/trek.test.mjs).
 //   const G = makeTrek({ ...what makeGoing takes })      G.to([x, z], { near })      G.step(dt, [x, z], { v, turning }) -> { to, v, face }      G.stop()      G.state, G.goal; G.legs: the places it goes by, or null
-import { makeGoing, makeLook, GO } from './going.js?v=1';
+import { makeGoing, makeLook, GO } from './going.js?v=2';
 
 // from: metres off from which it is looked at roughly first; cell: metres between two places of that look, reach: how far it looks, most: places looked at before it is given up, a: how many of them in one picture, greedy: how much rather toward it than about;
 // by: this near a leg's end the next one begins (and its own way ends so near it: at); on: so many seconds they walk on as they went while the next is looked for; tries: so often a leg that cannot be walked is gone round, `round` metres off

@@ -10,15 +10,15 @@
 // EVERYTHING THAT STANDS is joined by itself: a building whose row in rules_things.js BUILDINGS has `uses` is on the board from the moment it is built, by its own id (ask G.of.power?.on(b.id)); one with
 // `makes` counts for what crank.js, wheels.js or panels.js says it makes just now, however far from the lab it stands, seen or not.
 import * as THREE from 'three';
-import { BUILDINGS, LAB } from './rules_things.js?v=7';
+import { BUILDINGS, LAB } from './rules_things.js?v=8';
 import { POWER } from './rules_power.js?v=1';
 import { POWERED } from './quality.js?v=18';
-import { makeBudget, shortOf } from './powersum.js?v=4';
-import { makeBoard } from './powerboard.js?v=9';
-import { makeCrank } from './crank.js?v=9';
-import { makeWheels } from './wheels.js?v=9';
-import { makePanels } from './panels.js?v=9';
-import { makeSpill } from './spill.js?v=4';
+import { makeBudget, shortOf } from './powersum.js?v=5';
+import { makeBoard } from './powerboard.js?v=10';
+import { makeCrank } from './crank.js?v=10';
+import { makeWheels } from './wheels.js?v=10';
+import { makePanels } from './panels.js?v=10';
+import { makeSpill } from './spill.js?v=5';
 
 // (the lab's own that are on the board from the first: the rest come when somebody asks for them, or once the one before has been on)
 const FIRST = ['lamps', 'fabricator', 'message'], SETTLES = 2.5, PANEL = [1.9, 1.5, 7.6];          // SETTLES: seconds after it is opened in which nothing is seen or heard to change (a saved game finds itself); PANEL: the switch box on the control room's wall (plan)

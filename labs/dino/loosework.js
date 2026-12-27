@@ -8,8 +8,8 @@
 // Its shaders read the picture of corners by number (gl_VertexID, texelFetch): WebGL2, as three.js 0.158 asks for by itself.
 import * as THREE from 'three';
 import { wetThing } from './wet.js?v=2';
-import { shapesOf, poseOf, shapeOf } from './looseshape.js?v=4';
-import { KINDS3, laysOut } from './loose.js?v=4';
+import { shapesOf, poseOf, shapeOf } from './looseshape.js?v=5';
+import { KINDS3, laysOut } from './loose.js?v=5';
 import { looseKind, numberOf } from './gather.js?v=5';
 import { colours, SHADE_GLSL } from '../erosion/rocklook.js?v=1';
 import { noiseOf } from './land.js?v=7';

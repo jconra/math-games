@@ -114,7 +114,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const how = () => ({ tier: tier0, clear: person, form: D.plants.value, lawn: D.grass.value, bark: D.bark.value, ground: D.ground.value, more: D.undergrowth.value, seen: D.reach.value });
   let asides = away && { jungle: away.ask('jungle', { how: { step: (GROUND_STEPS[D.ground.value] || GROUND_STEPS.normal)[0][1], more: D.undergrowth.value, gather, loose: !!loose } }), library: libraryAway(away, how()), ground: groundAway(away) };
   const filesComing = gentle ? modelFiles(allModelNames(), new URL('./models/', import.meta.url).href) : null;          // (the animals' models: 37 MB, asked for now, made when their turn comes)
-  const L0 = inClearing(await loadLand(LAND), clearing), L = ore ? withSites(L0) : L0, Lying = loose ? await import('./lying.js?v=4') : null; if (gentle) await nextFrame();          // (Lying: slice 4, what lies loose on the ground; not asked for, not even loaded)
+  const L0 = inClearing(await loadLand(LAND), clearing), L = ore ? withSites(L0) : L0, Lying = loose ? await import('./lying.js?v=5') : null; if (gentle) await nextFrame();          // (Lying: slice 4, what lies loose on the ground; not asked for, not even loaded)
   const ground = groundAt(L);
   // (the long pieces that cannot be cut any smaller come first, before this function gives the island back: the plant library painting its
   // leaves and bark, each kind grown once and its far picture taken)

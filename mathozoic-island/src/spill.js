@@ -2,7 +2,7 @@
 // ground, that adds a little warm light to it; nothing by day. It comes on with each room's own lamps (labs/wormhole/lab.js awake), flicker and all.
 //   const L = makeSpill({ lab, isle, at: { x, z, r }, building })      L.step(dt)
 import * as THREE from 'three';
-import { dark, sunOf } from './powersum.js?v=4';
+import { dark, sunOf } from './powersum.js?v=5';
 export const SPILL = { from: 0.15, reach: 9, k: 0.3, colour: [1.0, 0.86, 0.62] };          // (metres out from the edge where it starts and ends; how strong at the edge)
 export function makeSpill({ scene, isle, at, building }) {
   const N = 72, M = 7, P = new Float32Array((N + 1) * (M + 1) * 3), K = new Float32Array((N + 1) * (M + 1)), I = [], fall = Array.from({ length: M + 1 }, (_, j) => (1 - j / M) ** 1.8 * (j ? 1 : 0.85)); let lit = -1, t = 0; const V = new THREE.Vector3(), own = new Float32Array(N + 1);

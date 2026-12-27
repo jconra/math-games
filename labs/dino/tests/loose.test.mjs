@@ -3,8 +3,8 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
 import { plantJungle, drawnHeight, KINDS } from '../jungle.js?v=10';
 import { inClearing, LANDING } from '../clearing.js?v=2';
-import { makeLoose, laysOut, onBar, thicker, THICK, SIZE, WADE, KINDS3, SHAPES } from '../loose.js?v=4';
-import { shapesOf, poseOf, shapeOf, turned } from '../looseshape.js?v=4';
+import { makeLoose, laysOut, onBar, thicker, THICK, SIZE, WADE, KINDS3, SHAPES } from '../loose.js?v=5';
+import { shapesOf, poseOf, shapeOf, turned } from '../looseshape.js?v=5';
 import { makeStore, looseKind, looseId, DAYS, WOOD, VERSION } from '../gather.js?v=5';
 import { inStone } from '../rock.js?v=3';
 import { onFoot } from '../landing.js?v=1';

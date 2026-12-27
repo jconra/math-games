@@ -3,24 +3,24 @@
 // stands there as light, and build.js puts the wood into it. main.js asks for this file once you are out, never before.
 //   const B = await makeBase({ ... })     B.step(dt) -> true: this frame was planning, nothing else is to be stepped     B.draw(renderer)  after everything else
 //   B.open, B.toggle(), B.plans, B.plan (the screen), B.above, B.build, B.plain() for the save
-import { makePlan, SHADE } from '../../labs/holo-ui/plan.js?v=16';
+import { makePlan, SHADE } from '../../labs/holo-ui/plan.js?v=17';
 import { UNIT, spotOf } from '../../labs/holo-ui/unit.js?v=1';
-import { Panel, HU, LIGHT } from '../../labs/holo-ui/holo.js?v=9';
+import { Panel, HU, LIGHT } from '../../labs/holo-ui/holo.js?v=10';
 import { drawFrame, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
-import { makeOver } from '../../labs/holo-ui/over.js?v=9';
+import { makeOver } from '../../labs/holo-ui/over.js?v=10';
 import { count, bestTool, long } from '../../labs/holo-ui/logic.js?v=9';
 import * as THREE from 'three';
 import { stepOf } from './step.js?v=1';
 import { RULES } from './rules.js?v=12';
-import { makePlans, TIERS, tierOf, eachOf, handy, rankOf, betterOf } from './plans.js?v=7';
-import { makeAbove } from './above.js?v=14';
-import { makeBuild } from './build.js?v=17';
-import { hides, nameOf } from './fencesum.js?v=11';
-import { tooThick } from './reach.js?v=14';
+import { makePlans, TIERS, tierOf, eachOf, handy, rankOf, betterOf } from './plans.js?v=8';
+import { makeAbove } from './above.js?v=15';
+import { makeBuild } from './build.js?v=18';
+import { hides, nameOf } from './fencesum.js?v=12';
+import { tooThick } from './reach.js?v=15';
 import { ghost } from './light.js?v=3';
 import { aside as beside, edgeOf } from './names.js?v=1';
-import { dark } from './powersum.js?v=4';
+import { dark } from './powersum.js?v=5';
 
 const DRAG = { mouse: 5, touch: 11 }, TAP = 600, WAIT = 4, FOLD = 0.3, TAGS = 5, GATES = 5, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), metres = (v) => v.toFixed(1) + ' m', nextFrame = () => new Promise((r) => requestAnimationFrame(r));
 export async function makeBase(o) {

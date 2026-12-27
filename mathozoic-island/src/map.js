@@ -15,12 +15,12 @@
 //     A.animals                false; true: every dinosaur near you is on both; or a list of { x, z, r }: those within r metres of such a place (a tower that listens). What eats meat has a shape of its own
 //     had: plain() of another day; 'before': a save from before the map was dark; null: a new game
 //     isle(): the island, or null while there is none     out(): are you out (or have you been)     asking(): is a question's card up     place: { x, z, r } the lab
-import { makeMap, signOf } from '../../labs/holo-ui/map.js?v=13';
+import { makeMap, signOf } from '../../labs/holo-ui/map.js?v=14';
 import { UNIT, spotOf } from '../../labs/holo-ui/unit.js?v=1';
 import { RULES } from './rules.js?v=12';
 import { landSteps, marked, beasts, makeMarks, makeBeen, FADE } from './mapland.js?v=4';
 import { landAt } from '../../labs/holo-ui/maplogic.js?v=3';
-import { EDGE } from '../../labs/holo-ui/holo.js?v=9';
+import { EDGE } from '../../labs/holo-ui/holo.js?v=10';
 
 const LOOK = 0.35, STRAY = 3, SPARE = 9, PIECE = 3, STEP = 2, HERE = 9, OLD = 160, POSTS = 2.4;      // (seconds between two looks at what stands near, or so many metres walked; how much further than the edge is looked; thousandths of a second a frame for reading the land. STEP: metres walked between two looks round at what can be seen; HERE: so near a place you are there; OLD: how far round the lab is known in a save from before the map was dark; POSTS: seconds between two looks at the fences)
 // HOW MUCH THE LARGE ONE SHOWS: what you know of the island, with the dark all round it, so the first of it can be read and the table is no smaller nor larger than what you have seen; the whole island once you have been all over it. [as

@@ -4,7 +4,7 @@
 //   askBush(q, { n, rand, kind }) -> Q     q: the question that was dealt (its step stands in it); n: how many berries this bush gives, all of them; kind: one of KINDS_AT[q.id] (left out: one of them that fits)
 //   branchesOf(n) -> [branches, on each, more]     how they hang: whole branches alike, and the few that are over
 import { build } from '../../mathwood-valley/src/math/gathering.js?v=2';
-import { put, added, taken, times, shared } from './stationsum.js?v=7';
+import { put, added, taken, times, shared } from './stationsum.js?v=8';
 
 export const DAY = { name: 'Triceratops', berries: 66 };          // (what a grown one needs in a day: labs/ecosystem-rt/tame.js dayOf)
 export const KINDS_AT = { two: ['branch', 'two'], ate: ['pick'], bushes: ['some'], bushes3: ['whole'], bushesBig: ['more', 'share'], eats: ['day', 'ripe'] };          // (the steps after these keep their own words, with this bush's number in them)

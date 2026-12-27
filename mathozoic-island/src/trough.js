@@ -5,7 +5,7 @@
 // NOTHING IS LOST: what is poured is in it on the very step it leaves the pack (the light flies after, and only shows it); opened again, what was left in it is there; taken away, it comes back to you.
 import { headingOf } from '../../labs/dino/footprint.js?v=2';
 import { FARM as R } from './rules_farm.js?v=1';
-import { pour } from './farmsum.js?v=6';
+import { pour } from './farmsum.js?v=7';
 
 const MEATS = 12, GOODS = ['berries', 'meat', 'fish'];
 export const inIt = (isle, good = 'berries') => isle.tame?.foods?.().find((f) => f.kind === 'trough' && (f.good || 'berries') === good)?.berries || 0;

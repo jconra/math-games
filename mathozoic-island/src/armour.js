@@ -5,9 +5,9 @@
 // Nothing of it is asked for till there is a piece in the pack.
 import * as THREE from 'three';
 import { count } from '../../labs/holo-ui/logic.js?v=9';
-import { wireOf } from '../../labs/holo-ui/figure.js?v=7';
+import { wireOf } from '../../labs/holo-ui/figure.js?v=8';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
-import { ITEMS } from './goods.js?v=7';
+import { ITEMS } from './goods.js?v=8';
 import { ARMOUR, leftOf } from './rules_armour.js?v=1';
 import { loadArmour, dressing } from './armourfit.js?v=3';
 import { makeOldBones } from './oldbones.js?v=3';
