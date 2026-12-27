@@ -8,7 +8,7 @@
 // Its shaders read the picture of corners by number (gl_VertexID, texelFetch): WebGL2, as three.js 0.158 asks for by itself.
 import * as THREE from 'three';
 import { shapesOf, poseOf, shapeOf } from './looseshape.js?v=1';
-import { KINDS3 } from './loose.js?v=1';
+import { KINDS3, laysOut } from './loose.js?v=1';
 import { looseKind, numberOf } from './gather.js?v=3';
 import { colours, SHADE_GLSL } from '../erosion/rocklook.js?v=1';
 import { noiseOf } from './land.js?v=7';
@@ -192,16 +192,16 @@ class Heap {
   dispose() { this.holder.remove(this.mesh); this.mesh.geometry.dispose(); this.material.dispose(); this.deep.dispose(); this.own.lShapes.value.dispose(); }
 }
 
-export function makeLoosework({ L, land, group, renderer, loose, store, heightAt, reach = 26, fine = 1, tier = 'normal', glint = false, glintFar = GLINT.far }) {
+export function makeLoosework({ L, land, group, renderer, loose, store, heightAt, barred = () => false, reach = 26, fine = 1, tier = 'normal', glint = false, glintFar = GLINT.far }) {
   const holder = new THREE.Group(); holder.name = 'loose things'; group.add(holder); let T = tier === 'potato' ? 0 : 1, G = !!glint, on = true, R = reach, clock = 1, at = null, laid = []; const noise = noiseOf(L), going = new Map(), held = new Set(), poses = new Map();
   const blank = () => { const t = new THREE.DataTexture(new Uint8Array([85, 85, 85, 128]), 1, 1); t.needsUpdate = true; return { value: t }; }, look = land.look ? land.look.uniforms : { tStrata: blank(), tNoise: blank(), tDirt: blank() };
   const U = { lEye: { value: new THREE.Vector3() }, lRise: { value: new THREE.Vector2(R * GRASS_RISE[0], R * GRASS_RISE[1]) }, lClock: { value: clock }, lGlint: { value: glintFar }, tStrata: look.tStrata, tNoise: look.tNoise, tDirt: look.tDirt, lWoodA: { value: WOODS.map((k) => lin(BARK[k][0]).lerp(lin(PALED[0]), PALER)) }, lWoodB: { value: WOODS.map((k) => lin(BARK[k][1]).lerp(lin(PALED[1]), PALER)) } }; U.lEyeF = U.lEye; U.lGlintF = U.lGlint;
   const heaps = Object.fromEntries(KINDS3.map((k) => { const h = new Heap(k, U, holder, { fine, tier: () => T, glint: () => G }); land.water.seen(h.material); return [k, h]; })), sparks = new Sparks(U, holder), shades = new Shades(U, holder), V2 = new THREE.Vector2();
   const pose = (t) => { let p = poses.get(t.id); if (!p) poses.set(t.id, (p = poseOf(t, heightAt))); return p; }, gone = (t) => store.taken(t.kind, t.n) >= 0, how = { stone: (t) => noise(t.x, t.z, heightAt(t.x, t.z)), stick: (t) => Math.max(0, WOODS.indexOf(t.of)), vine: () => 0 };
-  // LAID OUT ROUND THE EYE, before any of it can show. (back: one that was gone and is not any longer, where it would be seen come: kept back till nobody is by)
+  // LAID OUT ROUND THE EYE, before any of it can show. (back: one that was gone and is not any longer, where it would be seen come: kept back till nobody is by. barred: something built stands there now; what lay there already and is in sight stays till you have gone)
   function lay(e, fresh) {
-    const list = { stone: [], stick: [], vine: [] }, far = R * GRASS_LAY, was = new Set(laid); laid = []; if (poses.size > 6000) poses.clear();
-    if (e.y - heightAt(e.x, e.z) < far) loose.each(e.x, e.z, far, (t) => { const b = going.get(t.id); if (gone(t) && !b) { held.add(t.id); return; } if (held.has(t.id) && !b) { if (Math.hypot(t.x - e.x, t.z - e.z) < R * GRASS_RISE[1]) return; held.delete(t.id); } const r = b || { t, pose: pose(t), going: null }; list[t.kind].push(r); laid.push(r); });
+    const list = { stone: [], stick: [], vine: [] }, far = R * GRASS_LAY, was = new Set(laid), here = new Set(laid.map((r) => r.t.id)); laid = []; if (poses.size > 6000) poses.clear();
+    if (e.y - heightAt(e.x, e.z) < far) loose.each(e.x, e.z, far, (t) => { const b = going.get(t.id); if (!b && !laysOut(held, t.id, { gone: gone(t), here: here.has(t.id), barred: !here.has(t.id) && barred(t), near: Math.hypot(t.x - e.x, t.z - e.z) < R * GRASS_RISE[1] })) return; const r = b || { t, pose: pose(t), going: null }; list[t.kind].push(r); laid.push(r); });
     for (const k of KINDS3) heaps[k].fill(list[k], how[k]); shades.fill(laid.filter((r) => !r.going)); sparks.fill(G ? laid.filter((r) => !r.going && Math.hypot(r.t.x - e.x, r.t.z - e.z) < U.lGlint.value + R * GRASS_STEP + 1) : [], G); at = { x: e.x, z: e.z, y: e.y }; return was;
   }
   const W = {

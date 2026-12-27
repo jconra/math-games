@@ -136,6 +136,12 @@ export async function makePeople({ lib, scene, walls, places, who, others = true
       if (P === me) return; const a = phase(me), b = phase(P), near = Math.hypot(me.pos.x - P.pos.x, me.pos.z - P.pos.z) < 12; if (a != null && b != null && near && P.c.person.curName === me.c.person.curName) P.c.person.cur.timeScale *= offStep(a, b);
     },
     pace, wear(P, env) { shine(P.c, env); },
+    // somebody else was picked after all, or somebody at the table changed, while the slides were still up (stage.js recast): the two walkers take these two's bodies, as they sit there,
+    // and everyone else stays in their chair
+    recast(next) {
+      for (const [P, q] of [[me, next.me], [partner, next.partner]]) { const S = table.take(q.id); P.wear(S.c, S.moves); P.id = q.id; P.name = q.name; P.sitter = S; P.pos.copy(S.at).setY(floor); P.drawnY = floor; P.heading = S.heading; P.clip = S.c.person.curName; dress(P.c); }
+      seated.splice(0, seated.length, ...(others ? EVERYONE.filter((id) => id !== me.id && id !== partner.id).map((id) => table.take(id)) : [])); People.all.splice(0, People.all.length, me.c, partner.c, ...seated.map((s) => s.c)); Object.assign(People, { two: next, name: partner.name, recipe: recipeOf(me.id, next.me) });
+    },
     // hands on what is in front of them (a console's top), or let go: kind null
     // (press: their right hand reaches in over it to a control and is down on it at 1)
     hold(P, kind, t, seed = 2.1, more = null, press = 0) { if (!kind) { P.holds = null; P.moves.hold = null; P.moves.bow = 0; return; } if (!P.holds || P.holds.kind !== kind) { const s = surfaceAhead((x, z, top, drop) => walls.floorAt(x, z, top, drop), [P.pos.x, P.pos.y, P.pos.z], P.heading, { from: 0.15, to: 0.9, lo: 0.6, hi: 1.15 }); P.holds = { kind, S: s && { at: [P.pos.x + Math.sin(P.heading) * s.d, s.y, P.pos.z + Math.cos(P.heading) * s.d], heading: P.heading, ...(more || {}) }, out: {} }; } if (!P.holds.S) return; const h = handsAt(kind, P.holds.S, t, seed, P.holds.out); if (press > 0) { const q = h.hands[1], S = P.holds.S, w = Math.min(1, press * 4), a = [S.at[0] + Math.sin(S.heading) * (0.06 + 0.2 * press) - Math.cos(S.heading) * 0.1, S.at[1] + 0.03 + 0.09 * Math.sin(Math.PI * Math.min(1, press * 1.02)), S.at[2] + Math.cos(S.heading) * (0.06 + 0.2 * press) + Math.sin(S.heading) * 0.1]; for (let i = 0; i < 3; i++) q[i] += (a[i] - q[i]) * w; } setHold(P.moves, h); P.moves.bow = h.lean * 0.6; },
