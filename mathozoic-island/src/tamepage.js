@@ -24,7 +24,7 @@ export function wireBeast(M) {
 // what it is doing, in a word or two
 export const DOING = { come: 'Coming to you', look: 'Watching you', eat: 'Eating', chew: 'Eating', greet: 'Pleased to see you', startled: 'Startled', guard: 'Watching a hunter', stuck: 'Cannot get to you', ride: 'Carrying you' };
 export function doingOf(m, plain = '') {
-  if (m.asleep || plain === 'asleep') return 'Asleep'; if (m.ph === 'ride') return DOING.ride; if (m.hurt) return 'Hurt and resting'; if (DOING[m.ph]) return DOING[m.ph]; if (m.stuck) return DOING.stuck;
+  if (m.asleep || plain === 'asleep') return 'Asleep'; const ph = m.led && m.ph === 'ride' ? '' : m.ph; /* (a baby at your heels is led by the same means, and carries nobody) */ if (ph === 'ride') return DOING.ride; if (m.hurt) return 'Hurt and resting'; if (DOING[ph]) return DOING[ph]; if (m.stuck) return DOING.stuck;
   if (plain === 'eating') return 'Eating'; if (plain === 'drinking') return 'Drinking'; if (m.food < 25) return 'Hungry'; if (m.water < 25) return 'Thirsty'; return m.order === 'follow' ? 'Coming with you' : m.order === 'home' ? 'Keeping to the lab' : 'Staying here';
 }
 
