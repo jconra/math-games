@@ -244,14 +244,15 @@ Berry bushes and fruit trees you plant (`farm.js`); what grows is the island's o
 A plant eater is fed from your hand till it trusts you; then it is yours for good. The rules are the simulation's and the island's (`labs/dino/README.md`, "Taming"); every number of the game's own
 part is in `rules_tame.js`, most of them stand-ins. It is one of the systems (`systems.js`, `G.of.tame`); `S` below is `tame.js`'s own handle, given to the others.
 
-- `tame.js` feeding: the sign ("Offer berries"), the walk to where a hand can reach, the hand, the question for each handful (`labs/dino/feedsum.js`, by `gather.ask`; never the same kind twice
+- `tame.js` feeding: the sign ("Offer berries", at any side of the animal), the walk round it to its head by yourself (`offer.js` `standAt`, `wayRound`: a step before its mouth, never through the animal), the hand, the word when it does not come (`rules_tame.js` `comes`: 4.5 seconds in which it gets no nearer, tried twice), the question for each handful (`labs/dino/feedsum.js`, by `gather.ask`; never the same kind twice
   running), how many more handfuls, the moment it is yours, its name; "Come" and "Stay" at the one you stand by, with up to two more signs under it (keys F and G: `S.seconds`); the small sign over
   each; one left far behind catches up while nobody sees (never into or out of a yard you are not in)
 - `tamepage.js` "Animals" in the pack's row of tabs: each as a wire figure of its own model, its numbers, what it is told (`S.acts`), a new name
 - `tread.js` when an animal's feet come down, from the clip it is drawn in, at any speed: the one you ride and a baby at your heels are heard by it. Plain sums with tests
 - `mount.js` the saddles and riding. `steps()` is where it goes, plain sums with tests: its own walk, 0.85 of its own top speed, never where it could not walk, stopped by trunks, walls and fences, and finding its own way round them (`RIDE.looks`). You
+  sit on the saddle as its body is posed for that very picture. The view (`RIDE.back`, `lift`, `tilt`) stands higher than behind you on foot, so that over its hips you see yourself from the waist up; it stays at its side
+  while you climb, and comes round behind as you sit down
 - `getup.js` getting on and off, plain arithmetic: to its side by the saddle, hands on it, a foot up, the leg over behind; a tall one by a rope ladder let down for it. `planUp()`, `poseUp()`, `ladderOf()`; `tests/getup.test.mjs`.
-  sit on the saddle as its body is posed for that very picture
 - `beastpack.js` what it carries: the crates' own board (`crates.js` `S.crate.guest(c)`) with its pack in it, and packs or logs on its back (`LOAD.looks`: at its sides, or one big one on top)
 
 A baby that hatched with you is walked by `babies.js` (next part), and is one of these from the day it has grown.

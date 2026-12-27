@@ -10,13 +10,13 @@ import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { Maker, BUILD } from '../../labs/holo-ui/items.js?v=5';
 import { inside, BODY } from '../../labs/dino/walk.js?v=5';
-import { BUILDINGS } from './rules_things.js?v=4';
+import { BUILDINGS } from './rules_things.js?v=5';
 import { FARM as R } from './rules_farm.js?v=1';
-import { askPlanting, shapeOf, plantOne } from './farmsum.js?v=3';
+import { askPlanting, shapeOf, plantOne } from './farmsum.js?v=4';
 import { real } from './kinds.js?v=2';
 import { makeBend } from './bend.js?v=2';
 import { turnTo } from './people.js?v=10';
-import { word } from './say.js?v=3';
+import { word } from './say.js?v=4';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 }, WHAT = { bush: 'bush', sapling: 'tree' }, KIND = { bush: 'bush', tree: 'sapling' }, NAME = { bush: 'Berry bush', tree: 'Fruit tree' };
 // (how long it still takes, as people say it)
