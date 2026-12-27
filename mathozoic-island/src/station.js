@@ -93,8 +93,8 @@ export function makeStation(S) {
 
   // (how far a hand's place has to come back toward you, along `back`, for that arm to reach it; under 0 there is so much to spare. From the shoulder as it was a frame ago)
   const SH = new THREE.Vector3(), lacks = (i, at, back) => { const u = me.c.bones[i ? 'UpperArmR' : 'UpperArmL'], B = me.moves.body; if (!u || !B) return 0; u.getWorldPosition(SH); return pulled([at[0] - SH.x, at[1] - SH.y, at[2] - SH.z], back, (B.u + B.f) * 0.985); };
-  // (the free hand lies on the bench as far in as the arm goes, and who has short arms leans in further, little by little: LEAN more at the most. Through your own eyes OWN and no more: the eyes do not go down with you, and the shoulders would come into the picture)
-  const LEAN = 0.22, OWN = 0.2, rests = (j, at, back, dt) => { const m = Math.max(0, lacks(0, at, back)); at[0] += back[0] * m; at[2] += back[2] * m; j.lean = clamp((j.lean || 0) + (m - 0.01) * dt * 4, 0, LEAN); };
+  // (the free hand lies on the bench as far in as the arm goes, and who has short arms leans in further, little by little: LEAN more at the most. Through your own eyes OWN and no more: the eyes do not go down with you, and the shoulders would come into the picture; the free hand reaches over the bench as it is, which from above looks laid on it)
+  const LEAN = 0.22, OWN = 0.2, rests = (j, at, back, dt) => { if (view.own) return; const m = Math.max(0, lacks(0, at, back)); at[0] += back[0] * m; at[2] += back[2] * m; j.lean = clamp((j.lean || 0) + (m - 0.01) * dt * 4, 0, LEAN); };
 
   // THE LAB'S SAW, in one go: the piece lies away from you, the saw's plate on it, pushed from its near end to its far one; the right hand closed round the grip from behind, the left holding the piece well beside the cut.
   // He leans into it as it goes; and it never goes further than the arm that holds it (batch.js pulled), or the hand slides off the grip, as it did on 2026-12-27
