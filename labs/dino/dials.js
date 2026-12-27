@@ -40,6 +40,7 @@ export const BUILT = Object.fromEntries([
   dial('fenceFull', 'Fences in full', 'From how far off a fence is drawn in full; further off it is the same fence in fewer corners.', [['near', 12], ['further', 26], ['far', 45]], [0, 1, 2]),
   dial('loose', 'Loose stones, sticks and vines', 'How far off they come up out of the ground, and how finely they are shaped. They lie in the same places whatever this says.', [['near', { reach: 15, fine: 0 }], ['further', { reach: 26, fine: 1 }], ['far', { reach: 40, fine: 1 }]], [0, 1, 2]),
   dial('looseGlint', 'The glint on them', 'Where a page has the glint on: how far off it is seen.', [['near', 7], ['further', 11], ['far', 14]], [0, 1, 2]),
+  dial('garden', 'What you planted, close up', 'The dug earth round what somebody planted, and the fruit on a fruit tree: from how far off they are drawn (planted.js). The plants themselves are the forest\'s, by its own dials.', [['near', 24], ['further', 48], ['far', 80]], [0, 1, 2]),
 ].map((d) => [d.name, d]));
 export const ORDER = ['bark', 'soil', 'animals', 'water', 'boulders', 'grass', 'undergrowth', 'plants', 'shadows', 'reach', 'clouds', 'ground', 'looks', 'sharpness'];
 export function on(name, fn) { const d = DIALS[name] || BUILT[name]; (heard[name] ||= []).push(fn); fn(d.value, d.step); return () => { heard[name] = heard[name].filter((f) => f !== fn); }; }
