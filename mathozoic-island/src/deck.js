@@ -3,8 +3,9 @@
 //   const D = makeDeck({ slides, had: { math: true } })
 //   D.next()    on: from the last slide only once everything is ready -> 'left', the show is over; false: nothing happened
 //   D.back(), D.point(k) (a choice looked at), D.pick(k) (taken, and on to the next: one press)
-//   D.fix('math')  that choice is being built: it stays as it is; D.fix('me'), D.fix('partner'): the slides that ask who you are can't be gone back to (D.canBack)
+//   D.fix('scare')  that choice is being built: it stays as it is; D.fix('me'), D.fix('partner'): the slides that ask who you are can't be gone back to (D.canBack)
 //   D.mark(step, t), D.done()   how far the making behind the slides has come: D.share, 0 to 1, never back; D.ready. t: seconds since the page was asked for
+//   D.undone()     ready once, and now a moment's work again: somebody else was picked after all (start.js)
 //   D.far(t)    the same for the eye: from the last step done toward the next, at the pace this machine has shown so far, never quite there before it is
 export const LAST = 'ready';
 // WHAT IS MADE BEHIND THE SLIDES, step by step (main.js's own marks), and how much of the whole is then done, by the clock on the desk this was
@@ -28,7 +29,7 @@ export function makeDeck({ slides, had = {}, onPass = () => {} }) {
     pick(k) { if (!D.choices?.[k]) return false; D.point(k); return D.next(); },
     mark(step, t = 0) { if (SHARE[step] > D.share) { D.share = SHARE[step]; D.at = t; } },
     far(t) { if (D.ready || !(D.at > 0)) return D.share; const left = Math.min(1, ...Object.values(SHARE).filter((v) => v > D.share)) - D.share; return D.share + left * 0.92 * (1 - Math.exp(-Math.max(0, t - D.at) * D.share / D.at / left)); },
-    done() { D.share = 1; D.ready = true; },
+    done() { D.share = 1; D.ready = true; }, undone() { D.ready = false; D.share = Math.min(D.share, 0.99); },
   };
   return D;
 }

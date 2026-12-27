@@ -158,7 +158,7 @@ export function makeInventory(A) {
   }
   const F = new THREE.Vector3(), Q = new THREE.Quaternion(), W = new THREE.Vector3(); let fresh = true;
   return { root, panels: [body, mid, side], layout, click, dirty, choose: (id) => { const i = A.inv.slots.findIndex((q) => q && q.id === id); if (i >= 0) { chosen = i; pickOne(); dirty(); } }, get open() { return mid.want > 0; },
-    show(on) { if (on) { pickOne(); fresh = !root.visible; root.visible = true; if (!figure) { figure = A.people.figure(); figure.userData.first.renderOrder = 41; figure.userData.body.renderOrder = 42; (tall ? mid : body).group.add(figure); placeFigure(); } dirty(); } mid.show(on); if (!tall || !on) { body.show(on); side.show(on); } },
+    show(on) { if (on) { pickOne(); fresh = !root.visible; root.visible = true; if (figure !== A.people.figure()) { figure?.removeFromParent(); figure = A.people.figure(); figure.userData.first.renderOrder = 41; figure.userData.body.renderOrder = 42; (tall ? mid : body).group.add(figure); placeFigure(); } dirty(); } mid.show(on); if (!tall || !on) { body.show(on); side.show(on); } },
     update(dt, camera) {
       if (!root.visible) return; if (!mid.group.visible && mid.want === 0) { root.visible = false; cones[0].set(W, mid); return; }
       // (held up before the eyes, following a little late, as a thing in the air does)

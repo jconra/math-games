@@ -57,7 +57,7 @@ export function makeIslandMap({ carry, input, canvas, renderer, view, me, partne
   const inRim = (m, pad = 0) => ((m.x - M.rim.w / 2) / (74 + pad)) ** 2 + ((m.y - 62) / (55 + pad)) ** 2 < 1;
 
   const C = {
-    M, marks, show, you, beside: [0, 0], get open() { return M.open; }, get shown() { return M.shown; }, get land() { return land; }, size,
+    M, marks, show, you, beside: [0, 0], named: (t) => M.rename(1, t), get open() { return M.open; }, get shown() { return M.shown; }, get land() { return land; }, size,
     // before you are walked: M
     before() { may = out(); if (!may) { if (M.open) show(false); return; } if (input.tap('KeyM')) show(true); },
     // after you are walked and the camera is placed

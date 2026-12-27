@@ -38,6 +38,8 @@ export const RULES = {
   // STAND-IN: how many swings with the math off, by how thick the tree is, and by the boulder's size (metres); with the math on it is the question's own count for a tree.
   // berries: seconds the key is held at a bush
   swings: { tree: { small: [0.15, 3], big: [0.8, 6] }, stone: { small: [2, 3], big: [9, 5] }, berries: 1.4 },
+  // STAND-IN: how scary a new game is unless somebody says otherwise on the safety briefing: 'friendly', 'adventure' or 'scary' (save.js SCARES)
+  scare: 'adventure',
   // STAND-IN: does the island stand still while a question is up
   pauses: false,
   // STAND-IN: "Drink" shows by fresh water only once you have room for this much of a drink (0 to 100)
@@ -101,8 +103,9 @@ export const RULES = {
     pick: ['sam', 'mara', 's5', 's4', 's3'],
     // STAND-IN: their names before anyone changes them ("Mara and Sam can be defaults", the game's maker said), the names ready to be tapped, and the most letters in one
     names: { sam: 'Sam', mara: 'Mara', s3: 'Leo', s4: 'Ruth', s5: 'Nia' }, ready: { man: ['Sam', 'Leo', 'Max', 'Ben', 'Kai', 'Eli', 'Omar'], woman: ['Mara', 'Nia', 'Ruth', 'Zoe', 'Ivy', 'Lena', 'Ada', 'June'] }, longest: 12,
-    // STAND-IN: the titles, the three the game's maker named, by who has which, and their order from the lowest up. Kept with a person and saved; nothing in the game reads the order yet
-    titles: { sam: 'Lab assistant', mara: 'Captain', s3: 'Captain', s4: 'Head researcher', s5: 'Lab assistant', s1: 'Head researcher', s2: 'Lab assistant' }, rank: ['Lab assistant', 'Captain', 'Head researcher'],
+    // DECIDED 2026-12-26 ("a longer list, one each: field guide, captain, doctor, engineer, lab assistant"). STAND-IN: who has which, by how each looks: the two in field clothes are the
+    // guide and the captain, the oldest of those in lab coats the doctor. Nobody changes a title by picking; nothing in the game reads them yet
+    titles: { sam: 'Field guide', mara: 'Captain', s4: 'Doctor', s3: 'Engineer', s5: 'Lab assistant', s1: 'Head researcher', s2: 'Researcher' },
     // STAND-IN: what can be changed about someone. tones: the crew kit's own eight (kit/crew.js SKIN_TONES), none of which comes out white, the
     // darkest two a little lighter than the kit's, whose faces can't be made out in this room; heads and hairs: the kit's that fit that body, each one looked at close to (left out:
     // q_short and q_bob, which shine like plastic and show a pale patch at the parting; shortHairToSide, which ends in a straight line over a bare neck: seen from behind, as you are all game, a cap). Not the colour of the hair, and not the clothes: not asked for

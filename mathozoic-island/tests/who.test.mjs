@@ -7,7 +7,7 @@ import { SEATS } from '../../labs/wormhole/places.js'; import { SEAT } from '../
 const R = RULES.who, had = () => tidyTwo(null), pick = (h = had()) => makePick({ rules: R, had: h });
 
 test('everyone at the table has a name, a title and a chair of their own; the two nearest the door stay empty', () => {
-  assert.equal(EVERYONE.length, 7); const seats = EVERYONE.map((id) => CAST[id].seat).filter((s) => s != null); assert.equal(new Set(seats).size, seats.length); assert.ok(!seats.includes(0) && !seats.includes(4)); for (const id of EVERYONE) { assert.ok(R.titles[id], id); assert.ok(R.rank.includes(R.titles[id])); }
+  assert.equal(EVERYONE.length, 7); const seats = EVERYONE.map((id) => CAST[id].seat).filter((s) => s != null); assert.equal(new Set(seats).size, seats.length); assert.ok(!seats.includes(0) && !seats.includes(4)); assert.equal(new Set(EVERYONE.map((id) => R.titles[id])).size, 7); assert.deepEqual(R.pick.map((id) => R.titles[id]).sort(), ['Captain', 'Doctor', 'Engineer', 'Field guide', 'Lab assistant']);
   for (const id of R.pick) { const C = CAST[id]; assert.ok(R.names[id]); assert.ok(C.seat in GETS_UP, id + ' could not get up'); assert.ok(R.heads[C.body].includes(C.head) && R.hairs[C.body].includes(C.hair), id + ' as they are is one of the choices'); } for (const id of ['s1', 's2']) assert.ok(!R.pick.includes(id), 'they speak in the test');
   const heads = EVERYONE.map((id) => CAST[id].head); assert.equal(new Set(heads).size, 7, 'no two the same face'); for (const h of [...R.heads.man, ...R.heads.woman]) assert.ok(R.tones[OWN[h]], h);
 });
@@ -27,14 +27,14 @@ test('skin, face and hair go round all there are, and back; another face keeps t
   const P = pick(), v = P.version; assert.equal(P.tone(1), true); assert.equal(P.tone(1), false); assert.equal(P.tone(99), false); assert.equal(P.set('hair', 'none of it'), false); assert.ok(P.version > v);
 });
 test('names: ready ones, never your partner\'s; a typed one cleaned, not too long; nothing typed is the one they had', () => {
-  const P = pick(); assert.ok(P.names().length === 6 && !P.names().includes('Mara')); P.openNames(); assert.equal(P.page, 'names'); P.name('  Ziggy   the  first of many '); assert.equal(P.look().name, 'Ziggy the fi'); assert.equal(P.page, 'all'); P.name('<b>'); assert.equal(P.look().name, 'b'); P.name(' .. '); assert.equal(P.look().name, 'Sam');
+  const P = pick(); assert.ok(P.names().length === 6 && !P.names().includes('Mara')); P.openNames(); assert.equal(P.page, 'names'); P.name('  Ziggy   the  first of many '); assert.equal(P.look().name, 'Ziggy the fi'); assert.equal(P.page, 'all'); P.go(P.id); assert.equal(P.page, 'one'); P.begin('partner'); assert.equal(P.page, 'all', 'each turn begins with everyone at the table'); P.begin('me'); P.name('<b>'); assert.equal(P.look().name, 'b'); P.name(' .. '); assert.equal(P.look().name, 'Sam');
   for (const [a, b] of [["O\u2019Neil", "O'Neil"], ['Anne-Marie', 'Anne-Marie'], ['\u017bo\u00eb', '\u017bo\u00eb'], ['\u5c0f\u660e', '\u5c0f\u660e'], ['\u{1F600}', null], ['', null], [null, null], ['x'.repeat(40), 'x'.repeat(12)]]) assert.equal(cleanName(a), b);
   for (const b of ['man', 'woman']) for (const n of R.ready[b]) assert.equal(cleanName(n), n);
 });
 const shelf = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; }, isle = { at: { x: 1, y: 2, z: 3 }, hour: 9 };
 test('the save keeps who you both are, your names, titles and looks', () => {
   globalThis.localStorage = shelf(); const A = openSave({ rules: RULES }), P = pick(A.who); P.go('s4'); P.change('hair', 1); P.tone(6); P.name('Dot'); P.begin('partner'); P.go('s3'); P.change('head', 1); A.who = P.two(); assert.equal(A.you, 'woman'); assert.ok(A.write(isle));
-  const B = openSave({ rules: RULES }); assert.deepEqual(B.who, P.two()); assert.equal(B.you, 'woman'); assert.equal(B.who.me.name, 'Dot'); assert.equal(B.who.me.title, 'Head researcher'); assert.equal(B.who.partner.id, 's3');
+  const B = openSave({ rules: RULES }); assert.deepEqual(B.who, P.two()); assert.equal(B.you, 'woman'); assert.equal(B.who.me.name, 'Dot'); assert.equal(B.who.me.title, 'Doctor'); assert.equal(B.who.partner.id, 's3');
   // (?you= asks for a body: kept if it is theirs already)
   assert.equal(openSave({ rules: RULES, you: 'woman' }).who.me.id, 's4'); const C = openSave({ rules: RULES, you: 'man' }).who; assert.equal(C.me.id, 'sam'); assert.equal(C.partner.id, 'mara'); const N = openSave({ rules: RULES, fresh: true }).who; assert.equal(N.me.id, 'sam');
 });

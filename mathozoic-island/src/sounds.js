@@ -49,7 +49,7 @@ export const throughDoor = (inside, door) => (inside ? 0.22 + 0.78 * Math.min(1,
 
 const VOLUME = 0.8;
 export function makeSounds({ you = 'man', log = false } = {}) {
-  const partner = you === 'man' ? 'WOMAN' : 'MAN', nameOf = (S) => (typeof S.patch === 'function' ? S.patch(partner) : S.patch);
+  let partner = you === 'man' ? 'WOMAN' : 'MAN'; const nameOf = (S) => (typeof S.patch === 'function' ? S.patch(partner) : S.patch);
   let E = null, ctx = null, master = null, echoIn = null, ready = false, waking = false; const live = new Set(), said = [], ears = { x: 0, y: 0, z: 0, rx: 1, ry: 0, rz: 0 }, missing = new Set();
   // (the engine's own code is fetched as the page loads; its context only at the first touch)
   const engine = import(PATCH_FILE).then((m) => { E = m; return m; }, (e) => { console.error('sounds: the engine did not load', e); return null; });
@@ -84,6 +84,8 @@ export function makeSounds({ you = 'man', log = false } = {}) {
   let charging = null; const air = { day: null, night: null };
   const S = {
     get heard() { return ready && !!ctx && ctx.state === 'running'; }, get partner() { return partner; },
+    // (somebody else goes with you after all, picked on the slides: they speak in their own voice, and its lines are had now)
+    goesWith(you) { const was = partner; partner = you === 'man' ? 'WOMAN' : 'MAN'; if (partner !== was && ready) for (const q of Object.values(SOUNDS)) if (typeof q.patch === 'function' && has(nameOf(q))) E.loadPatchClips(ctx, E.PATCH_PRESETS[nameOf(q)]); },
     play: (name, o = {}) => start(SOUNDS[name], nameOf(SOUNDS[name]), o),
     // (a sound cut short by whoever played it, v: what play() gave back: gone in `fade` seconds, and no longer placed or counted)
     stop(v, fade = 0.06) { if (!v || !live.has(v)) return; v.h?.stop?.(fade); live.delete(v); setTimeout(() => { for (const n of [v.g, v.p, v.e]) if (n) try { n.disconnect(); } catch (_) { /* gone */ } }, 1800); },
