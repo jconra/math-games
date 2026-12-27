@@ -24,6 +24,9 @@ export const through = (runs, a, b) => { for (const r of runs) for (const p of r
 // (what a blow from an animal does: the mouth where it is drawn, its size, and somebody: does it reach him?)
 export const reaches = (mouth, len, p) => Math.hypot(mouth.x - p.x, mouth.z - p.z) < 0.75 + Math.min(1.9, len * 0.14);
 
+// (how fast the island's clock goes while your eyes are shut, with so many hours left: an hour of it is 75 seconds)
+export const paceOf = (left) => Math.max(20, Math.min(500, left * 150));
+
 export async function make(G) {
   const { isle, sounds, carry, me, partner, people, gather, lab: L, address: Q } = G, had = G.had && typeof G.had === 'object' ? G.had : {}, num = (v, or) => (Number.isFinite(v) ? v : or), vital = carry.vital, C = DANGER, fns = [], tell = (e) => { for (const f of [...fns]) f(e); };
   const seed = num(+(Q.get('nseed') || NaN), num(had.seed, Math.floor(Math.random() * 1e9))) >>> 0, day = () => carry.needs.day, scare = () => G.scare() || 'adventure' /* (an old save, from before there was a choice) */, mate = { health: num(had.mate, C.mate.health), down: !!had.mateDown }, V = new THREE.Vector3(), head = () => people.headOf(partner, V.clone());
@@ -85,7 +88,8 @@ export async function make(G) {
   }
   const K = makeKnock(G, { spot, slept }); K.woke = (how) => { M.down(false); setTimeout(() => sounds.say(how === 'fell' ? 'easy now' : 'its morning', { at: head }), 900); tell({ what: 'woke', how }); };
   // (so many hours at once: the island runs on as fast as it can behind closed eyes, and then at its own pace again)
-  function pass(h) { const to = ((isle.hour ?? 0) + h) % 24, t0 = performance.now(); let last = isle.hour ?? 0, left = h; isle.setSpeed(500); return new Promise((done) => { const see = () => { const now = isle.hour ?? 0, d = (now - last + 24) % 24; if (d < 12) { left -= d; last = now; } if (left <= 0.05 || performance.now() - t0 > 9000) { isle.setSpeed(1); done(to); } else setTimeout(see, 30); }; see(); }); }
+  // (so many hours go by in about two seconds: fast, and slower the less there is left, so that a slow picture does not run hours past it)
+  function pass(h) { const to = ((isle.hour ?? 0) + h) % 24, t0 = performance.now(); let last = isle.hour ?? 0, left = h; return new Promise((done) => { const see = () => { const now = isle.hour ?? 0, d = (now - last + 24) % 24; if (d < 12) { left -= d; last = now; } if (left <= 0.05 || performance.now() - t0 > 9000) { isle.setSpeed(1); done(to); } else { isle.setSpeed(paceOf(left)); setTimeout(see, 30); } }; see(); }); }
 
   // ---- mending, by the island's own hours ----
   function mend() { const h = hour(); if (h == null) return; if (hours == null || K.busy) hours = h; const d = (h - hours + 24) % 24; hours = h; if (d <= 0 || d > 3) return; if (vital.food > C.mend.fed && vital.drink > C.mend.fed && vital.health < 100) { const a = Math.round(vital.health); vital.health = Math.min(100, vital.health + C.mend.hour * d); if (Math.round(vital.health) !== a) dirty(); } if (!mate.down) mate.health = Math.min(100, mate.health + C.mend.hour * d); }

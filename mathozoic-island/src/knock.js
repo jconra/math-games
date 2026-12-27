@@ -14,13 +14,13 @@ export function makeKnock(G, { spot, slept = () => {} }) {
   page.className = 'knock'; page.style.cssText = 'position:fixed;inset:0;pointer-events:none;display:none;z-index:6'; const edge = document.createElement('div'), lids = document.createElement('div'); for (const e of [edge, lids]) { e.style.cssText = 'position:absolute;inset:0'; page.append(e); } document.body.append(page);
   function paint(e, shut) {
     const s = (Math.round(e * 100) / 100) + ':' + (Math.round(shut * 200) / 200); if (s === shown) return; shown = s; const any = e > 0.004 || shut > 0.002; page.style.display = any ? 'block' : 'none'; if (!any) return;
-    edge.style.background = e > 0.004 ? `radial-gradient(ellipse 72% 72% at 50% 50%, rgba(6,5,9,0) ${Math.round(62 - 34 * e)}%, rgba(6,5,9,${(0.62 * e).toFixed(3)}) ${Math.round(100 - 10 * e)}%, rgba(6,5,9,${(0.9 * e).toFixed(3)}) 128%)` : 'none';
+    edge.style.background = e > 0.004 ? `radial-gradient(ellipse 57% 57% at 50% 50%, rgba(6,5,9,0) ${Math.round(60 - 28 * e)}%, rgba(6,5,9,${(0.7 * e).toFixed(3)}) 90%, rgba(6,5,9,${(0.95 * e).toFixed(3)}) 124%)` : 'none';
     const o = 1 - shut; lids.style.background = shut <= 0.002 ? 'none' : shut >= 0.998 ? '#040305' : `radial-gradient(ellipse ${Math.round(95 + 60 * o)}% ${(o * 92).toFixed(1)}% at 50% 50%, rgba(4,3,5,0) ${Math.round(38 + 30 * o)}%, rgba(4,3,5,0.82) ${Math.round(74 + 12 * o)}%, #040305 100%)`;
   }
   const K = {
-    get on() { return S ? S.ph : ''; }, get busy() { return !!S && S.ph !== 'hit'; }, get t() { return S ? S.t : 0; }, shut: 0, edge(k) { low = k; },
+    get on() { return S ? S.ph : ''; }, get busy() { return !!S && (S.ph !== 'hit' || S.fell); }, get t() { return S ? S.t : 0; }, shut: 0, edge(k) { low = k; },
     push(from, much = 1, fell = false) {
-      if (S && S.ph !== 'hit') return; const dx = me.pos.x - from.x, dz = me.pos.z - from.z, d = Math.hypot(dx, dz) || 1; S = { ph: 'hit', t: 0, x: dx / d, z: dz / d, much: much * H.push, gone: 0, fell }; dark = 1; if (me.held) { me.held = false; me.moves.hold = null; }
+      if (K.busy) return; const dx = me.pos.x - from.x, dz = me.pos.z - from.z, d = Math.hypot(dx, dz) || 1; S = { ph: 'hit', t: 0, x: dx / d, z: dz / d, much: much * H.push, gone: 0, fell }; dark = 1; if (me.held) { me.held = false; me.moves.hold = null; }
     },
     fall() { S = { ph: 'down', t: 0, how: 'fell' }; }, sleep() { if (!S) S = { ph: 'shut', t: 0, how: 'slept' }; },
     // (in the dark at once: a page that was shut while you were down)
@@ -44,6 +44,8 @@ export function makeKnock(G, { spot, slept = () => {} }) {
         // (open, half shut again, and open: then you are on your feet beside it)
         else if (p === 'wake') { const o = D.open, u = S.t / o; shut = u < 0.45 ? 1 - 0.78 * ss(u / 0.45) : u < 0.62 ? 0.22 + 0.4 * ss((u - 0.45) / 0.17) : 0.62 * (1 - ss((u - 0.62) / 0.38)); if (S.t > o + (S.how === 'fell' ? 1.7 : 0.7)) { S.ph = 'up'; S.t = 0; } }
         else { const u = S.t / 1.1; shut = u < 0.5 ? ss(u / 0.42) : 1 - ss((u - 0.5) / 0.5); if (!S.stood && u >= 0.46) { S.stood = true; view.own = false; view.snap(me.pos, S.at.heading); } if (u >= 1) S = null; }
+        // (your eyes go down with you, to where you lie)
+        if (S && S.how === 'fell' && (p === 'down' || (p === 'shut' && S.ph === 'shut'))) { V.set(me.pos.x - Math.sin(me.heading) * 0.55, me.pos.y + 0.5, me.pos.z - Math.cos(me.heading) * 0.55); M.lookAt(camera.position, V, UP); Q.setFromRotationMatrix(M); camera.quaternion.slerp(Q, 0.8 * (p === 'down' ? ss(S.t / D.side) : 1)); camera.updateMatrixWorld(); }
         // (from the pillow: up at whoever stands by you)
         if (S && S.at && (S.ph === 'dark' || S.ph === 'wake' || (S.ph === 'up' && !S.stood))) { const a = S.at, w = 0.012; camera.position.copy(a.eye); V.copy(a.look); V.y += w * Math.sin(t * 1.3); M.lookAt(camera.position, V, UP); Q.setFromRotationMatrix(M); W.set(0, 0, 1); camera.quaternion.copy(Q).multiply(new THREE.Quaternion().setFromAxisAngle(W, (a.tilt || 0) * (S.ph === 'up' ? 1 : 1 - 0.7 * ss(S.t / 3)))); camera.updateMatrixWorld(); me.c.root.visible = false; } else if (S?.stood || !S) me.c.root.visible = true;
       }

@@ -36,3 +36,8 @@ test('meat that does not all fit: what is taken is taken once, the rest lies the
 test('no system stands in the list twice (two branches come together line by line, and then tame, power and home ran double)', () => {
   const S = src('systems.js'), names = [...S.slice(S.indexOf('export const LIST')).matchAll(/^  \['(\w+)', \(\) => import/gm)].map((m) => m[1]); assert.ok(names.length >= 8 && names.includes('danger')); assert.deepEqual(names, [...new Set(names)]);
 });
+test('while your eyes are shut three hours are three hours, on a slow machine too: never more than a third of an hour past, and in a few seconds', () => {
+  const { paceOf } = new Function(line(D, 'paceOf') + '\nreturn { paceOf };')(); assert.match(D, /isle\.setSpeed\(paceOf\(left\)\)/);
+  for (const frame of [0.017, 0.1, 0.4]) for (const h of [3, 11]) { let left = h, secs = 0; while (left > 0.05 && secs < 20) { left -= paceOf(left) * frame / 75; secs += frame; } assert.ok(left > -0.34, frame + ': ' + left); assert.ok(secs < 7, frame + ': ' + secs + ' s'); }
+});
+test('from the blow that takes the last of it the picture is not yours, and no second blow in that moment picks you up again', () => { const K = src('knock.js'); assert.match(K, /get busy\(\) \{ return !!S && \(S\.ph !== 'hit' \|\| S\.fell\); \}/); assert.match(K, /push\(from, much = 1, fell = false\) \{\s+if \(K\.busy\) return;/); });
