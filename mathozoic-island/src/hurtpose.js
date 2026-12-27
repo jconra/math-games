@@ -2,7 +2,7 @@
 // crouching (pi-nebula/src/moves.js M.bed), as bend.js has them.          const H = makeHurtPose(P, floor);   H.update(dt, down)   each frame;   H.on
 import * as THREE from 'three';
 import { setHold } from '../../pi-nebula/src/moves.js';
-import { DANGER } from './rules_danger.js?v=1';
+import { DANGER } from './rules_danger.js?v=2';
 
 const ease = (k) => k * k * (3 - 2 * k), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export function makeHurtPose(P, floor = () => P.pos.y) {

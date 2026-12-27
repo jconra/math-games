@@ -14,7 +14,7 @@
 // Plain sums, tested with no page: rowOf(shapes, lamp), past(row, dx, dy, dz), glowAt(lamp, x, y, z). No three.js import: installLamps is handed it.
 import { BUILT, on as onDial } from './dials.js?v=7';
 
-export const LAMP = { most: 6, rays: 512, bias: 0.3, edge: 0.12, near: 0.06, again: 2.5, comes: 0.5, far: 130, high: 200, full: 3 };
+export const LAMP = { most: 6, rays: 512, bias: 0.3, edge: 0.12, near: 0.06, again: 2.5, comes: 0.5, far: 130, high: 200, full: 9, most1: 0.34, comesOn: 0.9, round: 0.35 };          // (most1: what lies in its light sends back no more than about so much: beside a fire dark earth is lit up without a pale trunk burning out; comesOn: behind a trunk its shadow comes on over so many metres; round: how far light reaches round a face turned off it, and how much more of it lies on ground it only skims)
 const TAU = Math.PI * 2, f = (v) => (Number.isInteger(v) ? v + '.0' : String(v)), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 // what every shader reads: [how many, 0, 0, 0], and for each: [x, y, z, reach], [r, g, b, soft], [way x, y, z, cos of the half angle (-2: all round)]
 export const LAMPS = { all: new Float32Array(4 * (1 + 3 * LAMP.most)), walls: null };
@@ -25,26 +25,30 @@ export function installLamps(THREE) {
   // (one picture for every material: a copy of a material's settings copies a picture too, so this one gives itself)
   const T = new THREE.DataTexture(d, n, LAMP.most, THREE.RGBAFormat, THREE.FloatType); T.wrapS = THREE.RepeatWrapping; T.minFilter = T.magFilter = THREE.NearestFilter; T.generateMipmaps = false; T.needsUpdate = true; T.clone = () => T; T.name = 'lamps-walls'; LAMPS.walls = T;
   const add = (u) => { u.lampAll = { value: LAMPS.all }; u.lampWall = { value: T }; }; add(THREE.UniformsLib.fog); for (const k of Object.keys(THREE.ShaderLib)) { const u = THREE.ShaderLib[k].uniforms; if (u && u.fogColor) add(u); }
-  C.fog_pars_fragment += '\n' + GLSL; const LIT = '#ifdef USE_FOG\n  if (lampAll[0].x > 0.5) reflectedLight.directDiffuse += lampLight(cameraPosition + vAirWay, inverseTransformDirection(normal, viewMatrix), 0.0) * 0.31831 * material.diffuseColor;\n#endif\n';
+  C.fog_pars_fragment += '\n' + GLSL; const LIT = '#ifdef USE_FOG\n  if (lampAll[0].x > 0.5) reflectedLight.directDiffuse += lampOn(lampLight(cameraPosition + vAirWay, inverseTransformDirection(normal, viewMatrix), 0.0) * 0.31831 * material.diffuseColor);\n#endif\n';
   C.lights_fragment_end = LIT + C.lights_fragment_end;
-  C.tonemapping_fragment = '#if defined( LAMP_ALB ) && defined( USE_FOG )\n  if (lampAll[0].x > 0.5) gl_FragColor.rgb += lampLight(cameraPosition + vAirWay, LAMP_N, 1.0) * 0.31831 * LAMP_ALB;\n#endif\n' + C.tonemapping_fragment;
+  C.tonemapping_fragment = '#if defined( LAMP_ALB ) && defined( USE_FOG )\n  if (lampAll[0].x > 0.5) gl_FragColor.rgb += lampOn(lampLight(cameraPosition + vAirWay, LAMP_N, 1.0) * 0.31831 * LAMP_ALB);\n#endif\n' + C.tonemapping_fragment;
 }
 export const GLSL = `#ifdef USE_FOG
 uniform vec4 lampAll[${1 + 3 * LAMP.most}]; uniform highp sampler2D lampWall;
 float lampPast(vec2 w, vec3 d, float r) { return r < w.x + ${f(LAMP.bias)} ? 1.0 : smoothstep(${f(-LAMP.edge)}, ${f(LAMP.edge)}, d.y * w.x / r - w.y); }
+// (a trunk's: a trunk leans and is never quite the round thing it is taken for, so its shadow begins behind it and comes on softly; at once, it cut its own lit side off in a jagged line)
+float lampRound(vec2 w, vec3 d, float r) { return r < w.x + ${f(LAMP.bias)} ? 1.0 : mix(1.0, lampPast(w, d, r), smoothstep(0.0, ${f(LAMP.comesOn)}, r - w.x - ${f(LAMP.bias)})); }
 // (two ways side by side, by how near the spot is to each: the shadow's edge has no steps)
 float lampClear(int i, vec3 d) {
   float r = length(d.xz), a = atan(d.x, d.z) * ${f(LAMP.rays / TAU)} - 0.5, a0 = floor(a), v = (float(i) + 0.5) / ${f(LAMP.most)};
   vec4 p = texture2D(lampWall, vec2((a0 + 0.5) / ${f(LAMP.rays)}, v)), q = texture2D(lampWall, vec2((a0 + 1.5) / ${f(LAMP.rays)}, v));
-  return mix(lampPast(p.xy, d, r) * lampPast(p.zw, d, r), lampPast(q.xy, d, r) * lampPast(q.zw, d, r), a - a0);
+  return mix(lampPast(p.xy, d, r) * lampRound(p.zw, d, r), lampPast(q.xy, d, r) * lampRound(q.zw, d, r), a - a0);
 }
+// (what comes back of it from there: bright things less than their share, dark ones all of it)
+vec3 lampOn(vec3 c) { float m = max(c.r, max(c.g, c.b)) / ${f(LAMP.most1)}; return c / sqrt(1.0 + m * m); }
 // soft: a leaf (0 a thing with one face, 1 a leaf: lit from behind too)
 vec3 lampLight(vec3 p, vec3 n, float soft) {
   vec3 sum = vec3(0.0); int many = int(lampAll[0].x + 0.5);
   for (int i = 0; i < ${LAMP.most}; i++) {
     if (i >= many) break; vec4 A = lampAll[1 + i * 3], B = lampAll[2 + i * 3], C = lampAll[3 + i * 3]; vec3 d = p - A.xyz; float q = dot(d, d); if (q > A.w * A.w) continue;
     float r = sqrt(q); vec3 l = d / max(r, 0.01); float c = C.w > -1.5 ? smoothstep(C.w, C.w + B.w, dot(l, C.xyz)) : 1.0; if (c <= 0.0) continue;
-    float e = q / (A.w * A.w), w = 1.0 - e * e, face = -dot(n, l), k = c * w * w / (q + ${f(LAMP.near)} * A.w * A.w) * mix(max(face, 0.0), 0.3 + 0.7 * abs(face), soft); if (k * max(B.r, B.g) < 0.002) continue;
+    float e = q / (A.w * A.w), w = 1.0 - e * e, face = -dot(n, l), k = c * w * w / (q + ${f(LAMP.near)} * A.w * A.w) * mix(max((face + ${f(LAMP.round)}) / ${f(1 + LAMP.round)}, 0.0), 0.3 + 0.7 * abs(face), soft); if (k * max(B.r, B.g) < 0.002) continue;
     sum += B.rgb * k * lampClear(i, d);
   }
   // (close to a lamp it does not burn out to white, as an eye would not see it so: what is dim stays as it is)
@@ -60,8 +64,10 @@ export function rowOf({ walls = [], trunks = [] }, { x, y, z, reach, skip = 0.35
   for (const [L, k] of [[walls, 0], [trunks, 2]]) for (const s of L) {
     const dx = s.x - x, dz = s.z - z, h = s.half || 0, r = Math.max(0.02, s.r || 0), top = s.top == null ? LAMP.high : s.top - y; if (Math.hypot(dx, dz) > reach + h + r) continue;
     const ux = h ? Math.sin(s.heading || 0) : 0, uz = h ? Math.cos(s.heading || 0) : 0, t0 = Math.max(-h, Math.min(h, -(dx * ux + dz * uz))), least = Math.hypot(dx + ux * t0, dz + uz * t0); if (least < r + skip) continue;
+    // (a wall by the side it turns to the lamp; a trunk or a boulder by its far side: what of it the lamp shines on is lit by its own facing, and its shadow lies behind it)
+    const side = k ? 1 : -1;
     // (a round thing, or a bar as the two rounds at its ends and the band between them, as seen from the lamp)
-    const round = (cx, cz) => { const D = Math.hypot(cx, cz), half = Math.asin(Math.min(1, r / D)), a = Math.atan2(cx, cz), i0 = Math.ceil(ray(a - half)), i1 = Math.floor(ray(a + half)); for (let i = i0; i <= i1; i++) { const o = (i + 0.5) / n * TAU - a; put(i, D * Math.cos(o) - Math.sqrt(Math.max(0, r * r - (D * Math.sin(o)) ** 2)), top, k); } if (i1 < i0) put(Math.round(ray(a)), D - r, top, k); };
+    const round = (cx, cz) => { const D = Math.hypot(cx, cz), half = Math.asin(Math.min(1, r / D)), a = Math.atan2(cx, cz), i0 = Math.ceil(ray(a - half)), i1 = Math.floor(ray(a + half)); for (let i = i0; i <= i1; i++) { const o = (i + 0.5) / n * TAU - a; put(i, D * Math.cos(o) + side * Math.sqrt(Math.max(0, r * r - (D * Math.sin(o)) ** 2)), top, k); } if (i1 < i0) put(Math.round(ray(a)), D + side * r, top, k); };
     round(dx - ux * h, dz - uz * h); if (!h) continue; round(dx + ux * h, dz + uz * h);
     const ax = dx - ux * h, az = dz - uz * h, a0 = Math.atan2(ax, az), da = Math.atan2(Math.sin(Math.atan2(dx + ux * h, dz + uz * h) - a0), Math.cos(Math.atan2(dx + ux * h, dz + uz * h) - a0)), lo = Math.min(a0, a0 + da), hi = Math.max(a0, a0 + da), off = Math.abs(dx * uz - dz * ux);
     for (let i = Math.ceil(ray(lo)); i <= Math.floor(ray(hi)); i++) { const a = (i + 0.5) / n * TAU, across = Math.abs(Math.sin(a) * uz - Math.cos(a) * ux); if (across > 1e-3) put(i, Math.max(0.05, (off - r) / across), top, k); }
@@ -70,7 +76,7 @@ export function rowOf({ walls = [], trunks = [] }, { x, y, z, reach, skip = 0.35
 }
 // how much of its light gets past what stands round it, to a spot that far from it (1: all; the shader's lampClear)
 export function past(row, dx, dy, dz) {
-  const r = Math.hypot(dx, dz), a = Math.atan2(dx, dz) / TAU * LAMP.rays - 0.5, a0 = Math.floor(a), one = (d, t) => { if (r < d + LAMP.bias) return 1; const v = clamp((dy * d / r - t + LAMP.edge) / (2 * LAMP.edge)); return v * v * (3 - 2 * v); }, at = (i) => { i = (((i % LAMP.rays) + LAMP.rays) % LAMP.rays) * 4; return one(row[i], row[i + 1]) * one(row[i + 2], row[i + 3]); }; return at(a0) * (1 - a + a0) + at(a0 + 1) * (a - a0);
+  const r = Math.hypot(dx, dz), a = Math.atan2(dx, dz) / TAU * LAMP.rays - 0.5, a0 = Math.floor(a), soft = (v) => v * v * (3 - 2 * v), one = (d, t, on = 0) => { if (r < d + LAMP.bias) return 1; const v = soft(clamp((dy * d / r - t + LAMP.edge) / (2 * LAMP.edge))); return on ? 1 + (v - 1) * soft(clamp((r - d - LAMP.bias) / on)) : v; }, at = (i) => { i = (((i % LAMP.rays) + LAMP.rays) % LAMP.rays) * 4; return one(row[i], row[i + 1]) * one(row[i + 2], row[i + 3], LAMP.comesOn); }; return at(a0) * (1 - a + a0) + at(a0 + 1) * (a - a0);
 }
 // how bright one lamp makes a face turned to it there, all in all (its shadow too, when it has a row)
 export function glowAt(q, x, y, z) {
