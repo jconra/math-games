@@ -52,7 +52,7 @@ import { makeBuilt } from './built.js?v=1';
 import { touches } from './footprint.js?v=1';
 import { makeTaming } from './taming.js?v=2';
 import { makeMinding } from './minding.js?v=1';
-import { makeEyes } from './eyes.js?v=1';
+import { makeEyes, moonOn } from './eyes.js?v=1';
 import { makeMouth } from './mouthto.js?v=2';
 import { makeTameWork } from './tamework.js?v=2';
 import { herdSteps, nearOf } from './firstsight.js?v=4';
@@ -228,7 +228,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     clipInfo = await (await fetch(BASE + 'clips.json')).json();
     const names = allModelNames();
     let got = 0;
-    const M = await loadModels(names, BASE, { lambert: tier0 !== 'gaming', breathe: gentle ? breathe : null, onEach: () => { got++; const w = 'Bringing in the dinosaurs… ' + got + ' of ' + names.length; if (gentle) along(got / names.length * 0.8, w); else onProgress(got / names.length, w); } });
+    const M = await loadModels(names, BASE, { lambert: tier0 !== 'gaming', breathe: gentle ? breathe : null, onEach: () => { got++; const w = 'Bringing in the dinosaurs… ' + got + ' of ' + names.length; if (gentle) along(got / names.length * 0.8, w); else onProgress(got / names.length, w); } }); for (const m of M.values()) moonOn(m);
     const F = await work(flatSteps(renderer, M)); group.add(F.mesh); flats = F; models = M;
     for (const name of SWIMMERS) { const S = M.get(name); if (S) S.scene.traverse((o) => { if (o.isMesh) seaLook.patch(o.material); }); }
     // (DINO SOUND 4: each breathing swimmer's Surface clip measured once, as it is drawn: how high its body's top is at each moment)
@@ -396,7 +396,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     // (DINO VIEW 4: none till the clips' list is in: an animal first met before it kept a made-up one, Idle alone, for good, and a sea
     // animal so met never played Surface: it came up for air with no breath heard and no ring)
     if (clipInfo) for (const a of items) if (a.model && !a.fly && !a.swim && !a.shore) lieLow.goes(a.id, a.low && a.pose === RESTING, a.v, crowd.drivers.get(a.id));
-    taming.people(persons, simDt); taming.before(items, t, simDt); minding.people(persons, simDt); minding.before(items, t, simDt); eyes.begin(DL.stars, camera, renderer.domElement.height, dt);
+    taming.people(persons, simDt); taming.before(items, t, simDt); minding.people(persons, simDt); minding.before(items, t, simDt); eyes.begin(Math.max(0, Math.min(1, (2 - elevationOf(SUN)) / 10)), camera, renderer.domElement.height, dt);
     const watch = D.looks.value; if (watch && clipInfo) { notice.people(filmT == null && st.speed > 10 ? NOBODY : persons, simDt); notice.before(simDt, items, crowd.drivers, watch); }
     const pose = crowd.step(simDt, !clipInfo ? [] : items.filter((a) => a.model).map((a) => (a.shore ? { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, shore: a.shore } : a.swim ? { id: a.id, kind: a.sp.id, model: a.model, state: a.state, v: a.v, x: a.x, z: a.z, s: a.scale, swim: true, turn: a.swim.turn, surf: a.swim.surf, dive: a.swim.dive, hit: a.swim.hit, bite: a.swim.bite }
       : { id: a.id, kind: a.sp.id, model: a.model, state: a.pose, mood: a.mood, v: a.v, x: a.x, z: a.z, s: a.scale, hurt: a.hurt, fly: a.fly })));

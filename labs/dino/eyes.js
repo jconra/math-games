@@ -1,6 +1,7 @@
 // EYES THAT CATCH THE LIGHT, BY NIGHT: two small lights in the head of a hunter that has you or the lab in mind and looks your way (minding.js). The first that is seen of a pack, out in the trees. One draw call for all
 // of them, most of them eight animals' (MOST); nothing is made before the first. They are where the eyes of the game maker's own models are painted, in the frame of the head bone, measured with
 // rigs/night/danger/rig/eyes.mjs: [his left, his right]; along the bone's y the snout is.
+// And THE MOON ON THEIR BACKS: a thin cold edge along the top of the same hunters' outline by night, so that a dark animal is seen against dark leaves at all (moonOn: once for each model, as it is loaded; nothing by day).
 //   const E = makeEyes({ group });   E.begin(night 0..1, camera, high)   each frame;   E.put(body, model, id, up)  an animal's, after its pose is on (up: how much, 0 to 1);   E.done()
 import * as THREE from 'three';
 import { hash01 } from './driver.js?v=7';
@@ -10,6 +11,12 @@ export const EYES = {
   Giganotosaurus: [[0.0348, 0.0981, -0.0268], [-0.019, 0.0978, -0.0405]], Allosaurus: [[-0.0599, 0.1716, -0.0378], [-0.0601, 0.1737, 0.0347]], Albertosaurus: [[-0.0618, 0.1585, 0.0036], [-0.0362, 0.1597, 0.0511]],
   Carnotaurus: [[0.0762, 0.1708, 0.0373], [0.0092, 0.1887, 0.0312]], Ceratosaurus: [[0.0342, 0.1484, -0.0568], [-0.0489, 0.1489, -0.0482]], Spinosaurus: [[0.0516, 0.0976, -0.005], [0.0095, 0.0978, -0.0533]],
 };
+const RIM = { value: new THREE.Vector3() }, MOON = [0.30, 0.38, 0.56];
+export function moonOn(M) {
+  if (!EYES[M.name]) return; const done = new Set(); M.scene.traverse((o) => { if (!o.isMesh) return; for (const m of [].concat(o.material)) { if (!m || done.has(m)) continue; done.add(m); const prev = m.onBeforeCompile, own = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey'), key = m.customProgramCacheKey;
+    m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); sh.uniforms.uMoonRim = RIM; const at = sh.fragmentShader.includes('#include <opaque_fragment>') ? '#include <opaque_fragment>' : '#include <output_fragment>'; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uMoonRim;').replace(at, '{ float mr = 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 ), mu = dot( normal, normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) ); outgoingLight += uMoonRim * ( mr * mr * smoothstep( -0.25, 0.7, mu ) + 0.16 * smoothstep( 0.2, 1.0, mu ) ); }\n' + at); };
+    m.customProgramCacheKey = () => 'moon|' + (own ? key.call(m) : String(prev)); m.needsUpdate = true; } });
+}
 const COLOUR = { Tyrannosaurus: [1, 0.62, 0.2], Giganotosaurus: [1, 0.5, 0.2], other: [0.86, 1, 0.42] }, MOST = 8;
 // (how bright an eye is that looks along `way`, seen from there: not at all from the side of it or from behind, and shut for a moment now and then)
 export const shine = (dot, far) => { const a = Math.max(0, Math.min(1, (dot - 0.12) / 0.6)), f = Math.max(0, Math.min(1, (far - 1.5) / 4)) * Math.max(0, Math.min(1, (95 - far) / 40)); return a * a * (3 - 2 * a) * f; };
@@ -24,7 +31,7 @@ export function makeEyes({ group }) {
   };
   const boneOf = (B) => { let b = bones.get(B); if (b === undefined) { b = null; B.o.traverse((o) => { if (!b && o.isBone && o.name === 'head') b = o; }); bones.set(B, b); } return b; };
   return {
-    begin(dark, camera, h, dt) { n = 0; night = dark; cam = camera; high = h; t += dt; },
+    begin(dark, camera, h, dt) { n = 0; RIM.value.set(...MOON).multiplyScalar(dark); night = dark; cam = camera; high = h; t += dt; },
     put(B, model, id, up = 1) {
       const E = EYES[model]; if (!E || n >= MOST || night < 0.05 || up < 0.05 || !cam) return; const b = boneOf(B); if (!b) return; if (shut(id, t)) return; b.updateWorldMatrix(true, false); const C = COLOUR[model.split('-')[0]] || COLOUR.other; cam.getWorldPosition(c);
       const m = b.matrixWorld, mx = (E[0][0] + E[1][0]) / 2, my = (E[0][1] + E[1][1]) / 2, mz = (E[0][2] + E[1][2]) / 2, s = B.s || 1; let any = false;
