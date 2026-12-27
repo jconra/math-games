@@ -207,7 +207,8 @@ island's own (`labs/dino/README.md`, "Fish"): what you take is out of that very 
 With a spear it says "Fish here"; without one what a spear wants. E: you walk to the water's edge, the question (or the ring) comes up, one fish comes to the point, and the thrust is WEAPONS' own (`wield.js`,
 lent by `weapons.js` `lend`). The splash and the fish on the point are the frame the spear is longest (`W.on('reach')`); from that frame it is out of the water and yours, also if the page is shut then.
 
-- `fish.js` the part; `shoal.js` where one stands (`bankAt`) and how they swim (`makeShoal`), `fishsum.js` the questions, `fishpics.js` their pictures in the Help: all but the first need no page
+- `fish.js` the part; `shoal.js` where one stands (`bankAt`) and how they swim (`makeShoal`), `fishsum.js` the questions, `fishpics.js` their pictures in the Help: all but the first need no page. `drops.js` the drops of a small splash; the rings are the water's own (`stirUp`)
+- While it lasts the view goes a little round to one side and higher (`SEEN`), so that your own back does not hide the catch, and back again after it
 - Every number is in `rules_fish.js`, stand-ins; a fish weighs 2.5 lb and feeds 25 (`rules_things.js`): ten for a pound, as the questions say
 - On Friendly the spear is called a fishing spear, and fish are all it is for: `weapons.js` aims nothing there
 - The dial `fishSeen` (`quality.js`): three, four or six are seen
