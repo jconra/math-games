@@ -1,6 +1,6 @@
 // THE PICTURE FOR HOW MUCH WARMER, drawn in light on the question's card (labs/holo-ui/askpics.js, which this adds to when it is loaded, as fencepics.js does):
 //   { type: 'warmth', a, b }     a glass tube lying down with its degrees: how warm it is (filled up to there), and how warm it likes it (a mark); what lies between them is what is asked for
-import { DRAW } from '../../labs/holo-ui/askpics.js?v=3';
+import { DRAW } from '../../labs/holo-ui/askpics.js?v=4';
 import { glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write } from '../../labs/holo-ui/type.js?v=3';
 

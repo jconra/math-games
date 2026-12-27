@@ -19,7 +19,7 @@ export const DANGER = {
   // what is raw lies in the pack where you fell; tools, weapons, food and drink stay with you, and of the rest these too
   stays: ['arrow', 'round', 'saddle', 'bigsaddle', 'bonehelmet', 'bonechest', 'bonebracers', 'bonekilt'], pack: { reach: 1.9, light: 26, tall: 0.52 },
   // where the cot stands in the control room (the lab's plan: under the window, its foot free of the way to the door), how it is turned, how long it is, how high on it you lie (shares of its height)
-  cot: { at: [-0.97, 7.14], turn: Math.PI / 2, long: 1.88, lies: 1 },
+  cot: { at: [-0.97, 7.14], turn: Math.PI / 2, long: 1.88, lies: 1, beside: [-0.8, -0.3] },          // (beside: across the room (the lab's plan), from where you stand at the cot to where you stand at the console, which the cot reaches in front of: there the console's sign goes first, `cotLast`)
   // your partner, hurt: under this they sit down; helped up they have so much
   mate: { harm: 0.8, helped: 60, health: 100, sits: { down: 0.9, up: 0.7, high: 0.42, back: 0.17, lean: 0.62, hand: [0.13, 0.5, 0.3] } },          // (sits: seconds down and up; their hips over the ground as a share of standing, how far back; how bent; where the hands lie: aside, up, ahead)
   // ---- mending ---- (points an hour of the island, when food and water are over `fed`; asleep on the cot)
@@ -34,3 +34,5 @@ export const DANGER = {
   // hunting: what a small one gives, by its weight: one meat for so many kg, no more than `most`
   meat: { kg: 12, most: 4, big: 60 },
 };
+// how long the cot's sign waits behind another's (reach.js `last`), by where across the room you stand (the lab's plan): beside it hardly at all, before the console long enough for the console's own to go first
+export const cotLast = (x, [a, b] = DANGER.cot.beside) => 0.2 + 0.6 * Math.max(0, Math.min(1, (x - a) / (b - a)));

@@ -8,11 +8,11 @@ import * as THREE from 'three';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=8';
 import { pounds } from '../../labs/dino/feedsum.js?v=1';
 import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
-import { makeHeel, atLab, doorSpot } from './heel.js?v=2';
+import { makeHeel, atLab, doorSpot } from './heel.js?v=3';
 import { makeTread } from './tread.js?v=1';
-import { askBaby } from './eggsum.js?v=1';
+import { askBaby } from './eggsum.js?v=2';
 import { makeCoat } from './coat.js?v=2';
-import { makeAges } from './hatchery.js?v=1';
+import { makeAges } from './hatchery.js?v=2';
 import { BABY, SIZES } from './rules_eggs.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 };
@@ -58,7 +58,7 @@ export function makeBabies(G, { S, L, had = {}, last = {} }) {
     if (inLab) q.y = r.pos.y = G.floor(q.x, q.z); else { const h = isle.heightAt(q.x, q.z), w = isle.waterDepthAt(q.x, q.z), up = Math.max(0, w - (r.long || 0.5) * 0.2); q.y = up > 0 ? h + up : undefined; r.pos.set(q.x, h, q.z); }
     q.look = !busy && (waits ? Math.hypot(at.x - me.pos.x, at.z - me.pos.z) < 6 : d < 3 && you.speed < 0.3) && q.mood !== 'rest' ? { x: me.pos.x, y: me.pos.y + 1.45, z: me.pos.z } : null; if (!busy) q.play = null;
     // (held up by a door, a fence, deep water, or left far behind: when you do not see it, it is where you were a moment ago)
-    const lost = !stay && !goes && (d > BABY.far || (d > 4.5 && at.v < 0.3)); r.far = lost ? r.far + dt : 0; if (r.far > (d > BABY.far ? 1.5 : 5) && trail.length > 4) { const t = (waits ? [[you.x, you.z, me.pos.y]] : trail).find((p) => (waits || (Math.hypot(p[0] - me.pos.x, p[1] - me.pos.z) > 1.3 && !atLab(G.lab, { x: p[0], z: p[1] }))) && !sees(p[0], p[2] + 0.2, p[1])) || (!waits && d > BABY.far && !atLab(G.lab, { x: me.pos.x - Math.sin(view.yaw) * 5, z: me.pos.z - Math.cos(view.yaw) * 5 }) && [me.pos.x - Math.sin(view.yaw) * 5, me.pos.z - Math.cos(view.yaw) * 5]); if (t && !sees(at.x, isle.heightAt(at.x, at.z) + 0.2, at.z)) { H.leap(t[0], t[1], me.heading); r.pos.set(t[0], me.pos.y, t[1]); r.far = 0; } }
+    const lost = !stay && !goes && (d > BABY.far || (d > 4.5 && at.made < 0.3)) /* (what it made, not what it wants: held by a wall it wants 5 and makes nothing) */; r.far = lost ? r.far + dt : 0; if (r.far > (d > BABY.far ? 1.5 : 5) && trail.length > 4) { const t = (waits ? [[you.x, you.z, me.pos.y]] : trail).find((p) => (waits || (Math.hypot(p[0] - me.pos.x, p[1] - me.pos.z) > 1.3 && !atLab(G.lab, { x: p[0], z: p[1] }))) && !sees(p[0], p[2] + 0.2, p[1])) || (!waits && d > BABY.far && !atLab(G.lab, { x: me.pos.x - Math.sin(view.yaw) * 5, z: me.pos.z - Math.cos(view.yaw) * 5 }) && [me.pos.x - Math.sin(view.yaw) * 5, me.pos.z - Math.cos(view.yaw) * 5]); if (t && !sees(at.x, isle.heightAt(at.x, at.z) + 0.2, at.z)) { H.leap(t[0], t[1], me.heading); r.pos.set(t[0], me.pos.y, t[1]); r.far = 0; } }
   }
 
   // ── fed from your hand, and stroked ── it comes right up before you, and you go down to it
