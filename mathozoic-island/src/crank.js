@@ -6,7 +6,7 @@
 //   they let go. C.spot(b) -> { x, z, heading } where one stands to wind it, C.low() the crank that needs it most, or null: to walk them there from far off
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Maker, CELL as C, T, lash } from '../../labs/holo-ui/items.js?v=5';
+import { Maker, CELL as C, T, lash } from '../../labs/holo-ui/items.js?v=6';
 import { real, plank, round } from './kinds.js?v=3';
 import { BUILDINGS } from './rules_things.js?v=5';
 import { POWER } from './rules_power.js?v=1';

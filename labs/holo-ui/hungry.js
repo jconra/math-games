@@ -6,10 +6,10 @@
 //                                     `lift` metres over that (0.55); never smaller on the screen than it can be read
 //   H.update(dt, { food, on, at })    shown while food (0 to 100) is under logic.js HUNGRY and `on`
 import * as THREE from 'three';
-import { Panel, makeCone } from './holo.js?v=5';
+import { Panel, makeCone } from './holo.js?v=6';
 import { drawFrame, glow, INK } from './frame.js?v=1';
 import { write } from './type.js?v=3';
-import { hungerWord, pace } from './logic.js?v=8';
+import { hungerWord, pace } from './logic.js?v=9';
 import { faceYaw } from './inventory.js?v=11';
 import { pxAt } from './prompt.js?v=6';
 

@@ -19,6 +19,7 @@ There is no build step and nothing is copied: the game is three labs in one scen
 | `labs/holo-ui/logic.js`, `inventory.js`, `figure.js`, `beam.js`, `hungry.js`, `grip.js` | things and weights, the inventory, you as lines, the storage bar and its beam, "Hungry", a tool in a closed hand |
 | `labs/holo-ui/ask.js`, `swing.js` | the question's card, the ring for math off, where an axe's blow goes |
 | `mathwood-valley/src/math/gathering.js` | the questions, at each player's own step, and what becomes of an answer |
+| `berrysum.js` | the question at a berry bush, about that very bush: its own number of berries, on a branch, branch by branch, picked, not ripe, shared out (the step is still `gathering.js`'s; `tests/berrysum.test.mjs`) |
 | `pi-nebula/src/pets/petpose.js` | the stoop: a hand to the water, a hand in a bush |
 | `shared/players.js` | the save |
 | `pi-nebula/kit/crew.js`, `src/player.js`, `chase.js`, `walls.js`, `moves.js` | the people, their walking, the camera behind you |
@@ -141,6 +142,10 @@ from behind your shoulder, and the question opens on a card beside the thing. No
 away. A wrong answer is another try. The right one sets you swinging, one heavy swing for each three chops; the tree falls away from you, its
 trunk goes up the beam and the stump stays. With the math off you hold the key while a ring fills, and the rest is the same;
 let go and the blows done stay done.
+From the key to the first blow is about a second and a quarter: the last step, the turn and the tool going up are one movement (`gather.js`
+`LUNGE`, `QUICK`, `NEAR_BY`), and at a stone a place close by is taken before a better view of the blow (`stand.js` `close`). The ring stands beside
+you and the thing you work on, never over your head and hands, at every station too (`ask.you`, `ringBeside` in `labs/holo-ui/logic.js`). A hint
+("Press C to make a spear") is never said in the place of a sign: at the foot of the screen then, or on a narrow one when the sign has gone.
 
 - **What a thing gives is by its own size**, never by the answer nor by whether the math is on
 - **A stone axe cuts only thin trees** (`rules.js` `cuts`); at a thicker one the sign says "Needs a better axe". An iron axe cuts any tree, in half the swings

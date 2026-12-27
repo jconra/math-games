@@ -2,7 +2,7 @@
 // about it, and who hatched.
 //   const L = makeLogPage(G, { log })      log: { [kind]: { n: how many hatched, names: [...], day: the first, form } }      a page of lightpage.js: show, keys, step, draw
 import * as THREE from 'three';
-import { LIGHT } from '../../labs/holo-ui/holo.js?v=5';
+import { LIGHT } from '../../labs/holo-ui/holo.js?v=6';
 import { standing } from './hatchery.js?v=2';
 import { INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';

@@ -3,7 +3,7 @@
 // possible": so off to begin with; no box round it; only the tools you have; and gone while anything else is up, or a sign hangs where it is, or the page's own line of help is there.
 //   const T = makeToolbar(G, own)     T.step(dt, clear) (clear: nothing else is up), T.draw(renderer), T.pressed(x, y) -> true if it was a tool of it that was pressed; T.row [{ id, x, y, w, h }], on the page
 import * as THREE from 'three';
-import { Panel } from '../../labs/holo-ui/holo.js?v=5';
+import { Panel } from '../../labs/holo-ui/holo.js?v=6';
 import { glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write } from '../../labs/holo-ui/type.js?v=3';
 export const BAR = { cell: 50, high: 40, up: 10, calm: 0.8, map: 170, buttons: 84 };          // (points: one tool, how high, how far over the edge; how strong it is drawn; and what the small map and a thumb's round buttons take of the edge)

@@ -9,16 +9,16 @@
 import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
-import { Grip } from '../../labs/holo-ui/grip.js?v=4';
-import { toolMesh } from '../../labs/holo-ui/figure.js?v=3';
-import { solidMaterial } from '../../labs/holo-ui/items.js?v=5';
-import { CUT, WAYS } from '../../labs/holo-ui/swing.js?v=2';
+import { Grip } from '../../labs/holo-ui/grip.js?v=5';
+import { toolMesh } from '../../labs/holo-ui/figure.js?v=4';
+import { solidMaterial } from '../../labs/holo-ui/items.js?v=6';
+import { CUT, WAYS } from '../../labs/holo-ui/swing.js?v=3';
 import { inside, BODY } from '../../labs/dino/walk.js?v=5';
 import { recipeOf } from './cast.js?v=5';
 import { fallWay, woodOf, wrap } from './reach.js?v=12';
 import { barkAt, middleOf, makeBite } from './bite.js?v=3';
-import { contact, standAt } from './stand.js?v=2';
-import { makeBend } from './bend.js?v=2';
+import { contact, standAt } from './stand.js?v=3';
+import { makeBend } from './bend.js?v=3';
 import { turnTo } from './people.js?v=11';
 import { heardTree } from './sounds.js?v=14';
 
