@@ -44,7 +44,7 @@ import { makeCarry, nameOf } from './carry.js?v=12';
 import { RULES } from './rules.js?v=10';
 import { openSave, makeSaver } from './save.js?v=8';
 import { makeGather } from './gather.js?v=17';
-import { STAGE, MELT } from './stage.js?v=5'; import { makeLight } from './scare.js?v=2'; import { openSettings } from './settings.js?v=1';
+import { STAGE, MELT } from './stage.js?v=5'; import { makeLight } from './scare.js?v=2'; import { happens } from './taken.js?v=1'; import { openSettings } from './settings.js?v=1';
 // (who the two of you are, and up from the table: the start menu's)
 import { CAST, other } from './cast.js?v=4'; import { wayFrom, narrow, aroundTable } from './chairs.js?v=2'; import { makeRising } from './rising.js?v=2';
 
@@ -157,11 +157,16 @@ const DO = {
   'door pushed'() {}, 'where are we'() { sounds.play('where are we', { at: voice() }); },
 };
 function landed() {                                    // (the moment itself, under the white)
-  people.leave(); held = 1; steady = 0; isle.pause(true); if (isle.sound) quietly(0);
+  people.leave(); held = 1; steady = 0; isle.pause(true); if (isle.sound) quietly(0); leftOutside();
 }
 // (the island's calls: louder and softer by the door; its own setting, kept by the Dino Lab in this browser, is left as it was)
 let quietAt = -1; function quietly(v) { v = Math.min(1, Math.round(v * 20) / 20 * 0.8 * OWN.loud); if (v === quietAt) return; quietAt = v; let was = null; try { was = localStorage.getItem('dinolab.sound'); } catch (e) { /* no storage */ } isle.sound.on = true; isle.sound.setVolume(v); try { if (was == null) localStorage.removeItem('dinolab.sound'); else localStorage.setItem('dinolab.sound', was); } catch (e) { /* no storage */ } }
 
+// THE SCARY START (taken.js: when, where; takenview.js): on Scary, as a new game's door opens for the first time, somebody was left outside. Never from a save. ?at=out&scare=scary&boss=1 shows it
+let taken = null; const headIn = new THREE.Vector3(); function leftOutside() {
+  if (!happens({ scare: scare(), fresh: NEW, asked: TRY && Q.has('boss') })) return; const d = places.door.at;
+  import('./takenview.js?v=1').then((m) => m.makeTakenView({ THREE, isle, lib: crew, sounds, camera, door: { x: d.x, y: d.y, z: d.z, heading: LANDED.heading }, day: () => dayLevel, say: (n) => sounds.say(n, { at: voice }), dress: (c) => shine(c, roomLight) })).then((k) => { taken = k; if (!pushed) isle.pause(document.hidden); }).catch((e) => console.error('the scary start: ', e));
+}
 // ── 5. what you can do ──
 let offered = null; const doorAt = places.door.at.clone(), doorSign = new THREE.Vector3();
 const slope = makeSlope({ THREE, height: (x, z) => isle.heightAt(x, z) }), hands = makeHands({ door: [0, 10], half: 0.61 }), HOLDS = { hands: null, palms: [null, null], fingers: [[0, 1, 0], [0, 1, 0]], share: [0, 0] };
@@ -343,6 +348,7 @@ function step(dt, ext = null) {
   sounds.update(camera); feet.update([{ id: 'you', who: me, c: me.c, at: me.pos, surface: () => under(me) }, { id: 'partner', who: partner, c: partner.c, at: partner.pos, surface: () => under(partner) }]);
   if (pushed) { airIn = Math.min(1, airIn + dt / 1.5); const inside = lab.indoors(camera.position), much = throughDoor(inside, door.at); sounds.air(airIn * (inside ? Math.min(1, door.at * 1.1) * (0.35 + 0.65 * clamp((p[1] - 6) / 4, 0, 1)) : 1) * sounds.hush, sunUp); if (sounds.heard) quietly(much * sounds.hush); }
   if (going && nearer && !zoom) { view.chase.zoom += (1 - view.chase.zoom) * (1 - Math.exp(-dt * 0.9)); if (view.chase.zoom > 0.99) nearer = false; } if (zoom) nearer = false;      // (closer behind you while they talk; back to its usual place as you set off)
+  if (taken && !held) { taken.step(dt, { door: door.at, you: me.pos, eye: people.headOf(me, headIn) }); if (taken.done) taken = null; }
   wades(dt, move); help();
 }
 
@@ -448,5 +454,5 @@ const uncover = () => { covered = false; mark('shown'); input.enabled = true; if
 const GL = renderer.getContext(), dot1 = new Uint8Array(4);
 function behindTheWait(now, gap) { if (told) return; if (!isleReady && !trouble && now - coverFrom < WAITS) return; if (isleReady && !allMade) { if (STAGE.on) { stepAt = performance.now(); makeSome(); return; } makeAll(); } step(0); draw(0); GL.readPixels(0, 0, 1, 1, GL.RGBA, GL.UNSIGNED_BYTE, dot1); quick = gap < 34 ? quick + gap : 0; if (quick > 150 || trouble || (coverTo ||= now) + 1500 < now) { if (STAGE.on) { told = true; STAGE.ready(uncover); } else uncover(); } }
 step(0); draw(0); mark('first'); coverFrom = performance.now(); if (HOLD || from) uncover();
-window.__game = { carry, gather, SAVE, saver, plain, tryOne, THREE, renderer, scene, camera, get isle() { return isle; }, lab, walls, ways, people, me, partner, view, signs, sounds, get opening() { return opening; }, get meeting() { return meeting; }, get guide() { return guide; }, get way() { return way; }, arrive, after, comes, inside, toDoor, hands, door, input, places, G, DIALS, feet, frames, holdLog, log, step, draw, state, LANDED, planOf, use, eyes, run(on) { running = on; last = performance.now(); }, get isleReady() { return isleReady; }, get ready() { return !covered; } };
+window.__game = { get taken() { return taken; }, carry, gather, SAVE, saver, plain, tryOne, THREE, renderer, scene, camera, get isle() { return isle; }, lab, walls, ways, people, me, partner, view, signs, sounds, get opening() { return opening; }, get meeting() { return meeting; }, get guide() { return guide; }, get way() { return way; }, arrive, after, comes, inside, toDoor, hands, door, input, places, G, DIALS, feet, frames, holdLog, log, step, draw, state, LANDED, planOf, use, eyes, run(on) { running = on; last = performance.now(); }, get isleReady() { return isleReady; }, get ready() { return !covered; } };
 STAGE.frame(loop);
