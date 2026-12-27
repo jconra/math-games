@@ -54,6 +54,7 @@ const BARK = [0.34, 0.25, 0.16], WOOD = [0.8, 0.62, 0.4], GREY = [0.62, 0.6, 0.5
 // Everything else of the work, the question, the ring, where you stand, the pick and your partner, is the boulder's)
 export function makeGather({ scene, camera, canvas, input, me, partner, view, ways, carry, sounds, isle, centre, player, math = true, floor, begun = [], saved = () => {} }) {
   const front = new THREE.Scene(), ask = counting(makeAsk(front), { player, saved: () => saved() }) /* (every answer on it counts in the shared levels) */, bend = makeBend(me, floor), V = new THREE.Vector3(), E = new THREE.Vector3(), key = () => (input.touch ? 'Tap' : 'E');
+  ask.you = () => (view.own ? null : me.pos);          // (every ring hangs beside you, never over your own head and hands)
   let arms = makeArms(me.c), grip = carry.grip;      // (another body while the slides are still up: G.recast)
   const dealt = new Map(), paid = new Map(), felled = [], bites = []; let J = null, near = null, looked = 0, held = false, finger = null, ringOver = 0, sizes = { W: 1, H: 1 }, wayOut = null, seed = 1; try { fix(player); } catch (e) { console.warn('the math levels could not be read', e); }
   for (const { id, ...q } of begun) paid.set(id, q);          // (what you had begun when the page was left: its question is answered, and so many blows are in it)

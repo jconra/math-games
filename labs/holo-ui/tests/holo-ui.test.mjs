@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ITEMS, ORDER, TEN, HANDY, store, count, weight, room, fits, toolsIn, add, take, move, segments, bestTool, chopsFor, swingsFor, hangBeside, woodFrom, pace, paceOf, hungerWord, thirstWord, snap, fence, postsAlong, BAY, long } from '../logic.js';
+import { ITEMS, ORDER, TEN, HANDY, store, count, weight, room, fits, toolsIn, add, take, move, segments, bestTool, chopsFor, swingsFor, hangBeside, ringBeside, woodFrom, pace, paceOf, hungerWord, thirstWord, snap, fence, postsAlong, BAY, long } from '../logic.js';
 import { outline } from '../frame.js';
 import { has } from '../type.js';
 import { DIALS, ORDER as FIRST, TIERS, setTier, on } from '../dials.js';
@@ -93,4 +93,11 @@ test('a card hangs beside the thing and whoever works at it, over neither: right
   const Q = hangBeside(-0.5, 0.3, 1, 0.1, 2); assert.ok(Q.side === 1 && Q.fit === 1 && Math.abs(Q.at - 0.9) < 1e-9); const L = hangBeside(0, 1.4, 1, 0.1, 2); assert.equal(L.side, -1); assert.ok(Math.abs(L.at + 0.6) < 1e-9 && L.fit === 1);
   const S = hangBeside(-0.7, 0.7, 1, 0.1, 1.7); assert.equal(S.side, 1); assert.ok(Math.abs(S.fit - 0.9) < 1e-9 && Math.abs(S.at + S.fit / 2 - 1.7) < 1e-9, 'its far side just in the picture'); assert.equal(hangBeside(-1, 1, 1, 0.1, 1.2).fit, 0.8, 'never too small to read');
   assert.equal(hangBeside(0, 1.4, 1, 0.1, 2, 1).side, 1, 'settled as it opens, it keeps to its side');
+});
+test('a ring hangs beside the thing and never over whoever works at it; it keeps to its side; with no room on either side it is over the head', () => {
+  const r = 0.2, who = (x) => ({ x, wide: 0.42, top: 0.9 }), clear = (o, w, y) => Math.abs(o.x - w.x) >= w.wide + r - 1e-9 || y + o.up - r >= w.top;
+  assert.ok(Math.abs(ringBeside({ x: 0, y: 0, r }).x - r * 1.23) < 1e-9, 'nobody in the way: to the right of the thing');
+  for (const x of [-0.9, -0.4, 0, 0.4, 0.9]) for (const most of [2, 1.2, 0.8]) for (const side of [0, 1, -1]) { const w = who(x), o = ringBeside({ x: 0, y: 0.2, r, who: w, most, side }); assert.ok(clear({ ...o, x: o.x + Math.sign(o.x - w.x) * r * 0.25 }, w, 0.2), `${x} ${most} ${side}: ${JSON.stringify(o)}`); assert.ok(Math.abs(o.x) <= most + 1e-9); }
+  assert.equal(ringBeside({ x: 0, y: 0.2, r, who: who(0.4) }).side, -1, 'the nearer side'); assert.equal(ringBeside({ x: 0, y: 0.2, r, who: who(0.05), side: -1, most: 2 }).side, -1, 'kept');
+  const up = ringBeside({ x: 0, y: 0.2, r, who: who(0), most: 0.3 }); assert.ok(up.up > 0.7 && up.x === 0); assert.equal(ringBeside({ x: 0, y: 1.3, r, who: who(0) }).up, 0, 'high enough as it is');
 });
