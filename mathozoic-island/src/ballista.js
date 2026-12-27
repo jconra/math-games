@@ -5,7 +5,7 @@
 //   M.more (gather.js's), M.kind (stations.js's), M.job, M.fire(), M.step(dt), M.stop(), M.touch(on)
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { BUILDINGS } from './rules_things.js?v=3';
+import { BUILDINGS } from './rules_things.js?v=4';
 import { BALLISTA as R, AIM } from './rules_weapons.js?v=1';
 import { angleFor, aimedAt } from './flight.js?v=1';
 import { tableOf } from './aimsum.js?v=1';
@@ -57,7 +57,7 @@ export function makeBallista(G, W) {
   // what it is meant for: the animal the picture's middle is at or above, and how far off it is; its angle, if the sum was right
   function look(dt) {
     const b = J.b, eye = camera.position.toArray(), way = v1.set(0, 0, -1).applyQuaternion(camera.quaternion).toArray(), N = isle.near(b.x, b.z, 150, 'animals').animals; for (const a of N) { const m = Math.hypot(a.x - b.x, a.z - b.z) < 90 && isle.minds.mouth?.(a.id); if (m) a.mouth = m; }
-    const got = aimedAt(N, eye, way, { cone: 0.09, look: 150, drop: (d) => (T.right ? 0 : d * Math.tan((angleFor(d, R.speed) ?? 30) * DEG)) }); T.animal = got ? got.animal : null; const from = place(b, NOCK, v2); T.d = got ? Math.hypot(got.mid[0] - from.x, got.mid[2] - from.z) : null; T.up = got ? got.mid[1] - from.y : 0; if (T.right && (!T.animal || T.animal.id !== T.right)) { if ((T.lost = (T.lost || 0) + dt) > 1.5) T.right = null; } else T.lost = 0;
+    const got = aimedAt(N, eye, way, { cone: 0.09, look: 150, drop: (d) => (T.right ? 0 : d * Math.tan((angleFor(d, R.speed) ?? 30) * DEG)), seen: W.seen }); T.animal = got ? got.animal : null; const from = place(b, NOCK, v2); T.d = got ? Math.hypot(got.mid[0] - from.x, got.mid[2] - from.z) : null; T.up = got ? got.mid[1] - from.y : 0; if (T.right && (!T.animal || T.animal.id !== T.right)) { if ((T.lost = (T.lost || 0) + dt) > 1.5) T.right = null; } else T.lost = 0;
     let yaw = Math.atan2(way[0], way[2]), pitch = Math.asin(way[1]) / DEG; if (got) { const t = got.d, px = eye[0] + way[0] * t, pz = eye[2] + way[2] * t; yaw = Math.atan2(px - b.x, pz - b.z); if (T.right === got.animal.id) { yaw = Math.atan2(got.mid[0] - b.x, got.mid[2] - b.z); pitch = angleFor(T.d, R.speed, T.up) ?? pitch; } } return [yaw, clamp(pitch, R.low, R.high)];
   }
   const more = {
@@ -74,6 +74,7 @@ export function makeBallista(G, W) {
       const A = q.A, [yaw, pitch] = look(dt), still = J.busy > 0 ? 0.15 : 1, ey = wrap(yaw - heading(b)), ep = pitch - A.pitch, wy = clamp(ey * 3.2, -R.turn, R.turn) * still, wp = clamp(ep * 3, -R.raise / DEG, R.raise / DEG) * still; A.wy += clamp(wy - A.wy, -1.9 * dt, 1.9 * dt); A.wp += clamp(wp - A.wp, -60 * dt, 60 * dt); A.yaw = wrap(A.yaw + A.wy * dt); A.pitch = clamp(A.pitch + A.wp * dt, R.low, R.high); J.off = Math.abs(ey) + Math.abs(ep) * DEG;
       // let go, and wound back: the string home in a blink, then the windlass, hand over hand, and a new bolt laid on it
       if (J.busy > 0) { J.busy -= dt; const t = R.reload - J.busy; if (t < 0.09) A.draw = 1 - ease(t / 0.09) * 1.06; else if (t < 0.4) A.draw = -0.06 * Math.cos((t - 0.09) * 42) * Math.exp(-(t - 0.09) * 11); else { const u = clamp((t - 0.55) / (R.reload - 1.15)); A.draw = Math.max(0, u); A.wound = -u * Math.PI * 2 * 3; J.winds = u > 0 && u < 1; A.bolt = clamp((t - (R.reload - 0.55)) / 0.5); } if (J.busy <= 0) { A.draw = 1; A.bolt = 1; A.wound = 0; J.winds = false; } }
+      if (J.winds) sounds.keep?.('ballista wound', 'crank', { at: place(b, WIND, v2).clone(), k: 0.7, values: { speed: 1.4 } });          // (the hand crank's sound, borrowed)
       J.kick = Math.max(0, (J.kick || 0) - dt / 0.35); pose(q); const nx = spot(b); walls.move(me.pos, (nx.x - me.pos.x) * Math.min(1, dt * 10), (nx.z - me.pos.z) * Math.min(1, dt * 10)); me.heading = wrap(me.heading + wrap(heading(b) - me.heading) * (1 - Math.exp(-dt * 9)));
       const w = W.wield(); w.way = 'ballista'; w.walks = false; w.look(heading(b), A.pitch * DEG * 0.6); const f = wayOf(b, V3()), side = V3(Math.cos(heading(b)), 0, -Math.sin(heading(b))); w.grips = ['L', 'R'].map((s2, i) => { const c = GRIP.clone().setX(GRIP.x * (i ? 1 : -1)).sub(WIND).applyAxisAngle(V3(1, 0, 0), A.wound).add(WIND), up = V3(0, 0.95, 0.35).normalize().applyAxisAngle(V3(1, 0, 0), A.wound).add(c); const p = place(b, c, V3()), e = place(b, up, V3()).sub(p).normalize(); return { p, h: e, f: f.clone(), side: side.clone().multiplyScalar(i ? -1 : 1) }; }); { const hands = (w.grips[0].p.y + w.grips[1].p.y) / 2 - me.pos.y, want = J.winds ? 0.72 + (0.95 - hands) * 0.9 : clamp((1.12 - hands) * 1.7, 0, 0.8); w.stoop = (w.stoop || 0) + (want - (w.stoop || 0)) * (1 - Math.exp(-dt * (J.winds ? 14 : 7))); } w.step(dt);
       return { ...o, move: NONE, run: false, yaw: me.heading, clip: 'Stand_Listen', clipSpeed: 1, face: null };
@@ -86,7 +87,7 @@ export function makeBallista(G, W) {
     step(dt) {
       if (after && (after[0] -= dt) <= 0) { const id = after[1]; after = null; if (id && !J && !carry.S?.hand) carry.hold(id); } if (J && (G.of.danger?.busy || Math.hypot(J.b.x - me.pos.x, J.b.z - me.pos.z) > (J.state === 'man' ? 3 : 7))) stop(); /* (knocked down, or carried off: danger.js has the body then, and `before` above is never asked) */ if (!J || J.state !== 'man') return false; if (T.asking && W.threat()) { T.asking = null; gather.ask.shut(); T.since = 0; } const b = J.b, A = own(b).A; b.data.at = [+A.yaw.toFixed(3), +A.pitch.toFixed(1)]; if (J.wordFor > 0) J.wordFor -= dt; T.since += dt; const a = T.animal, up = Math.round(A.pitch);
       T.calm = a && a.id !== T.shot && W.calm(a) && J.busy <= 0 ? T.calm + dt : 0; if (gather.math && !T.asking && !gather.ask.isOpen && T.calm > AIM.calm && T.since > 20 && T.d > 14 && T.right !== a.id) { T.since = 0; const id = a.id; T.asking = W.ask(a, T.d, (right) => { T.asking = null; T.since = 0; if (right) T.right = id; }); if (!T.asking) T.since = -10; }
-      W.sight.aim({ on: true, ready: J.busy <= 0 && J.off < 0.12, far: T.d, per: 0, right: !!T.right && a?.id === T.right, word: J.wordFor > 0 ? J.word : J.busy > 0 || (T.right && a?.id === T.right) ? '' : `up ${up} degrees` }); return true;          // (put right by the answer: its own number says it no more)
+      W.sight.aim({ on: true, ready: J.busy <= 0 && J.off < 0.12, quiet: !!T.asking, far: T.d, per: 0, right: !!T.right && a?.id === T.right, word: J.wordFor > 0 ? J.word : J.busy > 0 || (T.right && a?.id === T.right) ? '' : `up ${up} degrees` }); return true;          // (put right by the answer: its own number says it no more)
     },
   };
 }

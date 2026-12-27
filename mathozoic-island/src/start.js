@@ -5,10 +5,10 @@
 // A SAVED GAME opens on the same room with one slide of its own, "Welcome back": Continue or New game (slides.js BACK). Its island is made meanwhile, and the white of the experiment takes
 // you to it. ?at=, ?quick and ?hold have no slides: main.js is asked for at once, and starts behind the turning rings as it always has.
 //   window.__start, for the rigs: { took, deck, P (pick.js), G (picking.js), table, saved, next(), back(), pick(k), where(k), done, frames }
-import { STAGE, MELT } from './stage.js?v=4';
+import { STAGE, MELT } from './stage.js?v=5';
 import { RULES } from './rules.js?v=10';
-import { openSave, SCARES } from './save.js?v=7';
-import { EVERYONE } from './cast.js?v=4';
+import { openSave, SCARES } from './save.js?v=8';
+import { EVERYONE, CAST, other } from './cast.js?v=4';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), T = window.__start = { took: {}, frames: [] }, took = (k) => { T.took[k] ??= Math.round(performance.now()); };
 // ("New game" on "Welcome back" opens the page again with ?new=again, and somebody else's card with ?play=<their id>: the island being made behind the slides is the one played last.
@@ -17,16 +17,16 @@ const BARE = Q.has('at') || Q.has('quick') || Q.has('hold'), PLAY = Q.get('play'
 // (as many kept as there is room for: ?new comes to "Welcome back" too, where one can be given up. No address ever takes an island away)
 let SAVE = openSave({ rules: RULES, you: Q.get('you'), id: PLAY }); const NO_ROOM = Q.has('new') && SAVE.full && !BARE; STAGE.fresh = Q.has('new') && !NO_ROOM; if (STAGE.fresh) SAVE = openSave({ rules: RULES, you: Q.get('you'), fresh: true });
 const SAVED = STAGE.saved = !!SAVE.island, KEPT = STAGE.fresh && SAVE.games.length > 0; STAGE.player = SAVED ? SAVE.player.id : null;      // (KEPT: a new game, and others still there)
-took('begun'); if (BARE) { rings(); import('./main.js?v=25'); } else slides().catch((e) => {
+took('begun'); if (BARE) { rings(); import('./main.js?v=26'); } else slides().catch((e) => {
   // (no slides after all: a file did not come, say. The game is made as it is without them, behind the rings; the console says why)
-  console.error(e); if (STAGE.on) return window.__oops?.(e.stack || e.message || e); rings(); import('./main.js?v=25');
+  console.error(e); if (STAGE.on) return window.__oops?.(e.stack || e.message || e); rings(); import('./main.js?v=26');
 });
 function rings() { $('wait').classList.remove('later'); }
 
 async function slides() {
   // (all of it at once: none of these waits for another to be read, nor the saved room for the file that opens it)
   const coming = fetch(new URL('../../labs/wormhole/light/conf.room', import.meta.url)); coming.catch(() => {});
-  const [THREE, { installAir }, { makeOneRoom, openRoom, SEAT, WHOLE }, { makeProjector, PICTURE }, { EXPOSURE }, { landing }, { MEMORY, DIALS, setDials }, { SLIDES: ALL, backFor }, { makeDeck }, { makePainter, SHEET }, { makeMachine }, { YARD }, { makePick }, { makePicking, GOES }, { makePictures }, { installLamps }, saved, several] = await Promise.all([import('three'), import('../../labs/dino/air.js?v=3'), import('../../labs/wormhole/oneroom.js?v=3'), import('../../labs/wormhole/projector.js?v=1'), import('../../labs/wormhole/stand.js?v=1'), import('./place.js?v=2'), import('./quality.js?v=12'), import('./slides.js?v=4'), import('./deck.js?v=3'), import('./slidepaint.js?v=5'), import('./machine.js?v=2'), import('../../labs/wormhole/calm.js?v=3'), import('./pick.js?v=4'), import('./picking.js?v=4'), import('./pictures.js?v=4'), import('../../labs/dino/lamps.js?v=1'), import('../../labs/wormhole/oneroom.js?v=3').then((m) => m.openRoom(coming)), SAVED && SAVE.games.length > 1 ? import('./gamespaint.js?v=1') : null]); took('files');
+  const [THREE, { installAir }, { makeOneRoom, openRoom, SEAT, WHOLE }, { makeProjector, PICTURE }, { EXPOSURE }, { landing }, { MEMORY, DIALS, setDials }, { SLIDES: ALL, backFor }, { makeDeck }, { makePainter, SHEET }, { makeMachine }, { YARD }, { makePick }, { makePicking, GOES }, { makePictures }, { installLamps }, saved, several] = await Promise.all([import('three'), import('../../labs/dino/air.js?v=3'), import('../../labs/wormhole/oneroom.js?v=3'), import('../../labs/wormhole/projector.js?v=1'), import('../../labs/wormhole/stand.js?v=1'), import('./place.js?v=2'), import('./quality.js?v=13'), import('./slides.js?v=4'), import('./deck.js?v=3'), import('./slidepaint.js?v=5'), import('./machine.js?v=2'), import('../../labs/wormhole/calm.js?v=3'), import('./pick.js?v=4'), import('./picking.js?v=5'), import('./pictures.js?v=4'), import('../../labs/dino/lamps.js?v=1'), import('../../labs/wormhole/oneroom.js?v=3').then((m) => m.openRoom(coming)), SAVED && SAVE.games.length > 1 ? import('./gamespaint.js?v=1') : null]); took('files');
   // the page's one renderer, as main.js would make it, and its haze, before any material
   installAir(THREE); installLamps(THREE); const canvas = $('c'), renderer = new THREE.WebGLRenderer({ canvas, antialias: MEMORY.wantAntialias(), powerPreference: 'high-performance', preserveDrawingBuffer: navigator.webdriver === true }); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = EXPOSURE; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; setDials(MEMORY.chooseTier(renderer).tier);
   // the room, standing where the lab will; the same kinds of lamps in its scene as in the game's (island.js setScene), so that the programs made for it serve there too
@@ -39,7 +39,7 @@ async function slides() {
   const SLIDES = SAVED ? backFor(SAVE.games, SAVE.full) : ALL, deck = makeDeck({ slides: SLIDES, had: SAVED ? { go: SAVE.games.length > 1 ? SAVE.player.id : 'on' } : { math: Q.get('math') !== '0', scare: SCARES.includes(Q.get('scare')) ? Q.get('scare') : RULES.scare } }), painter = makePainter({ make: (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, games: several?.paintGames }), look = Q.get('look') || 'A';
   const sheets = [0, 1].map(() => { const c = document.createElement('canvas'); [c.width, c.height] = SHEET; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { c, t }; }); let up = 1, areas = [], drawnAs = '', touch = matchMedia('(pointer: coarse)').matches, lastPaint = 0, came = 0;
   // who you are and who is with you: the rules of it, everyone's pictures, and the view that goes up to them
-  const P = makePick({ rules: RULES.who, had: SAVE.who }), pictures = makePictures({ onHere: () => { came++; } }), G = makePicking({ P, rules: RULES.who, deck, camera, matrix: room.group.matrixWorld, seat: SEAT.eye, next: () => on(), back: () => back(), keys: !touch }), words = { day: SAVE.island?.day };
+  const P = makePick({ rules: RULES.who, had: SAVE.who }), pictures = makePictures({ onHere: () => { came++; } }), G = makePicking({ P, rules: RULES.who, deck, camera, matrix: room.group.matrixWorld, seat: SEAT.eye, next: () => on(), back: () => back(), keys: !touch, heard: (name, o) => heard(name, o) }), words = { day: SAVE.island?.day };
   // (more than one island: sure: the card whose x was pressed asks once more, and what is lit on it; says: there is no room for a new one, said on its card)
   let sure = null, says = NO_ROOM; if (SAVED && PLAY === SAVE.player.id) deck.i = 1; if (several) pictures.first();
   const state = () => ({ chosen: deck.chosen, lit: deck.lit, fixed: deck.isFixed(), share: deck.far(performance.now() / 1000), ready: deck.ready, nr: deck.i + 1, of: SAVED ? 0 : SLIDES.length, back: deck.canBack || home() || !!(deck.slide.picks && P.page !== 'all'), touch, look, words, pick: deck.slide.picks ? { ...G.state(), picture: pictures.get } : null, games: deck.slide.games ? { sure, says, picture: pictures.get } : null });
@@ -53,6 +53,9 @@ async function slides() {
   const plan = room.group.matrixWorld, v = new THREE.Vector3(); let W = 0, H = 0;
   function fit() { if (W === innerWidth && H === innerHeight) return; W = innerWidth; H = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, DIALS.sharpness.value)); renderer.setSize(W, H, false); camera.aspect = W / H; }
 
+  // ── what is heard ── (nothing till sounds.js is there: more(), below) how risky it is to be sounds as it is chosen; chosen again, the one before is let go
+  const heard = (name, o) => STAGE.sounds?.play(name, o); let rolls = null; const risk = (name = 'risk ' + deck.chosen.scare) => { STAGE.sounds?.stop(rolls, 0.6); rolls = name ? heard(name) : null; };
+
   // ── a frame ── what main.js has to do comes first (STAGE.frame), then this picture over whatever it drew
   // (while somebody at the table is gone up to, or has just been changed, the long work waits a moment, so that nothing stands still under a hand; at most HOLD.most seconds on end)
   const HOLD = { quiet: 0.5, most: 2.5 }, queue = []; let last = 0, over = false, held = 0; const holding = () => !!deck.slide.picks && (G.moving || G.quiet < HOLD.quiet) && held < HOLD.most; const draw = () => { const back = STAGE.table?.lent(scene); room.within(renderer, () => renderer.render(scene, camera)); back?.(); };
@@ -65,7 +68,7 @@ async function slides() {
   // ── gone through: keys, the mouse, a thumb ──
   // ("New game": the page anew, so nothing of the island that was being made is in it. KEPT: from the new game's first slide the way back is the old one)
   const elsewhere = (ask = {}) => { const u = new URL(location.href); u.searchParams.delete('new'); u.searchParams.delete('play'); for (const k in ask) u.searchParams.set(k, ask[k]); location.assign(u); return true; }, home = () => KEPT && deck.i === 0, back = () => (home() ? elsewhere() : deck.back());
-  const on = () => { const go = deck.slide.sets === 'go' ? deck.chosen.go : null; sure = null; if (go === 'new') { if (deck.slide.full) { says = true; return false; } return elsewhere({ new: 'again' }); } if (deck.slide.games && go !== SAVE.player.id) return elsewhere({ play: go }); settle(); const r = deck.next(); if (r === 'left') went(); return r; }, choose = (k) => { if (!deck.choices?.[k]) return false; deck.point(k); return on(); };
+  const on = () => { const go = deck.slide.sets === 'go' ? deck.chosen.go : null; sure = null; if (go === 'new') { if (deck.slide.full) { says = true; return false; } return elsewhere({ new: 'again' }); } if (deck.slide.games && go !== SAVE.player.id) return elsewhere({ play: go }); settle(); const sets = deck.slide.sets, r = deck.next(); if (sets === 'scare' && r) risk(); if (r === 'left') went(); return r; }, choose = (k) => { if (!deck.choices?.[k]) return false; deck.point(k); return on(); };
   // ("Give up Sam's island?": the x of a card, or Delete, asks; only a second press, on the question, does it. The one that was being made behind the slides: the page anew, or it would be made for nobody)
   const ask = (id) => { sure = { id, lit: 'keep' }; const k = deck.slide.games.findIndex((q) => q.id === id); deck.point(k); }, answer = (yes) => { const id = sure?.id; sure = null; if (!yes || !id) return; SAVE.giveUp(id); says = false; if (id === SAVE.player.id) return elsewhere(); SLIDES.splice(0, SLIDES.length, ...backFor(SAVE.games, SAVE.full)); deck.chosen.go = SAVE.games.length > 1 ? SAVE.player.id : 'on'; };
   function cardKey(k) {
@@ -99,9 +102,9 @@ async function slides() {
   // BACK TO THE ISLAND: the experiment's own white over the room, the island under it, and slowly away
   let white = null; const veil = document.createElement('div'); veil.className = 'mi-flash'; if (SAVED) document.body.append(veil);
   function whiten(dt) {
-    if (!white) { white = {}; import('../../labs/wormhole/experiment.js?v=1').then(({ makeExperiment }) => { const E = white.E = makeExperiment({ swap: () => leave() }); E.start(); STAGE.flash?.(); veil.style.display = 'block'; const on = (now) => { const t = now ?? performance.now(), w = E.step(Math.min(0.1, (t - (on.last ?? t)) / 1000)); on.last = t; veil.style.opacity = w; if (E.done) veil.remove(); else requestAnimationFrame(on); }; on(); }); }
+    if (!white) { white = {}; import('../../labs/wormhole/experiment.js?v=1').then(({ makeExperiment }) => { const E = white.E = makeExperiment({ swap: () => leave() }); E.start(); heard('white rises'); veil.style.display = 'block'; const on = (now) => { const t = now ?? performance.now(), w = E.step(Math.min(0.1, (t - (on.last ?? t)) / 1000)); on.last = t; veil.style.opacity = w; if (E.done) veil.remove(); else requestAnimationFrame(on); }; on(); }); }
   }
-  function went() { took('left'); removeEventListener('keydown', key); canvas.removeEventListener('touchend', thumbOnly); canvas.removeEventListener('pointerdown', press); canvas.removeEventListener('pointerup', lift); canvas.removeEventListener('pointermove', hover); canvas.style.cursor = ''; sides.go(); G.close(); }
+  function went() { took('left'); risk(null); removeEventListener('keydown', key); canvas.removeEventListener('touchend', thumbOnly); canvas.removeEventListener('pointerdown', press); canvas.removeEventListener('pointerup', lift); canvas.removeEventListener('pointermove', hover); canvas.style.cursor = ''; sides.go(); G.close(); }
   // (the camera goes from the seat to where the game has it, a little up on the way, so it passes over the table and the chairs and not through them)
   const glideFor = 1.9, was = { p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 50 }; let gone = 0;
   STAGE.glide = (dt, cam) => { if (gone >= glideFor) return false; gone += dt; const t = Math.min(1, gone / glideFor), k = t * t * t * (t * (t * 6 - 15) + 10), fov = cam.fov; cam.position.lerpVectors(was.p, v.copy(cam.position), k); cam.position.y += Math.sin(Math.PI * k) * 0.35; cam.quaternion.slerpQuaternions(was.q, cam.quaternion.clone(), k); cam.fov = was.fov + (fov - was.fov) * k; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); cam.fov = fov; return true; };
@@ -117,8 +120,10 @@ async function slides() {
   // ── and what comes after it, one thing at a time ── the pictures of everyone and the rest of the room; the people, made before anything of the game, so that they are there while a
   // hand is still on the slides; then the game. Without them (a file did not come) the choice goes on by the pictures, and main.js makes the two of you
   async function more() {
+    // (what is heard, straight after the first picture: how risky it is to be is the first thing chosen, before anybody sits there. main.js asks for the same two files and goes on with the same sounds)
+    Promise.all([import('./sounds.js?v=12'), import('./settings.js?v=1')]).then(([{ makeSounds }, { openSettings }]) => { STAGE.sounds ||= makeSounds({ you: other(CAST[P.who.partner].body), loud: openSettings().loud }); took('sounds'); }).catch((e) => console.error(e));
     if (!SAVED) pictures.first(); openRoom(fetch(WHOLE)).then((all) => STAGE.frame(() => { if (over) return; room.whole(all); G.whole = true; took('whole'); })).catch((e) => console.warn('Mathozoic Island: the rest of the room did not come', e));
-    if (!SAVED) try { const [{ makeTable }, { makeTags }] = await Promise.all([import('./table.js?v=5'), import('./nametags.js?v=1')]); if (!over) { G.tags = makeTags({ parent: room.group }); const N = G.table = STAGE.table = makeTable({ renderer, scene, camera, env: room.env, lab: { matrix: plan, heading: at.heading, y: at.y }, looks: P.look, first: () => P.id, turn: () => new Promise((go) => STAGE.frame(() => setTimeout(go, 0))), onHere: (id) => took('here ' + id) }); await N.all; took('everyone'); } } catch (e) { console.error(e); STAGE.table = null; G.table = false; }
-    import('./main.js?v=25').catch((e) => window.__oops?.(e.stack || e.message || e));
+    if (!SAVED) try { const [{ makeTable }, { makeTags }] = await Promise.all([import('./table.js?v=6'), import('./nametags.js?v=1')]); if (!over) { G.tags = makeTags({ parent: room.group }); const N = G.table = STAGE.table = makeTable({ renderer, scene, camera, env: room.env, lab: { matrix: plan, heading: at.heading, y: at.y }, looks: P.look, first: () => P.id, turn: () => new Promise((go) => STAGE.frame(() => setTimeout(go, 0))), onHere: (id) => took('here ' + id) }); await N.all; took('everyone'); } } catch (e) { console.error(e); STAGE.table = null; G.table = false; }
+    import('./main.js?v=26').catch((e) => window.__oops?.(e.stack || e.message || e));
   }
 }

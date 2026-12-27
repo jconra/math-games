@@ -158,7 +158,8 @@ let go and the blows done stay done.
   another, and answers null when it cannot. They are fetched two at a time once you are out, danger's first. What goes on (rain, a wheel, a fire) is
   kept with `keep(id, name, { at, k, values })` every frame and goes when nobody asks for it any more; a crank and a wheel take a `speed`
 - **Sounds** are the Sound Lab's, each on the frame its action shows (`sounds.js` `SOUNDS`, its table's own distances): the crack is cut as the
-  tree lands, the ring's as the key is let go
+  tree lands, the ring's as the key is let go. The slides have a few of their own (`STAGE.sounds`: made by `start.js` straight after the first picture, never
+  before it; `main.js` goes on with the same ones)
 
 `__game.gather` in the console: `job` (what you are at), `near` and `sign`, `felled` (what is down and not yet taken), `math` (true, false),
 `stands(thing)` where you would stand for it, `letGo()`.
@@ -245,6 +246,7 @@ part is in `rules_tame.js`, most of them stand-ins. It is one of the systems (`s
   running), how many more handfuls, the moment it is yours, its name; "Come" and "Stay" at the one you stand by, with up to two more signs under it (keys F and G: `S.seconds`); the small sign over
   each; one left far behind catches up while nobody sees (never into or out of a yard you are not in)
 - `tamepage.js` "Animals" in the pack's row of tabs: each as a wire figure of its own model, its numbers, what it is told (`S.acts`), a new name
+- `tread.js` when an animal's feet come down, from the clip it is drawn in, at any speed: the one you ride and a baby at your heels are heard by it. Plain sums with tests
 - `mount.js` the saddles and riding. `steps()` is where it goes, plain sums with tests: its own walk, 0.85 of its own top speed, never where it could not walk, stopped by trunks, walls and fences, and finding its own way round them (`RIDE.looks`). You
   sit on the saddle as its body is posed for that very picture
 - `beastpack.js` what it carries: the crates' own board (`crates.js` `S.crate.guest(c)`) with its pack in it, and packs or logs on its back (`LOAD.looks`: at its sides, or one big one on top)

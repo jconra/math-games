@@ -4,7 +4,7 @@
 //   watchSpots({ lab, out, gates, height, free, from, to })                    [[x, z, the way they face], ...] the best first: beside a gate that stands, inside; else the highest ground round the lab
 //   loadOf(id, R), tripsFor(want, load)
 import { count, room, add } from '../../labs/holo-ui/logic.js?v=8';
-import { takeOut } from './stores.js?v=2';
+import { takeOut } from './stores.js?v=3';
 import { apart } from '../../labs/dino/footprint.js?v=1';
 const len = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
 export function choose(things, { from, home, far = 60, bad = new Set(), animals = [], room = 3.5, keep = 0, base = home, ok = () => true }) {

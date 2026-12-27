@@ -3,10 +3,10 @@
 //   undone(data) -> { id: n } what comes back of a batch not finished      some(from, slot, n, to, fit) -> how many went over
 //   takes(r, n) -> { id: n }      most(r, stores, at, room)      works(data, dt, secs) -> [{ id, n }] done      coming(data), lying(data)      putAll(yours, box), takeFor(want, box, yours) -> { id: n } that went
 import { add, count, store, take as takeSlot } from '../../labs/holo-ui/logic.js?v=8';
-import { BUILDINGS, FROM, RECIPES } from './rules_things.js?v=3';
-import { takeOut } from './stores.js?v=2';
-import { ITEMS } from './goods.js?v=3';
-import { many, list as said } from './say.js?v=2';
+import { BUILDINGS, FROM, RECIPES } from './rules_things.js?v=4';
+import { takeOut } from './stores.js?v=3';
+import { ITEMS } from './goods.js?v=4';
+import { many, list as said } from './say.js?v=3';
 import { widthOf } from '../../labs/holo-ui/type.js?v=3';
 
 // (the same thing may be made at two stations, a board at the bench and at the sawmill: `at` says whose)
@@ -40,6 +40,10 @@ export function undone(d, at = null) {
 }
 // all that a station taken down has in it: what lies ready and what comes back
 export function holding(d, at = null) { const all = undone(d, at); for (const [id, n] of Object.entries(d.out || {})) all[id] = (all[id] || 0) + n; return all; }
+
+// how far a point `v` (from the shoulder) has to move along `b` (a unit way, back toward you) until an arm of length R reaches it. Under 0: it may go so much further the other way. Out of
+// reach wherever it goes along b: to where it is nearest
+export function pulled(v, b, R) { const a = v[0] * b[0] + v[1] * b[1] + v[2] * b[2], d = a * a - (v[0] ** 2 + v[1] ** 2 + v[2] ** 2) + R * R; return -a - Math.sqrt(Math.max(0, d)); }
 
 // ── the crates ──
 // (fit(id, n): how many of n there is room for. For what you carry it must be carry.fits, which counts what is still on its way up the beam: that room is promised)
