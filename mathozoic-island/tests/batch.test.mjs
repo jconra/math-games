@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/goods.js?v=1';
 import { store, count, weight } from '../../labs/holo-ui/logic.js?v=7';
-import { takes, most, works, coming, lying, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, sizeFor, LEAST } from '../src/batch.js?v=1';
+import { takes, most, works, coming, lying, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, LEAST } from '../src/batch.js?v=1';
 import { widthOf } from '../../labs/holo-ui/type.js?v=2';
 import { makeStores } from '../src/stores.js?v=1';
 import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=1';
@@ -27,5 +27,5 @@ test('snapped, its edges lie on whole metres, turned or not', () => { for (const
 test('where it cannot stand the reason is in words', () => { for (const k of Object.keys(WHY)) assert.ok(reason([k]).length > 4); assert.equal(reason([]), ''); assert.equal(reason([{ say: 'You have a trough' }]), 'You have a trough'); });
 // (the page is 348 wide on a computer, 340 on the narrowest phone: 20 left free on each side)
 test('every line of every recipe a station makes fits on the page, on a computer and on a narrow phone, and is never written too small to read', () => {
-  for (const r of RECIPES.filter((q) => q.at !== 'hand')) for (const wide of [348, 340]) { const T = saysOf(r), O = needsOf(r, takes(r, 1)), lines = [[T.line, 10, 40], [T.fire, 10, 40], [`${T.name}: ${O.toLowerCase()}`, 10, 40], [T.name, 16, 40], [O, 13, 64]]; for (const [t, size, off] of lines) { const z = sizeFor(t, size, wide - off); assert.ok(widthOf(t, z) <= wide - off + 0.01, `${wide}: "${t}" is ${Math.round(widthOf(t, z))} wide`); assert.ok(z >= LEAST); } }
+  for (const r of RECIPES.filter((q) => q.at !== 'hand')) for (const wide of [348, 340]) { const T = saysOf(r), O = needsOf(r, takes(r, 1)), lines = [[T.line, 10, 40], [T.fire, 10, 40], [wantsOf(r, takes(r, 1)), 10, 40], [T.name, 16, 40], [O, 13, 64]]; for (const [t, size, off] of lines) { const z = sizeFor(t, size, wide - off); assert.ok(widthOf(t, z) <= wide - off + 0.01, `${wide}: "${t}" is ${Math.round(widthOf(t, z))} wide`); assert.ok(z >= LEAST); } }
 });

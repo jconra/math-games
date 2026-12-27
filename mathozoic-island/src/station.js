@@ -12,7 +12,7 @@ import { drawFrame, drawButton, drawSlot, outline, glow, INK } from '../../labs/
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=2';
 import { ItemView } from '../../labs/holo-ui/items.js?v=4';
 import { setHold } from '../../pi-nebula/src/moves.js';
-import { rowsFor, takes, most, coming, lying, recipe, saysOf, needsOf, sizeFor } from './batch.js?v=1';
+import { rowsFor, takes, most, coming, lying, recipe, saysOf, needsOf, wantsOf, sizeFor } from './batch.js?v=1';
 import { askBatch } from './stationsum.js?v=1';
 import { many, word } from './say.js?v=1';
 
@@ -34,7 +34,7 @@ export function makeStation(S) {
     let y = y0 + s + 28; write(g, SAY.name, 20, y, 16, { colour: '#ffffff', weight: 1.05 }); y += 12; const parts = [...Object.entries(X.of)], u = tall ? 44 : 50, arrow = 26, W = parts.length * (u + 24) + arrow + u + 24; let x = 20; const count = (k, q, cx, hot) => { write(g, String(q), cx, y + u * 0.66, 15, { colour: '#ffffff', align: 'right' }); list.push({ key: 'r' + k, id: k, x: cx + 6 + u / 2, y: y + u * 0.48, size: u * 0.9, hot }); };
     parts.forEach(([id, k], i) => { if (i) { write(g, '+', x - 4, y + u * 0.64, 12, { colour: INK.soft, align: 'center' }); } count(id, k, x + 18, true); x += u + 34; }); g.beginPath(); g.moveTo(x - 2, y + u / 2); g.lineTo(x + arrow - 8, y + u / 2); g.moveTo(x + arrow - 14, y + u / 2 - 6); g.lineTo(x + arrow - 8, y + u / 2); g.lineTo(x + arrow - 14, y + u / 2 + 6); glow(g, 1.6, INK.hot, 0.8); count(X.id === 'x' ? '' : X.id, X.gives, x + arrow + 16, true); void W; y += u + 18;
     // (pointed at another: its name, and what it still wants)
-    const O = over1 && saysOf(over1[0]); if (O) fit(O.name + ': ' + ((!over1[1] && needsOf(over1[0], stores.lacks(takes(over1[0], 1), at())).toLowerCase()) || O.line), 20, y, 10, { colour: '#ffffff' }); else fit(SAY.line, 20, y, 10, { colour: INK.text }); y += 10; if (fires()) { if (SAY.fire && !O) fit(SAY.fire, 20, y + 6, 10, { colour: INK.text }); y += 16; }
+    const O = over1 && saysOf(over1[0]); if (O) fit((!over1[1] && wantsOf(over1[0], stores.lacks(takes(over1[0], 1), at()))) || O.name, 20, y, 10, { colour: '#ffffff' }); else fit(SAY.line, 20, y, 10, { colour: INK.text }); y += 10; if (fires()) { if (SAY.fire && !O) fit(SAY.fire, 20, y + 6, 10, { colour: INK.text }); y += 16; }
     // (what goes in, and what there is. What the question will ask for is kept back)
     const T = takes(X, Math.max(1, n)), rx = w - 20; write(g, 'takes', rx - 66, y + 12, 9, { align: 'right', colour: INK.soft }); write(g, 'have', rx, y + 12, 9, { align: 'right', colour: INK.soft }); Object.entries(T).forEach(([id, k], i) => { const yy = y + 30 + i * 19, have = stores.have(id, at()), short = have < k; write(g, cap(word(id, 2)), 20, yy, 11, { colour: INK.text }); write(g, hush && n > 1 ? '?' : String(k), rx - 66, yy, 12, { align: 'right', colour: INK.hot }); write(g, String(have), rx, yy, 12, { align: 'right', colour: short ? '#ffffff' : INK.soft, weight: short ? 1.35 : 1 }); }); y += 30 + rowsMost() * 19;
     // (the dial: how many. Its middle is what you get, its neighbours one batch less and one more)

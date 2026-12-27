@@ -13,7 +13,7 @@ export const rowsFor = (at) => RECIPES.filter((r) => r.at === at);
 // what the page says of a recipe: its name, what it makes of what (or what the thing is good for), what its fire takes, what it wants ('' when nothing). Each fits on one line of the page
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 export function saysOf(r) { const L = Object.entries(r.of); return { name: ITEMS[r.id]?.name || r.id, line: L.length === 1 ? `${cap(many(L[0][0], L[0][1]))} ${L[0][1] === 1 ? 'makes' : 'make'} ${many(r.id, r.gives)}` : ITEMS[r.id]?.does || '', fire: r.burns ? `${cap(many(r.burns[0], 1))} on the fire is enough for ${r.burns[1]}` : '' }; }
-export const needsOf = (r, lacks) => (Object.keys(lacks).length ? `Needs ${said(lacks)}` : '');
+export const needsOf = (r, lacks) => (Object.keys(lacks).length ? `Needs ${said(lacks, Object.keys(lacks).length > 2 ? ', ' : ' and ')}` : ''), wantsOf = (r, lacks) => (Object.keys(lacks).length ? `${ITEMS[r.id]?.name || r.id} needs ${said(lacks, ', ')}` : '');
 // a line of words in so much room: its size, smaller if it must be, never under `least` (tests/batch.test.mjs measures every line there is)
 export const LEAST = 8.5, sizeFor = (text, size, room, least = LEAST) => Math.max(least, Math.min(size, size * room / Math.max(1, widthOf(text, size))));
 // what a batch of n takes, the fuel too (a log melts so many: one begun is one spent)
