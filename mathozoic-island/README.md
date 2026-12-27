@@ -208,6 +208,7 @@ any other (a row in `rules_things.js`, 2 of the base's power), but it lives: spo
 - **The box**: one question for a box (`minersum.js`), then all you can carry goes up; one of yours standing within 9 m takes what you can't in its pack
 - **Its body** is `minerbody.js`: one mesh with 17 moving parts (`_PART` in `assets/built/miner.glb`, a light copy, every triangle as he made it), the arm and the legs worked out from where the drill and the
   feet are to be, so any place on the seam and any slope will do. The mud on its legs is the material's, thick below, splashes above
+- **Power**: built, it begins by itself as soon as there is power for it, as the lab's board is far from here; after that it is as somebody switched it, at the board or at it ("Switch it on")
 - Where it stands you don't dig yourself (`ore.js` asks `G.of.miner?.at(id)`). In the console `__game.systems.of.miner`: `all()`, `at(siteId)`, `take(b, site)`; `b.data.t = 59` and the next piece is a second away
 
 ## The garden
@@ -217,7 +218,9 @@ Berry bushes and fruit trees you plant (`farm.js`); what grows is the island's o
 - **From above** they are placed as light like any building; near one that is there the next goes to its place in the row by itself. On foot, "Plant the bushes": one question for all that stand together
   (`farmsum.js`), and you go from light to light, kneel and press the berries in. **With no plan**: with 10 berries on you, standing still on open ground by the base, "Plant a bush"; at one that grows, "Plant one beside it"
 - A bush bears after an hour of play and every half hour then, twice what a wild one gives; a tree is grown in two hours and bears figs on its trunk. How long still is on its sign. Numbers: `rules_farm.js`, `labs/dino/gather.js` `DAYS`
-- **The trough** (`trough.js`): "Fill it" pours in all it holds (60) from your pack or a crate; your own plant eaters come to it when they are hungry, and so do wild ones no fence keeps out
+- **The trough** (`trough.js`): "Fill it" pours in all it holds (60) from your pack or a crate; your own plant eaters come to it when they are hungry, and so do wild ones no fence keeps out.
+  No berry is lost: poured in it is in it on that very step, taken away it gives back what lies in it (`tests/trough.test.mjs`)
+- **Taking away**: the plan's "Take away" takes a plant too. No axe is put to a tree you planted
 - For trying: `?planted=bush:4:21:0.5,tree:9:24:3` stands there, planted so many of the island's days ago (right of the lab's middle, out from it, age); `isle.planted.age(id, days)` in the console
 
 ## Animals that trust you

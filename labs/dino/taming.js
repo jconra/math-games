@@ -62,7 +62,7 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
     get held() { return hand ? { id: hand.id, berries: hand.n } : null; },
     putDown({ x, z, berries = TAME.mouthful, id = 0 }) { wake(); const f = { id: 'h' + nextId++, kind: 'heap', x, z, n: berries, first: berries, forId: id, out: id ? outFor(id, DRAW.heap) : 0 }; foods.set(f.id, f); send({ food: foodSent(f) }); return f.id; },
     takeUp(id) { const f = foods.get(id); if (!f) return 0; foods.delete(id); if (trough === f) trough = null; send({ gone: id }); return f.n; },
-    trough(at) { wake(); if (trough) { api.takeUp(trough.id); trough = null; } if (!at) return null; trough = { id: 't' + nextId++, kind: 'trough', x: at.x, z: at.z, heading: at.heading || 0, n: at.berries || 0, first: 60 }; foods.set(trough.id, trough); send({ food: foodSent(trough) }); return trough.id; },
+    trough(at) { wake(); let had = 0; if (trough) { had = api.takeUp(trough.id); trough = null; } if (!at) return null; trough = { id: 't' + nextId++, kind: 'trough', x: at.x, z: at.z, heading: at.heading || 0, n: at.berries ?? had, first: 60 }; foods.set(trough.id, trough); send({ food: foodSent(trough) }); return trough.id; },
     fill(n) { if (!trough) return 0; trough.n += n; send({ food: foodSent(trough) }); return trough.n; },
     foods: () => [...foods.values()].map((f) => { const q = F && F.foods.find((g) => g.id === f.id); return { id: f.id, kind: f.kind, x: f.x, z: f.z, heading: f.heading || 0, berries: f.n, by: q ? q.by : 0 }; }),
     order(id, what, o = {}) { const m = mine(id); if (!m || !m.tame) return false; send({ order: { id, what, x: o.x === undefined ? undefined : o.x + half, y: o.z === undefined ? undefined : o.z + half, r: o.r, who: o.who } }); return true; },

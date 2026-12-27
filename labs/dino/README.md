@@ -243,7 +243,7 @@ Feeding a plant eater until it trusts you. The rules, and every number of them, 
 | `isle.tame.hold({ id, berries, at })` | food held out to that one. `at()`, asked each frame, gives the open palm and the way it points: `{ x, y, z, wx, wz }`. Again with more berries: the next handful |
 | `isle.tame.letGo()` | the hand comes back |
 | `isle.tame.putDown({ x, z, berries, id })` | berries on the ground, for that one, or for whoever comes. Gives their id; `takeUp(id)` how many were left |
-| `isle.tame.trough({ x, z, heading })`, `fill(berries)` | a feeding trough there (one), and berries into it. `trough(null)` takes it away |
+| `isle.tame.trough({ x, z, heading })`, `fill(berries)` | a feeding trough there (one), and berries into it. Set down anew, what was in the last one comes along. `trough(null)` takes it away |
 | `isle.tame.foods()` | what lies about: `{ id, kind, x, z, heading, berries, by }` |
 | `isle.tame.of(id)`, `list()` | an animal that has been fed, and all of them: `{ id, kind, name, called, model, kg, walk, top, turn, trust, tame, doing, order, need, stuck, wants, food, water, health, fed, feedings, needs, x, z }`. `trust` is 0 to 1; `food`, `water` and `health` are whole numbers, 0 to 100, 100 the best |
 | `isle.tame.order(id, what, { x, z, r, who })` | a tame one: `'follow'` (it goes with the person whose place in the `isle.people` list is `who`; without `who`, with whoever is nearest), `'stay'` (where it is now), `'home'` (it lives within `r` metres of x, z and comes to meet you there). `false`: it is not tame |
