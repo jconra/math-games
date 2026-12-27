@@ -13,3 +13,7 @@ test('work in pieces stands still while the page says so, and goes on after', as
   const { WAITS, gently } = await import('../../labs/dino/steps.js'); let done = 0, busy = true; WAITS.while = () => busy; function* work() { for (let i = 0; i < 5; i++) { done++; yield; } return done; }
   const all = gently(work(), { ms: 0 }); await new Promise((r) => setTimeout(r, 160)); const stood = done; assert.ok(stood < 5, 'it went on: ' + stood); await new Promise((r) => setTimeout(r, 160)); assert.equal(done, stood); busy = false; assert.equal(await all, 5); WAITS.while = null;
 });
+// (a partner changed on the last slide: the map writes their name anew on every look, so it has to keep the new one: map.js says(), named())
+test('the map keeps a changed partner\'s name', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../src/map.js', import.meta.url), 'utf8'); assert.match(src, /named: \(t\) => \{ name = t;/);
+});
