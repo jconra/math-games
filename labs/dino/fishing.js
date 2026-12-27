@@ -2,7 +2,8 @@
 //   isle.fish.at(x, z)        how many somebody may take there, by what the run last said: a whole number, or null while nothing is known yet (it is being asked)
 //   isle.fish.take(x, z)      one of them out of that very water -> true if there was one
 //   isle.fish.saved()         the water somebody has fished in and that has not filled again: [[x, z, kg], ...]        isle.fish.restore(list)   the same, as the game is opened again
-//   isle.fish.sheet(x, z)     how high the water is DRAWN there (land.js waterArrays): by a bank its sheet runs on a little lower, by a fall much lower, than the water's own level is; the sea's height where there is none
+//   isle.fish.sheet(x, z)     how high the water is DRAWN there (land.js waterArrays): by a bank its sheet runs on a little lower, by a fall much lower, than the water's own level is; the sea's height where none is seen
+//                             (water.js draws a river only as far as its depth runs out, waterland.js freshAttributes. On Potato the ground by a stream is drawn lower than it is, and only that shore is to be trusted)
 // POUND: what one fish weighs, kilograms. Places are the land's own metres
 import { KEEP } from '../ecosystem-rt/fishing.js?v=1';
 const SQUARE = 20, EVERY = 4;          // (the run's own squares, metres; seconds between two askings after the same water)
@@ -12,11 +13,12 @@ export function makeFishing({ L, post, now = () => performance.now() / 1000 }) {
   const key = (x, z) => Math.floor((x + half) / SQUARE) + ',' + Math.floor((z + half) / SQUARE), send = (m) => { if (running) post({ type: 'fish', ...m }); else wait.push(m); };
   const some = (k) => Math.max(0, Math.floor((k.kg - k.room * KEEP) / FISH_KG + 1e-6));
   const n = L.n, corners = new Map(), wet = (k) => (L.kind[k] === 5 || L.kind[k] === 6) && Number.isFinite(L.water[k]);
-  function corner(i, j) { const k = j * n + i; let y = corners.get(k); if (y !== undefined) return y; if (wet(k)) y = L.water[k]; else { let s = 0, m = 0; for (let b = Math.max(0, j - 1); b <= Math.min(n - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(n - 1, i + 1); a++) if (wet(b * n + a)) { s += L.water[b * n + a]; m++; } y = m ? s / m - 0.15 : null; } if (corners.size > 4000) corners.clear(); corners.set(k, y); return y; }
+  function corner(i, j) { const k = j * n + i; let y = corners.get(k); if (y !== undefined) return y; if (wet(k)) y = [L.water[k], Math.max(0.45, L.water[k] - L.height[k])]; else { let s = 0, m = 0; for (let b = Math.max(0, j - 1); b <= Math.min(n - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(n - 1, i + 1); a++) if (wet(b * n + a)) { s += L.water[b * n + a]; m++; } y = m ? s / m - 0.15 : null; if (m) y = [y, Math.max(-0.4, Math.min(y - L.height[k], 0.3))]; } if (corners.size > 4000) corners.clear(); corners.set(k, y); return y; }
   function sheet(x, z) {
     const fx = (x + half) / L.cell - 0.5, fz = (z + half) / L.cell - 0.5, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, sea = L.sea ?? 0; if (i < 0 || j < 0 || i >= n - 1 || j >= n - 1) return sea;
     const k = j * n + i; if (!wet(k) && !wet(k + 1) && !wet(k + n) && !wet(k + n + 1)) return sea;
-    return Math.max(sea, (corner(i, j) * (1 - u) + corner(i + 1, j) * u) * (1 - v) + (corner(i, j + 1) * (1 - u) + corner(i + 1, j + 1) * u) * v);
+    const a = corner(i, j), b = corner(i + 1, j), c = corner(i, j + 1), d = corner(i + 1, j + 1), across = wet(k) && wet(k + n + 1) && !wet(k + 1) && !wet(k + n);          // (its two triangles, folded as waterland.js joinStreams folds them)
+    const mid = (q) => (across ? (v > u ? a[q] * (1 - v) + c[q] * (v - u) + d[q] * u : a[q] * (1 - u) + b[q] * (u - v) + d[q] * v) : u + v <= 1 ? a[q] + (b[q] - a[q]) * u + (c[q] - a[q]) * v : d[q] + (c[q] - d[q]) * (1 - u) + (b[q] - d[q]) * (1 - v)); return mid(1) > 0.03 ? Math.max(sea, mid(0)) : sea;
   }
   const api = {
     sheet,

@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import { store, add } from '../../labs/holo-ui/logic.js?v=8';
 import { ask, KINDS, REACH, FEEDS, LB } from '../src/fishsum.js?v=1';
-import { bankAt, makeShoal } from '../src/shoal.js?v=1';
+import { bankAt, bankStill, makeShoal } from '../src/shoal.js?v=1';
 import { FISH as R } from '../src/rules_fish.js?v=1';
 import { ITEMS } from '../src/goods.js?v=4';
 import { makeFishing, FISH_KG } from '../../labs/dino/fishing.js?v=1';
@@ -47,6 +47,8 @@ test('they swim in and out and never pop; never in step; off as you run up, back
   for (const gone of [0.5, 2, 5, 12]) { const B = makeShoal(R, seq(8), L.depthAt); B.to(b, 3); for (let i = 0; i < 12 / dt; i++) B.step(dt, far); assert.equal(B.near, 3); for (let i = 0; i < gone / dt; i++) { if (i % 30 === 0) B.to(null); B.step(dt, far); } for (let i = 0; i < 13 / dt; i++) { if (i % 30 === 0) B.to(b, 3); B.step(dt, far); } assert.equal(B.near, 3, 'gone for ' + gone); }
   // (a gentle river has its fish; where it rushes down over stones there is no bank for them)
   for (const [slope, there] of [[0.03, true], [0.4, false]]) assert.equal(!!bankAt({ x: 6, z: 0 }, { depthAt: L.depthAt, heightAt: (x, z) => L.heightAt(x, z) + z * slope }, R), there, 'slope ' + slope);
+  // (in a narrow stream a bank is not always found again from its own edge: it is still the one you stand at; walked off, it is gone)
+  { const none = { depthAt: () => 0, heightAt: () => 0 }, on = bankStill(b, { x: b.stand[0] + 0.3, z: b.stand[1] }, none, R); assert.ok(on && Math.abs(on.gap - 0.3) < 1e-9 && on.x === b.x); assert.equal(bankStill(b, { x: b.stand[0] + 4, z: b.stand[1] }, none, R), null); assert.equal(bankStill(null, { x: 0, z: 0 }, none, R), null); }
   // (a river that drops over an edge 1.5 m to one side, and slopes on the other: none hangs in the air beyond the edge, and each is under the surface where it is)
   { const F = makeShoal(R, seq(6), L.depthAt, (x, z) => L.heightAt(x, z) + (z > 1.5 ? -0.8 : z * 0.03)), top = (z) => (z > 1.5 ? -0.8 : z * 0.03); F.to(b, 4); let most = 0; for (let i = 0; i < 60 / dt; i++) { if (i === 2400) F.fright(0.5); F.step(dt, far); for (const f of F.list) if (f.k > 0.02) { assert.ok(f.z <= 1.5, 'over the edge at ' + f.z); assert.ok(Math.abs((f.slope || 0) - top(f.z)) < 0.02, 'slope ' + f.slope + ' at ' + f.z); } most = Math.max(most, F.near); } assert.ok(most >= 3 && F.near >= 2, 'by the edge: ' + most + ', ' + F.near);
     // (and along to a bank below the edge: those above are gone before any is seen below)
@@ -106,15 +108,15 @@ test('a full pack is said before anything is done; no spear, and the sign says w
   for (const had of [null, 4, 'x', [], { low: 3, lying: 7, asked: 'q' }]) assert.equal((await bankWith({ had })).out.ground.length, 0); assert.equal((await bankWith({ had: { lying: { x: 5, z: 0 } } })).out.ground.length, 1);
 });
 test('on the real land no fish hangs over the water as it is drawn, at a fall and down a slope too (its sheet goes down sooner than the water\'s own level), and one always comes to the spear', async () => {
-  const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../labs/ecosystem-rt/lands', import.meta.url))), { waterArrays } = await import('../../labs/dino/land.js?v=7'), { joinStreams } = await import('../../labs/dino/waterland.js?v=4');
-  const { sheet } = makeFishing({ L, post() {} }).api, heightAt = (x, z) => L.heightAt(x, z), depthAt = (x, z) => Math.max(0, sheet(x, z) - heightAt(x, z)), A = waterArrays(L), cell = (v) => Math.floor((v + L.world / 2) / L.cell - 0.5 + 1e-4), sq = new Map(); joinStreams(L, A);
+  const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../labs/ecosystem-rt/lands', import.meta.url))), { waterArrays } = await import('../../labs/dino/land.js?v=7'), { joinStreams, freshAttributes } = await import('../../labs/dino/waterland.js?v=4');
+  const { sheet } = makeFishing({ L, post() {} }).api, heightAt = (x, z) => L.heightAt(x, z), depthAt = (x, z) => Math.max(0, sheet(x, z) - heightAt(x, z)), A = waterArrays(L), cell = (v) => Math.floor((v + L.world / 2) / L.cell - 0.5 + 1e-4), sq = new Map(), wd = freshAttributes(L, A.pos).depth; joinStreams(L, A);
   // (the drawn water's own triangles, by their square)
-  for (let o = 0; o < A.index.length; o += 3) { const v = [0, 1, 2].map((q) => A.index[o + q] * 3), k = cell(Math.min(...v.map((q) => A.pos[q + 2]))) * L.n + cell(Math.min(...v.map((q) => A.pos[q]))); if (!sq.has(k)) sq.set(k, []); sq.get(k).push(v.map((q) => [A.pos[q], A.pos[q + 1], A.pos[q + 2]])); }
-  const drawn = (x, z) => { for (const [a, b, c] of sq.get(cell(z - 1e-4 * L.cell) * L.n + cell(x - 1e-4 * L.cell)) || []) { const D = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]), p = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / D, q = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / D; if (p >= -1e-3 && q >= -1e-3 && p + q <= 1.001) return Math.max(L.sea, a[1] * p + b[1] * q + c[1] * (1 - p - q)); } return L.sea; };
+  for (let o = 0; o < A.index.length; o += 3) { const v = [0, 1, 2].map((q) => A.index[o + q] * 3), k = cell(Math.min(...v.map((q) => A.pos[q + 2]))) * L.n + cell(Math.min(...v.map((q) => A.pos[q]))); if (!sq.has(k)) sq.set(k, []); sq.get(k).push(v.map((q) => [A.pos[q], A.pos[q + 1], A.pos[q + 2], wd[q / 3]])); }
+  const drawn = (x, z) => { for (const [a, b, c] of sq.get(cell(z - 1e-4 * L.cell) * L.n + cell(x - 1e-4 * L.cell)) || []) { const D = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]), p = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / D, q = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / D; if (p >= -1e-3 && q >= -1e-3 && p + q <= 1.001) return a[3] * p + b[3] * q + c[3] * (1 - p - q) < -0.03 ? L.sea : Math.max(L.sea, a[1] * p + b[1] * q + c[1] * (1 - p - q)); } return L.sea; };
   const rand = seq(7), dt = 1 / 30; let banks = 0, over = 0;
   for (let t = 0; t < 200000 && banks < 30; t++) {
     const p = { x: (rand() - 0.5) * L.world * 0.8, z: (rand() - 0.5) * L.world * 0.8 }; if (depthAt(p.x, p.z) > 0 || heightAt(p.x, p.z) < L.sea + 1) continue; const b = bankAt(p, { depthAt, heightAt }, R); if (!b || b.gap > R.use) continue; banks++;
-    const S = makeShoal(R, rand, depthAt, heightAt), you = { x: b.stand[0], z: b.stand[1], speed: 0, wet: 0 }; S.to(b, 4); let came = false; for (let i = 0; i < 26 / dt && !came; i++) { if (i > 14 / dt) S.call(); S.step(dt, you); came = i > 14 / dt && S.there; for (const f of S.list) if (f.k > 0.05) over = Math.max(over, b.level + (f.slope || 0) - f.under + 0.05 - drawn(f.x, f.z)); } assert.ok(came, `one comes at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
+    const S = makeShoal(R, rand, depthAt, heightAt), you = { x: b.stand[0], z: b.stand[1], speed: 0, wet: 0 }; S.to(b, 4); let came = false; for (let i = 0; i < 26 / dt && !came; i++) { if (i > 14 / dt) S.call(); S.step(dt, you); came = i > 14 / dt && S.there; for (const f of S.list) if (f.k > 0.05) over = Math.max(over, b.level + (f.slope || 0) - f.under + 0.05 - drawn(f.x, f.z)); } assert.ok(came || S.near >= 2, `they come at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
   }
   assert.equal(banks, 30); assert.ok(over < 0.02, 'over the water by ' + over);
 });

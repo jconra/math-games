@@ -12,7 +12,7 @@ import { ONE, MANY } from '../../labs/holo-ui/recipes.js?v=3';
 import { ITEMS } from './goods.js?v=4';
 import { FISH as R } from './rules_fish.js?v=1';
 import { SHOAL } from './quality.js?v=14';
-import { bankAt, makeShoal } from './shoal.js?v=1';
+import { bankAt, bankStill, makeShoal } from './shoal.js?v=1';
 import { makeDrops } from './drops.js?v=1';
 import { ask } from './fishsum.js?v=1';
 import './fishpics.js?v=1';
@@ -50,7 +50,7 @@ export async function make(G) {
 
   // ── where you would fish ── asked anew twice a second as you go along the water
   function look() {
-    if (J) return; const I = me.pos; bank = isle.fish && !G.indoors(I) ? bankAt(I, { depthAt, heightAt: floor }, R) : null; left = bank ? isle.fish.at(bank.x, bank.z) : null;
+    if (J) return; const I = me.pos; bank = isle.fish && !G.indoors(I) ? bankStill(bank, I, { depthAt, heightAt: floor }, R) : null; left = bank ? isle.fish.at(bank.x, bank.z) : null;
     if (bank && left === null) { shoal.to(null); return; } shoal.to(bank && left > 0 ? bank : null, bank ? Math.min(SHOAL.value, left) : 0);
     // (the first time: your partner says so)
     if (!told && shoal.near > 1 && bank.gap < 5 && Math.hypot(partner.pos.x - I.x, partner.pos.z - I.z) < 14) { told = true; sounds.say?.('lets go fishing', { at: partner.pos }); G.saved(); }

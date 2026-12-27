@@ -15,13 +15,15 @@ export function bankAt(p, { depthAt, heightAt }, R, look = null) {
   // the first place from the dry side on from which the spear reaches water deep enough; a little to a side if straight out will not do (or if you are seen better so: look, the way the camera looks)
   let best = null; for (const turn of look === null ? [0, 0.35, -0.35, 0.7, -0.7] : [0, 0.35, -0.35, 0.7, -0.7].sort((a, b) => Math.abs(Math.cos(look - a0 - a)) * 0.6 + Math.abs(a) * 0.25 - Math.abs(Math.cos(look - a0 - b)) * 0.6 - Math.abs(b) * 0.25)) {
     const yaw = a0 + turn, dx = Math.sin(yaw), dz = Math.cos(yaw);
-    for (let s = -1.4; s <= 1.2 && !best; s += 0.1) { const x = e[0] + dx * s, z = e[1] + dz * s, w = depthAt(x, z), X = x + dx * R.out, Z = z + dz * R.out, d = depthAt(X, Z); if (w > R.deep.feet || d < R.deep.least || depthAt(x + dx * (R.out - 0.45), z + dz * (R.out - 0.45)) < 0.1) continue; const level = heightAt(X, Z) + d, high = heightAt(x, z) - level; if (high > R.high || high < -0.2) continue;          // (a water higher than the ground beside it is a fall's)
+    for (let s = -1.4; s <= 1.2 && !best; s += 0.1) { const x = e[0] + dx * s, z = e[1] + dz * s, w = depthAt(x, z), X = x + dx * R.out, Z = z + dz * R.out, d = depthAt(X, Z); if (w > R.deep.feet || d < R.deep.least || depthAt(x + dx * (R.out - 0.45), z + dz * (R.out - 0.45)) < 0.1) continue; const level = heightAt(X, Z) + d, high = heightAt(x, z) - level; if (high > R.high || high < -0.3) continue;          // (a water higher than the ground beside it is a fall's)
       // (and room to hang still: where the water goes down over stones there is none)
       let room = 0; for (const r of [0.9, 1.6]) for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, u = X + Math.sin(a) * r, v = Z + Math.cos(a) * r, w = depthAt(u, v); if (w >= R.deep.least && Math.abs(heightAt(u, v) + w - level) <= R.step) room++; } if (room < 5) continue;
       best = { x: X, z: Z, stand: [x, z], yaw: wrap(yaw), out: [dx, dz], level, depth: d }; } if (best) break;
   }
   if (!best) return null; best.gap = Math.hypot(best.stand[0] - p.x, best.stand[1] - p.z); return best;
 }
+// (looked for again from where you stand now; in a narrow stream it is not always found from its own edge: then it is the one you had, while you are still at it)
+export function bankStill(was, p, land, R) { const b = bankAt(p, land, R); if (b || !was) return b; const gap = Math.hypot(was.stand[0] - p.x, was.stand[1] - p.z); return gap < 1.6 ? { ...was, gap } : null; }
 export function makeShoal(R, rand = Math.random, deepAt = () => 1, heightAt = null) {
   // (water that stands higher or lower than the bank's is another water, over a fall or down a rapid: to these fish it is dry land, or they would hang in the air above it)
   const depthAt = (x, z) => { const d = deepAt(x, z); return heightAt && P && d > 0 && Math.abs(heightAt(x, z) + d - P.level) > R.step ? 0 : d; };
