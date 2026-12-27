@@ -82,11 +82,11 @@ export async function make(G) {
   const hand = () => me.c.bones.WristR.getWorldPosition(new THREE.Vector3()), yours = (id) => (isle.tame?.list?.() || []).find((q) => q.id === id && (q.tame || q.trust > 0)) || null;
   function struck(h, { harm, push = 0, from = me.pos }) { const y = yours(h.id); if (y) return; isle.hit(h.id, { harm, from: { x: from.x, z: from.z }, push }); }
 
-  // ---- let go ----
+  // ---- let go ---- (the spear's and the gauss gun's sounds begin with the arm and the hum, before it goes: `before` plays them)
   function said(what) {
     if (what === 'nock' || what === 'ready') return; if (what === 'reach') { reached(); return; } if (what !== 'loose') return; const w = weapon(); if (!w) return; const P = T.aim, d = Math.max(4, T.d ?? 40), up = T.right ? fallAt(w.per, d) : 0, m = W.muzzle(new THREE.Vector3());
     if (w.ammo) spend(w.ammo); else if (w.charge) { charge = Math.max(0, charge - 1); G.saved(); }
-    sounds.play(w.sound, { at: m }); if (w.way === 'rifle' || w.way === 'gauss') { spark(m, w.way === 'gauss'); view.chase.pitch -= 0.03; if (view.own) view.pitch += 0.03; for (const a of isle.near(me.pos.x, me.pos.z, LOUD[w.way], 'animals').animals) if (!a.meat && !yours(a.id)) isle.scareOff(a.id, { x: me.pos.x, z: me.pos.z }, 'shot', 25); }
+    if (!w.thrown && w.way !== 'gauss') sounds.play(w.sound, { at: m }); if (w.way === 'rifle' || w.way === 'gauss') { spark(m, w.way === 'gauss'); view.chase.pitch -= 0.03; if (view.own) view.pitch += 0.03; for (const a of isle.near(me.pos.x, me.pos.z, LOUD[w.way], 'animals').animals) if (!a.meat && !yours(a.id)) isle.scareOff(a.id, { x: me.pos.x, z: me.pos.z }, 'shot', 25); }
     K.shoot({ from: m.toArray(), at: [P.x, P.y + up, P.z], per: w.per, d, speed: w.per ? 0 : 420, id: w.thrown ? 'spear' : w.sticks || null, thick: w.thick, fast: !w.sticks && !w.thrown, not: (a) => !!yours(a.id), on: (h) => { if (w.lands) sounds.play(w.lands, { at: V.fromArray(h.at).clone() }); else if (h.what !== 'water') puff(h.at); if (h.what === 'animal') struck(h, { harm: w.harm, push: w.way === 'gauss' ? 1 : 0 }); } });
     if (w.thrown) T.threw = true; T.right = null; if (frees > 0) frees = Math.min(frees, w.way === 'bow' ? 0.35 : 1.3); T.shotAt = T.animal?.id ?? null;
   }
@@ -131,11 +131,14 @@ export async function make(G) {
     use(t) { const n = t.L.filter((s) => s.id === 'arrow'), sp = t.L.filter((s) => s.id === 'spear'); let k = n.length ? carry.take('arrow', n.length, n.map((s) => s.mesh.position.clone())).took : 0; const got = n.slice(0, k); if (sp.length && carry.take('spear', 1, [sp[0].mesh.position.clone()]).took) { got.push(sp[0]); T.back = 1.4; } sounds.play('taken', { at: me.pos }); K.take(got); },
     mate: () => null,
     before(dt, out, push) {
-      dtNow = dt; if (thumb && !thumb.on && (thumb.t += dt) >= AIM.touch && mayAim()) { thumb.on = true; frees = 0; } if (frees > 0) frees -= dt; if (pending > 0) pending -= dt;
+      // (at the ballista the body is its own: ballista.js. Let go of it, the arms come down as you walk off)
+      dtNow = dt; if (ball.job) return null; if (W && W.cur === 'ballista' && W.k > 0) { W.way = null; W.walks = true; W.step(dt); T.fresh = true; return null; }
+      if (thumb && !thumb.on && (thumb.t += dt) >= AIM.touch && mayAim()) { thumb.on = true; frees = 0; } if (frees > 0) frees -= dt; if (pending > 0) pending -= dt;
       const stabbing = W && W.act?.id === 'thrust', ok = mayAim() && !wantHand, want = ok && (held || thumb?.on || frees > 0 || mine() || (W && W.act)); if (!want && !W) return null; if (!W && !want) return null; wield();
       const w = weapon(); if (!stabbing) W.way = want && w && !(T.threw) ? w.way : null; if (W.way === 'bow') W.arrows = count(carry.inv, 'arrow'); if (!W.way && !W.act && W.k <= 0) { T.fresh = true; return null; }
       const move = out.move, a = me.pos; if (stabbing || W.cur === 'thrust') { T.yaw = T.fresh ? T.stab : wrap(T.yaw + wrap(T.stab - T.yaw) * (1 - Math.exp(-dt * 16))); T.fresh = false; T.pitch = -0.04; } else if (w && carry.hand) look(); W.look(T.yaw, T.pitch);
-      if (pending > 0 && W.steady && !mine()) { const word = no(); if (word) { T.word = word; T.wordFor = 1.6; pending = 0; } else if (!shots()) { T.word = w.ammo === 'arrow' ? 'No arrows' : w.ammo ? 'No cartridges' : 'Empty'; T.wordFor = 1.6; pending = 0; } else { pending = 0; W.loose(); if (w.way === 'gauss') sounds.play('gauss', { at: hand() }); if (w.thrown) sounds.play('spear', { at: hand() }); } }
+      if (pending > 0 && W.k > 0.6 && !shots() && !W.act && !mine() && w) { T.word = w.ammo === 'arrow' ? 'No arrows' : w.ammo ? 'No cartridges' : 'Empty: fill it at the power board'; T.wordFor = 1.8; pending = 0; }
+      if (pending > 0 && W.steady && !mine()) { const word = no(); if (word) { T.word = word; T.wordFor = 1.6; pending = 0; } else { pending = 0; W.loose(); if (w.way === 'gauss') sounds.play('gauss', { at: hand() }); if (w.thrown) sounds.play('spear', { at: hand() }); } }
       // (walked slowly any way, the eyes on it: the legs forward or back, whichever turns the back least)
       let go = move.mag > 0.12 && !stabbing && !(W.act?.id === 'spear') && !mine(), clip = 'Stand_Listen', speed = 1; W.walks = go && W.k > 0.3; let to = T.yaw + ({ bow: -0.62, spear: -0.5, thrust: -0.42, rifle: -0.4, gauss: -0.36 }[W.cur] ?? 0) * ease(W.k * 1.3);
       if (go) { const s = Math.sin(out.yaw), c = Math.cos(out.yaw), dx = s * move.y - c * move.x, dz = c * move.y + s * move.x, l = Math.hypot(dx, dz) || 1, v = AIM.walk * Math.min(1, move.mag * 1.2), dir = Math.atan2(dx, dz), off2 = wrap(dir - T.yaw), back = off2 > 0.85 || off2 < -2.2; walls.move(a, dx / l * v * dt, dz / l * v * dt); to = back ? dir + Math.PI : dir; clip = 'Walk'; speed = (back ? -1 : 1) * clamp(v / me.c.stride.Walk, 0.5, 1.4); }

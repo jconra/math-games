@@ -45,7 +45,7 @@ export function makeBallista(G, W) {
   // ---- at it ----
   const spot = (b, h = heading(b)) => ({ x: b.x - Math.sin(h) * STAND, z: b.z - Math.cos(h) * STAND });
   function use(b) { if (J) { stop(); return; } if (W.setting() === 'friendly' || !own(b)) return; J = { b, state: 'go', t: 0, tool: carry.S?.hand || null, busy: 0 }; if (J.tool) carry.hold(null); }
-  function stop() { if (!J) return; const j = J; J = null; W.wield().way = null; W.wield().grips = null; W.wield().stoop = 0; W.sight.aim({ on: false }); T.right = null; T.animal = null; if (T.asking) { T.asking = null; gather.ask.shut(); } G.saved(); after = [0.45, j.tool]; }
+  function stop() { if (!J) return; const j = J; J = null; W.wield().way = null; W.sight.aim({ on: false }); T.right = null; T.animal = null; if (T.asking) { T.asking = null; gather.ask.shut(); } G.saved(); after = [0.45, j.tool]; }
   let after = null;
   function fire() {
     if (!J || J.state !== 'man' || J.busy > 0 || T.asking) return; const b = J.b, q = own(b), from = place(b, NOCK.clone().addScaledVector(F, LONG / K * 0.55), V3()), way = wayOf(b, V3()); const word = T.animal && W.yours(T.animal.id) ? `Not at ${W.yours(T.animal.id).name}` : W.partnerIn(from, way, T.d ?? 60) ? 'Your partner is in the way' : null; if (word) { J.word = word; J.wordFor = 1.6; return; }
@@ -84,7 +84,7 @@ export function makeBallista(G, W) {
     step(dt) {
       if (after && (after[0] -= dt) <= 0) { const id = after[1]; after = null; if (id && !J && !carry.S?.hand) carry.hold(id); } if (!J || J.state !== 'man') return false; const b = J.b, A = own(b).A; b.data.at = [+A.yaw.toFixed(3), +A.pitch.toFixed(1)]; if (J.wordFor > 0) J.wordFor -= dt; T.since += dt; const a = T.animal, up = Math.round(A.pitch);
       T.calm = a && a.id !== T.shot && W.calm(a) && J.busy <= 0 ? T.calm + dt : 0; if (gather.math && !T.asking && !gather.ask.isOpen && T.calm > AIM.calm && T.since > 20 && T.d > 14 && T.right !== a.id) { T.since = 0; const id = a.id; T.asking = W.ask(a, T.d, (right) => { T.asking = null; T.since = 0; if (right) T.right = id; }); if (!T.asking) T.since = -10; }
-      W.sight.aim({ on: true, ready: J.busy <= 0 && J.off < 0.12, far: T.d, per: 0, right: !!T.right && a?.id === T.right, word: J.wordFor > 0 ? J.word : J.busy > 0 ? '' : `up ${up} degrees` }); return true;
+      W.sight.aim({ on: true, ready: J.busy <= 0 && J.off < 0.12, far: T.d, per: 0, right: !!T.right && a?.id === T.right, word: J.wordFor > 0 ? J.word : J.busy > 0 || (T.right && a?.id === T.right) ? '' : `up ${up} degrees` }); return true;          // (put right by the answer: its own number says it no more)
     },
   };
 }
