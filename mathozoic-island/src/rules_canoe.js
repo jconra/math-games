@@ -18,7 +18,10 @@ export const CANOE = {
   // getting in and out: seconds; how deep the water may be beside the bench; how far your partner comes from; how long you wait for them; how far you shove it at the most
   steps: 2.5, wade: 0.62, comes: 22, waits: 11, shove: 2.6, walks: 0.62,
   // behind it: the view's distance beside walking, how far it looks down
-  far: 1.75, tilt: 0.3,
+  // (STAND-IN: nearer and higher than on foot, and the eye so much over your head, metres: one looks over the bow at where one is going)
+  far: 1.4, tilt: 0.4, lookOver: 0.45,
+  // your partner never goes in deeper than this to get to the front bench, metres: else they stay ashore
+  mateDeep: 0.8,
   // LEFT FAR OFF: farther than this, and out of sight, for so many days, and it lies where it was first built again (it is never lost)
   lost: { far: 160, days: 1 },
 };
