@@ -3,7 +3,7 @@
 //   { type: 'reach', far, sure, part }             how far it is good to and how far it is, one over the other        { type: 'angles', table, on, and, last }   the table of angles, and one line of it lit
 //   { type: 'weigh', lb, per, n, last }           how heavy it is as a bar, cut where each dart's share of it ends; the last piece not full where it does not come out even
 //   things to count: 'arrow'
-import { DRAW, SHAPE, FILL } from '../../labs/holo-ui/askpics.js?v=3';
+import { DRAW, SHAPE, FILL } from '../../labs/holo-ui/askpics.js?v=4';
 import { glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write } from '../../labs/holo-ui/type.js?v=3';
 

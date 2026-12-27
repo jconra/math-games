@@ -10,10 +10,10 @@ import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=8';
 import { Body, MeshoptDecoder } from '../../labs/dino/bodies.js?v=20';
 import { things, inside } from '../../labs/dino/walk.js?v=5';
 import { STAND } from '../../pi-nebula/src/player.js';
-import { SEATS, PACKS, RIDE, TAME } from './rules_tame.js?v=3';
+import { SEATS, PACKS, RIDE, TAME } from './rules_tame.js?v=4';
 import { makeTread } from './tread.js?v=1';
 import { SPRINT } from './people.js?v=10';
-import { planUp, poseUp, ladderOf, landings } from './getup.js?v=1';
+import { planUp, poseUp, ladderOf, landings } from './getup.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (t) => t * t * (3 - 2 * t), NONE = { x: 0, y: 0, mag: 0 };
 // (the leather is heard so long before you are all the way down: your weight is in it a tenth of a second into the sound, DINO — INTO THE SADDLE, and you come down softly, the last three

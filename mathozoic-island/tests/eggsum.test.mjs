@@ -1,6 +1,6 @@
 // The sums about an egg and a baby (src/eggsum.js): every kind for every animal and grade has one right answer among four different ones, a picture its card can draw, a help that ends on the question; the words are short; nothing is asked twice running.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { askEgg, askBaby, EGG_KINDS, BABY_KINDS } from '../src/eggsum.js?v=1'; import { EGGS, KINDS } from '../../labs/dino/eggkinds.js?v=1'; import { SPECIES } from '../../labs/ecosystem-rt/species.js?v=37';
+import { askEgg, askBaby, EGG_KINDS, BABY_KINDS } from '../src/eggsum.js?v=2'; import { EGGS, KINDS } from '../../labs/dino/eggkinds.js?v=1'; import { SPECIES } from '../../labs/ecosystem-rt/species.js?v=37';
 const nameOf = (k) => { const s = SPECIES.find((q) => q.id === k); return s.forms ? s.forms[0][0] : s.name; }, dice = (s = 1) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; }, PICS = ['counters', 'rows', 'warmth', 'board', 'blocks', 'whole'];
 const eggFacts = (k, i = 0) => ({ name: nameOf(k), likes: EGGS[k].likes, now: EGGS[k].likes - [6, 9, 17, 24][i % 4], days: EGGS[k].days, gone: i % 2 ? 1 : 0, eggs: EGGS[k].eggs, turns: 4 }), babyFacts = (i) => ({ name: ['Pepper', 'Bo', 'Clementine'][i % 3], wants: [6, 5, 8, 4][i % 4], given: [2, 4, 5, 3][i % 4], lb: [18, 34, 60, 240][i % 4], was: [9, 26, 26, 26][i % 4], meals: 3 });
 function good(q, what) {

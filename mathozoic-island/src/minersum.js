@@ -1,7 +1,7 @@
 // WHAT IS ASKED AT THE ROBOT MINER'S BOX, one question for a box emptied, about just that box. A stand-in in this one file, as farmsum.js is for the garden (the helps and the four answers are the stations').
 //   askTake({ n, bin, id, left, bar }, { grade, rand, kind }) -> Q       n: pieces in the box; bin: what it holds; id: the ore; left: what is still in the rock; bar: { id, of } so many pieces melt into one bar, or null.
 //   (it digs 1 a minute: rules_miner.js)
-import { kindFor, taken, times, shared, near, put } from './stationsum.js?v=3';
+import { kindFor, taken, times, shared, near, put } from './stationsum.js?v=4';
 import { word } from './say.js?v=3';
 import { ITEMS } from './goods.js?v=4';
 

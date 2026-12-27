@@ -7,8 +7,8 @@ import { SETS, units, takeOut, giveBack } from '../../labs/holo-ui/recipes.js?v=
 import { store, add, count, weight, bestTool, ITEMS, ORDER } from '../../labs/holo-ui/logic.js?v=8';
 import { tooThick } from '../src/reach.js?v=11';
 import { tidy } from '../src/save.js?v=8';
-import { makeSum, stepFor } from '../src/makesum.js?v=3';
-import { LADDER } from '../../labs/holo-ui/making.js?v=4';
+import { makeSum, stepFor } from '../src/makesum.js?v=4';
+import { LADDER } from '../../labs/holo-ui/making.js?v=5';
 
 const pack = (list = []) => store(RULES.carry.pounds, RULES.carry.slots, list), here = { at: { x: 1, y: 2, z: 3 } };
 

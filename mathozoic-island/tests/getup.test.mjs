@@ -1,5 +1,5 @@
 // UP INTO THE SADDLE AND DOWN (src/getup.js): nothing jumps, nobody goes through the animal or its tail, no limb is longer than it is
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { planUp, poseUp, ladderOf, landings, GETUP } from '../src/getup.js?v=1';
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { planUp, poseUp, ladderOf, landings, GETUP } from '../src/getup.js?v=2';
 const body = { a: 0.41, b: 0.45, hs: 0.93, u: 0.29, f: 0.26, w: 0.09 }, seat = (k) => ({ hips: [0, 0.115 * k + 0.035, 0.03 * k], feet: [[0.4 * k + 0.05, 0.115 * k + 0.09 - 0.53, 0.03 * k + 0.2], [-0.4 * k - 0.05, 0.115 * k + 0.09 - 0.53, 0.03 * k + 0.2]], hands: [[0.1 * k, 0.34 * k + 0.05, 0.4 * k - 0.09], [-0.1 * k, 0.34 * k + 0.05, 0.4 * k - 0.09]], fall: 0.55 });
 const deckSeat = (k) => ({ hips: [0, 0.215 * k + 0.1, 0.13 * k], feet: [[0.13, 0.145 * k + 0.09, 0.13 * k + 0.4], [-0.13, 0.145 * k + 0.09, 0.13 * k + 0.4]], hands: [[0.17, 0.215 * k + 0.22, 0.13 * k + 0.32], [-0.17, 0.215 * k + 0.22, 0.13 * k + 0.32]] });
 const round = (r) => (d) => Math.max(0.3, Math.sqrt(Math.max(0, r * r - (r - Math.min(r, d)) ** 2))) + 0.07;
