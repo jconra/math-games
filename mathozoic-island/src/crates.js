@@ -5,16 +5,16 @@
 //   S.crate.guest(c)   the same hologram for a store that is no crate's: an animal's pack (beastpack.js). c: { b, box } as a crate's, and guest: true, reach (metres), name(), changed()
 //   in the save: b.data.box [[id, n], ...]
 import * as THREE from 'three';
-import { makeCrate } from '../../labs/holo-ui/inventory.js?v=9';
+import { makeCrate } from '../../labs/holo-ui/inventory.js?v=10';
 import { Panel } from '../../labs/holo-ui/holo.js?v=5';
 import { drawFrame, drawButton, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write } from '../../labs/holo-ui/type.js?v=3';
 import { store, weight, count } from '../../labs/holo-ui/logic.js?v=8';
-import { ITEMS } from './goods.js?v=3';
+import { ITEMS } from './goods.js?v=4';
 import { KINDS } from './kinds.js?v=2';
-import { wants } from './stores.js?v=2';
-import { HOLDS, SLOTS, raw, boxOf, listOf, putAll, takeFor, some as over } from './batch.js?v=2';
-import { many } from './say.js?v=2';
+import { wants } from './stores.js?v=3';
+import { HOLDS, SLOTS, raw, boxOf, listOf, putAll, takeFor, some as over } from './batch.js?v=3';
+import { many } from './say.js?v=3';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 

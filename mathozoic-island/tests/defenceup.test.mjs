@@ -34,6 +34,11 @@ test('your partner keeps watch from a corner, so there is room for you; the two 
   // (called down: no jump of more than a step)
   let was = W.partner.pos.clone(), most = 0; for (let i = 0; i < 400 && L.up(W.partner); i++) { W.walk(W.partner, L.down(1 / 30), 1 / 30); most = Math.max(most, W.partner.pos.distanceTo(was)); was = W.partner.pos.clone(); } assert.equal(L.up(W.partner), null); assert.ok(most < 0.4, 'a jump of ' + most);
 });
+test('knocked out up there you come to lie on the boards, not out in the air beside them; and on the ladder at its foot', { skip }, async () => {
+  const { toOwn } = await import('../../labs/dino/footprint.js?v=1'), { makeLookout } = await import('../src/lookout.js?v=1'), still = { move: { x: 0, y: 0, mag: 0 } };
+  for (const h of [0, 0.8, 1.6, 2.6, 4, 5.2]) { const W = await game(), L = makeLookout(W.D), b = W.add('b1', 'lookout', 20, 0), more = W.G.gather.more[0]; b.turn = 0.6; L.begin(W.me, b, 1); for (let i = 0; i < 90; i++) more.before(1 / 30, still, false); W.G.ways.deck.move(W.me.pos, -Math.sin(h) * 0.9, -Math.cos(h) * 0.9); W.me.heading = h; W.G.of.danger.K = { on: 'down' }; for (let i = 0; i < 36; i++) L.step(1 / 30); assert.ok(L.high(W.me) > 2.7); for (const far of [0, 0.85, 1.7]) { const [x, z] = toOwn(b, W.me.pos.x - Math.sin(h) * far, W.me.pos.z - Math.cos(h) * far); assert.ok(Math.abs(x) < 1.3 && Math.abs(z) < 1.15, `heading ${h}, ${far} m back: ${x.toFixed(2)} ${z.toFixed(2)}`); } }
+  const W = await game(), L = makeLookout(W.D), b = W.add('b1', 'lookout', 20, 0); L.begin(W.me, b, 1); for (let i = 0; i < 25; i++) W.G.gather.more[0].before(1 / 30, still, false); assert.ok(L.high(W.me) > 0.6 && L.high(W.me) < 2.5); W.G.of.danger.K = { on: 'down' }; for (let i = 0; i < 30; i++) L.step(1 / 30); assert.equal(L.up(W.me), null); assert.equal(W.me.pos.y, 0); assert.equal(W.me.moves.bed, null);
+});
 test('a log counts as it is paid for: three quick presses at a fire that has room for one pay one', { skip }, async () => {
   const W = await game(), { makeCampfire } = await import('../src/campfire.js?v=1'); makeCampfire(W.D); const K = W.kinds.fire, b = W.add('b2', 'fire', 5, 0); b.data = { w: 17.9, on: 1 }; W.G.carry.vital.food = 100; for (let i = 0; i < 3; i++) K.use(b); assert.equal(W.paid.wood, 1); assert.ok(Math.abs(b.data.w - 23.9) < 1e-9, 'before it lands');
 });
