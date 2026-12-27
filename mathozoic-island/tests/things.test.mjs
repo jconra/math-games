@@ -40,6 +40,11 @@ test('the view from above is wanted: every part puts away what it has open, says
   const S = makeSystems({ oops() {} }, [['bad', async () => bad], ['desk', async () => desk], ['plain', async () => plain]]); assert.equal(S.aside(), false); assert.equal(S.holds, false);
   try { await S.load(); assert.equal(S.busy, true); assert.equal(S.aside(), true); assert.equal(S.busy, false); assert.equal(S.aside(), false); assert.deepEqual(S.on, ['desk', 'plain']); assert.equal(S.holds, false); home = true; assert.equal(S.holds, true); } finally { console.error = was; }
 });
+test('a saved game is seen once everything is there and what you built stands: a part with something of its own still on its way says no', async () => {
+  let stood = false; const crates = { make: async () => ({ get stands() { return stood; } }) }, plain = { make: async () => ({ step() {} }) };
+  const S = makeSystems({ oops() {} }, [['stations', async () => crates], ['plain', async () => plain]]); assert.equal(S.stands, false); await S.load(); assert.equal(S.stands, false); stood = true; assert.equal(S.stands, true);
+  const T = makeSystems({ oops() {} }, [['plain', async () => plain]]); assert.equal(T.stands, false); await T.load(); assert.equal(T.stands, true);
+});
 test('a part whose own number has the name of something that is called (the partner\'s "above": who outranks whom) says so at once, and goes on', async () => {
   const said = [], was = console.error; console.error = (t) => said.push(String(t)); let steps = 0;
   try {

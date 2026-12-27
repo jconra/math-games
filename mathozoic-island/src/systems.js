@@ -50,13 +50,15 @@ export function makeSystems(G, list = LIST) {
   const each = (what, ...a) => { for (const s of [...on]) if (typeof s.sys[what] === 'function') try { s.sys[what](...a); } catch (e) { out(s, e); } };
   // (what is called on a part has to be something that can be called: a part whose own number or list has one of these names says so the moment it is there, and goes on)
   const CALLED = ['keys', 'step', 'above', 'draw', 'aside', 'plain'], named = (name, sys) => { for (const w of CALLED) if (sys[w] != null && typeof sys[w] !== 'function') { const t = `the part "${name}" has a "${w}" that is no function: systems.js calls that name`; console.error(t); G.oops?.(t); } };
-  const keys = makeKeys({ tools: () => G.carry?.A.row().length || 5 });
+  const keys = makeKeys({ tools: () => G.carry?.A.row().length || 5 }); let there = false;
   const S = {
     of, get on() { return on.map((s) => s.name); }, get busy() { return on.some((s) => s.sys.busy); }, keys: () => each('keys'), step: (dt) => each('step', dt), above: (dt) => each('above', dt), draw: (r) => each('draw', r),
     aside() { let some = false; for (const s of [...on]) if (typeof s.sys.aside === 'function') try { some = !!s.sys.aside() || some; } catch (e) { out(s, e); } return some; }, get holds() { return on.some((s) => s.sys.holds); },
+    // (all of them there, and nothing that stands near you still on its way: a part says so with `stands`, false for as long as something of it is. main.js opens a saved game's picture then)
+    get stands() { return there && on.every((s) => s.sys.stands !== false); },
     // (one that is not there yet, or that this build does not know, keeps what was saved of it)
     plain() { for (const s of [...on]) if (typeof s.sys.plain === 'function') try { kept[s.name] = s.sys.plain(); } catch (e) { out(s, e); } return { ...kept }; },
-    async load() { for (const [name, get] of list) { await frame(); try { const m = await get(), sys = await m.make(Object.create(G, { had: { value: kept[name] ?? null }, grade: { value: grade }, of: { value: of }, keys: { value: keys } })); of[name] = sys; named(name, sys); on.push({ name, sys }); } catch (e) { out({ name }, e); } } return S; },
+    async load() { for (const [name, get] of list) { await frame(); try { const m = await get(), sys = await m.make(Object.create(G, { had: { value: kept[name] ?? null }, grade: { value: grade }, of: { value: of }, keys: { value: keys } })); of[name] = sys; named(name, sys); on.push({ name, sys }); } catch (e) { out({ name }, e); } } there = true; return S; },
   };
   return S;
 }
