@@ -7,17 +7,17 @@ import { makePlan, SHADE } from '../../labs/holo-ui/plan.js?v=11';
 import { Panel, HU, LIGHT } from '../../labs/holo-ui/holo.js?v=5';
 import { drawFrame, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
-import { makeOver } from '../../labs/holo-ui/over.js?v=5';
+import { makeOver } from '../../labs/holo-ui/over.js?v=6';
 import { count, bestTool, long } from '../../labs/holo-ui/logic.js?v=8';
 import * as THREE from 'three';
 import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
 import { levelHere } from '../../mathwood-valley/src/levels/model.js';
 import { RULES } from './rules.js?v=10';
-import { makePlans, TIERS, tierOf, eachOf, handy, rankOf, betterOf } from './plans.js?v=4';
-import { makeAbove } from './above.js?v=8';
-import { makeBuild } from './build.js?v=9';
-import { hides, nameOf } from './fencesum.js?v=7';
-import { tooThick } from './reach.js?v=11';
+import { makePlans, TIERS, tierOf, eachOf, handy, rankOf, betterOf } from './plans.js?v=5';
+import { makeAbove } from './above.js?v=9';
+import { makeBuild } from './build.js?v=10';
+import { hides, nameOf } from './fencesum.js?v=8';
+import { tooThick } from './reach.js?v=12';
 import { ghost } from './light.js?v=3';
 
 const DRAG = { mouse: 5, touch: 11 }, TAP = 600, WAIT = 4, FOLD = 0.3, TAGS = 5, GATES = 5, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), metres = (v) => v.toFixed(1) + ' m', frame = () => new Promise((r) => requestAnimationFrame(r));
@@ -107,7 +107,7 @@ export async function makeBase(o) {
   function shut() { if (!on) return; on = false; tool = hot = null; second?.leave(); second = null; plans.leave(); plan.show(false); above.bar([]); for (const T of tags) if (T.text !== 'Door') T.at = null; above.go(false); ptr.clear(); canvas.style.cursor = ''; heard('plan shuts'); saved(); }
   function landed() { input.enabled = true; buttons(true); isle.pause(document.hidden); plan.build(); }
   document.addEventListener('visibilitychange', () => { if (on || above.k > 0) isle.pause(true); });          // (the page's own listener, before this one, lets the island go on when you come back to it)
-  function fit(force = false) { if (!force && W === carry.A.W && H === carry.A.H && touched === input.touch) return; W = carry.A.W; H = carry.A.H; touched = input.touch; plan.layout(W, H, 0); { const P = plan.panel, k = W < 700 ? 1 : Math.min(1, (H - 20) / (P.h + 12)); P.group.scale.setScalar(k); if (k < 1) P.group.position.set(W / 2 - (125 + 14) * k - 8, 0, 0); } hung?.lay(W, H, plan); above.size(W, H, W < 700 ? ((second ? second.page.h + 28 : plan.panel.h) + 46) / 2 / H : 0); }
+  function fit(force = false) { if (!force && W === carry.A.W && H === carry.A.H && touched === input.touch) return; W = carry.A.W; H = carry.A.H; touched = input.touch; plan.layout(W, H, 0); { const P = plan.panel, k = W < 700 ? 1 : Math.min(1, (H - (hung ? 48 : 20)) / (P.h + 12)) /* (the tabs stand over it) */; P.group.scale.setScalar(k); if (k < 1) P.group.position.set(W / 2 - (125 + 14) * k - 8, 0, 0); } hung?.lay(W, H, plan); above.size(W, H, (second ? second.low : W < 700) ? ((second ? second.page.h + 28 : plan.panel.h) + 46) / 2 / H : 0); }
 
   // ── the pointer ── a click puts a post, a drag moves the ground, the wheel zooms, the right button turns; by touch a tap, one finger, two
   const ptr = new Map(); let pinch = null, spoiled = false, last = null; const spot = (e) => { const b = canvas.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };

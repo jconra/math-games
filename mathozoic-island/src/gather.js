@@ -19,7 +19,7 @@
 import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { ITEMS, bestTool, swingsFor } from '../../labs/holo-ui/logic.js?v=8';
-import { makeAsk } from '../../labs/holo-ui/ask.js?v=6';
+import { makeAsk } from '../../labs/holo-ui/ask.js?v=7';
 import { besideOf, CUT, WAYS } from '../../labs/holo-ui/swing.js?v=2';
 import { piecesOf } from '../../labs/dino/boulders.js?v=7';
 import { shapes as stones } from '../../labs/dino/rock.js?v=3';
@@ -27,10 +27,10 @@ import { inside, BODY } from '../../labs/dino/walk.js?v=5';
 import { TRUNK_SHARE } from '../../labs/dino/jungle.js?v=9';
 import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js?v=2';
 import { RULES } from './rules.js?v=10';
-import { GOES } from './carry.js?v=12';
+import { GOES } from './carry.js?v=13';
 import { turnTo } from './people.js?v=10';
-import { heardTree, heardStone } from './sounds.js?v=13';
-import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, swingsWith, tooThick, axeAt, restOf, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=11';
+import { heardTree, heardStone } from './sounds.js?v=14';
+import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, swingsWith, tooThick, axeAt, restOf, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=12';
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=3';
 import { standAt, contact } from './stand.js?v=2';
 import { makeBend } from './bend.js?v=2';
@@ -225,9 +225,9 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   function lying(dt) {
     let p = null, far = 9; for (const q of carry.ground.list) { const d = Math.hypot(q.x - me.pos.x, q.z - me.pos.z); if (d < far) { far = d; p = q; } }
     // (eggs.js: a baby of yours at your heels is seen among them as well)
-    for (const m of G.more) { const q = m.lies?.(), d = q && q.y > -1e5 ? Math.hypot(q.x - me.pos.x, q.z - me.pos.z) : 99; if (d < far) { far = d; p = q; } }
+    for (const m of G.more) { const q = m.lies?.(), d = q && q.y > -1e5 ? Math.hypot(q.x - me.pos.x, q.z - me.pos.z) : 99; if (d < far || (q?.first && d < 13)) { far = q.first ? -1 : d; p = q; } }          // (first: your partner, hurt, danger.js: before anything that only lies there)
     if (p === lie.p) lie.k = p ? Math.min(1, lie.k + dt * 2.5) : 0; else if ((lie.k -= dt * 4) <= 0) { lie.k = 0; lie.p = p; }
-    const q = lie.p, F = L()?.plants?.flora; if (F?.setLies) { if (q) F.setLies(q.x - camera.position.x, q.y + 0.15 - camera.position.y, q.z - camera.position.z, 0.75 * ease(lie.k)); else F.setLies(0, 0, 0, 0); }
+    const q = lie.p, F = L()?.plants?.flora; if (F?.setLies) { if (q) F.setLies(q.x - camera.position.x, q.y + 0.15 - camera.position.y, q.z - camera.position.z, (q.wide || 0.75) * ease(lie.k)); else F.setLies(0, 0, 0, 0); }
   }
   // a tree you have begun wears its notch whenever you are near it, also after the page was closed or you were far off
   function open() {

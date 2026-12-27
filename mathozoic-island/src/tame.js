@@ -6,13 +6,13 @@
 // THE HAND held out is `arm` below (pi-nebula's setHold, as labs/dino/trytame.js has it); through your own eyes your arms are drawn for it (gather.js: `arms`).
 import * as THREE from 'three';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=8';
-import { makePrompt } from '../../labs/holo-ui/prompt.js?v=5';
-import { makeOver } from '../../labs/holo-ui/over.js?v=5';
+import { makePrompt } from '../../labs/holo-ui/prompt.js?v=6';
+import { makeOver } from '../../labs/holo-ui/over.js?v=6';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { ask as sumOf, factsOf, FITS, LADDER } from '../../labs/dino/feedsum.js?v=1';
 import { pockets } from './pens.js?v=2';
 import { makeMount } from './mount.js?v=5';
-import { makeBeastPack } from './beastpack.js?v=4';
+import { makeBeastPack } from './beastpack.js?v=5';
 import { makeAnimalsPage } from './tamepage.js?v=5';
 import { TAME } from './rules_tame.js?v=4';
 

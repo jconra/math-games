@@ -1,7 +1,7 @@
 // THE WAY HOME'S OWN NUMBERS (home.js): plain data, no page. What each thing takes of the base's power is rules_things.js LAB's (the message 20, the way home 50, the desk 1). Every
 // number here is a STAND-IN till the game's maker says, and so is every word in letters.js (what home answers, asks for and sends: the first answer is his to write). Decided are the two things he has said: the message home "needs power for the wormhole generator, not a big antenna; the radio desk is the
 // console", and "I like the way everything is sliced around the sphere".
-import { LAB } from './rules_things.js?v=4';
+import { LAB } from './rules_things.js?v=5';
 export const HOME = {
   // the power each thing takes: all the base makes goes into the machine while it is open, so it is what the base MAKES that has to be enough, whatever else is switched on
   power: { desk: LAB.radio.uses, message: LAB.message.uses, small: 5, way: LAB.home.uses },

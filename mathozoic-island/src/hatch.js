@@ -11,7 +11,7 @@ import { makeShell } from './shell.js?v=2';
 import { lieOf } from './eggtime.js?v=2';
 import { CUE, stageOf, rock } from './hatchcue.js?v=1';
 import { ghost } from './light.js?v=3';
-import { SHELLED } from './quality.js?v=14';
+import { SHELLED } from './quality.js?v=15';
 import { pickSide, closeBy, places, along, VIEW } from './hatchview.js?v=2';
 import { INCUBATOR as R, BABY } from './rules_eggs.js?v=2';
 

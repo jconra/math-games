@@ -229,8 +229,9 @@ export function addMoves(c) {
     for (const [i, s, sg] of [[0, 'L', 1], [1, 'R', -1]]) {
       const U = B['UpperLeg' + s], L = B['LowerLeg' + s], F = B['Foot' + s]; if (!U || !L) continue;
       const hip = U.getWorldPosition(_h), knee0 = L.getWorldPosition(_k);
-      // (each knee ahead and a little out over its own foot)
-      _pole.copy(D.pole).addScaledVector(_tx.set(sg, 0, 0).applyQuaternion(_rq).setY(0).normalize(), Array.isArray(D.out) ? D.out[i] : (D.out ?? 0.25));
+      // (each knee ahead and a little out over its own foot; a pole of its own for each leg, and how flat each foot is, where somebody kneels: mathozoic-island/src/hurtpose.js)
+      const pole = D.poles ? D.poles[i] : D.pole, flat = D.flats ? D.flats[i] : 1;
+      _pole.copy(pole).addScaledVector(_tx.set(sg, 0, 0).applyQuaternion(_rq).setY(0).normalize(), Array.isArray(D.out) ? D.out[i] : (D.out ?? 0.25));
       const ik = twoBone(arr(hip), arr(_cft[i]), arr(_pole), M.body.a, M.body.b);
       aim(U, _v1.subVectors(knee0, hip), _v2.set(ik.mid[0] - hip.x, ik.mid[1] - hip.y, ik.mid[2] - hip.z), legs);
       U.updateWorldMatrix(false, true);
@@ -240,7 +241,7 @@ export function addMoves(c) {
       // (the foot flat on the floor, toes the way the person faces, turned out a little as the clip has it)
       if (F && F.parent) {
         _ty.set(sg, 0, 0).applyQuaternion(_rq);
-        const fw = footWay(arr(_v1.setFromMatrixColumn(L.matrixWorld, 1)), arr(D.pole), arr(D.ahead), 1, { out: arr(_ty), roll: 0 });
+        const fw = footWay(arr(_v1.setFromMatrixColumn(L.matrixWorld, 1)), arr(pole), arr(D.ahead), flat, { out: arr(_ty), roll: 0, ...(flat < 1 ? { point: D.point ?? 0.1 } : {}) });
         _ty.fromArray(fw.toe); _tz.fromArray(fw.up).negate(); _tx.crossVectors(_ty, _tz);
         _qa.setFromRotationMatrix(_m4.makeBasis(_tx, _ty, _tz));
         F.getWorldQuaternion(_qb).slerp(_qa, Math.min(1, legs * fk));

@@ -12,7 +12,7 @@
 //   S.update(camera)                          each frame: the ears
 //   S.step(surface, { at, k, values })        one foot landing (feet.js)
 //   S.heard                                   can anything be heard yet;  S.state() for the rigs: what was played, when
-export const PATCH_FILE = '../../labs/dino/audio/patch.js?v=11';
+export const PATCH_FILE = '../../labs/dino/audio/patch.js?v=12';
 // near: heard whole within so many metres, then softer as near / distance to the power `off`; far: nothing past it; g: how loud (an animal's
 // call beside you is 1); echo: how much of the room's or the open air's echo it keeps
 const spoken = { g: 1, near: 4, far: 40, off: 1, echo: 0.35, later: true, voice: true }; const FOOT = { g: 0.56, near: 3, far: 14, off: 1, echo: 0.25 }, pushed = { g: 1, near: 2, far: 25, off: 1.3, echo: 0.35 };
@@ -63,6 +63,18 @@ export const SOUNDS = {
   'berries taken': { patch: 'DINO — BERRIES FROM THE HAND', ...wild(3, 20) }, 'nose stroked': { patch: 'DINO — NOSE STROKED', ...wild(3, 20) }, mounts: { patch: 'DINO — INTO THE SADDLE', ...wild(4, 30) }, rung: { patch: 'DINO — FOOT ON RUNG', ...wild(4, 25) }, 'rope rung': { patch: 'DINO — FOOT ON ROPE LADDER', ...wild(5, 25) }, riding: { patch: 'DINO — RIDING STEP', ...wild(6, 25) }, 'fish speared': { patch: 'DINO — SPEAR IN WATER', ...wild(4, 30) }, 'fish dart off': { patch: 'DINO — FISH DART OFF', ...wild(3, 12) }, 'little feet': { patch: 'DINO — LITTLE FEET', ...wild(2, 10) }, 'shakes itself': { patch: 'DINO — SHAKES AND SNEEZES', ...wild(3, 25) },
   'tear hums': { patch: 'DINO — TEAR HUMS', ...going(8, 40) }, 'tear shuts': { patch: 'DINO — TEAR SHUTS', ...wild(8, 60) }, bell: { patch: 'DINO — BELL', ...wild(8, 260) }, ball: { patch: 'DINO — BALL KICKED', ...wild(4, 50) }, chair: { patch: 'DINO — CHAIR PUSHED BACK', ...wild(6, 30) }, claps: { patch: 'DINO — HANDS CLAP', ...wild(6, 40) },
   radio: { patch: 'DINO — RADIO STATIC', ...going(2, 14) }, 'message sent': { patch: 'DINO — MESSAGE SENT', ...wild(3, 25) }, 'place found': { patch: 'DINO — PLACE FOUND', ...light, wild: true },
+  // the canoe (canoe.js; a stroke is two sounds, so each is on its frame however fast you paddle. The two that go on: values: { speed })
+  'paddle dips': { patch: 'DINO — PADDLE DIPS', ...wild(4, 45) }, 'paddle lifts': { patch: 'DINO — PADDLE LIFTS', ...wild(3, 30) }, 'paddle knocks': { patch: 'DINO — PADDLE KNOCKS', ...wild(4, 45) }, 'into canoe': { patch: 'DINO — FOOT IN CANOE', ...wild(4, 40) }, 'canoe scrapes': { patch: 'DINO — CANOE SCRAPES', ...going(4, 45) }, 'canoe runs': { patch: 'DINO — CANOE RUNS', ...going(3, 25) }, 'canoe lands': { patch: 'DINO — NOSE ON SAND', ...wild(4, 45) },
+  // the torch (torch.js; 'torch burns': values: { speed }, 0 standing to 1 running), a drop of rain in any open flame, and the campfire's own burning (campfire.js)
+  'torch lit': { patch: 'DINO — TORCH LIT', ...wild(3, 30) }, 'torch out': { patch: 'DINO — TORCH OUT', ...wild(3, 25) }, 'drop in fire': { patch: 'DINO — DROP IN FIRE', ...wild(2, 16) }, 'torch burns': { patch: 'DINO — TORCH BURNS', ...going(2, 18) }, 'campfire burns': { patch: 'DINO — CAMPFIRE BURNS', ...going(3, 45) },
+  // the dinosaur armour (armour.js): put on, taken off, its clatter on a running step, a blow that lands on it (danger.js)
+  'armour on': { patch: 'DINO — ARMOUR ON', ...wild(3, 20) }, 'armour off': { patch: 'DINO — ARMOUR OFF', ...wild(3, 20) }, 'armour steps': { patch: 'DINO — ARMOUR STEPS', ...wild(3, 18) }, 'blow on bone': { patch: 'DINO — BLOW ON BONE', ...wild(5, 50) },
+  // sleeping darts (weapons.js), and the hunter they put to sleep: it lies down (its weight at 0.32 s), and one breath of its sleep (2 s: asked for each time its head begins to rise)
+  'bow dart': { patch: 'DINO — DART FROM BOW', ...wild(4, 50) }, 'rifle dart': { patch: 'DINO — DART FROM RIFLE', ...wild(5, 80) }, 'dart lands': { patch: 'DINO — DART GOES IN', ...wild(5, 60) }, 'big one lies down': { patch: 'DINO — BIG BODY DOWN', ...wild(9, 90) }, 'breath asleep': { patch: 'DINO — BREATH ASLEEP', ...wild(4, 32) },
+  // the sonic turret's head going round (turret.js; values: { speed }), standing still to aim; and the rope ladder at a tall animal's side (mount.js: down in 0.35 s, up in 0.5)
+  'turret turns': { patch: 'DINO — TURRET TURNS', ...going(4, 45) }, 'turret aims': { patch: 'DINO — TURRET AIMS', ...wild(5, 60) }, 'ladder down': { patch: 'DINO — ROPE LADDER DOWN', ...wild(4, 30) }, 'ladder up': { patch: 'DINO — ROPE LADDER UP', ...wild(4, 30) },
+  // ropes (ropes.js): one comes straight; a knot tied (0.9 s, drawn tight at 0.72), and loosed (0.7 s); a hanging bridge as it swings (values: { speed }, 0 still to 1). A foot on its boards: UNDERFOOT.planks
+  'rope tight': { patch: 'DINO — ROPE TIGHT', ...wild(3, 30) }, 'knot tied': { patch: 'DINO — KNOT TIED', ...wild(3, 22) }, 'knot loosed': { patch: 'DINO — KNOT LOOSED', ...wild(3, 22) }, 'bridge creaks': { patch: 'DINO — BRIDGE CREAKS', ...going(4, 40) },
   day: { patch: 'DINO — AIR DAY', g: 1, echo: 0 }, night: { patch: 'DINO — AIR NIGHT', g: 1, echo: 0 },
 };
 // WHAT YOUR PARTNER CAN SAY (S.say): the line bank the game's maker approved and the thirty after it, recorded in both voices, by what they are for (a name's own words, and when it was meant; empty: the words
@@ -88,7 +100,7 @@ export const LINE_NAMES = Object.values(LINES).flatMap((g) => Object.keys(g)), l
 // how big a thing sounds, 0 to 1: a tree by its height (a thin palm 0, 16 m a half, 30 m and over 1), a boulder by its width (a metre 0.1, five 0.6)
 export const heardTree = (h) => (h < 16 ? Math.max(0, (h - 6) / 20) : Math.min(1, 0.5 + (h - 16) / 28)), heardStone = (m) => Math.min(1, 0.12 * m);
 // what is underfoot (feet.js surfaceOf) -> the step's patch
-export const UNDERFOOT = { metal: 'DINO — STEP FLOOR', dirt: 'DINO — STEP EARTH', grass: 'DINO — STEP GRASS', sand: 'DINO — STEP SAND', splash: 'DINO — STEP WADING', wood: 'DINO — STEP BOARDS' };
+export const UNDERFOOT = { metal: 'DINO — STEP FLOOR', dirt: 'DINO — STEP EARTH', grass: 'DINO — STEP GRASS', sand: 'DINO — STEP SAND', splash: 'DINO — STEP WADING', wood: 'DINO — STEP BOARDS', planks: 'DINO — STEP HANGING BOARDS' };
 // how loud a thing is, d metres off
 export const loudAt = (S, d) => (S.far == null ? S.g : d >= S.far ? 0 : S.g * Math.min(1, (S.near / Math.max(d, 1e-3)) ** S.off) * Math.min(1, (S.far - d) / (S.far * 0.25)));
 // THE AIR BY THE SUN'S HEIGHT e (degrees), not by the clock: all day's from 6 up, half and half as it sets, all night's from 6 below
@@ -146,8 +158,9 @@ export function makeSounds({ you = 'man', log = false, loud = 1 } = {}) {
     get heard() { return ready && !!ctx && ctx.state === 'running'; }, get partner() { return partner; },
     // (somebody else goes with you after all, picked on the slides: they speak in their own voice, and its lines are had now)
     goesWith(you) { const was = partner; partner = you === 'man' ? 'WOMAN' : 'MAN'; if (partner !== was && ready) for (const q of Object.values(SOUNDS)) if (typeof q.patch === 'function' && has(nameOf(q))) E.loadPatchClips(ctx, E.PATCH_PRESETS[nameOf(q)]); },
-    play: (name, o = {}) => start(SOUNDS[name], nameOf(SOUNDS[name]), o),
-    keep(id, name, { at = null, k = 1, values = null } = {}) { let q = kept.get(id); if (!q) kept.set(id, (q = { v: null })); q.t = performance.now(); if (!q.v && k > 0.001 && S.heard) q.v = start(SOUNDS[name], nameOf(SOUNDS[name]), { at, k, values, held: true }); if (q.v) { q.v.k = k; if (at) q.v.at = at; const now = (q.v.now ||= { ...(values || {}) }); for (const id in values || {}) if (Math.abs(values[id] - now[id]) > 0.004 || now[id] == null) { now[id] = values[id]; q.v.h?.setValue?.(id, now[id]); } } return q.v; },
+    // (a name that is not here, or not yet: nothing is heard, and nothing said)
+    play: (name, o = {}) => (SOUNDS[name] ? start(SOUNDS[name], nameOf(SOUNDS[name]), o) : null),
+    keep(id, name, { at = null, k = 1, values = null } = {}) { if (!SOUNDS[name]) return null; let q = kept.get(id); if (!q) kept.set(id, (q = { v: null })); q.t = performance.now(); if (!q.v && k > 0.001 && S.heard) q.v = start(SOUNDS[name], nameOf(SOUNDS[name]), { at, k, values, held: true }); if (q.v) { q.v.k = k; if (at) q.v.at = at; const now = (q.v.now ||= { ...(values || {}) }); for (const id in values || {}) if (Math.abs(values[id] - now[id]) > 0.004 || now[id] == null) { now[id] = values[id]; q.v.h?.setValue?.(id, now[id]); } } return q.v; },
     say(name, { at = null, k = 1 } = {}) {
       if (!LINE_NAMES.includes(name)) { if (!missing.has(name)) { missing.add(name); console.error('sounds: no such line: ' + name); } return null; } const patch = linePatch(name, partner); if (!S.heard || !has(patch) || talking()) return null;
       const P = E.PATCH_PRESETS[patch], b = E.clipBuffer(E.clipsOf(P)[0]); if (!b) { const i = queue.indexOf(name); if (i >= 0) queue.splice(i, 1); if (outside) E.loadPatchClips(ctx, P); else queue.unshift(name); return null; }
