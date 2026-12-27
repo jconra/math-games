@@ -145,7 +145,7 @@ function roundTo(dt, move) {
   if (opening.step !== 'follow' || up('me') || !(move.mag > 0.3)) { wayRound.forget(); return null; } const a = view.yaw, s = Math.sin(a), c = Math.cos(a), l = Math.hypot(move.x, move.y) || 1, p = flat(me.pos), q = flat(partner.pos), y = me.pos.y;
   return wayRound.step(dt, { p, to: q, wish: [(s * move.y - c * move.x) / l, (c * move.y + s * move.x) / l], goal: guide.done ? q : way.at(Math.max(way.along(...p), way.along(...q))), clear: (m, n) => ways.clear(...m, ...n, y) });
 }
-const feet = makeFeet({ play: (...a) => sounds.step(...a) });
+const feet = makeFeet({ play: (on, o) => { sounds.step(on, o); systems?.of.armour?.stepped(o); } });          // (stepped: the armour's clatter on a running step, armour.js)
 
 // ── 4. the opening's steps, as they come ──
 const SPOKEN = TALK.map((b) => b.line), at3 = { lets: new THREE.Vector3(), door: new THREE.Vector3() }, voice = () => people.headOf(partner, at3.lets); let clock = 0, airIn = 0, going = false, held = 0, steady = 0, lineAt = -1; const log = [];
@@ -232,7 +232,7 @@ function partnerStep(dt) {
   // (you lie on the cot, or are waking there: your partner stands by you, whatever else they would do in that room, danger.js)
   { const g = systems?.of.danger?.holds && gather.mate(dt); if (g) { stood4 = 0; turned = null; comes.forget(); inside.forget(); after.track(me.pos); people.walk(dt, partner, g.to, g.v, { face: g.face, others }); people.heed(partner, g.look); return; } }
   // (hurt, they sit where they were struck till you help them up: no order, doorway or watching place moves them, danger.js)
-  if (st === 'out' && systems?.of.danger?.mate?.down) { stood4 = 0; turned = null; comes.forget(); inside.forget(); after.track(me.pos); people.walk(dt, partner, null, 0, { others }); people.heed(partner, whoAt('you')); return; }
+  if (st === 'out' && systems?.of.danger?.mate?.down) { stood4 = 0; turned = null; comes.forget(); inside.forget(); after.track(me.pos); systems.of.danger.kneel(dt); people.walk(dt, partner, null, 0, { others }); people.heed(partner, whoAt('you')); return; }
   // (you, back in the control room: your partner comes in with you and stands clear of the door, so that it can be shut)
   const pp = planOf(partner.pos), mp = planOf(me.pos), byIt = ([x, z]) => Math.abs(x) < 1.2 && Math.abs(z - 10) < 1.4, inTheirWay = ([x, z]) => Math.abs(x) < 0.55 && z > 8.8, aside = st === 'out' ? afterYou.step(dt, { you: mp, wish, her: pp }) : null;
   ways.tight = (st === 'out' || st === 'door') && ((inRoom(me.pos) && Math.abs(pp[0]) < 3 && pp[1] < 12.2) || (byIt(mp) && byIt(pp)));
@@ -340,7 +340,7 @@ function step(dt, ext = null) {
   doorSign.copy(doorAt).setY(doorAt.y + 1.25); camera.updateMatrixWorld(); const apart = Math.hypot(partner.pos.x - me.pos.x, partner.pos.z - me.pos.z); marked = apart > (marked ? 2.6 : 3.6) || (arrive.done && late > 3 && !opening.after('dark'));      // (over them so you can find them: not while they walk beside you)
   carry.update(dt, { hour: pushed && isle ? isle.hour : null, mate: partner.pos }); gather.update(dt, { W, H }); systems?.step(dt);
   if (!saver.on && !TRY && opening.step === 'out' && !held) saver.start(!!BACK); saver.tick(dt, me.speed > 0.1);
-  signs.update(dt, camera, H, { use: offered ? { at: doorSign, up: 0, key: input.touch ? 'Tap' : 'E', text: offered === 'open' ? 'Open the door' : 'Shut the door' } : hands.on || systems?.busy ? null : gather.sign, partner: { at: v2.set(partner.pos.x, partner.drawnY + 2.0, partner.pos.z), doing: systems?.of.orders?.doing || '', close: !!systems?.of.orders?.doing, on: opening.after('follow') && opening.step !== 'flash' && white === 0 && !held && (marked || !!systems?.of.orders?.speaks) && !systems?.of.orders?.busy && !carry.open && !(carry.hungry.panel.want && Math.hypot(partner.pos.x - carry.over.x, partner.pos.z - carry.over.z) < 5), words: inSight(v2) } });
+  signs.update(dt, camera, H, { use: offered ? { at: doorSign, up: 0, key: input.touch ? 'Tap' : 'E', text: offered === 'open' ? 'Open the door' : 'Shut the door' } : hands.on || systems?.busy ? null : gather.sign, partner: { at: v2.set(partner.pos.x, partner.drawnY + 2.0 - (systems?.of.danger?.sinks || 0), partner.pos.z), doing: systems?.of.orders?.doing || '', close: !!systems?.of.orders?.doing, on: opening.after('follow') && opening.step !== 'flash' && white === 0 && !held && (marked || !!systems?.of.orders?.speaks) && !systems?.of.orders?.busy && !carry.open && !(carry.hungry.panel.want && Math.hypot(partner.pos.x - carry.over.x, partner.pos.z - carry.over.z) < 5), words: inSight(v2) } });
   // (behind the slides, or the wait, nobody is seen and nobody is heard)
   sounds.update(camera); if (covered) me.landed = partner.landed = false; else feet.update([{ id: 'you', who: me, c: me.c, at: me.pos, surface: () => under(me) }, { id: 'partner', who: partner, c: partner.c, at: partner.pos, surface: () => under(partner) }]);
   if (pushed) { airIn = Math.min(1, airIn + dt / 1.5); const inside = lab.indoors(camera.position), much = throughDoor(inside, door.at); sounds.air(airIn * (inside ? Math.min(1, door.at * 1.1) * (0.35 + 0.65 * clamp((p[1] - 6) / 4, 0, 1)) : 1) * sounds.hush, sunUp); if (sounds.heard) quietly(much * sounds.hush); }
@@ -382,7 +382,7 @@ function light(dt, cam) {
   camera.near = carry.seen ? 0.045 : isle.nearFor(cam.position) /* (your own hands at work pass close by your eyes, and a pick over the shoulder closer still: it is not to be cut open) */; camera.far = isle.far; camera.updateProjectionMatrix();
   isle.people([me, partner].map((P) => { const [px, pz] = planOf(P.pos); return !lab.indoors(P.pos) || (door.at > 0.5 && Math.abs(px) < 2.2 && pz > 5.8) ? P.pos : null; }), [view.own ? view.yaw : me.heading, partner.heading]);   // (who an animal could see: outside, or in the open doorway; and which way each looks)
   const shows = lightHour(scare(), isle.hour, dt); isle.fixedHour = shows === isle.hour ? null : shows;                     // (Friendly: always day, scare.js; everybody else's hour is isle.hour)
-  isle.frame(dt, { person: view.own ? true : [me.pos.x, me.pos.y + 1.1, me.pos.z] }); sun.castShadow = true;
+  isle.frame(dt, { person: view.own ? true : [me.pos.x, me.pos.y + (me.up || 0) + 1.1, me.pos.z], mount: ways.skip }); sun.castShadow = true;
   const e = isle.exposure; renderer.toneMappingExposure = e; lab.exposure(e); sunDirection(shows, { lat: 16, season: 0.3, turn: 35 }, SUN); sunUp = elevationOf(SUN); dayLevel = clamp((sunUp + 6) / 26, 0, 1) * isle.weather.open; lab.day({ sun: SUN, colour: isle.daylight.hemiSky, level: labLevel(SUN.y) * isle.weather.open });
 }
 function peopleLight(dt) {

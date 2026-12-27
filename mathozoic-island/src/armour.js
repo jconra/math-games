@@ -1,7 +1,7 @@
 // THE DINOSAUR ARMOUR (Mathozoic Island): old bones picked up at the old skeletons (oldbones.js), four pieces made of them at the workbench (rules_things.js), and worn. "Wear" on a piece in the pack puts it on
 // there and then, on you out in the world, on the figure of light beside the pack, and on your own arms as you look at them; "Take off" takes it off.
 //   What you wear stays in the pack, in its slot, as the axe in your hand does: so it weighs what it weighs, it can never be lost, and what is put down or into a crate is taken off by that.
-//   G.of.armour:  on (a Set of the pack's ids)      wear(id) on, or off again      takes(who) what is left of a blow, 0 to 1 (danger.js)      D  how it sits on you (armourfit.js), once there is something to wear
+//   G.of.armour:  on (a Set of the pack's ids)      wear(id) on, or off again      stepped({ at }) a foot has landed      takes(who) what is left of a blow, 0 to 1 (danger.js)      D  how it sits on you (armourfit.js), once there is something to wear
 // Nothing of it is asked for till there is a piece in the pack.
 import * as THREE from 'three';
 import { count } from '../../labs/holo-ui/logic.js?v=8';
@@ -20,7 +20,9 @@ export async function make(G) {
   const names = () => IDS.filter((id) => on.has(id)).map((id) => PIECES[id].piece), key = () => names().join();
   // (the card: what it is good for; where nothing ever strikes you, on Friendly, nothing is said of blows)
   function cards() { const f = G.scare() === 'friendly'; if (said === f) return; said = f; for (const id of IDS) ITEMS[id].does = f ? PIECES[id].plain : PIECES[id].says; }
-  function wear(id) { if (!PIECES[id] || !count(inv, id)) return; if (on.has(id)) on.delete(id); else on.add(id); sounds.play('to hand', { at: me.pos }); G.saved(); }
+  function wear(id) { if (!PIECES[id] || !count(inv, id)) return; const off = on.has(id); if (off) on.delete(id); else on.add(id); sounds.play(off ? 'armour off' : 'armour on', { at: me.pos }); G.saved(); }
+  // (a foot has landed, main.js: running, what you wear clatters on each step, more the more there is of it; walking it is quiet. o.at: whose foot)
+  const stepped = (o) => { if (on.size && o.at === me.pos && me.speed > 3) sounds.play('armour steps', { at: me.pos, k: 0.4 + 0.15 * on.size }); };
   // THE PACK'S PAGE (inventory.js): its button, and what the person beside it is said to wear
   A.worn = on; A.wear = (id) => { wear(id); A.changed(); }; A.wearing = () => (!on.size ? 'Field clothes' : on.size === 1 ? ITEMS[[...on][0]].name : 'Bone armor'); const plainOne = A.people.figure; A.people.figure = () => (on.size && figure) || plainOne();
   // (its own light, the lab's indoors, as the clothes have it: light.js)
@@ -44,5 +46,5 @@ export async function make(G) {
     if (D?.on.size) { D.step(dt); for (const m of Object.values(D.mats)) if (m.colorWrite === !!me.c.isGhost) m.colorWrite = m.depthWrite = !me.c.isGhost; }
   }
   cards();
-  return { on, wear, step, bones, takes: (who = 0) => (who === 0 ? leftOf(on) : 1), get D() { return D; }, get ready() { return worn === key() && !job; }, plain: () => ({ on: [...on], bones: bones.plain() }) };
+  return { on, wear, stepped, step, bones, takes: (who = 0) => (who === 0 ? leftOf(on) : 1), get D() { return D; }, get ready() { return worn === key() && !job; }, plain: () => ({ on: [...on], bones: bones.plain() }) };
 }

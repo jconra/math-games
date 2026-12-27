@@ -25,8 +25,8 @@ test('the single bones of each lie where they can be reached: outside of what st
 });
 // a game of straw: a pack, a body nobody dresses (the models are never there: a page's own to fetch), nothing drawn
 async function straw(had = null, scare = 'adventure') {
-  const THREE = await import('three'), { make } = await import('../src/armour.js?v=1'), inv = store(100, 12), P = (x, z) => ({ pos: new THREE.Vector3(x, 0, z), c: {} }), G = { had, scene: new THREE.Scene(), me: P(0, 0), partner: P(1, 0), people: {}, sounds: { play() {} }, gather: { more: [] }, renderer: {}, isle: {}, building: {}, scare: () => scare, saved() { G.times = (G.times || 0) + 1; }, carry: { inv, own: { open: false }, fits: () => 1, map: { mark() {}, unmark() {} }, A: { changed() {}, people: { figure: () => 'plain' } } } };
-  const err = console.error; console.error = () => {}; const S = await make(G); return { G, S, inv, done() { console.error = err; } };
+  const THREE = await import('three'), { make } = await import('../src/armour.js?v=1'), heard = [], inv = store(100, 12), P = (x, z) => ({ pos: new THREE.Vector3(x, 0, z), c: {} }), G = { had, scene: new THREE.Scene(), me: P(0, 0), partner: P(1, 0), people: {}, sounds: { play(n, o) { heard.push([n, o.k ?? 1]); } }, gather: { more: [] }, renderer: {}, isle: {}, building: {}, scare: () => scare, saved() { G.times = (G.times || 0) + 1; }, carry: { inv, own: { open: false }, fits: () => 1, map: { mark() {}, unmark() {} }, A: { changed() {}, people: { figure: () => 'plain' } } } };
+  const err = console.error; console.error = () => {}; const S = await make(G); return { G, S, inv, heard, done() { console.error = err; } };
 }
 test('worn at a press and off at the next, saved at once; still in the pack, so it weighs; put down it is off; a blow is less by what is on, and only yours', { skip }, async () => {
   const { G, S, inv, done } = await straw(); try {
@@ -35,8 +35,12 @@ test('worn at a press and off at the next, saved at once; still in the pack, so 
     G.carry.A.wear('bonehelmet'); const again = await straw(JSON.parse(JSON.stringify(S.plain()))); add(again.inv, 'bonehelmet', 1); assert.deepEqual([...again.S.on], ['bonehelmet']); again.done();
   } finally { done(); }
 });
+test('it is heard: put on, taken off, and on each running step of your own, more with more of it on; walking, and with nothing on, not', { skip }, async () => {
+  const { G, S, inv, heard, done } = await straw(); try { for (const id of IDS) add(inv, id, 1); const mine = { at: G.me.pos }, his = { at: G.partner.pos }; G.me.speed = 5; S.stepped(mine); assert.deepEqual(heard, []); G.carry.A.wear('bonekilt'); S.stepped(mine); S.stepped(his); G.carry.A.wear('bonehelmet'); S.stepped(mine); G.me.speed = 1.5; S.stepped(mine); G.carry.A.wear('bonekilt');
+    assert.deepEqual(heard.map((h) => h[0]), ['armour on', 'armour steps', 'armour on', 'armour steps', 'armour off']); assert.ok(heard[3][1] > heard[1][1]); } finally { done(); } const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), names = readFileSync(new URL('../src/sounds.js', import.meta.url), 'utf8'); assert.match(src, /armour\?\.stepped\(o\)/); for (const n of ['armour on', 'armour off', 'armour steps', 'blow on bone']) assert.ok(names.includes(`'${n}'`), n);
+});
 test('on Friendly the cards say nothing of blows; once it is changed on the settings page they do', { skip }, async () => { let how = 'friendly'; const { G, S, done } = await straw(); try { G.scare = () => how; S.step(0.1); assert.equal(ITEMS.bonechest.does, ARMOUR.pieces.bonechest.plain); how = 'scary'; S.step(0.1); assert.equal(ITEMS.bonechest.does, ARMOUR.pieces.bonechest.says); } finally { done(); } });
-test('danger.js asks what is left of an animal\'s blow', () => { assert.match(readFileSync(new URL('../src/danger.js', import.meta.url), 'utf8'), /n \*= G\.of\.armour\?\.takes\(who\) \?\? 1/); });
+test('danger.js asks what is left of an animal\'s blow', () => { assert.match(readFileSync(new URL('../src/danger.js', import.meta.url), 'utf8'), /k = G\.of\.armour\?\.takes\(who\) \?\? 1; if \(k < 1\) sounds\.play\('blow on bone', \{ at: me\.pos \}\); n \*= k;/); });
 test('how far out the clothes may be under a plate is read off its table, between its places, and not outside of it', { skip }, async () => {
   const { roomAt } = await import('../src/armourfit.js?v=1'), T = { a: [0, 0, 0], b: [0, 1, 0], rows: 2, dome: 0, cols: 4, d: [100, 100, 100, 100, 300, 300, 300, 300], s: '99999999' }; assert.ok(Math.abs(roomAt(T, 0.05, 0.5, 0)[0] - 0.2) < 1e-6); assert.ok(Math.abs(roomAt(T, 0.05, 0.5, 0)[2] - 0.05) < 1e-6); assert.equal(roomAt(T, 0.05, 1.2, 0), null); assert.equal(roomAt(T, 0.05, -0.1, 0), null);
 });
