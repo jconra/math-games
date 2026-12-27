@@ -2,10 +2,10 @@
 // letters: on a phone held upright the whole picture is as wide as a thumb is long. Nothing on it moves, so it is painted once a slide, and again
 // when a choice is lit or the last slide's number changes. LOOKS: ways it could look, side by side for the game's maker (?look=B)
 //   const P = makePainter({ make: (w, h) => canvas })   P.paint(canvas, slide, state) -> the places that can be pressed: [{ k: 0 | 1 | 'back' | 'on', x, y, w, h }], shares of the sheet from its top left
-//   (on the slides that ask who you are the places are pickpaint.js's own)
+//   (on the slides that ask who you are the places are pickpaint.js's own; games: gamespaint.js paintGames, if more than one island is kept)
 //   state: { chosen, lit, fixed, share, ready, nr, of, back, touch, look, pick, words: what stands for {day} and the like }
-import { HINTS } from './slides.js?v=3';
-import { paintPick } from './pickpaint.js?v=3';
+import { HINTS } from './slides.js?v=4';
+import { paintPick } from './pickpaint.js?v=4';
 import { drawSign } from './risksigns.js?v=1';
 export const SHEET = [1600, 800];
 const [W, H] = SHEET, FONT = '"Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif', TAU = Math.PI * 2;
@@ -24,7 +24,7 @@ function tunnel(g, x, y, [near, far], k) {
   for (let j = 0; j < 28; j++) { g.globalAlpha = k * 0.42; g.strokeStyle = near; g.lineWidth = 2; g.beginPath(); for (let i = 0; i <= 24; i++) g[i ? 'lineTo' : 'moveTo'](...at(i / 24, j / 28 * TAU)); g.stroke(); }
   g.globalAlpha = Math.min(1, k * 1.8); const q = g.createRadialGradient(x + 26, y - 14, 4, x + 26, y - 14, 120); q.addColorStop(0, '#ffffff'); q.addColorStop(0.3, 'rgba(190,235,255,.75)'); q.addColorStop(1, 'rgba(120,200,255,0)'); g.fillStyle = q; g.beginPath(); g.arc(x + 26, y - 14, 120, 0, TAU); g.fill(); g.restore();
 }
-export function makePainter({ make }) {
+export function makePainter({ make, games = null }) {
   const sheets = {};                                       // (a look's background is drawn once)
   const back = (look) => { if (!sheets[look]) { const c = sheets[look] = make(W, H); LOOKS[look].back(c.getContext('2d')); } return sheets[look]; };
   function paint(canvas, S, st) {
@@ -35,6 +35,7 @@ export function makePainter({ make }) {
     // (one size for all that stand side by side: the largest at which the longest still fits)
     const fits = (list, px, wide, bold = false) => { g.font = `${L.thin ? 300 : bold ? 600 : 400} ${px}px ${FONT}`; const m = Math.max(...list.map((s) => g.measureText(s).width)); return m > wide ? px * wide / m : px; };
     if (S.picks) paintPick({ g, L, LOOKS, text, fits, area, W, H, FONT }, S, st);
+    else if (S.games && games) games({ g, L, LOOKS, text, fits, area, W, H }, S, st);
     else if (S.choices) {
       // (a card for each: its sign above, what it is called, and in a few words what it means)
       const n = S.choices.length, gap = 32, side = n > 2 ? 56 : 150, w = (W - 2 * side - gap * (n - 1)) / n, y = 160, h = 494, word = (s) => s.replace(/\{(\w+)\}/g, (_, k) => st.words?.[k] ?? ''); text(big, side + 8, 124, 92, { bold: true, wide: S.aside ? 900 : W - 2 * side }); if (S.aside) text(S.aside, W - side - 8, 122, 46, { c: L.soft, align: 'right', wide: 600 });

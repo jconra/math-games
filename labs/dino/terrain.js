@@ -8,8 +8,8 @@ import { EASE } from './clearing.js?v=2';
 import { drain } from './steps.js?v=2';
 import { topSteps, depthSteps, rippleSteps } from './waterland.js?v=4';
 import { SHADE_GLSL, ROCK } from '../erosion/rocklook.js?v=1';
-import { makeGroundLook } from './groundTex.js?v=9';
-import { makeWater } from './water.js?v=5';
+import { makeGroundLook } from './groundTex.js?v=10';
+import { makeWater } from './water.js?v=6';
 import { shoreGround, joinStreams, sinkBanks } from './waterland.js?v=4';
 
 // (DINO SEA 1: the sea's floor and its swimmers take the water's colour by their own depth, in their own shaders (water.js), and the

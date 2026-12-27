@@ -34,3 +34,9 @@ test('the systems: each is handed its own part of the save, one that throws is l
   const S = makeSystems({ had: { good: { n: 4 }, bad: { kept: 7 }, later: { x: 1 } }, oops: (t) => said.push(t) }, [['good', async () => good], ['bad', async () => bad], ['none', async () => { throw new Error('no file'); }]]);
   try { assert.deepEqual(S.plain(), { good: { n: 4 }, bad: { kept: 7 }, later: { x: 1 } }); await S.load(); assert.deepEqual(S.on, ['good', 'bad']); S.step(0.1); S.step(0.1); assert.equal(steps, 2); assert.deepEqual(S.on, ['good']); assert.deepEqual(S.plain(), { good: { n: 5 }, bad: { kept: 7 }, later: { x: 1 } }); assert.equal(S.busy, false); assert.ok(said.some((t) => /"bad" stopped/.test(t)) && said.some((t) => /"none" stopped/.test(t))); } finally { console.error = was; }
 });
+test('the view from above is wanted: every part puts away what it has open, says if there was something, and one that is somewhere else entirely says no', async () => {
+  let page = true, home = false; const was = console.error; console.error = () => {};
+  const desk = { make: async () => ({ aside() { const had = page; page = false; return had; }, get busy() { return page; }, get holds() { return home; } }) }, plain = { make: async () => ({ step() {} }) }, bad = { make: async () => ({ aside() { throw new Error('no'); } }) };
+  const S = makeSystems({ oops() {} }, [['bad', async () => bad], ['desk', async () => desk], ['plain', async () => plain]]); assert.equal(S.aside(), false); assert.equal(S.holds, false);
+  try { await S.load(); assert.equal(S.busy, true); assert.equal(S.aside(), true); assert.equal(S.busy, false); assert.equal(S.aside(), false); assert.deepEqual(S.on, ['desk', 'plain']); assert.equal(S.holds, false); home = true; assert.equal(S.holds, true); } finally { console.error = was; }
+});

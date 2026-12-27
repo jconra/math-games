@@ -12,7 +12,13 @@ test('everyone at the table has a name, a title and a chair of their own; the tw
   const heads = EVERYONE.map((id) => CAST[id].head); assert.equal(new Set(heads).size, 7, 'no two the same face'); for (const h of [...R.heads.man, ...R.heads.woman]) assert.ok(R.tones[OWN[h]], h);
 });
 test('one press takes them as they are: Sam with Mara, as before there was a choice', () => {
-  const T = pick().two(); assert.equal(T.me.id, 'sam'); assert.equal(T.partner.id, 'mara'); assert.deepEqual(recipeOf('sam', T.me), { suit: 'fieldResearcherMan', head: 't2', hair: 'crop', colours: { job: 'explorer' } }); assert.equal(T.me.name, 'Sam'); assert.equal(T.partner.title, 'Captain');
+  const T = pick().two(); assert.equal(T.me.id, 'sam'); assert.equal(T.partner.id, 'mara'); assert.deepEqual(recipeOf('sam', T.me), { suit: 'fieldResearcherMan', head: 't2', hair: 'crop', colours: { job: 'explorer', hair: CAST.sam.colours.hair } }); assert.equal(T.me.name, 'Sam'); assert.equal(T.partner.title, 'Captain');
+});
+test('everyone\'s hair is one colour, whatever style they are given: it is the same person', () => {
+  for (const id of EVERYONE) { const own = CAST[id].colours.hair; assert.match(own || '', /^#[0-9a-f]{6}$/, id + ' has a hair colour'); for (const hair of RULES.who.hairs[CAST[id].body]) assert.equal(recipeOf(id, { hair }).colours.hair, own, `${id} in ${hair}`); }
+});
+test('another head or other hair takes the old one\'s place in one picture: two bodies of one person are never drawn at once', () => {
+  const t = readFileSync(new URL('../src/table.js', import.meta.url), 'utf8'); assert.ok(t.includes('if (E.old) drop(E); one(E.S, k);'), 'the old one goes before the new one is drawn'); assert.equal((t.match(/\bone\(E\./g) || []).length, 1, 'one body a person is moved and drawn');
 });
 test('the arrows go round everyone who can be picked and back to the first; your partner is never you', () => {
   const P = pick(), seen = []; for (let i = 0; i < R.pick.length; i++) { P.step(1); assert.ok(P.near); seen.push(P.id); } assert.deepEqual(new Set(seen), new Set(R.pick)); assert.equal(P.id, 'sam'); P.step(-1); assert.equal(P.id, R.pick.at(-1)); assert.equal(P.go('s1'), false); assert.equal(P.go('s2'), false);

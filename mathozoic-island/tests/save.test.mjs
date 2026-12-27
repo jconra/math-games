@@ -11,10 +11,10 @@ test('what is saved comes back as it was, the island\'s own part untouched', () 
   on(shelf()); const A = openSave({ rules: RULES, you: 'woman' }); assert.equal(A.island, null); assert.ok(A.player.id, 'someone to play as, though nothing is saved yet'); assert.equal(localStorage.m.size, 0); assert.equal(A.write(mine()), true);
   const B = openSave({ rules: RULES }); assert.deepEqual(B.island, { ...mine(), v: 1 }); assert.equal(B.you, 'woman'); assert.equal(B.player.id, A.player.id);
 });
-test('saving again keeps one player, not a new one each time; ?new begins again and keeps the math', () => {
+test('saving again keeps one player, not a new one each time; ?new is another player beside them, with math of their own (tests/players.test.mjs has the rest of it)', () => {
   const s = on(shelf()), A = openSave({ rules: RULES }); A.write(mine()); A.player.levels = { tree: { x: 0, d: 3 } }; A.player.skill = { a: 1 }; A.player.start = 'medium'; A.write({ ...mine(), day: 4 });
-  assert.equal(JSON.parse(s.m.get(KEY)).riders.length, 1); const N = openSave({ rules: RULES, fresh: true }); assert.equal(N.island, null); N.write({ ...mine(), day: 1 });
-  const B = openSave({ rules: RULES }); assert.equal(B.island.day, 1); assert.deepEqual(B.player.levels, { tree: { x: 0, d: 3 } }); assert.deepEqual(B.player.skill, { a: 1 }); assert.equal(B.player.start, 'medium'); assert.equal(JSON.parse(s.m.get(KEY)).riders.length, 1);
+  assert.equal(JSON.parse(s.m.get(KEY)).riders.length, 1); const N = openSave({ rules: RULES, fresh: true }); assert.equal(N.island, null); N.write({ ...mine(), day: 1 }); assert.equal(JSON.parse(s.m.get(KEY)).riders.length, 2); assert.equal(N.player.levels, undefined);
+  const B = openSave({ rules: RULES, id: A.player.id }); assert.equal(B.island.day, 4); assert.deepEqual(B.player.levels, { tree: { x: 0, d: 3 } }); assert.deepEqual(B.player.skill, { a: 1 }); assert.equal(B.player.start, 'medium');
 });
 test('an older build\'s save opens: what it did not have is filled in, and it keeps what this one does not know', () => {
   const old = tidy({ inv: { 0: 'x' }, at: { x: 1, y: 2, z: 3 }, hour: 5, camp: { fires: 2 } }, RULES); assert.deepEqual(old.inv, RULES.start); assert.deepEqual(old.vital, RULES.numbers); assert.equal(old.day, 1); assert.equal(old.math, true); assert.equal(old.hand, null); assert.deepEqual(old.lying, []); assert.equal(old.world, null); assert.equal(old.at.yaw, 0); assert.deepEqual(old.camp, { fires: 2 }); assert.equal(old.v, 1);
