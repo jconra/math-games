@@ -3,10 +3,10 @@
 //   undone(data) -> { id: n } what comes back of a batch not finished      some(from, slot, n, to, fit) -> how many went over
 //   takes(r, n) -> { id: n }      most(r, stores, at, room)      works(data, dt, secs) -> [{ id, n }] done      coming(data), lying(data)      putAll(yours, box), takeFor(want, box, yours) -> { id: n } that went
 import { add, count, store, take as takeSlot } from '../../labs/holo-ui/logic.js?v=7';
-import { BUILDINGS, FROM, RECIPES } from './rules_things.js?v=2';
-import { takeOut } from './stores.js?v=1';
-import { ITEMS } from './goods.js?v=2';
-import { many, list as said } from './say.js?v=1';
+import { BUILDINGS, FROM, RECIPES } from './rules_things.js?v=3';
+import { takeOut } from './stores.js?v=2';
+import { ITEMS } from './goods.js?v=3';
+import { many, list as said } from './say.js?v=2';
 import { widthOf } from '../../labs/holo-ui/type.js?v=3';
 
 // (the same thing may be made at two stations, a board at the bench and at the sawmill: `at` says whose)
@@ -42,7 +42,7 @@ export function holding(d, at = null) { const all = undone(d, at); for (const [i
 const any = (id, n) => n;
 export const HOLDS = BUILDINGS.crate.holds || 200, SLOTS = 12;
 // the raw things: what comes out of the ground, off a tree, out of the smelter or the saw, not a tool and not food for the way
-export const raw = (id) => (!!FROM[id] && id !== 'berries') || ['iron', 'copper', 'board', 'rope', 'fibre', 'hide'].includes(id);
+export const raw = (id) => (!!FROM[id] && id !== 'berries' && id !== 'meat') || ['iron', 'copper', 'board', 'rope', 'fibre', 'hide'].includes(id);
 export const boxOf = (data) => store(HOLDS, SLOTS, data.box || []), listOf = (box) => box.slots.filter(Boolean).map((q) => [q.id, q.n]);
 // all the raw things of one store into another: { id: n } that went
 export function putAll(from, to) { const out = {}; for (const id of new Set(from.slots.filter((q) => q && raw(q.id)).map((q) => q.id))) { const m = add(to, id, count(from, id)); if (m) { takeOut(from, id, m); out[id] = m; } } return out; }

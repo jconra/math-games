@@ -4,11 +4,11 @@
 import * as THREE from 'three';
 import { modelOf, ItemView } from '../../labs/holo-ui/items.js?v=5';
 import { makeFire } from '../../shared/fire/fire.js';
-import { KINDS, worn, file } from './kinds.js?v=1';
-import { LAB } from './rules_things.js?v=2';
-import { many, word, list as said } from './say.js?v=1';
+import { KINDS, worn, file } from './kinds.js?v=2';
+import { LAB } from './rules_things.js?v=3';
+import { many, word, list as said } from './say.js?v=2';
 import { joinSawmill } from './sawmill.js?v=1';
-import { FIRES } from './quality.js?v=11';
+import { FIRES } from './quality.js?v=12';
 import { works, coming, lying, holding } from './batch.js?v=2';
 
 const many2 = (n) => (n ? `${n} ${n === 1 ? 'drink' : 'drinks'} of clean water` : 'The water is dripping'), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), V = new THREE.Vector3();
@@ -21,7 +21,7 @@ export function makeSmoke({ n = 20, high = 3.4, wide = 0.55, secs = 5.5 } = {}) 
 function makePile(where, { size = 0.3, across = 0.2, deep = 0.17, high = 0.075 } = {}) { const g = new THREE.Group(), L = []; g.position.set(...where); return { group: g, set(O = {}) { const want = Object.entries(O).flatMap(([id, n]) => Array(Math.min(12, n)).fill(id)).slice(0, 12); for (let i = 0; i < Math.max(want.length, L.length); i++) { if (L[i] && L[i].userData.id !== want[i]) { g.remove(L[i]); L[i] = null; } if (want[i] && !L[i]) { const m = new THREE.Mesh(modelOf(want[i]), worn('wood')); m.userData.id = want[i]; m.castShadow = true; m.scale.setScalar(size); m.position.set((i % 3 - 1) * across + 0.013 * (i % 2), high / 2 + Math.floor(i / 6) * high, (Math.floor(i / 3) % 2) * deep); m.rotation.y = 0.12 * Math.sin(i * 2.4); g.add(m); L[i] = m; } } L.length = want.length; } }; }
 
 export function joinWorks(S) {
-  const { G, R, stores, play } = S, { isle, lab, camera, gather, input, sounds } = G, page = () => S.page, day = () => { const h = isle.hour ?? 12; return clamp((h - 5) / 2.5) * (1 - clamp((h - 18) / 2.5)); }, px = () => G.carry.A.H / Math.tan(camera.fov * Math.PI / 360) / 2;
+  const { G, R, stores, play } = S, { isle, lab, camera, gather, input, sounds } = G, page = () => S.page, day = () => { const h = isle.sunHour ?? isle.hour ?? 12; return clamp((h - 5) / 2.5) * (1 - clamp((h - 18) / 2.5)); }, px = () => G.carry.A.H / Math.tan(camera.fov * Math.PI / 360) / 2;
   // (one sign for all of them: what is ready first, then the page; what is still to come is said under the name)
   const signs = { sign(b, T) { const O = b.data.out, n = coming(b.data, b.K.makes); if (O) { T.text = 'Take ' + said(O); if (n) T.text += S.powered(b) ? `\n${n} more to come` : `\n${S.whyOff(b)}`; return; } T.text = b.K.name; if (!S.powered(b)) { T.text = b.K.name + '\n' + S.whyOff(b); } else if (n) T.text += `\n${n} to come`; }, use(b) { if (b.data.out) page().take(b); else page().open(b); }, empty: (b) => holding(b.data, b.K.makes) };
   const ready = (b) => (b.data.out ? 1 : 0);

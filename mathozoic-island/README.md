@@ -213,6 +213,31 @@ part is in `rules_tame.js`, most of them stand-ins. It is one of the systems (`s
 
 `?tame=horned,duckbill` in the address: the nearest grown one of each kind is yours from the start, beside you. `__game.systems.of.tame` in the console.
 
+## The nights, and being hurt
+
+`danger.js`, by how frightening it was asked to be on the slides (`scare.js`). Every number is a stand-in in `rules_danger.js`. What the animals do about people is the island's (`labs/dino/README.md`, "Animals that mind you").
+
+- **Friendly**: nothing hunts, nothing comes, no animal ever takes a point of health (`labs/ecosystem-rt/tests/people.test.mjs`: thirty days of walking up to everything, at three landing places).
+- **Adventure**: raptors come to the fence about every second night (`nights.js`), and always the first; before there is a fence they only stand off and call that night. They stop at the edge of the trees, go round, try it one at
+  a time. A closed ring keeps them out; a gap or an open gate does not. Before dawn they go.
+- **Scary**: that, and in a thunderstorm the big one (`bigone.js`): its steps are felt before it is seen, it goes round, leans on the wall (wood gives after `lean.wood` times, stone holds), and puts its head in where the ball cut the
+  building open. It is not always the same one; its name is the one it has in the island's stories.
+- **A blow** (`knock.js`) takes health, pushes you back, and darkens the edges a moment. Under a third of it the edges stay a little dark and you go slower. At none of it you go down, the picture closes, and you wake on the cot
+  (`cot.js`), some hours later, with half of it. What was raw lies in your pack where you fell (`leftpack.js`), marked on the map and by a thin light, for as long as it takes. Your partner, hurt, sits down (`hurtpose.js`) till you help them up.
+- **Hunting** (`hunted.js`; Adventure and Scary): a small animal brought down is food, one press beside it, more of it the heavier it was (`meat`). What does not fit lies there still. A big one is left to the island.
+- **Mending** goes by itself while you have eaten and drunk; the cot, by night, passes the hours till morning, if nothing is at the door.
+
+| | |
+| --- | --- |
+| `G.of.danger.night` | what tonight brings, known by day already: `{ kind: 'quiet' \| 'raptors' \| 'storm', from, to, n, day, on, soon, over, name }`, hours from the evening's own midnight |
+| `G.of.danger.here()`, `safe(p)` | the hunters at the base just now; is that place one where nothing comes |
+| `G.of.danger.hurt(n, { from, push, who })`, `heal(n)` | so much health taken, with a shove; given |
+| `G.of.danger.on(fn)` | `'night'`, `'comes'`, `'hit'`, `'missed'`, `'fell'`, `'woke'`, `'pack'`, `'wall'`, `'goes'` |
+
+The planning view (P) is not to be had while you are down (`holds`). How many come to the fence at once is a dial (`quality.js` `nightPack`: two, three or four).
+
+For trying: `?scare=adventure&hour=20&night=raptors` (`storm`, `quiet`), `&nseed=5` the same nights each time.
+
 ## What you carry: the calls
 
 `__game.carry` in the console, `carry` in `main.js` (`makeCarry`). Things are the Hologram UI Lab's, by its names (`labs/holo-ui/logic.js`
@@ -335,6 +360,7 @@ P is forgotten. `holds` is `true` while there must be no view from above at all 
 - **A few whole sections of one thing** (the electric fence): one `uses` a section, each its own id, and they drop out one after another by themselves
 - **Not joined yet, or the page is older**: the `?.` gives undefined, that is: no power. `left()`, `made()`, `used()`, `short(id)` are numbers; `want(id, true)` switches as the board does and is refused when it does not fit
 - **What makes it**: `crank.js` (wound by hand, `winding.js`), `wheels.js` (in a river: where it can stand is `riverspot.js`), `panels.js` (while the sun is up). The numbers of their own are `rules_power.js`
+- **Is it light?** is `sunOf(isle)` (`powersum.js`; `isle.sunHour`), never `isle.hour`: in a friendly game it is always day while the clock runs on
 - **For trying**: `?power=5` puts a battery of 5 on the board; `__game.systems.of.power` is all of it
 ## The radio desk and the way home
 
@@ -413,5 +439,15 @@ tower, `rules_things.js` `alarm`, while it has power), `true` everyone near you,
 
 ## Not made yet
 
-Anything made but the first axe, anything built but a fence of logs or stones, animals that do more about people than look up at them.
+Anything made but the first axe, anything built but a fence of logs or stones.
 Animals that do more about people than look up at them.
+
+## Your partner, asked for help
+
+O anywhere, E beside them, or a tap on the marker over them: a small sheet of light with what can be asked. They answer aloud and go, with their own hands, until told otherwise; the marker says what they are at.
+
+- `orders.js` the system: the sheet, the sign, the question before a load, the hints, the small help nobody asks for. `G.of.orders.calls('look out', { text })` for whoever sees something first; `.doing`, `.now`, `.next()`
+- `jobs.js` what they do, one step after another: gather, build, watch, wait, run home. `jobrules.js` which tree, which spot, how many trips (plain, tested). `matework.js` their hands: a tool of their own, swings and stoops
+- `going.js` a long way on foot: found over the land a piece at a time, through gates, never over a fence, a bank or water; round what comes into it. Plain numbers, for anybody who walks by themselves
+- `next.js` one list from empty hands to the message home, and how often it is said. Who leads: `RULES.who.titles` and `rules_orders.js` `ranks`. `hints.on: false` switches every hint off
+- `ordersheet.js` the sheet (its line figures too), `ordersum.js` its questions, `rules_orders.js` every number nobody has decided

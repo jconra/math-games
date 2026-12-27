@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Maker, T, CELL as C, BUILD, lash, solidMaterial } from '../../labs/holo-ui/items.js?v=5';
-import { makeTrough } from '../../labs/dino/trough.js?v=1';
+import { makeTrough } from '../../labs/dino/trough.js?v=2';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2, UP = V(0, 1, 0), DEEP = 0.22;          // (DEEP: how far a leg goes into the ground)
 const rnd = (s) => { let a = s >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };

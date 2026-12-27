@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBudget, ask, alike, needs, shown, FULL, wound, ran, dark } from '../src/powersum.js';
-import { BUILDINGS, LAB, ELECTRIC } from '../src/rules_things.js';
+import { BUILDINGS, LAB, ELECTRIC, RECIPES } from '../src/rules_things.js';
 import { POWER } from '../src/rules_power.js';
 
 const set = (made = {}, use = {}, on = []) => { const B = makeBudget(); for (const [id, n] of Object.entries(made)) B.makes(id, { name: { crank: 'Hand crank', wheel: 'Water wheel', goodwheel: 'Sawn water wheel', solar: 'Solar panel' }[id.replace(/\d+$/, '')], kind: id.replace(/\d+$/, ''), makes: n }); for (const [id, n] of Object.entries(use)) B.uses(id, { name: LAB[id]?.name || id, uses: n }); for (const id of on) assert.ok(B.want(id), id + ' did not go on'); return B; };
@@ -72,4 +72,8 @@ test('the crank runs down and stops at nothing, and is never wound over full', (
 });
 test('the lab lights the ground round it by night and in a storm, and not by day', () => {
   for (const h of [9, 12, 15]) assert.equal(dark(h), 0, h + ' o\'clock'); for (const h of [0, 3, 19.5, 23]) assert.equal(dark(h), 1, h + ' o\'clock'); assert.ok(dark(6) > 0.3 && dark(6) < 0.9); assert.ok(dark(12, 0) > 0.5); assert.equal(dark(12, 1), 0);
+});
+test('from small to big: the crank comes first, out of what lies about and the workbench, then the wheel, then the panels', () => {
+  const logs = (of) => (of.wood || 0) + (of.board || 0) / RECIPES.find((r) => r.id === 'board').gives, melted = (of) => Object.keys(of).some((id) => RECIPES.find((r) => r.id === id)?.at === 'smelter'), { crank, wheel, solar } = BUILDINGS;
+  assert.ok(!melted(crank.of) && !melted(wheel.of), 'no metal in either'); assert.ok(logs(crank.of) < logs(wheel.of) && crank.of.rope < wheel.of.rope, 'the crank is the smaller job'); assert.equal(crank.after, 'bench'); assert.ok(melted(solar.of) && solar.after === 'fabricator');
 });

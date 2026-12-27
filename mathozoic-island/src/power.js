@@ -10,15 +10,15 @@
 // EVERYTHING THAT STANDS is joined by itself: a building whose row in rules_things.js BUILDINGS has `uses` is on the board from the moment it is built, by its own id (ask G.of.power?.on(b.id)); one with
 // `makes` counts for what crank.js, wheels.js or panels.js says it makes just now, however far from the lab it stands, seen or not.
 import * as THREE from 'three';
-import { BUILDINGS, LAB } from './rules_things.js?v=2';
+import { BUILDINGS, LAB } from './rules_things.js?v=3';
 import { POWER } from './rules_power.js?v=1';
-import { POWERED } from './quality.js?v=11';
-import { makeBudget } from './powersum.js?v=1';
-import { makeBoard } from './powerboard.js?v=1';
+import { POWERED } from './quality.js?v=12';
+import { makeBudget } from './powersum.js?v=2';
+import { makeBoard } from './powerboard.js?v=2';
 import { makeCrank } from './crank.js?v=2';
-import { makeWheels } from './wheels.js?v=1';
-import { makePanels } from './panels.js?v=1';
-import { makeSpill } from './spill.js?v=1';
+import { makeWheels } from './wheels.js?v=2';
+import { makePanels } from './panels.js?v=2';
+import { makeSpill } from './spill.js?v=2';
 
 // (the lab's own that are on the board from the first: the rest come when somebody asks for them, or once the one before has been on)
 const FIRST = ['lamps', 'fabricator', 'message'], SETTLES = 2.5, PANEL = [1.9, 1.5, 7.6];          // SETTLES: seconds after it is opened in which nothing is seen or heard to change (a saved game finds itself); PANEL: the switch box on the control room's wall (plan)
@@ -66,7 +66,9 @@ export async function make(G) {
     if (B.on('lamps') && L.waking?.level('control') > 0.5) { const m = Math.floor((G.isle.hour ?? 0) * 60); if (m !== minute) { minute = m; L.tell(G.isle.hour); } } else minute = -1;
     spill.step(dt); board.step(dt);
   }
-  return Object.assign(P, { keys: () => board.keys(), step, above: () => wheels?.above(), draw: (r) => board.draw(r), plain: () => ({ budget: B.plain(), asked: { day: seen.day, keys: [...seen.keys] }, sent, ...(crank?.plain() || {}) }) });
+  // (P: the board and its question put away, the crank let go of; what was wound into it stays)
+  function aside() { const some = board.busy || !!crank?.job; if (board.busy) board.shut(); if (crank?.job) crank.stop(); return some; }
+  return Object.assign(P, { keys: () => board.keys(), aside, step, above: () => wheels?.above(), draw: (r) => board.draw(r), plain: () => ({ budget: B.plain(), asked: { day: seen.day, keys: [...seen.keys] }, sent, ...(crank?.plain() || {}) }) });
 }
 // (what each building that uses power is called on the board, and its figure: for whoever joins the standing ones)
 export const joins = (id, kind, at) => ({ id, name: BUILDINGS[kind].name, uses: BUILDINGS[kind].uses, look: kind, at });
