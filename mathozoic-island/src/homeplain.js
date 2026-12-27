@@ -31,7 +31,7 @@ export function contentOf(S) {
   if (S.step === 'quiet') return more(N.message) ? { title: 'Radio desk', big: 'Is anybody there?', nums: needs(N.message, 'a message needs'), lines: ['Make more power, and we can ask.'], options: [] } : { title: 'Radio desk', big: 'Is anybody there?', nums: needs(N.message, 'a message needs'), lines: [], options: [...READY.map((r) => opt('say:' + r.id, r.text)), opt('write', 'Write your own')] };
   if (S.step === 'waiting') return { title: 'Radio desk', big: 'Message sent', sent: S.sent, lines: ['Listen again in the morning.'], options: [] };
   const rest = [opt('way', 'The way home'), opt('letters', 'Letters')]; if (S.step === 'free') return { title: S.name || 'Radio desk', big: 'All is well', lines: [], options: rest };
-  const J = JOBS.find((j) => j.id === S.job); return S.ready ? { title: 'Home is waiting', big: J.does, done: true, nums: needs(N.small, 'a small message needs'), lines: [], options: [opt('send', J.there, more(N.small) > 0), ...rest] } : { title: 'Home asks', big: J.does, lines: J.ask.lines, options: rest };
+  const J = JOBS.find((j) => j.id === S.job); return S.ready ? { title: 'Home is waiting', big: J.does, done: true, nums: needs(N.small, 'this message needs'), lines: [], options: [opt('send', J.there, more(N.small) > 0), ...rest] } : { title: 'Home asks', big: J.does, lines: J.ask.lines, options: rest };
 }
 
 // (those that live on plants)
