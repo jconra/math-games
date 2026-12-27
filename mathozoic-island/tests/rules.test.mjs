@@ -4,7 +4,7 @@ import { makeWays, mayStand, paceIn, lineTo, OUT } from '../src/stops.js';
 import { openAt, shutAt, makeDoor, offer, DOOR } from '../src/door.js';
 import { partOf } from '../src/light.js';
 import { loudAt, airOf, throughDoor, SOUNDS, UNDERFOOT } from '../src/sounds.js';
-import { surfaceOf } from '../src/feet.js';
+import { surfaceOf, makeFeet } from '../src/feet.js';
 import { landing, pick, PICKS } from '../src/place.js';
 import { LANDING } from '../../labs/dino/clearing.js';
 import { DOOR as PLANDOOR } from '../../labs/wormhole/places.js';
@@ -60,7 +60,11 @@ test('people take the page\'s light outdoors, and in the dark room the room\'s o
 test('what is heard: whole up close, nothing past its reach, the day\'s air going over into the night\'s with the sun', () => {
   const S = SOUNDS['were ready']; assert.equal(loudAt(S, 2), 1); assert.ok(loudAt(S, 8) < 0.55 && loudAt(S, 8) > 0.4); assert.equal(loudAt(S, 41), 0); assert.equal(airOf(30).night, 0); assert.equal(airOf(30).day, 1); assert.ok(airOf(-7).day < 1e-9 && airOf(-7).night > 0.999); const m = airOf(0); assert.ok(Math.abs(m.day - m.night) < 1e-9);
   assert.ok(throughDoor(true, 0) < 0.3); assert.equal(throughDoor(false, 0), 1); assert.equal(throughDoor(true, 1), 1);
-  for (const [k, w] of [['metal', { inside: true }], ['splash', { inside: false, depth: 0.3 }], ['sand', { sand: true }], ['dirt', { bare: true }], ['grass', {}]]) { assert.equal(surfaceOf(w), k); assert.ok(UNDERFOOT[k]); }
+  for (const [k, w] of [['metal', { inside: true }], ['splash', { inside: false, depth: 0.3 }], ['sand', { sand: true }], ['dirt', { bare: true }], ['grass', {}], ['wood', { boards: true }]]) { assert.equal(surfaceOf(w), k); assert.ok(UNDERFOOT[k]); }
+});
+test('a foot is heard as it lands, in a step or put down on the spot; with nothing underfoot, on a ladder, never', () => {
+  const said = [], F = makeFeet({ play: (n) => said.push(n), rand: () => 0.5 }), P = { landed: true }, a = { time: 0, getClip: () => ({ duration: 1 }) }, w = { who: P, c: { person: { curName: 'Walk', cur: a } }, surface: () => on }, walk = (...L) => { for (a.time of L) F.update([w]); }; let on = 'grass';
+  F.update([w]); assert.deepEqual(said.splice(0), ['grass']); on = null; P.landed = true; walk(0.02, 0.05, 0.5, 0.56); assert.deepEqual(said, []); assert.equal(P.landed, false, 'nor afterwards'); on = 'wood'; walk(0.02, 0.05); assert.deepEqual(said, ['wood']);
 });
 test('a new game lands at a place picked at random, the same one for the whole page; a number asks for that one, and one that is not there for the first', () => {
   LANDING.forEach((p, i) => { const L = landing(i); assert.deepEqual([L.n, L.x, L.y, L.z, L.heading], [i, p.x, p.y, p.z, p.heading]); }); assert.equal(landing(99).n, 0); assert.equal(landing(NaN).n, 0);

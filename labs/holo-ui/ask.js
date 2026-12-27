@@ -25,7 +25,7 @@ import { Panel, keepIn } from './holo.js?v=5';
 import { drawFrame, drawButton, outline, glow, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=3';
 import { pxAt } from './prompt.js?v=5';
-import { drawPic, heightOf, isWide, beside, flow } from './askpics.js?v=3';
+import { drawPic, onCard, heightOf, isWide, beside, flow } from './askpics.js?v=4';
 import { hangBeside } from './logic.js?v=8';
 
 const W0 = 372, PAD = 24, SIDE = 336, STUCK = 25, YES = 0.55;
@@ -54,7 +54,7 @@ export function makeAsk(parent) {
   function drawCard(g, C) {
     if (!J || !J.q) return; const q = J.q, L = plan, w = L.w, h = L.h; drawFrame(g, 0, 0, w, h, { cut: [20, 12, 20, 12], steps: { top: [[20, 160, 7]], right: [[-150, -50, 6]], bottom: [[-140, -26, 6]], left: [[70, 130, 5]] }, lit: ['top0', 'right0', 'left0'], film: 0.78 });
     write(g, q.title, PAD, 32, 14, { colour: INK.hot }); cross(g, W0 - 25, 24, C.hit('shut', W0 - 44, 5, 38, 38, { act: 'shut' }));
-    for (const [t, y, ask] of L.words) write(g, t, PAD, y, ask ? L.S + 0.8 : L.S, { colour: ask ? '#ffffff' : INK.text, weight: ask ? 1.1 : 1 }); if (L.box) drawPic(g, q.pic, ...L.box);
+    for (const [t, y, ask] of L.words) write(g, t, PAD, y, ask ? L.S + 0.8 : L.S, { colour: ask ? '#ffffff' : INK.text, weight: ask ? 1.1 : 1 }); if (L.box) drawPic(g, onCard(q.pic), ...L.box);
     if (help) drawHelp(g, C, L.help);
     // four answers, their keys outside them (a thumb has no keys)
     const key = touch ? 0 : 22, bw = (W0 - 2 * PAD - 18 - 2 * key) / 2; q.answers.forEach((v, i) => {

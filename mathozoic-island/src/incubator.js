@@ -38,19 +38,20 @@ export function makeIncubator(G, S, E) {
   }
   const ahead = (b) => { const a = b.to(0, 0, 0, V3(0, 0, 0)).clone(), q = b.to(0, 0, 1, V3(0, 0, 0)); return Math.atan2(q.x - a.x, q.z - a.z); };          // (the way its own front looks)
   function dress(b) { const o = bits(b), e = eggOf(b); if (!o) return; if (o.egg && (!e || o.of !== e.kind || o.hid)) { o.egg.removeFromParent(); o.egg = null; } if (e && !o.egg && !o.hid) { const q = isle.nests.egg(e.kind), n = new THREE.Mesh(q.geometry, q.material.clone()); n.castShadow = n.receiveShadow = true; const p = bowl(b, v), a = b.obj.worldToLocal(p.clone()); n.position.copy(a); n.rotation.set(lieOf(e.kind), 0, 0, 'YXZ'); n.rotation.y = e.roll || 0; b.obj.add(n); o.egg = n; o.of = e.kind; } }
-  const power = (b) => S.powered(b);
+  // (off, it says why as every station does: how much more power it needs, or where it is switched on)
+  const power = (b) => S.powered(b), says = (b, e) => (power(b) ? daysWord(e) : S.whyOff(b));
 
   // ── its page ──
   let at = null, fig = null, figOf = '', seen = ''; const nameOf = (e) => isle.nests.name(e.kind, e.form);
   const page = makePage(G, {
     wide: [600, 356], tall: [400, 560],
-    read() { const e = at && eggOf(at); if (!e) { page.show(false); return; } const s = JSON.stringify([e.kind, e.sex, warmNow(e), daysWord(e), power(at)]); if (s !== seen) { seen = s; page.dirty = true; } if (figOf !== e.kind) { if (fig) fig.removeFromParent(); const g = isle.nests.egg(e.kind).geometry.toNonIndexed(), q = EGGS[e.kind], p = g.attributes.position.array.slice(); for (let i = 0; i < p.length; i++) p[i] /= q.long; for (let i = 1; i < p.length; i += 3) p[i] += 0.5; fig = wireOf([...p]); g.dispose(); page.join(fig); figOf = e.kind; } },
+    read() { const e = at && eggOf(at); if (!e) { page.show(false); return; } const s = JSON.stringify([e.kind, e.sex, warmNow(e), says(at, e)]); if (s !== seen) { seen = s; page.dirty = true; } if (figOf !== e.kind) { if (fig) fig.removeFromParent(); const g = isle.nests.egg(e.kind).geometry.toNonIndexed(), q = EGGS[e.kind], p = g.attributes.position.array.slice(); for (let i = 0; i < p.length; i++) p[i] /= q.long; for (let i = 1; i < p.length; i += 3) p[i] += 0.5; fig = wireOf([...p]); g.dispose(); page.join(fig); figOf = e.kind; } },
     paint(g) {
       const e = at && eggOf(at); page.frame(g); if (!e) return; const T = page.tall, x = T ? 24 : 290, W = page.w - x - 24, on = power(at); let y = T ? 286 : 54; page.ring(g, T ? 200 : 146, T ? 226 : 268, T ? 84 : 92);
       const title = nameOf(e) + ' egg'; write(g, title, x, y, Math.min(20, 20 * W / widthOf(title, 20)), { colour: INK.hot, weight: 1.05 });
       [[String(warmNow(e)), 'degrees'], [String(EGGS[e.kind].days - Math.floor(e.gone + 1e-6)), 'days to go']].forEach(([n, t], i) => { write(g, n, x + i * 118, y + 48, 28, { colour: INK.hot, weight: 1.1 }); write(g, t, x + i * 118, y + 70, 11, { colour: INK.soft }); }); y += 104;
       if (e.sex === null) { write(g, `It likes ${likes(e.kind, 0)} to ${likes(e.kind, 1)} degrees.`, x, y, 12, { colour: INK.text }); const h = page.touch ? 58 : 50, w = (W - 12) / 2; page.button(g, 'girl', 'Warmer:\na girl', x, y + 18, w, h, { does: () => E.choose(at, 1), size: 12.5 }); page.button(g, 'boy', 'Cooler:\na boy', x + w + 12, y + 18, w, h, { does: () => E.choose(at, 0), size: 12.5 }); y += 18 + h + 26; write(g, 'So it is with crocodile eggs.', x, y, 10.5, { colour: INK.soft }); return; }
-      write(g, e.sex ? 'A girl' : 'A boy', x, y, 14, { colour: INK.hot }); write(g, on ? daysWord(e) : 'No power. It waits.', x, y + 26, 13, { colour: on ? INK.text : INK.hot }); const far = EGGS[e.kind].real; write(g, 'A real one took', x, y + 66, 11, { colour: INK.soft }); write(g, far + '.', x, y + 85, 11, { colour: INK.soft });
+      write(g, e.sex ? 'A girl' : 'A boy', x, y, 14, { colour: INK.hot }); const now = says(at, e); write(g, now, x, y + 26, Math.min(13, 13 * W / widthOf(now, 13)), { colour: on ? INK.text : INK.hot }); const far = EGGS[e.kind].real; write(g, 'A real one took', x, y + 66, 11, { colour: INK.soft }); write(g, far + '.', x, y + 85, 11, { colour: INK.soft });
     },
     stood() { if (!fig) return; const T = page.tall; page.stand(fig, T ? 200 : 146, T ? 222 : 264, T ? 168 : 196, page.t * 0.4); },
   });
@@ -62,7 +63,7 @@ export function makeIncubator(G, S, E) {
       sign(b, Q) {
         if (E.busy()) return false; const e = eggOf(b), arms = E.arms(); Q.at = b.to(R.bowl[0], UP + R.rim + 0.62, R.bowl[2], V3(0, 0, 0));
         if (arms) { Q.text = e ? 'Incubator\nThere is an egg in it' : 'Put the egg in'; Q.dull = !!e; return Q; } if (!e) { Q.text = 'Incubator\nIt needs an egg'; Q.dull = true; return Q; } if (left(e) <= 0) return false;
-        Q.text = e.sex === null ? 'Warmer or cooler' : (E.due(b) ? 'Turn the egg' : 'Look at the egg') + '\n' + (power(b) ? daysWord(e) : 'It needs power'); return Q;
+        Q.text = e.sex === null ? 'Warmer or cooler' : (E.due(b) ? 'Turn the egg' : 'Look at the egg') + '\n' + says(b, e); return Q;
       },
       use(b) { if (E.busy()) return; const e = eggOf(b); if (E.arms()) { if (!e) E.put(b); return; } if (!e || left(e) <= 0) return; if (e.sex !== null && E.due(b)) E.turn(b); else { at = b; page.show(true); } },
       step(b, dt) { const o = bits(b), e = eggOf(b); if (!o) return; dress(b); const on = power(b); o.k += ((on ? 1 : 0) - o.k) * (1 - Math.exp(-dt * 3)); o.lit.visible = o.k > 0.02; o.lit.children.forEach((q) => { q.material.opacity = (q.isSprite ? 0.85 : 0.5) * o.k; }); if (o.egg) { o.egg.material.emissive?.set('#ff9a3c'); o.egg.material.emissiveIntensity = 0.16 * o.k; o.egg.rotation.y = e.roll || 0; } if (on && Math.hypot(b.x - me.pos.x, b.z - me.pos.z) < 9) sounds.keep?.(b.id, 'incubator hums', { at: b.to(0, 0.4, 0, v).clone() }); },
