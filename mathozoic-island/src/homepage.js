@@ -6,7 +6,7 @@
 import { Panel } from '../../labs/holo-ui/holo.js?v=4';
 import { drawFrame, drawButton, outline, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, wrap } from '../../labs/holo-ui/type.js?v=2';
-import { LOOKS, SHEET } from './slidepaint.js?v=2';
+import { LOOKS, SHEET } from './slidepaint.js?v=3';
 
 // ── drawn ── everything goes one under another, so that one drawing serves a wide screen and a phone held upright
 export function makeDesk({ tall = false, touch = false } = {}) {
@@ -23,7 +23,7 @@ export function makeDesk({ tall = false, touch = false } = {}) {
     for (const [kind, v, y, x, w, bh, i] of L) {
       if (kind === 'big') { write(g, v, PAD, y, tall ? 19 : 24, { colour: '#ffffff', weight: 1.05 }); if (x === true) { const X = PAD + widthOf(v, tall ? 19 : 24) + 14; if (X < W - 30) { g.beginPath(); g.moveTo(X, y - 9); g.lineTo(X + 6, y - 2); g.lineTo(X + 18, y - 18); glow(g, 2, '#c8f4ff', 1); } } }
       else if (kind === 'line') write(g, v, PAD, y, 12.5, { colour: INK.text }); else if (kind === 'sent') write(g, v, PAD, y, 17, { colour: '#8fe0ff' });
-      else if (kind === 'nums') { const n = v.length, cw = (W - 2 * PAD) / Math.max(2, n); v.forEach((q, j) => { const X = PAD + cw * j; write(g, q.n, X, y + 38, tall ? 32 : 36, { colour: q.hot ? '#ffffff' : '#9fdcff', weight: 1.1 }); wrap(q.label, tall ? 10 : 11.5, cw - 10).forEach((t, r) => write(g, t, X, y + 56 + r * 14, tall ? 10 : 11.5, { colour: INK.soft })); }); }
+      else if (kind === 'nums') { const n = v.length, cw = (W - 2 * PAD) / Math.max(2, n); v.forEach((q, j) => { const X = PAD + cw * j; write(g, q.n, X, y + 38, tall ? 32 : 36, { colour: q.hot ? '#ffffff' : '#9fdcff', weight: 1.1 }); wrap(q.label, tall ? 10 : 11.5, cw - 10).forEach((t, r) => write(g, t, X, y + 62 + r * 14, tall ? 10 : 11.5, { colour: INK.soft })); }); }
       else if (kind === 'box') { drawFrame(g, PAD, y, W - 2 * PAD, 44, { cut: [10, 0, 10, 0], inner: 0, film: 0.5, grid: 0 }); P.hit('box', PAD, y, W - 2 * PAD, 44, { id: 'write' }); let s = tall ? 15 : 18; while (widthOf(v, s) > W - 2 * PAD - 30 && s > 8) s -= 0.5; write(g, v, PAD + 12, y + 29, s, { colour: '#ffffff' }); const X = PAD + 14 + widthOf(v, s) + (v ? 5 : 0); g.beginPath(); g.moveTo(X, y + 11); g.lineTo(X, y + 33); glow(g, 1.4, '#bfe9ff', 0.8); }
       else if (kind === 'opt') { const hot = !v.off && (P.hit('o:' + v.id, x, y, w, bh, { opt: v.id }) || hotKey === i + 1); drawButton(g, x, y, w, bh, v.off ? 'off' : hot ? 'hot' : ''); let s = 14; while (widthOf(v.text, s) > w - 18 && s > 8) s -= 0.5; write(g, v.text, x + w / 2, y + bh / 2 + s * 0.42, s, { align: 'center', colour: v.off ? INK.dim : '#ffffff' }); if (!touch) write(g, String(i + 1), x - 9, y + bh / 2 + 5, 11, { align: 'right', colour: v.off ? INK.dim : INK.soft }); }
     }

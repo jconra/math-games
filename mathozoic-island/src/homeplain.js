@@ -21,7 +21,7 @@ export function contentOf(S) {
   const opt = (id, text, off = false) => ({ id, text, off }), more = (need) => Math.max(0, need - S.have), needs = (need, what) => [num(need, what), num(S.have, 'your base makes', S.have >= need), ...(more(need) ? [num(more(need), 'more to go', true)] : [])];
   if (S.typed != null) return { title: S.page === 'names' ? 'A name for your lab' : 'Your message', big: '', typed: S.typed, lines: [], options: [opt('done', 'Done', !S.typed.trim()), opt('untype', 'Back')] };
   if (S.page === 'pick') return { title: 'Send a message home', big: 'What do we say?', lines: [], options: [...READY.map((r) => opt('say:' + r.id, r.text)), opt('write', 'Write your own')] };
-  if (S.page === 'names') return { title: 'A name for your lab', big: 'What is it called?', lines: [], options: [...NAMES.map((n, i) => opt('name:' + i, n)), opt('write', 'Another name')] };
+  if (S.page === 'names') return { title: 'A name for your lab', big: 'What is it called?', lines: [], options: [...NAMES.map((n, i) => opt('name:' + i, n)), opt('write', 'Another name'), opt('back', 'Back')] };
   if (S.page === 'letters') return { title: 'Letters from home', big: '', lines: [], options: [...S.letters.map((l) => opt('read:' + l.id, l.text)), opt('back', 'Back')] };
   if (S.page === 'way') {
     if (S.wayOpen) return { title: 'The way home', big: 'The way is open', lines: ['It is in the room across the hall.'], options: [opt('stay', S.name ? 'Change the name' : 'We are staying'), opt('back', 'Back')] };

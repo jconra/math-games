@@ -11,18 +11,18 @@ export const HOME = {
   // width); turn: the way whoever sits at it looks from is `turn` + half a turn; stand: how far from its middle you stand; mate: your partner, beside you; reach: from how far the sign shows
   desk: { at: [1.74, 4.11], turn: 0.4, size: 1.7, stand: 0.98, mate: [1.25, 0.75], reach: 1.9, half: [0.85, 0.42] },
   // HOW IT IS LOOKED AT: the eye over the desk, metres; page: how far before it and how high the light stands, metres a point of it; low: how high one looks; fov: of the page, a slide, the crack; the second of each: a phone held upright
-  view: { eye: 1.62, page: 1.25, high: 1.74, low: 1.56, s: 0.0021, sheet: [0.0019, 0.00172], fov: { page: [62, 70], slide: [58, 70], crack: [34, 58] }, words: 2.2, secs: 0.9 },
+  view: { eye: 1.62, page: 1.25, high: 1.74, low: 1.56, s: 0.0021, sheet: [0.0019, 0.00172], fov: { page: [62, 70], slide: [58, 70], crack: [34, 58], way: [50, 74], tear: [22, 40] }, words: 2.2, secs: 0.9 },
   // the machine room's own door, on the side away from the control room
   door: { at: [0, -6], reach: 2.2, open: 0.5 },
   // an answer comes the next morning, from this hour on
   answers: { days: 1, from: 6 },
   // THE CRACK, seconds: the light climbs; the tear opens; the letters go in, one after another; it holds; it snaps shut; the light sinks. most: how far the machine is charged (1 is the
-  // experiment itself, and its flash: never again). tear: how high it is, metres (a hand); gift: something small comes back out of it
-  crack: { climb: 4.2, opens: 0.55, first: 0.5, letter: 0.13, flies: 1.25, holds: 0.7, snap: 0.22, sinks: 1.6, most: 0.56, tear: 0.24, gift: 2.2 },
+  // experiment itself, and its flash: never again). tear: how high it is, metres (as wide as a hand); gift: something small comes back out of it
+  crack: { climb: 4.2, opens: 0.55, first: 0.5, letter: 0.13, flies: 1.25, holds: 0.7, snap: 0.22, sinks: 1.6, most: 0.56, tear: 0.44, gift: 2.2 },
   // (their own crack, when something comes from home: shorter, no light climbs here but what comes over)
   theirs: { climb: 1.8, most: 0.3, first: 0.2, gift: 2.6 },
-  // THE WAY HOME, seconds: the light climbs higher and slower; the ball of light grows from the gap to where the lab was cut; it holds; it stays. most: as above; high: the conference room's ceiling, metres; slide: how long each of the slides at home stands
-  way: { climb: 6.5, most: 0.86, grows: 3.6, holds: 1.6, high: 3.3, slide: 5.5 },
+  // THE WAY HOME, seconds: the light climbs higher and slower; the ball of light grows from the gap, over you (over), and out past where the lab was cut; it holds; it stays. most: as above; high: the conference room's ceiling, metres; slide: how long each of the slides at home stands
+  way: { climb: 6.5, most: 0.86, over: 1.05, grows: 4.2, holds: 1.2, high: 3.3, slide: 5.5 },
   // how long a message of your own may be, and a name for the base
   longest: 22, nameLongest: 18,
   // what is asked for: how near, metres
