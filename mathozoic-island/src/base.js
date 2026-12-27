@@ -21,8 +21,9 @@ import { ghost } from './light.js?v=3';
 import { aside as beside, edgeOf } from './names.js?v=1';
 import { dark } from './powersum.js?v=4';
 
-const DRAG = { mouse: 5, touch: 11 }, TAP = 600, WAIT = 4, FOLD = 0.3, TAGS = 5, GATES = 5, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), metres = (v) => v.toFixed(1) + ' m', frame = () => new Promise((r) => requestAnimationFrame(r));
+const DRAG = { mouse: 5, touch: 11 }, TAP = 600, WAIT = 4, FOLD = 0.3, TAGS = 5, GATES = 5, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), metres = (v) => v.toFixed(1) + ' m', nextFrame = () => new Promise((r) => requestAnimationFrame(r));
 export async function makeBase(o) {
+  const frame = () => (o.unseen?.() ? Promise.resolve() : nextFrame());          // (a part at a time only while somebody looks on: behind the slide of a saved game what you built waits for this)
   const { scene, camera, renderer, canvas, input, carry, gather, signs, sounds, view, me, partner, name, isle, lab, may, indoors, player, saved = () => {}, aside = () => false, had = null, given = null, look = null } = o;
   const plans = makePlans({ fence: isle.fence, lab: { x: lab.x, z: lab.z, r: lab.r, door: [lab.x + lab.out[0] * 17, lab.z + lab.out[1] * 17] }, near: () => [me.pos.x, me.pos.z], saved: had });
   const above = makeAbove({ scene, camera, isle: () => isle, look: look || RULES.plan.look, lab, home: () => [me.pos.x, me.pos.z] }), hud = new THREE.Scene(), have = (id) => handy(id, (q) => count(carry.inv, q)); let W = 0, H = 0, on = false, want = 0, fold = 0, tool = null, hot = null, need = plans.need(), secret = new Set(), blocked = '', touched = false;

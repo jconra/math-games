@@ -56,7 +56,7 @@ export function makeSystems(G, list = LIST) {
     aside() { let some = false; for (const s of [...on]) if (typeof s.sys.aside === 'function') try { some = !!s.sys.aside() || some; } catch (e) { out(s, e); } return some; }, get holds() { return on.some((s) => s.sys.holds); },
     // (one that is not there yet, or that this build does not know, keeps what was saved of it)
     plain() { for (const s of [...on]) if (typeof s.sys.plain === 'function') try { kept[s.name] = s.sys.plain(); } catch (e) { out(s, e); } return { ...kept }; },
-    async load() { for (const [name, get] of list) { await frame(); try { const m = await get(), sys = await m.make(Object.create(G, { had: { value: kept[name] ?? null }, grade: { value: grade }, of: { value: of }, keys: { value: keys } })); of[name] = sys; named(name, sys); on.push({ name, sys }); } catch (e) { out({ name }, e); } } return S; },
+    async load() { for (const [name, get] of list) { if (of.stations || !G.unseen?.()) await frame(); /* (a saved game, behind its slide still: what stands there is not kept waiting) */ try { const m = await get(), sys = await m.make(Object.create(G, { had: { value: kept[name] ?? null }, grade: { value: grade }, of: { value: of }, keys: { value: keys } })); of[name] = sys; named(name, sys); on.push({ name, sys }); } catch (e) { out({ name }, e); } } return S; },
   };
   return S;
 }

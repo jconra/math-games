@@ -68,5 +68,7 @@ export const KINDS = {
   trough: { tall: 0.5, seat: 'middle', model() { return makeTrough(); } },
   still: { tall: 1.2, load: () => file('still'), model(foot) { const t = hearth('still', STILL), g = group(t, under([[-0.45, 0.12], [-0.2, 0.4], [-0.45, -0.3], [-0.1, -0.45], [0.18, -0.2], [0.12, 0.22], [0.52, 0.42], [0.42, 0.2], [0.35, 0.55]], foot, { r: 0.13 })); g.userData.heat = t.userData.heat; return g; } },
 };
+// (the files of these, asked for before anybody needs them; one that does not come says so when it is needed)
+export const ahead = (list) => { for (const k of new Set(list.map((b) => b.kind))) KINDS[k]?.load?.().catch(() => {}); };
 // (the still's small figure for the panel, as goodslook.js has the others')
 BUILD.still ||= (m) => { m.lathe([[0.1, 0.24], [0.34, 0.34], [0.42, 0.58], [0.3, 0.86], [0.24, 0.92], [0.27, 0.97]], 12, C.rust, { u: 3, v: 2 }); m.lathe([[0.002, 1.02], [0.28, 0.97], [0.31, 0.9]], 12, C.hide, { u: 2, v: 1 }); for (const [x, z] of [[-0.2, 0.2], [0.24, 0.16], [0, -0.26]]) { m.at(T(x, 0.12, z)); m.lump(0.15, 0, C.stone, 3 + x * 9, 0.15, [1, 0.8, 1]); m.end(); } m.tube([V(0.05, 1.02, 0.1), V(0.24, 0.8, 0.44), V(0.36, 0.6, 0.64)], 0.035, 7, C.leaf, { v: 2, eu: 3 }); m.at(T(0.38, 0, 0.66)); m.lathe([[0.08, 0], [0.17, 0.16], [0.15, 0.32], [0.09, 0.4], [0.11, 0.44]], 10, C.rust, { u: 2, v: 1 }); m.end(); };
