@@ -24,8 +24,8 @@
 // a steep slope: that is what hung in the air), its foot let into the slope.
 
 
-import { drain } from './steps.js?v=1';
-import { inStone } from './rock.js?v=2';
+import { drain } from './steps.js?v=2';
+import { inStone } from './rock.js?v=3';
 import { LANDING } from './clearing.js?v=2';
 export const WALK = 42;            // (degrees: the steepest a small animal walks, labs/ecosystem-rt/world.js canWalk)
 export const TREE_FROM = 47, TREE_TO = 54;         // (degrees: trees thin out from the first and none stands on ground steeper than the second; the land file calls 50 a cliff)

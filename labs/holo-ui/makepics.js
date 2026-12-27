@@ -4,9 +4,9 @@
 //                                    already; mark: the kind asked about; pile: how many of each there are; two: a second thing's
 //   { type: 'tally', of, upto, from, skip, last }   its parts in one row, counted one by one (from: counted before; skip: left out)
 //   { type: 'kits', of, rows, mark, find, last }    a row of its parts for each one made, the count beside each
-import { DRAW, SHAPE, FILL } from './askpics.js?v=2';
+import { DRAW, SHAPE, FILL } from './askpics.js?v=3';
 import { glow, outline, INK } from './frame.js?v=1';
-import { write } from './type.js?v=2';
+import { write } from './type.js?v=3';
 import { MANY, units } from './recipes.js?v=1';
 
 const TAU = 6.2832, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), path = (g, x, y, s, L) => { L.forEach(([a, b], i) => g[i ? 'lineTo' : 'moveTo'](x + a * s, y + b * s)); g.closePath(); };

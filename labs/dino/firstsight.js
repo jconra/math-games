@@ -10,7 +10,7 @@
 //        quarter turn along +z); seen: how much of a grown one there shows from the door
 import { SIZES } from '../dino-models/sizes.js?v=2';
 import { MODELS } from './models.js?v=4';
-import { drain } from './steps.js?v=1';
+import { drain } from './steps.js?v=2';
 
 // THE STAND-IN, until the game's maker has chosen: WHICH HERD (a kind of plant eater of the run, ecosystem-rt/species.js: 'plateback' Stegosaurus,
 // 'horned' Triceratops, 'longneck' Brachiosaurus, 'duckbill', 'clubtail', 'domehead', 'runner') AND HOW NEAR the nearest of them stands to the

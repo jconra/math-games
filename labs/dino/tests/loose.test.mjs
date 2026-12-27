@@ -1,14 +1,14 @@
 // What lies loose on the island (slice 4): the plain rules (loose.js), the shapes (looseshape.js), what is taken and kept (gather.js). No page.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url'; import path from 'node:path';
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
-import { plantJungle, drawnHeight, KINDS } from '../jungle.js?v=7';
+import { plantJungle, drawnHeight, KINDS } from '../jungle.js?v=8';
 import { inClearing, LANDING } from '../clearing.js?v=2';
-import { makeLoose, laysOut, onBar, thicker, THICK, SIZE, WADE, KINDS3, SHAPES } from '../loose.js?v=1';
-import { shapesOf, poseOf, shapeOf, turned } from '../looseshape.js?v=1';
-import { makeStore, looseKind, looseId, DAYS, WOOD, VERSION } from '../gather.js?v=3';
-import { inStone } from '../rock.js?v=2';
+import { makeLoose, laysOut, onBar, thicker, THICK, SIZE, WADE, KINDS3, SHAPES } from '../loose.js?v=2';
+import { shapesOf, poseOf, shapeOf, turned } from '../looseshape.js?v=2';
+import { makeStore, looseKind, looseId, DAYS, WOOD, VERSION } from '../gather.js?v=4';
+import { inStone } from '../rock.js?v=3';
 import { onFoot } from '../landing.js?v=1';
-import { things } from '../walk.js?v=3';
+import { things } from '../walk.js?v=4';
 import { GRASS_RISE, GRASS_LAY, GRASS_STEP } from '../reach.js?v=2';
 import { BUILT, DIALS } from '../dials.js?v=5';
 

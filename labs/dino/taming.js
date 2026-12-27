@@ -8,8 +8,15 @@
 //   letGo()               the hand comes back
 //   putDown({ x, z, berries, id }) -> 'h1'       berries on the ground, for that one or whoever comes;   takeUp('h1') -> how many were left
 //   trough({ x, z, heading }) , fill(berries)    a trough there (one), and berries into it;   trough(null): taken away
-//   foods()               what lies about: [{ id, kind, x, z, berries, by }]
-//   of(id), list()        an animal that has been fed, all of them: { id, kind, name, trust, tame, ph, doing, order, need, stuck, wants, food, water, health (each 0 to 100), fed (berries), feedings, needs (feedings in all), x, z, at }
+//   wait(on)              the hand is still held out with nothing in it (a question is being asked): it waits for more, looking at you
+//   nudge(id, at, secs)   its nose goes to at() -> { x, y, z } for so long: a tame one's own hello
+//   note(id, data)        what a page keeps with an animal that knows you (its name, what is on its back): small plain data, saved with it and found again with it; note(id): that, or {}
+//   ride(id, at, after)   a tame one with a rider: at() -> { x, z, h, v, y? } where the page has walked it, each frame (mathozoic-island/src/mount.js); after(body): once its body is posed for the
+//                         picture; ride(0): he is down
+//   own(id)               yours at once, with nothing fed (a try page's, or an address of a game's: ?tame=)
+//   bring(id, x, z)       one left far behind out of sight, put down there if it can stand there
+//   foods()               what lies about: [{ id, kind, x, z, heading, berries, by }]
+//   of(id), list()        an animal that has been fed, all of them: { id, kind, name, model (the file it is drawn with), kg, trust, tame, ph, doing, order, need, stuck, wants, food, water, health (each 0 to 100), fed (berries), sitting (berries from your hand since you held it out), feedings, needs (feedings in all), x, z, at }
 //   order(id, what, { x, z, r, who })     a tame one: 'follow' (who: the place in isle.people's list of the one it goes with; without it, whoever is nearest), 'stay' (where it is), 'home' (about x, z)
 //   way(k), ways          how long it takes: 'sitting', 'days', 'size'
 //   tell(k), look(id)     how one can tell: 'nothing' but what it does, or 'light': a small mark of light over the one you look at (look(id), each frame)
@@ -22,13 +29,14 @@ import { hash01, MOOD } from './driver.js?v=7';
 // room: metres its mouth keeps to the side of whoever it stands before while it is not eating, when it is nearer to them than `over`;  level: it looks at a face as if it were at least so far from its head;  mark: the mark of light hangs so high over its feet, a share of its length and metres;  beside: it keeps its head up with someone so near before it, metres past half its length
 export const DRAW = { reach: 0.75, perMetre: 0.055, back: 0.9, low: 1.4, heap: 0.07, rim: 0.42, berry: 0.028, face: 1.55, up: 0.7, bend: 0.99, room: 0.8, over: 1.7, level: 7, mark: [0.42, 0.4], beside: 2.5 };
 export const DOES = { look: 'looking at what you hold', come: 'coming to you', stop: 'stopped, watching you', eat: 'eating', chew: 'chewing', ask: 'waiting for more', startled: 'startled', waits: 'waiting for you to step back', follow: 'coming along', home: 'going back to the lab', greet: 'come to meet you', stay: 'going back to its place' };
-const clamp = (x) => Math.max(0, Math.min(1, x)), smooth = (x) => { const t = clamp(x); return t * t * (3 - 2 * t); };
+const NONE = {}, clamp = (x) => Math.max(0, Math.min(1, x)), smooth = (x) => { const t = clamp(x); return t * t * (3 - 2 * t); };
 
 // (mouth: mouthto.js; work: what is drawn, tamework.js; both given, so that this file runs in a test with neither)
 export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, bodyOf, mouth, work = null }) {
-  const half = L.world / 2, fns = [], K = new Map(), foods = new Map(); let running = false, awake = false, F = null, keep = saved && Array.isArray(saved.list) ? saved.list : [], heard = 0, wait = [], hand = null, handSent = null, tell = 'nothing', looked = 0, sinceTold = 9, way = saved && TAME.ways[saved.way] ? saved.way : TAME.way, trough = null, nextId = 1, now = 0;
+  const half = L.world / 2, fns = [], K = new Map(), foods = new Map(); let running = false, awake = false, F = null, keep = saved && Array.isArray(saved.list) ? saved.list : [], heard = 0, wait = [], hand = null, handSent = null, tell = 'nothing', looked = 0, sinceTold = 9, way = saved && TAME.ways[saved.way] ? saved.way : TAME.way, trough = null, nextId = 1, now = 0, sat = { id: 0, n: 0 }, rider = null, told = null, sinceRide = 9;
+  const notes = new Map(); for (const q of keep) if (q.note) notes.set(q.id, { ...q.note });
   const people = [], send = (m) => { if (running) post({ type: 'folk', ...m }); }, wake = () => { if (!awake) { awake = true; if (way !== TAME.way) send({ way }); } };
-  const foodSent = (f) => ({ id: f.id, kind: f.kind, x: f.x + half, y: f.z + half, n: f.n, forId: f.forId || 0, wx: f.wx || 0, wy: f.wz || 0, out: f.out || 0 });
+  const foodSent = (f) => ({ ...(f.id === 'hand' ? { keep: !!(hand && hand.keep) } : {}), id: f.id, kind: f.kind, x: f.x + half, y: f.z + half, n: f.n, forId: f.forId || 0, wx: f.wx || 0, wy: f.wz || 0, out: f.out || 0 });
   // (what lay about when the game was saved: put back as the run begins)
   if (saved) for (const f of saved.foods || []) { foods.set(f.id, { ...f }); nextId = Math.max(nextId, 1 + (+String(f.id).slice(1) || 0)); if (f.kind === 'trough') trough = foods.get(f.id); awake = true; } if (keep.length) awake = true;
   const outFor = (id, high) => { const r = bodyOf(id), B = r && r.body; if (!B || !B.o.visible) return 0; const o = mouth.out(B, high); return o > 0 ? o * DRAW.bend : 0; };          // (a little nearer than its neck stretched straight)
@@ -40,17 +48,23 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
       out.push({ id: a.id, kind: a.sp.id, name: nameOf(a), x: a.x, z: a.z, off, may: !why, why, wants: n ? n.wants : 0, day: n ? n.day : 0, kg: n ? n.kg : 0, needs: n ? n.feeds : 0, trust: m ? m.trust : 0, tame: !!(m && m.tame) }); }
     return out.sort((p, q) => p.off - q.off);
   }
-  const card = (m) => { const a = items.find((q) => q.id === m.id), n = near(m.id), sp = SPECIES[m.k]; return { id: m.id, kind: sp.id, name: a ? nameOf(a) : sp.name, trust: m.trust, tame: m.tame, ph: m.ph, doing: DOES[m.ph] || '', order: m.order, need: m.need, stuck: m.stuck, wants: n ? n.wants : null, food: Math.round((1 - m.hunger) * 100), water: Math.round(m.water * 100), health: Math.round(m.health * 100), fed: m.ate, feedings: m.feeds, x: a ? a.x : null, z: a ? a.z : null, at: m.food }; };
+  const card = (m) => { const a = items.find((q) => q.id === m.id), n = near(m.id), sp = SPECIES[m.k]; return { id: m.id, kind: sp.id, name: a ? nameOf(a) : sp.name, model: a ? a.model : null, kg: a ? Math.round(a.kg) : null, trust: m.trust, tame: m.tame, called: (notes.get(m.id) || NONE).name || '', ph: m.ph, doing: DOES[m.ph] || '', order: m.order, need: m.need, stuck: m.stuck, wants: n ? n.wants : null, food: Math.round((1 - m.hunger) * 100), water: Math.round(m.water * 100), health: Math.round(m.health * 100), hurt: !!m.hurt, guard: !!m.guard, walk: m.walk, top: m.top, turn: m.turn, fed: m.ate, sitting: sat.id === m.id ? sat.n : 0, feedings: m.feeds, x: a ? a.x : null, z: a ? a.z : null, at: m.food }; };
   const api = {
     ways: TAME.ways, does: DOES, rules: TAME, offers: (x, z, r) => offers(x, z, r), of: (id) => { const m = mine(id); return m ? card(m) : null; }, list: () => (F ? F.mine.map(card) : []), get lost() { return F ? F.lost.map((q) => ({ ...q, name: SPECIES[q.k].name })) : []; },
-    hold({ id = 0, berries = TAME.mouthful, at }) { wake(); const p = at(), fresh = !hand || hand.id !== id; if (hand && fresh) api.letGo(); hand = { ...(hand || {}), key: 'hand', id, at, n: berries, first: berries, out: hand && hand.out ? hand.out : 0 }; hand.out = hand.out || outFor(id, p.y - heightAt(p.x, p.z)); handSent = null; tellHand(true); },
+    hold({ id = 0, berries = TAME.mouthful, at }) { wake(); const p = at(), fresh = !hand || hand.id !== id; if (hand && fresh) api.letGo(); if (fresh) sat = { id, n: 0 }; hand = { ...(hand || {}), key: 'hand', id, at, n: berries, first: berries, out: hand && hand.out ? hand.out : 0 }; hand.out = hand.out || outFor(id, p.y - heightAt(p.x, p.z)); handSent = null; tellHand(true); },
     letGo() { if (!hand) return; hand = null; handSent = null; send({ gone: 'hand' }); },
+    wait(on) { if (!hand || !!hand.keep === !!on) return; hand.keep = !!on; send({ food: { id: 'hand', keep: !!on } }); },
+    nudge(id, at, secs = 2.5) { const k = K.get(id); if (k) k.nudge = { at, t: secs }; return !!k; },
+    note(id, data) { if (data) { notes.set(id, { ...(notes.get(id) || {}), ...data }); for (const k in notes.get(id)) if (notes.get(id)[k] == null) delete notes.get(id)[k]; } return notes.get(id) || {}; },
+    own(id) { wake(); send({ own: id }); },
+    ride(id, at = null, after = null) { if (rider && rider.id !== id) send({ ride: { id: rider.id, off: true } }); rider = id && mine(id)?.tame ? { id, at, after } : null; sinceRide = 9; return !!rider; }, get ridden() { return rider ? rider.id : 0; },
+    bring(id, x, z) { const m = mine(id); if (!m || !m.tame || (rider && rider.id === id)) return false; send({ bring: { id, x: x + half, y: z + half } }); return true; },
     get held() { return hand ? { id: hand.id, berries: hand.n } : null; },
     putDown({ x, z, berries = TAME.mouthful, id = 0 }) { wake(); const f = { id: 'h' + nextId++, kind: 'heap', x, z, n: berries, first: berries, forId: id, out: id ? outFor(id, DRAW.heap) : 0 }; foods.set(f.id, f); send({ food: foodSent(f) }); return f.id; },
     takeUp(id) { const f = foods.get(id); if (!f) return 0; foods.delete(id); if (trough === f) trough = null; send({ gone: id }); return f.n; },
     trough(at) { wake(); if (trough) { api.takeUp(trough.id); trough = null; } if (!at) return null; trough = { id: 't' + nextId++, kind: 'trough', x: at.x, z: at.z, heading: at.heading || 0, n: at.berries || 0, first: 60 }; foods.set(trough.id, trough); send({ food: foodSent(trough) }); return trough.id; },
     fill(n) { if (!trough) return 0; trough.n += n; send({ food: foodSent(trough) }); return trough.n; },
-    foods: () => [...foods.values()].map((f) => { const q = F && F.foods.find((g) => g.id === f.id); return { id: f.id, kind: f.kind, x: f.x, z: f.z, berries: f.n, by: q ? q.by : 0 }; }),
+    foods: () => [...foods.values()].map((f) => { const q = F && F.foods.find((g) => g.id === f.id); return { id: f.id, kind: f.kind, x: f.x, z: f.z, heading: f.heading || 0, berries: f.n, by: q ? q.by : 0 }; }),
     order(id, what, o = {}) { const m = mine(id); if (!m || !m.tame) return false; send({ order: { id, what, x: o.x === undefined ? undefined : o.x + half, y: o.z === undefined ? undefined : o.z + half, r: o.r, who: o.who } }); return true; },
     way(k) { if (k && TAME.ways[k]) { way = k; wake(); send({ way }); } return way; }, tell(k) { if (k) tell = k; return tell; }, look(id) { looked = id || 0; }, on(fn) { fns.push(fn); return () => fns.splice(fns.indexOf(fn), 1); },
   };
@@ -59,11 +73,12 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
   function tellHand(all = false) { if (!hand) return; const p = hand.at(), q = [p.x, p.z, p.wx || 0, p.wz || 0]; if (!all && handSent && Math.hypot(q[0] - handSent[0], q[1] - handSent[1]) < 0.06 && Math.hypot(q[2] - handSent[2], q[3] - handSent[3]) < 0.1) return; handSent = q; const f = { id: 'hand', kind: 'hand', x: p.x, z: p.z, n: hand.n, forId: hand.id, wx: p.wx, wz: p.wz, out: hand.out }, m = foodSent(f); if (!all) delete m.n; send({ food: m }); }
   function tellPeople(list, dt) {
     if (!(dt > 0)) return; for (let i = 0; i < Math.max(list.length, people.length); i++) { const q = list[i]; if (!q) { people[i] = null; continue; } const p = people[i] || (people[i] = { x: q.x, y: q.y, z: q.z, v: 0 }), v = Math.hypot(q.x - p.x, q.z - p.z) / dt; p.v += ((v > 12 ? 0 : v) - p.v) * Math.min(1, dt * 5); p.x = q.x; p.y = q.y; p.z = q.z; }
+    if (rider && (sinceRide += dt) >= 0.1) { sinceRide = 0; const q = rider.at(); if (q) send({ ride: { id: rider.id, x: q.x + half, y: q.z + half, h: Math.atan2(Math.cos(q.h), Math.sin(q.h)), v: q.v } }); }
     if (!awake || (sinceTold += dt) < 0.2) return; sinceTold = 0; send({ people: Array.from(people, (p) => (p ? [p.x + half, p.z + half, p.v] : null)) }); tellHand();
   }
   // ---- what it says back (island.js onMsg): kept till the drawing has come to that tick ----
   function heardOf(folk, tick) {
-    if (!folk) return; F = folk; if (folk.keep) keep = folk.keep; for (const q of folk.log) if (q.n > heard) { heard = q.n; wait.push(q); }
+    if (!folk) return; F = folk; if (folk.keep) keep = folk.keep; for (const q of folk.log) if (q.n > heard) { heard = q.n; wait.push(q); if (q.what === 'back' && notes.has(q.was)) { notes.set(q.id, notes.get(q.was)); notes.delete(q.was); } }
     for (const m of folk.mine) { let k = K.get(m.id); if (!k) K.set(m.id, k = { id: m.id, q: [], ph: '', at: 0, food: 0, u: 0, up: 0, chew: 0, ct: 0, look: null, spot: null, seen: 0 }); const l = k.q.length ? k.q[k.q.length - 1] : k; if (l.ph !== m.ph || l.at !== m.at) k.q.push({ ph: m.ph, at: m.at, until: m.until, food: m.food }); k.m = m; k.seen = tick; }
     for (const f of folk.foods) { const g = f.id === 'hand' ? hand : foods.get(f.id); if (g && !wait.some((q) => q.what === 'ate' && q.food === f.id)) g.sim = f.n; }
   }
@@ -74,19 +89,22 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
   // before the animals' clips are chosen: what each is at, by the tick that is drawn (t), and the mood it stands in
   function before(list, t, dt) {
     items = list; now += dt;
-    while (wait.length && wait[0].tick <= t + 0.5) { const q = wait.shift(); if (q.what === 'ate') { const g = q.food === 'hand' ? hand : foods.get(q.food); if (g) g.n = q.left; if (q.food !== 'hand' && g && g.kind === 'heap' && !(g.n > 0)) { foods.delete(q.food); send({ gone: q.food }); } } for (const fn of [...fns]) fn(q); }
+    while (wait.length && wait[0].tick <= t + 0.5) { const q = wait.shift(); if (q.what === 'ate') { if (q.food === 'hand' && sat.id === q.id) sat.n += q.berries; const g = q.food === 'hand' ? hand : foods.get(q.food); if (g) g.n = q.left; if (q.food !== 'hand' && g && g.kind === 'heap' && !(g.n > 0)) { foods.delete(q.food); send({ gone: q.food }); } } for (const fn of [...fns]) fn(q); }
     if (!K.size) return; const byId = new Map(list.map((a) => [a.id, a]));
+    // (one with a rider is where the page has it this very frame, whatever the simulation has heard of it yet)
+    if (rider) { const a = byId.get(rider.id), q = a && rider.at(); if (q) { a.x = q.x; a.z = q.z; a.y = q.y ?? heightAt(q.x, q.z); a.v = q.v; a.h = Math.atan2(Math.cos(q.h), Math.sin(q.h)); } }
     for (const k of K.values()) {
       const a = byId.get(k.id); if (!a) { if (k.seen < t - 60) K.delete(k.id); continue; }
       while (k.q.length && k.q[0].at <= t) { const p = k.q.shift(); k.ph = p.ph; k.at = p.at; k.until = p.until; k.food = p.food || k.food; k.ct = p.ph === 'chew' ? 0 : k.ct; }
-      const still = a.v < 0.15, eats = k.ph === 'eat' && still, len = a.len; k.t = t; const spot = k.food && spotOf(k.food); if (spot) k.spot = spot;
+      if (k.nudge && (k.nudge.t -= dt) <= 0) k.nudge = null;
+      const still = a.v < 0.15, nose = k.nudge && still ? k.nudge.at() : null, eats = (k.ph === 'eat' && still) || !!nose, len = a.len; k.t = t; const spot = nose || (k.food && spotOf(k.food)); if (spot) k.spot = spot;
       // (the head goes down or out to the food in its own time, and comes up again a little slower; it chews with its head up)
       if (eats && spot) k.low = spot.kind === 'heap' ? DRAW.low : 1; const secs = (DRAW.reach + DRAW.perMetre * len) * (k.low || 1) * (0.9 + 0.2 * hash01(a.id, 77, 1)); k.u = clamp(k.u + (eats && spot ? dt / secs : -dt / (secs * DRAW.back)));
-      const nibbles = eats && k.u > 0.97, chews = k.ph === 'chew' && k.u < 0.6; k.chew += ((nibbles ? 0.55 : chews ? 1 : 0) - k.chew) * Math.min(1, dt * 4); if (k.chew > 0.01) k.ct += dt; else k.ct = 0; k.nib = nibbles ? k.ct : 0;
+      const nibbles = eats && !nose && k.u > 0.97, chews = k.ph === 'chew' && k.u < 0.6; k.chew += ((nibbles ? 0.55 : chews ? 1 : 0) - k.chew) * Math.min(1, dt * 4); if (k.chew > 0.01) k.ct += dt; else k.ct = 0; k.nib = nibbles ? k.ct : 0;
       // (standing, it looks at your face, and levelly: at a thing so near and low its head would sink and its horns point at you)
       const face = nearestTo(a.x, a.z), looks = still && k.ph && !['eat', 'chew', 'home', 'stay'].includes(k.ph), fd = face ? Math.max(0.1, Math.hypot(face.x - a.x, face.z - a.z)) : 0, fk = Math.max(1, (len * 0.5 + DRAW.level) / (fd || 1)), at = looks && face ? { x: a.x + (face.x - a.x) * fk, y: face.y + DRAW.face, z: a.z + (face.z - a.z) * fk } : null;
       k.up = clamp(k.up + (at ? dt : -dt) / DRAW.up); if (at) k.look = k.look ? mixTo(k.look, at, dt) : { ...at }; else if (k.up <= 0) k.look = null;
-      k.face = still && face && fd < len * 0.5 + 3.5 ? face : k.in > 0 ? k.face : null; k.in = clamp((k.in || 0) + (still && face && fd < len * 0.5 + 3.5 ? dt : -dt) / 0.8);
+      { const by = still && a.pose !== 5 && face && fd < len * 0.5 + 3.5; k.face = by ? face : k.in > 0 ? k.face : null; k.in = clamp((k.in || 0) + (by ? dt : -dt) / 0.8); }          // (5: asleep)
       a.tm = k; if (k.ph && !['startled', 'home', 'stay'].includes(k.ph)) a.mood = still && k.ph === 'eat' && spot && !spot.hand ? 'heap' : 'hand';
       // (and one that knows you, at its own idling right beside you: it does not put its nose, and its horns, down to the ground through you)
       else if (face && fd < len * 0.5 + DRAW.beside && k.m && (k.m.tame || k.m.trust > 0) && ['idle', 'graze', 'feed', 'guard'].includes(MOOD[a.state] || 'idle')) a.mood = 'hand';          // (walking slowly too: a mind at rest walks slowly with its nose to the ground)
@@ -102,6 +120,7 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
     if (k.face && k.in > 0) { const m = mouth.at(B), f = k.face, dx = a.x - f.x, dz = a.z - f.z, d = Math.hypot(dx, dz) || 1, off = m ? ((m[0] - f.x) * dx + (m[2] - f.z) * dz) / d : 9, sx = -dz / d, sz = dx / d; if (m && off < DRAW.over) { if (!k.side) { const q = s || { x: m[0], z: m[2] }, l = (q.x - f.x) * sx + (q.z - f.z) * sz; k.side = l < 0 ? -1 : 1; } const lat = ((m[0] - f.x) * sx + (m[2] - f.z) * sz) * k.side, go = Math.max(0, DRAW.room - lat) * smooth(k.in) * smooth((DRAW.over - off) / 0.5) * k.side; if (go) { at = { x: m[0] + sx * go, y: m[1] + 0.12 * Math.abs(go), z: m[2] + sz * go }; how = 1; } } } else k.side = 0;
     if (s && w > 0) { const y = s.y + (k.nib ? 0.018 * Math.sin(k.ct * 6.1) : 0); at = at ? { x: at.x + (s.x - at.x) * w, y: at.y + (y - at.y) * w, z: at.z + (s.z - at.z) * w } : { x: s.x, y, z: s.z }; }
     if (at || k.chew > 0.01) mouth.to(B, at, how, k.chew > 0.01 ? { t: k.ct, k: k.chew } : null);
+    if (rider && rider.id === a.id && rider.after) rider.after(B, a);          // (its body as it is drawn this very frame: whoever sits on it is put there now)
   }
 
   // ---- what lies about, and the mark of light, as they are to be drawn now ----
@@ -109,14 +128,14 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
   const shown = (g, key) => { let n = g.n; for (const k of K.values()) if (k.food === key && k.ph === 'eat' && k.u > 0.97 && k.until > k.at) n -= Math.floor(Math.min(TAME.mouthful, g.n) * clamp((k.t - k.at - 4 * DRAW.reach) / Math.max(1, k.until - k.at - 4 * DRAW.reach))); return Math.max(0, n); };
   function update(dt, camera) {
     if (!work) return; const list = []; if (hand && hand.n > 0) { const p = hand.at(); list.push({ kind: 'hand', x: p.x, y: p.y, z: p.z, n: shown(hand, 'hand') }); } for (const f of foods.values()) list.push({ kind: f.kind, x: f.x, z: f.z, n: shown(f, f.id), first: f.first });
-    const a = tell === 'light' && looked ? items.find((q) => q.id === looked) : null, r = a && bodyOf(a.id), top = r && r.body ? mouth.at(r.body) : null, m = a && mine(a.id); work.update(dt, camera, list, trough, a && top ? { x: a.x + (top[0] - a.x) * 0.45, y: a.y + DRAW.mark[0] * a.len + DRAW.mark[1], z: a.z + (top[2] - a.z) * 0.45, by: top, trust: m ? m.trust : 0 } : null);
+    const a = tell === 'light' && looked ? items.find((q) => q.id === looked) : null, r = a && bodyOf(a.id), top = r && r.body ? mouth.at(r.body) : null, m = a && mine(a.id); work.update(dt, camera, list, trough, a && top ? { x: a.x + (top[0] - a.x) * 0.45, y: a.y + DRAW.mark[0] * a.len + DRAW.mark[1], z: a.z + (top[2] - a.z) * 0.45, by: top, id: a.id, trust: m ? m.trust : 0 } : null);
   }
 
   return {
     api, before, lookOf, hold, update, told: heardOf, people: tellPeople, mouth, K, get folk() { return F; },
     starts() { running = false; heard = 0; wait = []; F = null; K.clear(); return keep.length ? keep : null; },
     began() { running = true; if (!awake) return; if (way !== TAME.way) send({ way }); for (const f of foods.values()) send({ food: foodSent(f) }); if (hand) { handSent = null; tellHand(true); } },
-    saved: () => (keep.length || foods.size ? { tame: { v: 1, way, list: keep, foods: [...foods.values()].map(({ id, kind, x, z, n, first, forId, heading, out }) => ({ id, kind, x, z, n, first, forId, heading, out })) } } : {}),
+    saved: () => (keep.length || foods.size ? { tame: { v: 1, way, list: keep.map((q) => (notes.has(q.id) ? { ...q, note: notes.get(q.id) } : q)), foods: [...foods.values()].map(({ id, kind, x, z, n, first, forId, heading, out }) => ({ id, kind, x, z, n, first, forId, heading, out })) } } : {}),
     dispose() { if (work) work.dispose(); },
   };
 }

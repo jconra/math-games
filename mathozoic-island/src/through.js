@@ -3,7 +3,7 @@
 // ever shut in or out, for no ring is built without a gate (plans.js).
 //   const T = makeThrough({ isle, plans, partner, target, shapes, lab, wet, top, played, gates })      gates: gates.js, whose shut waits until nobody is in the way (left out: it shuts at once); target(): [x, z] where they are going (you, or the lab's door while you are inside); top: their fastest, metres a second
 //   T.step(dt) -> { to: [x, z] | null, v, face, look: null } while it leads them, or null: nothing is in the way
-import { beside, makeWay } from './pens.js?v=1';
+import { beside, makeWay } from './pens.js?v=2';
 
 const EACH = 0.35, AGAIN = 1.6, OPENS = 0.55, NEAR = 1.35;      // (seconds between two looks; how far the one they follow may move before the way is found again; seconds a leaf takes to be out of the way; how near a gate they open it)
 const side = (a, b, p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);

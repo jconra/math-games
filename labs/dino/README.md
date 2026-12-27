@@ -172,7 +172,7 @@ Stones, sticks and vines lie on the ground, to be picked up: `makeIsland({ loose
 | `isle.take(id, { secs })` | takes it: it thins out over `secs` (0.35; 0: at once). Gives its shape and its place, as below, with `gone`, a promise. `null`: no such thing lies there |
 | `isle.loose.shape(id)` | the thing as it lies: `{ id, kind, size, at, pos, nor, idx, lines }`. `at` its middle in the world; `pos`, `nor`, `idx` its triangles and `lines` its edges (pairs of points), in metres round `at`, already turned and sloped as it lies: a wire figure is `LineSegments` of `lines` at `at` |
 | `isle.loose.glint = true` | a band of light runs over each thing near the eye every few seconds, each in its own time, and a spark stands over it, seen through grass |
-| `isle.loose.bar((x, z, r) => bool)` | tell it of what you build: nothing lies and nothing comes back where one of these says something stands (fences it knows by itself). What lay there before stays until you have gone. Gives a call that takes it away again |
+| `isle.loose.bar((x, z, r) => bool)` | tell it of what you build: nothing lies and nothing comes back where one of these says something stands (fences and `isle.build`'s buildings it knows by itself). What lay there before stays until you have gone. Gives a call that takes it away again |
 | `isle.loose.show(on)`, `.near(...)`, `.setThick(table)`, `.thick` | in or out of sight; the same list alone; how thick they lie, changed as it runs |
 
 ```js
@@ -218,10 +218,16 @@ Feeding a plant eater until it trusts you. The rules, and every number of them, 
 | `isle.tame.letGo()` | the hand comes back |
 | `isle.tame.putDown({ x, z, berries, id })` | berries on the ground, for that one, or for whoever comes. Gives their id; `takeUp(id)` how many were left |
 | `isle.tame.trough({ x, z, heading })`, `fill(berries)` | a feeding trough there (one), and berries into it. `trough(null)` takes it away |
-| `isle.tame.foods()` | what lies about: `{ id, kind, x, z, berries, by }` |
-| `isle.tame.of(id)`, `list()` | an animal that has been fed, and all of them: `{ id, kind, name, trust, tame, doing, order, need, stuck, wants, food, water, health, fed, feedings, needs, x, z }`. `trust` is 0 to 1; `food`, `water` and `health` are whole numbers, 0 to 100, 100 the best |
+| `isle.tame.foods()` | what lies about: `{ id, kind, x, z, heading, berries, by }` |
+| `isle.tame.of(id)`, `list()` | an animal that has been fed, and all of them: `{ id, kind, name, called, model, kg, walk, top, turn, trust, tame, doing, order, need, stuck, wants, food, water, health, fed, feedings, needs, x, z }`. `trust` is 0 to 1; `food`, `water` and `health` are whole numbers, 0 to 100, 100 the best |
 | `isle.tame.order(id, what, { x, z, r, who })` | a tame one: `'follow'` (it goes with the person whose place in the `isle.people` list is `who`; without `who`, with whoever is nearest), `'stay'` (where it is now), `'home'` (it lives within `r` metres of x, z and comes to meet you there). `false`: it is not tame |
-| `isle.tame.on(fn)` | `fn({ what, id, ... })` on the frame it is seen: `'come'`, `'eat'` (its mouth goes to the food), `'ate'` (`berries`, `food`, `left`), `'trust'` (`trust`), `'tame'`, `'full'`, `'startled'`, `'no way'` (nowhere to stand by the food), `'lost'` (a tame one died: `cause`) |
+| `isle.tame.on(fn)` | `fn({ what, id, ... })` on the frame it is seen: `'come'`, `'eat'` (its mouth goes to the food), `'ate'` (`berries`, `food`, `left`), `'trust'` (`trust`), `'tame'`, `'full'`, `'startled'`, `'no way'` (nowhere to stand by the food), `'lost'` (one that had ever looked at food of yours died: `cause`; `tame` and `trust`: what it was to you. A tame one does not die, but for being taken away), `'hurt'` and `'well'` (a tame one badly hurt, that limps to you, and mended), `'back'` (found again as a saved run begins under another number: `was`) |
+| `isle.tame.wait(on)` | the hand is still held out with nothing in it (a question is being asked): it stands and waits, looking at you |
+| `isle.tame.nudge(id, at, secs)` | its nose goes to `at()` for so long: a tame one's own hello |
+| `isle.tame.note(id, data)` | what a page keeps with an animal that knows you, plain and small (the game: `name`, `saddle`, `load`), saved with it and found again with it. `note(id)`: that, or `{}` |
+| `isle.tame.ride(id, at, after)` | a tame one with a rider. `at()`, each frame, gives where the page has walked it, `{ x, z, h, v }`; its body is posed for that, and `after(body)` is called once it is, in the same frame, so that who sits on it can be set on it. `ride(0)`: down. `isle.tame.ridden` is who |
+| `isle.tame.own(id)` | yours at once with nothing fed: for a try page, or an address (`?tame=horned` in the game) |
+| `isle.tame.bring(id, x, z)` | one left far behind and out of sight, set down there if it can stand there |
 | `isle.tame.way(k)` | how long it takes: `'sitting'`, `'days'`, `'size'` |
 | `isle.tame.tell(k)`, `look(id)` | `'light'`: a small ring of light over the one you look at (`look(id)` each frame), filling as it trusts you. `'nothing'`: only what it does |
 

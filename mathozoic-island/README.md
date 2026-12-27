@@ -146,6 +146,9 @@ let go and the blows done stay done.
   first three landing places) has no sign
 - **What is still lying when the page is shut** is there as logs or stones by the stump when it is opened again: the island keeps the stump, not
   the trunk
+- **Your partner's lines** are recordings, by a short name (`sounds.js` `LINES`): `say('look out', { at })` plays one from their mouth, never over
+  another, and answers null when it cannot. They are fetched two at a time once you are out, danger's first. What goes on (rain, a wheel, a fire) is
+  kept with `keep(id, name, { at, k, values })` every frame and goes when nobody asks for it any more; a crank and a wheel take a `speed`
 - **Sounds** are the Sound Lab's, each on the frame its action shows (`sounds.js` `SOUNDS`, its table's own distances): the crack is cut as the
   tree lands, the ring's as the key is let go
 
@@ -170,6 +173,21 @@ has been pushed open (`main.js` `crafting`, one block), as the planning is. Ever
 - Its five sounds are asked for by name and passed over till the Sound Lab has them (`sounds.js`). Its dials are `loose` and `looseGlint` in `quality.js`
 
 `__game.craft` in the console: `start()`, `close()`, `K` (the lab's own handle), `danger()`.
+
+## Animals that trust you
+
+A plant eater is fed from your hand till it trusts you; then it is yours for good. The rules are the simulation's and the island's (`labs/dino/README.md`, "Taming"); every number of the game's own
+part is in `rules_tame.js`, most of them stand-ins. It is one of the systems (`systems.js`, `G.of.tame`); `S` below is `tame.js`'s own handle, given to the others.
+
+- `tame.js` feeding: the sign ("Offer berries"), the walk to where a hand can reach, the hand, the question for each handful (`labs/dino/feedsum.js`, by `gather.ask`; never the same kind twice
+  running), how many more handfuls, the moment it is yours, its name; "Come" and "Stay" at the one you stand by, with up to two more signs under it (keys F and G: `S.seconds`); the small sign over
+  each; one left far behind catches up while nobody sees (never into or out of a yard you are not in)
+- `tamepage.js` "Animals" in the pack's row of tabs: each as a wire figure of its own model, its numbers, what it is told (`S.acts`), a new name
+- `mount.js` the saddles and riding. `steps()` is where it goes, plain sums with tests: its own walk, 0.85 of its own top speed, never where it could not walk, stopped by trunks, walls and fences. You
+  sit on the saddle as its body is posed for that very picture
+- `beastpack.js` what it carries: the lab's crate board with its pack in it, and packs or logs on its back
+
+`?tame=horned,duckbill` in the address: the nearest grown one of each kind is yours from the start, beside you. `__game.systems.of.tame` in the console.
 
 ## What you carry: the calls
 
@@ -262,8 +280,30 @@ sills, posts or stones that reach down to the slope (`labs/dino/built.js` `isle.
 6. `b.data` is yours, plain and small: it is in the save (`S.saved()` when it changed). `b.to(x, y, z)` a place of its own in the world, `b.turn` quarter turns, `b.obj` the model.
 7. It makes things: rows in `RECIPES` with `at: 'mine'`, then `makes: 'mine', by: 'hand'` (you put the blows in) or `by: 'time'`, `spot: [x, y, z]` where the thing is made, and `use: (b) => S.page.open(b)`. The page, the question, the stores are done.
 8. Things over as light: `S.fly(S.spend(of, [b.x, b.z]), () => b.to(0, 1, 0), { done })`. What comes out: `S.give(id, n, [[x, y, z]], [b.x, b.z])`: up your beam, else a crate, else the ground.
-9. Power: `S.powered(b)`: has it what its `uses` asks for (the power board's say, `power.js`; without that system `?power=5` for trying). `makes` in the row counts by itself.
+9. Power: `S.powered(b)`: has it what its `uses` asks for (the power board's say, `power.js`; without that system `?power=5` for trying). `makes` in the row counts by itself (power.js: "Power", below).
 10. To look at it: `?at=out&quick&built=crank:4:21,crate:0:21:1` stands there from the start (right, out, quarter turns; `crank*` still light), `&give=wood:9`, `&math=0`. `S.all('crank')` are all that stand.
+
+## Power: what the base makes and uses
+`src/power.js` is one budget for the whole base (`powersum.js`: whole numbers, 1 = 100 watts) and `powerboard.js` the board it is switched at, at the console under the control room's window. No wires.
+- **Something that needs power** asks `G.of.power?.on(id)` each frame, or when it is about to do something. Its number is its row's `uses` in `rules_things.js` `BUILDINGS` (or `LAB`), never its own
+- **A building with `uses`** is on the board by itself from the moment it stands, by its own id: ask `G.of.power?.on(b.id)`. The lab's own go by their names: `on('lamps')`, `on('fabricator')`, `on('message')`, `on('home')`, `on('fence')`, `on('radio')`
+- **Something that is no building**: `G.of.power?.uses({ id, name, uses, look, at })`, and `uses(id, null)` when it is gone (`look`: the name of its figure in light; `at`: where its switch is heard)
+- **To light up or go dark on the very frame**: `G.of.power?.listen((id, on, why) => {})`; why: `switch`, `short` (too little: the last one switched on goes first, one at a time), `back`
+- **Another thing that makes power**: `G.of.power?.makes({ id, kind, name, makes, note })`, told again whenever that changes; `note` is what its row says while it makes nothing ("Dark: no sun")
+- **A few whole sections of one thing** (the electric fence): one `uses` a section, each its own id, and they drop out one after another by themselves
+- **Not joined yet, or the page is older**: the `?.` gives undefined, that is: no power. `left()`, `made()`, `used()`, `short(id)` are numbers; `want(id, true)` switches as the board does and is refused when it does not fit
+- **What makes it**: `crank.js` (wound by hand, `winding.js`), `wheels.js` (in a river: where it can stand is `riverspot.js`), `panels.js` (while the sun is up). The numbers of their own are `rules_power.js`
+- **For trying**: `?power=5` puts a battery of 5 on the board; `__game.systems.of.power` is all of it
+## The radio desk and the way home
+
+`home.js` is one system (a line in `systems.js`); every number is in `rules_home.js`, every word in `letters.js`, both stand-ins till the game's maker says.
+
+- `homeplain.js` what is worked out without a page: how far the story has come (`stepOf`), what the desk's page offers (`contentOf`), the herd, the tallest tree, the slides at home. `homesum.js` its questions.
+- `homepage.js` the page and the slides over the desk; `homelight.js` the crack, the flying words, the ball of light, what was sliced away drawn in light, the skin one walks through; `face.js` who speaks from home.
+- `homejobs.js` the five things home asks for, out on the island; `homegifts.js` what comes back and stands by the lab; `homeroom.js` home itself.
+- The lab runs small by `lab.crack(k)` (`labs/wormhole/lab.js`): its coils lit as far as `k`, never the flash. Home is the same lab, `lab.setAfter(false)`, and back again.
+- For other systems: `G.of.home.S` (its save: `name` is the lab's own name, once it has one), `G.of.home.power.made()`. It asks softly for `G.of.power` (`made`, `on('radio')`, `want('message')`).
+- To look at it: `?power=26` (what the base makes) with `?home=desk`, `sent` (a message sent yesterday), `job:2` (two answers sent), `free` (all five) or `open` (the way open).
 
 ## In the address
 

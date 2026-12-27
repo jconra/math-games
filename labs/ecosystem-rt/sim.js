@@ -75,7 +75,7 @@ export function makeSim(over, { land = null } = {}) {
     // the last few things worth telling (the page shows them as they happen)
     events: [], eventN: 0,
     // (what a page has told of people, the food they offer, and the animals they have fed: tame.js; null till it does)
-    folk: null,
+    folk: null, tameAt: 0,
     // every species there has been in this run: the ones it started with, and any that split off later
     lines: [],
     // what the charts draw: one sample every SAMPLE steps
@@ -131,6 +131,8 @@ export function makeSim(over, { land = null } = {}) {
   // (on to tick `end`: only the ticks on which an animal steps or the land has a turn are worked; the rest are skipped, which
   // changes nothing, so a run is the same whether it is stepped tick by tick or skipped through)
   sim.runTo = (end) => {
+    // (animals of a saved game that are to be set down at the hour it was saved at: the run gets there first, tame.js startFolk)
+    if (sim.tameAt > 0 && end >= sim.tameAt) { const at = sim.tameAt; sim.tameAt = 0; if (sim.tick < at) sim.runTo(at); startFolk(sim, sim.S.world.tame); }
     const ge = growEvery(), se = scentEvery(), ld = lifeDay(), he = 2 * TPD, sa = sampleEvery(), cv = Math.round(TPD / 10);
     const next = (t, p, off = 0) => { const r = ((t - off) % p + p) % p; return r === 0 ? t : t + p - r; };
     while (sim.tick < end) {
@@ -159,6 +161,6 @@ export function makeSim(over, { land = null } = {}) {
   sim.log.kinds = sim.lines.map((l) => l.k); sim.log.cols = logColumns(sim.log.kinds);
   yearly(sim);   // (year 0: where every species starts)
   // (the animals that trusted someone in a saved game, found again: tame.js; asked for by nobody else)
-  if (S.world.tame) startFolk(sim, S.world.tame);
+  if (S.world.tame) { if (S.world.tameAt > 0) sim.tameAt = S.world.tameAt; else startFolk(sim, S.world.tame); }
   return sim;
 }

@@ -23,9 +23,9 @@ import { makeDrawClock, makeTracks } from '../ecosystem-rt/drawclock.js?v=34';
 import { installAir, setAir, airOn, noLift } from './air.js?v=2';
 import { makeCloudSky } from './cloudSky.js?v=1';
 import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } from './daylight.js?v=1';
-import { groundSteps, groundAt, seabedAt } from './terrain.js?v=12';
-import { plantSteps, librarySteps, FORM, LAWN } from './plants.js?v=53';
-import { loadModels, Body, flatSteps, makeDots, standInGeometry } from './bodies.js?v=18';
+import { groundSteps, groundAt, seabedAt } from './terrain.js?v=13';
+import { plantSteps, librarySteps, FORM, LAWN } from './plants.js?v=54';
+import { loadModels, Body, flatSteps, makeDots, standInGeometry } from './bodies.js?v=19';
 import { makeCrowd } from './driver.js?v=7';
 import { turnStep, mostTurn, wrap } from './turn.js?v=9';
 import { makeLieLow } from './lielow.js?v=2';
@@ -34,22 +34,23 @@ import { makeNotice, eatsPlants } from './notice.js?v=2';
 import { pickTiers, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
 import { modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=4';
 import { makeSeaLook } from './sea.js?v=3';
-import { makeDinoSound, SEA_BREATH } from './sound.js?v=8';
-import { topSteps, topNow, topPlace, makeBreaches } from './breath.js?v=3';
+import { makeDinoSound, SEA_BREATH } from './sound.js?v=9';
+import { topSteps, topNow, topPlace, makeBreaches } from './breath.js?v=4';
 import { inClearing } from './clearing.js?v=2';
-import { drain, gently, nextFrame } from './steps.js?v=1';
-import { makeStore, numberOf, bushId, waterHere } from './gather.js?v=3';
+import { drain, gently, nextFrame } from './steps.js?v=2';
+import { makeStore, numberOf, bushId, waterHere } from './gather.js?v=4';
 import { makeSight } from './sight.js?v=1';
-import { makeFelled } from './felled.js?v=7';
-import { makeBerries } from './berries.js?v=7';
-import { boulderSteps } from './boulders.js?v=5';
+import { makeFelled } from './felled.js?v=8';
+import { makeBerries } from './berries.js?v=8';
+import { boulderSteps } from './boulders.js?v=6';
 import * as dials from './dials.js?v=5';
-import { makeFencing } from './fencing.js?v=4';
+import { makeFencing } from './fencing.js?v=5';
 import { makeBuilt } from './built.js?v=1';
+import { touches } from './footprint.js?v=1';
 import { makeTaming } from './taming.js?v=1';
 import { makeMouth } from './mouthto.js?v=1';
 import { makeTameWork } from './tamework.js?v=1';
-import { herdSteps, nearOf } from './firstsight.js?v=3';
+import { herdSteps, nearOf } from './firstsight.js?v=4';
 
 export { inClearing, levelFor, LANDING } from './clearing.js?v=2';
 export { airOn };   // (for a page's own pass that lays an off-screen picture on the screen: README)
@@ -93,7 +94,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
 
   // ---- the island ----
   say('land', 'Reading the island…');
-  const L = inClearing(await loadLand(LAND), clearing), Lying = loose ? await import('./lying.js?v=1') : null; if (gentle) await nextFrame();          // (Lying: slice 4, what lies loose on the ground; not asked for, not even loaded)
+  const L = inClearing(await loadLand(LAND), clearing), Lying = loose ? await import('./lying.js?v=2') : null; if (gentle) await nextFrame();          // (Lying: slice 4, what lies loose on the ground; not asked for, not even loaded)
   const ground = groundAt(L);
   // (the long pieces that cannot be cut any smaller come first, before this function gives the island back: the plant library painting its
   // leaves and bark, each kind grown once and its far picture taken)
@@ -160,7 +161,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const at = (b, o, t) => { const p = tracks.at(b, o, t); return [p[0] - L.world / 2, p[1] - L.world / 2]; };
   // (a run from its beginning: at the hour asked for, if one was; `s`: other settings, for another run)
   let herd = null;          // (where the run's herd is set down as it begins, if a page asked for a first sight: findHerd)
-  function run(s = S) { S = s; if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; if (herd) S.world.first = { kind: herd.kind, spots: herd.spots }; if (herd && asked.around !== false) S.world.near = nearOf({ ...clearing, heading: asked.heading }, asked.around); else delete S.world.near; { const up = [...(fencing.starts() || []), ...building.starts()]; if (up.length) S.world.fence = up; else delete S.world.fence; } { const T0 = taming.starts(); if (T0) S.world.tame = T0; else delete S.world.tame; } waiting = hour != null; until = waiting ? startTick : null; if (waiting && !engineHere) post({ type: 'to', tick: startTick }); post({ type: 'start', settings: S }); post({ type: 'speed', v: st.want }); post({ type: 'pause', on: waiting || wantPaused }); }
+  function run(s = S) { S = s; if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; if (herd) S.world.first = { kind: herd.kind, spots: herd.spots }; if (herd && asked.around !== false) S.world.near = nearOf({ ...clearing, heading: asked.heading }, asked.around); else delete S.world.near; { const up = [...(fencing.starts() || []), ...building.starts()]; if (up.length) S.world.fence = up; else delete S.world.fence; } { const T0 = taming.starts(); delete S.world.tameAt; if (T0) { S.world.tame = T0; if (hour != null && startTick > 0) S.world.tameAt = startTick; } else delete S.world.tame; } waiting = hour != null; until = waiting ? startTick : null; if (waiting && !engineHere) post({ type: 'to', tick: startTick }); post({ type: 'start', settings: S }); post({ type: 'speed', v: st.want }); post({ type: 'pause', on: waiting || wantPaused }); }
 
   // ---- the sound (sound.js): every land animal's call and warning, from where it is called, louder the nearer the camera ----
   const sound = makeDinoSound({ kinds: SPECIES.map((sp) => sp.id) });
@@ -232,13 +233,14 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const store = makeStore({ land: LAND, saved }); if (store.refused) onTrouble('The saved island was left out: it is from ' + store.refused); let clockTop = null;
   // (slice 3, a fence: fencing.js. Saved in the same lump, beside what is gathered; an island from before there were fences has none. Its drawing is asked for when the first is)
   const fencing = makeFencing({ L, saved: saved && !store.refused ? saved.fences : null, clearing, near: (x, z, r) => near(x, z, r), heightAt, waterDepthAt, post: (m) => post(m), onTrouble, bare: (strips, atOnce) => plants.keepOff(strips, atOnce), draw: async () => {
-    const { makeFencework } = await import('./fencework.js?v=4'); while (!plants) await nextFrame(); const B = dials.BUILT, w = makeFencework({ L, land, group, flora: plants.flora, fine: B.fenceFine.step, full: B.fenceFull.value, ground: D.ground.value, tier: D.soil.value });
+    const { makeFencework } = await import('./fencework.js?v=5'); while (!plants) await nextFrame(); const B = dials.BUILT, w = makeFencework({ L, land, group, flora: plants.flora, fine: B.fenceFine.step, full: B.fenceFull.value, ground: D.ground.value, tier: D.soil.value });
     if (isle.ready) await Promise.all(w.sample().map((m) => renderer.compileAsync(m, camera, scene))); return w; } });
   // (what is built at the base: built.js, isle.build. Solid as the fence's pieces are and told to the simulation with them; in the same lump; its look is the page's own)
   const building = makeBuilt({ L, saved: saved && !store.refused ? saved.built : null, clearing, near: (x, z, r) => near(x, z, r), heightAt, waterDepthAt, post: (m) => post(m), plants: () => plants });
   // (slice 5, a plant eater fed until it trusts you: taming.js. In the same lump; an island from before it has none)
   const taming = makeTaming({ L, SPECIES, nameOf: (a) => (a.form ? formName(a.form) : a.sp.name), saved: saved && !store.refused ? saved.tame : null, heightAt, post: (m) => post(m), bodyOf: (id) => bodies.get(id) || null, mouth: makeMouth(stance), work: makeTameWork({ group, heightAt, say: onTrouble }) });
   const lying = Lying ? Lying.makeLying({ L, land, group, renderer, store, heightAt, options: loose === true ? {} : loose, fences: (x, z, r) => fencing.near(x, z, r), onTrouble }) : null;
+  if (lying) lying.api.bar((x, z, r) => building.api.list().some((b) => touches(b, { x, z, r, heading: 0, half: 0 })));          // (nor does a stick come back inside a building)
   // (the run's way to the hour asked for is not time spent here: the first moment it is there is where the counting begins)
   function islandDays(t) { if (hour != null && t < startTick) clockTop = null; else if (clockTop === null || waiting || until !== null || t < clockTop - TPD) clockTop = t; else if (t > clockTop) { store.tick((t - clockTop) / TPD); clockTop = t; } }
   const readyPlants = (p) => { p.setOn(VIEW.plants); p.setGrass(VIEW.grass); plants = p; felled = makeFelled({ L, plants, group, renderer, store, heightAt, onTrouble }); felled.held = fencing.covers; fencing.clears(true); felled.wants(); berries = gather ? makeBerries({ plants, store, G: felled.G }) : { pick: () => null, update() {}, *ahead() {} }; if (lying) lying.plants(p.planted); if (building.any) building.clear(); };
