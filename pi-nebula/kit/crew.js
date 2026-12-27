@@ -610,6 +610,10 @@ export function retargetClips(clips, rig, rest = {}) {
 // sides on the men's outfits), and the hands further forward (more arms out, not less).
 // (ARM THICKNESS's limits: thinnest, thickest)
 export const ARMS_LIMITS = [0.7, 1.1];
+// AT EASE (2026-12-27; the game's maker, 12-24, of a figure standing: "the idle stance is kind of weird, like the arms are out unnaturally wide"): an outfit's own `calm` (crew.json) laid over
+// this one. The four researchers have one: the elbow bent some 20 degrees, and `hand`, degrees: the thumb's root, by which the hands are turned here, lies some 45 degrees round toward the
+// palm from the hand's edge, so "thumbs forward" by it left every palm half turned to the front; `hand` turns it back, the palm to the leg. (Everyone else as before: their arms' angles
+// were measured with the hands as they are)
 export const CALM = { clip: 'Stand_Listen', upper: [3, 3], lower: [2, 10], shift: 0.3, stand: 'rest', palm: 0.5, fingers: 'Sit_Listen' };
 const CALM_BODY = /^(Body|Hips|Abdomen|Torso|Chest|UpperLeg[LR]|LowerLeg[LR]|Foot[LR])$/;
 const CALM_IDLE = /^(Shoulder[LR]|(Thumb|Index|Middle|Ring|Pinky)\d[LR])$/;
@@ -860,7 +864,7 @@ function calmStand(clips, scene, C = CALM, moves = null, rig = null) {
         holder.updateMatrixWorld(true);
         const f = W('Wrist' + s).sub(W('LowerArm' + s)).normalize(), tp = W('Thumb1' + s).sub(W('Wrist' + s));
         tp.addScaledVector(f, -tp.dot(f)).normalize();
-        const want = FWD.clone().addScaledVector(f, -FWD.dot(f)).normalize(), phi = Math.atan2(f.dot(tp.clone().cross(want)), tp.dot(want));
+        const want = FWD.clone().addScaledVector(f, -FWD.dot(f)).normalize(), phi = Math.atan2(f.dot(tp.clone().cross(want)), tp.dot(want)) + side[s] * THREE.MathUtils.degToRad(C.hand || 0);
         const fw = Q().setFromAxisAngle(f, phi).multiply(la.getWorldQuaternion(Q()));
         const u = W('LowerArm' + s).sub(W('UpperArm' + s)).normalize();
         ua.quaternion.copy(ua.parent.getWorldQuaternion(Q()).invert().multiply(Q().setFromAxisAngle(u, phi * C.palm).multiply(ua.getWorldQuaternion(Q())))); ua.updateMatrixWorld(true);
