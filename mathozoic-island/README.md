@@ -482,7 +482,7 @@ P (or the pack's Plan) asks every part to step aside before the view rises: `asi
 given back; it gives `true` if there was something open, which then has 0.3 s to fold. After it the part's `busy` has to be over: the view never rises under a page or a question, and what cannot be let go is waited for, 4 s at most, then
 P is forgotten. `holds` is `true` while there must be no view from above at all (at home, on the way through, waking up). In the saddle the view rises at once (`lifted`): the animal stands still with the island.
 
-A saved game's picture opens once `systems.stands` (`main.js` `standing`, 2.5 s at most): all parts are there, and none says `stands: false`. A part whose things take a while to be made gives that getter (`stations.js` does: what you built within 90 m).
+A saved game's picture opens once what you built within 90 m stands there (`main.js` `standing`, `stations.js` `stands`; 1.5 s at most). It does not wait for the other parts: they come in the second after it.
 
 ### Adding a building
 
