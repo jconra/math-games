@@ -3,6 +3,7 @@
 // the page would hold two engines); nothing is wired here. The levels and distances are the Sound Lab's own table for the game.
 //   const S = makeSounds({ you: 'man' })      wakes at the first touch or key (a browser plays nothing before one)
 //   S.play(name, { at, ... })                 a patch by its short name (SOUNDS), from a place in the world, or all round (no `at`)
+//   S.keep(id, name, { at, k })               a sound that goes on (rain, a fire, a wheel turning): asked for EVERY FRAME while it does, by an id of its own; not asked for any more, it fades away
 //   S.stop(voice)                             what play() gave back, cut short (a gate turned round in the middle of its swing)
 //   S.charge(on)                              the machine charging: started, or cut off
 //   S.air(open, elevation)                    the island's own air: how much of it comes in (0 to 1), and how high the sun is (degrees)
@@ -16,6 +17,8 @@ const spoken = { g: 1, near: 4, far: 40, off: 1, echo: 0.35, later: true, voice:
 // what is done by hand (heard where it is done, with a step's own echo) and what is thrown in light (all round, no echo): the levels are in the patches, so g is 1.
 // tone: a knob turned afresh every play, or two swings in twelve are the same sound; size: handed by who plays it (heardTree, heardStone)
 const hand = (near, far) => ({ g: 1, near, far, off: 1, echo: FOOT.echo, tone: true, later: true }), light = { g: 1, echo: 0, later: true };
+// going: what goes on where it stands, all: what is all round (weather)
+const going = (near, far) => ({ g: 1, near, far, off: 1.2, echo: 0.2, later: true, goes: true }), all = { g: 1, echo: 0, later: true };
 export const SOUNDS = {
   // what is said in the opening (meeting.js, opening.js): the head researcher and the scientist at the table, the head researcher over the control room's speaker, and your partner
   'everyone ready': { patch: 'DINO — LEAD IS EVERYONE READY', ...spoken }, capacitors: { patch: 'DINO — SCIENTIST CAPACITORS', ...spoken }, cooling: { patch: 'DINO — SCIENTIST COOLING', ...spoken }, 'were ready': { patch: (w) => `DINO — ${w} WERE READY`, ...spoken },
@@ -34,6 +37,21 @@ export const SOUNDS = {
   'post set': { patch: 'DINO — POST SET', ...hand(4, 90) }, 'rail laid': { patch: 'DINO — RAIL LAID', ...hand(4, 70) }, 'piece down': { patch: 'DINO — PIECE DOWN', ...hand(20, 160) }, 'gate opens': { patch: 'DINO — GATE OPENS', ...hand(4, 60) }, 'gate shuts': { patch: 'DINO — GATE SHUTS', ...hand(4, 60) },
   // picking up and making (loose.js, craft.js): what is done down on the ground is heard close by only
   taken: { patch: 'DINO — PICKED UP', ...hand(2, 15) }, 'part laid': { patch: 'DINO — PART LAID DOWN', ...hand(2, 15) }, 'stone set': { patch: 'DINO — STONE SET', ...hand(3, 40) }, 'vine wound': { patch: 'DINO — VINE WOUND', ...hand(2, 15) }, made: { patch: 'DINO — THING MADE', ...light },
+  // digging, and what is made and built (ore.js, stations.js): blows and knocks where they fall; what goes on (`keep`) is a fire, a machine
+  dig: { patch: 'DINO — PICK IN ROCK', ...hand(5, 120) }, 'ore loose': { patch: 'DINO — ORE COMES LOOSE', ...hand(4, 60) }, 'stone laid': { patch: 'DINO — STONE LAID', ...hand(4, 70) }, 'log set': { patch: 'DINO — LOG SET', ...hand(4, 90) }, 'thing rises': { patch: 'DINO — BUILDING RISES', ...hand(5, 60) },
+  'bench knock': { patch: 'DINO — BENCH KNOCK', ...hand(4, 60) }, saw: { patch: 'DINO — SAW STROKE', ...hand(4, 60) }, 'crate opens': { patch: 'DINO — CRATE OPENS', ...hand(2, 20) }, 'crate shuts': { patch: 'DINO — CRATE SHUTS', ...hand(2, 20) },
+  'smelter burns': { patch: 'DINO — SMELTER BURNS', ...going(3, 45) }, 'bar done': { patch: 'DINO — BAR DONE', ...hand(3, 40) }, prints: { patch: 'DINO — FABRICATOR PRINTS', ...going(2, 25) }, printed: { patch: 'DINO — THING PRINTED', ...hand(2, 25) },
+  // power (power.js): the crank and the wheel where they turn, the lab coming back
+  crank: { patch: 'DINO — CRANK TURNS', ...going(2, 30) }, 'wheel turns': { patch: 'DINO — WATER WHEEL', ...going(5, 80) }, 'power on': { patch: 'DINO — POWER COMES ON', g: 1, echo: 0.3, later: true }, 'power off': { patch: 'DINO — POWER GOES OFF', g: 1, echo: 0.3, later: true }, switch: { patch: 'DINO — SWITCH', ...hand(2, 15) }, 'lab hums': { patch: 'DINO — LAB HUMS', ...going(3, 18) },
+  // the weather (weather.js): all round; the rain on the roof is what is heard of it inside
+  rain: { patch: 'DINO — RAIN', ...all }, 'rain on roof': { patch: 'DINO — RAIN ON THE ROOF', ...all }, 'storm wind': { patch: 'DINO — STORM WIND', ...all }, 'thunder near': { patch: 'DINO — THUNDER NEAR', ...all }, 'thunder far': { patch: 'DINO — THUNDER FAR', ...all, tone: true },
+  // the nights and what keeps them off (danger.js, defences.js)
+  alarm: { patch: 'DINO — ALARM', ...going(12, 260) }, floodlight: { patch: 'DINO — FLOODLIGHT ON', ...hand(4, 60) }, 'fence hums': { patch: 'DINO — FENCE HUMS', ...going(1.5, 12) }, 'fence sparks': { patch: 'DINO — FENCE SPARKS', ...hand(6, 140) }, 'big step': { patch: 'DINO — BIG STEP', ...hand(12, 220) }, 'heavy step': { patch: 'DINO — HEAVY STEP', ...hand(5, 70) },
+  'claws on wood': { patch: 'DINO — CLAWS ON WOOD', ...hand(5, 110) }, 'wood gives': { patch: 'DINO — WOOD GIVES', ...hand(6, 160) }, 'knocked down': { patch: 'DINO — KNOCKED DOWN', ...hand(3, 30) }, waking: { patch: 'DINO — WAKING', g: 1, echo: 0, later: true },
+  spear: { patch: 'DINO — SPEAR THRUST', ...hand(3, 40) }, bow: { patch: 'DINO — BOW SHOT', ...hand(3, 50) }, 'arrow lands': { patch: 'DINO — ARROW LANDS', ...hand(4, 60) }, rifle: { patch: 'DINO — RIFLE SHOT', ...hand(14, 500) }, gauss: { patch: 'DINO — GAUSS SHOT', ...hand(12, 400) }, ballista: { patch: 'DINO — BALLISTA SHOT', ...hand(8, 220) }, sonic: { patch: 'DINO — SONIC PUSH', ...hand(12, 260) },
+  // your animals, the nests, the message home
+  'saddle on': { patch: 'DINO — SADDLE ON', ...hand(2, 20) }, chews: { patch: 'DINO — BIG CHEW', ...hand(3, 30) }, 'egg taken': { patch: 'DINO — EGG TAKEN', ...hand(2, 15) }, 'egg cracks': { patch: 'DINO — EGG CRACKS', ...hand(2, 20) }, baby: { patch: 'DINO — BABY PEEPS', ...hand(3, 40) },
+  radio: { patch: 'DINO — RADIO STATIC', ...going(2, 14) }, 'message sent': { patch: 'DINO — MESSAGE SENT', ...hand(3, 25) }, 'place found': { patch: 'DINO — PLACE FOUND', ...light },
   day: { patch: 'DINO — AIR DAY', g: 1, echo: 0 }, night: { patch: 'DINO — AIR NIGHT', g: 1, echo: 0 },
 };
 // how big a thing sounds, 0 to 1: a tree by its height (a thin palm 0, 16 m a half, 30 m and over 1), a boulder by its width (a metre 0.1, five 0.6)
@@ -81,10 +99,11 @@ export function makeSounds({ you = 'man', log = false } = {}) {
     const v = { S, at, k, g, p, e, held }; place(v, true); live.add(v);
     v.h = E.playPatch(ctx, null, g, e, P, () => { live.delete(v); setTimeout(() => { for (const n of [g, p, e]) if (n) try { n.disconnect(); } catch (_) { /* gone */ } }, 1800); }, {}); return v;
   }
-  let charging = null; const air = { day: null, night: null };
+  let charging = null; const air = { day: null, night: null }, kept = new Map();
   const S = {
     get heard() { return ready && !!ctx && ctx.state === 'running'; }, get partner() { return partner; },
     play: (name, o = {}) => start(SOUNDS[name], nameOf(SOUNDS[name]), o),
+    keep(id, name, { at = null, k = 1, values = null } = {}) { let q = kept.get(id); if (!q) kept.set(id, (q = { v: null })); q.t = performance.now(); if (!q.v && k > 0.001 && S.heard) q.v = start(SOUNDS[name], nameOf(SOUNDS[name]), { at, k, values, held: true }); if (q.v) { q.v.k = k; if (at) q.v.at = at; } return q.v; },
     // (a sound cut short by whoever played it, v: what play() gave back: gone in `fade` seconds, and no longer placed or counted)
     stop(v, fade = 0.06) { if (!v || !live.has(v)) return; v.h?.stop?.(fade); live.delete(v); setTimeout(() => { for (const n of [v.g, v.p, v.e]) if (n) try { n.disconnect(); } catch (_) { /* gone */ } }, 1800); },
     // (a line spoken, by its short name: how long it is, null while this page's copy has not got it; and are these all here to be played this moment)
@@ -94,7 +113,7 @@ export function makeSounds({ you = 'man', log = false } = {}) {
     charge(on) { if (on) { if (!charging) charging = start(SOUNDS.charge, nameOf(SOUNDS.charge)) || { h: null }; } else if (charging) { charging.h?.stop?.(on === false ? 0.25 : 0.005); charging = null; } },
     cut() { if (charging) { charging.h?.stop?.(0.005); charging = null; } },
     air(open, e) { if (!S.heard) return; const want = airOf(e); for (const k of ['day', 'night']) { const g = want[k] * open; if (g > 0.001 && !air[k]) air[k] = start(SOUNDS[k], nameOf(SOUNDS[k]), { k: 0, held: true }); const v = air[k]; if (!v) continue; v.k = g; if (g <= 0.001) { v.h?.stop?.(0.4); air[k] = null; } } },
-    update(camera) { const m = camera.matrixWorld.elements; Object.assign(ears, { x: m[12], y: m[13], z: m[14], rx: m[0], ry: m[1], rz: m[2] }); if (S.heard) for (const v of live) place(v, false); },
+    update(camera) { const m = camera.matrixWorld.elements; Object.assign(ears, { x: m[12], y: m[13], z: m[14], rx: m[0], ry: m[1], rz: m[2] }); for (const [id, q] of kept) if (performance.now() - q.t > 350) { kept.delete(id); S.stop(q.v, 0.5); } if (S.heard) for (const v of live) place(v, false); },
     step: (surface, { at, k, values }) => start(FOOT, UNDERFOOT[surface] || UNDERFOOT.dirt, { at, k, values }),
     state: () => ({ heard: S.heard, ctx: ctx && ctx.state, live: live.size, said: said.slice(), air: { day: air.day && air.day.gain, night: air.night && air.night.gain } }),
   };
