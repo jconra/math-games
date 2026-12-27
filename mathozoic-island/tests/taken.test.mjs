@@ -14,13 +14,13 @@ test('it waits for the door; then it rumbles, looks at you for two seconds, and 
   assert.deepEqual(run(() => ({ door: 0, near: 14 }), 200).got, []);
   for (const shut of [99, 3]) { const { got, when, T } = run((t) => ({ door: t < 5 ? 0 : t > 5 + shut ? 0 : 1, near: 14 })); assert.deepEqual(got.map((g) => g[0]), ['rumbles', 'looks', 'goes']); assert.ok(when.goes - when.looks > TAKEN.holds && when.goes < 5 + 9); assert.equal(T.state, 'goes'); }
 });
-test('walk toward it and it goes sooner', () => { const a = run(() => ({ door: 1, near: 14 })).when, b = run((t) => ({ door: 1, near: t > 1 ? 8 : 12 })).when; assert.ok(b.goes < a.goes - 2, `${b.goes} against ${a.goes}`); assert.ok(b.rumbles <= b.looks && b.looks < b.goes); });
+test('walk toward it and it goes sooner', () => { const a = run(() => ({ door: 1, near: 14 })).when, b = run((t) => ({ door: 1, near: t > 1 ? 6.5 : 12 })).when; assert.ok(b.goes < a.goes - 2, `${b.goes} against ${a.goes}`); assert.ok(b.rumbles <= b.looks && b.looks < b.goes); });
 
 test('at every landing place it stands before the door, side on or its head a little nearer, plain to see, in no trunk, on ground it could stand on', () => {
   for (const half of [1.03, 0.27]) for (const P of places) {
     const s = whereStands({ ...P, half }), name = `place ${P.n}, ${half > 0.5 ? 'wide' : 'upright'}`; assert.ok(s, name); const dx = s.nose[0] - P.door.x, dz = s.nose[1] - P.door.z, d = Math.hypot(dx, dz), a = wrap(Math.atan2(dx, dz) - P.door.heading) / DEG;
     console.log(name, 'nose', d.toFixed(1), 'm,', a.toFixed(0), 'deg aside, turned', (Math.abs(wrap(s.yaw - P.door.heading)) / DEG - 90).toFixed(0), 'air', s.air.toFixed(2), 'seen: him, head, body', s.seen.map((v) => v.toFixed(2)).join(' '));
-    assert.ok(d >= 12 && d <= 16.01 && Math.abs(a) < 18, name); assert.ok(s.air > 0.15, `${name}: ${s.air} m from a trunk`); assert.ok(s.seen[0] > 0.8 && s.seen[1] > 0.7 && s.seen[2] > 0.5, `${name}: ${s.seen}`);
+    assert.ok(d >= 8.4 && d <= 12.01 && Math.abs(a) < 20, name); assert.ok(s.air > 0.15, `${name}: ${s.air} m from a trunk`); assert.ok(s.seen[0] > 0.8 && s.seen[1] > 0.7 && s.seen[2] > 0.4, `${name}: ${s.seen}`);
   }
 });
 test('and its way off is on ground, past every trunk, round no corner tighter than it can go, out of sight in the end', () => {

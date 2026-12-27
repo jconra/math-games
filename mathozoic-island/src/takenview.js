@@ -3,6 +3,7 @@
 //      door: { x, y, z, heading }: the middle of the doorway, its floor, the way out of it; day(): how light it is out, 0..1; say(line): your partner says one of theirs; dress(c): the room's light put on a person as on the others
 //   K.frames(dt, look, move)      before the view moves: through your own eyes as the door opens, for the doorway would hide it from behind you, and round to it; yours from your first look round, and from behind you again a few steps on
 //   K.step(dt, { door, you, eye })      once a frame, after the view has moved (it shakes the picture a little as its feet come down)      K.done: it is over, and everything of it let go
+//   K.quiet: nothing of ours in the picture yet (the small map, the signs): till it has gone into the trees
 // It is the page's own, not the simulation's: nothing on the island can get at it, nor it at anybody. It is let go only far off, or out of sight behind the trees.
 // HOW HE HANGS. The cloth is drawn up to between its teeth from the back of his collar: the coat's own corners there, each by how near it is, moved in the coat's own rest (so his shadow and the light on it
 // are right), and put back by nobody: the coat is this one's alone. Where the teeth are is asked each time of the head and the jaw as they are drawn (biteOf below: the front of its
@@ -30,13 +31,14 @@ export async function makeTakenView({ THREE, isle, lib, sounds, camera, view, do
   const other = drops ? await import('./takendrop.js?v=1') : null, lets = other && other.dropAt({ planted, way, along, nose: 5.9 }); let own = null;          // (the other way it could end, for looking at)
   // ── it ──
   const M = isle.models.get(TAKEN.model), walks = isle.clipsOf(TAKEN.model).Walk[1], runs = isle.clipsOf(TAKEN.model).Run[1], big = 12.3 / M.len, B = new Body(M, big), stance = makeStance({ L, ground, bed: ground }), mouth = makeMouth(stance), skull = B.o.getObjectByName('head'), tread = makeTread(); group.add(B.o); let bite = null;
+  const high = Math.max(3, Math.min(TAKEN.high, door.y + TAKEN.under - ground(at.nose[0], at.nose[1])));
   const X = { x: at.x, z: at.z, yaw: at.yaw, s: 0, v: 0, t: 0, turn: 0, low: 1 }, clip = { idle: 0.7, go: 0 };
   // ── him ──
   const c = await makeCrew(lib, recipeOf(TAKEN.who)), moves = addMoves(c); dress(c); const shade = makeShade(c); c.play('Stand_Listen', { fade: 0 }); c.setExpression('surprised'); c.root.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); group.add(c.root); c.update(0); c.root.updateMatrixWorld(true);
   const coat = coatOf(THREE, c), swing = makeSwing(), sum = { t: 0 };
   moves.bed = { hips: V(0, 1, 0), feet: [V(), V()], pole: V(), ahead: V(), legs: 1, flat: 0, point: 0.35, hands: [V(), V()], elbows: [V(), V()], fingers: [V(), V()], palms: [V(), V()], arms: 1 };
   const T = makeTaken(), Q = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), a = V(), b = V(), tip = V(), teeth = V(), face = V(), hang = V(), left = V(), up = V(), ahead = V(), hips = V(0, 1, 0), DOWN = V(0, -1, 0); let eyeAt = null, amp = 0, since = 9, wet = 0, unsaid = -1, hidden = 0;
-  const K = { group, B, c, at, way, T, X, swing, coat, frames, open: 0, done: false, tip, teeth, get shake() { return amp * Math.exp(-since * 7) * SHAKE.much; }, step, dispose };
+  const K = { group, B, c, at, way, T, X, swing, coat, frames, open: 0, done: false, quiet: true, tip, teeth, get shake() { return amp * Math.exp(-since * 7) * SHAKE.much; }, step, dispose };
   isle.group.add(group); pose(0, null); pose(0.02, null);
   // (the animals about it have seen it long before you do: they run now, while the power is out, and the door opens on an empty clearing, with their heads up further off)
   const scared = new Set(), scare = (from, r) => { for (const q of isle.near(from.x, from.z, r).animals) if (!q.young && !scared.has(q.id) && scared.size < 40) { scared.add(q.id); isle.scareOff(q.id, { x: from.x, z: from.z }, '', TAKEN.herd.secs); } }; let soon = 0.4;
@@ -46,8 +48,8 @@ export async function makeTakenView({ THREE, isle, lib, sounds, camera, view, do
     const wn = M.clips.Walk.duration, rn = M.clips.Run.duration, idle = { clip: 'Idle', t: clip.idle % M.clips.Idle.duration, w: 1 - go }, u = clip.go / (wn + (rn - wn) * run) % 1, w = { clip: 'Walk', t: u * wn, w: go * (1 - run) }, r = { clip: 'Run', t: u * rn, w: go * run };
     const p = go < 0.001 ? { a: idle } : run < 0.001 ? { a: w, b: idle } : { a: r, b: w, c: idle }; if (go > 0.999 && p.b === idle) delete p.b;
     B.o.position.set(X.x, L.heightAt(X.x, X.z), X.z); B.o.rotation.set(0, X.yaw, 0); B.pose(p); if (!bite) { B.o.updateMatrixWorld(true); bite = biteOf(THREE, B); } stance.hold(B, { id: 7, x: X.x, y: L.heightAt(X.x, X.z), z: X.z, v: X.v }, X.yaw, p, X.t, look);
-    // (he is held lower till it goes, his feet not far off the ground: its neck let down, from wherever the clip has it)
-    B.o.updateMatrixWorld(true); if (X.low > 0.002) { const m = mouth.at(B); bite.at(tip, teeth, face); mouth.to(B, { x: m[0], y: m[1] - Math.max(0, tip.y - ground(tip.x, tip.z) - TAKEN.high) * ease(X.low), z: m[2] }, 1); B.o.updateMatrixWorld(true); } bite.at(tip, teeth, face);
+    // (held up till it goes, air under his shoes: its neck bent to it, from wherever the clip has it)
+    B.o.updateMatrixWorld(true); if (X.low > 0.002) { const m = mouth.at(B); bite.at(tip, teeth, face); mouth.to(B, { x: m[0], y: m[1] - (tip.y - ground(tip.x, tip.z) - high) * ease(X.low), z: m[2] }, 1); B.o.updateMatrixWorld(true); } bite.at(tip, teeth, face);
   }
   function pose(dt, look) {
     bodyAt(dt, look); sum.t += dt; const hard = hardAt(sum.t), yaw = Math.atan2(face.x, face.z); left.set(face.z, 0, -face.x).normalize(); teeth.addScaledVector(face, -BITE.in); hang.copy(tip).addScaledVector(face, BITE.out);
@@ -76,6 +78,7 @@ export async function makeTakenView({ THREE, isle, lib, sounds, camera, view, do
     // (your partner, when it has its back to you. The line may still be on its way here: asked for till it comes, a few seconds)
     if (unsaid >= 0) { unsaid += dt; if (unsaid > 1.6 && (say('what was that') || unsaid > 8)) unsaid = -1; }
     // over: far off, or behind the trees a while, all of it, from where you look
+    if (K.quiet && T.state === 'goes' && ((T.t > 3 && !seen()) || T.t > TAKEN.quiet)) K.quiet = false;
     if (T.state === 'goes') { const d = Math.hypot(camera.position.x - X.x, camera.position.z - X.z); hidden = d > TAKEN.hid && !seen() ? hidden + dt : 0; if (d > TAKEN.far || hidden > 1.5 || X.s > (way.length - 1) * 1.5 + 60) dispose(); }
   }
   // the view, as the door goes open on it: from behind you the door's own frame and your back would hide it, so it is seen through your eyes, turned a little to it; and from behind you again as you walk, or as it goes
@@ -84,13 +87,14 @@ export async function makeTakenView({ THREE, isle, lib, sounds, camera, view, do
     if (G.over || K.done) return; if (!G.begun) { if (X.t < wait || !(K.open > 0.02)) return; G.begun = { x: me.x, z: me.z }; if (!view.own) { G.mine = true; view.turnTo(true); } }
     if (G.mine && !view.own) { G.mine = false; G.looked = 1e9; }          // (you have changed it yourself)
     if (Math.hypot(me.x - G.begun.x, me.z - G.begun.z) > TAKEN.view.steps || (T.state === 'goes' && T.t > TAKEN.view.after)) { G.over = true; if (G.mine) view.turnTo(false); return; }
-    G.looked += Math.abs(look.dx) + Math.abs(look.dy); if (G.looked > TAKEN.view.looks) return; const q = 1 - Math.exp(-dt * 2.6), w = Math.atan2((tip.x * 2 + X.x) / 3 - me.x, (tip.z * 2 + X.z) / 3 - me.z) - view.yaw; view.yaw += Math.atan2(Math.sin(w), Math.cos(w)) * q; if (view.own) view.pitch += (TAKEN.view.pitch - view.pitch) * q;
+    const part = camera.aspect > 1 ? 0.3 : 0.12;          // (how far from what is in its mouth to the middle of it: an upright picture has room for its head and him)
+    G.looked += Math.abs(look.dx) + Math.abs(look.dy); if (G.looked > TAKEN.view.looks) return; const q = 1 - Math.exp(-dt * 2.6), w = Math.atan2(tip.x + (X.x - tip.x) * part - me.x, tip.z + (X.z - tip.z) * part - me.z) - view.yaw; view.yaw += Math.atan2(Math.sin(w), Math.cos(w)) * q; if (view.own) view.pitch += (TAKEN.view.pitch - view.pitch) * q;
   }
   // (is any of it in the picture, past the ground and the trunks: a few points of it, asked five times a second)
   let asked = 0, was = true; const P = new THREE.Frustum(), m4 = new THREE.Matrix4();
   function seen() { if (X.t - asked < 0.2) return was; asked = X.t; P.setFromProjectionMatrix(m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); return (was = [[0.45, 3.5], [0.2, 3], [0, 3.4], [-0.2, 2.6], [-0.42, 2.6], [0.47, 2.2]].some(([l, h]) => { a.set(X.x + Math.sin(X.yaw) * 12.3 * l, B.o.position.y + h, X.z + Math.cos(X.yaw) * 12.3 * l); return P.containsPoint(a) && clear(camera.position, a); })); }
   function clear(p, q) { const d = p.distanceTo(q); for (let s = 3; s < d - 1; s += 3) { const f = s / d, x = p.x + (q.x - p.x) * f, z = p.z + (q.z - p.z) * f; if (ground(x, z) > p.y + (q.y - p.y) * f) return false; } const r = d / 2 + 1; return !isle.plants.trunksNear((p.x + q.x) / 2, (p.z + q.z) / 2, r).some((t) => { const u = ((t.x - p.x) * (q.x - p.x) + (t.z - p.z) * (q.z - p.z)) / (d * d); return u > 0.05 && u < 0.97 && Math.hypot(p.x + (q.x - p.x) * u - t.x, p.z + (q.z - p.z) * u - t.z) < t.r; }); }
-  function dispose() { if (K.done) return; K.done = true; if (G.mine && !G.over) view.turnTo(false); if (wet) isle.weather?.shiver?.(0); group.removeFromParent(); B.dispose(); coat.dispose(); c.dispose?.(); }
+  function dispose() { if (K.done) return; K.done = true; K.quiet = false; if (G.mine && !G.over) view.turnTo(false); if (wet) isle.weather?.shiver?.(0); group.removeFromParent(); B.dispose(); coat.dispose(); c.dispose?.(); }
   return K;
 }
 
