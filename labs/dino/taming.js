@@ -69,7 +69,7 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
     own(id) { wake(); send({ own: id }); },
     ride(id, at = null, after = null) { if (rider && rider.id !== id) send({ ride: { id: rider.id, off: true } }); rider = id && mine(id)?.tame ? { id, at, after } : null; sinceRide = 9; return !!rider; }, get ridden() { return rider ? rider.id : 0; },
     // (nests, eggs, babies)
-    lead(id, at = null) { if (at && mine(id)?.tame) { if (!leads.has(id)) send({ eggs: { led: { id, on: true } } }); leads.set(id, at); return true; } if (leads.delete(id)) { send({ ride: { id, off: true } }); send({ eggs: { led: { id, on: false } } }); } return false; }, led: (id) => leads.has(id), small(id, k) { if (k >= 1) young.delete(id); else young.set(id, k); },
+    lead(id, at = null, { graze } = {}) { if (at && mine(id)?.tame) { if (!leads.has(id) || graze !== undefined) send({ eggs: { led: { id, on: true, graze: graze || 0 } } }); leads.set(id, at); return true; } if (leads.delete(id)) { send({ ride: { id, off: true } }); send({ eggs: { led: { id, on: false } } }); } return false; }, led: (id) => leads.has(id), small(id, k) { if (k >= 1) young.delete(id); else young.set(id, k); },
     bring(id, x, z) { const m = mine(id); if (!m || !m.tame || (rider && rider.id === id)) return false; send({ bring: { id, x: x + half, y: z + half } }); return true; },
     get held() { return hand ? { id: hand.id, berries: hand.n, ...(hand.soon && hand.soon() ? { soon: true } : {}) } : null; },
     putDown({ x, z, berries = TAME.mouthful, id = 0, good = 'berries' }) { wake(); const f = { id: 'h' + nextId++, kind: 'heap', good, x, z, n: berries, first: berries, forId: id, out: id ? outFor(id, DRAW.heap, { x, z }) : 0 }; foods.set(f.id, f); send({ food: foodSent(f) }); return f.id; },
@@ -139,6 +139,7 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
     if (k.face && k.in > 0) { const m = mouth.at(B), f = k.face, dx = a.x - f.x, dz = a.z - f.z, d = Math.hypot(dx, dz) || 1, off = m ? ((m[0] - f.x) * dx + (m[2] - f.z) * dz) / d : 9, sx = -dz / d, sz = dx / d; if (m && off < DRAW.over) { if (!k.side) { const q = s || { x: m[0], z: m[2] }, l = (q.x - f.x) * sx + (q.z - f.z) * sz; k.side = l < 0 ? -1 : 1; } const lat = ((m[0] - f.x) * sx + (m[2] - f.z) * sz) * k.side, go = Math.max(0, DRAW.room - lat) * smooth(k.in) * smooth((DRAW.over - off) / 0.5) * k.side; if (go) { at = { x: m[0] + sx * go, y: m[1] + 0.12 * Math.abs(go), z: m[2] + sz * go }; how = 1; } } } else k.side = 0;
     if (s && w > 0) { const y = s.y + (k.nib ? 0.018 * Math.sin(k.ct * 6.1) : 0); at = at ? { x: at.x + (s.x - at.x) * w, y: at.y + (y - at.y) * w, z: at.z + (s.z - at.z) * w } : { x: s.x, y, z: s.z }; }
     if (at || k.chew > 0.01) mouth.to(B, at, how, k.chew > 0.01 ? { t: k.ct, k: k.chew } : null);
+    if (a.led && a.led.after) a.led.after(B, a);          // (one on a rope: the rope is laid from its neck as it is drawn now)
     if (rider && rider.id === a.id && rider.after) rider.after(B, a);          // (its body as it is drawn this very frame: whoever sits on it is put there now)
   }
 

@@ -567,7 +567,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     const animals = [];
     for (const a of items) {
       if (Math.hypot(a.x - x, a.z - z) > r + a.len / 2) continue; const [half, br] = capsuleOf(a.len, a.sp.shape.body), rec = bodies.get(a.id), yaw = rec && rec.yaw != null ? rec.yaw : Math.PI / 2 - a.h;
-      animals.push({ id: a.id, kind: a.sp.id, name: a.form ? formName(a.form) : a.sp.name, x: a.x, y: a.y, z: a.z, heading: yaw, long: a.len, wide: 2 * br, half, doing: DOING[a.state], speed: a.v, young: a.young, swims: !!a.swim, meat: !!a.sp.meat, led: !!a.led, air: a.fly ? Math.max(0, a.y - ground(a.x, a.z)) : 0, kg: Math.round(a.kg), get front() { return rec && rec.body && rec.body.o.visible && !a.swim ? through.front(rec.body) : []; } });
+      animals.push({ id: a.id, kind: a.sp.id, name: a.form ? formName(a.form) : a.sp.name, x: a.x, y: a.y, z: a.z, heading: yaw, long: a.len, wide: 2 * br, half, doing: DOING[a.state], speed: a.v, young: a.young, swims: !!a.swim, meat: !!a.sp.meat, led: !!a.led, roped: !!(a.led && a.led.after), air: a.fly ? Math.max(0, a.y - ground(a.x, a.z)) : 0, kg: Math.round(a.kg), get front() { return rec && rec.body && rec.body.o.visible && !a.swim ? through.front(rec.body) : []; } });
     }
     if (only === 'animals') return { animals };
     // (the boulders as they are drawn: { id, x, z, r, heading, half, height, top, low, size }; and the pieces of one that was split, till they are taken away)

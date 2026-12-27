@@ -267,7 +267,7 @@ function idleLook(dt, walking) {
 }
 // what a person's foot is on
 function under(P) {
-  const up4 = systems?.of.defence?.lookout; if (up4?.stands(P)) return surfaceOf({ boards: true }); if (up4?.climbs(P)) return null;          // (on its ladder, turning to it: nothing underfoot but rungs)
+  const up4 = systems?.of.defence?.lookout; if (up4?.stands(P)) return surfaceOf({ boards: true }); if (systems?.of.ropes?.bridge?.stands(P)) return surfaceOf({ boards: 'hanging' }); if (up4?.climbs(P)) return null;          // (on its ladder, turning to it: nothing underfoot but rungs)
   const inside = lab.indoors(P.pos) || (!lab.S.after); if (inside) return surfaceOf({ inside: true }); const x = P.pos.x, z = P.pos.z, h = isle.heightAt(x, z), r = Math.hypot(x - LANDED.x, z - LANDED.z), up = Math.hypot(isle.heightAt(x + 0.5, z) - h, isle.heightAt(x, z + 0.5) - h) * 2;
   return surfaceOf({ inside: r < 12.3, depth: isle.waterDepthAt(x, z), sand: h < (isle.L.sea ?? 0) + 1.4, bare: r < 14.2 || up > 0.7 });
 }
