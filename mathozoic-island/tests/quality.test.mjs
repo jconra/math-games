@@ -27,6 +27,13 @@ test('every sound the game plays is in the dinosaur project\'s copy of the Sound
   assert.deepEqual([heardTree(5), heardTree(16), heardTree(40)], [0, 0.5, 1]); assert.ok(Math.abs(heardStone(2.5) - 0.3) < 1e-9 && Math.abs(heardStone(5) - 0.6) < 1e-9);
 });
 test('every lab\'s file is asked for with its own lab\'s number, and every file of the game with one', () => { assert.deepEqual(strangers(), []); });
+test('what is asked for by name is there; and the slides, the stations, your animals and the way home ask for their own sounds', () => {
+  const dir = new URL('../src/', import.meta.url), read = (f) => readFileSync(new URL(f, dir), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  for (const f of readdirSync(dir)) if (f.endsWith('.js') && f !== 'sounds.js') for (const m of read(f).matchAll(/sounds\??\.(?:play\(|keep(?:\?\.)?\([^,']*(?:'[^']*')?[^,']*, )'([^']+)'/g)) assert.ok(SOUNDS[m[1]], `${f}: ${m[1]}`);
+  const asks = { 'picking.js': ['looks over', 'tick'], 'start.js': ['white rises'], 'placing.js': ['light set'], 'works.js': ['still drips'], 'tame.js': ['berries taken', 'nose stroked'], 'mount.js': ['mounts', 'riding'], 'home.js': ['tear hums', 'tear shuts'], 'homegifts.js': ['bell', 'ball'], 'homeroom.js': ['chair', 'claps'] };
+  for (const [f, names] of Object.entries(asks)) for (const n of names) assert.ok(SOUNDS[n] && read(f).includes(`'${n}'`), `${f}: ${n}`);
+  for (const n of ['friendly', 'adventure', 'scary']) assert.ok(SOUNDS['risk ' + n], n); assert.ok(read('start.js').includes("'risk '"));
+});
 test('no browser speech, no second player of sounds, and nobody named', () => {
   const dir = new URL('../src/', import.meta.url); for (const f of readdirSync(dir)) { const s = readFileSync(new URL(f, dir), 'utf8'); assert.ok(!/speechSynthesis|SpeechSynthesisUtterance|createOscillator/.test(s), f); if (f !== 'sounds.js') assert.ok(!/AudioContext|patch\.js/.test(s), f); assert.ok(!/pi-nebula\/src\/(sound|footsteps)\.js['"]/.test(s.replace(/\/\/.*$/gm, '')), f); }
 });

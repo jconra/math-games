@@ -15,11 +15,11 @@
 //   scare()      how scary: 'friendly', 'adventure' or 'scary' (null: nobody has said)
 //   busy()       true while the picture is wanted for something else (the view on its way to someone, somebody just pressing a key): long work waits a moment
 //   mark(step)   a step of the making is done (deck.js SHARE)
-//   flash()      main.js puts the sound of the experiment's white here, for the way back into a saved game
+//   sounds       what is heard (sounds.js), made by the start once everyone sits at the table: the slides' own few, and main.js goes on with the very same. null: not there yet, and nothing is heard
 //   ready(fn)    everything is made. fn() as the player leaves the last slide: the game begins on that very frame
 //   glide(dt, camera)   the camera's way from the seat to where the game has just put it: call each frame after that; false once it is there
 //   picture      { texture(), uniforms, machine }: what stands on the screen as the slides are left, for the lab's own projector to go on from, and the
 //                hologram of the machine, to be let go
 // (seconds one slide takes to melt into the next, by the clock and not by the picture: two slides' words over each other can't be read)
 export const MELT = 0.25;
-export const STAGE = { on: false, saved: false, fresh: false, player: null, renderer: null, frame: (fn) => requestAnimationFrame(fn), table: null, chosen: async () => null, recast: null, math: () => null, scare: () => null, busy: () => false, mark() {}, ready() {}, glide: () => false, picture: null };
+export const STAGE = { on: false, saved: false, fresh: false, player: null, renderer: null, frame: (fn) => requestAnimationFrame(fn), table: null, sounds: null, chosen: async () => null, recast: null, math: () => null, scare: () => null, busy: () => false, mark() {}, ready() {}, glide: () => false, picture: null };

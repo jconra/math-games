@@ -70,7 +70,7 @@ fitted();
 // ── 2. what is made. Before the first picture: the island's leaves (one long frame) and its land, the lab, which stands on that land, and
 // the people. After it, while the talk goes on: the plants and the animals ──
 const T0 = performance.now(), took = {}, mark = (k) => { took[k] = Math.round(performance.now() - T0); STAGE.mark(k); };
-let sounds = NEW ? null : makeSounds(voices()); const input = makeInput(canvas, { camera, stick: { ring: 'rgba(150,220,255,.6)', back: 'rgba(8,34,62,.3)', knob: 'rgba(150,220,255,.55)' } });
+const sounds = STAGE.sounds ||= makeSounds(voices()), input = makeInput(canvas, { camera, stick: { ring: 'rgba(150,220,255,.6)', back: 'rgba(8,34,62,.3)', knob: 'rgba(150,220,255,.55)' } });
 input.enabled = !STAGE.on; let covered = true, coverFrom = 0, quick = 0;           // (the wait is up; since when the rooms are ready behind it; how long their pictures have come quickly)
 // (behind the slides, one material's at a time and a frame between: asked for all at once, the page stood still for a second and more till the last of them was there)
 async function readied() { const seen = new Set(), ones = []; scene.traverse((o) => { if (!o.isMesh || !o.material) return; const k = [].concat(o.material).map((m) => m.uuid).join() + (o.isInstancedMesh ? 'i' : '') + (o.isSkinnedMesh ? 's' : ''); if (!seen.has(k)) { seen.add(k); ones.push(o); } }); for (const o of ones) { const kids = o.children; o.children = []; const got = renderer.compileAsync(o, camera, scene); o.children = kids; await got; await turn(); } }
@@ -94,7 +94,7 @@ words('Building the rooms'); const lab = await makeLab({ renderer, scene, sun, a
 const programs = STAGE.on ? readied() : renderer.compileAsync(scene, camera), crew = await crewComing; mark('crew');
 const walls = makeWalls({ zones: [], doors: [] }, { ground: lab.groundAt }); lab.join(walls);
 const ways = makeWays({ walls, land: () => (lab.S.after ? isle : null) }), places = lab.places();
-words('Letting everyone in'); const people = await makePeople({ lib: crew, scene, walls: ways, places, who: NEW ? async () => (SAVE.who = await STAGE.chosen() || SAVE.who) : SAVE.who, others: !BACK, turn: STAGE.on ? turn : null, table: STAGE.table, at: (p) => lab.at(p), heading: (h) => lab.heading(h) }), { me, partner } = people; if (NEW) sounds = makeSounds(voices()); ways.bodies = [me.pos, partner.pos]; mark('people');
+words('Letting everyone in'); const people = await makePeople({ lib: crew, scene, walls: ways, places, who: NEW ? async () => (SAVE.who = await STAGE.chosen() || SAVE.who) : SAVE.who, others: !BACK, turn: STAGE.on ? turn : null, table: STAGE.table, at: (p) => lab.at(p), heading: (h) => lab.heading(h) }), { me, partner } = people; if (NEW) sounds.goesWith(voices().you); ways.bodies = [me.pos, partner.pos]; mark('people');
 const signs = makeSigns({ scene, name: people.name }), view = makeView({ camera, ways }), door = makeDoor(), leaf = lab.built.doors.find((d) => Math.hypot(d.at[0] - 0, d.at[1] - 10) < 0.6) || null;
 TABLES.follow(G);
 // (the floor where there is one, else the land: for what is put down, and a foot planted for the axe)
@@ -347,7 +347,7 @@ async function recast(two) {
   if (me.c !== was) { await carry.recast(people.recipe); await turn(); gather.recast(); } wayRound.forget(); seated();
   for (let i = 0; i < 2; i++) { await turn(); step(0); draw(0); GL.readPixels(0, 0, 1, 1, GL.RGBA, GL.UNSIGNED_BYTE, dot1); }
 }
-if (NEW && STAGE.table) STAGE.recast = recast; else if (STAGE.on) STAGE.flash = () => sounds.play('flash');
+if (NEW && STAGE.table) STAGE.recast = recast;
 
 // ── 7. the picture ──
 const blind = new THREE.PerspectiveCamera(1, 1, 0.01, 0.02), dot = new THREE.WebGLRenderTarget(1, 1); let shadeT = 0;
