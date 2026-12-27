@@ -34,7 +34,7 @@ export function alongside(poly, x, z, dx, dz) {
 }
 export function makeWays({ walls, land }) {
   // (what is near, asked once a frame for each place it is asked of)
-  let kept = []; const near = (L, x, z) => { for (const k of kept) if (Math.hypot(k.x - x, k.z - z) < 1.5) return k; const n = L.near(x, z, OUT.round + 3), s = things(n); n.animals.filter((a) => a.air < 2).forEach((a, i) => { s[n.trunks.length + i].top = a.y + Math.max(0.3, a.long * OUT.tall); }); const k = { x, z, shapes: s, sight: s.slice(n.trunks.length).filter((q) => !q.low) }; kept.push(k); return k; };
+  let kept = []; const near = (L, x, z) => { for (const k of kept) if (Math.hypot(k.x - x, k.z - z) < 1.5) return k; const n = L.near(x, z, OUT.round + 3); if (W.skip) n.animals = n.animals.filter((a) => a.id !== W.skip); /* (the one you ride: mount.js) */ const s = things(n); n.animals.filter((a) => a.air < 2).forEach((a, i) => { s[n.trunks.length + i].top = a.y + Math.max(0.3, a.long * OUT.tall); }); const k = { x, z, shapes: s, sight: s.slice(n.trunks.length).filter((q) => !q.low) }; kept.push(k); return k; };
   const W = Object.create(walls);
   // THE HEAD: the walls are felt up to a person's shoulders (pi-nebula/src/walls.js BODY.heights); a bar at the height of the eyes stops them too
   const head = (x, y, z) => { for (const h of OUT.head) { if (walls.solidAt(x, y + h, z)) return false; for (let i = 0; i < 6; i++) if (walls.solidAt(x + Math.cos(i * 1.047) * OUT.brow, y + h, z + Math.sin(i * 1.047) * OUT.brow)) return false; } return true; };

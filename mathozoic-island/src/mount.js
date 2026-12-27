@@ -9,9 +9,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=7';
 import { MeshoptDecoder } from '../../labs/dino/meshopt_decoder.module.js';
 import { Body } from '../../labs/dino/bodies.js?v=18';
-import { things, inside } from '../../labs/dino/walk.js?v=6';
+import { things, inside } from '../../labs/dino/walk.js?v=3';
 import { STAND } from '../../pi-nebula/src/player.js';
-import { SEATS, RIDE, TAME } from './rules_tame.js?v=1';
+import { SEATS, PACKS, RIDE, TAME } from './rules_tame.js?v=1';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (t) => t * t * (3 - 2 * t), NONE = { x: 0, y: 0, mag: 0 };
 // HIS SADDLES as they lie in their files: `front` the way they face, `seat` where you sit [x, y] (y up), `hold` where the hands go [x, y, half apart], `foot` where the feet are under the seat, `wide`
@@ -49,14 +49,17 @@ export function makeMount(G, S) {
 
   // ── the saddles ── fetched the first time one is asked for; where one goes on each model is worked out once from its skin, standing at rest
   const loads = {}, load = (item) => (loads[item] ||= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(`../models/${SADDLES[item].file}.glb`, import.meta.url).href).then((g) => { const o = g.scene; o.traverse((q) => { if (q.isMesh) { q.castShadow = true; q.frustumCulled = false; } }); return o; }).catch((e) => { delete loads[item]; throw e; }));
-  const fits = new Map(); function fitOf(M) {
-    let F = fits.get(M.name); if (F !== undefined) return F; const Q = SEATS[M.name]; if (!Q) { fits.set(M.name, null); return null; } const B = new Body(M, 1), pts = [], v = new THREE.Vector3(); B.pose({ a: { clip: 'Idle', t: 0.4, w: 1 } }); B.o.updateMatrixWorld(true); let z0 = 1e9, z1 = -1e9;
-    for (const o of B.meshes) { const at = o.geometry.attributes.position; for (let i = 0; i < at.count; i++) { v.fromBufferAttribute(at, i); if (o.isSkinnedMesh) o.applyBoneTransform(i, v); v.applyMatrix4(o.matrixWorld); pts.push([v.x, v.y, v.z]); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); } }
+  // (a place on its back: `at` along it, going with `bone`; rim: past what stands up along its middle, plates or a sail. -> { of: the place seen from the bone, seat: from the model, wide(down): how
+  // far its side is from the middle there, so much under the top }, in the model's own measure)
+  const places = new Map(), skins = new Map(); function placeOf(M, at, boneName, rim = 0) {
+    const key = M.name + at + boneName; if (places.has(key)) return places.get(key); let K = skins.get(M.name);
+    if (!K) { const B = new Body(M, 1), pts = [], bones = {}, v = new THREE.Vector3(); B.pose({ a: { clip: 'Idle', t: 0.4, w: 1 } }); B.o.updateMatrixWorld(true); let z0 = 1e9, z1 = -1e9; for (const o of B.meshes) { const q = o.geometry.attributes.position; for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i); if (o.isSkinnedMesh) o.applyBoneTransform(i, v); v.applyMatrix4(o.matrixWorld); pts.push([v.x, v.y, v.z]); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); } } B.o.traverse((o) => { if (o.isBone) bones[o.name] = o.matrixWorld.clone().invert(); }); B.dispose(); skins.set(M.name, K = { pts, bones, z0, long: z1 - z0 }); }
     // (the top of its back at a place along it, and the middle of it there: tails and necks swing)
-    const long = z1 - z0, slice = (z) => { const l = pts.filter((p) => Math.abs(p[2] - z) < long * 0.025), top = Math.max(...l.map((p) => p[1])), hi = l.filter((p) => p[1] > top - long * 0.03); return { l, top, mid: hi.reduce((s, p) => s + p[0], 0) / hi.length }; }, z = z0 + long * Q.at, a = slice(z), f = slice(z + long * 0.05), b = slice(z - long * 0.05);
-    let bone = null; B.o.traverse((o) => { if (o.isBone && o.name === Q.bone) bone = o; }); if (!bone) { fits.set(M.name, null); return null; } const tilt = Math.atan2(f.top - b.top, long * 0.1), seat = new THREE.Matrix4().makeRotationX(-tilt * 0.8).setPosition(a.mid, (a.top + (f.top + b.top) / 2) / 2, z), wide = (down) => { let m = 0; for (const p of a.l) if (p[1] > a.top - down) m = Math.max(m, Math.abs(p[0] - a.mid)); return m; };
-    F = { of: bone.matrixWorld.clone().invert().multiply(seat), seat, bone: Q.bone, wide, z, item: Q.big ? 'bigsaddle' : 'saddle', size: Q.size || 1 }; B.dispose(); fits.set(M.name, F); return F;
+    const { long } = K, slice = (z) => { let l = K.pts.filter((p) => Math.abs(p[2] - z) < long * 0.025); const low = Math.min(...l.map((p) => p[1])), high = Math.max(...l.map((p) => p[1])), body = l.filter((p) => p[1] > low + (high - low) * 0.3 && p[1] < low + (high - low) * 0.75), mid = body.length ? (Math.max(...body.map((p) => p[0])) + Math.min(...body.map((p) => p[0]))) / 2 : 0; if (rim) l = l.filter((p) => Math.abs(p[0] - mid) > rim * long); return { l, mid, top: Math.max(...l.map((p) => p[1])) }; }, z = K.z0 + long * at, a = slice(z), f = slice(z + long * 0.05), b = slice(z - long * 0.05), bone = K.bones[boneName]; let F = null;
+    if (bone && a.l.length && f.l.length && b.l.length) { const tilt = Math.atan2(f.top - b.top, long * 0.1), seat = new THREE.Matrix4().makeRotationX(-tilt * 0.8).setPosition(a.mid, (a.top + (f.top + b.top) / 2) / 2, z), wide = (down) => { let m = 0; for (const p of a.l) if (p[1] > a.top - down) m = Math.max(m, Math.abs(p[0] - a.mid)); return m; }; F = { of: bone.clone().multiply(seat), seat, bone: boneName, wide, z }; }
+    places.set(key, F); return F;
   }
+  const fitOf = (M) => { const Q = SEATS[M.name], F = Q && placeOf(M, Q.at, Q.bone); return F ? (F.item ||= Q.big ? 'bigsaddle' : 'saddle', F.size ||= Q.size || 1, F) : null; }, backOf = (M) => { const [at, bone, rim] = PACKS[M.name] || PACKS.other; return placeOf(M, at, bone, rim); };
   const worn = new Map();          // id -> { body, group, item }
   function wear(id, item) {
     const B = S.bodyOf(id), w = worn.get(id); if (w && (w.body !== B || w.item !== item || !item)) { w.group.removeFromParent(); worn.delete(id); } if (!item || !B || worn.has(id)) return; const F = fitOf(B.M); if (!F) return; let bone = null; B.o.traverse((o) => { if (o.isBone && o.name === F.bone) bone = o; }); const group = new THREE.Group(), W = SADDLES[item], w2 = { body: B, item, group, F, bone };
@@ -126,7 +129,7 @@ export function makeMount(G, S) {
   S.acts.push((id, m) => { const w = why(id), item = needs(id); if (w === 'none' || w === 'small') return null; const by = m.x != null && Math.hypot(m.x - me.pos.x, m.z - me.pos.z) < 9; if (saddleOf(id)) return { text: 'Take the saddle off', dull: !by, act: () => off(id) }; return { text: holds(item) ? 'Put the saddle on' : 'Needs a saddle', dull: !holds(item) || !by, act: () => put(id) }; });
 
   const M = {
-    get on() { return R ? R.id : 0; }, get ride() { return R; }, put, take: off, up, down, why, needs, saddleOf, fitOf, worn, before, get told() { return told; },
+    get on() { return R ? R.id : 0; }, get ride() { return R; }, put, take: off, up, down, why, needs, saddleOf, fitOf, backOf, worn, before, get told() { return told; },
     keys() { if (R && !carry.open && R.state === 'on' && input.tap('KeyE')) down(); },
     step(dt) {
       // (each of yours that has a saddle wears it, on whatever body it is drawn with just now)

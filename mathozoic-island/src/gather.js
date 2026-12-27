@@ -292,7 +292,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     math, ask, bend, front, begun: kept, sign: null, signPanel: null, felled, bites, before, update, mate, pressed, more: [], get held() { return held; }, get job() { return J; }, get near() { return near; }, get things() { return things.list; },
     get busy() { return !!J || grip.busy || bend.on || !!wayOut || others(); }, get working() { return grip.busy; },
     // (1: your legs are laid on sloping ground by slope.js; 0: the axe's swing or the crouch has the feet on it already)
-    get flat() { return 1 - Math.max(grip.w || 0, bend.k); }, stands: standFor_, use() { if (ask.isOpen || J || bend.on || wayOut || others()) return true; return near ? begin(near) : false; }, letGo,
+    get flat() { return G.more.some((m) => m.lifted) ? 0 : 1 - Math.max(grip.w || 0, bend.k); }, stands: standFor_, use() { if (ask.isOpen || J || bend.on || wayOut || others()) return true; return near ? begin(near) : false; }, letGo,
     lying: () => felled.filter((f) => f.n > 0).map((f) => { const p = f.lies ? f.lies.from : f.places ? [f.places[0].x, 0, f.places[0].z] : [f.t.x + 0.9, 0, f.t.z]; return { id: f.id2, n: f.n, x: +p[0].toFixed(2), z: +p[2].toFixed(2), turn: 0 }; }),
     draw(renderer) { if (!ask.card.group.visible && !ask.ring.group.visible) return; const auto = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth(); renderer.render(front, camera); renderer.autoClear = auto; },
     // everything drawn once behind the notice

@@ -26,6 +26,11 @@ export const SEATS = {
   Triceratops: { at: 0.56, bone: 'chest' }, Ankylosaurus: { at: 0.6, bone: 'chest' }, Parasaurolophus: { at: 0.64, bone: 'chest' }, Corythosaurus: { at: 0.7, bone: 'chest' }, Edmontosaurus: { at: 0.64, bone: 'chest' },
   Gallimimus: { at: 0.68, bone: 'pelvis' }, Pachycephalosaurus: { at: 0.6, bone: 'pelvis' }, Brachiosaurus: { at: 0.62, bone: 'chest', big: true }, Diplodocus: { at: 0.6, bone: 'chest', big: true },
 };
+// where its packs hang, by the model: [how far along it, the bone, how wide what stands up along its back is (of its length)]; behind the saddle where there is one
+export const PACKS = {
+  Triceratops: [0.42, 'pelvis'], Stegosaurus: [0.52, 'pelvis', 0.045], Ankylosaurus: [0.45, 'pelvis'], Parasaurolophus: [0.52, 'pelvis'], Corythosaurus: [0.58, 'pelvis'], Edmontosaurus: [0.5, 'pelvis'], Ouranosaurus: [0.6, 'pelvis', 0.04],
+  Gallimimus: [0.58, 'pelvis'], Pachycephalosaurus: [0.48, 'pelvis'], Brachiosaurus: [0.48, 'pelvis'], Diplodocus: [0.48, 'pelvis'], other: [0.5, 'pelvis'],
+};
 export const RIDE = {
   // it carries you once it is this heavy (kg), and not badly hurt
   least: 250,
@@ -36,3 +41,6 @@ export const RIDE = {
   // your eyes behind it: so many metres farther back for each metre of it, and over
   back: [2.6, 0.62], lift: 0.5,
 };
+// WHAT IT CARRIES, pounds, by its weight: so much for each of its kg, put to a round number (a Triceratops 400 lb); the least it is worth asking, and the most
+export const LOAD = { per: 0.075, round: 50, least: 50, most: 1500, slots: 12, near: 4.2 };
+export const loadOf = (kg) => { const lb = Math.min(LOAD.most, Math.round(kg * LOAD.per / LOAD.round) * LOAD.round); return lb < LOAD.least ? 0 : lb; };
