@@ -113,3 +113,21 @@ test('the ground round the lab: a ring makes an inside, a gap joins it, and a wa
   const B = { x: 100, y: 100, r: 13.5 }, piece = (i, n = 40, R = 20) => { const a = i / n * 2 * Math.PI, b = (i + 1) / n * 2 * Math.PI; return { ax: B.x + Math.cos(a) * R, ay: B.y + Math.sin(a) * R, bx: B.x + Math.cos(b) * R, by: B.y + Math.sin(b) * R, w: 0.12, gap: false }; }, F = (miss) => ({ pieces: new Map(Array.from({ length: 40 }, (_, i) => [i, piece(i)]).filter(([i]) => !miss.includes(i))), crosses: () => false });
   const shut = makeGround(B, 0.4, () => true, F([])), open = makeGround(B, 0.4, () => true, F([20])); assert.notEqual(shut.of(116.5, 100), shut.out); assert.equal(open.of(116.5, 100), open.out); assert.equal(shut.way(130, 100, 116.5, 100), null); const W = open.way(130, 100, 116.5, 100), len = W.reduce((s, p, i) => s + Math.hypot(p[0] - (i ? W[i - 1][0] : 130), p[1] - (i ? W[i - 1][1] : 100)), 0); assert.ok(len > 80 && len < 140, 'round to the gap: ' + len); for (const s of Object.values(WORD)) assert.ok(s);
 });
+test('one that is sent home goes home: none stands for long at the edge of the fine ground, or anywhere, on its way', { timeout: 300000 }, () => {
+  for (const [place, seed, at2] of [[0, 1, 130], [1, 5, 70], [2, 1, 200], [4, 5, 330]]) {
+    const { sim, B } = begin(seed, place); fence(sim, B, { n: 50, R: 24 }); tellMind(sim, { scare: 'adventure', base: base(B), people: [[B.x + 30, B.y, 0, 0, 0]], call: { kind: 'raptor', n: 3 } }); run(sim, at2); tellMind(sim, { people: [[B.x, B.y, 0, 0, 0]], dismiss: true }); const still = new Map(); let most = 0, t = 0;
+    run(sim, 300, (s) => { t = s; for (const a of sim.minds.mine) { const k = a.mi && a.v < 0.15 ? (still.get(a.id) || 0) + TICK : 0; still.set(a.id, k); most = Math.max(most, k); } return sim.minds.mine.some((a) => a.mi && a.mi.siege); }); assert.ok(most < 30, `place ${place}: one stood ${most} s`); assert.ok(t < 260, 'home after ' + t);
+  }
+});
+test('somebody who goes right up to a big one is turned to, called at and sprung at, on its way, at the wall or in the open; it never has its back to him for long', () => {
+  for (const [place, seed, at2] of [[0, 1, 80], [0, 2, 160], [1, 1, 80], [1, 5, 160]]) {
+    const { sim, B } = begin(seed, place); fence(sim, B, { n: 50, R: 24 }); tellMind(sim, { scare: 'scary', base: base(B), people: [[B.x, B.y, 0, 0, 0]], call: { kind: 'tyrant', n: 1 } }); run(sim, at2); const a = sim.minds.mine[0], th = Math.atan2(a.y - B.y, a.x - B.x), P = [a.x + Math.cos(th) * 5, a.y + Math.sin(th) * 5, 0, 0, th]; let back = 0, hit = null;
+    const log = run(sim, 60, (t, l) => { tellMind(sim, { people: [P] }); if (Math.abs(Math.atan2(Math.sin(Math.atan2(P[1] - a.y, P[0] - a.x) - a.h), Math.cos(Math.atan2(P[1] - a.y, P[0] - a.x) - a.h))) > 1.2) back += TICK; if (of(l, 'strike').length) { hit = t; return false; } }); assert.ok(hit !== null && hit > MIND.stalk.close[0] && hit < 25, 'struck at ' + hit); assert.ok(back < 8, 'its back to him ' + back); assert.ok(of(log, 'calls').length + of(log, 'crouch').length >= 1);
+  }
+});
+test('a big one that has broken a hole comes in by it when somebody is at home, and goes out by it again: one piece, two at the most', { timeout: 300000 }, () => {
+  let pieces = 0; for (const [place, seed, R, n] of [[0, 1, 24, 50], [1, 1, 24, 50], [0, 5, 20, 60], [4, 5, 27, 95]]) {
+    const { sim, B } = begin(seed, place); fence(sim, B, { n, R }); tellMind(sim, { scare: 'scary', base: base(B), people: [[B.x, B.y, 0, 0, 0]], call: { kind: 'tyrant', n: 1 } }); const a = sim.minds.mine[0]; let gone = 0, seen = 0, inn = false, out = false;
+    const go = (secs) => run(sim, secs, () => { for (const e of sim.minds.log) if (e.n > seen) { seen = e.n; if (e.what === 'leant' && e.times >= 2) { gone++; changeFence(sim, { take: [e.piece] }); } } if (off(B, a) < R - a.bodyS) inn = true; if (inn && off(B, a) > R + a.bodyS) out = true; return !!a.mi; }); go(420); assert.ok(inn, `place ${place}: it came in`); tellMind(sim, { dismiss: true }); go(260); assert.ok(out, 'and out'); assert.equal(a.mi, null, 'home'); assert.ok(gone <= 2, gone + ' pieces'); pieces += gone;
+  } assert.ok(pieces <= 6, pieces + ' pieces in four visits');
+});
