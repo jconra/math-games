@@ -19,6 +19,7 @@ import { levelHere } from '../../mathwood-valley/src/levels/model.js';
 
 export const LIST = [
   ['stations', () => import('./stations.js?v=1')],
+  ['power', () => import('./power.js?v=1')],
 ];
 
 export function makeSystems(G, list = LIST) {

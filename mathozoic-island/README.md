@@ -265,8 +265,20 @@ sills, posts or stones that reach down to the slope (`labs/dino/built.js` `isle.
 6. `b.data` is yours, plain and small: it is in the save (`S.saved()` when it changed). `b.to(x, y, z)` a place of its own in the world, `b.turn` quarter turns, `b.obj` the model.
 7. It makes things: rows in `RECIPES` with `at: 'mine'`, then `makes: 'mine', by: 'hand'` (you put the blows in) or `by: 'time'`, `spot: [x, y, z]` where the thing is made, and `use: (b) => S.page.open(b)`. The page, the question, the stores are done.
 8. Things over as light: `S.fly(S.spend(of, [b.x, b.z]), () => b.to(0, 1, 0), { done })`. What comes out: `S.give(id, n, [[x, y, z]], [b.x, b.z])`: up your beam, else a crate, else the ground.
-9. Power: `S.powered(b)`: has it what its `uses` asks for (the power board's say, `power.js`; without that system `?power=5` for trying). `makes` in the row counts by itself.
+9. Power: `S.powered(b)`: has it what its `uses` asks for (the power board's say, `power.js`; without that system `?power=5` for trying). `makes` in the row counts by itself (power.js: "Power", below).
 10. To look at it: `?at=out&quick&built=crank:4:21,crate:0:21:1` stands there from the start (right, out, quarter turns; `crank*` still light), `&give=wood:9`, `&math=0`. `S.all('crank')` are all that stand.
+
+## Power: what the base makes and uses
+`src/power.js` is one budget for the whole base (`powersum.js`: whole numbers, 1 = 100 watts) and `powerboard.js` the board it is switched at, at the console under the control room's window. No wires.
+- **Something that needs power** asks `G.of.power?.on(id)` each frame, or when it is about to do something. Its number is its row's `uses` in `rules_things.js` `BUILDINGS` (or `LAB`), never its own
+- **A building with `uses`** is on the board by itself from the moment it stands, by its own id: ask `G.of.power?.on(b.id)`. The lab's own go by their names: `on('lamps')`, `on('fabricator')`, `on('message')`, `on('home')`, `on('fence')`, `on('radio')`
+- **Something that is no building**: `G.of.power?.uses({ id, name, uses, look, at })`, and `uses(id, null)` when it is gone (`look`: the name of its figure in light; `at`: where its switch is heard)
+- **To light up or go dark on the very frame**: `G.of.power?.listen((id, on, why) => {})`; why: `switch`, `short` (too little: the last one switched on goes first, one at a time), `back`
+- **Another thing that makes power**: `G.of.power?.makes({ id, kind, name, makes, note })`, told again whenever that changes; `note` is what its row says while it makes nothing ("Dark: no sun")
+- **A few whole sections of one thing** (the electric fence): one `uses` a section, each its own id, and they drop out one after another by themselves
+- **Not joined yet, or the page is older**: the `?.` gives undefined, that is: no power. `left()`, `made()`, `used()`, `short(id)` are numbers; `want(id, true)` switches as the board does and is refused when it does not fit
+- **What makes it**: `crank.js` (wound by hand, `winding.js`), `wheels.js` (in a river: where it can stand is `riverspot.js`), `panels.js` (while the sun is up). The numbers of their own are `rules_power.js`
+- **For trying**: `?power=5` puts a battery of 5 on the board; `__game.systems.of.power` is all of it
 
 ## In the address
 
