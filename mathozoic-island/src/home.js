@@ -15,9 +15,9 @@ import { tidy, stepOf, cleanWords, contentOf, sentTo, drawnAgain, lets } from '.
 import { makeDesk } from './homepage.js?v=7';
 import { lowOf } from '../../labs/holo-ui/low.js?v=4';
 import { tick, makeWave, makeTear, makeWords } from './homelight.js?v=7';
-import { makeFace } from './face.js?v=9';
+import { makeFace } from './face.js?v=10';
 import { makeJobs } from './homejobs.js?v=8';
-import { makeRoom } from './homeroom.js?v=10';
+import { makeRoom } from './homeroom.js?v=11';
 import { has } from '../../labs/holo-ui/type.js?v=3';
 import { SCREEN } from '../../labs/wormhole/onpeople.js?v=7';
 

@@ -4,7 +4,7 @@
 //   B.list [[id, n], ...]       B.at { x, z } or null       B.step(dt)       B.plain()         rawOf(slots, ITEMS) what of an inventory is raw: nothing you hold, eat, drink or have only one of
 import * as THREE from 'three';
 import { ITEMS } from './goods.js?v=7';
-import { DANGER } from './rules_danger.js?v=6';
+import { DANGER } from './rules_danger.js?v=7';
 
 export const isRaw = (id, I = ITEMS) => { const q = I[id]; return !!q && !q.use && !q.tool && !q.one && !DANGER.stays.includes(id); };
 export function rawOf(slots, I = ITEMS) { const M = new Map(); for (const q of slots) if (q && isRaw(q.id, I)) M.set(q.id, (M.get(q.id) || 0) + q.n); return [...M]; }

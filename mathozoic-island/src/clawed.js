@@ -2,7 +2,7 @@
 // over (labs/dino/minding.js draws that), and your partner looks there and says so, with where it is in a few words on the screen. Where animals go and what they try is the simulation's; what a wall
 // does when it is struck is isle.fence.struck. Each blow is heard and seen on the frame it lands, once. The numbers: rules_danger.js `clawed`.
 //   const W = makeClawed(G, { M, line })      W.on(e) -> true if that event of isle.minds was its      W.heard   where your partner looks just now, or null      W.step(dt)
-import { DANGER } from './rules_danger.js?v=6';
+import { DANGER } from './rules_danger.js?v=7';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // (what it is made of, as far as claws and weight go: the gate of a stone wall is of logs)
