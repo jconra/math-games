@@ -76,6 +76,8 @@ export const SOUNDS = {
   'turret turns': { patch: 'DINO — TURRET TURNS', ...going(4, 45) }, 'turret aims': { patch: 'DINO — TURRET AIMS', ...wild(5, 60) }, 'ladder down': { patch: 'DINO — ROPE LADDER DOWN', ...wild(4, 30) }, 'ladder up': { patch: 'DINO — ROPE LADDER UP', ...wild(4, 30) },
   // ropes (ropes.js): one comes straight; a knot tied (0.9 s, drawn tight at 0.72), and loosed (0.7 s); a hanging bridge as it swings (values: { speed }, 0 still to 1). A foot on its boards: UNDERFOOT.planks
   'rope tight': { patch: 'DINO — ROPE TIGHT', ...wild(3, 30) }, 'knot tied': { patch: 'DINO — KNOT TIED', ...wild(3, 22) }, 'knot loosed': { patch: 'DINO — KNOT LOOSED', ...wild(3, 22) }, 'bridge creaks': { patch: 'DINO — BRIDGE CREAKS', ...going(4, 40) },
+  // the throwing net (net.js): it opens in the air as it leaves the hand (0.55 s); it comes down, its strands on the back at once, its rim on the grass at 0.5 s; something pulls at it (0.3 s, played with 'rope tight')
+  'net opens': { patch: 'DINO — NET OPENS', ...wild(4, 40) }, 'net lands': { patch: 'DINO — NET LANDS', ...wild(4, 40) }, 'net tugs': { patch: 'DINO — NET TUGS', ...wild(3, 30) },
   day: { patch: 'DINO — AIR DAY', g: 1, echo: 0 }, night: { patch: 'DINO — AIR NIGHT', g: 1, echo: 0 },
 };
 // WHAT YOUR PARTNER CAN SAY (S.say): the line bank the game's maker approved and the thirty after it, recorded in both voices, by what they are for (a name's own words, and when it was meant; empty: the words
