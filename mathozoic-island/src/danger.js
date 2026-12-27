@@ -12,11 +12,11 @@ import { DANGER } from './rules_danger.js?v=1';
 import { nowOf } from './nights.js?v=1';
 import { makeKnock } from './knock.js?v=1';
 import { makeCot, loadDanger } from './cot.js?v=1';
-import { makeLeft } from './leftpack.js?v=1';
+import { makeLeft } from './leftpack.js?v=2';
 import { makeBigOne } from './bigone.js?v=1';
-import { PACK } from './quality.js?v=12';
-import { makeHunted } from './hunted.js?v=1';
-import { makeHurtPose } from './hurtpose.js?v=1';
+import { PACK } from './quality.js?v=13';
+import { makeHunted } from './hunted.js?v=2';
+import { makeHurtPose } from './hurtpose.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NOBODY = { x: 0, y: 0, mag: 0 };
 // (does the straight way from a to b go through a stretch of fence that stands, or a shut gate? For a blow: none goes through)
@@ -110,7 +110,7 @@ export async function make(G) {
     use(q) { if (q.kind === 'cot') { if (!J.why()) lieDown(); return; } mate.down = false; mate.health = C.mate.helped; sounds.say('thanks', { at: head }); G.saved(); },
     before(dt, o) { const k = K.before(dt); if (k) return { ...o, ...k }; if (vital.health < C.low.under && !G.of.tame?.mount?.on) { o.move = { ...o.move, mag: Math.max(o.move.mag > 0.08 ? 0.1 : 0, o.move.mag * C.low.slow) }; if (vital.health < C.low.under * 0.5) o.run = false; } return null; },
     mate() { if (K.on === 'dark' || K.on === 'wake' || K.on === 'up') { const s = spot(); return { to: null, v: 0, face: s.mateHeading, look: s.eye }; } return mate.down || sat.on ? { to: null, v: 0, face: null, look: mate.down ? me.pos : null } : null; }, update() {}, get busy() { return K.busy; },
-  }; const hunted = makeHunted(G, { M, may: () => scare() !== 'friendly', tell }); gather.more.unshift(J); gather.more.push(left, hunted);          // (first of all: a blow comes before whatever you were at)
+  }; const hunted = makeHunted(G, { M, may: () => scare() !== 'friendly', tell, had: had.meat }); gather.more.unshift(J); gather.more.push(left, hunted);          // (first of all: a blow comes before whatever you were at)
   const lieDown = () => { letGo(); K.sleep(); };
   const bedtime = () => { const h = hour(); return h != null && scare() !== 'friendly' /* (there it is always day) */ && (h >= C.sleep.from || h < C.sleep.till); };
 
@@ -121,7 +121,7 @@ export async function make(G) {
     get holds() { return K.busy; }, /* (something is after you, or at the fence: no small talk now, orders.js) */ get near() { return near; }, seed, K, cot, left, hunted, get night() { return tonight(); }, here: () => isle.hunters(L.x, L.z, 90), safe, hurt, heal(n) { vital.health = Math.min(100, vital.health + n); dirty(); }, on(fn) { fns.push(fn); return () => fns.splice(fns.indexOf(fn), 1); }, pass, mate, get health() { return vital.health; }, get busy() { return K.busy; }, force(kind) { fixed = kind; called = null; }, sleep: () => lieDown(),
     step(dt) { t += dt; safeFor = Math.max(0, safeFor - dt); if (M.setting() !== scare()) M.setting(scare()); if ((look -= dt) <= 0) { look = 0.5; if (!K.busy) nights(); mend(); near = afterYou(isle.hunters(me.pos.x, me.pos.z, 70)); } K.edge(vital.health < C.low.under ? C.low.edge * (1 - 0.5 * vital.health / C.low.under) : 0); K.step(dt); sat.update(dt, mate.down && !K.busy); cot.step(dt); left.step(dt); R.step(dt); },
     above(dt) { t += dt; K.clear(dt); R.rest(); if ((look -= dt) <= 0) { look = 0.5; nights(); } },
-    plain: () => ({ seed, mate: Math.round(mate.health), mateDown: mate.down, big, left: left.plain(), fell }),
+    plain: () => ({ seed, mate: Math.round(mate.health), mateDown: mate.down, big, left: left.plain(), fell, meat: hunted.plain() }),
   };
   return S;
 }

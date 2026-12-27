@@ -4,15 +4,15 @@
 //   J.done() is what they asked for found (or in your pack)?     J.take() what goes with the message, handed over      J.here, J.sign, J.use   as gather.js asks
 //   J.comes(dt, { gift, t, secs, from, to })  the parcel out of the crack      J.give(gift, fresh)  it stands in the world from now on      J.step(dt, step), J.draw(renderer)
 import * as THREE from 'three';
-import { count, take as takeOut, ITEMS } from '../../labs/holo-ui/logic.js?v=7';
+import { count, take as takeOut, ITEMS } from '../../labs/holo-ui/logic.js?v=8';
 import { Panel } from '../../labs/holo-ui/holo.js?v=5';
 import { drawFrame, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
-import { HOME } from './rules_home.js?v=2';
+import { HOME } from './rules_home.js?v=3';
 import { JOBS, GIFTS } from './letters.js?v=2';
-import { herdOf, tallest, giants, callIt, pictureOf, isSea, frameOf, before } from './homeplain.js?v=2';
-import { makeParcel, makeBeacon } from './homelight.js?v=2';
-import { makeGifts } from './homegifts.js?v=2';
+import { herdOf, tallest, giants, callIt, pictureOf, isSea, frameOf, before } from './homeplain.js?v=3';
+import { makeParcel, makeBeacon } from './homelight.js?v=3';
+import { makeGifts } from './homegifts.js?v=3';
 
 const R = HOME.jobs, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 export function makeJobs({ G, S, world, front, saved }) {

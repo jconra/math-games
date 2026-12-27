@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { Panel, makeCone } from './holo.js?v=5';
 import { drawFrame, drawSlot, drawButton, drawTab, glow, INK } from './frame.js?v=1';
 import { write, wrap, widthOf } from './type.js?v=3';
-import { ITEMS, weight, segments, move, take, count, hungerWord, thirstWord } from './logic.js?v=7';
+import { ITEMS, weight, segments, move, take, count, hungerWord, thirstWord } from './logic.js?v=8';
 import { ItemView } from './items.js?v=5';
 
 // one blue family: each kind of thing its own shade along the storage bar
@@ -131,7 +131,7 @@ export function makeInventory(A) {
   const TABS = A.tabs || [['tab:inv', 'Carrying'], ['tab:map', 'Map'], ['tab:plan', 'Plan']];
   const tabs = (g, P, x, y) => { let at = x; TABS.forEach(([id, t], i) => { const w = widthOf(t, 12) + 46, hot = TABS.length > 1 && P.hit(id, at, y - 24, w - 12, 26, { tab: id.slice(4) }); drawTab(g, at, y - 24, w, 24, !i); write(g, t, at + 14, y - 7, 12, { colour: !i || hot ? INK.hot : INK.soft }); at += w - 14; }); };
   function grid(g, P, list, x, y, w, cols, S) { slots(g, P, list, 'inv', A.inv, x, y, cols, S, 5, { chosen }); }
-  function row(g, P, list, x, y, S) { write(g, 'Tools', x, y - 8, 10, { colour: INK.soft }); toolRow(g, P, list, x + (tall ? 0 : 0), y, S, A); }
+  function row(g, P, list, x, y, S) { const n = A.row().length; if (n > 5) S = Math.floor((5 * (S + 6)) / n) - 6;  /* (more than five: as wide together as five) */ write(g, 'Tools', x, y - 8, 10, { colour: INK.soft }); toolRow(g, P, list, x + (tall ? 0 : 0), y, S, A); }
   function middle(g, P) {
     const list = [], w = P.w, h = P.h; drawFrame(g, 0, 0, w, h, { cut: [0, 14, 14, 14], steps: { right: [[60, 130, 5]], bottom: [[110, -110, 6]] }, lit: ['bottom0'] }); tabs(g, P, 0, 0);
     grid(g, P, list, 18, 20, w, 4, 80); heft(g, 20, 298, w - 40, A.inv); row(g, P, list, 26, 352, 58); P.items(list);

@@ -36,8 +36,6 @@ export const PACKS = {
 export const RIDE = {
   // it carries you once it is this heavy (kg), and not badly hurt
   least: 250,
-  // seconds: up into the saddle, and down; how near you stand to do it
-  up: 1.1, down: 0.9,
   // how it goes: its own walk, and run flat out this share of its own top speed; how quickly it gets there and stops (m/s each second; bigger ones slower: divided by the cube root of its tonnes)
   run: 0.85, gain: 3, stop: 5, turn: 1.5,
   // how far before it it looks for a way round a trunk: metres, and so many more for each metre a second
@@ -47,8 +45,6 @@ export const RIDE = {
   // through your own eyes: how far down you look to begin with, radians: astride, and in a long-neck's seat
   eyes: [-0.2, -0.08],
   // how you sit: how far forward (radians), so much more at a run; and how your body gives: for each metre its back lifts, at most so much, and the spring of your waist
-  // (low: at a run, how much farther you lean from the hips, radians, your head up. looks: 'up', or 'low'; ?sit=low)
-  sit: { looks: 'up', low: 0.55, walk: 0.18 },
   give: { sits: 0.1, runs: 0.12, lean: 1.6, most: 0.12, spring: 90, damp: 11 },
 };
 // WHAT IT CARRIES, pounds, by its weight: so much for each of its kg, put to a round number (a Triceratops 400 lb); the least it is worth asking, and the most

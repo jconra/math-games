@@ -1,14 +1,14 @@
 // What an axe takes, what is still wanted, the parts out and the axe in, and what is kept (src/parts.js, src/rules.js make, src/save.js).
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { RULES } from '../src/rules.js?v=7';
-import { CHOSEN, LOOKS, LOOSE, next, wants, goesIn, back } from '../src/parts.js?v=1';
-import { SETS, units, takeOut, giveBack } from '../../labs/holo-ui/recipes.js?v=2';
-import { store, add, count, weight, bestTool, ITEMS, ORDER } from '../../labs/holo-ui/logic.js?v=7';
-import { tooThick } from '../src/reach.js?v=7';
-import { tidy } from '../src/save.js?v=4';
-import { makeSum, stepFor } from '../src/makesum.js?v=1';
-import { LADDER } from '../../labs/holo-ui/making.js?v=3';
+import { RULES } from '../src/rules.js?v=10';
+import { CHOSEN, LOOKS, LOOSE, next, wants, goesIn, back } from '../src/parts.js?v=4';
+import { SETS, units, takeOut, giveBack } from '../../labs/holo-ui/recipes.js?v=3';
+import { store, add, count, weight, bestTool, ITEMS, ORDER } from '../../labs/holo-ui/logic.js?v=8';
+import { tooThick } from '../src/reach.js?v=11';
+import { tidy } from '../src/save.js?v=8';
+import { makeSum, stepFor } from '../src/makesum.js?v=3';
+import { LADDER } from '../../labs/holo-ui/making.js?v=4';
 
 const pack = (list = []) => store(RULES.carry.pounds, RULES.carry.slots, list), here = { at: { x: 1, y: 2, z: 3 } };
 

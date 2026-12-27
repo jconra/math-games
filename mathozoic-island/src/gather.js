@@ -18,8 +18,8 @@
 // before the last blow. A question answered stays answered for that thing (`paid`), and one put away unanswered is the same when you come back (`dealt`).
 import * as THREE from 'three';
 import { STAND } from '../../pi-nebula/src/player.js';
-import { ITEMS, bestTool, swingsFor } from '../../labs/holo-ui/logic.js?v=7';
-import { makeAsk } from '../../labs/holo-ui/ask.js?v=4';
+import { ITEMS, bestTool, swingsFor } from '../../labs/holo-ui/logic.js?v=8';
+import { makeAsk } from '../../labs/holo-ui/ask.js?v=5';
 import { besideOf, CUT, WAYS } from '../../labs/holo-ui/swing.js?v=2';
 import { piecesOf } from '../../labs/dino/boulders.js?v=7';
 import { shapes as stones } from '../../labs/dino/rock.js?v=3';
@@ -27,13 +27,13 @@ import { inside, BODY } from '../../labs/dino/walk.js?v=5';
 import { TRUNK_SHARE } from '../../labs/dino/jungle.js?v=9';
 import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js?v=2';
 import { RULES } from './rules.js?v=10';
-import { GOES } from './carry.js?v=11';
-import { turnTo } from './people.js?v=9';
-import { heardTree, heardStone } from './sounds.js?v=11';
-import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, swingsWith, tooThick, axeAt, restOf, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=10';
+import { GOES } from './carry.js?v=12';
+import { turnTo } from './people.js?v=10';
+import { heardTree, heardStone } from './sounds.js?v=12';
+import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, swingsWith, tooThick, axeAt, restOf, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=11';
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=3';
 import { standAt, contact } from './stand.js?v=2';
-import { makeBend } from './bend.js?v=1';
+import { makeBend } from './bend.js?v=2';
 import { makeArms } from './arms.js?v=1';
 import { isSown } from '../../labs/dino/gather.js?v=5';          // (a bush you planted bears more than a wild one: rules_farm.js)
 import { FARM } from './rules_farm.js?v=1';

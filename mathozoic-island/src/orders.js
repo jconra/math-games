@@ -8,18 +8,18 @@
 //   O.next()  what is sensible now (next.js), for whoever wants it        in the save: { order, pack, job }
 // ORDERS ARE ONLY AS LONG AS YOU SAY: 'come' ends any of them. Told in the lab, they begin once they can get out of the door.
 import * as THREE from 'three';
-import { count, bestTool, room, add } from '../../labs/holo-ui/logic.js?v=7';
+import { count, bestTool, room, add } from '../../labs/holo-ui/logic.js?v=8';
 import { RULES } from './rules.js?v=10';
 import { ORDERS as R, rankOf, isDark } from './rules_orders.js?v=1';
 import { DANGER } from './rules_danger.js?v=1';
-import { lentOut, inTheWayOf, huntersAt, pour } from './jobrules.js?v=1';
-import { makeMateWork } from './matework.js?v=1';
-import { makeJobs } from './jobs.js?v=1';
-import { makeSheet } from './ordersheet.js?v=1';
-import { askTrips, wanted } from './ordersum.js?v=1';
+import { lentOut, inTheWayOf, huntersAt, pour } from './jobrules.js?v=2';
+import { makeMateWork } from './matework.js?v=2';
+import { makeJobs } from './jobs.js?v=2';
+import { makeSheet } from './ordersheet.js?v=2';
+import { askTrips, wanted } from './ordersum.js?v=2';
 import { next, makeHints } from './next.js?v=1';
-import { takeOut, wants } from './stores.js?v=2';
-import { wrap } from './reach.js?v=10';
+import { takeOut, wants } from './stores.js?v=3';
+import { wrap } from './reach.js?v=11';
 
 const NONE = { x: 0, y: 0, mag: 0 }, DIGITS = [1, 2, 3, 4, 5, 6], len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const RISES = (DANGER.mate.sits.up || 0.8) + 0.1;

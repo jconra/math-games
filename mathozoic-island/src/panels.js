@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Maker } from '../../labs/holo-ui/items.js?v=5';
 import { real, stones } from './kinds.js?v=2';
-import { BUILDINGS } from './rules_things.js?v=3';
+import { BUILDINGS } from './rules_things.js?v=4';
 import { sunOf } from './powersum.js?v=2';
 import { POWER } from './rules_power.js?v=1';
 const K = 1.92, FEET = [[-0.24, -0.21], [0.25, 0.2], [-0.23, 0.25], [0.23, -0.25]].map((p) => p.map((v) => v * K));

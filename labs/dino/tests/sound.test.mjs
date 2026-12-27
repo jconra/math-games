@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { heardGain, panOf, chooseCalls, chooseMoments, pitchOf, groupMiddles, carryOf, CALL_SOUNDS, HURT_SOUNDS, SEA_BREATH, NO_HURT, GROUPS, PATCHES, HEAR, LIMITS, PITCH, PATCH_FILE, CALL_STRIDE, MOMENT_STRIDE, WHY_HURT, WHY_BREATH } from '../sound.js';
-import { CALL_STRIDE as ENGINE_STRIDE } from '../../ecosystem-rt/engine.js?v=41';
+import { CALL_STRIDE as ENGINE_STRIDE } from '../../ecosystem-rt/engine.js?v=42';
 import { SPECIES } from '../../ecosystem-rt/species.js?v=37';
 import * as E from '../audio/patch.js';
 
@@ -180,7 +180,7 @@ test('only at the speeds that play (1x and 10x), and never for a frame that skip
 test('the lab\'s copy of the Sound Lab\'s engine: made by tools/sync.mjs, with the patch and its recording beside it', () => {
   const text = fs.readFileSync(here('../audio/patch.js'), 'utf8');
   assert.match(text.split('\n')[0], /^\/\/ MADE BY THE SOUND LAB, do not edit it here: tools\/sync\.mjs dino, from the Sound Lab at commit [0-9a-f]{7}\./);
-  assert.equal(PATCH_FILE, './audio/patch.js?v=9');
+  assert.match(PATCH_FILE, /^\.\/audio\/patch\.js\?v=\d+$/);          // (the number itself moves with every change of the file)
   assert.equal(CALL_SOUNDS.length, 15 * 4);
   for (const name of PATCHES) {
     const P = E.PATCH_PRESETS[name];
