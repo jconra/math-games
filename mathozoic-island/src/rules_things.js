@@ -22,7 +22,7 @@ export const GOODS = {
   round: { name: 'Cartridge', lb: 0.1, does: 'For the rifle.' },
   saddle: { name: 'Saddle', lb: 10, does: 'For riding an animal that trusts you.' },
   bigsaddle: { name: 'Long-neck saddle', lb: 24, does: 'For riding a long-neck. It has a roof.' },
-  circsaw: { name: 'Circular saw', lb: 8, does: 'Saws at the workbench in one go. It charges in the lab.', one: true },
+  circsaw: { name: 'Circular saw', lb: 8, does: 'One cut for a whole batch. The lab charges it.', one: true },
   gauss: { name: 'Gauss gun', lb: 12, does: 'Runs on the base\'s power.', use: 'hold', tool: 'gauss', tier: 1, one: true },
 };
 export const WORTH = { rock: { stone: 3 } };
