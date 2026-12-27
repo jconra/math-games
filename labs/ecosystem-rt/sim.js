@@ -20,6 +20,7 @@ import { makeSea, stepSea } from './sea.js?v=36';
 import { formName } from './real.js?v=35';
 import { setDownHerd, setDownNear } from './firstherd.js?v=4';
 import { startFence } from './fence.js?v=1';
+import { stepFolk, startFolk } from './tame.js?v=1';
 
 // (the charts' samples: twice a day; the plants regrow five times a day; the scent fades ten times a day: ticks, from the clock)
 const sampleEvery = () => TPD / 2, growEvery = () => TPD / 5, scentEvery = () => TPD / 10, lifeDay = () => Math.round(TPY / 20);
@@ -73,6 +74,8 @@ export function makeSim(over, { land = null } = {}) {
     light: 1, heat: 0, animals: [], carcasses: [], nests: [], nextId: 1, germCells: [], grounds: [], calls: [], callN: 0,
     // the last few things worth telling (the page shows them as they happen)
     events: [], eventN: 0,
+    // (what a page has told of people, the food they offer, and the animals they have fed: tame.js; null till it does)
+    folk: null,
     // every species there has been in this run: the ones it started with, and any that split off later
     lines: [],
     // what the charts draw: one sample every SAMPLE steps
@@ -114,6 +117,7 @@ export function makeSim(over, { land = null } = {}) {
     if (t % ge === 0) sim.world.grow(t, ge / TPD);
     // (scent fades: to half in `scentHalf` hours, sooner in the rains)
     if (t % se === 0) sim.world.fadeScent(Math.pow(0.5, se / (sim.T.scentHalf / 24 * TPD) * (1 + sim.T.scentRain * sim.world.wetNow)));
+    if (sim.folk !== null) stepFolk(sim);
     stepAnimals(sim);
     if (sim.sea) stepSea(sim);   // (round twelve: the sea's swimmers, after the land's, on their own steps and dice)
     if (t % ld === ld - 1) healthDay(sim);
@@ -154,5 +158,7 @@ export function makeSim(over, { land = null } = {}) {
   for (let k = 0; k < SPECIES.length; k++) sim.tally.push(makeTally());
   sim.log.kinds = sim.lines.map((l) => l.k); sim.log.cols = logColumns(sim.log.kinds);
   yearly(sim);   // (year 0: where every species starts)
+  // (the animals that trusted someone in a saved game, found again: tame.js; asked for by nobody else)
+  if (S.world.tame) startFolk(sim, S.world.tame);
   return sim;
 }

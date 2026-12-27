@@ -18,6 +18,7 @@ export const IDLE = 0, WANDER = 1, GRAZE = 2, TO_WATER = 3, DRINK = 4, REST = 5,
 
 export class Animal {
   constructor() {
+    this.tm = null;   // (what it is to the people who feed it: tame.js; null for an animal nobody ever fed)
     this.id = 0; this.k = 0; this.lin = 0; this.sex = 0; this.g = null; this.alive = true; this.gen = 0;
     this.x = 0; this.y = 0; this.h = 0; this.vx = 0; this.vy = 0; this.v = 0; this.cell = 0; this.bank = 0;
     this.born = 0; this.grow = 1; this.m = 1; this.adult = 1; this.hatch = 1;

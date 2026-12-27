@@ -266,7 +266,9 @@ export const WHY = ['nothing is pressing', 'hunger is its strongest need', 'thir
   // (round twenty-seven: WHY_WADE_IN .. WHY_COME_OUT)
   'a hunter is after it: it runs for the water and wades in, deeper than that hunter follows', 'it stays in water too deep for the hunter that was after it, until that hunter has gone',
   'it is young and has strayed from the water: it goes back to where it can wade in from a hunter', 'the young fisher it was after is in water too deep for it: it stops and gives it up',
-  'the hunter has gone: it comes out of the water'];
+  'the hunter has gone: it comes out of the water',
+  // (Mathozoic Island, slice 5, an animal someone feeds: tame.js)
+  'someone holds out food to it', 'it is eating what someone gave it', 'someone ran at it', 'it goes along with someone it trusts', 'it stays where it was asked to'];
 export const WHY_LIE_UP = 98, WHY_TO_LIE = 99, WHY_SLIP_AWAY = 100, WHY_LEAVE = 101, WHY_SPREAD = 102;   // (round eighteen)
 export const WHY_LEAVE_BODY = 103, WHY_WARY = 104;   // (round nineteen)
 export const WHY_JOIN = 105, WHY_EDGE = 106;   // (round twenty)
@@ -277,6 +279,7 @@ export const WHY_PACK_WATER = 113, WHY_PACK_BODY = 114, WHY_PACK_WAIT = 115, WHY
 export const WHY_FLED_BACK = 117, WHY_PACK_SHOW = 118, WHY_GAVE_PACK = 119, WHY_TURN_PACK = 120, WHY_LEAVE_TWO = 121, WHY_WITH_SIB = 122, WHY_GATHER = 123, WHY_GATHER_JOIN = 124, WHY_DRIVE = 125, WHY_CATCH = 126;   // (round twenty-six)
 // (round twenty-eight: what a raptor pack and the hunter it faces are doing, with how many raptors there are, for a card's `pack` (engine.js cardOf); else null)
 export const packWords = (c) => { const p = c.pack; return !p || !p.n ? null : c.why === WHY_PACK_SHOW ? 'making a show, a pack of ' + p.n : c.why === WHY_GAVE_PACK ? 'giving way to a pack of ' + p.n : c.why === WHY_TURN_PACK || p.held ? 'holding its kill against ' + p.n : null; };
+export const WHY_HELD_OUT = 132, WHY_FED = 133, WHY_STARTLED = 134, WHY_WITH_YOU = 135, WHY_STAYS = 136;   // (tame.js)
 export const WHY_WADE_IN = 127, WHY_IN_WATER = 128, WHY_BY_WATER = 129, WHY_TOO_DEEP = 130, WHY_COME_OUT = 131;   // (round twenty-seven)
 export const WHY_TO_COVER = 85, WHY_LIE_LOW = 86;   // (round ten)
 export const WHY_TO_FEMALE = 83, WHY_CALL_FEMALE = 84;
@@ -337,15 +340,18 @@ export function stepAnimals(sim) {
   let k = 0, nd = 1e15; for (let i = 0; i < A.length; i++) { const a = A[i]; if (a.alive) { A[k++] = a; if (a.next < nd) nd = a.next; } } A.length = k;
   sim.nextDue = nd;
 }
+// (Mathozoic Island, slice 5: AN ANIMAL SOMEONE FEEDS, tame.js: what it does about people, after its own thinking; a.tm is null for every animal nobody ever fed, and then none of it is asked)
+let folkMind = null, folkAct = null; export function hookFolk(h) { folkMind = h.mind; folkAct = h.act; }
 function stepOne(sim, a) {
   const tick = sim.tick, el = (tick - a.last) * TICK;
   if (el > 0) { live(sim, a, el); if (a.alive && a.grow < 1) growOn(sim, a, el); }
   if (!a.alive) return;
   if (tick >= a.thinkAt) { think(sim, a); a.thought = tick; }
   if (!a.alive) return;
-  const L = stepLen(sim, a), next = (Math.floor(tick / L) + 1) * L, dt = (next - tick) * TICK;
+  const folk = a.tm !== null && folkMind(sim, a);
+  const L = folk ? 1 : stepLen(sim, a), next = (Math.floor(tick / L) + 1) * L, dt = (next - tick) * TICK;
   a.x0 = a.x; a.y0 = a.y; a.last = tick; a.next = next;
-  SHORT = 0; act(sim, a, dt);
+  SHORT = 0; if (folk && a.tm.on) folkAct(sim, a, dt); else act(sim, a, dt);
   if (!a.alive) return;
   // (round three: a step that ended where it slid along a trunk ends that soon: the next step goes on from there, so a body among
   // trees walks at its pace, round the trunks, and is drawn along each straight piece)
@@ -450,8 +456,8 @@ function live(sim, a, dt) {
   // infected or sick animal smells stronger (DAY clock: as much in a fortieth of a day as the old lab's step left)
   { const w = sim.world, g = (a.eats & B_MEAT) !== 0 ? w.scentHunt : w.scentPrey, k = a.scentK * (1 + (a.bleed > 0 || a.wound > 0 ? T.scentHurt : 0) + (a.sick > 0 ? T.scentHurt * 0.5 : 0)); if (g[a.cell] < 40) g[a.cell] += k * dt / OLD_DAY_STEP(); }
   a.energy -= burn * dt;
-  if (a.energy <= 0) { a.energy = 0; a.health -= sim.starveSec * dt; if (a.health <= 0) { die(sim, a, HUNGER); return; } }
-  if (a.water <= 0) { a.water = 0; a.health -= sim.thirstSec * dt; if (a.health <= 0) { die(sim, a, THIRST); return; } }
+  if (a.energy <= 0) { a.energy = 0; if (a.tm === null || !a.tm.tame) a.health -= sim.starveSec * dt; if (a.health <= 0) { die(sim, a, HUNGER); return; } }
+  if (a.water <= 0) { a.water = 0; if (a.tm === null || !a.tm.tame) a.health -= sim.thirstSec * dt; if (a.health <= 0) { die(sim, a, THIRST); return; } }
   // (bleeding: a share of its health a day, twice as fast while it runs)
   if (a.bleed > 0) { a.health -= a.bleed * dt / DAY_SECS * (a.v > a.walk * 1.2 ? 2 : 1); if (a.health <= 0) die(sim, a, BLED); }
 }
@@ -488,7 +494,7 @@ function eatHere(sim, a, dt) {
 }
 // (food reaches its reserves, less the share a caring parent passes to its young, less what its parasites take)
 // (WATER FROM FOOD: the food that keeps a resting body going for a day carries `wet` of that day's water with it)
-function gain(sim, a, food, wet, src = SRC_OWN) {
+export function gain(sim, a, food, wet, src = SRC_OWN) {
   sim.tally[a.k].food += food; if (PROBE !== null && PROBE.gain) PROBE.gain(sim, a, food);   // (round twenty-five: a watch-only hook for the rigs)
   if (a.grow < 1) sim.tally[a.k].yFood[bandOf(a.grow) * YSOURCES.length + src] += food;
   if (wet > 0 && a.water < 1) { a.water += food / a.restSec * a.wSec * wet; if (a.water > 1) a.water = 1; }
@@ -2597,13 +2603,13 @@ function warnedNear(sim, a) {
 }
 
 // ---------------------------------------------------------------- doing it ----
-function stop(a) { a.v = 0; a.vx = 0; a.vy = 0; a.soar = false; }
+export function stop(a) { a.v = 0; a.vx = 0; a.vy = 0; a.soar = false; }
 // (round three: it turns where it stands to face `h`, unless that would swing its body into a trunk or boulder it is clear of now)
 // (Mathozoic Island, slice 3: A BUILT FENCE, fence.js, is one more thing in a body's way, for every animal its STOPS names; sim.world.fence is null where none was ever put up)
 const fenceFor = (w, a) => (w.fence !== null && w.fence.STOPS.walker(a) ? w.fence : null);
-function turnTo(sim, a, h) { const F = fenceFor(sim.world, a); if (F !== null && F.hits(a.x, a.y, h, a.bodyS, a.bodyR) > F.hits(a.x, a.y, a.h, a.bodyS, a.bodyR)) return; const O = sim.world.obstacles; if (O !== null && sim.T.trees > 0 && !a.flies && a.bodyS > 0.3 && PH.inObstacle(O, sim.T, a.x, a.y, h, a.bodyS, a.bodyR, a.m) && !PH.inObstacle(O, sim.T, a.x, a.y, a.h, a.bodyS, a.bodyR, a.m)) return; a.h = h; }
+export function turnTo(sim, a, h) { const F = fenceFor(sim.world, a); if (F !== null && F.hits(a.x, a.y, h, a.bodyS, a.bodyR) > F.hits(a.x, a.y, a.h, a.bodyS, a.bodyR)) return; const O = sim.world.obstacles; if (O !== null && sim.T.trees > 0 && !a.flies && a.bodyS > 0.3 && PH.inObstacle(O, sim.T, a.x, a.y, h, a.bodyS, a.bodyR, a.m) && !PH.inObstacle(O, sim.T, a.x, a.y, a.h, a.bodyS, a.bodyR, a.m)) return; a.h = h; }
 // (turn to face a point: at once as before, or with "Blows by angle" as fast as its body turns; how far it still has to turn)
-function face(sim, a, dx, dy, dt = 0.5) {
+export function face(sim, a, dx, dy, dt = 0.5) {
   // (round four: and a giant plant eater a pack is taking down turns as fast as its body can too, so the pack can reach its sides)
   const want = Math.atan2(dy, dx); if (!(sim.T.angles > 0) && !giantHunt(sim, a)) { a.h = want; return 0; }
   let dh = want - a.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI; const tr = a.turn * 0.6 * dt;   // (a body standing its ground pivots slower than it turns on the move)
@@ -2616,7 +2622,7 @@ function inFront(a, b) { let th = Math.atan2(b.y - a.y, b.x - a.x) - a.h; while 
 // (turn toward a heading as fast as its body can, and move at `pace` of its top speed for `dt` seconds, never more than `most`
 // metres; deep water, the sea, ground too steep for it and the map's edge turn it aside. The real-time lab: a long step is
 // walked in pieces of half a cell, so it never passes through what it could not walk; slopes slow it (world.js))
-function steer(sim, a, want, pace, most, dt) {
+export function steer(sim, a, want, pace, most, dt) {
   const w = sim.world; HIT = false;
   let dh = want - a.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
   const tr = a.turn * (a.state === FLEE ? 2.2 : pace > 1.5 ? 1 : 1.7) * dt;   // (an animal running for its life spins round faster than one running something down)
@@ -2806,7 +2812,7 @@ function clearWay(w, a, tx, ty, d, open = false) {   // (round twenty-four: `ope
   // (round two: on the island the fine cells say whether the trees and boulders leave its body room that way too)
   if (w.island && w.obstacles !== null) { const e = Math.min(d, 120); return w.clearLine(a.x, a.y, a.x + ux * e, a.y + uy * e, a.m, open); } return true; }
 function noWay(sim, a, tx, ty) { a.noWayT = sim.tick; a.noWayX = tx; a.noWayY = ty; a.noWayAx = a.x; a.noWayAy = a.y; a.route = null; }
-function goTo(sim, a, tx, ty, pace, dt) {
+export function goTo(sim, a, tx, ty, pace, dt) {
   const dx = tx - a.x, dy = ty - a.y, d = Math.sqrt(dx * dx + dy * dy);
   a.soar = a.flies && d > SOAR_D && pace < FLAT;
   if (d < 1.5) { stop(a); a.route = null; return d; }

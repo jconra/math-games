@@ -18,6 +18,7 @@ import { sicken } from './health.js?v=36';
 import { groupsNow } from './herds.js?v=35';
 import { loadLand } from './island.js?v=34';
 import { changeFence } from './fence.js?v=1';
+import { tellFolk, folkNow } from './tame.js?v=1';
 import { seaDie, seaCard, findAny, addFamily } from './sea.js?v=36';
 // (round fourteen: the species inside its kind an animal is, by name, for a kind that has several; '' for a kind of one)
 const formOf = (a) => { const F = SPECIES[a.k].forms; return F && F.length > 1 ? (F[a.form | 0] || F[0])[0] : ''; };
@@ -104,7 +105,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
     for (let i = 0; i < BN.length; i++) { const q = BN[i]; beach[i * 4] = q.x; beach[i * 4 + 1] = q.y; beach[i * 4 + 2] = q.n; beach[i * 4 + 3] = q.dugAt !== undefined && sim.tick - q.dugAt < 60 ? 1 : 0; }
     // (the animal being watched: everything its card shows, a few times a second)
     let card = null; if (watch && now() - lastCard > 120) { card = cardOf(watch); lastCard = now(); }
-    post({ type: 'frame', tick: sim.tick, speed, paused, rate, light: sim.light, wet: sim.world.wetNow, n: sim.animals.length + (sim.sea ? sim.sea.animals.length : 0), buf, dead, seaDead, beach, nests, news, card, tps: speed * BASE, grounds, calls, hurts, breaths, behind: acc }, [buf.buffer, dead.buffer, seaDead.buffer, beach.buffer, nests.buffer, grounds.buffer, calls.buffer, hurts.buffer, breaths.buffer]);
+    post({ type: 'frame', tick: sim.tick, speed, paused, rate, light: sim.light, wet: sim.world.wetNow, n: sim.animals.length + (sim.sea ? sim.sea.animals.length : 0), buf, dead, seaDead, beach, nests, news, card, tps: speed * BASE, grounds, calls, hurts, breaths, behind: acc, folk: sim.folk !== null ? folkNow(sim) : null }, [buf.buffer, dead.buffer, seaDead.buffer, beach.buffer, nests.buffer, grounds.buffer, calls.buffer, hurts.buffer, breaths.buffer]);
     lastFrame = now();
   }
   // (round six: the big animals and the herds and packs, about once a second, for the Stories window. A big animal is a grown
@@ -128,7 +129,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
   }
   function cardOf(a) {
     const t = a.target, L = sim.lines;
-    return { id: a.id, lin: a.lin, k: a.k, name: L[a.lin].name, form: SPECIES[a.k].forms ? SPECIES[a.k].forms[a.form][0] : '', sex: a.sex, age: (sim.tick - a.born) / TPY, life: a.lifeSteps / TPY, grow: a.grow, kg: a.m, adultKg: a.adult, alive: a.alive, cause: a.cause, fail: a.alive ? failOf(sim, a) : 0, never: sim.T.oldNever > 0,
+    return { id: a.id, lin: a.lin, k: a.k, tame: a.tm !== null ? { tame: a.tm.tame, trust: a.tm.trust } : null, name: L[a.lin].name, form: SPECIES[a.k].forms ? SPECIES[a.k].forms[a.form][0] : '', sex: a.sex, age: (sim.tick - a.born) / TPY, life: a.lifeSteps / TPY, grow: a.grow, kg: a.m, adultKg: a.adult, alive: a.alive, cause: a.cause, fail: a.alive ? failOf(sim, a) : 0, never: sim.T.oldNever > 0,
       energy: a.energy / a.eMax, water: a.water, tired: a.tired, wind: a.wind, health: a.health, state: a.state, why: a.why, u: [a.uFear, a.uThirst, a.uHunger, a.uRest, a.uMate],
       // (round sixteen: its own grown weight and top speed against its species' usual, with "Each species lives by its own weight and speed")
       body: bodyLine(a),
@@ -219,6 +220,7 @@ export function makeEngine(post, { budget = 14 } = {}) {
     }
     else if (m.type === 'move') { const a = sim.animals.find((x) => x.id === m.id); if (a && sim.world.canWalk(m.x, m.y, a)) { a.x = m.x; a.y = m.y; a.homeX = m.x; a.homeY = m.y; a.cell = sim.world.cellAt(m.x, m.y); a.bank = sim.world.bank[a.cell]; a.thinkAt = sim.tick; a.x0 = a.x; a.y0 = a.y; a.vx = a.vy = 0; a.last = sim.tick; a.next = sim.tick + 1; sim.nextDue = Math.min(sim.nextDue, a.next); sendFrame(); } }
     else if (m.type === 'fence') changeFence(sim, m);   // (a built fence's pieces put up and taken down, fence.js)
+    else if (m.type === 'folk') tellFolk(sim, m);   // (where people are, the food they offer, what a tame one is asked: tame.js)
     else if (m.type === 'sicken') { const a = sim.animals.find((x) => x.id === m.id); if (a) { a.immuneUntil = 0; sicken(sim, a); sim.note('A sickness was started by hand in a ' + sim.lines[a.lin].name); } }
     else if (m.type === 'bench') {
       // (for timing the lab: fill the map to `n` animals, in the starters' shares, and count the steps run in a few seconds)
