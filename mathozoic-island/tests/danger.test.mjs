@@ -105,9 +105,12 @@ test('the cot stands clear of the wall, of the console and of the desk, with roo
   const pillow = x - long * 0.4; assert.ok(Math.abs(lamp.wall + lamp.arm - pillow) < 0.15 && lamp.up > 1 && lamp.up < 1.3);
 });
 test('a blow lands as its mouth gets to you: not at once from half a metre off, at the latest a moment later, and at its nearest if it goes away again', () => {
-  const lands = new Function(line(D, 'lands').replace(/, HIM = .*$/, ';') + '\nreturn lands;')(), H = DANGER.hit, run = (at) => { const b = { t: 0, near: Infinity, m: null }; let n = 0; while (n < 200 && !lands(b, at(n / 60), 0, 1 / 60, H)) n++; return [n / 60, b.near]; };
+  const lands = new Function(line(D, 'lands').replace(/, HIM = .*$/, ';') + '\nreturn lands;')(), H = DANGER.hit, run = (at, up = () => 1, bit = 9) => { const b = { t: 0, near: Infinity, m: null, bit: false }; let n = 0; while (n < 200 && !lands(b, at(n / 60), 0, up(n / 60), 1 / 60, H)) { n++; b.bit = n / 60 >= bit; } return [n / 60, b.near]; };
   { const [t, near] = run((t) => 0.86 - t * 2); assert.ok(t > 0.15 && t < 0.3, 'after ' + t); assert.ok(near < H.at); }   // (on its way: as it is there)
   { const [t, near] = run((t) => (t < 0.2 ? 0.9 - t : 0.7 + (t - 0.2) * 3)); assert.ok(t > 0.19 && t < 0.25, 'after ' + t); assert.ok(Math.abs(near - 0.7) < 0.03); assert.ok(reaches({ x: near, z: 0 }, 3, { x: 0, z: 0 })); }   // (it goes on by: judged by how near it was)
   assert.ok(Math.abs(run(() => 1.5)[0] - H.within) < 0.04, 'it stands there out of reach: a miss, and soon'); assert.ok(run(() => 0.2)[0] < 0.02);
+  // (a tall one's head is high over you as it is there: the blow lands as it comes down, or as its jaws are told to have closed, though you have gone on a step or two by then)
+  { const [t] = run(() => 0.2, (t) => (t < 0.3 ? 3 : 3 - (t - 0.3) * 12)); assert.ok(t > 0.38 && t < 0.45, 'after ' + t); } { const [t, near] = run((t) => 0.3 + t * 3, () => 2.6, 0.33); assert.ok(Math.abs(t - 0.33) < 0.02, 'after ' + t); assert.ok(near < 0.31); }
+  assert.match(D, /e\.what === 'bites'\) \{ for \(const b of blows\) if \(b\.e\.id === e\.id\) b\.bit = true; \}/);
   assert.match(D, /blows\.push\(\{ e, t: 0/); assert.match(D, /if \(blow\(blows\[i\], dt\)\) blows\.splice\(i, 1\)/);
 });

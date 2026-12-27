@@ -26,7 +26,7 @@ export const through = (runs, a, b) => { for (const r of runs) for (const p of r
 // (what a blow from an animal does: the mouth where it is drawn, its size, and somebody: does it reach him?)
 export const reaches = (mouth, len, p) => Math.hypot(mouth.x - p.x, mouth.z - p.z) < 0.75 + Math.min(1.9, len * 0.14);
 // (when it lands: as its mouth is at him, or goes away from him again, or its time is up; b.m: where it was at its nearest, from him, which says whether it reached)
-export const lands = (b, x, z, dt, H) => { const d = Math.hypot(x, z), off = b.t > 0.1 && d > b.near + 0.03; if (d < b.near) { b.near = d; b.m = { x, z }; } b.t += dt; return d < H.at || off || b.t >= H.within; }, HIM = { x: 0, z: 0 };
+export const lands = (b, x, z, up, dt, H) => { const d = Math.hypot(x, z), low = up < H.tall, off = low && b.t > 0.1 && d > b.near + 0.03; if (d < b.near) { b.near = d; b.m = { x, z }; } b.t += dt; return b.bit || (low && d < H.at) || off || b.t >= H.within; }, HIM = { x: 0, z: 0 };
 // (someone up on the lookout, so many metres over the ground: only the biggest hunters reach that high)
 export const reachesUp = (high, kg) => !(high > 1.5) || kg > 1000;
 
@@ -85,13 +85,14 @@ export async function make(G) {
   const blows = [];
   function blow(b, dt) {
     const e = b.e; if (K.on === 'dark' || K.on === 'shut') return true; if (e.who === 0 && G.of.tame?.mount?.on) return true; if (e.who === 0 ? G.of.canoe?.on : G.of.canoe?.aboard) return true; /* (out in the canoe nothing gets at you) */ const p = P(e.who).pos, a = M.of(e.id), m = M.mouth(e.id) || a || e; if ((e.who === 0 && K.busy) || inside(p) || safe(p) || (e.who === 1 && mate.down)) return true;
-    if (!lands(b, m.x - p.x, m.z - p.z, dt, C.hit)) return false;
+    if (!lands(b, m.x - p.x, m.z - p.z, m.y === undefined ? 0 : m.y - p.y, dt, C.hit)) return false;
     if (reaches(b.m, a ? a.len : 3, HIM) && reachesUp(G.of.defence?.high(P(e.who)) || 0, a?.kg || 0) && !through(runs(), a || e, p)) hurt(e.harm, { from: a || e, push: e.push, who: e.who, why: 'animal' }); else { tell({ what: 'missed', who: e.who, id: e.id }); if (e.who === 0) line('that was close', 12); } return true;
   }
   M.on((e) => {
     if (K.on === 'dark' || K.on === 'shut') return;          // (hours go by in a moment then: nothing of them is heard, and no wall is tried)
     if (e.what === 'strike') {
-      blows.push({ e, t: 0, near: Infinity, m: null }); }
+      blows.push({ e, t: 0, near: Infinity, m: null, bit: false }); }
+    else if (e.what === 'bites') { for (const b of blows) if (b.e.id === e.id) b.bit = true; }          // (a tall one's head has come down to you)
     else if (e.what === 'called' && called) { called.ids = e.ids; if (called.kind === 'storm') { const same = big.id === e.ids[0]; const c = M.of(e.ids[0]); big = { ...(same ? big : {}), id: e.ids[0], name: c ? c.called : '', kind: c ? c.name : '', nights: (same ? big.nights || 0 : 0) + 1 }; R.back = same; } }
     // (seen by one: by the lab the word is to go in, where nothing gets at you; farther out, that it has seen you)
     else if (e.what === 'sees') { if (!inside(me.pos) && meant(e.who)) line(Math.hypot(me.pos.x - L.x, me.pos.z - L.z) < C.homeward ? 'get inside' : 'its watching us', 25); }

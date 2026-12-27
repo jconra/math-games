@@ -323,7 +323,7 @@ A stalk is read before it is a hit: it stops and looks, comes round behind with 
 | `isle.minds.add({ x, z, r, kind, force })` -> id | something hunters mind (a light, a fire, a wire): they stop at its edge and go round. `move(id, { ... })`, `remove(id)` |
 | `isle.hunters(x, z, r)` | who is near with somebody or the lab in mind: `{ id, kind, name, called, x, z, off, mind, ph, who, siege, health }`, `mind` `'watching'`, `'stalking'`, `'testing'`, `'leaving'` |
 | `isle.hit(id, { harm, from, push })`, `isle.scareOff(id, from, why, secs)` | it is struck, or takes fright. `lifeOf(kg)`: how much harm an animal takes |
-| `isle.minds.on(fn)` | `fn({ what, id, ... })` on the frame it is seen: `'stalk'`, `'crouch'`, `'strike'` (`who`, `harm`, `push`), `'edge'`, `'claw'`, `'leap'`, `'leant'` (`piece`, `times`), `'way in'`, `'goes'`; of a heavy one `'step'` as each foot comes down; all of them are at the top of `minding.js` |
+| `isle.minds.on(fn)` | `fn({ what, id, ... })` on the frame it is seen: `'stalk'`, `'crouch'`, `'strike'` (`who`, `harm`, `push`: told of a quarter of a second before it is there), `'bites'` (its jaws have come down: a blow lands then), `'edge'`, `'claw'`, `'leap'`, `'leant'` (`piece`, `times`), `'way in'`, `'goes'`; of a heavy one `'step'` as each foot comes down; all of them are at the top of `minding.js` |
 | `isle.minds.mouth(id)`, `down(on)`, `taken(x, z)` | where its mouth is drawn; whoever they are after has fallen, and they lose interest; what lay dead there is gone (somebody took it) |
 
 By night their eyes catch the light and the moon lies along their backs (`eyes.js`): the first of them that is seen among dark leaves. `isle.weather.shiver(k)` makes standing water tremble, for a heavy foot.

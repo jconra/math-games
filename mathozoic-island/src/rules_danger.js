@@ -12,7 +12,7 @@ export const DANGER = {
     ahead: 0.5,
   },
   // ---- a hit ----
-  hit: { push: 1.1, secs: 0.42, stagger: 0.9, safe: 2.2, at: 0.42, within: 0.45 },          // (metres you are pushed back for each 1 the blow says; how long that takes; how long you are unsteady; after a blow nothing lands for so long; it lands when its mouth is so near your middle, or so many seconds after it is told of)
+  hit: { push: 1.1, secs: 0.42, stagger: 0.9, safe: 2.2, at: 0.42, tall: 1.75, within: 0.5 },          // (metres you are pushed back for each 1 the blow says; how long that takes; how long you are unsteady; after a blow nothing lands for so long; it lands when its mouth is so near your middle and no higher than so over your feet, or as its jaws close, or so many seconds after it is told of)
   low: { under: 34, slow: 0.72, edge: 0.55 },          // (health under this: the edges stay a little dark and you go slower)
   // ---- down, and awake again ----
   down: { knees: 0.7, side: 1.5, shut: 1.3, dark: 1.2, open: 2.2, wake: 50, hours: 3, food: 30 },          // (seconds down to your knees and on your side; the picture closing, dark, and open again; health on waking; hours gone by; food and water are never less than this then)

@@ -20,6 +20,8 @@
 //   each frame: const out = crowd.step(dt, list)   list: [{ id, kind, model, state, v, x, z, s, hurt, meat, fly }]
 //     (fly: a flying model: it takes off, flies, lands and perches by its speed; its answer's alt is its height)
 //     (v: speed in m/s on the ground; s: the model's scale, so a clip's speed in metres is its speed times s)
+//     (blow: it strikes at somebody, and its jaws are to close in so many seconds: its Attack begins at once, whatever it was at, so far
+//      into it that they do, and plays to its end once, however long `blow` is still said; then it goes on as its mood says)
 //   out.get(id) -> { a: { clip, t, w, loop }, b: { clip, t, w, loop } | null, mood }
 // Clip lists and speeds come from models/clips.json (the rig's own numbers: seconds of each clip, metres a second of
 // Walk, Run, Sniff, Stalk and Limp at the model's own size).
@@ -65,6 +67,7 @@ export const ONCE = new Set(['LookAround', 'Scratch', 'Shake', 'RubLeft', 'RubRi
 export const TRAVEL = new Set(['Walk', 'Run', 'Sniff', 'Stalk', 'Limp']);
 export const STILL = 0.15;   // m/s: slower than this, an animal stands (its step's drift is not a walk)
 export const GAP = 4 / 30;   // s: two neighbours on one clip are never nearer than this in it (four frames at 30 a second)
+export const BLOW = 0.42;    // the share of his Attack, every model's, at which its head has come down
 export const NEAR = 45;      // m: animals of a kind within this of one another are "neighbours" (seen together)
 
 // a steady random number 0..1 from whole numbers (an animal's own number for a clip, the same every load)
@@ -202,6 +205,9 @@ export function makeCrowd({ info, near = NEAR, gap = GAP } = {}) {
     const mood = a.mood || MOOD[a.state] || 'idle', moving = a.v >= STILL;
     // (a change of mood or of travelling clip waits for the animal's own short pause: a herd never turns as one)
     const target = (moving ? 'm:' : 's:') + mood;
+    if (a.blow == null) d.struck = false;
+    else if (!d.struck && d.cur && d.sp.Attack && !d.lying && !d.rising) { d.struck = d.blowing = true; start(d, 'Attack', nb, { once: true, at: Math.max(0, d.sp.Attack[0] * BLOW - a.blow * ownSpeed(d.id, 'Attack')), fade: 0.14 }); }
+    if (d.blowing) { if (d.cur.ran < d.cur.end && mood !== 'flinch') { d.mood = mood; return; } d.blowing = false; d.want = ''; d.pending = { to: target, wait: 0 }; }
     if (target !== d.want) {
       if (!d.pending || d.pending.to !== target) d.pending = { to: target, wait: (moving !== (d.want[0] === 'm') ? 0.02 + 0.18 * d.rnd() : 0.05 + 0.45 * d.rnd()) };
     }
