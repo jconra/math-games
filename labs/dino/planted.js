@@ -14,7 +14,7 @@ import { hash01 } from './driver.js?v=7';
 // fruit is where somebody on foot can reach it, and that is true of the real tree
 export const TREE = { kind: 'fig', tall: [5, 5.8] }, BUSH = { tall: [1.35, 1.6] };
 export const FRUIT = { a: '#5e1f2b', b: '#c4633c', r: 0.045, bunches: 16, of: 6, low: 0.9, high: 2.5 };          // (its dark and light side; half as wide, metres; so many bunches of so many; from so high to so high over the ground)
-const mix = (a, b, k) => a + (b - a) * k, NOTHING = { changed() {}, places: () => [], going() {}, gone() {}, update() {}, dispose() {} };
+const mix = (a, b, k) => a + (b - a) * k, NOTHING = { changed() {}, beds() {}, places: () => [], going() {}, gone() {}, update() {}, dispose() {} };
 
 export function makePlanted({ L, store, heightAt, plants, felled, work = NOTHING, onChange = () => {} }) {
   const api = {}, all = () => [...store.sown.values()], idOf = (r) => (r.kind === 'berry' ? bushId(r.n) : treeId(r.n)), recOf = (id) => (typeof id === 'string' ? store.sown.get(+id.slice(1)) : null), changed = () => { felled()?.sown(); work.changed(); onChange(); };
@@ -29,6 +29,8 @@ export function makePlanted({ L, store, heightAt, plants, felled, work = NOTHING
       if (!P.sow(r)) { store.unsow(n); return null; } changed(); return idOf(r);
     },
     take(id) { const r = recOf(id); if (!r) return false; plants()?.dug(r.n); store.unsow(r.n); work.gone(r.n); changed(); return true; },
+    // (the dug earth: round each, or one bed under a whole row)
+    beds: (yes) => work.beds(yes),
     // (for trying: as if it had been planted so many of the island's days ago)
     age(id, days) { const r = recOf(id); if (r) { r.at = store.now - days; changed(); } },
     near: (x, z, reach) => all().filter((r) => Math.hypot(r.x - x, r.z - z) < reach + 0.7).map(tell), list: () => all().map(tell), get: (id) => { const r = recOf(id); return r ? tell(r) : null; },

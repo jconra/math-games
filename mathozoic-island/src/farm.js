@@ -116,7 +116,7 @@ export async function make(G) {
   // your partner: clear of the row, watching
   const seen = new Map(); function mate() { if (!J || J.state === 'ask' || J.state === 'hold') return null; const q = J.list[J.i]; if (!q) return null; let b = q.kind ? q : seen.get(q); if (!b) { b = { x: q.x, z: q.z, turn: 0, w: 1.5, d: 1.5, tall: 1, to: (x, y, z, v = V) => v.set(q.x + x, floor(q.x, q.z) + y, q.z + z).clone() }; seen.clear(); seen.set(q, b); } return S.watch(b); }
 
-  gather.more.push(more);
+  gather.more.push(more); if (G.address?.get('bed') === 'B') P.beds?.(true);          // (?bed=B, to choose by: one strip of dug earth under the whole row)
   for (const t of (G.address?.get('planted') || '').split(',').filter(Boolean)) { const [what, r, f, age] = t.split(':'), x = lab.x + lab.out[0] * +f - lab.out[1] * +r, z = lab.z + lab.out[1] * +f + lab.out[0] * +r, id = P.put(what, x, z); if (id && +age) P.age(id, +age); }
   return { get job() { return J; }, patch, begin, stop, bend, more, beside, step(dt) { still = me.speed < 0.1 && !J && !gather.job ? still + dt : 0; if (over > 0 && (over -= dt) <= 0) ask.ringOff(); } };
 }

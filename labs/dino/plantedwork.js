@@ -1,6 +1,6 @@
 // WHAT SOMEBODY PLANTED, DRAWN (planted.js has the calls): the dug earth round each, and the ripe fruit on a tree. The plants themselves are the forest's own (felled.js while they grow, plants.js after).
 //   const W = makePlantedWork({ store, group, heightAt, plants, felled })      W.changed() something was planted or dug up      W.update(dt, camera)
-//   W.places(s) where each bunch hangs on a tree (plants.js spot), in the world      W.going(n, secs) its fruit goes, a part at a time      W.gone(n) the tree is no more
+//   W.beds(yes) a row's earth is one strip        W.places(s) where each bunch hangs on a tree (plants.js spot), in the world      W.going(n, secs) its fruit goes, a part at a time      W.gone(n) the tree is no more
 import * as THREE from 'three';
 import { sownUp } from './gather.js?v=4';
 import { on } from './dials.js?v=6';
@@ -21,8 +21,13 @@ export function makePlantedWork({ store, group, heightAt, plants, felled }) {
     for (let i = 0; i < 900; i++) { const x = hash01(i, 1, 61) * S, y = hash01(i, 2, 61) * S, r = 1 + 5 * hash01(i, 3, 61) ** 3, v = Math.floor(90 + 120 * hash01(i, 4, 61)); for (const [a, b] of [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]]) { g.fillStyle = `rgba(20,20,20,0.4)`; g.beginPath(); g.ellipse(x + a + r * 0.25, y + b + r * 0.35, r, r * 0.85, i, 0, 7); g.fill(); g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.ellipse(x + a, y + b, r, r * 0.8, i, 0, 7); g.fill(); } }
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
   }
+  // (asked for as beds: the earth between two bushes that stand next to each other in a row is dug too, one strip under the whole row; the way that has more of them is the row's, and between two rows the ground is left)
+  let beds = false; function between(list) {
+    const L = list.filter((r) => r.kind === 'berry'), ways = [[], []]; for (let i = 0; i < L.length; i++) for (let k = 0; k < i; k++) { const a = L[i], b = L[k], dx = Math.abs(a.x - b.x), dz = Math.abs(a.z - b.z); if (Math.hypot(dx, dz) > 1.9) continue; ways[dx > dz ? 0 : 1].push({ n: a.n * 3 + b.n, kind: 'berry', x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, at: Math.max(a.at, b.at) }); }
+    return ways[0].length >= ways[1].length ? ways[0] : ways[1];
+  }
   function layEarth() {
-    const list = all(), N = EARTH.round, R = EARTH.rings, per = 1 + (R.length - 1) * N; if (!earth) { earth = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: skin(), vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); earth.name = 'dug earth'; earth.receiveShadow = true; earth.frustumCulled = false; earth.renderOrder = 1; group.add(earth); }
+    const own = all(), list = beds ? [...own, ...between(own)] : own, N = EARTH.round, R = EARTH.rings, per = 1 + (R.length - 1) * N; if (!earth) { earth = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: skin(), vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); earth.name = 'dug earth'; earth.receiveShadow = true; earth.frustumCulled = false; earth.renderOrder = 1; group.add(earth); }
     const P = new Float32Array(list.length * per * 3), U = new Float32Array(list.length * per * 2), C = new Float32Array(list.length * per * 4), I = []; rising = false;
     list.forEach((r, q) => {
       const up = sownUp(store.now - r.at), wide = r.kind === 'berry' ? EARTH.berry : EARTH.tree, o = q * per, seed = r.n % 97; if (up < 1) rising = true;
@@ -55,7 +60,7 @@ export function makePlantedWork({ store, group, heightAt, plants, felled }) {
   }
 
   return {
-    changed() { stale = true; }, going(n, secs) { going.set(n, { t: 0, secs }); }, gone(n) { going.delete(n); }, places(s) { placed(s); const at = M.clone(); return fruits().parts.flatMap((p) => p.spots.map((q) => V.set(...q).applyMatrix4(at).toArray())); },
+    changed() { stale = true; }, beds(yes) { beds = !!yes; stale = true; }, going(n, secs) { going.set(n, { t: 0, secs }); }, gone(n) { going.delete(n); }, places(s) { placed(s); const at = M.clone(); return fruits().parts.flatMap((p) => p.spots.map((q) => V.set(...q).applyMatrix4(at).toArray())); },
     update(dt, camera) {
       const P = plants(); if (!P) return; if (P.laidOut !== laid) { laid = P.laidOut; stale = true; } if ((stale || rising) && (store.sown.size || earth)) { stale = false; layEarth(); }
       if (earth) { const e = camera.position; let d = 1e9; for (const r of store.sown.values()) d = Math.min(d, Math.hypot(r.x - e.x, r.z - e.z)); earth.visible = P.shown && d < far * 1.6; } drawFruit(dt, camera);
