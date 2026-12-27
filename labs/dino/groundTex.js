@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { ratioTile, meadowTile, paintSand, paintStrata, paintNoise, packTiles, RATIO } from './groundPaint.js?v=1';
 import { looks } from './land.js?v=7';
+import { WET, WET_GLSL, RAIN_GLSL } from './wet.js?v=1';
 
 // each tile's size on the ground in metres (the two copies are read at this and at 0.87 of it, turned)
 export const TILE = { meadow: 2.6, dirt: 3.3, litter: 2.9, stone: 5.0, sand: 2.3, strataW: 11, strataH: 7, noise: 211, mid: 37, fine: 0.7, pebble: 1.3 };
@@ -54,8 +55,8 @@ uniform sampler2D tMeadow, tDirt, tLitter, tStone, tSand, tStrata, tNoise, tPack
   #define ROCK_TONE 1.0   // (how much darker than the pale the rock is here: terrain.js)
 #endif
 uniform vec3 uSandCol, uDirtCol, uMudCol, uLitterCol, uStoneCol; uniform float uSeaY;
-float gRelief = 0.0;
-vec2 gRot(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
+float gRelief = 0.0, gPool = 0.0, gSoak = 0.0;          // (gPool: a puddle here; gSoak: how wet: the rain, below)
+${WET_GLSL}${RAIN_GLSL}vec2 gRot(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
 // (a tile read twice, turned and shifted; the two take turns by a noise n, the taller of the two winning near the change)
 vec4 gTwo(sampler2D t, vec2 p, float k, float n) {
   vec4 a = texture2D(t, p * k), b = texture2D(t, gRot(p, 2.1) * (k * 1.15) + vec2(0.41, 0.17));
@@ -151,6 +152,16 @@ const FRAG_COLOUR = `
 #endif
   diffuseColor.rgb = gCol;
 #endif
+  if (uFlash > 0.0) diffuseColor.rgb = flashed(diffuseColor.rgb);
+  // RAIN (weather.js): the ground soaks it up and goes dark, rock least and bare earth most; and where it lies level, water stands in the hollows its own noise makes, more of it the wetter
+  if (uWet.x > 0.0) {
+    gSoak = uWet.x * smoothstep(-0.1, 0.3, gAbove); vec3 wetC = wetDark(diffuseColor.rgb, 0.46 - 0.12 * vGMix.y - 0.06 * wS); 
+  #if GROUND_TIER > 0
+    float lies = gN.g * 0.5 + gM.a * 0.42 + 0.16 * (1.0 - gH) + 0.05 * gM.r; gPool = smoothstep(0.955, 0.988, gn.y) * smoothstep(0.645, 0.7, lies + 0.1 * (gSoak - 1.0)) * smoothstep(0.45, 1.0, gSoak) * (1.0 - 0.85 * wS) * (1.0 - 0.6 * wF) * (1.0 - smoothstep(35.0, 110.0, gDist));
+    wetC = mix(wetC, wetC * vec3(0.42, 0.4, 0.36), gPool); gRelief *= 1.0 - gPool;
+  #endif
+    diffuseColor.rgb = mix(diffuseColor.rgb, wetC, step(0.001, gSoak));
+  }
 #ifdef WATER_SHORE
   // (a river's or a lake's edge: its last metre dark and wet, seen from far off too)
   diffuseColor.rgb *= 1.0 - 0.5 * smoothstep(0.25, 0.75, vGMix.z);
@@ -171,6 +182,13 @@ const FRAG_NORMAL = `
 #if GROUND_TIER == 2
   normal = gBump(-vViewPosition, normal, gRelief, faceDirection);
 #endif
+  if (gSoak > 0.0) {
+    vec3 wV = normalize(vViewPosition), wN = normal; float rough = 1.0;
+  #if GROUND_TIER > 0
+    if (gPool > 0.0) { vec2 rg = uWet.y > 0.0 ? rainRings(vGW.xz, length(vViewPosition) * 0.0011 / max(0.1, abs(wV.y))) : vec2(0.0); wN = normalize(mix(normal, (viewMatrix * vec4(normalize(vec3(-rg.x, 1.0, -rg.y)), 0.0)).xyz, gPool)); normal = wN; rough = 1.0 - gPool; }
+  #endif
+    totalEmissiveRadiance += gSoak * uWetSky * wetShine(dot(wN, wV), rough) * mix(0.95, 0.75, rough);
+  }
 #ifdef WATER_SHORE
   // (the light under water comes from all over the surface: seen from above, one steep side of the floor never shines out alone)
   if (wUnder < 0.5) normal = normalize(mix((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, normal, exp(min(0.0, vGW.y - uSeaY) / 2.0)));
@@ -204,7 +222,7 @@ export function makeGroundLook({ renderer, tier = 'normal', base = new URL('./gr
     if (m.userData.groundLook) return; m.userData.groundLook = true; mats.push(m);
     const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
     m.onBeforeCompile = (sh, r) => {
-      Object.assign(sh.uniforms, U, water ? water.uniforms : null);
+      Object.assign(sh.uniforms, U, WET, water ? water.uniforms : null);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_HEAD).replace('#include <project_vertex>', '#include <project_vertex>\n' + VERT_BODY);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n#define GROUND_TIER ' + t + '\n' + (water ? '#define WATER_SHORE\n' + water.glsl : '') + FRAG_HEAD).replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_COLOUR).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + FRAG_NORMAL);
       if (prev) prev(sh, r);       // (another look laid on this material, sea.js's, still holds)

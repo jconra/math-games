@@ -305,6 +305,14 @@ sills, posts or stones that reach down to the slope (`labs/dino/built.js` `isle.
 - For other systems: `G.of.home.S` (its save: `name` is the lab's own name, once it has one), `G.of.home.power.made()`. It asks softly for `G.of.power` (`made`, `on('radio')`, `want('message')`).
 - To look at it: `?power=26` (what the base makes) with `?home=desk`, `sent` (a message sent yesterday), `job:2` (two answers sent), `free` (all five) or `open` (the way open).
 
+## The weather
+
+`weather.js` is one system (`G.of.weather`); when it rains is in `rules_weather.js`, by the game's own number and the day, so the same game has the same weather again. Friendly: a cloud now and then. Adventure: showers
+now and then, and a rainy night once in a few. Scary: those showers, and a thunderstorm most nights, gathering at dusk and over by dawn. How often, and the hours, are stand-ins.
+- `storm(secs)` a thunderstorm now, for that long; `now`, `kind`, `wet`; `onBolt(fn)`; `lamp(name, { x, y, z, reach, colour } | null)` for a lamp the rain is seen falling in; `at(day, hour)` what is planned
+- What is heard: rain, rain on the roof when you are under it, wind, and thunder as long after its flash as it is far off. The animals and the island's own air are quieter in the rain (`sounds.hush`)
+- In the address: `?weather=clear|cloudy|rain|storm` holds it there, `?wseed=5` another game's weather. Saved: the game's number, the storm that was asked for, how wet things are
+
 ## In the address
 
 `?you=woman` the woman is you, `?q=potato|normal|gaming` pins a tier, `?gov ?govlog ?perf ?auto` the governor's (`shared/GOVERNOR.md`),

@@ -21,7 +21,8 @@ import { tableWith } from '../ecosystem-rt/costs.js?v=35';
 import { loadLand } from '../ecosystem-rt/island.js?v=34';
 import { makeDrawClock, makeTracks } from '../ecosystem-rt/drawclock.js?v=34';
 import { installAir, setAir, airOn, noLift } from './air.js?v=2';
-import { makeCloudSky } from './cloudSky.js?v=1';
+import { makeStormSky } from './stormsky.js?v=1';
+import { makeWeather } from './weather.js?v=1';
 import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } from './daylight.js?v=1';
 import { groundSteps, groundAt, seabedAt } from './terrain.js?v=13';
 import { plantSteps, librarySteps, FORM, LAWN } from './plants.js?v=54';
@@ -90,7 +91,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const group = new THREE.Group(); group.name = 'island'; scene.add(group);
   if (!sun || !hemi) ({ sun, hemi } = setScene(scene, { shadows: renderer.shadowMap.enabled && D.shadows.value > 0, size: D.shadows.value || 1024 })); else if (!scene.fog) scene.fog = new THREE.Fog(0xa9c8e4, 1500, 9000);
   group.visible = !gentle;   // (made gently, it is not seen till its first frame)
-  const sky = makeCloudSky({ radius: 30000 }); group.add(sky.mesh); airOn(sky.uniforms); sky.uniforms.cloudHeight.value = 2200; sky.uniforms.cloudScale.value = 1400;
+  const sky = makeStormSky({ radius: 30000 }); group.add(sky.mesh); airOn(sky.uniforms); sky.uniforms.cloudHeight.value = 2200; sky.uniforms.cloudScale.value = 1400;
 
   // ---- the island ----
   say('land', 'Reading the island…');
@@ -242,7 +243,8 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const lying = Lying ? Lying.makeLying({ L, land, group, renderer, store, heightAt, options: loose === true ? {} : loose, fences: (x, z, r) => fencing.near(x, z, r), onTrouble }) : null;
   if (lying) lying.api.bar((x, z, r) => building.api.list().some((b) => touches(b, { x, z, r, heading: 0, half: 0 })));          // (nor does a stick come back inside a building)
   // (the run's way to the hour asked for is not time spent here: the first moment it is there is where the counting begins)
-  function islandDays(t) { if (hour != null && t < startTick) clockTop = null; else if (clockTop === null || waiting || until !== null || t < clockTop - TPD) clockTop = t; else if (t > clockTop) { store.tick((t - clockTop) / TPD); clockTop = t; } }
+  // (weather.grows: what was picked and felled grows back a little faster while it rains, if a page says so)
+  function islandDays(t) { if (hour != null && t < startTick) clockTop = null; else if (clockTop === null || waiting || until !== null || t < clockTop - TPD) clockTop = t; else if (t > clockTop) { store.tick((t - clockTop) / TPD * (weather.now.rain > 0.02 ? weather.grows : 1)); clockTop = t; } }
   const readyPlants = (p) => { p.setOn(VIEW.plants); p.setGrass(VIEW.grass); plants = p; felled = makeFelled({ L, plants, group, renderer, store, heightAt, onTrouble }); felled.held = fencing.covers; fencing.clears(true); felled.wants(); berries = gather ? makeBerries({ plants, store, G: felled.G }) : { pick: () => null, update() {}, *ahead() {} }; if (lying) lying.plants(p.planted); if (building.any) building.clear(); };
   const makeBoulderSteps = () => boulderSteps({ L, land, group, flora: plants.flora, store, heightAt, bits: () => felled && felled.bits, seen: D.boulders.value, tier: D.soil.value, ground: D.ground.value });
   // (the first sight: when the plants are in, where a herd can be seen past them from the door; only then does the run begin)
@@ -254,14 +256,16 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // (the sky's light on the plants: DINO VIEW 3 took it from 0.4, so more of it reaches in under the crowns, where it is the only light)
   const PLANT_SKY = 0.46;
   const NOON = new THREE.Color(0xfff1dc).multiplyScalar(2.4);
+  // (the weather: weather.js, isle.weather. In clear weather it changes nothing)
+  const weather = makeWeather({ L, group, sky, renderer, camera, scene, heightAt, waterDepthAt, trunks: (x, z, r) => (plants ? plants.trunksNear(x, z, r) : []), onTrouble });
   let fixedHour = null;          // (the lab's "Always mid-morning": an hour the light stays at, whatever the run's)
   // (shade: { at: [x, y, z], wide }, the middle of the sun's shadow picture and half its width)
-  function applyLight(t, { at: tgt, wide: d }) {
-    sunDirection(fixedHour ?? hourAt(t), { lat: 16, season: 0.3, turn: 35 }, SUN); const e = elevationOf(SUN); daylightAt(e, DL); moonDirection(SUN, MOON);
-    const bySun = e > -3, L0 = bySun ? SUN : MOON;
-    sun.color.copy(bySun ? DL.sun : new THREE.Color(0x9fb2e0)); sun.intensity = bySun ? DL.sunI : DL.moonI; hemi.color.copy(DL.hemiSky); hemi.groundColor.copy(DL.hemiGround); hemi.intensity = DL.hemiI;
+  function applyLight(t, { at: tgt, wide: d }, dt = 0) {
+    sunDirection(fixedHour ?? hourAt(t), { lat: 16, season: 0.3, turn: 35 }, SUN); const e = elevationOf(SUN); daylightAt(e, DL); moonDirection(SUN, MOON); const struck = weather.light(DL, e, dt);
+    const bySun = e > -3, L0 = struck ? struck.dir : bySun ? SUN : MOON;
+    sun.color.copy(bySun ? DL.sun : new THREE.Color(0x9fb2e0)); sun.intensity = bySun ? DL.sunI : DL.moonI; hemi.color.copy(DL.hemiSky); hemi.groundColor.copy(DL.hemiGround); hemi.intensity = DL.hemiI; if (struck) { sun.color.copy(struck.colour); sun.intensity = struck.strength; }
     const su = sky.uniforms; su.skyHorizon.value.copy(DL.horizon); su.skyToward.value.copy(DL.toward); su.skyZenith.value.copy(DL.zenith); su.cloudLit.value.copy(DL.cloud); su.cloudLitAway.value.copy(DL.cloudAway);
-    su.sunDirSky.value.copy(SUN); su.glowCol.value.copy(DL.sun).multiplyScalar(DL.glow); su.sunDisc.value.copy(DL.sun).multiplyScalar(e > -1.5 ? 8 * Math.min(1, (e + 1.5) / 2) : 0); su.starAmt.value = DL.stars; su.moonDir.value.copy(MOON); su.moonAmt.value = Math.min(1, DL.moonI / 0.4);
+    su.sunDirSky.value.copy(SUN); su.glowCol.value.copy(DL.sun).multiplyScalar(DL.glow); su.sunDisc.value.copy(DL.sun).multiplyScalar(e > -1.5 ? 8 * Math.min(1, (e + 1.5) / 2) : 0); su.starAmt.value = DL.stars; su.moonDir.value.copy(MOON); su.moonAmt.value = Math.min(1, DL.moonI / 0.4); if (weather.now.cover > 0) { const k = Math.max(0, 1 - 1.15 * weather.now.cover); su.sunDisc.value.multiplyScalar(k); su.moonAmt.value *= k; }
     scene.fog.color.copy(DL.horizon);
     sun.target.position.set(tgt[0], tgt[1], tgt[2]); sun.target.updateMatrixWorld(); sun.position.set(tgt[0] + L0.x * 600, tgt[1] + L0.y * 600, tgt[2] + L0.z * 600);
     const sc = sun.shadow.camera; if (sc.right !== d) { sc.left = -d; sc.right = d; sc.top = d; sc.bottom = -d; sc.near = 1; sc.far = 1400; sc.updateProjectionMatrix(); }
@@ -473,12 +477,15 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     dots.end(); if (marks) marks.end(); if (flats) flats.end();
     drawNests();
     // the light, the sky, the ground, the plants
-    applyLight(t, shade || shadeRound(eye)); sky.update(camera, dt);
+    applyLight(t, shade || shadeRound(eye), dt); sky.update(camera, dt);
     seaLook.update(eye, Math.min(1, (lightK.r + lightK.g + lightK.b) / 3 / 1.4), scene.fog, { renderer, dt, dir: sunWay.copy(sun.position).sub(sun.target.position).normalize(), sun, hemi });
-    setAir({ DL, SUN, eyeY: camera.position.y, sea: L.sea, under: seaLook.under });
+    setAir({ DL, SUN, eyeY: camera.position.y, sea: L.sea, under: seaLook.under, thick: weather.thick, grey: weather.grey }); { const w = weather.hide(); if (w !== null && models) wetHides(w); }
     landTris = land.update(eye);
-    if (plants) { pStats = plants.update(camera, now / 1000, ground); felled.update(dt, camera, frustum); berries.update(camera, frustum); } if (boulders) boulders.update(dt, camera); fencing.update(dt, eye); if (lying) lying.update(dt, camera); taming.update(simDt, camera);
+    if (plants) pStats = plants.update(camera, now / 1000, ground); weather.frame(dt, { plants, wet: seaLook.under, DL, now: now / 1000 });
+    if (plants) { felled.update(dt, camera, frustum); berries.update(camera, frustum); } if (boulders) boulders.update(dt, camera); fencing.update(dt, eye); if (lying) lying.update(dt, camera); taming.update(simDt, camera);
   }
+  // (an animal's hide in the rain: darker, and smoother where its material knows of that; each model's own numbers kept)
+  const hides = new Map(); function wetHides(w) { for (const M of models.values()) M.scene.traverse((o) => { if (!o.isMesh || !o.material.color) return; const m = o.material; if (!hides.has(m)) hides.set(m, [m.color.clone(), m.roughness]); const [c, q] = hides.get(m); m.color.copy(c).multiplyScalar(1 - 0.3 * w); if (q !== undefined) m.roughness = q * (1 - 0.45 * w); }); }
   // ---- the turtles' nests on the beach (round thirteen) ----
   // A low mound of dug sand where she laid, darker than the beach round it; one an egg eater has just dug into shows its eggs in the
   // open pit. The engine's list: [x, y, eggs left, dug into in the last half minute]
@@ -623,7 +630,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   loaded.catch((e) => onTrouble(e.message || String(e)));
 
   const isle = {
-    group, scene, sun, hemi, L, loaded, frame, people(list) { persons = list || NOBODY; }, near, nearFor, fell, clearFallen, pick, split, take, loose: lying && lying.api, fence: fencing.api, build: building.api, tame: taming.api, saved: () => ({ ...store.saved(), ...fencing.saved(), ...building.saved(), ...taming.saved() }), far: FAR, heightAt, waterDepthAt, waterAt, ground, seabed, waterOver, clearing: L.clearing || null, dials, setTier,
+    group, scene, sun, hemi, L, loaded, frame, people(list) { persons = list || NOBODY; }, near, nearFor, fell, clearFallen, pick, split, take, loose: lying && lying.api, fence: fencing.api, build: building.api, tame: taming.api, weather, saved: () => ({ ...store.saved(), ...fencing.saved(), ...building.saved(), ...taming.saved() }), far: FAR, heightAt, waterDepthAt, waterAt, ground, seabed, waterOver, clearing: L.clearing || null, dials, setTier,
     get exposure() { return DL.exposure; }, get hour() { return hourAt(simNow()); }, get daylight() { return DL; }, show(on) { group.visible = on; },
     get paused() { return st.paused; }, pause(on) { wantPaused = st.paused = on; if (!waiting) post({ type: 'pause', on }); }, get speed() { return st.want; }, setSpeed(v) { st.want = v; st.speed = v; post({ type: 'speed', v }); },
     sound, get ready() { return !!(models && flats && plants && st.buf && until === null); },
@@ -634,7 +641,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     film(on) { if (on) { filmT = simNow() + FILM_LAG; post({ type: 'pause', on: true }); } else filmT = null; },
     filmStep(dt) { if (filmT == null) return; filmT += dt / TICK; if (engineHere) { const sim = engineHere.sim; if (sim.tick < Math.floor(filmT)) { sim.runTo(Math.floor(filmT)); post({ type: 'pause', on: true }); } } },
     skip(secs) { if (engineHere) { const sim = engineHere.sim; sim.runTo(sim.tick + Math.round(secs / TICK)); if (filmT != null) filmT = sim.tick; post({ type: 'pause', on: st.paused || filmT != null }); } },
-    dispose() { for (const off of offs) off(); fencing.dispose(); if (lying) lying.dispose(); taming.dispose(); },
+    dispose() { for (const off of offs) off(); fencing.dispose(); if (lying) lying.dispose(); taming.dispose(); weather.dispose(); },
   };
   if (start && !asked) run(); else if (start && worker && hour != null) post({ type: 'land' });          // (the run has to wait for the plants: its worker reads the land meanwhile)
   return isle;

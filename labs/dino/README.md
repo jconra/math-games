@@ -248,6 +248,16 @@ for (const a of isle.tame.list()) if (a.tame && a.need) say(a.name + ' needs ' +
 - **Stand-ins**, each in one place: how it is given, told, how long and what first are the page's own to choose (`trytame.js` for the try page); how many feedings each way takes (`TAME.ways`), what one handful is (`mouthful`, `berry`), distances and seconds (`TAME`); how it is drawn (`taming.js` `DRAW`); the ring (`tamemark.js` `MARK`); the trough (`trough.js`)
 - **`feedsum.js`**: a draft of the sums, plain data in the shape the game's card shows (`factsOf`, `ask`, `LADDER`); with the math off, `RING` seconds of a held ring
 
+## The weather
+
+`isle.weather` (`weather.js`): clear till somebody asks for something else, and in clear weather every picture is the same as without it.
+- `want(kind, secs)` goes there slowly, kind `'clear'`, `'cloudy'`, `'rain'` or `'storm'`; `put(s, q)` lays on that much at once (`s` 0 clear to 1 a full storm, `q` how much thunder is in it), for a page that plans its own weather
+- `now` ({ cover, dark, grey, thick, rain, blow, thunder ... }), `kind`, `wet` (0 to 1: rises in about a minute of hard rain, dries over some minutes), `gust`, `flash`, `night`, `open` (how much of the daylight still comes through)
+- `onBolt(fn)`: `{ x, z, km, secs, near }` when lightning strikes; the thunder is the page's to play, `secs` later. `strike(near, km, way)` makes one. Never more than three flashes in a second
+- `roof(name, { x, z, r, topAt(x, z) } | null)`: no rain falls under it, and it splashes on top. `lamp(name, { x, y, z, reach, colour } | null)`: rain is seen falling in its light
+- The rain's own drawing (`rainwork.js`) is fetched and made ready with the first cloud, long before a drop falls. `wet.js` `wetThing(material, soaks)` lets a Lambert or Standard material get wet
+- The dial `rain`: a little, more, all of it. Every number is in `weatherrules.js`, most of them stand-ins. To try it: the Clock window, "The weather", or `?weather=storm`
+
 ## The night
 
 The sun sets about 18:00 and rises about 6:00. At midnight the moon lights the island in a dim blue: the sky is dark blue with stars, and trunks, bushes and the way between them are plain to see for some tens of metres. A lamp would show, and nobody needs one to walk.
