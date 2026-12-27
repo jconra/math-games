@@ -1,7 +1,7 @@
 // THE SIGHT, and what you have to choose from: a few thin lines of light in the middle of the picture, only while you aim; and for a moment the row of your weapons and tools as things of light, the one in hand bright.
 // Drawn as every screen of light here (labs/holo-ui/holo.js Panel), one of the sheet's dots to one of the screen's.
 //   const S = makeSight()      S.aim({ on, ready, far, per, right, word, left })     each frame: far: metres to what is aimed at (null: nothing); per: it falls 1 m in so many metres (0: not at all); right: the sight is put right for this shot; left: what you have left to let go, in words; quiet: how far is not written (a question is up, and it says it in round numbers)
-//   S.row(list, now, { up, secs })     the things you have: [id or null, ...], the one in hand; up: standing one over another (over a thumb); list null: away     S.over(x, y) -> which of them is there (canvas dots), or -1
+//   S.row(list, now, { up, secs, has })     has: what is in each, { bow: { id: 'dart', n: 3, says: '3 sleeping darts' } }     the things you have: [id or null, ...], the one in hand; up: standing one over another (over a thumb); list null: away     S.over(x, y) -> which of them is there (canvas dots), or -1
 //   S.update(dt, camera, W, H), S.draw(renderer, camera), S.warm(renderer, camera)
 import * as THREE from 'three';
 import { Panel } from '../../labs/holo-ui/holo.js?v=5';
@@ -12,7 +12,7 @@ import { ITEMS } from '../../labs/holo-ui/logic.js?v=8';
 const SIZE = 260, MID = SIZE / 2, BOX = 62;
 // way (?sight=): 'A' the dot, its marks a metre apart and how far it is; 'B' a ring and nothing written; 'C' A's dot, and the way it will fly drawn in light out in the world (weapons.js)
 export function makeSight({ way = 'A' } = {}) {
-  const front = new THREE.Scene(), F = new THREE.Vector3(), R = new THREE.Vector3(), U = new THREE.Vector3(), A = { on: false, ready: false, far: null, per: 0, right: false, word: '', px: 20, left: '', quiet: false }; let key = '', list = [], now = null, upright = false, left = 0, size = { W: 1, H: 1 }, rowAt = [0, 0], small = 1;
+  const front = new THREE.Scene(), F = new THREE.Vector3(), R = new THREE.Vector3(), U = new THREE.Vector3(), A = { on: false, ready: false, far: null, per: 0, right: false, word: '', px: 20, left: '', quiet: false }; let key = '', list = [], has = {}, inKey = '', now = null, upright = false, left = 0, size = { W: 1, H: 1 }, rowAt = [0, 0], small = 1;
   const seg = (g, ...q) => { g.beginPath(); for (let i = 0; i < q.length; i += 4) { g.moveTo(q[i], q[i + 1]); g.lineTo(q[i + 2], q[i + 3]); } };
   const sight = new Panel({ w: SIZE, h: SIZE, s: 1, depth: false, order: 60, items: false, draw: (g) => {
     const c = A.ready ? '#ffffff' : INK.soft, k = A.ready ? 0.9 : 0.4, gap = A.right ? 5 : 9, l = A.right ? 9 : 11; g.globalAlpha = A.ready ? 1 : 0.75;
@@ -29,13 +29,13 @@ export function makeSight({ way = 'A' } = {}) {
   // the row of what you have
   const row = new Panel({ w: 5 * BOX, h: BOX + 20, s: 1, depth: false, order: 62, items: true, draw: (g, P) => {
     const n = list.length; drawFrame(g, 0, 0, P.w, P.h, { cut: [12, 6, 12, 6], inner: 0, grid: 0, film: 0.5, line: 1 }); const all = [];
-    list.forEach((id, i) => { const x = upright ? P.w / 2 : BOX * (i + 0.5), y = upright ? BOX * (i + 0.5) : BOX * 0.5, on = id === now; if (on) { g.beginPath(); g.rect(x - BOX / 2 + 5, y - BOX / 2 + 5, BOX - 10, BOX - 10); g.fillStyle = 'rgba(96, 186, 250, 0.28)'; g.fill(); glow(g, 1.3, '#ffffff', 0.8); } all.push({ key: 'w' + i, id, x, y, size: 40, hot: on }); if (!upright) write(g, String(i + 1), x - BOX / 2 + 11, y - BOX / 2 + 17, 8.5, { align: 'center', colour: on ? '#ffffff' : INK.soft }); });
-    if (now && !upright) write(g, ITEMS[now]?.name || '', P.w / 2, P.h - 9, 11, { align: 'center', colour: '#ffffff' }); P.items(all); void n;
+    list.forEach((id, i) => { const x = upright ? P.w / 2 : BOX * (i + 0.5), y = upright ? BOX * (i + 0.5) : BOX * 0.5, on = id === now; if (on) { g.beginPath(); g.rect(x - BOX / 2 + 5, y - BOX / 2 + 5, BOX - 10, BOX - 10); g.fillStyle = 'rgba(96, 186, 250, 0.28)'; g.fill(); glow(g, 1.3, '#ffffff', 0.8); } all.push({ key: 'w' + i, id, x, y, size: 40, hot: on }); const q = has[id]; if (q) { all.push({ key: 'a' + i, id: q.id, x: x + 19, y: y + 13, size: 17, hot: on }); write(g, String(q.n), x + 27, y - 14, 8.5, { align: 'right', colour: on ? '#ffffff' : INK.soft }); } if (!upright) write(g, String(i + 1), x - BOX / 2 + 11, y - BOX / 2 + 17, 8.5, { align: 'center', colour: on ? '#ffffff' : INK.soft }); });
+    if (now && !upright) write(g, (ITEMS[now]?.name || '') + (has[now] ? ', ' + has[now].says : ''), P.w / 2, P.h - 9, 11, { align: 'center', colour: '#ffffff' }); P.items(all); void n;
   } }); row.speed = 7; front.add(row.group);
   const S = {
     way, front, sight, get state() { return { ...A }; }, get rowOpen() { return row.want && list.length > 0; }, get list() { return list; },
     aim(o) { Object.assign(A, { word: '', left: '', quiet: false }, o); sight.show(A.on); },
-    row(L, hand, { up = false, secs = 1.5, at = null } = {}) { if (!L || !L.length) { row.show(false); left = 0; return; } const same = L.join() === list.join() && hand === now && up === upright; list = [...L]; now = hand; upright = up; left = secs; rowAt = at || [0, 0]; const w = up ? BOX + 4 : BOX * L.length, h = up ? BOX * L.length : BOX + 20; if (row.w !== w || row.h !== h) row.size(w, h); if (!same || !row.want) row.dirty = true; row.show(true); },
+    row(L, hand, { up = false, secs = 1.5, at = null, has: H = {} } = {}) { if (!L || !L.length) { row.show(false); left = 0; return; } const k3 = JSON.stringify(H), same = L.join() === list.join() && hand === now && up === upright && k3 === inKey; list = [...L]; has = H; inKey = k3; now = hand; upright = up; left = secs; rowAt = at || [0, 0]; const w = up ? BOX + 4 : BOX * L.length, h = up ? BOX * L.length : BOX + 20; if (row.w !== w || row.h !== h) row.size(w, h); if (!same || !row.want) row.dirty = true; row.show(true); },
     over(x, y) { if (!row.want || !list.length) return -1; const [cx, cy] = S.rowSpot(), w = row.w * small, h = row.h * small; if (x < cx - w / 2 - 14 || x > cx + w / 2 + 14 || y < cy - h / 2 - 6 || y > cy + h / 2 + 6) return -1; const u = upright ? (y - cy + h / 2) / (BOX * small) : (x - cx + w / 2) / (BOX * small); return Math.max(0, Math.min(list.length - 1, Math.floor(u))); },
     rowSpot() { return upright ? [rowAt[0], rowAt[1] - row.h * small / 2 - 40] : [size.W / 2, size.H - 128 - row.h * small / 2]; },
     update(dt, camera, W, H) {

@@ -1,7 +1,7 @@
 // WHAT IS IN THE AIR, AND WHERE IT STAYS: arrows, spears, bullets and bolts on their way (flight.js), each with a thin line of light behind it for a moment; arrows and spears stay where they stick, glint now and then, and are
 // taken up again. Only so many arrows stay (a dial): the oldest sinks away first.
 //   const K = makeStuck({ scene, isle, mesh(id), reach(p, way, long), had, saved })
-//   K.shoot({ from, at, per, d, speed, id (what stays: 'arrow', 'spear', or null), thick, on(hit) })     let go; on(): what it met, on the frame it is seen
+//   K.shoot({ from, at, per, d, speed, id (what stays: 'arrow', 'dart', 'shortdart', 'spear', or null), thick, on(hit) })     let go; on(): what it met, on the frame it is seen
 //   K.near(p, r) -> those within r; K.take(L) they are lifted out (gone); K.most = n, K.trail = 0..1       K.update(dt, camera)       K.plain()
 import * as THREE from 'three';
 import { launch, step } from './flight.js?v=2';
@@ -20,7 +20,7 @@ export function makeStuck({ scene, isle, mesh, reach = null, had = [], most = 14
   function stick(id, p, way, deep = 0.12, t = 0) {
     const m = mesh(id), s = { id, p: [...p], way: [...way], deep, tip: tipOf(id), mesh: m, t, sink: 0, shake: t ? 0 : 1, at: Math.random() * 5 }; m.castShadow = true; scene.add(m); place(s); const g = new THREE.Sprite(glintMat.clone()); g.scale.setScalar(0.4); g.renderOrder = 3; scene.add(g); s.glint = g; stuck.push(s); trim(); return s;
   }
-  function trim() { let n = stuck.filter((s) => s.id === 'arrow' && !s.sink).length; for (const s of stuck) if (n > K.most && s.id === 'arrow' && !s.sink) { s.sink = 1e-3; n--; } }
+  const small = (s) => /^(arrow|dart|shortdart)$/.test(s.id) && !s.sink; function trim() { let n = stuck.filter(small).length; for (const s of stuck) if (n > K.most && small(s)) { s.sink = 1e-3; n--; } }
   function gone(s) { const i = stuck.indexOf(s); if (i >= 0) stuck.splice(i, 1); scene.remove(s.mesh, s.glint); s.glint.material.dispose(); }
   for (const s of had || []) if (Array.isArray(s) && mesh.shape(s[0])) stick(s[0], s.slice(1, 4), s.slice(4, 7), s[7] || 0.12, 1);
   K.shoot = ({ from, at, per = 0, d = 40, speed = 0, id = null, thick = 0.02, on = () => {}, not = null, fast = false }) => {
@@ -49,7 +49,7 @@ export function makeStuck({ scene, isle, mesh, reach = null, had = [], most = 14
   };
   // (what struck an animal drops from it to the ground beside it, turning over once, and lies there to be taken; in wood and earth it stays as it went in; off a stone it falls)
   function land(f, h) {
-    if (h.what === 'water') { const s = stick(f.id, h.at, h.way, 0.1); s.sink = 1e-3; return; } if (h.what === 'ground' || h.what === 'tree' || h.what === 'wall') { stick(f.id, h.at, h.what === 'ground' && h.way[1] > -0.2 ? tipped(h.way) : h.way, f.id === 'spear' ? 0.16 : 0.12); saved(); return; }
+    if (h.what === 'water') { const s = stick(f.id, h.at, h.way, 0.1); s.sink = 1e-3; return; } if (h.what === 'ground' || h.what === 'tree' || h.what === 'wall') { stick(f.id, h.at, h.what === 'ground' && h.way[1] > -0.2 ? tipped(h.way) : h.way, f.id === 'spear' ? 0.16 : f.id === 'shortdart' ? 0.05 : 0.12); saved(); return; }
     const s = stick(f.id, h.at, h.way, 0); s.shake = 0; const out = [-h.way[0] * 0.7 + (Math.random() - 0.5), 1.1, -h.way[2] * 0.7 + (Math.random() - 0.5)]; s.fall = { v: out, spin: 5 + Math.random() * 3, q: s.mesh.quaternion.clone(), t: 0 };
   }
   const tipped = (w) => { const v = [w[0], -0.32, w[2]], l = Math.hypot(...v); return v.map((q) => q / l); }, X = new THREE.Vector3(1, 0, 0);
