@@ -1,6 +1,6 @@
 // THE PACK'S PAGES ON A PHONE ON ITS SIDE. The pages of the pack (what you carry, Make, your animals, the eggs, the settings) stand before your eyes as large as a wide window lets them; on a low screen that was
 // two thirds of their size: words 6 to 8 points high, tabs of 16. There each has a shape of its own, as wide as the screen and as high, and this says how large it is, how it hangs and what its tabs are.
-//   lowOf(W, H) -> null on every other screen (the page is as it ever was), or { k, w, h, top }      k: screen points to one of the page's; w, h: its size in its own; top: how high its tabs stand over it
+//   lowOf(W, H) -> null on every other screen (the page is as it ever was), or { k, w, h, top, lift }      k: screen points to one of the page's; w, h: its size in its own; top: how high its tabs stand over it; lift: Panel.size's third, the room they need there
 //   hang(at, camera, d, Z, H) -> its scale, `d` metres before the eyes; `at` (its middle) is moved so that page and tabs together are in the middle
 //   lowTabs(g, P, Z, [[id, word, what a press gives], ...], on, { shut, gear })      the tabs, each for a thumb, and at the end the gear and an x, for beside such a page there is no room to tap it away
 //   lowButton(g, P, id, words, x, y, w, h, what a press gives)
@@ -11,8 +11,8 @@ import { write, widthOf, wrap } from './type.js?v=3';
 
 export const TAB = 46, HIGH = 318, LEAST = 286 /* (a page with the browser's own bar over it is lower, and its parts closer, before they are smaller) */, SMALL = 10.5, THUMB = 46, EDGE = 8 /* (how far the lit bar at its foot hangs under it) */;
 export function lowOf(W, H, { w = 0, h = 0, top = TAB } = {}) {
-  if (H >= 560 || W <= H) return null; if (!h) h = Math.max(LEAST, Math.min(HIGH, Math.floor(H * 0.97 / 0.958) - top - EDGE)); const k = Math.min(1.3, H * 0.97 / (h + top + EDGE)); if (w) return { k: Math.min(k, W * 0.97 / w), w, h, top };
-  const wide = Math.max(640, Math.min(920, Math.floor(W * 0.97 / k))); return { k: Math.min(k, W * 0.97 / wide), w: wide, h, top };
+  if (H >= 560 || W <= H) return null; if (!h) h = Math.max(LEAST, Math.min(HIGH, Math.floor(H * 0.97 / 0.958) - top - EDGE)); const k = Math.min(1.3, H * 0.97 / (h + top + EDGE)); if (w) return { k: Math.min(k, W * 0.97 / w), w, h, top, lift: 0 };
+  const wide = Math.max(640, Math.min(920, Math.floor(W * 0.97 / k))); return { k: Math.min(k, W * 0.97 / wide), w: wide, h, top, lift: top - 24 };
 }
 let U = null;
 export function hang(at, camera, d, Z, H) { U ||= at.clone(); const s = 2 * d * Math.tan(camera.fov * Math.PI / 360) * Z.k / H; at.addScaledVector(U.set(0, 1, 0).applyQuaternion(camera.quaternion), (EDGE - Z.top) / 2 * s); return s; }
@@ -24,6 +24,8 @@ export function lowWords(t, room) {
   for (const [most, least, whole] of [[2, SMALL, true], [3, SMALL, true], [2, SMALL, false], [3, SMALL, false], [3, 10, false]]) for (const size of [12, 11.5, 11, SMALL, 10]) { if (size < least) break; const L = t.split(' ').map((q) => broken(q, size)); if (whole && L.some((q) => q.length > 1)) continue; const lines = wrap(L.flat().join(' '), size, room); if (lines.length <= most && lines.every((q) => widthOf(q, size) <= room)) return { size, lines }; }
   return { size: 10, lines: wrap(t, 10, room).slice(0, 3) };
 }
+// the things on such a page stand close before it: it is wide, and at its sides what stands out of it is seen beside its slot
+export const near = (list) => { for (const q of list) q.z ??= q.size * 0.1; return list; };
 // a button on such a page: its words on two lines where one line of them would be small
 export function lowButton(g, P, id, t, x, y, w, h, o = {}) {
   const hot = !o.dull && P.hit(id, x, y, w, h, o); drawButton(g, x, y, w, h, o.dull ? 'off' : hot ? 'hot' : o.on ? 'on' : ''); const { size, lines } = lowWords(String(t), w - 10), step = lines.length > 2 ? 14 : 17;

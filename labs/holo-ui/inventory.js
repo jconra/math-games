@@ -16,7 +16,7 @@ import { drawFrame, drawSlot, drawButton, drawTab, glow, INK } from './frame.js?
 import { write, wrap, widthOf } from './type.js?v=3';
 import { ITEMS, weight, segments, move, take, count, hungerWord, thirstWord } from './logic.js?v=9';
 import { ItemView } from './items.js?v=6';
-import { hang, lowTabs, packLow, SMALL } from './low.js?v=1';
+import { hang, lowTabs, near, packLow, SMALL } from './low.js?v=1';
 
 // one blue family: each kind of thing its own shade along the storage bar
 export const SHADE = { wood: '#8adcff', stone: '#3f86de', ore: '#2b5bc2', hide: '#58bce8', rope: '#b4ecff', fibre: '#2d74c4', berries: '#77a9ff', skin: '#46cdea', spear: '#2c97d4', axe: '#93bdf6', ironaxe: '#5f8be6' };
@@ -112,7 +112,7 @@ export function makeInventory(A) {
   const body = mk((g, P) => { P.items(person(g, P, 0, 0, P.w, P.h)); }), mid = mk((g, P) => (low ? across(g, P) : tall ? all(g, P) : middle(g, P))), side = mk((g, P) => P.items(detail(g, P, 0, 0, P.w, P.h))), cones = [makeCone({ depth: false, order: 38, soft: 0.8 })]; A.front.add(cones[0].group);
   let tall = null, low = null, chosen = 0, figure = null, choice = 'wood'; const dirty = () => { body.dirty = mid.dirty = side.dirty = true; };
   const pickOne = () => { if (!A.inv.slots[chosen]) { chosen = A.inv.slots.findIndex(Boolean); if (chosen < 0) chosen = 0; } choice = A.inv.slots[chosen]?.id || null; };
-  function layout(t, Z = null) { if (t === tall && Z?.w === low?.w && Z?.h === low?.h) { low = Z; return; } const was = low; tall = t; low = Z; if (Z) mid.size(Z.w, Z.h); else if (t) mid.size(424, 640); else { body.size(250, 432); mid.size(372, 432); side.size(262, 432); } body.group.visible = side.group.visible = !t && !Z && root.visible; if (figure) (t || Z ? mid : body).group.add(figure); placeFigure(); dirty(); if (mid.want > 0 && !!was !== !!Z) for (const p of [body, side]) p.show(!t && !Z); }
+  function layout(t, Z = null) { if (t === tall && Z?.w === low?.w && Z?.h === low?.h) { low = Z; return; } const was = low; tall = t; low = Z; if (Z) mid.size(Z.w, Z.h, Z.lift); else if (t) mid.size(424, 640); else { body.size(250, 432); mid.size(372, 432); side.size(262, 432); } body.group.visible = side.group.visible = !t && !Z && root.visible; if (figure) (t || Z ? mid : body).group.add(figure); placeFigure(); dirty(); if (mid.want > 0 && !!was !== !!Z) for (const p of [body, side]) p.show(!t && !Z); }
   function placeFigure() { if (!figure) return; if (low) { const q = packLow(low, A.inv.slots.length); figure.scale.setScalar((low.h - 140) / 1.82); mid.spot(Math.min(66, q.L * 0.36), low.h - 92, 0, figure.position); return; } const P = tall ? mid : body, H = tall ? 172 : 300; figure.scale.setScalar(H / 1.82); P.spot(tall ? 60 : 88, tall ? 236 : 352, 0, figure.position); }
   // the figure, what they wear and what is in their hand, called out by thin lines with 45 degree bends
   function person(g, P, x, y, w, h) {
@@ -176,8 +176,8 @@ export function makeInventory(A) {
     // the slots, how heavy they are together, the tools
     slots(g, P, list, 'inv', A.inv, q.x, q.grid, q.cols, q.S, 5, { chosen, least: SMALL }); heft(g, q.x, q.heft, q.W, A.inv); write(g, 'Tools', q.x + q.W, q.heft, SMALL, { align: 'right', colour: INK.soft }); { const n = A.row().length; toolRow(g, P, list, q.x, q.row, n > 5 ? Math.floor(5 * (q.T + 6) / n) - 6 : q.T, A, SMALL); }
     // the thing chosen
-    const it = A.inv.slots[chosen], x = q.right + 12, W = w - x - 14, bh = 48, by = h - 16 - bh; if (!it) { write(g, 'Nothing chosen', x, 36, 13, { colour: INK.dim }); P.items(list); return; }
-    const I = ITEMS[it.id], name = Math.min(17, 17 * W / widthOf(I.name, 17)), does = wrap(I.does, 11, W), foot = by - 12 - (does.length - 1) * 17, R = Math.max(26, Math.min(62, (foot - 22 - 58) / 2.05)), cy = 58 + R; write(g, I.name, x, 34, name, { colour: INK.hot, weight: 1.05 }); write(g, it.n > 1 ? it.n + ' of them, ' + lbs(it.n * I.lb) + ' lb' : lbs(I.lb) + ' lb', x, 53, SMALL, { colour: INK.soft }); pool(g, x + W / 2, cy, R); list.push({ key: 'big', id: it.id, x: x + W / 2, y: cy, z: R * 0.4, size: R * 1.75, hot: true, lively: 0.6 }); does.forEach((t, i) => write(g, t, x, foot + i * 17, 11, { colour: INK.text })); deeds(g, P, it, x, by, (W - 10) / 2, bh); P.items(list);
+    const it = A.inv.slots[chosen], x = q.right + 12, W = w - x - 14, bh = 48, by = h - 16 - bh; if (!it) { write(g, 'Nothing chosen', x, 36, 13, { colour: INK.dim }); P.items(near(list)); return; }
+    const I = ITEMS[it.id], name = Math.min(17, 17 * W / widthOf(I.name, 17)), does = wrap(I.does, 11, W), foot = by - 12 - (does.length - 1) * 17, R = Math.max(26, Math.min(62, (foot - 22 - 58) / 2.05)), cy = 58 + R; write(g, I.name, x, 34, name, { colour: INK.hot, weight: 1.05 }); write(g, it.n > 1 ? it.n + ' of them, ' + lbs(it.n * I.lb) + ' lb' : lbs(I.lb) + ' lb', x, 53, SMALL, { colour: INK.soft }); pool(g, x + W / 2, cy, R); list.push({ key: 'big', id: it.id, x: x + W / 2 - R * 0.06, y: cy, z: R * 0.18, size: R * 1.6, hot: true, lively: 0.6 }); does.forEach((t, i) => write(g, t, x, foot + i * 17, 11, { colour: INK.text })); deeds(g, P, it, x, by, (W - 10) / 2, bh); P.items(near(list));
   }
   function click(r) {
     if (r.shut) { own.show(false); return; } if (r.tab) { A.go(r.tab); return; } if (r.key === 'inv') { chosen = r.slot; pickOne(); dirty(); return; } if (r.tool) { A.pick(r.tool); dirty(); return; }

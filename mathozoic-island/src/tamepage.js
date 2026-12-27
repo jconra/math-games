@@ -90,7 +90,7 @@ export function makeAnimalsPage(G, { S, order, acts = [] }) {
   function pickFigure() {
     const m = now(); if (fig) { fig.group.visible = false; fig = null; } if (!m) return; const M = isle.models?.get(m.model) || S.bodyOf(m.id)?.M; if (!M) return; let F = figures.get(M.name); if (!F) { F = wireBeast(M); F.group.userData.first.renderOrder = 41; F.group.userData.body.renderOrder = 42; P.group.add(F.group); figures.set(M.name, F); } fig = F; F.group.visible = true;
   }
-  function layout() { const t = A.W < 700 && A.H > A.W, Z = A.low || null, [w, h] = Z ? [Z.w, Z.h] : t ? TALL : WIDE; tall = t; low = Z; if (P.w !== w || P.h !== h) { P.size(w, h); P.dirty = true; } }
+  function layout() { const t = A.W < 700 && A.H > A.W, Z = A.low || null, [w, h] = Z ? [Z.w, Z.h] : t ? TALL : WIDE; tall = t; low = Z; if (P.w !== w || P.h !== h) { P.size(w, h, Z?.lift || 0); P.dirty = true; } }
 
   // ── up and away ──
   function show(on, { id = 0, name = false } = {}) { if (on === open) return; open = on; carry.page = on; naming = on && name; from = 0; /* (name: straight to its name: a baby just hatched, eggs.js) */ if (on) { if (id) chosen = id; if (carry.own.open) carry.show(false); layout(); read(); pickFigure(); fresh = !root.visible; root.visible = true; } else finish(false); sounds.play(on ? 'inventory opens' : 'inventory shuts'); P.show(on); P.dirty = true; }

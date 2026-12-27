@@ -11,7 +11,7 @@ import { ITEMS } from './logic.js?v=9';
 import { ItemView } from './items.js?v=6';
 import { Assembly } from './things.js?v=5';
 import { there, units } from './recipes.js?v=4';
-import { lowTabs, lowButton } from './low.js?v=1';
+import { lowTabs, lowButton, near } from './low.js?v=1';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (k) => k * k * (3 - 2 * k), cap = (t) => t[0].toUpperCase() + t.slice(1);
 export const TAB = ['tab:make', 'Make'], STEP = 0.42, FLIGHT = 0.6, FILL = 0.55;
@@ -55,7 +55,7 @@ export function makeScreen(X) {
     L.forEach((q, i) => { const x = 20 + (i % cols) * (s + 6), y = 20 + Math.floor(i / cols) * (s + 8), can = X.can(q), on = q === id, hot = C.hit('make:' + q, x, y, s, s, { make: q }); drawSlot(g, x, y, s, hot ? 'hot' : on ? 'on' : 'full'); list.push({ key: 'thing' + i, id: q, x: x + s / 2, y: y + s * 0.47, size: s * 0.86, hot: (hot || on) && can, dim: !can && !on }); });
     const y = 20 + rowsN * (s + 8) + 22; write(g, cap(I.name), 20, y, 16, { colour: INK.hot, weight: 1.05 });
     const u = Math.min(56, (W - 40 - 5 * (U.length - 1)) / U.length, h - y - 34), uy = y + 14; U.forEach((q, j) => { const ux = 20 + j * (u + 5); at[id + j] = [ux + u / 2, uy + u * 0.47]; drawSlot(g, ux, uy, u, have[j] ? 'full' : 'empty'); list.push({ key: 'part:' + j, id: q, x: ux + u / 2, y: uy + u * 0.47, size: u * 0.86, hot: have[j], dim: !have[j] }); });
-    const x = W + 16, ww = w - x - 16, by = h - 64, does = wrap(I.does, 11.5, ww), foot = by - 16 - (does.length - 1) * 18, R = Math.min(78, (foot - 24) / 2.35), cy = foot - 26 - R * 0.25; pool(g, x + ww / 2, cy, R); lies.page = [x + ww / 2, cy - R * 0.95, R * 1.75]; does.forEach((q, i) => write(g, q, x, foot + i * 18, 11.5, { colour: INK.text })); if (X.can()) signAt(g, C, x, by, ww, 48); else lowButton(g, C, 'go', X.lack(), x, by, ww, 48, { dull: true }); C.items(list);
+    const x = W + 16, ww = w - x - 16, by = h - 64, does = wrap(I.does, 11.5, ww), foot = by - 16 - (does.length - 1) * 18, R = Math.min(78, (foot - 24) / 2.35), cy = foot - 26 - R * 0.25; pool(g, x + ww / 2, cy, R); lies.page = [x + ww / 2 - R * 0.06, cy - R * 0.95, R * 1.6, 0.1 /* (hardly before the page: at its edge what stands out of it looks further over) */]; does.forEach((q, i) => write(g, q, x, foot + i * 18, 11.5, { colour: INK.text })); if (X.can()) signAt(g, C, x, by, ww, 48); else lowButton(g, C, 'go', X.lack(), x, by, ww, 48, { dull: true }); C.items(near(list));
   }
   function mid(g, C) {
     if (low() && !bench) { across(g, C); return; } const list = [], w = C.w, h = C.h;
@@ -100,7 +100,7 @@ export function makeScreen(X) {
       if (page && own.open && !go) show(); if (!own.root.visible || !page) { if (big && !own.root.visible) { hide(); page = false; bench = false; slide = 0; } spot.copy(A.camera.position); if (big && !page) { big.alpha = 0; big.asm.group.visible = false; } return; }
       const [, m, s] = own.panels; slide += ((bench && !tall() ? 1 : 0) - slide) * (1 - Math.exp(-dt * 7)); m.group.position.x = -196 * slide; m.group.position.y = tall() && bench ? -189 : 0;
       if (big && big.id !== X.chosen) hide(); if (big) {
-        const C = bench || tall() || low() ? m : s, L = bench ? lies.bench : lies.page; if (L) { C.spot(L[0], L[1], L[2] * 0.3, P); P.applyEuler(C.group.rotation).add(C.group.position); big.asm.have = there(A.inv, X.recipe().of).map((h, i) => h || (X.job && i < X.job.took.length)); if (bench) big.asm.have.fill(true); const sz = L[2] / big.tall * (big.tall < 0.8 ? 0.8 : 1), f = big.fresh ? 1 : 1 - Math.exp(-dt * 9); big.fresh = false; big.goal = sz; big.size += (sz - big.size) * f; if (big.size > sz * 3) big.size = sz; big.turn += dt * 0.7; const G = big.asm.group; G.rotation.set(0.1, Math.sin(big.turn) * 0.6, big.id === 'handaxe' ? 0 : -0.5); Q.copy(big.mid).multiplyScalar(-big.size).applyEuler(G.rotation).add(P); big.at.lerp(P, f); if (f === 1) big.at.copy(P); G.position.copy(big.at).add(Q.sub(P)); big.asm.size = big.size; big.alpha = clamp(big.alpha + (own.open && C.open > 0.4 ? dt / 0.3 : -dt / 0.2)); big.asm.dim = 1.35; big.asm.update(dt, big.alpha); }
+        const C = bench || tall() || low() ? m : s, L = bench ? lies.bench : lies.page; if (L) { C.spot(L[0], L[1], L[2] * (L[3] ?? 0.3), P); P.applyEuler(C.group.rotation).add(C.group.position); big.asm.have = there(A.inv, X.recipe().of).map((h, i) => h || (X.job && i < X.job.took.length)); if (bench) big.asm.have.fill(true); const sz = L[2] / big.tall * (big.tall < 0.8 ? 0.8 : 1), f = big.fresh ? 1 : 1 - Math.exp(-dt * 9); big.fresh = false; big.goal = sz; big.size += (sz - big.size) * f; if (big.size > sz * 3) big.size = sz; big.turn += dt * 0.7; const G = big.asm.group; G.rotation.set(0.1, Math.sin(big.turn) * 0.6, big.id === 'handaxe' ? 0 : -0.5); Q.copy(big.mid).multiplyScalar(-big.size).applyEuler(G.rotation).add(P); big.at.lerp(P, f); if (f === 1) big.at.copy(P); G.position.copy(big.at).add(Q.sub(P)); big.asm.size = big.size; big.alpha = clamp(big.alpha + (own.open && C.open > 0.4 ? dt / 0.3 : -dt / 0.2)); big.asm.dim = 1.35; big.asm.update(dt, big.alpha); }
       }
       // (what the card and the ring hang at: the middle panel's right edge)
       m.group.updateWorldMatrix(true, false); m.group.localToWorld(m.spot(m.w - 6, m.h * 0.5, 0, spot));

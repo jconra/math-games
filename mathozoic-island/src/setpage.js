@@ -63,7 +63,7 @@ export async function make(G) {
   }
 
   // ── up and away ── (as your animals' page: tamepage.js)
-  function layout() { tall = A.W < 700 && A.H > A.W; if (!!low !== !!A.low) P.dirty = true; low = A.low || null; if (!low && tab === 'keys') tab = 'set'; const [w, h] = sizeNow(); if (P.w !== w || P.h !== h) { P.size(w, h); P.dirty = true; } }
+  function layout() { tall = A.W < 700 && A.H > A.W; if (!!low !== !!A.low) P.dirty = true; low = A.low || null; if (!low && tab === 'keys') tab = 'set'; const [w, h] = sizeNow(); if (P.w !== w || P.h !== h) { P.size(w, h, low?.lift || 0); P.dirty = true; } }
   function show(on) { if (on === open) return; open = on; carry.page = on; note = ''; if (on) { tab = 'set'; if (carry.own.open) carry.show(false); layout(); fresh = !root.visible; root.visible = true; } else if (tab === 'tell') tell()?.away(); sounds.play(on ? 'inventory opens' : 'inventory shuts'); P.show(on); P.dirty = true; }
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), F3 = new THREE.Vector3(), W3 = new THREE.Vector3(), at3 = new THREE.Vector3();
   function find(x, y, pad = 0) { ndc.set(x / A.W * 2 - 1, 1 - y / A.H * 2); ray.setFromCamera(ndc, camera); const m = P.meet(ray); return m ? { r: P.at(m.x, m.y, pad), on: m.x > 0 && m.y > (low ? -low.top : -26) && m.x < P.w && m.y < P.h } : null; }

@@ -154,6 +154,9 @@ you and the thing you work on, never over your head and hands, at every station 
 - **Walk off and it is let go of**, at any moment before the last blow, and you can walk while the tree is still falling. A tree begun keeps its cut and its count, on another day too (`begun` in the save). A question put away is the same one when you come back; one answered is
   not asked again for that thing
 - **A full pack**: what fits goes up, the rest lies where it fell with a sign over it. "Full" shows before you begin if nothing would fit
+- **On a phone on its side** (lower than 560 and wider than high: `lowOf` in `labs/holo-ui/low.js`) what you carry, Make, your animals, the eggs, the settings and "Tell us" each have a shape of their own, as
+  wide as the screen: no word under 9 points, nothing to press under 44, tabs a thumb high and an x to shut it. With the browser's own bar over it (340 high) the parts stand closer before they get smaller.
+  What the thumbs do is a tab of the settings there. A new page beside them (`lightpage.js` `makePage`) paints by `P.low` for that shape; `tests/low.test.mjs` holds the sizes
 - **The first time something is in your pack**, and whenever it is full, a line says which key opens it; opened when full, the heaviest thing is chosen already. What you have just put
   down comes last among the things at hand until you step away from it, so the tree you made room for is still the one E chops
 - **The card hangs beside you and the thing**, over neither; the line, the bar and the help line keep off it, and off each other
