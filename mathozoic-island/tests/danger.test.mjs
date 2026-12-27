@@ -33,3 +33,6 @@ test('meat that does not all fit: what is taken is taken once, the rest lies the
   const H = makeHunted(G, { M: { taken: (...a) => taken.push(a) }, may: () => true, tell() {} }); H.on({ x: 1, z: 2, kg: 36 }); H.list[0].t = -9999; const see = () => { const out = []; H.here({ x: 1, z: 2 }, out); return out; };
   const t = see()[0]; H.use(t); assert.equal(got, 1); assert.equal(H.list[0].n, 2); assert.equal(taken.length, 0); H.use(t); assert.equal(got, 1); assert.equal(full, 1); room = 9; H.use(t); H.use(t); assert.equal(got, 3); assert.deepEqual(taken, [[1, 2]]); assert.equal(see().length, 0); assert.equal(saved, 2);
 });
+test('no system stands in the list twice (two branches come together line by line, and then tame, power and home ran double)', () => {
+  const S = src('systems.js'), names = [...S.slice(S.indexOf('export const LIST')).matchAll(/^  \['(\w+)', \(\) => import/gm)].map((m) => m[1]); assert.ok(names.length >= 8 && names.includes('danger')); assert.deepEqual(names, [...new Set(names)]);
+});
