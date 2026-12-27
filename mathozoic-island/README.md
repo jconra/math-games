@@ -95,7 +95,7 @@ picture for more than a second: the flora library's bark (about 2.7 s in), the p
   the first time, opening the page once more, or going back from the first slide, has "Welcome back" again. Nobody's island is ever written over
 - **More than one saved game**: the same slide with a card for each (`slides.js` `backFor`, drawn by `gamespaint.js`): who you are and who goes with you, the name, the day, the sign of how
   risky it is; the one played last is first and lit, and is the one whose island is made meanwhile. Another card opens the page again with `?play=<their id>` (out of the address at once), and goes
-  straight on to "Opening the way back". The small x of a card, or Delete, asks "Give up Sam's island?" on the card itself; only a press on that gives it up. Six are kept (`rules.js` `save.games`): then
+  straight on to "Opening the way back". The small x of a card, or Delete, asks "Give up Sam's island?" over them all, with two buttons, Give it up and Keep it. Held upright the cards lie two and two in the middle of the sheet and the view goes nearer, to just them (`gamespaint.js` MIDDLE). Six are kept (`rules.js` `save.games`): then
   "New game" says so, and `?new` comes to this slide too
 - **`?at=`, `?quick` and `?hold` have no slides**: `main.js` at once, behind the turning rings. When the island and the rooms are ready and
   the pictures come quickly the wait lifts (`behindTheWait`), on a slow machine 20 seconds after the rooms are ready all the same
@@ -361,6 +361,28 @@ in the middle of a night, it is day in five seconds (`scare.js` `makeLight`) and
 
 **What the keys do** is a list any part of the game adds to (`keys.js`; every system has it as `G.keys`): `const off = G.keys.add('Right button', 'aim', { when: () => ['adventure', 'scary'].includes(G.scare()) })` puts a line in before
 the last one, `off()` takes it out; `thumb: true` is a line of the thumbs' list, `after: 'E'` says where. `when` is asked each time. The number keys' line goes by how long `carry.A.row()` is. Sixteen lines fit, wide, upright and by thumb.
+
+## What is sent home, and "Tell us"
+
+As Pi Nebula and Mathwood Valley do it, with their own pieces: `tellus.js`, one system (the first line in `systems.js`, so that every answer is heard), imports Mathwood's feedback module, note box, share switch, words and
+report of a question, and copies none. Ask for them as it does, without a number: `feedback.js?v=1` would be a second module that nobody listens to.
+
+- **Sent by a press**: a note from "Tell us" (the second tab of the settings page: `setpage.js` shows it, `tellus.js` paints it) with where you are and the levels; the question on the card with "Is this question confusing?" at the
+  foot of its Help (`K.tell` in `labs/holo-ui/ask.js`), with a note or without.
+- **Sent while the switch "Share play data" is on** (it starts as in the other games): the session, each answer (kind of math, its point, right or not, how long), a level change, the first of each thing made, built, tamed and hatched
+  and the message home (`first`: which thing, which day), the frame rate once a minute.
+- **Never sent**: a name. Questions can have one in them (an animal's, your partner's): `nameless` takes it out. A new thing that is sent must not carry one either.
+- **A rig's browser sends nothing** unless the address has `?fbsend`; then stop it before it leaves (`rigs/night/tellus/kit.cjs`). `?maker` makes it "Maker's note" on that device.
+
+Every post says `game: 'mathozoic-island'` and the build (`shared/gametag.js` reads the number of `src/start.js`). A box to write in on a page of light: `notebox.js`.
+
+**Every question counts, once.** All cards go through `gather.ask`, and `counted.js` stands in front of it: the first pick of each question goes into the shared levels under its kind of math. It reads the kind from the sums in the
+question's Help; what those do not say is in its table `OWN`, or the question brings `q.math = [kind, point]`. Mathwood's own gathering questions record themselves. `node tests/allasked.mjs` prints every question the game can ask and
+what it counts as; `tests/counted.test.mjs` fails on one that counts as nothing.
+
+**One step for the whole game** (`step.js`, `G.grade()`): how far the child is, moved by the first answer to every question, whatever it was about. It is a ladder of Mathwood's own levels, a school year a rung: to begin with a
+rung up for each right answer; a miss has the rung asked once more, and missed again it stays at the last one answered right; from then on a point up for a right answer and four down for a miss. A tree, a boulder, a bush and ore
+have ladders of their own (`gathering.js`); each begins from this step. `tests/step.test.mjs` plays whole evenings with it.
 
 ## Planning and building a fence
 

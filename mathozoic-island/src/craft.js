@@ -17,8 +17,7 @@ import { SETS, units, there } from '../../labs/holo-ui/recipes.js?v=3';
 import { ITEMS, count, bestTool } from '../../labs/holo-ui/logic.js?v=8';
 import { askHis } from '../../labs/holo-ui/histools.js?v=1';
 import { STAND } from '../../pi-nebula/src/player.js';
-import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
-import { levelHere } from '../../mathwood-valley/src/levels/model.js';
+import { stepOf } from './step.js?v=1';
 import { RULES } from './rules.js?v=10';
 import { CHOSEN, LOOSE, next, wants, goesIn, back } from './parts.js?v=5';
 import { roomFor } from './stops.js?v=11';
@@ -33,7 +32,7 @@ const FEET = [[0.155, 0.3], [-0.11, -0.4]], PARTS = [[-0.27, 0.36], [-0.02, 0.57
 
 export async function makeCraft({ scene, camera, renderer, canvas, input, me, partner, view, ways, carry, gather, sounds, isle, player, floor, lab, may, saved = () => {} }) {
   const front = new THREE.Scene(), hud = new THREE.Scene(), ask = gather.ask, way = CHOSEN.way, pack = carry.inv, V = new THREE.Vector3(), play = (name, at) => sounds.play(name, at ? { at: at.clone ? at.clone() : at } : {});
-  const grade = () => { try { const id = levelHere(player, 'island-tree'); return PLACE_OF.tree.levels.find((l) => l.id === id)?.grade ?? 0; } catch (_) { return 0; } }, sum = makeSum({ grade });
+  const grade = () => { try { return stepOf(player); } catch (_) { return 0; } }, sum = makeSum({ grade });
   let goal = null, sign = null, held = false, finger = null, pushT = 0, linger = 0, was = null, soon = null, soonId = null, looked = 0, said = '', left = false, told = false, last = null; const FIRST = ['axe', 'pick', 'spear'], heardOf = new Set();
   // (what is put by while you kneel, for the save: the tool that was in your hand, and that you were looking through your own eyes)
   const put = { own: false, get hand() { return left && was && !carry.hand && count(pack, was) ? was : null; } };

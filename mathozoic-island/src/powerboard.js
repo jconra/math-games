@@ -69,7 +69,7 @@ export function makeBoard(G, P) {
       items.push({ key: 'u' + u.id, id: u.look || 'lab:battery', x: x + fx, y: y + 10 + F / 2, size: F, hot: over && can, dim: !on }); words(g, u.name, x + tx, y + (tall ? 25 : 28), tall ? 11 : 12.5, w - tx - 8, { colour: can ? INK.hot : INK.soft });
       // (what it uses, under its figure: as many lamps as the ones between, up to six, else its number)
       if (u.uses <= 6 && !inWatts(g0())) { const per = Math.min(4, u.uses), d = tall ? 12 : 14; for (let k = 0; k < u.uses; k++) lamp(g, x + fx + (k % 4 - (per - 1) / 2) * d, by - 1 - (u.uses > 4 ? 6 - Math.floor(k / 4) * 12 : 0), tall ? 4.4 : 5.2, on); } else write(g, num(u.uses), x + fx, by + 5, tall ? 12.5 : 14.5, { align: 'center', colour: can ? '#ffffff' : INK.soft });
-      if (short && !waits) { const t = needs(short, g0()), k = Math.min(1, (w - tx - 10) / widthOf(t, tall ? 10.5 : 11.5)); write(g, t, x + w - 12, by + 4, (tall ? 10.5 : 11.5) * k, { align: 'right', colour: blink ? '#ffffff' : INK.soft }); } else { const kw = tall ? 42 : 50; if (waits) write(g, 'Waits', x + w - kw - 20, by + 4, 10, { align: 'right', colour: INK.soft }); knob(g, x + w - kw - 12, y + h - 36, kw, 25, on, waits, over); }
+      if (short && !waits) { const t = /^tow/.test(q?.id) ? '' : needs(short, g0()) /* (not while that very number is what the card asks) */, k = Math.min(1, (w - tx - 10) / widthOf(t, tall ? 10.5 : 11.5)); write(g, t, x + w - 12, by + 4, (tall ? 10.5 : 11.5) * k, { align: 'right', colour: blink ? '#ffffff' : INK.soft }); } else { const kw = tall ? 42 : 50; if (waits) write(g, 'Waits', x + w - kw - 20, by + 4, 10, { align: 'right', colour: INK.soft }); knob(g, x + w - kw - 12, y + h - 36, kw, 25, on, waits, over); }
     });
   }
 
@@ -89,7 +89,7 @@ export function makeBoard(G, P) {
     if (P.short(id)) { flash.set(id, 1.4); sheet.dirty = true; sounds.play('full'); return; }
     const Q = gather.math && !asked ? askOf(P.B, id, { grade: g0(), seen: P.seen }) : null; asked = true; const go = () => { sounds.play('switch', { at: here }); P.want(id, true); }; if (!Q) { go(); return; }
     // (the card hangs over the board's right side, or on a phone over the switches: what makes the power and the lamps stay in sight, for they are what is asked about)
-    q = Q; sounds.play('card opens'); const a = tall ? at([0, 0, SHEET[2] + 0.12]) : at([0.12, 0, SHEET[2] + 0.12]); G.saved(); gather.ask.open({ at: { x: a.x, y: a.y, z: a.z }, up: tall ? 1.36 : 1.5, wide: 0, who: () => null, to: null, q: Q, pick: (i, how) => sounds.play(how.right ? 'right' : 'wrong'), left: () => { sounds.play('card shuts'); if (q === Q) q = null; asked = false; }, done: () => { sounds.play('card shuts'); if (q !== Q) return; q = null; go(); } });
+    q = Q; sheet.dirty = true; sounds.play('card opens'); const a = tall ? at([0, 0, SHEET[2] + 0.12]) : at([0.12, 0, SHEET[2] + 0.12]); G.saved(); gather.ask.open({ at: { x: a.x, y: a.y, z: a.z }, up: tall ? 1.36 : 1.5, wide: 0, who: () => null, to: null, q: Q, pick: (i, how) => sounds.play(how.right ? 'right' : 'wrong'), left: () => { sounds.play('card shuts'); sheet.dirty = true; if (q === Q) q = null; asked = false; }, done: () => { sounds.play('card shuts'); if (q !== Q) return; q = null; go(); } });
   }
   function click(r) { if (!r) return; if (r.act === 'shut') shut(); else if (r.act === 'page') { page = (page + 1) % pages(); pick = -1; sheet.dirty = true; } else if (r.user) press(r.user); }
 
