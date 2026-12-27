@@ -94,7 +94,7 @@ picture for more than a second: the flora library's bark (about 2.7 s in), the p
   the first time, opening the page once more, or going back from the first slide, has "Welcome back" again. Nobody's island is ever written over
 - **More than one saved game**: the same slide with a card for each (`slides.js` `backFor`, drawn by `gamespaint.js`): who you are and who goes with you, the name, the day, the sign of how
   risky it is; the one played last is first and lit, and is the one whose island is made meanwhile. Another card opens the page again with `?play=<their id>` (out of the address at once), and goes
-  straight on to "Opening the way back". The small x of a card, or Delete, asks "Give up Sam's island?" on the card itself; only a press on that gives it up. Six are kept (`rules.js` `save.games`): then
+  straight on to "Opening the way back". The small x of a card, or Delete, asks "Give up Sam's island?" over them all, with two buttons, Give it up and Keep it. Held upright the cards lie two and two in the middle of the sheet and the view goes nearer, to just them (`gamespaint.js` MIDDLE). Six are kept (`rules.js` `save.games`): then
   "New game" says so, and `?new` comes to this slide too
 - **`?at=`, `?quick` and `?hold` have no slides**: `main.js` at once, behind the turning rings. When the island and the rooms are ready and
   the pictures come quickly the wait lifts (`behindTheWait`), on a slow machine 20 seconds after the rooms are ready all the same
