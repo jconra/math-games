@@ -426,6 +426,24 @@ P is forgotten. `holds` is `true` while there must be no view from above at all 
 - **Is it light?** is `sunOf(isle)` (`powersum.js`; `isle.sunHour`), never `isle.hour`: in a friendly game it is always day while the clock runs on
 - **For trying**: `?power=5` puts a battery of 5 on the board; `__game.systems.of.power` is all of it
 
+## The canoe
+
+The way over water too deep to wade, for one who has no big animal yet: `src/canoe.js` (the act, a line in `systems.js`), `canoesum.js` (every sum of it, no three.js: `tests/canoe.test.mjs`), `canoelook.js` (what is seen), `rules_canoe.js` (its numbers). The model is
+his own, 4.9 m long here (`assets/built/canoe.glb`); the paddles are made in code.
+
+- **It is a building that moves**: `BUILDINGS.canoe`, placed in the plan at a marked bank (`finds`: its stern on the land, its bow in water deep enough, and on a piece of water worth it: no puddles, `wide`), built, saved and taken down as every other. While you are out in it
+  its footprint is taken out (`isle.build`), and what is saved is the nearest bank it could lie at, with you beside it (`C.ashore`, asked by main's save): a page shut out on the lake opens there. `b.turn` may be any part of a quarter turn: nothing else in the table is.
+- **The act** (`gather.more`: `before`, `mate`): `go` (you walk to beside the back bench) → `shove` (both hands on the rim, as far as `shove()` says) → `in` (`stepIn`: a leg, the other, sit) → `on` → `out` → `wait` (your partner too) → `haul` (pulled up). E at a bank gets out; `stepOut` says where.
+- **It goes by its strokes**: `strokes(p, dt, want)` is one paddler's paddle (three a side, `outer` side in a turn), `force()` what the pulls do, `goes()` one step on the water (the bed, the banks, trees through `hits`, the river, the sea's edge). Two paddlers have a time of their own each.
+- **Hands**: `paddleOf(p)` is the paddle's place from the middle of its bench; both people's hands are closed on it after everybody is drawn (`labs/holo-ui/grip.js` `reach`), your partner's by `mategrip.js` (the hand crank uses the same).
+- **No lake in it**: `lid()` under the rim writes only depth, before the water is drawn. Any hull that floats can use it.
+- `ways.deck` is wrapped: who sits in it stands on its floor, not on the lake's bed. Nothing in the water harms you (`danger.js` asks `C.on`, `C.aboard`), nobody works while aboard (`orders.js`).
+- **The ground holds it softly** (`goes`): an end may ride up a bank, never its middle; wedged at both ends, each stroke that does not push further up works it a little looser (`strain`), so it cannot jam (the test tries). In a turn at a bank whoever paddles pushes off from it.
+- **Your partner** waits on the bank till you sit, comes along the shallower side, never deeper than `mateDeep`, and stays ashore where there is no such way; out again where the front bench lies deep, you pull it up with them in it first.
+- **Sounds** each on its frame: `wetted` (dips, lifts, knocks), `treads`, `grounds`, `hums`, `shove`. What the first stroke draws is made ready while you walk to it (`ready`).
+- The dial `canoeWake` (`quality.js`): the lines behind it; the rings of the paddles stay.
+- To look at it: `?at=out&quick&give=wood:10,rope:2&built=bench:4:21`, or from the console `S.place('canoe', x, z, turn)` at one of `canoesum.js` `finds()`; `__game.systems.of.canoe.trip` is the trip you are on.
+
 ## What keeps the night off the base
 `defence.js` is one system (`G.of.defence`); its numbers are `rules_defence.js`, what each costs is `rules_things.js`. All of it works before anybody has power only as far as the fire goes.
 - `campfire.js` stones, logs, a stick with food over it, where your partner sits; `lights.js` the floodlight and the sensor tower; `wire.js` the wire on a piece of fence that stands, its sum `wiresum.js`;
