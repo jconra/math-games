@@ -5,17 +5,23 @@
 //        things: [{ kind, id, x, z, r, heading, half }]  (r: half its width, as labs/dino/walk.js has its shapes); shapes: what stands in the way
 //   woodOf(r), rocksOf(size), stonesOf(pieces), berriesOf(height)   what a tree, a boulder (big stones and a few small ones), a bush gives, by its own size and never by the answer
 //   toolFor(thing), rocky(thing)                 the kind of tool it takes: an axe for a tree, a pick for a boulder and for a place where ore is dug (rules.js splits), null for a bush; is it one of those two
+//   restOf(gain, left, me)                       where the berries of a bush lie that found no room in the pack
+//   axeAt(tree)                                 may an axe be put to it: one that gives wood, and none that you planted yourself (the plan takes that away)
 //   tooThick(tree, axe)                         is that trunk too thick for this axe (its id in labs/holo-ui/logic.js ITEMS)
 //   swingsBy(kind, size)                        how many swings with the math off (with it on the question's own count: labs/holo-ui/logic.js swingsFor)
 //   swingsWith(n, tool)                         how many of n swings it takes with this tool: an iron one half of them
 //   fallWay({ ... })                            the way a tree is sent over: away from you, never on anyone, clear of the lab, the animals and other trunks if it can
 //   watchFrom({ ... })                          where your partner stands to watch: out of its way, out of your view of it, near where they are now
 //   offBoots(piece, at)                        a rolling piece of stone is stopped at someone's boots
-import { inside } from '../../labs/dino/walk.js?v=4';
+import { inside } from '../../labs/dino/walk.js?v=5';
 import { RULES } from './rules.js?v=10';
 import { ITEMS } from '../../labs/holo-ui/logic.js?v=7';
-import './goods.js?v=2';
+import './goods.js?v=3';
+import { isSown } from '../../labs/dino/gather.js?v=5';
 
+// what of a bush's berries found no room: a heap between you and the bush, or null -> { n, x, z }
+export const restOf = (f, left, me) => (f.bush && left > 0 ? { n: left, x: me.x + (f.places[0][0] - me.x) * 0.5, z: me.z + (f.places[0][2] - me.z) * 0.5 } : null);
+export const axeAt = (t) => !!t.wood && !isSown(+t.id.slice(1));
 export const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), share = (v, [a], [b]) => clamp((v - a) / (b - a)), between = (v, from, to) => Math.round(from[1] + (to[1] - from[1]) * share(v, from, to));
 export const woodOf = (r, R = RULES.wood) => between(r, R.thin, R.thick);
@@ -40,7 +46,8 @@ export function inFront({ me, yaw, things, shapes = [], was = null, S = SEE }) {
     const on = was && was.kind === t.kind && was.id === t.id, [gap, ux, uz] = sideOf(t, me.x, me.z); if (gap > (t.reach ?? S.reach) + (on ? S.more : 0)) continue;
     // (how far round its nearer side is: a wide thing beside you is looked at sooner than a thin one. Water you stand in is all round you)
     const wide = Math.atan2(t.r, Math.max(0.2, gap + t.r)), off = gap < 0.05 && t.kind === 'water' ? 0 : Math.max(0, Math.abs(wrap(Math.atan2(ux, uz) - yaw)) - wide); if (off > S.turn + (on ? 0.2 : 0)) continue;
-    if (gap > 0.3 && shapes.some((s) => !same(s, t) && between2(s, me.x, me.z, me.x + ux * gap, me.z + uz * gap))) continue;
+    // (t.past: the fence it is a piece of, 'f1.': what stands of it does not hide the piece beside it, whose nearest point is in the end of a thick wall: build.js)
+    if (gap > 0.3 && shapes.some((s) => !same(s, t) && !(t.past && String(s.id).startsWith(t.past)) && between2(s, me.x, me.z, me.x + ux * gap, me.z + uz * gap))) continue;
     const far = Math.max(0, gap) + 0.7 * off + (t.last || 0) - (on ? S.keep : 0); if (far < least) { least = far; best = t; }
   }
   return best;

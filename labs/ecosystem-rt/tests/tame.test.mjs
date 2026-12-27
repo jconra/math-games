@@ -2,8 +2,8 @@
 // not bought; what it eats is eaten in the simulation; a run at it, or a hunter's bite, costs trust; food put down waits for people to step back; a tame one goes with you, stays, or keeps about a place;
 // it is found again when the game is opened again; and it does not die of hunger or thirst.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
-import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=40'; import { SPECIES } from '../species.js?v=37'; import { TPD, TICK } from '../world.js?v=36'; import { REST, FLEE, IDLE, STALK, CHASE } from '../animals.js?v=38';
-import { tellFolk, folkNow, keepFolk, whyNot, wantsOf, dayOf, berryFood, feedsOf, gainOf, apartOf, mouthOf, TAME } from '../tame.js?v=2'; import { LANDING } from '../../dino/clearing.js?v=2'; import { wake, die } from '../behaviour.js?v=38'; import { changeFence } from '../fence.js?v=1';
+import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=41'; import { SPECIES } from '../species.js?v=37'; import { TPD, TICK } from '../world.js?v=36'; import { REST, FLEE, IDLE, STALK, CHASE } from '../animals.js?v=39';
+import { tellFolk, folkNow, keepFolk, whyNot, wantsOf, dayOf, berryFood, feedsOf, gainOf, apartOf, mouthOf, TAME } from '../tame.js?v=3'; import { LANDING } from '../../dino/clearing.js?v=2'; import { wake, die } from '../behaviour.js?v=39'; import { changeFence } from '../fence.js?v=1';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../lands', import.meta.url))), H = L.world / 2, C = LANDING[0], clearing = { x: C.x, z: C.z, r: 12.5 }, SEE = TPD / 12;
 const begin = (seed = 1, more = {}, at = SEE) => { const s = makeSim({ seed, world: { clearing, ...more } }, { land: L }); s.runTo(s.tick + Math.round(at)); return s; };
 const K = (id) => SPECIES.findIndex((s) => s.id === id), one = (sim, kind, ok = () => true) => sim.animals.filter((a) => a.k === K(kind) && a.grow >= 1 && !whyNot(a) && ok(a)).sort((p, q) => p.id - q.id)[0];
@@ -137,3 +137,7 @@ test('you walk into a fenced yard: a tame one that goes with you comes round to 
   }
 });
 test('by its size: a small one is won with 3 handfuls, a grown Triceratops with 8', () => { for (const [kg, n] of [[300, 3], [440, 3], [7600, 8], [8000, 8], [10000, 8]]) assert.equal(feedsOf({ m: kg }, 'size'), n, kg + ' kg'); });
+test('told to come while it is ridden it goes on being ridden; kept in the saddle and opened again it stays by you, however far off it had been told to stay', () => {
+  const sim = begin(), a = tamed(sim, byLab(sim, 'horned'), 'stay'), from = [a.x, a.y]; let x = a.x, y = a.y, h = a.h; for (let i = 0; i < 90; i++) { let k = 0; while (k++ < 24 && !sim.world.canWalk(x + Math.cos(h) * 1.5, y + Math.sin(h) * 1.5, a)) h += 0.3; x += Math.cos(h) * 1.5; y += Math.sin(h) * 1.5; tellFolk(sim, { people: [[x, y, 3]], ride: { id: a.id, x, y, h, v: 3 }, ...(i === 0 ? { order: { id: a.id, what: 'follow', who: 0 } } : {}) }); sim.runTo(sim.tick + 1); assert.equal(a.tm.ph, 'ride'); }
+  const far = Math.hypot(x - from[0], y - from[1]); assert.ok(far > 40, 'ridden ' + far); const kept = JSON.parse(JSON.stringify(keepFolk(sim))); assert.equal(kept[0].order, 'follow'); const B = begin(1, { tame: kept }, 0), b = B.animals.find((q) => q.id === a.id); let most = 0; for (let i = 0; i < 120 / TICK; i++) { b.water = Math.max(b.water, 0.8); tellFolk(B, { people: [[x, y, 0]] }); B.runTo(B.tick + 1); most = Math.max(most, Math.hypot(b.x - x, b.y - y)); } assert.ok(most < 30, 'it went ' + most + ' m off');
+});

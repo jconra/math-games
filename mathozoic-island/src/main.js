@@ -19,10 +19,10 @@ import { makeInput } from '../../shared/input.js';
 import { runRestored } from '../../shared/gfxrestore.js';
 import { makeIsland, prepare, setScene } from '../../labs/dino/island.js?v=16';
 import { sunDirection, elevationOf } from '../../labs/dino/daylight.js?v=1';
-import { on as onIsland } from '../../labs/dino/dials.js?v=6'; import { WAITS as PIECES } from '../../labs/dino/steps.js?v=2';
+import { on as onIsland } from '../../labs/dino/dials.js?v=7'; import { WAITS as PIECES } from '../../labs/dino/steps.js?v=2';
 import { makeLab, EXPOSURE, dayLevel as labLevel } from '../../labs/wormhole/lab.js?v=7'; import { COUNT } from '../../labs/wormhole/charge.js?v=4';
 import { landing } from './place.js?v=2';
-import { MEMORY, DIALS, TABLES, K, setDials, sceneOf } from './quality.js?v=11';
+import { MEMORY, DIALS, TABLES, K, setDials, sceneOf } from './quality.js?v=12';
 import { makeOpening, TIMES } from './opening.js?v=2';
 import { makeMeeting, turnsTo, LATE, TALK, LEAD } from './meeting.js?v=2';
 import { roundOff, makeWay, makeGuide, makeArrive, makeWayRound } from './guide.js?v=3';
@@ -36,7 +36,7 @@ import { makeSlope } from './slope.js?v=1';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { makePeople, turnTo } from './people.js?v=9';
 import { makeView, VIEW } from './view.js?v=4'; import { CAM } from '../../pi-nebula/src/chase.js'; import { makeTalkView, headingFor } from './talkview.js?v=1';
-import { makeSigns } from './signs.js?v=6';
+import { makeSigns } from './signs.js?v=7';
 import { makeSounds, throughDoor } from './sounds.js?v=11';
 import { makeFeet, surfaceOf } from './feet.js?v=2';
 import { partOf, makeShade, ghost } from './light.js?v=3';
@@ -229,10 +229,14 @@ function partnerStep(dt) {
   }
   people.hold(partner, null);
   if (st === 'dark') { people.walk(dt, partner, null, 0, { face: opening.t > 0.9 ? face(partner, me.pos) : null, others }); people.heed(partner, opening.said || opening.t > 1.4 ? whoAt('you') : v1.copy(places.window.look)); return; }
+  // (you lie on the cot, or are waking there: your partner stands by you, whatever else they would do in that room, danger.js)
+  { const g = systems?.of.danger?.holds && gather.mate(dt); if (g) { stood4 = 0; turned = null; comes.forget(); inside.forget(); after.track(me.pos); people.walk(dt, partner, g.to, g.v, { face: g.face, others }); people.heed(partner, g.look); return; } }
   // (you, back in the control room: your partner comes in with you and stands clear of the door, so that it can be shut)
   const pp = planOf(partner.pos), mp = planOf(me.pos), byIt = ([x, z]) => Math.abs(x) < 1.2 && Math.abs(z - 10) < 1.4, inTheirWay = ([x, z]) => Math.abs(x) < 0.55 && z > 8.8, aside = st === 'out' ? afterYou.step(dt, { you: mp, wish, her: pp }) : null;
   ways.tight = (st === 'out' || st === 'door') && ((inRoom(me.pos) && Math.abs(pp[0]) < 3 && pp[1] < 12.2) || (byIt(mp) && byIt(pp)));
   if (aside) { after.track(me.pos); inside.forget(); const d = Math.hypot(aside[0] - pp[0], aside[1] - pp[1]); people.walk(dt, partner, d > 0.05 ? flat(P3([aside[0], 0, aside[1]])) : null, d > 0.05 ? 1.5 : 0, { face: d > 0.05 ? null : face(partner, me.pos), others }); idleLook(dt, d > 0.05); return; }
+  // (asked for something, or ahead of you: they are at it by themselves, orders.js)
+  if (st === 'out' && systems?.of.orders?.leads(dt, others)) { stood4 = 0; turned = null; inside.forget(); comes.forget(); after.track(me.pos); return; }
   if (st === 'out' && inRoom(me.pos) && Math.abs(pp[0]) < 3 && pp[1] < 12.2) {
     after.track(me.pos); const g = inside.step(dt, { me: flat(partner.pos), you: flat(me.pos), look: view.yaw, tight: pp[1] > 9.5 && inTheirWay(mp) }); people.walk(dt, partner, g.v ? g.to : null, g.v, { face: g.done ? face(partner, me.pos) : null, others }); idleLook(dt, g.v > 0); return;
   }
@@ -320,7 +324,7 @@ function step(dt, ext = null) {
   // (someone standing outdoors is kept on the ground as it is drawn just now: it is drawn finer near you and coarser far off)
   if (lab.S.after) for (const P of [me, partner]) if (Math.hypot(P.pos.x - LANDED.x, P.pos.z - LANDED.z) > 13.5) { const y = isle.heightAt(P.pos.x, P.pos.z); if (P.speed < 0.05 || Math.abs(y - P.pos.y) > 0.7) P.pos.y = y; }
   // (their feet where the ground slopes: slope.js. By the lab it is level)
-  if (lab.S.after && !held) for (const P of [me, partner]) slope.on(dt, P, clamp((Math.hypot(P.pos.x - LANDED.x, P.pos.z - LANDED.z) - 12.6) / 1.2, 0, 1) * (P === me ? gather.flat : 1));
+  if (lab.S.after && !held) for (const P of [me, partner]) slope.on(dt, P, clamp((Math.hypot(P.pos.x - LANDED.x, P.pos.z - LANDED.z) - 12.6) / 1.2, 0, 1) * (P === me ? gather.flat : systems?.of.orders?.flat ?? 1));
   // the door by hand
   if (leaf && lab.S.after) { leaf.speed = 1e3; leaf.hold = door.step(dt); }
   const stood = RISE.me ? RISE.me.seen(dt) : me.pos; turnToTalk(dt, stood, look, move);
@@ -333,7 +337,7 @@ function step(dt, ext = null) {
   doorSign.copy(doorAt).setY(doorAt.y + 1.25); camera.updateMatrixWorld(); const apart = Math.hypot(partner.pos.x - me.pos.x, partner.pos.z - me.pos.z); marked = apart > (marked ? 2.6 : 3.6) || (arrive.done && late > 3 && !opening.after('dark'));      // (over them so you can find them: not while they walk beside you)
   carry.update(dt, { hour: pushed && isle ? isle.hour : null, mate: partner.pos }); gather.update(dt, { W, H }); systems?.step(dt);
   if (!saver.on && !TRY && opening.step === 'out' && !held) saver.start(!!BACK); saver.tick(dt, me.speed > 0.1);
-  signs.update(dt, camera, H, { use: offered ? { at: doorSign, up: 0, key: input.touch ? 'Tap' : 'E', text: offered === 'open' ? 'Open the door' : 'Shut the door' } : hands.on || systems?.busy ? null : gather.sign, partner: { at: v2.set(partner.pos.x, partner.drawnY + 2.0, partner.pos.z), doing: '', on: opening.after('follow') && opening.step !== 'flash' && white === 0 && !held && marked && !carry.open && !(carry.hungry.panel.want && Math.hypot(partner.pos.x - carry.over.x, partner.pos.z - carry.over.z) < 5), words: inSight(v2) } });
+  signs.update(dt, camera, H, { use: offered ? { at: doorSign, up: 0, key: input.touch ? 'Tap' : 'E', text: offered === 'open' ? 'Open the door' : 'Shut the door' } : hands.on || systems?.busy ? null : gather.sign, partner: { at: v2.set(partner.pos.x, partner.drawnY + 2.0, partner.pos.z), doing: systems?.of.orders?.doing || '', close: !!systems?.of.orders?.doing, on: opening.after('follow') && opening.step !== 'flash' && white === 0 && !held && (marked || !!systems?.of.orders?.speaks) && !systems?.of.orders?.busy && !carry.open && !(carry.hungry.panel.want && Math.hypot(partner.pos.x - carry.over.x, partner.pos.z - carry.over.z) < 5), words: inSight(v2) } });
   sounds.update(camera); feet.update([{ id: 'you', who: me, c: me.c, at: me.pos, surface: () => under(me) }, { id: 'partner', who: partner, c: partner.c, at: partner.pos, surface: () => under(partner) }]);
   if (pushed) { airIn = Math.min(1, airIn + dt / 1.5); const inside = lab.indoors(camera.position), much = throughDoor(inside, door.at); sounds.air(airIn * (inside ? Math.min(1, door.at * 1.1) * (0.35 + 0.65 * clamp((p[1] - 6) / 4, 0, 1)) : 1) * sounds.hush, sunUp); if (sounds.heard) quietly(much * sounds.hush); }
   if (going && nearer && !zoom) { view.chase.zoom += (1 - view.chase.zoom) * (1 - Math.exp(-dt * 0.9)); if (view.chase.zoom > 0.99) nearer = false; } if (zoom) nearer = false;      // (closer behind you while they talk; back to its usual place as you set off)
@@ -372,7 +376,7 @@ function light(dt, cam) {
     const w = v1.set(0.4, 0.8, 0.3); sun.target.position.copy(cam.position); sun.position.copy(cam.position).addScaledVector(w.normalize(), 200); lab.exposure(EXPOSURE); lab.dress(hemi); renderer.toneMappingExposure = EXPOSURE; return;
   }
   camera.near = carry.seen ? 0.045 : isle.nearFor(cam.position) /* (your own hands at work pass close by your eyes, and a pick over the shoulder closer still: it is not to be cut open) */; camera.far = isle.far; camera.updateProjectionMatrix();
-  isle.people([me, partner].map((P) => { const [px, pz] = planOf(P.pos); return !lab.indoors(P.pos) || (door.at > 0.5 && Math.abs(px) < 2.2 && pz > 5.8) ? P.pos : null; }));   // (who an animal could see: outside, or in the open doorway)
+  isle.people([me, partner].map((P) => { const [px, pz] = planOf(P.pos); return !lab.indoors(P.pos) || (door.at > 0.5 && Math.abs(px) < 2.2 && pz > 5.8) ? P.pos : null; }), [view.own ? view.yaw : me.heading, partner.heading]);   // (who an animal could see: outside, or in the open doorway; and which way each looks)
   const shows = lightHour(scare(), isle.hour, dt); isle.fixedHour = shows === isle.hour ? null : shows;                     // (Friendly: always day, scare.js; everybody else's hour is isle.hour)
   isle.frame(dt, { person: view.own ? true : [me.pos.x, me.pos.y + 1.1, me.pos.z] }); sun.castShadow = true;
   const e = isle.exposure; renderer.toneMappingExposure = e; lab.exposure(e); sunDirection(shows, { lat: 16, season: 0.3, turn: 35 }, SUN); sunUp = elevationOf(SUN); dayLevel = clamp((sunUp + 6) / 26, 0, 1) * isle.weather.open; lab.day({ sun: SUN, colour: isle.daylight.hemiSky, level: labLevel(SUN.y) * isle.weather.open });

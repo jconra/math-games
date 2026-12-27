@@ -8,6 +8,7 @@
 //     seat(b)        { y, low }: the level it sits at, where that is not the ground's (a water wheel: the river's)          allows: ['water', 'cliff']  what else would keep it from standing there and does not
 //     snaps(p)       while it hangs from the pointer: the good place near there, { x, z, turn }, or null (a water wheel: along the river)
 //     gone(b)        it is taken down          empty(b)    why it cannot be yet, in words ("Empty it first"), or what else comes back with it: { id: n }          can(b)    why it cannot be placed there
+//     own: true      its light is worked at by whoever's it is (farm.js: planted, not built): no sign of the stations' at it. S.spent(b): that light is gone, nothing comes back
 //   b: { id, kind, x, z, turn, y (the level it sits at), low, obj, built, data }          b.data is the kind's own, plain and small: it is in the save          b.to(x, y, z) -> a place of its own in the world
 //   S.all(kind) what stands of a kind      S.stores.have/take/put(…, at) yours and the crates'      S.fly(list, to) things going over as light      S.give(id, n, from, at) up the beam, else crates, else the ground
 //   S.page.open(b, …)  the page of light every station shares (station.js)      S.draws()  power in use now, S.power()  the units free (?power=5 for trying, else the power system's)
@@ -16,20 +17,21 @@ import * as THREE from 'three';
 import { ItemView } from '../../labs/holo-ui/items.js?v=5';
 import { add } from '../../labs/holo-ui/logic.js?v=7';
 import { apart, toOwn, toWorld, headingOf } from '../../labs/dino/footprint.js?v=1';
-import { inside } from '../../labs/dino/walk.js?v=4';
-import { BUILDINGS, LAB } from './rules_things.js?v=2';
+import { inside } from '../../labs/dino/walk.js?v=5';
+import { BUILDINGS, LAB } from './rules_things.js?v=3';
 import { STATIONS as R } from './rules_stations.js?v=1';
-import { makeStores, load, wants } from './stores.js?v=1';
+import { makeStores, load, wants } from './stores.js?v=2';
 import { pockets } from './pens.js?v=2';
 import { sideOf } from './reach.js?v=10';
-import { askBuild } from './stationsum.js?v=1';
-import { list as said, word, many } from './say.js?v=1';
+import { askBuild, holds, moved } from './stationsum.js?v=2';
+import { list as said, word, many } from './say.js?v=2';
 import { lightOf, rising, footOn } from './glow.js?v=1';
-import { KINDS } from './kinds.js?v=1';
-import { makePlacing } from './placing.js?v=1';
+import { makePlacing } from './placing.js?v=2';
 import { makeStation } from './station.js?v=2';
 import { joinWorks } from './works.js?v=2';
 import { joinCrates } from './crates.js?v=2';
+import { KINDS } from './kinds.js?v=2';
+import { joinTrough } from './trough.js?v=1';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), sum = (o) => Object.values(o).reduce((s, n) => s + n, 0), NONE = { x: 0, y: 0, mag: 0 }, CLEAR = 0.62, LANDS = { wood: 'log set', board: 'log set', stick: 'log set', stone: 'stone laid', rock: 'stone laid', rope: 'vine wound', vine: 'vine wound' };
 export async function make(G) {
@@ -44,7 +46,8 @@ export async function make(G) {
 
   // ── the kinds, and what is built of them ──
   const foot = (K, b) => ({ id: b.id, x: b.x, z: b.z, turn: b.turn || 0, w: K.w, d: K.d, tall: K.tall || 1, round: !!K.round });
-  function kind(id, spec = {}) { const B = { ...BUILDINGS[id], ...spec }, K = { ...B, id, w: B.foot[0], d: B.foot[1], tall: B.tall || 1 }; kinds.set(id, K); for (const b of recs.values()) if (b.kind === id) join(b, K); return K; }
+  let tries = null;          // (?built=, below: a kind that a later system brings stands there from then on)
+  function kind(id, spec = {}) { const B = { ...BUILDINGS[id], ...spec }, K = { ...B, id, w: B.foot[0], d: B.foot[1], tall: B.tall || 1 }; kinds.set(id, K); for (const b of recs.values()) if (b.kind === id) join(b, K); tries?.(id); return K; }
   // (on the map; and nothing that lies loose is laid out, or comes back, where one stands)
   const mark = (b, quiet = false) => carry.map?.mark?.(b.id, { x: b.x, z: b.z, kind: b.kind === 'crate' ? 'crate' : 'building', name: b.K.name, quiet });
   isle.loose?.bar?.((x, z, r) => { for (const b of recs.values()) if (b.built && b.K && apart(b, x, z) < (r || 0)) return true; return false; });
@@ -65,12 +68,12 @@ export async function make(G) {
   // ── placed, moved, taken away ── (placing.js, from above)
   const others = (not) => [...recs.values()].filter((b) => b.K && b.id !== not).map((b) => foot(b.K, b));
   // why it cannot stand there: the island's reasons, a fence drawn across it, and the kind's own; [] if it can
-  function can(k, x, z, turn, not = null) { const K = kinds.get(k), b = { id: not || 'new', x, z, turn }, q = foot(K, b), r = isle.build.can(q, others(not)), why = r.why.filter((w) => !K.allows?.includes(w)); for (const p of G.base.plans.all()) if (!p.off && !why.includes('fence')) { const n = Math.ceil(Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]) / 0.25); for (let i = 0; i <= n; i++) if (apart(q, p.a[0] + (p.b[0] - p.a[0]) * i / n, p.a[1] + (p.b[1] - p.a[1]) * i / n) < 0.25) { why.push('fence'); break; } } const own = K.can?.(q); if (own) why.push({ say: own }); return { ok: !why.length, why, ids: r.ids || [] }; }
+  function can(k, x, z, turn, not = null) { const K = kinds.get(k), b = { id: not || 'new', x, z, turn }, q = foot(K, b), r = isle.build.can(q, others(not)), why = r.why.filter((w) => !K.allows?.includes(w)); for (const p of G.base.plans.all()) if (!p.off && !why.includes('fence')) { const n = Math.ceil(Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]) / 0.25); for (let i = 0; i <= n; i++) if (apart(q, p.a[0] + (p.b[0] - p.a[0]) * i / n, p.a[1] + (p.b[1] - p.a[1]) * i / n) < 0.25) { why.push('fence'); break; } } const own = K.can?.(q, not); if (own) why.push({ say: own }); for (const p of isle.planted?.near(x, z, 3) || []) if (apart(q, p.x, p.z) < (p.what === 'bush' ? 0.7 : 0.9)) { why.push({ say: `A ${p.what} grows there` }); break; } return { ok: !why.length, why, ids: r.ids || [] }; }
   function place(k, x, z, turn) { if (!can(k, x, z, turn).ok) return null; const b = rec({ id: 'b' + next++, kind: k, x, z, turn }); dress(b); saved(); return b; }
-  function move(b, x, z, turn) { if (b.built || !can(b.kind, x, z, turn, b.id).ok) return false; undress(b); Object.assign(b, { x, z, turn }); dress(b); saved(); return true; }
+  function move(b, x, z, turn) { if (b.built || !can(b.kind, x, z, turn, b.id).ok) return false; undress(b); moved(b, { x, z, turn }); dress(b); saved(); return true; }
   // (light: what is in it comes back. Built: all it took, and what lies in it; or the reason why not yet, in words)
   function away(b) {
-    let back = b.built ? Object.fromEntries(Object.entries(b.K.of).map(([id, n]) => [id, Math.floor(n * R.back)])) : { ...b.put }; if (b.built) { const e = b.K.empty?.(b); if (typeof e === 'string') return e; for (const [id, n] of Object.entries(e || {})) back[id] = (back[id] || 0) + n; } if (J && J.b === b) stop();
+    let back = b.built ? Object.fromEntries(Object.entries(b.K.of).map(([id, n]) => [id, Math.floor(n * R.back)])) : { ...b.put }; if (b.built) { const e = b.K.empty?.(b); if (typeof e === 'string') return e; for (const [id, n] of Object.entries(e || {})) back[id] = (back[id] || 0) + n; delete b.data.out; delete b.data.q; /* (given once: hands still at work on it have nothing more to give) */ } if (J && J.b === b) stop(); if (S.page?.at === b) S.page.stop(); deals.delete(b.id);
     recs.delete(b.id); if (b.built) { b.K.gone?.(b); isle.build.take(b.id); carry.map?.unmark?.(b.id); play('piece down', b.to(0, 0.5, 0)); } const spots = Array.from({ length: 5 }, (_, i) => b.to((i - 2) * b.w * 0.2, b.tall * 0.4, 0).toArray()); undress(b); for (const [id, n] of Object.entries(back)) if (n > 0) give(id, n, spots, [b.x, b.z]); saved(); return null;
   }
 
@@ -81,7 +84,7 @@ export async function make(G) {
     if (done) air.push({ t: -last, done }); return last;
   }
   const fromOf = (s) => (!s ? carry.A.wristAt(new THREE.Vector3()).clone() : s.isVector3 ? s.clone() : Array.isArray(s) ? new THREE.Vector3(...s) : s.b.to(0, 0.85, 0));
-  function flights(dt) { for (let i = air.length; i--;) { const l = air[i]; l.t += dt; if (l.done) { if (l.t >= 0) { air.splice(i, 1); l.done(); } continue; } if (l.t <= 0) continue; if (!l.from) { l.from = fromOf(l.src); if (l.src && l.src.b) S.lit?.(l.src); } const k = l.t / R.fly, g = l.v.group; if (k >= 1) { air.splice(i, 1); g.removeFromParent(); l.v.dispose(); l.each?.(l.id, l.n, l.to); continue; } const e = k * k * (3 - 2 * k); g.visible = true; g.position.lerpVectors(l.from, l.to, e); g.position.y += Math.sin(k * Math.PI) * 0.55; l.v.size = 0.2 + 0.4 * Math.sin(Math.min(1, k * 1.2) * Math.PI / 2); l.v.turn += dt * 5; l.v.update(dt, Math.min(1, k * 6) * Math.min(1, (1 - k) * 5)); } }
+  function flights(dt) { for (let i = air.length; i--;) { const l = air[i]; l.t += dt; if (l.done) { if (l.t >= 0) { air.splice(i, 1); l.done(); } continue; } if (l.t <= 0) continue; if (!l.from) { l.from = fromOf(l.src); if (l.src && l.src.b) S.lit?.(l.src); } const k = l.t / R.fly, g = l.v.group; if (k >= 1) { air.splice(i, 1); g.removeFromParent(); l.v.dispose(); l.each?.(l.id, l.n, l.to); continue; } const e = k * k * (3 - 2 * k); g.visible = true; g.position.lerpVectors(l.from, l.to, e); g.position.y += Math.sin(k * Math.PI) * 0.55; l.v.size = (0.2 + 0.4 * Math.sin(Math.min(1, k * 1.2) * Math.PI / 2)) * clamp(camera.position.distanceTo(g.position) / 1.6, 0.12, 1); /* (small before your own eyes) */ l.v.turn += dt * 5; l.v.update(dt, Math.min(1, k * 6) * Math.min(1, (1 - k) * 5)); } }
   // what is made or comes back: up the beam into what you carry; what has no room into the crates here; what has none there lies on the ground
   function give(id, n, spots, at, o = {}) {
     const L = spots[0]?.length ? spots : [spots], { taken, left } = carry.take(id, n, L, { spread: [0.6, 0.25, 0.6], secs: Math.min(2.4, 0.4 + n * 0.12), ...o }); let rest = left ?? 0; for (const c of rest ? crates(at) : []) { const m = add(c.box, id, rest); if (m) { fly([{ id, n: m, from: L[0] }], () => c.b.to(0, 0.8, 0)); S.changed(c); } if (!(rest -= m)) break; }
@@ -92,10 +95,10 @@ export async function make(G) {
 
   // ── on foot ── at the light: what it takes goes over, load by load
   const deals = new Map(), capsule = (b) => { const w = b.w / 2, d = b.d / 2, r = Math.min(w, d); return { x: b.x, z: b.z, r, half: Math.max(w, d) - r, heading: headingOf(b) + (w > d ? Math.PI / 2 : 0) }; };
-  const dealt = (b) => { if (!deals.has(b.id)) deals.set(b.id, askBuild({ name: b.K.name, of: b.K.of, have: (id) => stores.have(id, [b.x, b.z]) }, { grade: G.grade() })); return deals.get(b.id); };
+  const dealt = (b) => { if (!deals.has(b.id) || !holds(deals.get(b.id), (id) => stores.have(id, [b.x, b.z]))) deals.set(b.id, askBuild({ name: b.K.name, of: b.K.of, have: (id) => stores.have(id, [b.x, b.z]) }, { grade: G.grade() })); return deals.get(b.id); };
   const more = {
-    get busy() { return !!J || !!S.page?.on; }, get page() { return !!S.page?.up && carry.A.W < 700; }, use(t) { if (t.b.built) { t.b.K.use?.(t.b); return; } begin(t.b); }, stop: () => stop(),
-    here(p, out) { if (J || S.page?.on) return; for (const b of [...recs.values(), ...S.fixed]) { if (!b.K || Math.hypot(b.x - p.x, b.z - p.z) > 6) continue; if (b.built) { if (b.K.use && !b.up) out.push({ kind: 'station', id: b.id, ...capsule(b), reach: b.K.reach || R.reach, last: 0, use: true, by: more, b }); } else { const ready = Object.keys(load(b.K.of, b.put, stores, [b.x, b.z])).length > 0; out.push({ kind: 'raise', id: b.id, ...capsule(b), reach: R.reach, last: ready ? 0.1 : 1.3, use: true, hold: !gather.math && ready, by: more, b, ready }); } } },
+    get busy() { return !!J || !!S.page?.on; }, get page() { return !!S.page?.up && carry.A.W < 700; }, get arms() { return S.page?.job?.state === 'work'; }, use(t) { if (t.b.built) { t.b.K.use?.(t.b); return; } begin(t.b); }, stop: () => stop(),
+    here(p, out) { if (J || S.page?.on) return; for (const b of [...recs.values(), ...S.fixed]) { if (!b.K || (b.K.own && !b.built) || Math.hypot(b.x - p.x, b.z - p.z) > 6) continue; if (b.built) { if (b.K.use && !b.up) out.push({ kind: 'station', id: b.id, ...capsule(b), reach: b.K.reach || R.reach, last: 0, use: true, by: more, b }); } else { const ready = Object.keys(load(b.K.of, b.put, stores, [b.x, b.z])).length > 0; out.push({ kind: 'raise', id: b.id, ...capsule(b), reach: R.reach, last: ready ? 0.1 : 1.3, use: true, hold: !gather.math && ready, by: more, b, ready }); } } },
     sign(t, T) {
       const b = t.b, K = b.K, [gap, ux, uz] = sideOf(t, me.pos.x, me.pos.z), d = Math.max(0, gap); T.at = ahead(me.pos.x + ux * d, me.pos.z + uz * d, 1.4); if (b.built) { T.text = K.name; return K.sign ? K.sign(b, T) === false ? null : T : T; } const name = K.name.toLowerCase(); if (full(b)) { T.text = beast(b) ? 'An animal is in the way' : 'Step back a little'; T.dull = true; return T; }
       // (while its question is still to come the sign keeps the numbers to itself)
@@ -114,7 +117,7 @@ export async function make(G) {
   // (its shaders are made while the question is up, so that it rises with no hitch)
   function ready(b) { if (!b.obj || b.up) return; b.up = rising(b.obj); renderer.compileAsync(b.obj, camera, scene).catch(() => {}); }
   function bring() { const b = J.b, L = load(b.K.of, b.put, stores, [b.x, b.z]), got = Object.keys(L).length ? spend(L, [b.x, b.z]) : null; if (!got) { J = null; return; } for (const [id, n] of Object.entries(L)) b.put[id] = (b.put[id] || 0) + n; saved(); const h = b.high, tot = sum(b.K.of); b.air++; J.state = 'bring'; J.t = 0; fly(got, () => b.to((Math.random() - 0.5) * b.w * 0.7, h * clamp(b.seen / tot + 0.1, 0.1, 0.85), (Math.random() - 0.5) * b.d * 0.7), { each: (id, n, at) => { b.seen = Math.min(sum(b.put), b.seen + n); play(LANDS[id] || 'part laid', at); }, done: () => { b.air--; b.seen = sum(b.put); if (J && J.b === b) { J.t = 0; J.state = full(b) ? 'clear' : 'last'; } } }); }
-  function stop() { if (!J) return; if (J.state === 'ask') gather.ask.shut(); else if (J.state === 'hold') { gather.ask.ringOff(); hush(); } J = null; }
+  function stop() { if (over > 0) { over = 0; gather.ask.ringOff(); } if (!J) return; if (J.state === 'ask') gather.ask.shut(); else if (J.state === 'hold') { gather.ask.ringOff(); hush(); } J = null; }
   // (the nearest way off its ground, `far` clear of it)
   function outOf(b, x, z, far) { if (apart(b, x, z) >= far) return null; const [ox, oz] = toOwn(b, x, z), a = b.w / 2 + far - Math.abs(ox), c = b.d / 2 + far - Math.abs(oz); return a < c ? toWorld(b, ox + (ox < 0 ? -a : a), oz) : toWorld(b, ox, oz + (oz < 0 ? -c : c)); }
   function before(dt, o, push) {
@@ -148,21 +151,23 @@ export async function make(G) {
   function step(dt, high = false) { flights(dt); for (let i = soon.length; i--;) if ((soon[i][0] -= dt) <= 0) soon.splice(i, 1)[0][1](); if (over > 0 && (over -= dt) <= 0) gather.ask.ringOff(); if (J && J.state === 'last' && (J.t += dt) > 0.35) J = null; for (const b of recs.values()) one(b, dt, high); if (!high) for (const b of S.fixed) b.K.step?.(b, dt); }
 
   S = {
-    G, R, kind, kinds, recs, stores, all, can, place, move, away, fly, give, spend, crates, foot, full, dress, make1, lay, seatOf: seat, page: null, has: (id) => all(id).length > 0 || !!LAB[id], boxes: () => [], changed() {}, get job() { return J; }, get busy() { return !!S.page?.on; }, saved, play, oops, more,
+    G, R, kind, kinds, recs, stores, all, can, place, move, away, fly, give, spend, crates, foot, full, dress, yard: (x, z) => yardOf([x, z]), spent(b) { recs.delete(b.id); undress(b); saved(); }, make1, lay, seatOf: seat, page: null, has: (id) => all(id).length > 0 || !!LAB[id], boxes: () => [], changed() {}, get job() { return J; }, get busy() { return !!S.page?.on; }, saved, play, oops, more,
     // POWER: the units free now. Another system's (G.of.power.left()); ?power=5 for trying; none: 0
     power() { const t = G.address?.get('power'); const w = G.of.power?.left?.(); return w ?? (t == null ? 0 : Math.max(0, +t - S.draws())); }, draws: (b = null) => [...recs.values(), ...S.fixed].reduce((t, q) => t + ((!b || q === b) && q.built && q.K?.uses && q.data.runs ? q.K.uses : 0), 0), fixed: [], kept: G.had, watch,
     // (has it power: switched on at the power board, power.js; without that system, as many units free as it uses)
     powered(b) { const W = G.of.power; return !b.K.uses || (W?.on ? W.on(b.fixed ? b.kind : b.id) : S.power() >= b.K.uses || S.draws(b) > 0); },
-    keys() { S.page?.keys?.(); }, step(dt) { step(dt); S.page?.step?.(dt); S.crate?.step(dt); }, above(dt) { placing.step(dt); step(dt, true); }, draw(r) { S.crate?.draw(r); S.page?.draw?.(r); },
+    keys() { S.page?.keys?.(); }, step(dt) { step(dt); S.page?.step?.(dt); S.crate?.step(dt); }, above(dt) { placing.step(dt); step(dt, true); S.page?.above(dt); S.crate?.above(dt); },
+    // P: the page, its question, a crate's hologram, a building being put up
+    aside() { const was = !!J || !!S.page?.on || !!S.crate?.up; stop(); S.page?.stop(); S.crate?.away(); return was; }, draw(r) { S.crate?.draw(r); S.page?.draw?.(r); },
     plain: () => ({ next, ...(S.fab && Object.keys(S.fab.data).length ? { fab: S.fab.data } : {}), list: [...recs.values()].map((b) => ({ id: b.id, kind: b.kind, x: +b.x.toFixed(3), z: +b.z.toFixed(3), turn: b.turn, ...(sum(b.put) && !b.built ? { put: b.put } : {}), ...(b.paid ? { paid: 1 } : {}), ...(b.built ? { built: 1 } : {}), ...(Object.keys(b.data).length ? { data: b.data } : {}) })) }),
   };
   const placing = S.placing = makePlacing(S);
   // the first kinds
   joinCrates(S); S.page = makeStation(S); joinWorks(S);
-  const tame = () => isle.tame; kind('trough', { ...KINDS.trough, can: () => (all('trough').length ? 'You have a trough' : null), at(b, obj) { if (!tame()?.trough) return; tame().trough({ x: b.x, z: b.z, heading: headingOf(b) }); obj.visible = false; }, gone() { tame()?.trough?.(null); }, sign(b, T) { const n = stores.have('berries', [b.x, b.z]); T.text = n ? 'Put berries in' : 'Needs berries'; T.dull = !n; }, use(b) { const n = Math.min(10, stores.have('berries', [b.x, b.z])); if (!n) return; const L = spend({ berries: n }, [b.x, b.z]); if (L) fly(L, () => b.to((Math.random() - 0.5) * 1.1, 0.42, 0), { done: () => { tame()?.fill?.(n); play('part laid', b.to(0, 0.4, 0)); } }); } });
+  joinTrough(S, KINDS.trough);
   // (what was saved: buildings the island knows and this does not are taken down, and the other way round put up: the two are saved together, but a page may be shut between)
   if (G.had) { next = G.had.next || 1; for (const q of G.had.list || []) rec(q); } for (const q of isle.build.list()) { const b = recs.get(q.id); if (!b || !b.built) isle.build.take(q.id); }
   // (for trying: ?built=bench:4:21,crate:0:21:1 stands there from the start; right of the lab's middle, out from it toward the door's side, quarter turns; `bench*` only as light)
-  for (const t of (G.address?.get('built') || '').split(',').filter(Boolean)) { const [k, r, f, q] = t.split(':'), id = k.replace('*', ''), K = kinds.get(id); if (!K) continue; const x = lab.x + lab.out[0] * +f - lab.out[1] * +r, z = lab.z + lab.out[1] * +f + lab.out[0] * +r, w = can(id, x, z, +q || 0); if (!w.ok) console.warn(`?built: ${t} cannot stand there: ${w.why.map((v) => v.say || v)}`); rec({ id: 'b' + next++, kind: id, x, z, turn: +q || 0, built: !k.endsWith('*') }); }
+  tries = (only = null) => { for (const t of (G.address?.get('built') || '').split(',').filter(Boolean)) { const [k, r, f, q] = t.split(':'), id = k.replace('*', ''), K = kinds.get(id); if (!K || (only && id !== only)) continue; const x = lab.x + lab.out[0] * +f - lab.out[1] * +r, z = lab.z + lab.out[1] * +f + lab.out[0] * +r, w = can(id, x, z, +q || 0); if (!w.ok) console.warn(`?built: ${t} cannot stand there: ${w.why.map((v) => v.say || v)}`); rec({ id: 'b' + next++, kind: id, x, z, turn: +q || 0, built: !k.endsWith('*') }); } }; tries();
   G.base.hang?.(placing); gather.more.push(more); return S;
 }

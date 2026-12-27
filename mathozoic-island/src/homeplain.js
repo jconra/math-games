@@ -1,14 +1,20 @@
 // THE WAY HOME, WORKED OUT: plain data in, plain data out, no page and no three.js (tests/home.test.mjs). home.js, homepage.js, homejobs.js, homegifts.js and homeroom.js do what it says.
 import { has } from '../../labs/holo-ui/type.js?v=3';
 import { HOME } from './rules_home.js?v=2';
-import { READY, JOBS, NAMES, WELCOME } from './letters.js?v=1';
+import { READY, JOBS, NAMES, WELCOME } from './letters.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
 // what the save had of it, made into something this build can go on with
 export function tidy(o) {
   const q = o && typeof o === 'object' ? o : {}, n = (v, m = 1e6) => (Number.isFinite(v) ? clamp(Math.round(v), 0, m) : 0), S = { door: !!q.door, sent: null, read: !!q.read, job: n(q.job, JOBS.length), found: q.found && typeof q.found === 'object' ? q.found : null, way: !!q.way, stays: !!q.stays, name: str(q.name, HOME.nameLongest), trips: n(q.trips), home: !!q.home, spots: q.spots && typeof q.spots === 'object' ? q.spots : {}, treeDay: Number.isFinite(q.treeDay) ? q.treeDay : undefined, pic: str(q.pic, 40000), base: str(q.base, 60000), asked: str(q.asked, 40), gifts: Array.isArray(q.gifts) ? q.gifts.filter((g) => typeof g === 'string') : [] };
-  if (q.sent && typeof q.sent === 'object') S.sent = { id: str(q.sent.id, 12) || 'own', text: str(q.sent.text, HOME.longest), day: n(q.sent.day) }; if (!S.sent) { S.read = false; S.job = 0; S.found = null; } if (!S.read) S.job = 0; return S;
+  if (q.sent && typeof q.sent === 'object') S.sent = { id: str(q.sent.id, 12) || 'own', text: str(q.sent.text, HOME.longest), day: n(q.sent.day) }; if (!S.sent) { S.read = false; S.job = 0; S.found = null; } if (!S.read) S.job = 0; S.gifts = sentTo(S); return S;
 }
+// everything home has sent by now, whatever became of the moment it came in: the picture once their first answer is read, one thing for each answer sent (a page shut in those seconds loses none of it)
+export const sentTo = (S) => [...new Set([...S.gifts, ...(S.read ? ['photo'] : []), ...JOBS.slice(0, S.job).map((j) => j.gift)])];
+// what is drawn again when the window has another shape (a phone turned): the slides or the page, if that is what is up. Over a question, and while the machine runs, nothing is
+export const drawnAgain = (kind) => (kind === 'slides' ? 'slide' : kind === 'page' ? 'page' : null);
+// what the view from above (P) may do about what is up here: 'none' nothing is, 'shut' it can be put away, 'hold' it must be waited for: the machine runs, or you are on the way through, or at home
+export const lets = ({ kind = null, inside = false, crossing = false } = {}) => (inside || crossing || kind === 'crack' || kind === 'way' ? 'hold' : kind ? 'shut' : 'none');
 // how far the story has come: 'quiet' (nothing sent), 'waiting', 'calling' (there is an answer nobody has read), 'job' (they have asked for something), 'free'
 export function stepOf(S, { day, hour }) { if (!S.sent) return 'quiet'; if (!S.read) { const d = day - S.sent.day; return d > HOME.answers.days || (d === HOME.answers.days && hour >= HOME.answers.from) ? 'calling' : 'waiting'; } return S.job < JOBS.length ? 'job' : 'free'; }
 // a message as it can be written in light: big letters, and only such as the holograms have
@@ -31,7 +37,7 @@ export function contentOf(S) {
   if (S.step === 'quiet') return more(N.message) ? { title: 'Radio desk', big: 'Is anybody there?', nums: needs(N.message, 'a message needs'), lines: ['Make more power, and we can ask.'], options: [] } : { title: 'Radio desk', big: 'Is anybody there?', nums: needs(N.message, 'a message needs'), lines: [], options: [...READY.map((r) => opt('say:' + r.id, r.text)), opt('write', 'Write your own')] };
   if (S.step === 'waiting') return { title: 'Radio desk', big: 'Message sent', sent: S.sent, lines: ['Listen again in the morning.'], options: [] };
   const rest = [opt('way', 'The way home'), opt('letters', 'Letters')]; if (S.step === 'free') return { title: S.name || 'Radio desk', big: 'All is well', lines: [], options: rest };
-  const J = JOBS.find((j) => j.id === S.job); return S.ready ? { title: 'Home is waiting', big: J.does, done: true, nums: needs(N.small, 'this message needs'), lines: [], options: [opt('send', J.there, more(N.small) > 0), ...rest] } : { title: 'Home asks', big: J.does, lines: J.ask.lines, options: rest };
+  const J = JOBS.find((j) => j.id === S.job); return S.ready ? { title: 'Home is waiting', big: S.does || J.does, done: true, nums: needs(N.small, 'this message needs'), lines: [], options: [opt('send', J.there, more(N.small) > 0), ...rest] } : { title: 'Home asks', big: S.does || J.does, lines: J.ask.lines, options: rest };
 }
 
 // (those that live on plants)
@@ -41,6 +47,16 @@ export function herdOf(animals, { least = HOME.jobs.herd.least, wide = HOME.jobs
   let best = null; const names = new Map(); for (const a of animals) if (EATS.has(a.kind) && a.air < 1) { const n = a.name.replace(/ ?Baby$/, ''); if (!names.has(n)) names.set(n, []); names.get(n).push(a); }
   for (const [name, L] of names) for (const a of L) { const list = L.filter((b) => Math.hypot(a.x - b.x, a.z - b.z) <= wide / 2); if (list.length >= least && (!best || list.length > best.list.length)) best = { name, list }; } return best;
 }
+// THE BIG HUNTER HOME WANTS A PICTURE OF: a T. rex, or the other giant that lives here, grown or young; and on an island that has neither, the largest hunters there are. Home cannot ask for one that is not there
+export const giants = (animals) => { const big = animals.filter((a) => a.kind === 'tyrant'); return big.length ? big : animals.filter((a) => a.kind === 'midhunter' || a.kind === 'fisher'); };
+// what it is called in a few letters
+export const callIt = (name) => { const n = String(name || '').replace(/ ?Baby$/, ''); return !n || /^Tyranno/.test(n) ? 'T. rex' : n.split(' ')[0]; };
+// what the desk calls it, once there is one, or when no T. rex lives here (null: as letters.js has it)
+export const pictureOf = (name, rexes = true) => (name ? `A picture of ${/^[AEIOU]/.test(callIt(name)) ? 'an' : 'a'} ${callIt(name)}` : rexes ? null : 'A picture of a big hunter');
+// THE PICTURE OF A BEAST so long, so far off: how wide the eye must be open (degrees, up and down) for it to fill three quarters of the picture's width; part: how much of the screen's height the picture is
+export const frameOf = (long, d, part = 1) => clamp(2 * Math.atan(long * 0.66 / Math.max(d, 1) / 1.6 / part) * 180 / Math.PI, 6, 75);
+// (the sea, not the river that comes down to it, nor a lake: `w` is what the island says of the water there)
+export const isSea = (w) => !!w && !w.fresh && w.depth > 0.05;
 // the tallest tree one can walk to: not in the lab's yard, not in the water, not over a cliff
 export function tallest(trunks, { x, z }, ok = () => true, { from = HOME.jobs.leaf.from, to = HOME.jobs.leaf.to } = {}) { let b = null; for (const t of trunks) { const d = Math.hypot(t.x - x, t.z - z); if (d < from || d > to || (b && t.height <= b.height) || !/^(tall|crown|fig)/.test(t.kind || 'tall') || !ok(t)) continue; b = t; } return b; }
 // how much of the tree there is, so many days after it was sown (plain: tests/home.test.mjs)
@@ -49,6 +65,8 @@ export const treeSize = (days, G = HOME.gifts.tree) => clamp(G.first + (1 - G.fi
 export function welcome({ days, pets = [], picture = false }) {
   return WELCOME.map((s) => (s.id === 'days' ? { ...s, big: s.big.replace('{days}', days === 1 ? '1 day' : days + ' days') } : s.id === 'pets' ? (pets.length ? { ...s, lines: pets.slice(0, 6) } : null) : s.id === 'built' ? (picture ? { ...s, picture: true } : null) : s)).filter(Boolean);
 }
+// THROUGH THE SKIN: when all is blue, and home is ready to be seen with its people in it (whoever goes on from a save may be there before it), but never longer than `most`
+export const across = ({ t, to, warm }, most = HOME.way.waits) => t > 0.42 && (to !== 'home' || warm || t > most);
 // THE VIEW STAYS ON YOUR SIDE OF THE SKIN: a, b: your head and the view's place, c: the ball's middle, r: how large, side: 1 you are in the ball (the island), -1 outside it (home); keep: so far from the
 // skin. -> how much of the way from a to b is left before it, 0 to 1
 export function sideOf(a, b, c, r, side, keep = 0) {

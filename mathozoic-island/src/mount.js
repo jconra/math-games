@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=7';
 import { Body, MeshoptDecoder } from '../../labs/dino/bodies.js?v=19';
-import { things, inside } from '../../labs/dino/walk.js?v=4';
+import { things, inside } from '../../labs/dino/walk.js?v=5';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { SEATS, PACKS, RIDE, TAME } from './rules_tame.js?v=2';
 
@@ -101,7 +101,7 @@ export function makeMount(G, S) {
   function up(id) {
     if (R || !saddleOf(id) || why(id)) return false; wear(id, saddleOf(id)); const w = worn.get(id), m = T.of(id), a = isle.near(m.x, m.z, 1).animals.find((q) => q.id === id); if (!w || !w.body || !a) return false; if (gather.job) gather.letGo(); if (carry.hand) { R = null; carry.hold(null); }
     const A = { walk: m.walk || 1.3, top: m.top || 5, turn: m.turn || 0.6, kg: m.kg || 1000, half: a.half, r: a.wide / 2, long: a.long };
-    R = { id, w, A, at: { x: a.x, z: a.z, h: a.heading, v: 0, w: 0 }, can: canOf(A), t: 0, state: 'up', from: { x: me.pos.x, z: me.pos.z, h: me.heading }, pose: poseOf(w), shapes: [], looked: 0, still: 0, k: 0, room: w.F.seat.elements }; S.last = id; ways.skip = id; zoom = view.far || 1; T.ride(id, () => R && { x: R.at.x, z: R.at.z, h: R.at.h, v: R.at.v }, (B) => settle(B)); return true;
+    R = { id, w, A, at: { x: a.x, z: a.z, h: a.heading, v: 0, w: 0 }, can: canOf(A), t: 0, state: 'up', from: { x: me.pos.x, z: me.pos.z, h: me.heading }, pose: poseOf(w), shapes: [], looked: 0, still: 0, k: 0, room: w.F.seat.elements }; S.last = id; ways.skip = id; zoom = view.far || 1; T.ride(id, () => R && { x: R.at.x, z: R.at.z, h: R.at.h, v: R.at.v }, (B) => settle(B)); T.order(id, 'follow', { who: 0 }); /* (from now on: a game shut in the saddle finds it beside you, not on its way back to where it was told to stay) */ G.saved(); return true;
   }
   // and down beside it, on ground you can stand on
   function spot() { const { at, A } = R; let best = null, bd = 1e9; for (const r of [A.r + 0.55, A.r + 1, A.r + 1.8]) for (const s of [1, -1]) for (const f of [0, 0.25, -0.3, 0.6]) { const x = at.x + Math.cos(at.h) * r * s + Math.sin(at.h) * A.half * f, z = at.z - Math.sin(at.h) * r * s + Math.cos(at.h) * A.half * f, d = r + Math.abs(f) * 0.5 + (s < 0 ? 0.1 : 0); if (d >= bd || isle.waterDepthAt(x, z) > 0.9 || ways.near(x, z).some((q) => inside(q, x, z, 0.32)[0] > 0) || !ways.free(x, floor(x, z), z, 0.3)) continue; bd = d; best = { x, z }; } return best; }
@@ -152,7 +152,7 @@ export function makeMount(G, S) {
 
   // ── what is offered at its side ── (tame.js: a second sign)
   S.seconds.push((id) => { const w = why(id), item = needs(id); if (w === 'none' || w === 'small' || w === 'far') return null; if (saddleOf(id)) return w === 'hurt' ? null : { text: 'Ride', act: () => up(id) }; return item && holds(item) ? { text: 'Put the saddle on', act: () => put(id) } : null; });
-  S.acts.push((id, m) => { const w = why(id), item = needs(id); if (w === 'none' || w === 'small') return null; const by = m.x != null && Math.hypot(m.x - me.pos.x, m.z - me.pos.z) < 9; if (saddleOf(id)) return { text: 'Take saddle off' + (by ? '' : ' (too far)'), dull: !by, act: () => off(id) }; return { text: holds(item) ? 'Put saddle on' + (by ? '' : ' (too far)') : 'Needs a saddle', dull: !holds(item) || !by, act: () => put(id) }; });
+  S.acts.push((id, m) => { const w = why(id), item = needs(id); if (w === 'none' || w === 'small') return null; const by = m.x != null && Math.hypot(m.x - me.pos.x, m.z - me.pos.z) < 9; if (saddleOf(id)) return { text: 'Take saddle off' + (R?.id === id ? ' (get down first)' : by ? '' : ' (too far)'), dull: !by || R?.id === id, act: () => off(id) }; return { text: holds(item) ? 'Put saddle on' + (by ? '' : ' (too far)') : 'Needs a saddle', dull: !holds(item) || !by, act: () => put(id) }; });
 
   const M = {
     get on() { return R ? R.id : 0; }, get ride() { return R; }, /* (your hands on the saddle seen through your own eyes: while you look about the way it faces) */ get hands() { return !!R && R.k > 0.8 && Math.abs(wrap(view.yaw - R.at.h)) < 0.9; }, put, take: off, up, down, why, needs, saddleOf, fitOf, backOf, worn, before, get told() { return told; },

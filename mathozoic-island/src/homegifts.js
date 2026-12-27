@@ -91,7 +91,7 @@ export function makeGifts({ G, S, world }) {
     use() { const b = here.bell; b.v += 5.5; b.hits = 0; b.rung = true; },
     step(dt) {
       for (const q of [...rising]) { q.t += dt; const k = ss(q.t / 2.6); if (q.grow) q.g.scale.setScalar(Math.max(0.001, q.grow * k)); else q.g.position.y = q.y - q.tall * (1 - k); if (k >= 1) rising.splice(rising.indexOf(q), 1); }
-      if (here.flag?.u) here.flag.u.uT.value += dt; if (here.paint?.k) brush(dt); if (here.ball?.m) roll(Math.min(dt, 0.04)); flutter(dt); if (here.tree && here.day !== carry.needs.day) { here.day = carry.needs.day; tree(false); }
+      if (here.flag?.u) here.flag.u.uT.value += dt; if (here.paint?.k) brush(dt); if (here.ball?.m) roll(Math.min(dt, 0.04)); flutter(dt); if (here.tree && ((here.wait = (here.wait || 0) - dt) <= 0)) { here.wait = 2; tree(false); }
       const b = here.bell; if (b?.b && (b.rung || b.a || b.v)) { b.v += (-b.a * 34 - b.v * 0.75) * dt; const was = Math.sign(b.v); b.a += b.v * dt; b.b.rotation.x = b.a; if (Math.sign(b.v) !== b.was && Math.abs(b.a) > 0.16 && b.hits < 8) { b.hits++; sounds.play('bell', { at: b.at, k: Math.min(1.2, Math.abs(b.a) * 1.6) }); if (b.hits === 1) G.of.tame?.call?.(b.at); } b.was = was; if (Math.abs(b.a) < 0.002 && Math.abs(b.v) < 0.02) { b.a = b.v = 0; b.rung = false; } }
     },
   };

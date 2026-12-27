@@ -2,9 +2,9 @@
 // taking down, and all of it kept and opened again.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { makePlans, handy, TIERS, MAKES } from '../src/plans.js'; import { FENCES } from '../src/rules_things.js?v=1'; const EACH = FENCES.wood.wood, STONES = FENCES.stone.rock;
-import { pockets, makeWay } from '../src/pens.js';
+import { pockets, makeWay } from '../src/pens.js'; import { inFront } from '../src/reach.js';
 import { fence as labSum, sides, long } from '../../labs/holo-ui/logic.js?v=7';
-import { makeFencing } from '../../labs/dino/fencing.js?v=5'; import { widthOf, fitted } from '../../labs/holo-ui/type.js?v=3'; import { readFileSync } from 'node:fs';
+import { makeFencing } from '../../labs/dino/fencing.js?v=6'; import { widthOf, fitted } from '../../labs/holo-ui/type.js?v=3'; import { readFileSync } from 'node:fs';
 
 const LAB = { x: 0, z: 0, r: 12.5, door: [0, 17] };
 // an island of level ground, with the trees and boulders it is given
@@ -114,6 +114,15 @@ test('an old save: a fence of rails with its gate one piece wide stands as it st
 test('where the wood came to its end the next piece is still spoken of, though it is out of reach along the line; not when you have gone on, nor once it stands', () => {
   const P = plans(); draw(P, [[40, 40], [60, 40]]); const R = P.runs[0], at = [41, 38.5]; let n = P.next(at), last = n.piece; assert.ok(P.build(R, last.n)); const go = P.after({ run: R, piece: last, dir: 1, from: last.n }); assert.ok(P.build(R, go.piece.n)); const on = P.after({ run: R, piece: go.piece, dir: 1, from: last.n }), ran = { run: R, piece: on.piece, x: at[0], z: at[1] };
   assert.equal(P.next(at), null, 'it is out of reach'); assert.equal(P.halted(ran, at).piece, on.piece); P.look(); assert.notEqual(R.pieces[on.piece.n], on.piece, 'the pieces are made anew at every look'); assert.equal(P.halted(ran, at)?.piece, R.pieces[on.piece.n], 'and it is still the same place in the line'); assert.equal(P.halted(ran, [41, 36]), null); assert.equal(P.halted(null, at), null); assert.ok(P.build(R, on.piece.n)); assert.equal(P.halted(ran, at), null);
+});
+test('the wood ends while you look on along the line: the words are for the place it ended at, not for the nearer end behind your shoulder; looked at, that one has them', () => {
+  const P = plans(); draw(P, [[30, 40], [60, 40]]); const R = P.runs[0], at = [45, 37.9], first = P.next(at).piece; assert.ok(P.build(R, first.n)); const go = P.after({ run: R, piece: first, dir: 1, from: first.n }); assert.ok(P.build(R, go.piece.n)); const on = P.after({ run: R, piece: go.piece, dir: 1, from: first.n }), ran = { run: R, piece: on.piece, x: at[0], z: at[1] };
+  const other = P.next(at, 2.4).piece, m = Math.atan2((other.a[0] + other.b[0]) / 2 - at[0], 40 - at[1]); assert.ok(m < 0 && other.n === first.n - 1); assert.equal(P.here(at, 0.64, ran, 2.4).piece.n, on.piece.n); assert.ok(P.here(at, 0.64, ran, 2.4).away); assert.equal(P.here(at, m, ran, 2.4).piece.n, other.n); assert.equal(P.here(at, 0.64, null, 2.4).piece.n, other.n); assert.equal(P.here([10, 10], 0, ran, 2.4), null);
+});
+test('the next piece is seen from where you stand before the wall you have just built, though its nearest point is in the end of that wall; a tree before it still hides it', () => {
+  const P = plans(); draw(P, [[40, 40], [60, 40]]); const R = P.runs[0], at = { x: 41, z: 38.4 }; assert.ok(P.build(R, P.next([41, 38.4]).piece.n)); const q = P.next([at.x, at.z]).piece, m = [(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2];
+  const t = { kind: 'fence', id: 'line0', x: m[0], z: m[1], r: 0.08, heading: Math.PI / 2, half: long([q.a, q.b]) / 2, reach: 2.4, past: R.id + '.' }, walls = P.I.near(at.x, at.z, 6).map((s) => ({ ...s, r: 0.36 })), o = { me: at, yaw: 0, things: [t] }; assert.ok(walls.length);
+  assert.equal(inFront({ ...o, shapes: walls }), t); assert.equal(inFront({ ...o, things: [{ ...t, past: null }], shapes: walls }), null, 'as it was'); assert.equal(inFront({ ...o, shapes: [...walls, { id: 't9', x: 41.5, z: 39.1, r: 0.4 }] }), null);
 });
 test('whatever the panel says goes on its one line, never past its edge', () => {
   const src = readFileSync(new URL('../src/base.js', import.meta.url), 'utf8'), a = src.indexOf('function sayOf()'), body = src.slice(a, src.indexOf('const book', a)), T = [...body.matchAll(/"([^"\n]*)"|'([^'\n]*)'/g)].map((m) => m[1] || m[2] || '').filter((t) => t.length > 8).map((t) => (t[0] === ' ' ? 'Click' + t : t)); assert.ok(T.length > 14, String(T.length)); T.push('88 more big stones to gather', '12 trees, 11 boulders in the way', 'Bring big stones to it to build');

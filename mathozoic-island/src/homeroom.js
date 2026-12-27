@@ -16,8 +16,8 @@ import { EVERYONE, CAST, recipeOf } from './cast.js?v=4';
 import { ghost, makeShade, partOf } from './light.js?v=3';
 import { LOOKS, SHEET } from './slidepaint.js?v=5';
 import { HOME } from './rules_home.js?v=2';
-import { WAY } from './quality.js?v=11';
-import { welcome, sideOf } from './homeplain.js?v=2';
+import { WAY } from './quality.js?v=12';
+import { welcome, sideOf, across as mayCross } from './homeplain.js?v=2';
 import { makeFill, makeFilm, makeShell } from './homelight.js?v=2';
 import { Panel } from '../../labs/holo-ui/holo.js?v=5';
 import { drawFrame } from '../../labs/holo-ui/frame.js?v=1';
@@ -134,23 +134,23 @@ export function makeRoom({ G, S, world, front, fill }) {
   // where the view stands as you come in, for the first moments: { pos, look, fresh }, or null (home.js moves it there and lets go of it again)
   const S1 = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fresh: false }; function firstView() { if (!first) return null; const F = R.first; S1.pos.copy(P3([F.at[0] * first.s, F.at[1], F.at[2]])); S1.look.copy(P3([F.look[0] * first.s, F.look[1], F.look[2]])); S1.fresh = !first.seen; first.seen = true; return S1; }
 
-  const M = {
+  let opened = false; const M = {   // (opened: the way stands open in this session: made alone does not say so, the skin is measured before it is lit when a game saved at home is opened)
     firstView, let() { first = null; }, get inside() { return on; }, get busy() { return !!busy; }, get cards() { return cards; }, get at() { return slidesAt; }, crowd, next, shots, make, pics, took, get base() { return base; }, get warm() { return isWarm; }, prepare: ready,
     pose, outside: () => owed.push(outside), sees: (what) => { if (what === 'home') homeSeen = true; owed.push(what === 'home' ? ofHome : ofIsle); }, wash(k) { wash = k; },
     grow(t) { const m = make(); lit = 1; light = 0.62; reach = t < 1 ? 0 : B.r + ss((t - 1) / (R.grows - 1)) * 17; const r = 0.3 + 15 * Math.max(0, t / 1.6) ** 1.5; m.shell.set({ r, k: 0.42 * clamp(t * 4) * (1 - ss((r - B.r) / 1.5)) }); m.F.set({ r: reach, k: light }); m.film.set({ k: clamp((t - 1.2) * 2) }); },
-    open(fresh) { make(); S.way = true; lit = 1; reach = 40; if (!fresh) light = 0.3; lab.openDoor('conf', true); lab.openDoor('machine', true); made.shell.set({ r: 0, k: 0 }); if (!fresh) { had(); owed.push(ofIsle); } },
+    open(fresh) { make(); opened = S.way = true; lit = 1; reach = 40; if (!fresh) light = 0.3; lab.openDoor('conf', true); lab.openDoor('machine', true); made.shell.set({ r: 0, k: 0 }); if (!fresh) { had(); owed.push(ofIsle); } },
     // the islanders' save while at home: they are put back before the skin, on the island's side of it
     back() { const x = 2.2, z = make().film.zAt(x, 1.1); for (const [P, a, b] of [[me, x, z + 0.9], [partner, x + 0.7, z + 0.7]]) { const q = P3([a, 0, b]); P.pos.copy(q); P.drawnY = q.y; } S.home = false; },
-    before(dt, o) { if (!busy) return null; return { ...o, move: { x: 0, y: 1, mag: 0.5 }, run: false, yaw: heading(busy.to === 'home' ? Math.PI : 0) }; },
+    before(dt, o) { if (!busy) return null; return { ...o, move: { x: 0, y: 1, mag: busy.done || busy.t < 0.45 ? 0.5 : 0 }, run: false, yaw: heading(busy.to === 'home' ? Math.PI : 0) }; },
     mate(dt) { if (busy) return { to: null, v: 0, face: heading(busy.to === 'home' ? Math.PI : 0), look: null }; if (!on) return null; const [x, z] = G.planOf(me.pos), s = Math.sign(x) || 1, q = P3([clamp(x + (Math.abs(x) > 4 ? -s : s) * 0.95, -5.4, 5.4), 0, clamp(z - 0.7, -18.2, -13.4)]), d = Math.hypot(q.x - partner.pos.x, q.z - partner.pos.z); return { to: d > 0.5 ? [q.x, q.z] : null, v: d > 0.5 ? Math.min(1.9, 0.4 + d) : 0, face: heading(Math.PI + 0.1), look: at([0, 1.7, -19.5]) }; },
     step(dt) {
-      if (S.way && !made) M.open(false); if (!made) return; if (first && (first.t += dt) > R.first.secs) first = null; const { x, z, zAt } = across(), d = Math.abs(z - zAt), room = Math.hypot(me.pos.x - G.lab.x, me.pos.z - G.lab.z) < 60; if (lit && !busy) light += ((on ? 1 : 0.3) - light) * (1 - Math.exp(-dt * 0.7));
+      if (S.way && !opened) M.open(false); if (!made) return; if (first && (first.t += dt) > R.first.secs) first = null; const { x, z, zAt } = across(), d = Math.abs(z - zAt), room = Math.hypot(me.pos.x - G.lab.x, me.pos.z - G.lab.z) < 60; if (lit && !busy) light += ((on ? 1 : 0.3) - light) * (1 - Math.exp(-dt * 0.7));
       // (the skin and its letters only for an eye on the same side of it as you are: just through it the view is still behind it, and would see nothing but its back)
       const [cx, cz] = G.planOf(camera.position), inner = cz > made.film.zAt(clamp(cx, -5.9, 5.9), 1.4); faced += ((inner !== on ? 1 : 0) - faced) * (1 - Math.exp(-dt * 14));
       hold(dt); if (S.way) made.F.set({ r: on ? 0 : Math.min(reach, WAY.value), k: room ? light : 0 }); if (S.way || on) made.film.set({ k: room ? clamp(light * 3.4) * faced : 0, ...seenThrough(), push: busy ? ss(busy.t / 0.4) * 0.8 : 0.25 * clamp(1 - d / 2.5) });
       if (S.way && !busy && was && Math.abs(x) < 5.95 && Math.abs(me.pos.y - G.lab.y) < 0.6) { const side = on ? -1 : 1; if ((on ? z > zAt - 0.42 : z < zAt + 0.42) && (was[1] - zAt) * side > 0.3) go(); if (!on && d < 9) ready(); } was = busy ? null : [x, z];
       if (S.way && room && !on) sounds.keep('home way', 'lab hums', { at: humAt, k: 0.5 });
-      if (busy) { busy.t += dt; veil = busy.done ? 1 - ss((busy.t - busy.done) / 0.9) : ss(busy.t / 0.38); if (!busy.done && busy.t > 0.42) { timed(swap); busy.done = busy.t; } if (busy.done && busy.t - busy.done > 0.9) { busy = null; veil = 0; } } over.material.uniforms.uK.value = veil; over.material.uniforms.uT.value += dt; const w = Math.max(veil, wash); over.material.uniforms.uK.value = w; over.visible = w > 0.002; 
+      if (busy) { busy.t += dt; veil = busy.done ? 1 - ss((busy.t - busy.done) / 0.9) : ss(busy.t / 0.38); if (!busy.done && mayCross({ t: busy.t, to: busy.to, warm: isWarm })) { timed(swap); busy.done = busy.t; } if (busy.done && busy.t - busy.done > 0.9) { busy = null; veil = 0; } } over.material.uniforms.uK.value = veil; over.material.uniforms.uT.value += dt; const w = Math.max(veil, wash); over.material.uniforms.uK.value = w; over.visible = w > 0.002; 
       // (letters are never seen from behind: from there they are not drawn at all)
       made.names.forEach((p, i) => { const own = i === 1; p.show(!busy && lit && S.way && own === on && d < 9); p.update(dt); if ((cz - p.group.position.z) * (own ? -1 : 1) < 0.05) p.group.visible = false; });
       if (on) { const E = people.headOf(me, V).clone(); for (const s of crowd) person(s, dt, E); if (!busy || busy.done) { slideT += dt; if (slidesAt >= 0 && slidesAt < cards.length - 1 && slideT > R.slide) next(); if (slideT > 2 && !homeSeen) { homeSeen = true; owed.push(ofHome); } }

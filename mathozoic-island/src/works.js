@@ -4,11 +4,11 @@
 import * as THREE from 'three';
 import { modelOf, ItemView } from '../../labs/holo-ui/items.js?v=5';
 import { makeFire } from '../../shared/fire/fire.js';
-import { KINDS, worn } from './kinds.js?v=1';
-import { LAB } from './rules_things.js?v=2';
-import { many, word, list as said } from './say.js?v=1';
-import { FIRES } from './quality.js?v=11';
-import { works, coming, lying } from './batch.js?v=2';
+import { KINDS, worn } from './kinds.js?v=2';
+import { LAB } from './rules_things.js?v=3';
+import { many, word, list as said } from './say.js?v=2';
+import { FIRES } from './quality.js?v=12';
+import { works, coming, lying, holding } from './batch.js?v=2';
 
 const many2 = (n) => (n ? `${n} ${n === 1 ? 'drink' : 'drinks'} of clean water` : 'The water is dripping'), POT = [0.38, 0.4, 0.66] /* (the still's jar, which its water drips into) */, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), V = new THREE.Vector3();
 export function makeSmoke({ n = 20, high = 3.4, wide = 0.55, secs = 5.5 } = {}) {
@@ -20,9 +20,9 @@ export function makeSmoke({ n = 20, high = 3.4, wide = 0.55, secs = 5.5 } = {}) 
 function makePile(where, { size = 0.3, across = 0.2, deep = 0.17, high = 0.075 } = {}) { const g = new THREE.Group(), L = []; g.position.set(...where); return { group: g, set(O = {}) { const want = Object.entries(O).flatMap(([id, n]) => Array(Math.min(12, n)).fill(id)).slice(0, 12); for (let i = 0; i < Math.max(want.length, L.length); i++) { if (L[i] && L[i].userData.id !== want[i]) { g.remove(L[i]); L[i] = null; } if (want[i] && !L[i]) { const m = new THREE.Mesh(modelOf(want[i]), worn('wood')); m.userData.id = want[i]; m.castShadow = true; m.scale.setScalar(size); m.position.set((i % 3 - 1) * across + 0.013 * (i % 2), high / 2 + Math.floor(i / 6) * high, (Math.floor(i / 3) % 2) * deep); m.rotation.y = 0.12 * Math.sin(i * 2.4); g.add(m); L[i] = m; } } L.length = want.length; } }; }
 
 export function joinWorks(S) {
-  const { G, R, stores, play } = S, { isle, lab, camera, gather, input, sounds } = G, page = () => S.page, day = () => { const h = isle.hour ?? 12; return clamp((h - 5) / 2.5) * (1 - clamp((h - 18) / 2.5)); }, px = () => G.carry.A.H / Math.tan(camera.fov * Math.PI / 360) / 2;
+  const { G, R, stores, play } = S, { isle, lab, camera, gather, input, sounds } = G, page = () => S.page, day = () => { const h = isle.sunHour ?? isle.hour ?? 12; return clamp((h - 5) / 2.5) * (1 - clamp((h - 18) / 2.5)); }, px = () => G.carry.A.H / Math.tan(camera.fov * Math.PI / 360) / 2;
   // (one sign for all of them: what is ready first, then the page; what is still to come is said under the name)
-  const signs = { sign(b, T) { const O = b.data.out, n = coming(b.data); if (O) { T.text = 'Take ' + said(O); if (n) T.text += `\n${n} more to come`; return; } T.text = b.K.name; if (!S.powered(b)) { T.text = b.K.name + '\nNeeds power'; } else if (n) T.text += `\n${n} to come`; }, use(b) { if (b.data.out) page().take(b); else page().open(b); }, empty: (b) => ({ ...(b.data.out || {}) }) };
+  const signs = { sign(b, T) { const O = b.data.out, n = coming(b.data); if (O) { T.text = 'Take ' + said(O); if (n) T.text += `\n${n} more to come`; return; } T.text = b.K.name; if (!S.powered(b)) { T.text = b.K.name + '\nNeeds power'; } else if (n) T.text += `\n${n} to come`; }, use(b) { if (b.data.out) page().take(b); else page().open(b); }, empty: (b) => holding(b.data) };
   const ready = (b) => (b.data.out ? 1 : 0);
   S.kind('bench', { ...KINDS.bench, ...signs, lamps: [[-0.79, 1.72, -0.43], [0.79, 1.72, -0.43]], makes: 'bench', by: 'hand', spot: [0.02, 0.9, 0.2], stand: [0.05, 0.84] });
 
@@ -37,9 +37,10 @@ export function joinWorks(S) {
   // ── the still ── a log on its fire makes so many drinks of clean water, one after another; they stand in it until somebody drinks them
   S.kind('still', { ...KINDS.still, lens: 1,
     at(b, o) { const f = b.fire = makeFire({ width: 0.5, logs: 5, lay: 'heap', hot: 1, flames: 0.6, sparks: 0.3, quality: FIRES.value, state: b.data.w ? 'burning' : 'cold', patch: false }); f.group.position.set(0, 0.04, 0); f.group.visible = !!b.data.w; o.add(f.group); b.lit = !!b.data.w; b.out = 0; },
-    step(b, dt) { const d = b.data, Q = R.still, heat = b.obj.userData.heat; if (d.w) { d.t = (d.t || 0) + dt; if (d.t >= Q.secs) { d.t = 0; d.full = (d.full || 0) + 1; if (--d.w <= 0) { delete d.w; delete d.t; } S.saved(); } sounds.keep?.(b.id + 'fire', 'smelter burns', { at: b.to(0, 0.2, 0), k: 0.35 }); sounds.keep?.(b.id + 'drips', 'still drips', { at: b.to(...POT) }); } if (!!d.w !== b.lit) { b.lit = !!d.w; if (b.lit) { b.fire.group.visible = true; b.fire.set('burning', { catch: 3 }); } else { b.fire.douse(); b.out = 30; } } if (!b.lit && b.fire.group.visible && (b.out -= dt) <= 0) b.fire.group.visible = false; if (heat) heat.value += ((d.w ? 1 : 0) - heat.value) * (1 - Math.exp(-dt * 0.6)); b.fire.update(camera); },
+    step(b, dt) { const d = b.data, Q = R.still, heat = b.obj.userData.heat; if (d.w) { d.t = (d.t || 0) + dt; if (d.t >= Q.secs) { d.t = 0; d.full = (d.full || 0) + 1; if (--d.w <= 0) { delete d.w; delete d.t; } S.saved(); } if (d.w && !(d.t < 0)) { sounds.keep?.(b.id + 'fire', 'smelter burns', { at: b.to(0, 0.2, 0), k: 0.35 }); sounds.keep?.(b.id + 'drips', 'still drips', { at: b.to(...POT) }); } } const lit = !!d.w && !(d.t < 0); if (lit !== b.lit) { b.lit = lit; if (b.lit) { b.fire.group.visible = true; b.fire.set('burning', { catch: 3 }); } else { b.fire.douse(); b.out = 30; } } if (!b.lit && b.fire.group.visible && (b.out -= dt) <= 0) b.fire.group.visible = false; if (heat) heat.value += ((d.w ? 1 : 0) - heat.value) * (1 - Math.exp(-dt * 0.6)); b.fire.update(camera); },
     sign(b, T) { const d = b.data, at = [b.x, b.z], thirst = 100 - G.carry.vital.drink >= 5; if (d.full && thirst) { T.text = 'Drink'; return; } if (d.w) { T.text = `Still\n${many2(d.full || 0)}`; T.dull = true; return; } if (d.full) { T.text = `Still\n${many2(d.full)}`; T.dull = true; return; } T.text = 'Put a log on the fire'; if (stores.have('wood', at) < 1) { T.text = 'Still\nneeds 1 log for the fire'; T.dull = true; } },
-    use(b) { const d = b.data, at = [b.x, b.z]; if (d.full && 100 - G.carry.vital.drink >= 5) { if (--d.full <= 0) delete d.full; G.carry.drink(true); play('drink', b.to(0, 0.9, 0)); S.saved(); return; } if (d.w || d.full) return; const L = S.spend({ wood: 1 }, at); if (!L) return; S.fly(L, () => b.to(0, 0.15, 0), { done: () => { play('log set', b.to(0, 0.1, 0)); d.w = R.still.waits; d.t = 0; S.saved(); } }); },
+    use(b) { const d = b.data, at = [b.x, b.z]; if (d.full && 100 - G.carry.vital.drink >= 5) { if (--d.full <= 0) delete d.full; G.carry.drink(true); play('drink', b.to(0, 0.9, 0)); S.saved(); return; } if (d.w || d.full) return; const L = S.spend({ wood: 1 }, at); if (!L) return; d.w = R.still.waits; d.t = -R.fly; S.saved(); S.fly(L, () => b.to(0, 0.15, 0), { done: () => play('log set', b.to(0, 0.1, 0)) }); },          // (paid and lit in one: the fire catches when the log is there)
+    empty: (b) => (b.data.w === R.still.waits && !(b.data.t > 0) ? { wood: 1 } : {}),
     gone(b) { b.fire?.dispose(); } });
 
   // ── THE FABRICATOR IS THE LAB'S OWN ── whole, in the cut lab (labs/wormhole: the bench at plan -9.35, -5.16); never placed, never taken down. It prints in light in its chamber

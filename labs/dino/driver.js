@@ -52,6 +52,8 @@ export const CYCLES = {
   air: { Glide: [3, 1, 2], Fly: [1.2, 3, 8] },
   // (Mathozoic Island, slice 5: one that stands before someone's hand, or eats what they put down: taming.js. Its page names these itself, `mood` in the list)
   hand: { Idle: [1, 2, 5] }, heap: { Eat: [1, 3, 6] },
+  // (and one that has people in mind: minding.js. eyes: it stands and looks, its head still; smell: it noses about; low: a stalk held; claw: at the fence, or a blow; warn: a mother before her young)
+  eyes: { Idle: [1, 2, 5] }, smell: { LookAround: [3, 1, 1], Sniff: [2, 1, 1.5], Idle: [2, 1, 1.5] }, low: { Stalk: [1, 1, 3], Idle: [0.01, 1, 1] }, claw: { Attack: [1, 3, 6] }, flinch: { Hurt: [1, 1, 1] }, warn: { Threat: [3, 1, 1], Roar: [1, 1, 1] }, goes: { Idle: [1, 1, 2] },
   // (round twelve: a swimmer at the top for air plays Surface (stepSwim); a land animal is never in this state)
   breathe: { Idle: [1, 1, 2] },
 };
@@ -211,13 +213,13 @@ export function makeCrowd({ info, near = NEAR, gap = GAP } = {}) {
       const w = travelClip(d.mood, a.v, d.sp, a.s, c.clip, a.hurt);
       if (w !== c.clip) start(d, w, nb, { fade: 0.2 + 0.15 * d.rnd() });
       d.cur.ts = travelScale(d.cur.clip, Math.max(a.v, STILL), d.sp, a.s);
-    } else if (d.want[0] === 's' && d.mood === 'stalk' && c && c.clip === 'Stalk') d.cur.ts = 0.18;
+    } else if (d.want[0] === 's' && (d.mood === 'stalk' || d.mood === 'low') && c && c.clip === 'Stalk') d.cur.ts = 0.18;
     // (the clip's end: a one-off or a loop that has run its loops picks the next; lying down ends lying)
     const cc = d.cur;
     if (cc && cc.ran >= cc.end) {
       if (d.rising) { d.rising = false; d.lying = false; changed(d, a, nb, 'rest'); }
       else if (cc.clip === 'LieDown') { d.lying = true; pickStill(d, nb); }
-      else if (d.want[0] === 's' && !(d.mood === 'stalk' && cc.clip === 'Stalk')) pickStill(d, nb);
+      else if (d.want[0] === 's' && !((d.mood === 'stalk' || d.mood === 'low') && cc.clip === 'Stalk')) pickStill(d, nb);
       else if (cc.loop) cc.end = cc.ran + cc.dur;
     }
   }
