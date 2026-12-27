@@ -1,8 +1,9 @@
 // WHO IS SHUT IN, AND THE WAY ROUND: the ground about the lab laid out in half-metre squares, with the fences and the lab's wall as what stops a walker. Plain
 // arithmetic, no page (tests/plans.test.mjs).
-//   pockets({ walls, gates, lab })   the pieces of ground nobody could walk out of: [{ size (square metres), has(x, z) }]. walls, gates: [[a, b], ...], each a piece from post to
+//   pockets({ walls, gates, lab })   the pieces of ground nobody could walk out of: [{ size (square metres), has(x, z), free(x, z) (someone could stand there) }]. walls, gates: [[a, b], ...], each a piece from post to
 //                                    post ([x, z]); a gate is always a way through, open or shut; lab: { x, z, r } or null
-//   gateFor(pocket, pieces, near)    which of these pieces lets somebody out of it: the one nearest to `near`, or null. pieces: [{ a, b, ok }]
+//   gateFor(pocket, pieces, near)    which of these pieces lets somebody out of it: the one nearest to `near`, or null. pieces: [{ a, b, ok }]. It must have ground to stand on before and
+//                                    behind it: a piece with the lab's wall right behind it is no way out, whatever it is made
 //   makeWay({ from, to, walls, gates, shapes, lab, wet })   a way on foot between two places, or null: [{ x, z, gate }], a gate's number where it goes through that gate. shapes: [{ x, z, r,
 //                                    heading, half }] (labs/dino/walk.js); wet(x, z): nobody goes there
 const CELL = 0.5, HALF = 0.36;           // (a wall is as wide as this each side of its line: just over half a square's corner to corner, so no way leaks through it)
@@ -29,10 +30,10 @@ export function pockets({ walls, gates = [], lab = null }) {
   // (a gate joins the ground on its two sides)
   const joined = list.map((_, k) => k), root = (k) => { while (joined[k] !== k) k = joined[k]; return k; }, ground = ([x, z]) => { const c = G.at(x, z); return c < 0 ? 0 : of[c]; }; for (const g of gates) { const [p, q] = beside(g).map(ground); if (p >= 0 && q >= 0) { const a = root(p), b = root(q); joined[Math.max(a, b)] = Math.min(a, b); } }
   const out = new Map(); list.forEach((size, k) => { const r = root(k); if (r === 0) return; const o = out.get(r) || { size: 0, r }; o.size += size; out.set(r, o); });
-  return [...out.values()].filter((o) => o.size >= 2).map((o) => ({ size: o.size, has: (x, z) => { const k = ground([x, z]); return k >= 0 && root(k) === o.r; } }));
+  return [...out.values()].filter((o) => o.size >= 2).map((o) => ({ size: o.size, free: (x, z) => ground([x, z]) >= 0, has: (x, z) => { const k = ground([x, z]); return k >= 0 && root(k) === o.r; } }));
 }
 export function gateFor(pocket, pieces, near) {
-  let best = null, least = Infinity; for (const p of pieces) { if (long([p.a, p.b]) < GATE_LEAST) continue; const [s, t] = beside([p.a, p.b]), i = pocket.has(...s), o = pocket.has(...t); if (i === o) continue; const d = Math.hypot((p.a[0] + p.b[0]) / 2 - near[0], (p.a[1] + p.b[1]) / 2 - near[1]) + (p.ok === false ? 1000 : 0) + (p.built ? 3000 : 0); if (d < least) { least = d; best = p; } }
+  let best = null, least = Infinity; for (const p of pieces) { if (long([p.a, p.b]) < GATE_LEAST) continue; const [s, t] = beside([p.a, p.b]); if (!pocket.free(...s) || !pocket.free(...t)) continue; const i = pocket.has(...s), o = pocket.has(...t); if (i === o) continue; const tight = beside([p.a, p.b], 2.6).some((q) => !pocket.free(...q)), d = (tight ? 12 : 0) + Math.hypot((p.a[0] + p.b[0]) / 2 - near[0], (p.a[1] + p.b[1]) / 2 - near[1]) + (p.ok === false ? 1000 : 0) + (p.built ? 3000 : 0); if (d < least) { least = d; best = p; } }
   return best;
 }
 export function makeWay({ from, to, walls, gates = [], shapes = [], lab = null, wet = null, room = 0.42 }) {

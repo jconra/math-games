@@ -17,7 +17,7 @@
 // here has a saw. The bark is the Flora Library's strips (labs/flora/lib/paint.js), as the island's trees wear them; the cut ends' rings follow kinds.js fellWood; the
 // rope's twist is Mathwood's (labs/buildings/parts.js ropeTexture), worked out in the shader.
 import * as THREE from 'three';
-import { LOOKS, GATE, turnOf, railsFor } from './fence.js?v=2';
+import { LOOKS, GATE, LOGS, logsIn, postOf, lookOf, turnOf, railsFor } from './fence.js?v=2';
 import { GROUND_STEPS, morphBand } from './land.js?v=7';
 import { drawnHeight } from './jungle.js?v=7';
 import { barkIndex } from '../flora/lib/cells.js?v=50';
@@ -28,19 +28,19 @@ const FINE = [
   { sides: 8, rings: 3, rope: 12, across: 3, ends: true, rods: 17 },
   { sides: 11, rings: 4, rope: 16, across: 3, ends: true, rods: 20 },
 ], PLAIN = { sides: 5, rings: 1, rope: 0, across: 0, ends: false, rods: 0 };
-const DEEP = 0.55, FAR_CAP = [340, 780], NEAR_CAP = [[1000, 3900], [1480, 5700], [2100, 8400]], AHEAD = 3, A_FRAME = 2, DROP = 0.32, UP_SECS = 1.35, DOWN_SECS = 0.7;
+const DEEP = 0.55, FAR_CAP = [340, 780], NEAR_CAP = [[1400, 3900], [1480, 5700], [2100, 8400]], AHEAD = 3, A_FRAME = 2, DROP = 0.42, UP_SECS = 1.35, DOWN_SECS = 0.7;
 // the woods: the island's own trunks (kinds.js WOOD), young ones, their bark a little lighter: [strip, dark, light, how many times the strip goes round: a thin log's plates are small]
 const WOODS = [['smooth', '#3a332a', '#7f735f', 1], ['smooth', '#3d392f', '#8b8069', 1], ['plates', '#2b221a', '#6b5743', 2], ['smooth', '#2f2920', '#695c49', 1], ['plates', '#33291e', '#7c6850', 2]].map(([s, a, b, m]) => [barkIndex(s), hex(a), hex(b), m]);
-const PALE = [hex('#7a5a42'), hex('#b8966a')], RODS = [['#463a29', '#83704f'], ['#3b3425', '#71674a'], ['#4d3e2c', '#8f785a'], ['#37321f', '#66643f'], ['#443a30', '#867864']].map(([a, b]) => [barkIndex('smooth'), hex(a), hex(b), 1]), ROPE = [hex('#54452f'), hex('#a68f66')];
+const PALE = [hex('#7a5a42'), hex('#b8966a')], GREYED = hex('#8f8a7e'), RODS = [['#463a29', '#83704f'], ['#3b3425', '#71674a'], ['#4d3e2c', '#8f785a'], ['#37321f', '#66643f'], ['#443a30', '#867864']].map(([a, b]) => [barkIndex('smooth'), hex(a), hex(b), 1]), ROPE = [hex('#54452f'), hex('#a68f66')];
 function hex(h) { return [1, 3, 5].map((o) => parseInt(h.slice(o, o + 2), 16)); }
-const BARK = 0, SAWN = 1, CORD = 2, HEWN = 3, WOVEN = 4;
+const BARK = 0, SAWN = 1, CORD = 2, HEWN = 3, WOVEN = 4, STONE = 5;          // (STONE: stonework.js lays it)
 const hash = (a, b) => { let h = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const mix = (a, b, t) => a + (b - a) * t, norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 // ---- the corners of one piece, laid by hand ----
 class Lay {
   constructor() { const n = 4000; this.P = new Float32Array(n * 3); this.N = new Int8Array(n * 4); this.U = new Float32Array(n * 4); this.K = new Uint8Array(n * 4); this.A = new Uint8Array(n * 4); this.B = new Uint8Array(n * 4); this.D = new Float32Array(n * 4); this.S = new Float32Array(n * 3); this.I = new Uint32Array(n * 6); this.clear(); }
-  clear() { this.n = 0; this.i = 0; this.kind = BARK; this.strip = 0; this.times = 1; this.light = 128; this.ao = 255; this.a = PALE[0]; this.b = PALE[1]; this.born = 1; this.wait = 0; this.mid = [0, 0]; }
+  clear() { this.n = 0; this.i = 0; this.kind = BARK; this.strip = 0; this.times = 1; this.light = 128; this.ao = 255; this.a = PALE[0]; this.b = PALE[1]; this.born = 1; this.wait = 0; this.mid = [0, 0]; this.pale = PALE; }
   wear([strip, a, b, times], light = 1) { this.strip = strip; this.times = times; this.a = a; this.b = b; this.light = Math.max(0, Math.min(255, Math.round(light * 128))); return this; }
   // (foot: metres over the ground there)
   at(p, n, u, v, foot, w = 0) {
@@ -63,7 +63,7 @@ class Lay {
     }
     this.ao = 255;
     // (cut with an axe: a flat end, its rings; or hewn to a point, each face two sides of the log wide)
-    const la = this.a, lb = this.b, ls = this.strip, ll = this.light; this.a = PALE[0]; this.b = PALE[1]; this.light = Math.round(112 + 34 * hash(seed, 5));
+    const la = this.a, lb = this.b, ls = this.strip, ll = this.light; this.a = this.pale[0]; this.b = this.pale[1]; this.light = Math.round(112 + 34 * hash(seed, 5));
     for (const e of [0, 1]) {
       if (!ends[e]) continue; const R = rim.filter((o) => o[0] === e), end = e ? b : a, n = e ? X : [-X[0], -X[1], -X[2]];
       if (e && point) {
@@ -112,14 +112,22 @@ const LOOK = {
       for (const [P, g, k] of [[p.a, ga, 0], [p.b, gb, 1]]) Y.lash([P[0], g + y, P[1]], t, N, R, r, q, foot, 0.72 + up1 * 0.2 + k * 0.05);
     });
   },
-  // upright logs side by side, hewn to points, tied to one long pole along the inside
+  // whole logs side by side, cut to points, tied to one long pole along the inside: a stouter, taller one where two pieces meet (they are what is counted, and what a corner turns on), and between two of them as
+  // many as fill the length with none too thick to carry: each as thick as it grew and touching the next, each on its own ground, so that the wall goes up a slope log by log
   palisade(B) {
-    const { Y, q, piece: p } = B, { l, t, n } = frameOf(p), m = Math.max(2, Math.round(l / 0.235)), foot = footOf(B), tall = LOOKS.palisade.tall, w = l / m / 2, inner = insideOf(p.run), N = n.map((v) => v * inner), up = 1.5, gy = (d) => mix(B.g(...p.a), B.g(...p.b), d / l);
-    const one = (x, z, s, r) => { const h = tall + 0.2 * (hash(s, 51) - 0.5), k = 0.2 + 0.09 * hash(s, 52), g = B.g(x, z); Y.wear(woodFor(s), lightOf(s)); Y.log([x, g - DEEP, z], [x + (hash(s, 53) - 0.5) * 0.05, g + h - k, z + (hash(s, 54) - 0.5) * 0.05], r * 1.04, r * 0.95, q, s, { ends: [false, true], foot, bow: 0.005, point: k, shade: (v) => 255 - Math.round(125 * Math.max(0, Math.abs(v[0] * t[0] + v[2] * t[2]) - 0.35)) }); };
-    own(B, (at, s) => one(at[0], at[1], s, w * 1.08));
-    for (let i = 1; i < m; i++) { const s = seedOf(p, i * 17), d = l * i / m; Y.wait = 0.06 + 0.5 * i / m; one(p.a[0] + t[0] * d + n[0] * (hash(s, 55) - 0.5) * 0.03, p.a[1] + t[2] * d + n[2] * (hash(s, 55) - 0.5) * 0.03, s, w * (0.97 + 0.12 * hash(s, 56))); }
-    const s = seedOf(p, 7), r = 0.05, y = up + (p.n % 2 ? 0.055 : -0.055), at = (d) => [p.a[0] + t[0] * d + N[0] * (w + r + 0.012), gy(d) + y, p.a[1] + t[2] * d + N[2] * (w + r + 0.012)]; Y.wait = 0.68; Y.wear(woodFor(s), lightOf(s)); Y.log(at(-0.16), at(l + 0.16), r, r * 0.9, q, s, { ends: [q.ends, q.ends], foot, bow: 0.004 });
-    for (let i = 1; i < m; i += 2) { const d = l * i / m; Y.band([p.a[0] + t[0] * d, gy(d) + y, p.a[1] + t[2] * d], t, N, w, r, i % 4 === 1 ? 1 : -1, q, foot, 0.85 + 0.04 * i, 0.02); }
+    const { Y, q, piece: p } = B, { l, t, n } = frameOf(p), foot = footOf(B), tall = LOOKS.palisade.tall, R = 0.15, inner = insideOf(p.run), N = n.map((v) => v * inner), up = 1.52, gy = (d) => mix(B.g(...p.a), B.g(...p.b), d / l), side = (v) => 255 - Math.round(125 * Math.max(0, Math.abs(v[0] * t[0] + v[2] * t[2]) - 0.35));
+    // (its tip: pale where the axe has just been, grey on another that has stood a while)
+    const one = (x, z, s, r, high) => { const h = high + 0.24 * (hash(s, 51) - 0.5), k = r * (1.7 + 0.8 * hash(s, 52)), g = B.g(x, z), old = hash(s, 57); Y.pale = PALE.map((c) => c.map((v, i) => mix(v, GREYED[i] * (c === PALE[0] ? 0.55 : 1), old * old))); Y.wear(woodFor(s), lightOf(s)); Y.log([x, g - DEEP, z], [x + (hash(s, 53) - 0.5) * 0.07, g + h - k, z + (hash(s, 54) - 0.5) * 0.07], r * 1.05, r * 0.93, q, s, { ends: [false, true], foot, bow: 0.006, point: k, shade: side }); Y.pale = PALE; };
+    own(B, (at, s) => one(at[0], at[1], s, R * (0.94 + 0.12 * hash(s, 58)), tall + 0.24));
+    const room = Math.max(0.1, l - 2 * R * 0.94), m = logsIn(l) - 1, W = Array.from({ length: m }, (_, i) => 0.8 + 0.4 * hash(seedOf(p, i * 17 + 17), 56)), all = W.reduce((x, v) => x + v, 0); let d = R * 0.94;
+    W.forEach((v, i) => { const s = seedOf(p, i * 17 + 17), wide = room * v / all, off = (hash(s, 55) - 0.5) * 0.05; d += wide / 2; Y.wait = LOGS.first + (LOGS.last - LOGS.first) * (i + 1) / m; one(p.a[0] + t[0] * d + n[0] * off, p.a[1] + t[2] * d + n[2] * off, s, wide / 2 * 1.05, tall); d += wide / 2; });
+    const s = seedOf(p, 7), r = 0.05, w = R, y = up + (p.n % 2 ? 0.055 : -0.055), at = (d) => [p.a[0] + t[0] * d + N[0] * (w + r + 0.012), gy(d) + y, p.a[1] + t[2] * d + N[2] * (w + r + 0.012)]; Y.wait = LOGS.pole; Y.wear(woodFor(s), lightOf(s)); Y.log(at(-0.16), at(l + 0.16), r, r * 0.9, q, s, { ends: [q.ends, q.ends], foot, bow: 0.004 });
+    for (const [i, k] of [[0, 0.02], [1, 0.36], [2, 0.68]]) { const d = l * k + 0.02; Y.lash([p.a[0] + t[0] * d, gy(d) + y, p.a[1] + t[2] * d], t, N, w * 0.96, r, q, foot, LOGS.rope + 0.1 * i); }
+  },
+  // big stones laid dry, course on course, wider at the foot, with a taller one stood on end where two pieces meet (stonework.js; until that is there, nothing)
+  stone(B) {
+    if (!B.stones) return; const { piece: p } = B, { t } = frameOf(p), corner = (o) => { if (!o) return false; const f = frameOf(o).t; return Math.abs(f[0] * t[0] + f[2] * t[2]) < 0.94; };
+    own(B, (at, s, e) => B.stones.standing(B, at, s, corner(B.sides[e]) ? { hx: 0.42, hz: 0.42 } : {})); B.stones.wall(B, B.ends);
   },
   // thin branches woven in and out of stakes, row on row
   wattle(B) {
@@ -146,23 +154,26 @@ function weave(B, m, high, low, at, n, wait, pad) {
   }
   Y.ao = 255;
 }
-// A GATE: two stouter posts, taller, and a leaf of the same work hung on the first with rope, its foot riding over the ground as it swings
+// A GATE: two stouter posts, taller, and a leaf of the same work hung on the first with rope, its foot riding over the ground as it swings. A WIDE one (two bays: fence.js) has two leaves that meet in
+// the middle, the second hung on the second post. It is laid in two halves, a post and its leaf each (B.half 0 or 1), each in a place of its own in the mesh, for both would not go into one.
+// (run.how, to be looked at only, not walked through: 'one' long leaf on the first post, or one that 'slides' along the wall)
 function gate(B) {
-  const { Y, q, piece: p } = B, look = p.run.look, tall = LOOKS[look].tall, foot = footOf(B), { l } = frameOf(p), rp = GATE.post;
-  own(B, (at, s) => post(B, at, s, rp, tall + 0.34 + 0.06 * hash(s, 3), look === 'rails' ? 0 : 0.2));
-  const c = Math.cos(B.turn), s = Math.sin(B.turn), f = frameOf(p).t, t = [f[0] * c - f[2] * s, 0, f[0] * s + f[2] * c], n = [-t[2], 0, t[0]], from = rp + 0.05, to = l - rp - 0.05, long = to - from, ga = B.g(...p.a), end = [p.a[0] + t[0] * l, p.a[1] + t[2] * l], gb = Math.max(B.g(...end), ga - 0.5), clear = 0.09, at = (d, y, off = 0) => [p.a[0] + t[0] * d + n[0] * off, mix(ga, gb, d / l) + y, p.a[1] + t[2] * d + n[2] * off], S = (k) => seedOf(p, 900 + k);
+  const { Y, piece: p } = B, how = (p.bays > 1 && p.run.how) || 'two', q = how === 'two' || B.q.rings === 1 ? B.q : FINE[0], look = LOOKS[B.look].gate || B.look, tall = LOOKS[look].tall, foot = footOf(B), { l: whole } = frameOf(p), rp = postOf(p), two = p.bays > 1, pair = two && how === 'two', h = two ? B.half : 0, A = h ? p.b : p.a, l = pair ? whole / 2 : whole, slid = how === 'slides' ? Math.abs(B.turn) / GATE.wide * (whole - 0.5) : 0, turned = how === 'slides' ? 0 : h ? -B.turn : B.turn, side = h ? -1 : 1;
+  own(B, (at, s, e) => { if (two && e !== h) return; if (LOOKS[B.look].tier === 'wood') post(B, at, s, rp, tall + 0.34 + 0.06 * hash(s, 3), look === 'rails' ? 0 : 0.24); else if (B.stones) B.stones.standing(B, at, s, { hx: 0.25, hz: 0.29, tall: tall + 0.3 }); });
+  const c = Math.cos(turned), s = Math.sin(turned), f = frameOf(p).t.map((v) => v * side), t = [f[0] * c - f[2] * s, 0, f[0] * s + f[2] * c], n = [-t[2] * side, 0, t[0] * side], from = rp + 0.05, to = pair ? l - 0.015 : l - rp - 0.05, long = to - from, ga = B.g(...A), end = [A[0] + t[0] * l, A[1] + t[2] * l], gb = Math.max(B.g(...end), ga - 0.5), clear = 0.09, at = (d, y, off = 0) => { d -= slid; if (how === 'slides') off += 0.36; return [A[0] + t[0] * d + n[0] * off, mix(ga, gb, d / l) + y, A[1] + t[2] * d + n[2] * off]; }, S = (k) => seedOf(p, 900 + h * 60 + k);
+  if (h && !pair) return;
   const bar = (a, b, r, k, wait, pt = 0) => { Y.wait = wait; Y.wear(woodFor(S(k)), lightOf(S(k))); Y.log(a, b, r, r * 0.9, q, S(k), { ends: [q.ends, q.ends || !!pt], foot, bow: 0.004, point: pt }); };
   if (look === 'palisade') {
-    const m = Math.max(3, Math.round(long / 0.17)), r = long / m / 2; for (let i = 0; i < m; i++) { const d = from + r + i * 2 * r, k = 0.13 + 0.05 * hash(S(i), 8); bar(at(d, clear + 0.03 * hash(S(i), 7)), at(d, tall - 0.12 - k + 0.12 * hash(S(i), 9)), r * 1.03, i, 0.25 + 0.4 * i / m, k); }
-    for (const [i, y] of [[0, 0.5], [1, 1.6]]) { bar(at(from - 0.02, y, r + 0.045), at(to + 0.02, y, r + 0.045), 0.045, 40 + i, 0.7); for (let k = 0; k < m; k += 2) Y.band(at(from + r + k * 2 * r, y), t, n, r, 0.045, k % 4 ? 1 : -1, q, foot, 0.9 + 0.03 * k, 0.018); }
-    bar(at(from + 0.05, 0.56, r + 0.12), at(to - 0.05, 1.54, r + 0.12), 0.04, 44, 0.8);
+    const m = Math.max(3, Math.round(long / (pair || q.rings > 1 ? 0.19 : 0.36))), r = long / m / 2; for (let i = 0; i < m; i++) { const d = from + r + i * 2 * r, k = 0.15 + 0.05 * hash(S(i), 8); bar(at(d, clear + 0.03 * hash(S(i), 7)), at(d, tall - 0.12 - k + 0.12 * hash(S(i), 9)), r * 1.03, i, 0.25 + 0.4 * i / m, k); }
+    for (const [i, y] of [[0, 0.5], [1, 1.6]]) { bar(at(from - 0.02, y, r + 0.045), at(to - 0.01, y, r + 0.045), 0.05, 40 + i, 0.7); for (let k = 0; k < m; k += 2) Y.band(at(from + r + k * 2 * r, y), t, n, r, 0.05, k % 4 ? 1 : -1, q, foot, 0.9 + 0.03 * k, 0.018); }
+    bar(at(from + 0.05, 0.56, r + 0.12), at(to - 0.05, 1.54, r + 0.12), 0.045, 44, 0.8);
   } else {
     const r = 0.042, hi = tall - 0.04, rails = look === 'rails' ? railsFor(tall) : [0.2, hi - 0.1]; bar(at(from + r, clear), at(from + r, hi + 0.05), r * 1.1, 0, 0.25); bar(at(to - r, clear), at(to - r, hi + 0.05), r * 1.1, 1, 0.3);
     rails.forEach((y, i, all) => { const late = 0.1 * i * Math.min(1, 2 / (all.length - 1)); bar(at(from - 0.02, y, r * 1.8), at(to + 0.02, y, r * 1.8), r * 0.95, 10 + i, 0.42 + late); for (const d of [from + r, to - r]) Y.lash(at(d, y), t, n, r, r * 0.95, q, foot, 0.8 + late); });
     if (look === 'rails') bar(at(from + 0.06, rails[0] + 0.03, -r * 1.7), at(to - 0.06, rails.at(-1) - 0.03, -r * 1.7), r * 0.85, 20, 0.7); else { for (const k of [1, 2]) bar(at(from + long * k / 3, clear + 0.04), at(from + long * k / 3, hi), 0.024, 30 + k, 0.4); weave(B, 3, hi - 0.03, clear + 0.06, (j, off) => { const e = Math.max(0.04, Math.min(2.96, j)), x = at(from + long * e / 3, 0, off); return x; }, n, 0.45, 0); }
   }
   // (its hinges: rope round the post and the leaf's first upright; the two that hold it when it is shut are on the other side of the post)
-  const u = look === 'palisade' ? 0.085 : 0.046; for (const y of [0.42, tall - 0.28]) { Y.band([p.a[0], ga + y, p.a[1]], [0, 1, 0], t, rp, u, 0, { ...q }, foot, 0.95, 0.03); }
+  const u = look === 'palisade' ? 0.09 : 0.046; for (const y of [0.42, tall - 0.28]) { Y.band([A[0], ga + y, A[1]], [0, 1, 0], t, rp, u, 0, { ...q }, foot, 0.95, 0.03); }
 }
 
 // ---- the shader ----
@@ -172,7 +183,7 @@ varying vec4 vFU, vFK; varying vec3 vFA, vFB, vFW; varying vec2 vFG; vec3 fAt;
 void fenceSet() {
   float far = distance(fPiece.xy, fEye.xz), born = abs(fPiece.z), k = fPiece.z >= 0.0 ? clamp((fClock - born - fPiece.w) / 0.3, 0.0, 1.0) : 1.0 - clamp((fClock - born - 0.35 * max(0.0, 1.1 - fPiece.w)) / 0.28, 0.0, 1.0), cord = fKind.x == ${CORD}.0 ? 1.0 : 0.0;
   float swap = smoothstep(fBand.x, fBand.y, far), gone = fNear > 0.5 ? swap : 1.0 - swap; fAt = position; vFW = position;
-  fAt.y += (1.0 - cord) * (1.0 - k) * (1.0 - k) * ${DROP} + fSeat.x * smoothstep(fSeats[0].x, fSeats[0].y, far) + fSeat.y * smoothstep(fSeats[1].x, fSeats[1].y, far) + fSeat.z * smoothstep(fSeats[2].x, fSeats[2].y, far);
+  fAt.y += (1.0 - cord) * (1.0 - k * k) * ${DROP} + fSeat.x * smoothstep(fSeats[0].x, fSeats[0].y, far) + fSeat.y * smoothstep(fSeats[1].x, fSeats[1].y, far) + fSeat.z * smoothstep(fSeats[2].x, fSeats[2].y, far);
   vFU = fUv; vFK = fKind; vFA = pow(fA.rgb, vec3(2.2)); vFB = pow(fB.rgb, vec3(2.2)); vFG = vec2(gone, k);
 #ifndef FENCE_DEPTH
   if (gone >= 1.0) fAt = vec3(0.0);
@@ -211,6 +222,14 @@ vec3 fenceColour() {
     float a = (vFU.x + 1.0) * 1.5, t = fract(a), n = floor(a), full = sqrt(max(0.0, 1.0 - (2.0 * t - 1.0) * (2.0 * t - 1.0))), px = fwidth(a), tw = fract(vFU.y / 0.021 + t * 0.9 + n * 0.37), fade = 1.0 - smoothstep(0.25, 0.7, fwidth(vFU.y / 0.021)); col = mix(vFA, vFB, 0.35 + 0.65 * full) * mix(1.0, 0.3 + 0.7 * full, 1.0 - smoothstep(0.3, 0.9, px)) * (1.0 - 0.45 * fade * smoothstep(0.6, 0.95, tw)) * (0.8 + 0.4 * fN(vec2(vFU.y * 60.0, n * 7.0)));
   } else if (kind < 3.5) {          // hewn with an axe: long pale grain, a chop's edge across it here and there
     vec2 q = vec2(vFU.x * 0.6, vFU.y); float g = fN(vec2(q.x * 26.0 + vFU.w * 90.0, q.y * 7.0)), h = fN(vec2(q.x * 3.0, q.y * 24.0 + vFU.w * 50.0)); col = mix(vFA, vFB, 0.45 + 0.55 * g) * (0.9 + 0.22 * smoothstep(0.4, 0.75, h)); col *= mix(1.0, 0.8, smoothstep(0.75, 1.0, abs(vFU.x)));
+  } else if (kind > 4.5) {          // stone: worn limestone, a bed or two in it, lichen in huddles, its edges dark where the next one lies on it. Its height, for the light on it, out of the same grain
+    vec2 q = vFU.xy, w = q * vec2(1.0, 1.25); float a = fN(w * 3.1), b = fN(w * 9.0 + 4.0), c = fN(w * 34.0 + 9.0), wide = max(fwidth(q.x), fwidth(q.y)), fine = 1.0 - smoothstep(0.012, 0.05, wide), bed = smoothstep(0.78, 1.0, abs(sin((q.y * 11.0 + 1.7 * a + 0.5 * b) * 3.14159))) * smoothstep(0.4, 0.75, fN(w * 1.7 + 21.0));
+    col = vFA * (0.78 + 0.32 * a + 0.16 * b + 0.2 * (c - 0.5) * fine); col *= 1.0 - 0.22 * bed; col = mix(col, col * vec3(1.16, 0.98, 0.76), 0.55 * smoothstep(0.6, 0.85, fN(w * 2.3 + 33.0)));
+    float li = smoothstep(0.62, 0.8, fN(w * 1.9 + 51.0)) * smoothstep(0.5, 0.62, fN(w * 21.0 + 3.0) * 0.8 + 0.2 * b); col = mix(col, mix(vec3(0.33, 0.35, 0.27), vec3(0.42, 0.34, 0.16), step(0.86, fN(w * 1.1 + 70.0))), 0.5 * li);
+    float band = max(min(0.045, 0.6 * vFK.y / 200.0), 0.004), e = 1.0 - clamp(vFU.w / band, 0.0, 1.0); col *= 1.0 - 0.45 * e * e; col = mix(col, col * vec3(0.72, 0.86, 0.6), 0.6 * (1.0 - smoothstep(0.1, 0.9, vFU.z + 0.5 * a)));
+#if FENCE_TIER > 0
+    float high = (0.55 * b + 0.3 * c * fine + 0.35 * a - 0.3 * bed) * 0.016 * (1.0 - smoothstep(4.0, 22.0, distance(vFW, fEyeF))); fRelief = vec2(dFdx(high), dFdy(high));
+#endif
   } else {          // woven, far off
     float y = vFU.y, row = floor(y), t = fract(y), w = 1.0 - smoothstep(0.35, 0.9, fwidth(y)), s = sin((vFU.x + mod(row, 2.0)) * 3.14159 + 1.5708), full = sqrt(max(0.0, 1.0 - (2.0 * t - 1.0) * (2.0 * t - 1.0))); col = mix(vFA, vFB, 0.3 + 0.55 * fH(vec2(row, floor(vFW.x + vFW.z)))) * mix(0.62, (0.3 + 0.7 * full) * (0.72 + 0.28 * s), w);
   }
@@ -243,7 +262,7 @@ class Pool {
   }
   span() { this.mesh.geometry.setDrawRange(0, this.top * this.k); }
   put(piece, Y) {
-    if (Y.n > this.v || Y.i > this.k) throw new Error(`fencework.js: a piece of ${piece.run.look} has ${Y.n} corners and ${Y.i} of triangles, and its place holds ${this.v} and ${this.k}`);
+    if (Y.n > this.v || Y.i > this.k) throw new Error(`fencework.js: a piece of ${(piece.p || piece).run.look} has ${Y.n} corners and ${Y.i} of triangles, and its place holds ${this.v} and ${this.k}`);
     let s = this.used.get(piece); if (s === undefined) { if (!this.free.length) this.grow(); s = this.free.pop(); this.used.set(piece, s); } if (s >= this.top) { this.top = s + 1; this.span(); }
     const G = this.mesh.geometry, A = G.attributes, o = s * this.v, put = (a, src, n) => a.array.set(src.subarray(0, Y.n * n), o * n); put(A.position, Y.P, 3); put(A.normal, Y.N, 4); put(A.fUv, Y.U, 4); put(A.fKind, Y.K, 4); put(A.fA, Y.A, 4); put(A.fB, Y.B, 4); put(A.fPiece, Y.D, 4); put(A.fSeat, Y.S, 3);
     const I = G.index.array, b = s * this.k; for (let i = 0; i < Y.i; i++) I[b + i] = Y.I[i] + o; I.fill(0, b + Y.i, b + this.k); this.mark(s);
@@ -262,45 +281,58 @@ export function makeFencework({ L, land, group, flora, fine = 1, full = 26, grou
   const lit = (near) => { const m = dress(new THREE.MeshLambertMaterial(), { ...U, fNear: { value: near } }, { tier: () => T }); m.userData.program = 'fence'; land.water.seen(m); return m; }, mats = [lit(1), lit(0)], deep = dress(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), { ...U, fNear: { value: 0 } }, { depth: true });
   const near = new Pool('fence near', mats[0], NEAR_CAP[fine], holder), far = new Pool('fence far', mats[1], FAR_CAP, holder), Y = new Lay(), recs = new Map(), moving = new Set();
   near.set = (m) => { m.receiveShadow = true; m.userData.look = 'fence'; }; far.set = (m) => { m.receiveShadow = m.castShadow = true; m.customDepthMaterial = deep; m.userData.look = 'fence'; };
+  // (the walls of stone, made when one is first planned or stands: until they are there a piece of one is known and nothing of it is drawn)
+  let way = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('stones')) || 'fitted';          // (stonework.js WAYS; ?stones=slabs in the address, or the lab's window, shows another)
+  const stones = new Map(), making = new Map(), wayOf = (p) => p.run.way || way; const idle = () => new Promise((ok) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(ok, { timeout: 120 }) : setTimeout(ok, 0)));
+  const quarry = (way) => { if (!making.has(way)) making.set(way, import('./stonework.js?v=1').then((m) => m.makeStones({ way, breathe: idle })).then((s) => { stones.set(way, s); for (const [p, r] of recs) if (r.look === 'stone' && wayOf(p) === s.way) draw(p); })); return making.get(way); };
   function setGround(t) { Yg = (GROUND_STEPS[t] || GROUND_STEPS.normal).map((s) => drawnHeight(L, s[1])); } setGround(ground);
   // (one piece laid out: its own things by its own moment, a post it shares by the first of the two)
-  function lay(p, q) {
-    const r = recs.get(p), run = p.run, n = run.pieces.length, side = (k) => { const o = run.closed ? run.pieces[(k + n) % n] : run.pieces[k]; return o && o !== p ? recs.get(o) : null; }, a = side(p.n - 1), b = side(p.n + 1); Y.clear(); Y.mid = [(p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2]; Y.born = r.born;
+  function lay(p, q, half = 0) {
+    const r = recs.get(p), run = p.run, n = run.pieces.length, side = (k) => { const o = run.closed ? run.pieces[(k + n) % n] : run.pieces[k], w = o && o !== p ? recs.get(o) : null; return w && w.look === r.look ? w : null; }, a = side(p.n - 1), b = side(p.n + 1); Y.clear(); Y.mid = [(p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2]; Y.born = r.born;
     // (who draws a post that two pieces share: the one after it, unless that one is not there or is going. A gate draws both of its own, for they are stouter: each comes down round the slim
     //  one that stood there, which its neighbour lets go of only then, and goes from round it again, so that no post changes its size before the eye)
     const alive = (o) => o && o.born > 0, g = (o) => alive(o) && o.p.gate; let at0 = r.born, at1 = r.born;
     if (p.gate) { if (g(a)) at0 = null; if (r.born < 0 && g(b)) at1 = null; }
     else { if (g(a) ? a.set : r.born < 0 && alive(a)) at0 = null; else if (alive(a) && !g(a)) at0 = Math.min(at0, a.born); if (g(b) ? b.set : alive(b)) at1 = null; }
-    const near4 = new Map(), G = (x, z) => { const k = Math.round(x * 8) * 100003 + Math.round(z * 8); let h = near4.get(k); if (h === undefined) near4.set(k, h = Yg[0](Math.round(x * 8) / 8, Math.round(z * 8) / 8)); return h; }, B = { Y, q, g: G, piece: p, own: [at0, at1], born: r.born, turn: r.turn };
-    if (p.gate) gate(B); else LOOK[run.look](B);
+    const near4 = new Map(), G = (x, z) => { const k = Math.round(x * 8) * 100003 + Math.round(z * 8); let h = near4.get(k); if (h === undefined) near4.set(k, h = Yg[0](Math.round(x * 8) / 8, Math.round(z * 8) / 8)); return h; }, B = { Y, q, g: G, piece: p, own: [at0, at1], born: r.born, turn: r.turn, look: r.look, half, stones: stones.get(wayOf(p)), sides: [run.closed ? run.pieces[(p.n - 1 + n) % n] : run.pieces[p.n - 1], run.closed ? run.pieces[(p.n + 1) % n] : run.pieces[p.n + 1]].map((o) => (o === p ? null : o)), ends: [a, b].map((o) => !alive(o) || !!o.p.gate) };
+    if (p.gate) gate(B); else LOOK[r.look](B);
     for (let i = 0; i < Y.n; i++) { const x = Y.P[i * 3], z = Y.P[i * 3 + 2]; if (!i || i % 5 === 0) { let was = Yg[0](x, z); for (let k = 0; k < 3; k++) { const h = k + 1 < Yg.length ? Yg[k + 1](x, z) : was; seatNow[k] = h - was; was = h; } } Y.S.set(seatNow, i * 3); }
     return Y;
   }
   const seatNow = [0, 0, 0], beside = (p) => { const L2 = p.run.pieces, n = L2.length, out = []; for (const d of [-1, 1]) { const o = p.run.closed ? L2[(p.n + d + n) % n] : L2[p.n + d]; if (o && o !== p && recs.has(o)) out.push(o); } return out; };
-  function draw(p) { far.put(p, lay(p, PLAIN)); if (near.used.has(p)) near.put(p, lay(p, FINE[fine])); }
+  // (a wide gate's second half has a place of its own: its key there is this twin of the piece)
+  const twin = (p) => (p.gate && p.bays > 1 ? (p.twin ||= { p }) : null), putIn = (pool, p, q) => { pool.put(p, lay(p, q)); const o = twin(p); if (o) pool.put(o, lay(p, q, 1)); }, dropFrom = (pool, p) => { pool.drop(p); if (p.twin) pool.drop(p.twin); };
+  function draw(p) { if (recs.get(p).look === 'stone' && !stones.has(wayOf(p))) quarry(wayOf(p)); putIn(far, p, PLAIN); if (near.used.has(p)) putIn(near, p, FINE[fine]); }
   const W = {
     holder, U, get busy() { return moving.size > 0; }, get size() { return recs.size; }, get clock() { return clock; }, recs,
-    stand(p, { secs = UP_SECS } = {}) { const was = recs.get(p); if (was && was.born > 0) return; recs.set(p, { p, born: secs > 0 ? clock : 0.001, turn: turnOf(p), v: 0, done: 0, set: !(secs > 0) }); if (secs > 0) moving.add(p); draw(p); for (const o of beside(p)) draw(o); },
+    stand(p, { secs = UP_SECS } = {}) { const was = recs.get(p); if (was && was.born > 0) return; recs.set(p, { p, look: lookOf(p), born: secs > 0 ? clock : 0.001, turn: turnOf(p), v: 0, done: 0, set: !(secs > 0) }); if (secs > 0) moving.add(p); draw(p); for (const o of beside(p)) draw(o); },
     fall(p) { const r = recs.get(p); if (!r || r.born < 0) return; r.born = -clock; r.done = clock + DOWN_SECS; moving.add(p); draw(p); for (const o of beside(p)) draw(o); },
+    // (made of something else where it stands: what it was comes down out of what it is now going up)
+    change(p) {
+      const r = recs.get(p); if (!r || r.born < 0) return; if (r.look === lookOf(p)) return; const old = { ...p, twin: null, look: r.look }; dropFrom(far, p); dropFrom(near, p); recs.delete(p); moving.delete(p);
+      recs.set(old, { ...r, p: old, born: -clock, done: clock + DOWN_SECS }); moving.add(old); draw(old); W.stand(p); recs.get(p).turn = r.turn;
+    },
     swing(p) { if (recs.has(p)) moving.add(p); }, turn: (p) => { const r = recs.get(p); return r ? r.turn : turnOf(p); },
     // (`most`: no more than so many pieces laid in full now, for a page still loading; -> how many are waiting)
     update(dt, eye, most) {
       clock += Math.max(0, Math.min(0.1, dt)); U.fClock.value = clock; U.fEye.value.copy(eye); if (!recs.size) return 0;
       for (const p of [...moving]) {
-        const r = recs.get(p); if (!r) { moving.delete(p); continue; } if (r.born < 0) { if (clock > r.done) { moving.delete(p); recs.delete(p); far.drop(p); near.drop(p); } continue; }
+        const r = recs.get(p); if (!r) { moving.delete(p); continue; } if (r.born < 0) { if (clock > r.done) { moving.delete(p); recs.delete(p); dropFrom(far, p); dropFrom(near, p); } continue; }
         if (!r.set && clock - r.born > 0.4) { r.set = true; if (p.gate) for (const o of beside(p)) draw(o); }
         // (the leaf: it gathers way, and slows as it comes to its stop)
-        const want = turnOf(p), d = want - r.turn; if (Math.abs(d) > 1e-4) { const most = GATE.wide / GATE.secs * 1.7, go = Math.min(most, Math.sqrt(Math.abs(d)) * 2.6 + 0.12); r.v += (Math.sign(d) * go - r.v) * Math.min(1, dt * 7); const m = r.v * Math.min(0.1, dt); r.turn = Math.abs(m) >= Math.abs(d) ? want : r.turn + m; if (r.turn === want) r.v = 0; draw(p); continue; }
+        const want = turnOf(p), d = want - r.turn; if (Math.abs(d) > 1e-4) { const most = GATE.wide / GATE.secs * 1.7, go = Math.min(most, Math.sqrt(Math.abs(d)) * 2.6 + 0.12); r.v += (Math.sign(d) * go - r.v) * Math.min(1, dt * 7); const m = r.v * Math.min(0.1, dt); if (W.held && Math.abs(m) > 1e-5 && W.held(p, r.turn, r.turn + m + Math.sign(m) * 0.06)) { r.v = 0; continue; } r.turn = Math.abs(m) >= Math.abs(d) ? want : r.turn + m; if (r.turn === want) r.v = 0; draw(p); continue; }
         if (clock - r.born > UP_SECS + 0.4) moving.delete(p);
       }
       // (which pieces the near mesh holds: laid in a little before they are near enough to show there, a few a frame; all at once when the eye has jumped)
       const R = U.fBand.value.y, jump = !eyeWas || Math.hypot(eye.x - eyeWas.x, eye.z - eyeWas.z) > 6; let left = most ?? (jump ? 1e9 : A_FRAME), laid = 0; eyeWas = { x: eye.x, z: eye.z }; const want = [];
-      for (const p of recs.keys()) { const d = Math.hypot((p.a[0] + p.b[0]) / 2 - eye.x, (p.a[1] + p.b[1]) / 2 - eye.z), has = near.used.has(p); if (has && d > R + AHEAD * 2) near.drop(p); else if (!has && d < R + AHEAD) want.push([d, p]); }
-      if (want.length) { want.sort((a, b) => a[0] - b[0]); for (const [d, p] of want) { if (left-- <= 0 && (most !== undefined || d > R)) break; near.put(p, lay(p, FINE[fine])); laid++; } }
+      for (const p of recs.keys()) { const d = Math.hypot((p.a[0] + p.b[0]) / 2 - eye.x, (p.a[1] + p.b[1]) / 2 - eye.z), has = near.used.has(p); if (has && d > R + AHEAD * 2) dropFrom(near, p); else if (!has && d < R + AHEAD) want.push([d, p]); }
+      if (want.length) { want.sort((a, b) => a[0] - b[0]); for (const [d, p] of want) { if (left-- <= 0 && (most !== undefined || d > R)) break; putIn(near, p, FINE[fine]); laid++; } }
       near.send(); far.send(); for (const q of [near, far]) if (q.mesh) q.mesh.visible = on && q.used.size > 0; return want.length - laid;
     },
+    // (what a look needs made before it can be drawn: asked for as soon as somebody plans one)
+    prepare: (look) => (look === 'stone' ? quarry(way) : Promise.resolve()), get way() { return way; }, setWay(w) { way = w; return quarry(w).then(() => { for (const [p, r] of recs) if (r.look === 'stone') draw(p); }); },
     // the dials: how fine, how far in full
-    setFine(k) { k = Math.max(0, Math.min(FINE.length - 1, k)); if (k === fine) return; fine = k; const L2 = [...near.used.keys()]; near.empty(); near.v = NEAR_CAP[fine][0]; near.k = NEAR_CAP[fine][1]; for (const p of L2) near.put(p, lay(p, FINE[fine])); },
+    setFine(k) { k = Math.max(0, Math.min(FINE.length - 1, k)); if (k === fine) return; fine = k; const L2 = [...near.used.keys()].filter((p) => recs.has(p)); near.empty(); near.v = NEAR_CAP[fine][0]; near.k = NEAR_CAP[fine][1]; for (const p of L2) putIn(near, p, FINE[fine]); },
     setFull(m) { U.fBand.value.set(m * 0.72, m); eyeWas = null; },
     setTier(t) { const k = t === 'potato' ? 0 : 1; if (k === T) return; T = k; for (const m of mats) m.needsUpdate = true; },
     // (the ground drawn at another fineness: every foot on it anew)
@@ -311,7 +343,7 @@ export function makeFencework({ L, land, group, flora, fine = 1, full = 26, grou
     get stats() { let nearTris = 0, farTris = 0; for (const [q, add] of [[near, (n) => { nearTris += n; }], [far, (n) => { farTris += n; }]]) if (q.mesh) { const I = q.mesh.geometry.index.array; for (let i = 0; i < q.top * q.k; i += 3) if (I[i] !== I[i + 1]) add(1); } return { pieces: recs.size, near: near.used.size, nearTris, farTris, bytes: [near, far].reduce((s, q) => s + (q.mesh ? Object.values(q.mesh.geometry.attributes).reduce((a, b) => a + b.array.byteLength, q.mesh.geometry.index.array.byteLength) : 0), 0) }; },
     dispose() { near.empty(); far.empty(); group.remove(holder); for (const m of [...mats, deep]) m.dispose(); },
     // (for the tests and the rigs: a piece's corners, laid and not drawn)
-    layOut(p, step = 1, born = 0.001) { const had = recs.has(p); if (!had) recs.set(p, { p, born, turn: turnOf(p), v: 0 }); const o = lay(p, step < 0 ? PLAIN : FINE[step]); if (!had) recs.delete(p); return o; },
+    layOut(p, step = 1, born = 0.001, half = 0) { const had = recs.has(p); if (!had) recs.set(p, { p, look: lookOf(p), born, turn: turnOf(p), v: 0 }); const o = lay(p, step < 0 ? PLAIN : FINE[step], half); if (!had) recs.delete(p); return o; },
   };
   return W;
 }
