@@ -46,5 +46,5 @@ export const RIDE = {
   give: { sits: 0.1, runs: 0.12, lean: 1.6, most: 0.12, spring: 90, damp: 11 },
 };
 // WHAT IT CARRIES, pounds, by its weight: so much for each of its kg, put to a round number (a Triceratops 400 lb); the least it is worth asking, and the most
-export const LOAD = { per: 0.075, round: 50, least: 50, most: 1500, slots: 12, near: 4.2 };
+export const LOAD = { per: 0.075, round: 50, least: 50, most: 1500, slots: 12, near: 3.4 };
 export const loadOf = (kg) => { const lb = Math.min(LOAD.most, Math.round(kg * LOAD.per / LOAD.round) * LOAD.round); return lb < LOAD.least ? 0 : lb; };

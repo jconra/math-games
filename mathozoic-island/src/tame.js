@@ -39,7 +39,7 @@ export async function make(G) {
 
   // ---- what is here (gather.js asks, ten times a second) ----
   function here(p, out) {
-    if (J || S.mount?.on) return; const n = have(), tame = mine(); if (!n && !tame.length) return; wake(); const N = isle.near(p.x, p.z, TAME.near.feed + 6).animals;
+    if (J || S.mount?.on || S.pack?.open) return; const n = have(), tame = mine(); if (!n && !tame.length) return; wake(); const N = isle.near(p.x, p.z, TAME.near.feed + 6).animals;
     for (const o of T.offers(p.x, p.z, TAME.near.feed + 3)) {
       const a = N.find((q) => q.id === o.id), m = a && mouthOf(o.id); if (!a || !m) continue; const off = Math.hypot(m[0] - p.x, m[2] - p.z), t = { id: 'beast' + o.id, beast: o.id, o, x: a.x, z: a.z, r: Math.max(0.3, a.wide / 2) + 0.4 /* (a little round it: it has moved since the ways' own shape of it was taken, and would stand in its own way) */, heading: a.heading, half: Math.max(0, a.half * 0.9), use: true, by: S };
       if (o.tame) { if (Math.min(off, Math.hypot(a.x - p.x, a.z - p.z) - a.long / 2) < TAME.near.yours) out.push({ ...t, kind: 'yours', reach: TAME.near.yours, last: 0.3 }); }
@@ -112,7 +112,7 @@ export async function make(G) {
 
   // ---- before you are walked (gather.js) ----
   function before(dt, o, push) {
-    const r = S.mount.before(dt, o, push); if (r) return r; if (S.pack.open) { if (push) S.pack.shut(); else return { ...o, move: NONE, run: false }; } arm(dt); if (!J) return null; if (carry.open || (push && J.state !== 'come') || (push && J.t > 0.25) || !bodyOf(J.id)) { letGo(); return null; } J.t += dt; const m = mouthOf(J.id), dx = m ? m[0] - me.pos.x : 0, dz = m ? m[2] - me.pos.z : 0, d = Math.hypot(dx, dz), a = T.of(J.id), O = bodyOf(J.id).o.position, yaw = Math.atan2(O.x - me.pos.x, O.z - me.pos.z) /* (by the middle of it: turned by its mouth, so near and to the side, the two of you would go round and round) */, still = { ...o, move: NONE, run: false, yaw };
+    const r = S.mount.before(dt, o, push); if (r) return r; arm(dt); if (!J) return null; if (carry.open || (push && J.state !== 'come') || (push && J.t > 0.25) || !bodyOf(J.id)) { letGo(); return null; } J.t += dt; const m = mouthOf(J.id), dx = m ? m[0] - me.pos.x : 0, dz = m ? m[2] - me.pos.z : 0, d = Math.hypot(dx, dz), a = T.of(J.id), O = bodyOf(J.id).o.position, yaw = Math.atan2(O.x - me.pos.x, O.z - me.pos.z) /* (by the middle of it: turned by its mouth, so near and to the side, the two of you would go round and round) */, still = { ...o, move: NONE, run: false, yaw };
     if (J.state === 'ring') { const h = gather.held; if (!h && J.ring <= 0 && J.t > 0.3) { letGo(); return null; } if (h) hum ||= sounds.play('ring fills') || { h: null }; else hush(); J.ring = clamp(J.ring + (h ? dt / TAME.ring : -dt * 1.6)); ask.fill(J.ring, { ticks: 12, number: null, word: '' }); if (J.ring >= 1) { hush(); play('ring full'); ask.ringOff(); J.state = 'come'; J.t = 0; offer(); } return { ...still, face: turned(yaw) }; }
     if (J.state === 'come') {
       J.to = Math.min(J.meet ?? 9, mix(...TAME.stand, a ? a.trust : 0)); J.gap = d; const on = J.on ||= { x: me.pos.x, z: me.pos.z }; J.stuck = Math.hypot(me.pos.x - on.x, me.pos.z - on.z) > 0.08 ? (J.on = null, 0) : J.stuck + dt;
@@ -183,7 +183,7 @@ export async function make(G) {
   function hello(id) { if (!had.told) { had.told = true; carry.tell(input.touch ? 'Tap the bag to see your animals' : 'Press I to see your animals'); } }
 
   const S = {
-    here, sign, use, before, mate, moment, order, seconds, wake, mouthOf, bodyOf, mine, nameOf, mount: null, get job() { return J; }, get busy() { return !!J || !!S.mount?.on || !!S.pack?.open; }, get arms() { return armK > 0.02 || !!S.mount?.on; }, get lifted() { return !!S.mount?.on; }, over, start, letGo,
+    here, sign, use, before, mate, moment, order, seconds, wake, mouthOf, bodyOf, mine, nameOf, mount: null, get job() { return J; }, get busy() { return !!J || !!S.mount?.on; }, get arms() { return armK > 0.02 || !!S.mount?.on; }, get lifted() { return !!S.mount?.on; }, over, start, letGo,
     // the names there are to tap for one of yours, and one of them (or typed) given it
     names: (id, n = 6) => { const no = used(); return TAME.names.filter((q) => !no.includes(q)).slice(0, n); }, name(id, text) { const t = String(text || '').replace(/[^\p{L}\p{M} '.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, TAME.longest); if (!t) return false; T.note(id, { name: t }); G.saved(); return true; },
   };
