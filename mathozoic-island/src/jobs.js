@@ -5,15 +5,16 @@
 //   J.step(dt, others) -> true        they were walked, or worked, this frame; false: not theirs now (still inside the lab with the door shut: they follow you as ever)
 //   J.stop()                          J.doing  the words over them          J.pack  what they carry: a store (labs/holo-ui/logic.js)          J.plain()
 import { bestTool, store, add, count, room } from '../../labs/holo-ui/logic.js?v=7';
-import { things, inside, BODY } from '../../labs/dino/walk.js?v=3';
+import { things, inside, BODY } from '../../labs/dino/walk.js?v=4';
 import { toWorld } from '../../labs/dino/footprint.js?v=1';
-import { RULES } from './rules.js?v=8';
+import { RULES } from './rules.js?v=9';
+import { WORTH } from './rules_things.js?v=2';
 import { takeOut, wants } from './stores.js?v=1';
-import { tooThick, swingsBy, berriesOf } from './reach.js?v=8';
+import { tooThick, swingsBy, berriesOf } from './reach.js?v=9';
 import { makeGoing } from './going.js?v=1';
 import { isDark } from './rules_orders.js?v=1';
 import { choose, watchSpots } from './jobrules.js?v=1';
-import './goods.js?v=1';
+import './goods.js?v=2';
 
 const LANDS = { wood: 'log set', stone: 'stone laid', rock: 'stone laid', ore: 'stone laid' }, len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), numberOf = (id) => +String(id).slice(1), rnd = (a, b) => a + Math.random() * (b - a);
 export function makeJobs(G, { M, R, say, done }) {
@@ -100,12 +101,14 @@ export function makeJobs(G, { M, R, say, done }) {
   function toYou() { const at = wrist().toArray(), y = G.indoors(me.pos) ? front : null; for (const id of J.of.of) { const n = count(pack, id); if (!n) continue; takeOut(pack, id, n); J.n += n; if (y) { const s = out(15.5, 1.4); carry.ground.put(id, n, s[0], s[1]); } else { const { left } = carry.take(id, n, [at], { spread: [0.2, 0.1, 0.2] }); if (left) { const a = partner.heading; carry.ground.put(id, left, partner.pos.x + Math.sin(a) * 0.8, partner.pos.z + Math.cos(a) * 0.8); } } } J.state = 'puts'; J.t = 1.4; J.box = null; J.hand = null; J.to = null; G.saved(); }
 
   // ── building ── what is planned, one piece after another, never where you are at it yourself; what it takes comes out of the crates
-  const mid = (p) => [(p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2], costOf = (Q, n) => { const c = plans().cost(Q, n); return typeof c === 'number' ? { id: 'wood', n: c } : c; }, inCrates = (id) => crates().reduce((n, c) => n + count(c.box, id), 0), have = (id) => count(pack, id) + inCrates(id);
-  function nextPiece() { let best = null, least = 1e9; const p = pos(), y = gather.busy ? you() : null; for (const Q of plans().runs) { if (Q === plans().now) continue; for (const q of Q.pieces) { if (q.off || q.built || !q.ok || J.bad.has(q.id || Q.points[0] + '.' + q.n)) continue; const m = mid(q), c = costOf(Q, q.n); if (have(c.id) < c.n || (y && len(m, y) < R.build.clear) || onLine(q, ...you(), 0.9)) continue; const d = len(m, p); if (d < least) { least = d; best = { Q, q, m, c }; } } } return best; }
+  const mid = (p) => [(p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2], inCrates = (id) => crates().reduce((n, c) => n + count(c.box, id), 0), have = (id) => count(pack, id) + inCrates(id), todo = (q) => !q.off && (!q.built || !!q.to);
+  // (what a piece takes: big stones, or where there are too few of them small ones for all of it)
+  const costOf = (Q, n) => { const q = plans().cost(Q, n), c = typeof q === 'number' ? { id: 'wood', n: q } : q; if (have(c.id) < c.n) for (const [o, k] of Object.entries(WORTH[c.id] || {})) if (have(o) >= c.n * k) return { id: o, n: c.n * k }; return c; };
+  function nextPiece() { let best = null, least = 1e9; const p = pos(), y = gather.busy ? you() : null; for (const Q of plans().runs) { if (Q === plans().now) continue; for (const q of Q.pieces) { if (!todo(q) || !q.ok || J.bad.has(q.id || Q.points[0] + '.' + q.n)) continue; const m = mid(q), c = costOf(Q, q.n); if (have(c.id) < c.n || (y && len(m, y) < R.build.clear) || onLine(q, ...you(), 0.9)) continue; const d = len(m, p); if (d < least) { least = d; best = { Q, q, m, c }; } } } return best; }
   function nextHouse() { const s = S(); let best = null, least = 1e9; if (!s) return null; for (const b of s.recs.values()) { if (b.built || !b.K || s.full(b) || J.bad.has(b.id) || s.job?.b === b) continue; const w = wants(b.K.of, b.put), some = Object.keys(w).filter((id) => have(id) > 0); if (!some.length) continue; const d = len([b.x, b.z], pos()); if (d < least) { least = d; best = { b, w: Object.fromEntries(some.map((id) => [id, Math.min(w[id], have(id))])) }; } } return best; }
   const B1 = {
     pick(dt, o) {
-      idle(dt, o); if ((J.t -= dt) > 0) return; const P = nextPiece(), H = nextHouse(); J.P = P; J.H = P ? null : H; if (!P && !H) { J.over = plans().all().some((p) => !p.built && !p.off && p.ok) || [...(S()?.recs.values() || [])].some((b) => !b.built && b.K && !S().full(b)) ? 'short' : 'built'; J.state = 'end'; return; }
+      idle(dt, o); if ((J.t -= dt) > 0) return; const P = nextPiece(), H = nextHouse(); J.P = P; J.H = P ? null : H; if (!P && !H) { J.over = plans().all().some((p) => todo(p) && p.ok) || [...(S()?.recs.values() || [])].some((b) => !b.built && b.K && !S().full(b)) ? 'short' : 'built'; J.state = 'end'; return; }
       // (what it takes: as much of it as they carry at a time, for this piece and the ones after it)
       const [id, n] = P ? [P.c.id, P.c.n] : Object.entries(H.w)[0]; if (P ? count(pack, id) >= n : Object.entries(H.w).every(([k, m]) => count(pack, k) >= Math.min(m, 1))) { J.state = P ? 'walks' : 'carries'; J.to = null; return; } J.box = crateWith(id, n); J.to = J.box && beside(J.box.b); if (!J.to) { J.over = 'short'; J.state = 'end'; return; } J.get = P ? { [id]: Math.max(n, Math.min(R.load[id] || 10, have(id))) } : H.w; J.state = 'fetch';
     },
@@ -113,14 +116,14 @@ export function makeJobs(G, { M, R, say, done }) {
     taken(dt, o) { const b = J.box.b; walk(dt, o, null, 0, { face: faceTo(b.x, b.z) }); if ((J.t -= dt) <= 0) { J.state = 'pick'; J.t = 0; } },
     // to the light of the piece, on the side of the lab, an arm's length off its line; the logs go over, it stands, and on along the line
     walks(dt, o) {
-      const { Q, q, m, c } = J.P, p = Q.pieces[q.n]; if (!p || p.built || !p.ok || count(pack, c.id) < c.n) { J.state = 'pick'; J.t = 0.1; return idle(dt, o); }
+      const { Q, q, m, c } = J.P, p = Q.pieces[q.n]; if (!p || !todo(p) || !p.ok || count(pack, c.id) < c.n) { J.state = 'pick'; J.t = 0.1; return idle(dt, o); }
       if (!J.to) { const l = len(p.a, p.b) || 1, nx = -(p.b[1] - p.a[1]) / l, nz = (p.b[0] - p.a[0]) / l, s = (lab.x - m[0]) * nx + (lab.z - m[1]) * nz >= 0 ? 1 : -1; J.to = [1.15, 1.6, 2.1, -1.3].map((d) => [m[0] + nx * d * s, m[1] + nz * d * s]).find(([x, z]) => !still(x, z, 2).some((k) => inside(k, x, z, BODY + 0.05)[0] > 0) && isle.waterDepthAt(x, z) < 0.6) || null; if (!J.to) { J.bad.add(p.id || Q.points[0] + '.' + p.n); J.state = 'pick'; J.t = 0.1; return idle(dt, o); } }
       const at = V.set(m[0], floor(...m) + 0.8, m[1]), w = go(dt, o, J.to, { near: 0.3, v: len(pos(), J.to) > 7 ? R.pace.out : 1.6, face: faceTo(...m), look: at }); if (w === 'lost') { J.bad.add(p.id || Q.points[0] + '.' + p.n); J.state = 'pick'; J.t = 0.1; return; } if (w !== 'there' || partner.turning?.on) return; if (onLine(p, ...you(), 0.42) || beastOn(p)) { J.wait = (J.wait || 0) + dt; if (J.wait > 6) { J.bad.add(p.id || Q.points[0] + '.' + p.n); J.wait = 0; J.state = 'pick'; } return; }
       J.wait = 0; takeOut(pack, c.id, c.n); const last = fly([{ id: c.id, n: c.n, from: wrist().toArray() }], () => vec(m[0] + rnd(-0.3, 0.3), floor(...m) + 0.7, m[1] + rnd(-0.3, 0.3))); J.t = last; J.state = 'lays'; J.piece = [Q, q.n];
     },
     lays(dt, o) {
       const [Q, n] = J.piece, q = Q.pieces[n], m = mid(q); walk(dt, o, null, 0, { face: faceTo(...m), look: V.set(m[0], floor(...m) + 0.8, m[1]) }); if ((J.t -= dt) > 0) return; if (J.laid) { J.laid = false; J.state = 'pick'; J.t = 0; return; }
-      const c = J.P.c, ok = plans().build(Q, n); if (!ok) { into(c.id, c.n); J.bad.add(q.id || Q.points[0] + '.' + n); } else { if (ok.back) for (const [id, k] of Object.entries(ok.back)) into(id, k); const at = V.set(m[0], floor(...m) + 0.6, m[1]).clone(); play('post set', at); G1.soon.push([0.3, () => play('rail laid', at)], [0.5, () => play('rail laid', at)]); J.n++; base.plan?.build?.(); G.saved(); } J.laid = true; J.t = Math.max(0.1, R.build.piece - 0.5);
+      const c = J.P.c, ok = plans().build(Q, n); if (!ok) { into(c.id, c.n); J.bad.add(q.id || Q.points[0] + '.' + n); } else { if (ok.back) for (const [id, k] of Object.entries(ok.back)) into(id, k); const at = V.set(m[0], floor(...m) + 0.6, m[1]).clone(); for (const [t, n] of c.id === 'wood' ? [[0, 'log set'], [0.3, 'log set'], [0.6, 'log set'], [0.95, 'rail laid']] : [[0.1, 'stone laid'], [0.45, 'stone laid'], [0.8, 'stone laid']]) G1.soon.push([t, () => play(n, at)]); J.n++; base.plan?.build?.(); G.saved(); } J.laid = true; J.t = Math.max(0.1, R.build.piece - 0.5);
     },
     carries(dt, o) { const { b, w } = J.H; if (b.built || S().full(b)) { J.state = 'pick'; J.t = 0.1; return idle(dt, o); } if (!J.to) { J.to = beside(b, 0.95); if (!J.to) { J.bad.add(b.id); J.state = 'pick'; return idle(dt, o); } } const r = go(dt, o, J.to, { near: 0.25, face: faceTo(b.x, b.z), look: b.to(0, b.tall * 0.4, 0, V) }); if (r === 'lost') { J.bad.add(b.id); J.state = 'pick'; J.t = 0.1; return; } if (r !== 'there' || partner.turning?.on) return; const left = wants(b.K.of, b.put), L = []; for (const id of Object.keys(w)) { const n = Math.min(left[id] || 0, count(pack, id)); if (n > 0) { takeOut(pack, id, n); b.put[id] = (b.put[id] || 0) + n; L.push({ id, n, from: wrist().toArray() }); } } if (!L.length) { J.state = 'pick'; J.t = 0.2; return; } b.air++; J.t = fly(L, () => b.to(rnd(-0.35, 0.35) * b.w, b.tall * rnd(0.15, 0.7), rnd(-0.35, 0.35) * b.d), { each: (id, n, at) => { b.seen += n; play(LANDS[id] || 'part laid', at); }, done: () => { b.air--; b.seen = Object.values(b.put).reduce((s, n) => s + n, 0); } }) + 0.4; J.state = 'put'; J.n++; G.saved(); },
     put(dt, o) { const b = J.H.b; idle(dt, o, faceTo(b.x, b.z)); if ((J.t -= dt) <= 0) { J.state = 'back'; J.to = null; } },

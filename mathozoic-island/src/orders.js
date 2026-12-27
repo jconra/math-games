@@ -9,7 +9,7 @@
 // ORDERS ARE ONLY AS LONG AS YOU SAY: 'come' ends any of them. Told in the lab, they begin once they can get out of the door.
 import * as THREE from 'three';
 import { count, bestTool, room, add } from '../../labs/holo-ui/logic.js?v=7';
-import { RULES } from './rules.js?v=8';
+import { RULES } from './rules.js?v=9';
 import { ORDERS as R, rankOf, isDark } from './rules_orders.js?v=1';
 import { makeMateWork } from './matework.js?v=1';
 import { makeJobs } from './jobs.js?v=1';
@@ -17,7 +17,7 @@ import { makeSheet } from './ordersheet.js?v=1';
 import { askTrips, wanted } from './ordersum.js?v=1';
 import { next, makeHints } from './next.js?v=1';
 import { takeOut, wants } from './stores.js?v=1';
-import { wrap } from './reach.js?v=8';
+import { wrap } from './reach.js?v=9';
 
 const NONE = { x: 0, y: 0, mag: 0 }, DIGITS = [1, 2, 3, 4, 5, 6], len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const OK = { wood: 'lets gather wood', stone: 'lets gather stone', stick: 'okay', berries: 'lets pick berries', ore: 'lets gather ore' };
@@ -28,7 +28,7 @@ export async function make(G) {
   const M = makeMateWork(G), J = makeJobs(G, { M, R, say, done: over }), H = makeSheet({ camera, name: name() }), hints = makeHints({ R: R.hints });
 
   // ── what can be asked, now ──
-  const owns = (tool) => !!bestTool(carry.inv, tool) || (S()?.boxes() || []).some((c) => bestTool(c.box, tool)), planned = () => base.plans.all().some((p) => !p.built && !p.off), light = () => [...(S()?.recs.values() || [])].some((b) => !b.built && b.K);
+  const owns = (tool) => !!bestTool(carry.inv, tool) || (S()?.boxes() || []).some((c) => bestTool(c.box, tool)), planned = () => base.plans.all().some((p) => !p.off && (!p.built || p.to)), light = () => [...(S()?.recs.values() || [])].some((b) => !b.built && b.K);
   function cells(sub = null) {
     if (sub === 'gather') return [...R.gathers.filter((g) => !g.mine || G.of.ore?.digs).map((g) => ({ id: 'gather:' + g.id, word: g.word, item: g.shows, dull: g.tool && !owns(g.tool) ? `needs ${g.tool === 'axe' ? 'an axe' : 'a pick'}` : '' })), { id: 'back', word: 'Back', draws: 'back' }];
     return R.asks.map(([id, word]) => ({ id, word, draws: id, dull: id === 'build' && !planned() && !light() ? 'nothing planned' : id === 'come' && !order ? 'with you now' : '' }));
@@ -80,7 +80,7 @@ export async function make(G) {
   function facts() {
     const s = S(), has = (id) => count(carry.inv, id) + (s?.boxes() || []).reduce((n, c) => n + count(c.box, id), 0), P = base.plans.all().filter((p) => !p.off), up = P.filter((p) => p.built).length, stands = (k) => !!s?.all(k).length;
     return { axe: owns('axe'), pick: owns('pick'), wood: has('wood'), parts: has('stone') >= 1 && has('stick') >= 1 && has('vine') >= 2, crate: stands('crate'), bench: stands('bench'), smelter: stands('smelter'), planned: P.length > 0, fence: P.length ? up / P.length : 0, ring: base.plans.runs.some((q) => q.closed && q.pieces.length && q.pieces.every((p) => p.built || p.off)),
-      ore: has('ore'), iron: has('iron'), copper: has('copper'), power: G.of.power?.made?.() ?? s?.power?.() ?? 0, radio: !!G.of.home?.radio, message: !!G.of.home?.sent, fabricator: (s?.power?.() ?? 0) >= 3, drink: carry.vital.drink, food: carry.vital.food, berries: count(carry.inv, 'berries'), hour: isle.hour, dark: isDark(isle.hour), far: len([me.pos.x, me.pos.z], J.front) };
+      ore: has('ore'), iron: has('iron'), copper: has('copper'), power: G.of.power?.made?.() ?? s?.power?.() ?? 0, radio: !!G.of.home?.power?.running?.(), message: !!G.of.home?.S?.asked, fabricator: (s?.power?.() ?? 0) >= 3, drink: carry.vital.drink, food: carry.vital.food, berries: count(carry.inv, 'berries'), hour: isle.hour, dark: isDark(isle.hour), far: len([me.pos.x, me.pos.z], J.front) };
   }
   // where they go ahead to: the water, a tree, the plan, the base; or null
   function placeFor(go) {

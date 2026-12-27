@@ -2,7 +2,7 @@
 // page (tests/ordersum.test.mjs); the pictures are the lab's (labs/holo-ui/askpics.js).
 //   wanted({ need, load, most }, grade) -> how many are asked for: what is needed, made to a number this child can share into trips (whole trips below the fifth step)
 //   askTrips({ name, id, for: what for, want, load }, { grade, rand, kind }) -> Q, as labs/holo-ui/ask.js shows one
-import { ITEMS } from './goods.js?v=1';
+import { ITEMS } from './goods.js?v=2';
 import { many, word } from './say.js?v=1';
 const whole = Number.isInteger, said = (id, n) => (id === 'stick' ? n + ' sticks and vines' : many(id, n)), names = (id) => (id === 'stick' ? 'sticks and vines' : word(id, 2)), range = (n) => Array.from({ length: n }, (_, i) => i);
 // (how many trips at the most, at each step: two tens to put together, five, ten; then any number, the last trip not a full one)
