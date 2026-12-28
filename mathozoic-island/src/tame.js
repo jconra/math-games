@@ -32,6 +32,8 @@ const WHY = { full: 'It is full', afraid: 'It is afraid. Walk slowly', asleep: '
 export const notNow = (doing = '') => (/graz|eat|leaves/.test(doing) ? 'It is busy eating' : /drink/.test(doing) ? 'It is drinking' : 'It does not want any just now');
 
 // WHICH QUESTION for this handful: one of the three hardest kinds no harder than the child's step that the animal has numbers for, never the kind asked last
+// of a herd only the nearest says why it will not eat, and none does while another of them would: "asleep" over one and "afraid" over the next read as one animal that was both. list: [[metres off, its sign], ...]
+export function oneWhy(list, another = false) { return another || !list.length ? null : list.reduce((a, b) => (b[0] < a[0] ? b : a))[1]; }
 export function pickKind(F, grade, last = null, rand = Math.random) { let L = LADDER.filter(([at, k]) => at <= grade && FITS[k](F)).map((q) => q[1]); if (L.length > 1) L = L.filter((k) => k !== last); L = L.slice(-3); return L[Math.floor(rand() * L.length)] || 'ate'; }
 // how many more handfuls till it trusts you
 export const moreWord = (n) => (n === 1 ? '1 more handful' : n + ' more handfuls');
@@ -50,14 +52,16 @@ export async function make(G) {
   // ---- what is here (gather.js asks, ten times a second) ----
   function here(p, out) {
     if (J || S.hunter?.busy || S.mount?.on || S.pack?.open) return; const berries = have(), raw = S.hunter?.food() || null, tame = mine(); if (!berries && !raw && !tame.length) return; wake(); const N = isle.near(p.x, p.z, HUNTER.near + 6).animals;
+    const no = [];
     for (const o of T.offers(p.x, p.z, HUNTER.near + 3)) {
       // (a hunter takes meat or fish, a small one from your hand; a big one, and one asleep: hunter.js)
       const eats = o.eats === 'meat', n = eats ? raw && !S.hunter.big(o) : berries, far = eats ? HUNTER.near : TAME.near.feed; if (!eats && !o.tame && o.off > TAME.near.feed + 3 + 6) continue;
       const a = N.find((q) => q.id === o.id), m = a && mouthOf(o.id); if (!a || !m) continue; if (T.led?.(o.id) || (o.tame && T.under?.(o.id))) continue; /* (first the net comes off it: net.js) */ /* (a baby at your heels has signs of its own: eggs.js) */ const off = Math.hypot(m[0] - p.x, m[2] - p.z), beside = !eats && besideOf(a, p) < TAME.near.beside /* (a long-neck's side is farther from its mouth than you hold a hand out) */, t = { id: 'beast' + o.id, beast: o.id, o, x: a.x, z: a.z, r: Math.max(0.3, a.wide / 2) + 0.4 /* (a little round it: it has moved since the ways' own shape of it was taken, and would stand in its own way) */, heading: a.heading, half: Math.max(0, a.half * 0.9), use: true, by: S };
       if (o.tame) { if (Math.min(off, Math.hypot(a.x - p.x, a.z - p.z) - a.long / 2) < TAME.near.yours) out.push({ ...t, kind: 'yours', reach: TAME.near.yours, last: 0.3, heels: TAME.near.heels }); }
       else if (n && o.may) { if (off < far || beside) out.push({ ...t, kind: 'feed', reach: far + 2, last: 1.6, hold: !gather.math }); }
-      else if (n && WHY[o.why] && (off < TAME.near.why || beside)) out.push({ ...t, kind: 'why', reach: TAME.near.why, last: 2.2 });
+      else if (n && WHY[o.why] && (off < TAME.near.why || beside)) no.push([off, { ...t, kind: 'why', reach: TAME.near.why, last: 2.2 }]);
     }
+    const w = oneWhy(no, out.some((t) => t.kind === 'feed')); if (w) out.push(w);
   }
   const over = (id, up = 0.2) => { const m = mouthOf(id); return m ? new THREE.Vector3(m[0], m[1] + up, m[2]) : null; };
   // (where the sign hangs: at its mouth; and with that out of the picture, for you stand at its side, as far along it as you do see)

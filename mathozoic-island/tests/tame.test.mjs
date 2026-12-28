@@ -84,3 +84,4 @@ test('beside your own animal the view comes to your side of it, no farther than 
     const to = viewFrom(yaw, h, side), x = Math.cos(h) * side, z = -Math.sin(h) * side; assert.ok(Math.abs(to - yaw) <= Math.PI + 1e-9); /* (the eye is behind you: from you against the way you look. On your side of it: farther out than you) */ assert.ok(-(Math.sin(to) * x + Math.cos(to) * z) > Math.cos(RIDE.beside) - 1e-6, 'the eye is out on your side'); const was = -(Math.sin(yaw) * x + Math.cos(yaw) * z); if (was > Math.cos(RIDE.beside) + 1e-6) assert.ok(Math.abs(to - yaw) < 1e-9, 'left alone where it is well');
   }
 });
+test('of a herd the nearest alone says why it will not eat, and none while another would', () => { const { oneWhy } = new Function(pure('oneWhy') + '\nreturn { oneWhy };')(); assert.equal(oneWhy([[4, 'asleep'], [2.5, 'afraid'], [3, 'full']]), 'afraid'); assert.equal(oneWhy([[2, 'asleep']], true), null); assert.equal(oneWhy([]), null); });
