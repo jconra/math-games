@@ -1,7 +1,7 @@
 // a wild animal inside when the wall closes: on the map while it is inside, said once, gone from the map when it is out
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeShutIn, words } from '../src/shutin.js?v=1';
+import { makeShutIn, words } from '../src/shutin.js?v=2';
 import { free, about } from '../src/free.js?v=2';
 import { readFileSync } from 'node:fs';
 import { DEFENCE } from '../src/rules_defence.js?v=3';

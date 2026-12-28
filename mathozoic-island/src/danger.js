@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { cotLast, DANGER, keepsAwake } from './rules_danger.js?v=8';
 import { nowOf } from './nights.js?v=8';
 import { makeKnock } from './knock.js?v=8';
-import { makeCot, loadDanger } from './cot.js?v=8';
+import { makeCot, loadDanger } from './cot.js?v=9';
 import { makeLeft } from './leftpack.js?v=10';
 import { makeBigOne } from './bigone.js?v=8';
 import { PACK } from './quality.js?v=18';

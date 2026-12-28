@@ -18,7 +18,7 @@ import { makeAbove } from './above.js?v=15';
 import { makeBuild } from './build.js?v=18';
 import { hides, nameOf } from './fencesum.js?v=12';
 import { tooThick } from './reach.js?v=15';
-import { ghost } from './light.js?v=3';
+import { ghost } from './light.js?v=4';
 import { aside as beside, edgeOf } from './names.js?v=1';
 import { dark } from './powersum.js?v=5';
 

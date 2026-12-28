@@ -14,7 +14,7 @@ import { FISH as R } from './rules_fish.js?v=2';
 import { SHOAL } from './quality.js?v=18';
 import { bankAt, bankStill, makeShoal } from './shoal.js?v=1';
 import { makeDrops } from './drops.js?v=1';
-import { ask } from './fishsum.js?v=4';
+import { ask } from './fishsum.js?v=5';
 import './fishpics.js?v=1';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (u) => { u = clamp(u); return u * u * (3 - 2 * u); }, NONE = { x: 0, y: 0, mag: 0 }, FULL = 'Full: drop something first';

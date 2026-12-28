@@ -6,7 +6,7 @@
 // A HINT is a line that was recorded (`line`, a name of sounds.js LINES) and the few words shown over them (and, third, when that way of saying it is true: left out, always); `go`: where they go ahead to, if you come ('water', 'trees', 'loose', 'ore', 'fence', 'bush', 'base', 'friend', 'nest', 'desk'), or null.
 // f, all plain: { axe, pick, wood, parts: stones, sticks and vines enough for a tool; crate, bench, smelter, planned: a fence is drawn, fence: 0 to 1 of it stands, ring: one is closed, lacks: what the rest of it still wants that you have not got: 'wood', 'stone', 'iron' or null; ore, iron, copper; fabricator;
 //   power, radio, message; friends: how many animals are yours; incubator, egg: one stands, and one was ever in it or hatched; way: the way home was opened; calls: home calls on the radio and nobody has answered yet; read: their first answer has been read (false: nothing is said of the way home yet); asked: they have asked for something that is not done yet; trees, digs: is there a tree near that your best axe goes through, have you a pick on you (false: that step is not proposed; not told: it is); drink, food, berries; hour, dark; friendly: nothing hunts here, so no fence is needed; far: metres from the base }
-import { HOME } from './rules_home.js?v=8';
+import { HOME } from './rules_home.js?v=9';
 const NEEDS = HOME.power;
 export const URGENT = [
   { id: 'water', on: (f) => f.drink < 38, lines: [['we should find water', 'We should find water.'], ['lets get water', "Let's get water."]], go: 'water' },

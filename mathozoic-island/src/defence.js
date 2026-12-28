@@ -14,7 +14,7 @@ import { makeSwitchOn } from './switchon.js?v=1';
 import { makeLookout } from './lookout.js?v=9';
 import { makeTurrets } from './turret.js?v=9';
 import { makeTorch } from './torch.js?v=6';
-import { makeShutIn } from './shutin.js?v=1';
+import { makeShutIn } from './shutin.js?v=2';
 
 export async function make(G) {
   const S = G.of.stations, { isle, camera, lab, gather } = G; if (!S) return {}; const fns = [], had = G.had || {}; let hour = null;

@@ -8,7 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BUILDINGS } from './rules_things.js?v=8';
 import { BALLISTA as R, AIM } from './rules_weapons.js?v=4';
 import { angleFor, aimedAt } from './flight.js?v=2';
-import { tableOf } from './aimsum.js?v=8';
+import { tableOf } from './aimsum.js?v=9';
 import { inTheWay } from './follow.js?v=7';
 import { inside } from '../../labs/dino/walk.js?v=6';
 

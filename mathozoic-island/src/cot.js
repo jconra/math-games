@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { makeShade } from './light.js?v=3';
+import { makeShade } from './light.js?v=4';
 import { BED } from '../../labs/wormhole/emergency.js?v=5';
 import { DANGER } from './rules_danger.js?v=8';
 

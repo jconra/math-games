@@ -10,15 +10,15 @@ import { setHold } from '../../pi-nebula/src/moves.js';
 import { things, inside } from '../../labs/dino/walk.js?v=6';
 import { headingOf } from '../../labs/dino/footprint.js?v=2';
 import { BUILDINGS } from './rules_things.js?v=8';
-import { CANOE as R } from './rules_canoe.js?v=2';
+import { CANOE as R } from './rules_canoe.js?v=3';
 import { runs } from './riverspot.js?v=1';
 import { sunOf } from './powersum.js?v=5';
 import { footOn } from './glow.js?v=6';
 import { gripOf } from './mategrip.js?v=2';
 import { WAKE } from './quality.js?v=18';
 import { makeDrops } from './drops.js?v=1';
-import { hull, lid, load, makeWake, paddle } from './canoelook.js?v=5';
-import * as C from './canoesum.js?v=3';
+import { hull, lid, load, makeWake, paddle } from './canoelook.js?v=6';
+import * as C from './canoesum.js?v=4';
 
 const { clamp, wrap, ease, mix, HULL, PADDLE } = C, NONE = { x: 0, y: 0, mag: 0 }, Q = Math.PI / 2, HANDS = [['L', 0], ['R', 1]];
 export async function make(G) {
