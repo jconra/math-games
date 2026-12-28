@@ -23,6 +23,11 @@ test('a sign wider than the room beside the map is drawn a little smaller there,
     assert.ok(k >= 0.72 && k <= 1); assert.ok(X - half > 7, `at ${y} cut off at the left: ${(X - half).toFixed(0)}`); if (y - 20 * k > top) assert.ok(X + half < W - wide + 1, `at ${y} under the map: ${(X + half).toFixed(0)}`); if (y < top - 140) assert.equal(k, 1); if (was != null) assert.ok(Math.abs(k - was) < 0.03, 'a jump at ' + y); was = k; } assert.ok(was < 0.97); EDGE.right = null; EDGE.tall = 0;
 });
 test('the game says where its map is, on both sides', () => { const m = readFileSync(new URL('../src/map.js', import.meta.url), 'utf8'); assert.match(m, /EDGE\.left = EDGE\.right = null; EDGE\[side === 'left' \? 'left' : 'right'\] = \[/); });
+test('four signs of one animal stay on a low screen, all moved up by the same; a lone one that hangs over the bottom edge too', o, async () => {
+  const { THREE } = await world({}), { keepIn, EDGE } = await ask('labs/holo-ui/holo.js'), W = 915, H = 412, cam = new THREE.PerspectiveCamera(66, W / H, 0.05, 500); cam.updateMatrixWorld(); const t = Math.tan(cam.fov * Math.PI / 360), d = 5, s = 2 * d * t / H * 1.05; EDGE.left = EDGE.right = EDGE.top = null; EDGE.tall = 0;
+  const hangs = (y, below, h = 40) => { const P = { w: 200, h, group: { position: new THREE.Vector3(0, (1 - y / H * 2) * d * t, -d) } }; keepIn(P, cam, s, below); return (1 - P.group.position.y / (d * t)) / 2 * H; };
+  assert.ok(Math.abs(hangs(120, 150) - 120) < 0.1, 'there is room: it stays'); const y = hangs(330, 150); assert.ok(y + (150 + 20) * 1.05 <= H, 'the fourth is cut off: ' + y); assert.ok(Math.abs(y - hangs(330, 150, 60)) < 0.1); const one = hangs(405, 0); assert.ok(one + 21 <= H && one > 370, String(one));
+});
 test('while the storage bar is up a name that would lie under it hangs below it, and comes down as softly as the bar comes', o, async () => {
   const { THREE } = await world({}), { keepIn, EDGE } = await ask('labs/holo-ui/holo.js'), W = 915, H = 412, cam = new THREE.PerspectiveCamera(66, W / H, 0.05, 500); cam.updateMatrixWorld(); const t = Math.tan(cam.fov * Math.PI / 360), d = 5, s = 2 * d * t / H;
   const hangs = (x, y) => { const P = { w: 200, h: 46, group: { position: new THREE.Vector3((x / W * 2 - 1) * d * t * W / H, (1 - y / H * 2) * d * t, -d) } }; keepIn(P, cam, s); return (1 - P.group.position.y / (d * t)) / 2 * H; };
