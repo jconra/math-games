@@ -24,7 +24,7 @@ export const HOME = {
   // (their own crack, when something comes from home: shorter, no light climbs here but what comes over)
   theirs: { climb: 1.8, most: 0.3, first: 0.2, gift: 2.6 },
   // THE WAY HOME, seconds: the light climbs higher and slower; the ball of light grows from the gap, over you (over), and out past where the lab was cut; it holds; it stays. most: as above; high: the conference room's ceiling, metres; slide: how long each of the slides at home stands
-  way: { climb: 6.5, most: 0.86, over: 1.05, grows: 4.2, holds: 1.2, high: 3.3, slide: 5.5,
+  way: { shine: { reach: 13, power: 26, colour: [0.72, 0.86, 1], skip: 1.2 } /* (the light of home on the room by the island's night: lamps.js) */, climb: 6.5, most: 0.86, over: 1.05, grows: 4.2, holds: 1.2, high: 3.3, slide: 5.5,
     // JUST THROUGH IT the view stands in the room for so long before it goes behind you again: where from ([x, up, z], x to the side you came in on), and what it looks at; keep: how far from the skin the view behind you stays, on your own side of it; waits: the longest the blue stays up till home is ready to be seen, seconds
     first: { secs: 3, at: [5.2, 2.1, -12.75], look: [0.5, 1.25, -16.2] }, keep: 0.25, waits: 6 },
   // how long a message of your own may be, and a name for the base
