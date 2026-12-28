@@ -10,13 +10,13 @@
 import * as THREE from 'three';
 import { add } from '../../labs/holo-ui/logic.js?v=9';
 import { ItemView } from '../../labs/holo-ui/items.js?v=6';
-import { inside, still, things } from '../../labs/dino/walk.js?v=5';
+import { inside, still, things } from '../../labs/dino/walk.js?v=6';
 import { RULES } from './rules.js?v=12';
 import { sideOf } from './reach.js?v=15';
-import { SPRINT } from './people.js?v=16';
+import { SPRINT } from './people.js?v=17';
 import { ask as askOf, lacksOf } from './fencesum.js?v=12';
 import { beside } from './pens.js?v=2';
-import { makeThrough } from './through.js?v=2';
+import { makeThrough } from './through.js?v=3';
 import { makeGates } from './gates.js?v=1';
 import { handy } from './plans.js?v=8';
 import { makeStores } from './stores.js?v=7';

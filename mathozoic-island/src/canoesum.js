@@ -3,7 +3,7 @@
 //   Its own frame: x to its left, y up from its keel, z ahead, metres; `h` the way it heads (a three.js rotation.y), so x is (cos h, -sin h) and z is (sin h, cos h).
 //   land: { over(x, z): the water's level or -1e9, ground(x, z), runs(x, z) -> { x, z, falls } | null, half }
 import { CANOE as R } from './rules_canoe.js?v=2';
-import { inside } from '../../labs/dino/walk.js?v=5';
+import { inside } from '../../labs/dino/walk.js?v=6';
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (u) => { u = clamp(u); return u * u * (3 - 2 * u); }, mix = (a, b, k) => a + (b - a) * k, K = R.long;
 // HIS CANOE, measured (its own lengths, times how long it is here): the rim at the middle, the benches' tops and where they are, the floor, and how the keel comes up to its ends
 export const HULL = { rim: [0.079 * K, 0.131 * K], wide: 0.1 * K, half: 0.48 * K, bench: [-0.0895 * K, 0.11 * K], seat: 0.111 * K, floor: 0.0375 * K };

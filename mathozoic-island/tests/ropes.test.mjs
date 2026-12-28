@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeStrand, makeLed, makeTether } from '../src/ropesum.js';
-import { inside } from '../../labs/dino/walk.js?v=5';
+import { inside } from '../../labs/dino/walk.js?v=6';
 
 const lens = (S) => { let l = 0, worst = 0; const seg = S.long / S.hand; for (let i = 0; i < S.hand; i++) { const d = Math.hypot(...[0, 1, 2].map((k) => S.p[i * 3 + 3 + k] - S.p[i * 3 + k])); l += d; worst = Math.max(worst, Math.abs(d - seg) / seg); } return [l, worst]; };
 test('a rope hangs in a curve between its two ends, as long as it is, and comes straight when it is pulled', () => {

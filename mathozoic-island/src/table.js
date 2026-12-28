@@ -18,7 +18,7 @@ import { shine } from '../../pi-nebula/src/player.js';
 import { SEATS } from '../../labs/wormhole/places.js?v=3';
 import { labLit } from '../../labs/wormhole/onpeople.js?v=7';
 import { CAST, EVERYONE, faceOf, recipeOf } from './cast.js?v=7';
-import { settle } from './people.js?v=16';
+import { settle } from './people.js?v=17';
 import { makeShade, ghost } from './light.js?v=3';
 import { DIALS } from './quality.js?v=18';
 import { SEEN, seenFrom } from './closeup.js?v=4';

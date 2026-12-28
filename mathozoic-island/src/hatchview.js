@@ -6,7 +6,7 @@
 //     you: the way from it to you (at its front the hole is toward you; at its side, halfway); round a trunk where one is there
 //   places(P, { at: [x, y, z], ground, tall, eyes })     -> [{ eye, to }, ...four]
 //   along(t, CUE)                                  -> [a, b, c], how far on from each to the next
-import { inside } from '../../labs/dino/walk.js?v=5';
+import { inside } from '../../labs/dino/walk.js?v=6';
 
 // how far to the side of straight ahead the eye goes for the last two, nearest to the best first; metres: the spot before you, the eye from there
 // (most: radians the first two are off the incubator's front at most)

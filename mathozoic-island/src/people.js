@@ -7,7 +7,7 @@ import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { makePlayer, shine, MOVE, STAND } from '../../pi-nebula/src/player.js';
 import { addMoves, setHold } from '../../pi-nebula/src/moves.js';
 import { handsAt, surfaceAhead } from '../../pi-nebula/src/atwork.js';
-import { offStep } from './follow.js?v=6';
+import { offStep } from './follow.js?v=7';
 import { makeTurn, gait } from './steps.js?v=3';
 import { CAST, EVERYONE, FACE, recipeOf } from './cast.js?v=7';
 import { RESTS, restHold, makeFingers } from './resting.js?v=1';

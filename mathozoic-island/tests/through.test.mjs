@@ -18,7 +18,7 @@ test('a pen between the two of you is gone round, not through', () => { const W 
 test('no fence in the way: they are led nowhere', () => { const W = world(PEN, [20, 30], [24, 34]); assert.equal(W.T.step(1), null); W.run(5); assert.equal(W.crossed, 0); });
 test('you go in and out while they come: they come to where you are', () => { const W = world(PEN, [60, 30], [50, 47]); W.run(3); W.me.to = [70, 34]; W.run(20); assert.ok(W.far() < 2, W.far()); W.me.to = [50, 47]; W.run(25); assert.ok(W.far() < 2, W.far()); assert.equal(W.now(), false); });
 // (as in the game: they are stopped by what stands there, the open leaf too, and it is all told to whoever looks for the way. `beasts`: { x, z, r, heading, half }, which can come and go)
-import { step as walk, still, inside, BODY } from '../../labs/dino/walk.js?v=5';
+import { step as walk, still, inside, BODY } from '../../labs/dino/walk.js?v=6';
 function solid(points, from, to, { open = null, beasts = [], built = [] } = {}) {
   const F = makeFencing({ L: { world: 4000 }, saved: null, clearing: LAB, near: () => ({ trunks: [], boulders: [], pieces: [], fallen: [], stumps: [] }), heightAt: () => 0, waterDepthAt: () => 0, post() {}, draw: async () => ({ recs: new Map(), stand() {}, fall() {}, swing() {}, setFine() {}, setFull() {} }) }), isle = { fence: F.api };
   const P = makePlans({ fence: F.api, lab: LAB }); for (const p of points) P.click(p); P.click(points[0]); const R = P.runs[0]; let at = { run: R, piece: R.pieces[0], dir: 1, from: 0 }; while (at) { P.build(at.run, at.piece.n); at = P.after(at); } const gate = R.pieces.find((p) => p.gate), mid = [(gate.a[0] + gate.b[0]) / 2, (gate.a[1] + gate.b[1]) / 2]; if (open) F.api.open(gate.id, open(mid)); P.look();

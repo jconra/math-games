@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { makeIsland, prepare, setScene, LANDING } from './island.js?v=28';
 import { chooseTier } from './quality.js?v=1';
-import { things, step, inside as into } from './walk.js?v=5';
+import { things, step, inside as into } from './walk.js?v=6';
 import { makeFenceLab } from './tryfence.js?v=8';          // (slice 3: a fence laid, built and walked round; its windows and its camera)
 import { makeLooseLab } from './tryloose.js?v=5';          // (slice 4: the window for what lies loose on the ground)
 import { makeTameLab } from './trytame.js?v=9';            // (slice 5: a plant eater fed until it trusts him: ?tame=1, or its window)

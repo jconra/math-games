@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url'; import { readFileSync } from 'node:fs';
 import { loadLand } from '../../labs/ecosystem-rt/island.js?v=34'; import { inClearing, LANDING } from '../../labs/dino/clearing.js?v=2'; import { plantJungle, drawnHeight } from '../../labs/dino/jungle.js?v=10'; import { hiders, lightFrom } from '../../labs/dino/firstsight.js?v=4'; import { PICKS } from '../src/place.js';
 import { wayOn, paceOf, makeGone, solidOf, closerBy, islandRests, TAKEN, WAY, frightFrom, happens, tooLate, makeTaken, whereStands, wayOff, along, makeSwing, SWING, limbs, hardAt } from '../src/taken.js?v=2';
-import { pastFaces } from '../src/stops.js'; import { inside, BODY } from '../../labs/dino/walk.js?v=5';
+import { pastFaces } from '../src/stops.js'; import { inside, BODY } from '../../labs/dino/walk.js?v=6';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../labs/ecosystem-rt/lands', import.meta.url))), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), DEG = Math.PI / 180;
 const places = PICKS.map((n) => { const C = { ...LANDING[n], r: 12.5 }, K = inClearing(L, C), h = C.heading; return { n, L: K, planted: plantJungle(K, { step: 1, more: 1 }), ground: drawnHeight(K, 1), door: { x: C.x + Math.sin(h) * 10, z: C.z + Math.cos(h) * 10, y: C.y, heading: h } }; });
 

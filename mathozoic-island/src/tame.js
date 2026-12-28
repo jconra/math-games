@@ -12,14 +12,14 @@ import { makeOver } from '../../labs/holo-ui/over.js?v=10';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { ask as sumOf, factsOf, FITS, LADDER } from '../../labs/dino/feedsum.js?v=2';
 import { standAt, wayRound, lengthOf } from './offer.js?v=1';
-import { roomFor } from './stops.js?v=14';
+import { roomFor } from './stops.js?v=15';
 import { pockets } from './pens.js?v=2';
-import { makeMount } from './mount.js?v=12';
+import { makeMount } from './mount.js?v=13';
 import { makeBeastPack } from './beastpack.js?v=9';
 import { makeAnimalsPage } from './tamepage.js?v=13';
 import { makeHunter } from './hunter.js?v=6';
 import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=2';
-import { TAME, HUNTER, moreMeals, handfulsLeft } from './rules_tame.js?v=7';
+import { TAME, HUNTER, moreMeals, handfulsLeft } from './rules_tame.js?v=8';
 export { handfulsLeft };
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => t * t * (3 - 2 * t), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, k) => a + (b - a) * k, NONE = { x: 0, y: 0, mag: 0 };

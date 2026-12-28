@@ -10,7 +10,7 @@ import { planFall, STATIONS } from '../fall.js?v=1';
 import { stepsUp, HIGHER, OVER, cutPlant, CUT } from '../cut.js?v=3';
 import { makeNotch } from '../notch.js?v=2';
 import { plantOf, furthest, outline, past, WOODY } from './bark.mjs';
-import { step, things, STUMP } from '../walk.js?v=5';
+import { step, things, STUMP } from '../walk.js?v=6';
 import { makeSight, inTheWay, SIGHTS } from '../sight.js?v=1';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url)));
 const A = plantJungle(L, { step: 1, more: 1 });

@@ -7,7 +7,7 @@
 //   H.leap(x, z, h)       set down elsewhere (you left it far behind, and nobody saw)
 // NOBODY IS WALKED THROUGH: it keeps `legs` from the middle of every person, steps out of the way of one who comes at it, and goes round trunks and all else that stands (inside, below).
 //   atLab(lab, p), doorSpot(lab, n)     A SMALL ONE DOES NOT COME INTO THE LAB (its rooms are small, and it soon is not): while you are in there it waits beside the door, the second on the other side; lab: { x, z, r, out: [x, z] }
-import { inside } from '../../labs/dino/walk.js?v=5';
+import { inside } from '../../labs/dino/walk.js?v=6';
 
 // beside, back: metres from you to its place; start: how far off that it may be before it sets out, for a while, now a little, now more, so that it comes in runs; near: there; legs: from a person's middle to its own side; far: as fast as it can
 export const HEEL = { beside: 0.62, back: 0.5, start: [0.5, 1.9], near: 0.16, legs: 0.42, far: 5, walk: 0.75, turn: 6.5, lies: [16, 30], roam: 1.0, dodge: 1.05, soft: 0.25 };

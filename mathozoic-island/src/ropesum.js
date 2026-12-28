@@ -4,7 +4,7 @@
 //      clear: { a: [x, y, z], b: [x, y, z], ra, rb }  a thing it lies against and never goes through: from a to b, so thick at each
 //   const W = makeLed({ x, z, h, long, half, r, walk, top, turn })          W.step(dt, { you: { x, z, speed }, shapes, gap }) -> { x, z, h, v }          where an animal on a rope goes: behind you on the way you went
 //   const K = makeTether({ x, z, h, ... , knot: { x, z, r }, reach })       K.step(dt, { shapes, can, foe }) -> { x, z, h, v, eats }                      one that is tied
-import { inside } from '../../labs/dino/walk.js?v=5';
+import { inside } from '../../labs/dino/walk.js?v=6';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 

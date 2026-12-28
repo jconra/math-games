@@ -21,7 +21,7 @@ import { STAND } from '../../pi-nebula/src/player.js';
 import { stepOf } from './step.js?v=1';
 import { RULES } from './rules.js?v=12';
 import { CHOSEN, LOOSE, next, wants, goesIn, back } from './parts.js?v=8';
-import { roomFor } from './stops.js?v=14';
+import { roomFor } from './stops.js?v=15';
 import { watchFrom } from './reach.js?v=15';
 import { makeSum } from './makesum.js?v=8';
 import { makePicking, figureOf } from './loose.js?v=10';

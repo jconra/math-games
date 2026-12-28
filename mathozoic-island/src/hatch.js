@@ -12,7 +12,7 @@ import { lieOf } from './eggtime.js?v=4';
 import { CUE, stageOf, rock } from './hatchcue.js?v=1';
 import { ghost } from './light.js?v=3';
 import { SHELLED } from './quality.js?v=18';
-import { pickSide, closeBy, places, along, VIEW } from './hatchview.js?v=2';
+import { pickSide, closeBy, places, along, VIEW } from './hatchview.js?v=3';
 import { INCUBATOR as R, BABY } from './rules_eggs.js?v=3';
 
 // (on a small card nothing is cut off at the shell, quality.js shellCut: it is so much smaller in there that its head does not stand out over the egg)

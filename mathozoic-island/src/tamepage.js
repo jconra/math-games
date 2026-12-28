@@ -12,7 +12,7 @@ import { fit } from '../../labs/holo-ui/inventory.js?v=18';
 import { hang, lowTabs, lowButton, SMALL, tabRow, overTab } from '../../labs/holo-ui/low.js?v=4';
 import { wireOf } from '../../labs/holo-ui/figure.js?v=8';
 import { Body } from '../../labs/dino/bodies.js?v=21';
-import { TAME } from './rules_tame.js?v=7';
+import { TAME } from './rules_tame.js?v=8';
 
 const TAB = ['tab:animals', 'Animals'], WIDE = [712, 432], TALL = [424, 640];
 // ITS OWN MODEL AS LINES: a body of the model stood in its resting clip, its skin worked out once, corners closer than a fortieth of its length drawn together so that the lines are few enough

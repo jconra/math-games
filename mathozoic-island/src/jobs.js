@@ -5,7 +5,7 @@
 //   J.step(dt, others) -> true        they were walked, or worked, this frame; false: not theirs now (still inside the lab with the door shut: they follow you as ever)
 //   J.stop()                          J.doing  the words over them          J.pack  what they carry: a store (labs/holo-ui/logic.js)          J.plain()
 import { bestTool, store, add, count, room } from '../../labs/holo-ui/logic.js?v=9';
-import { still as standing, inside, BODY } from '../../labs/dino/walk.js?v=5';
+import { still as standing, inside, BODY } from '../../labs/dino/walk.js?v=6';
 import { toWorld } from '../../labs/dino/footprint.js?v=2';
 import { RULES } from './rules.js?v=12';
 import { WORTH } from './rules_things.js?v=8';
