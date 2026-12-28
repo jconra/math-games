@@ -75,3 +75,4 @@ test('carried against it by the river, whichever way it lies, it can still be pa
 });
 
 test('a bank that runs aslant has places too: west of the lab at (154, -929) there is one on the near bank', () => { const at = (ways) => [...C.finds(land, 154, -929, R.looks, { ways, kept: new Map() })].filter(Boolean); const q = at(R.ways)[0]; assert.ok(q.far < at(4)[0].far, String(q.far)); assert.ok(q.turn % 1 !== 0 && C.moors(land, q).ok); assert.ok(Math.abs(q.turn * Math.PI / 2 - q.h) < 1e-9); });
+test('whoever is asked whether a place may be used is told which way it lies there', () => { let n = 0; for (const s of C.finds(land, 154, -929, R.looks, { ways: R.ways, kept: new Map(), may: (q) => { n++; assert.ok(Math.abs(q.turn * Math.PI / 2 - q.h) < 1e-9); return true; } })) void s; assert.ok(n > 0); });
