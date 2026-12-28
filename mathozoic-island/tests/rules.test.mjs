@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { makeWays, mayStand, paceIn, lineTo, OUT } from '../src/stops.js';
 import { openAt, shutAt, makeDoor, offer, DOOR } from '../src/door.js';
-import { partOf } from '../src/light.js';
+import { partOf, pastLens, LENS } from '../src/light.js';
 import { loudAt, airOf, throughDoor, SOUNDS, UNDERFOOT } from '../src/sounds.js';
 import { surfaceOf, makeFeet } from '../src/feet.js';
 import { landing, pick, PICKS } from '../src/place.js';
@@ -75,3 +75,4 @@ test('a new game lands at a place picked at random, the same one for the whole p
 test('a game saved before the places were picked at random opens where it was made: the first three keep their numbers and their places', () => {
   const was = [[791.015625, 9.765625, 25.33], [-560.546875, -279.296875, 4.7], [400.390625, 947.265625, 339.97]]; was.forEach((p, n) => { const L = landing(n); assert.deepEqual([L.x, L.z, L.y], p); }); assert.equal(landing(0).heading, 2.07);
 });
+test('whoever stands right before the lens is not drawn there, and comes back softly', () => { const p = { x: 0, y: 0, z: 0 }, at = (d, y = 1.6) => pastLens({ x: d, y, z: 0 }, p); assert.equal(at(LENS[0]), 0); assert.equal(at(LENS[1]), 1); assert.ok(at(0.65) > 0.3 && at(0.65) < 0.7); assert.equal(at(0, 3.5), 1, 'from above them'); assert.equal(at(0, 1), 0); });

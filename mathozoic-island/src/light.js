@@ -23,4 +23,7 @@ export function makeShade(c, lit = () => {}) {
 }
 // how much of someone is drawn, 0 to 1 (the view coming close behind you, or your own eyes): dissolved, never gone between two pictures. Not
 // drawn at all their shadow still is
+// how much of somebody is drawn who stands right before the lens (eye: the camera, p: their feet): nothing nearer than LENS[0] metres from the middle of them, all of them from LENS[1]. By the river your partner's jacket filled the picture
+export const LENS = [0.45, 0.85];
+export function pastLens(eye, p) { const up = Math.max(0, p.y - eye.y, eye.y - p.y - 1.8), d = Math.hypot(eye.x - p.x, eye.z - p.z, up); return Math.max(0, Math.min(1, (d - LENS[0]) / (LENS[1] - LENS[0]))); }
 export function ghost(c, body) { const gone = 1 - body; if (c.labLight) c.labLight.gone.value = gone; const on = gone >= 1; if (c.isGhost === on) return; c.isGhost = on; c.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) { m.colorWrite = !on; m.depthWrite = !on; } }); }

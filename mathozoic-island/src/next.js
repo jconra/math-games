@@ -10,7 +10,7 @@ import { HOME } from './rules_home.js?v=8';
 const NEEDS = HOME.power;
 export const URGENT = [
   { id: 'water', on: (f) => f.drink < 38, lines: [['we should find water', 'We should find water.'], ['lets get water', "Let's get water."]], go: 'water' },
-  { id: 'eat', on: (f) => f.food < 32 && f.berries > 0, lines: [['lets eat', "Let's eat."]], go: null },
+  { id: 'eat', on: (f) => f.food < 32 && f.berries > 2 /* (with one or two left: look for more) */, lines: [['lets eat', "Let's eat."]], go: null },
   { id: 'food', on: (f) => f.food < 32, lines: [['we should find food', 'We should find food.'], ['lets pick berries', "Let's pick berries."]], go: 'bush' },
   { id: 'home', on: (f) => f.dark && f.far > 60, lines: [['lets go back', "Let's go back."]], go: 'base' },
   { id: 'dusk', on: (f) => f.hour > 17.2 && f.hour < 19.6 && f.fence < 1 && f.axe, lines: [['its getting dark', "It's getting dark."], ['lets build a fence', "Let's build a small fence.", (f) => f.planned || f.wood >= 9]], go: 'fence' },

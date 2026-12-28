@@ -40,7 +40,7 @@ import { makeView, VIEW } from './view.js?v=6'; import { CAM } from '../../pi-ne
 import { makeSigns } from './signs.js?v=12'; import { UNIT, sized, spotAt } from '../../labs/holo-ui/unit.js?v=1';
 import { makeSounds, throughDoor } from './sounds.js?v=18';
 import { makeFeet, surfaceOf } from './feet.js?v=4';
-import { partOf, makeShade, ghost } from './light.js?v=3';
+import { partOf, makeShade, ghost, pastLens } from './light.js?v=3';
 import { makeCarry, nameOf } from './carry.js?v=20';
 import { RULES } from './rules.js?v=12';
 import { openSave, makeSaver } from './save.js?v=12';
@@ -356,7 +356,7 @@ function step(dt, ext = null) {
   // the door by hand
   if (leaf && lab.S.after) { leaf.speed = 1e3; leaf.hold = door.step(dt); }
   const stood = RISE.me ? RISE.me.seen(dt) : me.pos; turnToTalk(dt, stood, look, move); taken?.frames(dt, look, me.pos);
-  view.update(dt, { feet: stood, y: me.drawnY + (me.up || 0), heading: up('me') ? RISE.me.faces : me.heading, speed: gather.busy || up('me') ? 0 : me.speed, look, zoom, people: [partner.pos], limit: shutting > 0 ? insideOnly : null }); ghost(me.c, view.body);
+  view.update(dt, { feet: stood, y: me.drawnY + (me.up || 0), heading: up('me') ? RISE.me.faces : me.heading, speed: gather.busy || up('me') ? 0 : me.speed, look, zoom, people: [partner.pos], limit: shutting > 0 ? insideOnly : null }); ghost(me.c, view.body); if (opening.step === 'out') ghost(partner.c, pastLens(camera.position, partner.pos));
   // the lab's own things and the experiment (under the white it stands still until the island has been drawn a few times: hold)
   const was = lab.S.after, w = held ? 0 : dt; white = lab.update(w, { eye: camera.position, people: going ? [me.pos, partner.pos] : [me.pos] }); if (!was && lab.S.after) landed(); if (white > 0 && !lab.S.after && !DO.flashed) { DO.flashed = true; sounds.cut(); sounds.play('flash'); }
   $('flash').style.display = white ? 'block' : 'none'; $('flash').style.opacity = white;

@@ -11,7 +11,7 @@ export function makeShutIn({ G }) {
   return {
     get list() { return L; },
     step(dt) {
-      t += dt; if ((look -= dt) > 0) return; look = R.looks; const all = isle.minds?.list?.() || []; L = all.filter((m) => m.ph === 'shut' || m.ph === 'out'); const now = new Set(L.map((m) => m.id));
+      t += dt; if ((look -= dt) > 0) return; look = R.looks; const all = isle.minds?.list?.() || []; L = all.filter((m) => (m.ph === 'shut' || m.ph === 'out') && !isle.tame?.of?.(m.id)?.tame); /* (your own is at home there) */ const now = new Set(L.map((m) => m.id));
       for (const m of L) { if (!since.has(m.id)) since.set(m.id, t); last.set(m.id, m.ph); marks.add(m.id); carry.map?.mark?.('shut ' + m.id, { x: m.x, z: m.z, kind: 'tame' /* (the sign that is an animal; its name says the rest) */, name: (m.name || 'Animal') + ' shut in', quiet: true }); }
       for (const id of marks) if (!now.has(id)) { marks.delete(id); carry.map?.unmark?.('shut ' + id); }
       // (one that hunts, or runs from something, for a while is still inside, and has been spoken of: only one that was on its way out is spoken of again if it is shut in another time)

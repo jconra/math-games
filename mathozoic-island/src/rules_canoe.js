@@ -4,7 +4,7 @@ export const CANOE = {
   // his model is one long and 0.2 wide: this long two people sit a metre apart on his two benches, and the rim is where an arm goes over it
   long: 4.9, draft: 0.2,
   // WHERE IT CAN BE PUT, half on the land: from how far round the middle of the plan its places are marked, how far the water goes on before it, how high the land is that it lies on
-  looks: 90, ahead: 5.4, deep: 0.3, up: 0.75, most: 10, wide: 700,          // (wide: so many square metres of water it must be able to get to: no puddle)
+  looks: 90, ways: 16 /* (headings tried at each place: by quarter turns a bank that runs aslant had none, and the near one at the lab was passed over for the far one) */, ahead: 5.4, deep: 0.3, up: 0.75, most: 10, wide: 700,          // (wide: so many square metres of water it must be able to get to: no puddle)
   // HOW FAST: one of you paddling, and what the other one adds; hurry: Shift. (Walking is 1.6, wading about half of that)
   alone: 1.62, both: 1.2, hurry: 1.3, turn: 0.62, back: 0.7, glide: 0.5,
   // A STROKE: seconds; strokes on one side before the other; how far behind yours your partner's comes; the paddle taken over to the other side
