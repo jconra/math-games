@@ -28,8 +28,8 @@ export const PARENT = {
   hurt: 0.7, mends: 0.9,
   // at the nest: metres from its middle it stands and lies (from its own middle, and its half length more); seconds it stands, walks a few steps, lies
   about: 2.5, stand: [9, 26], lie: [70, 190], lies: 0.35, liesNight: 0.8, legs: 0.5,
-  // MEAT: hours are not asked. no farther off than this is it smelt; it lifts its nose so many seconds before it goes; the other one follows so much later, if there is any left; fuller than this it does not go
-  meat: { far: 150, near: 14, wonders: [6, 16], second: [25, 60], full: 0.97, stays: 90 },
+  // MEAT: hours are not asked. no farther off than this is it smelt; it lifts its nose so many seconds before it goes; the other one follows so much later, if there is any left; fuller than this it does not go; it eats so many seconds at most, and stands about there so many more before it goes home
+  meat: { far: 150, near: 14, wonders: [6, 16], second: [12, 35], full: 0.97, stays: 90, rests: [80, 130] },
   // two are set down only where nobody can see it: so far from everybody; one that died has another in its place after so many days; no older than this share of its life
   unseen: 230, again2: 1, prime: 0.55,
 };
