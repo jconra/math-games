@@ -12,13 +12,13 @@ import { HOME } from './rules_home.js?v=9';
 import { READY, ANSWER, ALSO, JOBS, GIFTS, LAST, STAYING, NAMES } from './letters.js?v=2';
 import * as SUM from './homesum.js?v=10';
 import { tidy, stepOf, cleanWords, contentOf, sentTo, drawnAgain, lets, waysIn } from './homeplain.js?v=10';
-import { makeDesk } from './homepage.js?v=9';
+import { makeDesk } from './homepage.js?v=10';
 import { lowOf } from '../../labs/holo-ui/low.js?v=4';
 import { UNIT } from '../../labs/holo-ui/unit.js?v=1';
 import { tick, makeWave, makeTear, makeWords } from './homelight.js?v=9';
-import { makeFace } from './face.js?v=12';
+import { makeFace } from './face.js?v=13';
 import { makeJobs } from './homejobs.js?v=11';
-import { makeRoom } from './homeroom.js?v=14';
+import { makeRoom } from './homeroom.js?v=15';
 import { has } from '../../labs/holo-ui/type.js?v=3';
 import { SCREEN } from '../../labs/wormhole/onpeople.js?v=7';
 

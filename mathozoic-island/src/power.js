@@ -12,10 +12,10 @@
 import * as THREE from 'three';
 import { BUILDINGS, LAB } from './rules_things.js?v=8';
 import { POWER } from './rules_power.js?v=1';
-import { POWERED } from './quality.js?v=18';
+import { POWERED } from './quality.js?v=19';
 import { makeBudget, shortOf } from './powersum.js?v=5';
 import { makeBoard } from './powerboard.js?v=10';
-import { makeCrank } from './crank.js?v=10';
+import { makeCrank } from './crank.js?v=11';
 import { makeWheels } from './wheels.js?v=10';
 import { makePanels } from './panels.js?v=10';
 import { makeSpill } from './spill.js?v=5';

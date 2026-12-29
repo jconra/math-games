@@ -3,13 +3,13 @@
 // stops one stops the other; the scientists sit where they are. The small moves (the head turning, the hands of someone talking, the
 // weight over from leg to leg) are the station people's (src/moves.js), each person at a pace and from a moment of their own.
 import * as THREE from 'three';
-import { makeCrew } from '../../pi-nebula/kit/crew.js';
+import { makeCrew, HAIR_MEANS } from '../../pi-nebula/kit/crew.js';
 import { makePlayer, shine, MOVE, STAND } from '../../pi-nebula/src/player.js';
 import { addMoves, setHold } from '../../pi-nebula/src/moves.js';
 import { handsAt, surfaceAhead } from '../../pi-nebula/src/atwork.js';
 import { offStep } from './follow.js?v=7';
 import { makeTurn, gait } from './steps.js?v=3';
-import { CAST, EVERYONE, FACE, recipeOf } from './cast.js?v=7';
+import { CAST, EVERYONE, FACE, recipeOf } from './cast.js?v=8';
 import { RESTS, restHold, makeFingers } from './resting.js?v=1';
 
 // (who they all are, by the chairs they sit on: cast.js)
@@ -78,13 +78,17 @@ export const settle = (c, id, nr, { seats, floor, at, heading }, was = null) => 
 // the fastest anyone here runs, m/s: your partner, coming up from behind
 export const SPRINT = 5.9;
 // THE TWO OF YOU BEGUN EARLY, where it is known who they are (a saved game): their files asked for and their movements made to measure while the rooms are being built; makePeople then finds them done
+// (what this game asks of the crew kit, as table.js does at the slides: hair as light as its colour says, brows and beard in the hair's colour)
+const asks = (lib) => { lib.hairMeans = HAIR_MEANS; lib.faceHair = true; };
 export function peopleAhead(lib, two) {
+  asks(lib);
   for (const q of [two.me, two.partner]) { const r = recipeOf(q.id, q), hand = r.hand !== undefined ? r.hand : lib.handFor(r.suit), wait = (p) => p?.catch?.(() => {}); for (const [k, id] of Object.entries({ suit: r.suit, head: r.head, hair: r.hair, hand })) if (id && lib.fileOf(k, id)) wait(lib.part(k, id)); wait(lib.clipsFor(r.suit, hand)); }
 }
 // who: the two of you, { me, partner } (cast.js tidyTwo), or a call that gives a promise of it, while a new game's player still chooses. others: are the rest at the
 // table; at, heading: a place and a way in the plan, in the world. table: those a new game's slides have made already (table.js): nobody is made twice
 // (turn: a call that gives a promise, the next frame: one person at a time then, and a turn between; left out: all at once)
 export async function makePeople({ lib, scene, walls, places, who, others = true, turn = null, table = null, at, heading }) {
+  asks(lib);
   const two = typeof who === 'function' ? await who() : who, floor = places.way[0].y, seated = [], place = { seats: places.seats, floor, at, heading }, rest = others ? EVERYONE.filter((id) => id !== two.me.id && id !== two.partner.id) : [];
   // (someone at the table made already gets up as they are: the same body, the same small moves, player.js `made`)
   const walker = async (q) => { const S = table?.take(q.id), P = await makePlayer({ lib, recipe: recipeOf(q.id, q), walls, scene, made: S ? { c: S.c, moves: S.moves } : null }); P.id = q.id; P.name = q.name; P.sitter = S || null; if (S) { P.pos.copy(S.at).setY(floor); P.drawnY = floor; P.heading = S.heading; } dress(P.c); return P; };

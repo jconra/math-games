@@ -14,7 +14,7 @@ import { makeKnock } from './knock.js?v=8';
 import { makeCot, loadDanger } from './cot.js?v=9';
 import { makeLeft } from './leftpack.js?v=10';
 import { makeBigOne } from './bigone.js?v=8';
-import { PACK } from './quality.js?v=18';
+import { PACK } from './quality.js?v=19';
 import { makeClawed } from './clawed.js?v=6';
 import { makeHunted } from './hunted.js?v=9';
 import { makeHurtPose } from './hurtpose.js?v=9';
@@ -71,10 +71,12 @@ export async function make(G) {
   const letGo = () => { letGoOf(G.of, G.base?.build); if (carry.open) carry.own.show?.(false); gather.letGo?.(); };
   // (your partner, down: says so as soon as nothing else is being said, and again now and then while you are not beside them)
   let cry = 0, cried = 0; const cries = (dt) => { if (!mate.down || K.busy || (cry -= dt) > 0) return; if (cried && Math.hypot(partner.pos.x - me.pos.x, partner.pos.z - me.pos.z) < 3) { cry = 2; return; } cry = sounds.say(cried % 3 === 2 ? 'can you help me' : 'im hurt', { at: head }) ? (cried++, C.mate.calls) : 0.4; };
+  // (what the dinosaur armour takes off it, yours or your partner's: armour.js)
+  const onBone = (n, who, why) => { if (why !== 'animal' && why !== 'struck') return n; const k = G.of.armour?.takes(who) ?? 1; if (k < 1) sounds.play('blow on bone', { at: P(who).pos }); return n * k; };
   function hurt(n, { from = null, push = 1, who = 0, why = '' } = {}) {
     if (scare() === 'friendly' && why === 'animal') return false; const F = from || { x: P(who).pos.x + Math.sin(P(who).heading), z: P(who).pos.z + Math.cos(P(who).heading) };
-    if (who === 1) { if (mate.down) return false; mate.health = Math.max(0, mate.health - n * C.mate.harm); if (mate.health <= 0) { mate.down = true; mate.at = t; cry = cried = 0; } if (!mate.down) sounds.say('ow', { at: head }); else cries(0); tell({ what: 'hit', n, who, down: mate.down }); G.saved(); return true; }
-    if (K.busy || safeFor > 0) return false; if (why === 'animal' || why === 'struck') { const k = G.of.armour?.takes(who) ?? 1; if (k < 1) sounds.play('blow on bone', { at: me.pos }); n *= k; } /* (what the dinosaur armour takes off it: armour.js) */ letGo();          // (first of all: what is given back then is in the pack with the rest)
+    if (who === 1) { if (mate.down) return false; n = onBone(n, who, why); mate.health = Math.max(0, mate.health - n * C.mate.harm); if (mate.health <= 0) { mate.down = true; mate.at = t; cry = cried = 0; } if (!mate.down) sounds.say('ow', { at: head }); else cries(0); tell({ what: 'hit', n, who, down: mate.down }); G.saved(); return true; }
+    if (K.busy || safeFor > 0) return false; n = onBone(n, who, why); letGo();          // (first of all: what is given back then is in the pack with the rest)
     vital.health = Math.max(0, vital.health - n); safeFor = C.hit.safe; dirty(); const down = vital.health <= 0; sounds.play('knocked down', { at: me.pos, k: down ? 1 : 0.5 });
     // (what it comes to is written down this moment, and shown as the eyes close: a page shut meanwhile has lost nothing and won nothing)
     if (down) { fell = true; const at = safe(me.pos) || inside(me.pos) ? doorstep() : { x: me.pos.x, z: me.pos.z, turn: me.heading + 2.4 }; packed = left.leave(at, at.turn, { later: true }); vital.health = C.down.wake; vital.food = Math.max(vital.food, C.down.food); vital.drink = Math.max(vital.drink, C.down.food); if (mate.down || mate.health < C.mate.helped) { mate.down = false; mate.health = C.mate.helped; } } K.push(F, push, down); tell({ what: 'hit', n, who, fell: down }); if (!down && restless < t) { restless = t + 6; sounds.say('look out', { at: head }); } G.saved(); return true;

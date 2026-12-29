@@ -14,7 +14,7 @@ import { makeStrand, makeLed, makeTether } from './ropesum.js?v=2';
 import { makeTube, ropeStuff, loopOf } from './rope.js?v=2';
 import { ROPES } from './rules_ropes.js?v=1';
 import { calm } from './free.js?v=2';
-import { ROPED } from './quality.js?v=18';
+import { ROPED } from './quality.js?v=19';
 
 const R = ROPES.lead, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, NONE = { x: 0, y: 0, mag: 0 }, V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 

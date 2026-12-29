@@ -10,12 +10,12 @@ import { drawFrame, drawTab, drawButton, outline, INK, glow } from '../../labs/h
 import { write, widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
 import { fit } from '../../labs/holo-ui/inventory.js?v=18';
 import { hang, lowTabs } from '../../labs/holo-ui/low.js?v=4';
-import { MEMORY, K } from './quality.js?v=18';
+import { MEMORY, K } from './quality.js?v=19';
 import { SLIDES } from './slides.js?v=5';
 import { drawSign } from './risksigns.js?v=1';
-import { LOUD, TURN } from './settings.js?v=1';
+import { LOUD, MUSIC, TURN } from './settings.js?v=2';
 import { makeToolbar } from './toolbar.js?v=6';
-import { places, shares, lay } from './setplaces.js?v=3';
+import { places, shares, lay } from './setplaces.js?v=4';
 
 export const PICTURES = [[null, 'By itself'], ['potato', 'Fast'], ['normal', 'Normal'], ['gaming', 'Best']], RISKS = SLIDES.find((s) => s.sets === 'scare').choices;
 export async function make(G) {
@@ -49,6 +49,7 @@ export async function make(G) {
     if (tab === 'tell') { tell().paint(g, P, { tall, touch: A.touch, button, low }); return; }
     if (tab === 'keys') { theKeys(g, Q.keys, A.touch ? 1 : 2); return; }
     label(g, 'Sound', Q.sound); steps(g, 'sound', LOUD.length, own.sound, Q.sound, 'Off', (i) => did(() => own.set('sound', i), 'beam lands'));
+    label(g, 'Music', Q.music); steps(g, 'music', MUSIC.length, own.music, Q.music, 'Off', (i) => did(() => own.set('music', i)));
     label(g, 'Picture', Q.picture); { const q = Q.picture, now = picks(), B = shares(long(PICTURES.map((p) => p[1]), 12), q.w, 6, 60); PICTURES.forEach(([t, word], i) => button(g, 'pic' + i, word, q.x + B[i][0], q.y, B[i][1], q.h, t === now, did(() => picture(t)))); }
     label(g, 'Looking round, slow to quick', Q.look); steps(g, 'turn', TURN.length, own.turn, Q.look, null, (i) => did(() => own.set('turn', i))); if (low) wrap('Looking up and down', 11, Q.up.w).forEach((t, i, L) => write(g, t, Q.up.x, Q.up.y + Q.up.h / 2 + 5 + (i - (L.length - 1) / 2) * 17, 11, { colour: INK.soft })); button(g, 'over', own.over ? 'Up is down' : 'Up is up', Q.over.x, Q.over.y, Q.over.w, Q.over.h, own.over, did(() => own.set('over', !own.over)));
     label(g, 'The tools', Q.bar); { const q = Q.bar, bw = (q.w - 6) / 2; button(g, 'bar0', 'Only in the pack', q.x, q.y, bw, q.h, !own.bar, did(() => own.set('bar', false))); button(g, 'bar1', 'Always there', q.x + bw + 6, q.y, bw, q.h, own.bar, did(() => own.set('bar', true))); }
@@ -78,7 +79,7 @@ export async function make(G) {
     // (M with the page up: the map in its place, not over it)
     keys() { if (open) { if (input.tap('Escape') | input.tap('KeyI') | input.tap('Tab')) show(false); else if (input.tap('KeyM')) { show(false); input.press('KeyM'); } return; } if (others()) { still = 0; return; } if (input.tap('Escape') && still > 0.25) show(true); },
     step(dt) {
-      still += dt; T.step(dt, !open && !others()); if (!root.visible) return; if (open && !G.may()) show(false); if (!P.group.visible && !open) { root.visible = false; cone.set(W3, P); return; } layout(); const now = [G.scare(), own.sound, own.turn, own.over, own.bar, picks(), A.touch, G.keys.lines(A.touch)].join(); if (now !== was) { was = now; P.dirty = true; }
+      still += dt; T.step(dt, !open && !others()); if (!root.visible) return; if (open && !G.may()) show(false); if (!P.group.visible && !open) { root.visible = false; cone.set(W3, P); return; } layout(); const now = [G.scare(), own.sound, own.music, own.turn, own.over, own.bar, picks(), A.touch, G.keys.lines(A.touch)].join(); if (now !== was) { was = now; P.dirty = true; }
       const D = 1.15, s1 = fit(camera, D, tall ? P.w + 20 : 250 + 372 + 262 + 40, tall ? P.h + 40 : 480, ...(tall ? [0.93, 0.8] : [0.8, 0.74])); camera.getWorldDirection(F3); W3.copy(camera.position).addScaledVector(F3, D); W3.y += 0.006 * Math.sin(A.t * 1.3) - (tall ? 0 : 0.012); let s = s1; if (low) { W3.y += 0.012 - 0.003 * Math.sin(A.t * 1.3); s = hang(W3, camera, D, low, A.H); } const k = fresh ? 1 : 1 - Math.exp(-dt * 13); root.position.lerp(W3, k); root.quaternion.slerp(camera.quaternion, k); root.scale.setScalar(s); P.group.scale.setScalar(1); fresh = false;
       const h = open && last && !last.buttons ? find(...spotOf(last, G.canvas)) : null; P.setHot(h && h.r ? h.r.id : null); if (open) G.canvas.style.cursor = h && h.r ? 'pointer' : ''; P.update(dt); root.updateMatrixWorld(true); cone.set(A.wristAt(at3), P, 0.012);
     },

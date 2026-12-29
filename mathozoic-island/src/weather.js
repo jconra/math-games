@@ -5,7 +5,7 @@
 //   wet              how wet things are out there, 0 to 1 (a fire in the rain)
 //   lamp(name, { x, y, z, reach, colour })   a light the rain is seen falling in (a floodlight, a fire); null: out
 //   onBolt(fn)       each bolt: { x, z, km, secs, near } (what hunts you may be seen by its light)
-import { weatherAt, wetAt, HUSH, thunderK, GROWS, FALLBACK } from './rules_weather.js?v=2';
+import { weatherAt, wetAt, HUSH, thunderK, GROWS, FALLBACK } from './rules_weather.js?v=3';
 import { LIGHT } from '../../labs/wormhole/emergency.js?v=5';
 
 export async function make(G) {

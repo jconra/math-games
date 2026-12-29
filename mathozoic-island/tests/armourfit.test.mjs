@@ -3,13 +3,35 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 const skip = there ? false : 'three.js not found (set THREE_DIR): NOT checked';
 let made = null; const body = async () => { if (made) return made; const W = await world({ inv: [] }), T = await import('three'), F = await ask('mathozoic-island/src/armourfit.js'), A = await F.loadArmour(), c = W.me.c, D = F.dressing(c, A); return (made = { T, F, A, c, D }); };
 const pose = ({ c, D }, name, secs) => { c.play(name, { fade: 0 }); c.person.cur.time = 0; for (let i = 0; i < secs * 30; i++) { c.update(1 / 30); c.root.updateMatrixWorld(true); D.step(1 / 30); } c.root.updateMatrixWorld(true); };
-// (where the skin of the nape is, in the helmet's own measure: how far back it goes, between a hand's breadth over the collar and the ear)
-const nape = ({ T, c, D }) => { const m = D.group('helmet')[0], inv = m.matrixWorld.clone().invert(), o = c.meshes.head, v = new T.Vector3(); let back = 9; for (let i = 0; i < o.geometry.attributes.position.count; i++) { o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld).applyMatrix4(inv); if (v.y > 0.15 && v.y < 0.24 && Math.abs(v.x) < 0.15) back = Math.min(back, v.z); } return back; };
-
-test('under the helmet no hair is drawn, and the neck keeps inside the leather at the nape; taken off, both are as they were', { skip }, async () => {
+// (each head there is, on the body it is for, as the helmet has it: `room`, metres between his bone or leather and the skin at each point it lies over; `teeth`, how far over the eyes his front teeth end)
+const HEADS = { fieldResearcherMan: ['t1', 't2', 't6', 't8', 't10'], fieldResearcherWoman: ['t3', 't5', 't7', 't11', 'captain'] };
+async function* heads() {
+  const { T, F, A } = await body(), K = await ask('pi-nebula/kit/crew.js'), lib = await K.loadCrew(), v = new T.Vector3(), e = new T.Vector3();
+  for (const [suit, L] of Object.entries(HEADS)) for (const head of L) {
+    const c = await K.makeCrew(lib, { suit, head, hair: 'crop' }, {}), D = F.dressing(c, A), m = c.meshes.head, plain = m.geometry; c.play('Stand_Listen', { fade: 0 }); c.update(0); D.wear(['helmet']); c.root.updateMatrixWorld(true);
+    const h = D.group('helmet')[0], inv = h.matrixWorld.clone().invert(), s = h.getWorldScale(new T.Vector3()).x, eyes = [].concat(c.meshes.eyes)[0], n = eyes.geometry.attributes.position.count; let y = 0; for (let i = 0; i < n; i++) y += eyes.getVertexPosition(i, e).applyMatrix4(eyes.matrixWorld).applyMatrix4(inv).y / n;
+    const room = (g) => { m.geometry = g; const out = []; for (let i = 0; i < g.attributes.position.count; i++) { m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld).applyMatrix4(inv); const r = F.roomAt(A.inside.helmet, v.x, v.y, v.z); if (r && r[1] > 0.95) out.push({ gap: (r[0] - r[2]) * s, up: (v.y - y) * s, side: Math.abs(Math.atan2(v.x, v.z)), cheek: v.z > 0.1 }); } return out; };
+    yield { head, room, worn: m.geometry, plain, teeth: (0.463 - y) * s };
+  }
+}
+test('under the helmet no hair is drawn; taken off, it is, and the head is as it was', { skip }, async () => {
   const B = await body(), { c, D } = B, hairs = [].concat(c.meshes.hair), before = c.meshes.head.geometry; assert.ok(hairs.length && hairs.every((h) => h.visible)); pose(B, 'Stand_Listen', 0.2);
-  D.wear(['helmet']); c.root.updateMatrixWorld(true); assert.ok(hairs.every((h) => !h.visible)); assert.notEqual(c.meshes.head.geometry, before); assert.ok(nape(B) > -0.262, 'the skin is as far back as ' + nape(B)); const g = c.meshes.head.geometry; c.meshes.head.geometry = before; assert.ok(nape(B) < -0.262, 'nothing was in the way: ' + nape(B)); c.meshes.head.geometry = g;
-  D.wear([]); assert.ok(hairs.every((h) => h.visible)); assert.equal(c.meshes.head.geometry, before);
+  D.wear(['helmet']); assert.ok(hairs.every((h) => !h.visible)); assert.notEqual(c.meshes.head.geometry, before); D.wear([]); assert.ok(hairs.every((h) => h.visible)); assert.equal(c.meshes.head.geometry, before);
+});
+// (2026-12-28, the game's maker: "it looks like it might be too big". It was: three to four centimetres stood free at each temple)
+test('the helmet is made for the head in it: on every one it lies close at the temples, his front teeth end just over the eyes, and no skin or ear comes through it', { skip }, async () => {
+  let n = 0; for await (const { head, room, worn, plain, teeth } of heads()) {
+    n++; assert.ok(teeth > 0 && teeth < 0.012, `${head}: the teeth end ${(teeth * 100).toFixed(1)} cm over the eyes`);
+    const T = room(plain).filter((q) => q.up > 0 && q.up < 0.07 && q.side > 0.7 && q.side < 2.2).map((q) => q.gap).sort((a, b) => a - b), mid = T[T.length >> 1]; assert.ok(T.length > 40 && mid > 0.002 && mid < 0.024, `${head}: ${(mid * 100).toFixed(1)} cm free at the temples (${T.length})`);
+    // (at the cheeks the skin lies in the padding of the flaps, which are nearly two centimetres thick)
+    const out = room(worn).filter((q) => q.gap < (q.cheek ? -0.018 : 0)); assert.equal(out.length, 0, `${head}: ${out.length} points through it, the worst by ${(Math.min(...out.map((q) => q.gap)) * 1000).toFixed(1)} mm`);
+  } assert.equal(n, 10);
+});
+test('at the nape the shirt\'s collar lies in under the helmet\'s leather, not over it', { skip }, async () => {
+  const { T, F, A } = await body(), K = await ask('pi-nebula/kit/crew.js'), lib = await K.loadCrew(), v = new T.Vector3(); let was = 0; for (const [suit, head] of [['fieldResearcherMan', 't2'], ['fieldResearcherWoman', 't3'], ['researcherWoman', 't7']]) {
+    const c = await K.makeCrew(lib, { suit, head, hair: 'crop' }, {}), D = F.dressing(c, A), o = [].concat(c.meshes.suit)[0], plain = o.geometry; c.play('Stand_Listen', { fade: 0 }); c.update(0); D.wear(['helmet']); c.root.updateMatrixWorld(true); const inv = D.group('helmet')[0].matrixWorld.clone().invert();
+    const over = (g) => { o.geometry = g; let n = 0; for (let i = 0; i < g.attributes.position.count; i++) { o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld).applyMatrix4(inv); const r = F.roomAt(A.inside.helmet, v.x, v.y, v.z); if (r && r[1] > 0.95 && Math.abs(v.x) < 0.16 && v.z < -0.1 && r[2] > r[0] + 0.03) n++; } return n; }; const g = o.geometry; was += over(plain); assert.equal(over(g), 0, suit + ': the collar is over the leather');
+  } assert.ok(was > 10, 'nothing was in the way: ' + was);
 });
 test('the kilt: walking, its plates hang; sitting, those before and beside a thigh lie along it, off it, and not one stands up', { skip }, async () => {
   const B = await body(), { T, c, D } = B, d = new T.Vector3(), t = new T.Vector3(), q = new T.Quaternion(); D.wear(['helmet', 'chest', 'bracers', 'kilt']); const downOf = (p) => d.set(0, -1, 0).applyQuaternion(p.b.getWorldQuaternion(q));

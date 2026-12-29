@@ -5,7 +5,7 @@
 //       lab: where the lab will stand; env: what its rooms mirror (oneroom.js R.env); looks(id): how they are to be (pick.js look); first(): who is made next, if not yet;
 //       turn(): a promise, the next frame. It resolves at once; T.all: a promise, everyone is there
 //   T.here(id), T.head(id) -> [x, y, z] in the plan          T.posts(...without) -> everyone and every chair as closeup.js wants them
-//   T.wear(id)      looks(id) has changed: their skin at once, another head or other hair on a new body, which takes the old one's place in one picture when it is ready
+//   T.wear(id)      looks(id) has changed: their skin and the colour of their hair at once, another head or other hair on a new body, which takes the old one's place in one picture when it is ready
 //   T.step(dt, { eye, at, hide, turn })     eye: the camera (the world's); at(id): the point they look at; hide(id): not to be drawn (it is their own eyes that see); turn(id): how far round on their seat
 //   T.hit(o, d) -> id            who a line of the plan meets first
 //   T.lent(scene)   the bodies drawn in that scene for one picture, then put back
@@ -17,10 +17,10 @@ import { loadCrew, makeCrew, HAIR_MEANS } from '../../pi-nebula/kit/crew.js';
 import { shine } from '../../pi-nebula/src/player.js';
 import { SEATS } from '../../labs/wormhole/places.js?v=3';
 import { labLit } from '../../labs/wormhole/onpeople.js?v=7';
-import { CAST, EVERYONE, faceOf, recipeOf } from './cast.js?v=7';
-import { settle } from './people.js?v=17';
+import { CAST, EVERYONE, faceOf, recipeOf } from './cast.js?v=8';
+import { settle } from './people.js?v=18';
 import { makeShade, ghost } from './light.js?v=4';
-import { DIALS } from './quality.js?v=18';
+import { DIALS } from './quality.js?v=19';
 import { SEEN, seenFrom } from './closeup.js?v=4';
 // seconds: come: someone new to the table is seen coming. (How near the eye may be to someone who is drawn: closeup.js SEEN)
 export const COMES = { come: 0.7 };
@@ -39,14 +39,14 @@ export function makeTable({ renderer, scene, camera, lab, env, looks: asked, fir
   const sent = new WeakSet();
   async function dress(E) {
     if (E.busy || given) return; E.busy = true;
-    try { while (!given && !same(E.worn, looks(E.id))) { const L = { ...looks(E.id) }, S = await body(E.id, L, E.S); if (given) { S.c.root.removeFromParent(); S.c.dispose(); break; } if (E.old) drop(E); E.old = E.S; E.S = S; E.worn = L; if (L.tone !== looks(E.id).tone) skin(E); } } finally { E.busy = false; }
+    try { while (!given && !same(E.worn, looks(E.id))) { const L = { ...looks(E.id) }, S = await body(E.id, L, E.S); if (given) { S.c.root.removeFromParent(); S.c.dispose(); break; } if (E.old) drop(E); E.old = E.S; E.S = S; E.worn = L; if (dyed(L, looks(E.id))) skin(E); } } finally { E.busy = false; }
   }
-  const drop = (E) => { E.old.c.root.removeFromParent(); E.old.c.dispose(); E.old = null; }, skin = (E) => { const L = looks(E.id); E.worn.tone = L.tone; E.S.c.setColours({ skin: recipeOf(E.id, L).colours.skin }); };
+  const drop = (E) => { E.old.c.root.removeFromParent(); E.old.c.dispose(); E.old = null; }, skin = (E) => { const L = looks(E.id), { skin, hair, brows } = recipeOf(E.id, L).colours; E.worn.tone = L.tone; E.worn.tint = L.tint; E.S.c.setColours({ skin, hair, brows }); }, dyed = (a, b) => a.tone !== b.tone || a.tint !== b.tint;
   const T = {
-    group, get lib() { return lib; }, lamps: 1, crew: loadCrew().then((l) => { l.hairMeans = HAIR_MEANS; return (lib = l); }), here: (id) => all.has(id), get given() { return given; },
+    group, get lib() { return lib; }, lamps: 1, crew: loadCrew().then((l) => { l.hairMeans = HAIR_MEANS; l.faceHair = true; return (lib = l); }), here: (id) => all.has(id), get given() { return given; },
     head(id) { const E = all.get(id); return E ? v.copy(E.S.head).applyMatrix4(inv).toArray() : null; },
     look: (id) => all.get(id)?.worn, busy: (id) => { const E = all.get(id); return !!E && (E.busy || !!E.old); },
-    wear(id) { const E = all.get(id); if (!E || given) return; const L = looks(id); if (L.tone !== E.worn.tone && same(L, E.worn)) skin(E); dress(E); },
+    wear(id) { const E = all.get(id); if (!E || given) return; const L = looks(id); if (dyed(L, E.worn) && same(L, E.worn)) skin(E); dress(E); },
     step(dt, { eye, at: looksAt, hide = () => false, turn: turns = () => 0 }) {
       if (gone) return; for (const E of all.values()) {
         E.shown = Math.min(1, E.shown + dt / COMES.come); E.hid = Math.max(0, Math.min(1, E.hid + (hide(E.id) ? dt : -dt) / 0.3));
