@@ -5,7 +5,7 @@
 //   isle.fish.sheet(x, z)     how high the water is DRAWN there (land.js waterArrays): by a bank its sheet runs on a little lower, by a fall much lower, than the water's own level is; the sea's height where none is seen
 //                             (water.js draws a river only as far as its depth runs out, waterland.js freshAttributes. On Potato the ground by a stream is drawn lower than it is, and only that shore is to be trusted)
 // POUND: what one fish weighs, kilograms. Places are the land's own metres
-import { KEEP } from '../ecosystem-rt/fishing.js?v=1';
+import { KEEP } from '../ecosystem-rt/fishing.js?v=2';
 const SQUARE = 20, EVERY = 4, STALE = 45;          // (the run's own squares, metres; seconds between two askings after the same water; and after so many a save asks again)
 export const FISH_KG = 2.5 * 0.4536, FULL = 0.68;          // (a square is left out of the save once it is as full as a square is that nobody fishes in)
 export function makeFishing({ L, post, now = () => performance.now() / 1000 }) {

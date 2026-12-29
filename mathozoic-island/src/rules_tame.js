@@ -1,6 +1,6 @@
 // YOUR ANIMALS, IN THE GAME: every number of tame.js and what goes with it (tamepage.js, mount.js, pack.js), plain data. What the animal itself does about people is the simulation's
 // (labs/ecosystem-rt/tamerules.js). All of it is a STAND-IN till the game's maker says, but for what is marked as his.
-import { RULES } from './rules.js?v=12';
+import { RULES } from './rules.js?v=13';
 
 export const TAME = {
   // how long it takes till one trusts you: by its size, a small one 3 handfuls, a Triceratops 8

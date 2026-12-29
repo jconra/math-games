@@ -8,16 +8,16 @@ import { bestTool, store, add, count, room } from '../../labs/holo-ui/logic.js?v
 import { still as standing, inside, BODY } from '../../labs/dino/walk.js?v=6';
 import { toWorld } from '../../labs/dino/footprint.js?v=2';
 import { RULES } from './rules.js?v=13';
-import { WORTH } from './rules_things.js?v=8';
+import { WORTH } from './rules_things.js?v=9';
 import { calm } from './free.js?v=2';
-import { takeOut, wants } from './stores.js?v=7';
-import { tooThick, swingsBy, swingsWith, berriesOf } from './reach.js?v=16';
+import { takeOut, wants } from './stores.js?v=8';
+import { tooThick, swingsBy, swingsWith, berriesOf } from './reach.js?v=17';
 import { makeTrek } from './trek.js?v=1';
-import { isDark } from './rules_orders.js?v=6';
-import { choose, watchSpots, pour } from './jobrules.js?v=7';
+import { isDark } from './rules_orders.js?v=7';
+import { choose, watchSpots, pour } from './jobrules.js?v=8';
 import { mendOf } from './mendsum.js?v=1';
 import { ORE_RULES } from './rules_ore.js?v=2';
-import './goods.js?v=8';
+import './goods.js?v=9';
 
 const LANDS = { wood: 'log set', stone: 'stone laid', rock: 'stone laid', ore: 'stone laid' }, len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), numberOf = (id) => +String(id).slice(1), rnd = (a, b) => a + Math.random() * (b - a);
 export function makeJobs(G, { M, R, say, done }) {

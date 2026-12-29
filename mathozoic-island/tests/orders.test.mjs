@@ -1,6 +1,6 @@
 // What your partner may take and where they stand (src/jobrules.js), and what can be asked (src/rules_orders.js).
-import test from 'node:test'; import { meantFor, makeOut } from '../src/stores.js?v=7'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { choose, watchSpots, tripsFor, sheetAt, pour, lentOut, inTheWayOf, huntersAt, hurtOf, onBody } from '../src/jobrules.js?v=7'; import { ORDERS, isDark } from '../src/rules_orders.js?v=6'; import { RULES } from '../src/rules.js?v=13'; import { ITEMS } from '../src/goods.js?v=8'; import { store, add, count, room } from '../../labs/holo-ui/logic.js?v=9'; import { LINE_NAMES } from '../src/sounds.js?v=19';
+import test from 'node:test'; import { meantFor, makeOut } from '../src/stores.js?v=8'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { choose, watchSpots, tripsFor, sheetAt, pour, lentOut, inTheWayOf, huntersAt, hurtOf, onBody } from '../src/jobrules.js?v=8'; import { ORDERS, isDark } from '../src/rules_orders.js?v=7'; import { RULES } from '../src/rules.js?v=13'; import { ITEMS } from '../src/goods.js?v=9'; import { store, add, count, room } from '../../labs/holo-ui/logic.js?v=9'; import { LINE_NAMES } from '../src/sounds.js?v=19';
 const T = (id, x, z, more) => ({ id, x, z, r: 0.3, ...more }), at = { from: [0, 0], home: [0, 0] };
 test('the nearest right thing, and of two as near the one nearer home', () => { assert.equal(choose([T('a', 9, 0), T('b', 5, 0), T('c', 0, 7)], at).id, 'b'); assert.equal(choose([T('a', 10, 0), T('b', -10, 0)], { from: [0, 0], home: [-20, 0] }).id, 'b'); assert.equal(choose([], at), null); });
 test('never one too far from the work, one that was given up, or one an animal is at', () => {

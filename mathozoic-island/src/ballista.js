@@ -5,10 +5,10 @@
 //   M.more (gather.js's), M.kind (stations.js's), M.job, M.fire(), M.step(dt), M.stop(), M.touch(on)
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { BUILDINGS } from './rules_things.js?v=8';
+import { BUILDINGS } from './rules_things.js?v=9';
 import { BALLISTA as R, AIM } from './rules_weapons.js?v=4';
 import { angleFor, aimedAt } from './flight.js?v=2';
-import { tableOf } from './aimsum.js?v=9';
+import { tableOf } from './aimsum.js?v=10';
 import { inTheWay } from './follow.js?v=7';
 import { inside } from '../../labs/dino/walk.js?v=6';
 

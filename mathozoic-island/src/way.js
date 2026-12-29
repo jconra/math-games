@@ -3,8 +3,8 @@
 //   ready(K, got, stands)     true: what it is made of has all been met, and the machine that must stand first stands. The crate is always ready: with it everything begins
 //   waits(K, got, stands)     null, or what it still waits for, in a few words
 //   inOrder(kinds, got, stands)   the ready ones first, then the others; each lot in the order of the way
-import { BUILDINGS, RECIPES, FROM } from './rules_things.js?v=8';
-import { a, word } from './say.js?v=7';
+import { BUILDINGS, RECIPES, FROM } from './rules_things.js?v=9';
+import { a, word } from './say.js?v=8';
 
 export const WAY = ['crate', 'bench', 'trough', 'fire', 'rack', 'crank', 'smelter', 'still', 'bush', 'sapling', 'canoe', 'lookout', 'wheel', 'sawmill', 'goodwheel', 'solar', 'floodlight', 'alarm', 'ballista', 'turret', 'incubator', 'miner'];
 const cap = (s) => s[0].toUpperCase() + s.slice(1), place = (id) => (BUILDINGS[id]?.name || id).toLowerCase();

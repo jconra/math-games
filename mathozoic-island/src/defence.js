@@ -5,11 +5,11 @@
 //   dark()         how dark it is outside, 0 day to 1 night, a storm by day in between          on(fn) -> off     fn({ what: 'alarm', side, H }), ({ what: 'spark', id, piece }), ({ what: 'sonic', b, ids })
 //   live(piece)    is there power in the wire on that piece of fence          high(P)   how high over the ground someone stands (the lookout), or 0
 import { makeLamps } from '../../labs/dino/lamps.js?v=3';
-import { dark as darkAt } from './powersum.js?v=5';
+import { dark as darkAt } from './powersum.js?v=6';
 import { passed } from './rules_defence.js?v=4';
-import { makeCampfire } from './campfire.js?v=11';
+import { makeCampfire } from './campfire.js?v=12';
 import { makeFloods, makeTowers } from './lights.js?v=9';
-import { makeWire } from './wire.js?v=12';
+import { makeWire } from './wire.js?v=13';
 import { makeSwitchOn } from './switchon.js?v=1';
 import { makeLookout } from './lookout.js?v=10';
 import { makeTurrets } from './turret.js?v=10';

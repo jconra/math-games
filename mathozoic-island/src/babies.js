@@ -6,7 +6,7 @@
 //   B.feed(id), B.stroke(id), B.job, B.before(dt, o, push), B.hands(dt), B.step(dt), B.plain()
 import * as THREE from 'three';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=9';
-import { pounds } from '../../labs/dino/feedsum.js?v=2';
+import { pounds } from '../../labs/dino/feedsum.js?v=3';
 import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
 import { makeHeel, atLab, doorSpot } from './heel.js?v=4';
 import { makeTread } from './tread.js?v=1';

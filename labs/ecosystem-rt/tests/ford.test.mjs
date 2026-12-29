@@ -1,7 +1,7 @@
 // OVER A RIVER WITH YOU (ford.js, tame.js `waters`, tamerules.js `river`): "your small animals come over behind you, the big ones wait"; "Big ones could ford the river".
 //   node --test labs/ecosystem-rt/tests/ford.test.mjs
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
-import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=49'; import { SPECIES } from '../species.js?v=38'; import { TICK } from '../world.js?v=37'; import { tellFolk, folkNow, TAME } from '../tame.js?v=7'; import { wadeOf } from '../sea.js?v=42'; import { changeFence } from '../fence.js?v=1'; import { LANDING } from '../../dino/clearing.js?v=2';
+import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=50'; import { SPECIES } from '../species.js?v=39'; import { TICK } from '../world.js?v=38'; import { tellFolk, folkNow, TAME } from '../tame.js?v=8'; import { wadeOf } from '../sea.js?v=43'; import { changeFence } from '../fence.js?v=1'; import { LANDING } from '../../dino/clearing.js?v=2';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../lands', import.meta.url))), begin = () => { const s = makeSim({ seed: 1, world: { clearing: { x: LANDING[0].x, z: LANDING[0].z, r: 12.5 } } }, { land: L }); tellFolk(s, { people: [null] }); return s; };
 // (two places on this island's rivers: from the first bank to the second, some 40 m apart. At FORD a grown Triceratops finds shallow water near by; at DEEP there is none within a long walk)
 const FORD = [998.3, 2509.6, 980.7, 2467.1], DEEP = [2212.9, 3029.4, 2205.1, 2990.1], legs = (a) => TAME.river.legs * wadeOf(a) / 0.7;

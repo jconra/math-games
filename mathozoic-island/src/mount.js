@@ -10,7 +10,7 @@ import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=9';
 import { Body, MeshoptDecoder } from '../../labs/dino/bodies.js?v=21';
 import { things, inside } from '../../labs/dino/walk.js?v=6';
 import { STAND, MOVE } from '../../pi-nebula/src/player.js';
-import { SEATS, PACKS, RIDE, TAME, runsOf } from './rules_tame.js?v=8';
+import { SEATS, PACKS, RIDE, TAME, runsOf } from './rules_tame.js?v=9';
 import { makeTread } from './tread.js?v=1';
 import { planUp, poseUp, ladderOf, landings } from './getup.js?v=2';
 

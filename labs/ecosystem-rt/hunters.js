@@ -6,16 +6,16 @@
 //   from you awake. By its weight so many meals till it is yours. On Friendly, where nobody is hunted and there are no darts, one takes meat from you as it is.
 // YOURS, it does all that a tame plant eater does (tame.js), and it is the best guard there is: it goes to meet what comes to the lab, and roars, and they run.
 // With no dart, no meat and none of them yours no animal is asked anything here, and a run is the same run.
-import { SPECIES } from './species.js?v=38';
-import { DAYX, TPD, secs } from './world.js?v=37';
-import { PLANT_KCAL } from './costs.js?v=37';
-import { IDLE, REST, STALK, CHASE, FIGHT, FLEE, FOLLOW, WANDER, CALLING } from './animals.js?v=40';
-import { goTo, stop, wake, WHY_STAYS } from './behaviour.js?v=42';
-import { CALL_GROUND } from './runlog.js?v=38';
-import { eatsPlants } from './firstherd.js?v=8';
+import { SPECIES } from './species.js?v=39';
+import { DAYX, TPD, secs } from './world.js?v=38';
+import { PLANT_KCAL } from './costs.js?v=38';
+import { IDLE, REST, STALK, CHASE, FIGHT, FLEE, FOLLOW, WANDER, CALLING } from './animals.js?v=41';
+import { goTo, stop, wake, WHY_STAYS } from './behaviour.js?v=43';
+import { CALL_GROUND } from './runlog.js?v=39';
+import { eatsPlants } from './firstherd.js?v=9';
 import { inObstacle } from './physics.js?v=36';
-import { folkOf, hookMeat, phase, end, nearest, round, say } from './tame.js?v=7';
-import { frighten, dropMind, call, hunts } from './people.js?v=8';
+import { folkOf, hookMeat, phase, end, nearest, round, say } from './tame.js?v=8';
+import { frighten, dropMind, call, hunts } from './people.js?v=9';
 import { MEAT, piecesOf, mealsOf } from './hunterrules.js?v=1';
 export { MEAT };
 

@@ -4,9 +4,9 @@
 //   const C = makeBeastPack(G, S)     S: tame.js's own handle       C.show(id), C.shut(), C.open       C.of(id) its store: { slots, limit } (logic.js)       C.can(id) pounds       C.step(dt)
 import * as THREE from 'three';
 import { store, add, weight } from '../../labs/holo-ui/logic.js?v=9';
-import { listOf } from './batch.js?v=7';
-import { ITEMS } from './goods.js?v=8';
-import { LOAD, holdsOf } from './rules_tame.js?v=8';
+import { listOf } from './batch.js?v=8';
+import { ITEMS } from './goods.js?v=9';
+import { LOAD, holdsOf } from './rules_tame.js?v=9';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => t * t * (3 - 2 * t);
 // (all that it was given is in it, whatever it can carry now: an older game let some kinds carry more; it takes no more till it is under its limit again)

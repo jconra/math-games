@@ -8,16 +8,16 @@
 //   on(fn)         fn({ what, ... }): 'night' (what tonight brings, as it begins), 'comes', 'hit' (n, who), 'missed', 'fell', 'woke', 'pack' (taken back), 'wall' (piece, gave), 'goes'
 //   pass(hours)    so many hours go by at once (behind closed eyes: say so with K.sleep, or it is seen)
 import * as THREE from 'three';
-import { cotLast, DANGER, keepsAwake } from './rules_danger.js?v=8';
-import { nowOf, smellOf } from './nights.js?v=8';
-import { makeKnock } from './knock.js?v=8';
-import { makeCot, loadDanger } from './cot.js?v=9';
-import { makeLeft } from './leftpack.js?v=10';
-import { makeBigOne } from './bigone.js?v=8';
+import { cotLast, DANGER, keepsAwake } from './rules_danger.js?v=9';
+import { nowOf, smellOf } from './nights.js?v=9';
+import { makeKnock } from './knock.js?v=9';
+import { makeCot, loadDanger } from './cot.js?v=10';
+import { makeLeft } from './leftpack.js?v=11';
+import { makeBigOne } from './bigone.js?v=9';
 import { PACK } from './quality.js?v=19';
-import { makeClawed } from './clawed.js?v=6';
-import { makeHunted } from './hunted.js?v=9';
-import { makeHurtPose } from './hurtpose.js?v=9';
+import { makeClawed } from './clawed.js?v=7';
+import { makeHunted } from './hunted.js?v=10';
+import { makeHurtPose } from './hurtpose.js?v=10';
 import { free } from './free.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NOBODY = { x: 0, y: 0, mag: 0 };

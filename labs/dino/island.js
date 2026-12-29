@@ -11,13 +11,13 @@
 // THE PAGE OWNS the renderer (its size, sharpness, tone curve and exposure), the camera and the one sun (its own can be handed in);
 // this piece never sets any of the renderer's settings.
 import * as THREE from 'three';
-import { settingsWith } from '../ecosystem-rt/settings.js?v=38';
-import { STRIDE, DOING, formLen, formAdult } from '../ecosystem-rt/animals.js?v=40';
+import { settingsWith } from '../ecosystem-rt/settings.js?v=39';
+import { STRIDE, DOING, formLen, formAdult } from '../ecosystem-rt/animals.js?v=41';
 import { formName } from '../ecosystem-rt/real.js?v=35';
-import { TPD, TICK, setClock, timeOfDay } from '../ecosystem-rt/world.js?v=37';
-import { SPECIES } from '../ecosystem-rt/species.js?v=38';
+import { TPD, TICK, setClock, timeOfDay } from '../ecosystem-rt/world.js?v=38';
+import { SPECIES } from '../ecosystem-rt/species.js?v=39';
 import { capsuleOf } from '../ecosystem-rt/physics.js?v=36';
-import { tableWith } from '../ecosystem-rt/costs.js?v=37';
+import { tableWith } from '../ecosystem-rt/costs.js?v=38';
 import { loadLand } from '../ecosystem-rt/island.js?v=34';
 import { makeDrawClock, makeTracks } from '../ecosystem-rt/drawclock.js?v=34';
 import { installAir, setAir, airOn, noLift } from './air.js?v=3';
@@ -29,10 +29,10 @@ import { groundSteps, groundAway, groundAt, seabedAt } from './terrain.js?v=16';
 import { plantSteps, librarySteps, libraryAway, FORM, LAWN } from './plants.js?v=58';
 import { loadModels, modelFiles, Body, flatSteps, makeDots, standInGeometry } from './bodies.js?v=21';
 import { makeCrowd } from './driver.js?v=10';
-import { turnStep, mostTurn, wrap } from './turn.js?v=11';
+import { turnStep, mostTurn, wrap } from './turn.js?v=12';
 import { makeLieLow } from './lielow.js?v=5';
-import { makeStance } from './keepclear.js?v=3';
-import { makeNotice, eatsPlants } from './notice.js?v=6';
+import { makeStance } from './keepclear.js?v=4';
+import { makeNotice, eatsPlants } from './notice.js?v=7';
 import { pickTiers, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
 import { modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=4';
 import { makeSeaLook } from './sea.js?v=3';
@@ -51,14 +51,14 @@ import { stonesSteps } from './boulders.js?v=9';
 import { withSites, roundsOf, makeSites, workAt, HOLDS } from './ore.js?v=1';
 import { oreLook } from './orework.js?v=1';
 import * as dials from './dials.js?v=7';
-import { makeFencing } from './fencing.js?v=9';
+import { makeFencing } from './fencing.js?v=10';
 import { makeBuilt } from './built.js?v=3';
 import { makePlanted } from './planted.js?v=3';
 import { makePlantedWork } from './plantedwork.js?v=5';
 import { touches } from './footprint.js?v=2';
-import { makeTaming } from './taming.js?v=8';
-import { makeMinding } from './minding.js?v=4';
-import { makeFishing } from './fishing.js?v=1';
+import { makeTaming } from './taming.js?v=9';
+import { makeMinding } from './minding.js?v=5';
+import { makeFishing } from './fishing.js?v=2';
 import { makeEyes, moonOn } from './eyes.js?v=3';
 import { makeNests } from './nests.js?v=1';
 import { makeNestwork } from './nestwork.js?v=1';
@@ -128,10 +128,10 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   let S = settings || settingsWith({}); if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; if (L.sites) S.world.stones = roundsOf(L);
   let post, engineHere = null;
   if (!worker) {
-    const { makeEngine } = await import('../ecosystem-rt/engine.js?v=49');
+    const { makeEngine } = await import('../ecosystem-rt/engine.js?v=50');
     const E = makeEngine((m) => onMsg(m), { budget: 8 }); post = (m) => E.handle(m); engineHere = E;
   } else {
-    const w = hour == null ? new Worker(new URL('../ecosystem-rt/worker.js?v=49', import.meta.url), { type: 'module' }) : new Worker(new URL('./runworker.js?v=16', import.meta.url), { type: 'module' });
+    const w = hour == null ? new Worker(new URL('../ecosystem-rt/worker.js?v=50', import.meta.url), { type: 'module' }) : new Worker(new URL('./runworker.js?v=17', import.meta.url), { type: 'module' });
     w.onmessage = (e) => onMsg(e.data); w.onerror = (e) => onTrouble('The simulation stopped: ' + (e.message || 'could not start'));
     post = (m) => w.postMessage(m);
   }
@@ -256,7 +256,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const store = makeStore({ land: LAND, saved }); if (store.refused) onTrouble('The saved island was left out: it is from ' + store.refused); let clockTop = null;
   // (slice 3, a fence: fencing.js. Saved in the same lump, beside what is gathered; an island from before there were fences has none. Its drawing is asked for when the first is)
   const fencing = makeFencing({ L, saved: saved && !store.refused ? saved.fences : null, clearing, near: (x, z, r) => near(x, z, r), heightAt, waterDepthAt, post: (m) => post(m), onTrouble, bare: (strips, atOnce) => { if (!plants) return false; plants.keepOff(strips, atOnce); return true; }, draw: async () => {
-    const { makeFencework } = await import('./fencework.js?v=10'); while (!plants) await nextFrame(); const B = dials.BUILT, w = makeFencework({ L, land, group, flora: plants.flora, fine: B.fenceFine.step, full: B.fenceFull.value, ground: D.ground.value, tier: D.soil.value });
+    const { makeFencework } = await import('./fencework.js?v=11'); while (!plants) await nextFrame(); const B = dials.BUILT, w = makeFencework({ L, land, group, flora: plants.flora, fine: B.fenceFine.step, full: B.fenceFull.value, ground: D.ground.value, tier: D.soil.value });
     if (isle.ready) await Promise.all(w.sample().map((m) => renderer.compileAsync(m, camera, scene))); return w; } });
   // (what is built at the base: built.js, isle.build. Solid as the fence's pieces are and told to the simulation with them; in the same lump; its look is the page's own)
   const building = makeBuilt({ L, saved: saved && !store.refused ? saved.built : null, clearing, near: (x, z, r) => near(x, z, r), heightAt, waterDepthAt, post: (m) => post(m), plants: () => plants, besides: () => [...planted.feet(), ...nesting.places().map((q, i) => ({ id: 'nest' + i, x: q.x, z: q.z, turn: 0, w: q.r * 1.7, d: q.r * 1.7, round: true }))] });

@@ -21,16 +21,16 @@
 // land sees a swimmer and no swimmer sees the land, so who lives on land is the same as without the sea, roll for roll (a test
 // checks it). The questions for later (a mosasaur taking a duck-bill at the water's edge, the turtle laying on the beach) are
 // the game's maker's to answer (SM/QUESTIONS_DINO_SEA.md).
-import { SPECIES } from './species.js?v=38';
+import { SPECIES } from './species.js?v=39';
 import { G } from './traits.js?v=34';
-import { TPD, TPY, CELL, TICK, DAY_SECS, DAYX, FISH, secs } from './world.js?v=37';
-import { Animal, fitGenes, fitMass, failOf, failOn, endTick, formFor, WANDER, GRAZE, REST, FLEE, CHASE, FEED, COURT, FOLLOW, FISHING, BREATHE } from './animals.js?v=40';
+import { TPD, TPY, CELL, TICK, DAY_SECS, DAYX, FISH, secs } from './world.js?v=38';
+import { Animal, fitGenes, fitMass, failOf, failOn, endTick, formFor, WANDER, GRAZE, REST, FLEE, CHASE, FEED, COURT, FOLLOW, FISHING, BREATHE } from './animals.js?v=41';
 import { founder, inherit } from './genetics.js?v=34';
-import * as C from './costs.js?v=37';
+import * as C from './costs.js?v=38';
 import { makeRng } from './rng.js?v=34';
-import { OLD, HUNGER, CAUGHT, REMOVED, inSeason, struckFromSea } from './behaviour.js?v=42';
+import { OLD, HUNGER, CAUGHT, REMOVED, inSeason, struckFromSea } from './behaviour.js?v=43';
 import { tell, EV } from './story.js?v=34';
-import { bandOf } from './runlog.js?v=38';
+import { bandOf } from './runlog.js?v=39';
 import { realLen } from './real.js?v=35';
 import { SIZES } from '../dino-models/sizes.js?v=2';
 

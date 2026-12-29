@@ -11,7 +11,7 @@
 // runs is never switched off to make room for what waits.
 //   ask(B, id, { grade, seen, rand })    -> a question about this very board at the child's step (labs/holo-ui/ask.js's shape), or null: every one of them was asked today (seen: a Set, it is added to)
 import { workOf } from '../../mathwood-valley/src/math/longwork.js';
-import { POWER } from './rules_power.js?v=1';
+import { POWER } from './rules_power.js?v=2';
 
 // THE HAND CRANK'S SPRING, in seconds it still runs: wound so many seconds further (never over full), and after so many seconds gone by (never under nothing)
 export const FULL = POWER.crank.minutes * 60, wound = (left, secs) => Math.min(FULL, Math.max(0, left || 0) + secs), ran = (left, dt) => Math.max(0, (left || 0) - dt);

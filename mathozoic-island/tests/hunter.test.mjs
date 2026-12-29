@@ -1,6 +1,6 @@
 // A hunter's last meal (src/hunter.js, src/tame.js), with no page: it is yours from the moment it has eaten it, whatever you do then: told, with a name, and it goes to live by the lab.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { HUNTER, TAME, handfulsLeft, moreMeals } from '../src/rules_tame.js?v=8'; import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=2';
+import { HUNTER, TAME, handfulsLeft, moreMeals } from '../src/rules_tame.js?v=9'; import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=3';
 const read = (n) => fs.readFileSync(new URL('../src/' + n, import.meta.url), 'utf8'), src = read('hunter.js'), tame = read('tame.js'), cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return s.slice(i, j); };
 // (both are read out of their files, which stand on three.js, and run with a stand-in for all they ask)
 function world({ kg = 7000, eats = 'meat', off = 4, math = true } = {}) {
@@ -31,7 +31,7 @@ test('stayed for: the sum, up to its head, its nose to your hand; told once, and
   const p = world(); lies(p); p.w.row.trust = 0.667; p.tell({ what: 'ate', berries: 3 }); p.go(1.2); p.w.card.left(); assert.equal(p.H.job, null); assert.ok(!p.log.some((t) => /^order/.test(t))); assert.equal(p.notes.name, undefined);
 });
 test('asleep: there is a sign all along its body, and from its tail you are walked round it, not into it, to its nose', async () => {
-  const { inFront, sideOf } = await import('../src/reach.js?v=16'), a = { id: 7, x: 0, z: 0, heading: 0, half: 2, wide: 2, long: 9 }, body = { ...a, r: 1, beast: 7 }, m = [0.6, 0.3, 4.2];
+  const { inFront, sideOf } = await import('../src/reach.js?v=17'), a = { id: 7, x: 0, z: 0, heading: 0, half: 2, wide: 2, long: 9 }, body = { ...a, r: 1, beast: 7 }, m = [0.6, 0.3, 4.2];
   for (const [x, z] of [[0.3, -5.6], [2, -3], [-2.2, 0], [2, 3], [0.6, 5.4]]) {
     const row = { id: 7, name: 'x', kg: 900, eats: 'meat', meal: 1, needs: 4, trust: 0, wants: 5, x: 0, z: 0, tame: false, why: 'sleeps' }, me = { pos: { x, y: 0, z }, heading: 0, c: {} }, V3 = class { constructor(p, q, r) { this.set(p, q, r); } set(p, q, r) { this.x = p; this.y = q; this.z = r; return this; } clone() { return this; } };
     const T = { on() {}, offers: () => [row], of: () => ({ ...row, asleep: true }), putDown() {} }, G = { isle: { tame: T, waterDepthAt: () => 0, bodies: new Map(), near: () => ({ animals: [a] }) }, me, partner: { pos: { x: 9, z: 9 } }, view: { yaw: 0 }, carry: { hand: null, hold() {}, word() {}, tell() {}, inv: { slots: [{ id: 'fish', n: 9 }] }, A: { changed() {} } }, gather: { ask: {}, math: false, more: [] }, sounds: { play() {} }, input: {}, scene: { add() {} }, floor: () => 0, ways: { free: () => true }, saved() {} }, S = { mouthOf: () => m, bodyOf: () => ({ o: { position: { x: 0, z: 0 } }, s: 1 }), over: () => new V3(...m), trustOf: () => 0 };

@@ -4,9 +4,9 @@
 // Your partner mends as well: when told to build, and by themselves while nothing else is asked of them (jobs.js, orders.js).
 //   G.of.mend.all() -> [{ id, look, gate, left, of, ... }]  the pieces that are hurt now         more: gather.js's (here, sign, use ...)
 import * as THREE from 'three';
-import { sideOf } from './reach.js?v=15';
+import { sideOf } from './reach.js?v=17';
 import { mendOf, askMend } from './mendsum.js?v=1';
-import { many } from './say.js?v=7';
+import { many } from './say.js?v=8';
 
 // STAND-IN: reach: how near you stand to it, metres; ring: how long it is held with the math off, seconds
 export const MEND = { reach: 1.7, ring: 1.1 };

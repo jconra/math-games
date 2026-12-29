@@ -15,15 +15,15 @@
 // ON FRIENDLY nobody is ever hunted, charged or shoved: a big hunter someone comes near turns away. The one line that begins a hunt is `wants` below, and it asks MIND.hunts of the setting; the one that begins a shove asks for any other setting.
 // WHAT THE PAGE DECIDES: whether a blow lands. The simulation says that one came at someone and struck ('strike', where and when); the page, which knows where he is this very moment and what stands between, says whether it struck him.
 // NOTHING COMES INTO THE LAB, ever: its ground is the simulation's own closed ring (physics.js clearingPosts), and someone on it is nobody's prey.
-import { SPECIES } from './species.js?v=38';
-import { TICK, TPD, secs } from './world.js?v=37';
-import { IDLE, WANDER, TO_FOOD, REST, FLEE, STALK, CHASE, FIGHT, COURT, FEED, GUARD, RIVAL, SHOW, BOUT, CALLING } from './animals.js?v=40';
-import { stop, steer, wake, die, hookMinds, mouthful, CAUGHT } from './behaviour.js?v=42';
+import { SPECIES } from './species.js?v=39';
+import { TICK, TPD, secs } from './world.js?v=38';
+import { IDLE, WANDER, TO_FOOD, REST, FLEE, STALK, CHASE, FIGHT, COURT, FEED, GUARD, RIVAL, SHOW, BOUT, CALLING } from './animals.js?v=41';
+import { stop, steer, wake, die, hookMinds, mouthful, CAUGHT } from './behaviour.js?v=43';
 import { inObstacle } from './physics.js?v=36';
-import { CALL_GROUND, CALL_WARNING } from './runlog.js?v=38';
-import { paceFor, creep, round } from './tame.js?v=7';
+import { CALL_GROUND, CALL_WARNING } from './runlog.js?v=39';
+import { paceFor, creep, round } from './tame.js?v=8';
 import { makeGround, SPAN } from './labground.js?v=2';
-import { MIND, WORD, lifeOf } from './mindrules.js?v=4';
+import { MIND, WORD, lifeOf } from './mindrules.js?v=5';
 import { MEAT } from './hunterrules.js?v=1';
 export { MIND, WORD, lifeOf };
 

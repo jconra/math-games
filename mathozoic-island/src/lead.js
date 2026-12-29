@@ -12,7 +12,7 @@ import { toWorld } from '../../labs/dino/footprint.js?v=2';
 import { atLab, doorSpot } from './heel.js?v=4';
 import { makeStrand, makeLed, makeTether } from './ropesum.js?v=2';
 import { makeTube, ropeStuff, loopOf } from './rope.js?v=2';
-import { ROPES } from './rules_ropes.js?v=1';
+import { ROPES } from './rules_ropes.js?v=2';
 import { calm } from './free.js?v=2';
 import { ROPED } from './quality.js?v=19';
 

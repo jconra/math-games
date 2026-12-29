@@ -8,7 +8,7 @@
 //      W.step(dt, { ahead, go, pace }) -> { x, z, h, v, s, t, up, over }     ahead: metres along it to the nearest body before it, from middle to middle, as far as it may come up to (Infinity: nobody); go: may it step on yet; pace: how fast it would like to go
 //                                         up: it is on its boards or its steps; over: it stands on the other bank, clear of its end       W.back()  it turns round where it stands, and goes the other way
 //   askBridge({ long, n, of, have }, { grade, rand, kind }) -> Q, as labs/holo-ui/ask.js shows one
-import { ROPES } from './rules_ropes.js?v=1';
+import { ROPES } from './rules_ropes.js?v=2';
 const R = ROPES.bridge, whole = Number.isInteger, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const STEPS = 1.4;          // (metres of steps before each pair of posts)
 export const costOf = (long) => { const n = Math.ceil(long / R.each - 1e-6); return { wood: R.logs, board: n * R.boards, rope: n * R.rope }; };

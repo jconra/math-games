@@ -16,7 +16,7 @@
 import { inside } from '../../labs/dino/walk.js?v=6';
 import { RULES } from './rules.js?v=13';
 import { ITEMS } from '../../labs/holo-ui/logic.js?v=9';
-import './goods.js?v=8';
+import './goods.js?v=9';
 import { isSown } from '../../labs/dino/gather.js?v=5';
 
 // what of a bush's berries found no room: a heap between you and the bush, or null -> { n, x, z }
