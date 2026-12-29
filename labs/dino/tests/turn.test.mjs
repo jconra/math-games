@@ -64,6 +64,6 @@ test('how fast each turns is the run\'s own turning rate, at its quickest (fleei
 
 test('the page draws every land animal\'s turn with turnStep, and the old wrap is gone', () => {
   const src = fs.readFileSync(new URL('../island.js', import.meta.url), 'utf8');
-  assert.ok(/turnStep\(yaw0, want, dt, runDt, mostTurn\(a\.kg, T\)\)/.test(src));
+  assert.ok(/turnStep\(yaw0, want, dt, runDt, a\.led \? 8 [^\n]*? : mostTurn\(a\.kg, T\)\)/.test(src), 'every animal at its own rate, but a baby led by the page');
   assert.ok(!/% \(Math\.PI \* 2\)\) - Math\.PI/.test(src), 'the old wrap is still in island.js');
 });

@@ -12,6 +12,8 @@ export const TOSS = {
   least: 1.9, past: 0.5, side: 0.5, apart: 0.13,
   // seconds at each piece, and how much of that its last bite takes; how big a piece is, a share of its length, at the least and at the most (metres); how long it is given to get there
   each: 1.25, last: 0.3, piece: [0.14, 0.08, 0.34], waits: 7,
+  // how long its head takes to go down to them, and up again; and how far from them its middle stops, a share of its length, by its model (measured: what its mouth reaches with its head down, less the hand's breadth it stops short)
+  down: 0.6, nose: (model) => (model === 'TrexBaby' ? 0.4 : 0.27),
   // how many pieces at the most in one go
   most: 3,
 };

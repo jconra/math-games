@@ -469,7 +469,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
       const want = Math.PI / 2 - a.h, hl = marks ? marks.colourOf(a) : null;
       let rec = bodies.get(a.id);
       // (the turn: smoothly toward the way it is heading, the short way round, never faster than it can turn: turn.js)
-      const yaw0 = rec ? rec.yaw : want, yaw = a.swim ? a.swim.yaw : rec && !a.rode ? turnStep(yaw0, want, dt, runDt, mostTurn(a.kg, T)) : wrap(want);
+      const yaw0 = rec ? rec.yaw : want, yaw = a.swim ? a.swim.yaw : rec && !a.rode ? turnStep(yaw0, want, dt, runDt, a.led ? 8 /* (EGGS: a baby at your heels is turned by the page: held to its kind's own slow turn, a young T. rex of 40 kg walked sideways) */ : mostTurn(a.kg, T)) : wrap(want);
       if (!a.model && tr !== OFF && tr !== DOT) {
         // (a kind with no model of his yet: a plain stand-in at its size)
         m4.compose(p3.set(a.x, a.y, a.z), q4.setFromAxisAngle(yAxis, yaw), sc3.setScalar(a.len)); standIns.setMatrixAt(si, m4); standIns.setColorAt(si, new THREE.Color(KIND_COLOUR[a.sp.id] || '#ccc')); si++;

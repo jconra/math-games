@@ -41,7 +41,7 @@ export function makeBabies(G, { S, L, had = {}, last = {} }) {
       spoke -= 0.4; const h = [...K.values()].find((r) => r.hungry && !r.held && Math.hypot(r.q.x - me.pos.x, r.q.z - me.pos.z) < 6); if (h && spoke <= 0 && !J && !ask.isOpen) { spoke = 75; play('baby', V.set(h.q.x, h.q.y ?? isle.heightAt(h.q.x, h.q.z), h.q.z)); if (EGGS[h.kind].meat ? raw() : berries()) sounds.say?.('its hungry', { at: () => partner.pos }); }
     }
     const l = trail[trail.length - 1]; if (!l || Math.hypot(l[0] - me.pos.x, l[1] - me.pos.z) > 0.7) { trail.push([me.pos.x, me.pos.z, me.pos.y]); if (trail.length > 14) trail.shift(); }
-    let i = 0; for (const r of K.values()) { r.age += dt; measured(r); const tint = BABY.coats[r.kind]; if (r.wet > 0 || r.coated || tint) { r.coat.wear(isle.bodies.get(r.id)?.body, r.wet, tint); r.coated = r.wet > 0; if (!r.held) r.wet = Math.max(0, r.wet - dt / BABY.dries); } if (r.held) continue; sized(r); walk(r, dt, i++); if (r.meal) eating(r, dt);
+    let i = 0; for (const r of K.values()) { r.age += dt; measured(r); const tint = BABY.coats[r.kind]; if (r.wet > 0 || r.coated || tint) { r.coat.wear(isle.bodies.get(r.id)?.body, r.wet, tint); r.coated = r.wet > 0; if (!r.held) r.wet = Math.max(0, r.wet - dt / BABY.dries); } if (r.held) continue; sized(r); walk(r, dt, i++); if (r.meal) eating(r, dt); else if (r.rises) { /* (and comes up again) */ const p = r.q.play; if (p?.clip !== 'Eat') r.rises = 0; else { r.rises = Math.max(0, r.rises - dt); r.q.play = r.rises ? eats(r, p.t + dt, r.rises / TOSS.down) : null; } }
       // (its little feet, each as it comes down)
       for (const k of (r.tread ||= makeTread())(isle.bodies.get(r.id)?.body)) if (r.q.v > 0.15 && Math.hypot(r.q.x - me.pos.x, r.q.z - me.pos.z) < 10) play('little feet', V.set(r.q.x, r.q.y ?? isle.heightAt(r.q.x, r.q.z), r.q.z), { k: 0.8 * k }); }
     // (the one nearest to you is seen among the ferns: gather.js asks for it, `lies`)
@@ -67,7 +67,7 @@ export function makeBabies(G, { S, L, had = {}, last = {} }) {
 
   // ── fed from your hand, and stroked ── it comes right up before you, and you go down to it
   function begin(what, id) { if (J || !K.has(id) || K.get(id).meal) return; J = { what, id, state: 'come', t: 0, k: 0, tool: carry.hand, asked: false }; if (carry.hand) carry.hold(null); if (what === 'feed') { J.n = Math.min(BABY.handful, T.of(id).meal || 0, berries()); if (!J.n) { J = null; return; } J.wants = T.of(id).meal; } if (what === 'toss') picks(); }
-  function end() { if (!J) return; const j = J, r = K.get(j.id); J = null; if (r) r.q.play = null; if (ask.isOpen) ask.shut(); if (!r?.meal) T.nudge(j.id, null, 0); for (const b of [...(j.balls || []), ...(j.bits || [])]) b.removeFromParent(); if (j.tool && !carry.hand && count(carry.inv, j.tool)) carry.hold(j.tool); }
+  function end() { if (!J) return; const j = J, r = K.get(j.id); J = null; if (r && !r.meal && !r.rises) r.q.play = null; if (ask.isOpen) ask.shut(); if (!r?.meal) T.nudge(j.id, null, 0); for (const b of [...(j.balls || []), ...(j.bits || [])]) b.removeFromParent(); if (j.tool && !carry.hand && count(carry.inv, j.tool)) carry.hold(j.tool); }
   const low = new THREE.Vector3(), shown = { x: 0, y: -1e6, z: 0 }, ball = { g: null, m: null };
   // (the berries that lie in the hand)
   function balls(n) { ball.g ||= new THREE.SphereGeometry(0.0085, 8, 6); ball.m ||= new THREE.MeshStandardMaterial({ color: '#3a2f78', roughness: 0.5 }); return Array.from({ length: n }, (_, i) => { const b = new THREE.Mesh(ball.g, ball.m); b.userData.at = [((i % 3) - 1) * 0.017 + (i > 2 ? 0.008 : 0), 0.014, (Math.floor(i / 3) - 0.4) * 0.018]; b.visible = false; scene.add(b); return b; }); }
@@ -107,13 +107,15 @@ export function makeBabies(G, { S, L, had = {}, last = {} }) {
     if (J.state === 'watch' && !J.asked) { if (!r.meal || J.t > TOSS.waits + 4) end(); else if (r.meal.state === 'eat' && r.meal.t > 0.9) { J.asked = true; question(r); } } else if (J.state === 'watch' && !ask.isOpen) end();
   }
   // (where its middle is to be, so that its mouth is at them: along the way it comes)
-  function toMeal(r) { const M = r.meal, at = r.H.at, dx = M.spot.x - at.x, dz = M.spot.z - at.z, d = Math.hypot(dx, dz), long = r.long || 0.5; if (!M.dir || d > long) M.dir = d > 0.05 ? [dx / d, dz / d] : [Math.sin(at.h), Math.cos(at.h)]; return [M.spot.x - M.dir[0] * long * 0.42, M.spot.z - M.dir[1] * long * 0.42]; }
+  function toMeal(r) { const M = r.meal, at = r.H.at, dx = M.spot.x - at.x, dz = M.spot.z - at.z, d = Math.hypot(dx, dz), long = r.long || 0.5; if (!M.dir || d > long) M.dir = d > 0.05 ? [dx / d, dz / d] : [Math.sin(at.h), Math.cos(at.h)]; const k = long * TOSS.nose(S.bodyOf(r.id)?.M.name); return [M.spot.x - M.dir[0] * k, M.spot.z - M.dir[1] * k]; }
+  const eats = (r, t, k) => ({ clip: 'Eat', t: t % (S.bodyOf(r.id)?.M.clips.Eat?.duration || 3), k: smooth(k) });
   function eating(r, dt) {
     const M = r.meal, n = M.bits.length; M.t += dt;
     if (M.state === 'fly') { let all = true; M.bits.forEach((b, i) => { const s = M.t - i * TOSS.after, k = s / TOSS.air; b.position.set(...inAir(M.from[i], M.to[i], k)); if (k >= 1) { b.position.y += dropped(s - TOSS.air); b.rotation.x = 0; if (i >= M.down) { M.down = i + 1; play('part laid', V.set(...M.to[i]), { k: 0.45 }); } } else b.rotation.x = Math.max(0, k) * Math.PI * 2; if (s < TOSS.air + 0.2) all = false; }); if (all) { M.state = 'go'; M.t = 0; } return; }
     if (M.state === 'go') { const [x, z] = toMeal(r), at = r.H.at; if ((Math.hypot(at.x - x, at.z - z) < 0.22 && at.v < 0.12) || M.t > TOSS.waits) { M.state = 'eat'; M.t = 0; const D = (b) => Math.hypot(b.position.x - at.x, b.position.z - at.z); M.bits.sort((a, b) => D(b) - D(a)) /* (the nearest is eaten first) */; T.nudge(r.id, () => ({ x: M.spot.x, y: M.y + 0.03, z: M.spot.z }), 60); } return; }
-    // (its nose goes down to them first; then piece by piece)
-    const [lie, left] = bites(M.t - 0.6, n); M.bits.forEach((b, i) => { b.visible = i < lie && left > 0.02; b.scale.setScalar(M.size * (i === lie - 1 ? 0.35 + 0.65 * left : 1)); }); if (M.t > 0.6 && lie && lie !== M.bite) { M.bite = lie; play('chews', V.set(r.q.x, r.q.y ?? isle.heightAt(r.q.x, r.q.z), r.q.z), { k: 0.5 }); } if (!lie) cleared(r);
+    // (its head goes down to them as it does to eat, its nose the last of the way; then piece by piece)
+    r.q.play = eats(r, M.t, M.t / TOSS.down);
+    const [lie, left] = bites(M.t - 0.6, n); M.bits.forEach((b, i) => { b.visible = i < lie && left > 0.02; b.scale.setScalar(M.size * (i === lie - 1 ? 0.35 + 0.65 * left : 1)); }); if (M.t > 0.6 && lie && lie !== M.bite) { M.bite = lie; play('chews', V.set(r.q.x, r.q.y ?? isle.heightAt(r.q.x, r.q.z), r.q.z), { k: 0.5 }); } if (!lie) { r.rises = TOSS.down; cleared(r); }
   }
   function cleared(r) { const M = r.meal; if (!M) return; r.meal = null; T.nudge(r.id, null, 0); for (const b of M.bits) b.removeFromParent(); }
   // about this very baby, while it eats

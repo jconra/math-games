@@ -21,3 +21,7 @@ test('who hunts gets meat, never from the hand: the kinds that eat it are the on
 test('the sums while it eats speak of what it eats', () => {
   for (const food of ['berries', 'meat', 'fish']) for (const grade of [0, 10, 20, 30, 50]) for (let i = 0; i < 12; i++) { const q = askBaby({ name: 'Bean', wants: 3, given: 1 + (i % 3), lb: 40, was: 9, meals: 2, food }, { grade }), all = JSON.stringify(q); assert.equal(new Set(q.answers).size, q.answers.length); assert.ok(q.answers.includes(q.right)); if (food === 'berries') assert.ok(!/meat|fish/.test(all)); else { assert.ok(!/berr/.test(all), all.slice(0, 300)); if (q.pic.thing) assert.equal(q.pic.thing, food); } }
 });
+test('it eats with its head down at the pieces: the clip for it, its middle no farther off than its mouth reaches, and its body turned as the page turns it', () => {
+  const b = read('babies.js'), go = b.slice(b.indexOf('  function toMeal(r)'), b.indexOf('  function cleared(r)')); assert.match(go, /clip: 'Eat'/); assert.match(go, /long \* TOSS\.nose\(/); for (const m of ['TrexBaby', 'VelociraptorBaby', 'SpinosaurusBaby']) assert.ok(TOSS.nose(m) >= 0.2 && TOSS.nose(m) <= 0.42, m);
+  assert.match(fs.readFileSync(new URL('../../labs/dino/island.js', import.meta.url), 'utf8'), /turnStep\(yaw0, want, dt, runDt, a\.led \? 8/);
+});
