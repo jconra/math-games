@@ -85,15 +85,19 @@ const faced = (sim, a) => { const F = sim.folk, G = MIND.guard; if (F === null) 
 function call(sim, a, why) { sim.calls.push({ x: a.x, y: a.y, k: a.k, lin: a.lin, why, r: sim.T.callReach * Math.pow(Math.max(0.05, a.m) / 1000, 0.3), tick: sim.tick, id: a.id }); sim.callN++; if (sim.calls.length > 300) sim.calls.splice(0, sim.calls.length - 200); }          // (heard by people: no other animal goes by it)
 
 // ---- each step of an animal, after its own thinking (behaviour.js stepOne): does it mind someone, and what does it do about it ----
+// (a hunter by its own nest: parents.js. It has the same record of what it has in mind, a.mi, with the nest in it, and these are what it does it with)
+let nestMind = null; export function hookNests(f) { nestMind = f; }
+export const inner = { begin: (...o) => begin(...o), phase: (...o) => phase(...o), done: (...o) => done(...o), go: (...o) => go(...o), look: (...o) => look(...o), say: (...o) => say(...o), stuck: (...o) => stuck(...o), safe: (...o) => safe(...o), canGet: (...o) => canGet(...o), minded: (...o) => minded(...o), away: (...o) => away(...o), springs: (...o) => springs(...o), bitesAt: (a) => bitesAt(a), fenced: (...o) => seenWay(...o),
+  eatsAt(sim, a, c, most) { const at = byMeat(sim, a, c); if (!at || c.n < 1) return false; const q = begin(sim, a, 'fetch', most); q.meat = c; q.ate = 0; go(q, at[0], at[1], slowOf(a)); say(sim, a, 'smells', { smell: c.id }); return true; } };
 function mindPeople(sim, a) {
   const M = sim.minds; if (a.mi === null && (M.scare === null || sim.tick < a.miT)) { if (M.scare === null || sim.lures === null || !toMeat(sim, a)) return false; } if (a.mi === null) { const pen = a.state !== FLEE && penned(sim, a);
     // (one that is shut in minds the wall: it hunts whoever it can get at, but does not only look up at you, guard its young or go round you: it keeps off people as it walks)
     if (!(HUNT[a.k] !== null ? (!pen || hungers(sim, a)) && notices(sim, a, HUNT[a.k]) : !pen && PLANT[a.k] && ((M.scare !== 'friendly' && guards(sim, a)) || inWay(sim, a))) && (sim.lures === null || !toMeat(sim, a))) { if (!pen) return false; shut(sim, a); } }
-  const q = a.mi, h = HUNT[a.k]; if (a.inW > 0 && !q.siege && !q.shut) { done(sim, a, 20); return false; }
+  const q = a.mi, h = HUNT[a.k]; if (a.inW > 0 && !q.siege && !q.shut && !q.nest) { done(sim, a, 20); return false; }
   if (q.siege || q.shut) { a.energy = Math.max(a.energy, q.e0); a.water = Math.max(a.water, q.w0); a.tired = Math.min(a.tired, 0.6); }          // (called away from its own night, it goes home fed no worse; and nothing starves behind your wall)
   if (q.v <= 0 || a.v > 0.2 || q.gx !== q.sx || q.gy !== q.sy) { if (a.v > 0.2 || q.v <= 0 || Math.hypot(q.gx - q.sx, q.gy - q.sy) > 2) q.mvAt = sim.tick; q.gx = q.sx; q.gy = q.sy; }
   a.thinkAt = sim.tick + secs(3); a.target = null; a.food = null; a.threat = null;
-  if (q.step) stepping(sim, a, q, h); else if (q.meat && !q.siege) feeding(sim, a, q, h); else if (q.by) passes(sim, a, q); else if (q.ph === 'shut' || q.ph === 'out') pacing(sim, a, q, h); else if (h === null) young(sim, a, q); else if (q.ph === 'watch' || q.ph === 'giveway' || q.ph === 'leave' || q.ph === 'flinch') calm(sim, a, q, h); else if (['stalk', 'stop', 'crouch', 'lunge', 'strike', 'back'].includes(q.ph)) stalking(sim, a, q, h); else siege(sim, a, q, h);
+  if (q.nest && (q.ph === 'flinch' || q.ph === 'giveway')) q.nest = null; if (q.nest) nestMind(sim, a, q, h); else if (q.step) stepping(sim, a, q, h); else if (q.meat && !q.siege) feeding(sim, a, q, h); else if (q.by) passes(sim, a, q); else if (q.ph === 'shut' || q.ph === 'out') pacing(sim, a, q, h); else if (h === null) young(sim, a, q); else if (q.ph === 'watch' || q.ph === 'giveway' || q.ph === 'leave' || q.ph === 'flinch') calm(sim, a, q, h); else if (['stalk', 'stop', 'crouch', 'lunge', 'strike', 'back'].includes(q.ph)) stalking(sim, a, q, h); else siege(sim, a, q, h);
   if (a.mi === null) return false;
   const ph = a.mi.ph; a.state = ph === 'lunge' || ph === 'shove' ? CHASE : ph === 'stalk' || ph === 'stop' || ph === 'crouch' ? STALK : ph === 'warn' ? SHOW : ph === 'strike' || ph === 'test' || ph === 'leap' ? FIGHT : a.mi.v > 0 ? WANDER : IDLE; a.why = 0; return true;
 }
@@ -217,12 +221,12 @@ const between2 = (sim, a) => { const B = sim.minds.base; return sim.world.fence 
 // it is called: the nearest of the kind, of one species, grown, and with no nest or young to mind; each keeps where it lived, and is set down out of sight in the trees if it lives far off
 function callHere(sim, c) {
   const M = sim.minds, B = M.base, w = sim.world, Z = MIND.siege; if (!B || !M.scare || M.scare === 'friendly') return; M.call = { ...c };
-  const k = SPECIES.findIndex((s) => s.id === c.kind), may = (a) => a.k === k && a.alive && a.grow >= GROWN && a.mi === null && a.tm === null && a.health > 0.45 && a.id !== c.not, far = (a) => dist(a, B.x, B.y) + (a.nest !== null || a.dependents > 0 ? 4000 : 0) - (a.id === c.id ? 1e6 : 0), A = sim.animals.filter(may).sort((p, q) => far(p) - far(q) || p.id - q.id); if (!A.length) { say(sim, { id: 0, k }, 'none'); return; }
+  const k = SPECIES.findIndex((s) => s.id === c.kind), may = (a) => a.k === k && a.alive && a.grow >= GROWN && a.mi === null && (a.tm === null || (a.id === c.id && a.tm.mum !== null && !(a.tm.slp > 0))) /* (a parent whose egg was taken: parents.js) */ && a.health > 0.45 && a.id !== c.not, far = (a) => dist(a, B.x, B.y) + (a.nest !== null || a.dependents > 0 ? 4000 : 0) - (a.id === c.id ? 1e6 : 0), A = sim.animals.filter(may).sort((p, q) => far(p) - far(q) || p.id - q.id); if (!A.length) { say(sim, { id: 0, k }, 'none'); return; }
   const pack = A.filter((a) => a.form === A[0].form).slice(0, Math.max(1, c.n || 1)), th0 = own(A[0], Math.floor(sim.tick / TPD), 21) * 2 * Math.PI, got = [];
   const fits = (a, x, y) => free(sim, a, x, y) && w.mainAt(x, y, a.m) && !M.people.some((p) => p && Math.hypot(p[0] - x, p[1] - y) < 60) && !got.some((b) => dist(b, x, y) < 3 + a.len);
   for (const a of pack) {
     const home = { x: a.x, y: a.y, h: a.h, hx: a.homeX, hy: a.homeY }; if (dist(a, B.x, B.y) > 320) { let at = null; for (let j = 0; j < 90 && !at; j++) { const th = th0 + got.length * 0.05 + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * 0.08, r = Z.from[0] + (Z.from[1] - Z.from[0]) * own(a, j, 22), x = B.x + Math.cos(th) * r, y = B.y + Math.sin(th) * r; if (fits(a, x, y)) at = [x, y]; } if (!at) continue; wake(sim, a); put(sim, a, at[0], at[1], Math.atan2(B.y - at[1], B.x - at[0])); }
-    got.push(a); const q = begin(sim, a, 'come'); q.siege = true; q.bold = c.bold !== false; q.home = home; q.e0 = a.energy; q.w0 = Math.max(0.5, a.water); q.inW = a.inW; a.inW = 0; q.th = Math.atan2(a.y - B.y, a.x - B.x) + (got.length - 1) * 0.55 * q.side; q.side = got.length % 2 ? 1 : -1;
+    if (a.tm !== null) { a.tm.on = false; a.tm.ph = ''; } got.push(a); const q = begin(sim, a, 'come'); q.siege = true; q.bold = c.bold !== false; q.home = home; q.e0 = a.energy; q.w0 = Math.max(0.5, a.water); q.inW = a.inW; a.inW = 0; q.th = Math.atan2(a.y - B.y, a.x - B.x) + (got.length - 1) * 0.55 * q.side; q.side = got.length % 2 ? 1 : -1;
   }
   if (got.length) say(sim, got[0], 'called', { count: got.length, ids: got.map((a) => a.id) });
 }

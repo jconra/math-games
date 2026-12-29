@@ -85,7 +85,7 @@ function put(sim, a, x, y, h) { const w = sim.world; a.x = a.x0 = x; a.y = a.y0 
 
 // ---- every tick there are people, before the animals step: who takes notice of which food ----
 export function stepFolk(sim) {
-  const F = sim.folk; if (!F.foods.size && !F.mine.length) return;
+  const F = sim.folk; if (F.guard !== undefined) eggs.step(sim); if (!F.foods.size && !F.mine.length) return;
   for (let i = F.mine.length - 1; i >= 0; i--) { const a = F.mine[i]; if (!a.alive) { F.mine.splice(i, 1); F.lost.push({ id: a.id, k: a.k, form: a.form, tame: a.tm.tame, cause: CAUSES[a.cause] || '', tick: sim.tick }); say(sim, a, 'lost', { cause: CAUSES[a.cause] || '', tame: a.tm.tame, trust: a.tm.trust }); for (const f of F.foods.values()) if (f.by === a) f.by = null; } }
   back(sim, F);
   // (one that goes with someone, or meets them about the lab, is not asleep to it for the length of a mouthful)

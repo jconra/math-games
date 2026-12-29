@@ -5,6 +5,7 @@
 //   take: { x, y }                     one egg out of a nest laid in the run itself, never one of its last `LEFT`
 //   hatch: { token, kind, form, sex, x, y, h }   an egg you kept warm has hatched: a baby of that kind, of the size the run's own hatch at, tame from its first breath
 //   led: { id, on, graze }                    a baby at somebody's heels (the page walks it, tame.js ride): it drinks as it goes along
+//   guard, thief                       the nests of hunters, and the two parents of each: parents.js
 //   feed: { id, n }                    n berries from somebody's low hand, eaten there and then
 // and it says, in each frame, with all else that tame.js says (folkNow): nests: [{ x, y, n, k, form, days }] those laid in the run within SEEN metres of a person
 // With none of this asked for no animal is asked anything here and no number is drawn: a run is the same run. A baby that hatched with you does not count in its kind's numbers (behaviour.js crowdOf): the wild lay as many eggs as ever.
@@ -25,14 +26,15 @@ import { makeAnimal, fitGenes, fitMass, IDLE, WANDER, REST, FOLLOW, SHOW } from 
 import { goTo, stop, wake, makeCall, WHY_STAYS } from './behaviour.js?v=44';
 import { CALL_WARNING } from './runlog.js?v=39';
 import { eatsPlants } from './firstherd.js?v=9';
+import { tellGuard, stepGuard, mindParent, actParent, guardNow, meatMum } from './parents.js?v=1';
 import { folkOf, pressed, berryFood, hookEggs, phase, end, nearest, round, put, say } from './tame.js?v=9';
 
 const dice = (n, salt) => { const s = Math.sin(n * 12.9898 + salt * 78.233) * 43758.5453; return s - Math.floor(s); }, among = ([p, q], a, salt) => p + (q - p) * dice(a.id + a.tm.k++, salt);
 const kindOf = (id) => SPECIES.findIndex((s) => s.id === id);
 
 export function tellEggs(sim, m) {
-  const F = sim.folk;
-  if (m.watch) { const by = new Map(m.watch.map((q) => [q.id, q])); for (const a of [...F.mine]) if (a.tm.mum) { const q = by.get(a.tm.mum.id); if (q) { a.tm.mum.how = q.how; by.delete(q.id); } else let_(sim, a); } for (const q of by.values()) bind(sim, q); }
+  const F = sim.folk; if (m.guard || m.thief) tellGuard(sim, m);
+  if (m.watch) { const by = new Map(m.watch.map((q) => [q.id, q])); for (const a of [...F.mine]) if (a.tm.mum && !meatMum(a)) { const q = by.get(a.tm.mum.id); if (q) { a.tm.mum.how = q.how; by.delete(q.id); } else let_(sim, a); } for (const q of by.values()) bind(sim, q); }
   if (m.take) { let best = null, bd = 3; for (const q of sim.nests) { const d = Math.hypot(q.x - m.take.x, q.y - m.take.y); if (q.alive && q.n > LEFT && d < bd) { bd = d; best = q; } } if (best) { best.n--; say(sim, { id: 0 }, 'egg', { x: best.x, y: best.y, left: best.n }); } }
   if (m.hatch) hatch(sim, m.hatch);
   if (m.led) { const a = F.mine.find((b) => b.id === m.led.id); if (a && a.tm.tame) { a.tm.led = !!m.led.on; a.tm.grazes = m.led.on ? m.led.graze || 0 : 0; wake(sim, a); } }
@@ -68,6 +70,7 @@ function let_(sim, a) { const F = sim.folk, t = a.tm, i = F.mine.indexOf(a); if 
 
 // WHAT SHE DOES, after her own thinking (tame.js mindFolk). What presses her comes first, and food held out to her; else true: she is at this; false: at her own life; undefined: let tame.js say
 function mind(sim, a, m) {
+  if (m.mum !== null && m.mum.N !== undefined) return mindParent(sim, a, m);
   const q = m.mum, tick = sim.tick, F = sim.folk; if (m.led && a.water < LED.water) a.water = LED.water; if (m.led) { const least = LED.hunters.includes(SPECIES[a.k].id) ? LED.hunts : LED.food; if (a.energy < least * a.eMax) a.energy = least * a.eMax; if (m.grazes > 0 && a.energy < LED.full * a.eMax) a.energy = Math.min(LED.full * a.eMax, a.energy + m.grazes * a.eMax * 24 * (tick - a.last) / TPD); } if (!q || m.food || m.tame) return undefined;
   const leave = () => { if (m.on) end(sim, a); q.step = ''; return false; }; if ((pressed(a) && !(m.on && m.ph === 'warn' && a.state === SHOW)) || a.inW > 0) { m.on = false; m.ph = ''; q.step = ''; return false; } if (a.water < 0.35) q.dry = true; else if (a.water > 0.9) q.dry = false; if (q.dry) return leave();
   const p = nearest(F, q.x, q.y), pd = p ? p.d : Infinity, home = Math.hypot(a.x - q.x, a.y - q.y), me = p ? Math.hypot(p.p[0] - a.x, p.p[1] - a.y) : Infinity, nose = a.len / 2;
@@ -89,10 +92,11 @@ function mind(sim, a, m) {
   if (m.on) end(sim, a); return false;
 }
 function act(sim, a, m, dt) {
+  if (m.mum !== null && m.mum.N !== undefined) return actParent(sim, a, m, dt);
   if (!m.mum || !['comes', 'nears', 'see', 'warn'].includes(m.ph)) return false; if (m.free && Math.hypot(m.sx - a.x, m.sy - a.y) > 0.3) goTo(sim, a, m.sx, m.sy, m.ph === 'comes' && m.mum.step === 'back' ? 1.35 : 1, dt); else { stop(a); round(sim, a, m.lx, m.ly, dt); } return true;
 }
 // the nests laid in the run, near people
 function told(sim) {
-  const F = sim.folk, half = sim.world.width / 2, out = []; for (const q of sim.nests) { if (!q.alive || q.n < 1 || q.dry) continue; const p = nearest(F, q.x, q.y); if (p && p.d < SEEN) out.push({ x: Math.round((q.x - half) * 100) / 100, z: Math.round((q.y - half) * 100) / 100, n: q.n, k: q.k, form: q.form | 0, days: Math.round((q.hatchAt - sim.tick) / TPD * 100) / 100 }); } return { nests: out };
+  const F = sim.folk, half = sim.world.width / 2, out = []; for (const q of sim.nests) { if (!q.alive || q.n < 1 || q.dry) continue; const p = nearest(F, q.x, q.y); if (p && p.d < SEEN) out.push({ x: Math.round((q.x - half) * 100) / 100, z: Math.round((q.y - half) * 100) / 100, n: q.n, k: q.k, form: q.form | 0, days: Math.round((q.hatchAt - sim.tick) / TPD * 100) / 100 }); } return { nests: out, ...(F.guard ? { guard: guardNow(sim) } : null) };
 }
-hookEggs({ tell: tellEggs, mind, act, told, meal: mealOf });
+hookEggs({ tell: tellEggs, step: stepGuard, mind, act, told, meal: mealOf });
