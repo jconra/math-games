@@ -1,6 +1,6 @@
 // A DINOSAUR OF YOUR OWN: feed a plant eater from your hand till it trusts you. With berries on you the one sign at it says "Offer berries", at its head or at any side of it; you go round
 // to its head by yourself (offer.js), a step before its mouth, hold them out, and it turns to you, comes and eats from your hand. If it does not come in a few seconds you go round once more, and then the hand goes back with a word that says why. The question for the handful is on the card while it chews (labs/dino/feedsum.js: its own numbers); with the math off the ring fills first.
-// How far it trusts you is seen: it comes sooner, you stand nearer, and the sign says how many more handfuls. Then it is yours: it puts its nose to you, has a name, and goes with you.
+// How far it trusts you is seen: it comes sooner, you stand nearer, and the sign says how many more handfuls. Then it is yours: it puts its nose to you, has a name, and goes home to the lab: it lives there, and comes to meet you when you are back. Told Come at its sign, or on its page, it goes with you.
 // What the animal does is the island's (isle.tame: labs/dino/taming.js); every number here is rules_tame.js's.
 //   the system (systems.js): keys(), step(dt), draw(r), busy, plain()      its page of all of yours: tamepage.js
 // THE HAND held out is `arm` below (pi-nebula's setHold, as labs/dino/trytame.js has it); through your own eyes your arms are drawn for it (gather.js: `arms`).
@@ -10,6 +10,7 @@ import { UNIT } from '../../labs/holo-ui/unit.js?v=1';
 import { makePrompt } from '../../labs/holo-ui/prompt.js?v=10';
 import { makeOver } from '../../labs/holo-ui/over.js?v=10';
 import { setHold } from '../../pi-nebula/src/moves.js';
+import { MOVE } from '../../pi-nebula/src/player.js';
 import { ask as sumOf, factsOf, FITS, LADDER } from '../../labs/dino/feedsum.js?v=2';
 import { standAt, wayRound, lengthOf } from './offer.js?v=1';
 import { roomFor } from './stops.js?v=15';
@@ -19,7 +20,7 @@ import { makeBeastPack } from './beastpack.js?v=9';
 import { makeAnimalsPage } from './tamepage.js?v=13';
 import { makeHunter } from './hunter.js?v=6';
 import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=2';
-import { TAME, HUNTER, moreMeals, handfulsLeft } from './rules_tame.js?v=8';
+import { TAME, HUNTER, moreMeals, handfulsLeft, runsOf } from './rules_tame.js?v=8';
 export { handfulsLeft };
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => t * t * (3 - 2 * t), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, k) => a + (b - a) * k, NONE = { x: 0, y: 0, mag: 0 };
@@ -98,6 +99,7 @@ export async function make(G) {
   function letGo(word = '') { if (!J) return; const j = J; J = null; if (ask.isOpen) ask.shut(); ask.ringOff(); hush(); T.letGo(); if (word) carry.word(word); if (j.tool && !carry.hand && count(carry.inv, j.tool)) carry.hold(j.tool); }
   function spend(n, good = 'berries') { let left = n; carry.inv.slots.forEach((q, i) => { if (left > 0 && q && q.id === good) left -= takeOut(carry.inv, i, left)?.n || 0; }); carry.A.changed(); }
   T.on((e) => {
+    if (e.what === 'goes home') { carry.word((nameOf(e.id) || 'It') + ' has gone home to the lab'); G.saved(); }          // (told to stay somewhere, and forgotten there)
     if (e.what === 'ate' && e.food !== 'hand' && (T.of(e.id)?.tame || S.hunter?.job?.id === e.id)) play('chews', over(e.id));
     if (e.what === 'ate' && e.food === 'hand') { spend(e.berries, e.good); play('berries taken', over(e.id)); }          // (what it ate is gone, also when you have just let go)
     if (!J || e.id !== J.id) return;
@@ -114,7 +116,9 @@ export async function make(G) {
     ask.open({ at: footOf(j.id), up: 1.35, wide: 0.8, who: () => (view.own ? null : me.pos), to: { x: me.pos.x, z: me.pos.z }, q, pick: (i, how) => play(how.right ? 'right' : 'wrong'), left: () => { play('card shuts'); if (J === j && j.state === 'ask') letGo(); }, done: () => { play('card shuts'); if (J !== j) return; if (j.full) { letGo('It is full'); G.saved(); return; } j.state = 'hold'; j.soon = ['next', 0.3]; G.saved(); } });
   }
   // IT TRUSTS YOU: its nose comes to you, your hand to its nose, and it has a name
-  function joins(id) { if (!T.note(id).name) T.note(id, { name: freeName(used(), id) }); T.order(id, 'follow', { who: 0 }); G.saved(); }
+  // (DECIDED 2026-12-28, what it does first: "B: it lives by the lab, and comes to meet you when you are there". The rest of it is the simulation's: labs/ecosystem-rt/tamerules.js `home`)
+  function joins(id) { if (!T.note(id).name) T.note(id, { name: freeName(used(), id) }); T.order(id, 'home', { x: G.lab.x, z: G.lab.z }); G.saved(); }
+  const goesHome = (id) => { const m = T.of(id); if (m && m.order === 'home') carry.word((nameOf(id) || 'It') + (m.x != null && Math.hypot(m.x - G.lab.x, m.z - G.lab.z) < T.rules.home.r ? ' lives at the lab now' : ' goes home to the lab')); };
   // (a big hunter has had its last meal, and you put the card away, or had gone off before it ate: told from where you are)
   function alone(id) { joins(id); owed = id; carry.word(nameOf(id) + ' trusts you'); play('right'); }
   function moment() { const id = J.id; J.state = 'moment'; J.t = 0; J.soon = null; T.wait(true); T.nudge(id, () => { const [fx, fz] = fwd(), [f, r, y] = TAME.pat.nose; return { x: me.pos.x + (fx * f - fz * r) * size, y: me.drawnY + y * size, z: me.pos.z + (fz * f + fx * r) * size }; }, TAME.nose[1]); joins(id); play('right'); }
@@ -163,7 +167,7 @@ export async function make(G) {
       if (J.t > J.last || (held && J.tries > 3)) { letGo(NO_WAY); return null; }
       look(dt, m); return { ...o, move: { x: 0, y: 1, mag: clamp((0.4 + J.gap * 1.2) / 2, 0.15, 1) }, run: false, yaw: Math.atan2(x - me.pos.x, z - me.pos.z) };
     }
-    if (J.state === 'moment' && J.t > TAME.moment) { const id = J.id; letGo(); hello(id); return null; }
+    if (J.state === 'moment' && J.t > TAME.moment) { const id = J.id; letGo(); goesHome(id); hello(id); return null; }
     if (J.soon && (J.soon[1] -= dt) <= 0) { const w = J.soon[0]; J.soon = null; if (w === 'ask') question(); else next(); if (!J) return null; }
     // IT COMES IN A FEW SECONDS, or you are told why it does not: eating it comes on, and as long as its head comes nearer; looking at you it is given twice as long. Before that you go round to its head
     // once more, for it may have turned away, or stand too near you
@@ -195,6 +199,9 @@ export async function make(G) {
   seconds.push((id) => { if (T.led?.(id)) return null; const m = T.of(id), o = T.offers(me.pos.x, me.pos.z, 12).find((q) => q.id === id); const f = o?.eats === 'meat' ? S.hunter.food(o.meal) : null; return m && o && o.may && (o.eats === 'meat' ? f : have()) && (m.food < TAME.hungry.food || m.health < TAME.hungry.health) ? { text: 'Offer ' + (f ? S.hunter.name(f.id) : 'berries'), act: () => start(id, false) } : null; });
   // (one that brings a key of its own, `code` and `letter`, may be a third: lead.js)
   const CODES = ['KeyF', 'KeyG'], LETTERS = ['F', 'G'];
+
+  // (how fast each of yours runs, by its kind, told to the island: it goes with you as fast as its page says. One hurt goes as it can)
+  let toldAt = 0; const speeds = (dt) => { if ((toldAt -= dt) > 0) return; toldAt = 1; for (const m of mine()) T.runs?.(m.id, Math.round(runsOf(m, MOVE) * 10) / 10); };
 
   // ---- the markers over yours ----
   const marks = new Map(), at3 = new THREE.Vector3(), says = () => G.address?.get('hungry') || TAME.hungry.says;
@@ -247,7 +254,7 @@ export async function make(G) {
     S, page, mount, pack, get job() { return J; }, get busy() { return parts.some((p) => p.busy); }, order, name: S.name, start, letGo, marks,
     keys() { for (const p of parts) p.keys?.(); second.forEach((q, i) => { if (!carry.open && input.tap(q.code || CODES[i])) q.act(); }); },
     step(dt) {
-      if (owed && !J) { hello(owed); owed = 0; } if (asked.length) given(dt); catchUp(dt); near = null; for (const p of parts) p.step?.(dt); const g = gather.sign, id = g && g.beast; second = [];
+      if (owed && !J) { hello(owed); owed = 0; } if (asked.length) given(dt); speeds(dt); catchUp(dt); near = null; for (const p of parts) p.step?.(dt); const g = gather.sign, id = g && g.beast; second = [];
       if (J && !ask.isOpen && J.state !== 'ring' && J.soon?.[0] !== 'ask' /* (the question that comes may be this very number) */) { const a = T.of(J.id), o = J.state === 'moment' ? null : T.offers(me.pos.x, me.pos.z, 30).find((q) => q.id === J.id), at = over(J.id, 0.34); if (at) gather.sign = J.state === 'moment' ? (J.t > 1.2 ? { key: '', text: (nameOf(J.id) || 'It') + ' trusts you', dull: false, up: 0, aside: 34, at } : null) : o && !o.tame && o.trust > 0 ? { key: '', text: (o.eats === 'meat' ? moreMeals : moreWord)(handfulsLeft(o.trust, o.needs)), dull: false, up: 0, aside: 34, at } : null; }
       if (id && T.of(id)?.tame) { near = { beast: id }; for (const f of seconds) { const q = f(id); if (q && second.length < (q.code ? 3 : 2)) second.push(q); } }
       if (g) g.below = second.length * 50;

@@ -1,5 +1,5 @@
 // YOUR ANIMALS' PAGE: "Animals" beside "Carrying", "Make" and "Plan" on what you carry. The one chosen stands on it as a figure of light, turning (its own model's lines), with its name, what it
-// is, its food, water and health as plain numbers, what it is doing, and what it can be told; the others are a tap away. A name is changed here, from ready ones or typed (the keyboard comes up
+// is, how fast it runs and what it carries, its food, water and health as plain numbers, what it is doing, and what it can be told; the others are a tap away. A name is changed here, from ready ones or typed (the keyboard comes up
 // only when the box is tapped, as on the slides). What the animals do is tame.js's and the island's: this file only shows and asks.
 //   const P = makeAnimalsPage(G, { S, order, acts })    P.open  P.show(on)  P.busy  P.keys()  P.step(dt)  P.draw(renderer)    acts: [(id) => null or { text, act, dull }], more it can be told
 import { pounds } from '../../labs/dino/feedsum.js?v=2';
@@ -12,7 +12,8 @@ import { fit } from '../../labs/holo-ui/inventory.js?v=18';
 import { hang, lowTabs, lowButton, SMALL, tabRow, overTab } from '../../labs/holo-ui/low.js?v=4';
 import { wireOf } from '../../labs/holo-ui/figure.js?v=8';
 import { Body } from '../../labs/dino/bodies.js?v=21';
-import { TAME } from './rules_tame.js?v=8';
+import { MOVE } from '../../pi-nebula/src/player.js';
+import { TAME, runsOf, holdsOf, milesAnHour } from './rules_tame.js?v=8';
 
 const TAB = ['tab:animals', 'Animals'], WIDE = [712, 432], TALL = [424, 640];
 // ITS OWN MODEL AS LINES: a body of the model stood in its resting clip, its skin worked out once, corners closer than a fortieth of its length drawn together so that the lines are few enough
@@ -26,9 +27,12 @@ export function wireBeast(M) {
 // what it is doing, in a word or two
 export const DOING = { come: 'Coming to you', look: 'Watching you', eat: 'Eating', chew: 'Eating', greet: 'Pleased to see you', startled: 'Startled', guard: 'Watching a hunter', meets: 'Going to meet a hunter', roars: 'Roaring at a hunter', stuck: 'Cannot get to you', ride: 'Carrying you' };
 export function doingOf(m, plain = '', roped = '') {
-  if (m.asleep || plain === 'asleep') return 'Asleep'; const ph = m.led && m.ph === 'ride' ? '' : m.ph; /* (a baby at your heels is led by the same means, and carries nobody) */ if (ph === 'ride') return DOING.ride; if (m.hurt) return 'Hurt and resting'; if (DOING[ph]) return DOING[ph]; if (m.stuck) return DOING.stuck;
-  if (plain === 'eating') return 'Eating'; if (plain === 'drinking') return 'Drinking'; if (m.food < 25) return 'Hungry'; if (m.water < 25) return 'Thirsty'; if (roped) return roped === 'tied' ? 'Tied up' : 'On your rope'; return m.order === 'follow' ? 'Coming with you' : m.order === 'home' ? 'Keeping to the lab' : 'Staying here';
+  if (m.asleep || plain === 'asleep') return 'Asleep'; const ph = m.led && m.ph === 'ride' ? '' : m.ph; /* (a baby at your heels is led by the same means, and carries nobody) */ if (ph === 'ride') return DOING.ride; if (m.hurt) return 'Hurt and resting'; if (DOING[ph]) return DOING[ph]; if (m.stuck) return m.order === 'home' && ph === 'home' ? 'Cannot get to the lab' : DOING.stuck;
+  if (plain === 'eating') return 'Eating'; if (plain === 'drinking') return 'Drinking'; if (m.food < 25) return 'Hungry'; if (m.water < 25) return 'Thirsty'; if (roped) return roped === 'tied' ? 'Tied up' : 'On your rope'; return m.order === 'follow' ? 'Coming with you' : m.order === 'home' ? (ph === 'home' ? 'On its way to the lab' : 'At home by the lab') : 'Staying here';
 }
+
+// how fast it runs, and how much it carries, as it is now: [text, text] (rules_tame.js BEASTS)
+export const canOf = (m, you = MOVE) => { const lb = holdsOf(m); return ['Runs ' + milesAnHour(runsOf(m, you)) + ' mph', lb ? 'Carries ' + String(lb).replace(/\B(?=(\d{3})+$)/g, ',') + ' pounds' : 'Carries nothing']; };
 
 export function makeAnimalsPage(G, { S, order, acts = [] }) {
   const { carry, camera, isle, sounds, input } = G, A = carry.A, scene = new THREE.Scene(), root = new THREE.Group(); scene.add(root); let chosen = 0, tall = null, low = null, naming = false, from = 0, typing = null, box = null, open = false, list = [], look = 0, seen = '', fresh = true; const figures = new Map(); let fig = null;
@@ -37,7 +41,7 @@ export function makeAnimalsPage(G, { S, order, acts = [] }) {
   carry.pressed = (x, y, touch) => (open ? pressed(x, y, touch) : pressed0.call(carry, x, y, touch)); const isOpen = Object.getOwnPropertyDescriptor(carry, 'open').get; Object.defineProperty(carry, 'open', { configurable: true, get: () => open || isOpen.call(carry) });
 
   const now = () => list.find((m) => m.id === chosen) || list[0] || null, titleOf = (m) => m.called || m.name, N = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
-  function read() { list = S.mine(); if (!list.some((m) => m.id === chosen)) chosen = list[0]?.id || 0; const near = now() && isle.near(now().x, now().z, 2).animals.find((a) => a.id === chosen); for (const m of list) m.says = doingOf(m, m.id === chosen && near ? near.doing : '', S.roped?.(m.id)); const s = JSON.stringify([list.map((m) => [m.id, m.called, m.food, m.water, m.health, m.says, m.order]), chosen, buttonsOf(now()).map((b) => [b.text, b.dull]), input.touch]); if (s !== seen) { seen = s; P.dirty = true; } }
+  function read() { list = S.mine(); if (!list.some((m) => m.id === chosen)) chosen = list[0]?.id || 0; const near = now() && isle.near(now().x, now().z, 2).animals.find((a) => a.id === chosen); for (const m of list) m.says = doingOf(m, m.id === chosen && near ? near.doing : '', S.roped?.(m.id)); const s = JSON.stringify([list.map((m) => [m.id, m.called, m.food, m.water, m.health, m.says, m.order, ...canOf(m)]), chosen, buttonsOf(now()).map((b) => [b.text, b.dull]), input.touch]); if (s !== seen) { seen = s; P.dirty = true; } }
   // what it can be told
   function buttonsOf(m) { if (!m) return []; const tied = S.roped?.(m.id) /* (its rope says where it goes) */, L = tied ? [] : [m.order === 'follow' ? { text: 'Stay', act: () => order(m.id, 'stay') } : { text: 'Come', act: () => order(m.id, 'follow') }]; if (!tied && m.order !== 'home') L.push({ text: 'Go to the lab', act: () => order(m.id, 'home') }); for (const f of acts) { const b = f(m.id, m); if (b) L.push(b); } return L; }
 
@@ -45,6 +49,8 @@ export function makeAnimalsPage(G, { S, order, acts = [] }) {
   const tabs = (g, x, y) => { const row = tabRow(A.tabs.map((q) => q[1]), P.w - x); A.tabs.forEach(([id, t], i) => { const { w, text } = row[i], at = x + row[i].x, on = id === TAB[0], up = overTab(A), hot = !on && P.hit(id, at, y - 24 - up, w - 12, 26 + up, { tab: id.slice(4) }); drawTab(g, at, y - 24, w, 24, on); write(g, t, x + text, y - 7, 12, { colour: on || hot ? INK.hot : INK.soft }); }); };
   const button = (g, id, t, x, y, w, h, o = {}) => { const hot = !o.dull && P.hit(id, x, y, w, h, o); drawButton(g, x, y, w, h, o.dull ? 'off' : hot ? 'hot' : o.on ? 'on' : ''); const s = Math.min(12, 12 * (w - 16) / Math.max(1, widthOf(t, 12))); write(g, t, x + w / 2, y + h / 2 + 6, s, { align: 'center', colour: o.dull ? INK.dim : o.on ? '#ffffff' : INK.hot, weight: o.on ? 1.35 : 1 }); if (o.on) { g.fillStyle = '#ffffff'; g.fillRect(x + 12, y + h - 5, w - 24, 2); } };          // (on: the one you are looking at)
   function ring(g, cx, cy, R) { g.save(); for (const [r, a, lw] of [[1, 1, 2], [0.86, 0.45, 0.8], [0.62, 0.7, 1.2], [1.16, 0.25, 0.8]]) { g.globalAlpha = a; g.beginPath(); g.ellipse(cx, cy, R * r, R * r * 0.24, 0, 0, 7); glow(g, lw, INK.line, 1.1); } g.restore(); }
+  // (how fast it runs and what it carries, side by side)
+  const able = (g, m, x, y, W) => { const [a, b] = canOf(m), S = Math.min(12, 12 * (W - 16) / (widthOf(a, 12) + widthOf(b, 12))); write(g, a, x, y, S, { colour: INK.hot }); write(g, b, x + widthOf(a, S) + 16, y, S, { colour: INK.hot }); };
   const STANDS = { wide: [212, 330, 150], tall: [212, 262, 132] }, stand = () => (low ? [Math.round(low.w * 0.235), herd().y - 38, 114] : tall ? STANDS.tall : STANDS.wide);          // where its figure stands: the middle of its ring, and the ring's half width
   // (there the others stand under it, in rows: how many side by side, how wide, and where the first row begins)
   const herd = () => { const n = Math.min(list.length, 8), room = Math.round(low.w * 0.47) - 44, cols = n < 4 ? Math.max(2, n) : n === 4 ? 2 : (room - 24) / 4 >= 76 ? 4 : 3, rows = n > 1 ? Math.ceil(n / cols) : 0; return { n, cols, w: (room - 8 * (cols - 1)) / cols, y: low.h - 16 - rows * 54 + (rows ? 8 : 0) }; };
@@ -52,8 +58,8 @@ export function makeAnimalsPage(G, { S, order, acts = [] }) {
   function across(g) {
     const w = P.w, h = P.h, m = now(), bh = 46; drawFrame(g, 0, 0, w, h, { cut: [0, 14, 14, 14], steps: { bottom: [[110, -110, 6]] }, lit: ['bottom0'], film: 0.72 }); lowTabs(g, P, low, A.tabs.map(([id, t]) => [id, t, { tab: id.slice(4) }]), TAB[0], { shut: { does: () => show(false) } }); if (!m) { ['No animals yet.', 'Offer berries to a plant eater,', 'or meat to a hunter, till it trusts you.'].forEach((t, i) => write(g, t, w / 2, h / 2 - 24 + i * 28, i ? 13 : 16, { align: 'center', colour: i ? INK.text : INK.hot })); return; }
     const [cx, cy, R] = stand(), x = Math.round(w * 0.47), W = w - x - 18; ring(g, cx, cy, R); if (naming) { namesLow(g, m, x, W, bh); return; }
-    const name = titleOf(m), bw0 = 88, S0 = Math.min(20, 20 * (W - bw0 - 14) / widthOf(name, 20)); write(g, name, x, 38, S0, { colour: INK.hot, weight: 1.05 }); lowButton(g, P, 'name', m.called ? 'Rename' : 'Name it', w - 18 - bw0, 12, bw0, bh, { does: () => { naming = true; from = 0; P.dirty = true; } }); const kind = 'A' + (/^[AEIOU]/i.test(m.name) ? 'n ' : ' ') + m.name + (m.kg ? ', about ' + N(pounds(m.kg)) + ' lb' : ''); write(g, kind, x, 75, Math.min(11.5, Math.max(SMALL - 0.5, 11.5 * W / widthOf(kind, 11.5))), { colour: INK.soft }); write(g, m.says, x, 95, 13, { colour: INK.text });
-    [['Food', m.food], ['Water', m.water], ['Health', m.health]].forEach(([n, v], i) => { const px = x + i * W / 3, lowly = v < 40, a = write(g, String(Math.round(v)), px, 134, 22, { colour: lowly ? '#ffffff' : INK.hot, weight: lowly ? 1.4 : 1 }); write(g, n, px + a + 8, 134, 11, { colour: INK.soft }); });
+    const name = titleOf(m), bw0 = 88, S0 = Math.min(20, 20 * (W - bw0 - 14) / widthOf(name, 20)); write(g, name, x, 38, S0, { colour: INK.hot, weight: 1.05 }); lowButton(g, P, 'name', m.called ? 'Rename' : 'Name it', w - 18 - bw0, 12, bw0, bh, { does: () => { naming = true; from = 0; P.dirty = true; } }); const kind = 'A' + (/^[AEIOU]/i.test(m.name) ? 'n ' : ' ') + m.name + (m.kg ? ', about ' + N(pounds(m.kg)) + ' lb' : ''); write(g, kind, x, 73, Math.min(11.5, Math.max(SMALL - 0.5, 11.5 * W / widthOf(kind, 11.5))), { colour: INK.soft }); able(g, m, x, 90, W); write(g, m.says, x, 109, 13, { colour: INK.text });
+    [['Food', m.food], ['Water', m.water], ['Health', m.health]].forEach(([n, v], i) => { const px = x + i * W / 3, lowly = v < 40, a = write(g, String(Math.round(v)), px, 141, 22, { colour: lowly ? '#ffffff' : INK.hot, weight: lowly ? 1.4 : 1 }); write(g, n, px + a + 8, 141, 11, { colour: INK.soft }); });
     const L = buttonsOf(m), rows = Math.max(2, Math.ceil(L.length / 3)), bw = (W - 16) / 3, y = h - 16 - rows * bh - (rows - 1) * 8; L.forEach((b, i) => lowButton(g, P, 'act' + i, b.text, x + (i % 3) * (bw + 8), y + Math.floor(i / 3) * (bh + 8), bw, bh, { does: b.act, dull: b.dull }));
     if (list.length > 1) { const { cols, w: tw, y: y0 } = herd(); list.slice(0, 8).forEach((q, i) => lowButton(g, P, 'one' + q.id, titleOf(q), 18 + (i % cols) * (tw + 8), y0 + Math.floor(i / cols) * (bh + 8), tw, bh, { on: q.id === chosen, does: () => { chosen = q.id; pickFigure(); read(); P.dirty = true; } })); }
   }
@@ -67,9 +73,9 @@ export function makeAnimalsPage(G, { S, order, acts = [] }) {
     const [cx, cy, R] = T0 ? STANDS.tall : STANDS.wide; ring(g, cx, cy, R); const x = T0 ? 22 : 416, W = w - x - 22, bh = A.touch ? 46 : 34;
     if (naming) { names(g, m, x, T0 ? 318 : 34, W, bh); return; }
     // its name, and what it is
-    let y = T0 ? 36 : 48; const name = titleOf(m), S0 = Math.min(22, 22 * (W - 102) / widthOf(name, 22)); write(g, name, x, y, S0, { colour: INK.hot, weight: 1.05 }); button(g, 'name', m.called ? 'Rename' : 'Name it', w - 22 - 84, y - 23, 84, A.touch ? 36 : 28, { does: () => { naming = true; from = 0; P.dirty = true; } }); write(g, 'A' + (/^[AEIOU]/i.test(m.name) ? 'n ' : ' ') + m.name + (m.kg ? ', about ' + N(pounds(m.kg)) + ' lb' : ''), x, y + 24, 11.5, { colour: INK.soft }); write(g, m.says, x, y + (T0 ? 46 : 52), 13, { colour: INK.text });
+    let y = T0 ? 36 : 48; const name = titleOf(m), S0 = Math.min(22, 22 * (W - 102) / widthOf(name, 22)); write(g, name, x, y, S0, { colour: INK.hot, weight: 1.05 }); button(g, 'name', m.called ? 'Rename' : 'Name it', w - 22 - 84, y - 23, 84, A.touch ? 36 : 28, { does: () => { naming = true; from = 0; P.dirty = true; } }); write(g, 'A' + (/^[AEIOU]/i.test(m.name) ? 'n ' : ' ') + m.name + (m.kg ? ', about ' + N(pounds(m.kg)) + ' lb' : ''), x, y + 23, 11.5, { colour: INK.soft }); able(g, m, x, y + 42, T0 ? 262 : W); write(g, m.says, x, y + (T0 ? 64 : 65), 13, { colour: INK.text });
     // plain numbers: food, water, health
-    y = T0 ? 326 : 152; [['Food', m.food], ['Water', m.water], ['Health', m.health]].forEach(([n, v], i) => { const px = x + i * W / 3, low = v < 40; write(g, String(Math.round(v)), px, y, 24, { colour: low ? '#ffffff' : INK.hot, weight: low ? 1.4 : 1 }); write(g, n, px, y + 21, 10.5, { colour: INK.soft }); });
+    y = T0 ? 326 : 154; [['Food', m.food], ['Water', m.water], ['Health', m.health]].forEach(([n, v], i) => { const px = x + i * W / 3, low = v < 40; write(g, String(Math.round(v)), px, y, 24, { colour: low ? '#ffffff' : INK.hot, weight: low ? 1.4 : 1 }); write(g, n, px, y + 21, 10.5, { colour: INK.soft }); });
     // what it can be told
     y = T0 ? 366 : 196; const L = buttonsOf(m), cols = 2, bw = (W - 10 * (cols - 1)) / cols; L.forEach((b, i) => button(g, 'act' + i, b.text, x + (i % cols) * (bw + 10), y + Math.floor(i / cols) * (bh + 10), bw, bh, { does: b.act, dull: b.dull }));
     // the others
@@ -107,7 +113,7 @@ export function makeAnimalsPage(G, { S, order, acts = [] }) {
     step(dt) {
       if (!root.visible) return; if (open && !G.may()) show(false); if (!P.group.visible && !open) { root.visible = false; cone.set(W3, P); return; } layout(); if (open && (look -= dt) <= 0) { look = 0.3; read(); if (!fig) pickFigure(); }
       const D = 1.15, s1 = fit(camera, D, tall ? P.w + 20 : 250 + 372 + 262 + 40, tall ? P.h + 40 : 480, ...(tall ? [0.93, 0.8] : [0.8, 0.74])); camera.getWorldDirection(F3); W3.copy(camera.position).addScaledVector(F3, D); W3.y += 0.006 * Math.sin(A.t * 1.3) - (tall ? 0 : 0.012); let s = s1; if (low) { W3.y += 0.012 - 0.003 * Math.sin(A.t * 1.3); s = hang(W3, camera, D, low, A.H); } const k = fresh ? 1 : 1 - Math.exp(-dt * 13); root.position.lerp(W3, k); root.quaternion.slerp(camera.quaternion, k); root.scale.setScalar(s); P.group.scale.setScalar(1); fresh = false;
-      if (fig) { const [cx, cy, R] = stand(), big = Math.min(2 * R * 0.98 / fig.long, (low ? cy - 34 : tall ? 170 : 250) / fig.high); fig.group.scale.setScalar(big); P.spot(cx, cy, 0, fig.group.position); fig.group.rotation.set(0.12, 0.9 + A.t * 0.3, 0); fig.group.userData.u.uOpen.value = P.open; fig.group.visible = P.open > 0.3; }
+      if (fig) { const [cx, cy, R] = stand(), big = Math.min(2 * R * 0.98 / fig.long, (low ? cy - 34 : tall ? 156 : 250) / fig.high); fig.group.scale.setScalar(big); P.spot(cx, cy, 0, fig.group.position); fig.group.rotation.set(0.12, 0.9 + A.t * 0.3, 0); fig.group.userData.u.uOpen.value = P.open; fig.group.visible = P.open > 0.3; }
       const h = open && last && !last.buttons ? find(...spotOf(last, G.canvas)) : null; P.setHot(h && h.r ? h.r.id : null); if (open) G.canvas.style.cursor = h && h.r ? 'pointer' : ''; P.update(dt); root.updateMatrixWorld(true); cone.set(A.wristAt(at3), P, 0.012);
     },
     draw(r) { if (!root.visible) return; const auto = r.autoClear; r.autoClear = false; r.clearDepth(); r.render(scene, camera); r.autoClear = auto; },

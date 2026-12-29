@@ -444,9 +444,9 @@ function live(sim, a, dt) {
   let burn = a.restSec;
   if (sim.heat < 0) burn -= a.coldK * sim.heat;
   if (a.v > 0.01) {
-    const e = a.v <= a.walk || a.soar ? 0 : Math.min(a.mi?.ph === 'lunge' ? 1 : Infinity, (a.v - a.walk) / (a.vtop - a.walk)); /* (a spring at a person is its dash, whatever its own legs: people.js walk) */ { const mv = a.moveK * a.v * (1 + T.sprintExtra * e * e) * (a.climb > 0 ? 1 + 3 * Math.sin(a.climb * Math.PI / 180) : 1); burn += mv; a.walkE += mv * dt; } a.odo += a.v * dt; if (a.trip !== null) a.tripD += a.v * dt;
+    const e = a.v <= a.walk || a.soar ? 0 : Math.min(a.mi?.ph === 'lunge' || (a.tm !== null && a.tm.run) ? 1 : Infinity, (a.v - a.walk) / (a.vtop - a.walk)); /* (a spring at a person is its dash, whatever its own legs: people.js walk; and so is a tame one's run beside you: tame.js) */ { const mv = a.moveK * a.v * (1 + T.sprintExtra * e * e) * (a.climb > 0 ? 1 + 3 * Math.sin(a.climb * Math.PI / 180) : 1); burn += mv; a.walkE += mv * dt; } a.odo += a.v * dt; if (a.trip !== null) a.tripD += a.v * dt;
     // running uses up breath (SEEN clock), faster in the heat for a body that holds heat in
-    if (e > EASY) { const x = (e - EASY) / (1 - EASY); a.wind -= x * x / (a.windSecs * a.windK) * (1 + hot * a.heat) * dt; if (a.wind < 0) a.wind = 0; }
+    if (e > EASY && !(a.tm !== null && a.tm.run && a.tm.on)) { const x = (e - EASY) / (1 - EASY); a.wind -= x * x / (a.windSecs * a.windK) * (1 + hot * a.heat) * dt; if (a.wind < 0) a.wind = 0; }
     else if (a.wind < 1) a.wind += 0.0125 * dt;
     a.water -= a.wSec * (1 + 0.6 * hot + 0.5 * e) * dt; a.tired += ((a.eats & B_MEAT) !== 0 ? sim.tireUp : sim.tireUpP) * (1 + 0.5 * e) * dt;
   } else {
