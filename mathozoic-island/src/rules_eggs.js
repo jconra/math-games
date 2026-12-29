@@ -44,7 +44,7 @@ export const BABY = {
   feet: 26,
   dries: 40,                                            // seconds till its coat is dry, once it has shaken itself. STAND-IN
   // a baby drawn with another animal's model has a coat of its own colour over it, till it has grown into its own: his: "a mid-hunter like a carno it could use the Trex baby model and then grow up as your pet". Shares of red, green, blue
-  coats: { midhunter: [1.3, 0.62, 0.52] },
+  coats: { midhunter: [0.95, 0.5, 0.43] },
   names: ['Peanut', 'Poppy', 'Button', 'Bean', 'Pip', 'Waffle', 'Sprout', 'Coco', 'Noodle', 'Dot', 'Pumpkin', 'Ziggy', 'Mango', 'Tiny', 'Pogo', 'Olive'],
 };
 // THE HATCHERY LOG: what a grown one weighs (pounds) and eats, and one thing that is true of it. Weights: Triceratops 6 to 9 tonnes (Benson and others 2014), Parasaurolophus 2.5, Gallimimus 0.44, Pachycephalosaurus 0.45, Ankylosaurus 5 to 8,
@@ -70,5 +70,5 @@ export const LOG = {
 export const SIZES = {
   horned: { long: 0.79, tall: 0.42 }, duckbill: { long: 0.66, tall: 0.42 }, runner: { long: 0.62, tall: 0.5 }, domehead: { long: 0.47, tall: 0.45 }, clubtail: { long: 0.72, tall: 0.32 },
   plateback: { long: 0.59, tall: 0.45 }, eggthief: { long: 0.28, tall: 0.5 }, longneck: { long: 1.67, tall: 0.42 }, raptor: { long: 0.51, tall: 0.42 },
-  midhunter: { long: 0.8, tall: 0.5 }, tyrant: { long: 1.1, tall: 0.5 }, fisher: { long: 1.3, tall: 0.5 },
+  midhunter: { long: 0.82, tall: 0.49 }, tyrant: { long: 1.41, tall: 0.47 }, fisher: { long: 0.99, tall: 0.43 },
 };
