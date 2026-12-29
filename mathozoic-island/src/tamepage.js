@@ -25,9 +25,9 @@ export function wireBeast(M) {
   B.dispose(); let low = Infinity; for (let i = 1; i < pos.length; i += 3) low = Math.min(low, pos[i]); for (let i = 1; i < pos.length; i += 3) pos[i] -= low; return { group: wireOf(pos), long: long * k, high: high * k };
 }
 // what it is doing, in a word or two
-export const DOING = { come: 'Coming to you', look: 'Watching you', eat: 'Eating', chew: 'Eating', greet: 'Pleased to see you', startled: 'Startled', guard: 'Watching a hunter', meets: 'Going to meet a hunter', roars: 'Roaring at a hunter', stuck: 'Cannot get to you', ride: 'Carrying you' };
+export const DOING = { come: 'Coming to you', look: 'Watching you', eat: 'Eating', chew: 'Eating', greet: 'Pleased to see you', startled: 'Startled', guard: 'Watching a hunter', meets: 'Going to meet a hunter', roars: 'Roaring at a hunter', stuck: 'Cannot get to you', bank: 'Waiting on the bank', fords: 'Looking for a ford', ride: 'Carrying you' };
 export function doingOf(m, plain = '', roped = '') {
-  if (m.asleep || plain === 'asleep') return 'Asleep'; const ph = m.led && m.ph === 'ride' ? '' : m.ph; /* (a baby at your heels is led by the same means, and carries nobody) */ if (ph === 'ride') return DOING.ride; if (m.hurt) return 'Hurt and resting'; if (DOING[ph]) return DOING[ph]; if (m.stuck) return m.order === 'home' && ph === 'home' ? 'Cannot get to the lab' : DOING.stuck;
+  if (m.asleep || plain === 'asleep') return 'Asleep'; const ph = m.led && m.ph === 'ride' ? '' : m.ph; /* (a baby at your heels is led by the same means, and carries nobody) */ if (ph === 'ride') return DOING.ride; if (m.hurt) return 'Hurt and resting'; if (m.bank) return DOING.bank; if (m.fords) return DOING.fords; if (DOING[ph]) return DOING[ph]; if (m.stuck) return m.order === 'home' && ph === 'home' ? 'Cannot get to the lab' : DOING.stuck;
   if (plain === 'eating') return 'Eating'; if (plain === 'drinking') return 'Drinking'; if (m.food < 25) return 'Hungry'; if (m.water < 25) return 'Thirsty'; if (roped) return roped === 'tied' ? 'Tied up' : 'On your rope'; return m.order === 'follow' ? 'Coming with you' : m.order === 'home' ? (ph === 'home' ? 'On its way to the lab' : 'At home by the lab') : 'Staying here';
 }
 

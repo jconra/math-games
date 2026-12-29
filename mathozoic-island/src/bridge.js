@@ -1,6 +1,7 @@
 // THE ROPE BRIDGE (ropes.js joins it; its numbers rules_ropes.js `bridge`, its sums bridgesum.js): planned from above like a fence ("Rope bridge" on the plan's panel: a click on this bank, a click on the other), there in light till
 // you come to it with what it takes; one press (a question first, with the math on), and board after board goes over. Two posts at each end, two ropes underfoot with boards tied across them, two for the hands, thin ones between.
-// It hangs in the middle, gives a little under each step and swings a little; in wind more. You and your partner walk over it, one after the other, a hand on the rope. An animal does not: too heavy; one on a rope waits.
+// It hangs in the middle, gives a little under each step and swings a little; in wind more. You and your partner walk over it, one after the other, a hand on the rope, and your small animals come over behind you, one at a time (crossing.js). A big one does not: it goes round by a ford, or waits.
+// No other animal walks through it, and none swims under it: to the island it is a bar from bank to bank.
 //   makeBridge(G, had) -> { list, step(dt), above(dt), plain(), aside(), busy, stands(P): on its boards, meets(q): a footprint is on one of its ends, lay(A, B): planned there (for a try page), build(r) }
 // How somebody stands on it: stops.js W.deck, as the lookout's floor: deck.move(pos, dx, dz) -> metres gone, or null: not mine; deck.at(P) -> its height there; deck.over(x, z) -> the same for a place, or null.
 import * as THREE from 'three';
@@ -11,6 +12,7 @@ import { apart } from '../../labs/dino/footprint.js?v=2';
 import { real, round, plank } from './kinds.js?v=6';
 import { makeTube, ropeStuff } from './rope.js?v=2';
 import { spanOf, place, own, lineAt, dipAt, lowAt, askBridge, STEPS } from './bridgesum.js?v=2';
+import { makeCrossing } from './crossing.js?v=1';
 import { ROPES } from './rules_ropes.js?v=1';
 import { ROPED } from './quality.js?v=18';
 
@@ -49,7 +51,7 @@ export function makeBridge(G, had = {}) {
   // ITS SHAPE NOW: how it hangs, pressed down under who is on it, swung to the side and a little turned over
   const side = (r, s) => (r.swing || 0) * Math.sin(Math.PI * clamp(s / r.long)), roll = (r, s) => (r.swing || 0) * 1.5 * Math.sin(Math.PI * clamp(s / r.long)), high = (r, s) => { let m = 0, all = 0; for (const q of on.values()) if (q.r === r) { const d = dipAt(r, s, q.s, q.dip); all += d; m = Math.max(m, d); } return lineAt(r, s) - m - (all - m) * 0.4; };
   // (a point of it, metres along, to the side and up from its boards; the hand ropes: from the posts' inner sides, drawn in a little by the thin ones)
-  const bow = (r, s) => Math.sin(Math.PI * clamp(s / r.long)), upOf = (r, s) => R.rail - 0.07 * bow(r, s), handOf = (r, s) => HALF + 0.1 - 0.07 * bow(r, s) ** 0.5, spotOf = (r, s, t, h, o) => { const w = side(r, s), a = roll(r, s), [x, z] = place(r, s, t * Math.cos(a) + w - h * Math.sin(a)); return o.set(x, high(r, s) + h * Math.cos(a) + t * Math.sin(a), z); }, railAt = (r, s, d, o) => spotOf(r, s, d * handOf(r, s), upOf(r, s), o);
+  const bow = (r, s) => Math.sin(Math.PI * clamp(s / r.long)), upOf = (r, s) => R.rail - 0.07 * bow(r, s), handOf = (r, s) => { let w = HALF + 0.1 - 0.07 * bow(r, s) ** 0.5; for (const q of on.values()) if (q.wide > w - 0.06 && q.r === r) w += (q.wide + 0.06 - w) * clamp(1.6 - Math.abs(s - q.s) / (q.half + 0.4)) * bow(r, s) ** 0.3; return w; }, /* (a wide body pushes them apart as it goes by) */ spotOf = (r, s, t, h, o) => { const w = side(r, s), a = roll(r, s), [x, z] = place(r, s, t * Math.cos(a) + w - h * Math.sin(a)); return o.set(x, high(r, s) + h * Math.cos(a) + t * Math.sin(a), z); }, railAt = (r, s, d, o) => spotOf(r, s, d * handOf(r, s), upOf(r, s), o);
   const M = new THREE.Matrix4(), X = V3(), Y = V3(), Z = V3(), pts = new Float64Array(26 * 3), HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
   function shape(r) {
     const n = 26, ux = (r.b[0] - r.a[0]) / r.long, uz = (r.b[2] - r.a[2]) / r.long, k = r.built ? r.k : 1, up = (s) => upOf(r, s), hand = (s) => handOf(r, s), spot = (s, t, h, o) => spotOf(r, s, t, h, o);
@@ -67,19 +69,19 @@ export function makeBridge(G, had = {}) {
   // ── who is on it ── { r, s, t, dip }, by the place of theirs that is moved
   const reachAt = (s, long) => { const u = s < 0 ? -s : s > long ? s - long : 0; return HALF - 0.17 + 0.3 * clamp(u / 0.7); }, whichAt = (x, y, z) => { for (const r of list) { if (!r.built || r.k < 1) continue; const [s, t0] = own(r, x, z), t = t0 - side(r, s); if (s < -STEPS || s > r.long + STEPS || Math.abs(t) > HALF + 0.14) continue; const h = high(r, s); if (Math.abs(h - y) < (s > 0.3 && s < r.long - 0.3 ? 0.25 : 0.45)) return { r, s, t, y: h }; } return null; };
   const mine = (pos) => { const q = on.get(pos); return q && Math.hypot(q.x - pos.x, q.z - pos.z) < 0.6 && list.includes(q.r) ? q : null; };
-  function set(pos, r, s, t) { const q = on.get(pos) || { dip: 0, v: 0, gone: 0 }, [x, z] = place(r, s, t + side(r, s)), was = q.r === r ? Math.hypot(s - q.s, t - q.t) : 0; q.r = r; q.s = s; q.t = t; q.gone += was; on.set(pos, q); pos.set(x, high(r, s), z); q.x = x; q.z = z; return was; }
+  function set(pos, r, s, t, body = null) { const q = on.get(pos) || { dip: 0, v: 0, gone: 0, ...body }, [x, z] = place(r, s, t + side(r, s)), was = q.r === r ? Math.hypot(s - q.s, t - q.t) : 0; q.r = r; q.s = s; q.t = t; q.gone += was; on.set(pos, q); pos.set(x, high(r, s), z); q.x = x; q.z = z; return was; }
   const deck = {
     move(pos, dx, dz) {
       let q = mine(pos); if (!q) { on.delete(pos); const w = whichAt(pos.x, pos.y, pos.z); if (!w) return null; q = { r: w.r, s: w.s, t: w.t }; } const r = q.r, ux = (r.b[0] - r.a[0]) / r.long, uz = (r.b[2] - r.a[2]) / r.long; let s = q.s + dx * ux + dz * uz, t = q.t + dx * uz - dz * ux; if (s < -STEPS || s > r.long + STEPS) { on.delete(pos); return null; }
       const wide = reachAt(s, r.long); if (Math.abs(t) > wide) { if (s < -0.25 || s > r.long + 0.25) { on.delete(pos); return null; } t = Math.sign(t) * Math.max(wide, Math.abs(q.t) - 0.02); }
       // (one behind the other: nobody goes through anybody)
-      for (const [p, o] of on) if (p !== pos && o.r === r && Math.abs(s - o.s) < 0.62 && Math.abs(s - o.s) < Math.abs(q.s - o.s)) s = q.s; return set(pos, r, s, t);
+      for (const [p, o] of on) if (p !== pos && o.r === r && Math.abs(s - o.s) < 0.31 + (o.half ?? 0.31) && Math.abs(s - o.s) < Math.abs(q.s - o.s)) s = q.s; return set(pos, r, s, t);
     },
     at(P) { const q = mine(P.pos); if (q) return high(q.r, q.s); const w = whichAt(P.pos.x, P.pos.y, P.pos.z); return w ? w.y : null; },
     over(x, z) { for (const r of list) { if (!r.built || r.k < 1) continue; const [s, t] = own(r, x, z); if (s >= -STEPS && s <= r.long + STEPS && Math.abs(t) < HALF) return lineAt(r, s); } return null; },
   }; ways.deck = deck;
-  // (its posts are walked round, and by an animal on a rope the whole end of it)
-  ways.stands?.push((x, z) => list.flatMap((r) => (r.built && Math.hypot((r.a[0] + r.b[0]) / 2 - x, (r.a[2] + r.b[2]) / 2 - z) < r.long / 2 + 8 ? [0, r.long].flatMap((s) => [-1, 1].map((t) => { const [px, pz] = place(r, s, t * (HALF + 0.1)); return { id: r.id + s + t, x: px, z: pz, r: R.post[1], low: true }; })) : [])));
+  // (its posts are walked round; and with you on its back an animal goes round the whole of it, through the water beside it)
+  ways.stands?.push((x, z) => list.flatMap((r) => (r.built && Math.hypot((r.a[0] + r.b[0]) / 2 - x, (r.a[2] + r.b[2]) / 2 - z) < r.long / 2 + 8 ? [0, r.long].flatMap((s) => [-1, 1].map((t) => { const [px, pz] = place(r, s, t * (HALF + 0.1)); return { id: r.id + s + t, x: px, z: pz, r: R.post[1], low: true }; })).concat(G.of.tame?.S?.mount?.on ? [{ id: r.id + 'all', x: (r.a[0] + r.b[0]) / 2, z: (r.a[2] + r.b[2]) / 2, r: HALF + 0.12, half: r.long / 2 + 0.3, heading: dirOf(r) }] : []) : [])));
 
   // (where you step on and off: nothing is built there, whatever else may stand in the water under its middle. meets(q): a building's footprint is on one of its ends (stations.js); and for a fence (labs/dino/fencing.js `also`) the same as shapes)
   const ends = (r) => [[-STEPS - 0.5, 0.3], [r.long - 0.3, r.long + STEPS + 0.5]], meets = (q) => list.some((r) => ends(r).some(([a, b]) => { for (let s = a; s <= b + 1e-6; s += 0.15) if (apart(q, ...place(r, s)) < HALF + 0.15) return true; return false; }));
@@ -139,6 +141,9 @@ export function makeBridge(G, had = {}) {
     /* (what is in that hand already: a tool in the right, a torch in the left) */ const full = (i) => (P === me ? !!(i ? carry.hand : carry.left) : !i && G.of.defence?.torch?.theirs?.s.g > 0), r = q?.r, dir = r ? dirOf(r) : 0, way = Math.cos(P.heading - dir) >= 0 ? 1 : -1, near = q ? (q.t * way < 0 || (Math.abs(q.t) < 0.08 && full(0)) ? 1 : 0) : H.i; if (H.k <= 0) H.i = near; const i = H.i, free = q && q.s > 0.1 && q.s < r.long - 0.1 && !full(i) && !P.holds && (i === near || Math.abs(q.t) < 0.08); H.k = clamp(H.k + (free ? 0.05 : -0.07)); if (H.k <= 0 || !q) { H.k = 0; mv.hold = null; return; }
     const sd = (i ? -1 : 1) * way /* (your right is the side of -t as you go up it) */, s = clamp(q.s + way * 0.16, 0.05, r.long - 0.05); railAt(r, s, sd, V); H.hands[i].copy(V).setY(V.y + 0.03); H.palms[i].set(0, -1, 0); H.fingers[i].set(Math.sin(P.heading), -0.12, Math.cos(P.heading)); const c = Math.cos(P.heading), n = Math.sin(P.heading), o = i ? -1 : 1; H.elbows[i].set(c * o * 0.5 - n * 0.4, -0.8, -n * o * 0.5 - c * 0.4); H.share[i] = H.k * 0.97; H.share[1 - i] = 0; mv.hold = H;
   }
+  const over_ = makeCrossing(G, { list, set, high, off: (pos) => on.delete(pos), at: (P) => { const q = mine(P.pos); return q && { r: q.r, s: q.s }; } });
+  // (to the island's animals each that hangs is a bar from bank to bank, as long as it is there)
+  const barred = new Set(); function bars() { for (const r of list) if (r.built && !barred.has(r.id)) { barred.add(r.id); const a = place(r, -0.3), b = place(r, r.long + 0.3); isle.tame.bar?.('bridge ' + r.id, { a, b, r: HALF + 0.12 }); } for (const id of barred) if (!list.some((r) => r.id === id)) { barred.delete(id); isle.tame.bar?.('bridge ' + id); } }
   const gust = () => { const w = isle.weather?.open; return w == null ? 0 : clamp((1 - w) * 1.4); };
   // (a game shut while you stood on one is opened with you on it again, your partner behind you, and not in the river under it. It goes by the place that was saved (G.at, main.js): over deep water no room was found for you
   // there, and you were put on the bank or at the lab's door. Not if you have walked since)
@@ -148,10 +153,10 @@ export function makeBridge(G, had = {}) {
   }
   function step(dt) {
     if (!opened) again(); now += dt; if (over > 0 && (over -= dt) <= 0) gather.ask.ringOff(); const open = base?.up; if (!open && (first || aim || hot)) leave();
-    for (const [pos, q] of on) { if (!mine(pos)) { on.delete(pos); continue; } const P = pos === me.pos ? me : partner;
+    for (const [pos, q] of on) { if (!mine(pos)) { on.delete(pos); continue; } const P = pos.beast ? pos : pos === me.pos ? me : partner;
       // (it gives under you, and a little more at each step)
-      const want = q.s > 0 && q.s < q.r.long ? LOOK.gives : 0; if (q.gone > 0.72) { q.gone = 0; q.v += 0.5; q.r.sv += (q.foot = -(q.foot || 1)) * LOOK.walks * (1.4 + P.speed) * 2.2; } q.v += ((want - q.dip) * 60 - q.v * 7) * dt; q.dip = clamp(q.dip + q.v * dt, 0, 0.3); q.r.sv += (q.t / HALF) * 0.02 * dt; set(pos, q.r, q.s, q.t); }
-    for (const P of [me, partner]) hands(P, mine(P.pos));
+      const heavy = q.kg ? Math.max(0.25, (q.kg / R.over.gives[0]) ** R.over.gives[1]) : 1, want = q.s > 0 && q.s < q.r.long ? Math.min(R.over.most, LOOK.gives * heavy) : 0; if (q.gone > (q.half ? 0.5 + q.half * 0.6 : 0.72)) { q.gone = 0; q.v += 0.5 * Math.min(1.2, heavy); q.r.sv += (q.foot = -(q.foot || 1)) * LOOK.walks * (1.4 + P.speed) * 2.2; } q.v += ((want - q.dip) * 60 - q.v * 7) * dt; q.dip = clamp(q.dip + q.v * dt, 0, 0.3); q.r.sv += (q.t / HALF) * 0.02 * dt; set(pos, q.r, q.s, q.t); }
+    over_.step(dt); for (const P of [me, partner]) hands(P, mine(P.pos)); bars();
     for (const r of list) {
       if (r.built && r.k < 1) { r.k = Math.min(1, r.k + dt / (0.8 + r.n * LOOK.goes)); const at = Math.floor(clamp((r.k - 0.25) / 0.75) * r.n); if (at !== r.at) { r.at = at; if (at % 3 === 1) play('rail laid', at3(r, (at + 0.5) * r.long / r.n)); } }
       const d = Math.hypot((r.a[0] + r.b[0]) / 2 - me.pos.x, (r.a[2] + r.b[2]) / 2 - me.pos.z); if (!r.g) continue; r.g.visible = d < 260; if (!r.built) { r.mat.opacity = 0.42 + 0.1 * Math.sin(now * 2.2); continue; } if (r.fine !== ROPED.value) dress(r);
@@ -163,7 +168,7 @@ export function makeBridge(G, had = {}) {
   carry.map && (carry.map.adds = () => list.filter((r) => r.built).flatMap((r) => Array.from({ length: Math.ceil(r.long / 1.5) + 1 }, (_, i, L = Math.ceil(r.long / 1.5)) => { const [x, z] = place(r, r.long * i / L); return { x, z, kind: 10, on: 1 }; })));
 
   return {
-    list, step, above(dt) { now += dt; tool = base?.tool; if (tool !== 'bridge' && tool !== 'unbridge' && (first || aim || hot)) leave(); for (const r of list) if (!r.built && r.mat && r !== hot) r.mat.opacity = 0.6; if (aim?.mat) aim.mat.opacity = 0.75; }, stands: (P) => !!mine(P.pos), meets, low, deck, hang, drop, get busy() { return !!J; },
+    list, over: over_, step, above(dt) { now += dt; tool = base?.tool; if (tool !== 'bridge' && tool !== 'unbridge' && (first || aim || hot)) leave(); for (const r of list) if (!r.built && r.mat && r !== hot) r.mat.opacity = 0.6; if (aim?.mat) aim.mat.opacity = 0.75; }, stands: (P) => !!mine(P.pos), meets, low, deck, hang, drop, get busy() { return !!J; },
     aside() { if (!J) return false; end(); return true; }, lay(A, B) { const q = try_(A, B); return q ? (q.ok ? add(q) : q.say) : null; }, get aim() { return aim; }, at: (r, s, t = 0) => at3(r, s, t),
     plain: () => ({ list: list.map(({ id, a, b, long, n, e, sag, ga, gb, of, built, paid, seed }) => ({ id, a, b, long, n, e, sag, ga, gb, of, built, ...(paid ? { paid } : {}), seed })) }),
   };
