@@ -70,7 +70,7 @@ test('two children with real saves: the slide finds the face of each and of who 
   const s = on(shelf()), asked = []; begins('Ada', 3, 'friendly'); const B = openSave({ rules: RULES, fresh: true }), { tidyTwo } = await import('../src/cast.js'), T = tidyTwo(null, null, RULES.who); B.who = { me: { ...T.partner, name: 'Ben', tone: 5 }, partner: T.me }; assert.equal(B.write(land(7, 'scary')), true);
   globalThis.Image = class { set src(v) { asked.push(v.split('/').at(-1)); } }; globalThis.document = { createElement: () => ({ getContext: () => ({}) }) }; const { makePictures } = await import('../src/pictures.js'), pics = makePictures(), G = openSave({ rules: RULES }).games; assert.equal(G.length, 2); assert.equal(s.m.size, 1);
   for (const sure of [null, { id: G[1].id, lit: 'keep' }]) { const K = pen(); paintGames(K.tools(), backFor(G)[0], { lit: 0, games: { sure, says: false, picture: pics.get } }); for (const w of sure ? ['Ben'] : ['Ada', 'Ben', 'with ' + G[0].partner.name]) assert.ok(K.said.some((q) => q.s === w), w); }
-  assert.deepEqual([...new Set(asked)].sort(), ['all.webp', `${T.partner.id}_${T.partner.head}.webp`]);
+  assert.deepEqual([...new Set(asked)].sort(), ['all.webp?v=2', `${T.partner.id}_${T.partner.head}.webp?v=2`]);
 });
 // ── a game saved in the control room ── (a chair's seat is a floor with room over it: your partner stood in it)
 test('whoever is put down indoors stands on the floor, never on a chair or a desk', () => {
