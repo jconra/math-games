@@ -52,6 +52,13 @@ function morphLook(m, rockK, { hole = null, seat = null } = {}) {
 // (groundSteps: the same work a piece at a time, steps.js. L with a clearing in it (clearing.js inClearing): the ground is drawn cleared)
 export const makeGround = (L, scene, how) => drain(groundSteps(L, scene, how));
 export const groundAway = (away) => ({ water: Promise.all(['top', 'bed', 'ripples'].map((k) => away.ask(k))), tiles: away.ask('tiles', { base: new URL('./ground/', import.meta.url).href }) });          // (asked of the workers, ahead.js)
+// (what a piece's corners carry, all in one buffer, one corner after another: the graphics card is handed 768 of them for the island's ground and not 2560, and each costs it about as much
+// whatever its size: a second and more of the loading. What there is none of is zeros)
+export function together(g, V, list) {
+  const wide = list.reduce((s, q) => s + q[2], 0), all = new Float32Array(V * wide), buf = new THREE.InterleavedBuffer(all, wide); let at = 0;
+  for (const [name, from, k] of list) { if (from) for (let v = 0, i = 0, o = at; v < V; v++, o += wide) for (let q = 0; q < k; q++) all[o + q] = from[i++]; g.setAttribute(name, new THREE.InterleavedBufferAttribute(buf, k, at)); at += k; }
+  return g;
+}
 export function* groundSteps(L, scene, { tier = 'normal', soil = tier, sea: waterTier = tier, shadows = true, renderer = null, textured = true, sky = {}, apart = false, breathe = null, away = null } = {}) {
   const C = looks(), forest = forestCount(L), per = Math.ceil(L.n / CHUNK), pieces = [];
   const CL = L.clearing || null, HOLE = CL ? CL.r + EASE + 0.5 : 0;
@@ -84,12 +91,10 @@ export function* groundSteps(L, scene, { tier = 'normal', soil = tier, sea: wate
       const k = steps.findIndex((s) => s[1] === step), band = k >= 0 ? morphBand(steps, step, p.radius, a.flat) : null, V = a.pos.length / 3, gmA = new Float32Array(V * 4);
       let mo = null;
       if (band) { const c = chunkArrays(L, p.ci, p.cj, steps[k + 1][1], C, forest, true, maps); shoreGround(L, c, C); sinkBanks(L, c, steps[k + 1][1]); mo = morphArrays(a, c); for (let v = 0; v < V; v++) { gmA[v * 4] = mo.y[v]; gmA[v * 4 + 1] = band[0]; gmA[v * 4 + 2] = band[1]; } }
-      g.setAttribute('gmA', new THREE.BufferAttribute(gmA, 4)); g.setAttribute('gmNor', new THREE.BufferAttribute(mo ? mo.nor : new Float32Array(V * 3), 3)); g.setAttribute('gmCol', new THREE.BufferAttribute(mo ? mo.col : new Float32Array(V * 3), 3));
       const tn = new Uint8Array(V * 4); for (let v = 0; v < V; v++) { tn[v * 4] = Math.round(255 * a.tone[v * 2]); tn[v * 4 + 1] = Math.round(255 * a.tone[v * 2 + 1]); if (mo) { tn[v * 4 + 2] = Math.round(255 * mo.tone[v * 2]); tn[v * 4 + 3] = Math.round(255 * mo.tone[v * 2 + 1]); } }
+      together(g, V, [['gmA', gmA, 4], ['gmNor', mo && mo.nor, 3], ['gmCol', mo && mo.col, 3], ...(a.mix ? [['gmMix', mo && mo.mix, 4]] : []), ['position', a.pos, 3], ['normal', a.nor, 3], ['color', a.col, 3], ...(a.mix ? [['groundMix', a.mix, 4]] : [])]);
       g.setAttribute('gTone', new THREE.BufferAttribute(tn, 4, true));
-      if (a.mix) g.setAttribute('gmMix', new THREE.BufferAttribute(mo && mo.mix ? mo.mix : new Float32Array(V * 4), 4));
-      g.setAttribute('position', new THREE.BufferAttribute(a.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(a.nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(a.col, 3)); if (a.mix) g.setAttribute('groundMix', new THREE.BufferAttribute(a.mix, 4));
-      g.userData.grid = { is: a.is, js: a.js, step };
+      g.userData.grid = { is: a.is, js: a.js, step, pos: a.pos };
       g.setIndex(new THREE.BufferAttribute(a.index, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...a.centre), a.radius);
       m = new THREE.Mesh(g, mat); m.receiveShadow = shadows; m.matrixAutoUpdate = false; m.userData.tris = a.tris; p.made.set(step, m);
     }
@@ -149,7 +154,7 @@ export function* groundSteps(L, scene, { tier = 'normal', soil = tier, sea: wate
   const byCell = new Map(pieces.map((p) => [p.cj * per + p.ci, p]));
   function heightAt(x, z) {
     const lim = (v) => Math.max(0, Math.min(L.n - 1.001, (v + L.world / 2) / L.cell - 0.5)), p = byCell.get(Math.min(per - 1, Math.floor(lim(z) / CHUNK)) * per + Math.min(per - 1, Math.floor(lim(x) / CHUNK))), m = p && (p.made.get(steps[0][1]) || p.mesh);
-    let h = NaN; if (m) { const g = m.geometry; h = heightIn({ ...g.userData.grid, pos: g.attributes.position.array, index: g.index.array }, L, x, z); } if (!(h === h)) return L.heightAt(x, z);
+    let h = NaN; if (m) { const g = m.geometry; h = heightIn({ ...g.userData.grid, index: g.index.array }, L, x, z); } if (!(h === h)) return L.heightAt(x, z);
     return CL ? CL.lower(h, x, z) : h;
   }
   // the sea, and the rivers and lakes
