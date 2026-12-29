@@ -42,7 +42,7 @@ export function makeBeam(A) {
     for (const s of list) { const n = ITEMS[s.id].name, a = bx + s.from * L, b = bx + s.to * L; if (s.id === lit || (b - a > widthOf(n, 8) + 14)) write(g, n, a + 4, 49, 8, { colour: s.id === lit ? INK.hot : INK.soft }); }
   }
   // the words that say what came: beside the bar, under it
-  const say = new Panel({ s: 1, w: 200, h: 34, draw: (g) => { if (A.film) film(g, 100, 17, widthOf(word, 19), 30, A.film); write(g, word, 100, 25, 19, { align: 'center', colour: '#ffffff', weight: 1.1 }); }, depth: false, order: 72 }); A.hud.add(say.group); say.speed = 8;
+  const say = new Panel({ s: 1, w: 340, h: 34, draw: (g) => { if (A.film) film(g, 170, 17, widthOf(word, 19), 30, A.film); write(g, word, 170, 25, 19, { align: 'center', colour: '#ffffff', weight: 1.1 }); }, depth: false, order: 72 }); A.hud.add(say.group); say.speed = 8;
 
   // (a word up for so many seconds, or after the one that is up; at: where along the bar, else where the growing piece ends, moving with it)
   const speak = (text, secs, at = null) => { if (wordAt > 0 && say.want) { words.push([text, secs, at]); return; } word = text; wordAt = secs; wordX = at; say.dirty = true; say.show(true); };
@@ -106,7 +106,7 @@ void main() { float t = ( uT - aS.x ) / uFly; vK = t < 0.0 || t > 1.0 ? 0.0 : mi
         if (job.said && outK <= 0) { sparks.visible = braid.visible = beads.visible = false; job.done?.(); lit = null; hold = job.then ? 2.9 : 1.6; bar.dirty = true; job = null; if (jobs.length) next(); }
       }
       if (wordAt > 0 && (wordAt -= dt) <= 0) { say.show(false); if (words.length) speak(...words.shift()); } if (!job && hold > 0 && (hold -= dt) <= 0) bar.show(false);
-      say.alpha += ((wordAt > 0 ? 1 : 0) - say.alpha) * (1 - Math.exp(-dt * 9)); bar.localTip = tip; const x = Math.max(-A.W / 2 + 90, Math.min(A.W / 2 - 90, (wordX ?? tip[0]) - bar.w / 2)); say.group.position.set(x, bar.group.position.y - W.h / 2 - 30, 0);
+      say.alpha += ((wordAt > 0 ? 1 : 0) - say.alpha) * (1 - Math.exp(-dt * 9)); bar.localTip = tip; const half = Math.max(90, widthOf(word, 19) / 2 + 12), x = Math.max(-A.W / 2 + half, Math.min(A.W / 2 - half, (wordX ?? tip[0]) - bar.w / 2)); /* (the whole word on the screen, however long, on a narrow one too) */ say.group.position.set(x, bar.group.position.y - W.h / 2 - 30, 0);
       bar.update(dt); say.update(dt);
       // (switched off: everything lands just the same, unseen)
       if (!A.on.bar) { bar.group.visible = say.group.visible = braid.visible = sparks.visible = beads.visible = false; if (job) for (const f of job.flown) if (f && !f.gone) f.group.visible = false; }

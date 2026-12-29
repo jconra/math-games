@@ -28,6 +28,8 @@ export const LIST = [
   ['stations', () => import('./stations.js?v=16')],
   ['orders', () => import('./orders.js?v=15')],          // (your partner, asked for help)
   ['ore', () => import('./ore.js?v=4')],
+  ['mend', () => import('./mend.js?v=1')],          // (a piece of the wall that was clawed at, mended)
+  ['rack', () => import('./rack.js?v=1')],          // (the drying rack: meat and fish hung up to dry, and what smells it)
   ['tame', () => import('./tame.js?v=16')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
   ['power', () => import('./power.js?v=15')],
   ['farm', () => import('./farm.js?v=11')],          // berry bushes and fruit trees you plant, and the fruit picked

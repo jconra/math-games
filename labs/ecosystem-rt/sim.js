@@ -80,7 +80,7 @@ export function makeSim(over, { land = null } = {}) {
     // (what a page has told of people, the food they offer, and the animals they have fed: tame.js; null till it does)
     folk: null, tameAt: 0,
     // (how scary the game is, where people and the lab are, and which animals have them in mind: people.js; null till a page says)
-    minds: null,
+    minds: null, lures: null,          // (lures: what smells of meat and is no body, told by a page: people.js `smell`)
     // every species there has been in this run: the ones it started with, and any that split off later
     lines: [],
     // what the charts draw: one sample every SAMPLE steps

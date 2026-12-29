@@ -31,6 +31,9 @@ export const GOODS = {
   // (held in the LEFT hand, beside whatever is in the right one: torch.js. Two of them, and your partner takes one)
   torch: { name: 'Torch', lb: 1, does: 'Light in your left hand. Hunters keep off it a little.', use: 'hold', tool: 'torch', tier: 1, left: true },
   fish: { name: 'Fish', lb: 2.5, does: 'Food. It fills you more than berries do.', use: 'food', gives: 25, word: 'Eat' },          // (out of the river, the lakes and the sea's shallows, with a spear: fish.js. 2½ lb and 25: ten for each pound, as its question says. STAND-IN)
+  // (off the drying rack: rack.js. STAND-IN: 15 a strip, three strips out of a piece: 45, where it feeds you 25 raw, and a third of the weight gone with the water)
+  dried: { name: 'Dried meat', lb: 0.5, does: 'Light to carry. Dried meat feeds you more than raw.', use: 'food', gives: 15, word: 'Eat' },
+  driedfish: { name: 'Dried fish', lb: 0.5, does: 'Light to carry. Dried fish feeds you more than raw.', use: 'food', gives: 15, word: 'Eat' },
   // (THE DINOSAUR ARMOUR: worn, not held: armour.js. What a piece is good for is rules_armour.js: its line on the card goes by how scary the game is)
   bone: { name: 'Old bone', lb: 2, does: 'Armor is made of these.' },
   bonehelmet: { name: 'Bone helmet', lb: 5, does: 'To wear.', use: 'wear', word: 'Wear', one: true },
@@ -69,6 +72,9 @@ export const RECIPES = [
   { id: 'bonekilt', at: 'bench', of: { bone: 6, rope: 2 }, gives: 1 },
   { id: 'iron', at: 'smelter', of: { ore: 2 }, gives: 1, burns: ['wood', 4] },
   { id: 'copper', at: 'smelter', of: { copperore: 2 }, gives: 1, burns: ['wood', 4] },
+  // (hung up on the drying rack, a piece cut into three strips: rack.js)
+  { id: 'dried', at: 'rack', of: { meat: 1 }, gives: 3 },
+  { id: 'driedfish', at: 'rack', of: { fish: 1 }, gives: 3 },
   { id: 'round', at: 'fabricator', of: { copper: 1, sulfur: 1 }, gives: 10 },
   { id: 'rifle', at: 'fabricator', of: { iron: 4, copper: 1, board: 2 }, gives: 1 },
   { id: 'circsaw', at: 'fabricator', of: { iron: 2, copper: 2 }, gives: 1 },
@@ -82,17 +88,19 @@ export const BUILDINGS = {
   trough: { name: 'Trough', foot: [2, 1], of: { wood: 3 }, does: 'Food for the animals you tame.' },
   // (DEFENCE: a fire before there is any power, and a high place to look out from; both by hand)
   fire: { name: 'Campfire', foot: [1.4, 1.4], of: { stone: 4, wood: 2 }, does: 'Light and food by night. Hunters keep out of its light.' },
+  // (DECIDED 2026-12-28, "a meat drying rack, but it might attract predators": rack.js. STAND-IN, what it takes: the poles it stands on and hangs by)
+  rack: { name: 'Drying rack', foot: [2, 1], of: { stick: 8, rope: 2 }, does: 'Dried meat and fish feed you more. Hunters smell it from far off.' },
   lookout: { name: 'Lookout', foot: [2.6, 2.2], of: { wood: 14, rope: 4 }, after: 'bench', does: 'Higher than the wall: you see all round, and over it.' },
   bush: { name: 'Berry bush', foot: [1.5, 1.5], of: { berries: 10 }, does: 'Berries by the lab, once it has grown.' },
   sapling: { name: 'Fruit tree', foot: [2, 2], of: { berries: 10, stick: 1 }, does: 'Grows slowly. Fruit for you and for plant eaters.' },
   // (2026-12-27, out of the plan's own words, "Power, from small to big: a hand crank, a water wheel, solar panels": boards and rope, so that it is the first light, before the wheel. It took iron and copper bars, and came after it)
   crank: { name: 'Hand crank', foot: [1, 1], of: { board: 4, rope: 1 }, after: 'bench', makes: 1, by: 'hand', does: 'Wind it up and it makes 1 power for a while.' },
   // (2 ropes since 2026-12-27, 4 before: about 80 vines lie within 60 m of a landing place, four go into a rope, and five such wheels want forty)
-  wheel: { name: 'Water wheel', foot: [3, 2], of: { wood: 10, rope: 2 }, after: 'bench', makes: 4, by: 'river', goes: 'in the river', does: 'Makes 4 power, day and night.' },
+  wheel: { name: 'Water wheel', foot: [3, 2], of: { wood: 10, rope: 2 }, after: 'bench', makes: 4, by: 'river', goes: 'in the river', does: 'Makes 4 power, day and night. Needs a copper cable to the lab.' },
   // (2026-12-27, STAND-IN: hollowed out of logs as the game's maker's own canoe is; for the water, once there is a workbench)
   canoe: { name: 'Canoe', foot: [1, 5], of: { wood: 10, rope: 2 }, after: 'bench', goes: 'by the water', does: 'Takes two of you over deep water.' },
   sawmill: { name: 'Sawmill', foot: [3, 1.5], of: { wood: 8, iron: 4, rope: 2 }, after: 'bench', uses: 2, does: 'Saws logs by itself: 3 boards from each.' },
-  goodwheel: { name: 'Sawn water wheel', short: 'Sawn wheel', foot: [3, 2], of: { board: 40, iron: 6 }, after: 'bench', makes: 10, by: 'river', goes: 'in the river', does: 'Makes 10 power, day and night.' },
+  goodwheel: { name: 'Sawn water wheel', short: 'Sawn wheel', foot: [3, 2], of: { board: 40, iron: 6 }, after: 'bench', makes: 10, by: 'river', goes: 'in the river', does: 'Makes 10 power, day and night. Needs a copper cable to the lab.' },
   solar: { name: 'Solar panel', foot: [2, 1.5], of: { iron: 2, copper: 3 }, after: 'fabricator', makes: 2, by: 'day', does: 'Makes 2 power while the sun is up.' },
   floodlight: { name: 'Floodlight', foot: [1, 1], of: { iron: 1, copper: 2 }, after: 'fabricator', uses: 1, does: 'Hunters do not like the light.' },
   alarm: { name: 'Sensor tower', foot: [1.6, 1.6], of: { iron: 2, copper: 2 }, after: 'fabricator', uses: 1, does: 'Sounds an alarm when a hunter comes near.' },

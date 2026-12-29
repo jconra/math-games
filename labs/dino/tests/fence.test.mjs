@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fence, postsAlong, sides } from '../../holo-ui/logic.js?v=9';
-import { LOOK, LOOKS, LIGHT, railsFor, GATE, GROUND, piecesOf, canStand, makeFences, solids, bars, leafEnd, leavesOf, sweeps, lookOf, postOf, turnOf } from '../fence.js?v=6';
+import { LOOK, LOOKS, LIGHT, railsFor, GATE, GROUND, piecesOf, canStand, makeFences, solids, bars, leafEnd, leavesOf, sweeps, lookOf, postOf, turnOf, STRONG, strongOf } from '../fence.js?v=6';
 import { makeFencing } from '../fencing.js?v=9';
 import { things, step, BODY } from '../walk.js?v=6';
 import { makeStore } from '../gather.js?v=5';
@@ -59,6 +59,20 @@ test('a page plans, lays and builds; the run is told of what changed, once it ha
   // (another run begins with what stands in its settings, and is told of nothing twice; what is built before it is there waits)
   assert.equal(F.starts().length, 1); A.build([id + '.5']); assert.equal(told.length, 0); F.began(); assert.deepEqual(told.pop().put.map((s) => s[0]), ['f1.5']);
   const again = side(JSON.parse(JSON.stringify(F.saved())).fences); assert.deepEqual(again.api.run(id), A.run(id)); assert.equal(again.starts().length, 2);
+});
+
+// (the game's maker, 2026-12-28: "I think the fence sections should have a health, so if they get attacked too much and not repaired then they can fail.")
+test('a piece that stands has a health by what it is made of: claws take of it, mending gives it back, it is saved with the piece, and a piece taken down, broken or made over begins whole', () => {
+  assert.ok(STRONG.stone >= 3 * STRONG.wood && STRONG.metal > STRONG.stone); const F = makeFences(), r = F.lay({ points: LINE, gates: [2], look: 'stone' }), [a, b, g] = r.pieces.map((q) => q.id); F.remake([b], 'palisade'); assert.equal(F.hurt(a, 5), null, 'nothing is taken of what does not stand'); F.build([a, b, g]);
+  assert.deepEqual([a, b, g].map((id) => strongOf(F.piece(id))), [STRONG.stone, STRONG.wood, STRONG.wood], 'the gate of a stone wall is of logs'); assert.equal(F.hurt(b, 12).hurt, 12); assert.equal(F.hurt(b, -5).hurt, 7); assert.equal(F.hurt(a, 40).hurt, 40); assert.equal(F.hurt(g, -3), null); assert.equal(F.hurt('f9.9', 3), null);
+  const kept = JSON.parse(JSON.stringify(F.saved())), G = makeFences({ saved: kept }); assert.deepEqual(kept[0].h, [0, 40, 1, 7]); assert.deepEqual([a, b, g].map((id) => G.piece(id).hurt), [40, 7, 0]); assert.deepEqual(G.saved(), kept);
+  const old = structuredClone(kept); delete old[0].h; assert.ok(makeFences({ saved: old }).runs.get('f1').pieces.every((q) => q.hurt === 0), 'an old save is whole'); old[0].h = [0, 1e9, 1, 'x', 3, 9, 77, 2]; const odd = makeFences({ saved: old }); assert.equal(odd.piece(a).hurt, STRONG.stone - 1, 'never opened as fallen'); assert.equal(odd.piece(b).hurt, 0); assert.equal(odd.piece('f1.3').hurt, 0);
+  assert.equal(F.hurt(b, 99).hurt, STRONG.wood); F.takeDown([b]); F.build([b]); assert.equal(F.piece(b).hurt, 0); F.hurt(g, 9); F.remake([a], 'iron'); assert.equal(F.piece(a).hurt, 0); assert.ok(!('h' in makeFences({ saved: kept.map(({ h, ...q }) => q) }).saved()[0]));
+});
+test('the page is told what is left of a piece, by any of its parts\' names, and the run which are worn: only those, once more when they are whole again, and all of them as it begins', () => {
+  const told = [], F = side(null, told), A = F.api; A.lay({ points: [[0, 0], [12, 0]], gates: [3] }); F.starts(); F.began(); A.build(['f1.0', 'f1.3']); told.length = 0; assert.equal(A.wall('f1.0').left, STRONG.wood); assert.equal(A.run('f1').pieces[1].left, undefined);
+  assert.deepEqual(A.hurt('f1.0', 6), { id: 'f1.0', left: STRONG.wood - 6, of: STRONG.wood }); assert.deepEqual(told, [{ type: 'mind', worn: [['f1.0', 6 / STRONG.wood]] }]); assert.equal(A.hurt('f1.3l', 3).id, 'f1.3'); assert.equal(A.hurt('f1.1', 3), null); told.length = 0; assert.equal(A.hurt('f1.0', -6).left, STRONG.wood); assert.deepEqual(told.pop().worn, [['f1.0', 0]]);
+  A.build(['f1.5']); assert.ok(told.every((m) => m.type !== 'mind')); told.length = 0; const again = side(JSON.parse(JSON.stringify(F.saved())).fences, told); again.starts(); again.began(); assert.deepEqual(told, [{ type: 'mind', worn: [['f1.3', 3 / STRONG.wood]] }]); told.length = 0; again.api.takeDown(['f1.3']); assert.deepEqual(told.find((m) => m.type === 'mind').worn, [['f1.3', 0]]);
 });
 
 test('a save from before there were fences opens, and its own lump never changes', () => { const old = { v: 1, land: 'dino-island-seed7', trees: [3587, 0.2], bushes: [], rocks: [9] }, S = makeStore({ land: old.land, saved: { ...old, fences: [{ n: 1, p: [0, 0, 4, 0], b: [0, 2] }] } }); assert.equal(S.refused, ''); assert.deepEqual(S.saved(), old); assert.equal(makeFences({ saved: old.fences }).runs.size, 0); });

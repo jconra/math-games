@@ -1,18 +1,18 @@
 // THE BIG ONE IN THE STORM (danger.js; Scary): its steps are felt before anything of it is seen, a bolt shows its shape at the edge of the trees, it leans on the wall, and it puts its head in where the ball cut the
 // building open, and can come no further. The game's maker: "I'd like to go all out with having a thunderstorm at night with a Tyrannosaurus stalking around your base."; "I don't even think it always has to be the
 // same T-Rex." Where it goes and when it leans is the simulation's (people.js); here is what of that is heard, felt and broken. The numbers: rules_danger.js `lean`, `step`.
-//   const R = makeBigOne(G, { M, runs, tell, line, safe, night, gives })      R.on(e) -> true if that event of isle.minds was its      R.step(dt)  after the view has moved      R.back  it has been here before      R.shake  how much the picture shivers now, metres
+//   const R = makeBigOne(G, { M, runs, tell, line, safe, night, wears })      (wears: clawed.js: what a lean takes of the piece, and whether it gives)
+//        R.on(e) -> true if that event of isle.minds was its      R.step(dt)  after the view has moved      R.back  it has been here before      R.shake  how much the picture shivers now, metres
 import { DANGER } from './rules_danger.js?v=8';
 import { madeOf } from './clawed.js?v=6';
 
 // (how much a step so far off is felt: all of it beside you, a third at a third of the way, nothing beyond)
 export const felt = (d, far = DANGER.step.far) => Math.max(0, 1 - d / far) ** 2;
-export function makeBigOne(G, { M, runs, tell, line, safe, night, gives: over = null }) {
-  const { isle, sounds, me, camera, view, carry } = G, tries = new Map(), C = DANGER; let amp = 0, t = 0, since = 9, struck = -99, told = 0, wet = 0;
+export function makeBigOne(G, { M, runs, tell, line, safe, night, wears = () => null }) {
+  const { isle, sounds, me, camera, view, carry } = G, C = DANGER; let amp = 0, t = 0, since = 9, struck = -99, told = 0, wet = 0;
   function lean(e) {
     const id = String(e.piece).replace(/[ablm]$/, ''); let p = null, look = ''; for (const r of runs()) for (const q of r.pieces) if (q.id === id) { p = q; look = q.look || r.look || ''; } if (!p) return;
-    const kind = madeOf(look), most = C.lean[kind], n = (tries.get(id) || 0) + 1, at = { x: (p.a[0] + p.b[0]) / 2, y: isle.heightAt(p.a[0], p.a[2]) + 1.4, z: (p.a[2] + p.b[2]) / 2 }, gives = most > 0 && n >= most; tries.set(id, n); tell({ what: 'wall', piece: id, gave: gives, kind });
-    if (gives) { tries.delete(id); sounds.play('wood gives', { at }); over?.(id, e); setTimeout(() => isle.fence.takeDown([id]), 160); bump(0.8, at); line('look out', 5); }
+    const kind = madeOf(look, p.gate), at = { x: (p.a[0] + p.b[0]) / 2, z: (p.a[2] + p.b[2]) / 2 }, left = wears(id, 'lean', e); if (left === 0) bump(0.8, at); else tell({ what: 'wall', piece: id, gave: false, kind });          // (at nothing left it falls: clawed.js says so, and tells it)
   }
   const off = (e) => Math.hypot(e.x - me.pos.x, e.z - me.pos.z), bump = (k, at) => { const f = felt(at ? off(at) : 0) * k; if (f > amp * Math.exp(-since * 7)) { amp = f; since = 0; } };
   const R = {

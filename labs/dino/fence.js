@@ -13,7 +13,7 @@
 //              (lookOf): a wall of logs is made one of stones a piece at a time, where it stands (remake)
 //
 //   piecesOf(run)            { posts, pieces } of a run                        canStand(piece, ground)   { ok, why, ids }
-//   makeFences({ saved })    the store: lay, forget, build, takeDown, swing, runs, piece, solids, saved
+//   makeFences({ saved })    the store: lay, forget, build, takeDown, hurt, swing, runs, piece, solids, saved
 import { sides, postsAlong, long } from '../holo-ui/logic.js?v=9';
 
 // THE STAND-INS of this slice that are the game's maker's to settle, each in this one place:
@@ -29,6 +29,11 @@ export const LOOKS = {
   iron: { tier: 'metal', name: 'Iron posts and bars', tall: 2.2, half: 0.08, post: 0.085, seen: true },          // (seen: you see out between its bars, and so does the view behind you)
 };
 export const lookOf = (p) => p.look || p.run.look;
+//   STRONG: how much a piece can take before it gives way, by what it is made of (a gate by what its leaves are made of). What claws, weight and rams have taken of it is its `hurt`; mended, it has it back; never from use or
+//   from time. DECIDED 2026-12-28 ("I think the fence sections should have a health, so if they get attacked too much and not repaired then they can fail."). STAND-IN: the three numbers: a piece of logs is three logs, ten for
+//   each, as three big stones are forty each and two iron bars seventy-five; what a blow takes is the page's (mathozoic-island/src/rules_danger.js `wear`, with the nights it was reckoned by)
+export const STRONG = { wood: 30, stone: 120, metal: 150 };
+export const strongOf = (p) => { const l = LOOKS[lookOf(p)]; return STRONG[(p.gate && l.gate ? LOOKS[l.gate] : l).tier]; };
 //   LOGS: when a piece of a wall of logs goes up: its first log, the last, its pole, the rope round that, seconds after the piece was asked for (a log is down `lands` after its own moment); how thick
 //   one is, metres; and how many stand in a piece so long: the stout one at its first end and those up to the next. Nine in 2 metres: three logs, each cut in three (mathozoic-island/src/
 //   rules_things.js FENCES; its tests hold the two together)
@@ -93,26 +98,28 @@ export function makeFences({ saved = null } = {}) {
     const run = { id: 'f' + no, no, points: P, closed: !!closed, look, posts, pieces }; next = Math.max(next, no + 1); runs.set(run.id, run);
     for (const p of pieces) fresh(run, p); return run;
   }
-  const fresh = (run, p) => { p.id = run.id + '.' + p.bay; p.run = run; p.look = null; p.built = false; p.open = 0; byId.set(p.id, p); return p; };
+  const fresh = (run, p) => { p.id = run.id + '.' + p.bay; p.run = run; p.look = null; p.built = false; p.open = 0; p.hurt = 0; byId.set(p.id, p); return p; };
   const S = {
     runs, piece: (id) => byId.get(id) || null, lay,
     // (a run nothing of which stands any more, or yet)
     forget(id) { const r = runs.get(id); if (!r || r.pieces.some((p) => p.built)) return false; for (const p of r.pieces) byId.delete(p.id); runs.delete(id); return true; },
     build: (ids) => ids.map(S.piece).filter((p) => p && !p.built && (p.built = true)),
-    takeDown: (ids) => ids.map(S.piece).filter((p) => p && p.built && !(p.built = false)).map((p) => { p.open = 0; return p; }),
+    takeDown: (ids) => ids.map(S.piece).filter((p) => p && p.built && !(p.built = false)).map((p) => { p.open = 0; p.hurt = 0; return p; }),
+    // (so much is taken of a piece that stands, or given back where n is under 0: the piece, if that changed anything. At STRONG nothing is left of it: whether it falls then is the page's)
+    hurt(id, n) { const p = S.piece(id); if (!p || !p.built) return null; const v = Math.max(0, Math.min(strongOf(p), p.hurt + n)); if (v === p.hurt) return null; p.hurt = v; return p; },
     // THE GATES OF A RUN MOVED after some of it stands: every piece that is the same bays and the same kind stays the very piece it was; the others are new, and must not have stood
     regate(id, gates) {
       const run = runs.get(id); if (!run) return false; const was = new Map(run.pieces.map((p) => [p.bay, p])), { posts, pieces } = piecesOf({ points: run.points, closed: run.closed, gates }), same = (p) => { const o = was.get(p.bay); return o && o.bays === p.bays && o.gate === p.gate ? o : null; }, kept = new Set(pieces.map(same).filter(Boolean)); if (run.pieces.some((p) => p.built && !kept.has(p))) return false;
       const look = (p) => was.get(p.bay)?.look || null; for (const p of run.pieces) if (!kept.has(p)) byId.delete(p.id); run.posts = posts; run.pieces = pieces.map((p) => { const o = same(p); if (o) return Object.assign(o, p); const l = look(p); return Object.assign(fresh(run, p), { look: l }); }); return true;
     },
     // (these pieces are made of something else from now on, whether they stand or not: -> those that were not already)
-    remake: (ids, look) => (LOOKS[look] ? [...new Set(ids)].map(S.piece).filter((p) => p && lookOf(p) !== look).map((p) => { p.look = look === p.run.look ? null : look; return p; }) : []),
+    remake: (ids, look) => (LOOKS[look] ? [...new Set(ids)].map(S.piece).filter((p) => p && lookOf(p) !== look).map((p) => { p.look = look === p.run.look ? null : look; p.hurt = 0; return p; }) : []),
     // (open: 0 shut, 1 swung to the one side, -1 to the other: +1 is to the right of someone who looks along the run from its first point)
     swing(id, open) { const p = S.piece(id); open = Math.sign(open) || 0; if (!p || !p.gate || !p.built || p.open === open) return null; p.open = open; return p; },
     // a run saved: its points, its look, its gates (g: those one bay wide; w: the wide ones, by their first bay), what of it is built, which gates stand open and to which side, and the
-    // pieces of another look, look by look (l). (Plain data; a hundred metres is about 100 letters)
+    // pieces of another look, look by look (l), and what is taken of those that are hurt (h: which, how much, ...; a save from before has none of it, and all its pieces are whole). (Plain data; a hundred metres is about 100 letters)
     saved: () => [...runs.values()].map((r) => { const wide = r.pieces.filter((p) => p.gate && p.bays > 1).map((p) => p.bay), other = {}; for (const p of r.pieces) if (p.look) (other[p.look] ||= []).push(p.bay); for (const k in other) other[k] = spans(other[k]);
-      return { n: r.no, p: r.points.flat(), c: r.closed ? 1 : 0, k: r.look, g: r.pieces.filter((p) => p.gate && p.bays === 1).map((p) => p.bay), ...(wide.length ? { w: wide } : {}), b: spans(r.pieces.filter((p) => p.built).map((p) => p.bay)), o: r.pieces.filter((p) => p.open).flatMap((p) => [p.bay, p.open]), ...(Object.keys(other).length ? { l: other } : {}) }; }),
+      return { n: r.no, p: r.points.flat(), c: r.closed ? 1 : 0, k: r.look, g: r.pieces.filter((p) => p.gate && p.bays === 1).map((p) => p.bay), ...(wide.length ? { w: wide } : {}), b: spans(r.pieces.filter((p) => p.built).map((p) => p.bay)), o: r.pieces.filter((p) => p.open).flatMap((p) => [p.bay, p.open]), ...(Object.keys(other).length ? { l: other } : {}), ...(r.pieces.some((p) => p.built && p.hurt) ? { h: r.pieces.filter((p) => p.built && p.hurt).flatMap((p) => [p.bay, p.hurt]) } : {}) }; }),
   };
   // (what was saved, whatever it is: a save from before there were fences has nothing, and what makes no sense is left out)
   if (Array.isArray(saved)) for (const s of saved) {
@@ -120,6 +127,7 @@ export function makeFences({ saved = null } = {}) {
     const r = lay({ points: pts, closed: !!s.c, gates: [...(Array.isArray(s.g) ? s.g : []), ...(Array.isArray(s.w) ? s.w.map((n) => [n, 2]) : [])], look: s.k }, s.n); if (!r) continue; const at = new Map(r.pieces.map((p) => [p.bay, p])), most = r.pieces.at(-1).bay + 1, each = (L, f) => { if (Array.isArray(L)) for (let i = 0; i + 1 < L.length; i += 2) for (let n = L[i]; n < Math.min(L[i] + L[i + 1], most); n++) if (at.has(n)) f(at.get(n)); };
     each(s.b, (p) => { p.built = true; }); if (s.l && typeof s.l === 'object') for (const k in s.l) if (LOOKS[k] && k !== r.look) each(s.l[k], (p) => { p.look = k; });
     if (Array.isArray(s.o)) for (let i = 0; i + 1 < s.o.length; i += 2) { const p = at.get(s.o[i]); if (p && p.gate && p.built) p.open = Math.sign(s.o[i + 1]) || 0; }
+    if (Array.isArray(s.h)) for (let i = 0; i + 1 < s.h.length; i += 2) { const p = at.get(s.h[i]), n = Math.round(s.h[i + 1]); if (p && p.built && n > 0) p.hurt = Math.min(strongOf(p) - 1, n); }
   }
   return S;
 }

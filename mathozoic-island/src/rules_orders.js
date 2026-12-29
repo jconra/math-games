@@ -33,10 +33,11 @@ export const ORDERS = {
   // STAND-IN: this near, metres, they stop what they are at and turn to you while you ask
   talks: 7,
   // SMALL HELP NOBODY ASKS FOR. STAND-IN: `full`: how much of your pack is taken before they put some of it away for you (with a crate this near, metres); `hungry`: your food when they hand you berries, how many
-  helps: { full: 0.94, crate: 30, hungry: 25, hands: 5, every: 40 },
+  // mends: a piece of the wall that was clawed at, this near you, metres, they mend by themselves by day, out of a crate
+  helps: { full: 0.94, crate: 30, hungry: 25, hands: 5, every: 40, mends: 14 },
   // the marker over them says what they are doing: these words
   taps: { far: 14, help: 2.6, ms: 350, px: 14 },          // (a tap on your partner: from so far off, metres; near enough to help them up; no longer than so many thousandths of a second, and moved no more than so many points)
-  doing: { wait: 'Waiting here', wood: 'Gathering wood', stone: 'Gathering stones', stick: 'Gathering sticks and vines', berries: 'Picking berries', ore: 'Digging ore', build: 'Building', watch: 'Keeping watch', flee: 'Running home', in: 'Safe at home', night: 'Home till morning', toyou: 'Coming to you', byyou: 'Staying with you', away: 'Getting away', back: 'Going back', home: 'Bringing it home', hurt: "I'm hurt" },
+  doing: { wait: 'Waiting here', wood: 'Gathering wood', stone: 'Gathering stones', stick: 'Gathering sticks and vines', berries: 'Picking berries', ore: 'Digging ore', build: 'Building', mend: 'Mending the wall', watch: 'Keeping watch', flee: 'Running home', in: 'Safe at home', night: 'Home till morning', toyou: 'Coming to you', byyou: 'Staying with you', away: 'Getting away', back: 'Going back', home: 'Bringing it home', hurt: "I'm hurt" },
 };
 export const isDark = (h, R = ORDERS.dark) => h >= R[0] || h < R[1];
 export const rankOf = (title) => ORDERS.ranks[title] ?? 2;
