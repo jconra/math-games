@@ -41,11 +41,11 @@ export function makeCrossing(G, B) {
   }
   // who stands in its way where it comes off, from the last boards to clear of the steps, as metres it may still go: it stops short of them; one of yours that only stands there with you steps aside for it
   function wayOff(c) {
-    const W = c.W.at, r = c.r, end = r.long + STEPS, clear = end + c.half + R.clear; if (W.u < r.long - R.sees || W.u >= clear) return Infinity; let room = Infinity;
+    const W = c.W.at, r = c.r, end = r.long + STEPS, clear = end + c.half * 2 + R.clear + R.gap /* (as far as its nose comes) */; if (W.u < r.long - R.sees) return Infinity; let room = Infinity;
     const see = (x, z, h, half, wide) => { let hit = false; for (const k of half ? [-1, -0.5, 0, 0.5, 1] : [0]) { const [s, t] = own(r, x + Math.sin(h) * half * k, z + Math.cos(h) * half * k), u = c.way > 0 ? s : r.long - s; if (Math.abs(t) > c.wide + wide + 0.1 || u < W.u + 0.05 || u - wide > clear) continue; hit = true; room = Math.min(room, u - wide - R.gap - W.u - c.half); } return hit; };
     if (!B.at(me)) see(me.pos.x, me.pos.z, 0, 0, 0.3); /* (your partner steps aside without being asked) */
     const [ex, ez] = place(r, c.way > 0 ? end : -STEPS), wet = (q) => (isle.waterDepthAt(...q) || 0) > 0.1;
-    for (const a of isle.near(ex, ez, c.half + 5, 'animals').animals) {
+    for (const a of isle.near(ex, ez, c.half * 2 + 5, 'animals').animals) {
       if (a.id === c.id || Q.get(a.id)?.W || !see(a.x, a.z, a.heading, Math.max(0, (a.half || 0) - a.wide / 2), a.wide / 2)) continue; const m = T.of(a.id); if (!m?.tame || m.order !== 'follow' || T.led(a.id) || aside.has(a.id) || Q.has(a.id)) continue;
       const [, t] = own(r, a.x, a.z), off = c.wide + a.wide / 2 + (a.half || 1) + R.aside, spot = (k, on) => place(r, c.way > 0 ? end + on : -STEPS - on, k * off), k = t < 0 ? -1 : 1, to = [[k, 1], [-k, 1], [k, 4], [-k, 4]].map((q) => spot(...q)).find((q) => !wet(q)); if (to) { aside.set(a.id, c); T.over(a.id, { x: to[0], z: to[1] }); }
     }
@@ -65,7 +65,7 @@ export function makeCrossing(G, B) {
         if (row(c.r, c.way)[0] === c && (d < R.there || (c.t > 4 && d < 3)) && free(c)) begin(c, a); continue;
       }
       if (up) c.on = true; const y = B.at(me), mine = c.lead || c.kid, gap = y && y.r === c.r ? Math.abs(y.s - c.W.at.s) : Math.hypot(me.pos.x - c.q.x, me.pos.z - c.q.z), pace = mine ? clamp(0.7 + (gap - c.half - 0.6) * 0.9, 0.6, Math.max(c.walk * 1.3, me.speed * 1.15 + 0.3)) : Math.min(R.pace, c.walk * 1.15); c.t += dt;
-      const off = wayOff(c); if (c.on && !up && off < c.half) { done(c); continue; } /* (off the steps already: the island takes it round them) */ const W = c.W.step(dt, { ahead: Math.min(before(c), off), go: c.on || free(c), pace }), q = c.q; q.x = W.x; q.z = W.z; q.h = W.h; q.v = W.v; c.pos.speed = W.v; q.mood = 'idle';
+      const off = wayOff(c); if (c.on && !up && off < Infinity) { done(c); continue; } /* (off the steps already: the island takes it round them) */ const W = c.W.step(dt, { ahead: Math.min(before(c), off), go: c.on || free(c), pace }), q = c.q; q.x = W.x; q.z = W.z; q.h = W.h; q.v = W.v; c.pos.speed = W.v; q.mood = 'idle';
       if (W.up) { B.set(c.pos, c.r, W.s, W.t, { kg: c.kg, half: c.half, wide: c.wide }); q.x = c.pos.x; q.z = c.pos.z; q.y = c.pos.y; } else { B.off(c.pos); c.pos.set(W.x, isle.heightAt(W.x, W.z), W.z); q.y = undefined; } if (c.kid) c.kid.pos.set(q.x, q.y ?? c.pos.y, q.z);
       if (W.over || (c.on && !W.up && c.lead)) done(c);
     }
