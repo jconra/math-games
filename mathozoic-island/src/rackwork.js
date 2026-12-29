@@ -31,7 +31,7 @@ function strip(kind, seed) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Q, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
 // (wet and dry, meat and fish: the light they give back, and how smooth)
-export const LOOK = [{ wet: [0.27, 0.04, 0.032], dry: [0.075, 0.026, 0.014] }, { wet: [0.5, 0.37, 0.3], dry: [0.26, 0.125, 0.045] }];
+export const LOOK = [{ wet: [0.14, 0.03, 0.025], dry: [0.075, 0.026, 0.014] }, { wet: [0.5, 0.37, 0.3], dry: [0.26, 0.125, 0.045] }];
 let geos = null; const mats = () => (mats.m ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0, side: THREE.DoubleSide }));
 export function makeStrips() {
   geos ||= [strip(0, 5), strip(1, 9)]; const group = new THREE.Group(); group.name = 'strips'; const mesh = geos.map((g) => { const m = new THREE.InstancedMesh(g, mats(), HOLDS); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.setColorAt(0, new THREE.Color(1, 1, 1)); group.add(m); return m; });
