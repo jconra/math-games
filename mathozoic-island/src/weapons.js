@@ -7,7 +7,7 @@ import { WEAPONS, STAB, GAUSS, AIM, STUCK, TRAIL, LOUD, BALLISTA } from './rules
 import { makeWield } from './wield.js?v=5';
 import { makeSight } from './sight.js?v=10';
 import { makeStuck } from './stuck.js?v=3';
-import { makeNets } from './net.js?v=3';
+import { makeNets } from './net.js?v=4';
 import { makeBallista } from './ballista.js?v=11';
 import { lead, aimedAt, hidden, fallAt, launch, step } from './flight.js?v=2';
 import { ask } from './aimsum.js?v=10';

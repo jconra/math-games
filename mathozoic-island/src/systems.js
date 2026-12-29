@@ -30,15 +30,15 @@ export const LIST = [
   ['ore', () => import('./ore.js?v=4')],
   ['mend', () => import('./mend.js?v=1')],          // (a piece of the wall that was clawed at, mended)
   ['rack', () => import('./rack.js?v=1')],          // (the drying rack: meat and fish hung up to dry, and what smells it)
-  ['tame', () => import('./tame.js?v=18')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
+  ['tame', () => import('./tame.js?v=19')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
   ['power', () => import('./power.js?v=17')],
   ['farm', () => import('./farm.js?v=12')],          // berry bushes and fruit trees you plant, and the fruit picked
   ['miner', () => import('./miner.js?v=10')],          // the robot miner at a place where ore is dug
   ['home', () => import('./home.js?v=18')],                 // the radio desk, the message home, the way there and back
-  ['eggs', () => import('./eggs.js?v=18')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
-  ['ropes', () => import('./ropes.js?v=8')],          // (a lead rope for one of yours, and tying it up; the rope bridge)
+  ['eggs', () => import('./eggs.js?v=19')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
+  ['ropes', () => import('./ropes.js?v=9')],          // (a lead rope for one of yours, and tying it up; the rope bridge)
   ['danger', () => import('./danger.js?v=16')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
-  ['weapons', () => import('./weapons.js?v=16')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
+  ['weapons', () => import('./weapons.js?v=17')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
   ['fish', () => import('./fish.js?v=11')],          // (fish by the bank of any water, and a spear for them)
   ['defence', () => import('./defence.js?v=17')],         // what keeps the night off: the campfire, floodlights, the alarm, wire on the walls, the lookout, the turret
   ['canoe', () => import('./canoe.js?v=12')],          // (over deep water, two of you: after the defence, whose lookout has a floor of its own as this has)

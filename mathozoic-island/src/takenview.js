@@ -9,7 +9,7 @@
 // HOW HE HANGS. The cloth is drawn up to between its teeth from the back of his collar: the coat's own corners there, each by how near it is, moved in the coat's own rest (so his shadow and the light on it
 // are right), and put back by nobody: the coat is this one's alone. Where the teeth are is asked each time of the head and the jaw as they are drawn (biteOf below: the front of its
 // mouth, found in the model's own skin), and its neck is bent to hold him lower by labs/dino/mouthto.js; never a place worked out beforehand.
-import { Body } from '../../labs/dino/bodies.js?v=21';
+import { Body } from '../../labs/dino/bodies.js?v=22';
 import { makeStance } from '../../labs/dino/keepclear.js?v=4';
 import { makeMouth } from '../../labs/dino/mouthto.js?v=3';
 import { drawScale } from '../../labs/dino/models.js?v=4';

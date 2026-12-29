@@ -11,7 +11,7 @@ import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { fit } from '../../labs/holo-ui/inventory.js?v=18';
 import { hang, lowTabs, lowButton, SMALL, tabRow, overTab } from '../../labs/holo-ui/low.js?v=4';
 import { wireOf } from '../../labs/holo-ui/figure.js?v=8';
-import { Body } from '../../labs/dino/bodies.js?v=21';
+import { Body } from '../../labs/dino/bodies.js?v=22';
 import { MOVE } from '../../pi-nebula/src/player.js';
 import { TAME, runsOf, holdsOf, milesAnHour } from './rules_tame.js?v=10';
 
