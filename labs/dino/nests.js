@@ -7,6 +7,7 @@
 //   next(id, from)   the egg that is taken next: { i (its number), x, y, z, turn, lie }, or null: the one nearest to from { x, z }, whoever takes it (else the last one)
 //   take(id, i)   that egg out of it, and its place stays empty till one is laid again: { kind, form, x, y, z, turn } where it lay, or null       how(k)     'friendly': she only looks; 'stern': she comes at you (what she does: eggs.js MUM)
 //   bare([{ x, z, r }])      ground that is trodden bare where people go about eggs and babies: nothing low grows there (all of them each time)
+//   form(kind)    which of its kind's animals the kept nest is of
 //   kinds         eggkinds.js EGGS       egg(kind)      the look of one egg (three.js: { geometry, material }), for a page that carries it       hatch(q), feed(id, n)     labs/ecosystem-rt/eggs.js
 // Plain JavaScript but for `work` (nestwork.js), which draws: tests/nests.test.mjs runs without it.
 import { EGGS, KINDS, STAY, layOf } from './eggkinds.js?v=1';
@@ -30,15 +31,15 @@ export function makeNests({ L, SPECIES, land, saved = null, heightAt, post, wake
   const put = (q) => { K.set(q.id, q); changed(); }; for (const q of had) if (EGGS[q.kind]) { K.set('nest-' + q.kind, { id: 'nest-' + q.kind, kind: q.kind, form: q.form | 0, x: q.x, z: q.z, out: Array.isArray(q.out) ? q.out.map((d) => dayNow() - d) : [], at: Array.isArray(q.out) ? q.out.map((_, i) => q.at?.[i] ?? EGGS[q.kind].eggs - 1 - i) : [], up: 1 }); on = true; }
   const eggsOf = (q) => EGGS[q.kind].eggs - q.out.length, all = () => [...K.values()], send = (eggs) => { if (running) post({ type: 'folk', eggs }); };
   // (a nest laid in the run: known by where it lies)
-  const wild = () => laid.filter((q) => EGGS[SPECIES[q.k].id]).map((q) => ({ id: 'laid' + Math.round(q.x * 10) + ',' + Math.round(q.z * 10), kind: SPECIES[q.k].id, form: q.form, x: q.x, z: q.z, laid: true, n: q.n, days: q.days }));
+  const wild = () => laid.filter((q) => { const E = EGGS[SPECIES[q.k].id]; return E && !E.kept; }).map((q) => ({ id: 'laid' + Math.round(q.x * 10) + ',' + Math.round(q.z * 10), kind: SPECIES[q.k].id, form: q.form, x: q.x, z: q.z, laid: true, n: q.n, days: q.days }));
   // (the eggs that lie in it, by their numbers: eggkinds.js layOf. Those out of a nest laid in the run are known while the page is open)
   const holes = new Map(), lies = (q) => { const gone = q.laid ? holes.get(q.id) || [] : q.at, L = []; for (let i = 0, n = q.laid ? q.n + gone.length : EGGS[q.kind].eggs; i < n; i++) if (!gone.includes(i)) L.push(i); return L; };
   const card = (q) => { const m = mums().find((a) => a.mum === q.id), n = q.laid ? q.n : eggsOf(q); return { id: q.id, kind: q.kind, form: q.form, name: nameOf(q.kind, q.form), x: q.x, y: heightAt(q.x, q.z), z: q.z, r: EGGS[q.kind].bowl, eggs: n, may: n > STAY, kept: !q.laid, mum: m ? m.id : 0, days: q.laid ? q.days : null }; };
   // (their places, one kind after another, a kind a frame: each asks a good deal of the land)
   function* settles() { for (const kind of KINDS) { if (K.has('nest-' + kind)) continue; const p = settle(land, kind, all()); yield; if (p) put({ id: 'nest-' + kind, kind, form: formFor(kind), ...p, out: [], at: [], up: people.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 90) ? 0 : 1 }); yield; } }
-  const formFor = (kind) => { const F = SPECIES[kindK.get(kind)].forms; return F ? Math.floor(rand(KINDS.indexOf(kind) + 1, 11) * F.length) : 0; };
+  const formFor = (kind) => { const F = SPECIES[kindK.get(kind)].forms, as = F && EGGS[kind].as ? F.findIndex((f) => f[0] === EGGS[kind].as) : -1; return as >= 0 ? as : F ? Math.floor(rand(KINDS.indexOf(kind) + 1, 11) * F.length) : 0; };
   const api = {
-    kinds: EGGS, get all() { return all().map((q) => ({ id: q.id, kind: q.kind, x: q.x, z: q.z, eggs: eggsOf(q), was: EGGS[q.kind].eggs })); }, keep(v = true) { if (v && !on) on = true; if (v) wake(); }, get kept() { return on; }, bare(list = []) { const s = JSON.stringify(list); if (s !== trod) { trod = s; worn = list; changed(); } }, how(k) { if (k) how = k; return how; }, name: nameOf,
+    kinds: EGGS, get all() { return all().map((q) => ({ id: q.id, kind: q.kind, x: q.x, z: q.z, eggs: eggsOf(q), was: EGGS[q.kind].eggs })); }, keep(v = true) { if (v && !on) on = true; if (v) wake(); }, get kept() { return on; }, form: formFor, bare(list = []) { const s = JSON.stringify(list); if (s !== trod) { trod = s; worn = list; changed(); } }, how(k) { if (k) how = k; return how; }, name: nameOf,
     near(x, z, r) { const out = []; for (const q of [...K.values(), ...wild()]) if (Math.hypot(q.x - x, q.z - z) < r + EGGS[q.kind].bowl) out.push(card(q)); return out; },
     of: (id) => { const q = K.get(id) || wild().find((w) => w.id === id); return q ? card(q) : null; },
     next(id, from = null) {
@@ -55,7 +56,7 @@ export function makeNests({ L, SPECIES, land, saved = null, heightAt, post, wake
     update(dt, camera, persons = []) {
       people = persons.filter(Boolean); if (on && !settling && KINDS.some((k) => !K.has('nest-' + k)) && land.ready()) settling = settles(); if (settling && settling.next().done) settling = null;
       const day = dayNow(); for (const q of K.values()) { if (q.out.length && day - q.out[0] > AGAIN) { q.out.shift(); q.at.shift(); } if (q.up < 1) q.up = Math.min(1, q.up + dt / 6); }
-      if (running && on && (since += dt) > 1) { since = 0; const w = all().filter((q) => { const d = Math.min(Infinity, ...people.map((p) => Math.hypot(p.x - q.x, p.z - q.z))); q.by = d < (q.by ? WATCH[1] : WATCH[0]); return q.by && q.kind !== 'raptor'; }).map((q) => ({ id: q.id, kind: q.kind, x: q.x + half, y: q.z + half, how })), s = w.map((q) => q.id + q.how).join(); if (s !== sent) { sent = s; send({ watch: w }); } }
+      if (running && on && (since += dt) > 1) { since = 0; const w = all().filter((q) => { const d = Math.min(Infinity, ...people.map((p) => Math.hypot(p.x - q.x, p.z - q.z))); q.by = d < (q.by ? WATCH[1] : WATCH[0]); return q.by && !EGGS[q.kind].meat; }).map((q) => ({ id: q.id, kind: q.kind, x: q.x + half, y: q.z + half, how })), s = w.map((q) => q.id + q.how).join(); if (s !== sent) { sent = s; send({ watch: w }); } }
       if (work) work.update(dt, camera, [...K.values(), ...wild().map((q) => ({ ...q, up: 1 }))].map((q) => ({ id: q.id, kind: q.kind, x: q.x, z: q.z, lie: lies(q), up: q.up })));
     },
     saved: () => (K.size ? { nests: { v: 1, list: all().map(({ kind, form, x, z, out, at }) => ({ kind, form, x, z, ...(out.length ? { out: out.map((d) => Math.round((dayNow() - d) * 100) / 100), at } : {}) })) } } : {}), dispose() { if (work) work.dispose(); },

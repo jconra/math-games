@@ -25,9 +25,9 @@ function shapeOf(geometry) {
 const comma = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
 export const doneWord = (log) => { const n = KINDS.filter((k) => log[k]).length; return n + ' of ' + KINDS.length + ' hatched'; };
 export function makeLogPage(G, { log }) {
-  let chosen = KINDS[0], seen = '', due = 0; const small = new Map(), { isle } = G, nameOf = (k) => isle.nests.name(k, log[k]?.form || 0), CELL = { wide: [22, 40, 84, 116, 4], tall: [20, 34, 77, 92, 5] }, BIG = { wide: [540, 214, 104, 168], tall: [212, 384, 84, 120] };
-  // (on a phone on its side: two rows of five on the left, the chosen one on the right)
-  const lowAt = ({ w, h }) => { const W = Math.round(w * 0.6), cw = (W - 24) / 5; return { cell: [16, 16, cw, (h - 48) / 2, 5], big: [W + 8 + (w - W - 22) / 2, h - 202, 78, h - 226], x: W + 12 }; }, cellOf = (T) => (P.low ? lowAt(P.low).cell : CELL[T ? 'tall' : 'wide']), bigOf = (T) => (P.low ? lowAt(P.low).big : BIG[T ? 'tall' : 'wide']);
+  let chosen = KINDS[0], seen = '', due = 0; const small = new Map(), { isle } = G, nameOf = (k) => isle.nests.name(k, log[k] ? log[k].form || 0 : EGGS[k].as ? isle.nests.form(k) : 0), CELL = { wide: [22, 40, 84, 116, 4], tall: [20, 34, 64, 92, 6] }, BIG = { wide: [540, 214, 104, 168], tall: [212, 384, 84, 120] };
+  // (on a phone on its side: two rows of six on the left, the chosen one on the right)
+  const lowAt = ({ w, h }) => { const W = Math.round(w * 0.6), cw = (W - 24) / 6; return { cell: [16, 16, cw, (h - 48) / 2, 6], big: [W + 8 + (w - W - 22) / 2, h - 202, 78, h - 226], x: W + 12 }; }, cellOf = (T) => (P.low ? lowAt(P.low).cell : CELL[T ? 'tall' : 'wide']), bigOf = (T) => (P.low ? lowAt(P.low).big : BIG[T ? 'tall' : 'wide']);
   const place = (i, tall) => { const [x, y, w, h, n] = cellOf(tall); return [x + (i % n) * w, y + Math.floor(i / n) * h, w, h]; };
   function across(g) {
     const { w, h } = P.low, { x, big: [bx, by, bR] } = lowAt(P.low), W = w - x - 16, q = log[chosen], F = LOG[chosen], name = nameOf(chosen); P.ring(g, bx, by, bR, q ? 1 : 0.35); write(g, doneWord(log), 20, h - 13, 11.5, { colour: INK.text }); let y = h - 154; write(g, name, x, y, Math.min(18, 18 * W / widthOf(name, 18)), { colour: q ? INK.hot : INK.soft, weight: 1.05 });
