@@ -119,11 +119,14 @@ function keeps(sim, a, m, q, N, home) {
 export function actParent(sim, a, m, dt) { if (m.ph === 'nears') { const d = dist(a, m.sx, m.sy); if (d > 3) goTo(sim, a, m.sx, m.sy, m.v, dt); else creep(sim, a, m.sx, m.sy, Math.min(1, m.v), dt); return true; } if (m.ph !== 'keeps') return false; stop(a); if (a.state !== REST) round(sim, a, m.lx, m.ly, dt * 0.6); return true; }
 
 // ---- SOMEBODY AT THE NEST (people.js mindPeople, for one whose mind is on that) ----
+// (how near a straight walk there passes by the middle of the nest)
+const past = (a, x, y, N) => { const dx = x - a.x, dy = y - a.y, k = Math.max(0, Math.min(1, ((N.x - a.x) * dx + (N.y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(a.x + dx * k - N.x, a.y + dy * k - N.y); };
+const nearer = (o, a, p, k) => !!o && o.alive && meatMum(o) && !!o.mi && !!o.mi.nest && o.mi.ph !== 'back' && o.tm.mum.sure > k * 0.6 && dist(o, p[0], p[1]) < dist(a, p[0], p[1]) - 1.5;
 const resting = (o) => !o || !o.alive || !o.mi || o.mi.ph === 'back';
 hookNests((sim, a, w, h) => {
   const M = sim.minds, q = w.nest, N = q.N, R = N.R, tick = sim.tick, due = w.until && tick >= w.until, p = M.people[0], ph = w.ph, S = inner, friendly = M.scare === 'friendly', nose = a.len * 0.45;
   const over = () => { if (N.comer === a.id) N.comer = 0; if (q.met) S.say(sim, a, 'gives up', { nest: N.id }); q.met = 0; S.done(sim, a, 0); q.at = 'back'; q.trip = null; q.side = 0; }, watch = (s) => { w.v = 0; S.phase(sim, a, 'watch', s); };
-  if (ph === 'strike') { w.v = 0; if (due) { const f = from(P.back, a, 41), th = Math.atan2(a.y - w.ly, a.x - w.lx) + w.side * 0.5, x = a.x + Math.cos(th) * f, y = a.y + Math.sin(th) * f, g = sim.world.canWalk(x, y, a) ? [x, y] : S.away(sim, a, w.lx, w.ly, f); if (g) S.go(w, g[0], g[1], h.slow * 1.5); S.phase(sim, a, 'back', 8); q.sure = Math.min(q.sure, 0.9); } return; }
+  if (ph === 'strike') { w.v = 0; if (due) { const f = from(P.back, a, 41), th = Math.atan2(a.y - w.ly, a.x - w.lx); let g = null; for (const t of [0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2]) { const x = a.x + Math.cos(th + t * w.side) * f, y = a.y + Math.sin(th + t * w.side) * f; if (sim.world.canWalk(x, y, a) && past(a, x, y, N) > a.bodyS + 1.4) { g = [x, y]; break; } } g ||= S.away(sim, a, w.lx, w.ly, f); /* (back from him, and never over the nest) */ if (g) S.go(w, g[0], g[1], h.slow * 1.5); S.phase(sim, a, 'back', 8); q.sure = Math.min(q.sure, 0.9); } return; }
   if (!p || M.down || S.safe(M, p) || tick < a.miT) return over();
   const d = dist(a, p[0], p[1]), dn = off(p, N.x, N.y), lim = N.thief ? R.gives : R.comes + (q.met ? P.over : 0), turned = Math.abs(wrap(Math.atan2(p[1] - a.y, p[0] - a.x) - a.h)); if (N.thief && dn > R.gives) N.thief = false; S.look(w, p[0], p[1]);
   if (ph === 'lunge') {
@@ -131,7 +134,7 @@ hookNests((sim, a, w, h) => {
     if (d < S.bitesAt(a) || dist(a, w.sx, w.sy) < nose + 0.5) { w.blows++; w.v = 0; M.lungeAt = tick; S.say(sim, a, 'strike', { who: 0, harm: Math.round(from(h.harm, a, 42)), push: h.push, x: a.x, y: a.y, nest: N.id }); S.phase(sim, a, 'strike', 1.3); } else if (due || S.stuck(sim, a)) { M.lungeAt = tick; w.v = 0; S.phase(sim, a, 'back', from(P.waits, a, 43)); w.sx = a.x; w.sy = a.y; } return;
   }
   if (friendly) { w.v = 0; if (ph !== 'watch') watch(P.look); if (due && (q.sure < P.at.look || tick - w.first > secs(20))) { over(); a.miT = tick + secs(from(P.again, a, 44)); } return; }
-  const may = q.sure >= P.at.come && dn < lim && S.canGet(sim, a, p[0], p[1]) && !(N.comer && N.comer !== a.id && M.scare !== 'scary' && !(N.thief && resting(N.two[1 - q.i])) /* (the one that came stands back from its blow, and an egg goes: then the other) */) && !S.minded(sim, a, p[0], p[1], -1);
+  const may = q.sure >= P.at.come && dn < lim && S.canGet(sim, a, p[0], p[1]) && !(N.comer && N.comer !== a.id && M.scare !== 'scary' && !(N.thief && resting(N.two[1 - q.i])) /* (the one that came stands back from its blow, and an egg goes: then the other) */) && !(M.scare !== 'scary' && N.comer !== a.id && nearer(N.two[1 - q.i], a, p, P.at.come)) /* (of the two, the one that is nearer to him) */ && !S.minded(sim, a, p[0], p[1], -1);
   if (ph === 'back') { if (dist(a, w.sx, w.sy) < 1 || S.stuck(sim, a)) w.v = 0; if (due) { if (w.v > 0 || !w.rested) { w.v = 0; w.rested = true; S.phase(sim, a, 'back', from(P.waits, a, 45)); w.at0 = tick; } else { w.rested = false; watch(1); } } return; }
   if (ph === 'crouch') { w.v = 0; if (dn > lim + P.over || d - nose > R.spring * 2) { S.say(sim, a, 'gives up', { nest: N.id }); return watch(from(P.stays, a, 46)); } if (due) { S.phase(sim, a, 'lunge', Math.max(3.5, 0.5 + (d - S.bitesAt(a)) / (h.dash * 0.55))); S.say(sim, a, 'lunge', { who: 0 }); } return; }
   if (ph === 'drive') {          // (at him, at a walk, its head low)
