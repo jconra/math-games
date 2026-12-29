@@ -16,6 +16,7 @@ test('kept: what was put there comes back with its sign; one of each name; a sto
   for (const o of [{ idb: store({ broken: true }) }, { idb: null }, { idb, off: true }]) { const N = makeKept('t', o); assert.equal(await N.get('a'), null); await N.put('a', 'x', 1); } assert.equal((await K.get('a')).sign, 's2');
   Object.defineProperty(globalThis, 'indexedDB', { configurable: true, get() { throw new Error('not allowed'); } }); try { assert.equal(await makeKept('t').get('a'), null, 'a browser that keeps nothing at all'); } finally { delete globalThis.indexedDB; }
 });
+test('kept: a store that never answers is not waited for', async () => { const K = makeKept('t', { idb: { open: () => ({}) }, most: 20 }); assert.equal(await K.get('a'), null); });
 test('kept: a sign is another one when a file it hangs on has another number, and the same when one it does not hang on has', () => {
   const f = ['labs/a.js?v=1', 'labs/b.js?v=4', 'src/c.js?v=9'], s = signOf(f, /labs/, 5); assert.equal(s, signOf([f[1], f[0], 'src/c.js?v=10'], /labs/, 5)); assert.notEqual(s, signOf([f[0], 'labs/b.js?v=5'], /labs/, 5)); assert.notEqual(s, signOf(f, /labs/, 6));
 });
