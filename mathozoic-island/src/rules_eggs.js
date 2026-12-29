@@ -60,8 +60,8 @@ export const LOG = {
   longneck: { weighs: 70000, eats: 'Treetops', fact: ['It hatched no bigger than', 'a cat.'] },
   raptor: { weighs: 180, eats: 'Meat', fact: ['It had feathers, like', 'a bird.'] },
 };
-// HOW LONG A BABY OF EACH KIND IS as the island hatches it (metres; the lab's own growing: labs/ecosystem-rt). It comes out as long as it can be curled up in its egg (eggkinds.js `born`), and grows from that to this
+// HOW LONG A BABY OF EACH KIND IS as the island hatches it (metres; the lab's own growing: labs/ecosystem-rt), and how tall standing, a share of that (the models measured in their clips). It comes out as long as it can be curled up in its egg (eggkinds.js `born`), and grows from that to this
 export const SIZES = {
-  horned: { long: 0.79 }, duckbill: { long: 0.66 }, runner: { long: 0.62 }, domehead: { long: 0.47 }, clubtail: { long: 0.72 },
-  plateback: { long: 0.59 }, eggthief: { long: 0.28 }, longneck: { long: 1.67 }, raptor: { long: 0.51 },
+  horned: { long: 0.79, tall: 0.42 }, duckbill: { long: 0.66, tall: 0.42 }, runner: { long: 0.62, tall: 0.5 }, domehead: { long: 0.47, tall: 0.45 }, clubtail: { long: 0.72, tall: 0.32 },
+  plateback: { long: 0.59, tall: 0.45 }, eggthief: { long: 0.28, tall: 0.5 }, longneck: { long: 1.67, tall: 0.42 }, raptor: { long: 0.51, tall: 0.42 },
 };
