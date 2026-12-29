@@ -300,6 +300,11 @@ export const HAIR_COLOURS = ['#17110d', '#2e1f15', '#4a2f1d', '#6b4127', '#8f5a3
 // HAIR_MEANS: how light a hair's paint really is over its whole surface, where the file's own word for it is wrong: the braided crown's says nearly seven times too much, so
 // whatever colour it is given comes out that much too dark. Only for a page that asks (lib.hairMeans = HAIR_MEANS): Pi Nebula's four people with that hair stay as they are known
 export const HAIR_MEANS = { braidcrown: 0.0255 };
+// BROWS AND BEARD IN THE HAIR'S COLOUR (2026-12-28, Mathozoic Island's row of hair colours): they are painted on the Tripo heads, black or brown. A head's `faceHair` picture (crew.json; made from its own paint
+// by ~/pw/space-math/rigs/round29/people/tools/facehair.py) says how much of each place of it is hair (red) and how light its strands are (green: 128 the middle, FACE_HAIR.strand stops from there to either end);
+// so much of the hair's colour is laid there. Only for a page that asks (lib.faceHair = true), and there only for a person whose colours say `brows`; every other head is drawn as it was.
+// dark: what the painted hairs themselves give back, taken away under the new colour; light: how much darker than the hair the brows of someone light-haired are (from, to: that lightness of the hair's colour); line: HAIRLINE.tone's second for them (1.45 stood as a pale rim round blond hair)
+export const FACE_HAIR = { dark: 0.012, light: 0.55, from: 0.03, to: 0.4, strand: 1.0, line: 0.95 };
 export const HAIR_BY_LIGHT = true;
 const hairByLight = (lib, id) => { const L = lib.hairByLight === undefined ? HAIR_BY_LIGHT : lib.hairByLight; return L === true || (Array.isArray(L) && L.includes(id)); };
 
@@ -431,6 +436,9 @@ export async function loadCrew({ dir = CREW_DIR, people = PEOPLE_DIR, smoothHair
   // a paint's marks (a hair entry's `marks`: BOTH, at PAINTS), once a file; wrapping round across (azimuth +-180)
   const markTex = new Map();
   lib.paintMarks = (file) => { if (!markTex.has(file)) markTex.set(file, hairTexture(dir + file, true).then((t) => { t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true; return t; })); return markTex.get(file); };
+  // a head's brows and beard (BROWS AND BEARD IN THE HAIR'S COLOUR), once a head; null: a page that did not ask, or a head without
+  const browTex = new Map();
+  lib.browsOf = (head) => { const f = lib.faceHair && head && (lib.entry('head', head) || {}).faceHair; if (!f) return null; if (!browTex.has(f)) browTex.set(f, hairTexture(dir + f, false).catch(() => null)); return browTex.get(f); };
   // a hair's buzz (THE PAINT FIELD): lib.buzzes' entry for that hair if it has one (the Crew Lab's while it's edited;
   // null there: none), else crew.json's; and a head's ears (its own, or every head's together)
   lib.buzzes = {};
@@ -1323,7 +1331,7 @@ function crewUniforms(refs) {
     crGlow: { value: refs && refs.glow != null ? refs.glow : 0.0 },
   };
 }
-function crewMaterial(src, kind, part, paint, atlas, freckles = null, lids = null) {
+function crewMaterial(src, kind, part, paint, atlas, freckles = null, lids = null, faceHair = null) {
   const m = src.clone(), refs = part && part.refs;
   const u = m.userData.crew = crewUniforms(refs);
   const has = part && part.masks ? part.masks : {};
@@ -1348,7 +1356,7 @@ function crewMaterial(src, kind, part, paint, atlas, freckles = null, lids = nul
     u.crBuzzMore = { value: new THREE.Vector4(B.coarse, B.tone, B.shade, B.wander) };
     u.crUnderLook = { value: new THREE.Vector4(U.cover, U.coarse, U.tone, U.shade) };
     u.crPaintShow = { value: new THREE.Vector4(1, 1, 1, 0) };
-    u.crField = { value: PT.field };
+    u.crField = { value: PT.field }; u.crLineTone = { value: PT.lineTone ?? HAIRLINE.tone[1] };
     if (PT.line) u.crLine = { value: lineSamples(PT.line) };
     u.crHeadFrame = { value: PT.frame };
     if (PT.marks) u.crMarkMap = { value: PT.marks };
@@ -1370,6 +1378,7 @@ function crewMaterial(src, kind, part, paint, atlas, freckles = null, lids = nul
   else if (has.marks) m.defines.CREW_MARKS = '';
   if (!('CREW_MASKTEX' in m.defines)) { if (has.lines) m.defines.CREW_LINES = ''; if (has.panels) m.defines.CREW_PANELS = ''; }
   if (has.skin) m.defines.CREW_SKIN = '';
+  if (faceHair && kind === 'head' && has.skin) { m.defines.CREW_FACEHAIR = ''; m.defines.CR_STRAND = FACE_HAIR.strand.toFixed(2); u.crFaceHair = { value: faceHair }; u.crBrows = { value: 0 }; u.crFaceHairLook = { value: new THREE.Vector4(FACE_HAIR.light, FACE_HAIR.from, FACE_HAIR.to, FACE_HAIR.dark) }; }
   // (FRECKLES, below: on a head with skin whose recipe asks for them; every other head's shader is as it was)
   const FK = freckles && kind === 'head' && has.skin ? freckles : null;
   if (FK) {
@@ -1434,6 +1443,9 @@ function crewMaterial(src, kind, part, paint, atlas, freckles = null, lids = nul
     sh.fragmentShader = `uniform vec3 crMarks, crMarksRef, crLines, crLinesRef, crPanels, crPanelsRef, crWhites, crWhitesRef, crSkin, crSkinRef, crHair, crHairRef; uniform float crGlow, crHairOwn; uniform vec3 crSkinLook;
 #ifdef CREW_MASKTEX
 uniform sampler2D crMaskMap;
+#endif
+#ifdef CREW_FACEHAIR
+uniform sampler2D crFaceHair; uniform float crBrows; uniform vec4 crFaceHairLook;
 #endif
 #ifdef CREW_PAINT
 varying vec3 vCrHead; varying vec3 vCrHeadN;
@@ -1514,6 +1526,14 @@ vec3 crShift(vec3 c, vec3 to, vec3 ref, float m) { return max(c + (to - ref) * m
       float crL = crLum(crO), crK = crSkinLook.x, crM = crSkinLook.y;
       if (crL > crK && crL > crL0) crO *= max(crK + (crM - crK) * (1.0 - exp(-(crL - crK) / max(crM - crK, 1e-4))), crL0) / crL;
       diffuseColor.rgb = mix(crC, crO, crA(sampledDiffuseColor.a));
+    }
+  #endif
+  #ifdef CREW_FACEHAIR
+    // (BROWS AND BEARD: what the painted hairs give back taken away, the hair's colour laid there instead, darker on someone light-haired, each strand as light as it was among its neighbours)
+    if (crBrows > 0.0) {
+      vec2 crF = texture2D(crFaceHair, vMapUv).rg; float crFm = crF.x * crBrows;
+      vec3 crFh = crHair * mix(vec3(1.0), crFaceHairLook.x * vec3(1.08, 1.0, 0.86), smoothstep(crFaceHairLook.y, crFaceHairLook.z, max(crHair.r, max(crHair.g, crHair.b)))) * exp2((crF.y - 0.502) * 2.0 * CR_STRAND);
+      diffuseColor.rgb = max(diffuseColor.rgb - crFm * crFaceHairLook.w, 0.0) + crFm * crFh;
     }
   #endif
   #ifdef CREW_LIDS
@@ -2206,7 +2226,7 @@ function paintOf(HE, buzz, ears, { atlas, marks, frame, hairRefs }) {
     colour: HE.colour || null, colourLinear: HE.colour ? null : ((hairRefs || {}).refs || {}).hair };
 }
 const PAINT_GLSL = `
-uniform sampler2D crPaintMap, crField; uniform vec3 crPaintTile; uniform vec4 crBuzzLook, crBuzzMore, crUnderLook, crPaintShow;
+uniform sampler2D crPaintMap, crField; uniform float crLineTone; uniform vec3 crPaintTile; uniform vec4 crBuzzLook, crBuzzMore, crUnderLook, crPaintShow;
 #ifdef CR_LINE
 uniform vec2 crLine[CR_LINE_N];
 #endif
@@ -2285,7 +2305,7 @@ vec3 crPaint(vec3 skin) {
   col = mix(col * (1.0 - crUnderLook.w * mU), crHair * crUnderLook.z * st, clamp(crUnderLook.x * dU * sc, 0.0, 1.0));
   // THE HAIRLINE: the skin under the hair's thinning edge, and a little out past it, takes the hair's colour, thinning out as fine strands
   vec4 hl = crHairlineAt(az, el); float mH = crHairlineSkin(hl, az, el) * (1.0 - smoothstep(0.3, 1.0, F.b));
-  col = mix(col, crHair * (mix(${HAIRLINE.tone.map((v) => v.toFixed(2)).join(', ')}, smoothstep(0.05, 0.4, dot(crHair, vec3(0.2126, 0.7152, 0.0722)))) * crLineLight), mH);
+  col = mix(col, crHair * (mix(${HAIRLINE.tone[0].toFixed(2)}, crLineTone, smoothstep(0.05, 0.4, dot(crHair, vec3(0.2126, 0.7152, 0.0722)))) * crLineLight), mH);
   crPaintM = max(max(mB, mU), mH);
   // (the lab's view of the ears found: tinted)
   col = mix(col, vec3(0.85, 0.12, 0.55), 0.6 * F.b * crPaintShow.w);
@@ -2557,7 +2577,7 @@ function applyFace(bones, rig, values = {}) {
 // ownSkin: what a head's own skin is to look like where it is not as it should be (given with the recipe, not picked by anyone): worn as it is given, by the head and the hands, while no `skin` is picked;
 // its ears, nose and cheeks keep half of what sets them off from the rest
 const OWN_SKIN_HUE = 0.5;
-function setColours(mats, { job, uniform, skin, ownSkin, hair, eyes, freckles } = {}) {
+function setColours(mats, { job, uniform, skin, ownSkin, hair, eyes, freckles, brows } = {}) {
   for (const m of mats) {
     if (m.userData.eye) { const e = m.userData.eye; e.crIris.value.copy(eyes ? lin(eyes) : e.crIrisOwn.value); const white = e.crScleraOwn || (e.crScleraOwn = e.crSclera.value.clone());
       // (on dark skin the whites a fifth less light: as bright as on a light one they stood out of the face like lamps)
@@ -2573,6 +2593,7 @@ function setColours(mats, { job, uniform, skin, ownSkin, hair, eyes, freckles } 
     u.crSkin.value.copy(skin ? skinTone(lin(skin), m.userData.crewSkinHead || u.crSkinRef.value) : ownSkin && (m.userData.crewSkinHead !== undefined) ? lin(ownSkin) : m.userData.crewSkinOf || u.crSkinRef.value);
     if ((skin || ownSkin) && m.userData.crewHand) u.crSkin.value.multiplyScalar(SKIN_LIMIT.hands);
     u.crHair.value.copy(hair ? lin(hair) : u.crHairRef.value); u.crHairOwn.value = hair ? 0 : 1;
+    if (u.crBrows) u.crBrows.value = hair && brows ? 1 : 0;      // (BROWS AND BEARD IN THE HAIR'S COLOUR)
     // (FRECKLES: on a head made with them, shown or not)
     if (u.crFreckles) u.crFreckles.value = +freckles > 0 ? 1 : 0;
   }
@@ -3954,12 +3975,14 @@ export async function makeCrew(lib, recipe, { far = false } = {}) {
   // its own unless it gives a `file` too (BOTH, at PAINTS): then its mesh and its paint together, the paint's marks loaded)
   const HE = (R.hair && lib.entry('hair', R.hair)) || {}, cards = !!HE.cards, paint = HE.paint && PAINTS[HE.paint] ? HE.paint : null;
   const hasPart = (k) => R[k] && !(k === 'hair' && paint && !HE.file);
+  const browsOn = lib.browsOf?.(R.head);
   const [suit, head, hair, hand, fit, atlas0, marks] = await Promise.all([...['suit', 'head', 'hair', 'hand'].map((k) => (hasPart(k) ? lib.part(k, R[k]) : null)), lib.clipsFor(R.suit, R.hand),
     cards || paint || (HE.scalp && HE.scalp.line) ? lib.hairAtlas() : null, paint && HE.marks ? lib.paintMarks(HE.marks) : null,
     // (THE FAR COPY: each part's far triangles, when asked for)
     ...(far && lib.farReady ? ['suit', 'head', 'hair', 'hand'].filter(hasPart).map((k) => lib.farReady(k, R[k])) : [])]);
   // (the Mathwood hair's strands draw from the strand atlas too: THE MATHWOOD HAIR'S STRANDS)
   const atlas = atlas0 || (hair && (hair.scene.userData.crewPart || {}).strands ? await lib.hairAtlas() : null);
+  const brows = (await browsOn) || null;
   await turn();      // (THE MAKER WHILE THE GAME LOADS: the page's turn between the steps of putting a person together)
   const tpl = assemble(suit, [['head', head], ['hair', hair], ['hand', hand]].filter((x) => x[1]));
   // SHOULDER WIDTH: the upper arms' joints where this outfit's clips have them (lib.clipsFor), the parts kept as made
@@ -4018,12 +4041,12 @@ export async function makeCrew(lib, recipe, { far = false } = {}) {
       o.customDepthMaterial = hairDepthMaterial(atlas); mats.push(o.customDepthMaterial);
     } else {
       // (a painted cut on the head, or a hair's buzz and the scalp's shade under it: THE PAINT FIELD)
-      const pt = kind === 'head' && R.hair ? paintOf(HE, lib.buzzOf(R.hair), lib.earsOf(R.head), { atlas, marks, frame: frameOf(o), hairRefs: refsOf.hair }) : null;
+      const pt = kind === 'head' && R.hair ? paintOf(HE, lib.buzzOf(R.hair), lib.earsOf(R.head), { atlas, marks, frame: frameOf(o), hairRefs: refsOf.hair }) : null; if (pt && lib.faceHair) pt.lineTone = FACE_HAIR.line;
       // (AN ANDROID'S HEAD is plated as its body is: a head part packed with a suit's colour masks (crewPart.masks.tex:
       // the six androids') is coloured as a suit is, so the job's colours and the body's colour lie on its plating as
       // they lie on the body's. Captain Vega's helmet is packed without them and is drawn as it was.)
       const plated = kind === 'head' && !!(refsOf.head && refsOf.head.masks && refsOf.head.masks.tex);
-      const mat = crewMaterial(own, plated ? 'suit' : kind, refsOf[kind], pt, kind === 'hair' ? atlas : null, kind === 'head' ? freck : null, kind === 'head' && o.geometry.attributes.crLid ? lidsAt : null); o.material = mat; mats.push(mat); meshes[kind] = o;
+      const mat = crewMaterial(own, plated ? 'suit' : kind, refsOf[kind], pt, kind === 'hair' ? atlas : null, kind === 'head' ? freck : null, kind === 'head' && o.geometry.attributes.crLid ? lidsAt : null, brows); o.material = mat; mats.push(mat); meshes[kind] = o;
       if (kind === 'suit' && o.geometry.attributes._tone) mat.defines.CREW_TONE = '';      // (each piece keeps its own tone)
       if (kind === 'hair' && lib.hairMeans && lib.hairMeans[R.hair]) { const r = mat.userData.crew.crHairRef.value; r.multiplyScalar(lib.hairMeans[R.hair] / (0.2126 * r.r + 0.7152 * r.g + 0.0722 * r.b)); }
       // (A FACE PLATE: the head's own material draws the face, as a visor's is drawn (its expressions, its eye colour);
