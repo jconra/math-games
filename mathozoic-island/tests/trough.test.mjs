@@ -2,7 +2,7 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
 import { joinTrough, inIt } from '../src/trough.js';
 import { FARM } from '../src/rules_farm.js?v=1';
-import { makeTaming } from '../../labs/dino/taming.js?v=10'; import { loadLand } from '../../labs/ecosystem-rt/island.js?v=34'; import { SPECIES } from '../../labs/ecosystem-rt/species.js?v=39';
+import { makeTaming } from '../../labs/dino/taming.js?v=11'; import { loadLand } from '../../labs/ecosystem-rt/island.js?v=34'; import { SPECIES } from '../../labs/ecosystem-rt/species.js?v=39';
 
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../labs/ecosystem-rt/lands', import.meta.url)));
 // (a page: the pack, the island's part, one trough at a place; what flies is held here till `land` is called: a page shut before that never calls it)

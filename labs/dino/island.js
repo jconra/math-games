@@ -56,11 +56,11 @@ import { makeBuilt } from './built.js?v=3';
 import { makePlanted } from './planted.js?v=3';
 import { makePlantedWork } from './plantedwork.js?v=5';
 import { touches } from './footprint.js?v=2';
-import { makeTaming } from './taming.js?v=10';
-import { makeMinding } from './minding.js?v=5';
+import { makeTaming } from './taming.js?v=11';
+import { makeMinding } from './minding.js?v=6';
 import { makeFishing } from './fishing.js?v=2';
 import { makeEyes, moonOn } from './eyes.js?v=3';
-import { makeNests } from './nests.js?v=2';
+import { makeNests } from './nests.js?v=3';
 import { makeNestwork } from './nestwork.js?v=2';
 import { makeMouth } from './mouthto.js?v=3';
 import { makeTameWork } from './tamework.js?v=5';
@@ -128,10 +128,10 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   let S = settings || settingsWith({}); if (clearing) S.world.clearing = { x: clearing.x, z: clearing.z, r: clearing.r }; if (L.sites) S.world.stones = roundsOf(L);
   let post, engineHere = null;
   if (!worker) {
-    const { makeEngine } = await import('../ecosystem-rt/engine.js?v=51');
+    const { makeEngine } = await import('../ecosystem-rt/engine.js?v=52');
     const E = makeEngine((m) => onMsg(m), { budget: 8 }); post = (m) => E.handle(m); engineHere = E;
   } else {
-    const w = hour == null ? new Worker(new URL('../ecosystem-rt/worker.js?v=51', import.meta.url), { type: 'module' }) : new Worker(new URL('./runworker.js?v=18', import.meta.url), { type: 'module' });
+    const w = hour == null ? new Worker(new URL('../ecosystem-rt/worker.js?v=52', import.meta.url), { type: 'module' }) : new Worker(new URL('./runworker.js?v=19', import.meta.url), { type: 'module' });
     w.onmessage = (e) => onMsg(e.data); w.onerror = (e) => onTrouble('The simulation stopped: ' + (e.message || 'could not start'));
     post = (m) => w.postMessage(m);
   }

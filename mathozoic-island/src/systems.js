@@ -35,9 +35,9 @@ export const LIST = [
   ['farm', () => import('./farm.js?v=12')],          // berry bushes and fruit trees you plant, and the fruit picked
   ['miner', () => import('./miner.js?v=10')],          // the robot miner at a place where ore is dug
   ['home', () => import('./home.js?v=18')],                 // the radio desk, the message home, the way there and back
-  ['eggs', () => import('./eggs.js?v=17')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
+  ['eggs', () => import('./eggs.js?v=18')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
   ['ropes', () => import('./ropes.js?v=8')],          // (a lead rope for one of yours, and tying it up; the rope bridge)
-  ['danger', () => import('./danger.js?v=15')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
+  ['danger', () => import('./danger.js?v=16')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
   ['weapons', () => import('./weapons.js?v=16')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
   ['fish', () => import('./fish.js?v=11')],          // (fish by the bank of any water, and a spear for them)
   ['defence', () => import('./defence.js?v=17')],         // what keeps the night off: the campfire, floodlights, the alarm, wire on the walls, the lookout, the turret

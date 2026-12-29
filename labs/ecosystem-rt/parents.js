@@ -12,11 +12,11 @@
 import { SPECIES } from './species.js?v=39';
 import { TPD, secs } from './world.js?v=38';
 import { makeAnimal, fitGenes, fitMass, IDLE, WANDER, REST, DRINK, FLEE, FIGHT } from './animals.js?v=41';
-import { goTo, stop, wake, hideAt, WHY_STAYS } from './behaviour.js?v=44';
+import { goTo, stop, wake, hideAt, WHY_STAYS } from './behaviour.js?v=45';
 import { inObstacle } from './physics.js?v=36';
 import { CALL_WARNING } from './runlog.js?v=39';
-import { folkOf, phase as tamePhase, end, put, creep, round } from './tame.js?v=9';
-import { MIND, hookNests, inner, call } from './people.js?v=10';
+import { folkOf, phase as tamePhase, end, put, creep, round } from './tame.js?v=10';
+import { MIND, hookNests, inner, call } from './people.js?v=11';
 import { PARENT, sense } from './parentrules.js?v=1';
 export { PARENT };
 

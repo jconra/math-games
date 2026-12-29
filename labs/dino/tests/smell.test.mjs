@@ -1,6 +1,6 @@
 // Food that smells, as a page asks for it (minding.js: isle.smell): what the simulation is told of it, what it says back, and the mouth of one that eats there: node --test labs/dino/tests/smell.test.mjs
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { makeMinding } from '../minding.js?v=5'; import { SPECIES } from '../../ecosystem-rt/species.js?v=39';
+import { makeMinding } from '../minding.js?v=6'; import { SPECIES } from '../../ecosystem-rt/species.js?v=39';
 const page = (mouth = null) => { const sent = [], M = makeMinding({ L: { world: 1000 }, SPECIES, nameOf: () => '', heightAt: () => 2, post: (m) => sent.push(m), bodyOf: () => null, mouth }); M.began(); M.api.setting('adventure'); sent.length = 0; return { M, sent }; }, frame = (tick, log = [], mine = []) => ({ mine, log });
 test('told once where it is and how much, in the simulation\'s metres; told again by the same id it is as it says now; and gone', () => {
   const { M, sent } = page(), id = M.smell({ x: 10, z: -20, s: 18, piece: 1.5, r: 0.5 }); assert.deepEqual(sent, [{ type: 'mind', smell: { id, x: 510, y: 480, r: 0.5, piece: 1.5, s: 18 } }]); assert.equal(M.smell({ id, s: 3 }), id); assert.deepEqual(sent[1].smell, { id, x: 510, y: 480, r: 0.5, piece: 1.5, s: 3 }); assert.equal(M.smells().length, 1); M.smell({ id, s: 0 }); assert.equal(M.smells().length, 0); M.smell(null, id); assert.deepEqual(sent[3], { type: 'mind', noSmell: id });
