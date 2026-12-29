@@ -10,7 +10,7 @@ import { EGGS } from '../../labs/dino/eggkinds.js?v=2';
 import { modelFor } from '../../labs/dino/models.js?v=4';
 import { CURL, curlOn, inEgg, bellyOf } from './curl.js?v=1';
 import { makeShell } from './shell.js?v=3';
-import { CUE, WAITS, stageOf, rock, turned, falls, looks } from './hatchcue.js?v=2';
+import { CUE, WAITS, stageOf, rock, turned, falls, looks } from './rules_hatch.js?v=2';
 import { ghost } from './light.js?v=4';
 import { pickSide, closeBy, places, along, inHands, nearer, roundYou, VIEW } from './hatchview.js?v=4';
 
