@@ -7,7 +7,8 @@
 //   sizes(/which/) -> string                    the same for files that have no number: how large each is that has come so far
 //   readBack(gl, frame, w, h, float) -> promise of the numbers in the target that is bound now, without the page standing still for them (four a dot)
 // No three.js here.
-export function makeKept(name, { off = false, idb = globalThis.indexedDB } = {}) {
+const theStore = () => { try { return globalThis.indexedDB; } catch (e) { return null; } };          // (a browser told to keep nothing may throw at the very name)
+export function makeKept(name, { off = false, idb = theStore() } = {}) {
   const open = off || !idb ? Promise.resolve(null) : new Promise((go) => { try { const q = idb.open(name + '.kept', 1); q.onupgradeneeded = () => q.result.createObjectStore('things'); q.onsuccess = () => { q.result.onversionchange = () => q.result.close(); go(q.result); }; q.onerror = q.onblocked = () => go(null); } catch (e) { go(null); } });
   const ask = async (how, fn) => { const db = await open; if (!db) return null; return new Promise((go) => { try { const t = db.transaction('things', how), q = fn(t.objectStore('things')); t.onabort = t.onerror = () => go(null); t.oncomplete = () => go(q.result ?? null); } catch (e) { go(null); } }); };
   return { get: (id) => ask('readonly', (s) => s.get(id)), put: (id, sign, value) => ask('readwrite', (s) => s.put({ sign, value }, id)) };
