@@ -297,16 +297,14 @@ A baby that hatched with you is walked by `babies.js` (next part), and is one of
 
 ### Meat eaters
 
-A meat eater is won over by meat or fish, in place of berries. What it does is the island's (`labs/ecosystem-rt/hunters.js`, its numbers in `hunterrules.js` `MEAT`), what you do is `hunter.js`, its numbers `rules_tame.js` `HUNTER`.
+**A wild one is never won** (decided by the game's maker, 2026-12-28): a hunter of yours is one that hatched from an egg with you, on every setting. What it does is the island's (`labs/ecosystem-rt/hunters.js`, its numbers in `hunterrules.js` `MEAT`), what you do is `hunter.js`, its numbers `rules_tame.js` `HUNTER`.
 
-- **On Adventure and Scary** it must be asleep first: sleeping darts (`weapons.js`; so many by its weight, `labs/dino/darts.js`), each of which makes it slower, till with the last it lies down by itself (out of the water first).
-  It sleeps two minutes. E beside its nose lays the meat there; it smells it, waits till you have stepped back, gets up, eats, looks at you and goes its way. From then on this one never has you in mind, and takes its next
-  meals awake: a small one (up to `HUNTER.byHand` kilos) from your hand, as a plant eater its berries (`tame.js`), a big one from the ground before you. So many meals by its weight (raptor 3, the biggest 6), and it is yours.
-  It is that from the last bite, whatever you do then: with the sum put away, or walked off from, or gone before it had eaten, you are told so where you are, and it comes to you (`tame.js` `alone()`, up to `HUNTER.joins` metres).
-- **On Friendly** no dart does anything, and any hunter takes meat or fish from you as it is.
+- **Sleeping darts** (Adventure and Scary; `weapons.js`; so many by its weight, `labs/dino/darts.js`) make a wild one slower, till with the last it lies down by itself (out of the water first) and sleeps two minutes. That is all they do: the sign at it says "It is asleep". On Friendly no dart does anything.
+- **Its food lies on the ground**, never in your hand: a baby's is tossed to it (`babies.js`, next part), a grown one's put down before it, and it comes and eats.
+- `MEAT.wildWon` true is the way it was: meat laid by a sleeper's nose, or held out on Friendly, till it is yours. All of that still stands, with its tests.
 - **Yours** it has a name, a card, food and water like the others, eats of the meat in the trough (`trough.js`: up to twelve pieces, beside the berries), and hunts nobody of yours. By night it goes to meet what comes to
   the wall, as near as the wall lets it, and roars, and they run. The big ones carry the maker's saddle (`SEATS`); a raptor is too light to be ridden (`RIDE.least`), and a Spinosaurus has its sail where you would sit.
-- A raptor out of an egg that hatched with you is one of these from the start.
+- A hunter out of an egg that hatched with you (raptor, Carnotaurus, T. rex, Spinosaurus) is one of these from the start.
 - `labs/dino/meatsum.js` the sums: what it has eaten, how many meals still, how many pieces lie there. With the math off none.
 - What a big sleeper lets you hear (`hunter.js` `sleepers()`): its weight as it lies down, and each breath, asked of its own clips.
 
@@ -322,9 +320,12 @@ One of the systems (`eggs.js`, `G.of.eggs`), over the island's nests (`labs/dino
 - `incubator.js` the building (`BUILDINGS.incubator`), its lamps, the egg in its bowl, its page of light: warmer or cooler, a girl or a boy, chosen once; `eggtime.js` how an egg cools, is warmed and gets on: its days go by while there is power, and without it it waits.
   A dial on the page says how damp the air by the egg is, in percent (`INCUBATOR.damp`), and what its kind likes (`DAMP`, stand-ins): wrong, the egg only takes longer (`paceOf`). An egg of a save from before the dial
   has no `damp` and lies as damp as it likes
-- `hatch.js` the hatching, `hatchcue.js` its times in seconds, `shell.js` and `shellcut.js` the shell in pieces, `coat.js` the wet coat. The body is the island's own from its first moment
-- `babies.js` a baby at your heels, fed from your low hand, stroked; `heel.js` where it goes: plain sums with tests (never through anybody's legs, off for a look and back at a run). `lift.js` both hands to something low, for all of these
+- `hatch.js` the hatching, `hatchcue.js` its times in seconds, `hatchview.js` where it is seen from, `shell.js` and `shellcut.js` the shell in pieces, `coat.js` the wet coat (and a baby's own colour, `BABY.coats`). The body is the island's own from its first moment
+- `curl.js` **the baby curled up in a ball**: how the bones of each baby model lie (`CURL`), laid over whatever clip it plays (`laid` of `isle.tame.lead`). It lies so in the shell, lifts its head, and opens out to stand only in your hands. A new baby model needs a row there
+- `egglies.js` how an egg rests: turned and let down onto the bowl's own shape till it touches, so none floats. A baby's size as it hatches is its egg's (`born`), measured on its own body (`babies.js` `measured`)
+- `babies.js` a baby at your heels, fed berries from your low hand, or, one that hunts, tossed meat or fish (`toss.js`: the swing, where it lands, how it is eaten); stroked; `heel.js` where it goes: plain sums with tests (never through anybody's legs, off for a look and back at a run). `lift.js` both hands to something low, for all of these
 - `eggsum.js` the sums, `eggpics.js` the pictures for how much warmer and how much damper; while the dial is wrong the question is about it, and answering sets it; at most one question an act, none that changes how much there is, and with the math off none
+- **The hunters' eggs** (`labs/dino/eggkinds.js` `meat`): raptor, Carnotaurus, T. rex, Spinosaurus, each nest farther off than the one before. No parent is about them yet
 - `logpage.js` "Eggs" in the pack's row of tabs: every kind that can be hatched, dark till one has. `lightpage.js` is a page of light for anybody: frame, tabs, buttons, figures
 
 `?egg=horned:0.9` an egg so far on in the first incubator that is empty (with none, in your arms; 1: it hatches as you come up to it), `?baby=horned:0.2` one so far grown at your heels, `?nests=1` the kept nests from the first day. `&built=incubator:6:22&power=5` puts one up.

@@ -16,7 +16,7 @@ import { makeBabies } from './babies.js?v=9';
 import { makeLogPage } from './logpage.js?v=13';
 import { makeRecord } from './hatchery.js?v=2';
 import { askEgg } from './eggsum.js?v=3';
-import { leads, watched, begins, takes, tells, roundIt, carriedOff } from './eggturn.js?v=2';
+import { leads, watched, begins, takes, tells, roundIt, behindYou, carriedOff } from './eggturn.js?v=2';
 import './eggpics.js?v=3';
 import { EGG, BABY, INCUBATOR, DAMP } from './rules_eggs.js?v=3';
 
@@ -25,7 +25,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => 
 export async function make(G) {
   const { isle, me, partner, view, carry, gather, sounds, input, scene, ways } = G, S = G.of.stations, tame = G.of.tame?.S, had = G.had || {}, ask = gather.ask, V = new THREE.Vector3(), W = new THREE.Vector3(), L = makeLift(me), play = (n, at, o = {}) => sounds.play(n, { at: at?.clone ? at.clone() : at, ...o }); if (!S || !tame || !isle.nests) return {};
   const R = makeRecord(had), { log, kin } = R, seen = new Set(had.seen || []), last = had.last || {}; let arms = had.arms || null, J = null, mesh = null, told = !!had.told, cried = false, looked = 0, warned = 0, given = false, asked = 0, wait = 1.5, tries = 0, since = 0; const day = () => carry.needs?.day ?? 1, saved = () => G.saved();
-  const name = (k, f) => isle.nests.name(k, f), egg = (kind) => { const q = isle.nests.egg(kind), m = new THREE.Mesh(q.geometry, q.material); m.castShadow = m.receiveShadow = true; m.name = 'egg'; scene.add(m); return m; }, sizeOf = (kind) => ({ wide: EGGS[kind].long * 0.78 + 0.02, thick: EGGS[kind].wide * 0.36 });
+  const formOf = (k) => (EGGS[k].as ? isle.nests.form(k) : 0), name = (k, f) => isle.nests.name(k, f), egg = (kind) => { const q = isle.nests.egg(kind), m = new THREE.Mesh(q.geometry, q.material); m.castShadow = m.receiveShadow = true; m.name = 'egg'; scene.add(m); return m; }, sizeOf = (kind) => ({ wide: EGGS[kind].long * 0.78 + 0.02, thick: EGGS[kind].wide * 0.36 });
   const free = () => S.all('incubator').some((b) => takes({ egg: b.data.egg, hatching: H.b === b })), standing = () => S.all('incubator').length > 0;
 
   const E = {
@@ -53,17 +53,20 @@ export async function make(G) {
     here(p, out) {
       if (J || at() || B.job || tame.mount?.on) return;
       if (!arms) for (const n of isle.nests.near(p.x, p.z, EGG.reach + 1)) { const far = Math.hypot(n.x - p.x, n.z - p.z); if (far < n.r + EGG.reach) out.push({ kind: 'nest', id: 'nest' + n.id, nest: n, x: n.x, z: n.z, r: 0.3, reach: n.r + EGG.reach, last: 0.4, use: true, by: more }); }
-      for (const r of B.list.values()) { if (r.held || Math.hypot(r.q.x - p.x, r.q.z - p.z) > BABY.reach || arms) continue; out.push({ kind: 'baby', id: 'baby' + r.id, beast: r.id, x: r.q.x, z: r.q.z, r: 0.15, reach: BABY.reach, last: 0.5, use: true, by: more, r2: r }); }
+      for (const r of B.list.values()) { if (r.held || r.meal || Math.hypot(r.q.x - p.x, r.q.z - p.z) > BABY.reach || arms) continue; out.push({ kind: 'baby', id: 'baby' + r.id, beast: r.id, x: r.q.x, z: r.q.z, r: 0.15, reach: BABY.reach, last: 0.5, use: true, by: more, r2: r }); }
     },
     sign(t, Q) {
       if (t.kind === 'nest') { const n = isle.nests.of(t.nest.id) || t.nest; Q.at = V.set(n.x, n.y + 0.75, n.z).clone(); if (!n.may) { Q.text = n.name + ' nest\nThe last eggs stay'; Q.dull = true; } else if (!free()) { Q.text = n.name + ' nest\n' + (standing() ? 'Your incubator is full' : 'An egg needs an incubator'); Q.dull = true; } else Q.text = 'Take an egg\n' + n.name + ', ' + n.eggs + ' here'; return Q; }
-      const m = isle.tame.of(t.beast), q = t.r2.q; if (!m) return null; Q.at = V.set(q.x, (q.y ?? isle.heightAt(q.x, q.z)) + (t.r2.long || 0.5) * 0.6 + 0.28, q.z).clone(); Q.aside = 24; const n = m.called || 'it', food = feeds(t.r2.kind) && t.r2.hungry; Q.text = food && count2('berries') ? 'Feed ' + n : 'Stroke ' + n + (food ? '\nIt is hungry for berries' : ''); return Q;
+      const m = isle.tame.of(t.beast), q = t.r2.q; if (!m) return null; Q.at = V.set(q.x, (q.y ?? isle.heightAt(q.x, q.z)) + (t.r2.long || 0.5) * 0.6 + 0.28, q.z).clone(); Q.aside = 24; const n = m.called || 'it', food = B.wants(t.r2), has = got(food); Q.text = !has ? 'Stroke ' + n + (food ? '\nIt is hungry for ' + food : '') : food === 'meat' ? 'Toss ' + has + ' to ' + n : 'Feed ' + n; return Q;
     },
-    use(t) { if (J || at() || B.job) return; if (t.kind === 'nest') { const n = isle.nests.of(t.nest.id); if (n && n.may && free() && !arms) take(n); return; } if (feeds(t.r2.kind) && t.r2.hungry && count2('berries')) B.feed(t.beast); else B.stroke(t.beast); },
+    use(t) { if (J || at() || B.job) return; if (t.kind === 'nest') { const n = isle.nests.of(t.nest.id); if (n && n.may && free() && !arms) take(n); return; } const food = B.wants(t.r2); if (!got(food)) B.stroke(t.beast); else if (food === 'meat') B.toss(t.beast); else B.feed(t.beast); },
     before, mate, lies: () => B.shown,
   };
   const at = () => H.on && !H.job.wait;
-  const count2 = (id) => carry.inv.slots.reduce((s, q) => s + (q && q.id === id ? q.n : 0), 0), feeds = (kind) => kind !== 'raptor';
+  // (what of that food is in your pack, by its name: '' none. A hunter eats meat or fish, tossed to it: toss.js)
+  const got = (food) => (food === 'berries' ? (carry.inv.slots.some((q) => q && q.id === 'berries') ? food : '') : food === 'meat' ? tame.hunter?.food(1)?.id || '' : '');
+  // (one that lies in its shell and looks at you: the key, or a tap at its sign, picks it up)
+  const use0 = gather.use; gather.use = () => { if (H.asks && at()) { H.lift(); return true; } return use0.call(gather); };
   gather.more.push(more); tame.unsigned = (id) => !!B.get(id)?.held;          // (no sign over one that is just out of its egg)
   tame.seconds.push((id) => { const m = B.get(id) && !arms ? isle.tame.of(id) : null; return m ? { text: m.order === 'follow' ? 'Stay' : 'Come', act: () => tame.order(id, m.order === 'follow' ? 'stay' : 'follow') } : null; });
 
@@ -84,7 +87,7 @@ export async function make(G) {
       if (J.state === 'go') { if (push && J.t > 0.25) { leave(); return null; } const r = go(dt, o, J.spot); if (arms) hold(dt); else L.off(dt); if (r) return r; if (J.what === 'round') { J = null; return still; } J.state = 'down'; J.t = 0; return still; }
       const down = J.state === 'down', chest = L.chest(new THREE.Vector3()), k = arms || J.mesh ? sizeOf((arms || J).kind || J.n.kind) : sizeOf(J.n ? J.n.kind : J.b.data.egg.kind);
       if (J.what === 'take') { const u = smooth(down ? J.t / EGG.down : 1 - J.t / EGG.up), a = J.at; L.to(dt, { x: mix(chest.x, a.x, u), y: mix(chest.y, a.y, u), z: mix(chest.z, a.z, u) }, { ...k, look: V.set(a.x, a.y, a.z) }); if (down && J.t > EGG.down + 0.15) lift(); else if (!down && J.t > EGG.up) { J = null; if (!told) { told = true; carry.tell('Keep it warm'); } } return still; }
-      if (J.what === 'put') { const a = I.bowl(J.b, W), u = smooth(down ? J.t / EGG.down : 1 - J.t / 0.7); if (down) L.to(dt, { x: mix(chest.x, a.x, u), y: mix(chest.y, a.y + 0.02, u), z: mix(chest.z, a.z, u) }, { ...k, look: a }); else L.off(dt); if (down && J.t > EGG.down + 0.1) laid(); else if (!down && J.t > 0.6) { const b = J.b; J = null; I.look(b); } return still; }
+      if (J.what === 'put') { const a = I.bowl(J.b, W, arms?.kind), u = smooth(down ? J.t / EGG.down : 1 - J.t / 0.7); if (down) L.to(dt, { x: mix(chest.x, a.x, u), y: mix(chest.y, a.y, u) + 0.05 * Math.sin(u * Math.PI), z: mix(chest.z, a.z, u) }, { ...k, look: a }); else L.off(dt); if (down && J.t > EGG.down + 0.1) laid(); else if (!down && J.t > 0.6) { const b = J.b; J = null; I.look(b); } return still; }
       if (J.what === 'turn') { const e = J.b.data.egg, a = I.bowl(J.b, W), u = smooth(down ? J.t / 0.8 : 1); if (!e) { J = null; return null; } if (J.state !== 'up') L.to(dt, { x: mix(chest.x, a.x, u), y: mix(chest.y, a.y, u), z: mix(chest.z, a.z, u) }, { ...sizeOf(e.kind), look: a }); else L.off(dt); if (down && J.t > 0.95) { J.state = 'roll'; J.t = 0; J.r0 = e.roll || 0; } else if (J.state === 'roll') { e.roll = J.r0 + smooth(J.t / 1.1) * Math.PI * 0.8; if (J.t > 1.2) { J.state = 'up'; J.t = 0; e.turned = day(); e.roll = wrap(e.roll); saved(); } } else if (J.state === 'up' && J.t > 0.45) { const b = J.b; J = null; if (gather.math) question(b); else carry.word('Turned'); } return still; }
     }
     if (arms) { hold(dt); if (gather.job) { gather.letGo(); carry.word('Your arms are full'); } if (carry.hand) carry.hold(null); return { ...o, run: false, move: { x: o.move.x * EGG.walk, y: o.move.y * EGG.walk, mag: o.move.mag * EGG.walk } }; }
@@ -94,7 +97,7 @@ export async function make(G) {
   // (walked off before the egg was in your hands)
   function leave() { const j = J; J = null; if (j && j.tool && !arms && !carry.hand) carry.hold(j.tool); }
   function lift() { const q = isle.nests.take(J.n.id, J.at.i); if (!q) { leave(); return; } J.kind = q.kind; arms = { kind: q.kind, form: q.form, t: 0 }; mesh = egg(q.kind); mesh.position.set(q.x, q.y, q.z); mesh.rotation.set(0, -q.turn, -(q.lie ?? 1.2)); J.state = 'up'; J.t = 0; J.mesh = true; play('egg taken', mesh.position); saved(); }
-  function laid() { const b = J.b; b.data.egg = { kind: arms.kind, form: arms.form, sex: null, warm: degrees(arms.kind, arms.t), damp: INCUBATOR.damp.start, gone: 0, turned: 0, roll: 0, token: `${arms.kind}-${day()}-${Math.floor(Math.random() * 1e6)}` }; arms = null; mesh?.removeFromParent(); mesh = null; J.state = 'up'; J.t = 0; J.kind = b.data.egg.kind; play('part laid', I.bowl(b, V)); saved(); }
+  function laid() { const b = J.b; b.data.egg = { kind: arms.kind, form: arms.form, sex: null, warm: degrees(arms.kind, arms.t), damp: INCUBATOR.damp.start, gone: 0, turned: 0, roll: wrap(me.heading - Math.PI / 2 - b.turn * Math.PI / 2) /* (as it lay across your arms) */, token: `${arms.kind}-${day()}-${Math.floor(Math.random() * 1e6)}` }; arms = null; mesh?.removeFromParent(); mesh = null; J.state = 'up'; J.t = 0; J.kind = b.data.egg.kind; play('part laid', I.bowl(b, V)); saved(); }
 
   // ── it hatches ── as you come up to it
   function hatching(dt, o, push) {
@@ -121,7 +124,7 @@ export async function make(G) {
   function mate() {
     const w = watched({ on: H.on, waits: H.on && H.job.wait, job: J }), j = w === 'job' ? J : w ? { b: H.b } : null, c = j ? (j.b ? I.bowl(j.b, V) : V.set(j.n.x, j.n.y + 0.2, j.n.z)) : B.job ? V.set(B.get(B.job.id).q.x, me.pos.y + 0.3, B.get(B.job.id).q.z) : null; if (!c) { spot = null; return null; } const at = c.clone(), s = j?.spot || (j?.b && I.front(j.b)) || me.pos, h = s.heading ?? me.heading;
     if (!spot) { let best = 1e9; const way = H.side; for (const [a0, r] of [[1.25, 1.15], [1.0, 1.4], [1.6, 1.3], [-1.25, 1.2], [-1.6, 1.4], [2.2, 1.5], [-2.2, 1.5], [1.9, 1.2]]) { if (way && a0 < 0) continue; const a = way ? -a0 * way : a0; const x = s.x + Math.sin(h - a) * r, z = s.z + Math.cos(h - a) * r; if ((j?.n && Math.hypot(x - j.n.x, z - j.n.z) < j.n.r + 0.4) /* (not on the nest) */ || isle.waterDepthAt(x, z) > 0.4 || ways.near(x, z).some((q) => Math.hypot(q.x - x, q.z - z) < q.r + 0.45)) continue; const d = Math.hypot(x - partner.pos.x, z - partner.pos.z) + (!way && a < 0 ? 3 : 0); if (d < best) { best = d; spot = [x, z]; } } spot ||= [partner.pos.x, partner.pos.z]; }
-    const face = Math.atan2(at.x - partner.pos.x, at.z - partner.pos.z), d = Math.hypot(spot[0] - partner.pos.x, spot[1] - partner.pos.z); return d > 0.25 ? { to: spot, v: Math.min(2, 0.4 + d * 1.2), face, look: d > 1 ? null : at } : { to: null, v: 0, face, look: at };
+    const face = Math.atan2(at.x - partner.pos.x, at.z - partner.pos.z), d = Math.hypot(spot[0] - partner.pos.x, spot[1] - partner.pos.z), way = j?.b ? behindYou({ x: me.pos.x, z: me.pos.z, heading: s.heading ?? me.heading }, [partner.pos.x, partner.pos.z], spot) : spot; return d > 0.25 ? { to: way, v: Math.min(2, 0.4 + d * 1.2), face, look: d > 1 ? null : at } : { to: null, v: 0, face, look: at };
   }
 
   // ── each frame ──
@@ -134,11 +137,11 @@ export async function make(G) {
   function beside() { if (atLab(G.lab, me.pos)) return doorSpot(G.lab); for (let i = 0; i < 16; i++) { const a = me.heading + Math.PI / 2 + i * Math.PI / 4, r = i < 8 ? 1.3 : 2.2, x = me.pos.x + Math.sin(a) * r, z = me.pos.z + Math.cos(a) * r; if (!atLab(G.lab, { x, z }) && isle.waterDepthAt(x, z) < 0.1 && !ways.near(x, z).some((s) => inside(s, x, z, 0.35)[0] > 0)) return { x, z }; } return { x: me.pos.x + 1, z: me.pos.z + 1 }; }
   function trial(dt) {
     if ((wait -= dt) > 0) return; const off = +(G.address?.get('power') || 0) > 0 && S.all('incubator')[0]; if (off && !S.powered(off) && ++asked < 5) { G.of.power?.want?.(off.id, true); wait = 0.4; return; }          // (?built=incubator with ?power: switched on as well)
-    const [k, q] = (G.address?.get('egg') || '').split(':'), [bk, bg] = (G.address?.get('baby') || '').split(':'); if (EGGS[k] && !tries) { const b = S.all('incubator').find((c) => !c.data.egg); if (b && q != null) b.data.egg = { kind: k, form: 0, sex: 1, warm: likes(k, 1), gone: EGGS[k].days * +q, turned: +q >= 1 ? day() : 0, roll: 0, token: k + '-try' + Math.floor(Math.random() * 1e6) }; else E.give(k); }
-    given = !EGGS[bk] || Object.keys(kin).length > 0; if (!given) { wait = 4; tries++; const w = beside(); isle.nests.hatch({ token: 'try' + Math.floor(Math.random() * 1e6), kind: bk, form: 0, sex: 1, x: w.x, z: w.z, heading: 0, who: 0, grow: +(bg || 0) }); if (tries > 3) given = true; }
+    const [k, q] = (G.address?.get('egg') || '').split(':'), [bk, bg] = (G.address?.get('baby') || '').split(':'); if (EGGS[k] && !tries) { const b = S.all('incubator').find((c) => !c.data.egg); if (b && q != null) b.data.egg = { kind: k, form: formOf(k), sex: 1, warm: likes(k, 1), gone: EGGS[k].days * +q, turned: +q >= 1 ? day() : 0, roll: 0, token: k + '-try' + Math.floor(Math.random() * 1e6) }; else E.give(k, formOf(k)); }
+    given = !EGGS[bk] || Object.keys(kin).length > 0; if (!given) { wait = 4; tries++; const w = beside(); isle.nests.hatch({ token: 'try' + Math.floor(Math.random() * 1e6), kind: bk, form: formOf(bk), sex: 1, x: w.x, z: w.z, heading: 0, who: 0, grow: +(bg || 0) }); if (tries > 3) given = true; }
   }
   function step(dt) {
-    if (!given) trial(dt); near(dt); kept(dt); I.step(dt); page.step(dt); B.step(dt); H.step(dt);
+    if (!given) trial(dt); near(dt); kept(dt); I.step(dt); page.step(dt); B.step(dt); H.step(dt); if (H.asks && at() && !carry.open) gather.sign = { key: input.touch ? 'Tap' : 'E', text: 'Pick it up', dull: false, up: 0, aside: 0, at: H.over(new THREE.Vector3()) };
     if (arms) {
       // (put down on the cot, and up from it again beside it: the arms are told where the chest is now, and nobody sees the egg while nobody sees you)
       if (['dark', 'wake', 'up'].includes(G.of?.danger?.K?.on)) hold(dt);

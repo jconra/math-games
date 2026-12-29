@@ -1,4 +1,5 @@
-// A HUNTER WON OVER (tame.js's part for what eats meat): asleep of a dart (weapons.js) it has meat or fish laid by its nose; it wakes, eats, looks at you and goes its way, and hunts you never again. Awake, one that
+// A HUNTER OF YOURS IS FED FROM THE GROUND: you lay meat or fish down before it, step back, and it eats. (tame.js's part for what eats meat.)
+// EGGS, DECIDED 2026-12-28 ("never a wild one: only one that hatched from an egg with you"): MEAT.wildWon is false, and at a wild one that sleeps of a dart there is only "It is asleep". With that rule on, a wild one is won as follows: asleep of a dart (weapons.js) it has meat or fish laid by its nose; it wakes, eats, looks at you and goes its way, and hunts you never again. Awake, one that
 // knows you (or any on Friendly, where there are no darts) takes it from you: a small one from your hand, as a plant eater its berries (tame.js), a big one from the ground, a step before you. So many meals, by its
 // size, and it is yours. What it does about all that is the island's (labs/ecosystem-rt/hunters.js, its numbers hunterrules.js MEAT); the sums while it eats are labs/dino/meatsum.js's; the numbers here: rules_tame.js HUNTER.
 //   const H = makeHunter(G, S)     S: tame.js's own handle     H.food(n) -> { id, n }: what you carry for it, or null     H.big(o): it eats from the ground     H.start(id)     H.job, H.busy, H.before, H.mate ...
@@ -8,6 +9,7 @@ import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=9';
 import { SHAPE, FILL } from '../../labs/holo-ui/askpics.js?v=4';
 import { modelOf } from '../../labs/holo-ui/items.js?v=6';
 import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=3';
+import { MEAT } from '../../labs/ecosystem-rt/hunterrules.js?v=1';
 import { worn } from './kinds.js?v=6';
 import { makeLift } from './lift.js?v=2';
 import { sideOf } from './reach.js?v=17';
@@ -30,7 +32,7 @@ export function makeHunter(G, S) {
 
   // ---- what is here ---- (gather.js asks, ten times a second) one asleep; one that will take it
   function here(p, out) {
-    if (J || S.busy || S.pack?.open) return; const any = goods().length > 0; for (const o of T.offers(p.x, p.z, R.near + 3)) {
+    if (J || S.busy || S.pack?.open) return; const any = goods().length > 0 && MEAT.wildWon; for (const o of T.offers(p.x, p.z, R.near + 3)) {
       if (o.eats !== 'meat' || o.tame) continue; const m = mouthOf(o.id), c = T.of(o.id); if (!m) continue; const off = Math.hypot(m[0] - p.x, m[2] - p.z), t = { id: 'hunter' + o.id, beast: o.id, hunter: true, o, x: m[0], z: m[2], r: 0.35, use: true, by: H };
       if (c?.asleep && o.why === 'sleeps') { if (off < R.lay) out.push({ ...t, kind: 'lay', reach: R.lay, last: 0.2, first: any }); /* (with food for it in your pack it comes before a stone or a stick at your feet, and only before those: it does not sleep long. And all along its body, however long it is: whichever end you come to, E walks you round to its nose) */ const a = isle.near(o.x ?? c.x, o.z ?? c.z, 4, 'animals').animals.find((q) => q.id === o.id); if (a) out.push({ ...t, kind: 'lay', x: a.x, z: a.z, r: a.wide / 2, heading: a.heading, half: a.long / 2, reach: R.beside, last: 1.7, first: any, body: true }); }
       else if (any && o.may && big(o) && off < R.near) out.push({ ...t, kind: 'offer', reach: R.near + 1, last: 1.5 });
@@ -39,12 +41,12 @@ export function makeHunter(G, S) {
   const over = (id, up) => S.over(id, up);
   function sign(t, Q) {
     Q.at = t.body ? sideAt(t) : over(t.beast, t.kind === 'lay' ? 0.75 : 0.3) || V.set(t.x, floor(t.x, t.z) + 1, t.z).clone(); Q.aside = 30; const need = t.o.meal || 1, f = food(need);
-    if (t.kind === 'lay') { if (!f) { Q.text = 'It is asleep\nIt needs meat or fish'; Q.dull = true; } else Q.text = 'Lay ' + nameFor(f.id) + ' by its nose'; return Q; }
+    if (t.kind === 'lay') { if (!MEAT.wildWon) { Q.text = 'It is asleep'; Q.dull = true; } else if (!f) { Q.text = 'It is asleep\nIt needs meat or fish'; Q.dull = true; } else Q.text = 'Lay ' + nameFor(f.id) + ' by its nose'; return Q; }
     Q.text = 'Offer ' + nameFor(f?.id) + (t.o.trust > 0 ? '\n' + moreMeals(handfulsLeft(t.o.trust, t.o.needs)) : ''); return Q;
   }
   // (at its body: over the part of it you stand before)
   const sideAt = (t) => { const [gap, ux, uz] = sideOf(t, me.pos.x, me.pos.z), x = me.pos.x + ux * (gap + 0.3), z = me.pos.z + uz * (gap + 0.3); return new THREE.Vector3(x, floor(x, z) + 1.3, z); };
-  const use = (t) => { if (!J) start(t.beast); };
+  const use = (t) => { if (!J && MEAT.wildWon) start(t.beast); };
 
   // ---- the act ---- up to it, both hands to the ground, a few steps back; then it is its turn
   function start(id) {

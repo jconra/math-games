@@ -196,7 +196,7 @@ export async function make(G) {
   // ---- a second thing to do at one of yours: a small sign under the first, F or a tap ----
   const seconds = [], more = [makePrompt(scene), makePrompt(scene), makePrompt(scene)]; let second = [];
   // (what there is to do, by who does it: fed again when it is hungry or hurt; ridden, its pack: mount.js, pack.js push theirs)
-  seconds.push((id) => { if (T.led?.(id)) return null; const m = T.of(id), o = T.offers(me.pos.x, me.pos.z, 12).find((q) => q.id === id); const f = o?.eats === 'meat' ? S.hunter.food(o.meal) : null; return m && o && o.may && (o.eats === 'meat' ? f : have()) && (m.food < TAME.hungry.food || m.health < TAME.hungry.health) ? { text: 'Offer ' + (f ? S.hunter.name(f.id) : 'berries'), act: () => start(id, false) } : null; });
+  seconds.push((id) => { if (T.led?.(id)) return null; const m = T.of(id), o = T.offers(me.pos.x, me.pos.z, 12).find((q) => q.id === id); const f = o?.eats === 'meat' ? S.hunter.food(o.meal) : null; return m && o && o.may && (o.eats === 'meat' ? f : have()) && (m.food < TAME.hungry.food || m.health < TAME.hungry.health) ? { text: f ? 'Put down ' + S.hunter.name(f.id) /* (EGGS: a hunter eats from the ground, hunter.js) */ : 'Offer berries', act: () => start(id, false) } : null; });
   // (one that brings a key of its own, `code` and `letter`, may be a third: lead.js)
   const CODES = ['KeyF', 'KeyG'], LETTERS = ['F', 'G'];
 

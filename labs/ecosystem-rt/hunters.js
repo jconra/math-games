@@ -2,6 +2,7 @@
 // this is what is different with one that would hunt you. Every number: hunterrules.js. It is asked for by the page, in tame.js's own message:
 //   { type: 'folk', dart: { id, n, need, x, y } }     n more sleeping darts are in it (from x, y), and `need` of them put one of its weight to sleep (the page counts that: labs/dino/darts.js)
 // DROWSY, THEN ASLEEP. Each dart makes it slower and its head heavier; it hunts nobody then, and can still be frightened off. With all it needs in it, it lies down (its own way of lying down) and sleeps. The darts wear off when no more come.
+// NEVER A WILD ONE (hunterrules.js wildWon: false, the game maker's word): a hunter is yours only out of an egg you kept warm (eggs.js). The next three lines are how it is while that rule is on:
 // MEAT BY ITS NOSE (food of the kind 'meat' or 'fish', tame.js's own `food`): it wakes, smells it, eats, looks at you, and goes its way. From then on this very animal knows you: it hunts you never again (people.js), and takes meat
 //   from you awake. By its weight so many meals till it is yours. On Friendly, where nobody is hunted and there are no darts, one takes meat from you as it is.
 // YOURS, it does all that a tame plant eater does (tame.js), and it is the best guard there is: it goes to meet what comes to the lab, and roars, and they run.
@@ -22,8 +23,8 @@ export { MEAT };
 export const meaty = (a) => { const sp = SPECIES[a.k]; return !!sp.meat && !sp.sea && !a.flies && !eatsPlants(sp); };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), dist = (a, x, y) => Math.hypot(a.x - x, a.y - y), HUNTS = new Set([STALK, CHASE, FIGHT]);
 const friendly = (sim) => sim !== null && sim.minds !== null && sim.minds.scare === 'friendly';
-// (does it take food of people at all: one that knows you, or any of them on Friendly)
-const takes = (sim, a) => meaty(a) && ((a.tm !== null && (a.tm.trust > 0 || a.tm.tame || a.tm.knows)) || friendly(sim));
+// (does it take food of people at all: one that is yours; and while wild ones may be won, hunterrules.js wildWon, one that knows you, or any of them on Friendly)
+const takes = (sim, a) => meaty(a) && ((a.tm !== null && a.tm.tame) || (MEAT.wildWon && ((a.tm !== null && (a.tm.trust > 0 || a.tm.knows)) || friendly(sim))));
 // (a piece of meat as the simulation counts a hunter's meat, but no more than its share of all it can hold: a raptor would be full of one)
 const foodOf = (a) => Math.min(MEAT.piece * DAYX * PLANT_KCAL * 1.2, MEAT.fills * a.eMax / piecesOf(a.m));
 
@@ -54,10 +55,10 @@ function mind(sim, a, m) {
   // (what it was drowsy of wears off, once no more has come for a while)
   if (m.dz > 0 && !m.slp && tick - m.dzAt > secs(D.holds)) { m.dz = Math.max(0, m.dz - m.dn * Math.max(1, since) / secs(D.off)); if (m.dz <= 0) { say(sim, a, 'awake'); if (m.ph === 'drowsy' || m.ph === 'stung') end(sim, a); forget(sim, a, m); if (a.tm === null) return false; } }
   a.sl = paceLeft(a, m);
-  // ASLEEP. Meat laid by its nose wakes it; so does a blow; and by itself it wakes when its time is up
+  // ASLEEP. A blow wakes it; so does meat laid by its nose, while wild ones may be won; and by itself it wakes when its time is up
   if (m.ph === 'asleep') {
     if (a.hitAt > m.hit) { m.hit = a.hitAt; up(sim, a, m, false); return holds(sim, a, IDLE); }
-    if (!m.woken) for (const f of sim.folk.foods.values()) if (f.n > 0 && MEAT.goods.includes(f.good) && f.kind !== 'trough' && (!f.forId || f.forId === a.id) && dist(a, f.x, f.y) < a.len / 2 + MEAT.nose) { m.woken = tick + secs(MEAT.smells); m.lx = f.x; m.ly = f.y; say(sim, a, 'smells'); break; }
+    if (!m.woken && MEAT.wildWon) for (const f of sim.folk.foods.values()) if (f.n > 0 && MEAT.goods.includes(f.good) && f.kind !== 'trough' && (!f.forId || f.forId === a.id) && dist(a, f.x, f.y) < a.len / 2 + MEAT.nose) { m.woken = tick + secs(MEAT.smells); m.lx = f.x; m.ly = f.y; say(sim, a, 'smells'); break; }
     // (it lies there till whoever laid it has stepped back from its nose, or has stood there long enough)
     if (m.woken && tick >= m.woken && tick < m.woken + secs(MEAT.waits)) { const p = nearest(sim.folk, a.x + Math.cos(a.h) * a.len / 2, a.y + Math.sin(a.h) * a.len / 2); if (p && p.d < MEAT.steps) { m.free = false; m.on = true; return holds(sim, a, REST); } }
     if (m.woken ? tick >= m.woken : tick >= m.slp) { up(sim, a, m, !!m.woken); return holds(sim, a, IDLE); }

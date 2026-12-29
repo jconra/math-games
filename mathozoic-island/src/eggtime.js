@@ -4,8 +4,6 @@ import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
 import { INCUBATOR as R, EGG, DAMP } from './rules_eggs.js?v=3';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-// how an egg lies in the bowl: a round one on its end, a little over; a long one on its side
-export const lieOf = (kind) => ({ round: 0.42, oval: 0.62, long: 1.36 }[EGGS[kind].form]);
 export const likes = (kind, sex) => EGGS[kind].likes + (sex === null || sex === undefined ? 0 : sex ? R.either : -R.either);
 export const left = (e) => Math.max(0, EGGS[e.kind].days - e.gone), warmNow = (e) => Math.round(e.warm);
 // how damp it lies, how far that is from what it likes (under 0: too dry), and the share of its pace it gets on at; the dial a press on or back; the days it still takes as it lies now
