@@ -4,7 +4,7 @@
 // its whole way from the wheel to the lab; the power is there when it arrives. NOTHING BREAKS IT. PAID AND WRITTEN DOWN IN ONE: b.data.cable = { p: its way, n: bars, m: metres }; taken down, the bars come back.
 // A SAVED GAME FROM BEFORE THERE WERE CABLES: what stands in it is joined already, for nothing (n: 0), and gets its cable to look at.
 //   const C = makeCable(G, P, S)      C.stands(kind, lead) for each kind that makes power      lead(b) -> { from: V3 on the thing itself, foot: [x, z] where it touches the ground }; left out: its own edge
-//   C.settle(): once, when what was saved stands      C.joined(b)    C.away(b)    C.wired(spec): a kind's own spec with what comes back and goes with it      C.step(dt), C.above(dt), C.more, C.stop(), C.job
+//   C.settle(): once, when what was saved stands      C.joined(b)    C.none(b): what it gives till then, and why (power.js)    C.away(b)    C.wired(spec): a kind's own spec with what comes back and goes with it      C.step(dt), C.above(dt), C.more, C.stop(), C.job
 import * as THREE from 'three';
 import { sideOf } from './reach.js?v=15';
 import { headingOf } from '../../labs/dino/footprint.js?v=2';
@@ -80,5 +80,5 @@ export function makeCable(G, P, S) {
     },
   };
   gather.more.push(more);
-  return { stands, joined, away, laid, wired, step, above: step, more, settle, plain: () => ({ cable: 1 }), stop: end, get job() { return J; }, note: (b) => (b.cab?.run < 1 ? 'Cable on its way' : 'No cable yet') };
+  return { stands, joined, away, laid, wired, step, above: step, more, settle, plain: () => ({ cable: 1 }), stop: end, get job() { return J; }, none: (b) => ({ makes: 0, note: b.cab?.run < 1 ? 'Cable on its way' : 'No cable yet' }) };
 }

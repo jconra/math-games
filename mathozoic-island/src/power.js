@@ -54,7 +54,7 @@ export async function make(G) {
   const S = G.of.stations || null, crank = S && makeCrank(G, P, S), wheels = S && makeWheels(G, P, S), panels = S && makePanels(G), cable = S && makeCable(G, P, S), MAKERS = {}; let look = 0; const joined = new Set(), names = new Map();
   if (S) { S.kind('crank', cable.wired(crank.kind)); MAKERS.crank = crank; for (const k of ['wheel', 'goodwheel']) { S.kind(k, cable.wired(wheels.kind(k))); MAKERS[k] = wheels; } S.kind('solar', cable.wired(panels.kind)); MAKERS.solar = panels; G.gather.more.push(crank.more); for (const k in MAKERS) cable.stands(k, MAKERS[k].lead); cable.settle(); }
   function stands() {
-    const here = new Set(); for (const [k, K] of Object.entries(BUILDINGS)) { if (!K.makes && !K.uses) continue; for (const b of S.all(k)) { here.add(b.id); if (MAKERS[k]) P.makes({ id: b.id, kind: k, name: K.name, look: k, ...(cable.joined(b) ? MAKERS[k].makes(b) : { makes: 0, note: cable.note(b) }) }); else if (K.uses && !joined.has(b.id)) P.uses({ id: b.id, name: K.name, uses: K.uses, look: k, at: b.to(0, 1, 0) }); joined.add(b.id); names.set(b.id, k); } }
+    const here = new Set(); for (const [k, K] of Object.entries(BUILDINGS)) { if (!K.makes && !K.uses) continue; for (const b of S.all(k)) { here.add(b.id); if (MAKERS[k]) P.makes({ id: b.id, kind: k, name: K.name, look: k, ...(cable.joined(b) ? MAKERS[k].makes(b) : cable.none(b)) }); else if (K.uses && !joined.has(b.id)) P.uses({ id: b.id, name: K.name, uses: K.uses, look: k, at: b.to(0, 1, 0) }); joined.add(b.id); names.set(b.id, k); } }
     for (const id of joined) if (!here.has(id)) { joined.delete(id); if (MAKERS[names.get(id)]) P.makes(id, null); else P.uses(id, null); }
   }
   if (S) stands();
