@@ -300,7 +300,7 @@ function waters(sim, a, m, p) {
   if (f && age > secs(T.again) && (Math.hypot(px - f.gx, py - f.gy) > 8 || (f.bank && age > secs(20)))) f = null;
   if (f === null) {
     if (W.free(a.x, a.y, px, py, deep)) { m.ford = null; return null; }
-    const q = W.way(a.x, a.y, px, py, a.m, deep); f = { at: sim.tick, gx: px, gy: py, k: 0, pts: null, bank: null, dry: true };
+    const q = W.way(a.x, a.y, px, py, a.m, deep); f = { at: sim.tick, gx: px, gy: py, k: 0, deep, pts: null, bank: null, dry: true };
     if (q !== null && q !== 'wet' && q.long <= T.most + p.d) f.pts = q.pts; else { f.dry = q !== 'wet' && W.depth(px, py) <= deep; f.bank = W.bank(a.x, a.y, px, py, a.m, deep, a.bodyS + 0.6); }
     m.ford = f;
   }
@@ -318,13 +318,19 @@ const hardest = (sim, a, m) => { if (!(m.run > a.walk)) return TAME.follow.hard;
 // (it turns where it stands as fast as it turns walking, never at once: a body this size swings round in seconds)
 export function round(sim, a, x, y, dt) { const dh = wrap(Math.atan2(y - a.y, x - a.x) - a.h), t = a.turn * 1.5 * dt; if (Math.abs(dh) > 0.03) turnTo(sim, a, wrap(a.h + Math.max(-t, Math.min(t, dh)))); }
 export function creep(sim, a, x, y, pace, dt) { const dx = x - a.x, dy = y - a.y, d = Math.hypot(dx, dy); if (d < 0.12) { stop(a); return d; } if (d > 3) return goTo(sim, a, x, y, pace, dt); a.route = null; a.soar = false; steer(sim, a, Math.atan2(dy, dx), Math.min(pace, Math.max(0.4, d / 1.6)), d, dt); return d; }
+// (on its way by a ford: it turns where it stands before it goes on another way, at a run it would swing out into the deep; where there is water on this piece of the way it walks; and it never steps where the river is too deep for it)
+function wades(sim, a, m, v, dt) {
+  const W = sim.world.ford(), dx = m.sx - a.x, dy = m.sy - a.y, d = Math.hypot(dx, dy), to = Math.atan2(dy, dx), dh = Math.abs(wrap(to - a.h)), deep = m.ford.deep; a.route = null; if (!W.free(a.x, a.y, m.sx, m.sy, 0)) v = Math.min(v, 1.15 * a.walk); else v = Math.min(v, Math.max(a.walk, a.turn * 9, d * 0.45));
+  const step = v * dt, h = a.h + Math.max(-a.turn * dt, Math.min(a.turn * dt, wrap(to - a.h))); if (dh > 0.45 || (dh > 0.04 && Math.max(W.depth(a.x + Math.cos(h) * step, a.y + Math.sin(h) * step), W.depth(a.x + Math.cos(h) * step * 2, a.y + Math.sin(h) * step * 2)) > deep + 0.05)) { const h0 = a.h; stop(a); round(sim, a, m.sx, m.sy, dt); if (Math.abs(wrap(a.h - h0)) > 1e-3) return; v = 0.6 * a.walk; /* (a trunk beside it and no room to turn on the spot: it turns as it walks on) */ }
+  a.soar = false; steer(sim, a, to, paceFor(sim, a, v, hardest(sim, a, m)), d + 0.5, dt);
+}
 function actFolk(sim, a, dt) {
   const m = a.tm, T = TAME; if (m.net > 0) { stop(a); return; } if (eggs !== null && eggs.act(sim, a, m, dt)) return; if (meat !== null && meat.act(sim, a, m, dt)) return;          // (eggs.js, hunters.js)
   switch (m.ph) {
     case 'ride': { const w = sim.world; a.x = m.sx; a.y = m.sy; a.h = m.rh; a.cell = w.cellAt(a.x, a.y); a.bank = w.bank[a.cell]; break; }
     case 'come': if (Math.hypot(m.sx - a.x, m.sy - a.y) < 0.16 || (Math.hypot(m.lx - a.x, m.ly - a.y) < m.out && Math.hypot(m.sx - a.x, m.sy - a.y) < TAME.close * a.len)) { stop(a); round(sim, a, m.lx, m.ly, dt); } else creep(sim, a, m.sx, m.sy, paceFor(sim, a, a.walk * (T.pace[0] + (T.pace[1] - T.pace[0]) * m.trust)), dt); break;
     case 'startled': if (m.far) { stop(a); round(sim, a, m.lx, m.ly, dt); } else goTo(sim, a, m.sx, m.sy, 1.3, dt); break;
-    case 'follow': case 'home': case 'greet': case 'stay': if (m.free) { const d = Math.hypot(m.sx - a.x, m.sy - a.y) + m.more; let v = Math.max(0.6 * a.walk, m.v + (d - 1) * 0.3); if (m.ph === 'greet') v = Math.min(v, Math.max(m.v, a.walk + ((m.run || a.vtop) - a.walk) * (T.home.keen[0] + (T.home.keen[1] - T.home.keen[0]) * own(a, 0, 12)))); else if (m.ph !== 'follow') { const p = nearest(sim.folk, a.x, a.y); v = Math.min(v, a.walk * T.home.pace[p && p.d < T.home.greet ? 0 : 1]); }          /* (to meet you each at a pace of its own; home it walks, a little faster where nobody sees it) */ creep(sim, a, m.sx, m.sy, paceFor(sim, a, m.hurt ? Math.min(v, 0.75 * a.walk) : v, hardest(sim, a, m)), dt);          // (badly hurt, it limps)
+    case 'follow': case 'home': case 'greet': case 'stay': if (m.free) { const d = Math.hypot(m.sx - a.x, m.sy - a.y) + m.more; let v = Math.max(0.6 * a.walk, m.v + (d - 1) * 0.3); if (m.ph === 'greet') v = Math.min(v, Math.max(m.v, a.walk + ((m.run || a.vtop) - a.walk) * (T.home.keen[0] + (T.home.keen[1] - T.home.keen[0]) * own(a, 0, 12)))); else if (m.ph !== 'follow') { const p = nearest(sim.folk, a.x, a.y); v = Math.min(v, a.walk * T.home.pace[p && p.d < T.home.greet ? 0 : 1]); }          /* (to meet you each at a pace of its own; home it walks, a little faster where nobody sees it) */ if (m.ph === 'follow' && m.ford !== null && m.ford.pts !== null) { wades(sim, a, m, m.hurt ? Math.min(v, 0.75 * a.walk) : v, dt); break; } creep(sim, a, m.sx, m.sy, paceFor(sim, a, m.hurt ? Math.min(v, 0.75 * a.walk) : v, hardest(sim, a, m)), dt);          // (badly hurt, it limps)
       break; }   // eslint-disable-line no-fallthrough
     default: stop(a); if (Math.hypot(m.lx - a.x, m.ly - a.y) > 0.3 * a.len) round(sim, a, m.lx, m.ly, dt);
   }

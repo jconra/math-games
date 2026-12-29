@@ -15,7 +15,7 @@ export function makeFord(land, { cells, line }) {
   const at = (v) => Math.max(0, Math.min(n - 1, Math.floor(v / fc))), cell = (x, y) => at(y) * n + at(x), mid = (f) => [(f % n + 0.5) * fc, (((f / n) | 0) + 0.5) * fc], bandOf = (deep) => Math.min(MOST, Math.floor(deep / BAND + 1e-6));
   const ok = (b) => { let A = oks.get(b); if (!A) { A = new Uint8Array(256); for (let i = 0; i <= b; i++) A[i] = 1; oks.set(b, A); } return A; };
   const depth = (x, y) => { const f = cell(x, y); return K[f] === 5 ? Math.max(0, land.water[f] - land.height[f]) : 0; };
-  function free(x0, y0, x1, y1, deep) { const b = bandOf(deep), d = Math.hypot(x1 - x0, y1 - y0), k = Math.max(1, Math.ceil(d / (fc * 0.4))); for (let i = 0; i <= k; i++) if (bands[cell(x0 + (x1 - x0) * i / k, y0 + (y1 - y0) * i / k)] > b) return false; return true; }
+  function free(x0, y0, x1, y1, deep) { const b = bandOf(deep), d = Math.hypot(x1 - x0, y1 - y0), k = Math.max(1, Math.ceil(d / (fc * 0.12))); for (let i = 0; i <= k; i++) if (bands[cell(x0 + (x1 - x0) * i / k, y0 + (y1 - y0) * i / k)] > b) return false; return true; }
   // (the nearest square to a place that it can stand on, no more than `most` squares off)
   function near(m, b, x, y, most) { const i0 = at(x), j0 = at(y); let best = -1, bd = 1e9; for (let r = 0; r <= most && best < 0; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue; const i = i0 + di, j = j0 + dj; if (i < 0 || j < 0 || i >= n || j >= n) continue; const f = j * n + i; if (!m[f] || bands[f] > b) continue; const [px, py] = mid(f), d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; best = f; } } return best; }
   function way(x0, y0, x1, y1, kg, deep) {

@@ -143,7 +143,7 @@ export function makeBridge(G, had = {}) {
   }
   const over_ = makeCrossing(G, { list, set, high, off: (pos) => on.delete(pos), at: (P) => { const q = mine(P.pos); return q && { r: q.r, s: q.s }; } });
   // (to the island's animals each that hangs is a bar from bank to bank, as long as it is there)
-  const barred = new Set(); function bars() { for (const r of list) if (r.built && !barred.has(r.id)) { barred.add(r.id); const a = place(r, -0.3), b = place(r, r.long + 0.3); isle.tame.bar?.('bridge ' + r.id, { a, b, r: HALF + 0.12 }); } for (const id of barred) if (!list.some((r) => r.id === id)) { barred.delete(id); isle.tame.bar?.('bridge ' + id); } }
+  const barred = new Set(); function bars() { for (const r of list) if (r.built && !barred.has(r.id)) { barred.add(r.id); const a = place(r, -0.3), b = place(r, r.long + 0.3); isle.tame?.bar?.('bridge ' + r.id, { a, b, r: HALF + 0.12 }); } for (const id of barred) if (!list.some((r) => r.id === id)) { barred.delete(id); isle.tame?.bar?.('bridge ' + id); } }
   const gust = () => { const w = isle.weather?.open; return w == null ? 0 : clamp((1 - w) * 1.4); };
   // (a game shut while you stood on one is opened with you on it again, your partner behind you, and not in the river under it. It goes by the place that was saved (G.at, main.js): over deep water no room was found for you
   // there, and you were put on the bank or at the lab's door. Not if you have walked since)

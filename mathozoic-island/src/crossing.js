@@ -42,7 +42,7 @@ export function makeCrossing(G, B) {
   // (may it step on: nobody else of yours is on the boards, and your partner is not about to go first)
   function free(c) { for (const o of Q.values()) if (o !== c && o.r === c.r && o.W && o.W.at.up && !(o.lead || o.kid)) return false; if (c.lead) return true; const y = B.at(me); if (y && y.r === c.r && (c.way > 0 ? y.s : c.r.long - y.s) < (c.kid ? 0.6 : 2)) return false; const [ps, pt] = own(c.r, partner.pos.x, partner.pos.z), pu = c.way > 0 ? ps : c.r.long - ps; return !(pu < 0.5 && pu > -9 && Math.abs(pt) < 9 && c.t < R.mate); }
   function step(dt) {
-    now += dt; { const y = B.at(me); if (!y) going = null; else if (!going || going.r !== y.r) going = { r: y.r, way: y.s < y.r.long / 2 ? 1 : -1 }; } if ((looked -= dt) <= 0) { looked = 0.25; if (B.list.some((r) => r.built)) pick(); }
+    if (!T) return; now += dt; { const y = B.at(me); if (!y) going = null; else if (!going || going.r !== y.r) going = { r: y.r, way: y.s < y.r.long / 2 ? 1 : -1 }; } if ((looked -= dt) <= 0) { looked = 0.25; if (B.list.some((r) => r.built)) pick(); }
     for (const c of [...Q.values()]) {
       const m = T.of(c.id), up = c.W?.at.up; if (!m || !m.tame || !B.list.includes(c.r) || G.of.tame.S.mount?.on === c.id || (!up && (m.order !== 'follow' || (c.lead && rope(c.id) !== c.lead)))) { done(c); continue; } const a = c.W ? null : entry(c.id, m);
       // (you are back on its side: it need not go; on the boards it turns about, if you come at it, and again when you do not any more)
