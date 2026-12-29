@@ -10,12 +10,12 @@ import { drawFrame, drawTab, drawButton, outline, INK, glow } from '../../labs/h
 import { write, widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
 import { fit } from '../../labs/holo-ui/inventory.js?v=18';
 import { hang, lowTabs } from '../../labs/holo-ui/low.js?v=4';
-import { MEMORY, K } from './quality.js?v=18';
+import { MEMORY, K } from './quality.js?v=19';
 import { SLIDES } from './slides.js?v=5';
 import { drawSign } from './risksigns.js?v=1';
-import { LOUD, MUSIC, TURN } from './settings.js?v=1';
+import { LOUD, MUSIC, TURN } from './settings.js?v=2';
 import { makeToolbar } from './toolbar.js?v=6';
-import { places, shares, lay } from './setplaces.js?v=3';
+import { places, shares, lay } from './setplaces.js?v=4';
 
 export const PICTURES = [[null, 'By itself'], ['potato', 'Fast'], ['normal', 'Normal'], ['gaming', 'Best']], RISKS = SLIDES.find((s) => s.sets === 'scare').choices;
 export async function make(G) {

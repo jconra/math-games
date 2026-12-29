@@ -10,7 +10,7 @@
 //   G.key(e), G.press(place), G.tap(o, d), G.over(place, o, d): true if it was for these slides       G.state(): what the page needs of it
 import * as THREE from 'three';
 import { viewOf, viewOfAll, wayTo, screenFrom, fromSeat, turnOf, leansBack, LOOKS_BEST, clamp } from './closeup.js?v=4';
-import { CAST } from './cast.js?v=7';
+import { CAST } from './cast.js?v=8';
 import { PICTURE } from './screen.js?v=2';
 // seconds a way takes: at least, more for each metre, at most; quiet: nobody has pressed anything for so long before the view goes anywhere by itself; lamps: how bright the room's
 // lamps are while its people are looked at, and for the slides (oneroom.js LOW); seen: so much of the way there, and who is there has been seen

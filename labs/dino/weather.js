@@ -14,8 +14,8 @@
 //   W.lamp(name, { x, y, z, reach, colour })  a lamp the falling rain is seen in, the four nearest of them (a floodlight, a fire): reach metres, colour { r, g, b } as light; null: out
 //   W.ready                   a promise: the rain's programs are made (a rig waits for it)
 import * as THREE from 'three';
-import { DARK, THICK_NIGHT, makeWeatherRules, underClouds, gustAt, boltPath, makeDice, ss, KINDS } from './weatherrules.js?v=2';
-import { WET, STORM } from './wet.js?v=2';
+import { DARK, THICK_NIGHT, makeWeatherRules, underClouds, gustAt, boltPath, makeDice, ss, KINDS } from './weatherrules.js?v=3';
+import { WET, STORM } from './wet.js?v=3';
 import { hazeShares, HAZE } from './air.js?v=3';
 import * as dials from './dials.js?v=7';
 export { KINDS };

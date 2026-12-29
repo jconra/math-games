@@ -17,10 +17,10 @@ import { loadCrew, makeCrew, HAIR_MEANS } from '../../pi-nebula/kit/crew.js';
 import { shine } from '../../pi-nebula/src/player.js';
 import { SEATS } from '../../labs/wormhole/places.js?v=3';
 import { labLit } from '../../labs/wormhole/onpeople.js?v=7';
-import { CAST, EVERYONE, faceOf, recipeOf } from './cast.js?v=7';
-import { settle } from './people.js?v=17';
+import { CAST, EVERYONE, faceOf, recipeOf } from './cast.js?v=8';
+import { settle } from './people.js?v=18';
 import { makeShade, ghost } from './light.js?v=4';
-import { DIALS } from './quality.js?v=18';
+import { DIALS } from './quality.js?v=19';
 import { SEEN, seenFrom } from './closeup.js?v=4';
 // seconds: come: someone new to the table is seen coming. (How near the eye may be to someone who is drawn: closeup.js SEEN)
 export const COMES = { come: 0.7 };

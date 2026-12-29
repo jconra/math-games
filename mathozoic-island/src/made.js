@@ -4,7 +4,7 @@ import { BUILD, HELD } from '../../labs/holo-ui/items.js?v=6';
 import { TOOLS } from '../../labs/holo-ui/swing.js?v=3';
 import { PIECES } from '../../labs/holo-ui/things.js?v=12';
 import { SETS } from '../../labs/holo-ui/recipes.js?v=6';
-import { CHOSEN, LOOKS } from './parts.js?v=8';
+import { CHOSEN, LOOKS } from './parts.js?v=9';
 import './goodslook.js?v=12';
 
 const look = LOOKS[CHOSEN.set];

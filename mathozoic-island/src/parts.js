@@ -10,7 +10,7 @@
 //   back(pack, took)  a pack ([[id, n], ...]) with the parts put back that a making under way has taken out: what the save keeps, so that a page shut in the middle loses nothing
 import { SETS, canMake, some, takeOut } from '../../labs/holo-ui/recipes.js?v=6';
 import { ITEMS, count, room, store } from '../../labs/holo-ui/logic.js?v=9';
-import { RULES } from './rules.js?v=12';
+import { RULES } from './rules.js?v=13';
 import { RECIPES } from './rules_things.js?v=8';
 import './goods.js?v=8';
 

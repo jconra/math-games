@@ -17,11 +17,11 @@ import { count } from '../../labs/holo-ui/logic.js?v=9';
 import { drawFrame, drawButton, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, wrap, fitted } from '../../labs/holo-ui/type.js?v=3';
 import { RECIPES } from './rules_things.js?v=8';
-import { KEY } from './save.js?v=12';
+import { KEY } from './save.js?v=13';
 import { mathOf } from './counted.js?v=1';
 import { stepOf } from './step.js?v=1';
 import { makeNote } from './notebox.js?v=1';
-import { tellPlaces } from './setplaces.js?v=3';
+import { tellPlaces } from './setplaces.js?v=4';
 
 // ── plain: tests/tellus.test.mjs ──
 // a name taken out of some words, wherever it stands as a word of its own; the longest first
