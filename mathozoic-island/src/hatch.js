@@ -12,7 +12,7 @@ import { CURL, curlOn, inEgg, bellyOf } from './curl.js?v=1';
 import { makeShell } from './shell.js?v=2';
 import { CUE, WAITS, stageOf, rock, turned, falls, looks } from './hatchcue.js?v=1';
 import { ghost } from './light.js?v=4';
-import { pickSide, closeBy, places, along, nearer, VIEW } from './hatchview.js?v=3';
+import { pickSide, closeBy, places, along, nearer, roundYou, VIEW } from './hatchview.js?v=3';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k, part = (t, a, b) => clamp((t - a) / (b - a)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // (its parts uncurl one after another as it is lifted: when each begins and is done, shares of the way from your hands' first touch till it lies at your chest)
@@ -82,7 +82,7 @@ export function makeHatch(G, { I, L, babies, done }) {
       const f = I.front(J.b), A = places(J.P, { at: [J.at.x, J.at.y, J.at.z], ground: isle.heightAt(f.x, f.z), tall: J.tall, eyes: J.eyes, size: nearer(J.E) }), w = along(J.t, CUE); eye.set(...A[0].eye); to.set(...A[0].to); w.forEach((k, i) => { eye.lerp(V.set(...A[i + 1].eye), k); to.lerp(V.set(...A[i + 1].to), k); });
       if (J.q && J.g) to.lerp(V.set(J.q.x, J.g.y + (J.long || 0.4) * 0.26, J.q.z), w[2]);
     }
-    const k = smooth(cam); camera.updateMatrixWorld(); V.copy(camera.position).lerp(eye, k); from.copy(camera.quaternion); M.lookAt(V, to, Y); Q.setFromRotationMatrix(M); camera.position.copy(V); camera.quaternion.copy(from).slerp(Q, k); camera.updateMatrixWorld();
+    const k = smooth(cam); camera.updateMatrixWorld(); if (view.own) V.copy(camera.position).lerp(eye, k); else V.fromArray(roundYou({ x: me.pos.x, z: me.pos.z, heading: J ? J.you : me.heading }, camera.position.toArray(), eye.toArray(), k)); from.copy(camera.quaternion); M.lookAt(V, to, Y); Q.setFromRotationMatrix(M); camera.position.copy(V); camera.quaternion.copy(from).slerp(Q, k); camera.updateMatrixWorld();
     // (through your own eyes there is nothing of you to be seen but your arms: from out here you are whole again)
     if (view.own) { V.set(me.pos.x, me.drawnY + 1.5, me.pos.z); view.body = clamp((camera.position.distanceTo(V) - 0.4) / 0.22); ghost(me.c, view.body); }
   }
