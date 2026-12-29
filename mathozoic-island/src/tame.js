@@ -201,7 +201,8 @@ export async function make(G) {
   const CODES = ['KeyF', 'KeyG'], LETTERS = ['F', 'G'];
 
   // (how fast each of yours runs, by its kind, told to the island: it goes with you as fast as its page says. One hurt goes as it can)
-  let toldAt = 0; const speeds = (dt) => { if ((toldAt -= dt) > 0) return; toldAt = 1; for (const m of mine()) T.runs?.(m.id, Math.round(runsOf(m, MOVE) * 10) / 10); };
+  // (and one that stays behind at a river, or finds a way round by a ford, says so, once each time)
+  let toldAt = 0; const river = new Map(), speeds = (dt) => { if ((toldAt -= dt) > 0) return; toldAt = 1; for (const m of mine()) { T.runs?.(m.id, Math.round(runsOf(m, MOVE) * 10) / 10); const r = river.get(m.id) || { said: '', n: 0 }, is = m.bank ? 'bank' : m.fords ? 'fords' : ''; r.n = is && is === r.is ? r.n + 1 : 0; r.is = is; if (!is) { r.dry = (r.dry || 0) + 1; if (r.dry > 8) r.said = ''; } else { r.dry = 0; if (r.n >= 2 && r.said !== is) { r.said = is; carry.word((nameOf(m.id) || 'It') + (is === 'bank' ? ' waits on the bank: the water is too deep' : ' goes round by shallow water')); } } river.set(m.id, r); } };
 
   // ---- the markers over yours ----
   const marks = new Map(), at3 = new THREE.Vector3(), says = () => G.address?.get('hungry') || TAME.hungry.says;
