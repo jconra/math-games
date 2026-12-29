@@ -1,6 +1,7 @@
 // HOW AN EGG LIES IN THE INCUBATOR: on its side, touching the very lid of the maker's model, neither over it nor in it, however it is turned and while it rocks. Plain sums, no page (tests/egglies.test.mjs has the model itself).
 //   bedOf(P, I)                    the lid's own height, from its triangles (P: nine numbers each, or with I its corners by number): { at(x, z) }, metres in the model's measure
 //   placeOf(bed, kind)             where in the bowl its middle comes to rest: [x, z], the lowest place there is for it, whichever way it lies
+//   lidSpot(x, z, r, wide)         -> [x, z]: where on the lid a piece of shell that reaches so far (r) comes to lie if it was on its way there: all of it on the lid, and beside the egg (so wide), not on it
 //   layEgg(bed, kind, turn, tip)   -> { x, y, z, q: [x, y, z, w] }     turn: about straight up, 0: its long way ahead; tip: [over ahead, over to the side], radians
 import { EGGS, girth } from '../../labs/dino/eggkinds.js?v=1';
 import { INCUBATOR as R } from './rules_eggs.js?v=3';
@@ -25,5 +26,11 @@ const places = new WeakMap();
 export function placeOf(bed, kind) {
   const K = places.get(bed) || {}; places.set(bed, K); if (K[kind]) return K[kind]; const S = shellOf(kind), ways = [0, 0.5, 1, 1.5, 2, 2.5].map((a) => way(a, [0, 0])), mean = (x, z) => ways.reduce((s, q) => s + rest(bed, S, q, x, z), 0); let best = [R.bowl[0], R.bowl[2]], low = mean(...best);
   for (const step of [0.016, 0.006, 0.002]) for (let go = true, n = 0; go && n < 12; n++) { go = false; const [x, z] = best; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const y = mean(x + a * step, z + b * step); if (y < low - 1e-6) { low = y; best = [x + a * step, z + b * step]; go = true; } } } return (K[kind] = best);
+}
+// (the lid from its left end to its right, from its back to its front, metres in the model's measure)
+export const LID = [-0.42, 0.38, -0.27, 0.325];
+export function lidSpot(x, z, r, wide = 0) {
+  const [cx, , cz] = R.bowl, side = Math.sign(x - cx) || 1, inside = (v, a, b) => Math.max(a + r, Math.min(b - r, v)); x = inside(x, LID[0], LID[1]); z = inside(z, LID[2], LID[3]);
+  const free = wide / 2 + r * 0.8, d = Math.hypot(x - cx, z - cz); if (d < free) x = inside(cx + side * Math.sqrt(Math.max(0, free * free - (z - cz) ** 2)), LID[0], LID[1]); return [x, z];
 }
 export function layEgg(bed, kind, turn = 0, tip = [0, 0], out = {}) { const [x, z] = placeOf(bed, kind), q = way(turn, tip); out.x = x; out.z = z; out.y = rest(bed, shellOf(kind), q, x, z); out.q = q; return out; }

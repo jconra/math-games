@@ -31,7 +31,7 @@ export function makeHatch(G, { I, L, babies, done }) {
   function ready(b, dt) {
     if (J && J.b === b) return; const o = I.bits(b), e = I.eggOf(b); if (!o || !o.egg) return; const c = calls.get(b) || { t: 0, next: 0 }; calls.set(b, c); c.t += dt; if (c.t > c.next + 1.3) { c.next = c.t + 1.2 + Math.random() * 2.2; c.said = false; } const u = clamp((c.t - c.next) / 1.2, 0, 1), k = c.t > c.next ? Math.sin(u * Math.PI) : 0; I.tip(b, [Math.sin(c.t * 21) * 0.075 * k, Math.sin(c.t * 17 + 1) * 0.06 * k]); if (k > 0 && !c.said) { c.said = true; if (Math.hypot(b.x - me.pos.x, b.z - me.pos.z) < 30) play('baby', o.egg.getWorldPosition(V), { k: 0.4 }); }
   }
-  function begin(b) { if (J) return; calls.delete(b); const s = shell(b), e = s.e; J = { b, ...s, t: 0, sat: 0, id: 0, wait: false, go: false, hits: new Set(), kind: e.kind, form: e.form, sex: e.sex ?? 1, token: e.token || `${e.kind}-${Date.now().toString(36)}-${++token}` }; e.token = J.token; }
+  function begin(b) { if (J) return; calls.delete(b); const s = shell(b), e = s.e; J = { b, ...s, lands: (x, z, r) => I.lands(b, x, z, r, s.E.wide), t: 0, sat: 0, id: 0, wait: false, go: false, hits: new Set(), kind: e.kind, form: e.form, sex: e.sex ?? 1, token: e.token || `${e.kind}-${Date.now().toString(36)}-${++token}` }; e.token = J.token; }
   // (it comes out: the island makes it, and from then on it is where this says)
   function born() { const p = I.front(J.b); isle.nests.hatch({ token: J.token, kind: J.kind, form: J.form, sex: J.sex, x: mix(J.b.x, p.x, 0.8), z: mix(J.b.z, p.z, 0.8), heading: J.h, who: 0 }); }
   function hatched(id) { J.id = id; J.k = babies.first(J.kind); J.q = babies.hold(id, { x: J.at.x, y: J.at.y - 3, z: J.at.z /* (under the ground, till it has been seen curled up once: its body is made on the way) */, h: J.h, v: 0, off: true, mood: 'idle', play: { clip: 'Idle', t: 0, k: 1 }, curl: { k: 1, up: 0, to: eye, breath: 0 }, laid: null }, J.k); const q = J.q; const j = J; q.laid = (B) => { if (q.curl || B.curls) curlOn(B, q.curl); j.laid = true; }; babies.wet(id, 1); }
@@ -49,8 +49,8 @@ export function makeHatch(G, { I, L, babies, done }) {
     CUE.cracks.forEach(([a, k], i) => once(a, 'crack' + i, () => play('egg cracks', at, { k: 0.7 + 0.15 * i }))); { let k = 0; for (const [a, to] of CUE.cracks) k = Math.max(k, mix(k, to, smooth(part(t, a, a + 0.35)))); S.crack(k); }
     once(CUE.cracks[0][0] + 0.3, 'say', () => sounds.say?.('its hatching', { at: () => partner.pos })); once(CUE.born, 'born', born);
     // the first piece: pushed, pushed, and it goes; then the others, some at each push
-    if (t > CUE.push && t < CUE.hole) S.first(0.5 - 0.5 * Math.cos(part(t, CUE.push, CUE.hole) * Math.PI * 3)); once(CUE.hole, 'hole', () => { S.burst(scene, S.tops[0], (x, z) => I.under(b, x, z)); play('egg cracks', at, { k: 1 }); });
-    J.falls.forEach((w, i) => once(w, 'top' + i, () => { S.burst(scene, S.tops[i + 1], (x, z) => I.under(b, x, z)); if (!i || w - J.falls[i - 1] > 0.5) play('egg cracks', at, { k: 0.9 }); })); S.step(dt);
+    if (t > CUE.push && t < CUE.hole) S.first(0.5 - 0.5 * Math.cos(part(t, CUE.push, CUE.hole) * Math.PI * 3)); once(CUE.hole, 'hole', () => { S.burst(scene, S.tops[0], (x, z) => I.under(b, x, z), J.lands); play('egg cracks', at, { k: 1 }); });
+    J.falls.forEach((w, i) => once(w, 'top' + i, () => { S.burst(scene, S.tops[i + 1], (x, z) => I.under(b, x, z), J.lands); if (!i || w - J.falls[i - 1] > 0.5) play('egg cracks', at, { k: 0.9 }); })); S.step(dt);
     if (J.q) body(dt, t); if (stageOf(t) === 'done') end();
   }
   // where it is and how it lies, moment by moment

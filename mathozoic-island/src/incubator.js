@@ -2,7 +2,7 @@
 // a bowl of its lid under its two lamps, which are on while it has power. Its page of light: the egg as a figure turning, its kind, how warm it is, the days to go; a dial for how damp the air by it is, and what it likes; and, till it is chosen, warmer or cooler: a girl or a boy.
 //   const I = makeIncubator(G, S, E)      S: stations.js; E: { put(b): the egg you carry goes in; turn(b); look(b); damp(b, by): its dial a press on or back; arms(): do you carry one; mesh(kind): an egg to draw; busy(): your hands are at something; at(b): one is hatching in it }
 //   I.kind    for stations.js kind()      I.eggOf(b)   b.data.egg: { kind, form, sex: null | 1 (a girl) | 0, warm (°F now), gone (days in it, warm), turned (the day it was last turned), asked, token }
-//   I.bowl(b, v)   where the egg's middle lies, in the world: on its side, touching the lid (egglies.js)      I.lies(b, turn, tip, out) -> { at, q }  so turned and tipped      I.tip(b, tip)  the egg in it, so      I.under(b, x, z)  how high the lid is there      I.front(b)   where you stand at it; I.ahead(b): the way its own front looks      I.page      I.showEgg(b, on)   the egg drawn in its bowl, or not (hatch.js has it then)
+//   I.bowl(b, v)   where the egg's middle lies, in the world: on its side, touching the lid (egglies.js)      I.lies(b, turn, tip, out) -> { at, q }  so turned and tipped      I.tip(b, tip)  the egg in it, so      I.under(b, x, z)  how high the lid is there      I.lands(b, x, z, r, wide) -> [x, z]  where a piece of shell comes to lie      I.front(b)   where you stand at it; I.ahead(b): the way its own front looks      I.page      I.showEgg(b, on)   the egg drawn in its bowl, or not (hatch.js has it then)
 // Without power it only waits, a little cooler: nothing is ever lost.
 import * as THREE from 'three';
 import { Maker } from '../../labs/holo-ui/items.js?v=6';
@@ -13,7 +13,7 @@ import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
 import { file, real, plank, round } from './kinds.js?v=6';
 import { makePage } from './lightpage.js?v=11';
 import { likes, left, warmNow, daysWord, daysToGo, kept, dampOf } from './eggtime.js?v=4';
-import { bedOf, layEgg } from './egglies.js?v=1';
+import { bedOf, layEgg, lidSpot } from './egglies.js?v=1';
 import { inside } from '../../labs/dino/walk.js?v=6';
 import { INCUBATOR as R, EGG, DAMP } from './rules_eggs.js?v=3';
 
@@ -40,6 +40,8 @@ export function makeIncubator(G, S, E) {
   const about = new THREE.Quaternion(), Y = V3(0, 1, 0); function lies(b, turn, tip, out = {}) { const o = laid(b, turn, tip); out.at = b.to(o.x, UP + o.y, o.z, out.at || V3(0, 0, 0)); (out.q ||= new THREE.Quaternion()).set(...o.q).premultiply(about.setFromAxisAngle(Y, b.turn * Math.PI / 2)); return out; }
   // (how high the lid is under a place in the world, or the ground beside it)
   const under = (b, x, z) => { const s = Math.sin(b.turn * Math.PI / 2), c = Math.cos(b.turn * Math.PI / 2), dx = x - b.x, dz = z - b.z, y = bed.at(dx * c - dz * s, dx * s + dz * c); return y > 0 ? b.y + UP + y : isle.heightAt(x, z); };
+  // (where on the lid a piece of shell comes to lie that would come down there, in the world)
+  const lands = (b, x, z, r, wide) => { const s = Math.sin(b.turn * Math.PI / 2), c = Math.cos(b.turn * Math.PI / 2), dx = x - b.x, dz = z - b.z, [u, w] = lidSpot(dx * c - dz * s, dx * s + dz * c, r, wide); return [b.x + u * c + w * s, b.z - u * s + w * c]; };
   const tip = (b, by) => { const o = bits(b), e = eggOf(b); if (!o?.egg || !e) return; const p = laid(b, e.roll || 0, by); o.egg.position.set(p.x, UP + p.y, p.z); o.egg.quaternion.set(...p.q); };
   // (where you stand at it: before it; where a trunk or a rock is in the way there, a little to the side of that, or at the side of it that is free. Looked for anew only while you are away from it)
   const fronts = new Map(), SPOTS = [[R.bowl[0], EGG.front], [0.3, EGG.front], [-0.36, EGG.front], [0.87, R.bowl[2]], [-0.89, R.bowl[2]]];
@@ -77,7 +79,7 @@ export function makeIncubator(G, S, E) {
   });
 
   return {
-    eggOf, bowl, lies, under, tip, front, ahead, page, power, bits, dress, showEgg(b, on) { const o = bits(b); if (o) { o.hid = !on; dress(b); } }, look(b) { at = b; page.show(true); }, get at() { return at; },
+    eggOf, bowl, lies, under, lands, tip, front, ahead, page, power, bits, dress, showEgg(b, on) { const o = bits(b); if (o) { o.hid = !on; dress(b); } }, look(b) { at = b; page.show(true); }, get at() { return at; },
     kind: {
       tall: 1.25, load, model, reach: 1.5, at: (b) => dress(b), empty: (b) => (eggOf(b) || E.at(b) ? 'There is an egg in it' : null),
       sign(b, Q) {
