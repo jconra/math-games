@@ -65,9 +65,10 @@ export function makeCrossing(G, B) {
         if (row(c.r, c.way)[0] === c && (d < R.there || (c.t > 4 && d < 3)) && free(c)) begin(c, a); continue;
       }
       if (up) c.on = true; const y = B.at(me), mine = c.lead || c.kid, gap = y && y.r === c.r ? Math.abs(y.s - c.W.at.s) : Math.hypot(me.pos.x - c.q.x, me.pos.z - c.q.z), pace = mine ? clamp(0.7 + (gap - c.half - 0.6) * 0.9, 0.6, Math.max(c.walk * 1.3, me.speed * 1.15 + 0.3)) : Math.min(R.pace, c.walk * 1.15); c.t += dt;
-      const off = wayOff(c); if (c.on && !up && off < Infinity) { done(c); continue; } /* (off the steps already: the island takes it round them) */ const W = c.W.step(dt, { ahead: Math.min(before(c), off), go: c.on || free(c), pace }), q = c.q; q.x = W.x; q.z = W.z; q.h = W.h; q.v = W.v; c.pos.speed = W.v; q.mood = 'idle';
+      const off = wayOff(c); if (c.on && !up && off < Infinity) c.ends = c.ends || 1e-6; /* (off the steps already: the island takes it round them) */ const W = c.W.step(dt, { ahead: c.ends ? 0 : Math.min(before(c), off), go: c.on || free(c), pace }), q = c.q; q.x = W.x; q.z = W.z; q.h = W.h; q.v = W.v; c.pos.speed = W.v; q.mood = 'idle';
       if (W.up) { B.set(c.pos, c.r, W.s, W.t, { kg: c.kg, half: c.half, wide: c.wide }); q.x = c.pos.x; q.z = c.pos.z; q.y = c.pos.y; } else { B.off(c.pos); c.pos.set(W.x, isle.heightAt(W.x, W.z), W.z); q.y = undefined; } if (c.kid) c.kid.pos.set(q.x, q.y ?? c.pos.y, q.z);
-      if (W.over || (c.on && !W.up && c.lead)) done(c);
+      // (the island has it again once it stands, and the simulation has it at that very place: let go in its walk it would be drawn back on the boards)
+      if ((c.on && !W.up && c.lead) || (W.over && c.kid)) done(c); else if (W.over || c.ends) { c.ends = (c.ends || 1e-6) + (W.v < 0.02 ? dt : 0); if ((c.ends > R.stands[0] && T.behind(c.id) < R.stands[1]) || c.ends > R.stands[2]) done(c); }
     }
   }
   // (apart(p): a bridge's length of water is between you and that place: you went over, and it did not)
