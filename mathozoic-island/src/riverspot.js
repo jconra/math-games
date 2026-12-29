@@ -6,7 +6,7 @@
 //                    off: how much further the wheel itself is turned to be right in it (radians, +-PI/4 at most), its +x downstream; level: the water's height at its middle
 //   offers(land, x, z, r, { w, d }) -> the good places round there, nearest first
 import { freshAttributes } from '../../labs/dino/waterland.js?v=4';
-import { POWER } from './rules_power.js?v=1';
+import { POWER } from './rules_power.js?v=2';
 const Q = Math.PI / 2, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), P3 = new Float32Array(3);
 export function runs(land, x, z) { P3[0] = x; P3[1] = 0; P3[2] = z; const f = freshAttributes(land.L, P3).flow, n = Math.hypot(f[0], f[1]); return n > 0.3 && f[2] > 1e-4 ? { x: f[0] / n, z: f[1] / n, falls: f[2] } : null; }
 // (three.js's turn: +x goes to (cos, -sin); the wheel's own +x is downstream)

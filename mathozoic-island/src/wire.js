@@ -6,13 +6,13 @@
 import * as THREE from 'three';
 import { Maker, T, CELL as C, BUILD, ItemView } from '../../labs/holo-ui/items.js?v=6';
 import { UNIT } from '../../labs/holo-ui/unit.js?v=1';
-import { LOOKS } from '../../labs/dino/fence.js?v=6';
+import { LOOKS } from '../../labs/dino/fence.js?v=7';
 import { count } from '../../labs/holo-ui/logic.js?v=9';
 import { real } from './kinds.js?v=6';
-import { sideOf } from './reach.js?v=16';
+import { sideOf } from './reach.js?v=17';
 import { makeFlare } from './lights.js?v=9';
 import { DEFENCE } from './rules_defence.js?v=4';
-import { sections, powerFor, pieceOf, askWire, wires, EACH } from './wiresum.js?v=8';
+import { sections, powerFor, pieceOf, askWire, wires, EACH } from './wiresum.js?v=9';
 
 const W = DEFENCE.wire, V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), NONE = { x: 0, y: 0, mag: 0 }, mid = (p) => [(p.a[0] + p.b[0]) / 2, (p.a[2] + p.b[2]) / 2];
 BUILD.wire ||= (m) => { for (const x of [-0.5, 0.5]) m.tube([V3(x, 0, 0), V3(x, 1.1, 0)], 0.05, 7, C.bark, { v: 2, eu: 3 }); for (const y of [0.3, 0.6, 0.9]) { m.tube([V3(-0.5, y, 0.07), V3(0, y - 0.03, 0.08), V3(0.5, y, 0.07)], 0.014, 5, C.copper, { v: 3, eu: 2 }); for (const x of [-0.5, 0.5]) { m.at(T(x, y, 0.06, Math.PI / 2, 0, 0)); m.lathe([[0.05, -0.02], [0.05, 0.03], [0.03, 0.05]], 8, C.white, { eu: 4 }); m.end(); } } m.tri([V3(-0.02, 1.0, 0.16), V3(0.16, 0.62, 0.16), V3(0.03, 0.62, 0.16)], [[0, 0], [1, 0], [0.5, 1]], C.sulfur); m.tri([V3(0.0, 0.2, 0.16), V3(0.14, 0.58, 0.16), V3(-0.03, 0.58, 0.16)], [[0, 0], [1, 0], [0.5, 1]], C.sulfur); };

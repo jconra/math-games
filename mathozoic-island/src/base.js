@@ -13,14 +13,14 @@ import { count, bestTool, long } from '../../labs/holo-ui/logic.js?v=9';
 import * as THREE from 'three';
 import { stepOf } from './step.js?v=1';
 import { RULES } from './rules.js?v=13';
-import { makePlans, TIERS, tierOf, eachOf, handy, rankOf, betterOf } from './plans.js?v=8';
+import { makePlans, TIERS, tierOf, eachOf, handy, rankOf, betterOf } from './plans.js?v=9';
 import { makeAbove } from './above.js?v=16';
-import { makeBuild } from './build.js?v=19';
-import { hides, nameOf } from './fencesum.js?v=13';
-import { tooThick } from './reach.js?v=16';
+import { makeBuild } from './build.js?v=20';
+import { hides, nameOf } from './fencesum.js?v=14';
+import { tooThick } from './reach.js?v=17';
 import { ghost } from './light.js?v=4';
 import { aside as beside, edgeOf } from './names.js?v=1';
-import { dark } from './powersum.js?v=5';
+import { dark } from './powersum.js?v=6';
 
 const DRAG = { mouse: 5, touch: 11 }, TAP = 600, WAIT = 4, FOLD = 0.3, TAGS = 5, GATES = 5, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), metres = (v) => v.toFixed(1) + ' m', nextFrame = () => new Promise((r) => requestAnimationFrame(r));
 export async function makeBase(o) {

@@ -3,7 +3,7 @@
 //   const H = makeHurtPose(P, floor);   H.update(dt, down)   each frame;   H.on, H.k (0 standing, 1 down)
 import * as THREE from 'three';
 import { setHold } from '../../pi-nebula/src/moves.js';
-import { DANGER } from './rules_danger.js?v=8';
+import { DANGER } from './rules_danger.js?v=9';
 
 const ease = (k) => k * k * (3 - 2 * k), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), part = (k, a, b) => ease(clamp((k - a) / (b - a)));
 // where everything is, kneeling: metres ahead of and over the ground they stand on, for a thigh a and a shin b (S: DANGER.mate.kneels). Plain sums (tests/hurtpose.test.mjs)

@@ -12,18 +12,18 @@ import { add } from '../../labs/holo-ui/logic.js?v=9';
 import { ItemView } from '../../labs/holo-ui/items.js?v=6';
 import { inside, still, things } from '../../labs/dino/walk.js?v=6';
 import { RULES } from './rules.js?v=13';
-import { sideOf } from './reach.js?v=16';
+import { sideOf } from './reach.js?v=17';
 import { SPRINT } from './people.js?v=18';
-import { ask as askOf, lacksOf } from './fencesum.js?v=13';
+import { ask as askOf, lacksOf } from './fencesum.js?v=14';
 import { beside } from './pens.js?v=2';
 import { makeThrough } from './through.js?v=3';
 import { makeGates } from './gates.js?v=1';
-import { handy } from './plans.js?v=8';
-import { makeStores } from './stores.js?v=7';
-import { WORTH } from './rules_things.js?v=8';
-import { LOOKS as MADE, LOGS, COURSES } from '../../labs/dino/fence.js?v=6';
+import { handy } from './plans.js?v=9';
+import { makeStores } from './stores.js?v=8';
+import { WORTH } from './rules_things.js?v=9';
+import { LOOKS as MADE, LOGS, COURSES } from '../../labs/dino/fence.js?v=7';
 import './fencepics.js?v=6';
-import './goodslook.js?v=12';
+import './goodslook.js?v=13';
 
 // a piece's own moments (labs/dino/fencework.js: a post is down 0.3 s after it is asked for, the rails after it, the topmost last), seconds; FLY: a log's way over to it; CLEAR: how far off its line everyone
 // stands, metres; WAITS: how long it waits for an animal to walk off it

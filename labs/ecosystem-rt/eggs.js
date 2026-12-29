@@ -19,13 +19,13 @@ export const MUM = {
 };
 export const LED = { water: 0.7, food: 0.12, full: 0.985, hunters: ['raptor', 'midhunter', 'tyrant', 'fisher'], hunts: 0.6 };        // a baby at your heels finds its own water; it is never emptier than `food` of its reserves (nobody dies); a hatched hunter catches its insects and lizards by itself and never has less than `hunts`: it grows on that, but slower than on the meat you toss it, and is hungry for that (the egg thief eats meat too, but has berries from your hand)
 const SEEN = 160;
-import { SPECIES } from './species.js?v=38';
-import { TICK, TPD, secs } from './world.js?v=37';
-import { makeAnimal, fitGenes, fitMass, IDLE, WANDER, REST, FOLLOW, SHOW } from './animals.js?v=40';
-import { goTo, stop, wake, makeCall, WHY_STAYS } from './behaviour.js?v=42';
-import { CALL_WARNING } from './runlog.js?v=38';
-import { eatsPlants } from './firstherd.js?v=8';
-import { folkOf, pressed, berryFood, hookEggs, phase, end, nearest, round, put, say } from './tame.js?v=7';
+import { SPECIES } from './species.js?v=39';
+import { TICK, TPD, secs } from './world.js?v=38';
+import { makeAnimal, fitGenes, fitMass, IDLE, WANDER, REST, FOLLOW, SHOW } from './animals.js?v=41';
+import { goTo, stop, wake, makeCall, WHY_STAYS } from './behaviour.js?v=43';
+import { CALL_WARNING } from './runlog.js?v=39';
+import { eatsPlants } from './firstherd.js?v=9';
+import { folkOf, pressed, berryFood, hookEggs, phase, end, nearest, round, put, say } from './tame.js?v=8';
 
 const dice = (n, salt) => { const s = Math.sin(n * 12.9898 + salt * 78.233) * 43758.5453; return s - Math.floor(s); }, among = ([p, q], a, salt) => p + (q - p) * dice(a.id + a.tm.k++, salt);
 const kindOf = (id) => SPECIES.findIndex((s) => s.id === id);

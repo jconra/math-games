@@ -1,5 +1,5 @@
 // THE NUMBERS OF FEEDING A PLANT EATER UNTIL IT TRUSTS YOU (tame.js has the rules, and the page reads these too: labs/dino/taming.js). Plain data.
-// ---- THE STAND-INS, every number of this file, and their one place: the game's maker has settled none of them yet ----
+// ---- THE STAND-INS, every number of this file, and their one place: the game's maker has settled none of them yet, but what is marked as his ----
 export const TAME = {
   // what it notices, metres: food in a hand, a heap on the ground, a trough
   see: { hand: 30, heap: 30, trough: 70 },
@@ -22,8 +22,18 @@ export const TAME = {
   mouth: 0.45, close: 0.12,
   // following: it sets off when you are `start` m past where it would stand, and stands its half length + `near` from you; the hardest it goes (1: a walk, 2: flat out)
   follow: { near: 2.4, start: 2.5, hard: 1.9, wakes: 14 },
-  // about the lab, or where it was told to stay: free within r metres; about the lab it comes over when someone comes within `greet`, and looks `long` seconds
-  home: { r: 26, greet: 20, long: [5, 9] }, stay: { r: 7 },
+  // LIVING BY THE LAB: DECIDED 2026-12-28 ("B: it lives by the lab, and comes to meet you when you are there"). Free within r metres of it, and inside a fence round it whenever its gate is open; the numbers are stand-ins.
+  // You are back when you come within r + `sees` of it after `again` seconds away: then each comes to meet you, if it is no farther off than `greet`, the nearest first, `after` seconds apart; at a pace of its own (keen: how far
+  // from its walk to its run), with `room` metres between two; and it looks at you `long` seconds. One asleep in the dark (light under `light`) stays asleep. pace: home it goes at its walk, and out of your sight so many times that
+  home: { r: 26, sees: 20, again: 180, greet: 55, after: [1, 3.2], keen: [0.25, 0.6], room: 1.2, long: [5, 9], light: 0.35, pace: [1.05, 1.8] },
+  // round people: so much room, metres, between its side and whoever it walks past
+  round: 0.6,
+  // OVER A RIVER: DECIDED 2026-12-28 ("your small animals come over behind you, the big ones wait", "Big ones could ford the river"; the numbers are stand-ins). One of more than `big` kg is too heavy for a rope bridge (a runner, a
+  // dome head, a raptor and a young one of the big kinds are not) and does not swim after you: it wades where the river is no deeper than `legs` of its hip's height, goes round by such a place if the way is no longer than `most`
+  // metres, and else waits on the bank, looking at you while you are within `look` metres. A lighter one comes over your bridge (mathozoic-island/src/crossing.js), or swims where there is none. again: seconds between two looks for a way
+  river: { big: 600, legs: 0.55, most: 300, again: 3, look: 45, graze: 12 },
+  // where it was told to stay: free within r metres. That place more than `away` metres from the lab, and nobody within `by` metres of it for `forgot` seconds of play: it walks home (STAND-IN: ten minutes)
+  stay: { r: 7, away: 40, by: 60, forgot: 600 },
   // its own needs come first: it goes off to drink, or to graze, below the first, until the second (shares)
   thirst: [0.4, 0.95], hunger: [0.35, 0.5],
   // seconds it tries to turn to food before it comes all the same (a trunk may be beside it);   giving up on a place it cannot get to: with no step nearer for `after` seconds, for `rest` seconds, or till you have moved `moved` metres

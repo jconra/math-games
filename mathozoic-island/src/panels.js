@@ -4,9 +4,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Maker } from '../../labs/holo-ui/items.js?v=6';
 import { real, stones } from './kinds.js?v=6';
-import { BUILDINGS } from './rules_things.js?v=8';
-import { sunOf } from './powersum.js?v=5';
-import { POWER } from './rules_power.js?v=1';
+import { BUILDINGS } from './rules_things.js?v=9';
+import { sunOf } from './powersum.js?v=6';
+import { POWER } from './rules_power.js?v=2';
 const K = 1.92, FEET = [[-0.24, -0.21], [0.25, 0.2], [-0.23, 0.25], [0.23, -0.25]].map((p) => p.map((v) => v * K));
 let file = null; const load = () => (file ||= new GLTFLoader().loadAsync(new URL('../assets/built/solar.glb?v=1', import.meta.url).href).then((g) => { g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (o.isMesh) { o.geometry.userData.kept = true; if (o.material.map) o.material.map.anisotropy = 4; file.M = o; } }); }).catch((e) => { file = null; throw e; } /* (it did not come: it is asked for again) */));
 // is the sun on them: by the island's hour, and no storm

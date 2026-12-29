@@ -8,7 +8,7 @@ import { makeFire } from '../../shared/fire/fire.js';
 import { real, worn } from './kinds.js?v=6';
 import { FIRES } from './quality.js?v=19';
 import { DEFENCE } from './rules_defence.js?v=4';
-import { BUILDINGS } from './rules_things.js?v=8';
+import { BUILDINGS } from './rules_things.js?v=9';
 import { free } from './free.js?v=2';
 
 const F = DEFENCE.fire, V = new THREE.Vector3(), TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -16,7 +16,7 @@ const F = DEFENCE.fire, V = new THREE.Vector3(), TAU = Math.PI * 2, clamp = (v, 
 const tinted = (c) => { const w = worn('wood'), m = w.clone(); m.onBeforeCompile = w.onBeforeCompile; m.color.set(c); return m; }; let sooty = null;
 export const RING = 0.52;
 // what of what you carry goes over the fire, the best first: raw meat, then berries. -> [id, how many] or null
-export const toRoast = (have, R = F.roast) => { for (const id of Object.keys(ITEMS)) if (ITEMS[id].use === 'food' && id !== 'berries' && have(id) > 0) return [id, 1]; const n = Math.min(R.berries, have('berries')); return n > 0 ? ['berries', n] : null; };
+export const toRoast = (have, R = F.roast) => { for (const id of Object.keys(ITEMS)) if (ITEMS[id].use === 'food' && id !== 'berries' && !/^dried/.test(id) && have(id) > 0) return [id, 1]; const n = Math.min(R.berries, have('berries')); return n > 0 ? ['berries', n] : null; };
 export const feeds = (id, n, R = F.roast) => Math.round((ITEMS[id].gives || 5) * n * R.times);
 // what one press at it does now: 'light' | 'wood' | 'roast' | 'needs' (a log, and there is none) | 'burns' (nothing to do). d: its own { w: hours of wood, on }
 export function doing(d, { wood = 0, food = null, hungry = true } = {}) { const w = d.w || 0; if (!d.on) return w > 0 ? 'light' : wood ? 'wood' : 'needs'; if (w < F.low && wood) return 'wood'; if (food && hungry) return 'roast'; if (w <= F.most - F.log && wood) return 'wood'; return 'burns'; }

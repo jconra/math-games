@@ -12,18 +12,18 @@ import { count, bestTool, room, add } from '../../labs/holo-ui/logic.js?v=9';
 import { UNIT, spotOf } from '../../labs/holo-ui/unit.js?v=1';
 import { PAGES } from '../../labs/holo-ui/holo.js?v=10';
 import { RULES } from './rules.js?v=13';
-import { ORDERS as R, rankOf, isDark } from './rules_orders.js?v=6';
-import { DANGER } from './rules_danger.js?v=8';
-import { lentOut, inTheWayOf, huntersAt, led, pour, hurtOf, onBody } from './jobrules.js?v=7';
-import { makeMateWork } from './matework.js?v=13';
-import { makeJobs } from './jobs.js?v=10';
-import { makeSheet } from './ordersheet.js?v=11';
-import { askTrips, wanted } from './ordersum.js?v=7';
-import { next, makeHints, BUILDS } from './next.js?v=5';
-import { handy } from './plans.js?v=8';
-import { inIt } from './batch.js?v=7';
-import { takeOut, wants, meantFor, makeOut } from './stores.js?v=7';
-import { wrap, tooThick } from './reach.js?v=16';
+import { ORDERS as R, rankOf, isDark } from './rules_orders.js?v=7';
+import { DANGER } from './rules_danger.js?v=9';
+import { lentOut, inTheWayOf, huntersAt, led, pour, hurtOf, onBody } from './jobrules.js?v=8';
+import { makeMateWork } from './matework.js?v=14';
+import { makeJobs } from './jobs.js?v=11';
+import { makeSheet } from './ordersheet.js?v=12';
+import { askTrips, wanted } from './ordersum.js?v=8';
+import { next, makeHints, BUILDS } from './next.js?v=6';
+import { handy } from './plans.js?v=9';
+import { inIt } from './batch.js?v=8';
+import { takeOut, wants, meantFor, makeOut } from './stores.js?v=8';
+import { wrap, tooThick } from './reach.js?v=17';
 
 const NONE = { x: 0, y: 0, mag: 0 }, DIGITS = [1, 2, 3, 4, 5, 6], len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const RISES = (DANGER.mate.kneels.up || 0.8) + 0.1;
@@ -38,7 +38,7 @@ export async function make(G) {
   const owns = (tool) => !!bestTool(carry.inv, tool) || (S()?.boxes() || []).some((c) => bestTool(c.box, tool)), planned = () => base.plans.all().some((p) => !p.off && (!p.built || p.to)), light = () => [...(S()?.recs.values() || [])].some((b) => !b.built && b.K);
   function cells(sub = null) {
     if (sub === 'gather') return [...R.gathers.filter((g) => g.id !== 'ore' || G.of.ore).map((g) => ({ id: 'gather:' + g.id, word: g.word, item: g.shows, dull: g.tool && !owns(g.tool) ? `needs ${g.tool === 'axe' ? 'an axe' : 'a pick'}` : g.id === 'ore' && !G.of.ore.found.size ? 'none found yet' : '' })), { id: 'back', word: 'Back', draws: 'back' }];
-    const list = R.asks.map(([id, word]) => ({ id, word, draws: id, dull: id === 'build' && !planned() && !light() ? 'nothing planned' : id === 'come' && !order ? 'with you now' : '' })), B = G.of.armour;
+    const list = R.asks.map(([id, word]) => ({ id, word: id === 'build' && J.mendable && !planned() && !light() ? 'Mend the wall' : word, draws: id, dull: id === 'build' && !planned() && !light() && !J.mendable ? 'nothing planned' : id === 'come' && !order ? 'with you now' : '' })), B = G.of.armour;
     if (B?.theirs?.size) list.push({ id: 'armor', word: 'Armor back', item: [...B.theirs][0], dull: len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 3 ? 'come closer' : B.room() ? '' : 'pack is full' }); return list;          // (what they wear of the dinosaur armour, taken back: armour.js)
   }
   function open(sub = null) { if (!may()) return; row = sub; H.show(cells(sub), sub === 'gather' ? 'Gather what?' : name()); play('card opens'); }
@@ -62,7 +62,7 @@ export async function make(G) {
   // (another line may be in the air: they say theirs as soon as it is over)
   const answer = (line, text = null) => { soon = soon.filter((q) => !q.answer); if (!say(line, { text })) soon.push({ t: 0.4, answer: true, tries: 6, f: () => !!say(line, { text }) }); };
   // the job is over by itself: said, and they come back to you; asked for more than there was, they say why
-  function over(how) { const was = order; order = null; if (how === 'enough') answer('we have what we need'); else if (how === 'built') answer(was?.k === 'build' && base.plans.all().some((p) => p.built) ? 'the fence is done' : 'done'); else if (how === 'short') answer('we dont have enough', 'Not enough to build with.'); else if (how === 'full') answer('we have what we need', 'The crates are full.'); else if (how === 'none') answer('sorry', 'None left near here.'); G.saved(); }
+  function over(how) { const was = order; order = null; if (was?.own) { helped = R.helps.every; G.saved(); return; } if (how === 'enough') answer('we have what we need'); else if (how === 'built') answer(was?.k === 'build' && base.plans.all().some((p) => p.built) ? 'the fence is done' : 'done'); else if (how === 'short') answer('we dont have enough', 'Not enough to build with.'); else if (how === 'full') answer('we have what we need', 'The crates are full.'); else if (how === 'none') answer('sorry', 'None left near here.'); G.saved(); }
 
   // ── the one sign, near them ── looked at, and you not walking by: the last thing the key is for. While you carry armor for them it is that (armour.js); they are asked with O, or a tap on them, all the same
   const armor = () => !!G.of.armour?.gives?.().length;
@@ -134,6 +134,8 @@ export async function make(G) {
     if (carry.vital.food < R.helps.hungry && !count(carry.inv, 'berries') && count(J.pack, 'berries') && carry.fits('berries', 1)) { const n = carry.fits('berries', Math.min(R.helps.hands, count(J.pack, 'berries'))); takeOut(J.pack, 'berries', n); say('lets eat', { text: 'Have some berries.' }); carry.take('berries', n, [partner.c.bones.WristR.getWorldPosition(new THREE.Vector3()).toArray()], { spread: [0.1, 0.05, 0.1] }); helped = R.helps.every; G.saved(); return; }
     // (what they still have on them from a job that is over: to a crate that is near, else to you)
     const over1 = J.pack.slots.find((q) => q && q.id !== 'berries'); if (over1) { const c = J.crateFor(over1.id, 1), to = c && len([c.b.x, c.b.z], [me.pos.x, me.pos.z]) < R.helps.crate && J.beside(c.b); if (to) carrying = { c, to, id: over1.id, n: Math.min(over1.n, room(c.box, over1.id)), t: 0 }; else if (carry.fits(over1.id, over1.n) >= over1.n) { const { id, n } = over1; takeOut(J.pack, id, n); carry.take(id, n, [partner.c.bones.WristR.getWorldPosition(new THREE.Vector3()).toArray()], { spread: [0.2, 0.1, 0.2] }); G.saved(); } else helped = R.helps.every; return; }
+    // (a piece of the wall was clawed at, and nothing is asked of them: they mend it, the ones near you, while you are about)
+    if (!hunters() && !isDark(isle.sunHour ?? isle.hour) && J.mendNear([me.pos.x, me.pos.z], R.helps.mends)) { order = { k: 'build', own: true }; J.start('build', { at: [me.pos.x, me.pos.z], mends: R.helps.mends }); return; }
     // (what is raw and heaviest of it, as much as they can carry: but not what something you have planned still wants. Ten logs for a water wheel, and half of them went back to the crate four times over)
     if (carry.fits('wood', 2) > 1) return; const meant = meantFor([...(s?.recs?.values() || [])], base.plans.need?.().left.of), raw = RAWS.map((id) => [id, count(carry.inv, id) - Math.max(meant[id] || 0, own.out[id] || 0)]).sort((a, b) => b[1] - a[1])[0]; if (!raw || raw[1] < 6) return; const c = s && J.crateFor(raw[0], 1); if (!c || len([c.b.x, c.b.z], [me.pos.x, me.pos.z]) > R.helps.crate) return; const to = J.beside(c.b); if (!to) return;
     const n = Math.min(R.load[raw[0]] || 8, Math.ceil(raw[1] / 2), room(c.box, raw[0])); if (n < 2) return; takeOut(carry.inv, raw[0], n); carry.A.changed(); add(J.pack, raw[0], n); s.fly([{ id: raw[0], n, from: null }], () => partner.c.bones.WristR.getWorldPosition(new THREE.Vector3())); say('ill put it away', { text: "I'll put it away" }); carrying = { c, to, id: raw[0], n, t: 1.1 }; G.saved();
@@ -165,7 +167,7 @@ export async function make(G) {
       M.keys(); const free = document.activeElement?.tagName !== 'INPUT'; if (free && input.tap('KeyO')) { if (H.open) shut(); else open(); } if (!H.open) return; carry.numbers = false; if (carry.open || base.open || gather.job) { shut(true); return; }
       for (const d of DIGITS) if (input.tap('Digit' + d) || input.tap('Numpad' + d)) { const c = H.cells?.[d - 1]; if (c) press(c.id); return; } if (input.tap('Escape')) { if (row) { row = null; H.show(cells(), name()); } else shut(); } else if (input.tap('KeyE') || input.tap('Enter')) shut();
     },
-    leads(dt, others) { if (G.of.canoe?.aboard) return false; /* (they are in the canoe with you) */
+    leads(dt, others) { if (order?.own && len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > R.helps.mends * 2) { order = null; J.stop(); helped = R.helps.every; } if (G.of.canoe?.aboard) return false; /* (they are in the canoe with you) */
       // (on the way home or back, and there: the two of you go together, home.js)
       if (lent(dt)) return false;
       // (asked something: they stand, turn to you and look at you till it is said; a swing under way is finished first, and nobody stands to talk while they run from something)
@@ -181,7 +183,7 @@ export async function make(G) {
       if (!G.may()) return; helps(dt); const busy = !!(away || gather.busy || H.open || asking || carry.open || order || carrying || ahead || G.indoors(me.pos) || hunters() || sounds.saying || len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 14), h = hints.step(dt, facts, { above, busy }); if (h) { say(h.line, { text: h.text }); if (BUILDS.has(h.id)) S()?.tells?.(); const W = above > 0 && h.go === 'desk' ? deskWay() : null, to = W ? W.to : above > 0 && h.go ? placeFor(h.go) : null; if (to) { ahead = { ...W, to, close: h.go === 'water' ? 0.8 : h.go === 'nest' || (h.go === 'friend' && count(carry.inv, 'berries') >= 5) ? 6 : 2.6, text: h.text, t: -1.5, idle: -3, near: len([me.pos.x, me.pos.z], to), most: 180 + len([me.pos.x, me.pos.z], to) }; } }
     },
     draw(r) { H.draw(r); },
-    plain: () => ({ ...(order ? { order } : {}), ...J.plain() }),
+    plain: () => { const q = J.plain(); if (order?.own) delete q.job; return { ...(order && !order.own ? { order } : {}), ...q }; },
   };
   // (what was saved: what they carry, the logs of a tree that was going over, and the order they were at, gone on with where it was)
   if (Array.isArray(had.lying)) for (const q of had.lying) if (q && q.n > 0) carry.ground.put(q.id, q.n, q.x, q.z);

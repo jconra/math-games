@@ -4,6 +4,7 @@
 //
 //   const W = makeFencework({ L, land, group, flora, heightAt, ground, fine, full })
 //   W.stand(piece, { secs })   it goes up (secs 0: it was there already)        W.fall(piece)   it is taken down
+//   W.wear(piece, wait)        claws or weight have taken something of it, or it is mended: it goes over to what it is now (piece.hurt), quickly under a blow, in a second and a half as it is mended (after `wait` seconds): torn bark and pale gashes first, then a log that leans, a top broken off, the pole hanging
 //   W.swing(piece)             its leaf goes over to where piece.open says       W.turn(piece)   how far it has swung now, radians
 //   W.update(dt, eye)          each frame; W.busy: something is still moving
 //   W.strike({ x, z, nx, nz, k, hold, reach, only })   something strikes it there, that way: the logs knock and shake, k metres at their tops; hold: it is leant on for so many seconds and springs back; only: that piece and no other
@@ -19,7 +20,7 @@
 // rope's twist is Mathwood's (labs/buildings/parts.js ropeTexture), worked out in the shader.
 import * as THREE from 'three';
 import { wetThing } from './wet.js?v=3';
-import { LOOKS, GATE, LOGS, logsIn, postOf, lookOf, turnOf, railsFor } from './fence.js?v=6';
+import { LOOKS, GATE, LOGS, logsIn, postOf, lookOf, turnOf, railsFor, strongOf } from './fence.js?v=7';
 import { GROUND_STEPS, morphBand } from './land.js?v=7';
 import { drawnHeight } from './jungle.js?v=10';
 import { barkIndex } from '../flora/lib/cells.js?v=50';
@@ -36,6 +37,7 @@ const DEEP = 0.55, FAR_CAP = [600, 1500], NEAR_CAP = [[1400, 5400], [1900, 8100]
 const WOODS = [['smooth', '#3a332a', '#7f735f', 1], ['smooth', '#3d392f', '#8b8069', 1], ['plates', '#2b221a', '#6b5743', 2], ['smooth', '#2f2920', '#695c49', 1], ['plates', '#33291e', '#7c6850', 2]].map(([s, a, b, m]) => [barkIndex(s), hex(a), hex(b), m]);
 const PALE = [hex('#7a5a42'), hex('#b8966a')], GREYED = hex('#8f8a7e'), RODS = [['#463a29', '#83704f'], ['#3b3425', '#71674a'], ['#4d3e2c', '#8f785a'], ['#37321f', '#66643f'], ['#443a30', '#867864']].map(([a, b]) => [barkIndex('smooth'), hex(a), hex(b), 1]), ROPE = [hex('#54452f'), hex('#a68f66')];
 function hex(h) { return [1, 3, 5].map((o) => parseInt(h.slice(o, o + 2), 16)); }
+const WEARS = [0.9, 1.6];          // (seconds a whole piece takes to go to pieces under blows, and to be made whole)
 const HITS = 3;          // (so many blows are drawn at once: the oldest gives way)
 const BARK = 0, SAWN = 1, CORD = 2, HEWN = 3, WOVEN = 4, STONE = 5, IRON = 6;          // (STONE: stonework.js lays it)
 const hash = (a, b) => { let h = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -44,12 +46,15 @@ const mix = (a, b, t) => a + (b - a) * t, norm = (a) => { const l = Math.hypot(a
 // ---- the corners of one piece, laid by hand ----
 class Lay {
   constructor() { const n = 4000; this.P = new Float32Array(n * 3); this.N = new Int8Array(n * 4); this.U = new Float32Array(n * 4); this.K = new Uint8Array(n * 4); this.A = new Uint8Array(n * 4); this.B = new Uint8Array(n * 4); this.D = new Float32Array(n * 4); this.S = new Float32Array(n * 3); this.I = new Uint32Array(n * 6); this.clear(); }
-  clear() { this.n = 0; this.i = 0; this.kind = BARK; this.strip = 0; this.times = 1; this.light = 128; this.ao = 255; this.a = PALE[0]; this.b = PALE[1]; this.born = 1; this.wait = 0; this.mid = [0, 0]; this.pale = PALE; }
+  clear() { this.n = 0; this.i = 0; this.kind = BARK; this.strip = 0; this.times = 1; this.light = 128; this.ao = 255; this.a = PALE[0]; this.b = PALE[1]; this.born = 1; this.wait = 0; this.mid = [0, 0]; this.pale = PALE; this.hurt = null; }
   wear([strip, a, b, times], light = 1) { this.strip = strip; this.times = times; this.a = a; this.b = b; this.light = Math.max(0, Math.min(255, Math.round(light * 128))); return this; }
   // (foot: metres over the ground there)
   at(p, n, u, v, foot, w = 0) {
     const i = this.n++; this.P.set(p, i * 3); this.N[i * 4] = n[0] * 127; this.N[i * 4 + 1] = n[1] * 127; this.N[i * 4 + 2] = n[2] * 127; this.U[i * 4] = u; this.U[i * 4 + 1] = v; this.U[i * 4 + 2] = foot; this.U[i * 4 + 3] = w;
-    this.K[i * 4] = this.kind; this.K[i * 4 + 1] = this.strip; this.K[i * 4 + 2] = this.light; this.K[i * 4 + 3] = this.ao; this.A.set(this.a, i * 4); this.B.set(this.b, i * 4); this.D[i * 4] = this.mid[0]; this.D[i * 4 + 1] = this.mid[1]; this.D[i * 4 + 2] = this.born; this.D[i * 4 + 3] = this.wait; return i;
+    this.K[i * 4] = this.kind; this.K[i * 4 + 1] = this.strip; this.K[i * 4 + 2] = this.light; this.K[i * 4 + 3] = this.ao; this.A.set(this.a, i * 4); this.B.set(this.b, i * 4);
+    // (clawed: how much of it, and how far it faces out, in the two colours' fourth places; bark says where along the wall it is, so that one stroke goes over from log to log)
+    const H = this.hurt; this.A[i * 4 + 3] = H ? Math.round(255 * Math.min(1, H.k)) : 0; this.B[i * 4 + 3] = H ? Math.round(127.5 - 127.5 * Math.max(-1, Math.min(1, n[0] * H.n[0] + n[2] * H.n[2]))) : 0; if (H && this.kind === BARK) this.U[i * 4 + 3] = 1 + (p[0] - H.o[0]) * H.t[0] + (p[2] - H.o[1]) * H.t[2];
+    this.D[i * 4] = this.mid[0]; this.D[i * 4 + 1] = this.mid[1]; this.D[i * 4 + 2] = this.born; this.D[i * 4 + 3] = this.wait; return i;
   }
   tri(a, b, c) { this.I[this.i++] = a; this.I[this.i++] = b; this.I[this.i++] = c; }
   // A LOG from a to b, r0 and r1 its half widths there: q how finely; seed its own shape; ends: [is the first end seen, the second]; foot(x, y, z) metres over the ground.
@@ -115,7 +120,7 @@ const LOOK = {
     const { Y, q, piece: p } = B, { l, t, n } = frameOf(p), R = 0.082, run = p.run, last = run.closed && run.pieces.length % 2 === 1 && p.n === run.pieces.length - 1, side = p.n % 2 ? -1 : 1, N = n.map((v) => v * side), foot = footOf(B), ga = B.g(...p.a), gb = B.g(...p.b);
     own(B, (at, s) => post(B, at, s, R * (0.93 + 0.16 * hash(s, 1)), LOOKS.rails.tall + 0.1 * (hash(s, 2) - 0.25)));
     railsFor(LOOKS.rails.tall).forEach((h, i, all) => { const up1 = i / (all.length - 1); // (the topmost of them comes last, however many there are)
-      const s = seedOf(p, i * 13), r = 0.047 + 0.013 * hash(s, 41), flip = (p.n + i) % 2, y = h + (hash(s, 42) - 0.5) * 0.05 + (last ? (up1 === 1 ? -0.13 : 0.13) : 0), e0 = 0.13 + 0.17 * hash(s, 43), e1 = 0.13 + 0.17 * hash(s, 44), up = (gb - ga) / l, off = R + r - 0.008, at = (d) => [p.a[0] + t[0] * d + N[0] * off, ga + up * d + y, p.a[1] + t[2] * d + N[2] * off];
+      const s = seedOf(p, i * 13), r = 0.047 + 0.013 * hash(s, 41), flip = (p.n + i) % 2, y = h + (hash(s, 42) - 0.5) * 0.05 + (last ? (up1 === 1 ? -0.13 : 0.13) : 0), e0 = 0.13 + 0.17 * hash(s, 43), e1 = 0.13 + 0.17 * hash(s, 44), up = (gb - ga) / l, off = R + r - 0.008, hangs = Y.hurt ? Math.max(0, Y.hurt.k - 0.25 - 0.3 * hash(s, 77)) * h : 0, at = (d) => [p.a[0] + t[0] * d + N[0] * off, ga + up * d + y - hangs * Math.max(0, d / l), p.a[1] + t[2] * d + N[2] * off];
       Y.wait = 0.3 + up1 * 0.28; Y.wear(woodFor(s), lightOf(s)); Y.log(at(-e0), at(l + e1), flip ? r * 1.12 : r * 0.86, flip ? r * 0.86 : r * 1.12, q, s, { ends: [q.ends, q.ends], foot, bow: 0.015 });
       for (const [P, g, k] of [[p.a, ga, 0], [p.b, gb, 1]]) Y.lash([P[0], g + y, P[1]], t, N, R, r, q, foot, 0.72 + up1 * 0.2 + k * 0.05);
     });
@@ -125,11 +130,14 @@ const LOOK = {
   palisade(B) {
     const { Y, q, piece: p } = B, { l, t, n } = frameOf(p), foot = footOf(B), tall = LOOKS.palisade.tall, R = 0.15, inner = insideOf(p.run), N = n.map((v) => v * inner), up = 1.52, gy = (d) => mix(B.g(...p.a), B.g(...p.b), d / l), side = (v) => 255 - Math.round(125 * Math.max(0, Math.abs(v[0] * t[0] + v[2] * t[2]) - 0.35));
     // (its tip: pale where the axe has just been, grey on another that has stood a while)
-    const one = (x, z, s, r, high) => { const h = high + 0.24 * (hash(s, 51) - 0.5), k = r * (1.7 + 0.8 * hash(s, 52)), g = B.g(x, z), old = hash(s, 57); Y.pale = PALE.map((c) => c.map((v, i) => mix(v, GREYED[i] * (c === PALE[0] ? 0.55 : 1), old * old))); Y.wear(woodFor(s), lightOf(s)); Y.log([x, g - DEEP, z], [x + (hash(s, 53) - 0.5) * 0.07, g + h - k, z + (hash(s, 54) - 0.5) * 0.07], r * 1.05, r * 0.93, q, s, { ends: [false, true], foot, bow: 0.006, point: k, shade: side }); Y.pale = PALE; };
-    own(B, (at, s) => one(at[0], at[1], s, R * (0.94 + 0.12 * hash(s, 58)), tall + 0.24));
+    // (clawed, `d` metres along: where they were at it is torn first, and it spreads; a log that is nearly through leans out, dragged at its top, and now and then its top is broken off, the wood pale there)
+    const H = Y.hurt, all1 = H ? H.k : 0, mid1 = 0.32 + 0.36 * hash(seedOf(p, 3), 71), tornAt = (d, s) => (H ? Math.max(0, Math.min(1, (1.5 * all1 + 0.2 - 0.85 * Math.abs(d / l - mid1) - 0.1 * hash(s, 72)) / 0.9)) : 0);
+    const one = (x, z, s, r, high, d) => { const w = tornAt(d, s), far1 = Math.max(0, (w * all1 - 0.36) / 0.64), out = far1 * (0.1 + 0.34 * hash(s, 73) ** 2), side1 = far1 * 0.5 * (hash(s, 75) - 0.5), broke = hash(s, 74) < 0.3 ? Math.max(0, Math.min(1, (far1 - 0.1) / 0.08)) : 0, snap = broke * (0.35 + 0.5 * hash(s, 76)); if (H) H.k = w;
+      const h = high - snap + 0.24 * (hash(s, 51) - 0.5), k = r * (1.7 + 0.8 * hash(s, 52)) * (1 - 0.45 * broke), g = B.g(x, z), old = (1 - broke) * hash(s, 57); Y.pale = PALE.map((c) => c.map((v, i) => mix(v, GREYED[i] * (c === PALE[0] ? 0.55 : 1), old * old))); Y.wear(woodFor(s), lightOf(s)); Y.log([x, g - DEEP, z], [x + (hash(s, 53) - 0.5) * 0.07 - N[0] * out + t[0] * side1, g + h - k, z + (hash(s, 54) - 0.5) * 0.07 - N[2] * out + t[2] * side1], r * 1.05, r * 0.93, q, s, { ends: [false, true], foot, bow: 0.006, point: k, shade: side }); Y.pale = PALE; if (H) H.k = all1; };
+    own(B, (at, s, e) => one(at[0], at[1], s, R * (0.94 + 0.12 * hash(s, 58)), tall + 0.24, e ? l : 0));
     const room = Math.max(0.1, l - 2 * R * 0.94), m = logsIn(l) - 1, W = Array.from({ length: m }, (_, i) => 0.8 + 0.4 * hash(seedOf(p, i * 17 + 17), 56)), all = W.reduce((x, v) => x + v, 0); let d = R * 0.94;
-    W.forEach((v, i) => { const s = seedOf(p, i * 17 + 17), wide = room * v / all, off = (hash(s, 55) - 0.5) * 0.05; d += wide / 2; Y.wait = LOGS.first + (LOGS.last - LOGS.first) * (i + 1) / m; one(p.a[0] + t[0] * d + n[0] * off, p.a[1] + t[2] * d + n[2] * off, s, wide / 2 * 1.05, tall); d += wide / 2; });
-    const s = seedOf(p, 7), r = 0.05, w = R, y = up + (p.n % 2 ? 0.055 : -0.055), at = (d) => [p.a[0] + t[0] * d + N[0] * (w + r + 0.012), gy(d) + y, p.a[1] + t[2] * d + N[2] * (w + r + 0.012)]; Y.wait = LOGS.pole; Y.wear(woodFor(s), lightOf(s)); Y.log(at(-0.16), at(l + 0.16), r, r * 0.9, q, s, { ends: [q.ends, q.ends], foot, bow: 0.004 });
+    W.forEach((v, i) => { const s = seedOf(p, i * 17 + 17), wide = room * v / all, off = (hash(s, 55) - 0.5) * 0.05; d += wide / 2; Y.wait = LOGS.first + (LOGS.last - LOGS.first) * (i + 1) / m; one(p.a[0] + t[0] * d + n[0] * off, p.a[1] + t[2] * d + n[2] * off, s, wide / 2 * 1.05, tall, d); d += wide / 2; });
+    const s = seedOf(p, 7), r = 0.05, w = R, y = up + (p.n % 2 ? 0.055 : -0.055), hangs = Math.max(0, all1 - 0.55) * (hash(s, 77) < 0.5 ? 1 : -1), at = (d) => [p.a[0] + t[0] * d + N[0] * (w + r + 0.012), gy(d) + y - Math.max(0, hangs * (d - l / 2)) * 0.9, p.a[1] + t[2] * d + N[2] * (w + r + 0.012)]; Y.wait = LOGS.pole; Y.wear(woodFor(s), lightOf(s)); Y.log(at(-0.16), at(l + 0.16), r, r * 0.9, q, s, { ends: [q.ends, q.ends], foot, bow: 0.004 });
     for (const [i, k] of [[0, 0.02], [1, 0.36], [2, 0.68]]) { const d = l * k + 0.02; Y.lash([p.a[0] + t[0] * d, gy(d) + y, p.a[1] + t[2] * d], t, N, w * 0.96, r, q, foot, LOGS.rope + 0.1 * i); }
   },
   // big stones laid dry, course on course, wider at the foot, with a taller one stood on end where two pieces meet (stonework.js; until that is there, nothing)
@@ -141,7 +149,9 @@ const LOOK = {
   iron(B) {
     const { Y, q, piece: p } = B, { l, t } = frameOf(p), foot = footOf(B), tall = LOOKS.iron.tall, ga = B.g(...p.a), gb = B.g(...p.b), at = (d, y) => [p.a[0] + t[0] * d, mix(ga, gb, d / l) + y, p.a[1] + t[2] * d];
     own(B, (at0, s) => ironPost(B, at0, s, LOOKS.iron.post * 0.72, tall + 0.2)); const m = Math.max(2, Math.round(l / IRONS.apart)), bars = { ...q, sides: q.sides > 5 ? 6 : 4, rings: 1 };
-    for (let i = 1; i < m; i++) { const s = seedOf(p, i * 17 + 5), d = l * i / m, g = B.g(p.a[0] + t[0] * d, p.a[1] + t[2] * d); Y.wait = 0.1 + 0.55 * i / m; iron(Y, s); Y.log([p.a[0] + t[0] * d, g - 0.3, p.a[1] + t[2] * d], [p.a[0] + t[0] * d, g + tall - 0.16 + 0.02 * (hash(s, 2) - 0.5), p.a[1] + t[2] * d], 0.0175, 0.016, bars, s, { ends: [false, true], foot, bow: 0.003, point: 0.15 }); wood(Y); }
+    // (leant on and clawed: its bars are bent aside where they were at it, in at the top; now and then one is broken off at the upper rail)
+    const H = Y.hurt, N = H ? H.n : [0, 0, 0], mid1 = 0.32 + 0.36 * hash(seedOf(p, 3), 71), bent = (d) => (H ? Math.max(0, Math.min(1, 1.5 * H.k - 0.1 - 0.8 * Math.abs(d / l - mid1))) : 0);
+    for (let i = 1; i < m; i++) { const s = seedOf(p, i * 17 + 5), d = l * i / m, w = bent(d), g = B.g(p.a[0] + t[0] * d, p.a[1] + t[2] * d), broke = w > 0.45 && hash(s, 74) < 0.3 ? Math.min(1, (w - 0.45) / 0.1) : 0, h = tall - 0.16 + 0.02 * (hash(s, 2) - 0.5) - broke * (0.3 + 0.5 * hash(s, 76)), out = w * (0.1 + 0.4 * hash(s, 73)), side = w * 0.62 * (hash(s, 75) - 0.5); Y.wait = 0.1 + 0.55 * i / m; iron(Y, s); Y.log([p.a[0] + t[0] * d, g - 0.3, p.a[1] + t[2] * d], [p.a[0] + t[0] * (d + side) + N[0] * out, g + h - 0.3 * (out * out + side * side), p.a[1] + t[2] * (d + side) + N[2] * out], 0.0175, 0.016, bars, s, { ends: [false, true], foot, bow: 0.003 + 0.055 * w * hash(s, 77), point: broke ? 0.05 : 0.15, ...(w > 0 ? { rings: 3 } : {}) }); wood(Y); }
     for (const [k, y] of IRONS.rails.entries()) { const s = seedOf(p, 3 + k); Y.wait = 0.75 + 0.12 * k; iron(Y, s); Y.log(at(0, y), at(l, y), 0.027, 0.027, bars, s, { ends: [false, false], foot, bow: 0.002 }); if (q.rope) for (let i = 1; i < m; i++) { const d = l * i / m; Y.log(at(d, y - 0.035), at(d, y + 0.035), 0.034, 0.034, bars, s, { ends: [false, false], foot, bow: 0 }); } wood(Y); }
   },
   // thin branches woven in and out of stakes, row on row
@@ -199,7 +209,7 @@ function gate(B) {
 // ---- the shader ----
 const VERT = `
 attribute vec4 fUv, fKind, fA, fB, fPiece; attribute vec3 fSeat; uniform vec3 fEye; uniform vec2 fBand, fSeats[3]; uniform float fClock, fNear, fStruck; uniform vec4 fHit[${HITS}], fPush[${HITS}];
-varying vec4 vFU, vFK; varying vec3 vFA, vFB, vFW; varying vec2 vFG; vec3 fAt;
+varying vec4 vFU, vFK, vFG; varying vec3 vFA, vFB, vFW; vec3 fAt;
 void fenceSet() {
   float far = distance(fPiece.xy, fEye.xz), born = abs(fPiece.z), k = fPiece.z >= 0.0 ? clamp((fClock - born - fPiece.w) / 0.3, 0.0, 1.0) : 1.0 - clamp((fClock - born - 0.35 * max(0.0, 1.1 - fPiece.w)) / 0.28, 0.0, 1.0), cord = fKind.x == ${CORD}.0 ? 1.0 : 0.0;
   float swap = smoothstep(fBand.x, fBand.y, far), gone = fNear > 0.5 ? swap : 1.0 - swap; fAt = position; vFW = position;
@@ -213,13 +223,13 @@ void fenceSet() {
       float hard = h.w * give * (p.w < 0.0 ? 1.0 - step(0.05, distance(fPiece.xy, h.xy)) : 1.0 - smoothstep(0.3 * p.w, p.w, distance(position.xz, h.xy))); if (p.z <= 0.0) fAt.xz += vec2(-p.y, p.x) * (1.0 - cord) * hard * (mine > 0.5 ? 0.8 : -0.8) * sin(t * (36.0 + 17.0 * fract(mine * 7.3))) * exp(-4.4 * t); s *= hard; fAt.xz += p.xy * s; fAt.y -= s * s * 0.5 / max(fUv.z, 0.6);
     }
   }
-  vFU = fUv; vFK = fKind; vFA = pow(fA.rgb, vec3(2.2)); vFB = pow(fB.rgb, vec3(2.2)); vFG = vec2(gone, k);
+  vFU = fUv; vFK = fKind; vFA = pow(fA.rgb, vec3(2.2)); vFB = pow(fB.rgb, vec3(2.2)); vFG = vec4(gone, k, fA.w, fB.w);
 #ifndef FENCE_DEPTH
   if (gone >= 1.0) fAt = vec3(0.0);
 #endif
 }
 `, FRAG = `
-varying vec4 vFU, vFK; varying vec3 vFA, vFB, vFW; varying vec2 vFG; uniform float fNear; uniform sampler2D fBark; vec2 fRelief = vec2(0.0);
+varying vec4 vFU, vFK, vFG; varying vec3 vFA, vFB, vFW; uniform float fNear; uniform sampler2D fBark; vec2 fRelief = vec2(0.0);
 float fDots(vec2 p) { return fract(52.9829189 * fract(dot(floor(p), vec2(0.06711056, 0.00583715)))); }
 void fenceCut() {
   float d = fDots(gl_FragCoord.xy);
@@ -233,6 +243,14 @@ float fH(vec2 p) { p = mod(p, 512.0); vec3 q = fract(vec3(p.xyx) * 0.1031); q +=
 float fN(vec2 p) { vec2 i = floor(p), f = p - i; f *= f * (3.0 - 2.0 * f); return mix(mix(fH(i), fH(i + vec2(1.0, 0.0)), f.x), mix(fH(i + vec2(0.0, 1.0)), fH(i + 1.0), f.x), f.y); }
 vec4 fRead(float s, vec2 q, vec2 gx, vec2 gy) { return textureGrad(fBark, vec2((s + 0.03 + 0.94 * fract(q.x)) / 16.0, q.y), gx, gy); }
 vec3 fBump(vec3 pos, vec3 n, vec2 dh, float face) { vec3 sx = dFdx(pos), sy = dFdy(pos), r1 = cross(sy, n), r2 = cross(n, sx); float det = dot(sx, r1) * face; return normalize(abs(det) * n - sign(det) * (dh.x * r1 + dh.y * r2)); }
+// CLAWED: three claws side by side drawn down through the bark, more such strokes the more of it is gone (k), and where it is nearly through its bark torn off in long strips. p: metres along the wall, and over the ground
+float fRake(vec2 p, float k) {
+  float g = 0.0; for (int i = 0; i < 3; i++) {
+    float s = float(i); vec2 c = vec2(p.x * 1.35 + s * 0.37, (p.y - 0.42 - s * 0.17) / 0.62), b = floor(c), f = c - b; float r = fH(b + s * 19.0), a = fH(b + s * 19.0 + 7.0); if (b.y < 0.0 || b.y > 1.0 || r > k * 1.25) continue;
+    vec2 m = vec2((f.x - 0.3 - 0.4 * a) / 1.35, (f.y - 0.5) * 0.62); float x = (m.x - (a - 0.5) * 0.9 * m.y) / 0.042, n = floor(x + 0.5), e = 1.0 - pow(abs(m.y + 0.02 * n) / (0.29 - 0.04 * abs(n)), 2.0); if (abs(n) > 1.5 || e <= 0.0) continue; g = max(g, 1.0 - smoothstep(0.34 * sqrt(e) - 0.16, 0.34 * sqrt(e) + 0.02, abs(x - n)));
+  } return g;
+}
+float fTorn(vec2 p, float k) { float band = smoothstep(0.2, 0.6, p.y) * (1.0 - smoothstep(1.45, 2.0, p.y)), n = 0.72 * fN(vec2(p.x * 24.0, p.y * 1.6)) + 0.28 * fN(vec2(p.x * 71.0, p.y * 3.1 + 4.0)); return smoothstep(0.0, 0.07, n * (0.55 + 0.45 * band) - (1.0 - 0.62 * k)); }
 vec3 fenceColour() {
   float kind = floor(vFK.x + 0.5), light = vFK.z / 128.0, ao = vFK.w / 255.0; vec3 col; vec2 dx = dFdx(vFU.xy), dy = dFdy(vFU.xy);
   if (kind < 0.5) {          // bark, its furrows dark
@@ -244,6 +262,13 @@ vec3 fenceColour() {
     float ex = max(1.0 / 120.0, max(abs(dx.x), abs(dy.x))), ey = max(1.0 / 1024.0, max(abs(dx.y), abs(dy.y))); vec2 g = vec2((fRead(s, vFU.xy + vec2(ex, 0.0), gx, gy).b - t.b) / ex, (fRead(s, vFU.xy + vec2(0.0, ey), gx, gy).b - t.b) / ey);
     fRelief = vec2(dot(g, dx), dot(g, dy)) * 0.014 * (1.0 - smoothstep(4.0, 22.0, distance(vFW, fEyeF)));
 #endif
+    if (vFG.z > 0.004) {          // (what the claws laid bare: pale wood, its grain in long threads, the edge of the bark dark round it. Mostly on the side they stand; what is torn off shows on both)
+      vec2 p = vec2(vFU.w, vFU.z); float px = fwidth(p.x) / 0.042, fine = 1.0 - smoothstep(0.5, 1.6, px), out1 = smoothstep(0.4, 0.75, vFG.w), rk = mix(0.3 * vFG.z, fRake(p, vFG.z), fine) * out1, tr = fTorn(p, vFG.z) * mix(0.75, 1.0, out1), raw = max(rk, tr), th = fN(vec2(p.x * 210.0, p.y * 7.0));
+      col *= 1.0 - 0.5 * fine * smoothstep(0.02, 0.3, raw) * (1.0 - smoothstep(0.3, 0.75, raw)); col = mix(col, mix(vec3(0.27, 0.15, 0.065), vec3(0.58, 0.39, 0.19), 0.3 + 0.7 * th) * (0.8 + 0.3 * b1), smoothstep(0.3, 0.75, raw));
+#if FENCE_TIER > 0
+      fRelief = mix(fRelief, vec2(dFdx(th), dFdy(th)) * 0.0015, smoothstep(0.3, 0.75, raw)) - vec2(dFdx(raw), dFdy(raw)) * 0.007 * fine;
+#endif
+    }
   } else if (kind < 1.5) {          // a cut end: heart, rings, a split or two, a rim of bark
     vec2 q = vFU.xy + vFU.w * 31.0; float r = length(vFU.xy), big = fN(q * 2.3), wob = r + 0.1 * (big - 0.5) + 0.03 * (fN(q * 7.0) - 0.5), k = wob * 9.0, w = fwidth(k), ring = smoothstep(0.45, 0.95, fract(k)) * smoothstep(1.0, 0.95, fract(k)); col = mix(vFA, vFB, smoothstep(0.15, 0.5, wob)); col *= 1.0 - 0.34 * ring * (1.0 - smoothstep(0.2, 0.6, w));
     float a = atan(vFU.y, vFU.x), sp = abs(fract(a / 6.2832 * 3.0 + vFU.w * 5.0) - 0.5) * r; col *= 1.0 - 0.5 * (1.0 - smoothstep(0.004, 0.02 + fwidth(r), sp)) * smoothstep(0.9, 0.3, r) * step(0.06, r); col *= 0.86 + 0.28 * fN(vec2(dot(q, vec2(0.8, 0.6)) * 14.0, dot(q, vec2(-0.6, 0.8)) * 2.0)); col = mix(col, vec3(0.055, 0.045, 0.034), smoothstep(0.86, 0.93, r));
@@ -260,6 +285,8 @@ vec3 fenceColour() {
     float band = max(min(0.045, 0.6 * vFK.y / 200.0), 0.004), e = 1.0 - clamp(vFU.w / band, 0.0, 1.0); col *= 1.0 - 0.45 * e * e; col = mix(col, col * vec3(0.72, 0.86, 0.6), 0.6 * (1.0 - smoothstep(0.1, 0.9, vFU.z + 0.5 * a)));
     // (moss at the foot, and up the joints a little way)
     float wet = 1.0 - smoothstep(0.15, 1.05, vFU.z + 0.5 * (a - 0.5)), mo = smoothstep(0.5, 0.66, 0.62 * fN(w * 4.6 + 80.0) + 0.3 * fN(w * 15.0 + 5.0) + 0.3 * wet + 0.12 * e) * wet; col = mix(col, vec3(0.062, 0.088, 0.028) * (0.65 + 0.7 * c * fine + 0.25 * b), 0.82 * mo);
+    // (claws only score it: pale scratches, and the moss off it)
+    if (vFG.z > 0.004) col = mix(col, vec3(0.62, 0.6, 0.54) * (0.8 + 0.3 * c), 0.62 * fRake(vec2(q.x * 1.6, vFU.z), vFG.z) * smoothstep(0.4, 0.7, vFG.w) * fine);
 #if FENCE_TIER > 0
     float high = (0.55 * b + 0.3 * c * fine + 0.35 * a - 0.3 * bed) * 0.016 * (1.0 - smoothstep(4.0, 22.0, distance(vFW, fEyeF))); fRelief = vec2(dFdx(high), dFdy(high));
 #endif
@@ -317,11 +344,11 @@ export function makeFencework({ L, land, group, flora, fine = 1, full = 26, grou
   // (the walls of stone, made when one is first planned or stands: until they are there a piece of one is known and nothing of it is drawn)
   let way = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('stones')) || 'fitted';          // (stonework.js WAYS; ?stones=slabs in the address, or the lab's window, shows another)
   const stones = new Map(), making = new Map(), wayOf = (p) => p.run.way || way; const idle = () => new Promise((ok) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(ok, { timeout: 120 }) : setTimeout(ok, 0)));
-  const quarry = (way) => { if (!making.has(way)) making.set(way, import('./stonework.js?v=4').then((m) => m.makeStones({ way, breathe: idle })).then((s) => { stones.set(way, s); for (const [p, r] of recs) if (r.look === 'stone' && wayOf(p) === s.way) draw(p); })); return making.get(way); };
+  const quarry = (way) => { if (!making.has(way)) making.set(way, import('./stonework.js?v=5').then((m) => m.makeStones({ way, breathe: idle })).then((s) => { stones.set(way, s); for (const [p, r] of recs) if (r.look === 'stone' && wayOf(p) === s.way) draw(p); })); return making.get(way); };
   function setGround(t) { Yg = (GROUND_STEPS[t] || GROUND_STEPS.normal).map((s) => drawnHeight(L, s[1])); } setGround(ground);
   // (one piece laid out: its own things by its own moment, a post it shares by the first of the two)
   function lay(p, q, half = 0) {
-    const r = recs.get(p), run = p.run, n = run.pieces.length, side = (k) => { const o = run.closed ? run.pieces[(k + n) % n] : run.pieces[k], w = o && o !== p ? recs.get(o) : null; return w && w.look === r.look ? w : null; }, a = side(p.n - 1), b = side(p.n + 1); Y.clear(); Y.mid = [(p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2]; Y.born = r.born;
+    const r = recs.get(p), run = p.run, n = run.pieces.length, side = (k) => { const o = run.closed ? run.pieces[(k + n) % n] : run.pieces[k], w = o && o !== p ? recs.get(o) : null; return w && w.look === r.look ? w : null; }, a = side(p.n - 1), b = side(p.n + 1); Y.clear(); Y.mid = [(p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2]; Y.born = r.born; const hurt = r.hurt ?? p.hurt; if (hurt > 0) { const f = frameOf(p), inner = insideOf(run); Y.hurt = { k: Math.min(1, hurt / strongOf(p)), n: f.n.map((v) => v * inner), t: f.t, o: p.a }; }
     // (who draws a post that two pieces share: the one after it, unless that one is not there or is going. A gate draws both of its own, for they are stouter: each comes down round the slim
     //  one that stood there, which its neighbour lets go of only then, and goes from round it again, so that no post changes its size before the eye)
     const alive = (o) => o && o.born > 0, g = (o) => alive(o) && o.p.gate; let at0 = r.born, at1 = r.born;
@@ -338,13 +365,14 @@ export function makeFencework({ L, land, group, flora, fine = 1, full = 26, grou
   function draw(p) { if (recs.get(p).look === 'stone' && !stones.has(wayOf(p))) quarry(wayOf(p)); putIn(far, p, PLAIN); if (near.used.has(p)) putIn(near, p, FINE[fine]); }
   const W = {
     holder, U, get busy() { return moving.size > 0; }, get size() { return recs.size; }, get clock() { return clock; }, recs,
-    stand(p, { secs = UP_SECS } = {}) { const was = recs.get(p); if (was && was.born > 0) return; recs.set(p, { p, look: lookOf(p), born: secs > 0 ? clock : 0.001, turn: turnOf(p), v: 0, done: 0, set: !(secs > 0) }); if (secs > 0) moving.add(p); draw(p); for (const o of beside(p)) draw(o); },
+    stand(p, { secs = UP_SECS } = {}) { const was = recs.get(p); if (was && was.born > 0) return; recs.set(p, { p, look: lookOf(p), born: secs > 0 ? clock : 0.001, turn: turnOf(p), v: 0, done: 0, set: !(secs > 0), hurt: p.hurt || 0 }); if (secs > 0) moving.add(p); draw(p); for (const o of beside(p)) draw(o); },
     fall(p) { const r = recs.get(p); if (!r || r.born < 0) return; r.born = -clock; r.done = clock + DOWN_SECS; moving.add(p); draw(p); for (const o of beside(p)) draw(o); },
     // (made of something else where it stands: what it was comes down out of what it is now going up)
     change(p) {
       const r = recs.get(p); if (!r || r.born < 0) return; if (r.look === lookOf(p)) return; const old = { ...p, twin: null, look: r.look }; dropFrom(far, p); dropFrom(near, p); recs.delete(p); moving.delete(p);
       recs.set(old, { ...r, p: old, born: -clock, done: clock + DOWN_SECS }); moving.add(old); draw(old); W.stand(p); recs.get(p).turn = r.turn;
     },
+    wear(p, wait = 0) { const r = recs.get(p); if (r && r.born > 0) { r.mends = clock + wait; moving.add(p); } },
     strike({ x, z, nx = 0, nz = 1, k = 0.05, hold = 0, reach = 1.7, only = false }) { nextHit = (nextHit + 1) % HITS; U.fHit.value[nextHit].set(x, z, clock, k); U.fPush.value[nextHit].set(nx, nz, hold, only ? -1 : reach); U.fStruck.value = 1; still = Math.max(still, clock + hold + 1.6); }, get shaking() { return U.fStruck.value > 0; },
     swing(p) { if (recs.has(p)) moving.add(p); }, turn: (p) => { const r = recs.get(p); return r ? r.turn : turnOf(p); },
     // (`most`: no more than so many pieces laid in full now, for a page still loading; -> how many are waiting)
@@ -353,6 +381,8 @@ export function makeFencework({ L, land, group, flora, fine = 1, full = 26, grou
       for (const p of [...moving]) {
         const r = recs.get(p); if (!r) { moving.delete(p); continue; } if (r.born < 0) { if (clock > r.done) { moving.delete(p); recs.delete(p); dropFrom(far, p); dropFrom(near, p); } continue; }
         if (!r.set && clock - r.born > 0.4) { r.set = true; if (p.gate) for (const o of beside(p)) draw(o); }
+        // (torn a little more, or mended)
+        if (r.hurt !== p.hurt) { if (clock < r.mends) continue; const d = p.hurt - r.hurt, m = strongOf(p) * Math.min(0.1, dt) / (d > 0 ? WEARS[0] : WEARS[1]); r.hurt = Math.abs(d) <= m ? p.hurt : r.hurt + Math.sign(d) * m; draw(p); if (r.hurt !== p.hurt) continue; }
         // (the leaf: it gathers way, and slows as it comes to its stop)
         const want = turnOf(p), d = want - r.turn; if (Math.abs(d) > 1e-4) { const most = GATE.wide / GATE.secs * 1.7, go = Math.min(most, Math.sqrt(Math.abs(d)) * 2.6 + 0.12); r.v += (Math.sign(d) * go - r.v) * Math.min(1, dt * 7); const m = r.v * Math.min(0.1, dt); if (W.held && Math.abs(m) > 1e-5 && W.held(p, r.turn, r.turn + m + Math.sign(m) * 0.06)) { r.v = 0; continue; } r.turn = Math.abs(m) >= Math.abs(d) ? want : r.turn + m; if (r.turn === want) r.v = 0; draw(p); continue; }
         if (clock - r.born > UP_SECS + 0.4) moving.delete(p);

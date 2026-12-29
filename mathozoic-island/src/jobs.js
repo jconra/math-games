@@ -1,22 +1,23 @@
 // YOUR PARTNER AT A JOB, from being told to being told otherwise: gathering, building, keeping watch, waiting. They walk there themselves (trek.js, going.js), work with their own hands (matework.js), and what they bring goes into a crate
 // at the base, or to you while there is none. A thing is done where it is seen: the tree goes over, its logs go over to them as light, and over to the crate when they stand at it.
 //   const J = makeJobs(G, { M, R, say, done })      G: systems.js's; M: matework.js; R: rules_orders.js ORDERS; say(line) aloud; done(how) the job is over by itself: 'enough' | 'full' | 'dark' | 'none' | 'built' | 'short'
-//   J.start(kind, { of, want, at, n, left })        kind: 'wait' | 'gather' | 'build' | 'watch'; of: a row of R.gathers; want: how many are asked for (null: till told otherwise); at: where they were told
+//   J.start(kind, { of, want, at, n, left, mends })        kind: 'wait' | 'gather' | 'build' | 'watch'; mends: only the wall that is hurt, within so many metres of `at` (nobody asked them: orders.js helps); of: a row of R.gathers; want: how many are asked for (null: till told otherwise); at: where they were told
 //   J.step(dt, others) -> true        they were walked, or worked, this frame; false: not theirs now (still inside the lab with the door shut: they follow you as ever)
 //   J.stop()                          J.doing  the words over them          J.pack  what they carry: a store (labs/holo-ui/logic.js)          J.plain()
 import { bestTool, store, add, count, room } from '../../labs/holo-ui/logic.js?v=9';
 import { still as standing, inside, BODY } from '../../labs/dino/walk.js?v=6';
 import { toWorld } from '../../labs/dino/footprint.js?v=2';
 import { RULES } from './rules.js?v=13';
-import { WORTH } from './rules_things.js?v=8';
+import { WORTH } from './rules_things.js?v=9';
 import { calm } from './free.js?v=2';
-import { takeOut, wants } from './stores.js?v=7';
-import { tooThick, swingsBy, swingsWith, berriesOf } from './reach.js?v=16';
+import { takeOut, wants } from './stores.js?v=8';
+import { tooThick, swingsBy, swingsWith, berriesOf } from './reach.js?v=17';
 import { makeTrek } from './trek.js?v=1';
-import { isDark } from './rules_orders.js?v=6';
-import { choose, watchSpots, pour } from './jobrules.js?v=7';
+import { isDark } from './rules_orders.js?v=7';
+import { choose, watchSpots, pour } from './jobrules.js?v=8';
+import { mendOf } from './mendsum.js?v=1';
 import { ORE_RULES } from './rules_ore.js?v=2';
-import './goods.js?v=8';
+import './goods.js?v=9';
 
 const LANDS = { wood: 'log set', stone: 'stone laid', rock: 'stone laid', ore: 'stone laid' }, len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), numberOf = (id) => +String(id).slice(1), rnd = (a, b) => a + Math.random() * (b - a);
 export function makeJobs(G, { M, R, say, done }) {
@@ -133,12 +134,16 @@ export function makeJobs(G, { M, R, say, done }) {
   const costOf = (Q, n) => { const q = plans().cost(Q, n), c = typeof q === 'number' ? { id: 'wood', n: q } : q; if (have(c.id) < c.n) for (const [o, k] of Object.entries(WORTH[c.id] || {})) if (have(o) >= c.n * k) return { id: o, n: c.n * k }; return c; };
   // (what it takes as the plan has it now, whatever it is paid in; and is it still the piece they set off for, for the same)
   const price = (Q, n) => { const c = plans().cost(Q, n); return typeof c === 'number' ? 'wood:' + c : c.id + ':' + c.n; }, same = (P) => { const p = plans().runs.includes(P.Q) && P.Q.pieces[P.q.n]; return p && todo(p) && p.ok && price(P.Q, P.q.n) === P.price ? p : null; };
+  // (a piece that stands and was clawed at or leant on: made whole before anything new is put up. mendsum.js mendOf says what it takes)
+  const hurt = () => isle.fence.hurts?.() || [], mendable = (w) => ({ id: w.id, a: [w.a[0], w.a[2]], b: [w.b[0], w.b[2]], built: true, ok: true }), asWhole = (c) => { if (have(c.id) < c.n) for (const [o, k] of Object.entries(WORTH[c.id] || {})) if (have(o) >= c.n * k) return { id: o, n: c.n * k }; return { id: c.id, n: c.n }; };
+  function nextMend(from = pos(), r = 1e9) { let best = null, least = 1e9; for (const w of hurt()) { if (J?.bad.has('m' + w.id) || gather.job?.id === w.id) continue; const q = mendable(w), m = mid(q), c = asWhole(mendOf(w)), d = len(m, from); if (have(c.id) < c.n || d > r || onLine(q, ...you(), 0.9)) continue; if (d < least) { least = d; best = { mends: w.id, q, m, c }; } } return best; }
+  const whole = (P) => { const w = hurt().find((k) => k.id === P.mends); return w && asWhole(mendOf(w)).n <= P.c.n ? w : null; }, still1 = (P) => (P.mends ? (whole(P) ? P.q : null) : same(P)), nameOfP = (P) => (P.mends ? 'm' + P.mends : (P.q.id || P.Q.points[0] + '.' + P.q.n));
   function nextPiece() { let best = null, least = 1e9; const p = pos(), y = gather.busy ? you() : null; for (const Q of plans().runs) { if (Q === plans().now) continue; for (const q of Q.pieces) { if (!todo(q) || !q.ok || J.bad.has(q.id || Q.points[0] + '.' + q.n)) continue; const m = mid(q), c = costOf(Q, q.n); if (have(c.id) < c.n || (y && len(m, y) < R.build.clear) || onLine(q, ...you(), 0.9)) continue; const d = len(m, p); if (d < least) { least = d; best = { Q, q, m, c, price: price(Q, q.n) }; } } } return best; }
   function nextHouse() { const s = S(); let best = null, least = 1e9; if (!s) return null; for (const b of s.recs.values()) { if (b.built || !b.K || s.full(b) || J.bad.has(b.id) || s.job?.b === b) continue; const w = wants(b.K.of, b.put), some = Object.keys(w).filter((id) => have(id) > 0); if (!some.length) continue; const d = len([b.x, b.z], pos()); if (d < least) { least = d; best = { b, w: Object.fromEntries(some.map((id) => [id, Math.min(w[id], have(id))])) }; } } return best; }
   const B1 = {
     sheds,
     pick(dt, o) {
-      idle(dt, o); if ((J.t -= dt) > 0) return; const P = nextPiece(), H = nextHouse(); J.P = P; J.H = P ? null : H; if (!P && !H) { J.over = plans().all().some((p) => todo(p) && p.ok) || [...(S()?.recs.values() || [])].some((b) => !b.built && b.K && !S().full(b)) ? 'short' : 'built'; J.state = 'end'; return; }
+      idle(dt, o); if ((J.t -= dt) > 0) return; const P = nextMend(J.at, J.mends ?? 1e9) || (J.mends ? null : nextPiece()), H = J.mends ? null : nextHouse(); J.P = P; J.H = P ? null : H; if (!P && !H) { J.over = hurt().length || plans().all().some((p) => todo(p) && p.ok) || [...(S()?.recs.values() || [])].some((b) => !b.built && b.K && !S().full(b)) ? 'short' : 'built'; J.state = 'end'; return; }
       // (what it takes: as much of it as they carry at a time, for this piece and the ones after it)
       // They go with what they could get, and come again for the rest: a load of big stones leaves no room for a log, and the rope may lie in another crate
       const need = P ? { [P.c.id]: P.c.n } : H.w, ids = Object.keys(need), lack = ids.filter((id) => count(pack, id) < need[id]), id = lack.find((k) => (room(pack, k) > 0 || spare(ids).length) && crateWith(k)); J.keeps = ids;
@@ -148,13 +153,13 @@ export function makeJobs(G, { M, R, say, done }) {
     taken(dt, o) { const b = J.box.b; walk(dt, o, null, 0, { face: faceTo(b.x, b.z) }); if ((J.t -= dt) <= 0) { J.state = 'pick'; J.t = 0; } },
     // to the light of the piece, on the side of the lab, an arm's length off its line; the logs go over, it stands, and on along the line
     walks(dt, o) {
-      const { Q, q, m, c } = J.P, p = same(J.P); if (!p || count(pack, c.id) < c.n) { J.state = 'pick'; J.t = 0.1; return idle(dt, o); }
-      if (!J.to) { const l = len(p.a, p.b) || 1, nx = -(p.b[1] - p.a[1]) / l, nz = (p.b[0] - p.a[0]) / l, s = (lab.x - m[0]) * nx + (lab.z - m[1]) * nz >= 0 ? 1 : -1; J.to = [1.15, 1.6, 2.1, -1.3].map((d) => [m[0] + nx * d * s, m[1] + nz * d * s]).find(([x, z]) => !still(x, z, 2).some((k) => inside(k, x, z, BODY + 0.05)[0] > 0) && isle.waterDepthAt(x, z) < 0.6) || null; if (!J.to) { J.bad.add(p.id || Q.points[0] + '.' + p.n); J.state = 'pick'; J.t = 0.1; return idle(dt, o); } }
-      const at = V.set(m[0], floor(...m) + 0.8, m[1]), w = go(dt, o, J.to, { near: 0.3, v: len(pos(), J.to) > 7 ? R.pace.out : 1.6, face: faceTo(...m), look: at }); if (w === 'lost') { J.bad.add(p.id || Q.points[0] + '.' + p.n); J.state = 'pick'; J.t = 0.1; return; } if (w !== 'there' || partner.turning?.on) return; if (onLine(p, ...you(), 0.42) || beastOn(p)) { J.wait = (J.wait || 0) + dt; if (J.wait > 6) { J.bad.add(p.id || Q.points[0] + '.' + p.n); J.wait = 0; J.state = 'pick'; } return; }
-      J.wait = 0; takeOut(pack, c.id, c.n); const last = fly([{ id: c.id, n: c.n, from: wrist().toArray() }], () => vec(m[0] + rnd(-0.3, 0.3), floor(...m) + 0.7, m[1] + rnd(-0.3, 0.3))); J.t = last; J.state = 'lays'; J.piece = [Q, q.n];
+      const { m, c } = J.P, p = still1(J.P); if (!p || count(pack, c.id) < c.n) { J.state = 'pick'; J.t = 0.1; return idle(dt, o); }
+      if (!J.to) { const l = len(p.a, p.b) || 1, nx = -(p.b[1] - p.a[1]) / l, nz = (p.b[0] - p.a[0]) / l, s = (lab.x - m[0]) * nx + (lab.z - m[1]) * nz >= 0 ? 1 : -1; J.to = [1.15, 1.6, 2.1, -1.3].map((d) => [m[0] + nx * d * s, m[1] + nz * d * s]).find(([x, z]) => !still(x, z, 2).some((k) => inside(k, x, z, BODY + 0.05)[0] > 0) && isle.waterDepthAt(x, z) < 0.6) || null; if (!J.to) { J.bad.add(nameOfP(J.P)); J.state = 'pick'; J.t = 0.1; return idle(dt, o); } }
+      const at = V.set(m[0], floor(...m) + 0.8, m[1]), w = go(dt, o, J.to, { near: 0.3, v: len(pos(), J.to) > 7 ? R.pace.out : 1.6, face: faceTo(...m), look: at }); if (w === 'lost') { J.bad.add(nameOfP(J.P)); J.state = 'pick'; J.t = 0.1; return; } if (w !== 'there' || partner.turning?.on) return; if (onLine(p, ...you(), 0.42) || beastOn(p)) { J.wait = (J.wait || 0) + dt; if (J.wait > 6) { J.bad.add(nameOfP(J.P)); J.wait = 0; J.state = 'pick'; } return; }
+      J.wait = 0; takeOut(pack, c.id, c.n); const last = fly([{ id: c.id, n: c.n, from: wrist().toArray() }], () => vec(m[0] + rnd(-0.3, 0.3), floor(...m) + 0.7, m[1] + rnd(-0.3, 0.3))); J.t = last; J.state = 'lays'; J.piece = J.P.mends ? null : [J.P.Q, J.P.q.n];
     },
     lays(dt, o) {
-      const [Q, n] = J.piece, q = J.laid ? Q.pieces[n] : same(J.P); if (!q) { if (!J.laid) keep(J.P.c.id, J.P.c.n); Object.assign(J, { laid: false, state: 'pick', t: 0.1 }); return idle(dt, o); } const m = mid(q); walk(dt, o, null, 0, { face: faceTo(...m), look: V.set(m[0], floor(...m) + 0.8, m[1]) }); if ((J.t -= dt) > 0) return; if (J.laid) { J.laid = false; J.state = 'pick'; J.t = 0; return; }
+      if (J.P.mends) return mends(dt, o); const [Q, n] = J.piece, q = J.laid ? Q.pieces[n] : same(J.P); if (!q) { if (!J.laid) keep(J.P.c.id, J.P.c.n); Object.assign(J, { laid: false, state: 'pick', t: 0.1 }); return idle(dt, o); } const m = mid(q); walk(dt, o, null, 0, { face: faceTo(...m), look: V.set(m[0], floor(...m) + 0.8, m[1]) }); if ((J.t -= dt) > 0) return; if (J.laid) { J.laid = false; J.state = 'pick'; J.t = 0; return; }
       const c = J.P.c, ok = plans().build(Q, n); if (!ok) { into(c.id, c.n); J.bad.add(q.id || Q.points[0] + '.' + n); } else { if (ok.back) for (const [id, k] of Object.entries(ok.back)) keep(id, k); const at = V.set(m[0], floor(...m) + 0.6, m[1]).clone(); for (const [t, n] of c.id === 'wood' ? [[0, 'log set'], [0.3, 'log set'], [0.6, 'log set'], [0.95, 'rail laid']] : [[0.1, 'stone laid'], [0.45, 'stone laid'], [0.8, 'stone laid']]) G1.soon.push([t, () => play(n, at)]); J.n++; base.plan?.build?.(); G.saved(); } J.laid = true; J.t = Math.max(0.1, R.build.piece - 0.5);
     },
     carries(dt, o) { const { b, w } = J.H; if (b.built || S().full(b) || (S().recs.size && S().recs.get(b.id) !== b)) { J.state = 'pick'; J.t = 0.1; return idle(dt, o); } if (!J.to) { J.to = beside(b, 0.95); if (!J.to) { J.bad.add(b.id); J.state = 'pick'; return idle(dt, o); } } const r = go(dt, o, J.to, { near: 0.25, face: faceTo(b.x, b.z), look: b.to(0, b.tall * 0.4, 0, V) }); if (r === 'lost') { J.bad.add(b.id); J.state = 'pick'; J.t = 0.1; return; } if (r !== 'there' || partner.turning?.on) return; const left = wants(b.K.of, b.put), L = []; for (const id of Object.keys(w)) { const n = Math.min(left[id] || 0, count(pack, id)); if (n > 0) { takeOut(pack, id, n); b.put[id] = (b.put[id] || 0) + n; L.push({ id, n, from: wrist().toArray() }); } } if (!L.length) { J.state = 'pick'; J.t = 0.2; return; } b.air++; J.t = fly(L, () => b.to(rnd(-0.35, 0.35) * b.w, b.tall * rnd(0.15, 0.7), rnd(-0.35, 0.35) * b.d), { each: (id, n, at) => { b.seen += n; play(LANDS[id] || 'part laid', at); }, done: () => { b.air--; b.seen = Object.values(b.put).reduce((s, n) => s + n, 0); } }) + 0.4; J.state = 'put'; J.n++; G.saved(); },
@@ -163,6 +168,11 @@ export function makeJobs(G, { M, R, say, done }) {
     back(dt, o) { const b = J.H.b, d = Math.max(b.w, b.d) / 2 + 1.3; if (!J.to) { const a = Math.atan2(partner.pos.x - b.x, partner.pos.z - b.z); J.to = [b.x + Math.sin(a) * d, b.z + Math.cos(a) * d]; } const w = go(dt, o, J.to, { near: 0.4, v: 1.4 }); if (w) { J.state = 'pick'; J.t = b.built || !S().full(b) ? 0.2 : 1.6; } },
     end(dt, o) { idle(dt, o); const how = J.over || 'built'; J = null; W.stop(); done(how); },
   };
+  // (written down as the logs are there: whole from then on)
+  function mends(dt, o) {
+    const { m, c } = J.P; walk(dt, o, null, 0, { face: faceTo(...m), look: V.set(m[0], floor(...m) + 1, m[1]) }); if ((J.t -= dt) > 0) return; if (J.laid) { J.laid = false; J.state = 'pick'; J.t = 0; return; }
+    const w = whole(J.P), at = V.set(m[0], floor(...m) + 0.9, m[1]).clone(); if (!w) { keep(c.id, c.n); J.state = 'pick'; J.t = 0.1; return; } isle.fence.hurt(w.id, w.left - w.of); play(LANDS[c.id] || 'part laid', at); if (c.n > 1) G1.soon.push([0.35, () => play(LANDS[c.id] || 'part laid', at)]); J.n++; J.laid = true; J.t = 1.4; G.saved();
+  }
   G1.soon = []; const beastOn = (p) => { const m = mid(p); return isle.near(m[0], m[1], 4, 'animals').animals.some((a) => a.air < 2 && [-1, 0, 1].some((k) => onLine(p, a.x + Math.sin(a.heading) * a.half * k, a.z + Math.cos(a.heading) * a.half * k, a.wide / 2 + 0.2))); };
 
   // ── keeping watch ── at the gate, inside it, or where the land by the base lies highest; looking round, and calling what comes
@@ -220,9 +230,10 @@ export function makeJobs(G, { M, R, say, done }) {
 
   const Jobs = {
     get job() { return J; }, pack, going: W, M, get running() { return !!run && !run.in; }, get home() { return homeAt(); }, get sees() { return J?.sees || null; }, hunter, crates, crateFor, beside, go, idle, front, find,
-    get doing() { const D = R.doing; if (!J) return ''; if (run) return run.how === 'you' ? (run.in ? D.byyou : D.toyou) : run.how === 'away' ? D.away : J.kind === 'wait' && run.in ? (dark() ? D.night : D.in) : D.flee; if (J.kind === 'wait' && J.goes) return D.back; if (J.kind === 'gather') return J.word === 'home' && J.state === 'home' ? D.home : D[J.of.id] || 'Gathering'; return D[J.kind] || ''; },
-    start(kind, { of = null, want = null, at = null, n = 0, left = [], hid = false } = {}) { Jobs.stop(); J = { kind, of, want, n, left: [...left], at: at || (kind === 'wait' ? pos() : len(pos(), front) < 70 ? front : pos()), state: 'pick', t: 0.4, hid /* (they had run home from there: kept, for a page opened again in the night) */, bad: new Set(), trips: 0, dark0: dark(), dusk: false }; if (of?.tool) M.ready().catch((e) => { console.error(e); G.oops?.('Your partner has no tool: ' + e.message); J = null; }); },
+    get doing() { const D = R.doing; if (!J) return ''; if (run) return run.how === 'you' ? (run.in ? D.byyou : D.toyou) : run.how === 'away' ? D.away : J.kind === 'wait' && run.in ? (dark() ? D.night : D.in) : D.flee; if (J.kind === 'wait' && J.goes) return D.back; if (J.kind === 'gather') return J.word === 'home' && J.state === 'home' ? D.home : D[J.of.id] || 'Gathering'; if (J.kind === 'build' && (J.mends || J.P?.mends)) return D.mend; return D[J.kind] || ''; },
+    start(kind, { of = null, want = null, at = null, n = 0, left = [], hid = false, mends = null } = {}) { Jobs.stop(); J = { kind, of, want, n, mends, left: [...left], at: at || (kind === 'wait' ? pos() : len(pos(), front) < 70 ? front : pos()), state: 'pick', t: 0.4, hid /* (they had run home from there: kept, for a page opened again in the night) */, bad: new Set(), trips: 0, dark0: dark(), dusk: false }; if (of?.tool) M.ready().catch((e) => { console.error(e); G.oops?.('Your partner has no tool: ' + e.message); J = null; }); },
     stop() { if (!J && !run) return; breaks(); M.hold(null); for (const k of marks.keys()) carry.map?.unmark?.('watch' + k); marks.clear(); J = null; run = null; },
+    get mendable() { return hurt().length > 0; }, mendNear: (from, r) => !J && !!nextMend(from, r),
     // (somebody else has them for a while, on the way home and back: they go on with it after that)
     breaks,
     // (walked off the ground of something: they stay where they are now)

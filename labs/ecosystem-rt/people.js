@@ -6,6 +6,8 @@
 //   base: { x, y, r, cut }               the lab: no animal stands within r of it; cut: the way (radians) its open side looks
 //   thing: { id, x, y, r, kind, force }  something hunters mind (a light, a sound, a wire); noThing: id     it is gone
 //   call: { kind, n, bold }              a pack, or a big one, is drawn to the lab: the nearest there are; bold: false: they call and watch and come no nearer.   dismiss: true    they go home
+//   worn: [[piece, share], ...]          how much of a piece of fence is clawed away (0: it is whole again): they go back to where it gives
+//   smell: { id, x, y, r, s, piece }     food that smells there (a rack of meat, a bait): s kg of it, r how near its middle one can come, eaten in pieces of so many kg; the same id again: it is as it says now; noSmell: id     it is gone
 //   hit: { id, harm, x, y, push }        that one is struck from x, y        off: { id, x, y, secs, why }    frightened off from there        down: true    whoever they were after has fallen: they lose interest
 // and it says, in each frame (mindsNow): what each that has someone in mind is at (its phase, since when, till when, where it looks), and what has happened since (log).
 // With nothing told, or no one near, no animal is asked anything here, and a run is the same run (sim.minds null).
@@ -13,15 +15,15 @@
 // ON FRIENDLY nobody is ever hunted, charged or shoved: a big hunter someone comes near turns away. The one line that begins a hunt is `wants` below, and it asks MIND.hunts of the setting; the one that begins a shove asks for any other setting.
 // WHAT THE PAGE DECIDES: whether a blow lands. The simulation says that one came at someone and struck ('strike', where and when); the page, which knows where he is this very moment and what stands between, says whether it struck him.
 // NOTHING COMES INTO THE LAB, ever: its ground is the simulation's own closed ring (physics.js clearingPosts), and someone on it is nobody's prey.
-import { SPECIES } from './species.js?v=38';
-import { TICK, TPD, secs } from './world.js?v=37';
-import { IDLE, WANDER, REST, FLEE, STALK, CHASE, FIGHT, COURT, FEED, GUARD, RIVAL, SHOW, BOUT, CALLING } from './animals.js?v=40';
-import { stop, steer, wake, die, hookMinds, CAUGHT } from './behaviour.js?v=42';
+import { SPECIES } from './species.js?v=39';
+import { TICK, TPD, secs } from './world.js?v=38';
+import { IDLE, WANDER, TO_FOOD, REST, FLEE, STALK, CHASE, FIGHT, COURT, FEED, GUARD, RIVAL, SHOW, BOUT, CALLING } from './animals.js?v=41';
+import { stop, steer, wake, die, hookMinds, mouthful, CAUGHT } from './behaviour.js?v=43';
 import { inObstacle } from './physics.js?v=36';
-import { CALL_GROUND, CALL_WARNING } from './runlog.js?v=38';
-import { paceFor, creep, round } from './tame.js?v=7';
+import { CALL_GROUND, CALL_WARNING } from './runlog.js?v=39';
+import { paceFor, creep, round } from './tame.js?v=8';
 import { makeGround, SPAN } from './labground.js?v=2';
-import { MIND, WORD, lifeOf } from './mindrules.js?v=4';
+import { MIND, WORD, lifeOf } from './mindrules.js?v=5';
 import { MEAT } from './hunterrules.js?v=1';
 export { MIND, WORD, lifeOf };
 
@@ -31,7 +33,7 @@ const own = (a, n, salt) => { const s = Math.sin(a.id * 12.9898 + n * 78.233 + s
 const HUNT = SPECIES.map((s) => MIND.hunters[s.id] || null), PLANT = SPECIES.map((s) => !s.meat && !s.sea && !s.flies && s.id !== 'mammal'), BUSY = new Set([STALK, CHASE, FIGHT, COURT, RIVAL, SHOW, BOUT, GUARD]);
 const GROWN = 0.95;
 
-const newMinds = () => ({ scare: null, people: [], things: new Map(), base: null, mine: [], log: [], n: 0, call: null, lungeAt: -1e9, testAt: -1e9, down: false, ring: null, ringAt: -1e9, ringN: -1, ground: new Map(), land: new Map(), pens: new Map(), sig: 0, sigN: 0, sigAt: -1 });
+const newMinds = () => ({ scare: null, people: [], things: new Map(), base: null, mine: [], log: [], n: 0, call: null, lungeAt: -1e9, testAt: -1e9, down: false, worn: new Map(), ring: null, ringAt: -1e9, ringN: -1, ground: new Map(), land: new Map(), pens: new Map(), sig: 0, sigN: 0, sigAt: -1 });
 const say = (sim, a, what, more) => { const M = sim.minds; M.log.push({ ...more, n: ++M.n, tick: sim.tick, id: a.id, k: a.k, what }); if (M.log.length > 80) M.log.shift(); };
 const nearest = (M, x, y, ok = null) => { let b = null, bd = Infinity; for (let i = 0; i < M.people.length; i++) { const p = M.people[i]; if (!p || (ok && !ok(p))) continue; const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; b = { i, p, d }; } } return b; };
 const night = (sim) => sim.light < MIND.dark;
@@ -42,6 +44,8 @@ export function tellMind(sim, m) {
   if (m.people) M.people = m.people; if (m.base !== undefined) { M.base = m.base; M.ringAt = -1e9; M.ground.clear(); M.land.clear(); } if (m.down !== undefined) M.down = !!m.down;
   if (m.thing) M.things.set(m.thing.id, { ...(M.things.get(m.thing.id) || {}), ...m.thing }); if (m.noThing !== undefined) M.things.delete(m.noThing);
   if (m.taken) { const C = sim.carcasses; let b = -1, bd = 3; C.forEach((c, i) => { const d = Math.hypot(c.x - m.taken.x, c.y - m.taken.y); if (d < bd) { bd = d; b = i; } }); if (b >= 0) { C[b].meat = 0; C.splice(b, 1); } }
+  if (m.smell) smells(sim, m.smell); if (m.noSmell !== undefined && sim.lures !== null) sim.lures = sim.lures.filter((c) => c.id !== m.noSmell || (c.meat = 0));
+  if (m.worn) for (const [id, k] of m.worn) if (k > 0) M.worn.set(id, k); else M.worn.delete(id);
   if (m.call) callHere(sim, m.call); if (m.dismiss) { M.call = null; for (const a of [...M.mine]) if (a.mi && a.mi.siege) homeward(sim, a); }
   if (m.hit) { const a = sim.animals.find((b) => b.id === m.hit.id); if (a && a.alive) struck(sim, a, m.hit); } if (m.off) { const a = sim.animals.find((b) => b.id === m.off.id); if (a && a.alive) frighten(sim, a, m.off); }
 }
@@ -56,7 +60,7 @@ const go = (q, x, y, v) => { q.sx = x; q.sy = y; q.v = v; }, look = (q, x, y) =>
 
 // ---- every tick there is a setting, before the animals step: whoever is near someone, or at the fence, is not asleep to it for the length of a step ----
 export function stepMinds(sim) {
-  const M = sim.minds; for (let i = M.mine.length - 1; i >= 0; i--) { const a = M.mine[i]; if (!a.alive) { M.mine.splice(i, 1); continue; } if (a.tm !== null && a.tm.on) { done(sim, a); continue; } /* (food held out to it, or a dart in it: it has nobody else in mind now) */ if (a.next > sim.tick + 1) wake(sim, a); }
+  const M = sim.minds; if (sim.lures !== null) for (const c of sim.lures) { const n = pieces(c); if (n < c.n) { c.n = n; say(sim, c.eater || { id: 0, k: -1 }, 'eats', { smell: c.id, left: n }); } } for (let i = M.mine.length - 1; i >= 0; i--) { const a = M.mine[i]; if (!a.alive) { M.mine.splice(i, 1); continue; } if (a.tm !== null && a.tm.on) { done(sim, a); continue; } /* (food held out to it, or a dart in it: it has nobody else in mind now) */ if (a.next > sim.tick + 1) wake(sim, a); }
   if (M.scare === null || sim.tick % 4) return; for (const p of M.people) if (p) for (const a of sim.animals) { const h = HUNT[a.k]; if (a.mi !== null || a.next <= sim.tick + 1 || (h === null && !PLANT[a.k])) continue; const d = dist(a, p[0], p[1]); if (d < (h ? (a.state === REST ? h.room : h.see) : 14) + a.len / 2) wake(sim, a); }
 }
 
@@ -82,14 +86,14 @@ function call(sim, a, why) { sim.calls.push({ x: a.x, y: a.y, k: a.k, lin: a.lin
 
 // ---- each step of an animal, after its own thinking (behaviour.js stepOne): does it mind someone, and what does it do about it ----
 function mindPeople(sim, a) {
-  const M = sim.minds; if (a.mi === null) { if (M.scare === null || sim.tick < a.miT) return false; const pen = a.state !== FLEE && penned(sim, a);
+  const M = sim.minds; if (a.mi === null && (M.scare === null || sim.tick < a.miT)) { if (M.scare === null || sim.lures === null || !toMeat(sim, a)) return false; } if (a.mi === null) { const pen = a.state !== FLEE && penned(sim, a);
     // (one that is shut in minds the wall: it hunts whoever it can get at, but does not only look up at you, guard its young or go round you: it keeps off people as it walks)
-    if (!(HUNT[a.k] !== null ? (!pen || hungers(sim, a)) && notices(sim, a, HUNT[a.k]) : !pen && PLANT[a.k] && ((M.scare !== 'friendly' && guards(sim, a)) || inWay(sim, a)))) { if (!pen) return false; shut(sim, a); } }
+    if (!(HUNT[a.k] !== null ? (!pen || hungers(sim, a)) && notices(sim, a, HUNT[a.k]) : !pen && PLANT[a.k] && ((M.scare !== 'friendly' && guards(sim, a)) || inWay(sim, a))) && (sim.lures === null || !toMeat(sim, a))) { if (!pen) return false; shut(sim, a); } }
   const q = a.mi, h = HUNT[a.k]; if (a.inW > 0 && !q.siege && !q.shut) { done(sim, a, 20); return false; }
   if (q.siege || q.shut) { a.energy = Math.max(a.energy, q.e0); a.water = Math.max(a.water, q.w0); a.tired = Math.min(a.tired, 0.6); }          // (called away from its own night, it goes home fed no worse; and nothing starves behind your wall)
   if (q.v <= 0 || a.v > 0.2 || q.gx !== q.sx || q.gy !== q.sy) { if (a.v > 0.2 || q.v <= 0 || Math.hypot(q.gx - q.sx, q.gy - q.sy) > 2) q.mvAt = sim.tick; q.gx = q.sx; q.gy = q.sy; }
   a.thinkAt = sim.tick + secs(3); a.target = null; a.food = null; a.threat = null;
-  if (q.step) stepping(sim, a, q, h); else if (q.by) passes(sim, a, q); else if (q.ph === 'shut' || q.ph === 'out') pacing(sim, a, q, h); else if (h === null) young(sim, a, q); else if (q.ph === 'watch' || q.ph === 'giveway' || q.ph === 'leave' || q.ph === 'flinch') calm(sim, a, q, h); else if (['stalk', 'stop', 'crouch', 'lunge', 'strike', 'back'].includes(q.ph)) stalking(sim, a, q, h); else siege(sim, a, q, h);
+  if (q.step) stepping(sim, a, q, h); else if (q.meat && !q.siege) feeding(sim, a, q, h); else if (q.by) passes(sim, a, q); else if (q.ph === 'shut' || q.ph === 'out') pacing(sim, a, q, h); else if (h === null) young(sim, a, q); else if (q.ph === 'watch' || q.ph === 'giveway' || q.ph === 'leave' || q.ph === 'flinch') calm(sim, a, q, h); else if (['stalk', 'stop', 'crouch', 'lunge', 'strike', 'back'].includes(q.ph)) stalking(sim, a, q, h); else siege(sim, a, q, h);
   if (a.mi === null) return false;
   const ph = a.mi.ph; a.state = ph === 'lunge' || ph === 'shove' ? CHASE : ph === 'stalk' || ph === 'stop' || ph === 'crouch' ? STALK : ph === 'warn' ? SHOW : ph === 'strike' || ph === 'test' || ph === 'leap' ? FIGHT : a.mi.v > 0 ? WANDER : IDLE; a.why = 0; return true;
 }
@@ -237,7 +241,7 @@ function siege(sim, a, q, h) {
   const M = sim.minds, B = M.base, Z = MIND.siege, L = MIND.lean, tick = sim.tick, due = q.until && tick >= q.until, ph = q.ph, big = a.m > 1000, bodies = a.bodyS + a.bodyR; if (!B || !M.scare || M.scare === 'friendly') return homeward(sim, a);
   // (someone out here with them: the fence does not matter then. And inside with them, once they are in)
   // (at the wood, or on its way there, only for somebody right beside it)
-  if (q.bold && tick > q.scared && ph !== 'leap') { const p = prey(sim, a, h, 0.8), at = ph === 'come' || ph === 'test' || ph === 'lean' || ph === 'over'; if (p && (!at || p.d < a.len / 2 + MIND.stalk.beside)) { if (q.who !== p.i || tick - q.last > secs(60)) q.first = tick; q.last = tick; q.who = p.i; q.leg = 0; q.v = 0; look(q, p.p[0], p.p[1]); phase(sim, a, 'stop', from(h.stop, a, 7)); say(sim, a, 'sees', { who: p.i }); return; } }
+  if (q.bold && tick > q.scared && ph !== 'leap') { const p = prey(sim, a, h, 0.8), at = ph === 'come' || ph === 'eat' || ph === 'test' || ph === 'lean' || ph === 'over'; if (p && (!at || p.d < a.len / 2 + MIND.stalk.beside)) { if (q.who !== p.i || tick - q.last > secs(60)) q.first = tick; q.last = tick; q.who = p.i; q.leg = 0; q.v = 0; look(q, p.p[0], p.p[1]); phase(sim, a, 'stop', from(h.stop, a, 7)); say(sim, a, 'sees', { who: p.i }); return; } }
   if (minded(sim, a, a.x, a.y, -0.3) && ph !== 'off') { const t = minded(sim, a, a.x, a.y, -0.3), g = away(sim, a, t.x, t.y, t.r); say(sim, a, 'lit', { by: t.id }); if (g) { go(q, g[0], g[1], h.slow * 1.8); q.piece = null; phase(sim, a, 'off', 8); return; } }
   if (tick > q.shy) { const g = faced(sim, a); if (g) { q.shy = tick + secs(MIND.guard.off); say(sim, a, 'faced', { by: g.id }); const w = away(sim, a, g.x, g.y, MIND.guard.near + 6); if (w) { go(q, w[0], w[1], h.slow * 1.8); q.piece = null; phase(sim, a, 'off', 9); return; } } }
   const face = () => { const b = nearest(M, a.x, a.y); if (b && b.d < 40) look(q, b.p[0], b.p[1]); else look(q, B.x, B.y); }, stand = (s) => { q.v = 0; face(); phase(sim, a, 'look', s); };
@@ -245,10 +249,12 @@ function siege(sim, a, q, h) {
     case 'come': { const at = q.goal || (q.goal = placeAt(sim, a, q.th, Z.edge)); if (!at) { q.th += 0.4 * q.side; q.goal = null; if (tick - q.at > secs(20)) homeward(sim, a); return; } const d = dist(a, at[0], at[1]); go(q, at[0], at[1], d > 40 ? (big ? h.slow * 1.6 : Z.trot) : h.slow); if (d < 2.5 || stuck(sim, a) || tick - q.at > secs(big ? 150 : 110)) { q.v = 0; q.goal = null; face(); phase(sim, a, 'edge', 4 + 4 * own(a, q.k++, 24)); say(sim, a, 'edge'); if (!M.mine.some((b) => b !== a && b.mi && b.mi.rung > tick - secs(25))) { q.rung = tick; call(sim, a, CALL_GROUND); } } return; }
     case 'edge': face(); q.v = 0; if (due) round1(sim, a, q, h); return;
     case 'circle': { const s = q.quick ? h.slow : big ? h.sneak : nearest(M, a.x, a.y)?.d < 26 ? h.sneak : h.slow; q.v = s; const far = Math.hypot(a.x - q.legX, a.y - q.legY); if (dist(a, q.sx, q.sy) < 1 || far > q.leg || stuck(sim, a) || tick - q.at > secs(30)) stand(from(big ? h.stop : Z.look, a, 25)); return; }
-    case 'look': { q.v = 0; if (q.nod !== q.at) { q.nod = q.at; face(); } if (!due) return; if (tick < q.scared) { stand(3 + 3 * own(a, q.k++, 38)); return; } if (q.bold && tick > q.shy) { if (q.hole && !q.in2 && !q.done2 && draws(sim, a) && steps(sim, a, q, h, -1)) { say(sim, a, 'way in'); return; } const wall = between2(sim, a), w = wall || sim.world.fence !== null ? wayIn(sim, a) : wayIn(sim, a); if (w && !(big && q.headed)) { go(q, w[0], w[1], wall ? h.slow : h.sneak); phase(sim, a, 'in', 70); say(sim, a, 'way in'); return; } if (!w && ringOf(sim) && tick - M.testAt > secs(from(Z.test, a, 26)) && !M.mine.some((b) => b !== a && b.mi && ['at', 'test', 'leap', 'over', 'lean'].includes(b.mi.ph)) && !q.been && (q.broke || 0) < L.most && tryAt(sim, a, q, h)) return; } round1(sim, a, q, h); return; }
+    case 'look': { q.v = 0; if (q.nod !== q.at) { q.nod = q.at; face(); } if (!due) return; if (tick < q.scared) { stand(3 + 3 * own(a, q.k++, 38)); return; } if (q.bold && tick > q.shy) { if (sim.lures !== null && fetches(sim, a, q)) return; if (q.hole && !q.in2 && !q.done2 && draws(sim, a) && steps(sim, a, q, h, -1)) { say(sim, a, 'way in'); return; } const wall = between2(sim, a), w = wall || sim.world.fence !== null ? wayIn(sim, a) : wayIn(sim, a); if (w && !(big && q.headed)) { go(q, w[0], w[1], wall ? h.slow : h.sneak); phase(sim, a, 'in', 70); say(sim, a, 'way in'); return; } if (!w && ringOf(sim) && tick - M.testAt > secs(from(Z.test, a, 26)) && !M.mine.some((b) => b !== a && b.mi && ['at', 'test', 'leap', 'over', 'lean'].includes(b.mi.ph)) && !q.been && (q.broke || 0) < L.most && tryAt(sim, a, q, h)) return; } round1(sim, a, q, h); return; }
+    case 'fetch': case 'eat': feeding(sim, a, q, h); if (a.mi === q && !q.meat && q.ph !== 'leave') stand(2); return;
     // (up to the fence, square to it)
     case 'at': { const P = piece(sim, q); if (!P) { stand(2); return; } if (dist(a, q.sx, q.sy) < 0.35 || (due && dist(a, q.sx, q.sy) < 1.2)) { q.v = 0; look(q, a.x + q.nx * -9, a.y + q.ny * -9); if (askew(a, q) > 0.25) { if (due && tick > q.until + secs(12)) { M.testAt = tick; q.piece = null; stand(2); } return; } if (big) phase(sim, a, 'over', from(L.over, a, 27)); else { phase(sim, a, 'test', Z.claw); say(sim, a, 'claw', { piece: P.id, x: P.x, y: P.y }); } } else if (due) { M.testAt = tick; q.piece = null; stand(2); } return; }
-    case 'test': q.v = 0; if (due) { if (++q.tries >= Z.tries || own(a, q.k++, 28) < 0.45) { phase(sim, a, 'leap', Z.leap); say(sim, a, 'leap', { piece: q.piece }); } else { phase(sim, a, 'test', Z.claw); q.at = tick; say(sim, a, 'claw', { piece: q.piece, x: piece(sim, q)?.x, y: piece(sim, q)?.y }); } } return;
+    // (its wood has given way under its claws: it steps back, looks, and goes in by the gap)
+    case 'test': q.v = 0; if (!piece(sim, q)) { say(sim, a, 'through'); q.piece = null; stand(2); return; } if (due) { if (++q.tries >= Z.tries || own(a, q.k++, 28) < 0.45) { phase(sim, a, 'leap', Z.leap); say(sim, a, 'leap', { piece: q.piece }); } else { phase(sim, a, 'test', Z.claw); q.at = tick; say(sim, a, 'claw', { piece: q.piece, x: piece(sim, q)?.x, y: piece(sim, q)?.y }); } } return;
     case 'leap': q.v = 0; if (due) stepOff(sim, a, q, h, 4.5); return;
     case 'over': q.v = 0; { const b = nearest(M, a.x, a.y); if (b && b.d < 45) look(q, b.p[0], b.p[1]); else look(q, B.x, B.y); } if (due) { q.tries = 0; phase(sim, a, 'lean', L.secs); say(sim, a, 'lean', { piece: q.piece, begins: true }); } return;
     case 'lean': q.v = 0; { const P = piece(sim, q); if (!P) { say(sim, a, 'through'); q.hole = { x: q.px, y: q.py, nx: q.nx, ny: q.ny }; q.broke = (q.broke || 0) + 1; q.piece = null; stand(2.5); return; } if (q.pause) { if (due) { q.pause = false; phase(sim, a, 'lean', L.secs); q.at = tick; say(sim, a, 'lean', { piece: P.id, begins: true }); } return; } if (due) { q.tries++; say(sim, a, 'leant', { piece: P.id, times: q.tries, x: P.x, y: P.y }); if (q.tries >= 4) stepOff(sim, a, q, h, 6); else { q.pause = true; q.until = tick + secs(from(L.rest, a, 29)); } } } return;
@@ -258,7 +264,7 @@ function siege(sim, a, q, h) {
     case 'head': if (q.v > 0) { if (dist(a, q.sx, q.sy) < 1 || stuck(sim, a) || due) { q.v = 0; look(q, B.x, B.y); q.until = tick + secs(from(L.head, a, 30)); q.at = tick; say(sim, a, 'head in'); call(sim, a, CALL_GROUND); } } else if (due) round1(sim, a, q, h); return;
     default: {          // prowl
       if (q.v > 0 && dist(a, q.sx, q.sy) > 0.9 && !stuck(sim, a) && !due) return; if (q.v > 0) { q.v = 0; face(); phase(sim, a, 'prowl', from(Z.look, a, 31)); return; } if (!due) return;
-      if (tick - q.inside > secs(110) || !wayIn(sim, a)) { round1(sim, a, q, h); return; } const th = Math.atan2(a.y - B.y, a.x - B.x) + q.side * (3 + 5 * own(a, q.k++, 32)) / B.r, r = B.r + bodies + 0.8 + 1.6 * own(a, q.k++, 33), x = B.x + Math.cos(th) * r, y = B.y + Math.sin(th) * r; if (sim.world.canWalk(x, y, a) && canGet(sim, a, x, y) && !minded(sim, a, x, y)) { go(q, x, y, h.sneak * 1.3); phase(sim, a, 'prowl', 12); } else { q.side = -q.side; q.until = tick + 2; }
+      if (sim.lures !== null && fetches(sim, a, q)) return; if (tick - q.inside > secs(110) || !wayIn(sim, a)) { round1(sim, a, q, h); return; } const th = Math.atan2(a.y - B.y, a.x - B.x) + q.side * (3 + 5 * own(a, q.k++, 32)) / B.r, r = B.r + bodies + 0.8 + 1.6 * own(a, q.k++, 33), x = B.x + Math.cos(th) * r, y = B.y + Math.sin(th) * r; if (sim.world.canWalk(x, y, a) && canGet(sim, a, x, y) && !minded(sim, a, x, y)) { go(q, x, y, h.sneak * 1.3); phase(sim, a, 'prowl', 12); } else { q.side = -q.side; q.until = tick + 2; }
     }
   }
 }
@@ -282,18 +288,45 @@ function draws(sim, a) { const M = sim.minds, B = M.base, far = (B && ringOf(sim
 function round1(sim, a, q, h) {
   if (q.in2 && steps(sim, a, q, h, 1)) return;
   const M = sim.minds, B = M.base, Z = MIND.siege, big = a.m > 1000; let th = Math.atan2(a.y - B.y, a.x - B.x); const step = from(big ? h.legs : Z.walk, a, 34);
-  if (M.mine.some((b) => { if (b === a || !b.mi || !b.mi.siege) return false; const o = wrap(Math.atan2(b.y - B.y, b.x - B.x) - th) * q.side; return o > 0 && o * dist(a, B.x, B.y) < Z.hold + step; }) && own(a, q.k++, 35) < 0.8) q.side = -q.side;
+  if (M.mine.some((b) => { if (b === a || !b.mi || !b.mi.siege) return false; const o = wrap(Math.atan2(b.y - B.y, b.x - B.x) - th) * q.side; return o > 0 && o * dist(a, B.x, B.y) < Z.hold + step; }) && own(a, q.k++, 35) < 0.8) q.side = -q.side; else if (sim.lures !== null) { const c = smelt(sim), o = c ? wrap(Math.atan2(c.y - B.y, c.x - B.x) - th) : 0; if (Math.abs(o) > 0.3 && own(a, q.k++, 39) < MIND.meat.round) q.side = Math.sign(o); }          // (by the side its nose says)
   for (let j = 0; j < 8; j++) { const r = Math.max(14, dist(a, B.x, B.y)), t = th + q.side * step * (1 + j * 0.5) / r, over = q.bold ? h.gap + (big ? 0 : 3.5 * own(a, q.k, 36)) : 14 + 3 * own(a, q.k, 36), at = placeAt(sim, a, t, over); if (at) { q.leg = step * 1.7; q.legX = a.x; q.legY = a.y; q.quick = own(a, q.k++, 37) < 0.35; go(q, at[0], at[1], h.slow); phase(sim, a, 'circle'); q.at = sim.tick; return; } if (j === 3) q.side = -q.side; }
   q.v = 0; look(q, B.x, B.y); phase(sim, a, 'look', from(Z.look, a, 25));
 }
 // (the piece it is at: its middle; null once it is down)
 const piece = (sim, q) => { const F = sim.world.fence, p = F && F.pieces.get(q.piece); return p && !p.gap ? { id: p.id, x: (p.ax + p.bx) / 2, y: (p.ay + p.by) / 2, w: p.w, p } : null; };
+// (a piece's own name: an open gate's posts and leaves are told as f1.4a, f1.4b, f1.4l, f1.4m)
+const whole = (id) => id.replace(/[ablm]$/, '');
 function tryAt(sim, a, q, h) {
-  const F = sim.world.fence, B = sim.minds.base, L = []; for (const p of F.pieces.values()) { if (!stretch(p)) continue; const l = Math.hypot(p.bx - p.ax, p.by - p.ay); if (l < 0.8) continue; const x = (p.ax + p.bx) / 2, y = (p.ay + p.by) / 2, d = dist(a, x, y); if (d < 14 + a.len / 2 && Math.hypot(x - B.x, y - B.y) < 80) L.push([d, p, x, y, l]); }
+  const F = sim.world.fence, B = sim.minds.base, S = smelt(sim), near = (x, y) => (S ? MIND.meat.pull * Math.max(0, 1 - Math.hypot(x - S.x, y - S.y) / 20) : 0), L = []; for (const p of F.pieces.values()) { if (!stretch(p)) continue; const l = Math.hypot(p.bx - p.ax, p.by - p.ay); if (l < 0.8) continue; const x = (p.ax + p.bx) / 2, y = (p.ay + p.by) / 2, d = dist(a, x, y); if (d < 14 + a.len / 2 && Math.hypot(x - B.x, y - B.y) < 80) L.push([d - MIND.siege.weak * (sim.minds.worn.get(whole(p.id)) || 0) - near(x, y), p, x, y, l]); }
   L.sort((m, n) => m[0] - n[0]); for (const [, p, x, y, l] of L.slice(0, 5)) { let nx = -(p.by - p.ay) / l, ny = (p.bx - p.ax) / l; if (nx * (a.x - x) + ny * (a.y - y) < 0) { nx = -nx; ny = -ny; } const r = p.w + a.bodyS + a.bodyR + 0.14, sx = x + nx * r, sy = y + ny * r; if (!sim.world.canWalk(sx, sy, a) || !canGet(sim, a, sx, sy) || minded(sim, a, sx, sy) || F.crosses(a.x, a.y, sx, sy)) continue; q.piece = p.id; q.px = x; q.py = y; q.nx = nx; q.ny = ny; q.tries = 0; q.pause = false; sim.minds.testAt = sim.tick; go(q, sx, sy, a.m > 1000 ? h.sneak : h.slow); phase(sim, a, 'at', 16); say(sim, a, 'tries', { piece: p.id, x, y }); return true; }
   return false;
 }
 function stepOff(sim, a, q, h, far) { sim.minds.testAt = sim.tick; const x = a.x + q.nx * far + q.ny * q.side * 2, y = a.y + q.ny * far - q.nx * q.side * 2; q.piece = null; if (sim.world.canWalk(x, y, a)) go(q, x, y, h.slow); else go(q, a.x, a.y, 0); phase(sim, a, 'off', 7); }
+
+// ---- FOOD THAT SMELLS: A RACK OF MEAT, A BAIT ---- (behaviour.js weighs it as it does a body: how far off it is smelt, whether it is worth the walk and the danger, never through a closed fence. Here: the last steps of the way,
+// right up to it, and the eating; and what one of a pack at the lab makes of it: it goes for food it can get at before all else, tries the wall nearest to food it cannot, and when it has eaten it goes home)
+const pieces = (c) => (c.meat < Math.min(1, c.piece * 0.5) ? 0 : Math.ceil(c.meat / c.piece - 1e-6));
+function smells(sim, m) { const L = sim.lures || (sim.lures = []); let c = L.find((q) => q.id === m.id); if (!c) L.push(c = { lure: true, id: m.id, x: 0, y: 0, r: 0.4, piece: 1, bank: 2, meat: 0, kg0: 0, lin: -1, k: 0, born: sim.tick, sick: false, len: 1, by: -1, open: true, n: 0, eater: null }); for (const k of ['x', 'y', 'r', 'piece']) if (m[k] !== undefined) c[k] = m[k]; if (m.s !== undefined) { c.meat = c.kg0 = m.s; c.n = pieces(c); } }
+// (of a pack at the lab: what there is to smell there, the most of it)
+const smelt = (sim) => { const B = sim.minds.base; let b = null; if (sim.lures !== null && B) for (const c of sim.lures) if (c.n > 0 && Math.hypot(c.x - B.x, c.y - B.y) < 80 && (!b || c.meat > b.meat)) b = c; return b; };
+// (where it stands to eat: as near as it can come, on the side it comes from; null: no way there, no room, or a light over it)
+function byMeat(sim, a, c) {
+  if (minded(sim, a, c.x, c.y)) return null; const F = sim.world.fence, th0 = Math.atan2(a.y - c.y, a.x - c.x); for (let i = 0; i < 6; i++) for (let k = 0; k < 13; k++) { const th = th0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.25, r = c.r + a.bodyS + a.bodyR + 0.12 + i * 0.3, x = c.x + Math.cos(th) * r, y = c.y + Math.sin(th) * r; if (free(sim, a, x, y) && !(F !== null && F.hits(x, y, th + Math.PI, a.bodyS, a.bodyR) > 0) && canGet(sim, a, x, y) && !minded(sim, a, x, y)) return [x, y]; } return null;
+}
+const slowOf = (a) => (HUNT[a.k] ? HUNT[a.k].slow : a.walk);
+// (a wild one that its own thinking has brought near it)
+function toMeat(sim, a) {
+  const c = a.food; if (c === null || c.lure !== true || c.n < 1 || (a.state !== TO_FOOD && a.state !== FEED) || dist(a, c.x, c.y) > MIND.meat.near + a.len) return false;
+  const at = byMeat(sim, a, c); if (!at) { a.shunC = c; a.shunCT = sim.tick + TPD / 4; a.food = null; a.state = IDLE; a.thinkAt = sim.tick; return false; } const q = begin(sim, a, 'fetch', MIND.meat.secs); q.meat = c; q.ate = 0; go(q, at[0], at[1], slowOf(a)); say(sim, a, 'smells', { smell: c.id }); return true;
+}
+function fetches(sim, a, q) { let b = null, at = null; for (const c of sim.lures) if (c.n > 0 && dist(a, c.x, c.y) < 90 && (!b || dist(a, c.x, c.y) < dist(a, b.x, b.y))) { const p = byMeat(sim, a, c); if (p) { b = c; at = p; } } if (!b) return false; q.meat = b; q.ate ||= 0; q.piece = null; go(q, at[0], at[1], slowOf(a)); phase(sim, a, 'fetch', MIND.meat.secs); say(sim, a, 'smells', { smell: b.id }); return true; }
+function feeding(sim, a, q, h) {
+  const M = sim.minds, c = q.meat, tick = sim.tick, due = q.until && tick >= q.until, near = c.r + a.bodyS + a.bodyR + 1.6, over = (shun) => { q.meat = null; if (shun) { a.shunC = c; a.shunCT = tick + TPD / 4; } if (q.siege) { if (q.ate >= MIND.meat.fill * a.m) homeward(sim, a); } else done(sim, a, shun ? 5 : 20); };
+  if (c.n < 1) return over(false); if (!q.siege) { const b = nearest(M, a.x, a.y); if (h && b && !safe(M, b.p) && b.d < roomOf(M, h) * 0.8 + a.len / 2) { q.meat = null; done(sim, a); return; } }          // (somebody comes: what it makes of him goes by the rules above)
+  if (q.ph === 'fetch') { const by = dist(a, c.x, c.y) < near; if (dist(a, q.sx, q.sy) > 0.4 && !(by && stuck(sim, a))) { if (due || stuck(sim, a)) over(true); return; } q.v = 0; look(q, c.x, c.y); if (Math.abs(wrap(Math.atan2(c.y - a.y, c.x - a.x) - a.h)) < 0.35 || due) { phase(sim, a, 'eat', MIND.meat.most); say(sim, a, 'feeds', { smell: c.id }); } return; }
+  // (one of a pack was called away from its own night: it eats its fill of this, and its own hunger is as it was)
+  const was = c.meat; q.v = 0; c.eater = a; if (q.siege) c.meat = Math.max(0, c.meat - MIND.meat.bite * TICK * Math.min(1, a.m / 50)); else mouthful(sim, a, c, TICK); q.ate += was - c.meat; if (due || c.meat >= was || (q.siege ? q.ate >= MIND.meat.fill * a.m : a.energy >= a.eMax * 0.985)) over(false);
+}
 
 // ---- SHUT IN: A WILD ONE THAT IS INSIDE WHEN THE RING CLOSES ---- (plant eaters and hunters alike, none that is tame or being fed. It wants out, and nothing of anybody: it goes along the wall, stops, looks out, goes on, calls,
 // keeps away from people, goes hungry no further than it was; and by the first gate that is open, wide enough for it, or a piece that is down, it walks out on its own feet, a good way past the ring, and is let be. It is never put
@@ -404,4 +437,4 @@ hookMinds({ mind: mindPeople, act: actPeople, near: someNear });
 
 // ---- what is told back ----
 const R2 = (x) => Math.round(x * 100) / 100;
-export function mindsNow(sim) { const M = sim.minds, w = sim.world.width / 2; return { mine: M.mine.filter((a) => a.alive && a.mi).map((a) => { const q = a.mi, pen = q.ph === 'leave' && !!q.pen; /* (on its way home, but walled in: shut in like any other) */ return { id: a.id, k: a.k, ph: pen ? 'shut' : q.ph, at: q.at, until: q.until, who: q.who, siege: q.siege && !pen, moves: q.v > 0, lx: R2(q.lx - w), lz: R2(q.ly - w), health: R2(a.health) }; }), log: M.log.slice(-24).map((e) => (e.x === undefined ? e : { ...e, x: R2(e.x - w), z: R2(e.y - w) })) }; }
+export function mindsNow(sim) { const M = sim.minds, w = sim.world.width / 2; return { mine: M.mine.filter((a) => a.alive && a.mi).map((a) => { const q = a.mi, pen = q.ph === 'leave' && !!q.pen; /* (on its way home, but walled in: shut in like any other) */ return { id: a.id, k: a.k, ph: pen ? 'shut' : q.ph, at: q.at, until: q.until, who: q.who, siege: q.siege && !pen, moves: q.v > 0, lx: R2(q.lx - w), lz: R2(q.ly - w), health: R2(a.health), smell: q.meat ? q.meat.id : undefined }; }), log: M.log.slice(-24).map((e) => (e.x === undefined ? e : { ...e, x: R2(e.x - w), z: R2(e.y - w) })) }; }

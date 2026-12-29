@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { makeShade } from './light.js?v=4';
 import { BED } from '../../labs/wormhole/emergency.js?v=5';
-import { DANGER } from './rules_danger.js?v=8';
+import { DANGER } from './rules_danger.js?v=9';
 
 const load = async (name) => { const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder); return (await L.loadAsync(new URL(`../assets/danger/${name}.glb`, import.meta.url).href)).scene; };
 // ITS LAMP, a small one on the wall over the pillow with a battery of its own: on from dusk to dawn, so that the cot is found in the dark room (on the first night nobody saw that there was one). Its light is worked out in the lab's own

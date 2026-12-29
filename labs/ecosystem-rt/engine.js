@@ -3,25 +3,25 @@
 // background worker (worker.js), so drawing never waits on it; the page can also run it itself (?worker=0).
 //   the page sends: start {settings}, speed {v, to}, pause {on}, set {path, value}, ...
 //   it answers:     world, frame, land, hist
-import { makeSim } from './sim.js?v=49';
-import { CELL } from './world.js?v=37';
-import { setPath } from './settings.js?v=38';
-import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=37';
-import { SPECIES, genesOf } from './species.js?v=38';
-import { addHerds, fitGenes, failOf, STALK, CHASE, formShares, formAdult, runK } from './animals.js?v=40';
-import { topSpeed } from './costs.js?v=37';
-import { die, REMOVED, HOLD_AT, wake, heldBody } from './behaviour.js?v=42';
+import { makeSim } from './sim.js?v=50';
+import { CELL } from './world.js?v=38';
+import { setPath } from './settings.js?v=39';
+import { TPD, TPY, LOW, SHRUB, HIGH, LAYER_CAP, LAND, DAY_SECS, TICK, DPY } from './world.js?v=38';
+import { SPECIES, genesOf } from './species.js?v=39';
+import { addHerds, fitGenes, failOf, STALK, CHASE, formShares, formAdult, runK } from './animals.js?v=41';
+import { topSpeed } from './costs.js?v=38';
+import { die, REMOVED, HOLD_AT, wake, heldBody } from './behaviour.js?v=43';
 // (round twenty-four: the leading female of a's pack, if it has one: her id)
 const packLeadId = (a) => { const gd = a.ground !== null ? a.ground : a.grp; const L = gd !== null ? gd.lead : null; return L !== undefined && L !== null && L.alive && L.grp === gd ? L.id : 0; };
 import { G } from './traits.js?v=34';
-import { sicken } from './health.js?v=42';
-import { groupsNow } from './herds.js?v=37';
+import { sicken } from './health.js?v=43';
+import { groupsNow } from './herds.js?v=38';
 import { loadLand } from './island.js?v=34';
 import { changeFence } from './fence.js?v=1';
-import { tellFolk, folkNow } from './tame.js?v=7';
-import { tellMind, mindsNow } from './people.js?v=8';
-import { tellFish } from './fishing.js?v=1';
-import { seaDie, seaCard, findAny, addFamily } from './sea.js?v=42';
+import { tellFolk, folkNow } from './tame.js?v=8';
+import { tellMind, mindsNow } from './people.js?v=9';
+import { tellFish } from './fishing.js?v=2';
+import { seaDie, seaCard, findAny, addFamily } from './sea.js?v=43';
 // (round fourteen: the species inside its kind an animal is, by name, for a kind that has several; '' for a kind of one)
 const formOf = (a) => { const F = SPECIES[a.k].forms; return F && F.length > 1 ? (F[a.form | 0] || F[0])[0] : ''; };
 

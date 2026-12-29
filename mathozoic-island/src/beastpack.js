@@ -1,15 +1,16 @@
 // WHAT ONE OF YOURS CARRIES: its pack opened beside yours on the crates' own board (crates.js S.crate, the Hologram UI Lab's): press a thing and it goes over, drag it and some of it does, "Put
-// all" gives it the raw things. As much as its weight says (rules_tame.js loadOf); it is kept with the animal (its note: `load` [[id, n], ...]) and saved with it, and it is to be seen on its
+// all" gives it the raw things. As much as its kind can (rules_tame.js BEASTS, holdsOf); it is kept with the animal (its note: `load` [[id, n], ...]) and saved with it, and it is to be seen on its
 // back: two packs, one each side, that fill out as it is loaded, or bundles of logs.
 //   const C = makeBeastPack(G, S)     S: tame.js's own handle       C.show(id), C.shut(), C.open       C.of(id) its store: { slots, limit } (logic.js)       C.can(id) pounds       C.step(dt)
 import * as THREE from 'three';
 import { store, add, weight } from '../../labs/holo-ui/logic.js?v=9';
-import { listOf } from './batch.js?v=7';
-import { ITEMS } from './goods.js?v=8';
-import { LOAD, loadOf } from './rules_tame.js?v=8';
+import { listOf } from './batch.js?v=8';
+import { ITEMS } from './goods.js?v=9';
+import { LOAD, holdsOf } from './rules_tame.js?v=9';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => t * t * (3 - 2 * t);
-export function packOf(list, lb) { const s = store(lb, LOAD.slots); for (const [id, n] of list || []) if (ITEMS[id]) add(s, id, n); return s; }
+// (all that it was given is in it, whatever it can carry now: an older game let some kinds carry more; it takes no more till it is under its limit again)
+export function packOf(list, lb) { const s = store(Infinity, LOAD.slots); for (const [id, n] of list || []) if (ITEMS[id]) add(s, id, n); s.limit = lb; return s; }
 
 // how far from its body's nearest point (flank) its pack stays open: wherever its sign shows, at its head too. a: { half, wide }, its body's half length and width; [dx, dz]: you from its middle, ahead and to its side
 export const packReach = (wide) => wide / 2 + LOAD.near;
@@ -17,10 +18,10 @@ export const flank = (a, ahead, side) => [clamp(ahead, -a.half, a.half), clamp(s
 
 export function makeBeastPack(G, S) {
   const { isle, carry, input, me } = G, T = isle.tame, packs = new Map(), C = () => G.of.stations?.crate || null;
-  const can = (id) => loadOf(T.of(id)?.kg || 0), name = (id) => { const m = T.of(id); return m ? (m.called || m.name) : ''; };
+  const can = (id) => holdsOf(T.of(id)), name = (id) => { const m = T.of(id); return m ? (m.called || m.name) : ''; };
   // (its side nearest to you, where its pack hangs: the hologram rises there)
   function side(id, out) { const m = T.of(id); if (!m || m.x == null) return out.copy(me.pos); const a = isle.near(m.x, m.z, 1).animals.find((q) => q.id === id), dx = me.pos.x - m.x, dz = me.pos.z - m.z; if (!a) return out.set(m.x, me.pos.y, m.z); const s = Math.sin(a.heading), c = Math.cos(a.heading), [along, across] = flank(a, dx * s + dz * c, dx * c - dz * s); return out.set(m.x + s * along + c * across, isle.heightAt(m.x, m.z), m.z + c * along - s * across); }
-  function of(id) { let p = packs.get(id); if (p) return p; const at = new THREE.Vector3(), box = packOf(T.note(id).load, can(id) || LOAD.least); packs.set(id, p = { guest: true, box, get reach() { return reachOf(id); }, flash: 0, name: () => name(id), changed() { const L = listOf(box); T.note(id, { load: L.length ? L : null }); }, b: { id: 'beast' + id, built: true, data: {}, get x() { return side(id, at).x; }, get z() { return at.z; }, to(x, y, z, out = new THREE.Vector3()) { side(id, out).y += y; const dx = out.x - me.pos.x, dz = out.z - me.pos.z, d = Math.hypot(dx, dz); if (d > LOAD.off) { out.x = me.pos.x + dx / d * LOAD.off; out.z = me.pos.z + dz / d * LOAD.off; } return out; } } }); return p; }
+  function of(id) { let p = packs.get(id); if (p) { p.box.limit = can(id) || p.box.limit; /* (it grows, and holds more) */ return p; } const at = new THREE.Vector3(), box = packOf(T.note(id).load, can(id) || LOAD.least); packs.set(id, p = { guest: true, box, get reach() { return reachOf(id); }, flash: 0, name: () => name(id), changed() { const L = listOf(box); T.note(id, { load: L.length ? L : null }); }, b: { id: 'beast' + id, built: true, data: {}, get x() { return side(id, at).x; }, get z() { return at.z; }, to(x, y, z, out = new THREE.Vector3()) { side(id, out).y += y; const dx = out.x - me.pos.x, dz = out.z - me.pos.z, d = Math.hypot(dx, dz); if (d > LOAD.off) { out.x = me.pos.x + dx / d * LOAD.off; out.z = me.pos.z + dz / d * LOAD.off; } return out; } } }); return p; }
   const reachOf = (id) => { const m = T.of(id), a = m && m.x != null && isle.near(m.x, m.z, 1).animals.find((q) => q.id === id); return packReach(a ? a.wide : 0); };
   const nearIt = (id) => { const m = T.of(id); if (!m || m.x == null) return false; const b = of(id).b; return Math.hypot(b.x - me.pos.x, b.z - me.pos.z) < reachOf(id) - 0.2; };          // (from farther off the board would shut again at once)
   const open = () => { const c = C(); return !!c && c.up && !!c.at?.guest; };

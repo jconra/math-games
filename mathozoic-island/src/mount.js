@@ -9,10 +9,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=9';
 import { Body, MeshoptDecoder } from '../../labs/dino/bodies.js?v=21';
 import { things, inside } from '../../labs/dino/walk.js?v=6';
-import { STAND } from '../../pi-nebula/src/player.js';
-import { SEATS, PACKS, RIDE, TAME } from './rules_tame.js?v=8';
+import { STAND, MOVE } from '../../pi-nebula/src/player.js';
+import { SEATS, PACKS, RIDE, TAME, runsOf } from './rules_tame.js?v=9';
 import { makeTread } from './tread.js?v=1';
-import { SPRINT } from './people.js?v=18';
 import { planUp, poseUp, ladderOf, landings } from './getup.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (t) => t * t * (3 - 2 * t), NONE = { x: 0, y: 0, mag: 0 };
@@ -27,17 +26,18 @@ export const SADDLES = {
   saddle: { file: 'Saddle', front: -1, seat: [-0.03, 0.385], hold: [-0.4, 0.61, 0.1], wide: 0.56, sinks: 0.27, size: [0.95, 1.35] },
   bigsaddle: { file: 'LongNeckSaddle', front: 1, seat: [0.13, 0.575], deck: 0.505, wide: 0.54, sinks: 0.44, girth: 0.864, arch: 0.147, size: [3.2, 8] },
 };
-// ONE STEP OF IT: at { x, z, h, v }, the way it is pushed (a heading, or null) and how hard (0..1), what it is { walk, top, turn, kg, half, r }, and what is round it. Plain arithmetic
+// ONE STEP OF IT: at { x, z, h, v }, the way it is pushed (a heading, or null) and how hard (0..1), what it is { walk, run, turn, kg, half, r } (walk, run: metres a second), and what is round it. Plain arithmetic
 // (tests/mount.test.mjs). can(x, z): could it stand there; shapes: what stands in its way, as walk.js has them.
-// how fast it runs under you at the least: legs, the metres a second its run clip was made for at its size
-export const leastRun = (legs, sprint) => Math.min(sprint * RIDE.over, legs > 0 ? legs * RIDE.legs : Infinity);
-export function steps(at, dt, { to = null, push = 0, run = false }, A, { can, slope = () => 0, shapes = [] }) {
-  const slow = Math.cbrt(Math.max(1, A.kg / 1000)), want = to == null ? 0 : (run ? Math.max(A.walk, A.top * RIDE.run, A.least || 0) : A.walk) * push, turn = A.turn * RIDE.turn;
+// what a slope of so many degrees leaves of its speed: the heavier it is the less (RIDE.hill)
+export const upHill = (deg, kg) => { const H = RIDE.hill, k = clamp(Math.cbrt(Math.max(1, kg) / 1000 / H.tonnes), H.light, 1); return Math.max(0.3, 1 - Math.max(0, deg - H.from) / H.over * k); };
+export function steps(at, dt, { to = null, push = 0, run = false }, A, { can, slope = () => 0, shapes = [], wet = () => 0 }) {
+  const slow = Math.cbrt(Math.max(1, A.kg / 1000)), want = to == null ? 0 : (run ? A.run : A.walk) * push, turn = A.turn * RIDE.turn;
   // (it finds its own way round a trunk or a rock before it, as it does when it is wild: the nearest way to yours that is free as far as it looks, on the side it has begun on)
   if (to == null) { at.off = 0; at.soon = 0; } else if ((at.soon = (at.soon || 0) - dt) <= 0) { at.soon = 0.12; const far = A.half + A.r + RIDE.looks[0] + at.v * RIDE.looks[1], n = Math.ceil(far / (A.r * 0.8)), s = at.off < 0 ? -1 : 1, free = (h) => { const sx = Math.sin(h), cz = Math.cos(h); for (let i = 1; i <= n; i++) { const l = far * i / n, x = at.x + sx * l, z = at.z + cz * l; for (const q of shapes) if (inside(q, x, z, A.r + 0.08)[0] > 0 && !(l < A.half + A.r && inside(q, at.x, at.z, A.r + A.half)[0] <= 0)) return false; } return true; }; let off = 0; if (!free(to)) { off = null; at.jam = at.v < 0.2 ? (at.jam || 0) + 1 : 0; for (let k = at.jam > 8 ? 4 : 1; k <= 9 && off == null; k++) for (const m of at.jam > 8 ? [-s, s] : [s, -s]) if (free(to + m * k * 0.3)) { off = m * k * 0.3; break; } } at.off = off ?? at.off ?? 0; }
   const d = to == null ? 0 : wrap(to + (at.off || 0) - at.h);
-  // (far round to go: it slows, and turns nearly on the spot; and up or down a slope it is slower, as it is by itself, but at a run no slower than that least: on foot a slope does not hold you back either)
-  const goal = Math.max(want * Math.max(0.35, 1 - slope(at.x, at.z) / 45), run && want ? (A.least || 0) * push : 0) * (Math.abs(d) > 1.2 ? 0.25 : 1); at.v += clamp(goal - at.v, -RIDE.stop / slow * dt, RIDE.gain / slow * dt); if (at.v < 0.02 && !want) at.v = 0;
+  // (far round to go: it slows, and turns nearly on the spot; and up or down a slope a run is slower, a heavy one's most, but never slower than its walk under you, which a slope does not hold back, as it does not yours)
+  // (in the river it wades or swims: wet(x, z), 0 on land, 1 with its belly in it, and then it goes no faster than A.wades)
+  const want1 = want - Math.max(0, want - (A.wades ?? Infinity)) * wet(at.x, at.z), goal = Math.max(want1 * upHill(slope(at.x, at.z), A.kg), Math.min(want1, A.walk * push)) * (Math.abs(d) > 1.2 ? 0.25 : 1); at.v += clamp(goal - at.v, -RIDE.stop / slow * dt, RIDE.gain / slow * dt); if (at.v < 0.02 && !want) at.v = 0;
   // (the turn eases in and out: a body this heavy does not jerk round)
   const spin = clamp(d * 2.5, -turn, turn) * (at.v > 0.1 || want > 0 ? 1 : 0); at.w = (at.w || 0) + clamp(spin - (at.w || 0), -turn * 3 * dt, turn * 3 * dt); const h = wrap(at.h + at.w * dt);
   // (its body as three rounds along it, from its shoulders to its hips: half leaves neck and tail out, which go between trees as they do when it is wild)
@@ -61,7 +61,7 @@ export function makeMount(G, S) {
   const cellAt = (x, z) => { const i = Math.floor((x + L.world / 2) / L.cell), j = Math.floor((z + L.world / 2) / L.cell); return i < 0 || j < 0 || i >= L.n || j >= L.n ? -1 : j * L.n + i; }, lab = G.lab;
   const canOf = (A) => (x, z) => { const f = cellAt(x, z); if (f < 0 || L.kind[f] === 0 || L.kind[f] === 6 || L.slope[f] > (A.kg > 1000 ? 35 : A.kg > 100 ? 38 : 42)) return false; return Math.hypot(x - lab.x, z - lab.z) > lab.r + 1 + A.r + A.half * 0.5; }, slopeAt = (x, z) => { const f = cellAt(x, z); return f < 0 ? 0 : L.slope[f]; };
   // (a trunk it bends aside and a rock it steps over are not in its way: physics.js trunkPass, rockPass, at the numbers the simulation runs with)
-  const round = (id, x, z, A) => { const n = isle.near(x, z, A.half + A.r + 6), k = Math.cbrt(A.kg / 1000); n.animals = n.animals.filter((a) => a.id !== id && a.long > 2); n.trunks = n.trunks.filter((t) => t.r > 0.05 * k); n.boulders = n.boulders.filter((b) => b.height > k); n.stumps = n.stumps.filter((s) => (s.height ?? 0.5) > 0.5 * k); n.fallen = n.fallen.filter((f) => f.r * 2 > k); n.pieces = []; return things(n); };
+  const round = (id, x, z, A) => { const n = isle.near(x, z, A.half + A.r + 6), k = Math.cbrt(A.kg / 1000); n.animals = n.animals.filter((a) => a.id !== id && a.long > 2); n.trunks = n.trunks.filter((t) => t.r > 0.05 * k); n.boulders = n.boulders.filter((b) => b.height > k); n.stumps = n.stumps.filter((s) => (s.height ?? 0.5) > 0.5 * k); n.fallen = n.fallen.filter((f) => f.r * 2 > k); n.pieces = []; const B = G.of?.ropes?.bridge; return B?.solid ? things(n).concat(B.solid(x, z)) : things(n); };
 
   // ── the saddles ── fetched the first time one is asked for; where one goes on each model is worked out once from its skin, standing at rest
   const loads = {}, load = (item) => (loads[item] ||= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(`../models/${SADDLES[item].file}.glb`, import.meta.url).href).then(async (g) => { const o = g.scene; o.traverse((q) => { if (q.isMesh) { q.castShadow = true; q.frustumCulled = false; } }); await isle.hangs?.(o, new THREE.Mesh(BAR, ROPE), new THREE.Mesh(BAR, RUNG)); return o; }).catch((e) => { delete loads[item]; throw e; }));
@@ -112,7 +112,7 @@ export function makeMount(G, S) {
   // up into the saddle, from beside it
   function up(id) {
     if (R || !saddleOf(id) || why(id)) return false; wear(id, saddleOf(id)); const w = worn.get(id), m = T.of(id), a = isle.near(m.x, m.z, 1).animals.find((q) => q.id === id); if (!w || !w.body || !a) return false; if (gather.job) gather.letGo(); if (carry.hand) { R = null; carry.hold(null); }
-    const A = { walk: m.walk || 1.3, top: m.top || 5, turn: m.turn || 0.6, kg: m.kg || 1000, half: a.half, r: a.wide / 2, long: a.long }, fast = G.address?.get('ride') === 'wild' ? 0 : leastRun((isle.clipsOf?.(w.body.M.name).Run?.[1] || 0) * w.body.s, SPRINT);
+    const A = { walk: Math.max(m.walk || 0, MOVE.walk), run: runsOf(m, MOVE), wades: Math.max(m.walk || 0, MOVE.run), turn: m.turn || 0.6, kg: m.kg || 1000, half: a.half, r: a.wide / 2, long: a.long }, fast = A.run;          // (how fast it runs: by its kind, the one table in rules_tame.js; and never slower than you walk)
     R = { id, w, A, fast, at: { x: a.x, z: a.z, h: a.heading, v: 0, w: 0 }, can: canOf(A), t: 0, state: 'go', pose: poseOf(w), shapes: [], looked: 0, still: 0, k: 0 }; const L = beside(); if (!L) { R = null; carry.word('No room to get up here'); return false; } R.plan = L;
     S.last = id; ways.skip = id; zoom = 1; T.ride(id, () => R && { x: R.at.x, z: R.at.z, h: R.at.h, v: R.at.v }, (B) => settle(B)); T.order(id, 'follow', { who: 0 }); /* (from now on: a game shut in the saddle finds it beside you, not on its way back to where it was told to stay) */ G.saved(); return true;
   }
@@ -127,7 +127,7 @@ export function makeMount(G, S) {
   // down: it comes to a stand first
   function down() { if (!R || R.state === 'down') return false; if (R.state === 'go') { leave(); return true; } if (R.state === 'up') return false; if (R.at.v > 0.2) { R.stops = true; return true; } const L = beside(); if (!L) { R.stops = false; carry.word('No room to get down here'); return false; } R.stops = false; R.state = 'down'; R.t = 0; R.plan = L; const h = wrap(R.at.h - L.side * Math.PI / 2); R.to = { x: L.to[0], z: L.to[1], h }; R.at.v = 0; return true; }
   function leave() { R = null; ways.skip = 0; me.moves.bed = null; me.moves.hold = null; T.ride(0); }
-  function done() { const r = R; R = null; ways.skip = 0; me.moves.bed = null; me.moves.hold = null; me.moves.bow = 0; me.place(new THREE.Vector3(r.to.x, floor(r.to.x, r.to.z), r.to.z), r.to.h); T.ride(0); T.order(r.id, 'follow', { who: 0 }); G.saved(); }
+  function done() { const r = R; R = null; ways.skip = 0; me.moves.bed = null; me.moves.hold = null; me.moves.bow = 0; me.place(new THREE.Vector3(r.to.x, floor(r.to.x, r.to.z), r.to.z), r.to.h); T.ride(0); const by = Math.hypot(r.at.x - lab.x, r.at.z - lab.z) < T.rules.home.r + T.rules.home.sees; T.order(r.id, by ? 'home' : 'follow', by ? { x: lab.x, z: lab.z } : { who: 0 }); /* (got down from at the lab, it is at home there; anywhere else it waits for you) */ G.saved(); }
 
   // ── before you are walked ── (gather.js) where it goes, and where you sit on it: level, by its own going; settle() puts you on it as it is drawn
   const D = { hips: new THREE.Vector3(), feet: [new THREE.Vector3(), new THREE.Vector3()], pole: new THREE.Vector3(), ahead: new THREE.Vector3(), legs: 1, flat: 1 }, HOLD = { hands: [new THREE.Vector3(), new THREE.Vector3()], palms: [new THREE.Vector3(), new THREE.Vector3()], fingers: [new THREE.Vector3(), new THREE.Vector3()], share: [1, 1] }, F0 = new THREE.Matrix4(), F1 = new THREE.Matrix4(), M4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), p0 = new THREE.Vector3(), s0 = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
@@ -137,9 +137,9 @@ export function makeMount(G, S) {
   const farOf = () => (RIDE.back[0] + RIDE.back[1] * R.A.long) / 2.6;
   function before(dt, o, push) {
     if (!R) return null; const m = T.of(R.id), B = S.bodyOf(R.id) || (m && m.tame && (R.lost = (R.lost || 0) + dt) < 4 ? R.w.body : null); if (S.bodyOf(R.id)) R.lost = 0; if (!m || !m.tame || !B) { if (R.state === 'go') { leave(); return null; } if (R.state !== 'down') { R.to = { x: me.pos.x, z: me.pos.z, h: me.heading }; } done(); return null; } if (B !== R.w.body) { wear(R.id, saddleOf(R.id)); R.w = worn.get(R.id) || R.w; }
-    R.t += dt; R.fresh = true; R.A.least = m.hurt ? 0 : R.fast; const riding = R.state === 'on'; if (riding && m.hurt && !R.told) { R.told = true; carry.word((S.nameOf(R.id) || 'It') + ' is badly hurt'); down(); }
+    R.t += dt; R.fresh = true; R.A.run = m.hurt ? R.A.walk : R.fast; const riding = R.state === 'on'; if (riding && m.hurt && !R.told) { R.told = true; carry.word((S.nameOf(R.id) || 'It') + ' is badly hurt'); down(); }
     if ((R.looked -= dt) <= 0) { R.looked = 0.12; R.shapes = round(R.id, R.at.x, R.at.z, R.A); }
-    const mv = o.move, go = riding && !R.stops && mv.mag > 0.08 && !carry.open, f = o.yaw, to = go ? Math.atan2(Math.sin(f) * mv.y - Math.cos(f) * mv.x, Math.cos(f) * mv.y + Math.sin(f) * mv.x) : null; steps(R.at, dt, { to, push: go ? Math.min(1, mv.mag * 1.25) : 0, run: o.run }, R.A, { can: R.can, slope: slopeAt, shapes: R.shapes });
+    const mv = o.move, go = riding && !R.stops && mv.mag > 0.08 && !carry.open, f = o.yaw, to = go ? Math.atan2(Math.sin(f) * mv.y - Math.cos(f) * mv.x, Math.cos(f) * mv.y + Math.sin(f) * mv.x) : null; steps(R.at, dt, { to, push: go ? Math.min(1, mv.mag * 1.25) : 0, run: o.run }, R.A, { can: R.can, slope: slopeAt, shapes: R.shapes, wet: (x, z) => clamp(((isle.waterDepthAt(x, z) || 0) / R.A.long - RIDE.water[0]) / (RIDE.water[1] - RIDE.water[0])) });
     R.still = R.at.v < 0.15 && Math.abs(R.at.w || 0) < 0.05 ? R.still + dt : 0;
     if (R.state === 'go') return walkTo(dt, o); if (R.state !== 'on') return climb(dt, o); if (R.stops && R.at.v <= 0.2) { down(); if (R.state !== 'on') return climb(0, o); }
     seatAt(p0); const k = R.k = 1, P = R.pose, h = R.at.h, face = h, x = p0.x, z = p0.z;

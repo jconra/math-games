@@ -15,6 +15,7 @@
 import { hash2 } from './rng.js?v=34';
 import { makeObstacles, CLEAR_WALK, blocks, findFine, waysOf, leastTo, nearestTo, octileOf, piecesOf, alongPieces } from './physics.js?v=36';
 import { makeWade } from './wade.js?v=34';
+import { makeFord } from './ford.js?v=1';
 import { makeFence } from './fence.js?v=1';
 
 export const TICK = 0.5;                            // seconds in a tick: the seen clock's smallest step
@@ -189,6 +190,7 @@ export function makeWorld(seed, S, land = null, T = null) {
     // (how deep a river, a lake or the sea stands there, metres: whoever lies down to sleep does it on dry ground, hunters.js)
     depthAt: (x, y) => { if (!isl) return 0; const i = Math.floor(x / land.cell), j = Math.floor(y / land.cell), f = j * land.n + i; if (i < 0 || j < 0 || i >= land.n || j >= land.n) return 0; const k = land.kind[f]; return k === 0 ? land.sea - land.height[f] : k === 5 || k === 6 ? land.water[f] - land.height[f] : 0; },
     seaDepth: (x, y) => isl ? isl.seaDepth(x, y) : 0,
+    ford: () => isl ? isl.ford() : null,   // (Mathozoic Island: where one of yours too heavy to swim can wade a river, ford.js; null on the lab's own land)
     wade: () => isl ? isl.wade() : null,   // (round twenty-seven: the water a young fisher is safe in, wade.js; null on the lab's own land)
     slopeAt: (x, y) => isl ? isl.slopeAt(x, y) : 0,
     // (on the island: metres to WALK to fresh water from here (the land file's drink map), and the water it leads to; a way round)
@@ -459,8 +461,9 @@ function sampleIsland(L, TT, clearing = null, stones = null) {
       nc++; }
     return C; };
   const coarse = (m, s, e) => { const C = m.coarse || (m.coarse = F !== null ? piecesOf(fn, m, m.fence) : piecesOf(fn, m)); return alongPieces(C, s, e) ? C : null; };
+  const ready = (m) => { if (m.ways8 === undefined) { m.ways8 = waysOf(fn, m, true); m.ways4 = null; m.kept = new Map(); if (F !== null) F.ways(m.fence, m.ways8); } return m; };
   const wayOn = (m, si, sj, gi, gj, open) => {
-    if (m.ways8 === undefined) { m.ways8 = waysOf(fn, m, true); m.ways4 = null; m.kept = new Map(); if (F !== null) F.ways(m.fence, m.ways8); }
+    ready(m);
     const links = F !== null && m.fence.links.size ? m.fence.links : null;
     // (`routeCoarse`: over the coarse map first (physics.js piecesOf), and for a place it cannot get to, to the nearest it can; 0 is as before)
     const near = TT.routeCoarse > 0, by = near ? 1 : 0; if (m.keptBy !== by) { m.keptBy = by; m.kept.clear(); }
@@ -511,6 +514,7 @@ function sampleIsland(L, TT, clearing = null, stones = null) {
     let best = null, bd = 1e18; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const f = j * fn + i; if (!m[f] || m.comp[f] !== own || !(D[f] <= edge)) continue;
       const px = (i + 0.5) * fc, py = (j + 0.5) * fc, d = (px - cx) * (px - cx) + (py - cy) * (py - cy); if (d < bd) { bd = d; best = [px, py]; } }
     return best; };
+  let FD = null; const ford = () => FD || (FD = makeFord(L, { cells: (kg) => { const m = ready(maskFor(clsOfKg(kg))); m.links = F !== null && m.fence.links.size ? m.fence.links : null; return m; }, line: (x0, y0, x1, y1, kg) => clearLine(x0, y0, x1, y1, kg, true) }));
   let WD = null; const wade = () => WD || (WD = makeWade(L, maskFor));
-  return { clearing: clearing ? { x: clearing.x + half, y: clearing.z + half, r: clearing.r + CLEAR_WALK } : null, W, H, type, nod, soilQ, soil, forest, shade, slopeAt, canWalk, seaDepth, wade, drinkD, waterFrom, waterRoute, findPath, onMain, shoreOk, stretchAt, nearOpen, landAt, reachIn: (c20, x, y, kg) => reachIn(c20, x, y, kg, W), fishEdge, clearLine, obstacles: O, info, fenceOn, fenceChanged, mainAt, outside };
+  return { clearing: clearing ? { x: clearing.x + half, y: clearing.z + half, r: clearing.r + CLEAR_WALK } : null, W, H, type, nod, soilQ, soil, forest, shade, slopeAt, canWalk, seaDepth, wade, ford, drinkD, waterFrom, waterRoute, findPath, onMain, shoreOk, stretchAt, nearOpen, landAt, reachIn: (c20, x, y, kg) => reachIn(c20, x, y, kg, W), fishEdge, clearLine, obstacles: O, info, fenceOn, fenceChanged, mainAt, outside };
 }

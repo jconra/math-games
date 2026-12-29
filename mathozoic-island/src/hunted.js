@@ -1,7 +1,7 @@
 // A SMALL ANIMAL BROUGHT DOWN IS FOOD (danger.js; Adventure and Scary, never Friendly): one press beside it, and it goes up in the light into your pack. No blood, no cutting up; a big one is left to the
 // island, which eats it. What brought it down is others' (isle.hit).          const H = makeHunted(G, { M, may, tell })          H.on(e) 'falls', of isle.minds      the rest is gather.js's `more`      meatOf(kg) how much it gives
 import * as THREE from 'three';
-import { DANGER } from './rules_danger.js?v=8';
+import { DANGER } from './rules_danger.js?v=9';
 
 export const meatOf = (kg, R = DANGER.meat) => (kg > R.big ? 0 : Math.max(1, Math.min(R.most, Math.round(kg / R.kg))));
 export function makeHunted(G, { M, may, tell, had = null }) {
