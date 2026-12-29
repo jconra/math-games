@@ -41,6 +41,7 @@ export const LIST = [
   ['defence', () => import('./defence.js?v=14')],         // what keeps the night off: the campfire, floodlights, the alarm, wire on the walls, the lookout, the turret
   ['canoe', () => import('./canoe.js?v=9')],          // (over deep water, two of you: after the defence, whose lookout has a floor of its own as this has)
   ['armour', () => import('./armour.js?v=6')],          // the old skeletons, and the dinosaur armour made of their bones: worn
+  ['tunes', () => import('./tunes.js?v=1')],          // the music: a song now and then, and the hunters' own
   ['settings', () => import('./setpage.js?v=11')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
 ];
 
