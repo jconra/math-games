@@ -1,5 +1,7 @@
 // YOUR ANIMALS, IN THE GAME: every number of tame.js and what goes with it (tamepage.js, mount.js, pack.js), plain data. What the animal itself does about people is the simulation's
 // (labs/ecosystem-rt/tamerules.js). All of it is a STAND-IN till the game's maker says, but for what is marked as his.
+import { RULES } from './rules.js?v=12';
+
 export const TAME = {
   // how long it takes till one trusts you: by its size, a small one 3 handfuls, a Triceratops 8
   way: 'size',
@@ -38,15 +40,35 @@ export const PACKS = {
   Gallimimus: [0.58, 'pelvis'], Pachycephalosaurus: [0.48, 'pelvis'], Brachiosaurus: [0.48, 'pelvis'], Diplodocus: [0.48, 'pelvis'],
   'Tyrannosaurus-Smart': [0.53, 'pelvis'], Giganotosaurus: [0.53, 'pelvis'], Allosaurus: [0.53, 'pelvis'], Albertosaurus: [0.53, 'pelvis'], Carnotaurus: [0.53, 'pelvis'], Ceratosaurus: [0.53, 'pelvis'], Spinosaurus: [0.5, 'pelvis', 0.04], other: [0.5, 'pelvis'],
 };
+// HOW FAST EACH ONE RUNS, WITH YOU ON ITS BACK OR BEHIND YOU, AND WHAT IT CARRIES, grown: the one table of both. [so many times as fast as you run (player.js MOVE.run), so many times what you can carry (rules.js
+// carry.pounds)]; so neither number of yours stands here a second time. A young one: less, by how much of its grown weight it has (runsOf, holdsOf).
+// The Triceratops: DECIDED 2026-12-28 ("Maybe the 3 Horns is about the same speed, but it can haul 5x as much wood or ore than you could alone"). The others are STAND-INS in his order of things ("if you can tame a
+// faster dino it can run faster, but hold less"), from how heavy and how long in the leg each kind really was: the light runners fastest, with a load like yours; the duck-bills between; the armoured ones a
+// little slower than you; the long-necks slowest, and they hold most. A raptor or less is too light for a pack.
+export const BEASTS = {
+  Triceratops: [1, 5],
+  Ankylosaurus: [0.8, 5], Stegosaurus: [0.9, 4.5], Brachiosaurus: [0.7, 15], Diplodocus: [0.8, 10],
+  Edmontosaurus: [1.3, 4], Ouranosaurus: [1.2, 3], Parasaurolophus: [1.5, 3], Corythosaurus: [1.7, 3], Pachycephalosaurus: [1.7, 1], Gallimimus: [2.6, 1],
+  Tyrannosaurus: [1.6, 4], Giganotosaurus: [1.7, 3.5], Spinosaurus: [1.1, 4.5], Allosaurus: [2, 2], Albertosaurus: [2.1, 2], Carnotaurus: [2.4, 1.5], Ceratosaurus: [1.9, 1],
+  Deinonychus: [1.3, 0], Coelophysis: [1, 0], Oviraptor: [1.1, 0], Compsognathus: [0.6, 0], other: [1, 1],
+};
+export const beastOf = (name) => BEASTS[String(name || '').split(' ')[0]] || BEASTS.other;          // (a Tyrannosaurus rex is a Tyrannosaurus)
+// (m: what the island says of it, isle.tame.of(id). share: how much of its grown weight it has. A young one's legs are as much shorter as the cube root of that, and so it is slower by as much; but nobody gets up on
+// something to go slower than on foot at a walk)
+const shareOf = (m) => (!m ? 0 : m.grow >= 1 ? 1 /* (grown: its kg is told as 8000 at the most for the heaviest) */ : m.whole > 0 && m.kg > 0 ? Math.min(1, m.kg / m.whole) : m.grow ?? 1);
+export const runsOf = (m, you) => Math.max(you.walk, beastOf(m?.name)[0] * you.run * Math.cbrt(Math.max(0.001, shareOf(m))));          // metres a second; you: { walk, run }, your own (player.js MOVE)
+export const holdsOf = (m) => { const lb = Math.round(beastOf(m?.name)[1] * RULES.carry.pounds * shareOf(m) / LOAD.round) * LOAD.round; return lb < LOAD.least ? 0 : lb; };          // pounds
+export const milesAnHour = (v) => Math.round(v * 2.23694);
 export const RIDE = {
   // it carries you once it is this heavy (kg), and not badly hurt
   least: 250,
-  // how it goes: its own walk, and run flat out this share of its own top speed; how quickly it gets there and stops (m/s each second; bigger ones slower: divided by the cube root of its tonnes)
-  run: 0.85, gain: 3, stop: 5, turn: 1.5,
-  // but with Shift held never less than so many times your own sprint (people.js SPRINT), old or young: nobody gets up on something to go slower than on foot. The wild ones keep the simulation's own
-  // speed (a grown Triceratops about 4 m/s at most). legs: and no faster for that than so many times what its run clip was made for at its size, or its legs whirl (grown ones are all under it).
-  // A STAND-IN, until the game's maker has chosen; ?ride=wild: its own speed alone
-  over: 1.2, legs: 1.6,
+  // how quickly it comes up to its run, or its walk, and stops (m/s each second), and how it turns: bigger ones slower, divided by the cube root of its tonnes
+  gain: 3, stop: 5, turn: 1.5,
+  // up or down a slope it is slower, and the heavier the more: from so many degrees on; at so many degrees more it would stand still if it were as heavy as eight tonnes; the lightest are held back by so much of that; and none goes slower than
+  // your walk
+  hill: { from: 8, over: 40, tonnes: 8, light: 0.4 },
+  // STAND-IN: in water nothing runs: from knee deep on (so much of its length) it is slower, and with its belly in it (so much) no kind goes faster than you run on land
+  water: [0.05, 0.17],
   // how far before it it looks for a way round a trunk: metres, and so many more for each metre a second
   looks: [1.5, 1.3],
   // your eyes behind it: so many metres farther back for each metre of it, and over
@@ -61,9 +83,8 @@ export const RIDE = {
   // how you sit: how far forward (radians), so much more at a run; and how your body gives: for each metre its back lifts, at most so much, and the spring of your waist
   give: { sits: 0.1, runs: 0.12, lean: 1.6, most: 0.12, spring: 90, damp: 11 },
 };
-// WHAT IT CARRIES, pounds, by its weight: so much for each of its kg, put to a round number (a Triceratops 400 lb); the least it is worth asking, and the most
-export const LOAD = { looks: 'sides' /* or 'top': one big one across its back. ?load=top */, per: 0.075, round: 50, least: 50, most: 1500, slots: 12, near: 4.4 /* metres past half its width that its pack stays open: a little more than its sign shows from */, off: 2.4 /* the board rises no farther from you than this */ };
-export const loadOf = (kg) => { const lb = Math.min(LOAD.most, Math.round(kg * LOAD.per / LOAD.round) * LOAD.round); return lb < LOAD.least ? 0 : lb; };
+// ITS PACK (how much goes in: BEASTS, above), pounds: put to a round number, and the least it is worth asking
+export const LOAD = { looks: 'sides' /* or 'top': one big one across its back. ?load=top */, round: 50, least: 50, slots: 12, near: 4.4 /* metres past half its width that its pack stays open: a little more than its sign shows from */, off: 2.4 /* the board rises no farther from you than this */ };
 // A HUNTER WON OVER (hunter.js; what it does itself: labs/ecosystem-rt/hunterrules.js), metres and seconds. goods: what it eats, of what you carry; byHand: up to this weight (kg) it takes it from your hand; near: how near its
 // mouth the sign comes up; lay: at one asleep; nose: laid so far before its nose; stand: laid so far from the mouth of one awake, that does not know you and that nearly trusts you; arm: how far before you your hands lay it; back: steps
 // back from one asleep, from one awake; looks: it looks at you after its first meal; waits: how long you wait for it to come; look: how a piece lies in the world

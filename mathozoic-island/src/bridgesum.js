@@ -4,6 +4,9 @@
 //   place(S, s, t) -> [x, z]      own(S, x, z) -> [s, t]      metres along it from its first posts and to the side of its middle        lineAt(S, s) -> the height of its boards with nobody on it; before 0 and past `long` the steps up to it
 //   dipAt(S, s, at, much) -> how far it is pressed down at s by someone at `at`
 //   lowAt(S, top) -> [[from, to], ...] metres along it, from its first posts to its last, where its boards hang lower than `top`, a height in the world: whoever sits in a boat there does not pass (canoe.js)
+//   makeOver(S, { x, z, h, way, half, walk, turn }) -> W        an animal that goes over it behind you (crossing.js): way 1 from its first posts to its last, -1 the other way
+//      W.step(dt, { ahead, go, pace }) -> { x, z, h, v, s, t, up, over }     ahead: metres along it to the nearest body before it, from middle to middle, as far as it may come up to (Infinity: nobody); go: may it step on yet; pace: how fast it would like to go
+//                                         up: it is on its boards or its steps; over: it stands on the other bank, clear of its end       W.back()  it turns round where it stands, and goes the other way
 //   askBridge({ long, n, of, have }, { grade, rand, kind }) -> Q, as labs/holo-ui/ask.js shows one
 import { ROPES } from './rules_ropes.js?v=1';
 const R = ROPES.bridge, whole = Number.isInteger, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -14,6 +17,24 @@ export const own = (S, x, z) => { const ux = (S.b[0] - S.a[0]) / S.long, uz = (S
 export function lineAt(S, s) { const ya = S.a[1] + S.e, yb = S.b[1] + S.e; if (s < 0) return ya + (S.ga - ya) * clamp(-s / STEPS); if (s > S.long) return yb + (S.gb - yb) * clamp((s - S.long) / STEPS); const u = s / S.long; return ya + (yb - ya) * u - S.sag * 4 * u * (1 - u); }
 export function dipAt(S, s, at, much) { if (s <= 0 || s >= S.long || at <= 0 || at >= S.long) return 0; const u = s / S.long, a = at / S.long; return much * 4 * a * (1 - a) * (u < a ? u / a : (1 - u) / (1 - a)); }
 export function lowAt(S, top) { const out = [], n = Math.ceil(S.long / 0.25); let from = null; for (let i = 0; i <= n; i++) { const s = S.long * i / n, low = lineAt(S, s) - 0.05 < top; if (low && from === null) from = s; if (from !== null && (!low || i === n)) { out.push([from, low ? s : S.long * (i - 1) / n]); from = null; } } return out; }
+// ── an animal on its way over ── it goes the way it faces, never sideways: to the middle of the steps, straight on over the boards, and off them
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)); export const OVER = { before: 0.9, ahead: 1.1, room: 0.16, turns: 1.6, quick: 2.5 };          // (metres: how far before the steps it is in line with them, how far before it the point is it goes for, how far off their middle it may be; radians a second it turns at the least; how fast its pace changes)
+export function makeOver(S, { x, z, h, way = 1, half = 1, walk = 1.3, turn = 1 }) {
+  const W = { x, z, h, v: 0, s: 0, t: 0, up: false, over: false, lined: false }, off = STEPS + OVER.before;
+  const read = () => { [W.s, W.t] = own(S, W.x, W.z); W.u = way > 0 ? W.s : S.long - W.s; W.up = W.u > -STEPS && W.u < S.long + STEPS && Math.abs(W.t) < R.wide; W.over = W.u > S.long + STEPS + half + 0.5; }; read(); W.lined = W.up;
+  return { get at() { return W; }, get way() { return way; }, half, back() { way = -way; W.lined = W.up; read(); },
+    step(dt, { ahead = Infinity, go = true, pace = walk } = {}) {
+      if (!(dt > 0)) return W;
+      if (!W.lined && (Math.abs(W.t) < 0.3 && W.u < -STEPS && W.u > -off - 1.5 || Math.hypot(W.u + off, W.t) < 0.35)) W.lined = true;
+      // (where it goes: in line with the steps first; from there on a point before it on the middle of the boards)
+      const [tx, tz] = W.lined ? place(S, way > 0 ? W.u + OVER.ahead : S.long - W.u - OVER.ahead, 0) : place(S, way > 0 ? -off : S.long + off, 0), dh = wrap(Math.atan2(tx - W.x, tz - W.z) - W.h), most = Math.max(OVER.turns, turn * 1.5) * dt; W.h = wrap(W.h + clamp(dh, -most, most));
+      // (it stops at the foot of the steps till it may, and behind whoever is before it)
+      let want = pace * (Math.abs(dh) > 1 ? 0 : Math.abs(dh) > 0.5 ? 0.4 : 1); const room = go ? ahead : Math.min(ahead, -STEPS - 0.15 - half * 0.5 - W.u); want = clamp(Math.min(want, room * 1.6), 0, pace); W.v += clamp(want - W.v, -OVER.quick * 2 * dt, OVER.quick * dt); if (W.v < 0.04 && want < 0.04) W.v = 0;
+      W.x += Math.sin(W.h) * W.v * dt; W.z += Math.cos(W.h) * W.v * dt; read();
+      // (never off the side of the boards)
+      const u = W.u < 0 ? -W.u : Math.max(0, W.u - S.long), wide = OVER.room + 0.25 * clamp(u / STEPS); if (W.up && W.lined && Math.abs(W.t) > wide) { const t = Math.sign(W.t) * Math.max(wide, Math.abs(W.t) - 0.15 * W.v * dt); [W.x, W.z] = place(S, W.s, t); read(); } return W;
+    } };
+}
 export function spanOf(land, A, B) {
   const d = Math.hypot(B[0] - A[0], B[1] - A[1]); if (d < 0.6) return null; const long = Math.max(2, Math.ceil(d / R.each - 0.05) * R.each), n = long / R.each, ux = (B[0] - A[0]) / d, uz = (B[1] - A[1]) / d, C = [A[0] + ux * long, A[1] + uz * long], ga = land.ground(...A), gb = land.ground(...C);
   const S = { ok: false, say: '', a: [A[0], ga, A[1]], b: [C[0], gb, C[1]], long, n, e: 0.15, sag: Math.min(0.6, long * R.sags), of: costOf(long), ga: land.ground(A[0] - ux * STEPS, A[1] - uz * STEPS), gb: land.ground(C[0] + ux * STEPS, C[1] + uz * STEPS) }, no = (say) => { S.say = say; return S; };

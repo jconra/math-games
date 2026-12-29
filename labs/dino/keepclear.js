@@ -138,7 +138,9 @@ export const mouthGround = (L, ground = L.heightAt) => (x, z) => {
   const dry = h > L.sea ? h : L.sea; return s > 0.3 && k / s > dry ? dry + (k / s - dry) * smooth(0.3, 0.6, s) : dry;
 };
 
-export function makeStance({ L, ground = L.heightAt, bed }) {
+export function makeStance({ L, ground: ground0 = L.heightAt, bed: bed0 }) {
+  // (one that stands on something else than the ground, taming.js lead `floor`: a hanging bridge's boards. For as long as it is held, that is its ground)
+  let floor = null; const ground = (x, z) => (floor !== null ? floor(x, z) : null) ?? ground0(x, z), bed = (x, z, hip) => (floor !== null ? floor(x, z) : null) ?? bed0(x, z, hip), level = (x, z) => (floor !== null ? floor(x, z) : null) ?? L.heightAt(x, z);
   const models = new Map(), rigs = new WeakMap(), top = mouthGround(L, ground);
   const rigOf = (B) => { let R = rigs.get(B); if (R === undefined) { let F = models.get(B.M); if (F === undefined) models.set(B.M, F = measureModel(B.M)); rigs.set(B, R = F ? new Rig(B, F) : null); } return R; };
   // how much of it is lying down in the pose it is in, 0..1
@@ -168,7 +170,7 @@ export function makeStance({ L, ground = L.heightAt, bed }) {
     // (from the land's own height to the ground's as it is drawn; one afloat stays at the water's height, unless the ground drawn there is higher)
     // (and not in a hop: the ground far off is drawn coarser, and changes under a standing animal as the eye comes near. By more than its
     // legs are long, the eye has jumped there: at once)
-    const under0 = ground(a.x, a.z), wet = R.afloat = smooth(0.05, 0.3, (a.y - L.heightAt(a.x, a.z)) / hip), gap = (under0 + wet * Math.max(0, a.y - under0) - a.y) * down, off = Math.abs(gap - R.gap), hop = T === Infinity || off > hip ? Infinity : (SETTLE + a.v + 4 * off) * dt;
+    const under0 = ground(a.x, a.z), wet = R.afloat = smooth(0.05, 0.3, (a.y - level(a.x, a.z)) / hip), gap = (under0 + wet * Math.max(0, a.y - under0) - a.y) * down, off = Math.abs(gap - R.gap), hop = T === Infinity || off > hip ? Infinity : (SETTLE + a.v + 4 * off) * dt;
     R.gap += clamp(gap - R.gap, -hop, hop); B.o.position.set(a.x, a.y + M.lift + R.gap, a.z);
   }
 
@@ -255,7 +257,7 @@ export function makeStance({ L, ground = L.heightAt, bed }) {
     hold(B, a, yaw, p, now, look = null) {
       const R = rigOf(B); if (!R) return; R.a = a; R.yaw = yaw;
       // (a flyer: as it stands on the ground; in the air, not at all)
-      set(R, B, a, yaw, now, p ? lyingIn(B, p) : 0, a.fly && p ? 1 - smooth(0, 1, p.alt || 0) : 1, look);
+      floor = a.led?.floor || null; set(R, B, a, yaw, now, p ? lyingIn(B, p) : 0, a.fly && p ? 1 - smooth(0, 1, p.alt || 0) : 1, look); floor = null;
     },
     // (dead: it lies along the slope where it fell, as its Death clip lays it down)
     dead(B, now, t) { const R = rigs.get(B); if (!R || !R.a) return; const still = { id: R.a.id, x: R.a.x, y: R.a.y, z: R.a.z, v: 0 }; set(R, B, still, R.yaw, now, smooth(0.2, 0.9, t), 1); },

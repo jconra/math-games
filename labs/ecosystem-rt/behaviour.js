@@ -342,7 +342,7 @@ export function stepAnimals(sim) {
   sim.nextDue = nd;
 }
 // (Mathozoic Island, slice 5: AN ANIMAL SOMEONE FEEDS, tame.js: what it does about people, after its own thinking; a.tm is null for every animal nobody ever fed, and then none of it is asked)
-const OURS = secs(MEAT.shy); let folkMind = null, folkAct = null; export function hookFolk(h) { folkMind = h.mind; folkAct = h.act; }
+const OURS = secs(MEAT.shy); let folkMind = null, folkAct = null, folkRound = null; export function hookFolk(h) { folkMind = h.mind; folkAct = h.act; folkRound = h.round; }
 // (and ANIMALS THAT MIND PEOPLE, people.js: how a hunter, or a plant eater with young, takes someone; sim.minds is null till a page has said how scary the game is, and then none of it is asked)
 // (WHAT SMELLS OF MEAT AND IS NO BODY: a rack it dries on, a bait. A page tells of it (people.js `smell`); kept by itself, for it neither rots nor is drawn as a body. With none a run is the same run. Not for one that flies, nor for a tame one)
 const smelt = (sim, a) => (sim.lures === null || sim.lures.length === 0 || a.flies || (a.tm !== null && a.tm.tame) ? sim.carcasses : sim.carcasses.concat(sim.lures));
@@ -446,9 +446,9 @@ function live(sim, a, dt) {
   let burn = a.restSec;
   if (sim.heat < 0) burn -= a.coldK * sim.heat;
   if (a.v > 0.01) {
-    const e = a.v <= a.walk || a.soar ? 0 : Math.min(a.mi?.ph === 'lunge' ? 1 : Infinity, (a.v - a.walk) / (a.vtop - a.walk)); /* (a spring at a person is its dash, whatever its own legs: people.js walk) */ { const mv = a.moveK * a.v * (1 + T.sprintExtra * e * e) * (a.climb > 0 ? 1 + 3 * Math.sin(a.climb * Math.PI / 180) : 1); burn += mv; a.walkE += mv * dt; } a.odo += a.v * dt; if (a.trip !== null) a.tripD += a.v * dt;
+    const e = a.v <= a.walk || a.soar ? 0 : Math.min(a.mi?.ph === 'lunge' || (a.tm !== null && a.tm.run) ? 1 : Infinity, (a.v - a.walk) / (a.vtop - a.walk)); /* (a spring at a person is its dash, whatever its own legs: people.js walk; and so is a tame one's run beside you: tame.js) */ { const mv = a.moveK * a.v * (1 + T.sprintExtra * e * e) * (a.climb > 0 ? 1 + 3 * Math.sin(a.climb * Math.PI / 180) : 1); burn += mv; a.walkE += mv * dt; } a.odo += a.v * dt; if (a.trip !== null) a.tripD += a.v * dt;
     // running uses up breath (SEEN clock), faster in the heat for a body that holds heat in
-    if (e > EASY) { const x = (e - EASY) / (1 - EASY); a.wind -= x * x / (a.windSecs * a.windK) * (1 + hot * a.heat) * dt; if (a.wind < 0) a.wind = 0; }
+    if (e > EASY && !(a.tm !== null && a.tm.run && a.tm.on)) { const x = (e - EASY) / (1 - EASY); a.wind -= x * x / (a.windSecs * a.windK) * (1 + hot * a.heat) * dt; if (a.wind < 0) a.wind = 0; }
     else if (a.wind < 1) a.wind += 0.0125 * dt;
     a.water -= a.wSec * (1 + 0.6 * hot + 0.5 * e) * dt; a.tired += ((a.eats & B_MEAT) !== 0 ? sim.tireUp : sim.tireUpP) * (1 + 0.5 * e) * dt;
   } else {
@@ -2644,7 +2644,7 @@ function inFront(a, b) { let th = Math.atan2(b.y - a.y, b.x - a.x) - a.h; while 
 // metres; deep water, the sea, ground too steep for it and the map's edge turn it aside. The real-time lab: a long step is
 // walked in pieces of half a cell, so it never passes through what it could not walk; slopes slow it (world.js))
 export function steer(sim, a, want, pace, most, dt) {
-  const w = sim.world; HIT = false;
+  const w = sim.world; HIT = false; if (a.tm !== null && a.tm.tame) want = folkRound(sim, a, want, most, dt);          // (a tame one goes round people, tame.js)
   let dh = want - a.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
   const tr = a.turn * (a.state === FLEE ? 2.2 : pace > 1.5 ? 1 : 1.7) * dt;   // (an animal running for its life spins round faster than one running something down)
   const h0 = a.h; a.h += dh > tr ? tr : dh < -tr ? -tr : dh;
