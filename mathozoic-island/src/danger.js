@@ -9,7 +9,7 @@
 //   pass(hours)    so many hours go by at once (behind closed eyes: say so with K.sleep, or it is seen)
 import * as THREE from 'three';
 import { cotLast, DANGER, keepsAwake } from './rules_danger.js?v=8';
-import { nowOf } from './nights.js?v=8';
+import { nowOf, smellOf } from './nights.js?v=8';
 import { makeKnock } from './knock.js?v=8';
 import { makeCot, loadDanger } from './cot.js?v=9';
 import { makeLeft } from './leftpack.js?v=10';
@@ -50,13 +50,17 @@ export async function make(G) {
   // ---- what tonight brings ----
   const stormAt = (d) => { const W = G.of.weather; if (!W || !W.at) return null; let a = null, b = null; for (let h = 18; h < 30; h += 0.25) { const k = W.at(h < 24 ? d : d + 1, h % 24); if (k.q > 0.5 && k.s > C.nights.storm.from) { a ??= h; b = h; } } return a === null || b - a < 1 ? null : { from: a, to: b }; };
   let memo = {}; const storm = (d) => { const k = d + scare() + !!G.of.weather; if (!(k in memo)) memo = { ...(Object.keys(memo).length > 6 ? {} : memo), [k]: stormAt(d) }; return memo[k]; };
+  // (what smells of meat about the base: a rack of it (isle.smell), what lies in the trough. As it is at the hour the rules say, and that evening's from then on: what is taken down later was smelt already)
+  let smelt = had.smelt && typeof had.smelt === 'object' ? had.smelt : null; const pieces = () => runs().flatMap((r) => r.pieces.filter((p) => p.built)), offOf = (x, z) => pieces().reduce((d, p) => { const ex = p.b[0] - p.a[0], ez = p.b[2] - p.a[2], k = clamp(((x - p.a[0]) * ex + (z - p.a[2]) * ez) / (ex * ex + ez * ez || 1)); return Math.min(d, Math.hypot(p.a[0] + ex * k - x, p.a[2] + ez * k - z)); }, Infinity);
+  const smellNow = () => smellOf([...(isle.smells?.() || []), ...(isle.tame?.foods?.() || []).filter((f) => f.good !== 'berries' && f.berries > 0).map((f) => ({ x: f.x, z: f.z, s: f.berries * C.nights.smell.piece }))], { lab: L, off: offOf, inside: (x, z) => !!G.of.stations?.yard?.(x, z) }), smell = (d) => (smelt && smelt.day === d ? smelt.kg : d === day() ? smellNow() : 0);
+  const evening = (h) => { if (h >= C.nights.smell.at && !(smelt && smelt.day === day())) { smelt = { day: day(), kg: Math.round(smellNow() * 10) / 10 }; G.saved(); } };
   function tonight() {
-    const h = isle.hour ?? 12; let n = nowOf(seed, day(), h, scare(), { storm }); if (fixed && scare() !== 'friendly') { const at = n.h; n = { ...n, kind: fixed, n: n.n || 3, from: 20, to: 29, on: fixed !== 'quiet' && at >= 20 && at < 29, soon: fixed !== 'quiet' && at >= 19.5 && at < 29, over: at >= 29 }; }
+    const h = isle.hour ?? 12; let n = nowOf(seed, day(), h, scare(), { storm, smell }); if (fixed && scare() !== 'friendly') { const at = n.h; n = { ...n, kind: fixed, n: n.n || 3, from: 20, to: 29, on: fixed !== 'quiet' && at >= 20 && at < 29, soon: fixed !== 'quiet' && at >= 19.5 && at < 29, over: at >= 29 }; }
     return { ...n, id: big.id || 0, name: big.name || '' };
   }
   const fenced = () => runs().some((r) => r.closed ? r.pieces.filter((p) => p.built).length > r.pieces.length * 0.6 : r.pieces.some((p) => p.built));
   function nights() {
-    const n = tonight(), key = n.day + n.kind; if (n.soon && lastNight !== key) { lastNight = key; tell({ what: 'night', ...n }); }
+    evening(isle.hour ?? 12); const n = tonight(), key = n.day + n.kind; if (n.soon && lastNight !== key) { lastNight = key; tell({ what: 'night', ...n }); }
     if (n.soon && !called && n.kind !== 'quiet') {
       // (never the first night before there is a fence: then they only call and watch)
       if (n.kind === 'raptors') M.call({ kind: 'raptor', n: Math.min(n.n, PACK.value), bold: fenced() || n.day > 1 }); else { const other = big.id && dice(n.day) < C.nights.storm.other; M.call({ kind: 'tyrant', n: 1, bold: true, id: big.id && !other ? big.id : 0, not: other ? big.id : 0 }); }
@@ -145,7 +149,7 @@ export async function make(G) {
     get holds() { return K.busy; }, /* (something is after you, or at the fence: no small talk now, orders.js) */ get near() { return near; }, /* (what your partner looks round at: something at the wall. main.js) */ get heard() { return W.heard; }, seed, K, cot, left, hunted, get night() { return tonight(); }, here: () => isle.hunters(L.x, L.z, 90), safe, hurt, /* (metres the marker over your partner comes down with them) */ get sinks() { return C.mate.sinks * sat.k; }, kneel, help: helpUp, heal(n) { vital.health = Math.min(100, vital.health + n); dirty(); }, on(fn) { fns.push(fn); return () => fns.splice(fns.indexOf(fn), 1); }, pass, mate, get health() { return vital.health; }, get busy() { return K.busy; }, force(kind) { fixed = kind; called = null; }, sleep: () => lieDown(),
     step(dt) { t += dt; safeFor = Math.max(0, safeFor - dt); for (let i = blows.length; i--;) if (blow(blows[i], dt)) blows.splice(i, 1); if (mate.down && !K.busy && scare() === 'friendly') helpUp(); /* (the setting was changed, or the game opened, with them on the ground: nobody is hurt there) */ if (M.setting() !== scare()) M.setting(scare()); if ((look -= dt) <= 0) { look = 0.5; if (!K.busy) nights(); mend(); near = afterYou(isle.hunters(me.pos.x, me.pos.z, 70)); } K.edge(vital.health < C.low.under ? C.low.edge * (1 - 0.5 * vital.health / C.low.under) : 0); K.step(dt); kneel(dt); knelt = false; cries(dt); where(dt); cot.step(dt, bedtime()); left.step(dt); W.step(dt); R.step(dt); },
     above(dt) { t += dt; K.clear(dt); R.rest(); if ((look -= dt) <= 0) { look = 0.5; nights(); } },
-    plain: () => ({ seed, mate: Math.round(mate.health), mateDown: mate.down, big, left: left.plain(), fell, meat: hunted.plain() }),
+    plain: () => ({ seed, smelt, mate: Math.round(mate.health), mateDown: mate.down, big, left: left.plain(), fell, meat: hunted.plain() }),
   };
   return S;
 }

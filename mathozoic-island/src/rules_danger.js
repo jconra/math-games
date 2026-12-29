@@ -4,8 +4,13 @@
 export const DANGER = {
   // ---- what a night brings (nights.js) ----
   nights: {
-    // raptors: which share of the nights, never more than so many quiet ones in a row, how many come (the first time, and later), when they come and how many hours they stay (an hour of the island is 75 seconds)
-    raptors: { adventure: 0.5, scary: 0.55 }, quietMost: 2, n: { first: 2, then: [2, 4] }, from: [20.4, 21.6], long: [3.4, 4.8], dawn: 4.6,
+    // raptors: which share of the nights, each night by itself, with no pattern to it; how many come (the first time, and later), when they come and how many hours they stay (an hour of the island is 75 seconds)
+    // DECIDED 2026-12-28 ("as now: about every second night"; "I hope its kind of random")
+    raptors: { adventure: 0.5, scary: 0.55 },
+    // DECIDED 2026-12-28 ("Maybe it could be attracted to food"): that share so many times over with nothing that smells of meat about, and with so many kg of it or more, as it is at that hour; food counts within `far` metres of the lab, half as much where it lies
+    // behind a closed wall and farther than `by` metres from it; a piece of meat or fish in the trough or put down is so many kg. STAND-INS, the numbers of this line
+    smell: { none: 0.7, full: 1.5, kg: 15, at: 19, far: 60, by: 6, inside: 0.5, piece: 1.5 },
+    n: { first: 2, then: [2, 4] }, from: [20.4, 21.6], long: [3.4, 4.8], dawn: 4.6,
     // in a thunderstorm on Scary the big one comes, once the storm is over you; the next big one is another, so often
     storm: { from: 0.55, other: 0.5 },
     // from how far off a pack is called before its hour (hours), so that it comes out of the trees about then
