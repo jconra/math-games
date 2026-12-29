@@ -81,7 +81,9 @@ export function makeBridge(G, had = {}) {
     over(x, z) { for (const r of list) { if (!r.built || r.k < 1) continue; const [s, t] = own(r, x, z); if (s >= -STEPS && s <= r.long + STEPS && Math.abs(t) < HALF) return lineAt(r, s); } return null; },
   }; ways.deck = deck;
   // (its posts are walked round; and with you on its back an animal goes round the whole of it, through the water beside it)
-  ways.stands?.push((x, z) => list.flatMap((r) => (r.built && Math.hypot((r.a[0] + r.b[0]) / 2 - x, (r.a[2] + r.b[2]) / 2 - z) < r.long / 2 + 8 ? [0, r.long].flatMap((s) => [-1, 1].map((t) => { const [px, pz] = place(r, s, t * (HALF + 0.1)); return { id: r.id + s + t, x: px, z: pz, r: R.post[1], low: true }; })).concat(G.of.tame?.S?.mount?.on ? [{ id: r.id + 'all', x: (r.a[0] + r.b[0]) / 2, z: (r.a[2] + r.b[2]) / 2, r: HALF + 0.12, half: r.long / 2 + 0.3, heading: dirOf(r) }] : []) : [])));
+  ways.stands?.push((x, z) => list.flatMap((r) => (r.built && Math.hypot((r.a[0] + r.b[0]) / 2 - x, (r.a[2] + r.b[2]) / 2 - z) < r.long / 2 + 8 ? [0, r.long].flatMap((s) => [-1, 1].map((t) => { const [px, pz] = place(r, s, t * (HALF + 0.1)); return { id: r.id + s + t, x: px, z: pz, r: R.post[1], low: true }; })) : [])));
+  // (for the animal you ride: it goes neither over it nor through it, but round it, through the river: mount.js)
+  const solid = (x, z) => list.flatMap((r) => (r.built && Math.hypot((r.a[0] + r.b[0]) / 2 - x, (r.a[2] + r.b[2]) / 2 - z) < r.long / 2 + 12 ? [{ id: r.id + 'all', x: (r.a[0] + r.b[0]) / 2, z: (r.a[2] + r.b[2]) / 2, r: HALF + 0.12, half: r.long / 2 + 0.3, heading: dirOf(r) }] : []));
 
   // (where you step on and off: nothing is built there, whatever else may stand in the water under its middle. meets(q): a building's footprint is on one of its ends (stations.js); and for a fence (labs/dino/fencing.js `also`) the same as shapes)
   const ends = (r) => [[-STEPS - 0.5, 0.3], [r.long - 0.3, r.long + STEPS + 0.5]], meets = (q) => list.some((r) => ends(r).some(([a, b]) => { for (let s = a; s <= b + 1e-6; s += 0.15) if (apart(q, ...place(r, s)) < HALF + 0.15) return true; return false; }));
@@ -168,7 +170,7 @@ export function makeBridge(G, had = {}) {
   carry.map && (carry.map.adds = () => list.filter((r) => r.built).flatMap((r) => Array.from({ length: Math.ceil(r.long / 1.5) + 1 }, (_, i, L = Math.ceil(r.long / 1.5)) => { const [x, z] = place(r, r.long * i / L); return { x, z, kind: 10, on: 1 }; })));
 
   return {
-    list, over: over_, step, above(dt) { now += dt; tool = base?.tool; if (tool !== 'bridge' && tool !== 'unbridge' && (first || aim || hot)) leave(); for (const r of list) if (!r.built && r.mat && r !== hot) r.mat.opacity = 0.6; if (aim?.mat) aim.mat.opacity = 0.75; }, stands: (P) => !!mine(P.pos), meets, low, deck, hang, drop, get busy() { return !!J; },
+    list, over: over_, solid, step, above(dt) { now += dt; tool = base?.tool; if (tool !== 'bridge' && tool !== 'unbridge' && (first || aim || hot)) leave(); for (const r of list) if (!r.built && r.mat && r !== hot) r.mat.opacity = 0.6; if (aim?.mat) aim.mat.opacity = 0.75; }, stands: (P) => !!mine(P.pos), meets, low, deck, hang, drop, get busy() { return !!J; },
     aside() { if (!J) return false; end(); return true; }, lay(A, B) { const q = try_(A, B); return q ? (q.ok ? add(q) : q.say) : null; }, get aim() { return aim; }, at: (r, s, t = 0) => at3(r, s, t),
     plain: () => ({ list: list.map(({ id, a, b, long, n, e, sag, ga, gb, of, built, paid, seed }) => ({ id, a, b, long, n, e, sag, ga, gb, of, built, ...(paid ? { paid } : {}), seed })) }),
   };
