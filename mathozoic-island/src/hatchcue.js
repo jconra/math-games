@@ -4,14 +4,14 @@
 export const CUE = {
   // pushes from inside: when each is, and how hard. The egg turns a little with each of the first five, till its baby's face is toward the eye; the small ones after that each send some of the shell off
   rocks: [[0.4, 0.6], [1.9, 0.85], [3.4, 1], [4.7, 0.9], [5.8, 1.1], [7.9, 0.42], [9.3, 0.46], [10.8, 0.46], [12.0, 0.36]], turns: 5,
-  cheeps: [1.1, 4.1, 8.1, 11.0, 15.0, 20.3, 24.9],
+  cheeps: [1.1, 4.1, 8.1, 11.0, 15.0, 21.5, 26.1],
   // the crack runs on: from when, to how much of the shell
   cracks: [[2.1, 0.3], [3.6, 0.62], [4.9, 1]],
   born: 3.0, push: 5.9, hole: 7.0, burst: 8.2, open: 12.8,
-  // its head comes up; it looks at you till it is picked up (the clock stands); the eye goes to the side, and your arms reach for it; it is up; it is at your chest; down again; on the ground
-  head: 14.8, waits: 17.2, lift: 17.9, up: 19.0, arms: 20.9, down: 22.7, ground: 24.4,
+  // its head comes up; it looks at you till it is picked up (the clock stands); the eye goes to the side, and your arms reach for it; it is up; you turn with it; it is at your chest, still curled up, and there, seen from near, it uncurls; down again; on the ground
+  head: 14.8, waits: 17.2, lift: 17.9, up: 19.0, round: 20.1, arms: 20.9, uncurls: [21.0, 23.3], down: 23.9, ground: 25.6,
   // its legs, after that: [when, how far down it is: 1 lying, 0 standing]
-  legs: [[24.4, 0], [24.8, 0.2], [25.3, 0.04], [25.9, 0.3], [26.6, 0]], shake: 26.8, end: 28.7,
+  legs: [[25.6, 0], [26.0, 0.2], [26.5, 0.04], [27.1, 0.3], [27.8, 0]], shake: 28.0, end: 29.9,
 };
 // while it waits, seconds: it goes on looking so long, puts its head down for so long, and looks again; and longer than `most` it does not wait: you pick it up all the same (nobody has to find a key)
 export const WAITS = { looks: 5.5, rests: 2.6, most: 25 };

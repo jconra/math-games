@@ -6,12 +6,13 @@
 //     you: the way from it to you (at its front the hole is toward you; at its side, halfway); round a trunk where one is there
 //   places(P, { at: [x, y, z], ground, tall, eyes, size })     -> [{ eye, to }, ...four]
 //   roundYou(you, a, b, k)  -> [x, y, z]: from place a (behind you) to place b (before you), k of the way: past your side, not through you. you: { x, z, heading }
+//   inHands(P, { at, long, tall })  -> { eye, to }: near before your hands, as it uncurls in them (at: its middle; long: nose to tail)
 //   along(t, CUE)                                  -> [a, b, c], how far on from each to the next
 import { inside } from '../../labs/dino/walk.js?v=6';
 
 // how far to the side of straight ahead the eye goes for the last two, nearest to the best first; metres: the spot before you, the eye from there
 // (most: radians the first two are off the incubator's front at most; past: how far to your side the eye swings out as it comes from behind you, metres: half of that is what it keeps from you)
-export const VIEW = { turns: [0.95, 0.75, 1.15, 0.5, 0.25, 0, -0.3], spot: 0.5, wide: 1.0, close: 0.66, egg: 0.44, whole: 0.4, most: 1.1, past: 1.5 };
+export const VIEW = { turns: [0.95, 0.75, 1.15, 0.5, 0.25, 0, -0.3], spot: 0.5, wide: 0.62, close: 0.66, egg: 0.44, whole: 0.4, most: 1.1, past: 1.5 };
 // (a small egg is looked at from nearer than a big one: this many times the metres above, by the middle of its length and its width)
 export const nearer = (E) => 0.25 + 0.75 * (E.long + E.wide) / 0.4;
 const smooth = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, part = (t, a, b) => (t - a) / (b - a), turned = (o, s, b) => [o[0] * Math.cos(b) + s[0] * Math.sin(b), o[1] * Math.cos(b) + s[1] * Math.sin(b)];
@@ -31,7 +32,8 @@ export function closeBy({ at, ahead, you = ahead, side = 1, shapes = [], tall = 
 export function places(P, { at, ground, tall = 1, eyes, size = 1 }) {
   const [a, b] = eyes.map((q) => [Math.sin(q), Math.cos(q)]), T3 = tall > 1 ? 1.25 : 1, up = (d, r, y) => [at[0] + d[0] * r, at[1] + y, at[2] + d[1] * r], from = (r, y) => [P.spot[0] + P.dir[0] * r, ground + y, P.spot[1] + P.dir[1] * r];
   return [{ eye: up(a, VIEW.egg * tall * size, 0.17 * tall * size), to: [at[0], at[1] + 0.005, at[2]] }, { eye: up(b, VIEW.whole * size * (tall > 1 ? 1.2 : 1), 0.27 * size * (tall > 1 ? 1.2 : 1)), to: [at[0], at[1] + 0.02, at[2]] },
-    { eye: from(VIEW.wide * T3 * (0.6 + 0.4 * size), 1.3), to: [P.front[0] + P.s[0] * 0.3, ground + 1.06, P.front[1] + P.s[1] * 0.3] }, { eye: from(VIEW.close * T3 * size, 0.36), to: [P.spot[0] - P.s[0] * 0.04, ground + 0.16, P.spot[1] - P.s[1] * 0.04] }];
+    { eye: from(VIEW.wide * T3 * (0.55 + 0.45 * size), 1.42), to: [P.front[0] + P.s[0] * 0.22, ground + 1.08, P.front[1] + P.s[1] * 0.22] }, { eye: from(VIEW.close * T3 * size, 0.36), to: [P.spot[0] - P.s[0] * 0.04, ground + 0.16, P.spot[1] - P.s[1] * 0.04] }];
 }
+export const inHands = (P, { at: [x, y, z], long, tall = 1 }) => { const r = (0.15 + long * 0.85) * (tall > 1 ? 1.25 : 1); return { eye: [x + P.dir[0] * r, y + 0.1 + r * 0.32, z + P.dir[1] * r], to: [x, y + long * 0.1, z] }; };
 export const along = (t, C) => [smooth(part(t, C.burst + 0.1, C.burst + 1.8)), smooth(part(t, C.waits, C.lift + 0.45)), smooth(part(t, C.down, C.ground + 0.8))];
 export function roundYou(you, a, b, k) { const c = Math.cos(you.heading), s = Math.sin(you.heading), left = (b[0] - you.x) * c - (b[2] - you.z) * s, w = (left < 0 ? -1 : 1) * VIEW.past, by = [you.x + c * w, (a[1] + b[1]) / 2, you.z - s * w], j = 1 - k; return by.map((v, i) => j * j * a[i] + 2 * j * k * v + k * k * b[i]); }

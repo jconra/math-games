@@ -12,10 +12,10 @@ import { CURL, curlOn, inEgg, bellyOf } from './curl.js?v=1';
 import { makeShell } from './shell.js?v=2';
 import { CUE, WAITS, stageOf, rock, turned, falls, looks } from './hatchcue.js?v=1';
 import { ghost } from './light.js?v=4';
-import { pickSide, closeBy, places, along, nearer, roundYou, VIEW } from './hatchview.js?v=3';
+import { pickSide, closeBy, places, along, inHands, nearer, roundYou, VIEW } from './hatchview.js?v=3';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k, part = (t, a, b) => clamp((t - a) / (b - a)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-// (its parts uncurl one after another as it is lifted: when each begins and is done, shares of the way from your hands' first touch till it lies at your chest)
+// (its parts uncurl one after another as it lies in your hands: when each begins and is done, shares of CUE.uncurls)
 const UNCURLS = { head: [0, 0.5], body: [0.15, 0.75], tail: [0.2, 1], legs: [0.35, 1] };
 export function makeHatch(G, { I, L, babies, done }) {
   const { scene, isle, me, sounds, camera, partner, view } = G, V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), play = (n, at, o = {}) => sounds.play(n, { at: at?.clone ? at.clone() : at, ...o }); let J = null, cam = 0, token = 0; const old = [], calls = new Map(), O = {}, eye = new THREE.Vector3();
@@ -61,9 +61,9 @@ export function makeHatch(G, { I, L, babies, done }) {
       inEgg(model, s, q.h, inside); q.x = at.x - inside.x; q.y = at.y - inside.y; q.z = at.z - inside.z; let stir = 0; for (const [w, k] of CUE.rocks.slice(CUE.turns)) stir = Math.max(stir, 0.55 * k * Math.sin(part(t, w, w + 1) * Math.PI)); c.k = 1; c.up = Math.max(stir, smooth(part(t, CUE.head, CUE.head + 1.3)) * (J.go ? 1 : looks(J.sat))); c.breath = breath; J.from = { x: at.x, y: at.y, z: at.z }; J.up0 = c.up; return;
     }
     // in your hands: up to your chest, and there it uncurls; you turn to the open side, and down with it to the ground before you, on to its feet
-    const chest = L.chest(new THREE.Vector3(), 0.34, 1.12), g = J.g || W.set(me.pos.x + Math.sin(me.heading) * VIEW.spot, 0, me.pos.z + Math.cos(me.heading) * VIEW.spot); g.y = isle.heightAt(g.x, g.z); const u1 = smooth(part(t, CUE.up, CUE.arms)), u2 = smooth(part(t, CUE.down, CUE.ground)), all = part(t, CUE.up, CUE.arms), out = (n) => smooth(part(all, ...UNCURLS[n])), k = out('body');
+    const chest = L.chest(new THREE.Vector3(), 0.34, 1.12), g = J.g || W.set(me.pos.x + Math.sin(me.heading) * VIEW.spot, 0, me.pos.z + Math.cos(me.heading) * VIEW.spot); g.y = isle.heightAt(g.x, g.z); const u1 = smooth(part(t, CUE.up, CUE.arms)), u2 = smooth(part(t, CUE.down, CUE.ground)), all = part(t, ...CUE.uncurls), out = (n) => smooth(part(all, ...UNCURLS[n])), k = out('body');
     const m = J.c ||= new THREE.Vector3(); m.set(mix(J.from.x, chest.x, u1), mix(J.from.y, chest.y, u1) + Math.sin(u1 * Math.PI) * 0.08, mix(J.from.z, chest.z, u1)); if (u2 > 0) m.set(mix(chest.x, g.x, u2), mix(chest.y, g.y + held.y * s, u2), mix(chest.z, g.z, u2)); J.thick = mix(J.E.wide * 0.42, held.deep * s, k);
-    const by = t < CUE.ground ? smooth(Math.min(part(t, CUE.up, CUE.up + 0.3), 1 - part(t, CUE.ground - 0.6, CUE.ground))) : 0, p = by ? V.copy(m).lerp(L.mid(new THREE.Vector3()), by) : V.copy(m);
+    const by = t < CUE.ground ? smooth(Math.min(part(t, CUE.up, CUE.up + 0.3), 1 - part(t, CUE.ground - 0.6, CUE.ground))) : 0, p = by ? V.copy(m).lerp(L.mid(new THREE.Vector3()), by) : V.copy(m); (J.is ||= new THREE.Vector3()).copy(p);
     // (it faces you, half toward the eye; and on the ground it stands so that it can look at either)
     const [ex, ez] = J.P.dir, eyeAt = Math.atan2(ex, ez), toYou = me.heading + Math.PI, inArms = toYou + wrap(eyeAt - toYou) * 0.45, down = eyeAt + wrap(J.P.heading + Math.PI - eyeAt) * 0.42; q.h = J.h + wrap(inArms - J.h) * u1; q.h += wrap(down - q.h) * u2;
     const mid = CURL[model].mid, hx = mix(mid[0], held.x, k) * s, hy = mix(mid[1], held.y, k) * s, hz = mix(mid[2], held.z, k) * s, sn = Math.sin(q.h), cs = Math.cos(q.h);
@@ -79,7 +79,8 @@ export function makeHatch(G, { I, L, babies, done }) {
   const to = new THREE.Vector3(), from = new THREE.Quaternion(), M = new THREE.Matrix4();
   function film(dt) {
     const on = J && !J.wait && J.t < CUE.end - 1.2; cam = clamp(cam + (on ? dt : -dt) / 1.4); if (cam <= 0 || !(J || eye.lengthSq())) return; if (J) {
-      const f = I.front(J.b), A = places(J.P, { at: [J.at.x, J.at.y, J.at.z], ground: isle.heightAt(f.x, f.z), tall: J.tall, eyes: J.eyes, size: nearer(J.E) }), w = along(J.t, CUE); eye.set(...A[0].eye); to.set(...A[0].to); w.forEach((k, i) => { eye.lerp(V.set(...A[i + 1].eye), k); to.lerp(V.set(...A[i + 1].to), k); });
+      const f = I.front(J.b), A = places(J.P, { at: [J.at.x, J.at.y, J.at.z], ground: isle.heightAt(f.x, f.z), tall: J.tall, eyes: J.eyes, size: nearer(J.E) }), w = along(J.t, CUE); eye.set(...A[0].eye); to.set(...A[0].to); w.forEach((k, i) => { eye.lerp(V.set(...A[i + 1].eye), k); to.lerp(V.set(...A[i + 1].to), k); }); { const out = w[1] * (1 - w[1]) * 1.6; eye.x += J.P.s[0] * out; eye.z += J.P.s[1] * out; /* (wide of your arm as it goes) */ }
+      if (J.is && w[2] < 1) { const q = inHands(J.P, { at: J.is.toArray(), long: J.long || 0.3, tall: J.tall }), k = smooth(part(J.t, CUE.round + 0.3, CUE.uncurls[0] + 0.6)) * (1 - w[2]); eye.lerp(V.set(...q.eye), k); to.lerp(V.set(...q.to), k); }
       if (J.q && J.g) to.lerp(V.set(J.q.x, J.g.y + (J.long || 0.4) * 0.26, J.q.z), w[2]);
     }
     const k = smooth(cam); camera.updateMatrixWorld(); if (view.own) V.copy(camera.position).lerp(eye, k); else V.fromArray(roundYou({ x: me.pos.x, z: me.pos.z, heading: J ? J.you : me.heading }, camera.position.toArray(), eye.toArray(), k)); from.copy(camera.quaternion); M.lookAt(V, to, Y); Q.setFromRotationMatrix(M); camera.position.copy(V); camera.quaternion.copy(from).slerp(Q, k); camera.updateMatrixWorld();
@@ -98,7 +99,7 @@ export function makeHatch(G, { I, L, babies, done }) {
       const reach = smooth(part(t, CUE.lift, CUE.up)), chest = L.chest(W, 0.34, 1.0), c = J.c || J.at, p = t < CUE.up ? { x: mix(chest.x, c.x, reach), y: mix(chest.y, c.y, reach), z: mix(chest.z, c.z, reach) } : c; L.to(dt, p, { wide, thick, look: V.copy(c) }); return true;
     },
     // which way you are to look: at the incubator, and from when it lies at your chest, to the open side; and that side (your partner stands on the other)
-    get filmed() { return cam > 0.12; }, get heading() { return J ? (J.t > CUE.arms - 0.2 ? J.P.heading : wrap(J.you + Math.PI)) : null; }, get side() { return J ? J.P.side : 0; },
+    get filmed() { return cam > 0.12; }, get heading() { return J ? (J.t > CUE.round ? J.P.heading : wrap(J.you + Math.PI)) : null; }, get side() { return J ? J.P.side : 0; },
     look: () => (J ? (J.c && J.t > CUE.up ? W.copy(J.c).setY(J.c.y + 0.08) : J.at) : null),
   };
 }
