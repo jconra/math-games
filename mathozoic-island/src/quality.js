@@ -39,6 +39,8 @@ export const PACK = { name: 'nightPack', label: 'Hunters at the fence', about: '
 export const ROPED = { name: 'ropeFine', label: 'Ropes', about: 'In how many pieces a rope bends as it hangs; on the plain step a rope bridge has no thin ropes in its sides.', steps: ['plain', 'whole'], values: [14, 24], tiers: [0, 1, 1], step: 1, get value() { return ROPED.values[ROPED.step]; }, set(s) { ROPED.step = Math.max(0, Math.min(1, Math.round(s))); } };
 // (a throwing net, net.js: how many ropes there are along a side of it; looked at as one is thrown)
 export const NETTED = { name: 'netFine', label: 'Throwing net', about: 'How fine the meshes of a thrown net are.', steps: ['wide', 'fine'], values: [11, 17], tiers: [0, 1, 1], step: 1, get value() { return NETTED.values[NETTED.step]; }, set(s) { NETTED.step = Math.max(0, Math.min(1, Math.round(s))); } };
+// (the music, music.js: at most so many notes sounding at once; 0 no limit)
+export const BAND = { name: 'musicNotes', label: 'Music', about: 'How many notes of the music may sound at once.', steps: ['some', 'all'], values: [36, 0], tiers: [0, 1, 1], step: 1, get value() { return BAND.values[BAND.step]; }, set(s) { BAND.step = Math.max(0, Math.min(1, Math.round(s))); } };
 export const DIALS = {
   atTable: as(AT_TABLE),
   // the island's own (labs/dino/dials.js)
@@ -76,9 +78,10 @@ export const DIALS = {
   wayLines: as(WAY), canoeWake: as(WAKE),
   // the nights
   nightPack: as(PACK),
+  musicNotes: as(BAND),
 };
 // what to give up first: what is missed least at its head
-export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'wayLines', 'canoeWake', 'wheelFine', 'arrowsStay', 'ropeFine', 'netFine', 'fishSeen', 'baseFire', 'looseGlint', 'nightPack', 'rays', 'fenceFine', 'bark', 'soil', 'rain', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'loose', 'garden', 'lamps', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
+export const ORDER = ['atTable', 'beam', 'turning', 'relief', 'grid', 'planMarks', 'wayLines', 'canoeWake', 'wheelFine', 'arrowsStay', 'ropeFine', 'netFine', 'fishSeen', 'baseFire', 'looseGlint', 'musicNotes', 'nightPack', 'rays', 'fenceFine', 'bark', 'soil', 'rain', 'labRoof', 'labInsides', 'labProjector', 'labMirror', 'labCharge', 'water', 'boulders', 'fenceFull', 'loose', 'garden', 'lamps', 'animals', 'grass', 'undergrowth', 'plants', 'shadows', 'labShade', 'labEdge', 'reach', 'clouds', 'ground', 'labLamps', 'flicker', 'scan', 'writing', 'looks', 'sharpness'];
 export const FAST = ['animals'];
 
 // WHEN THE SCENERY MAY CHANGE. now: { white (0 to 1), after (the experiment is over), inControl (you are in the control room), door (0 shut

@@ -21,13 +21,13 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) 
 export const ss = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 // WHAT THE ONE NUMBER IS MADE OF. cover: how much of the sky is closed; grey: how far the light has gone grey and even; dark: how much of it is gone; low: the ragged undersides;
-// rain: how hard it falls; thick: how many times as thick the air is; wind: the plants' wind (1 the island's own breeze); gusts; blow: metres a second at a person's height, which slants the rain;
+// rain: how hard it falls; thick: how many times as thick the air is; wind: the plants' wind (0.6 a fine day's: the game's maker wanted it "calmer still", MI-126; 1 a breeze); gusts; blow: metres a second at a person's height, which slants the rain;
 // thunder: how often it strikes (0 never), near: the share of it that is near
 export function partsOf(s, q = 0, out = {}) {
   const r = clamp((s - 0.5) / 0.5);
   out.s = s; out.cover = ss(0.02, 0.46, s); out.grey = ss(0.1, 0.62, s); out.dark = ss(0.5, 1, s); out.low = ss(0.3, 0.8, s);
   out.rain = r > 0 ? Math.pow(r, 0.7) * ss(0, 0.12, r) : 0; out.thick = Math.exp(Math.log(6.5) * (0.12 * out.grey + 0.88 * out.rain));
-  out.wind = 1 + 1.5 * ss(0.3, 1, s); out.gusts = mix(0.7, 1, ss(0.25, 0.7, s)); out.storm = ss(0.3, 0.9, s); out.blow = mix(1.2, 7.5, ss(0.35, 1, s));
+  out.wind = 0.6 + 1.7 * ss(0.3, 1, s); out.gusts = mix(0.7, 1, ss(0.25, 0.7, s)); out.storm = ss(0.3, 0.9, s); out.blow = mix(1.2, 7.5, ss(0.35, 1, s));
   out.thunder = clamp(q) * ss(0.24, 0.92, s); out.near = clamp(q) * ss(0.66, 1, s); return out;
 }
 

@@ -5,7 +5,7 @@
 // Nothing is asked for, and nothing drawn, until you come within BONES.drawn of one.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { plain } from './armourfit.js?v=3';
+import { plain } from './armourfit.js?v=4';
 import { BONES as B } from './rules_armour.js?v=1';
 
 const TAU = Math.PI * 2, rnd = (s) => { let a = s >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };

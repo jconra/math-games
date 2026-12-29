@@ -6,8 +6,8 @@ import { Maker, T, CELL as C, modelOf } from '../../labs/holo-ui/items.js?v=6';
 import { ITEMS } from '../../labs/holo-ui/logic.js?v=9';
 import { makeFire } from '../../shared/fire/fire.js';
 import { real, worn } from './kinds.js?v=6';
-import { FIRES } from './quality.js?v=18';
-import { DEFENCE } from './rules_defence.js?v=3';
+import { FIRES } from './quality.js?v=19';
+import { DEFENCE } from './rules_defence.js?v=4';
 import { BUILDINGS } from './rules_things.js?v=8';
 import { free } from './free.js?v=2';
 
