@@ -342,7 +342,7 @@ export function stepAnimals(sim) {
   sim.nextDue = nd;
 }
 // (Mathozoic Island, slice 5: AN ANIMAL SOMEONE FEEDS, tame.js: what it does about people, after its own thinking; a.tm is null for every animal nobody ever fed, and then none of it is asked)
-const OURS = secs(MEAT.shy); let folkMind = null, folkAct = null; export function hookFolk(h) { folkMind = h.mind; folkAct = h.act; }
+const OURS = secs(MEAT.shy); let folkMind = null, folkAct = null, folkRound = null; export function hookFolk(h) { folkMind = h.mind; folkAct = h.act; folkRound = h.round; }
 // (and ANIMALS THAT MIND PEOPLE, people.js: how a hunter, or a plant eater with young, takes someone; sim.minds is null till a page has said how scary the game is, and then none of it is asked)
 let mindOf = null, mindAct = null, mindNear = null; export function hookMinds(h) { mindOf = h.mind; mindAct = h.act; mindNear = h.near; }          // (near: somebody is so near that it goes by short steps: a long one is taken without looking)
 function stepOne(sim, a) {
@@ -2642,7 +2642,7 @@ function inFront(a, b) { let th = Math.atan2(b.y - a.y, b.x - a.x) - a.h; while 
 // metres; deep water, the sea, ground too steep for it and the map's edge turn it aside. The real-time lab: a long step is
 // walked in pieces of half a cell, so it never passes through what it could not walk; slopes slow it (world.js))
 export function steer(sim, a, want, pace, most, dt) {
-  const w = sim.world; HIT = false;
+  const w = sim.world; HIT = false; if (a.tm !== null && a.tm.tame) want = folkRound(sim, a, want, most, dt);          // (a tame one goes round people, tame.js)
   let dh = want - a.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
   const tr = a.turn * (a.state === FLEE ? 2.2 : pace > 1.5 ? 1 : 1.7) * dt;   // (an animal running for its life spins round faster than one running something down)
   const h0 = a.h; a.h += dh > tr ? tr : dh < -tr ? -tr : dh;

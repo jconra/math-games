@@ -337,7 +337,18 @@ function actFolk(sim, a, dt) {
     default: stop(a); if (Math.hypot(m.lx - a.x, m.ly - a.y) > 0.3 * a.len) round(sim, a, m.lx, m.ly, dt);
   }
 }
-hookFolk({ mind: mindFolk, act: actFolk });
+// (one of yours lives among people now, by the lab: on whatever way it goes of itself, it goes round whoever stands or walks in it, by the nearer side, and never through them. want: the way it means to go; most: how far)
+const NEAR_YOU = { come: 1, look: 1, eat: 1, chew: 1, ride: 1 };
+function roundYou(sim, a, want, most, dt) {
+  const m = a.tm, F = sim.folk; if (F === null || NEAR_YOU[m.ph] || m.ride) return want; let on = false;
+  for (let k = 0; k < 2; k++) for (const p of F.people) {
+    if (!p) continue; const dx = p[0] - a.x, dy = p[1] - a.y, d = Math.hypot(dx, dy), clear = a.bodyR + TAME.round, far = a.len / 2 + 1.5 + a.v; if (d > far + clear || d < 1e-6) continue; const along = dx * Math.cos(want) + dy * Math.sin(want), side = dy * Math.cos(want) - dx * Math.sin(want); if (along < -a.bodyS * 0.5 || Math.abs(side) >= clear || (most < d - clear - a.bodyS && k === 0)) continue;
+    const to = Math.atan2(dy, dx), now = wrap(to - a.h), s = Math.abs(side) > clear * 0.35 ? Math.sign(side) : Math.sign(now) || 1; want = wrap(to - s * (d <= clear ? 1.9 : Math.asin(clear / d) + 0.04)); on = true;
+  }
+  // (what it wants is right where you stand: after a while it thinks of something else)
+  if (on) { if ((m.rnd = (m.rnd || 0) + dt) > 8) { m.rnd = 0; a.route = null; if (!m.on) wake(sim, a); } } else if (m.rnd) m.rnd = Math.max(0, m.rnd - dt * 0.5); return want;
+}
+hookFolk({ mind: mindFolk, act: actFolk, round: roundYou });
 // (nests, eggs and babies are eggs.js's, which sim.js asks for: it is handed what it needs of this file and hands back its own part)
 let eggs = null; export function hookEggs(h) { eggs = h; } export { phase, end, nearest, put, say };
 
