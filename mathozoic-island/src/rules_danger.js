@@ -29,13 +29,15 @@ export const DANGER = {
   // the cot: a press on it from this hour to that one passes the night, to this hour, if nothing hunts right at the lab: `near` metres from its middle (its wall is at 12.5), on Scary `scary`. What only watches from the trees keeps nobody awake: nothing gets at you in there
   sleep: { from: 19, till: 5, wakes: 6.4, near: 19, scary: 30 },
   // ---- the big one at the wall ----
-  // how many times it leans on a piece before it gives, by what the fence is made of; 0: it holds
-  lean: { wood: 2, stone: 0, steel: 0 },
+  // WHAT A BLOW TAKES OF THE PIECE IT LANDS ON, of all there is of it (labs/dino/fence.js STRONG: 30 of logs, 120 of stone, 150 of iron). DECIDED 2026-12-28 ("B: now and then: a piece they have clawed at for a long time
+  // gives way, and you mend it"; "if they get attacked too much and not repaired then they can fail"). STAND-IN: the numbers. claw: a bout of a raptor's claws (three seconds, two or three rakes); top: a leap that catches its
+  // top; lean: the big one's weight, once (so logs give at the second, as they did before there was a health; stones at the eighth, more than it tries in a night); ram: something heavy run into it. Reckoned by runs of the
+  // simulation (rounds of eight raptor nights, a ring of logs nobody ever mends, three sets of seeds): see README "What keeps the night off"
+  wear: { claw: 3, top: 1, lean: 15, ram: 10 },
   // something at the wall, as it is seen from inside (clawed.js): a blow of its claws, its catch of the top in a leap, a big one's weight: [metres the logs' tops go, how high over the ground the splinters
   // fly, how many a side, puffs of dust a side, seconds it is leant on]; topple: how far the top of a piece that gives goes over, metres; looks: seconds your partner looks there; every: seconds between two
   // words about it; word: how long they stand; far: from how far off it is told; near: how near it is said to be behind you
   clawed: { rake: [0.1, 1.25, 9, 3, 0], top: [0.14, 2.2, 14, 4, 0], lean: [0.17, 1.6, 6, 4, 2.75], topple: 1.7, looks: 5, every: 22, word: 4, far: 70, near: 16 },
-  // on Adventure logs always hold against raptors (they have no weight to lean with)
   step: { far: 70, shake: 0.03 },          // (how far its steps are felt, and how much the picture shivers, metres, right beside it)
   // hunting: what a small one gives, by its weight: one meat for so many kg, no more than `most`
   meat: { kg: 12, most: 4, big: 60 },

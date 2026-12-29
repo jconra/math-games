@@ -101,7 +101,7 @@ export async function make(G) {
   });
   const hour = () => isle.hour; function line(name, every) { if (mate.down || K.busy || (said[name] ?? -1e9) > t - every || (said.any ?? -1e9) > t - 2.5) return; if (sounds.say(name, { at: head })) { said[name] = t; said.any = t; } }
 
-  const W = makeClawed(G, { M, line }), R = makeBigOne(G, { M, runs, tell, line, safe, night: () => tonight(), gives: W.gives });
+  const W = makeClawed(G, { M, line, tell }), R = makeBigOne(G, { M, runs, tell, line, safe, night: () => tonight(), wears: W.wears });
 
   // ---- down, and awake on the cot ----
   const spot = () => {          // (your head at the end by the wall, your partner at the side of it, and you on your feet between it and the door)

@@ -73,20 +73,22 @@ export async function makeStones({ way: name = WAY, breathe = async () => {} } =
       const { Y, q, piece: p } = B, l = Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]) || 1, tx = (p.b[0] - p.a[0]) / l, tz = (p.b[1] - p.a[1]) / l, seed = p.run.no * 7919 + p.n * 211, W = made[Math.floor(hash(seed, 71) * made.length)][q.stones ? 0 : 1], flip = hash(seed, 72) < 0.5 ? -1 : 1, mx = (p.a[0] + p.b[0]) / 2, mz = (p.a[1] + p.b[1]) / 2, kx = l / 2, far = q.rings === 1, kind = Y.kind;
       // (turned about end for end half the time, so that two alike side by side do not look it; each corner on the ground under it, from the ground at a few places along the piece)
       const G = Array.from({ length: 5 }, (_, i) => B.g(p.a[0] + tx * l * i / 4, p.a[1] + tz * l * i / 4)), under = (x) => { const f = Math.max(0, Math.min(3.999, (x + 1) * 2)), i = Math.floor(f); return G[i] + (G[i + 1] - G[i]) * (f - i); };
-      const put = (x, y, z, nx, ny, nz, u, v, rim) => { x *= flip; z *= flip; nx *= flip; nz *= flip; const X = x * kx; return Y.at([mx + tx * X - tz * z, under(x) + y, mz + tz * X + tx * z], [tx * nx - tz * nz, ny, tz * nx + tx * nz], u, v, y, rim); };
+      let off = 0; const put = (x, y, z, nx, ny, nz, u, v, rim) => { z += off; x *= flip; z *= flip; nx *= flip; nz *= flip; const X = x * kx; return Y.at([mx + tx * X - tz * z, under(x) + y, mz + tz * X + tx * z], [tx * nx - tz * nz, ny, tz * nx + tx * nz], u, v, y, rim); };
       Y.kind = STONE; Y.b = [0, 0, 0];
       // (what is behind the stones: their own colour in shade, so that a joint is a joint and no hole)
       Y.wait = COURSES.at(COURSES.n - 1) + 0.12; Y.a = WALL.core; Y.light = 128; Y.ao = 255; Y.strip = 0; const f = WALL.foot / 2 - 0.035, c = WALL.crown / 2 - 0.035, hi = WALL.high - 0.07;
       { const A = [[-1, WALL.low, f], [1, WALL.low, f], [1, hi, c], [-1, hi, c]], ring = (w) => A.map(([x, y, z]) => put(x, y, z * w, 0, 0.1, w, x, y, 1)), F = ring(1), K = ring(-1), T = [[-1, c], [1, c], [1, -c], [-1, -c]].map(([x, z]) => put(x, hi, z, 0, 1, 0, x, z, 1)); Y.tri(F[0], F[1], F[2]); Y.tri(F[0], F[2], F[3]); Y.tri(K[0], K[2], K[1]); Y.tri(K[0], K[3], K[2]); Y.tri(T[0], T[1], T[2]); Y.tri(T[0], T[2], T[3]); }
       for (const [i, s] of W.stones.entries()) {
         Y.a = s.tint; Y.wait = s.wait + 0.1 * hash(seed, 100 + i); Y.light = Math.round(118 + 20 * hash(seed, 200 + i)); const own = hash(i, 7) * 40;
+        // (clawed at and leant on for long: one stone after another stands loose, a hand's breadth out of its bed)
+        off = Y.hurt && hash(seed, 300 + i) < Y.hurt.k * 0.8 - 0.1 ? (hash(seed, 400 + i) - 0.5) * 0.26 * Y.hurt.k : 0;
         if (far) { for (const F of s.far) {
           // (far off each stone is its own outline, flat: a round one stays round)
           if (F.poly) { Y.ao = 236; const f0 = (y) => F.at - Math.sign(F.at) * (y - (F.c + F.d) / 2) * (WALL.foot - WALL.crown) / 2 / (WALL.high - WALL.low), V = F.poly.map(([a, b]) => put(a, b, f0(b), 0, 0.12, F.w, own + a, b, 1)); for (let k = 1; k + 1 < V.length; k++) if (F.w > 0) Y.tri(V[0], V[k], V[k + 1]); else Y.tri(V[0], V[k + 1], V[k]); Y.ao = 255; continue; }
           const near = F.w * (hash(i, 9) - 0.5) * 0.02, z = F.k === 2 ? (y) => F.at + near + (F.at > 0 ? -1 : 1) * (y - (F.c + F.d) / 2) * (WALL.foot - WALL.crown) / 2 / (WALL.high - WALL.low) : null, C = [[F.a, F.c], [F.b, F.c], [F.b, F.d], [F.a, F.d]].map(([a, b]) => (F.k === 2 ? put(a, b + s.up, z(b), 0, 0.12, F.w, own + a, b, 1) : put(a, F.at + near + s.up, b, 0, 1, 0, own + a, b, 1))); if ((F.k === 2) === F.w > 0) { Y.tri(C[0], C[1], C[2]); Y.tri(C[0], C[2], C[3]); } else { Y.tri(C[0], C[2], C[1]); Y.tri(C[0], C[3], C[2]); } } continue; }
         Y.strip = s.wedge ? 6 : 14; const o = Y.n - s.from; for (let k = s.from; k < s.from + s.n; k++) { Y.ao = Math.round(255 * Math.min(1, W.O[k]));  put(W.P[k * 3], W.P[k * 3 + 1] + s.up, W.P[k * 3 + 2], W.N[k * 3], W.N[k * 3 + 1], W.N[k * 3 + 2], own + W.U[k * 2] * 0.7, W.U[k * 2 + 1] * 0.7, Math.min(1, W.R[k])); } for (const k of s.I) Y.I[Y.i++] = k + o;
       }
-      Y.kind = kind; Y.ao = 255;
+      off = 0; Y.kind = kind; Y.ao = 255;
     },
     standing(B, [x, z], seed, { hx = 0.33, hz = 0.5, tall = 2.2, wait = 0 } = {}) {
       const { Y, q, piece: p } = B, l = Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]) || 1, tx = (p.b[0] - p.a[0]) / l, tz = (p.b[1] - p.a[1]) / l, far = q.rings === 1, kind = Y.kind, g = B.g(x, z), n = far ? 4 : q.sides > 8 ? 12 : 8, rows = far ? [[-0.4, 1.04], [tall, 0.74]] : [[-0.45, 1.08], [0.1, 1.05], [0.7, 0.98], [1.35, 0.93], [tall - 0.2, 0.82], [tall - 0.05, 0.62]], high = tall + 0.16 * (hash(seed, 81) - 0.5), k = high / tall, lean = [(hash(seed, 82) - 0.5) * 0.08, (hash(seed, 83) - 0.5) * 0.06], C = PALETTES.island[['base', 'base', 'second', 'second', 'dark'][Math.floor(hash(seed, 84) * 5)]].map((v) => Math.pow(v, 2.2));

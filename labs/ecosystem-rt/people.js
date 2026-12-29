@@ -6,6 +6,7 @@
 //   base: { x, y, r, cut }               the lab: no animal stands within r of it; cut: the way (radians) its open side looks
 //   thing: { id, x, y, r, kind, force }  something hunters mind (a light, a sound, a wire); noThing: id     it is gone
 //   call: { kind, n, bold }              a pack, or a big one, is drawn to the lab: the nearest there are; bold: false: they call and watch and come no nearer.   dismiss: true    they go home
+//   worn: [[piece, share], ...]          how much of a piece of fence is clawed away (0: it is whole again): they go back to where it gives
 //   hit: { id, harm, x, y, push }        that one is struck from x, y        off: { id, x, y, secs, why }    frightened off from there        down: true    whoever they were after has fallen: they lose interest
 // and it says, in each frame (mindsNow): what each that has someone in mind is at (its phase, since when, till when, where it looks), and what has happened since (log).
 // With nothing told, or no one near, no animal is asked anything here, and a run is the same run (sim.minds null).
@@ -31,7 +32,7 @@ const own = (a, n, salt) => { const s = Math.sin(a.id * 12.9898 + n * 78.233 + s
 const HUNT = SPECIES.map((s) => MIND.hunters[s.id] || null), PLANT = SPECIES.map((s) => !s.meat && !s.sea && !s.flies && s.id !== 'mammal'), BUSY = new Set([STALK, CHASE, FIGHT, COURT, RIVAL, SHOW, BOUT, GUARD]);
 const GROWN = 0.95;
 
-const newMinds = () => ({ scare: null, people: [], things: new Map(), base: null, mine: [], log: [], n: 0, call: null, lungeAt: -1e9, testAt: -1e9, down: false, ring: null, ringAt: -1e9, ringN: -1, ground: new Map(), land: new Map(), pens: new Map(), sig: 0, sigN: 0, sigAt: -1 });
+const newMinds = () => ({ scare: null, people: [], things: new Map(), base: null, mine: [], log: [], n: 0, call: null, lungeAt: -1e9, testAt: -1e9, down: false, worn: new Map(), ring: null, ringAt: -1e9, ringN: -1, ground: new Map(), land: new Map(), pens: new Map(), sig: 0, sigN: 0, sigAt: -1 });
 const say = (sim, a, what, more) => { const M = sim.minds; M.log.push({ ...more, n: ++M.n, tick: sim.tick, id: a.id, k: a.k, what }); if (M.log.length > 80) M.log.shift(); };
 const nearest = (M, x, y, ok = null) => { let b = null, bd = Infinity; for (let i = 0; i < M.people.length; i++) { const p = M.people[i]; if (!p || (ok && !ok(p))) continue; const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; b = { i, p, d }; } } return b; };
 const night = (sim) => sim.light < MIND.dark;
@@ -42,6 +43,7 @@ export function tellMind(sim, m) {
   if (m.people) M.people = m.people; if (m.base !== undefined) { M.base = m.base; M.ringAt = -1e9; M.ground.clear(); M.land.clear(); } if (m.down !== undefined) M.down = !!m.down;
   if (m.thing) M.things.set(m.thing.id, { ...(M.things.get(m.thing.id) || {}), ...m.thing }); if (m.noThing !== undefined) M.things.delete(m.noThing);
   if (m.taken) { const C = sim.carcasses; let b = -1, bd = 3; C.forEach((c, i) => { const d = Math.hypot(c.x - m.taken.x, c.y - m.taken.y); if (d < bd) { bd = d; b = i; } }); if (b >= 0) { C[b].meat = 0; C.splice(b, 1); } }
+  if (m.worn) for (const [id, k] of m.worn) if (k > 0) M.worn.set(id, k); else M.worn.delete(id);
   if (m.call) callHere(sim, m.call); if (m.dismiss) { M.call = null; for (const a of [...M.mine]) if (a.mi && a.mi.siege) homeward(sim, a); }
   if (m.hit) { const a = sim.animals.find((b) => b.id === m.hit.id); if (a && a.alive) struck(sim, a, m.hit); } if (m.off) { const a = sim.animals.find((b) => b.id === m.off.id); if (a && a.alive) frighten(sim, a, m.off); }
 }
@@ -248,7 +250,8 @@ function siege(sim, a, q, h) {
     case 'look': { q.v = 0; if (q.nod !== q.at) { q.nod = q.at; face(); } if (!due) return; if (tick < q.scared) { stand(3 + 3 * own(a, q.k++, 38)); return; } if (q.bold && tick > q.shy) { if (q.hole && !q.in2 && !q.done2 && draws(sim, a) && steps(sim, a, q, h, -1)) { say(sim, a, 'way in'); return; } const wall = between2(sim, a), w = wall || sim.world.fence !== null ? wayIn(sim, a) : wayIn(sim, a); if (w && !(big && q.headed)) { go(q, w[0], w[1], wall ? h.slow : h.sneak); phase(sim, a, 'in', 70); say(sim, a, 'way in'); return; } if (!w && ringOf(sim) && tick - M.testAt > secs(from(Z.test, a, 26)) && !M.mine.some((b) => b !== a && b.mi && ['at', 'test', 'leap', 'over', 'lean'].includes(b.mi.ph)) && !q.been && (q.broke || 0) < L.most && tryAt(sim, a, q, h)) return; } round1(sim, a, q, h); return; }
     // (up to the fence, square to it)
     case 'at': { const P = piece(sim, q); if (!P) { stand(2); return; } if (dist(a, q.sx, q.sy) < 0.35 || (due && dist(a, q.sx, q.sy) < 1.2)) { q.v = 0; look(q, a.x + q.nx * -9, a.y + q.ny * -9); if (askew(a, q) > 0.25) { if (due && tick > q.until + secs(12)) { M.testAt = tick; q.piece = null; stand(2); } return; } if (big) phase(sim, a, 'over', from(L.over, a, 27)); else { phase(sim, a, 'test', Z.claw); say(sim, a, 'claw', { piece: P.id, x: P.x, y: P.y }); } } else if (due) { M.testAt = tick; q.piece = null; stand(2); } return; }
-    case 'test': q.v = 0; if (due) { if (++q.tries >= Z.tries || own(a, q.k++, 28) < 0.45) { phase(sim, a, 'leap', Z.leap); say(sim, a, 'leap', { piece: q.piece }); } else { phase(sim, a, 'test', Z.claw); q.at = tick; say(sim, a, 'claw', { piece: q.piece, x: piece(sim, q)?.x, y: piece(sim, q)?.y }); } } return;
+    // (its wood has given way under its claws: it steps back, looks, and goes in by the gap)
+    case 'test': q.v = 0; if (!piece(sim, q)) { say(sim, a, 'through'); q.piece = null; stand(2); return; } if (due) { if (++q.tries >= Z.tries || own(a, q.k++, 28) < 0.45) { phase(sim, a, 'leap', Z.leap); say(sim, a, 'leap', { piece: q.piece }); } else { phase(sim, a, 'test', Z.claw); q.at = tick; say(sim, a, 'claw', { piece: q.piece, x: piece(sim, q)?.x, y: piece(sim, q)?.y }); } } return;
     case 'leap': q.v = 0; if (due) stepOff(sim, a, q, h, 4.5); return;
     case 'over': q.v = 0; { const b = nearest(M, a.x, a.y); if (b && b.d < 45) look(q, b.p[0], b.p[1]); else look(q, B.x, B.y); } if (due) { q.tries = 0; phase(sim, a, 'lean', L.secs); say(sim, a, 'lean', { piece: q.piece, begins: true }); } return;
     case 'lean': q.v = 0; { const P = piece(sim, q); if (!P) { say(sim, a, 'through'); q.hole = { x: q.px, y: q.py, nx: q.nx, ny: q.ny }; q.broke = (q.broke || 0) + 1; q.piece = null; stand(2.5); return; } if (q.pause) { if (due) { q.pause = false; phase(sim, a, 'lean', L.secs); q.at = tick; say(sim, a, 'lean', { piece: P.id, begins: true }); } return; } if (due) { q.tries++; say(sim, a, 'leant', { piece: P.id, times: q.tries, x: P.x, y: P.y }); if (q.tries >= 4) stepOff(sim, a, q, h, 6); else { q.pause = true; q.until = tick + secs(from(L.rest, a, 29)); } } } return;
@@ -288,8 +291,10 @@ function round1(sim, a, q, h) {
 }
 // (the piece it is at: its middle; null once it is down)
 const piece = (sim, q) => { const F = sim.world.fence, p = F && F.pieces.get(q.piece); return p && !p.gap ? { id: p.id, x: (p.ax + p.bx) / 2, y: (p.ay + p.by) / 2, w: p.w, p } : null; };
+// (a piece's own name: an open gate's posts and leaves are told as f1.4a, f1.4b, f1.4l, f1.4m)
+const whole = (id) => id.replace(/[ablm]$/, '');
 function tryAt(sim, a, q, h) {
-  const F = sim.world.fence, B = sim.minds.base, L = []; for (const p of F.pieces.values()) { if (!stretch(p)) continue; const l = Math.hypot(p.bx - p.ax, p.by - p.ay); if (l < 0.8) continue; const x = (p.ax + p.bx) / 2, y = (p.ay + p.by) / 2, d = dist(a, x, y); if (d < 14 + a.len / 2 && Math.hypot(x - B.x, y - B.y) < 80) L.push([d, p, x, y, l]); }
+  const F = sim.world.fence, B = sim.minds.base, L = []; for (const p of F.pieces.values()) { if (!stretch(p)) continue; const l = Math.hypot(p.bx - p.ax, p.by - p.ay); if (l < 0.8) continue; const x = (p.ax + p.bx) / 2, y = (p.ay + p.by) / 2, d = dist(a, x, y); if (d < 14 + a.len / 2 && Math.hypot(x - B.x, y - B.y) < 80) L.push([d - MIND.siege.weak * (sim.minds.worn.get(whole(p.id)) || 0), p, x, y, l]); }
   L.sort((m, n) => m[0] - n[0]); for (const [, p, x, y, l] of L.slice(0, 5)) { let nx = -(p.by - p.ay) / l, ny = (p.bx - p.ax) / l; if (nx * (a.x - x) + ny * (a.y - y) < 0) { nx = -nx; ny = -ny; } const r = p.w + a.bodyS + a.bodyR + 0.14, sx = x + nx * r, sy = y + ny * r; if (!sim.world.canWalk(sx, sy, a) || !canGet(sim, a, sx, sy) || minded(sim, a, sx, sy) || F.crosses(a.x, a.y, sx, sy)) continue; q.piece = p.id; q.px = x; q.py = y; q.nx = nx; q.ny = ny; q.tries = 0; q.pause = false; sim.minds.testAt = sim.tick; go(q, sx, sy, a.m > 1000 ? h.sneak : h.slow); phase(sim, a, 'at', 16); say(sim, a, 'tries', { piece: p.id, x, y }); return true; }
   return false;
 }
