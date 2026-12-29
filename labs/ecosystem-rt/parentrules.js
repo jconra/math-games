@@ -15,7 +15,7 @@ export const PARENT = {
   // fades: a second; night: this share of its sight with no light; side, back: of its sight, for somebody beside and behind it; asleep: of its sight, nose, ears; tall: how tall somebody is to the bushes he stands in (metres)
   sure: { gain: 0.42, scary: 1.6, fades: 0.07, night: 0.45, side: 0.55, back: 0.06, asleep: [0, 0.5, 0.6], tall: 1.5, nose: 0.7, ear: 0.8 },
   // from how sure it looks up, calls, comes; and no surer than this of somebody who is farther from the nest than `warns`, than `comes`
-  at: { look: 0.22, warn: 0.55, come: 1 }, most: { far: 0.45, near: 0.85 },
+  at: { look: 0.14, warn: 0.55, come: 1 }, most: { far: 0.45, near: 0.85 },
   // seconds: it looks at least so long; a call is so long, and the next one after; it stands before it springs so long (crouched: that is the last moment to go); after a blow it steps back so far (metres) and waits so long; so long it stands there still when you have gone
   look: 3, calls: 2.6, again: [7, 12], crouch: 1.5, back: [7, 11], waits: [5, 9], stays: [4, 8], drives: 40,
   // so many metres past where it stops coming before it turns back

@@ -8,6 +8,8 @@
 //   take(id, i)   that egg out of it, and its place stays empty till one is laid again: { kind, form, x, y, z, turn } where it lay, or null       how(k)     'friendly': she only looks; 'stern': she comes at you (what she does: eggs.js MUM)
 //   bare([{ x, z, r }])      ground that is trodden bare where people go about eggs and babies: nothing low grows there (all of them each time)
 //   form(kind)    which of its kind's animals the kept nest is of
+//   A HUNTER'S NEST has two parents, who take turns at it (labs/ecosystem-rt/parents.js; every number parentrules.js), from the day it is kept on, wherever anybody is:
+//   two(id)       [{ id, at: 'home' | 'off' | 'back', why, sure (how sure it is of you, 0 to 1), asleep }, ...] or null       thief(id)    somebody has an egg of that nest in his arms; thief(null): no more
 //   kinds         eggkinds.js EGGS       egg(kind)      the look of one egg (three.js: { geometry, material }), for a page that carries it       hatch(q), feed(id, n)     labs/ecosystem-rt/eggs.js
 // Plain JavaScript but for `work` (nestwork.js), which draws: tests/nests.test.mjs runs without it.
 import { EGGS, KINDS, STAY, layOf } from './eggkinds.js?v=2';
@@ -27,7 +29,7 @@ export function settle(land, kind, others = []) {
 }
 
 export function makeNests({ L, SPECIES, land, saved = null, heightAt, post, wake = () => {}, mums = () => [], nameOf = (kind) => kind, dayNow = () => 0, changed = () => {}, work = null }) {
-  const half = L.world / 2, K = new Map(), had = saved && Array.isArray(saved.list) ? saved.list : []; let on = false, how = 'friendly', laid = [], people = [], since = 9, sent = '', settling = null, running = false, worn = [], trod = '[]'; const kindK = new Map(SPECIES.map((s, k) => [s.id, k]));
+  const half = L.world / 2, K = new Map(), had = saved && Array.isArray(saved.list) ? saved.list : []; let on = false, how = 'friendly', laid = [], people = [], since = 9, sent = '', settling = null, running = false, worn = [], trod = '[]', guard = '', open = 0, two = []; const kindK = new Map(SPECIES.map((s, k) => [s.id, k]));
   const put = (q) => { K.set(q.id, q); changed(); }; for (const q of had) if (EGGS[q.kind]) { K.set('nest-' + q.kind, { id: 'nest-' + q.kind, kind: q.kind, form: q.form | 0, x: q.x, z: q.z, out: Array.isArray(q.out) ? q.out.map((d) => dayNow() - d) : [], at: Array.isArray(q.out) ? q.out.map((_, i) => q.at?.[i] ?? EGGS[q.kind].eggs - 1 - i) : [], up: 1 }); on = true; }
   const eggsOf = (q) => EGGS[q.kind].eggs - q.out.length, all = () => [...K.values()], send = (eggs) => { if (running) post({ type: 'folk', eggs }); };
   // (a nest laid in the run: known by where it lies)
@@ -47,15 +49,18 @@ export function makeNests({ L, SPECIES, land, saved = null, heightAt, post, wake
       return { i, ...(work ? work.at(q, i) : { x: q.x + o.x, y: c.y + 0.1, z: q.z + o.z, turn: o.turn, lie: o.lie }) };
     },
     take(id, i = -1) { const q = K.get(id) || wild().find((w) => w.id === id); if (!q) return null; const c = card(q); if (!c.may) return null; const L = lies(q); if (!L.includes(i)) i = L[L.length - 1]; const o = layOf(q.kind, i), lay = work ? work.at(q, i) : { x: q.x + o.x, y: c.y + 0.1, z: q.z + o.z, turn: o.turn }; if (q.laid) { holes.set(q.id, [...(holes.get(q.id) || []), i]); send({ take: { x: q.x + half, y: q.z + half } }); const w = laid.find((n) => n.x === q.x && n.z === q.z); if (w) w.n--; } else { q.out.push(dayNow()); q.at.push(i); }          /* (days; saved as how long ago: every opening of the game counts from 0) */ return { kind: q.kind, form: q.form, ...lay }; },
+    two: (id) => { const g = two.find((q) => q.id === id); return g ? g.two.filter(Boolean) : null; }, thief(id) { const of = id && K.get(id); send({ thief: { id: of && EGGS[of.kind].meat ? id : '', on: true } }); },
     egg: (kind) => (work ? work.egg(kind) : null), hatch(q) { wake(); send({ hatch: { ...q, x: q.x + half, y: q.z + half, h: Math.atan2(Math.cos(q.heading || 0), Math.sin(q.heading || 0)) } }); }, feed: (id, n) => send({ feed: { id, n } }),
   };
   return {
     api, near: api.near, get any() { return K.size > 0 || worn.length > 0; }, places: () => [...all().map((q) => ({ x: q.x, z: q.z, r: EGGS[q.kind].bowl + 0.25 })), ...worn],
-    told(folk) { if (folk && folk.nests) laid = folk.nests; }, starts() { running = false; laid = []; holes.clear(); sent = ''; }, began() { running = true; since = 9; if (on) wake(); },
+    told(folk) { if (folk && folk.nests) laid = folk.nests; if (folk && folk.guard) two = folk.guard; }, starts() { running = false; laid = []; two = []; holes.clear(); sent = guard = ''; }, began() { running = true; since = 9; open = 4; if (on) wake(); },
     // each frame: the kept nests found their places; what was taken laid again; who is near which told to the simulation
     update(dt, camera, persons = []) {
       people = persons.filter(Boolean); if (on && !settling && KINDS.some((k) => !K.has('nest-' + k)) && land.ready()) settling = settles(); if (settling && settling.next().done) settling = null;
       const day = dayNow(); for (const q of K.values()) { if (q.out.length && day - q.out[0] > AGAIN) { q.out.shift(); q.at.shift(); } if (q.up < 1) q.up = Math.min(1, q.up + dt / 6); }
+      // (the hunters' nests, told of once each: with the page just opened their parents are there from the first moment, else they come where nobody sees it)
+      if (running && on) { open = Math.max(0, open - dt); const g = all().filter((q) => EGGS[q.kind].meat), s = g.map((q) => q.id).join(); if (s !== guard) { guard = s; send({ guard: g.map((q) => ({ id: q.id, kind: q.kind, form: q.form, x: q.x + half, y: q.z + half })), fresh: open > 0 }); } }
       if (running && on && (since += dt) > 1) { since = 0; const w = all().filter((q) => { const d = Math.min(Infinity, ...people.map((p) => Math.hypot(p.x - q.x, p.z - q.z))); q.by = d < (q.by ? WATCH[1] : WATCH[0]); return q.by && !EGGS[q.kind].meat; }).map((q) => ({ id: q.id, kind: q.kind, x: q.x + half, y: q.z + half, how })), s = w.map((q) => q.id + q.how).join(); if (s !== sent) { sent = s; send({ watch: w }); } }
       if (work) work.update(dt, camera, [...K.values(), ...wild().map((q) => ({ ...q, up: 1 }))].map((q) => ({ id: q.id, kind: q.kind, x: q.x, z: q.z, lie: lies(q), up: q.up })));
     },

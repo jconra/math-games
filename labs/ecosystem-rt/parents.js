@@ -38,7 +38,7 @@ function fill(sim, N, fresh) {
   const F = sim.folk, near = F.people.some((p) => p && off(p, N.x, N.y) < (fresh ? 70 : P.unseen)); if (near && !fresh) return;
   for (let i = 0; i < 2; i++) {
     if (N.two[i] || sim.tick - N.lost[i] < P.again2 * TPD) continue; const a = born(sim, N, i), w = sim.world, seen = (x, y) => !fresh && F.people.some((p) => p && off(p, x, y) < P.unseen * 0.8); let at = null;
-    for (let j = 0; j < 60 && !at; j++) { const th = dice(N.k * 31 + i * 7 + j, 3) * 6.283, r = near ? 62 + 30 * dice(j + i, 5) : a.len / 2 + P.about + 1 + (j % 8), x = N.x + Math.cos(th) * r, y = N.y + Math.sin(th) * r; if (free(sim, a, x, y) && !seen(x, y) && w.stretchAt(x, y, a.m) === w.stretchAt(N.x, N.y, a.m) && !N.two.some((b) => b && dist(b, x, y) < (a.len + b.len) / 2)) at = [x, y, th]; }
+    for (let j = 0; j < 60 && !at; j++) { const th = dice(N.k * 31 + i * 7 + j, 3) * 6.283, r = near ? 62 + 30 * dice(j + i, 5) : a.len / 2 + P.about + 1 + (j % 8) + Math.floor(j / 15) * 4, x = N.x + Math.cos(th) * r, y = N.y + Math.sin(th) * r; if (free(sim, a, x, y) && !seen(x, y) && w.stretchAt(x, y, a.m) === w.stretchAt(N.x, N.y, a.m) && !N.two.some((b) => b && dist(b, x, y) < (a.len + b.len) / 2)) at = [x, y, th]; }
     if (!at) { sim.animals.splice(sim.animals.indexOf(a), 1); sim.lines[a.lin].n--; continue; }
     put(sim, a, at[0], at[1], at[2] + 1); a.homeX = at[0]; a.homeY = at[1]; const m = folkOf(sim, a);
     m.mum = { id: N.id, x: N.x, y: N.y, N, i, at: near ? 'back' : 'home', trip: null, sure: 0, since: sim.tick, goAt: sim.tick + hours(i ? P.home[1] * (0.8 + 0.4 * dice(sim.tick + N.k, 9)) : 0.4 + 1.6 * dice(sim.tick + N.k, 8)), step: '', until: 0, wonder: 0, alarm: -1e9, met: 0 }; a.water = i ? 0.95 : 0.7; a.energy = (i ? 0.85 : 0.75) * a.eMax; N.two[i] = a; if (near) a.miT = sim.tick + secs(8); wake(sim, a);
@@ -107,7 +107,7 @@ function spot(sim, a, N, th0) { const o = N.two.find((b) => b && b !== a && b.al
 function keeps(sim, a, m, q, N, home) {
   const tick = sim.tick, dark = sim.light < MIND.dark; if (m.ph === 'nears' && !(dist(a, m.sx, m.sy) < 0.7 || held(sim, m))) return walks(sim, a, m, m.sx, m.sy, 0.8);
   if (m.ph !== 'keeps' || tick > q.until) {
-    const lay = q.step === 'lie', r = own(a, 28); q.step = !lay && own(a, 29) < (dark ? P.liesNight : a.tired > 0.5 ? P.lies * 1.6 : P.lies) ? 'lie' : 'stand'; q.until = tick + secs(from(q.step === 'lie' ? P.lie : P.stand, a, 30));
+    const o = N.two[1 - q.i], lay = !q.step || q.step === 'lie' || (o && o.alive && meatMum(o) && o.tm.mum.at === 'home' && o.tm.mum.step === 'lie') /* (never both: one of them has its eyes open) */, r = own(a, 28); q.step = !lay && own(a, 29) < (dark ? P.liesNight : a.tired > 0.5 ? P.lies * 1.6 : P.lies) ? 'lie' : 'stand'; q.until = tick + secs(from(q.step === 'lie' ? P.lie : P.stand, a, 30));
     if ((m.ph === 'keeps' && !lay && r < P.legs) || home > a.len / 2 + P.about + 7) { const s = spot(sim, a, N, Math.atan2(a.y - N.y, a.x - N.x) + (own(a, 31) < 0.5 ? -1 : 1) * (0.5 + 1.1 * own(a, 32))); if (s && dist(a, s[0], s[1]) > 1) { m.ph = ''; return walks(sim, a, m, s[0], s[1], 0.8); } }
     // (it looks outward, some way or other; now and then at its eggs)
     tamePhase(sim, a, 'keeps'); const w = Math.atan2(a.y - N.y, a.x - N.x) + (own(a, 33) < 0.25 ? Math.PI : (own(a, 34) - 0.5) * 2.6); m.lx = a.x + Math.cos(w) * 12; m.ly = a.y + Math.sin(w) * 12;
@@ -117,6 +117,7 @@ function keeps(sim, a, m, q, N, home) {
 export function actParent(sim, a, m, dt) { if (m.ph === 'nears') { const d = dist(a, m.sx, m.sy); if (d > 3) goTo(sim, a, m.sx, m.sy, m.v, dt); else creep(sim, a, m.sx, m.sy, Math.min(1, m.v), dt); return true; } if (m.ph !== 'keeps') return false; stop(a); if (a.state !== REST) round(sim, a, m.lx, m.ly, dt * 0.6); return true; }
 
 // ---- SOMEBODY AT THE NEST (people.js mindPeople, for one whose mind is on that) ----
+const resting = (o) => !o || !o.alive || !o.mi || o.mi.ph === 'back';
 hookNests((sim, a, w, h) => {
   const M = sim.minds, q = w.nest, N = q.N, R = N.R, tick = sim.tick, due = w.until && tick >= w.until, p = M.people[0], ph = w.ph, S = inner, friendly = M.scare === 'friendly', nose = a.len * 0.45;
   const over = () => { if (N.comer === a.id) N.comer = 0; if (q.met) S.say(sim, a, 'gives up', { nest: N.id }); q.met = 0; S.done(sim, a, 0); q.at = 'back'; q.trip = null; q.side = 0; }, watch = (s) => { w.v = 0; S.phase(sim, a, 'watch', s); };
@@ -128,7 +129,7 @@ hookNests((sim, a, w, h) => {
     if (d < S.bitesAt(a) || dist(a, w.sx, w.sy) < nose + 0.5) { w.blows++; w.v = 0; M.lungeAt = tick; S.say(sim, a, 'strike', { who: 0, harm: Math.round(from(h.harm, a, 42)), push: h.push, x: a.x, y: a.y, nest: N.id }); S.phase(sim, a, 'strike', 1.3); } else if (due || S.stuck(sim, a)) { M.lungeAt = tick; w.v = 0; S.phase(sim, a, 'back', from(P.waits, a, 43)); w.sx = a.x; w.sy = a.y; } return;
   }
   if (friendly) { w.v = 0; if (ph !== 'watch') watch(P.look); if (due && (q.sure < P.at.look || tick - w.first > secs(20))) { over(); a.miT = tick + secs(from(P.again, a, 44)); } return; }
-  const may = q.sure >= P.at.come && dn < lim && S.canGet(sim, a, p[0], p[1]) && !(N.comer && N.comer !== a.id && M.scare !== 'scary') && !S.minded(sim, a, p[0], p[1], -1);
+  const may = q.sure >= P.at.come && dn < lim && S.canGet(sim, a, p[0], p[1]) && !(N.comer && N.comer !== a.id && M.scare !== 'scary' && !(N.thief && resting(N.two[1 - q.i])) /* (the one that came stands back from its blow, and an egg goes: then the other) */) && !S.minded(sim, a, p[0], p[1], -1);
   if (ph === 'back') { if (dist(a, w.sx, w.sy) < 1 || S.stuck(sim, a)) w.v = 0; if (due) { if (w.v > 0 || !w.rested) { w.v = 0; w.rested = true; S.phase(sim, a, 'back', from(P.waits, a, 45)); w.at0 = tick; } else { w.rested = false; watch(1); } } return; }
   if (ph === 'crouch') { w.v = 0; if (dn > lim + P.over || d - nose > R.spring * 2) { S.say(sim, a, 'gives up', { nest: N.id }); return watch(from(P.stays, a, 46)); } if (due) { S.phase(sim, a, 'lunge', Math.max(3.5, 0.5 + (d - S.bitesAt(a)) / (h.dash * 0.55))); S.say(sim, a, 'lunge', { who: 0 }); } return; }
   if (ph === 'drive') {          // (at him, at a walk, its head low)
@@ -139,7 +140,7 @@ hookNests((sim, a, w, h) => {
   if (ph === 'warn') { w.v = 0; if (!due) return; if (may) return comes(); return watch(from(P.again, a, 48)); }
   // (it stands and looks)
   w.v = 0; if (ph !== 'watch') return watch(P.look);
-  if (q.sure >= P.at.warn && (!q.said || tick > q.said) && turned < 0.6) { q.said = tick + secs(from(P.again, a, 49)); q.met = 1; S.phase(sim, a, 'warn', P.calls); call(sim, a, CALL_WARNING); S.say(sim, a, 'warn', { who: 0, nest: N.id }); return; }
+  if (q.sure >= P.at.warn && (!q.said || tick > q.said) && turned < 0.6) { q.said = tick + secs(from(P.again, a, 49)); q.met = 1; { const o = N.two[1 - q.i]; if (o && o.alive && meatMum(o) && o.tm.mum.step === 'lie') o.tm.mum.until = Math.min(o.tm.mum.until, tick + secs(1.5)); } /* (it wakes the other) */ S.phase(sim, a, 'warn', P.calls); call(sim, a, CALL_WARNING); S.say(sim, a, 'warn', { who: 0, nest: N.id }); return; }
   if (may && q.said && turned < 0.6) return comes();
   if (due && q.sure < P.at.look) return over(); if (due && tick - w.first > secs(30) && q.sure <= P.most.far + 0.01) { over(); q.sure = 0; a.miT = tick + secs(from(P.again, a, 50)); } return;
   // (seen it for a while, and he comes no nearer: it lets him be, and looks up again)
