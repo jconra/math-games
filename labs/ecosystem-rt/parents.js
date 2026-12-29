@@ -73,7 +73,7 @@ export function mindParent(sim, a, m) {
   if (a.hitAt > m.hit) { m.hit = a.hitAt; q.alarm = tick + secs(20); } if (tick < q.alarm || (a.state === FLEE && a.threat !== null) || (a.state === FIGHT && a.target !== null && a.target.target === a) || a.inW > 0) { q.trip ||= { what: 'hunt', until: tick + secs(60), at: [a.x, a.y], out: true }; if (q.at === 'home') q.at = 'off'; return lets(a, m); }
   const home = dist(a, N.x, N.y); feels(sim, a, q, since); if (a.health < 1) a.health = Math.min(1, a.health + P.mends * since * 2 / TPD);
   // SOMEBODY: from here on people.js asks `nesting`, below (its own hunting of people is another thing, and far from the nest it is as any of its kind)
-  if (q.sure >= P.at.look && (home < N.R.sees || N.thief) && (N.thief || off(you(sim), N.x, N.y) < N.R.sees * 1.15)) { lets(a, m); const w = inner.begin(sim, a, 'watch', P.look); w.nest = q; w.who = 0; const p = you(sim); inner.look(w, p[0], p[1]); inner.say(sim, a, 'watch', { who: 0, nest: N.id }); q.said = 0; return false; }
+  if (q.sure >= P.at.look && tick >= a.miT && !sim.minds.down && !inner.safe(sim.minds, you(sim)) && (home < N.R.sees || N.thief) && (N.thief || off(you(sim), N.x, N.y) < N.R.sees * 1.15)) { lets(a, m); const w = inner.begin(sim, a, 'watch', P.look); w.nest = q; w.who = 0; const p = you(sim); inner.look(w, p[0], p[1]); inner.say(sim, a, 'watch', { who: 0, nest: N.id }); q.said = 0; return false; }
   if (q.at === 'home') {
     a.homeX = N.x; a.homeY = N.y;
     // (meat on the air: it lifts its nose, and goes; the other one after it, if there is any left)
