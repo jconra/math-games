@@ -13,8 +13,8 @@ import { wireOf } from '../../labs/holo-ui/figure.js?v=8';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { ITEMS } from './goods.js?v=8';
 import { ARMOUR, leftOf } from './rules_armour.js?v=1';
-import { loadArmour, dressing } from './armourfit.js?v=3';
-import { makeOldBones } from './oldbones.js?v=3';
+import { loadArmour, dressing } from './armourfit.js?v=4';
+import { makeOldBones } from './oldbones.js?v=4';
 import { takeOut } from './stores.js?v=7';
 
 const PIECES = ARMOUR.pieces, IDS = Object.keys(PIECES), STAND = 'Stand_Listen', MS = 4, GOES = 0.75;          // (GOES: seconds the light of a piece is on its way to your partner)
