@@ -32,7 +32,7 @@ export function makeOver(S, { x, z, h, way = 1, half = 1, walk = 1.3, turn = 1 }
       let want = pace * (Math.abs(dh) > 1 ? 0 : Math.abs(dh) > 0.5 ? 0.4 : 1); const room = go ? ahead : Math.min(ahead, -STEPS - 0.15 - half * 0.5 - W.u); want = clamp(Math.min(want, room * 1.6), 0, pace); W.v += clamp(want - W.v, -OVER.quick * 2 * dt, OVER.quick * dt); if (W.v < 0.04 && want < 0.04) W.v = 0;
       W.x += Math.sin(W.h) * W.v * dt; W.z += Math.cos(W.h) * W.v * dt; read();
       // (never off the side of the boards)
-      const u = W.u < 0 ? -W.u : Math.max(0, W.u - S.long), wide = OVER.room + 0.25 * clamp(u / STEPS); if (W.up && W.lined && Math.abs(W.t) > wide) { const t = Math.sign(W.t) * Math.max(wide, Math.abs(W.t) - 0.5 * W.v * dt); [W.x, W.z] = place(S, W.s, t); read(); } return W;
+      const u = W.u < 0 ? -W.u : Math.max(0, W.u - S.long), wide = OVER.room + 0.25 * clamp(u / STEPS); if (W.up && W.lined && Math.abs(W.t) > wide) { const t = Math.sign(W.t) * Math.max(wide, Math.abs(W.t) - 0.15 * W.v * dt); [W.x, W.z] = place(S, W.s, t); read(); } return W;
     } };
 }
 export function spanOf(land, A, B) {

@@ -46,7 +46,7 @@ export function makeCrossing(G, B) {
     for (const c of [...Q.values()]) {
       const m = T.of(c.id), up = c.W?.at.up; if (!m || !m.tame || !B.list.includes(c.r) || G.of.tame.S.mount?.on === c.id || (!up && (m.order !== 'follow' || (c.lead && rope(c.id) !== c.lead)))) { done(c); continue; } const a = c.W ? null : entry(c.id, m);
       // (you are back on its side: it need not go; on the boards it turns about, if you come at it, and again when you do not any more)
-      { const y = B.at(me), w = wayOf(c.r); if (!up) { if (!y && w && w !== c.way) { done(c); continue; } } else if (y && y.r === c.r) { const to = y.s > c.W.at.s ? 1 : -1, gap = Math.abs(y.s - c.W.at.s) - c.half, goes = me.speed > 0.2 ? Math.sign(Math.cos(me.heading - dirOf(c.r))) : 0; if (c.way === to ? goes === -to && gap < 1.4 : goes === to || (!goes && gap > 1.4)) turn(c); } else if (!y && w && w !== c.way) turn(c); }
+      { const y = B.at(me), w = wayOf(c.r); if (!up) { if (w && w !== c.way) { done(c); continue; } } else if (y && y.r === c.r) { const to = y.s > c.W.at.s ? 1 : -1, gap = Math.abs(y.s - c.W.at.s) - c.half, goes = me.speed > 0.2 ? Math.sign(Math.cos(me.heading - dirOf(c.r))) : 0; if (c.way === to ? goes === -to && gap < 1.4 : goes === to || (!goes && gap > 1.4)) turn(c); } else if (!y && w && w !== c.way) turn(c); }
       if (!c.W) {
         if (c.lead || c.kid) { begin(c, null); continue; } if (!a) { if ((c.gone = (c.gone || 0) + dt) > 3) done(c); continue; } const to = wait(c), d = Math.hypot(a.x - to.x, a.z - to.z); c.t += d < 3 ? dt : 0; if (!c.asked || Math.hypot(c.asked.x - to.x, c.asked.z - to.z) > 0.5) T.over(c.id, c.asked = to);
         if (row(c.r, c.way)[0] === c && (d < R.there || (c.t > 4 && d < 3)) && free(c)) begin(c, a); continue;
