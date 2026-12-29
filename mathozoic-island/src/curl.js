@@ -1,5 +1,5 @@
 // CURLED UP IN A BALL, as a baby lies in its egg: a pose of its own for each baby's own skeleton, nose to tail, legs folded under it. Only its joints turn, none of its bones is moved or made longer, so no skin is pulled. It is laid
-// over whatever clip the body is in, as much of it as is asked for: out of it part by part, it gets up; and with its head up it looks at a place. (Mathozoic Island's hatch.js, as taming.js `led.laid`.)
+// over whatever clip the body is in, as much of it as is asked for: out of it part by part, it gets up; and with its head up it looks at a place. (hatch.js lays it on, as labs/dino/taming.js `led.laid`.)
 //   curlOn(B, { k, up, to, breath })    after the body is posed, each frame: k 1 curled .. 0 not (or { head, body, legs, tail }, each its own); up 0 .. 1: its head raised out of the ball, looking at `to` (x, y, z in the world); breath -1 .. 1
 //   curlOn(B, null)    given back as it was            inEgg(model, scale, heading)  -> { x, y, z }: from its feet's middle to the middle of the ball, turned that way (put that on the egg's middle, and it lies in the egg)
 //   bellyOf(M)  -> { x, y, z, deep }: standing, the middle of its body, and how far under that its belly is: where hands hold it      CURL[model]        its table; tests/curl.test.mjs has every one of them in its own egg, all of it

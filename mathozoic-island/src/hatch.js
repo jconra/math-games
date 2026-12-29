@@ -1,6 +1,6 @@
 // THE HATCHING: an egg that is ready rocks and cheeps in the incubator until you come. Then: it rocks, and turns a little at each push; a crack runs out from one place, and on; a piece is pushed out and falls, then the others of the top half, a few at
 // each push, and there it lies in the lower half, curled up in a ball as it was in the egg, wet, and breathes. Its head comes up out of the ball, and it looks at you. So it stays till you pick it up; in your hands it uncurls, and is set down at your feet
-// standing; it wobbles, shakes itself, and is yours. The body is the island's own from its first moment (labs/dino/nests.js hatch, taming.js lead) and its own size all through: it fits in its egg curled up (labs/dino/curl.js), so nothing has to be hidden or grown.
+// standing; it wobbles, shakes itself, and is yours. The body is the island's own from its first moment (labs/dino/nests.js hatch, taming.js lead) and its own size all through: it fits in its egg curled up (curl.js), so nothing has to be hidden or grown.
 //   const H = makeHatch(G, { I, L, babies, done(id) })      I: incubator.js; L: lift.js; babies: babies.js
 //   H.ready(b, dt)    each frame, an egg whose days are over: it rocks by itself      H.begin(b)   you stand at it: it hatches      H.on, H.t, H.stage, H.held (you cannot walk off now), H.wait(on): you went away: it waits for you; H.leave(): you were taken away from it when it was out
 //   H.asks   it lies there and waits to be picked up      H.lift()   you do      H.over(v)   where its sign hangs
@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
 import { modelFor } from '../../labs/dino/models.js?v=4';
-import { CURL, curlOn, inEgg, bellyOf } from '../../labs/dino/curl.js?v=1';
+import { CURL, curlOn, inEgg, bellyOf } from './curl.js?v=1';
 import { makeShell } from './shell.js?v=2';
 import { CUE, WAITS, stageOf, rock, turned, falls, looks } from './hatchcue.js?v=1';
 import { ghost } from './light.js?v=4';
