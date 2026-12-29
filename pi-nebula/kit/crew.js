@@ -303,8 +303,8 @@ export const HAIR_MEANS = { braidcrown: 0.0255 };
 // BROWS AND BEARD IN THE HAIR'S COLOUR (2026-12-28, Mathozoic Island's row of hair colours): they are painted on the Tripo heads, black or brown. A head's `faceHair` picture (crew.json; made from its own paint
 // by ~/pw/space-math/rigs/round29/people/tools/facehair.py) says how much of each place of it is hair (red) and how light its strands are (green: 128 the middle, FACE_HAIR.strand stops from there to either end);
 // so much of the hair's colour is laid there. Only for a page that asks (lib.faceHair = true), and there only for a person whose colours say `brows`; every other head is drawn as it was.
-// dark: what the painted hairs themselves give back, taken away under the new colour; light: how much darker than the hair the brows of someone light-haired are (from, to: that lightness of the hair's colour); line: HAIRLINE.tone's second for them (1.45 stood as a pale rim round blond hair)
-export const FACE_HAIR = { dark: 0.012, light: 0.55, from: 0.03, to: 0.4, strand: 1.0, line: 0.95 };
+// dark: what the painted hairs themselves give back, taken away under the new colour; light: how much darker than the hair the brows of someone light-haired are (from, to: that lightness of the hair's colour); line: HAIRLINE.tone's second for them (1.45 stood as a pale rim round blond hair); deep: HAIR_STRANDS' deep and scatter for them (blond locks came out orange)
+export const FACE_HAIR = { dark: 0.012, light: 0.55, from: 0.03, to: 0.4, strand: 1.0, line: 0.95, deep: [0.35, 0.3] };
 export const HAIR_BY_LIGHT = true;
 const hairByLight = (lib, id) => { const L = lib.hairByLight === undefined ? HAIR_BY_LIGHT : lib.hairByLight; return L === true || (Array.isArray(L) && L.includes(id)); };
 
@@ -4049,6 +4049,7 @@ export async function makeCrew(lib, recipe, { far = false } = {}) {
       const mat = crewMaterial(own, plated ? 'suit' : kind, refsOf[kind], pt, kind === 'hair' ? atlas : null, kind === 'head' ? freck : null, kind === 'head' && o.geometry.attributes.crLid ? lidsAt : null, brows); o.material = mat; mats.push(mat); meshes[kind] = o;
       if (kind === 'suit' && o.geometry.attributes._tone) mat.defines.CREW_TONE = '';      // (each piece keeps its own tone)
       if (kind === 'hair' && lib.hairMeans && lib.hairMeans[R.hair]) { const r = mat.userData.crew.crHairRef.value; r.multiplyScalar(lib.hairMeans[R.hair] / (0.2126 * r.r + 0.7152 * r.g + 0.0722 * r.b)); }
+      if (kind === 'hair' && lib.faceHair && mat.userData.crew.crStrandDeep) { const d = mat.userData.crew.crStrandDeep.value; d.y = FACE_HAIR.deep[0]; d.z = FACE_HAIR.deep[1]; }
       // (A FACE PLATE: the head's own material draws the face, as a visor's is drawn (its expressions, its eye colour);
       // where on the plate and how big from crew.json's head entry `plateFace`; its layout read as the attribute crFace)
       // (EYELIDS: the head's shadow cast as its lids lie)
