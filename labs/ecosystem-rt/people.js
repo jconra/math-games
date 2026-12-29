@@ -85,15 +85,19 @@ const faced = (sim, a) => { const F = sim.folk, G = MIND.guard; if (F === null) 
 function call(sim, a, why) { sim.calls.push({ x: a.x, y: a.y, k: a.k, lin: a.lin, why, r: sim.T.callReach * Math.pow(Math.max(0.05, a.m) / 1000, 0.3), tick: sim.tick, id: a.id }); sim.callN++; if (sim.calls.length > 300) sim.calls.splice(0, sim.calls.length - 200); }          // (heard by people: no other animal goes by it)
 
 // ---- each step of an animal, after its own thinking (behaviour.js stepOne): does it mind someone, and what does it do about it ----
+// (a hunter by its own nest: parents.js. It has the same record of what it has in mind, a.mi, with the nest in it, and these are what it does it with)
+let nestMind = null; export function hookNests(f) { nestMind = f; }
+export const inner = { begin: (...o) => begin(...o), phase: (...o) => phase(...o), done: (...o) => done(...o), go: (...o) => go(...o), look: (...o) => look(...o), say: (...o) => say(...o), stuck: (...o) => stuck(...o), safe: (...o) => safe(...o), canGet: (...o) => canGet(...o), minded: (...o) => minded(...o), away: (...o) => away(...o), springs: (...o) => springs(...o), bitesAt: (a) => bitesAt(a), fenced: (...o) => seenWay(...o),
+  eatsAt(sim, a, c, most) { const at = byMeat(sim, a, c); if (!at || c.n < 1) return false; const q = begin(sim, a, 'fetch', most); q.meat = c; q.ate = 0; go(q, at[0], at[1], slowOf(a)); say(sim, a, 'smells', { smell: c.id }); return true; } };
 function mindPeople(sim, a) {
   const M = sim.minds; if (a.mi === null && (M.scare === null || sim.tick < a.miT)) { if (M.scare === null || sim.lures === null || !toMeat(sim, a)) return false; } if (a.mi === null) { const pen = a.state !== FLEE && penned(sim, a);
     // (one that is shut in minds the wall: it hunts whoever it can get at, but does not only look up at you, guard its young or go round you: it keeps off people as it walks)
     if (!(HUNT[a.k] !== null ? (!pen || hungers(sim, a)) && notices(sim, a, HUNT[a.k]) : !pen && PLANT[a.k] && ((M.scare !== 'friendly' && guards(sim, a)) || inWay(sim, a))) && (sim.lures === null || !toMeat(sim, a))) { if (!pen) return false; shut(sim, a); } }
-  const q = a.mi, h = HUNT[a.k]; if (a.inW > 0 && !q.siege && !q.shut) { done(sim, a, 20); return false; }
+  const q = a.mi, h = HUNT[a.k]; if (a.inW > 0 && !q.siege && !q.shut && !q.nest) { done(sim, a, 20); return false; }
   if (q.siege || q.shut) { a.energy = Math.max(a.energy, q.e0); a.water = Math.max(a.water, q.w0); a.tired = Math.min(a.tired, 0.6); }          // (called away from its own night, it goes home fed no worse; and nothing starves behind your wall)
   if (q.v <= 0 || a.v > 0.2 || q.gx !== q.sx || q.gy !== q.sy) { if (a.v > 0.2 || q.v <= 0 || Math.hypot(q.gx - q.sx, q.gy - q.sy) > 2) q.mvAt = sim.tick; q.gx = q.sx; q.gy = q.sy; }
   a.thinkAt = sim.tick + secs(3); a.target = null; a.food = null; a.threat = null;
-  if (q.step) stepping(sim, a, q, h); else if (q.meat && !q.siege) feeding(sim, a, q, h); else if (q.by) passes(sim, a, q); else if (q.ph === 'shut' || q.ph === 'out') pacing(sim, a, q, h); else if (h === null) young(sim, a, q); else if (q.ph === 'watch' || q.ph === 'giveway' || q.ph === 'leave' || q.ph === 'flinch') calm(sim, a, q, h); else if (['stalk', 'stop', 'crouch', 'lunge', 'strike', 'back'].includes(q.ph)) stalking(sim, a, q, h); else siege(sim, a, q, h);
+  if (q.nest && (q.ph === 'flinch' || q.ph === 'giveway')) q.nest = null; if (q.nest) nestMind(sim, a, q, h); else if (q.step) stepping(sim, a, q, h); else if (q.meat && !q.siege) feeding(sim, a, q, h); else if (q.by) passes(sim, a, q); else if (q.ph === 'shut' || q.ph === 'out') pacing(sim, a, q, h); else if (h === null) young(sim, a, q); else if (q.ph === 'watch' || q.ph === 'giveway' || q.ph === 'leave' || q.ph === 'flinch') calm(sim, a, q, h); else if (['stalk', 'stop', 'crouch', 'lunge', 'strike', 'back'].includes(q.ph)) stalking(sim, a, q, h); else siege(sim, a, q, h);
   if (a.mi === null) return false;
   const ph = a.mi.ph; a.state = ph === 'lunge' || ph === 'shove' ? CHASE : ph === 'stalk' || ph === 'stop' || ph === 'crouch' ? STALK : ph === 'warn' ? SHOW : ph === 'strike' || ph === 'test' || ph === 'leap' ? FIGHT : a.mi.v > 0 ? WANDER : IDLE; a.why = 0; return true;
 }

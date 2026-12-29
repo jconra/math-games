@@ -3336,7 +3336,7 @@ export const spRoom = (T) => T.speciesRoom > 0 && T.ownSpecies > 0;
 export const roomIx = (sim, a) => sim.roomW === 4 ? a.k * 4 + ((a.form | 0) & 3) : a.k;
 export function crowdOf(sim, k, f = -1) {
   const T = sim.T, tk = sim.tick; let cnt = 0, cF = 0, cM = 0;
-  for (const b of sim.animals) if (b.k === k && b.alive && !(b.tm !== null && b.tm.egg) /* (hatched with a person, eggs.js: it does not count) */ && (f < 0 || b.form === f) && !(T.crowdOld > 0 && b.grow >= 1 && tk - b.born > 0.75 * b.lifeSteps)) { cnt++; if (b.sex) cF++; else cM++; }
+  for (const b of sim.animals) if (b.k === k && b.alive && !(b.tm !== null && (b.tm.egg || (b.tm.mum !== null && b.tm.mum.N !== undefined))) /* (hatched with a person, eggs.js, or set down by a hunter's nest, parents.js: it does not count) */ && (f < 0 || b.form === f) && !(T.crowdOld > 0 && b.grow >= 1 && tk - b.born > 0.75 * b.lifeSteps)) { cnt++; if (b.sex) cF++; else cM++; }
   for (const q of sim.nests) if (q.alive && q.k === k && (f < 0 || (q.form | 0) === f)) { cnt += q.n; if (q.sexes) { for (let i = 0; i < q.n; i++) if (q.sexes[i]) cF++; else cM++; } else { cF += q.n / 2; cM += q.n / 2; } }
   return { cnt, cF, cM, most: mostOf(sim, k, f) };
 }
