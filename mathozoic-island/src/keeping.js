@@ -3,9 +3,11 @@
 //   const K = makeKeeping({ renderer, turn, place, off })      asked for at once, all of it
 //   K.mirrors    for makeLab (labs/wormhole/lab.js kept): what the lab's shiny things mirror
 //   K.flats      for makeIsland (labs/dino/bodies.js flatSteps): the far animals' pictures
+//   K.programs(list, first)     the graphics card's programs
 //   K.later(fn)  fn() -> promise, to be done once K.write() is called; one after another
 import * as THREE from 'three';
 import { makeKept, signOf, sizes, readBack } from '../../shared/kept.js';
+import { pack, markOf } from '../../shared/links.js';
 // (the labs' files have numbers; pi-nebula's have none: how large each is stands for it)
 const LAB = /labs\/wormhole\/|labs\/dino\/(air|lamps|daylight)/, KIT = /\/pi-nebula\/(kit|src\/planet)\/(?!crew|hair|clips|suit)[\w-]+\.js$/, BEASTS = /labs\/dino\/(bodies|models|modelnames|steps|gpuwait|air|lamps|clips)/;
 export function makeKeeping({ renderer, turn, place = 0, off = false }) {
@@ -16,6 +18,8 @@ export function makeKeeping({ renderer, turn, place = 0, off = false }) {
   return {
     mirrors: { had, sign: (fine) => signOf(files, LAB, sizes(/labs\/wormhole\/(light|models)\/(?!.*\.room$)/), sizes(KIT), fine, place), async keep(sign, made) { for (const k of PICS) { const q = await halves(made[k]); if (!q) return; await S.put('mirror ' + k, sign, q); await turn(); } } },
     flats: { had: beasts, later: (fn) => jobs.push(fn), sign: (names, cell) => signOf(files, BEASTS, sizes(/labs\/dino\/models\/.*\.glb$/), names.join(), cell), async keep(sign, rt, info) { const was = renderer.getRenderTarget(); renderer.setRenderTarget(rt); const got = readBack(renderer.getContext(), turn, rt.width, rt.height, false); renderer.setRenderTarget(was); const a = await got; if (a) await S.put('flats', sign, { a, info: [...info] }); } },
+    // (programs(list, first): what a game was drawn by (shared/links.js), begun ahead the next time by start.js; written only when it is another list. first: a new game's, which wants more than one gone on with: only if there is none yet)
+    async programs(list, first) { const had = await S.get('programs'); if (!list.length || (had && first)) return; const q = pack(list), m = markOf(q); if (had?.sign !== m) await S.put('programs', m, q); },
     later: (fn) => jobs.push(fn), async write() { while (jobs.length) try { await jobs.shift()(); await turn(); } catch (e) { console.warn('not kept', e); } },
   };
 }

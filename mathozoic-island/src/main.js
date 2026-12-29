@@ -489,7 +489,7 @@ const WAITS = 20000; let coverTo = 0, told = false;                   // (on a s
 // (the slides left, stage.js: the questions as they were chosen there; the lab's own projector goes on from the last slide to the countdown, and the
 // rooms' lamps, low till now, come up as you rise from your seat: draw)
 function fromTheSlides() { gather.math = STAGE.math(); lab.slide(STAGE.picture.texture(), 0); lab.projector.uniforms.uTime.value = STAGE.picture.uniforms.uTime.value; lab.slide(null, MELT); lab.dim(0); const M = STAGE.picture.machine; lab.root.add(M.group); M.show(false); }
-const uncover = () => { covered = false; mark('shown'); setTimeout(() => KEEP.write(), 9000); input.enabled = true; if (NEW) fromTheSlides(); else if (BACK && pushed) isle.pause(document.hidden); $('wait').classList.add('gone'); setTimeout(() => { $('wait').hidden = true; $('wait').style.display = 'none'; }, 900); };
+const uncover = () => { covered = false; mark('shown'); const drawnBy = STAGE.links?.stop(); if (drawnBy) KEEP.later(() => KEEP.programs(drawnBy, NEW)); setTimeout(() => KEEP.write(), 9000); input.enabled = true; if (NEW) fromTheSlides(); else if (BACK && pushed) isle.pause(document.hidden); $('wait').classList.add('gone'); setTimeout(() => { $('wait').hidden = true; $('wait').style.display = 'none'; }, 900); };
 // (each picture waited on to its end: the graphics card's work on the first ones, half a second of it, would else come due once the wait is gone)
 const GL = renderer.getContext(), dot1 = new Uint8Array(4);
 // (a game that goes on: the island is seen once what you built near you stands, a crate that came a moment after the picture popped up before your eyes. Not for the other parts: all of them take three times that, and come as you look round)
