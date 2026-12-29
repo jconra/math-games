@@ -269,14 +269,14 @@ function minding(sim, a, m, near) {
     if (m.via) { m.bank = false; m.lx = near.p[0]; m.ly = near.p[1]; if (off(...m.via) > (m.on && m.free ? 0.9 : 1.8)) { go('follow', ...m.via); m.v = Math.max(near.p[2], 1.4); } else { m.free = false; if (m.ph !== 'follow') phase(sim, a, 'follow'); } return; }
     if (waitsOff(sim, m, near)) { if (m.on) end(sim, a); return; }
     const asleep = a.state === REST && !m.on, short = shortOf(sim, a, near), px = PX, py = PY;
-    const W = m.on ? short > 0.9 : short > (asleep ? T.follow.wakes : T.follow.start), R = W ? waters(sim, a, m, near) : null; m.bank = R !== null && R.bank && R.dry;
+    const out = m.on && outOf(sim, a, near, stand), W = out || (m.on ? short > 0.9 : short > (asleep ? T.follow.wakes : T.follow.start)), R = W ? waters(sim, a, m, near) : null; m.bank = R !== null && R.bank && R.dry;
     if (R !== null) {
       m.lx = near.p[0]; m.ly = near.p[1]; const d = off(R.x, R.y);
       if (!R.bank) { if (stuckFor(sim, m, 'follow', R.more + d, a)) { leave(near); return; } go('follow', R.x, R.y); m.more = R.more; m.v = near.p[2]; }
       else if (d > (m.on ? (m.free ? 1.2 : 3) : T.river.graze)) { go('follow', R.x, R.y); m.v = 0; } else if (near.d < T.river.look) { m.free = false; if (m.ph !== 'follow') phase(sim, a, 'follow'); } else if (m.on) end(sim, a);
       return;
     }
-    if (W) { if (near.p[2] > 0.3) m.best = Infinity; if (stuckFor(sim, m, 'follow', short)) { leave(near); return; } go('follow', px, py); m.lx = near.p[0]; m.ly = near.p[1]; m.v = near.p[2]; }
+    if (W) { if (near.p[2] > 0.3) m.best = Infinity; if (stuckFor(sim, m, 'follow', short)) { leave(near); return; } go('follow', out ? near.p[0] : px, out ? near.p[1] : py); m.lx = near.p[0]; m.ly = near.p[1]; m.v = near.p[2]; }
     else if (m.on) { if (near.p[2] > 0.3) { m.free = false; m.lx = near.p[0]; m.ly = near.p[1]; m.until = 0; } else if (!m.until) { m.free = false; m.until = tick + secs(from([1.5, 4], a, 9)); } else if (tick >= m.until) end(sim, a); }
     return;
   }
@@ -308,6 +308,8 @@ function waters(sim, a, m, p) {
   const P = f.pts; while (f.k < P.length && (Math.hypot(P[f.k][0] - a.x, P[f.k][1] - a.y) < 2.5 || (f.k + 1 < P.length && Math.hypot(P[f.k][0] - a.x, P[f.k][1] - a.y) < 14 && W.free(a.x, a.y, P[f.k + 1][0], P[f.k + 1][1], deep) && w.clearLine(a.x, a.y, P[f.k + 1][0], P[f.k + 1][1], a.m, true)))) f.k++;
   if (f.k >= P.length) { m.ford = null; return null; } let more = 0; for (let i = f.k + 1; i < P.length; i++) more += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return { x: P[f.k][0], y: P[f.k][1], bank: false, dry: true, more };
 }
+// (a big one that waded to you does not stop with its legs in the river while you stand on land: it comes out, as far as there is room beside you)
+function outOf(sim, a, p, stand) { const w = sim.world; if (a.m <= TAME.river.big || !w.ford || p.d <= stand + 1.5 || p.d > 40) return false; const W = w.ford(); return W.depth(a.x, a.y) > 0.3 && W.depth(p.p[0], p.p[1]) < 0.1; }
 const wayIn = (sim, a, m) => { const w = sim.world, [x, y] = outside(sim, a, m.ox, m.oy), c = w.stretchAt(a.x, a.y, a.m); return c >= 0 && w.stretchAt(x, y, a.m) === c; };
 
 // ---- and the step itself ----

@@ -25,6 +25,11 @@ test('while you are still over the water, up on a bridge or in a boat, it only w
 test('a tall one walks straight over, and a light one swims as it always did', () => {
   const sim = begin(), W = sim.world.ford(), t = sim.animals.find((q) => SPECIES[q.k].id === 'tyrant' && q.grow >= 1), l = sim.animals.find((q) => SPECIES[q.k].id === 'runner' && q.grow >= 1); assert.ok(W.free(...DEEP, legs(t))); assert.ok(l.m < TAME.river.big); const a = mine(sim, 'runner', DEEP); let fords = false; const r = goes(sim, a, DEEP.slice(2), 60, (m) => { fords ||= !!m.fords; }); assert.ok(r.there !== null && r.there < 40, 'took ' + r.there); assert.ok(!fords); assert.ok(r.deepest > 1);
 });
+test('one that waded to you comes out of the river before it stops, and does not walk into you', () => {
+  const sim = begin(), W = sim.world.ford(), a = mine(sim, 'horned', [2853, 1976]), to = [2833, 1943]; let wet = 0, i = 0; for (; i < 60 / TICK && (wet < 4 || a.tm.on); i++) { tellFolk(sim, { people: [[...to, 0]] }); a.water = 1; a.energy = a.eMax; sim.runTo(sim.tick + 1); if (W.depth(a.x, a.y) > 0.8) wet++; } assert.ok(wet >= 4 && i * TICK < 40, 'it never waded over'); assert.equal(W.depth(a.x, a.y), 0, 'it stopped in the river'); assert.ok(Math.hypot(a.x - to[0], a.y - to[1]) > a.len * 0.4);
+  // (you stand so near the river that there is no room: it comes no nearer than it always does)
+  const b = mine(sim, 'horned', [2853, 1976]); for (i = 0; i < 24 / TICK; i++) { tellFolk(sim, { people: [[2836.9, 1946.9, 0]] }); b.water = 1; b.energy = b.eMax; sim.runTo(sim.tick + 1); } assert.ok(Math.hypot(b.x - 2836.9, b.y - 1946.9) > b.len * 0.4);
+});
 test('sent to the foot of a bridge a light one walks there and waits for its turn; let go, it comes to you by itself; and nobody walks through the bridge', () => {
   const sim = begin(), a = mine(sim, 'runner', DEEP), foot = [DEEP[0] + 6, DEEP[1] + 4], far = DEEP.slice(2); tellFolk(sim, { over: { id: a.id, x: foot[0], y: foot[1] } }); goes(sim, a, far, 40); assert.ok(Math.hypot(a.x - foot[0], a.y - foot[1]) < 2.2, 'it is ' + Math.hypot(a.x - foot[0], a.y - foot[1]) + ' m off'); assert.equal(sim.world.ford().depth(a.x, a.y), 0);
   // (a bar from bank to bank, as labs/dino/taming.js `bar` tells it: the way over goes round it)
