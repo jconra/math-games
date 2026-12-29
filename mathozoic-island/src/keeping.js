@@ -8,9 +8,11 @@
 //   K.later(fn)  fn() -> promise, to be done once K.write() is called; one after another
 import * as THREE from 'three';
 import { makeKept, signOf, sizes, readBack } from '../../shared/kept.js';
-import { pack, markOf } from '../../shared/links.js';
+import { pack, unpack, markOf } from '../../shared/links.js';
 // (the labs' files have numbers; pi-nebula's have none: how large each is stands for it)
 const LAB = /labs\/wormhole\/|labs\/dino\/(air|lamps|daylight)/, KIT = /\/pi-nebula\/(kit|src\/planet)\/(?!crew|hair|clips|suit)[\w-]+\.js$/, BEASTS = /labs\/dino\/(bodies|models|modelnames|steps|gpuwait|air|lamps|clips)/;
+// (the same list found again: null, or all of it. A piece of another list among them, put away by a visit that was broken off: null)
+export async function programsKept(S) { const q = await S.get('programs'); if (!q?.value?.parts) return null; const L = await Promise.all(Array.from({ length: q.value.parts }, (_, i) => S.get('programs ' + i))); return L.every((p) => p && p.sign === q.sign) ? unpack({ texts: L.flatMap((p) => p.value), ones: q.value.ones }) : null; }
 export function makeKeeping({ renderer, turn, place = 0, off = false }) {
   const S = makeKept('mathozoic', { off }), jobs = [], files = [...new Set([...document.querySelectorAll('link[rel=modulepreload]')].map((l) => l.getAttribute('href')).concat(JSON.parse(document.getElementById('rest')?.textContent || '[]')))];
   // (a target's numbers, as they lie on the card: half as fine as they are read)
@@ -26,8 +28,12 @@ export function makeKeeping({ renderer, turn, place = 0, off = false }) {
     memo,
     mirrors: { had, sign: (fine) => signOf(files, LAB, sizes(/labs\/wormhole\/(light|models)\/(?!.*\.room$)/), sizes(KIT), fine, place), async keep(sign, made) { for (const k of PICS) { const q = await halves(made[k]); if (!q) return; await S.put('mirror ' + k, sign, q); await turn(); } } },
     flats: { had: beasts, later: (fn) => jobs.push(fn), sign: (names, cell) => signOf(files, BEASTS, sizes(/labs\/dino\/models\/.*\.glb$/), names.join(), cell), async keep(sign, rt, info) { const was = renderer.getRenderTarget(); renderer.setRenderTarget(rt); const got = readBack(renderer.getContext(), turn, rt.width, rt.height, false); renderer.setRenderTarget(was); const a = await got; if (a) await S.put('flats', sign, { a, info: [...info] }); } },
-    // (programs(list, first): what a game was drawn by (shared/links.js), begun ahead the next time by start.js; written only when it is another list. first: a new game's, which wants more than one gone on with: only if there is none yet)
-    async programs(list, first) { const had = await S.get('programs'); if (!list.length || (had && first)) return; const q = pack(list), m = markOf(q); if (had?.sign !== m) await S.put('programs', m, q); },
+    // (programs(list, first): what a game was drawn by (shared/links.js), begun ahead the next time by start.js. first: a new game's, which wants more than one gone on with: only if there is none yet. Some seven
+    // million letters: put away in pieces, or it would be felt; the first, which says how many there are, last)
+    async programs(list, first) {
+      const mark = await S.get('programs'); if (!list.length || (mark && first)) return; const q = pack(list), m = await markOf(q, turn); if (mark?.sign === m) return; const parts = [[]]; let n = 0; for (const t of q.texts) { if (n > 3e5) { parts.push([]); n = 0; } parts.at(-1).push(t); n += t.length; }
+      for (let i = 0; i < parts.length; i++) { await S.put('programs ' + i, m, parts[i]); await turn(); } await S.put('programs', m, { parts: parts.length, ones: q.ones });
+    },
     later: (fn) => jobs.push(fn), async write() { while (jobs.length) try { await jobs.shift()(); await turn(); } catch (e) { console.warn('not kept', e); } },
   };
 }

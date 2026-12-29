@@ -3,15 +3,16 @@
 // its own time and its own way) is given the one that is there, or that is being made; any other text is made as ever. Nothing hangs on a sign or a number: only the same text will do.
 //   const L = makeLinks(gl)                     from now on this drawing context's programs go by here
 //   L.ahead(list, turn, few) -> promise         these made now, `few` (6) of them at a time, `turn` between: { v, f, b } each
+//   L.same                                      so far everything asked for was there, and nothing over: the list is as it was
 //   L.stop() -> [{ v, f, b }]                   what has been asked for since (each as often as it was); no more is noted down, and what was made ahead and nobody asked for is let go
-//   pack(list), unpack(it), markOf(it)          a list with each text in it once, to be kept; a list again; what tells it from another
+//   pack(list), unpack(it), markOf(it)          a list with each text in it once, to be kept; a list again; a promise of what tells it from another (long texts: `turn` between)
 //   L.stats                                     { ahead, taken, made }
 // No three.js here.
 const keyOf = (q) => q.v + '\u0000' + q.f + '\u0000' + JSON.stringify(q.b);
 // (a list as it is kept: each text once; and what tells two lists apart)
 export function pack(list) { const at = new Map(), nr = (t) => { if (!at.has(t)) at.set(t, at.size); return at.get(t); }, ones = list.map((q) => [nr(q.v), nr(q.f), q.b]); return { texts: [...at.keys()], ones }; }
 export const unpack = ({ texts, ones }) => ones.map(([v, f, b]) => ({ v: texts[v], f: texts[f], b }));
-export function markOf({ texts, ones }) { let h = 0; const add = (t) => { for (let i = 0; i < t.length; i++) h = (Math.imul(h, 31) + t.charCodeAt(i)) | 0; }; texts.forEach(add); add(JSON.stringify(ones)); return texts.length + ':' + ones.length + ':' + h; }
+export async function markOf({ texts, ones }, turn = null) { let h = 0, n = 0; for (const t of [...texts, JSON.stringify(ones)]) { for (let i = 0; i < t.length; i++) h = (Math.imul(h, 31) + t.charCodeAt(i)) | 0; if (turn && (n += t.length) > 4e5) { n = 0; await turn(); } } return texts.length + ':' + ones.length + ':' + h; }
 export function makeLinks(gl) {
   const real = {}, mine = new WeakMap(), texts = new WeakMap(), kinds = new WeakMap(), late = new WeakSet(), gone = new WeakSet(), spare = new Map(), stats = { ahead: 0, taken: 0, made: 0 }; let noted = [], on = true;
   const wrap = (k, fn) => { if (typeof gl[k] !== 'function') return; real[k] = gl[k].bind(gl); gl[k] = fn; };
@@ -42,7 +43,7 @@ export function makeLinks(gl) {
   gl.canvas?.addEventListener?.('webglcontextlost', () => { spare.clear(); on = false; });
   real.deleteShader = gl.deleteShader.bind(gl);
   return {
-    stats,
+    stats, get same() { return stats.ahead > 0 && stats.made === 0 && stats.taken === stats.ahead; },
     async ahead(list, turn, few = 6) {
       const ext = gl.getExtension('KHR_parallel_shader_compile'), lot = []; if (!ext) return;          // (without it nobody can tell when one is done without waiting for it)
       // (no more than `few` with the card at a time: whatever the page asks of it meanwhile waits for all it has been given. What each holds is not asked here:

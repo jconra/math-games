@@ -33,8 +33,8 @@ const turn = () => new Promise((go) => setTimeout(go, 0));
 test('links: a program asked for by the very same text is the one made ahead, once each; any other text is made as ever', async () => {
   const C = card(), gl = C.gl, L = makeLinks(gl), had = [{ v: 'va', f: 'fa', b: [[0, 'position']] }, { v: 'vb', f: 'fb', b: [] }]; await L.ahead(had, turn, 1); assert.equal(C.made.length, 2); assert.equal(C.slow, 0, 'nothing is asked that the page would stand still for');
   const a = ask(gl, 'va', 'fa'); assert.equal(C.made.length, 2); gl.useProgram(a); assert.equal(C.used, C.made[0]); assert.equal(gl.getUniformLocation(a, 'x').p, C.made[0]); assert.equal(C.shaders, 4, 'its texts are not worked on a second time');
-  const a2 = ask(gl, 'va', 'fa'); gl.useProgram(a2); assert.equal(C.made.length, 3); assert.equal(C.used, C.made[2], 'two that ask are never given one and the same'); ask(gl, 'vb', 'fb', [[0, 'position']]); ask(gl, 'va', 'fa '); assert.equal(C.made.length, 5); assert.deepEqual(L.stats, { ahead: 2, taken: 1, made: 3 });
-  gl.useProgram(null); assert.equal(C.used, null);
+  const a2 = ask(gl, 'va', 'fa'); gl.useProgram(a2); assert.equal(C.made.length, 3); assert.equal(C.used, C.made[2], 'two that ask are never given one and the same'); ask(gl, 'vb', 'fb', [[0, 'position']]); ask(gl, 'va', 'fa '); assert.equal(C.made.length, 5); assert.deepEqual(L.stats, { ahead: 2, taken: 1, made: 3 }); assert.equal(L.same, false);
+  gl.useProgram(null); assert.equal(C.used, null); const C2 = card(), L2 = makeLinks(C2.gl); assert.equal(L2.same, false); await L2.ahead(had, turn); ask(C2.gl, 'va', 'fa'); assert.equal(L2.same, false); ask(C2.gl, 'vb', 'fb', []); assert.equal(L2.same, true);
 });
 test('links: the list of a visit is what was asked for; what nobody asked for is let go; afterwards it all goes on as before', async () => {
   const C = card(), gl = C.gl, L = makeLinks(gl); await L.ahead([{ v: 'old', f: 'old', b: [] }], turn); ask(gl, 'v', 'f1'); ask(gl, 'v', 'f2'); const list = L.stop(); assert.equal(C.let, 1); assert.deepEqual(list.map((q) => q.f), ['f1', 'f2']); assert.deepEqual(list[0].b, [[0, 'position']]);
@@ -43,6 +43,7 @@ test('links: the list of a visit is what was asked for; what nobody asked for is
 test('links: what a program or a shader is asked, or has done to it, before its link is answered as without all this', () => {
   const C = card(), gl = C.gl; makeLinks(gl); const s = gl.createShader(gl.VERTEX_SHADER); gl.shaderSource(s, 'x'); gl.compileShader(s); assert.equal(gl.getShaderInfoLog(s), 'ok'); assert.equal(gl.getShaderSource(s), 'x'); const p = gl.createProgram(); assert.equal(gl.isProgram(p), false); gl.useProgram(p); gl.attachShader(p, s); gl.bindAttribLocation(p, 1, 'n'); gl.linkProgram(p); assert.equal(C.made[0].text, 'x'); assert.deepEqual(C.made[0].b, [[1, 'n']]);
 });
-test('links: a list is kept with each text in it once, comes back the same, and another list has another mark', () => {
-  const list = [{ v: 'v', f: 'f1', b: [] }, { v: 'v', f: 'f2', b: [[0, 'p']] }], q = pack(list); assert.equal(q.texts.length, 3); assert.deepEqual(unpack(structuredClone(q)), list); assert.equal(markOf(q), markOf(pack(unpack(q)))); assert.notEqual(markOf(q), markOf(pack(list.slice(0, 1)))); assert.notEqual(markOf(q), markOf(pack([list[0], { ...list[1], b: [] }])));
+test('links: a list is kept with each text in it once, comes back the same, and another list has another mark', async () => {
+  const list = [{ v: 'v', f: 'f1', b: [] }, { v: 'v', f: 'f2', b: [[0, 'p']] }], q = pack(list); assert.equal(q.texts.length, 3); assert.deepEqual(unpack(structuredClone(q)), list); const M = await markOf(q); let turns = 0; assert.equal(M, await markOf(pack(unpack(q)), async () => { turns++; })); assert.equal(turns, 0); assert.notEqual(M, await markOf(pack(list.slice(0, 1)))); assert.notEqual(M, await markOf(pack([list[0], { ...list[1], b: [] }])));
+  const long = pack([{ v: 'x'.repeat(5e5), f: 'y'.repeat(5e5), b: [] }]); assert.equal(await markOf(long), await markOf(long, async () => { turns++; })); assert.equal(turns, 2);
 });

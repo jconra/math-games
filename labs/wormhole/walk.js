@@ -61,7 +61,7 @@ export async function walkShapes({ built, cutter, ball = null }) {
   const tC = performance.now();
   // (A CAMERA'S LINE IS FELT BY A PART ONLY FROM INSIDE ITS VOXELS' BOX, walls.js: two corners far off, one deep under the ground and one
   // high over the roof, make that box reach round the lab, for a person outside with the lab between them and the camera)
-  const B = new THREE.Box3(); for (const g of solid) { g.computeBoundingBox(); B.union(g.boundingBox); } const [a, b] = [B.min.clone().sub(new THREE.Vector3(12, 6, 12)), B.max.clone().add(new THREE.Vector3(12, 6, 12))], ends = soup([a, b].flatMap((v) => [...v.toArray(), ...v.toArray(), ...v.toArray()]));
+  const B = new THREE.Box3(); for (const g of solid) { g.computeBoundingBox(); B.union(g.boundingBox); if (!ball) await turn(); /* (the whole lab's, made while somebody walks about outside) */ } const [a, b] = [B.min.clone().sub(new THREE.Vector3(12, 6, 12)), B.max.clone().add(new THREE.Vector3(12, 6, 12))], ends = soup([a, b].flatMap((v) => [...v.toArray(), ...v.toArray(), ...v.toArray()]));
   const [away, feet] = await Promise.all([voxelsAway([...solid, ends]), floorsOf(up)]), ahead = away || await wallsAhead({ zones: [...solid, ends].map((g, i) => ({ id: 'v' + i, merged: { glass: g } })) });
   const tris = (L) => L.reduce((n, g) => n + (g.index ? g.index.count : g.attributes.position.count) / 3, 0);
   return { part: { solid, up, voxels: ahead.station, floors: feet, doors: doors.map(({ D, box }) => ({ D, box })) }, doors, shade, fine, stats: { clipMs: Math.round(tC - t0), voxelMs: Math.round(performance.now() - tC), tris: tris(solid), shade: tris(shade), fine: tris(fine), voxelMB: +(ahead.station.bytes / 1048576).toFixed(1) } };
@@ -80,7 +80,7 @@ function ask(what) {
 }
 const plain = (geos) => geos.map((g) => ({ p: g.attributes.position.array, ix: g.index ? g.index.array : null }));
 async function voxelsAway(geos, size = 0.1) {
-  const box = new THREE.Box3(); for (const g of geos) { g.computeBoundingBox(); box.union(g.boundingBox); } const V = new Voxels(box, size), out = await ask({ what: { size, min: V.min.toArray(), n: [V.nx, V.ny, V.nz], lists: plain(geos) } });
+  const box = new THREE.Box3(); for (const g of geos) { if (!g.boundingBox) g.computeBoundingBox(); box.union(g.boundingBox); } const V = new Voxels(box, size), out = await ask({ what: { size, min: V.min.toArray(), n: [V.nx, V.ny, V.nz], lists: plain(geos) } });
   if (!out) return null; V.brick = out.brick; V.pool = out.pool; V.used = out.used; return { station: V };
 }
 // (the floors: made here, wallsAhead makes a set's floors from what it is given as floor)

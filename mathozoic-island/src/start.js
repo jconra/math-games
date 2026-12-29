@@ -11,7 +11,8 @@ import { openSave, SCARES } from './save.js?v=14';
 import { EVERYONE, CAST, other } from './cast.js?v=8';
 import { unitFor } from '../../labs/holo-ui/unit.js?v=1';
 import { makeKept } from '../../shared/kept.js';
-import { makeLinks, unpack } from '../../shared/links.js';
+import { makeLinks } from '../../shared/links.js';
+import { programsKept } from './keeping.js?v=1';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), T = window.__start = { took: {}, frames: [] }, took = (k) => { T.took[k] ??= Math.round(performance.now()); };
 // ("New game" on "Welcome back" opens the page again with ?new=again, and somebody else's card with ?play=<their id>: the island being made behind the slides is the one played last.
@@ -128,7 +129,7 @@ async function slides() {
   // hand is still on the slides; then the game. Without them (a file did not come) the choice goes on by the pictures, and main.js makes the two of you
   async function more() {
     // (the programs this browser's games went by last time, begun while the graphics card has nothing else to do: shared/links.js)
-    if (Q.get('kept') !== '0') { const L = STAGE.links = makeLinks(renderer.getContext()); if (SAVED) makeKept('mathozoic').get('programs').then((q) => { if (q) return L.ahead(unpack(q.value), () => new Promise((go) => setTimeout(go, 4))); }).catch((e) => console.warn('the programs', e)); }
+    if (Q.get('kept') !== '0') { const L = STAGE.links = makeLinks(renderer.getContext()); if (SAVED) programsKept(makeKept('mathozoic')).then((list) => list && L.ahead(list, () => new Promise((go) => setTimeout(go, 4)))).catch((e) => console.warn('the programs', e)); }
     // (what is heard, straight after the first picture: how risky it is to be is the first thing chosen, before anybody sits there. main.js asks for the same two files and goes on with the same sounds)
     Promise.all([import('./sounds.js?v=19'), import('./settings.js?v=2')]).then(([{ makeSounds }, { openSettings }]) => { STAGE.sounds ||= makeSounds({ you: other(CAST[P.who.partner].body), loud: openSettings().loud, back: SAVED }); took('sounds'); }).catch((e) => console.error(e));
     if (!SAVED) pictures.first(); if (!SAVED) /* ("Welcome back" is only ever seen from your seat, where all there is to see is there) */ openRoom(fetch(WHOLE)).then((all) => STAGE.frame(() => { if (over) return; room.whole(all); G.whole = true; took('whole'); })).catch((e) => console.warn('Mathozoic Island: the rest of the room did not come', e));
