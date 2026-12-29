@@ -25,9 +25,9 @@ export const ROPES = {
     // a post's own height and thickness (half)
     post: [1.3, 0.085],
     // your small animals come over it behind you (crossing.js; which are small: labs/ecosystem-rt/tamerules.js `river.big`, 600 kg). Metres: how near its end one is that comes over it, and how far beyond it you may be; how close
-    // it comes behind a person, and two of them in the row; `there`: near enough to its place in the row; `body`: how much of its length counts, either way from its middle. pace: how fast it walks on the boards at the most, m/s.
+    // it comes behind a person, and two of them in the row; sees: so far before the end it looks who stands where it comes off, `clear` past the steps with all of it; aside: so much room one of yours that stands there makes; `there`: near enough to its place in the row; `body`: how much of its length counts, either way from its middle. pace: how fast it walks on the boards at the most, m/s.
     // mate: so many seconds it lets your partner go first. gives: how much deeper the boards go down under one than under a person, for each root of its weight over a person's (80 kg), and never more than `most`, metres
-    over: { near: 30, far: 60, gap: 0.6, apart: 0.7, there: 1.6, body: 0.3, pace: 1.6, mate: 8, gives: [80, 0.5], most: 0.18 },
+    over: { near: 30, far: 60, gap: 0.6, apart: 0.7, sees: 5, clear: 0.5, aside: 0.8, there: 1.6, body: 0.3, pace: 1.6, mate: 8, gives: [80, 0.5], most: 0.18 },
     // what it takes: logs for the posts, and for each so many metres boards and rope
     logs: 4, each: 2, boards: 3, rope: 1,
   },

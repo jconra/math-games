@@ -8,7 +8,7 @@ import { ROPES } from './rules_ropes.js?v=1';
 const R = ROPES.bridge.over, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
 export function makeCrossing(G, B) {
-  const { isle, me, partner } = G, T = isle.tame, Q = new Map(); let looked = 0, now = 0;
+  const { isle, me, partner } = G, T = isle.tame, Q = new Map(), aside = new Map() /* who has stepped aside, and for whom */; let looked = 0, now = 0;
   const entry = (id, m) => (m && m.x != null ? isle.near(m.x, m.z, 1.5, 'animals').animals.find((a) => a.id === id) || null : null), baby = (id) => G.of.eggs?.babies?.list?.get(id) || null, rope = (id) => { const L = G.of.ropes?.lead?.on.get(id); return L && L.how === 'lead' ? L : null; };
   const past = (r, s) => (s < 0 ? -s : s > r.long ? s - r.long : 0), small = (m) => m.kg != null && m.kg <= T.rules.river.big;
   // which way you are going over it (from the bank you stepped on at), or have gone: 1, -1, or 0: you have nothing to do with it
@@ -32,12 +32,24 @@ export function makeCrossing(G, B) {
   const dirOf = (r) => Math.atan2(r.b[0] - r.a[0], r.b[2] - r.a[2]), turn = (c) => { c.way = -c.way; c.W.back(); };
   // (over it, or no longer to go over: it is the island's again, or the rope's, or at your heels)
   function done(c) {
-    Q.delete(c.id); if (c.asked) T.over(c.id); if (!c.W) return; B.off(c.pos); const q = c.q; q.floor = undefined; q.y = undefined; q.look = null; if (c.kid) { c.kid.held = false; c.kid.H.leap(q.x, q.z, q.h); c.kid.pos.set(q.x, isle.heightAt(q.x, q.z), q.z); } else if (c.lead) { if (rope(c.id) === c.lead) c.lead.W.leap(q.x, q.z, q.h); } else T.lead(c.id);
+    Q.delete(c.id); for (const [id, o] of aside) if (o === c) { aside.delete(id); T.over(id); } if (c.asked) T.over(c.id); if (!c.W) return; B.off(c.pos); const q = c.q; q.floor = undefined; q.y = undefined; q.look = null; if (c.kid) { c.kid.held = false; c.kid.H.leap(q.x, q.z, q.h); c.kid.pos.set(q.x, isle.heightAt(q.x, q.z), q.z); } else if (c.lead) { if (rope(c.id) === c.lead) c.lead.W.leap(q.x, q.z, q.h); } else T.lead(c.id);
   }
   // who is before it on the boards, as metres it may still go: people, and those of yours that went first
   function before(c) {
     const W = c.W.at, r = c.r; let room = Infinity; const see = (u, half) => { if (u > W.u + 0.05) room = Math.min(room, u - W.u - half - c.half); }; for (const P of [me, partner]) { const y = B.at(P); if (y && y.r === r) see(c.way > 0 ? y.s : r.long - y.s, 0.3 + R.gap); }
     for (const o of Q.values()) if (o !== c && o.r === r && o.W && (o.W.at.up || o.W.at.u > W.u)) see(o.way === c.way ? o.W.at.u : r.long - o.W.at.u, o.half + R.apart); return room;
+  }
+  // who stands in its way where it comes off, from the last boards to clear of the steps, as metres it may still go: it stops short of them; one of yours that only stands there with you steps aside for it
+  function wayOff(c) {
+    const W = c.W.at, r = c.r, end = r.long + STEPS, clear = end + c.half + R.clear; if (W.u < r.long - R.sees || W.u >= clear) return Infinity; let room = Infinity;
+    const see = (x, z, h, half, wide) => { let hit = false; for (const k of half ? [-1, -0.5, 0, 0.5, 1] : [0]) { const [s, t] = own(r, x + Math.sin(h) * half * k, z + Math.cos(h) * half * k), u = c.way > 0 ? s : r.long - s; if (Math.abs(t) > c.wide + wide + 0.1 || u < W.u + 0.05 || u - wide > clear) continue; hit = true; room = Math.min(room, u - wide - R.gap - W.u - c.half); } return hit; };
+    if (!B.at(me)) see(me.pos.x, me.pos.z, 0, 0, 0.3); /* (your partner steps aside without being asked) */
+    const [ex, ez] = place(r, c.way > 0 ? end : -STEPS), wet = (q) => (isle.waterDepthAt(...q) || 0) > 0.1;
+    for (const a of isle.near(ex, ez, c.half + 5, 'animals').animals) {
+      if (a.id === c.id || Q.get(a.id)?.W || !see(a.x, a.z, a.heading, Math.max(0, (a.half || 0) - a.wide / 2), a.wide / 2)) continue; const m = T.of(a.id); if (!m?.tame || m.order !== 'follow' || T.led(a.id) || aside.has(a.id) || Q.has(a.id)) continue;
+      const [, t] = own(r, a.x, a.z), off = c.wide + a.wide / 2 + (a.half || 1) + R.aside, spot = (k, on) => place(r, c.way > 0 ? end + on : -STEPS - on, k * off), k = t < 0 ? -1 : 1, to = [[k, 1], [-k, 1], [k, 4], [-k, 4]].map((q) => spot(...q)).find((q) => !wet(q)); if (to) { aside.set(a.id, c); T.over(a.id, { x: to[0], z: to[1] }); }
+    }
+    return room;
   }
   // (may it step on: nobody else of yours is on the boards, and your partner is not about to go first)
   function free(c) { for (const o of Q.values()) if (o !== c && o.r === c.r && o.W && o.W.at.up && !(o.lead || o.kid)) return false; if (c.lead) return true; const y = B.at(me); if (y && y.r === c.r && (c.way > 0 ? y.s : c.r.long - y.s) < (c.kid ? 0.6 : 2)) return false; const [ps, pt] = own(c.r, partner.pos.x, partner.pos.z), pu = c.way > 0 ? ps : c.r.long - ps; return !(pu < 0.5 && pu > -9 && Math.abs(pt) < 9 && c.t < R.mate); }
@@ -53,7 +65,7 @@ export function makeCrossing(G, B) {
         if (row(c.r, c.way)[0] === c && (d < R.there || (c.t > 4 && d < 3)) && free(c)) begin(c, a); continue;
       }
       if (up) c.on = true; const y = B.at(me), mine = c.lead || c.kid, gap = y && y.r === c.r ? Math.abs(y.s - c.W.at.s) : Math.hypot(me.pos.x - c.q.x, me.pos.z - c.q.z), pace = mine ? clamp(0.7 + (gap - c.half - 0.6) * 0.9, 0.6, Math.max(c.walk * 1.3, me.speed * 1.15 + 0.3)) : Math.min(R.pace, c.walk * 1.15); c.t += dt;
-      const W = c.W.step(dt, { ahead: before(c), go: c.on || free(c), pace }), q = c.q; q.x = W.x; q.z = W.z; q.h = W.h; q.v = W.v; c.pos.speed = W.v; q.mood = 'idle';
+      const off = wayOff(c); if (c.on && !up && off < c.half) { done(c); continue; } /* (off the steps already: the island takes it round them) */ const W = c.W.step(dt, { ahead: Math.min(before(c), off), go: c.on || free(c), pace }), q = c.q; q.x = W.x; q.z = W.z; q.h = W.h; q.v = W.v; c.pos.speed = W.v; q.mood = 'idle';
       if (W.up) { B.set(c.pos, c.r, W.s, W.t, { kg: c.kg, half: c.half, wide: c.wide }); q.x = c.pos.x; q.z = c.pos.z; q.y = c.pos.y; } else { B.off(c.pos); c.pos.set(W.x, isle.heightAt(W.x, W.z), W.z); q.y = undefined; } if (c.kid) c.kid.pos.set(q.x, q.y ?? c.pos.y, q.z);
       if (W.over || (c.on && !W.up && c.lead)) done(c);
     }
