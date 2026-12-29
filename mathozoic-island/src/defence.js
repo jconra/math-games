@@ -6,15 +6,15 @@
 //   live(piece)    is there power in the wire on that piece of fence          high(P)   how high over the ground someone stands (the lookout), or 0
 import { makeLamps } from '../../labs/dino/lamps.js?v=3';
 import { dark as darkAt } from './powersum.js?v=5';
-import { passed } from './rules_defence.js?v=3';
-import { makeCampfire } from './campfire.js?v=10';
-import { makeFloods, makeTowers } from './lights.js?v=8';
-import { makeWire } from './wire.js?v=11';
+import { passed } from './rules_defence.js?v=4';
+import { makeCampfire } from './campfire.js?v=11';
+import { makeFloods, makeTowers } from './lights.js?v=9';
+import { makeWire } from './wire.js?v=12';
 import { makeSwitchOn } from './switchon.js?v=1';
-import { makeLookout } from './lookout.js?v=9';
-import { makeTurrets } from './turret.js?v=9';
-import { makeTorch } from './torch.js?v=6';
-import { makeShutIn } from './shutin.js?v=2';
+import { makeLookout } from './lookout.js?v=10';
+import { makeTurrets } from './turret.js?v=10';
+import { makeTorch } from './torch.js?v=7';
+import { makeShutIn } from './shutin.js?v=3';
 
 export async function make(G) {
   const S = G.of.stations, { isle, camera, lab, gather } = G; if (!S) return {}; const fns = [], had = G.had || {}; let hour = null;

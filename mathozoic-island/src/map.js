@@ -17,7 +17,7 @@
 //     isle(): the island, or null while there is none     out(): are you out (or have you been)     asking(): is a question's card up     place: { x, z, r } the lab
 import { makeMap, signOf } from '../../labs/holo-ui/map.js?v=14';
 import { UNIT, spotOf } from '../../labs/holo-ui/unit.js?v=1';
-import { RULES } from './rules.js?v=12';
+import { RULES } from './rules.js?v=13';
 import { landSteps, marked, beasts, makeMarks, makeBeen, FADE } from './mapland.js?v=4';
 import { landAt } from '../../labs/holo-ui/maplogic.js?v=3';
 import { EDGE } from '../../labs/holo-ui/holo.js?v=10';

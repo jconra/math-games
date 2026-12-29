@@ -13,7 +13,7 @@
 //   S.update(camera)                          each frame: the ears
 //   S.step(surface, { at, k, values })        one foot landing (feet.js)
 //   S.heard                                   can anything be heard yet;  S.state() for the rigs: what was played, when
-export const PATCH_FILE = '../../labs/dino/audio/patch.js?v=14';
+export const PATCH_FILE = '../../labs/dino/audio/patch.js?v=15';
 // near: heard whole within so many metres, then softer as near / distance to the power `off`; far: nothing past it; g: how loud (an animal's
 // call beside you is 1); echo: how much of the room's or the open air's echo it keeps
 const spoken = { g: 1, near: 4, far: 40, off: 1, echo: 0.35, later: true, voice: true }; const FOOT = { g: 0.56, near: 3, far: 14, off: 1, echo: 0.25 }, pushed = { g: 1, near: 2, far: 25, off: 1.3, echo: 0.35 };
@@ -56,7 +56,7 @@ export const SOUNDS = {
   // the weather (weather.js): all round; the rain on the roof is what is heard of it inside
   rain: { patch: 'DINO — RAIN', ...all, goes: true }, 'rain on roof': { patch: 'DINO — RAIN ON THE ROOF', ...all, goes: true }, 'storm wind': { patch: 'DINO — STORM WIND', ...all, goes: true }, 'thunder near': { patch: 'DINO — THUNDER NEAR', ...all, tone: true }, 'thunder far': { patch: 'DINO — THUNDER FAR', ...all, tone: true },
   // the nights and what keeps them off (danger.js, defences.js)
-  alarm: { patch: 'DINO — ALARM', ...going(12, 260) }, floodlight: { patch: 'DINO — FLOODLIGHT ON', ...wild(4, 60) }, 'fence hums': { patch: 'DINO — FENCE HUMS', ...going(1.5, 12) }, 'fence sparks': { patch: 'DINO — FENCE SPARKS', ...wild(6, 140) }, 'big step': { patch: 'DINO — BIG STEP', ...wild(12, 220) }, 'heavy step': { patch: 'DINO — HEAVY STEP', ...wild(5, 70) }, 'big hunter rumbles': { patch: 'DINO — BIG HUNTER CALL', ...wild(12, 240), tone: false },
+  alarm: { patch: 'DINO — ALARM', ...wild(12, 260), tone: false }, floodlight: { patch: 'DINO — FLOODLIGHT ON', ...wild(4, 60) }, 'fence hums': { patch: 'DINO — FENCE HUMS', ...going(1.5, 12) }, 'fence sparks': { patch: 'DINO — FENCE SPARKS', ...wild(6, 140) }, 'big step': { patch: 'DINO — BIG STEP', ...wild(12, 220) }, 'heavy step': { patch: 'DINO — HEAVY STEP', ...wild(5, 70) }, 'big hunter rumbles': { patch: 'DINO — BIG HUNTER CALL', ...wild(12, 240), tone: false },
   'claws on wood': { patch: 'DINO — CLAWS ON WOOD', ...wild(5, 110) }, 'wood gives': { patch: 'DINO — WOOD GIVES', ...wild(6, 160) }, 'knocked down': { patch: 'DINO — KNOCKED DOWN', ...wild(3, 30) }, waking: { patch: 'DINO — WAKING', g: 1, echo: 0, later: true, wild: true },
   spear: { patch: 'DINO — SPEAR THRUST', ...wild(3, 40) }, bow: { patch: 'DINO — BOW SHOT', ...wild(3, 50) }, 'arrow lands': { patch: 'DINO — ARROW LANDS', ...wild(4, 60) }, rifle: { patch: 'DINO — RIFLE SHOT', ...wild(14, 500) }, gauss: { patch: 'DINO — GAUSS SHOT', ...wild(12, 400) }, ballista: { patch: 'DINO — BALLISTA SHOT', ...wild(8, 220) }, 'ballista wound': { patch: 'DINO — BALLISTA WOUND', ...wild(3, 40) }, 'bolt laid': { patch: 'DINO — BOLT LAID ON', ...wild(3, 30) }, 'rifle bolt': { patch: 'DINO — RIFLE BOLT', ...wild(2, 25) }, sonic: { patch: 'DINO — SONIC PUSH', ...wild(12, 260) },
   // your animals, the nests, the message home
@@ -177,7 +177,7 @@ export function makeSounds({ you = 'man', log = false, loud = 1, back = false } 
     // (a line spoken, by its short name: how long it is, null while this page's copy has not got it; and are these all here to be played this moment)
     secs: (name) => { const patch = nameOf(SOUNDS[name]); if (!has(patch)) return null; const f = E.clipsOf(E.PATCH_PRESETS[patch])[0], b = f && E.clipBuffer(f); return b ? b.duration : E.PATCH_PRESETS[patch].dur || 2; },
     here: (names) => S.heard && names.every((n) => { const patch = nameOf(SOUNDS[n]); return !has(patch) || E.clipsOf(E.PATCH_PRESETS[patch]).every((f) => E.clipBuffer(f)); }),
-    engine,
+    engine, /* (for the music, tunes.js: the engine, the context, where everything goes; null until something can be heard) */ get player() { return S.heard ? { engine: E, ctx, dest: master } : null; },
     charge(on) { if (on) { if (!charging) charging = start(SOUNDS.charge, nameOf(SOUNDS.charge)) || { h: null }; } else if (charging) { charging.h?.stop?.(on === false ? 0.25 : 0.005); charging = null; } },
     cut() { if (charging) { charging.h?.stop?.(0.005); charging = null; } },
     air(open, e) { if (!S.heard) return; if (!outside && open > 0.9 * S.hush) { outside = true; fetchLines(); }          /* (open comes hushed by the rain: whoever first goes out in a storm hears people speak too) */ const want = airOf(e); for (const k of ['day', 'night']) { const g = want[k] * open; if (g > 0.001 && !air[k]) air[k] = start(SOUNDS[k], nameOf(SOUNDS[k]), { k: 0, held: true }); const v = air[k]; if (!v) continue; v.k = g; if (g <= 0.001) { v.h?.stop?.(0.4); air[k] = null; } } },

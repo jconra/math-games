@@ -9,7 +9,7 @@
 //   P.look(id)    { name, title, tone, head, hair, tint } as they are now (tint: the hair's colour); P.heads(id), P.hairs(id): what they can change to
 //   P.change('tone' | 'head' | 'hair' | 'tint', d), P.tone(k), P.tint(k), P.name(text)       P.version: goes up with every change
 //   P.two()       { me: { id, ...look }, partner: { id, ...look } }: what is kept, and what the game is made of
-import { CAST, tidyLook, cleanName, offered, toneOf, tintOf } from './cast.js?v=7';
+import { CAST, tidyLook, cleanName, offered, toneOf, tintOf } from './cast.js?v=8';
 export function makePick({ rules, had }) {
   const looks = {}, tell = () => { P.version++; }; for (const id of rules.pick) looks[id] = tidyLook(id, null, rules); for (const k of ['me', 'partner']) { const { id, ...L } = had[k]; looks[id] = tidyLook(id, L, rules); }
   // (nobody at the table wears another's face: one that someone else there has on is passed over)

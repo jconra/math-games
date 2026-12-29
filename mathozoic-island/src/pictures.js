@@ -5,8 +5,8 @@
 //                                   lightest, a middle and the darkest of the tones; any other tone lies between two of them, and is worked out here. Asked for when it is first shown, never before
 //                                   Their hair is black in all of those. Two rows more: how much light the hair gives back for its colour, and how much the brows and the beard do: the colour picked is laid on by them
 //   const P = makePictures({ onHere })     P.get(id, look) -> a canvas, or null while it is fetched (onHere() when it has come)      P.first(): the ones of everyone's page, asked for
-import { CAST } from './cast.js?v=7';
-import { RULES } from './rules.js?v=12';
+import { CAST } from './cast.js?v=8';
+import { RULES } from './rules.js?v=13';
 const FACE_HAIR = { light: 0.55, from: 0.03, to: 0.4 };          // (crew.js FACE_HAIR's: tests/who.test.mjs holds the two together)
 // (CELL: dots across one of them; twice what it was since they are shown large, a face at a time)
 export const CELL = 600, ROWS = [0, 3, 7], HAIR = ROWS.length + 1, BROWS = HAIR + 1;

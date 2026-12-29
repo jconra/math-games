@@ -1,6 +1,6 @@
 // Your animals, the plain rules of them (src/tame.js, src/rules_tame.js), with no page.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { TAME, HUNTER, handfulsLeft } from '../src/rules_tame.js?v=8'; import { factsOf, LADDER, FITS } from '../../labs/dino/feedsum.js?v=2'; import { cleanName } from '../src/cast.js?v=7';
+import { TAME, HUNTER, handfulsLeft } from '../src/rules_tame.js?v=8'; import { factsOf, LADDER, FITS } from '../../labs/dino/feedsum.js?v=2'; import { cleanName } from '../src/cast.js?v=8';
 // (tame.js stands on three.js, which node has not: its plain calls are read out of it)
 const src = fs.readFileSync(new URL('../src/tame.js', import.meta.url), 'utf8'), pure = (name) => { const i = src.indexOf('export function ' + name) >= 0 ? src.indexOf('export function ' + name) : src.indexOf('export const ' + name); assert.ok(i >= 0, name); return src.slice(i, src.indexOf('\n', i)).replace('export ', ''); };
 const { pickKind, moreWord, freeName } = new Function('LADDER', 'FITS', 'TAME', ['pickKind', 'moreWord', 'freeName'].map(pure).join('\n') + '\nreturn { pickKind, moreWord, freeName };')(LADDER, FITS, TAME);
@@ -48,7 +48,7 @@ test('pushed one way through jungle it finds its own way round the trunks, a sma
     const q = { x: 0, z: 0, h: 2.5, v: 0 }; for (let i = 0; i < 40 * 60; i++) { const near = T.filter((t) => Math.hypot(t.x - q.x, t.z - q.z) < A.half + A.r + 6); steps(q, 1 / 60, { to: 0, push: 1 }, A, { can: all, shapes: near }); if (i % 20 === 0) for (const t of near) assert.ok(inside(t, q.x, q.z, A.r)[0] < 0.05, 'through a trunk'); } assert.ok(q.z > 30, `${A.kg} ${seed}: ${q.z}`);
   }
 });
-import { inFront } from '../src/reach.js?v=15'; import { capsuleOf } from '../../labs/ecosystem-rt/physics.js?v=36'; import { SPECIES } from '../../labs/ecosystem-rt/species.js?v=38';
+import { inFront } from '../src/reach.js?v=16'; import { capsuleOf } from '../../labs/ecosystem-rt/physics.js?v=36'; import { SPECIES } from '../../labs/ecosystem-rt/species.js?v=38';
 test('its pack stays open wherever its sign shows: at its head, at its side, small and huge', () => {
   const src = fs.readFileSync(new URL('../src/beastpack.js', import.meta.url), 'utf8'), line = (n) => { const i = src.indexOf('export const ' + n); assert.ok(i >= 0, n); return src.slice(i, src.indexOf('\n', i)).replace('export ', ''); }, { packReach, flank } = new Function('LOAD', 'clamp', line('packReach') + '\n' + line('flank') + '\nreturn { packReach, flank };')(LOAD, (v, a, b) => Math.max(a, Math.min(b, v)));
   for (const kind of ['horned', 'clubtail', 'longneck', 'runner', 'duckbill']) { const sp = SPECIES.find((q) => q.id === kind); assert.ok(sp, kind); for (const len of [2, 4, 6.5, 8, 12, 20, 26]) { const [half, r] = capsuleOf(len, sp.shape.body), a = { half, wide: r * 2 }; let shown = 0;

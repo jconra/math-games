@@ -7,11 +7,11 @@
 import { bestTool, store, add, count, room } from '../../labs/holo-ui/logic.js?v=9';
 import { still as standing, inside, BODY } from '../../labs/dino/walk.js?v=6';
 import { toWorld } from '../../labs/dino/footprint.js?v=2';
-import { RULES } from './rules.js?v=12';
+import { RULES } from './rules.js?v=13';
 import { WORTH } from './rules_things.js?v=8';
 import { calm } from './free.js?v=2';
 import { takeOut, wants } from './stores.js?v=7';
-import { tooThick, swingsBy, swingsWith, berriesOf } from './reach.js?v=15';
+import { tooThick, swingsBy, swingsWith, berriesOf } from './reach.js?v=16';
 import { makeTrek } from './trek.js?v=1';
 import { isDark } from './rules_orders.js?v=6';
 import { choose, watchSpots, pour } from './jobrules.js?v=7';

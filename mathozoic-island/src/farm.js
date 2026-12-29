@@ -15,7 +15,7 @@ import { FARM as R } from './rules_farm.js?v=1';
 import { askPlanting, shapeOf, plantOne } from './farmsum.js?v=7';
 import { real } from './kinds.js?v=6';
 import { makeBend } from './bend.js?v=3';
-import { turnTo } from './people.js?v=17';
+import { turnTo } from './people.js?v=18';
 import { word } from './say.js?v=7';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 }, WHAT = { bush: 'bush', sapling: 'tree' }, KIND = { bush: 'bush', tree: 'sapling' }, NAME = { bush: 'Berry bush', tree: 'Fruit tree' };

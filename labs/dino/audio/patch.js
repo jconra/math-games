@@ -1,4 +1,4 @@
-// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs dino, from the Sound Lab at commit 5a013a0. Change the engine (engine.js) or a sound (sounds/dino.js) there and sync again.
+// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs dino, from the Sound Lab at commit 6bc416a. Change the engine (engine.js) or a sound (sounds/dino.js) there and sync again.
 // engine.js — the Sound Lab's modular patch engine, and only the engine: no sounds are written here. The sounds
 // are plain data in sounds/, one file per project; patch.js puts the two together for the lab's pages, and
 // tools/sync.mjs makes each game's copy from them (README: "Using the engine in a game").
@@ -413,6 +413,7 @@ export function patchIsFinite(patch) { return patchAutoStopTime(patch) != null; 
 //   gain — velocity, into the OUT node.
 //
 // A CLIP (a recording) is transposed by its speed, as a tape is: higher and shorter, or lower and longer.
+// A node marked `still: true` is left as it is written: a vibrato's beat, a body's own ring.
 // NOISE is deliberately never transposed. It is what the drums are made of, and pitching a snare
 // with the melody is not a thing anybody wants.
 export function voicePatch(patch, { semi = 0, gain = 1, len = null } = {}) {
@@ -432,6 +433,7 @@ export function voicePatch(patch, { semi = 0, gain = 1, len = null } = {}) {
     return o;
   };
   const nodes = patch.nodes.map(n => {
+    if (n.still) return n;          // (the same at every pitch: a player's vibrato, the wooden body of a cello)
     if (n.type === 'osc') return scale(n, ['freq', 'freqMod']);
     if (n.type === 'clip') return { ...n, speed: (n.speed ?? 1) * r };
     if (n.type === 'filter') return scale(n, ['freq', 'freqPeak', 'freqEnd']);
@@ -4864,28 +4866,30 @@ export const PATCH_PRESETS = {
     { from: 'sum', to: 'top' }, { from: 'top', to: 'air' }, { from: 'top', to: 'out' },
   ] },
   // ════════════════════════════════════════════════════════════════════════════════
-  //  DINO — NIGHTS (2026-12-27): the base's defences and what comes at them. ALARM is a patient two-tone horn, soft-edged and dull, with a rest longer than the call: it
-  //  says "come in", it does not shriek. FENCE HUMS goes on as long as the fence is live. BIG STEP is felt more than heard: the ground giving under a T. rex's foot (thud low
+  //  DINO — NIGHTS (2026-12-27): the base's defences and what comes at them. ALARM is one blast of a rough low horn, battle stations: a few of them and it is
+  //  over (the game's maker's pick, MI-125, who feared that it goes on too long or too often). FENCE HUMS goes on as long as the fence is live. BIG STEP is felt more than heard: the ground giving under a T. rex's foot (thud low
   //  enough to feel, a body a phone can play), and the leaves shivering after; HEAVY STEP is a big tame animal's. What strikes and breaks is shaped noise, no pitched ring.
   //  KNOB: tone, -0.6 .. 0.6, thrown afresh every play.
   // ════════════════════════════════════════════════════════════════════════════════
-  'DINO — ALARM': { group: 'NIGHTS', project: 'dino', name: 'The base\'s alarm: a patient two-tone horn (goes on until let go)', kind: 'engine', dur: 20, nodes: [
-    { id: 'a-o', type: 'osc', name: 'the first tone', wave: 'triangle', freq: 392, level: 0.8 },
-    { id: 'a-o2', type: 'osc', name: 'the first tone, its octave under', wave: 'triangle', freq: 196, level: 0.55 },
-    { id: 'a-s', type: 'osc', name: 'the first tone comes and goes', wave: 'custom', harm: { real: [0, 0.2448, 0.0208, -0.0896, -0.0541, -0.0046, -0.0181, -0.0472, -0.0421, -0.0231, -0.0214, -0.0289, -0.0279, -0.0217, -0.0191, -0.0181, -0.0157, -0.0135, -0.0117, -0.0088, -0.0059, -0.0043, -0.0033, -0.0019, -0.0008, -0.0003, 0, 0.0001, 0.0001, 0.0001, 0], imag: [0, 0.2298, 0.2588, 0.1307, 0.0326, 0.0366, 0.0618, 0.044, 0.0131, 0.0081, 0.0158, 0.0122, 0.0021, -0.0018, -0.0019, -0.0038, -0.0057, -0.0063, -0.0073, -0.0081, -0.0073, -0.006, -0.0053, -0.0047, -0.0036, -0.0025, -0.0017, -0.001, -0.0005, -0.0002, -0.0001] }, freq: 0.2941, level: 0.8537 },
-    { id: 'a-g', type: 'gain', name: 'the first tone', gain: 0.182 },
-    { id: 'b-o', type: 'osc', name: 'the second, lower', wave: 'triangle', freq: 329.6, level: 0.8 },
-    { id: 'b-o2', type: 'osc', name: 'the second, lower, its octave under', wave: 'triangle', freq: 164.8, level: 0.55 },
-    { id: 'b-s', type: 'osc', name: 'the second, lower comes and goes', wave: 'custom', harm: { real: [0, -0.2434, -0.057, 0.1208, 0.007, -0.052, -0.024, 0.0488, 0.0092, -0.0264, -0.0175, 0.0263, 0.0112, -0.017, -0.013, 0.0144, 0.0115, -0.011, -0.0093, 0.0067, 0.0081, -0.0049, -0.005, 0.0022, 0.0033, -0.0011, -0.0016, 0.0004, 0.0005, 0, -0.0001], imag: [0, 0.2944, -0.2621, 0.0432, 0.0323, 0.0505, -0.0751, 0.0033, 0.0221, 0.0244, -0.034, -0.0087, 0.0176, 0.0145, -0.017, -0.0117, 0.0126, 0.0102, -0.0084, -0.0092, 0.0062, 0.0062, -0.0031, -0.0043, 0.0017, 0.0023, -0.0006, -0.001, 0.0002, 0.0002, 0] }, freq: 0.2941, level: 0.8255 },
-    { id: 'b-g', type: 'gain', name: 'the second, lower', gain: 0.2129 },
-    { id: 'sum', type: 'gain', name: 'all of it', gain: 1 },
-    { id: 'top', type: 'filter', name: 'top end off', ftype: 'lowpass', freq: 1500, Q: 0.3 },
-    { id: 'air', type: 'send', name: 'air', gain: 0.12 },
-    { id: 'out', type: 'out', name: 'output', gain: 0.165 },
+  'DINO — ALARM': { group: 'NIGHTS', project: 'dino', name: 'The base\'s alarm: one short rough blast (the game sounds a few, 0.62 s apart)', kind: 'perc', dur: 0.62, nodes: [
+    { id: 'a', type: 'osc', wave: 'sawtooth', freq: 196, level: 0.5 },
+    { id: 'b', type: 'osc', wave: 'square', freq: 147, level: 0.35 },
+    { id: 't', type: 'osc', wave: 'square', freq: 31, level: 0.35 },
+    { id: 'am', type: 'gain', gain: 0.65 },
+    { id: 's', type: 'shaper', grit: 0.5 },
+    { id: 'e', type: 'env', peak: 1, attack: 0.018, decay: 0.05, sustain: 0.9, release: 0.06, hold: 0.34 },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'h1', type: 'filter', ftype: 'bandpass', freq: 520, Q: 1.6 },
+    { id: 'h2', type: 'filter', ftype: 'bandpass', freq: 1150, Q: 1.8 },
+    { id: 'h3', type: 'filter', ftype: 'bandpass', freq: 2300, Q: 1.6 },
+    { id: 'm1', type: 'gain', gain: 1 },
+    { id: 'm2', type: 'gain', gain: 0.8 },
+    { id: 'm3', type: 'gain', gain: 0.35 },
+    { id: 'sum', type: 'gain', gain: 1 },
+    { id: 'r', type: 'send', gain: 0.45 },
+    { id: 'out', type: 'out', gain: 0.5 },
   ], cables: [
-    { from: 'a-o', to: 'a-g' }, { from: 'a-o2', to: 'a-g' }, { from: 'a-s', to: 'a-g', port: 'gain' }, { from: 'a-g', to: 'sum' },
-    { from: 'b-o', to: 'b-g' }, { from: 'b-o2', to: 'b-g' }, { from: 'b-s', to: 'b-g', port: 'gain' }, { from: 'b-g', to: 'sum' },
-    { from: 'sum', to: 'top' }, { from: 'top', to: 'air' }, { from: 'top', to: 'out' },
+    { from: 'a', to: 'am' }, { from: 'b', to: 'am' }, { from: 't', to: 'am', port: 'gain' }, { from: 'am', to: 's' }, { from: 'e', to: 'v', port: 'gain' }, { from: 's', to: 'h1' }, { from: 's', to: 'h2' }, { from: 's', to: 'h3' }, { from: 'h1', to: 'm1' }, { from: 'h2', to: 'm2' }, { from: 'h3', to: 'm3' }, { from: 'm1', to: 'sum' }, { from: 'm2', to: 'sum' }, { from: 'm3', to: 'sum' }, { from: 'sum', to: 'v' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
   ] },
   'DINO — FLOODLIGHT ON': { group: 'NIGHTS', project: 'dino', name: 'A floodlight comes on: a heavy switch, the lamp warming', kind: 'perc', dur: 1.3, nodes: [
     { id: 'n', type: 'noise', name: 'noise', freq: 600, steps: 256, loopLen: 1, rate: 1, level: 1 },
@@ -9083,5 +9087,443 @@ export const PATCH_PRESETS = {
     { from: 'tone', to: 't>cr-f' }, { from: 't>cr-f', to: 'cr-f', port: 'freq' }, { from: 'tone', to: 't>c2-f' }, { from: 't>c2-f', to: 'c2-f', port: 'freq' }, { from: 'tone', to: 't>go-f' }, { from: 't>go-f', to: 'go-f', port: 'freq' }, { from: 'tone', to: 't>st' }, { from: 't>st', to: 'st', port: 'rate' }, { from: 'tone', to: 't>n' }, { from: 't>n', to: 'n', port: 'rate' },
     { from: 'd1', to: 'd1>cr-f' }, { from: 'd1>cr-f', to: 'cr-f', port: 'freq' }, { from: 'd1', to: 'd1>s2' }, { from: 'd1>s2', to: 's2', port: 'rate' }, { from: 'd1', to: 'd1>ti-f' }, { from: 'd1>ti-f', to: 'ti-f', port: 'freq' },
     { from: 'sum', to: 'top' }, { from: 'top', to: 'air' }, { from: 'top', to: 'out' },
+  ] },
+  // ════════════════════════════════════════════════════════════════════════════════
+  //  DINO — SONGS (2026-12-28): the instruments of the island's four songs (math-games/mathozoic-island/src/songs.js). The game's maker chose them over the same songs on drawn instruments
+  //  (MI-122..124: "more clean and professional"). One recorded note each (ElevenLabs), an instrument having a few, some notes apart: a song takes the nearest and plays it faster or slower.
+  //  plays: the instrument; root: the pitch it was recorded at (MIDI, measured); stands: how long it stands before it dies (s); held: bowed or blown, so a longer note is taken up anew.
+  //  The drone, the heart, the claws, the metal and the breath are drawn.
+  // ════════════════════════════════════════════════════════════════════════════════
+  'DINO — SONG CELLO G2': { group: 'SONGS', project: 'dino', name: 'A cello, G2', kind: 'instrument', plays: 'cello', root: 43.089, stands: 2.69, held: true, dur: 3, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/cello_43.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.09, decay: 0.01, sustain: 1, hold: 2.5, release: 0.28, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.6 },
+    { id: 'out', type: 'out', gain: 0.5 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG CELLO D3': { group: 'SONGS', project: 'dino', name: 'A cello, D3', kind: 'instrument', plays: 'cello', root: 49.997, stands: 3.17, held: true, dur: 3.5, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/cello_50.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.09, decay: 0.01, sustain: 1, hold: 2.98, release: 0.28, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.6 },
+    { id: 'out', type: 'out', gain: 0.5 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG CELLO A3': { group: 'SONGS', project: 'dino', name: 'A cello, A3', kind: 'instrument', plays: 'cello', root: 57.026, stands: 2.87, held: true, dur: 3.2, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/cello_57.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.09, decay: 0.01, sustain: 1, hold: 2.68, release: 0.28, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.6 },
+    { id: 'out', type: 'out', gain: 0.5 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG CELLO E4': { group: 'SONGS', project: 'dino', name: 'A cello, E4', kind: 'instrument', plays: 'cello', root: 63.735, stands: 2.1, held: true, dur: 2.4, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/cello_64.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.09, decay: 0.01, sustain: 1, hold: 1.91, release: 0.28, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.6 },
+    { id: 'out', type: 'out', gain: 0.5 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG VIOLIN A4': { group: 'SONGS', project: 'dino', name: 'A violin, A4', kind: 'instrument', plays: 'violin', root: 68.975, stands: 4.01, held: true, dur: 4.3, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/violin_69.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.08, decay: 0.01, sustain: 1, hold: 3.83, release: 0.24, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.65 },
+    { id: 'out', type: 'out', gain: 0.45 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG VIOLIN E5': { group: 'SONGS', project: 'dino', name: 'A violin, E5', kind: 'instrument', plays: 'violin', root: 76.069, stands: 3.52, held: true, dur: 3.8, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/violin_76.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.08, decay: 0.01, sustain: 1, hold: 3.34, release: 0.24, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.65 },
+    { id: 'out', type: 'out', gain: 0.45 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG VIOLIN B5': { group: 'SONGS', project: 'dino', name: 'A violin, B5', kind: 'instrument', plays: 'violin', root: 82.976, stands: 4.36, held: true, dur: 4.6, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/violin_83.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.08, decay: 0.01, sustain: 1, hold: 4.18, release: 0.24, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.65 },
+    { id: 'out', type: 'out', gain: 0.45 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG STRINGS A1': { group: 'SONGS', project: 'dino', name: 'A string section, A1', kind: 'instrument', plays: 'strings', root: 33.021, stands: 3.53, held: true, dur: 4.3, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/section_33.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.4, decay: 0.01, sustain: 1, hold: 3.03, release: 0.8, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.75 },
+    { id: 'out', type: 'out', gain: 0.5 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG STRINGS G2': { group: 'SONGS', project: 'dino', name: 'A string section, G2', kind: 'instrument', plays: 'strings', root: 42.902, stands: 4.12, held: true, dur: 4.9, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/section_43.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.4, decay: 0.01, sustain: 1, hold: 3.62, release: 0.8, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.75 },
+    { id: 'out', type: 'out', gain: 0.5 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG STRINGS D3': { group: 'SONGS', project: 'dino', name: 'A string section, D3', kind: 'instrument', plays: 'strings', root: 49.979, stands: 4.12, held: true, dur: 4.9, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/section_50.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.4, decay: 0.01, sustain: 1, hold: 3.62, release: 0.8, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.75 },
+    { id: 'out', type: 'out', gain: 0.5 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG STRINGS C4': { group: 'SONGS', project: 'dino', name: 'A string section, C4', kind: 'instrument', plays: 'strings', root: 59.983, stands: 3.71, held: true, dur: 4.5, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/section_60.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.4, decay: 0.01, sustain: 1, hold: 3.21, release: 0.8, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.75 },
+    { id: 'out', type: 'out', gain: 0.5 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG STRINGS A4': { group: 'SONGS', project: 'dino', name: 'A string section, A4', kind: 'instrument', plays: 'strings', root: 68.985, stands: 4.76, held: true, dur: 5.6, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/section_69.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.4, decay: 0.01, sustain: 1, hold: 4.26, release: 0.8, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.75 },
+    { id: 'out', type: 'out', gain: 0.5 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG STRINGS E5': { group: 'SONGS', project: 'dino', name: 'A string section, E5', kind: 'instrument', plays: 'strings', root: 76.124, stands: 4.8, held: true, dur: 5.6, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/section_76.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.4, decay: 0.01, sustain: 1, hold: 4.3, release: 0.8, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.75 },
+    { id: 'out', type: 'out', gain: 0.5 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG STRINGS B5': { group: 'SONGS', project: 'dino', name: 'A string section, B5', kind: 'instrument', plays: 'strings', root: 82.868, stands: 3.01, held: true, dur: 3.8, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/section_83.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.4, decay: 0.01, sustain: 1, hold: 2.51, release: 0.8, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.75 },
+    { id: 'out', type: 'out', gain: 0.5 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG HORNS D2': { group: 'SONGS', project: 'dino', name: 'Horns, D2', kind: 'instrument', plays: 'horns', root: 38.02, stands: 2.89, held: true, dur: 3.2, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/horns_38.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.05, decay: 0.01, sustain: 1, hold: 2.74, release: 0.35, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.65 },
+    { id: 'out', type: 'out', gain: 0.55 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG HORNS D3': { group: 'SONGS', project: 'dino', name: 'Horns, D3', kind: 'instrument', plays: 'horns', root: 50.006, stands: 3.33, held: true, dur: 3.7, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/horns_50.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.05, decay: 0.01, sustain: 1, hold: 3.18, release: 0.35, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.65 },
+    { id: 'out', type: 'out', gain: 0.55 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG HORNS A3': { group: 'SONGS', project: 'dino', name: 'Horns, A3', kind: 'instrument', plays: 'horns', root: 56.957, stands: 3.2, held: true, dur: 3.6, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/horns_57.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.05, decay: 0.01, sustain: 1, hold: 3.05, release: 0.35, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.65 },
+    { id: 'out', type: 'out', gain: 0.55 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG HORNS D4': { group: 'SONGS', project: 'dino', name: 'Horns, D4', kind: 'instrument', plays: 'horns', root: 61.99, stands: 2.5, held: true, dur: 2.9, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/horns_62.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.05, decay: 0.01, sustain: 1, hold: 2.35, release: 0.35, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.65 },
+    { id: 'out', type: 'out', gain: 0.55 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG GUITAR E2': { group: 'SONGS', project: 'dino', name: 'A plucked guitar, E2', kind: 'instrument', plays: 'guitar', root: 39.841, stands: 3.89, dur: 4.4, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/guitar_40.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.001, decay: 0.01, sustain: 1, hold: 3.79, release: 0.5, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.3 },
+    { id: 'out', type: 'out', gain: 0.75 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG GUITAR B2': { group: 'SONGS', project: 'dino', name: 'A plucked guitar, B2', kind: 'instrument', plays: 'guitar', root: 47, stands: 3.96, dur: 4.5, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/guitar_47.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.001, decay: 0.01, sustain: 1, hold: 3.86, release: 0.5, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.3 },
+    { id: 'out', type: 'out', gain: 0.75 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG GUITAR G3': { group: 'SONGS', project: 'dino', name: 'A plucked guitar, G3', kind: 'instrument', plays: 'guitar', root: 54.995, stands: 2.61, dur: 3.1, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/guitar_55.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.001, decay: 0.01, sustain: 1, hold: 2.51, release: 0.5, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.3 },
+    { id: 'out', type: 'out', gain: 0.75 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG GUITAR C4': { group: 'SONGS', project: 'dino', name: 'A plucked guitar, C4', kind: 'instrument', plays: 'guitar', root: 59.95, stands: 3.96, dur: 4.5, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/guitar_60.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.001, decay: 0.01, sustain: 1, hold: 3.86, release: 0.5, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.3 },
+    { id: 'out', type: 'out', gain: 0.75 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG LOW STRINGS C2': { group: 'SONGS', project: 'dino', name: 'Low strings, one short bow, C2', kind: 'instrument', plays: 'low strings', root: 35.857, stands: 1.44, dur: 1.5, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/spicc_36.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.001, decay: 0.01, sustain: 1, hold: 1.34, release: 0.09, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.45 },
+    { id: 'out', type: 'out', gain: 0.8 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG LOW STRINGS A2': { group: 'SONGS', project: 'dino', name: 'Low strings, one short bow, A2', kind: 'instrument', plays: 'low strings', root: 44.758, stands: 1.26, dur: 1.4, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/spicc_45.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.001, decay: 0.01, sustain: 1, hold: 1.16, release: 0.09, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.45 },
+    { id: 'out', type: 'out', gain: 0.8 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG LOW STRINGS C3': { group: 'SONGS', project: 'dino', name: 'Low strings, one short bow, C3', kind: 'instrument', plays: 'low strings', root: 47.961, stands: 1.02, dur: 1.1, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/spicc_48.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.001, decay: 0.01, sustain: 1, hold: 0.92, release: 0.09, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.45 },
+    { id: 'out', type: 'out', gain: 0.8 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG LOW STRINGS D3': { group: 'SONGS', project: 'dino', name: 'Low strings, one short bow, D3', kind: 'instrument', plays: 'low strings', root: 50.026, stands: 1.44, dur: 1.5, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/spicc_50.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.001, decay: 0.01, sustain: 1, hold: 1.34, release: 0.09, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.45 },
+    { id: 'out', type: 'out', gain: 0.8 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG BIG DRUM 1': { group: 'SONGS', project: 'dino', name: 'A great film drum, take 1', kind: 'instrument', plays: 'big drum', stands: 2.13, dur: 2.9, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/taiko_a.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.001, decay: 0.01, sustain: 1, hold: 2.03, release: 0.8, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.5 },
+    { id: 'out', type: 'out', gain: 1.1 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG BIG DRUM 2': { group: 'SONGS', project: 'dino', name: 'A great film drum, take 2', kind: 'instrument', plays: 'big drum', stands: 2.73, dur: 3.5, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/taiko_c.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.001, decay: 0.01, sustain: 1, hold: 2.63, release: 0.8, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.5 },
+    { id: 'out', type: 'out', gain: 1.1 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG TOM': { group: 'SONGS', project: 'dino', name: 'A tom', kind: 'instrument', plays: 'tom', stands: 1.3, dur: 1.7, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/tom_b.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.001, decay: 0.01, sustain: 1, hold: 1.2, release: 0.4, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.3 },
+    { id: 'out', type: 'out', gain: 0.8 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG MARIMBA A3': { group: 'SONGS', project: 'dino', name: 'A marimba, A3', kind: 'instrument', plays: 'marimba', root: 57.04, stands: 1.76, dur: 2.2, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/marimba_57.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.001, decay: 0.01, sustain: 1, hold: 1.66, release: 0.4, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.4 },
+    { id: 'out', type: 'out', gain: 0.7 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG MARIMBA C4': { group: 'SONGS', project: 'dino', name: 'A marimba, C4', kind: 'instrument', plays: 'marimba', root: 60.01, stands: 1.24, dur: 1.6, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/marimba_60.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.001, decay: 0.01, sustain: 1, hold: 1.14, release: 0.4, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.4 },
+    { id: 'out', type: 'out', gain: 0.7 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG MARIMBA E4': { group: 'SONGS', project: 'dino', name: 'A marimba, E4', kind: 'instrument', plays: 'marimba', root: 64.07, stands: 1.55, dur: 2, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/marimba_64.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.001, decay: 0.01, sustain: 1, hold: 1.45, release: 0.4, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.4 },
+    { id: 'out', type: 'out', gain: 0.7 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG KALIMBA C5': { group: 'SONGS', project: 'dino', name: 'A thumb piano, C5', kind: 'instrument', plays: 'kalimba', root: 72.09, stands: 1.91, dur: 2.5, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/kalimba_72.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.001, decay: 0.01, sustain: 1, hold: 1.81, release: 0.6, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.5 },
+    { id: 'out', type: 'out', gain: 0.6 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG KALIMBA F5': { group: 'SONGS', project: 'dino', name: 'A thumb piano, F5', kind: 'instrument', plays: 'kalimba', root: 77.05, stands: 2.28, dur: 2.9, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/kalimba_77.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.001, decay: 0.01, sustain: 1, hold: 2.18, release: 0.6, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.5 },
+    { id: 'out', type: 'out', gain: 0.6 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG FLUTE B4': { group: 'SONGS', project: 'dino', name: 'A flute, B4', kind: 'instrument', plays: 'flute', root: 70.956, stands: 3.93, held: true, dur: 4.2, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/flute_71.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.05, decay: 0.01, sustain: 1, hold: 3.78, release: 0.22, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.6 },
+    { id: 'out', type: 'out', gain: 0.45 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG FLUTE A5': { group: 'SONGS', project: 'dino', name: 'A flute, A5', kind: 'instrument', plays: 'flute', root: 81.191, stands: 3.21, held: true, dur: 3.4, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/flute_81.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.05, decay: 0.01, sustain: 1, hold: 3.06, release: 0.22, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.6 },
+    { id: 'out', type: 'out', gain: 0.45 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG BASS C2': { group: 'SONGS', project: 'dino', name: 'A plucked bass, C2', kind: 'instrument', plays: 'bass', root: 35.93, stands: 2.63, dur: 2.9, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/bass_36.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.001, decay: 0.01, sustain: 1, hold: 2.53, release: 0.25, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.15 },
+    { id: 'out', type: 'out', gain: 0.8 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG BASS G2': { group: 'SONGS', project: 'dino', name: 'A plucked bass, G2', kind: 'instrument', plays: 'bass', root: 42.84, stands: 2.7, dur: 3, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/bass_43.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.001, decay: 0.01, sustain: 1, hold: 2.6, release: 0.25, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.15 },
+    { id: 'out', type: 'out', gain: 0.8 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG BASS D3': { group: 'SONGS', project: 'dino', name: 'A plucked bass, D3', kind: 'instrument', plays: 'bass', root: 50.03, stands: 1.76, dur: 2, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/bass_50.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.001, decay: 0.01, sustain: 1, hold: 1.66, release: 0.25, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.15 },
+    { id: 'out', type: 'out', gain: 0.8 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG HAND DRUM': { group: 'SONGS', project: 'dino', name: 'A hand drum', kind: 'instrument', plays: 'hand drum', stands: 0.89, dur: 1.1, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/hand_a.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.001, decay: 0.01, sustain: 1, hold: 0.79, release: 0.2, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.3 },
+    { id: 'out', type: 'out', gain: 0.7 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG SHAKER': { group: 'SONGS', project: 'dino', name: 'A shaker', kind: 'instrument', plays: 'shaker', stands: 0.31, dur: 0.4, nodes: [
+    { id: 'c', type: 'clip', name: 'the recorded note', file: 'dino/music/shaker_b.mp3', speed: 1, level: 1, start: 0, delay: 0 },
+    { id: 'e', type: 'env', name: 'how it begins and ends', peak: 1, attack: 0.001, decay: 0.01, sustain: 1, hold: 0.21, release: 0.05, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.3 },
+    { id: 'out', type: 'out', gain: 0.5 },
+  ], cables: [
+    { from: 'c', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG DRONE': { group: 'SONGS', project: 'dino', name: 'A low drone that never quite holds still', kind: 'instrument', plays: 'drone', root: 36, dur: 12, nodes: [
+    { id: 'a', type: 'osc', wave: 'sawtooth', freq: 65.406, level: 0.4, voices: 2, detune: 11 },
+    { id: 'b', type: 'osc', wave: 'sine', freq: 65.406, level: 0.6 },
+    { id: 'w', type: 'noise', freq: 0.7, steps: 1, loopLen: 6, level: 130 },
+    { id: 'wf', type: 'filter', ftype: 'lowpass', freq: 4, Q: 0.7 },
+    { id: 'f', type: 'filter', ftype: 'lowpass', freq: 190, Q: 1.6 },
+    { id: 'e', type: 'env', peak: 1, attack: 2.2, decay: 0.5, sustain: 0.9, release: 2.2, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.3 },
+    { id: 'out', type: 'out', gain: 0.6 },
+  ], cables: [
+    { from: 'a', to: 'f' }, { from: 'b', to: 'f' }, { from: 'w', to: 'wf' }, { from: 'wf', to: 'f', port: 'freq' }, { from: 'f', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG HEART': { group: 'SONGS', project: 'dino', name: 'A heart, one knock', kind: 'instrument', plays: 'heart', dur: 0.6, nodes: [
+    { id: 'a', type: 'osc', wave: 'sine', freq: 47, level: 1, freqMod: 26 },
+    { id: 'ep', type: 'env', peak: 1, attack: 0.002, decay: 0.06, sustain: 0, release: 0.1 },
+    { id: 'e', type: 'env', peak: 1, attack: 0.012, decay: 0.3, sustain: 0, release: 0.1 },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'nf', type: 'filter', ftype: 'lowpass', freq: 220, Q: 0.7 },
+    { id: 'n', type: 'noise', freq: 2000, steps: 24, loopLen: 1.5, level: 0.7 },
+    { id: 'en', type: 'env', peak: 1, attack: 0.004, decay: 0.07, sustain: 0, release: 0.1 },
+    { id: 'vn', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.2 },
+    { id: 'out', type: 'out', gain: 0.9 },
+  ], cables: [
+    { from: 'ep', to: 'a', port: 'freq' }, { from: 'a', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'n', to: 'nf' }, { from: 'nf', to: 'vn' }, { from: 'en', to: 'vn', port: 'gain' }, { from: 'vn', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG CLAWS': { group: 'SONGS', project: 'dino', name: 'A claw on wood', kind: 'instrument', plays: 'claws', dur: 0.4, nodes: [
+    { id: 'n', type: 'noise', freq: 2000, steps: 24, loopLen: 1.5, level: 1 },
+    { id: 'f', type: 'filter', ftype: 'bandpass', freq: 1500, Q: 5 },
+    { id: 'e', type: 'env', peak: 1, attack: 0.001, decay: 0.05, sustain: 0, release: 0.1 },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.4 },
+    { id: 'out', type: 'out', gain: 1.1 },
+  ], cables: [
+    { from: 'n', to: 'f' }, { from: 'f', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG METAL': { group: 'SONGS', project: 'dino', name: 'Bowed metal, far off', kind: 'instrument', plays: 'metal', root: 72, dur: 6, nodes: [
+    { id: 'a', type: 'osc', wave: 'sine', freq: 523.25, level: 0.4 },
+    { id: 'b', type: 'osc', wave: 'sine', freq: 769.1775, level: 0.3 },
+    { id: 'c', type: 'osc', wave: 'sine', freq: 1093.5925, level: 0.22 },
+    { id: 'd', type: 'osc', wave: 'sine', freq: 1444.1699999999998, level: 0.12 },
+    { id: 'w', type: 'noise', freq: 1.3, steps: 1, loopLen: 6, level: 150 },
+    { id: 'wf', type: 'filter', ftype: 'lowpass', freq: 4, Q: 0.7 },
+    { id: 'e', type: 'env', peak: 1, attack: 1.3, decay: 3.2, sustain: 0, release: 0.1, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.9 },
+    { id: 'out', type: 'out', gain: 0.28 },
+  ], cables: [
+    { from: 'a', to: 'v' }, { from: 'b', to: 'v' }, { from: 'c', to: 'v' }, { from: 'd', to: 'v' }, { from: 'w', to: 'wf' }, { from: 'wf', to: 'a', port: 'detune' }, { from: 'wf', to: 'b', port: 'detune' }, { from: 'wf', to: 'c', port: 'detune' }, { from: 'wf', to: 'd', port: 'detune' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
+  ] },
+  'DINO — SONG BREATH': { group: 'SONGS', project: 'dino', name: 'A breath close by', kind: 'instrument', plays: 'breath', dur: 3, nodes: [
+    { id: 'n', type: 'noise', freq: 2000, steps: 24, loopLen: 1.5, level: 1 },
+    { id: 'w', type: 'noise', freq: 9, steps: 1, loopLen: 6, level: 260 },
+    { id: 'wf', type: 'filter', ftype: 'lowpass', freq: 8, Q: 0.7 },
+    { id: 'f', type: 'filter', ftype: 'bandpass', freq: 360, Q: 1.4 },
+    { id: 'e', type: 'env', peak: 1, attack: 0.9, decay: 1.3, sustain: 0, release: 0.1, attackCurve: 'lin' },
+    { id: 'v', type: 'gain', gain: 0 },
+    { id: 'r', type: 'send', gain: 0.4 },
+    { id: 'out', type: 'out', gain: 0.7 },
+  ], cables: [
+    { from: 'n', to: 'f' }, { from: 'w', to: 'wf' }, { from: 'wf', to: 'f', port: 'freq' }, { from: 'f', to: 'v' }, { from: 'e', to: 'v', port: 'gain' }, { from: 'v', to: 'out' }, { from: 'v', to: 'r' },
   ] },
 };

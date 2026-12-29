@@ -10,7 +10,7 @@
 import { sides, long, postsAlong } from '../../labs/holo-ui/logic.js?v=9';
 import { workOf } from '../../mathwood-valley/src/math/longwork.js';
 import { eachOf } from './plans.js?v=8';
-import { RULES } from './rules.js?v=12';
+import { RULES } from './rules.js?v=13';
 
 const range = (n) => Array.from({ length: n }, (_, i) => i), whole = (v) => Math.abs(v - Math.round(v)) < 0.011, even = (v) => whole(v) && Math.round(v) % 2 === 0, add = (L) => L.reduce((a, b) => a + b, 0), AGAIN = 'Add them again.';
 const NAME = { wood: ['log', 'logs'], rock: ['big stone', 'big stones'], iron: ['iron bar', 'iron bars'] }, plural = (n, [one, many]) => `${n} ${n === 1 ? one : many}`;

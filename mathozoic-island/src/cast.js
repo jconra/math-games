@@ -7,7 +7,7 @@
 //              colours.hair: the colour they begin with, whatever hair they are given (each of the kit's comes in a colour of its own, and it is the same person), by their eyebrows; another is picked (tint)
 //   recipeOf(id, look)     that person as the kit makes them; look: { tone, head, hair, tint }, any of them left out: as they were
 //   tidyLook(id, look, R)  a saved look made into one this build can make
-import { RULES } from './rules.js?v=12';
+import { RULES } from './rules.js?v=13';
 
 // The chairs: the two nearest the door (0 and 4) lie inside the ball and come through to the island, so they stay empty. The last on the window side is the
 // one the first slide is seen from. The head researcher stands by his screen, for six chairs do not seat seven
