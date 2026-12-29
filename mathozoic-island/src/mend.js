@@ -7,9 +7,8 @@ import * as THREE from 'three';
 import { sideOf } from './reach.js?v=17';
 import { mendOf, askMend } from './mendsum.js?v=1';
 import { many } from './say.js?v=8';
+import { MEND } from './rules_mend.js?v=1';
 
-// STAND-IN: reach: how near you stand to it, metres; ring: how long it is held with the math off, seconds
-export const MEND = { reach: 1.7, ring: 1.1 };
 const NONE = { x: 0, y: 0, mag: 0 }, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), LANDS = { wood: 'log set', rock: 'stone laid', iron: 'part laid' };
 export const signOf = (w, m, ready) => `${ready ? `Mend: ${many(m.id, m.n)}` : `Needs ${many(m.id, m.n)}`}\n${w.gate ? 'gate' : 'wall'} ${w.left} of ${w.of}`;
 export async function make(G) {
