@@ -40,7 +40,7 @@ export function recipeOf(id, look = {}, R = RULES.who) {
 export const OWN = { t1: 4, t2: 5, t3: 3, t4: 3, t5: 3, t6: 3, t7: 3, t8: 4, t9: 4, t10: 3, t11: 2, crew1: 3, captain: 2 };
 export const toneOf = (L) => L.tone ?? OWN[L.head] ?? 3;
 // (and the hair colour each of them begins with has its place in the row too: the nearest of the tints to it)
-export const OWN_TINT = { sam: 1, mara: 1, s5: 0, s4: 7, s3: 1, s1: 7, s2: 2 };
+export const OWN_TINT = { sam: 1, mara: 1, s5: 0, s4: 7, s3: 1, s1: 7, s2: 3 };
 export const tintOf = (id, L) => L.tint ?? OWN_TINT[id] ?? 1;
 const str = (v) => (typeof v === 'string' ? v : '');
 // A NAME: letters of any writing, with spaces, hyphens, apostrophes and full stops between them; no longer than fits over a head; null: nothing that can be a name
