@@ -1,10 +1,10 @@
 // a wild animal inside when the wall closes: on the map while it is inside, said once, gone from the map when it is out
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeShutIn, words } from '../src/shutin.js?v=2';
+import { makeShutIn, words } from '../src/shutin.js?v=3';
 import { free, about } from '../src/free.js?v=2';
 import { readFileSync } from 'node:fs';
-import { DEFENCE } from '../src/rules_defence.js?v=3';
+import { DEFENCE } from '../src/rules_defence.js?v=4';
 const R = DEFENCE.shut;
 function page() {
   const map = new Map(), said = []; const w = { L: [], may: true, heard: false, map, said }; const G = { isle: { minds: { list: () => w.L } }, may: () => w.may, of: { orders: { calls: (line, o) => { said.push([line, o.text]); return w.heard; } } }, sounds: { saying: null }, carry: { open: false, map: { mark: (id, q) => map.set(id, q), unmark: (id) => map.delete(id) } } };

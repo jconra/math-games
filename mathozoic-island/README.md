@@ -120,7 +120,7 @@ picture for more than a second: the flora library's bark (about 2.7 s in), the p
 
 The people round the conference table are who you can be. On "Who are you today?" the view draws back to all of them, each one's name and title over their head
 (`nametags.js`), and the screen says only the question and how: an arrow, or a click on a person, takes the view up to them, and only then the projector shows
-their name, their title, and one thing at a time to change, Skin, Face or Hair, in large pictures. One press takes the one whose name is lit, as they are. Then your
+their name, their title, and one thing at a time to change, Skin, Face or Hair, in large pictures; under the hair's styles a row of its colours. One press takes the one whose name is lit, as they are. Then your
 partner, the same way: two presses and both are picked. Before they have come in a press takes nobody. (On a phone held upright the view goes straight up to the one offered.) Plain rules without a page, each with its tests (`tests/who.test.mjs`):
 
 - `cast.js` everyone at the table: chair, clothes, head, hair; a saved look made one this build can make. **Who may be picked, the names, the titles and what can be
@@ -139,9 +139,13 @@ up out of the chair.
 
 **The photographs** (`assets/who/`) are made by `node mathozoic-island/tools/portraits.mjs` from the very same people: again whenever `rules.js` `who`, `cast.js` or the crew
 kit has changed (a test says so). One file for each person with each head, asked for when it is first shown.
+The hair in them is black, and beside each lies the light that hair gives back (and the brows and beard): `pictures.js` `dye` lays the colour picked on it, so that eleven colours need no more pictures.
 
-Keys: left and right to the next person, Space or Enter takes them, 1 to 5 go up to one of them; up and down nearer and back; C, F, H, N change skin, face, hair and
-name (Shift: the other way round).
+**The colour of the hair** is `rules.js` `who.tints`, kept as `tint` in a look (null: their own). Brows and beard take it too: they are painted on the heads, and `pi-nebula/kit/crew.js` `FACE_HAIR` lays it over them by a picture of where they are
+(`crew.json` `faceHair`), only for a page that sets `lib.faceHair` and a person whose colours say `brows`. Another style, face or skin keeps the colour.
+
+Keys: left and right to the next person, Space or Enter takes them, 1 to 5 go up to one of them; up and down nearer and back; C, F, H, V, N change skin, face, hair,
+the hair's colour and the name (Shift: the other way round).
 
 If the island is not in when you are both at the window, that moment waits: your partner stands at the console, nothing is frozen. Under the
 flash's white the lab is changed and the island drawn a few times from its door, until its frames are steady; only then does the white go.
@@ -680,8 +684,10 @@ One system, `armour.js` (a line in `systems.js`); every number is in `rules_armo
 - `oldbones.js` skeletons long dead, half sunk, moss at their edges, single bones around each. Where they lie is a list made by rule, never by hand: `node mathozoic-island/tools/bone_sites.mjs` (two or three within a few minutes' walk of each landing place,
   in the clear, 1.5 m over the sea, off the paths of the lab). Loaded only when you come near one. The single bones are picked up by `loose.js` like stones; what is taken is in the save
 - Helmet, chest plate, bracers, kilt are goods like any others (`rules_things.js`: `use: 'wear'`), made at the bench. **What you wear stays in its slot**: it weighs what it weighs, and anything no longer with you is no longer worn. `G.of.armour`: `on` a Set of ids, `wear(id)` on or off, `takes(who)` what is left of a blow (1 with nothing on)
+- **Your partner's.** A second set is made like the first. While you carry pieces you do not wear and they have none of, the sign by them is "Give the armor" (`gives()`, `give()`): all of them at one press, and they put them on. The sheet you ask them by has "Armor back" (`back()`, as far as
+  your pack has room). What they wear is not in your pack: `theirs`, `mate` in the save. `danger.js` takes its part off their blows as off yours
 - `armourfit.js` puts his plates on a crew kit body, any of the five and any head: `const D = dressing(c, await loadArmour())`, `D.readying(list)` a generator that gets it ready a slice at a time, `D.wear(list)`, `D.step(dt)` each frame while the kilt is on.
-  Plates stay stiff: each goes with one bone; the kilt's eight hang from their upper edge, are pushed by the thighs, and lie along a thigh that is lifted (sitting, riding). The cloth under a plate is drawn in, a lab coat's skirt is tucked up behind the belt, the hair goes while the helmet is on. Numbers for the fit: `FIT`, `HANG`
+  Plates stay stiff: each goes with one bone; the kilt's eight hang from their upper edge, are pushed by the thighs, and lie along a thigh that is lifted (sitting, riding). The cloth under a plate is drawn in, a lab coat's skirt is tucked up behind the belt, the hair goes while the helmet is on. Numbers for the fit: `FIT`, `HANG`. The helmet is hung by the eyes of the head it is on (they lie up to 3 cm apart from head to head), its front teeth just over them; how close it lies is a test
 - Between two walls (`c.walls` 0 to 1 on the person: `canoe.js` sets it while somebody sits there, and clears it) the plates at the hips lie on top of the thighs instead of beside them. Your own arms (`arms.js`) are cut once, while loading; `again()` only swaps their sleeves and bracers
 - What the pack says beside "Wearing" comes from one place, the page's `A.wearing()`: `carry.js` says field clothes or lab coat, `armour.js` puts its own over it while something is on
 - `assets/armour/*.glb` his models, made smaller, not changed; `inside.json` how much room each has inside

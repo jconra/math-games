@@ -23,10 +23,10 @@ import { makeDrawClock, makeTracks } from '../ecosystem-rt/drawclock.js?v=34';
 import { installAir, setAir, airOn, noLift } from './air.js?v=3';
 import { installLamps } from './lamps.js?v=3';
 import { makeStormSky } from './stormsky.js?v=2';
-import { makeWeather } from './weather.js?v=2';
+import { makeWeather } from './weather.js?v=3';
 import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } from './daylight.js?v=1';
-import { groundSteps, groundAway, groundAt, seabedAt } from './terrain.js?v=15';
-import { plantSteps, librarySteps, libraryAway, FORM, LAWN } from './plants.js?v=57';
+import { groundSteps, groundAway, groundAt, seabedAt } from './terrain.js?v=16';
+import { plantSteps, librarySteps, libraryAway, FORM, LAWN } from './plants.js?v=58';
 import { loadModels, modelFiles, Body, flatSteps, makeDots, standInGeometry } from './bodies.js?v=21';
 import { makeCrowd } from './driver.js?v=10';
 import { turnStep, mostTurn, wrap } from './turn.js?v=11';
@@ -36,7 +36,7 @@ import { makeNotice, eatsPlants } from './notice.js?v=6';
 import { pickTiers, FULL, MID, FLAT, DOT, OFF, dotRadius } from './lod.js?v=1';
 import { modelFor, KIND_COLOUR, allModelNames, drawScale, FLYERS, SWIMMERS } from './models.js?v=4';
 import { makeSeaLook } from './sea.js?v=3';
-import { makeDinoSound, SEA_BREATH } from './sound.js?v=14';
+import { makeDinoSound, SEA_BREATH } from './sound.js?v=15';
 import { topSteps, topNow, topPlace, makeBreaches } from './breath.js?v=4';
 import { inClearing } from './clearing.js?v=2';
 import { drain, gently, nextFrame } from './steps.js?v=2';
@@ -45,16 +45,16 @@ import { GROUND_STEPS } from './land.js?v=7';
 import { makeStore, numberOf, bushId, waterHere } from './gather.js?v=5';
 import { makeSight } from './sight.js?v=1';
 import { makeSeeThrough } from './seethrough.js?v=4';
-import { makeFelled } from './felled.js?v=10';
-import { makeBerries } from './berries.js?v=10';
-import { stonesSteps } from './boulders.js?v=8';
+import { makeFelled } from './felled.js?v=11';
+import { makeBerries } from './berries.js?v=11';
+import { stonesSteps } from './boulders.js?v=9';
 import { withSites, roundsOf, makeSites, workAt, HOLDS } from './ore.js?v=1';
 import { oreLook } from './orework.js?v=1';
 import * as dials from './dials.js?v=7';
 import { makeFencing } from './fencing.js?v=9';
 import { makeBuilt } from './built.js?v=3';
 import { makePlanted } from './planted.js?v=3';
-import { makePlantedWork } from './plantedwork.js?v=4';
+import { makePlantedWork } from './plantedwork.js?v=5';
 import { touches } from './footprint.js?v=2';
 import { makeTaming } from './taming.js?v=8';
 import { makeMinding } from './minding.js?v=4';
@@ -114,7 +114,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const how = () => ({ tier: tier0, clear: person, form: D.plants.value, lawn: D.grass.value, bark: D.bark.value, ground: D.ground.value, more: D.undergrowth.value, seen: D.reach.value });
   let asides = away && { jungle: away.ask('jungle', { how: { step: (GROUND_STEPS[D.ground.value] || GROUND_STEPS.normal)[0][1], more: D.undergrowth.value, gather, loose: !!loose } }), library: libraryAway(away, how()), ground: groundAway(away) };
   const filesComing = gentle ? modelFiles(allModelNames(), new URL('./models/', import.meta.url).href) : null;          // (the animals' models: 37 MB, asked for now, made when their turn comes)
-  const L0 = inClearing(await loadLand(LAND), clearing), L = ore ? withSites(L0) : L0, Lying = loose ? await import('./lying.js?v=5') : null; if (gentle) await nextFrame();          // (Lying: slice 4, what lies loose on the ground; not asked for, not even loaded)
+  const L0 = inClearing(await loadLand(LAND), clearing), L = ore ? withSites(L0) : L0, Lying = loose ? await import('./lying.js?v=6') : null; if (gentle) await nextFrame();          // (Lying: slice 4, what lies loose on the ground; not asked for, not even loaded)
   const ground = groundAt(L);
   // (the long pieces that cannot be cut any smaller come first, before this function gives the island back: the plant library painting its
   // leaves and bark, each kind grown once and its far picture taken)
@@ -256,7 +256,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const store = makeStore({ land: LAND, saved }); if (store.refused) onTrouble('The saved island was left out: it is from ' + store.refused); let clockTop = null;
   // (slice 3, a fence: fencing.js. Saved in the same lump, beside what is gathered; an island from before there were fences has none. Its drawing is asked for when the first is)
   const fencing = makeFencing({ L, saved: saved && !store.refused ? saved.fences : null, clearing, near: (x, z, r) => near(x, z, r), heightAt, waterDepthAt, post: (m) => post(m), onTrouble, bare: (strips, atOnce) => { if (!plants) return false; plants.keepOff(strips, atOnce); return true; }, draw: async () => {
-    const { makeFencework } = await import('./fencework.js?v=9'); while (!plants) await nextFrame(); const B = dials.BUILT, w = makeFencework({ L, land, group, flora: plants.flora, fine: B.fenceFine.step, full: B.fenceFull.value, ground: D.ground.value, tier: D.soil.value });
+    const { makeFencework } = await import('./fencework.js?v=10'); while (!plants) await nextFrame(); const B = dials.BUILT, w = makeFencework({ L, land, group, flora: plants.flora, fine: B.fenceFine.step, full: B.fenceFull.value, ground: D.ground.value, tier: D.soil.value });
     if (isle.ready) await Promise.all(w.sample().map((m) => renderer.compileAsync(m, camera, scene))); return w; } });
   // (what is built at the base: built.js, isle.build. Solid as the fence's pieces are and told to the simulation with them; in the same lump; its look is the page's own)
   const building = makeBuilt({ L, saved: saved && !store.refused ? saved.built : null, clearing, near: (x, z, r) => near(x, z, r), heightAt, waterDepthAt, post: (m) => post(m), plants: () => plants, besides: () => [...planted.feet(), ...nesting.places().map((q, i) => ({ id: 'nest' + i, x: q.x, z: q.z, turn: 0, w: q.r * 1.7, d: q.r * 1.7, round: true }))] });

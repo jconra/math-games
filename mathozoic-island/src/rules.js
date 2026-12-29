@@ -111,8 +111,10 @@ export const RULES = {
     titles: { sam: 'Field guide', mara: 'Captain', s4: 'Doctor', s3: 'Engineer', s5: 'Lab assistant', s1: 'Head researcher', s2: 'Researcher' },
     // STAND-IN: what can be changed about someone. tones: the crew kit's own eight (kit/crew.js SKIN_TONES), none of which comes out white, the
     // darker four lighter and less orange than the kit's, whose faces can't be made out in this room (2026-12-27: skin at its darkest gives back about an eighth of what the lightest does; it gave a sixteenth); heads and hairs: the kit's that fit that body, each one looked at close to (left out:
-    // q_short and q_bob, which shine like plastic and show a pale patch at the parting; shortHairToSide, which ends in a straight line over a bare neck: seen from behind, as you are all game, a cap; wavy, whose outline is a folded sheet's and which stands off the temples and ears). Not the colour of the hair, and not the clothes: not asked for
+    // q_short and q_bob, which shine like plastic and show a pale patch at the parting; shortHairToSide, which ends in a straight line over a bare neck: seen from behind, as you are all game, a cap; wavy, whose outline is a folded sheet's and which stands off the temples and ears). Not the clothes: not asked for
     tones: ['#f2d3bd', '#e8bf9f', '#d9a37f', '#c48a62', '#ac7551', '#976545', '#83573e', '#714b37'],
+    // DECIDED 2026-12-28 ("yes, a row of hair colours under the hair, to pick from like the skin"): tints. STAND-IN: which: black, dark brown, brown, auburn, red, dark blond, blond, grey, white, and two to play with. Brows and beard go with it
+    tints: ['#17110d', '#2e1f15', '#513424', '#5e2d1e', '#8a4830', '#97744e', '#d2b188', '#8f8a84', '#d9d6cf', '#3d69a3', '#c8688f'],
     heads: { man: ['t2', 't1', 't6', 't10', 't8'], woman: ['t3', 't11', 'captain', 't7', 't5'] },
     hairs: { man: ['crop', 'sidepart', 'curlyShort', 'afro', 'coil', 'buzz'], woman: ['ponytail', 'shortFull', 'braidcrown', 'curlyHead', 'afro', 'q_long'] },
   },

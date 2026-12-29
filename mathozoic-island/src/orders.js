@@ -11,19 +11,19 @@ import * as THREE from 'three';
 import { count, bestTool, room, add } from '../../labs/holo-ui/logic.js?v=9';
 import { UNIT, spotOf } from '../../labs/holo-ui/unit.js?v=1';
 import { PAGES } from '../../labs/holo-ui/holo.js?v=10';
-import { RULES } from './rules.js?v=12';
+import { RULES } from './rules.js?v=13';
 import { ORDERS as R, rankOf, isDark } from './rules_orders.js?v=6';
 import { DANGER } from './rules_danger.js?v=8';
 import { lentOut, inTheWayOf, huntersAt, led, pour, hurtOf, onBody } from './jobrules.js?v=7';
-import { makeMateWork } from './matework.js?v=12';
-import { makeJobs } from './jobs.js?v=9';
+import { makeMateWork } from './matework.js?v=13';
+import { makeJobs } from './jobs.js?v=10';
 import { makeSheet } from './ordersheet.js?v=11';
 import { askTrips, wanted } from './ordersum.js?v=7';
 import { next, makeHints, BUILDS } from './next.js?v=5';
 import { handy } from './plans.js?v=8';
 import { inIt } from './batch.js?v=7';
 import { takeOut, wants, meantFor, makeOut } from './stores.js?v=7';
-import { wrap, tooThick } from './reach.js?v=15';
+import { wrap, tooThick } from './reach.js?v=16';
 
 const NONE = { x: 0, y: 0, mag: 0 }, DIGITS = [1, 2, 3, 4, 5, 6], len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const RISES = (DANGER.mate.kneels.up || 0.8) + 0.1;
@@ -38,13 +38,14 @@ export async function make(G) {
   const owns = (tool) => !!bestTool(carry.inv, tool) || (S()?.boxes() || []).some((c) => bestTool(c.box, tool)), planned = () => base.plans.all().some((p) => !p.off && (!p.built || p.to)), light = () => [...(S()?.recs.values() || [])].some((b) => !b.built && b.K);
   function cells(sub = null) {
     if (sub === 'gather') return [...R.gathers.filter((g) => g.id !== 'ore' || G.of.ore).map((g) => ({ id: 'gather:' + g.id, word: g.word, item: g.shows, dull: g.tool && !owns(g.tool) ? `needs ${g.tool === 'axe' ? 'an axe' : 'a pick'}` : g.id === 'ore' && !G.of.ore.found.size ? 'none found yet' : '' })), { id: 'back', word: 'Back', draws: 'back' }];
-    return R.asks.map(([id, word]) => ({ id, word: id === 'build' && J.mendable && !planned() && !light() ? 'Mend the wall' : word, draws: id, dull: id === 'build' && !planned() && !light() && !J.mendable ? 'nothing planned' : id === 'come' && !order ? 'with you now' : '' }));
+    const list = R.asks.map(([id, word]) => ({ id, word: id === 'build' && J.mendable && !planned() && !light() ? 'Mend the wall' : word, draws: id, dull: id === 'build' && !planned() && !light() && !J.mendable ? 'nothing planned' : id === 'come' && !order ? 'with you now' : '' })), B = G.of.armour;
+    if (B?.theirs?.size) list.push({ id: 'armor', word: 'Armor back', item: [...B.theirs][0], dull: len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 3 ? 'come closer' : B.room() ? '' : 'pack is full' }); return list;          // (what they wear of the dinosaur armour, taken back: armour.js)
   }
   function open(sub = null) { if (!may()) return; row = sub; H.show(cells(sub), sub === 'gather' ? 'Gather what?' : name()); play('card opens'); }
   const shut = (quiet = false) => { if (!H.open) return; H.show(null); row = null; if (!quiet) play('card shuts'); }, may = () => (!G.may || G.may()) && !carry.open && !gather.job && !gather.ask.isOpen && !asking && !base.open && !G.craft?.up && !(G.of.stations?.busy) && !G.of.home?.room?.inside /* (at home nobody is sent anywhere) */;
   function press(id) {
     const c = H.cells?.find((q) => q.id === id); if (!c || c.dull) return; if (id === 'back') { row = null; H.show(cells(), name()); play('switch'); return; } if (id === 'gather') { row = 'gather'; H.show(cells('gather'), 'Gather what?'); play('switch'); return; }
-    shut(true); play('switch'); const [k, what] = id.split(':'); ask(k, what);
+    shut(true); play('switch'); if (id === 'armor') { G.of.armour.back(); return; } const [k, what] = id.split(':'); ask(k, what);
   }
 
   // ── asked ── a question first where a number belongs to it (the math on), then they say so and go
@@ -63,16 +64,17 @@ export async function make(G) {
   // the job is over by itself: said, and they come back to you; asked for more than there was, they say why
   function over(how) { const was = order; order = null; if (was?.own) { helped = R.helps.every; G.saved(); return; } if (how === 'enough') answer('we have what we need'); else if (how === 'built') answer(was?.k === 'build' && base.plans.all().some((p) => p.built) ? 'the fence is done' : 'done'); else if (how === 'short') answer('we dont have enough', 'Not enough to build with.'); else if (how === 'full') answer('we have what we need', 'The crates are full.'); else if (how === 'none') answer('sorry', 'None left near here.'); G.saved(); }
 
-  // ── the one sign, near them ── looked at, and you not walking by: the last thing the key is for
+  // ── the one sign, near them ── looked at, and you not walking by: the last thing the key is for. While you carry armor for them it is that (armour.js); they are asked with O, or a tap on them, all the same
+  const armor = () => !!G.of.armour?.gives?.().length;
   const more = {
-    get busy() { return !!asking; }, use() { open(); }, mate: () => null, update() {},
+    get busy() { return !!asking; }, use() { if (armor()) G.of.armour.give(); else open(); }, mate: () => null, update() {},
     here(p, out) {
       // (the tree they are at is not offered to you)
       const id = J.job?.thing?.id; if (id && J.job.thing.kind !== 'heap') for (let i = out.length; i--;) if (out[i].id === id && out[i].kind !== 'heap') out.splice(i, 1);
       if (asking || H.open || !may() || me.speed > 0.35 || M.busy) return; const dx = partner.pos.x - me.pos.x, dz = partner.pos.z - me.pos.z, d = Math.hypot(dx, dz); if (d > 1.9 || Math.abs(partner.pos.y - me.pos.y) > 1.2 || Math.abs(wrap(Math.atan2(dx, dz) - view.yaw)) > 0.75) return;
       out.push({ kind: 'mate', id: 'mate', x: partner.pos.x, z: partner.pos.z, r: 0.25, reach: 1.7, last: 1.1, use: true, by: more });
     },
-    sign(t, T) { T.at = V.set(partner.pos.x, partner.drawnY + 1.25, partner.pos.z).clone(); T.text = name(); T.aside = 16; return T; },
+    sign(t, T) { T.at = V.set(partner.pos.x, partner.drawnY + 1.25, partner.pos.z).clone(); T.text = armor() ? 'Give the armor' : name(); T.aside = 16; return T; },
     before(dt, o, push) { if (!asking) return null; if (push || carry.open) { gather.ask.shut(); asking = null; return o; } if (gather.ask.isOpen) return { ...o, move: NONE, run: false }; asking = null; return o; },
   };
   gather.more.push(more);

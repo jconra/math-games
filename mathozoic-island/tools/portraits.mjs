@@ -1,7 +1,8 @@
 // EVERYONE'S PICTURES, REMADE (src/pictures.js says what each file is):      node mathozoic-island/tools/portraits.mjs [sam mara ...]
 // to be done when rules.js `who` (who may be picked, the heads, the hairs, the skins) or cast.js, or the crew kit itself, has changed; tests/who.test.mjs says so when it was not.
 // The game's own page makes the people as it always does, in the room and the light they sit in, and each is photographed from in front: once on black and once on white, so
-// that what is hair and what is not is known to a part of a dot. A headless Chrome through PW's shared lock, served from here, as labs/wormhole/tools/remake.mjs.
+// that what is hair and what is not is known to a part of a dot. Their hair, brows and beard are black in it; what these give back of the light is photographed by itself (matte: the same
+// with grey ones, the black picture taken away), and pictures.js lays the colour on. A headless Chrome through PW's shared lock, served from here, as labs/wormhole/tools/remake.mjs.
 import { spawnSync } from 'child_process'; import { createRequire } from 'module'; import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs'; import http from 'http'; import os from 'os'; import path from 'path'; import { fileURLToPath } from 'url';
 import { RULES } from '../src/rules.js'; import { CAST } from '../src/cast.js';
 const ME = fileURLToPath(import.meta.url), GAME = path.resolve(path.dirname(ME), '..'), ROOT = path.resolve(GAME, '..'), PW = process.env.PW || path.join(os.homedir(), 'pw'), OUT = GAME + '/assets/who';
@@ -25,17 +26,27 @@ if (process.argv[1] === ME) {
       const shoot = (white) => { scene.background = new THREE.Color(white ? 0xffffff : 0x000000); room.lamps(0.9); room.within(renderer, () => renderer.render(scene, cam)); g.clearRect(0, 0, N, N); g.drawImage(renderer.domElement, 0, 0, N, N); return g.getImageData(0, 0, N, N); };
       async function person(id, look) { const c = await K.makeCrew(T.lib, C.recipeOf(id, look)), s = P.settle(c, id, 0, { seats, floor: y, at: (q) => new THREE.Vector3(...q).applyMatrix4(at), heading: (q) => q + heading }); S.shine(c, room.env); L.makeShade(c, O.labLit); c.shade.set({ share: 0.9, dark: 0 }, { env: 3, secs: 0 }); scene.add(c.root); if (renderer.compileAsync) await renderer.compileAsync(c.root, cam, scene); return s; }
       // (from in front and a little to the side, their eyes on you)
-      function draw(s, into, x, row) {
+      function stand(s) {
         const a = s.heading + 0.3, H = s.head; cam.position.set(H.x + Math.sin(a) * 1.55, H.y + 0.03, H.z + Math.cos(a) * 1.55); s.look?.copy(cam.position); s.c.setEyes?.('open', { now: true }); for (let i = 0; i < 30; i++) s.step(0.05, { look: cam.position, do: null });
         const hd = new THREE.Vector3(); s.c.root.traverse((o) => { if (o.isBone && o.name === 'Head') o.getWorldPosition(hd); }); const mid = hd.lengthSq() ? hd.y + 0.02 : H.y; cam.position.y = mid + 0.04; cam.lookAt(hd.lengthSq() ? hd.x : H.x, mid, hd.lengthSq() ? hd.z : H.z); cam.updateMatrixWorld();
-        const hid = [room.group, T.group, __start.beam.group].filter((o) => o && o.visible), others = hid.map((o) => { o.visible = false; return o; }), was = scene.background; const B = shoot(false), W = shoot(true); scene.background = was; for (const o of others) o.visible = true;
-        const b = B.data, w = W.data; for (let i = 0; i < b.length; i += 4) { const al = Math.max(0, Math.min(1, 1 - ((w[i] - b[i]) + (w[i + 1] - b[i + 1]) + (w[i + 2] - b[i + 2])) / 765)); for (let j = 0; j < 3; j++) b[i + j] = al > 0.004 ? Math.min(255, b[i + j] / al) : 0; b[i + 3] = Math.round(al * 255); } g.putImageData(B, 0, 0);
-        h.clearRect(0, 0, CELL, CELL); h.imageSmoothingQuality = 'high'; h.drawImage(grab, 0, 0, CELL, CELL); into.drawImage(one, x * CELL, row * CELL);
+      }
+      const bare = (f) => { const hid = [room.group, T.group, __start.beam.group].filter((o) => o && o.visible), others = hid.map((o) => { o.visible = false; return o; }), was = scene.background; const r = f(); scene.background = was; for (const o of others) o.visible = true; return r; };
+      const lay = (B, into, x, row) => { g.putImageData(B, 0, 0); h.clearRect(0, 0, CELL, CELL); h.imageSmoothingQuality = 'high'; h.drawImage(grab, 0, 0, CELL, CELL); into.drawImage(one, x * CELL, row * CELL); };
+      function draw(s, into, x, row) {
+        const [B, W] = bare(() => [shoot(false), shoot(true)]), b = B.data, w = W.data; for (let i = 0; i < b.length; i += 4) { const al = Math.max(0, Math.min(1, 1 - ((w[i] - b[i]) + (w[i + 1] - b[i + 1]) + (w[i + 2] - b[i + 2])) / 765)); for (let j = 0; j < 3; j++) b[i + j] = al > 0.004 ? Math.min(255, b[i + j] / al) : 0; b[i + 3] = Math.round(al * 255); } lay(B, into, x, row);
+      }
+      // (what grey hair adds to the black, then what grey brows and a grey beard add to that: `face`, how the kit colours them, is black for the first and the hair's own grey for the second)
+      const GREY = 0.2, lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+      function light(s, colours, into, x) {
+        const face = []; s.c.root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.userData.crew?.crFaceHairLook) face.push(m.userData.crew.crFaceHairLook.value); }); const kept = face.map((v) => v.clone()), of = (hair, f) => { s.c.setColours({ ...colours, hair, brows: true }); for (const v of face) v.set(f[0], f[1], f[2], v.w); return shoot(false).data; };
+        const grey = '#' + new THREE.Color().setRGB(GREY, GREY, GREY).getHexString(), [K0, H, F] = bare(() => [of('#000000', [0, 0, 1e-4]), of(grey, [0, 0, 1e-4]), of(grey, [1, 2, 3])]); face.forEach((v, i) => v.copy(kept[i]));
+        const matte = (B, A) => { const I = new ImageData(N, N), d = I.data, p = [0, 0, 0], q = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) { for (let j = 0; j < 3; j++) { p[j] = lin(B[i + j]); q[j] = lin(A[i + j]); } M.before(p); M.before(q); d[i + 3] = 255; for (let j = 0; j < 3; j++) { const m = (p[j] - q[j]) / GREY / M.MATTE; d[i + j] = m > 0.0004 ? Math.min(255, 255 * Math.sqrt(m)) : 0; } } return I; };
+        lay(matte(H, K0), into, x, M.HAIR); lay(matte(F, H), into, x, M.BROWS);
       }
       const drop = (s) => { s.c.root.removeFromParent(); s.c.dispose(); }, sheet = (w, n) => { const c = document.createElement('canvas'); c.width = w * CELL; c.height = n * CELL; return c; }, out = async (c, q) => { const b = await new Promise((go) => c.toBlob(go, 'image/webp', q)), a = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode(...a.subarray(i, i + 32768)); return btoa(s); };
       window.__who = {
-        async all(ids) { const c = sheet(ids.length, 1), x = c.getContext('2d'); for (const [i, id] of ids.entries()) { const s = await person(id, {}); draw(s, x, i, 0); drop(s); } return out(c, 0.9); },
-        async one(id, head, hairs, tones) { const c = sheet(hairs.length, 1 + M.ROWS.length), x = c.getContext('2d'); for (const [i, hair] of hairs.entries()) { const s = await person(id, { head, hair }); draw(s, x, i, 0); for (const [k, t] of M.ROWS.entries()) { s.c.setColours({ skin: tones[t] }); draw(s, x, i, 1 + k); } drop(s); } return out(c, 0.86); },
+        async all(ids) { const c = sheet(ids.length, 1), x = c.getContext('2d'); for (const [i, id] of ids.entries()) { const s = await person(id, {}); stand(s); draw(s, x, i, 0); drop(s); } return out(c, 0.9); },
+        async one(id, head, hairs, tones) { const c = sheet(hairs.length, M.BROWS + 1), x = c.getContext('2d'); for (const [i, hair] of hairs.entries()) { const s = await person(id, { head, hair }), own = { ...s.c.recipe.colours }, black = { hair: '#000000', brows: true }; stand(s); s.c.setColours(black); draw(s, x, i, 0); for (const [k, t] of M.ROWS.entries()) { s.c.setColours({ ...black, skin: tones[t] }); draw(s, x, i, 1 + k); } light(s, { ...own, skin: tones[M.ROWS[1]] }, x, i); drop(s); } return out(c, 0.86); },
       };
     });
     mkdirSync(OUT, { recursive: true }); const R = RULES.who; let sum = 0; const save = (f, s) => { const b = Buffer.from(s, 'base64'); sum += b.length; writeFileSync(`${OUT}/${f}.webp`, b); console.log(`  assets/who/${f}.webp ${Math.round(b.length / 1024)} KB`); };

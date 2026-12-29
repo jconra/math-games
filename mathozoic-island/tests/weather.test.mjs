@@ -1,6 +1,6 @@
 // When it rains in the game (src/rules_weather.js) and what the game's weather does with it (src/weather.js)
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { spellsOf, weatherAt, wetAt, OFTEN, thunderK, HUSH } from '../src/rules_weather.js'; import { make } from '../src/weather.js'; import { LIST } from '../src/systems.js'; import { partsOf } from '../../labs/dino/weatherrules.js?v=2';
+import { spellsOf, weatherAt, wetAt, OFTEN, thunderK, HUSH } from '../src/rules_weather.js'; import { make } from '../src/weather.js'; import { LIST } from '../src/systems.js'; import { partsOf } from '../../labs/dino/weatherrules.js?v=3';
 const DAYS = 300, over = (scare, f, seed = 77) => { for (let d = 1; d <= DAYS; d++) for (let h = 0; h < 24; h += 0.25) f(weatherAt(seed, d, h, scare), d, h); };
 
 test('it is one of the systems, by one line', () => { assert.equal(LIST.filter((l) => l[0] === 'weather').length, 1); });

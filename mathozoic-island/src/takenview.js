@@ -15,7 +15,7 @@ import { makeMouth } from '../../labs/dino/mouthto.js?v=3';
 import { drawScale } from '../../labs/dino/models.js?v=4';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { addMoves } from '../../pi-nebula/src/moves.js';
-import { recipeOf } from './cast.js?v=7';
+import { recipeOf } from './cast.js?v=8';
 import { makeShade } from './light.js?v=4';
 import { felt } from './bigone.js?v=8';
 import { makeTread } from './tread.js?v=1';

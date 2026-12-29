@@ -10,7 +10,7 @@ import { modelOf } from '../../labs/holo-ui/items.js?v=6';
 import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=2';
 import { worn } from './kinds.js?v=6';
 import { makeLift } from './lift.js?v=2';
-import { sideOf } from './reach.js?v=15';
+import { sideOf } from './reach.js?v=16';
 import { HUNTER as R, moreMeals, handfulsLeft } from './rules_tame.js?v=8';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, k) => a + (b - a) * k, NONE = { x: 0, y: 0, mag: 0 };

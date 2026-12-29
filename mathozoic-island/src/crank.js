@@ -12,7 +12,7 @@ import { BUILDINGS } from './rules_things.js?v=8';
 import { POWER } from './rules_power.js?v=1';
 import { makeLamp } from './powerlamp.js?v=1';
 import { makeWinding } from './winding.js?v=1';
-import { gripOf } from './mategrip.js?v=2';
+import { gripOf } from './mategrip.js?v=3';
 import { FULL, dark, ran, sunOf, wound } from './powersum.js?v=5';
 
 // (his model at this size; its axle and the middle of its grip in his own units, the angle the grip stands at as he made it)
