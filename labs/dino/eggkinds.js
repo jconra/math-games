@@ -20,7 +20,7 @@ export const EGGS = {
   plateback: { long: 0.19, wide: 0.15,  born: 0.309, form: 'oval',  colour: '#e0d3b8', spot: '#94805a', eggs: 9,  nest: 'heap',  bowl: 0.85, rim: 0.2,  days: 3, likes: 95,  lb: 5, far: [150, 270], real: 'about 4 months', by: 'guess' },
   eggthief:  { long: 0.18, wide: 0.072, born: 0.191, form: 'long',  colour: '#5f9a94', spot: '#3f6f6c', eggs: 14, nest: 'ring',  bowl: 0.6,  rim: 0.16, days: 2, likes: 90,  lb: 1, far: [160, 290], real: 'about 2 and a half months', by: 'known' },
   longneck:  { long: 0.19, wide: 0.18,  born: 0.45, form: 'round', colour: '#dccdb0', spot: '#93795a', eggs: 13, nest: 'heap',  bowl: 0.95, rim: 0.26, days: 4, likes: 100, lb: 8, far: [190, 330], real: 'about 2 and a half months', by: 'known' },
-  raptor:    { long: 0.16, wide: 0.07,  born: 0.216, form: 'long',  colour: '#6f9d9a', spot: '#47706f', eggs: 8,  nest: 'ring',  bowl: 0.55, rim: 0.14, days: 2, likes: 92,  lb: 1, far: [240, 400], real: 'about 2 and a half months', by: 'known' },
+  raptor:    { long: 0.16, wide: 0.07,  born: 0.216, form: 'long',  colour: '#6f9d9a', spot: '#47706f', eggs: 8,  nest: 'ring',  bowl: 0.55, rim: 0.14, days: 2, likes: 92,  lb: 1, far: [240, 400], real: 'about 2 and a half months', by: 'known', meat: true },
 };
 export const KINDS = Object.keys(EGGS), STAY = 2;          // (STAY: as many always lie on in a nest: labs/ecosystem-rt/eggs.js LEFT)
 // THE SHAPE of an egg of a kind: how wide it is, a share of its widest, at t along it (0 the blunt end, 1 the sharper), the long way up. A long one is a loaf, its two ends nearly alike; an oval one is an egg

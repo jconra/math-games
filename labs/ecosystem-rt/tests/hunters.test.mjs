@@ -1,5 +1,5 @@
 // A meat eater that comes to trust you (hunters.js, hunterrules.js): with no dart and no meat a run is the same run; darts slow it by degrees and it lies down with the last, hunts nobody meanwhile, and they wear off; asleep it wakes by itself, as
-// wild as before, or to meat laid by its nose; it eats, goes its way, and hunts you never again; so many meals by its size till it is yours; on Friendly it takes meat from you as it is, and no dart does anything; one of
+// wild as before, and no meat and no Friendly makes a wild one yours (MEAT.wildWon false); with that rule on, to meat laid by its nose; it eats, goes its way, and hunts you never again; so many meals by its size till it is yours; on Friendly it takes meat from you as it is, and no dart does anything; one of
 // yours goes to meet what comes to the wall and roars, and they run; it eats none of your animals; it is found again when the game is opened again.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
 import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=49'; import { SPECIES } from '../species.js?v=38'; import { TPD, TICK } from '../world.js?v=37'; import { REST, STALK, CHASE, FIGHT } from '../animals.js?v=40';
@@ -14,6 +14,8 @@ const shoot = (s, a, n, p) => tellFolk(s, { dart: { id: a.id, n, need: dartsFor(
 const asleep = (s, a, p) => { shoot(s, a, dartsFor(a.m), p); run(s, 50, () => a.tm.ph !== 'asleep'); assert.equal(a.tm.ph, 'asleep'); assert.equal(a.state, REST); };
 const nose = (a, off) => [a.x + Math.cos(a.h) * (a.len / 2 + off), a.y + Math.sin(a.h) * (a.len / 2 + off)];
 let heaps = 0;
+// (the way a wild one was won, kept behind the rule: these run with it on)
+const won = (name, fn) => test('with wild ones to be won: ' + name, () => { MEAT.wildWon = true; try { fn(); } finally { MEAT.wildWon = false; } });
 // (one meal: laid before it, or held out; you a step behind it; till it has eaten)
 function meal(s, a, { good = 'meat', secs = 90, off = 4, hand = a.m <= MEAT.byHand, n = piecesOf(a.m) } = {}) {
   const f = nose(a, off), p = nose(a, off + (hand ? 0.6 : 2.2)), id = 'm' + heaps++; tellFolk(s, { people: [[p[0], p[1], 0]], food: { id, kind: hand ? 'hand' : 'heap', good, x: f[0], y: f[1], n, forId: a.id, wx: -Math.cos(a.h), wy: -Math.sin(a.h) } });
@@ -41,7 +43,7 @@ test('the darts wear off when no more come, and one that slept its time out is a
   const s = begin(2), a = one(s, 'midhunter'), p = [a.x + 14, a.y, 0]; tellFolk(s, { people: [p] }); if (dartsFor(a.m) > 1) { shoot(s, a, 1, p); run(s, MEAT.dart.holds - 4); assert.ok(a.tm.dz >= 1); run(s, MEAT.dart.off + 30); assert.equal(a.tm, null, 'worn off'); assert.equal(a.sl, 1); }
   asleep(s, a, p); let up = 0; const log = run(s, MEAT.dart.sleeps + 60, (t, l) => { if (!up && l.some((e) => e.what === 'wakes')) up = t; }); assert.ok(up > MEAT.dart.sleeps * 0.9 && up < MEAT.dart.sleeps * 1.1, 'slept ' + up); assert.equal(what(log, 'wakes')[0].meal, false); assert.equal(a.tm, null); assert.equal(a.sl, 1);
 });
-test('meat by its nose wakes it once you have stepped back: it eats, goes its way, and never has you in mind again; far from its nose it sleeps on', () => {
+won('meat by its nose wakes it once you have stepped back: it eats, goes its way, and never has you in mind again; far from its nose it sleeps on', () => {
   for (const id of ['raptor', 'midhunter', 'tyrant']) {
     const s = begin(3, NIGHT), a = one(s, id), p0 = [a.x + 14, a.y, 0]; asleep(s, a, p0); const far = nose(a, MEAT.nose + 3); tellFolk(s, { food: { id: 'far', kind: 'heap', good: 'meat', x: far[0], y: far[1], n: 3 } }); assert.equal(what(run(s, 12), 'smells').length, 0); tellFolk(s, { gone: 'far' });
     const f = nose(a, 0.4), by = nose(a, 1), back = nose(a, 3.4); tellFolk(s, { people: [[...by, 0]], food: { id: 'n', kind: 'heap', good: 'meat', x: f[0], y: f[1], n: piecesOf(a.m), forId: a.id } }); let log = run(s, 4); assert.equal(what(log, 'smells').length, 1); assert.equal(what(log, 'wakes').length, 0, 'not with you at its nose');
@@ -50,13 +52,13 @@ test('meat by its nose wakes it once you have stepped back: it eats, goes its wa
     tellMind(s, { people: [[...nose(a, 12), 0, 0, 0]] }); run(s, 200, () => { assert.equal(a.mi, null); });
   }
 });
-test('awake, one that knows you takes the rest of its meals, meat or fish, a small one by hand and a big one from the ground, and then it is yours', () => {
+won('awake, one that knows you takes the rest of its meals, meat or fish, from the ground, and then it is yours', () => {
   for (const [id, good] of [['raptor', 'fish'], ['midhunter', 'meat'], ['tyrant', 'meat']]) {
     const s = begin(1), a = one(s, id), need = mealsOf(a.m); asleep(s, a, [a.x + 14, a.y, 0]); const f = nose(a, 0.4), p = nose(a, 3.4); tellFolk(s, { people: [[...p, 0]], food: { id: 'n', kind: 'heap', good, x: f[0], y: f[1], n: piecesOf(a.m), forId: a.id } }); run(s, 60, (t, l) => !what(l, 'ate').length); tellFolk(s, { gone: 'n' }); run(s, 50);
     let had = 1, tries = 0; while (!a.tm.tame && tries++ < 20) { if (whyNot(a, s)) { run(s, 20); continue; } const l = meal(s, a, { good }); had += what(l, 'ate').length; run(s, 8); } assert.equal(a.tm.tame, true, `${id}: ${had} of ${need}, trust ${a.tm.trust}`); assert.equal(had, need, id);
   }
 });
-test('on Friendly a dart does nothing, and a hunter takes meat from you as it is; on Adventure a wild one does not', () => {
+won('on Friendly a dart does nothing, and a hunter takes meat from you as it is; on Adventure a wild one does not', () => {
   const s = begin(1, DAY, 'friendly'), a = s.animals.find((q) => q.alive && q.grow >= 1 && kind(q) === 'raptor' && whyNot(q, s) === ''); assert.ok(a, 'one that would take it'); shoot(s, a, 1, [a.x + 9, a.y]); assert.equal(a.tm, null); let had = 0; for (let i = 0; i < 20 && !(a.tm && a.tm.tame); i++) { if (whyNot(a, s)) { run(s, 20); continue; } had += what(meal(s, a, { good: 'fish' }), 'ate').length; run(s, 8); } assert.equal(had, 3); assert.ok(a.tm.tame);
   const w = begin(1), b = one(w, 'raptor'); assert.equal(whyNot(b, w), 'meat'); assert.equal(what(meal(w, b, { secs: 20 }), 'ate').length, 0);
 });
@@ -74,18 +76,27 @@ test('it eats nothing of yours, and yours are not afraid of it for long', () => 
 test('it does not go hungry with you: it eats of the meat in the trough, and lives', () => {
   const s = begin(2), a = one(s, 'raptor'); a.x = B.x + 24; a.y = B.y; tellFolk(s, { people: [[B.x + 20, B.y, 0]] }); tame(s, a, 'stay'); tellFolk(s, { food: { id: 't1meat', kind: 'trough', good: 'meat', x: a.x + 5, y: a.y, n: 40 } }); a.energy = a.eMax * 0.3; const log = run(s, 1800); assert.ok(what(log, 'ate').filter((e) => e.id === a.id).length >= 1, 'from the trough'); assert.ok(a.alive && a.energy > a.eMax * 0.3);
 });
-test('one that knows you, and one that is yours, are found again when the game is opened again', () => {
+won('one that knows you, and one that is yours, are found again when the game is opened again', () => {
   const s = begin(1), a = one(s, 'raptor'); asleep(s, a, [a.x + 14, a.y, 0]); const f = nose(a, 0.4), p = nose(a, 3.4); tellFolk(s, { people: [[...p, 0]], food: { id: 'n', kind: 'heap', good: 'meat', x: f[0], y: f[1], n: 1, forId: a.id } }); run(s, 60, (t, l) => !what(l, 'ate').length); run(s, 50); const t = one(s, 'tyrant'); tame(s, t); const kept = JSON.parse(JSON.stringify(keepFolk(s))); assert.equal(kept.length, 2); const w = makeSim({ seed: 1, world: { clearing: { x: C.x, z: C.z, r: 12.5 }, tame: kept } }, { land: L }), q = w.animals.find((b) => b.id === a.id), u = w.animals.find((b) => b.id === t.id); assert.ok(!q.tm.tame && Math.abs(q.tm.trust - a.tm.trust) < 0.002); assert.ok(u.tm.tame); assert.equal(whyNot(q, w) === 'meat', false);
 });
-test('a raptor out of an egg that hatched with you, grown up, is one of yours from the start: it eats meat from your hand, hunts nobody of yours, and goes to meet what comes to the wall', () => {
+test('a raptor out of an egg that hatched with you, grown up, is one of yours from the start: it eats the meat you lay down, hunts nobody of yours, and goes to meet what comes to the wall', () => {
   const s = begin(1, NIGHT), x = B.x + 15, y = B.y; tellFolk(s, { people: [[B.x + 11, y, 0], [B.x + 10, y + 2, 0]], eggs: { hatch: { token: 'r1', kind: 'raptor', form: 0, sex: 1, x, y, h: 0 } } }); const a = s.animals[s.animals.length - 1]; assert.ok(a.tm.tame); assert.equal(kind(a), 'raptor');
   a.grow = 0.9999; a.growK = 1; a.energy = a.eMax * 0.9; for (let i = 0; i < 400 && a.grow < 1; i++) run(s, 2); assert.equal(a.grow, 1); tellFolk(s, { eggs: { led: { id: a.id, on: false } } }); assert.ok(a.m > 30, 'as heavy as a grown one: ' + a.m); a.energy = a.eMax * 0.5; run(s, 5); if (a.tm.rest) a.tm.rest = 0;
-  let had = 0; for (let i = 0; i < 10 && !had; i++) { if (whyNot(a, s)) { run(s, 10); continue; } had = what(meal(s, a, { good: 'meat', off: 2 }), 'ate').length; } assert.equal(had, 1, 'ate of your hand: ' + whyNot(a, s));
+  let had = 0; for (let i = 0; i < 10 && !had; i++) { if (whyNot(a, s)) { run(s, 10); continue; } had = what(meal(s, a, { good: 'meat', off: 2 }), 'ate').length; } assert.equal(had, 1, 'ate what you laid down: ' + whyNot(a, s)); assert.ok(!folkNow(s).mine.find((q) => q.id === a.id).byHand, 'none of them eats from a hand');
   tellFolk(s, { people: [[B.x + 2, y, 0], [B.x + 2, y + 2, 0]] }); tellMind(s, { people: [[B.x + 2, y, 0, 0, 0], [B.x + 2, y + 2, 0, 0, 0]] }); a.x = x; a.y = y; tellFolk(s, { order: { id: a.id, what: 'stay' } }); tellMind(s, { call: { kind: 'raptor', n: 3 } }); const log = run(s, 420, () => { assert.equal(a.mi, null, 'it has you in mind'); }); assert.ok(a.alive); assert.ok(what(log, 'meets').some((e) => e.id === a.id), 'goes to meet them');
 });
-test('a plant eater that only stands about does not drive one from the meat you laid, nor does another that runs from it', () => {
+won('a plant eater that only stands about does not drive one from the meat you laid, nor does another that runs from it', () => {
   for (const seed of [1, 2, 3]) for (const d of [8, 15]) {
     const s = begin(seed, DAY), a = one(s, 'raptor'); shoot(s, a, 1, [a.x + 14, a.y]); run(s, 50, () => a.tm.ph !== 'asleep'); const h = one(s, 'horned'); h.x = a.x + 2; h.y = a.y + d; h.route = null; const f = nose(a, 0.4), p = nose(a, 3.4);
     tellFolk(s, { people: [[...p, 0]], food: { id: 'n', kind: 'heap', good: 'meat', x: f[0], y: f[1], n: 1, forId: a.id } }); tellMind(s, { people: [[...p, 0, 0, 0], null] }); const log = run(s, 40, (t, l) => { h.x = a.x + 2; h.y = a.y + d; return !what(l, 'ate').length; }); assert.equal(what(log, 'ate').length, 1, seed + ', ' + d);
   }
+});
+test('a wild one is never won: no meat wakes it, none is taken from you awake, asleep, by day or on Friendly; one that is yours in an older saved game stays yours and eats what you lay down', () => {
+  assert.equal(MEAT.wildWon, false); assert.equal(MEAT.byHand, 0);
+  for (const id of ['raptor', 'tyrant']) { const s = begin(3, NIGHT), a = one(s, id); asleep(s, a, [a.x + 14, a.y, 0]); const f = nose(a, 0.4), back = nose(a, 3.4); tellFolk(s, { people: [[...back, 0]], food: { id: 'n', kind: 'heap', good: 'meat', x: f[0], y: f[1], n: piecesOf(a.m), forId: a.id } }); const log = run(s, MEAT.dart.sleeps + 60); assert.equal(what(log, 'smells').length + what(log, 'ate').length, 0, id); assert.equal(what(log, 'wakes')[0].meal, false); assert.equal(a.tm, null, id + ' is as wild as before'); }
+  const s = begin(1, DAY, 'friendly'), a = one(s, 'raptor'); assert.equal(whyNot(a, s), 'meat'); assert.equal(what(meal(s, a, { secs: 20 }), 'ate').length, 0); assert.ok(a.tm === null || !(a.tm.trust > 0));
+  // (what an older game kept: one won, one half won. The first eats; the second lets you be, and takes nothing more)
+  const o = begin(1), t = one(o, 'tyrant'), h = one(o, 'raptor'); tame(o, t); MEAT.wildWon = true; try { asleep(o, h, [h.x + 14, h.y, 0]); const f = nose(h, 0.4), p = nose(h, 3.4); tellFolk(o, { people: [[...p, 0]], food: { id: 'n', kind: 'heap', good: 'meat', x: f[0], y: f[1], n: 1, forId: h.id } }); run(o, 60, (q, l) => !what(l, 'ate').length); run(o, 50); } finally { MEAT.wildWon = false; } assert.ok(h.tm.trust > 0.3);
+  const w = makeSim({ seed: 1, world: { clearing: { x: C.x, z: C.z, r: 12.5 }, tame: JSON.parse(JSON.stringify(keepFolk(o))) } }, { land: L }); tellMind(w, { scare: 'adventure', people: [null, null] }); const T = w.animals.find((b) => b.id === t.id), R = w.animals.find((b) => b.id === h.id); assert.ok(T.tm.tame && !R.tm.tame); assert.equal(whyNot(R, w), 'meat'); T.energy = T.eMax * 0.4; run(w, 5); let had = 0; for (let i = 0; i < 12 && !had; i++) { if (whyNot(T, w)) { run(w, 10); continue; } had = what(meal(w, T), 'ate').length; } assert.equal(had, 1, 'fed from the ground: ' + whyNot(T, w));
+  tellMind(w, { people: [[...nose(R, 12), 0, 0, 0]] }); run(w, 60, () => { assert.equal(R.mi, null, 'the half won one has you in mind'); });
 });

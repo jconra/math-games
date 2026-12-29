@@ -53,17 +53,18 @@ export async function make(G) {
     here(p, out) {
       if (J || at() || B.job || tame.mount?.on) return;
       if (!arms) for (const n of isle.nests.near(p.x, p.z, EGG.reach + 1)) { const far = Math.hypot(n.x - p.x, n.z - p.z); if (far < n.r + EGG.reach) out.push({ kind: 'nest', id: 'nest' + n.id, nest: n, x: n.x, z: n.z, r: 0.3, reach: n.r + EGG.reach, last: 0.4, use: true, by: more }); }
-      for (const r of B.list.values()) { if (r.held || Math.hypot(r.q.x - p.x, r.q.z - p.z) > BABY.reach || arms) continue; out.push({ kind: 'baby', id: 'baby' + r.id, beast: r.id, x: r.q.x, z: r.q.z, r: 0.15, reach: BABY.reach, last: 0.5, use: true, by: more, r2: r }); }
+      for (const r of B.list.values()) { if (r.held || r.meal || Math.hypot(r.q.x - p.x, r.q.z - p.z) > BABY.reach || arms) continue; out.push({ kind: 'baby', id: 'baby' + r.id, beast: r.id, x: r.q.x, z: r.q.z, r: 0.15, reach: BABY.reach, last: 0.5, use: true, by: more, r2: r }); }
     },
     sign(t, Q) {
       if (t.kind === 'nest') { const n = isle.nests.of(t.nest.id) || t.nest; Q.at = V.set(n.x, n.y + 0.75, n.z).clone(); if (!n.may) { Q.text = n.name + ' nest\nThe last eggs stay'; Q.dull = true; } else if (!free()) { Q.text = n.name + ' nest\n' + (standing() ? 'Your incubator is full' : 'An egg needs an incubator'); Q.dull = true; } else Q.text = 'Take an egg\n' + n.name + ', ' + n.eggs + ' here'; return Q; }
-      const m = isle.tame.of(t.beast), q = t.r2.q; if (!m) return null; Q.at = V.set(q.x, (q.y ?? isle.heightAt(q.x, q.z)) + (t.r2.long || 0.5) * 0.6 + 0.28, q.z).clone(); Q.aside = 24; const n = m.called || 'it', food = feeds(t.r2.kind) && t.r2.hungry; Q.text = food && count2('berries') ? 'Feed ' + n : 'Stroke ' + n + (food ? '\nIt is hungry for berries' : ''); return Q;
+      const m = isle.tame.of(t.beast), q = t.r2.q; if (!m) return null; Q.at = V.set(q.x, (q.y ?? isle.heightAt(q.x, q.z)) + (t.r2.long || 0.5) * 0.6 + 0.28, q.z).clone(); Q.aside = 24; const n = m.called || 'it', food = B.wants(t.r2), has = got(food); Q.text = !has ? 'Stroke ' + n + (food ? '\nIt is hungry for ' + food : '') : food === 'meat' ? 'Toss ' + has + ' to ' + n : 'Feed ' + n; return Q;
     },
-    use(t) { if (J || at() || B.job) return; if (t.kind === 'nest') { const n = isle.nests.of(t.nest.id); if (n && n.may && free() && !arms) take(n); return; } if (feeds(t.r2.kind) && t.r2.hungry && count2('berries')) B.feed(t.beast); else B.stroke(t.beast); },
+    use(t) { if (J || at() || B.job) return; if (t.kind === 'nest') { const n = isle.nests.of(t.nest.id); if (n && n.may && free() && !arms) take(n); return; } const food = B.wants(t.r2); if (!got(food)) B.stroke(t.beast); else if (food === 'meat') B.toss(t.beast); else B.feed(t.beast); },
     before, mate, lies: () => B.shown,
   };
   const at = () => H.on && !H.job.wait;
-  const count2 = (id) => carry.inv.slots.reduce((s, q) => s + (q && q.id === id ? q.n : 0), 0), feeds = (kind) => kind !== 'raptor';
+  // (what of that food is in your pack, by its name: '' none. A hunter eats meat or fish, tossed to it: toss.js)
+  const got = (food) => (food === 'berries' ? (carry.inv.slots.some((q) => q && q.id === 'berries') ? food : '') : food === 'meat' ? tame.hunter?.food(1)?.id || '' : '');
   // (one that lies in its shell and looks at you: the key, or a tap at its sign, picks it up)
   const use0 = gather.use; gather.use = () => { if (H.asks && at()) { H.lift(); return true; } return use0.call(gather); };
   gather.more.push(more); tame.unsigned = (id) => !!B.get(id)?.held;          // (no sign over one that is just out of its egg)
