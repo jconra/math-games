@@ -85,9 +85,9 @@ export const RULES = {
     // DECIDED 2026-12-26 ("A: yes, like these"): what is asked when you make something: 'A' the Hologram UI Lab's draft ladder (labs/holo-ui/making.js), at the step the child is on at the trees. makesum.js is
     // the one place that asks it
     asks: 'A',
-    // STAND-IN: what a tree or a boulder says while you carry no axe (?tells=): 'A' that it needs an axe, and what the axe still wants; 'B' "Needs an axe" and no more; 'C' "Needs an axe" and over
+    // DECIDED 2026-12-28 ("B: only 'Needs an axe'; what it takes is found by pressing C"): what a tree or a boulder says while you carry no axe (?tells=): 'A' that it needs an axe, and what the axe still wants; 'B' "Needs an axe" and no more; 'C' "Needs an axe" and over
     // it the axe's own wire, the parts you have bright and the others faint
-    tells: 'A',
+    tells: 'B',
     // what is made with your hands, wherever you kneel: only what has a use. (What each takes: rules_things.js RECIPES, but the axe, which is the lab's)
     things: ['handaxe', 'axe', 'pick', 'spear', 'rope', 'net', 'torch'],
     // STAND-IN: the thickest trunk the sharp stone of set A goes through, as `cuts` says it for an axe; null: none, and it splits nothing either

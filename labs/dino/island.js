@@ -375,7 +375,10 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // The camera is the page's, placed already (and not inside another moving thing: its position is the eye's in the world)
   // mount: the id of the animal he rides, or climbs onto: any other that comes between is seen through (seethrough.js), that one only from inside, once he is `seated`
   // keeps: ids of animals the page speaks of just now (a sign's, a sight's): they are never seen through to nothing
-  function frame(dt, { now = performance.now(), shade = null, person: him = null, mount = null, seated = true, keeps = [] } = {}) {
+  let breeze = 0;
+  function frame(dt, { now: at = null, shade = null, person: him = null, mount = null, seated = true, keeps = [] } = {}) {
+    // (the wind blows by the time the page has gone through, dt after dt, unless the page hands its own clock: by the wall's clock a film, drawn slower than it is shown, had a gale in it)
+    const now = at ?? performance.now(); breeze = at != null ? at / 1000 : breeze + dt;
     if (!frameNo++ && gentle) group.visible = true; if (waiting && until === null) { waiting = false; post({ type: 'pause', on: wantPaused }); }
     const t = simNow(), b = st.buf, n = b ? st.n : 0;
     // (DINO SOUND 4: the run's seconds this frame covers, for the drawn turn: none paused, all of a skip or a new run)
@@ -520,7 +523,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     seaLook.update(eye, Math.min(1, (lightK.r + lightK.g + lightK.b) / 3 / 1.4), scene.fog, { renderer, dt, dir: sunWay.copy(sun.position).sub(sun.target.position).normalize(), sun, hemi });
     setAir({ DL, SUN, eyeY: camera.position.y, sea: L.sea, under: seaLook.under, thick: weather.thick, grey: weather.grey }); { const w = weather.hide(); if (w !== null && models) wetHides(w); }
     landTris = land.update(eye);
-    if (plants) pStats = plants.update(camera, now / 1000, ground); weather.frame(dt, { plants, wet: seaLook.under, DL, now: now / 1000 });
+    if (plants) pStats = plants.update(camera, breeze, ground); weather.frame(dt, { plants, wet: seaLook.under, DL, now: breeze });
     if (plants) { felled.update(dt, camera, frustum); berries.update(camera, frustum); planted.update(dt, camera); } if (boulders) boulders.update(dt, camera); fencing.update(dt, eye); if (lying) lying.update(dt, camera); taming.update(simDt, camera);
   }
   // (an animal's hide in the rain: darker, and smoother where its material knows of that; each model's own numbers kept)
