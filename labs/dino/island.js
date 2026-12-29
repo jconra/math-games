@@ -376,9 +376,9 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // mount: the id of the animal he rides, or climbs onto: any other that comes between is seen through (seethrough.js), that one only from inside, once he is `seated`
   // keeps: ids of animals the page speaks of just now (a sign's, a sight's): they are never seen through to nothing
   let breeze = 0;
-  function frame(dt, { now: at = null, shade = null, person: him = null, mount = null, seated = true, keeps = [] } = {}) {
+  function frame(dt, { now: given = null, shade = null, person: him = null, mount = null, seated = true, keeps = [] } = {}) {
     // (the wind blows by the time the page has gone through, dt after dt, unless the page hands its own clock: by the wall's clock a film, drawn slower than it is shown, had a gale in it)
-    const now = at ?? performance.now(); breeze = at != null ? at / 1000 : breeze + dt;
+    const now = given ?? performance.now(); breeze = given != null ? given / 1000 : breeze + dt;
     if (!frameNo++ && gentle) group.visible = true; if (waiting && until === null) { waiting = false; post({ type: 'pause', on: wantPaused }); }
     const t = simNow(), b = st.buf, n = b ? st.n : 0;
     // (DINO SOUND 4: the run's seconds this frame covers, for the drawn turn: none paused, all of a skip or a new run)
