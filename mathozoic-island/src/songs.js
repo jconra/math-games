@@ -12,7 +12,7 @@ function sheet(bpm, seed, start = 0.05) {
 
 // (each note's instrument has its part's name unless this says otherwise)
 const PLAYS = { pad: 'strings', lows: 'strings', motif: 'horns', brass: 'horns', low: 'low strings', big: 'big drum', taiko: 'big drum', hand: 'hand drum', tap: 'claws' };
-const song = (dur, room, mix, notes, more) => ({ dur, room, mix, notes: notes.map((e) => ({ ...e, i: PLAYS[e.part] || e.part })), ...more });
+const song = (dur, room, mix, notes, { plays = PLAYS, ...more } = {}) => ({ dur, room, mix, notes: notes.map((e) => ({ ...e, i: plays[e.part] || e.part })), ...more });
 
 export const SONGS = {
   // DAY: D major, 76. Marimba keeps a rocking figure, the flute has the tune, the kalimba answers.
@@ -34,7 +34,7 @@ export const SONGS = {
     line('kalimba', 40, [[0.5, 78], [0.5, 81], [1, 83], [0.5, 81], [0.5, 78], [1, 74], [0.5, 76], [0.5, 78], [1, 81], [2, 73], [0.5, 76], [0.5, 78], [1, 81], [0.5, 85], [0.5, 81], [1, 78], [1, 74], [1, 78], [2, 71]], 0.75, { pan: 0.25 });
     line('flute', 56, [[1, 71], [1, 74], [1.5, 78], [0.5, 76], [2.5, 76], [0.5, 73], [1, 76], [1.5, 74], [0.5, 76], [5, 78]], 0.75, { pan: 0.05 });
     [74, 78, 81, 86].forEach((m, j) => put('kalimba', 69 + j * 0.5, 2, m, 0.5, { pan: 0.3 }));
-    return song(60, 2.2, { pad: 0.6, bass: 0.65, marimba: 0.64, flute: 1.25, kalimba: 0.51, shaker: 0.38, hand: 0.45 }, S.notes);
+    return song(60, 2.2, { pad: 0.4, bass: 0.36, marimba: 0.95, flute: 0.58, kalimba: 0.85, shaker: 0.6, hand: 0.8 }, S.notes, { plays: { hand: 'hand drum' } });          // (on drawn instruments: the game's maker likes this flute, MI-127)
   },
   // NIGHT: E minor, a slow waltz at 84. Fingerpicked guitar, a cello has the tune, a violin answers it.
   night() {

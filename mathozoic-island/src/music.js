@@ -9,13 +9,14 @@
 //   M.loud (0 to 1: off makes no notes at all)    M.most (the governor's: at most so many notes sounding, 0 no limit)    M.now -> 'day' ... or null    M.stop()    M.stats
 // TIMING: notes are made AHEAD seconds before they sound and placed by the audio clock, so that a slow picture does not make the music stumble. After a longer stop (the page was hidden) what
 // should have sounded meanwhile is left out: never a pile of late notes at once. No page and no three.js here (tests/music.test.mjs).
+import { LEVEL } from './rules_music.js?v=1';
 export const MUSIC = {
   ahead: 0.5,
   first: 20, rest: [110, 230],                 // seconds out on the island before the first song; the rest after each
   fade: { day: [1.5, 5], night: [1.5, 5], stalked: [2.5, 5], chase: [0.25, 3.5] },          // in and out, seconds
   stays: { stalked: 10, chase: 6 },            // seconds a hunter has to be gone before its song goes
   night: [19, 5.5],                            // the hours the night's song is for
-  level: { day: 0.5, night: 0.5, stalked: 0.65, chase: 0.7 },          // STAND-IN: how loud each lies under the island's own sounds
+  level: LEVEL,
   talk: 0.45,                                  // how loud the music is under somebody's words
 };
 export const isNight = (h) => h >= MUSIC.night[0] || h < MUSIC.night[1];

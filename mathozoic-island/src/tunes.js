@@ -2,7 +2,8 @@
 // happening told to the player (music.js). How loud is the page of settings' own line (settings.js `music`); how many notes at once, the governor's (quality.js BAND).
 //   voices(patches)(note, n) -> [{ patch, at, v }]     clipsFor(patches, song) -> the recordings a song needs     mood(cards, out) -> { chased, stalked }
 import { makeMusic } from './music.js?v=1'; import { SONGS } from './songs.js?v=1'; import { BAND } from './quality.js?v=19';
-export const TUNES = { chase: 22, overlap: 0.7 };          // a hunter with you in mind nearer than so many metres is after you, further off it is about; how long two bowings of one long note overlap (seconds)
+import { NEAR } from './rules_music.js?v=1';
+export const TUNES = { chase: NEAR, overlap: 0.7 };          // how long two bowings of one long note overlap (seconds)
 // the instruments: { cello: [{ root, stands, held, patch }, ...], ... }
 export function bandOf(patches) { const B = {}; for (const P of Object.values(patches)) if (P.plays) (B[P.plays] ||= []).push(P); return B; }
 export function voices(patches, voicePatch) {
