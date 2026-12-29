@@ -24,7 +24,7 @@ export function makeLinks(gl) {
   wrap('createShader', (kind) => { const s = real.createShader(kind); if (s) kinds.set(s, kind); return s; });
   wrap('shaderSource', (s, t) => { texts.set(s, t); late.delete(s); });
   wrap('compileShader', (s) => { late.add(s); });
-  for (const k of ['getShaderInfoLog', 'getShaderParameter', 'getShaderSource']) wrap(k, (s, ...a) => real[k](ready(s), ...a));
+  for (const k of ['getShaderInfoLog', 'getShaderParameter', 'getShaderSource', 'getTranslatedShaderSource']) wrap(k, (s, ...a) => real[k](ready(s), ...a));
   wrap('attachShader', (p, s) => { const P = mine.get(p); if (P && !P.p) P.s.push(s); else real.attachShader(of(p), ready(s)); });
   wrap('bindAttribLocation', (p, i, n) => { const P = mine.get(p); if (P && !P.p) P.b.push([i, n]); else real.bindAttribLocation(of(p), i, n); });
   wrap('linkProgram', (p) => {
@@ -37,7 +37,7 @@ export function makeLinks(gl) {
   wrap('deleteProgram', (p) => { const q = of(p); if (q) gone.add(q); real.deleteProgram(q); });
   for (const k of ['useProgram', 'detachShader', 'getAttachedShaders', 'getProgramParameter', 'getProgramInfoLog', 'getActiveUniform', 'getActiveAttrib', 'getUniformLocation', 'getAttribLocation', 'getUniform', 'validateProgram', 'transformFeedbackVaryings', 'getTransformFeedbackVarying',
     'getFragDataLocation', 'getUniformIndices', 'getActiveUniforms', 'getUniformBlockIndex', 'getActiveUniformBlockParameter', 'getActiveUniformBlockName', 'uniformBlockBinding']) wrap(k, (p, ...a) => real[k](of(p), ...a));
-  wrap('isProgram', (p) => real.isProgram(mine.get(p)?.p || (mine.has(p) ? null : p)));
+  wrap('isProgram', (p) => real.isProgram(mine.has(p) ? mine.get(p).p : p));
   // (what belongs to the old context is worth nothing in the new one)
   gl.canvas?.addEventListener?.('webglcontextlost', () => { spare.clear(); on = false; });
   real.deleteShader = gl.deleteShader.bind(gl);

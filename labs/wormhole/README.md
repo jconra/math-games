@@ -73,6 +73,7 @@ It takes about 3.5 s to load, 1.8 s of it working out where one can walk, whole 
   white the picture is, 0 to 1, for the page to lay over it.
 - `lab.look(camera)` shows only the rooms that camera can see. Gives `{ rooms, out }`; `out` false: nothing of the outside shows, so
   the page may leave its island undrawn.
+- `makeLab({ mirrors })`: what the shiny things mirror, kept from another visit by the page (`mathozoic-island/src/keeping.js`). `makeLab({ over })` hands the lab back before one can walk in it: wait for `lab.walked`, then `lab.join(walls)`.
 - `lab.warm(draw)` once, behind the loading notice: every room and both worlds drawn, so nothing is made ready in the walk.
 
 **Before, after, the experiment**

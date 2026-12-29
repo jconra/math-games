@@ -688,7 +688,7 @@ void main() {
 // views of 96 pixels, lit its own way); their steps default to [4.5, 11, 30].
 const GROW_KEYS = ['growth', 'bloom', 'triangles', 'detail'];
 // (a mesh of COUNT copies, none of them put anywhere yet: just as three.js makes it, which writes each copy's sixteen numbers through a matrix: a quarter of a second for an island's)
-function copies(g, mat, count) { const m = new THREE.InstancedMesh(g, mat, 0), a = new Float32Array(count * 16); for (let i = 0; i < a.length; i += 16) a[i] = a[i + 5] = a[i + 10] = a[i + 15] = 1; m.instanceMatrix = new THREE.InstancedBufferAttribute(a, 16); m.count = count; return m; }
+export function copies(g, mat, count) { const m = new THREE.InstancedMesh(g, mat, 0), a = new Float32Array(count * 16); for (let i = 0; i < a.length; i += 16) a[i] = a[i + 5] = a[i + 10] = a[i + 15] = 1; m.instanceMatrix = new THREE.InstancedBufferAttribute(a, 16); m.count = count; return m; }
 class Stand {
   constructor(flora, id, count, opts = {}) {
     const seed = opts.seed ?? 1, vary = opts.vary ?? 0, grow = {}, quality = opts.quality || 'normal';
