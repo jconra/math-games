@@ -1,11 +1,11 @@
 // THE SLIDES THAT ASK WHO YOU ARE, AND WHO IS WITH YOU, drawn on the same sheet as the others by the same pen (slidepaint.js calls this). The people at the table ARE the choice (the
 // game's maker: "if you can select the model at the table then you dont need it on the projector"), so while everyone is looked at the sheet has the question and how to, no more; gone up to
 // someone, it has what can be changed about them: their name, their title, and their skin, face or hair, one at a time, in large pictures of just that ("C"); and a page of names. Big
-// enough to be pressed by a thumb when the whole sheet is as wide as a phone: nothing to press is under a tenth of its width but the skins.
-//   paintPick(kit, slide, st) -> nothing: it lays its places with kit.area(what, x, y, w, h). what: 'take', { tone: k }, { set: 'head' | 'hair', to: id }, 'names', { name: 'Sam' }, 'box', 'done', { tab: 'hair' }
+// enough to be pressed by a thumb when the whole sheet is as wide as a phone: nothing to press is under a tenth of its width but the skins and the colours of the hair, a row under its styles.
+//   paintPick(kit, slide, st) -> nothing: it lays its places with kit.area(what, x, y, w, h). what: 'take', { tone: k }, { tint: k }, { set: 'head' | 'hair', to: id }, 'names', { name: 'Sam' }, 'box', 'done', { tab: 'hair' }
 //   st.pick: { P (pick.js), picture(id, look) -> something drawImage takes, or null while it is fetched, beside: the person themselves is seen beside the sheet, there: they are at the table
 //   and can be taken, tall: the window is held upright, typing: what is in the box, or null, tab, keys: say which keys do what }
-import { toneOf } from './cast.js?v=8';
+import { toneOf, tintOf } from './cast.js?v=8';
 import { HINTS } from './slides.js?v=5';
 export function paintPick(kit, S, st) {
   const { g, L, text, area, W } = kit, { P, picture, beside, there = true, coming = false, tall = false, typing = null, tab = 'hair', keys = false } = st.pick, bright = L === kit.LOOKS.B;
@@ -14,7 +14,7 @@ export function paintPick(kit, S, st) {
   const chevron = (x, y, way, s = 34) => { g.strokeStyle = bright ? L.line : L.ink; g.lineWidth = 9; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - way * s * 0.5, y - s); g.lineTo(x + way * s * 0.5, y); g.lineTo(x - way * s * 0.5, y + s); g.stroke(); };
   // (someone's picture, whole in its place, standing on its lower edge)
   const face = (id, look, x, y, w, h, r = 20) => { g.save(); g.beginPath(); g.roundRect(x, y, w, h, r); g.clip(); g.fillStyle = bright ? 'rgba(11,127,196,.16)' : 'rgba(150,215,255,.13)'; g.fillRect(x, y, w, h); const p = picture(id, look); if (p) { const k = Math.max(w / p.width, h / p.height), pw = p.width * k, ph = p.height * k; g.drawImage(p, x + (w - pw) / 2, y + h - ph, pw, ph); } g.restore(); };
-  const swatches = (x, y, w, h, n, gap) => { const T = P.tones, now = toneOf(me), one = (w - gap * (n - 1)) / n, rows = Math.ceil(T.length / n), hh = (h - gap * (rows - 1)) / rows; T.forEach((c, i) => { const a = x + (i % n) * (one + gap), b = y + Math.floor(i / n) * (hh + gap), on = i === now; g.beginPath(); g.roundRect(a + 6, b + 6, one - 12, hh - 12, 18); g.fillStyle = c; g.fill(); if (on) { g.strokeStyle = bright ? L.line : '#ffffff'; g.lineWidth = 9; g.beginPath(); g.roundRect(a - 1, b - 1, one + 2, hh + 2, 24); g.stroke(); } area({ tone: i }, a - gap / 2, b - gap / 2, one + gap, hh + gap); }); };
+  const swatches = (x, y, w, h, n, gap, T = P.tones, now = toneOf(me), what = 'tone', more = gap / 2) => { const one = (w - gap * (n - 1)) / n, rows = Math.ceil(T.length / n), hh = (h - gap * (rows - 1)) / rows; T.forEach((c, i) => { const a = x + (i % n) * (one + gap), b = y + Math.floor(i / n) * (hh + gap), on = i === now; g.beginPath(); g.roundRect(a + 6, b + 6, one - 12, hh - 12, 18); g.fillStyle = c; g.fill(); if (on) { g.strokeStyle = bright ? L.line : '#ffffff'; g.lineWidth = 9; g.beginPath(); g.roundRect(a - 1, b - 1, one + 2, hh + 2, 24); g.stroke(); } area({ [what]: i }, a - gap / 2, b - gap / 2, one + gap, hh + gap / 2 + more); }); };
   // (another head is shown in the skin they have now, as pick.js would give it)
   const as = (what, q) => ({ ...me, [what]: q, ...(what === 'head' && q !== me.head ? { tone: toneOf(me) } : {}) });
   const take = (x, y, w, h) => { box(x, y, w, h, { on: true, r: h / 2, strong: true }); text(said(S.take), x + w / 2, y + h * 0.66, h * 0.5, { bold: true, align: 'center', wide: w - 90 }); area('take', x, y, w, h); };
@@ -40,7 +40,8 @@ export function paintPick(kit, S, st) {
   if (beside) text(me.title, W - 64, 162, 58, { c: L.soft, align: 'right', wide: 620 }); else text(me.title, x0, 226, 48, { c: L.soft, wide });
   // (one thing at a time, large)
   const tabs = [['tone', 'Skin'], ['head', 'Face'], ['hair', 'Hair']], tw = 280, ty = beside ? 204 : 250; tabs.forEach(([k, s], i) => { const x = x0 + i * (tw + 20); box(x, ty, tw, 92, { on: tab === k, r: 46 }); text(s, x + tw / 2, ty + 62, 48, { bold: true, align: 'center' }); area({ tab: k }, x, ty, tw, 92); });
-  const y = beside ? 322 : 362, h = beside ? 262 : 212; if (tab === 'tone') swatches(x0 + 10, y + 6, wide - 20, h - 12, beside ? 8 : 4, 14); else { const list = tab === 'head' ? P.heads() : P.hairs(), n = list.length, one = Math.min(h * 1.05, (wide - 12 * (n - 1)) / n); list.forEach((q, i) => { const a = x0 + i * (one + 12), on = me[tab] === q; face(P.id, as(tab, q), a, y, one, h, 18); g.strokeStyle = on ? (bright ? L.line : '#ffffff') : L.line; g.lineWidth = on ? 9 : 2; g.beginPath(); g.roundRect(a, y, one, h, 18); g.stroke(); area({ set: tab, to: q }, a - 6, y, one + 12, h); }); }
+  // (the hair: its styles, and under them the row of its colours, as the skins are; its places reach a little further down than they are drawn)
+  const y = beside ? 322 : 362, h = tab === 'hair' ? (beside ? 160 : 118) : beside ? 262 : 212; if (tab === 'hair') swatches(x0, y + h + 14, wide, beside ? 90 : 82, P.tints.length, beside ? 14 : 8, P.tints, tintOf(P.id, me), 'tint', 22); if (tab === 'tone') swatches(x0 + 10, y + 6, wide - 20, h - 12, beside ? 8 : 4, 14); else { const list = tab === 'head' ? P.heads() : P.hairs(), n = list.length, one = Math.min(h * 1.05, (wide - 12 * (n - 1)) / n); list.forEach((q, i) => { const a = x0 + i * (one + 12), on = me[tab] === q; face(P.id, as(tab, q), a, y, one, h, 18); g.strokeStyle = on ? (bright ? L.line : '#ffffff') : L.line; g.lineWidth = on ? 9 : 2; g.beginPath(); g.roundRect(a, y, one, h, 18); g.stroke(); area({ set: tab, to: q }, a - 6, y, one + 12, h); }); }
   take(330, 612, 940, 152);
 }
 // (a pencil, in the slides' own thin line)

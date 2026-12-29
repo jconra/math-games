@@ -4,8 +4,8 @@
 //   CAST       everyone, by id. body: 'man' | 'woman'; seat: their chair (labs/wormhole/places.js SEATS), or stand: where they stand, { at: [x, z], heading },
 //              the plan's metres; leans: leaning in over the table (how everybody's hands rest: resting.js);
 //              suit, head, hair, colours: Pi Nebula's crew kit's (kit/crew.js), as they are before anyone changes them;
-//              colours.hair: ONE colour for whatever hair they are given (each of the kit's comes in a colour of its own, and it is the same person), by their eyebrows. A stand-in: his to say
-//   recipeOf(id, look)     that person as the kit makes them; look: { tone, head, hair }, any of them left out: as they were
+//              colours.hair: the colour they begin with, whatever hair they are given (each of the kit's comes in a colour of its own, and it is the same person), by their eyebrows; another is picked (tint)
+//   recipeOf(id, look)     that person as the kit makes them; look: { tone, head, hair, tint }, any of them left out: as they were
 //   tidyLook(id, look, R)  a saved look made into one this build can make
 import { RULES } from './rules.js?v=13';
 
@@ -32,20 +32,25 @@ export const other = (body) => (body === 'man' ? 'woman' : 'man');
 // (a head whose skin as made is not one a person has: the captain's was painted as pink as a sunburn. The colour it wears here when no other is picked, its hands with it)
 export const SKIN_OF = { captain: '#d09f86' };
 export function recipeOf(id, look = {}, R = RULES.who) {
-  const C = CAST[id], tone = R.tones[look?.tone], head = look?.head || C.head, own = SKIN_OF[head]; return { suit: C.suit, head, hair: look?.hair || C.hair, colours: { ...C.colours, ...(own ? { ownSkin: own } : {}), ...(tone ? { skin: tone } : {}) } };
+  const C = CAST[id], tone = R.tones[look?.tone], head = look?.head || C.head, own = SKIN_OF[head], tint = R.tints?.[look?.tint];
+  // (brows: the painted brows and beard in the hair's colour: once another is picked, or another's face is worn)
+  return { suit: C.suit, head, hair: look?.hair || C.hair, colours: { ...C.colours, ...(own ? { ownSkin: own } : {}), ...(tone ? { skin: tone } : {}), ...(tint ? { hair: tint } : {}), ...(tint || head !== C.head ? { brows: true } : {}) } };
 }
 // (a head as made has a skin of its own: the nearest of the tones to it, for the mark on the page, and for another face to be given)
 export const OWN = { t1: 4, t2: 5, t3: 3, t4: 3, t5: 3, t6: 3, t7: 3, t8: 4, t9: 4, t10: 3, t11: 2, crew1: 3, captain: 2 };
 export const toneOf = (L) => L.tone ?? OWN[L.head] ?? 3;
+// (and the hair colour each of them begins with has its place in the row too: the nearest of the tints to it)
+export const OWN_TINT = { sam: 1, mara: 1, s5: 0, s4: 7, s3: 1, s1: 7, s2: 3 };
+export const tintOf = (id, L) => L.tint ?? OWN_TINT[id] ?? 1;
 const str = (v) => (typeof v === 'string' ? v : '');
 // A NAME: letters of any writing, with spaces, hyphens, apostrophes and full stops between them; no longer than fits over a head; null: nothing that can be a name
 export function cleanName(s, most = RULES.who.longest) {
   const t = [...str(s).normalize('NFKC').replace(/[\u2018\u2019\u02bc`]/g, "'").replace(/[^\p{L}\p{M}\p{N}' .-]/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, most).join('').trim(); return /\p{L}|\p{N}/u.test(t) ? t : null;
 }
 export function tidyLook(id, L, R = RULES.who) {
-  const C = CAST[id], o = L && typeof L === 'object' ? L : {}; return { name: cleanName(o.name) || R.names[id], title: R.titles[id], tone: Number.isInteger(o.tone) && R.tones[o.tone] ? o.tone : null, head: R.heads[C.body].includes(o.head) ? o.head : C.head, hair: R.hairs[C.body].includes(o.hair) ? o.hair : C.hair };
+  const C = CAST[id], o = L && typeof L === 'object' ? L : {}; return { name: cleanName(o.name) || R.names[id], title: R.titles[id], tone: Number.isInteger(o.tone) && R.tones[o.tone] ? o.tone : null, head: R.heads[C.body].includes(o.head) ? o.head : C.head, hair: R.hairs[C.body].includes(o.hair) ? o.hair : C.hair, tint: Number.isInteger(o.tint) && R.tints[o.tint] ? o.tint : null };
 }
-// THE TWO OF YOU AS THEY WERE KEPT (save.js), or as a game begins: { me: { id, name, title, tone, head, hair }, partner: { ... } }. body: 'man' or 'woman' was
+// THE TWO OF YOU AS THEY WERE KEPT (save.js), or as a game begins: { me: { id, name, title, tone, head, hair, tint }, partner: { ... } }. body: 'man' or 'woman' was
 // asked for (?you=, or a save of before there was a choice): one kept that is not of that body gives way to the first of that body
 export function tidyTwo(kept, body = null, R = RULES.who) {
   const o = kept && typeof kept === 'object' ? kept : {}, may = (q) => q && typeof q === 'object' && R.pick.includes(q.id), take = (q) => ({ id: q.id, ...tidyLook(q.id, q, R) });
