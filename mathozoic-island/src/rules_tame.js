@@ -55,7 +55,7 @@ export const BEASTS = {
 export const beastOf = (name) => BEASTS[String(name || '').split(' ')[0]] || BEASTS.other;          // (a Tyrannosaurus rex is a Tyrannosaurus)
 // (m: what the island says of it, isle.tame.of(id). share: how much of its grown weight it has. A young one's legs are as much shorter as the cube root of that, and so it is slower by as much; but nobody gets up on
 // something to go slower than on foot at a walk)
-const shareOf = (m) => (!m ? 0 : m.whole > 0 && m.kg > 0 ? Math.min(1, m.kg / m.whole) : m.grow >= 1 || m.grow == null ? 1 : m.grow);
+const shareOf = (m) => (!m ? 0 : m.grow >= 1 ? 1 /* (grown: its kg is told as 8000 at the most for the heaviest) */ : m.whole > 0 && m.kg > 0 ? Math.min(1, m.kg / m.whole) : m.grow ?? 1);
 export const runsOf = (m, you) => Math.max(you.walk, beastOf(m?.name)[0] * you.run * Math.cbrt(Math.max(0.001, shareOf(m))));          // metres a second; you: { walk, run }, your own (player.js MOVE)
 export const holdsOf = (m) => { const lb = Math.round(beastOf(m?.name)[1] * RULES.carry.pounds * shareOf(m) / LOAD.round) * LOAD.round; return lb < LOAD.least ? 0 : lb; };          // pounds
 export const milesAnHour = (v) => Math.round(v * 2.23694);
