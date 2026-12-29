@@ -334,6 +334,9 @@ export async function loadCrew({ dir = CREW_DIR, people = PEOPLE_DIR, smoothHair
   const list = await (await fetch(dir + 'crew.json')).json();
   const parts = new Map(), raws = new Map(), fitted = new Map();
   const lib = { dir, list };
+  // (lib.memo, a page's own, null: none. What takes long to fit and comes out the same every time, kept from one visit to the next: { get(key) -> promise of what was put there or null, put(key, value) }. The key
+  // has all of the settings in it; that the files and this code are still the same is the page's to see to: mathozoic-island/src/keeping.js)
+  lib.memo = null;
   lib.entry = (kind, id) => (list.parts[kind] || []).find((p) => p.id === id);
   // (VEGA'S HELMET: the heads to pick from, every head but one that comes with its own outfit (a head entry's `with`);
   // and the head an outfit comes with, or null)
@@ -476,7 +479,9 @@ export async function loadCrew({ dir = CREW_DIR, people = PEOPLE_DIR, smoothHair
         cl = relaxFingers(cl, g.scene, rig, moves, has('fingers') ? lib.fingers : FINGERS);
         if (E0.hands === 'rest') cl = restingHands(cl, g.scene, rig, moves);      // (THE HAND AT REST: an outfit's own, crew.json)
         await turn();
-        cl = seatedArms(cl, g.scene, hg ? hg.scene : null, rig, moves, has('seat') ? lib.seat : SEAT, has('drive') ? lib.drive : DRIVE, AL);
+        // (what a page kept of it from another visit, if it keeps anything: lib.memo below)
+        const S0 = has('seat') ? lib.seat : SEAT, D0 = has('drive') ? lib.drive : DRIVE, mk = lib.memo && 'arms ' + JSON.stringify([key, C0, E0, has('fingers') ? lib.fingers : FINGERS, S0, D0, AL, moves || 0, rig.dstRest || 0, cl.map((c) => [c.name, c.duration, c.tracks.length]), tellOf(g.scene, hg && hg.scene, cl)], (k, v) => (v instanceof RegExp ? String(v) : v)), old = mk && await lib.memo.get(mk);
+        if (old) cl = armsAgain(cl, old); else { const was = cl; cl = seatedArms(was, g.scene, hg ? hg.scene : null, rig, moves, S0, D0, AL); if (mk) lib.memo.put(mk, armsKept(was, cl)); }
         await turn();
         cl = humanWrists(cl, g.scene, has('wrists') ? lib.wrists : WRISTS);
         return { body, rig, moves, shoulderMoves: shoulders, armLength: AL, shoulders: sh, clips: cl, stride: strideOf(rig, body) };
@@ -1083,6 +1088,15 @@ function reachArm(B, s, T, H) {
   const E3 = la.getWorldPosition(new THREE.Vector3()), W3 = wr.getWorldPosition(new THREE.Vector3()), T2 = S.clone().addScaledVector(u, d);
   turnBoneOnto(la, W3.sub(E3).normalize(), T2.sub(E3).normalize());
   wr.quaternion.copy(la.getWorldQuaternion(_ik.q).invert().multiply(H)); wr.updateMatrixWorld(true);
+}
+// (WHAT IT CAME TO, TO BE KEPT, and put to the clips again: of each clip it changed, the turns that are other than they were. The same numbers to the last bit)
+const armsKept = (was, now) => now.map((c, j) => (c === was[j] ? null : { data: c.userData, tracks: c.tracks.map((t, k) => (t === was[j].tracks[k] ? null : { times: t.times, values: t.values })) }));
+const armsAgain = (clips, kept) => clips.map((src, j) => { if (!kept[j]) return src; const T = kept[j].tracks, out = src.clone(); out.tracks = src.tracks.map((t, k) => (T[k] ? new THREE.QuaternionKeyframeTrack(t.name, T[k].times, T[k].values) : t)); out.userData = { ...kept[j].data }; return out; });
+// (a file's shapes, or some clips, told by one number: every bit of them, so that a part made anew is another one)
+function tellOf(...of) {
+  let h = 0; const seen = new Set(), add = (a) => { if (!a || seen.has(a)) return; seen.add(a); const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength), w = b.byteOffset % 4 ? null : new Uint32Array(b.buffer, b.byteOffset, b.byteLength >> 2), q = w || b; for (let i = 0; i < q.length; i++) h = (Math.imul(h, 31) + q[i]) | 0; h = (Math.imul(h, 31) + b.length) | 0; };
+  for (const x of of) { if (!x) continue; if (Array.isArray(x)) for (const c of x) for (const t of c.tracks) { add(t.times); add(t.values); } else if (x.isBufferGeometry) { add(x.index && x.index.array); for (const k of Object.keys(x.attributes).sort()) add(x.attributes[k].array || x.attributes[k].data.array); } else x.traverse((o) => { if (o.geometry) { add(o.geometry.index && o.geometry.index.array); for (const k of Object.keys(o.geometry.attributes).sort()) add(o.geometry.attributes[k].array || o.geometry.attributes[k].data.array); } if (o.isBone) add(new Float64Array([...o.position.toArray(), ...o.quaternion.toArray(), ...o.scale.toArray()])); }); }
+  return h;
 }
 function seatedArms(clips, scene, handScene, rig, moves, S = SEAT, D = DRIVE, AL = null) {
   const which = clips.map((c, j) => (S && S.clips.test(c.name) ? 'sit' : D && c.name === D.clip ? 'drive' : POLISH && c.name === POLISH.clip ? 'polish' : null));
@@ -4278,7 +4292,8 @@ export async function makeCrew(lib, recipe, { far = false } = {}) {
     // (a fit given as written (not as lib.fitOf gives it) wears this head's own setting under it)
     const f = fit ? (fit.resolved ? fitFor(fit) : fitFor(fit, R.head, lib.headFitOf(R.head), lib.hugDefaultOf(R.hair))) : null, plain = asMade(f);
     // (the head's reach: for the tuck and the hug, and for the shade's line as worn (a placement by hand too))
-    const field = !plain && R.head ? await lib.headField(R.head) : null, tris = field ? await lib.headTris(R.head) : null;
+    const mk = lib.memo && !plain && R.head ? 'hair ' + JSON.stringify([R.head, R.hair, f, cards, lib.earsOf(R.head), HE.scalp || null, hairFit.map(([, g0, M]) => [tellOf(g0), M.elements]), tellOf((await lib.part('head', R.head)).scene)]) : null, old = mk && await lib.memo.get(mk), keep = mk && !old ? { of: [] } : null;
+    const field = !plain && R.head && !old ? await lib.headField(R.head) : null, tris = field ? await lib.headTris(R.head) : null;
     const stats = { tucked: 0, held: 0, hugged: 0, under: 0, cleared: 0, hugHeld: 0, hugMostMm: 0, relaxed: 0, relaxMostMm: 0 }, skirts = [];
     // (a helmet worn: its cut of the hair taken off while the fit is made, and made again after on the hair as fitted:
     // kit/helmet.js)
@@ -4286,23 +4301,26 @@ export async function makeCrew(lib, recipe, { far = false } = {}) {
     for (const [m, g0, M] of hairFit) {
       if (plain) { if (m.geometry !== g0) { disposeOwn(m.geometry); m.geometry = g0; } continue; }
       if (m.geometry === g0) m.geometry = ownGeometry(g0);
-      let s = null; for (const steps = applyFit(m.geometry, g0, M, f, field, { cards, tris, ears: lib.earsOf(R.head) }); !s;) { const q = steps.next(); if (q.done) s = q.value; else await turn(); }
+      let s = null; if (old) { const q = old.of[skirts.length]; s = q.s; for (const k in q.own) { const A = m.geometry.attributes[k]; A.array.set(q.own[k]); A.needsUpdate = true; } m.geometry.boundingBox = m.geometry.boundingSphere = null; }
+      else for (const steps = applyFit(m.geometry, g0, M, f, field, { cards, tris, ears: lib.earsOf(R.head) }); !s;) { const q = steps.next(); if (q.done) s = q.value; else await turn(); }
       for (const k of Object.keys(stats)) stats[k] = k.endsWith('MostMm') ? Math.max(stats[k], s[k] || 0) : stats[k] + (s[k] || 0);
+      if (keep) keep.of.push({ s, own: Object.fromEntries(OWN.filter((k) => m.geometry.attributes[k]).map((k) => [k, m.geometry.attributes[k].array.slice()])) });
       skirts.push(s.skirt || null); if (s.dbg) c.fitDbg = s.dbg;
     }
     c.fitSkirt = skirts;
     c.fit = plain ? null : f; c.fitStats = stats;
     // (THE SHADE FOLLOWS THE HAIR: the paint field again, from the hair's edge as worn on this head)
     const sc = HE.scalp && HE.scalp.line ? HE.scalp : null;
-    c.paintScalp = sc && field ? wornScalp(sc, hairFit, field) : sc;
+    c.paintScalp = sc && old ? old.scalp : sc && field ? wornScalp(sc, hairFit, field) : sc; if (keep) keep.scalp = c.paintScalp;
     if (painted && sc) { paintField(c.paintScalp === sc ? HE : { ...HE, scalp: c.paintScalp }, c.buzz, lib.earsOf(R.head), painted.field.image.data); painted.field.needsUpdate = true; }
     // (THE HAIRLINE: where the hair now covers this head; kept by the pair, so that the same hair again is not looked at again)
     // (a hair without a scalp line of its own, the Mathwood long hair and bob, is locks that hang free of the forehead: it has none)
     if (lineTex && sc) {
-      const key = R.head + '|' + R.hair + '|' + JSON.stringify(plain ? null : f), kept = lib.hairlines || (lib.hairlines = new Map()); let T = kept.get(key);
+      const key = R.head + '|' + R.hair + '|' + JSON.stringify(plain ? null : f), kept = lib.hairlines || (lib.hairlines = new Map()); let T = kept.get(key) || (old && old.line) || null; if (T) kept.set(key, T);
       if (!T) { await turn(); const hf = field || await lib.headField(R.head); await turn(); T = hairlineField(hairFit, hf, { cards, ears: painted ? painted.field.image.data : null }); kept.set(key, T); if (kept.size > 80) kept.delete(kept.keys().next().value); await turn(); }
-      lineTex.image.data.set(T); lineTex.needsUpdate = true; for (const m of mats) { const u = m.userData.crew; if (u && u.crLineMap) u.crLineMap.value = lineTex; }
+      if (keep) keep.line = T; lineTex.image.data.set(T); lineTex.needsUpdate = true; for (const m of mats) { const u = m.userData.crew; if (u && u.crLineMap) u.crLineMap.value = lineTex; }
     }
+    if (keep) lib.memo.put(mk, keep);
     if (c.helmet) c.helmet.cut();
     return stats;
   }
