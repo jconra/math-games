@@ -36,6 +36,7 @@ import { makeHands } from './hand.js?v=1';
 import { makeSlope } from './slope.js?v=3';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { peopleAhead, makePeople, turnTo } from './people.js?v=18';
+import { makeKeeping } from './keeping.js?v=1';
 import { makeView, VIEW } from './view.js?v=6'; import { CAM } from '../../pi-nebula/src/chase.js'; import { makeTalkView, headingFor } from './talkview.js?v=1';
 import { makeSigns } from './signs.js?v=12'; import { UNIT, sized, spotAt } from '../../labs/holo-ui/unit.js?v=1';
 import { makeSounds, throughDoor } from './sounds.js?v=19';
@@ -89,7 +90,8 @@ const turn = () => new Promise((go) => STAGE.frame(() => setTimeout(go, 0)));
 // (a game that goes on: only a still slide is up, and nobody presses anything any more: some 45 ms of work between two frames, and not 12)
 let since = 0; const slice = NEW ? turn : () => (performance.now() - since < 45 ? new Promise((go) => setTimeout(go, 0)) : turn().then(() => { since = performance.now(); })); if (STAGE.on) PIECES.while = () => STAGE.busy();      // (and none of it while someone at the table is being gone up to or changed: start.js)
 let labHere, painted; const leaves = new Promise((go) => { painted = go; }), lab_ = new Promise((go) => { labHere = go; });
-const crewComing = loadCrew(), islandComing = makeIsland({ renderer, scene, camera, eye: eye0, sun, hemi, clearing: { x: LANDED.x, z: LANDED.z, y: LANDED.y, r: 12.5 }, firstSight: { heading: LANDED.heading, out: 10 }, hour: Q.has('hour') ? +Q.get('hour') : BACK ? BACK.hour : 8, person: true, loose: true, gentle: !BACK || STAGE.on, saved: HERE && BACK.world || undefined, ms: { valueOf: () => (covered ? STAGE.on ? NEW ? 24 : 48 : 80 : 5) } /* (longer pieces while only the wait is to be seen) */, worker: Q.get('worker') !== '0', onTrouble: oops, onProgress: (f, w) => { if (/^Shaping/.test(w)) painted(); if (STAGE.on && /^A first/.test(w) && !shades0) shadesSoon(); took.share = f; took.words = w; if (covered) words(/^ready/i.test(w) ? 'Almost there' : w); took['say ' + w.replace(/[\d…].*$/, '').trim()] ??= Math.round(performance.now() - T0); } });
+const KEEP = makeKeeping({ renderer, turn, place: LANDED.n, off: Q.get('kept') === '0' }); if (Q.has('kept')) window.__keep = KEEP;          // (what was made here before and comes out the same: keeping.js)
+const crewComing = loadCrew(), islandComing = makeIsland({ kept: KEEP, renderer, scene, camera, eye: eye0, sun, hemi, clearing: { x: LANDED.x, z: LANDED.z, y: LANDED.y, r: 12.5 }, firstSight: { heading: LANDED.heading, out: 10 }, hour: Q.has('hour') ? +Q.get('hour') : BACK ? BACK.hour : 8, person: true, loose: true, gentle: !BACK || STAGE.on, saved: HERE && BACK.world || undefined, ms: { valueOf: () => (covered ? STAGE.on ? NEW ? 24 : 48 : 80 : 5) } /* (longer pieces while only the wait is to be seen) */, worker: Q.get('worker') !== '0', onTrouble: oops, onProgress: (f, w) => { if (/^Shaping/.test(w)) painted(); if (STAGE.on && /^A first/.test(w) && !shades0) shadesSoon(); took.share = f; took.words = w; if (covered) words(/^ready/i.test(w) ? 'Almost there' : w); took['say ' + w.replace(/[\d…].*$/, '').trim()] ??= Math.round(performance.now() - T0); } });
 const BUILT = STAGE.on && !!HERE && !!BACK?.more?.stations?.list?.some((b) => b.built); if (BUILT) import('./kinds.js?v=6').then((K) => K.ahead(BACK.more.stations.list)).catch(() => {});          // (a saved game with something built: the files of what stands there, asked for with all the others)
 if (BACK && STAGE.on) crewComing.then((lib) => peopleAhead(lib, SAVE.who)).catch(() => {});          // (whatever is wrong with it is said where it is waited for)
 islandComing.then(async (i) => {
@@ -99,7 +101,7 @@ islandComing.then(async (i) => {
 }).catch((e) => oops(e.message || String(e)));
 // (a saved game goes on in what is left of the lab, so only that is made now; the whole of it, which one sees again by the way home, once the systems are there: joined. With the way open already it may be asked for at once, and is made with the rest)
 const OVER = !!(BACK && STAGE.on && !(BACK.more?.home?.way || BACK.more?.home?.home || Q.has('home')));
-words('Building the rooms'); const lab = await makeLab({ renderer, scene, sun, at: { x: LANDED.x, y: LANDED.y, z: LANDED.z, heading: LANDED.heading }, ground: (x, z) => (isle ? isle.heightAt(x, z) : LANDED.y), around: (after) => { if (!after && isle) isle.show(false); }, turn: STAGE.on ? slice : null, over: OVER }); if (OVER) { lab.experiment.reset(true); lab.setAfter(true); } mark('lab'); labHere(lab);
+words('Building the rooms'); const lab = await makeLab({ renderer, scene, sun, at: { x: LANDED.x, y: LANDED.y, z: LANDED.z, heading: LANDED.heading }, ground: (x, z) => (isle ? isle.heightAt(x, z) : LANDED.y), around: (after) => { if (!after && isle) isle.show(false); }, turn: STAGE.on ? slice : null, over: OVER, mirrors: KEEP.mirrors }); KEEP.later(() => lab.keep?.()); if (OVER) { lab.experiment.reset(true); lab.setAfter(true); } mark('lab'); labHere(lab);
 // (the graphics card's programs begun now, while the people are made)
 const ready4 = STAGE.on ? readied() : renderer.compileAsync(scene, camera), crew = await crewComing; mark('crew');
 const walls = makeWalls({ zones: [], doors: [] }, { ground: lab.groundAt }); lab.join(walls);
@@ -487,7 +489,7 @@ const WAITS = 20000; let coverTo = 0, told = false;                   // (on a s
 // (the slides left, stage.js: the questions as they were chosen there; the lab's own projector goes on from the last slide to the countdown, and the
 // rooms' lamps, low till now, come up as you rise from your seat: draw)
 function fromTheSlides() { gather.math = STAGE.math(); lab.slide(STAGE.picture.texture(), 0); lab.projector.uniforms.uTime.value = STAGE.picture.uniforms.uTime.value; lab.slide(null, MELT); lab.dim(0); const M = STAGE.picture.machine; lab.root.add(M.group); M.show(false); }
-const uncover = () => { covered = false; mark('shown'); input.enabled = true; if (NEW) fromTheSlides(); else if (BACK && pushed) isle.pause(document.hidden); $('wait').classList.add('gone'); setTimeout(() => { $('wait').hidden = true; $('wait').style.display = 'none'; }, 900); };
+const uncover = () => { covered = false; mark('shown'); setTimeout(() => KEEP.write(), 9000); input.enabled = true; if (NEW) fromTheSlides(); else if (BACK && pushed) isle.pause(document.hidden); $('wait').classList.add('gone'); setTimeout(() => { $('wait').hidden = true; $('wait').style.display = 'none'; }, 900); };
 // (each picture waited on to its end: the graphics card's work on the first ones, half a second of it, would else come due once the wait is gone)
 const GL = renderer.getContext(), dot1 = new Uint8Array(4);
 // (a game that goes on: the island is seen once what you built near you stands, a crate that came a moment after the picture popped up before your eyes. Not for the other parts: all of them take three times that, and come as you look round)

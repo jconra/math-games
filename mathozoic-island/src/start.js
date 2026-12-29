@@ -18,7 +18,7 @@ const BARE = Q.has('at') || Q.has('quick') || Q.has('hold'), PLAY = Q.get('play'
 // (as many kept as there is room for: ?new comes to "Welcome back" too, where one can be given up. No address ever takes an island away)
 let SAVE = openSave({ rules: RULES, you: Q.get('you'), id: PLAY }); const NO_ROOM = Q.has('new') && SAVE.full && !BARE; STAGE.fresh = Q.has('new') && !NO_ROOM; if (STAGE.fresh) SAVE = openSave({ rules: RULES, you: Q.get('you'), fresh: true });
 const SAVED = STAGE.saved = !!SAVE.island, KEPT = STAGE.fresh && SAVE.games.length > 0; STAGE.player = SAVED ? SAVE.player.id : null;      // (KEPT: a new game, and others still there)
-took('begun'); if (BARE) { rings(); import('./main.js?v=42'); } else slides().catch((e) => {
+performance.setResourceTimingBufferSize?.(5000); /* (keeping.js goes by how large the files are) */ took('begun'); if (BARE) { rings(); import('./main.js?v=42'); } else slides().catch((e) => {
   // (no slides after all: a file did not come, say. The game is made as it is without them, behind the rings; the console says why)
   console.error(e); if (STAGE.on) return window.__oops?.(e.stack || e.message || e); rings(); import('./main.js?v=42');
 });

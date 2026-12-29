@@ -92,7 +92,7 @@ export function setScene(scene, { shadows = true, size = 1024 } = {}) {
 // the berry bushes and the drawn boulders (the lab's own page). ore: false leaves out the places where ore is dug (ore.js). loose: true, or { glint, thick }: stones, sticks and vines lie on the ground (loose.js). firstSight: { heading, out, around }: a door that far out from the clearing's middle, facing that
 // way: the run's own family of plant eaters begins in plain sight of it (firstsight.js, which kind and how near: its FIRST). onMessage(m): each message of the run, after this piece has it.
 export async function makeIsland({ renderer, scene, camera, tier = null, sun = null, hemi = null, settings = null, clearing = null, hour = null, eye = null, person = false,
-  gentle = false, ms = 5, onProgress = () => {}, onMessage = () => {}, onTrouble = (t) => console.error(t), worker = true, start = true, textured = true, view = {}, marks = null, saved = null, gather = true, firstSight = null, loose = false, ore = gather, aside = null } = {}) {
+  gentle = false, ms = 5, onProgress = () => {}, onMessage = () => {}, onTrouble = (t) => console.error(t), worker = true, start = true, textured = true, view = {}, marks = null, saved = null, gather = true, firstSight = null, loose = false, ore = gather, aside = null, kept = null } = {}) {
   prepare(THREE);
   let quiet = true; const D = dials.DIALS; if (tier) dials.setTier(tier); const tier0 = tier || dials.TIERS[D.plants.step];
   const VIEW = view; for (const [k, v] of Object.entries({ shadows: true, markers: false, dots: false, steps: false, plants: true, grass: true })) if (VIEW[k] === undefined) VIEW[k] = v;
@@ -245,7 +245,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     const names = allModelNames();
     let got = 0;
     const M = await loadModels(names, BASE, { files: filesComing, lambert: tier0 !== 'gaming', breathe: gentle ? breathe : null, onEach: () => { got++; const w = 'Bringing in the dinosaurs… ' + got + ' of ' + names.length; if (gentle) along(got / names.length * 0.8, w); else onProgress(got / names.length, w); } }); for (const m of M.values()) moonOn(m);
-    const F = await work(flatSteps(renderer, M)); group.add(F.mesh); flats = F; models = M;
+    const F = await work(flatSteps(renderer, M, { kept: kept && kept.flats })); group.add(F.mesh); flats = F; models = M;
     for (const name of SWIMMERS) { const S = M.get(name); if (S) S.scene.traverse((o) => { if (o.isMesh) seaLook.patch(o.material); }); } for (const m of M.values()) if (!SWIMMERS.has(m.name)) through.wear(m);
     // (DINO SOUND 4: each breathing swimmer's Surface clip measured once, as it is drawn: how high its body's top is at each moment)
     if (!gentle) await tops();
