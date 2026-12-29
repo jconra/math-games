@@ -67,6 +67,8 @@ export const RIDE = {
   // up or down a slope it is slower, and the heavier the more: from so many degrees on; at so many degrees more it would stand still if it were as heavy as eight tonnes; the lightest are held back by so much of that; and none goes slower than
   // your walk
   hill: { from: 8, over: 40, tonnes: 8, light: 0.4 },
+  // STAND-IN: in water nothing runs: from knee deep on (so much of its length) it is slower, and with its belly in it (so much) no kind goes faster than you run on land
+  water: [0.05, 0.17],
   // how far before it it looks for a way round a trunk: metres, and so many more for each metre a second
   looks: [1.5, 1.3],
   // your eyes behind it: so many metres farther back for each metre of it, and over

@@ -30,13 +30,14 @@ export const SADDLES = {
 // (tests/mount.test.mjs). can(x, z): could it stand there; shapes: what stands in its way, as walk.js has them.
 // what a slope of so many degrees leaves of its speed: the heavier it is the less (RIDE.hill)
 export const upHill = (deg, kg) => { const H = RIDE.hill, k = clamp(Math.cbrt(Math.max(1, kg) / 1000 / H.tonnes), H.light, 1); return Math.max(0.3, 1 - Math.max(0, deg - H.from) / H.over * k); };
-export function steps(at, dt, { to = null, push = 0, run = false }, A, { can, slope = () => 0, shapes = [] }) {
+export function steps(at, dt, { to = null, push = 0, run = false }, A, { can, slope = () => 0, shapes = [], wet = () => 0 }) {
   const slow = Math.cbrt(Math.max(1, A.kg / 1000)), want = to == null ? 0 : (run ? A.run : A.walk) * push, turn = A.turn * RIDE.turn;
   // (it finds its own way round a trunk or a rock before it, as it does when it is wild: the nearest way to yours that is free as far as it looks, on the side it has begun on)
   if (to == null) { at.off = 0; at.soon = 0; } else if ((at.soon = (at.soon || 0) - dt) <= 0) { at.soon = 0.12; const far = A.half + A.r + RIDE.looks[0] + at.v * RIDE.looks[1], n = Math.ceil(far / (A.r * 0.8)), s = at.off < 0 ? -1 : 1, free = (h) => { const sx = Math.sin(h), cz = Math.cos(h); for (let i = 1; i <= n; i++) { const l = far * i / n, x = at.x + sx * l, z = at.z + cz * l; for (const q of shapes) if (inside(q, x, z, A.r + 0.08)[0] > 0 && !(l < A.half + A.r && inside(q, at.x, at.z, A.r + A.half)[0] <= 0)) return false; } return true; }; let off = 0; if (!free(to)) { off = null; at.jam = at.v < 0.2 ? (at.jam || 0) + 1 : 0; for (let k = at.jam > 8 ? 4 : 1; k <= 9 && off == null; k++) for (const m of at.jam > 8 ? [-s, s] : [s, -s]) if (free(to + m * k * 0.3)) { off = m * k * 0.3; break; } } at.off = off ?? at.off ?? 0; }
   const d = to == null ? 0 : wrap(to + (at.off || 0) - at.h);
   // (far round to go: it slows, and turns nearly on the spot; and up or down a slope a run is slower, a heavy one's most, but never slower than its walk under you, which a slope does not hold back, as it does not yours)
-  const goal = Math.max(want * upHill(slope(at.x, at.z), A.kg), Math.min(want, A.walk * push)) * (Math.abs(d) > 1.2 ? 0.25 : 1); at.v += clamp(goal - at.v, -RIDE.stop / slow * dt, RIDE.gain / slow * dt); if (at.v < 0.02 && !want) at.v = 0;
+  // (in the river it wades or swims: wet(x, z), 0 on land, 1 with its belly in it, and then it goes no faster than A.wades)
+  const want1 = want - Math.max(0, want - (A.wades ?? Infinity)) * wet(at.x, at.z), goal = Math.max(want1 * upHill(slope(at.x, at.z), A.kg), Math.min(want1, A.walk * push)) * (Math.abs(d) > 1.2 ? 0.25 : 1); at.v += clamp(goal - at.v, -RIDE.stop / slow * dt, RIDE.gain / slow * dt); if (at.v < 0.02 && !want) at.v = 0;
   // (the turn eases in and out: a body this heavy does not jerk round)
   const spin = clamp(d * 2.5, -turn, turn) * (at.v > 0.1 || want > 0 ? 1 : 0); at.w = (at.w || 0) + clamp(spin - (at.w || 0), -turn * 3 * dt, turn * 3 * dt); const h = wrap(at.h + at.w * dt);
   // (its body as three rounds along it, from its shoulders to its hips: half leaves neck and tail out, which go between trees as they do when it is wild)
@@ -111,7 +112,7 @@ export function makeMount(G, S) {
   // up into the saddle, from beside it
   function up(id) {
     if (R || !saddleOf(id) || why(id)) return false; wear(id, saddleOf(id)); const w = worn.get(id), m = T.of(id), a = isle.near(m.x, m.z, 1).animals.find((q) => q.id === id); if (!w || !w.body || !a) return false; if (gather.job) gather.letGo(); if (carry.hand) { R = null; carry.hold(null); }
-    const A = { walk: Math.max(m.walk || 0, MOVE.walk), run: runsOf(m, MOVE), turn: m.turn || 0.6, kg: m.kg || 1000, half: a.half, r: a.wide / 2, long: a.long }, fast = A.run;          // (how fast it runs: by its kind, the one table in rules_tame.js; and never slower than you walk)
+    const A = { walk: Math.max(m.walk || 0, MOVE.walk), run: runsOf(m, MOVE), wades: Math.max(m.walk || 0, MOVE.run), turn: m.turn || 0.6, kg: m.kg || 1000, half: a.half, r: a.wide / 2, long: a.long }, fast = A.run;          // (how fast it runs: by its kind, the one table in rules_tame.js; and never slower than you walk)
     R = { id, w, A, fast, at: { x: a.x, z: a.z, h: a.heading, v: 0, w: 0 }, can: canOf(A), t: 0, state: 'go', pose: poseOf(w), shapes: [], looked: 0, still: 0, k: 0 }; const L = beside(); if (!L) { R = null; carry.word('No room to get up here'); return false; } R.plan = L;
     S.last = id; ways.skip = id; zoom = 1; T.ride(id, () => R && { x: R.at.x, z: R.at.z, h: R.at.h, v: R.at.v }, (B) => settle(B)); T.order(id, 'follow', { who: 0 }); /* (from now on: a game shut in the saddle finds it beside you, not on its way back to where it was told to stay) */ G.saved(); return true;
   }
@@ -138,7 +139,7 @@ export function makeMount(G, S) {
     if (!R) return null; const m = T.of(R.id), B = S.bodyOf(R.id) || (m && m.tame && (R.lost = (R.lost || 0) + dt) < 4 ? R.w.body : null); if (S.bodyOf(R.id)) R.lost = 0; if (!m || !m.tame || !B) { if (R.state === 'go') { leave(); return null; } if (R.state !== 'down') { R.to = { x: me.pos.x, z: me.pos.z, h: me.heading }; } done(); return null; } if (B !== R.w.body) { wear(R.id, saddleOf(R.id)); R.w = worn.get(R.id) || R.w; }
     R.t += dt; R.fresh = true; R.A.run = m.hurt ? R.A.walk : R.fast; const riding = R.state === 'on'; if (riding && m.hurt && !R.told) { R.told = true; carry.word((S.nameOf(R.id) || 'It') + ' is badly hurt'); down(); }
     if ((R.looked -= dt) <= 0) { R.looked = 0.12; R.shapes = round(R.id, R.at.x, R.at.z, R.A); }
-    const mv = o.move, go = riding && !R.stops && mv.mag > 0.08 && !carry.open, f = o.yaw, to = go ? Math.atan2(Math.sin(f) * mv.y - Math.cos(f) * mv.x, Math.cos(f) * mv.y + Math.sin(f) * mv.x) : null; steps(R.at, dt, { to, push: go ? Math.min(1, mv.mag * 1.25) : 0, run: o.run }, R.A, { can: R.can, slope: slopeAt, shapes: R.shapes });
+    const mv = o.move, go = riding && !R.stops && mv.mag > 0.08 && !carry.open, f = o.yaw, to = go ? Math.atan2(Math.sin(f) * mv.y - Math.cos(f) * mv.x, Math.cos(f) * mv.y + Math.sin(f) * mv.x) : null; steps(R.at, dt, { to, push: go ? Math.min(1, mv.mag * 1.25) : 0, run: o.run }, R.A, { can: R.can, slope: slopeAt, shapes: R.shapes, wet: (x, z) => clamp(((isle.waterDepthAt(x, z) || 0) / R.A.long - RIDE.water[0]) / (RIDE.water[1] - RIDE.water[0])) });
     R.still = R.at.v < 0.15 && Math.abs(R.at.w || 0) < 0.05 ? R.still + dt : 0;
     if (R.state === 'go') return walkTo(dt, o); if (R.state !== 'on') return climb(dt, o); if (R.stops && R.at.v <= 0.2) { down(); if (R.state !== 'on') return climb(0, o); }
     seatAt(p0); const k = R.k = 1, P = R.pose, h = R.at.h, face = h, x = p0.x, z = p0.z;

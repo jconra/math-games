@@ -21,6 +21,10 @@ test('on its back: its own walk, its own run, a big one slower to turn and to st
   const a = go({ x: 0, z: 0, h: 0, v: 0 }, 6, { to: 0, push: 1 }, TRI); assert.ok(Math.abs(a.v - 1.3) < 0.01 && a.z > 6 && Math.abs(a.x) < 1e-6); go(a, 8, { to: 0, push: 1, run: true }, TRI); assert.ok(Math.abs(a.v - 7) < 0.05); const z = a.z; go(a, 6, {}, TRI); assert.equal(a.v, 0); const big = a.z - z, b = go({ x: 0, z: 0, h: 0, v: 7 }, 6, {}, SMALL); assert.ok(big > b.z, big + ' ' + b.z);
   const turned = (A) => { const q = { x: 0, z: 0, h: 0, v: 0 }; let t = 0; while (Math.abs(q.h - 1.5) > 0.1 && t < 20) { steps(q, 1 / 60, { to: 1.5, push: 1 }, A, { can: all }); t += 1 / 60; } return t; }; assert.ok(turned(TRI) > 1.6 && turned(TRI) < 5, '' + turned(TRI)); assert.ok(turned(SMALL) < turned(TRI)); const h = a.h; go(a, 2, {}, TRI); assert.equal(a.h, h);
 });
+test('in the river it wades or swims no faster than you run on land, however fast its kind; a slow one is not held back; and out of it, it runs again', () => {
+  const A = { ...SMALL, wades: 4.6 }, wet = () => 1, q = go({ x: 0, z: 0, h: 0, v: 0 }, 8, { to: 0, push: 1, run: true }, A); assert.ok(q.v > 13); go(q, 4, { to: 0, push: 1, run: true }, A, { wet }); assert.ok(Math.abs(q.v - 4.6) < 0.05, 'it swims at ' + q.v); go(q, 4, { to: 0, push: 1, run: true }, A, { wet: () => 0.5 }); assert.ok(q.v > 7 && q.v < 11); go(q, 6, { to: 0, push: 1, run: true }, A); assert.ok(q.v > 13);
+  const t = go({ x: 0, z: 0, h: 0, v: 0 }, 8, { to: 0, push: 1, run: true }, { ...TRI, run: 4.1, wades: 4.6 }, { wet }); assert.ok(Math.abs(t.v - 4.1) < 0.05); go(t, 8, { to: 0, push: 1 }, { ...TRI, run: 4.1, wades: 4.6 }, { wet }); assert.ok(Math.abs(t.v - 1.3) < 0.05);
+});
 // ---- how fast, and how much: by its kind, in one table (DECIDED 2026-12-28: "it should depend on the dinosaur") ----
 import { BEASTS, runsOf, holdsOf, milesAnHour, beastOf } from '../src/rules_tame.js?v=8'; import { RULES } from '../src/rules.js?v=12';
 const YOU = { walk: 1.6, run: 4.6 }, grown = (name) => ({ name, kg: 1000, whole: 1000, grow: 1 });
