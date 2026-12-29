@@ -481,7 +481,7 @@ export async function loadCrew({ dir = CREW_DIR, people = PEOPLE_DIR, smoothHair
         await turn();
         // (what a page kept of it from another visit, if it keeps anything: lib.memo below)
         const S0 = has('seat') ? lib.seat : SEAT, D0 = has('drive') ? lib.drive : DRIVE, mk = lib.memo && 'arms ' + JSON.stringify([key, C0, E0, has('fingers') ? lib.fingers : FINGERS, S0, D0, AL, moves || 0, rig.dstRest || 0, cl.map((c) => [c.name, c.duration, c.tracks.length]), tellOf(g.scene, hg && hg.scene, cl)], (k, v) => (v instanceof RegExp ? String(v) : v)), old = mk && await lib.memo.get(mk);
-        if (old) cl = armsAgain(cl, old); else { const was = cl; cl = seatedArms(was, g.scene, hg ? hg.scene : null, rig, moves, S0, D0, AL); if (mk) lib.memo.put(mk, armsKept(was, cl)); }
+        if (old) cl = armsAgain(cl, old); else { const was = cl; cl = seatedArms(cl, g.scene, hg ? hg.scene : null, rig, moves, S0, D0, AL); if (mk) lib.memo.put(mk, armsKept(was, cl)); }
         await turn();
         cl = humanWrists(cl, g.scene, has('wrists') ? lib.wrists : WRISTS);
         return { body, rig, moves, shoulderMoves: shoulders, armLength: AL, shoulders: sh, clips: cl, stride: strideOf(rig, body) };
