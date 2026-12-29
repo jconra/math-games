@@ -6,13 +6,13 @@
 //   H.asks   it lies there and waits to be picked up      H.lift()   you do      H.over(v)   where its sign hangs
 //   H.filmed  the eye is out there, not in your head      H.heading  the way you are to stand; H.side  the side that is kept open      H.step(dt)        after everybody has been moved      H.look()   what you look at      H.film(dt)  the camera's place, eased in and out
 import * as THREE from 'three';
-import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
+import { EGGS } from '../../labs/dino/eggkinds.js?v=2';
 import { modelFor } from '../../labs/dino/models.js?v=4';
 import { CURL, curlOn, inEgg, bellyOf } from './curl.js?v=1';
-import { makeShell } from './shell.js?v=2';
-import { CUE, WAITS, stageOf, rock, turned, falls, looks } from './hatchcue.js?v=1';
+import { makeShell } from './shell.js?v=3';
+import { CUE, WAITS, stageOf, rock, turned, falls, looks } from './hatchcue.js?v=2';
 import { ghost } from './light.js?v=4';
-import { pickSide, closeBy, places, along, inHands, nearer, roundYou, VIEW } from './hatchview.js?v=3';
+import { pickSide, closeBy, places, along, inHands, nearer, roundYou, VIEW } from './hatchview.js?v=4';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k, part = (t, a, b) => clamp((t - a) / (b - a)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // (its parts uncurl one after another as it lies in your hands: when each begins and is done, shares of CUE.uncurls)

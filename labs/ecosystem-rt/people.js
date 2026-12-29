@@ -18,13 +18,13 @@
 import { SPECIES } from './species.js?v=39';
 import { TICK, TPD, secs } from './world.js?v=38';
 import { IDLE, WANDER, TO_FOOD, REST, FLEE, STALK, CHASE, FIGHT, COURT, FEED, GUARD, RIVAL, SHOW, BOUT, CALLING } from './animals.js?v=41';
-import { stop, steer, wake, die, hookMinds, mouthful, CAUGHT } from './behaviour.js?v=43';
+import { stop, steer, wake, die, hookMinds, mouthful, CAUGHT } from './behaviour.js?v=44';
 import { inObstacle } from './physics.js?v=36';
 import { CALL_GROUND, CALL_WARNING } from './runlog.js?v=39';
-import { paceFor, creep, round } from './tame.js?v=8';
+import { paceFor, creep, round } from './tame.js?v=9';
 import { makeGround, SPAN } from './labground.js?v=2';
 import { MIND, WORD, lifeOf } from './mindrules.js?v=5';
-import { MEAT } from './hunterrules.js?v=1';
+import { MEAT } from './hunterrules.js?v=2';
 export { MIND, WORD, lifeOf };
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), dist = (a, x, y) => Math.hypot(a.x - x, a.y - y);

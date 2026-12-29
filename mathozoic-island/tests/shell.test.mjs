@@ -1,6 +1,6 @@
 // An egg cut into pieces (src/shellcut.js): all of it is still there, no triangle twice; one first piece where the snout comes, enough to go on top and a cup left below; the cracks run out from that first piece.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { cut } from '../src/shellcut.js?v=1'; import { EGGS, KINDS, girth } from '../../labs/dino/eggkinds.js?v=1';
+import { cut } from '../src/shellcut.js?v=1'; import { EGGS, KINDS, girth } from '../../labs/dino/eggkinds.js?v=2';
 // (as nestwork.js turns it: 18 rings, 28 round)
 function eggOf(E) { const ring = (i) => { const t = 0.5 - 0.5 * Math.cos(i / 18 * Math.PI); return [Math.max(i % 18 ? 0.0005 : 0, girth(E.form, t) * E.wide / 2), (t - 0.5) * E.long]; }, at = (i, j) => { const [r, y] = ring(i), a = j / 28 * Math.PI * 2; return [r * Math.sin(a), y, r * Math.cos(a)]; }, P = []; for (let i = 0; i < 18; i++) for (let j = 0; j < 28; j++) P.push(...at(i, j), ...at(i + 1, j), ...at(i, j + 1), ...at(i + 1, j), ...at(i + 1, j + 1), ...at(i, j + 1)); return P; }
 const area = (T) => { let s = 0; for (let i = 0; i < T.length; i += 9) { const u = [0, 1, 2].map((k) => T[i + 3 + k] - T[i + k]), v = [0, 1, 2].map((k) => T[i + 6 + k] - T[i + k]); s += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2; } return s; };

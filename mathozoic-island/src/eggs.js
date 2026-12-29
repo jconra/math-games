@@ -4,21 +4,21 @@
 //   the system: keys(), step(dt), draw(r), busy, plain()        ?egg=horned:0.9  an egg so far on in the first incubator (none stands: in your arms)       ?baby=horned:0.2  one so far grown, at your heels      ?nests=1  the nests from the first day
 //   FOR OTHERS: E.arms: the egg you carry, { kind, form, t } or null      E.give(kind, form)  one into your arms      E.log      E.babies.list
 import * as THREE from 'three';
-import { EGGS, KINDS } from '../../labs/dino/eggkinds.js?v=1';
+import { EGGS, KINDS } from '../../labs/dino/eggkinds.js?v=2';
 import { makeLift } from './lift.js?v=2';
-import { makeIncubator } from './incubator.js?v=13';
-import { left, likes, warmNow, warmth, degrees, dampOf, dampOff, pressed } from './eggtime.js?v=4';
-import { makeHatch } from './hatch.js?v=10';
-import { CUE } from './hatchcue.js?v=1';
+import { makeIncubator } from './incubator.js?v=14';
+import { left, likes, warmNow, warmth, degrees, dampOf, dampOff, pressed } from './eggtime.js?v=5';
+import { makeHatch } from './hatch.js?v=11';
+import { CUE } from './hatchcue.js?v=2';
 import { atLab, doorSpot } from './heel.js?v=4';
 import { inside } from '../../labs/dino/walk.js?v=6';
-import { makeBabies } from './babies.js?v=9';
-import { makeLogPage } from './logpage.js?v=13';
+import { makeBabies } from './babies.js?v=10';
+import { makeLogPage } from './logpage.js?v=14';
 import { makeRecord } from './hatchery.js?v=2';
-import { askEgg } from './eggsum.js?v=3';
-import { leads, watched, begins, takes, tells, roundIt, behindYou, carriedOff } from './eggturn.js?v=2';
+import { askEgg } from './eggsum.js?v=4';
+import { leads, watched, begins, takes, tells, roundIt, behindYou, carriedOff } from './eggturn.js?v=3';
 import './eggpics.js?v=3';
-import { EGG, BABY, INCUBATOR, DAMP } from './rules_eggs.js?v=3';
+import { EGG, BABY, INCUBATOR, DAMP } from './rules_eggs.js?v=4';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 };
 

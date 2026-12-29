@@ -13,7 +13,7 @@ import { hang, lowTabs, lowButton, SMALL, tabRow, overTab } from '../../labs/hol
 import { wireOf } from '../../labs/holo-ui/figure.js?v=8';
 import { Body } from '../../labs/dino/bodies.js?v=21';
 import { MOVE } from '../../pi-nebula/src/player.js';
-import { TAME, runsOf, holdsOf, milesAnHour } from './rules_tame.js?v=9';
+import { TAME, runsOf, holdsOf, milesAnHour } from './rules_tame.js?v=10';
 
 const TAB = ['tab:animals', 'Animals'], WIDE = [712, 432], TALL = [424, 640];
 // ITS OWN MODEL AS LINES: a body of the model stood in its resting clip, its skin worked out once, corners closer than a fortieth of its length drawn together so that the lines are few enough

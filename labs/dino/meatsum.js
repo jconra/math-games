@@ -4,7 +4,7 @@
 //   askMeat(F, { grade, rand, kind, last }) -> Q  as feedsum.js ask;     MEATS: from which grade each kind is asked;     fitsMeat[kind](F)
 import { workOf } from '../../mathwood-valley/src/math/longwork.js';
 import { pounds } from './feedsum.js?v=3';
-import { MEAT, piecesOf } from '../ecosystem-rt/hunterrules.js?v=1';
+import { MEAT, piecesOf } from '../ecosystem-rt/hunterrules.js?v=2';
 
 export const MEATS = [[0, 'meals'], [0, 'ate'], [8, 'left'], [15, 'lbs'], [22, 'all'], [30, 'share'], [45, 'still']];
 const LB = 2, S = (v) => v.toLocaleString('en-US'), M = '−', COUNT = 'Count them again.', whole = (v) => Number.isInteger(v) && v > 0;

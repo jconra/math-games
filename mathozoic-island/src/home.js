@@ -18,7 +18,7 @@ import { UNIT } from '../../labs/holo-ui/unit.js?v=1';
 import { tick, makeWave, makeTear, makeWords } from './homelight.js?v=10';
 import { makeFace } from './face.js?v=13';
 import { makeJobs } from './homejobs.js?v=12';
-import { makeRoom } from './homeroom.js?v=16';
+import { makeRoom } from './homeroom.js?v=17';
 import { has } from '../../labs/holo-ui/type.js?v=3';
 import { SCREEN } from '../../labs/wormhole/onpeople.js?v=7';
 

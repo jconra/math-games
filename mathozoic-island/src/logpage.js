@@ -6,11 +6,11 @@ import { LIGHT } from '../../labs/holo-ui/holo.js?v=10';
 import { standing } from './hatchery.js?v=2';
 import { INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
-import { wireBeast } from './tamepage.js?v=14';
+import { wireBeast } from './tamepage.js?v=15';
 import { makePage } from './lightpage.js?v=11';
 import { modelFor } from '../../labs/dino/models.js?v=4';
-import { EGGS, KINDS } from '../../labs/dino/eggkinds.js?v=1';
-import { LOG } from './rules_eggs.js?v=3';
+import { EGGS, KINDS } from '../../labs/dino/eggkinds.js?v=2';
+import { LOG } from './rules_eggs.js?v=4';
 
 // A FIGURE AS A SHAPE: small, the lines of a figure of light are finer than the screen's points, and nothing is left of it. So the small ones are shapes: alight when one has hatched; not yet: dark, with a thin edge, plain to see and plainly missing.
 // (the large one that has not hatched is dark the same way)

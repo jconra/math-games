@@ -7,13 +7,13 @@
 import { makeLamps } from '../../labs/dino/lamps.js?v=3';
 import { dark as darkAt } from './powersum.js?v=6';
 import { passed } from './rules_defence.js?v=4';
-import { makeCampfire } from './campfire.js?v=12';
+import { makeCampfire } from './campfire.js?v=13';
 import { makeFloods, makeTowers } from './lights.js?v=9';
 import { makeWire } from './wire.js?v=13';
 import { makeSwitchOn } from './switchon.js?v=1';
 import { makeLookout } from './lookout.js?v=10';
 import { makeTurrets } from './turret.js?v=10';
-import { makeTorch } from './torch.js?v=7';
+import { makeTorch } from './torch.js?v=8';
 import { makeShutIn } from './shutin.js?v=3';
 
 export async function make(G) {

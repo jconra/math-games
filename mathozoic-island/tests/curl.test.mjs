@@ -1,7 +1,7 @@
 // EVERY BABY CURLED UP IN ITS EGG (src/curl.js), on the maker's own models: all of its skin inside the shell of its own egg, at the size it is born; only joints turned, no bone moved or made longer and no skin pulled out;
 // its head comes up out of the ball and looks where it is asked to; and given back, it is as it was. Skipped where three.js is not on this machine (THREE_DIR, or ~/valehex/node_modules/three).
 import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync } from 'node:fs'; import { register } from 'node:module'; import { homedir } from 'node:os';
-import { EGGS, KINDS, girth } from '../../labs/dino/eggkinds.js?v=1'; import { modelFor } from '../../labs/dino/models.js?v=4';
+import { EGGS, KINDS, girth } from '../../labs/dino/eggkinds.js?v=2'; import { modelFor } from '../../labs/dino/models.js?v=4';
 const DIR = [process.env.THREE_DIR, homedir() + '/valehex/node_modules/three'].find((d) => d && existsSync(d + '/build/three.module.js')), skip = DIR ? false : 'no three.js here'; let L = null;
 const CT = { 5120: ['getInt8', 1, 127], 5121: ['getUint8', 1, 255], 5122: ['getInt16', 2, 32767], 5123: ['getUint16', 2, 65535], 5125: ['getUint32', 4, 1], 5126: ['getFloat32', 4, 1] }, WIDE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
 async function ready() { if (L) return L; register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, n) { return s === 'three' ? { url: 'file://${DIR}/build/three.module.js', shortCircuit: true } : n(s, c); }`)); const T = await import('three'), C = await import('../src/curl.js?v=1'), { MeshoptDecoder: D } = await import('../../labs/dino/meshopt_decoder.module.js'); await D.ready; return (L = { T, C, D }); }

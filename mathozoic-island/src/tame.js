@@ -15,12 +15,12 @@ import { ask as sumOf, factsOf, FITS, LADDER } from '../../labs/dino/feedsum.js?
 import { standAt, wayRound, lengthOf } from './offer.js?v=1';
 import { roomFor } from './stops.js?v=15';
 import { pockets } from './pens.js?v=2';
-import { makeMount } from './mount.js?v=15';
-import { makeBeastPack } from './beastpack.js?v=10';
-import { makeAnimalsPage } from './tamepage.js?v=14';
-import { makeHunter } from './hunter.js?v=8';
-import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=3';
-import { TAME, HUNTER, moreMeals, handfulsLeft, runsOf } from './rules_tame.js?v=9';
+import { makeMount } from './mount.js?v=16';
+import { makeBeastPack } from './beastpack.js?v=11';
+import { makeAnimalsPage } from './tamepage.js?v=15';
+import { makeHunter } from './hunter.js?v=9';
+import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=4';
+import { TAME, HUNTER, moreMeals, handfulsLeft, runsOf } from './rules_tame.js?v=10';
 export { handfulsLeft };
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => t * t * (3 - 2 * t), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, k) => a + (b - a) * k, NONE = { x: 0, y: 0, mag: 0 };

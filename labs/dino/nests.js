@@ -10,7 +10,7 @@
 //   form(kind)    which of its kind's animals the kept nest is of
 //   kinds         eggkinds.js EGGS       egg(kind)      the look of one egg (three.js: { geometry, material }), for a page that carries it       hatch(q), feed(id, n)     labs/ecosystem-rt/eggs.js
 // Plain JavaScript but for `work` (nestwork.js), which draws: tests/nests.test.mjs runs without it.
-import { EGGS, KINDS, STAY, layOf } from './eggkinds.js?v=1';
+import { EGGS, KINDS, STAY, layOf } from './eggkinds.js?v=2';
 
 export const SEAT = { slope: 0.2, dry: 1.4, trunk: 1.2, apart: 30, tries: 90, step: 4, deep: 0.8, steep: 0.75 }, AGAIN = 3, WATCH = [150, 220], RISE = 40;
 const rand = (n, s) => { const v = Math.sin(n * 127.1 + s * 311.7) * 43758.5453; return v - Math.floor(v); };

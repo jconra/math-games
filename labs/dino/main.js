@@ -27,11 +27,11 @@ import { nameOf } from '../ecosystem-rt/story.js?v=34';
 import { HAZE, SHADE } from './air.js?v=3';
 import { makeCamera } from './orbit.js?v=1';
 import { chooseTier, saveTier, TIERS } from './quality.js?v=1';
-import { makeIsland, prepare } from './island.js?v=30';
+import { makeIsland, prepare } from './island.js?v=31';
 import { Body, makeMarks } from './bodies.js?v=21';
 import { BUDGET } from './lod.js?v=1';
 import { KIND_COLOUR } from './models.js?v=4';
-import { showCard, groupWord } from './card.js?v=33';
+import { showCard, groupWord } from './card.js?v=34';
 import { LIMITS as SOUND_LIMITS } from './sound.js?v=15';
 
 const Q = new URLSearchParams(location.search);

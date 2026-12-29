@@ -23,10 +23,10 @@ import { SPECIES } from './species.js?v=39';
 import { TICK, TPD, TPY, DAYX, secs } from './world.js?v=38';
 import { PLANT_KCAL } from './costs.js?v=38';
 import { makeAnimal, fitGenes, fitMass, IDLE, WANDER, GRAZE, TO_WATER, DRINK, REST, FLEE, STALK, CHASE, FIGHT, COURT, FOLLOW, HERD, GUARD, RIVAL, SHOW, BOUT, CALLING } from './animals.js?v=41';
-import { goTo, steer, turnTo, stop, gain, wake, speedFor, hookFolk, CAUSES, WHY_STAND, WHY_BEHIND, WHY_STAND_WITH, WHY_TO_MOTHER, WHY_BETWEEN, WHY_HELD_OUT, WHY_FED, WHY_STARTLED, WHY_WITH_YOU, WHY_STAYS } from './behaviour.js?v=43';
+import { goTo, steer, turnTo, stop, gain, wake, speedFor, hookFolk, CAUSES, WHY_STAND, WHY_BEHIND, WHY_STAND_WITH, WHY_TO_MOTHER, WHY_BETWEEN, WHY_HELD_OUT, WHY_FED, WHY_STARTLED, WHY_WITH_YOU, WHY_STAYS } from './behaviour.js?v=44';
 import { eatsPlants } from './firstherd.js?v=9';
 import { inObstacle } from './physics.js?v=36';
-import { wadeOf } from './sea.js?v=43';
+import { wadeOf } from './sea.js?v=44';
 import { TAME } from './tamerules.js?v=4';          // (every number, the stand-ins)
 export { TAME };
 

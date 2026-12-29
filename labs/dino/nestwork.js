@@ -4,7 +4,7 @@
 // A nest is made when the eye comes within FAR of it and let go past that; it is one mesh, and its eggs one more.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { EGGS, girth, layOf } from './eggkinds.js?v=1';
+import { EGGS, girth, layOf } from './eggkinds.js?v=2';
 
 export const FAR = 130; const RINGS = [0, 0.2, 0.38, 0.54, 0.67, 0.78, 0.87, 0.95, 1.02, 1.1, 1.2, 1.32, 1.46, 1.6], AROUND = 44, EARTH = ['#6f614b', '#8b7b60', '#574a36'], LEAF = ['#8d7448', '#a08a52', '#75693a', '#b0965c', '#6d6a3c', '#868a45', '#7a5a38'];
 const dice = (n, s = 1) => { const v = Math.sin(n * 12.9898 + s * 78.233) * 43758.5453; return v - Math.floor(v); }, seedOf = (id) => [...String(id)].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 9973, 11), smooth = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };

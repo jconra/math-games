@@ -7,15 +7,15 @@
 import * as THREE from 'three';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=9';
 import { pounds } from '../../labs/dino/feedsum.js?v=3';
-import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
+import { EGGS } from '../../labs/dino/eggkinds.js?v=2';
 import { makeHeel, atLab, doorSpot } from './heel.js?v=4';
 import { makeTread } from './tread.js?v=1';
-import { askBaby } from './eggsum.js?v=3';
+import { askBaby } from './eggsum.js?v=4';
 import { TOSS, swing, landsAt, inAir, dropped, bites, spread } from './toss.js?v=1';
-import { lookOf } from './hunter.js?v=8';
-import { makeCoat } from './coat.js?v=2';
+import { lookOf } from './hunter.js?v=9';
+import { makeCoat } from './coat.js?v=3';
 import { makeAges } from './hatchery.js?v=2';
-import { BABY, SIZES } from './rules_eggs.js?v=3';
+import { BABY, SIZES } from './rules_eggs.js?v=4';
 import { calm } from './free.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 };

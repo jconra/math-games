@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { BUILDINGS, LAB } from './rules_things.js?v=9';
 import { POWER } from './rules_power.js?v=2';
-import { POWERED } from './quality.js?v=19';
+import { POWERED } from './quality.js?v=20';
 import { makeBudget, shortOf } from './powersum.js?v=6';
 import { makeBoard } from './powerboard.js?v=11';
 import { makeCrank } from './crank.js?v=12';

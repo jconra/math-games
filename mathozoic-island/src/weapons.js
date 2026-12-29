@@ -7,7 +7,7 @@ import { WEAPONS, STAB, GAUSS, AIM, STUCK, TRAIL, LOUD, BALLISTA } from './rules
 import { makeWield } from './wield.js?v=5';
 import { makeSight } from './sight.js?v=10';
 import { makeStuck } from './stuck.js?v=3';
-import { makeNets } from './net.js?v=2';
+import { makeNets } from './net.js?v=3';
 import { makeBallista } from './ballista.js?v=11';
 import { lead, aimedAt, hidden, fallAt, launch, step } from './flight.js?v=2';
 import { ask } from './aimsum.js?v=10';
@@ -18,7 +18,7 @@ import { dartsFor } from '../../labs/dino/darts.js?v=3';
 import { pounds } from '../../labs/dino/feedsum.js?v=3';
 import { CAM } from '../../pi-nebula/src/chase.js';
 import { VIEW } from './view.js?v=6';
-import { ARROWS } from './quality.js?v=19';
+import { ARROWS } from './quality.js?v=20';
 import { UNOFFERED } from './batch.js?v=8';
 import { toolMesh } from '../../labs/holo-ui/figure.js?v=8';
 import { UNIT, spotOf, spotAt } from '../../labs/holo-ui/unit.js?v=1';

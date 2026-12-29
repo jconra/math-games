@@ -14,7 +14,7 @@ import { makeTube, ropeStuff } from './rope.js?v=2';
 import { spanOf, place, own, lineAt, dipAt, lowAt, askBridge, STEPS } from './bridgesum.js?v=3';
 import { makeCrossing } from './crossing.js?v=1';
 import { ROPES } from './rules_ropes.js?v=2';
-import { ROPED } from './quality.js?v=19';
+import { ROPED } from './quality.js?v=20';
 
 const R = ROPES.bridge, HALF = R.wide / 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), NONE = { x: 0, y: 0, mag: 0 }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), WORD = { wood: ['log', 'logs'], board: ['board', 'boards'], rope: ['rope', 'ropes'] };
 // (seconds till all of it is there, a board at a time; how much it gives under one person, metres; how far it swings, metres, in still air and as somebody walks)

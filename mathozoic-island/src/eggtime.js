@@ -1,7 +1,7 @@
 // AN EGG AS TIME GOES BY: plain sums, no page (tests/eggtime.test.mjs). In your arms it cools; in the incubator it is warmed, and once it has been said how warm, its days go by, as long as there is power. Nothing ever harms it.
 //   an egg in an incubator: { kind, form, sex: null (not chosen yet) | 1 (a girl) | 0, warm (°F now), damp (percent; not there: an egg from before there was a dial, which lies as damp as it likes), gone (days in it, warm), turned (the day it was last turned), roll, token }
-import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
-import { INCUBATOR as R, EGG, DAMP } from './rules_eggs.js?v=3';
+import { EGGS } from '../../labs/dino/eggkinds.js?v=2';
+import { INCUBATOR as R, EGG, DAMP } from './rules_eggs.js?v=4';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const likes = (kind, sex) => EGGS[kind].likes + (sex === null || sex === undefined ? 0 : sex ? R.either : -R.either);

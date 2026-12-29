@@ -3,8 +3,8 @@
 //   placeOf(bed, kind)             where in the bowl its middle comes to rest: [x, z], the lowest place there is for it, whichever way it lies
 //   lidSpot(x, z, r, wide)         -> [x, z]: where on the lid a piece of shell that reaches so far (r) comes to lie if it was on its way there: all of it on the lid, and beside the egg (so wide), not on it
 //   layEgg(bed, kind, turn, tip)   -> { x, y, z, q: [x, y, z, w] }     turn: about straight up, 0: its long way ahead; tip: [over ahead, over to the side], radians
-import { EGGS, girth } from '../../labs/dino/eggkinds.js?v=1';
-import { INCUBATOR as R } from './rules_eggs.js?v=3';
+import { EGGS, girth } from '../../labs/dino/eggkinds.js?v=2';
+import { INCUBATOR as R } from './rules_eggs.js?v=4';
 
 const CELL = 0.004, BOX = [-0.46, 0.42, -0.38, 0.34], TOP = 0.56;          // (metres: how finely the lid is known, the part of it that is; higher than TOP are only the lamps)
 export function bedOf(P, I = null, [x0, x1, z0, z1] = BOX) {
