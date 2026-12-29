@@ -10,6 +10,9 @@ import { RULES } from './rules.js?v=13';
 import { openSave, SCARES } from './save.js?v=14';
 import { EVERYONE, CAST, other } from './cast.js?v=8';
 import { unitFor } from '../../labs/holo-ui/unit.js?v=1';
+import { makeKept } from '../../shared/kept.js';
+import { makeLinks } from '../../shared/links.js';
+import { programsKept } from './keeping.js?v=1';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), T = window.__start = { took: {}, frames: [] }, took = (k) => { T.took[k] ??= Math.round(performance.now()); };
 // ("New game" on "Welcome back" opens the page again with ?new=again, and somebody else's card with ?play=<their id>: the island being made behind the slides is the one played last.
@@ -18,7 +21,9 @@ const BARE = Q.has('at') || Q.has('quick') || Q.has('hold'), PLAY = Q.get('play'
 // (as many kept as there is room for: ?new comes to "Welcome back" too, where one can be given up. No address ever takes an island away)
 let SAVE = openSave({ rules: RULES, you: Q.get('you'), id: PLAY }); const NO_ROOM = Q.has('new') && SAVE.full && !BARE; STAGE.fresh = Q.has('new') && !NO_ROOM; if (STAGE.fresh) SAVE = openSave({ rules: RULES, you: Q.get('you'), fresh: true });
 const SAVED = STAGE.saved = !!SAVE.island, KEPT = STAGE.fresh && SAVE.games.length > 0; STAGE.player = SAVED ? SAVE.player.id : null;      // (KEPT: a new game, and others still there)
-took('begun'); if (BARE) { rings(); import('./main.js?v=42'); } else slides().catch((e) => {
+// all the rest of the code asked for at once, not each file as the one that names it has been read (tools/first.mjs rest), once the first picture is up: in a new game after the people at the table, whose files are wanted sooner
+let asked = false; function askRest() { if (asked) return; asked = true; try { for (const f of JSON.parse($('rest').textContent)) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = f; document.head.append(l); } } catch (e) { console.warn('the list of files', e); } }
+performance.setResourceTimingBufferSize?.(5000); /* (keeping.js goes by how large the files are) */ took('begun'); if (BARE) { rings(); import('./main.js?v=42'); } else slides().catch((e) => {
   // (no slides after all: a file did not come, say. The game is made as it is without them, behind the rings; the console says why)
   console.error(e); if (STAGE.on) return window.__oops?.(e.stack || e.message || e); rings(); import('./main.js?v=42');
 });
@@ -46,7 +51,7 @@ async function slides() {
   const state = () => ({ chosen: deck.chosen, lit: deck.lit, fixed: deck.isFixed(), share: deck.far(performance.now() / 1000), ready: deck.ready, nr: deck.i + 1, of: SAVED ? 0 : SLIDES.length, back: deck.canBack || home() || !!(deck.slide.picks && P.page !== 'all'), touch, look, words, pick: deck.slide.picks ? { ...G.state(), picture: pictures.get } : null, games: deck.slide.games ? { sure, says, up: innerWidth < innerHeight, picture: pictures.get } : null });
   // (another slide comes over the old one; the same slide with something changed on it, at once and a little; the number that counts, at once)
   function paint(first = false) {
-    const s = state(), as = JSON.stringify([deck.i, s.lit, s.fixed, deck.slide.waits ? [Math.floor(s.share * 100), s.ready] : 0, touch, s.pick ? [P.version, P.page, s.pick.beside, s.pick.there, s.pick.coming, s.pick.tall, s.pick.typing, s.pick.tab, s.pick.keys, came] : 0, s.games ? [sure, says, s.games.up, came, deck.slide.games.length, deck.slide.full] : 0, s.back]); if (as === drawnAs || (beam.mixing && !first)) return; const was = drawnAs && JSON.parse(drawnAs), same = was && was[0] === deck.i, count = same && !s.ready && was[3] && was[3][0] !== Math.floor(s.share * 100); drawnAs = as; up = 1 - up;
+    const s = state(), as = JSON.stringify([deck.i, s.lit, s.fixed, deck.slide.waits ? [Math.floor(s.share * 100), s.ready] : 0, touch, s.pick ? [P.version, P.page, s.pick.beside, s.pick.there, s.pick.coming, s.pick.tall, s.pick.typing, s.pick.tab, s.pick.keys, came] : 0, s.games ? [sure, says, s.games.up, came, deck.slide.games.length, deck.slide.full] : 0, s.back]); if (as === drawnAs || (beam.mixing && !first)) return; const was = drawnAs && JSON.parse(drawnAs), same = was && was[0] === deck.i, count = same && !s.ready && was[3] && was[3][0] !== Math.floor(s.share * 100); if (count && performance.now() - lastPaint < 200) return; /* (five times a second at most: the whole sheet is painted and handed to the graphics card for it, while that has the island to make ready) */ drawnAs = as; up = 1 - up;
     areas = painter.paint(sheets[up].c, deck.slide, s); sheets[up].t.needsUpdate = true; beam.show(sheets[up].t, { secs: first || count ? 0 : same ? 0.12 : MELT }); lastPaint = performance.now();
   }
 
@@ -123,12 +128,13 @@ async function slides() {
   // ── and what comes after it, one thing at a time ── the pictures of everyone and the rest of the room; the people, made before anything of the game, so that they are there while a
   // hand is still on the slides; then the game. Without them (a file did not come) the choice goes on by the pictures, and main.js makes the two of you
   async function more() {
+    // (the programs this browser's games went by last time, begun while the graphics card has nothing else to do: shared/links.js)
+    if (Q.get('kept') !== '0') { const L = STAGE.links = makeLinks(renderer.getContext()); if (SAVED) programsKept(makeKept('mathozoic')).then((list) => list && L.ahead(list, () => new Promise((go) => setTimeout(go, 4)))).catch((e) => console.warn('the programs', e)); }
     // (what is heard, straight after the first picture: how risky it is to be is the first thing chosen, before anybody sits there. main.js asks for the same two files and goes on with the same sounds)
     Promise.all([import('./sounds.js?v=19'), import('./settings.js?v=2')]).then(([{ makeSounds }, { openSettings }]) => { STAGE.sounds ||= makeSounds({ you: other(CAST[P.who.partner].body), loud: openSettings().loud, back: SAVED }); took('sounds'); }).catch((e) => console.error(e));
-    if (!SAVED) pictures.first(); openRoom(fetch(WHOLE)).then((all) => STAGE.frame(() => { if (over) return; room.whole(all); G.whole = true; took('whole'); })).catch((e) => console.warn('Mathozoic Island: the rest of the room did not come', e));
+    if (!SAVED) pictures.first(); if (!SAVED) /* ("Welcome back" is only ever seen from your seat, where all there is to see is there) */ openRoom(fetch(WHOLE)).then((all) => STAGE.frame(() => { if (over) return; room.whole(all); G.whole = true; took('whole'); })).catch((e) => console.warn('Mathozoic Island: the rest of the room did not come', e));
     if (!SAVED) try { const [{ makeTable }, { makeTags }] = await Promise.all([import('./table.js?v=18'), import('./nametags.js?v=1')]); if (!over) { G.tags = makeTags({ parent: room.group }); const N = G.table = STAGE.table = makeTable({ renderer, scene, camera, env: room.env, lab: { matrix: plan, heading: at.heading, y: at.y }, looks: P.look, first: () => P.id, turn: () => new Promise((go) => STAGE.frame(() => setTimeout(go, 0))), onHere: (id) => took('here ' + id) }); await N.all; took('everyone'); } } catch (e) { console.error(e); STAGE.table = null; G.table = false; }
-    // (all the rest of the code asked for at once, not each file as the one that names it has been read: tools/first.mjs rest. In a new game after the people at the table, whose files are wanted sooner)
-    try { for (const f of JSON.parse($('rest').textContent)) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = f; document.head.append(l); } } catch (e) { console.warn('the list of files', e); }
+    askRest();
     import('./main.js?v=42').catch((e) => window.__oops?.(e.stack || e.message || e));
   }
 }

@@ -22,7 +22,8 @@ await isle.loaded;                                    // the plants and the anim
 | `tier` | `potato`, `normal` or `gaming`: a step for every dial. Left out: the dials as they stand |
 | `gentle`, `ms` | made a piece at a time, `ms` (5) milliseconds of work a frame. False: all at once |
 | `onProgress(share, words)` | how far it is, 0 to 1, and what it is doing |
-| `eye` | a camera standing where the island is first seen from: the ground and plants round it are laid out ahead. Left out: `camera` as it stands at the end of the loading |
+| `kept` | what a page keeps from one visit to the next (`mathozoic-island/src/keeping.js`): `kept.flats` for the far animals' pictures. Left out: they are drawn |
+| `eye` | a camera standing where the island is first seen from: the ground and plants round it are laid out ahead, and what cannot be seen from there goes to the graphics card some seconds after the rest. Left out: `camera` as it stands at the end of the loading |
 | `hour` | the hour of the island's day to arrive at, 0 to 24. The day stands still there until the first `frame()`. Left out: sunrise, 6 |
 | `clearing` | `{ x, z, y, r }`, see below |
 | `saved` | what `isle.saved()` gave the last time: the same stumps, young trees at their ages, picked bushes and split boulders. Left out, or from another land: an island where nothing has been touched |

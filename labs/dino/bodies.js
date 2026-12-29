@@ -114,11 +114,15 @@ void main() {
 }`;
 // (flatSteps: the same a model at a time, steps.js; the renderer is handed back as it was between models)
 export const makeFlats = (renderer, models, how) => drain(flatSteps(renderer, models, how));
-export function* flatSteps(renderer, models, { cell = 64, cap = 600 } = {}) {
+// (kept: the pictures as they were made here before, for a page that has them (mathozoic-island/src/keeping.js): nothing is drawn then, they are the very same)
+export function* flatSteps(renderer, models, { cell = 64, cap = 600, kept = null } = {}) {
   const names = [...models.keys()], rows = names.length, W = cell * 8, H = cell * rows;
+  let had = null; const sign = kept && kept.sign(names, cell); if (kept) yield kept.had.then((q) => { if (q && q.sign === sign && q.value.a.length === W * H * 4) had = q.value; });
+  let info = new Map(), pic; if (had) { info = new Map(had.info); pic = new THREE.DataTexture(had.a, W, H, THREE.RGBAFormat, THREE.UnsignedByteType, undefined, undefined, undefined, THREE.LinearFilter, THREE.LinearFilter); pic.needsUpdate = true; } else { pic = yield* drawFlats(); }
+  function* drawFlats() {
   const rt = new THREE.WebGLRenderTarget(W, H, { generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   const scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight(0xdde8ff, 0x4a3f30, 1.3)); const key = new THREE.DirectionalLight(0xfff2dc, 2.2); key.position.set(0.4, 1, 0.3); scene.add(key);
-  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 100), info = new Map();
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 100);
   let oldT, oldA, oldTM; const oldC = new THREE.Color();
   const mine = () => { oldT = renderer.getRenderTarget(); renderer.getClearColor(oldC); oldA = renderer.getClearAlpha(); oldTM = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); };
   const back = () => { renderer.setRenderTarget(oldT); renderer.setClearColor(oldC, oldA); renderer.toneMapping = oldTM; };
@@ -138,12 +142,14 @@ export function* flatSteps(renderer, models, { cell = 64, cap = 600 } = {}) {
     info.set(name, { row, R: R / M.len, cy: c.y / M.len });   // (the picture's half-size and middle's height, as shares of the model's length)
     back();
   }
-  const mat = new THREE.ShaderMaterial({ vertexShader: FLAT_VS, fragmentShader: FLAT_FS, fog: true, uniforms: { uMap: { value: rt.texture }, uRows: { value: rows }, uLight: { value: new THREE.Color(1, 1, 1) }, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) } });
+  if (kept) kept.later(() => kept.keep(sign, rt, info)); return rt.texture;
+  }
+  const mat = new THREE.ShaderMaterial({ vertexShader: FLAT_VS, fragmentShader: FLAT_FS, fog: true, uniforms: { uMap: { value: pic }, uRows: { value: rows }, uLight: { value: new THREE.Color(1, 1, 1) }, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) } });
   const geo = new THREE.PlaneGeometry(2, 2), aInfo = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); geo.setAttribute('aInfo', aInfo);
   const mesh = new THREE.InstancedMesh(geo, mat, cap); mesh.count = 0; mesh.frustumCulled = false;
   const m4 = new THREE.Matrix4(); let n = 0;
   return {
-    mesh, info, texture: rt.texture,
+    mesh, info, texture: pic,
     begin() { n = 0; },
     add(name, x, y, z, len, rotY, lit = 1) {
       const f = info.get(name); if (!f || n >= cap) return; const R = f.R * len;

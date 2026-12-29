@@ -687,6 +687,8 @@ void main() {
 // grown again with fewer pieces (whose limbs go other ways), and `far: 'old'` the small stand-in card of before (8 x 8
 // views of 96 pixels, lit its own way); their steps default to [4.5, 11, 30].
 const GROW_KEYS = ['growth', 'bloom', 'triangles', 'detail'];
+// (a mesh of COUNT copies, none of them put anywhere yet: just as three.js makes it, which writes each copy's sixteen numbers through a matrix: a quarter of a second for an island's)
+export function copies(g, mat, count) { const m = new THREE.InstancedMesh(g, mat, 0), a = new Float32Array(count * 16); for (let i = 0; i < a.length; i += 16) a[i] = a[i + 5] = a[i + 10] = a[i + 15] = 1; m.instanceMatrix = new THREE.InstancedBufferAttribute(a, 16); m.count = count; return m; }
 class Stand {
   constructor(flora, id, count, opts = {}) {
     const seed = opts.seed ?? 1, vary = opts.vary ?? 0, grow = {}, quality = opts.quality || 'normal';
@@ -698,7 +700,7 @@ class Stand {
     this._rise = [0, 0, 0, 1]; this.rise = opts.rise || null;          // (DINO VIEW 1: the copies' rise, RISE_GLSL; worked out each update)
     const tinted = (mesh, k) => { mesh.onBeforeRender = (r, sc, cam, g, mat) => { flora.uniforms.uTint.value.copy(this.tint ? STEP_TINT[k] : WHITE); flora.uniforms.uRise.value.fromArray(this._rise); mat.uniformsNeedUpdate = true; }; mesh.onAfterRender = (r, sc, cam, g, mat) => { flora.uniforms.uTint.value.copy(WHITE); flora.uniforms.uRise.value.set(0, 0, 0, 1); mat.uniformsNeedUpdate = true; }; };
     this._tinted = tinted;
-    const mk = (g, mat, k) => { g.setAttribute('aVary', new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4)); const m = new THREE.InstancedMesh(g, mat, count); m.frustumCulled = false; m.count = 0; tinted(m, k); m.userData.rise = this._rise; return m; };          // (userData.rise: the rise's numbers as drawn, for rigs that count what is drawn)
+    const mk = (g, mat, k) => { g.setAttribute('aVary', new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4)); const m = copies(g, mat, count); m.frustumCulled = false; m.count = 0; tinted(m, k); m.userData.rise = this._rise; return m; };          // (userData.rise: the rise's numbers as drawn, for rigs that count what is drawn)
     const r = flora.recipeOf(id); this.recipe = r;
     this.far = this.old ? null : farOf(opts.far, quality);
     this.imposter = this.old ? flora._imposter(gN) : flora._picture(gN, this.far, r, pictureKey(flora, r, { ...grow, quality, seed, vary }));
@@ -779,7 +781,7 @@ class Stand {
   // pixels tall at most, its sway a straight lean, and a whole land's copies cost a few times fewer corners a frame)
   //   const far = stand.pictureField(n); far.place(i, x, y, z, turn, size, tint); far.placed(); far.hold(i, on); far.held()
   pictureField(count, { bands = 1 } = {}) {
-    const g = new THREE.PlaneGeometry(2, 2, 1, bands), vary = new Float32Array(count * 4), m = new THREE.InstancedMesh(g, this.imposter.material, count), V = new Float32Array(3);
+    const g = new THREE.PlaneGeometry(2, 2, 1, bands), vary = new Float32Array(count * 4), m = copies(g, this.imposter.material, count), V = new Float32Array(3);
     g.setAttribute('aVary', new THREE.InstancedBufferAttribute(vary, 4)); m.frustumCulled = false; m.count = count; this._tinted(m, 2); m.userData.rise = this._rise;
     m.userData.vary = vary;          // (each copy's look and, last, 1 where it is held)
     m.place = (i, x, y, z, turn = 0, size = 1, tint = Math.random(), look) => {

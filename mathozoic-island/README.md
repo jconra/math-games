@@ -113,7 +113,12 @@ picture for more than a second: the flora library's bark (about 2.7 s in), the p
   and, in a saved game, the files of the two of you are asked for at the start too
 - **A saved game makes the lab only as it is left after the experiment** (`main.js` `OVER`, `lab.js` `over`); the whole one, which only the way home shows again, is made some seconds after
   you are out (`lab.whole`), or first of all where the way is open already
-- Nothing is kept on the machine but what the browser keeps of the files by itself
+- **What is long to make and comes out the same every time is kept in the browser's own store** (`src/keeping.js`, `shared/kept.js`, IndexedDB `mathozoic.kept`), written some ten seconds after you are outside, and
+  found again by the next "Welcome back": what the lab's shiny things mirror, the far animals' pictures, the crew's hair fitted to their heads and arms to their seats, and the texts of the graphics card's programs, which
+  `src/start.js` has made while the card has nothing else to do yet (`shared/links.js`). Each hangs on the files it is made by (their `?v=`; for `pi-nebula/`, which has none, the files' sizes or their very text): changed,
+  it is made anew. Without a store, or with nothing in it, everything is made as in a first game. `?kept=0`: nothing found, nothing kept. A new thing of this kind: `keeping.js`, one more name
+- **What is not in sight from where you come out is handed to the graphics card some seconds later** (`island.js` `unseen`), three things at a time, each long before it can be seen: `firstLook` goes by the eye it is given
+- **"Welcome back" loads no more of the conference room than is seen from your seat**; a new game, whose view goes round the table, has the rest of it too
 - `?glsl=1` has the graphics card's own messages looked at (`0`: not): players' games do not ask, headless browsers do. `__game.isle.aside` says which sums came to nothing (`missed`) and when each was there (`log`)
 
 ## Who you are

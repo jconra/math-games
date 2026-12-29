@@ -1,0 +1,23 @@
+// WHAT A GAME KEEPS OF ITS LOADING comes out as if it had been made: the crew's fits, the ground's corners in one buffer, a stand's copies. With the real three.js.
+//   nice -n 10 node --test mathozoic-island/tests/kept.test.mjs
+import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync } from 'node:fs'; import { there, ask, world } from './weaponsworld.mjs'; import { RULES } from '../src/rules.js';
+const skip = there ? false : 'three.js not found (set THREE_DIR): NOT checked';
+const numbers = (c, F) => { const out = []; c.root.traverse((o) => { if (o.geometry) for (const k in o.geometry.attributes) out.push([o.name + '.' + k, o.geometry.attributes[k].array]); }); for (const q of F.clips) for (const t of q.tracks) out.push([q.name + ' ' + JSON.stringify(q.userData || {}) + t.name, t.times], [q.name + t.name, t.values]); for (const s of c.fitSkirt) if (s?.length) out.push(['skirt', s]); out.push([JSON.stringify([c.fitStats, c.paintScalp]), []]); return out; };
+
+test('crew: hair and arms from what was kept are the ones made without it, to the last bit; another fit, or another head, is made anew', { skip }, async () => {
+  await world({ inv: [] }); const K = await ask('pi-nebula/kit/crew.js'), R = await ask('mathozoic-island/src/cast.js'), kept = new Map(), log = []; const memo = { get: async (k) => { log.push([kept.has(k), k.slice(0, 4)]); return kept.has(k) ? structuredClone(kept.get(k)) : null; }, put(k, v) { kept.set(k, structuredClone(v)); } };
+  const make = async (m, r) => { const lib = await K.loadCrew(); assert.equal(lib.memo, null, 'a page that keeps nothing is asked to'); lib.memo = m; const c = await K.makeCrew(lib, r); return numbers(c, await lib.clipsFor(r.suit, r.hand !== undefined ? r.hand : lib.handFor(r.suit))); }, r = R.recipeOf('sam', {});
+  const plain = await make(null, r), first = await make(memo, r); assert.ok(log.length >= 2 && log.every(([had]) => !had)); log.length = 0; const again = await make(memo, r); assert.ok(log.length >= 2 && log.every(([had]) => had), 'made again although it was there');
+  for (const q of [first, again]) { assert.equal(q.length, plain.length); q.forEach(([k, a], i) => { assert.equal(k, plain[i][0]); assert.equal(a.length, plain[i][1].length, k); for (let j = 0; j < a.length; j++) if (!Object.is(a[j], plain[i][1][j])) assert.fail(`${k} ${j}: ${a[j]} and ${plain[i][1][j]}`); }); }
+  log.length = 0; await make(memo, { ...r, fit: { offset: [0, 0.01, 0], scale: [1, 1, 1] } }); await make(memo, { ...r, head: r.head === 't2' ? 't3' : 't2' }); assert.ok(log.some(([had, k]) => k === 'hair' && !had), 'another head has the hair of the one before');
+});
+test('ground: a corner in one buffer with all it carries reads the same as each by itself, and what there is none of is nought', { skip }, async () => {
+  await world({ inv: [] }); const THREE = await import('three'), T = await ask('labs/dino/terrain.js'), n = 7, of = (k, s) => Float32Array.from({ length: n * k }, (_, i) => Math.sin(i * 1.7 + s)), P = of(3, 1), C = of(4, 2), g = T.together(new THREE.BufferGeometry(), n, [['position', P, 3], ['aNone', null, 2], ['aC', C, 4]]);
+  assert.equal(new Set(Object.values(g.attributes).map((a) => a.data)).size, 1); const get = ['getX', 'getY', 'getZ', 'getW']; for (const [k, A, s] of [['position', P, 3], ['aC', C, 4], ['aNone', new Float32Array(n * 2), 2]]) { const a = g.attributes[k]; assert.equal(a.count, n); assert.equal(a.itemSize, s); for (let i = 0; i < n; i++) for (let q = 0; q < s; q++) assert.equal(a[get[q]](i), A[i * s + q], k + i); }
+});
+test('plants: a stand\'s copies begin as three.js begins them', { skip }, async () => {
+  await world({ inv: [] }); const THREE = await import('three'), F = await ask('labs/flora/lib/flora.js'), g = new THREE.BufferGeometry(), m = new THREE.MeshBasicMaterial(), a = F.copies(g, m, 5), b = new THREE.InstancedMesh(g, m, 5); assert.equal(a.count, b.count); assert.deepEqual([...a.instanceMatrix.array], [...b.instanceMatrix.array]); assert.equal(a.instanceMatrix.itemSize, 16);
+});
+test('lab: which rooms the ball left whole is asked of the plan, by nothing else of that name', async () => {
+  const src = readFileSync(new URL('../../labs/wormhole/lab.js', import.meta.url), 'utf8'), { PLAN, whole } = await import('../../labs/wormhole/plan.js?v=5'); assert.match(src, /import \{[^}]*\bwhole\b[^}]*\} from '\.\/plan\.js/); assert.doesNotMatch(src, /\b(const|let|function|var)\s+whole\b/, 'the plan\'s own is hidden: every room counts as whole'); assert.deepEqual(PLAN.rooms.filter((r) => whole(PLAN.sphere, r, 0.1)).map((r) => r.id), ['machine', 'control', 'closet']);
+});

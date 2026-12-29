@@ -48,7 +48,7 @@ export function dayLevel(y) { const e = Math.asin(Math.max(-1, Math.min(1, y))) 
 // answers something meanwhile (lab.warmSoon does the same for the first drawing). Left out: all at once, as ever
 // over: the experiment is long past (a saved game): only what is left of the building is made ready to be walked in and drawn; lab.whole() makes the rest, whenever there is time for it
 // state: what is on show, the page's own to change (then show()): { after, ball, roof, lights, lift }. baking: the lab's own page only (README.md, the saved light)
-export async function makeLab({ renderer, scene, tier = null, sun = null, at = null, ground = null, around = () => {}, state = {}, baking = [], bakeOpts = null, walk = !!sun, turn = null, over = false }) {
+export async function makeLab({ renderer, scene, tier = null, sun = null, at = null, ground = null, around = () => {}, state = {}, baking = [], bakeOpts = null, walk = !!sun, turn = null, over = false, mirrors = null }) {
   const hosted = !!sun, S = Object.assign(state, { after: false, roof: true, lights: false, lift: false, ball: { ...PLAN.sphere }, ...state }); if (tier) setTier(tier);
   const root = new THREE.Group(); root.name = 'lab'; scene.add(root);
   const world = makeWorld({ hosted }); root.add(world.group); const SUNLIGHT = world.sun.intensity;
@@ -90,24 +90,31 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
   // ── light from all round: a picture taken in the machine room, one in the hallway, and the open sky for the outside ──
   // (taken in a scene of its own, so that nothing of the page's world is in them)
   const pmrem = new THREE.PMREMGenerator(renderer), eye0 = { position: new THREE.Vector3() }; let mirror = 128, ready = false, dark = null;          // (dark: such a picture with nothing in it: drawn with it a wall looks just as it does without any, but by the program it has afterwards, so there need not be two of each)
-  if (turn) { const one = new THREE.WebGLRenderTarget(1, 1); renderer.setRenderTarget(one); pmrem.compileCubemapShader(); renderer.setRenderTarget(null); one.dispose(); }          // (asked for now, needed when the building stands)
+  // (mirrors: the three pictures as they were made here before (shared/kept.js), for a page that has them: { had: a promise of them, sign(finely): what they hang on, keep(sign, them) }. The very same numbers, without the drawing)
+  const given = mirrors ? await mirrors.had : null, fits = (m) => (given && given.sign === mirrors.sign(m) ? given.value : null);
+  if (turn && !given) { const one = new THREE.WebGLRenderTarget(1, 1); renderer.setRenderTarget(one); pmrem.compileCubemapShader(); renderer.setRenderTarget(null); one.dispose(); }          // (asked for now, needed when the building stands)
   function probes() {
     const gain = STAND.uGain.value; STAND.uGain.value = 1; const shadowsWere = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
     world.sky.mesh.visible = world.ground.visible = true; world.sun.intensity = SUNLIGHT;
     const matsOf = (k) => [...Object.values(SETS[k]), ...Object.values(CUTS[k]), ...(k === 'rooms' ? Object.values(CUTS.leaf) : []), cutter.capSet(k).mat, ...(k === 'out' ? pools.map((q) => q.m.material) : []), ...(k === 'rooms' ? cutter.faces.map((q) => q.mesh.material) : [])];
     const give = (k, t, gain) => { for (const m of matsOf(k)) if ('envMapIntensity' in m) { m.envMap = t; m.envMapIntensity = (m.transparent && !m.map ? 0.35 : gain) * (m === cutter.capSet(k).mat || cutter.faces.some((q) => q.mesh.material === m) ? 0.5 : 1); m.userData.gain = m.envMapIntensity; m.needsUpdate = true; } };
+    const had = ready ? null : fits(mirror); if (had) {
+      for (const [k, gain] of [['out', 0.85], ['machine', 1.25], ['rooms', 1.25]]) { const q = had[k], t = new THREE.DataTexture(q.a, q.w, q.h, THREE.RGBAFormat, THREE.HalfFloatType, THREE.CubeUVReflectionMapping, THREE.ClampToEdgeWrapping, THREE.ClampToEdgeWrapping, THREE.LinearFilter, THREE.LinearFilter); t.needsUpdate = true; give(k, t, gain); if (k === 'out') world.ground.material.envMap = world.soil.material.envMap = t; }
+      world.sky.update(eye0, 0); world.ground.material.envMapIntensity = world.soil.material.envMapIntensity = 0.5; footing.group.visible = false; scene.add(root); STAND.uGain.value = gain; renderer.shadowMap.autoUpdate = shadowsWere; return;
+    }
     // (the sky, for the outside; the ground's bounce from its own colour)
     const sc = new THREE.Scene(), dome = world.sky.mesh; world.sky.update(eye0, 0); const was = dome.position.clone(); dome.position.set(0, 0, 0); sc.quaternion.copy(root.quaternion); sc.add(dome);
     const floor = new THREE.Mesh(new THREE.CircleGeometry(700, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x59604a })); floor.position.y = -2; sc.add(floor);
-    const out = pmrem.fromScene(sc, 0, 0.1, 1200).texture; world.group.add(dome); dome.position.copy(was); give('out', out, 0.85);
+    const made = {}; made.out = pmrem.fromScene(sc, 0, 0.1, 1200); const out = made.out.texture; world.group.add(dome); dome.position.copy(was); give('out', out, 0.85);
     world.ground.material.envMap = world.soil.material.envMap = out; world.ground.material.envMapIntensity = world.soil.material.envMapIntensity = 0.5;
     const own = new THREE.Scene(); own.add(root); show(null, true); drawAll(); const day = [world.sky.mesh, world.sun]; for (const o of day) o.visible = false; footing.group.visible = false;
     for (const [k, p] of [['machine', [3.4, 2.2, 4.6]], ['rooms', [12, 1.7, 12]]]) {
       const rt = new THREE.WebGLCubeRenderTarget(mirror, { type: THREE.HalfFloatType }), cc = new THREE.CubeCamera(0.05, 60, rt); cc.position.copy(planToWorld(p)); own.add(cc); give(k, dark, 1);
-      for (let i = 0; i < 2; i++) { cc.update(renderer, own); give(k, pmrem.fromCubemap(rt.texture).texture, 1.25); }
+      for (let i = 0; i < 2; i++) { cc.update(renderer, own); made[k] = pmrem.fromCubemap(rt.texture); give(k, made[k].texture, 1.25); }
       own.remove(cc); rt.dispose();
     }
     for (const o of day) o.visible = true; scene.add(root); STAND.uGain.value = gain; renderer.shadowMap.autoUpdate = shadowsWere;
+    if (mirrors && !ready) { const sign = mirrors.sign(mirror); lab.keep = () => mirrors.keep(sign, made); }
   }
 
   // ── the power, and the day ──
@@ -304,17 +311,19 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
   on('labRoof', (v) => { onRoof = !!v; if (ready) show(); });
   on('labShade', (v) => { casts = v; for (const g of shades) for (const m of g.children) m.castShadow = casts > (m.userData.fine ? 1 : 0); });
   stand(at || {});
-  if (walk) { [shapes.after, shapes.before] = await Promise.all([walkShapes({ built, cutter, ball: S.ball }), over ? null : walkShapes({ built, cutter })]); if (hosted) shades.push(shadeOf(over ? { shade: [], fine: [] } : shapes.before), shadeOf(shapes.after)); }
   // (the whole building's own, where it was left out: made afterwards, a little at a time, for whoever goes home by the machine: main.js asks)
-  let madeWhole = null; const whole = () => (madeWhole ||= shapes.before || !walk ? Promise.resolve() : walkShapes({ built, cutter }).then((s) => { shapes.before = s; if (hosted) { root.remove(shades[0]); shades[0] = shadeOf(s); shades[0].visible = !S.after; } if (joined && !S.after) join(); }));
+  let madeWhole = null; const theWhole = () => (madeWhole ||= shapes.before || !walk ? Promise.resolve() : walkShapes({ built, cutter }).then((s) => { shapes.before = s; if (hosted) { root.remove(shades[0]); shades[0] = shadeOf(s); shades[0].visible = !S.after; } if (joined && !S.after) join(); }));
+  // (where one can walk: worked out by a worker, meanwhile the lab's pictures and programs are begun. Handed back before it is there only to a page that asked for the lab as it stands after the experiment: `over`, lab.walked)
+  const walked = !walk ? Promise.resolve() : Promise.all([walkShapes({ built, cutter, ball: S.ball }), over ? null : walkShapes({ built, cutter })]).then(([after, before]) => { shapes.after = after; if (before) shapes.before = before; if (hosted) { shades.push(shadeOf(over ? { shade: [], fine: [] } : before), shadeOf(after)); shades[0].visible = !S.after; shades[1].visible = S.after; } });
+  walked.catch(() => {}); if (!over) await walked;
   // (the programs those pictures are drawn with: asked for first, all at once, only those of what is seen in them, and waited for with a turn between, where
   // the first use of each would hold everything up till it is there)
-  if (turn) {
+  if (turn && !fits(mirror)) {
     const own = new THREE.Scene(), eye = new THREE.PerspectiveCamera(), day = [world.sky.mesh, world.sun], rt = new THREE.WebGLCubeRenderTarget(mirror, { type: THREE.HalfFloatType }); const clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(); renderer.setClearColor(0x000000, 0); for (let i = 0; i < 6; i++) { renderer.setRenderTarget(rt, i); renderer.clear(); } renderer.setRenderTarget(null); renderer.setClearColor(clear, alpha); await known(renderer, turn); dark = pmrem.fromCubemap(rt.texture).texture; const mats = [...Object.values(SETS), ...Object.values(CUTS)].flatMap((M) => Object.values(M)).filter((m) => m && 'envMapIntensity' in m);
     for (const m of new Set(mats)) { m.envMap = dark; m.needsUpdate = true; } own.add(root); show(null, true); drawAll(); for (const o of day) o.visible = false;
     const list = []; own.traverseVisible((o) => { if (o.material) list.push(o); }); const done = programs(renderer, list, eye, own, rt);
     for (const o of day) o.visible = true; scene.add(root); await done; await known(renderer, turn); rt.dispose();
   }
-  probes(); if (dark) { for (const set of [...Object.values(SETS), ...Object.values(CUTS)]) for (const m of Object.values(set)) if (m && m.envMap === dark) { m.envMap = null; m.needsUpdate = true; } dark.dispose(); dark = null; } show(); ready = true; lab.whole = whole;
+  probes(); if (dark) { for (const set of [...Object.values(SETS), ...Object.values(CUTS)]) for (const m of Object.values(set)) if (m && m.envMap === dark) { m.envMap = null; m.needsUpdate = true; } dark.dispose(); dark = null; } show(); ready = true; lab.whole = theWhole; lab.walked = walked;
   return lab;
 }
