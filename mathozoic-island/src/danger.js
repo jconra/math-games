@@ -68,7 +68,7 @@ export async function make(G) {
       // (never the first night before there is a fence: then they only call and watch)
       if (n.kind === 'parent') { const two = isle.nests.two(n.of.nest) || [], a = two.find((q) => !q.asleep) || two[0]; if (!a) return; M.call({ kind: n.of.kind, n: 1, bold: true, id: a.id }); } else if (n.kind === 'raptors') M.call({ kind: 'raptor', n: Math.min(n.n, PACK.value), bold: fenced() || n.day > 1 }); else { const other = big.id && dice(n.day) < C.nights.storm.other; M.call({ kind: 'tyrant', n: 1, bold: true, id: big.id && !other ? big.id : 0, not: other ? big.id : 0 }); }
       called = { day: n.day, kind: n.kind, at: n.h }; G.saved(); tell({ what: 'comes', ...n });
-    } else if (called && (!n.soon || called.day !== n.day)) { M.dismiss(); tell({ what: 'goes', ...called }); called = null; G.saved(); }
+    } else if (called && (!n.soon || called.day !== n.day || (n.kind === 'parent' && called.kind !== 'parent') /* (an egg taken when that night's own had set out already: they go, and its parent comes) */)) { M.dismiss(); tell({ what: 'goes', ...called }); called = null; G.saved(); }
   }
   const dice = (d) => { const s = Math.sin(seed % 977 + d * 12.9898) * 43758.5453; return s - Math.floor(s); };
 
