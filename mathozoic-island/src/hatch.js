@@ -12,7 +12,7 @@ import { CURL, curlOn, inEgg, bellyOf } from '../../labs/dino/curl.js?v=1';
 import { makeShell } from './shell.js?v=2';
 import { CUE, WAITS, stageOf, rock, turned, falls, looks } from './hatchcue.js?v=1';
 import { ghost } from './light.js?v=4';
-import { pickSide, closeBy, places, along, VIEW } from './hatchview.js?v=3';
+import { pickSide, closeBy, places, along, nearer, VIEW } from './hatchview.js?v=3';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k, part = (t, a, b) => clamp((t - a) / (b - a)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // (its parts uncurl one after another as it is lifted: when each begins and is done, shares of the way from your hands' first touch till it lies at your chest)
@@ -21,7 +21,7 @@ export function makeHatch(G, { I, L, babies, done }) {
   const { scene, isle, me, sounds, camera, partner, view } = G, V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), play = (n, at, o = {}) => sounds.play(n, { at: at?.clone ? at.clone() : at, ...o }); let J = null, cam = 0, token = 0; const old = [], calls = new Map(), O = {}, eye = new THREE.Vector3();
   // the egg as it lay, now in pieces: the very same place and turn. (its first piece goes on the side toward the eye, and high: from there it is looked into)
   function shell(b) {
-    const e = I.eggOf(b), E = EGGS[e.kind], q = isle.nests.egg(e.kind), at = I.bowl(b, new THREE.Vector3()), you = wrap(I.front(b).heading + Math.PI), ahead = I.ahead(b), shapes = G.ways.near(b.x, b.z), P = pickSide({ yaw: you, front: I.front(b), shapes, own: { x: b.x, z: b.z, r: 0.8 }, ahead }), tall = camera.aspect < 1 ? 1.35 : 1, { yaw, eyes } = closeBy({ at: at.toArray(), ahead, you, side: P.side, shapes, tall });
+    const e = I.eggOf(b), E = EGGS[e.kind], q = isle.nests.egg(e.kind), at = I.bowl(b, new THREE.Vector3()), you = wrap(I.front(b).heading + Math.PI), ahead = I.ahead(b), shapes = G.ways.near(b.x, b.z), P = pickSide({ yaw: you, front: I.front(b), shapes, own: { x: b.x, z: b.z, r: 0.8 }, ahead }), tall = camera.aspect < 1 ? 1.35 : 1, { yaw, eyes } = closeBy({ at: at.toArray(), ahead, you, side: P.side, shapes, tall, size: nearer(E) });
     // (its baby's face toward the eye; the egg lies along the baby's ball: it has that far to turn, a quarter at most, as it rocks)
     const c = CURL[modelFor(e.kind, 0, e.form || 0)], sees = eyes[0] + wrap(eyes[1] - eyes[0]) * 0.6, h = wrap(sees - c.seen * Math.PI / 180), roll0 = e.roll || 0, far = wrap(2 * (h + c.along * Math.PI / 180 - b.turn * Math.PI / 2 - roll0)) / 2, roll1 = roll0 + far;
     const q1 = I.lies(b, roll1, [0, 0], O).q.clone().invert(), up = Y.clone().applyQuaternion(q1), front = V.set(Math.sin(sees), 0.9, Math.cos(sees)).applyQuaternion(q1), S = makeShell(q.geometry, q.material, { long: E.long, wide: E.wide, up: up.toArray(), front: front.toArray() }); scene.add(S.group); I.showEgg(b, false);
@@ -34,14 +34,14 @@ export function makeHatch(G, { I, L, babies, done }) {
   function begin(b) { if (J) return; calls.delete(b); const s = shell(b), e = s.e; J = { b, ...s, t: 0, sat: 0, id: 0, wait: false, go: false, hits: new Set(), kind: e.kind, form: e.form, sex: e.sex ?? 1, token: e.token || `${e.kind}-${Date.now().toString(36)}-${++token}` }; e.token = J.token; }
   // (it comes out: the island makes it, and from then on it is where this says)
   function born() { const p = I.front(J.b); isle.nests.hatch({ token: J.token, kind: J.kind, form: J.form, sex: J.sex, x: mix(J.b.x, p.x, 0.8), z: mix(J.b.z, p.z, 0.8), heading: J.h, who: 0 }); }
-  function hatched(id) { J.id = id; J.k = babies.first(J.kind); J.q = babies.hold(id, { x: J.at.x, y: J.at.y - 0.05, z: J.at.z, h: J.h, v: 0, off: true, mood: 'idle', play: { clip: 'Idle', t: 0, k: 1 }, curl: { k: 1, up: 0, to: eye, breath: 0 }, laid: null }, J.k); const q = J.q; q.laid = (B) => { if (q.curl || B.curls) curlOn(B, q.curl); }; babies.wet(id, 1); }
+  function hatched(id) { J.id = id; J.k = babies.first(J.kind); J.q = babies.hold(id, { x: J.at.x, y: J.at.y - 3, z: J.at.z /* (under the ground, till it has been seen curled up once: its body is made on the way) */, h: J.h, v: 0, off: true, mood: 'idle', play: { clip: 'Idle', t: 0, k: 1 }, curl: { k: 1, up: 0, to: eye, breath: 0 }, laid: null }, J.k); const q = J.q; const j = J; q.laid = (B) => { if (q.curl || B.curls) curlOn(B, q.curl); j.laid = true; }; babies.wet(id, 1); }
   const once = (at, k, f) => { if (J.t >= at && !J.hits.has(k)) { J.hits.add(k); f(); } }, bodyOf = () => isle.bodies.get(J.id)?.body, len = (clip) => bodyOf()?.M.clips[clip]?.duration || 2;
 
   function step(dt) {
     for (let i = old.length; i--;) { const o = old[i]; o.S.step(dt); if ((o.t += dt) > 40) { o.S.fade((o.t - 40) / 2); if (o.t > 42) { o.S.dispose(); I.showEgg(o.b, true); old.splice(i, 1); } } else if (I.eggOf(o.b)) o.t = Math.max(o.t, 40); }
     film(dt); if (!J) return; const { S, at, b } = J;
     // (you went away before it was out: it rests till you are back)
-    if (J.wait && J.t < CUE.burst && J.t > 0.2) { S.step(dt); return; } { const to = J.t + dt; J.t = !J.id && to > CUE.hole - 0.1 ? Math.max(J.t, CUE.hole - 0.1) : !J.go && to >= CUE.waits ? CUE.waits : to; } const t = J.t; if (t >= CUE.waits && !J.go) { J.sat += dt; if (J.sat > WAITS.most) J.go = true; }
+    if (J.wait && J.t < CUE.burst && J.t > 0.2) { S.step(dt); return; } { const to = J.t + dt; J.t = !J.laid && to > CUE.hole - 0.1 ? Math.max(J.t, CUE.hole - 0.1) : !J.go && to >= CUE.waits ? CUE.waits : to; } const t = J.t; if (t >= CUE.waits && !J.go) { J.sat += dt; if (J.sat > WAITS.most) J.go = true; }
     // it rocks, as something inside pushes; and turns
     I.lies(b, mix(J.roll0, J.roll1, turned(t)), rock(t), O); S.group.position.copy(O.at); S.group.quaternion.copy(O.q); at.copy(O.at);
     for (const [i, c] of CUE.cheeps.entries()) once(c, 'cheep' + i, () => play('baby', at, { k: c < CUE.hole ? 0.4 : 1 }));
@@ -55,7 +55,7 @@ export function makeHatch(G, { I, L, babies, done }) {
   }
   // where it is and how it lies, moment by moment
   function body(dt, t) {
-    const { q, at } = J, B = bodyOf(), s = B ? B.s : 0.2, model = B?.M.name, c = q.curl, inside = J.off ||= {}, breath = Math.sin(t * 2.3 + J.sat * 2.3) * smooth(part(t, CUE.hole - 1, CUE.hole)); if (!B || !CURL[model]) return; const held = bellyOf(B.M); J.s = s; J.long = s * B.M.len;
+    const { q, at } = J, B = bodyOf(), s = B ? B.s : 0.2, model = B?.M.name, c = q.curl, inside = J.off ||= {}, breath = Math.sin(t * 2.3 + J.sat * 2.3) * smooth(part(t, CUE.hole - 1, CUE.hole)); if (!B || !CURL[model] || !J.laid) return; const held = bellyOf(B.M); J.s = s; J.long = s * B.M.len;
     if (t < CUE.up) {
       // (in its shell, all of it, the middle of its ball in the middle of the egg; at each push its head stirs, and then it comes up)
       inEgg(model, s, q.h, inside); q.x = at.x - inside.x; q.y = at.y - inside.y; q.z = at.z - inside.z; let stir = 0; for (const [w, k] of CUE.rocks.slice(CUE.turns)) stir = Math.max(stir, 0.55 * k * Math.sin(part(t, w, w + 1) * Math.PI)); c.k = 1; c.up = Math.max(stir, smooth(part(t, CUE.head, CUE.head + 1.3)) * (J.go ? 1 : looks(J.sat))); c.breath = breath; J.from = { x: at.x, y: at.y, z: at.z }; J.up0 = c.up; return;
@@ -79,8 +79,8 @@ export function makeHatch(G, { I, L, babies, done }) {
   const to = new THREE.Vector3(), from = new THREE.Quaternion(), M = new THREE.Matrix4();
   function film(dt) {
     const on = J && !J.wait && J.t < CUE.end - 1.2; cam = clamp(cam + (on ? dt : -dt) / 1.4); if (cam <= 0 || !(J || eye.lengthSq())) return; if (J) {
-      const f = I.front(J.b), A = places(J.P, { at: [J.at.x, J.at.y, J.at.z], ground: isle.heightAt(f.x, f.z), tall: J.tall, eyes: J.eyes }), w = along(J.t, CUE); eye.set(...A[0].eye); to.set(...A[0].to); w.forEach((k, i) => { eye.lerp(V.set(...A[i + 1].eye), k); to.lerp(V.set(...A[i + 1].to), k); });
-      if (J.q && J.g) to.lerp(V.set(J.q.x, J.g.y + (J.long || 0.4) * 0.3, J.q.z), w[2]);
+      const f = I.front(J.b), A = places(J.P, { at: [J.at.x, J.at.y, J.at.z], ground: isle.heightAt(f.x, f.z), tall: J.tall, eyes: J.eyes, size: nearer(J.E) }), w = along(J.t, CUE); eye.set(...A[0].eye); to.set(...A[0].to); w.forEach((k, i) => { eye.lerp(V.set(...A[i + 1].eye), k); to.lerp(V.set(...A[i + 1].to), k); });
+      if (J.q && J.g) to.lerp(V.set(J.q.x, J.g.y + (J.long || 0.4) * 0.26, J.q.z), w[2]);
     }
     const k = smooth(cam); camera.updateMatrixWorld(); V.copy(camera.position).lerp(eye, k); from.copy(camera.quaternion); M.lookAt(V, to, Y); Q.setFromRotationMatrix(M); camera.position.copy(V); camera.quaternion.copy(from).slerp(Q, k); camera.updateMatrixWorld();
     // (through your own eyes there is nothing of you to be seen but your arms: from out here you are whole again)

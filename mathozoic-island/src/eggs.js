@@ -16,7 +16,7 @@ import { makeBabies } from './babies.js?v=8';
 import { makeLogPage } from './logpage.js?v=12';
 import { makeRecord } from './hatchery.js?v=2';
 import { askEgg } from './eggsum.js?v=3';
-import { leads, watched, begins, takes, tells, roundIt, carriedOff } from './eggturn.js?v=2';
+import { leads, watched, begins, takes, tells, roundIt, behindYou, carriedOff } from './eggturn.js?v=2';
 import './eggpics.js?v=3';
 import { EGG, BABY, INCUBATOR, DAMP } from './rules_eggs.js?v=3';
 
@@ -123,7 +123,7 @@ export async function make(G) {
   function mate() {
     const w = watched({ on: H.on, waits: H.on && H.job.wait, job: J }), j = w === 'job' ? J : w ? { b: H.b } : null, c = j ? (j.b ? I.bowl(j.b, V) : V.set(j.n.x, j.n.y + 0.2, j.n.z)) : B.job ? V.set(B.get(B.job.id).q.x, me.pos.y + 0.3, B.get(B.job.id).q.z) : null; if (!c) { spot = null; return null; } const at = c.clone(), s = j?.spot || (j?.b && I.front(j.b)) || me.pos, h = s.heading ?? me.heading;
     if (!spot) { let best = 1e9; const way = H.side; for (const [a0, r] of [[1.25, 1.15], [1.0, 1.4], [1.6, 1.3], [-1.25, 1.2], [-1.6, 1.4], [2.2, 1.5], [-2.2, 1.5], [1.9, 1.2]]) { if (way && a0 < 0) continue; const a = way ? -a0 * way : a0; const x = s.x + Math.sin(h - a) * r, z = s.z + Math.cos(h - a) * r; if ((j?.n && Math.hypot(x - j.n.x, z - j.n.z) < j.n.r + 0.4) /* (not on the nest) */ || isle.waterDepthAt(x, z) > 0.4 || ways.near(x, z).some((q) => Math.hypot(q.x - x, q.z - z) < q.r + 0.45)) continue; const d = Math.hypot(x - partner.pos.x, z - partner.pos.z) + (!way && a < 0 ? 3 : 0); if (d < best) { best = d; spot = [x, z]; } } spot ||= [partner.pos.x, partner.pos.z]; }
-    const face = Math.atan2(at.x - partner.pos.x, at.z - partner.pos.z), d = Math.hypot(spot[0] - partner.pos.x, spot[1] - partner.pos.z); return d > 0.25 ? { to: spot, v: Math.min(2, 0.4 + d * 1.2), face, look: d > 1 ? null : at } : { to: null, v: 0, face, look: at };
+    const face = Math.atan2(at.x - partner.pos.x, at.z - partner.pos.z), d = Math.hypot(spot[0] - partner.pos.x, spot[1] - partner.pos.z), way = j?.b ? behindYou({ x: me.pos.x, z: me.pos.z, heading: s.heading ?? me.heading }, [partner.pos.x, partner.pos.z], spot) : spot; return d > 0.25 ? { to: way, v: Math.min(2, 0.4 + d * 1.2), face, look: d > 1 ? null : at } : { to: null, v: 0, face, look: at };
   }
 
   // ── each frame ──

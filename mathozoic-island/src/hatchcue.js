@@ -4,18 +4,18 @@
 export const CUE = {
   // pushes from inside: when each is, and how hard. The egg turns a little with each of the first five, till its baby's face is toward the eye; the small ones after that each send some of the shell off
   rocks: [[0.4, 0.6], [1.9, 0.85], [3.4, 1], [4.7, 0.9], [5.8, 1.1], [7.9, 0.42], [9.3, 0.46], [10.8, 0.46], [12.0, 0.36]], turns: 5,
-  cheeps: [1.1, 4.1, 8.1, 11.0, 15.0, 19.6, 24.2],
+  cheeps: [1.1, 4.1, 8.1, 11.0, 15.0, 20.3, 24.9],
   // the crack runs on: from when, to how much of the shell
   cracks: [[2.1, 0.3], [3.6, 0.62], [4.9, 1]],
   born: 3.0, push: 5.9, hole: 7.0, burst: 8.2, open: 12.8,
-  // its head comes up; it looks at you till it is picked up (the clock stands); your arms reach for it; it is up; it is at your chest; down again; on the ground
-  head: 14.8, waits: 17.2, lift: 17.2, up: 18.3, arms: 20.2, down: 22.0, ground: 23.7,
+  // its head comes up; it looks at you till it is picked up (the clock stands); the eye goes to the side, and your arms reach for it; it is up; it is at your chest; down again; on the ground
+  head: 14.8, waits: 17.2, lift: 17.9, up: 19.0, arms: 20.9, down: 22.7, ground: 24.4,
   // its legs, after that: [when, how far down it is: 1 lying, 0 standing]
-  legs: [[23.7, 0], [24.1, 0.2], [24.6, 0.04], [25.2, 0.3], [25.9, 0]], shake: 26.1, end: 28.0,
+  legs: [[24.4, 0], [24.8, 0.2], [25.3, 0.04], [25.9, 0.3], [26.6, 0]], shake: 26.8, end: 28.7,
 };
 // while it waits, seconds: it goes on looking so long, puts its head down for so long, and looks again; and longer than `most` it does not wait: you pick it up all the same (nobody has to find a key)
 export const WAITS = { looks: 5.5, rests: 2.6, most: 25 };
-export const STAGES = [['rocks', 0], ['cracks', 2.1], ['opens', CUE.hole], ['lies', CUE.open], ['looks', CUE.head], ['lift', CUE.lift + 1e-6], ['legs', CUE.ground], ['done', CUE.end]];
+export const STAGES = [['rocks', 0], ['cracks', 2.1], ['opens', CUE.hole], ['lies', CUE.open], ['looks', CUE.head], ['lift', CUE.waits + 1e-6], ['legs', CUE.ground], ['done', CUE.end]];
 export const stageOf = (t) => { let s = 'rocks'; for (const [n, a] of STAGES) if (t >= a) s = n; return s; };
 const smooth = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, LONG = 1.15;
 // how far over it leans, ahead and to the side, radians; and how far it has turned by then on its way to where it is seen best, 0 to 1
