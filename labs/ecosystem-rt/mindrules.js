@@ -34,6 +34,10 @@ export const MIND = {
   // weak: a piece worn right through is to it as if it were so many metres nearer, one half worn half as much (they go back to where the wood gives; every piece alike, nothing would ever give way: a night's claws fall on seven of forty);
   // look, walk: seconds it stands and metres it goes between stands, round the fence; test: seconds between two that try the fence; tries: at one place; hold: how near the others keep to one another (metres)
   siege: { from: [105, 140], edge: 15, look: [2, 5.5], walk: [6, 12], test: [16, 30], claw: 3.4, leap: 1.5, tries: 2, hold: 7, open: 21, trot: 3.2, inside: 3, weak: 6 },
+  // FOOD THAT SMELLS (a rack of meat, a bait): from so near a wild one walks right up to it (metres; how far off it is smelt is the simulation's own); it gives itself so long to get there, and stands eating so long at the most (seconds);
+  // one of a pack at the lab, and any small thief, eats so many kg a second (a hunter of the wild its own mouthfuls), till it has had so much of its own weight, and then goes. pull: the wall by the food is to them as if it were so many
+  // metres nearer; round: so often they go round by the side it is on
+  meat: { near: 16, secs: 60, most: 40, bite: 0.3, fill: 0.06, pull: 8, round: 0.75 },
   // the big one leans on the wall: so long each time, seconds between; what gives, and after how many, is the page's (it knows wood from stone)
   lean: { secs: 3.2, rest: [5, 9], over: [6, 11], head: [7, 12], most: 2 },          // (most: so many pieces it pushes over in one visit, and no more: it comes in by its first hole)
   // WHAT THEY MIND: a light, a sound, something that stings. force 1: they stop at its edge and go round; less: that share of the times. A tame plant eater so many times their weight, this near, faces them down
@@ -49,4 +53,4 @@ export const MIND = {
 };
 export const lifeOf = (kg) => MIND.life.points * Math.pow(Math.max(0.5, kg) / MIND.life.kg, MIND.life.power);
 // what it has in mind, by what it is at (people.js, a.mi.ph): the words a page is told
-export const WORD = { shut: 'shut in', out: 'leaving', watch: 'watching', giveway: 'leaving', stalk: 'stalking', stop: 'stalking', crouch: 'stalking', lunge: 'stalking', strike: 'stalking', back: 'stalking', come: 'watching', edge: 'watching', circle: 'watching', look: 'watching', at: 'testing', test: 'testing', leap: 'testing', over: 'testing', lean: 'testing', off: 'testing', in: 'testing', prowl: 'testing', head: 'testing', leave: 'leaving', flinch: 'leaving', warn: 'warning', shove: 'warning' };
+export const WORD = { shut: 'shut in', out: 'leaving', watch: 'watching', giveway: 'leaving', stalk: 'stalking', stop: 'stalking', crouch: 'stalking', lunge: 'stalking', strike: 'stalking', back: 'stalking', come: 'watching', edge: 'watching', circle: 'watching', look: 'watching', at: 'testing', test: 'testing', leap: 'testing', over: 'testing', lean: 'testing', off: 'testing', in: 'testing', prowl: 'testing', head: 'testing', fetch: 'feeding', eat: 'feeding', leave: 'leaving', flinch: 'leaving', warn: 'warning', shove: 'warning' };

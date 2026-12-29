@@ -344,6 +344,8 @@ export function stepAnimals(sim) {
 // (Mathozoic Island, slice 5: AN ANIMAL SOMEONE FEEDS, tame.js: what it does about people, after its own thinking; a.tm is null for every animal nobody ever fed, and then none of it is asked)
 const OURS = secs(MEAT.shy); let folkMind = null, folkAct = null; export function hookFolk(h) { folkMind = h.mind; folkAct = h.act; }
 // (and ANIMALS THAT MIND PEOPLE, people.js: how a hunter, or a plant eater with young, takes someone; sim.minds is null till a page has said how scary the game is, and then none of it is asked)
+// (WHAT SMELLS OF MEAT AND IS NO BODY: a rack it dries on, a bait. A page tells of it (people.js `smell`); kept by itself, for it neither rots nor is drawn as a body. With none a run is the same run. Not for one that flies, nor for a tame one)
+const smelt = (sim, a) => (sim.lures === null || sim.lures.length === 0 || a.flies || (a.tm !== null && a.tm.tame) ? sim.carcasses : sim.carcasses.concat(sim.lures));
 let mindOf = null, mindAct = null, mindNear = null; export function hookMinds(h) { mindOf = h.mind; mindAct = h.act; mindNear = h.near; }          // (near: somebody is so near that it goes by short steps: a long one is taken without looking)
 function stepOne(sim, a) {
   const tick = sim.tick, el = (tick - a.last) * TICK;
@@ -1291,10 +1293,10 @@ function thinkWeigh(sim, a, T, g, w, tick, Bal, rng, gr, asleep, light, adult, h
   // (round twenty-four, with "Walks find their way out": only a body (or a nest to raid) on its own stretch of ground. A body across a lake
   // was set out for, found to have no way to, left for half a day, and the next body across the lake taken in its place: a mid hunter
   // and a pack of raptors stood a week on the lake's shore so, looking across at bodies they could not reach)
-  const ownSt = T.routeCorner > 0 && w.island && !a.flies && (((a.eats & (B_CARRION | B_MEAT)) !== 0 && hunger > 0.12 && sim.carcasses.length) || ((a.eats & B_EGGS) !== 0 && hunger > 0.2 && sim.nests.length)) ? w.stretchAt(x, y, a.m) : -2;
+  const BODIES = smelt(sim, a), ownSt = T.routeCorner > 0 && w.island && !a.flies && (((a.eats & (B_CARRION | B_MEAT)) !== 0 && hunger > 0.12 && BODIES.length) || ((a.eats & B_EGGS) !== 0 && hunger > 0.2 && sim.nests.length)) ? w.stretchAt(x, y, a.m) : -2;
   const yfW = T.youngWater > 0 && a.k === FISHER_K && w.island ? T.youngWater * youngOf(a) : 0;   // (round twenty-seven)
-  if ((a.eats & (B_CARRION | B_MEAT)) !== 0 && hunger > 0.12 && sim.carcasses.length) {
-    const C = sim.carcasses, need = (a.eMax - a.energy) / (T.meatValue * PLANT_KCAL * ANIMAL_FOOD) + 0.01;   // (kg of meat that would fill it)
+  if ((a.eats & (B_CARRION | B_MEAT)) !== 0 && hunger > 0.12 && BODIES.length) {
+    const C = BODIES, need = (a.eMax - a.energy) / (T.meatValue * PLANT_KCAL * ANIMAL_FOOD) + 0.01;   // (kg of meat that would fill it)
     for (let j = 0; j < C.length; j++) {
       // (its own kind's kill is meat to it; any other carcass is carrion, which only a carrion eater will take)
       // (and a small scavenger cannot open a big carcass: the hide is too thick until something bigger has been at it)
@@ -3026,15 +3028,7 @@ function act(sim, a, dt) {
     case FEED: {
       stop(a); const c = a.food;
       if (c === null || c.meat < 1 || a.energy >= a.eMax * 0.985) { a.thinkAt = tick; a.state = IDLE; break; }
-      // (MOUTHFULS COUNT THE DAY'S MULTIPLE: real kg of meat a minute, each counted as the day clock runs faster; it stops when full)
-      const room = (a.eMax - a.energy) / (T.meatValue * PLANT_KCAL * ANIMAL_FOOD) + 0.01;
-      let kg = a.meatBite * dt / 60 * DAYX * a.eatK; if (kg > room) kg = room; if (kg > c.meat) kg = c.meat; c.meat -= kg;
-      const e = c.by === a.lin && a.eff[6] > a.eff[5] ? a.eff[6] : a.eff[5];
-      gain(sim, a, kg * T.meatValue * PLANT_KCAL * e * ANIMAL_FOOD, wetMeat, c.by === a.lin ? SRC_KILLS : SRC_CARCASS); feedAt(sim, a, c, dt); c.open = true;
-      if (a.trip !== null) a.tripFood += kg * T.meatValue * PLANT_KCAL * e * ANIMAL_FOOD;
-      if (T.killRatio > 0) driveFromKill(sim, a, c);
-      if (c.by === a.lin) sim.tally[a.k].meatOwn += kg * T.meatValue * PLANT_KCAL * e * ANIMAL_FOOD; else sim.tally[a.k].meatCarrion += kg * T.meatValue * PLANT_KCAL * e * ANIMAL_FOOD;
-      sim.tally[a.k].meatKg += kg; if (c.by !== a.lin) sim.tally[a.k].carrionKg += kg; sim.tally[c.k].meatEatenKg += kg;   // (round eight: kg of meat eaten, and of this kind's bodies)
+      mouthful(sim, a, c, dt);
       break;
     }
     case RIVAL: {
@@ -3061,6 +3055,19 @@ function act(sim, a, dt) {
   if (a.momRef !== null && a.momRef.milk > 0 && a.energy < a.eMax) { const m = a.momRef; if (Math.abs(m.x - a.x) + Math.abs(m.y - a.y) < 60) { let t = m.milk * (1 - Math.pow(0.75, dt / OLD_DAY_STEP())); if (t > a.eMax - a.energy) t = a.eMax - a.energy; a.energy += t; m.milk -= t; sim.tally[a.k].yFood[bandOf(a.grow) * YSOURCES.length + SRC_MOTHER] += t;
     // (and with the food comes its water: meat from a hunter, plants from a plant eater)
     const wet = (m.eats & B_MEAT) !== 0 ? wetMeat : WET[0]; if (wet > 0 && a.water < 1) { a.water += t / a.restSec * a.wSec * wet; if (a.water > 1) a.water = 1; } } }
+}
+// (what it eats of c in so long: FEED above, and people.js of what hangs on a rack)
+export function mouthful(sim, a, c, dt) {
+  const T = sim.T;
+  // (MOUTHFULS COUNT THE DAY'S MULTIPLE: real kg of meat a minute, each counted as the day clock runs faster; it stops when full)
+  const room = (a.eMax - a.energy) / (T.meatValue * PLANT_KCAL * ANIMAL_FOOD) + 0.01;
+  let kg = a.meatBite * dt / 60 * DAYX * a.eatK; if (kg > room) kg = room; if (kg > c.meat) kg = c.meat; c.meat -= kg;
+  const e = c.by === a.lin && a.eff[6] > a.eff[5] ? a.eff[6] : a.eff[5];
+  gain(sim, a, kg * T.meatValue * PLANT_KCAL * e * ANIMAL_FOOD, wetMeat, c.by === a.lin ? SRC_KILLS : SRC_CARCASS); feedAt(sim, a, c, dt); c.open = true;
+  if (a.trip !== null) a.tripFood += kg * T.meatValue * PLANT_KCAL * e * ANIMAL_FOOD;
+  if (T.killRatio > 0) driveFromKill(sim, a, c);
+  if (c.by === a.lin) sim.tally[a.k].meatOwn += kg * T.meatValue * PLANT_KCAL * e * ANIMAL_FOOD; else sim.tally[a.k].meatCarrion += kg * T.meatValue * PLANT_KCAL * e * ANIMAL_FOOD;
+  sim.tally[a.k].meatKg += kg; if (c.by !== a.lin) sim.tally[a.k].carrionKg += kg; sim.tally[c.k].meatEatenKg += kg;   // (round eight: kg of meat eaten, and of this kind's bodies)
 }
 // ROUND TWENTY-SEVEN, IT SEES THE EDGE COMING (`fleeRound`). Followed step by step on main (flee27.mjs): of the sharp swings of fleeing animals (over 60
 // degrees in one step) 99 in 100 were at ground it cannot walk: a cliff, a lake, the sea. It ran straight away from the hunter, whatever lay that way, and at the
