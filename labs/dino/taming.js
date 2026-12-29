@@ -144,6 +144,8 @@ export function makeTaming({ L, SPECIES, nameOf, saved = null, heightAt, post, b
     if (k.face && k.in > 0) { const m = mouth.at(B), f = k.face, dx = a.x - f.x, dz = a.z - f.z, d = Math.hypot(dx, dz) || 1, off = m ? ((m[0] - f.x) * dx + (m[2] - f.z) * dz) / d : 9, sx = -dz / d, sz = dx / d; if (m && off < DRAW.over) { if (!k.side) { const q = s || { x: m[0], z: m[2] }, l = (q.x - f.x) * sx + (q.z - f.z) * sz; k.side = l < 0 ? -1 : 1; } const lat = ((m[0] - f.x) * sx + (m[2] - f.z) * sz) * k.side, go = Math.max(0, DRAW.room - lat) * smooth(k.in) * smooth((DRAW.over - off) / 0.5) * k.side; if (go) { at = { x: m[0] + sx * go, y: m[1] + 0.12 * Math.abs(go), z: m[2] + sz * go }; how = 1; } } } else k.side = 0;
     if (s && w > 0) { const y = s.y + (k.nib ? 0.018 * Math.sin(k.ct * 6.1) : 0); at = at ? { x: at.x + (s.x - at.x) * w, y: at.y + (y - at.y) * w, z: at.z + (s.z - at.z) * w } : { x: s.x, y, z: s.z }; }
     if (at || k.chew > 0.01) mouth.to(B, at, how, k.chew > 0.01 ? { t: k.ct, k: k.chew } : null);
+    // EGGS (mathozoic-island/src/hatch.js): one that has just hatched lies curled up in its shell: whoever leads it lays that over whatever pose it has, last of all
+    if (a.led && a.led.laid) a.led.laid(B, a);
     if (a.led && a.led.after) a.led.after(B, a);          // (one on a rope: the rope is laid from its neck as it is drawn now)
     if (rider && rider.id === a.id && rider.after) rider.after(B, a);          // (its body as it is drawn this very frame: whoever sits on it is put there now)
   }

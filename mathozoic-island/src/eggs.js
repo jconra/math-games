@@ -64,6 +64,8 @@ export async function make(G) {
   };
   const at = () => H.on && !H.job.wait;
   const count2 = (id) => carry.inv.slots.reduce((s, q) => s + (q && q.id === id ? q.n : 0), 0), feeds = (kind) => kind !== 'raptor';
+  // (one that lies in its shell and looks at you: the key, or a tap at its sign, picks it up)
+  const use0 = gather.use; gather.use = () => { if (H.asks && at()) { H.lift(); return true; } return use0.call(gather); };
   gather.more.push(more); tame.unsigned = (id) => !!B.get(id)?.held;          // (no sign over one that is just out of its egg)
   tame.seconds.push((id) => { const m = B.get(id) && !arms ? isle.tame.of(id) : null; return m ? { text: m.order === 'follow' ? 'Stay' : 'Come', act: () => tame.order(id, m.order === 'follow' ? 'stay' : 'follow') } : null; });
 
@@ -84,7 +86,7 @@ export async function make(G) {
       if (J.state === 'go') { if (push && J.t > 0.25) { leave(); return null; } const r = go(dt, o, J.spot); if (arms) hold(dt); else L.off(dt); if (r) return r; if (J.what === 'round') { J = null; return still; } J.state = 'down'; J.t = 0; return still; }
       const down = J.state === 'down', chest = L.chest(new THREE.Vector3()), k = arms || J.mesh ? sizeOf((arms || J).kind || J.n.kind) : sizeOf(J.n ? J.n.kind : J.b.data.egg.kind);
       if (J.what === 'take') { const u = smooth(down ? J.t / EGG.down : 1 - J.t / EGG.up), a = J.at; L.to(dt, { x: mix(chest.x, a.x, u), y: mix(chest.y, a.y, u), z: mix(chest.z, a.z, u) }, { ...k, look: V.set(a.x, a.y, a.z) }); if (down && J.t > EGG.down + 0.15) lift(); else if (!down && J.t > EGG.up) { J = null; if (!told) { told = true; carry.tell('Keep it warm'); } } return still; }
-      if (J.what === 'put') { const a = I.bowl(J.b, W), u = smooth(down ? J.t / EGG.down : 1 - J.t / 0.7); if (down) L.to(dt, { x: mix(chest.x, a.x, u), y: mix(chest.y, a.y + 0.02, u), z: mix(chest.z, a.z, u) }, { ...k, look: a }); else L.off(dt); if (down && J.t > EGG.down + 0.1) laid(); else if (!down && J.t > 0.6) { const b = J.b; J = null; I.look(b); } return still; }
+      if (J.what === 'put') { const a = I.bowl(J.b, W, arms?.kind), u = smooth(down ? J.t / EGG.down : 1 - J.t / 0.7); if (down) L.to(dt, { x: mix(chest.x, a.x, u), y: mix(chest.y, a.y, u) + 0.05 * Math.sin(u * Math.PI), z: mix(chest.z, a.z, u) }, { ...k, look: a }); else L.off(dt); if (down && J.t > EGG.down + 0.1) laid(); else if (!down && J.t > 0.6) { const b = J.b; J = null; I.look(b); } return still; }
       if (J.what === 'turn') { const e = J.b.data.egg, a = I.bowl(J.b, W), u = smooth(down ? J.t / 0.8 : 1); if (!e) { J = null; return null; } if (J.state !== 'up') L.to(dt, { x: mix(chest.x, a.x, u), y: mix(chest.y, a.y, u), z: mix(chest.z, a.z, u) }, { ...sizeOf(e.kind), look: a }); else L.off(dt); if (down && J.t > 0.95) { J.state = 'roll'; J.t = 0; J.r0 = e.roll || 0; } else if (J.state === 'roll') { e.roll = J.r0 + smooth(J.t / 1.1) * Math.PI * 0.8; if (J.t > 1.2) { J.state = 'up'; J.t = 0; e.turned = day(); e.roll = wrap(e.roll); saved(); } } else if (J.state === 'up' && J.t > 0.45) { const b = J.b; J = null; if (gather.math) question(b); else carry.word('Turned'); } return still; }
     }
     if (arms) { hold(dt); if (gather.job) { gather.letGo(); carry.word('Your arms are full'); } if (carry.hand) carry.hold(null); return { ...o, run: false, move: { x: o.move.x * EGG.walk, y: o.move.y * EGG.walk, mag: o.move.mag * EGG.walk } }; }
@@ -94,7 +96,7 @@ export async function make(G) {
   // (walked off before the egg was in your hands)
   function leave() { const j = J; J = null; if (j && j.tool && !arms && !carry.hand) carry.hold(j.tool); }
   function lift() { const q = isle.nests.take(J.n.id, J.at.i); if (!q) { leave(); return; } J.kind = q.kind; arms = { kind: q.kind, form: q.form, t: 0 }; mesh = egg(q.kind); mesh.position.set(q.x, q.y, q.z); mesh.rotation.set(0, -q.turn, -(q.lie ?? 1.2)); J.state = 'up'; J.t = 0; J.mesh = true; play('egg taken', mesh.position); saved(); }
-  function laid() { const b = J.b; b.data.egg = { kind: arms.kind, form: arms.form, sex: null, warm: degrees(arms.kind, arms.t), damp: INCUBATOR.damp.start, gone: 0, turned: 0, roll: 0, token: `${arms.kind}-${day()}-${Math.floor(Math.random() * 1e6)}` }; arms = null; mesh?.removeFromParent(); mesh = null; J.state = 'up'; J.t = 0; J.kind = b.data.egg.kind; play('part laid', I.bowl(b, V)); saved(); }
+  function laid() { const b = J.b; b.data.egg = { kind: arms.kind, form: arms.form, sex: null, warm: degrees(arms.kind, arms.t), damp: INCUBATOR.damp.start, gone: 0, turned: 0, roll: wrap(me.heading - Math.PI / 2 - b.turn * Math.PI / 2) /* (as it lay across your arms) */, token: `${arms.kind}-${day()}-${Math.floor(Math.random() * 1e6)}` }; arms = null; mesh?.removeFromParent(); mesh = null; J.state = 'up'; J.t = 0; J.kind = b.data.egg.kind; play('part laid', I.bowl(b, V)); saved(); }
 
   // ── it hatches ── as you come up to it
   function hatching(dt, o, push) {
@@ -138,7 +140,7 @@ export async function make(G) {
     given = !EGGS[bk] || Object.keys(kin).length > 0; if (!given) { wait = 4; tries++; const w = beside(); isle.nests.hatch({ token: 'try' + Math.floor(Math.random() * 1e6), kind: bk, form: 0, sex: 1, x: w.x, z: w.z, heading: 0, who: 0, grow: +(bg || 0) }); if (tries > 3) given = true; }
   }
   function step(dt) {
-    if (!given) trial(dt); near(dt); kept(dt); I.step(dt); page.step(dt); B.step(dt); H.step(dt);
+    if (!given) trial(dt); near(dt); kept(dt); I.step(dt); page.step(dt); B.step(dt); H.step(dt); if (H.asks && at() && !carry.open) gather.sign = { key: input.touch ? 'Tap' : 'E', text: 'Pick it up', dull: false, up: 0, aside: 0, at: H.over(new THREE.Vector3()) };
     if (arms) {
       // (put down on the cot, and up from it again beside it: the arms are told where the chest is now, and nobody sees the egg while nobody sees you)
       if (['dark', 'wake', 'up'].includes(G.of?.danger?.K?.on)) hold(dt);

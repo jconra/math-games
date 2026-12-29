@@ -2,7 +2,7 @@
 // a bowl of its lid under its two lamps, which are on while it has power. Its page of light: the egg as a figure turning, its kind, how warm it is, the days to go; a dial for how damp the air by it is, and what it likes; and, till it is chosen, warmer or cooler: a girl or a boy.
 //   const I = makeIncubator(G, S, E)      S: stations.js; E: { put(b): the egg you carry goes in; turn(b); look(b); damp(b, by): its dial a press on or back; arms(): do you carry one; mesh(kind): an egg to draw; busy(): your hands are at something; at(b): one is hatching in it }
 //   I.kind    for stations.js kind()      I.eggOf(b)   b.data.egg: { kind, form, sex: null | 1 (a girl) | 0, warm (°F now), gone (days in it, warm), turned (the day it was last turned), asked, token }
-//   I.bowl(b, v)   where the egg's middle lies, in the world      I.front(b)   where you stand at it; I.ahead(b): the way its own front looks      I.page      I.showEgg(b, on)   the egg drawn in its bowl, or not (hatch.js has it then)
+//   I.bowl(b, v)   where the egg's middle lies, in the world: on its side, touching the lid (egglies.js)      I.lies(b, turn, tip, out) -> { at, q }  so turned and tipped      I.tip(b, tip)  the egg in it, so      I.under(b, x, z)  how high the lid is there      I.front(b)   where you stand at it; I.ahead(b): the way its own front looks      I.page      I.showEgg(b, on)   the egg drawn in its bowl, or not (hatch.js has it then)
 // Without power it only waits, a little cooler: nothing is ever lost.
 import * as THREE from 'three';
 import { Maker } from '../../labs/holo-ui/items.js?v=6';
@@ -12,7 +12,8 @@ import { wireOf } from '../../labs/holo-ui/figure.js?v=8';
 import { EGGS } from '../../labs/dino/eggkinds.js?v=1';
 import { file, real, plank, round } from './kinds.js?v=6';
 import { makePage } from './lightpage.js?v=11';
-import { lieOf, likes, left, warmNow, daysWord, daysToGo, kept, dampOf } from './eggtime.js?v=4';
+import { likes, left, warmNow, daysWord, daysToGo, kept, dampOf } from './eggtime.js?v=4';
+import { bedOf, layEgg } from './egglies.js?v=1';
 import { inside } from '../../labs/dino/walk.js?v=6';
 import { INCUBATOR as R, EGG, DAMP } from './rules_eggs.js?v=3';
 
@@ -20,7 +21,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Ma
 export function makeIncubator(G, S, E) {
   const { me, isle, sounds } = G, v = V3(0, 0, 0), eggOf = (b) => b.data.egg || null, UP = R.high, glow = new THREE.MeshBasicMaterial({ map: soft(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: '#ffb25e' });
   function soft() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), f = g.createRadialGradient(32, 32, 0, 32, 32, 32); f.addColorStop(0, 'rgba(255,255,255,1)'); f.addColorStop(0.35, 'rgba(255,255,255,0.42)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
-  let F = null; const load = async () => { F = await file('incubator'); };
+  let F = null, bed = null; const load = async () => { F = await file('incubator'); bed = bedOf(F.geo.attributes.position.array, F.geo.index?.array || null); };
   function model(foot) {
     const g = new THREE.Group(), o = new THREE.Mesh(F.geo, F.mat), m = new Maker(), s = foot.seed, low = (x, z) => foot.ground(x, z) - 0.2; o.castShadow = o.receiveShadow = true; o.position.y = UP; o.name = 'incubator';
     // the stand: four short round legs, two rails, four split boards
@@ -29,7 +30,12 @@ export function makeIncubator(G, S, E) {
     const lit = new THREE.Group(); for (const [x, y, z] of R.lamps) { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow.map, color: '#ffc27a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); q.scale.setScalar(0.2); q.position.set(x, y + UP - 0.02, z); const f = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.56), glow.clone()); f.rotation.x = -Math.PI / 2; f.position.set(x * 0.72, R.rim + UP + 0.012, z + 0.06); lit.add(q, f); }
     g.add(real(m), o, lit); g.userData.inc = { lit, k: 0, egg: null }; return g;
   }
-  const bits = (b) => b.obj?.userData.inc, bowl = (b, out = V3(0, 0, 0)) => { const e = eggOf(b), [x, y, z] = R.bowl, q = e && EGGS[e.kind], tall = q ? q.long * Math.cos(lieOf(e.kind)) * 0.5 + q.wide * 0.5 * Math.sin(lieOf(e.kind)) : 0.1; return b.to(x, UP + y + Math.max(0.045, tall * 0.94), z, out); };
+  const bits = (b) => b.obj?.userData.inc, OF = { x: R.bowl[0], y: R.bowl[1] + 0.07, z: R.bowl[2], q: [0, 0, 0, 1] }, laid = (b, turn, tip, kind) => { const e = eggOf(b); if (e || kind) b.was = kind || e.kind; /* (one that is hatching is no egg any more: it lies as it lay) */ return bed ? layEgg(bed, b.was || 'horned', turn, tip, OF) : OF; }, bowl = (b, out = V3(0, 0, 0), kind = null) => { const o = laid(b, eggOf(b)?.roll || 0, [0, 0], kind); return b.to(o.x, UP + o.y, o.z, out); };
+  // (an egg in it, turned so far and tipped so: where its middle is in the world, and its own turn there)
+  const about = new THREE.Quaternion(), Y = V3(0, 1, 0); function lies(b, turn, tip, out = {}) { const o = laid(b, turn, tip); out.at = b.to(o.x, UP + o.y, o.z, out.at || V3(0, 0, 0)); (out.q ||= new THREE.Quaternion()).set(...o.q).premultiply(about.setFromAxisAngle(Y, b.turn * Math.PI / 2)); return out; }
+  // (how high the lid is under a place in the world, or the ground beside it)
+  const under = (b, x, z) => { const s = Math.sin(b.turn * Math.PI / 2), c = Math.cos(b.turn * Math.PI / 2), dx = x - b.x, dz = z - b.z, y = bed.at(dx * c - dz * s, dx * s + dz * c); return y > 0 ? b.y + UP + y : isle.heightAt(x, z); };
+  const tip = (b, by) => { const o = bits(b), e = eggOf(b); if (!o?.egg || !e) return; const p = laid(b, e.roll || 0, by); o.egg.position.set(p.x, UP + p.y, p.z); o.egg.quaternion.set(...p.q); };
   // (where you stand at it: before it; where a trunk or a rock is in the way there, a little to the side of that, or at the side of it that is free. Looked for anew only while you are away from it)
   const fronts = new Map(), SPOTS = [[R.bowl[0], EGG.front], [0.3, EGG.front], [-0.36, EGG.front], [0.87, R.bowl[2]], [-0.89, R.bowl[2]]];
   function front(b) {
@@ -37,7 +43,7 @@ export function makeIncubator(G, S, E) {
     for (const [u, w] of SPOTS) { const p = b.to(u, 0, w, V3(0, 0, 0)), q = { x: p.x, z: p.z, heading: Math.atan2(e.x - p.x, e.z - p.z), at: performance.now() }; got ||= q; if (!L.some((s) => inside(s, q.x, q.z, 0.36)[0] > 0)) { got = q; break; } } fronts.set(b.id, got); return got;
   }
   const ahead = (b) => { const a = b.to(0, 0, 0, V3(0, 0, 0)).clone(), q = b.to(0, 0, 1, V3(0, 0, 0)); return Math.atan2(q.x - a.x, q.z - a.z); };          // (the way its own front looks)
-  function dress(b) { const o = bits(b), e = eggOf(b); if (!o) return; if (o.egg && (!e || o.of !== e.kind || o.hid)) { o.egg.removeFromParent(); o.egg = null; } if (e && !o.egg && !o.hid) { const q = isle.nests.egg(e.kind), n = new THREE.Mesh(q.geometry, q.material.clone()); n.castShadow = n.receiveShadow = true; const p = bowl(b, v), a = b.obj.worldToLocal(p.clone()); n.position.copy(a); n.rotation.set(lieOf(e.kind), 0, 0, 'YXZ'); n.rotation.y = e.roll || 0; b.obj.add(n); o.egg = n; o.of = e.kind; } }
+  function dress(b) { const o = bits(b), e = eggOf(b); if (!o) return; if (o.egg && (!e || o.of !== e.kind || o.hid)) { o.egg.removeFromParent(); o.egg = null; } if (e && !o.egg && !o.hid) { const q = isle.nests.egg(e.kind), n = new THREE.Mesh(q.geometry, q.material.clone()); n.castShadow = n.receiveShadow = true; b.obj.add(n); o.egg = n; o.of = e.kind; tip(b, [0, 0]); } }
   // (off, it says why as every station does: how much more power it needs, or where it is switched on)
   const power = (b) => S.powered(b), says = (b, e) => (power(b) ? daysWord(e) : S.whyOff(b));
 
@@ -66,7 +72,7 @@ export function makeIncubator(G, S, E) {
   });
 
   return {
-    eggOf, bowl, front, ahead, page, power, bits, dress, showEgg(b, on) { const o = bits(b); if (o) { o.hid = !on; dress(b); } }, look(b) { at = b; page.show(true); }, get at() { return at; },
+    eggOf, bowl, lies, under, tip, front, ahead, page, power, bits, dress, showEgg(b, on) { const o = bits(b); if (o) { o.hid = !on; dress(b); } }, look(b) { at = b; page.show(true); }, get at() { return at; },
     kind: {
       tall: 1.25, load, model, reach: 1.5, at: (b) => dress(b), empty: (b) => (eggOf(b) || E.at(b) ? 'There is an egg in it' : null),
       sign(b, Q) {
@@ -75,7 +81,7 @@ export function makeIncubator(G, S, E) {
         Q.text = e.sex === null ? 'Warmer or cooler' : (E.due(b) ? 'Turn the egg' : 'Look at the egg') + '\n' + says(b, e); return Q;
       },
       use(b) { if (E.busy()) return; const e = eggOf(b); if (E.arms()) { if (!e) E.put(b); return; } if (!e) return; if (left(e) <= 0) { E.round(b); return; } if (e.sex !== null && E.due(b)) E.turn(b); else { at = b; page.show(true); } },
-      step(b, dt) { const o = bits(b), e = eggOf(b); if (!o) return; dress(b); const on = power(b); o.k += ((on ? 1 : 0) - o.k) * (1 - Math.exp(-dt * 3)); o.lit.visible = o.k > 0.02; o.lit.children.forEach((q) => { q.material.opacity = (q.isSprite ? 0.85 : 0.5) * o.k; }); if (o.egg) { o.egg.material.emissive?.set('#ff9a3c'); o.egg.material.emissiveIntensity = 0.16 * o.k; o.egg.rotation.y = e.roll || 0; } if (on && Math.hypot(b.x - me.pos.x, b.z - me.pos.z) < 9) sounds.keep?.(b.id, 'incubator hums', { at: b.to(0, 0.4, 0, v).clone() }); },
+      step(b, dt) { const o = bits(b), e = eggOf(b); if (!o) return; dress(b); const on = power(b); o.k += ((on ? 1 : 0) - o.k) * (1 - Math.exp(-dt * 3)); o.lit.visible = o.k > 0.02; o.lit.children.forEach((q) => { q.material.opacity = (q.isSprite ? 0.85 : 0.5) * o.k; }); if (o.egg) { o.egg.material.emissive?.set('#ff9a3c'); o.egg.material.emissiveIntensity = 0.16 * o.k; if (e && o.roll !== e.roll) { o.roll = e.roll; tip(b, [0, 0]); } } if (on && Math.hypot(b.x - me.pos.x, b.z - me.pos.z) < 9) sounds.keep?.(b.id, 'incubator hums', { at: b.to(0, 0.4, 0, v).clone() }); },
     },
     // each frame, wherever you are: the eggs in all of them are kept warm, and get on
     step(dt) { page.step(dt); for (const b of S.all('incubator')) { const e = eggOf(b); if (e && left(e) > 0) kept(e, dt + (S.slept || 0) /* (the hours of a night asleep are its own too: stations.js) */, power(b)); } },
