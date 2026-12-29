@@ -33,7 +33,7 @@ export const DEFENCE = {
   },
   // ---- the sensor tower ----
   tower: {
-    size: 2.25, far: 40, looks: 0.5, sounds: 6, again: 40,                  // metres tall; it knows of a hunter within so many metres; asks every half second; the alarm goes for so long; not again for so long, unless more come
+    size: 2.25, far: 40, looks: 0.5, sounds: 3, again: 150,                  // metres tall; it knows of a hunter within so many metres; asks every half second; the alarm goes for so long, five blasts (the game's maker: it "could get annoying if it goes on too long or too often"); not again for so long, unless more come and it has been quiet a while
     light: { reach: 30, power: 420, colour: [1, 0.72, 0.4], half: 0.13, soft: 0.1 }, sweep: 0.55,       // its own narrow lamp follows the nearest; how fast its head goes round (radians a second)
   },
   // ---- the electric fence ---- (ELECTRIC pieces to 1 power, 1 copper a piece: rules_things.js)

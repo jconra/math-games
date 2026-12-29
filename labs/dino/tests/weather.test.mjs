@@ -8,7 +8,7 @@ const near = (a, b, e, m) => assert.ok(Math.abs(a - b) <= e, (m || '') + ' ' + a
 
 test('in clear weather every part is what the island was before there was any weather', () => {
   const P = R.partsOf(0, 0); for (const k of ['cover', 'grey', 'dark', 'low', 'rain', 'thunder', 'near', 'storm']) assert.equal(P[k], 0, k);
-  assert.equal(P.thick, 1); assert.equal(P.wind, 1); near(P.gusts, 0.7, 1e-9); const DL = daylightAt(40), as = JSON.stringify(DL); R.underClouds(DL, P, 0); assert.equal(JSON.stringify(DL), as, 'the light untouched');
+  assert.equal(P.thick, 1); assert.equal(P.wind, 0.6); near(P.gusts, 0.7, 1e-9); const DL = daylightAt(40), as = JSON.stringify(DL); R.underClouds(DL, P, 0); assert.equal(JSON.stringify(DL), as, 'the light untouched');
 });
 test('from clear to storm everything only grows, and with no jump', () => {
   let a = { ...R.partsOf(0, 1) }; for (let s = 0.002; s <= 1.0001; s += 0.002) { const b = { ...R.partsOf(Math.min(1, s), 1) }; for (const k in b) { assert.ok(b[k] >= a[k] - 1e-9, k + ' falls at ' + s); if (k !== 'thick' && k !== 'blow') assert.ok(b[k] - a[k] < 0.03, k + ' jumps at ' + s); } a = b; }

@@ -5,12 +5,12 @@ export function places(tall, touch, lines = 0, low = null) {
   if (low) return lowPlaces(low);
   const [w, h0] = tall ? TALL : WIDE, bh = touch ? 46 : 34, x = tall ? 18 : 22, W = tall ? w - 36 : 350, pitch = bh + (touch ? 31 : 30), y0 = tall ? 38 : 40, at = (i, a = 0, b = 1) => ({ x: x + a * W, y: y0 + i * pitch, w: (b - a) * W, h: bh }), R = tall ? { x, w: W } : { x: 398, w: w - 398 - 22 };
   const risky = { x: R.x, y: tall ? y0 + 4 * pitch : y0, w: R.w, h: tall ? 84 : 96 }, down = risky.y + risky.h + (tall ? 38 : 54), rows = touch ? lines : Math.ceil(lines / 2), h = tall ? Math.max(h0, down + rows * 20 + 8 + bh + 18) : h0, go = { x, y: h - 18 - bh, w: W, h: bh }, foot = tall ? go.y - 8 : h - 18;
-  return { size: [w, h], sound: at(0), picture: at(1), look: at(2, 0, 0.6), over: at(2, 0.63, 1), bar: at(3), risky, said: { x: R.x, y: risky.y + risky.h + 18, w: R.w, h: 14 }, keys: { x: R.x, y: down, w: R.w, h: foot - down }, go, shut: { x: w - (touch ? 48 : 40), y: 0, w: touch ? 48 : 40, h: touch ? 38 : 34 } };
+  return { size: [w, h], sound: at(0, 0, 0.57), music: at(0, 0.62, 1), picture: at(1), look: at(2, 0, 0.6), over: at(2, 0.63, 1), bar: at(3), risky, said: { x: R.x, y: risky.y + risky.h + 18, w: R.w, h: 14 }, keys: { x: R.x, y: down, w: R.w, h: foot - down }, go, shut: { x: w - (touch ? 48 : 40), y: 0, w: touch ? 48 : 40, h: touch ? 38 : 34 } };
 }
 // ON A PHONE ON ITS SIDE (low: labs/holo-ui/low.js's { w, h }): two halves, each row a thumb high; what the thumbs do has a tab of its own there. up: the words beside `over`
 function lowPlaces({ w, h }) {
   const x = 20, W = (w - 2 * x - 26) / 2, bh = 46, at = (i) => ({ x, y: 30 + i * Math.min(70, (h - 92) / 3), w: W, h: bh }), X = x + W + 26, half = Math.round(W * 0.42), up = h - 116 - Math.min(18, (h - 286) * 0.56);
-  return { size: [w, h], sound: at(0), picture: at(1), look: at(2), bar: at(3), risky: { x: X, y: 30, w: W, h: up - 84 }, said: { x: X, y: up - 35, w: W, h: 28 }, up: { x: X, y: up, w: W - half - 10, h: bh }, over: { x: X + W - half, y: up, w: half, h: bh }, go: { x: X, y: h - 16 - bh, w: W, h: bh }, keys: { x: 24, y: 26, w: w - 48, h: h - 52 }, shut: { x: w - 54, y: -46, w: 54, h: 46 } };
+  return { size: [w, h], sound: { ...at(0), w: W * 0.57 }, music: { ...at(0), x: x + W * 0.62, w: W * 0.38 }, picture: at(1), look: at(2), bar: at(3), risky: { x: X, y: 30, w: W, h: up - 84 }, said: { x: X, y: up - 35, w: W, h: 28 }, up: { x: X, y: up, w: W - half - 10, h: bh }, over: { x: X + W - half, y: up, w: half, h: bh }, go: { x: X, y: h - 16 - bh, w: W, h: bh }, keys: { x: 24, y: 26, w: w - 48, h: h - 52 }, shut: { x: w - 54, y: -46, w: 54, h: 46 } };
 }
 // buttons in a row, each as wide as its word needs: the same air beside every word. long: how wide each word is; least: no button narrower -> [[x, w], ...]
 export function shares(long, W, gap, least = 0) {
