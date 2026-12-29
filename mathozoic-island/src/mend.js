@@ -15,8 +15,8 @@ export const signOf = (w, m, ready) => `${ready ? `Mend: ${many(m.id, m.n)}` : `
 export async function make(G) {
   const S = G.of.stations, { isle, gather, me, view, carry, sounds, input } = G, F = isle.fence; if (!S || !F.hurts) return {};
   let J = null, L = [], look = 0, ring = 0, hum = null, over = 0; const V3 = (x, y, z) => new THREE.Vector3(x, y, z), at0 = () => [me.pos.x, me.pos.z], ready = (m) => S.stores.times({ [m.id]: m.n }, at0()) >= 1, read = () => { L = F.hurts(); look = 0.5; }, now = (id) => { const w = F.wall(id); return w && w.left < w.of ? w : null; };
-  // (a gate has its own sign, Open or Shut, at its leaves: this one's is at the post its leaf hangs on)
-  const shape = (w) => (w.gate ? { x: w.a[0], z: w.a[2], r: 0.2, heading: 0, half: 0 } : { x: (w.a[0] + w.b[0]) / 2, z: (w.a[2] + w.b[2]) / 2, r: 0.2, heading: Math.atan2(w.b[0] - w.a[0], w.b[2] - w.a[2]), half: Math.max(0, Math.hypot(w.b[0] - w.a[0], w.b[2] - w.a[2]) / 2 - 0.1) });
+  // (a gate has its own sign, Open or Shut, at its leaves: this one's is at its posts, whichever you stand at)
+  const post = (w, q) => (q && Math.hypot(w.b[0] - q.x, w.b[2] - q.z) < Math.hypot(w.a[0] - q.x, w.a[2] - q.z) ? w.b : w.a), shape = (w, q) => (w.gate ? { x: post(w, q)[0], z: post(w, q)[2], r: 0.2, heading: 0, half: 0 } : { x: (w.a[0] + w.b[0]) / 2, z: (w.a[2] + w.b[2]) / 2, r: 0.2, heading: Math.atan2(w.b[0] - w.a[0], w.b[2] - w.a[2]), half: Math.max(0, Math.hypot(w.b[0] - w.a[0], w.b[2] - w.a[2]) / 2 - 0.1) });
   const hush = () => { hum?.h?.stop?.(0.05); hum = null; }, end = () => { if (!J) return; if (J.state === 'ask') gather.ask.shut(); else if (J.state === 'hold') { gather.ask.ringOff(); hush(); } J = null; };
   // paid and written down in one: the piece is whole from now on, and seen to be when its logs are there
   function work(id) {
@@ -26,7 +26,7 @@ export async function make(G) {
   }
   const more = {
     get busy() { return !!J; }, stop() { end(); }, mate: () => null, update() {},
-    here(q, out) { if (J) return; for (const w of L) { const s = shape(w), d = Math.hypot(s.x - q.x, s.z - q.z); if (d > 5) continue; const m = mendOf(w), ok = ready(m); out.push({ kind: 'mend', id: 'mend' + w.id, ...s, reach: MEND.reach, past: String(w.id).split('.')[0] + '.', last: !ok ? 1.5 : w.gate ? -0.35 : 0.35, use: true, hold: !gather.math && ok, by: more, w, m, ready: ok }); } },
+    here(q, out) { if (J) return; for (const w of L) { const s = shape(w, q), d = Math.hypot(s.x - q.x, s.z - q.z); if (d > 5) continue; const m = mendOf(w), ok = ready(m); out.push({ kind: 'mend', id: 'mend' + w.id, ...s, reach: MEND.reach, past: String(w.id).split('.')[0] + '.', last: !ok ? 1.5 : w.gate ? -0.35 : 0.35, use: true, hold: !gather.math && ok, by: more, w, m, ready: ok }); } },
     sign(t, Q) { const [gap, ux, uz] = sideOf(t, me.pos.x, me.pos.z), d = Math.max(0, gap), x = me.pos.x + ux * d, z = me.pos.z + uz * d; Q.at = view.own && d < 0.9 ? V3(me.pos.x + Math.sin(view.yaw) * 1.3, me.pos.y + 1.4, me.pos.z + Math.cos(view.yaw) * 1.3) : V3(x, isle.heightAt(x, z) + 1.35, z); Q.text = signOf(t.w, t.m, t.ready); if (!t.ready) { Q.dull = true; return Q; } if (!gather.math && input.touch) Q.key = 'Hold'; return Q; },
     use(t) {
       if (J || !t.ready || carry.beam.busy) return; const w = now(t.w.id), m = w && mendOf(w); if (!w || !ready(m)) return; const at = V3(me.pos.x + (t.x - me.pos.x) * 0.5, isle.heightAt(t.x, t.z), me.pos.z + (t.z - me.pos.z) * 0.5); J = { state: 'ask', id: w.id, x: t.x, z: t.z };
