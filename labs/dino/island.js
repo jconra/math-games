@@ -239,13 +239,14 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const surfTops = {}, breaches = makeBreaches(), BREATHERS = new Set(SEA_BREATH.kinds);
   // (a model's own measures, as the Models Lab measured them: clips.json m)
   const meas = (name) => (clipInfo && clipInfo[name] ? clipInfo[name].m : null);
+  const picturesOf = (M) => { const L = new Set(); M.scene.traverse((o) => { if (o.isMesh) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) if (o.material[k]?.image) L.add(o.material[k]); }); return L; };
   const bringAnimals = async () => {
     if (gentle) say('animals', 'Bringing in the dinosaurs…');
     clipInfo = await (await fetch(BASE + 'clips.json')).json();
     const names = allModelNames();
     let got = 0;
     const M = await loadModels(names, BASE, { files: filesComing, lambert: tier0 !== 'gaming', breathe: gentle ? breathe : null, onEach: () => { got++; const w = 'Bringing in the dinosaurs… ' + got + ' of ' + names.length; if (gentle) along(got / names.length * 0.8, w); else onProgress(got / names.length, w); } }); for (const m of M.values()) moonOn(m);
-    const F = await work(flatSteps(renderer, M, { kept: kept && kept.flats })); group.add(F.mesh); flats = F; models = M;
+    const F = await work(flatSteps(renderer, M, { kept: kept && kept.flats })); group.add(F.mesh); flats = F; models = M; if (gentle) for (const m of M.values()) for (const t of picturesOf(m)) { renderer.initTexture(t); await breathe(); }          // (their skins handed to the graphics card now, while it has little to do)
     for (const name of SWIMMERS) { const S = M.get(name); if (S) S.scene.traverse((o) => { if (o.isMesh) seaLook.patch(o.material); }); } for (const m of M.values()) if (!SWIMMERS.has(m.name)) through.wear(m);
     // (DINO SOUND 4: each breathing swimmer's Surface clip measured once, as it is drawn: how high its body's top is at each moment)
     if (!gentle) await tops();
@@ -282,7 +283,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const makeBoulderSteps = () => stonesSteps({ L, land, group, flora: plants.flora, store, heightAt, bits: () => felled && felled.bits, seen: D.boulders.value, tier: D.soil.value, ground: D.ground.value }, seams);
   // (the first sight: when the plants are in, where a herd can be seen past them from the door; only then does the run begin)
   const asked = firstSight && clearing ? firstSight : null, findHerd = async () => { const h = asked.heading; herd = await work(herdSteps({ L, planted: plants.planted, ground, door: { x: clearing.x + Math.sin(h) * asked.out, z: clearing.z + Math.cos(h) * asked.out, y: clearing.y, heading: h } })); if (start) run(); };
-  const makePlantSteps = () => plantSteps(L, group, renderer, { ...how(), lib, gather, loose: !!loose, sown: gather ? planted.sown : null, away: asides?.jungle });
+  const makePlantSteps = () => plantSteps(L, group, renderer, { eye: gentle ? eye || camera : null, ...how(), lib, gather, loose: !!loose, sown: gather ? planted.sown : null, away: asides?.jungle });
 
   // ---- the light: the sun by the run's own hour (daylight.js), the sky dome by it ----
   const DL = newDaylight(), sunWay = new THREE.Vector3(), SUN = new THREE.Vector3(), MOON = new THREE.Vector3(), lightK = new THREE.Color();
@@ -636,6 +637,15 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   }
   // THE FIRST LOOK: the ground and the plants round where the eye will be (`eye`), and every picture and program handed to
   // the graphics card, a piece at a time, so the first frame of the island is a frame like any other
+  // (each program made ahead, one thing at a time, in the light it will be drawn in, of whatever there is by now: asked for as soon as the plants stand and as the animals are there, so that the graphics card makes them while
+  // the page still has its own work, and once more in the first look for whatever has come since)
+  const waits = [], made = new Set(), handed = new Set(), bare = (o, fn) => { const v = o.visible, kids = o.children; o.visible = true; o.children = []; try { fn(); } finally { o.children = kids; o.visible = v; } };
+  async function programsSoon(animals = true) {
+    const all = []; group.traverse((o) => { if (o.material) all.push(o); }); for (const M of animals ? models.values() : []) M.scene.traverse((o) => { if (o.isMesh) all.push(o); });
+    for (const o of all) { const p = o.material.userData.program || o.material; if (made.has(p)) continue; made.add(p);          // (program: those that say they share one)
+      bare(o, () => waits.push(renderer.compileAsync(o, camera, scene))); const g = renderer.properties.get(o.material).currentProgram; if (g && !handed.has(g)) { handed.add(g); if (handed.size % (ms >= 40 ? 12 : 3) === 0) await nextFrame(); } await breathe(); }          // (three new ones a frame, or twelve behind a picture that stands still: handed over many at once they hold up the browser itself)
+  }
+  let unseen = async () => {};
   async function firstLook() {
     say('round the eye', 'Laying out the plants…'); const from = eye || camera; from.updateMatrixWorld(); await gently(land.lay(from.position), { ms }); along(0.4, 'Laying out the plants…'); await gently(plants.lay(from), { ms }); felled.update(0, from, frustum); berries.update(from, frustum); if (boulders) boulders.update(0, from); fencing.update(0, from.position); if (lying) lying.update(0, from);
     say('first look', 'A first look…'); const seen = new Set();
@@ -643,14 +653,9 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     if (land.look) { await land.look.ready; for (const k in land.look.uniforms) await hand(land.look.uniforms[k].value); } for (const k in land.water.uniforms) await hand(land.water.uniforms[k].value); for (const k in plants.flora.uniforms) await hand(plants.flora.uniforms[k].value);
     for (const M of models.values()) { const mats = []; M.scene.traverse((o) => { if (o.isMesh) mats.push(o.material); }); for (const m of mats) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) await hand(m[k]); }
     along(0.4, 'A first look…');
-    // (each program made ahead, one thing at a time, in the light it will be drawn in; then each thing drawn once, on one dot of the screen, so
-    // its shape is on the graphics card. The page's own things are left out of it, by a layer nothing else uses, and the renderer is
+    // (each program made ahead; then each thing drawn once, on one dot of the screen, so its shape is on the graphics card. The page's own things are left out of it, by a layer nothing else uses, and the renderer is
     // handed back as it was before anything else can draw)
-    const all = [], waits = [], LAYER = 31; group.traverse((o) => { if (o.material) all.push(o); }); const made = new Set(), handed = new Set();
-    const bare = (o, fn) => { const v = o.visible, kids = o.children; o.visible = true; o.children = []; try { fn(); } finally { o.children = kids; o.visible = v; } };
-    const mods = [...models.values()].map((M) => M.scene); for (const m of mods) m.traverse((o) => { if (o.isMesh) all.push(o); });
-    for (const o of all) { const p = o.material.userData.program || o.material; if (made.has(p)) continue; made.add(p);          // (program: those that say they share one)
-      bare(o, () => waits.push(renderer.compileAsync(o, camera, scene))); const g = renderer.properties.get(o.material).currentProgram; if (g && !handed.has(g)) { handed.add(g); if (handed.size % (ms >= 40 ? 12 : 3) === 0) await nextFrame(); } await breathe(); }          // (three new ones a frame, or twelve behind a picture that stands still: handed over many at once they hold up the browser itself)
+    const LAYER = 31, mods = [...models.values()].map((M) => M.scene); await programsSoon();
     const glasses = through.glasses(models.values(), (m) => renderer.properties.get(m).currentProgram), asGlass = ([o, m], fn) => { const own = o.material; o.material = m; try { fn(); } finally { o.material = own; } };          // (an animal between him and the camera is seen through: that too is made now)
     for (const g of glasses) { asGlass(g, () => bare(g[0], () => waits.push(renderer.compileAsync(g[0], camera, scene)))); await nextFrame(); }
     await Promise.all(waits); await known(renderer, nextFrame); along(0.6, 'A first look…'); t0 = performance.now();
@@ -669,19 +674,22 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
     // (small things that say so, userData.look, are drawn in one go with their like: a frame each for fifty of them was most of a second. But the
     // first to be drawn by a program goes alone: that first time is the card's long one, and two of them in one frame are a stop)
     const sets = new Map(), warm = new Set(); for (const o of inGroup) { const p = renderer.properties.get(o.material).currentProgram, q = p && !warm.has(p) ? o : o.userData.look || o; warm.add(p); if (!sets.has(q)) sets.set(q, []); sets.get(q).push(o); }
-    for (const list of sets.values()) { await draw(list); along(0.6 + 0.3 * ++k / sets.size, 'A first look…'); await breathe(); } for (const m of mods) { const list = []; m.traverse((o) => { if (o.isMesh) list.push(o); }); await draw(list, m); await breathe(); }
+    // (what is not to be seen from here, ground under the sea, a kind of rock there is none of near, and is drawn by a program that has been drawn with: handed over once you are out and about, `unseen`)
+    land.update(from.position); const sees = (o) => { for (let p = o; p && p !== group; p = p.parent) if (!p.visible) return false; return true; }, once = new Set(), later = [];
+    for (const list of sets.values()) { const fresh = list.some((o) => { const p = renderer.properties.get(o.material).currentProgram, n = !once.has(p); once.add(p); return n; }); if (!fresh && !list.some(sees)) { later.push(list); continue; } await draw(list); along(0.6 + 0.3 * ++k / sets.size, 'A first look…'); await breathe(); } for (const m of mods) { const list = []; m.traverse((o) => { if (o.isMesh) list.push(o); }); await draw(list, m); await breathe(); }
     for (const g of glasses) { let p; asGlass(g, () => { p = draw([g[0]], g[2].scene); }); await p; await breathe(); } await cardDone(renderer, nextFrame);
+    unseen = async () => { while (later.length) { await draw(later.splice(0, 3).flat().filter((o) => o.parent)); await nextFrame(); await nextFrame(); } };
   }
   const loaded = (async () => {
     if (gentle) {
-      say('plants', 'Growing the plants…'); const animals = bringAnimals(); animals.catch(() => {}); readyPlants(await work(makePlantSteps(), 480, 'Growing the plants…')); asides = null; /* (what the workers made is in its place now) */ await Promise.all([animals, asked && findHerd(), (async () => { await work(felled.ahead()); await work(berries.ahead()); if (gather) boulders = await work(makeBoulderSteps()); if (lying) await work(lying.steps(eye || camera)); })()]); await felled.ready(); if (fencing.any) await fencing.begin({ breathe: gentle ? breathe : null, eye: (eye || camera).position }); if (asked && start) await herdAhead(); await firstLook();
+      say('plants', 'Growing the plants…'); const animals = bringAnimals(); animals.catch(() => {}); readyPlants(await work(makePlantSteps(), 480, 'Growing the plants…')); asides = null; const soon = Promise.all([programsSoon(false), animals.then(() => programsSoon())]); soon.catch(() => {}); /* (what the workers made is in its place now) */ await Promise.all([animals, asked && findHerd(), (async () => { await work(felled.ahead()); await work(berries.ahead()); if (gather) boulders = await work(makeBoulderSteps()); if (lying) await work(lying.steps(eye || camera)); })()]); await felled.ready(); if (fencing.any) await fencing.begin({ breathe: gentle ? breathe : null, eye: (eye || camera).position }); if (asked && start) await herdAhead(); await firstLook();
       while (until !== null || !st.buf) await nextFrame(); onProgress(1, 'Ready');
     } else await Promise.all([bringAnimals().catch((e) => { throw new Error('The models could not be loaded: ' + (e.message || e)); }), new Promise((go, no) => setTimeout(() => { try { readyPlants(drain(makePlantSteps())); const herdIn = asked && findHerd(); if (gather) boulders = drain(makeBoulderSteps()); if (lying) drain(lying.steps(eye || camera)); if (herdIn) herdIn.then(go, no); else go(); } catch (e) { no(new Error('The plants could not be made: ' + (e.message || e))); } }, 50))]);
     if (asked && start) while (until !== null || !st.buf) await nextFrame();          // (begun late: it is waited for, or its animals would appear out of nothing)
     if (fencing.any) await fencing.begin({ breathe: gentle ? breathe : null, eye: (eye || camera).position });
     return isle;
   })();
-  if (gentle) loaded.then(() => setTimeout(() => tops().catch((e) => console.error(e)), 6000), () => {});
+  if (gentle) loaded.then(() => setTimeout(() => unseen().then(tops).catch((e) => console.error(e)), 6000), () => {});
   loaded.catch((e) => onTrouble(e.message || String(e))).finally(() => away?.done());
 
   const isle = {

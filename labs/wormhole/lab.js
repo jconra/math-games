@@ -311,9 +311,11 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
   on('labRoof', (v) => { onRoof = !!v; if (ready) show(); });
   on('labShade', (v) => { casts = v; for (const g of shades) for (const m of g.children) m.castShadow = casts > (m.userData.fine ? 1 : 0); });
   stand(at || {});
-  if (walk) { [shapes.after, shapes.before] = await Promise.all([walkShapes({ built, cutter, ball: S.ball }), over ? null : walkShapes({ built, cutter })]); if (hosted) shades.push(shadeOf(over ? { shade: [], fine: [] } : shapes.before), shadeOf(shapes.after)); }
   // (the whole building's own, where it was left out: made afterwards, a little at a time, for whoever goes home by the machine: main.js asks)
   let madeWhole = null; const whole = () => (madeWhole ||= shapes.before || !walk ? Promise.resolve() : walkShapes({ built, cutter }).then((s) => { shapes.before = s; if (hosted) { root.remove(shades[0]); shades[0] = shadeOf(s); shades[0].visible = !S.after; } if (joined && !S.after) join(); }));
+  // (where one can walk: worked out by a worker, meanwhile the lab's pictures and programs are begun. Handed back before it is there only to a page that asked for the lab as it stands after the experiment: `over`, lab.walked)
+  const walked = !walk ? Promise.resolve() : Promise.all([walkShapes({ built, cutter, ball: S.ball }), over ? null : walkShapes({ built, cutter })]).then(([after, before]) => { Object.assign(shapes, { after, before }); if (hosted) { shades.push(shadeOf(over ? { shade: [], fine: [] } : before), shadeOf(after)); shades[0].visible = !S.after; shades[1].visible = S.after; } });
+  walked.catch(() => {}); if (!over) await walked;
   // (the programs those pictures are drawn with: asked for first, all at once, only those of what is seen in them, and waited for with a turn between, where
   // the first use of each would hold everything up till it is there)
   if (turn && !fits(mirror)) {
@@ -322,6 +324,6 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
     const list = []; own.traverseVisible((o) => { if (o.material) list.push(o); }); const done = programs(renderer, list, eye, own, rt);
     for (const o of day) o.visible = true; scene.add(root); await done; await known(renderer, turn); rt.dispose();
   }
-  probes(); if (dark) { for (const set of [...Object.values(SETS), ...Object.values(CUTS)]) for (const m of Object.values(set)) if (m && m.envMap === dark) { m.envMap = null; m.needsUpdate = true; } dark.dispose(); dark = null; } show(); ready = true; lab.whole = whole;
+  probes(); if (dark) { for (const set of [...Object.values(SETS), ...Object.values(CUTS)]) for (const m of Object.values(set)) if (m && m.envMap === dark) { m.envMap = null; m.needsUpdate = true; } dark.dispose(); dark = null; } show(); ready = true; lab.whole = whole; lab.walked = walked;
   return lab;
 }
