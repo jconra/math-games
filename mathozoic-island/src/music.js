@@ -24,17 +24,17 @@ export function makeMusic({ engine, ctx, dest, songs, voices, dice = Math.random
   const F = MUSIC, written = {}, stats = { notes: 0, late: 0, left: 0, songs: [] }, live = new Set(), going = new Set();
   const out = ctx.createGain(); out.gain.value = 1; out.connect(dest); let loud = 1, most = 0, wait = F.first, cur = null, gone = 0, under = 1;
   const bent = (p, to, secs) => { const t = ctx.currentTime; p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.linearRampToValueAtTime(to, t + secs); };
-  // (a song written out, then the echo of its room: a frame's work each, so they are done one at a time while nothing hangs on it)
-  const ready = (id) => { const S = written[id]; if (!S) { const s = songs[id](); written[id] = { ...s, notes: [...s.notes].sort((a, b) => a.at - b.at) }; } else if (!S.echo) S.echo = engine.makeImpulse(ctx, S.room, 2.6); else return false; return true; }, todo = ['chase', 'stalked', 'day', 'night'].filter((id) => songs[id]); let pause = 1;
+  // (a song written out, then the echo of its room, then the room itself, which takes the longest: a frame's work each, so they are done one at a time while nothing hangs on it)
+  const ready = (id) => { const S = written[id]; if (!S) { const s = songs[id](); written[id] = { ...s, notes: [...s.notes].sort((a, b) => a.at - b.at) }; } else if (!S.echo) S.echo = engine.makeImpulse(ctx, S.room, 2.6); else if (!S.room1) S.room1 = room(S); else return false; return true; }, room = (S) => { const c = ctx.createConvolver(); c.buffer = S.echo; return c; }, todo = ['chase', 'stalked', 'day', 'night'].filter((id) => songs[id]); let pause = 1;
   function begin(id) {
-    ready(id); ready(id); const S = written[id], g = ctx.createGain(), lim = ctx.createDynamicsCompressor(), rev = ctx.createConvolver(), parts = {}, own = [g, lim, rev];
-    lim.threshold.value = -8; lim.ratio.value = 6; lim.attack.value = 0.004; lim.release.value = 0.2; rev.buffer = S.echo; rev.connect(lim); lim.connect(g); g.connect(out); g.gain.value = 0;
+    ready(id); ready(id); const S = written[id]          /* (its room: the one made ready, or a new one while the last is still fading) */, g = ctx.createGain(), lim = ctx.createDynamicsCompressor(), rev = S.room1 || room(S), parts = {}, own = [g, lim, rev]; S.room1 = null;
+    lim.threshold.value = -8; lim.ratio.value = 6; lim.attack.value = 0.004; lim.release.value = 0.2; rev.connect(lim); lim.connect(g); g.connect(out); g.gain.value = 0;
     for (const [p, k] of Object.entries(S.mix)) { const d = ctx.createGain(), w = ctx.createGain(); d.gain.value = w.gain.value = k; d.connect(lim); w.connect(rev); parts[p] = { d, w }; own.push(d, w); }
     cur = { id, S, g, parts, own, from: ctx.currentTime + 0.12, next: 0, round: 0, voices: new Set(), loops: id === 'chase' || id === 'stalked', ends: Infinity }; going.add(cur); bent(g.gain, 1, F.fade[id][0]); stats.songs.push(id); if (stats.songs.length > 40) stats.songs.shift();
   }
   // (a song let go: no new notes, it fades, and what it was made of is taken down after)
   function leave(q, secs) { if (q.over) return; q.over = ctx.currentTime + secs; bent(q.g.gain, 0, secs); if (cur === q) cur = null; }
-  function clear(q) { for (const v of [...q.voices]) v.h?.stop?.(0.02); for (const n of q.own) try { n.disconnect(); } catch (_) { /* gone */ } going.delete(q); }
+  function clear(q) { for (const v of [...q.voices]) v.h?.stop?.(0.02); for (const n of q.own) try { n.disconnect(); } catch (_) { /* gone */ } q.S.room1 ||= q.own[2]; going.delete(q); }
   function sound(q, e, at) {
     if (most && live.size >= most) { stats.left++; return; } const P = q.parts[e.part]; if (!P) throw new Error(`the song "${q.id}" has no part "${e.part}" in its mix`);
     for (const v of voices(e, stats.notes)) {
