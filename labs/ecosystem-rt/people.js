@@ -325,7 +325,7 @@ function feeding(sim, a, q, h) {
   if (c.n < 1) return over(false); if (!q.siege) { const b = nearest(M, a.x, a.y); if (h && b && !safe(M, b.p) && b.d < roomOf(M, h) * 0.8 + a.len / 2) { q.meat = null; done(sim, a); return; } }          // (somebody comes: what it makes of him goes by the rules above)
   if (q.ph === 'fetch') { const by = dist(a, c.x, c.y) < near; if (dist(a, q.sx, q.sy) > 0.4 && !(by && stuck(sim, a))) { if (due || stuck(sim, a)) over(true); return; } q.v = 0; look(q, c.x, c.y); if (Math.abs(wrap(Math.atan2(c.y - a.y, c.x - a.x) - a.h)) < 0.35 || due) { phase(sim, a, 'eat', MIND.meat.most); say(sim, a, 'feeds', { smell: c.id }); } return; }
   // (one of a pack was called away from its own night: it eats its fill of this, and its own hunger is as it was)
-  const was = c.meat; q.v = 0; c.eater = a; if (q.siege || !HUNT[a.k]) c.meat = Math.max(0, c.meat - MIND.meat.bite * TICK * Math.min(1, a.m / 50)); else mouthful(sim, a, c, TICK); q.ate += was - c.meat; if (due || c.meat >= was || q.ate >= MIND.meat.fill * a.m) over(false);
+  const was = c.meat; q.v = 0; c.eater = a; if (q.siege) c.meat = Math.max(0, c.meat - MIND.meat.bite * TICK * Math.min(1, a.m / 50)); else mouthful(sim, a, c, TICK); q.ate += was - c.meat; if (due || c.meat >= was || (q.siege ? q.ate >= MIND.meat.fill * a.m : a.energy >= a.eMax * 0.985)) over(false);
 }
 
 // ---- SHUT IN: A WILD ONE THAT IS INSIDE WHEN THE RING CLOSES ---- (plant eaters and hunters alike, none that is tame or being fed. It wants out, and nothing of anybody: it goes along the wall, stops, looks out, goes on, calls,

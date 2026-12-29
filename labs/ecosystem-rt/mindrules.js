@@ -35,7 +35,7 @@ export const MIND = {
   // look, walk: seconds it stands and metres it goes between stands, round the fence; test: seconds between two that try the fence; tries: at one place; hold: how near the others keep to one another (metres)
   siege: { from: [105, 140], edge: 15, look: [2, 5.5], walk: [6, 12], test: [16, 30], claw: 3.4, leap: 1.5, tries: 2, hold: 7, open: 21, trot: 3.2, inside: 3, weak: 6 },
   // FOOD THAT SMELLS (a rack of meat, a bait): from so near a wild one walks right up to it (metres; how far off it is smelt is the simulation's own); it gives itself so long to get there, and stands eating so long at the most (seconds);
-  // one of a pack at the lab, and any small thief, eats so many kg a second (a hunter of the wild its own mouthfuls), till it has had so much of its own weight, and then goes. pull: the wall by the food is to them as if it were so many
+  // one of a pack at the lab eats so many kg a second (one of the wild its own mouthfuls, till it is full), till it has had so much of its own weight, and then goes. pull: the wall by the food is to them as if it were so many
   // metres nearer; round: so often they go round by the side it is on
   meat: { near: 16, secs: 60, most: 40, bite: 0.3, fill: 0.06, pull: 8, round: 0.75 },
   // the big one leans on the wall: so long each time, seconds between; what gives, and after how many, is the page's (it knows wood from stone)
