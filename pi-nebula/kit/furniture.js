@@ -228,14 +228,17 @@ export function table(p, v) {
 }
 export function dispenser(p) {
   // a tall unit against a wall: a lit drinks panel, three nozzles in a recess over a drip grille, a stack of cups
-  p.slab('white', -0.45, 0.45, 0.1, 1.95, 0.0, 0.55, { r: 0.016, cell: 0.6 });
+  // (the body in pieces round the recess: as one block it had the nozzles and the cups inside it, and the three lights in one plane with its front)
+  p.slab('white', -0.45, 0.45, 0.1, 1.95, 0.0, 0.34, { r: 0.006, cell: 0.6 });
+  p.slab('white', -0.45, 0.45, 0.1, 0.7, 0.34, 0.55, { r: 0.006, cell: 0.6 }); p.slab('white', -0.45, 0.45, 1.22, 1.95, 0.34, 0.55, { r: 0.006, cell: 0.6 });
+  for (const g of [-1, 1]) { const a = g * 0.45, b = g * 0.36; p.slab('white', Math.min(a, b), Math.max(a, b), 0.7, 1.22, 0.34, 0.55, { r: 0.006, cell: 0.6 }); const c = g * 0.352; p.slab('dark', Math.min(c, b), Math.max(c, b), 0.7, 1.22, 0.34, 0.545, { r: 0 }); }
   p.slab('black', -0.43, 0.43, 0, 0.1, 0.02, 0.5, { r: 0.01 });
   p.slab('black', -0.4, 0.4, 1.3, 1.82, 0.54, 0.57, { r: 0.012 });
   p.screen(SCREEN_RECT.drinks, 0.74, 0.185, [0, 1.62, 0.572], null, 1.2);
-  p.slab('dark', -0.36, 0.36, 0.7, 1.22, 0.4, 0.552, { r: 0.01 });
-  for (let k = 0; k < 3; k++) { const x = -0.22 + k * 0.22; p.cyl('chrome', 0.03, 0.1, [x, 1.14, 0.48], null, 12); p.cyl('black', 0.018, 0.04, [x, 1.07, 0.48], null, 10); p.glowSlab(['blue', 'orange', 'amber'][k], x - 0.05, x + 0.05, 1.2, 1.21, 0.548, 0.552); }
+  p.slab('dark', -0.352, 0.352, 0.708, 1.212, 0.34, 0.36, { r: 0 }); p.slab('dark', -0.352, 0.352, 0.7, 0.708, 0.34, 0.545, { r: 0 }); p.slab('dark', -0.352, 0.352, 1.212, 1.22, 0.34, 0.545, { r: 0 });
+  for (let k = 0; k < 3; k++) { const x = -0.22 + k * 0.22; p.cyl('chrome', 0.03, 0.12, [x, 1.152, 0.46], null, 12); p.cyl('black', 0.018, 0.04, [x, 1.072, 0.46], null, 10); p.glowSlab(['blue', 'orange', 'amber'][k], x - 0.05, x + 0.05, 1.2, 1.216, 0.53, 0.542); }
   p.slab('chrome', -0.34, 0.34, 0.72, 0.76, 0.4, 0.56, { r: 0.008 }); for (let k = 0; k < 8; k++) p.slab('dark', -0.32 + k * 0.085, -0.3 + k * 0.085, 0.755, 0.762, 0.42, 0.54, { r: 0 });
-  for (let k = 0; k < 5; k++) p.lathe('white2', [[0.001, 0.76 + k * 0.025], [0.045, 0.76 + k * 0.025], [0.05, 0.79 + k * 0.025], [0.001, 0.79 + k * 0.025]], 14, [0.32, 0.02, 0.47]);
+  for (let k = 0; k < 5; k++) p.lathe('white2', [[0.001, 0.76 + k * 0.025], [0.045, 0.76 + k * 0.025], [0.05, 0.79 + k * 0.025], [0.001, 0.79 + k * 0.025]], 14, [0.285, 0.005, 0.45]);
   p.slab('band', -0.43, 0.43, 0.4, 0.55, 0.55, 0.56, { r: 0.004 });
   p.light([0, 1.55, 0.8], 0.45, [0.4, 0.7, 1], [0, 0, 1], 2.5); p.light([0, 0.95, 0.65], 0.3, [0.9, 0.8, 0.6], [0, 0, 1], 1.5);
 }

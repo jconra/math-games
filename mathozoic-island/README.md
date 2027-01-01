@@ -3,7 +3,7 @@
 The game, first slice: the opening walk, then out of the control room's door onto the island among living dinosaurs, in first or third
 person, through a day and a night. Not linked from anywhere yet. Open `mathozoic-island/` (`index.html`) from any plain web server.
 
-WASD or the arrows walk, Shift runs, drag looks round, V changes between behind your shoulder and your own eyes, E (or a click on the
+WASD or the arrows walk, Shift runs, drag looks round, V (or the wheel, all the way in) changes between behind you and your own eyes, E (or a click on the
 sign) opens and shuts the door. On a phone: a stick under the left thumb, look with the right, a tap on the sign, a round button for V.
 Once the lab has landed: I or Tab (on a phone the round button with the bag) raises what you carry and folds it away, Esc or a click beside
 it folds it too, 1 to 5 take a tool in your hand and put it away. You can walk with it up.
@@ -162,7 +162,7 @@ it: only the lab's own plain shapes and the people are drawn in, or the sun woul
 
 Walk up to a tree with a wooden trunk, a boulder of 1.2 to 9 metres, a bush with ripe berries or fresh water. One sign says what can be done
 there, for one thing at a time; the door's own sign comes first. E takes the best axe to hand by itself. You step to where the blows are seen
-from behind your shoulder, and the question opens on a card beside the thing. Nothing waits meanwhile: the island goes on, and you can walk
+from behind you, and the question opens on a card beside the thing. Nothing waits meanwhile: the island goes on, and you can walk
 away. A wrong answer is another try. The right one sets you swinging, one heavy swing for each three chops; the tree falls away from you, its
 trunk goes up the beam and the stump stays. With the math off you hold the key while a ring fills, and the rest is the same;
 let go and the blows done stay done.

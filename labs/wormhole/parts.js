@@ -5,6 +5,7 @@
 // How a part looks where the sphere cuts it (cut.js): a box is a shell with a hollow inside; `solid(g)` marks one that is
 // solid right through (concrete).
 import * as THREE from 'three';
+import { apart } from './apart.js';
 import { PIECES } from '../../pi-nebula/kit/catalog.js';
 import { Piece } from '../../pi-nebula/kit/piece.js';
 import { wallPanel, trim } from '../../pi-nebula/kit/shell.js';
@@ -275,3 +276,5 @@ for (const [id, room] of Object.entries(ROOMS)) for (const [key, d] of Object.en
   if (PIECES[key]) throw new Error(`wormhole lab: rooms/${id}.js brings a part called ${key}, and there is one already`);
   PIECES[key] = { group: 'Wormhole lab', at: 'free', foot: [1, 1, 1], ...d, build: (p, v) => d.build(p, v, TOOLS) };
 }
+// (whatever stands or hangs in a room, the kit's as well as ours: no two parts of it in one plane, apart.js. Walls, floors and ceilings are as they are, but for the windows)
+for (const d of Object.values(PIECES)) if (d.at === 'free' || d.at === 'wall' || d.loose) { const build = d.build; d.build = (p, v, o) => { const r = build(p, v, o); apart(p); return r; }; }

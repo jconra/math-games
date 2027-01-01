@@ -36,6 +36,8 @@ export const views = {
 // ── the parts only this room has ──
 const TOPPING = { c: '#c9cac6', r: 0.32, m: 0.05, w: 0.4 }, CLOTH = { c: '#5d636b', r: 0.9, m: 0, w: 0.25 }, SHELL = { c: '#c2c3bf', r: 0.45, m: 0, w: 0.4 }, PAPER = { c: '#e4e2da', r: 0.9, m: 0, w: 0.05 }, WATER = { c: '#8fb3bd', r: 0.08, m: 0, w: 0 }, BLACK = { c: '#1d2024', r: 0.5, m: 0.1, w: 0.2 };
 const INK = { black: { c: '#1b1e24', r: 0.8, m: 0, w: 0 }, blue: { c: '#1d4fa3', r: 0.8, m: 0, w: 0 }, red: { c: '#b3281a', r: 0.8, m: 0, w: 0 }, green: { c: '#23723a', r: 0.8, m: 0, w: 0 }, pale: { c: '#bcd6e6', r: 0.8, m: 0, w: 0 }, grey: { c: '#8b9097', r: 0.9, m: 0, w: 0 } };
+// (each ink of a drawing a hair over the one before it: two lines of different ink that cross in one plane flicker)
+const over = (name, z) => z + Object.keys(INK).indexOf(name) * 3e-4;
 // a whole piece turned by some degrees on its spot ('papers 8')
 function spin(p, deg, { THREE, PI }) { if (!+deg) return; const m = new THREE.Matrix4().makeRotationY(+deg * PI / 180), q = new THREE.Vector3(); for (const part of p.parts) part.geo.applyMatrix4(m); for (const L of p.lights) { L.at = q.set(...L.at).applyMatrix4(m).toArray(); if (L.dir) L.dir = q.set(...L.dir).transformDirection(m).toArray(); } }
 // a shape from corners, the way each faces, and triangles
@@ -71,7 +73,7 @@ const above = (x, y, k) => [[-18, -10, 18, 14], [-14, -6, 14, 10], [-6, -6, 6, 6
 // THE WHITEBOARD, 2.8 m wide, its back at z = 0: a side view of the machine with the ball round it, what the field does, a few
 // numbers, the steps of the test, the field against the time; pens and a cloth on its ledge, a thin lamp over it
 function board(p, v, T) {
-  const X = 1.4, y0 = 0.95, y1 = 2.25, Z = 0.036, B = (name, w, lines) => pen(p, T, INK[name], w, lines, Z);
+  const X = 1.4, y0 = 0.95, y1 = 2.25, Z = 0.036, B = (name, w, lines) => pen(p, T, INK[name], w, lines, over(name, Z));
   p.slab({ c: '#eceeed', r: 0.28, m: 0, w: 0.08 }, -X, X, y0, y1, 0, 0.034, { r: 0.004, cell: 0.5 }); for (const y of [y0 - 0.02, y1]) p.slab('rail', -X - 0.02, X + 0.02, y, y + 0.02, 0, 0.045, { r: 0 }); for (const s of [-1, 1]) p.slab('rail', s * (X + 0.01) - 0.01, s * (X + 0.01) + 0.01, y0, y1, 0, 0.045, { r: 0 });
   p.slab('rail', -0.7, 0.7, y0 - 0.05, y0 - 0.035, 0, 0.11, { r: 0 }); for (const [x, c] of [[-0.5, INK.black], [-0.34, INK.blue], [-0.2, INK.red], [0.05, INK.green]]) { p.cyl('white2', 0.009, 0.1, [x, y0 - 0.026, 0.07], [0, 0.12, 1.5708], 6); p.cyl(c, 0.0095, 0.035, [x + 0.066, y0 - 0.026, 0.062], [0, 0.12, 1.5708], 6); } p.slab(BLACK, 0.32, 0.46, y0 - 0.035, y0 - 0.005, 0.04, 0.095, { r: 0 });
   // the machine on its floor, the ball round it, the gap's spark with the field pushing out from it
@@ -240,7 +242,7 @@ function bag(p, v, T) {
 
 // LINE DRAWINGS IN BLACK FRAMES, 0.95 m by 0.7, their middle 1.7 m up; the back at z = 0
 function frame(p, v, T) {
-  p.slab('black', -0.475, 0.475, 1.35, 2.05, 0, 0.03, { r: 0.005 }); p.slab(v === 'lab' ? { c: '#22445f', r: 0.8, m: 0, w: 0.05 } : PAPER, -0.45, 0.45, 1.375, 2.025, 0.03, 0.032, { r: 0, cell: 0.3 }); const B = (c, w, l) => pen(p, T, INK[c], w, l, 0.0335);
+  p.slab('black', -0.475, 0.475, 1.35, 2.05, 0, 0.03, { r: 0.005 }); p.slab(v === 'lab' ? { c: '#22445f', r: 0.8, m: 0, w: 0.05 } : PAPER, -0.45, 0.45, 1.375, 2.025, 0.03, 0.032, { r: 0, cell: 0.3 }); const B = (c, w, l) => pen(p, T, INK[c], w, l, over(c, 0.0335));
   if (v === 'lab') { B('pale', 0.006, above(0, 1.7, 0.0145)); B('pale', 0.004, [...letters('LAB', -0.41, 1.41, 0.04, 0), ...arrow([0.38, 1.42], [0.38, 1.5], 0.025)]); }
   else if (v === 'column') { B('black', 0.007, coils(0, 1.71, 0.25)); B('grey', 0.004, [[[-0.35, 1.44], [0.35, 1.44]], [[-0.2, 1.46], [-0.2, 1.96]], [[-0.22, 1.46], [-0.18, 1.46]], [[-0.22, 1.96], [-0.18, 1.96]], ...letters('7 M', -0.33, 1.69, 0.045, 0)]); }
   else for (let k = 1; k < 8; k++) B(k % 2 ? 'blue' : 'grey', 0.005, [-1, 1].map((s) => ring(s * k * 0.026, 1.7, k * 0.026 + 0.004, 18, 1.25)).concat(k === 1 ? coils(0, 1.7, 0.09) : []));

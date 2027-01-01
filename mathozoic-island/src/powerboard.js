@@ -107,8 +107,8 @@ export function makeBoard(G, P) {
 
   // ── up and down ──
   function open() { if (state) return true; if (gather.ask.isOpen || G.carry.open) return false; state = 'go'; goT = stuck = still = 0; lastP = [me.pos.x, me.pos.z]; wasOwn = view.own; asked = false; page = 0; pick = -1; return true; }
-  function up() { state = 'up'; t = 0; view.turnTo(true); sheet.show(true); sheet.dirty = true; sounds.play('plan opens', { at: at([0, 1, 6.7]) }); }
-  function shut() { if (!state) return; const was = state; state = null; if (q) { q = null; gather.ask.shut(); } if (was === 'up') { sheet.show(false); sounds.play('plan shuts', { at: at([0, 1, 6.7]) }); if (view.own !== wasOwn) view.turnTo(wasOwn); } canvas.style.cursor = ''; hot = false; }
+  function up() { state = 'up'; t = 0; view.fixed = true; view.turnTo(true); sheet.show(true); sheet.dirty = true; sounds.play('plan opens', { at: at([0, 1, 6.7]) }); }
+  function shut() { if (!state) return; const was = state; state = null; if (q) { q = null; gather.ask.shut(); } if (was === 'up') { sheet.show(false); sounds.play('plan shuts', { at: at([0, 1, 6.7]) }); view.fixed = false; if (view.own !== wasOwn) view.turnTo(wasOwn); } canvas.style.cursor = ''; hot = false; }
   function press(id) {
     if (state !== 'up' || q) return; const u = P.B.users.get(id); if (!u) return; const here = at([DESK.x, 1, DESK.z]);
     if (P.on(id) || P.wants(id)) { sounds.play('switch', { at: here }); P.want(id, false); return; }
