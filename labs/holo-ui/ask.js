@@ -18,7 +18,7 @@
 //   K.count({ at, wide, ringUp }), K.fill(part, { ticks, number, word }), K.ringOff()   a ring the page fills itself (a tree, a
 //                                 blow at a time)
 //   K.you = () -> { x, y, z } | null        the feet of whoever works, for every ring: it hangs beside them and the thing, never over their head and hands (logic.js ringBeside). null: nobody seen; unset: as asked
-// THE HELP. It opens only when asked for (Help, or H) and closes by its X, Esc, H or Help again; it costs nothing. It is gone through at the reader's own pace, a part at a time (helpparts.js partsOf), by the arrows at the
+// THE HELP. It opens only when asked for (Help, or H) and closes by its X, Esc, H or Help again; whoever wants it gets an easier one next (gathering.js answer). It is gone through at the reader's own pace, a part at a time (helpparts.js partsOf), by the arrows at the
 // picture's sides or the arrow keys: a sum worked on paper goes on a line of its working at a time, any other picture counts itself up. The sums before stay as lines over it, and pressing one shows that part again; the
 // picture of the whole problem stands under a worked sum; "? In your head" (or the ? key) says how this part's sum is done without paper. The last part is left at "= ?": the answer is picked on the card, in reach under it.
 import * as THREE from 'three';

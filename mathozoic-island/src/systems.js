@@ -18,12 +18,12 @@
 // WHAT A PERSON CAN USE (a sign at a thing, E, the card, the ring, how you are walked, where your partner stands) goes through gather.js's `more`, as a gate does (build.js):
 //   G.gather.more.push({ use, here, sign, before, update, mate, busy }), each thing it puts in `out` has `use` and `by`, that object itself
 // ONE THAT THROWS is said once, loudly, and left out from then on, with what it last saved kept: the rest of the game goes on.
-import { stepOf } from './step.js?v=2';
+import { stepOf } from './step.js?v=3';
 import { makeTurns } from './turns.js?v=1';
 import { makeKeys } from './keys.js?v=2';
 
 export const LIST = [
-  ['tellus', () => import('./tellus.js?v=7')],          // (what is sent home, "Tell us", "Is this question confusing?": first, so that every answer is heard)
+  ['tellus', () => import('./tellus.js?v=8')],          // (what is sent home, "Tell us", "Is this question confusing?": first, so that every answer is heard)
   ['weather', () => import('./weather.js?v=4')],          // (rain, thunderstorms, and what of them is heard)
   ['stations', () => import('./stations.js?v=19')],
   ['orders', () => import('./orders.js?v=17')],          // (your partner, asked for help)

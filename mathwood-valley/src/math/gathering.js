@@ -11,7 +11,7 @@
 //   deal(player, kind, { seed | rand, now })   -> Q, the question for this player now (changes player: save after). Its numbers
 //                                    come from the player's level and the seed, never from how big the thing in the world is
 //   answer(player, Q, i, { ms, helped, now }) -> { right, first, why, moved (-1, 0, +1 levels), level, step, into, count, pct }
-//                                    the first pick of a question is the one that counts, as in the other games; Help never costs
+//                                    the first pick of a question is the one that counts, as in the other games; right with Help was a little too hard: as much off the level as a miss, and the next one easier
 //   make(kind, step, { rand, first, last })   -> Q at a step of the ladder (from 1), for nobody in particular
 //   all(kind, step)               -> every set of numbers that step can deal (the tests go through them all)
 //   fix(player)                   -> the player with their levels and skill filled in (a store's `fix`: shared/players.js)
@@ -31,7 +31,7 @@
 // missed; each says which, in one line.
 
 import { addPlace, PLACE } from '../levels/places.js';
-import { levelFor, recordLevel, levelsOf, stateOf } from '../levels/model.js';
+import { levelFor, recordLevel, skipLevel, levelsOf, stateOf } from '../levels/model.js';
 import { record as recordSkill, skillOf } from './skill.js';
 import { workOf, seeded } from './longwork.js';
 
@@ -272,9 +272,9 @@ export function answer(player, q, i, { ms = null, helped = false, now = Date.now
   if (q.done || !(i in q.answers)) return null; const right = q.answers[i] === q.right, once = !q.missed, P = PLACE_OF[q.kind], L = P.levels.find((l) => l.id === q.id); let got = null;
   if (once) {          // (timed as a sit-down answer is; not once Help has been open: reading it is not slowness)
     const o = { right, ms: helped ? null : ms, sitDown: !helped && ms != null, size: q.help.length, now };
-    got = recordLevel(player, P.id, { ...o, level: L.id }); recordSkill(player, [{ strand: L.strand, at: L.grade }, ...L.also.map((a) => ({ strand: a.strand, at: a.grade, weight: a.weight }))], o);
+    got = right && helped ? (skipLevel(player, P.id, { now }), skipLevel(player, P.id, { now })) : recordLevel(player, P.id, { ...o, level: L.id }); recordSkill(player, [{ strand: L.strand, at: L.grade }, ...L.also.map((a) => ({ strand: a.strand, at: a.grade, weight: a.weight }))], o);
   }
   if (right) q.done = true; else q.missed = (q.missed || 0) + 1;
   const st = stateOf(player, P.id), at = P.levels.findIndex((l) => l.id === st.id);
-  return { right, first: once, why: q.whys[i], moved: got ? got.moved : 0, level: P.levels[at], step: at + 1, into: st.into, count: P.levels[at].count, pct: got ? got.pct : null, finding: !st.placed };
+  return { right, first: once, why: q.whys[i], moved: got ? got.moved : 0, level: P.levels[at], step: at + 1, into: st.into, count: P.levels[at].count, pct: got?.pct ?? null, finding: !st.placed };
 }

@@ -21,7 +21,7 @@ import { STAND } from '../../pi-nebula/src/player.js';
 import { ITEMS, bestTool, swingsFor } from '../../labs/holo-ui/logic.js?v=9';
 import { spotOf } from '../../labs/holo-ui/unit.js?v=1';
 import { PAGES } from '../../labs/holo-ui/holo.js?v=10';
-import { makeAsk } from '../../labs/holo-ui/ask.js?v=13';
+import { makeAsk } from '../../labs/holo-ui/ask.js?v=14';
 import { besideOf, quicken, CUT, WAYS } from '../../labs/holo-ui/swing.js?v=3';
 import { piecesOf } from '../../labs/dino/boulders.js?v=10';
 import { shapes as stones } from '../../labs/dino/rock.js?v=4';
@@ -40,8 +40,8 @@ import { makeBend } from './bend.js?v=3';
 import { makeArms } from './arms.js?v=3';
 import { isSown } from '../../labs/dino/gather.js?v=5';          // (a bush you planted bears more than a wild one: rules_farm.js)
 import { FARM } from './rules_farm.js?v=1';
-import { counting } from './counted.js?v=2';
-import { bring } from './step.js?v=2';
+import { counting } from './counted.js?v=3';
+import { bring } from './step.js?v=3';
 import { makeHold } from './holdsign.js?v=1';
 
 // how high over the thing's foot the card hangs, metres; the heights over your feet the axe is swung at (grip.js: lower or higher than these the arms do not go)

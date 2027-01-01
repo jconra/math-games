@@ -18,7 +18,7 @@ import { SETS, units, there } from '../../labs/holo-ui/recipes.js?v=6';
 import { ITEMS, count, bestTool } from '../../labs/holo-ui/logic.js?v=9';
 import { askHis } from '../../labs/holo-ui/histools.js?v=2';
 import { STAND } from '../../pi-nebula/src/player.js';
-import { stepOf } from './step.js?v=2';
+import { stepOf } from './step.js?v=3';
 import { RULES } from './rules.js?v=13';
 import { CHOSEN, LOOSE, next, wants, goesIn, back } from './parts.js?v=10';
 import { roomFor } from './stops.js?v=15';

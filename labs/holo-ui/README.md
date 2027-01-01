@@ -127,7 +127,7 @@ card.update(dt, camera, { W: innerWidth, H: innerHeight, held: keys.has('KeyE'),
   new one begins). `fix` fills them in. `answer` changes the player; saving is the game's. Each game keeps its own players under
   its own key: today a child's levels do not follow them from one game to another.
 - **What `answer` says**: `{ right, first, why, moved, step, level, into, count, pct, finding }`. Only the first pick of a question counts
-  (`first`), Help never does, and `moved` is -1, 0 or 1 when the player changed step.
+  (`first`), right with Help counts as much off the level as a miss (and the next one is easier), and `moved` is -1, 0 or 1 when the player changed step.
 - **Looking at a step**: `make('stone', 7)`, or by its name `make('tree', 'radius', { first: true })`. `PLACE_OF.tree.levels` is the
   ladder. A new step is one row there: its place on the school guide, the numbers it can deal, its words, its slips and its Help.
 - **Ore** has three steps already (`'ore'`), laid out and tested, not shown in the lab.
