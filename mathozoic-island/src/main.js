@@ -42,10 +42,10 @@ import { makeSigns } from './signs.js?v=13'; import { UNIT, sized, spotAt } from
 import { makeSounds, throughDoor } from './sounds.js?v=20';
 import { makeFeet, surfaceOf } from './feet.js?v=4';
 import { partOf, makeShade, ghost, pastLens } from './light.js?v=4';
-import { makeCarry, nameOf } from './carry.js?v=26';
+import { makeCarry, nameOf } from './carry.js?v=27';
 import { RULES } from './rules.js?v=13';
-import { openSave, makeSaver } from './save.js?v=15';
-import { makeGather } from './gather.js?v=33';
+import { openSave, makeSaver } from './save.js?v=16';
+import { makeGather } from './gather.js?v=34';
 import { STAGE, MELT } from './stage.js?v=5'; import { makeLight } from './scare.js?v=2'; import { TAKEN, happens, islandRests, tooLate } from './taken.js?v=2'; import { openSettings } from './settings.js?v=2';
 // (who the two of you are, and up from the table: the start menu's)
 import { CAST, other } from './cast.js?v=8'; import { wayFrom, narrow, aroundTable } from './chairs.js?v=2'; import { makeRising } from './rising.js?v=2';
@@ -203,7 +203,7 @@ function moveDoor() {
   if (!door.use()) return; if (!pushed) { pushed = true; isle.pause(document.hidden); } sounds.play(door.open ? 'pushed' : 'pulled', { at: at3.door.copy(doorAt).setY(doorAt.y + 1.1) }); lab.openDoor('control', door.open);
 }
 const eyes = () => view.turnTo(!view.own);
-$('eyes').onclick = () => input.press('KeyV'); $('bag').onclick = () => input.press('KeyI');
+$('eyes').onclick = () => input.press('KeyV'); $('bag').onclick = () => { $('bag').blur(); /* (else the next Space would press it again) */ input.press('KeyI'); };
 // (a slow finger too, and one that shakes a little: "Wind it" pressed for a second did nothing at all. It was the same button all the while)
 const tapped = (p) => { const [x, y] = spotAt(p.x, p.y, canvas); if (gather.over?.(x, y)) return; /* (the row of your weapons is there: weapons.js) */ if (carry.pressed(x, y, p.touch) || gather.pressed(x, y, p.touch)) return; if (signs.hit(camera, x, y, W, H, p.touch ? 26 : 6)) input.press('KeyE'); }; input.onPick(tapped); input.onSlow?.(tapped);
 document.addEventListener('visibilitychange', () => { rests(); if (document.hidden) saver?.now(); }); addEventListener('pagehide', () => saver.now());
@@ -215,7 +215,7 @@ let walked = 0, deep = 0, helps = ''; const TOO_DEEP = 'Too deep to wade';
 // (the same quiet line where the water stops you: while you still try, and a moment after)
 function wades(dt, move) { const x = me.pos.x + Math.sin(me.heading) * 0.45, z = me.pos.z + Math.cos(me.heading) * 0.45; deep = lab.S.after && !me.up && !systems?.of.canoe?.on /* (you sit in it, over the deep) */ && ways.deck?.at(me) == null /* (nor on a bridge) */ && move.mag > 0.3 && me.speed < 0.9 && isle.waterDepthAt(x, z) > OUT.waist ? 1.8 : Math.max(0, deep - dt); }
 function help() { const on = ((walked < 4 && clock > 1.5 && !Q.has('mute')) || deep > 0) && !(gather.ask.isOpen || carry.open || carry.beam.bar.want || (taken?.quiet && door.open));          // (never over a question, the pack, the bar or the scary start)
-  $('help').classList.toggle('on', on); if (on && deep > 0) { if (helps !== TOO_DEEP) $('help').textContent = helps = TOO_DEEP; } else if (on && !helps) $('help').innerHTML = helps = input.touch ? 'Left thumb walks, right thumb looks round' : '<b>W A S D</b> or arrows walk, <b>Shift</b> runs, drag to look round, <b>V</b> changes the view'; $('eyes').hidden = !input.touch; $('bag').hidden = !(input.touch && carry.S.on); }
+  $('help').classList.toggle('on', on); if (on && deep > 0) { if (helps !== TOO_DEEP) $('help').textContent = helps = TOO_DEEP; } else if (on && !helps) $('help').innerHTML = helps = input.touch ? 'Left thumb walks, right thumb looks round' : '<b>W A S D</b> or arrows walk, <b>Shift</b> runs, drag to look round, <b>V</b> changes the view'; $('eyes').hidden = !input.touch; $('bag').hidden = !carry.S.on; }
 
 // ── 6. a frame ──
 const SUN = new THREE.Vector3(0, 1, 0), eyeP = new THREE.Vector3(), headP = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), ray = new THREE.Vector3(), lookAt = {}, face = (P, p) => Math.atan2(p.x - P.pos.x, p.z - P.pos.z), others = []; let white = 0, sunUp = 40, dayLevel = 1;
@@ -307,19 +307,19 @@ let kept = false; const insideOnly = (head, dir, want) => { const z = planOf(hea
 // PLANNING AND BUILDING (base.js: P, the view from above, the fence that goes up): asked for once the door has been pushed open and never before. While it is up nothing else is
 // stepped, so everything stands still. ?plan= hands it lines to begin with (README), ?above= another way for the jungle to look from above
 let base = null, wanted = false; function planning(dt) {
-  if (!wanted && pushed && isleReady && !held && opening.step === 'out') { wanted = true; import('./base.js?v=28').then((m) => m.makeBase({ scene, camera, renderer, canvas, input, carry, gather, signs, sounds, view, ways, me, partner, name: people.name, isle, player: SAVE.player, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] },
+  if (!wanted && pushed && isleReady && !held && opening.step === 'out') { wanted = true; import('./base.js?v=29').then((m) => m.makeBase({ scene, camera, renderer, canvas, input, carry, gather, signs, sounds, view, ways, me, partner, name: people.name, isle, player: SAVE.player, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] },
     may: () => opening.step === 'out' && !held && !hands.on && !door.moving && !systems?.holds, unseen: () => covered, aside: () => !!systems?.aside(), indoors: (p) => lab.indoors(p), saved: () => saver.touch(), had: HERE ? BACK.plan : null, given: Q.get('plan'), look: Q.get('above') })).then((b) => {
     const drawn = carry.draw, keeps = SAVE.write; carry.draw = (r) => { drawn(r); b.draw(r); }; SAVE.write = (s) => keeps({ ...s, plan: b.plain() }); base = b; (function told() { if (window.__game) window.__game.base = b; else setTimeout(told, 30); })(); }).catch((e) => { console.error(e); oops('The planning could not be opened: ' + (e.message || e)); }); }
   return base ? base.step(dt) : false;
 }
 // PICKING UP AND MAKING (craft.js, loose.js): asked for in the same moment as the planning, and for the same reason never before. first thing each frame: its keys
 let craft = null, asked = false; function crafting() {
-  if (!asked && pushed && isleReady && !held && opening.step === 'out') { asked = true; import('./craft.js?v=18').then((m) => m.makeCraft({ scene, camera, renderer, canvas, input, me, partner, view, ways, carry, gather, sounds, isle, player: SAVE.player, floor: floorOf, lab: { x: LANDED.x, z: LANDED.z, r: 12.5 }, may: () => opening.step === 'out' && !held && !hands.on && !door.moving, saved: () => saver.touch() })).then((c) => { craft = c; (function told() { if (window.__game) window.__game.craft = c; else setTimeout(told, 30); })(); }).catch((e) => { console.error(e); oops('Making could not be opened: ' + (e.message || e)); }); }
+  if (!asked && pushed && isleReady && !held && opening.step === 'out') { asked = true; import('./craft.js?v=19').then((m) => m.makeCraft({ scene, camera, renderer, canvas, input, me, partner, view, ways, carry, gather, sounds, isle, player: SAVE.player, floor: floorOf, lab: { x: LANDED.x, z: LANDED.z, r: 12.5 }, may: () => opening.step === 'out' && !held && !hands.on && !door.moving, saved: () => saver.touch() })).then((c) => { craft = c; (function told() { if (window.__game) window.__game.craft = c; else setTimeout(told, 30); })(); }).catch((e) => { console.error(e); oops('Making could not be opened: ' + (e.message || e)); }); }
   craft?.keys();
 }
 // THE SYSTEMS (systems.js): all that came after the first axe, asked for once the planning and the making are there. first thing each frame: their keys
 let systems = null, called = false; function joined() {
-  if (!called && base && craft) { called = true; import('./systems.js?v=25').then((m) => { const S = m.makeSystems({ scene, camera, renderer, canvas, input, me, partner, people, view, ways, walls, carry, gather, signs, sounds, isle, base, craft, door, opening, building: lab, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, heading: LANDED.heading, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] }, player: SAVE.player, floor: floorOf, planOf, worldOf: P3, indoors: (p) => lab.indoors(p), inRoom, scare, own: OWN, risky, toStart, who: SAVE.who, governor: G, dials: DIALS, address: Q, oops, may: () => opening.step === 'out' && !held && !hands.on && !door.moving, saved: () => saver.touch(), unseen: () => covered, had: HERE ? BACK.more : null, at: HERE /* (where a saved game stood; `put`: where goOn found room for you) */ });
+  if (!called && base && craft) { called = true; import('./systems.js?v=26').then((m) => { const S = m.makeSystems({ scene, camera, renderer, canvas, input, me, partner, people, view, ways, walls, carry, gather, signs, sounds, isle, base, craft, door, opening, building: lab, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, heading: LANDED.heading, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] }, player: SAVE.player, floor: floorOf, planOf, worldOf: P3, indoors: (p) => lab.indoors(p), inRoom, scare, own: OWN, risky, toStart, who: SAVE.who, governor: G, dials: DIALS, address: Q, oops, may: () => opening.step === 'out' && !held && !hands.on && !door.moving, saved: () => saver.touch(), unseen: () => covered, had: HERE ? BACK.more : null, at: HERE /* (where a saved game stood; `put`: where goOn found room for you) */ });
     const drawn = carry.draw, keeps = SAVE.write; carry.draw = (r) => { drawn(r); S.draw(r); }; SAVE.write = (s) => keeps({ ...s, more: S.plain() }); systems = S; (function told() { if (window.__game) window.__game.systems = S; else setTimeout(told, 30); })(); return S.load(); }).then(() => { if (OVER) setTimeout(() => lab.whole().catch((e) => console.error(e)), 4000); }).catch((e) => { console.error(e); oops('The rest of the island could not be opened: ' + (e.message || e)); }); }
   systems?.keys();
 }

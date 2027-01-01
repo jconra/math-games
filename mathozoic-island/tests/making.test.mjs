@@ -2,12 +2,12 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { RULES } from '../src/rules.js?v=13';
-import { CHOSEN, LOOKS, LOOSE, next, wants, goesIn, back } from '../src/parts.js?v=11';
+import { CHOSEN, LOOKS, LOOSE, next, wants, goesIn, back } from '../src/parts.js?v=12';
 import { SETS, units, takeOut, giveBack } from '../../labs/holo-ui/recipes.js?v=7';
 import { store, add, count, weight, bestTool, ITEMS, ORDER } from '../../labs/holo-ui/logic.js?v=9';
-import { makeNear } from '../src/stores.js?v=9';
-import { tooThick } from '../src/reach.js?v=18';
-import { tidy } from '../src/save.js?v=15';
+import { makeNear } from '../src/stores.js?v=10';
+import { tooThick } from '../src/reach.js?v=19';
+import { tidy } from '../src/save.js?v=16';
 import { makeSum, stepFor } from '../src/makesum.js?v=9';
 import { LADDER } from '../../labs/holo-ui/making.js?v=10';
 

@@ -1,5 +1,5 @@
-// THE ELECTRIC FENCE (defence.js joins it; its numbers rules_defence.js `wire`): three copper wires on white insulators, two along the outside of a piece of fence that stands and one over its top, which you see from inside too. From above, "Wire" on the plan's
-// panel and a click on a side: it is there in light; on foot at it one press (a question first, with the math on) and the wire goes along it, a copper bar to a piece. Ten pieces are a section, each section a
+// THE ELECTRIC FENCE (defence.js joins it; its numbers rules_defence.js `wire`): three copper wires on white insulators, two along the outside of a piece of fence that stands and one over its top, which you see from inside too. From above, "Electric wire" on the plan's
+// third page (More) and a click on a side: it is there in light; on foot at it one press (a question first, with the math on) and the wire goes along it, a copper bar to a piece. Ten pieces are a section, each section a
 // thing of its own on the power board ("Electric fence", "Electric fence 2" ...) that runs on 1 power: when there is too little they go dark one after another. With power in it the wire hums and shows a
 // thin blue light by night, and what leans on it, claws at it or jumps at it gets a spark and runs. It never stings you or your partner, and nothing burns.
 //   makeWire(D) -> { step(dt), above(dt), live(piece), more, plain() }          a gate has no wire of its own: it stings when the piece beside it does
@@ -9,10 +9,10 @@ import { UNIT } from '../../labs/holo-ui/unit.js?v=1';
 import { LOOKS } from '../../labs/dino/fence.js?v=7';
 import { count } from '../../labs/holo-ui/logic.js?v=9';
 import { real } from './kinds.js?v=6';
-import { sideOf } from './reach.js?v=18';
+import { sideOf } from './reach.js?v=19';
 import { makeFlare } from './lights.js?v=9';
 import { DEFENCE } from './rules_defence.js?v=4';
-import { sections, powerFor, pieceOf, askWire, wires, EACH } from './wiresum.js?v=10';
+import { sections, powerFor, pieceOf, askWire, wires, EACH } from './wiresum.js?v=11';
 
 const W = DEFENCE.wire, V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), NONE = { x: 0, y: 0, mag: 0 }, mid = (p) => [(p.a[0] + p.b[0]) / 2, (p.a[2] + p.b[2]) / 2];
 BUILD.wire ||= (m) => { for (const x of [-0.5, 0.5]) m.tube([V3(x, 0, 0), V3(x, 1.1, 0)], 0.05, 7, C.bark, { v: 2, eu: 3 }); for (const y of [0.3, 0.6, 0.9]) { m.tube([V3(-0.5, y, 0.07), V3(0, y - 0.03, 0.08), V3(0.5, y, 0.07)], 0.014, 5, C.copper, { v: 3, eu: 2 }); for (const x of [-0.5, 0.5]) { m.at(T(x, y, 0.06, Math.PI / 2, 0, 0)); m.lathe([[0.05, -0.02], [0.05, 0.03], [0.03, 0.05]], 8, C.white, { eu: 4 }); m.end(); } } m.tri([V3(-0.02, 1.0, 0.16), V3(0.16, 0.62, 0.16), V3(0.03, 0.62, 0.16)], [[0, 0], [1, 0], [0.5, 1]], C.sulfur); m.tri([V3(0.0, 0.2, 0.16), V3(0.14, 0.58, 0.16), V3(-0.03, 0.58, 0.16)], [[0, 0], [1, 0], [0.5, 1]], C.sulfur); };
@@ -72,7 +72,7 @@ export function makeWire(D) {
 
   // ── from above: the plan panel's tool ──
   const fit = (q) => q.built && !q.gate, freeOf = (R, n) => plans.side(R, n).map((i) => R.pieces[i]).filter((q) => fit(q) && !wired.includes(q.id));
-  base.book?.tools?.push({ id: 'wire', word: () => (plans.runs.some((R) => R.pieces.some(fit)) && (wired.length || S.has('fabricator')) ? 'Wire' : null), say: (click) => (want.size ? `${want.size * EACH} copper for the wire` : click + ' a side for wire'), at(p) { const t = plans.at(p, fit); return t ? { run: t.run, ns: freeOf(t.run, t.piece.n).map((q) => q.n) } : null; },
+  base.book?.tools?.push({ id: 'wire', name: 'Electric wire', lines: ['An electric fence.', 'Shocks. Uses power.'], why: () => (S.has('fabricator') ? 'Needs a wall first.' : 'Needs a fabricator.'), word: () => (plans.runs.some((R) => R.pieces.some(fit)) && (wired.length || S.has('fabricator')) ? 'Wire' : null), say: (click) => (want.size ? `${want.size * EACH} copper for the wire` : click + ' a wall for the wire'), at(p) { const t = plans.at(p, fit); return t ? { run: t.run, ns: freeOf(t.run, t.piece.n).map((q) => q.n) } : null; },
     click(p) { read(); const t = plans.at(p, fit), L = t ? freeOf(t.run, t.piece.n) : []; if (!L.length) return false; const off = L.every((q) => want.has(q.id)); for (const q of L) if (off) want.delete(q.id); else want.add(q.id); asked = 0; plan(); return true; }, rows: () => (want.size ? [['Copper', want.size * EACH, count(carry.inv, 'copper'), count(carry.inv, 'copper') < want.size * EACH]] : []) });
 
   // ── on foot ── at the light of it: the wire goes along it, piece after piece, as far as the copper goes

@@ -3,10 +3,10 @@
 //   sleptOn(was, now, dt) -> seconds the stations have worked on while you slept      undone(data) -> { id: n } what comes back of a batch not finished      some(from, slot, n, to, fit) -> how many went over
 //   takes(r, n) -> { id: n }      most(r, stores, at, room)      works(data, dt, secs) -> [{ id, n }] done      coming(data), lying(data)      putAll(yours, box), takeFor(want, box, yours) -> { id: n } that went
 import { add, count, store, take as takeSlot } from '../../labs/holo-ui/logic.js?v=9';
-import { BUILDINGS, FROM, RECIPES } from './rules_things.js?v=9';
-import { takeOut } from './stores.js?v=9';
-import { ITEMS } from './goods.js?v=10';
-import { many, list as said } from './say.js?v=9';
+import { BUILDINGS, FROM, RECIPES } from './rules_things.js?v=10';
+import { takeOut } from './stores.js?v=10';
+import { ITEMS } from './goods.js?v=11';
+import { many, list as said } from './say.js?v=10';
 import { widthOf } from '../../labs/holo-ui/type.js?v=4';
 
 // (the same thing may be made at two stations, a board at the bench and at the sawmill: `at` says whose)
@@ -17,9 +17,9 @@ export const rowsFor = (at) => RECIPES.filter((r) => r.at === at && !UNOFFERED.h
 // what the page says of a recipe: its name, what it makes of what (or what the thing is good for), what its fire takes, what it wants ('' when nothing). Each fits on one line of the page
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 export function saysOf(r) { const L = Object.entries(r.of); return { name: ITEMS[r.id]?.name || r.id, line: L.length === 1 ? `${cap(many(L[0][0], L[0][1]))} ${L[0][1] === 1 ? 'makes' : 'make'} ${many(r.id, r.gives)}` : ITEMS[r.id]?.does || '', fire: r.burns ? `${cap(many(r.burns[0], 1))} on the fire is enough for ${r.burns[1]}` : '' }; }
-export const needsOf = (r, lacks) => (Object.keys(lacks).length ? `Needs ${said(lacks, Object.keys(lacks).length > 2 ? ', ' : ' and ')}` : ''), wantsOf = (r, lacks) => (Object.keys(lacks).length ? `${ITEMS[r.id]?.name || r.id} needs ${said(lacks, ', ')}` : '');
+export const needsOf = (r, lacks) => { if (!Object.keys(lacks).length) return ''; const t = `Needs ${said(lacks, Object.keys(lacks).length > 2 ? ', ' : ' and ')}`; return widthOf(t, LEAST) > 274 ? t.replaceAll(' bars', '') : t; /* ("4 iron, 4 copper, 2 boards": on one line of the button) */ }, wantsOf = (r, lacks) => { if (!Object.keys(lacks).length) return ''; const t = `${ITEMS[r.id]?.name || r.id} needs ${said(lacks, ', ')}`; return widthOf(t, LEAST) > 308 ? `Needs ${said(lacks, ', ')}` : t; /* (on one line of the page) */ };
 // the figures of what a station makes, in so much room however many there are: as large as they go (big at the most), in one row, and in two or more once they would be under 40 across
-export function cells(n, room, big) { const cols = Math.max(1, Math.min(n, Math.floor((room + 6) / 46))), gap = cols > 5 ? 6 : 8; return { cols, rows: Math.ceil(n / cols), gap, s: Math.min(big, Math.floor((room - gap * (cols - 1)) / cols)) }; }
+export function cells(n, room, big) { const most = Math.max(1, Math.min(n, Math.floor((room + 6) / 46))), cols = Math.ceil(n / Math.ceil(n / most)) /* (rows as even as they go, so that each is as large as it can be) */, gap = cols > 5 ? 6 : 8; return { cols, rows: Math.ceil(n / cols), gap, s: Math.min(big, Math.floor((room - gap * (cols - 1)) / cols)) }; }
 // a line of words in so much room: its size, smaller if it must be, never under `least` (tests/batch.test.mjs measures every line there is)
 export const LEAST = 8.5, sizeFor = (text, size, room, least = LEAST) => Math.max(least, Math.min(size, size * room / Math.max(1, widthOf(text, size))));
 // what a batch of n takes, the fuel too (a log melts so many: one begun is one spent)

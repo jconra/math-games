@@ -19,28 +19,28 @@ import { add, count } from '../../labs/holo-ui/logic.js?v=9';
 import { known, programs } from '../../labs/dino/gpuwait.js?v=1';
 import { apart, toOwn, toWorld, headingOf } from '../../labs/dino/footprint.js?v=2';
 import { inside } from '../../labs/dino/walk.js?v=6';
-import { BUILDINGS, LAB } from './rules_things.js?v=9';
+import { BUILDINGS, LAB } from './rules_things.js?v=10';
 import { STATIONS as R } from './rules_stations.js?v=2';
-import { makeStores, makeNear, load, wants } from './stores.js?v=9';
+import { makeStores, makeNear, load, wants } from './stores.js?v=10';
 import { pockets } from './pens.js?v=2';
-import { sideOf } from './reach.js?v=18';
-import { askBuild, holds, moved } from './stationsum.js?v=10';
-import { list as said, word, many } from './say.js?v=9';
-import { met } from './way.js?v=6';
+import { sideOf } from './reach.js?v=19';
+import { askBuild, holds, moved } from './stationsum.js?v=11';
+import { list as said, word, many } from './say.js?v=10';
+import { met } from './way.js?v=7';
 import { lightOf, rising, footOn } from './glow.js?v=6';
-import { makePlacing } from './placing.js?v=13';
-import { makeStation } from './station.js?v=16';
-import { joinWorks } from './works.js?v=18';
-import { joinCrates } from './crates.js?v=15';
+import { makePlacing } from './placing.js?v=14';
+import { makeStation } from './station.js?v=17';
+import { joinWorks } from './works.js?v=19';
+import { joinCrates } from './crates.js?v=16';
 import { KINDS } from './kinds.js?v=6';
-import { going, sleptOn } from './batch.js?v=10';
-import { joinTrough } from './trough.js?v=9';
+import { going, sleptOn } from './batch.js?v=11';
+import { joinTrough } from './trough.js?v=10';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), sum = (o) => Object.values(o).reduce((s, n) => s + n, 0), NONE = { x: 0, y: 0, mag: 0 }, CLEAR = 0.62, LANDS = { wood: 'log set', board: 'log set', stick: 'log set', stone: 'stone laid', rock: 'stone laid', rope: 'vine wound', vine: 'vine wound' };
 // WHAT ELSE STANDS THERE, for one that is to be placed: every station's own footprint, standing or still light (but `not`, the one being moved), and whatever solid is none of theirs: an old skeleton (oldbones.js)
 export const besides = (recs, solid, foot, not = null) => [...[...recs.values()].filter((b) => b.K && b.id !== not).map((b) => foot(b.K, b)), ...solid.filter((b) => !recs.has(b.id))];
 export async function make(G) {
-  const { scene, camera, renderer, isle, carry, gather, sounds, me, partner, view, ways, input, lab } = G, kinds = new Map(), recs = new Map(), V = new THREE.Vector3(), play = (n, v) => sounds.play(n, v ? { at: v } : {}), floor = (x, z) => isle.heightAt(x, z), mine = () => [me.pos.x, me.pos.z]; let next = 1, J = null, S = null;
+  const { scene, camera, renderer, isle, carry, gather, sounds, me, partner, view, ways, input, lab } = G, kinds = new Map(), recs = new Map(), V = new THREE.Vector3(), play = (n, v) => sounds.play(n, v ? { at: v } : {}), floor = (x, z) => isle.heightAt(x, z), mine = () => [me.pos.x, me.pos.z]; let next = 1, J = null, S = null, news = null;
   const saved = () => G.saved(), oops = (what, e) => { console.error(e); G.oops?.(`${what}: ${e.message || e}`); };
 
   // ── what there is to build with ── yours, then the crates that count at a place: all inside the same fence, or with none round it those near by
@@ -59,7 +59,7 @@ export async function make(G) {
   const mark = (b, quiet = false) => carry.map?.mark?.(b.id, { x: b.x, z: b.z, kind: b.kind === 'crate' ? 'crate' : 'building', name: b.K.name, quiet });
   isle.loose?.bar?.((x, z, r) => { for (const b of recs.values()) if (b.built && b.K && apart(b, x, z) < (r || 0)) return true; return false; });
   function join(b, K) { b.K = K; Object.assign(b, { w: K.w, d: K.d, tall: K.tall, round: !!K.round }); if (b.built) { if (!isle.build.get(b.id)) isle.build.put(solid(K, b)); mark(b, true); } }
-  function rec(q) { const b = { id: q.id, kind: q.kind, x: q.x, z: q.z, turn: q.turn || 0, put: q.put || {}, paid: !!q.paid, built: !!q.built, data: q.data || {}, obj: null, light: null, mark: null, y: 0, low: 0, seen: 0, air: 0, to(x, y, z, v = new THREE.Vector3()) { const p = toWorld(b, x, z); return v.set(p[0], b.y + y, p[1]); } }; b.seen = sum(b.put); recs.set(b.id, b); const K = kinds.get(b.kind); if (K) join(b, K); return b; }
+  function rec(q) { if (BUILDINGS[q.kind]?.made && !q.built) { q.paid = true; if (Object.keys(q.put || {}).some((id) => id !== q.kind)) q.put = { [q.kind]: 1 }; /* (a save from before it was made at the fabricator: metal was in it already) */ } const b = { id: q.id, kind: q.kind, x: q.x, z: q.z, turn: q.turn || 0, put: q.put || {}, paid: !!q.paid, built: !!q.built, data: q.data || {}, obj: null, light: null, mark: null, y: 0, low: 0, seen: 0, air: 0, to(x, y, z, v = new THREE.Vector3()) { const p = toWorld(b, x, z); return v.set(p[0], b.y + y, p[1]); } }; b.seen = sum(b.put); recs.set(b.id, b); const K = kinds.get(b.kind); if (K) join(b, K); return b; }
   const full = (b) => !Object.keys(wants(b.K.of, b.put)).length, all = (k) => [...recs.values()].filter((b) => b.built && b.kind === k);
 
   // ── how it looks ── made the first time you are near, or above it. The light is drawn from the very thing that will stand there
@@ -148,7 +148,7 @@ export async function make(G) {
   }
 
   // ── each frame ──
-  function raise(b) { ready(b); b.built = true; b.paid = false; isle.build.put(solid(b.K, b)); mark(b); b.rise = grows ? 0.6 : 0; b.up.top = b.y - b.low - 0.05; scene.add(b.obj); play('thing rises', b.to(0, 0.5, 0)); saved(); }
+  function raise(b) { ready(b); b.built = true; if (b.kind === 'bench' && all('bench').length === 1) news = 'bench'; b.paid = false; isle.build.put(solid(b.K, b)); mark(b); b.rise = grows ? 0.6 : 0; b.up.top = b.y - b.low - 0.05; scene.add(b.obj); play('thing rises', b.to(0, 0.5, 0)); saved(); }
   // (?raise=B, to choose by: it stands already as high as what has been brought, light above that, and goes the rest of the way when all is in)
   const grows = G.address?.get('raise') === 'B';
   function one(b, dt, high) {
@@ -159,13 +159,15 @@ export async function make(G) {
     if (!high && full(b) && !b.air && apart(b, me.pos.x, me.pos.z) > 0.42 && apart(b, partner.pos.x, partner.pos.z) > 0.42 && !beast(b)) raise(b);
   }
   // what this island has given you so far (once in your hands, a crate, or something that stands): what the Build page shows bright (way.js)
-  const had = new Set(G.had?.met || []); let counted = 0, clock = null; const note = (L) => { for (const q of L) if (q) had.add(q.id || q); }, tally = () => { note(carry.inv.slots); for (const c of S.boxes()) note(c.box.slots); for (const b of recs.values()) if (b.built && b.K) note(Object.keys(b.K.of || {})); };
+  const had = new Set(G.had?.met || []); let counted = 0, clock = null; const note = (L) => { for (const q of L) if (q) { const id = q.id || q; if (BUILDINGS[id]?.made && !had.has(id)) news = 'made'; had.add(id); } }, tally = () => { note(carry.inv.slots); for (const c of S.boxes()) note(c.box.slots); for (const b of recs.values()) if (b.built && b.K) note(Object.keys(b.K.of || {})); };
   // THE KEY FOR THE PLAN, told once there are logs enough in your pack for a first crate, or your partner has spoken of building (S.tells(), orders.js), and once more some minutes later; never again when you have been up there
   const plan = { told: 0, wait: 3, seen: !!(G.had?.list || []).length }; function planKey(dt) {
     if (plan.told >= 2 || plan.seen) return; if (G.base.open || recs.size || G.base.plans.runs.length) { plan.seen = true; return; } if (count(carry.inv, 'wood') < BUILDINGS.crate.of.wood && !plan.asked) return;
     if ((plan.wait -= dt) > 0 || carry.telling || carry.open || carry.beam.busy || sounds.saying || gather.busy || !G.may() || G.indoors(me.pos)) return; plan.told++; plan.asked = false; plan.wait = 240; carry.tell(input.touch ? 'Tap the bag, then Plan' : 'Press P to build');
   }
-  function step(dt, high = false) { if ((counted -= dt) <= 0) { counted = 0.5; tally(); if (!high) planKey(0.5); } flights(dt); for (let i = soon.length; i--;) if ((soon[i][0] -= dt) <= 0) soon.splice(i, 1)[0][1](); if (over > 0 && (over -= dt) <= 0) gather.ask.ringOff(); if (J && J.state === 'last' && (J.t += dt) > 0.35) J = null; for (const b of recs.values()) one(b, dt, high); if (!high) for (const b of S.fixed) b.K.step?.(b, dt); }
+  // (there is something new to build or to place: said once, when nothing else is being read: the workbench stands; the fabricator has power for the first time; the first of each thing made there is in your hands)
+  function tellNews() { if (S.fab && !had.has('fabricator') && G.of.power?.on?.('fabricator')) { had.add('fabricator'); news ||= 'fab'; } if (!news || carry.telling || carry.open || G.base.open || carry.beam.busy || gather.busy || S.page?.on) return; const t = input.touch; carry.tell(news === 'made' ? (t ? 'Tap the bag, then Plan, to place it' : 'Press P to place it') : news === 'bench' ? 'New things to build' + (t ? '' : '. Press P') : 'The fabricator can make new things'); news = null; }
+  function step(dt, high = false) { if ((counted -= dt) <= 0) { counted = 0.5; tally(); if (!high) { planKey(0.5); tellNews(); } } flights(dt); for (let i = soon.length; i--;) if ((soon[i][0] -= dt) <= 0) soon.splice(i, 1)[0][1](); if (over > 0 && (over -= dt) <= 0) gather.ask.ringOff(); if (J && J.state === 'last' && (J.t += dt) > 0.35) J = null; for (const b of recs.values()) one(b, dt, high); if (!high) for (const b of S.fixed) b.K.step?.(b, dt); }
 
   S = {
     G, R, kind, kinds, recs, stores, all, can, place, move, away, fly, give, spend, crates, foot, full, dress, yard: (x, z) => yardOf([x, z]), spent(b) { recs.delete(b.id); undress(b); saved(); }, make1, lay, seatOf: seat, page: null, has: (id) => all(id).length > 0 || !!LAB[id], got() { tally(); return met(had, S.has); }, boxes: () => [], changed() {}, get job() { return J; }, get busy() { return !!S.page?.on; }, get stands() { return !unseen && ![...recs.values()].some((b) => b.built && !b.obj && near(b, 90)); }, saved, play, oops, more,

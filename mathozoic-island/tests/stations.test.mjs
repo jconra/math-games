@@ -1,10 +1,10 @@
 // The stations' plain sums: what there is to make with (stores.js), what a building's next load is, and that every recipe has a machine: node --test mathozoic-island/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import '../src/goods.js?v=10';
+import '../src/goods.js?v=11';
 import { store, count, weight } from '../../labs/holo-ui/logic.js?v=9';
-import { makeStores, load, wants } from '../src/stores.js?v=9';
-import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=9';
+import { makeStores, load, wants } from '../src/stores.js?v=10';
+import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=10';
 
 const setup = (mine, ...boxes) => { const yours = store(100, 12, mine), crates = boxes.map((l) => ({ box: store(200, 12, l) })); return { yours, crates, S: makeStores({ yours, crates: () => crates }) }; };
 test('making draws on what you carry first, then on the crates, the nearest first, and says where each came from', () => {

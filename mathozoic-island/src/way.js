@@ -3,10 +3,15 @@
 //   ready(K, got, stands)     true: what it is made of has all been met, and the machine that must stand first stands. The crate is always ready: with it everything begins
 //   waits(K, got, stands)     null, or what it still waits for, in a few words
 //   inOrder(kinds, got, stands)   the ready ones first, then the others; each lot in the order of the way
-import { BUILDINGS, RECIPES, FROM } from './rules_things.js?v=9';
-import { a, word } from './say.js?v=9';
+import { BUILDINGS, RECIPES, FROM } from './rules_things.js?v=10';
+import { a, word } from './say.js?v=10';
 
 export const WAY = ['crate', 'bench', 'trough', 'fire', 'rack', 'crank', 'smelter', 'still', 'bush', 'sapling', 'canoe', 'lookout', 'wheel', 'sawmill', 'goodwheel', 'solar', 'floodlight', 'alarm', 'ballista', 'turret', 'incubator', 'miner'];
+// THE SECTIONS OF THE BUILD PAGE, each a bar with its name that opens onto what is in it (the game's maker, 2027-01-01: "a rectangle that just says Defenses and if you click on it then it opens up")
+export const SECTIONS = [['camp', 'Camp', ['crate', 'fire', 'trough', 'rack', 'still', 'canoe']], ['tools', 'Tools', ['bench', 'smelter', 'sawmill', 'incubator', 'miner']], ['power', 'Power', ['crank', 'wheel', 'goodwheel', 'solar']], ['defense', 'Defenses', ['lookout', 'ballista', 'floodlight', 'alarm', 'turret']], ['plants', 'Plants', ['bush', 'sapling']]];
+// shown(kinds, stands, ready): what is on the page now: what wants a machine that does not stand yet is not there, nor what is made at the fabricator until one is made (ready(K): how many wait to be placed)
+//   -> [{ id, name, list: [K, ...] }], no section empty
+export function sections(kinds, stands, ready) { const L = [...kinds].filter((K) => K.of && K.placed !== false && (!K.after || stands(K.after)) && (!K.made || ready(K) > 0)), at = new Set(SECTIONS.flatMap((s) => s[2])); return SECTIONS.map(([id, name, ids]) => ({ id, name, list: [...ids.map((k) => L.find((K) => K.id === k)).filter(Boolean), ...(id === 'camp' ? L.filter((K) => !at.has(K.id)) : [])] })).filter((s) => s.list.length); }
 const cap = (s) => s[0].toUpperCase() + s.slice(1), place = (id) => (BUILDINGS[id]?.name || id).toLowerCase();
 
 export function met(had, stands) {

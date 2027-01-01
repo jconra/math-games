@@ -109,6 +109,10 @@ export const BUILDINGS = {
   incubator: { name: 'Incubator', foot: [1, 1], of: { iron: 4, copper: 4, board: 2 }, after: 'fabricator', uses: 1, does: 'Keeps an egg warm until it hatches.' },
   miner: { name: 'Robot miner', foot: [2, 2], of: { iron: 8, copper: 6 }, after: 'fabricator', uses: 2, does: 'Digs at an ore site by itself, for days.' },
 };
+// MADE AT THE FABRICATOR, PLACED FROM ABOVE (2027-01-01, the game's maker: "don't show solar panel there unless you have built one with the fabricator"): what these take is paid at the machine, out comes the
+// thing itself, half the weight of its parts, in your pack or a crate like any other; that is all its building takes then, with no question a second time, and what comes back when it is taken away
+export const MADE = ['solar', 'floodlight', 'alarm', 'incubator', 'turret', 'miner'];
+for (const id of MADE) { const B = BUILDINGS[id], lb = (k) => GOODS[k].lb; RECIPES.push({ id, at: 'fabricator', of: B.of, gives: 1 }); GOODS[id] = { name: B.name, lb: Math.round(Object.entries(B.of).reduce((t, [k, n]) => t + lb(k) * n, 0) / 2), does: B.does, builds: true }; B.of = { [id]: 1 }; B.made = true; }
 // (weighed on 2026-12-27 against all the rest: a ring of 40 pieces of pointed logs is 120 logs, some 28 thin trees; at 4 a piece it was 60 trees, four times the work of the message home. Nine pointed logs stand in
 // a piece: each log you bring is cut in three)
 export const FENCES = { wood: { wood: 3 }, stone: { rock: 3 }, metal: { iron: 2 }, electric: { copper: 1 } };          // (electric: wire on a piece that stands; ELECTRIC pieces use one power)

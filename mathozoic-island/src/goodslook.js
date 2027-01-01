@@ -8,11 +8,11 @@ import './held.js?v=4';
 import { BUILD, HELD, SWAY, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=6';
 import { TOOLS } from '../../labs/holo-ui/swing.js?v=3';
 import { SHADE } from '../../labs/holo-ui/inventory.js?v=19';
-import { ITEMS } from './goods.js?v=10';
+import { ITEMS } from './goods.js?v=11';
 import { PIECES } from '../../labs/holo-ui/things.js?v=14';
 import * as THREE from 'three';
 
-Object.assign(SHADE, { bone: '#d4e6ff', bonehelmet: '#c2dcff', bonechest: '#aecdf6', bonebracers: '#b8d6fa', bonekilt: '#9cc0ee', fig: '#86b4ff', rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', saddle: '#8fc4f0', bigsaddle: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', dart: '#9a9cf6', meat: '#9fc6f4', dried: '#7f9fd8', driedfish: '#93b6e4', fish: '#6fd0ea', rifle: '#4a86d8', round: '#a8c8ff', circsaw: '#a6d0f4', gauss: '#70e0ff', torch: '#9ad0ff', net: '#86bdf0' });
+Object.assign(SHADE, { bone: '#d4e6ff', bonehelmet: '#c2dcff', bonechest: '#aecdf6', bonebracers: '#b8d6fa', bonekilt: '#9cc0ee', fig: '#86b4ff', rock: '#2f6fc8', copperore: '#3a6ad0', sulfur: '#9ad4ff', iron: '#6f9fe8', copper: '#58a0e0', board: '#a6e4ff', saddle: '#8fc4f0', bigsaddle: '#a6e4ff', pick: '#7fb2f0', ironpick: '#5f8be6', bow: '#4fb0e0', arrow: '#8accf6', dart: '#9a9cf6', meat: '#9fc6f4', dried: '#7f9fd8', driedfish: '#93b6e4', fish: '#6fd0ea', rifle: '#4a86d8', round: '#a8c8ff', circsaw: '#a6d0f4', gauss: '#70e0ff', torch: '#9ad0ff', net: '#86bdf0', solar: '#3f7fd0', floodlight: '#c8e6ff', alarm: '#7fc0f0', incubator: '#b4dcff', turret: '#5a98e0', miner: '#8ab0ec' });
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
 
 // ── what they are put together from ──

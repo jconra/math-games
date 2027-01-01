@@ -2,13 +2,14 @@
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { ITEMS } from '../src/goods.js?v=10';
+import { ITEMS } from '../src/goods.js?v=11';
 import { store, count, weight, fits, add } from '../../labs/holo-ui/logic.js?v=9';
-import { takes, most, works, coming, lying, inIt, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, cells, LEAST, undone, holding, some, going, pulled, sleptOn, HOUR } from '../src/batch.js?v=10';
+import { takes, most, works, coming, lying, inIt, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, cells, LEAST, undone, holding, some, going, pulled, sleptOn, HOUR } from '../src/batch.js?v=11';
 import { widthOf, wrap } from '../../labs/holo-ui/type.js?v=4';
-import { makeStores } from '../src/stores.js?v=9';
-import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=9';
-import { snapped, reason, WHY, nameOn, pageOf, crateOf, stationOf, TABS } from '../src/spot.js?v=9';
+import { makeStores } from '../src/stores.js?v=10';
+import { BUILDINGS, RECIPES, MADE } from '../src/rules_things.js?v=10';
+import { sections, SECTIONS } from '../src/way.js?v=7';
+import { snapped, reason, WHY, nameOn, pageOf, crateOf, stationOf, TABS } from '../src/spot.js?v=10';
 
 const S = (mine, ...boxes) => makeStores({ yours: store(100, 12, mine), crates: () => boxes.map((l) => ({ box: store(200, 12, l) })) }), iron = recipe('iron'), board = recipe('board');
 test('a batch takes its things so many times over, and the fuel by the log: one begun is one spent', () => { const [id, n] = Object.entries(iron.of)[0], per = iron.burns[1]; assert.equal(takes(iron, 3)[id], 3 * n); assert.equal(takes(iron, per).wood, 1); assert.equal(takes(iron, per + 1).wood, 2); assert.deepEqual(takes(board, 4), { wood: 4 }); });
@@ -53,11 +54,16 @@ test('what is on its way up the beam keeps its room: nothing taken out of a crat
 });
 // (2026-12-27: on a phone on its side the Build page was shrunk to half: names 4 pixels high, buttons 17)
 const SCREENS = [[1920, 1080], [1366, 768], [1280, 720], [1024, 768], [768, 1024], [915, 412], [851, 393], [800, 360], [667, 375], [412, 915], [400, 860], [360, 740]];
-test('the Build page fits every screen at its full size: names 9 high and whole, buttons for a thumb, nothing left out', () => {
-  const L = Object.values(BUILDINGS), deep = Math.max(...L.map((b) => Object.keys(b.of).length));
-  for (const [W, H] of SCREENS) { const Z = pageOf(W, H, L.length, deep), at = `${W}x${H}`; assert.ok(Z.h + TABS + 12 <= H, at + ' is too high'); assert.ok(Z.w <= W - 24, at); if (Z.low) assert.ok(Z.h <= H * 0.47, at + ' hides the ground'); else assert.ok(Z.w <= W * 0.56, at);
-    assert.ok(Z.leaves * Z.per >= L.length, at); assert.ok(Z.per <= Z.cols * Z.rows - (Z.leaves > 1 ? 1 : 0), at + ': no place for the leaf\'s button'); assert.ok(Z.leaves <= 3, `${at}: ${Z.leaves} leaves`); if (Z.small) assert.ok(Z.bh >= 38 && Z.cell >= 41 && Z.high >= 41, at);
-    for (const b of L) { const name = b.short || b.name, room = Z.cell - 4, T = nameOn(name, room); assert.ok(T.size >= 9); assert.equal(T.lines.join(' '), name); for (const t of T.lines) assert.ok(widthOf(t, T.size) <= room, `${at}: ${t}`); } }
+test('the Build page fits every screen with any section open, its things large, names whole, buttons for a thumb, nothing left out', () => {
+  const at = Object.entries(BUILDINGS).map(([id, K]) => ({ id, ...K })), L = sections(at, () => true, () => 1), counts = L.map((q) => q.list.length), deep = Math.max(...at.map((b) => Object.keys(b.of).length));
+  assert.deepEqual(L.flatMap((q) => q.list.map((K) => K.id)).sort(), Object.keys(BUILDINGS).sort()); assert.equal(new Set(SECTIONS.flatMap((q) => q[2])).size, at.length);
+  for (const [W, H] of SCREENS) for (const n of [0, ...counts]) { const Z = pageOf(W, H, counts, deep), rows = Math.ceil(n / Z.cols), h = Z.h(rows), o = `${W}x${H}`; assert.ok(h + TABS + 12 <= H, o + ' is too high'); assert.ok(Z.w <= W - 24, o); if (Z.low) assert.ok(h <= H * 0.47, o + ' hides the ground'); else assert.ok(Z.w <= W * 0.56, o);
+    assert.ok(Z.cols <= (Z.small ? 3 : 2)); assert.ok(Z.pic >= (Z.small ? 46 : 60), `${o}: figures ${Z.pic}`); assert.ok(Z.cell >= Z.pic + 6, o); assert.ok(Z.top + (Z.one ? Z.step : counts.length * Z.step) + rows * Z.high + Z.needs + Z.foot <= h, `${o} ${n}: it runs into what it takes`); if (Z.small) assert.ok(Z.bh >= 38 && Z.bar + 4 >= 38, o + " bars");
+    for (const b of at) { const name = b.short || b.name, T = nameOn(name, Z.cell - 6, 11); assert.ok(T.size >= 9); assert.deepEqual(T.lines, [name], `${o}: ${name} on one line`); } }
+});
+test('the Build page begins short: what wants the workbench comes with it, and what the fabricator makes once one is made', () => {
+  const at = Object.entries(BUILDINGS).map(([id, K]) => ({ id, ...K })), ids = (stands, have = {}) => sections(at, (id) => stands.includes(id) || id === 'fabricator', (K) => have[K.id] || 0).flatMap((q) => q.list.map((K) => K.id));
+  assert.deepEqual(ids([]), ['crate', 'fire', 'trough', 'rack', 'still', 'bench', 'smelter', 'bush', 'sapling']); assert.ok(ids(['bench']).includes('ballista')); for (const id of MADE) { assert.ok(!ids(['bench']).includes(id)); assert.ok(ids([], { [id]: 1 }).includes(id)); assert.deepEqual(BUILDINGS[id].of, { [id]: 1 }); const r = RECIPES.find((q) => q.id === id); assert.equal(r.at, 'fabricator'); assert.ok(r.of.iron && r.of.copper); }
 });
 // (2026-12-27: it hung over the crate at a quarter of the pack's size, its words 4 pixels high on a phone)
 test('the crate\'s page fits every screen: names 9 high and whole under every thing there is, slots for a thumb, as wide as the pack\'s own page', () => {

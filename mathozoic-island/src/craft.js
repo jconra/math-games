@@ -20,11 +20,11 @@ import { askHis } from '../../labs/holo-ui/histools.js?v=2';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { stepOf } from './step.js?v=3';
 import { RULES } from './rules.js?v=13';
-import { CHOSEN, LOOSE, next, wants, goesIn, back } from './parts.js?v=11';
+import { CHOSEN, LOOSE, next, wants, goesIn, back } from './parts.js?v=12';
 import { roomFor } from './stops.js?v=15';
-import { watchFrom } from './reach.js?v=18';
+import { watchFrom } from './reach.js?v=19';
 import { makeSum } from './makesum.js?v=9';
-import { makePicking, figureOf } from './loose.js?v=13';
+import { makePicking, figureOf } from './loose.js?v=14';
 import { lieMaterial } from './lie.js?v=6';
 
 const R = RULES.make, FULL = 'Full: drop something first', TAB = ['tab:make', 'Make'], NONE = { x: 0, y: 0, mag: 0 }, SETTLE = 0.24, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (k) => k * k * (3 - 2 * k);

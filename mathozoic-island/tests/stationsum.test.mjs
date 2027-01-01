@@ -1,9 +1,9 @@
 // The stations' questions (src/stationsum.js): true, at the child's step, four answers with one right, Help that comes to it and never says it: node --test mathozoic-island/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { askBuild, askBatch, holds } from '../src/stationsum.js?v=10';
-import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=9';
-import { many, much, list } from '../src/say.js?v=9';
+import { askBuild, askBatch, holds } from '../src/stationsum.js?v=11';
+import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=10';
+import { many, much, list } from '../src/say.js?v=10';
 
 const GRADES = [0, 5, 10, 20, 30, 40, 50, 60], F = { '+': (a, b) => a + b, '−': (a, b) => a - b, '×': (a, b) => a * b, '÷': (a, b) => a / b };
 function sound(q, what) {

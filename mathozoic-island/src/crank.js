@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Maker, CELL as C, T, lash } from '../../labs/holo-ui/items.js?v=6';
 import { real, plank, round } from './kinds.js?v=6';
-import { BUILDINGS } from './rules_things.js?v=9';
+import { BUILDINGS } from './rules_things.js?v=10';
 import { POWER } from './rules_power.js?v=2';
 import { makeLamp } from './powerlamp.js?v=1';
 import { makeWinding } from './winding.js?v=1';

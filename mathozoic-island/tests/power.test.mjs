@@ -80,5 +80,5 @@ test('the lab lights the ground round it by night and in a storm, and not by day
 });
 test('from small to big: the crank comes first, out of what lies about and the workbench, then the wheel, then the panels', () => {
   const logs = (of) => (of.wood || 0) + (of.board || 0) / RECIPES.find((r) => r.id === 'board').gives, melted = (of) => Object.keys(of).some((id) => RECIPES.find((r) => r.id === id)?.at === 'smelter'), { crank, wheel, solar } = BUILDINGS;
-  assert.ok(!melted(crank.of) && !melted(wheel.of), 'no metal in either'); assert.ok(logs(crank.of) < logs(wheel.of) && crank.of.rope < wheel.of.rope, 'the crank is the smaller job'); assert.equal(crank.after, 'bench'); assert.ok(melted(solar.of) && solar.after === 'fabricator');
+  assert.ok(!melted(crank.of) && !melted(wheel.of), 'no metal in either'); assert.ok(logs(crank.of) < logs(wheel.of) && crank.of.rope < wheel.of.rope, 'the crank is the smaller job'); assert.equal(crank.after, 'bench'); assert.ok(melted(RECIPES.find((r) => r.id === 'solar').of) && solar.after === 'fabricator');
 });

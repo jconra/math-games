@@ -6,7 +6,7 @@
 //   S.times(of, at)        how many times over `of` could be paid             S.lacks(of, at) -> { id: n } what is missing of it
 // A big stone is worth three small ones in whatever asks for big ones (rules_things.js WORTH): have() counts only the thing itself, times/lacks/take know the worth.
 import { count, add, take as takeSlot } from '../../labs/holo-ui/logic.js?v=9';
-import { WORTH } from './rules_things.js?v=9';
+import { WORTH } from './rules_things.js?v=10';
 
 // n of a thing out of one store, whichever slots it lies in: how many came
 export function takeOut(s, id, n) { let left = n; for (let i = 0; i < s.slots.length && left > 0; i++) { const q = s.slots[i]; if (q && q.id === id) left -= takeSlot(s, i, left)?.n || 0; } return n - left; }

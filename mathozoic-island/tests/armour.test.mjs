@@ -5,8 +5,8 @@ if (DIR) register('data:text/javascript,' + encodeURIComponent(`export async fun
 const skip = DIR ? false : 'three.js not found (set THREE_DIR): NOT checked';
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'getImageData' || k === 'createImageData' ? (a, b, w = a, h = b) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }) : k === 'measureText' ? () => ({ width: 1 }) : String(k).startsWith('create') ? () => ({ addColorStop() {} }) : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ width: 1, height: 1, style: {}, getContext: () => ctx }), createElementNS: () => ({ style: {} }) };
-import { ARMOUR, BONES, leftOf } from '../src/rules_armour.js?v=1'; import { RECIPES } from '../src/rules_things.js?v=9'; import { ITEMS } from '../src/goods.js?v=10'; import { DANGER } from '../src/rules_danger.js?v=9'; import { add, count, store, take, weight } from '../../labs/holo-ui/logic.js?v=9';
-import { startsAt } from '../src/batch.js?v=10'; import { LANDING } from '../../labs/dino/clearing.js?v=2'; import { loadLand } from '../../labs/ecosystem-rt/island.js?v=34';
+import { ARMOUR, BONES, leftOf } from '../src/rules_armour.js?v=1'; import { RECIPES } from '../src/rules_things.js?v=10'; import { ITEMS } from '../src/goods.js?v=11'; import { DANGER } from '../src/rules_danger.js?v=9'; import { add, count, store, take, weight } from '../../labs/holo-ui/logic.js?v=9';
+import { startsAt } from '../src/batch.js?v=11'; import { LANDING } from '../../labs/dino/clearing.js?v=2'; import { loadLand } from '../../labs/ecosystem-rt/island.js?v=34';
 const IDS = Object.keys(ARMOUR.pieces), used = LANDING.filter((p) => !p.lacks), far = (a, x, z) => Math.hypot(a[0] - x, a[1] - z);
 
 test('four pieces, each made at the bench of bones and rope, one of each and no more; all together take half off a blow, and they weigh', () => {
@@ -25,7 +25,7 @@ test('the single bones of each lie where they can be reached: outside of what st
 });
 // a game of straw: a pack, a body nobody dresses (the models are never there: a page's own to fetch), nothing drawn
 async function straw(had = null, scare = 'adventure') {
-  const THREE = await import('three'), { make } = await import('../src/armour.js?v=9'), heard = [], inv = store(100, 12), P = (x, z) => ({ pos: new THREE.Vector3(x, 0, z), c: {} }), G = { had, scene: new THREE.Scene(), me: P(0, 0), partner: P(1, 0), people: {}, sounds: { play(n, o) { heard.push([n, o.k ?? 1]); } }, gather: { more: [] }, renderer: {}, isle: {}, building: {}, scare: () => scare, saved() { G.times = (G.times || 0) + 1; }, carry: { inv, own: { open: false }, fits: () => 1, give: (id, n) => { if (G.full === id) return 0; add(inv, id, n); return n; }, map: { mark() {}, unmark() {} }, A: { changed() {}, wearing: () => 'Lab coat', people: { figure: () => 'plain' } } } };
+  const THREE = await import('three'), { make } = await import('../src/armour.js?v=10'), heard = [], inv = store(100, 12), P = (x, z) => ({ pos: new THREE.Vector3(x, 0, z), c: {} }), G = { had, scene: new THREE.Scene(), me: P(0, 0), partner: P(1, 0), people: {}, sounds: { play(n, o) { heard.push([n, o.k ?? 1]); } }, gather: { more: [] }, renderer: {}, isle: {}, building: {}, scare: () => scare, saved() { G.times = (G.times || 0) + 1; }, carry: { inv, own: { open: false }, fits: () => 1, give: (id, n) => { if (G.full === id) return 0; add(inv, id, n); return n; }, map: { mark() {}, unmark() {} }, A: { changed() {}, wearing: () => 'Lab coat', people: { figure: () => 'plain' } } } };
   const err = console.error; console.error = () => {}; const S = await make(G); return { G, S, inv, heard, done() { console.error = err; } };
 }
 test('worn at a press and off at the next, saved at once; still in the pack, so it weighs; put down it is off; a blow is less by what is on, and only yours', { skip }, async () => {

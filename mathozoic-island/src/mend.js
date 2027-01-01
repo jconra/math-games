@@ -4,9 +4,9 @@
 // Your partner mends as well: when told to build, and by themselves while nothing else is asked of them (jobs.js, orders.js).
 //   G.of.mend.all() -> [{ id, look, gate, left, of, ... }]  the pieces that are hurt now         more: gather.js's (here, sign, use ...)
 import * as THREE from 'three';
-import { sideOf } from './reach.js?v=18';
-import { mendOf, askMend } from './mendsum.js?v=4';
-import { many } from './say.js?v=9';
+import { sideOf } from './reach.js?v=19';
+import { mendOf, askMend } from './mendsum.js?v=5';
+import { many } from './say.js?v=10';
 import { MEND } from './rules_mend.js?v=1';
 
 const NONE = { x: 0, y: 0, mag: 0 }, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), LANDS = { wood: 'log set', rock: 'stone laid', iron: 'part laid' };

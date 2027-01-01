@@ -1,7 +1,7 @@
 // The plan of your fences (src/plans.js, src/pens.js) over the island's own fences (labs/dino/fencing.js): what a plan takes, what your wood builds, a ring never without a gate,
 // taking down, and all of it kept and opened again.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { makePlans, handy, TIERS, MAKES } from '../src/plans.js'; import { FENCES } from '../src/rules_things.js?v=9'; const EACH = FENCES.wood.wood, STONES = FENCES.stone.rock;
+import { makePlans, handy, TIERS, MAKES } from '../src/plans.js'; import { FENCES } from '../src/rules_things.js?v=10'; const EACH = FENCES.wood.wood, STONES = FENCES.stone.rock;
 import { pockets, makeWay } from '../src/pens.js'; import { inFront } from '../src/reach.js';
 import { fence as labSum, sides, long } from '../../labs/holo-ui/logic.js?v=9';
 import { makeFencing } from '../../labs/dino/fencing.js?v=10'; import { widthOf, fitted } from '../../labs/holo-ui/type.js?v=4'; import { readFileSync } from 'node:fs';
@@ -141,4 +141,10 @@ test('a piece broken out of what stood is told from one never built: its light i
   const SH = { plan: 0, next: 1, barred: 2, lit: 3, stands: 4, gone: 5 }, P = plans(); draw(P, RING); P.click(RING[0]); const R = P.runs[0], bay = (Q, n) => Q.light(SH).bays.find((b) => Math.hypot(b[0][0] - Q.runs[0].pieces[n].a[0], b[0][1] - Q.runs[0].pieces[n].a[1]) < 1e-6 && !Q.runs[0].pieces[n].built)?.[2]; for (const n of [0, 1, 2, 4]) assert.ok(P.build(R, n), n);
   P.I.api.takeDown([R.pieces[1].id]); P.look(); assert.ok(R.pieces[1].gone && !R.pieces[3].gone); assert.equal(bay(P, 1), SH.gone); assert.equal(bay(P, 3), SH.plan); P.look(); assert.ok(R.pieces[1].gone, 'and stays so');
   const Q = makePlans({ fence: P.I.api, lab: LAB, saved: JSON.parse(JSON.stringify(P.plain())) }); assert.ok(Q.runs[0].pieces[1].gone && !Q.runs[0].pieces[3].gone); assert.ok(P.build(R, 1)); P.look(); assert.ok(!R.pieces[1].gone); assert.ok(!('b' in P.plain().runs[0]), 'nothing of it is kept'); P.down(R, 0); assert.ok(R.pieces.every((p) => !p.gone)); assert.equal(bay(P, 0), SH.plan);
+});
+
+test('what stands is taken down, or made over, only from the little page at the wall itself, and never before it has asked; what is no fence is on a page of its own, each with what it is for', () => {
+  const src = (f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), base = src('base.js'), B = base.slice(base.indexOf('const B = [...TIERS'), base.indexOf("['done', 'Done']]")); for (const id of ["'down'", "'better'", 'tools']) assert.ok(!B.includes(id), id + ' among the kinds of fence');
+  assert.match(base, /if \(id === 'down'\) \{ const L = standing\(m\); sure\(/); assert.equal(base.split('takeDown(').length, 3, 'called from there alone'); assert.match(src('placing.js'), /if \(b\.built\) base\.sure\(/); assert.match(src('bridge.js'), /if \(r\.built && base\.sure\)/);
+  for (const f of ['wire.js', 'bridge.js']) for (const [, a, b] of src(f).matchAll(/push\(\{ id: '\w+', name: '[^']+', lines: \['([^']+)', '([^']+)'\]/g)) for (const t of [a, b]) assert.ok(widthOf(t, fitted(t, 9.5, 124)) <= 125, `runs out of its card on a phone: ${t}`);
 });

@@ -9,11 +9,11 @@ import { UNIT } from '../../labs/holo-ui/unit.js?v=1';
 import { Panel } from '../../labs/holo-ui/holo.js?v=10';
 import { drawFrame, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=4';
-import { HOME } from './rules_home.js?v=10';
+import { HOME } from './rules_home.js?v=11';
 import { JOBS, GIFTS } from './letters.js?v=2';
-import { herdOf, tallest, giants, callIt, pictureOf, isSea, frameOf, before } from './homeplain.js?v=12';
-import { makeParcel, makeBeacon } from './homelight.js?v=11';
-import { makeGifts } from './homegifts.js?v=12';
+import { herdOf, tallest, giants, callIt, pictureOf, isSea, frameOf, before } from './homeplain.js?v=13';
+import { makeParcel, makeBeacon } from './homelight.js?v=12';
+import { makeGifts } from './homegifts.js?v=13';
 
 const R = HOME.jobs, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 export function makeJobs({ G, S, world, front, saved }) {
