@@ -7,7 +7,7 @@ import { pose, down, CUTS, LONG, FAR } from '../src/millpose.js?v=1';
 import { recipe, takes, works, coming, lying, holding, undone, rowsFor, saysOf } from '../src/batch.js?v=12';
 import { askBatch } from '../src/stationsum.js?v=12';
 import { BUILDINGS } from '../src/rules_things.js?v=11';
-import { STATIONS as R } from '../src/rules_stations.js?v=2';
+import { STATIONS as R } from '../src/rules_stations.js?v=3';
 
 const M = 'sawmill', saw = recipe('board', M), SECS = R.sawmill.secs, near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} and ${b}`);
 test('a log gives three boards at the sawmill and two at the bench, and each station knows its own', () => {

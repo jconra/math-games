@@ -8,6 +8,6 @@ async function shop(kept = {}) {
 }
 // (2026-12-27: with its last piece the list of what is to come is gone in that same frame, the fabricator asked for its first line, and the part "stations" was out of the game: no bench, no crate had a sign any more)
 test('the fabricator past its last piece: the pieces lie there, what was drawn in light stands whole, and it can be set to work again', o, async () => {
-  const W = await shop({ fab: { q: [['circsaw', 2, 2]] } }), secs = W.S.R.fabricator.secs; W.go(secs * 0.5); assert.ok(W.fab.view, 'drawn in light as it is made'); W.go(secs * 2); assert.deepEqual(W.fab.data.out, { circsaw: 2 }); assert.equal(W.fab.data.q, undefined); assert.equal(W.fab.view?.id, 'circsaw'); assert.equal(W.fab.view.u.uFront.value, 1);
+  const W = await shop({ fab: { q: [['rifle', 2, 2]] } }), secs = W.S.R.fabricator.secs; W.go(secs * 0.5); assert.ok(W.fab.view, 'drawn in light as it is made'); W.go(secs * 2); assert.deepEqual(W.fab.data.out, { rifle: 2 }); assert.equal(W.fab.data.q, undefined); assert.equal(W.fab.view?.id, 'rifle'); assert.equal(W.fab.view.u.uFront.value, 1);
   delete W.fab.data.out; W.go(0.2); assert.equal(W.fab.view, null, 'taken: nothing hangs there'); W.fab.data.q = [['round', 1, 1]]; W.go(secs * 1.5); assert.ok(W.fab.data.out.round > 0); W.S.power = false; W.fab.data.q = [['round', 1, 1]]; W.go(1); assert.ok(W.fab.data.q, 'without power it waits');
 });

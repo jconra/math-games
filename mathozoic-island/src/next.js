@@ -23,6 +23,8 @@ export const STEPS = [
   { id: 'parts', done: (f) => f.axe || f.parts, lines: [['look for stones', 'Look for stones.'], ['we need tools', 'We need tools.']], go: 'loose' },
   { id: 'axe', done: (f) => f.axe, lines: [['lets make an axe', "Let's make an axe."]], go: null },
   { id: 'wood', done: (f) => f.wood >= 6 || f.crate || f.fence > 0 || f.bench, can: (f) => f.trees !== false && !out(f), lines: [['lets gather wood', "Let's gather wood."]], go: 'trees' },
+  // (2027-01-01, the game's maker: "you need to collect the hand saw before you can make things like the crate")
+  { id: 'saw', free: true, done: (f) => f.saw !== false || f.crate, lines: [['we need tools', 'The saw is on a table in the lab.']], go: null },
   { id: 'crate', free: true, done: (f) => f.crate, lines: [['lets build', 'A crate would hold more.']], go: 'base' },
   { id: 'bench', done: (f) => f.bench, lines: [['lets build', 'A workbench next.'], ['we need tools', 'A workbench makes better tools.']], go: 'base' },
   { id: 'pick', done: (f) => f.pick || f.iron > 0, lines: [['we need tools', 'We need a pick for the ore.']], go: null },

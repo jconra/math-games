@@ -26,6 +26,7 @@ export const LIST = [
   ['tellus', () => import('./tellus.js?v=11')],          // (what is sent home, "Tell us", "Is this question confusing?": first, so that every answer is heard)
   ['weather', () => import('./weather.js?v=4')],          // (rain, thunderstorms, and what of them is heard)
   ['stations', () => import('./stations.js?v=23')],
+  ['saw', () => import('./saw.js?v=1')],          // (the lab's circular saw: found on a table there, its battery, its charger)
   ['orders', () => import('./orders.js?v=21')],          // (your partner, asked for help)
   ['ore', () => import('./ore.js?v=4')],
   ['mend', () => import('./mend.js?v=6')],          // (a piece of the wall that was clawed at, mended)

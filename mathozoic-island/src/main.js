@@ -37,7 +37,7 @@ import { makeSlope } from './slope.js?v=3';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { peopleAhead, makePeople, turnTo } from './people.js?v=18';
 import { makeKeeping } from './keeping.js?v=1';
-import { makeView, VIEW } from './view.js?v=7'; import { CAM } from '../../pi-nebula/src/chase.js'; import { makeTalkView, headingFor } from './talkview.js?v=1';
+import { makeView, VIEW } from './view.js?v=8'; import { CAM } from '../../pi-nebula/src/chase.js'; import { makeTalkView, headingFor } from './talkview.js?v=1';
 import { makeSigns } from './signs.js?v=13'; import { UNIT, sized, spotAt } from '../../labs/holo-ui/unit.js?v=1';
 import { makeSounds, throughDoor } from './sounds.js?v=20';
 import { makeFeet, surfaceOf } from './feet.js?v=4';

@@ -676,6 +676,14 @@ tower, `rules_things.js` `alarm`, while it has power), `true` everyone near you,
 ## Weapons
 
 **Clearing the ground** (`clear.js`; numbers `rules_weapons.js` `MACHETE`, `STUMP`): at a stump the sign says "Clear the stump" (any axe, 3 to 6 blows, half with an iron one, no question). With the machete in hand (workbench: 1 iron bar,
+
+**The saw** (`saw.js`, its sums `sawleft.js`; numbers `rules_stations.js` `STATIONS.saw`): the lab's circular saw lies on a table in the fabricator room with a full battery of 12 cuts. What is built of cut logs (`rules_things.js` `saw: true`: crate, trough, lookout, canoe, sawmill) wants it on you or in a crate near by and takes one cut; so does a batch of boards at the workbench. What leads to power never wants it. The charger is made at the fabricator, placed from above, uses 1 power and gives a cut every 5 seconds.
+
+**Both fabricators work** (`works.js` `made`): the small one and the large one each print by themselves, on the one switch and its 3 power.
+
+**How a question is worded**: whole sentences, one fact in each, and a whole question at the end (`tests/counted.test.mjs` holds every one to it). One of two steps or more shows the written sum (`labs/holo-ui/askpics.js`, picture type `sum`).
+
+**Looking up** (`view.js` `skyward`): from behind you the look goes on up into the sky once the view is at its lowest.
 1 stick, 1 rope) the left button or a tap on the round mark swings it, held it goes on: what is low before you goes down, a clump of stems takes two blows, and an animal gets 20 points of harm, never on Friendly and never one of your own. What is cleared stays clear.
 In the console: `__game.systems.of.clear.cut(yaw)`, `__game.isle.clear`.
 

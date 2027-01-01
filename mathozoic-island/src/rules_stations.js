@@ -9,6 +9,8 @@ export const STATIONS = {
   back: 1,             // of what a building took, the share you get when it is taken down
   hold: 1.1,           // math off: seconds the key is held
   bench: { blows: 4, every: 0.62, sawn: ['board'], strokes: 6, each: 0.5, cord: 2.3 },          // at the workbench: so many blows for a batch, however many it makes, and seconds between them; what is sawn by hand instead (a hand saw's strokes; or the lab's circular saw in one go, so many seconds)
+  // the lab's circular saw, found there (saw.js): so many cuts in a full battery, one for a thing built of cut logs and one for a batch of boards; seconds a cut in the charger; where it lies, in the lab's plan, and how high its plate
+  saw: { holds: 12, secs: 5, at: [-11.9, 2.95], up: 0.92, turn: 0.5 },
   smelter: { secs: 20, waits: 12 },          // seconds a bar; so many bars lie there waiting at the most, the ones on their way counted
   sawmill: { secs: 8, waits: 60 },           // seconds a log, three boards each; so many boards lie there at the most
   fabricator: { secs: 4, waits: 40 },        // seconds a printing (a printing may be ten cartridges)

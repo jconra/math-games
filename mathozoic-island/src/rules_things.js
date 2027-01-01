@@ -25,7 +25,7 @@ export const GOODS = {
   dart: { name: 'Sleeping dart', lb: 0.1, does: 'Makes a hunter sleep. Bow or rifle.' },          // (his: "the ammo would just be different for Tranquilizer", the same bow or rifle. How many one needs: labs/dino/darts.js)
   saddle: { name: 'Saddle', lb: 10, does: 'For riding an animal that trusts you.' },
   bigsaddle: { name: 'Long-neck saddle', lb: 24, does: 'For riding a long-neck. It has a roof.' },
-  circsaw: { name: 'Circular saw', lb: 8, does: 'One cut for a batch. The lab charges it.', one: true },
+  circsaw: { name: 'Circular saw', lb: 8, does: 'Cuts logs for what you build. Runs on a battery.', one: true },
   fig: { name: 'Fig', lb: 0.2, does: 'Food for you, and for plant eaters.', use: 'food', gives: 10, word: 'Eat' },
   meat: { name: 'Meat', lb: 2, does: 'Food. It fills you more than berries do.', use: 'food', gives: 25, word: 'Eat' },          // (a small animal brought down: hunted.js)
   // (thrown over a small animal that runs from you: net.js. STAND-IN: 4 lb, the weight of its ropes)
@@ -47,7 +47,7 @@ export const GOODS = {
 export const WORTH = { rock: { stone: 3 } };
 export const FROM = {
   wood: { of: 'tree', tool: 'axe' }, stone: { of: 'ground' }, stick: { of: 'ground' }, vine: { of: 'ground' }, berries: { of: 'bush' }, fig: { of: 'fruit tree' }, meat: { of: 'hunt', tool: 'spear' }, fish: { of: 'water', tool: 'spear' },
-  bone: { of: 'old skeleton' }, rock: { of: 'boulder', tool: 'pick' }, ore: { of: 'site', tool: 'pick' }, copperore: { of: 'site', tool: 'pick' }, sulfur: { of: 'site', tool: 'pick' },
+  circsaw: { of: 'lab' }, bone: { of: 'old skeleton' }, rock: { of: 'boulder', tool: 'pick' }, ore: { of: 'site', tool: 'pick' }, copperore: { of: 'site', tool: 'pick' }, sulfur: { of: 'site', tool: 'pick' },
 };
 export const RECIPES = [
   // (the first axe is the Hologram UI Lab's set C, recipes.js; it is here so that the tree is whole, and a test holds the two together)
@@ -80,20 +80,19 @@ export const RECIPES = [
   { id: 'driedfish', at: 'rack', of: { fish: 1 }, gives: 3 },
   { id: 'round', at: 'fabricator', of: { copper: 1, sulfur: 1 }, gives: 10 },
   { id: 'rifle', at: 'fabricator', of: { iron: 4, copper: 1, board: 2 }, gives: 1 },
-  { id: 'circsaw', at: 'fabricator', of: { iron: 2, copper: 2 }, gives: 1 },
   { id: 'gauss', at: 'fabricator', of: { iron: 6, copper: 8 }, gives: 1 },
 ];
 export const BUILDINGS = {
-  crate: { name: 'Crate', foot: [1, 0.8], of: { wood: 3, rope: 1 }, holds: 200, does: 'Holds 200 pounds. What is made at the base is made from every crate in it.' },
+  crate: { name: 'Crate', saw: true, foot: [1, 0.8], of: { wood: 3, rope: 1 }, holds: 200, does: 'Holds 200 pounds. What is made at the base is made from every crate in it.' },
   bench: { name: 'Workbench', foot: [2, 1], of: { wood: 6, stone: 4, rope: 2 }, does: 'Boards, saddles, iron tools.' },
   smelter: { name: 'Smelter', foot: [2, 2], of: { rock: 8, wood: 2 }, does: 'Melts ore into bars. Burns wood.' },
   still: { name: 'Still', foot: [1.5, 1.5], of: { stone: 6, wood: 2, vine: 4 }, does: 'Clean water at the base.' },
-  trough: { name: 'Trough', foot: [2, 1], of: { wood: 3 }, does: 'Food for the animals you tame.' },
+  trough: { name: 'Trough', saw: true, foot: [2, 1], of: { wood: 3 }, does: 'Food for the animals you tame.' },
   // (DEFENCE: a fire before there is any power, and a high place to look out from; both by hand)
   fire: { name: 'Campfire', foot: [1.4, 1.4], of: { stone: 4, wood: 2 }, does: 'Light and food by night. Hunters keep out of its light.' },
   // (DECIDED 2026-12-28, "a meat drying rack, but it might attract predators": rack.js. STAND-IN, what it takes: the poles it stands on and hangs by)
   rack: { name: 'Drying rack', foot: [2, 1], of: { stick: 8, rope: 2 }, does: 'Dried meat and fish feed you more. Hunters smell it from far off.' },
-  lookout: { name: 'Lookout', foot: [2.6, 2.2], of: { wood: 14, rope: 4 }, after: 'bench', does: 'Higher than the wall: you see all round, and over it.' },
+  lookout: { name: 'Lookout', saw: true, foot: [2.6, 2.2], of: { wood: 14, rope: 4 }, after: 'bench', does: 'Higher than the wall: you see all round, and over it.' },
   bush: { name: 'Berry bush', foot: [1.5, 1.5], of: { berries: 10 }, does: 'Berries by the lab, once it has grown.' },
   sapling: { name: 'Fruit tree', foot: [2, 2], of: { berries: 10, stick: 1 }, does: 'Grows slowly. Fruit for you and for plant eaters.' },
   // (2026-12-27, out of the plan's own words, "Power, from small to big: a hand crank, a water wheel, solar panels": boards and rope, so that it is the first light, before the wheel. It took iron and copper bars, and came after it)
@@ -101,11 +100,13 @@ export const BUILDINGS = {
   // (2 ropes since 2026-12-27, 4 before: about 80 vines lie within 60 m of a landing place, four go into a rope, and five such wheels want forty)
   wheel: { name: 'Water wheel', foot: [3, 2], of: { wood: 10, rope: 2 }, after: 'bench', makes: 4, by: 'river', goes: 'in the river', does: 'Makes 4 power, day and night. Needs a copper cable to the lab.' },
   // (2026-12-27, STAND-IN: hollowed out of logs as the game's maker's own canoe is; for the water, once there is a workbench)
-  canoe: { name: 'Canoe', foot: [1, 5], of: { wood: 10, rope: 2 }, after: 'bench', goes: 'by the water', does: 'Takes two of you over deep water.' },
-  sawmill: { name: 'Sawmill', foot: [3, 1.5], of: { wood: 8, iron: 4, rope: 2 }, after: 'bench', uses: 2, does: 'Saws logs by itself: 3 boards from each.' },
+  canoe: { name: 'Canoe', saw: true, foot: [1, 5], of: { wood: 10, rope: 2 }, after: 'bench', goes: 'by the water', does: 'Takes two of you over deep water.' },
+  sawmill: { name: 'Sawmill', saw: true, foot: [3, 1.5], of: { wood: 8, iron: 4, rope: 2 }, after: 'bench', uses: 2, does: 'Saws logs by itself: 3 boards from each.' },
   goodwheel: { name: 'Sawn water wheel', short: 'Sawn wheel', foot: [3, 2], of: { board: 40, iron: 6 }, after: 'bench', makes: 10, by: 'river', goes: 'in the river', does: 'Makes 10 power, day and night. Needs a copper cable to the lab.' },
   solar: { name: 'Solar panel', foot: [2, 1.5], of: { iron: 2, copper: 3 }, after: 'fabricator', makes: 2, by: 'day', does: 'Makes 2 power while the sun is up.' },
   floodlight: { name: 'Floodlight', foot: [1, 1], of: { iron: 1, copper: 2 }, after: 'fabricator', uses: 1, does: 'Hunters do not like the light.' },
+  // (2027-01-01, the game's maker: "instead of crafting the saw, it should be able to craft a battery charger for when it runs low on power": saw.js)
+  charger: { name: 'Charger', foot: [1, 1], of: { iron: 1, copper: 2 }, after: 'fabricator', uses: 1, does: 'Fills the battery of the saw.' },
   alarm: { name: 'Sensor tower', foot: [1.6, 1.6], of: { iron: 2, copper: 2 }, after: 'fabricator', uses: 1, does: 'Sounds an alarm when a hunter comes near.' },
   ballista: { name: 'Ballista', foot: [2, 2], of: { board: 8, rope: 4, iron: 2 }, after: 'bench', does: 'A bow as big as a cart. For the biggest hunters.' },
   turret: { name: 'Sonic turret', foot: [2, 2], of: { iron: 6, copper: 8 }, after: 'fabricator', uses: 3, does: 'A loud push of sound sends hunters away.' },
@@ -114,7 +115,7 @@ export const BUILDINGS = {
 };
 // MADE AT THE FABRICATOR, PLACED FROM ABOVE (2027-01-01, the game's maker: "don't show solar panel there unless you have built one with the fabricator"): what these take is paid at the machine, out comes the
 // thing itself, half the weight of its parts, in your pack or a crate like any other; that is all its building takes then, with no question a second time, and what comes back when it is taken away
-export const MADE = ['solar', 'floodlight', 'alarm', 'incubator', 'turret', 'miner'];
+export const MADE = ['solar', 'charger', 'floodlight', 'alarm', 'incubator', 'turret', 'miner'];
 for (const id of MADE) { const B = BUILDINGS[id], lb = (k) => GOODS[k].lb; RECIPES.push({ id, at: 'fabricator', of: B.of, gives: 1 }); GOODS[id] = { name: B.name, lb: Math.round(Object.entries(B.of).reduce((t, [k, n]) => t + lb(k) * n, 0) / 2), does: B.does, builds: true }; B.of = { [id]: 1 }; B.made = true; }
 // (weighed on 2026-12-27 against all the rest: a ring of 40 pieces of pointed logs is 120 logs, some 28 thin trees; at 4 a piece it was 60 trees, four times the work of the message home. Nine pointed logs stand in
 // a piece: each log you bring is cut in three)

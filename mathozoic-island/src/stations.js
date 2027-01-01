@@ -20,7 +20,7 @@ import { known, programs } from '../../labs/dino/gpuwait.js?v=1';
 import { apart, toOwn, toWorld, headingOf } from '../../labs/dino/footprint.js?v=2';
 import { inside } from '../../labs/dino/walk.js?v=6';
 import { BUILDINGS, LAB } from './rules_things.js?v=11';
-import { STATIONS as R } from './rules_stations.js?v=2';
+import { STATIONS as R } from './rules_stations.js?v=3';
 import { makeStores, makeNear, load, wants } from './stores.js?v=11';
 import { pockets } from './pens.js?v=2';
 import { sideOf } from './reach.js?v=20';
@@ -113,14 +113,16 @@ export async function make(G) {
       const b = t.b, K = b.K, [gap, ux, uz] = sideOf(t, me.pos.x, me.pos.z), d = Math.max(0, gap); T.at = ahead(me.pos.x + ux * d, me.pos.z + uz * d, 1.4); if (b.built) { T.text = K.name; return K.sign ? K.sign(b, T) === false ? null : T : T; } const name = K.name.toLowerCase(); if (full(b)) { T.text = beast(b) ? 'An animal is in the way' : 'Step back a little'; T.dull = true; return T; }
       // (while its question is still to come the sign keeps the numbers to itself)
       const lacks = stores.lacks(wants(K.of, b.put), [b.x, b.z]), hush = gather.math && !b.paid && t.ready, L = Object.entries(lacks).map(([id, n]) => (hush ? 'more ' + word(id) : n + (b.put[id] || stores.have(id, [b.x, b.z]) ? ' more ' : ' ') + word(id, n))), short = L.length ? '\nneeds ' + (L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1] : L[0]) : '';
-      if (!t.ready) { T.text = K.name + short; T.dull = true; return T; } if (!gather.math && input.touch) T.key = 'Hold'; T.text = (gather.math || input.touch ? 'Build the ' : 'Hold to build the ') + name + short; return T;
+      if (!t.ready) { T.text = K.name + short; T.dull = true; return T; } const saw = noSaw(b); if (saw) { T.text = K.name + '\n' + saw; T.dull = true; return T; } if (!gather.math && input.touch) T.key = 'Hold'; T.text = (gather.math || input.touch ? 'Build the ' : 'Hold to build the ') + name + short; return T;
     },
     before(dt, o, push) { const p = S.page?.before(dt, o, push); if (p) return p; return before(dt, o, push); }, mate: (dt) => mate(dt),
   };
   const ahead = (x, z, y) => { const h = (a, b) => (G.indoors(me.pos) ? me.pos.y : floor(a, b)), at = new THREE.Vector3(x, h(x, z) + y, z); if (!view.own || Math.hypot(x - me.pos.x, z - me.pos.z) > 0.9) return at; return at.set(me.pos.x + Math.sin(view.yaw) * 1.3, h(me.pos.x, me.pos.z) + y, me.pos.z + Math.cos(view.yaw) * 1.3); }, beast = (b) => isle.build.beast(foot(b.K, b));
+  // (what is built of cut logs wants the saw, with a cut left in it: why it cannot be yet, or null. What was begun before is finished without)
+  const noSaw = (b) => (b.K.saw && !sum(b.put) ? G.of.saw?.why([b.x, b.z]) || null : null);
   let ring = 0, over = 0, hum = null; const hush = () => { hum?.h?.stop?.(0.05); hum = null; };
   function begin(b) {
-    if (J || full(b) || carry.beam.busy || !Object.keys(load(b.K.of, b.put, stores, [b.x, b.z])).length) return; J = { b, state: 'ask', t: 0 }; const t = capsule(b), [gap, ux, uz] = sideOf(t, me.pos.x, me.pos.z), k = Math.max(0, gap) + 0.25, at = new THREE.Vector3(me.pos.x + ux * k, 0, me.pos.z + uz * k); at.y = floor(at.x, at.z); ready(b);
+    if (J || full(b) || noSaw(b) || carry.beam.busy || !Object.keys(load(b.K.of, b.put, stores, [b.x, b.z])).length) return; J = { b, state: 'ask', t: 0 }; const t = capsule(b), [gap, ux, uz] = sideOf(t, me.pos.x, me.pos.z), k = Math.max(0, gap) + 0.25, at = new THREE.Vector3(me.pos.x + ux * k, 0, me.pos.z + uz * k); at.y = floor(at.x, at.z); ready(b);
     if (gather.math && !b.paid) { const q = J.q = dealt(b); play('card opens'); gather.ask.open({ at, up: 1.35, wide: 0.7, who: () => (view.own ? null : me.pos), to: { x: me.pos.x, z: me.pos.z }, q, pick: (i, how) => play(how.right ? 'right' : 'wrong'), left: () => { play('card shuts'); if (J && J.q === q) J = null; }, done: () => { play('card shuts'); if (!J || J.q !== q) return; deals.delete(b.id); b.paid = true; bring(); } }); }
     else if (gather.math) bring(); else { J.state = 'hold'; ring = 0; gather.ask.count({ at, wide: 0, ringUp: () => (view.own ? 1.3 : 1.9) }); gather.ask.fill(0, { ticks: 12, number: null, word: '' }); hum = play('ring fills'); }
   }
@@ -148,7 +150,7 @@ export async function make(G) {
   }
 
   // ── each frame ──
-  function raise(b) { ready(b); b.built = true; if (b.kind === 'bench' && all('bench').length === 1) news = 'bench'; b.paid = false; isle.build.put(solid(b.K, b)); mark(b); b.rise = grows ? 0.6 : 0; b.up.top = b.y - b.low - 0.05; scene.add(b.obj); play('thing rises', b.to(0, 0.5, 0)); saved(); }
+  function raise(b) { ready(b); b.built = true; if (b.K.saw) G.of.saw?.spend(); if (b.kind === 'bench' && all('bench').length === 1) news = 'bench'; b.paid = false; isle.build.put(solid(b.K, b)); mark(b); b.rise = grows ? 0.6 : 0; b.up.top = b.y - b.low - 0.05; scene.add(b.obj); play('thing rises', b.to(0, 0.5, 0)); saved(); }
   // (?raise=B, to choose by: it stands already as high as what has been brought, light above that, and goes the rest of the way when all is in)
   const grows = G.address?.get('raise') === 'B';
   function one(b, dt, high) {
@@ -175,8 +177,8 @@ export async function make(G) {
     power() { const t = G.address?.get('power'); const w = G.of.power?.left?.(); return w ?? (t == null ? 0 : Math.max(0, +t - S.draws())); }, draws: (b = null) => [...recs.values(), ...S.fixed].reduce((t, q) => t + ((!b || q === b) && q.built && q.K?.uses && q.data.runs ? q.K.uses : 0), 0), fixed: [], kept: G.had, watch,
     // (has it power: switched on at the power board, power.js; without that system, as many units free as it uses)
     powered(b) { const W = G.of.power; return !b.K.uses || (W?.on ? W.on(b.fixed ? b.kind : b.id) : S.power() >= b.K.uses || S.draws(b) > 0); },
-    // the lab's circular saw: null you have none here (on you or in a crate), else has it charge: it is charged in the lab, while anything there has power
-    cordless(b) { const W = G.of.power; return stores.have('circsaw', [b.x, b.z]) ? !W?.on || W.on('lamps') || W.on('fabricator') : null; },
+    // the lab's circular saw (saw.js): null you have none here (on you or in a crate), else is there a cut left in its battery
+    cordless(b) { return stores.have('circsaw', [b.x, b.z]) ? (G.of.saw?.left ?? 1) >= 1 : null; },
     // (and why not, in a few words)
     whyOff(b) { const W = G.of.power, n = W?.short?.(b.fixed ? b.kind : b.id) || 0; return n ? `Needs ${n} more power` : W?.wants ? 'Switch it on at the power board' : 'Needs power'; },
     // (S.slept: the seconds more than dt that went by on the island in this frame while your eyes were shut: whatever works by itself adds them to its own)
