@@ -3,7 +3,7 @@
 The game, first slice: the opening walk, then out of the control room's door onto the island among living dinosaurs, in first or third
 person, through a day and a night. Not linked from anywhere yet. Open `mathozoic-island/` (`index.html`) from any plain web server.
 
-WASD or the arrows walk, Shift runs, drag looks round, V (or the wheel, all the way in) changes between behind you and your own eyes, E (or a click on the
+WASD or the arrows walk (and move the view while you plan), Shift runs, drag looks round, V (or the wheel, all the way in) changes between behind you and your own eyes, E (or a click on the
 sign) opens and shuts the door. On a phone: a stick under the left thumb, look with the right, a tap on the sign, a round button for V.
 Once the lab has landed: I or Tab (on a phone the round button with the bag) raises what you carry and folds it away, Esc or a click beside
 it folds it too, 1 to 5 take a tool in your hand and put it away. You can walk with it up.

@@ -8,6 +8,7 @@
 //   V.go(true, { yaw, out })   up: from where the camera is this moment; yaw: the way it looks; out: a point [x, y, z] to go by first (out of a door), or null       V.go(false)   down again
 //   V.step(dt) -> true while it has the camera (V.k: 0 on foot, 1 above)          V.warm(on)  all of it drawn once unseen, so that nothing is made ready as you first go up (-> true when the ground's sheet is laid: a few rows a frame)
 //   V.hold(x, y), V.drag(x, y)   a point of the ground is taken hold of, and kept under the pointer          V.turn(dx, dy), V.zoom(steps)
+//   V.slide(right, on, dt)       the keys' way to move it: -1 to 1 each, by the way it looks; every frame, 0 and 0 too (it comes to rest gently). Faster from higher up
 //   V.ground(x, y) -> [x, z]     the ground under a point of the picture (points from its corner), or null     V.size(W, H, lift)   lift: how far up the picture its middle is (a panel lies low)
 //   V.bar(list)    what is in the way: [{ id, kind: 'tree' | 'boulder', no: true if you cannot clear it }]           V.grid { uGrid, uAt }: labs/holo-ui/plan.js draws its blue grid with them
 import * as THREE from 'three';
@@ -83,6 +84,8 @@ void main() { float a = position.x, e = position.y, stone = step( 3.5, aQ.w ); v
     const low = S.lift * 2 * S.dist * Math.tan(camera.fov * Math.PI / 360) / Math.sin(S.pitch), sx = Math.sin(S.yaw), cx = Math.cos(S.yaw), c = Math.cos(S.pitch); T.set(S.x - sx * low, S.y, S.z - cx * low); p.set(T.x - sx * c * S.dist, S.y + Math.sin(S.pitch) * S.dist, T.z - cx * c * S.dist);
     const g = top(p.x, p.z) + EYE.clear; if (p.y < g) p.y = g; q.setFromRotationMatrix(M.lookAt(p, T, UP));
   }
+  // (never farther from where you stand than EYE.stray; push: how hard the keys push it just now, which comes and goes gently)
+  const push = [0, 0], near = (x, z) => { const [hx, hz] = home(), l = Math.hypot(x - hx, z - hz), k = l > EYE.stray ? EYE.stray / l : 1; return [hx + (x - hx) * k, hz + (z - hz) * k]; };
   const V = {
     S, grid, group, look, get k() { return S.k; }, get on() { return S.on; }, get seen() { return seen; }, U,
     go(on, { yaw = S.yaw, out = null } = {}) {
@@ -101,7 +104,11 @@ void main() { float a = position.x, e = position.y, stone = step( 3.5, aQ.w ); v
     ray(x, y) { A.set(x / S.W * 2 - 1, 1 - y / S.H * 2, 0.5).unproject(camera).sub(camera.position).normalize(); return A; },
     ground(x, y) { if (S.k < 1) return null; const d = V.ray(x, y); if (d.y > -0.12) return null; const p = camera.position; let t = 0, a = 0; for (; t < 260; t += 0.6) { if (p.y + d.y * t < top(p.x + d.x * t, p.z + d.z * t)) break; a = t; } if (t >= 260) return null; for (let i = 0; i < 8; i++) { const m = (a + t) / 2; if (p.y + d.y * m < top(p.x + d.x * m, p.z + d.z * m)) t = m; else a = m; } return [p.x + d.x * t, p.z + d.z * t]; },
     held: null, hold(x, y) { const g = V.ground(x, y); V.held = g ? [g[0], top(...g), g[1]] : null; return !!g; },
-    drag(x, y) { if (!V.held) return; const d = V.ray(x, y); if (d.y > -0.12) return; const p = camera.position, t = (V.held[1] - p.y) / d.y, mx = V.held[0] - p.x - d.x * t, mz = V.held[2] - p.z - d.z * t; let nx = S.x + mx, nz = S.z + mz; const [hx, hz] = home(), l = Math.hypot(nx - hx, nz - hz); if (l > EYE.stray) { nx = hx + (nx - hx) * EYE.stray / l; nz = hz + (nz - hz) * EYE.stray / l; } p.x += nx - S.x; p.z += nz - S.z; S.x = nx; S.z = nz; camera.updateMatrixWorld(); },
+    drag(x, y) { if (!V.held) return; const d = V.ray(x, y); if (d.y > -0.12) return; const p = camera.position, t = (V.held[1] - p.y) / d.y, mx = V.held[0] - p.x - d.x * t, mz = V.held[2] - p.z - d.z * t; const [nx, nz] = near(S.x + mx, S.z + mz); p.x += nx - S.x; p.z += nz - S.z; S.x = nx; S.z = nz; camera.updateMatrixWorld(); },
+    slide(right, on, dt) {
+      const l = Math.max(1, Math.hypot(right, on)), e = 1 - Math.exp(-dt * 9); push[0] += (right / l - push[0]) * e; push[1] += (on / l - push[1]) * e; if (!right && !on && Math.hypot(...push) < 0.01) { push[0] = push[1] = 0; return; }
+      const s = Math.sin(S.yaw), c = Math.cos(S.yaw), v = S.dist * 0.6 * dt; [S.x, S.z] = near(S.x + (s * push[1] - c * push[0]) * v, S.z + (c * push[1] + s * push[0]) * v);
+    },
     turn(dx, dy) { S.yaw -= dx * 0.0055; S.pitch = clamp(S.pitch + dy * 0.004, ...EYE.tilt); }, zoom(n) { S.want = clamp(S.want * Math.exp(0.13 * n), ...EYE.dist); }, spread(k) { S.want = S.dist = clamp(S.dist * k, ...EYE.dist); }, twist(a) { S.yaw += a; },
     size(W, H, lift = 0) { S.W = W; S.H = H; S.lift = lift; },
     bar(list) { bad = new Map(list.map((q) => [q.id, q])); stale = true; }, again() { stale = true; },

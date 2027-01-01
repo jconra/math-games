@@ -2,8 +2,8 @@
 // shader, world.js: LOT_GLSL), a few cars, a kerb, and a bank of bushes along its far end and its sides, high enough to hide the flat land behind them. None of it
 // came through: it is there only before the experiment. Metres of the lab's plan; the doors look along +x.
 //   const lot = await makeLot()      -> { group }, or null where its files did not come (the lab stands without it). Nothing of it moves or casts a shadow of its own
-// The cars are the maker's own models (models/car.glb, models/truck.glb: light copies, in metres, along z). One model of a car is every car: its white paint is
-// tinted, its glass, tyres and lamps are left. The bushes are pictures of real Flora Library shrubs (models/bushes.webp: three boxwoods and a holly), lit by the yard's sun.
+// The cars are the maker's own models (lot/car.glb, lot/truck.glb: light copies, in metres, along z). One model of a car is every car: its white paint is
+// tinted, its glass, tyres and lamps are left. The bushes are pictures of real Flora Library shrubs (lot/bushes.webp: three boxwoods and a holly), lit by the yard's sun.
 // Cost: four drawings, about 50,000 triangles, 0.5 MB; and nothing wherever no opening shows the outside (lab.js look).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -46,7 +46,7 @@ function parked(gltf, kind) {
 }
 export async function makeLot() {
   try {
-    const at = (n) => new URL(`models/${n}?v=1`, import.meta.url).href, L = new GLTFLoader(); const [car, truck, map] = await Promise.all([L.loadAsync(at('car.glb')), L.loadAsync(at('truck.glb')), new THREE.TextureLoader().loadAsync(at('bushes.webp'))]);
+    const at = (n) => new URL(`lot/${n}?v=1`, import.meta.url).href, L = new GLTFLoader(); const [car, truck, map] = await Promise.all([L.loadAsync(at('car.glb')), L.loadAsync(at('truck.glb')), new THREE.TextureLoader().loadAsync(at('bushes.webp'))]);
     map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; const group = new THREE.Group(); group.name = 'lot'; group.add(ground(), hedge(map), parked(car, 'car'), parked(truck, 'truck')); return { group };
   } catch (e) { console.warn('wormhole lab: no car park: ' + e.message); return null; }
 }

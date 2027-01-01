@@ -15,4 +15,4 @@ test('the bushes: along the whole far end, higher than the eye of whoever looks 
   for (let z = LOT.z[0]; z <= LOT.z[1]; z += 0.5) assert.ok(far.some((b) => Math.abs(b.z - z) < b.wide * 0.4 && b.y + b.high * 0.85 > 1.7), 'a gap at ' + z);
   for (const b of all) assert.ok(b.x > LOT.x[1] + 0.5 || b.z < LOT.z[0] - 0.5 || b.z > LOT.z[1] + 0.5);
 });
-test('its files are light', () => { let n = 0; for (const f of ['models/car.glb', 'models/truck.glb', 'models/bushes.webp']) n += statSync(here(f)).size; assert.ok(n < 620e3, String(n)); });
+test('its files are light', () => { let n = 0; for (const f of ['lot/car.glb', 'lot/truck.glb', 'lot/bushes.webp']) n += statSync(here(f)).size; assert.ok(n < 620e3, String(n)); });
