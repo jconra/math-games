@@ -6,7 +6,7 @@
 // A HINT is a line that was recorded (`line`, a name of sounds.js LINES) and the few words shown over them (and, third, when that way of saying it is true: left out, always); `go`: where they go ahead to, if you come ('water', 'trees', 'loose', 'ore', 'fence', 'bush', 'base', 'friend', 'nest', 'desk'), or null.
 // f, all plain: { axe, pick, wood, parts: stones, sticks and vines enough for a tool; crate, bench, smelter, planned: a fence is drawn, fence: 0 to 1 of it stands, ring: one is closed, lacks: what the rest of it still wants that you have not got: 'wood', 'stone', 'iron' or null; ore, iron, copper; fabricator;
 //   power, radio, message; friends: how many animals are yours; incubator, egg: one stands, and one was ever in it or hatched; way: the way home was opened; calls: home calls on the radio and nobody has answered yet; read: their first answer has been read (false: nothing is said of the way home yet); asked: they have asked for something that is not done yet; trees, digs: is there a tree near that your best axe goes through, have you a pick on you (false: that step is not proposed; not told: it is); drink, food, berries; hour, dark; friendly: nothing hunts here, so no fence is needed; far: metres from the base }
-import { HOME } from './rules_home.js?v=12';
+import { HOME } from './rules_home.js?v=13';
 const NEEDS = HOME.power;
 export const URGENT = [
   { id: 'water', on: (f) => f.drink < 38, lines: [['we should find water', 'We should find water.'], ['lets get water', "Let's get water."]], go: 'water' },
@@ -23,10 +23,10 @@ export const STEPS = [
   { id: 'parts', done: (f) => f.axe || f.parts, lines: [['look for stones', 'Look for stones.'], ['we need tools', 'We need tools.']], go: 'loose' },
   { id: 'axe', done: (f) => f.axe, lines: [['lets make an axe', "Let's make an axe."]], go: null },
   { id: 'wood', done: (f) => f.wood >= 6 || f.crate || f.fence > 0 || f.bench, can: (f) => f.trees !== false && !out(f), lines: [['lets gather wood', "Let's gather wood."]], go: 'trees' },
-  // (2027-01-01, the game's maker: "you need to collect the hand saw before you can make things like the crate")
-  { id: 'saw', free: true, done: (f) => f.saw !== false || f.crate, lines: [['we need tools', 'The saw is on a table in the lab.']], go: null },
-  { id: 'crate', free: true, done: (f) => f.crate, lines: [['lets build', 'A crate would hold more.']], go: 'base' },
   { id: 'bench', done: (f) => f.bench, lines: [['lets build', 'A workbench next.'], ['we need tools', 'A workbench makes better tools.']], go: 'base' },
+  // (2027-01-01, the game's maker: "you need to collect the hand saw before you can make things like the crate")
+  { id: 'saw', free: true, done: (f) => f.saw !== false || f.crate, lines: [['we need tools', 'The saw in the lab cuts boards.']], go: null },
+  { id: 'crate', free: true, done: (f) => f.crate, lines: [['lets build', 'A crate takes 12 boards.']], go: 'base' },
   { id: 'pick', done: (f) => f.pick || f.iron > 0, lines: [['we need tools', 'We need a pick for the ore.']], go: null },
   { id: 'friend', free: true, can: (f) => !out(f), done: (f) => f.friends > 0, lines: [['lets feed the dinosaurs', "Let's feed a dinosaur.", (f) => f.berries >= 5], ['lets pick berries', 'Dinosaurs like berries.', (f) => f.berries < 5]], go: 'friend' },
   { id: 'smelter', free: true, done: (f) => f.smelter, lines: [['we need more stone', 'A smelter takes big stones.'], ['lets build', 'A smelter next.']], go: 'base' },

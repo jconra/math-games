@@ -3,7 +3,7 @@
 //       -> a question with `far`: the distance as it was said (a round number near the true one), or null: nothing here is worth asking at this step
 //       weapon 'dart' (sleeping darts in the bow or the rifle): { need, lb, n, name, each }     need: how many it takes, by labs/dino/darts.js; lb: its pounds as they are said; n: darts you have; each: berries in one dart. It has no `far`
 //   grade: the school guide's scale (0 kindergarten, 10 first grade ... 50 fifth)       tableOf(speed) the ballista's own table of angles: [[20, 3], [40, 5], ...]
-import { step } from './homesum.js?v=14';
+import { step } from './homesum.js?v=15';
 import { WEAPONS, BALLISTA, TABLE } from './rules_weapons.js?v=5';
 import { angleFor } from './flight.js?v=2';
 import { DART } from '../../labs/dino/darts.js?v=6';

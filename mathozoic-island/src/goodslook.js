@@ -8,7 +8,7 @@ import './held.js?v=5';
 import { BUILD, HELD, SWAY, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=6';
 import { TOOLS } from '../../labs/holo-ui/swing.js?v=3';
 import { SHADE } from '../../labs/holo-ui/inventory.js?v=19';
-import { ITEMS } from './goods.js?v=12';
+import { ITEMS } from './goods.js?v=13';
 import { PIECES } from '../../labs/holo-ui/things.js?v=15';
 import * as THREE from 'three';
 

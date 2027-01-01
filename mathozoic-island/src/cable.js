@@ -6,13 +6,13 @@
 //   const C = makeCable(G, P, S)      C.stands(kind, lead) for each kind that makes power      lead(b) -> { from: V3 on the thing itself, foot: [x, z] where it touches the ground }; left out: its own edge
 //   C.settle(): once, when what was saved stands      C.joined(b)    C.none(b): what it gives till then, and why (power.js)    C.away(b)    C.wired(spec): a kind's own spec with what comes back and goes with it      C.step(dt), C.above(dt), C.more, C.stop(), C.job
 import * as THREE from 'three';
-import { sideOf } from './reach.js?v=21';
+import { sideOf } from './reach.js?v=22';
 import { headingOf } from '../../labs/dino/footprint.js?v=2';
 import { POWER } from './rules_power.js?v=2';
-import { BUILDINGS } from './rules_things.js?v=11';
+import { BUILDINGS } from './rules_things.js?v=12';
 import { makeFlare } from './lights.js?v=9';
 import { seeks, lies, LOW } from './cableway.js?v=1';
-import { barsFor, askCable } from './cablesum.js?v=4';
+import { barsFor, askCable } from './cablesum.js?v=5';
 
 const R = POWER.cable, NONE = { x: 0, y: 0, mag: 0 }, SIDES = 7, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), V3 = (x, y, z) => new THREE.Vector3(x, y, z), some = (n) => `${n} copper ${n === 1 ? 'bar' : 'bars'}`;
 export const signOf = (o, ready, math) => (!ready ? `Needs ${some(o.n)}\n${o.m} metres to the lab` : math ? `Lay cable to the lab\n${o.m} metres, ${R.each} to a bar` : `Lay cable to the lab\n${o.m} metres, ${some(o.n)}`);

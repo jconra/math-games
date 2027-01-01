@@ -1,6 +1,6 @@
 // A press on a sign that says "Hold" (src/holdsign.js), and the partner who leads you somewhere while you stop for something (src/jobrules.js led).
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { makeHold, HOLD } from '../src/holdsign.js?v=1'; import { led } from '../src/jobrules.js?v=11'; import { ORDERS } from '../src/rules_orders.js?v=7';
+import { makeHold, HOLD } from '../src/holdsign.js?v=1'; import { led } from '../src/jobrules.js?v=12'; import { ORDERS } from '../src/rules_orders.js?v=7';
 const at = (x, y, o = {}) => ({ pointerId: 1, pointerType: 'mouse', clientX: x, clientY: y, ...o }), kit = () => { const seen = [], H = makeHold({ use: () => seen.push('use'), drags: () => seen.push('drags') }); return { H, seen, run: (secs) => { for (let t = 0; t < secs - 1e-9; t += 1 / 60) H.step(1 / 60); } }; };
 test('held still, the work begins a moment later and goes on as long as it is held, a hand that moves a little and late notwithstanding', () => {
   const { H, seen, run } = kit(); H.down(at(300, 200)); assert.ok(H.on); assert.deepEqual(seen, []); H.move(at(304, 203)); run(0.2); assert.deepEqual(seen, ['use']); run(1); H.move(at(330, 200)); assert.ok(H.on, 'it has been at it for a second'); run(1); assert.deepEqual(seen, ['use'], 'begun once'); H.up(at(330, 200)); assert.ok(!H.on);

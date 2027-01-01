@@ -18,9 +18,9 @@ import { makeHearts } from './hearts.js?v=1';
 import { pickFeed } from './feedpick.js?v=1';
 import { pockets } from './pens.js?v=2';
 import { makeMount } from './mount.js?v=18';
-import { makeBeastPack } from './beastpack.js?v=16';
+import { makeBeastPack } from './beastpack.js?v=17';
 import { makeAnimalsPage } from './tamepage.js?v=20';
-import { makeHunter } from './hunter.js?v=15';
+import { makeHunter } from './hunter.js?v=16';
 import { meatFacts, askMeat, fitsMeat, MEATS } from '../../labs/dino/meatsum.js?v=7';
 import { TAME, HUNTER, runsOf } from './rules_tame.js?v=11';
 

@@ -13,7 +13,7 @@ export const GOODS = {
   sulfur: { name: 'Sulfur', lb: 4, does: 'The powder in a cartridge.' },
   iron: { name: 'Iron bar', lb: 5, does: 'Better tools, and machines.' },
   copper: { name: 'Copper bar', lb: 5, does: 'Wire for anything that runs on power.' },
-  board: { name: 'Board', lb: 2, does: 'Machines and better building.' },
+  board: { name: 'Board', lb: 1, does: 'Machines and better building.' },
   pick: { name: 'Stone pick', lb: 5, does: 'Splits boulders and digs ore.', use: 'hold', tool: 'pick', tier: 1, one: true },
   ironpick: { name: 'Iron pick', lb: 6, does: 'Digs twice as much ore.', use: 'hold', tool: 'pick', tier: 2, one: true },
   // (2027-01-01, the game's maker: "something like a machete, that could also be used for fighting a dinosaur": clear.js. STAND-IN: what it takes)
@@ -23,8 +23,8 @@ export const GOODS = {
   rifle: { name: 'Rifle', lb: 9, does: 'Shoots cartridges, a long way.', use: 'hold', tool: 'rifle', tier: 1, one: true },
   round: { name: 'Cartridge', lb: 0.1, does: 'For the rifle.' },
   dart: { name: 'Sleeping dart', lb: 0.1, does: 'Makes a hunter sleep. Bow or rifle.' },          // (his: "the ammo would just be different for Tranquilizer", the same bow or rifle. How many one needs: labs/dino/darts.js)
-  saddle: { name: 'Saddle', lb: 10, does: 'For riding an animal that trusts you.' },
-  bigsaddle: { name: 'Long-neck saddle', lb: 24, does: 'For riding a long-neck. It has a roof.' },
+  saddle: { name: 'Saddle', lb: 8, does: 'For riding an animal that trusts you.' },
+  bigsaddle: { name: 'Long-neck saddle', lb: 16, does: 'For riding a long-neck. It has a roof.' },
   circsaw: { name: 'Circular saw', lb: 8, does: 'Cuts logs for what you build. Runs on a battery.', one: true },
   fig: { name: 'Fig', lb: 0.2, does: 'Food for you, and for plant eaters.', use: 'food', gives: 10, word: 'Eat' },
   meat: { name: 'Meat', lb: 2, does: 'Food. It fills you more than berries do.', use: 'food', gives: 25, word: 'Eat' },          // (a small animal brought down: hunted.js)
@@ -58,8 +58,8 @@ export const RECIPES = [
   { id: 'net', at: 'hand', of: { rope: 4 }, gives: 1 },
   // (STAND-IN: one stick, its end wound with two vines)
   { id: 'torch', at: 'hand', of: { stick: 1, vine: 2 }, gives: 1 },
-  { id: 'board', at: 'bench', of: { wood: 1 }, gives: 2 },
-  { id: 'board', at: 'sawmill', of: { wood: 1 }, gives: 3 },
+  { id: 'board', at: 'bench', of: { wood: 1 }, gives: 4 },          // (the game's maker's number: "A log can be split into 4 boards. The crate takes 12 boards")
+  { id: 'board', at: 'sawmill', of: { wood: 1 }, gives: 5 },
   { id: 'bow', at: 'bench', of: { stick: 2, rope: 1 }, gives: 1 },
   { id: 'arrow', at: 'bench', of: { stick: 1, stone: 1 }, gives: 4 },
   // (STAND-IN: the berries are boiled down to what makes one sleepy: a berry and a half in each)
@@ -83,7 +83,7 @@ export const RECIPES = [
   { id: 'gauss', at: 'fabricator', of: { iron: 6, copper: 8 }, gives: 1 },
 ];
 export const BUILDINGS = {
-  crate: { name: 'Crate', saw: true, foot: [1, 0.8], of: { wood: 3, rope: 1 }, holds: 200, does: 'Holds 200 pounds. What is made at the base is made from every crate in it.' },
+  crate: { name: 'Crate', foot: [1, 0.8], of: { board: 12, rope: 1 }, after: 'bench', holds: 200, does: 'Holds 200 pounds. What is made at the base is made from every crate in it.' },
   bench: { name: 'Workbench', foot: [2, 1], of: { wood: 6, stone: 4, rope: 2 }, does: 'Boards, saddles, iron tools.' },
   smelter: { name: 'Smelter', foot: [2, 2], of: { rock: 8, wood: 2 }, does: 'Melts ore into bars. Burns wood.' },
   still: { name: 'Still', foot: [1.5, 1.5], of: { stone: 6, wood: 2, vine: 4 }, does: 'Clean water at the base.' },
@@ -101,7 +101,7 @@ export const BUILDINGS = {
   wheel: { name: 'Water wheel', foot: [3, 2], of: { wood: 10, rope: 2 }, after: 'bench', makes: 4, by: 'river', goes: 'in the river', does: 'Makes 4 power, day and night. Needs a copper cable to the lab.' },
   // (2026-12-27, STAND-IN: hollowed out of logs as the game's maker's own canoe is; for the water, once there is a workbench)
   canoe: { name: 'Canoe', saw: true, foot: [1, 5], of: { wood: 10, rope: 2 }, after: 'bench', goes: 'by the water', does: 'Takes two of you over deep water.' },
-  sawmill: { name: 'Sawmill', saw: true, foot: [3, 1.5], of: { wood: 8, iron: 4, rope: 2 }, after: 'bench', uses: 2, does: 'Saws logs by itself: 3 boards from each.' },
+  sawmill: { name: 'Sawmill', saw: true, foot: [3, 1.5], of: { wood: 8, iron: 4, rope: 2 }, after: 'bench', uses: 2, does: 'Saws logs by itself: 5 boards from each.' },
   goodwheel: { name: 'Sawn water wheel', short: 'Sawn wheel', foot: [3, 2], of: { board: 40, iron: 6 }, after: 'bench', makes: 10, by: 'river', goes: 'in the river', does: 'Makes 10 power, day and night. Needs a copper cable to the lab.' },
   solar: { name: 'Solar panel', foot: [2, 1.5], of: { iron: 2, copper: 3 }, after: 'fabricator', makes: 2, by: 'day', does: 'Makes 2 power while the sun is up.' },
   floodlight: { name: 'Floodlight', foot: [1, 1], of: { iron: 1, copper: 2 }, after: 'fabricator', uses: 1, does: 'Hunters do not like the light.' },

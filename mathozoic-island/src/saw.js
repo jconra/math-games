@@ -1,16 +1,16 @@
 // THE LAB'S CIRCULAR SAW (systems.js has it as `saw`). The game's maker, 2027-01-01: "you need to collect the hand saw before you can make things like the crate. The hand saw should also have a battery life." "I was thinking it
 // would be on the table or something." "Instead of crafting the saw, it should be able to craft a battery charger for when it runs low on power. That way you can start out making a few things with the saw before it runs out."
-//   It lies on a table in the lab with a full battery. What is built of cut logs (rules_things.js `saw`) wants it, on you or in a crate near by, and takes one cut; so does a batch of boards at the workbench (with none left
+//   It lies on a table in the lab with a full battery. What is built of cut logs (rules_things.js `saw`) wants it, on you or in a crate near by, and takes one cut; so does a batch of boards at the workbench, made only once it is found (with none left
 //   the bench's own hand saw does it, slower). What leads to power wants no saw, so an empty battery never shuts anybody in. The charger is made at the fabricator and placed from above: the saw lies in it, filling, till you take it.
 //   G.of.saw:  got: is it found        left: cuts in the battery        why(at): what is in the way of a cut there, in a few words, or null        spend(): one cut is gone        spot: where it lies in the lab, or null
 // Numbers: rules_stations.js STATIONS.saw.
 import * as THREE from 'three';
-import { STATIONS } from './rules_stations.js?v=3';
-import { ITEMS } from './goods.js?v=12';
+import { STATIONS } from './rules_stations.js?v=4';
+import { ITEMS } from './goods.js?v=13';
 import { circSaw, file, plank, real, CIRC } from './kinds.js?v=6';
 import { Maker, CELL as C } from '../../labs/holo-ui/items.js?v=6';
 import { makeShade } from './light.js?v=4';
-import { cuts, filled, whyNot } from './sawleft.js?v=1';
+import { cuts, filled, whyNot } from './sawleft.js?v=2';
 
 const Q = STATIONS.saw, ID = 'circsaw', REST = 0.62;
 export async function make(G) {

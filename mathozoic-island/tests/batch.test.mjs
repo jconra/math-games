@@ -2,14 +2,14 @@
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { ITEMS } from '../src/goods.js?v=12';
+import { ITEMS } from '../src/goods.js?v=13';
 import { store, count, weight, fits, add } from '../../labs/holo-ui/logic.js?v=9';
-import { takes, most, works, coming, lying, inIt, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, cells, LEAST, undone, holding, some, going, pulled, sleptOn, HOUR } from '../src/batch.js?v=12';
+import { takes, most, works, coming, lying, inIt, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, cells, LEAST, undone, holding, some, going, pulled, sleptOn, HOUR } from '../src/batch.js?v=13';
 import { widthOf, wrap } from '../../labs/holo-ui/type.js?v=4';
-import { makeStores } from '../src/stores.js?v=11';
-import { BUILDINGS, RECIPES, MADE } from '../src/rules_things.js?v=11';
-import { sections, SECTIONS } from '../src/way.js?v=8';
-import { snapped, reason, WHY, nameOn, pageOf, crateOf, stationOf, TABS } from '../src/spot.js?v=11';
+import { makeStores } from '../src/stores.js?v=12';
+import { BUILDINGS, RECIPES, MADE } from '../src/rules_things.js?v=12';
+import { sections, SECTIONS } from '../src/way.js?v=9';
+import { snapped, reason, WHY, nameOn, pageOf, crateOf, stationOf, TABS } from '../src/spot.js?v=12';
 
 const S = (mine, ...boxes) => makeStores({ yours: store(100, 12, mine), crates: () => boxes.map((l) => ({ box: store(200, 12, l) })) }), iron = recipe('iron'), board = recipe('board');
 test('a batch takes its things so many times over, and the fuel by the log: one begun is one spent', () => { const [id, n] = Object.entries(iron.of)[0], per = iron.burns[1]; assert.equal(takes(iron, 3)[id], 3 * n); assert.equal(takes(iron, per).wood, 1); assert.equal(takes(iron, per + 1).wood, 2); assert.deepEqual(takes(board, 4), { wood: 4 }); });
@@ -63,7 +63,7 @@ test('the Build page fits every screen with any section open, its things large, 
 });
 test('the Build page begins short: what wants the workbench comes with it, and what the fabricator makes once one is made', () => {
   const at = Object.entries(BUILDINGS).map(([id, K]) => ({ id, ...K })), ids = (stands, have = {}) => sections(at, (id) => stands.includes(id) || id === 'fabricator', (K) => have[K.id] || 0).flatMap((q) => q.list.map((K) => K.id));
-  assert.deepEqual(ids([]), ['crate', 'fire', 'trough', 'rack', 'still', 'bench', 'smelter', 'bush', 'sapling']); assert.ok(ids(['bench']).includes('ballista')); for (const id of MADE) { assert.ok(!ids(['bench']).includes(id)); assert.ok(ids([], { [id]: 1 }).includes(id)); assert.deepEqual(BUILDINGS[id].of, { [id]: 1 }); const r = RECIPES.find((q) => q.id === id); assert.equal(r.at, 'fabricator'); assert.ok(r.of.iron && r.of.copper); }
+  assert.deepEqual(ids([]), ['fire', 'trough', 'rack', 'still', 'bench', 'smelter', 'bush', 'sapling']); assert.ok(ids(['bench']).includes('ballista')); assert.equal(ids(['bench'])[0], 'crate'); for (const id of MADE) { assert.ok(!ids(['bench']).includes(id)); assert.ok(ids([], { [id]: 1 }).includes(id)); assert.deepEqual(BUILDINGS[id].of, { [id]: 1 }); const r = RECIPES.find((q) => q.id === id); assert.equal(r.at, 'fabricator'); assert.ok(r.of.iron && r.of.copper); }
 });
 // (2026-12-27: it hung over the crate at a quarter of the pack's size, its words 4 pixels high on a phone)
 test('the crate\'s page fits every screen: names 9 high and whole under every thing there is, slots for a thumb, as wide as the pack\'s own page', () => {

@@ -4,10 +4,10 @@
 import * as THREE from 'three';
 import { Maker, T, CELL as C, BUILD } from '../../labs/holo-ui/items.js?v=6';
 import { plank, round, real, stones, worn } from './kinds.js?v=6';
-import { pose, down, LONG, FAR } from './millpose.js?v=1';
+import { CUTS, pose, down, LONG, FAR } from './millpose.js?v=2';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), TAU = Math.PI * 2, UP = Math.PI / 2, DEEP = 0.22;
-const Z = -0.22, SIDE = 0.4, LOG = 0.135, LIES = 0.745 + LOG, OFFS = [LOG, 0.07, 0.02, -0.03], KERF = 0.004;          // (the bed's middle; the frame's posts from it; the log's radius and height; where its face is after so many cuts)
+const Z = -0.22, SIDE = 0.4, LOG = 0.135, LIES = 0.745 + LOG, OFFS = [LOG, 0.088, 0.044, 0, -0.044, -0.088], KERF = 0.004;          // (the bed's middle; the frame's posts from it; the log's radius and height; where its face is after so many cuts)
 const HUB = [0.42, 0.42, -0.735], PIN = 0.11, HEAD = 1.44, ROD = Math.hypot(HUB[0], HEAD - HUB[1]), TURN = 0.72;          // (the wheel's middle, its crank, the sash's top rail in the middle of its way, seconds a turn)
 const RACK = [-0.76, 0.37], STACK = [FAR, 0.36], HIGH = 0.041, SHOWN = 30, WAITS = 6;
 export const headAt = (a) => { const x = HUB[0] + PIN * Math.cos(a), y = HUB[1] + PIN * Math.sin(a); return y + Math.sqrt(ROD * ROD - x * x); };          // (how high the crank holds the top rail)
@@ -53,7 +53,7 @@ export const SAWMILL = { tall: 1.95, model(foot) {
 function place(M, a, x) { const y = headAt(a), px = HUB[0] + PIN * Math.cos(a), py = HUB[1] + PIN * Math.sin(a); M.sash.position.y = y - HEAD; M.wheel.position.set(...HUB); M.wheel.rotation.z = a; M.rod.position.set(px, py, HUB[2] - 0.05); M.rod.rotation.z = Math.atan2(px, y - py); M.sled.position.x = x; }
 
 // ── what is only there while there is something to saw ── the log on the carriage, the logs that wait, the boards, the dust. One set of shapes for every sawmill
-let S0 = null; const shapes = () => (S0 ||= { left: OFFS.map((c) => shape((m) => part(m, -LOG, c, 4)).geometry), off: [0, 1, 2].map((i) => shape((m) => { m.at(T(0, 0, -(OFFS[i] + OFFS[i + 1]) / 2)); part(m, OFFS[i + 1], OFFS[i], 4); m.end(); }).geometry), board: shape((m) => sawn(m, 7)).geometry, heap: shape((m) => m.lathe([[0.42, -0.03], [0.33, 0.02], [0.2, 0.065], [0.09, 0.105], [0.002, 0.118]], 13, C.wood, { u: 3, v: 1, warp: (t, y) => 1 + 0.12 * Math.sin(t * 3 + y * 20) + 0.08 * Math.sin(t * 5 + 1 - y * 31) })).geometry });
+let S0 = null; const shapes = () => (S0 ||= { left: OFFS.map((c) => shape((m) => part(m, -LOG, c, 4)).geometry), off: OFFS.slice(1).map((_, i) => i).map((i) => shape((m) => { m.at(T(0, 0, -(OFFS[i] + OFFS[i + 1]) / 2)); part(m, OFFS[i + 1], OFFS[i], 4); m.end(); }).geometry), board: shape((m) => sawn(m, 7)).geometry, heap: shape((m) => m.lathe([[0.42, -0.03], [0.33, 0.02], [0.2, 0.065], [0.09, 0.105], [0.002, 0.118]], 13, C.wood, { u: 3, v: 1, warp: (t, y) => 1 + 0.12 * Math.sin(t * 3 + y * 20) + 0.08 * Math.sin(t * 5 + 1 - y * 31) })).geometry });
 // (one half of the log, before the blade or behind it: `u` is where the blade stands along the log)
 function halved(before) { const w = worn('wood'), m = w.clone(), u = { value: 9 }; m.onBeforeCompile = (sh, r) => { w.onBeforeCompile(sh, r); sh.uniforms.uSaw = u; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vLong;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLong = position.x;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLong; uniform float uSaw;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif ( vLong ${before ? '>' : '<'} uSaw ) discard;`); }; m.customProgramCacheKey = () => 'sawn' + before; return { m, u }; }
 function makeDust(n = 34) {
@@ -68,7 +68,7 @@ export function joinSawmill(W, { goes, signs, day, px }) {
   W.kind('sawmill', { ...SAWMILL, ...signs, makes: 'sawmill', by: 'time', spot: [RACK[0], 0.5, 0.5], gives: [STACK[0], 0.35, 0.47], lamps: [[0, 1.93, Z + 0.42], [0, 1.93, Z - 0.42]],
     at(b, o) {
       const M = o.userData.mill, S = shapes(), wood = worn('wood'), one = (geo, mat = wood) => { geo.userData.kept = true; const q = new THREE.Mesh(geo, mat); q.castShadow = q.receiveShadow = true; q.visible = false; o.add(q); return q; }, many = (geo, n) => { geo.userData.kept = true; const q = new THREE.InstancedMesh(geo, wood, n); q.castShadow = q.receiveShadow = true; q.count = 0; q.frustumCulled = false; o.add(q); return q; }, A = halved(true), B = halved(false), D = makeDust();
-      b.mill = { ...M, A, B, D, log: one(S.left[0], A.m), cut: one(S.left[1], B.m), off: one(S.off[0], B.m), slab: one(S.left[3]), wait: many(S.left[0], WAITS), pile: many(S.board, SHOWN), heap: one(S.heap), a: 0.6, v: 0, shown: '' }; D.P.position.set(0, LIES - 0.1, Z); b.mill.heap.position.set(0.05, M.low[2], Z); o.add(D.P); draw(b, 0);
+      b.mill = { ...M, A, B, D, log: one(S.left[0], A.m), cut: one(S.left[1], B.m), off: one(S.off[0], B.m), slab: one(S.left[CUTS]), wait: many(S.left[0], WAITS), pile: many(S.board, SHOWN), heap: one(S.heap), a: 0.6, v: 0, shown: '' }; D.P.position.set(0, LIES - 0.1, Z); b.mill.heap.position.set(0.05, M.low[2], Z); o.add(D.P); draw(b, 0);
     },
     step(b, dt) { const on = goes(b, dt, R.sawmill.secs, null, null, [0, 1, Z]); if (Math.hypot(b.x - G.me.pos.x, b.z - G.me.pos.z) < 75) draw(b, dt, on); },
     gone(b) { const m = b.mill; if (!m) return; m.A.m.dispose(); m.B.m.dispose(); m.D.dispose(); m.wait.dispose(); m.pile.dispose(); } });

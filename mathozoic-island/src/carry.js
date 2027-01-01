@@ -39,7 +39,7 @@ import { makeNeeds, slowed, gait } from './needs.js?v=1';
 import { makeGround } from './ground.js?v=13';
 import { makeShade } from './light.js?v=4';
 // (picking up and making: the sticks and vines are things of the pack, and the axe looks as it is made, from before the pack is opened: parts.js, made.js)
-import './made.js?v=18';
+import './made.js?v=19';
 
 // THE HEAVIEST THING IN THE PACK: what is chosen when it is opened because it is full, so that Drop is there to press. Tools are left out, and what you wear (worn: a Set of ids, armour.js, or nothing)
 export function heaviestOf(slots, worn = null) { let id = null, most = 0; for (const q of slots) if (q && ITEMS[q.id].use !== 'hold' && !worn?.has(q.id) && q.n * ITEMS[q.id].lb > most) { most = q.n * ITEMS[q.id].lb; id = q.id; } return id; }

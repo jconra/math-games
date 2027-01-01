@@ -2,8 +2,8 @@
 //   askPlanting({ what: 'bush' | 'tree', n, rows, cols, each: { berries: 10 }, have, gives, eats: { name, day } | null }, { grade, rand, kind }) -> Q, as labs/holo-ui/ask.js shows one
 //     n: how many you plant now; rows, cols: the way they stand, if that is whole rows (else 0); have: the berries you have; gives: what one bears a day; eats: the animal of yours that is near, and its berries for a day
 //   shapeOf([[x, z], ...], step) -> { rows, cols } if they stand in whole rows, else { rows: 0, cols: 0 }
-import { kindFor, taken, times, shared, near, put } from './stationsum.js?v=12';
-import { a as an } from './say.js?v=11';
+import { kindFor, taken, times, shared, near, put } from './stationsum.js?v=13';
+import { a as an } from './say.js?v=12';
 import { FARM } from './rules_farm.js?v=1';
 
 export function shapeOf(at, step) {

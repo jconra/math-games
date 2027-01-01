@@ -2,9 +2,9 @@
 //   on: b.data.on, a place for each strip: null, or [which of KINDS it is of, the hours it has hung]
 //   doing(on, have) -> { do: 'take', gives: { id: n } } | { do: 'hang', id, n, strips } | { do: 'waits', mins, strips } | { do: 'empty' }        have(id): how many you can hang
 //   askRack({ id, n, strips, hung, free }, { grade, rand, kind, turns }) -> Q, as labs/holo-ui/ask.js shows one
-import { RECIPES, GOODS } from './rules_things.js?v=11';
+import { RECIPES, GOODS } from './rules_things.js?v=12';
 import { RACK, HOLDS } from './rules_rack.js?v=1';
-import { put, near, added, taken, times, shared, kindFor } from './stationsum.js?v=12';
+import { put, near, added, taken, times, shared, kindFor } from './stationsum.js?v=13';
 
 export const KINDS = RECIPES.filter((r) => r.at === 'rack').map((r) => ({ raw: Object.keys(r.of)[0], dry: r.id, per: r.gives })), NAME = { meat: ['piece of meat', 'pieces of meat'], fish: ['fish', 'fish'] };
 const some = (id, n) => `${n} ${NAME[id][n === 1 ? 0 : 1]}`, isDry = (q) => q[1] >= RACK.hours;

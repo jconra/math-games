@@ -4,8 +4,8 @@ import { BUILD, HELD } from '../../labs/holo-ui/items.js?v=6';
 import { TOOLS } from '../../labs/holo-ui/swing.js?v=3';
 import { PIECES } from '../../labs/holo-ui/things.js?v=15';
 import { SETS } from '../../labs/holo-ui/recipes.js?v=7';
-import { CHOSEN, LOOKS } from './parts.js?v=13';
-import './goodslook.js?v=17';
+import { CHOSEN, LOOKS } from './parts.js?v=14';
+import './goodslook.js?v=18';
 
 const look = LOOKS[CHOSEN.set];
 PIECES.axe = PIECES[look]; PIECES.axe.forEach((_, i) => { BUILD['axe/' + i] = BUILD[look + '/' + i]; });

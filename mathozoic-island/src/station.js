@@ -13,10 +13,10 @@ import { drawFrame, drawButton, drawSlot, outline, glow, INK } from '../../labs/
 import { write, widthOf, wrap as lines } from '../../labs/holo-ui/type.js?v=4';
 import { ItemView } from '../../labs/holo-ui/items.js?v=6';
 import { setHold } from '../../pi-nebula/src/moves.js';
-import { rowsFor, takes, most, startsAt, coming, lying, recipe, saysOf, needsOf, wantsOf, sizeFor, cells, pulled } from './batch.js?v=12';
-import { askBatch } from './stationsum.js?v=12';
-import { stationOf } from './spot.js?v=11';
-import { many, word } from './say.js?v=11';
+import { rowsFor, takes, most, startsAt, coming, lying, recipe, saysOf, needsOf, wantsOf, sizeFor, cells, pulled } from './batch.js?v=13';
+import { askBatch } from './stationsum.js?v=13';
+import { stationOf } from './spot.js?v=12';
+import { many, word } from './say.js?v=12';
 import { CIRC, circSaw } from './kinds.js?v=6';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (k) => k * k * (3 - 2 * k), NONE = { x: 0, y: 0, mag: 0 }, cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -25,7 +25,7 @@ export function makeStation(S) {
   const lens = new THREE.Vector3(), from1 = new THREE.Vector3(), X3 = new THREE.Vector3(), memory = new Map(), at = () => [b.x, b.z], r = () => L[pick], secs = (q) => R[q.kind]?.secs ?? 10, room = (q) => (q.K.by === 'time' ? (R[q.kind]?.waits ?? 12) - coming(q.data, q.K.makes) - lying(q.data) : Infinity), top = () => (r() ? most(r(), stores, at(), room(b)) : 0), power = () => S.powered(b);
 
   // ── what it says ──
-  function lack() { if (b.K.uses && !power()) return S.whyOff(b); if (room(b) < r().gives) return 'It is full: take what is ready'; const M = stores.lacks(takes(r(), 1), at()); return needsOf(r(), M) || null; }
+  function lack() { if (b.K.uses && !power()) return S.whyOff(b); if (b.K.by === 'hand' && R.bench.sawn.includes(r().id) && S.G.of.saw?.got === false) return 'Needs the saw from the lab'; if (room(b) < r().gives) return 'It is full: take what is ready'; const M = stores.lacks(takes(r(), 1), at()); return needsOf(r(), M) || null; }
   let over_ = G.address?.get('page') === 'B';          // (?page=B, to choose by: it stands over the station itself and not beside it)
   const wide = () => (tall ? Math.min(420, carry.A.W - 20) : 348);
   // (the dial: how many. Its middle is what you get, its neighbours one batch less and one more)

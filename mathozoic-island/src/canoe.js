@@ -9,7 +9,7 @@ import { STAND } from '../../pi-nebula/src/player.js';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { things, inside } from '../../labs/dino/walk.js?v=6';
 import { headingOf } from '../../labs/dino/footprint.js?v=2';
-import { BUILDINGS } from './rules_things.js?v=11';
+import { BUILDINGS } from './rules_things.js?v=12';
 import { CANOE as R } from './rules_canoe.js?v=3';
 import { runs } from './riverspot.js?v=3';
 import { sunOf } from './powersum.js?v=7';
