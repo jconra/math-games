@@ -8,7 +8,7 @@
 //   doorWay(D)                         the best way round, and its view
 //   startFacts(D)                      what there is near it: { rise, bank, wood, thin, trees: { [no thicker than]: how many }, boulder, bush, bushes, drink }
 import { landingPlaces, LANDING, WIDER, inClearing, PLANT } from './clearing.js?v=2';
-import { plantJungle, drawnHeight, TRUNK_SHARE } from './jungle.js?v=10';
+import { plantJungle, drawnHeight, TRUNK_SHARE } from './jungle.js?v=11';
 import { WOOD } from './gather.js?v=5';
 import { hiders, lightFrom, herdSpots, SIGHT } from './firstsight.js?v=4';
 

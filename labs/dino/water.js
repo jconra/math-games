@@ -34,7 +34,7 @@ import { SKY_GLSL } from './stormsky.js?v=2';
 import { makeStirs, MOST, STIR_GLSL } from './stir.js?v=2';
 import { makeSpray } from './spray.js?v=2';
 import { WET, WET_GLSL, RAIN_GLSL } from './wet.js?v=3';
-import { depthMap, topMap, freshAttributes, rippleTile, SEA_WATER, FRESH_WATER, BED, NEAR_LO, NEAR_HI, DEEPEST, SHORE, SLOPE, SLOPE2 } from './waterland.js?v=4';
+import { depthMap, topMap, freshAttributes, whiteWater, rocksInWater, ROCKS, ROCK_WAYS, ROCK_ROWS, rippleTile, SEA_WATER, FRESH_WATER, BED, NEAR_LO, NEAR_HI, DEEPEST, SHORE, SLOPE, SLOPE2 } from './waterland.js?v=5';
 
 const TIER_NO = { potato: 0, normal: 1, gaming: 2 }, TIERS = ['potato', 'normal', 'gaming'], MIRROR = [128, 256, 512];
 const f = (v) => { const s = String(+(+v).toFixed(6)); return /[.e]/.test(s) ? s : s + '.0'; }, v3 = (a) => 'vec3(' + a.map(f).join(', ') + ')';
@@ -90,7 +90,7 @@ vec3 cliffFoot(vec3 c, vec3 at) {
 
 const VERT = `
 #ifdef FRESH
-attribute float wDepth; attribute vec3 wFlow; varying float vDepth; varying vec3 vFlow;
+attribute float wDepth, wChurn; attribute vec3 wFlow; varying float vDepth, vChurn; varying vec3 vFlow;
 #endif
 varying vec3 vP;
 #include <common>
@@ -98,7 +98,7 @@ varying vec3 vP;
 void main() {
   vP = (modelMatrix * vec4(position, 1.0)).xyz;
 #ifdef FRESH
-  vDepth = wDepth; vFlow = wFlow;
+  vDepth = wDepth; vFlow = wFlow; vChurn = wChurn;
 #endif
   vec4 mvPosition = viewMatrix * vec4(vP, 1.0); gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -106,7 +106,7 @@ void main() {
 const FRAG = `
 varying vec3 vP;
 #ifdef FRESH
-varying float vDepth; varying vec3 vFlow;
+varying float vDepth, vChurn; varying vec3 vFlow; uniform sampler2D wRockAt, wRocks, wFoam;
 #endif
 uniform sampler2D wSky, wTop; uniform vec3 wDir, wSun, wLand; uniform float wTopMost, wSkySize;
 #include <common>
@@ -114,7 +114,20 @@ uniform sampler2D wSky, wTop; uniform vec3 wDir, wSun, wLand; uniform float wTop
 ${THROUGH_GLSL}
 ${SHORE_GLSL}
 ${WET_GLSL}${RAIN_GLSL}
-#ifndef FRESH
+#ifdef FRESH
+// WHITE WATER ON A ROCK (waterland.js rocksInWater): piled up where the river runs at it, thin round its sides, two trails from its shoulders and
+// a broken patch behind it. id: the rock's number. -> 0 to 1
+#define ROCK_ROW(id, r) texture2D(wRocks, vec2((id + 0.5) / 256.0, (r + 0.5) / ${f(ROCK_ROWS)}))
+float rim(float id, float k) { k = mod(k, ${f(ROCK_WAYS)}); vec4 v = ROCK_ROW(id, 1.0 + floor(k / 4.0)); k = mod(k, 4.0); return k < 0.5 ? v.x : k < 1.5 ? v.y : k < 2.5 ? v.z : v.w; }
+float onRock(float id, vec2 p) {
+  if (id < 0.5) return 0.0; vec4 A = ROCK_ROW(id, 0.0); if (A.w <= 0.0) return 0.0; vec4 B = ROCK_ROW(id, 5.0);
+  vec2 q = p - A.xy, f = vec2(cos(A.z), sin(A.z)); float l = length(q), t = (atan(q.y, q.x) / 6.28318 + 1.0) * ${f(ROCK_WAYS)}, d = l - mix(rim(id, floor(t)), rim(id, floor(t) + 1.0), fract(t)), face = -dot(q / max(l, 0.01), f), wob = texture2D(wFoam, p / 6.0 - wTime * 0.07 * f).r - 0.5;
+  float wide = 0.6 + (0.3 + 1.5 * smoothstep(-0.2, 0.8, face)) * min(1.0, 0.4 + B.z * 0.2), ring = 1.0 - smoothstep(0.15 * wide, wide, d + wob * 0.9);
+  float a = dot(q, f) - B.y * 0.6, c = abs(dot(q, vec2(-f.y, f.x))), far = 2.0 + 1.5 * B.z, on = smoothstep(-0.3 * B.z, 0.2 * B.z, a) * (1.0 - smoothstep(0.2 * far, far + B.y * 0.4, a));
+  float trail = 1.0 - smoothstep(0.2, 0.9 + 0.1 * max(a, 0.0), abs(c - B.x * 0.95 + wob * 0.9)), back = (1.0 - smoothstep(0.5 * B.x, B.x, c)) * 0.5;
+  return A.w * max(ring * (0.65 + 0.35 * smoothstep(-0.3, 0.6, face)), on * max(trail * 0.7, back));
+}
+#else
 ${STIR_GLSL}
 #endif
 #if __VERSION__ >= 300
@@ -249,7 +262,24 @@ void main() {
 #ifdef FRESH
   vec3 T = exp(-${v3(FRESH_WATER.k)} * (${f(FRESH_WATER.way)} * max(d, 0.0))); float low = 1.0 - smoothstep(0.1, 0.4, V.y), own = max(max(1.0 - T.g, 0.7 * smoothstep(0.0, 0.2, d)), low * smoothstep(0.0, 0.25, d));
   vec3 body = ${v3(FRESH_WATER.deep)} * wLight * (1.0 + 0.5 * T); float white = 0.0;
-  { float a = texture2D(wRip, (p - fd * 1.6 * t0) / 3.1).b, b2 = texture2D(wRip, (p - fd * 1.6 * t1 + 3.7) / 3.1).b, l = mix(b2, a, w0); white = smoothstep(0.08, 0.3, st) * smoothstep(0.5, 0.72, l + 0.1 * smoothstep(0.2, 0.5, st)) * 0.85; }
+  // WHITE WATER: how much of the water here is froth (steep, churned, at a rock, over a shallow edge), and its lace, drawn out along the stream and carried down it.
+  // Where it falls down a face it is a white sheet, its streaks sliding down
+  vec2 ids = texture2D(wRockAt, p / (2.0 * wHalf) + 0.5).rg * 255.0; float rocky = max(onRock(floor(ids.x + 0.5), p), onRock(floor(ids.y + 0.5), p));
+  // (a rapid is white in patches that keep their places, with green tongues of smooth water between them)
+  float patch_ = smoothstep(0.25, 0.75, texture2D(wFoam, p / 37.0).r), edgy = (1.0 - smoothstep(0.0, 0.3, d)) * smoothstep(0.05, 0.3, st) * 0.4;
+  float froth = max(max(max(smoothstep(0.08, 0.7, st) * 0.85, vChurn * vChurn * 0.7) * (0.35 + 0.85 * patch_), edgy), rocky), fall = smoothstep(0.6, 1.25, st);
+  float lump = 0.6;
+  if (froth > 0.01) {
+    // (looked up along the stream and across it, three looks drawn out down it, and thick froth is lumps, thin is a net)
+    vec2 al = fl > 0.02 ? vFlow.xy / fl : vec2(1.0, 0.0), q0 = p - fd * 1.6 * t0, q1 = p - fd * 1.6 * t1 + 3.7; vec2 la = vec2(0.0), lb = la;
+    for (int i = 0; i < 3; i++) { vec2 o = al * 0.32 * float(i); la += texture2D(wFoam, (q0 + o) / 4.1).rb; lb += texture2D(wFoam, (q1 + o) / 4.1).rb; }
+    vec2 l2 = mix(lb, la, w0) / 3.0; lump = mix(clamp(0.5 + (l2.x - 0.45) * 2.0, 0.0, 1.0), 0.6, smoothstep(0.1, 0.6, px)); float lace = clamp(0.5 + (mix(l2.y, l2.x, 0.35 + 0.5 * froth) - 0.42) * 2.0, 0.0, 1.0), at = 1.12 - 0.95 * froth;
+    white = mix(smoothstep(at - 0.25, at + 0.25, lace) * mix(0.6, 0.94, froth), froth * froth * 0.8, smoothstep(0.3, 1.2, px)) * smoothstep(0.0, 0.1, froth);
+  }
+  if (fall > 0.0) {
+    float side = abs(vFlow.x - vFlow.y) > abs(vFlow.x + vFlow.y) ? vP.x + vP.z : vP.x - vP.z, s1 = texture2D(wFoam, vec2(side / 9.0, vP.y / 26.0 + wTime * 0.3)).g, s2 = texture2D(wFoam, vec2(side / 4.3 + 0.3, vP.y / 15.0 + wTime * 0.62)).g;
+    float sh = clamp(0.5 + (s1 * 0.5 + s2 * 0.5 - 0.5) * 2.6, 0.0, 1.0); white = max(white, fall * (0.35 + 0.62 * sh)); lump = mix(lump, sh, fall);
+  }
   float edge = smoothstep(-0.03, 0.05 + 0.4 * px * 0.05, d);
 #else
   float far = smoothstep(35.0, 220.0, dist), low = 1.0 - smoothstep(mix(0.08, 0.3, far), mix(0.26, 0.62, far), V.y), own = low;
@@ -267,6 +297,9 @@ void main() {
   float edge = smoothstep(-0.02, 0.06, d + white);
 #endif
   vec3 foam = vec3(0.78, 0.8, 0.8) * wLight * 0.9;
+#ifdef FRESH
+  foam *= 0.5 + 0.6 * lump;   // (thick froth has its own light and dark)
+#endif
   // (put together so that blended over what is drawn under it, own = 0 leaves the drawn floor and its swimmers in full)
   vec3 light = mir * F + shine; float a = 1.0 - (1.0 - F) * (1.0 - own);
   a = max(a, clamp(dot(shine, vec3(0.33)) * 0.8, 0.0, 1.0));
@@ -289,9 +322,12 @@ export function makeWater({ L, sky, forest, tier = 'normal', made = null }) {
     wLight: { value: new THREE.Color(1, 1, 1) }, wSeaY: { value: L.sea }, wUnder: { value: 0 }, wHalf: { value: L.world / 2 }, wTime: { value: 0 },
     wRip: { value: tex(made ? made.ripples : rippleTile(256), 256, true, 8) }, wBed: { value: bed }, wTop: { value: tex(T.data, T.size, false) }, wTopMost: { value: T.most },
     wSky: { value: null }, wSkySize: { value: 256 }, wDir: { value: new THREE.Vector3(0, 1, 0) }, wSun: { value: new THREE.Color(1, 1, 1) }, wLand: { value: new THREE.Color(1, 1, 1) },
+    wRockAt: { value: null }, wRocks: { value: null }, wFoam: { value: null },          // (the rocks that stand in rivers: rocks(), below; the foam's picture: waterland.js foamSteps)
     wStirs: { value: 0 }, wStirA: { value: stirA() }, wStirB: { value: stirA() },
   };
   spray.light(U.wLight);
+  const near2 = new Uint8Array(L.n * L.n * 2), rows = new Float32Array((ROCKS + 1) * ROCK_ROWS * 4); let rockNo = new Map();
+  { const x = new THREE.DataTexture(near2, L.n, L.n, THREE.RGFormat, THREE.UnsignedByteType); x.unpackAlignment = 2; x.needsUpdate = true; U.wRockAt.value = x; const y = new THREE.DataTexture(rows, ROCKS + 1, ROCK_ROWS, THREE.RGBAFormat, THREE.FloatType); y.needsUpdate = true; U.wRocks.value = y; }
   // the sky, round: straight up in the middle, the horizon at the rim (cloudSky.js's own sum, with no sun's disc: the glint is that)
   const skyMat = new THREE.ShaderMaterial({ uniforms: { ...sky, wEye: { value: new THREE.Vector3() } }, depthTest: false, depthWrite: false, fog: false, toneMapped: false,
     vertexShader: 'varying vec2 vQ; void main() { vQ = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -332,7 +368,10 @@ export function makeWater({ L, sky, forest, tier = 'normal', made = null }) {
     // (the program that sky is drawn by, asked for ahead: a long one, and the first picture stood still for it)
     ahead(renderer) { mirror(); const was = renderer.getRenderTarget(); renderer.setRenderTarget(rt); try { return renderer.compileAsync(skyScene, skyCam); } finally { renderer.setRenderTarget(was); } },
     sea: () => sheet({}, { side: THREE.DoubleSide }),
-    fresh(geo) { const a = freshAttributes(L, geo.attributes.position.array); geo.setAttribute('wDepth', new THREE.BufferAttribute(a.depth, 1)); geo.setAttribute('wFlow', new THREE.BufferAttribute(a.flow, 3)); return sheet({ FRESH: '' }, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); },
+    fresh(geo, foam) { U.wFoam.value = tex(foam, Math.round(Math.sqrt(foam.length / 4)), true, 8); const a = freshAttributes(L, geo.attributes.position.array); geo.setAttribute('wDepth', new THREE.BufferAttribute(a.depth, 1)); geo.setAttribute('wFlow', new THREE.BufferAttribute(a.flow, 3)); geo.setAttribute('wChurn', new THREE.BufferAttribute(whiteWater(L, geo.attributes.position.array, a.flow), 1)); return sheet({ FRESH: '' }, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); },
+    // THE ROCKS that stand in a river (boulders.js, as it is made): feet: rock.js footOf's, each with its n; rockGone(n): that one was split
+    rocks(feet) { const R = rocksInWater(L, feet); near2.set(R.at); rows.set(R.rows); U.wRockAt.value.needsUpdate = U.wRocks.value.needsUpdate = true; rockNo = R.no; return R.no.size; },
+    rockGone(n) { const i = rockNo.get(n); if (!i) return; rows[i * 4 + 3] = 0; U.wRocks.value.needsUpdate = true; },
     // each frame: dir the way to the sun, or by night the moon; sun and hemi the page's lights (their colour and strength)
     // THE STIRRED WATER (stir.js): a swimmer comes up (the breath's own moment), is up, or a frame of the animals' clock has gone by
     stirs, spray,

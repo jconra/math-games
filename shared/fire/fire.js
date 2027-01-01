@@ -448,9 +448,9 @@ export function makeFire(opts = {}) {
   // the glow between the logs (pulled toward the camera a little, so the logs in front don't cut it off hard)
   card(heart.toArray(), 1, 0, quad(0, 0, W * 0.5, W * 0.05));
   // the flames: a few, near the heart, low
-  const nFl = S.flames > 0 ? Math.max(1, Math.round((1 + 2 * Math.min(S.flames, 2)) * Q.flames)) : 0;   // (three at the usual setting: small, low, behind the logs)
+  const blaze = Math.max(1, S.blaze || 1), nFl = S.flames > 0 ? Math.max(1, Math.round((1 + 2 * Math.min(S.flames, 2)) * Q.flames * blaze)) : 0;   // (three at the usual setting: small, low, behind the logs)
   for (let i = 0; i < nFl; i++) {
-    const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * W * 0.13, h = W * (0.16 + rnd() * 0.2) * (0.7 + 0.3 * Math.min(S.flames, 2)), w = h * (0.3 + rnd() * 0.12);
+    const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * W * 0.13 * (0.6 + 0.4 * blaze), out = d / (W * 0.13 * (0.6 + 0.4 * blaze)), h = W * (0.16 + rnd() * 0.2) * (0.7 + 0.3 * Math.min(S.flames, 2)) * (1 + (blaze - 1) * (1 - 0.6 * out)), w = h * (0.3 + rnd() * 0.12) / (1 + 0.12 * (blaze - 1));   // (blaze: the tall ones in the middle)
     const p = [heart.x + Math.cos(a) * d, Math.max(W * 0.03, heart.y - W * 0.06), heart.z + Math.sin(a) * d];
     card(p, 2, rnd(), quad(0, 0, w, h).map((c, k) => [[-1, 1, 1, -1][k], [-1, -1, 1, 1][k], w, h]));
   }

@@ -58,12 +58,12 @@ export function job(id, F = {}, grade = 0, rand = Math.random) {
   if (id === 'trex') {
     const own = F.long >= 6, it = own ? F.name || 'T. rex' : 'T. rex', L = own ? Math.round(F.long) : 12, you = 2, This = own ? 'This' : 'A grown', title = 'The ' + (F.name || 'T. rex'); if (grade < 10) return ask({ id, title, lines: [`It has 3 toes on one foot and 3 on the other:`, 'how many toes?'], op: 'add', a: 3, b: 3, unit: 'toes' }, rand);
     if (grade < 20) return ask({ id, title, lines: [`${This} ${it} is ${L} meters long. Lying down, you are ${you}:`, 'how much longer is it?'], op: 'sub', a: L, b: you, unit: 'meters' }, rand);
-    if (grade < 40) { const e = L - L % 2; return ask({ id, title, lines: [`${This} ${it} is ${L % 2 ? 'a bit over ' : ''}${e} meters long. Lying down, you are ${you}:`, 'how many of you in a row?'], op: 'div', a: e, b: you }, rand); }
+    if (grade < 50) { const e = L - L % 2; return ask({ id, title, lines: [`${This} ${it} is ${L % 2 ? 'a bit over ' : ''}${e} meters long. Lying down, you are ${you}:`, 'how many of you in a row?'], op: 'div', a: e, b: you }, rand); }
     return ask({ id, title: 'The T. rex', lines: [`A T. rex weighs 7200 kilograms. You weigh 40:`, 'how many of you weigh as much?'], op: 'div', a: 7200, b: 40 }, rand);
   }
   if (id === 'stone') {
     const n = F.n || 3, lb = F.lb || 4; if (grade < 10) return ask({ id, title: 'Weigh the stones', lines: [`One stone is ${lb} pounds. Another is ${lb} too:`, 'how heavy are the two?'], op: 'add', a: lb, b: lb, unit: 'pounds' }, rand);
-    if (grade < 40) return ask({ id, title: 'Weigh the stones', lines: [`${n} stones, and each weighs ${lb} pounds:`, 'how heavy are they all?'], op: 'mul', a: n, b: lb, unit: 'pounds' }, rand);
+    if (grade < 50) return ask({ id, title: 'Weigh the stones', lines: [`${n} stones, and each weighs ${lb} pounds:`, 'how heavy are they all?'], op: 'mul', a: n, b: lb, unit: 'pounds' }, rand);
     return ask({ id, title: 'Weigh the stones', lines: [`${n} stones of ${lb} pounds. A pound is 16 ounces:`, 'how many ounces is that?'], op: 'mul', a: n * lb, b: 16, unit: 'ounces', pic: { type: 'bar', parts: n, each: lb, total: '?', unit: '' }, help: [step('mul', n, lb, `${n} stones of ${lb} pounds.`, false, ' pounds'), step('mul', n * lb, 16, `16 ounces for each of the ${n * lb} pounds.`)] }, rand);
   }
   if (id === 'leaf') {
@@ -81,7 +81,7 @@ export function job(id, F = {}, grade = 0, rand = Math.random) {
   if (id === 'herd') {
     const n = Math.max(2, Math.min(20, F.n || 5)), what = F.name || 'dinosaurs'; if (grade < 10) return ask({ id, title: 'The herd', lines: ['One herd by the lab:', `how many are there?`], op: 'add', a: n - 1, b: 1, right: n, slips: [[n - 1, 'One was missed. Count again.'], [n + 1, 'One too many. Count again.'], [n + 2, 'Two too many. Count again.']], help: [step('add', n - 1, 1, `${n - 1} of them, and one more.`)] }, rand);
     if (grade < 20) return ask({ id, title: 'The herd', lines: [`You counted ${n}. Then 5 more come out of the trees:`, 'how many now?'], op: 'add', a: n, b: 5 }, rand);
-    if (grade < 40) return ask({ id, title: 'The herd', lines: [`${n} of them, and each has 4 legs:`, 'how many legs?'], op: 'mul', a: n, b: 4, unit: 'legs' }, rand);
+    if (grade < 50) return ask({ id, title: 'The herd', lines: [`${n} of them, and each has 4 legs:`, 'how many legs?'], op: 'mul', a: n, b: 4, unit: 'legs' }, rand);
     return ask({ id, title: 'The herd', lines: [`${n} of them. Each eats 120 kilograms of leaves a day:`, 'how many kilograms in a day?'], op: 'mul', a: n, b: 120, unit: 'kilograms' }, rand);
   }
   return null;

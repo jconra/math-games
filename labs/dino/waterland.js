@@ -9,6 +9,7 @@
 //                      what colour, for the water to mirror
 //   freshAttributes(L, pos)  at each corner of the rivers' and lakes' sheet: how deep the water is there, and which way
 //                      and how steeply it runs
+//   whiteWater(L, pos, flow), rocksInWater(L, feet), foamSteps(N)     the froth: below steep water and at a bank, on the rocks a river runs at, and its picture
 //   shoreGround(L, a, C)     one piece of ground (land.js chunkArrays), its corners under the sea put right: the sea floor's sand was
 //                      spread up over the first metres of every cliff, a beige band all round an island that has three beaches
 //   rippleTile(N)      the ripples, one small picture that repeats: slopes, height, and the slopes squared (so far off, where a
@@ -105,6 +106,58 @@ export function freshAttributes(L, pos) {
     const share = river / m; flow[v * 3] = gx / s * share; flow[v * 3 + 1] = gz / s * share; flow[v * 3 + 2] = Math.min(2, s) * share;
   }
   return { depth, flow };
+}
+
+// WHITE WATER (the game's maker, 2027-01-01: "some froth (white water) where it is steep and running into rocks"): how churned the water is at each corner of the
+// sheet, 0 to 1, beyond what its own slope says: below a steep stretch it stays white for some metres downstream, the steeper the farther; and where it runs
+// at a bank. flow: freshAttributes' own
+export const CHURN = { from: 0.14, full: 0.9, cells: 7 };
+export function whiteWater(L, pos, flow) {
+  const n = L.n, V = pos.length / 3, half = L.world / 2, at = new Map(), churn = new Float32Array(V), cell = (x) => Math.round((x + half) / L.cell - 0.5); for (let v = 0; v < V; v++) at.set(cell(pos[v * 3 + 2]) * n + cell(pos[v * 3]), v);
+  for (let v = 0; v < V; v++) {
+    const k = step(CHURN.from, CHURN.full, flow[v * 3 + 2]); if (k < 0.02) continue; const far = 1.5 + k * (CHURN.cells - 1.5); let x = pos[v * 3], z = pos[v * 3 + 2], dx = flow[v * 3], dz = flow[v * 3 + 1];
+    for (let s = 0; s <= far; s++) {
+      const i = cell(x), j = cell(z), on = (0.35 + 0.65 * k) * (1 - s / (far + 1)); for (let b = 0; b <= 1; b++) for (let a = 0; a <= 1; a++) { const q = at.get((j + b) * n + i + a); if (q !== undefined) churn[q] = Math.max(churn[q], on * (a || b ? 0.75 : 1)); }
+      const q = at.get(j * n + i); if (q !== undefined) { const l = Math.hypot(flow[q * 3], flow[q * 3 + 1]); if (l > 0.2) { dx = flow[q * 3] / l; dz = flow[q * 3 + 1] / l; } } x += dx * L.cell; z += dz * L.cell;
+    }
+  }
+  // (and at a bank: the next cell the way it runs is dry, higher land)
+  for (let v = 0; v < V; v++) { const st = flow[v * 3 + 2]; if (st < 0.03) continue; const i = cell(pos[v * 3] + flow[v * 3] * L.cell * 1.3), j = cell(pos[v * 3 + 2] + flow[v * 3 + 1] * L.cell * 1.3), k = j * n + i; if (i >= 0 && j >= 0 && i < n && j < n && L.kind[k] !== 5 && L.kind[k] !== 6 && L.kind[k] !== 0 && L.height[k] > pos[v * 3 + 1] + 0.4) churn[v] = Math.max(churn[v], 0.55 * step(0.03, 0.2, st)); }
+  return churn;
+}
+// THE ROCKS THAT STAND IN A RIVER, for the water to break on. feet: { n (its number in the land file), x, z, rim: its outline at the water, ROCK_WAYS distances from x, z, the first along x
+// and round towards z (rock.js rimOf) }. -> { at: two bytes a cell of the land, the numbers (1 on, 0 none) of the nearest two; rows: six rows of ROCKS + 1 times four numbers: x, z, the way
+// the water runs there (radians), how hard it runs; the outline; how far the rock reaches across the stream, down it, and its mean radius; no: Map n -> number }
+export const ROCKS = 255, ROCK_WAYS = 16, ROCK_ROWS = 6, ROCK_REACH = 4;
+export function rocksInWater(L, feet) {
+  const n = L.n, half = L.world / 2, W = ROCKS + 1, at = new Uint8Array(n * n * 2), rows = new Float32Array(W * ROCK_ROWS * 4), no = new Map(), best = new Map(), cell = (x) => Math.floor((x + half) / L.cell), river = (x, z) => { const i = cell(x), j = cell(z); return i >= 0 && j >= 0 && i < n && j < n && L.kind[j * n + i] === 5; };
+  for (const f of feet) {
+    if (no.size >= ROCKS) break; let sx = 0, sz = 0, st = 0, m = 0, mean = 0;
+    for (let a = 0; a < ROCK_WAYS; a++) { const c = Math.cos(a * 2 * Math.PI / ROCK_WAYS), s = Math.sin(a * 2 * Math.PI / ROCK_WAYS), x = f.x + c * (f.rim[a] + 0.8), z = f.z + s * (f.rim[a] + 0.8); mean += f.rim[a] / ROCK_WAYS; if (!river(x, z)) continue; const w = freshAttributes(L, [x, 0, z]).flow; sx += w[0]; sz += w[1]; st += w[2]; m++; }
+    if (!m || Math.hypot(sx, sz) < 0.1 * m) continue; const hard = step(0.006, 0.1, st / m); if (hard < 0.03) continue;
+    const id = no.size + 1, way = Math.atan2(sz, sx), fx = Math.cos(way), fz = Math.sin(way); no.set(f.n, id); let wide = 0, long = 0;
+    for (let a = 0; a < ROCK_WAYS; a++) { const t = a * 2 * Math.PI / ROCK_WAYS, x = Math.cos(t) * f.rim[a], z = Math.sin(t) * f.rim[a]; wide = Math.max(wide, Math.abs(z * fx - x * fz)); long = Math.max(long, x * fx + z * fz); rows[(W * (1 + (a >> 2)) + id) * 4 + (a & 3)] = f.rim[a]; }
+    rows.set([f.x, f.z, way, hard], id * 4); rows.set([wide, long, mean, 0], (W * 5 + id) * 4);
+    const R = Math.max(wide, long) * 1.5 + mean * 1.5 + ROCK_REACH;
+    for (let j = Math.max(0, cell(f.z - R)); j <= Math.min(n - 1, cell(f.z + R)); j++) for (let i = Math.max(0, cell(f.x - R)); i <= Math.min(n - 1, cell(f.x + R)); i++) {
+      const x = (i + 0.5) * L.cell - half - f.x, z = (j + 0.5) * L.cell - half - f.z, l = Math.hypot(x, z), d = l - f.rim[Math.round((Math.atan2(z, x) / (2 * Math.PI) + 1) * ROCK_WAYS) % ROCK_WAYS], k = j * n + i; if (d > (x * fx + z * fz > 0 ? ROCK_REACH + mean * 1.5 : 2) + L.cell * 0.71) continue;
+      const B = best.get(k) || [[1e9, 0], [1e9, 0]]; B.push([d, id]); B.sort((a, b) => a[0] - b[0]); B.length = 2; best.set(k, B); at[k * 2] = B[0][1]; at[k * 2 + 1] = B[1][1];
+    }
+  }
+  return { at, rows, no };
+}
+// THE FOAM, one small picture that repeats: red lumps of thick froth; green the streaks of a falling sheet, down the picture; blue the lace thin foam breaks into, a net round dark holes
+export function* foamSteps(N = 256) {
+  const d = new Uint8Array(N * N * 4), hash = (i, j, s) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 15), 2246822519); return ((h ^ (h >>> 14)) >>> 0) / 4294967296; };
+  const noise = (x, y, px, py, s) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), at = (a, b) => hash(a % px, b % py, s); return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v; };
+  // (how near a spot is to the line between its two nearest holes: 1 on it)
+  const net = (x, y, p, s) => { const i = Math.floor(x), j = Math.floor(y); let a = 9, b = 9; for (let q = -1; q <= 1; q++) for (let r = -1; r <= 1; r++) { const I = (i + r + p) % p, J = (j + q + p) % p, e = Math.hypot(i + r + hash(I, J, s) - x, j + q + hash(I, J, s + 1) - y); if (e < a) { b = a; a = e; } else if (e < b) b = e; } return 1 - clamp((b - a) * 2.2); };
+  for (let y = 0; y < N; y++) { if (y % 24 === 23) yield; for (let x = 0; x < N; x++) {
+    const u = x / N, v = y / N, k = (y * N + x) * 4, wx = u + 0.05 * (noise(u * 5, v * 5, 5, 5, 11) - 0.5), wy = v + 0.05 * (noise(u * 5, v * 5, 5, 5, 12) - 0.5), lump = 0.5 * noise(u * 6, v * 6, 6, 6, 4) + 0.3 * noise(u * 17, v * 17, 17, 17, 5) + 0.2 * noise(u * 43, v * 43, 43, 43, 6);
+    d[k] = 255 * clamp((lump - 0.22) / 0.56); d[k + 1] = 255 * clamp(0.5 * noise(u * 26, v * 3, 26, 3, 1) + 0.32 * noise(u * 61, v * 6, 61, 6, 2) + 0.18 * noise(u * 9, v * 2, 9, 2, 3));
+    d[k + 2] = 255 * clamp(0.62 * net((wx + 1) % 1 * 9, (wy + 1) % 1 * 9, 9, 21) + 0.38 * net((wx + 1) % 1 * 23, (wy + 1) % 1 * 23, 23, 31)); d[k + 3] = 255;
+  } }
+  return d;
 }
 
 // a stream one cell wide runs from corner to corner of the land's squares. A square folded along its two dry corners is a little dam across

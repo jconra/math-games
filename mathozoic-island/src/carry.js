@@ -35,7 +35,7 @@ import { Panel, EDGE } from '../../labs/holo-ui/holo.js?v=10';
 import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { RULES } from './rules.js?v=13';
 import { makeNeeds, slowed, gait } from './needs.js?v=1';
-import { makeGround } from './ground.js?v=11';
+import { makeGround } from './ground.js?v=12';
 import { makeShade } from './light.js?v=4';
 // (picking up and making: the sticks and vines are things of the pack, and the axe looks as it is made, from before the pack is opened: parts.js, made.js)
 import './made.js?v=14';

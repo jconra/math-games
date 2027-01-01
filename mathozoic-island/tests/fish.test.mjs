@@ -5,14 +5,14 @@ import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import { store, add } from '../../labs/holo-ui/logic.js?v=9';
-import { ask, KINDS, REACH, FEEDS, LB } from '../src/fishsum.js?v=6';
+import { ask, KINDS, REACH, FEEDS, LB } from '../src/fishsum.js?v=7';
 import { bankAt, bankStill, makeShoal } from '../src/shoal.js?v=1';
 import { FISH as R } from '../src/rules_fish.js?v=2';
 import { ITEMS } from '../src/goods.js?v=9';
 import { makeFishing, FISH_KG } from '../../labs/dino/fishing.js?v=2';
 import { tellFish, squareAt, KEEP } from '../../labs/ecosystem-rt/fishing.js?v=2';
 import { loadLand } from '../../labs/ecosystem-rt/island.js?v=34';
-import { makeSim } from '../../labs/ecosystem-rt/sim.js?v=52';
+import { makeSim } from '../../labs/ecosystem-rt/sim.js?v=53';
 import { FISH, CELL, TPD } from '../../labs/ecosystem-rt/world.js?v=38';
 import { LANDING } from '../../labs/dino/clearing.js?v=2';
 
@@ -95,7 +95,7 @@ export class Quaternion { setFromRotationMatrix() { return this; } copy() { retu
 export const STAND = 'Stand', makeFish = () => ({ root: new Group(), mesh: new Mesh(), update() {}, setLift() {}, dispose() {} });`;
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, n) { if (s === 'three' || (c.parentURL || '').includes('mathozoic-island/src/fish.js') && (s.includes('player.js') || s.includes('fishing/fish.js') || s.includes('fishpics.js') || s.includes('drops.js'))) return { url: ${JSON.stringify('data:text/javascript,' + encodeURIComponent(STUB))}, format: 'module', shortCircuit: true }; return n(s, c); }`));
 async function bankWith({ had, lying = [], math = false, room = 9, stock = 5, holds = ['spear'], food = 90 } = {}) {
-  const { make } = await import('../src/fish.js?v=11'), { Vector3 } = await import('three'), { heightAt, depthAt } = river(), out = { pack: 0, ground: [...lying], stock, coming: [], sums: 0 }, me = { pos: new Vector3(5.6, 0.6, 0), heading: -1.5, speed: 0, c: { bones: { WristR: { getWorldPosition: (v) => v } } } }; let W, card = null;
+  const { make } = await import('../src/fish.js?v=12'), { Vector3 } = await import('three'), { heightAt, depthAt } = river(), out = { pack: 0, ground: [...lying], stock, coming: [], sums: 0 }, me = { pos: new Vector3(5.6, 0.6, 0), heading: -1.5, speed: 0, c: { bones: { WristR: { getWorldPosition: (v) => v } } } }; let W, card = null;
   const F = (v) => v.set(Math.sin(W.yaw) * Math.cos(W.p), Math.sin(W.p), Math.cos(W.yaw) * Math.cos(W.p)), grip = { tool: new Vector3(), toolQ: { to: (v) => F(new Vector3()).set(F(new Vector3()).x * v.y, F(new Vector3()).y * v.y, F(new Vector3()).z * v.y) }, meshes: { spear: { geometry: { computeBoundingBox() {}, boundingBox: { max: { y: 0.8 } } } } } };
   W = { k: 0, way: null, act: null, yaw: 0, p: 0, grip, on() {}, aim: { set pitch(v) { W.p = v; } }, look(y) { W.yaw = y; }, along: F, thrust() { if (W.act) return false; W.act = { t: -0.16 }; return true; }, get steady() { return W.k >= 1 && !W.act && !!W.way; }, step(dt) { W.k = Math.max(0, Math.min(1, W.k + (W.way || W.act ? dt / 0.2 : -dt / 0.3))); if (W.act) { const t = W.act.t; W.act.t += dt; if (t < 0.13 && W.act.t >= 0.13) W.on('reach'); if (W.act.t > 0.56) W.act = null; } grip.tool.set(me.pos.x, me.pos.y + 1.1, me.pos.z).addScaledVector(F(new Vector3()), 0.4 + (W.act ? 0.6 * Math.max(0, Math.min(1, W.act.t / 0.13)) : 0)); } };
   const gather = { math, held: false, more: [], bare: { sign(t, S) { S.text = 'Needs a ' + t.needs; }, use() {} }, ask: { isOpen: false, open(o) { gather.ask.isOpen = true; card = o; }, shut() { gather.ask.isOpen = false; const c = card; card = null; c?.left?.(); }, count() {}, fill() {}, ringOff() {} } }, inv = store(200, 6), carry = { inv, own: { dirty() {} }, hand: 'spear', hold(i) { carry.hand = i; }, vital: { drink: 90, food }, fits: (id, n) => Math.min(n, room - out.pack - out.coming.length), room() { out.said = 'room'; }, full() {}, take(id, n, at, o) { assert.ok(carry.fits(id, n) >= n); out.coming.push([1.2, o]); }, ground: { put(id, n) { for (let i = 0; i < n; i++) out.ground.push(id); } } }; for (const id of holds) add(inv, id, 1);
@@ -127,7 +127,7 @@ test('a full pack is said before anything is done; no spear, and the sign says w
   for (const had of [null, 4, 'x', [], { low: 3, lying: 7, asked: 'q' }]) assert.equal((await bankWith({ had })).out.ground.length, 0); assert.equal((await bankWith({ had: { lying: { x: 5, z: 0 } } })).out.ground.length, 1);
 });
 test('on the real land no fish hangs over the water as it is drawn, at a fall and down a slope too (its sheet goes down sooner than the water\'s own level), and one always comes to the spear', async () => {
-  const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../labs/ecosystem-rt/lands', import.meta.url))), { waterArrays } = await import('../../labs/dino/land.js?v=7'), { joinStreams, freshAttributes } = await import('../../labs/dino/waterland.js?v=4');
+  const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../labs/ecosystem-rt/lands', import.meta.url))), { waterArrays } = await import('../../labs/dino/land.js?v=7'), { joinStreams, freshAttributes } = await import('../../labs/dino/waterland.js?v=5');
   const { sheet } = makeFishing({ L, post() {} }).api, heightAt = (x, z) => L.heightAt(x, z), depthAt = (x, z) => Math.max(0, sheet(x, z) - heightAt(x, z)), A = waterArrays(L), cell = (v) => Math.floor((v + L.world / 2) / L.cell - 0.5 + 1e-4), sq = new Map(), wd = freshAttributes(L, A.pos).depth; joinStreams(L, A);
   // (the drawn water's own triangles, by their square)
   for (let o = 0; o < A.index.length; o += 3) { const v = [0, 1, 2].map((q) => A.index[o + q] * 3), k = cell(Math.min(...v.map((q) => A.pos[q + 2]))) * L.n + cell(Math.min(...v.map((q) => A.pos[q]))); if (!sq.has(k)) sq.set(k, []); sq.get(k).push(v.map((q) => [A.pos[q], A.pos[q + 1], A.pos[q + 2], wd[q / 3]])); }

@@ -3,8 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
 import { LANDING } from '../clearing.js?v=2';
 import { drain } from '../steps.js?v=2';
-import { stoneSteps, stoneAt, SPAN } from '../rock.js?v=3';
-import { seamOf, withSites, SEAM } from '../ore.js?v=1';
+import { stoneSteps, stoneAt, SPAN } from '../rock.js?v=4';
+import { seamOf, withSites, SEAM } from '../ore.js?v=2';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url))), n = L.n, c = L.cell, half = L.world / 2, cell = (x, z) => Math.floor((z + half) / c) * n + Math.floor((x + half) / c), say = (...a) => console.error(...a);
 let seed = 5; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }, mix = (a, b) => a + (b - a) * rnd(), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // (how far one walks to a place: no steeper than a person climbs, no deeper than the waist: mathozoic-island/src/stops.js OUT)

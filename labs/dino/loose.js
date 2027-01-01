@@ -14,8 +14,8 @@
 // table below says for that ground. So nothing hangs on the quality, on the clearing cut or on how somebody walked there; and a thicker table only adds: it
 // never moves a thing, nor gives it another name.
 import { WOOD, looseId } from './gather.js?v=5';
-import { KINDS, drawnHeight } from './jungle.js?v=10';
-import { inStone, SPAN } from './rock.js?v=3';
+import { KINDS, drawnHeight } from './jungle.js?v=11';
+import { inStone, SPAN } from './rock.js?v=4';
 import { drain } from './steps.js?v=2';
 
 // THE ONE PLACE FOR HOW THICK EACH LIES. Stand-ins, to be changed here (or handed to makeIsland({ loose: { thick } })).

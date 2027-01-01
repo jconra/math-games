@@ -17,7 +17,7 @@ import { shine } from '../../pi-nebula/src/player.js';
 import { loadCrew } from '../../pi-nebula/kit/crew.js';
 import { makeInput } from '../../shared/input.js';
 import { runRestored } from '../../shared/gfxrestore.js';
-import { makeIsland, prepare, setScene } from '../../labs/dino/island.js?v=33';
+import { makeIsland, prepare, setScene } from '../../labs/dino/island.js?v=34';
 import { sunDirection, elevationOf } from '../../labs/dino/daylight.js?v=1';
 import { on as onIsland } from '../../labs/dino/dials.js?v=7'; import { WAITS as PIECES } from '../../labs/dino/steps.js?v=2'; import { known, programs, rehearse, sure } from '../../labs/dino/gpuwait.js?v=1'; import { crackTexture } from '../../shared/fire/fire.js';
 import { makeLab, EXPOSURE, dayLevel as labLevel } from '../../labs/wormhole/lab.js?v=12'; import { COUNT } from '../../labs/wormhole/charge.js?v=4';
@@ -39,13 +39,13 @@ import { peopleAhead, makePeople, turnTo } from './people.js?v=18';
 import { makeKeeping } from './keeping.js?v=1';
 import { makeView, VIEW } from './view.js?v=7'; import { CAM } from '../../pi-nebula/src/chase.js'; import { makeTalkView, headingFor } from './talkview.js?v=1';
 import { makeSigns } from './signs.js?v=12'; import { UNIT, sized, spotAt } from '../../labs/holo-ui/unit.js?v=1';
-import { makeSounds, throughDoor } from './sounds.js?v=19';
+import { makeSounds, throughDoor } from './sounds.js?v=20';
 import { makeFeet, surfaceOf } from './feet.js?v=4';
 import { partOf, makeShade, ghost, pastLens } from './light.js?v=4';
-import { makeCarry, nameOf } from './carry.js?v=23';
+import { makeCarry, nameOf } from './carry.js?v=24';
 import { RULES } from './rules.js?v=13';
 import { openSave, makeSaver } from './save.js?v=14';
-import { makeGather } from './gather.js?v=30';
+import { makeGather } from './gather.js?v=31';
 import { STAGE, MELT } from './stage.js?v=5'; import { makeLight } from './scare.js?v=2'; import { TAKEN, happens, islandRests, tooLate } from './taken.js?v=2'; import { openSettings } from './settings.js?v=2';
 // (who the two of you are, and up from the table: the start menu's)
 import { CAST, other } from './cast.js?v=8'; import { wayFrom, narrow, aroundTable } from './chairs.js?v=2'; import { makeRising } from './rising.js?v=2';
@@ -307,19 +307,19 @@ let kept = false; const insideOnly = (head, dir, want) => { const z = planOf(hea
 // PLANNING AND BUILDING (base.js: P, the view from above, the fence that goes up): asked for once the door has been pushed open and never before. While it is up nothing else is
 // stepped, so everything stands still. ?plan= hands it lines to begin with (README), ?above= another way for the jungle to look from above
 let base = null, wanted = false; function planning(dt) {
-  if (!wanted && pushed && isleReady && !held && opening.step === 'out') { wanted = true; import('./base.js?v=25').then((m) => m.makeBase({ scene, camera, renderer, canvas, input, carry, gather, signs, sounds, view, ways, me, partner, name: people.name, isle, player: SAVE.player, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] },
+  if (!wanted && pushed && isleReady && !held && opening.step === 'out') { wanted = true; import('./base.js?v=26').then((m) => m.makeBase({ scene, camera, renderer, canvas, input, carry, gather, signs, sounds, view, ways, me, partner, name: people.name, isle, player: SAVE.player, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] },
     may: () => opening.step === 'out' && !held && !hands.on && !door.moving && !systems?.holds, unseen: () => covered, aside: () => !!systems?.aside(), indoors: (p) => lab.indoors(p), saved: () => saver.touch(), had: HERE ? BACK.plan : null, given: Q.get('plan'), look: Q.get('above') })).then((b) => {
     const drawn = carry.draw, keeps = SAVE.write; carry.draw = (r) => { drawn(r); b.draw(r); }; SAVE.write = (s) => keeps({ ...s, plan: b.plain() }); base = b; (function told() { if (window.__game) window.__game.base = b; else setTimeout(told, 30); })(); }).catch((e) => { console.error(e); oops('The planning could not be opened: ' + (e.message || e)); }); }
   return base ? base.step(dt) : false;
 }
 // PICKING UP AND MAKING (craft.js, loose.js): asked for in the same moment as the planning, and for the same reason never before. first thing each frame: its keys
 let craft = null, asked = false; function crafting() {
-  if (!asked && pushed && isleReady && !held && opening.step === 'out') { asked = true; import('./craft.js?v=15').then((m) => m.makeCraft({ scene, camera, renderer, canvas, input, me, partner, view, ways, carry, gather, sounds, isle, player: SAVE.player, floor: floorOf, lab: { x: LANDED.x, z: LANDED.z, r: 12.5 }, may: () => opening.step === 'out' && !held && !hands.on && !door.moving, saved: () => saver.touch() })).then((c) => { craft = c; (function told() { if (window.__game) window.__game.craft = c; else setTimeout(told, 30); })(); }).catch((e) => { console.error(e); oops('Making could not be opened: ' + (e.message || e)); }); }
+  if (!asked && pushed && isleReady && !held && opening.step === 'out') { asked = true; import('./craft.js?v=16').then((m) => m.makeCraft({ scene, camera, renderer, canvas, input, me, partner, view, ways, carry, gather, sounds, isle, player: SAVE.player, floor: floorOf, lab: { x: LANDED.x, z: LANDED.z, r: 12.5 }, may: () => opening.step === 'out' && !held && !hands.on && !door.moving, saved: () => saver.touch() })).then((c) => { craft = c; (function told() { if (window.__game) window.__game.craft = c; else setTimeout(told, 30); })(); }).catch((e) => { console.error(e); oops('Making could not be opened: ' + (e.message || e)); }); }
   craft?.keys();
 }
 // THE SYSTEMS (systems.js): all that came after the first axe, asked for once the planning and the making are there. first thing each frame: their keys
 let systems = null, called = false; function joined() {
-  if (!called && base && craft) { called = true; import('./systems.js?v=22').then((m) => { const S = m.makeSystems({ scene, camera, renderer, canvas, input, me, partner, people, view, ways, walls, carry, gather, signs, sounds, isle, base, craft, door, opening, building: lab, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, heading: LANDED.heading, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] }, player: SAVE.player, floor: floorOf, planOf, worldOf: P3, indoors: (p) => lab.indoors(p), inRoom, scare, own: OWN, risky, toStart, who: SAVE.who, governor: G, dials: DIALS, address: Q, oops, may: () => opening.step === 'out' && !held && !hands.on && !door.moving, saved: () => saver.touch(), unseen: () => covered, had: HERE ? BACK.more : null, at: HERE /* (where a saved game stood; `put`: where goOn found room for you) */ });
+  if (!called && base && craft) { called = true; import('./systems.js?v=23').then((m) => { const S = m.makeSystems({ scene, camera, renderer, canvas, input, me, partner, people, view, ways, walls, carry, gather, signs, sounds, isle, base, craft, door, opening, building: lab, lab: { x: LANDED.x, y: LANDED.y, z: LANDED.z, r: 12.5, heading: LANDED.heading, out: [Math.sin(LANDED.heading), Math.cos(LANDED.heading)] }, player: SAVE.player, floor: floorOf, planOf, worldOf: P3, indoors: (p) => lab.indoors(p), inRoom, scare, own: OWN, risky, toStart, who: SAVE.who, governor: G, dials: DIALS, address: Q, oops, may: () => opening.step === 'out' && !held && !hands.on && !door.moving, saved: () => saver.touch(), unseen: () => covered, had: HERE ? BACK.more : null, at: HERE /* (where a saved game stood; `put`: where goOn found room for you) */ });
     const drawn = carry.draw, keeps = SAVE.write; carry.draw = (r) => { drawn(r); S.draw(r); }; SAVE.write = (s) => keeps({ ...s, more: S.plain() }); systems = S; (function told() { if (window.__game) window.__game.systems = S; else setTimeout(told, 30); })(); return S.load(); }).then(() => { if (OVER) setTimeout(() => lab.whole().catch((e) => console.error(e)), 4000); }).catch((e) => { console.error(e); oops('The rest of the island could not be opened: ' + (e.message || e)); }); }
   systems?.keys();
 }

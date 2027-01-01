@@ -8,7 +8,7 @@
 // lanes: how many workers (lanesFor: by the machine's processors, two left for the page and the graphics card, and by the quality). 0: none
 export const LAND = 2, NEEDS_LAND = new Set(['jungle', 'top', 'bed']);
 export const lanesFor = (cores = 4, tier = 'normal') => Math.max(1, Math.min(tier === 'potato' ? 2 : 4, (cores || 4) - 2));
-export function makeAhead({ lanes = lanesFor(globalThis.navigator?.hardwareConcurrency), land = null, start = () => new Worker(new URL('./aheadworker.js?v=1', import.meta.url), { type: 'module' }) } = {}) {
+export function makeAhead({ lanes = lanesFor(globalThis.navigator?.hardwareConcurrency), land = null, start = () => new Worker(new URL('./aheadworker.js?v=2', import.meta.url), { type: 'module' }) } = {}) {
   const L = [], line = [], asked = new Map(), missed = []; let n = 0, over = false;
   const may = (l, job) => !NEEDS_LAND.has(job) || l.i < LAND;
   function next(l) {

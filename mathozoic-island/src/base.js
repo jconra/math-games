@@ -11,7 +11,7 @@ import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
 import { makeOver } from '../../labs/holo-ui/over.js?v=10';
 import { count, bestTool, long } from '../../labs/holo-ui/logic.js?v=9';
 import * as THREE from 'three';
-import { stepOf } from './step.js?v=1';
+import { stepOf } from './step.js?v=2';
 import { RULES } from './rules.js?v=13';
 import { makePlans, TIERS, tierOf, eachOf, handy, rankOf, betterOf } from './plans.js?v=9';
 import { makeAbove } from './above.js?v=18';

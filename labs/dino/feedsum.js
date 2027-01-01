@@ -17,7 +17,7 @@ export function factsOf(o, card = null, { ate = 0, have = 0 } = {}) { return { n
 const per = (F) => (F.lb >= 4000 ? Math.round(F.day / (F.lb / 1000)) : 0), shareOf = (F) => per(F) * F.lb / 1000;
 const FITS = {
   ate: (F) => F.ate > 0 || F.fed > 0, left: (F) => F.ate > 0 && F.have > 0 && F.have + F.ate <= 99, more: (F) => F.sat > 0 && F.wants > 0 && F.wants + F.sat <= 100, full: (F) => F.sat > 0 && F.wants + F.sat > 100,          // (what it has had since you held out your hand, not in all its days)
-  times: (F) => F.feeds > 1 && F.fed === F.feeds * F.hand, handfuls: (F) => F.have >= 2 * F.hand && F.have % F.hand === 0, week: (F) => F.day > 1, share: (F) => per(F) > 1 && F.lb % 500 === 0 && whole(shareOf(F)) && Math.abs(shareOf(F) - F.day) <= 0.1 * F.day,
+  times: (F) => F.feeds > 1 && F.fed === F.feeds * F.hand, handfuls: (F) => F.have >= 2 * F.hand && F.have % F.hand === 0, week: (F) => F.day > 1 && (F.day <= 15 || F.day % 10 === 0) /* (in the head) */, share: (F) => per(F) > 1 && F.lb % 500 === 0 && whole(shareOf(F)) && Math.abs(shareOf(F) - F.day) <= 0.1 * F.day,
 };
 export function kindOf(F, grade = 0, ladder = LADDER) { let kind = 'ate'; for (const [at, k] of ladder) if (at <= grade && FITS[k](F)) kind = k; return kind; }
 

@@ -13,12 +13,12 @@
 //   isle.minds.down(on)                  whoever they are after has fallen: they lose interest (on: true), and mind people again (false)
 //   isle.minds.of(id), list()            what one has in mind: { id, kind, name, called (its own name in the island's stories), x, z, mind, ph, who, siege, health }; mind: 'watching', 'stalking', 'testing', 'warning', 'leaving', 'shut in' (inside a closed ring, along the wall till there is a way out)
 //   isle.minds.mouth(id) -> { x, y, z }  where the mouth of one is drawn;     isle.minds.head(id): the same
-//   isle.minds.on(fn)                    fn({ what, id, ... }) on the frame it is seen: 'watch', 'sees' (who), 'stalk', 'calls', 'crouch', 'lunge', 'strike' (who, harm, push, x, z: told of a moment before it is there), 'bites' (its jaws have come down: a blow lands then), 'warn', 'shove', 'gives way', 'gives up', 'comes' (at whoever is at its nest, parents.js; with its 'watch' and 'warn' comes nest: that nest's id), 'called' (count, ids),
+//   isle.minds.on(fn)                    fn({ what, id, ... }) on the frame it is seen: 'watch', 'sees' (who), 'stalk', 'calls', 'crouch', 'lunge', 'strike' (who, harm, push, x, z: told of a moment before it is there), 'threat' (who: face to face: it turns to them, threatens and calls) and then 'crouch' or 'runs off', 'bites' (its jaws have come down: a blow lands then), 'warn', 'shove', 'gives way', 'gives up', 'comes' (at whoever is at its nest, parents.js; with its 'watch' and 'warn' comes nest: that nest's id), 'called' (count, ids),
 //                                        'none', 'edge', 'tries' (piece), 'claw' (piece), 'leap' (piece), 'rake' (piece, x, z: its claws strike the wood, each time), 'top' (it has caught hold of the top and looks over) and 'lands', 'lean' (piece), 'leant' (piece, times), 'through', 'way in', 'head in', 'lit' (by), 'faced' (by), 'goes', 'gone', 'struck' (left), 'falls' (x, z, kg), 'off', 'shut in', 'way out', 'let out' (a wild one inside a ring as it closes); and of a heavy one 'step' (side, x, z, kg) as each foot comes down
 //   isle.hit(id, { harm, from: { x, z }, push }) -> true if there is such a one     it is struck: it flinches, a light one runs, one badly hurt limps and goes for good; at none it falls, and lies as the wild ones do. No blood
 //   isle.scareOff(id, from, why, secs)   it takes fright and goes, away from there, and minds nobody for so long
 //   isle.hunters(x, z, r) -> [{ id, kind, name, x, z, off, mind, health, siege }], the nearest first: every hunter with somebody or the lab in mind
-import { MIND, WORD as WORDS } from '../ecosystem-rt/mindrules.js?v=6';
+import { MIND, WORD as WORDS } from '../ecosystem-rt/mindrules.js?v=7';
 import { hash01, BLOW } from './driver.js?v=10';
 import { nameOf as calledOf } from '../ecosystem-rt/story.js?v=34';
 import { capsuleOf } from '../ecosystem-rt/physics.js?v=36';

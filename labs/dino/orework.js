@@ -4,7 +4,7 @@
 // Dug, the seam is a groove along the face from its left end: the corners of the stone are pushed in there (ore.js carve, the same sum), fresh dark broken rock behind, with the richest ore where the digging has got to.
 //   const O = oreLook(L)     O.vert .frag .place .colour, O.uniforms, O.of(n) the site's number of a stone;  O.set(k, share) how far site k is dug;  O.update(dt): it is eaten back over EAT seconds, not at once
 import * as THREE from 'three';
-import { SEAM, seamOf } from './ore.js?v=1';
+import { SEAM, seamOf } from './ore.js?v=2';
 const f3 = (v) => v.toFixed(3), lin = (h) => `vec3(${[1, 3, 5].map((o) => Math.pow(parseInt(h.slice(o, o + 2), 16) / 255, 2.2).toFixed(4)).join(', ')})`, EAT = 0.5;
 // the colours: 0, 1, 2 the ore's own (dark, plain, the odd bright one), W what it stains the rock, F the whole of it from far off, S how strongly, C how much of the rock it covers
 export const TONE = { IRON0: '#45281f', IRON1: '#6e3f2c', IRON2: '#8c6242', IRONW: '#8a5c46', IRONF: '#8c4a30', IRONS: 0.8, COPPER0: '#4a6b46', COPPER1: '#8fab80', COPPER2: '#4f7a80', COPPERC: 0.0, COPPERW: '#9aa886', COPPERF: '#6c9878', COPPERS: 0.7, SULFUR0: '#ab9546', SULFUR1: '#dcd28e', SULFURC: 0.85, SULFURW: '#a89c6c', SULFURF: '#c2b058', WHOLE0: 16, WHOLE1: 62 };

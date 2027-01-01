@@ -8,11 +8,11 @@
 //   B.update(dt, camera);  B.near(x, z, r) -> { boulders, pieces };  B.split(n) -> the handle or null;  B.clear(n, secs);  B.setSeen({ px, fine });  B.seat(ground)
 import * as THREE from 'three';
 import { wetThing } from './wet.js?v=3';
-import { shapes, shapeSteps, SHAPES, LEVELS, stoneSteps, footOf, breakSteps, Tumble } from './rock.js?v=3';
+import { shapes, shapeSteps, SHAPES, LEVELS, stoneSteps, footOf, rimOf, breakSteps, Tumble } from './rock.js?v=4';
 import { rockId } from './gather.js?v=5';
 import { colours, SHADE_GLSL } from '../erosion/rocklook.js?v=1';
 import { noiseOf, GROUND_STEPS } from './land.js?v=7';
-import { drawnHeight } from './jungle.js?v=10';
+import { drawnHeight } from './jungle.js?v=11';
 import { drain } from './steps.js?v=2';
 
 const LEVEL_PX = [0, 32, 100, 330], BAND = 1.5;          // (a stone this many pixels long is drawn at each fineness; it slides to the coarser between that and BAND times it)
@@ -170,7 +170,7 @@ export function* boulderSteps({ L, land, group, flora, store, heightAt, bits = (
     const i = byN.get(n); if (i === undefined || ore || store.isSplit(n)) return null; const s = list[i], h = { id: rockId(n), x: s.x, z: s.z, size: s.size, height: s.top - s.ground[0], state: 'breaking', pieces: null }, b = { n, i, s, h, T: null, going: -1, goes: TAKE, t: 0, puffed: false };
     h.down = new Promise((go) => { b.onDown = go; }); h.gone = new Promise((go) => { b.onGone = go; }); b.steps = breaking(b); store.split(n); cutting.set(n, b); return h;
   }
-  const crack = (b, ms) => { const t0 = performance.now(); while (!b.steps.next().done) if (performance.now() - t0 > ms) return; cutting.delete(b.n); broken.set(b.n, b); place(b); dust(b, 1); };
+  const crack = (b, ms) => { const t0 = performance.now(); while (!b.steps.next().done) if (performance.now() - t0 > ms) return; cutting.delete(b.n); broken.set(b.n, b); if (!ore) land.water?.rockGone(b.n); place(b); dust(b, 1); };
   function* breaking(b) {
     const { n, i, s } = b, y = s.M[13], [gy, gx, gz] = s.ground, l = Math.hypot(gx, 1, gz), sink = Math.max(0.05, Math.min(0.5, 0.05 * s.size)), under = Math.max(heightAt(s.x, s.z), gy) - y, whole = yield* meshNow(i); yield;
     const P = (yield* breakSteps(whole, { pieces: piecesOf(s.size), seed: n + 1, foot: { n: [gx / l, -1 / l, gz / l], d: (sink - under) / l } })).slice(0, MOST); yield;
@@ -201,5 +201,8 @@ export function* boulderSteps({ L, land, group, flora, store, heightAt, bits = (
   }
   // (the pieces' own program made ready with the first look: one stands by, unseen)
   if (!ore) rig();
+  // (the ones that stand in a river, for its water to break on: water.js)
+  if (!ore && land.water?.rocks) { const feet = []; list.forEach((s, i) => { if (gone(i)) return; const R = s.size * 0.6 + 4; let y = 0, m = 0; for (let b = -R; b <= R; b += L.cell * 0.9) for (let a = -R; a <= R; a += L.cell * 0.9) { const k = L.cellAt(s.x + a, s.z + b); if (k >= 0 && L.kind[k] === 5 && isFinite(L.water[k])) { y += L.water[k]; m++; } } if (!m) return;
+    const f = footOf(s, L), rim = rimOf(s, f.x, f.z, y / m + 0.15); if (rim) feet.push({ n: s.n, x: f.x, z: f.z, rim }); }); land.water.rocks(feet); }
   return { update, near, split, clear, seat, list, stats, meshes, broken, holder, setSeen(v) { want = { ...v }; }, setTier(t) { const k = t === 'potato' ? 0 : 1; if (k === T) return; T = k; for (const m of [...mats, ...pool.map((p) => p.mesh.material)]) m.needsUpdate = true; }, show(v) { on = v; holder.visible = v; }, mats, get material() { return mats[0]; } };
 }

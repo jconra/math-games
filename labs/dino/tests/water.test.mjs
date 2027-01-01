@@ -4,8 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { throughWater, depthMap, depthOf, topMap, freshAttributes, shoreGround, joinStreams, sinkBanks, rockiness, rippleTile, SEA_WATER, FRESH_WATER, BED, SHORE, SLOPE, SLOPE2 } from '../waterland.js';
+import { throughWater, depthMap, depthOf, topMap, freshAttributes, shoreGround, joinStreams, sinkBanks, rockiness, rippleTile, whiteWater, rocksInWater, foamSteps, ROCKS, ROCK_WAYS, ROCK_ROWS, SEA_WATER, FRESH_WATER, BED, SHORE, SLOPE, SLOPE2 } from '../waterland.js';
 import { looks, forestCount, groundMaps, chunkArrays, waterArrays, CHUNK } from '../land.js?v=7';
+import { stoneSteps, rimOf } from '../rock.js';
+import { drain } from '../steps.js';
 import { loadLand } from '../../ecosystem-rt/island.js';
 const lands = fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url));
 const read = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
@@ -142,4 +144,20 @@ test('fresh water never turns white: from high up, and on a narrow stream at any
   const s = read('../water.js'), m = s.match(/#ifdef FRESH\n  float bright = ([^;]+);/)[1], smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, bright = new Function('mix', 'smoothstep', 'dist', 'd', 'return ' + m).bind(null, (a, b, t) => a + (b - a) * t, smooth);
   for (let dist = 80; dist < 3000; dist += 50) for (const d of [0.3, 1, 2]) assert.ok(bright(dist, d) <= 0.11, dist + ' m, ' + d);
   for (const dist of [2, 20, 60, 100]) assert.ok(bright(dist, 0.45) < 0.4); assert.ok(bright(10, 1.5) > 3, 'close to, a lake still glitters');
+});
+
+test('white water: where a river is steep and for some metres below, none on a lake or a slow river; at most once over', async () => {
+  const L = await loadLand('dino-island-seed7', lands), w = waterArrays(L), a = freshAttributes(L, w.pos), c = whiteWater(L, w.pos, a.flow); let steep = 0, white = 0, calm = 0, calmWhite = 0, below = 0;
+  for (let v = 0; v < c.length; v++) { const st = a.flow[v * 3 + 2]; assert.ok(c[v] >= 0 && c[v] <= 1); if (st > 0.9) { steep++; if (c[v] > 0.6) white++; } if (!a.flow[v * 3] && !a.flow[v * 3 + 1]) { calm++; if (c[v] > 0.6) calmWhite++; } if (st < 0.1 && c[v] > 0.3) below++; }
+  assert.ok(steep > 50 && white > steep * 0.9, white + ' of ' + steep); assert.ok(calmWhite < calm * 0.02, calmWhite + ' of ' + calm); assert.ok(below > 20, 'it stays white below a fall: ' + below);
+});
+test('the rocks a river runs at are known to its water, by their own outline; those in still water or on land are not', async () => {
+  const L = await loadLand('dino-island-seed7', lands), feet = [], list = drain(stoneSteps(L));
+  for (const s of list) { const k = L.cellAt(s.x, s.z); let y = L.water[k]; for (let r = 1; r < 4 && !isFinite(y); r++) for (let t = 0; t < 8; t++) { const q = L.cellAt(s.x + Math.cos(t) * r * L.cell, s.z + Math.sin(t) * r * L.cell); if (L.kind[q] === 5 && isFinite(L.water[q])) y = L.water[q]; } if (!isFinite(y)) continue; const rim = rimOf(s, s.x, s.z, y); if (!rim) continue; assert.equal(rim.length, ROCK_WAYS); assert.ok(rim.every((v) => v > 0 && v < s.size)); feet.push({ n: s.n, x: s.x, z: s.z, rim }); }
+  const R = rocksInWater(L, feet); assert.ok(R.no.size >= 10 && R.no.size <= feet.length && R.no.size <= ROCKS, 'rocks: ' + R.no.size); assert.equal(R.rows.length, (ROCKS + 1) * ROCK_ROWS * 4);
+  for (const [n, i] of R.no) { const f = feet.find((q) => q.n === n), k = L.cellAt(f.x, f.z); assert.ok(R.at[k * 2] === i || R.at[k * 2 + 1] === i || R.at[k * 2] > 0, 'its own place knows it'); assert.ok(R.rows[i * 4 + 3] > 0 && R.rows[i * 4 + 3] <= 1); }
+  assert.equal(rocksInWater(L, []).no.size, 0);
+});
+test('the foam\'s picture repeats with no seam, and is neither all white nor all dark', () => {
+  const N = 64, d = drain(foamSteps(N)), at = (x, y, c) => d[((y + N) % N * N + (x + N) % N) * 4 + c]; for (const c of [0, 1, 2]) { let seam = 0, inside = 0, m = 0; for (let i = 0; i < N; i++) { seam += Math.abs(at(0, i, c) - at(-1, i, c)) + Math.abs(at(i, 0, c) - at(i, -1, c)); inside += Math.abs(at(31, i, c) - at(30, i, c)) + Math.abs(at(i, 31, c) - at(i, 30, c)); for (let j = 0; j < N; j++) m += at(i, j, c) / 255 / N / N; } assert.ok(seam < inside * 1.8 + 200, c + ': ' + seam + ' at the seam, ' + inside + ' inside'); assert.ok(m > 0.25 && m < 0.75, c + ': ' + m); }
 });

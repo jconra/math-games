@@ -7,9 +7,11 @@ import { ITEMS } from '../../labs/holo-ui/logic.js?v=9';
 import { makeFire } from '../../shared/fire/fire.js';
 import { real, worn } from './kinds.js?v=6';
 import { FIRES } from './quality.js?v=20';
+import { makeSmoke } from './works.js?v=16';
 import { DEFENCE } from './rules_defence.js?v=4';
 import { BUILDINGS } from './rules_things.js?v=9';
 import { free } from './free.js?v=2';
+import { UNIT } from '../../labs/holo-ui/unit.js?v=1';
 
 const F = DEFENCE.fire, V = new THREE.Vector3(), TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // (the kinds' one material in another tone: a copy of it keeps the way it reads its picture)
@@ -42,12 +44,13 @@ export function makeCampfire(D) {
     const o = real(m); o.material = sooty ||= tinted('#6e6252'); return o;
   };
   function begins(b, obj) {
-    const d = b.data; if (d.w == null) { d.w = F.laid; d.on = 0; } const f = b.fire = makeFire({ width: 0.72, logs: 5, lay: 'tent', lean: 30, thick: 1.15, hot: 1.15, flames: 1.15, sparks: 0.5, quality: FIRES.value, state: d.on ? 'burning' : 'cold', seed: b.obj ? 3 + (+b.id.slice(1) || 1) : 3, patch: false }); f.group.position.y = 0.02; obj.add(f.group); b.k = d.on ? 1 : 0; b.lit = !!d.on; b.t = Math.random() * 9;
+    const d = b.data; if (d.w == null) { d.w = F.laid; d.on = 0; } const f = b.fire = makeFire({ width: 0.72, logs: 5, lay: 'tent', lean: 30, thick: 1.15, hot: 1.15, flames: 1.4, blaze: 2.6, sparks: 0.9, quality: FIRES.value, state: d.on ? 'burning' : 'cold', seed: b.obj ? 3 + (+b.id.slice(1) || 1) : 3, patch: false }); f.group.position.y = 0.02; const s = b.smoke = makeSmoke({ n: 44, high: 4.6, wide: 0.42, secs: 8, thick: 1.15, lit: 0.3, big: 1.7 }); s.group.position.y = 0.55; obj.add(f.group, s.group); b.k = d.on ? 1 : 0; b.lit = !!d.on; b.t = Math.random() * 9;
   }
+  const px = () => G.carry.A.H * UNIT.k / Math.tan(camera.fov * Math.PI / 360) / 2;
   const crackle = (b) => sounds.keep?.(b.id + 'fire', 'campfire burns', { at: b.to(0, 0.3, 0), k: b.k });
   function step1(b, dt) {
     const d = b.data; b.t += dt; if (d.on) { d.w -= D.hours; if (d.w <= 0) { d.w = 0; d.on = 0; S.saved(); } } if (!!d.on !== b.lit) { b.lit = !!d.on; if (b.lit) b.fire.set('burning', { catch: 5 }); else b.fire.douse(); }
-    b.k = clamp(b.k + (d.on ? dt / 4 : -dt / 18)); b.fire.update(camera); if (b.k > 0.01) crackle(b);
+    b.k = clamp(b.k + (d.on ? dt / 4 : -dt / 18)); b.fire.update(camera); b.smoke?.step(dt, (d.on ? 0.3 + 0.7 * b.k : b.k * 0.6) * (FIRES.step ? 1 : 0.5), 1.15 - 0.75 * D.dark(), px()); if (b.k > 0.01) crackle(b);
     // its light: never quite still; less of it the less wood is left (and by day the sun outdoes it)
     const L = F.light, t = b.t, flick = 1 + 0.07 * Math.sin(t * 9.1) + 0.06 * Math.sin(t * 5.3 + 1) + 0.05 * Math.sin(t * 14.7 + 2), k = b.k * flick * (0.72 + 0.28 * clamp((d.w || 0) / F.low)) * (0.12 + 0.88 * D.dark());
     if (b.k > 0.01) { b.to(0, L.up, 0, V); const q = lamps.put(b.id, { x: V.x, y: V.y, z: V.z, reach: L.reach, power: L.power, colour: L.colour, skip: 0.75 }); q.k = k; isle.weather?.lamp?.(b.id, { x: V.x, y: V.y + 0.6, z: V.z, reach: 5, colour: { r: 1.1 * k, g: 0.5 * k, b: 0.16 * k } }); } else if (lamps.all.has(b.id)) { lamps.take(b.id); isle.weather?.lamp?.(b.id, null); }
@@ -73,7 +76,7 @@ export function makeCampfire(D) {
     use(b) {
       if (b.roast) return; const w = now(b), d = b.data; if (w === 'light') { d.on = 1; sounds.play('stone laid', { at: b.to(0, 0.2, 0) }); S.saved(); } else if (w === 'wood') { const L = S.spend({ wood: 1 }, at0(b)); if (L) { d.w = Math.min(F.most, (d.w || 0) + F.log); S.fly(L, () => b.to(0, 0.2, 0), { done: () => sounds.play('log set', { at: b.to(0, 0.2, 0) }) }); S.saved(); } } else if (w === 'roast') roast(b, toRoast((id) => S.stores.have(id, at0(b))));
     },
-    gone(b) { b.fire?.dispose(); drop(b); lamps.take(b.id); isle.weather?.lamp?.(b.id, null); if (b.minds != null) isle.minds.remove(b.minds); b.minds = null; }, empty: (b) => (b.roast ? 'Something is roasting on it' : { wood: logsIn(b.data) - BUILDINGS.fire.of.wood }) });
+    gone(b) { b.fire?.dispose(); b.smoke?.dispose(); drop(b); lamps.take(b.id); isle.weather?.lamp?.(b.id, null); if (b.minds != null) isle.minds.remove(b.minds); b.minds = null; }, empty: (b) => (b.roast ? 'Something is roasting on it' : { wood: logsIn(b.data) - BUILDINGS.fire.of.wood }) });
   const many2 = (n) => `${n} more ${n === 1 ? 'hour' : 'hours'}`;
 
   // ── the evening ── your partner sits down at the fire while you are near it and nothing else is asked of them: on the side where they see you and the fire

@@ -14,7 +14,8 @@ export const FIRE_SIZES = {
   cabin: { label: 'Log-cabin lay', tip: 'Logs crossed in pairs, each pair on the last, square like a cabin\'s corner: burns evenly, a good bed of coals.', s: { width: 0.9, logs: 6, lay: 'cabin', lean: 0, sides: 4, hot: 1, flames: 0.9, sparks: 1 } },
   coals: { label: 'Bed of coals', tip: 'Short pieces in a low pile, hardly a flame: what a furnace mouth or a smelter\'s hearth would hold.', s: { width: 0.8, logs: 9, lay: 'heap', lean: 0, sides: 5, hot: 1.4, flames: 0.25, sparks: 0.5 } },
 };
-export const FIRE_DEFAULTS = { width: 0.9, logs: 4, lay: 'tent', lean: 38, sides: 7, hot: 1, flames: 1, sparks: 1, seed: 0, quality: 'normal' };
+// (blaze: 1 the few small flames; 2 to 3 a fire with a body of flame, that many times as many and as tall)
+export const FIRE_DEFAULTS = { blaze: 1, width: 0.9, logs: 4, lay: 'tent', lean: 38, sides: 7, hot: 1, flames: 1, sparks: 1, seed: 0, quality: 'normal' };
 
 // THE SUMS from a life number (the same in the shaders, LEVELS_GLSL): how much heat in the cracks, how big the flames,
 // how much of the wood has charred, how much ash lies over it

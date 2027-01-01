@@ -100,6 +100,15 @@ export function footOf(s, L) {
   const t = 0.5 * Math.atan2(2 * b, a - c), ux = Math.cos(t), uz = Math.sin(t); let l0 = 1e9, l1 = -1e9, w0 = 1e9, w1 = -1e9; for (let i = 0; i < X.length; i += 2) { const l = X[i] * ux + X[i + 1] * uz, w = -X[i] * uz + X[i + 1] * ux; l0 = Math.min(l0, l); l1 = Math.max(l1, l); w0 = Math.min(w0, w); w1 = Math.max(w1, w); }
   const l = (l0 + l1) / 2, w = (w0 + w1) / 2, r = Math.max(0.05, (w1 - w0) / 2 * 0.96), half = Math.max(0, (l1 - l0) / 2 * 0.96 - r); return (s.foot = { x: s.x + ux * l - uz * w, z: s.z + uz * l + ux * w, r, heading: Math.atan2(ux, uz), half, height: s.top - g0, top: s.top, low: s.top - g0 < STEP });
 }
+// ITS OUTLINE AT A HEIGHT (the water's, water.js): how far it reaches from (x, z) in each of `ways` directions, the first along x and round towards z; null where it does not stand in that height
+export function rimOf(s, x, z, y, ways = 16) {
+  const G = shapes()[s.shape].levels[1], P = G.pos, M = s.M, D = new Float32Array(ways), V = [], n = P.length / 3; for (let i = 0; i < n; i++) { const a = P[i * 3], b = P[i * 3 + 1], c = P[i * 3 + 2]; V.push([M[0] * a + M[4] * b + M[8] * c + M[12] - x, M[1] * a + M[5] * b + M[9] * c + M[13] - y, M[2] * a + M[6] * b + M[10] * c + M[14] - z]); }
+  let got = 0; const I = G.idx, T = I ? I.length : n; for (let t = 0; t < T; t += 3) {
+    const C = [0, 1, 2].map((q) => V[I ? I[t + q] : t + q]), E = []; for (let q = 0; q < 3; q++) { const a = C[q], b = C[(q + 1) % 3]; if (a[1] > 0 !== b[1] > 0) { const k = a[1] / (a[1] - b[1]); E.push([a[0] + (b[0] - a[0]) * k, a[2] + (b[2] - a[2]) * k]); } } if (E.length < 2) continue;
+    const [a, b] = E, ex = b[0] - a[0], ez = b[1] - a[1]; for (let w = 0; w < ways; w++) { const c = Math.cos(w * 2 * Math.PI / ways), d = Math.sin(w * 2 * Math.PI / ways), m = c * ez - d * ex; if (Math.abs(m) < 1e-9) continue; const l = (a[0] * ez - a[1] * ex) / m, k = Math.abs(ex) > Math.abs(ez) ? (c * l - a[0]) / ex : (d * l - a[1]) / ez; if (l > 0 && k >= -1e-3 && k <= 1.001) { if (!D[w]) got++; D[w] = Math.max(D[w], l); } }
+  }
+  if (got < ways * 0.75) return null; for (let w = 0; w < ways; w++) if (!D[w]) D[w] = Math.max(D[(w + 1) % ways], D[(w + ways - 1) % ways], 0.1); return D;
+}
 // ---- one breaks ----
 // A MESH here: { p: [x, y, z ...], n: [...], cut: [...] }, three corners a triangle, `cut` 1 on a fresh broken face.
 // (what lies on the near side of a plane, n . p <= d, left open where it is cut)

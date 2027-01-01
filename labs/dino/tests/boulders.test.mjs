@@ -4,7 +4,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
 import { inClearing, LANDING } from '../clearing.js?v=2';
 import { drain } from '../steps.js?v=2';
-import { shapes, SHAPES, LEVELS, stoneSteps, stoneAt, footOf, breakUp, Tumble, inStone } from '../rock.js?v=3';
+import { shapes, SHAPES, LEVELS, stoneSteps, stoneAt, footOf, breakUp, Tumble, inStone } from '../rock.js?v=4';
 import { makeStore, rockId, numberOf } from '../gather.js?v=5';
 import { step, things, inside } from '../walk.js?v=6';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url))), stones = drain(stoneSteps(L));

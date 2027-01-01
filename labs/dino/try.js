@@ -8,12 +8,12 @@
 //   the Loose things window: how thick the stones, sticks and vines on the ground lie, the glint on them, what is within reach (tryloose.js); E takes the one before him. ?loose=0 none, ?glint=1
 //   ?quick=1 loads all at once  ?worker=0 and window.TRY for the rigs
 import * as THREE from 'three';
-import { makeIsland, prepare, setScene, LANDING } from './island.js?v=33';
+import { makeIsland, prepare, setScene, LANDING } from './island.js?v=34';
 import { chooseTier } from './quality.js?v=1';
 import { things, step, inside as into } from './walk.js?v=6';
 import { makeFenceLab } from './tryfence.js?v=9';          // (slice 3: a fence laid, built and walked round; its windows and its camera)
-import { makeLooseLab } from './tryloose.js?v=5';          // (slice 4: the window for what lies loose on the ground)
-import { makeTameLab } from './trytame.js?v=11';            // (slice 5: a plant eater fed until it trusts him: ?tame=1, or its window)
+import { makeLooseLab } from './tryloose.js?v=6';          // (slice 4: the window for what lies loose on the ground)
+import { makeTameLab } from './trytame.js?v=12';            // (slice 5: a plant eater fed until it trusts him: ?tame=1, or its window)
 const Q = new URLSearchParams(location.search), canvas = document.getElementById('c'), line = document.getElementById('line'), EYE = 1.65, R = 12.5;
 // what a page does before anything is drawn: the haze into three.js, and the scene's haze and lights
 prepare(THREE);

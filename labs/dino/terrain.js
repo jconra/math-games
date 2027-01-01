@@ -6,11 +6,11 @@ import * as THREE from 'three';
 import { CHUNK, chunkArrays, waterArrays, forestCount, looks, groundMaps, morphArrays, morphBand, heightIn, lookIn, GROUND_STEPS } from './land.js?v=7';
 import { EASE } from './clearing.js?v=2';
 import { drain } from './steps.js?v=2';
-import { topSteps, depthSteps, rippleSteps } from './waterland.js?v=4';
+import { topSteps, depthSteps, rippleSteps, foamSteps } from './waterland.js?v=5';
 import { SHADE_GLSL, ROCK } from '../erosion/rocklook.js?v=1';
 import { makeGroundLook } from './groundTex.js?v=12';
-import { makeWater } from './water.js?v=8';
-import { shoreGround, joinStreams, sinkBanks } from './waterland.js?v=4';
+import { makeWater } from './water.js?v=9';
+import { shoreGround, joinStreams, sinkBanks } from './waterland.js?v=5';
 
 // (DINO SEA 1: the sea's floor and its swimmers take the water's colour by their own depth, in their own shaders (water.js), and the
 // surface is one sheet over them. Pieces of sea floor deeper than HIDE_UNDER are drawn only when the camera is under the water; from
@@ -170,7 +170,7 @@ export function* groundSteps(L, scene, { tier = 'normal', soil = tier, sea: wate
   abyss.position.y = L.sea - ABYSS; abyss.frustumCulled = false; scene.add(abyss);
   yield; const w = waterArrays(L); yield; joinStreams(L, w); yield; const wg = new THREE.BufferGeometry();
   wg.setAttribute('position', new THREE.BufferAttribute(w.pos, 3)); wg.setIndex(new THREE.BufferAttribute(w.index, 1)); 
-  const fresh = new THREE.Mesh(wg, water.fresh(wg));
+  const fresh = new THREE.Mesh(wg, water.fresh(wg, yield* foamSteps()));
   fresh.position.y = 0.15; fresh.renderOrder = 1; scene.add(fresh);
   // (setTier: each piece's coarser look and its band follow the steps, so every piece is made again)
   // setRock: the rock's tone and variance, 0..1 (the ground at once; the water's mirror of the hills when the dial has come to rest)

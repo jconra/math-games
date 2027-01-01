@@ -23,7 +23,7 @@ import { inObstacle } from './physics.js?v=36';
 import { CALL_GROUND, CALL_WARNING } from './runlog.js?v=39';
 import { paceFor, creep, round } from './tame.js?v=10';
 import { makeGround, SPAN } from './labground.js?v=2';
-import { MIND, WORD, lifeOf } from './mindrules.js?v=6';
+import { MIND, WORD, lifeOf } from './mindrules.js?v=7';
 import { MEAT } from './hunterrules.js?v=2';
 export { MIND, WORD, lifeOf };
 
@@ -97,7 +97,7 @@ function mindPeople(sim, a) {
   if (q.siege || q.shut) { a.energy = Math.max(a.energy, q.e0); a.water = Math.max(a.water, q.w0); a.tired = Math.min(a.tired, 0.6); }          // (called away from its own night, it goes home fed no worse; and nothing starves behind your wall)
   if (q.v <= 0 || a.v > 0.2 || q.gx !== q.sx || q.gy !== q.sy) { if (a.v > 0.2 || q.v <= 0 || Math.hypot(q.gx - q.sx, q.gy - q.sy) > 2) q.mvAt = sim.tick; q.gx = q.sx; q.gy = q.sy; }
   a.thinkAt = sim.tick + secs(3); a.target = null; a.food = null; a.threat = null;
-  if (q.nest && (q.ph === 'flinch' || q.ph === 'giveway')) q.nest = null; if (q.nest) nestMind(sim, a, q, h); else if (q.step) stepping(sim, a, q, h); else if (q.meat && !q.siege) feeding(sim, a, q, h); else if (q.by) passes(sim, a, q); else if (q.ph === 'shut' || q.ph === 'out') pacing(sim, a, q, h); else if (h === null) young(sim, a, q); else if (q.ph === 'watch' || q.ph === 'giveway' || q.ph === 'leave' || q.ph === 'flinch') calm(sim, a, q, h); else if (['stalk', 'stop', 'crouch', 'lunge', 'strike', 'back'].includes(q.ph)) stalking(sim, a, q, h); else siege(sim, a, q, h);
+  if (q.nest && (q.ph === 'flinch' || q.ph === 'giveway')) q.nest = null; if (q.nest) nestMind(sim, a, q, h); else if (h !== null && (q.ph === 'warn' || meets(sim, a, q, h))) facing(sim, a, q, h); else if (q.step) stepping(sim, a, q, h); else if (q.meat && !q.siege) feeding(sim, a, q, h); else if (q.by) passes(sim, a, q); else if (q.ph === 'shut' || q.ph === 'out') pacing(sim, a, q, h); else if (h === null) young(sim, a, q); else if (q.ph === 'watch' || q.ph === 'giveway' || q.ph === 'leave' || q.ph === 'flinch') calm(sim, a, q, h); else if (['stalk', 'stop', 'crouch', 'lunge', 'strike', 'back'].includes(q.ph)) stalking(sim, a, q, h); else siege(sim, a, q, h);
   if (a.mi === null) return false;
   const ph = a.mi.ph; a.state = ph === 'lunge' || ph === 'shove' ? CHASE : ph === 'stalk' || ph === 'stop' || ph === 'crouch' ? STALK : ph === 'warn' ? SHOW : ph === 'strike' || ph === 'test' || ph === 'leap' ? FIGHT : a.mi.v > 0 ? WANDER : IDLE; a.why = 0; return true;
 }
@@ -183,8 +183,36 @@ function stalking(sim, a, q, h) {
   }
 }
 const seenWay = (sim, a, p) => sim.world.fence !== null && sim.world.fence.crosses(a.x, a.y, p[0], p[1]);          // (it does not spring at a fence)
-const wants2 = (sim, a, q) => !!sim.minds.scare && sim.minds.scare !== 'friendly' && (q.siege ? q.bold : true);
+const wants2 = (sim, a, q) => !!sim.minds.scare && sim.minds.scare !== 'friendly' && (q.siege ? q.bold || sim.tick < (q.dares || 0) : true);
 
+// ---- FACE TO FACE: somebody right before a hunter, whatever it was at. It turns to them, threatens and calls, and then it comes at them or runs (MIND.face) ----
+const MEETS = new Set(['watch', 'giveway', 'stalk', 'stop', 'come', 'edge', 'circle', 'look', 'at', 'off', 'leave', 'back']);
+const atFace = (sim, a) => { const M = sim.minds, p = nearest(M, a.x, a.y, (p) => !safe(M, p) && !seenWay(sim, a, p) && canGet(sim, a, p[0], p[1])); return p && p.d < MIND.face.at + a.len / 2 ? p : null; };
+function meets(sim, a, q, h) {
+  const M = sim.minds, F = MIND.face; if (!h.faces || M.down || !M.scare || M.scare === 'friendly' || !MEETS.has(q.ph) || q.shut || q.by || q.hole || a.health < MIND.limps) return false; const b = atFace(sim, a); if (!b || minded(sim, a, b.p[0], b.p[1], -1)) return false;
+  if (sim.tick < (q.faceAt || 0)) { if (!q.fled || q.ph === 'off' || q.ph === 'giveway') return false; q.who = b.i; runs(sim, a, q, h, b.p); return true; }          // (it ran, and they came after it: on it goes)
+  q.fled = false; q.faceAt = sim.tick + secs(from(F.again, a, 61)); q.v = 0; q.leg = 0; q.held = 0; q.piece = null; q.met = true; q.who = b.i; look(q, b.p[0], b.p[1]); phase(sim, a, 'warn', from(F.show, a, 62)); call(sim, a, CALL_WARNING); say(sim, a, 'threat', { who: b.i }); return true;
+}
+// how likely it comes at whoever stands there, 0 to 1: a share, never a yes or no by itself
+export function dares(sim, a, p) {
+  const M = sim.minds, F = MIND.face, n = (c, r) => { let k = 0; for (const o of c) if (o && o !== p && Math.hypot(o[0] - p[0], o[1] - p[1]) < r) k++; return k; }; if (!night(sim) && !wants(sim, a)) return 0; let mates = 0; for (const b of M.mine) if (b !== a && b.alive && b.k === a.k && b.mi && b.mi.ph !== 'leave' && dist(b, a.x, a.y) < F.pack) mates++;
+  const d = dist(a, p[0], p[1]) || 1, at = Math.max(0, Math.min(1, (p[2] * (a.x - p[0]) + p[3] * (a.y - p[1])) / d / 4)); return Math.max(0, Math.min(0.95, ((F.fight[M.scare] || 0) + F.mate * mates - F.rush * at - F.two * n(M.people, 9)) * (a.mi && a.mi.siege && !a.mi.bold ? F.dared : 1) * Math.min(1, a.health * 1.2)));
+}
+function facing(sim, a, q, h) {
+  const M = sim.minds, F = MIND.face, tick = sim.tick, p = M.people[q.who]; q.v = 0; if (!p || M.down || !M.scare || M.scare === 'friendly' || safe(M, p)) return lost(sim, a, q); look(q, p[0], p[1]); const d = dist(a, p[0], p[1]);
+  if (tick < q.until) return; if (d > F.at * 2.2 + a.len / 2 && !(q.siege ? q.bold : q.hunts)) return lost(sim, a, q);          // (they have backed away: it lets it be)
+  if (!q.chose) q.chose = own(a, q.k++, 63) < dares(sim, a, p) ? 'fight' : 'run';
+  if (q.chose === 'fight') {
+    const busy = tick - M.lungeAt < secs(MIND.turn[M.scare] || 8) || M.mine.some((b) => b !== a && b.mi && (b.mi.ph === 'crouch' || b.mi.ph === 'lunge' || b.mi.ph === 'strike')), to = Math.abs(wrap(Math.atan2(p[1] - a.y, p[0] - a.x) - a.h)) < 0.5;
+    if (!busy && to && d - a.len * 0.225 < h.spring[0] * 1.3 && !seenWay(sim, a, p)) { q.chose = ''; q.dares = tick + secs(25); q.first = tick; M.lungeAt = tick; phase(sim, a, 'crouch', F.crouch); call(sim, a, CALL_GROUND); say(sim, a, 'crouch', { who: q.who, seen: true }); return; }
+    if (q.held++ < F.holds) { phase(sim, a, 'warn', from(F.show, a, 64)); if (q.held === 1) call(sim, a, CALL_WARNING); return; }
+  }
+  q.chose = ''; say(sim, a, 'runs off', { who: q.who }); runs(sim, a, q, h, p);
+}
+function runs(sim, a, q, h, p) {
+  const F = MIND.face, tick = sim.tick, g = away(sim, a, p[0], p[1], F.run); if (!g) return lost(sim, a, q); q.fled = true; q.hunts = false; q.faceAt = tick + secs(F.shy); go(q, g[0], g[1], h.dash * 0.85);
+  if (q.siege) { q.scared = tick + secs(F.shy); phase(sim, a, 'off', 12); } else phase(sim, a, 'giveway', 20);
+}
 // ---- A PLANT EATER WITH ITS YOUNG: someone too near a small one is faced, called at, and only then shoved ----
 const small = (sim, a, p) => { let b = null, bd = MIND.young.near; for (const y of sim.animals) if (y.alive && y.lin === a.lin && y.grow < 0.6 && y.tm === null && dist(y, a.x, a.y) < 24) { const d = dist(y, p[0], p[1]); if (d < bd) { bd = d; b = y; } } return b; };
 function guards(sim, a) {

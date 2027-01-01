@@ -16,7 +16,7 @@ import { CALL_GROUND } from './runlog.js?v=39';
 import { eatsPlants } from './firstherd.js?v=9';
 import { inObstacle } from './physics.js?v=36';
 import { folkOf, hookMeat, phase, end, nearest, round, say } from './tame.js?v=10';
-import { frighten, dropMind, call, hunts } from './people.js?v=11';
+import { frighten, dropMind, call, hunts } from './people.js?v=12';
 import { MEAT, piecesOf, mealsOf } from './hunterrules.js?v=2';
 export { MEAT };
 

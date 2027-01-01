@@ -5,8 +5,8 @@ export const MIND = {
   // WHO MINDS PEOPLE AT ALL, by kind. see: how far off it notices someone (metres); room: nearer than this it gives way when it wants nothing of you; spring: from how near it comes at you, at the most and the least;
   // slow, sneak: metres a second as it walks up and as it goes low; dash: as it comes at you; harm: what a blow takes of your 100; gap: metres it keeps from a fence it walks along
   hunters: {
-    raptor: { see: 38, room: 13, spring: [9, 4], slow: 1.3, sneak: 0.45, dash: 6.5, harm: [15, 20], push: 1.1, gap: 2.4, legs: [5, 9], stop: [2, 4.2] },
-    midhunter: { see: 46, room: 18, spring: [12, 6], slow: 1.3, sneak: 0.7, dash: 6, harm: [28, 36], push: 1.7, gap: 3, legs: [6, 11], stop: [2.5, 5] },
+    raptor: { see: 38, room: 13, spring: [9, 4], slow: 1.3, sneak: 0.45, dash: 6.5, harm: [15, 20], push: 1.1, gap: 2.4, legs: [5, 9], stop: [2, 4.2], faces: true },
+    midhunter: { see: 46, room: 18, spring: [12, 6], slow: 1.3, sneak: 0.7, dash: 6, harm: [28, 36], push: 1.7, gap: 3, legs: [6, 11], stop: [2.5, 5], faces: true },
     tyrant: { see: 60, room: 24, spring: [15, 8], slow: 1.2, sneak: 1.05, dash: 5, harm: [60, 60], push: 2.6, gap: 4.4, legs: [9, 15], stop: [4, 8] },
     // (it lives on fish: it never hunts anyone, and gives way as the others do)
     fisher: { see: 40, room: 18, spring: null, slow: 1.2, sneak: 0.9, dash: 4, harm: [30, 40], push: 2, gap: 3, legs: [6, 10], stop: [3, 5] },
@@ -18,6 +18,11 @@ export const MIND = {
   // A STALK IS READ BEFORE IT IS A HIT: the first look (seconds), the least time from that look to the first time it comes at you, crouched before it does, how long it goes on at the most, and how far you must get away
   // (close: the least, for somebody who stands nearer to it than it would come by itself; beside: so near its side somebody has it leave the wood it is at, metres)
   stalk: { look: [3, 5.5], least: 16, close: [6, 11], beside: 6, crouch: 1.6, most: 170, lose: 75, behind: 0.55, seen: 1.8 },
+  // FACE TO FACE, those that say `faces` (a T. rex does not run from a person: it turns, calls and springs as it did) (the game's maker, 2027-01-01: "it should face the humans and make a threatening animation and growl/scream at you. And then it should either fight or run off"): somebody nearer to a hunter than this, whatever
+  // it is at (metres past half its length): it turns to them, threatens and calls for so long (seconds), and then comes at them or runs. fight: how likely it comes, at night or hungry (by day it only makes a show);
+  // mate: more for each of its own within `pack` metres; rush: less when you run at it; two: less when there are two of you; dared: a pack that was told to stay off, so many times as likely; run: how far, and so long till it
+  // dares again (seconds); again: between two of its threats; crouch: how long it gathers itself before it springs; holds: while another of them springs it goes on threatening, so many times at the most
+  face: { at: 7, show: [2.2, 3.2], fight: { adventure: 0.45, scary: 0.7 }, mate: 0.15, pack: 16, rush: 0.2, two: 0.1, dared: 0.6, run: 34, shy: 24, again: [4, 7], crouch: 0.9, holds: 2 },
   // never two at once, nor one again soon: seconds between two that come at anybody; after a blow it goes off so far (metres) and waits so long
   turn: { adventure: 14, scary: 9 }, back: { far: [10, 15], wait: [6, 12] },
   // ITS BODY AND YOURS. A spring ends where its jaws have you, its chest before you: its middle so far from yours (a share of its length, and metres), and always `bite` metres nearer than it bites from. No step of a hunter ends

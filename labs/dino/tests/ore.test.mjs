@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
 import { makeObstacles } from '../../ecosystem-rt/physics.js?v=36';
 import { LANDING, inClearing } from '../clearing.js?v=2';
-import { stoneAt, inStone } from '../rock.js?v=3';
-import { SITES, HOLDS, SEAM, withSites, roundsOf, seamOf, carve, makeSites } from '../ore.js?v=1';
+import { stoneAt, inStone } from '../rock.js?v=4';
+import { SITES, HOLDS, SEAM, withSites, roundsOf, seamOf, carve, makeSites } from '../ore.js?v=2';
 const L0 = await loadLand('dino-island-seed7', fileURLToPath(new URL('../../ecosystem-rt/lands', import.meta.url))), L = withSites(L0), n = L.n, c = L.cell, half = L.world / 2, seams = L.sites.map((s) => seamOf(L, s));
 const cell = (x, z) => Math.floor((z + half) / c) * n + Math.floor((x + half) / c), wet = (k) => (L.kind[k] === 0 ? L.sea - L.height[k] : L.water[k] === L.water[k] ? L.water[k] - L.height[k] : 0), ok = (k) => L.slope[k] <= 40 && wet(k) < 0.8;
 function walks(x, z, most = 1100) { const D = new Float32Array(n * n).fill(1e9), b = [[cell(x, z)]]; D[b[0][0]] = 0; for (let d = 0; d < b.length; d++) for (const k of b[d] || []) { if (Math.floor(D[k] / c) !== d) continue; const i = k % n, j = (k / n) | 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const q = k + v * n + u; if ((!u && !v) || i + u < 0 || i + u >= n || j + v < 0 || j + v >= n || !ok(q)) continue; const e = D[k] + c * Math.hypot(u, v); if (e < D[q] && e < most) { D[q] = e; (b[Math.floor(e / c)] ||= []).push(q); } } } return D; }

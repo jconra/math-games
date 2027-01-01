@@ -10,7 +10,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ghost, makeShade, partOf } from './light.js?v=4';
 import { HOME } from './rules_home.js?v=10';
 import { READY, ANSWER, ALSO, JOBS, GIFTS, LAST, STAYING, NAMES } from './letters.js?v=2';
-import * as SUM from './homesum.js?v=11';
+import * as SUM from './homesum.js?v=12';
 import { tidy, stepOf, cleanWords, contentOf, sentTo, drawnAgain, lets, waysIn } from './homeplain.js?v=11';
 import { makeDesk } from './homepage.js?v=10';
 import { lowOf } from '../../labs/holo-ui/low.js?v=4';

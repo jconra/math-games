@@ -1,9 +1,9 @@
 // The loading's long sums done by workers (ahead.js, aheadworker.js): the same as the page's own, and never missed when there is no worker. No page.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import path from 'node:path';
 import { crackArt } from '../../../shared/fire/cracks.js?v=1';
-import { makeAhead, lanesFor, LAND, NEEDS_LAND } from '../ahead.js?v=1';
+import { makeAhead, lanesFor, LAND, NEEDS_LAND } from '../ahead.js?v=2';
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
-import { plantJungle, handed, KINDS } from '../jungle.js?v=10';
+import { plantJungle, handed, KINDS } from '../jungle.js?v=11';
 import { inClearing, LANDING } from '../clearing.js?v=2';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), L0 = await loadLand('dino-island-seed7', path.join(HERE, '../../ecosystem-rt/lands')), L = inClearing(L0, { ...LANDING[0], r: 12.5 });
 const tick = () => new Promise((go) => setTimeout(go, 1));

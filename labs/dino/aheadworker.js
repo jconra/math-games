@@ -3,7 +3,7 @@
 //   in  { id, job, what }        out { id, out } or { id, trouble }; whatever arrays are in `out` are handed over, not copied
 let land = null;
 const landOf = ({ name, clearing, ore }) => (land ||= (async () => {
-  const [{ loadLand }, { inClearing }, { withSites }] = await Promise.all([import('../ecosystem-rt/island.js?v=34'), import('./clearing.js?v=2'), import('./ore.js?v=1')]), L = inClearing(await loadLand(name), clearing); return ore ? withSites(L) : L;
+  const [{ loadLand }, { inClearing }, { withSites }] = await Promise.all([import('../ecosystem-rt/island.js?v=34'), import('./clearing.js?v=2'), import('./ore.js?v=2')]), L = inClearing(await loadLand(name), clearing); return ore ? withSites(L) : L;
 })());
 const run = (steps) => { let r; do r = steps.next(); while (!r.done); return r.value; };
 // (a photo's pixels, as groundTex.js reads them)
@@ -17,11 +17,11 @@ const JOBS = {
   async bark({ style, how }) { return (await import('../flora/lib/art.js?v=1')).barkArt(style, how); },
   async grow(what) { return (await import('./growone.js?v=1')).growOne(what); },
   // where every plant stands (jungle.js)
-  async jungle({ land, how }) { const [L, { plantJungle, handed }] = await Promise.all([landOf(land), import('./jungle.js?v=10')]); return { how: JSON.stringify(how), P: handed(plantJungle(L, how)) }; },
+  async jungle({ land, how }) { const [L, { plantJungle, handed }] = await Promise.all([landOf(land), import('./jungle.js?v=11')]); return { how: JSON.stringify(how), P: handed(plantJungle(L, how)) }; },
   // the pictures the water is drawn by (waterland.js), and the ground's tiles (groundPaint.js)
-  async top({ land }) { const [L, { topSteps }, { forestCount }] = await Promise.all([landOf(land), import('./waterland.js?v=4'), import('./land.js?v=7')]); return run(topSteps(L, forestCount(L))); },
-  async bed({ land }) { const [L, { depthSteps }] = await Promise.all([landOf(land), import('./waterland.js?v=4')]); return run(depthSteps(L)); },
-  async ripples() { return run((await import('./waterland.js?v=4')).rippleSteps(256)); },
+  async top({ land }) { const [L, { topSteps }, { forestCount }] = await Promise.all([landOf(land), import('./waterland.js?v=5'), import('./land.js?v=7')]); return run(topSteps(L, forestCount(L))); },
+  async bed({ land }) { const [L, { depthSteps }] = await Promise.all([landOf(land), import('./waterland.js?v=5')]); return run(depthSteps(L)); },
+  async ripples() { return run((await import('./waterland.js?v=5')).rippleSteps(256)); },
   async tiles({ base }) { const { tileSteps, PHOTOS } = await import('./groundPaint.js?v=2'); return run(tileSteps(await Promise.all(PHOTOS.map((f) => pixels(base + f + '.jpg'))))); },
   // (the picture every fire is drawn with, shared/fire/cracks.js)
   async cracks() { return { art: (await import('../../shared/fire/cracks.js?v=1')).crackArt() }; },

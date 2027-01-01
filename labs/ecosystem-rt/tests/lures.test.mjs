@@ -1,8 +1,8 @@
 // Food that smells and is no body (people.js `smell`, behaviour.js `smelt`): a rack of meat, a bait. With none a run is the same run; a hungry hunter in reach of it comes and eats, never through a closed fence, never under a light;
 // a pack at the lab goes for it before all else, eats its fill and goes home, and claws by the food it cannot get at; and a worn piece of fence draws the next claws, and lets them in when it gives.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
-import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=52'; import { SPECIES } from '../species.js?v=39'; import { TPD, TICK } from '../world.js?v=38'; import { changeFence } from '../fence.js?v=1';
-import { tellMind, MIND } from '../people.js?v=11'; import { LANDING } from '../../dino/clearing.js?v=2';
+import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=53'; import { SPECIES } from '../species.js?v=39'; import { TPD, TICK } from '../world.js?v=38'; import { changeFence } from '../fence.js?v=1';
+import { tellMind, MIND } from '../people.js?v=12'; import { LANDING } from '../../dino/clearing.js?v=2';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../lands', import.meta.url))), H = L.world / 2, K = (id) => SPECIES.findIndex((s) => s.id === id), C = LANDING[0], B = { x: C.x + H, y: C.z + H, r: 13.5, cut: 1 };
 const begin = (seed, at) => { const sim = makeSim({ seed, world: { clearing: { x: C.x, z: C.z, r: 12.5 } } }, { land: L }); sim.runTo(Math.round(TPD * at)); return sim; }, night = (seed) => { const sim = begin(seed, 0.85); tellMind(sim, { scare: 'adventure', base: B, people: [null, null] }); return sim; };
 const ring = (sim, x, z, R, n, miss = [], name = 'f1.') => { const put = []; for (let i = 0; i < n; i++) { if (miss.includes(i)) continue; const a = i / n * 2 * Math.PI, b = (i + 1) / n * 2 * Math.PI; put.push([name + i, x + Math.cos(a) * R, z + Math.sin(a) * R, x + Math.cos(b) * R, z + Math.sin(b) * R, 0.12, false]); } changeFence(sim, { put }); };

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // What your partner can say, and what goes on (src/sounds.js: LINES, say, keep). The sounds are played into a stand-in of the browser's audio that remembers what it was asked for.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, statSync } from 'fs';
 import { SOUNDS, LINES, LINE_NAMES, linePatch, makeSounds } from '../src/sounds.js'; import { HUSH } from '../src/rules_weather.js'; import { PATCH_PRESETS, clipsOf } from '../../labs/dino/audio/patch.js?v=15';
@@ -33,4 +34,8 @@ test('no line is fetched before you are out; then two at a time; one is said at 
   try { const R = makeSounds({ you: 'woman' }), his = () => fetched.filter((f) => f === 'man_look_out.mp3').length; await R.engine; wakers.pointerdown(); assert.ok(await until(() => R.heard)); await wait(30); R.air(HUSH, 30); await wait(30); assert.equal(his(), 0, 'a door ajar'); R.hush = HUSH; R.air(HUSH * 0.5, 30); await wait(30); assert.equal(his(), 0, 'a door ajar in the rain'); R.air(HUSH, 30); await wait(30); assert.equal(his(), 1, 'out in the rain');
   for (let i = 0; i < 400 && !R.say('look out', { at }); i++) { while (later.length) later.shift()(); await wait(2); } assert.equal(R.saying, 'look out', 'and it is said'); } finally { /* (also when it fails: what still waits to be out would keep it going) */
   setTimeout(() => process.exit(process.exitCode || 0), 100).unref?.(); }
+});
+
+test('the campfire crackles as Mathwood\'s do: the loop tuned by ear, made aside by a worker, and a fire that already burns goes over to it', () => {
+  const src = readFileSync(new URL('../src/sounds.js', import.meta.url), 'utf8'), w = readFileSync(new URL('../src/fireloop.js', import.meta.url), 'utf8'); assert.ok(SOUNDS['campfire burns'].loop > 0); assert.ok(/mathwood-valley\/src\/audio\/nature\.js/.test(w) && /fireSamples\(e\.data\)/.test(w)); assert.ok(/fireloop\.js\?v=/.test(src) && /!q\.v\.looped && crackle\?\.buf/.test(src));
 });

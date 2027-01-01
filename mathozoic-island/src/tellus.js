@@ -18,8 +18,8 @@ import { drawFrame, drawButton, glow, INK } from '../../labs/holo-ui/frame.js?v=
 import { write, wrap, fitted } from '../../labs/holo-ui/type.js?v=3';
 import { RECIPES } from './rules_things.js?v=9';
 import { KEY } from './save.js?v=14';
-import { mathOf } from './counted.js?v=1';
-import { stepOf } from './step.js?v=1';
+import { mathOf } from './counted.js?v=2';
+import { stepOf } from './step.js?v=2';
 import { makeNote } from './notebox.js?v=1';
 import { tellPlaces } from './setplaces.js?v=4';
 

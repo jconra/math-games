@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=9';
 import { SHAPE, FILL } from '../../labs/holo-ui/askpics.js?v=4';
 import { modelOf } from '../../labs/holo-ui/items.js?v=6';
-import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=4';
+import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=5';
 import { MEAT } from '../../labs/ecosystem-rt/hunterrules.js?v=2';
 import { worn } from './kinds.js?v=6';
 import { makeLift } from './lift.js?v=2';
