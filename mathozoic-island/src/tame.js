@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=9';
 import { UNIT } from '../../labs/holo-ui/unit.js?v=1';
 import { makePrompt } from '../../labs/holo-ui/prompt.js?v=11';
-import { makeOver } from '../../labs/holo-ui/over.js?v=11';
+import { makeOver } from '../../labs/holo-ui/over.js?v=12';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { MOVE } from '../../pi-nebula/src/player.js';
 import { ask as sumOf, factsOf, FITS, LADDER } from '../../labs/dino/feedsum.js?v=6';

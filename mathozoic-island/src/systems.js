@@ -27,11 +27,11 @@ export const LIST = [
   ['weather', () => import('./weather.js?v=4')],          // (rain, thunderstorms, and what of them is heard)
   ['stations', () => import('./stations.js?v=25')],
   ['saw', () => import('./saw.js?v=2')],          // (the lab's circular saw: found on a table there, its battery, its charger)
-  ['orders', () => import('./orders.js?v=23')],          // (your partner, asked for help)
+  ['orders', () => import('./orders.js?v=24')],          // (your partner, asked for help)
   ['ore', () => import('./ore.js?v=4')],
   ['mend', () => import('./mend.js?v=8')],          // (a piece of the wall that was clawed at, mended)
   ['rack', () => import('./rack.js?v=6')],          // (the drying rack: meat and fish hung up to dry, and what smells it)
-  ['tame', () => import('./tame.js?v=26')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
+  ['tame', () => import('./tame.js?v=27')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
   ['power', () => import('./power.js?v=25')],
   ['farm', () => import('./farm.js?v=16')],          // berry bushes and fruit trees you plant, and the fruit picked
   ['miner', () => import('./miner.js?v=15')],          // the robot miner at a place where ore is dug

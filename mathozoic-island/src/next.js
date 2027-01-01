@@ -2,7 +2,9 @@
 //   next(f) -> { id, lines: [[line, words], ...], go } | null       f: what is so just now (below). First what cannot wait (URGENT), then the first of STEPS that is not done
 //   const H = makeHints({ R })       R: rules_orders.js ORDERS.hints
 //   (`free`: one can well do without it. Said `often` times in vain, or not to be done just now, what comes after it is said instead, till each of them has had its turn; and the quiet between two grows as long as nothing of it is done: whoever plays their own way is left to it)
-//   H.step(dt, f (or a call that gives it), { above, busy }) -> { id, line, text, go } | null       once each time something is to be said. above: they lead (1), are like you (0), or follow (-1: only the very first steps, FIRST); busy: either of you is at something
+//   STUCK (the game's maker, 2027-01-01: "the partner needs to be able to guide you if ... it seems like you are struggling"): f.mark is what is to be done next, in words (advise.js); as long as it stays the same nothing was done towards it, and after R.stuck seconds
+//   of that whoever they are says it, one below you too, in the lab as well; and again, later each time. hold: not even then just now
+//   H.step(dt, f (or a call that gives it), { above, busy, hold }) -> { id, line, text, go } | null       once each time something is to be said. above: they lead (1), are like you (0), or follow (-1: only the very first steps, FIRST); busy: either of you is at something
 // A HINT is a line that was recorded (`line`, a name of sounds.js LINES) and the few words shown over them (and, third, when that way of saying it is true: left out, always); `go`: where they go ahead to, if you come ('water', 'trees', 'loose', 'ore', 'fence', 'bush', 'base', 'friend', 'nest', 'desk'), or null.
 // f, all plain: { axe, pick, wood, parts: stones, sticks and vines enough for a tool; crate, bench, smelter, planned: a fence is drawn, fence: 0 to 1 of it stands, ring: one is closed, lacks: what the rest of it still wants that you have not got: 'wood', 'stone', 'iron' or null; ore, iron, copper; fabricator;
 //   power, radio, message; friends: how many animals are yours; incubator, egg: one stands, and one was ever in it or hatched; way: the way home was opened; calls: home calls on the radio and nobody has answered yet; read: their first answer has been read (false: nothing is said of the way home yet); asked: they have asked for something that is not done yet; trees, digs: is there a tree near that your best axe goes through, have you a pick on you (false: that step is not proposed; not told: it is); drink, food, berries; hour, dark; friendly: nothing hunts here, so no fence is needed; far: metres from the base }
@@ -57,21 +59,22 @@ export const FIRST = ['parts', 'axe'], first = (f) => (f.axe ? null : STEPS.find
 export const BUILDS = new Set(['crate', 'plan', 'bench', 'smelter', 'dusk']);
 const stillOn = (id, f) => { const s = URGENT.find((q) => q.id === id); return s ? s.on(f) : !STEPS.find((q) => q.id === id).done(f); };
 export function makeHints({ R, rand = Math.random }) {
-  let since = 1e9, asked = null, looks = 0, beds = 0, dark = null, eye = 0, slow = 1; const bed = URGENT.find((s) => s.id === 'night'), told = new Map(), but = (f) => (s) => (s === bed ? beds >= R.beds : !!s.free && ((told.get(s.id) || 0) >= R.often || !!(s.can && !s.can(f))));
+  let since = 1e9, asked = null, looks = 0, beds = 0, dark = null, eye = 0, slow = 1, mark = null, idle = 0, vain = 0; const bed = URGENT.find((s) => s.id === 'night'), told = new Map(), but = (f) => (s) => (s === bed ? beds >= R.beds : !!s.free && ((told.get(s.id) || 0) >= R.often || !!(s.can && !s.can(f))));
   // (in the dark, where something hunts, only what cannot wait; and when the last of them has had its turn too: from the first again)
   const goesOn = (f) => { if (out(f)) return URGENT.find((q) => q.on(f) && !but(f)(q)) || null; let s = next(f, but(f)); if (!s || (s.id === GOAL && (told.get(s.id) || 0) >= R.often)) { told.clear(); s = next(f, but(f)); } return s; }, H = {
     left: R.first, last: null, said: 0, get on() { return R.on; },
     // (called off for now: something else was said, or you asked for something: the quiet begins again)
-    quiet(k = 1) { H.left = Math.max(H.left, R.every * k * 0.5); },
-    step(dt, f, { above = 0, busy = false } = {}) {
+    quiet(k = 1) { idle = 0; H.left = Math.max(H.left, R.every * k * 0.5); },
+    step(dt, f, { above = 0, busy = false, hold = busy } = {}) {
       if (!R.on) return null; let now = null; const F = () => { now = typeof f === 'function' ? f() : f; if (!now.dark) beds = 0; return above < 0 ? first(now) || (bed.on(now) && beds < 1 ? bed : null) : goesOn(now); }; since += dt;
       // (it has just become dark: that is said soon, however long the quiet was to be)
-      if ((eye -= dt) <= 0) { eye = 3; const s = F(); if (dark === false && now.dark && s === bed) H.left = Math.min(H.left, R.soon); dark = !!now.dark; now = null; }
+      if ((eye -= dt) <= 0) { eye = 3; const s = F(); if (dark === false && now.dark && s === bed) H.left = Math.min(H.left, R.soon); dark = !!now.dark; if (now.mark != null) { if (now.mark !== mark) { mark = now.mark; idle = vain = 0; } else idle += 3; } now = null; }
+      const help = !!R.stuck && !hold && idle >= R.stuck * Math.min(R.stuckMost, 1 + vain * 0.5); if (help) { idle = 0; vain++; above = Math.max(0, above); }
       // (what they asked for is done: what comes after it is said sooner, but never straight away)
       if (asked && (looks -= dt) <= 0) { looks = 3; F(); if (!stillOn(asked, now)) { asked = null; slow = 1; H.left = Math.min(H.left, Math.max(0, R.done - since)); } }
-      if ((H.left -= dt) > 0) return null; if (busy) { H.left = Math.max(0, H.left); return null; }
+      if ((H.left -= dt) > 0 && !help) return null; if (busy && !help) { H.left = Math.max(0, H.left); return null; }
       // (never the same words twice running, but after a long while: another way of saying it, or what comes after it, or nothing for now)
-      const s = F(), L = s && !(s.can && !s.can(now)) ? s.lines.filter((l) => (!l[2] || l[2](now)) && (l[0] + l[1] !== H.last || since > R.every * slow * 1.6)) : []; if (!L.length) { H.left = R.every * 0.25; return null; } const [line, text] = L[H.said ? Math.floor(rand() * L.length) : 0]; H.last = line + text; H.said++; since = 0; if (s === bed) beds++; if (asked) slow = Math.min(R.slowest, slow * R.slower); asked = s.id; told.set(s.id, (told.get(s.id) || 0) + 1); H.left = R.every * (above > 0 || !now.axe ? 1 : R.alike) * slow * (0.8 + 0.4 * rand()); return { id: s.id, line, text, go: typeof s.go === 'function' ? s.go(now) : s.go };
+      const s = F(), L = s && !(s.can && !s.can(now)) ? s.lines.filter((l) => (!l[2] || l[2](now)) && (help || l[0] + l[1] !== H.last || since > R.every * slow * 1.6)) : []; if (!L.length) { H.left = R.every * 0.25; return null; } const [line, text] = L[H.said ? Math.floor(rand() * L.length) : 0]; H.last = line + text; H.said++; since = 0; if (s === bed) beds++; if (asked) slow = Math.min(R.slowest, slow * R.slower); asked = s.id; told.set(s.id, (told.get(s.id) || 0) + 1); H.left = R.every * (above > 0 || !now.axe ? 1 : R.alike) * slow * (0.8 + 0.4 * rand()); return { id: s.id, line, text, go: typeof s.go === 'function' ? s.go(now) : s.go };
     },
   };
   return H;

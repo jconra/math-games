@@ -5,33 +5,35 @@
 //   O.doing  the words under their name over their head; O.speaks: they are shown however near they are      O.flat  how much their legs lie on a slope (gather.js flat)
 //   O.ask(id, what)   as if it was pressed on the sheet: 'come' | 'wait' | 'gather', 'wood' | 'build' | 'watch'        O.now  the order they have, or null
 //   O.calls(what, { at, text, say }) for others (danger, weather): your partner calls something out, by its recorded name: shown over them for a moment, whatever they are at
-//   O.next()  what is sensible now (next.js), for whoever wants it        in the save: { order, pack, job }
+//   O.tell()  "What should I do?" asked: they say it in whole sentences, and lead the way if there is one (advise.js)      O.next()  what is sensible now (next.js), for whoever wants it        in the save: { order, pack, job }
 // ORDERS ARE ONLY AS LONG AS YOU SAY: 'come' ends any of them. Told in the lab, they begin once they can get out of the door.
 import * as THREE from 'three';
 import { count, bestTool, room, add } from '../../labs/holo-ui/logic.js?v=9';
 import { UNIT, spotOf } from '../../labs/holo-ui/unit.js?v=1';
 import { PAGES } from '../../labs/holo-ui/holo.js?v=10';
 import { RULES } from './rules.js?v=13';
-import { ORDERS as R, rankOf, isDark } from './rules_orders.js?v=7';
+import { ORDERS as R, rankOf, isDark } from './rules_orders.js?v=8';
 import { DANGER } from './rules_danger.js?v=9';
 import { lentOut, inTheWayOf, huntersAt, led, pour, hurtOf, onBody } from './jobrules.js?v=12';
 import { makeMateWork } from './matework.js?v=20';
-import { makeJobs } from './jobs.js?v=18';
-import { makeSheet } from './ordersheet.js?v=17';
+import { makeJobs } from './jobs.js?v=19';
+import { makeSheet } from './ordersheet.js?v=18';
 import { askTrips, wanted } from './ordersum.js?v=12';
-import { next, makeHints, BUILDS } from './next.js?v=9';
+import { next, makeHints, BUILDS } from './next.js?v=10';
+import { advise, about } from './advise.js?v=1';
+import { barsFor } from './cablesum.js?v=5';
 import { handy } from './plans.js?v=13';
 import { inIt } from './batch.js?v=13';
 import { takeOut, wants, meantFor, makeOut } from './stores.js?v=12';
 import { wrap, tooThick } from './reach.js?v=22';
 
-const NONE = { x: 0, y: 0, mag: 0 }, DIGITS = [1, 2, 3, 4, 5, 6], len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const NONE = { x: 0, y: 0, mag: 0 }, DIGITS = [1, 2, 3, 4, 5, 6, 7], len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const RISES = (DANGER.mate.kneels.up || 0.8) + 0.1;
 const OK = { wood: 'lets gather wood', stone: 'lets gather stone', stick: 'okay', berries: 'lets pick berries', ore: 'lets gather ore' };
 export async function make(G) {
   const { scene, camera, canvas, input, me, partner, people, view, carry, gather, sounds, isle, base, signs, lab } = G, had = G.had || {}, at = new THREE.Vector3(), V = new THREE.Vector3(), name = () => people.name || partner.name || 'Your partner', titles = RULES.who.titles, above = Math.sign(rankOf(titles[partner.id]) - rankOf(titles[me.id])), S = () => G.of.stations, play = (n, o) => sounds.play(n, o);
   let row = null, says = null, order = null, asking = null, ahead = null, called = null, t = 0, size = { W: 1, H: 1 }, helped = 20, soon = [], carrying = null, away = false, turns = false, rises = 0;
-  const say = (line, o = {}) => { const r = sounds.say?.(line, { at: () => people.headOf(partner, at) }); if (r || o.text) { says = { line, text: o.text || null, t: o.text ? Math.max(R.hints.shows, 2) : r?.secs || 1.5 }; } return r; };
+  const say = (line, o = {}) => { const r = sounds.say?.(line, { at: () => people.headOf(partner, at) }); if (r || o.text) { says = { line, text: o.text || null, t: o.text ? o.secs || R.hints.shows : r?.secs || 1.5 }; } return r; };
   const M = makeMateWork(G), J = makeJobs(G, { M, R, say, done: over }), H = makeSheet({ camera, name: name(), way: G.address?.get?.('ask') || 'A' }), hints = makeHints({ R: R.hints });
 
   // ── what can be asked, now ──
@@ -45,7 +47,7 @@ export async function make(G) {
   const shut = (quiet = false) => { if (!H.open) return; H.show(null); row = null; if (!quiet) play('card shuts'); }, may = () => (!G.may || G.may()) && !carry.open && !gather.job && !gather.ask.isOpen && !asking && !base.open && !G.craft?.up && !(G.of.stations?.busy) && !G.of.home?.room?.inside /* (at home nobody is sent anywhere) */;
   function press(id) {
     const c = H.cells?.find((q) => q.id === id); if (!c || c.dull) return; if (id === 'back') { row = null; H.show(cells(), name()); play('switch'); return; } if (id === 'gather') { row = 'gather'; H.show(cells('gather'), 'Gather what?'); play('switch'); return; }
-    shut(true); play('switch'); if (id === 'armor') { G.of.armour.back(); return; } const [k, what] = id.split(':'); ask(k, what);
+    shut(true); play('switch'); if (id === 'what') { tell(); return; } if (id === 'armor') { G.of.armour.back(); return; } const [k, what] = id.split(':'); ask(k, what);
   }
 
   // ── asked ── a question first where a number belongs to it (the math on), then they say so and go
@@ -96,8 +98,24 @@ export async function make(G) {
     const s = S(), has = (id) => count(carry.inv, id) + (s?.boxes() || []).reduce((n, c) => n + count(c.box, id), 0), P = base.plans.all().filter((p) => !p.off), up = P.filter((p) => p.built).length, stands = (k) => !!s?.all(k).length;
     // (what melts in a smelter and what lies ready in it is yours as well: with two bars in it they led on to the same iron again)
     const melts = (id) => (s?.all('smelter') || []).reduce((n, b) => n + inIt(b.data, id, 'smelter'), 0);
-    return { axe: owns('axe'), pick: owns('pick'), wood: has('wood'), get trees() { return !!trees(0); }, digs: !!bestTool(carry.inv, 'pick'), parts: has('stone') >= 1 && has('stick') >= 1 && has('vine') >= 2, crate: stands('crate'), bench: stands('bench'), smelter: stands('smelter'), planned: P.length > 0, fence: P.length ? up / P.length : 0, ring: base.plans.runs.some((q) => q.closed && q.pieces.length && q.pieces.every((p) => p.built || p.off)),
-      saw: G.of.saw?.got ?? true, ore: has('ore'), iron: has('iron') + melts('iron'), copper: has('copper') + melts('copper'), power: G.of.power?.made?.() ?? s?.power?.() ?? 0, radio: !!G.of.home?.power?.running?.(), message: !!G.of.home?.S?.sent, calls: !!G.of.home?.calls, read: !!G.of.home?.S?.read, asked: !!G.of.home?.asks, way: !!G.of.home?.S?.way, get friends() { return (isle.tame?.list?.() || []).filter((m) => m.tame).length; }, incubator: stands('incubator'), egg: !!s?.all('incubator').some((b) => b.data?.egg) || Object.keys(G.of.eggs?.kin || {}).length > 0, get lacks() { const L = base.plans.need?.().left.of || {}, id = ['wood', 'rock', 'iron'].find((q) => (L[q] || 0) > handy(q, has)); return id ? { rock: 'stone' }[id] || id : null; }, fabricator: (s?.power?.() ?? 0) >= 3, drink: carry.vital.drink, food: carry.vital.food, berries: count(carry.inv, 'berries'), hour: isle.sunHour ?? isle.hour, dark: isDark(isle.sunHour ?? isle.hour), friendly: friendly(), far: len([me.pos.x, me.pos.z], J.front) };
+    const F = { get mark() { const A = advise(F, world(F)); return A ? [A.id, ...A.lines, [...(s?.recs.values() || [])].filter((b) => b.built).length, up].join('|') : ''; }, axe: owns('axe'), pick: owns('pick'), wood: has('wood'), get trees() { return !!trees(0); }, digs: !!bestTool(carry.inv, 'pick'), parts: has('stone') >= 1 && has('stick') >= 1 && has('vine') >= 2, crate: stands('crate'), bench: stands('bench'), smelter: stands('smelter'), planned: P.length > 0, fence: P.length ? up / P.length : 0, ring: base.plans.runs.some((q) => q.closed && q.pieces.length && q.pieces.every((p) => p.built || p.off)),
+      saw: G.of.saw?.got ?? true, ore: has('ore'), iron: has('iron') + melts('iron'), copper: has('copper') + melts('copper'), power: G.of.power?.made?.() ?? s?.power?.() ?? 0, radio: !!G.of.home?.power?.running?.(), message: !!G.of.home?.S?.sent, calls: !!G.of.home?.calls, read: !!G.of.home?.S?.read, asked: !!G.of.home?.asks, way: !!G.of.home?.S?.way, get friends() { return (isle.tame?.list?.() || []).filter((m) => m.tame).length; }, incubator: stands('incubator'), egg: !!s?.all('incubator').some((b) => b.data?.egg) || Object.keys(G.of.eggs?.kin || {}).length > 0, get lacks() { const L = base.plans.need?.().left.of || {}, id = ['wood', 'rock', 'iron'].find((q) => (L[q] || 0) > handy(q, has)); return id ? { rock: 'stone' }[id] || id : null; }, fabricator: (s?.power?.() ?? 0) >= 3, drink: carry.vital.drink, food: carry.vital.food, berries: count(carry.inv, 'berries'), hour: isle.sunHour ?? isle.hour, dark: isDark(isle.sunHour ?? isle.hour), friendly: friendly(), far: len([me.pos.x, me.pos.z], J.front) }; return F;
+  }
+  // ── what to do, said so that it can be done ── (advise.js) asked, and when you seem to be stuck
+  function world(f) {
+    const s = S(), c = G.of.power?.cable, bare = ['wheel', 'goodwheel'].flatMap((k) => s?.all(k) || []).find((b) => c && c.away(b) && !c.laid(b)), lights = [...(s?.recs.values() || [])].filter((b) => !b.built && b.K);
+    return { has: (id) => count(carry.inv, id) + (s?.boxes() || []).reduce((n, q) => n + count(q.box, id), 0), stands: (k) => (k === 'hand' ? true : k === 'fabricator' ? f.fabricator : !!s?.all(k).length), owns, saw: f.saw, left: (k) => { const b = lights.find((q) => q.kind === k); return b ? wants(b.K.of, b.put) : null; }, cable: bare ? { n: bare.cab?.way?.n || barsFor(Math.max(1, len([bare.x, bare.z], [lab.x, lab.z]) - lab.r)) } : null, made: f.power };
+  }
+  const told = new Set(); let toldAt = -1e9;
+  function tell() {
+    if (t - toldAt > R.hints.again) told.clear(); toldAt = t; const f = facts(), W = world(f), now = (q) => !!(q.can && !q.can(f)), but = (q) => told.has(about(q.id)) || now(q);
+    let A = advise(f, W, { but, again: told.size > 0 }); if (!A && told.size) { told.clear(); A = advise(f, W, { but: now }); } hints.quiet(); ahead = null; if (!A) { answer('okay', "We've done it all.\nDo what you like."); return null; } told.add(A.what); says2(A, true); return A;
+  }
+  // (all of it in words over them, as long as it takes to read; the way is led by one who leads, and by anybody you asked; not out of the lab, and not away from an order)
+  function says2(A, leads) {
+    const text = A.lines.join('\n'), last = A.lines[A.lines.length - 1]; says = null; answer(A.line, text); if (says) says.t = 3 + 2.5 * A.lines.length; if (BUILDS.has(A.id) || A.what === 'bench') S()?.tells?.();
+    if (!leads || order || J.job || G.indoors(me.pos)) return; const W = A.go === 'desk' ? deskWay() : null, to = W ? W.to : A.go ? placeFor(A.go) : null;
+    if (to) ahead = { ...W, to, close: A.go === 'water' ? 0.8 : A.go === 'nest' || (A.go === 'friend' && count(carry.inv, 'berries') >= 5) ? 6 : 2.6, text: last, t: -1.5, idle: -3, near: len([me.pos.x, me.pos.z], to), most: 180 + len([me.pos.x, me.pos.z], to) };
   }
   // (the trees near you that the best axe you have on you goes through, the nearest first)
   const trees = (from) => { const axe = bestTool(carry.inv, 'axe'), x = me.pos.x, z = me.pos.z, off = (q) => Math.hypot(q.x - x, q.z - z); if (!axe) return null; for (const r of [45, R.hints.wood]) { const q = isle.near(x, z, r).trunks.filter((q) => q.wood && !q.young && off(q) >= from && off(q) < r && !tooThick({ kind: 'tree', r: q.r }, axe)).sort((a, b) => off(a) - off(b))[0]; if (q) return [q.x, q.z]; } return null; };
@@ -157,7 +175,7 @@ export async function make(G) {
   }
 
   const O = {
-    M, jobs: J, sheet: H, hints, ask, open, shut, facts, next: () => next(facts()), get now() { return order; }, get asking() { return asking; }, rank: above, get flat() { return M.flat; }, get busy() { return H.open; },
+    M, jobs: J, sheet: H, hints, tell, ask, open, shut, facts, next: () => next(facts()), get now() { return order; }, get asking() { return asking; }, rank: above, get flat() { return M.flat; }, get busy() { return H.open; },
     // (P: the sheet folds, a question is put away unanswered; what they are at goes on)
     aside() { const some = H.open || !!asking; if (H.open) shut(true); if (asking) { gather.ask.shut(); asking = null; } return some; },
     // (over their head: what they say, while they say it in words; else what they are doing)
@@ -180,7 +198,8 @@ export async function make(G) {
     step(dt) {
       t += dt; lent(0); M.late(dt); J.tick(dt); for (let i = soon.length; i--;) { const q = soon[i]; if ((q.t -= dt) > 0) continue; if (q.f() || --q.tries <= 0) soon.splice(i, 1); else q.t = 0.5; } if (says && (says.t -= dt) <= 0) says = null; if (called && (called.t -= dt) <= 0) called = null;
       if (H.open || H.panel.group.visible) { if (H.open) carry.numbers = false; const W = innerWidth / UNIT.k, T = innerHeight / UNIT.k; size = { W, H: T }; H.update(dt, { W, H: T, at: V.set(partner.pos.x, partner.drawnY + 1.86, partner.pos.z), touch: input.touch, tall: W < 700 }); if (H.open) carry.hung.push(sheetIs()); /* (no line of light is written across it: it waits, or is said at the foot: carry.js) */ if (H.open && !G.may()) shut(true); if (!H.open && hovering) { hovering = false; canvas.style.cursor = ''; } }
-      if (!G.may()) return; helps(dt); const busy = !!(away || gather.busy || H.open || asking || carry.open || order || carrying || ahead || G.indoors(me.pos) || hunters() || sounds.saying || len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 14), h = hints.step(dt, facts, { above, busy }); if (h) { say(h.line, { text: h.text }); if (BUILDS.has(h.id)) S()?.tells?.(); const W = above > 0 && h.go === 'desk' ? deskWay() : null, to = W ? W.to : above > 0 && h.go ? placeFor(h.go) : null; if (to) { ahead = { ...W, to, close: h.go === 'water' ? 0.8 : h.go === 'nest' || (h.go === 'friend' && count(carry.inv, 'berries') >= 5) ? 6 : 2.6, text: h.text, t: -1.5, idle: -3, near: len([me.pos.x, me.pos.z], to), most: 180 + len([me.pos.x, me.pos.z], to) }; } }
+      if (!G.may()) return; helps(dt); const hold = !!(away || gather.busy || H.open || asking || carry.open || order || carrying || ahead || hunters() || sounds.saying || len([me.pos.x, me.pos.z], [partner.pos.x, partner.pos.z]) > 14), h = hints.step(dt, facts, { above, busy: hold || G.indoors(me.pos), hold });
+      if (h) { const f = facts(), A = advise(f, world(f), { id: h.id }); if (A) says2(A, above > 0); else say(h.line, { text: h.text }); }
     },
     draw(r) { H.draw(r); },
     plain: () => { const q = J.plain(); if (order?.own) delete q.job; return { ...(order && !order.own ? { order } : {}), ...q }; },

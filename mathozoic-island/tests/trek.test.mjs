@@ -1,6 +1,6 @@
 // A far place on foot (src/trek.js): from every place where a new game lands your partner gets to the nearest iron, through the woods, without ever standing about; near by it is going.js's own way.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
-import { makeTrek, FAR } from '../src/trek.js?v=1'; import { makeGoing, GO } from '../src/going.js?v=2'; import { ORDERS } from '../src/rules_orders.js?v=7'; import { step, inside, BODY } from '../../labs/dino/walk.js?v=6'; import { mayStand } from '../src/stops.js?v=15';
+import { makeTrek, FAR } from '../src/trek.js?v=1'; import { makeGoing, GO } from '../src/going.js?v=2'; import { ORDERS } from '../src/rules_orders.js?v=8'; import { step, inside, BODY } from '../../labs/dino/walk.js?v=6'; import { mayStand } from '../src/stops.js?v=15';
 import { loadLand } from '../../labs/ecosystem-rt/island.js?v=34'; import { inClearing, LANDING } from '../../labs/dino/clearing.js?v=2'; import { withSites } from '../../labs/dino/ore.js';
 const rand = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647), hyp = Math.hypot, flat = { heightAt: () => 0, waterDepthAt: () => -1 };
 // (how deep the water stands, as labs/dino/island.js waterOver has it)

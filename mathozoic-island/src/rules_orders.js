@@ -1,7 +1,7 @@
 // WHAT YOUR PARTNER DOES WHEN ASKED: the numbers of it, all in one place (orders.js, jobs.js, going.js, next.js, ordersum.js). STAND-IN: nobody has decided it yet; the words after DECIDED are the game's maker's.
 export const ORDERS = {
   // DECIDED (2026-12-26): "You could ask them to help or offer to help them with various tasks." What can be asked, in the sheet's order, with the word on it; the orders are "gather, build, keep watch"
-  asks: [['come', 'Come with me'], ['wait', 'Wait here'], ['gather', 'Gather'], ['build', 'Build'], ['watch', 'Keep watch']],
+  asks: [['what', 'What should I do?'], ['come', 'Come with me'], ['wait', 'Wait here'], ['gather', 'Gather'], ['build', 'Build'], ['watch', 'Keep watch']],
   // (Gather, then what: its word, the things it is, what it needs to hand; `mine`: only while there is somewhere to dig it, ore.js)
   gathers: [{ id: 'wood', word: 'Wood', shows: 'wood', of: ['wood'], tool: 'axe' }, { id: 'stone', word: 'Stones', shows: 'stone', of: ['stone'] }, { id: 'stick', word: 'Sticks, vines', shows: 'stick', of: ['stick', 'vine'] }, { id: 'berries', word: 'Berries', shows: 'berries', of: ['berries'] }, { id: 'ore', word: 'Ore', shows: 'ore', of: ['ore', 'copperore', 'sulfur'], tool: 'pick' }],
   // STAND-IN: how many of a thing they bring in one trip (half of what you can carry, 50 pounds of logs), and how many of it is asked for at a time when nothing at the base says how many are needed
@@ -26,8 +26,9 @@ export const ORDERS = {
   // by asking you to do stuff ... if you picked yourself to be captain and them as a lab assistant then they would be receptive to following orders." `on: false` here switches every hint off.
   // STAND-IN: seconds of quiet before the first, and between two (a partner above you; one like you: `alike` times as long; one below you never hints, only warns), how long after one that you have done as they said (`done`), and how long you go another way before they give up leading (`hands`: while yours are at something, a vine or a tree by the way, it counts so much of that; after `short` seconds of it they come and stand by you, and lead on when it is done); how far off they still lead you to iron, and to a tree your axe goes through, metres.
   // The very first steps, till the first axe is made, are told by any partner, one below you too (next.js FIRST)
+  // (stuck: so many seconds without anything done towards the next step, and whoever they are tells you what it is, one below you too; stuckMost: later each time, up to so many times as long; again: asked "What should I do?" once more within so many seconds, they say something else)
   // (often: a step said so often in vain makes way for the one after it; slower, slowest: each hint nothing came of makes the quiet so many times as long, up to so much)
-  hints: { on: true, first: 17, every: 200, done: 75, alike: 1.8, shows: 7, leads: 9, hands: 0.2, short: 3, ore: 340, wood: 60, beds: 2, soon: 25, often: 2, slower: 1.2, slowest: 2 },
+  hints: { on: true, first: 17, every: 200, done: 75, alike: 1.8, shows: 7, leads: 9, hands: 0.2, short: 3, ore: 340, wood: 60, beds: 2, soon: 25, often: 2, slower: 1.2, slowest: 2, stuck: 150, stuckMost: 3, again: 90 },
   // WHO IS ABOVE WHOM: STAND-IN: captain above all, lab assistant below all, the rest alike
   ranks: { Captain: 3, 'Head researcher': 3, 'Field guide': 2, Doctor: 2, Engineer: 2, Researcher: 2, 'Lab assistant': 1 },
   // STAND-IN: this near, metres, they stop what they are at and turn to you while you ask

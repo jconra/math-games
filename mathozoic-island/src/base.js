@@ -8,7 +8,7 @@ import { UNIT, spotOf } from '../../labs/holo-ui/unit.js?v=1';
 import { Panel, HU, LIGHT } from '../../labs/holo-ui/holo.js?v=10';
 import { drawFrame, drawButton, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, fitted } from '../../labs/holo-ui/type.js?v=4';
-import { makeOver } from '../../labs/holo-ui/over.js?v=11';
+import { makeOver } from '../../labs/holo-ui/over.js?v=12';
 import { count, bestTool, long } from '../../labs/holo-ui/logic.js?v=9';
 import * as THREE from 'three';
 import { stepOf } from './step.js?v=4';

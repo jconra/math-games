@@ -1,6 +1,6 @@
 // THE SMALL SHEET OF LIGHT BESIDE YOUR PARTNER: what can be asked of them, each a figure in lines with a word under it; Gather opens a second row, the things themselves. It hangs on the outer side of them, never over the middle
 // of the picture; on an upright phone along the top. The pieces are the Hologram UI Lab's (labs/holo-ui/holo.js, frame.js, type.js, items.js).
-//   const H = makeSheet({ camera, name })      H.show(cells | null)      cells: [{ id, word, draws: 'come' | 'wait' | 'gather' | 'build' | 'watch' | 'back' | null, item: a thing's id | null, dull: '' | why not }]
+//   const H = makeSheet({ camera, name })      H.show(cells | null)      cells: [{ id, word, draws: 'come' | 'wait' | 'gather' | 'build' | 'watch' | 'what' | 'back' | null, item: a thing's id | null, dull: '' | why not }]
 //   H.update(dt, { W, H, at: over their head (the world's), touch, tall })      H.hit(x, y) -> a cell's id or null      H.over(x, y) -> true on the sheet at all      H.hot(id)      H.draw(renderer)      H.open
 import * as THREE from 'three';
 import { Panel } from '../../labs/holo-ui/holo.js?v=10';
@@ -24,6 +24,8 @@ export const FIGURES = {
   build(g) { for (const [x, y] of [[-15, 0], [-5, 0]]) line(g, x - 4, 20, x - 4, y - 8, x, y - 14, x + 4, y - 8, x + 4, 20); line(g, 6, 6, 6, -13, 10, -19, 14, -13, 14, 6); line(g, 10, 9, 10, 19); line(g, 6, 15, 10, 19, 14, 15); line(g, -19, 5, -1, 5); },
   // an eye, and the way round it looks
   watch(g) { g.moveTo(-18, 0); g.quadraticCurveTo(0, -17, 18, 0); g.quadraticCurveTo(0, 17, -18, 0); g.moveTo(6, 0); g.arc(0, 0, 6, 0, TAU); line(g, -13, -13, -17, -18); line(g, 0, -15, 0, -21); line(g, 13, -13, 17, -18); },
+  // a question mark
+  what(g) { g.moveTo(-9, -9); g.bezierCurveTo(-9, -24, 11, -24, 11, -9); g.bezierCurveTo(11, 0, 0, 0, 0, 10); g.moveTo(1.6, 18); g.arc(0, 18, 1.6, 0, TAU); },
   back(g) { line(g, 10, 0, -10, 0); line(g, -3, -7, -10, 0, -3, 7); },
 };
 // (way B, ?ask=B, for him to compare: a row along the bottom, over what you carry)
@@ -34,8 +36,8 @@ export function makeSheet({ camera, name, way = 'A' }) {
   const P = new Panel({ w: 480, h: 130, order: 74, depth: false, draw(g, P) {
     const L = cells || was || []; drawFrame(g, 0, 0, P.w, P.h, { cut: [16, 6, 16, 6], steps: { top: [[P.w * 0.36, P.w * 0.64, 6]], bottom: [[24, 84, -5]] }, lit: ['top0'], film: 0.6, inner: 0, grid: 0 }); write(g, title, SIDE + 2, 21, 13, { colour: '#ffffff', weight: 1.1 }); const items = [];
     L.forEach((c, i) => {
-      const [x, y] = place(i), hot = P.hit(c.id, x, y, C(), HIGH) && !c.dull; drawButton(g, x, y, C(), HIGH, c.dull ? 'off' : hot ? 'hot' : ''); const cx = x + C() / 2, why = short && c.dull && widthOf(c.dull, 9.2) > C() - 10 ? wrap(c.dull, 9.5, C() - 10).slice(0, 2) : null; if (c.item) items.push({ key: c.id, id: c.item, x: cx, y: y + (why ? 27 : 34), size: why ? 38 : 44, hot, dim: !!c.dull }); else if (FIGURES[c.draws]) { g.save(); g.translate(cx, y + (why ? 25 : 32)); if (why) g.scale(0.82, 0.82); if (c.dull) g.globalAlpha *= 0.4; g.beginPath(); FIGURES[c.draws](g); glow(g, hot ? 2 : 1.5, hot ? '#ffffff' : '#a9dcff', hot ? 1 : 0.7); g.restore(); }
-      const s = Math.min(11, 11 * (C() - (short ? 10 : 16)) / Math.max(1, widthOf(c.word, 11))); write(g, c.word, cx, y + HIGH - (why ? 34 : c.dull ? 23 : 12), s, { align: 'center', colour: c.dull ? INK.soft : '#ffffff', weight: 1.05 }); if (why) why.forEach((t, j) => write(g, t, cx, y + HIGH - 21 + j * 13, 9.5, { align: 'center', colour: INK.soft })); else if (c.dull) { const most = short ? 9.5 : 8.5, q = Math.min(most, most * (C() - (short ? 10 : 14)) / Math.max(1, widthOf(c.dull, most))); write(g, c.dull, cx, y + HIGH - 9, q, { align: 'center', colour: INK.soft }); }
+      const [x, y] = place(i), hot = P.hit(c.id, x, y, C(), HIGH) && !c.dull; drawButton(g, x, y, C(), HIGH, c.dull ? 'off' : hot ? 'hot' : ''); const cx = x + C() / 2, why = short && c.dull && widthOf(c.dull, 9.2) > C() - 10 ? wrap(c.dull, 9.5, C() - 10).slice(0, 2) : null; if (c.item) items.push({ key: c.id, id: c.item, x: cx, y: y + (why ? 27 : 34), size: why ? 38 : 44, hot, dim: !!c.dull }); else if (FIGURES[c.draws]) { g.save(); g.translate(cx, y + (why ? 25 : c.draws === 'what' ? 29 : 32)); if (why) g.scale(0.82, 0.82); if (c.dull) g.globalAlpha *= 0.4; g.beginPath(); FIGURES[c.draws](g); glow(g, hot ? 2 : 1.5, hot ? '#ffffff' : '#a9dcff', hot ? 1 : 0.7); g.restore(); }
+      const two = !c.dull && widthOf(c.word, 11) > (C() - 10) * 1.3 ? wrap(c.word, 11, C() - 10).slice(0, 2) : null, s = Math.min(11, 11 * (C() - (short ? 10 : 16)) / Math.max(1, widthOf(c.word, 11))); if (two) two.forEach((t, j) => write(g, t, cx, y + HIGH - 22 + j * 14, 11, { align: 'center', colour: '#ffffff', weight: 1.05 })); else write(g, c.word, cx, y + HIGH - (why ? 34 : c.dull ? 23 : 12), s, { align: 'center', colour: c.dull ? INK.soft : '#ffffff', weight: 1.05 }); if (why) why.forEach((t, j) => write(g, t, cx, y + HIGH - 21 + j * 13, 9.5, { align: 'center', colour: INK.soft })); else if (c.dull) { const most = short ? 9.5 : 8.5, q = Math.min(most, most * (C() - (short ? 10 : 14)) / Math.max(1, widthOf(c.dull, most))); write(g, c.dull, cx, y + HIGH - 9, q, { align: 'center', colour: INK.soft }); }
       // (the key for it stands over the button, never on it)
       if (keys && !c.dull) write(g, String(i + 1), cx, y - 3, 9.5, { align: 'center', colour: INK.soft });
     }); P.items(items);
