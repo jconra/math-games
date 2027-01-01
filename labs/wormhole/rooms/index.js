@@ -7,7 +7,7 @@ import * as pump from './pump.js?v=4';
 import * as fab from './fab.js?v=2';
 import * as cap from './cap.js?v=3';
 import * as conf from './conf.js?v=5';
-import * as lobby from './lobby.js?v=1';
+import * as lobby from './lobby.js?v=2';
 import * as hall from './hall.js?v=5';
 import { withLamps } from '../emergency.js?v=5';
 

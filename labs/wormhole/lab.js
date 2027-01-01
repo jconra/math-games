@@ -25,10 +25,10 @@ import { makeCutter, cutMaterial, calm, stampPieces, BALL, CAPPED } from './cut.
 import { DAY } from './daylight.js?v=2';
 import { LIGHT } from './emergency.js?v=5';
 import { seen, lightsOn, roomAt } from './see.js?v=4';
-import { makeWorld, SUN, YARD } from './world.js?v=15';
+import { makeWorld, SUN, YARD } from './world.js?v=16';
 import { makeLot } from './lot.js?v=1';
 import { STAND, STAND_GLSL, EXPOSURE, standAt, standUniforms, held } from './stand.js?v=1';
-import { makeFooting } from './footing.js?v=9';
+import { makeFooting } from './footing.js?v=10';
 import { walkShapes } from './walk.js?v=3';
 import { makeExperiment } from './experiment.js?v=1';
 import { makeProjector } from './projector.js?v=1';
