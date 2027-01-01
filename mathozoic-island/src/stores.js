@@ -30,6 +30,13 @@ export function makeStores({ yours, crates = () => [] }) {
   };
   return S;
 }
+// THE CRATES BESIDE WHAT IS MADE BY HAND (labs/holo-ui/recipes.js store.near). The game's maker: "when you make tools can it automatically access the resources in the nearby crates?"
+//   makeNear({ crates, at, changed, sent })      crates(at) as above, at(): where you are, changed(crate), sent(crate, id): one went over to your hands. The list is looked up again every LOOK ms
+const LOOK = 200;
+export function makeNear({ crates, at, changed = () => {}, sent = () => {}, now = () => performance.now() }) {
+  let L = [], t = -Infinity; const list = () => { if (now() - t > LOOK) { t = now(); L = crates(at()); } return L; };
+  return { have: (id) => list().reduce((s, c) => s + count(c.box, id), 0), take(id) { for (const c of list()) if (takeOut(c.box, id, 1)) { changed(c); sent(c, id); return () => { const k = add(c.box, id, 1); changed(c); return k > 0; }; } return null; } };
+}
 // what of a building's bill goes over in this load: { id: n } in the things themselves (big stones paid in small ones come as `rock`'s share of small ones), out of what is still wanted
 export function load(of, put, S, at) { const out = {}; for (const id of Object.keys(of).sort((a, b) => swaps(a).length - swaps(b).length)) { let n = of[id] - (put[id] || 0); while (n > 0 && !S.bill({ ...out, [id]: n }, at)) n--; if (n > 0) out[id] = n; } return out; }
 export const wants = (of, put = {}) => Object.fromEntries(Object.entries(of).map(([id, n]) => [id, n - (put[id] || 0)]).filter(([, n]) => n > 0));

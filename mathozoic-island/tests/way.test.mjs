@@ -1,7 +1,7 @@
 // The order of the way on the Build page, and what is bright there: plain sums (src/way.js): node --test mathozoic-island/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WAY, met, ready, waits, inOrder, whence } from '../src/way.js?v=5';
+import { WAY, met, ready, waits, inOrder, whence } from '../src/way.js?v=6';
 import { BUILDINGS, LAB } from '../src/rules_things.js?v=9';
 import { widthOf } from '../../labs/holo-ui/type.js?v=4';
 

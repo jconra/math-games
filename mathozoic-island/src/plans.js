@@ -98,6 +98,8 @@ export function makePlans({ fence, lab = null, near = () => [0, 0], saved = null
     if (same(A.p, P[P.length - 1], REACH.least) || P.length >= REACH.corners) return null; P.push(A.p); look(R); if (!A.wall && !A.joins) return 'post';
     const n = R.gates.length; if (!gates()) { P.pop(); look(R); return null; } now = null; fresh = R; return R.gates.length > n || runs.some((q) => q !== R && q.gates.length) ? 'ring' : 'end';
   }
+  // (the line ends at its last post, as by a click on that post, wherever the pointer is: the right button. One post alone is let go)
+  function end() { const R = now; if (!R) return null; cursor = ghost = null; said = ''; if (R.points.length < 2) { drop(R); return 'end'; } now = null; fresh = R; return 'end'; }
   // (what Clear took away comes back with Undo, till something else is done: one tap beside the gate's button wiped out 233 m that a player had drawn with seven)
   let wiped = null; const ends1 = (f) => (...a) => { const r = f(...a); if (r) wiped = null; return r; };
   function undo() {
@@ -194,7 +196,7 @@ export function makePlans({ fence, lab = null, near = () => [0, 0], saved = null
     for (const id of known) if (!taken.has(id)) { const b = fence.run(id), R = one(b.points.map((p) => [...p])); R.closed = b.closed; R.look = b.look; R.id = id; R.gates = b.pieces.filter((p) => p.gate).map((p) => [p.bay, p.bays]); if (b.pieces.some((p) => p.built)) runs.push(look(R)); else fence.forget(id); } gates(); said = '';
   }
   open(saved);
-  return { runs, get now() { return now; }, get made() { return made; }, get said() { return said; }, choose, better: ends1(better), gateAt, get cursor() { return cursor; }, get ghost() { return ghost; }, look() { for (const R of runs) look(R); }, point, click: ends1(click), undo, clear, at, gate: ends1(gate), side, down: ends1(down), next, halted, here, after, build: ends1(build), cost, owes, need: () => need(ghost && now ? { pieces: [...now.pieces, ...ghost.pieces] } : null), light, plain, all,
+  return { runs, get now() { return now; }, get made() { return made; }, get said() { return said; }, choose, better: ends1(better), gateAt, get cursor() { return cursor; }, get ghost() { return ghost; }, look() { for (const R of runs) look(R); }, point, click: ends1(click), end: ends1(end), undo, clear, at, gate: ends1(gate), side, down: ends1(down), next, halted, here, after, build: ends1(build), cost, owes, need: () => need(ghost && now ? { pieces: [...now.pieces, ...ghost.pieces] } : null), light, plain, all,
     // (leaving the view from above: a line of one post is nothing)
     // (planning is shut: the line being drawn ends where its last post is; a click on that post goes on from it)
     leave() { cursor = ghost = fresh = wiped = null; const R = now; if (!R) return; if (R.points.length < 2) { drop(R); return; } now = null; while (R.points.length > 1 && !gates()) { R.points.pop(); look(R); } }, get canUndo() { return !!wiped || !!now || runs.some((R) => !R.id); }, get canClear() { return canClear(); }, get any() { return runs.length > 0; } };

@@ -32,8 +32,8 @@ import { makeBeam, fitHud } from './beam.js?v=20';
 import { makeMarks } from './marks.js?v=22';
 import { makeMap } from './map.js?v=15';
 import { makePlan } from './plan.js?v=18';
-import { makeMaking } from './make.js?v=15';
-import { makeKitBoard } from './kitboard.js?v=13';
+import { makeMaking } from './make.js?v=16';
+import { makeKitBoard } from './kitboard.js?v=14';
 import { store, count, weight, hungerWord, thirstWord, bestTool, toolsIn } from './logic.js?v=9';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };

@@ -19,7 +19,7 @@ import { makeCrank } from './crank.js?v=12';
 import { makeWheels } from './wheels.js?v=12';
 import { makePanels } from './panels.js?v=11';
 import { makeSpill } from './spill.js?v=6';
-import { makeCable } from './cable.js?v=1';
+import { makeCable } from './cable.js?v=2';
 
 // (the lab's own that are on the board from the first: the rest come when somebody asks for them, or once the one before has been on)
 const FIRST = ['lamps', 'fabricator', 'message'], SETTLES = 2.5, PANEL = [1.9, 1.5, 7.6];          // SETTLES: seconds after it is opened in which nothing is seen or heard to change (a saved game finds itself); PANEL: the switch box on the control room's wall (plan)

@@ -2,13 +2,14 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { RULES } from '../src/rules.js?v=13';
-import { CHOSEN, LOOKS, LOOSE, next, wants, goesIn, back } from '../src/parts.js?v=10';
-import { SETS, units, takeOut, giveBack } from '../../labs/holo-ui/recipes.js?v=6';
+import { CHOSEN, LOOKS, LOOSE, next, wants, goesIn, back } from '../src/parts.js?v=11';
+import { SETS, units, takeOut, giveBack } from '../../labs/holo-ui/recipes.js?v=7';
 import { store, add, count, weight, bestTool, ITEMS, ORDER } from '../../labs/holo-ui/logic.js?v=9';
-import { tooThick } from '../src/reach.js?v=17';
-import { tidy } from '../src/save.js?v=14';
-import { makeSum, stepFor } from '../src/makesum.js?v=8';
-import { LADDER } from '../../labs/holo-ui/making.js?v=9';
+import { makeNear } from '../src/stores.js?v=9';
+import { tooThick } from '../src/reach.js?v=18';
+import { tidy } from '../src/save.js?v=15';
+import { makeSum, stepFor } from '../src/makesum.js?v=9';
+import { LADDER } from '../../labs/holo-ui/making.js?v=10';
 
 const pack = (list = []) => store(RULES.carry.pounds, RULES.carry.slots, list), here = { at: { x: 1, y: 2, z: 3 } };
 
@@ -52,4 +53,13 @@ test('the question when you make: about the very parts, at the step the child is
 });
 test('whatever E can be used on says whose it is: a gate and a planned fence are not taken for something that lies loose', () => {
   const src = new URL('../src/', import.meta.url); let n = 0; for (const f of readdirSync(src)) for (const m of readFileSync(new URL(f, src), 'utf8').matchAll(/use: true[^}]*\}/g)) { n++; assert.match(m[0], /\bby: \w/, f); } assert.ok(n >= 3);
+});
+
+test('what is made by hand counts the crates near you too, your own first; put away half made, each part goes back where it came from', () => {
+  const s = pack([['stone', 1], ['vine', 1]]), box = store(200, 8, [['stick', 3], ['vine', 2]]), crate = { box }, R = SETS[CHOSEN.set].of.axe; let close = true, t = 0, sent = [], told = 0;
+  assert.equal(next(s).make, null); Object.defineProperty(s, 'near', { value: makeNear({ crates: () => (close ? [crate] : []), at: () => [0, 0], changed: () => told++, sent: (c, id) => sent.push(id), now: () => (t += 1000) }) });
+  assert.equal(next(s).make, 'axe'); assert.ok(goesIn(s, 'axe')); assert.equal(count(box, 'stick'), 3, 'looking takes nothing');
+  const took = [], from = []; for (const id of units(R)) { const got = takeOut(s, id); assert.ok(got, id); took.push(id); from.push(got); } assert.deepEqual(sent, ['stick', 'vine']); assert.equal(weight(s), 0); assert.equal(count(box, 'stick'), 2); assert.equal(count(box, 'vine'), 1);
+  giveBack(s, took, from); assert.deepEqual([count(s, 'stone'), count(s, 'vine'), count(s, 'stick')], [1, 1, 0]); assert.deepEqual([count(box, 'stick'), count(box, 'vine')], [3, 2]); assert.equal(told, 4);
+  close = false; assert.equal(next(s).make, null, 'walked away from them'); assert.equal(wants(s), '1 stick, 1 more vine');
 });

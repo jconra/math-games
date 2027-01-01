@@ -10,8 +10,8 @@ import { write, widthOf, fitted } from '../../labs/holo-ui/type.js?v=4';
 import { drawStore } from '../../labs/holo-ui/inventory.js?v=19';
 import { ItemView } from '../../labs/holo-ui/items.js?v=6';
 import { move, weight } from '../../labs/holo-ui/logic.js?v=9';
-import { ITEMS } from './goods.js?v=9';
-import { crateOf, nameOn } from './spot.js?v=8';
+import { ITEMS } from './goods.js?v=10';
+import { crateOf, nameOn } from './spot.js?v=9';
 
 const D = 1.15, lbs = (v) => (Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1)), each = (lb) => (lb < 1 ? Math.round(1 / lb) + ' to a pound' : lbs(lb) + ' lb each');
 

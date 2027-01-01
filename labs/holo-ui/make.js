@@ -14,16 +14,16 @@
 //   K.on, K.way, K.set, K.step (the draft ladder's), K.loose (.show, .take)       K.switch(on)   K.begin(id) as if E had been pressed
 //   a way: { open(id), shut(), up, ready, secs, run(t, dt) -> [parts just in], finish(), spot (what the card hangs at), asking(on), panels, press, click, update }
 import * as THREE from 'three';
-import { SETS, lack, canMake, units, takeOut, giveBack, some, ONE } from './recipes.js?v=6';
+import { SETS, lack, canMake, units, takeOut, giveBack, some, ONE } from './recipes.js?v=7';
 import { add, count, bestTool, store } from './logic.js?v=9';
-import { matched } from './things.js?v=13';
-import './makepics.js?v=9';
-import { make, recipe as pair, STEPS, LADDER } from './making.js?v=9';
-import { makeHands } from './makehands.js?v=14';
+import { matched } from './things.js?v=14';
+import './makepics.js?v=10';
+import { make, recipe as pair, STEPS, LADDER } from './making.js?v=10';
+import { makeHands } from './makehands.js?v=15';
 import { makePrompt } from './prompt.js?v=11';
-import { makeScreen } from './makescreen.js?v=13';
+import { makeScreen } from './makescreen.js?v=14';
 import { makeGround } from './makeground.js?v=2';
-import { makeAir } from './makeair.js?v=13';
+import { makeAir } from './makeair.js?v=14';
 import { Panel, keepIn } from './holo.js?v=10';
 import { drawFrame, drawSlot, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=4';
@@ -72,9 +72,9 @@ export function makeMaking(A, page) {
     else if (A.math) { const [R, S] = pair(set, chosen), q = page.asks ? page.asks.q(set, chosen) : make(step, R, S, { last, first: !last || !last.startsWith(`make:${chosen}:`) }); last = q.key; asking = true; W.asking?.(true); A.ask.open({ ...(page.asks?.on || {}), at: W.spot, up: W.card.up, wide: W.card.wide, side: 1 /* (always to the right of the work: on the screen its left is the wire itself) */, q, done: () => { asking = false; page.asks?.done(chosen); go(true); }, left: () => { page.asks?.left(); if (!asking) return; asking = false; W.asking?.(false); } }); }
     else go(false); return true;
   }
-  function go(auto) { const W = ways[way]; job = { id: chosen, units: units(recipe().of), auto, t: 0, idle: 0, took: [], n: 0 }; W.begin?.(); if (!auto) { A.ask.count({ at: W.spot, wide: W.ring.wide, ringUp: W.ring.up }); ring(); } }
+  function go(auto) { const W = ways[way]; job = { id: chosen, units: units(recipe().of), auto, t: 0, idle: 0, took: [], from: [], n: 0 }; W.begin?.(); if (!auto) { A.ask.count({ at: W.spot, wide: W.ring.wide, ringUp: W.ring.up }); ring(); } }
   const ring = () => { if (job && !job.auto) A.ask.fill(Math.min(1, job.t / ways[way].secs), { ticks: Math.max(6, job.units.length * 3), number: null, word: '', key: 'E' }); };
-  function cancel() { if (asking) A.ask.shut(); if (!job) return; const j = job; job = null; A.ask.ringOff(); giveBack(A.inv, j.took); A.changed(); ways[way].undo?.(); }
+  function cancel() { if (asking) A.ask.shut(); if (!job) return; const j = job; job = null; A.ask.ringOff(); giveBack(A.inv, j.took, j.from); A.changed(); ways[way].undo?.(); }
   function finish() { const id = job.id, own = job; job = null; if (!own.auto) A.ask.ringOff(); add(A.inv, id, 1); page.asks?.made(id); ways[way].finish(id); if (way !== 'B') heard('made', ways[way].spot); A.changed(); }
   function close() { cancel(); ways[way].shut(); }
   function openIt(id = null) { if (!on || job || asking) return; const W = ways[way]; direct = false; if (W.up) { close(); return; } chosen = id || first(); choices.size(); W.open(); }
@@ -121,7 +121,7 @@ export function makeMaking(A, page) {
       // (asked for at the tree: what is to be made is said already, and it is not asked twice)
       if (direct && W.up && W.ready) { direct = false; if (A.math) start(); }
       if (!A.math && held && !job && !asking && W.up && W.ready && X.can() && !K.spent) start(); if (!held) K.spent = false;
-      if (job) { const g = job.auto || held; if (g) { job.t += dt; job.idle = 0; } else job.idle += dt; const now = W.run(Math.min(job.t, W.secs), g ? dt : 0); for (const i of now) { const id = job.units[i]; if (takeOut(A.inv, id)) job.took.push(id); } if (now.length) { A.changed(); if (way !== 'B') heard('part laid', W.spot); } ring(); if (job.t >= W.secs) { K.spent = true; finish(); } else if (!job.auto && job.idle > 0.9 && job.t < 0.5) cancel(); }
+      if (job) { const g = job.auto || held; if (g) { job.t += dt; job.idle = 0; } else job.idle += dt; const now = W.run(Math.min(job.t, W.secs), g ? dt : 0); for (const i of now) { const id = job.units[i]; const got = takeOut(A.inv, id); if (got) { job.took.push(id); job.from.push(got); } } if (now.length) { A.changed(); if (way !== 'B') heard('part laid', W.spot); } ring(); if (job.t >= W.secs) { K.spent = true; finish(); } else if (!job.auto && job.idle > 0.9 && job.t < 0.5) cancel(); }
       for (const k in ways) ways[k].update(dt, camera); const over = A.tall ? 0.45 : 0;      // (a tall screen has no room beside the wire: over it)
       // the sign: at the work, or at a tree there is no axe for
       const show = W.sign && W.up && W.ready && !job && !asking; if (page.sign) page.sign(show ? { at: W.spot, up: W.sign.up + over * 0.5 /* (under the row of things) */, aside: A.tall ? 0 : W.sign.aside, ok: X.can(), id: chosen, lack: X.lack() } : null); else { if (show) { const ok = X.can(); sign.set(A.touch ? 'Tap' : 'E', ok ? X.verb() : X.lack(), !ok); sign.hang(camera, W.spot, W.sign.up + over, A.H, A.tall ? 0 : W.sign.aside); } else if (near && !W.up && !job) { sign.set(A.touch ? 'Tap' : 'E', 'Make an axe', false); sign.hang(camera, near.at, near.up, A.H, 16); } sign.panel.show(show || (!!near && !W.up && !job)); sign.panel.update(dt); }

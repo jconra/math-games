@@ -10,10 +10,10 @@ import { write, widthOf, fitted } from '../../labs/holo-ui/type.js?v=4';
 import { BUILD } from '../../labs/holo-ui/items.js?v=6';
 import { apart, headingOf } from '../../labs/dino/footprint.js?v=2';
 import { BUILDINGS } from './rules_things.js?v=9';
-import { a as an, word } from './say.js?v=8';
-import { waits, inOrder } from './way.js?v=5';
+import { a as an, word } from './say.js?v=9';
+import { waits, inOrder } from './way.js?v=6';
 import { lightOf, footOn } from './glow.js?v=6';
-import { reason, snapped, nameOn, pageOf, TABS } from './spot.js?v=8';
+import { reason, snapped, nameOn, pageOf, TABS } from './spot.js?v=9';
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1), WIDE = 250, PARTS = [1.05, 0.9, 1.45, 0.9];          // (the four buttons in one row: each as wide as its word wants)
 

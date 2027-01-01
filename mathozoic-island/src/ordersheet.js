@@ -6,8 +6,8 @@ import * as THREE from 'three';
 import { Panel } from '../../labs/holo-ui/holo.js?v=10';
 import { drawFrame, drawButton, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, wrap } from '../../labs/holo-ui/type.js?v=4';
-import { sheetAt } from './jobrules.js?v=8';
-import './goodslook.js?v=14';
+import { sheetAt } from './jobrules.js?v=9';
+import './goodslook.js?v=15';
 
 const CELL = 92, HIGH = 90, GAP = 6, SIDE = 14, FOOT = 12, TAU = Math.PI * 2;
 // the figures, each in a square of 48 round its middle (0, 0), y down: strokes of light

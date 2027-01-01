@@ -19,11 +19,11 @@ import { pounds } from '../../labs/dino/feedsum.js?v=4';
 import { CAM } from '../../pi-nebula/src/chase.js';
 import { VIEW } from './view.js?v=7';
 import { ARROWS } from './quality.js?v=20';
-import { UNOFFERED } from './batch.js?v=9';
+import { UNOFFERED } from './batch.js?v=10';
 import { toolMesh } from '../../labs/holo-ui/figure.js?v=8';
 import { UNIT, spotOf, spotAt } from '../../labs/holo-ui/unit.js?v=1';
 import { hisTool, askHis } from '../../labs/holo-ui/histools.js?v=2';
-import { many, word } from './say.js?v=8';
+import { many, word } from './say.js?v=9';
 import { count, take, toolsIn } from '../../labs/holo-ui/logic.js?v=9';
 
 const DART_OF = RECIPES.find((q) => q.id === 'dart'), good = (id) => (id === 'shortdart' ? 'dart' : id) /* (what lies there -> what it is in the pack) */;

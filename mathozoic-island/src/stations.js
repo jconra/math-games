@@ -21,20 +21,20 @@ import { apart, toOwn, toWorld, headingOf } from '../../labs/dino/footprint.js?v
 import { inside } from '../../labs/dino/walk.js?v=6';
 import { BUILDINGS, LAB } from './rules_things.js?v=9';
 import { STATIONS as R } from './rules_stations.js?v=2';
-import { makeStores, load, wants } from './stores.js?v=8';
+import { makeStores, makeNear, load, wants } from './stores.js?v=9';
 import { pockets } from './pens.js?v=2';
-import { sideOf } from './reach.js?v=17';
-import { askBuild, holds, moved } from './stationsum.js?v=9';
-import { list as said, word, many } from './say.js?v=8';
-import { met } from './way.js?v=5';
+import { sideOf } from './reach.js?v=18';
+import { askBuild, holds, moved } from './stationsum.js?v=10';
+import { list as said, word, many } from './say.js?v=9';
+import { met } from './way.js?v=6';
 import { lightOf, rising, footOn } from './glow.js?v=6';
-import { makePlacing } from './placing.js?v=12';
-import { makeStation } from './station.js?v=15';
-import { joinWorks } from './works.js?v=17';
-import { joinCrates } from './crates.js?v=14';
+import { makePlacing } from './placing.js?v=13';
+import { makeStation } from './station.js?v=16';
+import { joinWorks } from './works.js?v=18';
+import { joinCrates } from './crates.js?v=15';
 import { KINDS } from './kinds.js?v=6';
-import { going, sleptOn } from './batch.js?v=9';
-import { joinTrough } from './trough.js?v=8';
+import { going, sleptOn } from './batch.js?v=10';
+import { joinTrough } from './trough.js?v=9';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), sum = (o) => Object.values(o).reduce((s, n) => s + n, 0), NONE = { x: 0, y: 0, mag: 0 }, CLEAR = 0.62, LANDS = { wood: 'log set', board: 'log set', stick: 'log set', stone: 'stone laid', rock: 'stone laid', rope: 'vine wound', vine: 'vine wound' };
 // WHAT ELSE STANDS THERE, for one that is to be placed: every station's own footprint, standing or still light (but `not`, the one being moved), and whatever solid is none of theirs: an old skeleton (oldbones.js)
@@ -193,5 +193,7 @@ export async function make(G) {
   if (G.had) { next = G.had.next || 1; for (const q of G.had.list || []) rec(q); } for (const q of isle.build.list()) { const b = recs.get(q.id); if (!b || !b.built) isle.build.take(q.id); }
   // (for trying: ?built=bench:4:21,crate:0:21:1 stands there from the start; right of the lab's middle, out from it toward the door's side, quarter turns; `bench*` only as light)
   tries = (only = null) => { for (const t of (G.address?.get('built') || '').split(',').filter(Boolean)) { const [k, r, f, q] = t.split(':'), id = k.replace('*', ''), K = kinds.get(id); if (!K || (only && id !== only)) continue; const x = lab.x + lab.out[0] * +f - lab.out[1] * +r, z = lab.z + lab.out[1] * +f + lab.out[0] * +r, w = can(id, x, z, +q || 0); if (!w.ok) console.warn(`?built: ${t} cannot stand there: ${w.why.map((v) => v.say || v)}`); rec({ id: 'b' + next++, kind: id, x, z, turn: +q || 0, built: !k.endsWith('*') }); } }; tries();
+  // (and what is made by hand, C, takes from the crates too, your own first)
+  Object.defineProperty(carry.inv, 'near', { configurable: true, value: makeNear({ crates, at: () => [me.pos.x, me.pos.z], changed: (c) => S.changed(c), sent: (c, id) => fly([{ id, n: 1, from: c }], () => new THREE.Vector3(me.pos.x, me.pos.y + 0.6, me.pos.z)) }) });
   G.base.hang?.(placing); G.base.stores = { ...stores, crates, changed: (c) => S.changed(c) }; gather.more.push(more); return S;
 }

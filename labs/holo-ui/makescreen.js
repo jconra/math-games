@@ -9,8 +9,8 @@ import { drawFrame, drawSlot, drawTab, outline, glow, INK } from './frame.js?v=1
 import { write, wrap, widthOf } from './type.js?v=4';
 import { ITEMS } from './logic.js?v=9';
 import { ItemView } from './items.js?v=6';
-import { Assembly } from './things.js?v=13';
-import { there, units } from './recipes.js?v=6';
+import { Assembly } from './things.js?v=14';
+import { there, units } from './recipes.js?v=7';
 import { lowTabs, lowButton, near, tabRow, overTab } from './low.js?v=5';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (k) => k * k * (3 - 2 * k), cap = (t) => t[0].toUpperCase() + t.slice(1);

@@ -9,7 +9,7 @@
 // R: a run of plans.js. Lengths are asked only where they are whole metres (as the blue grid makes them); a fence drawn by hand is counted in its pieces, from post to post.
 import { sides, long, postsAlong } from '../../labs/holo-ui/logic.js?v=9';
 import { workOf } from '../../mathwood-valley/src/math/longwork.js';
-import { eachOf } from './plans.js?v=9';
+import { eachOf } from './plans.js?v=10';
 import { RULES } from './rules.js?v=13';
 
 const range = (n) => Array.from({ length: n }, (_, i) => i), whole = (v) => Math.abs(v - Math.round(v)) < 0.011, even = (v) => whole(v) && Math.round(v) % 2 === 0, add = (L) => L.reduce((a, b) => a + b, 0), AGAIN = 'Add them again.';

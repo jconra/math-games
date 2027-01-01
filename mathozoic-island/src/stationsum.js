@@ -6,9 +6,9 @@
 //   kindFor(kinds, grade, turns, who, same)      the hardest that fits these numbers and is no harder than `grade` (the school guide's scale: 0 kindergarten, 10 first grade, 20 second ... 50 fifth); with `turns`
 //                              (turns.js, one for the whole game: G.turns) the kinds a little easier have their turn too, and a share of a number is not always the same share
 //                              Each table has something at 0 for ANY number: up to 20 are counted one by one, more lie in rows of ten and the rows are counted (tests: no building and no batch up to 99 goes over the child's step)
-import { ITEMS } from './goods.js?v=9';
+import { ITEMS } from './goods.js?v=10';
 import { workOf } from '../../mathwood-valley/src/math/longwork.js';
-import { many, word, much, a as an } from './say.js?v=8';
+import { many, word, much, a as an } from './say.js?v=9';
 
 const range = (n) => Array.from({ length: n }, (_, i) => i), whole = (v) => Number.isInteger(v), lb = (id) => ITEMS[id]?.lb ?? 0, sum = (L) => L.reduce((x, y) => x + y, 0), Cap = (s) => s[0].toUpperCase() + s.slice(1), AGAIN = 'Count them again.';
 // ---- the steps of Help ---- (small ones to count, bigger ones on Mathwood's worked board; the last never says the answer)

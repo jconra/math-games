@@ -1,6 +1,6 @@
 // The question at a berry bush is about that bush (src/berrysum.js): the sums come out, and what they come to is what goes into the pack, or a part of it, or bushes like it.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { askBush, branchesOf, KINDS_AT, DAY } from '../src/berrysum.js?v=6'; import { make, deal, answer, fix, PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2'; import { berriesOf } from '../src/reach.js?v=17'; import { FARM } from '../src/rules_farm.js?v=1';
+import { askBush, branchesOf, KINDS_AT, DAY } from '../src/berrysum.js?v=7'; import { make, deal, answer, fix, PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2'; import { berriesOf } from '../src/reach.js?v=18'; import { FARM } from '../src/rules_farm.js?v=1';
 const LEVELS = PLACE_OF.berries.levels, dice = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647), rand = dice(11), ALL = [...new Set([...Array.from({ length: 60 }, (_, i) => berriesOf(0.8 + i * 0.02)), FARM.gives.bush])], nums = (t) => (t.match(/\d+(?:\/\d+)?/g) || []);
 test('at every step, for every bush there is: four answers, one of them right, whole numbers, and a Help whose last sum is left open', () => {
   assert.ok(ALL.length > 6 && Math.min(...ALL) >= 8 && Math.max(...ALL) === 24, ALL.join()); for (const [i, L] of LEVELS.entries()) for (const n of ALL) for (let k = 0; k < 12; k++) { const d = make('berries', i + 1, { rand }); d.lv = L; const q = askBush(d, { n, rand }), at = `${L.id} ${n}: ${q.text} = ${q.right}`;

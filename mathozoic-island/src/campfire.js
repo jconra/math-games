@@ -7,7 +7,7 @@ import { ITEMS } from '../../labs/holo-ui/logic.js?v=9';
 import { makeFire } from '../../shared/fire/fire.js';
 import { real, worn } from './kinds.js?v=6';
 import { FIRES } from './quality.js?v=20';
-import { makeSmoke } from './works.js?v=17';
+import { makeSmoke } from './works.js?v=18';
 import { DEFENCE } from './rules_defence.js?v=4';
 import { BUILDINGS } from './rules_things.js?v=9';
 import { free } from './free.js?v=2';

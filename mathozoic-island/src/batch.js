@@ -4,9 +4,9 @@
 //   takes(r, n) -> { id: n }      most(r, stores, at, room)      works(data, dt, secs) -> [{ id, n }] done      coming(data), lying(data)      putAll(yours, box), takeFor(want, box, yours) -> { id: n } that went
 import { add, count, store, take as takeSlot } from '../../labs/holo-ui/logic.js?v=9';
 import { BUILDINGS, FROM, RECIPES } from './rules_things.js?v=9';
-import { takeOut } from './stores.js?v=8';
-import { ITEMS } from './goods.js?v=9';
-import { many, list as said } from './say.js?v=8';
+import { takeOut } from './stores.js?v=9';
+import { ITEMS } from './goods.js?v=10';
+import { many, list as said } from './say.js?v=9';
 import { widthOf } from '../../labs/holo-ui/type.js?v=4';
 
 // (the same thing may be made at two stations, a board at the bench and at the sawmill: `at` says whose)

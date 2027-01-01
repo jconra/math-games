@@ -8,11 +8,11 @@
 //   wants(inv, set, id)   what is still wanted for it, in few words: '1 stone, 1 stick, 2 vines'; '1 more vine' once you have one
 //   goesIn(inv, id)   is there room for the made thing once its parts are out of the pack
 //   back(pack, took)  a pack ([[id, n], ...]) with the parts put back that a making under way has taken out: what the save keeps, so that a page shut in the middle loses nothing
-import { SETS, canMake, some, takeOut } from '../../labs/holo-ui/recipes.js?v=6';
+import { SETS, canMake, counted, some, takeOut } from '../../labs/holo-ui/recipes.js?v=7';
 import { ITEMS, count, room, store } from '../../labs/holo-ui/logic.js?v=9';
 import { RULES } from './rules.js?v=13';
 import { RECIPES } from './rules_things.js?v=9';
-import './goods.js?v=9';
+import './goods.js?v=10';
 
 const M = RULES.make, Q = new URLSearchParams(globalThis.location?.search || ''), letter = (word, had, of = 'ABC') => { const v = (Q.get(word) || '').toUpperCase(); return v.length === 1 && of.includes(v) ? v : had; };
 export const CHOSEN = { lies: letter('lies', M.lies), pick: letter('pick', M.pick, 'AB'), set: letter('made', M.set), way: letter('make', M.way), tells: letter('tells', M.tells) };
@@ -28,11 +28,11 @@ for (const k in SETS) {
 if (M.sharp != null) { Object.assign(ITEMS.handaxe, { tool: 'axe', tier: 0 }); RULES.cuts.handaxe = M.sharp; }
 
 export function next(inv, set = CHOSEN.set, id = 'axe') {
-  const of = SETS[set].of, lack = []; let make = null; for (const [p, k] of of[id]) { const short = k - count(inv, p); if (short <= 0) continue; if (!of[p]) { lack.push([p, short]); continue; } const sub = next(inv, set, p); make ||= sub.make; lack.push(...sub.lack); }
+  const of = SETS[set].of, lack = []; let make = null; for (const [p, k] of of[id]) { const short = k - counted(inv, p); if (short <= 0) continue; if (!of[p]) { lack.push([p, short]); continue; } const sub = next(inv, set, p); make ||= sub.make; lack.push(...sub.lack); }
   return { make: make || (canMake(inv, of[id]) ? id : null), lack };
 }
 export function wants(inv, set = CHOSEN.set, id = 'axe') {
-  return next(inv, set, id).lack.map(([id, n]) => (count(inv, id) > 0 ? some(n, id).replace(' ', ' more ') : some(n, id))).join(', ');
+  return next(inv, set, id).lack.map(([id, n]) => (counted(inv, id) > 0 ? some(n, id).replace(' ', ' more ') : some(n, id))).join(', ');
 }
 export function goesIn(inv, id, set = CHOSEN.set) { const s = store(inv.limit, 0); s.slots = inv.slots.map((q) => q && { ...q }); for (const [p, n] of SETS[set].of[id]) for (let i = 0; i < n; i++) takeOut(s, p); return room(s, id) > 0; }
 export function back(pack, took) { const out = pack.map((q) => [...q]); for (const id of took) { const q = out.find((o) => o[0] === id); if (q) q[1]++; else out.push([id, 1]); } return out; }

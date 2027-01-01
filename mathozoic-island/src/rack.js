@@ -4,12 +4,12 @@
 // NOTHING IS LOST: what is hung up is written down on the very step it leaves the pack; what is taken down is off the rack before it flies. The numbers: rules_rack.js. How it looks: rackwork.js.
 //   G.of.rack.all() -> [{ id, x, z, strips }]        b.data.on: a place for each strip, null or [kind, hours it has hung]
 import * as THREE from 'three';
-import { sideOf } from './reach.js?v=17';
+import { sideOf } from './reach.js?v=18';
 import { headingOf } from '../../labs/dino/footprint.js?v=2';
 import { passed } from './rules_defence.js?v=4';
-import { many } from './say.js?v=8';
+import { many } from './say.js?v=9';
 import { RACK, HOLDS } from './rules_rack.js?v=1';
-import { KINDS, none, hung, dries, doing, hang, takeDry, back, askRack } from './racksum.js?v=1';
+import { KINDS, none, hung, dries, doing, hang, takeDry, back, askRack } from './racksum.js?v=2';
 import { rackModel, makeStrips, spot } from './rackwork.js?v=1';
 
 const NONE = { x: 0, y: 0, mag: 0 }, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, strips = (n) => `${n} ${n === 1 ? 'strip' : 'strips'}`;

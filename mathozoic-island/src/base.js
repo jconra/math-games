@@ -13,11 +13,11 @@ import { count, bestTool, long } from '../../labs/holo-ui/logic.js?v=9';
 import * as THREE from 'three';
 import { stepOf } from './step.js?v=3';
 import { RULES } from './rules.js?v=13';
-import { makePlans, TIERS, tierOf, eachOf, handy, rankOf, betterOf } from './plans.js?v=9';
+import { makePlans, TIERS, tierOf, eachOf, handy, rankOf, betterOf } from './plans.js?v=10';
 import { makeAbove } from './above.js?v=18';
-import { makeBuild } from './build.js?v=22';
-import { hides, nameOf } from './fencesum.js?v=16';
-import { tooThick } from './reach.js?v=17';
+import { makeBuild } from './build.js?v=23';
+import { hides, nameOf } from './fencesum.js?v=17';
+import { tooThick } from './reach.js?v=18';
 import { ghost } from './light.js?v=4';
 import { aside as beside, edgeOf } from './names.js?v=1';
 import { dark } from './powersum.js?v=6';
@@ -44,7 +44,7 @@ export async function makeBase(o) {
     if (plans.said === 'small') return 'Small gate: no big animals'; if (plans.said === 'none') return 'Make it bigger, for a gate';
     if (no.length) return no[0].kind === 'tree' ? (no[0].wood ? 'Too thick: move the post' : "Can't cut it: move the post") : 'Too big: move the post'; if (bad.length) return [trees && plural(trees, 'tree', 'trees'), stones && plural(stones, 'boulder', 'boulders')].filter(Boolean).join(', ') + ' in the way';
     if (need.barred.length) { const w = need.barred[0].why[0]; return w === 'water' ? 'Too deep for a post' : w === 'cliff' ? 'Too steep for a fence' : w === 'building' ? 'A building is in the way' : 'No fence can stand there'; }
-    if (!plans.any) return click + ' where a post goes'; if (plans.now) return plans.now.points.length < 2 ? 'Now the next post' : plans.now.points.length > 2 && plans.cursor?.first ? click + ' to close the ring' : 'Next post, or Done'; if (!need.left.pieces) return 'All of it is built'; const [m] = short(); return secret.has('logs') ? `Bring ${nameOf(Object.keys(need.left.of)[0])} to it to build` : m ? `${plural(m[1], 'more ' + nameOf(m[0], 1), 'more ' + nameOf(m[0]))} to gather` : 'You have all it takes';
+    if (!plans.any) return click + ' where a post goes'; if (plans.now) return plans.now.points.length < 2 ? 'Now the next post' : plans.now.points.length > 2 && plans.cursor?.first ? click + ' to close the ring' : input.touch ? 'Next post, or Done' : 'Next post. Right click ends it'; if (!need.left.pieces) return 'All of it is built'; const [m] = short(); return secret.has('logs') ? `Bring ${nameOf(Object.keys(need.left.of)[0])} to it to build` : m ? `${plural(m[1], 'more ' + nameOf(m[0], 1), 'more ' + nameOf(m[0]))} to gather` : 'You have all it takes';
   }
   // (another part of the game's own tool on what stands, wire.js: { id, word() its button or null, say(click), at(p) -> { run, ns } | null, click(p) -> true if it did something, rows() })
   const tools = [], mine = () => tools.find((q) => q.id === tool);
@@ -58,6 +58,7 @@ export async function makeBase(o) {
       if (tool === 'down') { const t = plans.at(p, (q) => q.built); if (t) takeDown(t); return; }
       const did = plans.click(p, { touch }); if (did === 'ring') heard('ring closes'); else if (did === 'post') heard('post marked'); if (did) saved();
     },
+    end() { if (!tool && plans.end()) { heard('post marked'); saved(); } },
     press(id) { if (id.startsWith('tier:')) { tool = hot = null; plans.choose(id.slice(5)); saved(); } else if (id === 'gate' || id === 'down' || id === 'better' || tools.some((q) => q.id === id)) { tool = tool === id ? null : id; hot = null; plans.point(null); } else { tool = hot = null; if (id === 'undo') plans.undo(); else if (id === 'clear') plans.clear(); saved(); } },
     light() { need = plans.need(); lieAt = -9; secret = gather.math ? hides(plans.runs, grade(), have('wood')) : new Set(); if (on) mark(); return plans.light(SHADE, hot); },
     // THE PANEL'S OWN LIST: rows of [name, need, have, short], buttons of [id, word, 'off' | 'on' | '']. What the fence is made of comes first; whoever adds something of their own puts it in here
@@ -116,7 +117,7 @@ export async function makeBase(o) {
   document.addEventListener('visibilitychange', () => { if (on || above.k > 0) isle.pause(true); });          // (the page's own listener, before this one, lets the island go on when you come back to it)
   let laid = ''; function fit(force = false) { if (!force && W === carry.A.W && H === carry.A.H && touched === input.touch) return; W = carry.A.W; H = carry.A.H; touched = input.touch; plan.layout(W, H, 0); { const P = plan.panel, k = W < 700 ? 1 : Math.min(1, (H - (hung ? 48 : 20)) / (P.h + 12)) /* (the tabs stand over it) */; P.group.scale.setScalar(k); if (k < 1 || (W >= 700 && H < 560)) P.group.position.set(W / 2 - (P.w / 2 + 14) * k - 8, 0, 0); } hung?.lay(W, H, plan); above.size(W, H, (second ? second.low : W < 700) ? ((second ? second.page.h + 28 : plan.panel.h) + 46) / 2 / H : 0); }
 
-  // ── the pointer ── a click puts a post, a drag moves the ground (so do WASD and the arrows, below), the wheel zooms, the right button turns; by touch a tap, one finger, two
+  // ── the pointer ── a click puts a post, a drag moves the ground (so do WASD and the arrows, below), the wheel zooms, the right button turns and, only clicked, ends the line that is being drawn; by touch a tap, one finger, two
   const ptr = new Map(); let pinch = null, spoiled = false, last = null; const spot = (e) => spotOf(e, canvas);
   const onPanel = (x, y, pad = 0) => { for (const P of pages()) { const g = P.group, k = g.scale.x, m = [(x - W / 2 - g.position.x) / k + P.w / 2, (y - H / 2 + g.position.y) / k + P.h / 2], r = P.at(m[0], m[1], pad); if (r || (m[0] > -6 && m[1] > -6 && m[0] < P.w + 6 && m[1] < P.h + 6)) return { r, P }; } return null; };
   canvas.addEventListener('pointerdown', (e) => {
@@ -131,6 +132,7 @@ export async function makeBase(o) {
   });
   for (const k of ['pointerup', 'pointercancel']) canvas.addEventListener(k, (e) => {
     const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId); if ([...ptr.values()].filter((q) => q.t).length < 2) pinch = null; if (!on || k === 'pointercancel') return; const [x, y] = spot(e); if (p.panel) { const m = onPanel(x, y, p.t ? 6 : 0); if (m && m.r && p.panel.r && m.r.id === p.panel.r.id) { plan.press(m.r.act); fit(true); } return; }
+    if (p.button === 2 && p.moved <= DRAG.mouse && !second) { book.end(); was = ''; fit(true); return; }
     if (p.moved > (p.t ? DRAG.touch : DRAG.mouse) || p.button || spoiled || (p.t && performance.now() - p.t0 > TAP)) return; const g = above.ground(x, y); if (!g) return; if (p.t) plan.point(g[0], g[1]); plan.click(g[0], g[1]); if (p.t) plan.point(null); fit(true);
   });
   canvas.addEventListener('pointerleave', () => { last = null; }); canvas.addEventListener('wheel', (e) => { if (!on) return; e.preventDefault(); above.zoom(clamp((e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY) / 100, -3, 3)); }, { passive: false });

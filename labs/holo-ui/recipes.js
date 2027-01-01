@@ -4,7 +4,9 @@
 //   SETS.C.of.vineaxe -> [['stone', 1], ['stick', 1], ['vine', 2]]        its parts, in the order they go in
 //   lack(store, recipe) -> [{ id, need, have, more }]                     canMake(store, recipe)
 //   units(recipe) -> ['stone', 'stick', 'vine', 'vine']                   one by one, as they are shown and flown
-//   takeOut(store, id) -> true if there was one, and one is gone          giveBack(store, list)
+//   takeOut(store, id) -> true if there was one, and one is gone          giveBack(store, list, from)
+// A STORE MAY HAVE MORE BESIDE IT, store.near (the game's crates: mathozoic-island/src/stores.js makeNear): { have(id), take(id) -> a function that puts it back there, or null }. What is made counts that too,
+// your own first: counted(store, id). takeOut then gives that function, and giveBack is handed what takeOut gave (from), part by part
 // The new things join the lab's own tables (logic.js ITEMS, ORDER, HANDY), so the slots, the bar and the beam know them.
 import { ITEMS, ORDER, HANDY, count, add, take } from './logic.js?v=9';
 
@@ -27,12 +29,13 @@ export const SETS = {
 };
 export const units = (R) => R.flatMap(([id, n]) => Array(n).fill(id));
 export const total = (R) => R.reduce((a, [, n]) => a + n, 0);
-export const lack = (s, R) => R.map(([id, need]) => { const have = Math.min(need, count(s, id)); return { id, need, have, more: need - have }; });
+export const counted = (s, id) => count(s, id) + (s.near?.have(id) || 0);
+export const lack = (s, R) => R.map(([id, need]) => { const have = Math.min(need, counted(s, id)); return { id, need, have, more: need - have }; });
 export const canMake = (s, R) => lack(s, R).every((q) => !q.more);
 // (which of its parts are there, one by one, in the order of units)
-export const there = (s, R) => R.flatMap(([id, n]) => { const have = count(s, id); return Array.from({ length: n }, (_, i) => i < have); });
-export function takeOut(s, id) { const i = s.slots.findIndex((q) => q && q.id === id); return i >= 0 && !!take(s, i, 1); }
-export const giveBack = (s, list) => { for (const id of list) add(s, id, 1); };
+export const there = (s, R) => R.flatMap(([id, n]) => { const have = counted(s, id); return Array.from({ length: n }, (_, i) => i < have); });
+export function takeOut(s, id) { const i = s.slots.findIndex((q) => q && q.id === id); return i >= 0 ? !!take(s, i, 1) : s.near?.take(id) || false; }
+export const giveBack = (s, list, from = []) => list.forEach((id, i) => { if (typeof from[i] !== 'function' || !from[i]()) add(s, id, 1); });
 // several of a thing in plain words
 export const MANY = { stone: 'stones', stick: 'sticks', vine: 'vines', handaxe: 'sharp stones', part: 'parts', axe: 'axes', spear: 'spears', pick: 'picks', rope: 'ropes', net: 'nets', torch: 'torches' };
 export const ONE = { handaxe: 'sharp stone', wedgeaxe: 'axe', vineaxe: 'axe', spear: 'spear' };

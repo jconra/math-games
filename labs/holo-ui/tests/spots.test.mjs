@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LOOSE, round } from '../spots.js?v=1';
-import { SETS } from '../recipes.js?v=6';
+import { SETS } from '../recipes.js?v=7';
 
 test('every recipe of every set can be found in the clearing, twice over for the first tool, in less than a minute', () => {
   for (const S of Object.values(SETS)) { const flat = (id, n = 1) => S.of[id].flatMap(([p, c]) => (S.of[p] ? flat(p, c * n) : [[p, c * n]])); for (const id in S.of) assert.ok(round(flat(id)), S.name + ': ' + id); const two = round(flat(S.first, 2)); assert.ok(two && two.secs < 60); }

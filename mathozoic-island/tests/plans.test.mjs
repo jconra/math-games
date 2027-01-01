@@ -109,6 +109,10 @@ test('planning shut with a line half drawn: it ends at its last post, one post a
   const P = plans(); draw(P, [[30, 30], [38, 30], [38, 38]]); P.point([44, 44]); P.leave(); assert.equal(P.now, null); assert.equal(P.runs.length, 1); assert.equal(P.runs[0].points.length, 3); assert.equal(P.click([38.2, 38.1]), 'post'); assert.equal(P.now, P.runs[0]); P.click([46, 38]); assert.equal(P.runs[0].points.length, 4);
   P.leave(); P.click([60, 60]); assert.equal(P.runs.length, 2); P.leave(); assert.equal(P.runs.length, 1); assert.ok(passes(P));
 });
+test('the right button ends the line at its last post wherever the pointer is, as a click on that post does; one post alone is let go; with nothing being drawn it does nothing', () => {
+  const P = plans(), Q = plans(), L = [[30, 30], [38, 30], [38, 38]]; assert.equal(P.end(), null); draw(P, L); draw(Q, L); P.point([44, 44]); assert.equal(P.end(), 'end'); assert.equal(Q.click(L[2]), 'end'); assert.equal(P.now, null); assert.deepEqual(P.plain(), Q.plain()); assert.equal(P.ghost, null); assert.equal(P.end(), null);
+  assert.equal(P.click([60, 60]), 'post'); assert.equal(P.runs.length, 2, 'the next click begins another'); P.end(); assert.equal(P.runs.length, 1); assert.equal(P.click([38.2, 38.1]), 'post'); assert.equal(P.now, P.runs[0], 'and it can be gone on with');
+});
 test('the first post clicked twice is one post, and still there', () => { const P = plans(); assert.equal(P.click([30, 30]), 'post'); assert.equal(P.click([30.1, 30.1]), null); assert.equal(P.runs.length, 1); assert.equal(P.click([36, 30]), 'post'); assert.equal(P.runs[0].points.length, 2); });
 
 test('an old save: a fence of rails with its gate one piece wide stands as it stood, goes on in rails, and a gate that had been moved is a gate of its own run', () => {
