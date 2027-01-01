@@ -2,7 +2,7 @@
 // is, how fast it runs and what it carries, its food, water and health as plain numbers, what it is doing, and what it can be told; the others are a tap away. A name is changed here, from ready ones or typed (the keyboard comes up
 // only when the box is tapped, as on the slides). What the animals do is tame.js's and the island's: this file only shows and asks.
 //   const P = makeAnimalsPage(G, { S, order, acts })    P.open  P.show(on)  P.busy  P.keys()  P.step(dt)  P.draw(renderer)    acts: [(id) => null or { text, act, dull }], more it can be told
-import { pounds } from '../../labs/dino/feedsum.js?v=5';
+import { pounds } from '../../labs/dino/feedsum.js?v=6';
 import * as THREE from 'three';
 import { Panel, PAGES, makeCone } from '../../labs/holo-ui/holo.js?v=10';
 import { spotOf } from '../../labs/holo-ui/unit.js?v=1';
@@ -13,7 +13,7 @@ import { hang, lowTabs, lowButton, SMALL, tabRow, overTab } from '../../labs/hol
 import { wireOf } from '../../labs/holo-ui/figure.js?v=8';
 import { Body } from '../../labs/dino/bodies.js?v=22';
 import { MOVE } from '../../pi-nebula/src/player.js';
-import { TAME, runsOf, holdsOf, milesAnHour } from './rules_tame.js?v=10';
+import { TAME, runsOf, holdsOf, milesAnHour } from './rules_tame.js?v=11';
 
 const TAB = ['tab:animals', 'Animals'], WIDE = [712, 432], TALL = [424, 640];
 // ITS OWN MODEL AS LINES: a body of the model stood in its resting clip, its skin worked out once, corners closer than a fortieth of its length drawn together so that the lines are few enough

@@ -6,14 +6,15 @@
 //   heard(player, at, right, { now, helped })    one question's first answer: at: its own point on the scale (counted.js mathOf). Right on one far under the step says nothing: it is known already.
 //                                    Right with Help open says "a little too hard" (the game's maker: "if people hit the help button does it automatically adjust the difficulty to lower it?"): while it
 //                                    still looks nothing moves the first time, and the second such at one step has found the child there; from then on it is four points down, as a miss
-//   bring(player, kind)              before a tree, a boulder, a bush or ore is asked about (each has a ladder of its own, gathering.js, harder after every fifth right answer there): one where nothing was missed yet, nor Help wanted,
+//   bring(player, kind, { big })      before a tree, a boulder, a bush or ore is asked about (each has a ladder of its own, gathering.js, harder after every fifth right answer there): one where nothing was missed yet, nor Help wanted,
+//                                    (collecting stays easy: one short step, no harder than EASY, but at a great tree, `big`. The game's maker, 2027-01-01: "It's not much fun collecting berries when I have to think about the question too long. For a more complex task like using the fabricator then I think it qualifies for a more complex question")
 //                                    is at least BEHIND under this step; by its own answers it comes up to it (AHEAD over it at the most), and none goes over TOP
 // No page (tests/step.test.mjs).
 import { addPlace, PLACE } from '../../mathwood-valley/src/levels/places.js';
 import { levelsOf, stateOf, isMet, isPlaced, levelHere, recordLevel, skipLevel, setLevelAt } from '../../mathwood-valley/src/levels/model.js';
 import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
 
-const ID = 'island', YEAR = 10, NEAR = 8, HELPED = 2, RIGHTS = [1, 3, 8, 12, 12], TOP = 49, BEHIND = 10, AHEAD = 3, NAMES = ['Kindergarten', 'First grade', 'Second grade', 'Third grade', 'Fourth grade'], OF = ['add', 'add', 'mul', 'mul', 'div'];
+const ID = 'island', YEAR = 10, NEAR = 8, HELPED = 2, RIGHTS = [1, 3, 8, 12, 12], TOP = 49, EASY = 30, BEHIND = 10, AHEAD = 3, NAMES = ['Kindergarten', 'First grade', 'Second grade', 'Third grade', 'Fourth grade'], OF = ['add', 'add', 'mul', 'mul', 'div'];
 addPlace({ id: ID, name: 'The island', short: 'Island', math: 'All of it', pic: 'tree', levels: NAMES.map((title, i) => ({ id: 'y' + i, title, line: 'Whatever is asked on the island.', grade: i * YEAR, strand: OF[i], count: YEAR, gen: {} })), example: () => null });
 const P = PLACE[ID], at = (id) => P.levels.findIndex((l) => l.id === id);
 // (an island of before there was one step: from its trees, which everything went by)
@@ -30,8 +31,8 @@ export function heard(player, point, right, { now = Date.now(), helped = false }
   if (!s.placed && right && from === i && s.base.phase === 'climb') { const B = s.base; B.rights = B.rightsAt === s.id ? B.rights + 1 : 1; B.rightsAt = s.id; if (B.rights < RIGHTS[i]) return; }
   recordLevel(player, ID, { right, level: P.levels[from].id, now });
 }
-export function bring(player, kind, now = Date.now()) {
+export function bring(player, kind, { big = false, now = Date.now() } = {}) {
   const Q = PLACE_OF[kind]; if (!Q) return; meet(player, now); const L = Q.levels, g = stepOf(player), met = isMet(player, Q.id), s = met && stateOf(player, Q.id); if (met && s.keep) return;
-  const i = L.findIndex((l) => l.id === levelHere(player, Q.id)), upTo = (v) => L.reduce((m, l, n) => (l.grade <= v + 0.05 ? n : m), 0), most = upTo(Math.min(TOP, g + AHEAD)), sure = !met || (s.h.every((h) => h[0]) && !s.k), k = Math.min(most, sure ? Math.max(met ? i : 0, upTo(g - BEHIND)) : i);
+  const i = L.findIndex((l) => l.id === levelHere(player, Q.id)), upTo = (v) => L.reduce((m, l, n) => (l.grade <= v + 0.05 ? n : m), 0), most = upTo(Math.min(big ? TOP : EASY, g + AHEAD)), sure = !met || (s.h.every((h) => h[0]) && !s.k), k = Math.min(most, sure ? Math.max(met ? i : 0, upTo(g - BEHIND)) : i);
   if (!met || !s.placed || k !== i) setLevelAt(player, Q.id, L[k].id, { placed: true, into: met && k === i ? s.into : met && k < i && s.paced ? L[k].count - 1 : 0, now }); stateOf(player, Q.id).paced = true;
 }

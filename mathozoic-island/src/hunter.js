@@ -8,12 +8,13 @@ import * as THREE from 'three';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=9';
 import { SHAPE, FILL } from '../../labs/holo-ui/askpics.js?v=6';
 import { modelOf } from '../../labs/holo-ui/items.js?v=6';
-import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=6';
+import { pickFeed } from './feedpick.js?v=1';
+import { meatFacts, askMeat, fitsMeat, MEATS } from '../../labs/dino/meatsum.js?v=7';
 import { MEAT } from '../../labs/ecosystem-rt/hunterrules.js?v=2';
 import { worn } from './kinds.js?v=6';
 import { makeLift } from './lift.js?v=2';
-import { sideOf } from './reach.js?v=20';
-import { HUNTER as R, moreMeals, handfulsLeft } from './rules_tame.js?v=10';
+import { sideOf } from './reach.js?v=21';
+import { HUNTER as R } from './rules_tame.js?v=11';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, k) => a + (b - a) * k, NONE = { x: 0, y: 0, mag: 0 };
 // to be counted on the card: a piece on its bone, a fish
@@ -42,7 +43,7 @@ export function makeHunter(G, S) {
   function sign(t, Q) {
     Q.at = t.body ? sideAt(t) : over(t.beast, t.kind === 'lay' ? 0.75 : 0.3) || V.set(t.x, floor(t.x, t.z) + 1, t.z).clone(); Q.aside = 30; const need = t.o.meal || 1, f = food(need);
     if (t.kind === 'lay') { if (!MEAT.wildWon) { Q.text = 'It is asleep'; Q.dull = true; } else if (!f) { Q.text = 'It is asleep\nIt needs meat or fish'; Q.dull = true; } else Q.text = 'Lay ' + nameFor(f.id) + ' by its nose'; return Q; }
-    Q.text = 'Offer ' + nameFor(f?.id) + (t.o.trust > 0 ? '\n' + moreMeals(handfulsLeft(t.o.trust, t.o.needs)) : ''); return Q;
+    Q.text = 'Offer ' + nameFor(f?.id) ; return Q;
   }
   // (at its body: over the part of it you stand before)
   const sideAt = (t) => { const [gap, ux, uz] = sideOf(t, me.pos.x, me.pos.z), x = me.pos.x + ux * (gap + 0.3), z = me.pos.z + uz * (gap + 0.3); return new THREE.Vector3(x, floor(x, z) + 1.3, z); };
@@ -71,11 +72,11 @@ export function makeHunter(G, S) {
   });
   function next() {
     if (!J) return; if (J.won) { J.state = 'meet'; J.t = 0; J.stuck = 0; return; }
-    if (J.asleep) { const n = handfulsLeft(S.trustOf(J.id), J.needs || 1); J.state = 'looks'; J.t = 0; J.n0 = n; return; }
+    if (J.asleep) { J.state = 'looks'; J.t = 0; return; }
     const o = T.offers(me.pos.x, me.pos.z, 30).find((q) => q.id === J.id), f = food(o?.meal || 1); if (!f) { letGo('No meat left'); return; } if (!o || o.wants < 1) { letGo('It is full'); return; } J.good = f.id; J.n = Math.min(o.meal || 1, f.n); J.state = 'come'; J.t = 0; J.stuck = 0; J.P = null; J.gap = null; J.away = false; J.laid = 0; J.asked = false; show();
   }
   function question() {
-    const o = T.offers(me.pos.x, me.pos.z, 40).find((q) => q.id === J.id), j = J; if (!o) { next(); return; } const F = meatFacts(o, T.of(J.id), { ate: J.ate, have: count(carry.inv, J.good), good: J.good }), q = askMeat(F, { grade: G.grade(), last }); j.asked = true; if (!q) { next(); return; } last = q.id; j.state = 'ask'; play('card opens'); const m = mouthOf(j.id) || [me.pos.x, 0, me.pos.z];
+    const o = T.offers(me.pos.x, me.pos.z, 40).find((q) => q.id === J.id), j = J; if (!o) { next(); return; } const F = meatFacts(o, T.of(J.id), { ate: J.ate, have: count(carry.inv, J.good), good: J.good }), q = pickFeed((k) => (fitsMeat[k](F) ? askMeat(F, { kind: k }) : null), MEATS.map((m) => m[1]), { grade: G.grade(), last }); j.asked = true; if (!q) { next(); return; } last = q.id; j.state = 'ask'; play('card opens'); const m = mouthOf(j.id) || [me.pos.x, 0, me.pos.z];
     ask.open({ at: new THREE.Vector3(m[0], floor(m[0], m[2]), m[2]), up: 1.35, wide: 0.8, who: () => (view.own ? null : me.pos), to: { x: me.pos.x, z: me.pos.z }, q, pick: (i, how) => play(how.right ? 'right' : 'wrong'), left: () => { play('card shuts'); if (J === j && j.state === 'ask') letGo(); }, done: () => { play('card shuts'); if (J !== j) return; j.state = 'watch'; j.soon = ['next', 0.3]; G.saved(); } });
   }
 
@@ -106,7 +107,7 @@ export function makeHunter(G, S) {
     // (it is yours: up to its head, and it puts its nose to your hand: tame.js has that moment)
     if (J.state === 'meet') { const d = Math.hypot(m[0] - me.pos.x, m[2] - me.pos.z); if (d < 1.5 || J.stuck > 0.8 || J.t > 8) { const id = J.id, tool = J.tool; J.tool = null; J.won = false; letGo(); S.trusts(id, tool); return S.before(0, o, false); } look(dt, m); return walk(m[0], m[2], 0.55); }
     // (it has eaten, and looks at you, and goes its way: told once what that means)
-    if (J.state === 'looks' && J.t > R.looks) { const n = J.n0; letGo(); if (!seen) { seen = true; carry.tell('It knows you now, and will not hunt you'); } else carry.word(moreMeals(n) + ' till it is yours'); return null; }
+    if (J.state === 'looks' && J.t > R.looks) { letGo(); if (!seen) { seen = true; carry.tell('It knows you now, and will not hunt you'); } return null; }
     if (J.state === 'watch' && !J.meals && !J.soon && J.t > R.waits) { letGo(J.asleep ? '' : 'It does not come'); return null; }
     look(dt, m); return still(to(m[0], m[2]));
   }

@@ -1,6 +1,6 @@
 // Meat tossed to a hunter that hatched with you (src/toss.js, babies.js, eggs.js, eggsum.js): it comes down beside the little one on open ground, eaten piece by piece; a hunter is hungry for meat and a plant eater for berries; the sums speak of pieces.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { TOSS, swing, landsAt, inAir, bites, spread } from '../src/toss.js?v=1'; import { askBaby } from '../src/eggsum.js?v=5'; import { EGGS, KINDS } from '../../labs/dino/eggkinds.js?v=2'; import { BABY } from '../src/rules_eggs.js?v=4'; import { SPECIES } from '../../labs/ecosystem-rt/species.js?v=39'; import { LED } from '../../labs/ecosystem-rt/eggs.js?v=10';
+import { TOSS, swing, landsAt, inAir, bites, spread } from '../src/toss.js?v=1'; import { askBaby } from '../src/eggsum.js?v=5'; import { EGGS, KINDS } from '../../labs/dino/eggkinds.js?v=2'; import { BABY } from '../src/rules_eggs.js?v=4'; import { SPECIES } from '../../labs/ecosystem-rt/species.js?v=39'; import { LED } from '../../labs/ecosystem-rt/eggs.js?v=11';
 const read = (n) => fs.readFileSync(new URL('../src/' + n, import.meta.url), 'utf8');
 test('it comes down beside the baby, not on it, and it has to run for it; never where there is no open ground', () => {
   for (const long of [0.3, 0.7, 2, 5]) for (const [x, z] of [[0.6, -0.4], [0, 1.5], [-1.4, 0.3], [0.01, 0]]) {

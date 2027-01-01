@@ -13,6 +13,7 @@ import { BUILDINGS } from './rules_things.js?v=11';
 import { free } from './free.js?v=2';
 import { UNIT } from '../../labs/holo-ui/unit.js?v=1';
 
+import { makeSeat } from './seat.js?v=1';
 const F = DEFENCE.fire, V = new THREE.Vector3(), TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // (the kinds' one material in another tone: a copy of it keeps the way it reads its picture)
 const tinted = (c) => { const w = worn('wood'), m = w.clone(); m.onBeforeCompile = w.onBeforeCompile; m.color.set(c); return m; }; let sooty = null;
@@ -81,8 +82,7 @@ export function makeCampfire(D) {
 
   // ── the evening ── your partner sits down at the fire while you are near it and nothing else is asked of them: on the side where they see you and the fire
   const evening = () => { const h = isle.sunHour ?? isle.hour ?? 12; /* (the light's: on Friendly it is day all night) */ return h > F.sits.from && h < F.sits.to; }, calm = () => !free(isle, isle.hunters?.(me.pos.x, me.pos.z, 45)).length;
-  const bed = { hips: new THREE.Vector3(), feet: [new THREE.Vector3(), new THREE.Vector3()], pole: new THREE.Vector3(), out: 0.3, ahead: new THREE.Vector3() }, hands = [new THREE.Vector3(), new THREE.Vector3()];
-  function up() { if (!sits) return; partner.moves.bed = null; partner.moves.hold = null; partner.low = 0; sits = null; }
+  function up() { if (!sits) return; seat.up(); sits = null; }
   let ask = 0; function mate(dt) {
     if (sits) sits.asked = true; else { if ((ask -= dt) > 0) return null; ask = 0.6; if (!evening() || me.speed > 0.6 || !calm()) return null; const b = all().find((q) => q.data.on && Math.hypot(q.x - me.pos.x, q.z - me.pos.z) < F.sits.near); if (!b) return null; const my = Math.atan2(me.pos.x - b.x, me.pos.z - b.z), r = F.sits.seat; let best = null, bd = 1e9; for (let i = 0; i < 12; i++) { const a = my + i / 12 * TAU, x = b.x + Math.sin(a) * r, z = b.z + Math.cos(a) * r, off = Math.abs(wrap(a - my)); if (off < 0.7 || G.ways.near(x, z).some((s) => Math.hypot(s.x - x, s.z - z) < (s.r || 0) + (s.half || 0) + 0.3 && Math.hypot(s.x - b.x, s.z - b.z) > 0.1)) continue; const d = Math.hypot(x - partner.pos.x, z - partner.pos.z) + Math.abs(off - 1.5) * 0.8; if (d < bd) { bd = d; best = [x, z]; } } if (!best) return null; sits = { b, at: best, k: 0, t: 0 }; }
     sits.asked = true; const { b, at } = sits, far = Math.hypot(b.x - me.pos.x, b.z - me.pos.z) > F.sits.near + 3; sits.t += dt; if (!b.data.on || far || !evening() || !calm() || !S.recs.has(b.id)) sits.leave = true;
@@ -90,13 +90,7 @@ export function makeCampfire(D) {
     sits.k = clamp(sits.k + (sits.leave ? -dt / 1.1 : Math.abs(wrap(face - partner.heading)) < 0.25 ? dt / 1.6 : 0)); pose(face, ss(sits.k)); if (!sits.said && sits.k >= 1) { sits.said = true; sounds.say?.('sigh', { at: G.people.headOf(partner, new THREE.Vector3()) }); }
     return { to: null, v: 0, face, look: sits.t % 14 < 5 ? me.pos.clone().setY(me.pos.y + 1.4) : b.to(0, 0.3, 0) };
   }
-  // (on the ground, knees up, hands round them)
-  function pose(h, k) {
-    const M = partner.moves; if (k <= 0) { M.bed = null; M.hold = null; partner.low = 0; return; } const s = Math.sin(h), c = Math.cos(h), g = partner.pos.y, put = (v, side, on, y) => v.set(partner.pos.x + s * on + c * side, g + y, partner.pos.z + c * on - s * side), breath = 0.006 * Math.sin(sits.t * 1.3);
-    put(bed.hips, 0, -0.16 * k, 0.9 + (0.15 - 0.9) * k + breath); put(bed.feet[0], 0.13, 0.42 * k, 0.085); put(bed.feet[1], -0.12, 0.36 * k, 0.085); bed.pole.set(s, 0.35, c); bed.ahead.set(s, 0, c); put(hands[0], 0.09, 0.3, 0.42); put(hands[1], -0.09, 0.27, 0.4);
-    M.bed = { crouch: true, k: ss(k * 1.4), footK: 1, lean: 0.12 * k, roll: 0, hips: bed.hips, feet: bed.feet, pole: bed.pole, out: 0.1, ahead: bed.ahead, legs: ss(k * 1.4), hands: [null, null], arms: 0 }; partner.low = k; HOLD.share[0] = HOLD.share[1] = ss((k - 0.6) / 0.4); for (const i of [0, 1]) { HOLD.hands[i].copy(hands[i]); HOLD.palms[i].set(i ? 0.6 * c : -0.6 * c, -0.5, i ? -0.6 * s : 0.6 * s).normalize(); HOLD.fingers[i].set(i ? 1 * c + s * 0.4 : -1 * c + s * 0.4, -0.1, i ? -s + c * 0.4 : s + c * 0.4).normalize(); } M.hold = HOLD.share[0] > 0 ? HOLD : null;
-  }
-  const HOLD = { hands: [new THREE.Vector3(), new THREE.Vector3()], palms: [new THREE.Vector3(), new THREE.Vector3()], fingers: [new THREE.Vector3(), new THREE.Vector3()], share: [0, 0] };
+  const seat = makeSeat(partner), pose = (h, k) => seat.pose(h, k, sits.t);
   // (called away in the middle of it by something else: on their feet)
   // (dusk, and no fire burns: your partner says so, once an evening, if there is one laid here or the wood for one is to hand)
   let hint = 2, saidOn = null; const dusk = () => { const h = isle.hour ?? 12, day = G.carry.needs?.day ?? 0; if (h < 18.3 || h > 21.5 || saidOn === day || G.scare?.() === 'friendly' || Math.hypot(me.pos.x - G.lab.x, me.pos.z - G.lab.z) > 45 || carry.open || all().some((b) => b.data.on)) return; if (!all().length && S.stores.have('wood', [me.pos.x, me.pos.z]) < BUILDINGS.fire.of.wood) return; if (sounds.say?.('lets light a fire', { at: () => G.people.headOf(partner, new THREE.Vector3()) })) saidOn = day; };

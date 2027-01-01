@@ -27,7 +27,9 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), share = (v, [a],
 export const woodOf = (r, R = RULES.wood) => between(r, R.thin, R.thick);
 export const stonesOf = (pieces, R = RULES.stone) => Math.max(1, Math.round(pieces * R.each));
 export const rocksOf = (size, R = RULES.stone.rocks) => between(size, R.small, R.big);
-export const berriesOf = (height, R = RULES.berries) => between(height, R.small, R.big);
+// (a number that hangs in branches all alike, so that its question is one short sum: berrysum.js)
+const EVEN = [8, 9, 10, 12, 14, 15, 16, 18, 20, 21, 24];
+export const berriesOf = (height, R = RULES.berries) => { const n = between(height, R.small, R.big); return EVEN.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a)); };
 export const rocky = (t) => t.kind === 'stone' || t.kind === 'site', toolFor = (t) => (t.tool ? t.tool : t.kind === 'tree' ? 'axe' : rocky(t) ? RULES.splits : null);
 // a tree too thick for the best axe you carry (rules.js cuts); with no axe at all that is what stands in the way, not the tree
 export const tooThick = (t, axe) => t.kind === 'tree' && !!axe && t.r > (RULES.cuts[axe] ?? Infinity);

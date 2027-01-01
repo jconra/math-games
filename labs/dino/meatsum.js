@@ -3,12 +3,12 @@
 //   meatFacts(offer, card, { ate, have, good })   offer: a row of isle.tame.offers(); card: isle.tame.of(id); ate: pieces just now; have: pieces on you; good: 'meat' or 'fish'
 //   askMeat(F, { grade, rand, kind, last }) -> Q  as feedsum.js ask;     MEATS: from which grade each kind is asked;     fitsMeat[kind](F)
 import { workOf } from '../../mathwood-valley/src/math/longwork.js';
-import { pounds } from './feedsum.js?v=5';
+import { pounds } from './feedsum.js?v=6';
 import { MEAT, piecesOf } from '../ecosystem-rt/hunterrules.js?v=2';
 
 export const MEATS = [[0, 'meals'], [0, 'ate'], [8, 'left'], [15, 'lbs'], [22, 'all'], [30, 'share'], [45, 'still']];
 const LB = 2, S = (v) => v.toLocaleString('en-US'), M = '−', COUNT = 'Count them again.', whole = (v) => Number.isInteger(v) && v > 0;
-export function meatFacts(o, card = null, { ate = 0, have = 0, good = 'meat' } = {}) { return { name: o.name, lb: pounds(o.kg), n: ate || o.meal || piecesOf(o.kg), meal: o.meal || piecesOf(o.kg), needs: o.needs, had: Math.max(0, o.needs - Math.max(1, Math.ceil((1 - (o.trust || 0)) * o.needs - 0.02))) /* (part of a meal is not one yet: as many to go as the sign over it says) */, fed: card ? card.fed : ate, have, good, tame: !!o.tame }; }
+export function meatFacts(o, card = null, { ate = 0, have = 0, good = 'meat' } = {}) { return { name: o.name, lb: pounds(o.kg), n: ate || o.meal || piecesOf(o.kg), meal: o.meal || piecesOf(o.kg), needs: o.needs, had: Math.max(0, o.needs - Math.max(1, Math.ceil((1 - (o.trust || 0)) * o.needs - 0.02))) /* (part of a meal is not one yet: each to go is a whole one) */, fed: card ? card.fed : ate, have, good, tame: !!o.tame }; }
 export const fitsMeat = {
   meals: (F) => !F.tame && F.needs > 2 && F.had >= 1 && F.needs - F.had >= 1, ate: (F) => F.n >= 2, left: (F) => F.have > 0 && F.n > 0 && F.have + F.n <= 99, lbs: (F) => F.good === 'meat' && F.fed >= 2 && F.fed <= 12, all: (F) => !F.tame && F.meal >= 2 && F.needs >= 3,
   share: (F) => F.lb % MEAT.share === 0 && F.lb / MEAT.share >= 2, still: (F) => F.good === 'meat' && !F.tame && F.needs - F.had >= 2 && F.meal * (F.needs - F.had) >= 4,

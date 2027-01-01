@@ -23,11 +23,11 @@ const SEEN = 160;
 import { SPECIES } from './species.js?v=39';
 import { TICK, TPD, secs } from './world.js?v=38';
 import { makeAnimal, fitGenes, fitMass, IDLE, WANDER, REST, FOLLOW, SHOW } from './animals.js?v=41';
-import { goTo, stop, wake, makeCall, WHY_STAYS } from './behaviour.js?v=45';
+import { goTo, stop, wake, makeCall, WHY_STAYS } from './behaviour.js?v=46';
 import { CALL_WARNING } from './runlog.js?v=39';
 import { eatsPlants } from './firstherd.js?v=9';
-import { tellGuard, stepGuard, mindParent, actParent, guardNow, meatMum } from './parents.js?v=2';
-import { folkOf, pressed, berryFood, hookEggs, phase, end, nearest, round, put, say } from './tame.js?v=10';
+import { tellGuard, stepGuard, mindParent, actParent, guardNow, meatMum } from './parents.js?v=3';
+import { folkOf, pressed, berryFood, hookEggs, phase, end, nearest, round, put, say } from './tame.js?v=11';
 
 const dice = (n, salt) => { const s = Math.sin(n * 12.9898 + salt * 78.233) * 43758.5453; return s - Math.floor(s); }, among = ([p, q], a, salt) => p + (q - p) * dice(a.id + a.tm.k++, salt);
 const kindOf = (id) => SPECIES.findIndex((s) => s.id === id);

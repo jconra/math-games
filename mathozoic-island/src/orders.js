@@ -15,15 +15,15 @@ import { RULES } from './rules.js?v=13';
 import { ORDERS as R, rankOf, isDark } from './rules_orders.js?v=7';
 import { DANGER } from './rules_danger.js?v=9';
 import { lentOut, inTheWayOf, huntersAt, led, pour, hurtOf, onBody } from './jobrules.js?v=11';
-import { makeMateWork } from './matework.js?v=18';
-import { makeJobs } from './jobs.js?v=16';
+import { makeMateWork } from './matework.js?v=19';
+import { makeJobs } from './jobs.js?v=17';
 import { makeSheet } from './ordersheet.js?v=16';
 import { askTrips, wanted } from './ordersum.js?v=11';
 import { next, makeHints, BUILDS } from './next.js?v=8';
 import { handy } from './plans.js?v=12';
 import { inIt } from './batch.js?v=12';
 import { takeOut, wants, meantFor, makeOut } from './stores.js?v=11';
-import { wrap, tooThick } from './reach.js?v=20';
+import { wrap, tooThick } from './reach.js?v=21';
 
 const NONE = { x: 0, y: 0, mag: 0 }, DIGITS = [1, 2, 3, 4, 5, 6], len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const RISES = (DANGER.mate.kneels.up || 0.8) + 0.1;

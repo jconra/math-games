@@ -10,7 +10,7 @@
 // one sum is its own kind, several of one kind are that kind at the hardest of them, and sums of two kinds, one after another, are a word problem with those kinds in it.
 import { record as recordSkill } from '../../mathwood-valley/src/math/skill.js';
 import { PLACE_OF } from '../../mathwood-valley/src/math/gathering.js?v=2';
-import { heard } from './step.js?v=3';
+import { heard } from './step.js?v=4';
 
 // what the sums alone do not say: a part of a whole, a decimal, a table read, counting by tens. By who asks, and the question's name. (each laid beside strands.js's own scales)
 export const OWN = { 'station:part': ['frac', 40, [['div', 25]]], 'power:part': ['frac', 44, [['div', 29]]], 'egg:tenth': ['frac', 30, [['div', 25]]], 'fish:feeds': ['number', 22], 'fish:reach': ['geo', 58, [['mul', 14]]], 'aim:part': ['dec', 45], 'aim:doseover': ['div', 45], 'aim:doseberries': ['dec', 45], 'aim:table': ['number', 14], 'aim:between': ['words', 40, [['add', 24]]], 'home:tens': ['number', 20], 'home:wheels': ['words', 40, [['sub', 19], ['div', 45]]], 'feed:share': ['ratio', 55, [['mul', 36]]], 'station:lasts': ['time', 48, [['div', 45]]], 'egg:hours': ['time', 48, [['long', 42]]] };

@@ -3382,10 +3382,19 @@ function fewDay(sim) {
 }
 // (how few its own are, for "Fewer means more eggs": its species' with "Help for the few counts each species", else its kind's)
 export const fewOf = (sim, a) => sim.fewSp ? sim.fewSp[fewIx(a)] : sim.few[a.k];
+// WHERE THE EGGS GO: on the island never in water nor at its edge (the game's maker, 2027-01-01, at a nest half in the river: "a poor choice for a nest location"): where she stands if it is dry for NEST_DRY metres
+// all round, else the nearest such place a few steps off; null: none near, and she waits
+const NEST_DRY = 5;
+export function nestPlace(w, a, free = () => true) {
+  const dry = (x, y) => { if (!w.canWalk(x, y, a) || !free(x, y) || w.depthAt(x, y) > 0) return false; for (let i = 0; i < 8; i++) for (const r of [NEST_DRY / 2, NEST_DRY]) if (w.depthAt(x + Math.cos(i * Math.PI / 4) * r, y + Math.sin(i * Math.PI / 4) * r) > 0) return false; return true; };
+  if (!w.island || dry(a.x, a.y)) return [a.x, a.y]; const own = w.stretchAt(a.x, a.y, a.m);
+  for (let r = 3; r <= 45; r += 3) { const n = Math.ceil(r * 1.5); for (let i = 0; i < n; i++) { const t = a.h + i / n * Math.PI * 2, x = a.x + Math.cos(t) * r, y = a.y + Math.sin(t) * r; if (dry(x, y) && w.stretchAt(x, y, a.m) === own) return [x, y]; } } return null;
+}
 function layNest(sim, a) {
   const T = sim.T, w = sim.world, t = w.type[a.cell];
   // (on the island the fine cells say where she can stand: a 20 m cell by a lake may count as water and still hold her spot)
   if ((!w.island && (t === DEEP || t === FORD || (t === POND && w.pondsFull))) || !w.canWalk(a.x, a.y, a)) { a.gravid = sim.tick + DS(6); return; }
+  const at = nestPlace(w, a, (x, y) => !(w.obstacles && T.trees > 0 && PH.inObstacle(w.obstacles, T, x, y, a.h, a.bodyS, a.bodyR, a.m))); if (at === null) { a.gravid = sim.tick + DS(6); return; }
   // (BREEDING GROUNDS: she lays at her kind's breeding ground, waiting up to four days past her time to get there)
   let atGround = false;
   if (T.breedGrounds > 0 && sim.breeding.length) { const bg = groundOf(sim, a); if (bg !== null) { atGround = Math.hypot(bg.x - a.x, bg.y - a.y) <= GROUND_R; if (!atGround && sim.tick - a.lastBred < (T.gravidYears + 0.2) * TPY && !(T.groundsWay > 0 && Math.hypot(bg.x - a.x, bg.y - a.y) > GROUND_R * 2)) { a.gravid = sim.tick + DS(6); return; } } }
@@ -3413,7 +3422,7 @@ function layNest(sim, a) {
   // (round three: each egg's sex chosen as it is laid, to the sex with the more room; a tie a coin toss)
   let sexes = null; if (T.crowdSex > 0 && T.handCrowd > 0 && sim.usualN) { sexes = []; for (let i = 0; i < n; i++) { const f = rF > rM || (rF === rM && sim.rng.next() < 0.5); sexes.push(f ? 1 : 0); if (f) rF--; else rM--; } }
   if (sim.roomNow) { const i = roomIx(sim, a); sim.roomNow[i] = Math.max(0, sim.roomNow[i] - n + 1); }   // (her place was kept for her from her mating: see mateWith)
-  const nest = { sexes, x: a.x, y: a.y, cell: a.cell, bank: a.bank, lin: a.lin, k: a.k, n, each: c.each, momG: a.g, dadG: a.mate ? a.mate.g : a.g, mom: a, mother: a, momId: a.id, dadId: a.mate ? a.mate.id : 0, form: a.form,
+  const nest = { sexes, x: at[0], y: at[1], cell: w.cellAt(at[0], at[1]), bank: a.bank, lin: a.lin, k: a.k, n, each: c.each, momG: a.g, dadG: a.mate ? a.mate.g : a.g, mom: a, mother: a, momId: a.id, dadId: a.mate ? a.mate.id : 0, form: a.form,
     laid: sim.tick, hatchAt: sim.tick + Math.round(T.incubateYears * TPY), lossAt: sim.tick + Math.round(TPY / 20), gen: a.gen + 1, alive: true, atGround };
   tell(sim, a, EV.LAID, n, atGround ? 1 : 0);
   a.mate = null; a.nest = nest; sim.nests.push(nest); sim.lines[a.lin].eggs += n; sim.tally[a.k].eggs += n; sim.tally[a.k].clutches++; if (atGround) sim.tally[a.k].nestsAtGround++;

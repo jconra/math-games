@@ -20,7 +20,8 @@ export const TAME = {
   // names ready to be tapped (the first one free is offered by itself), and the most letters in one
   names: ['Clover', 'Pebble', 'Juniper', 'Biscuit', 'Thunder', 'Fern', 'Acorn', 'Bramble', 'Maple', 'Boulder', 'Pickle', 'Tumble', 'Sunny', 'Moss', 'Nugget', 'Willow', 'Rocky', 'Hazel', 'Copper', 'Dusty'], longest: 12,
   // the marker over one of yours: from so far off its name goes and only the tick is left (over.js has that), and dim nearer than this
-  marker: { dim: 7, most: 6, together: [14, 0.16] },          // (together: farther off than this, and nearer to another's direction than this (radians): one marker for both)
+  marker: { dim: 7, most: 6, together: [14, 0.16] },
+  hearts: 20,          // metres: so close, the hearts over one that is not yours yet are seen          // (together: farther off than this, and nearer to another's direction than this (radians): one marker for both)
   // going with you: farther behind than this, and out of your sight for so many seconds, it has caught up when you look again (as your partner does); where: so far behind you
   behind: { far: 55, secs: 12, at: [16, 26] },
 };
@@ -90,6 +91,3 @@ export const LOAD = { looks: 'sides' /* or 'top': one big one across its back. ?
 // back from one asleep, from one awake; looks: it looks at you after its first meal; waits: how long you wait for it to come; look: how a piece lies in the world
 // (byHand: DECIDED 2026-12-28 ("with a meat eater it makes more sense to leave the food on the ground"): none from the hand, was 150)
 export const HUNTER = { goods: ['fish', 'meat'], byHand: 0, near: 14, lay: 5, beside: 1.8 /* or so near its body, wherever along it */, clear: 0.95 /* so far from its side you walk round it */, nose: 0.42, stand: [5, 3.2], arm: 0.62, back: [3.4, 1.6], ask: 0.9, next: 1.2, looks: 4.5, gains: [2.5, 1] /* (going after one awake: in so many seconds you must have come so much nearer) */, waits: 45, joins: 60 /* (it comes to you when it is yours, from so near) */, /* what is heard of a sleeper: from so many kilos up; its LieDown and Sleep clips at these seconds */ heavy: 300, lands: 1.4, breathes: [1.6, 3.6], look: { meat: { size: 0.36, lies: 0.26, colour: '#e08a78' }, fish: { size: 0.5, lies: 0.14, colour: '#c8d2d8' } } };
-export const moreMeals = (n) => (n === 1 ? '1 more meal' : n + ' more meals');
-// how many more handfuls, or meals, till it trusts you (its trust comes rounded to three places; the smallest part of a handful is a berry, a sixth)
-export const handfulsLeft = (trust, needs) => (trust >= 1 ? 0 : Math.max(1, Math.ceil((1 - trust) * needs - 0.02)));

@@ -28,20 +28,20 @@ import { shapes as stones } from '../../labs/dino/rock.js?v=4';
 import { inside, BODY } from '../../labs/dino/walk.js?v=6';
 import { TRUNK_SHARE } from '../../labs/dino/jungle.js?v=11';
 import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js?v=2';
-import { askBush } from './berrysum.js?v=9';
+import { askBush } from './berrysum.js?v=10';
 import { RULES } from './rules.js?v=13';
 import { GOES } from './carry.js?v=28';
 import { turnTo } from './people.js?v=18';
 import { heardTree, heardStone } from './sounds.js?v=20';
-import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, swingsWith, tooThick, axeAt, restOf, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=20';
+import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, swingsWith, tooThick, axeAt, restOf, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=21';
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=3';
 import { standAt, contact } from './stand.js?v=3';
 import { makeBend } from './bend.js?v=3';
 import { makeArms } from './arms.js?v=3';
 import { isSown } from '../../labs/dino/gather.js?v=6';          // (a bush you planted bears more than a wild one: rules_farm.js)
 import { FARM } from './rules_farm.js?v=1';
-import { counting } from './counted.js?v=3';
-import { bring } from './step.js?v=3';
+import { counting } from './counted.js?v=4';
+import { bring } from './step.js?v=4';
 import { makeHold } from './holdsign.js?v=1';
 
 // how high over the thing's foot the card hangs, metres; the heights over your feet the axe is swung at (grip.js: lower or higher than these the arms do not go)
@@ -136,7 +136,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     J = { t, state: 'come', auto: G.math, time: 0, done: 0, into: 0, wait: REST, seed: seed++ }; if (t.kind === 'berries') J.to = toBush(t); else { J.T = again(t) || standFor_(t); J.to = J.T.spot; }
     const p = paid.get(t.id), foot = at(t, 0); J.foot = foot;
     if (G.math && !p && !t.free) {
-      let q = dealt.get(t.id); if (!q) { bring(player, t.kind === 'site' ? 'ore' : t.kind); q = deal(player, t.kind === 'site' ? 'ore' : t.kind, { rand: Math.random }); if (t.asks) q = t.asks(q); if (t.kind === 'berries') q = askBush(q, { n: bushGives(t.id, t.height) }); } dealt.set(t.id, q); J.state = 'ask'; J.q = q; J.wide = t.r; still(true); play('card opens');
+      let q = dealt.get(t.id); if (!q) { bring(player, t.kind === 'site' ? 'ore' : t.kind, { big: t.kind === 'tree' && t.r > RULES.cuts.axe /* (one that only a better axe goes through) */ }); q = deal(player, t.kind === 'site' ? 'ore' : t.kind, { rand: Math.random }); if (t.asks) q = t.asks(q); if (t.kind === 'berries') q = askBush(q, { n: bushGives(t.id, t.height) }); } dealt.set(t.id, q); J.state = 'ask'; J.q = q; J.wide = t.r; still(true); play('card opens');
       ask.open({ at: foot, up: UP[t.kind], wide: J.wide, who: () => (view.own ? null : me.pos), to: { x: J.to[0], z: J.to[1] }, q, pick: (i, how) => { answer(player, q, i, { ms: how.ms, helped: how.helped, now: Date.now() }); saved(); play(how.right ? 'right' : 'wrong'); }, left: () => { still(false); play('card shuts'); if (J && J.q === q) J = null; },
         done: () => { still(false); play('card shuts'); if (!J || J.q !== q) return; dealt.delete(t.id); paid.set(t.id, { swings: q.chops ? swingsFor(q.chops) : null, chops: q.chops, done: 0 }); go(); } });
     } else go();

@@ -6,7 +6,7 @@
 //   const C = makeCable(G, P, S)      C.stands(kind, lead) for each kind that makes power      lead(b) -> { from: V3 on the thing itself, foot: [x, z] where it touches the ground }; left out: its own edge
 //   C.settle(): once, when what was saved stands      C.joined(b)    C.none(b): what it gives till then, and why (power.js)    C.away(b)    C.wired(spec): a kind's own spec with what comes back and goes with it      C.step(dt), C.above(dt), C.more, C.stop(), C.job
 import * as THREE from 'three';
-import { sideOf } from './reach.js?v=20';
+import { sideOf } from './reach.js?v=21';
 import { headingOf } from '../../labs/dino/footprint.js?v=2';
 import { POWER } from './rules_power.js?v=2';
 import { BUILDINGS } from './rules_things.js?v=11';

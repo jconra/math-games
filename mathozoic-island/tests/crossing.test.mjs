@@ -64,7 +64,7 @@ test('its walk by itself: it gets in line with the steps before it goes up them,
   const W = makeOver(S, { x: 0, z: -4, h: 0, half: 1.5 }); for (let i = 0; i < 600; i++) W.step(1 / 60, { go: false }); assert.ok(W.at.u < -STEPS && W.at.v === 0, 'it waits before the steps: ' + W.at.u);
 });
 test('the one you ride goes round a bridge, through the river, never over it nor through it', { skip }, async () => {
-  const { steps } = await import('../src/mount.js?v=17'), { inside } = await import('../../labs/dino/walk.js?v=6'), { W, r } = await hung([]), A = { walk: 1.6, run: 4.6, turn: 0.55, kg: 5500, half: 1.3, r: 1.0, long: 7.5, wades: 4.6 };
+  const { steps } = await import('../src/mount.js?v=18'), { inside } = await import('../../labs/dino/walk.js?v=6'), { W, r } = await hung([]), A = { walk: 1.6, run: 4.6, turn: 0.55, kg: 5500, half: 1.3, r: 1.0, long: 7.5, wades: 4.6 };
   assert.equal(W.b.solid(60, 0).length, 0); for (const z of [0, -0.4, 1.2]) for (const run of [false, true]) { const q = { x: -14, z, h: Math.PI / 2, v: 0 }; for (let i = 0; i < 60 * 40 && q.x < 12; i++) { const S = W.b.solid(q.x, q.z); steps(q, 1 / 60, { to: Math.PI / 2, push: 1, run }, A, { can: () => true, shapes: S }); for (const s of S) for (const k of [-1, 0, 1]) assert.ok(inside(s, q.x + Math.sin(q.h) * A.half * k, q.z + Math.cos(q.h) * A.half * k, A.r)[0] < 0.06, 'in the bridge at ' + q.x.toFixed(1)); } assert.ok(q.x >= 12, 'it did not get over: ' + q.x.toFixed(1)); }
 });
 test('whoever stands where it comes off is not walked through: one of yours steps aside, a wild one and you are waited for', { skip }, async () => {

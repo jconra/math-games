@@ -19,7 +19,7 @@ import { G } from './traits.js?v=34';
 import { SPECIES, WEAPONS } from './species.js?v=39';
 import { TPD, TPY, DPY, DAY_SECS } from './world.js?v=38';
 import { fitMass } from './animals.js?v=41';
-import { die, hookHealth, SICKNESS, INFECTED } from './behaviour.js?v=45';
+import { die, hookHealth, SICKNESS, INFECTED } from './behaviour.js?v=46';
 
 const CONTACT = 20, BUCKET = 64;
 

@@ -8,10 +8,10 @@ globalThis.Path2D ||= class { moveTo() {} lineTo() {} };
 const { drawPic, onCard, isWide, heightOf } = await import('../../labs/holo-ui/askpics.js?v=6'), { SETS } = await import('../../labs/holo-ui/recipes.js?v=7'); await import('../../labs/holo-ui/makepics.js?v=11'); await import('../src/aimpics.js?v=6'); await import('../src/fencepics.js?v=8'); await import('../src/eggpics.js?v=5'); await import('../src/powerpics.js?v=8');
 const Egg = await import('../src/eggsum.js?v=5'), Farm = await import('../src/farmsum.js?v=11'), Miner = await import('../src/minersum.js?v=11'), Station = await import('../src/stationsum.js?v=12'), Power = await import('../src/powersum.js?v=7'), Wire = await import('../src/wiresum.js?v=12'), Order = await import('../src/ordersum.js?v=11');
 const Bridge = await import('../src/bridgesum.js?v=4');
-const Fence = await import('../src/fencesum.js?v=19'), Aim = await import('../src/aimsum.js?v=13'), Home = await import('../src/homesum.js?v=14'), Feed = await import('../../labs/dino/feedsum.js?v=5'), Make = await import('../../labs/holo-ui/making.js?v=10'), Gather = await import('../../mathwood-valley/src/math/gathering.js?v=2'), Berry = await import('../src/berrysum.js?v=9');
+const Fence = await import('../src/fencesum.js?v=19'), Aim = await import('../src/aimsum.js?v=14'), Home = await import('../src/homesum.js?v=14'), Feed = await import('../../labs/dino/feedsum.js?v=6'), Make = await import('../../labs/holo-ui/making.js?v=10'), Gather = await import('../../mathwood-valley/src/math/gathering.js?v=2'), Berry = await import('../src/berrysum.js?v=10');
 const { EGGS, KINDS } = await import('../../labs/dino/eggkinds.js?v=2'), { DAMP } = await import('../src/rules_eggs.js?v=4'), { BUILDINGS, RECIPES, LAB } = await import('../src/rules_things.js?v=11'), { ORDERS } = await import('../src/rules_orders.js?v=7'), { MINER } = await import('../src/rules_miner.js?v=1'), { FARM } = await import('../src/rules_farm.js?v=1'), { makePlans } = await import('../src/plans.js?v=12'), { makeFencing } = await import('../../labs/dino/fencing.js?v=10');
 
-const { dartsFor } = await import('../../labs/dino/darts.js?v=5');
+const { dartsFor } = await import('../../labs/dino/darts.js?v=6');
 const GRADES = [0, 10, 20, 30, 40, 50], dice = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647), rand = dice(7), NAME = { horned: 'Triceratops' };
 // ── every question ── [where it is asked, the question]
 function* every() {

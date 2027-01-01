@@ -19,6 +19,8 @@ There is no build step and nothing is copied: the game is three labs in one scen
 | `labs/holo-ui/logic.js`, `inventory.js`, `figure.js`, `beam.js`, `hungry.js`, `grip.js` | things and weights, the inventory, you as lines, the storage bar and its beam, "Hungry", a tool in a closed hand |
 | `labs/holo-ui/ask.js`, `swing.js` | the question's card, the ring for math off, where an axe's blow goes |
 | `mathwood-valley/src/math/gathering.js` | the questions, at each player's own step, and what becomes of an answer |
+| `feedpick.js` | which question for a handful or a meal: those asked one after another are about as hard as each other, by the sum itself |
+| `sit.js`, `seat.js` | X: sit down where you stand, turned to a fire that is near; X or walking gets you up. `seat.js` is the sitting itself, your partner's by the campfire too |
 | `berrysum.js` | the question at a berry bush, about that very bush: its own number of berries, on a branch, branch by branch, picked, not ripe, shared out (the step is still `gathering.js`'s; `tests/berrysum.test.mjs`) |
 | `pi-nebula/src/pets/petpose.js` | the stoop: a hand to the water, a hand in a bush |
 | `shared/players.js` | the save |
@@ -285,7 +287,7 @@ A plant eater is fed from your hand till it trusts you; then it is yours for goo
 part is in `rules_tame.js`, most of them stand-ins. It is one of the systems (`systems.js`, `G.of.tame`); `S` below is `tame.js`'s own handle, given to the others.
 
 - `tame.js` feeding: the sign ("Offer berries", at any side of the animal), the walk round it to its head by yourself (`offer.js` `standAt`, `wayRound`: a step before its mouth, never through the animal), the hand, the word when it does not come (`rules_tame.js` `comes`: 4.5 seconds in which it gets no nearer, tried twice), the question for each handful (`labs/dino/feedsum.js`, by `gather.ask`; never the same kind twice
-  running), how many more handfuls, the moment it is yours, its name; "Come" and "Stay" at the one you stand by, with up to two more signs under it (keys F and G: `S.seconds`); the small sign over
+  running), five hearts that fill as it trusts you (`hearts.js`), the moment it is yours, its name; "Come" and "Stay" at the one you stand by, with up to two more signs under it (keys F and G: `S.seconds`); the small sign over
   each; one left far behind catches up while nobody sees (never into or out of a yard you are not in)
 - `tamepage.js` "Animals" in the pack's row of tabs: each as a wire figure of its own model, its numbers, what it is told (`S.acts`), a new name
 - `tread.js` when an animal's feet come down, from the clip it is drawn in, at any speed: the one you ride and a baby at your heels are heard by it. Plain sums with tests

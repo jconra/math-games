@@ -5,7 +5,7 @@
 //   What it shows, and what of it nobody has decided: rules.js map. What is marked, and the land as the map reads it: mapland.js. How finely: the 'relief' dial
 //   A = makeIslandMap({ ... })   A.open  the large one is up   A.show(on)   A.shown  there is something of it to draw   A.M  the lab's own handle
 //   WHERE YOU HAVE NOT BEEN IT IS DARK, both of it (mapland.js makeBeen: rules.js map.seen): it fills in as you walk, and what is known is in the save (plain). The lab, your fences, your
-//   partner and the animals you have tamed are always on it.
+//   partner and the animals you have tamed, or have begun to feed, are always on it.
 //   MARKS, for any part of the game that finds or makes a place worth going back to:
 //     A.mark(id, { x, z, kind, name, quiet })   there from now on, on both maps, wherever you are; again with the same id moves or renames it. kind: 'ore', 'crate', 'nest', 'pack' (where yours lies),
 //                              'tame', 'building', 'tower', or 'spot' for anything else; name: what it says when it is pointed at. A new one sounds, once; quiet: true, as a saved game is opened: it does not.
@@ -47,7 +47,7 @@ export function makeIslandMap({ carry, input, canvas, renderer, view, me, partne
   // ── what is always on it, and what other parts of the game have marked ──
   // (your fences, a dot a post: at the large one's size a small bright outline. A save from before the map was dark knows the land round them)
   function fenced(I) { posts.length = 0; const F = I.fence; if (!F) return; for (const id of F.runs()) for (const p of F.run(id).pieces) if (p.built) for (const [x, , z] of [p.a, p.b]) posts.push({ x, z, kind: 10, on: 1 }); if (C.adds) posts.push(...C.adds()); /* (what another part has that lies there as a line does: bridge.js) */ if (had === 'before' && been) { for (const p of posts) been.known(p.x, p.z, rules.seen.round); had = null; lit.needsUpdate = true; } }
-  function tamed(I) { const now = new Set(); for (const a of I.tame?.list?.() || []) if (a.tame) { now.add('tame ' + a.id); C.mark('tame ' + a.id, { x: a.x, z: a.z, kind: 'tame', name: a.name, quiet: true }); } for (const id of own.keys()) if (/^tame /.test(id) && own.get(id).mine && !now.has(id)) C.unmark(id); }
+  function tamed(I) { const now = new Set(); for (const a of I.tame?.list?.() || []) if (a.x != null && (a.tame || (a.trust > 0 && !a.egg))) { now.add('tame ' + a.id); C.mark('tame ' + a.id, { x: a.x, z: a.z, kind: 'tame', name: a.tame ? a.name : a.name + ' you are feeding', quiet: true }); } for (const id of own.keys()) if (/^tame /.test(id) && own.get(id).mine && !now.has(id)) C.unmark(id); }
   function pin(dt) { const k = 1 - Math.exp(-dt * 7); pins.length = 0; for (const p of posts) pins.push(p); for (const [id, q] of own) { q.x += (q.tx - q.x) * k; q.z += (q.tz - q.z) * k; q.on = Math.max(0, Math.min(1, q.on + (q.gone ? -dt : dt) / FADE)); if (q.gone && !q.on) own.delete(id); else pins.push(q); } for (const q of wild.list) pins.push(q); }
   // (the marks a press can choose: the lab, your partner, and those of `own`)
   const placeOf = (id) => (id === 'lab' ? { x: place.x, z: place.z, name: 'Lab', i: 2 } : id === 'partner' ? { get x() { return mate.x; }, get z() { return mate.z; }, name, i: 1 } : own.get(id) && !own.get(id).gone ? own.get(id) : null);

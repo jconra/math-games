@@ -6,7 +6,7 @@
 import { step } from './homesum.js?v=14';
 import { WEAPONS, BALLISTA, TABLE } from './rules_weapons.js?v=5';
 import { angleFor } from './flight.js?v=2';
-import { DART } from '../../labs/dino/darts.js?v=5';
+import { DART } from '../../labs/dino/darts.js?v=6';
 
 const AGAIN = 'Count them again.', plural = { bow: ['arrow', 'arrows'], rifle: ['cartridge', 'cartridges'], gauss: ['shot', 'shots'] }, falls = { bow: 'The arrow falls', spear: 'The spear falls', rifle: 'The bullet falls' }, whole = Number.isInteger, tidy = (v) => Math.round(v * 1000) / 1000;
 const to = (d, by) => Math.max(by, Math.round(d / by) * by), close = (a, b, k = 0.14) => Math.abs(a - b) <= Math.max(2, b * k);
