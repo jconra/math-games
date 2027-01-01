@@ -94,7 +94,7 @@ export async function makeOnFoot({ planet, scene, camera, lib, recipe, wreck = n
     light = lights.get(c2); light.set(k);
     if (planet.ground.sunAt) light.sunlit(planet.ground.sunAt(player.pos.x, player.pos.z), 1, planet.ground.sunAt.airless);
   }
-  const chase = makeChase(camera, walls);
+  const chase = makeChase(camera, walls, { eyes: true });
   const near0 = camera.near; camera.near = ONFOOT.nearPlane; camera.updateProjectionMatrix();
   stats.wallsMs = Math.round(performance.now() - t0);
 
@@ -114,7 +114,7 @@ export async function makeOnFoot({ planet, scene, camera, lib, recipe, wreck = n
     // (never under the ground: lifted over it, still looking at the head)
     // (nor under the water: she wades, the camera stays over its surface, PLANETS 3)
     const g = (land.surfaceAt ? land.surfaceAt(camera.position.x, camera.position.z) : ground(camera.position.x, camera.position.z)) + ONFOOT.cam;
-    if (camera.position.y < g) { camera.position.y = g; camera.lookAt(_head.set(player.pos.x, player.pos.y + chase.eye, player.pos.z)); }
+    if (!chase.own && camera.position.y < g) { camera.position.y = g; camera.lookAt(_head.set(player.pos.x, player.pos.y + chase.eye, player.pos.z)); }
     camera.updateMatrixWorld();
     // (closer than that, the camera would be inside the head)
     player.c.root.visible = chase.near > 0.4;

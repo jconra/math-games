@@ -199,7 +199,7 @@ async function boot() {
   // (with a mouse, everything that can be used: the hand over it while it is in reach, and a click does what its E key
   // does: src/usable.js; made before anything else takes the view's clicks, so it hears each click first)
   const usable = GAME.usable = makeUsable({ canvas, camera: W.camera, input });
-  const chase = makeChase(W.camera, walls);
+  const chase = makeChase(W.camera, walls, { eyes: true });
   let player = null, building = null, people = null, pets = null, shipPets = [], ownPet = null;
   // (FRIENDSHIP: everyone's meter, kept with the crew member's save, src/friends.js; a tap on a person, src/friendcard.js)
   const friends = GAME.friends = makeFriends({ crew: () => GAME.player, save: (p) => save.save(p) });
@@ -352,7 +352,7 @@ async function boot() {
       const aboardOthers = mission.others;
       P.update(dt, { move, run: ctl ? ctl.run : auto.way ? auto.run : input.run, yaw: ctl ? ctl.yaw : chase.yaw, others: ctl ? ctl.others : people ? (aboardOthers ? people.list.concat(aboardOthers) : people.list) : [], clip: ctl ? ctl.clip : driving ? cargo.clip : mission.clip, clipSpeed: ctl && ctl.clipSpeed, keepOff: offForklift });
       if (driving) cargo.seatBody(P);
-      chase.update(dt, { feet: P.pos, heading: P.heading, speed: P.speed, look: input.takeLook(), zoom: input.takeZoom() });
+      chase.update(dt, { feet: P.pos, heading: P.heading, speed: P.speed, look: input.takeLook(), zoom: input.takeZoom(), hold: !!(atJob || onTrip || driving || lift.viewing) });
       setFov(60);
       if (atJob) jobs.aim(W.camera, dt);
       if (driving) cargo.aim(W.camera, dt);
@@ -362,7 +362,7 @@ async function boot() {
       // (how far the camera that is DRAWN is from the head: at a job that is the job's own camera, not the follow camera,
       // which still runs behind the player and may be pressed against a wall there: the player vanished for about a
       // second in the arena, standing near its wall with Mathball's camera metres away)
-      const camNear = atJob || lift.busy || lift.viewing || driving ? W.camera.position.distanceTo(_head.set(P.pos.x, P.pos.y + chase.eye, P.pos.z)) : chase.near;
+      const camNear = atJob || lift.busy || lift.viewing || driving || chase.own ? W.camera.position.distanceTo(_head.set(P.pos.x, P.pos.y + chase.eye, P.pos.z)) : chase.near;
       P.c.root.visible = camNear > 0.4 && !(atJob && jobs.inEyes()) && !mission.seated;     // (closer than that, the camera would be inside the head; at a job, seen through their eyes)
       // (lit by the room they are in: a new room's light as they walk into it)
       if (GAME.frames % 10 === 0) { const z = W.zoneAt(P.pos); if (z && z !== P.zone) { P.zone = z; shine(P.c, W.envAt(P.pos)); } }

@@ -158,7 +158,7 @@ export function makeSite(ctx, opts = {}) {
       const player = await makePlayer({ lib, recipe: opts.recipe, walls, scene: moved });
       if (st.closed) { player.dispose(); return; }
       player.c.root.visible = false;
-      F = { walls, player, chase: makeChase(W.camera, walls), shown: false };
+      F = { walls, player, chase: makeChase(W.camera, walls, { eyes: true }), shown: false };
       own.push(() => player.dispose());
       const pp = ctx.people ? ctx.people() : null, spots = (R.places && R.places.people) || [];
       if (pp && pp.figure) for (let i = 0; i < Math.min(OLD_PEOPLE.length, spots.length); i++) {
