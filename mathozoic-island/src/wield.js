@@ -20,12 +20,14 @@ export const STANCE = {
   bow: { chest: -1.12, root: -0.62, low: 0.02, feet: [{ at: [0.05, 0.2], toe: -0.45 }, { at: [-0.05, -0.2], toe: -1.25 }], bend: 0.62, up: 0.42, down: 0.36, head: { tip: 0.05, on: 0.02 } },
   spear: { chest: -0.95, root: -0.5, low: 0.05, feet: [{ at: [0.07, 0.27], toe: -0.15 }, { at: [-0.07, -0.25], toe: -1.0 }], bend: 0.6, up: 0.36, down: 0.34, head: { tip: 0, on: 0 } },
   thrust: { chest: -0.75, root: -0.42, low: 0.08, feet: [{ at: [0.1, 0.27], toe: -0.1 }, { at: [-0.1, -0.24], toe: -0.9 }], bend: 0.4, up: 0.2, down: 0.32, head: { tip: 0, on: 0 } },
+  // (the machete, one hand: cocked over the right shoulder, across and down to the left; `turns`: how far the chest goes round with it)
+  slash: { chest: -0.62, turns: 1.05, root: -0.3, low: 0.06, feet: [{ at: [0.11, 0.24], toe: 0 }, { at: [-0.11, -0.2], toe: -0.8 }], bend: 0.7, up: 0.18, down: 0.3, head: { tip: 0, on: 0 } },
   rifle: { chest: -0.72, root: -0.4, low: 0.02, feet: [{ at: [0.09, 0.19], toe: -0.2 }, { at: [-0.09, -0.17], toe: -0.95 }], bend: 0.7, up: 0.36, down: 0.36, head: { tip: 0.3, on: 0.13 } },
   gauss: { chest: -0.62, root: -0.36, low: 0.03, feet: [{ at: [0.1, 0.18], toe: -0.15 }, { at: [-0.1, -0.17], toe: -0.9 }], bend: 0.7, up: 0.38, down: 0.36, head: { tip: 0.26, on: 0.12 } },
 };
 STANCE.ballista = { chest: 0, root: 0, low: 0.07, feet: [{ at: [0.14, 0.13], toe: 0.12 }, { at: [-0.13, -0.2], toe: -0.35 }], bend: 0.35, up: 0.4, down: 0.34, head: { tip: 0, on: 0 } };
 // what happens, in seconds from the moment it is let go (or the stab begins)
-export const TIMES = { bow: { draw: 0.62, nock: 0.55, hold: 0.22 }, spear: { throw: 0.17, over: 0.5 }, thrust: { reach: 0.13, stay: 0.07, back: 0.36 }, rifle: { kick: 0.24, bolt: [0.34, 1.2] }, gauss: { hum: 0.4, kick: 0.26 } };
+export const TIMES = { bow: { draw: 0.62, nock: 0.55, hold: 0.22 }, spear: { throw: 0.17, over: 0.5 }, thrust: { reach: 0.13, stay: 0.07, back: 0.36 }, slash: { back: 0.2, cut: 0.17, reach: 0.085, stay: 0.06, over: 0.3 }, rifle: { kick: 0.24, bolt: [0.34, 1.2] }, gauss: { hum: 0.4, kick: 0.26 } };
 const BRACE = 0.262, TIP = 0.503;          // (the bow as he made it: its string's distance from the grip, and its ends, units of the model)
 
 export function makeWield(grip, { on = () => {} } = {}) {
@@ -47,6 +49,7 @@ export function makeWield(grip, { on = () => {} } = {}) {
       if (a.id === 'bow') { W.draw = 0; if (a.t > TIMES.bow.hold) W.act = null; }
       else if (a.id === 'spear') { if (past(TIMES.spear.throw)) { W.spent = true; W.on('loose'); } if (a.t > TIMES.spear.over) W.act = null; }
       else if (a.id === 'thrust') { if (past(TIMES.thrust.reach)) W.on('reach'); if (a.t > TIMES.thrust.reach + TIMES.thrust.stay + TIMES.thrust.back) W.act = null; }
+      else if (a.id === 'slash') { if (past(TIMES.slash.reach)) W.on('slash'); if (a.t > TIMES.slash.cut + TIMES.slash.stay + TIMES.slash.over) W.act = null; }
       else if (a.id === 'rifle') { if (past(TIMES.rifle.bolt[0])) W.on('bolt'); if (a.t > TIMES.rifle.bolt[1]) { W.act = null; W.on('ready'); } }
       else if (a.id === 'gauss') { W.lit = clamp(a.t / TIMES.gauss.hum) * (a.t > TIMES.gauss.hum ? Math.exp(-(a.t - TIMES.gauss.hum) * 9) : 1); if (past(TIMES.gauss.hum)) W.on('loose'); if (a.t > TIMES.gauss.hum + 0.5) { W.act = null; W.lit = 0; W.on('ready'); } } }
     // (an arrow taken out and laid on the string, and then drawn, only once the bow is up)
@@ -56,6 +59,9 @@ export function makeWield(grip, { on = () => {} } = {}) {
   W.look = (yaw, pitch) => { A.yaw = yaw; A.pitch = clamp(pitch, -0.9, 0.9); };
   W.loose = () => { if (!W.steady) return false; W.act = { id: W.cur, t: 0 }; if (W.cur === 'bow') { W.nocked = 0; W.on('loose'); } if (W.cur === 'rifle') W.on('loose'); return true; };
   W.thrust = () => { if (W.act) return false; if (W.cur && W.cur !== 'thrust' && W.k > 0.3) return false; W.cur = 'thrust'; W.act = { id: 'thrust', t: -0.16 }; if (W.k <= 0) { W.k = 0.01; plant = null; } return true; };
+  W.slash = () => { if (W.act) return false; if (W.cur && W.cur !== 'slash' && W.k > 0.3) return false; W.cur = 'slash'; W.act = { id: 'slash', t: -TIMES.slash.back }; if (W.k <= 0) { W.k = 0.01; plant = null; } return true; };
+  // (how far across it is: 0 cocked, 1 all the way over to the left; back the way it came, lower)
+  const sweep = () => { const a = W.act; if (!a || a.id !== 'slash') return 0; const t = a.t, T = TIMES.slash; return t < 0 ? 0 : t < T.cut ? Math.pow(t / T.cut, 1.35) : t < T.cut + T.stay ? 1 : 1 - ease((t - T.cut - T.stay) / T.over); };
   // (how far into the stab: 0 drawn back, 1 at its longest; and its little draw before it)
   const stab = () => { const a = W.act; if (!a || a.id !== 'thrust') return 0; const t = a.t, T = TIMES.thrust; return t < 0 ? -0.25 * ease((t + 0.16) / 0.16) : t < T.reach ? mix(-0.25, 1, Math.pow(t / T.reach, 1.6)) : t < T.reach + T.stay ? 1 : 1 - ease((t - T.reach - T.stay) / T.back); };
   // (the throw: 0 cocked, 1 let go, on past it to 1.6 as the arm follows through)
@@ -68,10 +74,10 @@ export function makeWield(grip, { on = () => {} } = {}) {
     for (const n of ['Body', 'Hips', 'Abdomen', 'Torso', 'Chest', 'Neck', 'Head', 'UpperLegL', 'UpperLegR', 'LowerLegL', 'LowerLegR', 'FootL', 'FootR']) keep(n);
     const ankle = (s) => { const L = B['LowerLeg' + s]; return at('LowerLeg' + s).addScaledVector(V3().setFromMatrixColumn(L.matrixWorld, 1).normalize(), grip.leg.b); }, foot0 = ['L', 'R'].map(ankle), footQ = ['L', 'R'].map((s) => B['Foot' + s].getWorldQuaternion(Q4())); const { F, L, U } = ways(), flat = V3(F.x, 0, F.z).normalize(), th = stab(), to = toss(), kk = kick();
     // (the hips: down a little, into the stab or the throw, back with a shot)
-    const legs = W.walks ? 0.25 : 1, total = wrap(A.yaw + S.chest + 0.55 * clamp(to) + 0.2 * clamp(th) - H) * k, hip = clamp(total * 0.3, -0.5, 0.5), rest = total - hip, mid = at('UpperLegL').add(at('UpperLegR')).multiplyScalar(0.5), b = B.Body, p = at('Body').sub(mid).applyAxisAngle(Y, hip).add(mid);
+    const legs = W.walks ? 0.25 : 1, sl = W.cur === 'slash' ? sweep() : 0, total = wrap(A.yaw + S.chest + (S.turns || 0) * sl + 0.55 * clamp(to) + 0.2 * clamp(th) - H) * k, hip = clamp(total * 0.3, -0.5, 0.5), rest = total - hip, mid = at('UpperLegL').add(at('UpperLegR')).multiplyScalar(0.5), b = B.Body, p = at('Body').sub(mid).applyAxisAngle(Y, hip).add(mid);
     const st0 = W.cur === 'ballista' ? W.stoop || 0 : 0; p.addScaledVector(Y, -(S.low + 0.14 * st0 + 0.06 * clamp(th) + 0.03 * clamp(to)) * k * legs).addScaledVector(flat, (0.13 * th + 0.1 * clamp(to, 0, 1.3) - 0.025 * kk + 0.06 * st0) * k * legs); about(b, Y, hip); b.position.copy(b.parent.worldToLocal(p)); b.updateWorldMatrix(false, true);
     // (up the back: the turn, then the rise of the aim, about the aim's own cross way; bent into the stock, or after the spear)
-    const lean = (A.pitch * S.bend - 0.05 - 0.2 * clamp(th) - 0.28 * clamp(to, 0, 1.4) + 0.05 * kk - 0.62 * st0) * k; for (const [n, turn, bend] of [['Hips', 0.12, 0.2], ['Abdomen', 0.28, 0.32], ['Torso', 0.3, 0.28], ['Chest', 0.3, 0.2]]) { about(B[n], Y, rest * turn); about(B[n], L, -lean * bend); }
+    const lean = (A.pitch * S.bend - 0.05 - 0.16 * sl - 0.2 * clamp(th) - 0.28 * clamp(to, 0, 1.4) + 0.05 * kk - 0.62 * st0) * k; for (const [n, turn, bend] of [['Hips', 0.12, 0.2], ['Abdomen', 0.28, 0.32], ['Torso', 0.3, 0.28], ['Chest', 0.3, 0.2]]) { about(B[n], Y, rest * turn); about(B[n], L, -lean * bend); }
     // (the head: its face along the aim, laid over to the stock)
     const hq = B.Head.getWorldQuaternion(Q4()), rq = r.getWorldQuaternion(Q4()), faceNow = V3(0, 0, 1).applyQuaternion(hq.clone().multiply(headRest.clone().invert())); const yawNow = Math.atan2(faceNow.x, faceNow.z), dy = clamp(wrap(A.yaw - yawNow), -1.35, 1.35) * k; about(B.Neck, Y, dy * 0.45); about(B.Head, Y, dy * 0.55);
     const f2 = V3(0, 0, 1).applyQuaternion(B.Head.getWorldQuaternion(Q4()).multiply(headRest.clone().invert())), dp = clamp(A.pitch - Math.asin(clamp(f2.y, -1, 1)), -0.6, 0.6) * k; about(B.Neck, L, -(dp * 0.4 + S.head.on * k)); about(B.Head, L, -dp * 0.6); about(B.Neck, F, S.head.tip * 0.45 * k); about(B.Head, F, S.head.tip * 0.55 * k); void rq; void U;
@@ -81,7 +87,7 @@ export function makeWield(grip, { on = () => {} } = {}) {
     if (W.walks) { plant.f.forEach((q, i) => { q.p.copy(foot0[i]); q.toe = H; q.t = 1; }); }
     else plant.f.forEach((q, i) => {
       const T = want[i], far = Math.hypot(T.x - q.p.x, T.z - q.p.z), turned = Math.abs(wrap(T.toe - q.toe)), other = plant.f[1 - i]; if (q.t >= 1 && other.t > 0.55 && (far > (plant.settled ? 0.13 : 0.03) || turned > (plant.settled ? 0.42 : 0.1)) && W.way !== null | !!W.act) { q.from = { x: q.p.x, z: q.p.z, toe: q.toe }; q.t = 0; }
-      if (q.t < 1) { q.t = Math.min(1, q.t + dt / (W.act && W.act.id === 'thrust' ? 0.15 : 0.26)); const u = ease(q.t); q.p.x = mix(q.from.x, T.x, u); q.p.z = mix(q.from.z, T.z, u); q.toe = q.from.toe + wrap(T.toe - q.from.toe) * u; q.up = Math.sin(q.t * Math.PI) * 0.06; } else q.up = 0; q.p.y = y0 + grip.sole + q.up;
+      if (q.t < 1) { q.t = Math.min(1, q.t + dt / (W.act && (W.act.id === 'thrust' || W.act.id === 'slash') ? 0.15 : 0.26)); const u = ease(q.t); q.p.x = mix(q.from.x, T.x, u); q.p.z = mix(q.from.z, T.z, u); q.toe = q.from.toe + wrap(T.toe - q.from.toe) * u; q.up = Math.sin(q.t * Math.PI) * 0.06; } else q.up = 0; q.p.y = y0 + grip.sole + q.up;
     }); if (plant.f.every((q) => q.t >= 1) && W.k >= 1) plant.settled = true; else if (W.k < 0.5) plant.settled = false;
     const w = ease(plant.w) * ease(W.k * 1.6); if (w > 0) ['L', 'R'].forEach((s, i) => {
       const q = plant.f[i], T = foot0[i].clone().lerp(q.p, w), hipP = at('UpperLeg' + s), toe = V3(Math.sin(q.toe), 0, Math.cos(q.toe)), pole = V3().addScaledVector(flat, 1 - w * 0.6).addScaledVector(toe, w).addScaledVector(L, (i ? -1 : 1) * 0.14), ik = twoBone(arr(hipP), arr(T), arr(pole), grip.leg.a, grip.leg.b), UL = B['UpperLeg' + s], LL = B['LowerLeg' + s];
@@ -130,6 +136,12 @@ export function makeWield(grip, { on = () => {} } = {}) {
     } else if (W.cur === 'thrust') {
       const q1 = basis(L.clone().negate(), F.clone().applyAxisAngle(L, 0.05 - 0.05 * th)), yr = mix(T.carry, -0.46, k), hold = handleAt(T, yr), P = sR.clone().addScaledVector(U, -0.33 + 0.13 * clamp(th)).addScaledVector(R, 0.07 - 0.1 * clamp(th)).addScaledVector(F, -0.1 + 0.42 * th); put(q1, V3(hold[0], hold[1], 0), P); const h = V3(0, 1, 0).applyQuaternion(grip.toolQ);
       reach('R', on(yr), h, F.clone().multiplyScalar(0.2).addScaledVector(L, 0.5).addScaledVector(U, -0.7), 0.027, R.clone().multiplyScalar(0.55).addScaledVector(F, -0.8).addScaledVector(U, 0.1), k, { slant: 0.3, stays: true }); reach('L', on(-0.08 - 0.27 * clamp(th)), h, U.clone().addScaledVector(R, 0.6).addScaledVector(F, 0.1), 0.027, L.clone().multiplyScalar(0.8).addScaledVector(Y, -0.7), ease(W.k * 1.4 - 0.2), { slant: 0.3 });
+    } else if (W.cur === 'slash') {
+      // (where the fist is from the shoulder, and which way the blade points, at three moments of the way across: cocked, at the mark, over to the left. The edge goes first, whichever way that is)
+      const s = sweep(), on3 = (a, b, c2, u) => { const q = [0, 1, 2].map((i) => (1 - u) * (1 - u) * a[i] + 2 * u * (1 - u) * (2 * b[i] - (a[i] + c2[i]) / 2) + u * u * c2[i]); return V3().addScaledVector(L, q[0]).addScaledVector(U, q[1]).addScaledVector(F, q[2]); };
+      const fist = (u) => on3([-0.2, 0.2, -0.04], [0.1, -0.12, 0.5], [0.42, -0.3, 0.3], u), way = (u) => on3([-0.25, 0.85, -0.45], [-0.1, 0.1, 1.0], [0.9, -0.3, 0.3], u).normalize();
+      const P = sR.clone().addScaledVector(fist(s), grip.size || 1), h1 = way(s), goes = way(Math.min(1, s + 0.06)).sub(way(Math.max(0, s - 0.06))), e1 = goes.addScaledVector(h1, -goes.dot(h1)).normalize(), yr = T.carry, hold = handleAt(T, yr); put(basis(e1, h1), V3(hold[0], hold[1], 0), P); const h = V3(0, 1, 0).applyQuaternion(grip.toolQ), e = V3(1, 0, 0).applyQuaternion(grip.toolQ);
+      reach('R', on(yr), h, e, 0.02, R.clone().multiplyScalar(0.7).addScaledVector(Y, -0.7).addScaledVector(F, -0.3), k, { slant: 0.25, stays: true });
     } else if (W.cur === 'bow') bow({ m, T, k, F, L, U, R, sL, sR, head, p0, q0 });
   }
   // THE BOW: brought up in the right hand, taken by the left, which pushes it out along the aim; the right hand goes back over the shoulder for an arrow, lays it on the string and draws to the corner of the mouth

@@ -61,16 +61,18 @@ export const ripeAt = (age) => ease(0.3 * DAYS.berries, DAYS.berries, age);
 //   S.take(kind, n) a loose stone, stick or vine picked up   S.taken(kind, n) is it gone (how many days since, or -1: it lies there)
 //   S.sow({ kind: 'berry' | a tree's kind, x, z, h }) planted -> its number   S.sown: Map n -> { n, kind, x, z, h, at, up (grown: the forest's own from then on), bare (a tree's fruit: picked then) }
 //   S.sprout(n) its growth 0..1   S.grownUp(n)   S.unsow(n) dug up   S.fruit(n) how ripe a grown tree's fruit is, 0..1   S.pluck(n) that fruit picked
+//   S.grub(n) a tree's stump taken out, or a clump of stems cut down: it is in S.gone and never grows again   S.mow(x, z, r) the low plants cut there for good: S.cut, [x, z, r] each (island.js `clear`)
 //   S.pick(n) a bush picked   S.picked(n) (days since, or -1)   S.laden(n) does it carry ripe berries   S.split(n) a boulder split   S.isSplit(n)
 // `saved` from another land, or that is not this piece's, is left out (S.refused says why)
 export const VERSION = 1;
 export function makeStore({ land, saved = null } = {}) {
   let now = 0, refused = '';
-  const trees = new Map(), bushes = new Map(), rocks = new Set(), sown = new Map(), loose = { stone: new Map(), stick: new Map(), vine: new Map() };
+  const trees = new Map(), bushes = new Map(), rocks = new Set(), gone = new Set(), cut = [], sown = new Map(), loose = { stone: new Map(), stick: new Map(), vine: new Map() };
   const take = (list, map, most) => { if (Array.isArray(list)) for (let i = 0; i + 1 < list.length; i += 2) if (Number.isInteger(list[i]) && list[i] >= 0 && isFinite(list[i + 1]) && list[i + 1] >= 0 && list[i + 1] < most) map.set(list[i], -list[i + 1]); };
   if (saved) {
     if (saved.v !== VERSION) refused = 'another version'; else if (saved.land !== land) refused = 'another land';
     else { take(saved.trees, trees, DAYS.grown); take(saved.bushes, bushes, DAYS.berries); if (Array.isArray(saved.rocks)) for (const n of saved.rocks) if (Number.isInteger(n) && n >= 0) rocks.add(n); if (saved.loose && typeof saved.loose === 'object') for (const k in loose) take(saved.loose[k], loose[k], DAYS[k]);
+      if (Array.isArray(saved.gone)) for (const n of saved.gone) if (Number.isInteger(n) && n >= 0) { gone.add(n); trees.delete(n); } if (Array.isArray(saved.cut)) for (let i = 0; i + 2 < saved.cut.length; i += 3) if (saved.cut.slice(i, i + 3).every(Number.isFinite) && saved.cut[i + 2] > 0) cut.push(saved.cut.slice(i, i + 3));
       if (Array.isArray(saved.sown)) for (const q of saved.sown) if (Array.isArray(q) && Number.isInteger(q[0]) && q[0] >= 0 && (q[1] === 'berry' || WOOD.includes(q[1])) && q.slice(2, 6).every((v) => Number.isFinite(v)) && q[4] > 0) sown.set(SOWN + q[0], { n: SOWN + q[0], kind: q[1], x: q[2], z: q[3], h: q[4], at: -Math.max(0, q[5]), up: !!q[6], bare: Number.isFinite(q[7]) ? -q[7] : null }); }
   }
   const ages = (map, most) => { const out = []; for (const [n, since] of map) if (now - since < most) out.push(n, Math.round((now - since) * 1000) / 1000); return out; };
@@ -78,6 +80,7 @@ export function makeStore({ land, saved = null } = {}) {
     trees, refused, get now() { return now; }, tick(d) { if (d > 0 && isFinite(d)) now += d; },
     fell(n) { trees.set(n, now); }, age: (n) => (trees.has(n) ? now - trees.get(n) : -1), grown(n) { trees.delete(n); const r = sown.get(n); if (r) r.bare = now; },
     bushes, pick(n) { bushes.set(n, now); }, picked: (n) => (bushes.has(n) ? now - bushes.get(n) : -1), laden: (n) => !(bushes.has(n) && now - bushes.get(n) < DAYS.berries), ripe(n) { bushes.delete(n); },
+    gone, grub(n) { trees.delete(n); gone.add(n); }, cut, mow(x, z, r) { const q = [x, z, r].map((v) => +v.toFixed(1)); if (!cut.some((c) => Math.hypot(c[0] - q[0], c[1] - q[1]) + q[2] <= c[2] + 0.1)) cut.push(q); return q; },
     rocks, split(n) { rocks.add(n); }, isSplit: (n) => rocks.has(n),
     sown, sow({ kind, x, z, h }) { let n = SOWN; for (const k of sown.keys()) n = Math.max(n, k + 1); const r = { n, kind, x, z, h, at: now, up: false, bare: null }; sown.set(n, r); return n; }, unsow(n) { bushes.delete(n); trees.delete(n); return sown.delete(n); },
     sprout: (n) => { const r = sown.get(n); return !r ? -1 : r.up ? 1 : sownGrowth(r.kind, now - r.at); }, grownUp(n) { const r = sown.get(n); if (!r || r.up) return; r.up = true; const since = Math.min(now, r.at + (r.kind === 'berry' ? DAYS.bush : DAYS.tree)); if (r.kind === 'berry') bushes.set(n, since); else r.bare = since; },
@@ -85,7 +88,7 @@ export function makeStore({ land, saved = null } = {}) {
     loose, take(kind, n) { loose[kind].set(n, now); }, taken: (kind, n) => { const t = loose[kind].get(n); return t !== undefined && now - t < DAYS[kind] ? now - t : -1; },
     // (plain data, about 14 letters a tree: [number, days ago, number, days ago, ...]; the boulders split: [number, ...]; what was picked up off the
     // ground, by its kind, the same as the trees: left out while nothing has been, so an island nobody took from is saved as it always was)
-    saved: () => ({ v: VERSION, land, trees: ages(trees, DAYS.grown), bushes: ages(bushes, DAYS.berries), rocks: [...rocks], ...(sown.size ? { sown: [...sown.values()].map((r) => [r.n - SOWN, r.kind, +r.x.toFixed(2), +r.z.toFixed(2), +r.h.toFixed(2), Math.round((now - r.at) * 1000) / 1000, r.up ? 1 : 0, ...(r.bare == null ? [] : [Math.round((now - r.bare) * 1000) / 1000])]) } : {}), ...(Object.values(loose).some((m) => m.size) ? { loose: Object.fromEntries(Object.keys(loose).map((k) => [k, ages(loose[k], DAYS[k])])) } : {}) }),
+    saved: () => ({ v: VERSION, land, trees: ages(trees, DAYS.grown), bushes: ages(bushes, DAYS.berries), rocks: [...rocks], ...(gone.size ? { gone: [...gone] } : {}), ...(cut.length ? { cut: cut.flat() } : {}), ...(sown.size ? { sown: [...sown.values()].map((r) => [r.n - SOWN, r.kind, +r.x.toFixed(2), +r.z.toFixed(2), +r.h.toFixed(2), Math.round((now - r.at) * 1000) / 1000, r.up ? 1 : 0, ...(r.bare == null ? [] : [Math.round((now - r.bare) * 1000) / 1000])]) } : {}), ...(Object.values(loose).some((m) => m.size) ? { loose: Object.fromEntries(Object.keys(loose).map((k) => [k, ages(loose[k], DAYS[k])])) } : {}) }),
   };
 }
 

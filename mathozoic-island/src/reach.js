@@ -16,8 +16,8 @@
 import { inside } from '../../labs/dino/walk.js?v=6';
 import { RULES } from './rules.js?v=13';
 import { ITEMS } from '../../labs/holo-ui/logic.js?v=9';
-import './goods.js?v=11';
-import { isSown } from '../../labs/dino/gather.js?v=5';
+import './goods.js?v=12';
+import { isSown } from '../../labs/dino/gather.js?v=6';
 
 // what of a bush's berries found no room: a heap between you and the bush, or null -> { n, x, z }
 export const restOf = (f, left, me) => (f.bush && left > 0 ? { n: left, x: me.x + (f.places[0][0] - me.x) * 0.5, z: me.z + (f.places[0][2] - me.z) * 0.5 } : null);
@@ -28,7 +28,7 @@ export const woodOf = (r, R = RULES.wood) => between(r, R.thin, R.thick);
 export const stonesOf = (pieces, R = RULES.stone) => Math.max(1, Math.round(pieces * R.each));
 export const rocksOf = (size, R = RULES.stone.rocks) => between(size, R.small, R.big);
 export const berriesOf = (height, R = RULES.berries) => between(height, R.small, R.big);
-export const rocky = (t) => t.kind === 'stone' || t.kind === 'site', toolFor = (t) => (t.kind === 'tree' ? 'axe' : rocky(t) ? RULES.splits : null);
+export const rocky = (t) => t.kind === 'stone' || t.kind === 'site', toolFor = (t) => (t.tool ? t.tool : t.kind === 'tree' ? 'axe' : rocky(t) ? RULES.splits : null);
 // a tree too thick for the best axe you carry (rules.js cuts); with no axe at all that is what stands in the way, not the tree
 export const tooThick = (t, axe) => t.kind === 'tree' && !!axe && t.r > (RULES.cuts[axe] ?? Infinity);
 export const swingsBy = (kind, size, R = RULES.swings) => between(size, R[kind].small, R[kind].big);

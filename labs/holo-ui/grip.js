@@ -27,7 +27,7 @@ export const HAND = { palm: 0.012, finger: 0.0085, thumb: 0.0095, back: 0.012, s
 // tool passes the thigh; wider: a women's outfit's hips)
 export const CARRY = { axe: { upper: [13, 1], lower: [13, 9] }, ironaxe: { upper: [13, 1], lower: [13, 9] }, spear: { upper: [13, -6], lower: [14, 38] },
   // (a pick as an axe is; a bow by its grip, its string down; a rifle level at its balance; the gauss gun by its own grip, its muzzle low before the feet)
-  net: { upper: [16, -2], lower: [16, 6] }, pick: { upper: [14, 0], lower: [14, 8] }, ironpick: { upper: [14, 0], lower: [14, 8] }, bow: { upper: [14, -3], lower: [15, 16] }, rifle: { upper: [13, -5], lower: [14, 30] }, gauss: { upper: [13, -12], lower: [12, 48] }, wider: { m: 0, f: 4 }, still: { stand: 1, walk: 0.5, run: 0.72 } };
+  net: { upper: [16, -2], lower: [16, 6] }, machete: { upper: [14, -4], lower: [15, 22] }, pick: { upper: [14, 0], lower: [14, 8] }, ironpick: { upper: [14, 0], lower: [14, 8] }, bow: { upper: [14, -3], lower: [15, 16] }, rifle: { upper: [13, -5], lower: [14, 30] }, gauss: { upper: [13, -12], lower: [12, 48] }, wider: { m: 0, f: 4 }, still: { stand: 1, walk: 0.5, run: 0.72 } };
 const _q = Q4(), _pq = Q4(), _a = V3(), _b = V3(), _c = V3(), _m = new THREE.Matrix4(), _n = new THREE.Matrix4();
 // a bone turned about its own joint so that `from` lies along `to` (the world's ways)
 function aim(bone, from, to) { _q.setFromUnitVectors(_a.copy(from).normalize(), _b.copy(to).normalize()); spin(bone, _q); }

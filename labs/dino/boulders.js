@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { wetThing } from './wet.js?v=3';
 import { shapes, shapeSteps, SHAPES, LEVELS, stoneSteps, footOf, rimOf, breakSteps, Tumble } from './rock.js?v=4';
-import { rockId } from './gather.js?v=5';
+import { rockId } from './gather.js?v=6';
 import { colours, SHADE_GLSL } from '../erosion/rocklook.js?v=1';
 import { noiseOf, GROUND_STEPS } from './land.js?v=7';
 import { drawnHeight } from './jungle.js?v=11';

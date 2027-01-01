@@ -3,9 +3,9 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 import { loadLand } from '../../ecosystem-rt/island.js?v=34';
 import { plantJungle, drawnHeight, KINDS } from '../jungle.js?v=11';
 import { inClearing, LANDING } from '../clearing.js?v=2';
-import { makeLoose, laysOut, onBar, thicker, THICK, SIZE, WADE, KINDS3, SHAPES } from '../loose.js?v=6';
-import { shapesOf, poseOf, shapeOf, turned } from '../looseshape.js?v=6';
-import { makeStore, looseKind, looseId, DAYS, WOOD, VERSION } from '../gather.js?v=5';
+import { makeLoose, laysOut, onBar, thicker, THICK, SIZE, WADE, KINDS3, SHAPES } from '../loose.js?v=7';
+import { shapesOf, poseOf, shapeOf, turned } from '../looseshape.js?v=7';
+import { makeStore, looseKind, looseId, DAYS, WOOD, VERSION } from '../gather.js?v=6';
 import { inStone } from '../rock.js?v=4';
 import { onFoot } from '../landing.js?v=1';
 import { things } from '../walk.js?v=6';

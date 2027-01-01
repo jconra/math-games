@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { Maker, BUILD, HELD, SWAY, T, lash, CELL, ItemView } from './items.js?v=6';
 import { TOOLS } from './swing.js?v=3';
 import { hisPiece } from './histools.js?v=2';
-import { CARRY } from './grip.js?v=7';
+import { CARRY } from './grip.js?v=8';
 import { SHADE } from './inventory.js?v=19';
 import { SETS, units } from './recipes.js?v=7';
 

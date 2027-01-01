@@ -132,6 +132,7 @@ Nothing here knows about questions or carrying: a call does the thing on the isl
 | `isle.split(id)` | splits a boulder. `null`: no such boulder |
 | `isle.pick(id)` | picks a berry bush bare. `null`: no such bush, or it carries none now. Else `{ id, x, y, z, height }` |
 | `isle.clearFallen(id, secs)` | takes away the tree that lies there, or the pieces of the stone: it thins out as it settles into the ground, over `secs` (1.8). A promise, done when it is gone. `null`: nothing lies there |
+| `isle.clear.stump(id)`, `.cut(x, z, r)`, `.stems(id)` | the ground cleared for good: a felled tree's stump sinks and never grows again; the bushes, ferns and grass in a ring of `r` metres go down (`{ n, tufts, high }`, what was there); a clump of stems that gives no wood goes. In `isle.saved()` as `gone` and `cut` |
 | `isle.waterAt(x, z, reach)` | the water at a point, or the nearest within `reach` metres (0): `{ fresh, kind, depth, level, x, z }`, `kind` `'river'`, `'lake'` or `'sea'`. `null`: dry |
 | `isle.saved()` | small plain data for `makeIsland({ saved })`: `{ v, land, trees, bushes, rocks }`, about 14 letters a tree |
 

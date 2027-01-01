@@ -7,7 +7,7 @@ test('in your arms it cools down to the air, and no further', () => { assert.equ
 test('its days go by with power, and it waits without', () => { const e = egg(); for (let i = 0; i < 4; i++) kept(e, INCUBATOR.day / 4, true); assert.ok(Math.abs(e.gone - 1) < 1e-9); assert.equal(Math.round(e.warm), likes('horned', 1)); kept(e, 9000, false); assert.ok(Math.abs(e.gone - 1) < 1e-9); assert.ok(e.warm < 90 && e.warm >= EGG.air); kept(e, INCUBATOR.day * 30, true); assert.equal(e.gone, EGGS.horned.days); assert.equal(left(e), 0); });
 // (2026-12-27: an egg in the incubator was no older in the morning: only the seconds you were awake for were counted)
 test('a night asleep is part of its days', async () => {
-  const { sleptOn, HOUR } = await import('../src/batch.js?v=11'), { readFileSync } = await import('node:fs'), e = egg(); let was = 21.5; for (let k = 0; k <= 60; k++) { const now = (21.5 + 9 * k / 60) % 24; kept(e, 0.03 + sleptOn(was, now, 0.03), true); was = now; }
+  const { sleptOn, HOUR } = await import('../src/batch.js?v=12'), { readFileSync } = await import('node:fs'), e = egg(); let was = 21.5; for (let k = 0; k <= 60; k++) { const now = (21.5 + 9 * k / 60) % 24; kept(e, 0.03 + sleptOn(was, now, 0.03), true); was = now; }
   assert.ok(Math.abs(e.gone - 9 * HOUR / INCUBATOR.day) < 0.002, 'it is ' + e.gone + ' days on'); assert.match(readFileSync(new URL('../src/incubator.js', import.meta.url), 'utf8'), /kept\(e, dt \+ \(S\.slept \|\| 0\)/);
 });
 test('not chosen yet, it is kept from getting cold but does not get on', () => { const e = egg({ sex: null }); kept(e, 5000, true); assert.equal(e.gone, 0); assert.ok(Math.abs(e.warm - (EGGS.horned.likes - INCUBATOR.either)) < 1e-6); });

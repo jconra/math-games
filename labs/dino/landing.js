@@ -9,7 +9,7 @@
 //   startFacts(D)                      what there is near it: { rise, bank, wood, thin, trees: { [no thicker than]: how many }, boulder, bush, bushes, drink }
 import { landingPlaces, LANDING, WIDER, inClearing, PLANT } from './clearing.js?v=2';
 import { plantJungle, drawnHeight, TRUNK_SHARE } from './jungle.js?v=11';
-import { WOOD } from './gather.js?v=5';
+import { WOOD } from './gather.js?v=6';
 import { hiders, lightFrom, herdSpots, SIGHT } from './firstsight.js?v=4';
 
 export const R = 12.5, OUT = 10;          // (the lab's round, and how far out from its middle the control room's door is: metres)

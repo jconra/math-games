@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { HU, LIGHT, HASH } from './holo.js?v=10';
 import { ItemView } from './items.js?v=6';
-import { Assembly } from './things.js?v=14';
+import { Assembly } from './things.js?v=15';
 import { TOOLS } from './swing.js?v=3';
 import { segsOf } from './inventory.js?v=19';
 import { widthOf } from './type.js?v=4';

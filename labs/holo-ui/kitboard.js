@@ -5,7 +5,7 @@ import { drawFrame, drawSlot, glow, INK } from './frame.js?v=1';
 import { write } from './type.js?v=4';
 import { ITEMS } from './logic.js?v=9';
 import { SETS, units, some } from './recipes.js?v=7';
-import './things.js?v=14';
+import './things.js?v=15';
 
 const S = 92, G = 10, ROW = 176, W = 900;
 export function makeKitBoard({ depth = false, order = 80 } = {}) {

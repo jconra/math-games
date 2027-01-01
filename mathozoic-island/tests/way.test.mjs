@@ -1,8 +1,8 @@
 // The order of the way on the Build page, and what is bright there: plain sums (src/way.js): node --test mathozoic-island/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WAY, met, ready, waits, inOrder, whence } from '../src/way.js?v=7';
-import { BUILDINGS, LAB } from '../src/rules_things.js?v=10';
+import { WAY, met, ready, waits, inOrder, whence } from '../src/way.js?v=8';
+import { BUILDINGS, LAB } from '../src/rules_things.js?v=11';
 import { widthOf } from '../../labs/holo-ui/type.js?v=4';
 
 const KINDS = Object.entries(BUILDINGS).map(([id, K]) => ({ id, ...K })), at = (had, ...stands) => { const S = (id) => stands.includes(id) || !!LAB[id], got = met(new Set(had), S); return { S, got, bright: KINDS.filter((K) => ready(K, got, S)).map((K) => K.id).sort(), list: inOrder(KINDS, got, S).map((K) => K.id) }; };

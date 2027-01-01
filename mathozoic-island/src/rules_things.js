@@ -16,6 +16,8 @@ export const GOODS = {
   board: { name: 'Board', lb: 2, does: 'Machines and better building.' },
   pick: { name: 'Stone pick', lb: 5, does: 'Splits boulders and digs ore.', use: 'hold', tool: 'pick', tier: 1, one: true },
   ironpick: { name: 'Iron pick', lb: 6, does: 'Digs twice as much ore.', use: 'hold', tool: 'pick', tier: 2, one: true },
+  // (2027-01-01, the game's maker: "something like a machete, that could also be used for fighting a dinosaur": clear.js. STAND-IN: what it takes)
+  machete: { name: 'Machete', lb: 3, does: 'Cuts bushes. Fights hunters.', use: 'hold', tool: 'machete', tier: 1, one: true },
   bow: { name: 'Bow', lb: 2, does: 'Shoots arrows.', use: 'hold', tool: 'bow', tier: 1, one: true },
   arrow: { name: 'Arrow', lb: 0.1, does: 'For the bow.' },
   rifle: { name: 'Rifle', lb: 9, does: 'Shoots cartridges, a long way.', use: 'hold', tool: 'rifle', tier: 1, one: true },
@@ -65,6 +67,7 @@ export const RECIPES = [
   { id: 'saddle', at: 'bench', of: { board: 4, rope: 3 }, gives: 1 },
   { id: 'bigsaddle', at: 'bench', of: { board: 8, rope: 6 }, gives: 1 },
   { id: 'ironaxe', at: 'bench', of: { iron: 2, stick: 1, rope: 1 }, gives: 1 },
+  { id: 'machete', at: 'bench', of: { iron: 1, stick: 1, rope: 1 }, gives: 1 },
   { id: 'ironpick', at: 'bench', of: { iron: 3, stick: 1, rope: 1 }, gives: 1 },
   { id: 'bonehelmet', at: 'bench', of: { bone: 4, rope: 1 }, gives: 1 },
   { id: 'bonechest', at: 'bench', of: { bone: 8, rope: 2 }, gives: 1 },

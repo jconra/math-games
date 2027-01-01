@@ -26,7 +26,7 @@ import { makeStormSky } from './stormsky.js?v=2';
 import { makeWeather } from './weather.js?v=3';
 import { sunDirection, elevationOf, moonDirection, daylightAt, newDaylight } from './daylight.js?v=1';
 import { groundSteps, groundAway, groundAt, seabedAt } from './terrain.js?v=18';
-import { plantSteps, librarySteps, libraryAway, FORM, LAWN } from './plants.js?v=60';
+import { plantSteps, librarySteps, libraryAway, FORM, LAWN } from './plants.js?v=61';
 import { loadModels, modelFiles, Body, flatSteps, makeDots, standInGeometry } from './bodies.js?v=22';
 import { makeCrowd } from './driver.js?v=10';
 import { turnStep, mostTurn, wrap } from './turn.js?v=12';
@@ -42,19 +42,19 @@ import { inClearing } from './clearing.js?v=2';
 import { drain, gently, nextFrame } from './steps.js?v=2';
 import { makeAhead, lanesFor } from './ahead.js?v=2';
 import { GROUND_STEPS } from './land.js?v=7';
-import { makeStore, numberOf, bushId, waterHere } from './gather.js?v=5';
+import { makeStore, numberOf, bushId, waterHere, givesWood, isSown } from './gather.js?v=6';
 import { makeSight } from './sight.js?v=1';
 import { makeSeeThrough } from './seethrough.js?v=4';
-import { makeFelled } from './felled.js?v=12';
-import { makeBerries } from './berries.js?v=12';
-import { stonesSteps } from './boulders.js?v=10';
+import { makeFelled } from './felled.js?v=13';
+import { makeBerries } from './berries.js?v=13';
+import { stonesSteps } from './boulders.js?v=11';
 import { withSites, roundsOf, makeSites, workAt, HOLDS } from './ore.js?v=2';
 import { oreLook } from './orework.js?v=2';
 import * as dials from './dials.js?v=7';
 import { makeFencing } from './fencing.js?v=10';
 import { makeBuilt } from './built.js?v=3';
-import { makePlanted } from './planted.js?v=3';
-import { makePlantedWork } from './plantedwork.js?v=6';
+import { makePlanted } from './planted.js?v=4';
+import { makePlantedWork } from './plantedwork.js?v=7';
 import { touches } from './footprint.js?v=2';
 import { makeTaming } from './taming.js?v=12';
 import { makeMinding } from './minding.js?v=7';
@@ -114,7 +114,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   const how = () => ({ tier: tier0, clear: person, form: D.plants.value, lawn: D.grass.value, bark: D.bark.value, ground: D.ground.value, more: D.undergrowth.value, seen: D.reach.value });
   let asides = away && { jungle: away.ask('jungle', { how: { step: (GROUND_STEPS[D.ground.value] || GROUND_STEPS.normal)[0][1], more: D.undergrowth.value, gather, loose: !!loose } }), library: libraryAway(away, how()), ground: groundAway(away) };
   const filesComing = gentle ? modelFiles(allModelNames(), new URL('./models/', import.meta.url).href) : null;          // (the animals' models: 37 MB, asked for now, made when their turn comes)
-  const L0 = inClearing(await loadLand(LAND), clearing), L = ore ? withSites(L0) : L0, Lying = loose ? await import('./lying.js?v=7') : null; if (gentle) await nextFrame();          // (Lying: slice 4, what lies loose on the ground; not asked for, not even loaded)
+  const L0 = inClearing(await loadLand(LAND), clearing), L = ore ? withSites(L0) : L0, Lying = loose ? await import('./lying.js?v=8') : null; if (gentle) await nextFrame();          // (Lying: slice 4, what lies loose on the ground; not asked for, not even loaded)
   const ground = groundAt(L);
   // (the long pieces that cannot be cut any smaller come first, before this function gives the island back: the plant library painting its
   // leaves and bark, each kind grown once and its far picture taken)
@@ -256,7 +256,8 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // (slice 2: what is gathered and how it comes back: gather.js the rules, felled.js the drawing. Its clock is the island's own: islandDays)
   const store = makeStore({ land: LAND, saved }); if (store.refused) onTrouble('The saved island was left out: it is from ' + store.refused); let clockTop = null;
   // (slice 3, a fence: fencing.js. Saved in the same lump, beside what is gathered; an island from before there were fences has none. Its drawing is asked for when the first is)
-  const fencing = makeFencing({ L, saved: saved && !store.refused ? saved.fences : null, clearing, near: (x, z, r) => near(x, z, r), heightAt, waterDepthAt, post: (m) => post(m), onTrouble, bare: (strips, atOnce) => { if (!plants) return false; plants.keepOff(strips, atOnce); return true; }, draw: async () => {
+  let fenced = []; const barely = (atOnce = false) => plants.keepOff([...fenced, ...store.cut.map(([x, z, r]) => [x, z, x, z, r])], atOnce);          // (the ground nothing low grows on: under the fences, and what was cleared by hand)
+  const fencing = makeFencing({ L, saved: saved && !store.refused ? saved.fences : null, clearing, near: (x, z, r) => near(x, z, r), heightAt, waterDepthAt, post: (m) => post(m), onTrouble, bare: (strips, atOnce) => { if (!plants) return false; fenced = strips; barely(atOnce); return true; }, draw: async () => {
     const { makeFencework } = await import('./fencework.js?v=12'); while (!plants) await nextFrame(); const B = dials.BUILT, w = makeFencework({ L, land, group, flora: plants.flora, fine: B.fenceFine.step, full: B.fenceFull.value, ground: D.ground.value, tier: D.soil.value });
     if (isle.ready) await Promise.all(w.sample().map((m) => renderer.compileAsync(m, camera, scene))); return w; } });
   // (what is built at the base: built.js, isle.build. Solid as the fence's pieces are and told to the simulation with them; in the same lump; its look is the page's own)
@@ -607,6 +608,15 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   // WHAT LIES THERE TAKEN AWAY (a tree's id or a boulder's; secs: over how long): the fallen tree, its stump staying, or the pieces of the stone: it thins out
   // as it settles into the ground. -> a promise, done when it is gone; or null
   const clearFallen = (id, secs) => (numberOf(id, 'r') >= 0 ? (boulders ? boulders.clear(numberOf(id, 'r'), secs) : null) : felled ? felled.clear(numberOf(id), secs) : null);
+  // THE GROUND CLEARED FOR GOOD (the game's maker, 2027-01-01: "a way to clear out stumps and bushes in the area you are developing for the camp"): nothing of it grows again, and it is in what is saved.
+  //   clear.stump(id)      the stump of a felled tree (an id of near().stumps) is taken out -> { x, y, z, r, height, kind }, or null: there is none
+  //   clear.cut(x, z, r)   the bushes, ferns and grass in a ring of r metres go down -> { n, tufts, high }: how many plants and tufts of grass, and how high the highest stood; n and tufts 0: there was nothing
+  //   clear.stems(id)      a clump of stems that gives no wood (bamboo, a banana, a tree fern: one of near().trunks with wood: false, not young) goes down -> { x, y, z, height, kind }, or null
+  const clear = {
+    stump: (id) => (felled ? felled.grub(numberOf(id)) : null),
+    cut(x, z, r) { if (!plants) return { n: 0, tufts: 0, high: 0 }; const q = plants.inRing(x, z, r); if (q.n || q.tufts) { store.mow(x, z, r); barely(); } return q; },
+    stems(id) { const n = numberOf(id); if (!plants || n < 0 || isSown(n)) return null; const s = plants.spot(n); if (!s || givesWood(s.kind) || !plants.cutStems(n)) return null; store.grub(n); return { x: s.x, y: s.y, z: s.z, height: s.height, kind: s.kind }; },
+  };
   // A PLACE WHERE ORE IS DUG (its id, or one of near().sites) -> null, or { id, ore ('iron', 'copper', 'sulfur'), gives (what the game calls a lump of it), left (pieces still in it), holds (what it held), share (how much of it is
   // dug, 0 to 1), x, z, heading, y, long, face }: x, z the middle of the rock behind the spot where its seam is being dug, y the seam's height there; heading: the way the face looks; face(b, y): how far out of that middle the
   // rock stands on bearing b at the world's height y. `isle.sites`: them all
@@ -693,7 +703,7 @@ export async function makeIsland({ renderer, scene, camera, tier = null, sun = n
   loaded.catch((e) => onTrouble(e.message || String(e))).finally(() => away?.done());
 
   const isle = {
-    group, scene, sun, hemi, L, loaded, frame, people(list, ways = null) { persons = list || NOBODY; minding.facing = ways; }, drowse: (id, n = 1, o = {}) => taming.drowse(id, n, o, minding.api.setting() === 'friendly'), near, nearFor, through, /* what a page is about to hang on its animals (a saddle, packs): the programmes that draw it, as it is and seen through, made ahead. A promise */ hangs(...things) { const g = new THREE.Group(); g.children = things.flatMap((o) => through.hanging(o)); return renderer.compileAsync(g, camera, scene).then(() => {}, (e) => console.warn('hung on an animal: not made ready ahead', e)); }, past: through.past /* (how far behind somebody's head a view may stand before it is in an animal: seethrough.js) */, beyond: through.beyond, fell, clearFallen, pick, split, take, site, dig, get sites() { return L.sites ? L.sites.map((s) => site(s.id)).filter(Boolean) : []; }, loose: lying && lying.api, fence: fencing.api, build: building.api, planted: planted.api, tame: taming.api, nests: nesting.api, minds: minding.api, hit: minding.hit, scareOff: minding.scareOff, smell: minding.smell, smells: minding.smells, hunters: minding.hunters, fish: fishing.api, weather, saved: () => ({ ...store.saved(), ...fencing.saved(), ...building.saved(), ...taming.saved(), ...nesting.saved(), ...(sites ? { ore: sites.saved() } : {}) }), far: FAR, heightAt, waterDepthAt, waterAt, ground, seabed, waterOver, clearing: L.clearing || null, dials, setTier,
+    group, scene, sun, hemi, L, loaded, frame, people(list, ways = null) { persons = list || NOBODY; minding.facing = ways; }, drowse: (id, n = 1, o = {}) => taming.drowse(id, n, o, minding.api.setting() === 'friendly'), near, nearFor, through, /* what a page is about to hang on its animals (a saddle, packs): the programmes that draw it, as it is and seen through, made ahead. A promise */ hangs(...things) { const g = new THREE.Group(); g.children = things.flatMap((o) => through.hanging(o)); return renderer.compileAsync(g, camera, scene).then(() => {}, (e) => console.warn('hung on an animal: not made ready ahead', e)); }, past: through.past /* (how far behind somebody's head a view may stand before it is in an animal: seethrough.js) */, beyond: through.beyond, fell, clearFallen, clear, pick, split, take, site, dig, get sites() { return L.sites ? L.sites.map((s) => site(s.id)).filter(Boolean) : []; }, loose: lying && lying.api, fence: fencing.api, build: building.api, planted: planted.api, tame: taming.api, nests: nesting.api, minds: minding.api, hit: minding.hit, scareOff: minding.scareOff, smell: minding.smell, smells: minding.smells, hunters: minding.hunters, fish: fishing.api, weather, saved: () => ({ ...store.saved(), ...fencing.saved(), ...building.saved(), ...taming.saved(), ...nesting.saved(), ...(sites ? { ore: sites.saved() } : {}) }), far: FAR, heightAt, waterDepthAt, waterAt, ground, seabed, waterOver, clearing: L.clearing || null, dials, setTier,
     get exposure() { return DL.exposure; }, get hour() { return hourAt(simNow()); }, get sunHour() { return fixedHour ?? hourAt(simNow()); } /* (the hour the light stands at: whoever asks whether it is day or dark asks this one; `hour` is the clock) */, get daylight() { return DL; }, show(on) { group.visible = on; },
     get paused() { return st.paused; }, pause(on) { wantPaused = st.paused = on; if (!waiting) post({ type: 'pause', on }); }, get speed() { return st.want; }, setSpeed(v) { st.want = v; st.speed = v; post({ type: 'speed', v }); },
     // (so many hours at once, and then on at 1x by itself, not a step later: hours slept. Gives the tick it ends at; `tick` is where the run is)

@@ -21,7 +21,7 @@
 //   world   THE ISLAND'S OWN (the island's round): whatever isle.saved() gives, felled trees, picked bushes and so on, handed back as it was to
 //           makeIsland({ saved }). This file keeps it and knows nothing of what is in it
 import { makeStore } from '../../shared/players.js';
-import { ITEMS } from './goods.js?v=11';
+import { ITEMS } from './goods.js?v=12';
 import { CAST, tidyTwo } from './cast.js?v=8';
 
 export const KEY = 'mathozoic.players', FORM = 1, SCARES = ['friendly', 'adventure', 'scary'];

@@ -1,6 +1,6 @@
 // Taking turns (src/turns.js): the hardest a child is ready for has every other turn, two a little easier share the rest, and no numbers come again while others were not asked: node --test mathozoic-island/tests/*.test.mjs
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
-import { makeTurns, TURNS } from '../src/turns.js?v=1'; import { askBuild, askBatch, kindFor } from '../src/stationsum.js?v=11'; import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=10'; import { makeSum } from '../src/makesum.js?v=9'; import '../src/parts.js?v=12';
+import { makeTurns, TURNS } from '../src/turns.js?v=1'; import { askBuild, askBatch, kindFor } from '../src/stationsum.js?v=12'; import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=11'; import { makeSum } from '../src/makesum.js?v=9'; import '../src/parts.js?v=13';
 const K = [[0, 'count', true], [10, 'more', true], [20, 'trips', true], [30, 'pounds', true], [40, 'weight', false], [50, 'part', true]], seeded = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647), run = (n, f) => Array.from({ length: n }, f), tally = (L) => L.reduce((M, v) => M.set(v, (M.get(v) || 0) + 1), new Map());
 
 test('the hardest has every other turn, no kind comes twice running, nothing is far too easy and nothing over the step', () => {

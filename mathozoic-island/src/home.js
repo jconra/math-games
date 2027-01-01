@@ -8,17 +8,17 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ghost, makeShade, partOf } from './light.js?v=4';
-import { HOME } from './rules_home.js?v=11';
+import { HOME } from './rules_home.js?v=12';
 import { READY, ANSWER, ALSO, JOBS, GIFTS, LAST, STAYING, NAMES } from './letters.js?v=2';
-import * as SUM from './homesum.js?v=13';
-import { tidy, stepOf, cleanWords, contentOf, sentTo, drawnAgain, lets, waysIn } from './homeplain.js?v=13';
+import * as SUM from './homesum.js?v=14';
+import { tidy, stepOf, cleanWords, contentOf, sentTo, drawnAgain, lets, waysIn } from './homeplain.js?v=14';
 import { makeDesk } from './homepage.js?v=11';
 import { lowOf } from '../../labs/holo-ui/low.js?v=5';
 import { UNIT } from '../../labs/holo-ui/unit.js?v=1';
-import { tick, makeWave, makeTear, makeWords } from './homelight.js?v=12';
+import { tick, makeWave, makeTear, makeWords } from './homelight.js?v=13';
 import { makeFace } from './face.js?v=13';
-import { makeJobs } from './homejobs.js?v=14';
-import { makeRoom } from './homeroom.js?v=19';
+import { makeJobs } from './homejobs.js?v=15';
+import { makeRoom } from './homeroom.js?v=20';
 import { has } from '../../labs/holo-ui/type.js?v=4';
 import { SCREEN } from '../../labs/wormhole/onpeople.js?v=7';
 

@@ -18,7 +18,7 @@
 //                                                    bark there; O.cut(depth, tall) the notch so deep, and so tall at the bark, metres; O.close() no notch any more
 //   G.fell(n, way) -> the fall's handle or null; G.clear(n); G.update(dt, camera, frustum); G.near(x, z, r, out); G.ready() (all the young ones wanted grown)
 import * as THREE from 'three';
-import { DAYS, WOOD, STEPS, treeId, givesWood, growthAt, stepOf, stepGrowth, stumpDown, stumpGrey, sownUp } from './gather.js?v=5';
+import { DAYS, WOOD, STEPS, treeId, givesWood, growthAt, stepOf, stepGrowth, stumpDown, stumpGrey, sownUp } from './gather.js?v=6';
 import { cutPlant, HIGHER, stepsUp } from './cut.js?v=3';
 import { makeNotch } from './notch.js?v=2';
 import { planFall } from './fall.js?v=1';
@@ -170,6 +170,9 @@ export function makeFelled({ L, plants, group, renderer, store, heightAt, onTrou
     if (f.going >= 0) { f.going += dt / f.goes; f.sink = 0.5 * f.size * f.going * f.going; if (f.going >= 1) { f.h.state = 'gone'; if (!f.h.lies) f.h.lies = F.lies(); f.onDown(f.h.lies); f.onHit(f.h); f.onGone(f.h); f.b.fell = null; f.b.begin(); f.b.end(); if (f.open) f.open.free(); falls.delete(f.n); return; } }
     place(f);
   }
+  // ITS STUMP TAKEN OUT (island.js clear.stump): it sinks into the ground in DIG seconds, whatever was coming up out of it with it, and nothing grows there again -> what it was, or null (no stump of that number)
+  const DIG = 0.7, digs = new Map();
+  function grub(n) { const s = store.trees.has(n) && !digs.has(n) && !(falls.has(n) && falls.get(n).going < 0 && falls.get(n).h.state !== 'down') ? spotOf(n) : null; if (!s) return null; const C = cutOf(s.kind, s.hi); if (falls.has(n)) clear(n); digs.set(n, 0); dirty = true; return { x: s.x, y: s.y, z: s.z, r: C.face.r * s.size, height: C.up * s.size, kind: s.kind }; }
   // leaves and dust thrown up where it strikes
   function land(f) { bits.thud({ F: f.F, s: f.s, crown: f.crownR, from: trunkOf(f.s.kind).crownFrom * f.size, leaf: flora.recipeOf(f.s.kind).leaf, speed: f.F.strike }); }
   // (NOTHING GROWS BACK WHERE A FENCE STANDS (the game's maker; `held`, set by island.js: is this spot one of those): there a stump stays a stump, and a young tree already up goes back into it, the way it
@@ -189,13 +192,13 @@ export function makeFelled({ L, plants, group, renderer, store, heightAt, onTrou
     const pic = (s, share, w) => { const p = picOf(s.kind), i = p.n++, A = p.m.instanceMatrix.array; p.m.place(i, s.x, s.y, s.z, s.turn, s.size * share, s.tint); A[i * 16 + 3] = s.seat[0]; A[i * 16 + 7] = s.seat[1]; A[i * 16 + 11] = s.seat[2]; p.m.userData.vary[i * 4 + 3] = w; };
     for (const O of opened.values()) if (O.out) { O.C.stump.rise = [0, 0, 0, O.C.up]; add(O.C.stump, placed(O.s, O.s.size), O.s, 0, 0); }          // (its foot)
     for (const [n, own] of growing()) {
-      const s = spotOf(n); if (!s) continue; if (!own && HOLD.at && HOLD.at(s.x, s.z)) keepDown(n, dt); const age = own ? store.now - own.at : store.age(n), g = own ? store.sprout(n) : growthAt(age), f = falls.get(n), r = flora.recipeOf(s.kind), d = Math.hypot(s.x - e.x, s.y + 1 - e.y, s.z - e.z);
+      const s = spotOf(n); if (!s) continue; const dig = digs.has(n) ? digs.get(n) + dt / DIG : 0; if (dig) { busyMix = true; if (dig >= 1) { digs.delete(n); store.grub(n); spots.delete(n); continue; } digs.set(n, dig); } if (!own && HOLD.at && HOLD.at(s.x, s.z)) keepDown(n, dt); const age = own ? store.now - own.at : store.age(n), g = own ? store.sprout(n) : growthAt(age), f = falls.get(n), r = flora.recipeOf(s.kind), d = Math.hypot(s.x - e.x, s.y + 1 - e.y, s.z - e.z);
       // the stump (while a far tree's picture is handing over, that much of it)
       if (!own) { const C = cutOf(s.kind, s.hi), sunk = stumpDown(g), hand = f && f.going < 0 ? f.far * Math.max(0, 1 - f.t / FADE) : 0; C.stump.rise = [fpx / STUMP_PX[1], fpx / STUMP_PX[0], 1, C.up];
-      if (sunk < 1) add(C.stump, placed(s, s.size, sunk * (C.up * 1.15 + C.face.r * 0.3) * s.size), s, hand, stumpGrey(age)); if (hand > 0) { pic(s, 1, -(1 - hand)); busyMix = true; } }
+      if (sunk < 1) add(C.stump, placed(s, s.size, Math.max(sunk, dig * dig) * (C.up * 1.15 + C.face.r * 0.3) * s.size), s, hand, stumpGrey(age)); if (hand > 0) { pic(s, 1, -(1 - hand)); busyMix = true; } }
       if (g <= 0) continue; if (f && f.going < 0) clear(n);          // (a fallen tree nobody took is gone when the shoot comes up)
       // the young tree: its height now, and the step it is drawn at
-      const share = sizeShare(r, g), tall = share * s.height, out = own ? sownUp(age) : 1, drop = (1 - out) * (tall + 0.03); if (out < 1) busyMix = true; const px = tall * fpx / Math.max(1, d), asPic = Math.min(1, Math.max(0, (PICTURE[1] - px) / (PICTURE[1] - PICTURE[0])));
+      const share = sizeShare(r, g), tall = share * s.height, out = own ? sownUp(age) : 1, drop = Math.max(1 - out, dig * dig) * (tall + 0.03); if (out < 1) busyMix = true; const px = tall * fpx / Math.max(1, d), asPic = Math.min(1, Math.max(0, (PICTURE[1] - px) / (PICTURE[1] - PICTURE[0])));
       ball.center.set(s.x, s.y + tall / 2, s.z); ball.radius = tall * 0.8 + 1; const seen = px > PICTURE[1] && frustum.intersectsSphere(ball), last = STEPS.length - 2;
       if (g >= 1) {
         // (grown: over to the very tree that stood here, then that one back into the forest)
@@ -225,7 +228,7 @@ export function makeFelled({ L, plants, group, renderer, store, heightAt, onTrou
     for (const O of opened.values()) if (O.out) { const s = O.s, w = s.height * TRUNK_SHARE[s.kind]; if (Math.hypot(s.x - x, s.z - z) < r + w) trunks.push({ id: treeId(s.n), x: s.x, z: s.z, r: w, kind: s.kind, height: s.height, wood: true }); }          // (it stands, as the forest's do)
     for (const q of store.sown.values()) { if (q.up || q.kind === 'berry') continue; const tall = sizeShare(flora.recipeOf(q.kind), store.sprout(q.n)) * q.h, w = Math.max(0.03, tall * TRUNK_SHARE[q.kind]); if (tall > 1.2 && Math.hypot(q.x - x, q.z - z) < r + w) trunks.push({ id: treeId(q.n), x: q.x, z: q.z, r: w, kind: q.kind, height: tall, wood: false, young: true, grown: store.sprout(q.n) }); }
     for (const [n] of store.trees) {
-      const s = spots.get(n); if (!s) continue; const d = Math.hypot(s.x - x, s.z - z); const f = falls.get(n);
+      const s = spots.get(n); if (!s || digs.has(n)) continue; const d = Math.hypot(s.x - x, s.z - z); const f = falls.get(n);
       if (f && f.h.lies && f.going < 0) { const l = f.h.lies, mx = (l.from[0] + l.to[0]) / 2, mz = (l.from[2] + l.to[2]) / 2, half = Math.hypot(l.to[0] - l.from[0], l.to[2] - l.from[2]) / 2; if (Math.hypot(mx - x, mz - z) < r + half) fallen.push({ id: treeId(n), kind: s.kind, x: mx, z: mz, r: (l.r0 + l.r1) / 2, heading: Math.atan2(l.to[0] - l.from[0], l.to[2] - l.from[2]), half, from: l.from, to: l.to, top: Math.max(l.from[1] + l.r0, l.to[1] + l.r1) }); }
       if (d > r + 2) continue; const g = growthAt(store.age(n)), C = cutOf(s.kind, s.hi), down = stumpDown(g), tall = g > 0 ? sizeShare(flora.recipeOf(s.kind), g) * s.height : 0;
       if (down < 0.6) stumps.push({ id: treeId(n), kind: s.kind, x: s.x, z: s.z, r: C.face.r * s.size, height: C.up * s.size * (1 - down), top: s.y + C.up * s.size * (1 - down), low: true });
@@ -233,7 +236,7 @@ export function makeFelled({ L, plants, group, renderer, store, heightAt, onTrou
     }
   }
   // (what is down already when the island is made: out of the forest, and its young trees grown before the first look)
-  for (const n of store.trees.keys()) plants.setDown(n, true);
+  for (const n of store.trees.keys()) plants.setDown(n, true); for (const n of store.gone) plants.setDown(n, true);
   function wants() { for (const [n, own] of growing()) { const s = spotOf(n); if (!s) continue; if (!own) cutOf(s.kind, s.hi); const g = own ? store.sprout(n) : growthAt(store.age(n)); if (g > 0) stepBatch(s.kind, stepOf(g)); } }
   const ready = () => (jobs.size ? new Promise((go) => idle.push(go)) : Promise.resolve());
   // a kind's shapes made ahead, and one copy of each program for the first look to make ready (steps.js; hidden: no copy is drawn until one is felled)
@@ -242,5 +245,5 @@ export function makeFelled({ L, plants, group, renderer, store, heightAt, onTrou
     { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(12), 4)); const m = new THREE.Mesh(g, dimOf()); m.name = 'a notch in the shade'; m.visible = false; m.userData.look = 'felled 0'; group.add(m); }
     for (const k of WOOD) { const C = cutOf(k); trunkOf(k); yield; if (!C.fallers.length) C.fallers.push(new Batch(G, k, C.above, { height: C.height, mid: C.mid })); for (const b of [C.stump, C.fallers[0]]) { b.begin(); b.add(O, none); b.end(); b.mesh.visible = false; b.mesh.userData.look = 'felled ' + (WOOD.indexOf(k) % 3); } yield; }
   }
-  return { G, sown() { dirty = true; }, step: stepBatch, set held(f) { HOLD.at = f; dirty = true; }, fell, clear, update, near, ready, wants, ahead, falls, opened, store, bits, spotOf, cutOf, upOf, steps, get waiting() { return jobs.size; }, get batches() { return used; } };
+  return { G, sown() { dirty = true; }, step: stepBatch, set held(f) { HOLD.at = f; dirty = true; }, fell, grub, clear, update, near, ready, wants, ahead, falls, opened, store, bits, spotOf, cutOf, upOf, steps, get waiting() { return jobs.size; }, get batches() { return used; } };
 }

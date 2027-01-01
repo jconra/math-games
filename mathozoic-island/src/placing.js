@@ -9,11 +9,11 @@ import { drawFrame, drawButton, drawTab, drawSlot, outline, glow, INK } from '..
 import { write, widthOf, fitted } from '../../labs/holo-ui/type.js?v=4';
 import { BUILD } from '../../labs/holo-ui/items.js?v=6';
 import { apart, headingOf } from '../../labs/dino/footprint.js?v=2';
-import { BUILDINGS } from './rules_things.js?v=10';
-import { a as an, word } from './say.js?v=10';
-import { waits, sections } from './way.js?v=7';
+import { BUILDINGS } from './rules_things.js?v=11';
+import { a as an, word } from './say.js?v=11';
+import { waits, sections } from './way.js?v=8';
 import { lightOf, footOn } from './glow.js?v=6';
-import { reason, snapped, nameOn, pageOf, TABS } from './spot.js?v=10';
+import { reason, snapped, nameOn, pageOf, TABS } from './spot.js?v=11';
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1), WIDE = 250 /* (the tabs') */, PARTS = [1.05, 0.9, 1.45, 0.9];          // (the four buttons in one row: each as wide as its word wants)
 

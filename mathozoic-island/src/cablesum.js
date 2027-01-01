@@ -1,7 +1,7 @@
 // THE COPPER CABLE'S SUMS (cable.js): how much copper so many metres take, and its one question, about this very cable. Plain, no page (tests/cable.test.mjs).
 //   barsFor(metres) -> whole bars        askCable({ metres, bars, have }, { grade, rand, kind, turns }) -> Q, as labs/holo-ui/ask.js shows one
 import { POWER } from './rules_power.js?v=2';
-import { put, near, taken, times, shared, kindFor } from './stationsum.js?v=11';
+import { put, near, taken, times, shared, kindFor } from './stationsum.js?v=12';
 const EACH = POWER.cable.each, bars1 = (n) => (n === 1 ? 'bar' : 'bars');
 export const barsFor = (metres) => Math.max(1, Math.ceil(metres / EACH - 1e-9));
 export function askCable({ metres, bars = barsFor(metres), have = 0 }, { grade = 0, rand = Math.random, kind = null, turns = null } = {}) {

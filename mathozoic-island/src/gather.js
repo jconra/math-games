@@ -23,22 +23,22 @@ import { spotOf } from '../../labs/holo-ui/unit.js?v=1';
 import { PAGES } from '../../labs/holo-ui/holo.js?v=10';
 import { makeAsk } from '../../labs/holo-ui/ask.js?v=14';
 import { besideOf, quicken, CUT, WAYS } from '../../labs/holo-ui/swing.js?v=3';
-import { piecesOf } from '../../labs/dino/boulders.js?v=10';
+import { piecesOf } from '../../labs/dino/boulders.js?v=11';
 import { shapes as stones } from '../../labs/dino/rock.js?v=4';
 import { inside, BODY } from '../../labs/dino/walk.js?v=6';
 import { TRUNK_SHARE } from '../../labs/dino/jungle.js?v=11';
 import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js?v=2';
-import { askBush } from './berrysum.js?v=8';
+import { askBush } from './berrysum.js?v=9';
 import { RULES } from './rules.js?v=13';
-import { GOES } from './carry.js?v=27';
+import { GOES } from './carry.js?v=28';
 import { turnTo } from './people.js?v=18';
 import { heardTree, heardStone } from './sounds.js?v=20';
-import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, swingsWith, tooThick, axeAt, restOf, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=19';
+import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, swingsWith, tooThick, axeAt, restOf, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=20';
 import { barkAt, middleOf, stoneAt, makeBite } from './bite.js?v=3';
 import { standAt, contact } from './stand.js?v=3';
 import { makeBend } from './bend.js?v=3';
 import { makeArms } from './arms.js?v=3';
-import { isSown } from '../../labs/dino/gather.js?v=5';          // (a bush you planted bears more than a wild one: rules_farm.js)
+import { isSown } from '../../labs/dino/gather.js?v=6';          // (a bush you planted bears more than a wild one: rules_farm.js)
 import { FARM } from './rules_farm.js?v=1';
 import { counting } from './counted.js?v=3';
 import { bring } from './step.js?v=3';
@@ -81,7 +81,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     for (const m of G.more) m.here(p, out);
     return out;
   }
-  const things = { list: [] }; const what = { tree: 'wood', stone: 'rock', berries: 'berries' }, gives = (t) => t.gives || what[t.kind], wayOf = (t) => WAYS[toolFor(t)] || WAYS.axe, full = (id) => carry.fits(id, 1) === 0;
+  const things = { list: [] }; const what = { tree: 'wood', stone: 'rock', berries: 'berries' }, gives = (t) => t.gives || what[t.kind], wayOf = (t) => WAYS[toolFor(t)] || WAYS.axe, full = (id) => !!id && carry.fits(id, 1) === 0;          // (nothing comes of a stump: clear.js)
   function signOf(t) {
     if (!t) return null; const touch = input.touch, S = { key: key(), text: '', dull: false, up: 0, aside: 12, at: null };
     if (t.use) { S.beast = t.beast; const s = by(t).sign(t, S); if (s && !s.at) s.at = E.set(t.x, (t.y ?? floor(t.x, t.z)) + 0.9, t.z).clone(); /* (a part that does not say where: over the thing itself. With none, signs.js stopped every frame) */ return s; }
@@ -135,7 +135,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     if (kind) { const axe = bestTool(carry.inv, kind); if (!axe) return true; if (carry.hand !== axe) { carry.hold(axe); play('to hand', at(me.pos, 1)); } }
     J = { t, state: 'come', auto: G.math, time: 0, done: 0, into: 0, wait: REST, seed: seed++ }; if (t.kind === 'berries') J.to = toBush(t); else { J.T = again(t) || standFor_(t); J.to = J.T.spot; }
     const p = paid.get(t.id), foot = at(t, 0); J.foot = foot;
-    if (G.math && !p) {
+    if (G.math && !p && !t.free) {
       let q = dealt.get(t.id); if (!q) { bring(player, t.kind === 'site' ? 'ore' : t.kind); q = deal(player, t.kind === 'site' ? 'ore' : t.kind, { rand: Math.random }); if (t.asks) q = t.asks(q); if (t.kind === 'berries') q = askBush(q, { n: bushGives(t.id, t.height) }); } dealt.set(t.id, q); J.state = 'ask'; J.q = q; J.wide = t.r; still(true); play('card opens');
       ask.open({ at: foot, up: UP[t.kind], wide: J.wide, who: () => (view.own ? null : me.pos), to: { x: J.to[0], z: J.to[1] }, q, pick: (i, how) => { answer(player, q, i, { ms: how.ms, helped: how.helped, now: Date.now() }); saved(); play(how.right ? 'right' : 'wrong'); }, left: () => { still(false); play('card shuts'); if (J && J.q === q) J = null; },
         done: () => { still(false); play('card shuts'); if (!J || J.q !== q) return; dealt.delete(t.id); paid.set(t.id, { swings: q.chops ? swingsFor(q.chops) : null, chops: q.chops, done: 0 }); go(); } });
@@ -145,7 +145,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
   // (answered, or no question to answer: to work as soon as you stand there)
   function go() {
     const t = J.t; let p = paid.get(t.id); J.state = 'come'; J.time = 0; J.stuck = false; J.on = J.not = null; if (t.kind === 'berries') { if (!G.math) ring(t); return; } if (!p) paid.set(t.id, p = { swings: null, chops: null, done: 0 });
-    J.swings = swingsWith((p && p.swings) || swingsBy(t.kind, t.kind === 'tree' ? t.r : t.size || 0), bestTool(carry.inv, toolFor(t))); J.chops = p ? p.chops : null;
+    J.swings = swingsWith((p && p.swings) || t.swings || swingsBy(t.kind, t.kind === 'tree' ? t.r : t.size || 0), bestTool(carry.inv, toolFor(t))); J.chops = p ? p.chops : null;
     // (begun with another tool: as far through it as it was)
     if (p.of && p.of !== J.swings) p.done = Math.min(J.swings - 1, Math.floor(p.done * J.swings / p.of)); p.of = J.swings; J.done = p.done; ring(t);
   }

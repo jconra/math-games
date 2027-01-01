@@ -3,9 +3,9 @@
 //   mendOf({ look, gate, left, of }) -> { id, per, n, gone }     what it is mended with ('wood' | 'rock' | 'iron'), how much one gives back, how many it takes, how much is gone
 //   askMend({ id, per, n, gone, left, of, have }, { grade, rand, kind, turns }) -> Q, as labs/holo-ui/ask.js shows one
 import { LOOKS } from '../../labs/dino/fence.js?v=7';
-import { eachOf } from './plans.js?v=11';
-import { nameOf } from './fencesum.js?v=18';
-import { put, near, taken, shared, kindFor } from './stationsum.js?v=11';
+import { eachOf } from './plans.js?v=12';
+import { nameOf } from './fencesum.js?v=19';
+import { put, near, taken, shared, kindFor } from './stationsum.js?v=12';
 
 // (a piece is as strong as what it was built of: a log is a third of thirty, so a whole piece is never cheaper to build again than to mend)
 export function mendOf({ look, gate = false, left, of }) { const e = eachOf(gate && LOOKS[look]?.gate ? LOOKS[look].gate : look), per = Math.round(of / e.n), gone = of - left; return { id: e.id, per, n: Math.ceil(gone / per), gone }; }

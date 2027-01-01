@@ -15,6 +15,11 @@ export const WEAPONS = {
 };
 // a stab with both hands: harm, how far before your middle its point comes (metres), and how far to either side it still meets something
 export const STAB = { harm: 15, long: 2.35, wide: 0.55 };
+// THE MACHETE (clear.js; wield.js 'slash'), no more than one hand's: harm, how near an animal's side must be, metres, and how far to a side of you. What a cut clears: `ahead` metres before you, `ring` metres round; `stems` blows for a
+// clump of bamboo, a banana, a tree fern. STAND-INS
+export const MACHETE = { harm: 20, long: 1.9, turn: 0.95, ahead: 1.15, ring: 1.05, stems: 2, tells: 3, held: 0.25 };
+// A STUMP chopped out of the ground with any axe: so many swings for one this thick (its radius, metres), an iron axe half of them (rules.js swings.iron)
+export const STUMP = { small: [0.12, 3], big: [0.7, 6] };
 // two hits send a T. rex limping off for good, three bring it down
 // the gauss gun at the power board ("the gauss gun needs the base's power"): how near you stand, metres; how much power the base must have to spare; seconds for each shot
 export const GAUSS = { near: 2.6, needs: 1, each: 0.55 };          // STAND-INS

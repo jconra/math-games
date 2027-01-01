@@ -675,6 +675,10 @@ tower, `rules_things.js` `alarm`, while it has power), `true` everyone near you,
 
 ## Weapons
 
+**Clearing the ground** (`clear.js`; numbers `rules_weapons.js` `MACHETE`, `STUMP`): at a stump the sign says "Clear the stump" (any axe, 3 to 6 blows, half with an iron one, no question). With the machete in hand (workbench: 1 iron bar,
+1 stick, 1 rope) the left button or a tap on the round mark swings it, held it goes on: what is low before you goes down, a clump of stems takes two blows, and an animal gets 20 points of harm, never on Friendly and never one of your own. What is cleared stays clear.
+In the console: `__game.systems.of.clear.cut(yaw)`, `__game.isle.clear`.
+
 `weapons.js` is one system (a line in `systems.js`); every number is in `rules_weapons.js`, stand-ins till the game's maker says. On Friendly nothing is aimed at anybody and no weapon is offered (`batch.js` `UNOFFERED`).
 - `wield.js` how the body holds and moves them, laid over the grip (`labs/holo-ui/grip.js`): bow, spear raised and thrown, the stab, rifle and its bolt, gauss gun, the ballista's two grips. `STANCE` where feet, chest and head go, `TIMES` how long each move takes
 - `flight.js` what flies, as plain sums: it falls exactly 1 m in so many metres, as its question says. An animal that walks is met where the sight was on it (`lead`), one that runs has to be led by eye; one behind the lab or a hill is not in the sight (`hidden`). `stuck.js` what stays where it struck, the glint, the trail. What it does to an animal is `isle.hit` (`labs/dino/minding.js`)

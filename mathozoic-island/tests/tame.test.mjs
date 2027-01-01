@@ -51,9 +51,9 @@ test('on its back: a trunk stops it or it slides by, and it never gets into one;
 test('a saddle is for models there are, and his two are both used', () => { const names = Object.values(MODELS).flatMap((F) => Object.values(F).map((m) => m.grown)); for (const k of Object.keys(SEATS)) assert.ok(names.includes(k), k); assert.ok(Object.values(SEATS).some((s) => s.big) && Object.values(SEATS).some((s) => !s.big)); });
 
 // ---- what it carries ----
-import { LOAD } from '../src/rules_tame.js?v=10'; import { weight } from '../../labs/holo-ui/logic.js?v=9'; import { listOf } from '../src/batch.js?v=11';
+import { LOAD } from '../src/rules_tame.js?v=10'; import { weight } from '../../labs/holo-ui/logic.js?v=9'; import { listOf } from '../src/batch.js?v=12';
 test('its pack is kept with it as a short list, and is the same pack when the game is opened again', async () => {
-  const src = fs.readFileSync(new URL('../src/beastpack.js', import.meta.url), 'utf8'), at = src.indexOf('export function packOf'), { store, add } = await import('../../labs/holo-ui/logic.js?v=9'), { ITEMS } = await import('../src/goods.js?v=11'); const packOf = new Function('store', 'add', 'ITEMS', 'LOAD', src.slice(at, src.indexOf('\n', at)).replace('export ', '') + '\nreturn packOf;')(store, add, ITEMS, LOAD);
+  const src = fs.readFileSync(new URL('../src/beastpack.js', import.meta.url), 'utf8'), at = src.indexOf('export function packOf'), { store, add } = await import('../../labs/holo-ui/logic.js?v=9'), { ITEMS } = await import('../src/goods.js?v=12'); const packOf = new Function('store', 'add', 'ITEMS', 'LOAD', src.slice(at, src.indexOf('\n', at)).replace('export ', '') + '\nreturn packOf;')(store, add, ITEMS, LOAD);
   const a = packOf([['wood', 12], ['berries', 40], ['no such thing', 3]], 400), L = JSON.parse(JSON.stringify(listOf(a))), b = packOf(L, 400); assert.equal(weight(a), weight(b)); assert.ok(weight(a) > 0 && weight(a) <= 400); assert.ok(!L.some((q) => q[0] === 'no such thing')); const full = packOf([['wood', 60]], 100); assert.equal(weight(full), weight(packOf([['wood', 60]], 9999)), 'a pack from an older game that is over what it holds now loses nothing'); assert.equal(full.limit, 100);
 });
 test('pushed one way through jungle it finds its own way round the trunks, a small one and a Triceratops, and never through one', () => {
@@ -62,7 +62,7 @@ test('pushed one way through jungle it finds its own way round the trunks, a sma
     const q = { x: 0, z: 0, h: 2.5, v: 0 }; for (let i = 0; i < 40 * 60; i++) { const near = T.filter((t) => Math.hypot(t.x - q.x, t.z - q.z) < A.half + A.r + 6); steps(q, 1 / 60, { to: 0, push: 1 }, A, { can: all, shapes: near }); if (i % 20 === 0) for (const t of near) assert.ok(inside(t, q.x, q.z, A.r)[0] < 0.05, 'through a trunk'); } assert.ok(q.z > 30, `${A.kg} ${seed}: ${q.z}`);
   }
 });
-import { inFront } from '../src/reach.js?v=19'; import { capsuleOf } from '../../labs/ecosystem-rt/physics.js?v=36'; import { SPECIES } from '../../labs/ecosystem-rt/species.js?v=39';
+import { inFront } from '../src/reach.js?v=20'; import { capsuleOf } from '../../labs/ecosystem-rt/physics.js?v=36'; import { SPECIES } from '../../labs/ecosystem-rt/species.js?v=39';
 test('its pack stays open wherever its sign shows: at its head, at its side, small and huge', () => {
   const src = fs.readFileSync(new URL('../src/beastpack.js', import.meta.url), 'utf8'), line = (n) => { const i = src.indexOf('export const ' + n); assert.ok(i >= 0, n); return src.slice(i, src.indexOf('\n', i)).replace('export ', ''); }, { packReach, flank } = new Function('LOAD', 'clamp', line('packReach') + '\n' + line('flank') + '\nreturn { packReach, flank };')(LOAD, (v, a, b) => Math.max(a, Math.min(b, v)));
   for (const kind of ['horned', 'clubtail', 'longneck', 'runner', 'duckbill']) { const sp = SPECIES.find((q) => q.id === kind); assert.ok(sp, kind); for (const len of [2, 4, 6.5, 8, 12, 20, 26]) { const [half, r] = capsuleOf(len, sp.shape.body), a = { half, wide: r * 2 }; let shown = 0;

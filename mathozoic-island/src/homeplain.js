@@ -1,6 +1,6 @@
 // THE WAY HOME, WORKED OUT: plain data in, plain data out, no page and no three.js (tests/home.test.mjs). home.js, homepage.js, homejobs.js, homegifts.js and homeroom.js do what it says.
 import { has } from '../../labs/holo-ui/type.js?v=4';
-import { HOME } from './rules_home.js?v=11';
+import { HOME } from './rules_home.js?v=12';
 import { READY, JOBS, NAMES, WELCOME } from './letters.js?v=2';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');

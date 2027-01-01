@@ -2,11 +2,11 @@ import { readdirSync, readFileSync } from 'fs';
 // The sawmill as plain sums: where its log is, what it makes, what it asks, what comes back of it (src/millpose.js, batch.js, stationsum.js): node --test mathozoic-island/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import '../src/goods.js?v=11';
+import '../src/goods.js?v=12';
 import { pose, down, CUTS, LONG, FAR } from '../src/millpose.js?v=1';
-import { recipe, takes, works, coming, lying, holding, undone, rowsFor, saysOf } from '../src/batch.js?v=11';
-import { askBatch } from '../src/stationsum.js?v=11';
-import { BUILDINGS } from '../src/rules_things.js?v=10';
+import { recipe, takes, works, coming, lying, holding, undone, rowsFor, saysOf } from '../src/batch.js?v=12';
+import { askBatch } from '../src/stationsum.js?v=12';
+import { BUILDINGS } from '../src/rules_things.js?v=11';
 import { STATIONS as R } from '../src/rules_stations.js?v=2';
 
 const M = 'sawmill', saw = recipe('board', M), SECS = R.sawmill.secs, near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} and ${b}`);

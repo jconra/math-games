@@ -10,7 +10,7 @@ import { makeNet, NET } from './netsum.js?v=1';
 import { launch, step as fly, speedFor } from './flight.js?v=2';
 import { ropeStuff } from './rope.js?v=3';
 import { NETTED } from './quality.js?v=20';
-import { OVER } from './rules_weapons.js?v=4';
+import { OVER } from './rules_weapons.js?v=5';
 import { count } from '../../labs/holo-ui/logic.js?v=9';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), V = new THREE.Vector3(), Q = new THREE.Quaternion(), ease = (u) => { u = clamp(u); return u * u * (3 - 2 * u); };
