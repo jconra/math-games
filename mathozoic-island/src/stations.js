@@ -185,7 +185,7 @@ export async function make(G) {
     tells() { if (!plan.seen) { plan.asked = true; plan.wait = Math.min(plan.wait, 1); } },
     // P: the page, its question, a crate's hologram, a building being put up
     aside() { const was = !!J || !!S.page?.on || !!S.crate?.up; stop(); S.page?.stop(); S.crate?.away(); return was; }, draw(r) { S.crate?.draw(r); S.page?.draw?.(r); },
-    plain: () => ({ next, ...(had.size ? { met: [...had] } : {}), ...(S.fab && Object.keys(S.fab.data).length ? { fab: S.fab.data } : {}), list: [...recs.values()].map((b) => ({ id: b.id, kind: b.kind, x: +b.x.toFixed(3), z: +b.z.toFixed(3), turn: b.turn, ...(sum(b.put) && !b.built ? { put: b.put } : {}), ...(b.paid ? { paid: 1 } : {}), ...(b.built ? { built: 1 } : {}), ...(Object.keys(b.data).length ? { data: b.data } : {}) })) }),
+    plain: () => ({ next, ...(had.size ? { met: [...had] } : {}), ...Object.fromEntries(S.fixed.filter((b) => Object.keys(b.data).length).map((b) => [b.id, b.data])), list: [...recs.values()].map((b) => ({ id: b.id, kind: b.kind, x: +b.x.toFixed(3), z: +b.z.toFixed(3), turn: b.turn, ...(sum(b.put) && !b.built ? { put: b.put } : {}), ...(b.paid ? { paid: 1 } : {}), ...(b.built ? { built: 1 } : {}), ...(Object.keys(b.data).length ? { data: b.data } : {}) })) }),
   };
   const placing = S.placing = makePlacing(S);
   // the first kinds

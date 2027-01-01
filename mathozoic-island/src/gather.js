@@ -21,7 +21,7 @@ import { STAND } from '../../pi-nebula/src/player.js';
 import { ITEMS, bestTool, swingsFor } from '../../labs/holo-ui/logic.js?v=9';
 import { spotOf } from '../../labs/holo-ui/unit.js?v=1';
 import { PAGES } from '../../labs/holo-ui/holo.js?v=10';
-import { makeAsk } from '../../labs/holo-ui/ask.js?v=14';
+import { makeAsk } from '../../labs/holo-ui/ask.js?v=15';
 import { besideOf, quicken, CUT, WAYS } from '../../labs/holo-ui/swing.js?v=3';
 import { piecesOf } from '../../labs/dino/boulders.js?v=11';
 import { shapes as stones } from '../../labs/dino/rock.js?v=4';

@@ -113,6 +113,12 @@ const DRAW = {
     const one = p.last && p.parts > 1 && ((p.lit || 0) === 1 || p.parts - gone === 1); if (p.parts > 1) for (let i = 0; i < (build ? m : p.parts); i++) { if (i + 1 > from && i < from) continue; const S = clamp(u * 0.3, 6.5, 11); say(g, one ? '?' : p.each, X + (i + 0.5) * u, Y + H / 2 + S / 2, S, { colour: i < from ? HOT : INK.soft }); }
     if (gone) say(g, 'eaten', X + W - gone * u / 2, Y + H + 14, 8.5, { colour: INK.soft }); if (p.last && !one) { const a = X, b = X + on * u; line(g, [[a, Y + H + 5], [a, Y + H + 10], [b, Y + H + 10], [b, Y + H + 5]], 1, HOT); say(g, '?', (a + b) / 2, Y + H + 25, 11); } else if (p.lit && !p.last) say(g, 'iron', X + on * u / 2, Y + H + 14, 8.5, { colour: INK.hot }); if (p.percent && !p.last && !gone) say(g, '10%', X + u / 2, Y + H + 14, 8.5, { colour: INK.hot });
   },
+  // ── the sum itself, written out ── for a question of two steps or more (the game's maker, 2027-01-01: "Just showing the math question makes it clear and they still need to do the math").
+  // top: the sum; under: what it is all divided by, under a line; head: a triceratops beside it
+  sum(g, p, x, y, w, h) {
+    const side = p.head ? 74 : 0, room = w - side - 16, S = Math.min(20, 20 * room / Math.max(1, widthOf(p.top, 20))), W = widthOf(p.top, S), cx = x + (w - side) / 2, mid = y + h / 2; if (p.under) { say(g, p.top, cx, mid - 9, S); line(g, [[cx - W / 2 - 10, mid], [cx + W / 2 + 10, mid]], 1.5, HOT); say(g, p.under, cx, mid + S + 7, S); } else say(g, p.top, cx, mid + S * 0.36, S);
+    if (p.head) triceratops(g, x + w - 38, mid + 2, 27);
+  },
   // ── bushes and who eats from them ──
   bushes(g, p, x, y, w, h) {
     const L = p.groups ? p.groups.map((v) => [v, 0]) : [...Array(p.n).fill([p.each, 0]), ...Array(p.m || 0).fill([p.more, 1])], side = p.eat || p.baskets ? 76 : 0, n = L.length, u = Math.min((w - side) / n, 62), X = x + (w - side - n * u) / 2, b = y + h - 17, big = Math.min(u * 0.92, h - 18);

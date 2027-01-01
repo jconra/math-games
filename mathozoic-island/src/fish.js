@@ -15,7 +15,7 @@ import { SHOAL } from './quality.js?v=20';
 import { bankAt, bankStill, makeShoal } from './shoal.js?v=1';
 import { makeDrops } from './drops.js?v=1';
 import { ask } from './fishsum.js?v=9';
-import './fishpics.js?v=2';
+import './fishpics.js?v=3';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (u) => { u = clamp(u); return u * u * (3 - 2 * u); }, NONE = { x: 0, y: 0, mag: 0 }, FULL = 'Full: drop something first';
 // (how far the point goes from where it is held ready to where it is at the end of the thrust: along the aim, up from it, to the left of it; measured. SEEN: from how far round your side the view shows it, at the least and the most, and from how high)

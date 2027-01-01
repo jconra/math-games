@@ -6,11 +6,11 @@
 //   B.feed(id), B.toss(id), B.stroke(id), B.wants(r): 'berries', 'meat' or '' (it is not hungry), B.job, B.before(dt, o, push), B.hands(dt), B.step(dt), B.plain()
 import * as THREE from 'three';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=9';
-import { pounds } from '../../labs/dino/feedsum.js?v=4';
+import { pounds } from '../../labs/dino/feedsum.js?v=5';
 import { EGGS } from '../../labs/dino/eggkinds.js?v=2';
 import { makeHeel, atLab, doorSpot } from './heel.js?v=4';
 import { makeTread } from './tread.js?v=1';
-import { askBaby } from './eggsum.js?v=4';
+import { askBaby } from './eggsum.js?v=5';
 import { TOSS, swing, landsAt, inAir, dropped, bites, spread } from './toss.js?v=1';
 import { lookOf } from './hunter.js?v=14';
 import { makeCoat } from './coat.js?v=3';

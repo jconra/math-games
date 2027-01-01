@@ -1,6 +1,6 @@
 // THE PICTURES FOR THE QUESTIONS AT THE WATER (fishsum.js), drawn in light on the card: they join labs/holo-ui/askpics.js's own when this is loaded.
 //   { type: 'reachdown', out, down, squares }     the bank, your hand, the fish under the water: so far out, so far down, and the spear's own slanting way      a thing to count: 'fish'
-import { DRAW, SHAPE, FILL } from '../../labs/holo-ui/askpics.js?v=5';
+import { DRAW, SHAPE, FILL } from '../../labs/holo-ui/askpics.js?v=6';
 import { glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write } from '../../labs/holo-ui/type.js?v=4';
 

@@ -13,7 +13,7 @@ import { POWER } from './rules_power.js?v=2';
 import { makeLamp } from './powerlamp.js?v=1';
 import { makeWinding } from './winding.js?v=1';
 import { gripOf } from './mategrip.js?v=4';
-import { FULL, dark, ran, sunOf, wound } from './powersum.js?v=6';
+import { FULL, dark, ran, sunOf, wound } from './powersum.js?v=7';
 
 // (his model at this size; its axle and the middle of its grip in his own units, the angle the grip stands at as he made it)
 const K = 0.95, AXLE = [0.2, 0.4395, -0.0055], GRIP = [0.418, 0.328, -0.1525], ROUND = Math.hypot(GRIP[1], GRIP[2]) * K, A0 = Math.atan2(GRIP[1], GRIP[2]), THICK = 0.043, SIT = 0.17, STAND = [GRIP[0] * K, SIT + 0.56], TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 };

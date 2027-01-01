@@ -57,9 +57,9 @@ test('every question at every board: right, four whole answers, and a Help that 
   assert.deepEqual([...had].sort(), [...KINDS].sort());
 });
 test('the numbers of the board stand in the question, in plain words', () => {
-  assert.deepEqual(ask(set({ wheel: 4 }, LABS), 'fabricator', { grade: 10 }).lines, ['The water wheel makes 4. The fabricator needs 3:', 'how much is left?']);
-  const two = set({ wheel: 4, wheel2: 4 }, LABS, ['lamps']); assert.equal(ask(two, 'fabricator', { kind: 'groups' }).right, 8); assert.deepEqual(ask(two, 'fabricator', { kind: 'more' }).lines, ['"Wormhole: a message" needs 20. You make 8. Each water wheel makes 4:', 'how many more water wheels?']); assert.equal(ask(two, 'fabricator', { kind: 'more' }).right, 3);
-  assert.match(ask(two, 'fabricator', { grade: 40 }).lines[0], /^You make 800 watts, and 100 are in use\. The fabricator needs 300:$/);
+  assert.deepEqual(ask(set({ wheel: 4 }, LABS), 'fabricator', { grade: 10 }).lines, ['The water wheel makes 4 power. The fabricator needs 3.', 'How much power is left?']);
+  const two = set({ wheel: 4, wheel2: 4 }, LABS, ['lamps']); assert.equal(ask(two, 'fabricator', { kind: 'groups' }).right, 8); assert.deepEqual(ask(two, 'fabricator', { kind: 'more' }).lines, ['"Wormhole: a message" needs 20 power. You make 8. Each water wheel makes 4.', 'How many more water wheels do you need?']); assert.equal(ask(two, 'fabricator', { kind: 'more' }).right, 3);
+  assert.match(ask(two, 'fabricator', { grade: 40 }).lines[0], /^You make 800 watts\. You are using 100 of them\. The fabricator needs 300 more\.$/);
   assert.match(ask(two, 'lamps', { kind: 'watts' }) ? '' : 'none', /none/); assert.match(ask(set({ wheel: 4 }, LABS), 'lamps', { grade: 10 }).lines[0], /The lab lights need 1/);
 });
 test('never twice the same in a day, and in the end none at all: then it is just the switch', () => {

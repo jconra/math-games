@@ -9,8 +9,8 @@ import { seeded, workOf } from '../../../mathwood-valley/src/math/longwork.js';
 import { PLACES } from '../../../mathwood-valley/src/levels/places.js';
 globalThis.Path2D = class { constructor() { this.p = []; } moveTo(x, y) { this.p.push([x, y]); } lineTo(x, y) { this.p.push([x, y]); } };
 const { LADDER, STEPS, recipe, all, fits, build, make } = await import('../making.js?v=10');
-await import('../makepics.js?v=10');
-const { drawPic, heightOf, isWide, flow } = await import('../askpics.js?v=5');
+await import('../makepics.js?v=11');
+const { drawPic, heightOf, isWide, flow } = await import('../askpics.js?v=6');
 
 // ── what a thing is made of ──
 test('every part and everything made is a thing of the lab: a name, a weight, a place on the bar, a letter for each letter', () => {

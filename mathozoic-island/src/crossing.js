@@ -3,7 +3,7 @@
 // turn; the first goes on when the boards before it are free, then the next, one at a time; on the other bank it goes along with you by itself again. One on a rope comes right behind you, and so does a baby at your heels.
 // You turn round to one on the boards: it turns about and goes back before you. The walk is bridgesum.js makeOver; how the bridge gives under it is bridge.js's, `on`. A big one goes round by a ford, or waits: ecosystem-rt/tame.js waters.
 //   makeCrossing(G, B) -> { step(dt), has(id): it is being walked over now, small(id), apart(p): you are over a bridge and that place is not, list }          B: { list, set(pos, r, s, t), off(pos), high(r, s), at(P): { r, s } | null }          bridge.js's own
-import { place, own, makeOver, STEPS, OVER } from './bridgesum.js?v=3';
+import { place, own, makeOver, STEPS, OVER } from './bridgesum.js?v=4';
 import { ROPES } from './rules_ropes.js?v=2';
 const R = ROPES.bridge.over, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 

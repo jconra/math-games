@@ -22,7 +22,7 @@ async function game(beasts, had = {}, more1 = {}) {
   const b = makeBridge(G, had); G.of.ropes = { bridge: b }; const more = G.gather.more[0], walk = (P, dx, dz, dt) => { ways.move(P.pos, dx * dt, dz * dt); const y = ways.deck.at(P) ?? GROUND(P.pos.x); P.pos.y = y; };
   return { live, asked, leads, b, G, me, partner, ways, paid, back, more, walk, tools };
 }
-import { makeOver, lineAt, own, STEPS } from '../src/bridgesum.js?v=3';
+import { makeOver, lineAt, own, STEPS } from '../src/bridgesum.js?v=4';
 const beast = (id, name, kg, long, x, z, more = {}) => ({ id, name, kg, long, wide: long * 0.17, half: long * 0.3, x, z, y: 0, heading: 1.2, tame: true, order: 'follow', walk: 1.35, turn: 0.4, ...more }), hung = async (L, o) => { const W = await game(L, {}, o), r = W.b.lay([-6.6, 0], [6.6, 0]); W.b.hang(r); for (let i = 0; i < 60 * 9; i++) W.b.step(1 / 60); return { W, r }; };
 const goes = (W, r, vx, secs, each = () => {}) => { const dt = 1 / 60; for (let i = 0; i < secs * 60; i++) { const v = typeof vx === 'function' ? vx(i / 60) : vx; W.walk(W.me, v, -W.me.pos.z * 0.5, dt); W.me.speed = Math.abs(v); if (v) W.me.heading = v > 0 ? Math.PI / 2 : -Math.PI / 2; const g = W.more.mate(dt); if (g?.to) { const dx = g.to[0] - W.partner.pos.x, dz = g.to[1] - W.partner.pos.z, d = Math.hypot(dx, dz) || 1, u = Math.min(g.v, d / dt); W.walk(W.partner, dx / d * u, dz / d * u, dt); } W.b.step(dt); W.live(dt); each(i / 60); } };
 

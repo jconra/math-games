@@ -11,15 +11,15 @@ import { makePrompt } from '../../labs/holo-ui/prompt.js?v=11';
 import { makeOver } from '../../labs/holo-ui/over.js?v=11';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { MOVE } from '../../pi-nebula/src/player.js';
-import { ask as sumOf, factsOf, FITS, LADDER } from '../../labs/dino/feedsum.js?v=4';
+import { ask as sumOf, factsOf, FITS, LADDER } from '../../labs/dino/feedsum.js?v=5';
 import { standAt, wayRound, lengthOf } from './offer.js?v=1';
 import { roomFor } from './stops.js?v=15';
 import { pockets } from './pens.js?v=2';
 import { makeMount } from './mount.js?v=17';
 import { makeBeastPack } from './beastpack.js?v=15';
-import { makeAnimalsPage } from './tamepage.js?v=18';
+import { makeAnimalsPage } from './tamepage.js?v=19';
 import { makeHunter } from './hunter.js?v=14';
-import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=5';
+import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=6';
 import { TAME, HUNTER, moreMeals, handfulsLeft, runsOf } from './rules_tame.js?v=10';
 export { handfulsLeft };
 

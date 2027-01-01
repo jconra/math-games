@@ -2,7 +2,7 @@
 // is, how fast it runs and what it carries, its food, water and health as plain numbers, what it is doing, and what it can be told; the others are a tap away. A name is changed here, from ready ones or typed (the keyboard comes up
 // only when the box is tapped, as on the slides). What the animals do is tame.js's and the island's: this file only shows and asks.
 //   const P = makeAnimalsPage(G, { S, order, acts })    P.open  P.show(on)  P.busy  P.keys()  P.step(dt)  P.draw(renderer)    acts: [(id) => null or { text, act, dull }], more it can be told
-import { pounds } from '../../labs/dino/feedsum.js?v=4';
+import { pounds } from '../../labs/dino/feedsum.js?v=5';
 import * as THREE from 'three';
 import { Panel, PAGES, makeCone } from '../../labs/holo-ui/holo.js?v=10';
 import { spotOf } from '../../labs/holo-ui/unit.js?v=1';

@@ -32,3 +32,7 @@ test('a child\'s step is one in all three games: what is answered here moves the
 test('every card of the game goes through the one that counts: nobody makes another', () => {
   const dir = new URL('../src/', import.meta.url), makers = readdirSync(dir).filter((f) => f.endsWith('.js') && /\bmakeAsk\(/.test(readFileSync(new URL(f, dir), 'utf8'))); assert.deepEqual(makers, ['gather.js']); assert.match(readFileSync(new URL('gather.js', dir), 'utf8'), /ask = counting\(makeAsk\(front\)/);
 });
+// (2027-01-01, the game's maker: "sometimes I have to read it twice because the first time I am like 'What??'": told in whole sentences, then asked in one)
+test('every question is told in whole sentences and ends in a whole question: no half sentence with a colon, no "how many left?"', () => {
+  for (const { where, q } of asked()) { const [a, b] = q.lines || []; if (!b) continue; const at = `${where} ${q.id}: ${a} | ${b}`; assert.match(a, /[.]$/, at); assert.ok(!/[:;]/.test(a.replace(/"[^"]*"/g, '')), at); assert.match(b, /^(How|About how|What) .*\?$/, at); assert.ok(b.split(' ').length > 3, at); }
+});

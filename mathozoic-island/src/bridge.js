@@ -11,8 +11,8 @@ import { inside } from '../../labs/dino/walk.js?v=6';
 import { apart } from '../../labs/dino/footprint.js?v=2';
 import { real, round, plank } from './kinds.js?v=6';
 import { makeTube, ropeStuff } from './rope.js?v=3';
-import { spanOf, place, own, lineAt, dipAt, lowAt, askBridge, STEPS } from './bridgesum.js?v=3';
-import { makeCrossing } from './crossing.js?v=1';
+import { spanOf, place, own, lineAt, dipAt, lowAt, askBridge, STEPS } from './bridgesum.js?v=4';
+import { makeCrossing } from './crossing.js?v=2';
 import { ROPES } from './rules_ropes.js?v=2';
 import { ROPED } from './quality.js?v=20';
 

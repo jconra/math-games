@@ -5,13 +5,13 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 const said = globalThis.__said = [], HEAD = 'export function write(g, text, x, y, size, o = {}) {';
 registerHooks({ load(url, ctx, next) { const r = next(url, ctx); if (!/\/holo-ui\/type\.js/.test(url)) return r; const s = String(r.source); assert.ok(s.includes(HEAD), 'type.js begins its writing in another way now'); return { ...r, source: s.replace(HEAD, HEAD + ' globalThis.__said.push(String(text));') }; } });
 globalThis.Path2D ||= class { moveTo() {} lineTo() {} };
-const { drawPic, onCard, isWide, heightOf } = await import('../../labs/holo-ui/askpics.js?v=5'), { SETS } = await import('../../labs/holo-ui/recipes.js?v=7'); await import('../../labs/holo-ui/makepics.js?v=10'); await import('../src/aimpics.js?v=5'); await import('../src/fencepics.js?v=7'); await import('../src/eggpics.js?v=4'); await import('../src/powerpics.js?v=7');
-const Egg = await import('../src/eggsum.js?v=4'), Farm = await import('../src/farmsum.js?v=11'), Miner = await import('../src/minersum.js?v=11'), Station = await import('../src/stationsum.js?v=12'), Power = await import('../src/powersum.js?v=6'), Wire = await import('../src/wiresum.js?v=12'), Order = await import('../src/ordersum.js?v=11');
-const Bridge = await import('../src/bridgesum.js?v=3');
-const Fence = await import('../src/fencesum.js?v=19'), Aim = await import('../src/aimsum.js?v=13'), Home = await import('../src/homesum.js?v=14'), Feed = await import('../../labs/dino/feedsum.js?v=4'), Make = await import('../../labs/holo-ui/making.js?v=10'), Gather = await import('../../mathwood-valley/src/math/gathering.js?v=2'), Berry = await import('../src/berrysum.js?v=9');
+const { drawPic, onCard, isWide, heightOf } = await import('../../labs/holo-ui/askpics.js?v=6'), { SETS } = await import('../../labs/holo-ui/recipes.js?v=7'); await import('../../labs/holo-ui/makepics.js?v=11'); await import('../src/aimpics.js?v=6'); await import('../src/fencepics.js?v=8'); await import('../src/eggpics.js?v=5'); await import('../src/powerpics.js?v=8');
+const Egg = await import('../src/eggsum.js?v=5'), Farm = await import('../src/farmsum.js?v=11'), Miner = await import('../src/minersum.js?v=11'), Station = await import('../src/stationsum.js?v=12'), Power = await import('../src/powersum.js?v=7'), Wire = await import('../src/wiresum.js?v=12'), Order = await import('../src/ordersum.js?v=11');
+const Bridge = await import('../src/bridgesum.js?v=4');
+const Fence = await import('../src/fencesum.js?v=19'), Aim = await import('../src/aimsum.js?v=13'), Home = await import('../src/homesum.js?v=14'), Feed = await import('../../labs/dino/feedsum.js?v=5'), Make = await import('../../labs/holo-ui/making.js?v=10'), Gather = await import('../../mathwood-valley/src/math/gathering.js?v=2'), Berry = await import('../src/berrysum.js?v=9');
 const { EGGS, KINDS } = await import('../../labs/dino/eggkinds.js?v=2'), { DAMP } = await import('../src/rules_eggs.js?v=4'), { BUILDINGS, RECIPES, LAB } = await import('../src/rules_things.js?v=11'), { ORDERS } = await import('../src/rules_orders.js?v=7'), { MINER } = await import('../src/rules_miner.js?v=1'), { FARM } = await import('../src/rules_farm.js?v=1'), { makePlans } = await import('../src/plans.js?v=12'), { makeFencing } = await import('../../labs/dino/fencing.js?v=10');
 
-const { dartsFor } = await import('../../labs/dino/darts.js?v=4');
+const { dartsFor } = await import('../../labs/dino/darts.js?v=5');
 const GRADES = [0, 10, 20, 30, 40, 50], dice = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647), rand = dice(7), NAME = { horned: 'Triceratops' };
 // ── every question ── [where it is asked, the question]
 function* every() {
@@ -59,7 +59,7 @@ test('the ones that were wrong on 2026-12-27, one by one', () => {
   const card = (q) => written(onCard(q.pic), boxOf(q), null).join(' '), egg = (kind, o = {}) => Egg.askEgg({ name: 'Triceratops', likes: 97, now: 88, days: 3, gone: 1, eggs: 9, turns: 4, ...o }, { kind, rand });
   const hours = egg('hours'); assert.match(hours.text, /24/); assert.equal(card(hours), '? 24 24 24');
   const grew = Egg.askBaby({ name: 'Pepper', wants: 6, given: 2, lb: 120, was: 45 }, { kind: 'grew', rand }); assert.equal(card(grew), '120 45 ?');
-  const part = Station.askBuild({ name: 'Workbench', of: { wood: 6, stone: 4, rope: 2 }, have: () => 30 }, { kind: 'part', rand }); assert.match(part.text, /^A workbench takes 6 logs\. Say \d\/\d of them are in:/); assert.equal(card(part).replace(/ +/g, ' '), '6 ?'); assert.match(part.lines[1], /still to come/);
+  const part = Station.askBuild({ name: 'Workbench', of: { wood: 6, stone: 4, rope: 2 }, have: () => 30 }, { kind: 'part', rand }); assert.match(part.text, /^A workbench takes 6 logs\. You have \d\/\d of them\./); assert.equal(card(part).replace(/ +/g, ' '), '6 ?'); assert.match(part.lines[1], /How many more logs/);
   const wheels = Home.more({ have: 9, need: 50, grade: 20, what: 'The way home' }, rand); assert.equal(card(wheels), '41 4 ...');
   for (const [n, pic] of [[24, { type: 'rows', rows: 3, per: 24 }], [8, { type: 'rows', rows: 40, per: 8 }]]) { const p = onCard(pic); assert.equal(p.type, 'whole'); assert.ok(p.at.every((q) => q[1] === n || q[1] === '...')); } assert.equal(onCard({ type: 'rows', rows: 40, per: 8 }).under, '40 times'); assert.ok(onCard({ type: 'rows', rows: 3, per: 8 }).plain);
 });
