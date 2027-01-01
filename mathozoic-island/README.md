@@ -467,7 +467,7 @@ very place it left. None of it is asked for till you are out of the door (`main.
 - `plans.js` the plan itself: runs of posts, what they take, what can stand, the gate every ring has, what a load builds, and all of it as plain data for the save (`plan` in it). `TIERS` there is what a fence
   can be made of (a wall of pointed logs, one of big stones; the costs are `rules_things.js` `FENCES`): a tier more is a line there, a look in `labs/dino/fence.js` `LOOKS` and `fencework.js`, and one in
   `labs/holo-ui/plan.js` `LOOK_OF`. What stands can be made of the next one where it stands (`P.better`). `pens.js`: what a set of fences shuts in, and the way through them
-- `build.js` on foot: the sign (Build, Hold to build, "46 more logs to finish it", "A tree is in the way", Open, Shut), the card or the ring, the logs over to the line, one piece after another. It is one of `gather.more`:
+- `build.js` on foot: the sign (Build, Hold to build, "You need 46 more logs to finish it", "A tree is in the way", Open, Shut), the card or the ring, the logs over to the line, one piece after another. It is one of `gather.more`:
   whoever else has something to use in the world hands gather.js the same six calls. `through.js`: your partner through a gate by themselves. `gates.js`: a gate never shuts through anybody, it waits
 - `fencesum.js` the fence's question, by how far the child has got (`RULES.plan.ladder`): always about what is still to be built and with what you carry, none asked twice; `fencepics.js` its two pictures. The step at the trees is only read; nothing is recorded in the shared levels
 

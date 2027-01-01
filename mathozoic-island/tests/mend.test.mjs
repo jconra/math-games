@@ -1,6 +1,6 @@
 // Mending a piece of the wall: what it takes, its question, its sign (src/mendsum.js, src/mend.js), and your partner at it (src/jobs.js).
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { mendOf, askMend } from '../src/mendsum.js?v=1'; import { STRONG } from '../../labs/dino/fence.js?v=7'; import { FENCES } from '../src/rules_things.js?v=9'; import { count } from '../../labs/holo-ui/logic.js?v=9'; import { world } from './jobs.test.mjs';
+import { mendOf, askMend } from '../src/mendsum.js?v=2'; import { STRONG } from '../../labs/dino/fence.js?v=7'; import { FENCES } from '../src/rules_things.js?v=9'; import { count } from '../../labs/holo-ui/logic.js?v=9'; import { world } from './jobs.test.mjs';
 const src = (f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), at = (look, of, left, o = {}) => mendOf({ look, left, of, ...o }), seeded = (s = 5) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 
 test('what a piece takes: a log for every ten that are gone, a big stone for forty, an iron bar for seventy-five; never more than it was built of, and nothing is free', () => {

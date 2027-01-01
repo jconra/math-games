@@ -5,7 +5,7 @@
 //   G.of.mend.all() -> [{ id, look, gate, left, of, ... }]  the pieces that are hurt now         more: gather.js's (here, sign, use ...)
 import * as THREE from 'three';
 import { sideOf } from './reach.js?v=17';
-import { mendOf, askMend } from './mendsum.js?v=1';
+import { mendOf, askMend } from './mendsum.js?v=2';
 import { many } from './say.js?v=8';
 import { MEND } from './rules_mend.js?v=1';
 

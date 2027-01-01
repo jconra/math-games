@@ -47,7 +47,7 @@ test('the panel keeps back the number that is asked, till it is answered', () =>
   assert.deepEqual([...hides([ring], 20)], ['length']); assert.deepEqual([...hides([ring], 58)], ['logs']); assert.deepEqual([...hides([line], 0)], []); assert.deepEqual([...hides([Object.assign(runOf(...SHAPES.ring), { paid: true })], 58)], []);
 });
 test('what is missing is said where the fence stands: all it still wants, less what you carry; and never the very number the question asks', () => {
-  const R = runOf(...SHAPES.line), o = { cost: { id: 'wood', n: 3 }, owes: { wood: 15 }, have: 1, math: false }; assert.equal(lacksOf(R, o), '14 more logs to finish it'); assert.equal(lacksOf(R, { ...o, owes: { wood: 3 }, have: 2 }), '1 more log to finish it');
-  assert.equal(lacksOf(R, { ...o, cost: { id: 'rock', n: 6 }, bays: 2, owes: { rock: 9 } }), '8 more big stones to finish it');
-  let kept = 0; for (const [name, Q] of all()) for (let g = 0; g <= 80; g += 4) { const t = lacksOf(Q, { ...o, bays: 1, grade: g, math: true }), secret = hides([Q], g, 0).has('logs'); if (secret) { kept++; assert.equal(t, '2 meters takes 3 logs', name); } else assert.equal(t, '14 more logs to finish it', name); } assert.ok(kept > 0);
+  const R = runOf(...SHAPES.line), o = { cost: { id: 'wood', n: 3 }, owes: { wood: 15 }, have: 1, math: false }; assert.equal(lacksOf(R, o), 'You need 14 more logs to finish it'); assert.equal(lacksOf(R, { ...o, owes: { wood: 3 }, have: 2 }), 'You need 1 more log to finish it');
+  assert.equal(lacksOf(R, { ...o, cost: { id: 'rock', n: 6 }, bays: 2, owes: { rock: 9 } }), 'You need 8 more big stones to finish it');
+  let kept = 0; for (const [name, Q] of all()) for (let g = 0; g <= 80; g += 4) { const t = lacksOf(Q, { ...o, bays: 1, grade: g, math: true }), secret = hides([Q], g, 0).has('logs'); if (secret) { kept++; assert.equal(t, 'You need more logs to build this', name); } else assert.equal(t, 'You need 14 more logs to finish it', name); } assert.ok(kept > 0);
 });

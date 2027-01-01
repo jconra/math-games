@@ -4,7 +4,7 @@
 //   askMend({ id, per, n, gone, left, of, have }, { grade, rand, kind, turns }) -> Q, as labs/holo-ui/ask.js shows one
 import { LOOKS } from '../../labs/dino/fence.js?v=7';
 import { eachOf } from './plans.js?v=9';
-import { nameOf } from './fencesum.js?v=14';
+import { nameOf } from './fencesum.js?v=15';
 import { put, near, taken, shared, kindFor } from './stationsum.js?v=9';
 
 // (a piece is as strong as what it was built of: a log is a third of thirty, so a whole piece is never cheaper to build again than to mend)
