@@ -20,7 +20,8 @@ export function furnish({ P, on, N, W, S, E }) {
 export const shell = { bare: { 0: [[19, 21]], 2: [[18.5, 23.5]] }, mix: ['plain'] };
 export const views = {
   lobby: { label: 'Lobby', tip: 'The lobby inside the front doors: the reception counter and the lab\'s name. None of it came through.', from: (after) => (after ? [[21, 1.65, -8], [0, 3.2, 0], 60] : [[18.7, 1.65, -9.1], [22.6, 1.15, -5.2], 74]) },
-  front: { label: 'Front doors', tip: 'The front doors from the yard, with their canopy and path. None of it came through.', from: (after) => (after ? [[36, 1.7, -2.5], [4, 2.6, -1], 46] : [[34, 1.7, -3.6], [22.5, 1.9, -7.4], 50]) },
+  front: { label: 'Front doors', tip: 'The front doors from the yard, with their canopy and path. None of it came through.', from: (after) => (after ? [[36, 1.7, -2.5], [4, 2.6, -1], 46] : [[31.6, 1.7, -4.2], [22.5, 1.9, -7.4], 60]) },
+  lot: { label: 'Car park', tip: 'The car park before the front doors, until the experiment. None of it came through.', from: (after) => (after ? [[36, 1.7, -2.5], [4, 2.6, -1], 46] : [[25.5, 1.75, -7.6], [45, 0.9, -9.5], 62]) },
 };
 
 // ── its parts ──
@@ -67,9 +68,9 @@ function canopy(p) {
 // THE PATH over the yard to them: pale stones two and two, a dark edge at each side, low lamps along it, two posts at its far end so
 // that nothing drives up it. It runs along z, out from the building
 function path(p) {
-  const L = 17, W = 1.2, n = 14, a = 0.24, d = (L - a) / n;
+  const L = 8.2, W = 1.2, n = 7, a = 0.24, d = (L - a) / n;
   for (let k = 0; k < n; k++) for (const s of [-1, 1]) p.slab((k + (s > 0)) % 2 ? PAVER : PAVER2, s > 0 ? 0.008 : -W, s > 0 ? W : -0.008, -0.02, 0.03, a + k * d + 0.008, a + (k + 1) * d - 0.008, { r: 0, cell: 2 });
-  for (const s of [-1, 1]) { p.slab('dark', s > 0 ? W + 0.01 : -W - 0.09, s > 0 ? W + 0.09 : -W - 0.01, -0.02, 0.045, a, L, { r: 0, cell: 3 }); for (const z of [5, 9, 13]) { const x = s * (W + 0.3); p.slab('black', x - 0.06, x + 0.06, 0, 0.72, z - 0.06, z + 0.06, { r: 0.006, cell: 1.5 }); p.slab('black', x - 0.075, x + 0.075, 0.82, 0.85, z - 0.075, z + 0.075, o0); p.glowSlab('soft', x - 0.05, x + 0.05, 0.72, 0.82, z - 0.05, z + 0.05); } p.cyl(STEEL, 0.06, 0.8, [s * 0.65, 0.4, L - 0.3], null, 12); p.cyl('orange', 0.062, 0.08, [s * 0.65, 0.66, L - 0.3], null, 12); }
+  for (const s of [-1, 1]) { p.slab('dark', s > 0 ? W + 0.01 : -W - 0.09, s > 0 ? W + 0.09 : -W - 0.01, -0.02, 0.045, a, L, { r: 0, cell: 3 }); for (const z of [3, 6.2]) { const x = s * (W + 0.3); p.slab('black', x - 0.06, x + 0.06, 0, 0.72, z - 0.06, z + 0.06, { r: 0.006, cell: 1.5 }); p.slab('black', x - 0.075, x + 0.075, 0.82, 0.85, z - 0.075, z + 0.075, o0); p.glowSlab('soft', x - 0.05, x + 0.05, 0.72, 0.82, z - 0.05, z + 0.05); } p.cyl(STEEL, 0.06, 0.8, [s * 0.65, 0.4, L - 0.3], null, 12); p.cyl('orange', 0.062, 0.08, [s * 0.65, 0.66, L - 0.3], null, 12); }
 }
 // the mat inside the front doors: dark ribs in a steel rim, an orange line at each end
 function mat(p) { const X = 0.95, Z = 0.85, R = { c: '#34373b', r: 0.97, m: 0, w: 0.2 }; p.slab('rail', -X, X, 0, 0.008, -Z, Z, o0); p.slab(R, -X + 0.03, X - 0.03, 0, 0.012, -Z + 0.03, Z - 0.03, { r: 0, cell: 0.6 }); for (let k = 0; k < 9; k++) { const z = -Z + 0.17 + k * 0.17; p.slab('rubber', -X + 0.06, X - 0.06, 0.012, 0.0145, z - 0.035, z + 0.035, o0); } for (const s of [-1, 1]) p.slab('orange', -X + 0.03, X - 0.03, 0.012, 0.0135, s * (Z - 0.075) - 0.02, s * (Z - 0.075) + 0.02, o0); }
@@ -127,7 +128,7 @@ export const parts = {
   lobbyGlass: { name: 'Glass doors between two rooms', at: 'edge', variants: ['inside', 'day'], foot: [4, 3, 0.3], loose: true, build: inside },
   lobbyFront: { name: 'Front doors from outside', at: 'edge', variants: ['door'], foot: [4, 4.1, 0.3], loose: true, build: front },
   lobbyCanopy: { name: 'Canopy', variants: ['long'], foot: [3.8, 2.9, 2.6], loose: true, build: canopy },
-  lobbyPath: { name: 'Path', variants: ['yard'], foot: [3, 0.9, 17], loose: true, build: path },
+  lobbyPath: { name: 'Path', variants: ['yard'], foot: [3, 0.9, 8.2], loose: true, build: path },
   lobbyMat: { name: 'Door mat', variants: ['door'], foot: [1.9, 0.02, 1.7], loose: true, build: mat },
   lobbyCounter: { name: 'Reception counter', variants: ['long'], foot: [2.9, 1.1, 0.9], sizes: { long: [-1.45, 1.45, -0.42, 0.42, 0, 1.08] }, top: LEDGE, build: counter },
   lobbyName: { name: 'The lab\'s name on the wall', at: 'wall', variants: ['wall'], foot: [4.8, 2.5, 0.2], hung: 2.4, build: nameWall },

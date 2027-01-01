@@ -26,6 +26,7 @@ import { DAY } from './daylight.js?v=2';
 import { LIGHT } from './emergency.js?v=5';
 import { seen, lightsOn, roomAt } from './see.js?v=4';
 import { makeWorld, SUN, YARD } from './world.js?v=15';
+import { makeLot } from './lot.js?v=1';
 import { STAND, STAND_GLSL, EXPOSURE, standAt, standUniforms, held } from './stand.js?v=1';
 import { makeFooting } from './footing.js?v=9';
 import { walkShapes } from './walk.js?v=3';
@@ -55,7 +56,7 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
   KU.aoDirect.value = 0.6; KU.bakeGain.value = 1;
 
   // ── the building, its light, its materials: a set for the machine room, one for the other rooms, one for the outside ──
-  await loadModels();
+  const [, lot] = await Promise.all([loadModels(), over ? null : makeLot()]); world.addLot(lot);          // (a saved game: with the whole building, below)
   const SETS = {}, CUTS = {};
   for (const k of KINDS) {
     const lit = (set) => { modelMaterials(set); smoothLetters(set.decal); smoothLetters(set.decalInst); for (const n of ['solid', 'floor', 'decal', 'solidInst', 'floorInst', 'decalInst', ...MODEL_MATS]) calm(set[n], k !== 'out'); for (const n of ['glow', 'screen', 'glass']) held(set[n]); return set; };
@@ -195,6 +196,7 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
     // (where no opening shows the outside, there is none: no sky, no ground, no sun, so not one dot of it gets in at a seam)
     if (hosted) { world.sky.mesh.visible = world.ground.visible = drawn.out && !S.after; footing.group.visible = world.bit.visible = drawn.out && S.after && !S.lift; }
     else { world.sky.mesh.visible = world.ground.visible = drawn.out; world.sun.intensity = drawn.out ? SUNLIGHT : 0; }
+    if (world.lot) world.lot.visible = drawn.out && !S.after;
     STAND.uSunIn.value = drawn.out && sunIn() ? 1 : 0;
     return drawn;
   }
@@ -312,7 +314,7 @@ export async function makeLab({ renderer, scene, tier = null, sun = null, at = n
   on('labShade', (v) => { casts = v; for (const g of shades) for (const m of g.children) m.castShadow = casts > (m.userData.fine ? 1 : 0); });
   stand(at || {});
   // (the whole building's own, where it was left out: made afterwards, a little at a time, for whoever goes home by the machine: main.js asks)
-  let madeWhole = null; const theWhole = () => (madeWhole ||= shapes.before || !walk ? Promise.resolve() : walkShapes({ built, cutter }).then((s) => { shapes.before = s; if (hosted) { root.remove(shades[0]); shades[0] = shadeOf(s); shades[0].visible = !S.after; } if (joined && !S.after) join(); }));
+  let madeWhole = null; const theWhole = () => (madeWhole ||= shapes.before || !walk ? Promise.resolve() : Promise.all([walkShapes({ built, cutter }), world.lot ? null : makeLot().then((l) => world.addLot(l))]).then(([s]) => s).then((s) => { shapes.before = s; if (hosted) { root.remove(shades[0]); shades[0] = shadeOf(s); shades[0].visible = !S.after; } if (joined && !S.after) join(); }));
   // (where one can walk: worked out by a worker, meanwhile the lab's pictures and programs are begun. Handed back before it is there only to a page that asked for the lab as it stands after the experiment: `over`, lab.walked)
   const walked = !walk ? Promise.resolve() : Promise.all([walkShapes({ built, cutter, ball: S.ball }), over ? null : walkShapes({ built, cutter })]).then(([after, before]) => { shapes.after = after; if (before) shapes.before = before; if (hosted) { shades.push(shadeOf(over ? { shade: [], fine: [] } : before), shadeOf(after)); shades[0].visible = !S.after; shades[1].visible = S.after; } });
   walked.catch(() => {}); if (!over) await walked;

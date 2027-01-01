@@ -1,4 +1,4 @@
-// WHAT THE LAB STANDS IN: flat ground, a sky, a sun. Before the experiment the ground is the lab's own concrete yard; after
+// WHAT THE LAB STANDS IN: flat ground, a sky, a sun. Before the experiment the ground is the lab's own concrete yard with its car park (lot.js); after
 // it, what is outside the ball is a plain stand-in for the island (flat grass; the jungle comes in another round), pressed
 // flat and torn up in a narrow band all round the ball, with a thin lip of turned soil at its edge (LIP), and
 // inside it a bit of the yard has come along with the building. The ground is swapped with the ball, so there is no crater:
@@ -11,6 +11,7 @@ import { BALL } from './cut.js?v=15';
 import { YARD } from './calm.js?v=4';
 import { STAND, STAND_GLSL } from './stand.js?v=1';
 import { FOOT } from './plan.js?v=5';
+import { LOT_GLSL } from './lotplan.js?v=1';
 
 export const SUN = new THREE.Vector3(...YARD.sun.way).normalize();
 export const NOISE = `float h2( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1030 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); }
@@ -46,7 +47,8 @@ varying vec3 vG; uniform vec3 uCutC; uniform float uCutR; uniform float uAfter; 
 ${STAND_GLSL}
 ${NOISE}
 ${EDGE}
-${INFOOT}`).replace('#include <color_fragment>', `
+${INFOOT}
+${LOT_GLSL}`).replace('#include <color_fragment>', `
   vec2 p = vG.xz; bool ours = uAfter < 0.5 || distance( vG, uCutC ) < uCutR;
   if ( ours ? inFoot( p ) : uLift > 0.5 ) discard;       // (lifted out: only the bit of yard that came along)
   float far = length( p - cutEye.xz ), near = 1.0 - smoothstep( 6.0, 34.0, far );
@@ -55,7 +57,8 @@ ${INFOOT}`).replace('#include <color_fragment>', `
     float w = fwidth( p.x ) + fwidth( p.y );
     vec3 c = vec3( 0.34, 0.335, 0.32 ) * ( 0.84 + 0.22 * f2( p * 0.35 ) + 0.10 * ( n2( p * 14.0 ) - 0.5 ) * near );
     c *= mix( 1.0, 0.55, ( 1.0 - smoothstep( 0.012, 0.03 + w, e ) ) * clamp( 0.05 / w, 0.0, 1.0 ) );
-    diffuseColor.rgb = mix( c, vec3( 0.33, 0.33, 0.32 ), smoothstep( 40.0, 180.0, far ) ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.42, 0.52, 0.56 ), smoothstep( 90.0, 620.0, far ) * 0.75 );
+    if ( uAfter < 0.5 ) c = lotGround( p, c, far, w );
+    diffuseColor.rgb = c; diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.42, 0.52, 0.56 ), smoothstep( 90.0, 620.0, far ) * 0.75 );
   } else {                                               // grass: broad patches, clumps, and blades close to
     float broad = f2( p * 0.045 ), mid = f2( p * 0.4 + 3.1 ), clump = n2( p * 3.1 ), blade = n2( vec2( p.x * 46.0, p.y * 19.0 ) ) * 0.55 + n2( vec2( p.y * 52.0 + 5.0, p.x * 17.0 ) ) * 0.45;
     float mids = 1.0 - smoothstep( 20.0, 110.0, far );
@@ -108,7 +111,8 @@ ${INFOOT}`).replace('#include <color_fragment>', `
   diffuseColor.rgb = c * ( 1.0 + 0.5 * g + 0.3 * fine );`);
   };
   const soil = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), sm); soil.frustumCulled = false; soil.name = 'soil'; soil.visible = false; group.add(soil);
-  return { group, sky, sun, fill, ground, soil, lip, bit, uniforms: U, set(after, lifted) {
+  let lot = null;                                          // (the cars and the bushes: lot.js, when they have come; before the experiment only)
+  return { group, sky, sun, get lot() { return lot; }, addLot(l) { if (!l) return; lot = l.group; lot.visible = ground.visible && U.uAfter.value < 0.5; group.add(lot); for (const m of lot.children) if (m.material.isMeshStandardMaterial) m.onBeforeRender = () => { m.material.envMap = gm.envMap; m.material.envMapIntensity = gm.envMapIntensity; }; }, fill, ground, soil, lip, bit, uniforms: U, set(after, lifted) {
     U.uAfter.value = after ? 1 : 0; U.uLift.value = lifted || (hosted && after) ? 1 : 0;
     if (hosted) { sky.mesh.visible = ground.visible = !after; lip.visible = soil.visible = false; bit.visible = after; const r = BALL.r.value + 0.5, g = bit.geometry.attributes.position; if (after) { for (let i = 0; i < 4; i++) g.setXYZ(i, BALL.c.value.x + (i % 2 ? r : -r), 0, BALL.c.value.z + (i < 2 ? -r : r)); g.needsUpdate = true; bit.geometry.computeBoundingSphere(); } return; } soil.visible = lifted; lip.visible = after && !lifted && edgeOf({ r: BALL.r.value, y: BALL.c.value.y }) > 1; } };
 }

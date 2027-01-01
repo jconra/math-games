@@ -9,6 +9,7 @@ left. Open `labs/wormhole/` from any plain web server. What each file is for is 
 | `building.js` | the shell only: walls, floors, ceilings, doors, roof, under the floor |
 | `rooms/<id>.js` | **one file a room**: `machine control closet store pump fab cap conf lobby hall` |
 | `place.js` | how a thing is put somewhere: `P`, `on`, the walls `N W S E` |
+| `lotplan.js`, `lot.js` | the car park before the front doors, seen through the lobby's glass until the experiment: its layout in numbers (bays, which cars, where the bushes stand, the ground's shader), and what draws it |
 | `parts.js`, `small.js`, `models.js` + `things.js` | parts more than one room uses: benches, shelves, small things, the maker's own models, and every size |
 | `stands.js` | the rules for what stands in a wall, a post or another thing, and what is over a ceiling lamp |
 | `ceilings.js` | the ceiling lamps: where each is set in its square, clear of slants, ribs, beams and pipes |
