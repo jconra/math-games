@@ -14,6 +14,7 @@
 //     I.lookedAt    when the view was last dragged (performance.now() ms): the camera swings back behind 1.5 s after
 //     I.tap(code)   true once for each press of a key since it was last asked (KeyE, KeyH, Escape, ...): read it, it's used
 //     I.held(code)  true while a key is down
+//     I.taken       a Set of keys that do not walk just now (the arrows, while they turn a page), or null
 //     I.press(code) a press made by a button on screen (a touch button for the horse calls I.press('KeyH'))
 //     I.pick        the clicks and taps on the 3D view, oldest first: { x, y, hit, touch, time }; hit is the nearest
 //                   registered target under the pointer ({ object, data, point, distance }) or null. Take them with
@@ -78,7 +79,7 @@ export function makeInput(canvas, { camera = null, stick: stickLook = null } = {
   function onKeyUp(e) { down.delete(e.code); readKeys(); }
   function readKeys() {
     let x = 0, y = 0;
-    for (const k of down) { const m = MOVE_KEYS[k]; if (m) { x += m[0]; y += m[1]; } }
+    for (const k of down) { const m = MOVE_KEYS[k]; if (m && !I.taken?.has(k)) { x += m[0]; y += m[1]; } }
     x = Math.max(-1, Math.min(1, x)); y = Math.max(-1, Math.min(1, y));
     if (!stick.id) { const L = Math.hypot(x, y); I.move.x = L ? x / L : 0; I.move.y = L ? y / L : 0; I.move.mag = L ? 1 : 0; }
     I.run = down.has('ShiftLeft') || down.has('ShiftRight') || (stick.id !== null && stick.run);

@@ -39,6 +39,7 @@ and their parts alone.
 - `figure.js` a person drawn as lines, and a tool's mesh; `hungry.js` the hunger sign: both without anything of this page, so a game can ask for them
 - `ask.js` the question on its card at any thing, its Help, and the ring for math off; `askpics.js` its pictures (a sum gives the true numbers; `onCard` decides what the question's own card shows of them: nothing that is not in its words, never the answer; what is too much to count is a bar in parts. The game's `tests/askpics.test.mjs` holds every question to it); `questions.js`
   the lab's own Questions window. What is asked, the answers and the Help's steps: `mathwood-valley/src/math/gathering.js`
+- `helpparts.js` the parts Help is gone through in with its arrows (a hard multiplication is always worked on paper in a part of its own), and how each sum is done in the head (`headWay`)
 - `marks.js` the partner's marker, and where the hunger sign hangs here; `map.js` both maps (its sums: `maplogic.js`); `plan.js` the fence and the blue grid
 - `logic.js` the sums, with no drawing in them (tested); `dials.js` every costly effect
 - `swing.js` the axe's swing as sums (tested): where the axe, the hands along it and the body are at every moment, when each

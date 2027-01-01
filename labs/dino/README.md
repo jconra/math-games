@@ -313,6 +313,8 @@ What the wild does about people, by how frightening it is asked to be. The rules
 `mindrules.js` `MIND`; the ground round the lab, finely, `labground.js`); `minding.js` tells it and draws what comes back, `eyes.js` the eyes that catch the light. **With no setting told a run is the same run, number for number**
 (`tests/people.test.mjs`), and so it is with one told while nobody is out of doors and nothing is shut in.
 
+Somebody who comes right up to a hunter (within 7 metres; not a T. rex, which turns and springs by its own rules) is turned to, threatened and called at, whatever it was doing; then it springs or runs off, by odds (`MIND.face` in `labs/ecosystem-rt/mindrules.js`): bolder with its pack near, less when run at or when there are two of you. Never on Friendly.
+
 - `'friendly'`: nobody is ever hunted, charged or shoved. A big hunter you walk up to turns away. Nothing that is called comes.
 - `'adventure'`: raptors and middle-sized hunters may stalk somebody by night; by day they watch and give way. A mother with a small one looks, stamps and calls first, and only then shoves.
 - `'scary'`: the same by day too, for the hungry ones, now and then; the tyrants as well.
