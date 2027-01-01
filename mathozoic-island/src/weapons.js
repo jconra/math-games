@@ -17,7 +17,7 @@ import { RECIPES } from './rules_things.js?v=9';
 import { dartsFor } from '../../labs/dino/darts.js?v=3';
 import { pounds } from '../../labs/dino/feedsum.js?v=3';
 import { CAM } from '../../pi-nebula/src/chase.js';
-import { VIEW } from './view.js?v=6';
+import { VIEW } from './view.js?v=7';
 import { ARROWS } from './quality.js?v=20';
 import { UNOFFERED } from './batch.js?v=8';
 import { toolMesh } from '../../labs/holo-ui/figure.js?v=8';

@@ -16,8 +16,8 @@ import { SCREEN_RECT } from '../../pi-nebula/kit/tex.js';
 import { column, COPPER, CERAMIC } from './machines.js?v=2';
 import { sides } from './shapes.js?v=1';
 import { SIGNS } from './words.js?v=5';
-import { ROOMS } from './rooms/index.js?v=9';
-import { TANK, WELL } from './building.js?v=12';
+import { ROOMS } from './rooms/index.js?v=10';
+import { TANK, WELL } from './building.js?v=13';
 import { lowLamp, highLamp, VARIANT } from './ceilings.js?v=1';
 
 const PI = Math.PI;
