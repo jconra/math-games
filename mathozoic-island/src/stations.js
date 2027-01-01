@@ -28,12 +28,12 @@ import { askBuild, holds, moved } from './stationsum.js?v=9';
 import { list as said, word, many } from './say.js?v=8';
 import { met } from './way.js?v=5';
 import { lightOf, rising, footOn } from './glow.js?v=6';
-import { makePlacing } from './placing.js?v=11';
-import { makeStation } from './station.js?v=14';
-import { joinWorks } from './works.js?v=16';
-import { joinCrates } from './crates.js?v=13';
+import { makePlacing } from './placing.js?v=12';
+import { makeStation } from './station.js?v=15';
+import { joinWorks } from './works.js?v=17';
+import { joinCrates } from './crates.js?v=14';
 import { KINDS } from './kinds.js?v=6';
-import { going, sleptOn } from './batch.js?v=8';
+import { going, sleptOn } from './batch.js?v=9';
 import { joinTrough } from './trough.js?v=8';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), sum = (o) => Object.values(o).reduce((s, n) => s + n, 0), NONE = { x: 0, y: 0, mag: 0 }, CLEAR = 0.62, LANDS = { wood: 'log set', board: 'log set', stick: 'log set', stone: 'stone laid', rock: 'stone laid', rope: 'vine wound', vine: 'vine wound' };

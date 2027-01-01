@@ -1,7 +1,7 @@
 // The fence's own question (src/fencesum.js): its numbers are the real fence's, its right answer is right, each wrong one says why, Help comes to the answer, no question is asked of a fence twice, its words
 // fit the card, and the panel keeps to itself what is being asked.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { ask, kindOf, hides, sidesOf, leftOf, lacksOf } from '../src/fencesum.js'; import { makePlans, eachOf } from '../src/plans.js?v=9'; import { sides, long } from '../../labs/holo-ui/logic.js?v=9'; import { RULES } from '../src/rules.js?v=13'; import { makeFencing } from '../../labs/dino/fencing.js?v=10'; import { flow } from '../../labs/holo-ui/askpics.js?v=4'; import { has } from '../../labs/holo-ui/type.js?v=3';
+import { ask, kindOf, hides, sidesOf, leftOf, lacksOf } from '../src/fencesum.js'; import { makePlans, eachOf } from '../src/plans.js?v=9'; import { sides, long } from '../../labs/holo-ui/logic.js?v=9'; import { RULES } from '../src/rules.js?v=13'; import { makeFencing } from '../../labs/dino/fencing.js?v=10'; import { flow } from '../../labs/holo-ui/askpics.js?v=5'; import { has } from '../../labs/holo-ui/type.js?v=4';
 
 const isle = () => makeFencing({ L: { world: 4000 }, saved: null, clearing: { x: 200, z: 200, r: 12.5 }, near: () => ({ trunks: [], boulders: [], pieces: [], fallen: [], stumps: [] }), heightAt: () => 5, waterDepthAt: () => 0, post() {}, draw: async () => ({ recs: new Map(), stand() {}, fall() {}, swing() {}, change() {}, setFine() {}, setFull() {} }) }).api;
 const planOf = (points, closed, look = null) => { const P = makePlans({ fence: isle(), lab: { x: 200, z: 200, r: 12.5, door: [200, 217] } }); if (look) P.choose(look); for (const p of points) P.click(p); if (closed) P.click(points[0]); return P; }, runOf = (...a) => planOf(...a).runs[0];
@@ -12,7 +12,7 @@ function sound(q, R, what) {
   assert.equal(new Set(q.answers).size, 4, what); assert.ok(q.answers.includes(q.right) && q.answers.every((a) => Number.isInteger(a) && a > 0), what); q.answers.forEach((a, i) => assert.equal(q.whys[i] === null, a === q.right, what + ' ' + a));
   const L = leftOf(R), bays = L.reduce((s, x) => s + x.bays, 0), m = L.reduce((s, x) => s + x.long, 0), each = eachOf(L[0].of).n;
   if (q.id === 'posts') assert.ok(L.some((s) => s.posts === q.right), what); if (q.id === 'length') assert.ok(L.some((s) => (q.unit === 'm' ? Math.abs(s.long - q.right) < 0.01 : s.posts === q.right)), what); if (q.id === 'all') assert.equal(q.right, q.unit === 'm' ? Math.round(m) : bays, what);
-  if (q.id === 'logs') { const [, k] = q.lines.join(' ').match(/takes (\d+)/); assert.equal(+k, each, what); if (q.unit === 'm') assert.ok(q.right <= Math.round(m) + 0.01, what); else assert.ok(q.right === bays * each || L.some((s) => s.bays * each === q.right), `${what}: ${q.right}`); }
+  if (q.id === 'logs') { const [, k] = q.text.match(/section takes (\d+)/); assert.equal(+k, each, what); if (q.unit === 'sections') { const have = +q.text.match(/^You have (\d+) /)[1]; assert.equal(q.right, Math.floor(have / each), what); assert.ok(q.right <= bays, what); } else assert.equal(q.right, bays * each, what); } assert.ok(!/post to post|pieces/.test(q.text), what);
   assert.ok(q.help.length && q.help.every((h) => h.say && h.sum && h.pic && h.parts > 0), what); const end = q.help.at(-1); assert.ok(end.last, what); assert.ok(!end.sum.includes('= ' + q.right), what + ' gives it away'); assert.ok(q.lines.length === 2, what);
   // (it fits its card, labs/holo-ui/ask.js: a line of words is 324 wide, why an answer is wrong stands in two lines beside Help; and every letter of it can be drawn)
   for (const l of q.lines) assert.ok(flow(l, 12.5, 324).length <= 3, `${what}: too long: ${l}`); for (const w of q.whys) if (w) assert.ok(flow(w, 10.8, 214).length <= 2, `${what}: does not fit: ${w}`); for (const t of [q.title, ...q.lines, ...q.whys.filter(Boolean), ...q.help.flatMap((h) => [h.say, h.sum])]) for (const c of t) assert.ok(has(c), `no letter ${c} in: ${t}`);
@@ -33,9 +33,11 @@ test('each load is asked about what is still to build, and nothing twice, till t
     assert.ok(asked >= Math.min(loads, 2), `${name}, ${grade}: ${asked} of ${loads} loads asked`); assert.equal(ask(R, { grade }), null);
   }
 });
-test('the logs of a length are his sum: each 2 meters takes so many, and it is what the fence truly takes', () => {
-  const q = ask(ring, { kind: 'logs' }); assert.match(q.text, /40 meters .* Each 2 meters takes 3 logs/); assert.equal(q.right, 60); assert.equal(q.right, planOf(...SHAPES.ring).need().logs); const s = ask(runOf(...SHAPES.ring, 'stone'), { kind: 'logs' }); assert.match(s.text, /takes 3 big stones/); assert.equal(s.unit, 'big stones');
-  const R = runOf(...SHAPES.ring); R.asked.push('wood:40'); const b = ask(R, { kind: 'logs', wood: 26 }); assert.match(b.text, /How many meters will 24 logs build/); assert.equal(b.right, 16);
+test('the logs: how many sections what you have will build, as he worded it; else how many logs the rest of the fence takes', () => {
+  const b = ask(hand, { kind: 'logs', wood: 8 }); assert.equal(b.text, 'You have 8 logs. Each section takes 3 logs. How many sections can you build?'); assert.equal(b.right, 2); assert.equal(ask(ring, { kind: 'logs', wood: 9 }).right, 3);
+  const q = ask(ring, { kind: 'logs' }); assert.equal(q.text, 'Your fence needs 20 more sections. Each section takes 3 logs. How many logs is that?'); assert.equal(q.right, 60); assert.equal(q.right, planOf(...SHAPES.ring).need().logs); const s = ask(runOf(...SHAPES.ring, 'stone'), { kind: 'logs' }); assert.match(s.text, /takes 3 big stones/); assert.equal(s.unit, 'big stones');
+  assert.equal(ask(line, { kind: 'logs', wood: 30 }).unit, 'logs', 'more than the fence wants: not asked how many it builds'); assert.ok(!hides([ring], 58, 8).has('logs'));
+  for (const [name, R] of all()) for (let wood = 0; wood < 50; wood++) { const o = ask(R, { kind: 'logs', wood }); if (o) sound(o, R, `${name}, ${wood} in hand`); }
 });
 // (a wrong answer is told what it truly is: on a side of 10 m the answer 10 is the metres, and "one every metre" would be 11)
 test('what a wrong answer is told is true of it, and nobody who adds metres is told to count', () => {

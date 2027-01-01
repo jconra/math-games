@@ -24,21 +24,21 @@ import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { STAND } from '../../pi-nebula/src/player.js';
 import { laid, store, add, count, fits, toolsIn, paceOf, ITEMS } from '../../labs/holo-ui/logic.js?v=9';
 import { spotOf } from '../../labs/holo-ui/unit.js?v=1';
-import { makeInventory, ownWrist } from '../../labs/holo-ui/inventory.js?v=18';
-import { lowOf } from '../../labs/holo-ui/low.js?v=4';
-import { makeBeam, fitHud, film } from '../../labs/holo-ui/beam.js?v=19';
-import { makeHungry } from '../../labs/holo-ui/hungry.js?v=15';
+import { makeInventory, ownWrist } from '../../labs/holo-ui/inventory.js?v=19';
+import { lowOf } from '../../labs/holo-ui/low.js?v=5';
+import { makeBeam, fitHud, film } from '../../labs/holo-ui/beam.js?v=20';
+import { makeHungry } from '../../labs/holo-ui/hungry.js?v=16';
 import { figureOf, toolMesh } from '../../labs/holo-ui/figure.js?v=8';
 import { solidMaterial } from '../../labs/holo-ui/items.js?v=6';
 import { Grip } from '../../labs/holo-ui/grip.js?v=7';
 import { Panel, EDGE } from '../../labs/holo-ui/holo.js?v=10';
-import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
+import { write, widthOf } from '../../labs/holo-ui/type.js?v=4';
 import { RULES } from './rules.js?v=13';
 import { makeNeeds, slowed, gait } from './needs.js?v=1';
 import { makeGround } from './ground.js?v=12';
 import { makeShade } from './light.js?v=4';
 // (picking up and making: the sticks and vines are things of the pack, and the axe looks as it is made, from before the pack is opened: parts.js, made.js)
-import './made.js?v=14';
+import './made.js?v=15';
 
 // THE HEAVIEST THING IN THE PACK: what is chosen when it is opened because it is full, so that Drop is there to press. Tools are left out, and what you wear (worn: a Set of ids, armour.js, or nothing)
 export function heaviestOf(slots, worn = null) { let id = null, most = 0; for (const q of slots) if (q && ITEMS[q.id].use !== 'hold' && !worn?.has(q.id) && q.n * ITEMS[q.id].lb > most) { most = q.n * ITEMS[q.id].lb; id = q.id; } return id; }

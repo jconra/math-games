@@ -15,7 +15,7 @@ import { tooThick, swingsBy, swingsWith, berriesOf } from './reach.js?v=17';
 import { makeTrek } from './trek.js?v=1';
 import { isDark } from './rules_orders.js?v=7';
 import { choose, watchSpots, pour } from './jobrules.js?v=8';
-import { mendOf } from './mendsum.js?v=2';
+import { mendOf } from './mendsum.js?v=3';
 import { ORE_RULES } from './rules_ore.js?v=2';
 import './goods.js?v=9';
 

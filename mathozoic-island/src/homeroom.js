@@ -17,11 +17,11 @@ import { ghost, makeShade, partOf } from './light.js?v=4';
 import { LOOKS, SHEET } from './slidepaint.js?v=9';
 import { HOME } from './rules_home.js?v=10';
 import { WAY } from './quality.js?v=20';
-import { welcome, sideOf, across as mayCross } from './homeplain.js?v=11';
-import { makeFill, makeFilm, makeShell } from './homelight.js?v=10';
+import { welcome, sideOf, across as mayCross } from './homeplain.js?v=12';
+import { makeFill, makeFilm, makeShell } from './homelight.js?v=11';
 import { Panel } from '../../labs/holo-ui/holo.js?v=10';
 import { drawFrame } from '../../labs/holo-ui/frame.js?v=1';
-import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
+import { write, widthOf } from '../../labs/holo-ui/type.js?v=4';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 export function makeRoom({ G, S, world, front, fill }) {

@@ -4,7 +4,7 @@
 //   const C = makeBeastPack(G, S)     S: tame.js's own handle       C.show(id), C.shut(), C.open       C.of(id) its store: { slots, limit } (logic.js)       C.can(id) pounds       C.step(dt)
 import * as THREE from 'three';
 import { store, add, weight } from '../../labs/holo-ui/logic.js?v=9';
-import { listOf } from './batch.js?v=8';
+import { listOf } from './batch.js?v=9';
 import { ITEMS } from './goods.js?v=9';
 import { LOAD, holdsOf } from './rules_tame.js?v=10';
 

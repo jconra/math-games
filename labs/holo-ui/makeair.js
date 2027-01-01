@@ -5,10 +5,10 @@
 import * as THREE from 'three';
 import { HU, LIGHT, HASH } from './holo.js?v=10';
 import { ItemView } from './items.js?v=6';
-import { Assembly } from './things.js?v=12';
+import { Assembly } from './things.js?v=13';
 import { TOOLS } from './swing.js?v=3';
-import { segsOf } from './inventory.js?v=18';
-import { widthOf } from './type.js?v=3';
+import { segsOf } from './inventory.js?v=19';
+import { widthOf } from './type.js?v=4';
 import { ITEMS } from './logic.js?v=9';
 import { units, there } from './recipes.js?v=6';
 

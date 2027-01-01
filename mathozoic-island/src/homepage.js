@@ -6,7 +6,7 @@
 //       the desk's page is as wide as that screen lets it, in the middle of it, and at its top while a keyboard is up      D.page, D.sheet: holo.js Panels     D.show(content), D.slide(slide, { nr, of, old, words, picture })
 import { Panel } from '../../labs/holo-ui/holo.js?v=10';
 import { drawFrame, drawButton, outline, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
-import { write, widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
+import { write, widthOf, wrap } from '../../labs/holo-ui/type.js?v=4';
 import { LOOKS, SHEET } from './slidepaint.js?v=9';
 
 // ── drawn ── everything goes one under another, so that one drawing serves a wide screen and a phone held upright

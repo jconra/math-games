@@ -9,7 +9,7 @@
 //   tabRow(words, room) -> [{ x, w, text }]      the tabs of a page on every OTHER screen: each as wide as its word and some air; where the page is not that wide for all of them they sit closer, so that the last one is whole, before the cut corner
 // No word on such a page is under SMALL (tests/low.test.mjs): 9 points on any phone. What is pressed is THUMB at least: 44.
 import { drawButton, glow, INK } from './frame.js?v=1';
-import { write, widthOf, wrap } from './type.js?v=3';
+import { write, widthOf, wrap } from './type.js?v=4';
 
 export const TAB = 46, HIGH = 318, LEAST = 286 /* (a page with the browser's own bar over it is lower, and its parts closer, before they are smaller) */, SMALL = 10.5, THUMB = 46, EDGE = 8 /* (how far the lit bar at its foot hangs under it) */;
 export function lowOf(W, H, { w = 0, h = 0, top = TAB, high = HIGH } = {}) {

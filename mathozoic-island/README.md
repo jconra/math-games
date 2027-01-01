@@ -469,7 +469,7 @@ very place it left. None of it is asked for till you are out of the door (`main.
   `labs/holo-ui/plan.js` `LOOK_OF`. What stands can be made of the next one where it stands (`P.better`). `pens.js`: what a set of fences shuts in, and the way through them
 - `build.js` on foot: the sign (Build, Hold to build, "You need 46 more logs to finish it", "A tree is in the way", Open, Shut), the card or the ring, the logs over to the line, one piece after another. It is one of `gather.more`:
   whoever else has something to use in the world hands gather.js the same six calls. `through.js`: your partner through a gate by themselves. `gates.js`: a gate never shuts through anybody, it waits
-- `fencesum.js` the fence's question, by how far the child has got (`RULES.plan.ladder`): always about what is still to be built and with what you carry, none asked twice; `fencepics.js` its two pictures. The step at the trees is only read; nothing is recorded in the shared levels
+- `fencesum.js` the fence's question, by how far the child has got (`RULES.plan.ladder`): always about what is still to be built and with what you carry ("You have 8 logs. Each section takes 3 logs. How many sections can you build?"), counted in sections, none asked twice; `fencepics.js` its two pictures. The step at the trees is only read; nothing is recorded in the shared levels
 
 A gate is two pieces wide (a Triceratops walks through); a ring gets one where the ground is free on both sides, and says so in the plan where there is no such place. An old save's gates of one piece stay.
 Nobody sees over a wall of logs, and so neither does the view behind you: `behind.js` `pastFence` keeps it on your side, and lifts it over your head when your back is to the wall.

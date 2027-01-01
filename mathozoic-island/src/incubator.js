@@ -7,11 +7,11 @@
 import * as THREE from 'three';
 import { Maker } from '../../labs/holo-ui/items.js?v=6';
 import { INK, glow as lineOf } from '../../labs/holo-ui/frame.js?v=1';
-import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
+import { write, widthOf } from '../../labs/holo-ui/type.js?v=4';
 import { wireOf } from '../../labs/holo-ui/figure.js?v=8';
 import { EGGS } from '../../labs/dino/eggkinds.js?v=2';
 import { file, real, plank, round } from './kinds.js?v=6';
-import { makePage } from './lightpage.js?v=11';
+import { makePage } from './lightpage.js?v=12';
 import { likes, left, warmNow, daysWord, daysToGo, kept, dampOf } from './eggtime.js?v=5';
 import { bedOf, layEgg, lidSpot } from './egglies.js?v=1';
 import { inside } from '../../labs/dino/walk.js?v=6';

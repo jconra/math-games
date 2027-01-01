@@ -3,8 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { lowOf, lowWords, packLow, hang, SMALL, THUMB, EDGE, tabRow } from '../../labs/holo-ui/low.js?v=4';
-import { widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
+import { lowOf, lowWords, packLow, hang, SMALL, THUMB, EDGE, tabRow } from '../../labs/holo-ui/low.js?v=5';
+import { widthOf, wrap } from '../../labs/holo-ui/type.js?v=4';
 import { places, tellPlaces, lay } from '../src/setplaces.js?v=4';
 import { SENDS } from '../src/tellus.js';
 

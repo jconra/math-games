@@ -7,9 +7,9 @@
 import * as THREE from 'three';
 import { Panel, makeCone } from '../../labs/holo-ui/holo.js?v=10';
 import { drawFrame, drawButton, glow, outline, INK } from '../../labs/holo-ui/frame.js?v=1';
-import { write, widthOf, wrap as lines } from '../../labs/holo-ui/type.js?v=3';
-import { lowOf, lowWords, SMALL } from '../../labs/holo-ui/low.js?v=4';
-import { lamp } from './powerpics.js?v=6';
+import { write, widthOf, wrap as lines } from '../../labs/holo-ui/type.js?v=4';
+import { lowOf, lowWords, SMALL } from '../../labs/holo-ui/low.js?v=5';
+import { lamp } from './powerpics.js?v=7';
 import { ask as askOf, alike, comma, inWatts, shown, needs } from './powersum.js?v=6';
 import { POWER } from './rules_power.js?v=2';
 import './powerlook.js?v=2';

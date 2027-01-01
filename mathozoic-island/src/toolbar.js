@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Panel } from '../../labs/holo-ui/holo.js?v=10';
 import { glow, INK } from '../../labs/holo-ui/frame.js?v=1';
-import { write } from '../../labs/holo-ui/type.js?v=3';
+import { write } from '../../labs/holo-ui/type.js?v=4';
 export const BAR = { cell: 50, high: 40, up: 10, calm: 0.8, map: 170, buttons: 84 };          // (points: one tool, how high, how far over the edge; how strong it is drawn; and what the small map and a thumb's round buttons take of the edge)
 // where it lies: n tools in a window W wide: the middle, or the middle of what the small map in its corner and the round buttons leave. -> how far right of the middle its own middle is
 export function barAt(n, W, { touch = false, map = !touch } = {}) { const half = n * BAR.cell / 2, l = -W / 2 + (map ? BAR.map : 10), r = W / 2 - (touch ? BAR.buttons : 10); if (-half >= l && half <= r) return 0; return Math.max(l + half, Math.min(r - half, 0)); }

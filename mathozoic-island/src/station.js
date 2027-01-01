@@ -10,12 +10,12 @@ import * as THREE from 'three';
 import { Panel, HU, PAGES, makeCone } from '../../labs/holo-ui/holo.js?v=10';
 import { spotOf as overAt } from '../../labs/holo-ui/unit.js?v=1';
 import { drawFrame, drawButton, drawSlot, outline, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
-import { write, widthOf, wrap as lines } from '../../labs/holo-ui/type.js?v=3';
+import { write, widthOf, wrap as lines } from '../../labs/holo-ui/type.js?v=4';
 import { ItemView } from '../../labs/holo-ui/items.js?v=6';
 import { setHold } from '../../pi-nebula/src/moves.js';
-import { rowsFor, takes, most, startsAt, coming, lying, recipe, saysOf, needsOf, wantsOf, sizeFor, cells, pulled } from './batch.js?v=8';
+import { rowsFor, takes, most, startsAt, coming, lying, recipe, saysOf, needsOf, wantsOf, sizeFor, cells, pulled } from './batch.js?v=9';
 import { askBatch } from './stationsum.js?v=9';
-import { stationOf } from './spot.js?v=7';
+import { stationOf } from './spot.js?v=8';
 import { many, word } from './say.js?v=8';
 import { CIRC, circSaw } from './kinds.js?v=6';
 

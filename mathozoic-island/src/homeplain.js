@@ -1,5 +1,5 @@
 // THE WAY HOME, WORKED OUT: plain data in, plain data out, no page and no three.js (tests/home.test.mjs). home.js, homepage.js, homejobs.js, homegifts.js and homeroom.js do what it says.
-import { has } from '../../labs/holo-ui/type.js?v=3';
+import { has } from '../../labs/holo-ui/type.js?v=4';
 import { HOME } from './rules_home.js?v=10';
 import { READY, JOBS, NAMES, WELCOME } from './letters.js?v=2';
 

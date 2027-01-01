@@ -15,12 +15,12 @@ import { reportOf } from '../../mathwood-valley/src/helpplan.js';
 import { onRecord, stats } from '../../mathwood-valley/src/math/skill.js';
 import { count } from '../../labs/holo-ui/logic.js?v=9';
 import { drawFrame, drawButton, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
-import { write, wrap, fitted } from '../../labs/holo-ui/type.js?v=3';
+import { write, wrap, fitted } from '../../labs/holo-ui/type.js?v=4';
 import { RECIPES } from './rules_things.js?v=9';
 import { KEY } from './save.js?v=14';
 import { mathOf } from './counted.js?v=3';
 import { stepOf } from './step.js?v=3';
-import { makeNote } from './notebox.js?v=1';
+import { makeNote } from './notebox.js?v=2';
 import { tellPlaces } from './setplaces.js?v=4';
 
 // ── plain: tests/tellus.test.mjs ──

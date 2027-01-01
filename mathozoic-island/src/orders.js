@@ -16,12 +16,12 @@ import { ORDERS as R, rankOf, isDark } from './rules_orders.js?v=7';
 import { DANGER } from './rules_danger.js?v=9';
 import { lentOut, inTheWayOf, huntersAt, led, pour, hurtOf, onBody } from './jobrules.js?v=8';
 import { makeMateWork } from './matework.js?v=15';
-import { makeJobs } from './jobs.js?v=12';
-import { makeSheet } from './ordersheet.js?v=12';
+import { makeJobs } from './jobs.js?v=13';
+import { makeSheet } from './ordersheet.js?v=13';
 import { askTrips, wanted } from './ordersum.js?v=8';
 import { next, makeHints, BUILDS } from './next.js?v=6';
 import { handy } from './plans.js?v=9';
-import { inIt } from './batch.js?v=8';
+import { inIt } from './batch.js?v=9';
 import { takeOut, wants, meantFor, makeOut } from './stores.js?v=8';
 import { wrap, tooThick } from './reach.js?v=17';
 

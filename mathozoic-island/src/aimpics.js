@@ -3,9 +3,9 @@
 //   { type: 'reach', far, sure, part }             how far it is good to and how far it is, one over the other        { type: 'angles', table, on, and, last }   the table of angles, and one line of it lit
 //   { type: 'weigh', lb, per, n, last }           how heavy it is as a bar, cut where each dart's share of it ends; the last piece not full where it does not come out even
 //   things to count: 'arrow'
-import { DRAW, SHAPE, FILL } from '../../labs/holo-ui/askpics.js?v=4';
+import { DRAW, SHAPE, FILL } from '../../labs/holo-ui/askpics.js?v=5';
 import { glow, INK } from '../../labs/holo-ui/frame.js?v=1';
-import { write } from '../../labs/holo-ui/type.js?v=3';
+import { write } from '../../labs/holo-ui/type.js?v=4';
 
 const HOT = '#e6f7ff', line = (g, pts, w = 1.2, c = INK.line, k = 0.7) => { g.beginPath(); pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); glow(g, w, c, k); }, say = (g, t, x, y, s, o = {}) => write(g, String(t), x, y, s, { align: 'center', colour: '#ffffff', ...o });
 SHAPE.arrow = (g, x, y, s) => { const h = s * 0.62; g.moveTo(x - 1, y + h); g.lineTo(x - 1, y - h * 0.5); g.lineTo(x - 3.4, y - h * 0.5); g.lineTo(x, y - h * 1.15); g.lineTo(x + 3.4, y - h * 0.5); g.lineTo(x + 1, y - h * 0.5); g.lineTo(x + 1, y + h); g.closePath(); g.moveTo(x - 1, y + h * 0.55); g.lineTo(x - 3.4, y + h); g.lineTo(x - 1, y + h); g.closePath(); g.moveTo(x + 1, y + h * 0.55); g.lineTo(x + 3.4, y + h); g.lineTo(x + 1, y + h); g.closePath(); };

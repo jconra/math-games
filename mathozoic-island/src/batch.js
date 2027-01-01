@@ -7,7 +7,7 @@ import { BUILDINGS, FROM, RECIPES } from './rules_things.js?v=9';
 import { takeOut } from './stores.js?v=8';
 import { ITEMS } from './goods.js?v=9';
 import { many, list as said } from './say.js?v=8';
-import { widthOf } from '../../labs/holo-ui/type.js?v=3';
+import { widthOf } from '../../labs/holo-ui/type.js?v=4';
 
 // (the same thing may be made at two stations, a board at the bench and at the sawmill: `at` says whose)
 export const recipe = (id, at = null) => RECIPES.find((r) => r.id === id && (!at || r.at === at));

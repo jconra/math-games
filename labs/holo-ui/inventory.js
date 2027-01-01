@@ -13,10 +13,10 @@
 import * as THREE from 'three';
 import { Panel, makeCone } from './holo.js?v=10';
 import { drawFrame, drawSlot, drawButton, drawTab, glow, INK } from './frame.js?v=1';
-import { write, wrap, widthOf } from './type.js?v=3';
+import { write, wrap, widthOf } from './type.js?v=4';
 import { ITEMS, weight, segments, move, take, count, hungerWord, thirstWord } from './logic.js?v=9';
 import { ItemView } from './items.js?v=6';
-import { hang, lowTabs, near, packLow, SMALL, tabRow, overTab } from './low.js?v=4';
+import { hang, lowTabs, near, packLow, SMALL, tabRow, overTab } from './low.js?v=5';
 
 // one blue family: each kind of thing its own shade along the storage bar
 export const SHADE = { wood: '#8adcff', stone: '#3f86de', ore: '#2b5bc2', hide: '#58bce8', rope: '#b4ecff', fibre: '#2d74c4', berries: '#77a9ff', skin: '#46cdea', spear: '#2c97d4', axe: '#93bdf6', ironaxe: '#5f8be6' };

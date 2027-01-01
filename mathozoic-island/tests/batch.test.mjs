@@ -4,11 +4,11 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { ITEMS } from '../src/goods.js?v=9';
 import { store, count, weight, fits, add } from '../../labs/holo-ui/logic.js?v=9';
-import { takes, most, works, coming, lying, inIt, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, cells, LEAST, undone, holding, some, going, pulled, sleptOn, HOUR } from '../src/batch.js?v=8';
-import { widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
+import { takes, most, works, coming, lying, inIt, recipe, rowsFor, putAll, takeFor, boxOf, listOf, raw, HOLDS, saysOf, needsOf, wantsOf, sizeFor, cells, LEAST, undone, holding, some, going, pulled, sleptOn, HOUR } from '../src/batch.js?v=9';
+import { widthOf, wrap } from '../../labs/holo-ui/type.js?v=4';
 import { makeStores } from '../src/stores.js?v=8';
 import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=9';
-import { snapped, reason, WHY, nameOn, pageOf, crateOf, stationOf, TABS } from '../src/spot.js?v=7';
+import { snapped, reason, WHY, nameOn, pageOf, crateOf, stationOf, TABS } from '../src/spot.js?v=8';
 
 const S = (mine, ...boxes) => makeStores({ yours: store(100, 12, mine), crates: () => boxes.map((l) => ({ box: store(200, 12, l) })) }), iron = recipe('iron'), board = recipe('board');
 test('a batch takes its things so many times over, and the fuel by the log: one begun is one spent', () => { const [id, n] = Object.entries(iron.of)[0], per = iron.burns[1]; assert.equal(takes(iron, 3)[id], 3 * n); assert.equal(takes(iron, per).wood, 1); assert.equal(takes(iron, per + 1).wood, 2); assert.deepEqual(takes(board, 4), { wood: 4 }); });

@@ -8,10 +8,10 @@
 import * as THREE from 'three';
 import { Panel, makeCone } from './holo.js?v=10';
 import { drawFrame, glow, INK } from './frame.js?v=1';
-import { write } from './type.js?v=3';
+import { write } from './type.js?v=4';
 import { hungerWord, pace } from './logic.js?v=9';
-import { faceYaw } from './inventory.js?v=18';
-import { pxAt } from './prompt.js?v=10';
+import { faceYaw } from './inventory.js?v=19';
+import { pxAt } from './prompt.js?v=11';
 
 export function makeHungry(parent) {
   let word = '', food = -1, now = 100; const V = new THREE.Vector3();

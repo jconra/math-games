@@ -14,7 +14,7 @@ import { standAt, late, spotAt, tick, heap } from './minerwork.js?v=1';
 import { askTake } from './minersum.js?v=8';
 import { load, still, makeBody, REST } from './minerbody.js?v=2';
 import { real, plank } from './kinds.js?v=6';
-import { listOf } from './batch.js?v=8';
+import { listOf } from './batch.js?v=9';
 import { hop, HOP } from './hop.js?v=1';
 import { word } from './say.js?v=8';
 

@@ -1,9 +1,9 @@
 // THE PICTURES FOR HOW MUCH WARMER AND HOW MUCH DAMPER, drawn in light on the question's card (labs/holo-ui/askpics.js, which this adds to when it is loaded, as fencepics.js does):
 //   { type: 'warmth', a, b }     a glass tube lying down with its degrees: how warm it is (filled up to there), and how warm it likes it (a mark); what lies between them is what is asked for
 //   { type: 'damp', a, b, hops }   the same tube as the incubator's dial, a the lower and b the higher of where it is and where it is to be; hops: each press of the dial is a jump over it, to be counted
-import { DRAW } from '../../labs/holo-ui/askpics.js?v=4';
+import { DRAW } from '../../labs/holo-ui/askpics.js?v=5';
 import { glow, INK } from '../../labs/holo-ui/frame.js?v=1';
-import { write } from '../../labs/holo-ui/type.js?v=3';
+import { write } from '../../labs/holo-ui/type.js?v=4';
 
 const line = (g, pts, w, c = INK.line, k = 0.7) => { g.beginPath(); pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); glow(g, w, c, k); }, say = (g, t, x, y, s, o = {}) => write(g, String(t), x, y, s, { align: 'center', colour: '#ffffff', ...o });
 const FIRE = ['rgba(255, 196, 110, 0.95)', 'rgba(255, 150, 70, 0.95)', 'rgba(255, 190, 110, 0.22)'], WATER = ['rgba(150, 214, 255, 0.95)', 'rgba(70, 160, 240, 0.95)', 'rgba(120, 200, 255, 0.24)'];

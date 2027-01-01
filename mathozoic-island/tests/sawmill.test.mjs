@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/goods.js?v=9';
 import { pose, down, CUTS, LONG, FAR } from '../src/millpose.js?v=1';
-import { recipe, takes, works, coming, lying, holding, undone, rowsFor, saysOf } from '../src/batch.js?v=8';
+import { recipe, takes, works, coming, lying, holding, undone, rowsFor, saysOf } from '../src/batch.js?v=9';
 import { askBatch } from '../src/stationsum.js?v=9';
 import { BUILDINGS } from '../src/rules_things.js?v=9';
 import { STATIONS as R } from '../src/rules_stations.js?v=2';

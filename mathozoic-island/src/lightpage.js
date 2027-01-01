@@ -8,9 +8,9 @@ import * as THREE from 'three';
 import { Panel, PAGES, makeCone } from '../../labs/holo-ui/holo.js?v=10';
 import { spotOf } from '../../labs/holo-ui/unit.js?v=1';
 import { drawFrame, drawTab, drawButton, INK, glow } from '../../labs/holo-ui/frame.js?v=1';
-import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
-import { fit } from '../../labs/holo-ui/inventory.js?v=18';
-import { hang, lowOf, lowTabs, tabRow, overTab } from '../../labs/holo-ui/low.js?v=4';
+import { write, widthOf } from '../../labs/holo-ui/type.js?v=4';
+import { fit } from '../../labs/holo-ui/inventory.js?v=19';
+import { hang, lowOf, lowTabs, tabRow, overTab } from '../../labs/holo-ui/low.js?v=5';
 
 export function makePage(G, { wide = [712, 432], tall = [424, 640], paint, tab = null, at = 1, read = () => {}, stood = () => {}, shown = () => {}, cone: beam = true }) {
   const { carry, camera, sounds, input } = G, A = carry.A, scene = new THREE.Scene(), root = new THREE.Group(); scene.add(root); let open = false, up = null, low = null, look = 0, fresh = true, last = null;

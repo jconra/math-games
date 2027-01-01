@@ -8,7 +8,7 @@
 //                                    the question's own: what is too much to count out one by one is a bar in parts, each with its number (never as many blocks as happen to fit); where the rows
 //                                    are what is asked for, all of it, with the first row marked off. pic.total: how much it is in all when the last row is not a full one
 import { glow, outline, INK } from './frame.js?v=1';
-import { write, wrap, widthOf } from './type.js?v=3';
+import { write, wrap, widthOf } from './type.js?v=4';
 import { workOf } from '../../mathwood-valley/src/math/longwork.js';
 
 const HOT = '#ffffff', LIT = 'rgba(150, 222, 255, 0.9)', FAINT = 'rgba(60, 140, 205, 0.2)', DEEP = 'rgba(16, 66, 112, 0.92)';

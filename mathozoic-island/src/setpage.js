@@ -7,14 +7,14 @@ import * as THREE from 'three';
 import { Panel, PAGES, makeCone } from '../../labs/holo-ui/holo.js?v=10';
 import { spotOf } from '../../labs/holo-ui/unit.js?v=1';
 import { drawFrame, drawTab, drawButton, outline, INK, glow } from '../../labs/holo-ui/frame.js?v=1';
-import { write, widthOf, wrap } from '../../labs/holo-ui/type.js?v=3';
-import { fit } from '../../labs/holo-ui/inventory.js?v=18';
-import { hang, lowTabs } from '../../labs/holo-ui/low.js?v=4';
+import { write, widthOf, wrap } from '../../labs/holo-ui/type.js?v=4';
+import { fit } from '../../labs/holo-ui/inventory.js?v=19';
+import { hang, lowTabs } from '../../labs/holo-ui/low.js?v=5';
 import { MEMORY, K } from './quality.js?v=20';
 import { SLIDES } from './slides.js?v=5';
 import { drawSign } from './risksigns.js?v=1';
 import { LOUD, MUSIC, TURN } from './settings.js?v=2';
-import { makeToolbar } from './toolbar.js?v=6';
+import { makeToolbar } from './toolbar.js?v=7';
 import { places, shares, lay } from './setplaces.js?v=4';
 
 export const PICTURES = [[null, 'By itself'], ['potato', 'Fast'], ['normal', 'Normal'], ['gaming', 'Best']], RISKS = SLIDES.find((s) => s.sets === 'scare').choices;

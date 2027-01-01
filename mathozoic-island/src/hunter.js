@@ -6,7 +6,7 @@
 // EVERYTHING IS PAID FOR AS IT IS LAID DOWN, and lies there till it is eaten, whether you stay or go.
 import * as THREE from 'three';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=9';
-import { SHAPE, FILL } from '../../labs/holo-ui/askpics.js?v=4';
+import { SHAPE, FILL } from '../../labs/holo-ui/askpics.js?v=5';
 import { modelOf } from '../../labs/holo-ui/items.js?v=6';
 import { meatFacts, askMeat } from '../../labs/dino/meatsum.js?v=5';
 import { MEAT } from '../../labs/ecosystem-rt/hunterrules.js?v=2';

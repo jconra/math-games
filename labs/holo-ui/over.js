@@ -9,8 +9,8 @@
 import * as THREE from 'three';
 import { Panel, LIGHT, keepIn, covered } from './holo.js?v=10';
 import { drawFrame, INK } from './frame.js?v=1';
-import { write, widthOf } from './type.js?v=3';
-import { pxAt } from './prompt.js?v=10';
+import { write, widthOf } from './type.js?v=4';
+import { pxAt } from './prompt.js?v=11';
 
 export const FAR = 13;                     // metres past which the marker is a tick alone
 export function makeOver(parent, name, { whole = false } = {}) {

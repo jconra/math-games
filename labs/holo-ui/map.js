@@ -26,7 +26,7 @@
 import * as THREE from 'three';
 import { Panel, HU, LIGHT } from './holo.js?v=10';
 import { drawFrame, glow, INK } from './frame.js?v=1';
-import { write, widthOf } from './type.js?v=3';
+import { write, widthOf } from './type.js?v=4';
 import { on } from './dials.js?v=2';
 import { WET, SHORE, UP, landAt, seenAt, standing, turnOf, northOf, besideYou, apart, largeOf } from './maplogic.js?v=3';
 

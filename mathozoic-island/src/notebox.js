@@ -5,7 +5,7 @@
 //   N.draw(g, P, { x, y, w, h }, { id, does, size, empty })      the box itself on a Panel; empty: the words in it while nothing is written
 //   linesOf(text, size, width) -> [{ t, from }], where(lines, i) -> { line, x: letters before }      plain, no page (tests/tellus.test.mjs)
 import { drawFrame, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
-import { write, widthOf } from '../../labs/holo-ui/type.js?v=3';
+import { write, widthOf } from '../../labs/holo-ui/type.js?v=4';
 
 // (each line: its words and the place in the text of its first letter. A word longer than the box goes over the edge of nothing: it is cut)
 export function linesOf(text, size, width) {

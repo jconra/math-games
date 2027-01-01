@@ -15,7 +15,7 @@
 //     A.animals                false; true: every dinosaur near you is on both; or a list of { x, z, r }: those within r metres of such a place (a tower that listens). What eats meat has a shape of its own
 //     had: plain() of another day; 'before': a save from before the map was dark; null: a new game
 //     isle(): the island, or null while there is none     out(): are you out (or have you been)     asking(): is a question's card up     place: { x, z, r } the lab
-import { makeMap, signOf } from '../../labs/holo-ui/map.js?v=14';
+import { makeMap, signOf } from '../../labs/holo-ui/map.js?v=15';
 import { UNIT, spotOf } from '../../labs/holo-ui/unit.js?v=1';
 import { RULES } from './rules.js?v=13';
 import { landSteps, marked, beasts, makeMarks, makeBeen, FADE } from './mapland.js?v=4';

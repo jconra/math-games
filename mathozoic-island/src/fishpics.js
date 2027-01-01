@@ -1,8 +1,8 @@
 // THE PICTURES FOR THE QUESTIONS AT THE WATER (fishsum.js), drawn in light on the card: they join labs/holo-ui/askpics.js's own when this is loaded.
 //   { type: 'reachdown', out, down, squares }     the bank, your hand, the fish under the water: so far out, so far down, and the spear's own slanting way      a thing to count: 'fish'
-import { DRAW, SHAPE, FILL } from '../../labs/holo-ui/askpics.js?v=4';
+import { DRAW, SHAPE, FILL } from '../../labs/holo-ui/askpics.js?v=5';
 import { glow, INK } from '../../labs/holo-ui/frame.js?v=1';
-import { write } from '../../labs/holo-ui/type.js?v=3';
+import { write } from '../../labs/holo-ui/type.js?v=4';
 
 const HOT = '#e6f7ff', line = (g, pts, w = 1.2, c = INK.line, k = 0.7) => { g.beginPath(); pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); glow(g, w, c, k); }, say = (g, t, x, y, s, o = {}) => write(g, String(t), x, y, s, { align: 'center', colour: '#ffffff', ...o });
 // (nose to the left: a body that comes to a point at the tail, and the tail's two lobes)

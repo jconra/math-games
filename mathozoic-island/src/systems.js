@@ -25,26 +25,26 @@ import { makeKeys } from './keys.js?v=2';
 export const LIST = [
   ['tellus', () => import('./tellus.js?v=8')],          // (what is sent home, "Tell us", "Is this question confusing?": first, so that every answer is heard)
   ['weather', () => import('./weather.js?v=4')],          // (rain, thunderstorms, and what of them is heard)
-  ['stations', () => import('./stations.js?v=19')],
-  ['orders', () => import('./orders.js?v=17')],          // (your partner, asked for help)
+  ['stations', () => import('./stations.js?v=20')],
+  ['orders', () => import('./orders.js?v=18')],          // (your partner, asked for help)
   ['ore', () => import('./ore.js?v=4')],
-  ['mend', () => import('./mend.js?v=2')],          // (a piece of the wall that was clawed at, mended)
+  ['mend', () => import('./mend.js?v=3')],          // (a piece of the wall that was clawed at, mended)
   ['rack', () => import('./rack.js?v=1')],          // (the drying rack: meat and fish hung up to dry, and what smells it)
-  ['tame', () => import('./tame.js?v=20')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
-  ['power', () => import('./power.js?v=19')],
+  ['tame', () => import('./tame.js?v=21')],          // a dinosaur of your own: fed, named, told to come or stay, ridden
+  ['power', () => import('./power.js?v=20')],
   ['farm', () => import('./farm.js?v=12')],          // berry bushes and fruit trees you plant, and the fruit picked
-  ['miner', () => import('./miner.js?v=10')],          // the robot miner at a place where ore is dug
-  ['home', () => import('./home.js?v=19')],                 // the radio desk, the message home, the way there and back
-  ['eggs', () => import('./eggs.js?v=20')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
+  ['miner', () => import('./miner.js?v=11')],          // the robot miner at a place where ore is dug
+  ['home', () => import('./home.js?v=20')],                 // the radio desk, the message home, the way there and back
+  ['eggs', () => import('./eggs.js?v=21')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
   ['ropes', () => import('./ropes.js?v=9')],          // (a lead rope for one of yours, and tying it up; the rope bridge)
   ['danger', () => import('./danger.js?v=17')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
-  ['weapons', () => import('./weapons.js?v=19')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
-  ['fish', () => import('./fish.js?v=12')],          // (fish by the bank of any water, and a spear for them)
-  ['defence', () => import('./defence.js?v=18')],         // what keeps the night off: the campfire, floodlights, the alarm, wire on the walls, the lookout, the turret
+  ['weapons', () => import('./weapons.js?v=20')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
+  ['fish', () => import('./fish.js?v=13')],          // (fish by the bank of any water, and a spear for them)
+  ['defence', () => import('./defence.js?v=19')],         // what keeps the night off: the campfire, floodlights, the alarm, wire on the walls, the lookout, the turret
   ['canoe', () => import('./canoe.js?v=13')],          // (over deep water, two of you: after the defence, whose lookout has a floor of its own as this has)
   ['armour', () => import('./armour.js?v=8')],          // the old skeletons, and the dinosaur armour made of their bones: worn
   ['tunes', () => import('./tunes.js?v=2')],          // the music: a song now and then, and the hunters' own
-  ['settings', () => import('./setpage.js?v=13')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
+  ['settings', () => import('./setpage.js?v=14')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
 ];
 
 export const BAD = { most: 3, secs: 5 };

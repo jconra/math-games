@@ -24,9 +24,9 @@
 import * as THREE from 'three';
 import { Panel, keepIn } from './holo.js?v=10';
 import { drawFrame, drawButton, outline, glow, INK } from './frame.js?v=1';
-import { write, widthOf } from './type.js?v=3';
-import { pxAt } from './prompt.js?v=10';
-import { drawPic, onCard, heightOf, isWide, beside, flow } from './askpics.js?v=4';
+import { write, widthOf } from './type.js?v=4';
+import { pxAt } from './prompt.js?v=11';
+import { drawPic, onCard, heightOf, isWide, beside, flow } from './askpics.js?v=5';
 import { hangBeside, ringBeside } from './logic.js?v=9';
 import { partsOf } from './helpparts.js?v=1';
 
