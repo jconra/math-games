@@ -5,7 +5,7 @@
 // How a part looks where the sphere cuts it (cut.js): a box is a shell with a hollow inside; `solid(g)` marks one that is
 // solid right through (concrete).
 import * as THREE from 'three';
-import { apart } from './apart.js';
+import { apart } from './apart.js?v=1';
 import { PIECES } from '../../pi-nebula/kit/catalog.js';
 import { Piece } from '../../pi-nebula/kit/piece.js';
 import { wallPanel, trim } from '../../pi-nebula/kit/shell.js';
