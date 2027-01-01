@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { stepOf } from './step.js?v=1';
 import { RULES } from './rules.js?v=13';
 import { makePlans, TIERS, tierOf, eachOf, handy, rankOf, betterOf } from './plans.js?v=9';
-import { makeAbove } from './above.js?v=17';
+import { makeAbove } from './above.js?v=18';
 import { makeBuild } from './build.js?v=20';
 import { hides, nameOf } from './fencesum.js?v=14';
 import { tooThick } from './reach.js?v=17';
