@@ -178,7 +178,7 @@ function stalking(sim, a, q, h) {
   if (!q.leg || Math.hypot(a.x - q.legX, a.y - q.legY) > q.leg || dist(a, q.sx, q.sy) < 0.8 || stuck(sim, a) || tick - q.at > secs(20)) {
     if (q.leg) { if (!q.met && d < 32) { q.met = true; call(sim, a, CALL_GROUND); say(sim, a, 'calls', { who: q.who }); } q.v = 0; q.leg = 0; phase(sim, a, 'stop', from(h.stop, a, 7) * (seen ? S.seen : 1)); return; }
     if (seenWay(sim, a, p)) { q.leg = from(h.legs, a, 8); q.legX = a.x; q.legY = a.y; q.at = tick; go(q, p[0], p[1], h.slow); return; }          // (a fence between: in by the gap)
-    const by = roundLab(sim, a, q, p, from(h.legs, a, 8)); if (by) { q.leg = Math.max(1, dist(a, by[0], by[1])); q.legX = a.x; q.legY = a.y; q.at = tick; go(q, by[0], by[1], h.slow); return; }          // (the lab between: round it)
+    const by = roundLab(sim, a, q, p, h); if (by) { q.leg = Math.max(1, dist(a, by[0], by[1])); q.legX = a.x; q.legY = a.y; q.at = tick; go(q, by[0], by[1], h.slow); return; }          // (the lab between: round it)
     const b = Math.atan2(a.y - p[1], a.x - p[0]), off = wrap(p[4] + Math.PI - b), to = b + Math.max(-S.behind, Math.min(S.behind, off + q.side * 0.25)), hold = may ? h.spring[1] : h.spring[0] * 0.95, r = Math.max(hold, d - from(h.legs, a, 8)); let x = p[0] + Math.cos(to) * r, y = p[1] + Math.sin(to) * r;
     if (!sim.world.canWalk(x, y, a) || minded(sim, a, x, y)) { x = p[0] + Math.cos(b) * r; y = p[1] + Math.sin(b) * r; if (minded(sim, a, x, y)) { q.v = 0; phase(sim, a, 'stop', from(h.stop, a, 7)); return; } } q.leg = from(h.legs, a, 9); q.legX = a.x; q.legY = a.y; go(q, x, y, low ? h.sneak : h.slow); q.at = tick;
   }
@@ -187,8 +187,8 @@ const seenWay = (sim, a, p) => sim.world.fence !== null && sim.world.fence.cross
 // (is the lab itself between them? How far round it he is from it, as an angle, or 0. Somebody close by its wall on the same side is not behind it)
 const labWay = (sim, a, p) => { const B = sim.minds.base; if (!B) return 0; const dx = p[0] - a.x, dy = p[1] - a.y, k = Math.max(0, Math.min(1, ((B.x - a.x) * dx + (B.y - a.y) * dy) / (dx * dx + dy * dy || 1))); if (Math.hypot(a.x + dx * k - B.x, a.y + dy * k - B.y) > B.r + a.bodyR) return 0; const t = wrap(Math.atan2(p[1] - B.y, p[0] - B.x) - Math.atan2(a.y - B.y, a.x - B.x)); return Math.abs(t) > 0.5 ? t : 0; };
 // (the next piece of the way round it, the shorter way, the other if that is shut; from right opposite, its own side: [x, y], or null. Straight at him it would walk into the wall and stand there for good)
-function roundLab(sim, a, q, p, leg) {
-  const t = labWay(sim, a, p); if (!t) return null; const B = sim.minds.base, th = Math.atan2(a.y - B.y, a.x - B.x), r0 = B.r + a.bodyS + a.bodyR + 1, way = Math.abs(t) > 2.6 ? (q.round ||= q.side) : (q.round = Math.sign(t));
+function roundLab(sim, a, q, p, h) {
+  const t = labWay(sim, a, p); if (!t) return null; const leg = from(h.legs, a, 8) /* (thrown only here: away from the lab nothing is changed by this) */, B = sim.minds.base, th = Math.atan2(a.y - B.y, a.x - B.x), r0 = B.r + a.bodyS + a.bodyR + 1, way = Math.abs(t) > 2.6 ? (q.round ||= q.side) : (q.round = Math.sign(t));
   for (const s of [way, -way]) for (let k = 0; k < 5; k++) { const r = r0 + k * 1.5, u = th + s * Math.min(0.6, leg / r), x = B.x + Math.cos(u) * r, y = B.y + Math.sin(u) * r; if (sim.world.canWalk(x, y, a) && canGet(sim, a, x, y) && !seenWay(sim, a, [x, y]) && !minded(sim, a, x, y)) { q.round = s; return [x, y]; } } return null;
 }
 const wants2 = (sim, a, q) => !!sim.minds.scare && sim.minds.scare !== 'friendly' && (q.siege ? q.bold || sim.tick < (q.dares || 0) : true);
