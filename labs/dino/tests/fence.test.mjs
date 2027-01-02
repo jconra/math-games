@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fence, postsAlong, sides } from '../../holo-ui/logic.js?v=9';
 import { LOOK, LOOKS, LIGHT, railsFor, GATE, GROUND, piecesOf, canStand, makeFences, solids, bars, leafEnd, leavesOf, sweeps, lookOf, postOf, turnOf, STRONG, strongOf } from '../fence.js?v=7';
-import { makeFencing } from '../fencing.js?v=10';
+import { makeFencing } from '../fencing.js?v=11';
 import { things, step, BODY } from '../walk.js?v=6';
 import { makeStore } from '../gather.js?v=6';
 import { BUILT, DIALS, setTier } from '../dials.js?v=7';

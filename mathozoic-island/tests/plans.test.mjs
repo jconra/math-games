@@ -4,7 +4,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { makePlans, handy, TIERS, MAKES } from '../src/plans.js'; import { FENCES } from '../src/rules_things.js?v=12'; const EACH = FENCES.wood.wood, STONES = FENCES.stone.rock;
 import { pockets, makeWay } from '../src/pens.js'; import { inFront } from '../src/reach.js';
 import { fence as labSum, sides, long } from '../../labs/holo-ui/logic.js?v=9';
-import { makeFencing } from '../../labs/dino/fencing.js?v=10'; import { widthOf, fitted } from '../../labs/holo-ui/type.js?v=4'; import { readFileSync } from 'node:fs';
+import { makeFencing } from '../../labs/dino/fencing.js?v=11'; import { widthOf, fitted } from '../../labs/holo-ui/type.js?v=4'; import { readFileSync } from 'node:fs';
 
 const LAB = { x: 0, z: 0, r: 12.5, door: [0, 17] };
 // an island of level ground, with the trees and boulders it is given

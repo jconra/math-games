@@ -44,6 +44,11 @@ export const MIND = {
   // peek: at the opening, head in and out again: seconds each time, so many times before it goes in, metres it steps back; shy: somebody in there this near who faces it as it stands there, eyes: for so long (seconds), and it always hisses, turns and runs, for so long (seconds); so many times and it goes home;
   // front: of two or more the first stays where it is seen, so far out from the fence, seconds between its looks; it has a try at the wood itself after so long, or when the others have been round
   scout: { legs: [3, 5.5], over: [0.7, 1.5], press: [1.2, 2.2], sees: 9, hear: [2, 6], peek: { secs: [1.8, 3.4], times: [1, 3], back: 3.4 }, shy: { at: 12, eyes: 1.8, secs: [18, 30], most: 3 }, front: { over: [4, 8], look: [3, 7], after: 70 } },
+  // ONE THAT ONLY GOES ALONG WITH YOU, outside the fence: on your side of it, at your pace, and a step more after you have stopped; it tries nothing and comes in nowhere. over: metres from the wood; lag: how far you get ahead before it sets out; stop: you stand,
+  // and it takes so long to (seconds), and is level with you first (level: metres); fast: no quicker than this
+  follow: { over: 0.7, lag: 1.1, stop: 1, level: 1.6, fast: 4.2 },
+  // ONE THAT TAKES SOMETHING FOR NO REASON (a glove): so long after it has come (seconds) it goes to it; sniff: seconds it looks at it where it lies; and then it trots off with it
+  takes: { after: [16, 34], sniff: 2.6, trot: 3.4 },
   // FOOD THAT SMELLS (a rack of meat, a bait): from so near a wild one walks right up to it (metres; how far off it is smelt is the simulation's own); it gives itself so long to get there, and stands eating so long at the most (seconds);
   // one of a pack at the lab eats so many kg a second (one of the wild its own mouthfuls, till it is full), till it has had so much of its own weight, and then goes. pull: the wall by the food is to them as if it were so many
   // metres nearer; round: so often they go round by the side it is on
@@ -63,4 +68,4 @@ export const MIND = {
 };
 export const lifeOf = (kg) => MIND.life.points * Math.pow(Math.max(0.5, kg) / MIND.life.kg, MIND.life.power);
 // what it has in mind, by what it is at (people.js, a.mi.ph): the words a page is told
-export const WORD = { shut: 'shut in', out: 'leaving', watch: 'watching', giveway: 'leaving', stalk: 'stalking', stop: 'stalking', crouch: 'stalking', lunge: 'stalking', drive: 'stalking', strike: 'stalking', back: 'stalking', come: 'watching', edge: 'watching', circle: 'watching', look: 'watching', at: 'testing', press: 'testing', nose: 'testing', peek: 'testing', test: 'testing', leap: 'testing', over: 'testing', lean: 'testing', off: 'testing', in: 'testing', prowl: 'testing', head: 'testing', fetch: 'feeding', eat: 'feeding', leave: 'leaving', flinch: 'leaving', warn: 'warning', shove: 'warning' };
+export const WORD = { shut: 'shut in', out: 'leaving', watch: 'watching', giveway: 'leaving', stalk: 'stalking', stop: 'stalking', crouch: 'stalking', lunge: 'stalking', drive: 'stalking', strike: 'stalking', back: 'stalking', come: 'watching', edge: 'watching', circle: 'watching', look: 'watching', at: 'testing', follow: 'watching', snatch: 'watching', press: 'testing', nose: 'testing', peek: 'testing', test: 'testing', leap: 'testing', over: 'testing', lean: 'testing', off: 'testing', in: 'testing', prowl: 'testing', head: 'testing', fetch: 'feeding', eat: 'feeding', leave: 'leaving', flinch: 'leaving', warn: 'warning', shove: 'warning' };

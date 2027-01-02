@@ -6,7 +6,7 @@ import { DEFENCE, SIDES, sideOfLab, passed, atDusk } from '../src/rules_defence.
 import { BUILDINGS, ELECTRIC, FENCES } from '../src/rules_things.js?v=12';
 import { sections, powerFor, pieceOf, askWire, wires, WIRES } from '../src/wiresum.js?v=13';
 import { LOOKS, bars } from '../../labs/dino/fence.js?v=7';
-import { makeFencing } from '../../labs/dino/fencing.js?v=10';
+import { makeFencing } from '../../labs/dino/fencing.js?v=11';
 import { makePlans, eachOf, rankOf, betterOf } from '../src/plans.js?v=13';
 
 const src = (f) => fs.readFileSync(new URL('../src/' + f + '.js', import.meta.url), 'utf8');

@@ -109,6 +109,8 @@ const insideOf = (run) => { if (run.inner) return run.inner; let s = 0; if (run.
 const footOf = (B) => (x, y, z) => y - B.g(x, z);
 const woodFor = (seed) => WOODS[Math.floor(hash(seed, 21) * WOODS.length)], lightOf = (seed) => 0.84 + 0.34 * hash(seed, 22);
 function post(B, [x, z], seed, r, tall, point = 0) { const { Y, q } = B, g = B.g(x, z), top = g + tall; Y.wear(woodFor(seed), lightOf(seed)); Y.log([x, g - DEEP, z], [x + (hash(seed, 31) - 0.5) * 0.03, top - point, z + (hash(seed, 32) - 0.5) * 0.03], r * 1.06, r * 0.94, q, seed, { ends: [false, true], foot: footOf(B), bow: 0.006, point: point && q.sides > 5 ? point : point * 0.999 }); }
+// (how high the two posts of a piece stand over the ground, as they are drawn: something hung on one sits on its point)
+export const postTops = (p, look, tall) => [0, 1].map((e) => (look === 'palisade' ? tall + 0.24 + 0.24 * (hash(postSeed(p, e), 51) - 0.5) : tall));
 const own = (B, f) => { const Y = B.Y; for (const e of [0, 1]) if (B.own[e]) { Y.born = B.own[e]; Y.wait = 0; f(e ? B.piece.b : B.piece.a, postSeed(B.piece, e), e); } Y.born = B.born; };
 // (iron: how far apart the bars are, how high the flat ones; near black, warm where rust has begun and paler where the hammer fell. `wood`: back to what the rest is)
 const IRONS = { apart: 0.165, rails: [0.34, 1.78], dark: hex('#33322f'), pale: hex('#6d6a64'), tip: [hex('#55534e'), hex('#8d8a83')] };
@@ -373,7 +375,7 @@ export function makeFencework({ L, land, group, flora, fine = 1, full = 26, grou
       recs.set(old, { ...r, p: old, born: -clock, done: clock + DOWN_SECS }); moving.add(old); draw(old); W.stand(p); recs.get(p).turn = r.turn;
     },
     wear(p, wait = 0) { const r = recs.get(p); if (r && r.born > 0) { r.mends = clock + wait; moving.add(p); } },
-    strike({ x, z, nx = 0, nz = 1, k = 0.05, hold = 0, reach = 1.7, only = false }) { nextHit = (nextHit + 1) % HITS; U.fHit.value[nextHit].set(x, z, clock, k); U.fPush.value[nextHit].set(nx, nz, hold, only ? -1 : reach); U.fStruck.value = 1; still = Math.max(still, clock + hold + 1.6); }, get shaking() { return U.fStruck.value > 0; },
+    tops: postTops, strike({ x, z, nx = 0, nz = 1, k = 0.05, hold = 0, reach = 1.7, only = false }) { nextHit = (nextHit + 1) % HITS; U.fHit.value[nextHit].set(x, z, clock, k); U.fPush.value[nextHit].set(nx, nz, hold, only ? -1 : reach); U.fStruck.value = 1; still = Math.max(still, clock + hold + 1.6); }, get shaking() { return U.fStruck.value > 0; },
     swing(p) { if (recs.has(p)) moving.add(p); }, turn: (p) => { const r = recs.get(p); return r ? r.turn : turnOf(p); },
     // (`most`: no more than so many pieces laid in full now, for a page still loading; -> how many are waiting)
     update(dt, eye, most) {

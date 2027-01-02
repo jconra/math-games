@@ -13,7 +13,7 @@
 //   remake(ids, look)   those pieces are of another look from now on: one that stands is made over where it stands (a wall of logs one of stones), one that does not goes up so
 //   leaves(id)   how far a gate's leaves have swung this moment, radians (0 shut)        inWay(id, to, x, z, r)   is someone there in the way of its leaves, going from where they are to `to`
 //                (0 shut, 1 or -1 open)        bodies = (piece) => [[x, z, r], ...]   whom a moving leaf stops before (a page sets it; left out: nobody)
-//   wall(id)     a piece that stands: { a, b (its posts' feet), look, gate, tall }, or null        struck(id, { from: [x, z], k, hold, topple })   something out there strikes it (its logs shake, k metres at
+//   wall(id)     a piece that stands: { a, b (its posts' feet), look, gate, tall, tops: [how high each of its two posts is drawn] }, or null        struck(id, { from: [x, z], k, hold, topple })   something out there strikes it (its logs shake, k metres at
 //                their tops), leans on it for `hold` seconds, or has it over (topple: said just before it is taken down) -> { at: [x, y, z] the ground at its middle there, n: [x, z] the way the blow goes, look, gate, tall }
 //   hurts()      every piece that stands and is hurt: { id, a, b ([x, y, z]), gate, look, left, of }
 //   hurt(id, n, { wait })  claws or weight take n of a piece that stands (n under 0: it is mended by so much, seen from `wait` seconds on: known at once) -> { id, left, of }, or null: nothing changed. It is drawn so: torn, splintered, a log leaning, the more the less is left. At left 0
@@ -64,7 +64,7 @@ export function makeFencing({ L, saved = null, clearing = null, near, heightAt, 
     remake(ids, look) { const now = F.remake([].concat(ids), look), up = now.filter((p) => p.built); if (up.length) { refresh(); tell(); worn(up); if (W) for (const p of up) W.change(p); else begin(); } return now.map((p) => p.id); },
     open(id, from = null) { const p = F.piece(id); if (!p) return false; const side = from ? (p.b[0] - p.a[0]) * (from[1] - p.a[1]) - (p.b[1] - p.a[1]) * (from[0] - p.a[0]) : -1; return swing(id, side > 0 ? -1 : 1); },
     shut: (id) => swing(id, 0), bodies: null,
-    wall(id) { const p = F.piece(String(id).replace(/[ablm]$/, '')); return p && p.built ? { id: p.id, a: up(p.a), b: up(p.b), look: lookOf(p), gate: !!p.gate, tall: LOOKS[lookOf(p)].tall, left: strongOf(p) - p.hurt, of: strongOf(p) } : null; },
+    wall(id) { const p = F.piece(String(id).replace(/[ablm]$/, '')); return p && p.built ? { id: p.id, a: up(p.a), b: up(p.b), look: lookOf(p), gate: !!p.gate, tall: LOOKS[lookOf(p)].tall, tops: W ? W.tops(p, lookOf(p), LOOKS[lookOf(p)].tall) : null, left: strongOf(p) - p.hurt, of: strongOf(p) } : null; },
     hurts: () => built.filter((p) => p.hurt > 0).map((p) => api.wall(p.id)),
     hurt(id, n, { wait = 0 } = {}) { const p = F.hurt(String(id).replace(/[ablm]$/, ''), n); if (!p) return null; worn([p]); if (W) W.wear(p, wait); return { id: p.id, left: strongOf(p) - p.hurt, of: strongOf(p) }; },
     struck(id, { from, k = 0.05, hold = 0, topple = 0 } = {}) {

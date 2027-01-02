@@ -51,6 +51,9 @@ export const DANGER = {
   clawed: { rake: [0.1, 1.25, 9, 3, 0], top: [0.14, 2.2, 14, 4, 0], lean: [0.17, 1.6, 6, 4, 2.75], topple: 1.7, looks: 5, every: 22, word: 4, far: 70, near: 16 },
   // ONE FEELS ITS WAY ROUND THE FENCE (people.js, MIND.scout): a push: metres the logs' tops go, and how loud; found: it has found a way in, and calls: how long the words stand; peeks: so near you your partner says so, metres
   scout: { push: 0.035, k: 0.8, found: { word: 5, far: 90 }, peeks: 30 },
+  // WHICH OF THEM COME, AND WHAT FOR (pack.js). STAND-INS. alone: on so many of the raptor nights, from that day on, it is one that only goes along the fence with you; glove: on so many, from that day on, one has an eye on your partner's work gloves;
+  // turn: after you hurt one they come from the other side, so far round at least and at most (radians), and do not call; chase: metres: so near behind it, running at it, and it lets the glove fall; shy: seconds it then runs; notice: metres your partner knows their own glove at; step: how loud
+  pack2: { alone: { share: 0.16, day: 3 }, glove: { share: 0.34, day: 2 }, turn: [2, 4.3], chase: 4.5, shy: 20, notice: 24, step: 0.9 },
   // FROGS (frogs.js) round the lab by night, each in its own place, silent while something that hunts is so near it and for so long after (seconds), or you are. n: how many; far: metres from the lab; every: seconds between two croaks; k: how loud, at
   // the least and the most; dark: so much of the night's air has to be there. A quiet side is a side where something stands
   frogs: { n: 13, far: [24, 50], every: [2.6, 8], k: [0.3, 0.55], hunter: 17, you: 6, after: [9, 20], dark: 0.55, rounds: [3, 7], rest: [5, 16] },
