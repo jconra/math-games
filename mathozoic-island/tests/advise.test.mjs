@@ -10,7 +10,7 @@ test('his own examples: the workbench, and what is wanted for it; the water whee
   assert.equal(says(P, { stands: ['bench', 'smelter', 'wheel'], tools: ['pick'], have: { wood: 9 }, cable: { n: 3 } }), 'The water wheel needs a cable. It takes 3 copper bars. Go dig 6 copper ore.'); assert.equal(says(P, { stands: ['wheel'], have: { copper: 3 }, cable: { n: 3 } }), 'The water wheel needs a cable. Go to the wheel and lay it.');
 });
 test('with empty hands the axe; a crate by way of its boards; a light half filled asks only for the rest', () => {
-  assert.equal(says({}, {}), 'You should make an axe. Go find 1 stone.'); assert.equal(says({ parts: true }, { have: { stone: 1, stick: 1, vine: 2 } }), 'You should make an axe. We have everything for it.');
+  assert.equal(says({}, {}), 'You should make a stone axe. Go find 1 stone.'); assert.equal(says({ parts: true }, { have: { stone: 1, stick: 1, vine: 2 } }), 'You should make a stone axe. We have everything for it.');
   const B = { axe: true, bench: true, saw: true }; assert.equal(says(B, { stands: ['bench'], tools: ['axe'] }), 'You should build a crate. Go get 3 logs.'); assert.equal(says(B, { stands: ['bench'], have: { wood: 3 } }), 'You should build a crate. Make 12 boards at the workbench.'); assert.equal(says({ ...B, saw: false }, { saw: false }), 'You should get the saw. It is on a table in the lab.');
   assert.equal(says({ axe: true, wood: 9 }, { left: (k) => (k === 'bench' ? { stone: 1 } : null) }), 'You should build a workbench. Go find 1 stone.'); assert.equal(says({ axe: true, wood: 9 }, { left: (k) => (k === 'bench' ? {} : null) }), 'You should build a workbench. Everything is there. Go and finish it.');
 });

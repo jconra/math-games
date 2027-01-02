@@ -4,7 +4,7 @@ import { standAt, workIn, late, spotAt, tick, heap } from '../src/minerwork.js';
 import { askTake } from '../src/minersum.js';
 import { MINER as R } from '../src/rules_miner.js';
 import { BUILDINGS, RECIPES } from '../src/rules_things.js?v=12';
-import { toWorld, toOwn } from '../../labs/dino/footprint.js?v=2';
+import { toWorld, toOwn } from '../../labs/dino/footprint.js?v=3';
 import { HOLDS } from '../../labs/dino/ore.js';
 import { moved } from '../src/stationsum.js';
 import { readFileSync } from 'node:fs';

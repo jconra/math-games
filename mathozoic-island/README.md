@@ -679,6 +679,10 @@ tower, `rules_things.js` `alarm`, while it has power), `true` everyone near you,
 
 **Clearing the ground** (`clear.js`; numbers `rules_weapons.js` `MACHETE`, `STUMP`): at a stump the sign says "Clear the stump" (any axe, 3 to 6 blows, half with an iron one, no question). With the machete in hand (workbench: 1 iron bar,
 
+**What should I do?** (`advise.js`, tests `advise.test.mjs`): the first thing on your partner's sheet (O). `next.js` knows which step comes next; `advise(f, W)` says it in whole sentences, down to the very thing to fetch or make now, and asked again within `ORDERS.hints.again` seconds something else. Nothing done towards the next step for `hints.stuck` seconds and they say it by themselves, whoever leads.
+
+**Turned any way**: a building's `turn` is in quarter turns and anything between. In the plan R turns by 15 degrees, held it goes on turning, with Snap by quarters; a water wheel goes the river's way by itself (`riverspot.js`). **Several ropes at once**: kneeling (C) with the rope chosen, the arrows or - and + say how many, and one question is asked for them all (`makesum.js`).
+
 **The saw** (`saw.js`, its sums `sawleft.js`; numbers `rules_stations.js` `STATIONS.saw`): the lab's circular saw lies on a table in the fabricator room with a full battery of 12 cuts. What is built of cut logs (`rules_things.js` `saw: true`: trough, lookout, canoe, sawmill) wants it on you or in a crate near by and takes one cut; so does a batch of boards at the workbench, which cannot be made before the saw is found. The workbench comes first, then boards (4 from a log), then the crate (12 boards). What leads to power never wants it. The charger is made at the fabricator, placed from above, uses 1 power and gives a cut every 5 seconds.
 
 **Both fabricators work** (`works.js` `made`): the small one and the large one each print by themselves, on the one switch and its 3 power.

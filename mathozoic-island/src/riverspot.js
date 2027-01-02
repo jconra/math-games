@@ -2,7 +2,7 @@
 // it falls is in the land); no page, no three.js (tests/power.test.mjs).
 //   land: { L, over(x, z): the water's level or -1e9, ground(x, z), wet(x, z): how deep there, kind(x, z): 'river' | 'lake' | 'sea' | null, may(q): could a building stand there (stations.js can), or left out }
 //   runs(land, x, z) -> { x, z, falls } the way it runs, one long, and metres it falls in one metre; null: it does not
-//   sits(land, q) -> { ok, say, level, turn, off, falls }      q: { x, z, turn, w, d } (w along the stream). say: why not, in words; turn: the quarter turn that goes with the stream;
+//   sits(land, q) -> { ok, say, level, turn, off, falls }      q: { x, z, turn, w, d } (w along the stream). say: why not, in words; turn: the turn that goes with the stream, in quarter turns and anything between;
 //                    off: how much further the wheel itself is turned to be right in it (radians, +-PI/4 at most), its +x downstream; level: the water's height at its middle
 //   offers(land, x, z, r, { w, d }) -> the good places round there, nearest first
 import { freshAttributes } from '../../labs/dino/waterland.js?v=5';
@@ -13,7 +13,7 @@ export function runs(land, x, z) { P3[0] = x; P3[1] = 0; P3[2] = z; const f = fr
 const headingFor = (f) => Math.atan2(-f.z, f.x), place = (q, h, a, b) => [q.x + a * Math.cos(h) + b * Math.sin(h), q.z - a * Math.sin(h) + b * Math.cos(h)];
 export function sits(land, q) {
   const R = POWER.wheel, no = (say, o = {}) => ({ ok: false, say, ...o }), k = land.kind(q.x, q.z); if (!k) return no('Needs running water'); if (k !== 'river') return no('This water stands still'); const f = runs(land, q.x, q.z); if (!f || f.falls < R.least) return no('This water stands still');
-  const h = headingFor(f), turn = ((Math.round(h / Q) % 4) + 4) % 4, off = wrap(h - (q.turn || 0) * Q), level = land.over(q.x, q.z), at = { turn, off, level, falls: f.falls, h };
+  const h = headingFor(f), turn = ((h / Q) % 4 + 4) % 4, off = wrap(h - (q.turn || 0) * Q), level = land.over(q.x, q.z), at = { turn, off, level, falls: f.falls, h };
   if (f.falls * q.w > R.steep) return no('The water falls too fast here', at); let deep = 0, least = 9; for (const a of [-1, -0.5, 0, 0.5, 1]) for (const b of [-1, 0, 1]) { const [x, z] = place(q, h, a * q.w / 2, b * q.d / 2), d = level - land.ground(x, z); deep = Math.max(deep, d); if (!b) least = Math.min(least, d); }
   if (deep > R.deepest) return no('Too deep for its legs', at); if (least < R.dips) return no('Not enough water here', at);
   let bank = false; for (const s of [-1, 1]) for (let b = q.d / 2; b <= q.d / 2 + R.bank && !bank; b += 0.25) { const [x, z] = place(q, h, 0, s * b); if (land.wet(x, z) < 0.05) bank = true; } if (!bank) return no('Too far from the bank', at);

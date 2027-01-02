@@ -15,7 +15,7 @@ import { ItemView } from '../../labs/holo-ui/items.js?v=6';
 import { setHold } from '../../pi-nebula/src/moves.js';
 import { rowsFor, takes, most, startsAt, coming, lying, recipe, saysOf, needsOf, wantsOf, sizeFor, cells, pulled } from './batch.js?v=13';
 import { askBatch } from './stationsum.js?v=13';
-import { stationOf } from './spot.js?v=12';
+import { stationOf } from './spot.js?v=13';
 import { many, word } from './say.js?v=12';
 import { CIRC, circSaw } from './kinds.js?v=6';
 

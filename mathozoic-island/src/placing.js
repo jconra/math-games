@@ -1,6 +1,6 @@
 // PLACING A BUILDING, from above: the second page of the planning panel (base.js hang). Its sections (way.js) are bars, the open one's things under it in light with what one takes; one picked hangs from the pointer on the
-// real ground, its true outline under it: green where it fits, broken blue and the reason in words where not. A click puts it down as light, as many as you like; R (or a tap on it) a quarter
-// turn; nothing picked, a click lifts one that is still light and the next sets it down; Take away. Snap is the fence's own, edges on the grid's lines.
+// real ground, its true outline under it: green where it fits, broken blue and the reason in words where not. A click puts it down as light, as many as you like; R (or a tap on it) turns it
+// by TURN degrees, held on and on, with Snap by quarters; nothing picked, a click lifts one that is still light and the next sets it down; Take away. Snap is the fence's own, edges on the grid's lines.
 //   const P = makePlacing(S)        S: stations.js        P.on: this page is open       P.held: the one being moved       P.lit(b): the pointer is on it
 //   base.js asks: P.tabs, P.page (its two panels), point, click, press, light, lay(W, H, plan), enter(), leave(), step(dt)
 import * as THREE from 'three';
@@ -8,17 +8,18 @@ import { Panel } from '../../labs/holo-ui/holo.js?v=10';
 import { drawFrame, drawButton, drawTab, drawSlot, outline, glow, INK } from '../../labs/holo-ui/frame.js?v=1';
 import { write, widthOf, fitted } from '../../labs/holo-ui/type.js?v=4';
 import { BUILD } from '../../labs/holo-ui/items.js?v=6';
-import { apart, headingOf } from '../../labs/dino/footprint.js?v=2';
+import { apart, headingOf } from '../../labs/dino/footprint.js?v=3';
 import { BUILDINGS } from './rules_things.js?v=12';
 import { a as an, word } from './say.js?v=12';
 import { waits, sections } from './way.js?v=9';
-import { lightOf, footOn } from './glow.js?v=6';
-import { reason, snapped, nameOn, pageOf, TABS } from './spot.js?v=12';
+import { lightOf, footOn } from './glow.js?v=7';
+import { reason, snapped, nameOn, pageOf, TABS } from './spot.js?v=13';
 
+const TURN = 15, SPIN = 75 /* (degrees: for one press; a second, held) */, next = (t, snap) => (snap ? Math.floor(t + 1.001) % 4 : (Math.round(t * 90 / TURN) * TURN + TURN) / 90 % 4);
 const cap = (s) => s[0].toUpperCase() + s.slice(1), WIDE = 250 /* (the tabs') */, PARTS = [1.05, 0.9, 1.45, 0.9];          // (the four buttons in one row: each as wide as its word wants)
 
 export function makePlacing(S) {
-  const { G, kinds, recs } = S, { input, carry, isle } = G, base = G.base, heard = (n) => S.play(n); let on = false, pick = null, turn = 0, tool = null, at = null, held = null, hot = null, now = null, tall = false, Z = pageOf(1280, 720, [1], 1), sect = 'camp', last = null, ghost = null, snap = false, said = '', saidT = 0;
+  const { G, kinds, recs } = S, { input, carry, isle } = G, base = G.base, heard = (n) => S.play(n); let on = false, pick = null, turn = 0, mine = 0 /* (as you turned it last: a wheel goes the river's way, and the next building yours again) */, spin = 0, tool = null, at = null, held = null, hot = null, now = null, tall = false, Z = pageOf(1280, 720, [1], 1), sect = 'camp', last = null, ghost = null, snap = false, said = '', saidT = 0;
   const click = () => (input.touch ? 'Tap' : 'Click'), needs = (K) => (K.after && !S.has(K.after) ? 'Needs ' + an((BUILDINGS[K.after]?.name || K.after).toLowerCase()) : null), over = (p) => { let best = null, least = 0.25; for (const b of recs.values()) { if (!b.K || b === held) continue; const d = apart(b, p[0], p[1]); if (d < least) { least = d; best = b; } } return best; }, dirty = () => { page.dirty = tabs.dirty = true; };
   // (made at the fabricator: how many of it are in your pack and the crates, less those that already have their place in light)
   const ready = (K) => S.stores.have(K.id, S.placeAt(null)) - [...recs.values()].filter((b) => b.kind === K.id && !b.built && !b.put[K.id]).length, shown = () => sections(kinds.values(), S.has, ready), open1 = (L) => L.find((s) => s.id === sect) || null, rowsOf = (s) => (s ? Math.ceil(s.list.length / Z.cols) : 0);
@@ -37,7 +38,7 @@ export function makePlacing(S) {
     { const t = sayOf(); write(g, t, 18, h - Z.foot + 15, fitted(t, 10.5, w - 36), { colour: saidT > 0 || (now && !now.ok) ? '#ffffff' : INK.text }); }
     const B = [['snap', 'Snap'], ['turn', 'Turn', pick || held ? '' : 'off'], ['away', 'Take away', tool === 'away' ? 'on' : recs.size || isle.planted?.any ? '' : 'off'], ['done', 'Done']], bn = Z.bn, bh = Z.bh, room = w - 36 - (bn - 1) * 6, part = (i) => (bn === 4 ? PARTS[i] / 4.3 : 0.5) * room; B.forEach(([id, t, st], i) => { const bw = part(i); let bx = 18; for (let q = i - (i % bn); q < i; q++) bx += part(q) + 6; const by = h - Z.foot + 24 + Math.floor(i / bn) * (bh + 6), ty = by + bh / 2 + 5, off = st === 'off', h2 = !off && P.hit(id, bx, by, bw, bh, { act: id }); drawButton(g, bx, by, bw, bh, off ? 'off' : h2 || st === 'on' ? 'hot' : ''); if (id === 'snap') { g.beginPath(); outline(bx + 9, by + bh / 2 - 6, 13, 13, { cut: [3, 0, 3, 0] }).forEach((p, k) => (k ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); glow(g, 1, INK.hot, 0.5); if (base.plan.snapping()) { g.fillStyle = '#dff4ff'; g.fill(); } write(g, t, bx + 27, ty, fitted(t, 11, bw - 33), { colour: INK.hot }); } else { const T = t + (id === 'turn' && !input.touch ? '  R' : ''); write(g, T, bx + bw / 2, ty, fitted(T, 11, bw - 10), { align: 'center', colour: off ? INK.dim : INK.hot }); } });
     P.items(list); } }); page.speed = tabs.speed = 4; base.hud.add(tabs.group, page.group);
-  const deep = (L) => Math.max(1, ...L.flatMap((q) => q.list).map((K) => Object.keys(K.of).length));
+  const snapping = () => snap || base.plan.snapping(), deep = (L) => Math.max(1, ...L.flatMap((q) => q.list).map((K) => Object.keys(K.of).length));
   function lay(W, H, plan) {
     const f = plan.panel; last = [W, H, f]; tall = W < 700;
     // (the tabs stand on the panel's top edge, whichever page is open: the fence's own page moves down by as much)
@@ -54,7 +55,7 @@ export function makePlacing(S) {
   async function hang(id) { if (ghost && ghost.id === id) return; ghost?.drop(); ghost = null; if (!id) return; const K = kinds.get(id), M = ghost = { id, K, light: null, foot: null, drop() { M.gone = true; M.light?.dispose(); M.foot?.dispose(); } }; try { await K.load?.(); if (M.gone) return; const o = K.model({ ground: () => 0, seed: 7 }); M.light = lightOf(o); M.foot = footOn({ x: 0, z: 0, turn: 0, w: K.w, d: K.d }, (x, z) => isle.heightAt(x, z)); G.scene.add(M.light.group, M.foot.group); M.light.set({ k: 0 }); M.foot.set({ k: 0 }); M.key = ''; } catch (e) { S.oops('It could not be drawn', e); } }
   const showing = () => { const K = kinds.get(held ? held.kind : pick); return K && !needs(K) && tool !== 'away' && at ? K : null; };
   function look() { const K = showing(); now = K ? S.can(K.id, at[0], at[1], turn, held?.id) : null; base.above.bar(now && now.ids.length ? now.ids.map((id) => ({ id, kind: now.why[0], no: false })) : []); dirty(); }
-  function putAt(p) { const K = kinds.get(held ? held.kind : pick); at = p && K && snap ? snapped(K.w, K.d, turn, p) : p; const o = p && K?.snaps?.(p); if (o) { at = [o.x, o.z]; turn = o.turn; } else if (K && !K.snaps && !held) turn = Math.round(turn) % 4; /* (the slant of a river's bank is not the next building's) */ }
+  function putAt(p) { const K = kinds.get(held ? held.kind : pick); at = p && K && snap ? snapped(K.w, K.d, turn, p) : p; const o = p && K?.snaps?.(p); if (o) { at = [o.x, o.z]; turn = o.turn; } else if (K && !K.snaps && !held) turn = mine; }
 
   const P = {
     // (busy: something hangs from the pointer: no names over the yard then, base.js)
@@ -72,20 +73,21 @@ export function makePlacing(S) {
       if (id.startsWith('kind:')) { const k = id.slice(5); held = null; tool = null; pick = pick === k ? null : k; hang(pick && !needs(kinds.get(pick)) ? pick : null); at = null; look(); return; }
       if (id.startsWith('sect:')) { const q = id.slice(5); sect = sect === q ? null : q; held = pick = null; hang(null); heard('light set'); shape(); look(); return; } if (id === 'turn') P.turn(); if (id === 'away') { tool = tool === 'away' ? null : 'away'; pick = held = null; hang(null); look(); }
     },
-    turn() { if (!(pick || held)) { if (hot && !hot.built) turnIt(hot); return; } turn = (turn + 1) % 4; heard('light set'); look(); }, 
+    turn() { if (!(pick || held)) { if (hot && !hot.built) turnIt(hot); return; } turn = next(turn, snapping()); if (!held) mine = turn; heard('light set'); look(); }, 
     lay, step(dt) {
-      if (saidT > 0 && (saidT -= dt) <= 0) page.dirty = true; tabs.show(base.open); page.show(on && base.open); if (base.open) base.plan.panel.show(!on); if (!base.open) { label.show(false); hang(null); } tabs.update(dt); page.update(dt);
+      if (saidT > 0 && (saidT -= dt) <= 0) page.dirty = true; if (spin && !(on && base.open && (pick || held))) spin = 0; if (spin && (spin += dt) > 1.3) { turn = (turn + SPIN * dt / 90) % 4; if (!held) mine = turn; look(); } tabs.show(base.open); page.show(on && base.open); if (base.open) base.plan.panel.show(!on); if (!base.open) { label.show(false); hang(null); } tabs.update(dt); page.update(dt);
       const K = on && base.open ? showing() : null; if (ghost && ghost.light) { const v = !!K && ghost.id === K.id; if (v) { const q = { id: 'new', x: at[0], z: at[1], turn, w: K.w, d: K.d }, key = [q.x, q.z, turn].join(); if (key !== ghost.key) { ghost.key = key; const s = S.seatOf(K, q); ghost.light.group.position.set(q.x, s.y, q.z); ghost.light.group.rotation.y = headingOf(q); ghost.light.seat(s.y, K.tall); ghost.foot.lay(q); ghost.y = s.y; } const hue = now && !now.ok ? 'barred' : 'fits'; ghost.light.set({ k: 1.35, hue }); ghost.foot.set({ k: 1.3, hue }); } else { ghost.light.set({ k: 0 }); ghost.foot.set({ k: 0 }); } }
       const t = K && now && !now.ok ? reason(now.why) : ''; if (t && t !== label.text) { label.text = t; label.size(widthOf(t, 11) + 30, 26); label.dirty = true; } label.show(!!t); if (t) { const { H } = carry.A, k = page.group.scale.x; label.group.position.set(tall ? 0 : -(Z.w * k + 26) / 2, tall ? tabs.group.position.y + 36 : -H / 2 + 46, 0); } label.update(dt);
     },
   };
-  function turnIt(b) { const t = (b.turn + 1) % 4; if (S.can(b.kind, b.x, b.z, t, b.id).ok && S.move(b, b.x, b.z, t)) heard('light set'); else tell('No room to turn it'); look(); }
+  function turnIt(b) { const t = next(b.turn, snapping()); if (S.can(b.kind, b.x, b.z, t, b.id).ok && S.move(b, b.x, b.z, t)) heard('light set'); else tell('No room to turn it'); look(); }
   function tell(t) { said = t; saidT = 2.4; page.dirty = true; }
   // (it cannot stand there: the reason stays on the page for a moment. A thumb is gone from the place as soon as it has tapped it, and takes the sign beside it along)
   // (put down, the next one hangs from the pointer again as soon as that moves: in the same place it would only be told that there is no room)
   function why(kind, not = null) { const q = S.can(kind, at[0], at[1], turn, not); tell(q.ok ? 'It does not fit there' : reason(q.why)); }
   // (what is by the lab counts for what you have, wherever the pointer is)
   S.placeAt = (p) => p || [G.lab.x, G.lab.z];
-  addEventListener('keydown', (e) => { if (!on || !base.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.code !== 'KeyR') return; e.preventDefault(); P.turn(); });
+  addEventListener('keydown', (e) => { if (!on || !base.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.code !== 'KeyR') return; e.preventDefault(); P.turn(); spin = (pick || held) && !snapping() ? 1 : 0; });
+  addEventListener('keyup', (e) => { if (e.code === 'KeyR') spin = 0; }); addEventListener('blur', () => { spin = 0; });
   return P;
 }

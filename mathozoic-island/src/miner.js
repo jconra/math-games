@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { Maker, T, modelOf, solidMaterial } from '../../labs/holo-ui/items.js?v=6';
 import { add, fits as roomFor } from '../../labs/holo-ui/logic.js?v=9';
-import { apart } from '../../labs/dino/footprint.js?v=2';
+import { apart } from '../../labs/dino/footprint.js?v=3';
 import { BUILDINGS, RECIPES } from './rules_things.js?v=12';
 import { MINER as R } from './rules_miner.js?v=1';
 import { standAt, late, spotAt, tick, heap } from './minerwork.js?v=1';

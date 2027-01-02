@@ -5,7 +5,7 @@
 //   G.of.rack.all() -> [{ id, x, z, strips }]        b.data.on: a place for each strip, null or [kind, hours it has hung]
 import * as THREE from 'three';
 import { sideOf } from './reach.js?v=22';
-import { headingOf } from '../../labs/dino/footprint.js?v=2';
+import { headingOf } from '../../labs/dino/footprint.js?v=3';
 import { passed } from './rules_defence.js?v=4';
 import { many } from './say.js?v=12';
 import { RACK, HOLDS } from './rules_rack.js?v=1';

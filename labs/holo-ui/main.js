@@ -32,7 +32,7 @@ import { makeBeam, fitHud } from './beam.js?v=20';
 import { makeMarks } from './marks.js?v=24';
 import { makeMap } from './map.js?v=15';
 import { makePlan } from './plan.js?v=19';
-import { makeMaking } from './make.js?v=17';
+import { makeMaking } from './make.js?v=18';
 import { makeKitBoard } from './kitboard.js?v=15';
 import { store, count, weight, hungerWord, thirstWord, bestTool, toolsIn } from './logic.js?v=9';
 

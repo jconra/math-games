@@ -11,10 +11,11 @@
 //     and, where the page wants it its own way:  sign(S | null) the page's one sign says it: { at, up, aside, ok, id, lack } (else a sign of this file's own);  button: false, no button for a thumb
 //     asks: { q(set, id) the question, paid(id) it is answered already, on: { who, to, pick }, left(), done(id) } (else the ladder at K.step);  room(id, recipe) will the made thing fit;
 //     stand(side) where there is room to kneel: { x, z, yaw } or null;  eyes(own) out of your own eyes and back;  heard(what, at) 'part laid' | 'stone set' | 'vine wound' | 'made'
+//     many(id): several of it may be made at once (the game's maker, 2027-01-01: "there should be a way to create multiple ropes at once"): under the row of things stands how many, and one question is asked for them all: asks.q, paid, done are told how many
 //   K.on, K.way, K.set, K.step (the draft ladder's), K.loose (.show, .take)       K.switch(on)   K.begin(id) as if E had been pressed
 //   a way: { open(id), shut(), up, ready, secs, run(t, dt) -> [parts just in], finish(), spot (what the card hangs at), asking(on), panels, press, click, update }
 import * as THREE from 'three';
-import { SETS, lack, canMake, units, takeOut, giveBack, some, ONE } from './recipes.js?v=7';
+import { SETS, MANY, lack, canMake, units, counted, takeOut, giveBack, some, ONE } from './recipes.js?v=7';
 import { add, count, bestTool, store } from './logic.js?v=9';
 import { matched } from './things.js?v=15';
 import './makepics.js?v=11';
@@ -25,7 +26,7 @@ import { makeScreen } from './makescreen.js?v=15';
 import { makeGround } from './makeground.js?v=2';
 import { makeAir } from './makeair.js?v=15';
 import { Panel, keepIn } from './holo.js?v=10';
-import { drawFrame, drawSlot, INK } from './frame.js?v=1';
+import { drawFrame, drawSlot, drawButton, glow, INK } from './frame.js?v=1';
 import { write, widthOf } from './type.js?v=4';
 import { pxAt } from './prompt.js?v=11';
 
@@ -45,11 +46,13 @@ function lowest(camera, x, y, z, up, H, corner = null) {
 export function makeMaking(A, page) {
   matched(); const { heightAt } = page, NONE = { list: [], show: '', take: 'light', on() {}, update() {}, near: () => null, lift() {} }, heard = page.heard || (() => {});
   const hands = makeHands(A, page), loose = page.loose || NONE, sign = page.sign ? null : makePrompt(A.front); const lean = new THREE.Vector3(), fwd = new THREE.Vector3(), rt = new THREE.Vector3(); let leanK = 0, at4 = [0, 0.72, -0.08, -0.33], on = false, way = 'A', set = 'C', step = 1, chosen = null, job = null, asking = false, last = null, near = null, held = false, direct = false, eyes = null;
+  const MOST = 20, counts = new Map(), most = (id = chosen) => (id && page.many?.(id) ? Math.min(MOST, ...recipe(id).of.map(([k, m]) => Math.floor(counted(A.inv, k) / m))) : 1), num = (id = chosen) => Math.max(1, Math.min(most(id), counts.get(id) || 4));
   const list = () => Object.keys(SETS[set].of), recipe = (id = chosen) => ({ id, of: SETS[set].of[id] });
   const X = { A, page, hands, loose, get list() { return list(); }, get chosen() { return chosen; }, get job() { return job; }, get asking() { return asking; }, recipe, get set() { return set; }, get way() { return way; }, get busy() { return !!job || asking; },
     can: (id = chosen) => !!id && canMake(A.inv, recipe(id).of) && (!page.room || page.room(id, recipe(id).of)), heard, lack: (id = chosen) => lackWords(A.inv, recipe(id).of), start, cancel, close,
-    verb: () => (A.math || way !== 'A' ? 'Make ' : 'Hold to make ') + AN(nameOf(chosen)),
-    choose(id) { if (chosen === id || job || asking) return; chosen = id; ways[way].chose?.(); choices.panel.dirty = true; }, get choices() { return choices; } };
+    get n() { return num(); }, turn(d) { if (job || asking || most() < 2) return false; counts.set(chosen, Math.max(1, Math.min(most(), num() + d))); choices.panel.dirty = true; heard('part laid', ways[way].spot); return true; },
+    verb: () => (A.math || way !== 'A' ? 'Make ' : 'Hold to make ') + (num() > 1 ? `${num()} ${MANY[chosen] || nameOf(chosen)}` : AN(nameOf(chosen))),
+    choose(id) { if (chosen === id || job || asking) return; chosen = id; ways[way].chose?.(); choices.size(); }, get choices() { return choices; } };
   // (the first thing that can be made; else the first that is not made yet)
   const first = () => list().find((id) => X.can(id) && !count(A.inv, id)) || list().find((id) => !count(A.inv, id)) || list()[0];
 
@@ -57,8 +60,10 @@ export function makeMaking(A, page) {
   const choices = (() => {
     const S = 62, G = 30, cols = () => { const n = list().length; return A.tall && n > 4 ? Math.ceil(n / 2) : n; } /* (an upright phone is too narrow for more than four side by side: two rows) */, V = new THREE.Vector3(), R = new THREE.Vector3(), panel = new Panel({ w: 200, h: 104, depth: false, order: 48, draw(g, P) {
       const L = list(), out = []; drawFrame(g, 0, 0, P.w, P.h, { cut: [12, 6, 12, 6], steps: { top: [[14, 70, 5]] }, lit: ['top0'], inner: 0, grid: 0, film: 0.62, line: 1.1 }); const N = cols(); L.forEach((id, i) => { const x = 28 + i % N * (S + G), y = Math.floor(i / N) * 92, hot = P.hit('choose:' + id, x - 16, y, S + 22, N < L.length ? 96 : P.h, { choose: id }), onIt = id === chosen; if (!A.touch) write(g, String(i + 1), x - 7, y + 46, 12, { align: 'right', colour: onIt ? INK.hot : INK.soft }); drawSlot(g, x, y + 12, S, hot ? 'hot' : onIt ? 'on' : 'full'); out.push({ key: id, id, x: x + S / 2, y: y + 12 + S * 0.48, size: S * 0.86, hot: hot, dim: !X.can(id) }); write(g, nameOf(id)[0].toUpperCase() + nameOf(id).slice(1), x + S / 2, y + 93, 10, { align: 'center', colour: onIt ? INK.hot : INK.soft }); }); P.items(out);
+      // (how many of it: less, the number, more)
+      if (most() > 1) { const y = P.h - 42, m = P.w / 2, k = num(); for (const d of [-1, 1]) { const x = m + d * 74 - 22, off = d < 0 ? k < 2 : k >= most(), hot = !off && P.hit('more:' + d, x, y, 44, 32, { more: d }); drawButton(g, x, y, 44, 32, off ? 'off' : hot ? 'hot' : ''); g.beginPath(); g.moveTo(x + 15, y + 16); g.lineTo(x + 29, y + 16); if (d > 0) { g.moveTo(x + 22, y + 9); g.lineTo(x + 22, y + 23); } glow(g, 1.6, off ? INK.dim : INK.hot, 0.5); } write(g, `${k} ${k > 1 ? MANY[chosen] || nameOf(chosen) : nameOf(chosen)}`, m, y + 21, 13, { align: 'center', colour: '#ffffff' }); }
     } }); panel.speed = 6; A.front.add(panel.group);
-    return { panel, size() { const n = cols(), w = 28 + n * (S + G) - G + (n < list().length ? 24 : 14), h = 104 + 92 * (Math.ceil(list().length / n) - 1); if (Math.abs(w - panel.w) > 0.5 || h !== panel.h) panel.size(w, h); panel.dirty = true; },
+    return { panel, size() { const n = cols(), w = 28 + n * (S + G) - G + (n < list().length ? 24 : 14), h = 104 + 92 * (Math.ceil(list().length / n) - 1) + (most() > 1 ? 46 : 0); if (Math.abs(w - panel.w) > 0.5 || h !== panel.h) panel.size(w, h); panel.dirty = true; },
       hang(camera, at, up, aside = 0) { V.set(at.x, at.y + up, at.z); const s = pxAt(camera, V, A.H) * (A.tall ? 0.95 : 1.05); panel.group.position.copy(V).addScaledVector(R.set(0, 1, 0).applyQuaternion(camera.quaternion), (panel.h / 2 + (A.tall ? 52 : 8)) * s).addScaledVector(R.set(1, 0, 0).applyQuaternion(camera.quaternion), (aside + panel.w / 2) * s); const k = keepIn(panel, camera, s); panel.group.quaternion.copy(camera.quaternion); panel.group.scale.setScalar(s * k); } };
   })();
   // (for a thumb: what C does, over "Carrying"; way A has its page beside what is carried)
@@ -68,14 +73,17 @@ export function makeMaking(A, page) {
   // ── from the parts to the thing ──
   function start() {
     const W = ways[way]; if (!on || job || asking || !W.up || !W.ready || !chosen) return false; if (!X.can()) { W.nudge?.(); return false; }
-    if (A.math && page.asks?.paid(chosen)) go(true);
-    else if (A.math) { const [R, S] = pair(set, chosen), q = page.asks ? page.asks.q(set, chosen) : make(step, R, S, { last, first: !last || !last.startsWith(`make:${chosen}:`) }); last = q.key; asking = true; W.asking?.(true); A.ask.open({ ...(page.asks?.on || {}), at: W.spot, up: W.card.up, wide: W.card.wide, side: 1 /* (always to the right of the work: on the screen its left is the wire itself) */, q, done: () => { asking = false; page.asks?.done(chosen); go(true); }, left: () => { page.asks?.left(); if (!asking) return; asking = false; W.asking?.(false); } }); }
+    if (A.math && page.asks?.paid(chosen, num())) go(true);
+    else if (A.math) { const [R, S] = pair(set, chosen), q = page.asks ? page.asks.q(set, chosen, num()) : make(step, R, S, { last, first: !last || !last.startsWith(`make:${chosen}:`) }); last = q.key; asking = true; W.asking?.(true); A.ask.open({ ...(page.asks?.on || {}), at: W.spot, up: W.card.up, wide: W.card.wide, side: 1 /* (always to the right of the work: on the screen its left is the wire itself) */, q, done: () => { asking = false; page.asks?.done(chosen, num()); go(true); }, left: () => { page.asks?.left(); if (!asking) return; asking = false; W.asking?.(false); } }); }
     else go(false); return true;
   }
-  function go(auto) { const W = ways[way]; job = { id: chosen, units: units(recipe().of), auto, t: 0, idle: 0, took: [], from: [], n: 0 }; W.begin?.(); if (!auto) { A.ask.count({ at: W.spot, wide: W.ring.wide, ringUp: W.ring.up }); ring(); } }
+  function go(auto) { const W = ways[way]; job = { id: chosen, units: units(recipe().of), auto, many: num(), t: 0, idle: 0, took: [], from: [], n: 0 }; W.begin?.(); if (!auto) { A.ask.count({ at: W.spot, wide: W.ring.wide, ringUp: W.ring.up }); ring(); } }
   const ring = () => { if (job && !job.auto) A.ask.fill(Math.min(1, job.t / ways[way].secs), { ticks: Math.max(6, job.units.length * 3), number: null, word: '', key: 'E' }); };
   function cancel() { if (asking) A.ask.shut(); if (!job) return; const j = job; job = null; A.ask.ringOff(); giveBack(A.inv, j.took, j.from); A.changed(); ways[way].undo?.(); }
-  function finish() { const id = job.id, own = job; job = null; if (!own.auto) A.ask.ringOff(); add(A.inv, id, 1); page.asks?.made(id); ways[way].finish(id); if (way !== 'B') heard('made', ways[way].spot); A.changed(); }
+  function finish() { const id = job.id, own = job; job = null; if (!own.auto) A.ask.ringOff(); add(A.inv, id, 1);
+    // (the others of the batch: each out of its own parts, as long as they are there and there is room for it)
+    for (let i = 1; i < own.many; i++) { const took = [], from = []; for (const u of own.units) { const q = takeOut(A.inv, u); if (!q) break; took.push(u); from.push(q); } if (took.length < own.units.length || !add(A.inv, id, 1)) { giveBack(A.inv, took, from); break; } }
+    page.asks?.made(id); ways[way].finish(id); if (way !== 'B') heard('made', ways[way].spot); A.changed(); }
   function close() { cancel(); ways[way].shut(); }
   function openIt(id = null) { if (!on || job || asking) return; const W = ways[way]; direct = false; if (W.up) { close(); return; } chosen = id || first(); choices.size(); W.open(); }
 
@@ -83,7 +91,7 @@ export function makeMaking(A, page) {
   const K = {
     loose, hands, ways, X, get on() { return on; }, get way() { return way; }, set way(v) { if (v === way) return; close(); way = v; ways.A.redo(); }, get set() { return set; }, set set(v) { if (v === set) return; close(); set = v; chosen = null; last = null; ways.A.redo(); }, get step() { return step; }, set step(v) { step = v; last = null; }, get chosen() { return chosen; }, get job() { return job; }, get asking() { return asking; }, sign, choices,
     // (at(id): opened where it is wanted, all of it there: begun as soon as they are ready, and not asked for twice)
-    get busy() { return on && (hands.busy || !!ways[way].still); }, get up() { return ways[way].up; }, get spot() { return ways[way].spot; }, at(id = null) { openIt(id); direct = !!ways[way].up; }, open: openIt, close, start, begin(id) { if (!ways[way].up) openIt(id); else X.choose(id); return start(); },
+    get busy() { return on && (hands.busy || !!ways[way].still); }, get up() { return ways[way].up; }, get spot() { return ways[way].spot; }, at(id = null) { openIt(id); direct = !!ways[way].up && most() < 2 /* (how many is said first) */; }, open: openIt, close, start, begin(id) { if (!ways[way].up) openIt(id); else X.choose(id); return start(); },
     switch(v) { if (v === on) return; if (!v) close(); on = v; loose.on(v); ways.A.redo(); },
     // (nothing in the pack, the things on the ground again)
     empty() { close(); for (const p of loose.list) if (p.state !== 'going') { p.state = 'lying'; } }, give(id = null, less = null) { const R = SETS[set].of[id || SETS[set].first]; for (const [k, n] of R) for (let i = count(A.inv, k); i < n - (k === less ? 1 : 0); i++) add(A.inv, k, 1); A.changed(); },
@@ -103,7 +111,8 @@ export function makeMaking(A, page) {
     get panels() { return on ? [[choices.panel, 'camera', 'making'], ...(sign ? [[sign.panel, 'camera', 'making']] : []), [button, 'hud', 'making']] : []; },
     // (a pointer put down on what a held key would do, with math off: the thing pressed is the one that is made)
     grab(r) { if (!on || A.math || !r || !(r.go || typeof r.make === 'string')) return false; if (typeof r.make === 'string') X.choose(r.make); return true; },
-    click(r) { if (r.choose) X.choose(r.choose); else if (r.go) { if (ways[way].up) { if (A.math) start(); } else K.use(null); } else if (r.make) openIt(); },
+    turn: X.turn, get many() { return on && ways[way].up && most() > 1; }, get n() { return num(); },
+    click(r) { if (r.more) X.turn(r.more); else if (r.choose) X.choose(r.choose); else if (r.go) { if (ways[way].up) { if (A.math) start(); } else K.use(null); } else if (r.make) openIt(); },
     things: () => (on ? loose.list.filter((p) => p.state === 'lying') : []),
     // ── each frame ──
     before(dt) { A.camera.position.sub(lean); lean.set(0, 0, 0); if (!on && !hands.busy) return; hands.before(dt); }, after(dt) { if (!on && !hands.busy && !hands.group.children.length) return; hands.after(dt); },
@@ -124,8 +133,8 @@ export function makeMaking(A, page) {
       if (job) { const g = job.auto || held; if (g) { job.t += dt; job.idle = 0; } else job.idle += dt; const now = W.run(Math.min(job.t, W.secs), g ? dt : 0); for (const i of now) { const id = job.units[i]; const got = takeOut(A.inv, id); if (got) { job.took.push(id); job.from.push(got); } } if (now.length) { A.changed(); if (way !== 'B') heard('part laid', W.spot); } ring(); if (job.t >= W.secs) { K.spent = true; finish(); } else if (!job.auto && job.idle > 0.9 && job.t < 0.5) cancel(); }
       for (const k in ways) ways[k].update(dt, camera); const over = A.tall ? 0.45 : 0;      // (a tall screen has no room beside the wire: over it)
       // the sign: at the work, or at a tree there is no axe for
-      const show = W.sign && W.up && W.ready && !job && !asking; if (page.sign) page.sign(show ? { at: W.spot, up: W.sign.up + over * 0.5 /* (under the row of things) */, aside: A.tall ? 0 : W.sign.aside, ok: X.can(), id: chosen, lack: X.lack() } : null); else { if (show) { const ok = X.can(); sign.set(A.touch ? 'Tap' : 'E', ok ? X.verb() : X.lack(), !ok); sign.hang(camera, W.spot, W.sign.up + over, A.H, A.tall ? 0 : W.sign.aside); } else if (near && !W.up && !job) { sign.set(A.touch ? 'Tap' : 'E', 'Make an axe', false); sign.hang(camera, near.at, near.up, A.H, 16); } sign.panel.show(show || (!!near && !W.up && !job)); sign.panel.update(dt); }
-      choices.panel.show(!!W.choices && W.up && W.ready && !job && !asking && list().length > 1); if (choices.panel.group.visible && W.choices) choices.hang(camera, W.spot, W.choices.up + over, A.tall ? 0 : W.choices.aside); choices.panel.update(dt);
+      const show = W.sign && W.up && W.ready && !job && !asking; if (page.sign) page.sign(show ? { at: W.spot, up: W.sign.up + over * 0.5 /* (under the row of things) */, aside: A.tall ? 0 : W.sign.aside, ok: X.can(), id: chosen, n: num(), lack: X.lack() } : null); else { if (show) { const ok = X.can(); sign.set(A.touch ? 'Tap' : 'E', ok ? X.verb() : X.lack(), !ok); sign.hang(camera, W.spot, W.sign.up + over, A.H, A.tall ? 0 : W.sign.aside); } else if (near && !W.up && !job) { sign.set(A.touch ? 'Tap' : 'E', 'Make an axe', false); sign.hang(camera, near.at, near.up, A.H, 16); } sign.panel.show(show || (!!near && !W.up && !job)); sign.panel.update(dt); }
+      choices.panel.show(!!W.choices && W.up && W.ready && !job && !asking && list().length > 1); if (choices.panel.group.visible && choices.at !== most() + chosen) { choices.at = most() + chosen; choices.size(); } if (choices.panel.group.visible && W.choices) choices.hang(camera, W.spot, W.choices.up + over, A.tall ? 0 : W.choices.aside); choices.panel.update(dt);
     },
     // ── the lab's window ──
     window({ el, chips, slider, buttons, note, add }) {

@@ -1,5 +1,5 @@
-// WHAT A BUILDING COVERS (Mathozoic Island): a whole footprint on the island's own ground, in quarter turns. Plain sums, no page (tests/built.test.mjs); built.js puts them up.
-//   A building here is { id, x, z, turn: 0..3 (quarter turns), w, d (metres, across and deep before it is turned), tall }; heading = turn * PI / 2, a three.js rotation.y.
+// WHAT A BUILDING COVERS (Mathozoic Island): a whole footprint on the island's own ground, turned any way (the game's maker, 2027-01-01: "I find myself wishing they could be placed at any angle"). Plain sums, no page (tests/built.test.mjs); built.js puts them up.
+//   A building here is { id, x, z, turn: 0 to 4 (in quarter turns, and anything between), w, d (metres, across and deep before it is turned), tall }; heading = turn * PI / 2, a three.js rotation.y.
 //   canStand(b, land) -> { ok, why: ['water' | 'cliff' | 'tree' | 'boulder' | 'bush' | 'fence' | 'building' | 'lab' | 'edge' | 'animal'], ids }     land: { heightAt, depthAt, around(x, z, r), others, lab: { x, z, r }, half }
 //   bars(b, ground)   what someone on foot meets (walk.js things): rounded bars with the height of their tops        solids(b)   the same for the simulation (labs/ecosystem-rt/fence.js)
 //   seatOf(b, ground) -> { y, low }   the height it sits level at (the highest ground under it: nothing is dug away), and how far the ground falls under it, for its legs and footing
@@ -12,9 +12,11 @@ export function toOwn(b, X, Z) { const c = Math.cos(headingOf(b)), s = Math.sin(
 export const corners = (b, grow = 0) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => toWorld(b, i * (b.w / 2 + grow), j * (b.d / 2 + grow)));
 // how far (X, Z) is from the footprint's side: under 0 inside it
 export function apart(b, X, Z) { const [x, z] = toOwn(b, X, Z), dx = Math.abs(x) - b.w / 2, dz = Math.abs(z) - b.d / 2; return dx > 0 || dz > 0 ? Math.hypot(Math.max(0, dx), Math.max(0, dz)) : Math.max(dx, dz); }
-// (quarter turns: two footprints are two boxes along the same lines)
-const box = (b) => { if (!Number.isInteger(b.turn || 0)) { const c = corners(b), X = c.map((p) => p[0]), Z = c.map((p) => p[1]); return [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)]; } /* (one that was left lying at any angle: the canoe) */ const t = b.turn % 2 ? [b.d, b.w] : [b.w, b.d]; return [b.x - t[0] / 2, b.z - t[1] / 2, b.x + t[0] / 2, b.z + t[1] / 2]; };
-export function overlap(a, b, gap = 0) { const A = box(a), B = box(b); return A[0] < B[2] + gap && B[0] < A[2] + gap && A[1] < B[3] + gap && B[1] < A[3] + gap; }
+// (its box along the land's own lines: at a slant, the box round its corners)
+const box = (b) => { if (!Number.isInteger(b.turn || 0)) { const c = corners(b), X = c.map((p) => p[0]), Z = c.map((p) => p[1]); return [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)]; } const t = b.turn % 2 ? [b.d, b.w] : [b.w, b.d]; return [b.x - t[0] / 2, b.z - t[1] / 2, b.x + t[0] / 2, b.z + t[1] / 2]; };
+export function overlap(a, b, gap = 0) { const A = box(a), B = box(b); if (!(A[0] < B[2] + gap && B[0] < A[2] + gap && A[1] < B[3] + gap && B[1] < A[3] + gap)) return false;
+  // (one of them at a slant: two boxes are apart if there is a gap between them seen along a side of either)
+  if (Number.isInteger(a.turn || 0) && Number.isInteger(b.turn || 0)) return true; const P = corners(a), R = corners(b); for (const q of [a, b]) for (const k of [0, Q]) { const c = Math.cos(headingOf(q) + k), s = -Math.sin(headingOf(q) + k), u = P.map((p) => p[0] * c + p[1] * s), v = R.map((p) => p[0] * c + p[1] * s); if (Math.min(...u) >= Math.max(...v) + gap || Math.min(...v) >= Math.max(...u) + gap) return false; } return true; }
 const grid = (b, f) => { const n = Math.max(2, Math.ceil(b.w / 0.5)), m = Math.max(2, Math.ceil(b.d / 0.5)); for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) f(...toWorld(b, (i / n - 0.5) * b.w, (j / m - 0.5) * b.d)); };
 export function seatOf(b, ground) { let hi = -Infinity, lo = Infinity; grid(b, (x, z) => { const y = ground(x, z); hi = Math.max(hi, y); lo = Math.min(lo, y); }); return { y: hi, low: hi - lo }; }
 // a shape of walk.js's ({ x, z, r, heading, half }) reaches into the footprint grown by `gap`
@@ -37,5 +39,5 @@ export const on = (b, x, z, r = 0) => apart(b, x, z) < r;
 // the nearest place off it for someone at (x, z), `r` clear of its side: [x, z], or null if they stand clear already
 export function off(b, X, Z, r) { const [x, z] = toOwn(b, X, Z), hw = b.w / 2 + r, hd = b.d / 2 + r; if (Math.abs(x) >= hw || Math.abs(z) >= hd) return null; const ex = hw - Math.abs(x), ez = hd - Math.abs(z); return ex < ez ? toWorld(b, (x < 0 ? -1 : 1) * (hw + 0.02), z) : toWorld(b, x, (z < 0 ? -1 : 1) * (hd + 0.02)); }
 // as it is saved: [id, x, z, turn, w, d, tall, round]; and read again (what makes no sense is left out)
-export const plain = (b) => [b.id, +b.x.toFixed(3), +b.z.toFixed(3), b.turn || 0, b.w, b.d, b.tall, b.round ? 1 : 0];
-export const read = (q) => (Array.isArray(q) && typeof q[0] === 'string' && q.slice(1, 7).every((v) => Number.isFinite(v)) && q[4] > 0 && q[5] > 0 ? { id: q[0], x: q[1], z: q[2], turn: clamp(Math.round(q[3]), 0, 3), w: q[4], d: q[5], tall: q[6], round: !!q[7] } : null);
+export const plain = (b) => [b.id, +b.x.toFixed(3), +b.z.toFixed(3), +(b.turn || 0).toFixed(4), b.w, b.d, b.tall, b.round ? 1 : 0];
+export const read = (q) => (Array.isArray(q) && typeof q[0] === 'string' && q.slice(1, 7).every((v) => Number.isFinite(v)) && q[4] > 0 && q[5] > 0 ? { id: q[0], x: q[1], z: q[2], turn: +(((q[3] % 4) + 4) % 4).toFixed(4), w: q[4], d: q[5], tall: q[6], round: !!q[7] } : null);

@@ -8,7 +8,7 @@ import { store, add, count, weight, bestTool, ITEMS, ORDER } from '../../labs/ho
 import { makeNear } from '../src/stores.js?v=12';
 import { tooThick } from '../src/reach.js?v=22';
 import { tidy } from '../src/save.js?v=18';
-import { makeSum, stepFor } from '../src/makesum.js?v=9';
+import { makeSum, stepFor } from '../src/makesum.js?v=10';
 import { LADDER } from '../../labs/holo-ui/making.js?v=10';
 
 const pack = (list = []) => store(RULES.carry.pounds, RULES.carry.slots, list), here = { at: { x: 1, y: 2, z: 3 } };
@@ -62,4 +62,8 @@ test('what is made by hand counts the crates near you too, your own first; put a
   const took = [], from = []; for (const id of units(R)) { const got = takeOut(s, id); assert.ok(got, id); took.push(id); from.push(got); } assert.deepEqual(sent, ['stick', 'vine']); assert.equal(weight(s), 0); assert.equal(count(box, 'stick'), 2); assert.equal(count(box, 'vine'), 1);
   giveBack(s, took, from); assert.deepEqual([count(s, 'stone'), count(s, 'vine'), count(s, 'stick')], [1, 1, 0]); assert.deepEqual([count(box, 'stick'), count(box, 'vine')], [3, 2]); assert.equal(told, 4);
   close = false; assert.equal(next(s).make, null, 'walked away from them'); assert.equal(wants(s), '1 stick, 1 more vine');
+});
+test('several ropes at once: one true question for all of them, the same one when you come back, and answered only for that many', async () => {
+  const { makeSum } = await import('../src/makesum.js?v=10'); for (const g of [0, 10, 20, 30, 40, 50]) for (const n of [2, 4, 7, 20]) { const S = makeSum({ grade: () => g }), q = S.q('C', 'rope', n, () => 90); assert.ok(q.answers.includes(q.right), q.text); assert.equal(new Set(q.answers).size, 4); assert.equal(S.q('C', 'rope', n, () => 90), q); assert.ok(!S.paid('rope', n)); S.done('rope', n); assert.ok(S.paid('rope', n) && !S.paid('rope', n + 1) && !S.paid('rope')); S.made('rope'); assert.ok(!S.paid('rope', n)); }
+  const q = makeSum({ grade: () => 20 }).q('C', 'rope', 6, () => 30); assert.match(q.text, /6 ropes/);
 });

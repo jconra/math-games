@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { count, take as takeOut } from '../../labs/holo-ui/logic.js?v=9';
 import { inside } from '../../labs/dino/walk.js?v=6';
-import { toWorld } from '../../labs/dino/footprint.js?v=2';
+import { toWorld } from '../../labs/dino/footprint.js?v=3';
 import { atLab, doorSpot } from './heel.js?v=4';
 import { makeStrand, makeLed, makeTether } from './ropesum.js?v=2';
 import { makeTube, ropeStuff, loopOf } from './rope.js?v=3';

@@ -10,11 +10,11 @@
 //   WHERE THERE IS ROOM to kneel: stand(), below. Level enough under you and under the parts, nothing standing there, no water, clear of the lab's walls; else a step or two off
 //   AN ANIMAL big enough to knock you over, coming near, ends the kneeling: the parts are back in the pack (rules.js make.animal)
 import * as THREE from 'three';
-import { makeMaking, AN, nameOf } from '../../labs/holo-ui/make.js?v=17';
+import { makeMaking, AN, nameOf } from '../../labs/holo-ui/make.js?v=18';
 import { spotOf } from '../../labs/holo-ui/unit.js?v=1';
 import { Assembly, pieceGeo } from '../../labs/holo-ui/things.js?v=15';
 import { modelOf } from '../../labs/holo-ui/items.js?v=6';
-import { SETS, units, there } from '../../labs/holo-ui/recipes.js?v=7';
+import { SETS, MANY, units, there, counted } from '../../labs/holo-ui/recipes.js?v=7';
 import { ITEMS, count, bestTool } from '../../labs/holo-ui/logic.js?v=9';
 import { askHis } from '../../labs/holo-ui/histools.js?v=2';
 import { STAND } from '../../pi-nebula/src/player.js';
@@ -23,7 +23,7 @@ import { RULES } from './rules.js?v=13';
 import { CHOSEN, LOOSE, next, wants, goesIn, back } from './parts.js?v=14';
 import { roomFor } from './stops.js?v=15';
 import { watchFrom } from './reach.js?v=22';
-import { makeSum } from './makesum.js?v=9';
+import { makeSum } from './makesum.js?v=10';
 import { makePicking, figureOf } from './loose.js?v=16';
 import { lieMaterial } from './lie.js?v=7';
 
@@ -51,8 +51,8 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   // (bits.js throws chips of a size for a boulder: these come off a stone in the hand, a third of it)
   function small() { const g = isle.felled?.bits.points.geometry.attributes, now = isle.felled?.bits.points.material.uniforms.bNow.value; if (!g) return; for (let i = 0; i < g.aFrom.count; i++) if (g.aFrom.getW(i) >= now && g.aLook.getW(i) === 2) g.aThrow.setW(i, g.aThrow.getW(i) * 0.35); g.aThrow.needsUpdate = true; }
   const page = {
-    heightAt: floor, mode: () => 'walk', first: () => view.own, walks: () => pushT > 0 && !goal, mapOpen: () => !!carry.map?.open, bare: false, button: false, reset() {}, room: (id) => goesIn(pack, id), stand: (side) => stand(side), eyes(own) { put.own = !own; if (view.own !== own) view.turnTo(own); }, sign(S) { sign = S; }, heard: (what, at) => play(what, at),
-    asks: { q: (set, id) => { play('card opens'); still(true); return sum.q(set, id); }, paid: (id) => sum.paid(id), done(id) { still(false); play('card shuts'); sum.done(id); }, left() { still(false); play('card shuts'); }, made: (id) => { sum.made(id); left = ITEMS[id]?.use !== 'hold' || !!ITEMS[id]?.left; /* (a rope goes up into the wrist: what was in your hand is in it again) */ }, on: { pick: (i, how) => { play(how.right ? 'right' : 'wrong'); } } },
+    heightAt: floor, mode: () => 'walk', first: () => view.own, walks: () => pushT > 0 && !goal, mapOpen: () => !!carry.map?.open, bare: false, button: false, reset() {}, room: (id) => goesIn(pack, id), many: (id) => !ITEMS[id]?.one && ITEMS[id]?.use !== 'hold', stand: (side) => stand(side), eyes(own) { put.own = !own; if (view.own !== own) view.turnTo(own); }, sign(S) { sign = S; }, heard: (what, at) => play(what, at),
+    asks: { q: (set, id, n) => { play('card opens'); still(true); return sum.q(set, id, n, (k) => counted(pack, k)); }, paid: (id, n) => sum.paid(id, n), done(id, n) { still(false); play('card shuts'); sum.done(id, n); }, left() { still(false); play('card shuts'); }, made: (id) => { sum.made(id); left = ITEMS[id]?.use !== 'hold' || !!ITEMS[id]?.left; /* (a rope goes up into the wrist: what was in your hand is in it again) */ }, on: { pick: (i, how) => { play(how.right ? 'right' : 'wrong'); } } },
   };
   const K = A.making = makeMaking(A, page); K.set = CHOSEN.set; K.way = way; K.switch(true);
   // (the game's eyes have whoever you are in the middle of the picture, the lab's further left: with the question up they go to the right, so that its card stands beside the wire and not on it)
@@ -127,7 +127,8 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
       for (const t of out) if ((t.kind === 'tree' || t.kind === 'stone' || t.kind === 'site') && !bestTool(pack, NEEDS(t)) && !next(pack, CHOSEN.set, NEEDS(t)).make) t.last = 0.45;
     },
     before(dt, o, push) {
-      pushT = push ? pushT + dt : 0; const live = K.up || working() || hands.airK > 0; if (live) linger = 0.4; if (live || (linger -= dt) > 0) K.before(dt); if (!live && !goal) return null;
+      // (the arrows turn the number while there is one: they walk nobody off)
+      if (K.many && !K.job && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].some((k) => input.held(k))) push = false; pushT = push ? pushT + dt : 0; const live = K.up || working() || hands.airK > 0; if (live) linger = 0.4; if (live || (linger -= dt) > 0) K.before(dt); if (!live && !goal) return null;
       carry.numbers = false; if (way !== 'A' && carry.open && K.up) shut(); if (push && K.up && K.job?.auto && pushT > 0.15) shut();
       if (goal) { if (push && pushT > 0.15) { shut(); return o; } return steer(dt, o); }
       if (way === 'A') return K.asking || K.job || working() ? { ...o, move: NONE, run: false } : null;
@@ -153,7 +154,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
     if (input.tap(R.key)) { if (K.up || goal) shut(); else if (may() && !carry.map?.open) { if (way === 'A' || !carry.open) start(); else if (page1()) pressedOn(K.chosen); else list(); } }
     if (page1() && !K.up) { if (input.tap('KeyE') | input.tap('Enter')) pressedOn(K.chosen); for (const k of ['ArrowDown', 'ArrowUp', 'KeyS', 'KeyW']) if (input.tap(k) && K.ways.A.press(k)) carry.own.dirty(); }          // (its words and its frame are drawn again with the thing: they are told of a choice only by the way that is in use)
     if (!K.up) return; const go = input.tap('KeyE') | input.tap('Enter'); if (go && !K.asking && !K.job && gather.math) K.start(); if (way !== 'A') input.tap('KeyV');          // (down on one knee the view stands behind you: V waits till you are up)
-    if (K.asking) return; if (way !== 'A' && !carry.open && input.tap('Escape')) { shut(); return; } if (K.job && way === 'A' && input.tap('Escape')) { shut(); return; } if (K.X.list.length > 1) for (let i = 1; i <= K.X.list.length; i++) if (input.tap('Digit' + i) | input.tap('Numpad' + i)) K.press('Digit' + i);
+    if (K.asking) return; if (K.many && !K.job) { const d = (input.tap('ArrowRight') ? 1 : 0) - (input.tap('ArrowLeft') ? 1 : 0) + (input.tap('ArrowUp') ? 5 : 0) - (input.tap('ArrowDown') ? 5 : 0); if (d) K.turn(d); } if (way !== 'A' && !carry.open && input.tap('Escape')) { shut(); return; } if (K.job && way === 'A' && input.tap('Escape')) { shut(); return; } if (K.X.list.length > 1) for (let i = 1; i <= K.X.list.length; i++) if (input.tap('Digit' + i) | input.tap('Numpad' + i)) K.press('Digit' + i);
   }
 
   // ── after the others' own frames ──
@@ -163,7 +164,7 @@ export async function makeCraft({ scene, camera, renderer, canvas, input, me, pa
   camera.rotation.reorder('YXZ'); const P0 = new THREE.Vector3(), seen = view.update; view.update = (dt, o) => { seen(dt, o); if (way !== 'B') { K.look(dt, camera); return; } P0.copy(camera.position); const p0 = camera.rotation.x; K.look(dt, camera); const k = clamp((view.back - 1.5) / 0.9) * (1 - view.k); if (k < 1) { camera.position.lerpVectors(P0, V.copy(camera.position), k); camera.rotation.x = p0 + (camera.rotation.x - p0) * k; } const y = floor(camera.position.x, camera.position.z) + 0.3; if (camera.position.y < y) camera.position.y = y; };
   let clearK = 0; const work = new THREE.Vector3(); const update = gather.update; gather.update = (dt, o) => {
     update(dt, o); held = gather.held || finger != null; if (soon != null && (soon -= dt) <= 0) { soon = null; start(soonId); soonId = null; }
-    K.update(dt, camera, held && !gather.math); L.update(dt); if (sign && !gather.job && !ask.isOpen) gather.sign = { at: sign.at, up: sign.up + (A.tall ? 0.3 : 0), aside: sign.aside, key: input.touch && !gather.math && sign.ok ? 'Hold' : input.touch ? 'Tap' : 'E', text: sign.ok ? (gather.math || input.touch ? 'Make ' : 'Hold to make ') + AN(nameOf(sign.id)) : sign.lack || FULL, dull: !sign.ok && !!sign.lack };
+    K.update(dt, camera, held && !gather.math); L.update(dt); if (sign && !gather.job && !ask.isOpen) gather.sign = { at: sign.at, up: sign.up + (A.tall ? 0.3 : 0), aside: sign.aside, key: input.touch && !gather.math && sign.ok ? 'Hold' : input.touch ? 'Tap' : 'E', text: sign.ok ? (gather.math || input.touch ? 'Make ' : 'Hold to make ') + (sign.n > 1 ? `${sign.n} ${MANY[sign.id] || nameOf(sign.id)}` : AN(nameOf(sign.id))) : sign.lack || FULL, dull: !sign.ok && !!sign.lack };
     // (the same for what is to be made as for the tool it takes: what you had in your hand is in it again if you made nothing)
     if (left && idle()) { left = false; if (was && !carry.hand && count(pack, was)) carry.hold(was); }
     if ((looked -= dt) <= 0) { looked = 0.25; if (way === 'B' && (K.up || goal) && !K.hands.given && danger()) { shut(); carry.word('An animal is near', 2.4); }

@@ -7,8 +7,8 @@ import { BUILDINGS } from './rules_things.js?v=12';
 import { POWER } from './rules_power.js?v=2';
 import { makeLamp } from './powerlamp.js?v=1';
 import { dark, sunOf } from './powersum.js?v=7';
-import { sits, finds, runs } from './riverspot.js?v=3';
-import { footOn } from './glow.js?v=6';
+import { sits, finds, runs } from './riverspot.js?v=4';
+import { footOn } from './glow.js?v=7';
 
 // (the two, in the lab's own settings. flow: how hard it runs, from how much the river falls there)
 export const WHEELS = {

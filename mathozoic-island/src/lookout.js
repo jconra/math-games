@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { Maker, T, CELL as C, lash } from '../../labs/holo-ui/items.js?v=6';
 import { real, round, plank, stones } from './kinds.js?v=6';
 import { DEFENCE } from './rules_defence.js?v=4';
-import { toOwn, toWorld, headingOf } from '../../labs/dino/footprint.js?v=2';
+import { toOwn, toWorld, headingOf } from '../../labs/dino/footprint.js?v=3';
 import { about } from './free.js?v=2';
 
 const K = DEFENCE.lookout, V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), NONE = { x: 0, y: 0, mag: 0 };
