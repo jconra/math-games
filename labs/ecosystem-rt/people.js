@@ -23,7 +23,7 @@ import { inObstacle } from './physics.js?v=36';
 import { CALL_GROUND, CALL_WARNING } from './runlog.js?v=39';
 import { paceFor, creep, round } from './tame.js?v=11';
 import { makeGround, SPAN } from './labground.js?v=2';
-import { MIND, WORD, lifeOf } from './mindrules.js?v=7';
+import { MIND, WORD, lifeOf } from './mindrules.js?v=8';
 import { MEAT } from './hunterrules.js?v=2';
 export { MIND, WORD, lifeOf };
 
@@ -77,7 +77,7 @@ function groundOf(sim, a) {
 const canGet = (sim, a, x, y) => { const w = sim.world, G = groundOf(sim, a); if (G !== null && (G.inside(x, y) || G.inside(a.x, a.y))) { const g = G.of(x, y); return g !== 0 && g === G.of(a.x, a.y); } if (w.fence === null || w.fence.size === 0) return true; return w.stretchAt(x, y, a.m) === w.stretchAt(a.x, a.y, a.m); };
 const prey = (sim, a, h, far = 1) => { const M = sim.minds; if (M.down || !h.spring) return null; const b = nearest(M, a.x, a.y, (p) => !safe(M, p) && canGet(sim, a, p[0], p[1])); return b && b.d < h.see * far + a.len / 2 ? b : null; };
 // (does this one hunt people, just now: THE ONE LINE that a hunt begins by. By the setting, the hour, how hungry it is, and its own number for the day)
-export function wants(sim, a) { const H = MIND.hunts[sim.minds.scare], k = H && H[SPECIES[a.k].id]; if (!k || a.grow < GROWN || a.health < 0.5 || (a.tm !== null && (a.tm.trust > 0 || a.tm.knows || a.tm.tame || a.tm.dz > 0))) return false; /* (nor one that knows people, or is drowsy: hunters.js) */ const n = night(sim); return own(a, Math.floor(sim.tick / TPD) * 2 + (n ? 1 : 0), 11) < (n ? k.night : k.day) && (n || a.energy < MIND.hungry * a.eMax); }
+export function wants(sim, a) { const H = MIND.hunts[sim.minds.scare], k = H && H[SPECIES[a.k].id]; if (!k || a.grow < GROWN || a.health < 0.5 || (a.tm !== null && (a.tm.trust > 0 || a.tm.knows || a.tm.tame || a.tm.dz > 0))) return false; /* (nor one that knows people, or is drowsy: hunters.js) */ const n = night(sim); return own(a, Math.floor(sim.tick / TPD) * 2 + (n ? 1 : 0), 11) < (n ? k.night : k.day) && (n || a.energy < MIND.hungry[sim.minds.scare] * a.eMax); }
 // (something it minds at that place: the thing itself, or null)
 const minded = (sim, a, x, y, more = 0) => { for (const t of sim.minds.things.values()) if (Math.hypot(t.x - x, t.y - y) < t.r + more && ((t.force ?? 1) >= 1 || own(a, Math.floor(sim.tick / secs(20)), 13) < t.force)) return t; return null; };
 // (a tame one, big enough, near enough: it faces them, and they give way)

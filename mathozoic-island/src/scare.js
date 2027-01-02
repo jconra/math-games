@@ -16,4 +16,4 @@ export function makeLight() {
 export const RISKS = [
   { value: 'friendly', big: 'Friendly', small: ['Always day.', 'Every dinosaur', 'is friendly.'], sign: 'friendly', colour: '#8df0b0' },
   { value: 'adventure', big: 'Adventure', small: ['Day and night.', 'Raptors test', 'your fence.'], sign: 'adventure', colour: '#ffd479' },
-  { value: 'scary', big: 'Scary', small: ['Storms at night.', 'A T. rex comes.'], sign: 'scary', colour: '#ff9a8a' }];
+  { value: 'scary', big: 'Scary', small: ['Many storms,', 'many hunters,', 'a T. rex.'], sign: 'scary', colour: '#ff9a8a' }];

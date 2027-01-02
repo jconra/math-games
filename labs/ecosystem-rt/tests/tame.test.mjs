@@ -2,7 +2,7 @@
 // not bought; what it eats is eaten in the simulation; a run at it, or a hunter's bite, costs trust; food put down waits for people to step back; a tame one goes with you, stays, or keeps about a place;
 // it is found again when the game is opened again; and it does not die of hunger or thirst.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
-import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=54'; import { SPECIES } from '../species.js?v=39'; import { TPD, TICK } from '../world.js?v=38'; import { REST, FLEE, IDLE, STALK, CHASE } from '../animals.js?v=41';
+import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=55'; import { SPECIES } from '../species.js?v=39'; import { TPD, TICK } from '../world.js?v=38'; import { REST, FLEE, IDLE, STALK, CHASE } from '../animals.js?v=41';
 import { tellFolk, folkNow, keepFolk, whyNot, wantsOf, dayOf, berryFood, feedsOf, gainOf, apartOf, mouthOf, TAME } from '../tame.js?v=11'; import { LANDING } from '../../dino/clearing.js?v=2'; import { wake, die } from '../behaviour.js?v=46'; import { changeFence } from '../fence.js?v=1';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../lands', import.meta.url))), H = L.world / 2, C = LANDING[0], clearing = { x: C.x, z: C.z, r: 12.5 }, SEE = TPD / 12;
 const begin = (seed = 1, more = {}, at = SEE) => { const s = makeSim({ seed, world: { clearing, ...more } }, { land: L }); s.runTo(s.tick + Math.round(at)); return s; };

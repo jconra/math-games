@@ -352,6 +352,8 @@ One of the systems (`eggs.js`, `G.of.eggs`), over the island's nests (`labs/dino
   researcher hung up in its front teeth by the back of his coat. It rumbles, its head comes round, it looks at you, and it strides off into the trees with him. You see it through your own eyes as the door
   opens, and from behind you again a few steps on; the small map, the signs and the quiet words (the keys, "Saved") wait till it has gone (`K.quiet`). Walk toward it and it goes sooner. It is the page's own, not the
   simulation's, so it can hurt nobody, but it is as solid as they are (`ways.also`); it walks on, however far, till it is out of sight, and is let go only then. The island made Friendly in the middle of it: gone at once, behind a blink. Once, and never from a save. The animals about the door have run off as you land and come back by themselves. `?at=out&scare=scary&boss=1` shows it.
+- **Scary, more hunters** (`rules_danger.js` `nights.scary`, `mindrules.js` `hunts`, `hungry`): packs on most nights without a storm, one more in each; raptors with the big one in half the storms; by day, from the second day on, raptors or
+  middle-sized hunters about the base for two or three hours on most days (`nights.js` `visitOf`), and more of those you meet anywhere are after you. It holds from the moment the menu is set to it, and ends as soon.
 - **Scary**: that, and in a thunderstorm the big one (`bigone.js`): its steps are felt before it is seen, it goes round, leans on the wall (wood gives after `lean.wood` times, stone holds), and puts its head in where the ball cut the
   building open. It is not always the same one; its name is the one it has in the island's stories. Once a piece of the wall is broken it comes in by that hole if there is something to see, and goes out by it: one piece a visit, two at the most.
 - **Right beside one** (`mindrules.js` `stalk.beside`, `close`): it turns to you, calls, and springs a few seconds later. What is on its way home goes home, and does not keep you from the cot.
@@ -600,7 +602,7 @@ Measured, nobody ever mending (`rules_danger.js`; four sets of four bases, eight
 ## The weather
 
 `weather.js` is one system (`G.of.weather`); when it rains is in `rules_weather.js`, by the game's own number and the day, so the same game has the same weather again. Friendly: a cloud now and then. Adventure: showers
-now and then, and a rainy night once in a few. Scary: those showers, and a thunderstorm most nights, gathering at dusk and over by dawn. How often, and the hours, are stand-ins.
+now and then, and a rainy night once in a few. Scary: a thunderstorm nearly every night, gathering at dusk and over by dawn, and one by day about every second day, else those showers. How often, and the hours, are stand-ins.
 - `storm(secs)` a thunderstorm now, for that long; `now`, `kind`, `wet`; `onBolt(fn)`; `lamp(name, { x, y, z, reach, colour } | null)` for a lamp the rain is seen falling in; `at(day, hour)` what is planned
 - What is heard: rain, rain on the roof when you are under it, wind, and thunder as long after its flash as it is far off. The animals and the island's own air are quieter in the rain (`sounds.hush`)
 - In the address: `?weather=clear|cloudy|rain|storm` holds it there, `?wseed=5` another game's weather. Saved: the game's number, the storm that was asked for, how wet things are

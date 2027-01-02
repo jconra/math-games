@@ -24,10 +24,10 @@ import { makeKeys } from './keys.js?v=2';
 
 export const LIST = [
   ['tellus', () => import('./tellus.js?v=13')],          // (what is sent home, "Tell us", "Is this question confusing?": first, so that every answer is heard)
-  ['weather', () => import('./weather.js?v=4')],          // (rain, thunderstorms, and what of them is heard)
+  ['weather', () => import('./weather.js?v=5')],          // (rain, thunderstorms, and what of them is heard)
   ['stations', () => import('./stations.js?v=26')],
   ['saw', () => import('./saw.js?v=2')],          // (the lab's circular saw: found on a table there, its battery, its charger)
-  ['orders', () => import('./orders.js?v=24')],          // (your partner, asked for help)
+  ['orders', () => import('./orders.js?v=25')],          // (your partner, asked for help)
   ['ore', () => import('./ore.js?v=4')],
   ['mend', () => import('./mend.js?v=8')],          // (a piece of the wall that was clawed at, mended)
   ['rack', () => import('./rack.js?v=7')],          // (the drying rack: meat and fish hung up to dry, and what smells it)
@@ -38,7 +38,7 @@ export const LIST = [
   ['home', () => import('./home.js?v=24')],                 // the radio desk, the message home, the way there and back
   ['eggs', () => import('./eggs.js?v=26')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
   ['ropes', () => import('./ropes.js?v=12')],          // (a lead rope for one of yours, and tying it up; the rope bridge)
-  ['danger', () => import('./danger.js?v=21')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
+  ['danger', () => import('./danger.js?v=22')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
   ['weapons', () => import('./weapons.js?v=25')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
   ['clear', () => import('./clear.js?v=1')],          // (stumps dug out, and the machete's work: after the weapons, which swing it)
   ['fish', () => import('./fish.js?v=17')],          // (fish by the bank of any water, and a spear for them)
@@ -47,7 +47,7 @@ export const LIST = [
   ['sit', () => import('./sit.js?v=1')],          // (X: you sit down where you stand)
   ['armour', () => import('./armour.js?v=12')],          // the old skeletons, and the dinosaur armour made of their bones: worn
   ['tunes', () => import('./tunes.js?v=2')],          // the music: a song now and then, and the hunters' own
-  ['settings', () => import('./setpage.js?v=15')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
+  ['settings', () => import('./setpage.js?v=16')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
 ];
 
 export const BAD = { most: 3, secs: 5 };

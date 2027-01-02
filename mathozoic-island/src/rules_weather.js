@@ -13,13 +13,14 @@ export const OFTEN = {
   friendly: { cloud: 0.6, cloudS: [0.1, 0.18], shower: 0, night: 0, storm: 0 },
   // adventure: a shower now and then by day, a rainy night one in three; no thunder ("thunderstorms" is said of scary only) (STAND-IN: how often)
   adventure: { cloud: 0.5, cloudS: [0.12, 0.3], shower: 0.4, night: 0.33, storm: 0 },
-  // scary: as many showers, and a thunderstorm most nights ("a thunderstorm at night"; STAND-IN: four nights in five, and always the first)
-  scary: { cloud: 0.5, cloudS: [0.12, 0.34], shower: 0.4, night: 0, storm: 0.8 },
+  // scary: a thunderstorm nearly every night ("a thunderstorm at night"; always the first), and by day too: "if you switch it to scary then it should just be more scary. More thunderstorms" (2027-01-01).
+  // thunder: that share of the days a thunderstorm comes over by day, in the place of a shower (STAND-IN: how often)
+  scary: { cloud: 0.5, cloudS: [0.12, 0.34], shower: 0.4, night: 0, storm: 0.92, thunder: 0.5 },
 };
 // a game from before there was a choice of how scary it is
 export const FALLBACK = 'adventure';
 // THE HOURS (STAND-IN). A shower: between these hours of the day, this long; it comes and goes over `ease` hours. A storm: the first clouds and far thunder at dusk, all of it by 21, over before dawn
-export const HOURS = { shower: [9, 16], showerLong: [1.6, 3.2], ease: 1.1, first: 11, dusk: [17.2, 18.4], full: 2.8, dawn: [2.6, 3.8], clears: 1.7, rainNight: [19, 23], rainLong: [3, 5.5] };
+export const HOURS = { shower: [9, 16], showerLong: [1.6, 3.2], ease: 1.1, first: 11, dusk: [17.2, 18.4], full: 2.8, dawn: [2.6, 3.8], clears: 1.7, rainNight: [19, 23], rainLong: [3, 5.5], dayStorm: [9, 12], dayLong: [1.6, 3], dayEase: 1.7 };          // (a storm by day is over well before the one of the night gathers)
 const mix = (a, b, t) => a + (b - a) * t;
 const seedOf = (seed, day) => (Math.imul((seed >>> 0) + 1, 2654435761) ^ Math.imul(day + 7, 1597334677)) >>> 0;
 
@@ -27,7 +28,8 @@ export function spellsOf(seed, day, scare = FALLBACK) {
   if (day < 1) return []; const O = OFTEN[scare] || OFTEN[FALLBACK], d = makeDice(seedOf(seed, day)), H = HOURS, r = Array.from({ length: 16 }, d), out = [];
   if (r[0] < O.cloud) { const a = mix(7, 14, r[1]); out.push({ from: a, up: 0.8, till: a + mix(1.2, 3, r[2]), down: 0.9, s: mix(O.cloudS[0], O.cloudS[1], r[3]), q: 0 }); }
   // (none in the first morning: you come out to fair weather. STAND-IN)
-  if (r[4] < O.shower) { const a = mix(H.shower[0], H.shower[1], r[5]); if (day > 1 || a > H.first) out.push({ from: a, up: H.ease, till: a + H.ease + mix(H.showerLong[0], H.showerLong[1], r[6]), down: H.ease, s: mix(0.64, 0.8, r[7]), q: 0 }); }
+  if (O.thunder && day > 1 && r[15] < O.thunder) { const a = mix(H.dayStorm[0], H.dayStorm[1], r[5]); out.push({ from: a, up: H.dayEase, till: a + H.dayEase + mix(H.dayLong[0], H.dayLong[1], r[6]), down: H.dayEase, s: 1, q: 1 }); }
+  else if (r[4] < O.shower) { const a = mix(H.shower[0], H.shower[1], r[5]); if (day > 1 || a > H.first) out.push({ from: a, up: H.ease, till: a + H.ease + mix(H.showerLong[0], H.showerLong[1], r[6]), down: H.ease, s: mix(0.64, 0.8, r[7]), q: 0 }); }
   if (r[8] < O.night) { const a = mix(H.rainNight[0], H.rainNight[1], r[9]); out.push({ from: a, up: H.ease, till: a + H.ease + mix(H.rainLong[0], H.rainLong[1], r[10]), down: 1.4, s: mix(0.66, 0.84, r[11]), q: 0 }); }
   if (O.storm && (r[12] < O.storm || day === 1)) out.push({ from: mix(H.dusk[0], H.dusk[1], r[13]), up: H.full, till: 24 + mix(H.dawn[0], H.dawn[1], r[14]), down: H.clears, s: 1, q: 1 });
   return out;

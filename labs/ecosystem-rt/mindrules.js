@@ -12,9 +12,9 @@ export const MIND = {
     fisher: { see: 40, room: 18, spring: null, slow: 1.2, sneak: 0.9, dash: 4, harm: [30, 40], push: 2, gap: 3, legs: [6, 10], stop: [3, 5] },
   },
   // which of them hunt people, and when: at night, by day (the hungry ones, this share of them), by how scary it is. A kind left out never does
-  hunts: { friendly: {}, adventure: { raptor: { night: 0.75, day: 0 }, midhunter: { night: 0.5, day: 0 } }, scary: { raptor: { night: 1, day: 0.3 }, midhunter: { night: 0.8, day: 0.25 }, tyrant: { night: 1, day: 0.3 } } },
-  // by day only one whose reserves are under this share is hungry enough; dark: the sun's light (0 to 1) under which it is night
-  hungry: 0.55, dark: 0.32,
+  hunts: { friendly: {}, adventure: { raptor: { night: 0.75, day: 0 }, midhunter: { night: 0.5, day: 0 } }, scary: { raptor: { night: 1, day: 0.7 }, midhunter: { night: 1, day: 0.6 }, tyrant: { night: 1, day: 0.5 } } },          // (Scary: "more hunters in the area", 2027-01-01)
+  // by day only one whose reserves are under this share is hungry enough, by how scary it is; dark: the sun's light (0 to 1) under which it is night
+  hungry: { adventure: 0.55, scary: 0.8 }, dark: 0.32,
   // A STALK IS READ BEFORE IT IS A HIT: the first look (seconds), the least time from that look to the first time it comes at you, crouched before it does, how long it goes on at the most, and how far you must get away
   // (close: the least, for somebody who stands nearer to it than it would come by itself; beside: so near its side somebody has it leave the wood it is at, metres)
   stalk: { look: [3, 5.5], least: 16, close: [6, 11], beside: 6, crouch: 1.6, most: 170, lose: 75, behind: 0.55, seen: 1.8 },

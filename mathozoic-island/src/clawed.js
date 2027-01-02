@@ -5,7 +5,7 @@
 // clawed at for a long time gives way, and you mend it". Not on Friendly. Mending: mend.js.
 //   const W = makeClawed(G, { M, line, tell })      W.wears(id, what, e) -> what is left of it, 0 as it gives way, null: nothing was taken (what: a name in `wear`; whatever else is to strike a wall one day comes in here)
 //   W.on(e) -> true if that event of isle.minds was its      W.heard   where your partner looks just now, or null      W.step(dt)
-import { DANGER } from './rules_danger.js?v=9';
+import { DANGER } from './rules_danger.js?v=10';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // (what it is made of, as far as claws and weight go: the gate of a stone wall is of logs)

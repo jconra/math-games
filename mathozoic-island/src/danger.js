@@ -8,16 +8,16 @@
 //   on(fn)         fn({ what, ... }): 'night' (what tonight brings, as it begins), 'comes', 'hit' (n, who), 'missed', 'fell', 'woke', 'pack' (taken back), 'wall' (piece, gave), 'goes'
 //   pass(hours)    so many hours go by at once (behind closed eyes: say so with K.sleep, or it is seen)
 import * as THREE from 'three';
-import { cotLast, DANGER, keepsAwake } from './rules_danger.js?v=9';
-import { nowOf, smellOf } from './nights.js?v=9';
-import { makeKnock } from './knock.js?v=9';
-import { makeCot, loadDanger } from './cot.js?v=10';
-import { makeLeft } from './leftpack.js?v=15';
-import { makeBigOne } from './bigone.js?v=9';
+import { cotLast, DANGER, keepsAwake } from './rules_danger.js?v=10';
+import { nowOf, smellOf, visitOf } from './nights.js?v=10';
+import { makeKnock } from './knock.js?v=10';
+import { makeCot, loadDanger } from './cot.js?v=11';
+import { makeLeft } from './leftpack.js?v=16';
+import { makeBigOne } from './bigone.js?v=10';
 import { PACK } from './quality.js?v=20';
-import { makeClawed } from './clawed.js?v=7';
-import { makeHunted } from './hunted.js?v=10';
-import { makeHurtPose } from './hurtpose.js?v=10';
+import { makeClawed } from './clawed.js?v=8';
+import { makeHunted } from './hunted.js?v=11';
+import { makeHurtPose } from './hurtpose.js?v=11';
 import { free } from './free.js?v=2';
 import { RAID } from './rules_nests.js?v=1';
 
@@ -62,13 +62,18 @@ export async function make(G) {
     return { ...n, id: big.id || 0, name: big.name || '' };
   }
   const fenced = () => runs().some((r) => r.closed ? r.pieces.filter((p) => p.built).length > r.pieces.length * 0.6 : r.pieces.some((p) => p.built));
+  // (hunters about the base by day, on Scary: nights.js visitOf. Made less scary in the middle of it, they go)
+  let roam = null; function visits() {
+    const h = isle.hour ?? 12, v = fixed ? null : visitOf(seed, day(), scare()), on = !!v && h >= v.from && h < v.to;
+    if (roam && !(on && roam === v.day)) { roam = null; if (!called) M.dismiss(); } else if (on && !roam && !called) { roam = v.day; M.call({ kind: v.kind, n: Math.min(v.n, PACK.value), bold: true }); }
+  }
   function nights() {
-    evening(isle.hour ?? 12); const n = tonight(), key = n.day + n.kind; if (n.soon && lastNight !== key) { lastNight = key; tell({ what: 'night', ...n }); }
+    visits(); evening(isle.hour ?? 12); const n = tonight(), key = n.day + n.kind; if (n.soon && lastNight !== key) { lastNight = key; tell({ what: 'night', ...n }); }
     if (n.soon && !called && n.kind !== 'quiet') {
       // (never the first night before there is a fence: then they only call and watch)
-      if (n.kind === 'parent') { const two = isle.nests.two(n.of.nest) || [], a = two.find((q) => !q.asleep) || two[0]; if (!a) return; M.call({ kind: n.of.kind, n: 1, bold: true, id: a.id }); } else if (n.kind === 'raptors') M.call({ kind: 'raptor', n: Math.min(n.n, PACK.value), bold: fenced() || n.day > 1 }); else { const other = big.id && dice(n.day) < C.nights.storm.other; M.call({ kind: 'tyrant', n: 1, bold: true, id: big.id && !other ? big.id : 0, not: other ? big.id : 0 }); }
+      if (n.kind === 'parent') { const two = isle.nests.two(n.of.nest) || [], a = two.find((q) => !q.asleep) || two[0]; if (!a) return; M.call({ kind: n.of.kind, n: 1, bold: true, id: a.id }); } else if (n.kind === 'raptors') M.call({ kind: 'raptor', n: Math.min(n.n, PACK.value), bold: fenced() || n.day > 1 }); else { const other = big.id && dice(n.day) < C.nights.storm.other; M.call({ kind: 'tyrant', n: 1, bold: true, id: big.id && !other ? big.id : 0, not: other ? big.id : 0 }); if (n.pack) M.call({ kind: 'raptor', n: Math.min(n.pack, PACK.value), bold: fenced() || n.day > 1 }); }
       called = { day: n.day, kind: n.kind, at: n.h }; G.saved(); tell({ what: 'comes', ...n });
-    } else if (called && (!n.soon || called.day !== n.day || (n.kind === 'parent' && called.kind !== 'parent') /* (an egg taken when that night's own had set out already: they go, and its parent comes) */)) { M.dismiss(); tell({ what: 'goes', ...called }); called = null; G.saved(); }
+    } else if (called && (!n.soon || called.day !== n.day || (n.kind !== called.kind && called.kind !== 'parent') /* (how scary it is was changed in the middle of it; or an egg taken when that night's own had set out already: they go, and its parent comes) */)) { M.dismiss(); tell({ what: 'goes', ...called }); called = null; G.saved(); }
   }
   const dice = (d) => { const s = Math.sin(seed % 977 + d * 12.9898) * 43758.5453; return s - Math.floor(s); };
 
@@ -102,10 +107,10 @@ export async function make(G) {
     if (e.what === 'strike') {
       blows.push({ e, t: 0, near: Infinity, m: null, bit: false }); }
     else if (e.what === 'bites') { for (const b of blows) if (b.e.id === e.id) b.bit = true; }          // (a tall one's head has come down to you)
-    else if (e.what === 'called' && called) { called.ids = e.ids; if (called.kind === 'storm') { const same = big.id === e.ids[0]; const c = M.of(e.ids[0]); big = { ...(same ? big : {}), id: e.ids[0], name: c ? c.called : '', kind: c ? c.name : '', nights: (same ? big.nights || 0 : 0) + 1 }; R.back = same; } }
+    else if (e.what === 'called' && called) { called.ids = e.ids; const c = M.of(e.ids[0]); if (called.kind === 'storm' && (!c || c.kind === 'tyrant') /* (not the raptors that come with it) */) { const same = big.id === e.ids[0]; big = { ...(same ? big : {}), id: e.ids[0], name: c ? c.called : '', kind: c ? c.name : '', nights: (same ? big.nights || 0 : 0) + 1 }; R.back = same; } }
     // (seen by one: by the lab the word is to go in, where nothing gets at you; farther out, that it has seen you)
     else if (e.what === 'sees') { if (!inside(me.pos) && meant(e.who)) line(Math.hypot(me.pos.x - L.x, me.pos.z - L.z) < C.homeward ? 'get inside' : 'its watching us', 25); }
-    else if ((e.what === 'stalk' || (e.what === 'watch' && e.nest)) && meant(e.who)) line('its watching us', 25); else if (e.what === 'crouch') { if (meant(e.who)) line('look out', 9); } else if (e.what === 'edge') { if (!(called && called.kind === 'storm')) line(called && called.day === 1 ? 'did you hear that' : 'get inside', 40); else R.on(e); } else if (W.on(e)) { /* claws on the wall, a leap at it, a weight against it */ }
+    else if ((e.what === 'stalk' || (e.what === 'watch' && e.nest)) && meant(e.who)) line('its watching us', 25); else if (e.what === 'crouch') { if (meant(e.who)) line('look out', 9); } else if (e.what === 'edge') { if (!(called && called.kind === 'storm') || (M.of(e.id)?.kind ?? 'tyrant') !== 'tyrant') line(called && called.day === 1 ? 'did you hear that' : 'get inside', 40); else R.on(e); } else if (W.on(e)) { /* claws on the wall, a leap at it, a weight against it */ }
     else if (R.on(e)) { /* its steps, its weight, its look over the wall */ } else if (e.what === 'falls') hunted.on(e); else if (e.what === 'goes') line('its gone', 60); else if ((e.what === 'warn' || e.what === 'threat') && Math.hypot((M.of(e.id)?.x ?? 1e9) - me.pos.x, (M.of(e.id)?.z ?? 0) - me.pos.z) < 30) line('look out', 12);
   });
   const hour = () => isle.hour; function line(name, every) { if (mate.down || K.busy || (said[name] ?? -1e9) > t - every || (said.any ?? -1e9) > t - 2.5) return; if (sounds.say(name, { at: head })) { said[name] = t; said.any = t; } }
