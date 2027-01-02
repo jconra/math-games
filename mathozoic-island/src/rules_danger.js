@@ -14,6 +14,9 @@ export const DANGER = {
     // behind a closed wall and farther than `by` metres from it; a piece of meat or fish in the trough or put down is so many kg. STAND-INS, the numbers of this line
     smell: { none: 0.7, full: 1.5, kg: 12, at: 19, far: 60, by: 6, inside: 0.5, piece: 2 },
     n: { first: 2, then: [2, 4] }, from: [20.4, 21.6], long: [3.4, 4.8], dawn: 4.6,
+    // DECIDED 2027-01-01 ("there needs to be a grace period of 3 days or something for people to build the fence. But the raptors should be able to come in the base and attack you"): so many days with no finished fence they only watch
+    // from the trees and call; from then on they come in and attack, fence or none. Counted from the first day, or from the day the game was last Friendly. A finished fence they try from the first night on
+    grace: 3,
     // in a thunderstorm on Scary the big one comes, once the storm is over you; the next big one is another, so often
     storm: { from: 0.55, other: 0.5 },
     // from how far off a pack is called before its hour (hours), so that it comes out of the trees about then

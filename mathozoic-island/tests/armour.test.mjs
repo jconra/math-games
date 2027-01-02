@@ -5,7 +5,7 @@ if (DIR) register('data:text/javascript,' + encodeURIComponent(`export async fun
 const skip = DIR ? false : 'three.js not found (set THREE_DIR): NOT checked';
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'getImageData' || k === 'createImageData' ? (a, b, w = a, h = b) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }) : k === 'measureText' ? () => ({ width: 1 }) : String(k).startsWith('create') ? () => ({ addColorStop() {} }) : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ width: 1, height: 1, style: {}, getContext: () => ctx }), createElementNS: () => ({ style: {} }) };
-import { ARMOUR, BONES, leftOf } from '../src/rules_armour.js?v=1'; import { RECIPES } from '../src/rules_things.js?v=12'; import { ITEMS } from '../src/goods.js?v=13'; import { DANGER } from '../src/rules_danger.js?v=10'; import { add, count, store, take, weight } from '../../labs/holo-ui/logic.js?v=9';
+import { ARMOUR, BONES, leftOf } from '../src/rules_armour.js?v=1'; import { RECIPES } from '../src/rules_things.js?v=12'; import { ITEMS } from '../src/goods.js?v=13'; import { DANGER } from '../src/rules_danger.js?v=11'; import { add, count, store, take, weight } from '../../labs/holo-ui/logic.js?v=9';
 import { startsAt } from '../src/batch.js?v=13'; import { LANDING } from '../../labs/dino/clearing.js?v=2'; import { loadLand } from '../../labs/ecosystem-rt/island.js?v=34';
 const IDS = Object.keys(ARMOUR.pieces), used = LANDING.filter((p) => !p.lacks), far = (a, x, z) => Math.hypot(a[0] - x, a[1] - z);
 

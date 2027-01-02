@@ -5,7 +5,7 @@
 //   K.push(from, much, fell)    a blow from { x, z }: you go back so far; fell: it was the last of your strength        K.sleep()   the eyes close by themselves (the cot at night)
 //   K.before(dt), K.step(dt)    each frame, as gather.js asks and after the view has moved       K.on 'hit', 'down', 'dark', 'wake', or ''     K.busy  the picture is not yours just now     K.edge(k) how dark the edges stay (0 to 1)     K.clear(dt) nothing of it over the plan
 import * as THREE from 'three';
-import { DANGER } from './rules_danger.js?v=10';
+import { DANGER } from './rules_danger.js?v=11';
 
 const D = DANGER.down, H = DANGER.hit, NONE = { x: 0, y: 0, mag: 0 }, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 export function makeKnock(G, { spot, slept = () => {} }) {

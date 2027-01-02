@@ -1,7 +1,7 @@
 // THE SCARY START, the other way it could end (only to be looked at: ?at=out&scare=scary&boss=2, and the question of it): after a few steps it lets go of him over a bush, he falls into it, gets up, and runs to the lab.
 //   dropAt({ planted, way, along, nose }) -> { s, x, z }     how far along its way it lets go, and the bush
 //   const F = makeDrop({ THREE, c, moves, ground, spot, door, v })     from then on he is his own: F.step(dt), F.done
-import { makeHurtPose } from './hurtpose.js?v=11';
+import { makeHurtPose } from './hurtpose.js?v=12';
 import { limbs } from './taken.js?v=2';
 
 const BUSHES = ['groundFern', 'elephantEar', 'figBush', 'berry', 'cycad'], ease = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };

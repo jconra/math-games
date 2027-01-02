@@ -1,6 +1,6 @@
 // Something at the wall (src/clawed.js): what is said of it and where, and that each blow is seen and heard once.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { makeClawed, sideOf, wordsOf, madeOf } from '../src/clawed.js?v=8'; import { DANGER } from '../src/rules_danger.js?v=10';
+import { makeClawed, sideOf, wordsOf, madeOf } from '../src/clawed.js?v=9'; import { DANGER } from '../src/rules_danger.js?v=11';
 
 test('which side of you it is, by the way you look, as the hands of a person facing that way are', () => {
   assert.equal(sideOf(0, 9, 0), ''); assert.equal(sideOf(0, -9, 0), 'behind you'); assert.equal(sideOf(-9, 0, 0), 'on your right'); assert.equal(sideOf(9, 0, 0), 'on your left'); assert.equal(sideOf(9, 0, Math.PI / 2), ''); assert.equal(sideOf(0, 9, Math.PI / 2), 'on your right'); assert.equal(sideOf(0, 9, 2 * Math.PI), '');

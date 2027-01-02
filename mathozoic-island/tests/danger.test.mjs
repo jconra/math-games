@@ -1,6 +1,6 @@
 // The nights and what can happen to you, the plain rules of them: src/nights.js, src/rules_danger.js, and what of danger.js, leftpack.js and knock.js asks for no page. How animals take people: labs/ecosystem-rt/tests/people.test.mjs.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
-import { DANGER, cotLast, keepsAwake } from '../src/rules_danger.js?v=10'; import { STRONG } from '../../labs/dino/fence.js?v=7'; import { inFront } from '../src/reach.js?v=22'; import { POWER } from '../src/rules_power.js?v=2'; import { nightOf, nowOf, visitOf, smellOf } from '../src/nights.js?v=10'; import { ITEMS } from '../src/goods.js?v=13'; import { MIND } from '../../labs/ecosystem-rt/mindrules.js?v=8';
+import { DANGER, cotLast, keepsAwake } from '../src/rules_danger.js?v=11'; import { STRONG } from '../../labs/dino/fence.js?v=7'; import { inFront } from '../src/reach.js?v=22'; import { POWER } from '../src/rules_power.js?v=2'; import { nightOf, nowOf, visitOf, comesIn, smellOf } from '../src/nights.js?v=11'; import { ITEMS } from '../src/goods.js?v=13'; import { MIND } from '../../labs/ecosystem-rt/mindrules.js?v=8';
 const src = (f) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), D = src('danger.js'), P = src('leftpack.js'), line = (s, name) => { const i = Math.max(s.indexOf('export const ' + name), s.indexOf('export function ' + name)); assert.ok(i >= 0, name); return s.slice(i, s.indexOf('\n', i)).replace('export ', ''); };
 const { through, reaches } = new Function(line(D, 'through') + '\n' + line(D, 'reaches') + '\nreturn { through, reaches };')(), { isRaw, rawOf } = new Function('ITEMS', 'DANGER', line(P, 'isRaw') + '\n' + line(P, 'rawOf') + '\nreturn { isRaw, rawOf };')(ITEMS, DANGER);
 
@@ -131,4 +131,8 @@ test('a blow lands as its mouth gets to you: not at once from half a metre off, 
 test('what only watches from the trees keeps nobody awake; what is right at the lab does, on Scary from farther off, and one that is leaving never', () => {
   const L = { x: 100, z: -40 }, at = (d, ph = 'stalk') => ({ x: L.x + d * 0.6, z: L.z + d * 0.8, ph }), S = DANGER.sleep; assert.ok(S.near > 12.5 + 4 && S.near < 25 && S.scary > S.near, 'the wall is at 12.5');
   for (const scare of ['adventure', 'scary']) { assert.ok(keepsAwake(at(14), L, scare)); assert.ok(!keepsAwake(at(14, 'leave'), L, scare)); assert.ok(!keepsAwake(at(45), L, scare)); } for (const d of [25, 29]) { assert.ok(!keepsAwake(at(d), L, 'adventure')); assert.ok(keepsAwake(at(d), L, 'scary')); }
+});
+test('three days to build the fence: till then they only watch, unless it is finished; after that they come, fence or none; and days of Friendly are not counted', () => {
+  for (const d of [1, 2, 3]) { assert.equal(comesIn(d, 1, false), false); assert.equal(comesIn(d, 1, true), true); } assert.equal(comesIn(4, 1, false), true); assert.equal(comesIn(11, 9, false), false); assert.equal(comesIn(12, 9, false), true);
+  assert.match(D, /if \(scare\(\) === 'friendly'\) since = day\(\);/); assert.match(D, /r\.closed && r\.pieces\.every\(\(p\) => p\.built\)/); assert.match(D, /plain: \(\) => \(\{ seed, smelt, since,/);
 });
