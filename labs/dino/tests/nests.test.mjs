@@ -1,7 +1,7 @@
 // The nests (nests.js), the eggs in them (eggkinds.js) and where they lie (eggkinds.js layOf): each kind once, at its own place for good, level, dry and off everything; two eggs always stay; what was taken is laid again;
 // saved and found; the simulation told of those that somebody is near, and of no other.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { EGGS, KINDS, STAY, girth, layOf } from '../eggkinds.js?v=2'; import { things, inside, BODY } from '../walk.js?v=6'; import { makeNests, settle, good, AGAIN, SEAT, WATCH } from '../nests.js?v=3'; import { LEFT } from '../../ecosystem-rt/eggs.js?v=13'; import { SPECIES } from '../../ecosystem-rt/species.js?v=39';
+import { EGGS, KINDS, STAY, girth, layOf } from '../eggkinds.js?v=2'; import { things, inside, BODY } from '../walk.js?v=6'; import { makeNests, settle, good, AGAIN, SEAT, WATCH } from '../nests.js?v=3'; import { LEFT } from '../../ecosystem-rt/eggs.js?v=14'; import { SPECIES } from '../../ecosystem-rt/species.js?v=39';
 const none = { trunks: [], boulders: [], fallen: [], stumps: [], bushes: [], fences: [], built: [] };
 const flat = (more = {}) => ({ heightAt: () => 20, depthAt: () => 0, sea: 0, half: 1000, lab: { x: 10, z: -20 }, around: () => none, ready: () => true, ...more });
 const make = (land = flat(), saved = null) => { const sent = []; let day = 1; const N = makeNests({ L: { world: 2000 }, SPECIES, land, saved, heightAt: land.heightAt, post: (m) => sent.push(m), dayNow: () => day }); N.began(); return { N, sent, day: (d) => { day = d; }, run: (n = 60, people = [], dt = 0.1) => { for (let i = 0; i < n; i++) N.update(dt, null, people); } }; };

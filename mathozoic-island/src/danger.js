@@ -8,16 +8,16 @@
 //   on(fn)         fn({ what, ... }): 'night' (what tonight brings, as it begins), 'comes', 'hit' (n, who), 'missed', 'fell', 'woke', 'pack' (taken back), 'wall' (piece, gave), 'goes'
 //   pass(hours)    so many hours go by at once (behind closed eyes: say so with K.sleep, or it is seen)
 import * as THREE from 'three';
-import { cotLast, DANGER, keepsAwake } from './rules_danger.js?v=11';
-import { comesIn, nowOf, smellOf, visitOf } from './nights.js?v=11';
-import { makeKnock } from './knock.js?v=11';
-import { makeCot, loadDanger } from './cot.js?v=12';
-import { makeLeft } from './leftpack.js?v=17';
-import { makeBigOne } from './bigone.js?v=11';
+import { cotLast, DANGER, keepsAwake } from './rules_danger.js?v=12';
+import { comesIn, nowOf, smellOf, visitOf } from './nights.js?v=12';
+import { makeKnock } from './knock.js?v=12';
+import { makeCot, loadDanger } from './cot.js?v=13';
+import { makeLeft } from './leftpack.js?v=18';
+import { makeBigOne } from './bigone.js?v=12';
 import { PACK } from './quality.js?v=20';
-import { makeClawed } from './clawed.js?v=9';
-import { makeHunted } from './hunted.js?v=12';
-import { makeHurtPose } from './hurtpose.js?v=12';
+import { makeClawed } from './clawed.js?v=10';
+import { makeHunted } from './hunted.js?v=13';
+import { makeHurtPose } from './hurtpose.js?v=13';
 import { free } from './free.js?v=2';
 import { RAID } from './rules_nests.js?v=1';
 

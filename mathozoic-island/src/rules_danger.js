@@ -49,6 +49,11 @@ export const DANGER = {
   // fly, how many a side, puffs of dust a side, seconds it is leant on]; topple: how far the top of a piece that gives goes over, metres; looks: seconds your partner looks there; every: seconds between two
   // words about it; word: how long they stand; far: from how far off it is told; near: how near it is said to be behind you
   clawed: { rake: [0.1, 1.25, 9, 3, 0], top: [0.14, 2.2, 14, 4, 0], lean: [0.17, 1.6, 6, 4, 2.75], topple: 1.7, looks: 5, every: 22, word: 4, far: 70, near: 16 },
+  // ONE FEELS ITS WAY ROUND THE FENCE (people.js, MIND.scout): a push: metres the logs' tops go, and how loud; found: it has found a way in, and calls: how long the words stand; peeks: so near you your partner says so, metres
+  scout: { push: 0.035, k: 0.8, found: { word: 5, far: 90 }, peeks: 30 },
+  // FROGS (frogs.js) round the lab by night, each in its own place, silent while something that hunts is so near it and for so long after (seconds), or you are. n: how many; far: metres from the lab; every: seconds between two croaks; k: how loud, at
+  // the least and the most; dark: so much of the night's air has to be there. A quiet side is a side where something stands
+  frogs: { n: 13, far: [24, 50], every: [2.6, 8], k: [0.3, 0.55], hunter: 17, you: 6, after: [9, 20], dark: 0.55, rounds: [3, 7], rest: [5, 16] },
   step: { far: 70, shake: 0.03 },          // (how far its steps are felt, and how much the picture shivers, metres, right beside it)
   // hunting: what a small one gives, by its weight: one meat for so many kg, no more than `most`
   meat: { kg: 12, most: 4, big: 60 },

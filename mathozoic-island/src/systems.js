@@ -27,7 +27,7 @@ export const LIST = [
   ['weather', () => import('./weather.js?v=5')],          // (rain, thunderstorms, and what of them is heard)
   ['stations', () => import('./stations.js?v=26')],
   ['saw', () => import('./saw.js?v=2')],          // (the lab's circular saw: found on a table there, its battery, its charger)
-  ['orders', () => import('./orders.js?v=26')],          // (your partner, asked for help)
+  ['orders', () => import('./orders.js?v=27')],          // (your partner, asked for help)
   ['ore', () => import('./ore.js?v=4')],
   ['mend', () => import('./mend.js?v=8')],          // (a piece of the wall that was clawed at, mended)
   ['rack', () => import('./rack.js?v=7')],          // (the drying rack: meat and fish hung up to dry, and what smells it)
@@ -38,7 +38,8 @@ export const LIST = [
   ['home', () => import('./home.js?v=24')],                 // the radio desk, the message home, the way there and back
   ['eggs', () => import('./eggs.js?v=26')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
   ['ropes', () => import('./ropes.js?v=12')],          // (a lead rope for one of yours, and tying it up; the rope bridge)
-  ['danger', () => import('./danger.js?v=23')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
+  ['danger', () => import('./danger.js?v=24')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
+  ['frogs', () => import('./frogs.js?v=1')],          // (frogs round the lab by night, which go quiet where something stands)
   ['weapons', () => import('./weapons.js?v=25')],          // spear, bow, rifle and gauss gun in the hand, aiming, hunting, the ballista
   ['clear', () => import('./clear.js?v=1')],          // (stumps dug out, and the machete's work: after the weapons, which swing it)
   ['fish', () => import('./fish.js?v=17')],          // (fish by the bank of any water, and a spear for them)

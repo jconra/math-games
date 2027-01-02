@@ -1,8 +1,8 @@
 // A THROWING NET OVER AN ANIMAL (tame.js): what it holds and what it does not; it lies there for its time and is then away; it eats out of a hand that is near enough, the time standing still
 // for that, till it trusts you; a hunter in it hunts nobody; bitten, it is free; and nobody's health is touched by a net.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
-import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=56'; import { SPECIES } from '../species.js?v=39'; import { TPD, TICK, secs } from '../world.js?v=38'; import { REST, FLEE } from '../animals.js?v=41';
-import { tellFolk, folkNow, keepFolk, whyNot, holdsNet, mouthOf, TAME } from '../tame.js?v=11'; import { tellMind } from '../people.js?v=15'; import { LANDING } from '../../dino/clearing.js?v=2';
+import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=57'; import { SPECIES } from '../species.js?v=39'; import { TPD, TICK, secs } from '../world.js?v=38'; import { REST, FLEE } from '../animals.js?v=41';
+import { tellFolk, folkNow, keepFolk, whyNot, holdsNet, mouthOf, TAME } from '../tame.js?v=11'; import { tellMind } from '../people.js?v=16'; import { LANDING } from '../../dino/clearing.js?v=2';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../lands', import.meta.url))), C = LANDING[0], clearing = { x: C.x, z: C.z, r: 12.5 };
 const begin = (seed = 1) => { const s = makeSim({ seed, world: { clearing } }, { land: L }); s.runTo(s.tick + Math.round(TPD / 12)); return s; }, K = (id) => SPECIES.findIndex((s) => s.id === id);
 const one = (sim, kind, ok = () => true) => sim.animals.filter((a) => a.k === K(kind) && a.grow >= 1 && ok(a)).sort((p, q) => p.id - q.id)[0], said = (sim, a, what) => sim.folk.log.filter((e) => e.id === a.id && e.what === what), run = (sim, s) => sim.runTo(sim.tick + Math.round(s / TICK));

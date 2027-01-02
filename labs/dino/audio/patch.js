@@ -1,4 +1,4 @@
-// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs dino, from the Sound Lab at commit fc14cb5. Change the engine (engine.js) or a sound (sounds/dino.js) there and sync again.
+// MADE BY THE SOUND LAB, do not edit it here: tools/sync.mjs dino, from the Sound Lab at commit c9adcea. Change the engine (engine.js) or a sound (sounds/dino.js) there and sync again.
 // engine.js — the Sound Lab's modular patch engine, and only the engine: no sounds are written here. The sounds
 // are plain data in sounds/, one file per project; patch.js puts the two together for the lab's pages, and
 // tools/sync.mjs makes each game's copy from them (README: "Using the engine in a game").
@@ -5866,6 +5866,92 @@ export const PATCH_PRESETS = {
     { from: 'tone', to: 't>call' }, { from: 't>call', to: 'call', port: 'speed' }, { from: 'tone', to: 't>br-f' }, { from: 't>br-f', to: 'br-f', port: 'freq' },
     { from: 'd1', to: 'd1>call' }, { from: 'd1>call', to: 'call', port: 'speed' },
     { from: 'sum', to: 'top' }, { from: 'top', to: 'air' }, { from: 'top', to: 'out' },
+  ] },
+  'DINO — FENCE PUSHED': { group: 'NIGHTS', project: 'dino', name: 'Something leans on the fence: a soft knock, and the logs creak', kind: 'perc', dur: 1, nodes: [
+    { id: 'n', type: 'noise', name: 'noise', freq: 600, steps: 256, loopLen: 1, rate: 1, level: 1 },
+    { id: 'j', type: 'noise', name: 'wood sticks and slips', freq: 47, steps: 1, loopLen: 1.3, rate: 1, level: 1 },
+    { id: 'k-f', type: 'filter', name: 'a soft knock', ftype: 'bandpass', freq: 190, Q: 0.9 }, { id: 'k-g', type: 'gain', name: 'a soft knock', gain: 0 }, { id: 'k-e', type: 'env', name: 'a soft knock', peak: 2.4, attack: 0.006, decay: 0.09, sustain: 0 },
+    { id: 'c-f', type: 'filter', name: 'the logs creak', ftype: 'bandpass', freq: 640, Q: 3.2, freqEnd: 470, glide: 0.6 }, { id: 'c-a', type: 'gain', name: 'sticks and slips', gain: 0.35 }, { id: 'c-g', type: 'gain', name: 'the logs creak', gain: 0 }, { id: 'c-e', type: 'env', name: 'the logs creak', peak: 3.4, attack: 0.16, decay: 0.42, sustain: 0, attackCurve: 'lin', delay: 0.07 },
+    { id: 'tone', type: 'value', name: 'tone', value: 0 }, { id: 't>c', type: 'math', name: 'tone moves it', mul: 110 },
+    { id: 'air', type: 'send', name: 'air', gain: 0.07 }, { id: 'sum', type: 'gain', name: 'all of it', gain: 1 }, { id: 'out', type: 'out', name: 'output', gain: 0.7 },
+  ], cables: [
+    { from: 'n', to: 'k-f' }, { from: 'k-f', to: 'k-g' }, { from: 'k-e', to: 'k-g', port: 'gain' }, { from: 'k-g', to: 'sum' }, { from: 'n', to: 'c-f' }, { from: 'tone', to: 't>c' }, { from: 't>c', to: 'c-f', port: 'freq' }, { from: 'c-f', to: 'c-a' }, { from: 'j', to: 'c-a', port: 'gain' }, { from: 'c-a', to: 'c-g' }, { from: 'c-e', to: 'c-g', port: 'gain' }, { from: 'c-g', to: 'sum' }, { from: 'sum', to: 'air' }, { from: 'sum', to: 'out' },
+  ] },
+  'DINO — RAPTOR FOUND IT': { group: 'CALLS', project: 'dino', name: 'Raptor: come, here is the way in (two quick barks, always the same)', kind: 'perc', dur: 2, nodes: [
+    { id: 'one', type: 'clip', name: 'a bark', file: 'dino/raptor_call.mp3', speed: 1.12, level: 1, start: 0, delay: 0 }, { id: 'two', type: 'clip', name: 'and another, higher', file: 'dino/raptor_call.mp3', speed: 1.26, level: 1, start: 0, delay: 0.46 },
+    { id: 'air', type: 'send', name: 'air', gain: 0.1 }, { id: 'out', type: 'out', name: 'output', gain: 0.9 },
+  ], cables: [{ from: 'one', to: 'out' }, { from: 'two', to: 'out' }, { from: 'one', to: 'air' }, { from: 'two', to: 'air' }] },
+  // ════════════════════════════════════════════════════════════════════════════════
+  //  DINO — FROGS (2027-01-02): at night round the lab, each in its place, and silent where something stands near it. Breath through a throat, pulsing: no note is held.
+  // ════════════════════════════════════════════════════════════════════════════════
+  'DINO — FROG LOW': { group: 'ISLAND AIR', project: 'dino', name: 'A big frog croaks, once', kind: 'perc', dur: 0.6, nodes: [
+    { id: 'n', type: 'noise', name: 'breath', freq: 600, steps: 256, loopLen: 1, rate: 1, level: 1 },
+    { id: 'b1', type: 'filter', name: 'its throat 1', ftype: 'bandpass', freq: 430, Q: 5 },
+    { id: 'l1', type: 'gain', name: 'how much', gain: 1 },
+    { id: 'b2', type: 'filter', name: 'its throat 2', ftype: 'bandpass', freq: 960, Q: 6 },
+    { id: 'l2', type: 'gain', name: 'how much', gain: 0.55 },
+    { id: 'pu', type: 'gain', name: 'pulsing', gain: 0.5 },
+    { id: 'p', type: 'osc', name: 'its pulse', wave: 'sawtooth', freq: 41, level: 0.5 },
+    { id: 'g', type: 'gain', name: 'its croaks', gain: 0 },
+    { id: 'e1', type: 'env', name: 'croak 1', peak: 5, attack: 0.05, decay: 0.16, sustain: 0, attackCurve: 'lin', delay: 0 },
+    { id: 'e2', type: 'env', name: 'croak 2', peak: 6, attack: 0.06, decay: 0.2, sustain: 0, attackCurve: 'lin', delay: 0.13 },
+    { id: 'tone', type: 'value', name: 'tone', value: 0 },
+    { id: 'd1', type: 'noise', name: 'thrown once a play', freq: 1, steps: 1, loopLen: 0.9, rate: 1, level: 1 },
+    { id: 't>b1', type: 'math', name: 'tone moves it', mul: 69 },
+    { id: 'd>b1', type: 'math', name: 'the throw moves it', mul: 13 },
+    { id: 't>b2', type: 'math', name: 'tone moves it', mul: 154 },
+    { id: 'd>b2', type: 'math', name: 'the throw moves it', mul: 29 },
+    { id: 'top', type: 'filter', name: 'top end off', ftype: 'lowpass', freq: 3200, Q: 0.3 },
+    { id: 'air', type: 'send', name: 'air', gain: 0.08 },
+    { id: 'out', type: 'out', name: 'output', gain: 0.8 },
+  ], cables: [
+    { from: 'n', to: 'b1' }, { from: 'b1', to: 'l1' }, { from: 'l1', to: 'pu' }, { from: 'n', to: 'b2' }, { from: 'b2', to: 'l2' }, { from: 'l2', to: 'pu' }, { from: 'p', to: 'pu', port: 'gain' }, { from: 'pu', to: 'g' }, { from: 'e1', to: 'g', port: 'gain' }, { from: 'e2', to: 'g', port: 'gain' }, { from: 'tone', to: 't>b1' }, { from: 't>b1', to: 'b1', port: 'freq' }, { from: 'd1', to: 'd>b1' }, { from: 'd>b1', to: 'b1', port: 'freq' }, { from: 'tone', to: 't>b2' }, { from: 't>b2', to: 'b2', port: 'freq' }, { from: 'd1', to: 'd>b2' }, { from: 'd>b2', to: 'b2', port: 'freq' }, { from: 'g', to: 'top' }, { from: 'top', to: 'air' }, { from: 'top', to: 'out' },
+  ] },
+  'DINO — FROG HIGH': { group: 'ISLAND AIR', project: 'dino', name: 'A little frog, two quick chirps', kind: 'perc', dur: 0.5, nodes: [
+    { id: 'n', type: 'noise', name: 'breath', freq: 600, steps: 256, loopLen: 1, rate: 1, level: 1 },
+    { id: 'b1', type: 'filter', name: 'its throat 1', ftype: 'bandpass', freq: 2150, Q: 13 },
+    { id: 'l1', type: 'gain', name: 'how much', gain: 1 },
+    { id: 'b2', type: 'filter', name: 'its throat 2', ftype: 'bandpass', freq: 3300, Q: 12 },
+    { id: 'l2', type: 'gain', name: 'how much', gain: 0.55 },
+    { id: 'pu', type: 'gain', name: 'pulsing', gain: 0.5 },
+    { id: 'p', type: 'osc', name: 'its pulse', wave: 'sawtooth', freq: 74, level: 0.5 },
+    { id: 'g', type: 'gain', name: 'its croaks', gain: 0 },
+    { id: 'e1', type: 'env', name: 'croak 1', peak: 7, attack: 0.015, decay: 0.05, sustain: 0, attackCurve: 'lin', delay: 0 },
+    { id: 'e2', type: 'env', name: 'croak 2', peak: 9, attack: 0.03, decay: 0.1, sustain: 0, attackCurve: 'lin', delay: 0.12 },
+    { id: 'tone', type: 'value', name: 'tone', value: 0 },
+    { id: 'd1', type: 'noise', name: 'thrown once a play', freq: 1, steps: 1, loopLen: 0.9, rate: 1, level: 1 },
+    { id: 't>b1', type: 'math', name: 'tone moves it', mul: 344 },
+    { id: 'd>b1', type: 'math', name: 'the throw moves it', mul: 64 },
+    { id: 't>b2', type: 'math', name: 'tone moves it', mul: 528 },
+    { id: 'd>b2', type: 'math', name: 'the throw moves it', mul: 99 },
+    { id: 'top', type: 'filter', name: 'top end off', ftype: 'lowpass', freq: 6500, Q: 0.3 },
+    { id: 'air', type: 'send', name: 'air', gain: 0.08 },
+    { id: 'out', type: 'out', name: 'output', gain: 0.55 },
+  ], cables: [
+    { from: 'n', to: 'b1' }, { from: 'b1', to: 'l1' }, { from: 'l1', to: 'pu' }, { from: 'n', to: 'b2' }, { from: 'b2', to: 'l2' }, { from: 'l2', to: 'pu' }, { from: 'p', to: 'pu', port: 'gain' }, { from: 'pu', to: 'g' }, { from: 'e1', to: 'g', port: 'gain' }, { from: 'e2', to: 'g', port: 'gain' }, { from: 'tone', to: 't>b1' }, { from: 't>b1', to: 'b1', port: 'freq' }, { from: 'd1', to: 'd>b1' }, { from: 'd>b1', to: 'b1', port: 'freq' }, { from: 'tone', to: 't>b2' }, { from: 't>b2', to: 'b2', port: 'freq' }, { from: 'd1', to: 'd>b2' }, { from: 'd>b2', to: 'b2', port: 'freq' }, { from: 'g', to: 'top' }, { from: 'top', to: 'air' }, { from: 'top', to: 'out' },
+  ] },
+  'DINO — FROG RATTLE': { group: 'ISLAND AIR', project: 'dino', name: 'A frog rattles, slowing', kind: 'perc', dur: 0.9, nodes: [
+    { id: 'n', type: 'noise', name: 'breath', freq: 600, steps: 256, loopLen: 1, rate: 1, level: 1 },
+    { id: 'b1', type: 'filter', name: 'its throat 1', ftype: 'bandpass', freq: 1150, Q: 8 },
+    { id: 'l1', type: 'gain', name: 'how much', gain: 1 },
+    { id: 'b2', type: 'filter', name: 'its throat 2', ftype: 'bandpass', freq: 1850, Q: 9 },
+    { id: 'l2', type: 'gain', name: 'how much', gain: 0.55 },
+    { id: 'pu', type: 'gain', name: 'pulsing', gain: 0.5 },
+    { id: 'p', type: 'osc', name: 'its pulse', wave: 'sawtooth', freq: 27, level: 0.5 },
+    { id: 'g', type: 'gain', name: 'its croaks', gain: 0 },
+    { id: 'e1', type: 'env', name: 'croak 1', peak: 5, attack: 0.12, decay: 0.3, sustain: 0, attackCurve: 'lin', delay: 0 },
+    { id: 'e2', type: 'env', name: 'croak 2', peak: 4, attack: 0.05, decay: 0.28, sustain: 0, attackCurve: 'lin', delay: 0.3 },
+    { id: 'tone', type: 'value', name: 'tone', value: 0 },
+    { id: 'd1', type: 'noise', name: 'thrown once a play', freq: 1, steps: 1, loopLen: 0.9, rate: 1, level: 1 },
+    { id: 't>b1', type: 'math', name: 'tone moves it', mul: 184 },
+    { id: 'd>b1', type: 'math', name: 'the throw moves it', mul: 34 },
+    { id: 't>b2', type: 'math', name: 'tone moves it', mul: 296 },
+    { id: 'd>b2', type: 'math', name: 'the throw moves it', mul: 56 },
+    { id: 'top', type: 'filter', name: 'top end off', ftype: 'lowpass', freq: 4500, Q: 0.3 },
+    { id: 'air', type: 'send', name: 'air', gain: 0.08 },
+    { id: 'out', type: 'out', name: 'output', gain: 0.7 },
+  ], cables: [
+    { from: 'n', to: 'b1' }, { from: 'b1', to: 'l1' }, { from: 'l1', to: 'pu' }, { from: 'n', to: 'b2' }, { from: 'b2', to: 'l2' }, { from: 'l2', to: 'pu' }, { from: 'p', to: 'pu', port: 'gain' }, { from: 'pu', to: 'g' }, { from: 'e1', to: 'g', port: 'gain' }, { from: 'e2', to: 'g', port: 'gain' }, { from: 'tone', to: 't>b1' }, { from: 't>b1', to: 'b1', port: 'freq' }, { from: 'd1', to: 'd>b1' }, { from: 'd>b1', to: 'b1', port: 'freq' }, { from: 'tone', to: 't>b2' }, { from: 't>b2', to: 'b2', port: 'freq' }, { from: 'd1', to: 'd>b2' }, { from: 'd>b2', to: 'b2', port: 'freq' }, { from: 'g', to: 'top' }, { from: 'top', to: 'air' }, { from: 'top', to: 'out' },
   ] },
   // ════════════════════════════════════════════════════════════════════════════════
   //  DINO — THE RADIO AND THE MAP (2026-12-27): RADIO STATIC goes on while you listen: hiss as a small speaker plays it, swelling and fading, crackling, never quite a voice.

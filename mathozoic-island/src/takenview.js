@@ -17,7 +17,7 @@ import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { addMoves } from '../../pi-nebula/src/moves.js';
 import { recipeOf } from './cast.js?v=8';
 import { makeShade } from './light.js?v=4';
-import { felt } from './bigone.js?v=11';
+import { felt } from './bigone.js?v=12';
 import { makeTread } from './tread.js?v=1';
 import { TAKEN, WAY, makeTaken, whereStands, wayOff, wayOn, along, makeSwing, limbs, hardAt, frightFrom, paceOf, makeGone, solidOf, closerBy } from './taken.js?v=2';
 
@@ -29,7 +29,7 @@ const ease = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 -
 export async function makeTakenView({ THREE, renderer, scene, isle, lib, sounds, camera, view, door, wait = 0, day = () => 1, say = () => null, dress = () => {}, drops = false }) {
   await isle.loaded; const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), L = isle.L, ground = (x, z) => isle.heightAt(x, z), planted = isle.plants.planted, group = new THREE.Group(); group.name = 'taken';
   const at = whereStands({ L, ground, planted, door }), way = wayOff({ L, ground, planted, door, from: at });
-  const other = drops ? await import('./takendrop.js?v=8') : null, lets = other && other.dropAt({ planted, way, along, nose: 5.9 }); let own = null;          // (the other way it could end, for looking at)
+  const other = drops ? await import('./takendrop.js?v=9') : null, lets = other && other.dropAt({ planted, way, along, nose: 5.9 }); let own = null;          // (the other way it could end, for looking at)
   // ── it ──
   const M = isle.models.get(TAKEN.model), walks = isle.clipsOf(TAKEN.model).Walk[1], runs = isle.clipsOf(TAKEN.model).Run[1], big = 12.3 / M.len, B = new Body(M, big), stance = makeStance({ L, ground, bed: ground }), mouth = makeMouth(stance), skull = B.o.getObjectByName('head'), tread = makeTread(); group.add(B.o); let bite = null;
   const high = Math.max(3, Math.min(TAKEN.high, door.y + TAKEN.under - ground(at.nose[0], at.nose[1])));

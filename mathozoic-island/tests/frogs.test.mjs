@@ -1,0 +1,11 @@
+// The frogs round the lab (frogs.js): evenly round it, each at its own pace, and always quiet where something stands.
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { frog, make, places } from '../src/frogs.js?v=1'; import { DANGER } from '../src/rules_danger.js?v=12';
+const F = DANGER.frogs, L = { x: 100, z: -40 };
+test('they sit all the way round, the same each time, outside the fence', () => { const P = places(L), a = P.map((p) => Math.atan2(p.z - L.z, p.x - L.x)).sort((x, y) => x - y); assert.equal(P.length, F.n); assert.deepEqual(P, places(L)); const gaps = a.map((v, i) => (i ? v - a[i - 1] : v + 2 * Math.PI - a[a.length - 1])); assert.ok(Math.max(...gaps) < 2.2 * 2 * Math.PI / F.n); for (const p of P) { const d = Math.hypot(p.x - L.x, p.z - L.z); assert.ok(d >= F.far[0] && d <= F.far[1]); } assert.ok(new Set(P.map((p) => p.kind)).size > 1); });
+test('a hunter by one: that one is silent at once and till a while after it has gone, the others go on; by day none is heard; where you walk it is quiet too', async () => {
+  const played = []; let hunters = [], night = 1, t = 0; const me = { pos: { x: 100, z: -40 } }, S = await make({ isle: { heightAt: () => 0, hunters: () => hunters }, sounds: { get nightAir() { return night; }, play: (name, o) => played.push({ name, x: o.at.x, z: o.at.z, t }) }, me, partner: { pos: { x: 100, z: -40 } }, lab: L });
+  const run = (s) => { for (let i = 0; i < s * 20; i++) { S.step(0.05); t += 0.05; } }, by = (f) => played.filter((p) => p.x === f.x && p.z === f.z); const P = S.list, one = P[3]; run(90); for (const f of P) assert.ok(by(f).length >= 3, 'each is heard'); const at = played.map((p) => p.t); assert.ok(new Set(at.map((v) => v.toFixed(1))).size > at.length * 0.6, 'never all at once');
+  hunters = [{ x: one.x + 5, z: one.z }]; run(1); played.length = 0; run(60); assert.equal(by(one).length, 0); assert.ok(played.length > 20); assert.ok(S.list[3].hushed); hunters = []; played.length = 0; run(F.after[0] - 1.5); assert.equal(by(one).length, 0, 'not at once again'); run(60); assert.ok(by(one).length > 2, 'and then it is');
+  me.pos = { x: one.x, z: one.z + 2 }; run(1); played.length = 0; run(40); assert.equal(by(one).length, 0); night = 0; played.length = 0; run(40); assert.equal(played.length, 0);
+});

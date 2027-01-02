@@ -5,7 +5,7 @@
 // clawed at for a long time gives way, and you mend it". Not on Friendly. Mending: mend.js.
 //   const W = makeClawed(G, { M, line, tell })      W.wears(id, what, e) -> what is left of it, 0 as it gives way, null: nothing was taken (what: a name in `wear`; whatever else is to strike a wall one day comes in here)
 //   W.on(e) -> true if that event of isle.minds was its      W.heard   where your partner looks just now, or null      W.step(dt)
-import { DANGER } from './rules_danger.js?v=11';
+import { DANGER } from './rules_danger.js?v=12';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // (what it is made of, as far as claws and weight go: the gate of a stone wall is of logs)
@@ -38,6 +38,10 @@ export function makeClawed(G, { M, line, tell = () => {} }) {
     get heard() { return t < until ? spot : null; },
     on(e) {
       if (AWAY.has(e.what)) owed.delete(e.id);          // (driven off in the middle of it)
+      // (one feels its way along it: a push, and the logs creak. And one has found a way in: where, in words as well)
+      if (e.what === 'press') { const S = DANGER.scout, w = isle.fence.struck(e.piece, { from: from(e), k: S.push, hold: 0 }); if (w) sounds.play('fence pushed', { at: { x: w.at[0], y: w.at[1] + 1.1, z: w.at[2] }, k: S.k * (madeOf(w.look, w.gate) === 'wood' ? 1 : 0.5) }); return true; }
+      if (e.what === 'found') { const S = DANGER.scout.found, y = isle.heightAt(e.x, e.z) + 1, dx = e.x - me.pos.x, dz = e.z - me.pos.z; sounds.play('raptor found it', { at: M.mouth?.(e.id) || { x: e.x, y, z: e.z } }); if (Math.hypot(dx, dz) < S.far) { Object.assign(spot, { x: e.x, y: y + 0.6, z: e.z }); until = t + C.looks; const side = sideOf(dx, dz, view.yaw); carry.word('A raptor has found a way in' + (side ? ', ' + side : ''), S.word); line(side === 'behind you' ? 'behind you' : 'look out', 4); } return true; }
+      if (e.what === 'peeks') { if (Math.hypot(e.x - me.pos.x, e.z - me.pos.z) < DANGER.scout.peeks) { Object.assign(spot, { x: e.x, y: isle.heightAt(e.x, e.z) + 1.4, z: e.z }); until = t + C.looks; line('look out', 14); } return true; }
       if (e.what === 'leap') { owes(e, 'top'); return false; } if (!['claw', 'rake', 'top', 'lands', 'lean', 'leant'].includes(e.what)) return false; const F = isle.fence, f = from(e);
       if (e.what === 'claw') { owes(e, 'claw'); const w = F.wall(e.piece); if (w) tells({ ...w, at: [(w.a[0] + w.b[0]) / 2, w.a[1], (w.a[2] + w.b[2]) / 2] }); return true; }
       if (e.what === 'lands') { const y = isle.heightAt(e.x, e.z); bits()?.puff({ at: [e.x, y + 0.08, e.z], r: 0.45, n: 7, ground: y, push: 0.5 }); return true; }
