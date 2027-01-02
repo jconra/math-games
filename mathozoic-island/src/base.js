@@ -130,9 +130,9 @@ export async function makeBase(o) {
   // ── up and down ──
   let still = 0, readied = false, folding = 0;          // (folding: what you carry folds away as the eye rises, for its board hung in the air for as long as you planned)
   function firstFence() { readied = true; const [x, z] = [lab.x + lab.out[0] * 20, lab.z + lab.out[1] * 20], id = isle.fence.lay({ points: [[x, z], [x + 2, z]] }); if (id) isle.fence.forget(id); }
-  const buttons = (v) => { for (const id of ['eyes', 'bag']) { const b = document.getElementById(id); if (b) b.style.display = v ? '' : 'none'; } };
+  const buttons = (v) => { for (const id of ['eyes', 'bag', 'menu']) { const b = document.getElementById(id); if (b) b.style.display = v ? '' : 'none'; } };
   function begin() {
-    want = 0; on = true; touched = false; folding = 1.2; gather.letGo(); gather.sign = null; carry.show(false); carry.map?.show(false); buttons(false); carry.corner?.hide(); input.enabled = false; isle.pause(true); plans.look(); blocked = '-'; tool = hot = null; extra = false; buttons(false); document.getElementById('help')?.classList.remove('on');
+    want = 0; on = true; touched = false; folding = 1.2; gather.letGo(); gather.sign = null; carry.show(false); carry.map?.show(false); buttons(false); carry.corner?.hide(); carry.cog?.hide(); input.enabled = false; isle.pause(true); plans.look(); blocked = '-'; tool = hot = null; extra = false; buttons(false); document.getElementById('help')?.classList.remove('on');
     const inside = indoors(camera.position) || indoors(me.pos), d = lab.out, out = inside ? [lab.x + d[0] * 15.5, lab.y + 2.6, lab.z + d[1] * 15.5] : null; fit(true); above.go(true, { yaw: view.yaw, out }); plan.show(true); heard('plan opens');
   }
   function shut() { if (!on) return; on = false; shutMenu(); keys.clear(); tool = hot = null; extra = false; second?.leave(); second = null; plans.leave(); plan.show(false); above.bar([]); for (const T of tags) if (T.text !== 'Door') T.at = null; above.go(false); ptr.clear(); canvas.style.cursor = ''; heard('plan shuts'); saved(); }

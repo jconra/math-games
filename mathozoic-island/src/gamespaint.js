@@ -5,7 +5,7 @@
 //   placesFor(n, up)   -> where the cards lie on the sheet, n games and then the new one: [{ x, y, w, h }]; .cols how many stand in a row; up: held upright (tests/players.test.mjs)
 //   paintGames(tools, slide, state)     state.games: { sure: { id, lit: 'give' | 'keep' } or null (the question about that one is up), says: true (told that there is no more room), up,
 //                                       picture(id, look) }. What can be pressed: a card's number, { x: id }; while the question is up { give: id }, { keep: id } and nothing else
-import { SEVERAL } from './slides.js?v=5';
+import { SEVERAL } from './slides.js?v=6';
 import { drawSign } from './risksigns.js?v=1';
 const W = 1600, SIDE = 56, GAP = 26, RED = '#ff9a8a'; export const MOST = 7;          // (more than that can only have been made by an address: the ones played last are shown)
 export const MIDDLE = [396, 1204];

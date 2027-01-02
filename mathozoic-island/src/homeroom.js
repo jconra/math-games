@@ -14,7 +14,7 @@ import { setHold } from '../../pi-nebula/src/moves.js';
 import { settle } from './people.js?v=18';
 import { EVERYONE, CAST, recipeOf } from './cast.js?v=8';
 import { ghost, makeShade, partOf } from './light.js?v=4';
-import { LOOKS, SHEET } from './slidepaint.js?v=9';
+import { LOOKS, SHEET } from './slidepaint.js?v=10';
 import { HOME } from './rules_home.js?v=13';
 import { WAY } from './quality.js?v=20';
 import { welcome, sideOf, across as mayCross } from './homeplain.js?v=15';

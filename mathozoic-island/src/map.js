@@ -69,7 +69,7 @@ export function makeIslandMap({ carry, input, canvas, renderer, view, me, partne
     C.beside = side !== 'left' ? [0, 0] : W < 700 ? [0, foot + CORNER.up * 2 * k + 22] : [CORNER.w * 2 * k + 14, 0]; M.layout(W, H, [x, -H / 2 + CORNER.up * k + foot], { k, ...(low ? { size: [Math.min(1000, W - 56), H - 40], at: 0 } : null), across: (w, h) => Math.min(w * 0.94, h * 1.1) });
   }
   // (the page's round buttons are put by while the large one is up: they lie on it, and do nothing then)
-  const buttons = (on) => { for (const id of ['eyes', 'bag']) { const b = document.getElementById(id); if (b) b.style.display = on ? '' : 'none'; } };
+  const buttons = (on) => { for (const id of ['eyes', 'bag', 'menu']) { const b = document.getElementById(id); if (b) b.style.display = on ? '' : 'none'; } };
   function frame() {
     if (!whole || !been || !land) return; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, base = Infinity; const n = been.n, half = n * been.cell / 2, at = (x, z) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); };
     const every = (f) => { for (let k = 0; k < been.want.length; k++) if (been.want[k] > 60) f((k % n + 0.5) * been.cell - half, (Math.floor(k / n) + 0.5) * been.cell - half, k); for (const q of [place, me.pos, mate, ...own.values()]) f(q.x, q.z); };

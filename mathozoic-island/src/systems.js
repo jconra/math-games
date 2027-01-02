@@ -35,7 +35,7 @@ export const LIST = [
   ['power', () => import('./power.js?v=26')],
   ['farm', () => import('./farm.js?v=16')],          // berry bushes and fruit trees you plant, and the fruit picked
   ['miner', () => import('./miner.js?v=16')],          // the robot miner at a place where ore is dug
-  ['home', () => import('./home.js?v=23')],                 // the radio desk, the message home, the way there and back
+  ['home', () => import('./home.js?v=24')],                 // the radio desk, the message home, the way there and back
   ['eggs', () => import('./eggs.js?v=26')],                 // nests, an egg carried home, the incubator, the hatching, a baby at your heels, the hatchery log
   ['ropes', () => import('./ropes.js?v=12')],          // (a lead rope for one of yours, and tying it up; the rope bridge)
   ['danger', () => import('./danger.js?v=21')],          // the nights: raptors at the fence, the T. rex in the storm, a blow, and waking up safe
@@ -47,7 +47,7 @@ export const LIST = [
   ['sit', () => import('./sit.js?v=1')],          // (X: you sit down where you stand)
   ['armour', () => import('./armour.js?v=12')],          // the old skeletons, and the dinosaur armour made of their bones: worn
   ['tunes', () => import('./tunes.js?v=2')],          // the music: a song now and then, and the hunters' own
-  ['settings', () => import('./setpage.js?v=14')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
+  ['settings', () => import('./setpage.js?v=15')],          // (the page of settings, and the tools that can stay on the screen: last, so that Escape is everybody else's first)
 ];
 
 export const BAD = { most: 3, secs: 5 };

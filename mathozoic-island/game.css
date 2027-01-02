@@ -20,11 +20,13 @@ html, body { margin: 0; height: 100%; background: #05080a; overflow: hidden; ove
 .mi-help { position: fixed; z-index: 2; left: 50%; bottom: calc(18px * var(--point, 1) + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: min(640px * var(--point, 1), calc(100vw - 32px)); box-sizing: border-box; padding: .5em 1em; border-radius: 6px; background: rgba(6, 22, 40, .62); color: #d9f1ff; font: 14px/1.45 system-ui, sans-serif; font-size: calc(14px * var(--point, 1)); text-align: center; opacity: 0; transition: opacity .6s; pointer-events: none; }
 .mi-help.on { opacity: 1; }
 .mi-help b { font-weight: 600; color: #fff; }
-@media (max-width: 600px) { .mi-help { bottom: auto; top: calc(14px + env(safe-area-inset-top)); } }   /* (clear of the thumbs and the button) */
+@media (max-width: 600px) { .mi-help { bottom: auto; top: calc(14px + env(safe-area-inset-top)); max-width: calc(100vw - 136px); } }   /* (clear of the thumbs and the button) */
 .mi-eyes { position: fixed; z-index: 2; right: calc(14px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); width: 54px; height: 54px; border-radius: 50%; border: 1px solid rgba(150, 220, 255, .55); background: rgba(8, 34, 62, .5); color: #d9f1ff; display: grid; place-items: center; padding: 0; cursor: pointer; }
 /* (the backpack: this is only the place that is pressed, the picture is packbutton.js's; over the eyes' button where there is one) */
 .mi-bag { width: calc(76px * var(--point, 1)); height: calc(76px * var(--point, 1)); border: 0; border-radius: 10px; background: none; }
 .mi-eyes:not([hidden]) ~ .mi-bag { width: 64px; height: 64px; right: calc(10px + env(safe-area-inset-right)); bottom: calc(84px + env(safe-area-inset-bottom)); }
+/* (the menu's cog, in the upper right: menubutton.js) */
+.mi-eyes.mi-menu, .mi-eyes:not([hidden]) ~ .mi-menu { width: calc(46px * var(--point, 1)); height: calc(46px * var(--point, 1)); right: calc(14px + env(safe-area-inset-right)); top: calc(14px + env(safe-area-inset-top)); bottom: auto; }
 .mi-eyes[hidden] { display: none; }
 /* (while the slides are up the game is already made behind them: its own buttons and help wait till they are left) */
 .slides .mi-eyes, .slides .mi-help { display: none; }

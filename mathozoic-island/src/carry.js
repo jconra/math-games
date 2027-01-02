@@ -19,7 +19,7 @@
 //   carry.full()                    nothing more of it fits: "Full" at the end of the bar, and which key opens what you carry
 //   carry.room()                    what you carry opened with the heaviest thing in it chosen, so that Drop is there to press
 //   carry.map                       the map (map.js), which stands on this screen of light too: told of each step here, and folded away as the inventory opens
-import { makePackButton } from './packbutton.js?v=1';
+import { makePackButton } from './packbutton.js?v=1'; import { makeMenuButton } from './menubutton.js?v=1';
 import * as THREE from 'three';
 import { makeCrew } from '../../pi-nebula/kit/crew.js';
 import { STAND } from '../../pi-nebula/src/player.js';
@@ -92,6 +92,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
   // and a line of it under the bar, in the middle, larger: which key opens what you carry
   let key = '', keyFor = 0, keyW = 300, during = null; const tell = new Panel({ s: 1, w: 300, h: 34, depth: false, order: 73, draw: (g) => { film(g, keyW / 2, 17, keyW - 60, 30, A.film + 0.12); write(g, key, keyW / 2, 23, 17, { align: 'center', colour: '#ffffff', weight: 1.05 }); } }); tell.speed = 6; hud.add(tell.group);
   const corner = makePackButton({ hud, el: typeof document === 'undefined' ? null : document.getElementById('bag') });          // (the backpack in the corner)
+  const cog = makeMenuButton({ hud, el: typeof document === 'undefined' ? null : document.getElementById('menu') });              // (the menu's, above)
 
   function take(id, n, from, more = {}) {
     const g = GOES[id] || GOES.other, k = fits(inv, id, n, beam.onWay); if (k > 0) beam.send({ id, n: k, from: placesOf(from), spread: more.spread || g.spread, secs: more.secs ?? Math.min(MOST, g.secs(k)), size: g.size, onRun: more.onRun, done: more.done, onLift: (i, of) => { if (A.t - lifted >= 0.12) { lifted = A.t; play('lifts'); } more.onLift?.(i, of); } });
@@ -115,7 +116,7 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
   // (its left end is always at the same place: clear of the small round map, if that has this corner: map.js `beside`, how far in it starts and how high at the least)
   const stand = () => { const [x, y] = C.map?.beside || [0, 0]; const k = Math.min(1, (A.W - 20 - x - (A.touch ? 78 : 12)) / wordW); word.group.scale.setScalar(k); word.group.position.set(-A.W / 2 + 20 + x + wordW * k / 2, -A.H / 2 + Math.max(WORD_UP, y), 0); tell.group.position.set(0, beam.bar.group.position.y - 98, 0); tell.group.scale.setScalar(Math.min(1, (A.W - 12) / keyW)); };          // (on a phone held upright both are written a little smaller, so that all of each is in the picture, and the word clear of the thumb's round buttons)
   const C = {
-    inv, vital, needs, own, beam, corner, get grip() { return grip; }, async recast(as) { await measured(as); }, tools, ground, hungry, over, A, front, hud, hudCam, S, take, hold, full, room() { if (S.on && !own.open) { heavy = true; own.show(true); } }, waterAt: null, map: null, numbers: true, hush: false, hits: 0, seen: false, hung: [], named: null,
+    inv, vital, needs, own, beam, corner, cog, get grip() { return grip; }, async recast(as) { await measured(as); }, tools, ground, hungry, over, A, front, hud, hudCam, S, take, hold, full, room() { if (S.on && !own.open) { heavy = true; own.show(true); } }, waterAt: null, map: null, numbers: true, hush: false, hits: 0, seen: false, hung: [], named: null,
     fits: (id, n) => fits(inv, id, n, beam.onWay), get hand() { return S.hand; }, get left() { return S.left; }, get open() { return own.open || !!C.map?.open; }, get slow() { return paceOf(vital); },
     fresh(reach = 1.6) { const w = C.waterAt?.(me.pos.x, me.pos.z, reach); return w && w.fresh ? w : null; },
     drink(clean = false) { if (!clean && !C.fresh()) return 0; const got = needs.drink(rules.fresh); if (got > 0) { C.word('Drink ' + Math.round(vital.drink)); changed(); } return got; },
@@ -146,13 +147,13 @@ export async function makeCarry({ scene, camera, lib, recipe, me, view, input, c
       if (rules.hungry.over === 'partner' && mate) { over.set(mate.x, mate.y + 1.95, mate.z); lintel.set(mate.x, mate.y + 1.8, mate.z); }
       const far = Math.hypot(over.x - me.pos.x, over.z - me.pos.z); hungry.place(camera, A.H, { at: over, lift: 0.12, bob: 0.012 * Math.sin(A.t * 0.9) }); hungry.update(dt, { food: vital.food, on: sign && rules.hungry.over !== 'none' && far < rules.hungry.from && !own.open, at: lintel });
       if (own.open !== wasOpen) { wasOpen = own.open; if (wasOpen) { shownKey = true; keyFor = 0; tell.show(false); if (heavy) own.choose(heaviest()); heavy = false; } play(wasOpen ? 'inventory opens' : 'inventory shuts'); } own.update(dt, camera); veil += ((own.open ? 0 : 1) - veil) * (1 - Math.exp(-dt * 11)); beam.bar.alpha = veil; beam.update(dt, camera); EDGE.top = beam.bar.open > 0.01 ? [beam.bar.w / 2, 70 * beam.bar.open] : null; /* (whoever's name would lie under the bar hangs below it: holo.js keepIn) */ beam.say.u.uAlpha.value *= veil; if (A.touch !== !!input.touch) { A.touch = !!input.touch; own.dirty(); } const j = beam.job; if (j && j.said && j !== said) { said = j; play('beam lands'); if (j.then) fullIn = 1.45; else if (!shownKey) hint(); } if (fullIn > 0 && (fullIn -= dt) <= 0) { play('full'); hint(true); } ground.update(me, beam.busy); if (sayFor > 0 && (sayFor -= dt) <= 0) word.show(false); word.update(dt); { const s = tell.group.scale.x, y = beam.bar.group.position.y - 98, foot = -A.H / 2 + LOW, over = (list, h) => keyFor > 0 && laid(list, [0, h, keyW / 2 * s, 17 * s]), met = over(C.hung, y); if (!tell.open) low = (met || !!during || !!C.named && over([C.named], y)) && A.W >= 700; met1 = low ? !during && over(C.hung, foot) : met; tell.group.position.y = low ? foot : y; }
-      if (keyFor > 0) { const on = during ? during() : C.numbers && !C.hush && !C.page; /* (not over a page, a question or the count of blows: it waits till they have gone) */ if (during && !on) keyFor = 0; const shows = on && !met1; if (shows) keyFor -= dt; if (keyFor <= 0) tell.show(false); else if (shows !== tell.want > 0) tell.show(shows); } tell.update(dt); if (calling > 0) calling = own.open ? 0 : calling - dt; corner.update(dt, { on: S.on && !own.open && !C.map?.open, touch: A.touch, call: calling > 0, W: A.W, H: A.H }); mouse(); C.map?.update(dt);
+      if (keyFor > 0) { const on = during ? during() : C.numbers && !C.hush && !C.page; /* (not over a page, a question or the count of blows: it waits till they have gone) */ if (during && !on) keyFor = 0; const shows = on && !met1; if (shows) keyFor -= dt; if (keyFor <= 0) tell.show(false); else if (shows !== tell.want > 0) tell.show(shows); } tell.update(dt); if (calling > 0) calling = own.open ? 0 : calling - dt; corner.update(dt, { on: S.on && !own.open && !C.map?.open, touch: A.touch, call: calling > 0, W: A.W, H: A.H }); cog.update(dt, { on: S.on && !C.open && !C.map?.open, touch: A.touch, W: A.W, H: A.H }); mouse(); C.map?.update(dt);
     },
     // the light on what you hold and on what lies about: part, env as light.js partOf gives them for you
     light(part, o) { shade.set(part, o); const off = !view.bodyShown && !C.seen; if (metal.colorWrite === off) { metal.colorWrite = !off; metal.depthWrite = !off; } },
     // over the world, after it is drawn, and only when there is something of it to see
     draw(renderer) {
-      const a = own.root.visible, b = beam.bar.group.visible || beam.say.group.visible || word.group.visible || tell.group.visible || corner.shown || !!C.map?.shown; if (!a && !b) return; const auto = renderer.autoClear; renderer.autoClear = false;
+      const a = own.root.visible, b = beam.bar.group.visible || beam.say.group.visible || word.group.visible || tell.group.visible || corner.shown || cog.shown || !!C.map?.shown; if (!a && !b) return; const auto = renderer.autoClear; renderer.autoClear = false;
       if (a) { renderer.clearDepth(); renderer.render(front, camera); } if (b) { renderer.clearDepth(); renderer.render(hud, hudCam); } renderer.autoClear = auto;
     },
     // a press at a point of the canvas: true if it was the inventory's (or folded it away)

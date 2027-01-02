@@ -82,7 +82,7 @@ Measured on the desk this was written at (2026-12-25, middle of five starts): th
 stored, 3.0 s with a processor four times slower on a phone's line; everything made at 20, 21 and 108 s. Behind the slides three pieces of work hold the
 picture for more than a second: the flora library's bark (about 2.7 s in), the plants laid out while the first people are made (11.5 s) and the shadows' programs (19.8 s).
 
-- **The slides**, in this order (`slides.js`): Test 41, what today's test is, the safety briefing (how risky), who you are, who goes with you, everything is
+- **The slides**, in this order (`slides.js`): Test 41, what today's test is, who you are, who goes with you, everything is
   ready. The people take six seconds to come in, so what is read comes first. There is no slide about the math: `?math=0` says it
 - **Who you are, and who goes with you, is picked round the table** ("Who you are", below), and nothing waits for it: `main.js` asks `STAGE.chosen()` as soon as
   everyone sits there and is given the two who are offered then. On the last slide, if two others were picked or anybody was changed, `STAGE.recast(two)` puts them
@@ -90,7 +90,7 @@ picture for more than a second: the flora library's bark (about 2.7 s in), the p
 - **While somebody is gone up to or has just been changed the long work waits** (`start.js` `HOLD`, for `main.js`'s turns and, by `labs/dino/steps.js` `WAITS`, the
   island's): two and a half seconds on end at most
 - `?you=man|woman` (who is offered first: Sam or Mara), `?math=0` and `?scare=friendly|adventure|scary` are where the choices start from
-- **How scary it is** is asked once, on the safety briefing, and kept in the save (`scare`; `main.js` `scare()` and `__game.plain().scare` say it). Friendly: it is
+- **How scary it is** is not asked at the start: a new island begins with `RULES.scare` (Adventure), the menu changes it at any time, and it is kept in the save (`scare`; `main.js` `scare()` and `__game.plain().scare` say it). Friendly: it is
   always day (`scare.js` `shownHour`: the sun swings between eight and four, and the island's own clock runs on). The weather goes by it too ("The weather", below); nothing hunts you by it yet
 - **The number on the last slide** is a guess between two steps (`deck.js` `far`), at the pace this machine has shown so far; the steps' shares of the whole
   are `SHARE` there
@@ -423,7 +423,7 @@ The player's own fields: `levels`, `skill`, `start` are **the math's**, kept and
 
 ## The settings
 
-From the gear in the corner of what you carry, and by Escape when nothing else is open: `setpage.js`, one system (the last line in `systems.js`), a page of light like the pack's. Every line is one press and
+From the cog in the upper right of the screen (`menubutton.js`), the gear on what you carry, and by Escape when nothing else is open: `setpage.js`, one system (the last line in `systems.js`), a page of light like the pack's. Every line is one press and
 done at once. `settings.js` keeps what belongs to this browser, under `mathozoic.settings`: how loud (`G.own.loud`: `sounds.js` and the island's calls go by it), how quickly the view turns and whether
 up and down are turned over (`own.turned(look)`, `main.js`), whether the tools stay on the screen (`toolbar.js`: small at the lower edge, the numbers beside them, never where a sign hangs; off to begin with).
 **Picture** is the governor's (`G.governor.pin`). **How risky it is** belongs to the island: `G.risky('friendly')` changes it from that moment on, so **ask `G.scare()` each time and never keep it**: made Friendly

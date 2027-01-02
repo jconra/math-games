@@ -30,7 +30,7 @@ import { TRUNK_SHARE } from '../../labs/dino/jungle.js?v=11';
 import { deal, answer, fix } from '../../mathwood-valley/src/math/gathering.js?v=2';
 import { askBush } from './berrysum.js?v=11';
 import { RULES } from './rules.js?v=13';
-import { GOES } from './carry.js?v=29';
+import { GOES } from './carry.js?v=30';
 import { turnTo } from './people.js?v=18';
 import { heardTree, heardStone } from './sounds.js?v=20';
 import { toolFor, rocky, inFront, woodOf, rocksOf, stonesOf, berriesOf, swingsBy, swingsWith, tooThick, axeAt, restOf, fallWay, watchFrom, roundTo, offBoots, wrap } from './reach.js?v=22';
@@ -205,7 +205,7 @@ export function makeGather({ scene, camera, canvas, input, me, partner, view, wa
     return { ...out, move: NONE, run: false };
   }
   // (on a phone on its side the round buttons lie where the card's Help is: they are put by while it is up, or a thumb on Help would change the view)
-  let put = false; const aside = (on) => { if (on === put) return; put = on; for (const id of ['eyes', 'bag']) { const b = document.getElementById(id); if (b) b.style.visibility = on ? 'hidden' : ''; } };
+  let put = false; const aside = (on) => { if (on === put) return; put = on; for (const id of ['eyes', 'bag', 'menu']) { const b = document.getElementById(id); if (b) b.style.visibility = on ? 'hidden' : ''; } };
   // stood where you work: the axe up, or the hand down
   function start() {
     const t = J.t, go = J.auto || held; if (!go) { letGo(); return; } J.state = 'work'; if (t.kind === 'water') { bend.start('drink', { x: me.pos.x + Math.sin(J.to[2]) * 0.42, y: Math.max(t.level, floor(me.pos.x, me.pos.z) - 0.4), z: me.pos.z + Math.cos(J.to[2]) * 0.42 }, { times: 2 }); return; }

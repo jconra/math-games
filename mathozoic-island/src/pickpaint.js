@@ -6,7 +6,7 @@
 //   st.pick: { P (pick.js), picture(id, look) -> something drawImage takes, or null while it is fetched, beside: the person themselves is seen beside the sheet, there: they are at the table
 //   and can be taken, tall: the window is held upright, typing: what is in the box, or null, tab, keys: say which keys do what }
 import { toneOf, tintOf } from './cast.js?v=8';
-import { HINTS } from './slides.js?v=5';
+import { HINTS } from './slides.js?v=6';
 export function paintPick(kit, S, st) {
   const { g, L, text, area, W } = kit, { P, picture, beside, there = true, coming = false, tall = false, typing = null, tab = 'hair', keys = false } = st.pick, bright = L === kit.LOOKS.B;
   const me = P.look(), said = (s) => s.replace('{me}', P.look(P.who.me).name).replace('{name}', me.name), key = (s, x, y) => { if (keys) text(s, x, y, 34, { c: L.soft, bold: true, align: 'center' }); };

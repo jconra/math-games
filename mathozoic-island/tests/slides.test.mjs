@@ -8,18 +8,18 @@ import { STAGE } from '../src/stage.js';
 import { first, fresh } from '../tools/first.mjs';
 const had = { math: true, scare: 'adventure' }, deck = (o = {}) => makeDeck({ slides: SLIDES, had, ...o });
 
-test('few slides: what the test is, how risky, then who you are and who goes with you, so that the people are there by then; and the one that waits last. None about the math', () => {
-  assert.deepEqual(SLIDES.map((s) => s.id), ['title', 'plan', 'safety', 'you', 'partner', 'ready']); assert.equal(SLIDES[3].picks, 'me'); assert.equal(SLIDES[4].picks, 'partner'); assert.ok(SLIDES.at(-1).waits); assert.equal(SLIDES.filter((s) => s.waits).length, 1);
-  assert.deepEqual(SLIDES.filter((s) => s.sets).map((s) => s.sets), ['scare']); assert.ok(!/math/i.test(JSON.stringify(SLIDES)));
+test('few slides: what the test is, then who you are and who goes with you, so that the people are there by then; and the one that waits last. None about the math, or how risky it is', () => {
+  assert.deepEqual(SLIDES.map((s) => s.id), ['title', 'plan', 'you', 'partner', 'ready']); assert.equal(SLIDES[2].picks, 'me'); assert.equal(SLIDES[3].picks, 'partner'); assert.ok(SLIDES.at(-1).waits); assert.equal(SLIDES.filter((s) => s.waits).length, 1);
+  assert.deepEqual(SLIDES.filter((s) => s.sets), []); assert.ok(!/math/i.test(JSON.stringify(SLIDES)));
 });
 test('a saved game has one slide to choose on, Continue lit, and goes by itself from the next once it can', () => {
   assert.equal(BACK.length, 2); assert.equal(BACK[0].big, 'Welcome back'); assert.deepEqual(BACK[0].choices.map((c) => c.big), ['Continue', 'New game']); assert.ok(BACK[1].waits && BACK[1].goes); const D = makeDeck({ slides: BACK, had: { go: 'on' } }); assert.equal(D.lit, 0); assert.equal(D.canBack, false); D.next(); assert.ok(D.last); assert.equal(D.next(), false); D.done(); assert.equal(D.next(), 'left');
 });
 test('no slide has a single button to press, and none says what goes wrong', () => {
-  for (const s of SLIDES) if (s.choices) assert.ok(s.choices.length > 1, s.id); assert.ok(!/fail|jungle|island|dark|wrong/i.test(JSON.stringify(SLIDES))); assert.ok(!/dino|raptor|rex/i.test(JSON.stringify(SLIDES.filter((s) => s.id !== 'safety'))));
+  for (const s of SLIDES) if (s.choices) assert.ok(s.choices.length > 1, s.id); assert.ok(!/fail|jungle|island|dark|wrong/i.test(JSON.stringify(SLIDES))); assert.ok(!/dino|raptor|rex/i.test(JSON.stringify(SLIDES)));
 });
 test('every press does something: on, back, a choice taken goes on by itself', () => {
-  const D = deck(); assert.equal(D.back(), false); for (const id of ['plan', 'safety']) { assert.equal(D.next(), true); assert.equal(D.slide.id, id); }
+  const three = { id: 'three', sets: 'scare', choices: ['friendly', 'adventure', 'scary'].map((value) => ({ value })) }, D = deck({ slides: [...SLIDES.slice(0, 2), three, ...SLIDES.slice(2)] }); assert.equal(deck().chosen.scare, 'adventure'); assert.equal(D.back(), false); for (const id of ['plan', 'three']) { assert.equal(D.next(), true); assert.equal(D.slide.id, id); }
   assert.equal(D.lit, 1); assert.equal(D.pick(2), true); assert.equal(D.chosen.scare, 'scary'); assert.equal(D.slide.id, 'you'); D.back(); assert.equal(D.lit, 2); assert.ok(D.point(0)); assert.equal(D.point(0), false); D.fix('scare'); assert.equal(D.point(1), false); D.next(); assert.equal(D.slide.id, 'you'); D.next(); D.next(); assert.ok(D.last);
 });
 test('the last slide is not left before everything is made, and then on one press', () => {

@@ -11,11 +11,7 @@
 export const SLIDES = [
   { id: 'title', over: 'WORMHOLE LAB', big: 'Test 41', lines: ['Today we open a wormhole.'], machine: true },
   { id: 'plan', big: "Today's test", steps: ['Charge the capacitors', 'Cool the coils', 'Count down from three', 'Open the wormhole'], machine: true },
-  // HOW SCARY IT IS (a stand-in: the words; which is chosen to begin with is RULES.scare). What each of them does: main.js scare(), and whoever builds the nights
-  { id: 'safety', big: 'Safety briefing', aside: 'How risky is it today?', sets: 'scare', choices: [
-    { value: 'friendly', big: 'Friendly', small: ['Always day.', 'Every dinosaur', 'is friendly.'], sign: 'friendly', colour: '#8df0b0' },
-    { value: 'adventure', big: 'Adventure', small: ['Day and night.', 'Raptors test', 'your fence.'], sign: 'adventure', colour: '#ffd479' },
-    { value: 'scary', big: 'Scary', small: ['Storms at night.', 'A T. rex comes.'], sign: 'scary', colour: '#ff9a8a' }] },
+  // (how risky it is has no slide: the game's maker wants it on the menu in the corner, not at the start: scare.js RISKS, setpage.js)
   { id: 'you', big: 'Who are you today?', picks: 'me', take: 'I am {name}', asks: 'What is your name?' },
   { id: 'partner', big: 'Who goes with {me}?', picks: 'partner', take: '{name} goes with me', asks: 'What is your partner called?' },
   { id: 'ready', waits: true, big: 'Getting the lab ready', then: 'Everything is ready', lines: ['Then we begin.'], thenLines: ['Is everyone?'], machine: true },
