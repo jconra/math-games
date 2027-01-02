@@ -16,7 +16,7 @@ import { goTo, stop, wake, hideAt, WHY_STAYS } from './behaviour.js?v=46';
 import { inObstacle } from './physics.js?v=36';
 import { CALL_WARNING } from './runlog.js?v=39';
 import { folkOf, phase as tamePhase, end, put, creep, round } from './tame.js?v=11';
-import { MIND, hookNests, inner, call } from './people.js?v=14';
+import { MIND, hookNests, inner, call } from './people.js?v=15';
 import { PARENT, sense } from './parentrules.js?v=1';
 export { PARENT };
 

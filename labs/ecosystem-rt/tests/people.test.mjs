@@ -1,8 +1,8 @@
 // Animals that mind people (people.js, mindrules.js, labground.js): with nothing told a run is the same run; on Friendly nobody is ever hunted, charged or shoved; a stalk is read before it is a hit; nothing comes
 // into the lab; a closed fence keeps a pack out and a gap lets it in; they mind lights; a blow, a fright; a pack goes home fed no worse.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { fileURLToPath } from 'node:url';
-import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=55'; import { SPECIES } from '../species.js?v=39'; import { TPD, TICK } from '../world.js?v=38'; import { REST } from '../animals.js?v=41'; import { changeFence } from '../fence.js?v=1';
-import { tellMind, mindsNow, ringOf, lifeOf, MIND, WORD } from '../people.js?v=14'; import { tellFolk } from '../tame.js?v=11'; import { makeGround } from '../labground.js?v=2'; import { overlapCircle } from '../physics.js?v=36'; import { LANDING } from '../../dino/clearing.js?v=2'; import { makeFences, solids as fenceSolids } from '../../dino/fence.js?v=7'; import { solids as sidesOf } from '../../dino/footprint.js?v=3';
+import { loadLand } from '../island.js?v=34'; import { makeSim } from '../sim.js?v=56'; import { SPECIES } from '../species.js?v=39'; import { TPD, TICK } from '../world.js?v=38'; import { REST } from '../animals.js?v=41'; import { changeFence } from '../fence.js?v=1';
+import { tellMind, mindsNow, ringOf, lifeOf, MIND, WORD } from '../people.js?v=15'; import { tellFolk } from '../tame.js?v=11'; import { makeGround } from '../labground.js?v=2'; import { overlapCircle } from '../physics.js?v=36'; import { LANDING } from '../../dino/clearing.js?v=2'; import { makeFences, solids as fenceSolids } from '../../dino/fence.js?v=7'; import { solids as sidesOf } from '../../dino/footprint.js?v=3';
 const L = await loadLand('dino-island-seed7', fileURLToPath(new URL('../lands', import.meta.url))), H = L.world / 2, NIGHT = Math.round(TPD * 0.62);
 const K = (id) => SPECIES.findIndex((s) => s.id === id), at = (place) => { const C = LANDING[place]; return { C, x: C.x + H, y: C.z + H, r: 13.5, cut: 1 }; };
 const begin = (seed = 1, place = 0, to = NIGHT) => { const B = at(place), sim = makeSim({ seed, world: { clearing: { x: B.C.x, z: B.C.z, r: 12.5 } } }, { land: L }); sim.runTo(to); return { sim, B }; };
@@ -223,4 +223,9 @@ test('a spring ends with its chest before you: its body is never in yours, nor i
 });
 test('a T. rex that springs comes at its dash, through a thicket and up a hill too, whatever its own legs (most of its springs were a trot, and out of time metres before you)', { timeout: 300000 }, () => {
   const S = springs('tyrant', 12), D = MIND.hunters.tyrant.dash, slow = S.filter((s) => s.v < D * 0.9).length; assert.ok(S.length >= 9, S.length + ' sprang'); assert.ok(slow <= S.length * 0.2, `${slow} of ${S.length} never came to its dash: ${S.map((s) => s.v.toFixed(1)).join(' ')}`); assert.ok(S.filter((s) => s.struck).length >= S.length * 0.75, 'most got to him'); assert.equal(S.filter((s) => s.in > 0.06).length, 0, 'and none had its body in his');
+});
+// (straight at him they walked into the lab from its far side, and stood there for the rest of the night)
+for (const deg of [180, 270]) test('with the lab between them and somebody in the yard (' + deg + '), they go round it, and come at him; nothing ever goes through it', () => {
+  for (const seed of [2, 3]) { const { sim, B } = begin(seed), t = deg / 180 * Math.PI, p = [B.x + Math.cos(t) * 18.7, B.y + Math.sin(t) * 18.7, 0, 0, t]; tellMind(sim, { scare: 'adventure', base: base(B), people: [p], call: { kind: 'raptor', n: 3 } });
+    const log = run(sim, 200, () => { for (const a of sim.minds.mine) if (a.mi?.siege) assert.ok(off(B, a) > B.r - 1, 'in the lab'); }); assert.ok(of(log, 'strike').length > 0, 'seed ' + seed); }
 });
